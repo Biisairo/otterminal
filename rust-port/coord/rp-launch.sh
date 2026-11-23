@@ -6,7 +6,7 @@ cd /Users/me/personal/dongminal-rust/int
 git worktree add -q -b rp/$i /Users/me/personal/dongminal-rust/$i rust-port
 mkdir -p /Users/me/personal/dongminal-rust/$i/.claude && cp /Users/me/personal/dongminal-rust/int/.claude/settings.local.json /Users/me/personal/dongminal-rust/$i/.claude/
 U=$(dmctl new-tab -n --at e13fe9c1-3a3f-48cf-8cbd-556561c399a7 --name "rp $i" | jq -r '.newTabs[0].uuid')
-echo "$i $U" >> /Users/me/personal/dongminal-rust/int/rust-port/coord/rp-tabs.txt
+sleep 2; echo "$i $U" >> /Users/me/personal/dongminal-rust/int/rust-port/coord/rp-tabs.txt
 dmctl send-input --at $U --execute "cd /Users/me/personal/dongminal-rust/$i && claude" >/dev/null
 dmctl wait --at $U --for ready --timeout-ms 90000 >/dev/null
 ( /Users/me/personal/dongminal-rust/int/rust-port/coord/rp-brief.sh $i $U; [ -n "$extra" ] && printf '\n추가: %s\n' "$extra" ) | dmctl msg --to $U - >/dev/null
