@@ -6,7 +6,7 @@
 
 | 이름 | 경로 |
 |---|---|
-| 통합 worktree (마일스톤 브랜치. M5 는 `perf-m5`) | `/Users/me/personal/otterminal-pf5` |
+| 통합 worktree (마일스톤 브랜치. M5 는 `perf-m5`, M6 는 같은 worktree 의 `perf-m6`) | `/Users/me/personal/otterminal-pf5` |
 | 이슈 폴더 (상태는 **여기서만** 고친다) | `<통합 worktree>/docs/internal/perf/issues/` |
 | 내 worktree | `/Users/me/personal/otterminal-pf/<이슈 ID>` |
 | 내 브랜치 | `pf/<이슈 ID>` |

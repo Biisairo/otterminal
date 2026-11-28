@@ -1,6 +1,11 @@
 # 최적화 진행 상태 (2026-11-24)
 
-## 지금 상태 (2026-11-28, M5)
+## 지금 상태 (2026-11-28, M6)
+
+- **M6(숨은 출력과 채팅 인계, FR-OUT·FR-CKP·FR-RRM)** — 스펙(SRS §3.6, D-70~D-75), 이슈 6~6.4. 브랜치 `perf-m6`(main `25ff002d` 에서 갈라짐), worktree `/Users/me/personal/otterminal-pf5` 를 이어 쓴다. 탐색 보고 `EXPLORE_M6_2026-11-28.md`.
+- M5 는 main `25ff002d` 에 병합했다(2026-11-28, push 안 함).
+
+## 지난 상태 (2026-11-28, M5)
 
 - **M5(활성 부하 입력, FR-ACT-1~5)** — 이슈 5~5.6 review. 브랜치 `perf-m5`, worktree `/Users/me/personal/otterminal-pf5`(main `d455c3b2` 에서 갈라짐). 결과는 SRS §7.6·`M5_RESULT_2026-11-28.md`. 사용자 결정 D-64~D-69. main 병합은 사용자 확인 뒤.
 - M1~M4 의 통합 worktree `dongminal-perf`(`perf-m1`)는 main 에 병합된 뒤 지금은 없다. 아래 "2026-11-26" 절은 당시 기록이다.
