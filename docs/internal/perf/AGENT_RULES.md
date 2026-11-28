@@ -9,9 +9,9 @@
 | 통합 worktree (마일스톤 브랜치. M5 는 `perf-m5`) | `/Users/me/personal/otterminal-pf5` |
 | 이슈 폴더 (상태는 **여기서만** 고친다) | `<통합 worktree>/docs/internal/perf/issues/` |
 | 내 worktree | `/Users/me/personal/otterminal-pf/<이슈 ID>` |
-
-> 개정 2026-11-28: 이전 경로(`dongminal-perf`·`dongminal-pf`·`dongminal`)는 저장소 이름 변경 전의 것이고 M1~M4 기간에 썼다. 통합 worktree `dongminal-perf`(`perf-m1`)는 main 에 병합된 뒤 지금은 없다.
 | 내 브랜치 | `pf/<이슈 ID>` |
+
+> 개정 2026-11-28: 이전 경로(`dongminal-perf`·`dongminal-pf`, main 체크아웃 `personal/dongminal`)는 저장소 이름 변경 전의 것이고 M1~M4 기간에 썼다. 통합 worktree `dongminal-perf`(`perf-m1`)는 main 에 병합된 뒤 지금은 없다.
 
 내 worktree 에도 `issues/` 사본이 있다. 사본은 고치지 않는다. 상태는 통합 worktree 의 원본 파일을 절대경로로 고친다.
 
