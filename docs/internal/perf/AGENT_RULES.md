@@ -6,16 +6,18 @@
 
 | 이름 | 경로 |
 |---|---|
-| 통합 worktree (브랜치 `perf-m1`) | `/Users/me/personal/dongminal-perf` |
-| 이슈 폴더 (상태는 **여기서만** 고친다) | `/Users/me/personal/dongminal-perf/docs/internal/perf/issues/` |
-| 내 worktree | `/Users/me/personal/dongminal-pf/<이슈 ID>` |
+| 통합 worktree (마일스톤 브랜치. M5 는 `perf-m5`) | `/Users/me/personal/otterminal-pf5` |
+| 이슈 폴더 (상태는 **여기서만** 고친다) | `<통합 worktree>/docs/internal/perf/issues/` |
+| 내 worktree | `/Users/me/personal/otterminal-pf/<이슈 ID>` |
+
+> 개정 2026-11-28: 이전 경로(`dongminal-perf`·`dongminal-pf`·`dongminal`)는 저장소 이름 변경 전의 것이고 M1~M4 기간에 썼다. 통합 worktree `dongminal-perf`(`perf-m1`)는 main 에 병합된 뒤 지금은 없다.
 | 내 브랜치 | `pf/<이슈 ID>` |
 
 내 worktree 에도 `issues/` 사본이 있다. 사본은 고치지 않는다. 상태는 통합 worktree 의 원본 파일을 절대경로로 고친다.
 
 ## 2. 운영 보호 — 어기면 즉시 멈춘다
 
-1. 운영 인스턴스는 저장소 루트의 `/Users/me/personal/dongminal/otterminal` 이고 홈은 `~/.otterminal` 이다. 실행·덮어쓰기·접근(읽기 포함)하지 않는다. main 체크아웃(`/Users/me/personal/dongminal`)에서 빌드하지 않는다.
+1. 운영 인스턴스는 저장소 루트의 `/Users/me/personal/otterminal/otterminal` 이고 홈은 `~/.otterminal` 이다. 실행·덮어쓰기·접근(읽기 포함)하지 않는다. main 체크아웃(`/Users/me/personal/otterminal`)에서 빌드하지 않는다.
 2. 바이너리와 시험은 `rust/scripts/hermetic.sh` 를 앞에 붙여 돌린다. 빌드는 `BINARY=otterminal-pf<ID> rust/scripts/hermetic.sh scripts/build.sh` 처럼 이름을 나눈다. 바이너리를 커밋하지 않는다.
 3. 포트는 조정자가 맡길 때 준 범위만 쓴다(60147 이상). e2e 는 `OTTER_E2E_RUN=/private/tmp/pf<ID>e2e OTTER_E2E_KEEP_PEERS=1` 을 붙인다 — 붙이지 않으면 병렬 실행끼리 서로의 폴더를 지운다.
 4. `pkill`·`killall` 을 쓰지 않는다. 내가 띄운 PID 만 끈다.

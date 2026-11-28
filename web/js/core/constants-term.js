@@ -172,6 +172,11 @@ const TERM_HISTORY_VIEW_ROWS=200000;
 const TERM_HISTORY_REANCHOR_ROWS=1000;
 const TERM_HISTORY_KEEP_KEYS=new Set(['Shift','Control','Alt','Meta','CapsLock','PageUp','PageDown']);
 // TOPTS theme is set after THEMES loads (see themes.js)
+// PERF 5.2 (FR-ACT-2): 포커스가 아닌 보이는 터미널의 출력을 모아 쓰는 간격. 공용 타이머 하나라 그 칸들의 그리기는 초당 10회 이하다.
+const TERM_BG_FLUSH_MS=100;
+// PERF 5.4 (FR-ACT-4): 입력·포커스 뒤 커서가 깜빡이는 시간. 그 뒤로는 보이는 채로 멈춘다(GTK 의 cursor-blink-timeout 과 같은 방식).
+const TERM_BLINK_IDLE_MS=10000;
+
 var TOPTS={
   // PERF D-25: **`scrollback` 도 여기 없다.** 설정 `termScrollback` 이며 `term-pane.js` 가 생성 시점에 읽는다.
   cursorBlink:true,cursorStyle:'block',

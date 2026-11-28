@@ -12,9 +12,23 @@ class AttnController extends Controller {
     this._attnNotifs={}; // toolId → Notification (재팝업 위해 직전 알림 보관)
     this.center=new AttnCenter(app);
     this.claim=new AttnClaim(app);
+    this.pulse=null;   // PERF 5.3: 맥박 — 지연 묶음 `attnpulse` 이고 첫 알림 때 선다(D-66)
   }
 
   attnHas(toolId){return this.app._attn.has(toolId)}
+
+  /**
+   * PERF 5.3 (D-66): 맥박의 본체는 지연 묶음 `attnpulse` 다 — 부팅 JS 상한(NFR-PRF-12)을 지키려고 첫 알림 때 싣는다.
+   * 싣는 동안 표식은 정지 표식(opacity 1)이다. 알림이 없으면 싣지 않는다.
+   */
+  async _pulseSync(){
+    if(!this.pulse){
+      if(!this.app._attn.size) return;
+      await Screens.load('attnpulse');
+      if(!this.pulse) this.pulse=new AttnPulse(this.app);
+    }
+    this.pulse.sync();
+  }
 
   /**
    * UX_BATCH12 FR-FHL-8: 에이전트 카드가 하이라이트할 도구 — 포커스 칸이 보는 창의 포커스
@@ -297,6 +311,7 @@ class AttnController extends Controller {
      * 보지 않고도 알아야 한다는 것이 이 기능의 이유다.
      */
     document.documentElement.classList.toggle(ATTN_EDGE_ON_CLASS, attnEdgeLevel>0 && n>0);
+    this._pulseSync();   // PERF 5.3: 맥박은 알림이 있는 동안만 돈다. 묶음을 못 실으면 error-log 의 unhandledrejection 이 남긴다
     // 사이드바 창 알람 표시 갱신 (전체 재렌더 없이)
     // UX_BATCH12_SRS FR-RGT-2: 그룹 머리는 `data-sid` 가 없다 — 그 안 창들로 판정한다(`groupRow` 와 같은 판정).
     document.querySelectorAll('#windows .si').forEach(el=>{
@@ -480,3 +495,5 @@ class AttnController extends Controller {
     this._attnRefresh();
   }
 }
+
+Screens.register('attnpulse');

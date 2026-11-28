@@ -135,6 +135,8 @@ js/ui/term-transfer.js
 js/ui/term-held.js
 js/ui/term-output.js
 js/ui/term-fit.js
+# 커서 깜빡임 (PERF 5.4). term-pane.js 가 생성자에서 만든다.
+js/ui/term-blink.js
 js/ui/term-input.js
 # 복사·붙여넣기 키·텍스트 시트 (UX_BATCH11_SRS FR-TCP). term-input.js 의 증강 분할이다.
 js/ui/term-clip.js
@@ -548,3 +550,8 @@ js/core/layout-dnd-move.js
 js/core/attn-center-view.js
 js/ui/path-suggest.js
 js/ui/term-transfer-io.js
+
+[attnpulse]
+# 알림 맥박 (PERF 5.3, FR-ACT-3). `AttnController` 의 부품이고 첫 알림 때 `_pulseSync` 가 싣는다(D-66 — 부팅 JS 상한).
+js/core/constants-attnpulse.js
+js/core/attn-pulse.js

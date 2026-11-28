@@ -44,7 +44,7 @@ export const CONSTANTS = ['core/constants.js', 'core/constants-term.js', 'core/c
  * 부품이 `Controller`·`Component` 를 상속하므로 기반 클래스 둘을 앞에 싣는다.
  */
 export const TERM_PANE = ['core/base/component.js', 'core/base/controller.js', 'ui/term-channel.js', 'ui/term-pane.js',
-  'ui/term-transfer.js', 'ui/term-transfer-io.js', 'ui/term-held.js', 'ui/term-output.js', 'ui/term-fit.js', 'ui/term-input.js', 'ui/term-clip.js',
+  'ui/term-transfer.js', 'ui/term-transfer-io.js', 'ui/term-held.js', 'ui/term-output.js', 'ui/term-fit.js', 'ui/term-blink.js', 'ui/term-input.js', 'ui/term-clip.js',
   'ui/term-touch.js', 'ui/term-history.js'];
 
 /**

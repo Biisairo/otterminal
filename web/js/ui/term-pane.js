@@ -13,6 +13,7 @@ class TerminalTool {
     // REFACTOR3_FE_REST5_SRS D-FR5-9: 전송·보류 배너·출력·크기 판정은 부품이 맡는다. 부품은 상태를 갖지 않고 이 칸의
     // 이름을 `this.pane.X` 로 부른다. 부품의 이름은 바깥도 부품 경로로 부른다(REFACTOR3_FE_DELEG_SRS).
     this.xfer=new TermTransfer(this); this.heldBar=new TermHeld(this); this.output=new TermOutput(this); this.sizer=new TermFit(this);
+    this.blink=new TermBlink(this);   // PERF 5.4: 커서 깜빡임
     this.history=new TermHistory(this);   // PERF FR-TRM-5: 위로 스크롤 받기
     this.term=null; this.fit=null; this._opened=false; this._buf=[]; this._reconnecting=false; this._destroyed=false;
     // FR-RCS-1: 도구가 사라졌다는 서버의 통보(OP.EXIT)를 받았는가. 서면 재연결을
@@ -116,6 +117,9 @@ class TerminalTool {
     // textarea 가 처음 존재하는 순간이다 — 늦게 걸면 첫 터치 한 번이 새어 나간다.
     this._kbApply();
     if(ta) this._wireIme(ta);
+    // PERF 5.4: 포커스를 얻으면 다시 깜빡인다. 처음에도 깜빡이다 멈춘다.
+    if(ta) ta.addEventListener('focus',()=>this.blink.wake());
+    this.blink.wake();
     this._initTouchScroll();
     // UX_BATCH11_SRS FR-TCP-2·4: Cmd+C 는 xterm 이 스스로 복사한다 — 알림만 같게 단다.
     this.box.addEventListener('copy',()=>{ if(this.term&&this.term.hasSelection()) Toast.show(t('term.copied'),'ok',TOAST_MS) });
@@ -429,6 +433,7 @@ class TerminalTool {
     this._destroyed=true;
     this._flingStop();
     if(this._carryTimer){TIMERS.cancel(this._carryTimer);this._carryTimer=null}
+    this.output.cancelBg();   // PERF 5.2
     this._sock.close();
     window.app?.renderer?.life?.unmount(this);   // PERF M3 §3.5: 생명주기가 이 주인을 놓는다
     // FR-TGR-8·10a: GPU 컨텍스트를 반납한 뒤 `term.dispose()` 로 나머지를 정리한다.

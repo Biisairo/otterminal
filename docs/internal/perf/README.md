@@ -25,4 +25,4 @@ branch: pf/2.1
 
 `todo` → `ready`(deps 가 모두 done) → `in-progress` → `review` → `done`. 옆길로 `blocked`(막힘, 이유를 적는다)와 `split`(하위 이슈로 나눔)이 있다.
 
-상태 원본은 통합 worktree(`/Users/me/personal/dongminal-perf`, 브랜치 `perf-m1`)의 이 폴더 하나다. 이슈 브랜치의 사본은 고치지 않는다.
+상태 원본은 통합 worktree(마일스톤 브랜치의 worktree — M5 는 `/Users/me/personal/otterminal-pf5`, 브랜치 `perf-m5`. M1~M4 는 `dongminal-perf`·`perf-m1` 이었고 지금은 없다)의 이 폴더 하나다. 이슈 브랜치의 사본은 고치지 않는다.

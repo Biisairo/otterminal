@@ -173,8 +173,8 @@
 
 | ID | 요구사항 | 우선 |
 |----|---------|------|
-| FR-APC-1 | 맥박이 도는 일곱 자리(`.sb-tab-badge` · `#attn-badge` · `.pn-tab.attn` · `.pn-tab.active.attn` · `.pn.attn::after` · `.sbl-item.attn`/`.ag-card.attn` · `.sbl-item.attn .sbl-dot`)에서 키프레임이 움직이는 속성은 **`opacity` 하나**다. | 필수 |
-| FR-APC-2 | 보이는 모습은 FR-ATP-1 그대로다. 2초·무한·`ease-in-out` 이고, 0%·100% 의 모습과 50% 의 모습이 종전 키프레임의 그 시점과 같다. 표식 층을 가상 요소로 떼어 그 층의 `opacity` 만 움직이고, 50% 의 모습은 바탕에 둔다. | 필수 |
+| FR-APC-1 | 맥박이 도는 일곱 자리(`.sb-tab-badge` · `#attn-badge` · `.pn-tab.attn` · `.pn-tab.active.attn` · `.pn.attn::after` · `.sbl-item.attn`/`.ag-card.attn` · `.sbl-item.attn .sbl-dot`)에서 맥박이 움직이는 속성은 **`opacity` 하나**다. (**개정 2026-11-28, PERF M5 D-68** — 이전: "키프레임이 움직이는 속성" / 새: 맥박 규칙(`attn-pulse.js`)이 바꾸는 속성. 맥박은 이제 CSS 키프레임이 아니다) | 필수 |
+| FR-APC-2 | 보이는 모습은 FR-ATP-1 그대로다. 2초·무한·`ease-in-out` 이고, 0%·100% 의 모습과 50% 의 모습이 종전 키프레임의 그 시점과 같다. 표식 층을 가상 요소로 떼어 그 층의 `opacity` 만 움직이고, 50% 의 모습은 바탕에 둔다. (**개정 2026-11-28, PERF M5 D-68** — 이전: CSS 무한 키프레임 / 새: 초당 8회 갱신하는 코사인 곡선(ATTENTION_PULSE_SRS FR-ATP-1 개정). 0%·50%·100% 의 모습은 같다) | 필수 |
 | FR-APC-3 | `prefers-reduced-motion: reduce` 에서는 맥박이 돌지 않고 표식이 늘 보인다 (FR-ATP-5 유지). | 필수 |
 | FR-APC-4 | 맥박용 가상 요소는 포인터 이벤트를 받지 않고(`pointer-events: none`) 내용 글자를 덮지 않는다 (FR-ATP-3: 글자가 곧 내용인 배지는 글자색을 움직이지 않는다). | 필수 |
 

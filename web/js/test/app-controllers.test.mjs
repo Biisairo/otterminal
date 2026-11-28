@@ -399,9 +399,9 @@ const DELEGATES_9B = {
 };
 
 function load9b(globals = {}) {
-  return load([...BASE, 'core/state-registry.js', 'core/attn-controller.js', 'core/attn-center.js', 'core/attn-claim.js',
+  return load([...BASE, 'core/state-registry.js', 'core/attn-controller.js', 'core/attn-center.js', 'core/attn-claim.js', 'core/constants-attnpulse.js', 'core/attn-pulse.js',
     'core/claude-accounts-controller.js', 'core/claude-maps.js', 'core/statusbar-controller.js', 'core/statusbar-enc.js'], {
-    expose: [...CLASSES_9B, 'Controller', 'Component'],
+    expose: [...CLASSES_9B, 'AttnPulse', 'Controller', 'Component'],
     globals: {
       App: function App() {}, Screens: SCREENS_LOADED, TIMERS: { disposeOwner() {} }, t: (k) => k, tn: (k) => k,
       document: { getElementById: () => null, querySelector: () => null },
@@ -422,8 +422,29 @@ test('TC-FEA-1(9b): 컨트롤러와 부품은 Controller·Component 하위이고
   const attn = new ctx.AttnController(app);
   assert.ok(attn.center instanceof ctx.AttnCenter);
   assert.ok(attn.claim instanceof ctx.AttnClaim);
+  assert.equal(attn.pulse, null, '맥박은 지연 묶음이다 — 생성자가 세우지 않는다 (PERF 5.3)');
   assert.ok(new ctx.ClaudeAccountsController(app).maps instanceof ctx.ClaudeMaps);
   assert.ok(new ctx.StatusBarController(app).enc instanceof ctx.StatusBarEnc);
+});
+
+test('PERF 5.3: 맥박 묶음은 첫 알림 때 싣고, 알림이 없으면 싣지 않는다 (D-66)', async () => {
+  const loads = [];
+  const ctx = load9b({
+    Screens: { register() {}, ready: () => false, load: (n) => { loads.push(n); return Promise.resolve() } },
+    TIMERS: { disposeOwner() {}, every: () => ({ stop() {} }) },
+    document: { getElementById: () => null, querySelector: () => null, head: { appendChild() {} }, createElement: () => ({ sheet: { cssRules: [] } }) },
+  });
+  const app = new ctx.App();
+  app._attn = new Map();
+  const attn = new ctx.AttnController(app);
+  await attn._pulseSync();
+  assert.deepEqual(loads, []);
+  assert.equal(attn.pulse, null);
+  app._attn.set('t1', {});
+  await attn._pulseSync();
+  await attn._pulseSync();
+  assert.deepEqual(loads, ['attnpulse'], '한 번만 싣는다');
+  assert.ok(attn.pulse instanceof ctx.AttnPulse);
 });
 
 test('TC-FEA-1(9b): App 생성자가 컨트롤러를 만든다', () => {

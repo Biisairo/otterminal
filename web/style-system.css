@@ -310,8 +310,7 @@ html.ae-preview #attn-edge{display:block}
 /* 색과 맥박만 다르다 — 액자의 모양은 위와 같은 마스크가 만든다. */
 #attn-edge i{
   position:absolute;inset:0;display:block;background:var(--attn);
-  /* FR-AED-5 / D-8: 주기·곡선은 `attn-pulse-*` 여섯과 **같은 값**이다. */
-  animation:attn-edge-pulse 2s ease-in-out infinite;
+  /* FR-AED-5 / D-8: 주기·곡선은 다른 맥박과 **같은 값**이다 — 같은 맥박 규칙(`attn-pulse.js`)에 든다(PERF 5.3). */
   -webkit-mask-image:
     linear-gradient(#000 0 0),
     linear-gradient(to bottom,transparent 0,rgba(0,0,0,.18) calc(var(--edge-fade)*.35),rgba(0,0,0,.5) calc(var(--edge-fade)*.65),#000 var(--edge-fade)),
@@ -327,9 +326,7 @@ html.ae-preview #attn-edge{display:block}
   -webkit-mask-composite:xor,source-in,source-in,source-in;
   mask-composite:exclude,intersect,intersect,intersect;
 }
-@keyframes attn-edge-pulse{0%,100%{opacity:1}50%{opacity:0}}
-/* FR-ATP-5 와 같은 근거: 움직임을 원하지 않는 사람에게는 정지한 띠가 남는다. */
-@media (prefers-reduced-motion:reduce){#attn-edge i{animation:none}}
+/* FR-ATP-5: 움직임을 원하지 않는 사람에게는 정지한 띠가 남는다 — 맥박 타이머가 돌지 않는다(PERF 5.3, attn-pulse.js). */
 /* FR-AED-7 / D-2·D-7: **알림이 이긴다.** 가장자리의 뜻은 한 번에 하나여야 읽힌다.
    클래스 하나가 정하므로 JS 가 두 겹을 각각 끄고 켜지 않는다. */
 html.attn-edge-on #focus-edge{opacity:0}

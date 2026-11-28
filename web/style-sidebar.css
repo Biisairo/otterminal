@@ -74,15 +74,10 @@ body.mobile .git-repo-xslot{width:var(--touch-min);height:var(--touch-min)}
 .sb-tab[data-panel="windows"] .sb-tab-badge:not([hidden]),.sb-tab[data-panel="chat"].attn .sb-tab-badge:not([hidden]){position:relative;isolation:isolate}
 /* UX_BATCH11_SRS FR-APC-1·2: 맥박은 겹의 opacity 다. 겹은 글자 아래에 깔린다 (FR-APC-4). */
 .sb-tab[data-panel="windows"] .sb-tab-badge::before,.sb-tab[data-panel="chat"].attn .sb-tab-badge::before{content:'';position:absolute;inset:0;z-index:var(--z-under);border-radius:inherit;
-  pointer-events:none;background:var(--attn-subtle);animation:attn-pulse-fade 2s ease-in-out infinite}
+  pointer-events:none;background:var(--attn-subtle)}
 
-/* FR-ATP-5: 움직임을 원하지 않는 사람에게는 개정 전의 정지 표식이 남는다 —
-   끄는 쪽이 기본 상태보다 어두워서는 안 되므로 정적 선언을 그대로 둔 채 맥박만 멎힌다. */
-@media (prefers-reduced-motion:reduce){
-  .pn.attn::after,.pn-tab.attn::before,.sbl-item.attn::before,.sbl-item.attn:not(.si-group) .sbl-dot::before,
-  .ag-card.attn::before,#attn-badge::before,
-  .sb-tab[data-panel="windows"] .sb-tab-badge::before,.sb-tab[data-panel="chat"].attn .sb-tab-badge::before,.chat-row.attn::before{animation:none}
-}
+/* FR-ATP-5: 움직임을 원하지 않는 사람에게는 개정 전의 정지 표식이 남는다 — 맥박 타이머가 돌지 않아 겹은 opacity 1 이다
+   (PERF 5.3, attn-pulse.js. 이전: 여기서 겹마다 `animation:none`). */
 
 /* FR-SBT-2·3: 숨김은 display:none 이다. visibility/opacity 로 숨기면 숨은 패널이
    자리를 차지해 "보이는 쪽이 전체 높이를 쓴다" 는 목적 자체가 무너진다. */

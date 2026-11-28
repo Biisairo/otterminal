@@ -1,0 +1,2379 @@
+{
+ "matrix": {
+  "R1-v3-line-0": {
+   "config": {
+    "windows": 5,
+    "tabs": 3,
+    "visible": 3,
+    "hidden": 9,
+    "rate": 60,
+    "phaseS": 30,
+    "longMin": 10,
+    "idleS": 30,
+    "probes": 20,
+    "tui": false,
+    "browser": "chromium",
+    "headed": false,
+    "hogFactor": 1,
+    "noBlink": false
+   },
+   "phases": {
+    "boot": {
+     "bootMs": 376,
+     "scripts": 18,
+     "requests": 42,
+     "requestsByType": {
+      "Document": 1,
+      "Stylesheet": 16,
+      "Script": 11,
+      "Image": 1,
+      "Fetch": 12,
+      "Other": 1
+     },
+     "jsFiles": 11,
+     "jsBytes": 1149744,
+     "jsEncodedBytes": 322141,
+     "longTasks16": 3,
+     "longTask16MsMax": 24.375,
+     "longTask16Ms": [
+      24.375,
+      24.247,
+      17.287
+     ],
+     "jsHeapMB": 5.479789733886719,
+     "nodes": 2728,
+     "listeners": 189,
+     "scriptS": 0.084844,
+     "taskS": 0.211569
+    },
+    "idle": {
+     "seconds": 30.122,
+     "chromeCpuPct": 4.680964079410397,
+     "chromeCpuPctByKind": {
+      "browser": 0.7967598433038975,
+      "gpu": 1.7595113206294404,
+      "renderer": 1.8923046278467563,
+      "utility": 0.23238828763030325,
+      "other": 0
+     },
+     "framesPerS": 3.220237700019919,
+     "keyEventsOver16": 16,
+     "keyDelayMax": 0.40000009536743164,
+     "mainThreadBusyPct": 0.8894528915742647,
+     "scriptPct": 0.216479649425669,
+     "layoutPct": 0.05075360201845825,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 7.391685485839844,
+     "nodes": 3007,
+     "listeners": 521,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 2.3902795299116923,
+     "wsKBps": 0.13107503444326407,
+     "ssePerMin": 0,
+     "inputP50": 3,
+     "inputP95": 13.5,
+     "inputMax": 13.5,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.06639665360865818,
+     "daemonCpuPct": 0.06639665360865814,
+     "serverRssMB": 34.484375,
+     "daemonRssMB": 21.21875,
+     "serverWakeups": {
+      "idlew": 0,
+      "csw": 336,
+      "idlewPerS": 0,
+      "cswPerS": 11.2
+     },
+     "daemonWakeups": {
+      "idlew": 0,
+      "csw": 223,
+      "idlewPerS": 0,
+      "cswPerS": 7.433333333333334
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "idleFg": ""
+    },
+    "load": {
+     "seconds": 30.19,
+     "chromeCpuPct": 27.492547201059956,
+     "chromeCpuPctByKind": {
+      "browser": 2.4842663133487908,
+      "gpu": 10.930771778734682,
+      "renderer": 12.620072871811857,
+      "utility": 1.457436237164624,
+      "other": 0
+     },
+     "framesPerS": 30.705531632991054,
+     "keyEventsOver16": 19,
+     "keyDelayMax": 0.7999999523162842,
+     "mainThreadBusyPct": 8.303097052003974,
+     "scriptPct": 3.8019609142100035,
+     "layoutPct": 0.657244120569725,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 9.76613998413086,
+     "nodes": 3007,
+     "listeners": 517,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 168.5657502484266,
+     "wsKBps": 35.09155556475654,
+     "ssePerMin": 0,
+     "inputP50": 2.4000000953674316,
+     "inputP95": 19.700000047683716,
+     "inputMax": 19.700000047683716,
+     "inputTimeouts": 0,
+     "serverCpuPct": 3.146737330241802,
+     "daemonCpuPct": 4.86916197416363,
+     "serverRssMB": 34.5625,
+     "daemonRssMB": 59.875,
+     "serverWakeups": {
+      "idlew": 0,
+      "csw": 27964,
+      "idlewPerS": 0,
+      "cswPerS": 932.1333333333333
+     },
+     "daemonWakeups": {
+      "idlew": 3,
+      "csw": 35871,
+      "idlewPerS": 0.1,
+      "cswPerS": 1195.7
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": []
+    },
+    "contention": {
+     "seconds": 30.059,
+     "chromeCpuPct": 5.589008283708705,
+     "chromeCpuPctByKind": {
+      "browser": 1.1311088193219996,
+      "gpu": 1.7964669483349385,
+      "renderer": 2.3620213579959413,
+      "utility": 0.2994111580558238,
+      "other": 0
+     },
+     "framesPerS": 19.12904620912206,
+     "keyEventsOver16": 7,
+     "keyDelayMax": 0.20000004768371582,
+     "mainThreadBusyPct": 1.348275059050534,
+     "scriptPct": 0.5933796866163218,
+     "layoutPct": 0.08940417179546889,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 10.849113464355469,
+     "nodes": 3007,
+     "listeners": 523,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 165.47456668551848,
+     "wsKBps": 32.92268694484181,
+     "ssePerMin": 0,
+     "inputP50": 4.200000047683716,
+     "inputP95": 15.299999952316284,
+     "inputMax": 15.299999952316284,
+     "inputTimeouts": 0,
+     "serverCpuPct": 1.5635916031804118,
+     "daemonCpuPct": 2.4285571708972356,
+     "serverRssMB": 34.609375,
+     "daemonRssMB": 64.171875,
+     "serverWakeups": {
+      "idlew": 0,
+      "csw": 27838,
+      "idlewPerS": 0,
+      "cswPerS": 927.9333333333333
+     },
+     "daemonWakeups": {
+      "idlew": 0,
+      "csw": 35039,
+      "idlewPerS": 0,
+      "cswPerS": 1167.9666666666667
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "hogs": 10
+    },
+    "idle-after": {
+     "seconds": 30.128,
+     "chromeCpuPct": 3.8170472650026626,
+     "chromeCpuPctByKind": {
+      "browser": 0.49787573021773884,
+      "gpu": 1.7259691980881557,
+      "renderer": 1.4936271906532135,
+      "utility": 0.09957514604354688,
+      "other": 0
+     },
+     "framesPerS": 2.7217206585236324,
+     "keyEventsOver16": 18,
+     "keyDelayMax": 0.5,
+     "mainThreadBusyPct": 0.8401420605416879,
+     "scriptPct": 0.1739710568242173,
+     "layoutPct": 0.05257235793945838,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 10.82601547241211,
+     "nodes": 3058,
+     "listeners": 563,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 1.9583112055231013,
+     "wsKBps": 0.08375721919808815,
+     "ssePerMin": 0,
+     "inputP50": 2.9000000953674316,
+     "inputP95": 12.899999856948853,
+     "inputMax": 12.899999856948853,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.09957514604354688,
+     "daemonCpuPct": 0.03319171534784847,
+     "serverRssMB": 34.625,
+     "daemonRssMB": 68.0625,
+     "serverWakeups": {
+      "idlew": 0,
+      "csw": 348,
+      "idlewPerS": 0,
+      "cswPerS": 11.6
+     },
+     "daemonWakeups": {
+      "idlew": 0,
+      "csw": 225,
+      "idlewPerS": 0,
+      "cswPerS": 7.5
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "idleFg": ""
+    },
+    "attn": {
+     "seconds": 30.085,
+     "chromeCpuPct": 6.78078776799069,
+     "chromeCpuPctByKind": {
+      "browser": 0.09971746717633306,
+      "gpu": 2.6258933023101214,
+      "renderer": 3.9222203756024587,
+      "utility": 0.1329566229017784,
+      "other": 0
+     },
+     "framesPerS": 8.343028087086587,
+     "keyEventsOver16": 0,
+     "keyDelayMax": 0,
+     "mainThreadBusyPct": 2.53033405351504,
+     "scriptPct": 0.16243975403024827,
+     "layoutPct": 1.7965963104537144,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 10.064834594726562,
+     "nodes": 3031,
+     "listeners": 516,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 0.6647831145088915,
+     "wsKBps": 0.07112010761176665,
+     "ssePerMin": 0,
+     "inputP50": null,
+     "inputP95": null,
+     "inputMax": null,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.03323915572544534,
+     "daemonCpuPct": 0,
+     "serverRssMB": 34.625,
+     "daemonRssMB": 68.015625,
+     "serverWakeups": {
+      "idlew": 24,
+      "csw": 114,
+      "idlewPerS": 0.8,
+      "cswPerS": 3.8
+     },
+     "daemonWakeups": {
+      "idlew": 1,
+      "csw": 17,
+      "idlewPerS": 0.03333333333333333,
+      "cswPerS": 0.5666666666666667
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "attnTools": 16
+    }
+   },
+   "layout": {
+    "grid": [
+     2,
+     2
+    ],
+    "tabs": 16,
+    "visibleAgents": 3,
+    "hiddenAgents": 9
+   }
+  },
+  "R2-v8-line-0": {
+   "config": {
+    "windows": 5,
+    "tabs": 3,
+    "visible": 8,
+    "hidden": 6,
+    "rate": 60,
+    "phaseS": 30,
+    "longMin": 10,
+    "idleS": 30,
+    "probes": 20,
+    "tui": false,
+    "browser": "chromium",
+    "headed": false,
+    "hogFactor": 2,
+    "noBlink": false
+   },
+   "phases": {
+    "boot": {
+     "bootMs": 301,
+     "scripts": 18,
+     "requests": 42,
+     "requestsByType": {
+      "Document": 1,
+      "Stylesheet": 16,
+      "Script": 11,
+      "Image": 1,
+      "Fetch": 12,
+      "Other": 1
+     },
+     "jsFiles": 11,
+     "jsBytes": 1149744,
+     "jsEncodedBytes": 322141,
+     "longTasks16": 0,
+     "longTask16MsMax": 0,
+     "longTask16Ms": [],
+     "jsHeapMB": 5.510906219482422,
+     "nodes": 2728,
+     "listeners": 189,
+     "scriptS": 0.06159,
+     "taskS": 0.146999
+    },
+    "idle": {
+     "seconds": 30.132,
+     "chromeCpuPct": 5.011283685118811,
+     "chromeCpuPctByKind": {
+      "browser": 0.7633081109783618,
+      "gpu": 1.9912385503783354,
+      "renderer": 2.05761316872428,
+      "utility": 0.19912385503783353,
+      "other": 0
+     },
+     "framesPerS": 3.3519182264701977,
+     "keyEventsOver16": 16,
+     "keyDelayMax": 0.3000001907348633,
+     "mainThreadBusyPct": 1.1665405548918095,
+     "scriptPct": 0.23724943581574412,
+     "layoutPct": 0.05724810832337716,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 8.384323120117188,
+     "nodes": 3309,
+     "listeners": 921,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 2.35629895128103,
+     "wsKBps": 0.12416072406411788,
+     "ssePerMin": 0,
+     "inputP50": 2.8999998569488525,
+     "inputP95": 16.399999856948853,
+     "inputMax": 16.399999856948853,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.06637461834594456,
+     "daemonCpuPct": 0.06637461834594448,
+     "serverRssMB": 33.8125,
+     "daemonRssMB": 18.765625,
+     "serverWakeups": {
+      "idlew": 31,
+      "csw": 331,
+      "idlewPerS": 1.0333333333333334,
+      "cswPerS": 11.033333333333333
+     },
+     "daemonWakeups": {
+      "idlew": 12,
+      "csw": 223,
+      "idlewPerS": 0.4,
+      "cswPerS": 7.433333333333334
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "idleFg": ""
+    },
+    "load": {
+     "seconds": 30.119,
+     "chromeCpuPct": 38.713104684750476,
+     "chromeCpuPctByKind": {
+      "browser": 4.017397655964673,
+      "gpu": 15.405557953451313,
+      "renderer": 16.93283309538829,
+      "utility": 2.3573159799462133,
+      "other": 0
+     },
+     "framesPerS": 28.852219529200838,
+     "keyEventsOver16": 21,
+     "keyDelayMax": 4.599999904632568,
+     "mainThreadBusyPct": 10.858298748298417,
+     "scriptPct": 4.4745144261097645,
+     "layoutPct": 0.8980278229688899,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 20.671043395996094,
+     "nodes": 3309,
+     "listeners": 915,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 440.78488661642155,
+     "wsKBps": 92.87401510466815,
+     "ssePerMin": 0,
+     "inputP50": 2.200000047683716,
+     "inputP95": 20,
+     "inputMax": 20,
+     "inputTimeouts": 0,
+     "serverCpuPct": 4.1834058235665195,
+     "daemonCpuPct": 4.913841761014642,
+     "serverRssMB": 33.9375,
+     "daemonRssMB": 56.71875,
+     "serverWakeups": {
+      "idlew": 28,
+      "csw": 51761,
+      "idlewPerS": 0.9333333333333333,
+      "cswPerS": 1725.3666666666666
+     },
+     "daemonWakeups": {
+      "idlew": 162,
+      "csw": 42286,
+      "idlewPerS": 5.4,
+      "cswPerS": 1409.5333333333333
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": []
+    },
+    "contention": {
+     "seconds": 30.175,
+     "chromeCpuPct": 10.339685169842577,
+     "chromeCpuPctByKind": {
+      "browser": 2.5186412593206287,
+      "gpu": 2.6180613090306544,
+      "renderer": 4.3744821872410915,
+      "utility": 0.8285004142502072,
+      "other": 0
+     },
+     "framesPerS": 16.63628831814416,
+     "keyEventsOver16": 20,
+     "keyDelayMax": 0.10000014305114746,
+     "mainThreadBusyPct": 2.3477680198840107,
+     "scriptPct": 0.7998873239436626,
+     "layoutPct": 0.12479536039768019,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 18.790252685546875,
+     "nodes": 3309,
+     "listeners": 921,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 500.28169014084506,
+     "wsKBps": 90.36347219345484,
+     "ssePerMin": 0,
+     "inputP50": 0.6000001430511475,
+     "inputP95": 7.599999904632568,
+     "inputMax": 7.599999904632568,
+     "inputTimeouts": 0,
+     "serverCpuPct": 2.7174813587406788,
+     "daemonCpuPct": 2.9494614747307377,
+     "serverRssMB": 33.9375,
+     "daemonRssMB": 65.984375,
+     "serverWakeups": {
+      "idlew": 0,
+      "csw": 61835,
+      "idlewPerS": 0,
+      "cswPerS": 2061.1666666666665
+     },
+     "daemonWakeups": {
+      "idlew": 0,
+      "csw": 48310,
+      "idlewPerS": 0,
+      "cswPerS": 1610.3333333333333
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "hogs": 20
+    },
+    "idle-after": {
+     "seconds": 30.103,
+     "chromeCpuPct": 3.9530943759758204,
+     "chromeCpuPctByKind": {
+      "browser": 0.43185064611500623,
+      "gpu": 1.6277447430488663,
+      "renderer": 1.7606218649304093,
+      "utility": 0.13287712188154016,
+      "other": 0
+     },
+     "framesPerS": 2.723980998571571,
+     "keyEventsOver16": 20,
+     "keyDelayMax": 0.2999999523162842,
+     "mainThreadBusyPct": 1.022961166661132,
+     "scriptPct": 0.16244228150018178,
+     "layoutPct": 0.05094176660133537,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 16.287574768066406,
+     "nodes": 3309,
+     "listeners": 937,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 2.0263761086934857,
+     "wsKBps": 0.09060688511111849,
+     "ssePerMin": 0,
+     "inputP50": 2.799999952316284,
+     "inputP95": 3.4000000953674316,
+     "inputMax": 3.4000000953674316,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.06643856094077008,
+     "daemonCpuPct": 0.033219280470384305,
+     "serverRssMB": 33.9375,
+     "daemonRssMB": 66.40625,
+     "serverWakeups": {
+      "idlew": 52,
+      "csw": 349,
+      "idlewPerS": 1.7333333333333334,
+      "cswPerS": 11.633333333333333
+     },
+     "daemonWakeups": {
+      "idlew": 12,
+      "csw": 222,
+      "idlewPerS": 0.4,
+      "cswPerS": 7.4
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "idleFg": ""
+    },
+    "attn": {
+     "seconds": 30.077,
+     "chromeCpuPct": 7.314559297802316,
+     "chromeCpuPctByKind": {
+      "browser": 0.06649599361638467,
+      "gpu": 2.6265917478471947,
+      "renderer": 4.521727565914151,
+      "utility": 0.09974399042457627,
+      "other": 0
+     },
+     "framesPerS": 8.345247198856269,
+     "keyEventsOver16": 0,
+     "keyDelayMax": 0,
+     "mainThreadBusyPct": 2.96790238388137,
+     "scriptPct": 0.161944342853343,
+     "layoutPct": 2.1467633075107226,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 15.871082305908203,
+     "nodes": 3343,
+     "listeners": 916,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 0.6649599361638461,
+     "wsKBps": 0.07110655567377065,
+     "ssePerMin": 0,
+     "inputP50": null,
+     "inputP95": null,
+     "inputMax": null,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.03324799680819307,
+     "daemonCpuPct": 0,
+     "serverRssMB": 33.9375,
+     "daemonRssMB": 66.359375,
+     "serverWakeups": {
+      "idlew": 32,
+      "csw": 113,
+      "idlewPerS": 1.0666666666666667,
+      "cswPerS": 3.7666666666666666
+     },
+     "daemonWakeups": {
+      "idlew": 2,
+      "csw": 16,
+      "idlewPerS": 0.06666666666666667,
+      "cswPerS": 0.5333333333333333
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "attnTools": 21
+    }
+   },
+   "layout": {
+    "grid": [
+     3,
+     3
+    ],
+    "tabs": 21,
+    "visibleAgents": 8,
+    "hiddenAgents": 6
+   }
+  },
+  "R3-v8-tui-0": {
+   "config": {
+    "windows": 5,
+    "tabs": 3,
+    "visible": 8,
+    "hidden": 6,
+    "rate": 60,
+    "phaseS": 30,
+    "longMin": 10,
+    "idleS": 30,
+    "probes": 20,
+    "tui": true,
+    "browser": "chromium",
+    "headed": false,
+    "hogFactor": 2,
+    "noBlink": false
+   },
+   "phases": {
+    "boot": {
+     "bootMs": 305,
+     "scripts": 18,
+     "requests": 42,
+     "requestsByType": {
+      "Document": 1,
+      "Stylesheet": 16,
+      "Script": 11,
+      "Image": 1,
+      "Fetch": 12,
+      "Other": 1
+     },
+     "jsFiles": 11,
+     "jsBytes": 1149744,
+     "jsEncodedBytes": 322141,
+     "longTasks16": 0,
+     "longTask16MsMax": 0,
+     "longTask16Ms": [],
+     "jsHeapMB": 5.497615814208984,
+     "nodes": 2728,
+     "listeners": 189,
+     "scriptS": 0.066411,
+     "taskS": 0.157079
+    },
+    "idle": {
+     "seconds": 30.127,
+     "chromeCpuPct": 4.978922561157765,
+     "chromeCpuPctByKind": {
+      "browser": 0.7634347927108573,
+      "gpu": 1.9583762073887214,
+      "renderer": 2.0579546586118767,
+      "utility": 0.1991569024463108,
+      "other": 0
+     },
+     "framesPerS": 3.3524745245128957,
+     "keyEventsOver16": 18,
+     "keyDelayMax": 0.40000009536743164,
+     "mainThreadBusyPct": 1.142851926843031,
+     "scriptPct": 0.2368141534172005,
+     "layoutPct": 0.05719454310087298,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 8.393898010253906,
+     "nodes": 3309,
+     "listeners": 921,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 2.3566900122813426,
+     "wsKBps": 0.12424616000597472,
+     "ssePerMin": 0,
+     "inputP50": 3,
+     "inputP95": 10.100000143051147,
+     "inputMax": 10.100000143051147,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.06638563414877027,
+     "daemonCpuPct": 0.06638563414877022,
+     "serverRssMB": 34.046875,
+     "daemonRssMB": 18.75,
+     "serverWakeups": {
+      "idlew": 33,
+      "csw": 317,
+      "idlewPerS": 1.1,
+      "cswPerS": 10.566666666666666
+     },
+     "daemonWakeups": {
+      "idlew": 10,
+      "csw": 216,
+      "idlewPerS": 0.3333333333333333,
+      "cswPerS": 7.2
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "idleFg": ""
+    },
+    "load": {
+     "seconds": 30.164,
+     "chromeCpuPct": 30.698846306855852,
+     "chromeCpuPctByKind": {
+      "browser": 3.679883304601512,
+      "gpu": 10.277151571409627,
+      "renderer": 14.520620607346505,
+      "utility": 2.22119082349821,
+      "other": 0
+     },
+     "framesPerS": 19.493435883835033,
+     "keyEventsOver16": 11,
+     "keyDelayMax": 0.39999985694885254,
+     "mainThreadBusyPct": 8.896442779472219,
+     "scriptPct": 4.906196127834505,
+     "layoutPct": 0.24461278345047072,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 20.249141693115234,
+     "nodes": 3309,
+     "listeners": 923,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 351.0476064182469,
+     "wsKBps": 391.0111054361159,
+     "ssePerMin": 0,
+     "inputP50": 2.4000000953674316,
+     "inputP95": 11.399999856948853,
+     "inputMax": 11.399999856948853,
+     "inputTimeouts": 0,
+     "serverCpuPct": 4.8733589709587575,
+     "daemonCpuPct": 7.127701896300226,
+     "serverRssMB": 34.171875,
+     "daemonRssMB": 70,
+     "serverWakeups": {
+      "idlew": 29,
+      "csw": 41690,
+      "idlewPerS": 0.9666666666666667,
+      "cswPerS": 1389.6666666666667
+     },
+     "daemonWakeups": {
+      "idlew": 157,
+      "csw": 27325,
+      "idlewPerS": 5.233333333333333,
+      "cswPerS": 910.8333333333334
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": []
+    },
+    "contention": {
+     "seconds": 30.075,
+     "chromeCpuPct": 8.74480465502909,
+     "chromeCpuPctByKind": {
+      "browser": 1.9285120532003313,
+      "gpu": 2.493765586034913,
+      "renderer": 3.6575228595178713,
+      "utility": 0.6650041562759766,
+      "other": 0
+     },
+     "framesPerS": 16.924355777223607,
+     "keyEventsOver16": 23,
+     "keyDelayMax": 0.20000004768371582,
+     "mainThreadBusyPct": 1.9777655860349121,
+     "scriptPct": 1.1067697423108889,
+     "layoutPct": 0.03414796342477146,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 26.223384857177734,
+     "nodes": 3309,
+     "listeners": 921,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 362.02826267664176,
+     "wsKBps": 414.6140508104738,
+     "ssePerMin": 0,
+     "inputP50": 0.7000000476837158,
+     "inputP95": 11.100000143051147,
+     "inputMax": 11.100000143051147,
+     "inputTimeouts": 0,
+     "serverCpuPct": 2.5935162094763102,
+     "daemonCpuPct": 3.7240232751454703,
+     "serverRssMB": 34.1875,
+     "daemonRssMB": 71.765625,
+     "serverWakeups": {
+      "idlew": 0,
+      "csw": 40749,
+      "idlewPerS": 0,
+      "cswPerS": 1358.3
+     },
+     "daemonWakeups": {
+      "idlew": 0,
+      "csw": 26685,
+      "idlewPerS": 0,
+      "cswPerS": 889.5
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "hogs": 20
+    },
+    "idle-after": {
+     "seconds": 30.112,
+     "chromeCpuPct": 3.7858660998937324,
+     "chromeCpuPctByKind": {
+      "browser": 0.4317215727948987,
+      "gpu": 1.6272582359192356,
+      "renderer": 1.5940488841657825,
+      "utility": 0.13283740701381447,
+      "other": 0
+     },
+     "framesPerS": 2.7231668437832095,
+     "keyEventsOver16": 13,
+     "keyDelayMax": 0.8000001907348633,
+     "mainThreadBusyPct": 0.9778991764080758,
+     "scriptPct": 0.16735852816153018,
+     "layoutPct": 0.05181323060573855,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 20.395206451416016,
+     "nodes": 3373,
+     "listeners": 953,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 2.02577045696068,
+     "wsKBps": 0.09070952817813496,
+     "ssePerMin": 0,
+     "inputP50": 2.799999952316284,
+     "inputP95": 3.299999952316284,
+     "inputMax": 3.299999952316284,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.06641870350690761,
+     "daemonCpuPct": 0.03320935175345307,
+     "serverRssMB": 34.203125,
+     "daemonRssMB": 72.109375,
+     "serverWakeups": {
+      "idlew": 31,
+      "csw": 336,
+      "idlewPerS": 1.0333333333333334,
+      "cswPerS": 11.2
+     },
+     "daemonWakeups": {
+      "idlew": 11,
+      "csw": 219,
+      "idlewPerS": 0.36666666666666664,
+      "cswPerS": 7.3
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "idleFg": ""
+    },
+    "attn": {
+     "seconds": 30.087,
+     "chromeCpuPct": 7.378602054043271,
+     "chromeCpuPctByKind": {
+      "browser": 0.09971083856815172,
+      "gpu": 2.658955695150729,
+      "renderer": 4.520224681756244,
+      "utility": 0.09971083856815245,
+      "other": 0
+     },
+     "framesPerS": 8.375710439724799,
+     "keyEventsOver16": 0,
+     "keyDelayMax": 0,
+     "mainThreadBusyPct": 2.9496925582477487,
+     "scriptPct": 0.16023864127363904,
+     "layoutPct": 2.1326320337687377,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 15.990959167480469,
+     "nodes": 3343,
+     "listeners": 916,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 0.6647389237876824,
+     "wsKBps": 0.0710180061155981,
+     "ssePerMin": 0,
+     "inputP50": null,
+     "inputP95": null,
+     "inputMax": null,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0,
+     "daemonCpuPct": 0,
+     "serverRssMB": 34.203125,
+     "daemonRssMB": 72.0625,
+     "serverWakeups": {
+      "idlew": 24,
+      "csw": 114,
+      "idlewPerS": 0.8,
+      "cswPerS": 3.8
+     },
+     "daemonWakeups": {
+      "idlew": 2,
+      "csw": 16,
+      "idlewPerS": 0.06666666666666667,
+      "cswPerS": 0.5333333333333333
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "attnTools": 21
+    }
+   },
+   "layout": {
+    "grid": [
+     3,
+     3
+    ],
+    "tabs": 21,
+    "visibleAgents": 8,
+    "hiddenAgents": 6
+   }
+  },
+  "R4-chrome-v8-line-0": {
+   "config": {
+    "windows": 5,
+    "tabs": 3,
+    "visible": 8,
+    "hidden": 6,
+    "rate": 60,
+    "phaseS": 30,
+    "longMin": 10,
+    "idleS": 30,
+    "probes": 20,
+    "tui": false,
+    "browser": "chrome",
+    "headed": true,
+    "hogFactor": 2,
+    "noBlink": false
+   },
+   "phases": {
+    "boot": {
+     "bootMs": 356,
+     "scripts": 18,
+     "requests": 42,
+     "requestsByType": {
+      "Document": 1,
+      "Stylesheet": 16,
+      "Script": 11,
+      "Image": 1,
+      "Fetch": 12,
+      "Other": 1
+     },
+     "jsFiles": 11,
+     "jsBytes": 1149744,
+     "jsEncodedBytes": 322141,
+     "longTasks16": 3,
+     "longTask16MsMax": 26.997,
+     "longTask16Ms": [
+      26.997,
+      21.387,
+      18.558
+     ],
+     "jsHeapMB": 6.428188323974609,
+     "nodes": 2994,
+     "listeners": 194,
+     "scriptS": 0.082593,
+     "taskS": 0.202562
+    },
+    "idle": {
+     "seconds": 30.102,
+     "chromeCpuPct": 4.717294531924787,
+     "chromeCpuPctByKind": {
+      "browser": 0.7308484486080657,
+      "gpu": 1.7939007374925253,
+      "renderer": 2.092884193741279,
+      "utility": 0.09966115208291816,
+      "other": 0
+     },
+     "framesPerS": 3.355258786791575,
+     "keyEventsOver16": 22,
+     "keyDelayMax": 0.39999985694885254,
+     "mainThreadBusyPct": 1.0688957544349211,
+     "scriptPct": 0.22224769118331006,
+     "layoutPct": 0.05398312404491396,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 8.456745147705078,
+     "nodes": 3318,
+     "listeners": 921,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 2.3586472659623947,
+     "wsKBps": 0.1245439983223706,
+     "ssePerMin": 0,
+     "inputP50": 2.8000001907348633,
+     "inputP95": 13.799999952316284,
+     "inputMax": 13.799999952316284,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.06644076805527878,
+     "daemonCpuPct": 0.06644076805527874,
+     "serverRssMB": 33.9375,
+     "daemonRssMB": 21.84375,
+     "serverWakeups": {
+      "idlew": 30,
+      "csw": 336,
+      "idlewPerS": 1,
+      "cswPerS": 11.2
+     },
+     "daemonWakeups": {
+      "idlew": 14,
+      "csw": 222,
+      "idlewPerS": 0.4666666666666667,
+      "cswPerS": 7.4
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "idleFg": ""
+    },
+    "load": {
+     "seconds": 30.099,
+     "chromeCpuPct": 43.689159108276016,
+     "chromeCpuPctByKind": {
+      "browser": 5.448686002857237,
+      "gpu": 17.209874082195423,
+      "renderer": 18.439150802352238,
+      "utility": 2.591448220871125,
+      "other": 0
+     },
+     "framesPerS": 29.336522808066714,
+     "keyEventsOver16": 21,
+     "keyDelayMax": 3.1000001430511475,
+     "mainThreadBusyPct": 11.009335858334165,
+     "scriptPct": 4.442981494401807,
+     "layoutPct": 0.9580982756902223,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 19.591663360595703,
+     "nodes": 3318,
+     "listeners": 913,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 440.5129738529519,
+     "wsKBps": 92.42199309985382,
+     "ssePerMin": 0,
+     "inputP50": 2.200000047683716,
+     "inputP95": 18.399999856948853,
+     "inputMax": 18.399999856948853,
+     "inputTimeouts": 0,
+     "serverCpuPct": 4.285856672979168,
+     "daemonCpuPct": 5.0167779660453835,
+     "serverRssMB": 34.03125,
+     "daemonRssMB": 57.359375,
+     "serverWakeups": {
+      "idlew": 18,
+      "csw": 53306,
+      "idlewPerS": 0.6,
+      "cswPerS": 1776.8666666666666
+     },
+     "daemonWakeups": {
+      "idlew": 135,
+      "csw": 44683,
+      "idlewPerS": 4.5,
+      "cswPerS": 1489.4333333333334
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": []
+    },
+    "contention": {
+     "seconds": 30.194,
+     "chromeCpuPct": 10.200702126250254,
+     "chromeCpuPctByKind": {
+      "browser": 1.987149764853945,
+      "gpu": 2.815128833543087,
+      "renderer": 4.504206133668939,
+      "utility": 0.894217394184275,
+      "other": 0
+     },
+     "framesPerS": 17.08948797774392,
+     "keyEventsOver16": 17,
+     "keyDelayMax": 0.20000004768371582,
+     "mainThreadBusyPct": 2.3159501887792264,
+     "scriptPct": 0.8073491422136855,
+     "layoutPct": 0.1265450089421739,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 17.578445434570312,
+     "nodes": 3318,
+     "listeners": 915,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 506.3257600847851,
+     "wsKBps": 90.7941794106445,
+     "ssePerMin": 0,
+     "inputP50": 0.5999999046325684,
+     "inputP95": 10.300000190734863,
+     "inputMax": 10.300000190734863,
+     "inputTimeouts": 0,
+     "serverCpuPct": 2.6826521825528253,
+     "daemonCpuPct": 2.9476054845333506,
+     "serverRssMB": 34.046875,
+     "daemonRssMB": 65.953125,
+     "serverWakeups": {
+      "idlew": 0,
+      "csw": 63896,
+      "idlewPerS": 0,
+      "cswPerS": 2129.866666666667
+     },
+     "daemonWakeups": {
+      "idlew": 0,
+      "csw": 49816,
+      "idlewPerS": 0,
+      "cswPerS": 1660.5333333333333
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "hogs": 20
+    },
+    "idle-after": {
+     "seconds": 30.102,
+     "chromeCpuPct": 3.9864460833167206,
+     "chromeCpuPctByKind": {
+      "browser": 0.5315261444422288,
+      "gpu": 1.661019201381968,
+      "renderer": 1.661019201381968,
+      "utility": 0.13288153611055756,
+      "other": 0
+     },
+     "framesPerS": 2.7240714902664274,
+     "keyEventsOver16": 17,
+     "keyDelayMax": 0.39999985694885254,
+     "mainThreadBusyPct": 0.922586539100392,
+     "scriptPct": 0.1509401368679823,
+     "layoutPct": 0.04970766062055679,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 19.543563842773438,
+     "nodes": 3382,
+     "listeners": 955,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 2.026443425686001,
+     "wsKBps": 0.09067477866919141,
+     "ssePerMin": 0,
+     "inputP50": 2.799999952316284,
+     "inputP95": 11.599999904632568,
+     "inputMax": 11.599999904632568,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.06644076805527878,
+     "daemonCpuPct": 0.033220384027640125,
+     "serverRssMB": 34.046875,
+     "daemonRssMB": 66.828125,
+     "serverWakeups": {
+      "idlew": 42,
+      "csw": 351,
+      "idlewPerS": 1.4,
+      "cswPerS": 11.7
+     },
+     "daemonWakeups": {
+      "idlew": 10,
+      "csw": 227,
+      "idlewPerS": 0.3333333333333333,
+      "cswPerS": 7.566666666666666
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "idleFg": ""
+    },
+    "attn": {
+     "seconds": 30.096,
+     "chromeCpuPct": 7.775119617224903,
+     "chromeCpuPctByKind": {
+      "browser": 0.09968102073365313,
+      "gpu": 2.8907496012759144,
+      "renderer": 4.685007974481653,
+      "utility": 0.09968102073365166,
+      "other": 0
+     },
+     "framesPerS": 8.373205741626794,
+     "keyEventsOver16": 0,
+     "keyDelayMax": 0,
+     "mainThreadBusyPct": 2.962154439128124,
+     "scriptPct": 0.15363503455608793,
+     "layoutPct": 2.085845295055821,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 16.472396850585938,
+     "nodes": 3352,
+     "listeners": 916,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 0.6645401382243488,
+     "wsKBps": 0.07099676867357789,
+     "ssePerMin": 0,
+     "inputP50": null,
+     "inputP95": null,
+     "inputMax": null,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.0332270069112182,
+     "daemonCpuPct": 0,
+     "serverRssMB": 34.046875,
+     "daemonRssMB": 66.796875,
+     "serverWakeups": {
+      "idlew": 34,
+      "csw": 113,
+      "idlewPerS": 1.1333333333333333,
+      "cswPerS": 3.7666666666666666
+     },
+     "daemonWakeups": {
+      "idlew": 3,
+      "csw": 16,
+      "idlewPerS": 0.1,
+      "cswPerS": 0.5333333333333333
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "attnTools": 21
+    }
+   },
+   "layout": {
+    "grid": [
+     3,
+     3
+    ],
+    "tabs": 21,
+    "visibleAgents": 8,
+    "hiddenAgents": 6
+   }
+  },
+  "R5-chrome-v8-tui-0": {
+   "config": {
+    "windows": 5,
+    "tabs": 3,
+    "visible": 8,
+    "hidden": 6,
+    "rate": 60,
+    "phaseS": 30,
+    "longMin": 10,
+    "idleS": 30,
+    "probes": 20,
+    "tui": true,
+    "browser": "chrome",
+    "headed": true,
+    "hogFactor": 2,
+    "noBlink": false
+   },
+   "phases": {
+    "boot": {
+     "bootMs": 295,
+     "scripts": 18,
+     "requests": 42,
+     "requestsByType": {
+      "Document": 1,
+      "Stylesheet": 16,
+      "Script": 11,
+      "Image": 1,
+      "Fetch": 12,
+      "Other": 1
+     },
+     "jsFiles": 11,
+     "jsBytes": 1149744,
+     "jsEncodedBytes": 322141,
+     "longTasks16": 1,
+     "longTask16MsMax": 18.85,
+     "longTask16Ms": [
+      18.85
+     ],
+     "jsHeapMB": 6.420558929443359,
+     "nodes": 2990,
+     "listeners": 194,
+     "scriptS": 0.05948,
+     "taskS": 0.139137
+    },
+    "idle": {
+     "seconds": 30.137,
+     "chromeCpuPct": 4.94408866177788,
+     "chromeCpuPctByKind": {
+      "browser": 0.7631814712811494,
+      "gpu": 1.8249991704549227,
+      "renderer": 2.256362610744268,
+      "utility": 0.09954540929754131,
+      "other": 0
+     },
+     "framesPerS": 3.318180309918041,
+     "keyEventsOver16": 8,
+     "keyDelayMax": 0.40000009536743164,
+     "mainThreadBusyPct": 1.126246806251452,
+     "scriptPct": 0.226800942363208,
+     "layoutPct": 0.05671765603742907,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 8.444965362548828,
+     "nodes": 3318,
+     "listeners": 921,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 2.355908020041809,
+     "wsKBps": 0.1243345493081594,
+     "ssePerMin": 0,
+     "inputP50": 2.8999998569488525,
+     "inputP95": 10.899999856948853,
+     "inputMax": 10.899999856948853,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.06636360619836087,
+     "daemonCpuPct": 0.06636360619836083,
+     "serverRssMB": 34.3125,
+     "daemonRssMB": 18.765625,
+     "serverWakeups": {
+      "idlew": 33,
+      "csw": 346,
+      "idlewPerS": 1.1,
+      "cswPerS": 11.533333333333333
+     },
+     "daemonWakeups": {
+      "idlew": 16,
+      "csw": 226,
+      "idlewPerS": 0.5333333333333333,
+      "cswPerS": 7.533333333333333
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "idleFg": ""
+    },
+    "load": {
+     "seconds": 30.179,
+     "chromeCpuPct": 33.53325159879386,
+     "chromeCpuPctByKind": {
+      "browser": 5.434242353954736,
+      "gpu": 11.001027204347395,
+      "renderer": 14.811623976937607,
+      "utility": 2.2863580635541276,
+      "other": 0
+     },
+     "framesPerS": 20.013916962125982,
+     "keyEventsOver16": 14,
+     "keyDelayMax": 1.5,
+     "mainThreadBusyPct": 8.563183008051958,
+     "scriptPct": 4.731425825905432,
+     "layoutPct": 0.2209847907485338,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 19.648597717285156,
+     "nodes": 3318,
+     "listeners": 913,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 353.2920242552769,
+     "wsKBps": 390.79504658661654,
+     "ssePerMin": 0,
+     "inputP50": 2.799999952316284,
+     "inputP95": 12.5,
+     "inputMax": 12.5,
+     "inputTimeouts": 0,
+     "serverCpuPct": 4.904072368203055,
+     "daemonCpuPct": 7.223566055866663,
+     "serverRssMB": 34.40625,
+     "daemonRssMB": 70.390625,
+     "serverWakeups": {
+      "idlew": 27,
+      "csw": 42277,
+      "idlewPerS": 0.9,
+      "cswPerS": 1409.2333333333333
+     },
+     "daemonWakeups": {
+      "idlew": 183,
+      "csw": 28044,
+      "idlewPerS": 6.1,
+      "cswPerS": 934.8
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": []
+    },
+    "contention": {
+     "seconds": 30.066,
+     "chromeCpuPct": 8.880462981440825,
+     "chromeCpuPctByKind": {
+      "browser": 1.7627885318964953,
+      "gpu": 2.6275527173551523,
+      "renderer": 3.6918778686888856,
+      "utility": 0.7982438635003001,
+      "other": 0
+     },
+     "framesPerS": 16.96268209938136,
+     "keyEventsOver16": 19,
+     "keyDelayMax": 0.20000004768371582,
+     "mainThreadBusyPct": 1.9431284507417026,
+     "scriptPct": 1.0837357812811805,
+     "layoutPct": 0.03009711967005916,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 16.54688262939453,
+     "nodes": 3318,
+     "listeners": 913,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 360.93926694605204,
+     "wsKBps": 414.0749075991153,
+     "ssePerMin": 0,
+     "inputP50": 0.6000001430511475,
+     "inputP95": 19,
+     "inputMax": 19,
+     "inputTimeouts": 0,
+     "serverCpuPct": 2.5277722344176157,
+     "daemonCpuPct": 3.6918778686888856,
+     "serverRssMB": 34.4375,
+     "daemonRssMB": 72.015625,
+     "serverWakeups": {
+      "idlew": 0,
+      "csw": 40967,
+      "idlewPerS": 0,
+      "cswPerS": 1365.5666666666666
+     },
+     "daemonWakeups": {
+      "idlew": 0,
+      "csw": 26514,
+      "idlewPerS": 0,
+      "cswPerS": 883.8
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "hogs": 20
+    },
+    "idle-after": {
+     "seconds": 30.103,
+     "chromeCpuPct": 3.953094375975809,
+     "chromeCpuPctByKind": {
+      "browser": 0.49828920705577634,
+      "gpu": 1.6941833039896348,
+      "renderer": 1.6277447430488663,
+      "utility": 0.13287712188154016,
+      "other": 0
+     },
+     "framesPerS": 2.723980998571571,
+     "keyEventsOver16": 18,
+     "keyDelayMax": 0.40000009536743164,
+     "mainThreadBusyPct": 0.924921104208883,
+     "scriptPct": 0.15484503205660496,
+     "layoutPct": 0.04944689898016812,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 17.315608978271484,
+     "nodes": 3382,
+     "listeners": 953,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 2.0263761086934857,
+     "wsKBps": 0.09060688511111849,
+     "ssePerMin": 0,
+     "inputP50": 2.700000047683716,
+     "inputP95": 12.400000095367432,
+     "inputMax": 12.400000095367432,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0.06643856094077008,
+     "daemonCpuPct": 0.06643856094077008,
+     "serverRssMB": 34.4375,
+     "daemonRssMB": 72.5,
+     "serverWakeups": {
+      "idlew": 39,
+      "csw": 370,
+      "idlewPerS": 1.3,
+      "cswPerS": 12.333333333333334
+     },
+     "daemonWakeups": {
+      "idlew": 10,
+      "csw": 223,
+      "idlewPerS": 0.3333333333333333,
+      "cswPerS": 7.433333333333334
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "idleFg": ""
+    },
+    "attn": {
+     "seconds": 30.096,
+     "chromeCpuPct": 7.77511961722488,
+     "chromeCpuPctByKind": {
+      "browser": 0.09968102073365166,
+      "gpu": 2.857522594364698,
+      "renderer": 4.718234981392876,
+      "utility": 0.0996810207336524,
+      "other": 0
+     },
+     "framesPerS": 8.339978734715578,
+     "keyEventsOver16": 0,
+     "keyDelayMax": 0,
+     "mainThreadBusyPct": 2.900322301967037,
+     "scriptPct": 0.14978402445507813,
+     "layoutPct": 2.004342769803296,
+     "longTasks": 0,
+     "longTaskMsTotal": 0,
+     "longTaskMsMax": 0,
+     "jsHeapMB": 16.487838745117188,
+     "nodes": 3352,
+     "listeners": 916,
+     "requestsPerMin": 0,
+     "wsFramesPerS": 0.6645401382243488,
+     "wsKBps": 0.07096432042464115,
+     "ssePerMin": 0,
+     "inputP50": null,
+     "inputP95": null,
+     "inputMax": null,
+     "inputTimeouts": 0,
+     "serverCpuPct": 0,
+     "daemonCpuPct": 0,
+     "serverRssMB": 34.4375,
+     "daemonRssMB": 72.453125,
+     "serverWakeups": {
+      "idlew": 30,
+      "csw": 112,
+      "idlewPerS": 1,
+      "cswPerS": 3.7333333333333334
+     },
+     "daemonWakeups": {
+      "idlew": 4,
+      "csw": 16,
+      "idlewPerS": 0.13333333333333333,
+      "cswPerS": 0.5333333333333333
+     },
+     "spawns": {
+      "total": 0,
+      "server": 0,
+      "daemon": 0,
+      "byCmd": {}
+     },
+     "topRequestsPerMin": [],
+     "attnTools": 21
+    }
+   },
+   "layout": {
+    "grid": [
+     3,
+     3
+    ],
+    "tabs": 21,
+    "visibleAgents": 8,
+    "hiddenAgents": 6
+   }
+  }
+ },
+ "ab": {
+  "otterminal-pf5base-0": {
+   "seconds": 30.144,
+   "chromeCpuPct": 4.6111995753715505,
+   "chromeCpuPctByKind": {
+    "browser": 0.7961783439490446,
+    "gpu": 1.7914012738853504,
+    "renderer": 1.7914012738853504,
+    "utility": 0.2322186836518047,
+    "other": 0
+   },
+   "framesPerS": 2.720276008492569,
+   "keyEventsOver16": 10,
+   "keyDelayMax": 0.3000001907348633,
+   "mainThreadBusyPct": 0.9742303609341827,
+   "scriptPct": 0.2146894904458598,
+   "layoutPct": 0.0513302813163482,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.215160369873047,
+   "nodes": 2915,
+   "listeners": 435,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.056794055201699,
+   "wsKBps": 0.09051604382298302,
+   "ssePerMin": 0,
+   "inputP50": 2.8999998569488525,
+   "inputP95": 13.400000095367432,
+   "inputMax": 13.400000095367432,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.06634819532908712,
+   "daemonCpuPct": 0.03317409766454353,
+   "serverRssMB": 33.4375,
+   "daemonRssMB": 17.359375,
+   "serverWakeups": {
+    "idlew": 38,
+    "csw": 328,
+    "idlewPerS": 1.2666666666666666,
+    "cswPerS": 10.933333333333334
+   },
+   "daemonWakeups": {
+    "idlew": 10,
+    "csw": 209,
+    "idlewPerS": 0.3333333333333333,
+    "cswPerS": 6.966666666666667
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  },
+  "otterminal-pf5base-1": {
+   "seconds": 30.148,
+   "chromeCpuPct": 4.3783998938569715,
+   "chromeCpuPctByKind": {
+    "browser": 0.7629030118084118,
+    "gpu": 1.7579938967759055,
+    "renderer": 1.6584848082791561,
+    "utility": 0.1990181769934989,
+    "other": 0
+   },
+   "framesPerS": 2.7199150855778162,
+   "keyEventsOver16": 15,
+   "keyDelayMax": 0.40000009536743164,
+   "mainThreadBusyPct": 0.9347353058245988,
+   "scriptPct": 0.21468422449250368,
+   "layoutPct": 0.051369908451638586,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.2201080322265625,
+   "nodes": 2915,
+   "listeners": 435,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.0233514661005705,
+   "wsKBps": 0.09005054232453231,
+   "ssePerMin": 0,
+   "inputP50": 2.9000000953674316,
+   "inputP95": 22.09999990463257,
+   "inputMax": 22.09999990463257,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.0663393923311663,
+   "daemonCpuPct": 0.03316969616558313,
+   "serverRssMB": 33.03125,
+   "daemonRssMB": 17.375,
+   "serverWakeups": {
+    "idlew": 35,
+    "csw": 329,
+    "idlewPerS": 1.1666666666666667,
+    "cswPerS": 10.966666666666667
+   },
+   "daemonWakeups": {
+    "idlew": 9,
+    "csw": 206,
+    "idlewPerS": 0.3,
+    "cswPerS": 6.866666666666666
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  },
+  "otterminal-pf5base-2": {
+   "seconds": 30.144,
+   "chromeCpuPct": 4.511677282377918,
+   "chromeCpuPctByKind": {
+    "browser": 0.7630042462845011,
+    "gpu": 1.7914012738853504,
+    "renderer": 1.7250530785562634,
+    "utility": 0.2322186836518047,
+    "other": 0
+   },
+   "framesPerS": 2.720276008492569,
+   "keyEventsOver16": 13,
+   "keyDelayMax": 0.5,
+   "mainThreadBusyPct": 0.9249834129511675,
+   "scriptPct": 0.21575437898089178,
+   "layoutPct": 0.05109474522292995,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.217494964599609,
+   "nodes": 2915,
+   "listeners": 435,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.023619957537155,
+   "wsKBps": 0.0900624917064756,
+   "ssePerMin": 0,
+   "inputP50": 2.799999952316284,
+   "inputP95": 14.5,
+   "inputMax": 14.5,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.06634819532908712,
+   "daemonCpuPct": 0.03317409766454353,
+   "serverRssMB": 33.59375,
+   "daemonRssMB": 17.21875,
+   "serverWakeups": {
+    "idlew": 46,
+    "csw": 323,
+    "idlewPerS": 1.5333333333333334,
+    "cswPerS": 10.766666666666667
+   },
+   "daemonWakeups": {
+    "idlew": 7,
+    "csw": 214,
+    "idlewPerS": 0.23333333333333334,
+    "cswPerS": 7.133333333333334
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  },
+  "otterminal-pf5final-0": {
+   "seconds": 30.14,
+   "chromeCpuPct": 4.810882548108824,
+   "chromeCpuPctByKind": {
+    "browser": 0.7631055076310551,
+    "gpu": 1.8248175182481754,
+    "renderer": 1.9907100199071004,
+    "utility": 0.23224950232249522,
+    "other": 0
+   },
+   "framesPerS": 2.8201725282017254,
+   "keyEventsOver16": 21,
+   "keyDelayMax": 0.40000009536743164,
+   "mainThreadBusyPct": 0.9729396151293962,
+   "scriptPct": 0.22440942269409422,
+   "layoutPct": 0.05132050431320506,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.22967529296875,
+   "nodes": 2915,
+   "listeners": 439,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.023888520238885,
+   "wsKBps": 0.09007444426011944,
+   "ssePerMin": 0,
+   "inputP50": 2.9000000953674316,
+   "inputP95": 22.899999856948853,
+   "inputMax": 22.899999856948853,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.06635700066357006,
+   "daemonCpuPct": 0.03317850033178501,
+   "serverRssMB": 33.28125,
+   "daemonRssMB": 17.28125,
+   "serverWakeups": {
+    "idlew": 39,
+    "csw": 333,
+    "idlewPerS": 1.3,
+    "cswPerS": 11.1
+   },
+   "daemonWakeups": {
+    "idlew": 14,
+    "csw": 217,
+    "idlewPerS": 0.4666666666666667,
+    "cswPerS": 7.233333333333333
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  },
+  "otterminal-pf5final-1": {
+   "seconds": 30.139,
+   "chromeCpuPct": 4.678323766548325,
+   "chromeCpuPctByKind": {
+    "browser": 0.7631308271674575,
+    "gpu": 1.8248780649656593,
+    "renderer": 1.858057666146853,
+    "utility": 0.23225720826835664,
+    "other": 0
+   },
+   "framesPerS": 2.820266100401473,
+   "keyEventsOver16": 17,
+   "keyDelayMax": 0.40000009536743164,
+   "mainThreadBusyPct": 1.0005640532200804,
+   "scriptPct": 0.2303858787617373,
+   "layoutPct": 0.052695842595972,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.229625701904297,
+   "nodes": 2915,
+   "listeners": 439,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.023955672052822,
+   "wsKBps": 0.09014223680281364,
+   "ssePerMin": 0,
+   "inputP50": 2.9000000953674316,
+   "inputP95": 22.90000009536743,
+   "inputMax": 22.90000009536743,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.033179601181193834,
+   "daemonCpuPct": 0.03317960118119381,
+   "serverRssMB": 34,
+   "daemonRssMB": 17.40625,
+   "serverWakeups": {
+    "idlew": 36,
+    "csw": 328,
+    "idlewPerS": 1.2,
+    "cswPerS": 10.933333333333334
+   },
+   "daemonWakeups": {
+    "idlew": 13,
+    "csw": 212,
+    "idlewPerS": 0.43333333333333335,
+    "cswPerS": 7.066666666666666
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  },
+  "otterminal-pf5final-2": {
+   "seconds": 30.155,
+   "chromeCpuPct": 4.841651467418338,
+   "chromeCpuPctByKind": {
+    "browser": 0.7627259161001492,
+    "gpu": 1.8239097993699223,
+    "renderer": 2.056043773835185,
+    "utility": 0.19897197811308256,
+    "other": 0
+   },
+   "framesPerS": 2.818769689935334,
+   "keyEventsOver16": 18,
+   "keyDelayMax": 0.5,
+   "mainThreadBusyPct": 1.006360470900348,
+   "scriptPct": 0.23432929862377716,
+   "layoutPct": 0.051112584977615665,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.237834930419922,
+   "nodes": 2915,
+   "listeners": 439,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.0228817774830046,
+   "wsKBps": 0.0900944080583651,
+   "ssePerMin": 0,
+   "inputP50": 2.799999952316284,
+   "inputP95": 27.5,
+   "inputMax": 27.5,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.03316199635218043,
+   "daemonCpuPct": 0.03316199635218041,
+   "serverRssMB": 33.296875,
+   "daemonRssMB": 17.296875,
+   "serverWakeups": {
+    "idlew": 29,
+    "csw": 331,
+    "idlewPerS": 0.9666666666666667,
+    "cswPerS": 11.033333333333333
+   },
+   "daemonWakeups": {
+    "idlew": 13,
+    "csw": 207,
+    "idlewPerS": 0.43333333333333335,
+    "cswPerS": 6.9
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  }
+ },
+ "ab15": {
+  "otterminal-pf5base-0": {
+   "seconds": 30.126,
+   "chromeCpuPct": 3.883688508265284,
+   "chromeCpuPctByKind": {
+    "browser": 0.5642966208590587,
+    "gpu": 1.5933081059549892,
+    "renderer": 1.5933081059549892,
+    "utility": 0.1327756754962492,
+    "other": 0
+   },
+   "framesPerS": 2.721901347673106,
+   "keyEventsOver16": 17,
+   "keyDelayMax": 0.3000001907348633,
+   "mainThreadBusyPct": 0.8461096727079601,
+   "scriptPct": 0.20826860519152887,
+   "layoutPct": 0.048589258447852356,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.758060455322266,
+   "nodes": 2915,
+   "listeners": 457,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.0248290513177984,
+   "wsKBps": 0.0903107988116577,
+   "ssePerMin": 0,
+   "inputP50": 2.6999998092651367,
+   "inputP95": 11.200000047683716,
+   "inputMax": 11.200000047683716,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.0331939188740623,
+   "daemonCpuPct": 0.06638783774812455,
+   "serverRssMB": 33.34375,
+   "daemonRssMB": 17.34375,
+   "serverWakeups": {
+    "idlew": 36,
+    "csw": 319,
+    "idlewPerS": 1.2,
+    "cswPerS": 10.633333333333333
+   },
+   "daemonWakeups": {
+    "idlew": 15,
+    "csw": 212,
+    "idlewPerS": 0.5,
+    "cswPerS": 7.066666666666666
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  },
+  "otterminal-pf5base-1": {
+   "seconds": 30.14,
+   "chromeCpuPct": 4.213669542136695,
+   "chromeCpuPctByKind": {
+    "browser": 0.5640345056403449,
+    "gpu": 1.5925680159256803,
+    "renderer": 1.8911745189117461,
+    "utility": 0.16589250165892516,
+    "other": 0
+   },
+   "framesPerS": 2.72063702720637,
+   "keyEventsOver16": 15,
+   "keyDelayMax": 0.2999999523162842,
+   "mainThreadBusyPct": 0.891486396814864,
+   "scriptPct": 0.21249170537491713,
+   "layoutPct": 0.05034173855341739,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.651130676269531,
+   "nodes": 2915,
+   "listeners": 453,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.023888520238885,
+   "wsKBps": 0.09039845305242203,
+   "ssePerMin": 0,
+   "inputP50": 2.8999998569488525,
+   "inputP95": 16.90000009536743,
+   "inputMax": 16.90000009536743,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.06635700066357006,
+   "daemonCpuPct": 0.06635700066357002,
+   "serverRssMB": 33.71875,
+   "daemonRssMB": 17.375,
+   "serverWakeups": {
+    "idlew": 36,
+    "csw": 322,
+    "idlewPerS": 1.2,
+    "cswPerS": 10.733333333333333
+   },
+   "daemonWakeups": {
+    "idlew": 14,
+    "csw": 224,
+    "idlewPerS": 0.4666666666666667,
+    "cswPerS": 7.466666666666667
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  },
+  "otterminal-pf5base-2": {
+   "seconds": 30.145,
+   "chromeCpuPct": 4.146624647536905,
+   "chromeCpuPctByKind": {
+    "browser": 0.5971139492453145,
+    "gpu": 1.5923038646541718,
+    "renderer": 1.7913418477359426,
+    "utility": 0.16586498590147636,
+    "other": 0
+   },
+   "framesPerS": 2.7201857687842095,
+   "keyEventsOver16": 15,
+   "keyDelayMax": 0.40000009536743164,
+   "mainThreadBusyPct": 0.8549941947254935,
+   "scriptPct": 0.20899651683529608,
+   "layoutPct": 0.04771935644385471,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.511051177978516,
+   "nodes": 2915,
+   "listeners": 449,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.0235528279980097,
+   "wsKBps": 0.09038345911428097,
+   "ssePerMin": 0,
+   "inputP50": 2.8000001907348633,
+   "inputP95": 13.099999904632568,
+   "inputMax": 13.099999904632568,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.06634599436059054,
+   "daemonCpuPct": 0.0663459943605905,
+   "serverRssMB": 33.59375,
+   "daemonRssMB": 17.328125,
+   "serverWakeups": {
+    "idlew": 44,
+    "csw": 322,
+    "idlewPerS": 1.4666666666666666,
+    "cswPerS": 10.733333333333333
+   },
+   "daemonWakeups": {
+    "idlew": 7,
+    "csw": 213,
+    "idlewPerS": 0.23333333333333334,
+    "cswPerS": 7.1
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  },
+  "otterminal-pf5final-0": {
+   "seconds": 30.129,
+   "chromeCpuPct": 4.082445484417005,
+   "chromeCpuPctByKind": {
+    "browser": 0.5642404328056023,
+    "gpu": 1.5931494573334661,
+    "renderer": 1.7922931395001491,
+    "utility": 0.13276245477778895,
+    "other": 0
+   },
+   "framesPerS": 2.6552490955557766,
+   "keyEventsOver16": 11,
+   "keyDelayMax": 0.2999999523162842,
+   "mainThreadBusyPct": 0.866630156991603,
+   "scriptPct": 0.2145540841050151,
+   "layoutPct": 0.04710411895515948,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.573146820068359,
+   "nodes": 2915,
+   "listeners": 453,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.0246274353612796,
+   "wsKBps": 0.09043145723389424,
+   "ssePerMin": 0,
+   "inputP50": 2.8999998569488525,
+   "inputP95": 17.200000047683716,
+   "inputMax": 17.200000047683716,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.06638122738889447,
+   "daemonCpuPct": 0.033190613694447216,
+   "serverRssMB": 33.25,
+   "daemonRssMB": 17.375,
+   "serverWakeups": {
+    "idlew": 35,
+    "csw": 326,
+    "idlewPerS": 1.1666666666666667,
+    "cswPerS": 10.866666666666667
+   },
+   "daemonWakeups": {
+    "idlew": 14,
+    "csw": 223,
+    "idlewPerS": 0.4666666666666667,
+    "cswPerS": 7.433333333333334
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  },
+  "otterminal-pf5final-1": {
+   "seconds": 30.131,
+   "chromeCpuPct": 4.082174504662972,
+   "chromeCpuPctByKind": {
+    "browser": 0.5642029803192726,
+    "gpu": 1.6262321197437857,
+    "renderer": 1.7257973515648342,
+    "utility": 0.1659420530350803,
+    "other": 0
+   },
+   "framesPerS": 2.6550728485612822,
+   "keyEventsOver16": 14,
+   "keyDelayMax": 0.2999999523162842,
+   "mainThreadBusyPct": 0.8489296737579237,
+   "scriptPct": 0.21382297301782213,
+   "layoutPct": 0.04923168829444759,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.7810516357421875,
+   "nodes": 2915,
+   "listeners": 461,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.057681457634994,
+   "wsKBps": 0.09074956025355946,
+   "ssePerMin": 0,
+   "inputP50": 2.700000047683716,
+   "inputP95": 17.40000009536743,
+   "inputMax": 17.40000009536743,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.06637682121403211,
+   "daemonCpuPct": 0.033188410607016036,
+   "serverRssMB": 34.046875,
+   "daemonRssMB": 17.34375,
+   "serverWakeups": {
+    "idlew": 32,
+    "csw": 321,
+    "idlewPerS": 1.0666666666666667,
+    "cswPerS": 10.7
+   },
+   "daemonWakeups": {
+    "idlew": 14,
+    "csw": 214,
+    "idlewPerS": 0.4666666666666667,
+    "cswPerS": 7.133333333333334
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  },
+  "otterminal-pf5final-2": {
+   "seconds": 30.133,
+   "chromeCpuPct": 4.0155311452560305,
+   "chromeCpuPctByKind": {
+    "browser": 0.4977931171804995,
+    "gpu": 1.5929379749775994,
+    "renderer": 1.7588690140377656,
+    "utility": 0.16593103906016657,
+    "other": 0
+   },
+   "framesPerS": 2.6548966249626655,
+   "keyEventsOver16": 11,
+   "keyDelayMax": 0.2999999523162842,
+   "mainThreadBusyPct": 0.8347658713038862,
+   "scriptPct": 0.20793482228785715,
+   "layoutPct": 0.045909799887166904,
+   "longTasks": 0,
+   "longTaskMsTotal": 0,
+   "longTaskMsMax": 0,
+   "jsHeapMB": 7.773384094238281,
+   "nodes": 2915,
+   "listeners": 461,
+   "requestsPerMin": 0,
+   "wsFramesPerS": 2.0243586765340327,
+   "wsKBps": 0.09035463611323134,
+   "ssePerMin": 0,
+   "inputP50": 2.700000047683716,
+   "inputP95": 14.400000095367432,
+   "inputMax": 14.400000095367432,
+   "inputTimeouts": 0,
+   "serverCpuPct": 0.06637241562406651,
+   "daemonCpuPct": 0.06637241562406665,
+   "serverRssMB": 33.515625,
+   "daemonRssMB": 17.359375,
+   "serverWakeups": {
+    "idlew": 36,
+    "csw": 323,
+    "idlewPerS": 1.2,
+    "cswPerS": 10.766666666666667
+   },
+   "daemonWakeups": {
+    "idlew": 9,
+    "csw": 216,
+    "idlewPerS": 0.3,
+    "cswPerS": 7.2
+   },
+   "spawns": {
+    "total": 0,
+    "server": 0,
+    "daemon": 0,
+    "byCmd": {}
+   },
+   "topRequestsPerMin": [],
+   "idleFg": ""
+  }
+ },
+ "attnVariants": {
+  "current": [
+   {
+    "main": 5.38,
+    "style": 2.77,
+    "chrome": 14.1,
+    "gpu": 5.6,
+    "fps": 8.8
+   },
+   {
+    "main": 5.78,
+    "style": 2.89,
+    "chrome": 15.1,
+    "gpu": 6.4,
+    "fps": 7.7
+   }
+  ],
+  "willChange": [
+   {
+    "main": 4.31,
+    "style": 2.91,
+    "chrome": 10.2,
+    "gpu": 3.1,
+    "fps": 7.7
+   },
+   {
+    "main": 4.32,
+    "style": 2.86,
+    "chrome": 9.8,
+    "gpu": 2.8,
+    "fps": 7.7
+   }
+  ],
+  "rule": [
+   {
+    "main": 4.31,
+    "style": 1.88,
+    "chrome": 13.9,
+    "gpu": 6.5,
+    "fps": 7.8
+   },
+   {
+    "main": 4.24,
+    "style": 1.91,
+    "chrome": 13,
+    "gpu": 6.1,
+    "fps": 7.8
+   }
+  ],
+  "ruleWillChange": [
+   {
+    "main": 2.72,
+    "style": 1.93,
+    "chrome": 7.8,
+    "gpu": 2.6,
+    "fps": 7.8
+   },
+   {
+    "main": 2.77,
+    "style": 1.96,
+    "chrome": 7.9,
+    "gpu": 2.8,
+    "fps": 7.8
+   }
+  ]
+ }
+}

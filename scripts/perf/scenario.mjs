@@ -11,15 +11,23 @@
  *   long        load 를 길게 돌리며 메모리 추이를 본다
  *   idle-git    Git 패널(Changes)과 편집기(파일 하나)를 보이게 두고 아무것도 하지 않는다(입력 재기 없음)
  *   idle-closed 페이지를 닫고 기다린다(서버·데몬 지표만)
+ *   attn        출력 없이 모든 터미널에 알림을 건다 — 알림 맥박의 프레임·Chrome CPU (FR-ACT-1 (c)). 기본 목록에는 없다
  *
  * 단계마다: 메인 스레드 사용률(TaskDuration/벽시계), 긴 작업, JS 힙, DOM 노드, 이벤트 리스너,
  * 요청·WebSocket·SSE 메시지 수와 바이트, 입력 지연(키 → 화면에 그려짐), 서버·데몬 CPU·RSS,
  * 서버·데몬 깨어남(top IDLEW·CSW 차분), 서버·데몬이 띄운 외부 프로세스(감싸개 로그, --bin 일 때만).
+ * 페이지 단계에서는 Chrome 프로세스 전체의 CPU(종류별)·합성기 프레임/초·키 처리 대기(Event Timing)도 잰다
+ * (FR-ACT-1, browser-metrics.mjs 머리 주석).
  * 측정 방법은 proc-metrics.mjs 머리 주석.
  *
  * 사용: node scripts/perf/scenario.mjs --port <n> (--bin <otterminal> | --home <격리 홈>) [--windows 4] [--tabs 3]
  *        [--visible 2] [--hidden 6] [--rate 40] [--phase-s 30] [--idle-s 60] [--long-min 10] [--only idle,load]
- *        [--out <json>]
+ *        [--out <json>] [--browser chromium|chrome] [--headed] [--hog-factor 1]
+ *   --browser  chrome 이면 설치된 Google Chrome 을 쓴다(사용자 환경에 가깝다). 기본은 Playwright Chromium.
+ *   --headed   창을 띄운다. 헤드리스와 그리기 경로가 다르다.
+ *   --hog-factor  contention 단계의 `yes` 수 = 코어 수 × 이 값.
+ *   --no-blink    포커스 터미널의 커서 깜빡임을 끈다(FR-ACT-4 비교용).
+ *   --settle-s N  창·탭을 만든 뒤 첫 단계 전에 N 초 기다린다(일회성 일을 구간 밖에 둔다).
  *   --bin   그 바이너리로 새 격리 인스턴스를 띄우고(PATH 앞에 감싸개) 끝나면 내린다. 외부 프로세스 수는 이때만 잰다.
  *   --home  이미 떠 있는 인스턴스에 붙는다(감싸개 없음 — spawns 는 null).
  *   --idle-fg <명령>  유휴 단계(idle·idle-after·idle-git·idle-closed) 동안 에이전트 탭의 전경에서 그 명령을 돌린다
@@ -35,6 +43,7 @@ import { promisify } from 'node:util';
 import { chromium } from '@playwright/test';
 
 import { bootNetCollector, longTasksFromTrace } from './boot-metrics.mjs';
+import { chromeTreeCpu, FRAME_TRACE_CATEGORIES, framesFromTrace, parsePsTree } from './browser-metrics.mjs';
 import { countSpawns, cpuPct, installWrappers, parsePsSample, parseSpawnLog, topArgs, topWakeups } from './proc-metrics.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -60,6 +69,11 @@ const CFG = {
   idleS: +arg('idle-s', 60),
   probes: +arg('probes', 20),
   tui: process.argv.includes('--tui'),
+  browser: arg('browser', 'chromium'),
+  headed: process.argv.includes('--headed'),
+  hogFactor: +arg('hog-factor', 1),
+  noBlink: process.argv.includes('--no-blink'),
+  settleS: +arg('settle-s', 0),
 };
 const ONLY = arg('only', 'boot,idle,load,contention,remote,long,idle-git,idle-closed').split(',');
 const LOAD_PHASES = ['load', 'contention', 'remote', 'long'];
@@ -142,7 +156,11 @@ function spawnsIn(pids, fromMs, toMs) {
 
 // ── 브라우저 ──────────────────────────────────────────────────────────────
 // 기본 헤드리스는 소프트웨어 WebGL(SwiftShader)이라 그리기 비용이 부풀려진다. 새 헤드리스는 GPU 를 쓴다.
-const browser = await chromium.launch({ channel: 'chromium' });
+const browser = await chromium.launch({ channel: CFG.browser === 'chrome' ? 'chrome' : 'chromium', headless: !CFG.headed });
+// FR-ACT-1 (a): 이 스크립트가 띄운 브라우저 프로세스가 뿌리다. 사용자가 따로 띄운 Chrome 은 세지 않는다.
+const psTree = () => parsePsTree(execFileSync('ps', ['-axo', 'pid=,ppid=,time=,command='], { encoding: 'utf8', maxBuffer: 64 * 2 ** 20 }));
+const chromeRoot = psTree().find((r) => r.ppid === process.pid && /chrom/i.test(r.command))?.pid || 0;
+const chromeCpu = () => chromeTreeCpu(psTree(), chromeRoot);
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('Performance.enable', { timeDomain: 'timeTicks' });
@@ -209,10 +227,14 @@ await sleep(2000);
 
 // in-page 계측: 긴 작업과 입력 지연
 await page.evaluate(() => {
-  window.__perf = { long: [] };
+  window.__perf = { long: [], keyDelay: [] };
   new PerformanceObserver((l) => {
     for (const e of l.getEntries()) window.__perf.long.push(e.duration);
   }).observe({ type: 'longtask', buffered: false });
+  // FR-ACT-1 (f): 키 사건이 처리되기 시작할 때까지 기다린 시간. Event Timing 은 16 ms 이상 걸린 사건만 낸다.
+  new PerformanceObserver((l) => {
+    for (const e of l.getEntries()) if (e.name === 'keydown' || e.name === 'keypress') window.__perf.keyDelay.push(e.processingStart - e.startTime);
+  }).observe({ type: 'event', durationThreshold: 16, buffered: false });
   // 한 번 재기: 줄이 비어 있는 상태(프롬프트 뒤)에서 ch 를 치고, 그 글자가 커서 줄 끝에 그려진 프레임까지.
   window.__perf.arm = (ch, capMs) => {
     const term = window.app.testing.focusedTerminal().term;
@@ -247,9 +269,17 @@ await page.evaluate(() => {
 // 창·탭 만들기
 const probeTab = ctlJson('list-workspace', '--json')[0];
 const visibleTabs = [];
-for (let i = 0; i < CFG.visible; i++) {
-  ctl('focus', probeTab.uuid);
-  ctl('split-h');
+// 5.1: 칸을 격자로 고르게 나눈다(행 × 열 ≥ 보이는 칸 + 재는 칸). 같은 칸을 거듭 반으로 나누면 칸이 많을 때 재는 칸의 폭이 몇 픽셀이 된다.
+const gridCols = Math.ceil(Math.sqrt(CFG.visible + 1));
+const gridRows = Math.ceil((CFG.visible + 1) / gridCols);
+const winTabs = () => ctlJson('list-workspace', '--json').filter((t) => t.windowUuid === probeTab.windowUuid).map((t) => t.uuid);
+ctl('focus', probeTab.uuid);
+if (gridRows > 1) ctl('split-v', String(gridRows));
+await sleep(600);
+for (const u of winTabs()) {
+  if (gridCols < 2) break;
+  ctl('focus', u);
+  ctl('split-h', String(gridCols));
   await sleep(600);
 }
 let ws = ctlJson('list-workspace', '--json');
@@ -269,8 +299,9 @@ for (let w = 1; w < CFG.windows; w++) {
 ctl('focus', probeTab.uuid);
 await sleep(1500);
 await page.locator('#area .pn.focused .xterm-screen').click();
+if (CFG.noBlink) await page.evaluate(() => { window.app.testing.focusedTerminal().term.options.cursorBlink = false; });
 ws = ctlJson('list-workspace', '--json');
-result.layout = { tabs: ws.length, visibleAgents: Math.min(CFG.visible, visibleTabs.length), hiddenAgents: Math.min(CFG.hidden, hiddenTabs.length) };
+result.layout = { grid: [gridRows, gridCols], tabs: ws.length, visibleAgents: Math.min(CFG.visible, visibleTabs.length), hiddenAgents: Math.min(CFG.hidden, hiddenTabs.length) };
 
 const pids = serverPids();
 // how.page: 페이지 지표를 잰다(닫힌 뒤에는 거짓). how.probes: 입력 지연을 잰다(키 입력은 PTY 입출력을 일으킨다).
@@ -278,7 +309,9 @@ async function measure(name, seconds, opts = {}, how = { page: true, probes: tru
   const startM = how.page ? await metrics() : null;
   const startNet = { ...net, byPath: { ...net.byPath } };
   const startPs = psOf([pids.server, pids.daemon]);
-  if (how.page) await page.evaluate(() => { window.__perf.long = []; });
+  if (how.page) await page.evaluate(() => { window.__perf.long = []; window.__perf.keyDelay = []; });
+  const startChrome = how.page ? chromeCpu() : null;
+  if (how.page) await browser.startTracing(page, { categories: FRAME_TRACE_CATEGORIES });
   const t = Date.now();
   const wake = topRun([pids.server, pids.daemon], seconds);
   const lat = [];
@@ -303,8 +336,19 @@ async function measure(name, seconds, opts = {}, how = { page: true, probes: tru
   const wakeups = await wake;
   const r = { seconds: wall };
   if (how.page) {
+    const endChrome = chromeCpu();
+    const frames = framesFromTrace(JSON.parse((await browser.stopTracing()).toString()).traceEvents);
     const endM = await metrics();
     const long = await page.evaluate(() => window.__perf.long.slice());
+    const keyDelay = await page.evaluate(() => window.__perf.keyDelay.slice());
+    const chromeByKind = Object.fromEntries(Object.keys(endChrome.byKind).map((k) => [k, cpuPct(startChrome.byKind[k], endChrome.byKind[k], wall)]));
+    Object.assign(r, {
+      chromeCpuPct: cpuPct(startChrome.total, endChrome.total, wall),
+      chromeCpuPctByKind: chromeByKind,
+      framesPerS: frames / wall,
+      keyEventsOver16: keyDelay.length,
+      keyDelayMax: keyDelay.length ? Math.max(...keyDelay) : 0,
+    });
     if (how.probes) await page.keyboard.press('Control+U');
     const sorted = lat.slice().sort((a, b) => a - b);
     const pct = (p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))] : null);
@@ -382,6 +426,7 @@ const startIdleFg = async () => {
 };
 
 const loadRun = LOAD_PHASES.some((p) => ONLY.includes(p));
+if (CFG.settleS) await sleep(CFG.settleS * 1000);
 await startIdleFg();
 if (ONLY.includes('idle')) await measure('idle', CFG.phaseS, { idleFg: IDLE_FG });
 if (loadRun) {
@@ -391,7 +436,7 @@ if (loadRun) {
 }
 if (ONLY.includes('load')) await measure('load', CFG.phaseS);
 if (ONLY.includes('contention')) {
-  const hogs = cpus().map(() => spawn('yes', { stdio: 'ignore' }));
+  const hogs = Array.from({ length: Math.max(1, Math.round(cpus().length * CFG.hogFactor)) }, () => spawn('yes', { stdio: 'ignore' }));
   await sleep(1000);
   await measure('contention', CFG.phaseS, { hogs: hogs.length });
   for (const h of hogs) h.kill();
@@ -429,6 +474,19 @@ if (loadRun) {
   await sleep(2000);
   await startIdleFg();
   if (ONLY.includes('idle')) await measure('idle-after', CFG.phaseS, { idleFg: IDLE_FG });
+}
+if (ONLY.includes('attn')) {
+  // FR-ACT-1 (c): 보이는 칸·탭·목록 항목에 알림 맥박이 선다. 출력은 없다.
+  const n = await page.evaluate(() => {
+    const a = window.app;
+    const ids = [...new Set([...document.querySelectorAll('[data-toolid]')].map((e) => e.dataset.toolid).filter(Boolean))];
+    for (const id of ids) a.testing.attn.set(id, { reason: 'perf' });
+    a.testing.attnRefresh();
+    return ids.length;
+  });
+  await sleep(SETTLE_MS);
+  await measure('attn', CFG.idleS, { attnTools: n }, { page: true, probes: false });
+  await page.evaluate(() => { window.app.testing.attn.clear(); window.app.testing.attnRefresh(); });
 }
 if (ONLY.includes('idle-git')) {
   const repo = await openGitAndEditor();

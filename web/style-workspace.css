@@ -50,7 +50,7 @@
    `:hover` 도 같은 바탕이다 — 종전에는 애니메이션이 hover 의 테두리색을 늘 덮었다. */
 #attn-badge,#attn-badge:hover{position:relative;color:var(--attn-text);border-color:var(--attn-subtle)}
 #attn-badge::before{content:'';position:absolute;inset:-1px;border:1px solid var(--attn);border-radius:inherit;
-  pointer-events:none;animation:attn-pulse-fade 2s ease-in-out infinite}
+  pointer-events:none}
 #attn-badge .attn-count{margin-left:var(--sp-2);font-size:var(--fs-sm);font-weight:600}
 #attn-center{
   display:none;position:fixed;z-index:var(--z-popover);
@@ -262,14 +262,13 @@ body.tabfix .pn-tab .pn-tab-x{flex:0 0 auto}
 /* UX_BATCH11_SRS FR-APC-1·2: 맥박 일곱 자리가 이 하나를 쓴다. 표식은 겹에 살고, 50% 의 모습은 그
    요소의 바탕이다 — 겹이 사라지면 바탕이 보인다. 배지 둘은 글자가 곧 내용이라 겹이 글자를 덮지
    않는다 (D-2 · FR-APC-4). */
-@keyframes attn-pulse-fade{
-  0%,100%{opacity:1}
-  50%{opacity:0}
-}
+/* PERF 5.3 (FR-ACT-3 · D-65): 맥박은 `attn-pulse.js` 가 맥박이 도는 동안만 두는 규칙 하나(`ATTN_PULSE_SEL`)의 opacity 다 —
+   CSS 무한 애니메이션은 Chrome 이 화면 주사율로 프레임을 만들어서 바꿨다(이전: `@keyframes attn-pulse-fade` 2s ease-in-out).
+   아래 겹들은 모양만 정한다. 규칙이 없으면 opacity 1, 곧 정지 표식이다. */
 
 .pn-tab.attn{color:var(--attn-text);background:transparent;font-weight:600;position:relative;isolation:isolate}
 .pn-tab.attn::before{content:'';position:absolute;inset:0;z-index:var(--z-under);pointer-events:none;
-  background:var(--attn-subtle);box-shadow:inset 0 -3px 0 var(--attn);animation:attn-pulse-fade 2s ease-in-out infinite}
+  background:var(--attn-subtle);box-shadow:inset 0 -3px 0 var(--attn)}
 /* ATTENTION_FIRING_SRS FR-ATV-3: 활성이면서 알람인 탭. 배경은 활성 색으로 두고
    밑줄만 숨쉰다 — 배경까지 맥박에 실으면 반주기 동안 어느 탭이 열려 있는지
    알 수 없게 된다. 알람이 활성 표시를 빼앗지 않는다. */
@@ -288,17 +287,16 @@ body.tabfix .pn-tab .pn-tab-x{flex:0 0 auto}
 .pn.attn::after{
   content:'';position:absolute;inset:0;z-index:var(--z-overlay);pointer-events:none;
   box-shadow:inset 0 0 0 3px var(--attn),0 0 12px -1px var(--attn-glow);
-  animation:attn-pulse-fade 2s ease-in-out infinite;
 }
 /* FR-PAN-16: 알람 표식. 공통 클래스로 쓴다 — 다음 목록도 `attn` 을 줄 수 있다. */
 /* 왼쪽 3px 바 하나로 알리는 자리들 — 사이드바 항목과 에이전트 카드가 같은 표식이다. */
 .sbl-item.attn,.ag-card.attn,.chat-row.attn{position:relative}
 .sbl-item.attn::before,.ag-card.attn::before,.chat-row.attn::before{content:'';position:absolute;inset:0;pointer-events:none;
-  box-shadow:inset 3px 0 0 var(--attn);animation:attn-pulse-fade 2s ease-in-out infinite}
+  box-shadow:inset 3px 0 0 var(--attn)}
 /* 점은 사라지지 않고 평소 색으로 돌아간다 — 자리가 비면 목록이 흔들린다. */
 /* UX_BATCH12_SRS FR-RGT-1: 그룹 머리의 점은 테두리로 그린 삼각형이다 — 칠하면 사각형이 된다.
    그룹의 알람은 행의 왼쪽 띠(`.sbl-item.attn::before`)가 말한다. */
 .sbl-item.attn:not(.si-group) .sbl-dot{background:var(--text-dim);position:relative}
 .sbl-item.attn:not(.si-group) .sbl-dot::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:var(--attn);box-shadow:0 0 6px var(--attn-glow);animation:attn-pulse-fade 2s ease-in-out infinite}
+  background:var(--attn);box-shadow:0 0 6px var(--attn-glow)}
 

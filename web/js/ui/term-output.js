@@ -16,11 +16,47 @@ class TermOutput {
     if(this.pane._seqLive) this.pane._seq+=data.length;
     // stream:true preserves UTF-8 multibyte state across WS chunk boundaries
     this.pane._outputBuf+=this.pane._decoder.decode(data,{stream:true}); TermClipboard.arrive(this.pane);   // FR-CPO-1: 도착 때 판정
-    if(this.pane._flushScheduled) return;
+    if(this.pane._flushScheduled){
+      // PERF 5.2: 모아 두던 칸이 포커스를 얻었으면 기다리지 않는다.
+      if(TermOutput._bg.has(this)&&!this._background()){ TermOutput._bg.delete(this); this._deferFlush() }
+      return;
+    }
     this.pane._flushScheduled=true;
-    // 프레임이 아니라 매크로태스크다 — 숨은 탭에서도 출력이 흘러야 한다.
-    // `frame` 은 탭이 백그라운드면 멎는다.
-    TIMERS.defer(()=>this._doFlush(),{owner:this.pane,label:'term-flush'});
+    if(this._background()) TermOutput._bgAdd(this);
+    else this._deferFlush();
+  }
+
+  // 프레임이 아니라 매크로태스크다 — 숨은 탭에서도 출력이 흘러야 한다.
+  // `frame` 은 탭이 백그라운드면 멎는다.
+  _deferFlush(){ TIMERS.defer(()=>this._doFlush(),{owner:this.pane,label:'term-flush'}) }
+
+  /**
+   * PERF 5.2 (FR-ACT-2): 이 칸의 출력을 모아 써도 되는가 — 페이지가 보이고, 칸이 보이고, 포커스 칸이 아니다.
+   *
+   * 이전 동작: 보이는 칸은 모두 출력이 올 때마다 다음 매크로태스크에 썼고, 칸마다 매 프레임 다시 그렸다
+   * 새  동작: 포커스가 아닌 보이는 칸은 공용 타이머 하나로 `TERM_BG_FLUSH_MS` 마다 한꺼번에 쓴다
+   * 이유:     보이는 칸 8개가 출력하면 Chrome 이 초당 약 100 프레임을 그리고 CPU 48~61% 를 쓴다(perf/M5_BASELINE).
+   *           칸마다 타이머를 따로 걸면 위상이 갈려 그리기가 칸 수만큼 늘어나므로 한 타이머다.
+   * 포커스를 모르면(부팅 중·시험) 거짓이다 — 지금처럼 바로 쓴다.
+   */
+  _background(){
+    const s=window.app?.tool?.search, el=this.pane.el;
+    return !!s?.focusedTerminal&&!document.hidden&&!!el?.classList.contains('vis')&&s.focusedTerminal()!==this.pane;
+  }
+
+  /** 터미널을 닫을 때 공용 타이머에서 뺀다. */
+  cancelBg(){ if(TermOutput._bg.delete(this)) this.pane._flushScheduled=false }
+
+  static _bgAdd(o){
+    const B=TermOutput;
+    B._bg.add(o);
+    B._bgTimer||=TIMERS.after(TERM_BG_FLUSH_MS,()=>B._bgFlush(),{owner:B});
+  }
+
+  static _bgFlush(){
+    const B=TermOutput, all=[...B._bg];
+    B._bgTimer=null; B._bg.clear();
+    for(const o of all) o._doFlush();
   }
 
   /**
@@ -46,6 +82,7 @@ class TermOutput {
   }
 
   _doFlush(){
+    TermOutput._bg.delete(this);
     this.pane._flushScheduled=false;
     if(this.pane._carryTimer){TIMERS.cancel(this.pane._carryTimer);this.pane._carryTimer=null}
     let text=this.pane._outputBuf; this.pane._outputBuf='';
@@ -79,3 +116,6 @@ class TermOutput {
     if(app&&app.claude&&app.claude.maps.claudeOnCwd)app.claude.maps.claudeOnCwd();
   }
 }
+/** PERF 5.2: 모아 쓰기를 기다리는 부품들과 그 공용 타이머. */
+TermOutput._bg=new Set();
+TermOutput._bgTimer=null;

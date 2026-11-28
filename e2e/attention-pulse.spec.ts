@@ -8,8 +8,14 @@ import { test, expect, waitForInit } from './fixtures';
 // 언제 붙는지)는 attention.spec.ts·activity.spec.ts 의 몫이고 이 스펙의 비목표다.
 // 그래서 클래스는 이 파일이 직접 붙인다.
 //
-// 시각은 Web Animations 로 고정한다 — 2초 주기의 ease-in-out 을 벽시계로 재면
-// 1초 간격의 두 표본이 같은 위상에 떨어질 수 있다(0.25 와 0.75 는 같은 값이다).
+// PERF 5.3 (FR-ACT-3 · D-65·D-66): 맥박은 `attn-pulse.js` 가 맥박이 도는 동안만 두는 규칙 하나(`#attn-pulse-style`)의
+// opacity 이고, 초당 8회 바뀐다. 이전에는 CSS 무한 애니메이션이었다 — Chrome 이 화면 주사율로 프레임을 만들어 바꿨다.
+// 처신 시험은 앱의 알림으로 규칙을 세운 뒤 그 규칙의 opacity 를 직접 써서 위상을 고정하고(쓰고 읽기를 한 태스크에서 해
+// 타이머가 끼어들지 않는다), 타이머의 동작은 따로 잰다.
+const PULSE_STYLE_ID = 'attn-pulse-style';
+// FR-ACT-3 / NFR-ACT-2: 맥박 때문에 생기는 갱신의 상한(초당).
+const PULSE_MAX_PER_S = 10;
+const PULSE_WATCH_MS = 2000;
 
 // §2.1 의 일곱 자리. 각 항목은 [이름, 표식을 붙일 selector, 읽을 속성, 겹(pseudo)].
 //
@@ -28,6 +34,11 @@ const TARGETS: Array<[string, string, string, string?]> = [
 
 // 알람이 없는 상태에서도 일곱 자리를 세운다 — 표식의 처신만 보기 때문이다.
 async function markAll(page: Page) {
+  await markAllNoPulse(page);
+  await raiseAttn(page);
+}
+
+async function markAllNoPulse(page: Page) {
   await page.evaluate(() => {
     document.querySelector('#area .pn')!.classList.add('attn');
     document.querySelector('#area .pn .pn-tab')!.classList.add('attn');
@@ -51,34 +62,51 @@ async function markAll(page: Page) {
   });
 }
 
-// 애니메이션을 멈춰 세우고 원하는 위상의 계산값을 읽는다.
+// 맥박의 위상을 고정하고 계산값을 읽는다. 0·2000 ms 는 1, 1000 ms 는 0 이다(attn-pulse.js 의 곡선).
 async function sampleAt(page: Page, sel: string, prop: string, t: number, pseudo?: string) {
-  return page.evaluate(([s, p, ms, ps]) => {
-    const el = document.querySelector(s as string)!;
-    // 겹에 걸린 애니메이션은 subtree 로만 잡힌다.
-    for (const a of el.getAnimations({ subtree: true })) { a.pause(); a.currentTime = ms as number; }
-    return (getComputedStyle(el, (ps as string) || null) as any)[p as string] as string;
-  }, [sel, prop, t, pseudo || ''] as const);
+  return page.evaluate(([s, p, ms, ps, id]) => {
+    const rule = (document.getElementById(id as string) as HTMLStyleElement).sheet!.cssRules[0] as CSSStyleRule;
+    rule.style.opacity = String(Math.round((1 + Math.cos((2 * Math.PI * ((ms as number) % 2000)) / 2000)) / 2 * 1000) / 1000);
+    return (getComputedStyle(document.querySelector(s as string)!, (ps as string) || null) as any)[p as string] as string;
+  }, [sel, prop, t, pseudo || '', PULSE_STYLE_ID] as const);
+}
+
+// 앱의 알림을 세운다(첫 탭의 도구). 맥박 묶음이 실리고 규칙이 선다.
+async function raiseAttn(page: Page, wait = true) {
+  const id = await page.evaluate(() => {
+    const a = (window as any).app;
+    const tid = (document.querySelector('#area .pn-tab[data-toolid]') as HTMLElement).dataset.toolid!;
+    a.testing.attn.set(tid, { reason: 'e2e' });
+    a.testing.attnRefresh();
+    return tid;
+  });
+  if (wait) await expect.poll(() => page.evaluate((i) => !!document.getElementById(i), PULSE_STYLE_ID), { message: '맥박 규칙이 서지 않는다' }).toBe(true);
+  return id;
 }
 
 test.describe('주의 표식의 맥박', () => {
-  // V-ATP-1
-  test('일곱 자리 전부가 2초·무한·ease-in-out 으로 돈다', async ({ page }) => {
+  // V-ATP-1 (PERF 5.3 개정): 일곱 자리 전부의 겹이 맥박 규칙을 따른다. CSS 애니메이션은 남지 않는다.
+  test('일곱 자리 전부가 맥박 규칙을 따르고 CSS 애니메이션이 없다', async ({ page }) => {
     await waitForInit(page);
     await markAll(page);
 
     for (const [name, sel, , pseudo] of TARGETS) {
+      expect(await sampleAt(page, sel, 'opacity', 1000, pseudo), `${name}: 골에서 사라지지 않는다`).toBe('0');
+      expect(await sampleAt(page, sel, 'opacity', 0, pseudo), `${name}: 마루에서 보이지 않는다`).toBe('1');
+      // 겹(요소 + 그 pseudo)에 걸린 애니메이션만 본다 — 칸 안의 다른 요소(작업 중 표시 등)는 이 시험의 대상이 아니다.
       const got = await page.evaluate(([s, ps]) => {
-        const cs = getComputedStyle(document.querySelector(s as string)!, (ps as string) || null);
+        const el = document.querySelector(s as string)!;
+        const mine = el.getAnimations({ subtree: true }).filter((a) => {
+          const fx = a.effect as KeyframeEffect;
+          return fx.target === el && (fx.pseudoElement || '') === ps;
+        });
         return {
-          name: cs.animationName, dur: cs.animationDuration,
-          ease: cs.animationTimingFunction, count: cs.animationIterationCount,
+          anims: mine.map((a) => (a as CSSAnimation).animationName || 'web-animation'),
+          willChange: getComputedStyle(el, (ps as string) || null).willChange,
         };
       }, [sel, pseudo || ''] as const);
-      expect(got.name, `${name}: 맥박이 없다`).toMatch(/^attn-pulse-/);
-      expect(got.dur, `${name}: 주기`).toBe('2s');
-      expect(got.ease, `${name}: 가감속`).toBe('ease-in-out');
-      expect(got.count, `${name}: 반복`).toBe('infinite');
+      expect(got.anims, `${name}: 겹에 CSS 애니메이션이 남았다 — 화면 주사율로 프레임을 만든다`).toEqual([]);
+      expect(got.willChange, `${name}: 겹이 합성 레이어가 아니다 — opacity 를 바꿀 때마다 다시 칠한다`).toBe('opacity');
     }
   });
 
@@ -95,12 +123,13 @@ test.describe('주의 표식의 맥박', () => {
       expect(await sampleAt(page, sel, prop, 2000, pseudo), `${name}: 돌아오지 않는다`).toBe(peak);
 
       // FR-ATP-4: 색만 잃고 자리는 지킨다.
-      const box = (t: number) => page.evaluate(([s, ms]) => {
-        const el = document.querySelector(s as string)!;
-        for (const a of el.getAnimations({ subtree: true })) { a.pause(); a.currentTime = ms as number; }
-        const r = el.getBoundingClientRect();
-        return [Math.round(r.width), Math.round(r.height)];
-      }, [sel, t] as const);
+      const box = async (t: number) => {
+        await sampleAt(page, sel, prop, t, pseudo);
+        return page.evaluate((s) => {
+          const r = document.querySelector(s as string)!.getBoundingClientRect();
+          return [Math.round(r.width), Math.round(r.height)];
+        }, sel);
+      };
       expect(await box(1000), `${name}: 표식이 사라진 순간 크기가 변했다`).toEqual(await box(0));
     }
   });
@@ -166,53 +195,59 @@ test.describe('주의 표식의 맥박', () => {
     expect(got.ownShadow, '요소 자신이 또 링을 그린다').not.toContain('inset');
   });
 
-  // V-ATP-4
+  // V-ATP-4 (PERF 5.3 개정): 알람이 걷히면 맥박 타이머가 멎고 규칙이 사라진다 — 합성 레이어도 놓는다.
   test('알람이 걷히면 맥박도 없다', async ({ page }) => {
     await waitForInit(page);
-    await markAll(page);
-    const anim = ([sel, pseudo]: [string, string]) => page.evaluate(([s, ps]) =>
-      getComputedStyle(document.querySelector(s as string)!, (ps as string) || null).animationName,
-    [sel, pseudo] as const);
-
-    for (const t of [['#area .pn', '::after'], ['#windows .sbl-item', '::before']] as Array<[string, string]>) {
-      expect(await anim(t), `${t[0]}: 맥박이 없다`).toMatch(/^attn-pulse-/);
-      await page.evaluate((s) => document.querySelector(s)!.classList.remove('attn'), t[0]);
-      expect(await anim(t), `${t[0]}: 알람이 걷혔는데 맥박이 남았다`).toBe('none');
-    }
+    const id = await raiseAttn(page);
+    await page.evaluate((t) => { const a = (window as any).app; a.testing.attnClear(t); a.testing.attnRefresh(); }, id);
+    expect(await page.evaluate((i) => !!document.getElementById(i), PULSE_STYLE_ID), '알람이 걷혔는데 맥박 규칙이 남았다').toBe(false);
   });
-  // UX_BATCH11_SRS TC-APC-1: 요소 자신은 움직이지 않고, 겹의 키프레임은 opacity 만 움직인다.
+
+  // PERF 5.3 (FR-ACT-3 · NFR-ACT-2): 맥박은 2초 주기로 사라졌다 돌아오고, 갱신은 초당 10회 이하다.
+  test('맥박은 2초 주기로 돌고 초당 10회 이하로 갱신한다', async ({ page }) => {
+    await waitForInit(page);
+    await raiseAttn(page);
+    // 규칙의 값은 사건을 내지 않는다 — 프레임마다 읽어 바뀐 횟수를 센다(타이머보다 프레임이 잦다).
+    const got = await page.evaluate(([id, ms]) => new Promise<number[]>((res) => {
+      const rule = (document.getElementById(id as string) as HTMLStyleElement).sheet!.cssRules[0] as CSSStyleRule;
+      const seen: number[] = [];
+      let prev = rule.style.opacity;
+      const end = performance.now() + (ms as number);
+      const step = () => {
+        if (rule.style.opacity !== prev) { prev = rule.style.opacity; seen.push(Number(prev)) }
+        if (performance.now() < end) requestAnimationFrame(step); else res(seen);
+      };
+      requestAnimationFrame(step);
+    }), [PULSE_STYLE_ID, PULSE_WATCH_MS] as const);
+    expect(got.length, '맥박이 돌지 않는다').toBeGreaterThan(0);
+    expect(got.length, '갱신이 너무 잦다').toBeLessThanOrEqual(PULSE_MAX_PER_S * PULSE_WATCH_MS / 1000);
+    expect(Math.min(...got), '한 주기 안에 사라지지 않는다').toBeLessThan(0.1);
+    expect(Math.max(...got), '한 주기 안에 돌아오지 않는다').toBeGreaterThan(0.9);
+  });
+
+  // UX_BATCH11_SRS TC-APC-1 (PERF 5.3 개정): 요소 자신은 움직이지 않는다 — 변수는 겹의 opacity 에만 쓰인다.
   test('맥박은 겹의 opacity 하나만 움직인다 (TC-APC-1)', async ({ page }) => {
     await waitForInit(page);
     await markAll(page);
-    for (const [name, sel] of TARGETS) {
-      const got = await page.evaluate((s) => {
-        const el = document.querySelector(s as string)!;
-        const own = getComputedStyle(el).animationName;
-        const props = new Set<string>();
-        for (const a of el.getAnimations({ subtree: true })) {
-          const fx = a.effect as KeyframeEffect;
-          if (fx.target !== el) continue;
-          for (const k of fx.getKeyframes()) for (const p of Object.keys(k)) props.add(p);
-        }
-        return { own, props: [...props].filter((p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p)) };
-      }, sel);
-      expect(got.own, `${name}: 요소 자신이 움직인다`).toBe('none');
-      expect(got.props, `${name}: opacity 밖의 속성이 움직인다`).toEqual(['opacity']);
+    for (const [name, sel, , pseudo] of TARGETS) {
+      await sampleAt(page, sel, 'opacity', 1000, pseudo);
+      const own = await page.evaluate((s) => getComputedStyle(document.querySelector(s as string)!).opacity, sel);
+      expect(own, `${name}: 요소 자신이 사라진다`).toBe('1');
     }
   });
 
-  // UX_BATCH11_SRS TC-APC-3 · FR-ATP-5: 움직임을 줄이면 맥박이 멎고 표식은 늘 보인다.
+  // UX_BATCH11_SRS TC-APC-3 · FR-ATP-5 (PERF 5.3 개정): 움직임을 줄이면 맥박 타이머가 돌지 않고 표식은 늘 보인다.
   test('움직임을 줄이면 맥박이 없고 표식이 보인다 (TC-APC-3)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await waitForInit(page);
-    await markAll(page);
+    await raiseAttn(page, false);
+    await markAllNoPulse(page);
+    // **예외 (`TEST-16`)**: 맥박 규칙이 **서지 않음**을 잰다 — 섰다면 묶음을 실은 뒤 곧바로 섰다.
+    await page.waitForTimeout(PULSE_WATCH_MS / 4);
+    expect(await page.evaluate((i) => !!document.getElementById(i), PULSE_STYLE_ID), '맥박이 돈다').toBe(false);
     for (const [name, sel, , pseudo] of TARGETS) {
-      const got = await page.evaluate(([s, ps]) => {
-        const cs = getComputedStyle(document.querySelector(s as string)!, ps as string);
-        return { anim: cs.animationName, op: cs.opacity };
-      }, [sel, pseudo || ''] as const);
-      expect(got.anim, `${name}: 맥박이 돈다`).toBe('none');
-      expect(got.op, `${name}: 표식이 보이지 않는다`).toBe('1');
+      const op = await page.evaluate(([s, ps]) => getComputedStyle(document.querySelector(s as string)!, ps as string).opacity, [sel, pseudo || ''] as const);
+      expect(op, `${name}: 표식이 보이지 않는다`).toBe('1');
     }
   });
 });

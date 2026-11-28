@@ -58,6 +58,7 @@ Object.assign(TerminalTool.prototype, {
    * 입력은 보류된다. 보고 응답은 이 자리를 지나지 않는다 (D-14).
    */
   _userInput(s){
+    this.blink.wake();   // PERF 5.4
     if(s==='\x03'&&this.term&&this.term.hasSelection()){ this._copySelection(); return }
     this._sendText(s,true);
   },
