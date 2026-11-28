@@ -11,7 +11,7 @@ mod state;
 mod validate;
 
 pub use recover::{Orphan, close_inherited_sockets, find_orphans, recover};
-pub use reload::{Deps, ExecFn, PREFLIGHT_WITHIN, PreflightFn, Reloader};
+pub use reload::{ChatFn, Deps, ExecFn, PREFLIGHT_WITHIN, PreflightFn, Reloader};
 pub use restore::{inherit_listeners, restore};
 pub use state::{State, read_state, write_state};
 pub use validate::{Env, Gate, preflight, validate};

@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::service::{
-    KIND_DIRECT, Member, NOTIFY_CALLED, NodeInfo, OnlineView, Room, RoomInfo, Service, State,
-    part_in_room, party_ok, record_locked,
+    KIND_DIRECT, Member, NOTIFY_CALLED, NodeInfo, OnlineView, Participant, Room, RoomInfo, Service,
+    State, part_in_room, party_ok, record_locked,
 };
 
 pub(crate) fn sort_members(ms: &mut [Member]) {
@@ -79,6 +79,11 @@ impl Service {
 
     /// pid 에게 보이는 방이다. 방은 이 노드의 참가자나 닿는 노드의 참가자가 들어 있다고 말할 때만
     /// 있다(FR-PCH-21). 개인채팅은 두 참가자에게만 보인다(FR-PCH-15).
+    /// 이 노드의 참가자 하나다. 없으면 `None` 이다 (PERF FR-CKP-3).
+    pub fn participant(&self, pid: &str) -> Option<Participant> {
+        self.lock().parts.get(pid).map(|p| p.p.clone())
+    }
+
     pub fn rooms(&self, pid: &str) -> Vec<RoomInfo> {
         let st = self.lock();
         if !st.parts.contains_key(pid) {

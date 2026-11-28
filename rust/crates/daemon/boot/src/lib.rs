@@ -146,6 +146,8 @@ fn serve(home: &str, version: &str, daemon_build: &str, handover_fd: i64) {
     );
     listen(&home_path, &ps, inherited.as_ref());
     // DAEMON_SESSION_KEEP_SRS: Windows 는 교체기가 거절한다 (D-DSK-7).
+    // PERF FR-CKP-1: 채팅은 교체기보다 늦게 선다 — 교체기는 이 자리로 채팅 소켓을 찾는다.
+    let chat_slot: edge::ChatSlot = Arc::default();
     let reloader = swap::Reloader::new(swap::Deps {
         home: home_path.clone(),
         tools: Arc::clone(&pm),
@@ -157,11 +159,13 @@ fn serve(home: &str, version: &str, daemon_build: &str, handover_fd: i64) {
         },
         preflight: None,
         exec: Arc::new(sys::exec),
+        chat: Some(edge::chat_handover(Arc::clone(&chat_slot))),
     });
     ps.set_reloader(Some(reloader.into_ipc()));
 
     // PEER_DAEMON_SRS §3.5a: 데몬이 노드다.
-    let close_edge = start_edge(&home_path, &ps);
+    let chat_carry = inherited.as_ref().and_then(edge::chat_carry);
+    let close_edge = start_edge(&home_path, &ps, chat_carry, &chat_slot);
 
     let shutdown = CancellationToken::new();
     let signals = sys::shutdown_signals(platform.process.shutdown_signals());

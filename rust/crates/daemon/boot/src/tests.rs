@@ -72,7 +72,7 @@ async fn start_edge_identity_and_node_socket() {
     let pm = Arc::new(ToolManager::new(&tools.path().to_string_lossy(), None));
     let ps = PanedServer::new(Arc::clone(&pm), &home.join("s"), None);
 
-    let close_edge = start_edge(&home, &ps);
+    let close_edge = start_edge(&home, &ps, None, &std::sync::Arc::default());
 
     assert!(
         home.join(otterenv::EDGE_KEY_FILE).exists(),

@@ -4,6 +4,7 @@
 //! 질의(FR-PCH-60)와 깨움 대기(ISSUE_TREE_CHAT_SRS FR-CAL-9)를 그 세션의 MCP 에 중계한다. 개수와
 //! 글은 저장하지 않는다(NFR-PCH-1).
 
+mod carry;
 mod human;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -22,6 +23,7 @@ use otter_shared_termtext::{self as termtext, FP_SHORT};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+pub use carry::{CarrySession, Handover, SockCarry};
 pub use human::Helper;
 
 /// 표시 이름의 바이트 상한이다.
@@ -60,6 +62,10 @@ pub struct Options {
     pub helper: Option<Arc<dyn Helper>>,
     /// 사람 참가자에게 온 글을 넘긴다. 데몬은 사람의 글을 들지 않는다 (FR-PCH-85).
     pub on_user: Option<OnUserFn>,
+    /// 데몬 교체로 넘겨받은 소켓 상태다 (PERF FR-CKP-3). 없으면 빈 소켓이다.
+    pub carry: Option<SockCarry>,
+    /// 다시 붙지 않은 인계 참가자를 지우기까지다. 0 이면 [`otter_shared_cadence::CHAT_HANDOVER_GRACE`] 다.
+    pub handover_grace: Duration,
 }
 
 impl Options {
@@ -71,6 +77,8 @@ impl Options {
             max_agents: 0,
             helper: None,
             on_user: None,
+            carry: None,
+            handover_grace: Duration::ZERO,
         }
     }
 }
@@ -205,6 +213,8 @@ struct State {
     trees: HashMap<String, HashSet<String>>,
     closed: bool,
     user: Participant,
+    /// 교체로 넘겨받아 아직 다시 붙지 않은 참가자다: 세션 키 → (참가자 id, 도구 id) (PERF D-73).
+    handed: HashMap<String, VecDeque<(String, String)>>,
 }
 
 /// 채팅 소켓이다.
@@ -375,7 +385,12 @@ impl Server {
         if o.max_agents == 0 {
             o.max_agents = chat::MAX_PARTICIPANTS - 1;
         }
-        Arc::new_cyclic(|me| Server {
+        if o.handover_grace.is_zero() {
+            o.handover_grace = otter_shared_cadence::CHAT_HANDOVER_GRACE;
+        }
+        let carry = o.carry.take();
+        let grace = o.handover_grace;
+        let srv = Arc::new_cyclic(|me| Server {
             o,
             st: Mutex::new(State {
                 ln: None,
@@ -390,9 +405,15 @@ impl Server {
                 trees: HashMap::new(),
                 closed: false,
                 user: Participant::default(),
+                handed: HashMap::new(),
             }),
             me: me.clone(),
-        })
+        });
+        if let Some(c) = carry {
+            carry::restore_locked(&mut srv.lock(), &srv.o.chat, c);
+            srv.expire_handed_after(grace);
+        }
+        srv
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -713,8 +734,13 @@ impl Server {
         if st.by_pid.len() >= self.o.max_agents {
             return Err(format!("참가자 상한 {}", self.o.max_agents));
         }
-        let label = self.label(&h.tab, &h.tool);
-        let p = self.o.chat.register(&label, chat::KIND_AGENT);
+        let p = match self.claim_handed(&mut st, &h.session) {
+            Some(p) => p,
+            None => self
+                .o
+                .chat
+                .register(&self.label(&h.tab, &h.tool), chat::KIND_AGENT),
+        };
         let c = Arc::new(Conn {
             c: nc.clone(),
             pid: p.id.clone(),
@@ -969,6 +995,8 @@ impl Server {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_carry;
 #[cfg(test)]
 mod tests_human;
 #[cfg(test)]

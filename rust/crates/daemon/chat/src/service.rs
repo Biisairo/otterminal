@@ -150,6 +150,8 @@ pub struct Options {
     /// 바뀜을 한 번으로 묶을 수 있다.
     pub changed: Option<ChangedFn>,
     pub now: Option<NowFn>,
+    /// 데몬 교체로 넘겨받은 채팅 상태다 (PERF FR-CKP-2). 없으면 빈 채팅이다.
+    pub carry: Option<crate::Carry>,
 }
 
 impl Options {
@@ -162,6 +164,7 @@ impl Options {
             pin: None,
             changed: None,
             now: None,
+            carry: None,
         }
     }
 }
@@ -355,7 +358,7 @@ pub(crate) fn has_record(
 }
 
 /// 이 노드의 참가자가 아무도 들지 않은 방의 기록을 지운다.
-fn drop_unclaimed(st: &mut State) {
+pub(crate) fn drop_unclaimed(st: &mut State) {
     let parts = &st.parts;
     st.rooms
         .retain(|id, _| parts.values().any(|p| p.rooms.contains(id)));
@@ -412,6 +415,9 @@ impl Service {
         });
         {
             let mut st = svc.lock();
+            if let Some(c) = svc.opts.carry.clone() {
+                crate::carry::restore_locked(&mut st, c);
+            }
             svc.announce_locked(&mut st);
         }
         if let Some(changed) = svc.opts.changed.clone() {

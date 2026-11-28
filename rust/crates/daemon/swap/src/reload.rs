@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use otter_daemon_ipc::PanedServer;
+use otter_gocompat::json::RawMessage;
 use otter_gocompat::oserr::go_error_string;
 use otter_shared_handover::{self as handover, ReloadRequest};
 use otter_shared_otterlog::{errorf, infof};
@@ -31,7 +32,12 @@ pub struct Deps {
     /// None 이면 실제 사전 확인([`PREFLIGHT_WITHIN`])이다.
     pub preflight: Option<PreflightFn>,
     pub exec: ExecFn,
+    /// 넘길 채팅 상태다 (PERF FR-CKP-1). 채팅이 서지 않았으면 `None` 이다.
+    pub chat: Option<ChatFn>,
 }
+
+/// 넘길 채팅 상태를 담는다. 채팅 소켓의 `Handover` JSON 이다.
+pub type ChatFn = Arc<dyn Fn() -> Option<RawMessage> + Send + Sync>;
 
 /// 보고 소켓의 교체 요청을 처리한다 (FR-DSK-11~13).
 pub struct Reloader {
@@ -105,6 +111,7 @@ impl Reloader {
             version: handover::VERSION,
             tools: (!tools.is_empty()).then(|| tools.clone()),
             global: self.d.server.export_global(),
+            chat: self.d.chat.as_ref().and_then(|f| f()).unwrap_or_default(),
             paned_fd: raw(&paned),
             report_fd: raw(&report),
         };

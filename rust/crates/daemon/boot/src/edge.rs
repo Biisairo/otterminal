@@ -5,7 +5,7 @@ use std::time::Duration;
 use otter_daemon_chat as chat;
 use otter_daemon_chatsock as chatsock;
 use otter_daemon_ipc::{ChatUser, PanedServer};
-use otter_gocompat::json::RawMessage;
+use otter_gocompat::json::{self, RawMessage};
 use otter_gocompat::oserr::go_error_string;
 use otter_shared_chatwire as chatwire;
 use otter_shared_edge::{Acceptor, Config, Listener};
@@ -22,11 +22,41 @@ pub(crate) const HELPER_DROP: u32 = 3;
 
 type Closer = Box<dyn FnOnce() + Send>;
 
+/// 선 채팅 소켓의 자리다. 교체기가 넘길 채팅을 여기서 담는다 (PERF FR-CKP-1).
+pub(crate) type ChatSlot = Arc<OnceLock<Arc<chatsock::Server>>>;
+
+/// 교체기가 부르는 채팅 담기다. 채팅이 서지 않았으면 `None` 이다.
+pub(crate) fn chat_handover(slot: ChatSlot) -> otter_daemon_swap::ChatFn {
+    Arc::new(move || {
+        let cs = slot.get()?;
+        json::marshal(&cs.handover()).ok().map(RawMessage)
+    })
+}
+
+/// 인계 상태의 채팅 칸을 푼다. 없거나 깨졌으면 빈 채팅으로 선다.
+pub(crate) fn chat_carry(st: &otter_daemon_swap::State) -> Option<chatsock::Handover> {
+    if st.chat.0.is_empty() {
+        return None;
+    }
+    match json::unmarshal(&st.chat.0) {
+        Ok(h) => Some(h),
+        Err(e) => {
+            errorf!(None, "채팅 인계를 읽지 못했다 — 빈 채팅으로 선다: {e}");
+            None
+        }
+    }
+}
+
 /// 데몬의 노드를 세우고 노드 소켓을 듣는다 (PEER_DAEMON_SRS FR-PDM-20~22, §3.5a). 노드를 세우지
 /// 못해도 데몬은 뜬다 — edge 는 503 으로 답한다. 노드가 서면 간선 계층을 유지하고
 /// (EDGE_MESH_SRS FR-EGM-1) 그 위에 채팅을 세운다. 돌려준 함수가 채팅·간선 연결·노드 소켓을
 /// 닫는다. tokio 런타임 안에서 부른다.
-pub fn start_edge(home: &Path, ps: &PanedServer) -> Closer {
+pub fn start_edge(
+    home: &Path,
+    ps: &PanedServer,
+    carry: Option<chatsock::Handover>,
+    slot: &ChatSlot,
+) -> Closer {
     let hostname = otter_shared_platform::hostname().unwrap_or_default();
     let ln: Arc<OnceLock<Listener>> = Arc::new(OnceLock::new());
     let on_config = {
@@ -56,7 +86,7 @@ pub fn start_edge(home: &Path, ps: &PanedServer) -> Closer {
             return Box::new(|| {});
         }
     };
-    let stop_chat = start_chat(home, &n, ps);
+    let stop_chat = start_chat(home, &n, ps, carry, slot);
     let cancel = CancellationToken::new();
     {
         let n = Arc::clone(&n);
@@ -97,7 +127,14 @@ impl ChatUser for ChatUserOf {
 /// 채팅을 간선 계층의 위층으로 세운다 (EDGE_MESH_SRS FR-EGM-40). 채팅 소켓을 열어 MCP 연결을
 /// 참가자로 받는다 (PEER_CHAT_SRS §3.10). 소켓을 열지 못하면 MCP 를 주입하지 않을 뿐 채팅은 그대로
 /// 선다. 사람 참가자를 세워 서버에 잇는다 (§3.11).
-fn start_chat(home: &Path, n: &Arc<Node>, ps: &PanedServer) -> Closer {
+fn start_chat(
+    home: &Path,
+    n: &Arc<Node>,
+    ps: &PanedServer,
+    carry: Option<chatsock::Handover>,
+    slot: &ChatSlot,
+) -> Closer {
+    let (chat_carry, sock_carry) = carry.map_or((None, None), |h| (Some(h.chat), Some(h.sock)));
     let sock: Arc<OnceLock<Arc<chatsock::Server>>> = Arc::new(OnceLock::new());
     let mut o = chat::Options::new(n.identity().clone());
     o.mesh = n.mesh().cloned();
@@ -125,6 +162,7 @@ fn start_chat(home: &Path, n: &Arc<Node>, ps: &PanedServer) -> Closer {
             }
         }));
     }
+    o.carry = chat_carry;
     let s = chat::Service::new(o);
 
     let helper = humancmd::Client {
@@ -141,7 +179,9 @@ fn start_chat(home: &Path, n: &Arc<Node>, ps: &PanedServer) -> Closer {
         co.on_user = Some(Arc::new(move |m: chatwire::Message| ps.push_chat_msg(m)));
     }
     co.helper = Some(Arc::new(helper.clone()));
+    co.carry = sock_carry;
     let cs = chatsock::Server::new(co);
+    let _ = slot.set(Arc::clone(&cs));
     cs.start_user();
     ps.set_chat(Some(Arc::new(ChatUserOf(Arc::clone(&cs)))));
     match cs.listen(&chatwire::socket_path(home)) {

@@ -1592,6 +1592,7 @@ dependencies = [
  "ed25519-dalek",
  "otter-daemon-chat",
  "otter-gocompat",
+ "otter-shared-cadence",
  "otter-shared-chatwire",
  "otter-shared-edge",
  "otter-shared-edgemesh",

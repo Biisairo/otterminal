@@ -20,6 +20,7 @@ const WAIT: Duration = Duration::from_secs(3);
 pub(crate) struct Harness {
     pub srv: Arc<Server>,
     pub svc: Arc<Service>,
+    pub id: otter_shared_edge::Identity,
     pub path: PathBuf,
     mesh: Mesh,
     _rt: tokio::runtime::Runtime,
@@ -35,13 +36,22 @@ impl Drop for Harness {
 }
 
 pub(crate) fn new_harness(f: impl FnOnce(&mut Options)) -> Harness {
+    new_harness_as(None, None, f)
+}
+
+/// 노드 신원 `id` 와 넘겨받은 채팅 상태로 세운다 (PERF FR-CKP). `None` 이면 새 신원·빈 채팅이다.
+pub(crate) fn new_harness_as(
+    id: Option<otter_shared_edge::Identity>,
+    carry: Option<chat::Carry>,
+    f: impl FnOnce(&mut Options),
+) -> Harness {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .unwrap();
     let _g = rt.enter();
     let idir = TempDir::new().unwrap();
-    let id = load_or_create_identity(idir.path()).unwrap();
+    let id = id.unwrap_or_else(|| load_or_create_identity(idir.path()).unwrap());
     let sdir = tempfile::Builder::new()
         .prefix("ottercs")
         .tempdir()
@@ -52,7 +62,8 @@ pub(crate) fn new_harness(f: impl FnOnce(&mut Options)) -> Harness {
     let mesh = Mesh::new(mo);
     let slot: Arc<Mutex<Option<Arc<Server>>>> = Arc::default();
     let s2 = slot.clone();
-    let mut co = chat::Options::new(id);
+    let mut co = chat::Options::new(id.clone());
+    co.carry = carry;
     co.mesh = Some(mesh.clone());
     co.deliver = Some(Arc::new(move |pid, m| {
         let srv = s2.lock().unwrap().clone();
@@ -74,6 +85,7 @@ pub(crate) fn new_harness(f: impl FnOnce(&mut Options)) -> Harness {
     Harness {
         srv,
         svc,
+        id,
         path,
         mesh,
         _rt: rt,

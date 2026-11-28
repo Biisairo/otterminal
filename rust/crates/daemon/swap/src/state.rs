@@ -16,6 +16,9 @@ pub struct State {
     pub tools: Option<Vec<HandoverTool>>,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub global: BTreeMap<String, RawMessage>,
+    /// 채팅 인계다 (PERF FR-CKP-1, D-72). 이 crate 는 내용을 모른다 — 채팅 소켓의 `Handover` JSON 이다.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub chat: RawMessage,
     #[serde(rename = "panedFd")]
     pub paned_fd: u64,
     #[serde(rename = "reportFd")]

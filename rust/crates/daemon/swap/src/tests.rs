@@ -307,7 +307,21 @@ fn full_state() -> State {
         global: BTreeMap::from([("g".into(), RawMessage(b"[1,2]".to_vec()))]),
         paned_fd: 7,
         report_fd: 8,
+        ..State::default()
     }
+}
+
+/// PERF FR-CKP-1: 채팅 칸은 있을 때만 싣는다. 없으면 바이트 꼴이 그대로다.
+#[test]
+fn state_carries_chat_only_when_present() {
+    let st = State {
+        version: handover::VERSION,
+        chat: RawMessage(br#"{"c":1}"#.to_vec()),
+        ..State::default()
+    };
+    let b = String::from_utf8(json::marshal(&st).unwrap()).unwrap();
+    assert!(b.contains(r#""chat":{"c":1}"#), "{b}");
+    assert_eq!(json::unmarshal::<State>(b.as_bytes()).unwrap(), st);
 }
 
 /// 인계 상태의 바이트 꼴(판 2, PERF D-27). 판 1 까지는 Go 와 같은 바이트였다(FR-RSP-22). 판 2 는 도구마다
@@ -411,6 +425,7 @@ impl Rig {
             env: env(euid(), "darwin", &self.self_exe),
             preflight: Some(Arc::new(|_: &str| Ok(()))),
             exec,
+            chat: Some(Arc::new(|| Some(RawMessage(br#"{"c":1}"#.to_vec())))),
         })
     }
 }
@@ -631,6 +646,10 @@ async fn handover_roundtrip_restores_tool() {
         "저장소로 옮긴 줄이 없다 — 시험이 저장소를 지나지 않는다"
     );
     assert_eq!(st.global.get("k").unwrap().0, b"\"v\"");
+    assert_eq!(
+        st.chat.0, br#"{"c":1}"#,
+        "채팅 칸을 싣지 않았다 (PERF FR-CKP-1)"
+    );
     let ht = &st.tools.as_ref().unwrap()[0];
     assert!(String::from_utf8_lossy(&ht.screen).contains("before"));
     assert!(

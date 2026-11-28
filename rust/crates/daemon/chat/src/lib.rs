@@ -4,6 +4,7 @@
 //! 알림과 글을 서명해 망에 퍼뜨린다. 노드는 자기 참가자에 대해서만 말하고, 글은 그 순간 방에 있는
 //! 참가자에게 넘긴 뒤 버린다. 디스크에 아무것도 쓰지 않는다 (NFR-PCH-1).
 
+mod carry;
 mod error;
 mod frame;
 mod human;
@@ -12,6 +13,7 @@ mod service;
 mod upper;
 mod view;
 
+pub use carry::{Carry, CarryPart, CarryRoom};
 pub use error::{
     CODE_BAD_REQUEST, CODE_NO_SUCH_PARTICIPANT, CODE_NO_SUCH_ROOM, CODE_NOT_IN_ROOM,
     CODE_RATE_LIMITED, CODE_TOO_LARGE, Error,
@@ -27,5 +29,7 @@ pub use service::{
 mod tests;
 #[cfg(test)]
 mod tests_call;
+#[cfg(test)]
+mod tests_carry;
 #[cfg(test)]
 mod tests_human;

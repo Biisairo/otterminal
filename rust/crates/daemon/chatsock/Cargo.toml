@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 otter-daemon-chat = { path = "../chat" }
 otter-gocompat = { path = "../../gocompat" }
+otter-shared-cadence = { path = "../../shared/cadence" }
 otter-shared-chatwire = { path = "../../shared/chatwire" }
 otter-shared-otterlog = { path = "../../shared/otterlog" }
 otter-shared-humancmd = { path = "../../shared/humancmd" }
