@@ -183,6 +183,14 @@ pub(crate) fn evaluate_wait(
     None
 }
 
+/// 마지막 출력 시각(unix ns)과 그 뒤 경과를 적는다. 0 은 출력을 본 적이 없다는 뜻이라 적지 않는다.
+fn note_last_output(st: &mut ToolStatus, last: i64) {
+    if last > 0 {
+        st.last_output_at = last;
+        st.quiet_ms = (unix_nanos_now() - last) / 1_000_000;
+    }
+}
+
 /// Go `nextWaitEval`: 알림 없이 판정이 바뀔 수 있는 가장 이른 시각이다.
 fn next_wait_eval(
     cond: &str,
@@ -242,6 +250,15 @@ impl Server {
     pub(crate) fn tool_status_at(&self, tool_id: &str, lv: Liveness) -> ToolStatus {
         let mut st = self.tool_status_of(tool_id, lv == Liveness::Alive);
         st.live_unknown = lv == Liveness::Unknown;
+        // PERF FR-OUT-5 (D-71): 데몬은 좌석 없는 도구의 출력을 밀지 않아 거울 값이 낡는다 — 데몬에 묻는다.
+        if let Some(at) = self
+            .deps
+            .tools
+            .as_ref()
+            .and_then(|h| h.last_output_at(tool_id))
+        {
+            note_last_output(&mut st, at);
+        }
         st
     }
 
@@ -266,11 +283,7 @@ impl Server {
         {
             activity::WORKING.clone_into(&mut st.state);
         }
-        let last = attn.last_output_at(tool_id);
-        if last > 0 {
-            st.last_output_at = last;
-            st.quiet_ms = (unix_nanos_now() - last) / 1_000_000;
-        }
+        note_last_output(&mut st, attn.last_output_at(tool_id));
         (st.context, st.usage) = self.tool_usage_view(tool_id);
         st.subagents = self.fresh_subagents(tool_id);
         st

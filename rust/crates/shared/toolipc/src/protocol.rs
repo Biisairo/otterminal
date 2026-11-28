@@ -51,6 +51,8 @@ pub const METHOD_EDGE_PORT: &str = "edgeport";
 pub const METHOD_CHAT: &str = "chat";
 /// 복구 판정의 셸 상태 (FR-RRC-10). FEATURE_SHELL_PROBE 를 말한 데몬에만 보낸다.
 pub const METHOD_SHELL_PROBE: &str = "shellprobe";
+/// 도구의 마지막 출력 시각을 묻는다 (PERF FR-OUT-5, D-71).
+pub const METHOD_LAST_OUTPUT: &str = "lastoutput";
 
 pub const EVENT_OUTPUT: &str = "output";
 pub const EVENT_FOREGROUND: &str = "fg";
@@ -102,6 +104,8 @@ pub const FEATURE_SHELL_PROBE: &str = "shellprobe";
 
 /// 화면 상태 스냅숏(`screen`)과 그 설정(`screenconfig`)을 안다 (PERF FR-TRM-4, D-18·D-25).
 pub const FEATURE_SCREEN_STATE: &str = "screen";
+/// 좌석(D-23)을 쥔 도구의 출력만 민다. 데몬은 `lastoutput` 에 답한다 (PERF FR-OUT-1~6). 양쪽이 말한다.
+pub const FEATURE_OUTPUT_SEAT: &str = "outseat";
 
 /// 이 데몬이 hello 에서 말하는 기능이다.
 pub const DAEMON_FEATURES: &[&str] = &[
@@ -115,6 +119,7 @@ pub const DAEMON_FEATURES: &[&str] = &[
     FEATURE_CHAT,
     FEATURE_SHELL_PROBE,
     FEATURE_SCREEN_STATE,
+    FEATURE_OUTPUT_SEAT,
 ];
 /// 서버가 hello 에서 말하는 기능이다.
 pub const SERVER_FEATURES: &[&str] = &[
@@ -122,6 +127,7 @@ pub const SERVER_FEATURES: &[&str] = &[
     FEATURE_ATTENTION,
     FEATURE_EDGE,
     FEATURE_CHAT,
+    FEATURE_OUTPUT_SEAT,
 ];
 
 /// 상대가 말한 기능 목록에 name 이 있는가다. 말하지 않은 옛 상대는 아무것도 갖지 않는다.
@@ -293,6 +299,20 @@ pub struct SeatParams {
 pub struct SeatResult {
     #[serde(rename = "repliedEnd")]
     pub replied_end: i64,
+}
+
+/// 마지막 출력 시각의 질의다 (PERF FR-OUT-5).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "toolipc.LastOutputParams")]
+pub struct LastOutputParams {
+    pub id: String,
+}
+
+/// 도구의 마지막 출력 시각(unix ns)이다. 출력이 없었으면 0 이다.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "toolipc.LastOutputResult")]
+pub struct LastOutputResult {
+    pub at: i64,
 }
 
 /// 찾기 줄의 "이전 기록에서 찾기"(D-21)다. 선택지는 찾기 줄과 같다.

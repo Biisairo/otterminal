@@ -85,6 +85,10 @@ pub(crate) fn hello(c: &Conn, req: &PanedRequest) -> Line {
             .store(has(ipc::FEATURE_EDGE), std::sync::atomic::Ordering::SeqCst);
         c.chat
             .store(has(ipc::FEATURE_CHAT), std::sync::atomic::Ordering::SeqCst);
+        c.out_seat.store(
+            has(ipc::FEATURE_OUTPUT_SEAT),
+            std::sync::atomic::Ordering::SeqCst,
+        );
     }
     ok(
         req.id,
@@ -325,6 +329,27 @@ pub(crate) fn seat(c: &Conn, req: &PanedRequest) -> Line {
         );
     };
     ok(req.id, &ipc::SeatResult { replied_end })
+}
+
+/// 도구의 마지막 출력 시각이다 (PERF FR-OUT-5, D-71). 없는 도구는 CODE_NOT_FOUND 다.
+pub(crate) fn last_output(c: &Conn, req: &PanedRequest) -> Line {
+    let p: ipc::LastOutputParams = match decode(req) {
+        Ok(p) => p,
+        Err(l) => return l,
+    };
+    let Some(t) = c.pm.get(&p.id) else {
+        return err_msg(
+            req.id,
+            ipc::CODE_NOT_FOUND,
+            &ManagerError::NotFound.to_string(),
+        );
+    };
+    ok(
+        req.id,
+        &ipc::LastOutputResult {
+            at: t.last_output_at(),
+        },
+    )
 }
 
 /// 줄 저장소 검색이다(D-21). 깨진 정규식은 CODE_INVALID_PARAMS, 없는 도구는 CODE_NOT_FOUND 다.

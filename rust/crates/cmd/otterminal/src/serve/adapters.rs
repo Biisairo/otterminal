@@ -65,6 +65,15 @@ impl ToolHub for Hub {
     fn seat_tool(&self, id: &str, held: bool) -> Result<i64, ToolError> {
         self.0.seat_tool(id, held).map_err(tool_err)
     }
+    fn last_output_at(&self, id: &str) -> Option<i64> {
+        if !self
+            .0
+            .has_feature(otter_shared_toolipc::FEATURE_OUTPUT_SEAT)
+        {
+            return None;
+        }
+        self.0.last_output_at(id).ok().filter(|at| *at > 0)
+    }
     fn search_tool(
         &self,
         p: &otter_shared_toolipc::SearchParams,

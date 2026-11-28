@@ -11,15 +11,16 @@ use otter_shared_toolhub::{
 use otter_shared_toolipc::{
     BackgroundListResult, BusyManyParams, BusyManyResult, BusyResult, CODE_NOT_FOUND,
     CODE_TOOL_CAP, CreateParams, CreateResult, CwdResult, FEATURE_BUSY_MANY, FEATURE_NOTIFY,
-    FEATURE_SHELL_PROBE, HistoryParams, HistoryResult, IdParams, METHOD_BACKGROUND_LIST,
-    METHOD_BUSY, METHOD_BUSY_MANY, METHOD_CREATE, METHOD_CWD, METHOD_HISTORY, METHOD_INPUT,
-    METHOD_KILL, METHOD_LIST, METHOD_PASTE, METHOD_RESIZE, METHOD_RESIZE_NOTIFY, METHOD_RESTORE,
-    METHOD_SCREEN, METHOD_SCREEN_CONFIG, METHOD_SCREEN_TEXT, METHOD_SEARCH, METHOD_SEAT,
-    METHOD_SET_BACKGROUND, METHOD_SHELL_PROBE, METHOD_SNAPSHOT, METHOD_TERMINATE, METHOD_WRITE,
-    PasteParams, ResizeParams, RestoreParams, ScreenConfigParams, ScreenParams, ScreenResult,
-    ScreenTextParams, ScreenTextResult, SearchHit, SearchParams, SearchResult, SeatParams,
-    SeatResult, SetBackgroundParams, SetBackgroundResult, ShellProbeParams, ShellProbeResult,
-    SnapshotParams, SnapshotResult, TerminateParams, WriteParams,
+    FEATURE_SHELL_PROBE, HistoryParams, HistoryResult, IdParams, LastOutputParams,
+    LastOutputResult, METHOD_BACKGROUND_LIST, METHOD_BUSY, METHOD_BUSY_MANY, METHOD_CREATE,
+    METHOD_CWD, METHOD_HISTORY, METHOD_INPUT, METHOD_KILL, METHOD_LAST_OUTPUT, METHOD_LIST,
+    METHOD_PASTE, METHOD_RESIZE, METHOD_RESIZE_NOTIFY, METHOD_RESTORE, METHOD_SCREEN,
+    METHOD_SCREEN_CONFIG, METHOD_SCREEN_TEXT, METHOD_SEARCH, METHOD_SEAT, METHOD_SET_BACKGROUND,
+    METHOD_SHELL_PROBE, METHOD_SNAPSHOT, METHOD_TERMINATE, METHOD_WRITE, PasteParams, ResizeParams,
+    RestoreParams, ScreenConfigParams, ScreenParams, ScreenResult, ScreenTextParams,
+    ScreenTextResult, SearchHit, SearchParams, SearchResult, SeatParams, SeatResult,
+    SetBackgroundParams, SetBackgroundResult, ShellProbeParams, ShellProbeResult, SnapshotParams,
+    SnapshotResult, TerminateParams, WriteParams,
 };
 
 use crate::client::{Inner, TOOL_CALL_TIMEOUT, TOOL_CREATE_TIMEOUT, ToolClient, lock, result_key};
@@ -433,6 +434,19 @@ impl ToolClient {
             e => e,
         })?;
         Ok(r.replied_end)
+    }
+
+    /// 데몬이 아는 도구의 마지막 출력 시각(unix ns, 없었으면 0)이다 (PERF FR-OUT-5, D-71). 데몬은 좌석을
+    /// 쥐지 않은 도구의 출력을 밀지 않으므로 서버의 거울 값은 낡을 수 있다. "없음" 은 [`Error::ToolNotFound`] 다.
+    pub fn last_output_at(&self, id: &str) -> Result<i64, Error> {
+        let params = LastOutputParams { id: id.to_owned() };
+        let r: LastOutputResult = self
+            .call(METHOD_LAST_OUTPUT, &params)
+            .map_err(|e| match e {
+                Error::Rpc(r) if r.code == CODE_NOT_FOUND => Error::ToolNotFound(id.to_owned()),
+                e => e,
+            })?;
+        Ok(r.at)
     }
 
     /// 줄 저장소 검색 (D-21). "없음" 은 [`Error::ToolNotFound`] 다.

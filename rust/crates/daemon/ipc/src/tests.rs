@@ -136,7 +136,7 @@ async fn hello_wire_golden() {
     let mut c = raw(&d.sock);
     assert_eq!(
         c.call(r#"{"id":1,"method":"hello","params":{"server_pid":0}}"#),
-        r#"{"id":1,"result":{"build":"b","features":["fgtick","snapnotfound","notify","busymany","records","attention","edge","chat","shellprobe","screen"],"version":1}}"#
+        r#"{"id":1,"result":{"build":"b","features":["fgtick","snapnotfound","notify","busymany","records","attention","edge","chat","shellprobe","screen","outseat"],"version":1}}"#
     );
 }
 
@@ -481,6 +481,7 @@ async fn rust_toolclient_interop() {
 
 mod fake;
 mod features;
+mod outseat;
 mod push;
 mod queue;
 mod reports;

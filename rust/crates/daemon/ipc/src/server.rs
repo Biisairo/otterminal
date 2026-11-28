@@ -406,7 +406,7 @@ impl Inner {
         p.wire_relay_once(move |base_exit| {
             let on_output: otter_shared_toolhub::OutputFn =
                 Arc::new(move |id: &str, data: &[u8], end: i64| {
-                    if let Some(c) = curr_of(&w1) {
+                    if let Some(c) = curr_of(&w1).filter(|c| c.wants_output(id)) {
                         c.enqueue(
                             &ipc::OutputEvent {
                                 data: data.to_vec(),

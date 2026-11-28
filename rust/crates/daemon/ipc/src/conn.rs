@@ -50,6 +50,8 @@ pub(crate) struct Conn {
     pub attention: AtomicBool,
     pub edge: AtomicBool,
     pub chat: AtomicBool,
+    /// 서버가 `outseat` 를 말했다 — 좌석을 쥔 도구의 출력만 민다 (PERF FR-OUT-1·6).
+    pub out_seat: AtomicBool,
     pub srv: Weak<Inner>,
     /// 이 연결이 쥔 답장 좌석 수다(도구별). 연결이 끝나면 모두 놓는다(D-23).
     seats: Mutex<HashMap<String, usize>>,
@@ -84,6 +86,7 @@ impl Conn {
             attention: AtomicBool::new(false),
             edge: AtomicBool::new(false),
             chat: AtomicBool::new(false),
+            out_seat: AtomicBool::new(false),
             srv,
             seats: Mutex::default(),
         });
@@ -143,6 +146,11 @@ impl Conn {
             g.remove(id);
         }
         Some(end)
+    }
+
+    /// 이 연결에 도구의 출력을 밀어야 하는가 (PERF FR-OUT-1). `outseat` 를 말하지 않은 서버는 모든 출력을 받는다.
+    pub fn wants_output(&self, id: &str) -> bool {
+        !self.out_seat.load(Ordering::SeqCst) || lock(&self.seats).contains_key(id)
     }
 
     pub fn is_done(&self) -> bool {
@@ -300,6 +308,7 @@ impl Conn {
             ipc::METHOD_SCREEN_CONFIG => handlers::screen_config(self, &req),
             ipc::METHOD_HISTORY => handlers::history(self, &req),
             ipc::METHOD_SEAT => handlers::seat(self, &req),
+            ipc::METHOD_LAST_OUTPUT => handlers::last_output(self, &req),
             ipc::METHOD_SEARCH => {
                 return self.go_slow(false, move |c| handlers::search(c, &req));
             }

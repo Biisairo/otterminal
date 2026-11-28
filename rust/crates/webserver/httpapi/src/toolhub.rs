@@ -63,6 +63,11 @@ pub trait ToolHub: Send + Sync {
     /// 깬 브라우저의 답장 좌석을 데몬에서 쥐거나 놓는다 (D-23). 답은 데몬 화면 상태가 마지막으로 답한
     /// 출력의 끝 오프셋이다.
     fn seat_tool(&self, id: &str, held: bool) -> Result<i64, ToolError>;
+    /// 데몬이 아는 도구의 마지막 출력 시각(unix ns)이다. 모르면(옛 데몬·끊김·출력 없음) `None` 이고 부르는
+    /// 쪽은 주의 추적기의 거울 값을 쓴다 (PERF FR-OUT-5, D-71).
+    fn last_output_at(&self, _id: &str) -> Option<i64> {
+        None
+    }
     /// 줄 저장소 검색 (D-21). 일치는 새 줄부터다.
     fn search_tool(
         &self,
@@ -141,6 +146,9 @@ impl ToolHub for ReqHub {
     }
     fn seat_tool(&self, id: &str, held: bool) -> Result<i64, ToolError> {
         self.hub.seat_tool(id, held)
+    }
+    fn last_output_at(&self, id: &str) -> Option<i64> {
+        self.hub.last_output_at(id)
     }
     fn search_tool(
         &self,

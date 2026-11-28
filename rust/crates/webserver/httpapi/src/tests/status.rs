@@ -162,6 +162,38 @@ async fn wait_quiescence_ready() {
     assert_eq!(r.json()["reason"], "quiescence");
 }
 
+/// 데몬이 마지막 출력 시각을 아는 판(PERF FR-OUT-5, D-71) — 서버는 숨은 도구의 출력을 받지 않는다.
+fn daemon_clock_env(at: i64) -> Env {
+    tracked_with(&["p1"], |d| {
+        let h = FakeHub::default();
+        h.seed("p1", "p1");
+        h.last_out.lock().unwrap().insert("p1".to_owned(), at);
+        d.tools = Some(Arc::new(h));
+    })
+}
+
+#[tokio::test]
+async fn status_uses_daemon_last_output() {
+    let at = now_ns() - 1_000_000_000;
+    let env = daemon_clock_env(at);
+    store_output(&env, now_ns() - 10_000_000_000);
+    let o = status(&env, "id=p1").await.json();
+    assert_eq!(o["lastOutputAt"], at, "{o}");
+    let q = o["quietMs"].as_i64().unwrap();
+    assert!((1_000..READY_QUIET_MS).contains(&q), "{o}");
+}
+
+#[tokio::test]
+async fn wait_ready_follows_daemon_clock() {
+    let env = daemon_clock_env(now_ns());
+    store_output(&env, now_ns() - 10_000_000_000);
+    assert_eq!(
+        wait(&env, "id=p1&for=ready&timeoutMs=150").await.json()["status"],
+        "timeout",
+        "서버의 낡은 거울 값으로 준비라고 판정했다"
+    );
+}
+
 #[tokio::test]
 async fn wait_not_quiet_yet_is_not_ready() {
     let env = status_env();

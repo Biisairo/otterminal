@@ -26,7 +26,7 @@ fn hello_params_wire() {
     let _pc = dial(&sock);
     assert_eq!(
         next_line(&lines),
-        r#"{"id":0,"method":"hello","params":{"features":["reports","attention","edge","chat"]}}"#
+        r#"{"id":0,"method":"hello","params":{"features":["reports","attention","edge","chat","outseat"]}}"#
     );
 }
 
@@ -619,6 +619,7 @@ fn ext_request_wire() {
     });
     let _ = pc.screen_config(2000);
     let _ = pc.seat_tool("t1", true);
+    let _ = pc.last_output_at("t1");
     let want = [
         r#"{"id":1,"method":"recordset","params":{"kind":"agent","tool":"t1","value":{"a":1}}}"#,
         r#"{"id":2,"method":"recordset","params":{"kind":"limits","value":null}}"#,
@@ -632,6 +633,7 @@ fn ext_request_wire() {
         r#"{"id":10,"method":"chat","params":{"op":"rooms"}}"#,
         r#"{"id":11,"method":"screenconfig","params":{"historyLines":2000}}"#,
         r#"{"id":12,"method":"seat","params":{"held":true,"id":"t1"}}"#,
+        r#"{"id":13,"method":"lastoutput","params":{"id":"t1"}}"#,
     ];
     for w in want {
         assert_eq!(next_line(&lines), w);

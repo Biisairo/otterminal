@@ -76,6 +76,8 @@ pub(crate) struct FakeHub {
     pub(crate) resizes: Mutex<Vec<(String, u16, u16)>>,
     /// 데몬이 hello 에서 말한 판 (Go `infoHub`).
     pub(crate) daemon: DaemonInfo,
+    /// `last_output_at` 의 답 — 데몬이 아는 도구별 마지막 출력 시각(ns). 없으면 모른다(PERF FR-OUT-5).
+    pub(crate) last_out: Mutex<HashMap<String, i64>>,
 }
 
 impl FakeHub {
@@ -168,6 +170,9 @@ impl ToolHub for FakeHub {
             .unwrap()
             .push((id.to_owned(), held, subscribed));
         Ok(self.replied_end)
+    }
+    fn last_output_at(&self, id: &str) -> Option<i64> {
+        self.last_out.lock().unwrap().get(id).copied()
     }
     fn search_tool(
         &self,
