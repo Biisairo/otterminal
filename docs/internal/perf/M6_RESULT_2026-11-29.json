@@ -1,0 +1,308 @@
+{
+ "H-otterminal-pf5final-0": {
+  "load": {
+   "chromeCpuPct": 5.669573290010276,
+   "framesPerS": 29.6740824243228,
+   "wsFramesPerS": 59.61340804349988,
+   "inputP95": 18,
+   "serverCpuPct": 0.795729584562846,
+   "serverCswPerS": 743,
+   "daemonCpuPct": 1.724080766552833,
+   "daemonCswPerS": 1423.6666666666667,
+   "mainThreadBusyPct": 1.549215874805212
+  }
+ },
+ "H-otterminal-pf5final-1": {
+  "load": {
+   "chromeCpuPct": 5.165905026822967,
+   "framesPerS": 29.439035697728325,
+   "wsFramesPerS": 57.719054242002784,
+   "inputP95": 20.700000047683716,
+   "serverCpuPct": 0.7285250678852905,
+   "serverCswPerS": 727.8666666666667,
+   "daemonCpuPct": 1.6557387906483874,
+   "daemonCswPerS": 1404.9333333333334,
+   "mainThreadBusyPct": 1.4132823365785814
+  }
+ },
+ "H-otterminal-pf5final-2": {
+  "load": {
+   "chromeCpuPct": 13.359920239282152,
+   "framesPerS": 30.14290461947491,
+   "wsFramesPerS": 56.86274509803921,
+   "inputP95": 21.300000190734863,
+   "serverCpuPct": 1.694915254237288,
+   "serverCswPerS": 752.6666666666666,
+   "daemonCpuPct": 3.7554004652708537,
+   "daemonCswPerS": 1412.9,
+   "mainThreadBusyPct": 3.8733067464273843
+  }
+ },
+ "H-otterminal-pf6m6-0": {
+  "load": {
+   "chromeCpuPct": 5.474815847103326,
+   "framesPerS": 29.696728382772577,
+   "wsFramesPerS": 59.72526378658172,
+   "inputP95": 17.5,
+   "serverCpuPct": 0.2986263189329085,
+   "serverCswPerS": 245.2,
+   "daemonCpuPct": 1.2608666799389474,
+   "daemonCswPerS": 868.9,
+   "mainThreadBusyPct": 1.458540712721481
+  }
+ },
+ "H-otterminal-pf6m6-1": {
+  "load": {
+   "chromeCpuPct": 7.325400245284895,
+   "framesPerS": 29.666213663031588,
+   "wsFramesPerS": 57.74139016871623,
+   "inputP95": 15.700000047683716,
+   "serverCpuPct": 0.4309058967814644,
+   "serverCswPerS": 250.5,
+   "daemonCpuPct": 1.6904769796811296,
+   "daemonCswPerS": 904.7333333333333,
+   "mainThreadBusyPct": 2.034856972388876
+  }
+ },
+ "H-otterminal-pf6m6-2": {
+  "load": {
+   "chromeCpuPct": 15.751440274401414,
+   "framesPerS": 29.937726864031436,
+   "wsFramesPerS": 57.71087948316627,
+   "inputP95": 22.200000047683716,
+   "serverCpuPct": 0.8991308401878184,
+   "serverCswPerS": 226.33333333333334,
+   "daemonCpuPct": 3.3634153651470236,
+   "daemonCswPerS": 809.5,
+   "mainThreadBusyPct": 4.675616903659796
+  }
+ },
+ "R2-otterminal-pf5final-0": {
+  "idle": {
+   "chromeCpuPct": 4.224743022520874,
+   "framesPerS": 3.2600379228901235,
+   "wsFramesPerS": 2.328598516350088,
+   "inputP95": 12,
+   "serverCpuPct": 0.06653138618143115,
+   "serverCswPerS": 11.333333333333334,
+   "daemonCpuPct": 0.03326569309071557,
+   "daemonCswPerS": 7.766666666666667,
+   "mainThreadBusyPct": 0.8772462659259507
+  },
+  "load": {
+   "chromeCpuPct": 30.987133025235224,
+   "framesPerS": 29.45772517205838,
+   "wsFramesPerS": 443.7610133989427,
+   "inputP95": 16.09999990463257,
+   "serverCpuPct": 3.391295674435615,
+   "serverCswPerS": 1796.2666666666667,
+   "daemonCpuPct": 4.056255610599461,
+   "daemonCswPerS": 1501.7666666666667,
+   "mainThreadBusyPct": 8.528899158825679
+  },
+  "contention": {
+   "chromeCpuPct": 10.733452593917718,
+   "framesPerS": 16.82899357317962,
+   "wsFramesPerS": 501.9545484661764,
+   "inputP95": 7.599999904632568,
+   "serverCpuPct": 2.8821307891075327,
+   "serverCswPerS": 2074.633333333333,
+   "daemonCpuPct": 3.080898429735639,
+   "daemonCswPerS": 1636.7666666666667,
+   "mainThreadBusyPct": 2.4450838136884663
+  },
+  "idle-after": {
+   "chromeCpuPct": 3.6924919330694235,
+   "framesPerS": 2.7277868334386746,
+   "wsFramesPerS": 1.9959415854429328,
+   "inputP95": 3.1000001430511475,
+   "serverCpuPct": 0.06653138618143115,
+   "serverCswPerS": 11.366666666666667,
+   "daemonCpuPct": 0.03326569309071484,
+   "daemonCswPerS": 7.4,
+   "mainThreadBusyPct": 0.9007518046638516
+  },
+  "attn": {
+   "chromeCpuPct": 7.380073800738003,
+   "framesPerS": 8.377381071108008,
+   "wsFramesPerS": 0.6648715135800006,
+   "inputP95": null,
+   "serverCpuPct": 0,
+   "serverCswPerS": 3.6666666666666665,
+   "daemonCpuPct": 0,
+   "daemonCswPerS": 0.5,
+   "mainThreadBusyPct": 2.8666965858847786
+  }
+ },
+ "R2-otterminal-pf5final-1": {
+  "idle": {
+   "chromeCpuPct": 4.914331252490371,
+   "framesPerS": 3.386903971310931,
+   "wsFramesPerS": 2.35755080355957,
+   "inputP95": 10.799999952316284,
+   "serverCpuPct": 0.06640988179041048,
+   "serverCswPerS": 10.733333333333333,
+   "daemonCpuPct": 0.03320494089520519,
+   "daemonCswPerS": 7.3,
+   "mainThreadBusyPct": 1.1312491698764773
+  },
+  "load": {
+   "chromeCpuPct": 38.259365227227356,
+   "framesPerS": 28.944041519728525,
+   "wsFramesPerS": 440.7146184044181,
+   "inputP95": 10.899999856948853,
+   "serverCpuPct": 4.158626655133409,
+   "serverCswPerS": 1760.2666666666667,
+   "daemonCpuPct": 4.790737906713687,
+   "daemonCswPerS": 1439.2333333333333,
+   "mainThreadBusyPct": 10.654790737906714
+  },
+  "contention": {
+   "chromeCpuPct": 10.597880423915218,
+   "framesPerS": 16.563353995867494,
+   "wsFramesPerS": 497.2672132240219,
+   "inputP95": 10.5,
+   "serverCpuPct": 2.799440111977604,
+   "serverCswPerS": 2056.733333333333,
+   "daemonCpuPct": 3.0993801239752052,
+   "daemonCswPerS": 1630.5,
+   "mainThreadBusyPct": 2.3722188895554237
+  },
+  "idle-after": {
+   "chromeCpuPct": 3.6897915766379668,
+   "framesPerS": 2.725791975534355,
+   "wsFramesPerS": 2.0277232988731178,
+   "inputP95": 6.200000047683716,
+   "serverCpuPct": 0.06648273111059409,
+   "serverCswPerS": 11.433333333333334,
+   "daemonCpuPct": 0.033241365555296304,
+   "daemonCswPerS": 7.366666666666666,
+   "mainThreadBusyPct": 0.9291892430941063
+  },
+  "attn": {
+   "chromeCpuPct": 7.6130319148936145,
+   "framesPerS": 8.377659574468085,
+   "wsFramesPerS": 0.6648936170212766,
+   "inputP95": null,
+   "serverCpuPct": 0,
+   "serverCswPerS": 3.6333333333333333,
+   "daemonCpuPct": 0,
+   "daemonCswPerS": 0.5,
+   "mainThreadBusyPct": 3.0455817819148936
+  }
+ },
+ "R2-otterminal-pf6m6-0": {
+  "idle": {
+   "chromeCpuPct": 4.553461627945623,
+   "framesPerS": 3.3901685113171802,
+   "wsFramesPerS": 2.3598231794462725,
+   "inputP95": 10.299999952316284,
+   "serverCpuPct": 0.0664738923787683,
+   "serverCswPerS": 11.166666666666666,
+   "daemonCpuPct": 0.0332369461893841,
+   "daemonCswPerS": 8.3,
+   "mainThreadBusyPct": 1.0075580815634657
+  },
+  "load": {
+   "chromeCpuPct": 34.03263403263403,
+   "framesPerS": 29.403929403929403,
+   "wsFramesPerS": 443.09024309024306,
+   "inputP95": 12.099999904632568,
+   "serverCpuPct": 3.2967032967032965,
+   "serverCswPerS": 1587,
+   "daemonCpuPct": 3.9960039960039957,
+   "daemonCswPerS": 1249.6,
+   "mainThreadBusyPct": 9.441984681984684
+  },
+  "contention": {
+   "chromeCpuPct": 11.759610900126594,
+   "framesPerS": 16.689986008394964,
+   "wsFramesPerS": 500.23319341728296,
+   "inputP95": 18.200000047683716,
+   "serverCpuPct": 2.698380971417149,
+   "serverCswPerS": 1741.5333333333333,
+   "daemonCpuPct": 3.064827770004664,
+   "daemonCswPerS": 1281.2333333333333,
+   "mainThreadBusyPct": 2.65770870810847
+  },
+  "idle-after": {
+   "chromeCpuPct": 2.995008319467549,
+   "framesPerS": 2.7620632279534107,
+   "wsFramesPerS": 2.0299500831946755,
+   "inputP95": 3.3999998569488525,
+   "serverCpuPct": 0.06655574043261236,
+   "serverCswPerS": 12.333333333333334,
+   "daemonCpuPct": 0.033277870216306925,
+   "daemonCswPerS": 7.966666666666667,
+   "mainThreadBusyPct": 0.7335973377703824
+  },
+  "attn": {
+   "chromeCpuPct": 6.884624338976288,
+   "framesPerS": 8.314763694415804,
+   "wsFramesPerS": 0.6651810955532643,
+   "inputP95": null,
+   "serverCpuPct": 0,
+   "serverCswPerS": 4.033333333333333,
+   "daemonCpuPct": 0,
+   "daemonCswPerS": 0.5333333333333333,
+   "mainThreadBusyPct": 2.648940699105332
+  }
+ },
+ "R2-otterminal-pf6m6-1": {
+  "idle": {
+   "chromeCpuPct": 5.278533961888321,
+   "framesPerS": 3.3862293340415643,
+   "wsFramesPerS": 2.3570812031073634,
+   "inputP95": 11.400000095367432,
+   "serverCpuPct": 0.06639665360865818,
+   "serverCswPerS": 11.5,
+   "daemonCpuPct": 0.03319832680432905,
+   "daemonCswPerS": 7.633333333333334,
+   "mainThreadBusyPct": 1.1649890445521542
+  },
+  "load": {
+   "chromeCpuPct": 39.47193843704392,
+   "framesPerS": 29.156162929547566,
+   "wsFramesPerS": 439.36579540931405,
+   "inputP95": 17.59999990463257,
+   "serverCpuPct": 3.847684755207642,
+   "serverCswPerS": 1549.7333333333333,
+   "daemonCpuPct": 4.544248374684888,
+   "daemonCswPerS": 1202.1,
+   "mainThreadBusyPct": 11.18286453496086
+  },
+  "contention": {
+   "chromeCpuPct": 10.55751681875707,
+   "framesPerS": 16.65223472990075,
+   "wsFramesPerS": 501.86505028974886,
+   "inputP95": 11.900000095367432,
+   "serverCpuPct": 2.364617331645907,
+   "serverCswPerS": 1736.8333333333333,
+   "daemonCpuPct": 2.7309664957037234,
+   "daemonCswPerS": 1287,
+   "mainThreadBusyPct": 2.40053953240525
+  },
+  "idle-after": {
+   "chromeCpuPct": 3.8219947489115698,
+   "framesPerS": 2.7252484296586794,
+   "wsFramesPerS": 2.027318953770481,
+   "inputP95": 7.6000001430511475,
+   "serverCpuPct": 0.06646947389411419,
+   "serverCswPerS": 11.466666666666667,
+   "daemonCpuPct": 0.033234736947057836,
+   "daemonCswPerS": 7.333333333333333,
+   "mainThreadBusyPct": 0.9807437934128753
+  },
+  "attn": {
+   "chromeCpuPct": 7.380809894274905,
+   "framesPerS": 8.344969745328813,
+   "wsFramesPerS": 0.6649378283130527,
+   "inputP95": null,
+   "serverCpuPct": 0,
+   "serverCswPerS": 3.8666666666666667,
+   "daemonCpuPct": 0,
+   "daemonCswPerS": 0.5333333333333333,
+   "mainThreadBusyPct": 2.975078130194827
+  }
+ }
+}
