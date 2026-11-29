@@ -1,4 +1,4 @@
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, nextFrames } from './fixtures';
 
 // SRS: PANE_SCROLL_PRESERVE_SRS.md
 //   FR-1/FR-2: _rLayout 을 거치는 모든 경로(세션 전환, 같은 pane 의 탭 전환)
@@ -83,7 +83,14 @@ async function paneUntil(page, pred: (s: any) => boolean, why: string, timeout =
     .toBe(true);
 }
 
-/** 탭을 전환하고 **그 전환이 선 것까지** 본다. */
+/**
+ * 탭을 전환하고 **그 전환이 선 것까지** 본다.
+ *
+ * 선 것은 `activeTab` 만이 아니다 — 렌더 프레임이 복원(`_restoreScrollOf`)을 돌고, 복원이 쓴
+ * `scrollTop` 의 `scroll` 이벤트는 **그다음 프레임에** 온다. 그 이벤트가 오기 전에 버퍼를 키우면
+ * xterm 이 옛 픽셀을 `ydisp` 로 되읽어 옛 바닥 줄로 끌려간다 (전량 e2e 에서 `fillScrollback` 이
+ * 가끔 바닥에 닿지 못한 자리 — 6.1 진행 기록). 그래서 그 프레임들을 지나 보낸다.
+ */
 async function switchTab(page, tid: string) {
   await page.evaluate((t) => (window as any).app.layout.tabOps.switchTab((window as any).app.focused, t), tid);
   await expect
@@ -103,6 +110,7 @@ async function switchTab(page, tid: string) {
       return ids;
     }, { timeout: 10000, message: `탭 ${tid} 로 전환되지 않았다` })
     .toBe(tid);
+  await nextFrames(page, 4);
 }
 
 async function fillScrollback(page, lines = 200) {
