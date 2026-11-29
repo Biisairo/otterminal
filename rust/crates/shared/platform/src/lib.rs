@@ -50,7 +50,7 @@ pub use lastexit::{LAST_EXIT_FILE, LastExit, mark_clean_exit, mark_running, read
 pub use nofile::{NofileRaise, raise_nofile_limit, restore_nofile_on_exec};
 pub use oskind::{OsKind, build_target};
 pub use paths::Paths;
-pub use process::{Group, Process, ShutdownSignal, exit_status_text};
+pub use process::{Group, Process, ShutdownSignal, exit_status_text, hide_console};
 pub use procinfo::{ProcInfo, command_lines};
 pub use pty::{ProcSpec, Pty, Terminal};
 pub use secrets::{Secrets, SecretsError};

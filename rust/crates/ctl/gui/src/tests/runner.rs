@@ -1,6 +1,8 @@
 use super::*;
+#[cfg(unix)]
 use crate::lines::Stream;
 use std::sync::{Arc, Mutex};
+#[cfg(unix)]
 use std::time::Duration;
 
 fn collect() -> (Sink, Arc<Mutex<Vec<Event>>>, std::sync::mpsc::Receiver<()>) {
@@ -18,6 +20,7 @@ fn collect() -> (Sink, Arc<Mutex<Vec<Event>>>, std::sync::mpsc::Receiver<()>) {
     (sink, got, rx)
 }
 
+#[cfg(unix)]
 const WAIT: Duration = Duration::from_secs(20);
 
 #[cfg(unix)]

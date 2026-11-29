@@ -547,10 +547,17 @@ static SCRIPT_SRC_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"<script[^>]*\bsrc="([^"]+)""#).unwrap_or_else(|e| unreachable!("{e}"))
 });
 
-/// HTML 에서 script 의 src 를 뽑는다. 외부 주소와 중복은 뺀다.
+/// src 없는 인라인 script 의 본문이다. 그 안의 `document.write('<script src="'+x+'">')` 는 HTML 이
+/// 아니라 JS 문자열이다 — 걷어낸 뒤에 src 를 찾는다.
+static INLINE_SCRIPT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?s)<script>.*?</script>").unwrap_or_else(|e| unreachable!("{e}"))
+});
+
+/// HTML 에서 script 의 src 를 뽑는다. 외부 주소와 중복은 뺀다. 인라인 script 본문은 보지 않는다.
 pub(crate) fn extract_script_srcs(html: &str) -> Vec<String> {
+    let html = INLINE_SCRIPT_RE.replace_all(html, "");
     let mut out: Vec<String> = Vec::new();
-    for m in SCRIPT_SRC_RE.captures_iter(html) {
+    for m in SCRIPT_SRC_RE.captures_iter(&html) {
         let src = &m[1];
         if src.is_empty() || src.contains("://") || out.iter().any(|s| s == src) {
             continue;

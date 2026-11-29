@@ -11,8 +11,6 @@ use crate::lines::Stream;
 
 /// 자식이 끝난 뒤 남은 출력을 받으려고 기다리는 시간이다. 자손이 파이프를 쥐고 있으면 더 기다리지 않는다.
 const READER_DRAIN: Duration = Duration::from_millis(500);
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
@@ -59,11 +57,7 @@ impl Job {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(CREATE_NO_WINDOW);
-        }
+        otter_shared_platform::hide_console(&mut cmd);
         let mut child = cmd.spawn().map_err(|e| e.to_string())?;
         let pid = child.id();
         let (done_tx, done_rx) = mpsc::channel();

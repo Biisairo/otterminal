@@ -27,6 +27,19 @@ pub fn exit_status_text(st: &ExitStatus) -> String {
     }
 }
 
+/// 콘솔 창 없이 띄우도록 cmd 를 준비한다. spawn **전에** 부른다. Windows 만 `CREATE_NO_WINDOW`
+/// 를 걸고 그 밖은 아무것도 하지 않는다. 수명·그룹은 건드리지 않는다 — 콘솔이 없는 부모(GUI)가
+/// 자식마다 새 콘솔 창을 띄우지 않게 하는 것이 전부다.
+pub fn hide_console(cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = cmd;
+}
+
 /// "정중히 종료하라" 는 요청으로 받아들일 신호.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ShutdownSignal {

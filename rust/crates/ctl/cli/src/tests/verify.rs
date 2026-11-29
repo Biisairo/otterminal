@@ -277,10 +277,12 @@ fn extract_script_srcs_cases() {
 <script src="js/core/app.js"></script>
 <script src="https://cdn.example.com/x.js"></script>
 <script>inline()</script>
+<script>var webglSrc='vendor/addon-webgl.js';document.write('<script src="'+webglSrc+'"><\/script>')</script>
+<script src="js/core/after.js"></script>
 </head></html>"#;
     assert_eq!(
         extract_script_srcs(html),
-        ["js/core/app.js", "js/git/panel.js"]
+        ["js/core/app.js", "js/git/panel.js", "js/core/after.js"]
     );
     assert!(extract_script_srcs("<html></html>").is_empty());
 }
