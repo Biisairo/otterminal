@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, resetThemeSettings } from './fixtures';
 
 // PERF 3.4.12.6 — 기본 두 테마만 부팅에 있고 나머지는 `themes` 묶음이다 (M3_BOOT_SCOPE §3·§6).
 // 테마는 서버 설정에 남는다 — 각 시험은 끝에 기본 테마·추종 꺼짐으로 되돌린다.
@@ -53,7 +53,8 @@ test.afterEach(async ({ page }) => {
   await pickTheme(page, 'Tokyo Night');
 });
 
-test('TC-THB-1: 기본 테마로 부팅하면 themes 묶음을 받지 않고, 설정 ▸ 테마를 열면 한 번 받아 54종을 보인다', async ({ page }) => {
+test('TC-THB-1: 기본 테마로 부팅하면 themes 묶음을 받지 않고, 설정 ▸ 테마를 열면 한 번 받아 54종을 보인다', async ({ page, request }) => {
+  await resetThemeSettings(request);
   const urls = countThemes(page);
   await waitForInit(page);
   expect(urls).toEqual([]);

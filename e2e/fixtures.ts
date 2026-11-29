@@ -818,6 +818,21 @@ export async function liveRegionOf(el: any): Promise<{ live: string; role: strin
   });
 }
 
+/**
+ * 서버 설정에서 테마 이름을 지운다 — 다음 부팅이 기본 테마로 선다.
+ *
+ * 설정은 worker 의 서버에 남는다. 앞선 시험이 테마를 고른 채 실패하거나 설정을 가져오면
+ * (`settings-backup`) 그 이름이 남고, 부팅이 `themes` 묶음을 싣는다. "기본 부팅" 을 전제하는
+ * 시험은 이것으로 그 전제를 세운다.
+ */
+export async function resetThemeSettings(request: any) {
+  const cur = await (await request.get('/api/settings')).json();
+  const keys = ['themeName', 'themeNameDark', 'themeNameLight'];
+  if (!keys.some((k) => k in cur)) return;
+  for (const k of keys) delete cur[k];
+  await request.put('/api/settings', { data: cur });
+}
+
 export async function nextFrames(page: any, n = 2, capMs = 2000) {
   await page.evaluate(
     ({ k, cap }: { k: number; cap: number }) =>

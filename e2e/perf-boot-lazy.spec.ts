@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { test, expect, waitForInit, waitSettled } from './fixtures';
+import { test, expect, waitForInit, waitSettled, resetThemeSettings } from './fixtures';
 
 // PERF 3.4.12.11 — 데스크톱 기본 부팅은 지연 묶음을 하나도 받지 않는다 (perf/M3_BOOT_SCOPE.md §1·§6, D-43~D-47).
 //
@@ -18,7 +18,8 @@ const LAZY = ALL.filter((n) => !PAGE.has(n));
 const BUNDLE = /\/b\/([^/?]+)\.js(\?|$)/;
 const PART = /\/js\/i18n\/[^/?]+\.[^/?]+\.js(\?|$)/;
 
-test('TC-BTL-1: 데스크톱 기본 부팅은 지연 묶음과 언어 조각을 받지 않는다', async ({ page }) => {
+test('TC-BTL-1: 데스크톱 기본 부팅은 지연 묶음과 언어 조각을 받지 않는다', async ({ page, request }) => {
+  await resetThemeSettings(request);
   expect(PAGE).toEqual(new Set(['pre', 'boot']));
   expect(LAZY.length).toBeGreaterThan(10);
   const bundles: string[] = [];
