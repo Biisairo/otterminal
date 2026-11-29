@@ -321,7 +321,7 @@ body.mobile #modal[data-mview="detail"] .modal-section{
   position:absolute;pointer-events:none;
   background:var(--accent);opacity:.18;
   border:2px solid var(--accent);border-radius:var(--radius-sm);z-index:var(--z-raised);
-  transition:all var(--dur-fast);
+  transition:opacity var(--dur-fast);
 }
 .pn-drop-indicator[data-zone="left"]  {top:0;left:0;width:33%;height:100%}
 .pn-drop-indicator[data-zone="right"] {top:0;right:0;width:33%;height:100%;left:auto}

@@ -178,7 +178,7 @@ body.mobile .git-stash-row,body.mobile .git-br-row{min-height:var(--touch-min)}
 .git-wt-path{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
   color:var(--text-bright)}
 .git-wt-branch{flex-shrink:0;color:var(--accent-text)}
-.git-wt-branch.detached{color:var(--text-muted);font-style:italic}
+.git-wt-branch.detached{color:var(--text-muted)}
 /* 사용자 것은 표식이 없다 — 그것이 기본이기 때문이다 (FR-GIT-240). 요소는 늘 있고
    글자만 비므로 자리를 먹지 않는다 */
 .git-wt-own{flex-shrink:0;font-size:var(--fs-sm);color:var(--text-muted)}

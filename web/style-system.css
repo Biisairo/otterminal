@@ -137,20 +137,14 @@ body.mobile .eg-mesh-hit{
        새  동작: 테마 강조색 `--accent` 에서 파생한다. 머리 스크립트가 마지막 테마의 변수를
                  첫 페인트 전에 `documentElement` 에 세우므로 부팅 화면부터 그 테마 색이다
        이유:     파비콘이 수달 그림이 되어 맞출 타일 색이 없어졌고, 테마마다 초록이 튀었다 */
-  --boot-brand:var(--accent);                                     /* 진행 바·발광 */
-  --boot-brand-dk:color-mix(in srgb,var(--accent) 65%,var(--bg));       /* 그림자 — 바탕 쪽으로 */
+  --boot-brand:var(--accent);                                     /* 진행 바 */
   --boot-brand-lit:color-mix(in srgb,var(--accent) 65%,var(--text-bright)); /* 진행 바 하이라이트 — 글자 쪽으로 */
-  /* 발광과 그림자는 위 둘의 **투명도**다 — 같은 값을 rgb 로 다시 적지 않는다. */
-  --boot-glow:color-mix(in srgb,var(--boot-brand) 9%,transparent);
-  --boot-shadow:color-mix(in srgb,var(--boot-brand-dk) 34%,transparent);
 }
 #boot{
   position:fixed;inset:0;z-index:var(--z-modal);
   display:flex;align-items:center;justify-content:center;
-  /* 바탕의 은은한 발광 — 로고가 화면에 놓인 것이 아니라 **떠 있게** 보인다.
-     넓게 깔면 **밝은 테마에서 얼룩이 된다**(실측): 흰 바탕은 옅은 색을 숨겨 주지
-     않는다. 좁고 옅게 둔다. */
-  background:radial-gradient(34% 30% at 50% 45%,var(--boot-glow),transparent 70%),var(--bg);
+  /* WEB_GUI_UNSLOP_SRS FR-WGU-1: 바탕은 한 면이다 — 발광·그림자를 걷었다. */
+  background:var(--bg);
   color:var(--text-muted);
   transition:opacity var(--dur-base) ease;
 }
@@ -159,11 +153,8 @@ body.mobile .eg-mesh-hit{
 .boot-inner{display:flex;flex-direction:column;align-items:center;animation:boot-in .45s ease-out both}
 .boot-logo{
   width:84px;height:84px;object-fit:contain;
-  /* 같은 이유로 그림자도 좁다 — 밝은 바탕에서 넓은 그림자는 탁한 회색 원이 된다. */
-  filter:drop-shadow(0 8px 18px var(--boot-shadow));
-  animation:boot-breathe 3.2s ease-in-out infinite;
 }
-.boot-name{margin-top:20px;font-size:var(--fs-lg);letter-spacing:.16em;color:var(--text-bright);opacity:.94}
+.boot-name{margin-top:20px;font-size:var(--fs-lg);color:var(--text-bright);opacity:.94}
 /* 진행 바는 비율을 말하지 않는다 (마크업 주석 참조) — 채우지 않고 흐른다.
    2px 로는 브랜드색이 트랙에 묻혀 **움직이는지조차 보이지 않았다**(실측) — 흐름이
    보이지 않는 진행 바는 그냥 선이다. */
@@ -175,7 +166,6 @@ body.mobile .eg-mesh-hit{
 /* 문구가 길이를 오갈 때 아래 여백이 출렁이지 않도록 높이를 잡아 둔다. */
 #boot-step{margin-top:var(--sp-6);font-size:var(--fs-sm);letter-spacing:.02em;min-height:14px}
 @keyframes boot-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@keyframes boot-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 /* PERFORMANCE_HARDENING_SRS FR-PRF-33 (`AUDIT-design.md` 10-1).
 
      이전 동작: `left` 를 애니메이션했다 — 13개 키프레임 중 **유일하게 레이아웃을
@@ -213,7 +203,7 @@ body.mobile .eg-mesh-hit{
 @media (prefers-reduced-motion:reduce){
   /* 전역 규칙은 **멎게** 할 뿐 모양을 정하지 않는다. 아래 셋은 멎은 자리가
      중간 프레임이라 따로 적는다. */
-  .boot-inner,.boot-logo{animation:none}
+  .boot-inner{animation:none}
     /* `left` 대신 `transform` 을 되돌린다 (FR-PRF-34) — **한쪽만 고치면** 움직임을
      끈 사용자에게 막대가 마지막 프레임 자리에 남는다. */
   .boot-bar i{animation:none;transform:none;width:100%;

@@ -65,7 +65,7 @@ body.mobile .git-repo-xslot{width:var(--touch-min);height:var(--touch-min)}
    이미 있다. 색은 테마 변수에서 온다 (NFR-SBT-3). */
 .sb-tab-badge{
   flex-shrink:0;min-width:14px;padding:0 var(--sp-2);border-radius:var(--radius-pill);
-  font-size:var(--fs-xs);font-weight:700;line-height:14px;text-align:center;
+  font-size:var(--fs-xs);font-weight:600;line-height:14px;text-align:center;
   background:var(--accent-subtle);color:var(--accent-text);
 }
 /* FR-LAY-2: 같은 근거. */

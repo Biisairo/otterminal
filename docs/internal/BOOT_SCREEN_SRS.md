@@ -20,7 +20,7 @@
 - **테마 변수**: `applyThemeObj` 가 `documentElement.style` 에 세우는 CSS 커스텀 프로퍼티 전부
   (`--bg` 외 파생값 `--border-strong`·`--slot-edge`·`--accent-*`·`--attn-*` 포함).
 - **선주입(pre-seed)**: 첫 페인트 **이전에** head 의 인라인 스크립트가 테마 변수를 세우는 것.
-- **부팅 화면(boot screen)**: `#boot` 오버레이. 로고 · 워드마크 · 진행 바 · 단계 텍스트로 구성한다. 로고는 수달 그림 `assets/brand/otter-04.svg` 이고, 진행 바·발광의 브랜드 색은 테마 강조색에서 파생한다 (OTTERMINAL_RENAME_SRS D-6·D-9). 이전에는 로고와 브랜드 색이 옛 파비콘(`assets/favicon.svg`)과 같았다.
+- **부팅 화면(boot screen)**: `#boot` 오버레이. 로고 · 워드마크 · 진행 바 · 단계 텍스트로 구성한다. 로고는 수달 그림 `assets/brand/otter-04.svg` 이고, 진행 바의 브랜드 색은 테마 강조색에서 파생한다 (OTTERMINAL_RENAME_SRS D-6·D-9). 이전에는 로고와 브랜드 색이 옛 파비콘(`assets/favicon.svg`)과 같았다.
 - **준비 완료(boot ready)**: 테마 결정(설정 응답의 성공 또는 실패)과 `app.init()` 완료가 **모두** 끝난 상태.
 
 ## 2. 현황 (Current State)

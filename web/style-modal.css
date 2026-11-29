@@ -153,7 +153,7 @@
 /* FR-STF-3: 추종 중 반대 모드의 슬롯 — 적용 중이 아니어도 고른 것이 보인다 */
 .tl-item.slot{box-shadow:inset 2px 0 0 var(--accent)}
 .tl-section{
-  font-size:var(--fs-sm);letter-spacing:.12em;color:var(--text-muted);
+  font-size:var(--fs-sm);color:var(--text-muted);
   padding:var(--sp-4) var(--sp-5) var(--sp-2);border-bottom:1px solid var(--border);background:var(--bg);
   position:sticky;top:0;z-index:var(--z-sticky)}
 .tl-dots{display:flex;gap:var(--sp-1)}
@@ -182,7 +182,7 @@
    `--pv-*` 변수다 — 마크업에는 인라인 style 이 없다. */
 .pv-root{display:flex;height:100%}
 .pv-sidebar{width:40px;display:flex;flex-direction:column;padding:var(--sp-3) var(--sp-2);gap:var(--sp-3);background:var(--pv-sidebar-bg);border-right:1px solid var(--pv-border)}
-.pv-sb-head{font-size:var(--pv-fs-2xs);color:var(--pv-text-muted);padding:var(--sp-2) var(--sp-1);letter-spacing:.05em}
+.pv-sb-head{font-size:var(--pv-fs-2xs);color:var(--pv-text-muted);padding:var(--sp-2) var(--sp-1)}
 .pv-sb-row{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-1) var(--sp-2)}
 .pv-sb-row.pv-on{background:var(--pv-accent-hl)}
 .pv-sb-name{font-size:var(--pv-fs-xs);color:var(--pv-text-bright)}
@@ -407,7 +407,6 @@ body.mobile .tp-ov-acts .ui-btn{padding:0 var(--sp-6)}
   display:flex;align-items:center;justify-content:center;
   background:var(--backdrop-soft);backdrop-filter:blur(2px);
   color:var(--text-muted);font-size:var(--fs-lg);font-weight:400;
-  letter-spacing:.05em;
   pointer-events:none;
 }
 /* Hide connection-lost overlay behind the dimmed overlay */

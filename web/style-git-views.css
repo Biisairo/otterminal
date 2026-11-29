@@ -73,7 +73,7 @@ body.mobile .git-diff-more{display:inline-flex;flex-shrink:0}
 .git-blame-text{flex:1 1 auto;color:var(--text)}
 /* 아직 커밋되지 않은 줄은 커밋된 줄과 구분되어야 한다 */
 .git-blame-row.uncommitted .git-blame-oid,
-.git-blame-row.uncommitted .git-blame-author{color:var(--text-hint);font-style:italic}
+.git-blame-row.uncommitted .git-blame-author{color:var(--text-hint)}
 .git-diff-blame:hover{background:var(--accent-hover);color:var(--accent-text)}
 .git-diff-blame.on{background:var(--accent-active);color:var(--accent-text)}
 

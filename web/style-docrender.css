@@ -35,7 +35,7 @@
      제한(`max-width:52em`)은 넓은 탭에서 본문을 왼쪽에 멈춰 세웠다. */
 }
 .dr-body:has(.dr-svg-wrap),.dr-body:has(.dr-html-wrap){display:flex;padding:var(--sp-6)}
-.dr-note{color:var(--text-hint);font-size:var(--fs-md);font-style:italic}
+.dr-note{color:var(--text-hint);font-size:var(--fs-md)}
 
 /* ── 본문 요소 ── */
 .dr-body h1,.dr-body h2,.dr-body h3,.dr-body h4{

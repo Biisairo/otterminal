@@ -58,3 +58,13 @@ fn missing_colors_fall_back_to_egui_defaults() {
     assert_eq!(ansi(&t, 1), None);
     assert_eq!(palette(&t), Palette::fallback(true));
 }
+
+/// WEB_GUI_UNSLOP_SRS TC-WGU-10: 모서리는 웹 `--radius-sm/md/lg` 셋이고, 스킨 장식이 없다.
+#[test]
+fn shapes_follow_web_tokens() {
+    assert_eq!([RADIUS_SM, RADIUS_MD, RADIUS_LG], [4, 6, 8]);
+    let src = include_str!("../style.rs");
+    for gone in ["RADIUS_SKIN", "RADIUS_TILE", "press_shade", "PRESS_SHADE", "DOT_STEP", "WATER_", "fn pill"] {
+        assert!(!src.contains(gone), "style.rs 에 {gone} 가 남았다");
+    }
+}

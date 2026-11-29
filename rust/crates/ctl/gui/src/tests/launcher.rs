@@ -83,11 +83,9 @@ fn recheck_goes_to_checking() {
 }
 
 #[test]
-fn primary_maps_to_actions_and_art() {
+fn primary_maps_to_actions() {
     assert_eq!(Primary::Start.action(), ActionId::Start);
     assert_eq!(Primary::Window.action(), ActionId::Window);
-    assert_eq!(Primary::Start.art(), BASE);
-    assert_eq!(Primary::Window.art(), "assets/brand/otter-04.svg");
     assert_eq!(Primary::Start.label_key(), "launcher.start");
     assert_eq!(Primary::Window.label_key(), "launcher.window");
 }
@@ -103,27 +101,35 @@ fn tools_are_twelve_in_table_order() {
     }
 }
 
+/// WEB_GUI_UNSLOP_SRS TC-WGU-15: 그림은 배너(큰 수달·상태 얼굴)와 위험 확인 창에만 있다.
 #[test]
-fn tile_art_table() {
-    assert_eq!(tile_art(ActionId::Doctor), Some("assets/brand/otter-04.svg"));
-    assert_eq!(tile_art(ActionId::Backup), Some("assets/brand/otter-10.svg"));
-    assert_eq!(tile_art(ActionId::Restore), Some("assets/brand/otter-10.svg"));
-    assert_eq!(tile_art(ActionId::Otp), Some(YELLOW));
-    assert_eq!(tile_art(ActionId::Config), None);
+fn arts_live_in_banner_and_status_only() {
+    let mut want = vec![SLEEP, AWAKE, BASE, GREEN, YELLOW, RED];
+    let mut got = ALL_ARTS.to_vec();
+    want.sort_unstable();
+    got.sort_unstable();
+    assert_eq!(got, want);
     assert_eq!(CONFIRM_ART, RED);
 }
 
 #[test]
 fn every_art_is_embedded() {
-    let mut arts = vec![GREEN, YELLOW, RED, BASE, SLEEP, AWAKE, CONFIRM_ART, Primary::Window.art()];
-    arts.extend(ActionId::ALL.iter().filter_map(|a| tile_art(*a)));
-    for a in &arts {
-        assert!(ALL_ARTS.contains(a), "{a} 가 ALL_ARTS 에 없다");
-    }
     for a in ALL_ARTS {
         let bytes = otter_web_assets::get(a).unwrap_or_else(|| panic!("{a} 가 임베드되지 않았다"));
         assert!(bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml"), "{a}");
     }
+}
+
+/// WEB_GUI_UNSLOP_SRS TC-WGU-13: 홈 미리보기는 명령 한 줄이고, 바닥 줄에 장식이 없다.
+#[test]
+fn home_preview_is_one_command_line() {
+    let app = include_str!("../app.rs");
+    for gone in ["launcher.lcd", "CURSOR_SIZE", "★"] {
+        assert!(!app.contains(gone), "app.rs 에 {gone} 가 남았다");
+    }
+    let table = include_str!("../i18n.rs");
+    assert!(!table.contains("launcher.lcd"), "문구 표에 launcher.lcd 가 남았다");
+    assert_eq!(table.matches("\"launcher.banner.port\"").count(), 2, "ko·en 둘 다에 있어야 한다");
 }
 
 #[test]

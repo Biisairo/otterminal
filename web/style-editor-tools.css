@@ -310,7 +310,7 @@ body.mobile :is(.fe-find-q,.fe-find-r,.fe-goto-q){flex:1 1 120px;width:auto;min-
   font-size:var(--fs-md);line-height:1.5;white-space:pre;
 }
 /* 이전에 아무것도 없던 자리 — 파일의 내용이 아니라 우리의 말이다. */
-.fe-dd-peek-old.none{color:var(--text-hint);font-style:italic}
+.fe-dd-peek-old.none{color:var(--text-hint)}
 
 /* ── 저장의 경합 확인 (EDITOR_EXTERNAL_CHANGE_SRS FR-EXC-9) ──
    상자·백드롭·버튼 줄은 `.ui-modal` 이 갖는다. 여기에는 어느 파일의 이야기인지를

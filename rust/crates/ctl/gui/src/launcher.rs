@@ -8,8 +8,6 @@ pub type Art = &'static str;
 
 const ART_SLEEP: Art = "assets/brand/otter-02.svg";
 const ART_AWAKE: Art = "assets/brand/otter-01.svg";
-const ART_TERMINAL: Art = "assets/brand/otter-04.svg";
-const ART_BOX: Art = "assets/brand/otter-10.svg";
 const ART_BASE: Art = "assets/brand/otter-15.svg";
 const ART_GREEN: Art = "assets/brand/otter-14-green.svg";
 const ART_YELLOW: Art = "assets/brand/otter-14-yellow.svg";
@@ -17,12 +15,10 @@ const ART_RED: Art = "assets/brand/otter-14-red.svg";
 /// 위험 확인 창의 그림이다 (FR-GUI-104).
 pub const CONFIRM_ART: Art = ART_RED;
 const LOOPBACK: &str = "127.0.0.1";
-/// 화면이 쓰는 그림 전부다. 시작할 때 한 번 읽어 둔다.
-pub const ALL_ARTS: [Art; 8] = [
+/// 화면이 쓰는 그림 전부다. 배너와 상태 얼굴에 모은다 (WEB_GUI_UNSLOP_SRS FR-WGU-15). 시작할 때 한 번 읽어 둔다.
+pub const ALL_ARTS: [Art; 6] = [
     ART_SLEEP,
     ART_AWAKE,
-    ART_TERMINAL,
-    ART_BOX,
     ART_BASE,
     ART_GREEN,
     ART_YELLOW,
@@ -48,13 +44,6 @@ impl Primary {
         match self {
             Primary::Start => ActionId::Start,
             Primary::Window => ActionId::Window,
-        }
-    }
-
-    pub fn art(self) -> Art {
-        match self {
-            Primary::Start => ART_BASE,
-            Primary::Window => ART_TERMINAL,
         }
     }
 
@@ -167,16 +156,6 @@ pub const TOOLS: [ActionId; 12] = [
     ActionId::Verify,
     ActionId::Otp,
 ];
-
-/// 도구 타일의 그림이다. 뜻이 맞는 액션에만 있다 (FR-GUI-103).
-pub fn tile_art(a: ActionId) -> Option<Art> {
-    match a {
-        ActionId::Doctor => Some(ART_TERMINAL),
-        ActionId::Backup | ActionId::Restore => Some(ART_BOX),
-        ActionId::Otp => Some(ART_YELLOW),
-        _ => None,
-    }
-}
 
 pub fn url(port: &str) -> String {
     format!("http://{LOOPBACK}:{port}")

@@ -45,17 +45,14 @@ const HOME_PAD: f32 = 20.0;
 const BANNER_HEIGHT: f32 = 176.0;
 /// `otter-02` 의 가로세로 비(1000×342)와 최대 폭이다.
 const SLEEP_ASPECT: f32 = 342.0 / 1000.0;
-const SLEEP_MAX_WIDTH: f32 = 400.0;
+const SLEEP_MAX_WIDTH: f32 = 360.0;
 const AWAKE_HEIGHT: f32 = 128.0;
 const FACE: f32 = 20.0;
 const FACE_SMALL: f32 = 16.0;
-const TOOL_ART: f32 = 64.0;
 const CONFIRM_ART_SIZE: f32 = 64.0;
 const TILE_COLUMNS: usize = 4;
-const OPTIONS_WIDTH: f32 = 72.0;
 const DRAWER_TOGGLE_WIDTH: f32 = 64.0;
 const TRIANGLE: f32 = 4.0;
-const CURSOR_SIZE: [f32; 2] = [8.0, 14.0];
 /// 경로 칸 옆 `찾아보기…` 단추의 자리다.
 const BROWSE_RESERVE: f32 = 96.0;
 const PORT_FIELD_WIDTH: f32 = 120.0;
@@ -597,11 +594,7 @@ impl GuiApp {
     }
 
     fn server_url(&self) -> String {
-        let c = otter_ctl_cli::Common {
-            port: self.common.port.clone(),
-            home: self.common.home.clone(),
-        };
-        launcher::url(&c.resolve_port())
+        launcher::url(&self.port())
     }
 
     fn banner(&mut self, ui: &mut egui::Ui) {
@@ -611,20 +604,19 @@ impl GuiApp {
             egui::Sense::hover(),
         );
         style::paint_banner(ui, &p, rect);
-        let body = egui::Rect::from_min_max(rect.min, rect.max - egui::vec2(0.0, style::WATER_H));
+        let state = self.tr(self.state_key());
         if self.status.server == ServerState::Running {
             if let Some(img) = self.art(self.status.banner()) {
                 let r = egui::Rect::from_min_size(
-                    egui::pos2(body.min.x + style::SP_8, body.center().y - AWAKE_HEIGHT / 2.0),
+                    egui::pos2(rect.min.x + style::SP_8, rect.center().y - AWAKE_HEIGHT / 2.0),
                     egui::Vec2::splat(AWAKE_HEIGHT),
                 );
                 img.paint_at(ui, r);
             }
-            let right = body.max.x - style::SP_8;
-            let state = self.tr(self.state_key());
+            let right = rect.max.x - style::SP_8;
             let font = FontId::proportional(style::FS_LG + 2.0);
             let galley = ui.painter().layout_no_wrap(state, font, p.bright);
-            let y = body.center().y - style::SP_6;
+            let y = rect.center().y - style::SP_6;
             let text_pos = egui::pos2(right - galley.size().x, y - galley.size().y / 2.0);
             if let Some(face) = self.art(self.status.face()) {
                 let r = egui::Rect::from_center_size(
@@ -639,55 +631,68 @@ impl GuiApp {
                 egui::Align2::RIGHT_CENTER,
                 self.server_url(),
                 FontId::monospace(style::FS_MONO),
-                p.accent_text,
+                p.text,
             );
-        } else if let Some(img) = self.art(self.status.banner()) {
-            let w = SLEEP_MAX_WIDTH.min(body.width() - style::SP_8 * 2.0);
-            let r = egui::Rect::from_center_size(body.center(), egui::vec2(w, w * SLEEP_ASPECT));
-            img.paint_at(ui, r);
+        } else {
+            let w = SLEEP_MAX_WIDTH.min(rect.width() - style::SP_8 * 2.0);
+            let art = egui::Rect::from_min_size(
+                egui::pos2(rect.center().x - w / 2.0, rect.min.y + style::SP_4),
+                egui::vec2(w, w * SLEEP_ASPECT),
+            );
+            if let Some(img) = self.art(self.status.banner()) {
+                img.paint_at(ui, art);
+            }
+            let line = if self.status.server == ServerState::Stopped {
+                let port = self.tr("launcher.banner.port").replace("{port}", &self.port());
+                format!("{state} · {port}")
+            } else {
+                state
+            };
+            let galley = ui
+                .painter()
+                .layout_no_wrap(line, FontId::proportional(style::FS_MD), p.muted);
+            let y = (art.max.y + rect.max.y) / 2.0;
+            let x = rect.center().x - (FACE_SMALL + style::SP_3 + galley.size().x) / 2.0;
+            if let Some(face) = self.art(self.status.face()) {
+                let r = egui::Rect::from_min_size(
+                    egui::pos2(x, y - FACE_SMALL / 2.0),
+                    egui::Vec2::splat(FACE_SMALL),
+                );
+                face.paint_at(ui, r);
+            }
+            let pos = egui::pos2(x + FACE_SMALL + style::SP_3, y - galley.size().y / 2.0);
+            ui.painter().galley(pos, galley, p.muted);
         }
         let version = format!("v{}", env!("CARGO_PKG_VERSION"));
-        let corner = egui::pos2(rect.max.x - style::SP_4, rect.min.y + style::SP_4);
-        if style::pill(ui, &p, &version, corner).clicked() {
+        let corner = egui::pos2(rect.max.x - style::SP_6, rect.min.y + style::SP_4);
+        if style::version_link(ui, &p, &version, corner).clicked() {
             self.open_tool(ActionId::Version);
         }
     }
 
-    fn lcd(&mut self, ui: &mut egui::Ui) {
+    fn port(&self) -> String {
+        otter_ctl_cli::Common {
+            port: self.common.port.clone(),
+            home: self.common.home.clone(),
+        }
+        .resolve_port()
+    }
+
+    /// 홈의 명령 미리보기 한 줄이다 (WEB_GUI_UNSLOP_SRS FR-WGU-13). 누르면 상태를 다시 확인한다.
+    fn home_preview(&mut self, ui: &mut egui::Ui) {
         let p = self.pal;
         let primary = self.status.primary();
         let args = self.forms.args(primary.action(), &self.common);
         let line = command_line(self.os, APP_ID, &args);
-        let status = match self.status.server {
-            ServerState::Checking => self.tr("launcher.lcd.checking"),
-            ServerState::Stopped => {
-                let c = otter_ctl_cli::Common {
-                    port: self.common.port.clone(),
-                    home: self.common.home.clone(),
-                };
-                self.tr("launcher.lcd.stopped").replace("{port}", &c.resolve_port())
-            }
-            ServerState::Running => self.tr("launcher.lcd.running").replace("{url}", &self.server_url()),
-        };
         let resp = style::terminal_frame(&p)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.spacing_mut().item_spacing.y = style::SP_1;
                 let mono = FontId::monospace(style::FS_MONO);
-                let mut first = LayoutJob::default();
-                first.append("> ", 0.0, TextFormat::simple(mono.clone(), p.muted));
-                first.append(&status, 0.0, TextFormat::simple(mono.clone(), p.term_fg));
-                ui.label(first);
-                let mut second = LayoutJob::default();
-                second.append("$ ", 0.0, TextFormat::simple(mono.clone(), p.muted));
-                second.append(&line, 0.0, TextFormat::simple(mono, p.term_fg));
-                second.wrap.max_width = ui.available_width() - CURSOR_SIZE[0] * 2.0;
-                let r = ui.label(second).rect;
-                let cursor = egui::Rect::from_min_size(
-                    egui::pos2(r.max.x + style::SP_2, r.max.y - CURSOR_SIZE[1] - style::SP_1),
-                    egui::vec2(CURSOR_SIZE[0], CURSOR_SIZE[1]),
-                );
-                ui.painter().rect_filled(cursor, 0.0, p.accent);
+                let mut job = LayoutJob::default();
+                job.append("$ ", 0.0, TextFormat::simple(mono.clone(), p.muted));
+                job.append(&line, 0.0, TextFormat::simple(mono, p.term_fg));
+                job.wrap.max_width = ui.available_width();
+                ui.label(job);
             })
             .response
             .interact(egui::Sense::click());
@@ -696,7 +701,8 @@ impl GuiApp {
         }
     }
 
-    fn options_menu(&mut self, ui: &mut egui::Ui) {
+    fn options_menu(&mut self, ui: &mut egui::Ui, width: f32) {
+        let p = self.pal;
         let label = self.tr("launcher.options");
         let items = [
             ("launcher.opt.start", ActionId::Start),
@@ -704,7 +710,8 @@ impl GuiApp {
             ("launcher.opt.window", ActionId::Window),
         ];
         let mut picked = None;
-        ui.menu_button(label, |ui| {
+        let resp = style::chip(ui, &p, &label, width);
+        egui::Popup::menu(&resp).show(|ui| {
             for (key, id) in items {
                 if ui.button(t(self.locale, key)).clicked() {
                     picked = Some(id);
@@ -745,8 +752,7 @@ impl GuiApp {
                     for a in row {
                         let name = self.tr(&format!("action.{}", a.name()));
                         let brief = self.tr(&format!("action.{}.brief", a.name()));
-                        let art = launcher::tile_art(*a).and_then(|x| self.art(x));
-                        if style::tile(ui, &p, art, &name, w)
+                        if style::tile(ui, &p, &name, w)
                             .on_hover_text(&brief)
                             .clicked()
                         {
@@ -768,7 +774,7 @@ impl GuiApp {
             .inner_margin(egui::Margin::symmetric(HOME_PAD as i8, 0))
             .show(ui, |ui| {
                 ui.add_space(style::SP_7);
-                self.lcd(ui);
+                self.home_preview(ui);
                 ui.add_space(style::SP_6);
                 let primary = self.status.primary();
                 let enabled = self.status.primary_enabled()
@@ -776,29 +782,30 @@ impl GuiApp {
                         && self.forms.is_foreground(ActionId::Start)
                         && self.server.is_some());
                 let label = self.tr(primary.label_key());
-                let art = self.art(primary.art());
-                if style::big_button(ui, &p, art, &label, enabled).clicked() {
+                if style::big_button(ui, &p, &label, enabled).clicked() {
                     self.press_primary(primary);
                 }
                 ui.add_space(style::SP_4);
                 ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = style::SP_4;
+                    let w = ((ui.available_width() - style::SP_4 * 2.0) / 3.0).floor();
                     if primary == Primary::Start {
                         let (expose, fg) = (self.tr("launcher.expose"), self.tr("launcher.foreground"));
                         style::switch(ui, &p, &mut self.forms.start.expose, &expose);
                         ui.add_space(style::SP_6);
                         style::switch(ui, &p, &mut self.forms.start.foreground, &fg);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            self.options_menu(ui, w);
+                        });
                     } else {
-                        let w = ((ui.available_width() - OPTIONS_WIDTH) / 2.0 - style::SP_4).floor();
                         if style::chip(ui, &p, &self.tr("launcher.stop"), w).clicked() {
                             self.press_stop();
                         }
                         if style::chip(ui, &p, &self.tr("launcher.copy_url"), w).clicked() {
                             self.ctx.copy_text(self.server_url());
                         }
+                        self.options_menu(ui, w);
                     }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        self.options_menu(ui);
-                    });
                 });
                 ui.add_space(style::SP_8);
                 style::section_head(ui, &p, &self.tr("launcher.tools"));
@@ -806,18 +813,16 @@ impl GuiApp {
                 self.tiles(ui);
                 ui.add_space(style::SP_7);
             });
-        let hint = format!(
-            "★  {}  ★  otterminal v{}",
-            self.tr(self.status.hint_key()),
-            env!("CARGO_PKG_VERSION")
-        );
-        egui::Frame::new()
-            .fill(p.side)
-            .inner_margin(egui::Margin::symmetric(style::SP_7 as i8, style::SP_4 as i8))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(RichText::new(hint).monospace().size(style::FS_SM - 0.5).color(p.hint));
+    }
+
+    /// 홈 바닥의 안내 한 줄이다 (FR-GUI-29, WEB_GUI_UNSLOP_SRS FR-WGU-18). 로그 서랍 바로 위에 붙는다.
+    fn home_hint(&self, ui: &mut egui::Ui) {
+        let hint = self.tr(self.status.hint_key());
+        ui.centered_and_justified(|ui| {
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.label(RichText::new(hint).size(style::FS_SM).color(self.pal.hint));
             });
+        });
     }
 
     fn tool_head(&mut self, ui: &mut egui::Ui) {
@@ -852,24 +857,11 @@ impl GuiApp {
     fn tool_body(&mut self, ui: &mut egui::Ui) {
         let id = self.selected;
         let p = self.pal;
-        let art = launcher::tile_art(id)
-            .or(match id {
-                ActionId::Start => Some(Primary::Start.art()),
-                ActionId::Window => Some(Primary::Window.art()),
-                _ => None,
-            })
-            .and_then(|a| self.art(a));
         let brief = self.tr(&format!("action.{}.brief", id.name()));
         ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    if let Some(img) = art {
-                        ui.add(img.fit_to_exact_size(egui::Vec2::splat(TOOL_ART)));
-                        ui.add_space(style::SP_4);
-                    }
-                    ui.add(egui::Label::new(RichText::new(brief).color(p.muted)).wrap());
-                });
+                ui.add(egui::Label::new(RichText::new(brief).color(p.muted)).wrap());
                 ui.add_space(style::SP_8);
                 if id.takes_port() || id.takes_home() {
                     self.common_section(ui);
@@ -1426,6 +1418,15 @@ impl eframe::App for GuiApp {
                 )
                 .show(ui, |ui| self.tool_body(ui));
         } else {
+            egui::Panel::bottom("home-hint")
+                .resizable(false)
+                .exact_size(style::PANEL_HEAD_H)
+                .frame(
+                    egui::Frame::new()
+                        .fill(p.side)
+                        .inner_margin(egui::Margin::symmetric(style::SP_7 as i8, 0)),
+                )
+                .show(ui, |ui| self.home_hint(ui));
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(p.bg))
                 .show(ui, |ui| {

@@ -50,7 +50,7 @@ const MARK_W: f32 = 2.0;
 const BTN_PX: f32 = 10.0;
 /// 글자 크기다. 웹 `--fs-*` 의 비율을 데스크톱 창 크기에 맞춰 한 단 올렸다.
 pub const FS_SM: f32 = 12.0;
-const FS_MD: f32 = 13.0;
+pub const FS_MD: f32 = 13.0;
 pub const FS_LG: f32 = 15.0;
 const FS_XL: f32 = 19.0;
 pub const FS_MONO: f32 = 12.5;
@@ -419,69 +419,38 @@ pub fn terminal_frame(p: &Palette) -> egui::Frame {
     egui::Frame::new()
         .fill(p.term_bg)
         .stroke(Stroke::new(1.0, p.border))
-        .corner_radius(CornerRadius::same(RADIUS_TILE))
+        .corner_radius(CornerRadius::same(RADIUS_MD))
         .inner_margin(Margin::symmetric(SP_6 as i8, SP_4 as i8))
 }
 
-/// 런처 스킨의 모서리다. 웹 토큰보다 둥근 것은 런처의 장난감 같은 손맛을 위해서다 (I-11).
-const RADIUS_SKIN: u8 = 12;
-const RADIUS_TILE: u8 = 10;
-pub const BIG_BTN_H: f32 = 52.0;
-pub const CHIP_H: f32 = 34.0;
-pub const TILE_H: f32 = 68.0;
-pub const TILE_ART: f32 = 32.0;
-pub const BIG_ART: f32 = 28.0;
-const BIG_FILL_A: f32 = 0.16;
-/// 눌리는 단추 아래쪽의 그늘 두께다.
-const PRESS_SHADE: f32 = 3.0;
-/// 단추 그늘의 알파다. 밝은 바탕에서는 옅게 둔다.
-const PRESS_SHADE_A: [u8; 2] = [64, 20];
+/// 홈 단추·타일의 높이다. 4px 단이다 (WEB_GUI_UNSLOP_SRS FR-WGU-10·17).
+pub const BIG_BTN_H: f32 = 48.0;
+pub const CHIP_H: f32 = 32.0;
+pub const TILE_H: f32 = 56.0;
 const SWITCH_W: f32 = 30.0;
 const SWITCH_H: f32 = 18.0;
 const KNOB_INSET: f32 = 3.0;
-/// 배너의 점무늬 간격·반지름·알파다.
-const DOT_STEP: f32 = 12.0;
-const DOT_R: f32 = 0.8;
-const DOT_A: f32 = 0.10;
-/// 배너 아래 물결 띠의 높이·칸 폭·알파 두 단이다.
-pub const WATER_H: f32 = 8.0;
-const WATER_CELL: f32 = 18.0;
-const WATER_A: [f32; 2] = [0.35, 0.18];
 
-fn press_shade(painter: &egui::Painter, p: &Palette, rect: egui::Rect, radius: u8) {
-    let shade = egui::Rect::from_min_max(egui::pos2(rect.min.x, rect.max.y - PRESS_SHADE), rect.max);
-    painter.rect_filled(
-        shade,
-        CornerRadius { nw: 0, ne: 0, sw: radius, se: radius },
-        Color32::from_black_alpha(PRESS_SHADE_A[usize::from(!p.dark)]),
-    );
-}
-
-/// 홈의 큰 주 단추다. 그림과 이름이 함께 선다.
-pub fn big_button(ui: &mut Ui, p: &Palette, art: Option<egui::Image<'_>>, label: &str, enabled: bool) -> Response {
+/// 홈의 큰 주 단추다. 웹 `.ui-btn-primary` 와 같은 꼴이고 높이만 크다 (FR-WGU-14).
+pub fn big_button(ui: &mut Ui, p: &Palette, label: &str, enabled: bool) -> Response {
     let size = Vec2::new(ui.available_width(), BIG_BTN_H);
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, resp) = ui.allocate_exact_size(size, sense);
     let hot = enabled && resp.hovered();
-    let fill = alpha(p.accent, if hot { BIG_FILL_A + ACCENT_HOVER_A } else { BIG_FILL_A });
-    let stroke = if enabled { p.accent } else { p.border };
+    let (fill, stroke, color) = if !enabled {
+        (Color32::TRANSPARENT, p.border, p.hint)
+    } else if hot {
+        (p.accent_active, p.accent, p.accent_text)
+    } else {
+        (p.accent_subtle, p.accent_border, p.accent_text)
+    };
     let painter = ui.painter();
-    painter.rect(rect, RADIUS_SKIN, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
-    press_shade(painter, p, rect.shrink(1.0), RADIUS_SKIN);
-    let font = FontId::proportional(FS_XL - 2.0);
-    let color = if enabled { p.bright } else { p.hint };
-    let galley = painter.layout_no_wrap(label.to_owned(), font, color);
-    let art_w = if art.is_some() { BIG_ART + SP_4 } else { 0.0 };
-    let start = rect.center().x - (art_w + galley.size().x) / 2.0;
-    if let Some(img) = art {
-        let r = egui::Rect::from_center_size(egui::pos2(start + BIG_ART / 2.0, rect.center().y), Vec2::splat(BIG_ART));
-        img.paint_at(ui, r);
-    }
-    ui.painter().galley(egui::pos2(start + art_w, rect.center().y - galley.size().y / 2.0), galley, color);
+    painter.rect(rect, RADIUS_SM, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
+    painter.text(rect.center(), egui::Align2::CENTER_CENTER, label, FontId::proportional(FS_LG), color);
     resp
 }
 
-/// 홈의 작은 둥근 단추다.
+/// 홈의 보조 단추다. 웹 `.ui-btn` 과 같은 꼴이다.
 pub fn chip(ui: &mut Ui, p: &Palette, label: &str, width: f32) -> Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, CHIP_H), Sense::click());
     let (fill, stroke, fg) = if resp.hovered() {
@@ -490,42 +459,25 @@ pub fn chip(ui: &mut Ui, p: &Palette, label: &str, width: f32) -> Response {
         (Color32::TRANSPARENT, p.border, p.text)
     };
     let painter = ui.painter();
-    painter.rect(rect, RADIUS_TILE, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
-    press_shade(painter, p, rect.shrink(1.0), RADIUS_TILE);
+    painter.rect(rect, RADIUS_SM, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
     painter.text(rect.center(), egui::Align2::CENTER_CENTER, label, FontId::proportional(FS_MD), fg);
     resp
 }
 
-/// 도구 타일이다. 그림이 있으면 그림 아래에 이름, 없으면 이름만 가운데에 선다.
-pub fn tile(ui: &mut Ui, p: &Palette, art: Option<egui::Image<'_>>, name: &str, width: f32) -> Response {
+/// 도구 타일이다. 크기가 같고 이름이 가운데 한 줄에 선다 (FR-WGU-16).
+pub fn tile(ui: &mut Ui, p: &Palette, name: &str, width: f32) -> Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, TILE_H), Sense::click());
     let hot = resp.hovered();
-    let (fill, stroke) = if hot { (p.accent_hover, p.accent_border) } else { (p.side, p.border) };
-    ui.painter().rect(rect, RADIUS_TILE, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
-    press_shade(ui.painter(), p, rect.shrink(1.0), RADIUS_TILE);
-    let color = if hot { p.accent_text } else { p.text };
-    let font = FontId::proportional(FS_SM);
-    match art {
-        Some(img) => {
-            let r = egui::Rect::from_center_size(
-                egui::pos2(rect.center().x, rect.min.y + SP_4 + TILE_ART / 2.0),
-                Vec2::splat(TILE_ART),
-            );
-            img.paint_at(ui, r);
-            ui.painter().text(
-                egui::pos2(rect.center().x, rect.max.y - SP_6),
-                egui::Align2::CENTER_CENTER,
-                name,
-                font,
-                color,
-            );
-        }
-        None => {
-            let galley = ui.painter().layout(name.to_owned(), FontId::proportional(FS_MD), color, rect.width() - SP_4);
-            let pos = rect.center() - galley.size() / 2.0;
-            ui.painter().galley(pos, galley, color);
-        }
-    }
+    let (fill, stroke, color) = if hot {
+        (p.accent_hover, p.accent_border, p.accent_text)
+    } else {
+        (p.side, p.border, p.text)
+    };
+    let painter = ui.painter();
+    painter.rect(rect, RADIUS_MD, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
+    let galley = painter.layout(name.to_owned(), FontId::proportional(FS_MD), color, rect.width() - SP_4);
+    let pos = rect.center() - galley.size() / 2.0;
+    painter.galley(pos, galley, color);
     resp
 }
 
@@ -559,51 +511,30 @@ pub fn switch(ui: &mut Ui, p: &Palette, on: &mut bool, label: &str) -> Response 
     resp
 }
 
-/// 배너 바탕의 점무늬와 아래 물결 띠다.
+/// 배너 바탕이다. 한 면과 아래 가는 선이다 (FR-WGU-12).
 pub fn paint_banner(ui: &Ui, p: &Palette, rect: egui::Rect) {
     let painter = ui.painter();
     painter.rect_filled(rect, 0.0, p.side);
-    let dot = alpha(p.bright, DOT_A);
-    let mut y = rect.min.y + DOT_STEP / 2.0;
-    while y < rect.max.y - WATER_H {
-        let mut x = rect.min.x + DOT_STEP / 2.0;
-        while x < rect.max.x {
-            painter.circle_filled(egui::pos2(x, y), DOT_R, dot);
-            x += DOT_STEP;
-        }
-        y += DOT_STEP;
-    }
-    let mut x = rect.min.x;
-    let mut i = 0;
-    while x < rect.max.x {
-        let cell = egui::Rect::from_min_max(
-            egui::pos2(x, rect.max.y - WATER_H),
-            egui::pos2((x + WATER_CELL).min(rect.max.x), rect.max.y),
-        );
-        painter.rect_filled(cell, 0.0, alpha(p.accent, WATER_A[i % 2]));
-        x += WATER_CELL;
-        i += 1;
-    }
+    painter.hline(rect.x_range(), rect.max.y - 0.5, Stroke::new(1.0, p.border));
 }
 
-/// 둥근 판 표시 알약이다 (`v1.3.7`). 자리를 차지하지 않고 `top_right` 에 겹쳐 그린다.
-pub fn pill(ui: &mut Ui, p: &Palette, text: &str, top_right: egui::Pos2) -> Response {
-    let galley = ui.painter().layout_no_wrap(text.to_owned(), FontId::monospace(FS_SM - 1.0), p.hint);
-    let size = galley.size() + Vec2::new(SP_4 * 2.0, SP_1 * 2.0);
+/// 판 표시다 (`v1.3.7`). 테두리 없는 흐린 고정폭 글자이고, `top_right` 에 겹쳐 그린다.
+pub fn version_link(ui: &mut Ui, p: &Palette, text: &str, top_right: egui::Pos2) -> Response {
+    let font = FontId::monospace(FS_SM - 1.0);
+    let size = ui.painter().layout_no_wrap(text.to_owned(), font.clone(), p.hint).size();
     let rect = egui::Rect::from_min_size(egui::pos2(top_right.x - size.x, top_right.y), size);
     let resp = ui.interact(rect, ui.scope_id().with(text), Sense::click());
-    let stroke = if resp.hovered() { p.accent_border } else { p.border };
-    ui.painter().rect(rect, rect.height() / 2.0, p.bg, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
-    ui.painter().galley(rect.min + Vec2::new(SP_4, SP_1), galley, p.hint);
+    let color = if resp.hovered() { p.accent_text } else { p.hint };
+    ui.painter().text(rect.min, egui::Align2::LEFT_TOP, text, font, color);
     resp
 }
 
-/// 확인 창의 상자다 (웹 `.ui-modal-box`, 런처 스킨의 둥근 모서리).
+/// 확인 창의 상자다 (웹 `.ui-modal-box`).
 pub fn modal_frame(p: &Palette) -> egui::Frame {
     egui::Frame::new()
         .fill(p.bg)
         .stroke(Stroke::new(1.0, p.border_strong))
-        .corner_radius(CornerRadius::same(RADIUS_SKIN))
+        .corner_radius(CornerRadius::same(RADIUS_LG))
         .shadow(visuals_of(p).window_shadow)
         .inner_margin(Margin::same(SP_7 as i8))
 }
