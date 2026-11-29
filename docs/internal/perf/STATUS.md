@@ -2,7 +2,7 @@
 
 ## 지금 상태 (2026-11-29, M6)
 
-- **M6(숨은 출력과 채팅 인계, FR-OUT·FR-CKP·FR-RRM)** — 이슈 6.1~6.4 review. 브랜치 `perf-m6`(main `25ff002d` 에서 갈라짐), worktree `/Users/me/personal/otterminal-pf5`. 결과는 SRS §7.7·`M6_RESULT_2026-11-29.md`. 사용자 결정 D-70~D-78. NFR-OUT-2 의 서버 CSW 목표는 300/초로 고쳐 충족(226~251/초, −67%, D-78). main 병합은 사용자 확인 뒤(6.1~6.3 은 함께 병합).
+- **M6(숨은 출력과 채팅 인계, FR-OUT·FR-CKP·FR-RRM)** — 이슈 6.1~6.4 done, main `a587276e` 에 병합(2026-11-29, fast-forward, push 안 함). 결과는 SRS §7.7·`M6_RESULT_2026-11-29.md`. 사용자 결정 D-70~D-78. NFR-OUT-2 의 서버 CSW 목표는 300/초로 고쳐 충족(226~251/초, −67%, D-78). 전량 e2e 에서 `regression-pane-scroll` 간헐 실패는 시험 경합으로 고쳤다(6.1 진행 기록). 남은 원래 실패: `reconnect-storm` 5개(main 에서도 실패).
 - M5 는 main `25ff002d` 에 병합했다(2026-11-28, push 안 함).
 
 ## 지난 상태 (2026-11-28, M5)
