@@ -303,6 +303,8 @@ pub(crate) const OTTERCTL_RUN_HELP: &str = r#"otterctl run — 오케스트레�
   otterctl run coordinate --to <toolId>   # 이 세션이 조율하는 열린 Run 을 넘긴다 (조율 migration)
   otterctl run recover --run <uuid> [--member <uuid> | --coordinator] [--force] [--json]
                  # 데몬이 죽은 뒤 빈 셸에서 에이전트를 세션 id 로 재개한다 (RUN_RECOVERY_SRS)
+  otterctl run room --run <uuid> --recreate [--json]
+                 # 트리 방이 데몬에 없으면 같은 이름·목적으로 되살리고 멤버에게 새 방을 알린다
 
   --projection   dedicated-window(기본) | background | inline
                  전용 창이 기본이다 — 사용자 작업 공간을 침범하지 않는다.

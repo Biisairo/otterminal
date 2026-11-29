@@ -247,8 +247,7 @@ pub struct Server {
     pub(crate) full_topics: full_topics::FullTopics,
     /// `PUT /api/sandbox/config` 의 지문 검사와 저장을 한 덩이로 묶는다 (FR-LIV-2).
     pub(crate) sandbox_put: tokio::sync::Mutex<()>,
-    /// 트리 방 규칙 맞추기를 한 줄로 세운다 — 늦게 끝난 맞추기가 언제나 지금 기록을 싣는다 (ISSUE_TREE_CHAT_SRS FR-ITR-3).
-    pub(crate) tree_rooms: std::sync::Mutex<()>,
+    pub(crate) tree_rooms: runs_tree_room::TreeRooms,
     /// 트리의 이슈 원천 조회 — 트리마다의 마지막 GitHub 결과와 gh 호출 자리 (UX_BATCH14_SRS FR-ITV-1·4).
     pub(crate) issue_trees: runs_issue_tree::IssueTrees,
     me: Weak<Server>,
@@ -388,7 +387,7 @@ impl Server {
             state_topics: state_topics::StateTopics::default(),
             full_topics: full_topics::FullTopics::default(),
             sandbox_put: tokio::sync::Mutex::new(()),
-            tree_rooms: std::sync::Mutex::new(()),
+            tree_rooms: runs_tree_room::TreeRooms::default(),
             issue_trees: runs_issue_tree::IssueTrees::default(),
             me,
             started: Instant::now(),

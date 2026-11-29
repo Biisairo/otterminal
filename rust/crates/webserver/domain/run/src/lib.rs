@@ -395,6 +395,11 @@ pub struct Record {
     /// 트리 방의 채팅 방 id. 트리와 함께만 있고, 가지 Run 은 루트의 것을 잇는다 (ISSUE_TREE_CHAT_SRS FR-ITR-1).
     #[serde(skip_serializing_if = "is_empty")]
     pub chat_room: String,
+    /// 트리 방을 열 때의 이름·목적. 방을 잃으면 같은 이름·목적으로 되살린다 (PERF FR-RRM-1, D-76).
+    #[serde(skip_serializing_if = "is_empty")]
+    pub chat_room_name: String,
+    #[serde(skip_serializing_if = "is_empty")]
+    pub chat_room_purpose: String,
     #[serde(skip_serializing_if = "is_empty")]
     pub members: Vec<Member>,
     #[serde(skip_serializing_if = "is_empty")]

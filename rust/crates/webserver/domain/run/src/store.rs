@@ -90,6 +90,9 @@ pub struct StartOptions {
     pub mode: String,
     /// 트리 방의 채팅 방 id. 트리와 함께만 받는다. 가지 Run 은 비워 두면 루트의 것을 잇는다 (FR-ITR-1).
     pub chat_room: String,
+    /// 트리 방의 이름·목적. 가지 Run 은 방과 함께 루트의 것을 잇는다 (PERF D-76).
+    pub chat_room_name: String,
+    pub chat_room_purpose: String,
 }
 
 /// 멤버를 더하는 값.
@@ -340,6 +343,8 @@ impl Store {
             }
         };
         let mut chat_room = opt.chat_room.trim().to_owned();
+        let (mut chat_room_name, mut chat_room_purpose) =
+            (opt.chat_room_name, opt.chat_room_purpose);
         if tree.is_empty() && !chat_room.is_empty() {
             return Err(Error::invalid("chatRoom 은 tree 와 함께 쓴다"));
         }
@@ -351,6 +356,8 @@ impl Store {
             }
             if chat_room.is_empty() {
                 chat_room = root.chat_room.clone();
+                chat_room_name = root.chat_room_name.clone();
+                chat_room_purpose = root.chat_room_purpose.clone();
             }
         }
         let mut id = opt.id.trim().to_owned();
@@ -375,6 +382,8 @@ impl Store {
             issue_dir,
             mode,
             chat_room,
+            chat_room_name,
+            chat_room_purpose,
             created_at: self.now(),
             ..Record::default()
         };
@@ -563,6 +572,25 @@ impl Store {
             .filter(|r| r.state == OPEN && r.coordinator_tool_id == from)
         {
             rec.coordinator_tool_id = to.to_owned();
+            moved.push(rec.clone());
+        }
+        if moved.is_empty() {
+            return Ok(moved);
+        }
+        self.save(g)?;
+        Ok(moved)
+    }
+
+    /// 트리의 방을 잃어 새 방으로 바꾼다. 그 트리에서 옛 방을 쓰던 열린 Run 들을 돌려준다 (PERF FR-RRM-1).
+    pub fn retarget_room(&self, tree: &str, from: &str, to: &str) -> Result<Vec<Record>, Error> {
+        let mut g = self.lock();
+        let mut moved = Vec::new();
+        for rec in g
+            .runs
+            .iter_mut()
+            .filter(|r| r.state == OPEN && r.tree == tree && r.chat_room == from)
+        {
+            rec.chat_room = to.to_owned();
             moved.push(rec.clone());
         }
         if moved.is_empty() {

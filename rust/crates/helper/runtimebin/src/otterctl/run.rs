@@ -66,6 +66,7 @@ const BOOLS: &[&str] = &[
     "--no-commit",
     "--self",
     "--coordinator",
+    "--recreate",
 ];
 
 /// `run` 의 모든 하위 명령이 같은 플래그 집합을 받는다.
@@ -109,6 +110,7 @@ pub(crate) struct RunFlags {
     pub self_: bool,
     pub to: String,
     pub coord: bool,
+    pub recreate: bool,
     /// 값 플래그가 주어졌는가 — 빈 값과 생략을 가른다.
     pub given: BTreeSet<String>,
 }
@@ -160,6 +162,7 @@ impl RunFlags {
             "--parallel" => self.parallel = true,
             "--no-commit" => self.no_commit = true,
             "--self" => self.self_ = true,
+            "--recreate" => self.recreate = true,
             _ => self.coord = true,
         }
     }
@@ -228,6 +231,7 @@ pub(crate) fn run_otterctl_run(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         "assign" => sub_assign(ctx, &f),
         "coordinate" => sub_coordinate(ctx, &f),
         "recover" => sub_recover(ctx, &f),
+        "room" => sub_room(ctx, &f),
         _ => {
             errf!(ctx, "run: 알 수 없는 서브커맨드: {sub}\n");
             errf!(ctx, "{OTTERCTL_RUN_HELP}");
@@ -1437,6 +1441,44 @@ fn sub_coordinate(ctx: &mut Ctx<'_>, f: &RunFlags) -> i32 {
 }
 
 /// 데몬이 죽은 뒤 빈 셸에서 에이전트를 세션 id 로 재개한다 (RUN_RECOVERY_SRS). 요청 오류는 2,
+/// 트리 Run 의 방을 확인하고, 데몬에 없으면 같은 이름·목적으로 되살린다 (PERF FR-RRM-4).
+fn sub_room(ctx: &mut Ctx<'_>, f: &RunFlags) -> i32 {
+    if f.run.is_empty() {
+        errf!(ctx, "run room: --run 은 필수다\n");
+        return 2;
+    }
+    if !f.recreate {
+        errf!(
+            ctx,
+            "run room: --recreate 가 필요하다 — 지금은 방 되살리기만 한다\n"
+        );
+        return 2;
+    }
+    let mut body = Map::new();
+    body.insert("runId".into(), Value::from(f.run.as_str()));
+    let Ok(raw) = run_post(ctx, apipath::RUNS_ROOM, &Value::Object(body)) else {
+        return 2;
+    };
+    #[derive(Default, Deserialize)]
+    #[serde(default, rename_all = "camelCase")]
+    struct Resp {
+        chat_room: String,
+        recreated: bool,
+    }
+    let resp: Resp = try_code!(decode(ctx, &raw, "room response"));
+    if f.json_out {
+        write_raw_json(ctx, &raw);
+        return 0;
+    }
+    let what = if resp.recreated {
+        "방을 되살렸다"
+    } else {
+        "방이 살아 있다 — 새로 만들지 않았다"
+    };
+    outf!(ctx, "room={}  {what}\n", resp.chat_room);
+    0
+}
+
 /// 하나도 재개하지 못하면 1.
 fn sub_recover(ctx: &mut Ctx<'_>, f: &RunFlags) -> i32 {
     if f.run.is_empty() {

@@ -106,6 +106,9 @@
 .run-view .run-tree-recover:hover rect,.run-view .run-tree-recover:focus-visible rect{fill:var(--accent);stroke:var(--accent)}
 .run-view .run-recover-bar{display:flex;gap:var(--sp-3)}
 .run-view .run-recover-bar:empty{display:none}
+/* PERF FR-RRM-5: 트리 방 되살리기 실패 경고 줄. */
+.run-view .run-room-bar{display:flex;gap:var(--sp-3);align-items:center;color:var(--danger-text)}
+.run-view .run-room-bar:empty{display:none}
 /* ISSUE_TREE_OPS_SRS FR-ITC-6·7: 트리 Run 은 트리가 중심이다 — 평평한 그래프를 감추고 트리를 넓힌다. */
 .run-view.tree-run .run-graph-wrap{display:none}
 .run-view.tree-run .run-tree{padding:var(--sp-6) var(--sp-6);gap:var(--sp-2)}

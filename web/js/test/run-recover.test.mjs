@@ -15,6 +15,8 @@ function setup(replies) {
       t: (k, o) => (o ? k + JSON.stringify(o) : k),
       panesOf: () => [],
       RUNS_RECOVER_API: '/api/runs/recover',
+      RUNS_ROOM_API: '/api/runs/room', TIP_RUNS_ROOM_RECREATE: '',
+      domEl: (tag, cls, text) => ({ tag, className: cls, textContent: text || '' }),
       TOAST_MS: 3000, TOAST_ERR_MS: 8000, TIP_RUNS_RECOVER_FORCE: '', TIP_RUNS_RECOVER_ONE: '', TIP_RUNS_RECOVER_ALL: '',
       apiPost: async (url, body) => {
         posts.push({ url, body: plain(body) });
@@ -132,4 +134,40 @@ test('리뷰 지적 3: 같은 대상의 복구는 응답이 오기 전까지 한
   // 끝난 뒤에는 다시 부를 수 있다.
   await self._runRecover('R', { id: 'M' }, false);
   assert.equal(posts.length, 2);
+});
+
+/** PERF FR-RRM-5 (D-77): 트리 방 되살리기 실패는 경고 줄과 「방 다시 만들기」 버튼이다. 누르면 수동 API 를 부른다. */
+test('FR-RRM-5: 방을 잃은 Run 은 경고 줄과 다시 만들기 버튼을 보인다', async () => {
+  const { ctx, posts, toasts } = setup([{ json: { chatRoom: 'room-2', recreated: true } }]);
+  const self = Object.create(ctx.RunsPanel.prototype);
+  let refreshed = '';
+  self._runRefreshViewsOf = (id) => { refreshed = id };
+  const bar = { dataset: {}, textContent: '', kids: [], appendChild(x) { this.kids.push(x) } };
+  const root = { querySelector: (q) => (q === '.run-summary' ? {} : q === '.run-room-bar' ? bar : null) };
+  self._runPaintRoom(root, { runId: 'R', state: 'open' });
+  assert.equal(bar.kids.length, 0, '실패가 없으면 비운다');
+  self._runPaintRoom(root, { runId: 'R', state: 'open', roomError: '방 만들기 거절: rate_limited' });
+  assert.equal(bar.kids.length, 2);
+  assert.ok(bar.kids[0].textContent.includes('rate_limited'), bar.kids[0].textContent);
+  const btn = bar.kids[1];
+  const p = btn.onClick();
+  assert.equal(btn.disabled, true);
+  await p;
+  assert.equal(btn.disabled, false);
+  assert.deepEqual(posts[0], { url: '/api/runs/room', body: { runId: 'R' } });
+  assert.equal(toasts[0].kind, 'ok');
+  assert.ok(toasts[0].text.includes('runs.room_done') && toasts[0].text.includes('room-2'), toasts[0].text);
+  assert.equal(refreshed, 'R');
+});
+
+test('FR-RRM-5: 닫힌 Run 에는 경고를 그리지 않고, 실패한 다시 만들기는 오류 토스트다', async () => {
+  const { ctx, toasts } = setup([{ ok: false, status: 502, json: null }]);
+  const self = Object.create(ctx.RunsPanel.prototype);
+  self._runRefreshViewsOf = () => {};
+  const bar = { dataset: {}, textContent: '', kids: [], appendChild(x) { this.kids.push(x) } };
+  const root = { querySelector: (q) => (q === '.run-summary' ? {} : q === '.run-room-bar' ? bar : null) };
+  self._runPaintRoom(root, { runId: 'R', state: 'closed', roomError: 'x' });
+  assert.equal(bar.kids.length, 0);
+  await self._runRoomRecreate('R', { disabled: false });
+  assert.equal(toasts[0].kind, 'err');
 });

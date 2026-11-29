@@ -68,6 +68,7 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         post("/api/runs/assign", h!(api_run_assign)),
         post("/api/runs/coordinate", h!(api_run_coordinate)),
         post("/api/runs/recover", h!(api_run_recover)),
+        post("/api/runs/room", h!(api_run_room)),
         get("/api/runs/tree", h!(api_runs_tree)),
         get("/api/runs/issues", h!(api_run_issues)),
         get("/api/runs/issue-tree", h!(api_runs_issue_tree)),

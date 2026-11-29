@@ -47,6 +47,7 @@ const TIP_RUNS_DETACH='Detach this member — the tab closes, the tool keeps run
 const TIP_RUNS_RECOVER_ONE='Resume this agent by its session id in its empty shell';
 const TIP_RUNS_RECOVER_ALL='Resume every agent of this Run whose shell is empty';
 const TIP_RUNS_RECOVER_FORCE='Resume anyway — you checked that the shell is empty';
+const TIP_RUNS_ROOM_RECREATE='Recreate the tree room with the same name and purpose, then tell the members';
 // FR-TIP-1: 단축키 설정의 두 버튼. 키 조합과 `↺` 가 라벨이라 무엇을 하는지는
 // 툴팁만 말할 수 있다.
 const SHORTCUT_REBIND_TITLE='Click, then press the keys you want for this action';

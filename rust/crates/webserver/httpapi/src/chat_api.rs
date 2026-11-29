@@ -209,10 +209,12 @@ impl Server {
         }
     }
 
-    /// Go `ChatResync`: 데몬에 다시 붙은 뒤다. 끊긴 동안의 바뀜을 잃었으므로 화면이 다시 읽게 한다.
+    /// Go `ChatResync`: 데몬에 다시 붙은 뒤다. 끊긴 동안의 바뀜을 잃었으므로 화면이 다시 읽게 하고, 트리 방을
+    /// 다시 맞춘다 (PERF FR-RRM-3).
     pub fn chat_resync(&self) {
         self.refresh_full_topic("chat");
         self.telegram_chat_changed();
+        self.sync_tree_rooms();
     }
 }
 

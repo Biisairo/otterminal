@@ -512,3 +512,53 @@ fn run_start_mode() {
         assert_eq!((got.0, got.2.as_str()), (2, want), "{args:?}");
     }
 }
+
+/// PERF FR-RRM-4: `run room --recreate` 는 트리 방을 확인하고 없으면 되살린다.
+#[test]
+fn run_room_recreate() {
+    let home = tmp();
+    for (body, out) in [
+        (
+            r#"{"chatRoom":"room-1","recreated":false}"#,
+            "room=room-1  방이 살아 있다 — 새로 만들지 않았다\n",
+        ),
+        (
+            r#"{"chatRoom":"room-2","recreated":true}"#,
+            "room=room-2  방을 되살렸다\n",
+        ),
+    ] {
+        let srv = TestServer::fixed(200, body);
+        let got = ctl(
+            &srv.env(home.path()),
+            &["run", "room", "--run", "r1", "--recreate"],
+        );
+        assert_eq!((got.0, got.1.as_str()), (0, out));
+        let req = &srv.requests()[0];
+        assert_eq!(req.target, "/api/runs/room");
+        assert_eq!(req.json(), json!({"runId": "r1"}));
+    }
+    let srv = TestServer::fixed(502, r#"{"error":"방 만들기 거절: rate_limited"}"#);
+    assert_eq!(
+        ctl(
+            &srv.env(home.path()),
+            &["run", "room", "--run", "r1", "--recreate"]
+        )
+        .0,
+        2
+    );
+    let srv = TestServer::fixed(200, "{}");
+    for (args, err) in [
+        (
+            &["run", "room", "--recreate"][..],
+            "run room: --run 은 필수다\n",
+        ),
+        (
+            &["run", "room", "--run", "r1"][..],
+            "run room: --recreate 가 필요하다 — 지금은 방 되살리기만 한다\n",
+        ),
+    ] {
+        let got = ctl(&srv.env(home.path()), args);
+        assert_eq!((got.0, got.2.as_str()), (2, err));
+    }
+    assert!(srv.requests().is_empty());
+}

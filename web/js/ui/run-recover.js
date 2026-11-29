@@ -99,6 +99,36 @@ Object.assign(RunsPanel.prototype, {
   },
 });
 
+Object.assign(RunsPanel.prototype, {
+  /** PERF FR-RRM-5 (D-77): 트리 방 되살리기에 실패한 열린 Run 의 경고 줄과 「방 다시 만들기」 버튼. */
+  _runPaintRoom(root, d) {
+    const sum = root.querySelector('.run-summary');
+    if (!sum) return;
+    let bar = root.querySelector('.run-room-bar');
+    if (!bar) { bar = domEl('div', 'run-room-bar'); sum.after(bar) }
+    const err = d.state === 'open' ? (d.roomError || '') : '';
+    paintIfChanged(bar, err, () => {
+      bar.textContent = '';
+      if (!err) return;
+      bar.appendChild(domEl('span', 'run-room-msg', t('runs.room_lost', { why: err })));
+      const btn = UIKit.button({ label: t('runs.room_recreate'), title: TIP_RUNS_ROOM_RECREATE, size: 'sm', cls: 'run-room-recreate',
+        onClick: () => this._runRoomRecreate(d.runId, btn) });
+      bar.appendChild(btn);
+    });
+  },
+
+  /** PERF FR-RRM-4: 방을 확인하고 없으면 되살린다. 누른 동안 버튼을 막는다. */
+  async _runRoomRecreate(runId, btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const r = await apiPost(RUNS_ROOM_API, { runId });
+    btn.disabled = false;
+    if (!r.ok || !r.data) { Toast.show(apiErrText(r, t('runs.room_fail')), 'err', TOAST_ERR_MS); return }
+    Toast.show(t(r.data.recreated ? 'runs.room_done' : 'runs.room_kept', { room: r.data.chatRoom }), 'ok', TOAST_MS);
+    this._runRefreshViewsOf(runId);
+  },
+});
+
 // FR-RRC-31: 트리 노드 오른쪽 위의 복구 단추(SVG). 노드 클릭(그 도구로 가기)으로 번지지 않는다.
 const RUN_TREE_RECOVER_W = 40;
 const RUN_TREE_RECOVER_H = 16;

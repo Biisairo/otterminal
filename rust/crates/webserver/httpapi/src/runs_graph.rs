@@ -44,6 +44,9 @@ pub(crate) struct RunGraphView {
     coordinator_agent: String,
     #[serde(skip_serializing_if = "is_false")]
     coordinator_recoverable: bool,
+    /// 트리 방 되살리기의 마지막 실패 (PERF FR-RRM-5, D-77).
+    #[serde(skip_serializing_if = "is_empty")]
+    room_error: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     coordinator: Option<GraphContext>,
     #[serde(skip_serializing_if = "is_empty")]
@@ -244,6 +247,7 @@ impl Server {
             coordinator_tool_id: rec.coordinator_tool_id.clone(),
             coordinator_agent: rec.coordinator_agent.clone(),
             coordinator_recoverable: rec.state == run::OPEN && self.recoverable(&coord_target(rec)),
+            room_error: self.run_room_error(rec),
             coordinator: graph_coordinator(rec.coordinator.as_ref()),
             tree: rec.tree.clone(),
             actions: run_actions(rec),
@@ -329,6 +333,12 @@ impl Server {
 
     /// Go `broadcastRunChanged`: 열린 대시보드가 다시 받게 알린다 (RUN_VIEW_LIVE_SRS).
     pub(crate) fn broadcast_run_changed(&self, rec: &Record) {
+        self.broadcast_run_changed_only(rec);
+        self.sync_tree_room(rec);
+    }
+
+    /// 대시보드에만 알린다. 트리 방을 다시 맞추지 않는다 — 트리 방 일 안에서 부른다.
+    pub(crate) fn broadcast_run_changed_only(&self, rec: &Record) {
         let mut args = BTreeMap::from([(
             "runId".to_owned(),
             serde_json::Value::String(rec.id.clone()),
@@ -340,7 +350,6 @@ impl Server {
             );
         }
         self.broadcast_layout("run_changed", Some(&args));
-        self.sync_tree_room(rec);
     }
 
     /// Go `messageRun`: 받는 쪽의 Run 이 먼저다.

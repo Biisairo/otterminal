@@ -260,6 +260,7 @@ pub(crate) struct RunView {
     unreported: i64,
     liveness: &'static str,
     coordinator_recoverable: bool,
+    room_error: String,
 }
 
 #[derive(Serialize)]
@@ -275,6 +276,8 @@ struct RunOuter<'a> {
     liveness: &'a str,
     #[serde(skip_serializing_if = "is_false")]
     coordinator_recoverable: bool,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    room_error: &'a str,
 }
 
 fn is_zero(n: &i64) -> bool {
@@ -292,6 +295,7 @@ impl Serialize for RunView {
                 "unreported",
                 "liveness",
                 "coordinatorRecoverable",
+                "roomError",
             ],
             outer: RunOuter {
                 members: &self.members,
@@ -300,6 +304,7 @@ impl Serialize for RunView {
                 unreported: self.unreported,
                 liveness: self.liveness,
                 coordinator_recoverable: self.coordinator_recoverable,
+                room_error: &self.room_error,
             },
         }
         .serialize(s)
@@ -487,6 +492,7 @@ impl Server {
             liveness: self.run_liveness(rec),
             coordinator_recoverable: open
                 && self.recoverable(&crate::runs_recover::coord_target(rec)),
+            room_error: self.run_room_error(rec),
         }
     }
 
@@ -597,6 +603,9 @@ impl Server {
             chat_room: body.chat_room,
             ..run::StartOptions::default()
         };
+        if !opts.chat_room.is_empty() {
+            (opts.chat_room_name, opts.chat_room_purpose) = self.chat_room_label(&opts.chat_room);
+        }
         if let Some(p) = &prov {
             opts.id = p.id.clone();
             opts.repo = p.repo.clone();

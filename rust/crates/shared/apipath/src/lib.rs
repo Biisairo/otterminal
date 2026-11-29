@@ -51,6 +51,8 @@ pub const RUNS_HANDOFF: &str = "/api/runs/handoff";
 pub const RUNS_ASSIGN: &str = "/api/runs/assign";
 pub const RUNS_COORDINATE: &str = "/api/runs/coordinate";
 pub const RUNS_RECOVER: &str = "/api/runs/recover";
+/// 트리 Run 의 방 확인·되살리기 (PERF FR-RRM-4).
+pub const RUNS_ROOM: &str = "/api/runs/room";
 pub const RUNS_TREE: &str = "/api/runs/tree";
 /// 부르는 도구의 Run 이 가진 이슈 트리의 보관 방식과 원본 폴더 (ISSUE_TREE_CHAT_SRS FR-LIS-7).
 pub const RUNS_ISSUES: &str = "/api/runs/issues";
@@ -125,6 +127,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("RUNS_ASSIGN", RUNS_ASSIGN),
     ("RUNS_COORDINATE", RUNS_COORDINATE),
     ("RUNS_RECOVER", RUNS_RECOVER),
+    ("RUNS_ROOM", RUNS_ROOM),
     ("RUNS_TREE", RUNS_TREE),
     ("RUNS_ISSUES", RUNS_ISSUES),
     ("RUNS_CONTEXT", RUNS_CONTEXT),

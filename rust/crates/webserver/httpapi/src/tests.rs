@@ -40,6 +40,7 @@ mod revert;
 mod runs;
 mod runs_issue_tree;
 mod runs_local;
+mod runs_room_recover;
 mod runs_tree_room;
 mod sandbox_api;
 mod settings;

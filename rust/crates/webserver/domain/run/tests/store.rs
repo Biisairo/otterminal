@@ -411,6 +411,64 @@ fn tree_records_chat_room() {
     assert!(matches!(bad, Err(Error::InvalidArgument(_))), "{bad:?}");
 }
 
+/// PERF FR-RRM-1·D-76: 트리 방의 이름·목적을 함께 기록하고 가지 Run 이 잇는다. 방을 잃으면 그 트리의 열린 Run 들의
+/// 방을 한꺼번에 바꾼다 — 닫힌 Run 과 다른 트리는 그대로다.
+#[test]
+fn tree_room_retarget() {
+    let d = tempfile::tempdir().unwrap();
+    let s = store(d.path());
+    let root = s
+        .start(StartOptions {
+            tree: "o/r#1".into(),
+            chat_room: "room-1".into(),
+            chat_room_name: "트리".into(),
+            chat_room_purpose: "목적".into(),
+            ..opts("루트")
+        })
+        .unwrap();
+    assert_eq!(
+        (&*root.chat_room_name, &*root.chat_room_purpose),
+        ("트리", "목적")
+    );
+    let branch = s
+        .start(StartOptions {
+            tree: "o/r#1".into(),
+            tree_branch: true,
+            ..opts("가지")
+        })
+        .unwrap();
+    assert_eq!(
+        (&*branch.chat_room_name, &*branch.chat_room_purpose),
+        ("트리", "목적")
+    );
+    let other = s
+        .start(StartOptions {
+            tree: "o/r#2".into(),
+            chat_room: "room-1".into(),
+            ..opts("다른 트리")
+        })
+        .unwrap();
+    s.close(&branch.id, true).0.unwrap();
+    let blob = fs::read_to_string(d.path().join("runs.json")).unwrap();
+    assert!(blob.contains(r#""chatRoomName":"트리""#), "{blob}");
+
+    let moved = s.retarget_room("o/r#1", "room-1", "room-2").unwrap();
+    let ids: Vec<&str> = moved.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, [root.id.as_str()]);
+    let root = s.get(&root.id).unwrap();
+    assert_eq!(
+        (&*root.chat_room, &*root.chat_room_name),
+        ("room-2", "트리")
+    );
+    assert_eq!(s.get(&branch.id).unwrap().chat_room, "room-1");
+    assert_eq!(s.get(&other.id).unwrap().chat_room, "room-1");
+    assert!(
+        s.retarget_room("o/r#1", "room-1", "room-3")
+            .unwrap()
+            .is_empty()
+    );
+}
+
 /// ISSUE_TREE_CHAT_SRS FR-LIS-1: 실행 방식 coord 는 Run 에 기록한다. tree(기본)는 기록하지 않는다(키 없음).
 #[test]
 fn coord_mode_is_recorded() {
