@@ -174,6 +174,9 @@ const TERM_HISTORY_KEEP_KEYS=new Set(['Shift','Control','Alt','Meta','CapsLock',
 // TOPTS theme is set after THEMES loads (see themes.js)
 // PERF 5.2 (FR-ACT-2): 포커스가 아닌 보이는 터미널의 출력을 모아 쓰는 간격. 공용 타이머 하나라 그 칸들의 그리기는 초당 10회 이하다.
 const TERM_BG_FLUSH_MS=100;
+// PERF M7 F1 (D-80): 보이는 터미널이 TERM_BG_MANY_PANES 개 이상이면 그 간격을 TERM_BG_FLUSH_MANY_MS 로 늘린다 — 칸마다 캔버스를 그리는 몫이 칸 수를 따라간다.
+const TERM_BG_FLUSH_MANY_MS=250;
+const TERM_BG_MANY_PANES=5;
 // PERF 5.4 (FR-ACT-4): 입력·포커스 뒤 커서가 깜빡이는 시간. 그 뒤로는 보이는 채로 멈춘다(GTK 의 cursor-blink-timeout 과 같은 방식).
 const TERM_BLINK_IDLE_MS=10000;
 

@@ -50,7 +50,14 @@ class TermOutput {
   static _bgAdd(o){
     const B=TermOutput;
     B._bg.add(o);
-    B._bgTimer||=TIMERS.after(TERM_BG_FLUSH_MS,()=>B._bgFlush(),{owner:B});
+    B._bgTimer||=TIMERS.after(B._bgDelay(),()=>B._bgFlush(),{owner:B});
+  }
+
+  /** PERF M7 F1 (D-80): 보이는 터미널이 많으면 더 길게 모은다. 타이머를 걸 때 한 번 센다. */
+  static _bgDelay(){
+    let n=0;
+    for(const p of window.app?.tools?.values()||[]) if(p?.el?.classList.contains('tp')&&p.el.classList.contains('vis')) n++;
+    return n>=TERM_BG_MANY_PANES?TERM_BG_FLUSH_MANY_MS:TERM_BG_FLUSH_MS;
   }
 
   static _bgFlush(){

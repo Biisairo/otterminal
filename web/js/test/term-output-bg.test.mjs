@@ -13,13 +13,15 @@ function setup() {
   const ctx = load(['core/i18n.js', 'i18n/ko.js', ...CONSTANTS, 'core/timer-hub.js', 'ui/clipboard.js', 'ui/term-clipboard.js', ...TERM_PANE], {
     clock,
     globals: { CWD_API: '/api/cwd', UPLOAD_API: '/api/upload' },
-    expose: ['TerminalTool', 'TERM_BG_FLUSH_MS'],
+    expose: ['TerminalTool', 'TERM_BG_FLUSH_MS', 'TERM_BG_FLUSH_MANY_MS', 'TERM_BG_MANY_PANES'],
   });
   let focused = null;
-  ctx.app = { resizeCheck: () => true, isMobile: false, tool: { search: { focusedTerminal: () => focused } } };
+  const tools = new Map();
+  ctx.app = { resizeCheck: () => true, isMobile: false, tools, tool: { search: { focusedTerminal: () => focused } } };
   const mk = (id, vis = true) => {
     const p = new ctx.TerminalTool(id, 'tool');
-    p.el = { classList: { contains: (c) => c === 'vis' && vis } };
+    p.el = { classList: { contains: (c) => (c === 'vis' && vis) || c === 'tp' } };
+    tools.set(id, p);
     const at = [];
     const flush = p.output._doFlush.bind(p.output);
     p.output._doFlush = () => { at.push(ctx.Date.now() - t0); flush() };
@@ -106,4 +108,29 @@ test('터미널을 닫으면 기다리던 출력이 공용 타이머에 남지 �
   b.output.cancelBg();
   await clock.advance(ctx.TERM_BG_FLUSH_MS);
   assert.equal(b.flushedAt.length, 0);
+});
+
+/**
+ * PERF M7 F1 (D-80): 보이는 터미널이 `TERM_BG_MANY_PANES` 개 이상이면 모아 쓰는 간격이 `TERM_BG_FLUSH_MANY_MS` 다.
+ * 그보다 적으면 `TERM_BG_FLUSH_MS` 그대로다.
+ */
+test('보이는 터미널이 많으면 포커스가 아닌 칸은 더 긴 간격으로 쓴다', async () => {
+  const { clock, ctx, mk, focus } = setup();
+  const ps = Array.from({ length: ctx.TERM_BG_MANY_PANES }, (_, i) => mk('p' + i));
+  focus(ps[0]);
+  out(ps[1], 'x');
+  await clock.advance(ctx.TERM_BG_FLUSH_MS);
+  assert.equal(ps[1].flushedAt.length, 0, '짧은 간격에 썼다');
+  await clock.advance(ctx.TERM_BG_FLUSH_MANY_MS - ctx.TERM_BG_FLUSH_MS);
+  assert.equal(ps[1].flushedAt.length, 1);
+});
+
+test('보이는 터미널이 기준보다 하나 적으면 간격은 그대로다', async () => {
+  const { clock, ctx, mk, focus } = setup();
+  const ps = Array.from({ length: ctx.TERM_BG_MANY_PANES - 1 }, (_, i) => mk('p' + i));
+  mk('hidden', false);
+  focus(ps[0]);
+  out(ps[1], 'x');
+  await clock.advance(ctx.TERM_BG_FLUSH_MS);
+  assert.equal(ps[1].flushedAt.length, 1, '숨은 칸까지 세었다');
 });
