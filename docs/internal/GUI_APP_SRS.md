@@ -1,6 +1,7 @@
 # SRS: GUI 앱 — 옵션 선택 창으로 실행하는 GUI 판 — IEEE 29148
 
-> **문서 상태**: 초안 (검토 대기)
+> **문서 상태**: 승인·구현중
+> **남은 것**: Windows·Linux 교차 컴파일 검사, FR-GUI-8 게이트(CLI 판 의존 검사), 빌드·배포(FR-GUI-3~7·9), 문서 — GUI_APP_HANDOFF §2.2~2.4
 > **작성**: 2026-11-29
 > **짝 문서**: [`OTP_HELPER_PORT_SRS`](./OTP_HELPER_PORT_SRS.md) — OTP 도우미의 Linux·Windows 이식. 이 문서의 FR-GUI-60~66 이 그 문서의 설치 인터페이스를 쓴다.
 
