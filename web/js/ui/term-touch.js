@@ -1,7 +1,7 @@
 /**
  * 터미널의 터치 스크롤 (MOBILE_TUI_INPUT_SCROLL_SRS §3.2 · UX_BATCH11_SRS FR-MTS).
  * `term-input.js` 의 증강 분할이다 — 계약은 `TerminalTool` 한 클래스에 남고 주제만 이 파일로
- * 옮겼다 (FE_MODULE_BOUNDARY 규약).
+ * 옮겼다 (FE_MODULE_BOUNDARY 규약). PERF M7 F3(D-79): `touch` 묶음이다. 부팅 쪽 껍데기는 `web/js/ui/term-touch-shell.js`.
  */
 
 /**
@@ -67,7 +67,7 @@ const TS_FOLLOW_TYPES=['touchmove','touchend','touchcancel'];
 Object.assign(TerminalTool.prototype, {
   // FR-MTI-8: capture 단계에서 가로채 xterm 의 1:1 터치 경로와 선택 경로에
   // 도달하지 않게 한다. xterm 쪽은 관성이 없다.
-  _initTouchScroll(){
+  _tsWire(){
     const opt={capture:true,passive:false};
     this.el.addEventListener('touchstart',e=>this._tsStart(e),opt);
     this.el.addEventListener('touchmove',e=>this._tsMove(e),opt);
@@ -83,14 +83,6 @@ Object.assign(TerminalTool.prototype, {
         e.preventDefault();e.stopPropagation();
       },true);
     }
-    // UX_BATCH11_SRS FR-TCP-7·8: 길게 누르기는 OS 의 선택이다 — 그 배선은 `term-clip.js` 에 있다.
-    this._wireNativeSelect();
-  },
-
-  /** FR-MTS-6: 모바일 레이아웃이거나 주 포인터가 coarse(터치 기기)면 터치 스크롤이 선다. */
-  _tsTouch(){
-    if(window.app&&window.app.isMobile) return true;
-    return !!(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches);
   },
 
   _tsStart(e){

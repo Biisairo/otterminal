@@ -28,7 +28,7 @@ const PROTO = [
   '_sendResize:function', '_sendText:function', '_sendUserFrame:function', '_showOverlay:function', '_termOpenArgs:function', '_toast:function',
   '_touchScrollBy:function', '_tsAck:function', '_tsEnd:function', '_tsFollow:function', '_tsInflightRoom:function',
   '_tsLines:function', '_tsLprMeasure:function', '_tsMouseMode:function', '_tsMove:function', '_tsOnWrite:function',
-  '_tsStart:function', '_tsTouch:function', '_tsUnfollow:function', '_userInput:function',
+  '_tsStart:function', '_tsTouch:function', '_tsUnfollow:function', '_tsWire:function', '_userInput:function',
   '_wheelKick:function', '_wireContextMenu:function', '_wireIme:function', '_wireKeys:function',
   '_wireNativeSelect:function', '_wsLost:function', '_wsOpened:function', '_wsStopped:function',
   'connect:function', 'destroy:function', 'focus:function', 'open:function', 'openHistoryAt:function',

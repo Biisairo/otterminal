@@ -140,8 +140,6 @@ js/ui/term-blink.js
 js/ui/term-input.js
 # 복사·붙여넣기 키·텍스트 시트 (UX_BATCH11_SRS FR-TCP). term-input.js 의 증강 분할이다.
 js/ui/term-clip.js
-# 터치 스크롤·길게 누르기 (UX_BATCH11_SRS FR-MTS). term-input.js 의 증강 분할이다.
-js/ui/term-touch.js
 # 보이는 칸의 GPU 렌더링 (TERMINAL_GPU_RENDER_SRS). term-pane.js 의 증강 분할이다.
 js/ui/term-gpu.js
 # 위로 스크롤 받기의 기록 보기 (PERF FR-TRM-5). term-pane.js 가 생성자에서 만든다.
@@ -160,6 +158,9 @@ js/git/api.js
 js/git/status-hub.js
 # 화면 등록부와 묶음 로더 (PERF M3 §3.4, D-30). 렌더러가 `forTab`·`ready` 를 묻으므로 그 앞이다.
 js/core/screens.js
+# 터치 스크롤의 껍데기 (UX_BATCH11_SRS FR-MTS, PERF M7 F3·D-79). 본체는 `touch` 묶음이다. TerminalTool 원형에 얹고
+# 로드 시점에 `touch` 를 등록하므로 term-pane.js·screens.js 뒤다.
+js/ui/term-touch-shell.js
 # Run 목록·뷰 레지스트리 — `run` 화면의 껍데기 (PERF 3.4.9). 로드 시점에 화면을 등록하므로 screens.js 뒤다.
 # 탭의 뷰(그리기·구독)는 아래 [run] 묶음이 진다.
 js/ui/runs-panel.js
@@ -550,6 +551,11 @@ js/core/layout-dnd-move.js
 js/core/attn-center-view.js
 js/ui/path-suggest.js
 js/ui/term-transfer-io.js
+
+[touch]
+# 터치 스크롤·관성 (UX_BATCH11_SRS FR-MTS, PERF M7 F3·D-79). 부팅의 term-touch-shell.js 가 터치 기기에서 칸을 열 때나
+# 첫 touchstart 에서 싣고, `TerminalTool.prototype` 의 `_tsWire`·`_flingStop` 을 바꿔 단다.
+js/ui/term-touch.js
 
 [attnpulse]
 # 알림 맥박 (PERF 5.3, FR-ACT-3). `AttnController` 의 부품이고 첫 알림 때 `_pulseSync` 가 싣는다(D-66 — 부팅 JS 상한).

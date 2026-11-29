@@ -45,7 +45,7 @@ export const CONSTANTS = ['core/constants.js', 'core/constants-term.js', 'core/c
  */
 export const TERM_PANE = ['core/base/component.js', 'core/base/controller.js', 'ui/term-channel.js', 'ui/term-pane.js',
   'ui/term-transfer.js', 'ui/term-transfer-io.js', 'ui/term-held.js', 'ui/term-output.js', 'ui/term-fit.js', 'ui/term-blink.js', 'ui/term-input.js', 'ui/term-clip.js',
-  'ui/term-touch.js', 'ui/term-history.js'];
+  'core/screens.js', 'ui/term-touch-shell.js', 'ui/term-touch.js', 'ui/term-history.js'];
 
 /**
  * 프론트 기반 클래스 — `web/bundles.txt` 의 순서다 (REFACTOR3_FE_BASE_SRS FR-FEB-16). `extends` 는 로드 시점에
