@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::net::Shutdown;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -18,7 +19,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::argparse::is_help_arg;
-use crate::budgets::{CHAT_CALL_WAIT, CHAT_DIAL_WAIT, CHAT_TAB_WAIT};
+use crate::budgets::{
+    CHAT_CALL_WAIT, CHAT_DIAL_WAIT, CHAT_REDIAL_FIRST, CHAT_REDIAL_MAX, CHAT_TAB_WAIT,
+};
 use crate::ctx::{Ctx, Env, outf};
 use crate::helptext::OTTERCTL_CHAT_MCP_HELP;
 use crate::http::{base_url, http_get_within, self_tool_id};
@@ -142,11 +145,15 @@ pub(crate) struct ChatMcp {
     dial: Dial,
     tab: TabName,
     st: Mutex<Inbox>,
+    /// stdin 이 닫혔다. 더는 데몬에 붙지 않는다.
+    closed: AtomicBool,
 }
 
 #[derive(Default)]
 struct Inbox {
     conn: Option<Arc<ChatConn>>,
+    /// 마지막 hello 가 준 내 참가자 id 다. 다시 붙어 id 가 바뀌면 글함은 예전 참가자의 것이다.
+    id: String,
     msgs: Vec<Held>,
     dropped: usize,
     /// 방마다 내 알림 단계다. 없으면 called 다 (ISSUE_TREE_CHAT_SRS FR-CAL-5·6). 성공한
@@ -203,7 +210,7 @@ impl Inbox {
     }
 }
 
-/// 데몬과의 연결 하나다. 끊기면 새 ChatConn 을 만든다(새 참가자).
+/// 데몬과의 연결 하나다. 끊기면 새 ChatConn 을 만든다.
 struct ChatConn {
     w: Mutex<Box<dyn Write + Send>>,
     close: Box<dyn Fn() + Send + Sync>,
@@ -459,6 +466,7 @@ impl ChatMcp {
             dial,
             tab,
             st: Mutex::new(Inbox::default()),
+            closed: AtomicBool::new(false),
         })
     }
 
@@ -466,10 +474,7 @@ impl ChatMcp {
     /// 된다 — 도구를 부르기 전에도 개인채팅·글을 받는다.
     pub(crate) fn serve(self: &Arc<Self>, inp: &mut dyn Read, out: &mut dyn Write) {
         if !self.session.is_empty() {
-            let m = self.clone();
-            thread::spawn(move || {
-                let _ = m.connected();
-            });
+            self.redial();
         }
         let enc = json::Encoder::new();
         let mut sc = chatwire::Scanner::new(inp);
@@ -491,10 +496,23 @@ impl ChatMcp {
                 let _ = out.flush();
             }
         }
+        self.closed.store(true, Ordering::Release);
         let cc = lock(&self.st).conn.clone();
         if let Some(cc) = cc {
             (cc.close)();
         }
+    }
+
+    /// 붙을 때까지 물러서며 다시 붙는다. 도구 호출을 기다리지 않는다 (PERF FR-CKP-4).
+    fn redial(self: &Arc<Self>) {
+        let m = self.clone();
+        thread::spawn(move || {
+            let mut gap = CHAT_REDIAL_FIRST;
+            while !m.closed.load(Ordering::Acquire) && m.connected().is_err() {
+                thread::sleep(gap);
+                gap = (gap * 2).min(CHAT_REDIAL_MAX);
+            }
+        });
     }
 
     fn handle(self: &Arc<Self>, method: &str, params: &RawMessage) -> Result<RawMessage, RpcErr> {
@@ -604,11 +622,15 @@ impl ChatMcp {
         }
     }
 
-    /// 지금 연결이다. 없으면 새로 붙는다 — 새 참가자이며 글함은 이미 비었다.
+    /// 지금 연결이다. 없으면 새로 붙는다. 데몬 교체 뒤에는 같은 세션 키로 예전 참가자를 잇는다 —
+    /// 그때만 글함과 알림 단계를 둔다 (FR-PCH-43, PERF FR-CKP-3).
     fn connected(self: &Arc<Self>) -> Result<Arc<ChatConn>, String> {
         let mut st = lock(&self.st);
         if let Some(cc) = &st.conn {
             return Ok(cc.clone());
+        }
+        if self.closed.load(Ordering::Acquire) {
+            return Err(ERR_DAEMON_UNAVAILABLE.to_owned());
         }
         let Some(link) = (self.dial)() else {
             return Err(ERR_DAEMON_UNAVAILABLE.to_owned());
@@ -635,7 +657,14 @@ impl ChatMcp {
             return Err(ERR_DAEMON_UNAVAILABLE.to_owned());
         }
         match hrx.recv_timeout(CHAT_CALL_WAIT) {
-            Ok(f) if f.t == chatwire::TYPE_HELLO => {}
+            Ok(f) if f.t == chatwire::TYPE_HELLO => {
+                if st.id != f.id {
+                    st.msgs.clear();
+                    st.dropped = 0;
+                    st.levels.clear();
+                    st.id = f.id;
+                }
+            }
             Ok(f) => {
                 (cc.close)();
                 return Err(f.error.map_or_else(
@@ -654,7 +683,7 @@ impl ChatMcp {
     }
 
     fn read_loop(
-        &self,
+        self: &Arc<Self>,
         cc: &Arc<ChatConn>,
         r: Box<dyn Read + Send>,
         htx: mpsc::SyncSender<chatwire::Frame>,
@@ -707,8 +736,8 @@ impl ChatMcp {
         self.lost(cc);
     }
 
-    /// 데몬과 끊긴 연결을 치운다. 참가자는 퇴장했으므로 글함을 비운다 (FR-PCH-43).
-    fn lost(&self, cc: &Arc<ChatConn>) {
+    /// 데몬과 끊긴 연결을 치우고 다시 붙는다. 글함은 다시 붙은 참가자를 보고 비운다.
+    fn lost(self: &Arc<Self>, cc: &Arc<ChatConn>) {
         (cc.close)();
         {
             let mut c = lock(&cc.calls);
@@ -718,10 +747,9 @@ impl ChatMcp {
         let mut st = lock(&self.st);
         if st.conn.as_ref().is_some_and(|c| Arc::ptr_eq(c, cc)) {
             st.conn = None;
-            st.msgs.clear();
-            st.dropped = 0;
-            st.levels.clear();
             st.waits.clear();
+            drop(st);
+            self.redial();
         }
     }
 

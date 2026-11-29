@@ -109,6 +109,12 @@ impl Harness {
 
     /// 다음 dial 에 붙을 가짜 데몬이다. hello 에는 미리 정한 답을 한다.
     fn daemon(&self) -> FakeDaemon {
+        self.daemon_as("pid-1")
+    }
+
+    /// hello 에 참가자 id 로 답하는 가짜 데몬이다.
+    fn daemon_as(&self, id: &str) -> FakeDaemon {
+        let id = id.to_owned();
         let (a, b) = UnixStream::pair().unwrap();
         let (tx, rx) = mpsc::channel();
         let r = b.try_clone().unwrap();
@@ -122,7 +128,7 @@ impl Harness {
                 if f.t == chatwire::TYPE_HELLO {
                     let hello = chatwire::Frame {
                         t: chatwire::TYPE_HELLO.to_owned(),
-                        id: "pid-1".to_owned(),
+                        id: id.clone(),
                         label: "mac/review".to_owned(),
                         ..Default::default()
                     };
@@ -455,7 +461,7 @@ fn chat_mcp_rooms_fill_unread() {
     assert_eq!(rooms[0].notify, chatwire::NOTIFY_ALL);
 }
 
-/// FR-PCH-43: 데몬과 끊기면 글함을 비우고, 다음 호출에서 새 참가자로 다시 연결한다.
+/// FR-PCH-43: 다시 붙은 참가자가 새 참가자(다른 id)면 글함을 비운다.
 #[test]
 fn chat_mcp_reconnect_clears_inbox() {
     let mut h = Harness::new("s1");
@@ -470,10 +476,43 @@ fn chat_mcp_reconnect_clears_inbox() {
         err_code(&h.tool("chat_online", json!({}))),
         chatwire::CODE_DAEMON_UNAVAILABLE
     );
-    let d2 = h.daemon();
+    let d2 = h.daemon_as("pid-2");
     h.tool_send("chat_read", json!({}));
     d2.next(chatwire::TYPE_HELLO);
     assert_eq!(h.tool_recv().0, r#"{"dropped":0,"rooms":[]}"#);
+}
+
+/// PERF FR-CKP-4: 끊기면 도구 호출 없이 다시 붙는다. 데몬 교체로 같은 참가자(같은 id)로 다시
+/// 붙으면 글함과 알림 단계를 잃지 않는다.
+#[test]
+fn chat_mcp_redials_and_keeps_same_participant() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    tool_ok(
+        &mut h,
+        &d,
+        "chat_notify",
+        json!({"room": "r1", "level": "all"}),
+        r#"{"ok":true}"#,
+    );
+    d.send(&msg_frame("1", "r1", "auth", "a"));
+    d.settle();
+    d.c.shutdown(Shutdown::Both).unwrap();
+    thread::sleep(Duration::from_millis(150));
+    let d2 = h.daemon();
+    let hello = d2.next(chatwire::TYPE_HELLO);
+    assert_eq!(hello.session, "s1");
+    wake_ask(&d2, 1);
+    let w = d2.next(chatwire::TYPE_WAKE);
+    assert_eq!((w.n, w.total, w.called), (1, 1, 0));
+    let read: Value = serde_json::from_str(&h.tool("chat_read", json!({})).0).unwrap();
+    assert_eq!(
+        read["rooms"][0]["messages"][0]["text"],
+        json!("a"),
+        "{read}"
+    );
 }
 
 #[test]
@@ -711,7 +750,7 @@ fn chat_mcp_notify_levels() {
     );
     d.c.shutdown(Shutdown::Both).unwrap();
     thread::sleep(Duration::from_millis(50));
-    let d2 = h.daemon();
+    let d2 = h.daemon_as("pid-2");
     h.tool_send("chat_read", json!({}));
     d2.next(chatwire::TYPE_HELLO);
     h.tool_recv();
