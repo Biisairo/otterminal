@@ -81,6 +81,14 @@
 .display-settings .ds-row>.ds-wide{flex:0 1 auto;min-width:0}
 /* FR-UXF-53 (D7·M14, D-17): 4자 묶음. 틈은 여백이라 글자(복사되는 값)는 원문 그대로다.
    묶음은 통째로 꺾이고, 앞 16자(`EDGE_FP_SHOWN`)는 간선 화면이 보이는 그 길이라 밝다. */
+/* WEB_BRAND_ART_SRS FR-WBA-30: 연결 끊김 오버레이(`.tp-overlay`, style-modal.css)의 그림. */
+.tp-ov-art{width:var(--art-lost-w);height:var(--art-lost-w)}
+/* WEB_BRAND_ART_SRS FR-WBA-40: 프로필 맨 위의 아바타 카드. */
+.pf-card{display:flex;align-items:center;gap:var(--sp-7);padding:var(--sp-7);margin-bottom:var(--sp-4);border-radius:var(--radius-md);background:var(--bg-alt)}
+.pf-card-art{flex:none;width:var(--art-avatar-w);height:var(--art-avatar-w)}
+.pf-card-text{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
+#pf-card-name{color:var(--text-bright);font-size:var(--fs-lg);overflow-wrap:anywhere}
+#pf-card-tag{color:var(--text-muted);font-size:var(--fs-sm);font-family:var(--mono)}
 #pf-fp .fp-g{display:inline-block;margin-right:.5em}
 #pf-fp .fp-g:last-child{margin-right:0}
 #pf-fp .fp-g.key{color:var(--text-bright)}

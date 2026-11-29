@@ -17,7 +17,7 @@ const PROFILE = { name: '동민', tag: '0427', handle: '동민#0427', fingerprin
 
 function setup({ get, put, open = false } = {}) {
   const els = {};
-  for (const id of ['pf-name', 'pf-tag', 'pf-fp', 'pf-status', 'panel-profile', 'modal-overlay']) {
+  for (const id of ['pf-name', 'pf-tag', 'pf-fp', 'pf-status', 'pf-card-name', 'pf-card-tag', 'panel-profile', 'modal-overlay']) {
     els[id] = { value: '', textContent: '', hidden: false, classList: { contains: () => open }, querySelector: () => null };
   }
   // UX_AUDIT_FIX_SRS FR-UXF-53: 지문은 4자 묶음 span 으로 그린다 — 묶음을 이어 붙인 글자가 textContent 다.
@@ -198,4 +198,17 @@ test('읽는 사이에 고치지 않았으면 읽은 값으로 그린다', async
   await reading;
   assert.equal(els['pf-name'].value, '다른창');
   assert.deepEqual(cleared, ['profile']);
+});
+
+test('WEB_BRAND_ART_SRS TC-WBA-6: 카드는 서버의 이름·번호다 — 고치던 이름 칸을 따라가지 않는다', async () => {
+  const box = {};
+  const { sec, els } = setup({ get: () => {
+    box.els['pf-name'].value = '치는중';
+    return { ok: true, status: 200, data: PROFILE, headers: { get: () => 'E1' } };
+  } });
+  box.els = els;
+  await sec._loadProfilePanel();
+  assert.equal(els['pf-name'].value, '치는중');
+  assert.equal(els['pf-card-name'].textContent, '동민');
+  assert.equal(els['pf-card-tag'].textContent, '#0427');
 });

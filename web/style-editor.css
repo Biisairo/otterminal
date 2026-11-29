@@ -86,6 +86,7 @@ html[data-repo-side="right"] body:not(.mobile) .ed-side{border-right:none;border
 .ed-empty{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   padding:0 var(--sp-7);text-align:center;font-size:var(--fs-md);color:var(--text-hint);
+  --art:url(assets/brand/otter-04.svg);--art-w:var(--art-main-w);--art-ar:240/224;
 }
 /* FR-RTU-80: 모바일에서 사이드는 **순회의 한 자리**이며 그 자리를 전부 쓴다.
    종전 `max-width:40%` 는 사이드와 본문을 나란히 두려던 것이고, 390px 에서는

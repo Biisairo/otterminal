@@ -5,6 +5,7 @@
 class TerminalTool {
   constructor(id, name) {
     this.id=id; this.name=name;
+    TerminalTool._holdLostArt();
     // WINDOW_SLOTS_SRS FR-WSL-14: 같은 도구가 두 슬롯에 서면 toolId 가 같다.
     // 크기 권한을 물을 때 **어느 칸의 인스턴스인지**를 함께 밝혀야 한다.
     this._slot=0;
@@ -316,8 +317,8 @@ class TerminalTool {
   }
 
   _wsLost(kind){
-    if(kind==='close') this._showOverlay(t('term.disconnected'),t('term.reconnecting'));
-    else this._showOverlay(t('term.conn_error'),t('term.reconnecting'));
+    if(kind==='close') this._showOverlay(t('term.disconnected'),t('term.reconnecting'),null,TERM_LOST_ART);
+    else this._showOverlay(t('term.conn_error'),t('term.reconnecting'),null,TERM_LOST_ART);
     this._scheduleReconnect();
   }
   /**
@@ -396,7 +397,16 @@ class TerminalTool {
    * `acts` 는 오버레이가 주는 출구다 (FUI-14). 없으면 종전과 같이 글 둘뿐이다 —
    * 재연결 중의 오버레이에는 누를 것이 없다.
    */
-  _showOverlay(title,sub,acts){
+  /**
+   * WEB_BRAND_ART_SRS FR-WBA-32: 끊긴 뒤에는 서버에서 그림을 받을 수 없다. 살아 있을 때 한 번 읽어 붙잡아 두면
+   * 같은 주소의 `<img>` 는 문서의 이미지 목록에서 그려진다.
+   */
+  static _holdLostArt(){
+    if(TerminalTool._lostArt) return;
+    const img=document.createElement('img'); img.src=TERM_LOST_ART;
+    TerminalTool._lostArt=img;
+  }
+  _showOverlay(title,sub,acts,art){
     let ov=this.el.querySelector('.tp-overlay');
     if(!ov){
       ov=document.createElement('div');ov.className='tp-overlay';
@@ -409,6 +419,11 @@ class TerminalTool {
     const titleEl=document.createElement('div');titleEl.className='tp-ov-title';titleEl.textContent=title;
     const b=document.createElement('div');b.className='tp-ov-sub';b.textContent=sub;
     const kids=[titleEl,b];
+    if(art){
+      const img=document.createElement('img');img.className='tp-ov-art';img.src=art;img.alt='';
+      img.setAttribute('aria-hidden','true');
+      kids.unshift(img);
+    }
     if(acts&&acts.length){
       const bar=document.createElement('div');bar.className='tp-ov-acts';
       for(const a of acts){

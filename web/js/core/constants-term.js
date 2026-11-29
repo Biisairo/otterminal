@@ -159,6 +159,8 @@ const BG_RESTORE_FAIL=t('core.bg_restore_fail');
  *             버튼뿐이다
  */
 const TERM_EXITED_TITLE=t('core.term_exited_title');
+/** WEB_BRAND_ART_SRS FR-WBA-33: 연결 끊김 오버레이의 그림. */
+const TERM_LOST_ART='assets/brand/otter-14-red.svg';
 const TERM_EXITED_SUB=t('core.term_exited_sub');
 const TERM_EXITED_CLOSE=t('core.term_exited_close');
 const TERM_EXITED_NEW=t('core.term_exited_new');

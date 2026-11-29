@@ -34,6 +34,8 @@
 [hidden]{display:none!important}
 
 :root{
+  /* WEB_BRAND_ART_SRS: 수달 그림의 폭. 메인 화면의 빈 자리 셋은 한 폭이다 (FR-WBA-11). */
+  --art-main-w:112px;--art-panel-w:72px;--art-lost-w:48px;--art-avatar-w:64px;
   /* DESIGN_TOKENS_SRS FR-TOK-18·19 (`UX-18`): 글자 크기는 **다섯**이다. 착수 시
      실측은 12종이었다 — `11px` 과 `11.5px` 이 함께 있고 `13·14·15` 가 함께
      있었다. 어느 것도 뜻으로 갈리지 않았다.

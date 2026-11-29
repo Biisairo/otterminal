@@ -88,7 +88,7 @@ Object.assign(Renderer.prototype, {
           const b=document.createElement('div'); b.className='slot-body';
           // FR-B-6 (UX-11): 빈 칸의 안내는 CSS `content` 가 아니라 DOM 텍스트다 —
           // 접근성 트리에 잡히고 카탈로그를 지난다. 창이 있으면 CSS 가 숨긴다.
-          const hint=document.createElement('div'); hint.className='ui-empty ui-empty-center slot-empty-hint'; hint.textContent=SLOT_EMPTY_HINT;
+          const hint=document.createElement('div'); hint.className='ui-empty ui-empty-center ui-empty-art slot-empty-hint'; hint.textContent=SLOT_EMPTY_HINT;
           b.appendChild(hint); return b;
         });
         this._place(el,[head,body]);
@@ -393,7 +393,7 @@ Object.assign(Renderer.prototype, {
    */
   /** CHAT_WINDOW_SRS FR-CW-4: 칸 없는 채팅 창의 안내. 그릴 때마다 같은 원소를 쓴다. */
   _rChatEmpty(){
-    if(!this._chatEmptyEl) this._chatEmptyEl=domEl('div','ui-empty ui-empty-center chat-window-empty');
+    if(!this._chatEmptyEl) this._chatEmptyEl=domEl('div','ui-empty ui-empty-center ui-empty-art chat-window-empty');
     this._chatEmptyEl.textContent=t('chat.window_empty');
     return this._chatEmptyEl;
   },
@@ -445,7 +445,7 @@ Object.assign(Renderer.prototype, {
     // FR-EDT-55: pane 이 없는 것이지 빈 pane 이 있는 것이 아니다 — 안내문을 둔다.
     if(!s||!s.layout){
       const hint=this._keep(key+'/hint',()=>{
-        const x=document.createElement('div'); x.className='ui-empty ui-empty-center ed-empty';
+        const x=document.createElement('div'); x.className='ui-empty ui-empty-center ui-empty-art ed-empty';
         return x;
       });
       this._paintEdEmpty(hint,s);

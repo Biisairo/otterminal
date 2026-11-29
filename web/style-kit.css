@@ -273,6 +273,13 @@
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:var(--ui-gap);padding:0 var(--sp-7);text-align:center;
 }
+/* WEB_BRAND_ART_SRS FR-WBA-1~3: 안내 글 위의 그림 자리. `ui-empty-art` 가 연 자리만 그린다 —
+   그림·폭·비(`--art`·`--art-w`·`--art-ar`)는 쓰는 클래스가 준다. */
+.ui-empty-center.ui-empty-art::before{
+  content:'';display:block;flex:none;margin:0 auto var(--sp-4);
+  width:var(--art-w);aspect-ratio:var(--art-ar);
+  background:center/contain no-repeat var(--art);
+}
 /* 주동작이 있을 때의 자리. 버튼은 `ui-btn-sm` 한 크기다 (FR-CMP-51 과 같은 규약). */
 .ui-empty-act{display:flex;align-items:center;gap:var(--ui-gap);margin-top:var(--ui-gap)}
 

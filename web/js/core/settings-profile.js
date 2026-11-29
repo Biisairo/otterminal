@@ -14,6 +14,9 @@ class ProfileSection extends SettingsSection {
   _pfPaint(v,keepName){
     if(!keepName) document.getElementById('pf-name').value=v.name||'';
     document.getElementById('pf-tag').textContent=v.tag?'#'+v.tag:'';
+    // WEB_BRAND_ART_SRS FR-WBA-41: 카드는 서버 값이다 — 고치던 이름 칸을 따라가지 않는다.
+    document.getElementById('pf-card-name').textContent=v.name||'';
+    document.getElementById('pf-card-tag').textContent=v.tag?'#'+v.tag:'';
     const fp=document.getElementById('pf-fp');
     fp.replaceChildren(...edgeFpGroups(v.fingerprint).map(g=>{
       const s=document.createElement('span');
