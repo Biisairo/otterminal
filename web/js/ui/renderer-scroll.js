@@ -87,9 +87,31 @@ Object.assign(Renderer.prototype, {
       // 반올림 한 칸의 차이로 대입하지 않는다. 대입은 scroll 이벤트를 내고,
       // 그 이벤트가 xterm 의 `_lastScrollTop` 을 실값으로 되돌려 자가회복까지
       // 정상화한다 — 없는 차이에 그 일을 시킬 이유는 없다.
-      if(Math.abs(vp.scrollTop-want)>1) vp.scrollTop=want;
+      if(Math.abs(vp.scrollTop-want)>1){ this._guardLateScroll(p,vp,buf.viewportY); vp.scrollTop=want }
       return true;
     }catch{ return true }
+  },
+
+  /**
+   * M10_SRS FR-M10-11: **쓴 픽셀이 늦게 되읽히지 않게 한다.**
+   *
+   * `scrollTop` 을 쓰면 그 `scroll` 이벤트는 다음 프레임에 오고, xterm 은 그때의 픽셀을 `ydisp` 로
+   * 되읽는다. 그사이 출력이 `ydisp` 를 옮겼으면 그 픽셀은 이미 지난 자리라 화면이 옛 줄로 끌려간다.
+   * 그래서 쓸 때의 `ydisp` 와 다르면 capture 단계에서 막는다 — 같으면 통과시켜 xterm 의 캐시를 실값으로
+   * 되돌리는 일은 그대로 둔다. 지킴은 그 이벤트 하나를 판정하면 걷는다. 이벤트가 오지 않으면(쓴 값이 잘려 같은
+   * 자리였다) 두 프레임 뒤에 걷는다.
+   */
+  _guardLateScroll(p,vp,y){
+    if(p._lateScrollGuard) p._lateScrollGuard();
+    const onScroll=e=>{
+      if(e.target!==vp) return;
+      if(p.term&&p.term.buffer.active.viewportY!==y) e.stopPropagation();
+      done();
+    };
+    p.el.addEventListener('scroll',onScroll,true);
+    const done=()=>{ p.el.removeEventListener('scroll',onScroll,true); if(p._lateScrollGuard===done) p._lateScrollGuard=null };
+    p._lateScrollGuard=done;
+    TIMERS.frame(()=>TIMERS.frame(done,{owner:this,label:'term-scroll-guard-end'}),{owner:this,label:'term-scroll-guard'});
   },
 
   /**

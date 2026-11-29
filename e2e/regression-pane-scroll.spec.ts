@@ -239,6 +239,41 @@ test.describe('Pane scroll preserve regression', () => {
   });
 
   /**
+   * V-M10-16 (M10_SRS FR-M10-11): **복원이 쓴 픽셀이 늦게 되읽히지 않는다.**
+   *
+   * 복원(`_syncViewportScroll`)이 `scrollTop` 을 쓰면 그 `scroll` 이벤트는 다음 프레임에 온다. 그 사이
+   * 출력이 들어와 `ydisp` 가 바닥을 따라가 있으면, xterm 은 이벤트가 나르는 옛 픽셀을 `ydisp` 로 되읽어
+   * 옛 줄로 끌려간다. 여기서는 그 순서를 직접 만든다 — 요소를 뗐다 붙여(`scrollTop` 이 0 이 된다) 복원이
+   * 쓰게 하고, 이벤트가 오기 전에 버퍼를 키운다.
+   */
+  test('V-M10-16 (FR-M10-11): 복원 직후 출력이 들어와도 바닥에 남는다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    await fillScrollback(page, 40);
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      const a = (window as any).app;
+      const pane = [...a.tools.values()].find((p: any) => p.el.classList.contains('vis'));
+      // xterm 이 같은 값을 쓴 뒤 이벤트 없이 남긴 "다음 이벤트는 무시" 표지를 비운다 — 자리와 `scrollTop`
+      // 이 맞는 지금 보내므로 그 이벤트가 옮기는 줄은 0 이다.
+      pane.el.querySelector('.xterm-viewport').dispatchEvent(new Event('scroll'));
+      const parent = pane.el.parentNode, next = pane.el.nextSibling;
+      pane.el.remove();
+      // 떼인 동안 레이아웃이 돌아야 브라우저가 `scrollTop` 을 버린다.
+      void document.body.offsetHeight;
+      parent.insertBefore(pane.el, next);
+      a.renderer._syncViewportScroll(pane);
+      let payload = '';
+      for (let i = 1; i <= 200; i++) payload += `GROW-${i}\r\n`;
+      pane.term.write(payload, () => resolve());
+    }));
+    await nextFrames(page, 4);
+    await paneUntil(page,
+      (s) => !!s && s.viewportY === s.baseY && s.baseY > 100,
+      '복원이 쓴 픽셀이 늦게 되읽혀 옛 줄로 끌려갔다');
+    const after = await activePaneOfFocused(page);
+    expect(after.viewportY).toBe(after.baseY);
+  });
+
+  /**
    * V-VSR-11 (VIEW_SCROLL_RESTORE_SRS FR-VSR-22): **복원은 최상단을 결과로
    * 남기지 않는다.**
    *
