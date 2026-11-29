@@ -5,13 +5,13 @@
 - 작업 위치: 저장소 루트(`main`).
 - 이 문서와 코드가 다르면 코드가 기준이다.
 
-## 착수 블록 — 이번 세션의 지시 전부 (2026-11-29 판, §2.1 은 끝났다)
+## 착수 블록 — 이번 세션의 지시 전부 (2026-11-30 판)
 
-1. 이 문서를 끝까지 읽는다. 그다음 `docs/internal/GUI_APP_SRS.md` 전체와 `docs/internal/OTP_HELPER_PORT_SRS.md` 전체를 읽는다.
-2. `git status` 로 상태를 확인한다. **작업 트리가 더러운 것은 의도된 상태다** (§3). 지우거나 되돌리지 않는다.
-3. **첫 일: `/unslop` 을 반복하며 GUI 의 UI/UX 를 otterminal 웹 UI 톤에 맞춘다** (§2.1). 사용자 지시는 "ui/ux 적으로도 완벽하게 /unslop 계속 돌려가면서 ui 톤을 otterminal 과 맞춰" 다.
-4. 그다음 §2 의 남은 일을 순서대로 한다.
-5. **커밋 전에 반드시 사용자에게 확인을 받는다** (§3).
+1. 이 문서를 끝까지 읽는다. §2.0 을 하려면 `docs/internal/GUI_APP_SRS.md` §3.11(브랜드 그림)과 웹 디자인 토큰(`web/style.css` `:root`, `web/style-kit.css` `.ui-empty`·`.ui-empty-center`)을 읽는다. §2.5 를 하려면 `docs/internal/OTP_HELPER_PORT_SRS.md` 전체를 읽는다.
+2. `git status` 로 상태를 확인한다. `main` 이 깨끗해야 한다(직전 커밋 아래 착수 엔벨로프 참조). `docs/internal/TREE_ROOM_LOSS_ANALYSIS.md` 는 **다른 작업의 미추적 파일**이다 — 건드리지 않는다.
+3. **첫 일: §2.0 웹 UI 수달 그림.** 규칙은 §2.0 에 확정돼 있다 — 다시 묻지 않는다. 순서: 짧은 SRS(IEEE 29148, `docs/internal/` 에 새 파일) → 시험(RED) → 구현 → 웹 시험·게이트(`scripts/check-*.mjs`, `web/js/test`) 통과.
+4. 그다음 §2.2 → §2.3 → §2.4 → §2.5 순서로 한다.
+5. **커밋 전에 반드시 사용자에게 확인을 받는다** (§3). 큰 일은 브랜치(또는 worktree)에서 하고, 끝나면 사용자 확인 뒤 병합한다.
 
 ## 1. 어디까지 왔나
 
@@ -96,3 +96,9 @@ GUI_APP_SRS §1.5 I-1~I-10, OTP_HELPER_PORT_SRS §1.5 I-1~I-2 가 전부다. 그
 - Go 골든 시험(`ctl/cli/src/tests/golden.rs`)은 도움말을 바이트 비교한다. Go 이후 액션은 `POST_GO_ACTIONS` 로 빼고 비교한다.
 - 웹 settings: `themeFollowSystem` 이 켜지면 `customTheme` 은 무시된다. 라이트 슬롯 대체는 `GitHub Light`.
 - 셸에서 `cd rust` 를 쓰면 세션 작업 디렉터리가 바뀐다 — `.cwd()` 로 실행할 것.
+- (2026-11-30) **GUI 화면 확인**: 검증용 `screenshot-check` feature 는 지웠다. 다시 필요하면 `otter-ctl-gui` 에 `screenshot-check = ["eframe/__screenshot"]` 를 잠시 더하고 `EFRAME_SCREENSHOT_TO=/tmp/x.png` 로 실행한다. **첫 프레임만** 찍히므로 확인 창·메뉴는 보이지 않는다. 상태는 `GuiApp::new` 의 `app.check_health()` 를 `app.status.health_done(Some(0))` 등으로 잠시 바꿔 찍는다.
+- (2026-11-30) **웹 화면 시안·확인**: 사용 중인 서버(58146)에 붙지 않는다. 새 탭에서 `otterminal start --isolated --foreground` 로 격리 인스턴스를 띄우고(포트는 로그의 `127.0.0.1:<port>`), 저장소의 `node_modules/playwright` 로 찍는다. 끝나면 **격리 데몬(`otterminal d`, `OTTERMINAL_HOME=…/otterminal-iso-*`)이 남으니** `ps -E` 로 홈을 확인해 그것만 끝낸다. 지난 시안 스크립트·이미지는 `/tmp/otter-webmock/`(`art.js` 가 클래스별 그림 지정의 초안이다).
+- (2026-11-30) 빈 분할 칸(`.slot-empty-hint`)은 칸을 늘려도 기존 창이 반복돼 실제로 띄우기 어렵다 — 시험은 DOM 단위로 한다.
+- (2026-11-30) 연결 끊김 화면은 서버가 멈춘 뒤라 `assets/` 그림을 못 받는다 — 구현할 때 그 그림은 **미리 읽어 둔 것**(인라인·data URI·선로딩)이어야 한다.
+- (2026-11-30) egui `Label` 에 `wrap_mode(Wrap)` 를 주면 LayoutJob 의 `wrap.max_width` 가 덮인다 — 폭을 정한 sub-ui(`allocate_ui`) 안에 넣는다. `UiBuilder::max_rect` 로 겹쳐 그리면 부모 커서가 움직인다 — 겹쳐 그리기는 painter + `ui.interact`.
+- (2026-11-30) `cargo deny check advisories` 는 `curve25519-dalek 5.0.0` 권고로 실패한다(main 기존 상태). GUI 와 무관하니 따로 다룬다.
