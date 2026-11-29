@@ -1,7 +1,11 @@
 //! Go 기준선 `otterminal/cmd/otterminal` 의 Rust 포팅. RUST_PORT_SRS 참고.
 //!
 //! 한 실행 파일이 세 역할을 한다 — argv[0] 이 헬퍼 이름이면 헬퍼, `d`·otterminald 면 데몬,
-//! 나머지는 제어 CLI(그 `start --foreground` 가 서버)다.
+//! 나머지는 제어 CLI(그 `start --foreground` 가 서버)다. GUI 판(`gui` feature)은 인자 없이 실행하면
+//! 옵션 선택 창을 연다 (GUI_APP_SRS FR-GUI-10).
+
+// FR-GUI-14: GUI 판의 Windows 산출물은 GUI subsystem 이다. 콘솔은 인자가 있을 때만 붙는다(FR-GUI-15).
+#![cfg_attr(all(windows, feature = "gui"), windows_subsystem = "windows")]
 
 mod daemon;
 mod serve;
@@ -22,6 +26,31 @@ fn main() {
     // Go 런타임처럼 열린 파일 수 soft 를 올린다. 헬퍼도 같다. 자식에게는 원래 값을 돌려준다.
     let nofile = otter_shared_platform::raise_nofile_limit();
     let argv: Vec<OsString> = std::env::args_os().collect();
+    // 헬퍼·데몬 분기가 먼저다. GUI 판정은 그 둘이 아닌 실행에만 닿는다. 콘솔은 GUI 를 열지 않는 모든
+    // 실행(헬퍼·데몬 포함)에 붙인다 (FR-GUI-15).
+    #[cfg(feature = "gui")]
+    let opens_gui = {
+        let role = argv
+            .first()
+            .map(|a| otter_helper_runtimebin::helper_name(&a.to_string_lossy()))
+            .unwrap_or_default();
+        let named =
+            otter_shared_otterenv::helper_names().contains(&role.as_str()) || role == "otterminald";
+        let rest: Vec<String> = argv
+            .iter()
+            .skip(1)
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        let display = otter_ctl_gui::entry::has_display(
+            otter_ctl_gui::entry::Os::current(),
+            &otter_ctl_gui::entry::process_env,
+        );
+        !named && otter_ctl_gui::entry::opens_gui(&rest, display)
+    };
+    #[cfg(feature = "gui")]
+    if !opens_gui {
+        otter_ctl_gui::sys::attach_parent_console();
+    }
     if let Some(code) = otter_helper_runtimebin::dispatch(argv.clone()) {
         exit(code);
     }
@@ -52,7 +81,21 @@ fn main() {
         exit(run_daemon(rest));
     }
 
+    #[cfg(feature = "gui")]
+    if opens_gui {
+        exit(otter_ctl_gui::run());
+    }
+
     let (mut out, mut err) = (std::io::stdout(), std::io::stderr());
+    #[cfg(feature = "gui")]
+    let code = otter_ctl_cli::dispatch_gui(
+        args.get(1..).unwrap_or_default(),
+        &|t| serve::serve(t),
+        &|e| otter_ctl_gui::launch(e),
+        &mut out,
+        &mut err,
+    );
+    #[cfg(not(feature = "gui"))]
     let code = otter_ctl_cli::dispatch(
         args.get(1..).unwrap_or_default(),
         &|t| serve::serve(t),

@@ -6,7 +6,7 @@ use std::io::Write;
 use crate::backup::{parse_backup, parse_restore};
 use crate::config::{parse_config, run_config_in};
 use crate::env::Env;
-use crate::help::{help, unknown_action, usage};
+use crate::help::{help, unknown_action, usage, usage_gui};
 use crate::help::{
     usage_backup, usage_config, usage_doctor, usage_health, usage_migrate, usage_restore,
     usage_rollback, usage_service, usage_start, usage_stop, usage_uninstall, usage_update,
@@ -14,8 +14,8 @@ use crate::help::{
 };
 use crate::open::open_frameless;
 use crate::options::{
-    ParseError, parse_doctor, parse_health, parse_migrate, parse_start, parse_stop, parse_verify,
-    parse_window,
+    ParseError, parse_doctor, parse_gui, parse_health, parse_migrate, parse_start, parse_stop,
+    parse_verify, parse_window,
 };
 use crate::proc::Procs;
 use crate::rollback::parse_rollback;
@@ -42,6 +42,12 @@ pub struct ServeTarget<'a> {
 
 /// 서버를 이 프로세스로 실행하는 콜백이다. cmd/otterminal 이 준다.
 pub type Serve<'a> = dyn Fn(&ServeTarget<'_>) -> i32 + 'a;
+
+/// GUI 를 여는 콜백이다. GUI 판의 cmd/otterminal 만 준다 (GUI_APP_SRS FR-GUI-13). 인자는 stderr 다.
+pub type Launch<'a> = dyn Fn(&mut dyn Write) -> i32 + 'a;
+
+const GUI_ACTION: &str = "gui";
+const ERR_NO_GUI: &str = "이 판에는 GUI 가 없습니다 — GUI 판(-gui)을 받으세요";
 
 type RunFn = fn(&[String], &Env<'_>, &Serve<'_>, &mut dyn Write, &mut dyn Write) -> i32;
 
@@ -226,6 +232,13 @@ pub(crate) fn actions() -> Vec<Action> {
                 })
             },
         },
+        // 런처가 있으면 dispatch_with 가 먼저 받는다. 표의 실행은 런처가 없는 CLI 판이다.
+        Action {
+            name: GUI_ACTION,
+            brief: "옵션 선택 창(GUI)을 연다 (GUI 판에서만)",
+            usage: usage_gui,
+            run: |rest, _, _, out, err| run_gui(rest, None, out, err),
+        },
     ]
 }
 
@@ -256,10 +269,32 @@ pub fn dispatch(
     dispatch_in(args, &Env::process(), serve, stdout, stderr)
 }
 
+/// [`dispatch`] 에 GUI 런처를 더한 것이다. GUI 판이 부른다.
+pub fn dispatch_gui(
+    args: &[String],
+    serve: &Serve<'_>,
+    gui: &Launch<'_>,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> i32 {
+    dispatch_with(args, &Env::process(), serve, Some(gui), stdout, stderr)
+}
+
 pub(crate) fn dispatch_in(
     args: &[String],
     env: &Env<'_>,
     serve: &Serve<'_>,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> i32 {
+    dispatch_with(args, env, serve, None, stdout, stderr)
+}
+
+fn dispatch_with(
+    args: &[String],
+    env: &Env<'_>,
+    serve: &Serve<'_>,
+    gui: Option<&Launch<'_>>,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
@@ -276,6 +311,9 @@ pub(crate) fn dispatch_in(
         "--version" => "version",
         n => n,
     };
+    if name == GUI_ACTION {
+        return run_gui(rest, gui, stdout, stderr);
+    }
     match lookup_action(name) {
         Some(a) => (a.run)(rest, env, serve, stdout, stderr),
         None => {
@@ -283,6 +321,28 @@ pub(crate) fn dispatch_in(
             2
         }
     }
+}
+
+/// `otterminal gui` 다. 런처가 없으면 GUI 판을 안내한다 (FR-GUI-13).
+fn run_gui(
+    rest: &[String],
+    gui: Option<&Launch<'_>>,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> i32 {
+    drive(
+        GUI_ACTION,
+        parse_gui(rest),
+        stdout,
+        stderr,
+        |(), _, err| match gui {
+            Some(launch) => launch(err),
+            None => {
+                let _ = writeln!(err, "{ERR_NO_GUI}");
+                1
+            }
+        },
+    )
 }
 
 /// 파서의 결과를 실행이나 종료 코드로 잇는다. help 요청이거나 옵션 오류면 액션을 실행하지 않는다

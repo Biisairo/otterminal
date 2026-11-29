@@ -13,9 +13,14 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
+# GUI 판 (GUI_APP_SRS FR-GUI-1). 끄면 CLI 판이다 — egui 가 의존 그래프에 들어가지 않는다 (C-1).
+[features]
+gui = ["dep:otter-ctl-gui"]
+
 [dependencies]
 otter-gocompat = { path = "../../gocompat" }
 otter-ctl-cli = { path = "../../ctl/cli" }
+otter-ctl-gui = { path = "../../ctl/gui", optional = true }
 otter-daemon-boot = { path = "../../daemon/boot" }
 otter-helper-runtimebin = { path = "../../helper/runtimebin" }
 otter-shared-activity = { path = "../../shared/activity" }

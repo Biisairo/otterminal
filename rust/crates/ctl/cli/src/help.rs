@@ -128,6 +128,17 @@ pub fn usage_window() -> String {
     .concat()
 }
 
+pub fn usage_gui() -> String {
+    r#"사용법: otterminal gui
+
+옵션 선택 창(GUI)을 연다. GUI 판(-gui)에서만 된다.
+
+GUI 판은 인자 없이 실행해도 이 창을 연다. 디스플레이가 없으면(SSH 접속 등)
+창을 열지 않고 알린다 — 그때는 액션을 직접 쓴다: otterminal <action> [옵션]
+"#
+    .to_owned()
+}
+
 pub fn usage_stop() -> String {
     [
         r#"사용법: otterminal stop [옵션]

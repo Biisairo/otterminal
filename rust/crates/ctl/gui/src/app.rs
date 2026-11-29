@@ -1,0 +1,1459 @@
+//! 런처 창 (GUI_APP_SRS FR-GUI-20~29·40~57·60~66·100~105).
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::Instant;
+
+use eframe::egui;
+use egui::text::LayoutJob;
+use egui::{Color32, FontId, RichText, ScrollArea, TextEdit, TextFormat, TextWrapMode};
+
+use crate::ansi::AnsiParser;
+use crate::elevate::{self, Elevation, Outcome};
+use crate::entry::Os;
+use crate::flow::UninstallFlow;
+use crate::form::{
+    ActionId, CommonInput, ConfigKey, ConfigSub, Confirm, Forms, OtpCmd, RollbackFile, StartMode,
+    UninstallStep,
+};
+use crate::i18n::{Locale, resolve_locale, t};
+use crate::launcher::{self, Art, Primary, ServerState, Status, TOOLS};
+use crate::lines::{Line, LineBuffer, Stream};
+use crate::quote::command_line;
+use crate::runner::{Event, Job, Sink};
+use crate::settings::{UiSettings, read_settings};
+use crate::stop::{SERVER_STOP_GRACE, StopPlan, StopStep, stop_args};
+use crate::theme::{Catalog, Theme, resolve};
+use crate::watch::SettingsWatch;
+use crate::{fonts, style, sys};
+
+const APP_ID: &str = "otterminal";
+const OUTPUT_LINES: usize = 20_000;
+const SERVER_LINES: usize = 50_000;
+/// 한 번 그릴 때 받는 사건 수 상한이다 (NFR-GUI-2). 남은 것은 다음 그리기로 넘긴다.
+const EVENTS_PER_FRAME: usize = 2_000;
+/// 펼친 로그 서랍의 기본 높이다.
+const DRAWER_HEIGHT: f32 = 240.0;
+/// 실행 줄(미리보기·실행 단추)의 최소 높이다. 첫 그리기부터 로그 서랍에 덮이지 않게 한다.
+const COMMAND_BAR_MIN_HEIGHT: f32 = 168.0;
+/// 런처 창 크기다 (I-11).
+const WINDOW_SIZE: [f32; 2] = [480.0, 760.0];
+const MIN_WINDOW_SIZE: [f32; 2] = [440.0, 640.0];
+const HOME_PAD: f32 = 20.0;
+const BANNER_HEIGHT: f32 = 176.0;
+/// `otter-02` 의 가로세로 비(1000×342)와 최대 폭이다.
+const SLEEP_ASPECT: f32 = 342.0 / 1000.0;
+const SLEEP_MAX_WIDTH: f32 = 400.0;
+const AWAKE_HEIGHT: f32 = 128.0;
+const FACE: f32 = 20.0;
+const FACE_SMALL: f32 = 16.0;
+const TOOL_ART: f32 = 64.0;
+const CONFIRM_ART_SIZE: f32 = 64.0;
+const TILE_COLUMNS: usize = 4;
+const OPTIONS_WIDTH: f32 = 72.0;
+const DRAWER_TOGGLE_WIDTH: f32 = 64.0;
+const TRIANGLE: f32 = 4.0;
+const CURSOR_SIZE: [f32; 2] = [8.0, 14.0];
+/// 경로 칸 옆 `찾아보기…` 단추의 자리다.
+const BROWSE_RESERVE: f32 = 96.0;
+const PORT_FIELD_WIDTH: f32 = 120.0;
+/// 미리보기 줄 끝 `복사` 단추의 자리다.
+const COPY_RESERVE: f32 = 64.0;
+const SHORT_FIELD_WIDTH: f32 = 120.0;
+const GEN_FIELD_WIDTH: f32 = 240.0;
+/// 폼 이름 칸의 폭이다. 이름이 한 세로줄에 선다.
+const LABEL_WIDTH: f32 = 80.0;
+const MODAL_WIDTH: f32 = 360.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Output,
+    Server,
+    Stop,
+    Elevated,
+    Health,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Home,
+    Tool,
+}
+
+enum Msg {
+    Job(Kind, Event),
+    Settings,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Output,
+    Server,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pending {
+    Run(ActionId),
+    UninstallApply,
+    Quit,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PathKind {
+    SaveZip,
+    OpenZip,
+    SaveFile,
+    Folder,
+}
+
+struct Running {
+    job: Job,
+    uninstall_dry: Option<Vec<String>>,
+}
+
+pub struct GuiApp {
+    ctx: egui::Context,
+    os: Os,
+    exe: String,
+    home: PathBuf,
+    catalog: Catalog,
+    settings: UiSettings,
+    theme: Theme,
+    pal: style::Palette,
+    locale: Locale,
+    system_dark: bool,
+    selected: ActionId,
+    forms: Forms,
+    common: CommonInput,
+    output: LineBuffer,
+    out_parser: AnsiParser,
+    err_parser: AnsiParser,
+    server_lines: LineBuffer,
+    server_parser: AnsiParser,
+    tab: Tab,
+    tx: Sender<Msg>,
+    rx: Receiver<Msg>,
+    job: Option<Running>,
+    server: Option<Job>,
+    server_common: CommonInput,
+    stop_plan: Option<StopPlan>,
+    stop_job: Option<Job>,
+    elevated_stderr: String,
+    elevated_running: bool,
+    pending: Option<Pending>,
+    quitting: bool,
+    allow_close: bool,
+    uninstall: UninstallFlow,
+    status: Status,
+    page: Page,
+    drawer_open: bool,
+    health_job: Option<Job>,
+    server_seen: bool,
+    arts: HashMap<Art, Arc<[u8]>>,
+    _watch: Option<SettingsWatch>,
+}
+
+fn is_dark(ctx: &egui::Context) -> bool {
+    ctx.system_theme() != Some(egui::Theme::Light)
+}
+
+fn info(text: String) -> Line {
+    Line {
+        stream: Stream::Info,
+        spans: vec![crate::ansi::Span {
+            text,
+            style: crate::ansi::Style::default(),
+        }],
+    }
+}
+
+fn err_line(text: String) -> Line {
+    Line {
+        stream: Stream::Err,
+        ..info(text)
+    }
+}
+
+impl GuiApp {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        fonts::install(&cc.egui_ctx);
+        egui_extras::install_image_loaders(&cc.egui_ctx);
+        let (tx, rx) = mpsc::channel();
+        let home = PathBuf::from(
+            otter_ctl_cli::Common::default()
+                .resolve_home()
+                .unwrap_or_default(),
+        );
+        let watch = {
+            let tx = tx.clone();
+            let ctx = cc.egui_ctx.clone();
+            SettingsWatch::start(
+                &home,
+                Box::new(move || {
+                    let _ = tx.send(Msg::Settings);
+                    ctx.request_repaint();
+                }),
+            )
+            .ok()
+        };
+        let settings = read_settings(&home);
+        let catalog = Catalog::embedded();
+        let system_dark = is_dark(&cc.egui_ctx);
+        let theme = resolve(&catalog, &settings, system_dark);
+        let locale = resolve_locale(&settings.locale);
+        let exe = std::env::current_exe()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let mut app = Self {
+            ctx: cc.egui_ctx.clone(),
+            os: Os::current(),
+            exe,
+            home,
+            catalog,
+            settings,
+            pal: style::palette(&theme),
+            theme,
+            locale,
+            system_dark,
+            selected: ActionId::Start,
+            forms: Forms::default(),
+            common: CommonInput::default(),
+            output: LineBuffer::new(OUTPUT_LINES),
+            out_parser: AnsiParser::default(),
+            err_parser: AnsiParser::default(),
+            server_lines: LineBuffer::new(SERVER_LINES),
+            server_parser: AnsiParser::default(),
+            tab: Tab::Output,
+            tx,
+            rx,
+            job: None,
+            server: None,
+            server_common: CommonInput::default(),
+            stop_plan: None,
+            stop_job: None,
+            elevated_stderr: String::new(),
+            elevated_running: false,
+            pending: None,
+            quitting: false,
+            allow_close: false,
+            uninstall: UninstallFlow::default(),
+            status: Status::new(),
+            page: Page::Home,
+            drawer_open: false,
+            health_job: None,
+            server_seen: false,
+            arts: launcher::ALL_ARTS
+                .iter()
+                .filter_map(|a| otter_web_assets::get(a).map(|b| (*a, Arc::from(b.as_ref()))))
+                .collect(),
+            _watch: watch,
+        };
+        app.apply_theme();
+        app.check_health();
+        app
+    }
+
+    fn tr(&self, key: &str) -> String {
+        t(self.locale, key).to_owned()
+    }
+
+    fn apply_theme(&self) {
+        style::apply(&self.ctx, &self.pal);
+    }
+
+    fn reload_settings(&mut self) {
+        self.settings = read_settings(&self.home);
+        self.locale = resolve_locale(&self.settings.locale);
+        self.retheme();
+    }
+
+    fn retheme(&mut self) {
+        self.theme = resolve(&self.catalog, &self.settings, self.system_dark);
+        self.pal = style::palette(&self.theme);
+        self.apply_theme();
+    }
+
+    fn sink(&self, kind: Kind) -> Sink {
+        let tx = self.tx.clone();
+        let ctx = self.ctx.clone();
+        Arc::new(move |e| {
+            let _ = tx.send(Msg::Job(kind, e));
+            ctx.request_repaint();
+        })
+    }
+
+    fn push_output(&mut self, stream: Stream, text: &str) {
+        let parser = match stream {
+            Stream::Err => &mut self.err_parser,
+            _ => &mut self.out_parser,
+        };
+        let spans = parser.line(text);
+        self.output.push(Line { stream, spans });
+    }
+
+    fn exit_line(&self, code: Option<i32>) -> Line {
+        match code {
+            Some(0) => info(self.tr("status.exit_ok").replace("{code}", "0")),
+            Some(c) => err_line(
+                self.tr("status.exit_fail")
+                    .replace("{code}", &c.to_string()),
+            ),
+            None => err_line(self.tr("status.killed")),
+        }
+    }
+
+    fn drain(&mut self) {
+        for _ in 0..EVENTS_PER_FRAME {
+            let Ok(msg) = self.rx.try_recv() else {
+                return;
+            };
+            match msg {
+                Msg::Settings => self.reload_settings(),
+                Msg::Job(kind, ev) => self.on_event(kind, ev),
+            }
+        }
+        self.ctx.request_repaint();
+    }
+
+    fn on_event(&mut self, kind: Kind, ev: Event) {
+        match (kind, ev) {
+            (Kind::Output, Event::Line(s, text)) => self.push_output(s, &text),
+            (Kind::Output, Event::Exit(code)) => {
+                let line = self.exit_line(code);
+                self.output.push(line);
+                if let Some(dry) = self.job.take().and_then(|r| r.uninstall_dry) {
+                    self.uninstall.finished(&dry, code);
+                }
+                self.finished(code);
+            }
+            (Kind::Elevated, Event::Line(s, text)) => {
+                if s == Stream::Err {
+                    self.elevated_stderr.push_str(&text);
+                    self.elevated_stderr.push('\n');
+                }
+                self.push_output(s, &text);
+            }
+            (Kind::Elevated, Event::Exit(code)) => {
+                self.elevated_running = false;
+                let line = match elevate::classify(self.os, code, &self.elevated_stderr) {
+                    Outcome::Cancelled => info(self.tr("status.cancelled")),
+                    Outcome::Exited(c) => self.exit_line(Some(c)),
+                };
+                self.output.push(line);
+                self.finished(code);
+            }
+            (Kind::Server, Event::Line(_, text)) => {
+                let spans = self.server_parser.line(&text);
+                self.server_lines.push(Line {
+                    stream: Stream::Out,
+                    spans,
+                });
+                if !self.server_seen {
+                    self.server_seen = true;
+                    self.check_health();
+                }
+            }
+            (Kind::Server, Event::Exit(code)) => {
+                self.server = None;
+                self.stop_plan = None;
+                let line = self.exit_line(code);
+                self.server_lines.push(line);
+                self.finished(code);
+            }
+            (Kind::Stop, Event::Line(_, text)) => self.server_lines.push(info(text)),
+            (Kind::Stop, Event::Exit(_)) => self.stop_job = None,
+            (Kind::Health, Event::Line(..)) => {}
+            (Kind::Health, Event::Exit(code)) => {
+                self.health_job = None;
+                self.status.health_done(code);
+            }
+        }
+    }
+
+    /// 실행이 끝났다. 서버 상태를 다시 본다 (FR-GUI-28).
+    fn finished(&mut self, code: Option<i32>) {
+        self.status.run_finished(code);
+        self.check_health();
+    }
+
+    fn check_health(&mut self) {
+        self.status.recheck();
+        if self.health_job.is_some() {
+            return;
+        }
+        let args = Forms::default().args(ActionId::Health, &self.common);
+        self.health_job = Job::spawn(&self.exe, &args, self.sink(Kind::Health)).ok();
+        if self.health_job.is_none() {
+            self.status.health_done(None);
+        }
+    }
+
+    fn art(&self, art: Art) -> Option<egui::Image<'static>> {
+        let bytes = self.arts.get(art)?.clone();
+        Some(egui::Image::from_bytes(
+            format!("bytes://{art}"),
+            egui::load::Bytes::Shared(bytes),
+        ))
+    }
+
+    fn start_job(&mut self, args: Vec<String>, uninstall_dry: Option<Vec<String>>) {
+        self.tab = Tab::Output;
+        self.output.push(info(format!(
+            "$ {}",
+            command_line(self.os, &self.exe, &args)
+        )));
+        match Job::spawn(&self.exe, &args, self.sink(Kind::Output)) {
+            Ok(job) => {
+                self.job = Some(Running { job, uninstall_dry });
+                self.status.run_started();
+                if self.page == Page::Tool {
+                    self.drawer_open = true;
+                }
+            }
+            Err(e) => {
+                let line = err_line(self.tr("status.spawn_failed").replace("{err}", &e));
+                self.output.push(line);
+            }
+        }
+    }
+
+    fn start_server(&mut self) {
+        let args = self.forms.args(ActionId::Start, &self.common);
+        self.server_common = self.common.clone();
+        self.tab = Tab::Server;
+        self.drawer_open = true;
+        self.server_seen = false;
+        self.server_lines.push(info(format!(
+            "$ {}",
+            command_line(self.os, &self.exe, &args)
+        )));
+        match Job::spawn(&self.exe, &args, self.sink(Kind::Server)) {
+            Ok(job) => self.server = Some(job),
+            Err(e) => {
+                let line = err_line(self.tr("status.spawn_failed").replace("{err}", &e));
+                self.server_lines.push(line);
+            }
+        }
+    }
+
+    fn stop_server(&mut self) {
+        if self.server.is_none() || self.stop_plan.is_some() {
+            return;
+        }
+        self.server_lines
+            .push(info(self.tr("status.server_stopping")));
+        let args = stop_args(&self.server_common);
+        self.stop_job = Job::spawn(&self.exe, &args, self.sink(Kind::Stop)).ok();
+        self.stop_plan = Some(StopPlan::new(Instant::now(), SERVER_STOP_GRACE));
+    }
+
+    fn drive_stop(&mut self) {
+        let Some(plan) = self.stop_plan else {
+            return;
+        };
+        let now = Instant::now();
+        match plan.step(now, self.server.is_none()) {
+            StopStep::Done => self.stop_plan = None,
+            StopStep::Kill => {
+                if let Some(s) = &self.server {
+                    s.kill();
+                }
+                self.server_lines
+                    .push(err_line(self.tr("status.server_killed")));
+                self.stop_plan = None;
+            }
+            StopStep::Wait => self.ctx.request_repaint_after(plan.remaining(now)),
+        }
+    }
+
+    fn run_elevated(&mut self) {
+        self.tab = Tab::Output;
+        if !otter_ctl_privhelper::SUPPORTED {
+            self.output
+                .push(err_line(self.tr("status.otp_unsupported")));
+            return;
+        }
+        let Some(who) = sys::installer() else {
+            let line = err_line(self.tr("status.spawn_failed").replace("{err}", "installer"));
+            self.output.push(line);
+            return;
+        };
+        let mut args = self.forms.args(ActionId::Otp, &self.common);
+        args.extend(elevate::installer_args(self.os, &who));
+        self.output.push(info(format!(
+            "$ {}",
+            command_line(self.os, &self.exe, &args)
+        )));
+        self.elevated_stderr.clear();
+        match elevate::elevate(self.os, &self.exe, &args) {
+            Elevation::Spawn { program, args: a } => {
+                if self.os == Os::Linux && otter_shared_platform::try_look_path(&program).is_err() {
+                    self.output.push(err_line(self.tr("status.no_pkexec")));
+                    self.output.push(info(elevate::sudo_hint(&self.exe, &args)));
+                    return;
+                }
+                match Job::spawn(&program, &a, self.sink(Kind::Elevated)) {
+                    Ok(_) => {
+                        self.elevated_running = true;
+                        self.status.run_started();
+                    }
+                    Err(e) => {
+                        let line = err_line(self.tr("status.spawn_failed").replace("{err}", &e));
+                        self.output.push(line);
+                    }
+                }
+            }
+            Elevation::Runas { file, params } => {
+                self.output.push(info(self.tr("status.windows_console")));
+                self.elevated_running = true;
+                self.status.run_started();
+                let sink = self.sink(Kind::Elevated);
+                std::thread::spawn(move || sink(Event::Exit(sys::run_elevated(&file, &params))));
+            }
+        }
+    }
+
+    fn request_run(&mut self, id: ActionId) {
+        match self.forms.confirm(id) {
+            Some(Confirm::Uninstall) | None => self.run(id),
+            Some(_) => self.pending = Some(Pending::Run(id)),
+        }
+    }
+
+    fn run(&mut self, id: ActionId) {
+        if self.forms.is_foreground(id) {
+            self.start_server();
+        } else if self.forms.is_elevated(id) {
+            self.run_elevated();
+        } else {
+            let args = self.forms.args(id, &self.common);
+            let dry = (id == ActionId::Uninstall).then(|| args.clone());
+            self.start_job(args, dry);
+        }
+    }
+
+    fn confirm_text(&self, p: Pending) -> String {
+        let key = match p {
+            Pending::Quit => "confirm.quit",
+            Pending::UninstallApply => "confirm.uninstall",
+            Pending::Run(id) => match self.forms.confirm(id) {
+                Some(Confirm::RefreshDaemon) => "confirm.refresh_daemon",
+                Some(Confirm::StopAll) => "confirm.stop_all",
+                Some(Confirm::Rollback) => "confirm.rollback",
+                Some(Confirm::Restore) => "confirm.restore",
+                Some(Confirm::Uninstall) | None => "confirm.uninstall",
+            },
+        };
+        self.tr(key)
+    }
+
+    fn accept(&mut self, p: Pending) {
+        match p {
+            Pending::Run(id) => self.run(id),
+            Pending::UninstallApply => {
+                let args = self
+                    .forms
+                    .uninstall_args(&self.common, UninstallStep::Apply);
+                self.uninstall.reset();
+                self.start_job(args, None);
+            }
+            Pending::Quit => {
+                self.quitting = true;
+                self.stop_server();
+            }
+        }
+    }
+
+    fn handle_close(&mut self) {
+        let asked = self.ctx.input(|i| i.viewport().close_requested());
+        if asked && !self.allow_close && self.server.is_some() {
+            self.ctx
+                .send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            if !self.quitting {
+                self.pending = Some(Pending::Quit);
+            }
+        }
+        if self.quitting && self.server.is_none() {
+            self.allow_close = true;
+            self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
+    // ── 화면 ─────────────────────────────────────────────
+
+    fn open_tool(&mut self, id: ActionId) {
+        self.selected = id;
+        self.page = Page::Tool;
+    }
+
+    fn state_key(&self) -> &'static str {
+        match self.status.server {
+            ServerState::Checking => "launcher.state.checking",
+            ServerState::Stopped => "launcher.state.stopped",
+            ServerState::Running => "launcher.state.running",
+        }
+    }
+
+    fn server_url(&self) -> String {
+        let c = otter_ctl_cli::Common {
+            port: self.common.port.clone(),
+            home: self.common.home.clone(),
+        };
+        launcher::url(&c.resolve_port())
+    }
+
+    fn banner(&mut self, ui: &mut egui::Ui) {
+        let p = self.pal;
+        let (rect, _) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), BANNER_HEIGHT),
+            egui::Sense::hover(),
+        );
+        style::paint_banner(ui, &p, rect);
+        let body = egui::Rect::from_min_max(rect.min, rect.max - egui::vec2(0.0, style::WATER_H));
+        if self.status.server == ServerState::Running {
+            if let Some(img) = self.art(self.status.banner()) {
+                let r = egui::Rect::from_min_size(
+                    egui::pos2(body.min.x + style::SP_8, body.center().y - AWAKE_HEIGHT / 2.0),
+                    egui::Vec2::splat(AWAKE_HEIGHT),
+                );
+                img.paint_at(ui, r);
+            }
+            let right = body.max.x - style::SP_8;
+            let state = self.tr(self.state_key());
+            let font = FontId::proportional(style::FS_LG + 2.0);
+            let galley = ui.painter().layout_no_wrap(state, font, p.bright);
+            let y = body.center().y - style::SP_6;
+            let text_pos = egui::pos2(right - galley.size().x, y - galley.size().y / 2.0);
+            if let Some(face) = self.art(self.status.face()) {
+                let r = egui::Rect::from_center_size(
+                    egui::pos2(text_pos.x - style::SP_4 - FACE / 2.0, y),
+                    egui::Vec2::splat(FACE),
+                );
+                face.paint_at(ui, r);
+            }
+            ui.painter().galley(text_pos, galley, p.bright);
+            ui.painter().text(
+                egui::pos2(right, y + style::SP_8),
+                egui::Align2::RIGHT_CENTER,
+                self.server_url(),
+                FontId::monospace(style::FS_MONO),
+                p.accent_text,
+            );
+        } else if let Some(img) = self.art(self.status.banner()) {
+            let w = SLEEP_MAX_WIDTH.min(body.width() - style::SP_8 * 2.0);
+            let r = egui::Rect::from_center_size(body.center(), egui::vec2(w, w * SLEEP_ASPECT));
+            img.paint_at(ui, r);
+        }
+        let version = format!("v{}", env!("CARGO_PKG_VERSION"));
+        let corner = egui::pos2(rect.max.x - style::SP_4, rect.min.y + style::SP_4);
+        if style::pill(ui, &p, &version, corner).clicked() {
+            self.open_tool(ActionId::Version);
+        }
+    }
+
+    fn lcd(&mut self, ui: &mut egui::Ui) {
+        let p = self.pal;
+        let primary = self.status.primary();
+        let args = self.forms.args(primary.action(), &self.common);
+        let line = command_line(self.os, APP_ID, &args);
+        let status = match self.status.server {
+            ServerState::Checking => self.tr("launcher.lcd.checking"),
+            ServerState::Stopped => {
+                let c = otter_ctl_cli::Common {
+                    port: self.common.port.clone(),
+                    home: self.common.home.clone(),
+                };
+                self.tr("launcher.lcd.stopped").replace("{port}", &c.resolve_port())
+            }
+            ServerState::Running => self.tr("launcher.lcd.running").replace("{url}", &self.server_url()),
+        };
+        let resp = style::terminal_frame(&p)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = style::SP_1;
+                let mono = FontId::monospace(style::FS_MONO);
+                let mut first = LayoutJob::default();
+                first.append("> ", 0.0, TextFormat::simple(mono.clone(), p.muted));
+                first.append(&status, 0.0, TextFormat::simple(mono.clone(), p.term_fg));
+                ui.label(first);
+                let mut second = LayoutJob::default();
+                second.append("$ ", 0.0, TextFormat::simple(mono.clone(), p.muted));
+                second.append(&line, 0.0, TextFormat::simple(mono, p.term_fg));
+                second.wrap.max_width = ui.available_width() - CURSOR_SIZE[0] * 2.0;
+                let r = ui.label(second).rect;
+                let cursor = egui::Rect::from_min_size(
+                    egui::pos2(r.max.x + style::SP_2, r.max.y - CURSOR_SIZE[1] - style::SP_1),
+                    egui::vec2(CURSOR_SIZE[0], CURSOR_SIZE[1]),
+                );
+                ui.painter().rect_filled(cursor, 0.0, p.accent);
+            })
+            .response
+            .interact(egui::Sense::click());
+        if resp.clicked() {
+            self.check_health();
+        }
+    }
+
+    fn options_menu(&mut self, ui: &mut egui::Ui) {
+        let label = self.tr("launcher.options");
+        let items = [
+            ("launcher.opt.start", ActionId::Start),
+            ("launcher.opt.stop", ActionId::Stop),
+            ("launcher.opt.window", ActionId::Window),
+        ];
+        let mut picked = None;
+        ui.menu_button(label, |ui| {
+            for (key, id) in items {
+                if ui.button(t(self.locale, key)).clicked() {
+                    picked = Some(id);
+                    ui.close();
+                }
+            }
+        });
+        if let Some(id) = picked {
+            self.open_tool(id);
+        }
+    }
+
+    fn press_primary(&mut self, primary: Primary) {
+        if primary == Primary::Start && !self.forms.is_foreground(ActionId::Start) {
+            self.drawer_open = false;
+        }
+        self.request_run(primary.action());
+    }
+
+    fn press_stop(&mut self) {
+        if self.server.is_some() {
+            self.stop_server();
+        } else {
+            self.request_run(ActionId::Stop);
+        }
+    }
+
+    fn tiles(&mut self, ui: &mut egui::Ui) {
+        let p = self.pal;
+        let gap = style::SP_4;
+        let cols = TILE_COLUMNS as f32;
+        let w = ((ui.available_width() - gap * (cols - 1.0)) / cols).floor();
+        let mut picked = None;
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
+            for row in TOOLS.chunks(TILE_COLUMNS) {
+                ui.horizontal(|ui| {
+                    for a in row {
+                        let name = self.tr(&format!("action.{}", a.name()));
+                        let brief = self.tr(&format!("action.{}.brief", a.name()));
+                        let art = launcher::tile_art(*a).and_then(|x| self.art(x));
+                        if style::tile(ui, &p, art, &name, w)
+                            .on_hover_text(&brief)
+                            .clicked()
+                        {
+                            picked = Some(*a);
+                        }
+                    }
+                });
+            }
+        });
+        if let Some(a) = picked {
+            self.open_tool(a);
+        }
+    }
+
+    fn home(&mut self, ui: &mut egui::Ui) {
+        let p = self.pal;
+        self.banner(ui);
+        egui::Frame::new()
+            .inner_margin(egui::Margin::symmetric(HOME_PAD as i8, 0))
+            .show(ui, |ui| {
+                ui.add_space(style::SP_7);
+                self.lcd(ui);
+                ui.add_space(style::SP_6);
+                let primary = self.status.primary();
+                let enabled = self.status.primary_enabled()
+                    && !(primary == Primary::Start
+                        && self.forms.is_foreground(ActionId::Start)
+                        && self.server.is_some());
+                let label = self.tr(primary.label_key());
+                let art = self.art(primary.art());
+                if style::big_button(ui, &p, art, &label, enabled).clicked() {
+                    self.press_primary(primary);
+                }
+                ui.add_space(style::SP_4);
+                ui.horizontal(|ui| {
+                    if primary == Primary::Start {
+                        let (expose, fg) = (self.tr("launcher.expose"), self.tr("launcher.foreground"));
+                        style::switch(ui, &p, &mut self.forms.start.expose, &expose);
+                        ui.add_space(style::SP_6);
+                        style::switch(ui, &p, &mut self.forms.start.foreground, &fg);
+                    } else {
+                        let w = ((ui.available_width() - OPTIONS_WIDTH) / 2.0 - style::SP_4).floor();
+                        if style::chip(ui, &p, &self.tr("launcher.stop"), w).clicked() {
+                            self.press_stop();
+                        }
+                        if style::chip(ui, &p, &self.tr("launcher.copy_url"), w).clicked() {
+                            self.ctx.copy_text(self.server_url());
+                        }
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        self.options_menu(ui);
+                    });
+                });
+                ui.add_space(style::SP_8);
+                style::section_head(ui, &p, &self.tr("launcher.tools"));
+                ui.add_space(style::SP_2);
+                self.tiles(ui);
+                ui.add_space(style::SP_7);
+            });
+        let hint = format!(
+            "★  {}  ★  otterminal v{}",
+            self.tr(self.status.hint_key()),
+            env!("CARGO_PKG_VERSION")
+        );
+        egui::Frame::new()
+            .fill(p.side)
+            .inner_margin(egui::Margin::symmetric(style::SP_7 as i8, style::SP_4 as i8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new(hint).monospace().size(style::FS_SM - 0.5).color(p.hint));
+            });
+    }
+
+    fn tool_head(&mut self, ui: &mut egui::Ui) {
+        let p = self.pal;
+        let id = self.selected;
+        let back = format!("← {}", self.tr("launcher.back"));
+        let title = self.tr(&format!("action.{}", id.name()));
+        let state = self.tr(self.state_key());
+        let face = self.art(self.status.face());
+        let mut go_home = false;
+        style::panel_head(ui, &p, |ui| {
+            ui.add_space(style::SP_2);
+            if style::button(ui, &p, style::Kind::Ghost, true, &back).clicked() {
+                go_home = true;
+            }
+            ui.add_space(style::SP_4);
+            ui.label(RichText::new(title).size(style::FS_LG).color(p.bright));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(style::SP_6);
+                ui.label(RichText::new(state).color(p.hint));
+                ui.add_space(style::SP_3);
+                if let Some(img) = face {
+                    ui.add(img.fit_to_exact_size(egui::Vec2::splat(FACE_SMALL)));
+                }
+            });
+        });
+        if go_home {
+            self.page = Page::Home;
+        }
+    }
+
+    fn tool_body(&mut self, ui: &mut egui::Ui) {
+        let id = self.selected;
+        let p = self.pal;
+        let art = launcher::tile_art(id)
+            .or(match id {
+                ActionId::Start => Some(Primary::Start.art()),
+                ActionId::Window => Some(Primary::Window.art()),
+                _ => None,
+            })
+            .and_then(|a| self.art(a));
+        let brief = self.tr(&format!("action.{}.brief", id.name()));
+        ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    if let Some(img) = art {
+                        ui.add(img.fit_to_exact_size(egui::Vec2::splat(TOOL_ART)));
+                        ui.add_space(style::SP_4);
+                    }
+                    ui.add(egui::Label::new(RichText::new(brief).color(p.muted)).wrap());
+                });
+                ui.add_space(style::SP_8);
+                if id.takes_port() || id.takes_home() {
+                    self.common_section(ui);
+                    ui.add_space(style::SP_7);
+                }
+                if id != ActionId::Otp {
+                    style::section_head(ui, &p, &self.tr("section.options"));
+                }
+                self.form_section(ui);
+            });
+    }
+
+    fn path_field(&mut self, ui: &mut egui::Ui, label: &str, kind: PathKind, value: &mut String) {
+        let p = self.pal;
+        let browse = self.tr("button.browse");
+        style::field(ui, &p, label, LABEL_WIDTH, |ui| {
+            let w = (ui.available_width() - BROWSE_RESERVE).max(PORT_FIELD_WIDTH);
+            ui.add(TextEdit::singleline(value).desired_width(w));
+            if style::button(ui, &p, style::Kind::Normal, true, &browse).clicked() {
+                let dlg = rfd::FileDialog::new();
+                let picked = match kind {
+                    PathKind::SaveZip => dlg.add_filter("zip", &["zip"]).save_file(),
+                    PathKind::OpenZip => dlg.add_filter("zip", &["zip"]).pick_file(),
+                    PathKind::SaveFile => dlg.save_file(),
+                    PathKind::Folder => dlg.pick_folder(),
+                };
+                if let Some(picked) = picked {
+                    *value = picked.to_string_lossy().into_owned();
+                }
+            }
+        });
+    }
+
+    fn common_section(&mut self, ui: &mut egui::Ui) {
+        let id = self.selected;
+        let p = self.pal;
+        style::section_head(ui, &p, &self.tr("section.common"));
+        let (default, not_taken) = (self.tr("label.default"), self.tr("label.not_taken"));
+        let port = &mut self.common.port;
+        style::field(ui, &p, t(self.locale, "label.port"), LABEL_WIDTH, |ui| {
+            if id.takes_port() {
+                ui.add(
+                    TextEdit::singleline(port)
+                        .hint_text(RichText::new(default).color(p.hint))
+                        .desired_width(PORT_FIELD_WIDTH),
+                );
+            } else {
+                ui.add_enabled(false, TextEdit::singleline(port).desired_width(PORT_FIELD_WIDTH));
+                ui.label(RichText::new(not_taken).color(p.hint));
+            }
+        });
+        ui.add_enabled_ui(id.takes_home(), |ui| {
+            let mut home = std::mem::take(&mut self.common.home);
+            let label = self.tr("label.home");
+            self.path_field(ui, &label, PathKind::Folder, &mut home);
+            self.common.home = home;
+        });
+    }
+
+    fn checkbox(ui: &mut egui::Ui, v: &mut bool, label: String) {
+        ui.horizontal(|ui| {
+            ui.add_space(LABEL_WIDTH + ui.spacing().item_spacing.x);
+            ui.checkbox(v, label);
+        });
+    }
+
+    fn hint(ui: &mut egui::Ui, p: &style::Palette, text: &str) {
+        ui.label(RichText::new(text).color(p.muted));
+    }
+
+    fn form_section(&mut self, ui: &mut egui::Ui) {
+        let loc = self.locale;
+        let tr = move |k: &str| t(loc, k).to_owned();
+        let p = self.pal;
+        match self.selected {
+            ActionId::Start => {
+                let f = &mut self.forms.start;
+                style::field(ui, &p, &tr("opt.start.mode"), LABEL_WIDTH, |ui| {
+                    ui.vertical(|ui| {
+                        for (mode, key) in [
+                            (StartMode::Default, "opt.start.mode_default"),
+                            (StartMode::ServerOnly, "opt.start.server_only"),
+                            (StartMode::RefreshDaemon, "opt.start.refresh_daemon"),
+                        ] {
+                            ui.radio_value(&mut f.mode, mode, tr(key));
+                        }
+                    });
+                });
+                ui.add_space(style::SP_4);
+                Self::checkbox(ui, &mut f.expose, tr("opt.start.expose"));
+                Self::checkbox(ui, &mut f.isolated, tr("opt.start.isolated"));
+                Self::checkbox(ui, &mut f.foreground, tr("opt.start.foreground"));
+            }
+            ActionId::Stop => Self::checkbox(ui, &mut self.forms.stop.all, tr("opt.stop.all")),
+            ActionId::Migrate => Self::checkbox(
+                ui,
+                &mut self.forms.migrate.dry_run,
+                tr("opt.migrate.dry_run"),
+            ),
+            ActionId::Rollback => {
+                let f = &mut self.forms.rollback;
+                style::field(ui, &p, &tr("opt.rollback.file"), LABEL_WIDTH, |ui| {
+                    egui::ComboBox::from_id_salt("rollback-file")
+                        .selected_text(f.file.file_name())
+                        .show_ui(ui, |ui| {
+                            for x in RollbackFile::ALL {
+                                ui.selectable_value(&mut f.file, x, x.file_name());
+                            }
+                        });
+                });
+                style::field(ui, &p, &tr("opt.rollback.gen"), LABEL_WIDTH, |ui| {
+                    ui.add(
+                        TextEdit::singleline(&mut f.generation)
+                            .hint_text(tr("opt.rollback.gen_hint"))
+                            .desired_width(GEN_FIELD_WIDTH),
+                    );
+                });
+            }
+            ActionId::Backup => {
+                let mut v = std::mem::take(&mut self.forms.backup.out);
+                self.path_field(ui, &tr("opt.backup.out"), PathKind::SaveZip, &mut v);
+                self.forms.backup.out = v;
+            }
+            ActionId::Restore => {
+                let mut v = std::mem::take(&mut self.forms.restore.zip);
+                self.path_field(ui, &tr("opt.restore.zip"), PathKind::OpenZip, &mut v);
+                self.forms.restore.zip = v;
+            }
+            ActionId::Uninstall => {
+                Self::checkbox(
+                    ui,
+                    &mut self.forms.uninstall.purge,
+                    tr("opt.uninstall.purge"),
+                );
+                Self::hint(ui, &p, &tr("opt.uninstall.hint"));
+            }
+            ActionId::Service => {
+                let mut v = std::mem::take(&mut self.forms.service.out);
+                self.path_field(ui, &tr("opt.service.out"), PathKind::SaveFile, &mut v);
+                self.forms.service.out = v;
+                Self::hint(ui, &p, &tr("opt.service.out_hint"));
+            }
+            ActionId::Update => {
+                Self::checkbox(ui, &mut self.forms.update.check, tr("opt.update.check"))
+            }
+            ActionId::Config => {
+                let f = &mut self.forms.config;
+                style::field(ui, &p, &tr("opt.config.sub"), LABEL_WIDTH, |ui| {
+                    let opts: Vec<_> = ConfigSub::ALL.iter().map(|s| (*s, s.name())).collect();
+                    style::segment(ui, &p, &mut f.sub, &opts);
+                });
+                match f.sub {
+                    ConfigSub::Show | ConfigSub::Validate => {
+                        Self::checkbox(ui, &mut f.json, tr("opt.config.json"))
+                    }
+                    ConfigSub::Get => {}
+                    ConfigSub::Set => {
+                        style::field(ui, &p, &tr("opt.config.key"), LABEL_WIDTH, |ui| {
+                            let opts: Vec<_> =
+                                ConfigKey::ALL.iter().map(|k| (*k, k.name())).collect();
+                            style::segment(ui, &p, &mut f.key, &opts);
+                        });
+                        style::field(ui, &p, &tr("opt.config.value"), LABEL_WIDTH, |ui| {
+                            ui.add(TextEdit::singleline(&mut f.value).desired_width(SHORT_FIELD_WIDTH));
+                        });
+                    }
+                }
+            }
+            ActionId::Health => {
+                Self::checkbox(ui, &mut self.forms.health.daemon, tr("opt.health.daemon"))
+            }
+            ActionId::Doctor => {
+                let mut v = std::mem::take(&mut self.forms.doctor.bundle);
+                self.path_field(ui, &tr("opt.doctor.bundle"), PathKind::SaveZip, &mut v);
+                self.forms.doctor.bundle = v;
+            }
+            ActionId::Verify => {
+                let mut v = std::mem::take(&mut self.forms.verify.repo);
+                self.path_field(ui, &tr("opt.verify.repo"), PathKind::Folder, &mut v);
+                self.forms.verify.repo = v;
+            }
+            ActionId::Otp => self.otp_section(ui),
+            ActionId::Window | ActionId::Version => {
+                Self::hint(ui, &p, &tr("label.no_options"));
+            }
+        }
+    }
+
+    fn otp_section(&mut self, ui: &mut egui::Ui) {
+        let p = self.pal;
+        Self::hint(ui, &p, &self.tr("opt.otp.hint"));
+        ui.add_space(style::SP_4);
+        let idle = !self.elevated_running && self.job.is_none();
+        let supported = otter_ctl_privhelper::SUPPORTED;
+        ui.horizontal(|ui| {
+            for (cmd, key, needs, kind) in [
+                (OtpCmd::Install, "button.otp_install", true, style::Kind::Primary),
+                (OtpCmd::Uninstall, "button.otp_uninstall", true, style::Kind::Normal),
+                (OtpCmd::Status, "button.otp_status", false, style::Kind::Normal),
+            ] {
+                let enabled = idle && (supported || !needs);
+                if style::button(ui, &p, kind, enabled, &self.tr(key)).clicked() {
+                    self.forms.otp = cmd;
+                    self.request_run(ActionId::Otp);
+                }
+            }
+        });
+        if !supported {
+            ui.label(RichText::new(self.tr("status.otp_unsupported")).color(p.danger_text));
+        }
+    }
+
+    fn run_row(&mut self, ui: &mut egui::Ui, valid: bool) {
+        let id = self.selected;
+        if id == ActionId::Otp {
+            return;
+        }
+        let p = self.pal;
+        let (primary, normal) = (style::Kind::Primary, style::Kind::Normal);
+        ui.horizontal(|ui| {
+            if self.forms.is_foreground(id) {
+                let can = valid && self.server.is_none();
+                if style::button(ui, &p, primary, can, &self.tr("button.run")).clicked() {
+                    self.request_run(id);
+                }
+                if self.server.is_some()
+                    && style::button(ui, &p, normal, true, &self.tr("button.server_stop")).clicked()
+                {
+                    self.stop_server();
+                }
+                return;
+            }
+            if let Some(r) = &self.job {
+                if style::button(ui, &p, normal, true, &self.tr("button.stop")).clicked() {
+                    r.job.kill();
+                }
+            } else if style::button(ui, &p, primary, valid, &self.tr("button.run")).clicked() {
+                self.request_run(id);
+            }
+            if id == ActionId::Uninstall {
+                let dry = self
+                    .forms
+                    .uninstall_args(&self.common, UninstallStep::DryRun);
+                let can = self.job.is_none() && self.uninstall.can_apply(&dry);
+                let label = self.tr("button.uninstall_apply");
+                if style::button(ui, &p, style::Kind::Danger, can, &label).clicked() {
+                    self.pending = Some(Pending::UninstallApply);
+                }
+            }
+        });
+    }
+
+    fn preview(&self, ui: &mut egui::Ui, line: &str) {
+        let p = self.pal;
+        let copy = self.tr("button.copy");
+        style::terminal_frame(&p).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                let mono = FontId::monospace(style::FS_MONO);
+                let mut job = LayoutJob::default();
+                job.append("$ ", 0.0, TextFormat::simple(mono.clone(), p.muted));
+                job.append(line, 0.0, TextFormat::simple(mono, p.term_fg));
+                job.wrap.break_anywhere = true;
+                let width = (ui.available_width() - COPY_RESERVE).max(0.0);
+                ui.allocate_ui(egui::vec2(width, 0.0), |ui| {
+                    ui.set_width(width);
+                    ui.add(egui::Label::new(job).wrap());
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                    if style::button(ui, &p, style::Kind::Ghost, true, &copy).clicked() {
+                        self.ctx.copy_text(line.to_owned());
+                    }
+                });
+            });
+        });
+    }
+
+    fn command_bar(&mut self, ui: &mut egui::Ui) {
+        let id = self.selected;
+        let p = self.pal;
+        let validity = self.forms.validate(id, &self.common);
+        let args = self.forms.args(id, &self.common);
+        style::section_head(ui, &p, &self.tr("section.preview"));
+        let line = command_line(self.os, &self.exe, &args);
+        self.preview(ui, &line);
+        ui.add_space(style::SP_4);
+        self.run_row(ui, validity.is_ok());
+        if let Err(reason) = &validity {
+            ui.label(RichText::new(reason).color(p.danger_text));
+        }
+    }
+
+    fn line_job(&self, line: &Line, default: Color32) -> LayoutJob {
+        let base = match line.stream {
+            Stream::Out => default,
+            Stream::Err => self.pal.danger_text,
+            Stream::Info => self.pal.muted,
+        };
+        let mut job = LayoutJob::default();
+        for s in &line.spans {
+            let color = s
+                .style
+                .fg
+                .and_then(|i| style::ansi(&self.theme, i))
+                .unwrap_or(base);
+            job.append(
+                &s.text,
+                0.0,
+                TextFormat::simple(FontId::monospace(style::FS_MONO), color),
+            );
+        }
+        job
+    }
+
+    fn lines_view(&self, ui: &mut egui::Ui, buf: &LineBuffer, default: Color32, id: &str) {
+        if buf.dropped() > 0 {
+            Self::hint(
+                ui,
+                &self.pal,
+                &self
+                    .tr("status.dropped")
+                    .replace("{n}", &buf.dropped().to_string()),
+            );
+        }
+        let row = ui.text_style_height(&egui::TextStyle::Monospace);
+        ScrollArea::both()
+            .id_salt(id)
+            .stick_to_bottom(true)
+            .auto_shrink([false, false])
+            .show_rows(ui, row, buf.len(), |ui, range| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                for i in range {
+                    if let Some(l) = buf.get(i) {
+                        ui.add(
+                            egui::Label::new(self.line_job(l, default))
+                                .wrap_mode(TextWrapMode::Extend),
+                        );
+                    }
+                }
+            });
+    }
+
+    fn last_line(&self) -> Option<String> {
+        let buf = match self.tab {
+            Tab::Output => &self.output,
+            Tab::Server => &self.server_lines,
+        };
+        let l = buf.get(buf.len().checked_sub(1)?)?;
+        Some(l.spans.iter().map(|s| s.text.as_str()).collect())
+    }
+
+    fn drawer_toggle(&mut self, ui: &mut egui::Ui) {
+        let p = self.pal;
+        let (rect, resp) = ui.allocate_exact_size(
+            egui::vec2(DRAWER_TOGGLE_WIDTH, style::PANEL_HEAD_H),
+            egui::Sense::click(),
+        );
+        let color = if resp.hovered() { p.accent_text } else { p.muted };
+        let c = egui::pos2(rect.min.x + style::SP_7, rect.center().y);
+        let pts = if self.drawer_open {
+            vec![
+                c + egui::vec2(-TRIANGLE, -TRIANGLE / 2.0),
+                c + egui::vec2(TRIANGLE, -TRIANGLE / 2.0),
+                c + egui::vec2(0.0, TRIANGLE),
+            ]
+        } else {
+            vec![
+                c + egui::vec2(-TRIANGLE / 2.0, -TRIANGLE),
+                c + egui::vec2(TRIANGLE, 0.0),
+                c + egui::vec2(-TRIANGLE / 2.0, TRIANGLE),
+            ]
+        };
+        ui.painter().add(egui::Shape::convex_polygon(pts, color, egui::Stroke::NONE));
+        ui.painter().text(
+            egui::pos2(c.x + style::SP_4 + TRIANGLE, c.y),
+            egui::Align2::LEFT_CENTER,
+            self.tr("launcher.log"),
+            FontId::proportional(style::FS_SM),
+            color,
+        );
+        if resp.clicked() {
+            self.drawer_open = !self.drawer_open;
+        }
+    }
+
+    fn drawer(&mut self, ui: &mut egui::Ui) {
+        let p = self.pal;
+        let ghost = style::Kind::Ghost;
+        let face = self.art(self.status.face());
+        style::panel_head(ui, &p, |ui| {
+            self.drawer_toggle(ui);
+            if let Some(img) = face {
+                ui.add(img.fit_to_exact_size(egui::Vec2::splat(FACE_SMALL)));
+                ui.add_space(style::SP_4);
+            }
+            if !self.drawer_open {
+                let (text, color) = match self.last_line() {
+                    Some(l) => (l, p.text),
+                    None => (self.tr("launcher.log_empty"), p.hint),
+                };
+                ui.add(
+                    egui::Label::new(RichText::new(text).monospace().color(color))
+                        .truncate(),
+                );
+                return;
+            }
+            if style::panel_tab(ui, &p, &self.tr("tab.output"), self.tab == Tab::Output).clicked() {
+                self.tab = Tab::Output;
+            }
+            let mut server = self.tr("tab.server");
+            if self.server.is_some() {
+                server.push_str(" ●");
+            }
+            if style::panel_tab(ui, &p, &server, self.tab == Tab::Server).clicked() {
+                self.tab = Tab::Server;
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(style::SP_2);
+                ui.spacing_mut().item_spacing.x = style::SP_1;
+                if self.tab == Tab::Server
+                    && self.server.is_some()
+                    && style::button(ui, &p, style::Kind::Normal, true, &self.tr("button.server_stop"))
+                        .clicked()
+                {
+                    self.stop_server();
+                }
+                if style::button(ui, &p, ghost, true, &self.tr("button.clear")).clicked() {
+                    match self.tab {
+                        Tab::Output => self.output.clear(),
+                        Tab::Server => self.server_lines.clear(),
+                    }
+                }
+                if style::button(ui, &p, ghost, true, &self.tr("button.copy_all")).clicked() {
+                    let text = match self.tab {
+                        Tab::Output => self.output.text(),
+                        Tab::Server => self.server_lines.text(),
+                    };
+                    self.ctx.copy_text(text);
+                }
+            });
+        });
+        if !self.drawer_open {
+            return;
+        }
+        let (fill, fg, buf, id, empty) = match self.tab {
+            Tab::Output => (p.side, p.text, &self.output, "output-lines", "status.output_empty"),
+            Tab::Server => (
+                p.term_bg,
+                p.term_fg,
+                &self.server_lines,
+                "server-lines",
+                "status.server_empty",
+            ),
+        };
+        egui::Frame::new()
+            .fill(fill)
+            .inner_margin(egui::Margin::symmetric(style::SP_6 as i8, style::SP_4 as i8))
+            .show(ui, |ui| {
+                ui.set_min_size(ui.available_size());
+                if buf.is_empty() {
+                    Self::hint(ui, &p, &self.tr(empty));
+                } else {
+                    self.lines_view(ui, buf, fg, id);
+                }
+            });
+    }
+
+    fn confirm_modal(&mut self) {
+        let Some(pending) = self.pending else {
+            return;
+        };
+        let p = self.pal;
+        let text = self.confirm_text(pending);
+        let (title, ok, cancel) = (
+            self.tr("confirm.title"),
+            self.tr("button.confirm"),
+            self.tr("button.cancel"),
+        );
+        let art = self.art(launcher::CONFIRM_ART);
+        let mut choice = None;
+        egui::Modal::new(egui::Id::unique("otterminal-confirm"))
+            .frame(style::modal_frame(&p))
+            .show(&self.ctx, |ui| {
+                ui.set_width(MODAL_WIDTH);
+                ui.vertical_centered(|ui| {
+                    if let Some(img) = art {
+                        ui.add(img.fit_to_exact_size(egui::Vec2::splat(CONFIRM_ART_SIZE)));
+                    }
+                    ui.add_space(style::SP_4);
+                    ui.label(RichText::new(title).size(style::FS_LG).color(p.bright));
+                    ui.add_space(style::SP_4);
+                    ui.label(text);
+                });
+                ui.add_space(style::SP_8);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if style::button(ui, &p, style::Kind::Danger, true, &ok).clicked() {
+                        choice = Some(true);
+                    }
+                    if style::button(ui, &p, style::Kind::Normal, true, &cancel).clicked() {
+                        choice = Some(false);
+                    }
+                });
+            });
+        match choice {
+            Some(true) => {
+                self.pending = None;
+                self.accept(pending);
+            }
+            Some(false) => self.pending = None,
+            None => {}
+        }
+    }
+}
+
+impl eframe::App for GuiApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.drain();
+        let dark = is_dark(&self.ctx);
+        if dark != self.system_dark {
+            self.system_dark = dark;
+            self.retheme();
+        }
+        self.drive_stop();
+        self.handle_close();
+        let p = self.pal;
+        let drawer = egui::Panel::bottom(if self.drawer_open { "drawer-open" } else { "drawer-closed" })
+            .frame(egui::Frame::new().fill(p.side));
+        let drawer = if self.drawer_open {
+            drawer.resizable(true).default_size(DRAWER_HEIGHT)
+        } else {
+            drawer.resizable(false).exact_size(style::PANEL_HEAD_H)
+        };
+        drawer.show(ui, |ui| self.drawer(ui));
+        if self.page == Page::Tool {
+            egui::Panel::top("tool-head")
+                .resizable(false)
+                .exact_size(style::PANEL_HEAD_H)
+                .frame(egui::Frame::new().fill(p.side))
+                .show(ui, |ui| self.tool_head(ui));
+            egui::Panel::bottom("command")
+                .resizable(false)
+                .min_size(COMMAND_BAR_MIN_HEIGHT)
+                .frame(
+                    egui::Frame::new()
+                        .fill(p.bg)
+                        .inner_margin(egui::Margin::symmetric(HOME_PAD as i8, style::SP_7 as i8)),
+                )
+                .show(ui, |ui| self.command_bar(ui));
+            egui::CentralPanel::default()
+                .frame(
+                    egui::Frame::new()
+                        .fill(p.bg)
+                        .inner_margin(egui::Margin::same(HOME_PAD as i8)),
+                )
+                .show(ui, |ui| self.tool_body(ui));
+        } else {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(p.bg))
+                .show(ui, |ui| {
+                    ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| self.home(ui));
+                });
+        }
+        self.confirm_modal();
+    }
+}
+
+/// 옵션 선택 창을 띄우고 닫힐 때까지 돈다.
+pub fn run() -> i32 {
+    let title = t(Locale::Ko, "app.title");
+    let opts = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title(title)
+            .with_inner_size(WINDOW_SIZE)
+            .with_min_inner_size(MIN_WINDOW_SIZE),
+        persist_window: true,
+        ..Default::default()
+    };
+    match eframe::run_native(APP_ID, opts, Box::new(|cc| Ok(Box::new(GuiApp::new(cc))))) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("GUI 를 띄우지 못했습니다: {e}");
+            1
+        }
+    }
+}

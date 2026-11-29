@@ -21,6 +21,7 @@ crate 의 Cargo.toml 에서는 언제나 `foo = { workspace = true }` 로 참조
 | 터미널 에뮬레이터 | alacritty_terminal(`=0.26.0`) | 데몬 화면 상태(D-13). `otter-shared-termstate` 한 crate 에서만 쓴다. 판 올림은 비교 시험(`termstate/testdata`)을 다시 돌린 뒤에 한다 |
 | 유니코드 정규화 | icu_normalizer | Go `golang.org/x/text/unicode/norm` 대응(NFC). url→idna 가 이미 끌어오는 crate 다. 정규화는 이것 하나만 쓴다(fswatch·claudeacct) |
 | 자산 임베드 | rust-embed | `web/` 임베드 |
+| GUI 판 화면 | eframe(egui), egui_extras(svg), rfd | `otter-ctl-gui` 에서만, `otterminal` 의 `gui` feature 가 켜질 때만 끌어온다(GUI_APP_SRS C-1). egui_extras 는 egui 공식 확장으로 브랜드 SVG 를 그린다(resvg, D-GUI-8). rfd 는 OS 파일 선택 창이다 |
 | 테스트 전용 | tempfile | dev-dependencies 에서만 |
 
 금지: openssl-sys, native-tls, aws-lc-sys, git 소스 의존, 와일드카드 버전.

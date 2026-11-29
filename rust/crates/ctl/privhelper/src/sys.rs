@@ -6,7 +6,7 @@ use std::path::Path;
 use otter_shared_platform::IpcStream;
 
 /// 이 OS 에 도우미가 있는가다 (FR-PCH-79).
-pub(crate) const SUPPORTED: bool = cfg!(target_os = "macos");
+pub const SUPPORTED: bool = cfg!(target_os = "macos");
 
 /// 접속한 프로세스의 OS 사용자. macOS 는 LOCAL_PEERCRED, 그 밖에는 아직 없어 모두 끊는다.
 pub(crate) fn peer_uid(c: &IpcStream) -> io::Result<i64> {

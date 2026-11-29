@@ -57,9 +57,13 @@ fi
 #     오류 카탈로그 **생성기**다. 실행 주체는 ④ 프로세스가 아니라
 #     `cargo run -p otter-scripts-gen-errors` 이고, 원천이 `apierr` 의 등록부이므로 그것을
 #     읽지 않으면 생성물이 성립하지 않는다 (ERROR_CONTRACT_SRS 묶음 K).
+#   rust/crates/ctl/gui → rust/crates/webserver/domain/git/core
+#     직접 의존이 아니다. GUI 는 폼의 유효성을 `ctl/cli` 의 파서로 판정하므로(GUI_APP_SRS
+#     D-GUI-3) `ctl/cli` 에 의존하고, 그 위 첫 예외를 그대로 물려받는다. GUI 자신은 git 을 부르지 않는다.
 ALLOW=(
   "rust/crates/ctl/cli rust/crates/webserver/domain/git/core"
   "rust/crates/ctl/errdoc rust/crates/webserver/apierr"
+  "rust/crates/ctl/gui rust/crates/webserver/domain/git/core"
 )
 
 # 워크스페이스를 한 번 읽어 두 가지를 낸다 (경로는 저장소 뿌리 기준):

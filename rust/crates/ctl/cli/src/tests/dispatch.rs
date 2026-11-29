@@ -117,3 +117,56 @@ fn helper_alias_is_hidden() {
     assert!(!action_names().contains(&"helper"));
     assert_eq!(usage("helper"), usage("otp"));
 }
+
+// GUI_APP_SRS FR-GUI-13: CLI 판의 gui 는 GUI 판을 안내하고 1 로 끝난다.
+#[test]
+fn gui_without_launcher_points_to_gui_build() {
+    let (code, out, err) = dispatch(&["gui"]);
+    assert_eq!(code, 1);
+    assert!(out.is_empty(), "{out}");
+    assert!(err.contains("GUI 판"), "{err}");
+}
+
+#[test]
+fn gui_rejects_arguments() {
+    let (code, out, err) = dispatch(&["gui", "extra"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("extra"), "{err}");
+    assert!(out.is_empty(), "{out}");
+}
+
+#[test]
+fn gui_with_launcher_runs_it_once() {
+    let called = std::cell::Cell::new(0);
+    let launch = |e: &mut dyn std::io::Write| {
+        called.set(called.get() + 1);
+        let _ = write!(e, "x");
+        7
+    };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = crate::dispatch_gui(
+        &super::args(&["gui"]),
+        &super::no_serve,
+        &launch,
+        &mut out,
+        &mut err,
+    );
+    assert_eq!((code, called.get()), (7, 1));
+    assert_eq!(err, b"x");
+    let code = crate::dispatch_gui(
+        &super::args(&["gui", "--help"]),
+        &super::no_serve,
+        &launch,
+        &mut out,
+        &mut err,
+    );
+    assert_eq!((code, called.get()), (0, 1));
+    let code = crate::dispatch_gui(
+        &super::args(&["version"]),
+        &super::no_serve,
+        &launch,
+        &mut out,
+        &mut err,
+    );
+    assert_eq!((code, called.get()), (0, 1));
+}

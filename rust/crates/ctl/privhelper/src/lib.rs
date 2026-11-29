@@ -11,6 +11,7 @@ mod totp;
 
 pub use secret::Secret;
 pub use server::{BadSecret, MAX_CONNS, Server};
+pub use sys::SUPPORTED;
 
 use std::fs;
 use std::io::{self, Write};

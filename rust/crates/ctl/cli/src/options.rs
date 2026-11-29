@@ -228,6 +228,16 @@ pub(crate) fn unknown_flag(action: &str, a: &str) -> ParseError {
     invalid(format!("알 수 없는 옵션: {a}\n\n{}", usage(action)))
 }
 
+/// `otterminal gui` 는 인자를 받지 않는다 (GUI_APP_SRS FR-GUI-13).
+pub fn parse_gui(args: &[String]) -> Result<(), ParseError> {
+    match args.first().map(String::as_str) {
+        None => Ok(()),
+        Some("-h" | "--help") => Err(ParseError::Help),
+        Some(f) if f.starts_with('-') => Err(unknown_flag("gui", f)),
+        Some(other) => Err(invalid(format!("gui: 인자를 받지 않습니다: {other}"))),
+    }
+}
+
 /// `otterminal start` 의 옵션이다.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StartOpts {

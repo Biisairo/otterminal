@@ -15,6 +15,12 @@ confidence-threshold = 0.9
 exceptions = [
   { crate = "notify", allow = ["CC0-1.0"] },
   { crate = "xxhash-rust", allow = ["BSL-1.0"] },
+  # GUI 판(egui) 전용 — CLI 판 의존 그래프에는 없다 (GUI_APP_SRS C-1).
+  # egui 기본 글꼴(Ubuntu·Hack·이모지 아이콘)의 글꼴 라이선스다. 산출물에 고지를 함께 넣는다 (FR-GUI-9).
+  { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
+  # arboard 가 Windows 클립보드에 쓰는 crate 와 그 오류 형식이다. BSL-1.0 은 허용적이다.
+  { crate = "clipboard-win", allow = ["BSL-1.0"] },
+  { crate = "error-code", allow = ["BSL-1.0"] },
 ]
 
 [bans]

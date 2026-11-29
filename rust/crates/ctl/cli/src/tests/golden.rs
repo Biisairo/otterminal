@@ -43,8 +43,8 @@ fn check(golden: &str) {
             dispatch_in(&args_of(c), env, &no_serve, &mut out, &mut err)
         });
         let (out, err) = (
-            without_post_go_settings(&String::from_utf8(out).unwrap()),
-            String::from_utf8(err).unwrap(),
+            without_post_go_actions(&without_post_go_settings(&String::from_utf8(out).unwrap())),
+            without_post_go_actions(&String::from_utf8(err).unwrap()),
         );
         if code != c.exit || out != stamp(&c.stdout) || err != stamp(&c.stderr) {
             bad.push(format!(
@@ -59,6 +59,19 @@ fn check(golden: &str) {
         bad.len(),
         bad.join("\n")
     );
+}
+
+/// Go 기준선 뒤에 더한 액션. 도움말 목록의 그 행을 빼고 견준다 (GUI_APP_SRS TC-GUI-4).
+const POST_GO_ACTIONS: &[&str] = &["gui"];
+
+fn without_post_go_actions(s: &str) -> String {
+    let rows: Vec<String> = POST_GO_ACTIONS
+        .iter()
+        .map(|a| format!("  {a:<10} "))
+        .collect();
+    s.split_inclusive('\n')
+        .filter(|line| !rows.iter().any(|r| line.starts_with(r.as_str())))
+        .collect()
 }
 
 /// Go 기준선 뒤에 더한 설정. 정답 자료에 없으므로 견주기 전에 뺀다 (OTTERMINAL_RENAME_SRS FR-FAV-4).

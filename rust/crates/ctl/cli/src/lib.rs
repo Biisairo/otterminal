@@ -41,13 +41,13 @@ mod window;
 #[cfg(test)]
 mod tests;
 
-pub use actions::{Serve, ServeTarget, action_names, dispatch};
+pub use actions::{Launch, Serve, ServeTarget, action_names, dispatch, dispatch_gui};
 pub use backup::{BackupOpts, RestoreOpts, parse_backup, parse_restore, run_backup, run_restore};
 pub use config::{ConfigOpts, parse_config, run_config};
 pub use doctor::run_doctor;
 pub use health::run_health;
 pub use help::{
-    help, unknown_action, usage, usage_backup, usage_config, usage_doctor, usage_health,
+    help, unknown_action, usage, usage_backup, usage_config, usage_doctor, usage_gui, usage_health,
     usage_migrate, usage_restore, usage_rollback, usage_service, usage_start, usage_stop,
     usage_uninstall, usage_update, usage_verify, usage_window,
 };
@@ -59,8 +59,8 @@ pub use migrate::run_migrate;
 pub use options::{
     Common, DEFAULT_HOST, DEFAULT_PORT, DoctorOpts, ENV_HOME, ENV_HOST, ENV_LOG, ENV_PORT,
     ENV_RESTART_RUNNER, ENV_TOOL_ID, EXPOSE_HOST, HealthOpts, MigrateOpts, ParseError, StartOpts,
-    StopOpts, Target, VerifyOpts, WindowOpts, default_log_file, parse_doctor, parse_health,
-    parse_migrate, parse_start, parse_stop, parse_verify, parse_window,
+    StopOpts, Target, VerifyOpts, WindowOpts, default_log_file, parse_doctor, parse_gui,
+    parse_health, parse_migrate, parse_start, parse_stop, parse_verify, parse_window,
 };
 pub use rollback::{RollbackOpts, parse_rollback, run_rollback};
 pub use service::{ServiceOpts, parse_service, run_service};

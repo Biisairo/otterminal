@@ -5,6 +5,7 @@
 //! 플러그인·주입 메모리는 임베드된 파일을 그대로 푼다.
 
 mod assets;
+pub mod pe;
 
 use std::collections::HashSet;
 use std::fs;
@@ -44,6 +45,9 @@ pub const HELPER_NOT_INSTALLED: &str =
 
 /// 깨진 헬퍼를 되돌리는 방법. `health` 와 `doctor` 가 같은 문장을 쓴다 (FR-HLI-10).
 pub const HELPER_FIX_HINT: &str = "서버를 다시 띄우면 다시 설치됩니다: otterminal start";
+
+/// 헬퍼 사본의 권한이다.
+const HELPER_MODE: u32 = 0o755;
 
 fn exe_suffix() -> &'static str {
     otter_shared_platform::current().paths.exe_suffix()
@@ -110,10 +114,15 @@ pub fn install_with(bin_dir: &Path, self_exe: &Path) -> io::Result<()> {
     let shims = otter_shared_otterenv::agent_shims_dir_in(bin_dir);
     mkdir_all(&shims).map_err(|e| wrap(e, "mkdir agent-shims"))?;
     let paths = otter_shared_platform::current().paths;
+    // GUI_APP_SRS FR-GUI-16: GUI subsystem 실행 파일이면 헬퍼는 console 로 고친 사본이다. 원자 쓰기라
+    // 예전 링크가 있어도 원본 실행 파일은 건드리지 않는다.
+    let console = pe::console_helper_image(&self_exe);
     for (name, path) in helper_files(bin_dir) {
-        paths
-            .link_or_copy(&self_exe, &path)
-            .map_err(|e| wrap(e, &format!("install helper {name}")))?;
+        match &console {
+            Some(img) => write_file_if_changed(&path, img, HELPER_MODE),
+            None => paths.link_or_copy(&self_exe, &path),
+        }
+        .map_err(|e| wrap(e, &format!("install helper {name}")))?;
     }
     // FR-LFT-5: 놓기만 하고 거두지 않으면 폐지된 이름이 영원히 남는다.
     reap_retired_helpers(bin_dir, &placed, RETIRED_HELPER_NAMES);
