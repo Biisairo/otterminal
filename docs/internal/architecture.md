@@ -94,6 +94,7 @@ rust/                    # Cargo 워크스페이스 — crate 하나가 디렉�
         telegram/        #     Telegram 브리지 — telegram.json·Bot API 클라이언트·대화별 토픽·transcript 출력 (실험)
     ctl/                 # ④ 제어 CLI 프로세스
       cli/               #   start/stop/health/migrate 디스패치 + 옵션 해석
+      gui/               #   GUI 판의 옵션 선택 창 (egui) — 폼은 cli 파서로 판정하고 액션은 자식 프로세스로 실행한다 (GUI_APP_SRS)
       migrate/           #   v1 → v2 엔티티 스키마 1회성 변환
       decidx/            #   결정 색인 생성기 — `cargo run -p otter-scripts-gen-decisions` 가 부른다
       privhelper/        #   사람 명령의 도우미 `otterminal helper` — root 로 돌며 TOTP 를 확인하고 묶음에 서명한다 (PEER_CHAT_SRS §3.12)
@@ -193,8 +194,8 @@ crate 는 자기 축과 `shared/` 만, `shared/` 는 `shared/` 만 의존한다 
 경로 의존, 추이 의존 포함, dev-dependencies 제외. 축 밖의 `gocompat`·`web` 은 어느 축이든 쓴다).
 위 표도 같은 게이트가 워크스페이스 crate 와 양방향으로 대조한다 (`GO-48`).
 **예외는 그 스크립트의 `ALLOW` 에만 있다** — 직접 의존 한 쌍 단위로 근거와 함께.
-지금은 둘이다: `ctl/cli → domain/git/core`(git 실행과 URL 마스킹의 유일한 규칙을 ④ 가
-우회하지 않는다) · `ctl/errdoc → apierr`(생성기의 원천). 종전 문서는 "예외는 없다" 고
+지금은 셋이다: `ctl/cli → domain/git/core`(git 실행과 URL 마스킹의 유일한 규칙을 ④ 가
+우회하지 않는다) · `ctl/errdoc → apierr`(생성기의 원천) · `ctl/gui → domain/git/core`(직접이 아니라 `ctl/cli` 를 거쳐 그 예외를 물려받는다). 종전 문서는 "예외는 없다" 고
 적었으나 감사(`01-go-arch.md`) 시점에 네 곳이 새어 있었다 — 규약은 선언으로 지켜지지
 않는다.
 
