@@ -39,7 +39,7 @@ const TIMER_HUB_JS = join(process.cwd(), 'web', 'js', 'core', 'timer-hub.js');
 // REFACTOR3_FE_REST5_SRS D-FR5-9: 터미널의 전송·보류 배너·출력·크기 판정이 부품 넷으로 갈라졌다. 부품 파일 끝의
 // 위임자 표가 `Controller.delegate` 를 부르므로 기반 클래스 둘을 함께 싣는다.
 const BASE_JS = ['component.js', 'controller.js'].map((f) => join(process.cwd(), 'web', 'js', 'core', 'base', f));
-const TERM_PARTS_JS = ['term-transfer.js', 'term-held.js', 'term-output.js', 'term-fit.js', 'term-history.js']
+const TERM_PARTS_JS = ['term-transfer.js', 'term-held.js', 'term-output.js', 'term-fit.js', 'term-history.js', 'term-blink.js']
   .map((f) => join(process.cwd(), 'web', 'js', 'ui', f));
 
 // term-pane.js 가 기대하는 전역 중 재연결 경로가 쓰는 것만 세운다.
@@ -80,6 +80,8 @@ async function loadTermPane(page: Page) {
 
     (window as any).TERM_HELD_MAX = 64 * 1024;
     (window as any).TERM_HELD_PREVIEW_CHARS = 120;
+    // PERF 5.4: 커서 깜빡임(`term-blink.js`)이 읽는다. `constants-term.js` 와 같은 값.
+    (window as any).TERM_BLINK_IDLE_MS = 10000;
   });
   await page.addScriptTag({ path: TIMER_HUB_JS });
   await page.addScriptTag({ path: API_JS });
