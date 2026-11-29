@@ -20,7 +20,9 @@ use serde_json::{Map, Value, json};
 
 use super::whoami::query_escape;
 use crate::argparse::is_help_arg;
-use crate::budgets::{CHAT_DIAL_WAIT, CHAT_UNREAD_WAIT, HOOK_BUDGET};
+use crate::budgets::{
+    CHAT_DIAL_WAIT, CHAT_UNREAD_WAIT, HOOK_BUDGET, INBOX_REWAIT_FIRST, INBOX_REWAIT_MAX,
+};
 use crate::ctx::{Ctx, Env, errf, outf};
 use crate::helptext::{
     OTTERCTL_AGENT_CONTEXT_HELP, OTTERCTL_CHAT_WAIT_HELP, OTTERCTL_CTX_HOOK_HELP,
@@ -483,8 +485,9 @@ pub(crate) fn run_otterctl_chat_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 
     REWAKE_EXIT
 }
 
-/// 서버의 에이전트 메시지 대기열을 기다린다 (FR-AMW-12). `now` 면 기다리지 않는다. 실패와 빈 답은
-/// 모두 빈 목록이다.
+/// 서버의 에이전트 메시지 대기열을 기다린다 (FR-AMW-12). `now` 면 기다리지 않고, 실패도 빈 목록이다.
+/// 기다릴 때 서버가 답하지 못하면(연결 실패·200 이 아닌 답) 물러서며 다시 기다린다 — 다시 뜬 서버는
+/// 대기가 다시 열려야 이 탭을 깨움 대상으로 안다 (FR-AMW-26). 빈 답(새 훅에 밀림)은 빈 목록이다.
 fn inbox_wait(base: &str, tool: &str, session: &str, now: bool) -> Vec<String> {
     #[derive(Default, Deserialize)]
     #[serde(default)]
@@ -505,11 +508,18 @@ fn inbox_wait(base: &str, tool: &str, session: &str, now: bool) -> Vec<String> {
     if now {
         url.push_str("&now=1");
     }
-    let r = http_get_within(&url, budget);
-    if r.err.is_some() || r.status != 200 {
-        return Vec::new();
+    let mut gap = INBOX_REWAIT_FIRST;
+    loop {
+        let r = http_get_within(&url, budget);
+        if r.err.is_none() && r.status == 200 {
+            return json::unmarshal::<Got>(&r.body).unwrap_or_default().messages;
+        }
+        if now {
+            return Vec::new();
+        }
+        std::thread::sleep(gap);
+        gap = (gap * 2).min(INBOX_REWAIT_MAX);
     }
-    json::unmarshal::<Got>(&r.body).unwrap_or_default().messages
 }
 
 fn chat_wait_counts(home: &Path, session: &str) -> Option<(i64, i64)> {

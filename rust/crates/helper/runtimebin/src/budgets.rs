@@ -38,6 +38,9 @@ pub(crate) const CHAT_CALL_WAIT: Duration = Duration::from_secs(5);
 /// 채팅 MCP 가 끊긴 뒤 다시 붙는 첫 간격과 상한이다. 간격은 두 배씩 는다 (PERF FR-CKP-4).
 pub(crate) const CHAT_REDIAL_FIRST: Duration = Duration::from_millis(100);
 pub(crate) const CHAT_REDIAL_MAX: Duration = Duration::from_secs(5);
+/// 깨움 훅이 서버의 메시지 대기를 다시 여는 첫 간격과 상한이다. 간격은 두 배씩 는다 (FR-AMW-26).
+pub(crate) const INBOX_REWAIT_FIRST: Duration = Duration::from_millis(100);
+pub(crate) const INBOX_REWAIT_MAX: Duration = Duration::from_secs(2);
 /// 채팅 MCP 가 탭 이름을 서버에 묻는 시한이다.
 pub(crate) const CHAT_TAB_WAIT: Duration = Duration::from_secs(1);
 /// ctx-hook 이 채팅 소켓에 안 읽은 수를 묻는 예산이다.

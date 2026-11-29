@@ -4,6 +4,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -914,6 +915,34 @@ fn chat_wait_quiet_when_both_end_empty() {
     );
     got.join().unwrap();
     assert_eq!(r, (0, String::new(), String::new()));
+}
+
+// 서버가 다시 뜨는 동안(연결 실패·503·404)에는 물러서며 다시 기다린다 — 새 서버가 이 탭을 깨움 대상으로
+// 다시 안다. 그동안 온 메시지를 받으면 쓴다 (AGENT_MSG_REWAKE_SRS FR-AMW-26).
+#[test]
+fn chat_wait_rewaits_while_server_restarts() {
+    let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let n = Arc::new(AtomicUsize::new(0));
+    let n2 = n.clone();
+    let srv = TestServer::new(move |_| match n2.fetch_add(1, Ordering::SeqCst) {
+        0 => (503, br#"{"error":"tool io unavailable"}"#.to_vec()),
+        1 => (404, br#"{"error":"no such tool"}"#.to_vec()),
+        _ => (200, r#"{"messages":["넷"]}"#.as_bytes().to_vec()),
+    });
+    let (rc, _, err) = run_with(
+        &inbox_env(&srv, home.path()),
+        run_otterctl_chat_wait,
+        &[],
+        WAIT_IN,
+    );
+    assert_eq!((rc, err.as_str()), (2, "넷\n"));
+    let reqs = srv.requests();
+    assert_eq!(reqs.len(), 3);
+    assert!(
+        reqs.iter().all(|r| !r.target.contains("now=1")),
+        "{:?}",
+        reqs.iter().map(|r| &r.target).collect::<Vec<_>>()
+    );
 }
 
 // ---- statusLine ----
