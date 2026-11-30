@@ -95,7 +95,13 @@ fn dial_missing_error_matches_go() {
     let home = tempfile::tempdir().unwrap();
     let ep = home.path().join("s.sock");
     let e = ipc().dial(&ep, Duration::from_secs(1)).unwrap_err();
-    assert_eq!(e.kind(), io::ErrorKind::NotFound);
+    // Windows AF_UNIX 는 없는 종단을 거절(WSAECONNREFUSED)로 답한다.
+    let want = if cfg!(windows) {
+        io::ErrorKind::ConnectionRefused
+    } else {
+        io::ErrorKind::NotFound
+    };
+    assert_eq!(e.kind(), want);
     if cfg!(unix) {
         assert_eq!(
             e.to_string(),

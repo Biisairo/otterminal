@@ -1,5 +1,8 @@
 //! Windows AF_UNIX (Windows 10 1803+). std 가 내지 않으므로 Winsock 을 직접 부른다.
 //! 동기 API 다 (FR-RSP-33). 오류 이름은 Go `net` 의 Windows 경로(acceptex·wsarecv·wsasend)를 따른다.
+//!
+//! 읽기·쓰기는 Go 처럼 overlapped 로 하고 끝나기를 기다린다. 블로킹 `recv` 가 걸린 소켓에는 다른 스레드의
+//! `shutdown` 이 함께 막힌다(CI 실측, 2026-11-30) — 그러면 연결을 끊어 막힌 읽기를 깨울 수 없다.
 
 use std::io;
 use std::mem;
@@ -8,15 +11,20 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use otter_gocompat::oserr::syscall_error;
-use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, WIN32_ERROR};
+use windows_sys::Win32::Foundation::{
+    ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, HANDLE, WAIT_OBJECT_0, WIN32_ERROR,
+};
 use windows_sys::Win32::Networking::WinSock as ws;
 use windows_sys::Win32::Storage::FileSystem::{
     DeleteFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_READONLY, GetFileAttributesW,
     INVALID_FILE_ATTRIBUTES, RemoveDirectoryW, SetFileAttributesW,
 };
+use windows_sys::Win32::System::IO::{CancelIoEx, OVERLAPPED};
+use windows_sys::Win32::System::Threading::{INFINITE, WaitForSingleObject};
 
 pub(super) const ACCEPT_CALL: &str = "acceptex";
 pub(super) const READ_CALL: &str = "wsarecv";
@@ -36,13 +44,42 @@ pub(super) enum Dir {
     Write,
 }
 
+/// 시한 없음을 뜻하는 저장값이다(`SO_RCVTIMEO` 의 0 과 같다).
+const NO_TIMEOUT: u32 = 0;
+
 #[derive(Debug)]
-pub(super) struct Socket(ws::SOCKET);
+pub(super) struct Socket {
+    s: ws::SOCKET,
+    /// 읽기·쓰기 시한(ms). overlapped 입출력에는 `SO_RCVTIMEO` 가 듣지 않아 여기서 센다.
+    read_ms: AtomicU32,
+    write_ms: AtomicU32,
+}
 
 impl Drop for Socket {
     fn drop(&mut self) {
-        // SAFETY: self.0 은 이 값만 소유한 열린 소켓이다.
-        unsafe { ws::closesocket(self.0) };
+        // SAFETY: self.s 는 이 값만 소유한 열린 소켓이다.
+        unsafe { ws::closesocket(self.s) };
+    }
+}
+
+/// overlapped 한 번의 사건 객체다. Drop 이 닫는다.
+struct Event(ws::WSAEVENT);
+
+impl Event {
+    fn new() -> io::Result<Event> {
+        // SAFETY: 인자가 없다.
+        let h = unsafe { ws::WSACreateEvent() };
+        if h == 0 {
+            return Err(last());
+        }
+        Ok(Event(h))
+    }
+}
+
+impl Drop for Event {
+    fn drop(&mut self) {
+        // SAFETY: self.s 은 WSACreateEvent 가 내준, 이 값만 쥔 사건이다.
+        unsafe { ws::WSACloseEvent(self.0) };
     }
 }
 
@@ -79,13 +116,13 @@ fn new_socket() -> io::Result<Socket> {
             0,
             ptr::null(),
             0,
-            ws::WSA_FLAG_NO_HANDLE_INHERIT,
+            ws::WSA_FLAG_OVERLAPPED | ws::WSA_FLAG_NO_HANDLE_INHERIT,
         )
     };
     if s == ws::INVALID_SOCKET {
         return Err(syscall_error("socket", last()));
     }
-    Ok(Socket(s))
+    Ok(Socket::wrap(s))
 }
 
 /// Go `(*SockaddrUnix).sockaddr` (Windows) 의 길이 규칙. 경로는 UTF-8 바이트로 넣는다.
@@ -148,14 +185,52 @@ fn sock_name(s: ws::SOCKET, f: NameFn) -> Option<String> {
 }
 
 impl Socket {
+    fn wrap(s: ws::SOCKET) -> Socket {
+        Socket {
+            s,
+            read_ms: AtomicU32::new(NO_TIMEOUT),
+            write_ms: AtomicU32::new(NO_TIMEOUT),
+        }
+    }
+
+    /// overlapped 입출력 하나를 시작하고 끝나기를 기다린다. 시한이 지나면 취소하고 시간 초과다.
+    /// `start` 는 WSARecv·WSASend 를 부르는 자리다.
+    fn overlapped(&self, ms: u32, start: impl FnOnce(*mut OVERLAPPED) -> i32) -> io::Result<usize> {
+        let ev = Event::new()?;
+        // SAFETY: 0 이 유효한 OVERLAPPED 값이다.
+        let mut ov: OVERLAPPED = unsafe { mem::zeroed() };
+        ov.hEvent = ev.0 as HANDLE;
+        if start(&mut ov) == ws::SOCKET_ERROR {
+            let e = last();
+            if e.raw_os_error() != Some(ws::WSA_IO_PENDING) {
+                return Err(e);
+            }
+        }
+        let wait = if ms == NO_TIMEOUT { INFINITE } else { ms };
+        // SAFETY: ev 는 살아 있는 사건이다.
+        let timed_out = unsafe { WaitForSingleObject(ev.0 as HANDLE, wait) } != WAIT_OBJECT_0;
+        if timed_out {
+            // SAFETY: ov 는 이 소켓에 걸린, 아직 살아 있는 요청이다.
+            unsafe { CancelIoEx(self.s as HANDLE, &ov) };
+        }
+        let (mut n, mut flags) = (0u32, 0u32);
+        // SAFETY: ov 는 위의 요청이고, 끝날 때까지 기다린다(fwait) — 그 뒤에야 ov·버퍼가 사라진다.
+        let ok = unsafe { ws::WSAGetOverlappedResult(self.s, &ov, &mut n, 1, &mut flags) } != 0;
+        match (ok, timed_out) {
+            (true, _) => Ok(n as usize),
+            (false, true) => Err(super::timeout_error()),
+            (false, false) => Err(last()),
+        }
+    }
+
     pub(super) fn listen(path: &Path) -> io::Result<Socket> {
         let s = new_socket()?;
         let (sa, len) = sockaddr(path).map_err(|e| syscall_error("bind", e))?;
         // SAFETY: sa 는 len 바이트까지 유효한 SOCKADDR_UN 이다.
-        cvt(unsafe { ws::bind(s.0, (&sa as *const ws::SOCKADDR_UN).cast(), len) })
+        cvt(unsafe { ws::bind(s.s, (&sa as *const ws::SOCKADDR_UN).cast(), len) })
             .map_err(|e| syscall_error("bind", e))?;
         // SAFETY: 인자는 정수뿐이다.
-        cvt(unsafe { ws::listen(s.0, SOMAXCONN) }).map_err(|e| syscall_error("listen", e))?;
+        cvt(unsafe { ws::listen(s.s, SOMAXCONN) }).map_err(|e| syscall_error("listen", e))?;
         Ok(s)
     }
 
@@ -165,7 +240,7 @@ impl Socket {
         let s = new_socket()?;
         let (sa, len) = sockaddr(path).map_err(|e| syscall_error("connect", e))?;
         // SAFETY: sa 는 len 바이트까지 유효한 SOCKADDR_UN 이다.
-        cvt(unsafe { ws::connect(s.0, (&sa as *const ws::SOCKADDR_UN).cast(), len) })
+        cvt(unsafe { ws::connect(s.s, (&sa as *const ws::SOCKADDR_UN).cast(), len) })
             .map_err(|e| syscall_error("connect", e))?;
         Ok(s)
     }
@@ -179,7 +254,7 @@ impl Socket {
             let mut len = mem::size_of::<ws::SOCKADDR_UN>() as i32;
             // SAFETY: sa·len 은 호출 동안 살아 있고, len 은 sa 의 크기다.
             let s =
-                unsafe { ws::accept(self.0, (&mut sa as *mut ws::SOCKADDR_UN).cast(), &mut len) };
+                unsafe { ws::accept(self.s, (&mut sa as *mut ws::SOCKADDR_UN).cast(), &mut len) };
             if s == ws::INVALID_SOCKET {
                 let e = last();
                 if e.raw_os_error() == Some(ws::WSAEINTR) {
@@ -187,28 +262,36 @@ impl Socket {
                 }
                 return Err(e);
             }
-            return Ok((Socket(s), parse_name(&sa)));
+            return Ok((Socket::wrap(s), parse_name(&sa)));
         }
     }
 
+    /// shutdown 이 취소한 읽기는 끝(0)이다 — 유닉스에서 shutdown 뒤의 read 와 같다.
     pub(super) fn read(&self, buf: &mut [u8]) -> io::Result<usize> {
-        let len = buf.len().min(i32::MAX as usize) as i32;
-        // SAFETY: buf 는 len 바이트까지 쓸 수 있다.
-        let n = unsafe { ws::recv(self.0, buf.as_mut_ptr(), len, 0) };
-        if n == ws::SOCKET_ERROR {
-            return Err(map_timeout(last()));
+        let wb = ws::WSABUF {
+            len: buf.len().min(u32::MAX as usize) as u32,
+            buf: buf.as_mut_ptr(),
+        };
+        let mut flags = 0u32;
+        let r = self.overlapped(self.read_ms.load(Ordering::SeqCst), |ov| {
+            // SAFETY: wb 는 buf 를 가리키고, overlapped 가 요청이 끝날 때까지 기다린 뒤 돌아온다.
+            unsafe { ws::WSARecv(self.s, &wb, 1, ptr::null_mut(), &mut flags, ov, None) }
+        });
+        match r {
+            Err(e) if e.raw_os_error() == Some(ws::WSA_OPERATION_ABORTED) => Ok(0),
+            r => r,
         }
-        Ok(n as usize)
     }
 
     pub(super) fn write(&self, buf: &[u8]) -> io::Result<usize> {
-        let len = buf.len().min(i32::MAX as usize) as i32;
-        // SAFETY: buf 는 len 바이트까지 읽을 수 있다.
-        let n = unsafe { ws::send(self.0, buf.as_ptr(), len, 0) };
-        if n == ws::SOCKET_ERROR {
-            return Err(map_timeout(last()));
-        }
-        Ok(n as usize)
+        let wb = ws::WSABUF {
+            len: buf.len().min(u32::MAX as usize) as u32,
+            buf: buf.as_ptr().cast_mut(),
+        };
+        self.overlapped(self.write_ms.load(Ordering::SeqCst), |ov| {
+            // SAFETY: wb 는 buf 를 가리키고(WSASend 는 쓰지 않는다), overlapped 가 끝날 때까지 기다린다.
+            unsafe { ws::WSASend(self.s, &wb, 1, ptr::null_mut(), 0, ov, None) }
+        })
     }
 
     pub(super) fn set_timeout(&self, dir: Dir, d: Option<Duration>) -> io::Result<()> {
@@ -220,22 +303,12 @@ impl Socket {
                 ));
             }
             Some(d) => d.as_millis().clamp(1, u128::from(u32::MAX - 1)) as u32,
-            None => 0,
+            None => NO_TIMEOUT,
         };
-        let opt = match dir {
-            Dir::Read => ws::SO_RCVTIMEO,
-            Dir::Write => ws::SO_SNDTIMEO,
-        };
-        // SAFETY: ms 는 호출 동안 살아 있고 크기를 정확히 넘긴다.
-        cvt(unsafe {
-            ws::setsockopt(
-                self.0,
-                ws::SOL_SOCKET,
-                opt,
-                (&ms as *const u32).cast(),
-                mem::size_of::<u32>() as i32,
-            )
-        })?;
+        match dir {
+            Dir::Read => self.read_ms.store(ms, Ordering::SeqCst),
+            Dir::Write => self.write_ms.store(ms, Ordering::SeqCst),
+        }
         Ok(())
     }
 
@@ -245,29 +318,24 @@ impl Socket {
             Shutdown::Write => ws::SD_SEND,
             Shutdown::Both => ws::SD_BOTH,
         };
+        // 다른 스레드가 기다리는 입출력을 먼저 거둔다 — 막힌 읽기가 깬다.
+        // SAFETY: 이 소켓의 모든 요청을 취소한다. 요청이 없으면 아무 일도 없다.
+        unsafe { CancelIoEx(self.s as HANDLE, ptr::null()) };
         // SAFETY: 인자는 정수뿐이다.
-        cvt(unsafe { ws::shutdown(self.0, how) })?;
+        cvt(unsafe { ws::shutdown(self.s, how) })?;
         Ok(())
     }
 
     pub(super) fn local_name(&self) -> Option<String> {
-        sock_name(self.0, ws::getsockname)
+        sock_name(self.s, ws::getsockname)
     }
 
     pub(super) fn peer_name(&self) -> Option<String> {
-        sock_name(self.0, ws::getpeername)
+        sock_name(self.s, ws::getpeername)
     }
 
     pub(super) fn raw(&self) -> std::os::windows::io::RawSocket {
-        self.0 as std::os::windows::io::RawSocket
-    }
-}
-
-fn map_timeout(e: io::Error) -> io::Error {
-    if e.raw_os_error() == Some(ws::WSAETIMEDOUT) {
-        super::timeout_error()
-    } else {
-        e
+        self.s as std::os::windows::io::RawSocket
     }
 }
 
