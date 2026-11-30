@@ -61,7 +61,7 @@ pub fn read_signature(git_dir: &str, common_dir: &str) -> Result<Signature, Erro
         }
     }
     (sig.refs_mtime_ns, sig.refs_shape) = refs_tree(common_dir);
-    sig.extras = extras_of(common_dir);
+    sig.extras = extras_of(common_dir) ^ operations_of(git_dir);
     sig.value = [
         sig.head.clone(),
         sig.index_mtime_ns.to_string(),
@@ -86,6 +86,24 @@ fn extras_of(common_dir: &str) -> i64 {
     mix(&filepath::from_slash(LOGS_REFS_STASH), 2);
     mix(&filepath::from_slash(REFS_STASH), 3);
     sum ^ dir_shape(&filepath::join(&[common_dir, WORKTREES_DIR]))
+}
+
+/// 진행 중 작업의 표식(gitDir 기준)이다. `cherry-pick --quit` 처럼 표식만 지우는 변화를 1차 게이트가 보게 한다
+/// (FR-GDT-16·17). 없는 표식은 0 이다 — 생겼다 사라지는 것도 변화다.
+fn operations_of(git_dir: &str) -> i64 {
+    let mut sum: i64 = 0;
+    for (i, p) in crate::operation::operation_marker_paths()
+        .iter()
+        .enumerate()
+    {
+        let (mt, size) = stat_mtime_size(&filepath::join(&[git_dir, p]));
+        if mt != 0 || size != 0 {
+            sum ^= mt
+                .wrapping_add(size.wrapping_mul(31))
+                .wrapping_add(100 + i as i64);
+        }
+    }
+    sum
 }
 
 /// FNV-1a 64 (Go `hash/fnv.New64a`).

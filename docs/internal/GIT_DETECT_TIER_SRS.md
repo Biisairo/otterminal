@@ -192,6 +192,11 @@ mtime(없으면 `packed-refs`) + `refs/` **디렉터리** mtime 합 + `refs/` **
 
 **FR-GDT-17** `obsMark` 는 `Status.Operation.Kind` 와 진행 위치(`At`/`Total`)를
 싣는다. `cherry-pick --quit` 뒤 진행 바가 사라진다.
+(**개정 2026-11-30**: signature 도 gitDir 의 작업 표식(`MERGE_HEAD`·`CHERRY_PICK_HEAD`·`REVERT_HEAD`·
+`BISECT_LOG`·`rebase-merge`·`rebase-apply`)을 본다 — `FR-GDT-16` 과 같이 없는 표식은 0 이다. 이전: 표식만
+지우는 `--quit` 은 HEAD·index 를 건드리지 않아 1차 게이트가 그대로였고, 2차 관측을 당길 계기는 트리 감시뿐이었다.
+macOS(FSEvents)는 `.git` 안의 변화를 `<repo>/` 로 알려 kick 이 되지만 Linux(inotify)는 `.git/` 아래 경로로
+알려 계기가 아니다 — CI Linux 의 V-GDT-9 가 실행마다 갈렸다. 단위 시험 `signature_sees_operation_markers`.)
 
 ### 3.5 묶음 E — 특수 상태 (GP-11g · GP-18 · GP-17)
 

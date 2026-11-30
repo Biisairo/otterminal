@@ -44,6 +44,14 @@ fn operation_markers() -> Vec<(&'static str, Vec<String>)> {
     ]
 }
 
+/// 모든 작업의 표식 경로다 — signature 가 생기고 사라지는 것을 본다 (FR-GDT-16·17).
+pub(crate) fn operation_marker_paths() -> Vec<String> {
+    operation_markers()
+        .into_iter()
+        .flat_map(|(_, n)| n)
+        .collect()
+}
+
 pub(crate) fn markers_of(kind: &str) -> Vec<String> {
     operation_markers()
         .into_iter()

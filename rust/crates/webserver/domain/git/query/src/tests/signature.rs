@@ -177,3 +177,42 @@ async fn preflight_detached_from_head_file() {
         .unwrap();
     assert!(pf.warnings.is_empty());
 }
+
+// FR-GDT-16·17: 진행 중 작업의 표식만 생기고 사라지는 변화(`cherry-pick --quit` 은 HEAD·index 를 건드리지 않는다)도
+// signature 가 본다. 보지 않으면 2차 관측이 당겨지지 않아 진행 바가 굳는다 — Linux(inotify)는 `.git/` 아래 사건을
+// 계기로 쓰지 않는다.
+#[tokio::test]
+async fn signature_sees_operation_markers() {
+    let dir = temp_dir();
+    write_file(&dir.path, "HEAD", "ref: refs/heads/main\n");
+    let d = dir.path.clone();
+    let s = fake_by(move |_| out(&format!("{d}\n{d}\n"), "", 0));
+    let idle = signature_of(&s, &bg(), &abs_r()).await.unwrap().value;
+    write_file(
+        &dir.path,
+        "CHERRY_PICK_HEAD",
+        &format!("{}\n", "2".repeat(40)),
+    );
+    let picking = signature_of(&s, &bg(), &abs_r()).await.unwrap().value;
+    assert_ne!(picking, idle, "CHERRY_PICK_HEAD 가 생긴 것을 보지 않았다");
+    std::fs::remove_file(otter_gocompat::filepath::join(&[
+        dir.path.as_str(),
+        "CHERRY_PICK_HEAD",
+    ]))
+    .unwrap();
+    assert_eq!(
+        signature_of(&s, &bg(), &abs_r()).await.unwrap().value,
+        idle,
+        "표식이 사라진 것을 보지 않았다"
+    );
+    std::fs::create_dir_all(otter_gocompat::filepath::join(&[
+        dir.path.as_str(),
+        "rebase-merge",
+    ]))
+    .unwrap();
+    assert_ne!(
+        signature_of(&s, &bg(), &abs_r()).await.unwrap().value,
+        idle,
+        "rebase-merge 를 보지 않았다"
+    );
+}
