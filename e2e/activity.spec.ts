@@ -87,6 +87,8 @@ test.describe('Agent activity panel', () => {
     await expect(page.locator('#agents-panel .ag-card').last()).toHaveAttribute('data-toolid', pid2!);
 
     // Re-updating pid1 (status change) must NOT move it — order stays pid1, pid2.
+    // FR-AAP-20: 전경 프로세스가 없는 working 카드는 걸러진다 — Linux 러너 셸에는 자식이 없다.
+    await keepToolBusy(page, pid1);
     expect(await setActivity(page, pid1, 'working', 'Bash', 'again')).toBe(200);
     await expect(page.locator('#agents-panel .ag-card').first()).toHaveAttribute('data-toolid', pid1!);
     await expect(page.locator('#agents-panel .ag-card').last()).toHaveAttribute('data-toolid', pid2!);

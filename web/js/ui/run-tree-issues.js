@@ -66,7 +66,12 @@ function runIssueWatchDirs(views) {
 
 /** FR-ITV-5: 바뀐 경로가 그 이슈 폴더 안인 뷰. */
 function runIssueFsHit(views, paths) {
-  const inside = (dir, p) => p === dir || p.startsWith(dir.endsWith('/') ? dir : dir + '/');
+  // 서버는 사건 경로를 OS 구분자로 싣는다 — 폴더가 어느 구분자로 적혔든 `/` 로 맞춰 본다.
+  const fwd = s => s.replace(/\\/g, '/');
+  const inside = (dir, p) => {
+    const d = fwd(dir).replace(/\/+$/, ''), q = fwd(p);
+    return q === d || q.startsWith(d + '/');
+  };
   return views.filter(v => v && v.tree && v.tree.storage === 'local' && v.tree.issueDir
     && paths.some(p => typeof p === 'string' && inside(v.tree.issueDir, p)));
 }

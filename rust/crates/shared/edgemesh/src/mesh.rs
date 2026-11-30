@@ -623,8 +623,8 @@ impl Mesh {
             l.send(
                 hello_line(&inner.hello()),
                 Some(Box::new(move || {
-                    d2.cancel();
                     i2.hello_sent(&fp2);
+                    d2.cancel();
                 })),
             );
             return wait_done(cancel, &done).await;
@@ -765,8 +765,8 @@ impl Inner {
         l.send(
             hello_line(&h),
             Some(Box::new(move || {
-                hd.cancel();
                 inner.hello_sent(&fp2);
+                hd.cancel();
             })),
         );
         self.announce_locked(&mut st, Some(&l));

@@ -335,12 +335,23 @@ test.describe('묶음 L — 탐색기의 살아있는 반영 (FR-FSL-1~14)', () 
     await goto(page);
     await openEditorWin(page, PLAIN);
     const sub = j(PLAIN, 'sub');
+    // FR-ELR-66: 목록을 읽은 뒤 감시가 걸리기 전에 생긴 변경도 따라간다 — 그 등록을 붙잡아 두고 그 사이에 쓴다.
+    const subKey = JSON.stringify(sub).slice(1, -1);
+    let release = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    await page.route('**/api/fs/watch', async (route) => {
+      if ((route.request().postData() || '').includes(subKey)) await gate;
+      await route.continue();
+    });
+    const arming = page.waitForRequest((r) => r.url().includes('/api/fs/watch') && (r.postData() || '').includes(subKey));
     await page.locator(`.ed-tree .ed-row[data-path="${cssPath(sub)}"]`).click();
     await expect(page.locator(`.ed-tree .ed-row[data-path="${cssPath(j(sub, 'inner.txt'))}"]`))
       .toBeVisible({ timeout: 10000 });
+    await arming;
 
     const made = j(sub, 'v19-deep.txt');
     fs.writeFileSync(made, 'x\n');
+    release();
     try {
       await expect(page.locator(`.ed-tree .ed-row[data-path="${cssPath(made)}"]`))
         .toBeVisible({ timeout: POLL_WAIT });

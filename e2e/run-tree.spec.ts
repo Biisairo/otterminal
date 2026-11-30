@@ -159,6 +159,17 @@ test('TC-ITC-6: 트리 보기 영역의 맞춤·줌·패닝·미니맵·게이�
   const zoom = wrap.locator('.run-tree-zoom');
   const nodes = svg.locator('.run-tree-node');
   await expect(nodes).toHaveCount(3);
+  // 사용자가 건드리기 전에는 다시 그릴 때마다 맞춤이 다시 선다 — 영역·배율·노드 자리가 가라앉은 뒤에 잰다.
+  let settled = '';
+  await expect.poll(async () => {
+    const now = JSON.stringify([await wrap.boundingBox(), await pct.textContent(), await nodes.evaluateAll((ns) => ns.map((n) => {
+      const r = n.getBoundingClientRect();
+      return [r.x, r.y, r.width, r.height];
+    }))]);
+    const same = now === settled;
+    settled = now;
+    return same;
+  }, { timeout: 15000 }).toBe(true);
 
   // FR-ITC-11: 영역 높이는 Run 화면 높이의 50% 다.
   const vb = (await view.boundingBox())!;

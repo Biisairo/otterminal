@@ -95,3 +95,12 @@ test('TC-UB14-8: 보이는 로컬 트리의 이슈 폴더만 감시하고, 그 �
   assert.deepEqual([...ctx.runIssueFsHit(views, ['/repo/trial/issues/1.2-b.md']).map((v) => v.key)], ['v1', 'v3']);
   assert.deepEqual([...ctx.runIssueFsHit(views, ['/repo/trial/issues2/x.md', '/other'])], []);
 });
+
+test('TC-UB14-8b: Windows 의 감시 사건은 \\ 로 오고, 폴더는 / 로 적혔어도 그 뷰를 고른다', () => {
+  const views = [
+    { key: 'w1', tree: { storage: 'local', issueDir: 'D:/a/_temp/issues' } },
+    { key: 'w2', tree: { storage: 'local', issueDir: 'D:\\a\\_temp\\issues\\' } },
+  ];
+  assert.deepEqual([...ctx.runIssueFsHit(views, ['D:\\a\\_temp\\issues\\1.3-c.md']).map((v) => v.key)], ['w1', 'w2']);
+  assert.deepEqual([...ctx.runIssueFsHit(views, ['D:\\a\\_temp\\issues2\\x.md'])], []);
+});

@@ -6,7 +6,7 @@ import { Page } from '@playwright/test';
 import { E2E_BIN, E2E_HOME, E2E_HOST } from '../playwright.config';
 import { stopDaemon } from './daemon-cleanup';
 import { test, expect, hermeticEnv, pingUntilUp, waitForInit, waitShellReady, waitSettled, JSON_HDR } from './fixtures';
-import { nodeScriptCmd } from './osenv';
+import { nodeScriptCmd, ptyRecordsRawOutput } from './osenv';
 
 /**
  * PERF M2 §2.5 깨움·잠듦 (FR-TRM-3·4, NFR-PRF-6·14, D-15·D-16·D-19).
@@ -33,10 +33,12 @@ const onPane = (page: Page, id: string, slot: number, fn: string) => page.evalua
   return (${fn})(p);
 })()`);
 
+// 끝 공백은 비교하지 않는다 — 데몬 에뮬레이터(alacritty)는 기본 속성의 공백을 빈 칸으로 다뤄 스냅숏에 싣지 않고,
+// xterm.js 는 쓰인 공백을 내용으로 남긴다. 보이는 화면은 같다 (Windows 프롬프트 `PS C:\\…> `).
 const dump = `p => {
   const b = p.term.buffer.active;
   const lines = [];
-  for (let i = 0; i < b.length; i++) { const l = b.getLine(i); lines.push((l.isWrapped ? '~' : '') + l.translateToString(true)) }
+  for (let i = 0; i < b.length; i++) { const l = b.getLine(i); lines.push((l.isWrapped ? '~' : '') + l.translateToString(true).replace(/ +$/, '')) }
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
   return { type: b.type, cx: b.cursorX, cy: b.cursorY, cols: p.term.cols, rows: p.term.rows, lines };
 }`;
@@ -169,8 +171,11 @@ test.describe('PERF 2.5 깨움·잠듦', () => {
     await expect.poll(() => onPane(page, s.x, 1, hasText('tui-done')), { timeout: 20000 }).toBe(true);
     const woke = await wakeAndCompare(page, s, 'tui-done');
     expect(woke.type).toBe('alternate');
-    const modes = await onPane(page, s.x, 0, 'p => ({ paste: p.term.modes.bracketedPasteMode, mouse: p.term.modes.mouseTrackingMode })');
-    expect(modes).toEqual({ paste: true, mouse: 'vt200' });
+    const modesOf = (slot: number) => onPane(page, s.x, slot, 'p => ({ paste: p.term.modes.bracketedPasteMode, mouse: p.term.modes.mouseTrackingMode })');
+    const modes = await modesOf(0);
+    expect(modes, '숨기지 않은 칸과 모드가 다르다').toEqual(await modesOf(1));
+    // ConPTY 는 conhost 가 다시 그린 화면을 주므로 앱의 마우스 모드 설정이 그대로 오지 않는다.
+    if (ptyRecordsRawOutput) expect(modes).toEqual({ paste: true, mouse: 'vt200' });
   });
 
   test('W5 (D-50): 출력이 멎어 데몬이 기록을 비운 뒤 깨워도 화면·기록이 같고, 그 위 기록도 이어서 받는다', async ({ browser, otterServer }) => {

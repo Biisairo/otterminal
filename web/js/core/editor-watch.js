@@ -60,13 +60,24 @@ class EditorWatch extends Controller {
     const dirs=this._edWatchDirs();
     const key=dirs.join('\n');
     if(!force&&key===this._edWatchKey) return;
+    const had=new Set(this._edWatchKey?this._edWatchKey.split('\n'):[]);
     this._edWatchBusy=true;
     const r=await apiPut(FS_WATCH_API,{clientId:this.app.clientId,dirs});
     this._edWatchBusy=false;
-    if(r.ok) this._edWatchKey=key;
+    if(r.ok){
+      this._edWatchKey=key;
+      // 새로 건 겹은 목록을 읽은 **뒤**에 감시가 섰다 — 그 사이의 변경은 사건이 없으므로 한 번 맞춘다.
+      if(!force&&dirs.some(d=>!had.has(d))) this._edWatchCatchUp();
+    }
     // 종단이 없는 옛 서버다. 등록을 멈추고, 반영은 맞추기(`_edTick`)에만 기댄다 — 주기 폴링은 없다(이슈 1.14).
     else if(r.status===404) this._edWatchOff=true;
     if(this._edWatchAgain){ this._edWatchAgain=false; this._edWatchSend(false) }
+  }
+
+  _edWatchCatchUp(){
+    const stores=new Set();
+    for(const tree of this.app.editor.open._edVisibleTrees()) if(tree&&tree.store) stores.add(tree.store);
+    this.app.editor.open.edStampTick([...stores]);
   }
 
   /** FR-ELR-67~70: `fs_changed` 방송. */

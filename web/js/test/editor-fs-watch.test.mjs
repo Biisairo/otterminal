@@ -56,7 +56,9 @@ function app(opts = {}) {
   const tree = { store, _edit: null };
   a.editor.open._edVisibleTrees = () => [tree];
   a.editor.open._edVisibleDocPaths = () => new Set(['/r/a.txt', '/x/y/b.md']);
-  return { ctx, a, timers, puts, refreshed, ticks, polls, tree, releaseRefresh: () => release && release(true) };
+  const catchUps = [];
+  a.editor.open.edStampTick = (stores) => { catchUps.push(stores) };
+  return { ctx, a, timers, puts, refreshed, ticks, polls, tree, catchUps, releaseRefresh: () => release && release(true) };
 }
 
 const doc = (extra = {}) => ({ buf: {}, dirty: false, stamp: 's', ...extra });
@@ -167,6 +169,33 @@ test('FR-ELR-66: 집합이 같으면 다시 보내지 않고, 바뀌면 보낸�
   timers.flush();
   await settle();
   assert.equal(puts.length, 2, '한 프레임에 한 번');
+});
+
+test('FR-ELR-66: 새 겹을 건 등록이 끝나면 보이는 트리·열린 문서를 한 번 맞춘다 — 목록과 감시 사이의 변경', async () => {
+  const { a, timers, catchUps, tree } = app();
+  await a.editor.watch._edWatchRestore();
+  assert.equal(catchUps.length, 0, '다시 붙을 때의 맞추기는 _edTick 의 몫이다');
+  a.editor.open._edVisibleDocPaths = () => new Set(['/r/a.txt', '/x/y/b.md', '/q/z.txt']);
+  a.editor.watch.edWatchSync();
+  timers.flush();
+  await settle();
+  assert.equal(catchUps.length, 1, '늘어난 집합');
+  assert.equal(catchUps[0].length, 1);
+  assert.equal(catchUps[0][0], tree.store);
+  a.editor.open._edVisibleDocPaths = () => new Set(['/r/a.txt']);
+  a.editor.watch.edWatchSync();
+  timers.flush();
+  await settle();
+  assert.equal(catchUps.length, 1, '줄기만 한 집합은 맞출 것이 없다');
+});
+
+test('FR-ELR-66: 등록이 실패하면 맞추지 않는다', async () => {
+  const { a, timers, catchUps } = app({ putReply: { ok: false, status: 500 } });
+  a.editor.watch._edWatchLive = true;
+  a.editor.watch.edWatchSync();
+  timers.flush();
+  await settle();
+  assert.equal(catchUps.length, 0);
 });
 
 test('FR-ELR-66: SSE 가 다시 열리면 같은 집합이라도 다시 보낸다', async () => {
