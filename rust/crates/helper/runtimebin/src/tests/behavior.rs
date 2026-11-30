@@ -148,7 +148,7 @@ fn helper_scenarios_match_go() {
         let what = format!("{argv0} {args:?}");
         assert_eq!(i64::from(code), row["code"].as_i64().unwrap(), "{what}");
         assert_eq!(
-            out.replace(&*cwd, "CWD"),
+            unix_after_cwd(&out.replace(&*cwd, "CWD")),
             row["stdout"].as_str().unwrap(),
             "{what} stdout"
         );
@@ -160,6 +160,23 @@ fn helper_scenarios_match_go() {
         checked += 1;
     }
     assert_eq!(checked, 53);
+}
+
+/// `CWD` 뒤에 이어지는 경로의 구분자를 `/` 로 맞춘다 — 골든은 POSIX 에서 기록했다.
+fn unix_after_cwd(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find("CWD") {
+        out.push_str(&rest[..i + 3]);
+        rest = &rest[i + 3..];
+        let end = rest
+            .find(|c: char| c.is_whitespace() || c.is_control() || c == '"')
+            .unwrap_or(rest.len());
+        out.push_str(&rest[..end].replace(std::path::MAIN_SEPARATOR, "/"));
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
 }
 
 // ── 레이아웃 명령 ─────────────────────────────────────
@@ -544,8 +561,10 @@ fn download_and_edit() {
     let env = Env::with_vars([("X", "y")]);
     let got = run_with(&env, run_download, &[], b"");
     assert_eq!(got.1, "\x1b]777;Download;\x07");
-    let got = run_with(&env, run_download, &["/abs/./x"], b"");
-    assert_eq!(got.1, "\x1b]777;Download;/abs/x\x07");
+    let messy = otter_shared_testpath::abs(&["abs", ".", "x"]);
+    let got = run_with(&env, run_download, &[messy.to_str().unwrap()], b"");
+    let clean = otter_shared_testpath::abs(&["abs", "x"]);
+    assert_eq!(got.1, format!("\x1b]777;Download;{}\x07", clean.display()));
 
     let dir = tmp();
     let file = dir.path().join("a.txt");

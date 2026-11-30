@@ -547,6 +547,10 @@ fn httpexit_cmds(file: String) -> Vec<GoldenCmd> {
     ]
 }
 
+/// Windows 의 거절 문구(WSAECONNREFUSED)다. 골든은 POSIX 의 `connection refused` 로 기록했다.
+const WINDOWS_REFUSED: &str =
+    "No connection could be made because the target machine actively refused it.";
+
 #[test]
 fn httpexit_golden() {
     let tmp = tempfile::tempdir().unwrap();
@@ -606,7 +610,9 @@ fn httpexit_golden() {
             got,
             "refused {name}\n  code={code}\n  stdout={}\n  stderr={}\n",
             q(&out.replace(&p, "PORT")),
-            q(&err.replace(&p, "PORT"))
+            q(&err
+                .replace(&p, "PORT")
+                .replace(WINDOWS_REFUSED, "connection refused"))
         );
     }
     let want: String = blocks(&read_testdata("httpexit.golden"))

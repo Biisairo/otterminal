@@ -212,7 +212,7 @@ fn issue_dir_from_run() {
         200,
         &format!(
             r#"{{"runId":"r1","tree":"perf:1","storage":"local","issueDir":"{}"}}"#,
-            t.dir
+            otter_shared_testpath::json_inner(&t.dir)
         ),
     );
     let mut env = srv.env(home.path());
