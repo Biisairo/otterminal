@@ -20,6 +20,8 @@ use crate::*;
 
 const FREE_PORT_MIN: u16 = 60147;
 const FREE_PORT_MAX: u16 = 64999;
+/// 포트를 바꾼 뒤 옛 리스너가 닫히기를 기다리는 상한이다.
+const OLD_PORT_CLOSE_WAIT: Duration = Duration::from_secs(3);
 
 fn identity() -> Identity {
     let d = TempDir::new().unwrap();
@@ -247,7 +249,11 @@ async fn listener_reapplies_on_port_change() {
     f.ln.apply(&enabled_at(free_port()));
     let st = f.ln.status();
     assert!(st.listening && st.addr != old, "{st:?}");
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    // 옛 리스너는 비동기로 내려간다 — 바쁜 러너에서는 50ms 로 모자랐다(CI 실측). 닫힐 때까지 본다.
+    let deadline = tokio::time::Instant::now() + OLD_PORT_CLOSE_WAIT;
+    while dialable(&old).await && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     assert!(!dialable(&old).await, "옛 포트가 열려 있다");
     assert_eq!(
         get(

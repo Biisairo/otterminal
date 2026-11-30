@@ -14,8 +14,10 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use super::fsenv::{FakeWork, req, set_home};
-use crate::fs_search::{find_files, grep_with_go};
+use crate::fs_search::{find_files, grep_with_go, look_ripgrep};
 use crate::{Config, Deps, Server};
+
+const GREP_PATH: &str = "/api/fs/grep";
 
 #[derive(Deserialize)]
 struct Case {
@@ -217,6 +219,11 @@ async fn search_ignore_watch_zip_match_go_golden() {
 
     let g: Golden = serde_json::from_str(include_str!("go_golden_5572.json")).unwrap();
     for c in g.http {
+        // 골든의 grep 은 ripgrep 이 있는 호스트에서 떴다. 없으면 Go 구현으로 물러서고(FR-EGS-3)
+        // 엔진 이름·열 번호(바이트 대 글자)가 다르다 — 그 경로는 아래 `fn` 대조가 덮는다.
+        if c.target.starts_with(GREP_PATH) && look_ripgrep().is_none() {
+            continue;
+        }
         let target = c.target.replace("{ROOT}", &root);
         let body = String::from_utf8(hex::decode(&c.body).unwrap())
             .unwrap()

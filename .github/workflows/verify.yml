@@ -91,6 +91,10 @@ jobs:
       - name: 이음매
         run: scripts/check-seams.sh
 
+      # CLI 판 의존에 GUI crate(eframe·egui·winit·rfd)가 없는가 (GUI_APP_SRS FR-GUI-8).
+      - name: CLI 판 GUI 의존
+        run: scripts/check-gui-deps.sh
+
       # 타이머·이벤트 채널이 Scheduler·EventBus 밖에 없는가 (FR-GTE-3).
       - name: 시간과 전파
         run: scripts/check-timers.sh
