@@ -30,4 +30,5 @@ nix = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+otter-shared-testpath = { path = "../../shared/testpath" }
 tempfile = { workspace = true }

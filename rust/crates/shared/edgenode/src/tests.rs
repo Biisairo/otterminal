@@ -1008,7 +1008,7 @@ fn relay_node(name: &str) -> RelayNode {
     use otter_shared_edgerelay as relay;
     let home = tempfile::Builder::new()
         .prefix("en")
-        .tempdir_in("/tmp")
+        .tempdir_in(otter_shared_testpath::short_tmp())
         .unwrap();
     let cfg = Config {
         enabled: true,

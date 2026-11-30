@@ -97,7 +97,7 @@ async fn round_trip<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
 fn short_dir() -> tempfile::TempDir {
     tempfile::Builder::new()
         .prefix("otterg")
-        .tempdir_in("/tmp")
+        .tempdir_in(otter_shared_testpath::short_tmp())
         .unwrap()
 }
 

@@ -30,4 +30,5 @@ tokio-util = { workspace = true }
 [dev-dependencies]
 otter-shared-edgerelay = { path = "../edgerelay" }
 rand = { workspace = true }
+otter-shared-testpath = { path = "../testpath" }
 tempfile = { workspace = true }

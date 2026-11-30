@@ -180,7 +180,7 @@ async fn rust_and_go_nodes_pair_and_link() {
     };
     let root = tempfile::Builder::new()
         .prefix("ottern")
-        .tempdir_in("/tmp")
+        .tempdir_in(otter_shared_testpath::short_tmp())
         .unwrap();
     let (go_home, rust_home) = (root.path().join("g"), root.path().join("r"));
     std::fs::create_dir_all(&go_home).unwrap();

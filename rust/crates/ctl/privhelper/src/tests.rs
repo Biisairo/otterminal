@@ -168,7 +168,7 @@ fn recovery_save_failure_not_counted() {
 fn short_dir() -> tempfile::TempDir {
     tempfile::Builder::new()
         .prefix("ph")
-        .tempdir_in("/tmp")
+        .tempdir_in(otter_shared_testpath::short_tmp())
         .unwrap()
 }
 

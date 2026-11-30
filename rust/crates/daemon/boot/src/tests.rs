@@ -58,7 +58,7 @@ fn referenced_tools_reads_workspace() {
 async fn start_edge_identity_and_node_socket() {
     let home = tempfile::Builder::new()
         .prefix("be")
-        .tempdir_in("/tmp")
+        .tempdir_in(otter_shared_testpath::short_tmp())
         .unwrap();
     let home = home.path().to_path_buf();
     let raw = json::marshal(&Config {

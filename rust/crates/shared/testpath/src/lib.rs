@@ -36,6 +36,17 @@ pub fn abs(seg: &[&str]) -> PathBuf {
     p
 }
 
+/// 유닉스 소켓 경로 상한(104바이트) 안에 드는 짧은 임시 폴더의 부모다. macOS 의
+/// `temp_dir()` 은 길어서 유닉스는 `/tmp` 을, Windows 는 `temp_dir()` 을 쓴다.
+pub fn short_tmp() -> PathBuf {
+    const UNIX_SHORT_TMP: &str = "/tmp";
+    if cfg!(windows) {
+        std::env::temp_dir()
+    } else {
+        PathBuf::from(UNIX_SHORT_TMP)
+    }
+}
+
 /// 볼륨 루트 자신이다.
 pub fn root() -> PathBuf {
     volume_root().to_path_buf()

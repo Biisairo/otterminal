@@ -1045,7 +1045,9 @@ fn notify_posts_and_sanitizes() {
 
 #[test]
 fn notify_goes_to_report_socket_first() {
-    let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
     let sock = otter_shared_agentrec::socket_path(home.path());
     std::fs::create_dir_all(sock.parent().unwrap()).unwrap();
     let ln = otter_shared_platform::current().ipc.listen(&sock).unwrap();

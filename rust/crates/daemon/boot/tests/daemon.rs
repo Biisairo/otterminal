@@ -127,7 +127,7 @@ impl Drop for Daemon {
 fn temp_home() -> tempfile::TempDir {
     let home = tempfile::Builder::new()
         .prefix("otterb")
-        .tempdir_in("/tmp")
+        .tempdir_in(otter_shared_testpath::short_tmp())
         .unwrap();
     let prod = std::env::var("HOME").map(|h| PathBuf::from(h).join(".otterminal"));
     if let Ok(prod) = prod {

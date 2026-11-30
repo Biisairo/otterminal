@@ -56,7 +56,9 @@ impl Fixture {
 
 /// 소켓 경로 상한(104바이트) 안의 짧은 홈이다.
 fn short_dir() -> TempDir {
-    tempfile::Builder::new().tempdir_in("/tmp").unwrap()
+    tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap()
 }
 
 fn write_exe(path: &Path) {

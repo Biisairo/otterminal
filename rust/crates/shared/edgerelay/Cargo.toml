@@ -18,6 +18,7 @@ tokio = { workspace = true }
 
 [dev-dependencies]
 rand = { workspace = true }
+otter-shared-testpath = { path = "../testpath" }
 tempfile = { workspace = true }
 otter-shared-httpresp = { path = "../httpresp" }
 http = { workspace = true }

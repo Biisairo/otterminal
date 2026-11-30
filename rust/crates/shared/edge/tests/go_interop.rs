@@ -132,7 +132,7 @@ async fn rust_and_go_nodes_connect_over_tls() {
     // 소켓 경로 길이 상한 때문에 짧은 뿌리를 쓴다.
     let root = tempfile::Builder::new()
         .prefix("ottere")
-        .tempdir_in("/tmp")
+        .tempdir_in(otter_shared_testpath::short_tmp())
         .unwrap();
     let go_home = root.path().join("g");
     let rust_home = root.path().join("r");

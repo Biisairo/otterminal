@@ -114,7 +114,8 @@ fn paths_map_back_under_given_root() {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn symlinked_root_reports_under_given_root() {
-    let dir = tempfile::tempdir_in("/tmp").unwrap_or_else(|e| panic!("{e}"));
+    let dir =
+        tempfile::tempdir_in(otter_shared_testpath::short_tmp()).unwrap_or_else(|e| panic!("{e}"));
     let root = dir.path().to_string_lossy().into_owned();
     let (sink, got) = collector();
     let _w = watch_tree(&root, sink).unwrap_or_else(|e| panic!("{e}"));

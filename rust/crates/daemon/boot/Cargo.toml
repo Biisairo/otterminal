@@ -46,4 +46,5 @@ nix = { workspace = true }
 [dev-dependencies]
 otter-shared-handover = { path = "../../shared/handover" }
 otter-webserver-toolclient = { path = "../../webserver/toolclient" }
+otter-shared-testpath = { path = "../../shared/testpath" }
 tempfile = { workspace = true }

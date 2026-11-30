@@ -701,7 +701,9 @@ fn ctx_hook_old_server_without_judge_cap() {
 
 #[test]
 fn ctx_hook_carries_chat_unread() {
-    let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
     let sock = otter_shared_chatwire::socket_path(home.path());
     std::fs::create_dir_all(sock.parent().unwrap()).unwrap();
     let ln = otter_shared_platform::current().ipc.listen(&sock).unwrap();
@@ -766,7 +768,9 @@ const WAIT_IN: &[u8] = br#"{"hook_event_name":"Stop","session_id":"s9"}"#;
 // 깨울 글이 있으면 개수만 stderr 에 쓰고 2 로 끝난다. 데몬의 답을 시한 없이 기다린다.
 #[test]
 fn chat_wait_wakes_with_counts() {
-    let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
     let got = fake_chat_sock(
         home.path(),
         Duration::from_millis(1500),
@@ -790,7 +794,9 @@ fn chat_wait_wakes_with_counts() {
 #[test]
 fn chat_wait_quiet_cases() {
     for answer in ["{\"t\":\"wait\"}\n", ""] {
-        let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+        let home = tempfile::Builder::new()
+            .tempdir_in(otter_shared_testpath::short_tmp())
+            .unwrap();
         let got = fake_chat_sock(home.path(), Duration::ZERO, answer);
         let r = run_with(
             &chat_wait_env(home.path()),
@@ -801,7 +807,9 @@ fn chat_wait_quiet_cases() {
         got.join().unwrap();
         assert_eq!(r, (0, String::new(), String::new()), "{answer:?}");
     }
-    let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
     let r = run_with(
         &chat_wait_env(home.path()),
         run_otterctl_chat_wait,
@@ -840,7 +848,9 @@ fn inbox_env(srv: &TestServer, home: &Path) -> Env {
 // 채팅 연결이 없어도 메시지를 기다린다. 받은 메시지는 온 순서대로 빈 줄을 사이에 두고 통째로 쓴다.
 #[test]
 fn chat_wait_relays_messages() {
-    let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
     let srv = inbox_server(
         Duration::from_millis(300),
         r#"{"messages":["[OTTERMINAL-AGENT-MSG from=a to=b ts=1]\n하나\n[/OTTERMINAL-AGENT-MSG]","둘"]}"#,
@@ -876,7 +886,9 @@ fn chat_wait_relays_messages() {
 // 채팅 깨움이 먼저 오면 그 순간 건넬 메시지도 모아 함께 쓴다. 채팅 줄이 먼저다.
 #[test]
 fn chat_wait_chat_first_collects_messages() {
-    let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
     let got = fake_chat_sock(
         home.path(),
         Duration::ZERO,
@@ -904,7 +916,9 @@ fn chat_wait_chat_first_collects_messages() {
 // 양쪽 모두 건넬 것 없이 끝나면(새 훅에 밀림·서버 없음) 조용히 0 이다.
 #[test]
 fn chat_wait_quiet_when_both_end_empty() {
-    let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
     let got = fake_chat_sock(home.path(), Duration::ZERO, "{\"t\":\"wait\"}\n");
     let srv = inbox_server(Duration::ZERO, r#"{"messages":[]}"#, r#"{"messages":[]}"#);
     let r = run_with(
@@ -921,7 +935,9 @@ fn chat_wait_quiet_when_both_end_empty() {
 // 다시 안다. 그동안 온 메시지를 받으면 쓴다 (AGENT_MSG_REWAKE_SRS FR-AMW-26).
 #[test]
 fn chat_wait_rewaits_while_server_restarts() {
-    let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
     let n = Arc::new(AtomicUsize::new(0));
     let n2 = n.clone();
     let srv = TestServer::new(move |_| match n2.fetch_add(1, Ordering::SeqCst) {
@@ -1314,7 +1330,9 @@ struct FakeReportSock {
 }
 
 fn start_report_sock(reply: Option<&'static str>) -> FakeReportSock {
-    let home = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
     let sock = agentrec::socket_path(home.path());
     std::fs::create_dir_all(sock.parent().unwrap()).unwrap();
     let ln = otter_shared_platform::current().ipc.listen(&sock).unwrap();

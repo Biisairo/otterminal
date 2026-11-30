@@ -19,7 +19,7 @@ const PORT_MAX: u16 = 64999;
 fn short_dir() -> TempDir {
     tempfile::Builder::new()
         .prefix("otterr")
-        .tempdir_in("/tmp")
+        .tempdir_in(otter_shared_testpath::short_tmp())
         .unwrap()
 }
 

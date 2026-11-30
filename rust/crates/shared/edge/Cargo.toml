@@ -36,4 +36,5 @@ tokio-rustls = { workspace = true }
 x509-parser = { workspace = true }
 
 [dev-dependencies]
+otter-shared-testpath = { path = "../testpath" }
 tempfile = { workspace = true }
