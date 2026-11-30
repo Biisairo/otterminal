@@ -99,13 +99,7 @@ pub(crate) fn fixture(root: &str) {
         let p = format!("{root}/{n}");
         std::fs::create_dir_all(Path::new(&p).parent().unwrap()).unwrap();
         std::fs::write(&p, b).unwrap();
-        // Windows 는 시각을 바꾸려면 쓰기 권한으로 열어야 한다.
-        std::fs::OpenOptions::new()
-            .write(true)
-            .open(&p)
-            .unwrap()
-            .set_modified(fixed)
-            .unwrap();
+        otter_shared_testpath::set_mtime(&p, fixed).unwrap();
     }
     std::fs::create_dir_all(format!("{root}/box/empty")).unwrap();
     #[cfg(unix)]
@@ -225,6 +219,8 @@ async fn search_ignore_watch_zip_match_go_golden() {
     srv.fs.watch.as_ref().unwrap().attach("c1");
 
     let g: Golden = serde_json::from_str(include_str!("go_golden_5572.json")).unwrap();
+    // JSON 본문 안의 Windows 경로는 `\` 가 이스케이프돼 있다.
+    let root_json = otter_shared_testpath::json_inner(&root);
     for c in g.http {
         // 골든의 grep 은 ripgrep 이 있는 호스트에서 떴다. 없으면 Go 구현으로 물러서고(FR-EGS-3)
         // 엔진 이름·열 번호(바이트 대 글자)가 다르다 — 그 경로는 아래 `fn` 대조가 덮는다.
@@ -244,7 +240,9 @@ async fn search_ignore_watch_zip_match_go_golden() {
                 format!(
                     "{}={}",
                     canon(k.as_str()),
-                    String::from_utf8_lossy(v.as_bytes()).replace(&root, "{ROOT}")
+                    String::from_utf8_lossy(v.as_bytes())
+                        .replace(&root_json, "{ROOT}")
+                        .replace(&root, "{ROOT}")
                 )
             })
             .collect();
@@ -255,6 +253,7 @@ async fn search_ignore_watch_zip_match_go_golden() {
         } else {
             (
                 String::from_utf8_lossy(&res.body)
+                    .replace(&root_json, "{ROOT}")
                     .replace(&root, "{ROOT}")
                     .into_bytes(),
                 want,

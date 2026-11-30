@@ -551,6 +551,23 @@ fn httpexit_cmds(file: String) -> Vec<GoldenCmd> {
 const WINDOWS_REFUSED: &str =
     "No connection could be made because the target machine actively refused it.";
 
+/// Windows 는 닫힌 포트의 거절까지 약 2초를 다시 시도한다. 시한이 그만큼인 명령(훅 예산)은
+/// 거절 대신 시한 초과로 끝난다. 둘 다 "서버에 닿지 못했다" 이다.
+const CLIENT_TIMEOUT_TAIL: &str =
+    "context deadline exceeded (Client.Timeout exceeded while awaiting headers)";
+const REFUSED_TAIL: &str = "dial tcp 127.0.0.1:PORT: connect: connection refused";
+
+fn refused_err(err: &str, port: &str) -> String {
+    let err = err
+        .replace(port, "PORT")
+        .replace(WINDOWS_REFUSED, "connection refused");
+    if cfg!(windows) {
+        err.replace(CLIENT_TIMEOUT_TAIL, REFUSED_TAIL)
+    } else {
+        err
+    }
+}
+
 #[test]
 fn httpexit_golden() {
     let tmp = tempfile::tempdir().unwrap();
@@ -610,9 +627,7 @@ fn httpexit_golden() {
             got,
             "refused {name}\n  code={code}\n  stdout={}\n  stderr={}\n",
             q(&out.replace(&p, "PORT")),
-            q(&err
-                .replace(&p, "PORT")
-                .replace(WINDOWS_REFUSED, "connection refused"))
+            q(&refused_err(&err, &p))
         );
     }
     let want: String = blocks(&read_testdata("httpexit.golden"))

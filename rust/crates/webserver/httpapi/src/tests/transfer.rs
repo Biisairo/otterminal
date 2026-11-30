@@ -159,7 +159,10 @@ async fn upload_ok_and_unique_path_kept() {
         )
     );
     assert_eq!(std::fs::read(&path).unwrap(), b"y");
-    assert_eq!(unique_path(&root, "dup.txt"), format!("{root}/dup (2).txt"));
+    assert_eq!(
+        unique_path(&root, "dup.txt"),
+        otter_gocompat::filepath::join(&[root.as_str(), "dup (2).txt"])
+    );
     assert_eq!(unique_path(&root, "new"), format!("{root}/new"));
 }
 

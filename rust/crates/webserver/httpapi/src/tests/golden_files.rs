@@ -38,14 +38,7 @@ fn canon(k: &str) -> String {
 }
 
 fn set_mtime(p: &str, t: SystemTime) {
-    // Windows 는 시각을 바꾸려면 쓰기 권한으로 열어야 한다. 유닉스의 디렉터리는 쓰기로 열 수 없다.
-    std::fs::OpenOptions::new()
-        .write(true)
-        .open(p)
-        .or_else(|_| std::fs::File::open(p))
-        .unwrap()
-        .set_modified(t)
-        .unwrap();
+    otter_shared_testpath::set_mtime(p, t).unwrap();
 }
 
 #[tokio::test]

@@ -432,9 +432,8 @@ async fn fs_without_workspace_fails_cleanly() {
         crate::Deps::default(),
         |s| super::fsenv::set_home(s, &home),
     );
-    let tmp = otter_shared_testpath::abs(&["tmp"])
-        .to_string_lossy()
-        .into_owned();
+    // 홈 밖에 실재하는 폴더다.
+    let (_t, tmp) = temp_dir();
     for (m, p, body) in [
         ("GET", "/api/editors".to_owned(), String::new()),
         (

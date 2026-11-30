@@ -9,6 +9,7 @@
 
 mod caps;
 pub mod errtext;
+mod fstime;
 mod net;
 mod shell;
 mod toolhome;
@@ -17,6 +18,7 @@ pub use caps::{
     colon_names, daemon_handover, foreground_groups, graceful_terminate, home_env, perm_checked,
     posix_shell, symlinks,
 };
+pub use fstime::set_mtime;
 pub use net::closed_port;
 pub use shell::{pinned_shell, shells};
 pub use toolhome::ToolHome;

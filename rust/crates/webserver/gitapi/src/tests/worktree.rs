@@ -213,13 +213,19 @@ async fn owner_classifies_by_path() {
     let run = w.run_root.clone();
     let other = w.home.join("other").to_string_lossy().into_owned();
     // root 자신을 먼저 만든다 — 그 안의 worktree 는 뒤에 만들어야 git 이 받는다.
+    let under = |base: &str, rel: &[&str]| {
+        rel.iter()
+            .fold(Path::new(base).to_path_buf(), |p, s| p.join(s))
+            .to_string_lossy()
+            .into_owned()
+    };
     let cases = [
         (user.clone(), "outside"),
         (run.clone(), "outside"),
-        (format!("{user}/app-abc12345/feature"), "user"),
-        (format!("{run}/run1/mem1"), "run"),
+        (under(&user, &["app-abc12345", "feature"]), "user"),
+        (under(&run, &["run1", "mem1"]), "run"),
         (other, "outside"),
-        (format!("{user}-decoy/x"), "outside"),
+        (under(&format!("{user}-decoy"), &["x"]), "outside"),
     ];
     for (i, (p, _)) in cases.iter().enumerate() {
         wt_git(

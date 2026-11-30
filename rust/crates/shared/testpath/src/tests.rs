@@ -104,6 +104,24 @@ fn closed_port_refuses_and_stays_taken() {
 }
 
 #[test]
+fn set_mtime_works_on_files_and_dirs() {
+    let h = ToolHome::new();
+    let dir = h.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    let file = dir.join("f");
+    std::fs::write(&file, "x").unwrap();
+    let t = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    for p in [&file, &dir] {
+        set_mtime(p, t).unwrap();
+        assert_eq!(
+            std::fs::metadata(p).unwrap().modified().unwrap(),
+            t,
+            "{p:?}"
+        );
+    }
+}
+
+#[test]
 fn tool_home_is_removed_on_drop() {
     let h = ToolHome::new();
     let p = h.path().to_path_buf();

@@ -572,7 +572,8 @@ async fn kick_observes_after_debounce() {
     clk.advance(Duration::from_millis(1)).await;
     assert_eq!(sig.calls(), 1);
     assert!(sig.s().invalidated > 0, "관측 전에 Invalidate 하지 않았다");
-    assert_eq!(repos(&br), vec![rp()]);
+    // 방송은 JSON 이다 — Windows 경로의 `\` 는 이스케이프돼 있다.
+    assert_eq!(repos(&br), vec![otter_shared_testpath::json_inner(&rp())]);
 }
 
 #[tokio::test]
