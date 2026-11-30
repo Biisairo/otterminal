@@ -193,6 +193,11 @@ impl TestNode {
         self.rooms(pid).iter().any(|r| r.id == room)
     }
 
+    /// 보이는 것만이 아니라 들어가 있다 — 1:1 방은 자동 참가보다 먼저 보인다.
+    pub fn room_joined(&self, pid: &str, room: &str) -> bool {
+        self.rooms(pid).iter().any(|r| r.id == room && r.joined)
+    }
+
     pub fn node_online(&self, fp: &str) -> bool {
         self.online().nodes.iter().any(|n| n.fp == fp && n.online)
     }
@@ -1292,7 +1297,7 @@ fn left_direct_forgotten_when_gone() {
         let in_room = vec![part(owner.clone(), "f/o", std::slice::from_ref(&rid))];
         f.state(in_room.clone(), vec![rec.clone()], Some(&[a.fp()]))
             .await;
-        eventually("자동으로 들어간다", || a.room_visible(&pa.id, &rid)).await;
+        eventually("자동으로 들어간다", || a.room_joined(&pa.id, &rid)).await;
         a.leave(&pa.id, &rid).unwrap();
         f.state(in_room, vec![rec], None).await;
         never("방이 남은 동안 다시 들어간다", || {
