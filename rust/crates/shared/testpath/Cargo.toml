@@ -12,3 +12,4 @@ workspace = true
 [dependencies]
 otter-gocompat = { path = "../../gocompat" }
 otter-shared-otterenv = { path = "../otterenv" }
+socket2 = { workspace = true }

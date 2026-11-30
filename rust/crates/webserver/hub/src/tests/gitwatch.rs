@@ -532,12 +532,29 @@ impl KickClock {
 }
 
 fn kick_fx() -> (Arc<GitWatcher>, FakeSigner, Arc<FakeBroker>, KickClock) {
-    let sig = FakeSigner::with(&[("/r", "a")]);
+    let sig = FakeSigner::with(&[(rp().as_str(), "a")]);
     let br = FakeBroker::new();
     let clk = KickClock::default();
     let (w, _) = watcher_cap(&sig, &br, GIT_WATCH_CAP, Some(clk.after()));
-    note(&w, &sig, "/r");
+    note(&w, &sig, &rp());
     (w, sig, br, clk)
+}
+
+/// 시험 저장소의 OS 꼴 절대경로다 (`/r`, Windows `C:\r`).
+fn rp() -> String {
+    abs_of(&["r"])
+}
+
+/// 저장소 안의 경로다. 슬래시로 적은 `rel` 을 OS 구분자로 잇는다. 끝의 `/` 는 구분자로 남는다.
+fn rin(rel: &str) -> String {
+    let sep = std::path::MAIN_SEPARATOR_STR;
+    format!("{}{sep}{}", rp(), rel.replace('/', sep))
+}
+
+fn abs_of(seg: &[&str]) -> String {
+    otter_shared_testpath::abs(seg)
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn paths(p: &[&str]) -> Vec<String> {
@@ -547,23 +564,23 @@ fn paths(p: &[&str]) -> Vec<String> {
 #[tokio::test]
 async fn kick_observes_after_debounce() {
     let (w, sig, br, clk) = kick_fx();
-    sig.set_files("/r", &["new.txt"]);
-    w.kick(&paths(&["/r/new.txt"]));
+    sig.set_files(&rp(), &["new.txt"]);
+    w.kick(&paths(&[rin("new.txt").as_str()]));
     clk.advance(GIT_KICK_DEBOUNCE - Duration::from_millis(1))
         .await;
     assert_eq!(sig.calls(), 0);
     clk.advance(Duration::from_millis(1)).await;
     assert_eq!(sig.calls(), 1);
     assert!(sig.s().invalidated > 0, "관측 전에 Invalidate 하지 않았다");
-    assert_eq!(repos(&br), vec!["/r"]);
+    assert_eq!(repos(&br), vec![rp()]);
 }
 
 #[tokio::test]
 async fn kick_debounce_restarts() {
     let (w, sig, _, clk) = kick_fx();
-    w.kick(&paths(&["/r/a"]));
+    w.kick(&paths(&[rin("a").as_str()]));
     clk.advance(Duration::from_millis(600)).await;
-    w.kick(&paths(&["/r/b"]));
+    w.kick(&paths(&[rin("b").as_str()]));
     clk.advance(Duration::from_millis(600)).await;
     assert_eq!(sig.calls(), 0);
     clk.advance(Duration::from_millis(400)).await;
@@ -573,12 +590,12 @@ async fn kick_debounce_restarts() {
 #[tokio::test]
 async fn kick_cooldown_coalesces() {
     let (w, sig, _, clk) = kick_fx();
-    w.kick(&paths(&["/r/a"]));
+    w.kick(&paths(&[rin("a").as_str()]));
     clk.advance(GIT_KICK_DEBOUNCE).await;
     assert_eq!(sig.calls(), 1);
     for _ in 0..3 {
         clk.advance(Duration::from_millis(300)).await;
-        w.kick(&paths(&["/r/a"]));
+        w.kick(&paths(&[rin("a").as_str()]));
     }
     clk.advance(GIT_KICK_COOLDOWN - Duration::from_secs(2))
         .await;
@@ -593,7 +610,12 @@ async fn kick_cooldown_coalesces() {
 #[tokio::test]
 async fn kick_ignores_dot_git_outside_and_unwatched() {
     let (w, sig, _, clk) = kick_fx();
-    w.kick(&paths(&["/r/.git", "/r/.git/index", "/rx/a", "/other/a"]));
+    w.kick(&paths(&[
+        rin(".git").as_str(),
+        rin(".git/index").as_str(),
+        abs_of(&["rx", "a"]).as_str(),
+        abs_of(&["other", "a"]).as_str(),
+    ]));
     clk.advance(GIT_KICK_DEBOUNCE * 2).await;
     assert_eq!(sig.calls(), 0);
     assert_eq!(w.kick_pending(), 0);
@@ -750,15 +772,21 @@ async fn quiet_watch_runs_no_status() {
 
 #[tokio::test(start_paused = true)]
 async fn worktree_event_kicks_status() {
-    let sig = FakeSigner::with(&[("/r", "a")]);
+    let sig = FakeSigner::with(&[(&rp(), "a")]);
     let tree = FakeTree::default();
     let (w, stop) = started(&sig, Some(&tree));
-    w.hold_topic("/r", &sig.obs("/r").unwrap_or_default());
+    w.hold_topic(&rp(), &sig.obs(&rp()).unwrap_or_default());
     idle(Duration::from_secs(5)).await;
-    tree.emit("/r", TreeEvent::Paths(&paths(&["/r/.git/index"])));
+    tree.emit(
+        &rp(),
+        TreeEvent::Paths(&paths(&[rin(".git/index").as_str()])),
+    );
     idle(GIT_KICK_DEBOUNCE * 2).await;
     assert_eq!(sig.calls(), 0, ".git 아래 사건은 계기가 아니다");
-    tree.emit("/r", TreeEvent::Paths(&paths(&["/r/src/a.txt"])));
+    tree.emit(
+        &rp(),
+        TreeEvent::Paths(&paths(&[rin("src/a.txt").as_str()])),
+    );
     idle(GIT_KICK_DEBOUNCE + Duration::from_millis(100)).await;
     assert_eq!(sig.calls(), 1, "작업 트리 사건이 status 를 당기지 않았다");
     idle(Duration::from_secs(60)).await;
@@ -867,7 +895,7 @@ async fn idle_watch_runs_no_rev_parse() {
     let (store, revparse, _dir) = real_store();
     let tree = FakeTree::default();
     let (w, stop) = started_store(&store, &tree);
-    w.hold_topic("/r", &Observation::default());
+    w.hold_topic(&rp(), &Observation::default());
     idle(Duration::from_secs(5)).await;
     let first = revparse.load(Ordering::SeqCst);
     assert_eq!(first, 1, "첫 회차가 gitdir 을 한 번 해석하지 않았다");
@@ -887,13 +915,17 @@ async fn dot_git_event_reresolves_dirs() {
     let (store, revparse, _dir) = real_store();
     let tree = FakeTree::default();
     let (w, stop) = started_store(&store, &tree);
-    w.hold_topic("/r", &Observation::default());
+    w.hold_topic(&rp(), &Observation::default());
     idle(Duration::from_secs(5)).await;
     let base = revparse.load(Ordering::SeqCst);
 
     tree.emit(
-        "/r",
-        TreeEvent::Paths(&paths(&["/r/.git/index", "/r/.git/", "/r/src/a.txt"])),
+        &rp(),
+        TreeEvent::Paths(&paths(&[
+            rin(".git/index").as_str(),
+            rin(".git/").as_str(),
+            rin("src/a.txt").as_str(),
+        ])),
     );
     idle(GIT_KICK_DEBOUNCE + GIT_WATCH_INTERVAL * 3).await;
     assert_eq!(
@@ -902,7 +934,7 @@ async fn dot_git_event_reresolves_dirs() {
         "작업 트리·.git 안 사건이 gitdir 을 지웠다"
     );
 
-    tree.emit("/r", TreeEvent::Paths(&paths(&["/r/.git"])));
+    tree.emit(&rp(), TreeEvent::Paths(&paths(&[rin(".git").as_str()])));
     idle(GIT_WATCH_INTERVAL * 2).await;
     assert_eq!(
         revparse.load(Ordering::SeqCst),
@@ -910,7 +942,7 @@ async fn dot_git_event_reresolves_dirs() {
         ".git 변화에 다시 해석하지 않았다"
     );
 
-    tree.emit("/r", TreeEvent::Paths(&paths(&["/r/"])));
+    tree.emit(&rp(), TreeEvent::Paths(&paths(&[rin("").as_str()])));
     idle(GIT_WATCH_INTERVAL * 2).await;
     assert_eq!(
         revparse.load(Ordering::SeqCst),
@@ -918,7 +950,7 @@ async fn dot_git_event_reresolves_dirs() {
         "루트 디렉터리 사건에 다시 해석하지 않았다"
     );
 
-    tree.emit("/r", TreeEvent::Lost);
+    tree.emit(&rp(), TreeEvent::Lost);
     idle(GIT_WATCH_INTERVAL * 2).await;
     assert!(
         revparse.load(Ordering::SeqCst) > base + 2,
@@ -934,7 +966,7 @@ async fn watch_failure_reresolves_dirs_on_fallback_rounds() {
     let (store, revparse, _dir) = real_store();
     let w = GitWatcher::new(Some(Arc::new(store.clone())));
     w.set_tree_watcher(Some(Arc::new(FakeTree::failing())));
-    w.hold_topic("/r", &Observation::default());
+    w.hold_topic(&rp(), &Observation::default());
     let rounds = GIT_WATCH_FALLBACK_ROUNDS * 15;
     for _ in 0..rounds {
         tick(&w).await;

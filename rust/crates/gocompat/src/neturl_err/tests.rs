@@ -20,15 +20,42 @@ async fn listen() -> (TcpListener, u16) {
     panic!("빈 포트가 없다");
 }
 
-/// 닫힌 포트. [`listen`] 이 훑지 않는 높은 범위에서 잠깐 묶었다가 놓는다.
+/// 닫힌 포트. [`listen`] 이 훑지 않는 높은 범위에서 묶되 listen 하지 않고 쥔다 — 놓으면 접속의
+/// 임시 포트가 그 번호를 받아 자기 자신에게 붙을 수 있다.
 fn closed_port() -> u16 {
     for port in (64000u16..=65000).rev() {
-        if let Ok(l) = std::net::TcpListener::bind(("127.0.0.1", port)) {
-            drop(l);
+        let Ok(sock) = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None)
+        else {
+            continue;
+        };
+        let addr = std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, port));
+        if sock.bind(&addr.into()).is_ok() {
+            // macOS 는 묶기만 한 포트로 온 접속을 거절하지 않고 버리므로 쥐지 않는다.
+            if !cfg!(target_os = "macos") {
+                std::mem::forget(sock);
+            }
             return port;
         }
     }
     panic!("빈 포트가 없다");
+}
+
+/// 거절을 기다리는 시한이다. Windows 는 닫힌 포트의 거절까지 약 2초를 다시 시도한다.
+const REFUSED_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// 이 OS 가 닫힌 포트 접속에 내는 errno 문구다.
+fn refused_text(port: u16) -> String {
+    let e = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap_err();
+    crate::oserr::errno_string(e.raw_os_error().unwrap())
+}
+
+fn refused_client() -> reqwest::Client {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    reqwest::Client::builder()
+        .timeout(REFUSED_TIMEOUT)
+        .redirect(redirect_policy())
+        .build()
+        .unwrap()
 }
 
 /// 요청을 읽고 `resp` 를 쓴 뒤 `hold` 만큼 기다렸다가 끊는다.
@@ -76,9 +103,13 @@ async fn body_err(url: &str) -> String {
 async fn connection_refused() {
     let port = closed_port();
     let url = format!("http://127.0.0.1:{port}/a");
+    let e = refused_client().get(&url).send().await.unwrap_err();
     assert_eq!(
-        get_err(&url).await,
-        format!("Get \"{url}\": dial tcp 127.0.0.1:{port}: connect: connection refused")
+        UrlError::from_reqwest("GET", &url, &e).to_string(),
+        format!(
+            "Get \"{url}\": dial tcp 127.0.0.1:{port}: connect: {}",
+            refused_text(port)
+        )
     );
 }
 
@@ -86,10 +117,13 @@ async fn connection_refused() {
 async fn connection_refused_post() {
     let port = closed_port();
     let url = format!("http://127.0.0.1:{port}/p");
-    let e = client().post(&url).send().await.unwrap_err();
+    let e = refused_client().post(&url).send().await.unwrap_err();
     assert_eq!(
         UrlError::from_reqwest("POST", &url, &e).to_string(),
-        format!("Post \"{url}\": dial tcp 127.0.0.1:{port}: connect: connection refused")
+        format!(
+            "Post \"{url}\": dial tcp 127.0.0.1:{port}: connect: {}",
+            refused_text(port)
+        )
     );
 }
 

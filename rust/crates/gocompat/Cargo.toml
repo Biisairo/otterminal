@@ -24,6 +24,7 @@ time = { workspace = true }
 
 [dev-dependencies]
 rcgen = { workspace = true }
+socket2 = { workspace = true }
 tokio = { workspace = true }
 tokio-rustls = { workspace = true }
 

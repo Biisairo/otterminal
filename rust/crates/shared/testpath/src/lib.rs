@@ -9,10 +9,12 @@
 
 mod caps;
 pub mod errtext;
+mod net;
 mod shell;
 mod toolhome;
 
 pub use caps::{daemon_handover, foreground_groups, home_env, perm_checked, posix_shell, symlinks};
+pub use net::closed_port;
 pub use shell::{pinned_shell, shells};
 pub use toolhome::ToolHome;
 

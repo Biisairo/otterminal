@@ -87,6 +87,22 @@ fn errtext_matches_the_os_errors() {
     );
 }
 
+fn net_bound_port_refuses() -> bool {
+    !cfg!(target_os = "macos")
+}
+
+#[test]
+fn closed_port_refuses_and_stays_taken() {
+    const RANGE_START: u16 = 60147;
+    let port = closed_port(RANGE_START..=u16::MAX);
+    let refused = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap_err();
+    assert_eq!(refused.kind(), std::io::ErrorKind::ConnectionRefused);
+    if net_bound_port_refuses() {
+        assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_err());
+        assert_ne!(closed_port(RANGE_START..=u16::MAX), port);
+    }
+}
+
 #[test]
 fn tool_home_is_removed_on_drop() {
     let h = ToolHome::new();

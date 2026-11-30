@@ -69,14 +69,17 @@ fn unescape(s: &str) -> String {
 
 pub(crate) type Handler = Arc<dyn Fn(&Req) -> (u16, Vec<u8>) + Send + Sync>;
 
+/// 격리 규칙(C-RSP-1): 시험은 이 번호 이상의 포트만 쓴다.
+const PORT_FLOOR: u16 = 60147;
+
 /// 60147 이상에서 빈 포트를 하나 묶는다.
 fn bind_high() -> TcpListener {
     static NEXT: AtomicU16 = AtomicU16::new(0);
-    let base = 60147 + (std::process::id() % 2000) as u16 * 2;
+    let base = PORT_FLOOR + (std::process::id() % 2000) as u16 * 2;
     loop {
         let off = NEXT.fetch_add(1, Ordering::SeqCst);
         let port = base.wrapping_add(off);
-        if port < 60147 {
+        if port < PORT_FLOOR {
             continue;
         }
         if let Ok(l) = TcpListener::bind(("127.0.0.1", port)) {
@@ -85,10 +88,9 @@ fn bind_high() -> TcpListener {
     }
 }
 
-/// 아무도 듣지 않는 60147 이상의 포트.
+/// 아무도 듣지 않는 60147 이상의 포트. [`bind_high`] 가 위로 훑으므로 위에서부터 고른다.
 pub(crate) fn closed_port() -> u16 {
-    let l = bind_high();
-    l.local_addr().unwrap().port()
+    otter_shared_testpath::closed_port((PORT_FLOOR..=u16::MAX).rev())
 }
 
 /// 요청마다 handler 의 답을 돌려주는 HTTP/1.1 시험 서버.
