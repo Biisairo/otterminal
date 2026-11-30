@@ -29,4 +29,22 @@ jobs:
       - name: IPC 를 쓰는 crate
         timeout-minutes: 15
         continue-on-error: true
-        run: cargo test --locked -p otter-daemon-chatsock -p otter-webserver-toolclient -p otter-daemon-ipc -p otter-helper-runtimebin
+        run: cargo test --locked --no-fail-fast -p otter-daemon-chatsock -p otter-webserver-toolclient -p otter-daemon-ipc -p otter-helper-runtimebin
+
+  runtime:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/rust
+        with:
+          cache-key: runtime
+
+      - name: 바이너리 빌드
+        shell: bash
+        run: BINARY=otterminal.exe scripts/build.sh
+
+      - name: 종단간 (서버 → 데몬 → ConPTY)
+        timeout-minutes: 10
+        run: .\otterminal.exe verify
+        shell: pwsh
