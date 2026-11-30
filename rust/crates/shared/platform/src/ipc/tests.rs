@@ -357,3 +357,97 @@ fn accept_survives_peer_closed_before_accept() {
     }
     assert_eq!(got, vec![*b"hi"], "살아 있는 연결을 받지 못했다");
 }
+
+/// 감시 시한 안에 f 가 끝나지 않으면 실패한다 — 멈춤을 실패로 바꾼다 (CI_GREEN §3.3).
+fn within<T: Send + 'static>(what: &str, f: impl FnOnce() -> T + Send + 'static) -> T {
+    const WATCHDOG: Duration = Duration::from_secs(5);
+    let (tx, rx) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        let _ = tx.send(f());
+    });
+    rx.recv_timeout(WATCHDOG)
+        .unwrap_or_else(|_| panic!("{what}: {WATCHDOG:?} 안에 끝나지 않았다"))
+}
+
+/// 아무도 accept 하지 않아도 dial 은 돌아온다 — 연결은 backlog 에 쌓인다.
+#[test]
+fn dial_returns_before_accept() {
+    let home = tempfile::tempdir().unwrap();
+    let ep = home.path().join("s.sock");
+    let ln = ipc().listen(&ep).unwrap();
+    let ep2 = ep.clone();
+    within("dial", move || {
+        ipc().dial(&ep2, Duration::from_secs(1)).map(|_| ())
+    })
+    .unwrap();
+    drop(ln);
+}
+
+/// 한 스레드가 read 에 막혀 있어도 다른 스레드가 같은 연결에 쓸 수 있다.
+#[test]
+fn write_while_other_thread_reads() {
+    let home = tempfile::tempdir().unwrap();
+    let ep = home.path().join("s.sock");
+    let ln = ipc().listen(&ep).unwrap();
+    let c = std::sync::Arc::new(ipc().dial(&ep, Duration::from_secs(1)).unwrap());
+    let mut a = ln.accept().unwrap();
+    let r = c.clone();
+    let reader = thread::spawn(move || {
+        let mut buf = [0u8; 2];
+        (&*r).read_exact(&mut buf).map(|_| buf)
+    });
+    thread::sleep(Duration::from_millis(200));
+    let w = c.clone();
+    within("막힌 read 옆의 write", move || (&*w).write_all(b"up")).unwrap();
+    let mut buf = [0u8; 2];
+    within("상대의 read", move || {
+        a.read_exact(&mut buf).map(|_| (a, buf))
+    })
+    .map(|(mut a, got)| {
+        assert_eq!(&got, b"up");
+        a.write_all(b"dn").unwrap();
+    })
+    .unwrap();
+    let got = within("막혀 있던 read", move || reader.join().unwrap()).unwrap();
+    assert_eq!(&got, b"dn");
+}
+
+/// shutdown 은 다른 스레드에서 막혀 있는 read 를 깨운다 (IpcStream::shutdown 의 약속).
+#[test]
+fn shutdown_wakes_blocked_read() {
+    let home = tempfile::tempdir().unwrap();
+    let ep = home.path().join("s.sock");
+    let ln = ipc().listen(&ep).unwrap();
+    let c = std::sync::Arc::new(ipc().dial(&ep, Duration::from_secs(1)).unwrap());
+    let _a = ln.accept().unwrap();
+    let r = c.clone();
+    let reader = thread::spawn(move || {
+        let mut buf = [0u8; 1];
+        (&*r).read(&mut buf).map_err(|e| e.to_string())
+    });
+    thread::sleep(Duration::from_millis(200));
+    c.shutdown(Shutdown::Both).unwrap();
+    let got = within("shutdown 뒤의 read", move || reader.join().unwrap());
+    assert!(matches!(got, Ok(0) | Err(_)), "{got:?}");
+}
+
+/// 상대가 shutdown 하면 이쪽에서 막혀 있던 read 가 EOF 로 깬다.
+#[test]
+fn peer_shutdown_wakes_blocked_read() {
+    let home = tempfile::tempdir().unwrap();
+    let ep = home.path().join("s.sock");
+    let ln = ipc().listen(&ep).unwrap();
+    let c = std::sync::Arc::new(ipc().dial(&ep, Duration::from_secs(1)).unwrap());
+    let a = ln.accept().unwrap();
+    let r = c.clone();
+    let reader = thread::spawn(move || {
+        let mut buf = [0u8; 1];
+        (&*r).read(&mut buf).map_err(|e| e.to_string())
+    });
+    thread::sleep(Duration::from_millis(200));
+    a.shutdown(Shutdown::Both).unwrap();
+    let got = within("상대 shutdown 뒤의 read", move || {
+        reader.join().unwrap()
+    });
+    assert!(matches!(got, Ok(0) | Err(_)), "{got:?}");
+}
