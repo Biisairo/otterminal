@@ -13,7 +13,7 @@ use otter_webserver_domain_wsentry::{self as wsentry, normalize_path};
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
-use super::fsenv::{FakeWork, golden_slash, req, set_home, slash_path};
+use super::fsenv::{FakeWork, golden_abs, golden_os, req, set_home, slash_path};
 use crate::fs_search::{find_files, grep_with_go, look_ripgrep};
 use crate::{Config, Deps, Server};
 
@@ -227,9 +227,8 @@ async fn search_ignore_watch_zip_match_go_golden() {
         if c.target.starts_with(GREP_PATH) && look_ripgrep().is_none() {
             continue;
         }
-        let target = c.target.replace("{ROOT}", &root_req);
-        let body = String::from_utf8(hex::decode(&c.body).unwrap())
-            .unwrap()
+        let target = golden_abs(&c.target).replace("{ROOT}", &root_req);
+        let body = golden_abs(&String::from_utf8(hex::decode(&c.body).unwrap()).unwrap())
             .replace("{ROOT}", &root_req);
         let res = req(&srv, &c.m, &target, &c.ct, body).await;
         let mut hs: Vec<String> = res
@@ -240,8 +239,7 @@ async fn search_ignore_watch_zip_match_go_golden() {
                 format!(
                     "{}={}",
                     canon(k.as_str()),
-                    golden_slash(&String::from_utf8_lossy(v.as_bytes()))
-                        .replace(&root_req, "{ROOT}")
+                    golden_os(&String::from_utf8_lossy(v.as_bytes())).replace(&root_req, "{ROOT}")
                 )
             })
             .collect();
@@ -251,7 +249,7 @@ async fn search_ignore_watch_zip_match_go_golden() {
             (zip_canon(&res.body), zip_canon(&want))
         } else {
             (
-                golden_slash(&String::from_utf8_lossy(&res.body))
+                golden_os(&String::from_utf8_lossy(&res.body))
                     .replace(&root_req, "{ROOT}")
                     .into_bytes(),
                 want,

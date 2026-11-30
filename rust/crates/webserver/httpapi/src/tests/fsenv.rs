@@ -257,15 +257,29 @@ pub(crate) fn qe(s: &str) -> String {
     out
 }
 
-/// JSON 문자열 하나.
-/// Go 골든(macOS 기록)과 견주려고 JSON 응답 안의 경로 구분자를 `/` 로 맞춘다. Windows 의 경로
-/// 구분자 `\` 는 JSON 에서 `\\` 로 이스케이프돼 있다. 다른 OS 는 그대로다.
-pub(crate) fn golden_slash(s: &str) -> String {
-    if cfg!(windows) {
-        s.replace(r"\\", "/")
-    } else {
-        s.to_owned()
+/// Go 골든(macOS 기록)과 견주려고 응답을 맞춘다. 다른 OS 는 그대로다. Windows 는
+/// - JSON 안의 경로 구분자(`\` 가 이스케이프된 `\\`)를 `/` 로 돌린다.
+/// - NTFS 의 시각은 100ns 단위다. 나노초 표식(19자리)의 끝 두 자리를 0 으로 맞춘다.
+pub(crate) fn golden_os(s: &str) -> String {
+    if !cfg!(windows) {
+        return s.to_owned();
     }
+    let ns = regex::Regex::new(r#""(\d{17})\d{2}""#).unwrap();
+    ns.replace_all(&s.replace(r"\\", "/"), r#""${1}00""#)
+        .into_owned()
+}
+
+/// 골든 요청 안의 유닉스 절대경로(`"/etc"`·`=/etc`)를 이 OS 의 절대경로로 바꾼다. Windows 는 현재
+/// 볼륨(`C:`)을 앞에 붙인다. 다른 OS 는 그대로다.
+pub(crate) fn golden_abs(s: &str) -> String {
+    if !cfg!(windows) {
+        return s.to_owned();
+    }
+    let root = otter_shared_testpath::root();
+    let vol = slash_path(root.to_string_lossy().trim_end_matches(['\\', '/']));
+    let abs = regex::Regex::new(r#"(["=])/([A-Za-z])"#).unwrap();
+    abs.replace_all(s, format!("${{1}}{vol}/${{2}}").as_str())
+        .into_owned()
 }
 
 /// 골든의 `{ROOT}` 자리에 넣을 루트다. 구분자를 `/` 로 적는다 — 제품이 OS 꼴로 정리한다.
@@ -273,6 +287,7 @@ pub(crate) fn slash_path(p: &str) -> String {
     p.replace('\\', "/")
 }
 
+/// JSON 문자열 하나.
 pub(crate) fn jq(s: &str) -> String {
     String::from_utf8(otter_gocompat::json::marshal(&s).unwrap()).unwrap()
 }
