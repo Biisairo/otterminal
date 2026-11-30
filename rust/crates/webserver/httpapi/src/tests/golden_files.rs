@@ -11,7 +11,8 @@ use otter_webserver_domain_wsentry::{self as wsentry, normalize_path};
 use serde::Deserialize;
 
 use super::fsenv::{
-    FakeHub, FakeWork, golden_abs, golden_os, golden_unabs, req, set_home, slash_path,
+    FakeHub, FakeWork, golden_abs, golden_body_os, golden_os, golden_unabs, req, set_home,
+    slash_path,
 };
 use crate::{Config, Deps, Server, ToolHub};
 
@@ -57,7 +58,7 @@ async fn fs_ops_match_go_golden() {
 async fn replay(golden: &str) {
     let b = tempfile::tempdir().unwrap();
     let base = normalize_path(&b.path().to_string_lossy());
-    let root = format!("{base}/proj");
+    let root = format!("{base}{}proj", std::path::MAIN_SEPARATOR);
     let d = tempfile::tempdir().unwrap();
     let data = normalize_path(&d.path().to_string_lossy());
     let Encoded::Bytes(cp) = textenc::encode("한글 파일\n", textenc::CP949, false).unwrap()
@@ -138,6 +139,11 @@ async fn replay(golden: &str) {
             &base_req,
         )
         .replace("{ROOT}", &root_req);
+        let body = if c.ct.contains("json") {
+            golden_body_os(&body, &base_req)
+        } else {
+            body
+        };
         let res = req(&srv, &c.m, &target, &c.ct, body).await;
         let mut hs: Vec<String> = res
             .headers

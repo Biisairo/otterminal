@@ -13,7 +13,9 @@ use otter_webserver_domain_wsentry::{self as wsentry, normalize_path};
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
-use super::fsenv::{FakeWork, golden_abs, golden_os, golden_unabs, req, set_home, slash_path};
+use super::fsenv::{
+    FakeWork, golden_abs, golden_body_os, golden_os, golden_unabs, req, set_home, slash_path,
+};
 use crate::fs_search::{find_files, grep_with_go, look_ripgrep};
 use crate::{Config, Deps, Server};
 
@@ -200,7 +202,7 @@ async fn search_ignore_watch_zip_match_go_golden() {
     }
     let b = tempfile::tempdir().unwrap();
     let base = normalize_path(&b.path().to_string_lossy());
-    let root = format!("{base}/proj");
+    let root = format!("{base}{}proj", std::path::MAIN_SEPARATOR);
     fixture(&root);
     let d = tempfile::tempdir().unwrap();
     let r = root.clone();
@@ -245,6 +247,11 @@ async fn search_ignore_watch_zip_match_go_golden() {
             &base_req,
         )
         .replace("{ROOT}", &root_req);
+        let body = if c.ct.contains("json") {
+            golden_body_os(&body, &base_req)
+        } else {
+            body
+        };
         let res = req(&srv, &c.m, &target, &c.ct, body).await;
         let mut hs: Vec<String> = res
             .headers

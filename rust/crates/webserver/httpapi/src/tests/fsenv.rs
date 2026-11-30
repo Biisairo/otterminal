@@ -294,6 +294,18 @@ pub(crate) fn golden_abs(s: &str, base: &str) -> String {
         .into_owned()
 }
 
+/// 골든 요청 본문(JSON) 안의 `<볼륨>/…` 경로를 이 OS 꼴로 적는다 — Windows 는 `\` 를 JSON 이스케이프한
+/// `\\` 다. 저장된 목록과 문자열로 대조하는 종단(editors/reorder)이 있다. 다른 OS 는 그대로다.
+pub(crate) fn golden_body_os(s: &str, base: &str) -> String {
+    if !cfg!(windows) {
+        return s.to_owned();
+    }
+    let vol = base.split('/').next().unwrap_or_default();
+    let path = regex::Regex::new(&format!(r#""{}/[^"]*""#, regex::escape(vol))).unwrap();
+    path.replace_all(s, |c: &regex::Captures<'_>| c[0].replace('/', r"\\"))
+        .into_owned()
+}
+
 /// [`golden_abs`] 가 옮긴 경로를 응답에서 되돌린다. `{ROOT}` 를 가린 뒤에 부른다.
 pub(crate) fn golden_unabs(s: &str, base: &str) -> String {
     if !cfg!(windows) {
