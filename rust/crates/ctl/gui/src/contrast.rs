@@ -83,7 +83,13 @@ fn lift(raw: &str, anchor: &str, bgs: &[String], floor: f64) -> String {
     }
     let steps = (1.0 / CONTRAST_STEP).round() as u32;
     (1..=steps)
-        .map(|i| mix_hex(raw, anchor, (f64::from(i) * CONTRAST_STEP * 100.0).round() / 100.0))
+        .map(|i| {
+            mix_hex(
+                raw,
+                anchor,
+                (f64::from(i) * CONTRAST_STEP * 100.0).round() / 100.0,
+            )
+        })
         .find(|c| worst(c, bgs) >= floor)
         .unwrap_or_else(|| anchor.to_owned())
 }

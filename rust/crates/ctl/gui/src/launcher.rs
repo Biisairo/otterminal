@@ -17,12 +17,7 @@ pub const CONFIRM_ART: Art = ART_RED;
 const LOOPBACK: &str = "127.0.0.1";
 /// 화면이 쓰는 그림 전부다. 배너와 상태 얼굴에 모은다 (WEB_GUI_UNSLOP_SRS FR-WGU-15). 시작할 때 한 번 읽어 둔다.
 pub const ALL_ARTS: [Art; 6] = [
-    ART_SLEEP,
-    ART_AWAKE,
-    ART_BASE,
-    ART_GREEN,
-    ART_YELLOW,
-    ART_RED,
+    ART_SLEEP, ART_AWAKE, ART_BASE, ART_GREEN, ART_YELLOW, ART_RED,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

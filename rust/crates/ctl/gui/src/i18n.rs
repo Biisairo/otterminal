@@ -74,7 +74,10 @@ pub(crate) const KO: &[(&str, &str)] = &[
     ("launcher.hint.running", "수달이 터미널을 지키는 중"),
     ("launcher.log_empty", "아직 실행한 것이 없습니다"),
     ("status.output_empty", "실행하면 출력이 여기에 나옵니다"),
-    ("status.server_empty", "시작에서 'GUI 안에서 서버를 실행한다'를 켜고 실행하면 서버 로그가 여기에 나옵니다"),
+    (
+        "status.server_empty",
+        "시작에서 'GUI 안에서 서버를 실행한다'를 켜고 실행하면 서버 로그가 여기에 나옵니다",
+    ),
     ("label.not_taken", "이 액션은 받지 않습니다"),
     ("action.start", "시작"),
     (
@@ -291,10 +294,19 @@ pub(crate) const EN: &[(&str, &str)] = &[
     ("launcher.banner.port", "port {port}"),
     ("launcher.hint.checking", "Checking the server"),
     ("launcher.hint.stopped", "Press Start to wake the otter"),
-    ("launcher.hint.running", "The otter is guarding your terminals"),
+    (
+        "launcher.hint.running",
+        "The otter is guarding your terminals",
+    ),
     ("launcher.log_empty", "Nothing has run yet"),
-    ("status.output_empty", "Output appears here after you run an action"),
-    ("status.server_empty", "Run Start with \"Run the server inside the GUI\" to see server logs here"),
+    (
+        "status.output_empty",
+        "Output appears here after you run an action",
+    ),
+    (
+        "status.server_empty",
+        "Run Start with \"Run the server inside the GUI\" to see server logs here",
+    ),
     ("label.not_taken", "Not used by this action"),
     ("action.start", "Start"),
     (
@@ -451,7 +463,10 @@ pub(crate) const EN: &[(&str, &str)] = &[
         "confirm.uninstall",
         "The listed files will be deleted. This cannot be undone.",
     ),
-    ("confirm.quit", "A server is running inside the GUI. Stop it and quit? (Other runs keep running.)"),
+    (
+        "confirm.quit",
+        "A server is running inside the GUI. Stop it and quit? (Other runs keep running.)",
+    ),
     ("status.exit_ok", "Finished (exit code {code})"),
     ("status.exit_fail", "Failed (exit code {code})"),
     ("status.killed", "Terminated"),

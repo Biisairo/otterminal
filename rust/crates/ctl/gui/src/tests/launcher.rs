@@ -52,7 +52,11 @@ fn busy_run_disables_primary_and_turns_yellow() {
     assert_eq!(s.face(), YELLOW);
     s.run_finished(Some(0));
     assert!(s.primary_enabled());
-    assert_eq!(s.server, ServerState::Checking, "실행이 끝나면 다시 확인한다");
+    assert_eq!(
+        s.server,
+        ServerState::Checking,
+        "실행이 끝나면 다시 확인한다"
+    );
 }
 
 #[test]
@@ -92,12 +96,24 @@ fn primary_maps_to_actions() {
 
 #[test]
 fn tools_are_twelve_in_table_order() {
-    let home = [ActionId::Start, ActionId::Stop, ActionId::Window, ActionId::Version];
+    let home = [
+        ActionId::Start,
+        ActionId::Stop,
+        ActionId::Window,
+        ActionId::Version,
+    ];
     assert_eq!(TOOLS.len(), 12);
-    let expected: Vec<_> = ActionId::ALL.iter().copied().filter(|a| !home.contains(a)).collect();
+    let expected: Vec<_> = ActionId::ALL
+        .iter()
+        .copied()
+        .filter(|a| !home.contains(a))
+        .collect();
     assert_eq!(TOOLS.to_vec(), expected);
     for a in ActionId::ALL {
-        assert!(TOOLS.contains(&a) ^ home.contains(&a), "{a:?} 는 한 곳에서만 닿는다");
+        assert!(
+            TOOLS.contains(&a) ^ home.contains(&a),
+            "{a:?} 는 한 곳에서만 닿는다"
+        );
     }
 }
 
@@ -116,7 +132,10 @@ fn arts_live_in_banner_and_status_only() {
 fn every_art_is_embedded() {
     for a in ALL_ARTS {
         let bytes = otter_web_assets::get(a).unwrap_or_else(|| panic!("{a} 가 임베드되지 않았다"));
-        assert!(bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml"), "{a}");
+        assert!(
+            bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml"),
+            "{a}"
+        );
     }
 }
 
@@ -128,8 +147,15 @@ fn home_preview_is_one_command_line() {
         assert!(!app.contains(gone), "app.rs 에 {gone} 가 남았다");
     }
     let table = include_str!("../i18n.rs");
-    assert!(!table.contains("launcher.lcd"), "문구 표에 launcher.lcd 가 남았다");
-    assert_eq!(table.matches("\"launcher.banner.port\"").count(), 2, "ko·en 둘 다에 있어야 한다");
+    assert!(
+        !table.contains("launcher.lcd"),
+        "문구 표에 launcher.lcd 가 남았다"
+    );
+    assert_eq!(
+        table.matches("\"launcher.banner.port\"").count(),
+        2,
+        "ko·en 둘 다에 있어야 한다"
+    );
 }
 
 #[test]

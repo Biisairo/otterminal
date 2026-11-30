@@ -608,7 +608,10 @@ impl GuiApp {
         if self.status.server == ServerState::Running {
             if let Some(img) = self.art(self.status.banner()) {
                 let r = egui::Rect::from_min_size(
-                    egui::pos2(rect.min.x + style::SP_8, rect.center().y - AWAKE_HEIGHT / 2.0),
+                    egui::pos2(
+                        rect.min.x + style::SP_8,
+                        rect.center().y - AWAKE_HEIGHT / 2.0,
+                    ),
                     egui::Vec2::splat(AWAKE_HEIGHT),
                 );
                 img.paint_at(ui, r);
@@ -643,14 +646,16 @@ impl GuiApp {
                 img.paint_at(ui, art);
             }
             let line = if self.status.server == ServerState::Stopped {
-                let port = self.tr("launcher.banner.port").replace("{port}", &self.port());
+                let port = self
+                    .tr("launcher.banner.port")
+                    .replace("{port}", &self.port());
                 format!("{state} · {port}")
             } else {
                 state
             };
-            let galley = ui
-                .painter()
-                .layout_no_wrap(line, FontId::proportional(style::FS_MD), p.muted);
+            let galley =
+                ui.painter()
+                    .layout_no_wrap(line, FontId::proportional(style::FS_MD), p.muted);
             let y = (art.max.y + rect.max.y) / 2.0;
             let x = rect.center().x - (FACE_SMALL + style::SP_3 + galley.size().x) / 2.0;
             if let Some(face) = self.art(self.status.face()) {
@@ -790,7 +795,8 @@ impl GuiApp {
                     ui.spacing_mut().item_spacing.x = style::SP_4;
                     let w = ((ui.available_width() - style::SP_4 * 2.0) / 3.0).floor();
                     if primary == Primary::Start {
-                        let (expose, fg) = (self.tr("launcher.expose"), self.tr("launcher.foreground"));
+                        let (expose, fg) =
+                            (self.tr("launcher.expose"), self.tr("launcher.foreground"));
                         style::switch(ui, &p, &mut self.forms.start.expose, &expose);
                         ui.add_space(style::SP_6);
                         style::switch(ui, &p, &mut self.forms.start.foreground, &fg);
@@ -909,7 +915,10 @@ impl GuiApp {
                         .desired_width(PORT_FIELD_WIDTH),
                 );
             } else {
-                ui.add_enabled(false, TextEdit::singleline(port).desired_width(PORT_FIELD_WIDTH));
+                ui.add_enabled(
+                    false,
+                    TextEdit::singleline(port).desired_width(PORT_FIELD_WIDTH),
+                );
                 ui.label(RichText::new(not_taken).color(p.hint));
             }
         });
@@ -1025,7 +1034,9 @@ impl GuiApp {
                             style::segment(ui, &p, &mut f.key, &opts);
                         });
                         style::field(ui, &p, &tr("opt.config.value"), LABEL_WIDTH, |ui| {
-                            ui.add(TextEdit::singleline(&mut f.value).desired_width(SHORT_FIELD_WIDTH));
+                            ui.add(
+                                TextEdit::singleline(&mut f.value).desired_width(SHORT_FIELD_WIDTH),
+                            );
                         });
                     }
                 }
@@ -1058,9 +1069,24 @@ impl GuiApp {
         let supported = otter_ctl_privhelper::SUPPORTED;
         ui.horizontal(|ui| {
             for (cmd, key, needs, kind) in [
-                (OtpCmd::Install, "button.otp_install", true, style::Kind::Primary),
-                (OtpCmd::Uninstall, "button.otp_uninstall", true, style::Kind::Normal),
-                (OtpCmd::Status, "button.otp_status", false, style::Kind::Normal),
+                (
+                    OtpCmd::Install,
+                    "button.otp_install",
+                    true,
+                    style::Kind::Primary,
+                ),
+                (
+                    OtpCmd::Uninstall,
+                    "button.otp_uninstall",
+                    true,
+                    style::Kind::Normal,
+                ),
+                (
+                    OtpCmd::Status,
+                    "button.otp_status",
+                    false,
+                    style::Kind::Normal,
+                ),
             ] {
                 let enabled = idle && (supported || !needs);
                 if style::button(ui, &p, kind, enabled, &self.tr(key)).clicked() {
@@ -1219,7 +1245,11 @@ impl GuiApp {
             egui::vec2(DRAWER_TOGGLE_WIDTH, style::PANEL_HEAD_H),
             egui::Sense::click(),
         );
-        let color = if resp.hovered() { p.accent_text } else { p.muted };
+        let color = if resp.hovered() {
+            p.accent_text
+        } else {
+            p.muted
+        };
         let c = egui::pos2(rect.min.x + style::SP_7, rect.center().y);
         let pts = if self.drawer_open {
             vec![
@@ -1234,7 +1264,8 @@ impl GuiApp {
                 c + egui::vec2(-TRIANGLE / 2.0, TRIANGLE),
             ]
         };
-        ui.painter().add(egui::Shape::convex_polygon(pts, color, egui::Stroke::NONE));
+        ui.painter()
+            .add(egui::Shape::convex_polygon(pts, color, egui::Stroke::NONE));
         ui.painter().text(
             egui::pos2(c.x + style::SP_4 + TRIANGLE, c.y),
             egui::Align2::LEFT_CENTER,
@@ -1262,10 +1293,7 @@ impl GuiApp {
                     Some(l) => (l, p.text),
                     None => (self.tr("launcher.log_empty"), p.hint),
                 };
-                ui.add(
-                    egui::Label::new(RichText::new(text).monospace().color(color))
-                        .truncate(),
-                );
+                ui.add(egui::Label::new(RichText::new(text).monospace().color(color)).truncate());
                 return;
             }
             if style::panel_tab(ui, &p, &self.tr("tab.output"), self.tab == Tab::Output).clicked() {
@@ -1283,8 +1311,14 @@ impl GuiApp {
                 ui.spacing_mut().item_spacing.x = style::SP_1;
                 if self.tab == Tab::Server
                     && self.server.is_some()
-                    && style::button(ui, &p, style::Kind::Normal, true, &self.tr("button.server_stop"))
-                        .clicked()
+                    && style::button(
+                        ui,
+                        &p,
+                        style::Kind::Normal,
+                        true,
+                        &self.tr("button.server_stop"),
+                    )
+                    .clicked()
                 {
                     self.stop_server();
                 }
@@ -1307,7 +1341,13 @@ impl GuiApp {
             return;
         }
         let (fill, fg, buf, id, empty) = match self.tab {
-            Tab::Output => (p.side, p.text, &self.output, "output-lines", "status.output_empty"),
+            Tab::Output => (
+                p.side,
+                p.text,
+                &self.output,
+                "output-lines",
+                "status.output_empty",
+            ),
             Tab::Server => (
                 p.term_bg,
                 p.term_fg,
@@ -1318,7 +1358,10 @@ impl GuiApp {
         };
         egui::Frame::new()
             .fill(fill)
-            .inner_margin(egui::Margin::symmetric(style::SP_6 as i8, style::SP_4 as i8))
+            .inner_margin(egui::Margin::symmetric(
+                style::SP_6 as i8,
+                style::SP_4 as i8,
+            ))
             .show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
                 if buf.is_empty() {
@@ -1387,8 +1430,12 @@ impl eframe::App for GuiApp {
         self.drive_stop();
         self.handle_close();
         let p = self.pal;
-        let drawer = egui::Panel::bottom(if self.drawer_open { "drawer-open" } else { "drawer-closed" })
-            .frame(egui::Frame::new().fill(p.side));
+        let drawer = egui::Panel::bottom(if self.drawer_open {
+            "drawer-open"
+        } else {
+            "drawer-closed"
+        })
+        .frame(egui::Frame::new().fill(p.side));
         let drawer = if self.drawer_open {
             drawer.resizable(true).default_size(DRAWER_HEIGHT)
         } else {

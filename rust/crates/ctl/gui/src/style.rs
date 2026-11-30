@@ -110,7 +110,11 @@ pub struct Palette {
 
 impl Palette {
     fn fallback(dark: bool) -> Self {
-        let v = if dark { Visuals::dark() } else { Visuals::light() };
+        let v = if dark {
+            Visuals::dark()
+        } else {
+            Visuals::light()
+        };
         let accent = v.hyperlink_color;
         let text = v.text_color();
         Self {
@@ -187,7 +191,11 @@ pub fn visuals(t: &Theme) -> Visuals {
 }
 
 fn visuals_of(p: &Palette) -> Visuals {
-    let mut v = if p.dark { Visuals::dark() } else { Visuals::light() };
+    let mut v = if p.dark {
+        Visuals::dark()
+    } else {
+        Visuals::light()
+    };
     v.panel_fill = p.bg;
     v.window_fill = p.bg;
     v.extreme_bg_color = p.bg;
@@ -257,11 +265,26 @@ pub fn apply(ctx: &egui::Context, p: &Palette) {
         sp.menu_margin = Margin::same(SP_2 as i8);
         sp.window_margin = Margin::same(SP_7 as i8);
         s.text_styles = [
-            (TextStyle::Small, FontId::new(FS_SM, FontFamily::Proportional)),
-            (TextStyle::Body, FontId::new(FS_MD, FontFamily::Proportional)),
-            (TextStyle::Button, FontId::new(FS_MD, FontFamily::Proportional)),
-            (TextStyle::Heading, FontId::new(FS_XL, FontFamily::Proportional)),
-            (TextStyle::Monospace, FontId::new(FS_MONO, FontFamily::Monospace)),
+            (
+                TextStyle::Small,
+                FontId::new(FS_SM, FontFamily::Proportional),
+            ),
+            (
+                TextStyle::Body,
+                FontId::new(FS_MD, FontFamily::Proportional),
+            ),
+            (
+                TextStyle::Button,
+                FontId::new(FS_MD, FontFamily::Proportional),
+            ),
+            (
+                TextStyle::Heading,
+                FontId::new(FS_XL, FontFamily::Proportional),
+            ),
+            (
+                TextStyle::Monospace,
+                FontId::new(FS_MONO, FontFamily::Monospace),
+            ),
         ]
         .into();
     });
@@ -327,7 +350,13 @@ pub fn section_head(ui: &mut Ui, p: &Palette, text: &str) {
 }
 
 /// 고정 폭 이름 칸과 입력 칸 한 줄이다. 이름이 한 세로줄에 선다.
-pub fn field<R>(ui: &mut Ui, p: &Palette, label: &str, width: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub fn field<R>(
+    ui: &mut Ui,
+    p: &Palette,
+    label: &str,
+    width: f32,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> R {
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(
             Vec2::new(width, BTN_H),
@@ -358,10 +387,7 @@ pub fn panel_tab(ui: &mut Ui, p: &Palette, label: &str, active: bool) -> Respons
     let painter = ui.painter();
     painter.rect_filled(rect, 0.0, fill);
     if active {
-        let bar = egui::Rect::from_min_max(
-            egui::pos2(rect.min.x, rect.max.y - MARK_W),
-            rect.max,
-        );
+        let bar = egui::Rect::from_min_max(egui::pos2(rect.min.x, rect.max.y - MARK_W), rect.max);
         painter.rect_filled(bar, 0.0, p.accent);
     }
     painter.galley(rect.center() - galley.size() / 2.0, galley, fg);
@@ -369,7 +395,12 @@ pub fn panel_tab(ui: &mut Ui, p: &Palette, label: &str, active: bool) -> Respons
 }
 
 /// 여러 값 중 하나를 고르는 붙은 단추 줄이다 (웹 `.ui-segment`).
-pub fn segment<T: PartialEq + Copy>(ui: &mut Ui, p: &Palette, value: &mut T, options: &[(T, &str)]) {
+pub fn segment<T: PartialEq + Copy>(
+    ui: &mut Ui,
+    p: &Palette,
+    value: &mut T,
+    options: &[(T, &str)],
+) {
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         let last = options.len().saturating_sub(1);
@@ -382,10 +413,13 @@ pub fn segment<T: PartialEq + Copy>(ui: &mut Ui, p: &Palette, value: &mut T, opt
                 ne: if i == last { r } else { 0 },
                 se: if i == last { r } else { 0 },
             };
-            let mut b = egui::Button::new(RichText::new(*label).color(if on { p.bright } else { p.muted }))
-                .corner_radius(radius);
+            let mut b =
+                egui::Button::new(RichText::new(*label).color(if on { p.bright } else { p.muted }))
+                    .corner_radius(radius);
             if on {
-                b = b.fill(p.accent_active).stroke(Stroke::new(1.0, p.accent_border));
+                b = b
+                    .fill(p.accent_active)
+                    .stroke(Stroke::new(1.0, p.accent_border));
             }
             if ui.add(b).clicked() {
                 *value = *opt;
@@ -434,7 +468,11 @@ const KNOB_INSET: f32 = 3.0;
 /// 홈의 큰 주 단추다. 웹 `.ui-btn-primary` 와 같은 꼴이고 높이만 크다 (FR-WGU-14).
 pub fn big_button(ui: &mut Ui, p: &Palette, label: &str, enabled: bool) -> Response {
     let size = Vec2::new(ui.available_width(), BIG_BTN_H);
-    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
     let (rect, resp) = ui.allocate_exact_size(size, sense);
     let hot = enabled && resp.hovered();
     let (fill, stroke, color) = if !enabled {
@@ -445,8 +483,20 @@ pub fn big_button(ui: &mut Ui, p: &Palette, label: &str, enabled: bool) -> Respo
         (p.accent_subtle, p.accent_border, p.accent_text)
     };
     let painter = ui.painter();
-    painter.rect(rect, RADIUS_SM, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
-    painter.text(rect.center(), egui::Align2::CENTER_CENTER, label, FontId::proportional(FS_LG), color);
+    painter.rect(
+        rect,
+        RADIUS_SM,
+        fill,
+        Stroke::new(1.0, stroke),
+        egui::StrokeKind::Inside,
+    );
+    painter.text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        label,
+        FontId::proportional(FS_LG),
+        color,
+    );
     resp
 }
 
@@ -459,8 +509,20 @@ pub fn chip(ui: &mut Ui, p: &Palette, label: &str, width: f32) -> Response {
         (Color32::TRANSPARENT, p.border, p.text)
     };
     let painter = ui.painter();
-    painter.rect(rect, RADIUS_SM, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
-    painter.text(rect.center(), egui::Align2::CENTER_CENTER, label, FontId::proportional(FS_MD), fg);
+    painter.rect(
+        rect,
+        RADIUS_SM,
+        fill,
+        Stroke::new(1.0, stroke),
+        egui::StrokeKind::Inside,
+    );
+    painter.text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        label,
+        FontId::proportional(FS_MD),
+        fg,
+    );
     resp
 }
 
@@ -474,8 +536,19 @@ pub fn tile(ui: &mut Ui, p: &Palette, name: &str, width: f32) -> Response {
         (p.side, p.border, p.text)
     };
     let painter = ui.painter();
-    painter.rect(rect, RADIUS_MD, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
-    let galley = painter.layout(name.to_owned(), FontId::proportional(FS_MD), color, rect.width() - SP_4);
+    painter.rect(
+        rect,
+        RADIUS_MD,
+        fill,
+        Stroke::new(1.0, stroke),
+        egui::StrokeKind::Inside,
+    );
+    let galley = painter.layout(
+        name.to_owned(),
+        FontId::proportional(FS_MD),
+        color,
+        rect.width() - SP_4,
+    );
     let pos = rect.center() - galley.size() / 2.0;
     painter.galley(pos, galley, color);
     resp
@@ -483,14 +556,22 @@ pub fn tile(ui: &mut Ui, p: &Palette, name: &str, width: f32) -> Response {
 
 /// 웹 `.ui-switch` 와 같은 켜고 끄기 단추다.
 pub fn switch(ui: &mut Ui, p: &Palette, on: &mut bool, label: &str) -> Response {
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), FontId::proportional(FS_SM + 0.5), p.muted);
-    let size = Vec2::new(SWITCH_W + SP_4 + galley.size().x, SWITCH_H.max(galley.size().y));
+    let galley =
+        ui.painter()
+            .layout_no_wrap(label.to_owned(), FontId::proportional(FS_SM + 0.5), p.muted);
+    let size = Vec2::new(
+        SWITCH_W + SP_4 + galley.size().x,
+        SWITCH_H.max(galley.size().y),
+    );
     let (rect, mut resp) = ui.allocate_exact_size(size, Sense::click());
     if resp.clicked() {
         *on = !*on;
         resp.mark_changed();
     }
-    let track = egui::Rect::from_min_size(egui::pos2(rect.min.x, rect.center().y - SWITCH_H / 2.0), Vec2::new(SWITCH_W, SWITCH_H));
+    let track = egui::Rect::from_min_size(
+        egui::pos2(rect.min.x, rect.center().y - SWITCH_H / 2.0),
+        Vec2::new(SWITCH_W, SWITCH_H),
+    );
     let (fill, stroke, knob) = if *on {
         (p.accent_subtle, p.accent, p.accent)
     } else if resp.hovered() {
@@ -499,9 +580,19 @@ pub fn switch(ui: &mut Ui, p: &Palette, on: &mut bool, label: &str) -> Response 
         (p.bg, p.border, p.hint)
     };
     let painter = ui.painter();
-    painter.rect(track, SWITCH_H / 2.0, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
+    painter.rect(
+        track,
+        SWITCH_H / 2.0,
+        fill,
+        Stroke::new(1.0, stroke),
+        egui::StrokeKind::Inside,
+    );
     let r = SWITCH_H / 2.0 - KNOB_INSET;
-    let x = if *on { track.max.x - KNOB_INSET - r } else { track.min.x + KNOB_INSET + r };
+    let x = if *on {
+        track.max.x - KNOB_INSET - r
+    } else {
+        track.min.x + KNOB_INSET + r
+    };
     painter.circle_filled(egui::pos2(x, track.center().y), r, knob);
     painter.galley(
         egui::pos2(track.max.x + SP_4, rect.center().y - galley.size().y / 2.0),
@@ -521,11 +612,19 @@ pub fn paint_banner(ui: &Ui, p: &Palette, rect: egui::Rect) {
 /// 판 표시다 (`v1.3.7`). 테두리 없는 흐린 고정폭 글자이고, `top_right` 에 겹쳐 그린다.
 pub fn version_link(ui: &mut Ui, p: &Palette, text: &str, top_right: egui::Pos2) -> Response {
     let font = FontId::monospace(FS_SM - 1.0);
-    let size = ui.painter().layout_no_wrap(text.to_owned(), font.clone(), p.hint).size();
+    let size = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), font.clone(), p.hint)
+        .size();
     let rect = egui::Rect::from_min_size(egui::pos2(top_right.x - size.x, top_right.y), size);
     let resp = ui.interact(rect, ui.scope_id().with(text), Sense::click());
-    let color = if resp.hovered() { p.accent_text } else { p.hint };
-    ui.painter().text(rect.min, egui::Align2::LEFT_TOP, text, font, color);
+    let color = if resp.hovered() {
+        p.accent_text
+    } else {
+        p.hint
+    };
+    ui.painter()
+        .text(rect.min, egui::Align2::LEFT_TOP, text, font, color);
     resp
 }
 
