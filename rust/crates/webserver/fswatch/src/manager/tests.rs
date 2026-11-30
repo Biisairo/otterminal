@@ -121,6 +121,19 @@ fn dirs(pairs: &[(&str, &str)]) -> Vec<Dir> {
         .map(|(p, r)| Dir {
             path: (*p).into(),
             real: (*r).into(),
+            anchor: (*r).into(),
+        })
+        .collect()
+}
+
+fn under(anchor: &str, reals: &[&str]) -> Vec<Dir> {
+    let p = filepath::from_slash;
+    reals
+        .iter()
+        .map(|r| Dir {
+            path: p(r),
+            real: p(r),
+            anchor: p(anchor),
         })
         .collect()
 }
@@ -300,8 +313,57 @@ fn overflow_error_signals_overflow() {
     assert_eq!(f.count(), 1);
 }
 
-// 실제 백엔드(notify)로 일반 쓰기·원자적 쓰기·추가·삭제가 이벤트로 나오는지 잰다.
-#[cfg(not(windows))]
+// WINDOWS_FS_WATCH_SRS V-WFW-1: 같은 기준점 아래 디렉터리들은 감시 하나를 나눠 쓴다.
+#[test]
+fn anchor_watched_once_for_dirs_under_it() {
+    let f = fx();
+    let p = filepath::from_slash;
+    f.m.attach("c1");
+    let got = f.m.set("c1", &under("/r", &["/r/a", "/r/b"])).unwrap();
+    assert_eq!(got, [p("/r/a"), p("/r/b")]);
+    let b = f.backend();
+    assert_eq!(b.list(), [p("/r")]);
+    assert_eq!(b.st.lock().unwrap().adds, 1);
+    f.m.set("c1", &under("/r", &["/r/a"])).unwrap();
+    assert_eq!(b.list(), [p("/r")]);
+    f.m.set("c1", &[]).unwrap();
+    assert!(b.list().is_empty());
+}
+
+// V-WFW-2: 감시자가 다시 서면 기준점을 다시 건다.
+#[test]
+fn restart_rewatches_anchors() {
+    let f = fx();
+    f.m.attach("c1");
+    f.m.set("c1", &under("/r", &["/r/a", "/r/b"])).unwrap();
+    f.backend()
+        .send(BackendMsg::Error(BackendError::Other("boom".into())));
+    let want = [filepath::from_slash("/r")];
+    wait_for(|| f.count() == 2 && f.backend().list() == want);
+    assert_eq!(f.backend().st.lock().unwrap().adds, 1);
+}
+
+// V-WFW-3: 기준점 아래 사건 가운데 등록 디렉터리의 직속 항목만 낸다.
+#[test]
+fn anchored_events_only_for_registered_dirs() {
+    let f = fx();
+    let p = filepath::from_slash;
+    f.m.attach("c1");
+    f.m.set("c1", &under("/r", &["/r/a"])).unwrap();
+    for n in ["/r/a/x.txt", "/r/b/y.txt", "/r/a/deep/z.txt", "/r/top.txt"] {
+        f.m.handle_raw(RawEvent {
+            name: p(n),
+            op: OP_WRITE,
+        });
+    }
+    f.clk.advance(Duration::from_secs(1));
+    assert_eq!(
+        f.emitted.lock().unwrap().0,
+        [Change::new(p("/r/a/x.txt"), Kind::Updated)]
+    );
+}
+
+// 실제 백엔드(notify)로 일반 쓰기·원자적 쓰기·추가·삭제가 이벤트로 나오는지 잰다 (V-WFW-6).
 #[test]
 fn real_backend_reports_changes() {
     let tmp = tempfile::tempdir().unwrap();
@@ -323,6 +385,7 @@ fn real_backend_reports_changes() {
             &[Dir {
                 path: dir.clone(),
                 real: dir.clone(),
+                anchor: dir.clone(),
             }],
         )
         .unwrap();
@@ -360,9 +423,49 @@ fn real_backend_reports_changes() {
 
 #[cfg(windows)]
 #[test]
-fn watchable_windows_never() {
+fn watchable_windows() {
     let tmp = tempfile::tempdir().unwrap();
-    assert!(!crate::os::watchable(&tmp.path().to_string_lossy()));
+    assert!(crate::os::watchable(&tmp.path().to_string_lossy()));
+}
+
+// V-WFW-5: 루트를 기준점으로 펼친 하위 폴더를 감시하는 동안 그 폴더의 이름을 바꿀 수 있다 (D-8).
+#[cfg(windows)]
+#[test]
+fn anchored_watch_lets_subdir_rename() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = filepath::eval_symlinks(&tmp.path().to_string_lossy()).unwrap();
+    let sub = filepath::join(&[root.as_str(), "sub"]);
+    let moved = filepath::join(&[root.as_str(), "sub2"]);
+    std::fs::create_dir(&sub).unwrap();
+    let seen: Arc<StdMutex<HashMap<String, Vec<Kind>>>> = Arc::default();
+    let s2 = Arc::clone(&seen);
+    let m = Manager::new(ManagerOptions::defaults(Arc::new(move |c, _| {
+        let mut g = s2.lock().unwrap();
+        for x in c {
+            g.entry(x.path.clone()).or_default().push(x.kind);
+        }
+    })));
+    m.attach("c1");
+    let at = |d: &str| Dir {
+        path: d.to_owned(),
+        real: d.to_owned(),
+        anchor: root.clone(),
+    };
+    assert_eq!(m.set("c1", &[at(&root), at(&sub)]).unwrap().len(), 2);
+    let has = |p: &str, k: Kind| seen.lock().unwrap().get(p).is_some_and(|v| v.contains(&k));
+    let wait = |cond: &dyn Fn() -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !cond() {
+            assert!(Instant::now() < deadline, "이벤트가 오지 않았다");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let nf = filepath::join(&[sub.as_str(), "n.txt"]);
+    std::fs::write(&nf, "x").unwrap();
+    wait(&|| has(&nf, Kind::Added));
+    std::fs::rename(&sub, &moved).expect("감시 중인 하위 폴더의 이름을 바꾸지 못했다");
+    wait(&|| has(&moved, Kind::Added));
+    m.close();
 }
 
 // 보안 강화: 감시 디렉터리에 FIFO 가 있어도 감시자가 멈추지 않는다(kqueue 는 블로킹 open).

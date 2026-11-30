@@ -1,6 +1,7 @@
 import { Page } from '@playwright/test';
 
 import { test, expect, waitForInit, waitShellReady, waitSettled, JSON_HDR } from './fixtures';
+import { nodeScriptCmd } from './osenv';
 
 /**
  * PERF M6 FR-OUT (D-71) — 데몬은 좌석을 쥔(보이는) 도구의 출력만 서버로 민다.
@@ -49,7 +50,7 @@ test('TC-OUT-1: 숨은 도구가 출력하는 동안 wait --for ready 는 준비
 
   const res = await request.post('/api/tools/input', {
     headers: JSON_HDR,
-    data: { id: t.x, text: 'for i in $(seq 1 25); do echo otter-out-$i; sleep 0.3; done', execute: true },
+    data: { id: t.x, text: nodeScriptCmd("let i = 0; const t = setInterval(() => { console.log('otter-out-' + (++i)); if (i >= 25) clearInterval(t); }, 300);"), execute: true },
   });
   expect(res.ok()).toBe(true);
 

@@ -206,7 +206,19 @@ test.describe('Agent activity panel', () => {
       });
     }, pid);
 
-    await expect(card).toHaveClass(/attn/, { timeout: 10000 });
+    // Linux 러너에서만 알람이 카드에 서지 않는다 (CI_GREEN_HANDOFF §3 묶음 10). 진 회차가 원인을 가를 수 있게
+    // 서버의 알람 집합 · 브라우저의 알람 집합 · 활동 · 카드 클래스를 함께 싣는다.
+    const snap = () => page.evaluate(async (p) => {
+      const t = (window as any).app.testing;
+      const server = await fetch('/api/tools/attention').then((r) => r.json()).catch(() => null);
+      const el = document.querySelector(`#agents-panel .ag-card[data-toolid="${p}"]`);
+      return { cls: el ? el.className : '', client: [...t.attn.keys()], server, activity: t.activity.get(p) || null };
+    }, pid);
+    let last = await snap();
+    for (const end = Date.now() + 10000; !last.cls.includes('attn') && Date.now() < end; last = await snap()) {
+      await page.waitForTimeout(200);
+    }
+    expect(last.cls, JSON.stringify(last)).toMatch(/\battn\b/);
   });
 });
 

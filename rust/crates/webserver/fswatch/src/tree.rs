@@ -5,7 +5,9 @@
 //!   없어(같은 빌드에서 하나만 선다) CoreServices 를 직접 부른다. kqueue 는 파일마다 fd 를 열어
 //!   트리 전체 감시에 맞지 않는다.
 //! - Linux: notify 의 inotify 재귀 감시. 감시 한도(`max_user_watches`)에 걸리면 세우지 못한다.
-//! - 그 밖(Windows 포함): 세우지 않는다 — 감시 핸들이 디렉터리 이름 변경을 막는다 (D-8).
+//! - Windows: notify 의 재귀 감시(`ReadDirectoryChangesW`). 핸들은 저장소 루트 하나다 —
+//!   루트 아래 폴더의 이름 변경은 막지 않는다 (WINDOWS_FS_WATCH_SRS FR-WFW-10).
+//! - 그 밖: 세우지 않는다.
 //!
 //! 세우지 못하거나 사건을 놓치면(`TreeMsg::Lost`) 쓰는 쪽이 주기로 물러선다.
 
@@ -281,7 +283,7 @@ mod imp {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 mod imp {
     use std::path::Path;
     use std::sync::mpsc::Sender;
@@ -317,7 +319,7 @@ mod imp {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 mod imp {
     use std::sync::mpsc::Sender;
 

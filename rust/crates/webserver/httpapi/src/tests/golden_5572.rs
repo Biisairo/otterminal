@@ -20,7 +20,6 @@ use crate::fs_search::{find_files, grep_with_go, look_ripgrep};
 use crate::{Config, Deps, Server};
 
 const GREP_PATH: &str = "/api/fs/grep";
-const WATCH_PATH: &str = "/api/fs/watch";
 
 #[derive(Deserialize)]
 struct Case {
@@ -235,10 +234,6 @@ async fn search_ignore_watch_zip_match_go_golden() {
         // 골든의 grep 은 ripgrep 이 있는 호스트에서 떴다. 없으면 Go 구현으로 물러서고(FR-EGS-3)
         // 엔진 이름·열 번호(바이트 대 글자)가 다르다 — 그 경로는 아래 `fn` 대조가 덮는다.
         if c.target.starts_with(GREP_PATH) && look_ripgrep().is_none() {
-            continue;
-        }
-        // 감시를 걸지 않는 OS(Windows, D-8)는 감시 목록이 비어 돌아온다. 감시가 붙은 답만 건너뛴다.
-        if c.target == WATCH_PATH && c.status == 200 && !otter_webserver_fswatch::watchable(&root) {
             continue;
         }
         let target = golden_abs(&c.target, &base_req).replace("{ROOT}", &root_req);

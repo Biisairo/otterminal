@@ -38,6 +38,22 @@ function fdCounts(pid: number): Counts {
 
 const total = (c: Counts) => Object.values(c).reduce((a, b) => a + b, 0);
 
+/**
+ * 감시가 섰다는 증거는 OS 마다 다르다. kqueue(macOS)는 감시하는 항목마다 fd 를 하나씩 연다 — DIR fd 로 센다.
+ * inotify(Linux)는 fd 하나에 감시를 모두 싣는다 — 그 fd 의 `fdinfo` 에 감시마다 `inotify wd:` 줄이 있다.
+ */
+const WATCH_FD_PER_ENTRY = process.platform === 'darwin';
+
+function inotifyWatches(pid: number): number {
+  // 세는 사이에 닫힌 fd 는 cat 이 건너뛴다. inotify 가 아닌 fd 의 fdinfo 에는 그 줄이 없다.
+  const r = spawnSync('sh', ['-c', `cat /proc/${pid}/fdinfo/* 2>/dev/null`], { encoding: 'utf8', timeout: 10_000 });
+  return ((r.stdout || '').match(/^inotify wd:/gm) || []).length;
+}
+
+function watchEvidence(pid: number): number {
+  return WATCH_FD_PER_ENTRY ? (fdCounts(pid).DIR || 0) : inotifyWatches(pid);
+}
+
 function serverPid(port: number): number {
   const r = spawnSync('lsof', ['-nP', '-t', '-iTCP:' + port, '-sTCP:LISTEN'], { encoding: 'utf8', timeout: 10_000 });
   return parseInt((r.stdout || '').trim().split('\n')[0], 10);
@@ -77,10 +93,12 @@ async function closeActiveWindow(page: Page) {
 // 열려 있는 동안의 수. 시험이 감시·PTY 를 실제로 세우는지 보인다.
 const peak: Record<string, Counts> = {};
 let watched = 0;
+let peakWatch = 0;
 
 function notePeak(what: string) {
   const c = fdCounts(watched);
   if (total(c) > total(peak[what] || {})) peak[what] = c;
+  if (what === 'editor') peakWatch = Math.max(peakWatch, watchEvidence(watched));
 }
 
 async function editorCycle(page: Page, request: any, i: number) {
@@ -159,8 +177,8 @@ test.describe('PERF 1.20 — fd 누수', () => {
     console.log('[fd-leak] ' + JSON.stringify(report));
     test.info().annotations.push({ type: 'fd-leak', description: JSON.stringify(report) });
 
-    // 시험이 감시를 실제로 세웠는가 — 루트와 그 아래 디렉터리마다 fd 하나다.
-    expect(peak.editor?.DIR || 0, '편집기 루트를 열었는데 디렉터리 감시가 없다').toBeGreaterThanOrEqual(ROOT_DIRS);
+    // 시험이 감시를 실제로 세웠는가 — kqueue 는 루트 아래 항목마다 fd 하나, inotify 는 감시마다 wd 하나다.
+    expect(peakWatch, '편집기 루트를 열었는데 디렉터리 감시가 없다').toBeGreaterThanOrEqual(WATCH_FD_PER_ENTRY ? ROOT_DIRS : 1);
     expect(total(after.server), JSON.stringify(report.server.diff)).toBeLessThanOrEqual(total(base.server));
     expect(total(after.daemon), JSON.stringify(report.daemon.diff)).toBeLessThanOrEqual(total(base.daemon));
   });

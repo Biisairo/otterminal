@@ -1,44 +1,40 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-
 import { Page } from '@playwright/test';
 
 import { test, expect, waitForInit, waitShellReady, waitSettled, JSON_HDR } from './fixtures';
+import { nodeScriptCmd, ptyPassesQueries } from './osenv';
 
 /**
  * PERF M2 §2.8.2 검색·질의 답·내려받기 (FR-TRM-8, D-21·D-23·D-24).
  *
  * 질의 답은 앱 자리에서 잰다: 원시 모드로 DA(`CSI c`)와 커서 위치(`CSI 6 n`)를 묻고, 받은 답을 16진수로 찍는다.
  * 데몬(alacritty)의 DA 답은 `CSI ? 6 c`, 브라우저(xterm.js)의 것은 `CSI ? 1 ; 2 c` 라 누가 답했는지 가를 수 있다.
+ * 질의가 PTY 를 지나지 않는 OS(`ptyPassesQueries`)에서는 답이 하나씩 오는 것만 잰다.
  */
 
 const SLEEP_MS = 2000;
 const DAEMON_DA = '\x1b[?6c';
 const XTERM_DA = '\x1b[?1;2c';
 
-const QUERY_PY = `import os, select, termios, tty
-fd = 0
-old = termios.tcgetattr(fd)
-tty.setraw(fd)
-os.write(1, b'\\x1b[c\\x1b[6n')
-r = b''
-while select.select([fd], [], [], 5)[0]:
-    r += os.read(fd, 256)
-    if b'R' in r and b'c' in r:
-        while select.select([fd], [], [], 1)[0]:
-            r += os.read(fd, 256)
-        break
-termios.tcsetattr(fd, termios.TCSADRAIN, old)
-print('ANS=' + r.hex() + '=END')
+/** 원시 모드로 묻고, 답이 다 오면(마지막 바이트 뒤 1초 조용) 16진수로 찍는다. 답이 없으면 5초 뒤 빈 채로 찍는다. */
+const QUERY_JS = `const inp = process.stdin;
+let r = Buffer.alloc(0);
+const finish = () => {
+  inp.setRawMode(false);
+  process.stdout.write('\\nANS=' + r.toString('hex') + '=END\\n');
+  process.exit(0);
+};
+let quiet = setTimeout(finish, 5000);
+inp.setRawMode(true);
+inp.on('data', (d) => {
+  r = Buffer.concat([r, d]);
+  const s = r.toString('latin1');
+  if (s.includes('R') && s.includes('c')) {
+    clearTimeout(quiet);
+    quiet = setTimeout(finish, 1000);
+  }
+});
+process.stdout.write('\\x1b[c\\x1b[6n');
 `;
-
-function queryScript(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-query-'));
-  const f = path.join(dir, 'q.py');
-  fs.writeFileSync(f, QUERY_PY);
-  return f;
-}
 
 async function run(request: any, id: string, text: string) {
   const res = await request.post('/api/tools/input', { headers: JSON_HDR, data: { id, text, execute: true } });
@@ -87,9 +83,9 @@ async function hideFirst(page: Page) {
 test.describe('PERF 2.8.2 질의 답·내려받기', () => {
   test('Q1 (D-23): 모든 브라우저에서 잠든 터미널의 앱도 DA·커서 위치 질의에 답을 하나씩 받는다 — 데몬이 답한다', async ({ page, request }) => {
     const s = await hideFirst(page);
-    await run(request, s.x, 'python3 ' + queryScript());
+    await run(request, s.x, nodeScriptCmd(QUERY_JS));
     const a = await answer(request, s.x);
-    expect(a).toContain(DAEMON_DA);
+    if (ptyPassesQueries) expect(a).toContain(DAEMON_DA);
     expect(count(a, /\x1b\[\?[\d;]*c/g), a).toBe(1);
     expect(count(a, /\x1b\[\d+;\d+R/g), a).toBe(1);
   });
@@ -98,10 +94,12 @@ test.describe('PERF 2.8.2 질의 답·내려받기', () => {
     await waitForInit(page, { clearLocalStorage: true });
     await waitShellReady(page);
     const id = await page.evaluate(() => (window as any).app.testing.focusedTerminal().id);
-    await run(request, id, 'python3 ' + queryScript());
+    await run(request, id, nodeScriptCmd(QUERY_JS));
     const a = await answer(request, id);
-    expect(a).toContain(XTERM_DA);
-    expect(a).not.toContain(DAEMON_DA);
+    if (ptyPassesQueries) {
+      expect(a).toContain(XTERM_DA);
+      expect(a).not.toContain(DAEMON_DA);
+    }
     expect(count(a, /\x1b\[\?[\d;]*c/g), a).toBe(1);
     expect(count(a, /\x1b\[\d+;\d+R/g), a).toBe(1);
   });
@@ -159,7 +157,7 @@ test.describe('PERF 2.8.2 질의 답·내려받기', () => {
 
   test('R1 (FR-TRM-8): 잠든 동안 나온 글자도 깬 버퍼에서 복사·링크가 같은 결과를 낸다', async ({ page, request }) => {
     const s = await hideFirst(page);
-    await run(request, s.x, 'echo r1-copy-$((1+1)) see naver.com now');
+    await run(request, s.x, nodeScriptCmd("console.log('r1-copy-' + (1 + 1) + ' see naver.com now');"));
     await expect.poll(async () => {
       const o = await request.get('/api/tools/output?id=' + s.x + '&strip=1');
       return o.ok() && ((await o.json()).text || '').includes('r1-copy-2 see');

@@ -249,6 +249,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [VERSION_HEALTH_SRS.md](./VERSION_HEALTH_SRS.md) | **판 불일치 감지와 헬스 의미론** (IEEE 29148, `FR-VHL-*`). 둘을 세운다 — 데몬과 서버의 판이 다르면 **드러나고**(종전에는 조용히 공존했다), `GET /api/health` 가 "이 인스턴스가 어떤 상태인가" 를 한 번에 답한다. **구현 완료** |
 | [VIEWER_URL_OPEN_SRS.md](./VIEWER_URL_OPEN_SRS.md) | **보고 있는 기기에서 URL 열기** (IEEE 29148, `FR-VUO-*`). `claude` 로그인 · `gh auth login` · dev 서버 자동 오픈처럼 CLI 가 브라우저를 띄우는 자리가 대상이다 — 종전에는 그 브라우저가 **서버가 도는 컴퓨터**에서 떠서, 원격으로 보는 사람에게는 아무 일도 일어나지 않았다. **구현 완료** |
 | [WINDOWS_TOOL_CWD_SRS.md](./WINDOWS_TOOL_CWD_SRS.md) | **서버도 도구의 cwd 를 듣는다** (IEEE 29148, `FR-WTC-*`). Windows CI 가 드러낸 것이 **검사의 문제가 아니라 제품의 구멍**이었다. **구현 완료** |
+| [WINDOWS_FS_WATCH_SRS.md](./WINDOWS_FS_WATCH_SRS.md) | **Windows 폴더 감시 — 루트 하나의 재귀 감시** (IEEE 29148, `FR-WFW-*`). D-8 이 기대던 폴링이 PERF 1.14 에서 없어져 Windows 에는 **감시도 폴링도 없었다**. Editor 루트에 재귀 감시를 하나 걸어 하위 폴더의 이름 변경을 막지 않는다. git 트리 감시도 같다. **구현 중** |
 | [WORKSPACE_SAVE_CONFLICT_SRS.md](./WORKSPACE_SAVE_CONFLICT_SRS.md) | **워크스페이스 저장 충돌** (IEEE 29148). 접수한 것은 콘솔 로그였고 **처음 판단은 "소음" 이었다.** 재현이 그것을 틀렸다고 확정했다 — 409 는 소음이 아니라 **다른 화면이 만든 창이 사라지는 경로**다(§2.5). **구현 완료** |
 
 ## 언어 정책 (결정 — 2026-09-13, `M8_UNIFIED_SRS` FR-B-1)

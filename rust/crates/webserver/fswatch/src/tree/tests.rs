@@ -1,11 +1,11 @@
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 use std::time::{Duration, Instant};
 
 use super::*;
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 const WAIT: Duration = Duration::from_secs(10);
 
 fn collector() -> (TreeSink, Arc<Mutex<Vec<TreeMsg>>>) {
@@ -15,7 +15,7 @@ fn collector() -> (TreeSink, Arc<Mutex<Vec<TreeMsg>>>) {
     (sink, got)
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 fn wait_for(got: &Mutex<Vec<TreeMsg>>, pred: impl Fn(&[TreeMsg]) -> bool) -> bool {
     let end = Instant::now() + WAIT;
     while Instant::now() < end {
@@ -52,7 +52,7 @@ fn forward_batches_paths_and_lost_wins() {
     );
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 #[test]
 fn change_deep_in_tree_is_reported_and_drop_stops() {
     let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
@@ -60,12 +60,19 @@ fn change_deep_in_tree_is_reported_and_drop_stops() {
         .unwrap_or_else(|e| panic!("{e}"))
         .to_string_lossy()
         .into_owned();
-    let deep = format!("{root}/a/b");
+    let deep = std::path::Path::new(&root)
+        .join("a")
+        .join("b")
+        .to_string_lossy()
+        .into_owned();
     std::fs::create_dir_all(&deep).unwrap_or_else(|e| panic!("{e}"));
     let (sink, got) = collector();
     let w = watch_tree(&root, sink.clone()).unwrap_or_else(|e| panic!("{e}"));
     // FSEvents 는 시작 직후의 쓰기를 놓칠 수 있어 사건이 올 때까지 다시 쓴다.
-    let file = format!("{deep}/c.txt");
+    let file = std::path::Path::new(&deep)
+        .join("c.txt")
+        .to_string_lossy()
+        .into_owned();
     let seen = (0..20).any(|i| {
         std::fs::write(&file, format!("{i}")).unwrap_or_else(|e| panic!("{e}"));
         let end = Instant::now() + Duration::from_millis(500);

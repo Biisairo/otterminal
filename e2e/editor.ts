@@ -214,6 +214,8 @@ export function installEdAdapter(sel: typeof ED_SEL) {
     setScrollTop: (h: any, t: number) => { V(h).scrollDOM.scrollTop = t },
     scrollHeight: (h: any) => V(h).scrollDOM.scrollHeight,
     viewHeight: (h: any) => V(h).scrollDOM.clientHeight,
+    /** CM 이 재지 않은 줄에 쓰는 추정 줄 높이. */
+    defaultLineHeight: (h: any) => V(h).defaultLineHeight,
     revealLine: (h: any, n: number) =>
       V(h).dispatch({ effects: CMg().EditorView.scrollIntoView(pos(h, n, 1), { y: 'nearest' }) }),
     /** sticky scroll 에 고정된 줄 번호들 — 위에서 아래로 (FR-CMR-80). */

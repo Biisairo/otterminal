@@ -103,6 +103,21 @@ pub(crate) fn new_fs_watch(
 }
 
 impl Server {
+    /// 기준점이 될 Editor 루트의 실제 경로다 (WINDOWS_FS_WATCH_SRS FR-WFW-2). 기준점을 쓰지 않는
+    /// OS 는 비어 있다.
+    fn watch_anchor_roots(&self) -> Vec<String> {
+        if !fswatch::ANCHORED {
+            return Vec::new();
+        }
+        self.entries
+            .roots()
+            .unwrap_or_default()
+            .iter()
+            .filter(|r| !r.is_empty())
+            .filter_map(|r| filepath::eval_symlinks(r).ok())
+            .collect()
+    }
+
     /// PUT /api/fs/watch — 그 클라이언트의 감시 집합을 통째로 바꾼다 (FR-ELR-51). 통과하지
     /// 못한 것·없는 것·디렉터리가 아닌 것은 **빠진다**.
     pub(crate) async fn api_fs_watch(&self, r: &mut Req) -> Response {
@@ -114,6 +129,7 @@ impl Server {
         if req_dirs.len() > FS_WATCH_DIRS_MAX {
             return fs_fail(FS_ERR_BAD_REQUEST, "dirs 가 너무 많다");
         }
+        let roots = self.watch_anchor_roots();
         let mut dirs = Vec::with_capacity(req_dirs.len());
         for d in req_dirs {
             let Ok(target) = self.file_allow(&d) else {
@@ -125,7 +141,16 @@ impl Server {
             if !std::fs::metadata(&real).is_ok_and(|st| st.is_dir()) {
                 continue;
             }
-            dirs.push(fswatch::Dir { path: d, real });
+            let anchor = if fswatch::ANCHORED {
+                fswatch::anchor_of(&real, &roots, fswatch::FS_CASE_SENSITIVE)
+            } else {
+                real.clone()
+            };
+            dirs.push(fswatch::Dir {
+                path: d,
+                real,
+                anchor,
+            });
         }
         let Some(watch) = &self.fs.watch else {
             return fs_fail(FS_ERR_BAD_REQUEST, "SSE 구독이 없는 clientId");

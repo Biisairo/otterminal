@@ -145,12 +145,14 @@ for (const lines of [120, 400]) {
         const r = rowOf(line);
         return { line, y: r ? r.y : null, want: edT.lineBox(ed, line).top * k };
       });
-      return { out, samples, same: before === JSON.stringify(edT.minimapRows(ed)) };
+      // 판마다 다른 글꼴 측정을 가르는 진단값이다 — 추정 줄 높이와 실측 줄 높이가 다르면 높이표가 흔들린다.
+      const diag = JSON.stringify({ dlh: edT.defaultLineHeight(ed), h1: edT.lineBox(ed, 1).h, hn: edT.lineBox(ed, n).h, H, L });
+      return { out, samples, diag, same: before === JSON.stringify(edT.minimapRows(ed)) };
     });
 
     for (const s of got.samples) {
       expect(s.y, `줄 ${s.line} 이 미니맵에 그려지지 않았다`).not.toBeNull();
-      expect(Math.abs(s.y - s.want), `줄 ${s.line} 의 미니맵 자리 ${s.y} ≠ ${s.want}`).toBeLessThanOrEqual(2);
+      expect(Math.abs(s.y - s.want), `줄 ${s.line} 의 미니맵 자리 ${s.y} ≠ ${s.want} ${got.diag}`).toBeLessThanOrEqual(2);
     }
     for (const o of got.out) {
       // 보이는 첫 줄이 슬라이더 top 에, 마지막 줄이 bottom 에 걸린다.
@@ -285,7 +287,8 @@ test('V-ELS-27: 줄바꿈이 켜져 있어도 슬라이더 양 끝이 보이는 
       const rows = edT.minimapRows(ed);
       const near = (line: number) => { let r = null; for (const x of rows) { if (x.line <= line) r = x; else break } return r };
       const a = near(first), z = near(last);
-      out.push({ ratio, top: sl.top - mm.top, bottom: sl.bottom - mm.top, aY: a.y, aEnd: a.y + a.h, zY: z.y, zEnd: z.y + z.h });
+      out.push({ ratio, top: sl.top - mm.top, bottom: sl.bottom - mm.top, aY: a.y, aEnd: a.y + a.h, zY: z.y, zEnd: z.y + z.h,
+        diag: JSON.stringify({ dlh: edT.defaultLineHeight(ed), first, last, hLast: edT.lineBox(ed, last).h, H: edT.scrollHeight(ed), L: edT.viewHeight(ed) }) });
     }
     return out;
   });
@@ -293,7 +296,7 @@ test('V-ELS-27: 줄바꿈이 켜져 있어도 슬라이더 양 끝이 보이는 
     expect(o.aY - 2, `${o.ratio}: 첫 줄이 슬라이더 top 아래다`).toBeLessThanOrEqual(o.top);
     expect(o.aEnd + 2, `${o.ratio}: 첫 줄이 슬라이더 top 위다`).toBeGreaterThanOrEqual(o.top);
     expect(o.zY - 2, `${o.ratio}: 끝 줄이 슬라이더 bottom 아래다`).toBeLessThanOrEqual(o.bottom);
-    expect(o.zEnd + 2, `${o.ratio}: 끝 줄이 슬라이더 bottom 위다`).toBeGreaterThanOrEqual(o.bottom);
+    expect(o.zEnd + 2, `${o.ratio}: 끝 줄이 슬라이더 bottom 위다 ${o.diag}`).toBeGreaterThanOrEqual(o.bottom);
   }
 });
 

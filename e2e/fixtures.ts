@@ -8,7 +8,7 @@ import { test as base, expect, Locator } from '@playwright/test';
 import { E2E_BIN, E2E_HOME, E2E_HOST, E2E_PORT0 } from '../playwright.config';
 import { stopDaemon } from './daemon-cleanup';
 import { ED_SEL, installEdAdapter } from './editor';
-import { realPath } from './osenv';
+import { nodeScriptCmd, realPath } from './osenv';
 
 
 /**
@@ -959,7 +959,8 @@ export async function selectTab(tab: Locator): Promise<void> {
  * (`/api/runs/context`·`/api/tools/activity/set`), 그 셸 자신은 프롬프트에 서 있다.
  * 실제 사용에서 전경을 채우는 것은 에이전트 프로세스이고, 여기서는 그 자리를
  * 잠자는 명령 하나로 대신한다 — 무엇이 도는지는 상관이 없다. 서버는 이름을 맞춰
- * 보지 않으므로(FR-SKL-2) **돌고 있다는 사실**만 있으면 된다.
+ * 보지 않으므로(FR-SKL-2) **돌고 있다는 사실**만 있으면 된다. 바쁨은 셸의 **자식 프로세스**로
+ * 판정하므로 셸 안에서 도는 명령(pwsh 의 `sleep` 은 `Start-Sleep` 이다)은 안 된다 — 프로세스를 띄운다.
  *
  * **선 것을 확인하고 돌아온다.** 진입점을 묻는 계기는 탭 이동과 활동 신호뿐이고
  * 되풀이되지 않는다 (M11-B10 이 같은 자리다) — 늦게 서면 그 계기를 이미 지나쳐
@@ -967,12 +968,13 @@ export async function selectTab(tab: Locator): Promise<void> {
  * **같은 `Tools.Busy`** 다.
  */
 export async function keepToolBusy(page: any, toolId?: string | null): Promise<string> {
-  const id = await page.evaluate((t: string | null | undefined) => {
+  const cmd = nodeScriptCmd('setTimeout(() => {}, 300000);');
+  const id = await page.evaluate(({ t, cmd }: { t: string | null | undefined; cmd: string }) => {
     const app = (window as any).app;
     const p = t ? app.tools.get(t) : [...app.tools.values()][0];
-    p._sendText('sleep 300\r');
+    p._sendText(cmd + '\r');
     return p.id as string;
-  }, toolId);
+  }, { t: toolId, cmd });
   await expect
     .poll(() => page.evaluate((t: string) => fetch(`/api/tools/${t}/busy`)
       .then((r: any) => r.json()).then((j: any) => !!j.busy), id),

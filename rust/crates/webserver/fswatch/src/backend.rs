@@ -3,6 +3,7 @@
 //! - inotify(Linux) 는 비재귀 디렉터리 감시가 곧 자식 이벤트다. 그대로 옮긴다.
 //! - kqueue(macOS) 는 fsnotify 처럼 디렉터리 안 항목마다 감시를 걸고, 디렉터리가 바뀌면 다시
 //!   읽어 새 항목을 Create 로 알린다. notify 의 비재귀 kqueue 감시는 자식을 보지 않는다.
+//! - Windows 는 기준점에 재귀로 건다 (WINDOWS_FS_WATCH_SRS FR-WFW-1). 걸러 내기는 Manager 가 한다.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -13,7 +14,7 @@ use notify::event::{EventKind, ModifyKind, RenameMode};
 use notify::{RecursiveMode, Watcher};
 use otter_gocompat::filepath;
 
-use crate::os::KQUEUE_ENTRIES_MAX;
+use crate::os::{ANCHORED, KQUEUE_ENTRIES_MAX};
 use crate::pipeline::{OP_CHMOD, OP_CREATE, OP_REMOVE, OP_RENAME, OP_WRITE, Op, RawEvent};
 
 /// 백엔드가 멎은 이유.
@@ -242,7 +243,12 @@ impl Backend for NotifyBackend {
             return Err("fsnotify: watcher already closed".into());
         };
         let mut c = lock(core);
-        c.w.watch(Path::new(path), RecursiveMode::NonRecursive)
+        let mode = if ANCHORED {
+            RecursiveMode::Recursive
+        } else {
+            RecursiveMode::NonRecursive
+        };
+        c.w.watch(Path::new(path), mode)
             .map_err(|e| err_text(&e).to_string())?;
         c.dirs.insert(path.to_owned(), HashSet::new());
         if PER_ENTRY {

@@ -11,7 +11,7 @@ import * as path from 'path';
 import { APIRequestContext, Page } from '@playwright/test';
 
 import { test, expect, rmTree, switchToEditorRoot, gotoWithEditors } from './fixtures';
-import { TMP, realPath } from './osenv';
+import { TMP, appJoin, cssPath, realPath } from './osenv';
 
 let REPO = '';
 const j = (...p: string[]) => path.join(...p);
@@ -60,13 +60,12 @@ const setSide = (page: Page, side: string) => page.evaluate((sd) => {
 }, side);
 
 /** 포커스 칸에서 조건에 맞는 탭의 id. */
-const tabId = (page: Page, kind: 'file' | 'diff', p: string) => page.evaluate(([k, rel, root]) => {
+const tabId = (page: Page, kind: 'file' | 'diff', p: string) => page.evaluate(([k, rel, abs]) => {
   const a = (window as any).app;
   const pn = a.testing.flattenPanes(a.testing.aw().layout).find((x: any) => x.id === a.focused);
-  const abs = root + '/' + rel;
   const t = pn.tabs.find((x: any) => k === 'file' ? x.filePath === abs : x.gitView === 'diff' && x.diffTarget && x.diffTarget.path === rel);
   return t ? t.id : '';
-}, [kind, p, REPO] as const);
+}, [kind, p, appJoin(REPO, p)] as const);
 
 const go = (page: Page, tid: string) => page.evaluate((id) => { const a = (window as any).app; a.layout.tabOps.switchTab(a.focused, id) }, tid);
 
@@ -81,7 +80,7 @@ const visibleIn = (page: Page, sel: string) => page.evaluate((s) => {
   return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
 }, sel);
 
-const EXP_ROW = (rel: string) => `#area .ed-side .ed-tree .ed-row.sel[data-path="${REPO}/${rel}"]`;
+const EXP_ROW = (rel: string) => `#area .ed-side .ed-tree .ed-row.sel[data-path="${cssPath(appJoin(REPO, rel))}"]`;
 const CHG_ROW = (rel: string) => `#area .ed-side .git-changes .git-file.sel[data-path="${rel}"]`;
 
 /** Diff 탭(LAST)과 파일 탭(DEEP)을 하나씩 고정으로 만든다. */
@@ -99,11 +98,11 @@ test.describe('FR-FHL-10 — 옮겨 간 하이라이트가 보이게 한다', ()
     const t = await twoTabs(page);
     await go(page, t.diff);
     await setSide(page, 'explorer');
-    await page.evaluate((root) => {
+    await page.evaluate((dir) => {
       const a = (window as any).app; const tr = a.testing.edTree(a.testing.aw());
-      for (const p of [...tr._open]) if (p.startsWith(root + '/d059')) tr.selector.toggle(p);
+      for (const p of [...tr._open]) if (p.startsWith(dir)) tr.selector.toggle(p);
       tr.list.closest('.ed-tree').scrollTop = 0; tr.list.scrollTop = 0;
-    }, REPO);
+    }, appJoin(REPO, 'd059'));
     await go(page, t.file);
     await expect.poll(() => visibleIn(page, EXP_ROW(DEEP))).toBe(true);
   });

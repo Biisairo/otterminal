@@ -5,6 +5,7 @@ import { createInterface } from 'readline';
 import { E2E_BIN, E2E_HOME, E2E_HOST } from '../playwright.config';
 import { stopDaemon } from './daemon-cleanup';
 import { test, expect, hermeticEnv, pingUntilUp, waitForInit, waitShellReady, JSON_HDR } from './fixtures';
+import { daemonHandover } from './osenv';
 
 /**
  * PERF M6 §3.6 채팅 인계 (FR-CKP-1~6, NFR-CKP-1, D-72~D-74).
@@ -53,6 +54,7 @@ function chatMcp(env: NodeJS.ProcessEnv, tool: string, session: string): Rpc {
 }
 
 test('H1 (NFR-CKP-1): 데몬 교체 뒤 방·참가자·트리 규칙이 같고, 쉬던 chat-mcp 는 스스로 다시 붙는다', async ({ browser, otterServer }) => {
+  test.skip(!daemonHandover, '이 OS 에는 세션 유지 교체가 없다 (D-DSK-7)');
   test.setTimeout(240_000);
   const port = otterServer.port + PORT_OFFSET;
   const home = E2E_HOME + '/handover-' + otterServer.port;

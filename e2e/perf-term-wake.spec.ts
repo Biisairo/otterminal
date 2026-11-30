@@ -6,6 +6,7 @@ import { Page } from '@playwright/test';
 import { E2E_BIN, E2E_HOME, E2E_HOST } from '../playwright.config';
 import { stopDaemon } from './daemon-cleanup';
 import { test, expect, hermeticEnv, pingUntilUp, waitForInit, waitShellReady, waitSettled, JSON_HDR } from './fixtures';
+import { nodeScriptCmd } from './osenv';
 
 /**
  * PERF M2 §2.5 깨움·잠듦 (FR-TRM-3·4, NFR-PRF-6·14, D-15·D-16·D-19).
@@ -56,6 +57,10 @@ const blank = `p => {
   return true;
 }`;
 
+/** 화면과 기록을 지운다. 입력한 줄(스크립트 경로)이 첫 줄에 남지 않았는지는 `CLEAR_MARK` 로 본다. */
+const CLEAR = "process.stdout.write('\\x1b[H\\x1b[2J\\x1b[3J');";
+const CLEAR_MARK = 'otter-node-';
+
 async function run(request: any, id: string, text: string) {
   const res = await request.post('/api/tools/input', { headers: JSON_HDR, data: { id, text, execute: true } });
   expect(res.ok()).toBe(true);
@@ -96,9 +101,9 @@ async function sleepInSlot0(page: Page, request: any, s: { pane: string; x: stri
   await switchIn(page, s.pane, s.xTab, 1);
   await waitSettled(page);
   await expect.poll(() => onPane(page, s.x, 1, 'p => !!p.term && p._seqLive'), { timeout: 15000 }).toBe(true);
-  await run(request, s.x, "printf '\\033[H\\033[2J\\033[3J'");
+  await run(request, s.x, nodeScriptCmd(CLEAR));
   for (const slot of [0, 1]) {
-    await expect.poll(() => onPane(page, s.x, slot, 'p => p.term.buffer.active.length <= p.term.rows && !(p.term.buffer.active.getLine(0)?.translateToString(true) || "").includes("printf")'), { timeout: 15000 }).toBe(true);
+    await expect.poll(() => onPane(page, s.x, slot, `p => p.term.buffer.active.length <= p.term.rows && !(p.term.buffer.active.getLine(0)?.translateToString(true) || "").includes("${CLEAR_MARK}")`), { timeout: 15000 }).toBe(true);
   }
   await switchIn(page, s.pane, s.yTab, 0);
   await expect.poll(() => onPane(page, s.x, 0, asleep), { timeout: SLEEP_MS + 5000 }).toBe(true);
@@ -132,7 +137,7 @@ test.describe('PERF 2.5 깨움·잠듦', () => {
         if (new DataView(u8.buffer, u8.byteOffset, u8.length).getUint32(1, false) === sid) w.__sleepBytes += u8.length;
       });
     }, sid);
-    await run(request, s.x, 'for i in $(seq 1 300); do echo sleep-out-$i; done; echo sleep-$((1+1))-done');
+    await run(request, s.x, nodeScriptCmd("for (let i = 1; i <= 300; i++) console.log('sleep-out-' + i); console.log('sleep-' + (1 + 1) + '-done');"));
     await expect.poll(async () => {
       const o = await request.get('/api/tools/output?id=' + s.x + '&strip=1');
       return o.ok() && ((await o.json()).text || '').includes('sleep-2-done');
@@ -147,7 +152,7 @@ test.describe('PERF 2.5 깨움·잠듦', () => {
     await page.setViewportSize({ width: 1600, height: 900 });
     const s = await twoTabs(page);
     await sleepInSlot0(page, request, s);
-    await run(request, s.x, "for i in $(seq 1 1500); do printf '\\033[3%dmline-%04d\\033[0m \\033[1mtail\\033[0m\\n' $((i%7+1)) $i; done; echo lines-$((1+1))-done");
+    await run(request, s.x, nodeScriptCmd("let s = ''; for (let i = 1; i <= 1500; i++) s += '\\x1b[3' + (i % 7 + 1) + 'mline-' + String(i).padStart(4, '0') + '\\x1b[0m \\x1b[1mtail\\x1b[0m\\n'; process.stdout.write(s + 'lines-' + (1 + 1) + '-done\\n');"));
     await expect.poll(() => onPane(page, s.x, 1, hasText('lines-2-done')), { timeout: 20000 }).toBe(true);
     const woke = await wakeAndCompare(page, s, 'lines-2-done');
     expect(woke.lines.some((l: string) => l.includes('line-0001'))).toBe(true);
@@ -157,9 +162,9 @@ test.describe('PERF 2.5 깨움·잠듦', () => {
     await page.setViewportSize({ width: 1600, height: 900 });
     const s = await twoTabs(page);
     await sleepInSlot0(page, request, s);
-    const tui = 'node -e "const o=process.stdout;o.write(\'\\x1b[?1049h\\x1b[?2004h\\x1b[?1000h\\x1b[?1006h\');let i=0;' +
-      'const t=setInterval(()=>{let s=\'\';for(let r=1;r<=12;r++)s+=\'\\x1b[\'+r+\';1H\\x1b[3\'+(r%7+1)+\'mframe \'+i+\' row \'+r+\'\\x1b[K\\x1b[0m\';' +
-      'o.write(s+\'\\x1b[14;5H\');if(++i>=80){clearInterval(t);setInterval(()=>{},100000);o.write(\'\\x1b[15;1Htui-\'+\'done\\x1b[3;7H\')}},20)"';
+    const tui = nodeScriptCmd("const o=process.stdout;o.write('\\x1b[?1049h\\x1b[?2004h\\x1b[?1000h\\x1b[?1006h');let i=0;" +
+      "const t=setInterval(()=>{let s='';for(let r=1;r<=12;r++)s+='\\x1b['+r+';1H\\x1b[3'+(r%7+1)+'mframe '+i+' row '+r+'\\x1b[K\\x1b[0m';" +
+      "o.write(s+'\\x1b[14;5H');if(++i>=80){clearInterval(t);setInterval(()=>{},100000);o.write('\\x1b[15;1Htui-'+'done\\x1b[3;7H')}},20)");
     await run(request, s.x, tui);
     await expect.poll(() => onPane(page, s.x, 1, hasText('tui-done')), { timeout: 20000 }).toBe(true);
     const woke = await wakeAndCompare(page, s, 'tui-done');
@@ -191,9 +196,9 @@ test.describe('PERF 2.5 깨움·잠듦', () => {
       const s = await twoTabs(page);
       await switchIn(page, s.pane, s.xTab, 0);
       await waitSettled(page);
-      await run(ctx.request, s.x, "printf '\\033[H\\033[2J\\033[3J'");
+      await run(ctx.request, s.x, nodeScriptCmd(CLEAR));
       await expect.poll(() => onPane(page, s.x, 0, 'p => p.term.buffer.active.length <= p.term.rows'), { timeout: 15000 }).toBe(true);
-      await run(ctx.request, s.x, "seq -f 'C%05g tail' 1 8000; echo compact-$((1+1))-done");
+      await run(ctx.request, s.x, nodeScriptCmd("let s = ''; for (let i = 1; i <= 8000; i++) s += 'C' + String(i).padStart(5, '0') + ' tail\\n'; process.stdout.write(s + 'compact-' + (1 + 1) + '-done\\n');"));
       await expect.poll(() => onPane(page, s.x, 0, hasText('compact-2-done')), { timeout: 30000 }).toBe(true);
       await waitSettled(page);
       const ref: any = await onPane(page, s.x, 0, dump);

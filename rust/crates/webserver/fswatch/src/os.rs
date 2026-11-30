@@ -24,14 +24,46 @@ fn on_network_volume(p: &str) -> bool {
     cfg!(target_os = "macos") && p.starts_with(NETWORK_VOLUME_PREFIX)
 }
 
+/// 등록 디렉터리마다가 아니라 기준점 하나에 재귀로 감시하는가 (WINDOWS_FS_WATCH_SRS FR-WFW-1·9).
+/// Windows 의 감시 핸들은 그 디렉터리와 조상의 이름 변경을 막는다 — 핸들을 루트에만 둔다.
+pub const ANCHORED: bool = cfg!(windows);
+
+/// 기준점: `real` 을 품는 루트 가운데 가장 긴 것을 `real` 의 철자로 돌려준다. 없으면 `real` 이다
+/// (FR-WFW-2). 경계는 경로 조각으로 판정한다.
+pub fn anchor_of(real: &str, roots: &[String], case_sensitive: bool) -> String {
+    let mut best = 0;
+    for r in roots {
+        if r.len() <= best {
+            continue;
+        }
+        let Some(head) = real.get(..r.len()) else {
+            continue;
+        };
+        let same = if case_sensitive {
+            head == r
+        } else {
+            head.eq_ignore_ascii_case(r)
+        };
+        let rest = &real[r.len()..];
+        if same && (rest.is_empty() || r.ends_with(is_sep) || rest.starts_with(is_sep)) {
+            best = r.len();
+        }
+    }
+    if best == 0 {
+        real.to_owned()
+    } else {
+        real[..best].to_owned()
+    }
+}
+
+fn is_sep(c: char) -> bool {
+    c == '/' || c == '\\'
+}
+
 /// 감시를 걸어도 되는 디렉터리인가 (FR-ELR-55).
 /// - kqueue: 네트워크 볼륨이 아니고 항목이 상한 이하.
-/// - inotify: 언제나 참.
-/// - Windows: 언제나 거짓 — 감시 핸들이 디렉터리와 조상의 이름 변경·이동을 막는다 (D-8).
+/// - inotify·Windows: 언제나 참.
 pub fn watchable(real: &str) -> bool {
-    if cfg!(windows) {
-        return false;
-    }
     if !cfg!(any(
         target_os = "macos",
         target_os = "freebsd",
@@ -49,3 +81,6 @@ pub fn watchable(real: &str) -> bool {
         Err(_) => false,
     }
 }
+
+#[cfg(test)]
+mod tests;

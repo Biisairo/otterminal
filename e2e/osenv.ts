@@ -5,8 +5,9 @@
  * 흩어지면 한쪽만 고쳐진다 — 스펙은 여기 있는 이름을 부르고, 무엇이 OS 마다
  * 다른가는 이 파일만 안다.
  */
-import { realpathSync } from 'fs';
+import { mkdtempSync, realpathSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
+import { join } from 'path';
 
 export const isWin = process.platform === 'win32';
 
@@ -155,6 +156,34 @@ export function echoCmd(text: string): string {
  * 언젠가 다른 전송이 붙어도 물음은 그대로다.
  */
 export const ptyRecordsRawOutput = !isWin;
+
+/**
+ * 앱이 낸 터미널 질의(DA·커서 위치)가 PTY 를 지나 **우리에게 오는가**.
+ *
+ * POSIX PTY 는 질의 바이트를 그대로 흘려 데몬이나 브라우저가 답한다 (PERF D-23). ConPTY 는 conhost 가
+ * 화면을 쥐고 그 사이에 끼므로, 누가 답하는지를 우리가 정할 수 없다. 그래서 그 OS 에서는 **답이 하나씩
+ * 온다**는 것만 잰다.
+ */
+export const ptyPassesQueries = !isWin;
+
+/**
+ * 이 OS 에 데몬의 세션 유지 교체가 있는가 — POSIX 터미널만 갖는다 (DAEMON_SESSION_KEEP_SRS D-DSK-7).
+ * Rust 쪽 짝은 `otter_shared_testpath::caps::daemon_handover` 다.
+ */
+export const daemonHandover = !isWin;
+
+/**
+ * node 로 돌릴 스크립트를 임시 파일에 쓰고, 그것을 부르는 조각을 준다.
+ *
+ * bash 와 pwsh 는 반복·산술·이스케이프 문법이 다르다. `node -e "…"` 도 두 셸의 따옴표 규칙이 달라 같은
+ * 글이 같은 인자가 되지 않는다. 파일 경로 하나만 넘기면 두 셸에서 같은 일을 한다. 입력한 줄에는 경로만
+ * 있으므로, 스크립트가 찍는 표지가 입력의 메아리와 섞이지 않는다.
+ */
+export function nodeScriptCmd(src: string): string {
+  const f = join(mkdtempSync(join(tmpdir(), 'otter-node-')), 's.js');
+  writeFileSync(f, src);
+  return `node "${slash(f)}"`;
+}
 
 /**
  * **번호가 붙은 줄 N 개**를 내는 조각 (`<prefix>1<suffix>` … `<prefix>N<suffix>`).

@@ -82,6 +82,8 @@ async function loadTermPane(page: Page) {
     (window as any).TERM_HELD_PREVIEW_CHARS = 120;
     // PERF 5.4: 커서 깜빡임(`term-blink.js`)이 읽는다. `constants-term.js` 와 같은 값.
     (window as any).TERM_BLINK_IDLE_MS = 10000;
+    // WEB_BRAND_ART_SRS: 연결 끊김 그림. 패널이 만들어질 때 미리 읽는다. `constants-term.js` 와 같은 값.
+    (window as any).TERM_LOST_ART = 'assets/brand/otter-14-red.svg';
   });
   await page.addScriptTag({ path: TIMER_HUB_JS });
   await page.addScriptTag({ path: API_JS });

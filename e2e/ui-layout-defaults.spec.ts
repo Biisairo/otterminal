@@ -232,13 +232,13 @@ async function matchesBaseline(page: Page, request: APIRequestContext) {
     return;
   }
 
+  // 사람이 다시 뜨러 오는 대신 **뜬 것을 넘긴다** — CI 는 실패한 회차의 `test-results/` 를 아티팩트로
+  // 올리므로, 기준선이 없거나 낡았으면 그 파일을 `e2e/baseline/` 에 넣어 커밋하면 된다. 러너에서만 뜰 수
+  // 있는 판(linux·win32)이 낡았을 때도 같은 길이다.
+  const drop = path.join(process.cwd(), 'test-results', path.basename(BASELINE));
+  fs.mkdirSync(path.dirname(drop), { recursive: true });
+  fs.writeFileSync(drop, JSON.stringify(now, null, 1) + '\n');
   if (!fs.existsSync(BASELINE)) {
-    // 이 판의 기준선이 아직 없다. 사람이 다시 뜨러 오는 대신 **뜬 것을 넘긴다** —
-    // CI 는 실패한 회차의 `test-results/` 를 아티팩트로 올리므로, 그 파일을
-    // `e2e/baseline/` 에 넣어 커밋하면 다음 회차부터 대조가 선다.
-    const drop = path.join(process.cwd(), 'test-results', path.basename(BASELINE));
-    fs.mkdirSync(path.dirname(drop), { recursive: true });
-    fs.writeFileSync(drop, JSON.stringify(now, null, 1) + '\n');
     expect(false, `이 판(${PLATFORM})의 기준선이 없다 — 방금 뜬 것을 ${drop} 에 ` +
       `남겼다. 그 파일을 e2e/baseline/${path.basename(BASELINE)} 로 커밋하라 (§9)`).toBe(true);
   }
@@ -305,7 +305,7 @@ async function matchesBaseline(page: Page, request: APIRequestContext) {
       if (String(a[p]) !== String(b[p])) diffs.push(`${k} :: ${p} ${a[p]} → ${b[p]}`);
     }
   }
-  expect(diffs, `계산값이 달라진 자리 ${diffs.length}개:\n` + diffs.slice(0, 40).join('\n')).toEqual([]);
+  expect(diffs, `계산값이 달라진 자리 ${diffs.length}개 (의도한 변경이면 ${drop} 를 기준선으로 커밋하라):\n` + diffs.slice(0, 40).join('\n')).toEqual([]);
 
   /**
    * FR-DSY-31: **기준선은 문서가 갖는다** — `check-file-size.mjs` 가 모듈 크기에서

@@ -28,11 +28,13 @@ impl fmt::Display for NotAttached {
 
 impl std::error::Error for NotAttached {}
 
-/// 등록할 디렉터리 하나. path 는 클라이언트의 철자, real 은 실제 경로다.
+/// 등록할 디렉터리 하나. path 는 클라이언트의 철자, real 은 실제 경로, anchor 는 감시를 거는
+/// 디렉터리다 (WINDOWS_FS_WATCH_SRS FR-WFW-2). 기준점을 쓰지 않는 OS 는 anchor 가 real 이다.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dir {
     pub path: String,
     pub real: String,
+    pub anchor: String,
 }
 
 pub type WatchableFn = Arc<dyn Fn(&str) -> bool + Send + Sync>;
@@ -76,6 +78,10 @@ struct State {
     refs: HashMap<String, u32>,
     /// 실제 경로 → 철자 → 참조 수.
     spell: HashMap<String, HashMap<String, u32>>,
+    /// 기준점 → 그 아래 감시 중인 실제 경로 수 (FR-WFW-3).
+    anchors: HashMap<String, u32>,
+    /// 실제 경로 → 기준점.
+    anchor_of: HashMap<String, String>,
     backend: Option<Box<dyn Backend>>,
     /// 지금 백엔드의 세대. 멎은 백엔드가 지금 것인지 가른다.
     generation: u64,
@@ -172,7 +178,7 @@ impl Manager {
             if next.contains_key(&d.path) {
                 continue;
             }
-            if old.get(&d.path) == Some(&d.real) || self.acquire(&mut g, &d.path, &d.real) {
+            if old.get(&d.path) == Some(&d.real) || self.acquire(&mut g, d) {
                 next.insert(d.path.clone(), d.real.clone());
             }
         }
@@ -197,15 +203,20 @@ impl Manager {
         }
     }
 
-    fn acquire(&self, g: &mut State, sp: &str, real: &str) -> bool {
+    fn acquire(&self, g: &mut State, d: &Dir) -> bool {
+        let (sp, real, anchor) = (d.path.as_str(), d.real.as_str(), d.anchor.as_str());
         if g.backend.is_none() || !(self.0.watchable)(real) {
             return false;
         }
         if g.refs.get(real).copied().unwrap_or(0) == 0 {
-            let ok = g.backend.as_mut().is_some_and(|b| b.add(real).is_ok());
-            if !ok {
-                return false;
+            if g.anchors.get(anchor).copied().unwrap_or(0) == 0 {
+                let ok = g.backend.as_mut().is_some_and(|b| b.add(anchor).is_ok());
+                if !ok {
+                    return false;
+                }
             }
+            *g.anchors.entry(anchor.to_owned()).or_default() += 1;
+            g.anchor_of.insert(real.to_owned(), anchor.to_owned());
         }
         *g.refs.entry(real.to_owned()).or_default() += 1;
         *g.spell
@@ -266,10 +277,10 @@ impl Manager {
         }
         g.restarts += 1;
         self.start(&mut g);
-        let reals: Vec<String> = g.refs.keys().cloned().collect();
+        let anchors: Vec<String> = g.anchors.keys().cloned().collect();
         if let Some(b) = g.backend.as_mut() {
-            for real in reals {
-                let _ = b.add(&real);
+            for anchor in anchors {
+                let _ = b.add(&anchor);
             }
         }
     }
@@ -340,8 +351,19 @@ fn release(g: &mut State, sp: &str, real: &str) {
     }
     g.refs.remove(real);
     g.spell.remove(real);
+    let Some(anchor) = g.anchor_of.remove(real) else {
+        return;
+    };
+    let left = g.anchors.get_mut(&anchor).map(|n| {
+        *n -= 1;
+        *n
+    });
+    if left.is_some_and(|n| n > 0) {
+        return;
+    }
+    g.anchors.remove(&anchor);
     if let Some(b) = g.backend.as_mut() {
-        let _ = b.remove(real);
+        let _ = b.remove(&anchor);
     }
 }
 
