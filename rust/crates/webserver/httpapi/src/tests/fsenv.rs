@@ -264,22 +264,38 @@ pub(crate) fn golden_os(s: &str) -> String {
     if !cfg!(windows) {
         return s.to_owned();
     }
+    const NTFS_TICK_NS: u64 = 100;
     let ns = regex::Regex::new(r#""(\d{17})\d{2}""#).unwrap();
-    ns.replace_all(&s.replace(r"\\", "/"), r#""${1}00""#)
+    let slashed = s.replace(r"\\", "/");
+    let s = ns.replace_all(&slashed, r#""${1}00""#);
+    // 파일 표식은 `<나노초 16진>-<크기>` 다.
+    let hex_ns = regex::Regex::new(r#""([0-9a-f]{16})-(\d+)""#).unwrap();
+    hex_ns
+        .replace_all(&s, |c: &regex::Captures<'_>| {
+            let v = u64::from_str_radix(&c[1], 16).unwrap_or_default();
+            format!("\"{:x}-{}\"", v - v % NTFS_TICK_NS, &c[2])
+        })
         .into_owned()
 }
 
-/// 골든 요청 안의 유닉스 절대경로(`"/etc"`·`=/etc`)를 이 OS 의 절대경로로 바꾼다. Windows 는 현재
-/// 볼륨(`C:`)을 앞에 붙인다. 다른 OS 는 그대로다.
-pub(crate) fn golden_abs(s: &str) -> String {
+/// 골든 요청 안의 유닉스 절대경로(`"/etc"`·`=/etc`)를 이 OS 에서 절대경로인 `<base>/etc` 로
+/// 옮긴다(Windows). 제품은 경로가 있는지를 루트 밖 판정보다 먼저 보므로, 부르는 쪽이 그 자리를
+/// 만들어 둔다. 응답은 [`golden_unabs`] 로 되돌린다. 다른 OS 는 그대로다.
+pub(crate) fn golden_abs(s: &str, base: &str) -> String {
     if !cfg!(windows) {
         return s.to_owned();
     }
-    let root = otter_shared_testpath::root();
-    let vol = slash_path(root.to_string_lossy().trim_end_matches(['\\', '/']));
     let abs = regex::Regex::new(r#"(["=])/([A-Za-z])"#).unwrap();
-    abs.replace_all(s, format!("${{1}}{vol}/${{2}}").as_str())
+    abs.replace_all(s, format!("${{1}}{base}/${{2}}").as_str())
         .into_owned()
+}
+
+/// [`golden_abs`] 가 옮긴 경로를 응답에서 되돌린다. `{ROOT}` 를 가린 뒤에 부른다.
+pub(crate) fn golden_unabs(s: &str, base: &str) -> String {
+    if !cfg!(windows) {
+        return s.to_owned();
+    }
+    s.replace(&format!("{base}/"), "/")
 }
 
 /// 골든의 `{ROOT}` 자리에 넣을 루트다. 구분자를 `/` 로 적는다 — 제품이 OS 꼴로 정리한다.
