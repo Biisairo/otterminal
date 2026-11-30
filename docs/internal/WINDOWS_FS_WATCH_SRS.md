@@ -139,6 +139,7 @@ Windows 에서 밖에서 바꾼 파일과 폴더가 탐색기·편집기·diff·
 | Windows 의 `PUT /api/fs/watch` 응답 `watching` 이 언제나 비었다 | 감시를 건 디렉터리가 실린다 | FR-WFW-8 |
 | Windows 의 git status 가 작업 트리 변화의 계기를 받지 않고 주기로 물러섰다 | 저장소 루트 재귀 감시로 계기를 받는다 | FR-WFW-10 |
 | Windows 에서 Editor 루트 폴더 자신의 이름 변경을 막는 것이 없었다 | 화면에 보이는 동안 막힌다 | C-1 |
+| (모든 OS) git 트리 감시가 서도 status 를 돌리지 않았다 — 기준선과 감시 사이의 변경을 놓쳤다 | 감시가 서면 그 저장소를 한 번 kick 한다(debounce 뒤 status 1회) | 2026-11-30 CI e2e D9(Windows): 기준선 관측 뒤, 감시가 서기 전에 쓴 파일이 끝내 반영되지 않았다. 감시가 선 뒤에는 회차도 돌지 않는다(PERF D-61). hub 시험 `armed_watch_catches_up_once` |
 
 ## 8. 리스크 (Risks)
 

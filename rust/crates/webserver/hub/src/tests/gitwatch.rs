@@ -767,7 +767,21 @@ async fn quiet_watch_runs_no_status() {
     idle(Duration::from_secs(60)).await;
     assert_eq!(tree.roots(), vec!["/r"], "저장소 트리를 감시하지 않았다");
     assert!(sig.s().sig_calls > 0, "signature 회차가 돌지 않았다");
-    assert_eq!(sig.calls(), 0, "감시 사건이 없는데 git status 를 돌렸다");
+    assert_eq!(sig.calls(), 1, "감시를 세운 직후의 맞추기 말고는 git status 를 돌리지 않는다");
+    stop.cancel();
+}
+
+// 기준선(브라우저가 받은 관측)과 감시가 서는 사이의 변경은 사건이 없다 — 감시를 세우면 한 번 맞춘다.
+#[tokio::test(start_paused = true)]
+async fn armed_watch_catches_up_once() {
+    let sig = FakeSigner::with(&[(&rp(), "a")]);
+    let tree = FakeTree::default();
+    let (w, stop) = started(&sig, Some(&tree));
+    w.hold_topic(&rp(), &sig.obs(&rp()).unwrap_or_default());
+    idle(GIT_KICK_DEBOUNCE + Duration::from_millis(100)).await;
+    assert_eq!(sig.calls(), 1, "감시를 세운 뒤 맞추지 않았다");
+    idle(Duration::from_secs(60)).await;
+    assert_eq!(sig.calls(), 1, "맞추기는 한 번이다");
     stop.cancel();
 }
 
@@ -778,20 +792,21 @@ async fn worktree_event_kicks_status() {
     let (w, stop) = started(&sig, Some(&tree));
     w.hold_topic(&rp(), &sig.obs(&rp()).unwrap_or_default());
     idle(Duration::from_secs(5)).await;
+    assert_eq!(sig.calls(), 1, "감시를 세운 직후의 맞추기");
     tree.emit(
         &rp(),
         TreeEvent::Paths(&paths(&[rin(".git/index").as_str()])),
     );
     idle(GIT_KICK_DEBOUNCE * 2).await;
-    assert_eq!(sig.calls(), 0, ".git 아래 사건은 계기가 아니다");
+    assert_eq!(sig.calls(), 1, ".git 아래 사건은 계기가 아니다");
     tree.emit(
         &rp(),
         TreeEvent::Paths(&paths(&[rin("src/a.txt").as_str()])),
     );
     idle(GIT_KICK_DEBOUNCE + Duration::from_millis(100)).await;
-    assert_eq!(sig.calls(), 1, "작업 트리 사건이 status 를 당기지 않았다");
+    assert_eq!(sig.calls(), 2, "작업 트리 사건이 status 를 당기지 않았다");
     idle(Duration::from_secs(60)).await;
-    assert_eq!(sig.calls(), 1, "사건 하나에 status 가 여러 번 돌았다");
+    assert_eq!(sig.calls(), 2, "사건 하나에 status 가 여러 번 돌았다");
     stop.cancel();
 }
 
@@ -818,7 +833,7 @@ async fn watch_overflow_falls_back_to_rounds() {
     let (w, stop) = started(&sig, Some(&tree));
     w.hold_topic("/r", &sig.obs("/r").unwrap_or_default());
     idle(Duration::from_secs(20)).await;
-    assert_eq!(sig.calls(), 0);
+    assert_eq!(sig.calls(), 1, "감시를 세운 직후의 맞추기 말고는 돌지 않는다");
     tree.emit("/r", TreeEvent::Lost);
     assert_eq!(lock(&tree.0).dropped, 1, "넘친 감시를 놓지 않았다");
     idle(Duration::from_secs(60)).await;

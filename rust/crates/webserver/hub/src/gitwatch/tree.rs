@@ -77,7 +77,13 @@ impl GitWatcher {
                 _ => Some(guard),
             }
         };
+        let armed = stale.is_none();
         drop(stale);
+        // 기준선은 감시가 서기 전의 관측이다 — 그 사이의 변경은 사건이 없으므로 한 번 맞춘다.
+        if armed && let Some(w) = self.me.upgrade() {
+            let sep = std::path::MAIN_SEPARATOR_STR;
+            w.kick(&[format!("{}{sep}", repo.strip_suffix(sep).unwrap_or(repo))]);
+        }
     }
 
     /// 감시가 넘쳤다. 감시를 놓고 그 저장소를 워크트리 회차로 돌린다.

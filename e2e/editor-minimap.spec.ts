@@ -146,7 +146,9 @@ for (const lines of [120, 400]) {
         return { line, y: r ? r.y : null, want: edT.lineBox(ed, line).top * k };
       });
       // 판마다 다른 글꼴 측정을 가르는 진단값이다 — 추정 줄 높이와 실측 줄 높이가 다르면 높이표가 흔들린다.
-      const diag = JSON.stringify({ dlh: edT.defaultLineHeight(ed), h1: edT.lineBox(ed, 1).h, hn: edT.lineBox(ed, n).h, H, L });
+      const canvas = v.el.querySelector(edT.sel.minimap).querySelector('canvas');
+      const diag = JSON.stringify({ dlh: edT.defaultLineHeight(ed), h1: edT.lineBox(ed, 1).h, hn: edT.lineBox(ed, n).h, H, L,
+        mmH: mm.height, canvasH: canvas && canvas.style.height, viewL: edT.viewHeight(ed) });
       return { out, samples, diag, same: before === JSON.stringify(edT.minimapRows(ed)) };
     });
 
@@ -286,8 +288,10 @@ test('V-ELS-27: 줄바꿈이 켜져 있어도 슬라이더 양 끝이 보이는 
       const sl = v.el.querySelector(edT.sel.minimapSlider).getBoundingClientRect();
       const rows = edT.minimapRows(ed);
       const near = (line: number) => { let r = null; for (const x of rows) { if (x.line <= line) r = x; else break } return r };
-      const a = near(first), z = near(last);
-      out.push({ ratio, top: sl.top - mm.top, bottom: sl.bottom - mm.top, aY: a.y, aEnd: a.y + a.h, zY: z.y, zEnd: z.y + z.h,
+      // 한 픽셀 행에는 그 행의 첫 줄만 그린다 — 건너뛴 줄은 다음에 그린 행 앞까지에 놓인다.
+      const after = (line: number) => rows.find((x: any) => x.line > line);
+      const a = near(first), z = near(last), zn = after(last);
+      out.push({ ratio, top: sl.top - mm.top, bottom: sl.bottom - mm.top, aY: a.y, aEnd: a.y + a.h, zY: z.y, zEnd: Math.max(z.y + z.h, zn ? zn.y : 0),
         diag: JSON.stringify({ dlh: edT.defaultLineHeight(ed), first, last, hLast: edT.lineBox(ed, last).h, H: edT.scrollHeight(ed), L: edT.viewHeight(ed) }) });
     }
     return out;
