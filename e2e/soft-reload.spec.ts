@@ -215,6 +215,15 @@ test.describe('내부 새로고침 (SOFT_RELOAD_SRS)', () => {
       }, stored);
       await openExplorerSide(page);
       const sub = path.join(base, 'sub');
+      // FR-ELR-66: 새 겹(sub)을 건 등록이 끝나면 맞추기가 한 번 돈다. 그 맞추기가 끝난 뒤에 써야 새로고침 버튼만이 읽는다.
+      const subKey = JSON.stringify(sub).slice(1, -1);
+      const caught = { armed: false, done: false };
+      page.on('request', (r) => {
+        if (r.url().includes('/api/fs/watch') && (r.postData() || '').includes(subKey)) caught.armed = true;
+      });
+      page.on('requestfinished', (r) => {
+        if (caught.armed && r.url().includes('/api/fs/stamps')) caught.done = true;
+      });
       await page.locator(`.ed-tree .ed-row[data-path="${cssPath(sub)}"]`).click();
       await expect(page.locator(`.ed-tree .ed-row[data-path="${cssPath(path.join(sub, 'a.txt'))}"]`))
         .toBeVisible({ timeout: 10000 });
@@ -225,6 +234,7 @@ test.describe('내부 새로고침 (SOFT_RELOAD_SRS)', () => {
         // 탐색기의 틱(색·겹 스탬프·열린 파일, FR-OPT-4-2)을 멈춘다 — 새로고침 버튼만이 다시 읽게.
         if (a.testing.edGitPoll) a.testing.edGitPoll.stop();
       });
+      await expect.poll(() => caught.done, { timeout: 10000 }).toBe(true);
       fs.writeFileSync(path.join(sub, 'b.txt'), 'B\n');
       // 폴링이 서 있으므로 저절로는 오지 않는다.
       // **예외 (`TEST-16`)**: 그 행이 **서지 않음**을 잰다.
