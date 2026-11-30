@@ -29,9 +29,13 @@ pub(crate) struct Harness {
 
 impl Drop for Harness {
     fn drop(&mut self) {
+        eprintln!("DIAG {}", "drop: srv.close");
         self.srv.close();
+        eprintln!("DIAG {}", "drop: svc.close");
         self.svc.close();
+        eprintln!("DIAG {}", "drop: mesh.close");
         self.mesh.close();
+        eprintln!("DIAG {}", "drop: fields");
     }
 }
 
@@ -51,6 +55,7 @@ pub(crate) fn new_harness_as(
         .unwrap();
     let _g = rt.enter();
     let idir = TempDir::new().unwrap();
+    eprintln!("DIAG {}", "harness: identity");
     let id = id.unwrap_or_else(|| load_or_create_identity(idir.path()).unwrap());
     let sdir = tempfile::Builder::new()
         .prefix("ottercs")
@@ -59,6 +64,7 @@ pub(crate) fn new_harness_as(
     let path = sdir.path().join("c.sock");
     let mut mo = otter_shared_edgemesh::Options::new(id.clone());
     mo.name = Some(Arc::new(|| "mac".to_string()));
+    eprintln!("DIAG {}", "harness: mesh");
     let mesh = Mesh::new(mo);
     let slot: Arc<Mutex<Option<Arc<Server>>>> = Arc::default();
     let s2 = slot.clone();
@@ -71,6 +77,7 @@ pub(crate) fn new_harness_as(
             srv.deliver(pid, m);
         }
     }));
+    eprintln!("DIAG {}", "harness: service");
     let svc = Service::new(co);
     let mut o = Options::new(svc.clone());
     o.name = Some(Arc::new(|| "mac".to_string()));
@@ -78,7 +85,9 @@ pub(crate) fn new_harness_as(
     f(&mut o);
     let srv = Server::new(o);
     *slot.lock().unwrap() = Some(srv.clone());
+    eprintln!("DIAG {}", "harness: listen");
     srv.listen(&path).unwrap();
+    eprintln!("DIAG {}", "harness: listening");
     let s3 = srv.clone();
     std::thread::spawn(move || s3.serve());
     drop(_g);
@@ -363,9 +372,13 @@ fn calls_and_delivery() {
 #[test]
 fn close_closes_pre_hello_conn() {
     let h = new_harness(|_| {});
+    eprintln!("DIAG {}", "test: dial");
     let cl = h.dial();
+    eprintln!("DIAG {}", "test: eventually");
     eventually("연결 받음", || h.srv.lock().pending.len() == 1);
+    eprintln!("DIAG {}", "test: close");
     h.srv.close();
+    eprintln!("DIAG {}", "test: recv");
     match cl.inbox.recv_timeout(Duration::from_secs(1)) {
         Err(RecvTimeoutError::Disconnected) => {}
         Ok(f) => panic!("닫히기 전에 프레임이 왔다: {f:?}"),

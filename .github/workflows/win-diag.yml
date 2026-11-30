@@ -1,0 +1,32 @@
+# 임시 진단 (CI_GREEN_HANDOFF §3.3·§3.5). Windows AF_UNIX 의미론과 chatsock 멈춤을 좁힌다. 끝나면 지운다.
+name: win-diag
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  chatsock:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/rust
+        with:
+          cache-key: test
+
+      - name: ipc 의미론
+        timeout-minutes: 15
+        continue-on-error: true
+        run: cargo test -p otter-shared-platform --locked ipc:: -- --test-threads=1 --nocapture
+
+      - name: chatsock 하나
+        timeout-minutes: 8
+        continue-on-error: true
+        run: cargo test -p otter-daemon-chatsock --locked close_closes_pre_hello_conn -- --test-threads=1 --nocapture
