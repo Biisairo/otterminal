@@ -141,6 +141,7 @@ fn u32_at(b: &[u8], i: usize) -> usize {
 
 /// zip 하나를 압축과 무관한 꼴로 편다: 엔트리마다 로컬 머리·풀어 낸 내용·(압축 크기를 지운)
 /// 데이터 기술자, 그리고 (압축 크기·위치를 지운) 중앙 디렉터리와 (위치를 지운) 끝 레코드.
+/// DOS 시각·날짜도 지운다 — 지역 시각이라 시간대마다 다르다. 시각은 UT 확장 필드(UTC)가 대조한다.
 pub(crate) fn zip_canon(z: &[u8]) -> Vec<u8> {
     let eocd = z.len() - 22;
     assert_eq!(&z[eocd..eocd + 4], b"PK\x05\x06");
@@ -157,13 +158,16 @@ pub(crate) fn zip_canon(z: &[u8]) -> Vec<u8> {
         let (n, e, c) = (u16_at(z, p + 28), u16_at(z, p + 30), u16_at(z, p + 32));
         let off = u32_at(z, p + 42);
         let mut ent = z[p..p + 46 + n + e + c].to_vec();
+        ent[12..16].fill(0);
         ent[20..24].fill(0);
         ent[42..46].fill(0);
         central.extend_from_slice(&ent);
         p += 46 + n + e + c;
         let (ln, le) = (u16_at(z, off + 26), u16_at(z, off + 28));
         let ds = off + 30 + ln + le;
-        out.extend_from_slice(&z[off..ds]);
+        let mut local = z[off..ds].to_vec();
+        local[10..14].fill(0);
+        out.extend_from_slice(&local);
         let data = &z[ds..ds + csize];
         if method == 8 {
             let mut raw = Vec::new();
