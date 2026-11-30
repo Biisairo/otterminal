@@ -66,6 +66,28 @@ fn real_resolves_existing_and_fails_on_missing() {
 }
 
 #[test]
+fn errtext_matches_the_os_errors() {
+    let missing = std::fs::File::open(ToolHome::new().path().join("nope")).unwrap_err();
+    assert_eq!(
+        otter_gocompat::oserr::errno_string(missing.raw_os_error().unwrap()),
+        errtext::not_found()
+    );
+    let busy = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let again = std::net::TcpListener::bind(busy.local_addr().unwrap()).unwrap_err();
+    assert_eq!(
+        otter_gocompat::oserr::errno_string(again.raw_os_error().unwrap()),
+        errtext::addr_in_use()
+    );
+    let port = busy.local_addr().unwrap();
+    drop(busy);
+    let refused = std::net::TcpStream::connect(port).unwrap_err();
+    assert_eq!(
+        otter_gocompat::oserr::errno_string(refused.raw_os_error().unwrap()),
+        errtext::refused()
+    );
+}
+
+#[test]
 fn tool_home_is_removed_on_drop() {
     let h = ToolHome::new();
     let p = h.path().to_path_buf();

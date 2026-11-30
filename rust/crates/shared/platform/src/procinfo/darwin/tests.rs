@@ -93,9 +93,11 @@ fn parse_command_lines_cases() {
 fn exec_missing_binary_is_go_exec_error() {
     let out = exec_run("otter-no-such-binary-7f3c", &[]);
     assert!(!out.ok);
+    // Go 의 Windows 판은 `%PATH%` 로 적는다.
+    let path_var = if cfg!(windows) { "%PATH%" } else { "$PATH" };
     assert_eq!(
         out.err,
-        "exec: \"otter-no-such-binary-7f3c\": executable file not found in $PATH"
+        format!("exec: \"otter-no-such-binary-7f3c\": executable file not found in {path_var}")
     );
 }
 

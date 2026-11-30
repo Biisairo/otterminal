@@ -182,7 +182,10 @@ async fn port_lifecycle() {
     assert!(!st.listening);
     assert_eq!(
         st.err,
-        format!("listen tcp 127.0.0.1:{busy_port}: bind: address already in use")
+        format!(
+            "listen tcp 127.0.0.1:{busy_port}: bind: {}",
+            otter_shared_testpath::errtext::addr_in_use()
+        )
     );
     p.apply(false, "127.0.0.1", port);
     assert!(!p.status().listening);
@@ -221,7 +224,10 @@ async fn dial_service_unreachable() {
         .unwrap();
     assert_eq!(
         err.to_string(),
-        format!("dial tcp 127.0.0.1:{closed}: connect: connection refused")
+        format!(
+            "dial tcp 127.0.0.1:{closed}: connect: {}",
+            otter_shared_testpath::errtext::refused()
+        )
     );
     let err = dialer(&sock)("no-port".into()).await.err().unwrap();
     assert_eq!(err.to_string(), ERR_BAD_LINE);
@@ -237,8 +243,9 @@ async fn dialer_without_server_fails() {
     assert_eq!(
         err.to_string(),
         format!(
-            "dial unix {}: connect: no such file or directory",
-            sock.display()
+            "dial unix {}: connect: {}",
+            sock.display(),
+            otter_shared_testpath::errtext::unix_dial_missing()
         )
     );
 }

@@ -117,7 +117,10 @@ async fn latest_transport_error_is_go_url_error() {
     let url = format!("http://127.0.0.1:{port}/");
     assert_eq!(
         latest(&url).await.unwrap_err().to_string(),
-        format!("Get \"{url}\": dial tcp 127.0.0.1:{port}: connect: connection refused")
+        format!(
+            "Get \"{url}\": dial tcp 127.0.0.1:{port}: connect: {}",
+            otter_shared_testpath::errtext::refused()
+        )
     );
 }
 

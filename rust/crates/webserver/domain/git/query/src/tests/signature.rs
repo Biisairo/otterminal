@@ -73,7 +73,11 @@ async fn signature_missing_index_and_detached() {
     let e = read_signature(&empty.path, &empty.path).unwrap_err();
     assert_eq!(
         e.to_string(),
-        format!("open {}/HEAD: no such file or directory", empty.path)
+        format!(
+            "open {}: {}",
+            otter_gocompat::filepath::join(&[empty.path.as_str(), "HEAD"]),
+            otter_shared_testpath::errtext::not_found()
+        )
     );
 }
 

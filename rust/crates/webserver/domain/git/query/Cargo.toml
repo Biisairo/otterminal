@@ -21,6 +21,7 @@ sha2 = { workspace = true }
 hex = { workspace = true }
 
 [dev-dependencies]
+otter-shared-testpath = { path = "../../../../shared/testpath" }
 tempfile = { workspace = true }
 tokio = { workspace = true }
 otter-shared-platform = { path = "../../../../shared/platform" }

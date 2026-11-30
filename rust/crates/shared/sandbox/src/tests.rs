@@ -711,8 +711,9 @@ fn copy_limits() {
     assert_eq!(
         e.to_string(),
         format!(
-            "작업 폴더를 읽을 수 없습니다: lstat {}: no such file or directory",
-            missing.display()
+            "작업 폴더를 읽을 수 없습니다: lstat {}: {}",
+            missing.display(),
+            otter_shared_testpath::errtext::not_found()
         )
     );
     assert_eq!(human_bytes(1023), "1023 B");

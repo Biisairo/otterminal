@@ -44,9 +44,11 @@ fn real_os_errors_match_go_darwin_arm64() {
 
 #[test]
 fn wrapping_keeps_kind_and_errno() {
-    let e = path_error("open", "/x", io::Error::from_raw_os_error(13));
+    // EACCES, Windows 는 ERROR_ACCESS_DENIED.
+    let denied = if cfg!(windows) { 5 } else { 13 };
+    let e = path_error("open", "/x", io::Error::from_raw_os_error(denied));
     assert_eq!(e.kind(), io::ErrorKind::PermissionDenied);
-    assert_eq!(raw_os_error(&e), Some(13));
+    assert_eq!(raw_os_error(&e), Some(denied));
     assert_eq!(go_error_string(&e), e.to_string());
     let nested = syscall_error(
         "x",

@@ -305,7 +305,10 @@ async fn listener_port_busy_reports_reason() {
     assert!(!st.listening);
     assert_eq!(
         st.err,
-        format!("listen tcp 127.0.0.1:{port}: bind: address already in use")
+        format!(
+            "listen tcp 127.0.0.1:{port}: bind: {}",
+            otter_shared_testpath::errtext::addr_in_use()
+        )
     );
     assert_eq!(
         otter_gocompat::json::marshal(&st).unwrap(),
@@ -568,7 +571,8 @@ async fn client_unreachable() {
     assert_eq!(
         err.to_string(),
         format!(
-            "상대 노드에 닿지 못했습니다: Post \"https://127.0.0.1:{port}/edge/v1/x\": dial tcp 127.0.0.1:{port}: connect: connection refused"
+            "상대 노드에 닿지 못했습니다: Post \"https://127.0.0.1:{port}/edge/v1/x\": dial tcp 127.0.0.1:{port}: connect: {}",
+            otter_shared_testpath::errtext::refused()
         )
     );
 }

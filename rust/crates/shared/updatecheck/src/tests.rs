@@ -553,7 +553,8 @@ async fn failure_is_logged_with_go_error_text() {
     let text = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
     otter_shared_otterlog::reset();
     let want = format!(
-        "판 확인 실패: Get \"{url}\": dial tcp 127.0.0.1:{port}: connect: connection refused"
+        "판 확인 실패: Get \"{url}\": dial tcp 127.0.0.1:{port}: connect: {}",
+        otter_shared_testpath::errtext::refused()
     );
     let want = format!("msg={}", otter_gocompat::strconv::quote(&want));
     assert!(text.contains(&want), "{text}");

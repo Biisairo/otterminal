@@ -8,6 +8,7 @@
 //! 돌려주고 부르는 쪽이 `Command::env` 로 심는다.
 
 mod caps;
+pub mod errtext;
 mod shell;
 mod toolhome;
 
