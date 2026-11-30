@@ -102,6 +102,13 @@ fn change_deep_in_tree_is_reported_and_drop_stops() {
 }
 
 #[test]
+fn verbatim_prefix_is_dropped_but_unc_kept() {
+    assert_eq!(plain(r"\\?\D:\a\b".to_owned()), r"D:\a\b");
+    assert_eq!(plain(r"\\?\UNC\srv\s".to_owned()), r"\\?\UNC\srv\s");
+    assert_eq!(plain("/tmp/r".to_owned()), "/tmp/r");
+}
+
+#[test]
 fn paths_map_back_under_given_root() {
     // 감시가 알리는 경로는 OS 구분자로 이어져 있다.
     let p = |s: &str| s.replace('/', std::path::MAIN_SEPARATOR_STR);

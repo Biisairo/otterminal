@@ -8,7 +8,7 @@ import { test as base, expect, Locator } from '@playwright/test';
 import { E2E_BIN, E2E_HOME, E2E_HOST, E2E_PORT0 } from '../playwright.config';
 import { stopDaemon } from './daemon-cleanup';
 import { ED_SEL, installEdAdapter } from './editor';
-import { nodeScriptCmd, realPath } from './osenv';
+import { appJoin, nodeScriptCmd, realPath } from './osenv';
 
 
 /**
@@ -1316,7 +1316,7 @@ export async function enterDocRoot(page: any, request: any, base: string, name: 
 /** `doc.md` 를 열고 **편집기가 실제로 설 때까지** 기다린다 (`TEST-7`). */
 export async function openDocFile(page: any, root: string) {
   await page.evaluate((p: string) => (window as any).app.testing.edOpenFile(p, { pin: true }),
-    root + '/doc.md');
+    appJoin(root, 'doc.md'));
   await page.waitForFunction(() => {
     const eds = [...(window as any).app.fileEditors.values()];
     return eds.some((e: any) => edT.has(e) && e.name === 'doc.md');

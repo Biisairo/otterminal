@@ -35,7 +35,7 @@ pub struct TreeWatch {
 /// 경로를 `root` 아래로 되돌려 넘긴다.
 pub fn watch_tree(root: &str, sink: TreeSink) -> Result<TreeWatch, String> {
     let real = std::fs::canonicalize(root)
-        .map(|p| p.to_string_lossy().into_owned())
+        .map(|p| plain(p.to_string_lossy().into_owned()))
         .unwrap_or_else(|_| root.to_owned());
     let (tx, rx) = mpsc::channel();
     let inner = imp::start(&real, tx)?;
@@ -53,6 +53,16 @@ pub fn watch_tree(root: &str, sink: TreeSink) -> Result<TreeWatch, String> {
     std::thread::spawn(move || forward(&rx, &sink));
     Ok(TreeWatch { _inner: inner })
 }
+
+/// Windows 의 canonicalize 는 `\\?\` 를 붙인다. 감시와 경로 대조는 붙이지 않은 꼴로 한다 (UNC 는 그대로 둔다).
+fn plain(p: String) -> String {
+    match p.strip_prefix(VERBATIM) {
+        Some(rest) if !rest.starts_with("UNC\\") => rest.to_owned(),
+        _ => p,
+    }
+}
+
+const VERBATIM: &str = "\\\\?\\";
 
 /// `real` 아래 경로를 `root` 아래 경로로 바꾼다. 그 밖의 경로는 그대로다.
 fn under_root(p: String, real: &str, root: &str) -> String {

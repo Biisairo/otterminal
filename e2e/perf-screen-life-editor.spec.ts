@@ -12,7 +12,7 @@ import { join } from 'path';
 import { Page } from '@playwright/test';
 
 import { test, expect, waitForInit, addEditorRoot, switchToEditorRoot, rmTree, selectTab } from './fixtures';
-import { TMP, realPath } from './osenv';
+import { TMP, appJoin, realPath } from './osenv';
 
 let BASE = '';
 
@@ -30,7 +30,7 @@ async function mkroot(request: any, page: Page, name: string, files: Record<stri
 }
 
 async function openFile(page: Page, saved: string, rel: string) {
-  await page.evaluate((p: string) => (window as any).app.testing.edOpenFile(p, { pin: true }), saved + '/' + rel);
+  await page.evaluate((p: string) => (window as any).app.testing.edOpenFile(p, { pin: true }), appJoin(saved, rel));
   await page.waitForFunction((n: string) =>
     [...(window as any).app.fileEditors.values()].some((e: any) => edT.has(e) && e.name === n), rel, { timeout: 30000 });
 }

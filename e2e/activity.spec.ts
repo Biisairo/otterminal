@@ -1,4 +1,4 @@
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, keepToolBusy, waitForInit } from './fixtures';
 
 // AGENT_ACTIVITY_PANEL_SRS e2e: agent activity panel.
 // Covers TC-AAP-11 (card with location/state/detail), TC-AAP-12 (toggle),
@@ -183,6 +183,9 @@ test.describe('Agent activity panel', () => {
     // 걷힌다. 이 단계의 목적은 카드를 만드는 것뿐이므로 턴 없이 `done` 만 보고하고,
     // 알람은 칸이 배경으로 간 뒤에 세운다.
     expect(await setActivity(page, pid, 'done', '', 'finished')).toBe(200);
+    // 뒤의 `working` 카드는 전경 프로세스가 있어야 남는다 (FR-AAP-20). 셸에 자식이 있다고 가정하지 않는다 —
+    // macOS 의 zsh 에는 있고 Linux 러너의 셸에는 없어 카드가 거둬졌다.
+    await keepToolBusy(page, pid);
 
     await page.locator('#agents-panel .ag-collapse').click();
     await expect(page.locator('#agents-panel.open')).toBeVisible();
@@ -206,19 +209,17 @@ test.describe('Agent activity panel', () => {
       });
     }, pid);
 
-    // Linux 러너에서만 알람이 카드에 서지 않는다 (CI_GREEN_HANDOFF §3 묶음 10). 진 회차가 원인을 가를 수 있게
-    // 서버의 알람 집합 · 브라우저의 알람 집합 · 활동 · 카드 클래스를 함께 싣는다.
+    // 지면 원인을 가를 수 있게 서버의 알람 집합 · 브라우저의 알람 집합 · 활동 · 카드 클래스를 함께 싣는다.
     const snap = () => page.evaluate(async (p) => {
       const t = (window as any).app.testing;
       const server = await fetch('/api/tools/attention').then((r) => r.json()).catch(() => null);
       const el = document.querySelector(`#agents-panel .ag-card[data-toolid="${p}"]`);
       return { cls: el ? el.className : '', client: [...t.attn.keys()], server, activity: t.activity.get(p) || null };
     }, pid);
-    let last = await snap();
-    for (const end = Date.now() + 10000; !last.cls.includes('attn') && Date.now() < end; last = await snap()) {
-      await page.waitForTimeout(200);
-    }
-    expect(last.cls, JSON.stringify(last)).toMatch(/\battn\b/);
+    await expect(async () => {
+      const last = await snap();
+      expect(last.cls, JSON.stringify(last)).toMatch(/\battn\b/);
+    }).toPass({ timeout: 10000 });
   });
 });
 

@@ -1,8 +1,8 @@
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
 import { test, expect, waitForInit, JSON_HDR } from './fixtures';
+import { TMP, realPath } from './osenv';
 
 /**
  * ISSUE_AGENT_TREE_SRS 묶음 D — 트리 대시보드 (TC-ITD-3).
@@ -246,7 +246,7 @@ test('TC-ITC-6: 트리 보기 영역의 맞춤·줌·패닝·미니맵·게이�
  */
 test('TC-UB14-9: 로컬 트리는 이슈 폴더의 이슈를 그리고, 폴더가 바뀌면 따라 그린다', async ({ page, request }) => {
   await waitForInit(page);
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ub14-issues-')));
+  const dir = realPath(mkdtempSync(join(TMP, 'ub14-issues-')));
   const issue = (id: string, title: string) => writeFileSync(join(dir, id + '-' + title + '.md'),
     '---\nid: "' + id + '"\ntitle: ' + title + '\nstatus: todo\ndeps: []\nowner: ""\nbranch: ""\n---\n\n# ' + id + ' ' + title + '\n');
   issue('1', 'root'); issue('1.1', 'a'); issue('1.2', 'b');

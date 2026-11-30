@@ -203,6 +203,21 @@ fn validate_messages() {
     );
 }
 
+/// 막 쓴 실행 파일을 다른 시험 스레드의 fork 가 쓰기 fd 째 물려받으면 exec 가 ETXTBSY 로 진다(Linux). 그때만
+/// 다시 부른다 — 재는 것은 판 대조이지 그 경합이 아니다.
+const TXTBSY_RETRIES: u32 = 20;
+const TXTBSY_PAUSE: Duration = Duration::from_millis(50);
+
+fn preflight_settled(exe: &str, within: Duration) -> Result<(), String> {
+    for _ in 0..TXTBSY_RETRIES {
+        match preflight(exe, within) {
+            Err(e) if e.contains("text file busy") => std::thread::sleep(TXTBSY_PAUSE),
+            r => return r,
+        }
+    }
+    preflight(exe, within)
+}
+
 // TC-DSK-6 (FR-DSK-12): 새 바이너리가 같은 인계 판을 말해야 통과한다.
 #[test]
 fn preflight_versions() {
@@ -221,25 +236,25 @@ fn preflight_versions() {
     let junk = write_exe(dir, "junk", "echo hello", 0o755);
     let sec = Duration::from_secs(1);
 
-    preflight(&same, sec).unwrap();
+    preflight_settled(&same, sec).unwrap();
     assert_eq!(
-        preflight(&other, sec).unwrap_err(),
+        preflight_settled(&other, sec).unwrap_err(),
         format!(
             "reload_preflight: 새 바이너리의 인계 판이 다릅니다 ({}, 데몬 {v})",
             v + 1
         )
     );
     assert_eq!(
-        preflight(&fails, sec).unwrap_err(),
+        preflight_settled(&fails, sec).unwrap_err(),
         "reload_preflight: 새 바이너리 실행 실패: exit status 3"
     );
     assert_eq!(
-        preflight(&junk, sec).unwrap_err(),
+        preflight_settled(&junk, sec).unwrap_err(),
         r#"reload_preflight: 새 바이너리가 인계 판을 말하지 않았습니다: "hello\n""#
     );
     let start = Instant::now();
     assert_eq!(
-        preflight(&slow, Duration::from_millis(200)).unwrap_err(),
+        preflight_settled(&slow, Duration::from_millis(200)).unwrap_err(),
         "reload_preflight: 새 바이너리가 200ms 안에 답하지 않았습니다"
     );
     assert!(

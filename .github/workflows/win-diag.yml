@@ -1,4 +1,4 @@
-# 임시 진단 (CI_GREEN_HANDOFF §3.3·§3.5). Windows AF_UNIX 의미론과 chatsock 멈춤을 좁힌다. 끝나면 지운다.
+# 임시 진단 (CI_GREEN_HANDOFF). Windows 폴더 감시(WINDOWS_FS_WATCH_SRS)의 단위 시험을 빨리 본다. 끝나면 지운다.
 name: win-diag
 
 on:
@@ -29,7 +29,7 @@ jobs:
       - name: 남은 실패의 crate
         timeout-minutes: 15
         continue-on-error: true
-        run: cargo test --locked --no-fail-fast -p otter-webserver-httpapi -p otter-shared-testpath
+        run: cargo test --locked --no-fail-fast -p otter-webserver-fswatch -p otter-webserver-hub -- --nocapture
 
   runtime:
     runs-on: windows-latest

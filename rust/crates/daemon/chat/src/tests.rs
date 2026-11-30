@@ -1622,12 +1622,16 @@ fn evicted_reachable_node_mark_is_reached() {
         let (a, b) = (new_test_node("a"), new_test_node("b"));
         a.lock().max_nodes = 1;
         let cut = link(&a, &b);
-        eventually("B 를 안다", || a.node_online(&b.fp())).await;
+        let bfp = b.fp();
+        // 닿음 표시는 온라인이 된 뒤 도달성 재계산이 세운다 — 그 전에 끊으면 닿은 적이 없는 것이다.
+        eventually("B 에 닿았다", || {
+            a.lock().nodes.get(&bfp).is_some_and(|r| r.reached)
+        })
+        .await;
         cut.cancel();
         eventually("끊김", || !a.node_online(&b.fp())).await;
         let mut f = new_fake_peer(&a);
         f.state(vec![], vec![], Some(&[a.fp()])).await;
-        let bfp = b.fp();
         eventually("B 를 잊는다", || a.lock().marks.contains_key(&bfp)).await;
         assert!(
             a.lock().marks[&bfp].reached,
