@@ -35,7 +35,7 @@
 2. V-M10-16 — 반복되면 본다.
 3. 흔들림: W4 p95(러너에서 105~177ms, 로컬 50ms. 상한 100), branch-menu-unify(win), TC-OTR-10, git-commit-slots C4(win), fd-leak(linux IPv4 +1), boot-reuse V-BTR-1(win), tooltips C8 — 재시도·다음 회차에서 통과했다. 반복되면 본다.
 4. `win-diag.yml` 을 지운다(일이 끝나면).
-5. 보고(사용자 결정 대기): `EDITOR_LIVE_RELOAD_SRS` FR-ELR-66 의 "폴링은 그대로 돈다" 는 PERF 1.14 뒤의 코드와 맞지 않는다.
+5. ~~FR-ELR-66 의 폴링 문장~~ — 고쳤다(`EDITOR_LIVE_RELOAD_SRS` FR-ELR-55·60·61·66, V-ELR-34 개정).
 
 ## 4. OS 차이 없애기 (사용자 지시 순서, 마지막이 세션 유지)
 1. 정중한 종료를 IPC 요청으로 (Windows 는 CTRL_BREAK 가 떼어 띄운 데몬에 닿지 않는다, CROSS_PLATFORM_SRS R-5).
@@ -56,4 +56,4 @@
 
 ## 6. 보고할 것 (4판에서 이어짐)
 - 로컬 `make gates` 의 `scripts/check-server-target.sh` 가 `rust/crates/ctl/gui/src/launcher.rs:156` 에서 진다(다른 작업의 커밋 729865ed). CI 에는 없는 검사다.
-- `docs/internal/archive/rust-port/issues/1.4.5-platform-IPC.md` 는 "Windows 는 블로킹 Winsock" 이라고 적었다. 코드는 overlapped 를 쓴다.
+- ~~1.4.5-platform-IPC.md 의 "블로킹 Winsock"~~ — overlapped 로 개정 기록을 더했다.
