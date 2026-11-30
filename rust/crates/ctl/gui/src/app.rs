@@ -1,6 +1,7 @@
 //! 런처 창 (GUI_APP_SRS FR-GUI-20~29·40~57·60~66·100~105).
 
 use std::collections::HashMap;
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -1500,7 +1501,7 @@ pub fn run() -> i32 {
     match eframe::run_native(APP_ID, opts, Box::new(|cc| Ok(Box::new(GuiApp::new(cc))))) {
         Ok(()) => 0,
         Err(e) => {
-            eprintln!("GUI 를 띄우지 못했습니다: {e}");
+            let _ = writeln!(std::io::stderr(), "GUI 를 띄우지 못했습니다: {e}");
             1
         }
     }
