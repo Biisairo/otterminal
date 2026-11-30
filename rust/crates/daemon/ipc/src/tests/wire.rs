@@ -147,6 +147,10 @@ async fn create_write_snapshot_flow() {
 /// 그 화면 글자만 준다.
 #[tokio::test(flavor = "multi_thread")]
 async fn screen_text_answers_from_screen_state() {
+    // 화면을 그리는 명령이 printf 다. PowerShell 에는 없다.
+    if !otter_shared_testpath::posix_shell() {
+        return;
+    }
     let d = daemon("b");
     let mut c = raw(&d.sock);
     let (id, _) = create_shell(&mut c);
@@ -205,8 +209,14 @@ async fn shell_probe_real_shell() {
         panic!("셸 판정 = {got}, want {want}");
     };
     wait_state(&mut c, "idle", "[]");
+    // 셸의 자식 프로세스로 30초 도는 명령이다. PowerShell 의 sleep 은 자식을 띄우지 않는 cmdlet 이다.
+    let child_cmd = if otter_shared_testpath::posix_shell() {
+        "c2xlZXAgMzAN" // sleep 30\r
+    } else {
+        "cGluZyAtbiAzMCAxMjcuMC4wLjEN" // ping -n 30 127.0.0.1\r
+    };
     c.send(&format!(
-        r#"{{"id":2,"method":"write","params":{{"id":"{id}","data":"c2xlZXAgMzAN"}}}}"#
+        r#"{{"id":2,"method":"write","params":{{"id":"{id}","data":"{child_cmd}"}}}}"#
     ));
     c.recv_id(2);
     wait_state(&mut c, "busy", "[]");

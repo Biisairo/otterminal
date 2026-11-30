@@ -29,6 +29,7 @@ tokio-util = { workspace = true }
 
 [dev-dependencies]
 otter-shared-outbuf = { path = "../../shared/outbuf" }
+otter-shared-testpath = { path = "../../shared/testpath" }
 otter-webserver-toolclient = { path = "../../webserver/toolclient" }
 serde_json = { workspace = true }
 tempfile = { workspace = true }

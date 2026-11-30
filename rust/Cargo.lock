@@ -3343,6 +3343,7 @@ dependencies = [
  "otter-shared-otterlog",
  "otter-shared-outbuf",
  "otter-shared-platform",
+ "otter-shared-testpath",
  "otter-shared-toolhub",
  "otter-shared-toolipc",
  "otter-webserver-toolclient",
