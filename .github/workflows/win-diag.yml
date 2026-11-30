@@ -24,7 +24,7 @@ jobs:
       - name: ipc 의미론
         timeout-minutes: 15
         continue-on-error: true
-        run: cargo test -p otter-shared-platform --locked ipc:: -- --test-threads=1 --nocapture
+        run: "cargo test -p otter-shared-platform --locked ipc:: -- --test-threads=1 --nocapture"
 
       - name: chatsock 하나
         timeout-minutes: 8
