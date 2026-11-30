@@ -538,6 +538,11 @@ export async function openRowMenu(
       await expect(menu).toHaveAttribute('data-kind', opts.kind, { timeout: 2000 });
     }
   }).toPass({ timeout: 20000 });
+  // 열 때 서버에 묻는 메뉴는 답이 늦으면 항목을 '확인하는 중' 으로 먼저 그리고 답이 오면 다시 그린다
+  // (SERVER_DRIVEN_ACTIONS_SRS FR-SDA-5). 항목의 활성은 답을 받은 뒤에 읽는다 — 느린 러너(Windows)에서 먼저 그린
+  // 판을 읽어 비활성으로 잡았다.
+  const loading = await page.evaluate(() => (window as any).t('why.loading'));
+  await expect(menu.locator(`.ui-menu-item[title="${loading}"]`)).toHaveCount(0, { timeout: 15000 });
   return menu;
 }
 

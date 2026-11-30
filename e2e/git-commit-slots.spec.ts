@@ -121,6 +121,10 @@ test('C4 (F-7.4): 커밋 잡이 끝나기 전에 화면이 다른 저장소로 �
   await enter(page, request, repo);
   await msg(page).fill('commit from c4');
   await expect.poll(() => draftOf(page, repo), { timeout: 5000 }).toBe('commit from c4');
+  // 커밋할 수 있는가는 서버의 답이다 (SERVER_DRIVEN_ACTIONS_SRS GR-3, C6 과 같다) — 답이 늦은 러너(Windows)에서 답 전에
+  // 불러 커밋이 나가지 않았다.
+  await expect.poll(() => page.evaluate(() => (window as any).app.gitPanel.views._commit()._state().enabled),
+    { timeout: 10000 }).toBe(true);
   let release: () => void = () => {};
   const gate = new Promise<void>((r) => { release = r });
   let posted = false;
