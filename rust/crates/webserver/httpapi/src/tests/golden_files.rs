@@ -157,7 +157,11 @@ async fn replay(golden: &str) {
         let resp = hex::decode(&c.resp).unwrap();
         let want = (
             c.status,
-            c.headers.unwrap_or_default(),
+            c.headers
+                .unwrap_or_default()
+                .iter()
+                .map(|h| golden_os(h))
+                .collect::<Vec<_>>(),
             norm(&String::from_utf8_lossy(&resp)),
         );
         assert_eq!(got, want, "{} {} {}", c.m, c.target, c.ct);

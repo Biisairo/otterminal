@@ -18,6 +18,7 @@ use crate::fs_search::{find_files, grep_with_go, look_ripgrep};
 use crate::{Config, Deps, Server};
 
 const GREP_PATH: &str = "/api/fs/grep";
+const WATCH_PATH: &str = "/api/fs/watch";
 
 #[derive(Deserialize)]
 struct Case {
@@ -230,6 +231,10 @@ async fn search_ignore_watch_zip_match_go_golden() {
         if c.target.starts_with(GREP_PATH) && look_ripgrep().is_none() {
             continue;
         }
+        // 감시를 걸지 않는 OS(Windows, D-8)는 감시 목록이 비어 돌아온다. 감시가 붙은 답만 건너뛴다.
+        if c.target == WATCH_PATH && c.status == 200 && !otter_webserver_fswatch::watchable(&root) {
+            continue;
+        }
         let target = golden_abs(&c.target, &base_req).replace("{ROOT}", &root_req);
         let body = golden_abs(
             &String::from_utf8(hex::decode(&c.body).unwrap()).unwrap(),
@@ -263,7 +268,11 @@ async fn search_ignore_watch_zip_match_go_golden() {
             (res.status, hs, String::from_utf8_lossy(&got_body)),
             (
                 c.status,
-                c.headers.unwrap_or_default(),
+                c.headers
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|h| golden_os(h))
+                    .collect::<Vec<_>>(),
                 String::from_utf8_lossy(&want_body)
             ),
             "{} {}",
