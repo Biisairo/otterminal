@@ -278,7 +278,7 @@ pub(crate) fn golden_os(s: &str) -> String {
         .into_owned()
 }
 
-/// 골든 요청 안의 유닉스 절대경로(`"/etc"`·`=/etc`)를 이 OS 에서 절대경로인 `<base>/etc` 로
+/// 골든 요청 안의 유닉스 절대경로(`"/etc"`·`=/etc`)를 이 OS 에서 절대경로인 `<base>/etc` 로, 맨 루트 `/` 를 볼륨 루트로
 /// 옮긴다(Windows). 제품은 경로가 있는지를 루트 밖 판정보다 먼저 보므로, 부르는 쪽이 그 자리를
 /// 만들어 둔다. 응답은 [`golden_unabs`] 로 되돌린다. 다른 OS 는 그대로다.
 pub(crate) fn golden_abs(s: &str, base: &str) -> String {
@@ -286,7 +286,11 @@ pub(crate) fn golden_abs(s: &str, base: &str) -> String {
         return s.to_owned();
     }
     let abs = regex::Regex::new(r#"(["=])/([A-Za-z])"#).unwrap();
-    abs.replace_all(s, format!("${{1}}{base}/${{2}}").as_str())
+    let s = abs.replace_all(s, format!("${{1}}{base}/${{2}}").as_str());
+    // 맨 루트 `/` 는 base 가 있는 볼륨의 루트(`C:/`)다.
+    let vol = base.split('/').next().unwrap_or_default();
+    let root = regex::Regex::new(r#"(["=])/(["&]|$)"#).unwrap();
+    root.replace_all(&s, format!("${{1}}{vol}/${{2}}").as_str())
         .into_owned()
 }
 
