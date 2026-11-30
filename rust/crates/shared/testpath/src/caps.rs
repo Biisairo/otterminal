@@ -24,3 +24,8 @@ pub fn posix_shell() -> bool {
 pub fn symlinks() -> bool {
     cfg!(unix)
 }
+
+/// 이 OS 에 데몬의 세션 유지 교체가 있는가 — POSIX 터미널만 갖는다 (D-DSK-7).
+pub fn daemon_handover() -> bool {
+    cfg!(unix)
+}

@@ -11,7 +11,7 @@ mod caps;
 mod shell;
 mod toolhome;
 
-pub use caps::{foreground_groups, home_env, perm_checked, posix_shell, symlinks};
+pub use caps::{daemon_handover, foreground_groups, home_env, perm_checked, posix_shell, symlinks};
 pub use shell::{pinned_shell, shells};
 pub use toolhome::ToolHome;
 

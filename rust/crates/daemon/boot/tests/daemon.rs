@@ -143,6 +143,8 @@ fn spawn(bin: &Path) -> Daemon {
     std::fs::copy(bin, &exe).unwrap();
     let log = std::fs::File::create(home.path().join("daemon.log")).unwrap();
     let mut cmd = Command::new(&exe);
+    // 서버가 데몬을 띄우는 것과 같이 떼어 띄운다 — Windows 의 정중한 종료(CTRL_BREAK)는 프로세스 그룹에 간다.
+    otter_shared_platform::current().process.detach(&mut cmd);
     cmd.arg("d")
         .stdin(Stdio::null())
         .stdout(log.try_clone().unwrap())
@@ -201,14 +203,36 @@ fn dial(home: &Path) -> ToolClient {
     ToolClient::dial(otter_shared_platform::current().ipc.endpoint(home)).unwrap()
 }
 
+/// 셸이 자기 pid 를 path 에 적게 하는 입력 줄이다. PowerShell 의 `$$` 는 pid 가 아니다.
+fn pid_cmd(path: &Path) -> String {
+    if otter_shared_testpath::posix_shell() {
+        format!("echo $$ > {}\n", path.display())
+    } else {
+        format!("$PID > '{}'\r", path.display())
+    }
+}
+
+/// 데몬 로그의 msg 는 따옴표로 감싸 적는다 — 경로의 `\\` 도 이스케이프된다.
+fn logged(msg: &str) -> String {
+    otter_shared_testpath::json_inner(msg)
+}
+
+/// 세션 유지 교체가 없는 OS(Windows, D-DSK-7)면 참이다.
+fn no_handover() -> bool {
+    let none = !otter_shared_testpath::daemon_handover();
+    if none {
+        println!("ignored: 이 OS 에는 세션 유지 교체가 없다");
+    }
+    none
+}
+
 /// 셸 하나를 띄우고 그 셸의 pid 를 적어 둔다.
 fn open_shell(d: &mut Daemon) -> String {
     let pc = dial(d.home());
     let cwd = d.home().to_string_lossy().into_owned();
     let tool = pc.create(&cwd, 80, 24, &Placement::default()).unwrap();
     let p1 = d.home().join("p1");
-    pc.write(&tool.id, format!("echo $$ > {}\n", p1.display()).as_bytes())
-        .unwrap();
+    pc.write(&tool.id, pid_cmd(&p1).as_bytes()).unwrap();
     d.shell = read_pid(&p1);
     pc.close();
     tool.id
@@ -235,8 +259,7 @@ fn reload_and_check(d: &Daemon, tool: &str, new_build: &str) {
     let info = info.unwrap_or_else(|| panic!("교체 뒤 도구 {tool} 가 없다"));
     assert_eq!(info.pid, i64::from(d.shell), "셸 pid 가 바뀌었다");
     let p2 = d.home().join("p2");
-    pc.write(tool, format!("echo $$ > {}\n", p2.display()).as_bytes())
-        .unwrap();
+    pc.write(tool, pid_cmd(&p2).as_bytes()).unwrap();
     assert_eq!(read_pid(&p2), d.shell, "교체 뒤 입력이 다른 셸에 닿았다");
     pc.close();
 }
@@ -275,19 +298,19 @@ fn boot_listens_and_saves_on_signal() {
     pc.close();
     let log = d.log();
     assert!(
-        log.contains(&format!(
+        log.contains(&logged(&format!(
             "otterminald starting home={} handover=false",
             home.display()
-        )),
+        ))),
         "{log}"
     );
     let sock = otter_shared_platform::current().ipc.endpoint(&home);
     assert!(
-        log.contains(&format!(
+        log.contains(&logged(&format!(
             "otterminald listening on {} (platform={})",
             sock.display(),
             otter_shared_platform::current().os
-        )),
+        ))),
         "{log}"
     );
     let tool = open_shell(&mut d);
@@ -316,6 +339,9 @@ fn boot_listens_and_saves_on_signal() {
 
 /// TC-DSK-9: 이 판에서 같은 판으로 실제로 교체한다.
 fn rust_reload_keeps_session() {
+    if no_handover() {
+        return;
+    }
     let mut d = spawn(&self_bin());
     let tool = open_shell(&mut d);
     reload_and_check(&d, &tool, TEST_VERSION);
