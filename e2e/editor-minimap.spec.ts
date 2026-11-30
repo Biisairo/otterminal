@@ -34,6 +34,13 @@ test.afterAll(() => {
 });
 
 const copyFx = makeCopyFx(FIXTURES);
+// 설치 제안 띠가 서면 편집기가 그 높이만큼 내려가고 줄어든다 — markdown 서버가 없는 CI 에서 띠가 재는 도중에 서서
+// 높이가 638→603 으로 바뀌었다. 재려는 것은 미니맵이므로 서버 목록을 비워 띠를 뺀다 (editor-scrollbar.spec.ts 와 같다).
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/lsp/status', (r) => r.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ servers: [] }),
+  }));
+});
 
 
 // V-MMP-1 (FR-MMP-1): 긴 문서 — 미니맵이 늘어날 일이 없는 쪽이다.
