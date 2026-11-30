@@ -15,6 +15,7 @@ use otter_shared_agentrec as agentrec;
 use otter_shared_apipath as apipath;
 use otter_shared_chatwire as chatwire;
 use otter_shared_otterenv as otterenv;
+use otter_shared_platform::IpcStream;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -523,10 +524,30 @@ fn inbox_wait(base: &str, tool: &str, session: &str, now: bool) -> Vec<String> {
 }
 
 fn chat_wait_counts(home: &Path, session: &str) -> Option<(i64, i64)> {
-    let mut c = otter_shared_platform::current()
-        .ipc
-        .dial(&chatwire::socket_path(home), CHAT_DIAL_WAIT)
-        .ok()?;
+    let dial = || {
+        otter_shared_platform::current()
+            .ipc
+            .dial(&chatwire::socket_path(home), CHAT_DIAL_WAIT)
+    };
+    let mut c = dial().ok()?;
+    loop {
+        if let Some(got) = chat_wait_once(c, session) {
+            return got;
+        }
+        // FR-AMW-27: 답 없이 끊겼다 — 데몬이 교체되는 중이다. 물러서며 새 데몬에 다시 붙는다.
+        let mut gap = INBOX_REWAIT_FIRST;
+        c = loop {
+            std::thread::sleep(gap);
+            if let Ok(c) = dial() {
+                break c;
+            }
+            gap = (gap * 2).min(INBOX_REWAIT_MAX);
+        };
+    }
+}
+
+/// 데몬에 깨움 대기를 한 번 연다. 답 없이 끊기면 `None`, 답이 왔으면 그 개수(`wait` 가 아니면 `None`)다.
+fn chat_wait_once(mut c: IpcStream, session: &str) -> Option<Option<(i64, i64)>> {
     c.set_write_timeout(Some(CHAT_DIAL_WAIT)).ok()?;
     let b = chatwire::encode(&chatwire::Frame {
         t: chatwire::TYPE_WAIT.to_owned(),
@@ -536,8 +557,11 @@ fn chat_wait_counts(home: &Path, session: &str) -> Option<(i64, i64)> {
     .ok()?;
     c.write_all(&b).ok()?;
     let line = chatwire::Scanner::new(&mut c).next_line()?;
-    let f = json::unmarshal::<chatwire::Frame>(&line).ok()?;
-    (f.t == chatwire::TYPE_WAIT).then_some((f.total, f.called))
+    let f = json::unmarshal::<chatwire::Frame>(&line).ok();
+    Some(
+        f.filter(|f| f.t == chatwire::TYPE_WAIT)
+            .map(|f| (f.total, f.called)),
+    )
 }
 
 fn fetch_ctx_advice(env: &Env, tool: &str) -> CtxAdvice {

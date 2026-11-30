@@ -809,6 +809,24 @@ fn wait_ends_when_mcp_leaves() {
     assert_eq!((f.total, f.called), (0, 0));
 }
 
+// AGENT_MSG_REWAKE_SRS FR-AMW-27: 서버가 닫혀(데몬 교체) 끝난 대기에는 답하지 않고 끊는다. 0건 답이면 훅은
+// 새 대기에 밀린 것으로 읽고 끝나 버린다.
+#[test]
+fn close_ends_wait_without_answer() {
+    let h = new_harness(|_| {});
+    let (mut mcp, _) = h.agent("s1", "t1", "a");
+    let early = waiter(&h, "s2");
+    let w = waiter(&h, "s1");
+    mcp.next(chatwire::TYPE_WAKE_ASK);
+    h.srv.close();
+    for (name, c) in [("MCP 에 묻던 대기", &w), ("MCP 를 기다리던 대기", &early)] {
+        match c.inbox.recv_timeout(WAIT) {
+            Err(RecvTimeoutError::Disconnected) => {}
+            got => panic!("{name}: {got:?}"),
+        }
+    }
+}
+
 // 대기하던 훅이 먼저 사라지면 MCP 에 그 대기를 거둔다고 알린다 — 글에 표식을 붙이지 않게 한다.
 #[test]
 fn wait_gone_drops_ask() {

@@ -790,10 +790,10 @@ fn chat_wait_wakes_with_counts() {
     );
 }
 
-// 0건 답·답 없이 닫힘·소켓 없음·세션 없음은 모두 조용히 0 이다.
+// 0건 답·소켓 없음·세션 없음은 모두 조용히 0 이다.
 #[test]
 fn chat_wait_quiet_cases() {
-    for answer in ["{\"t\":\"wait\"}\n", ""] {
+    for answer in ["{\"t\":\"wait\"}\n", "{\"t\":\"other\"}\n"] {
         let home = tempfile::Builder::new()
             .tempdir_in(otter_shared_testpath::short_tmp())
             .unwrap();
@@ -824,6 +824,42 @@ fn chat_wait_quiet_cases() {
         br#"{"hook_event_name":"Stop"}"#,
     );
     assert_eq!(r, (0, String::new(), String::new()), "세션 없음");
+}
+
+// 답 없이 끊기면(데몬 교체) 소켓이 다시 생길 때까지 물러서며 다시 붙어 기다린다 (AGENT_MSG_REWAKE_SRS
+// FR-AMW-27). 이전: 조용히 0 으로 끝나 다음 턴까지 채팅으로 깨우지 못했다.
+#[test]
+fn chat_wait_rewaits_after_daemon_swap() {
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
+    let old = fake_chat_sock(home.path(), Duration::ZERO, "");
+    let h = home.path().to_path_buf();
+    let new = std::thread::spawn(move || {
+        let first = old.join().unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+        let again = fake_chat_sock(
+            &h,
+            Duration::ZERO,
+            "{\"t\":\"wait\",\"total\":2,\"called\":0}\n",
+        );
+        (first, again.join().unwrap())
+    });
+    let (rc, _, err) = run_with(
+        &chat_wait_env(home.path()),
+        run_otterctl_chat_wait,
+        &[],
+        WAIT_IN,
+    );
+    let (first, second) = new.join().unwrap();
+    assert_eq!(first, second, "같은 대기를 다시 열어야 한다");
+    assert_eq!(
+        (rc, err.as_str()),
+        (
+            2,
+            "[otterminal chat] 읽지 않은 글 2건(나를 부른 글 0건). chat_read 로 확인한다.\n"
+        )
+    );
 }
 
 // ---- chat-wait 의 메시지 대기 (AGENT_MSG_REWAKE_SRS FR-AMW-10·11·14~16) ----

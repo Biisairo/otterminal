@@ -977,6 +977,7 @@ impl Server {
 
     /// 깨움 대기다 (FR-CAL-9·10). 그 세션의 가장 나중 연결에 깨울 글을 묻고, 답의 개수만 전한다.
     /// 연결이 아직 없으면 생길 때까지 기다린다 (AGENT_MSG_REWAKE_SRS FR-AMW-24). 끊기면 0건으로 끝낸다.
+    /// 서버가 닫혀(데몬 교체) 끝난 대기에는 답하지 않는다 — 훅이 새 데몬에 다시 붙는다 (FR-AMW-27).
     fn answer_wait(&self, nc: &Arc<IpcStream>, session: &str) {
         let _ = nc.set_read_timeout(None);
         let c = self.conn_for_wait(nc, session);
@@ -987,6 +988,10 @@ impl Server {
         if let Some(got) = c.and_then(|c| self.wait_wake(&c, nc, session)) {
             reply.total = got.total;
             reply.called = got.called;
+        }
+        if self.lock().closed {
+            let _ = nc.shutdown(Shutdown::Both);
+            return;
         }
         write_once(nc, &reply);
         let _ = nc.shutdown(Shutdown::Both);
