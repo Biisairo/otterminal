@@ -159,6 +159,10 @@ pub(crate) fn zip_canon(z: &[u8]) -> Vec<u8> {
         ent[12..16].fill(0);
         ent[20..24].fill(0);
         ent[42..46].fill(0);
+        // 외부 속성은 유닉스 권한 비트다. 권한 비트가 없는 OS(Windows)는 골든과 견줄 수 없다.
+        if !otter_shared_testpath::perm_checked() {
+            ent[38..42].fill(0);
+        }
         central.extend_from_slice(&ent);
         p += 46 + n + e + c;
         let (ln, le) = (u16_at(z, off + 26), u16_at(z, off + 28));

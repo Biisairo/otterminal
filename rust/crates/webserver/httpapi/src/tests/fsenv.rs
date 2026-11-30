@@ -268,8 +268,8 @@ pub(crate) fn golden_os(s: &str) -> String {
     let ns = regex::Regex::new(r#""(\d{17})\d{2}""#).unwrap();
     let slashed = s.replace(r"\\", "/");
     let s = ns.replace_all(&slashed, r#""${1}00""#);
-    // 파일 표식은 `<나노초 16진>-<크기>` 다 (본문과 X-File-Stamp 헤더).
-    let hex_ns = regex::Regex::new(r"\b([0-9a-f]{16})-(\d+)\b").unwrap();
+    // 파일 표식은 `<나노초 16진>-<크기 16진>` 이다 (본문과 X-File-Stamp 헤더).
+    let hex_ns = regex::Regex::new(r"\b([0-9a-f]{16})-([0-9a-f]+)\b").unwrap();
     hex_ns
         .replace_all(&s, |c: &regex::Captures<'_>| {
             let v = u64::from_str_radix(&c[1], 16).unwrap_or_default();
