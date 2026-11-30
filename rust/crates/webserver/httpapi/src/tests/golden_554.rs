@@ -241,7 +241,11 @@ fn mask(s: &str) -> String {
         s = s.replace(&home, "{HOME}");
     }
     // 문서 경로의 홈은 서버의 데이터 디렉터리다 (issue_tree_doc_path).
-    let doc = regex::Regex::new(r#"[^\s"\\]+/bin/agent-plugin/commands/issue-tree\.md"#).unwrap();
+    // 구분자는 `/`, Windows 의 `\`, JSON 안의 `\\` 다.
+    let doc = regex::Regex::new(
+        r#"[^\s"\\/]*(?:(?:\\\\|\\|/)[^\s"\\/]+)*?(?:\\\\|\\|/)bin(?:\\\\|\\|/)agent-plugin(?:\\\\|\\|/)commands(?:\\\\|\\|/)issue-tree\.md"#,
+    )
+    .unwrap();
     s = doc
         .replace_all(&s, "{HOME}/bin/agent-plugin/commands/issue-tree.md")
         .into_owned();

@@ -252,7 +252,9 @@ fn paths_set_validates_persists_and_status_uses_it() {
         PathsError::NotAbsolute("rel".into()).to_string(),
         r#"lsp: 절대경로가 아니다: "rel""#
     );
-    let abs = filepath::join(&[dir.as_str(), "my-gopls"]);
+    // Windows 는 PATHEXT 의 확장자가 있어야 실행 파일이다.
+    let exe = format!("my-gopls{}", std::env::consts::EXE_SUFFIX);
+    let abs = filepath::join(&[dir.as_str(), exe.as_str()]);
     std::fs::write(&abs, "#!/bin/sh\n").unwrap();
     #[cfg(unix)]
     {

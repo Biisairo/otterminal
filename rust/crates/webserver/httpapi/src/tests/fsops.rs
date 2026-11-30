@@ -308,7 +308,10 @@ async fn fs_copy_cross_root_never_overwrites_and_over_max() {
     )
     .await;
     assert_eq!(code, 200, "{out}");
-    assert_eq!(out["path"], format!("{b}/x copy.txt"));
+    assert_eq!(
+        out["path"],
+        otter_gocompat::filepath::join(&[b.as_str(), "x copy.txt"])
+    );
     assert_eq!(std::fs::read(format!("{b}/x.txt")).unwrap(), b"orig");
     assert_eq!(std::fs::read(format!("{b}/x copy.txt")).unwrap(), b"src");
     let d = format!("{a}/d");

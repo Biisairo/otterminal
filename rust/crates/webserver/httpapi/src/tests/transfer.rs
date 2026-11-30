@@ -150,7 +150,7 @@ async fn upload_ok_and_unique_path_kept() {
     )
     .await;
     assert_eq!(r.status, 200, "{}", r.text());
-    let path = format!("{root}/dup (1).txt");
+    let path = otter_gocompat::filepath::join(&[root.as_str(), "dup (1).txt"]);
     assert_eq!(
         r.text(),
         format!(
@@ -280,27 +280,43 @@ async fn cwd_source() {
     );
 }
 
+fn os_abs(seg: &[&str]) -> String {
+    otter_shared_testpath::abs(seg)
+        .to_string_lossy()
+        .into_owned()
+}
+
 #[test]
 fn safe_resolve_root_base_imposes_no_limit() {
-    for base in ["/", "//"] {
-        for p in ["/x/y.txt", "/tmp", "/", "/a/../b"] {
-            let got = safe_resolve(base, p).unwrap();
-            assert_eq!(got, otter_gocompat::filepath::clean(p), "{base} {p}");
+    let root = os_abs(&[]);
+    // POSIX 는 `//` 도 루트다.
+    let mut bases = vec![root.clone()];
+    if cfg!(unix) {
+        bases.push("//".to_owned());
+    }
+    for base in &bases {
+        for p in [
+            os_abs(&["x", "y.txt"]),
+            os_abs(&["tmp"]),
+            root.clone(),
+            os_abs(&["a", "..", "b"]),
+        ] {
+            let got = safe_resolve(base, &p).unwrap();
+            assert_eq!(got, otter_gocompat::filepath::clean(&p), "{base} {p}");
         }
     }
-    assert!(is_filesystem_root("/"));
-    assert!(!is_filesystem_root("/srv"));
+    assert!(is_filesystem_root(&root));
+    assert!(!is_filesystem_root(&os_abs(&["srv"])));
 }
 
 #[test]
 fn safe_resolve_non_root_base_still_guards() {
-    assert!(safe_resolve("/srv/app", "/srv/other/f.txt").is_err());
-    assert_eq!(
-        safe_resolve("/srv/app", "/srv/app/f.txt"),
-        Ok("/srv/app/f.txt".to_owned())
-    );
+    let app = os_abs(&["srv", "app"]);
+    assert!(safe_resolve(&app, &os_abs(&["srv", "other", "f.txt"])).is_err());
+    let f = os_abs(&["srv", "app", "f.txt"]);
+    assert_eq!(safe_resolve(&app, &f), Ok(f.clone()));
     // `..b` 같은 이름도 막는다 — 이 가드의 알려진 성질이다 (fsUnderRoot 와 다르다).
-    assert!(safe_resolve("/srv/app", "/srv/app/../app..b").is_err());
+    assert!(safe_resolve(&app, &os_abs(&["srv", "app", "..", "app..b"])).is_err());
 }
 
 // ── relPath (handlers_term_relpath_test.go) ─────────

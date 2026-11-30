@@ -314,6 +314,13 @@ fn boot_listens_and_saves_on_signal() {
         "{log}"
     );
     let tool = open_shell(&mut d);
+    if !otter_shared_testpath::graceful_terminate() {
+        // 떼어 띄운 데몬에 CTRL_BREAK 가 닿지 않는다 (CROSS_PLATFORM_SRS R-5). 기동만 보고 치운다.
+        println!("ignored: 이 OS 에는 떼어 띄운 데몬의 정중한 종료가 없다");
+        let _ = d.child.kill();
+        let _ = d.child.wait();
+        return;
+    }
 
     otter_shared_platform::current()
         .process

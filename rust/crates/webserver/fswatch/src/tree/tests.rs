@@ -96,17 +96,17 @@ fn change_deep_in_tree_is_reported_and_drop_stops() {
 
 #[test]
 fn paths_map_back_under_given_root() {
+    // 감시가 알리는 경로는 OS 구분자로 이어져 있다.
+    let p = |s: &str| s.replace('/', std::path::MAIN_SEPARATOR_STR);
+    let (real, root) = (p("/private/tmp/r"), p("/tmp/r"));
     assert_eq!(
-        under_root("/private/tmp/r/a".into(), "/private/tmp/r", "/tmp/r"),
-        "/tmp/r/a"
+        under_root(p("/private/tmp/r/a"), &real, &root),
+        p("/tmp/r/a")
     );
+    assert_eq!(under_root(real.clone(), &real, &root), root);
     assert_eq!(
-        under_root("/private/tmp/r".into(), "/private/tmp/r", "/tmp/r"),
-        "/tmp/r"
-    );
-    assert_eq!(
-        under_root("/private/tmp/rx/a".into(), "/private/tmp/r", "/tmp/r"),
-        "/private/tmp/rx/a"
+        under_root(p("/private/tmp/rx/a"), &real, &root),
+        p("/private/tmp/rx/a")
     );
 }
 

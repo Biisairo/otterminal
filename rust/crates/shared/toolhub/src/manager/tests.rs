@@ -201,7 +201,8 @@ fn derived_and_tab_names() {
     for (cwd, want) in [
         (home, "~"),
         ("/home/u/", "~"),
-        ("/", "/"),
+        // Go filepath.Base 는 루트를 OS 구분자로 돌려준다.
+        ("/", std::path::MAIN_SEPARATOR_STR),
         ("/home/u/work/otterminal", "otterminal"),
         ("/home/u/work/otterminal/", "otterminal"),
         ("/x/abcdefghijklmnopqrst", "abcdefghijklmnop"),

@@ -114,8 +114,11 @@ fn posix_shell_hook_path_is_cleaned() {
     let s = posix(&[("SHELL", "/bin/zsh")], &["/bin/zsh"]);
     let spec = shell(&s, "/home/u/./x/../bin/");
     assert_eq!(
-        spec.env.last().map(String::as_str),
-        Some("ZDOTDIR=/home/u/bin/zdotdir")
+        spec.env.last(),
+        Some(&format!(
+            "ZDOTDIR={}",
+            filepath::join(&["/home/u/bin", "zdotdir"])
+        ))
     );
 }
 

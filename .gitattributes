@@ -1,6 +1,14 @@
+# 시험이 include_str! 로 읽는 골든·소스와 제품이 담는 자산은 줄끝이 LF 여야 바이트로 맞는다.
+# Windows 체크아웃의 core.autocrlf 가 CRLF 로 바꾸지 않게 rust/ 의 텍스트를 LF 로 고정한다.
+# 뒤의 줄이 앞의 줄을 덮으므로 예외(-text)는 이 아래에 둔다.
+rust/** text=auto eol=lf
+
 # 골든 파일은 바이트로 대조한다. Windows 체크아웃의 core.autocrlf 가 CRLF 로
 # 바꾸면 눈으로는 같은 줄이 전부 어긋난다 (runtimebin 골든 테스트).
 *.golden -text
+
+# 터미널 말뭉치는 CRLF 를 담은 바이트열이다.
+*.bin -text
 
 # 생성물을 커밋본과 바이트로 대조하는 시험이 읽는다 (decidx·errdoc). CRLF 면 내용이 같아도 갈린다.
 docs/internal/decisions.md eol=lf

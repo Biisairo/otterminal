@@ -99,7 +99,10 @@ pub(crate) fn fixture(root: &str) {
         let p = format!("{root}/{n}");
         std::fs::create_dir_all(Path::new(&p).parent().unwrap()).unwrap();
         std::fs::write(&p, b).unwrap();
-        std::fs::File::open(&p)
+        // Windows 는 시각을 바꾸려면 쓰기 권한으로 열어야 한다.
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&p)
             .unwrap()
             .set_modified(fixed)
             .unwrap();

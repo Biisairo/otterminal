@@ -248,6 +248,9 @@ async fn discard_failure_leaves_no_hint() {
 // DIFF-14: `:` 로 시작하는 경로가 pathspec 매직으로 읽히지 않는다 — 그 이름의 파일만 스테이징된다.
 #[tokio::test]
 async fn stage_reads_magic_looking_path_literally() {
+    if !otter_shared_testpath::colon_names() {
+        return;
+    }
     let Some(repo) = otter_shared_gittest::repo() else {
         return;
     };

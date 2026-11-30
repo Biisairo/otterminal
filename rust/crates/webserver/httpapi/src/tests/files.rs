@@ -878,7 +878,7 @@ async fn file_write_notifies_lsp() {
     let rec = Arc::new(Rec::default());
     let r2 = rec.clone();
     let e = file_env_with(move |s| s.deps.lsp = Some(r2));
-    let t = p(&e, "n.txt");
+    let t = otter_gocompat::filepath::join(&[e.root.as_str(), "n.txt"]);
     assert_eq!(write_simple(&e, &t, "1").await.status, 200);
     assert_eq!(write_simple(&e, &t, "2").await.status, 200);
     let got = rec.0.lock().unwrap().clone();

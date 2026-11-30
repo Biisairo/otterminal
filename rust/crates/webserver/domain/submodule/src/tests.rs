@@ -258,10 +258,13 @@ fn check_path_strongest_rules() {
         check_path("").unwrap_err().to_string(),
         "unsafe_path: 경로가 비었다"
     );
-    assert_eq!(
-        check_path("C:x").unwrap_err().to_string(),
+    // Windows 는 볼륨 이름이 있는 경로를 상대경로 검사가 먼저 절대경로로 거절한다.
+    let drive = if cfg!(windows) {
+        "unsafe_path: 절대경로는 받지 않는다: \"C:x\""
+    } else {
         "unsafe_path: 드라이브 경로: \"C:x\""
-    );
+    };
+    assert_eq!(check_path("C:x").unwrap_err().to_string(), drive);
     assert_eq!(
         check_path("-flag").unwrap_err().to_string(),
         "unsafe_path: 플래그로 읽힌다: \"-flag\""

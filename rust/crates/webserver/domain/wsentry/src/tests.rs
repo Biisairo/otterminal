@@ -199,7 +199,8 @@ fn link_rules() {
 
 #[test]
 fn link_rules_do_not_call_each_other() {
-    let src = include_str!("link.rs");
+    // Windows 체크아웃은 줄끝이 CRLF 일 수 있다.
+    let src = include_str!("link.rs").replace("\r\n", "\n");
     let rules = [
         "link_pin_add",
         "link_pin_remove",

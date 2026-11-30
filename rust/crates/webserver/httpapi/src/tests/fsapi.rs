@@ -53,7 +53,10 @@ async fn editor_add_answer_matches_rejection() {
         ("rel/dir".to_owned(), apierr::CODE_ABS_PATH_NEEDED),
         (format!("{dir}/gone"), apierr::CODE_NOT_FOUND),
         (file.clone(), apierr::CODE_NOT_A_DIRECTORY),
-        ("/".to_owned(), apierr::CODE_FILESYSTEM_ROOT_PROTECTED),
+        (
+            otter_shared_testpath::root().to_string_lossy().into_owned(),
+            apierr::CODE_FILESYSTEM_ROOT_PROTECTED,
+        ),
     ];
     for (path, why) in cases {
         let body = format!(r#"{{"path":{}}}"#, jq(&path));
@@ -230,7 +233,10 @@ async fn fs_rejects_unknown_root() {
     let e = fs_env();
     let (_d, other) = temp_dir();
     seed_root(&e.ws, &other);
-    let (code, out) = list(&e.srv, "/etc", "/etc", "").await;
+    let etc = otter_shared_testpath::abs(&["etc"])
+        .to_string_lossy()
+        .into_owned();
+    let (code, out) = list(&e.srv, &etc, &etc, "").await;
     assert_eq!(code, 403);
     assert_eq!(out["code"], FS_ERR_OUTSIDE_ROOT);
     assert_eq!(out["message"], "root 가 Editor 목록에 없다");
@@ -426,15 +432,26 @@ async fn fs_without_workspace_fails_cleanly() {
         crate::Deps::default(),
         |s| super::fsenv::set_home(s, &home),
     );
+    let tmp = otter_shared_testpath::abs(&["tmp"])
+        .to_string_lossy()
+        .into_owned();
     for (m, p, body) in [
-        ("GET", "/api/editors", ""),
-        ("GET", "/api/fs/list?root=/tmp&path=/tmp", ""),
-        ("POST", "/api/editors/add", r#"{"path":"/tmp"}"#),
+        ("GET", "/api/editors".to_owned(), String::new()),
+        (
+            "GET",
+            format!("/api/fs/list?root={0}&path={0}", qe(&tmp)),
+            String::new(),
+        ),
+        (
+            "POST",
+            "/api/editors/add".to_owned(),
+            format!(r#"{{"path":{}}}"#, jq(&tmp)),
+        ),
     ] {
         let r = if m == "GET" {
-            get(&srv, p).await
+            get(&srv, &p).await
         } else {
-            post(&srv, p, body).await
+            post(&srv, &p, &body).await
         };
         assert_eq!(r.status, 500, "{m} {p}");
         assert_eq!(

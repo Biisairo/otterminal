@@ -188,8 +188,11 @@ fn keychain_account() {
     let (mut k, _) = keychain(b"", 0, None, &[]);
     k.home = Box::new(|| None);
     assert_eq!(k.account(), KEYCHAIN_DEFAULT_ACCOUNT);
-    k.home = Box::new(|| Some("/".to_owned()));
-    assert_eq!(k.account(), KEYCHAIN_DEFAULT_ACCOUNT);
+    // 키체인은 macOS 의 것이다. 루트 홈은 POSIX 의 `/` 로만 뜻이 있다.
+    if cfg!(unix) {
+        k.home = Box::new(|| Some("/".to_owned()));
+        assert_eq!(k.account(), KEYCHAIN_DEFAULT_ACCOUNT);
+    }
     assert!(k.available());
 }
 

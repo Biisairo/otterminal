@@ -264,8 +264,10 @@ async fn listen_fresh_refuses_live_and_clears_dead() {
     tokio::time::sleep(Duration::from_millis(100)).await;
     // 죽은 소켓 파일(듣는 프로세스 없음)은 치우고 새로 연다.
     #[cfg(unix)]
-    drop(std::os::unix::net::UnixListener::bind(&sock).unwrap());
-    assert!(sock.exists());
+    {
+        drop(std::os::unix::net::UnixListener::bind(&sock).unwrap());
+        assert!(sock.exists());
+    }
     let _again = serve_dial(&sock).unwrap();
 }
 
