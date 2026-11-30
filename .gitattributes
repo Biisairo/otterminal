@@ -1,3 +1,7 @@
 # 골든 파일은 바이트로 대조한다. Windows 체크아웃의 core.autocrlf 가 CRLF 로
 # 바꾸면 눈으로는 같은 줄이 전부 어긋난다 (runtimebin 골든 테스트).
 *.golden -text
+
+# 생성물을 커밋본과 바이트로 대조하는 시험이 읽는다 (decidx·errdoc). CRLF 면 내용이 같아도 갈린다.
+docs/internal/decisions.md eol=lf
+rust/crates/ctl/errdoc/testdata/errors.md eol=lf
