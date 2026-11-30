@@ -258,6 +258,21 @@ pub(crate) fn qe(s: &str) -> String {
 }
 
 /// JSON 문자열 하나.
+/// Go 골든(macOS 기록)과 견주려고 JSON 응답 안의 경로 구분자를 `/` 로 맞춘다. Windows 의 경로
+/// 구분자 `\` 는 JSON 에서 `\\` 로 이스케이프돼 있다. 다른 OS 는 그대로다.
+pub(crate) fn golden_slash(s: &str) -> String {
+    if cfg!(windows) {
+        s.replace(r"\\", "/")
+    } else {
+        s.to_owned()
+    }
+}
+
+/// 골든의 `{ROOT}` 자리에 넣을 루트다. 구분자를 `/` 로 적는다 — 제품이 OS 꼴로 정리한다.
+pub(crate) fn slash_path(p: &str) -> String {
+    p.replace('\\', "/")
+}
+
 pub(crate) fn jq(s: &str) -> String {
     String::from_utf8(otter_gocompat::json::marshal(&s).unwrap()).unwrap()
 }

@@ -13,7 +13,7 @@ use otter_webserver_domain_wsentry::{self as wsentry, normalize_path};
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
-use super::fsenv::{FakeWork, req, set_home};
+use super::fsenv::{FakeWork, golden_slash, req, set_home, slash_path};
 use crate::fs_search::{find_files, grep_with_go, look_ripgrep};
 use crate::{Config, Deps, Server};
 
@@ -219,18 +219,18 @@ async fn search_ignore_watch_zip_match_go_golden() {
     srv.fs.watch.as_ref().unwrap().attach("c1");
 
     let g: Golden = serde_json::from_str(include_str!("go_golden_5572.json")).unwrap();
-    // JSON 본문 안의 Windows 경로는 `\` 가 이스케이프돼 있다.
-    let root_json = otter_shared_testpath::json_inner(&root);
+    // 골든은 경로를 `/` 로 적었다. 요청도 `/` 로 보내고(제품이 OS 꼴로 정리한다) 응답은 되돌린다.
+    let root_req = slash_path(&root);
     for c in g.http {
         // 골든의 grep 은 ripgrep 이 있는 호스트에서 떴다. 없으면 Go 구현으로 물러서고(FR-EGS-3)
         // 엔진 이름·열 번호(바이트 대 글자)가 다르다 — 그 경로는 아래 `fn` 대조가 덮는다.
         if c.target.starts_with(GREP_PATH) && look_ripgrep().is_none() {
             continue;
         }
-        let target = c.target.replace("{ROOT}", &root);
+        let target = c.target.replace("{ROOT}", &root_req);
         let body = String::from_utf8(hex::decode(&c.body).unwrap())
             .unwrap()
-            .replace("{ROOT}", &root);
+            .replace("{ROOT}", &root_req);
         let res = req(&srv, &c.m, &target, &c.ct, body).await;
         let mut hs: Vec<String> = res
             .headers
@@ -240,9 +240,8 @@ async fn search_ignore_watch_zip_match_go_golden() {
                 format!(
                     "{}={}",
                     canon(k.as_str()),
-                    String::from_utf8_lossy(v.as_bytes())
-                        .replace(&root_json, "{ROOT}")
-                        .replace(&root, "{ROOT}")
+                    golden_slash(&String::from_utf8_lossy(v.as_bytes()))
+                        .replace(&root_req, "{ROOT}")
                 )
             })
             .collect();
@@ -252,9 +251,8 @@ async fn search_ignore_watch_zip_match_go_golden() {
             (zip_canon(&res.body), zip_canon(&want))
         } else {
             (
-                String::from_utf8_lossy(&res.body)
-                    .replace(&root_json, "{ROOT}")
-                    .replace(&root, "{ROOT}")
+                golden_slash(&String::from_utf8_lossy(&res.body))
+                    .replace(&root_req, "{ROOT}")
                     .into_bytes(),
                 want,
             )

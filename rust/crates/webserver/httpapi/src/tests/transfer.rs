@@ -163,7 +163,10 @@ async fn upload_ok_and_unique_path_kept() {
         unique_path(&root, "dup.txt"),
         otter_gocompat::filepath::join(&[root.as_str(), "dup (2).txt"])
     );
-    assert_eq!(unique_path(&root, "new"), format!("{root}/new"));
+    assert_eq!(
+        unique_path(&root, "new"),
+        otter_gocompat::filepath::join(&[root.as_str(), "new"])
+    );
 }
 
 #[tokio::test]

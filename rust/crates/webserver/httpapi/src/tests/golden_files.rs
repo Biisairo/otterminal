@@ -10,7 +10,7 @@ use otter_shared_textenc::{self as textenc, Encoded};
 use otter_webserver_domain_wsentry::{self as wsentry, normalize_path};
 use serde::Deserialize;
 
-use super::fsenv::{FakeHub, FakeWork, req, set_home};
+use super::fsenv::{FakeHub, FakeWork, golden_slash, req, set_home, slash_path};
 use crate::{Config, Deps, Server, ToolHub};
 
 #[derive(Deserialize)]
@@ -117,16 +117,20 @@ async fn replay(golden: &str) {
         .unwrap();
 
     let stamp = regex::Regex::new(r#""stamp":"[0-9a-f-]+""#).unwrap();
+    // 골든은 경로를 `/` 로 적었다. 요청도 `/` 로 보내고(제품이 OS 꼴로 정리한다) 응답은 되돌린다.
+    let (root_req, data_req) = (slash_path(&root), slash_path(&data));
     let norm = |s: &str| {
-        let s = s.replace(&root, "{ROOT}").replace(&data, "{DATA}");
+        let s = golden_slash(s)
+            .replace(&root_req, "{ROOT}")
+            .replace(&data_req, "{DATA}");
         stamp.replace_all(&s, r#""stamp":"-""#).into_owned()
     };
     let cases: Vec<Case> = serde_json::from_str(golden).unwrap();
     for c in cases {
-        let target = c.target.replace("{ROOT}", &root);
+        let target = c.target.replace("{ROOT}", &root_req);
         let body = String::from_utf8(hex::decode(&c.body).unwrap())
             .unwrap()
-            .replace("{ROOT}", &root);
+            .replace("{ROOT}", &root_req);
         let res = req(&srv, &c.m, &target, &c.ct, body).await;
         let mut hs: Vec<String> = res
             .headers
@@ -151,7 +155,15 @@ async fn replay(golden: &str) {
         );
         assert_eq!(got, want, "{} {} {}", c.m, c.target, c.ct);
         // 본문 바이트도 그대로 같아야 한다(이진·CP949 응답). 쓰기 응답은 표식이 시각이다.
-        if c.target != "/api/file/write" && !c.target.starts_with("/api/fs/list") {
+        // Windows 의 JSON 응답은 경로 구분자가 달라 바이트로는 견줄 수 없다 — 위의 글 대조가 덮는다.
+        let json = res
+            .headers
+            .get("content-type")
+            .is_some_and(|v| v.as_bytes().starts_with(b"application/json"));
+        if c.target != "/api/file/write"
+            && !c.target.starts_with("/api/fs/list")
+            && !(cfg!(windows) && json)
+        {
             let raw = replace_bytes(&replace_bytes(&res.body, &root, "{ROOT}"), &data, "{DATA}");
             assert_eq!(raw, resp, "{} {}", c.m, c.target);
         }

@@ -26,10 +26,10 @@ jobs:
         continue-on-error: true
         run: "cargo test -p otter-shared-platform --locked ipc:: -- --test-threads=1 --nocapture"
 
-      - name: IPC 를 쓰는 crate
+      - name: 남은 실패의 crate
         timeout-minutes: 15
         continue-on-error: true
-        run: cargo test --locked --no-fail-fast -p otter-daemon-chatsock -p otter-webserver-toolclient -p otter-daemon-ipc -p otter-helper-runtimebin
+        run: cargo test --locked --no-fail-fast -p otter-webserver-httpapi -p otter-shared-testpath
 
   runtime:
     runs-on: windows-latest
