@@ -141,6 +141,8 @@ pub(crate) struct Entry {
     pend: WatchPend,
     fails: u32,
     retry_at: Option<SystemTime>,
+    /// 감시가 막 섰다 — 기준선과 감시 사이의 변경을 다음 회차가 한 번 맞춘다.
+    catch_up: bool,
 }
 
 #[derive(Default)]

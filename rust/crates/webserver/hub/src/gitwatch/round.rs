@@ -131,6 +131,7 @@ impl GitWatcher {
             };
             let (next, inv) = pending_step(&e.pend, &e.last_sig, e.has_sig, sig_value, sig_ok, now);
             e.pend = next;
+            let force = force || std::mem::take(&mut e.catch_up);
             let need = need_status(e.pend.on, worktree_round, !sig_ok, force);
             (e.pend.on, e.pend.at, need, inv || force, worktree_round)
         };

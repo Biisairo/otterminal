@@ -68,6 +68,7 @@ impl GitWatcher {
             pend: WatchPend::default(),
             fails: 0,
             retry_at: None,
+            catch_up: false,
         };
         g.watch.insert(repo.to_owned(), e);
         self.evict_locked(&mut g, now);

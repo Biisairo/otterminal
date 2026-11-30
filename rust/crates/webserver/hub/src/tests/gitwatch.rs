@@ -782,7 +782,7 @@ async fn armed_watch_catches_up_once() {
     let tree = FakeTree::default();
     let (w, stop) = started(&sig, Some(&tree));
     w.hold_topic(&rp(), &sig.obs(&rp()).unwrap_or_default());
-    idle(GIT_KICK_DEBOUNCE + Duration::from_millis(100)).await;
+    idle(GIT_WATCH_INTERVAL * 2).await;
     assert_eq!(sig.calls(), 1, "감시를 세운 뒤 맞추지 않았다");
     idle(Duration::from_secs(60)).await;
     assert_eq!(sig.calls(), 1, "맞추기는 한 번이다");

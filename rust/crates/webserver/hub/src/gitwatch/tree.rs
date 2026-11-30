@@ -72,18 +72,15 @@ impl GitWatcher {
                 Some(e) if e.watch_id == id => {
                     e.tree = Some(guard);
                     e.fallback = false;
+                    // 기준선은 감시가 서기 전의 관측이다 — 그 사이의 변경은 사건이 없으므로 다음 회차가 한 번 맞춘다.
+                    // 따로 kick 하지 않는다: 회차와 겹쳐 돈 관측이 늦게 끝나면 낡은 결과로 새 결과를 덮는다.
+                    e.catch_up = true;
                     None
                 }
                 _ => Some(guard),
             }
         };
-        let armed = stale.is_none();
         drop(stale);
-        // 기준선은 감시가 서기 전의 관측이다 — 그 사이의 변경은 사건이 없으므로 한 번 맞춘다.
-        if armed && let Some(w) = self.me.upgrade() {
-            let sep = std::path::MAIN_SEPARATOR_STR;
-            w.kick(&[format!("{}{sep}", repo.strip_suffix(sep).unwrap_or(repo))]);
-        }
     }
 
     /// 감시가 넘쳤다. 감시를 놓고 그 저장소를 워크트리 회차로 돌린다.
