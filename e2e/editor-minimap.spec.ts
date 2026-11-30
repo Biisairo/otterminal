@@ -120,7 +120,6 @@ for (const lines of [120, 400]) {
       const ed = edT.of(v);
       const mm = v.el.querySelector(edT.sel.minimap).getBoundingClientRect();
       const H = edT.scrollHeight(ed), L = edT.viewHeight(ed);
-      const k = L / H;
       const n = edT.lineCount(ed);
       const rowOf = (line: number) => edT.minimapRows(ed).find((r: any) => r.line === line);
       const out: any[] = [];
@@ -132,7 +131,7 @@ for (const lines of [120, 400]) {
         const st = edT.scrollTop(ed);
         let first = 1, last = n;
         for (let i = 1; i <= n; i++) { const b = edT.lineBox(ed, i); if (b.top + b.h > st) { first = i; break } }
-        for (let i = n; i >= 1; i--) { if (edT.lineBox(ed, i).top < st + L) { last = i; break } }
+        for (let i = n; i >= 1; i--) { if (edT.lineBox(ed, i).top < st + edT.viewHeight(ed)) { last = i; break } }
         const sl = v.el.querySelector(edT.sel.minimapSlider).getBoundingClientRect();
         const a = rowOf(first), z = rowOf(last);
         out.push({
@@ -141,9 +140,11 @@ for (const lines of [120, 400]) {
           firstY: a && a.y, firstEnd: a && a.y + a.h, lastY: z && z.y, lastEnd: z && z.y + z.h,
         });
       }
+      // 비율은 지금의 높이로 잰다 — Windows 에서는 스크롤하는 동안 보이는 높이가 바뀐다(638 → 603, CI 실측). 미니맵은 지금 높이로 그린다.
+      const kNow = edT.viewHeight(ed) / edT.scrollHeight(ed);
       const samples = [1, Math.ceil(n / 2), n].map((line) => {
         const r = rowOf(line);
-        return { line, y: r ? r.y : null, want: edT.lineBox(ed, line).top * k };
+        return { line, y: r ? r.y : null, want: edT.lineBox(ed, line).top * kNow };
       });
       // 판마다 다른 글꼴 측정을 가르는 진단값이다 — 추정 줄 높이와 실측 줄 높이가 다르면 높이표가 흔들린다.
       const canvas = v.el.querySelector(edT.sel.minimap).querySelector('canvas');

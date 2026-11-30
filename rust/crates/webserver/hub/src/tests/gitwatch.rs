@@ -767,7 +767,11 @@ async fn quiet_watch_runs_no_status() {
     idle(Duration::from_secs(60)).await;
     assert_eq!(tree.roots(), vec!["/r"], "저장소 트리를 감시하지 않았다");
     assert!(sig.s().sig_calls > 0, "signature 회차가 돌지 않았다");
-    assert_eq!(sig.calls(), 1, "감시를 세운 직후의 맞추기 말고는 git status 를 돌리지 않는다");
+    assert_eq!(
+        sig.calls(),
+        1,
+        "감시를 세운 직후의 맞추기 말고는 git status 를 돌리지 않는다"
+    );
     stop.cancel();
 }
 
@@ -833,7 +837,11 @@ async fn watch_overflow_falls_back_to_rounds() {
     let (w, stop) = started(&sig, Some(&tree));
     w.hold_topic("/r", &sig.obs("/r").unwrap_or_default());
     idle(Duration::from_secs(20)).await;
-    assert_eq!(sig.calls(), 1, "감시를 세운 직후의 맞추기 말고는 돌지 않는다");
+    assert_eq!(
+        sig.calls(),
+        1,
+        "감시를 세운 직후의 맞추기 말고는 돌지 않는다"
+    );
     tree.emit("/r", TreeEvent::Lost);
     assert_eq!(lock(&tree.0).dropped, 1, "넘친 감시를 놓지 않았다");
     idle(Duration::from_secs(60)).await;
