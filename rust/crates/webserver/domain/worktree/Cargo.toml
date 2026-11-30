@@ -19,4 +19,5 @@ tokio = { workspace = true }
 
 [dev-dependencies]
 otter-shared-gittest = { path = "../../../shared/gittest" }
+otter-shared-testpath = { path = "../../../shared/testpath" }
 tempfile = { workspace = true }

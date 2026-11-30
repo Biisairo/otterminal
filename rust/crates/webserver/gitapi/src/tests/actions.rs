@@ -73,7 +73,7 @@ pub(super) fn gt_git(dir: &Path, args: &[&str]) -> String {
 pub(super) fn gt_branch_repo() -> Option<BranchRepo> {
     otter_shared_gittest::path()?;
     let tmp = otter_shared_gittest::TempDir::new("otter-gitapi-actions-");
-    let root = std::fs::canonicalize(tmp.path()).unwrap();
+    let root = otter_shared_testpath::real(tmp.path()).unwrap();
     let bare = root.join("remote.git");
     let repo = root.join("repo");
     let (b, r) = (bare.to_str().unwrap(), repo.to_str().unwrap());
@@ -357,7 +357,7 @@ async fn worktree_create_input_answer() {
     };
     let repo = r.path().to_string_lossy().into_owned();
     let home = otter_shared_gittest::TempDir::new("otter-gitapi-wt-home-");
-    let home_path = std::fs::canonicalize(home.path()).unwrap();
+    let home_path = otter_shared_testpath::real(home.path()).unwrap();
     let mgr = Arc::new(Manager::new(
         home_path.join("git-worktrees").to_str().unwrap(),
     ));
@@ -502,7 +502,7 @@ async fn compare_input_answer() {
 async fn repo_add_input_answer() {
     let Some(g) = gt_branch_repo() else { return };
     let plain = otter_shared_gittest::TempDir::new("otter-gitapi-plain-");
-    let plain = std::fs::canonicalize(plain.path())
+    let plain = otter_shared_testpath::real(plain.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();

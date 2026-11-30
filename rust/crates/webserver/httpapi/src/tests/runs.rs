@@ -685,7 +685,7 @@ async fn usage_report_feeds_the_run_context() {
 fn isolated_env() -> Option<(RunEnv, otter_shared_gittest::Repo, tempfile::TempDir)> {
     let repo = otter_shared_gittest::repo()?;
     let home = tempfile::tempdir().unwrap();
-    let root = std::fs::canonicalize(home.path())
+    let root = otter_shared_testpath::real(home.path())
         .unwrap()
         .join("worktrees");
     let mgr = otter_webserver_domain_worktree::Manager::new(&root.to_string_lossy());
@@ -702,7 +702,7 @@ async fn per_member_isolation_creates_and_cleans_worktrees() {
     let (code, out) = post(
         &env,
         "/api/runs",
-        &format!(r#"{{"objective":"격리","projection":"inline","isolation":"per-member","cwd":"{repo_path}","toolId":"tool-a"}}"#),
+        &format!(r#"{{"objective":"격리","projection":"inline","isolation":"per-member","cwd":{},"toolId":"tool-a"}}"#, jq(&repo_path)),
     )
     .await;
     assert_eq!(code, 200, "{out}");
@@ -722,7 +722,7 @@ async fn per_member_isolation_creates_and_cleans_worktrees() {
         assert!(std::path::Path::new(&path).is_dir(), "{path}");
         assert!(
             path.starts_with(
-                &*std::fs::canonicalize(home.path())
+                &*otter_shared_testpath::real(home.path())
                     .unwrap()
                     .to_string_lossy()
             )
@@ -756,7 +756,7 @@ async fn per_run_isolation_shares_one_worktree() {
     let (code, out) = post(
         &env,
         "/api/runs",
-        &format!(r#"{{"objective":"공유","projection":"inline","isolation":"per-run","cwd":"{repo_path}","toolId":"tool-a"}}"#),
+        &format!(r#"{{"objective":"공유","projection":"inline","isolation":"per-run","cwd":{},"toolId":"tool-a"}}"#, jq(&repo_path)),
     )
     .await;
     assert_eq!(code, 200, "{out}");
@@ -782,8 +782,8 @@ async fn isolation_outside_a_repo_is_refused_and_leaves_no_record() {
         &env,
         "/api/runs",
         &format!(
-            r#"{{"objective":"x","projection":"inline","isolation":"per-member","cwd":"{}"}}"#,
-            plain.path().display()
+            r#"{{"objective":"x","projection":"inline","isolation":"per-member","cwd":{}}}"#,
+            jq(&plain.path().to_string_lossy())
         ),
     )
     .await;

@@ -30,7 +30,7 @@ impl DiffFake {
         let git = TempDir::new().unwrap();
         std::fs::write(git.path().join("HEAD"), "ref: refs/heads/main\n").unwrap();
         let root_dir = TempDir::new().unwrap();
-        let root = std::fs::canonicalize(root_dir.path())
+        let root = otter_shared_testpath::real(root_dir.path())
             .unwrap()
             .to_string_lossy()
             .into_owned();

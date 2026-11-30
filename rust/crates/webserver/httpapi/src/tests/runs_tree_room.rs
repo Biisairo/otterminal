@@ -59,7 +59,10 @@ async fn tree_room_rule_follows_run() {
     let (code, out) = post(
         &env,
         "/api/runs",
-        r#"{"objective":"o","projection":"dedicated-window","windowId":"win-1","toolId":"coord-1","tree":"perf:2","issueDir":"/repo/perf/issues","chatRoom":"room-1"}"#,
+        &format!(
+            r#"{{"objective":"o","projection":"dedicated-window","windowId":"win-1","toolId":"coord-1","tree":"perf:2","issueDir":{},"chatRoom":"room-1"}}"#,
+            jq(&issue_dir())
+        ),
     )
     .await;
     assert_eq!(code, 200, "{out}");

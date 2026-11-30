@@ -11,3 +11,4 @@ workspace = true
 
 [dependencies]
 otter-shared-platform = { path = "../platform" }
+otter-shared-testpath = { path = "../testpath" }

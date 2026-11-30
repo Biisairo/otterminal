@@ -19,4 +19,5 @@ tokio = { workspace = true }
 tokio-util = { workspace = true }
 
 [dev-dependencies]
+otter-shared-testpath = { path = "../../../../shared/testpath" }
 tempfile = { workspace = true }

@@ -164,7 +164,7 @@ impl Fx {
 /// 심볼릭 링크를 푼 임시 디렉터리와 그 경로.
 pub(crate) fn temp_dir() -> (TempDir, PathBuf) {
     let t = TempDir::new("otter-write-test-");
-    let p = std::fs::canonicalize(t.path()).unwrap();
+    let p = otter_shared_testpath::real(t.path()).unwrap();
     (t, p)
 }
 

@@ -19,7 +19,7 @@ struct RecEnv {
 impl RecEnv {
     fn new() -> Self {
         let dir = TempDir::new().unwrap();
-        let root = std::fs::canonicalize(dir.path())
+        let root = otter_shared_testpath::real(dir.path())
             .unwrap()
             .to_string_lossy()
             .into_owned();

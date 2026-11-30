@@ -43,6 +43,29 @@ fn json_quote_escapes_backslash_and_html() {
 }
 
 #[test]
+fn strip_verbatim_drops_only_the_verbatim_prefix() {
+    for (given, want) in [
+        (r"\\?\C:\Users\a", r"C:\Users\a"),
+        (r"\\?\UNC\host\share\x", r"\\host\share\x"),
+        (r"C:\Users\a", r"C:\Users\a"),
+        ("/private/tmp/x", "/private/tmp/x"),
+        (r"\\.\pipe\x", r"\\.\pipe\x"),
+    ] {
+        assert_eq!(strip_verbatim(PathBuf::from(given)), PathBuf::from(want));
+    }
+}
+
+#[test]
+fn real_resolves_existing_and_fails_on_missing() {
+    let h = ToolHome::new();
+    let got = real(h.path()).unwrap();
+    assert!(got.is_absolute() && got.is_dir(), "{got:?}");
+    assert!(!got.to_string_lossy().starts_with(r"\\?\"), "{got:?}");
+    assert_eq!(real(&got).unwrap(), got);
+    assert!(real(h.path().join("nope")).is_err());
+}
+
+#[test]
 fn tool_home_is_removed_on_drop() {
     let h = ToolHome::new();
     let p = h.path().to_path_buf();

@@ -47,6 +47,27 @@ pub fn short_tmp() -> PathBuf {
     }
 }
 
+/// 심볼릭 링크와 Windows 의 8.3 짧은 이름(`RUNNER~1`)을 푼 물리 경로다. git 은 경로를 이
+/// 꼴로 답한다. Windows 의 `\\?\` 접두사는 뗀다 — git 이 그 꼴을 받지 못한다.
+pub fn real(p: impl AsRef<Path>) -> std::io::Result<PathBuf> {
+    std::fs::canonicalize(p).map(strip_verbatim)
+}
+
+/// `\\?\C:\x` → `C:\x`, `\\?\UNC\h\s` → `\\h\s`. 접두사가 없으면 그대로다.
+fn strip_verbatim(p: PathBuf) -> PathBuf {
+    const VERBATIM_UNC: &str = r"\\?\UNC\";
+    const VERBATIM: &str = r"\\?\";
+    const UNC: &str = r"\\";
+    let Some(s) = p.to_str() else { return p };
+    if let Some(rest) = s.strip_prefix(VERBATIM_UNC) {
+        return PathBuf::from(format!("{UNC}{rest}"));
+    }
+    match s.strip_prefix(VERBATIM) {
+        Some(rest) => PathBuf::from(rest),
+        None => p,
+    }
+}
+
 /// 볼륨 루트 자신이다.
 pub fn root() -> PathBuf {
     volume_root().to_path_buf()

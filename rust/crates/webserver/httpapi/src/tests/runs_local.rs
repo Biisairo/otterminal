@@ -33,7 +33,7 @@ async fn start_tree(env: &RunEnv, coord: &str, tree: &str, issue_dir: &str) -> (
     let dir = if issue_dir.is_empty() {
         String::new()
     } else {
-        format!(r#","issueDir":"{issue_dir}""#)
+        format!(r#","issueDir":{}"#, jq(issue_dir))
     };
     post(
         env,
@@ -48,9 +48,9 @@ async fn start_tree(env: &RunEnv, coord: &str, tree: &str, issue_dir: &str) -> (
 #[tokio::test]
 async fn local_tree_issue_dir_is_found_by_member_and_coordinator() {
     let env = run_env(true, |_| {});
-    let (code, out) = start_tree(&env, "coord-1", "perf:2", "/repo/perf/issues").await;
+    let (code, out) = start_tree(&env, "coord-1", "perf:2", &issue_dir()).await;
     assert_eq!(code, 200, "{out}");
-    assert_eq!(out["issueDir"], "/repo/perf/issues");
+    assert_eq!(out["issueDir"], issue_dir().as_str());
     let run_id = out["id"].as_str().unwrap().to_owned();
     let (code, out) = post(
         &env,
@@ -65,7 +65,7 @@ async fn local_tree_issue_dir_is_found_by_member_and_coordinator() {
         assert_eq!(out["runId"], run_id.as_str());
         assert_eq!(out["tree"], "perf:2");
         assert_eq!(out["storage"], "local");
-        assert_eq!(out["issueDir"], "/repo/perf/issues");
+        assert_eq!(out["issueDir"], issue_dir().as_str());
     }
     let (code, out) = get_json(&env, "/api/runs/issues?toolId=stranger").await;
     assert_eq!(code, 403, "{out}");
@@ -94,7 +94,10 @@ async fn coord_mode_and_local_group_reach_preamble() {
     let (code, out) = post(
         &env,
         "/api/runs",
-        r#"{"objective":"o","projection":"dedicated-window","windowId":"win-1","toolId":"coord-1","tree":"perf:2","issueDir":"/repo/perf/issues","mode":"coord"}"#,
+        &format!(
+            r#"{{"objective":"o","projection":"dedicated-window","windowId":"win-1","toolId":"coord-1","tree":"perf:2","issueDir":{},"mode":"coord"}}"#,
+            jq(&issue_dir())
+        ),
     )
     .await;
     assert_eq!(code, 200, "{out}");
@@ -123,12 +126,12 @@ async fn coord_mode_and_local_group_reach_preamble() {
 #[tokio::test]
 async fn runs_tree_carries_storage() {
     let env = run_env(true, |_| {});
-    start_tree(&env, "coord-1", "perf:2", "/repo/perf/issues").await;
+    start_tree(&env, "coord-1", "perf:2", &issue_dir()).await;
     start_tree(&env, "coord-2", "o/r#7", "").await;
     let (code, out) = get_json(&env, "/api/runs/tree?ref=perf%3A2").await;
     assert_eq!(code, 200, "{out}");
     assert_eq!(out["storage"], "local");
-    assert_eq!(out["issueDir"], "/repo/perf/issues");
+    assert_eq!(out["issueDir"], issue_dir().as_str());
     let (_, out) = get_json(&env, "/api/runs/tree?ref=o%2Fr%237").await;
     assert!(
         out.get("storage").is_none() && out.get("issueDir").is_none(),

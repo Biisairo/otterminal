@@ -149,7 +149,10 @@ async fn tree_run(d: &Arc<RoomDaemon>) -> (RunEnv, String, String) {
     let (code, out) = post(
         &env,
         "/api/runs",
-        r#"{"objective":"o","projection":"dedicated-window","windowId":"win-1","toolId":"tool-a","tree":"perf:2","issueDir":"/repo/perf/issues","chatRoom":"room-1"}"#,
+        &format!(
+            r#"{{"objective":"o","projection":"dedicated-window","windowId":"win-1","toolId":"tool-a","tree":"perf:2","issueDir":{},"chatRoom":"room-1"}}"#,
+            jq(&issue_dir())
+        ),
     )
     .await;
     assert_eq!(code, 200, "{out}");

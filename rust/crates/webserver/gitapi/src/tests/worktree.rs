@@ -73,7 +73,7 @@ fn wt_excl_server(edit: impl FnOnce(&mut GitServer, &Path)) -> Option<Wt> {
 fn wt_server_with(excl: bool, edit: impl FnOnce(&mut GitServer, &Path)) -> Option<Wt> {
     let repo = otter_shared_gittest::repo()?;
     let tmp = TempDir::new("otter-gitapi-wt-");
-    let home = std::fs::canonicalize(tmp.path()).unwrap();
+    let home = otter_shared_testpath::real(tmp.path()).unwrap();
     let mgr = Manager::new(home.join("git-worktrees").to_str().unwrap());
     let user_root = mgr.root().to_owned();
     let run_root = home.join("worktrees").to_string_lossy().into_owned();
@@ -387,7 +387,7 @@ async fn main_stays_on_origin_when_queried_from_linked_worktree() {
 async fn remove_removes_outside_user_area() {
     let Some(w) = wt_server() else { return };
     let parent = TempDir::new("otter-gitapi-wt-out-");
-    let outside = std::fs::canonicalize(parent.path())
+    let outside = otter_shared_testpath::real(parent.path())
         .unwrap()
         .join("outside");
     let outside = outside.to_string_lossy().into_owned();

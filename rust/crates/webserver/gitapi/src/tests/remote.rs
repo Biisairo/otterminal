@@ -806,7 +806,7 @@ fn gv_git(dir: &std::path::Path, args: &[&str]) -> String {
 fn branch_repo() -> Option<BranchRepo> {
     otter_shared_gittest::path()?;
     let tmp = otter_shared_gittest::TempDir::new("otter-gitapi-remote-");
-    let root = std::fs::canonicalize(tmp.path()).unwrap();
+    let root = otter_shared_testpath::real(tmp.path()).unwrap();
     let bare = root.join("remote.git");
     let repo = root.join("repo");
     let (b, r) = (bare.to_str().unwrap(), repo.to_str().unwrap());

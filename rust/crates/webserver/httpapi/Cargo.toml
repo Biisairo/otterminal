@@ -82,6 +82,7 @@ otter-webserver-envelope = { path = "../envelope" }
 [dev-dependencies]
 otter-shared-gittest = { path = "../../shared/gittest" }
 otter-shared-termlimit = { path = "../../shared/termlimit" }
+otter-shared-testpath = { path = "../../shared/testpath" }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 # 시험의 WebSocket 클라이언트가 `SinkExt::send` 를 쓴다.

@@ -28,8 +28,15 @@ fn body(p: &str) -> String {
 }
 
 fn canon(d: &TempDir) -> String {
-    std::fs::canonicalize(d.path())
+    otter_shared_testpath::real(d.path())
         .unwrap()
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn in_dir(d: &TempDir, name: &str) -> String {
+    std::path::Path::new(&canon(d))
+        .join(name)
         .to_string_lossy()
         .into_owned()
 }
@@ -41,7 +48,7 @@ async fn rejects_existing_and_relative() {
     let r = req(&s, "POST", "/api/git/init", r#"{"path":"relative/path"}"#).await;
     assert_eq!(r.code, 400);
     assert_eq!(r.json()["message"], "path 는 절대경로여야 한다");
-    let p = dir.path().to_string_lossy().into_owned();
+    let p = canon(&dir);
     let r = req(&s, "POST", "/api/git/init", &body(&p)).await;
     assert_eq!(r.code, 200, "{}", r.text());
     let r = req(&s, "POST", "/api/git/init", &body(&p)).await;
@@ -57,13 +64,7 @@ async fn rejects_existing_and_relative() {
 async fn creates_repo_and_pins() {
     let (s, ws) = real();
     let dir = TempDir::new().unwrap();
-    let r = req(
-        &s,
-        "POST",
-        "/api/git/init",
-        &body(&dir.path().to_string_lossy()),
-    )
-    .await;
+    let r = req(&s, "POST", "/api/git/init", &body(&canon(&dir))).await;
     assert_eq!(r.code, 200, "{}", r.text());
     let out = r.json();
     assert_eq!(out["ok"], true);
@@ -79,7 +80,7 @@ async fn invalidates_root_cache() {
     let (s, _) = real();
     let dir = TempDir::new().unwrap();
     let git = s.git.clone().unwrap();
-    let p = dir.path().to_string_lossy().into_owned();
+    let p = canon(&dir);
     assert!(git.repo_root(&Ctx::background(), &p).await.is_err());
     assert_eq!(req(&s, "POST", "/api/git/init", &body(&p)).await.code, 200);
     let root = git
@@ -100,7 +101,7 @@ async fn stale_root_cache_does_not_block() {
     );
     let git = s.git.clone().unwrap();
     assert_eq!(git.repo_root(&Ctx::background(), &dir).await.unwrap(), dir);
-    std::fs::remove_dir_all(format!("{dir}/.git")).unwrap();
+    std::fs::remove_dir_all(std::path::Path::new(&dir).join(".git")).unwrap();
     let r = req(&s, "POST", "/api/git/init", &body(&dir)).await;
     assert_eq!(r.code, 200, "{}", r.text());
 }
@@ -109,7 +110,7 @@ async fn stale_root_cache_does_not_block() {
 async fn rejects_missing_and_file() {
     let (s, _) = real();
     let base = TempDir::new().unwrap();
-    let missing = format!("{}/nope", canon(&base));
+    let missing = in_dir(&base, "nope");
     let r = req(&s, "POST", "/api/git/init", &body(&missing)).await;
     assert_eq!(r.code, 400);
     assert_eq!(
@@ -117,7 +118,7 @@ async fn rejects_missing_and_file() {
         format!("그런 폴더가 없습니다: {missing}")
     );
     assert!(!std::path::Path::new(&missing).exists());
-    let file = format!("{}/f.txt", canon(&base));
+    let file = in_dir(&base, "f.txt");
     std::fs::write(&file, "x").unwrap();
     let r = req(&s, "POST", "/api/git/init", &body(&file)).await;
     assert_eq!(r.code, 400);

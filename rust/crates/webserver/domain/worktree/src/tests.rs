@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use otter_gocompat::filepath;
+use otter_gocompat::strconv::quote;
 use otter_shared_gittest as gittest;
 use otter_webserver_domain_git_core::{self as core, Ctx, Output, Service as GitService};
 
@@ -19,7 +20,7 @@ struct Env {
 
 fn real_tmp() -> (tempfile::TempDir, String) {
     let t = tempfile::tempdir().unwrap();
-    let p = filepath::eval_symlinks(t.path().to_str().unwrap()).unwrap();
+    let p = s(&otter_shared_testpath::real(t.path()).unwrap());
     (t, p)
 }
 
@@ -979,7 +980,7 @@ async fn remove_listed_rejects_unlisted_main_and_risky_paths() {
     let res = e.m.remove_listed(&ctx(), &rm(&repo, &unlisted)).await;
     assert_eq!(
         res.detail,
-        format!("등록된 worktree 가 아니다: \"{unlisted}\"")
+        format!("등록된 worktree 가 아니다: {}", quote(&unlisted))
     );
     assert!(exists(&filepath::join(&[repo, "README.md".into()])));
     assert!(exists(&unlisted));

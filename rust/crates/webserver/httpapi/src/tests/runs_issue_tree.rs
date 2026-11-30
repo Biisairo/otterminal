@@ -38,7 +38,7 @@ async fn start_tree(env: &RunEnv, tree: &str, issue_dir: &str) {
     let dir = if issue_dir.is_empty() {
         String::new()
     } else {
-        format!(r#","issueDir":"{issue_dir}""#)
+        format!(r#","issueDir":{}"#, jq(issue_dir))
     };
     let (code, out) = post(
         env,

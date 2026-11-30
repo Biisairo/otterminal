@@ -34,6 +34,18 @@ pub(crate) const TEST_HOST: &str = "127.0.0.1:58146";
 pub(crate) const TEST_ORIGIN: &str = "http://127.0.0.1:58146";
 pub(crate) const LOCAL: &str = "127.0.0.1:5000";
 
+/// 로컬 이슈 트리의 원본 폴더 예시다. 이 OS 꼴의 절대경로다.
+pub(crate) fn issue_dir() -> String {
+    otter_shared_testpath::abs(&["repo", "perf", "issues"])
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// JSON 문자열 리터럴(바깥 따옴표 포함)이다. Windows 경로의 `\\` 를 이스케이프한다.
+pub(crate) fn jq(s: &str) -> String {
+    otter_shared_testpath::json_quote(s)
+}
+
 pub(crate) fn server(dir: &Path, deps: Deps) -> Arc<Server> {
     server_with(dir, deps, Vec::new())
 }

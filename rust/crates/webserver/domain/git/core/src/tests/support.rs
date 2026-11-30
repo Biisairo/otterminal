@@ -64,8 +64,10 @@ pub(crate) struct Temp {
 
 pub(crate) fn temp_dir() -> Temp {
     let dir = TempDir::new().expect("tempdir");
-    let path = otter_gocompat::filepath::eval_symlinks(&dir.path().to_string_lossy())
-        .expect("eval_symlinks");
+    let path = otter_shared_testpath::real(dir.path())
+        .expect("real")
+        .to_string_lossy()
+        .into_owned();
     Temp { _dir: dir, path }
 }
 

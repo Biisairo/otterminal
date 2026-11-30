@@ -34,7 +34,7 @@ struct HistFake {
 impl HistFake {
     fn new() -> Self {
         let (r, g) = (TempDir::new().unwrap(), TempDir::new().unwrap());
-        let root = std::fs::canonicalize(r.path())
+        let root = otter_shared_testpath::real(r.path())
             .unwrap()
             .to_string_lossy()
             .into_owned();

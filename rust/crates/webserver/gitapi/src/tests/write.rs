@@ -203,7 +203,7 @@ async fn index_locked_carries_lock() {
     let w = wenv_with(|_| {});
     let seq = write_record(&w.e).await;
     w.e.g.set_extra(index_locked(w.e.g.git_dir()));
-    let lock = format!("{}/index.lock", w.e.g.git_dir());
+    let lock = index_lock(&w.e.g.git_dir());
     // 사라진 lock 은 mtime 을 싣지 않는다.
     let (code, out) = replay(&w.e, seq).await;
     assert_eq!(
@@ -223,6 +223,13 @@ async fn index_locked_carries_lock() {
 
 fn lock_body(extra: &str) -> String {
     format!(r#"{{"repo":{}{extra}}}"#, q(&repo()))
+}
+
+fn index_lock(git_dir: &str) -> String {
+    std::path::Path::new(git_dir)
+        .join("index.lock")
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn mtime_ms(p: &str) -> i64 {
@@ -253,7 +260,7 @@ async fn lock_remove_requires_confirm() {
 #[tokio::test]
 async fn lock_remove_removes() {
     let w = wenv_with(|_| {});
-    let lock = format!("{}/index.lock", w.e.g.git_dir());
+    let lock = index_lock(&w.e.g.git_dir());
     std::fs::write(&lock, "").unwrap();
     w.e.g.set_extra({
         let l = lock.clone();
@@ -282,7 +289,7 @@ async fn lock_remove_removes() {
 #[tokio::test]
 async fn lock_remove_stale_mtime_and_not_regular() {
     let w = wenv_with(|_| {});
-    let lock = format!("{}/index.lock", w.e.g.git_dir());
+    let lock = index_lock(&w.e.g.git_dir());
     w.e.g.set_extra({
         let l = lock.clone();
         move |_, a| (a.len() > 2 && a[1] == "--git-path").then(|| out(&format!("{l}\n")))
@@ -310,8 +317,10 @@ async fn lock_remove_stale_mtime_and_not_regular() {
 #[tokio::test]
 async fn lock_remove_rejects_foreign_path() {
     let w = wenv_with(|_| {});
+    let foreign = abs(&["etc", "index.lock"]);
+    let answer = format!("{foreign}\n");
     w.e.g
-        .set_extra(|_, a| (a.len() > 2 && a[1] == "--git-path").then(|| out("/etc/index.lock\n")));
+        .set_extra(move |_, a| (a.len() > 2 && a[1] == "--git-path").then(|| out(&answer)));
     let r = req(
         &w.e.s,
         "POST",
@@ -322,14 +331,14 @@ async fn lock_remove_rejects_foreign_path() {
     assert_eq!(r.code, 400);
     assert_eq!(
         r.json()["message"],
-        "/etc/index.lock 는 이 저장소의 index.lock 이 아니다"
+        format!("{foreign} 는 이 저장소의 index.lock 이 아니다")
     );
 }
 
 #[tokio::test]
 async fn lock_remove_busy_and_job() {
     let w = wenv_with(|_| {});
-    let lock = format!("{}/index.lock", w.e.g.git_dir());
+    let lock = index_lock(&w.e.g.git_dir());
     std::fs::write(&lock, "").unwrap();
     let body = lock_body(r#","confirm":true,"mtimeUnixMs":1"#);
     let rel =

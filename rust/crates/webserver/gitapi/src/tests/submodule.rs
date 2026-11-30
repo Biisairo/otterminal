@@ -134,7 +134,7 @@ async fn submodules_lists_registered_entry_with_abs_path() {
 async fn submodules_not_a_repo() {
     let Some(w) = sub_server(|_| {}) else { return };
     let tmp = otter_shared_gittest::TempDir::new("otter-gitapi-sub-plain-");
-    let plain = std::fs::canonicalize(tmp.path()).unwrap();
+    let plain = otter_shared_testpath::real(tmp.path()).unwrap();
     let (code, out) = sreq(&w.s, "GET", &list_target(plain.to_str().unwrap()), "").await;
     assert_ne!(code, 200, "저장소가 아니면 실패해야 한다: {out}");
     want_no_ok(&out);

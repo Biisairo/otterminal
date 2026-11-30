@@ -155,13 +155,9 @@ pub fn repo() -> Option<Repo> {
     Some(r)
 }
 
-/// 심볼릭 링크를 푼다 (macOS 의 /var → /private/var). Windows 는 `\\?\` 형태를 피하려고
-/// 그대로 둔다.
+/// 심볼릭 링크(macOS 의 /var → /private/var)와 Windows 의 짧은 이름을 푼다.
 fn physical(p: &Path) -> PathBuf {
-    if cfg!(windows) {
-        return p.to_path_buf();
-    }
-    match std::fs::canonicalize(p) {
+    match otter_shared_testpath::real(p) {
         Ok(r) => r,
         Err(e) => panic!("EvalSymlinks {}: {e}", p.display()),
     }
