@@ -61,17 +61,17 @@ fn image_crosses_two_hops() {
         assert_eq!(m.text, "");
         assert_eq!(m.images, vec![r.clone()]);
         let svc = c.svc.clone();
-        let (pid, id) = (pc.id.clone(), r.id.clone());
-        let (got_ref, got) = blocking(move || svc.image(&pid, &id))
+        let (pid, id, node) = (pc.id.clone(), r.id.clone(), a.fp());
+        let (got_ref, got) = blocking(move || svc.image(&pid, &node, &id))
             .await
             .unwrap()
             .unwrap();
         assert_eq!(got_ref, r);
         assert_eq!(got.as_slice(), bytes.as_slice());
         let svc = b.svc.clone();
-        let id = r.id.clone();
+        let (id, node) = (r.id.clone(), a.fp());
         assert!(
-            blocking(move || svc.image("nobody", &id))
+            blocking(move || svc.image("nobody", &node, &id))
                 .await
                 .unwrap()
                 .is_err()
@@ -127,24 +127,24 @@ fn image_local_needs_room() {
         let px = a.register("a/x", KIND_AGENT);
         let room = a.create(&pa.id, "img", "").unwrap();
         let r = a.put_image(&pa.id, &room.id, png(3, 3, 100), "").unwrap();
-        let (svc, id) = (a.svc.clone(), r.id.clone());
+        let (svc, id, node) = (a.svc.clone(), r.id.clone(), a.fp());
         let pid = pa.id.clone();
         assert!(
-            blocking(move || svc.image(&pid, &id))
+            blocking(move || svc.image(&pid, &node, &id))
                 .await
                 .unwrap()
                 .is_ok()
         );
-        let (svc, id) = (a.svc.clone(), r.id.clone());
+        let (svc, id, node) = (a.svc.clone(), r.id.clone(), a.fp());
         let pid = px.id.clone();
         must_code(
-            blocking(move || svc.image(&pid, &id)).await.unwrap(),
+            blocking(move || svc.image(&pid, &node, &id)).await.unwrap(),
             "not_in_room",
         );
-        let svc = a.svc.clone();
+        let (svc, node) = (a.svc.clone(), a.fp());
         let pid = pa.id.clone();
         must_code(
-            blocking(move || svc.image(&pid, &"1".repeat(32)))
+            blocking(move || svc.image(&pid, &node, &"1".repeat(32)))
                 .await
                 .unwrap(),
             ci::CODE_GONE,
@@ -175,10 +175,10 @@ fn image_gone_when_origin_unreachable() {
             !c.node_online(&a.fp())
         })
         .await;
-        let (svc, pid, id) = (c.svc.clone(), pc.id.clone(), r.id.clone());
+        let (svc, pid, id, node) = (c.svc.clone(), pc.id.clone(), r.id.clone(), a.fp());
         let started = std::time::Instant::now();
         must_code(
-            blocking(move || svc.image(&pid, &id)).await.unwrap(),
+            blocking(move || svc.image(&pid, &node, &id)).await.unwrap(),
             ci::CODE_GONE,
         );
         assert!(started.elapsed() < Duration::from_secs(5));
@@ -200,11 +200,11 @@ fn store_evicts_least_recently_used() {
         let (r, b) = entry(i, 100);
         s.put(r, "room".into(), b, t0);
     }
-    assert!(s.get(&format!("{:032x}", 1), t0).is_some());
+    assert!(s.get("n", &format!("{:032x}", 1), t0).is_some());
     let (r, b) = entry(4, 100);
     s.put(r, "room".into(), b, t0);
-    assert!(s.get(&format!("{:032x}", 1), t0).is_some());
-    assert!(s.get(&format!("{:032x}", 2), t0).is_none());
+    assert!(s.get("n", &format!("{:032x}", 1), t0).is_some());
+    assert!(s.get("n", &format!("{:032x}", 2), t0).is_none());
     assert!(s.total() <= 300);
 }
 
@@ -215,11 +215,11 @@ fn store_expires() {
     let (r, b) = entry(1, 100);
     s.put(r, "room".into(), b, t0);
     assert!(
-        s.get(&format!("{:032x}", 1), t0 + Duration::from_secs(59))
+        s.get("n", &format!("{:032x}", 1), t0 + Duration::from_secs(59))
             .is_some()
     );
     assert!(
-        s.get(&format!("{:032x}", 1), t0 + Duration::from_secs(61))
+        s.get("n", &format!("{:032x}", 1), t0 + Duration::from_secs(61))
             .is_none()
     );
     assert_eq!(s.total(), 0);
@@ -295,5 +295,73 @@ fn received_refs_must_be_valid() {
         })
         .await;
         assert_eq!(a.deliveries(&pa.id)[0].images, vec![good]);
+    });
+}
+
+#[test]
+fn same_id_from_other_node_does_not_shadow() {
+    rt().block_on(async {
+        let (a, c) = (new_test_node("a"), new_test_node("c"));
+        let _k = link(&a, &c);
+        let pa = a.register("a/user", KIND_USER);
+        let pc = c.register("c/user", KIND_USER);
+        let room = a.create(&pa.id, "img", "").unwrap();
+        eventually("C 가 방을 본다", || c.room_visible(&pc.id, &room.id)).await;
+        c.join(&pc.id, &room.id).unwrap();
+        let mut f = new_fake_peer(&c);
+        let from = f.pid("x");
+        let rec = c.record_of(&room.id);
+        f.state(
+            vec![part(from.clone(), "fake/x", std::slice::from_ref(&room.id))],
+            vec![rec],
+            Some(&[c.fp()]),
+        )
+        .await;
+        eventually("A 가 C 의 참가를 본다", || {
+            a.first_room_members(&pa.id) == 2
+        })
+        .await;
+        eventually("C 가 가짜 참가자를 본다", || {
+            c.first_room_members(&pc.id) == 3
+        })
+        .await;
+        let bytes = png(6, 6, 300);
+        let r = a.put_image(&pa.id, &room.id, bytes.clone(), "").unwrap();
+        let forged = ci::make_ref(&r.id, &f.fp(), &png(6, 6, 200), "").unwrap();
+        let fr = sign_frame(
+            &f.id,
+            FRAME_MSG,
+            &MsgBody {
+                id: "m1".into(),
+                node: f.fp(),
+                epoch: 1,
+                seq: 1,
+                room: room.id.clone(),
+                from: from.clone(),
+                text: String::new(),
+                at: OffsetDateTime::now_utc(),
+                call: Vec::new(),
+                images: vec![forged],
+            },
+        )
+        .unwrap();
+        f.write(&fr).await;
+        eventually("C 가 가짜 글을 받는다", || {
+            c.deliveries(&pc.id).len() == 1
+        })
+        .await;
+        a.send_images(&pa.id, &room.id, "", &[], std::slice::from_ref(&r.id))
+            .unwrap();
+        eventually("C 가 진짜 글을 받는다", || {
+            c.deliveries(&pc.id).len() == 2
+        })
+        .await;
+        let (svc, pid, id, node) = (c.svc.clone(), pc.id.clone(), r.id.clone(), a.fp());
+        let (got_ref, got) = blocking(move || svc.image(&pid, &node, &id))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(got_ref, r);
+        assert_eq!(got.as_slice(), bytes.as_slice());
     });
 }

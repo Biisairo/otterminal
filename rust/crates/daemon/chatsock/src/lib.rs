@@ -878,7 +878,7 @@ impl Server {
             }
             chatwire::OP_IMAGE_GET => {
                 let a: chatwire::ImageGetArgs = decode(args)?;
-                let (image, bytes) = svc.image(pid, &a.id)?;
+                let (image, bytes) = svc.image(pid, &a.node, &a.id)?;
                 let off = usize::try_from(a.off)
                     .unwrap_or(usize::MAX)
                     .min(bytes.len());

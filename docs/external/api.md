@@ -259,7 +259,9 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | POST | `/api/chat/direct` | `{participant, purpose?}` → `{room}`. 개인채팅을 만든다. 상대는 자동으로 들어간다 |
 | POST | `/api/chat/join` | `{room}` → `{room}`. 단체채팅 방에 들어간다 |
 | POST | `/api/chat/leave` | `{room}` → `{ok}`. 방에서 나간다 |
-| POST | `/api/chat/send` | `{room, text, call?}` → `{ok}`. 글을 쓴다. `call` 은 부를 상대(참가자 id · `user`)의 배열이다 |
+| POST | `/api/chat/send` | `{room, text, call?, images?}` → `{ok}`. 글을 쓴다. `call` 은 부를 상대(참가자 id · `user`)의 배열이다. `images` 는 `/api/chat/image` 로 올린 이미지 id 배열(4개까지)이다. 이미지가 있으면 `text` 는 비어도 된다 |
+| POST | `/api/chat/image` | multipart `room`·`file`·`thumb?` → `ImageRef{id, node, mime, size, w, h, sha256, thumb?}`. 이미지(PNG·JPEG·WebP·GIF, 10 MiB 까지)를 이 노드에 맡긴다. 형식이 아니면 415 `chat_image_unsupported`, 크면 413 `chat_image_too_large` (CHAT_IMAGE_SRS) |
+| GET | `/api/chat/image?node=&id=` | 이미지 원본. 이 노드에 없으면 원 노드에서 가져온다. `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=86400, immutable`. 없으면 404 `chat_image_gone`, 30초 안에 못 받으면 504 `chat_image_timeout`, 해시가 다르면 502 `chat_image_bad` |
 | POST | `/api/chat/notify` | `{room, level}` → `{ok}`. 이 방에서 내(사람 참가자) 알림 단계를 정한다. `level` 은 `all` · `called` · `off` 다 |
 | POST | `/api/chat/kill` | `{rooms[], code}` → `{ok}`. 방을 강제 삭제한다. `code` 는 OTP 6자리나 복구 코드다. 도우미가 묶음에 서명하면 망에 퍼진다(대상 1~64개) |
 | POST | `/api/chat/kick` | `{kicks[{room, participant}], code}` → `{ok}`. 참가자를 방에서 내보낸다. 다시 들어오는 것은 막지 않는다 |

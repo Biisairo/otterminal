@@ -132,6 +132,11 @@ pub const CODE_CHAT_UNREACHABLE: &str = "chat_unreachable";
 pub const CODE_CHAT_BAD_CODE: &str = "chat_bad_code";
 pub const CODE_CHAT_LOCKED: &str = "chat_locked";
 pub const CODE_CHAT_NO_HELPER: &str = "chat_no_helper";
+pub const CODE_CHAT_IMAGE_UNSUPPORTED: &str = "chat_image_unsupported";
+pub const CODE_CHAT_IMAGE_TOO_LARGE: &str = "chat_image_too_large";
+pub const CODE_CHAT_IMAGE_GONE: &str = "chat_image_gone";
+pub const CODE_CHAT_IMAGE_BAD: &str = "chat_image_bad";
+pub const CODE_CHAT_IMAGE_TIMEOUT: &str = "chat_image_timeout";
 pub const CODE_CLAUDE_ACCOUNTS_UNAVAILABLE: &str = "claude_accounts_unavailable";
 pub const CODE_CLAUDE_ACCOUNT_NOT_FOUND: &str = "claude_account_not_found";
 pub const CODE_CLAUDE_ACCOUNT_INVALID: &str = "claude_account_invalid";
@@ -302,6 +307,11 @@ pub(crate) const CHAT_CODES: &[&str] = &[
     CODE_CHAT_BAD_CODE,
     CODE_CHAT_LOCKED,
     CODE_CHAT_NO_HELPER,
+    CODE_CHAT_IMAGE_UNSUPPORTED,
+    CODE_CHAT_IMAGE_TOO_LARGE,
+    CODE_CHAT_IMAGE_GONE,
+    CODE_CHAT_IMAGE_BAD,
+    CODE_CHAT_IMAGE_TIMEOUT,
 ];
 pub(crate) const TELEGRAM_CODES: &[&str] = &[
     CODE_TELEGRAM_UNAVAILABLE,
@@ -460,6 +470,41 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "붙은 데몬이 채팅을 모르는 옛 판입니다.",
             recover: "otterminal start 로 데몬을 세션을 유지하며 교체하세요. 데몬이 교체를 모르는 옛 판이면 otterminal start --refresh-daemon 이 한 번 필요하고, 이때 모든 터미널 세션이 끊깁니다.",
+        },
+    ),
+    (
+        "chat_image_bad",
+        Doc {
+            meaning: "가져온 이미지 원본의 해시가 참조와 다릅니다.",
+            recover: "다시 받아 보세요. 계속되면 원 노드의 daemon.log 를 보세요.",
+        },
+    ),
+    (
+        "chat_image_gone",
+        Doc {
+            meaning: "이미지 원본이 이 노드에도 원 노드에도 없습니다 — 보관 기한(24시간)이 지났거나, 데몬이 다시 시작했거나, 원 노드에 닿지 않습니다.",
+            recover: "원 노드가 켜져 있는지 보고, 필요하면 이미지를 다시 보내 달라고 하세요.",
+        },
+    ),
+    (
+        "chat_image_timeout",
+        Doc {
+            meaning: "원 노드에서 이미지 원본을 30초 안에 받지 못했습니다.",
+            recover: "망 연결을 보고 다시 받아 보세요.",
+        },
+    ),
+    (
+        "chat_image_too_large",
+        Doc {
+            meaning: "이미지 하나가 10 MiB 를 넘었습니다.",
+            recover: "이미지를 줄여 다시 보내세요.",
+        },
+    ),
+    (
+        "chat_image_unsupported",
+        Doc {
+            meaning: "PNG·JPEG·WebP·GIF 가 아닌 파일입니다. SVG 는 받지 않습니다.",
+            recover: "네 형식 가운데 하나로 바꿔 보내세요.",
         },
     ),
     (

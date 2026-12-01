@@ -1005,6 +1005,7 @@ fn image_put_send_get() {
         let f = a.call(
             chatwire::OP_IMAGE_GET,
             &chatwire::ImageGetArgs {
+                node: image.node.clone(),
                 id: image.id.clone(),
                 off: got.len() as u64,
             },

@@ -306,6 +306,7 @@ pub struct ImagePutResult {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename = "chatwire.ImageGetArgs")]
 pub struct ImageGetArgs {
+    pub node: String,
     pub id: String,
     pub off: u64,
 }

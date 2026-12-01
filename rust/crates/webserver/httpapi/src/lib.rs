@@ -19,6 +19,7 @@ mod bundles;
 mod carry;
 mod channel;
 mod chat_api;
+mod chat_image;
 mod claude_accounts;
 mod commands;
 mod deps;

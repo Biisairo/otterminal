@@ -14,7 +14,7 @@ use crate::error::{CODE_BAD_REQUEST, CODE_NOT_IN_ROOM, Error};
 use crate::frame::{
     FRAME_IMG_GET, FRAME_IMG_NONE, FRAME_IMG_PART, ImgGet, ImgNone, ImgPart, StateBody, random_hex,
 };
-use crate::service::{ID_BYTES, Service, State};
+use crate::service::{ID_BYTES, Service, State, party_ok, record_locked};
 
 pub(crate) const STORE_CAP: usize = 256 << 20;
 pub(crate) const STORE_TTL: Duration = Duration::from_secs(24 * 60 * 60);
@@ -55,8 +55,8 @@ impl Store {
         self.total
     }
 
-    fn remove(&mut self, id: &str) {
-        if let Some(e) = self.items.remove(id) {
+    fn remove(&mut self, key: &str) {
+        if let Some(e) = self.items.remove(key) {
             self.total -= e.bytes.len();
         }
     }
@@ -74,7 +74,8 @@ impl Store {
     }
 
     pub fn put(&mut self, r: ImageRef, room: String, bytes: Arc<Vec<u8>>, now: OffsetDateTime) {
-        if bytes.len() > self.cap || self.items.contains_key(&r.id) {
+        let key = key(&r.node, &r.id);
+        if bytes.len() > self.cap || self.items.contains_key(&key) {
             return;
         }
         self.prune(now);
@@ -92,7 +93,7 @@ impl Store {
         self.tick += 1;
         self.total += bytes.len();
         self.items.insert(
-            r.id.clone(),
+            key,
             Entry {
                 r,
                 room,
@@ -105,18 +106,24 @@ impl Store {
 
     pub fn get(
         &mut self,
+        node: &str,
         id: &str,
         now: OffsetDateTime,
     ) -> Option<(ImageRef, String, Arc<Vec<u8>>)> {
-        if self.items.get(id).is_some_and(|e| now - e.at > self.ttl) {
-            self.remove(id);
+        let key = key(node, id);
+        if self.items.get(&key).is_some_and(|e| now - e.at > self.ttl) {
+            self.remove(&key);
         }
         self.tick += 1;
         let tick = self.tick;
-        let e = self.items.get_mut(id)?;
+        let e = self.items.get_mut(&key)?;
         e.used = tick;
         Some((e.r.clone(), e.room.clone(), e.bytes.clone()))
     }
+}
+
+fn key(node: &str, id: &str) -> String {
+    format!("{node}/{id}")
 }
 
 pub(crate) enum Reply {
@@ -148,7 +155,8 @@ impl Images {
     }
 
     pub fn learn(&mut self, r: &ImageRef, room: &str) {
-        if self.known.contains_key(&r.id) {
+        let k = key(&r.node, &r.id);
+        if self.known.contains_key(&k) {
             return;
         }
         if self.order.len() >= KNOWN_MAX
@@ -156,8 +164,8 @@ impl Images {
         {
             self.known.remove(&old);
         }
-        self.order.push_back(r.id.clone());
-        self.known.insert(r.id.clone(), (r.clone(), room.into()));
+        self.order.push_back(k.clone());
+        self.known.insert(k, (r.clone(), room.into()));
     }
 
     fn route(&mut self, rid: &str, prev: &str) {
@@ -170,10 +178,13 @@ impl Images {
     }
 }
 
-fn node_in_room(st: &StateBody, room: &str) -> bool {
-    st.parts()
+fn node_may_read(st: &State, req: &StateBody, room: &str) -> bool {
+    let Some(rm) = record_locked(st, room) else {
+        return false;
+    };
+    req.parts()
         .iter()
-        .any(|p| p.rooms().iter().any(|r| r == room))
+        .any(|p| p.rooms().iter().any(|r| r == room) && party_ok(rm, &req.node, &p.id))
 }
 
 fn plain_frame<T: serde::Serialize>(t: &str, b: &T) -> Frame {
@@ -224,12 +235,7 @@ impl Service {
         let now = self.now();
         let mut out = Vec::with_capacity(ids.len());
         for id in ids {
-            let Some((r, at, _)) = st
-                .img
-                .store
-                .get(id, now)
-                .filter(|(r, _, _)| r.node == self.id.fingerprint)
-            else {
+            let Some((r, at, _)) = st.img.store.get(&self.id.fingerprint, id, now) else {
                 return Err(Error::fail(ci::CODE_GONE, id.clone()));
             };
             if at != room {
@@ -240,30 +246,36 @@ impl Service {
         Ok(out)
     }
 
-    pub fn image(&self, pid: &str, id: &str) -> Result<(ImageRef, Arc<Vec<u8>>), Error> {
+    pub fn image(
+        &self,
+        pid: &str,
+        node: &str,
+        id: &str,
+    ) -> Result<(ImageRef, Arc<Vec<u8>>), Error> {
         let gone = || Error::fail(ci::CODE_GONE, id.to_string());
         if !ci::valid_id(id) {
             return Err(gone());
         }
+        let k = key(node, id);
         let (r, room, shared, lead) = {
             let mut st = self.lock();
             let now = self.now();
-            if let Some((r, room, b)) = st.img.store.get(id, now) {
+            if let Some((r, room, b)) = st.img.store.get(node, id, now) {
                 in_room(&st, pid, &room)?;
                 return Ok((r, b));
             }
-            let Some((r, room)) = st.img.known.get(id).cloned() else {
+            let Some((r, room)) = st.img.known.get(&k).cloned() else {
                 return Err(gone());
             };
             in_room(&st, pid, &room)?;
             if r.node == self.id.fingerprint {
                 return Err(gone());
             }
-            let (shared, lead) = match st.img.fetching.get(id) {
+            let (shared, lead) = match st.img.fetching.get(&k) {
                 Some(s) => (s.clone(), false),
                 None => {
                     let s: Shared = Arc::default();
-                    st.img.fetching.insert(id.into(), s.clone());
+                    st.img.fetching.insert(k.clone(), s.clone());
                     (s, true)
                 }
             };
@@ -271,7 +283,7 @@ impl Service {
         };
         if lead {
             let res = self.fetch(&r, &room);
-            self.lock().img.fetching.remove(id);
+            self.lock().img.fetching.remove(&k);
             let (m, cv) = &*shared;
             *m.lock().unwrap_or_else(|e| e.into_inner()) = Some(res.clone().map_err(|e| e.code()));
             cv.notify_all();
@@ -389,6 +401,9 @@ impl Service {
             return;
         }
         let req_st = req.st.clone();
+        if req_st.node != g.req {
+            return;
+        }
         let none = plain_frame(
             FRAME_IMG_NONE,
             &ImgNone {
@@ -400,9 +415,9 @@ impl Service {
             return;
         };
         let now = self.now();
-        if let Some((_, room, bytes)) = st.img.store.get(&g.id, now) {
+        if let Some((_, room, bytes)) = st.img.store.get(&g.origin, &g.id, now) {
             let off = usize::try_from(g.off).unwrap_or(usize::MAX);
-            if !node_in_room(&req_st, &room) || off >= bytes.len() {
+            if !node_may_read(st, &req_st, &room) || off >= bytes.len() {
                 mesh.send(from, &none);
                 return;
             }

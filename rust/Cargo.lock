@@ -4347,6 +4347,7 @@ dependencies = [
  "otter-shared-agentadapter",
  "otter-shared-agentrec",
  "otter-shared-cadence",
+ "otter-shared-chatimage",
  "otter-shared-chatwire",
  "otter-shared-edge",
  "otter-shared-edgenode",

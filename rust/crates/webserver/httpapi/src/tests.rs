@@ -4,6 +4,7 @@ mod attnenv;
 mod bundles;
 mod channel;
 mod channel_cmd;
+mod chat_image;
 mod claude_accounts;
 mod commands;
 mod diag;

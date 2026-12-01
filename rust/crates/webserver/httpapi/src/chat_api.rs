@@ -5,6 +5,7 @@
 
 use http::{HeaderValue, StatusCode, header};
 use otter_gocompat::json::{self, RawMessage};
+use otter_shared_chatimage as ci;
 use otter_shared_chatwire as chatwire;
 use otter_shared_httpresp::{self as httpresp, Response};
 use otter_shared_toolipc::{CHAT_KIND_CHANGED, CHAT_KIND_MSG, ChatEvent, ChatParams, ChatResult};
@@ -26,8 +27,19 @@ pub trait ChatDaemon: Send + Sync {
 }
 
 /// Go `chatErrors`: 데몬의 채팅 코드 → HTTP 상태와 와이어 코드. 없는 코드는 400 chat_bad_request 다.
-fn chat_error(code: &str) -> (StatusCode, &'static str) {
+pub(crate) fn chat_error(code: &str) -> (StatusCode, &'static str) {
     match code {
+        ci::CODE_UNSUPPORTED => (
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            apierr::CODE_CHAT_IMAGE_UNSUPPORTED,
+        ),
+        ci::CODE_TOO_LARGE => (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            apierr::CODE_CHAT_IMAGE_TOO_LARGE,
+        ),
+        ci::CODE_GONE => (StatusCode::NOT_FOUND, apierr::CODE_CHAT_IMAGE_GONE),
+        ci::CODE_BAD => (StatusCode::BAD_GATEWAY, apierr::CODE_CHAT_IMAGE_BAD),
+        ci::CODE_TIMEOUT => (StatusCode::GATEWAY_TIMEOUT, apierr::CODE_CHAT_IMAGE_TIMEOUT),
         "too_large" => (StatusCode::PAYLOAD_TOO_LARGE, apierr::CODE_CHAT_TOO_LARGE),
         "rate_limited" => (
             StatusCode::TOO_MANY_REQUESTS,
@@ -245,7 +257,7 @@ fn my_post(a: chatwire::SendArgs) -> ChatPost {
     }
 }
 
-fn chat_restart() -> Response {
+pub(crate) fn chat_restart() -> Response {
     code_fail(
         StatusCode::CONFLICT,
         apierr::CODE_CHAT_DAEMON_RESTART,
