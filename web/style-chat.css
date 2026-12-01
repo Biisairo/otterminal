@@ -109,4 +109,5 @@ body.mobile .chat-people{display:none}
 body.mobile .chat-view.people-open .chat-people{display:block;position:absolute;inset:0;z-index:var(--z-sticky);border-left:0;background:var(--bg)}
 body.mobile .chat-view.people-open .chat-people-close{display:inline-flex;margin-left:auto}
 body.mobile .chat-people .chat-sub-h{display:flex;align-items:center}
+body.mobile .chat-chip{width:var(--touch-min);height:var(--touch-min)}
 /* FR-UXS-36: 목적 문구는 툴팁으로 전체가 보인다(chat-views.js). */
