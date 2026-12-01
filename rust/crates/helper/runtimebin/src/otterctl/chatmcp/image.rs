@@ -95,7 +95,26 @@ fn sweep(root: &Path, mine: &Path) {
     }
 }
 
-fn new_dir() -> Result<PathBuf, String> {
+#[cfg(unix)]
+fn ident(p: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::symlink_metadata(p)
+        .ok()
+        .filter(|m| {
+            m.is_dir() && !m.file_type().is_symlink() && m.mode() & 0o777 == PRIVATE_DIR_MODE
+        })
+        .map(|m| (m.dev(), m.ino()))
+}
+
+#[cfg(not(unix))]
+fn ident(p: &Path) -> Option<(u64, u64)> {
+    std::fs::symlink_metadata(p)
+        .ok()
+        .filter(|m| m.is_dir() && !m.file_type().is_symlink())
+        .map(|_| (0, 0))
+}
+
+fn new_dir() -> Result<(PathBuf, (u64, u64)), String> {
     let mut b = tempfile::Builder::new();
     b.prefix(IMAGE_DIR);
     #[cfg(unix)]
@@ -103,25 +122,26 @@ fn new_dir() -> Result<PathBuf, String> {
         use std::os::unix::fs::PermissionsExt;
         b.permissions(std::fs::Permissions::from_mode(PRIVATE_DIR_MODE));
     }
-    b.tempdir()
+    let dir = b
+        .tempdir()
         .map(tempfile::TempDir::keep)
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    let id = ident(&dir).ok_or_else(|| "image dir".to_owned())?;
+    Ok((dir, id))
 }
 
 fn image_dir() -> Result<PathBuf, String> {
-    static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+    static DIR: Mutex<Option<(PathBuf, (u64, u64))>> = Mutex::new(None);
     let mut g = DIR.lock().unwrap_or_else(|e| e.into_inner());
-    let live = g.as_ref().filter(|d| {
-        std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink())
-    });
-    let dir = match live {
-        Some(d) => d.clone(),
+    let live = g.as_ref().filter(|(d, id)| ident(d) == Some(*id)).cloned();
+    let (dir, id) = match live {
+        Some(v) => v,
         None => new_dir()?,
     };
     if let Ok(f) = std::fs::File::open(&dir) {
         let _ = f.set_modified(SystemTime::now());
     }
-    *g = Some(dir.clone());
+    *g = Some((dir.clone(), id));
     Ok(dir)
 }
 
