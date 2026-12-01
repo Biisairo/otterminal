@@ -3399,11 +3399,13 @@ dependencies = [
 name = "otter-helper-runtimebin"
 version = "2.0.1"
 dependencies = [
+ "base64 0.23.1",
  "otter-gocompat",
  "otter-helper-toolline",
  "otter-shared-agentadapter",
  "otter-shared-agentrec",
  "otter-shared-apipath",
+ "otter-shared-chatimage",
  "otter-shared-chatwire",
  "otter-shared-issuefile",
  "otter-shared-otterenv",

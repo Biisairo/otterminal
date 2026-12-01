@@ -1,7 +1,7 @@
 # SRS: 채팅 이미지 — 채팅·텔레그램·에이전트 사이의 이미지 주고받기 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: P3(MCP), P4(텔레그램). P1(데몬·노드 전달·채팅 소켓)과 P2(서버 HTTP V-CIM-11, 웹 화면 V-CIM-8~10)는 끝났다
+> **남은 것**: P4(텔레그램). P1(데몬·노드 전달·채팅 소켓), P2(서버 HTTP V-CIM-11, 웹 화면 V-CIM-8~10), P3(MCP V-CIM-12)는 끝났다
 > **입력**: 2026-12-01 대화. 사용자 결정은 §4, 관례 조사는 §2.2 에 적는다.
 > **관련 문서**: `PEER_CHAT_SRS.md`(노드 망 채팅), `CHAT_WINDOW_SRS.md`, `CHAT_TELEGRAM_UX_SRS.md`, `TELEGRAM_BRIDGE_SRS.md`, `ISSUE_TREE_CHAT_SRS.md`
 
@@ -115,8 +115,8 @@
 
 | ID | 요구 | 우선 |
 |---|---|---|
-| FR-CIM-40 | `chat_read` 의 메시지는 `images: [{id, mime, size, w, h}]` 를 싣는다. 원본·미리보기는 싣지 않는다 | 필수 |
-| FR-CIM-41 | 새 도구 `chat_image{id}` 는 원본을 가져와 임시 폴더(`<TMP>/otter-chat-images/`)에 `<id>.<확장자>` 로 쓰고 `{path, mime, size, w, h}` 를 돌려준다. 파일은 24시간 뒤 지운다 | 필수 |
+| FR-CIM-40 | `chat_read` 의 메시지는 `images: [{id, node, mime, size, w, h}]` 를 싣는다(이미지가 없으면 싣지 않는다). 원본·미리보기는 싣지 않는다. `node` 는 `chat_image` 로 받을 때 쓴다(2026-12-01 개정: 보관소 열쇠가 (원 노드, id) 이므로) | 필수 |
+| FR-CIM-41 | 새 도구 `chat_image{node, id}` 는 원본을 가져와 `sha256` 을 참조와 견준 뒤 임시 폴더(`<TMP>/otter-chat-images/`)에 `<id>.<확장자>` 로 쓰고 `{path, mime, size, w, h}` 를 돌려준다. 파일은 24시간 뒤 지운다(`chat_image` 를 부를 때 24시간 지난 파일을 지운다) | 필수 |
 | FR-CIM-42 | `chat_send` 는 `images: [로컬 파일 경로]`(4개까지)를 받는다. 파일마다 FR-CIM-1·3 을 검사하고 보관소에 넣은 뒤 보낸다. 미리보기는 싣지 않는다 | 필수 |
 | FR-CIM-43 | 도구 설명에 위 규칙(형식·10 MiB·4장·`chat_image` 로 내려받아 Read 로 본다)을 적는다 | 필수 |
 

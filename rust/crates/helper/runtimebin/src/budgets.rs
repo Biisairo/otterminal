@@ -35,6 +35,8 @@ pub(crate) const SHIM_CHAT_DIAL_WAIT: Duration = Duration::from_millis(300);
 pub(crate) const CHAT_DIAL_WAIT: Duration = Duration::from_secs(1);
 /// 채팅 MCP 가 데몬의 답을 기다리는 시한이다.
 pub(crate) const CHAT_CALL_WAIT: Duration = Duration::from_secs(5);
+pub(crate) const CHAT_IMAGE_WAIT: Duration = Duration::from_secs(35);
+pub(crate) const CHAT_IMAGE_KEEP: Duration = Duration::from_secs(24 * 3600);
 /// 채팅 MCP 가 끊긴 뒤 다시 붙는 첫 간격과 상한이다. 간격은 두 배씩 는다 (PERF FR-CKP-4).
 pub(crate) const CHAT_REDIAL_FIRST: Duration = Duration::from_millis(100);
 pub(crate) const CHAT_REDIAL_MAX: Duration = Duration::from_secs(5);

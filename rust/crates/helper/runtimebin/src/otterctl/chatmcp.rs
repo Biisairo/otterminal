@@ -27,6 +27,8 @@ use crate::helptext::OTTERCTL_CHAT_MCP_HELP;
 use crate::http::{base_url, http_get_within, self_tool_id};
 use crate::otterctl::whoami::query_escape;
 
+mod image;
+
 /// claude 가 MCP 프로세스에 넘기는 세션 id 다 (D-PCH-37).
 pub(crate) const ENV_CLAUDE_SESSION: &str = "CLAUDE_CODE_SESSION_ID";
 /// 안 읽은 글함의 상한이다 (D-PCH-27).
@@ -292,6 +294,8 @@ struct ReadMsg {
     at: i64,
     text: String,
     called: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    images: Vec<image::ReadImage>,
 }
 
 #[derive(Serialize)]
@@ -327,7 +331,7 @@ fn text(description: &str) -> Value {
     json!({"type": "string", "description": description})
 }
 
-/// 도구 아홉 개다 (FR-PCH-51, D-PCH-25, ISSUE_TREE_CHAT_SRS FR-CAL-1·6).
+/// 도구 열 개다 (FR-PCH-51, D-PCH-25, ISSUE_TREE_CHAT_SRS FR-CAL-1·6).
 fn chat_tools() -> Vec<ToolDef> {
     let t = |name, description, input_schema| ToolDef {
         name,
@@ -379,7 +383,7 @@ fn chat_tools() -> Vec<ToolDef> {
         ),
         t(
             "chat_send",
-            "방에 글을 쓴다. 글은 Markdown 이다. 16 KiB, 1분에 30개까지. 답을 바라는 상대는 call 에 넣어 부른다.",
+            "방에 글을 쓴다. 글은 Markdown 이다. 16 KiB, 1분에 30개까지. 답을 바라는 상대는 call 에 넣어 부른다. images 에 로컬 이미지 파일 경로를 4개까지 넣으면 함께 보낸다(PNG·JPEG·WebP·GIF, 한 장 10 MiB 이하). 이미지만 보낼 때 text 는 빈 글이다.",
             schema(
                 &[
                     ("room", text("방 id")),
@@ -392,6 +396,15 @@ fn chat_tools() -> Vec<ToolDef> {
                             "description": "부를 상대(선택): 참가자 id · 도구 id · user(사람)",
                         }),
                     ),
+                    (
+                        "images",
+                        json!({
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "maxItems": 4,
+                            "description": "보낼 이미지 파일의 절대 경로(선택, 4개까지)",
+                        }),
+                    ),
                 ],
                 &["room", "text"],
             ),
@@ -400,6 +413,14 @@ fn chat_tools() -> Vec<ToolDef> {
             "chat_read",
             "안 읽은 글을 읽고 글함에서 지운다. 방마다 이름·목적이 글보다 앞에 있다. room 이 없으면 모든 방이다.",
             schema(&[("room", text("방 id(선택)"))], &[]),
+        ),
+        t(
+            "chat_image",
+            "chat_read 의 images 에 있는 이미지 원본을 받아 임시 폴더에 파일로 쓰고 경로를 돌려준다. 그 경로를 Read 로 열어 본다. 파일은 24시간 뒤 지운다.",
+            schema(
+                &[("node", text("이미지의 node")), ("id", text("이미지의 id"))],
+                &["node", "id"],
+            ),
         ),
         t(
             "chat_notify",
@@ -446,6 +467,16 @@ fn tool_text<T: Serialize>(v: &T) -> ToolResult {
             is_error: false,
         },
         Err(e) => tool_error(chatwire::CODE_BAD_REQUEST, &e.to_string()),
+    }
+}
+
+fn raw_text(raw: &RawMessage) -> ToolResult {
+    ToolResult {
+        content: vec![TextItem {
+            text: String::from_utf8_lossy(&raw.0).into_owned(),
+            kind: "text",
+        }],
+        is_error: false,
     }
 }
 
@@ -583,6 +614,14 @@ impl ChatMcp {
         if args.0.is_empty() || args.0 == b"null" {
             args = RawMessage(b"{}".to_vec());
         }
+        if name == "chat_image" {
+            return self.image_tool(&args);
+        }
+        if name == "chat_send"
+            && let Some(r) = self.send_images(&args)
+        {
+            return r;
+        }
         if name == "chat_read" {
             if let Err(e) = self.connected() {
                 return tool_error(chatwire::CODE_DAEMON_UNAVAILABLE, &e);
@@ -613,13 +652,7 @@ impl ChatMcp {
                 Err(e) => tool_text(&e),
             };
         }
-        ToolResult {
-            content: vec![TextItem {
-                text: String::from_utf8_lossy(&f.result.0).into_owned(),
-                kind: "text",
-            }],
-            is_error: false,
-        }
+        raw_text(&f.result)
     }
 
     /// 지금 연결이다. 없으면 새로 붙는다. 데몬 교체 뒤에는 같은 세션 키로 예전 참가자를 잇는다 —
@@ -825,6 +858,7 @@ impl ChatMcp {
                 at: msg.at,
                 text: msg.text,
                 called: msg.called,
+                images: msg.images.iter().map(image::ReadImage::from).collect(),
             });
         }
         st.msgs = keep;
@@ -869,6 +903,15 @@ impl ChatConn {
     }
 
     fn call(&self, op: &str, args: RawMessage) -> Result<chatwire::Frame, String> {
+        self.call_within(op, args, CHAT_CALL_WAIT)
+    }
+
+    fn call_within(
+        &self,
+        op: &str,
+        args: RawMessage,
+        wait: std::time::Duration,
+    ) -> Result<chatwire::Frame, String> {
         let (tx, rx) = mpsc::channel();
         let n = {
             let mut c = lock(&self.calls);
@@ -890,7 +933,7 @@ impl ChatConn {
         let res = if self.write(&frame).is_err() {
             Err(ERR_DAEMON_UNAVAILABLE.to_owned())
         } else {
-            rx.recv_timeout(CHAT_CALL_WAIT)
+            rx.recv_timeout(wait)
                 .map_err(|_| ERR_DAEMON_UNAVAILABLE.to_owned())
         };
         lock(&self.calls).pending.remove(&n);

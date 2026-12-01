@@ -9,7 +9,10 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
 use otter_gocompat::json;
+use otter_shared_chatimage as ci;
 use otter_shared_chatwire as chatwire;
 use serde_json::{Value, json};
 
@@ -268,7 +271,7 @@ fn chat_mcp_initialize_and_list() {
         .collect();
     assert_eq!(
         names.join(" "),
-        "chat_online chat_rooms chat_create chat_direct chat_join chat_leave chat_send chat_read chat_notify"
+        "chat_online chat_rooms chat_create chat_direct chat_join chat_leave chat_send chat_read chat_image chat_notify"
     );
     let r = h.rpc("bogus/method", Value::Null);
     assert_eq!(r["error"]["code"], json!(-32601), "{r}");
@@ -757,4 +760,266 @@ fn chat_mcp_notify_levels() {
     wake_ask(&d2, 1);
     d2.send(&msg_frame("5", "r4", "x", "새 참가자는 기본값"));
     d2.quiet();
+}
+
+fn png(w: u32, h: u32, pad: usize) -> Vec<u8> {
+    let mut b = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
+    b.extend_from_slice(b"IHDR");
+    b.extend_from_slice(&w.to_be_bytes());
+    b.extend_from_slice(&h.to_be_bytes());
+    b.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+    b.extend(std::iter::repeat_n(7u8, pad));
+    b
+}
+
+fn image_ref(id: &str, b: &[u8]) -> ci::ImageRef {
+    ci::ImageRef {
+        id: id.to_owned(),
+        node: "BBBB".to_owned(),
+        mime: ci::MIME_PNG.to_owned(),
+        size: b.len() as u64,
+        w: 2,
+        h: 1,
+        sha256: ci::sha256_hex(b),
+        thumb: "data:image/webp;base64,AAAA".to_owned(),
+    }
+}
+
+#[test]
+fn chat_mcp_read_images() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    let id = "a".repeat(32);
+    let mut f = msg_frame("1", "r1", "ops", "봐 주세요");
+    f.msg.as_mut().unwrap().images = vec![image_ref(&id, &png(2, 1, 0))];
+    d.send(&f);
+    d.send(&msg_frame("2", "r1", "ops", "글만"));
+    d.settle();
+    let read: Value = serde_json::from_str(&h.tool("chat_read", json!({})).0).unwrap();
+    let msgs = &read["rooms"][0]["messages"];
+    assert_eq!(
+        msgs[0]["images"],
+        json!([{"id": id, "node": "BBBB", "mime": "image/png", "size": 33, "w": 2, "h": 1}]),
+        "{read}"
+    );
+    assert!(msgs[1].get("images").is_none(), "{read}");
+}
+
+fn image_dir() -> std::path::PathBuf {
+    std::env::temp_dir().join("otter-chat-images")
+}
+
+#[test]
+fn chat_mcp_image_writes_file() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    std::fs::create_dir_all(image_dir()).unwrap();
+    let stale = image_dir().join(format!("{}.png", "e".repeat(32)));
+    let fresh = image_dir().join(format!("{}.gif", "d".repeat(32)));
+    std::fs::write(&stale, b"old").unwrap();
+    std::fs::write(&fresh, b"new").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&stale)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - Duration::from_secs(25 * 3600))
+        .unwrap();
+    let id = "b".repeat(32);
+    let bytes = png(2, 1, 700 << 10);
+    let r = image_ref(&id, &bytes);
+    h.tool_send("chat_image", json!({"node": "BBBB", "id": id}));
+    let mut off = 0usize;
+    while off < bytes.len() {
+        let call = d.next(chatwire::TYPE_CALL);
+        assert_eq!(call.op, chatwire::OP_IMAGE_GET);
+        let a: chatwire::ImageGetArgs = json::unmarshal(&call.args.0).unwrap();
+        assert_eq!((&*a.node, &*a.id, a.off), ("BBBB", &*id, off as u64));
+        let end = (off + ci::CHUNK).min(bytes.len());
+        let res = chatwire::ImageGetResult {
+            image: r.clone(),
+            off: off as u64,
+            total: bytes.len() as u64,
+            data: B64.encode(&bytes[off..end]),
+        };
+        d.send(&reply(
+            call.n,
+            &String::from_utf8(json::marshal(&res).unwrap()).unwrap(),
+        ));
+        off = end;
+    }
+    let (text, err) = h.tool_recv();
+    assert!(!err, "{text}");
+    let v: Value = serde_json::from_str(&text).unwrap();
+    let path = image_dir().join(format!("{id}.png"));
+    assert_eq!(v["path"], json!(path.to_string_lossy()));
+    assert_eq!(
+        (&v["mime"], &v["size"], &v["w"], &v["h"]),
+        (
+            &json!("image/png"),
+            &json!(bytes.len()),
+            &json!(2),
+            &json!(1)
+        )
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    assert!(!stale.exists(), "24시간 지난 파일은 지운다");
+    assert!(fresh.exists());
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(&fresh);
+}
+
+#[test]
+fn chat_mcp_image_refuses() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    assert_eq!(
+        err_code(&h.tool("chat_image", json!({"node": "BBBB", "id": "../x"}))),
+        ci::CODE_GONE
+    );
+    d.quiet();
+    let id = "c".repeat(32);
+    h.tool_send("chat_image", json!({"node": "BBBB", "id": id}));
+    let call = d.next(chatwire::TYPE_CALL);
+    d.send(&chatwire::Frame {
+        t: chatwire::TYPE_REPLY.to_owned(),
+        n: call.n,
+        error: Some(chatwire::Error {
+            code: ci::CODE_GONE.to_owned(),
+            message: "gone".to_owned(),
+        }),
+        ..Default::default()
+    });
+    assert_eq!(err_code(&h.tool_recv()), ci::CODE_GONE);
+    let bytes = png(2, 1, 0);
+    let mut bad = image_ref(&id, &bytes);
+    bad.sha256 = "0".repeat(64);
+    h.tool_send("chat_image", json!({"node": "BBBB", "id": id}));
+    let call = d.next(chatwire::TYPE_CALL);
+    let res = chatwire::ImageGetResult {
+        image: bad,
+        off: 0,
+        total: bytes.len() as u64,
+        data: B64.encode(&bytes),
+    };
+    d.send(&reply(
+        call.n,
+        &String::from_utf8(json::marshal(&res).unwrap()).unwrap(),
+    ));
+    assert_eq!(err_code(&h.tool_recv()), ci::CODE_BAD);
+    assert!(!image_dir().join(format!("{id}.png")).exists());
+}
+
+#[test]
+fn chat_mcp_send_images() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = dir.path().join("a.png");
+    let b = dir.path().join("b.png");
+    let big = png(3, 4, 600 << 10);
+    std::fs::write(&a, png(2, 1, 0)).unwrap();
+    std::fs::write(&b, &big).unwrap();
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    h.tool_send(
+        "chat_send",
+        json!({"room": "r1", "text": "", "call": ["user"], "images": [a, b]}),
+    );
+    let mut ids = Vec::new();
+    for (i, want) in [png(2, 1, 0), big.clone()].iter().enumerate() {
+        let mut got = Vec::new();
+        let mut up = String::new();
+        loop {
+            let call = d.next(chatwire::TYPE_CALL);
+            assert_eq!(call.op, chatwire::OP_IMAGE_PUT);
+            let p: chatwire::ImagePutArgs = json::unmarshal(&call.args.0).unwrap();
+            assert_eq!((&*p.room, &*p.up, &*p.thumb), ("r1", &*up, ""));
+            got.extend(B64.decode(p.data.as_bytes()).unwrap());
+            if p.last {
+                let id = format!("{i:0>32}");
+                let res = chatwire::ImagePutResult {
+                    up: String::new(),
+                    image: Some(ci::ImageRef {
+                        id: id.clone(),
+                        ..image_ref(&id, want)
+                    }),
+                };
+                d.send(&reply(
+                    call.n,
+                    &String::from_utf8(json::marshal(&res).unwrap()).unwrap(),
+                ));
+                ids.push(id);
+                break;
+            }
+            up = format!("up-{i}");
+            let res = chatwire::ImagePutResult {
+                up: up.clone(),
+                image: None,
+            };
+            d.send(&reply(
+                call.n,
+                &String::from_utf8(json::marshal(&res).unwrap()).unwrap(),
+            ));
+        }
+        assert_eq!(&got, want);
+    }
+    let call = d.next(chatwire::TYPE_CALL);
+    assert_eq!(call.op, chatwire::OP_SEND);
+    let s: chatwire::SendArgs = json::unmarshal(&call.args.0).unwrap();
+    assert_eq!((&*s.room, &*s.text), ("r1", ""));
+    assert_eq!(s.call, Some(vec!["user".to_owned()]));
+    assert_eq!(s.images, Some(ids));
+    d.send(&reply(call.n, r#"{"ok":true}"#));
+    assert_eq!(h.tool_recv(), (r#"{"ok":true}"#.to_owned(), false));
+}
+
+#[test]
+fn chat_mcp_send_images_refuses() {
+    let dir = tempfile::tempdir().unwrap();
+    let ok = dir.path().join("ok.png");
+    let svg = dir.path().join("x.svg");
+    let big = dir.path().join("big.png");
+    std::fs::write(&ok, png(2, 1, 0)).unwrap();
+    std::fs::write(&svg, b"<svg xmlns='http://www.w3.org/2000/svg'/>").unwrap();
+    std::fs::write(&big, png(2, 1, ci::MAX_BYTES)).unwrap();
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    let five: Vec<_> = (0..5).map(|_| ok.clone()).collect();
+    assert_eq!(
+        err_code(&h.tool(
+            "chat_send",
+            json!({"room": "r1", "text": "x", "images": five})
+        )),
+        chatwire::CODE_BAD_REQUEST
+    );
+    assert_eq!(
+        err_code(&h.tool(
+            "chat_send",
+            json!({"room": "r1", "text": "x", "images": [svg]})
+        )),
+        ci::CODE_UNSUPPORTED
+    );
+    assert_eq!(
+        err_code(&h.tool(
+            "chat_send",
+            json!({"room": "r1", "text": "x", "images": [big]})
+        )),
+        ci::CODE_TOO_LARGE
+    );
+    assert_eq!(
+        err_code(&h.tool(
+            "chat_send",
+            json!({"room": "r1", "text": "x", "images": [dir.path().join("none.png")]})
+        )),
+        chatwire::CODE_BAD_REQUEST
+    );
+    d.quiet();
 }
