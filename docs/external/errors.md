@@ -50,6 +50,11 @@
 | `chat_bad_code` | 사람 명령의 OTP 코드가 틀렸거나 이미 쓴 코드입니다. | OTP 앱의 새 코드를 넣으세요. 5번 틀리면 5분 잠깁니다. |
 | `chat_bad_request` | 채팅 요청의 모양이 틀렸습니다. | 보낸 값(방 id·이름·목적·본문)의 형식과 필수 항목을 확인하세요. |
 | `chat_daemon_restart` | 붙은 데몬이 채팅을 모르는 옛 판입니다. | otterminal start 로 데몬을 세션을 유지하며 교체하세요. 데몬이 교체를 모르는 옛 판이면 otterminal start --refresh-daemon 이 한 번 필요하고, 이때 모든 터미널 세션이 끊깁니다. |
+| `chat_image_bad` | 가져온 이미지 원본의 해시가 참조와 다릅니다. | 다시 받아 보세요. 계속되면 원 노드의 daemon.log 를 보세요. |
+| `chat_image_gone` | 이미지 원본이 이 노드에도 원 노드에도 없습니다 — 보관 기한(24시간)이 지났거나, 데몬이 다시 시작했거나, 원 노드에 닿지 않습니다. | 원 노드가 켜져 있는지 보고, 필요하면 이미지를 다시 보내 달라고 하세요. |
+| `chat_image_timeout` | 원 노드에서 이미지 원본을 30초 안에 받지 못했습니다. | 망 연결을 보고 다시 받아 보세요. |
+| `chat_image_too_large` | 이미지 하나가 10 MiB 를 넘었습니다. | 이미지를 줄여 다시 보내세요. |
+| `chat_image_unsupported` | PNG·JPEG·WebP·GIF 가 아닌 파일입니다. SVG 는 받지 않습니다. | 네 형식 가운데 하나로 바꿔 보내세요. |
 | `chat_locked` | 코드를 5번 틀려 도우미가 잠겼습니다. 메시지는 풀리는 시각(RFC 3339)입니다. | 그 시각이 지난 뒤 다시 넣으세요. |
 | `chat_no_helper` | 이 노드에 사람 명령의 도우미가 없거나 닿지 않습니다. | OS 기본 터미널에서 sudo otterminal otp install 로 설치하세요. otterminal otp status 로 확인합니다. |
 | `chat_no_such_participant` | 그 참가자가 온라인 목록에 없습니다. | 온라인 목록을 다시 받아 지금 있는 참가자를 고르세요. |
@@ -202,4 +207,4 @@
 | `workspace_unavailable` | 워크스페이스 계층이 아직 서지 않았습니다. | 잠시 뒤 다시 시도하세요. |
 | `worktree_exists` | 그 자리에 이미 worktree 가 있습니다. | 다른 경로를 고르거나 기존 것을 여세요. |
 
-총 **168개**.
+총 **173개**.
