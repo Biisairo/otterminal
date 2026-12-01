@@ -1,7 +1,11 @@
+import { mkdtempSync } from 'fs';
+import { join } from 'path';
+
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, nextFrames, stubTopic, makeCopyFx, gitFixture, cleanGitFixture, openGit, clickGitView } from './fixtures';
-import { tmpPath } from './osenv';
+import { test, expect, waitForInit, nextFrames, stubTopic, makeCopyFx, gitFixture, cleanGitFixture, openGit, clickGitView, rmTree, enterDocRoot, openDocFile } from './fixtures';
+import { ED_SEL } from './editor';
+import { tmpPath, TMP, realPath } from './osenv';
 
 const FIXTURES = tmpPath('otter-uxs-fx-' + process.pid);
 test.beforeAll(() => { gitFixture(FIXTURES); });
@@ -480,5 +484,31 @@ test.describe('묶음 E — 채팅', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator(VIEW + ' .chat-mention')).toBeHidden();
     await expect(input).toHaveValue('hi @');
+  });
+});
+
+test.describe('U5 — 편집기 한글 조합', () => {
+  let base = '';
+  test.beforeAll(() => { base = realPath(mkdtempSync(join(TMP, 'otter-uxs-ime-'))) });
+  test.afterAll(() => { rmTree(base) });
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/lsp/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ servers: [] }) }));
+  });
+
+  test('V-UXS-45 (FR-UXS-45): 렌더가 편집기 입력 표면의 포커스를 옮기지 않는다', async ({ page, request }) => {
+    const root = await enterDocRoot(page, request, base, 'ime');
+    await openDocFile(page, root);
+    await page.locator(ED_SEL.input).first().click();
+    await expect(page.locator(ED_SEL.input).first()).toBeFocused();
+    await page.evaluate(() => {
+      const w = window as any;
+      const c = document.activeElement as HTMLElement;
+      w.__u5 = { c, n: 0 };
+      c.addEventListener('focusout', () => { w.__u5.n++ });
+      for (let i = 0; i < 3; i++) w.app.render();
+    });
+    await nextFrames(page, 3);
+    const lost = await page.evaluate(() => { const u = (window as any).__u5; return { n: u.n, same: document.activeElement === u.c } });
+    expect(lost).toEqual({ n: 0, same: true });
   });
 });
