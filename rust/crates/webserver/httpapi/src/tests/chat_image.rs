@@ -218,7 +218,10 @@ async fn telegram_host_sends_and_fetches_images() {
     let (_dir, srv) = server(d.clone());
     let host = crate::telegram_api::TelegramHost(Arc::downgrade(&srv));
     let bytes = png(ci::CHUNK + 5);
-    assert_eq!(host.chat_send("r1", "", &[], std::slice::from_ref(&bytes)), Ok(()));
+    assert_eq!(
+        host.chat_send("r1", "", &[], std::slice::from_ref(&bytes)),
+        Ok(())
+    );
     let ops = d.ops.lock().unwrap().clone();
     assert_eq!(
         ops.iter().filter(|o| *o == chatwire::OP_IMAGE_PUT).count(),
