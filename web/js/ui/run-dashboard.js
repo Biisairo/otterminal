@@ -63,14 +63,20 @@ Object.assign(RunsPanel.prototype, {
       // 짧은 id 는 서버가 싣는다 — 없으면 `Run` 만 쓴다 (SERVER_DRIVEN_ACTIONS_SRS K-l).
       ['short', d.short ? 'Run ' + d.short : 'Run'],
       ['obj', d.objective ? t('runs.objective', { v: d.objective }) : ''],
-      ['state', 'state=' + (d.state || '')],
-      ['iso', 'isolation=' + (d.isolation || 'none')],
+      // UIUX_SWEEP_SRS FR-UXS-15: 이름은 화면 언어로 적는다(종전 `state=`·`isolation=` 원시 표기).
+      ['state', t('runs.state', { v: d.state || '' })],
+      ['iso', t('runs.isolation', { v: d.isolation || 'none' })],
       ['ago', t('runs.elapsed', { ago: this._runAgo(d.createdAt) })],
       ['members', headless ? t('runs.member_count_headless', { n: members.length, h: headless }) : t('runs.member_count', { n: members.length })],
     ].filter(p => p[1]);
     paintIfChanged(el, parts.map(p => p[1]).join('|'), () => {
       el.innerHTML = '';
-      for (const [cls, text] of parts) el.appendChild(domEl('div', 'run-sum-' + cls, text));
+      for (const [cls, text] of parts) {
+        const div = domEl('div', 'run-sum-' + cls, text);
+        // FR-UXS-15: 목적은 말줄임되므로 전체를 툴팁으로 보인다.
+        if (cls === 'obj') div.title = d.objective;
+        el.appendChild(div);
+      }
     });
   },
 

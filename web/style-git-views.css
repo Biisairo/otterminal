@@ -24,6 +24,13 @@ body.mobile :is(.git-img-bar,.git-hist-bar,.git-con-bar,.git-br-bar,.git-stash-b
 body.mobile :is(.git-diff-axis,.git-diff-pos,.git-diff-sep,.git-diff-blame,.git-diff-ws,.git-diff-fold){display:none}
 .git-diff-more{display:none}
 body.mobile .git-diff-more{display:inline-flex;flex-shrink:0}
+/* UIUX_SWEEP_SRS FR-UXS-10: 데스크톱도 뷰가 좁으면 모바일과 같은 규칙으로 접는다 — 축·위치는 파일명 툴팁이, Blame·공백·접기는 `⋯` 메뉴가 맡는다.
+   이전: 1024 이하에서 줄이 넘쳐 '변경 없는 줄 접기' 가 잘리고 '공백 무시' 가 두 줄이 됐다. */
+.git-view.git-diff{container:git-diff/inline-size}
+@container git-diff (max-width:759.98px){
+  .git-diff-bar :is(.git-diff-axis,.git-diff-pos,.git-diff-sep,.git-diff-blame,.git-diff-ws,.git-diff-fold){display:none}
+  .git-diff-bar .git-diff-more{display:inline-flex;flex-shrink:0}
+}
 .git-diff-nav{flex-shrink:0}
 .git-diff-nav:disabled{color:var(--text-hint);cursor:not-allowed}
 .git-diff-path{min-width:0;color:var(--text-bright);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

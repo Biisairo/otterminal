@@ -98,6 +98,8 @@
   border-bottom:1px solid var(--border);
 }
 .git-op-bar.vis{display:flex}
+/* UIUX_SWEEP_SRS FR-UXS-11: 사이드가 좁으면 단추가 다음 줄로 내려간다 — 종전에는 Abort 가 잘렸다. */
+.git-op-bar{flex-wrap:wrap;row-gap:var(--sp-2)}
 .git-op-kind{font-weight:500;white-space:nowrap}
 .git-op-at{color:var(--text-muted);font-family:var(--mono);white-space:nowrap}
 .git-op-spacer{flex:1 1 auto}

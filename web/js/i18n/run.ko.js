@@ -37,6 +37,8 @@ I18N.register('ko', {
   'runs.tree_jump': '누르면 이 에이전트의 탭으로 갑니다',
   'runs.no_role_paren': '(역할 없음)',
   'runs.objective': '목적: {v}',
+  'runs.state': '상태: {v}',
+  'runs.isolation': '격리: {v}',
   'runs.recover': '복구',
   'runs.recover_all': '빈 셸 복구',
   'runs.recover_done': '복구: 재개 {ok} · 건너뜀 {skip} · 실패 {fail}',

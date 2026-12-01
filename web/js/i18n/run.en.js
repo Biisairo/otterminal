@@ -38,6 +38,8 @@ I18N.register('en', {
   'runs.tree_jump': 'Click to go to this agent\'s tab',
   'runs.no_role_paren': '(no role)',
   'runs.objective': 'Objective: {v}',
+  'runs.state': 'State: {v}',
+  'runs.isolation': 'Isolation: {v}',
   'runs.recover': 'Recover',
   'runs.recover_all': 'Recover empty shells',
   'runs.recover_done': 'Recover: resumed {ok} · skipped {skip} · failed {fail}',

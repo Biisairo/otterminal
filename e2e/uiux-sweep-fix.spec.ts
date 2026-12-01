@@ -1,6 +1,12 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, nextFrames } from './fixtures';
+import { test, expect, waitForInit, nextFrames, makeCopyFx, gitFixture, cleanGitFixture, openGit, clickGitView } from './fixtures';
+import { tmpPath } from './osenv';
+
+const FIXTURES = tmpPath('otter-uxs-fx-' + process.pid);
+test.beforeAll(() => { gitFixture(FIXTURES); });
+test.afterAll(() => { cleanGitFixture(FIXTURES); });
+const copyFx = makeCopyFx(FIXTURES);
 
 // UIUX_SWEEP_SRS §4 — 전수 조사에서 찾은 결함의 회귀 시험 (V-UXS-*).
 
@@ -140,5 +146,147 @@ test.describe('U — 모바일 키바 설정', () => {
     await expect.poll(async () => (await keybar(page)).macros).toEqual([M1, { id: 'm2', key: 'x', ctrl: true, alt: true, shift: false, label: 'XX' }]);
     await expect(page.locator('#ds-keybar .kbc-row[data-id="m2"] .kbc-label')).toHaveText('XX');
     await expect(add.locator('.kbc-cancel')).toBeHidden();
+  });
+});
+
+/** 요소의 가로 넘침과, 바깥 상자 밖으로 나간 자식 단추. */
+async function overflowOf(page: Page, sel: string) {
+  return page.evaluate((s) => {
+    const el = document.querySelector(s) as HTMLElement | null;
+    if (!el) return { missing: true, over: 0, outside: [] as string[] };
+    const r = el.getBoundingClientRect();
+    const outside = [...el.querySelectorAll('button')].filter((b) => {
+      const q = b.getBoundingClientRect();
+      return q.width > 0 && (q.right > r.right + 1 || q.left < r.left - 1 || q.bottom > r.bottom + 1);
+    }).map((b) => (b.textContent || b.className).trim());
+    return { missing: false, over: el.scrollWidth - el.clientWidth, outside };
+  }, sel);
+}
+
+const visible = (page: Page, sel: string) => page.evaluate((s) => {
+  const el = document.querySelector(s) as HTMLElement | null;
+  return !!el && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';
+}, sel);
+
+test.describe('묶음 B — 데스크톱 넘침·잘림', () => {
+  test('V-UXS-10 (FR-UXS-10): 좁은 diff 도구 줄은 넘치지 않고 보조 토글이 ⋯ 메뉴에 있다', async ({ page }) => {
+    test.setTimeout(120000);
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
+    await openGit(page, copyFx('basic', 'uxs10'));
+    const changes = page.locator('#area .ed-side .git-view.git-changes');
+    await changes.locator('.git-group[data-group="working"] .git-file').first().click();
+    await expect(page.locator('#area .pn-body .git-view.git-diff .git-diff-path')).not.toHaveText('', { timeout: 15000 });
+    expect(await visible(page, '#area .pn-body .git-diff-ws'), '넓으면 토글이 줄에 있다').toBe(true);
+    let folded = false;
+    for (const w of [1024, 900, 768]) {
+      await page.setViewportSize({ width: w, height: 720 });
+      await nextFrames(page, 3);
+      const o = await overflowOf(page, '#area .pn-body .git-diff-bar');
+      expect(o.over, w + ' 넘침').toBeLessThanOrEqual(1);
+      expect(o.outside, String(w)).toEqual([]);
+      const vw = await page.evaluate(() => document.querySelector('#area .pn-body .git-view.git-diff')!.getBoundingClientRect().width);
+      // 접는 문턱은 뷰 폭 760 이다(style-git-views.css 의 컨테이너 질의).
+      if (vw < 760) {
+        expect(await visible(page, '#area .pn-body .git-diff-ws'), String(w)).toBe(false);
+        expect(await visible(page, '#area .pn-body .git-diff-more'), String(w)).toBe(true);
+        folded = true;
+      }
+    }
+    expect(folded, '좁은 폭을 한 번도 재지 못했다').toBe(true);
+    await page.locator('#area .pn-body .git-diff-more').click();
+    await expect(page.locator('.git-diff-more-menu .ui-menu-item')).toHaveCount(3);
+  });
+
+  test('V-UXS-11 (FR-UXS-11): 충돌 중 조작 바의 단추가 모두 바 안에 있다', async ({ page }) => {
+    test.setTimeout(120000);
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
+    await openGit(page, copyFx('conflict', 'uxs11'));
+    await expect(page.locator('#area .ed-side .git-op-bar.vis')).toBeVisible({ timeout: 20000 });
+    for (const w of [1280, 768]) {
+      await page.setViewportSize({ width: w, height: 720 });
+      await nextFrames(page, 3);
+      const o = await overflowOf(page, '#area .ed-side .git-op-bar.vis');
+      expect(o.outside, String(w)).toEqual([]);
+      expect(o.over, String(w)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('V-UXS-12 (FR-UXS-12): 넘친 칸 탭은 동작 단추 밑에 깔리지 않고 스크롤로 닿는다', async ({ page }) => {
+    test.setTimeout(120000);
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 768, height: 720 } });
+    await openGit(page, copyFx('basic', 'uxs12'));
+    const r = await page.evaluate(() => {
+      const pn = document.querySelector('#area .pn.focused') as HTMLElement;
+      const sc = pn.querySelector('.pn-tabs-scroll') as HTMLElement;
+      const acts = pn.querySelector('.pn-acts') as HTMLElement;
+      return { scRight: sc.getBoundingClientRect().right, actsLeft: acts.getBoundingClientRect().left };
+    });
+    expect(r.scRight).toBeLessThanOrEqual(r.actsLeft + 1);
+  });
+
+  test('V-UXS-13 (FR-UXS-13): 영어에서도 사이드바 동작 단추 라벨이 잘리지 않는다', async ({ page }) => {
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
+    await putSettings(page, { locale: 'en' });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    const cut = await page.evaluate(() => [...document.querySelectorAll('#sb-panel-windows .sb-actions .ui-btn-label')]
+      .filter((l) => (l as HTMLElement).offsetWidth > 0 && l.scrollWidth > (l as HTMLElement).clientWidth + 1).map((l) => l.textContent));
+    await putSettings(page, { locale: 'ko' });
+    expect(cut).toEqual([]);
+  });
+
+  test('V-UXS-14 (FR-UXS-14): 서브모듈 빈 안내는 목록 자리 위쪽에 여백을 두고 선다', async ({ page }) => {
+    test.setTimeout(120000);
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
+    await openGit(page, copyFx('basic', 'uxs14'));
+    await clickGitView(page, 'submodules');
+    const empty = page.locator('#area .pn-body .git-view.git-submodules .git-sub-empty.vis');
+    await expect(empty).toBeVisible({ timeout: 15000 });
+    const r = await page.evaluate(() => {
+      const v = document.querySelector('#area .pn-body .git-view.git-submodules') as HTMLElement;
+      const e = v.querySelector('.git-sub-empty') as HTMLElement;
+      return { gap: e.getBoundingClientRect().top - v.getBoundingClientRect().top, pad: parseFloat(getComputedStyle(e).paddingLeft) };
+    });
+    expect(r.gap).toBeLessThan(120);
+    expect(r.pad).toBeGreaterThan(0);
+  });
+
+  test('V-UXS-15 (FR-UXS-15): Run 목적은 툴팁으로 전체가 보이고 머리에 원시 state= 가 없다', async ({ page }) => {
+    const RUN = 'aaaaaaaa-1111-4111-8111-111111111111';
+    const obj = 'UI/UX 전수 조사 — 데스크톱과 모바일의 모든 화면에서 넘침과 줄바꿈을 찾는다';
+    const t0 = Math.floor(Date.now() / 1000);
+    const graph = { runId: RUN, short: 'a1b2', objective: obj, state: 'open', isolation: 'per-member', createdAt: t0 - 100,
+      coordinatorToolId: 'tool-coord', members: [], edges: [], messages: [], timeline: [] };
+    await page.route('**/api/runs', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ runs: [{ id: RUN, short: 'a1b2', objective: obj, state: 'open', isolation: 'per-member', createdAt: t0 - 100, members: [] }] }) }));
+    await page.route('**/api/runs/*/graph', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(graph) }));
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 768, height: 720 } });
+    await page.evaluate(async (rid) => {
+      const app = (window as any).app;
+      const w = app.ws.windows.find((x: any) => x.id === app.ws.activeWindow);
+      const first = (n: any): any => !n ? null : n.type === 'pane' ? n : (n.children || []).map(first).find(Boolean);
+      await app.layout.tabAdd.addTab(first(w.layout).id, 'run', { runId: rid });
+      app.render();
+    }, RUN);
+    const sum = page.locator('.run-view.vis .run-summary');
+    await expect(sum.locator('.run-sum-obj')).toHaveAttribute('title', obj, { timeout: 15000 });
+    expect(await sum.innerText()).not.toMatch(/state=|isolation=/);
+  });
+
+  test('V-UXS-16 (FR-UXS-16): Claude 자동 전환의 라벨은 한 줄이다', async ({ page }) => {
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
+    await openSettings(page, 'claude');
+    await expect(page.locator('#panel-claude .cacct-set-auto')).toBeVisible({ timeout: 15000 });
+    for (const w of [1280, 768]) {
+      await page.setViewportSize({ width: w, height: 720 });
+      await nextFrames(page, 2);
+      const multi = await page.evaluate(() => [...document.querySelectorAll('#panel-claude .cacct-set-auto .cacct-set-field')].filter((l) => {
+        const n = [...l.childNodes].find((c) => c.nodeType === 3);
+        if (!n) return false;
+        const r = document.createRange(); r.selectNodeContents(n);
+        return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1;
+      }).map((l) => l.textContent));
+      expect(multi, String(w)).toEqual([]);
+    }
   });
 });

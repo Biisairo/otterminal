@@ -306,6 +306,10 @@ body.mobile .ag-group{height:var(--touch-min);padding:0 var(--sp-4) 0 var(--sp-2
 .cacct-set-meta,.cacct-set-login,.cacct-set-over{color:var(--text-hint);font-size:var(--fs-sm)}
 .cacct-set-login.warn,.cacct-set-warn{color:var(--attn-text)}
 .cacct-set-fields,.cacct-set-auto{display:flex;align-items:center;gap:var(--sp-4);flex-wrap:wrap;margin-top:var(--sp-3)}
+/* UIUX_SWEEP_SRS FR-UXS-16: 자동 전환의 라벨·입력 쌍은 칸에 맞춰 줄 단위로 정렬된다 — 종전에는 한 줄로 흘러 들쭉날쭉했다. */
+.cacct-set-auto{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));column-gap:var(--sp-6);row-gap:var(--sp-3)}
+.cacct-set-auto .cacct-set-field{justify-content:space-between;white-space:nowrap}
+.cacct-set-auto .cacct-set-auto-save{justify-self:start}
 .cacct-swatches{display:inline-flex;align-items:center;gap:var(--sp-3)}
 .cacct-swatch{width:16px;height:16px;padding:0;border:0;border-radius:50%;cursor:pointer;box-shadow:0 0 0 1px var(--border)}
 .cacct-swatch:hover{box-shadow:0 0 0 2px var(--border-strong)}

@@ -59,8 +59,9 @@ class GitListTab extends GitView {
         '<span class="'+p+'-note-msg"></span>'+
         '<button class="ui-btn ui-btn-sm '+p+'-note-close"></button>'+
       '</div>'+
-      '<div class="'+p+'-list ui-scroll-sm"></div>'+
-      '<div class="'+p+'-empty"></div>';
+      // UIUX_SWEEP_SRS FR-UXS-14: 안내는 목록 자리 위쪽에 키트 여백(`.ui-empty`)으로 선다 — 목록 뒤에 두면 늘어난 목록이 바닥으로 민다.
+      '<div class="ui-empty '+p+'-empty"></div>'+
+      '<div class="'+p+'-list ui-scroll-sm"></div>';
     const close=el.querySelector('.'+p+'-note-close');
     close.textContent=GIT_NOTE_CLOSE; close.title=GIT_TIP_NOTE_CLOSE;
     close.addEventListener('click',()=>{this._note=null; this._paintNote()});

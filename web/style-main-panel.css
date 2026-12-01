@@ -173,6 +173,8 @@ body:not(.mobile) #sidebar{
 /* 한 줄에서는 `새 창` 이 좁아 안쪽 `샌드박스` 가 라벨을 덮는다 — 흐름에 넣어 단추의 오른쪽 구획(높이 전체)으로 세운다.
    음수 여백은 `새 창` 의 안쪽 여백을 되돌린다(데스크톱 4px 8px, 모바일 8px). */
 #sb-panel-windows #add-window{flex:2 1 0;padding-right:var(--sp-4)}
+/* UIUX_SWEEP_SRS FR-UXS-13: '그룹' 은 라벨만큼 차지하고 남는 폭은 '새 창' 이 줄인다 — 종전에는 영어 'Group' 이 'Gr…' 로 잘렸다. */
+#sb-panel-windows #add-group{flex:0 0 auto}
 #sb-panel-windows #add-sandbox-window{position:static;transform:none;flex:0 0 auto;align-self:stretch;min-height:0;
   margin:-4px -8px -4px auto;border-width:0 0 0 1px;border-radius:0 var(--radius-sm) var(--radius-sm) 0}
 body.mobile #sb-panel-windows #add-sandbox-window{margin:-8px -8px -8px auto}
