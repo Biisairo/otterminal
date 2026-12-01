@@ -137,14 +137,14 @@ test.describe('7묶음 — 키바 구성과 매크로 (FR-UXF-93~95)', () => {
     await expect.poll(() => keyLabels(page)).not.toContain('Esc');
     expect((await keyLabels(page)).at(-1)).toBe('^D');
 
-    // 기본값으로: Esc 가 돌아오고 ^D 는 남는다.
     await page.evaluate(() => (window as any).app.testing.openSettings('terminal'));
     await page.locator('#ds-keybar .kbc-reset').click();
+    await page.locator('#ds-keybar .kbc-reset-confirm .kbc-reset-apply').click();
     await expect.poll(() => keyLabels(page)).toContain('Esc');
-    expect(await keyLabels(page)).toContain('^D');
+    expect(await keyLabels(page)).not.toContain('^D');
     const saved = await (await page.request.get('/api/settings')).json();
-    expect(saved.keybar.macros).toHaveLength(1);
-    expect(saved.keybar.off || []).toEqual([]);
+    expect(saved.keybar?.macros || []).toEqual([]);
+    expect(saved.keybar?.off || []).toEqual([]);
   });
 
   test('TC-UXF-94: 위·아래가 키바 순서를 바꾸고 ⌨ 는 맨 왼쪽에 남는다', async ({ page }) => {
