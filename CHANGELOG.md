@@ -38,6 +38,8 @@
 
 ### 더함
 
+- **GUI 판을 함께 냅니다.** macOS 는 `Otterminal-darwin-<arch>.app.zip`(`Otterminal.app`)으로, Linux·Windows 는 이름 끝에 `-gui` 가 붙은 파일로 냅니다. 인자 없이 실행하면 옵션을 골라 실행하는 창(런처)이 뜨고, 인자를 주면 CLI 판과 똑같이 동작합니다. Linux 용 실행 항목 예시 `otterminal.desktop` 과 내장 글꼴의 라이선스 `NotoSansKR-OFL.txt` 도 함께 냅니다. 직접 만들려면 `scripts/build.sh --gui` 를 쓰세요. 맥에서는 `./Otterminal.app` 도 만듭니다.
+
 - **터미널의 옛 기록을 위로 스크롤해 봅니다.** 화면 기록 맨 위에서 더 올리면(휠·터치·`Shift+PageUp`) 서버가 남긴 기록을 1,000줄씩 받아 읽기 전용으로 보입니다. `Esc`, 맨 아래에서 더 내리기, 입력 키로 닫힙니다.
 - **터미널 검색이 서버 기록도 찾습니다.** 검색 바의 "이전 기록에서 찾기" 가 서버가 남긴 기록을 찾고, 고른 결과를 기록 보기로 엽니다. HTTP `GET /api/tools/search` 가 같은 일을 합니다.
 - **설정 ▸ 터미널에 기록 줄 수 둘이 생겼습니다.** 서버 기록 줄 수(`termHistoryLines`, 1,000~200,000, 기본 20,000, 곧바로 적용)와 화면 기록 줄 수(`termScrollback`, 500~50,000, 기본 5,000, 터미널이 다음에 보일 때 적용)입니다.

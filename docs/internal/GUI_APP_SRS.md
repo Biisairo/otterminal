@@ -1,7 +1,7 @@
 # SRS: GUI 앱 — 옵션 선택 창으로 실행하는 GUI 판 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: Windows·Linux 교차 컴파일 검사, FR-GUI-8 게이트(CLI 판 의존 검사), 빌드·배포(FR-GUI-3~7·9), 문서 — GUI_APP_HANDOFF §2.2~2.4
+> **남은 것**: 문서 정리(GUI_APP_HANDOFF §2.4 의 commands.md·getting-started.md, R-1·FR-GUI-23 반영). 빌드·배포(FR-GUI-3~7·9)는 2026-12-01 에 `scripts/lib/gui-dist.sh`·`build.sh --gui`·`release.yml` 로 들어갔다(TC-GUI-15~19). FR-GUI-8 은 `scripts/check-gui-deps.sh`, 교차 검사는 `check-cross.sh` 가 맡는다
 > **작성**: 2026-11-29
 > **짝 문서**: [`OTP_HELPER_PORT_SRS`](./OTP_HELPER_PORT_SRS.md) — OTP 도우미의 Linux·Windows 이식. 이 문서의 FR-GUI-60~66 이 그 문서의 설치 인터페이스를 쓴다.
 
@@ -130,13 +130,13 @@ ctl/cli (액션 표·dispatch)               │             ANSI 해석·글꼴
 |---|---|---|
 | FR-GUI-1 | `cmd/otterminal` 에 Cargo feature `gui` 를 둔다. 기본값은 꺼짐이다. 켜면 `otter-ctl-gui` 에 의존한다. | 필수 |
 | FR-GUI-2 | `gui` 를 끄고 빌드한 바이너리(CLI 판)의 동작과 의존은 이 문서 이전과 같다. 단, 액션 표에 `gui` 행이 더해진다(FR-GUI-13). | 필수 |
-| FR-GUI-3 | `scripts/build.sh` 에 `--gui` 옵션을 더한다. 켜면 `--features gui` 로 빌드한다. 대상 triple 은 macOS·Windows 는 CLI 판과 같고, Linux 는 `x86_64-unknown-linux-gnu`·`aarch64-unknown-linux-gnu` 다. | 필수 |
+| FR-GUI-3 | `scripts/build.sh` 에 `--gui` 옵션을 더한다. 켜면 `--features gui` 로 빌드한다. 대상 triple 은 macOS·Windows 는 CLI 판과 같고, Linux 는 `x86_64-unknown-linux-gnu`·`aarch64-unknown-linux-gnu` 다. 대상을 주지 않으면(호스트 빌드) `./<BINARY>-gui` 를 만들고, macOS 호스트이면 `./Otterminal.app` 도 만든다. 대상 판정·이름·번들·`.desktop` 은 `scripts/lib/gui-dist.sh` 한 자리에 둔다. (**보강 2026-12-01, MOBILE-IME-1**) | 필수 |
 | FR-GUI-4 | GUI 판 산출물 이름은 CLI 판 이름 뒤에 `-gui` 를 붙인다. 예: `otterminal-linux-amd64-gui`, `otterminal-windows-amd64-gui.exe`. | 필수 |
-| FR-GUI-5 | macOS GUI 판은 `Otterminal.app` 번들로 만들어 `Otterminal-darwin-<arch>.app.zip` 으로 낸다. 번들 실행 파일은 `Contents/MacOS/otterminal` 이고 GUI 판 바이너리 그대로다. `Info.plist` 에는 `CFBundleExecutable`·`CFBundleIdentifier`(`com.otterminal.app`)·`CFBundleName`·`CFBundleShortVersionString`(바이너리 판)·`NSHighResolutionCapable=true` 를 넣는다. | 필수 |
-| FR-GUI-6 | Linux GUI 판과 함께 `otterminal.desktop` 예시를 낸다. `Exec` 는 인자 없이 GUI 판 바이너리를 부르고 `Terminal=false` 다. | 필수 |
+| FR-GUI-5 | macOS GUI 판은 `Otterminal.app` 번들로 만들어 `Otterminal-darwin-<arch>.app.zip` 으로 낸다. 번들 실행 파일은 `Contents/MacOS/otterminal` 이고 GUI 판 바이너리 그대로다. `Info.plist` 에는 `CFBundleExecutable`·`CFBundleIdentifier`(`com.otterminal.app`)·`CFBundleName`·`CFBundleShortVersionString`(바이너리 판)·`NSHighResolutionCapable=true` 를 넣는다. Finder 가 앱으로 알아보도록 `CFBundlePackageType=APPL`·`CFBundleInfoDictionaryVersion=6.0`·`CFBundleVersion`(바이너리 판)을 함께 넣는다. 판은 `VERSION` 에서 앞의 `v` 를 뗀 값이고, 비면 `rust/Cargo.toml` 의 워크스페이스 판이다. `codesign` 이 있으면 번들을 ad-hoc 서명(`-s -`)한다 — 서명이 없는 arm64 번들은 macOS 가 실행하지 않는다. (**보강 2026-12-01**) | 필수 |
+| FR-GUI-6 | Linux GUI 판과 함께 `otterminal.desktop` 예시를 낸다. `Exec` 는 인자 없이 GUI 판 바이너리를 부르고 `Terminal=false` 다. `Exec` 의 이름은 `otterminal-gui` 다 — 두 아키텍처가 `.desktop` 하나를 함께 쓰므로, 받은 파일을 그 이름으로 `PATH` 에 둔다고 릴리스 노트에 적는다. (**보강 2026-12-01**) | 필수 |
 | FR-GUI-7 | 릴리스 CI 에 GUI 판 빌드 작업을 더한다. 대상은 darwin arm64·amd64, linux amd64·arm64(glibc), windows amd64 다. 기존 CLI 판 작업과 정적 링크 검사는 바꾸지 않는다. | 필수 |
 | FR-GUI-8 | CI 게이트가 CLI 판의 정상 의존 그래프(`cargo tree -p otterminal -e normal`)에 `eframe`·`egui`·`winit`·`rfd` 가 없음을 검사한다 (C-1). | 필수 |
-| FR-GUI-9 | 내장 글꼴(FR-GUI-81)의 OFL 라이선스 고지를 저장소와 GUI 판 산출물에 넣는다. | 필수 |
+| FR-GUI-9 | 내장 글꼴(FR-GUI-81)의 OFL 라이선스 고지를 저장소와 GUI 판 산출물에 넣는다. 산출물에서의 자리: macOS 는 `Otterminal.app/Contents/Resources/NotoSansKR-OFL.txt`, Linux·Windows 는 같은 이름의 파일을 산출물 옆에 함께 낸다. (**보강 2026-12-01**) | 필수 |
 
 ### 3.2 진입 (묶음 E)
 
@@ -298,6 +298,11 @@ ctl/cli (액션 표·dispatch)               │             ANSI 해석·글꼴
 | TC-GUI-12 | FR-GUI-40·41·43·46 | 실제 자식(시험용 바이너리)으로 stdout·stderr 순서·종료 코드, 없는 실행 파일의 오류 |
 | TC-GUI-13 | FR-GUI-52 | 정지: stop 이 성공하면 강제 종료하지 않는다. stop 뒤에도 안 끝나면 대기 시간 뒤 강제 종료한다(시계 주입) |
 | TC-GUI-14 | FR-GUI-57 | uninstall 두 단계의 상태 전이: dry-run 전에는 지우기 불가 |
+| TC-GUI-15 | FR-GUI-3·4 | `gui_triple`: linux 는 `*-unknown-linux-gnu`, darwin·windows 는 CLI 판과 같다. `gui_dist_name`: `otterminal-linux-amd64-gui`·`otterminal-windows-amd64-gui.exe`·`Otterminal-darwin-arm64.app.zip`. 모르는 대상은 실패한다. `build.sh -h` 에 `--gui` 가 보인다 |
+| TC-GUI-16 | FR-GUI-5·9 | `gui_app_bundle`: `Contents/MacOS/otterminal` 이 원본과 같은 바이트이고 실행 가능하다. `Info.plist` 에 FR-GUI-5 의 키와 값이 있다. `Contents/Resources/NotoSansKR-OFL.txt` 가 있다. 판 `v2.0.0` → `2.0.0`, 빈 판 → 워크스페이스 판. 없는 바이너리 → 실패하고 번들을 남기지 않는다 |
+| TC-GUI-17 | FR-GUI-5 | `gui_app_zip`: zip 을 풀면 최상위가 `Otterminal.app/` 이고 실행 파일이 들어 있다 |
+| TC-GUI-18 | FR-GUI-6 | `gui_desktop_entry`: `Type=Application`·`Exec=otterminal-gui`(인자 없음)·`Terminal=false` |
+| TC-GUI-19 | FR-GUI-7·9 | `release.yml`: GUI 작업 셋(darwin·linux gnu 둘·windows)이 `build.sh --gui` 를 부르고, 발행의 필수 애셋 목록에 GUI 산출물·`otterminal.desktop`·`NotoSansKR-OFL.txt` 가 있다. CLI 작업의 정적 링크 검사는 그대로다 |
 | TC-GUI-15 | FR-GUI-61~65 | OS 별 권한 상승 명령 조립. 공백·따옴표·역슬래시·한글이 든 경로. 취소 판정 |
 | TC-GUI-16 | FR-GUI-70 | 내장 테마 54종을 읽는다. 이름·mode·ui 11키·terminal 22키 |
 | TC-GUI-17 | FR-GUI-71 | 순서 ①②③과 대체(파일 없음·깨진 JSON·없는 이름·customTheme 의 색이 아닌 값) |

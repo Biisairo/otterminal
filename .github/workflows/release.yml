@@ -198,6 +198,91 @@ jobs:
           pattern: dist-others-*
           delete-merged: true
 
+  build-gui-darwin:
+    needs: gate
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/rust
+        with:
+          targets: aarch64-apple-darwin x86_64-apple-darwin
+          cache: 'false'
+
+      - name: GUI darwin arm64 · amd64
+        env:
+          VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          set -euo pipefail
+          scripts/build.sh --gui --os darwin --arch arm64
+          scripts/build.sh --gui --os darwin --arch amd64
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: dist-gui-darwin
+          path: dist/
+          if-no-files-found: error
+
+  build-gui-linux:
+    needs: gate
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest, triple: x86_64-unknown-linux-gnu }
+          - { arch: arm64, runner: ubuntu-24.04-arm, triple: aarch64-unknown-linux-gnu }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/rust
+        with:
+          targets: ${{ matrix.triple }}
+          cache: 'false'
+
+      - name: GUI linux ${{ matrix.arch }}
+        env:
+          VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          set -euo pipefail
+          scripts/build.sh --gui --os linux --arch ${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: dist-gui-linux-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+
+  build-gui-windows:
+    needs: gate
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: 줄바꿈 보존
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: ./.github/actions/rust
+        with:
+          targets: x86_64-pc-windows-msvc
+          cache: 'false'
+
+      - name: GUI windows amd64
+        shell: bash
+        env:
+          VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          set -euo pipefail
+          scripts/build.sh --gui --os windows --arch amd64
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: dist-gui-windows-amd64
+          path: dist/
+          if-no-files-found: error
+
   # ── e2e 게이트 ────────────────────────────────────────────────────
   #
   # 07-production-gap `G3-5`: **발행이 브라우저 종단간을 기다리지 않았다.**
@@ -250,7 +335,7 @@ jobs:
   # (FR-RGT-3). 그리고 `e2e-gate` — 브라우저 종단간이 빨간 판은 나가지 않는다
   # (`G3-5`).
   publish:
-    needs: [build-darwin, build-others, e2e-gate]
+    needs: [build-darwin, build-others, build-gui-darwin, build-gui-linux, build-gui-windows, e2e-gate]
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -266,12 +351,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          find staging -type f -exec mv {} dist/ \;
+          find staging -type f -exec mv -f {} dist/ \;
           cd dist
           # 다섯 대상이 모두 있어야 한다. 하나라도 빠지면 멈춘다.
           expected=(otterminal-darwin-arm64 otterminal-darwin-amd64 \
                     otterminal-linux-amd64 otterminal-linux-arm64 \
-                    otterminal-windows-amd64.exe)
+                    otterminal-windows-amd64.exe \
+                    Otterminal-darwin-arm64.app.zip Otterminal-darwin-amd64.app.zip \
+                    otterminal-linux-amd64-gui otterminal-linux-arm64-gui \
+                    otterminal-windows-amd64-gui.exe \
+                    otterminal.desktop NotoSansKR-OFL.txt)
           for f in "${expected[@]}"; do
             [[ -f "$f" ]] || { echo "::error::애셋 누락: $f"; exit 1; }
           done
@@ -350,6 +439,22 @@ jobs:
 
           **macOS (Intel)** — 위에서 \`darwin-arm64\` 를 \`darwin-amd64\` 로.
 
+          **macOS 앱 (GUI 판)** — 창에서 옵션을 골라 실행합니다.
+          \`\`\`bash
+          curl -fL -o Otterminal.app.zip https://github.com/${{ github.repository }}/releases/download/$VERSION/Otterminal-darwin-arm64.app.zip
+          ditto -x -k Otterminal.app.zip /Applications
+          xattr -dr com.apple.quarantine /Applications/Otterminal.app
+          open /Applications/Otterminal.app
+          \`\`\`
+          Intel Mac 은 \`Otterminal-darwin-amd64.app.zip\` 을 받습니다.
+
+          **Linux GUI 판** — 받은 파일을 \`otterminal-gui\` 라는 이름으로 PATH 에 두면 \`otterminal.desktop\` 이 그것을 엽니다.
+          \`\`\`bash
+          curl -fL -o ~/.local/bin/otterminal-gui https://github.com/${{ github.repository }}/releases/download/$VERSION/otterminal-linux-amd64-gui
+          chmod +x ~/.local/bin/otterminal-gui
+          curl -fL -o ~/.local/share/applications/otterminal.desktop https://github.com/${{ github.repository }}/releases/download/$VERSION/otterminal.desktop
+          \`\`\`
+
           **Linux / WSL**
           \`\`\`bash
           curl -fL -o otterminal https://github.com/${{ github.repository }}/releases/download/$VERSION/otterminal-linux-amd64
@@ -403,6 +508,13 @@ jobs:
           | \`otterminal-linux-amd64\` | Linux x86_64 · WSL |
           | \`otterminal-linux-arm64\` | Linux ARM64 |
           | \`otterminal-windows-amd64.exe\` | Windows 10 1809+ |
+          | \`Otterminal-darwin-arm64.app.zip\` | macOS Apple Silicon — GUI 판 앱 |
+          | \`Otterminal-darwin-amd64.app.zip\` | macOS Intel — GUI 판 앱 |
+          | \`otterminal-linux-amd64-gui\` | Linux x86_64 — GUI 판 (glibc) |
+          | \`otterminal-linux-arm64-gui\` | Linux ARM64 — GUI 판 (glibc) |
+          | \`otterminal-windows-amd64-gui.exe\` | Windows 10 1809+ — GUI 판 |
+          | \`otterminal.desktop\` | Linux GUI 판 실행 항목 예시 |
+          | \`NotoSansKR-OFL.txt\` | GUI 판 내장 글꼴의 라이선스 (SIL OFL 1.1) |
 
           macOS 산출물은 코드 서명·공증을 하지 않았습니다. 위 \`xattr\` 한 줄이 그래서 필요합니다.
           EOF

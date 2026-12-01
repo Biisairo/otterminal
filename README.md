@@ -50,6 +50,22 @@ curl.exe -fL -o otterminal.exe https://github.com/Biisairo/otterminal/releases/l
 .\otterminal.exe window
 ```
 
+**macOS 앱 (GUI 판)**
+
+명령 대신 창에서 옵션을 골라 실행하고 싶으면 앱을 받습니다.
+
+```bash
+curl -fL -o Otterminal.app.zip https://github.com/Biisairo/otterminal/releases/latest/download/Otterminal-darwin-arm64.app.zip
+ditto -x -k Otterminal.app.zip /Applications
+xattr -dr com.apple.quarantine /Applications/Otterminal.app
+open /Applications/Otterminal.app
+```
+
+Intel 맥이면 `Otterminal-darwin-amd64.app.zip` 을 받으세요. Linux·Windows 의 GUI 판은
+이름 끝에 `-gui` 가 붙은 파일(`otterminal-linux-amd64-gui`, `otterminal-windows-amd64-gui.exe`)입니다.
+Linux 에서는 받은 파일을 `otterminal-gui` 라는 이름으로 `PATH` 에 두면, 릴리스의
+`otterminal.desktop` 이 그것을 엽니다. GUI 판도 명령으로 쓸 수 있고, 인자 없이 실행하면 창이 뜹니다.
+
 받은 파일이 맞는지 확인하려면 릴리스 페이지의 `SHA256SUMS` 를 함께 받아
 `sha256sum -c SHA256SUMS --ignore-missing` 을 돌리면 됩니다.
 

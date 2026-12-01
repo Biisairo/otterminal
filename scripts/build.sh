@@ -26,11 +26,14 @@ otterminal 빌드
   scripts/build.sh                          호스트용 하나 → ./$BINARY
   scripts/build.sh --all                    배포 대상 전부 → $DIST/
   scripts/build.sh --os <os> [--arch <arch>] 대상 하나만 → $DIST/
+  scripts/build.sh --gui [...]              위와 같되 GUI 판 (호스트: ./$BINARY-gui, macOS 는 ./Otterminal.app 도)
 
 옵션:
   --all              아래 대상 전부를 빌드한다
   --os <os>          darwin | linux | windows
   --arch <arch>      amd64 | arm64  (기본: amd64)
+  --gui              GUI 판을 만든다 (--features gui). linux 는 glibc 대상이고,
+                     macOS 는 Otterminal-darwin-<arch>.app.zip, 그 밖은 이름 뒤에 -gui
   -h, --help         이 도움말
 
 배포 대상:
@@ -101,6 +104,7 @@ host_target() {
 # Go 판 `-trimpath` 의 자리다 (04-secops SEC-30). 정의와 근거는 scripts/lib/repro-rustflags.sh
 # 한 자리에 있다 — e2e/global-setup.ts 도 그것을 쓴다.
 . scripts/lib/repro-rustflags.sh
+. scripts/lib/gui-dist.sh
 
 # ── 데몬 지문 ─────────────────────────────────────────
 #
@@ -132,8 +136,10 @@ build_one() {
   [[ -n "$VERSION" ]] && env+=(OTTERMINAL_BUILD_VERSION="$VERSION")
   [[ -n "$fp" ]] && env+=(OTTERMINAL_BUILD_DAEMON="$fp")
   # 바깥 환경의 각인 변수는 쓰지 않는다 — 새기는 값은 VERSION 과 지문뿐이다 (FR-GRM-4).
+  local -a feat=()
+  [[ -n "$GUI" ]] && feat=(--features gui)
   (cd rust && env -u OTTERMINAL_BUILD_VERSION -u OTTERMINAL_BUILD_DAEMON "${env[@]}" \
-    cargo build --quiet --release --locked -p otterminal --target "$triple")
+    cargo build --quiet --release --locked -p otterminal --target "$triple" ${feat[@]+"${feat[@]}"})
   local tdir="${CARGO_TARGET_DIR:-target}"
   [[ "$tdir" == /* ]] || tdir="rust/$tdir"
   local ext=""
@@ -157,8 +163,27 @@ distPath() {
   echo "$out"
 }
 
+build_gui_dist() {
+  local os="$1" arch="$2" name triple
+  name="$(gui_dist_name "$os" "$arch")" || exit 1
+  triple="$(gui_triple "$os/$arch")" || exit 1
+  if [[ "$os" == "darwin" ]]; then
+    local stage; stage="$(mktemp -d "${TMPDIR:-/tmp}/otter-gui.XXXXXX")"
+    build_one "$os" "$arch" "$triple" "$stage/$GUI_EXE_NAME"
+    gui_app_bundle "$stage/$GUI_EXE_NAME" "$VERSION" "$stage" || exit 1
+    gui_app_zip "$stage/$GUI_APP_NAME.app" "$DIST/$name" || exit 1
+    rm -rf "$stage"
+    echo "  ✓ $DIST/$name"
+    return
+  fi
+  build_one "$os" "$arch" "$triple" "$DIST/$name"
+  cp "$GUI_OFL_SRC" "$DIST/$GUI_OFL_NAME"
+  if [[ "$os" == "linux" ]]; then gui_desktop_entry > "$DIST/$GUI_DESKTOP_FILE"; fi
+}
+
 # ── 인자 해석 ─────────────────────────────────────────
 MODE="host"
+GUI=""
 OS=""
 ARCH=""
 while [[ $# -gt 0 ]]; do
@@ -171,6 +196,8 @@ while [[ $# -gt 0 ]]; do
     --arch)
       [[ -n "${2:-}" ]] || die "--arch 에 값이 없습니다"
       ARCH="$2"; shift 2 ;;
+    --gui)
+      GUI=1; shift ;;
     -h|--help)
       usage; exit 0 ;;
     *)
@@ -181,7 +208,16 @@ done
 case "$MODE" in
   host)
     read -r host triple <<<"$(host_target)"
-    build_one "${host%%/*}" "${host##*/}" "$triple" "$BINARY"
+    if [[ -n "$GUI" ]]; then
+      BINARY="$BINARY-gui"
+      build_one "${host%%/*}" "${host##*/}" "$triple" "$BINARY"
+      if [[ "${host%%/*}" == "darwin" ]]; then
+        gui_app_bundle "$BINARY" "$VERSION" . || exit 1
+        echo "  ✓ ./$GUI_APP_NAME.app"
+      fi
+    else
+      build_one "${host%%/*}" "${host##*/}" "$triple" "$BINARY"
+    fi
     echo "빌드 완료: $BINARY"
     # FR-DFP-7: 방금 만든 것으로 재실행할 때 데몬을 갈아야 하는지 말한다.
     #
@@ -201,8 +237,12 @@ case "$MODE" in
     printf '%s\n' "${TARGETS[@]}" | grep -qx "$OS/$ARCH" \
       || die "지원하지 않는 대상입니다: $OS/$ARCH"
     mkdir -p "$DIST"
-    out="$(distPath "$OS" "$ARCH")"
-    build_one "$OS" "$ARCH" "$(triple_for "$OS/$ARCH")" "$out"
+    if [[ -n "$GUI" ]]; then
+      build_gui_dist "$OS" "$ARCH"
+    else
+      out="$(distPath "$OS" "$ARCH")"
+      build_one "$OS" "$ARCH" "$(triple_for "$OS/$ARCH")" "$out"
+    fi
     ;;
 
   all)
@@ -210,7 +250,11 @@ case "$MODE" in
     mkdir -p "$DIST"
     for t in "${TARGETS[@]}"; do
       os="${t%%/*}"; arch="${t##*/}"
-      build_one "$os" "$arch" "$(triple_for "$t")" "$(distPath "$os" "$arch")"
+      if [[ -n "$GUI" ]]; then
+        build_gui_dist "$os" "$arch"
+      else
+        build_one "$os" "$arch" "$(triple_for "$t")" "$(distPath "$os" "$arch")"
+      fi
     done
     echo "배포 빌드 완료: $DIST/"
     ;;
