@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use http::StatusCode;
 use otter_shared_agentrec as agentrec;
+use otter_shared_chatimage as ci;
 use otter_shared_chatwire as chatwire;
 use otter_shared_httpresp::{self as httpresp, Response};
 use otter_shared_otterlog::infof;
@@ -545,18 +546,32 @@ impl telegram::Host for TelegramHost {
 
     /// 토픽에 쓴 글 — 사람 참가자의 send 다 (FR-TGT-9). 토픽에서 온 글이라 토픽에 되올리지 않고, 웹 채팅 창에는 내
     /// 글로 보인다 — 데몬은 보낸 이에게 글을 되밀지 않는다.
-    fn chat_send(&self, room: &str, text: &str, call: &[String]) -> Result<(), String> {
+    fn chat_send(
+        &self,
+        room: &str,
+        text: &str,
+        call: &[String],
+        images: &[Vec<u8>],
+    ) -> Result<(), String> {
+        let refs = images
+            .iter()
+            .map(|b| self.image_put(room, b))
+            .collect::<Result<Vec<_>, _>>()?;
         self.chat_op(
             chatwire::OP_SEND,
             &chatwire::SendArgs {
-                images: None,
+                images: (!refs.is_empty()).then(|| refs.iter().map(|r| r.id.clone()).collect()),
                 room: room.to_owned(),
                 text: text.to_owned(),
                 call: (!call.is_empty()).then(|| call.to_vec()),
             },
         )?;
-        self.show_mine(room, text, call);
+        self.show_mine(room, text, call, refs);
         Ok(())
+    }
+
+    fn chat_image(&self, node: &str, id: &str) -> Option<(String, Vec<u8>)> {
+        self.image_get(node, id).ok()
     }
 
     /// 사람 참가자의 채팅 상태를 옮긴다 (ISSUE_TREE_CHAT_SRS FR-TGT-3·7). 데몬 RPC 라 막힐 수 있다.
@@ -649,7 +664,7 @@ impl telegram::Host for TelegramHost {
 
 impl TelegramHost {
     /// 토픽에서 쓴 내 글을 웹 채팅 창에 내 글로 방송한다. 나를 읽지 못하면 하지 않는다.
-    fn show_mine(&self, room: &str, text: &str, call: &[String]) {
+    fn show_mine(&self, room: &str, text: &str, call: &[String], images: Vec<ci::ImageRef>) {
         let Some(s) = self.0.upgrade() else {
             return;
         };
@@ -678,6 +693,7 @@ impl TelegramHost {
             text: text.to_owned(),
             at: i64::try_from(nanos / NANOS_PER_MS).unwrap_or_default(),
             call: call.to_vec(),
+            images,
             ..chatwire::Message::default()
         });
     }

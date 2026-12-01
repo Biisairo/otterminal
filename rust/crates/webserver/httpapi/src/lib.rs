@@ -93,6 +93,7 @@ mod static_assets;
 mod status;
 mod subagents;
 mod telegram_api;
+mod telegram_image;
 mod toolhub;
 mod toolio;
 mod tools_api;

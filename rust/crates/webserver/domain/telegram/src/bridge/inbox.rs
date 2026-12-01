@@ -170,7 +170,9 @@ impl Bridge {
         let Some(room) = self.topics.by_thread(m.message_thread_id) else {
             return false;
         };
-        if m.text.trim().is_empty() {
+        let media = super::image::has_media(m);
+        let text = if media { &m.caption } else { &m.text };
+        if text.trim().is_empty() && !media {
             return true;
         }
         let host = Arc::clone(&self.host);
@@ -192,22 +194,39 @@ impl Bridge {
         {
             call.push(from);
         }
-        for id in calls_in(&m.text, &r.people, &view.me.id) {
+        for id in calls_in(text, &r.people, &view.me.id) {
             if !call.contains(&id) {
                 call.push(id);
             }
         }
+        if media {
+            self.topic_media(c, m, room, call).await;
+            return true;
+        }
+        self.send_room(c, m, room, text.clone(), call, Vec::new())
+            .await;
+        true
+    }
+
+    pub(super) async fn send_room(
+        &self,
+        c: &Config,
+        m: &Message,
+        room: String,
+        text: String,
+        call: Vec<String>,
+        images: Vec<Vec<u8>>,
+    ) {
         let host = Arc::clone(&self.host);
-        let text = m.text.clone();
-        let res = tokio::task::spawn_blocking(move || host.chat_send(&room, &text, &call)).await;
+        let res =
+            tokio::task::spawn_blocking(move || host.chat_send(&room, &text, &call, &images)).await;
         if !matches!(res, Ok(Ok(()))) {
             infof!(None, "telegram: 토픽 글을 방에 보내지 못했다");
             self.thread_reply(c, m, SEND_FAILED_REPLY).await;
         }
-        true
     }
 
-    async fn thread_reply(&self, c: &Config, m: &Message, text: &str) {
+    pub(super) async fn thread_reply(&self, c: &Config, m: &Message, text: &str) {
         let p =
             json!({"chat_id": m.chat.id, "message_thread_id": m.message_thread_id, "text": text});
         let _ = self.call(c, "sendMessage", &p).await;

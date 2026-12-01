@@ -16,7 +16,7 @@ mod transcript;
 mod testsrv;
 
 pub use bridge::{
-    Bridge, ChatOnline, ChatPerson, ChatPost, ChatRoom, ChatView, Event, Host, Location,
+    Bridge, ChatImage, ChatOnline, ChatPerson, ChatPost, ChatRoom, ChatView, Event, Host, Location,
     display_name,
 };
 pub use client::{

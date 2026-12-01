@@ -10,7 +10,7 @@ use otter_shared_chatwire as chatwire;
 use otter_shared_httpresp::{self as httpresp, Response};
 use otter_shared_toolipc::{CHAT_KIND_CHANGED, CHAT_KIND_MSG, ChatEvent, ChatParams, ChatResult};
 use otter_webserver_apierr as apierr;
-use otter_webserver_domain_telegram::ChatPost;
+use otter_webserver_domain_telegram::{ChatImage, ChatPost};
 use serde::Serialize;
 
 use crate::Server;
@@ -241,6 +241,14 @@ fn pushed_post(m: &chatwire::Message) -> ChatPost {
         call: m.call.clone(),
         called: m.called,
         mine: false,
+        images: m
+            .images
+            .iter()
+            .map(|r| ChatImage {
+                node: r.node.clone(),
+                id: r.id.clone(),
+            })
+            .collect(),
     }
 }
 
@@ -253,6 +261,15 @@ fn my_post(a: chatwire::SendArgs) -> ChatPost {
         at_ms: i64::try_from(now).unwrap_or_default(),
         call: a.call.unwrap_or_default(),
         mine: true,
+        images: a
+            .images
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| ChatImage {
+                node: String::new(),
+                id,
+            })
+            .collect(),
         ..ChatPost::default()
     }
 }

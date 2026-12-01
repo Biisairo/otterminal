@@ -17,6 +17,22 @@ use tokio::net::TcpListener;
 const PORT_MIN: u16 = 60147;
 const PORT_SPAN: u16 = 5000;
 
+pub(crate) const BIN_PREFIX: &str = "\u{0}hex:";
+
+pub(crate) fn hex_body(b: &[u8]) -> String {
+    let mut s = BIN_PREFIX.to_owned();
+    for x in b {
+        s.push_str(&format!("{x:02x}"));
+    }
+    s
+}
+
+fn unhex(s: &str) -> Vec<u8> {
+    (0..s.len() / 2)
+        .filter_map(|i| u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).ok())
+        .collect()
+}
+
 pub(crate) type Reply = Pin<Box<dyn Future<Output = (u16, String)> + Send>>;
 /// (method, 본문 바이트) → (상태, 본문).
 pub(crate) type Handler = Arc<dyn Fn(String, Vec<u8>) -> Reply + Send + Sync>;
@@ -57,10 +73,21 @@ pub(crate) async fn serve(h: Handler) -> Server {
                     let h = Arc::clone(&h);
                     async move {
                         let path = req.uri().path().to_owned();
-                        let method = path.rsplit('/').next().unwrap_or_default().to_owned();
-                        assert!(path.starts_with("/bot"), "경로에 bot 접두가 없다: {path}");
+                        let method = match path.strip_prefix("/file/") {
+                            Some(rest) => {
+                                format!("file:{}", rest.split_once('/').map_or("", |(_, p)| p))
+                            }
+                            None => {
+                                assert!(path.starts_with("/bot"), "경로에 bot 접두가 없다: {path}");
+                                path.rsplit('/').next().unwrap_or_default().to_owned()
+                            }
+                        };
                         let body = req.into_body().collect().await.unwrap().to_bytes().to_vec();
                         let (code, out) = h(method, body).await;
+                        let out = match out.strip_prefix(BIN_PREFIX) {
+                            Some(hex) => unhex(hex),
+                            None => out.into_bytes(),
+                        };
                         let res = Response::builder()
                             .status(code)
                             .body(Full::new(Bytes::from(out)))

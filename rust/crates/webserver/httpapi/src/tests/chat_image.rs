@@ -17,6 +17,7 @@ struct ImgDaemon {
     buf: Mutex<Vec<u8>>,
     stored: Mutex<Option<(ci::ImageRef, Vec<u8>)>>,
     fail: Option<&'static str>,
+    sent: Mutex<Vec<chatwire::SendArgs>>,
 }
 
 fn ok<T: serde::Serialize>(v: &T) -> ChatResult {
@@ -71,6 +72,13 @@ impl ChatDaemon for ImgDaemon {
                     total: b.len() as u64,
                     data: B64.encode(&b[off..end]),
                 })
+            }
+            chatwire::OP_SEND => {
+                self.sent
+                    .lock()
+                    .unwrap()
+                    .push(json::unmarshal(&p.args.0).unwrap());
+                ok(&chatwire::Ok { ok: true })
             }
             _ => ok(&chatwire::Ok { ok: true }),
         })
@@ -201,4 +209,38 @@ async fn image_errors_map_to_http() {
     let r = req(&srv, "GET", "/api/chat/image?id=nothex", "", Vec::new()).await;
     assert_eq!(r.status, 404);
     assert!(d.ops.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn telegram_host_sends_and_fetches_images() {
+    use otter_webserver_domain_telegram::Host;
+    let d = Arc::new(ImgDaemon::default());
+    let (_dir, srv) = server(d.clone());
+    let host = crate::telegram_api::TelegramHost(Arc::downgrade(&srv));
+    let bytes = png(ci::CHUNK + 5);
+    assert_eq!(host.chat_send("r1", "", &[], std::slice::from_ref(&bytes)), Ok(()));
+    let ops = d.ops.lock().unwrap().clone();
+    assert_eq!(
+        ops.iter().filter(|o| *o == chatwire::OP_IMAGE_PUT).count(),
+        2
+    );
+    let sent = d.sent.lock().unwrap().clone();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].images, Some(vec!["a".repeat(32)]));
+    assert_eq!(sent[0].text, "");
+    assert_eq!(
+        host.chat_image("n", &"a".repeat(32)),
+        Some(("image/png".to_owned(), bytes))
+    );
+    let gone = Arc::new(ImgDaemon {
+        fail: Some(ci::CODE_GONE),
+        ..ImgDaemon::default()
+    });
+    let (_dir2, srv2) = server(gone);
+    let host2 = crate::telegram_api::TelegramHost(Arc::downgrade(&srv2));
+    assert_eq!(host2.chat_image("n", &"a".repeat(32)), None);
+    assert_eq!(
+        host2.chat_send("r1", "x", &[], &[png(100)]),
+        Err(ci::CODE_GONE.to_owned())
+    );
 }

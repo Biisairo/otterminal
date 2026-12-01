@@ -139,13 +139,22 @@ impl Client {
         let empty = Value::Object(serde_json::Map::new());
         let body = json::marshal(params.unwrap_or(&empty))
             .map_err(|e| Error::Other(format!("telegram {method}: {e}")))?;
+        self.post_raw(method, "application/json", body).await
+    }
+
+    async fn post_raw(
+        &self,
+        method: &str,
+        content_type: &str,
+        body: Vec<u8>,
+    ) -> Result<Option<RawMessage>, Error> {
         let url = format!("{}/bot{}/{}", self.base, self.token, method);
         let build_err = || Error::Other(format!("telegram {method}: 요청을 만들지 못했다"));
         let url = reqwest::Url::parse(&url).map_err(|_| build_err())?;
         let http = shared_http().map_err(|_| build_err())?;
         let mut res = http
             .post(url)
-            .header("Content-Type", "application/json")
+            .header("Content-Type", content_type)
             .body(body)
             .send()
             .await
@@ -207,6 +216,43 @@ impl Client {
             .map_err(|e| Error::Other(format!("telegram {method}: 결과를 읽지 못했다: {e}")))
     }
 
+    pub async fn call_form<T: DeserializeOwned>(
+        &self,
+        method: &str,
+        fields: &[(&str, String)],
+        files: &[FilePart],
+    ) -> Result<T, Error> {
+        let (content_type, body) = form_body(fields, files);
+        let raw = self.post_raw(method, &content_type, body).await?;
+        let bytes = raw.as_ref().map(|r| r.0.as_slice()).unwrap_or_default();
+        json::unmarshal(bytes)
+            .map_err(|e| Error::Other(format!("telegram {method}: 결과를 읽지 못했다: {e}")))
+    }
+
+    pub async fn download(&self, file_path: &str, limit: usize) -> Result<Vec<u8>, Error> {
+        let fail = |why: String| Error::Other(format!("telegram file: {why}"));
+        let url = format!("{}/file/bot{}/{}", self.base, self.token, file_path);
+        let url = reqwest::Url::parse(&url).map_err(|_| fail("요청을 만들지 못했다".into()))?;
+        let http = shared_http().map_err(fail)?;
+        let mut res = http
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| fail(transport_text(e)))?;
+        if !res.status().is_success() {
+            return Err(fail(format!("HTTP {}", res.status().as_u16())));
+        }
+        let mut raw = Vec::new();
+        while let Some(c) = res.chunk().await.map_err(|e| fail(transport_text(e)))? {
+            let room = limit - raw.len();
+            raw.extend_from_slice(&c[..c.len().min(room)]);
+            if raw.len() >= limit {
+                break;
+            }
+        }
+        Ok(raw)
+    }
+
     pub async fn get_me(&self) -> Result<User, Error> {
         self.call("getMe", None).await
     }
@@ -221,6 +267,42 @@ impl Client {
         let ups: Option<Vec<Update>> = self.call("getUpdates", Some(&p)).await?;
         Ok(ups.unwrap_or_default())
     }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FilePart {
+    pub name: String,
+    pub filename: String,
+    pub mime: String,
+    pub data: Vec<u8>,
+}
+
+const FORM_BOUNDARY: &str = "otter-telegram-form-";
+
+fn form_body(fields: &[(&str, String)], files: &[FilePart]) -> (String, Vec<u8>) {
+    let boundary = format!("{FORM_BOUNDARY}{:016x}", rand::random::<u64>());
+    let mut b = Vec::new();
+    for (k, v) in fields {
+        b.extend_from_slice(
+            format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n")
+                .as_bytes(),
+        );
+        b.extend_from_slice(v.as_bytes());
+        b.extend_from_slice(b"\r\n");
+    }
+    for f in files {
+        b.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"{}\"; filename=\"{}\"\r\nContent-Type: {}\r\n\r\n",
+                f.name, f.filename, f.mime
+            )
+            .as_bytes(),
+        );
+        b.extend_from_slice(&f.data);
+        b.extend_from_slice(b"\r\n");
+    }
+    b.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), b)
 }
 
 /// 시한 안에 끝나지 않으면 Go 의 context 시한 초과와 같은 문구다.
@@ -268,6 +350,36 @@ pub struct Message {
     pub message_thread_id: i64,
     /// 답장한 글 (FR-TGT-9).
     pub reply_to_message: Option<Box<Message>>,
+    pub photo: Vec<PhotoSize>,
+    pub document: Option<Document>,
+    pub caption: String,
+    pub media_group_id: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename = "telegram.PhotoSize")]
+pub struct PhotoSize {
+    pub file_id: String,
+    pub width: i64,
+    pub height: i64,
+    pub file_size: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename = "telegram.Document")]
+pub struct Document {
+    pub file_id: String,
+    pub file_name: String,
+    pub mime_type: String,
+    pub file_size: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename = "telegram.File")]
+pub struct TgFile {
+    pub file_id: String,
+    pub file_size: i64,
+    pub file_path: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

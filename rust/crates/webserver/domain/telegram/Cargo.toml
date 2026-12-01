@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 otter-gocompat = { path = "../../../gocompat" }
+otter-shared-chatimage = { path = "../../../shared/chatimage" }
 otter-shared-otterlog = { path = "../../../shared/otterlog" }
 otter-shared-fanout = { path = "../../../shared/fanout" }
 otter-shared-platform = { path = "../../../shared/platform" }

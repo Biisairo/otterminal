@@ -759,6 +759,7 @@ async fn telegram_pushed_message_reaches_bridge() {
             call: vec!["user".into()],
             called: true,
             mine: false,
+            images: Vec::new(),
         }]
     );
 }
@@ -841,10 +842,10 @@ async fn telegram_host_chat_ops() {
     assert_eq!(host.chat_join("r1", true), Ok(()));
     assert_eq!(host.chat_join("r1", false), Ok(()));
     assert_eq!(
-        host.chat_send("r1", "안녕", &["fpB-a7".to_string()]),
+        host.chat_send("r1", "안녕", &["fpB-a7".to_string()], &[]),
         Ok(())
     );
-    assert_eq!(host.chat_send("r1", "둘", &[]), Ok(()));
+    assert_eq!(host.chat_send("r1", "둘", &[], &[]), Ok(()));
     let got: Vec<(String, String)> = d
         .got
         .lock()
@@ -901,7 +902,7 @@ async fn telegram_host_chat_ops_fail() {
     let (srv, rec, _d) = tg_chat_server(d);
     let host = TelegramHost(Arc::downgrade(&srv));
     assert_eq!(
-        host.chat_send("r1", "x", &[]),
+        host.chat_send("r1", "x", &[], &[]),
         Err("not_in_room".to_string())
     );
     assert_eq!(host.chat_join("r1", true), Err("not_in_room".to_string()));
@@ -912,7 +913,7 @@ async fn telegram_host_chat_ops_fail() {
     }));
     assert!(
         TelegramHost(Arc::downgrade(&srv))
-            .chat_send("r1", "x", &[])
+            .chat_send("r1", "x", &[], &[])
             .is_err()
     );
     assert_eq!(rec.chat.load(Ordering::SeqCst), 0);
@@ -936,7 +937,7 @@ async fn telegram_sent_message_shows_on_web_as_mine() {
     let host = TelegramHost(Arc::downgrade(&srv));
     host.chat_join("r1", true).unwrap();
     assert!(cmds.published().iter().all(|p| !p.contains("chat_message")));
-    host.chat_send("r1", "안녕 <b>", &["fpB-a7".to_string()])
+    host.chat_send("r1", "안녕 <b>", &["fpB-a7".to_string()], &[])
         .unwrap();
     let msgs: Vec<serde_json::Value> = cmds
         .published()

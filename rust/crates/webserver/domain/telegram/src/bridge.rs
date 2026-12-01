@@ -25,6 +25,7 @@ use crate::transcript::last_reply;
 
 #[cfg(test)]
 mod chatrig;
+mod image;
 mod inbox;
 mod menu;
 mod mirror;
@@ -32,7 +33,7 @@ mod post;
 
 pub use menu::ChatOnline;
 pub use mirror::{ChatPerson, ChatRoom, ChatView, display_name};
-pub use post::ChatPost;
+pub use post::{ChatImage, ChatPost};
 
 /// hook 보고 하나 (FR-TGB-80·81). 서버가 활동 보고에서 옮겨 넣는다.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -75,8 +76,17 @@ pub trait Host: Send + Sync {
         Err(CHAT_UNSUPPORTED.to_owned())
     }
     /// 사람 참가자로 방에 글을 보낸다 (FR-TGT-9).
-    fn chat_send(&self, _room: &str, _text: &str, _call: &[String]) -> Result<(), String> {
+    fn chat_send(
+        &self,
+        _room: &str,
+        _text: &str,
+        _call: &[String],
+        _images: &[Vec<u8>],
+    ) -> Result<(), String> {
         Err(CHAT_UNSUPPORTED.to_owned())
+    }
+    fn chat_image(&self, _node: &str, _id: &str) -> Option<(String, Vec<u8>)> {
+        None
     }
     /// 지금 접속한 참가자 (CHAT_TELEGRAM_UX_SRS FR-CTU-25). 읽지 못하면 None 이다.
     fn chat_online(&self) -> Option<Vec<ChatOnline>> {
@@ -135,6 +145,7 @@ pub(crate) enum Item {
     ChatSync,
     /// 토픽에 올릴 채팅 글 (FR-TGT-7).
     ChatPost(ChatPost),
+    Album(String),
 }
 
 /// 탭 하나의 직전 hook (FR-TGB-51·55). 알람이 울릴 때 종류와 내용을 정한다.
@@ -236,6 +247,7 @@ pub(crate) struct State {
     pub(crate) senders: inbox::Senders,
     /// 일반 대화의 메뉴 (CHAT_TELEGRAM_UX_SRS 묶음 T).
     pub(crate) menu: menu::Menu,
+    pub(crate) albums: HashMap<String, image::Album>,
 }
 
 /// Telegram 알림.
@@ -382,6 +394,7 @@ impl Bridge {
             Item::Attention { .. } => {}
             Item::ChatSync => self.sync_topics(&c).await,
             Item::ChatPost(p) => self.post_chat(&c, p).await,
+            Item::Album(g) => self.flush_album(&c, &g).await,
             Item::Gone(_) => {}
         }
     }

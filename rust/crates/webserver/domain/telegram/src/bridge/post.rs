@@ -7,6 +7,7 @@ use otter_shared_otterlog::infof;
 use serde_json::{Map, Value, json};
 use time::OffsetDateTime;
 
+use super::image::IMAGE_LOST_TEXT;
 use super::mirror::{ChatView, topic_missing};
 use super::{Bridge, Item};
 use crate::config::Config;
@@ -40,6 +41,13 @@ pub struct ChatPost {
     pub called: bool,
     /// 사람 참가자(나)가 보낸 글인가.
     pub mine: bool,
+    pub images: Vec<ChatImage>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChatImage {
+    pub node: String,
+    pub id: String,
 }
 
 impl Bridge {
@@ -70,10 +78,30 @@ impl Bridge {
             .clone()
             .unwrap_or_default();
         let head = post_head(&view, &p);
-        let sound = wakes(&view, &p);
+        let mut sound = wakes(&view, &p);
+        let mut text = p.text.clone();
+        if !p.images.is_empty() {
+            let (got, lost) = self.fetch_images(&p.images).await;
+            if lost > 0 {
+                text = if text.trim().is_empty() {
+                    IMAGE_LOST_TEXT.to_owned()
+                } else {
+                    format!("{text}\n\n{IMAGE_LOST_TEXT}")
+                };
+            }
+            if !got.is_empty() {
+                let (sent, carried) = self
+                    .post_images(c, &p, t.thread_id, &head, &text, sound, got)
+                    .await;
+                if carried {
+                    return;
+                }
+                sound = sound && !sent;
+            }
+        }
         let mut thread = t.thread_id;
         let mut reopened = false;
-        for (i, chunk) in split_chunks(&p.text, CHUNK_MAX).iter().enumerate() {
+        for (i, chunk) in split_chunks(&text, CHUNK_MAX).iter().enumerate() {
             let body = chat_md_html(chunk);
             let text = if i == 0 {
                 format!("{head}\n{body}")
@@ -176,7 +204,7 @@ pub(crate) fn hh_mm(t: OffsetDateTime) -> String {
     format!("{:02}:{:02}", t.hour(), t.minute())
 }
 
-fn units(s: &str) -> usize {
+pub(crate) fn units(s: &str) -> usize {
     s.chars().map(char::len_utf16).sum()
 }
 
