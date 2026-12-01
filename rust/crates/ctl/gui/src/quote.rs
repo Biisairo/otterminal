@@ -31,6 +31,22 @@ pub fn command_line(os: Os, prog: &str, args: &[String]) -> String {
         .join(" ")
 }
 
+pub fn preview_rows(head: &str, line: &str, max: f32, width: impl Fn(&str) -> f32) -> String {
+    let mut out = String::new();
+    let mut row = head.to_owned();
+    let mut first = true;
+    for tok in line.split_inclusive([' ', '/', '\\']) {
+        if !first && width(&format!("{row}{tok}")) > max {
+            out.push('\n');
+            row.clear();
+        }
+        row.push_str(tok);
+        out.push_str(tok);
+        first = false;
+    }
+    out
+}
+
 #[cfg(test)]
 #[path = "tests/quote.rs"]
 mod tests;

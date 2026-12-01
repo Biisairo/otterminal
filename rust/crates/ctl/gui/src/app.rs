@@ -23,7 +23,7 @@ use crate::i18n::{Locale, resolve_locale, t};
 use crate::launcher::{self, Art, Primary, ServerState, Status, TOOLS};
 use crate::layout;
 use crate::lines::{Line, LineBuffer, Stream};
-use crate::quote::command_line;
+use crate::quote::{command_line, preview_rows};
 use crate::runner::{Event, Job, Sink};
 use crate::settings::{UiSettings, read_settings};
 use crate::stop::{SERVER_STOP_GRACE, StopPlan, StopStep, stop_args};
@@ -1204,11 +1204,19 @@ impl GuiApp {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
                 let mono = FontId::monospace(style::FS_MONO);
-                let mut job = LayoutJob::default();
-                job.append("$ ", 0.0, TextFormat::simple(mono.clone(), p.muted));
-                job.append(line, 0.0, TextFormat::simple(mono, p.term_fg));
-                job.wrap.break_anywhere = false;
                 let width = (ui.available_width() - COPY_RESERVE).max(0.0);
+                let head = "$ ";
+                let rows = preview_rows(head, line, width, |s| {
+                    ui.ctx().fonts_mut(|f| {
+                        f.layout_no_wrap(s.to_owned(), mono.clone(), p.term_fg)
+                            .size()
+                            .x
+                    })
+                });
+                let mut job = LayoutJob::default();
+                job.append(head, 0.0, TextFormat::simple(mono.clone(), p.muted));
+                job.append(&rows, 0.0, TextFormat::simple(mono, p.term_fg));
+                job.wrap.break_anywhere = false;
                 ui.allocate_ui(egui::vec2(width, 0.0), |ui| {
                     ui.set_width(width);
                     ui.add(egui::Label::new(job).wrap());
