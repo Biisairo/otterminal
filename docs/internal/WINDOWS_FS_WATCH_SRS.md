@@ -1,6 +1,7 @@
 # SRS: Windows 폴더 감시 — 루트 하나의 재귀 감시 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
+> **남은 것**: Windows 러너에서의 확인 — V-WFW-5~9(실제 백엔드 단위·e2e·골든)가 CI 의 Windows 판에서 초록인지 본다
 >
 > 요구 번호 접두어는 **`FR-WFW`** (Windows Folder Watch)다. `EDITOR_LIVE_RELOAD_SRS`(archive)의
 > **D-8 을 다시 연다.** 사용자 결정(2026-11-30): 감시 기준점은 Editor 루트이고, git 트리 감시도
