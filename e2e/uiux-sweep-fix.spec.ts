@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, nextFrames, makeCopyFx, gitFixture, cleanGitFixture, openGit, clickGitView } from './fixtures';
+import { test, expect, waitForInit, nextFrames, stubTopic, makeCopyFx, gitFixture, cleanGitFixture, openGit, clickGitView } from './fixtures';
 import { tmpPath } from './osenv';
 
 const FIXTURES = tmpPath('otter-uxs-fx-' + process.pid);
@@ -352,5 +352,133 @@ test.describe('묶음 C — 모바일', () => {
       return v;
     });
     expect(to).toBe('ellipsis');
+  });
+});
+
+const CHAT_ME = 'AAAA-me';
+function chatState() {
+  return {
+    me: { id: CHAT_ME, label: 'mac/User' }, helper: false,
+    rooms: [{ id: 'r1', kind: 'group', name: 'release-coordination-room', purpose: '배포 일정과 CI 상태를 함께 확인하는 방입니다. 긴 목적 문구가 어떻게 보이는지 확인합니다.',
+      joined: true, members: 4, creator: 'AAAA-b', creatorName: 'mac/builder', notify: 'called',
+      people: [
+        { id: CHAT_ME, label: 'mac/User', kind: 'user', node: 'AAAA', online: true, notify: 'called' },
+        { id: 'AAAA-b', label: 'mac/builder-agent-with-long-name', kind: 'agent', node: 'AAAA', online: true, notify: 'all', tool: 't-b' },
+        { id: 'BBBB-x', label: 'linux-workstation/reviewer', kind: 'agent', node: 'BBBB', online: true },
+        { id: 'BBBB-u', label: 'linux/User', kind: 'user', node: 'BBBB', online: false },
+      ] }],
+    online: { nodes: [], participants: [] },
+  };
+}
+
+async function openChatRoom(page: Page, mobile: boolean, width: number) {
+  const st = chatState();
+  await stubTopic(page, 'chat', () => st);
+  await page.route('**/api/chat**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(route.request().method() === 'GET' ? st : {}) }));
+  await waitForInit(page, { mode: mobile ? 'mobile' : 'desktop', viewport: { width, height: mobile ? 844 : 720 } });
+  if (mobile) {
+    await page.waitForSelector('body.mobile');
+    await page.locator('#m-drawer-toggle').click();
+  }
+  await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
+  await page.locator('#sb-panel-chat .chat-room[data-room="r1"]').click();
+  await expect(page.locator('#area .chat-view.vis .chat-title')).toHaveText('#release-coordination-room');
+  const fence = String.fromCharCode(96).repeat(3);
+  await page.evaluate(({ me, fence }) => {
+    const app = (window as any).app;
+    const now = Date.now();
+    const L = [
+      { id: '1', from: 'AAAA-b', fromLabel: 'mac/builder-agent-with-long-name', fromKind: 'agent', text: '짧은 글', min: -10 },
+      { id: '2', from: 'AAAA-b', fromLabel: 'mac/builder-agent-with-long-name', fromKind: 'agent', text: '이어 쓴 글입니다. ' .repeat(12), min: -9 },
+      { id: '3', from: 'BBBB-x', fromLabel: 'linux-workstation/reviewer', fromKind: 'agent', text: '재현 명령\n' + fence + '\nE2E_PORT_BASE=62500 npx playwright test e2e/uiux-sweep.spec.ts --project chromium --retries 0 --reporter line --workers 1\n' + fence, min: -8 },
+      { id: '4', from: me, fromLabel: 'mac/User', fromKind: 'user', text: '좋아요', min: -1 },
+    ];
+    for (const m of L) app.chat._chatS().add('r1', { room: 'r1', ...m, at: now + m.min * 60000 }, true);
+    app.chat.views._chatViewsPaint('r1');
+  }, { me: CHAT_ME, fence });
+  await expect(page.locator('#area .chat-view.vis .chat-msg')).toHaveCount(4);
+}
+
+const VIEW = '#area .chat-view.vis';
+const geom = (page: Page) => page.evaluate((v) => {
+  const log = document.querySelector(v + ' .chat-log') as HTMLElement;
+  const cs = getComputedStyle(log);
+  const lr = log.getBoundingClientRect();
+  const inner = { left: lr.left + parseFloat(cs.paddingLeft), right: lr.right - parseFloat(cs.paddingRight) - (log.offsetWidth - log.clientWidth) };
+  const msgs = [...log.querySelectorAll('.chat-msg')].map((m) => {
+    const r = m.getBoundingClientRect();
+    const mc = getComputedStyle(m);
+    return { left: r.left, right: r.right, width: r.width, mine: m.classList.contains('mine'), bg: mc.backgroundColor, mt: parseFloat(mc.marginTop), head: m.classList.contains('head') };
+  });
+  const code = log.querySelector('.chat-code') as HTMLElement;
+  return { inner, logBg: getComputedStyle(log).backgroundColor, viewBg: getComputedStyle(log.closest('.chat-view')!).backgroundColor, msgs,
+    code: code ? { sw: code.scrollWidth, cw: code.clientWidth, right: code.getBoundingClientRect().right } : null };
+}, VIEW);
+
+test.describe('묶음 E — 채팅', () => {
+  test('V-UXS-32·33·34 (FR-UXS-32~34): 말풍선 — 내 글은 오른쪽, 남의 글은 왼쪽, 짧은 글은 좁고 긴 글은 칸까지, 코드는 풍선 안에서 구른다', async ({ page }) => {
+    await openChatRoom(page, false, 1280);
+    const g = await geom(page);
+    const [short, long, code, mine] = g.msgs;
+    expect(mine.mine).toBe(true);
+    expect(Math.abs(mine.right - g.inner.right), '내 글은 오른쪽 끝').toBeLessThanOrEqual(2);
+    expect(short.left - g.inner.left, '남의 글은 동그라미 자리만큼 들여 왼쪽').toBeGreaterThan(16);
+    expect(short.width, '짧은 글은 내용 폭').toBeLessThan((g.inner.right - g.inner.left) / 2);
+    expect(long.right, '긴 글은 칸 끝까지 간다').toBeGreaterThan(g.inner.right - 4);
+    expect(long.right).toBeLessThanOrEqual(g.inner.right + 1);
+    expect(code.right, '코드 글도 칸을 넘지 않는다').toBeLessThanOrEqual(g.inner.right + 1);
+    expect(g.code && g.code.sw > g.code.cw, '긴 코드는 블록 안에서 구른다').toBe(true);
+    for (const m of g.msgs) expect(m.bg, '풍선은 바탕이 있다').not.toBe(g.viewBg);
+    expect(short.head && short.mt >= 12, '묶음 머리 위 간격').toBe(true);
+    expect(long.head, '이어 쓴 글은 같은 묶음').toBe(false);
+  });
+
+  test('V-UXS-30·31 (FR-UXS-30·31): 모바일 채팅은 대화가 칸 폭을 쓰고, 참가자는 시트로 열고 닫는다', async ({ page }) => {
+    await openChatRoom(page, true, 390);
+    await expect(page.locator(VIEW + ' .chat-people')).toBeHidden();
+    const w = await page.evaluate((v) => [document.querySelector(v + ' .chat-log')!.getBoundingClientRect().width, document.querySelector(v)!.getBoundingClientRect().width], VIEW);
+    expect(w[0]).toBeGreaterThan(w[1] - 4);
+    await page.locator(VIEW + ' .chat-people-btn').click();
+    const sheet = page.locator(VIEW + ' .chat-people');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('.chat-person')).toHaveCount(4);
+    await sheet.locator('.chat-people-close').click();
+    await expect(sheet).toBeHidden();
+    await page.locator(VIEW + ' .chat-people-btn').click();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  });
+
+  test('V-UXS-30 (FR-UXS-30): 데스크톱은 참가자 칸이 그대로이고 시트 단추가 없다', async ({ page }) => {
+    await openChatRoom(page, false, 1280);
+    await expect(page.locator(VIEW + ' .chat-people')).toBeVisible();
+    await expect(page.locator(VIEW + ' .chat-people-btn')).toBeHidden();
+  });
+
+  for (const w of [390, 360]) {
+    test('V-UXS-35 (FR-UXS-35): 글 머리가 칸을 넘치지 않는다 @' + w, async ({ page }) => {
+      await openChatRoom(page, true, w);
+      const over = await page.evaluate((v) => [...document.querySelectorAll(v + ' .chat-msg-who')].map((e) => e.scrollWidth - (e as HTMLElement).clientWidth), VIEW);
+      for (const o of over) expect(o).toBeLessThanOrEqual(1);
+      const g = await geom(page);
+      for (const m of g.msgs) expect(m.right).toBeLessThanOrEqual(g.inner.right + 1);
+    });
+  }
+
+  test('V-UXS-36 (FR-UXS-36): 목적 문구는 툴팁으로 전체가 보인다', async ({ page }) => {
+    await openChatRoom(page, true, 390);
+    await expect(page.locator(VIEW + ' .chat-purpose')).toHaveAttribute('title', chatState().rooms[0].purpose);
+  });
+
+  test('V-UXS-37 (FR-UXS-37): 언급 목록의 Esc 는 목록만 닫고 입력칸 글을 바꾸지 않는다', async ({ page }) => {
+    await openChatRoom(page, false, 1280);
+    const input = page.locator(VIEW + ' .chat-input');
+    await input.click();
+    await page.keyboard.type('hi @');
+    await expect(page.locator(VIEW + ' .chat-mention')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator(VIEW + ' .chat-mention')).toBeHidden();
+    await expect(input).toHaveValue('hi @');
   });
 });

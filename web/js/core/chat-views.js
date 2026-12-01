@@ -106,7 +106,10 @@ class ChatViews extends Controller {
     v.metaText=domEl('span','chat-meta-text');
     v.notify=UIKit.button({label:chatNotifyLabel(''),icon:'bell',kind:'ghost',size:'sm',cls:'chat-notify',title:TIP_CHAT_NOTIFY,
       onClick:e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();this._chatNotifyMenu(v,{x:r.left,y:r.bottom})}});
-    meta.append(v.metaText,v.notify);
+    // UIUX_SWEEP_SRS FR-UXS-31 (D-UXS-4): 모바일은 참가자 칸 대신 이 단추로 시트를 연다(데스크톱에서는 감춘다).
+    v.peopleBtn=UIKit.button({label:t('chat.people'),kind:'ghost',size:'sm',cls:'chat-people-btn',title:TIP_CHAT_PEOPLE,
+      onClick:e=>{e.stopPropagation();this._chatPeopleSheet(v,true)}});
+    meta.append(v.metaText,v.peopleBtn,v.notify);
     // EDGE_MESH_SRS FR-EGM-56: 개인채팅 상대 노드가 간선이 아닌 온라인 망 이웃이면 간선 초대를 보낸다.
     v.invite=UIKit.button({label:t('edge.invite_send'),kind:'ghost',size:'sm',cls:'chat-edge-invite',
       title:TIP_EDGE_INVITE_SEND,onClick:e=>{e.stopPropagation();if(v.invitePeer) this.app.edges._egInviteSend(v.invitePeer)}});
@@ -258,6 +261,7 @@ class ChatViews extends Controller {
       v.title.textContent=chatRoomTitle(r,meId);
       v.kind.textContent=t(r.kind==='direct'?'chat.direct':'chat.group');
       v.purpose.textContent=r.purpose||'';
+      v.purpose.title=r.purpose||'';   // FR-UXS-36: 말줄임된 목적의 전체
       v.purpose.hidden=!r.purpose;
       v.metaText.textContent=chatRoomMeta(r,meId);
       v.notify.querySelector('.ui-btn-label').textContent=t('chat.notify_is',{level:chatNotifyLabel(r.notify)});
@@ -284,12 +288,21 @@ class ChatViews extends Controller {
     const sig=JSON.stringify([people.map(p=>[p.id,p.label,p.kind,p.online]),subs,[...sel]]);
     if(sig===v.peopleSig) return;
     v.peopleSig=sig;
-    const els=[domEl('div','chat-sub-h',t('chat.people'))];
+    const head=domEl('div','chat-sub-h',t('chat.people'));
+    head.append(UIKit.button({icon:'x',title:TIP_CHAT_PEOPLE_CLOSE,kind:'ghost',size:'sm',cls:'chat-people-close',onClick:()=>this._chatPeopleSheet(v,false)}));
+    const els=[head];
     for(const g of groups){
       if(groups.length>1) els.push(domEl('div','chat-people-node',g.name));
       for(const p of g.people) els.push(this._chatPersonRow(v,p,meId,subs[people.indexOf(p)],sel));
     }
     v.people.replaceChildren(...els);
+  }
+
+  /** FR-UXS-31: 모바일 참가자 시트를 열고 닫는다. Esc 로도 닫힌다. */
+  _chatPeopleSheet(v,open){
+    v.root.classList.toggle('people-open',open);
+    if(!v.peopleEsc) v.peopleEsc={active:()=>v.root.classList.contains('people-open'),close:()=>this._chatPeopleSheet(v,false)};
+    if(open) EscapeStack.push(v.peopleEsc); else EscapeStack.remove(v.peopleEsc);
   }
 
   _chatPersonRow(v,p,meId,sub,sel){

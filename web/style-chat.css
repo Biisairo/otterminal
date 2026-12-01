@@ -1,7 +1,7 @@
 /* 채팅 탭의 화면 (PEER_CHAT_SRS §3.11, ISSUE_TREE_CHAT_SRS §3.2). `[chat]` 지연 묶음의 CSS 다 — 채팅 목록 행은 style-activity.css 에 남는다. */
 /* PEER_CHAT_SRS FR-PCH-84: 채팅 탭 — 위 머리, 가운데 대화와 오른쪽 참가자, 아래 입력칸. */
-/* ISSUE_TREE_CHAT_SRS FR-CUX-4: 본문 폭의 상한과 동그라미 크기. */
-.chat-view{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;background:var(--bg);--chat-msg-max:760px;
+/* 동그라미 크기. UIUX_SWEEP_SRS FR-UXS-32 (D-UXS-5): 본문 폭의 상한(ISSUE_TREE_CHAT_SRS FR-CUX-4, 760px)은 걷었다 — 말풍선은 칸을 꽉 채울 수 있다. */
+.chat-view{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;background:var(--bg);
   /* CHAT_TELEGRAM_UX_SRS FR-CTU-52: 채팅 화면은 채팅 글자 크기의 배율을 쓴다. 토큰은 선언한 요소에서 계산되므로 여기서 다시 정한다. */
   --fs-xs:calc(9px * var(--chat-fs-scale,1));--fs-sm:calc(11px * var(--chat-fs-scale,1));--fs-md:calc(12px * var(--chat-fs-scale,1));
   --fs-lg:calc(14px * var(--chat-fs-scale,1));--fs-xl:calc(18px * var(--chat-fs-scale,1));
@@ -15,8 +15,9 @@
 .chat-kind{flex:none}
 .chat-purpose{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-md);color:var(--text-muted)}
 .chat-more{flex:none;align-self:center;margin-left:auto}
-.chat-main{flex:1;min-height:0;display:flex}
-.chat-log{flex:1;min-width:0;overflow-y:auto;padding:var(--sp-4) var(--sp-5)}
+.chat-main{flex:1;min-height:0;display:flex;position:relative}
+/* FR-UXS-32: 글은 왼쪽(남)·오른쪽(나)에 붙는 말풍선이다 — 세로 흐름의 항목이 내용 폭만큼만 선다. */
+.chat-log{flex:1;min-width:0;overflow-y:auto;padding:var(--sp-4) var(--sp-5);display:flex;flex-direction:column;align-items:flex-start}
 .chat-people{flex:0 0 220px;overflow-y:auto;border-left:1px solid var(--border)}
 /* FR-CUX-12: 노드 머리와 행(동그라미 · 이름 · 종류 · 상태 · 알림 단계). */
 .chat-people-node{padding:var(--sp-3) var(--sp-5) var(--sp-1);font-size:var(--fs-sm);font-weight:600;color:var(--text-muted)}
@@ -26,13 +27,18 @@
 .chat-people .chat-avatar{width:var(--chat-avatar-sm);height:var(--chat-avatar-sm);font-size:var(--fs-sm)}
 .chat-people .chat-person:hover{background:var(--accent-hover)}
 /* ISSUE_TREE_CHAT_SRS FR-CUX-1~8: 보낸 이 묶음 · 이어진 글 · 내 글 바탕 · 날짜 구분선 · 부른 글 띠 · 마크다운. */
-.chat-msg{position:relative;max-width:var(--chat-msg-max);padding:var(--sp-1) var(--sp-4) var(--sp-1) calc(var(--chat-avatar) + var(--sp-4) * 2);
-  border-radius:var(--radius-md)}
-.chat-msg.head{margin-top:var(--sp-5);padding-top:var(--sp-2)}
-.chat-msg.mine{background:var(--accent-subtle)}
-.chat-msg.called .chat-msg-text{padding:var(--sp-2) var(--sp-4);border-radius:var(--radius-sm);box-shadow:inset 3px 0 0 var(--attn);background:var(--attn-subtle)}
+/* FR-UXS-32~35: 말풍선. 동그라미는 풍선 바깥 왼쪽, 내 글은 오른쪽이고 이름·종류를 줄인다(시각만 — DOM 은 그대로).
+   최대 폭은 칸 폭이고(min-width:0 이라 넓은 코드 블록은 풍선 안에서 구른다), 묶음 사이는 간격, 풍선 사이는 바탕이 가른다. */
+.chat-msg{position:relative;min-width:0;max-width:calc(100% - var(--chat-avatar) - var(--sp-4));margin:var(--sp-1) 0 0 calc(var(--chat-avatar) + var(--sp-4));
+  padding:var(--sp-2) var(--sp-5);border:1px solid var(--border-weak);border-radius:var(--radius-lg);background:var(--bg-alt)}
+.chat-msg.head{margin-top:var(--sp-6)}
+.chat-msg.mine{align-self:flex-end;max-width:calc(100% - var(--sp-8));margin-left:var(--sp-8);background:var(--accent-subtle);border-color:var(--accent-border)}
+.chat-msg.mine :is(.chat-avatar,.chat-msg-name,.chat-msg-kind){display:none}
+.chat-msg.mine .chat-msg-who{justify-content:flex-end}
+.chat-msg.called{box-shadow:inset 3px 0 0 var(--attn);background:var(--attn-subtle)}
 .chat-msg-who{display:flex;align-items:baseline;gap:var(--sp-3);min-width:0}
-.chat-msg .chat-avatar{position:absolute;left:var(--sp-4);top:var(--sp-2)}
+.chat-msg:not(.mine) .chat-msg-who{padding-right:var(--sp-8)}
+.chat-msg .chat-avatar{position:absolute;left:calc(-1 * (var(--chat-avatar) + var(--sp-4)));top:0}
 .chat-avatar{flex:none;width:var(--chat-avatar);height:var(--chat-avatar);border-radius:50%;
   display:flex;align-items:center;justify-content:center;font-size:var(--fs-md);font-weight:600;
   color:var(--bg);background:var(--chat-c,var(--text-muted))}
@@ -44,7 +50,7 @@
 .chat-msg.called .chat-msg-call{color:var(--attn-text)}
 .chat-msg-text{overflow-wrap:anywhere;font-size:var(--fs-lg);line-height:1.6;color:var(--text)}
 .chat-msg-text:not(.chat-md){white-space:pre-wrap}
-.chat-day{display:flex;align-items:center;gap:var(--sp-4);max-width:var(--chat-msg-max);margin-top:var(--sp-6);font-size:var(--fs-sm);color:var(--text-hint)}
+.chat-day{display:flex;align-items:center;gap:var(--sp-4);align-self:stretch;margin-top:var(--sp-6);font-size:var(--fs-sm);color:var(--text-hint)}
 .chat-day::before,.chat-day::after{content:'';flex:1;border-top:1px solid var(--border-weak)}
 .chat-md p{margin:0}
 .chat-md p+p,.chat-md p+ul,.chat-md p+ol{margin-top:var(--sp-3)}
@@ -54,6 +60,8 @@
   background:color-mix(in srgb,var(--text) 10%,var(--bg))}
 .chat-code{margin:var(--sp-3) 0;padding:var(--sp-5) var(--sp-6);border:1px solid var(--border);border-radius:var(--radius-md);
   overflow-x:auto;overflow-wrap:normal;background:color-mix(in srgb,var(--text) 6%,var(--bg))}
+/* FR-UXS-33: 표도 풍선보다 넓으면 그 블록이 구른다. */
+.chat-md table{display:block;max-width:100%;overflow-x:auto}
 .chat-code[data-lang]::before{content:attr(data-lang);display:block;margin-bottom:var(--sp-2);font-family:var(--mono);font-size:var(--fs-sm);color:var(--text-hint)}
 .chat-code code{padding:0;background:none;white-space:pre;line-height:1.5}
 /* 강조 토큰 — 색은 문서 렌더(style-docrender.css)와 같은 터미널 팔레트에서 온다. */
@@ -77,3 +85,11 @@
   background:var(--bg-alt);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);font:inherit;font-size:var(--fs-md)}
 .chat-input:focus{outline:none;border-color:var(--accent-border)}.chat-input:focus-visible{outline:1px solid var(--focus-ring)}
 .chat-input:disabled{opacity:.5}
+/* UIUX_SWEEP_SRS FR-UXS-30·31 (D-UXS-4): 모바일은 참가자 칸을 대화 옆에 두지 않는다. 머리의 '참가자' 가 시트로 연다. */
+.chat-people-btn,.chat-people-close{display:none}
+body.mobile .chat-people-btn{display:inline-flex}
+body.mobile .chat-people{display:none}
+body.mobile .chat-view.people-open .chat-people{display:block;position:absolute;inset:0;z-index:var(--z-sticky);border-left:0;background:var(--bg)}
+body.mobile .chat-view.people-open .chat-people-close{display:inline-flex;margin-left:auto}
+body.mobile .chat-people .chat-sub-h{display:flex;align-items:center}
+/* FR-UXS-36: 목적 문구는 툴팁으로 전체가 보인다(chat-views.js). */

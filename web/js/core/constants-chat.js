@@ -13,3 +13,5 @@ const CHAT_NOTIFY_OFF='off';
 
 const TIP_CHAT_REPLY='Reply — mention the sender';
 const TIP_CHAT_NOTIFY='My notification level in this room';
+const TIP_CHAT_PEOPLE='Show the participants of this room';
+const TIP_CHAT_PEOPLE_CLOSE='Close the participant list';
