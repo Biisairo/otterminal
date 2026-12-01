@@ -52,6 +52,8 @@ const CM_BRACKET_OPEN = '([{';
 const CM_BRACKET_CLOSE = ')]}';
 
 /** 경로 → 언어 이름. 모르면 null(일반 텍스트). */
+const CM_TOUCH_PRIMARY_QUERY = '(pointer: coarse)';
+
 function edCmLangName(path) {
   const base = pathBase(path).toLowerCase();
   if (CM_LANG_FILE[base]) return CM_LANG_FILE[base];
@@ -112,14 +114,14 @@ function edCmExtensions(o) {
     CM.EditorView.clickAddsSelectionRange.of((e) => e.altKey && !e.shiftKey),
     CM.rectangularSelection({ eventFilter: (e) => e.altKey && e.shiftKey }),
     CM.highlightActiveLine(),
-    CM.highlightSelectionMatches(),
+    edCmTouchPrimary() ? [] : CM.highlightSelectionMatches(),
     EdBuffer.HISTORY.of(CM.history()),
     CM.EditorState.tabSize.of(4),
     CM.indentUnit.of('    '),
     CM.indentationMarkers({
       colors: { light: 'var(--border-weak)', dark: 'var(--border-weak)', activeLight: 'var(--border)', activeDark: 'var(--border)' },
     }),
-    edCmSelectionWhitespace(),
+    edCmTouchPrimary() ? [] : edCmSelectionWhitespace(),
     edFindMarks().field,
     // EDITOR_LINK_LSP_SRS FR-ELS-32: 같은 낱말·선택은 찾기 일치 아래에, 진단·커서는 그 위에 그린다.
     o.diff ? [] : marks.low,
@@ -268,6 +270,10 @@ function edCmHighlight() {
  * `renderWhitespace:'selection'` (FR-CMR-10) — **선택한 범위 안의** 공백·탭만 보인다.
  * CodeMirror 의 `highlightWhitespace` 는 문서 전체에 건다.
  */
+function edCmTouchPrimary() {
+  return typeof matchMedia === 'function' && matchMedia(CM_TOUCH_PRIMARY_QUERY).matches;
+}
+
 function edCmSelectionWhitespace() {
   const space = CM.Decoration.mark({ class: 'cm-sel-ws cm-highlightSpace' });
   const tab = CM.Decoration.mark({ class: 'cm-sel-ws cm-highlightTab' });

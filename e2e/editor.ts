@@ -203,6 +203,10 @@ export function installEdAdapter(sel: typeof ED_SEL) {
     // 커서·포커스
     cursor: (h: any) => w.edCmLineCol(V(h).state.doc, V(h).state.selection.main.head),
     selectionCount: (h: any) => V(h).state.selection.ranges.length,
+    selectedText: (h: any) => {
+      const r = V(h).state.selection.main;
+      return V(h).state.sliceDoc(r.from, r.to);
+    },
     setCursor: (h: any, line: number, col: number) => V(h).dispatch({ selection: { anchor: pos(h, line, col) } }),
     setSelection: (h: any, l1: number, c1: number, l2: number, c2: number) =>
       V(h).dispatch({ selection: { anchor: pos(h, l1, c1), head: pos(h, l2, c2) } }),
