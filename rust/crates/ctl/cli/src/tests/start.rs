@@ -10,7 +10,7 @@ use otter_shared_otterenv as otterenv;
 use super::fake_http::FakeServer;
 use super::{Vars, temp_home, with_env, write_server_json};
 use crate::proc::{Procs, free_port, tail};
-use crate::session_keep::{DaemonOps, prepare_daemon};
+use crate::session_keep::{DaemonOps, prepare_daemon, start_executable_in};
 use crate::start::{
     ISOLATED_HOME_PREFIX, isolated_tool_home, prepare_server_cmd, resolve_start_target,
     run_start_in, start_flag_host,
@@ -616,4 +616,17 @@ fn mkdir_all_error_matches_go() {
     std::fs::write(&blocker, "x").unwrap();
     let e = crate::start::mkdir_all(&format!("{blocker}/a/b"), 0o700).unwrap_err();
     assert_eq!(e.to_string(), format!("mkdir {blocker}: not a directory"));
+}
+
+#[test]
+fn start_executable_is_fixed_copy() {
+    let root = tempfile::tempdir().unwrap();
+    let src = root.path().join("app-bin");
+    std::fs::write(&src, "payload").unwrap();
+    let home = root.path().join("home");
+    let got = start_executable_in(home.to_str().unwrap(), &src).unwrap();
+    let want = otter_shared_runtime::daemon_exe(&home.join(otterenv::BIN_DIR));
+    assert_eq!(Path::new(&got), want);
+    assert_eq!(std::fs::read(&want).unwrap(), b"payload");
+    assert!(start_executable_in(home.to_str().unwrap(), &root.path().join("nope")).is_err());
 }

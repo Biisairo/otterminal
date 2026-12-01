@@ -358,3 +358,24 @@ fn copy_executable_over_empty_dir_leaves_no_aside() {
     assert_eq!(std::fs::read(&dst).unwrap(), b"bin");
     assert!(!d.path().join("otterctl.old").exists());
 }
+
+#[test]
+fn write_executable_keeps_same_and_replaces_changed() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("otterminal");
+    write_executable_if_changed(&p, b"one").unwrap();
+    assert_eq!(fs::read(&p).unwrap(), b"one");
+    #[cfg(unix)]
+    assert_eq!(file_perm(&fs::metadata(&p).unwrap()), 0o755);
+    let first = file_id(&p);
+    #[cfg(unix)]
+    chmod(&p, 0o700).unwrap();
+    write_executable_if_changed(&p, b"one").unwrap();
+    assert_eq!(file_id(&p), first);
+    #[cfg(unix)]
+    assert_eq!(file_perm(&fs::metadata(&p).unwrap()), 0o755);
+    write_executable_if_changed(&p, b"two").unwrap();
+    assert_eq!(fs::read(&p).unwrap(), b"two");
+    assert_ne!(file_id(&p), first);
+    assert_only(d.path(), &["otterminal"]);
+}

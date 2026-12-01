@@ -65,3 +65,24 @@ fn daemon_env_carries_home_and_tool_home() {
         ]
     );
 }
+
+#[test]
+fn daemon_command_runs_fixed_copy() {
+    let root = tempfile::tempdir().unwrap();
+    let src = root.path().join("app-bin");
+    std::fs::write(&src, "payload").unwrap();
+    let home = root.path().join("home");
+    let cmd = daemon_command(home.to_str().unwrap(), "", &src).unwrap();
+    let want = otter_shared_runtime::daemon_exe(&home.join(otterenv::BIN_DIR));
+    assert_eq!(Path::new(cmd.get_program()), want);
+    assert_eq!(cmd.get_args().collect::<Vec<_>>(), [DAEMON_SUBCOMMAND]);
+    assert_eq!(std::fs::read(&want).unwrap(), b"payload");
+}
+
+#[test]
+fn daemon_command_fails_when_not_placed() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let r = daemon_command(home.to_str().unwrap(), "", &root.path().join("nope"));
+    assert!(r.is_err());
+}

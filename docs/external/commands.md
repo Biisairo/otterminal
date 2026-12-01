@@ -4,6 +4,8 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 
 헬퍼는 otterminal 바이너리를 가리키는 symlink 입니다 (multi-call CLI) — 서버와 헬퍼의 버전이 어긋날 수 없습니다.
 
+같은 자리의 `otterminal` 은 otterminal CLI 자체입니다. 터미널 안에서는 `otterminal start`·`otterminal health` 처럼 바로 부릅니다. 이 파일만은 symlink 가 아니라 바이너리의 복사본이고, 데몬도 이 파일로 돕니다. `start` 할 때마다 지금 바이너리로 새로 씁니다.
+
 공통 환경 변수 (서버가 자동 주입):
 
 - `OTTERMINAL_PORT` — 서버 포트 (기본 58146 또는 `PORT` 값)

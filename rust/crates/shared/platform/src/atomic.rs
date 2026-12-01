@@ -11,6 +11,7 @@ use crate::goerr::{link_err, path_err};
 const RENAME_TRIES: u32 = 10;
 const RENAME_BACKOFF: Duration = Duration::from_millis(20);
 const COPY_BUF: usize = 32 * 1024;
+const EXEC_PERM: u32 = 0o755;
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -167,22 +168,34 @@ pub fn copy_executable(src: &Path, dst: &Path) -> io::Result<()> {
     drop(out);
 
     if let Err(err) = replace_file(&tmp, dst) {
-        // Windows 는 실행 중인 파일을 덮지 못하지만 이름은 바꿀 수 있다 — 옆으로 밀어내고 다시 건다.
-        let mut aside = dst.as_os_str().to_owned();
-        aside.push(".old");
-        let aside = PathBuf::from(aside);
-        go_remove(&aside);
-        if fs::rename(dst, &aside).is_err() {
+        let r = replace_aside(dst, err, || replace_file(&tmp, dst));
+        if r.is_err() {
             let _ = fs::remove_file(&tmp);
-            return Err(err);
         }
-        if let Err(rerr) = replace_file(&tmp, dst) {
-            let _ = fs::rename(&aside, dst);
-            let _ = fs::remove_file(&tmp);
-            return Err(rerr);
-        }
-        go_remove(&aside);
+        return r;
     }
+    Ok(())
+}
+
+pub fn write_executable_if_changed(path: &Path, data: &[u8]) -> io::Result<()> {
+    write_file_if_changed(path, data, EXEC_PERM)
+        .or_else(|err| replace_aside(path, err, || write_file_atomic(path, data, EXEC_PERM)))
+}
+
+fn replace_aside(dst: &Path, err: io::Error, put: impl Fn() -> io::Result<()>) -> io::Result<()> {
+    // Windows 는 실행 중인 파일을 덮지 못하지만 이름은 바꿀 수 있다 — 옆으로 밀어내고 다시 건다.
+    let mut aside = dst.as_os_str().to_owned();
+    aside.push(".old");
+    let aside = PathBuf::from(aside);
+    go_remove(&aside);
+    if fs::rename(dst, &aside).is_err() {
+        return Err(err);
+    }
+    if let Err(rerr) = put() {
+        let _ = fs::rename(&aside, dst);
+        return Err(rerr);
+    }
+    go_remove(&aside);
     Ok(())
 }
 

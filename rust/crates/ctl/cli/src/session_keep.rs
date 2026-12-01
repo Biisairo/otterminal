@@ -119,7 +119,7 @@ impl DaemonOps for RealDaemonOps<'_> {
 
     fn reload(&mut self) -> Outcome {
         self.pid_before = daemon_pid(self.home, self.procs.proc).0;
-        match start_executable() {
+        match start_executable(self.home) {
             Ok(exe) => handover::reload(Path::new(self.home), &exe, RELOAD_REQUEST_WITHIN),
             Err(e) => Outcome {
                 kind: Kind::Refused,
@@ -152,11 +152,17 @@ impl DaemonOps for RealDaemonOps<'_> {
     }
 }
 
-/// 데몬이 exec 할 바이너리 — 이 `start` 를 실행한 파일이다 (FR-DSK-10).
-fn start_executable() -> Result<String, String> {
-    let exe = std::env::current_exe().map_err(|e| otter_gocompat::oserr::go_error_string(&e))?;
-    otter_gocompat::filepath::eval_symlinks(&exe.to_string_lossy())
+pub(crate) fn start_executable_in(home: &str, self_exe: &Path) -> Result<String, String> {
+    let bin = otter_gocompat::filepath::join(&[home, otter_shared_otterenv::BIN_DIR]);
+    otter_shared_runtime::install_daemon_exe(Path::new(&bin), self_exe)
+        .map(|p| p.to_string_lossy().into_owned())
         .map_err(|e| otter_gocompat::oserr::go_error_string(&e))
+}
+
+fn start_executable(home: &str) -> Result<String, String> {
+    let exe = otter_shared_runtime::current_exe()
+        .map_err(|e| otter_gocompat::oserr::go_error_string(&e))?;
+    start_executable_in(home, &exe)
 }
 
 /// 새 데몬이 같은 pid 로 떴는지 본다 (FR-DSK-17).

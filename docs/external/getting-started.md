@@ -171,6 +171,14 @@ cd otterminal
 끊기지 않고, 화면 내용과 활동 카드·알람·사용량 기록도 그대로 이어집니다. 그래서 판을
 올리면 `otterminal start` 한 번으로 서버와 데몬이 모두 새 판이 됩니다.
 
+- 데몬은 늘 `$OTTERMINAL_HOME/bin/otterminal` 에서 돕니다. `start` 는 그때마다 자기
+  바이너리를 그 자리에 복사한 뒤 교체를 요청합니다. 그래서 앱(`Otterminal.app`)·저장소의
+  `./otterminal`·AppImage 중 어느 것으로 `start` 해도, 런처의 `다시 시작` 을 눌러도
+  세션을 유지하며 교체됩니다.
+- 2.0.0 의 첫 배포본처럼 데몬이 다른 자리에서 돌고 있으면 `start` 는
+  `reload_exe`(데몬 자신의 실행 파일이 아님)로 거절당하고 종료 코드 1로 끝납니다. 이때는
+  한 번만 `otterminal start --refresh-daemon` 으로 데몬을 새로 띄웁니다(터미널 세션을
+  잃습니다). 그 뒤로는 `start` 가 교체합니다.
 - 돌고 있는 데몬이 교체를 모르는 옛 판이면, `start` 는 서버만 다시 띄우고 그 사실을
   알립니다. 이때는 한 번만 `otterminal start --refresh-daemon` 으로 데몬을 새로 띄웁니다
   (터미널 세션을 잃습니다). 그 뒤로는 `start` 가 교체합니다.
@@ -428,6 +436,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 
 서버 기동 시 런타임 모듈(`rust/crates/shared/runtime`)이 `$OTTERMINAL_HOME/bin/` 을 채웁니다. helper CLI 는 otterminal 바이너리를 가리키는 symlink, 셸 훅은 바이너리에 번들한 실제 파일입니다.
 
+- `bin/otterminal` — otterminal CLI 자체입니다. symlink 가 아니라 바이너리의 복사본이고, 데몬(otterminald)도 이 파일로 돕니다. `start` 와 서버 기동이 내용이 바뀌었을 때만 새로 씁니다
 - `bin/otterctl` — 워크스페이스 원격 제어 CLI (분할/탭/포커스/목록/알림)
 - `bin/edit` — 내장 편집기 탭으로 파일 열기
 - `bin/download` — 파일을 브라우저로 다운로드
@@ -447,7 +456,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 서버의 포트는 주입하지 않습니다. `otterctl`·`edit` 는 요청마다 `$OTTERMINAL_HOME/run/server.addr` 를 읽어 서버를
 찾으므로, 서버가 포트를 바꿔도 이미 열린 셸이 따라갑니다.
 
-외부 터미널에서도 `otterctl`/`edit` 를 쓰고 싶다면 `PATH` 에 `$OTTERMINAL_HOME/bin` 을 더하면 됩니다. 홈이 기본값이
+외부 터미널에서도 `otterminal`·`otterctl`·`edit` 를 쓰고 싶다면 셸 설정(`~/.zshrc` 등)에서 `PATH` 에 `$OTTERMINAL_HOME/bin` 을 더하면 됩니다(기본은 `~/.otterminal/bin`). 홈이 기본값이
 아니면 `OTTERMINAL_HOME` 도 export 합니다.
 
 ## 접속

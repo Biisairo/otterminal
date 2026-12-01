@@ -145,9 +145,9 @@ pub(crate) fn daemon_env(home: &str, tool_home: &str) -> Vec<(String, String)> {
     env
 }
 
-/// otterminald 를 완전히 떨어진 자식으로 띄운다. 데몬은 이 프로세스보다 오래 산다.
-pub(crate) fn start_daemon(home: &str, tool_home: &str) -> io::Result<()> {
-    let exe = std::env::current_exe()?;
+pub(crate) fn daemon_command(home: &str, tool_home: &str, self_exe: &Path) -> io::Result<Command> {
+    let bin = otter_gocompat::filepath::join(&[home, otterenv::BIN_DIR]);
+    let exe = otter_shared_runtime::install_daemon_exe(Path::new(&bin), self_exe)?;
     let mut cmd = Command::new(exe);
     cmd.arg(DAEMON_SUBCOMMAND)
         .envs(daemon_env(home, tool_home))
@@ -155,6 +155,12 @@ pub(crate) fn start_daemon(home: &str, tool_home: &str) -> io::Result<()> {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     otter_shared_platform::current().process.detach(&mut cmd);
+    Ok(cmd)
+}
+
+/// otterminald 를 완전히 떨어진 자식으로 띄운다. 데몬은 이 프로세스보다 오래 산다.
+pub(crate) fn start_daemon(home: &str, tool_home: &str) -> io::Result<()> {
+    let mut cmd = daemon_command(home, tool_home, &otter_shared_runtime::current_exe()?)?;
     // 터미널을 깨끗이 두려고 출력을 로그 파일로 돌린다. 열지 못하면 Go exec 처럼 null 장치다.
     let log_path = otter_gocompat::filepath::join(&[home, otterenv::DAEMON_LOG_FILE]);
     let mut opts = OpenOptions::new();

@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use otter_gocompat::filepath;
 use otter_gocompat::oserr::{go_error_string, path_error};
 use otter_shared_agentadapter::{self as agentadapter, InstallSpec};
-use otter_shared_platform::{copy_executable, write_file_if_changed};
+use otter_shared_platform::{copy_executable, write_executable_if_changed, write_file_if_changed};
 
 const SHELL_HOOK_ROOT: &str = "shellhooks";
 const AGENT_PLUGIN_ROOT: &str = "agentplugin";
@@ -91,10 +91,33 @@ pub fn ensure_installed(bin_dir: &Path) -> io::Result<()> {
 
 /// helper symlink·셸 훅·에이전트 자산을 bin_dir 에 설치한다. 자기 경로는 이 실행 파일이다.
 pub fn install(bin_dir: &Path) -> io::Result<()> {
+    install_with(bin_dir, &current_exe()?)
+}
+
+pub fn current_exe() -> io::Result<PathBuf> {
     let exe = std::env::current_exe().map_err(|e| wrap(e, "os.Executable"))?;
     let exe = exe.to_string_lossy().into_owned();
-    let exe = filepath::eval_symlinks(&exe).unwrap_or(exe);
-    install_with(bin_dir, Path::new(&exe))
+    Ok(PathBuf::from(filepath::eval_symlinks(&exe).unwrap_or(exe)))
+}
+
+pub fn daemon_exe(bin_dir: &Path) -> PathBuf {
+    go_join(
+        bin_dir,
+        &format!("{}{}", otter_shared_otterenv::DAEMON_EXE_NAME, exe_suffix()),
+    )
+}
+
+pub fn install_daemon_exe(bin_dir: &Path, self_exe: &Path) -> io::Result<PathBuf> {
+    let image = match pe::console_helper_image(self_exe) {
+        Some(img) => img,
+        None => {
+            fs::read(self_exe).map_err(|e| path_error("open", &self_exe.to_string_lossy(), e))?
+        }
+    };
+    mkdir_all(bin_dir).map_err(|e| wrap(e, &format!("mkdir {}", bin_dir.display())))?;
+    let dst = daemon_exe(bin_dir);
+    write_executable_if_changed(&dst, &image).map_err(|e| wrap(e, "install daemon exe"))?;
+    Ok(dst)
 }
 
 /// [`install`] 의 몸통. 헬퍼가 가리킬 실행 파일을 받는다 (V-HLI-1).
@@ -124,6 +147,8 @@ pub fn install_with(bin_dir: &Path, self_exe: &Path) -> io::Result<()> {
         }
         .map_err(|e| wrap(e, &format!("install helper {name}")))?;
     }
+    let _ = install_daemon_exe(bin_dir, &self_exe);
+    placed.push(otter_shared_otterenv::DAEMON_EXE_NAME);
     // FR-LFT-5: 놓기만 하고 거두지 않으면 폐지된 이름이 영원히 남는다.
     reap_retired_helpers(bin_dir, &placed, RETIRED_HELPER_NAMES);
     reap_retired_helpers(&shims, &agentadapter::shim_commands(), &[]);

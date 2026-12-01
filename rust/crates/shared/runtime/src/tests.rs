@@ -133,7 +133,7 @@ fn install_helper_symlinks_and_shims() {
     assert_eq!(fs::read_link(&shim).unwrap(), exe);
     assert_eq!(
         fs::read_to_string(bin.join(HELPER_MANIFEST)).unwrap(),
-        "detach\ndownload\nedit\nopen-url\notterctl\n"
+        "detach\ndownload\nedit\nopen-url\notterctl\notterminal\n"
     );
     assert_eq!(
         fs::read_to_string(otter_shared_otterenv::agent_shims_dir_in(&bin).join(HELPER_MANIFEST))
@@ -646,4 +646,87 @@ fn issue_tree_doc_covers_tree_room() {
     ] {
         assert!(doc.contains(w), "issue-tree.md 에 없음: {w}");
     }
+}
+
+#[test]
+fn daemon_exe_is_fixed_name_in_bin() {
+    let bin = Path::new("/h/bin");
+    assert_eq!(
+        daemon_exe(bin),
+        PathBuf::from(format!("/h/bin/otterminal{}", exe_suffix()))
+    );
+}
+
+#[test]
+fn install_daemon_exe_places_real_copy() {
+    let root = tmp();
+    let exe = fake_exe(&root.path().join("opt"));
+    let bin = root.path().join("bin");
+    let got = install_daemon_exe(&bin, &exe).unwrap();
+    assert_eq!(got, daemon_exe(&bin));
+    assert!(fs::symlink_metadata(&got).unwrap().file_type().is_file());
+    assert_eq!(fs::read(&got).unwrap(), fs::read(&exe).unwrap());
+    #[cfg(unix)]
+    assert_eq!(mode(&got), 0o755);
+}
+
+#[cfg(unix)]
+#[test]
+fn install_daemon_exe_keeps_same_and_renews_changed() {
+    use std::os::unix::fs::MetadataExt;
+    let root = tmp();
+    let exe = fake_exe(&root.path().join("opt"));
+    let bin = root.path().join("bin");
+    let got = install_daemon_exe(&bin, &exe).unwrap();
+    let ino = fs::metadata(&got).unwrap().ino();
+    install_daemon_exe(&bin, &exe).unwrap();
+    assert_eq!(fs::metadata(&got).unwrap().ino(), ino);
+    fs::write(&exe, "#!/bin/sh\nexit 1\n").unwrap();
+    install_daemon_exe(&bin, &exe).unwrap();
+    assert_ne!(fs::metadata(&got).unwrap().ino(), ino);
+    assert_eq!(fs::read(&got).unwrap(), fs::read(&exe).unwrap());
+}
+
+#[cfg(unix)]
+#[test]
+fn install_daemon_exe_copies_through_symlink() {
+    let root = tmp();
+    let exe = fake_exe(&root.path().join("opt"));
+    let link = root.path().join("link");
+    std::os::unix::fs::symlink(&exe, &link).unwrap();
+    let bin = root.path().join("bin");
+    let got = install_daemon_exe(&bin, &link).unwrap();
+    assert!(fs::symlink_metadata(&got).unwrap().file_type().is_file());
+    assert_eq!(fs::read(&got).unwrap(), fs::read(&exe).unwrap());
+}
+
+#[test]
+fn install_daemon_exe_missing_source_is_error() {
+    let root = tmp();
+    let bin = root.path().join("bin");
+    assert!(install_daemon_exe(&bin, &root.path().join("nope")).is_err());
+    assert!(fs::symlink_metadata(daemon_exe(&bin)).is_err());
+}
+
+#[test]
+fn install_places_daemon_exe_and_records_it() {
+    let (_root, bin, exe) = installed();
+    let d = daemon_exe(&bin);
+    assert!(fs::symlink_metadata(&d).unwrap().file_type().is_file());
+    assert_eq!(fs::read(&d).unwrap(), fs::read(&exe).unwrap());
+    let manifest = fs::read_to_string(bin.join(HELPER_MANIFEST)).unwrap();
+    assert!(manifest.lines().any(|l| l == "otterminal"), "{manifest:?}");
+    #[cfg(unix)]
+    assert_eq!(fs::read_link(helper_path(&bin, "otterctl")).unwrap(), exe);
+}
+
+#[cfg(unix)]
+#[test]
+fn install_survives_daemon_exe_failure() {
+    let root = tmp();
+    let exe = root.path().join("opt");
+    fs::create_dir_all(&exe).unwrap();
+    let bin = root.path().join("bin");
+    install_with(&bin, &exe).unwrap();
+    assert!(fs::symlink_metadata(daemon_exe(&bin)).is_err());
 }
