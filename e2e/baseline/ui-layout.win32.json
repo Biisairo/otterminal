@@ -25952,33 +25952,6 @@
   "flexDirection": "column",
   "minHeight": "0px"
  },
- "git:changes|div.git-sub-empty.vis": {
-  "display": "block",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "auto"
- },
- "git:worktrees|div.git-wt-empty": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "git:submodules|div.git-sub-empty.vis": {
-  "display": "block",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "auto"
- },
  "terminal|button.drawer-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "none",
   "overflowX": "visible",
