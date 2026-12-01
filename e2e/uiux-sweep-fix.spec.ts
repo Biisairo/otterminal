@@ -290,3 +290,67 @@ test.describe('묶음 B — 데스크톱 넘침·잘림', () => {
     }
   });
 });
+
+test.describe('묶음 C — 모바일', () => {
+  const settle = async (page: Page, sel: string) => {
+    let prev = '';
+    for (let i = 0; i < 40; i++) {
+      const r = await page.evaluate((s) => { const b = document.querySelector(s)!.getBoundingClientRect(); return b.left + ',' + b.width; }, sel);
+      if (r === prev) return;
+      prev = r;
+      await nextFrames(page, 5);
+    }
+  };
+  const appOver = (page: Page) => page.evaluate(() => document.getElementById('app')!.scrollWidth - innerWidth);
+
+  test('V-UXS-20 (FR-UXS-20): 활동 시트·서랍을 열어도 화면이 가로로 넘치지 않는다', async ({ page }) => {
+    await waitForInit(page, { mode: 'mobile', viewport: { width: 390, height: 844 } });
+    await page.waitForSelector('body.mobile');
+    await page.locator('#m-act-btn').click();
+    await expect(page.locator('#agents-panel.open')).toBeVisible();
+    await settle(page, '#agents-panel');
+    expect(await appOver(page), '활동 시트').toBeLessThanOrEqual(0);
+    await page.keyboard.press('Escape');
+    await page.locator('#m-drawer-toggle').click();
+    await expect(page.locator('body')).toHaveClass(/drawer-open/);
+    await settle(page, '#sidebar');
+    expect(await appOver(page), '서랍').toBeLessThanOrEqual(0);
+  });
+
+  for (const w of [390, 360]) {
+    test('V-UXS-21 (FR-UXS-21): 모바일 테마 미리보기가 목록 아래에 서고 넘치지 않는다 @' + w, async ({ page }) => {
+      await waitForInit(page, { mode: 'mobile', viewport: { width: w, height: 844 } });
+      await page.waitForSelector('body.mobile');
+      await page.evaluate(() => (document.getElementById('settings-btn') as HTMLElement).click());
+      await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+      await expect(async () => {
+        await page.evaluate(() => (document.querySelector('.mtab[data-tab="theme"]') as HTMLElement).click());
+        await expect(page.locator('#panel-theme')).toBeVisible({ timeout: 2000 });
+      }).toPass({ timeout: 15000 });
+      await expect(page.locator('#theme-preview .pv-root')).toBeAttached({ timeout: 10000 });
+      await page.screenshot({ path: '/tmp/otter-uiux-sweep/v21-' + w + '.png' });
+      const r = await page.evaluate(() => {
+        const pv = document.querySelector('#theme-preview') as HTMLElement;
+        const root = pv.querySelector('.pv-root') as HTMLElement;
+        const list = document.getElementById('theme-list') as HTMLElement;
+        return { over: root.scrollWidth - root.clientWidth, below: pv.getBoundingClientRect().top >= list.getBoundingClientRect().bottom - 1 };
+      });
+      expect(r.over).toBeLessThanOrEqual(1);
+      expect(r.below).toBe(true);
+    });
+  }
+
+  test('V-UXS-22 (FR-UXS-22): 모바일 글 입력칸의 넘친 자리표시는 말줄임이다', async ({ page }) => {
+    await waitForInit(page, { mode: 'mobile', viewport: { width: 360, height: 844 } });
+    await page.waitForSelector('body.mobile');
+    const to = await page.evaluate(() => {
+      const i = document.createElement('input');
+      i.type = 'text';
+      document.body.appendChild(i);
+      const v = getComputedStyle(i).textOverflow;
+      i.remove();
+      return v;
+    });
+    expect(to).toBe('ellipsis');
+  });
+});

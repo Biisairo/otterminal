@@ -136,6 +136,10 @@
 
 /* ── Theme layout (list + preview) ── */
 .theme-layout{display:flex;gap:var(--sp-6);height:380px}
+/* UIUX_SWEEP_SRS FR-UXS-21: 모바일은 미리보기를 목록 아래 화면 폭으로 세운다 — 옆에 끼우면 150px 안팎으로 줄어 잘렸다. */
+body.mobile .theme-layout{flex-direction:column;height:auto}
+body.mobile .theme-list{width:auto;min-width:0;max-height:320px}
+body.mobile .theme-preview-panel{flex:0 0 auto;height:300px}
 .theme-list{
   width:200px;min-width:200px;
   overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-md);

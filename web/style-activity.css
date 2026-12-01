@@ -2,7 +2,8 @@
 /* 에이전트 활동 모아보기 패널 (AGENT_ACTIVITY_PANEL_SRS) — 좌측 사이드바와 대칭 */
 #agents-handle{width:3px;flex-shrink:0;cursor:col-resize;background:var(--border-strong);display:none}
 #agents-handle:hover{background:var(--accent)}
-#agents-handle.open{display:block}
+/* UIUX_SWEEP_SRS FR-UXS-20: 모바일 시트에는 크기 조절이 없다 — 손잡이가 흐름에 서면 화면이 가로로 6px 넘쳤다. */
+body:not(.mobile) #agents-handle.open{display:block}
 /* PANEL_TEMPLATE_SRS FR-PNT-10: 폭과 경계는 데스크톱의 것이다. 모바일에서 보임·자리는 패널 템플릿의 시트가 정한다.
    이전: 닫히면 `display:none`, `.open` 이면 flex — 모바일에서 전환 없이 한 번에 나타났다. */
 #agents-panel{background:var(--sidebar-bg);display:flex;flex-direction:column;overflow:hidden}

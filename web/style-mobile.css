@@ -118,6 +118,8 @@ body.mobile .pn-drop-indicator{display:none !important}
    판정은 이 파일이 아니라 `e2e/touch-targets.spec.ts` 가 한다. 그것이 모바일
    뷰포트에서 DOM 을 훑으므로, 여기 빠진 자리가 있으면 검사가 말한다. */
 body.mobile .ui-btn{min-height:var(--touch-min)}
+/* UIUX_SWEEP_SRS FR-UXS-22: 칸보다 긴 자리표시는 말줄임으로 끝난다(모바일 입력 글자는 확대를 막으려 크다). */
+body.mobile input:is([type=text],[type=search],:not([type])){text-overflow:ellipsis}
 /* 설정의 체크박스도 손가락 크기다 (FR-A11Y-27). 네이티브 상자를 키우면 흉하므로
    히트 영역만 44 로 두고 표식은 안에 그린다 — `UX-19` 의 추종 스위치가 Theme 탭에
    서면서 TC-A11Y-13b 가 14px 를 잡았다. */
