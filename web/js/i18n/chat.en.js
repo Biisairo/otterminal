@@ -32,4 +32,10 @@ I18N.register('en', {
   'chat.cmd_bad_code': 'The code is wrong or already used. Enter a new code.',
   'chat.cmd_locked': 'Locked after 5 wrong codes. Unlocks at {time}.',
   'chat.err_cmd': 'Running the human command',
+  'chat.err_image': 'Uploading the image',
+  'chat.img_type': 'Only PNG, JPEG, WebP and GIF images can be attached.',
+  'chat.img_max': 'A message can carry up to {n} images.',
+  'chat.img_gone': 'The image is not available',
+  'chat.img_alt': 'Chat image',
+  'chat.img_view': 'Image',
 });

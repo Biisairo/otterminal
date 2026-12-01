@@ -97,6 +97,7 @@ const MEANINGS = [
     ['js/core/chat-controller.js', /icon:'message-square'/]] },
   { id: 'leave', symbols: ['log-out'], uses: [['js/core/chat-human.js', /icon:'log-out'/], ['js/core/chat-views.js', /icon:'log-out'/]] },
   { id: 'kick', symbols: ['user-minus'], uses: [['js/core/chat-human.js', /icon:'user-minus'/]] },
+  { id: 'attach', symbols: ['paperclip'], uses: [['js/core/chat-image.js', /icon:'paperclip'/]] },
 ];
 // FR-ICN-6 의 예외 — 방향 꺾쇠 관례(D-ICN-6).
 const SHARED_OK = new Set(['chevron-right']);

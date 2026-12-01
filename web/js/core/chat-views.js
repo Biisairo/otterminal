@@ -135,7 +135,11 @@ class ChatViews extends Controller {
     v.mention.setAttribute('role','listbox');
     v.input.addEventListener('input',()=>{ this._chatMentionUpdate(v); this._chatInputFit(v) });
     v.input.addEventListener('blur',()=>this._chatMentionClose(v));
-    foot.append(v.note,v.mention,v.input);
+    v.foot=foot;
+    chatImgWire(v);
+    const row=domEl('div','chat-input-row');
+    row.append(v.input,v.attach);
+    foot.append(v.note,v.mention,v.chips,row,v.pick);
     root.append(head,main,foot);
     return v;
   }
@@ -145,10 +149,16 @@ class ChatViews extends Controller {
     if(!v.mention.hidden&&!e.isComposing&&this._chatMentionKey(v,e)) return;
     if(e.key!=='Enter'||e.shiftKey||e.isComposing) return;
     e.preventDefault();
-    const text=v.input.value;
+    if(v.busy) return;
+    const text=v.input.value,files=v.files.map(x=>x.file);
+    if(!text.trim()&&!files.length) return;
     const r=this.app.chat._chatRoom(v.roomId),me=this.app.chat._chatMe();
     const call=chatCallsIn(text,(r&&r.people)||[],me&&me.id);
-    if(await this.app.chat._chatSend(v.roomId,text,call)){ v.input.value=''; this._chatInputFit(v) }
+    chatImgBusy(v,true);
+    const images=files.length?await chatImgUpload(v.roomId,files):[];
+    const ok=!!images&&await this.app.chat._chatSend(v.roomId,text,call,images);
+    chatImgBusy(v,false);
+    if(ok){ v.input.value=''; chatChipsClear(v); this._chatInputFit(v) }
   }
 
   /**
@@ -274,6 +284,7 @@ class ChatViews extends Controller {
     v.note.textContent=why;
     v.note.hidden=!why;
     v.input.disabled=!!why;
+    v.attach.disabled=!!why||!!v.busy;
     this._chatPeoplePaint(v,r,meId);
     this._chatLogPaint(v,meId);
   }
@@ -357,6 +368,9 @@ class ChatViews extends Controller {
       onClick:e=>{e.stopPropagation();this._chatReply(v,m)}}));
     const tags=chatCallTags(m,meId,people);
     if(tags.length) d.append(domEl('div','chat-msg-call',tags.join(' ')));
+    const imgs=m.images&&m.images.length?m.images:null;
+    if(imgs) d.append(chatImgGrid(imgs));
+    if(imgs&&!m.text) return d;
     const body=domEl('div','chat-msg-text');
     if(chatMdReady()){ body.classList.add('chat-md'); body.append(chatMdFragment(m.text)) }
     else body.textContent=m.text||'';

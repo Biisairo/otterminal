@@ -85,6 +85,23 @@
   background:var(--bg-alt);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);font:inherit;font-size:var(--fs-md)}
 .chat-input:focus{outline:none;border-color:var(--accent-border)}.chat-input:focus-visible{outline:1px solid var(--focus-ring)}
 .chat-input:disabled{opacity:.5}
+.chat-input-row{display:flex;align-items:flex-end;gap:var(--sp-3)}
+.chat-input-row .chat-input{flex:1;min-width:0}
+.chat-attach{flex:none}
+.chat-chips{display:flex;flex-wrap:wrap;gap:var(--sp-3);padding-bottom:var(--sp-3)}
+.chat-chip{position:relative;width:var(--chat-avatar);height:var(--chat-avatar);flex:none;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--bg-alt)}
+.chat-chip img{display:block;width:100%;height:100%;object-fit:cover}
+.chat-chip-remove{position:absolute;top:0;right:0}
+.chat-foot.busy .chat-chips{opacity:.5}
+.chat-imgs{display:grid;gap:var(--sp-2);margin:var(--sp-2) 0}
+.chat-imgs.n1{grid-template-columns:minmax(0,1fr)}
+.chat-imgs:not(.n1){grid-template-columns:repeat(2,minmax(0,1fr))}
+.chat-img{display:block;max-width:100%;width:auto;height:auto;border-radius:var(--radius-md);cursor:zoom-in;background:var(--bg)}
+.chat-imgs.n1 .chat-img{max-height:calc(var(--chat-avatar) * 10)}
+.chat-imgs:not(.n1) .chat-img{width:100%;aspect-ratio:1;object-fit:cover}
+.chat-img-gone{padding:var(--sp-5);border:1px dashed var(--border);border-radius:var(--radius-md);font-size:var(--fs-sm);color:var(--text-hint)}
+.chat-img-view-box{max-width:96vw}
+.chat-img-full{display:block;max-width:100%;max-height:80vh;margin:auto;object-fit:contain}
 /* UIUX_SWEEP_SRS FR-UXS-30·31 (D-UXS-4): 모바일은 참가자 칸을 대화 옆에 두지 않는다. 머리의 '참가자' 가 시트로 연다. */
 .chat-people-btn,.chat-people-close{display:none}
 body.mobile .chat-people-btn{display:inline-flex}

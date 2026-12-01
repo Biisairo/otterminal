@@ -266,12 +266,18 @@ class ChatController extends Controller {
 
   /** FR-PCH-85: 보낸 글은 보낸 순간 대화에 넣는다. 데몬은 보낸 이에게 되돌려 주지 않는다. */
   /** ISSUE_TREE_CHAT_SRS FR-CUX-13: `call` 은 부른 상대의 참가자 id 들이다. 비면 싣지 않는다. */
-  async _chatSend(roomId,text,call){
-    if(!text.trim()) return false;
-    if(!(await this._chatPost('send',call&&call.length?{room:roomId,text,call}:{room:roomId,text},t('chat.err_send')))) return false;
+  async _chatSend(roomId,text,call,images){
+    const refs=images||[];
+    if(!text.trim()&&!refs.length) return false;
+    const body={room:roomId,text};
+    if(call&&call.length) body.call=call;
+    if(refs.length) body.images=refs.map(x=>x.id);
+    if(!(await this._chatPost('send',body,t('chat.err_send')))) return false;
     const me=this._chatMe()||{};
     this._chatSeq=(this._chatSeq||0)+1;
-    this._chatS().add(roomId,{id:'local-'+this._chatSeq,room:roomId,from:me.id,fromLabel:me.label,fromKind:'user',text,at:Date.now(),call},true);
+    const local={id:'local-'+this._chatSeq,room:roomId,from:me.id,fromLabel:me.label,fromKind:'user',text,at:Date.now(),call};
+    if(refs.length) local.images=refs;
+    this._chatS().add(roomId,local,true);
     this.app.chat.views?._chatViewsPaint(roomId);
     return true;
   }

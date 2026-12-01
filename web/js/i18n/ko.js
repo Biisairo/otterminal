@@ -634,6 +634,11 @@ I18N.register('ko', {
   'err.telegram_topics_mode_off': '봇의 토픽 모드를 켠 뒤 다시 켜세요(BotFather 의 봇 설정).',
   'err.telegram_topics_need_bridge': 'Telegram 을 켜고 token 과 계정을 먼저 등록하세요.',
   'err.telegram_no_token': '먼저 봇 token 을 저장하세요.',
+  'err.chat_image_unsupported': 'PNG·JPEG·WebP·GIF 이미지만 보낼 수 있습니다.',
+  'err.chat_image_too_large': '이미지 하나는 10 MiB 이하여야 합니다.',
+  'err.chat_image_gone': '이미지가 남아 있지 않습니다 — 보낸 노드가 다시 시작했거나 24시간이 지났습니다.',
+  'err.chat_image_bad': '받은 이미지가 원본과 다릅니다.',
+  'err.chat_image_timeout': '이미지를 제때 받지 못했습니다.',
 
   // ── poll ──
   'poll.stats.hint': '하단 상태바의 CPU·메모리·지연',

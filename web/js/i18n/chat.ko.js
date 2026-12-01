@@ -33,4 +33,10 @@ I18N.register('ko', {
   'chat.cmd_bad_code': '코드가 틀렸거나 이미 쓴 코드입니다. 새 코드를 넣으세요.',
   'chat.cmd_locked': '5번 틀려 잠겼습니다. {time}에 풀립니다.',
   'chat.err_cmd': '사람 명령',
+  'chat.err_image': '이미지 올리기',
+  'chat.img_type': 'PNG·JPEG·WebP·GIF 이미지만 넣을 수 있습니다.',
+  'chat.img_max': '이미지는 글 하나에 {n}장까지 넣을 수 있습니다.',
+  'chat.img_gone': '이미지를 받을 수 없습니다',
+  'chat.img_alt': '채팅 이미지',
+  'chat.img_view': '이미지 보기',
 });

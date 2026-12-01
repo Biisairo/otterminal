@@ -607,6 +607,11 @@ I18N.register('en', {
   'err.telegram_topics_mode_off': 'Turn on the bot topic mode in BotFather, then try again.',
   'err.telegram_topics_need_bridge': 'Turn on Telegram and register a token and account first.',
   'err.telegram_no_token': 'Save a bot token first.',
+  'err.chat_image_unsupported': 'Only PNG, JPEG, WebP and GIF images can be sent.',
+  'err.chat_image_too_large': 'Each image must be 10 MiB or smaller.',
+  'err.chat_image_gone': 'The image is no longer kept — the sending node restarted or 24 hours have passed.',
+  'err.chat_image_bad': 'The received image does not match the original.',
+  'err.chat_image_timeout': 'The image did not arrive in time.',
 
   // ── poll ──
   'poll.stats.hint': 'CPU · memory · latency in the bottom status bar',

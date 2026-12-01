@@ -11,7 +11,16 @@ const CHAT_AGENT_COLORS=5;
 /** 알림 단계 off (데몬 `NOTIFY_OFF`). all·called 는 부팅의 chat-controller.js 에 있다. */
 const CHAT_NOTIFY_OFF='off';
 
+const CHAT_IMAGE_MAX=4;
+const CHAT_IMAGE_MIMES=Object.freeze(['image/png','image/jpeg','image/webp','image/gif']);
+const CHAT_IMAGE_PATH='/api/chat/image';
+const CHAT_THUMB_PX=160;
+const CHAT_THUMB_MAX=8<<10;
+const CHAT_THUMB_QUALITY=0.7;
+
 const TIP_CHAT_REPLY='Reply — mention the sender';
+const TIP_CHAT_ATTACH='Attach images (PNG, JPEG, WebP, GIF)';
+const TIP_CHAT_IMG_REMOVE='Remove this image';
 const TIP_CHAT_NOTIFY='My notification level in this room';
 const TIP_CHAT_PEOPLE='Show the participants of this room';
 const TIP_CHAT_PEOPLE_CLOSE='Close the participant list';

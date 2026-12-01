@@ -163,6 +163,7 @@ UI 아이콘 스프라이트(`web/index.html` `#ui-sprite`)를 다시 짠다. �
 | 1:1 대화 | 채팅 목록 1:1 방·「1:1 대화 열기」 | `message-square` | ○ | 같음 |
 | 채팅방 나가기 | 채팅방 메뉴 「나가기」 | `log-out` | | `x` |
 | 참가자 내보내기 | 이름 우클릭 「내보내기」 | `user-minus` | | `minus` |
+| 이미지 첨부 | 채팅 입력칸 옆 첨부 단추(CHAT_IMAGE_SRS FR-CIM-30, 2026-12-01 추가) | `paperclip` | | — |
 
 **FR-ICN-8** — 에이전트 상태 아이콘은 채움 없이 그린다(`ui-icon-fill` 을 붙이지 않는다). 상태 색은 지금 규칙(`.ag-state.<state>`)을 그대로 쓴다.
 
