@@ -18,6 +18,7 @@ pub mod font;
 pub mod form;
 pub mod i18n;
 pub mod launcher;
+pub mod layout;
 pub mod lines;
 pub mod quote;
 pub mod runner;

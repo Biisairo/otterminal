@@ -289,3 +289,41 @@ fn invalid_reason_has_message() {
     let e = f.validate(ActionId::Backup, &common("", "")).unwrap_err();
     assert!(e.contains("--out"), "{e}");
 }
+
+#[test]
+fn invalid_reason_is_a_launcher_key() {
+    let mut f = Forms::default();
+    let c = common("", "");
+    assert_eq!(
+        f.invalid_key(ActionId::Backup, &c),
+        Some("invalid.backup_out")
+    );
+    assert_eq!(
+        f.invalid_key(ActionId::Restore, &c),
+        Some("invalid.restore_zip")
+    );
+    assert_eq!(
+        f.invalid_key(ActionId::Stop, &common("0", "")),
+        Some("invalid.port")
+    );
+    f.rollback.generation = "x".into();
+    assert_eq!(
+        f.invalid_key(ActionId::Rollback, &c),
+        Some("invalid.rollback_gen")
+    );
+    f.config.sub = ConfigSub::Set;
+    f.config.key = ConfigKey::Port;
+    f.config.value = "80".into();
+    assert_eq!(
+        f.invalid_key(ActionId::Config, &c),
+        Some("invalid.config_value")
+    );
+    assert_eq!(f.invalid_key(ActionId::Window, &c), None);
+    for a in ActionId::ALL {
+        if let Some(k) = f.invalid_key(a, &c) {
+            for loc in [crate::i18n::Locale::Ko, crate::i18n::Locale::En] {
+                assert_ne!(crate::i18n::t(loc, k), k, "{k}");
+            }
+        }
+    }
+}

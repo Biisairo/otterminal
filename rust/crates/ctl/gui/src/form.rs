@@ -430,6 +430,21 @@ impl Forms {
         r.map_err(|e| e.to_string())
     }
 
+    pub fn invalid_key(&self, id: ActionId, c: &CommonInput) -> Option<&'static str> {
+        self.validate(id, c).err()?;
+        let port = c.port.trim();
+        let port_bad =
+            id.takes_port() && !port.is_empty() && port.parse::<u16>().map_or(true, |p| p == 0);
+        Some(match id {
+            _ if port_bad => "invalid.port",
+            ActionId::Backup if self.backup.out.trim().is_empty() => "invalid.backup_out",
+            ActionId::Restore if self.restore.zip.trim().is_empty() => "invalid.restore_zip",
+            ActionId::Rollback => "invalid.rollback_gen",
+            ActionId::Config => "invalid.config_value",
+            _ => "invalid.options",
+        })
+    }
+
     pub fn confirm(&self, id: ActionId) -> Option<Confirm> {
         match id {
             ActionId::Start => {

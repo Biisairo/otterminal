@@ -21,6 +21,7 @@ use crate::form::{
 };
 use crate::i18n::{Locale, resolve_locale, t};
 use crate::launcher::{self, Art, Primary, ServerState, Status, TOOLS};
+use crate::layout;
 use crate::lines::{Line, LineBuffer, Stream};
 use crate::quote::command_line;
 use crate::runner::{Event, Job, Sink};
@@ -54,15 +55,11 @@ const CONFIRM_ART_SIZE: f32 = 64.0;
 const TILE_COLUMNS: usize = 4;
 const DRAWER_TOGGLE_WIDTH: f32 = 64.0;
 const TRIANGLE: f32 = 4.0;
-/// 경로 칸 옆 `찾아보기…` 단추의 자리다.
-const BROWSE_RESERVE: f32 = 96.0;
 const PORT_FIELD_WIDTH: f32 = 120.0;
 /// 미리보기 줄 끝 `복사` 단추의 자리다.
 const COPY_RESERVE: f32 = 64.0;
 const SHORT_FIELD_WIDTH: f32 = 120.0;
 const GEN_FIELD_WIDTH: f32 = 240.0;
-/// 폼 이름 칸의 폭이다. 이름이 한 세로줄에 선다.
-const LABEL_WIDTH: f32 = 80.0;
 const MODAL_WIDTH: f32 = 360.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,6 +144,7 @@ pub struct GuiApp {
     status: Status,
     page: Page,
     drawer_open: bool,
+    label_w: f32,
     health_job: Option<Job>,
     server_seen: bool,
     arts: HashMap<Art, Arc<[u8]>>,
@@ -240,6 +238,7 @@ impl GuiApp {
             status: Status::new(),
             page: Page::Home,
             drawer_open: false,
+            label_w: layout::LABEL_MIN,
             health_job: None,
             server_seen: false,
             arts: launcher::ALL_ARTS
@@ -798,12 +797,23 @@ impl GuiApp {
                     if primary == Primary::Start {
                         let (expose, fg) =
                             (self.tr("launcher.expose"), self.tr("launcher.foreground"));
+                        let widths = [
+                            style::switch_width(ui, &expose),
+                            style::switch_width(ui, &fg),
+                            w,
+                        ];
+                        let fits = layout::row_fits(&widths, style::SP_6, ui.available_width());
                         style::switch(ui, &p, &mut self.forms.start.expose, &expose);
                         ui.add_space(style::SP_6);
                         style::switch(ui, &p, &mut self.forms.start.foreground, &fg);
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            self.options_menu(ui, w);
-                        });
+                        if fits {
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    self.options_menu(ui, w);
+                                },
+                            );
+                        }
                     } else {
                         if style::chip(ui, &p, &self.tr("launcher.stop"), w).clicked() {
                             self.press_stop();
@@ -814,6 +824,21 @@ impl GuiApp {
                         self.options_menu(ui, w);
                     }
                 });
+                if primary == Primary::Start {
+                    let w = ((ui.available_width() - style::SP_4 * 2.0) / 3.0).floor();
+                    let (expose, fg) = (self.tr("launcher.expose"), self.tr("launcher.foreground"));
+                    let widths = [
+                        style::switch_width(ui, &expose),
+                        style::switch_width(ui, &fg),
+                        w,
+                    ];
+                    if !layout::row_fits(&widths, style::SP_6, ui.available_width()) {
+                        ui.add_space(style::SP_4);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            self.options_menu(ui, w);
+                        });
+                    }
+                }
                 ui.add_space(style::SP_8);
                 style::section_head(ui, &p, &self.tr("launcher.tools"));
                 ui.add_space(style::SP_2);
@@ -870,6 +895,11 @@ impl GuiApp {
             .show(ui, |ui| {
                 ui.add(egui::Label::new(RichText::new(brief).color(p.muted)).wrap());
                 ui.add_space(style::SP_8);
+                let widths: Vec<f32> = layout::label_keys(id)
+                    .into_iter()
+                    .map(|k| style::text_width(ui, t(self.locale, k), style::FS_MD))
+                    .collect();
+                self.label_w = layout::label_column(&widths, ui.available_width());
                 if id.takes_port() || id.takes_home() {
                     self.common_section(ui);
                     ui.add_space(style::SP_7);
@@ -884,8 +914,13 @@ impl GuiApp {
     fn path_field(&mut self, ui: &mut egui::Ui, label: &str, kind: PathKind, value: &mut String) {
         let p = self.pal;
         let browse = self.tr("button.browse");
-        style::field(ui, &p, label, LABEL_WIDTH, |ui| {
-            let w = (ui.available_width() - BROWSE_RESERVE).max(PORT_FIELD_WIDTH);
+        let reserve = layout::reserve(
+            style::text_width(ui, &browse, style::FS_MD),
+            style::BTN_PX,
+            ui.spacing().item_spacing.x * 2.0,
+        );
+        style::field(ui, &p, label, self.label_w, |ui| {
+            let w = layout::field_width(ui.available_width(), reserve);
             ui.add(TextEdit::singleline(value).desired_width(w));
             if style::button(ui, &p, style::Kind::Normal, true, &browse).clicked() {
                 let dlg = rfd::FileDialog::new();
@@ -908,12 +943,18 @@ impl GuiApp {
         style::section_head(ui, &p, &self.tr("section.common"));
         let (default, not_taken) = (self.tr("label.default"), self.tr("label.not_taken"));
         let port = &mut self.common.port;
-        style::field(ui, &p, t(self.locale, "label.port"), LABEL_WIDTH, |ui| {
+        style::field(ui, &p, t(self.locale, "label.port"), self.label_w, |ui| {
             if id.takes_port() {
+                let w = layout::hint_width(
+                    PORT_FIELD_WIDTH,
+                    style::text_width(ui, &default, style::FS_MD),
+                    style::SP_4,
+                    ui.available_width(),
+                );
                 ui.add(
                     TextEdit::singleline(port)
                         .hint_text(RichText::new(default).color(p.hint))
-                        .desired_width(PORT_FIELD_WIDTH),
+                        .desired_width(w),
                 );
             } else {
                 ui.add_enabled(
@@ -931,10 +972,11 @@ impl GuiApp {
         });
     }
 
-    fn checkbox(ui: &mut egui::Ui, v: &mut bool, label: String) {
+    fn checkbox(ui: &mut egui::Ui, lw: f32, v: &mut bool, label: String) {
         ui.horizontal(|ui| {
-            ui.add_space(LABEL_WIDTH + ui.spacing().item_spacing.x);
-            ui.checkbox(v, label);
+            ui.add_space(lw + ui.spacing().item_spacing.x);
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+            ui.add(egui::Checkbox::new(v, label));
         });
     }
 
@@ -946,11 +988,13 @@ impl GuiApp {
         let loc = self.locale;
         let tr = move |k: &str| t(loc, k).to_owned();
         let p = self.pal;
+        let lw = self.label_w;
         match self.selected {
             ActionId::Start => {
                 let f = &mut self.forms.start;
-                style::field(ui, &p, &tr("opt.start.mode"), LABEL_WIDTH, |ui| {
+                style::field(ui, &p, &tr("opt.start.mode"), lw, |ui| {
                     ui.vertical(|ui| {
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                         for (mode, key) in [
                             (StartMode::Default, "opt.start.mode_default"),
                             (StartMode::ServerOnly, "opt.start.server_only"),
@@ -961,19 +1005,20 @@ impl GuiApp {
                     });
                 });
                 ui.add_space(style::SP_4);
-                Self::checkbox(ui, &mut f.expose, tr("opt.start.expose"));
-                Self::checkbox(ui, &mut f.isolated, tr("opt.start.isolated"));
-                Self::checkbox(ui, &mut f.foreground, tr("opt.start.foreground"));
+                Self::checkbox(ui, lw, &mut f.expose, tr("opt.start.expose"));
+                Self::checkbox(ui, lw, &mut f.isolated, tr("opt.start.isolated"));
+                Self::checkbox(ui, lw, &mut f.foreground, tr("opt.start.foreground"));
             }
-            ActionId::Stop => Self::checkbox(ui, &mut self.forms.stop.all, tr("opt.stop.all")),
+            ActionId::Stop => Self::checkbox(ui, lw, &mut self.forms.stop.all, tr("opt.stop.all")),
             ActionId::Migrate => Self::checkbox(
                 ui,
+                lw,
                 &mut self.forms.migrate.dry_run,
                 tr("opt.migrate.dry_run"),
             ),
             ActionId::Rollback => {
                 let f = &mut self.forms.rollback;
-                style::field(ui, &p, &tr("opt.rollback.file"), LABEL_WIDTH, |ui| {
+                style::field(ui, &p, &tr("opt.rollback.file"), lw, |ui| {
                     egui::ComboBox::from_id_salt("rollback-file")
                         .selected_text(f.file.file_name())
                         .show_ui(ui, |ui| {
@@ -982,11 +1027,18 @@ impl GuiApp {
                             }
                         });
                 });
-                style::field(ui, &p, &tr("opt.rollback.gen"), LABEL_WIDTH, |ui| {
+                style::field(ui, &p, &tr("opt.rollback.gen"), lw, |ui| {
+                    let hint = tr("opt.rollback.gen_hint");
+                    let w = layout::hint_width(
+                        GEN_FIELD_WIDTH,
+                        style::text_width(ui, &hint, style::FS_MD),
+                        style::SP_4,
+                        ui.available_width(),
+                    );
                     ui.add(
                         TextEdit::singleline(&mut f.generation)
-                            .hint_text(tr("opt.rollback.gen_hint"))
-                            .desired_width(GEN_FIELD_WIDTH),
+                            .hint_text(hint)
+                            .desired_width(w),
                     );
                 });
             }
@@ -1003,6 +1055,7 @@ impl GuiApp {
             ActionId::Uninstall => {
                 Self::checkbox(
                     ui,
+                    lw,
                     &mut self.forms.uninstall.purge,
                     tr("opt.uninstall.purge"),
                 );
@@ -1015,26 +1068,26 @@ impl GuiApp {
                 Self::hint(ui, &p, &tr("opt.service.out_hint"));
             }
             ActionId::Update => {
-                Self::checkbox(ui, &mut self.forms.update.check, tr("opt.update.check"))
+                Self::checkbox(ui, lw, &mut self.forms.update.check, tr("opt.update.check"))
             }
             ActionId::Config => {
                 let f = &mut self.forms.config;
-                style::field(ui, &p, &tr("opt.config.sub"), LABEL_WIDTH, |ui| {
+                style::field(ui, &p, &tr("opt.config.sub"), lw, |ui| {
                     let opts: Vec<_> = ConfigSub::ALL.iter().map(|s| (*s, s.name())).collect();
                     style::segment(ui, &p, &mut f.sub, &opts);
                 });
                 match f.sub {
                     ConfigSub::Show | ConfigSub::Validate => {
-                        Self::checkbox(ui, &mut f.json, tr("opt.config.json"))
+                        Self::checkbox(ui, lw, &mut f.json, tr("opt.config.json"))
                     }
                     ConfigSub::Get => {}
                     ConfigSub::Set => {
-                        style::field(ui, &p, &tr("opt.config.key"), LABEL_WIDTH, |ui| {
+                        style::field(ui, &p, &tr("opt.config.key"), lw, |ui| {
                             let opts: Vec<_> =
                                 ConfigKey::ALL.iter().map(|k| (*k, k.name())).collect();
                             style::segment(ui, &p, &mut f.key, &opts);
                         });
-                        style::field(ui, &p, &tr("opt.config.value"), LABEL_WIDTH, |ui| {
+                        style::field(ui, &p, &tr("opt.config.value"), lw, |ui| {
                             ui.add(
                                 TextEdit::singleline(&mut f.value).desired_width(SHORT_FIELD_WIDTH),
                             );
@@ -1042,9 +1095,12 @@ impl GuiApp {
                     }
                 }
             }
-            ActionId::Health => {
-                Self::checkbox(ui, &mut self.forms.health.daemon, tr("opt.health.daemon"))
-            }
+            ActionId::Health => Self::checkbox(
+                ui,
+                lw,
+                &mut self.forms.health.daemon,
+                tr("opt.health.daemon"),
+            ),
             ActionId::Doctor => {
                 let mut v = std::mem::take(&mut self.forms.doctor.bundle);
                 self.path_field(ui, &tr("opt.doctor.bundle"), PathKind::SaveZip, &mut v);
@@ -1151,7 +1207,7 @@ impl GuiApp {
                 let mut job = LayoutJob::default();
                 job.append("$ ", 0.0, TextFormat::simple(mono.clone(), p.muted));
                 job.append(line, 0.0, TextFormat::simple(mono, p.term_fg));
-                job.wrap.break_anywhere = true;
+                job.wrap.break_anywhere = false;
                 let width = (ui.available_width() - COPY_RESERVE).max(0.0);
                 ui.allocate_ui(egui::vec2(width, 0.0), |ui| {
                     ui.set_width(width);
@@ -1169,15 +1225,15 @@ impl GuiApp {
     fn command_bar(&mut self, ui: &mut egui::Ui) {
         let id = self.selected;
         let p = self.pal;
-        let validity = self.forms.validate(id, &self.common);
+        let invalid = self.forms.invalid_key(id, &self.common);
         let args = self.forms.args(id, &self.common);
         style::section_head(ui, &p, &self.tr("section.preview"));
         let line = command_line(self.os, &self.exe, &args);
         self.preview(ui, &line);
         ui.add_space(style::SP_4);
-        self.run_row(ui, validity.is_ok());
-        if let Err(reason) = &validity {
-            ui.label(RichText::new(reason).color(p.danger_text));
+        self.run_row(ui, invalid.is_none());
+        if let Some(key) = invalid {
+            ui.label(RichText::new(self.tr(key)).color(p.danger_text));
         }
     }
 

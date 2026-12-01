@@ -47,7 +47,7 @@ pub const PANEL_HEAD_H: f32 = 32.0;
 /// 활성 탭·행의 띠 두께다 (웹 `.ui-panel-tab.active` 의 2px).
 const MARK_W: f32 = 2.0;
 /// 웹 `--ui-btn-px` 다.
-const BTN_PX: f32 = 10.0;
+pub const BTN_PX: f32 = 10.0;
 /// 글자 크기다. 웹 `--fs-*` 의 비율을 데스크톱 창 크기에 맞춰 한 단 올렸다.
 pub const FS_SM: f32 = 12.0;
 pub const FS_MD: f32 = 13.0;
@@ -363,7 +363,8 @@ pub fn field<R>(
             Layout::left_to_right(Align::Center),
             |ui| {
                 ui.set_min_width(width);
-                ui.label(RichText::new(label).color(p.text));
+                ui.set_max_width(width);
+                ui.add(egui::Label::new(RichText::new(label).color(p.text)).wrap());
             },
         );
         add(ui)
@@ -555,6 +556,17 @@ pub fn tile(ui: &mut Ui, p: &Palette, name: &str, width: f32) -> Response {
 }
 
 /// 웹 `.ui-switch` 와 같은 켜고 끄기 단추다.
+pub fn text_width(ui: &Ui, text: &str, size: f32) -> f32 {
+    ui.painter()
+        .layout_no_wrap(text.to_owned(), FontId::proportional(size), Color32::WHITE)
+        .size()
+        .x
+}
+
+pub fn switch_width(ui: &Ui, label: &str) -> f32 {
+    SWITCH_W + SP_4 + text_width(ui, label, FS_SM + 0.5)
+}
+
 pub fn switch(ui: &mut Ui, p: &Palette, on: &mut bool, label: &str) -> Response {
     let galley =
         ui.painter()
