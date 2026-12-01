@@ -15,7 +15,7 @@
 Windows 최소 버전이 1809 인 이유는 ConPTY(`CreatePseudoConsole`)입니다. Windows 에서
 PTY 의미론을 얻는 유일한 공식 경로이며 그 버전에서 도입됐습니다.
 
-### 브라우저 (M5 `G10-2`)
+### 브라우저
 
 **화면은 브라우저에 있습니다.** 서버가 어디서 돌든 여러분이 보는 것은 브라우저이고,
 그래서 그쪽의 최소 버전이 이 제품의 요구사항입니다.
@@ -40,7 +40,7 @@ PTY 의미론을 얻는 유일한 공식 경로이며 그 버전에서 도입됐
 - **데스크톱 알림은 동작하지 않습니다** (§보안 참고 — 평문 접속이면 어디서나 같습니다)
 - 홈 화면에 추가하면 독립 창으로 뜹니다 (웹 앱 매니페스트)
 
-### 선택 의존 — 없으면 어떻게 되나 (M5 `G10-2`)
+### 선택 의존 — 없으면 어떻게 되나
 
 **셋 다 없어도 서버는 뜹니다.** 없으면 그 기능만 조용히 빠지는 것이 아니라,
 **화면이 그 사실을 말합니다.**
@@ -51,7 +51,7 @@ PTY 의미론을 얻는 유일한 공식 경로이며 그 버전에서 도입됐
 | `docker` | 샌드박스 창 | 샌드박스 창을 만들 때 *"컨테이너 런타임이 설치되어 실행 중인지 확인하세요"* 가 뜹니다. **설치됐는데 멎어 있는 경우와 가릅니다** — 사용자가 할 일이 다르기 때문입니다 |
 | `rg` (ripgrep) | 파일 내용 검색 | 느린 내장 검색으로 내려갑니다. 결과는 같고 큰 저장소에서 시간이 걸립니다 |
 
-### `linux/arm64` 는 검증되지 않았습니다 (M5 `G10-5`)
+### `linux/arm64` 는 검증되지 않았습니다
 
 릴리스에 `otterminal-linux-arm64` 를 올리지만 **그 대상에서 실기 검증을 하지
 않습니다.** CI 는 `ubuntu-latest`(x86_64) · `windows-latest` · `macos`(arm64)
@@ -68,15 +68,20 @@ PTY 의미론을 얻는 유일한 공식 경로이며 그 버전에서 도입됐
 
 ### macOS
 
-```bash
-# Apple Silicon
-curl -fL -o otterminal https://github.com/Biisairo/otterminal/releases/latest/download/otterminal-darwin-arm64
-# Intel 이면 위 줄의 darwin-arm64 를 darwin-amd64 로
+macOS 는 앱 하나(`Otterminal.app`, Apple Silicon·Intel 공용)가 창(런처)과 CLI 를 모두 합니다.
 
-chmod +x otterminal
-xattr -d com.apple.quarantine otterminal   # 서명·공증을 하지 않았으므로 필요합니다
-./otterminal start
-./otterminal window                        # 창을 띄웁니다 (선택)
+```bash
+curl -fL -o Otterminal.app.zip https://github.com/Biisairo/otterminal/releases/latest/download/Otterminal-darwin-universal.app.zip
+ditto -x -k Otterminal.app.zip /Applications
+xattr -dr com.apple.quarantine /Applications/Otterminal.app   # 서명·공증을 하지 않았으므로 필요합니다
+open /Applications/Otterminal.app                             # 런처 창이 뜹니다
+```
+
+CLI 로 쓸 때는 앱 안의 실행 파일을 부릅니다.
+
+```bash
+/Applications/Otterminal.app/Contents/MacOS/otterminal start
+/Applications/Otterminal.app/Contents/MacOS/otterminal window   # 창을 띄웁니다 (선택)
 ```
 
 `xattr` 를 건너뛰면 macOS 가 **"개발자를 확인할 수 없어 열 수 없습니다"** 로 막습니다.
@@ -94,15 +99,26 @@ chmod +x otterminal
 
 WSL 은 별도 대상이 아닙니다 — `linux-amd64` 를 그대로 씁니다.
 
+데스크톱이면 앱(AppImage)도 있습니다 — `Otterminal-linux-x86_64.AppImage`(ARM 은 `aarch64`)를 받아
+실행 권한을 주고 실행합니다. 처음 실행할 때 `~/.local/share/otterminal/app/<판>/` 에 실행 파일을
+복사해 그 자리에서 돕니다.
+
 ### Windows 10 1809+
 
-PowerShell 에서:
+Windows 는 앱(`Otterminal-windows-amd64.exe`) 하나가 창(런처)과 CLI 를 모두 합니다. 더블클릭하면
+런처가 뜹니다. SmartScreen 이 막으면 '추가 정보 ▸ 실행' 을 누릅니다.
+
+앱은 창 프로그램이라 셸이 끝나기를 기다리지 않습니다. PowerShell 에서 CLI 로 쓸 때는 출력을
+받도록 `| Out-Host` 를 붙입니다(cmd 는 `start /wait Otterminal.exe start`).
 
 ```powershell
-curl.exe -fL -o otterminal.exe https://github.com/Biisairo/otterminal/releases/latest/download/otterminal-windows-amd64.exe
-.\otterminal.exe start
-.\otterminal.exe window                    # 창을 띄웁니다 (선택)
+curl.exe -fL -o Otterminal.exe https://github.com/Biisairo/otterminal/releases/latest/download/Otterminal-windows-amd64.exe
+.\Otterminal.exe start | Out-Host
+.\Otterminal.exe window | Out-Host      # 창을 띄웁니다 (선택)
 ```
+
+otterminal 터미널 안에서는 `otterminal start` 만 치면 됩니다 — 헬퍼(`otterminal.exe`)는 콘솔 판이라
+셸이 기다립니다.
 
 ### 받은 파일 확인
 
@@ -114,8 +130,8 @@ sha256sum -c SHA256SUMS --ignore-missing
 ### 판 확인
 
 ```bash
-./otterminal version
-# otterminal v1.0.3 darwin/arm64 go1.25.4
+otterminal version
+# otterminal v2.0.0 darwin/arm64 go1.27.2
 ```
 
 `dev` 가 나오면 릴리스가 아니라 소스에서 빌드한 것입니다.
@@ -463,7 +479,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 
 브라우저에서 `http://localhost:<PORT>/` 를 열면 즉시 터미널이 뜨고 첫 도구가 자동 생성됩니다.
 
-## 데이터가 어디 있나요 (M5 `G10-3`)
+## 데이터가 어디 있나요
 
 전부 `$OTTERMINAL_HOME`(기본 `~/.otterminal`) 아래에 있습니다. **이 폴더 밖에
 상태를 두지 않습니다.**
@@ -526,7 +542,7 @@ otterminal uninstall --dry-run            # 지울 것을 먼저 봅니다
 `localStorage` 에 있고, 새 탭이 처음 열릴 때 그 값으로 시작합니다. 둘 다
 Backup 의 내보내기에 들어가지 않습니다.
 
-## 지원 범위와 폐기 정책 (M5 `G10-4`)
+## 지원 범위와 폐기 정책
 
 ### 지원하는 것
 

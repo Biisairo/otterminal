@@ -95,6 +95,8 @@ gates:  ## 커밋 전에 도는 것 — 포맷·정적분석·이음매 4종
 	@scripts/check-api-docs.sh
 	@echo "── 단축키 문서 (기본값·라벨·설정 화면·문서가 한 벌인가)"
 	@scripts/check-shortcuts-docs.sh
+	@echo "── 그림 사용 설명서 (링크·그림·크기·목차)"
+	@node scripts/check-manual.mjs
 	@echo "── e2e 의 내부 접근 (app.testing 계약만 쓰는가)"
 	@scripts/check-e2e-private.sh
 	@echo "── 모듈 크기 (500줄 초과 수·최대 줄이 기준선보다 나빠졌는가)"

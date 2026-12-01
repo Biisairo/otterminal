@@ -75,14 +75,15 @@ CLI 판을 만듭니다. CLI 판만 필요하면 `--cli` 를 붙입니다.
 
 ## 처음 5분
 
-**1. 띄웁니다.**
+**1. 띄웁니다.** 앱이면 런처 창의 **시작** 을 누릅니다. CLI 면 이렇게 칩니다.
 
 ```bash
 ./otterminal start
 ```
 
 `✅ otterminal running on http://127.0.0.1:58146 (local-only)` 가 뜨면 준비된 것입니다.
-터미널은 돌려받습니다 — 서버는 뒤에서 계속 돕니다.
+터미널은 돌려받습니다 — 서버는 뒤에서 계속 돕니다. 그 뒤로 otterminal 터미널 안에서는
+`otterminal` 명령을 바로 씁니다(밖의 셸에서 쓰려면 `PATH` 에 `~/.otterminal/bin` 을 더합니다).
 
 **2. 엽니다.** 브라우저에서 `http://localhost:58146` 으로 들어가거나,
 `./otterminal window` 로 주소창 없는 창을 띄웁니다.
@@ -369,6 +370,7 @@ UI 는 **한국어(`ko`)와 영어(`en`)** 로 나오고 기본은 한국어입�
 
 ## 더 읽을 것
 
+- [그림 사용 설명서](docs/manual/README.md) — 설치부터 에이전트까지 화면 그림으로 따라 하기
 - [설치·실행 자세히](docs/external/getting-started.md) — 환경 변수, 격리 실행, 헬퍼 배포
 - [기능 전반](docs/external/features.md) — 창·터미널·Git·편집기·표시 설정·Claude 계정
 - [터미널 안 명령](docs/external/commands.md) — `otterctl` · `edit` · `download` · `detach`
@@ -392,8 +394,9 @@ CI 가 도는 것을 커밋 전에 로컬에서 돌리려면 `make gates` 입니
 입니다. 게이트 목록과 각각을 켠 이유는
 [docs/internal/CI_GATES_SRS.md](docs/internal/CI_GATES_SRS.md) 에 있습니다.
 
-README 의 그림은 `scripts/shots/shoot.sh` 가 다시 찍습니다 — 격리 인스턴스를
-띄워서 찍으므로 개인 정보가 섞이지 않습니다.
+README 의 그림은 `scripts/shots/shoot.sh` 가, 그림 사용 설명서의 그림은
+`scripts/shots/manual.sh` 가 다시 찍습니다 — 격리 인스턴스를 띄워서 찍으므로 개인
+정보가 섞이지 않습니다.
 
 ---
 

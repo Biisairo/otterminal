@@ -215,6 +215,9 @@ jobs:
       - name: 단축키 문서 대조
         run: scripts/check-shortcuts-docs.sh
 
+      - name: 그림 사용 설명서 검사
+        run: node scripts/check-manual.mjs
+
       # M6 `TEST-6` · APP_TESTING_CONTRACT_SRS FR-ATC-13.
       #
       # 값을 옮기는 것보다 **다시 흩어지지 않게 하는 것**이 본체다 — 착수 시
