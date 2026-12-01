@@ -1,5 +1,7 @@
 # Build artifact (scripts/build.sh → ./otterminal) — 루트 한정
 /otterminal
+/otterminal-gui
+/Otterminal.app/
 
 # Runtime artifacts: otter_shared_runtime::install 이 생성하는 bin/*
 /bin
