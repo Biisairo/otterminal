@@ -9,7 +9,7 @@ use super::{Vars, with_env};
 use crate::bundle::{bundle_about, bundle_home_listing};
 use crate::doctor::run_doctor_in;
 use crate::options::DoctorOpts;
-use crate::version::{GO_RUNTIME, VERSION};
+use crate::version::VERSION;
 
 fn zip_entries(p: &Path) -> BTreeMap<String, String> {
     let mut z = zip::ZipArchive::new(File::open(p).expect("번들을 열 수 없다")).unwrap();
@@ -136,7 +136,7 @@ fn about_has_no_home_path() {
     assert!(!about.contains(home), "{about}");
     assert!(
         about.starts_with(&format!(
-            "version: {VERSION}\ntarget: {}\ngo: {GO_RUNTIME}\nhome-exists: true\nlast-exit: ",
+            "version: {VERSION}\ntarget: {}\nhome-exists: true\nlast-exit: ",
             otter_shared_platform::build_target()
         )),
         "{about}"

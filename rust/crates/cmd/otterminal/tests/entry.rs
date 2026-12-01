@@ -58,7 +58,8 @@ fn cli_version_goes_through_dispatch() {
     assert_eq!(out.status.code(), Some(0));
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(s.starts_with("otterminal "), "{s}");
-    assert!(s.ends_with(" go1.27.2\n"), "{s}");
+    assert_eq!(s.trim_end().split(' ').count(), 3, "{s}");
+    assert!(!s.contains("go1."), "{s}");
 }
 
 #[test]

@@ -141,7 +141,7 @@
 ### 현재 상태
 
 **있는 것 (정확히 적는다):**
-- 버전: `-ldflags -X …cli.Version`(`scripts/build.sh:14-16`), 기본 `dev`(`version.go:20`), `otterminal version` 이 판·대상·go 런타임 출력. CHANGELOG 는 Keep a Changelog + SemVer 선언(`CHANGELOG.md:1-4`), 13개 태그와 날짜까지 일치(DOC 확인).
+- 버전: `-ldflags -X …cli.Version`(`scripts/build.sh:14-16`), 기본 `dev`(`version.go:20`), `otterminal version` 이 판과 대상 출력. CHANGELOG 는 Keep a Changelog + SemVer 선언(`CHANGELOG.md:1-4`), 13개 태그와 날짜까지 일치(DOC 확인).
 - 배포 채널: GitHub Releases 단일. 5 대상 바이너리 + `SHA256SUMS`(`release.yml:149`). 게이트: 3 OS 에서 build·vet·`test -race`·doctor·verify(`release.yml:34-57`). 릴리스 노트는 CHANGELOG 절을 자동 추출(`release.yml:158-170`).
 - 프론트 자산 판: 내용 해시 → `index.html` 치환 + SSE `server_hello`(`commands.go:257-263`) → `version-watch.js` 가 판이 다르면 즉시 새로고침. **같은 배포 안에서 옛 JS 가 남는 문제**의 해법이지 릴리스 업데이트 알림이 아니다.
 - 마이그레이션: `internal/ctl/migrate` 는 **v1→v2 1회성 변환기**다 — `workspace.json` 스키마 2, `panes.json→tools.json`, 단축키 id 개명(`settings.go:13-18`), 구 식별자→uuid(`identity.go`). 백업 `.v1.bak`·`.preuuid.bak`(`apply.go:25-29`), `--dry-run`, 서버 실행 중 거부(`cli/migrate.go:41`). 서버는 `schemaVersion < 2` 를 3단계 안내와 함께 거부(`main.go:496-503`).

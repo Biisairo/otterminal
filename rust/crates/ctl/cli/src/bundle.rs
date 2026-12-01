@@ -20,7 +20,7 @@ use crate::env::Env;
 use crate::logcap::HOME_LOGS;
 use crate::options::DoctorOpts;
 use crate::redact::redact_secrets;
-use crate::version::{GO_RUNTIME, VERSION};
+use crate::version::VERSION;
 
 /// 로그마다 담는 끝부분의 크기다. 전문을 담으면 번들이 커지고 비밀이 들어갈 면도 넓어진다.
 const BUNDLE_LOG_TAIL: u64 = 64 << 10;
@@ -91,7 +91,7 @@ pub(crate) fn run_doctor_bundle(
 pub(crate) fn bundle_about(home: &str) -> String {
     let exists = std::fs::metadata(home).is_ok_and(|m| m.is_dir());
     let mut b = format!(
-        "version: {VERSION}\ntarget: {}\ngo: {GO_RUNTIME}\nhome-exists: {exists}\n",
+        "version: {VERSION}\ntarget: {}\nhome-exists: {exists}\n",
         build_target()
     );
     // FR-OBS-17: 마지막 종료가 정상이었는지. 손상과 강제 종료는 증상이 같고 조치가 다르다.

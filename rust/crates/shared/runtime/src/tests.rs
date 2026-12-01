@@ -343,6 +343,7 @@ fn inspect_finds_dangling_and_missing() {
     for n in &names[2..] {
         fs::write(helper_path(bin, n), "x").unwrap();
     }
+    fs::write(daemon_exe(bin), "x").unwrap();
     let shims = otter_shared_otterenv::agent_shims_dir_in(bin);
     fs::create_dir_all(&shims).unwrap();
     fs::write(shims.join("claude"), "x").unwrap();
@@ -373,7 +374,7 @@ fn inspect_fresh_and_partial() {
     assert!(st.installed);
     assert_eq!(
         st.problems.len(),
-        names.len() - 1 + agentadapter::shim_commands().len()
+        names.len() - 1 + agentadapter::shim_commands().len() + 1
     );
 }
 
@@ -718,6 +719,17 @@ fn install_places_daemon_exe_and_records_it() {
     assert!(manifest.lines().any(|l| l == "otterminal"), "{manifest:?}");
     #[cfg(unix)]
     assert_eq!(fs::read_link(helper_path(&bin, "otterctl")).unwrap(), exe);
+}
+
+#[test]
+fn inspect_reports_missing_daemon_exe() {
+    let (_root, bin, _exe) = installed();
+    assert!(inspect_helpers(&bin).problems.is_empty());
+    fs::remove_file(daemon_exe(&bin)).unwrap();
+    let st = inspect_helpers(&bin);
+    assert_eq!(st.problems.len(), 1, "{:?}", st.problems);
+    assert_eq!(st.problems[0].name, "otterminal");
+    assert_eq!(st.problems[0].path, daemon_exe(&bin));
 }
 
 #[cfg(unix)]

@@ -2,7 +2,7 @@
   {
     "args": [],
     "exit": 0,
-    "stdout": "dongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판·대상·go 런타임을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n",
+    "stdout": "dongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판과 대상을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n",
     "stderr": ""
   },
   {
@@ -10,7 +10,7 @@
       "--help"
     ],
     "exit": 0,
-    "stdout": "dongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판·대상·go 런타임을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n",
+    "stdout": "dongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판과 대상을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n",
     "stderr": ""
   },
   {
@@ -18,7 +18,7 @@
       "-h"
     ],
     "exit": 0,
-    "stdout": "dongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판·대상·go 런타임을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n",
+    "stdout": "dongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판과 대상을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n",
     "stderr": ""
   },
   {
@@ -26,7 +26,7 @@
       "help"
     ],
     "exit": 0,
-    "stdout": "dongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판·대상·go 런타임을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n",
+    "stdout": "dongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판과 대상을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n",
     "stderr": ""
   },
   {
@@ -35,7 +35,7 @@
     ],
     "exit": 2,
     "stdout": "",
-    "stderr": "알 수 없는 액션: bogus\n\ndongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판·대상·go 런타임을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n"
+    "stderr": "알 수 없는 액션: bogus\n\ndongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판과 대상을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n"
   },
   {
     "args": [
@@ -43,7 +43,7 @@
     ],
     "exit": 2,
     "stdout": "",
-    "stderr": "알 수 없는 액션: --bogus\n\ndongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판·대상·go 런타임을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n"
+    "stderr": "알 수 없는 액션: --bogus\n\ndongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판과 대상을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n"
   },
   {
     "args": [
@@ -51,7 +51,7 @@
     ],
     "exit": 2,
     "stdout": "",
-    "stderr": "알 수 없는 액션: Start\n\ndongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판·대상·go 런타임을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n"
+    "stderr": "알 수 없는 액션: Start\n\ndongminal dev — 브라우저에서 쓰는 터미널 워크스페이스\n\n사용법:\n  dongminal <action> [옵션]\n\n액션:\n  start      서버를 띄운다 (필요하면 dongminald 도 함께)\n  stop       서버를 정지한다\n  migrate    워크스페이스 데이터를 최신 스키마로 변환한다 (1회성)\n  rollback   workspace.json 을 백업 세대로 되돌린다 (G3-2)\n  window     돌고 있는 서버에 frameless window 를 연다 (서버를 띄우지 않는다)\n  backup     홈 전체를 zip 하나로 담는다 (G4-3)\n  restore    backup 으로 담은 zip 을 홈에 되돌린다 (G4-3)\n  uninstall  무엇을 지울지 보이고, --yes 가 있을 때만 지운다 (G3-4)\n  service    이 OS 의 감독자(launchd·systemd)에 넣을 정의를 만든다 (SEC-23)\n  update     최신 판이 있는지 확인한다 (--check 를 줄 때만 나간다, G3-3)\n  config     설정의 실효값과 출처를 보이고, 설정 파일을 대조한다 (G5-1)\n  health     서버와 dongminald 의 상태를 확인한다\n  doctor     이 호스트에서 플랫폼 계층이 동작하는지 확인한다\n  verify     격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI)\n  otp        OTP 도우미 — 채팅 강제 삭제·강퇴를 사람만 하게 한다 (설치는 sudo, macOS)\n  version    판과 대상을 찍는다 (--version 도 동일)\n\n액션별 옵션은 다음으로 본다:\n  dongminal <action> --help\n\n빌드는 ./scripts/build.sh 가 한다.\n"
   },
   {
     "args": [
@@ -984,7 +984,7 @@
       "--help"
     ],
     "exit": 0,
-    "stdout": "사용법: dongminal version\n\n판·대상(OS/아키텍처)·go 런타임을 찍는다. --version 도 같다.\n",
+    "stdout": "사용법: dongminal version\n\n판과 대상(OS/아키텍처)을 찍는다. --version 도 같다.\n",
     "stderr": ""
   },
   {
@@ -993,7 +993,7 @@
       "-h"
     ],
     "exit": 0,
-    "stdout": "사용법: dongminal version\n\n판·대상(OS/아키텍처)·go 런타임을 찍는다. --version 도 같다.\n",
+    "stdout": "사용법: dongminal version\n\n판과 대상(OS/아키텍처)을 찍는다. --version 도 같다.\n",
     "stderr": ""
   },
   {
@@ -1003,7 +1003,7 @@
     ],
     "exit": 2,
     "stdout": "",
-    "stderr": "알 수 없는 옵션: extra\n\n사용법: dongminal version\n\n판·대상(OS/아키텍처)·go 런타임을 찍는다. --version 도 같다.\n\n"
+    "stderr": "알 수 없는 옵션: extra\n\n사용법: dongminal version\n\n판과 대상(OS/아키텍처)을 찍는다. --version 도 같다.\n\n"
   },
   {
     "args": [

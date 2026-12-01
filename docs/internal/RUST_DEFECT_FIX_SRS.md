@@ -231,7 +231,7 @@
 |---|---|---|
 | X-28 | claude 셈 `--allowedTools=mcp__otterminal` 사전 허용 | 이슈 10 범위 규칙이 뺀다 |
 | X-29 | omp 멤버 오버레이 `match: "otterctl *"` 가 복합 명령을 허용할 수 있음(2.1 보안 검토) | X-28 과 같은 종류(에이전트 사전 허용 설계). 원 SRS(OMP_AGENT_SUPPORT_SRS)에서 다룬다 |
-| X-30 | `version` 셋째 칸 go1.27.2, 릴리즈 go 판 | 사용자 결정 대기(STATUS) |
+| X-30 | `version` 셋째 칸 go1.27.2, 릴리즈 go 판 | 2026-12-02 사용자 결정: 뺀다 (RELEASE_SRS FR-RVN-3 개정) |
 | X-31 | Go 쪽 결함(check-home-layout.sh 소켓 4개, daemon-fingerprint `xargs sum`) | Go 는 고치지 않는다(C-RSP-2) |
 
 ### 6.5 라이브러리·런타임 한계로 남는 차이 (SRS 3.7 등재 제안)

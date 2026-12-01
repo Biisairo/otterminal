@@ -351,7 +351,7 @@ R3·R4 는 게이트가 12개라 한 묶음이 크다. 사람이 부족하면 R3
 |---|---|---|---|
 | Q-GRM-1 | Linux 산출물을 정적 링크(musl)로 할까, glibc 동적 링크(gnu)로 할까 | **musl 정적** | Go 판은 `CGO_ENABLED=0` 정적 바이너리다. gnu 로 바꾸면 오래된 glibc 나 Alpine 에서 돌지 않고, 릴리스 노트의 "의존이 필요 없습니다" 가 거짓이 된다. 샌드박스 헬퍼가 컨테이너 안에 넣는 바이너리도 같은 파일이다. 대가: musl 의 메모리 할당기가 느릴 수 있어 NFR-RSP-3 를 다시 재야 한다 |
 | Q-GRM-2 | 교차 빌드 도구와 CI 러너 배치 | **CI 는 대상 OS 러너에서 원생 빌드**(darwin=macOS, linux 둘=ubuntu + musl 교차 링커 또는 `cargo-zigbuild`, windows=windows 러너). 로컬 `--os` 는 툴체인이 없으면 FR-GRM-7 로 실패 | 새 도구를 가장 적게 들인다. `build-others` job 은 둘로 나뉘지만 아티팩트 이름 `dist-others` 는 한 job 이 모아 올리면 유지된다 |
-| Q-GRM-3 | `otterminal version` 셋째 칸 `go1.27.2` 를 남길까 | **남긴다**(지금 그대로) | 이 이슈의 기준이 "출력 같음" 이다. 바꾸려면 RELEASE_SRS 의 출력 형식 결정이 먼저다 |
+| Q-GRM-3 | `otterminal version` 셋째 칸 `go1.27.2` 를 남길까 | **남긴다**(지금 그대로) → **2026-12-02 사용자 결정으로 뺀다** (RELEASE_SRS FR-RVN-3 개정) | 이 이슈의 기준이 "출력 같음" 이다. 바꾸려면 RELEASE_SRS 의 출력 형식 결정이 먼저다 |
 | Q-GRM-4 | Go 참조 대조 시험(go_parity 둘, go_interop 다섯, parity/run.sh)을 어떻게 남길까 | **선택 실행으로 남긴다**: `OTTER_GO_REF_SRC=<main 의 worktree>` 가 있을 때만 그 트리에서 `go build` 한다. `testdata/go*/main.go` 다섯 벌은 남기되 import 경로가 main 트리에서 풀리게 한다 | 운영 전환 전까지 상호 운용(FR-RSP-20~23) 대조가 필요하다. 기본 시험은 Go 없이 초록이다 |
 | Q-GRM-5 | Cargo 워크스페이스를 `rust/` 에 둘까 뿌리로 옮길까 | **`rust/` 유지** | 옮기면 수백 개 경로·문서·이슈가 바뀐다. 관측 표면(명령·산출물)에는 차이가 없다 |
 | Q-GRM-6 | 커버리지 아티팩트 `coverage` 를 어떻게 할까 | **`cargo-llvm-cov` 로 같은 이름의 아티팩트**(lcov). 도구 도입이 안 되면 단계를 지우고 사유를 적는다 | Go 판도 실패시키지 않는 정보용 단계다 |

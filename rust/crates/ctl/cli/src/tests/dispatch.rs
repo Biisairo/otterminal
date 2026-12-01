@@ -1,7 +1,7 @@
 use otter_shared_platform::build_target;
 
 use super::dispatch;
-use crate::{GO_RUNTIME, VERSION, action_names, help, run_version, usage};
+use crate::{VERSION, action_names, help, run_version, usage};
 
 // FR-CLI-1/2: 무인자·-h·--help 는 help 를 내고 0 으로 끝난다.
 #[test]
@@ -60,16 +60,12 @@ fn version_defaults_to_dev() {
     }
 }
 
-// FR-RVN-3: 대상과 런타임을 함께 찍는다.
 #[test]
-fn run_version_reports_target_and_runtime() {
+fn run_version_reports_target() {
     let mut out = Vec::new();
     assert_eq!(run_version(&mut out), 0);
     let out = String::from_utf8(out).unwrap();
-    assert_eq!(
-        out,
-        format!("otterminal {VERSION} {} {GO_RUNTIME}\n", build_target())
-    );
+    assert_eq!(out, format!("otterminal {VERSION} {}\n", build_target()));
 }
 
 #[test]

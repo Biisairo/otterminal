@@ -91,6 +91,7 @@ fn silent_on_healthy_helpers() {
     for n in otterenv::helper_names() {
         write_exe(&bin.join(format!("{n}{}", suffix())));
     }
+    write_exe(&bin.join(format!("{}{}", otterenv::DAEMON_EXE_NAME, suffix())));
     let shims = otterenv::agent_shims_dir_in(&bin);
     std::fs::create_dir_all(&shims).unwrap();
     for n in otter_shared_agentadapter::shim_commands() {
@@ -101,9 +102,32 @@ fn silent_on_healthy_helpers() {
     assert!(
         out.ends_with(&format!(
             "✅ 헬퍼 {}개 실행 가능 ({})\n",
-            otterenv::helper_names().len(),
+            otterenv::helper_names().len() + 1,
             otter_gocompat::filepath::join(&[d.path().to_str().unwrap(), "bin"])
         )),
+        "{out}"
+    );
+}
+
+#[test]
+fn missing_daemon_exe_is_reported() {
+    let srv = FakeServer::start(200, "");
+    let d = tempfile::tempdir().unwrap();
+    let bin = d.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for n in otterenv::helper_names() {
+        write_exe(&bin.join(format!("{n}{}", suffix())));
+    }
+    let shims = otterenv::agent_shims_dir_in(&bin);
+    std::fs::create_dir_all(&shims).unwrap();
+    for n in otter_shared_agentadapter::shim_commands() {
+        write_exe(&shims.join(format!("{n}{}", suffix())));
+    }
+    let (code, out, _) = run(d.path(), &srv.port);
+    assert_eq!(code, 1, "{out}");
+    let want = bin.join(format!("{}{}", otterenv::DAEMON_EXE_NAME, suffix()));
+    assert!(
+        out.contains(&format!("❌ 헬퍼 {}", want.display())),
         "{out}"
     );
 }

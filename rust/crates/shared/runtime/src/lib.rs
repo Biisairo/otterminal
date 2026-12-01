@@ -244,7 +244,9 @@ pub struct HelperStatus {
 pub fn inspect_helpers(bin_dir: &Path) -> HelperStatus {
     let mut st = HelperStatus::default();
     let mut bad = Vec::new();
-    for (name, p) in helper_files(bin_dir) {
+    let mut files = helper_files(bin_dir);
+    files.push((otter_shared_otterenv::DAEMON_EXE_NAME, daemon_exe(bin_dir)));
+    for (name, p) in files {
         if fs::symlink_metadata(&p).is_ok() {
             st.installed = true;
         }

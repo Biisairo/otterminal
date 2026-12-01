@@ -101,7 +101,7 @@ pub(crate) fn run_health_in(
         let _ = writeln!(
             stdout,
             "✅ 헬퍼 {}개 실행 가능 ({bin_dir})",
-            otterenv::helper_names().len()
+            otterenv::helper_names().len() + 1
         );
     }
 

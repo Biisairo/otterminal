@@ -70,5 +70,5 @@ pub use stop::run_stop;
 pub use uninstall::{UninstallOpts, parse_uninstall, run_uninstall};
 pub use update::{UpdateOpts, parse_update, run_update};
 pub use verify::run_verify;
-pub use version::{GO_RUNTIME, VERSION, parse_version, run_version, usage_version};
+pub use version::{VERSION, parse_version, run_version, usage_version};
 pub use window::{Opener, run_window};

@@ -102,7 +102,12 @@ git 은 모든 판을 영구히 보관하고, **바이너리는 델타 압축이
 산출물이 구별되어야 한다** — 결함 보고에서 그 둘을 섞으면 재현이 불가능해진다.
 
 **FR-RVN-3** `otterminal version` 과 `otterminal --version` 이 버전을 낸다. 함께 찍는
-것은 `GOOS/GOARCH` 와 go 런타임 판이다 — 어느 대상을 받았는지가 곧 질문이 된다.
+것은 대상(`<os>/<arch>`)이다 — 어느 대상을 받았는지가 곧 질문이 된다. 출력은
+`otterminal <판> <os>/<arch>` 한 줄이다. 진단 번들의 판 정보에도 go 런타임 줄을 싣지 않는다.
+
+개정 2026-12-02 (사용자 결정) — 이전: 셋째 칸에 go 런타임 판(`go1.27.2`)을 찍었다(Rust 이식 때 Go
+기준선과 출력을 맞추려고 남긴 값). 새: 그 칸과 번들의 `go:` 줄을 뺀다. 이유: 바이너리는 Rust 로
+만들어져 그 값이 사실이 아니고, 이용자에게 Go 가 쓰인 것처럼 보인다.
 
 **FR-RVN-4** `build.sh` 는 환경변수 `VERSION` 을 받아 FR-RVN-1 로 넘긴다. 비면 주입
 하지 않는다(= `dev`).
@@ -278,7 +283,7 @@ git 은 모든 판을 영구히 보관하고, **바이너리는 델타 압축이
 
 ### 8.2 확인한 것
 
-- `VERSION=v1.0.0 scripts/build.sh` → `otterminal v1.0.0 darwin/arm64 go1.25.4`
+- `VERSION=v1.0.0 scripts/build.sh` → `otterminal v1.0.0 darwin/arm64`
 - `VERSION` 없이 빌드하면 `dev`
 - 릴리스 본문 생성을 로컬에서 재현 — 코드 펜스·백슬래시·태그 치환이 정확히 렌더된다
 - `go run ./cmd/otterminal verify` 가 22/22 — 게이트가 `go run` 경로에서 성립한다

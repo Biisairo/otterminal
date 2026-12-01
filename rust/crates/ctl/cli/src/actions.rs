@@ -224,7 +224,7 @@ pub(crate) fn actions() -> Vec<Action> {
         // `--version` 별칭은 dispatch 가 처리한다.
         Action {
             name: "version",
-            brief: "판·대상·go 런타임을 찍는다 (--version 도 동일)",
+            brief: "판과 대상을 찍는다 (--version 도 동일)",
             usage: usage_version,
             run: |rest, _, _, out, err| {
                 drive("version", parse_version(rest), out, err, |(), out, _| {
