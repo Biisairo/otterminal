@@ -1,5 +1,6 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use base64::Engine;
@@ -94,23 +95,43 @@ fn sweep(root: &Path, mine: &Path) {
     }
 }
 
-fn image_dir() -> Result<&'static Path, String> {
-    static DIR: OnceLock<Result<PathBuf, String>> = OnceLock::new();
-    DIR.get_or_init(|| {
-        let mut b = tempfile::Builder::new();
-        b.prefix(IMAGE_DIR);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            b.permissions(std::fs::Permissions::from_mode(PRIVATE_DIR_MODE));
-        }
-        b.tempdir()
-            .map(tempfile::TempDir::keep)
-            .map_err(|e| e.to_string())
-    })
-    .as_ref()
-    .map(PathBuf::as_path)
-    .map_err(Clone::clone)
+fn new_dir() -> Result<PathBuf, String> {
+    let mut b = tempfile::Builder::new();
+    b.prefix(IMAGE_DIR);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        b.permissions(std::fs::Permissions::from_mode(PRIVATE_DIR_MODE));
+    }
+    b.tempdir()
+        .map(tempfile::TempDir::keep)
+        .map_err(|e| e.to_string())
+}
+
+fn image_dir() -> Result<PathBuf, String> {
+    static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+    let mut g = DIR.lock().unwrap_or_else(|e| e.into_inner());
+    let live = g.as_ref().filter(|d| {
+        std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink())
+    });
+    let dir = match live {
+        Some(d) => d.clone(),
+        None => new_dir()?,
+    };
+    if let Ok(f) = std::fs::File::open(&dir) {
+        let _ = f.set_modified(SystemTime::now());
+    }
+    *g = Some(dir.clone());
+    Ok(dir)
+}
+
+fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let _ = std::fs::remove_file(path);
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?
+        .write_all(bytes)
 }
 
 fn read_image(path: &str) -> Result<Vec<u8>, ToolResult> {
@@ -211,9 +232,9 @@ impl ChatMcp {
             Ok(d) => d,
             Err(e) => return tool_error(chatwire::CODE_BAD_REQUEST, &e),
         };
-        sweep(&std::env::temp_dir(), dir);
+        sweep(&std::env::temp_dir(), &dir);
         let path = dir.join(format!("{}.{}", a.id, ci::ext(&r.mime)));
-        if let Err(e) = std::fs::write(&path, &bytes) {
+        if let Err(e) = write_new(&path, &bytes) {
             return tool_error(chatwire::CODE_BAD_REQUEST, &e.to_string());
         }
         tool_text(&ImageFile {
