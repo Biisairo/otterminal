@@ -155,6 +155,21 @@ ctl/cli (액션 표·dispatch)               │             ANSI 해석·글꼴
 | FR-GUI-115 | Linux GUI 판은 AppImage `Otterminal-linux-<x86_64\|aarch64>.AppImage` 로 낸다. AppDir 은 `AppRun`·`otterminal.desktop`·`otterminal.png`·`usr/bin/otterminal`·`usr/share/licenses/otterminal/NotoSansKR-OFL.txt` 다. 만들 때 appimagetool·type2-runtime 은 판과 sha256 을 고정해 받는다. | 필수 |
 | FR-GUI-116 | AppImage 의 `AppRun` 은 `usr/bin/otterminal` 을 `${XDG_DATA_HOME:-$HOME/.local/share}/otterminal/app/<판>/otterminal` 에 복사하고(내용이 같으면 두고) 그것을 인자 그대로 실행한다. 이유: AppImage 안의 경로는 그 AppImage 가 끝나면 사라지는데, 런처가 띄운 배경 서버·데몬은 자기 실행 파일 경로로 다시 뜬다. | 필수 |
 
+### 3.1b 그냥 빌드하면 앱이 나온다 (개정 2026-12-02)
+
+> 사용자 결정(2026-12-02): "그냥 빌드하면 앱이 나와야 한다. CLI 환경의 리눅스를 제외하면 전부 앱이 나와야 한다. 앱으로 CLI 도 부를 수 있어야 한다." CLI 는 앱 경로를 직접 부르는 방식으로 하고(새 파일 없음), 릴리스의 macOS·Windows 는 앱만 낸다.
+> 이전: `scripts/build.sh` 는 어디서나 CLI 판을 만들고 GUI 판은 `--gui` 를 줄 때만 만들었다. 릴리스는 macOS·Windows 에도 CLI 전용 파일을 함께 냈다.
+> 새: 아래 FR-GUI-120~125. FR-GUI-3·4·7·112·114 의 이름·기본값은 이 절이 앞선다. 이유: GUI 판은 CLI 동작이 같으므로(C-4) macOS·Windows 사용자가 파일을 고를 필요가 없다. Linux 는 화면 없는 서버에서 쓰는 일이 많아 CLI 가 기본이다.
+
+| ID | 요구 | 등급 |
+|---|---|---|
+| FR-GUI-120 | 호스트 빌드(`scripts/build.sh`)는 macOS·Windows 에서 GUI 판이다. macOS 는 `./$BINARY`(GUI 판)와 그 옆의 `Otterminal.app` 을(`BINARY` 가 경로이면 그 폴더에), Windows 는 `./$BINARY`(GUI 판)을 만든다. Linux 는 CLI 판 `./$BINARY` 다. `--cli` 는 어느 OS 에서나 CLI 판만 만든다. `--gui` 는 Linux 에서도 GUI 판을 만든다. | 필수 |
+| FR-GUI-121 | 대상 빌드(`--os`)의 기본은 `darwin` → `Otterminal-darwin-<arch>.app.zip`(`--arch` 를 주지 않으면 `universal`), `windows` → `Otterminal-windows-amd64.exe`(GUI 판, 아이콘·판 정보), `linux` → CLI 판 `otterminal-linux-<arch>` 다. `--gui --os linux` 는 AppImage, `--cli --os darwin\|windows` 는 CLI 판 `otterminal-<os>-<arch>[.exe]` 다. | 필수 |
+| FR-GUI-122 | `--all` 은 macOS universal 앱, Windows 앱, Linux CLI 판 둘을 만든다. `--all --gui` 는 Linux AppImage 둘도 만든다. | 필수 |
+| FR-GUI-123 | 릴리스는 macOS·Windows 의 CLI 전용 파일을 내지 않는다. 애셋은 `Otterminal-darwin-universal.app.zip`·`Otterminal-windows-amd64.exe`·`otterminal-linux-{amd64,arm64}`·`Otterminal-linux-{x86_64,aarch64}.AppImage`·`NotoSansKR-OFL.txt`·체크섬과 서명이다. Linux CLI 판의 정적 링크 검사는 그대로다. | 필수 |
+| FR-GUI-124 | 앱으로 CLI 를 부르는 법을 README·릴리스 노트에 적는다. macOS 는 `/Applications/Otterminal.app/Contents/MacOS/otterminal <액션>` 이다. Windows 앱은 GUI subsystem 이라 셸이 끝나기를 기다리지 않으므로 PowerShell 은 `.\Otterminal-windows-amd64.exe <액션> \| Out-Host`, cmd 는 `start /wait` 로 부른다고 적는다. | 필수 |
+| FR-GUI-125 | 서버만 필요한 빌드는 `--cli` 를 쓴다: CI 의 e2e 바이너리 빌드, verify 의 Windows·Linux 런타임 검사, `scripts/perf-probe.sh`·`scripts/verify-isolated.sh`. | 필수 |
+
 ### 3.2 진입 (묶음 E)
 
 | ID | 요구 | 등급 |
@@ -326,6 +341,10 @@ ctl/cli (액션 표·dispatch)               │             ANSI 해석·글꼴
 | TC-GUI-34 | FR-GUI-115·116 | `gui_appdir`: AppDir 구조와 `.desktop`(`Exec=otterminal`·`Icon=otterminal`). AppRun 을 가짜 바이너리로 실행하면 XDG 자리에 복사하고 인자를 그대로 넘긴다. 두 번째 실행은 다시 복사하지 않는다. `gui_dist_name linux amd64` 는 `Otterminal-linux-x86_64.AppImage` |
 | TC-GUI-35 | FR-GUI-114 | build.rs 가 windows·gui 일 때만 리소스를 넣는다 — 교차 검사(`check-cross.sh`)와 release CI 의 Windows GUI 빌드, `.rc` 가 아이콘·판 정보를 담는지(node 시험) |
 | TC-GUI-36 | FR-GUI-27 개정 | `Status::restart_enabled`: 실행 중이고 액션이 돌지 않을 때만 참. 확인 중·꺼짐·실행 중+액션 중이면 거짓. 문구 `launcher.restart` 가 두 언어 표에 있다 |
+| TC-GUI-37 | FR-GUI-120·121 | `build_kind <os> <cli> <gui>`: darwin·windows → app, linux → cli, `--cli` → cli, `--gui` → app. `gui_dist_name windows amd64` 은 `Otterminal-windows-amd64.exe`. `build.sh -h` 에 `--cli` 가 있다 |
+| TC-GUI-38 | FR-GUI-123 | `release.yml`: 발행의 필수 애셋에 `otterminal-darwin-*`·`otterminal-windows-amd64.exe` 가 없고 FR-GUI-123 의 애셋이 있다. CLI 판 darwin·windows 빌드 작업이 없다. Linux CLI 정적 링크 검사는 그대로다 |
+| TC-GUI-39 | FR-GUI-125 | `e2e.yml`·`verify.yml` 의 호스트 빌드, `perf-probe.sh`·`verify-isolated.sh` 가 `--cli` 를 준다 |
+| TC-GUI-40 | FR-GUI-124 | README 와 release.yml 안내문에 `Otterminal.app/Contents/MacOS/otterminal` 과 `Out-Host` 가 있다 |
 | TC-GUI-15 | FR-GUI-61~65 | OS 별 권한 상승 명령 조립. 공백·따옴표·역슬래시·한글이 든 경로. 취소 판정 |
 | TC-GUI-16 | FR-GUI-70 | 내장 테마 54종을 읽는다. 이름·mode·ui 11키·terminal 22키 |
 | TC-GUI-17 | FR-GUI-71 | 순서 ①②③과 대체(파일 없음·깨진 JSON·없는 이름·customTheme 의 색이 아닌 값) |

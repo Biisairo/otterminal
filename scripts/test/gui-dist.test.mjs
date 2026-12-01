@@ -39,7 +39,7 @@ test('TC-GUI-26: GUI 판 대상 triple — linux 는 glibc, 나머지는 CLI 판
 test('TC-GUI-26: GUI 판 산출물 이름', () => {
   assert.equal(out('gui_dist_name', 'linux', 'amd64'), 'Otterminal-linux-x86_64.AppImage');
   assert.equal(out('gui_dist_name', 'linux', 'arm64'), 'Otterminal-linux-aarch64.AppImage');
-  assert.equal(out('gui_dist_name', 'windows', 'amd64'), 'otterminal-windows-amd64-gui.exe');
+  assert.equal(out('gui_dist_name', 'windows', 'amd64'), 'Otterminal-windows-amd64.exe');
   assert.equal(out('gui_dist_name', 'darwin', 'arm64'), 'Otterminal-darwin-arm64.app.zip');
   assert.equal(out('gui_dist_name', 'darwin', 'universal'), 'Otterminal-darwin-universal.app.zip');
   assert.notEqual(sh('gui_dist_name', 'linux', 'universal').status, 0);
@@ -49,6 +49,36 @@ test('TC-GUI-26: GUI 판 산출물 이름', () => {
 test('TC-GUI-26: build.sh 도움말에 --gui 가 있다', () => {
   const help = execFileSync(path.join(root, 'scripts/build.sh'), ['-h'], { cwd: root, encoding: 'utf8' });
   assert.match(help, /--gui/);
+});
+
+test('TC-GUI-37: 기본은 macOS·Windows 앱, Linux CLI. --cli·--gui 가 이긴다', () => {
+  assert.equal(out('build_kind', 'darwin', '', ''), 'app');
+  assert.equal(out('build_kind', 'windows', '', ''), 'app');
+  assert.equal(out('build_kind', 'linux', '', ''), 'cli');
+  for (const os of ['darwin', 'windows', 'linux']) {
+    assert.equal(out('build_kind', os, '1', ''), 'cli', os);
+    assert.equal(out('build_kind', os, '', '1'), 'app', os);
+  }
+  const help = execFileSync(path.join(root, 'scripts/build.sh'), ['-h'], { cwd: root, encoding: 'utf8' });
+  assert.match(help, /--cli/);
+});
+
+test('TC-GUI-39: 서버만 필요한 빌드는 --cli 를 준다', () => {
+  const e2e = fs.readFileSync(path.join(root, '.github/workflows/e2e.yml'), 'utf8');
+  assert.match(e2e, /BINARY="\$\(basename "\$OTTER_E2E_PREBUILT_BIN"\)" scripts\/build\.sh --cli/);
+  const v = fs.readFileSync(path.join(root, '.github/workflows/verify.yml'), 'utf8');
+  assert.match(v, /BINARY=otterminal\.exe scripts\/build\.sh --cli/);
+  assert.match(v, /run: scripts\/build\.sh --cli/);
+  for (const f of ['scripts/perf-probe.sh', 'scripts/verify-isolated.sh'])
+    assert.match(fs.readFileSync(path.join(root, f), 'utf8'), /scripts\/build\.sh --cli/, f);
+});
+
+test('TC-GUI-40: 앱으로 CLI 를 부르는 법이 안내에 있다', () => {
+  for (const f of ['README.md', '.github/workflows/release.yml']) {
+    const s = fs.readFileSync(path.join(root, f), 'utf8');
+    assert.ok(s.includes('Otterminal.app/Contents/MacOS/otterminal'), f);
+    assert.ok(s.includes('Out-Host'), f);
+  }
 });
 
 test('TC-GUI-27: 번들 구조·Info.plist·OFL', () => {
@@ -171,16 +201,21 @@ test('TC-GUI-35: Windows 리소스 원본은 아이콘과 판 정보를 담고, 
 test('TC-GUI-30: release.yml 이 GUI 판을 빌드하고 발행한다', () => {
   const y = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
   for (const s of [
-    'scripts/build.sh --gui --os darwin --arch universal',
+    'scripts/build.sh --os darwin --arch universal',
     'scripts/build.sh --gui --os linux --arch ${{ matrix.arch }}',
-    'scripts/build.sh --gui --os windows --arch amd64',
+    'scripts/build.sh --os windows --arch amd64',
   ]) assert.ok(y.includes(s), `없다: ${s}`);
   const pub = y.slice(y.indexOf('  publish:'));
   for (const a of [
     'Otterminal-darwin-universal.app.zip',
-    'Otterminal-linux-x86_64.AppImage', 'Otterminal-linux-aarch64.AppImage', 'otterminal-windows-amd64-gui.exe',
+    'Otterminal-linux-x86_64.AppImage', 'Otterminal-linux-aarch64.AppImage', 'Otterminal-windows-amd64.exe',
+    'otterminal-linux-amd64', 'otterminal-linux-arm64',
     'NotoSansKR-OFL.txt',
   ]) assert.ok(pub.includes(a), `발행 목록에 없다: ${a}`);
+  const expected = pub.slice(pub.indexOf('expected=('), pub.indexOf(')', pub.indexOf('expected=(')));
+  for (const gone of ['otterminal-darwin-arm64', 'otterminal-darwin-amd64', 'otterminal-windows-amd64.exe'])
+    assert.ok(!expected.includes(gone + ' ') && !expected.includes(gone + '\n') && !expected.endsWith(gone), `TC-GUI-38: CLI 전용 애셋이 남았다: ${gone}`);
+  for (const job of ['  build-darwin:', '  build-windows:']) assert.ok(!y.includes(job), `TC-GUI-38: CLI 판 작업이 남았다: ${job}`);
   for (const job of ['build-gui-darwin:', 'build-gui-linux:', 'build-gui-windows:'])
     assert.ok(pub.match(/needs: \[([^\]]*)\]/)[1].includes(job.slice(0, -1)), `publish 가 ${job} 를 기다리지 않는다`);
   assert.match(y, /statically linked\|static-pie linked/);

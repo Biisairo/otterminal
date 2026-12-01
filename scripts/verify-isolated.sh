@@ -20,5 +20,5 @@ cd "$REPO_ROOT"
 
 BIN="$REPO_ROOT/otterminal"
 # 빌드 줄과 `health --daemon` 은 버린다 — 이 스크립트의 출력은 verify 의 보고뿐이다.
-BINARY="$BIN" scripts/build.sh >/dev/null
+BINARY="$BIN" scripts/build.sh --cli >/dev/null
 exec "$BIN" verify "$@"

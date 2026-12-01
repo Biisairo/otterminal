@@ -130,7 +130,7 @@ jobs:
           cache-key: e2e
       - name: 바이너리 빌드
         shell: bash
-        run: BINARY="$(basename "$OTTER_E2E_PREBUILT_BIN")" scripts/build.sh
+        run: BINARY="$(basename "$OTTER_E2E_PREBUILT_BIN")" scripts/build.sh --cli
 
       # 리포터를 둘 세운다. `html` 은 실패 시 올리는 artifact 의 것이고, `line` 은
       # **로그에 남는 것**이다 — html 만 두면 job 로그에 서버 로그만 남아, 무엇이

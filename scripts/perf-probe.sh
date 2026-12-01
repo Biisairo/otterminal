@@ -53,7 +53,7 @@ if [[ -z "$PORT" ]]; then
   # **격리가 기본이다.** 운영 인스턴스에 대고 재면 그쪽 부하가 값에 섞이고,
   # 반대로 측정이 그쪽을 느리게 만든다.
   echo "── 격리 인스턴스를 띄운다"
-  BINARY=otterminal scripts/build.sh >/dev/null || exit 1
+  BINARY=otterminal scripts/build.sh --cli >/dev/null || exit 1
   HOME_DIR=$(mktemp -d)
   # **자기 전제를 스스로 세운다.** 이 스크립트는 otterminal 도구 안에서 돌 수 있고,
   # 그 셸에는 사용자의 실제 인스턴스를 가리키는 `OTTERMINAL_*` 가 심겨 있다

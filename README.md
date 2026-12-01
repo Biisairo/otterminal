@@ -15,24 +15,43 @@
 
 ## 설치
 
-자기 OS 것 하나만 받으면 됩니다.
+자기 OS 것 하나만 받으면 됩니다. macOS·Windows 는 앱 하나가 창(런처)과 CLI 를 모두 합니다.
 
-**macOS (Apple Silicon)**
+**macOS** (Apple Silicon·Intel 공용 앱)
 
 ```bash
-curl -fL -o otterminal https://github.com/Biisairo/otterminal/releases/latest/download/otterminal-darwin-arm64
-chmod +x otterminal && xattr -d com.apple.quarantine otterminal
-./otterminal start
-./otterminal window
+curl -fL -o Otterminal.app.zip https://github.com/Biisairo/otterminal/releases/latest/download/Otterminal-darwin-universal.app.zip
+ditto -x -k Otterminal.app.zip /Applications
+xattr -dr com.apple.quarantine /Applications/Otterminal.app
+open /Applications/Otterminal.app
 ```
 
-Intel 맥이면 `darwin-arm64` 를 `darwin-amd64` 로 바꾸세요.
+더블클릭하면 런처 창이 뜹니다. 터미널에서 CLI 로 쓸 때는 앱 안의 실행 파일을 그대로 부릅니다.
+
+```bash
+/Applications/Otterminal.app/Contents/MacOS/otterminal start
+/Applications/Otterminal.app/Contents/MacOS/otterminal window
+```
 
 > `xattr` 한 줄이 필요한 이유는 코드 서명·공증을 하지 않았기 때문입니다. 건너뛰면
 > macOS 가 **"개발자를 확인할 수 없어 열 수 없습니다"** 로 막습니다. 프로그램이
-> 깨진 것이 아닙니다.
+> 깨진 것이 아닙니다. Finder 에서 앱을 우클릭 ▸ 열기 로 열어도 됩니다.
 
-**Linux · WSL**
+**Windows 10 1809+** (앱)
+
+[`Otterminal-windows-amd64.exe`](https://github.com/Biisairo/otterminal/releases/latest/download/Otterminal-windows-amd64.exe) 를 받아 더블클릭합니다.
+SmartScreen 이 막으면 '추가 정보 ▸ 실행' 을 누릅니다. 이 앱은 창 프로그램이라 셸이 끝나기를
+기다리지 않으므로, 터미널에서 CLI 로 쓸 때는 출력을 받도록 이렇게 부릅니다.
+
+```powershell
+curl.exe -fL -o Otterminal.exe https://github.com/Biisairo/otterminal/releases/latest/download/Otterminal-windows-amd64.exe
+.\Otterminal.exe start | Out-Host
+.\Otterminal.exe window | Out-Host
+```
+
+cmd 에서는 `start /wait Otterminal.exe start` 처럼 부릅니다.
+
+**Linux · WSL** (CLI)
 
 ```bash
 curl -fL -o otterminal https://github.com/Biisairo/otterminal/releases/latest/download/otterminal-linux-amd64
@@ -42,29 +61,12 @@ chmod +x otterminal
 
 ARM 이면 `linux-amd64` 를 `linux-arm64` 로.
 
-**Windows 10 1809+** (PowerShell)
+**Linux 데스크톱** (앱) — [`Otterminal-linux-x86_64.AppImage`](https://github.com/Biisairo/otterminal/releases/latest/download/Otterminal-linux-x86_64.AppImage)(ARM 은
+`aarch64`)를 받아 실행 권한을 주고 더블클릭합니다. 처음 실행할 때 `~/.local/share/otterminal/app/` 에 실행
+파일을 복사해 그 자리에서 돕니다 — 창을 닫아도 배경 서버가 계속 돌 수 있게 하기 위해서입니다.
 
-```powershell
-curl.exe -fL -o otterminal.exe https://github.com/Biisairo/otterminal/releases/latest/download/otterminal-windows-amd64.exe
-.\otterminal.exe start
-.\otterminal.exe window
-```
-
-**GUI 판 — 받아서 더블클릭하면 실행됩니다**
-
-명령 대신 창에서 옵션을 골라 실행하고 싶으면 GUI 판을 받습니다. 인자 없이 실행하면 창이 뜨고,
-인자를 주면 CLI 판과 똑같이 동작합니다.
-
-| OS | 받을 파일 | 실행 |
-|---|---|---|
-| macOS (Apple Silicon·Intel) | [`Otterminal-darwin-universal.app.zip`](https://github.com/Biisairo/otterminal/releases/latest/download/Otterminal-darwin-universal.app.zip) | 풀어서 `Otterminal.app` 을 응용 프로그램 폴더로 옮기고 더블클릭 |
-| Windows 10 1809+ | [`otterminal-windows-amd64-gui.exe`](https://github.com/Biisairo/otterminal/releases/latest/download/otterminal-windows-amd64-gui.exe) | 더블클릭 |
-| Linux x86_64 | [`Otterminal-linux-x86_64.AppImage`](https://github.com/Biisairo/otterminal/releases/latest/download/Otterminal-linux-x86_64.AppImage) | 실행 권한을 주고 더블클릭 (ARM 은 `aarch64`) |
-
-> 서명·공증을 하지 않았습니다. macOS 는 처음 한 번 `xattr -dr com.apple.quarantine /Applications/Otterminal.app`
-> 을 실행하거나 Finder 에서 우클릭 ▸ 열기 로 엽니다. Windows 는 SmartScreen 이 막으면 '추가 정보 ▸ 실행' 을 누릅니다.
-> Linux AppImage 는 처음 실행할 때 `~/.local/share/otterminal/app/` 에 실행 파일을 복사해 그 자리에서 돕니다 —
-> 창을 닫아도 배경 서버가 계속 돌 수 있게 하기 위해서입니다.
+**직접 빌드** — `scripts/build.sh` 는 macOS·Windows 에서 앱을(macOS 는 `./Otterminal.app` 도), Linux 에서
+CLI 판을 만듭니다. CLI 판만 필요하면 `--cli` 를 붙입니다.
 
 받은 파일이 맞는지 확인하려면 릴리스 페이지의 `SHA256SUMS` 를 함께 받아
 `sha256sum -c SHA256SUMS --ignore-missing` 을 돌리면 됩니다.

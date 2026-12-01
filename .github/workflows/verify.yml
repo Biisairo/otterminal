@@ -448,7 +448,7 @@ jobs:
       # 이름을 준다 (Go 판의 `-o otterminal.exe` 와 같은 파일).
       - name: 바이너리 빌드
         shell: bash
-        run: BINARY=otterminal.exe scripts/build.sh
+        run: BINARY=otterminal.exe scripts/build.sh --cli
 
       # doctor 는 플랫폼 계층을 계층별로 실제 실행한다. 실패하면 어느 계층에서
       # 무슨 오류였는지 그대로 나온다.
@@ -475,7 +475,7 @@ jobs:
           cache-key: runtime
 
       - name: 바이너리 빌드
-        run: scripts/build.sh
+        run: scripts/build.sh --cli
 
       - name: doctor
         run: OTTERMINAL_HOME="$RUNNER_TEMP/otter-doctor" ./otterminal doctor

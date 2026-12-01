@@ -24,19 +24,26 @@ otterminal 빌드
 
 사용법:
   scripts/build.sh                          호스트용 하나 → ./$BINARY
+                                            macOS·Windows 는 앱(GUI 판), macOS 는 ./Otterminal.app 도
+                                            Linux 는 CLI 판
   scripts/build.sh --all                    배포 대상 전부 → $DIST/
   scripts/build.sh --os <os> [--arch <arch>] 대상 하나만 → $DIST/
-  scripts/build.sh --gui [...]              위와 같되 GUI 판 (호스트: ./$BINARY-gui, macOS 는 ./Otterminal.app 도)
+  scripts/build.sh --cli [...]              어느 OS 에서나 CLI 판만
 
 옵션:
   --all              아래 대상 전부를 빌드한다
   --os <os>          darwin | linux | windows
   --arch <arch>      amd64 | arm64  (기본: amd64)
-  --gui              더블클릭으로 실행하는 GUI 판을 만든다 (--features gui)
-                     macOS  --arch universal → Otterminal-darwin-universal.app.zip
-                     linux  Otterminal-linux-<x86_64|aarch64>.AppImage
-                            (APPIMAGETOOL·APPIMAGE_RUNTIME 에 appimagetool·type2-runtime 경로)
-                     windows otterminal-windows-amd64-gui.exe (아이콘·판 정보 포함)
+  --cli              CLI 판만 만든다 (macOS·Windows 의 기본은 앱이다)
+  --gui              Linux 에서도 GUI 판을 만든다 (대상 빌드면 AppImage)
+                     APPIMAGETOOL·APPIMAGE_RUNTIME 에 appimagetool·type2-runtime 경로를 준다
+
+산출물:
+  macOS    Otterminal-darwin-<arch>.app.zip  (--arch 기본 universal, 앱 안 바이너리가 CLI 도 한다)
+  Windows  Otterminal-windows-amd64.exe      (GUI 판, 아이콘·판 정보 포함)
+  Linux    otterminal-linux-<arch>           (CLI 판), --gui 면 Otterminal-linux-<x86_64|aarch64>.AppImage
+  --cli    otterminal-<os>-<arch>[.exe]      (모든 OS 의 CLI 판)
+  --all    macOS universal 앱 · Windows 앱 · Linux CLI 둘 (--gui 면 AppImage 둘도)
   -h, --help         이 도움말
 
 배포 대상:
@@ -168,7 +175,13 @@ distPath() {
 
 GUI_TARGETS=(darwin/universal linux/amd64 linux/arm64 windows/amd64)
 
+build_cli_dist() {
+  local GUI=""
+  build_one "$1" "$2" "$(triple_for "$1/$2")" "$(distPath "$1" "$2")"
+}
+
 build_gui_dist() {
+  local GUI=1
   local os="$1" arch="$2" name
   name="$(gui_dist_name "$os" "$arch")" || exit 1
   local stage; stage="$(mktemp -d "${TMPDIR:-/tmp}/otter-gui.XXXXXX")"
@@ -202,6 +215,7 @@ build_gui_dist() {
 # ── 인자 해석 ─────────────────────────────────────────
 MODE="host"
 GUI=""
+CLI=""
 OS=""
 ARCH=""
 while [[ $# -gt 0 ]]; do
@@ -216,6 +230,8 @@ while [[ $# -gt 0 ]]; do
       ARCH="$2"; shift 2 ;;
     --gui)
       GUI=1; shift ;;
+    --cli)
+      CLI=1; shift ;;
     -h|--help)
       usage; exit 0 ;;
     *)
@@ -223,18 +239,23 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+[[ -n "$GUI" && -n "$CLI" ]] && die "--gui 와 --cli 는 함께 쓸 수 없습니다"
+
 case "$MODE" in
   host)
     read -r host triple <<<"$(host_target)"
-    if [[ -n "$GUI" ]]; then
-      BINARY="$BINARY-gui"
-      build_one "${host%%/*}" "${host##*/}" "$triple" "$BINARY"
-      if [[ "${host%%/*}" == "darwin" ]]; then
-        gui_app_bundle "$BINARY" "$VERSION" . || exit 1
-        echo "  ✓ ./$GUI_APP_NAME.app"
+    hos="${host%%/*}"
+    if [[ "$(build_kind "$hos" "$CLI" "$GUI")" == "app" ]]; then
+      GUI=1
+      build_one "$hos" "${host##*/}" "$triple" "$BINARY"
+      if [[ "$hos" == "darwin" ]]; then
+        appdir="$(dirname "$BINARY")"
+        gui_app_bundle "$BINARY" "$VERSION" "$appdir" || exit 1
+        echo "  ✓ $appdir/$GUI_APP_NAME.app"
       fi
     else
-      build_one "${host%%/*}" "${host##*/}" "$triple" "$BINARY"
+      GUI=""
+      build_one "$hos" "${host##*/}" "$triple" "$BINARY"
     fi
     echo "빌드 완료: $BINARY"
     # FR-DFP-7: 방금 만든 것으로 재실행할 때 데몬을 갈아야 하는지 말한다.
@@ -250,31 +271,36 @@ case "$MODE" in
     ;;
 
   one)
+    kind="$(build_kind "$OS" "$CLI" "$GUI")"
+    if [[ "$kind" == "app" && "$OS" == "darwin" ]]; then ARCH="${ARCH:-universal}"; fi
     ARCH="${ARCH:-amd64}"
     # 오타를 여기서 잡는다. cargo 는 모르는 대상에 낯선 오류를 낸다.
     allowed=("${TARGETS[@]}")
-    [[ -n "$GUI" ]] && allowed+=("${GUI_TARGETS[@]}")
+    [[ "$kind" == "app" ]] && allowed=("${GUI_TARGETS[@]}" darwin/arm64 darwin/amd64)
     printf '%s\n' "${allowed[@]}" | grep -qx "$OS/$ARCH" \
       || die "지원하지 않는 대상입니다: $OS/$ARCH"
     mkdir -p "$DIST"
-    if [[ -n "$GUI" ]]; then
+    if [[ "$kind" == "app" ]]; then
       build_gui_dist "$OS" "$ARCH"
     else
-      out="$(distPath "$OS" "$ARCH")"
-      build_one "$OS" "$ARCH" "$(triple_for "$OS/$ARCH")" "$out"
+      build_cli_dist "$OS" "$ARCH"
     fi
     ;;
 
   all)
     rm -rf "$DIST"
     mkdir -p "$DIST"
-    if [[ -n "$GUI" ]]; then
-      for t in "${GUI_TARGETS[@]}"; do build_gui_dist "${t%%/*}" "${t##*/}"; done
+    if [[ -n "$CLI" ]]; then
+      for t in "${TARGETS[@]}"; do build_cli_dist "${t%%/*}" "${t##*/}"; done
     else
-      for t in "${TARGETS[@]}"; do
-        os="${t%%/*}"; arch="${t##*/}"
-        build_one "$os" "$arch" "$(triple_for "$t")" "$(distPath "$os" "$arch")"
-      done
+      build_gui_dist darwin universal
+      build_gui_dist windows amd64
+      build_cli_dist linux amd64
+      build_cli_dist linux arm64
+      if [[ -n "$GUI" ]]; then
+        build_gui_dist linux amd64
+        build_gui_dist linux arm64
+      fi
     fi
     echo "배포 빌드 완료: $DIST/"
     ;;

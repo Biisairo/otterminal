@@ -40,8 +40,18 @@ gui_dist_name() {
   gui_triple "$os/$arch" >/dev/null || return 1
   case "$os" in
     darwin)  echo "$GUI_APP_NAME-darwin-$arch.app.zip" ;;
-    windows) echo "otterminal-windows-$arch-gui.exe" ;;
+    windows) echo "$GUI_APP_NAME-windows-$arch.exe" ;;
     *)       echo "$GUI_APP_NAME-linux-$(gui_appimage_arch "$arch").AppImage" ;;
+  esac
+}
+
+build_kind() {
+  local os="$1" cli="$2" gui="$3"
+  if [[ -n "$cli" ]]; then echo cli; return; fi
+  if [[ -n "$gui" ]]; then echo app; return; fi
+  case "$os" in
+    linux) echo cli ;;
+    *)     echo app ;;
   esac
 }
 

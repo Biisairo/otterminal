@@ -77,39 +77,6 @@ jobs:
   #
   # 반드시 scripts/build.sh 를 거친다. 워크플로우가 cargo build 를 직접 부르면
   # 대상 매핑·재현 빌드·각인·이름 규칙이 두 벌이 되고, 두 벌이면 한쪽만 고쳐진다 (FR-RWF-4).
-  build-darwin:
-    needs: gate
-    if: ${{ !failure() && !cancelled() }}
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: ./.github/actions/rust
-        with:
-          targets: aarch64-apple-darwin x86_64-apple-darwin
-          cache: 'false'
-
-      - name: darwin arm64 · amd64
-        env:
-          VERSION: ${{ github.event.inputs.version || github.ref_name }}
-        run: |
-          set -euo pipefail
-          scripts/build.sh --os darwin --arch arm64 | tee build.log
-          scripts/build.sh --os darwin --arch amd64 | tee -a build.log
-          # build.sh 가 지표가 빠진 빌드를 경고(⚠)로 알리면 실패로 승격시킨다 (FR-RWF-5).
-          # Rust 판의 darwin 빌드는 늘 mach 를 부르므로 걸릴 일이 없지만, 경고가 다시
-          # 생기면 조용히 나가지 않게 검사는 남긴다 (GO_REMOVAL_SRS G-47).
-          if grep -q '⚠' build.log; then
-            echo "::error::darwin 빌드가 경고를 냈습니다. CPU·메모리 지표가 빠질 수 있습니다."
-            exit 1
-          fi
-
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: dist-darwin
-          path: dist/
-          if-no-files-found: error
-
   # linux 둘·windows 하나. Go 판은 ubuntu 한 러너에서 셋을 교차 빌드했지만, Rust 는 대상의
   # C 툴체인이 필요해 대상 OS·아키텍처의 러너로 나눈다 (Q-GRM-2). 산출물은 아래 `build-others`
   # 가 `dist-others` 하나로 모은다 — 발행이 보는 아티팩트 이름과 파일 이름은 Go 판 그대로다.
@@ -155,43 +122,13 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  build-windows:
-    needs: gate
-    if: ${{ !failure() && !cancelled() }}
-    runs-on: windows-latest
-    timeout-minutes: 60
-    steps:
-      # Git for Windows 의 기본값(core.autocrlf=true)은 체크아웃을 CRLF 로 바꾼다. 그러면
-      # 바이너리에 담는 웹 자산·문구가 Go 판(ubuntu 에서 교차 빌드, LF)과 바이트가 달라진다.
-      - name: 줄바꿈 보존
-        run: git config --global core.autocrlf false
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: ./.github/actions/rust
-        with:
-          targets: x86_64-pc-windows-msvc
-          cache: 'false'
-
-      - name: windows amd64
-        shell: bash
-        env:
-          VERSION: ${{ github.event.inputs.version || github.ref_name }}
-        run: |
-          set -euo pipefail
-          scripts/build.sh --os windows --arch amd64
-
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: dist-others-windows-amd64
-          path: dist/
-          if-no-files-found: error
-
   build-others:
-    needs: [build-linux, build-windows]
+    needs: [build-linux]
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: linux amd64 · arm64 · windows amd64 → dist-others
+      - name: linux amd64 · arm64 → dist-others
         uses: actions/upload-artifact/merge@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: dist-others
@@ -210,12 +147,16 @@ jobs:
           targets: aarch64-apple-darwin x86_64-apple-darwin
           cache: 'false'
 
-      - name: GUI darwin universal
+      - name: 앱 darwin universal
         env:
           VERSION: ${{ github.event.inputs.version || github.ref_name }}
         run: |
           set -euo pipefail
-          scripts/build.sh --gui --os darwin --arch universal
+          scripts/build.sh --os darwin --arch universal | tee build.log
+          if grep -q '⚠' build.log; then
+            echo "::error::darwin 빌드가 경고를 냈습니다. CPU·메모리 지표가 빠질 수 있습니다."
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -283,13 +224,13 @@ jobs:
           targets: x86_64-pc-windows-msvc
           cache: 'false'
 
-      - name: GUI windows amd64
+      - name: 앱 windows amd64
         shell: bash
         env:
           VERSION: ${{ github.event.inputs.version || github.ref_name }}
         run: |
           set -euo pipefail
-          scripts/build.sh --gui --os windows --arch amd64
+          scripts/build.sh --os windows --arch amd64
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -349,7 +290,7 @@ jobs:
   # (FR-RGT-3). 그리고 `e2e-gate` — 브라우저 종단간이 빨간 판은 나가지 않는다
   # (`G3-5`).
   publish:
-    needs: [build-darwin, build-others, build-gui-darwin, build-gui-linux, build-gui-windows, e2e-gate]
+    needs: [build-others, build-gui-darwin, build-gui-linux, build-gui-windows, e2e-gate]
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -368,17 +309,15 @@ jobs:
           find staging -type f -exec mv -f {} dist/ \;
           cd dist
           # 다섯 대상이 모두 있어야 한다. 하나라도 빠지면 멈춘다.
-          expected=(otterminal-darwin-arm64 otterminal-darwin-amd64 \
-                    otterminal-linux-amd64 otterminal-linux-arm64 \
-                    otterminal-windows-amd64.exe \
+          expected=(otterminal-linux-amd64 otterminal-linux-arm64 \
                     Otterminal-darwin-universal.app.zip \
                     Otterminal-linux-x86_64.AppImage Otterminal-linux-aarch64.AppImage \
-                    otterminal-windows-amd64-gui.exe \
+                    Otterminal-windows-amd64.exe \
                     NotoSansKR-OFL.txt)
           for f in "${expected[@]}"; do
             [[ -f "$f" ]] || { echo "::error::애셋 누락: $f"; exit 1; }
           done
-          chmod +x otterminal-darwin-* otterminal-linux-* Otterminal-linux-*.AppImage
+          chmod +x otterminal-linux-* Otterminal-linux-*.AppImage
           sha256sum "${expected[@]}" > SHA256SUMS
           echo "── 애셋"
           ls -lh
@@ -443,38 +382,42 @@ jobs:
 
           ## 설치
 
-          **macOS (Apple Silicon)**
+          **macOS** (Apple Silicon·Intel 공용 앱)
           \`\`\`bash
-          curl -fL -o otterminal https://github.com/${{ github.repository }}/releases/download/$VERSION/otterminal-darwin-arm64
-          chmod +x otterminal && xattr -d com.apple.quarantine otterminal
-          ./otterminal start
-          ./otterminal window
+          curl -fL -o Otterminal.app.zip https://github.com/${{ github.repository }}/releases/download/$VERSION/Otterminal-darwin-universal.app.zip
+          ditto -x -k Otterminal.app.zip /Applications
+          xattr -dr com.apple.quarantine /Applications/Otterminal.app
+          open /Applications/Otterminal.app
+          \`\`\`
+          더블클릭하면 런처 창이 뜹니다. 터미널에서는 앱 안의 실행 파일을 그대로 부릅니다:
+          \`\`\`bash
+          /Applications/Otterminal.app/Contents/MacOS/otterminal start
+          /Applications/Otterminal.app/Contents/MacOS/otterminal window
           \`\`\`
 
-          **macOS (Intel)** — 위에서 \`darwin-arm64\` 를 \`darwin-amd64\` 로.
+          **Windows 10 1809+** (앱)
 
-          **GUI 판 — 받아서 더블클릭하면 실행됩니다**
+          \`Otterminal-windows-amd64.exe\` 를 받아 더블클릭합니다. SmartScreen 이 막으면 '추가 정보 ▸ 실행' 을 누릅니다.
+          이 앱은 창 프로그램이라 셸이 끝나기를 기다리지 않습니다. 터미널에서 부를 때는 출력을 받도록 이렇게 씁니다:
+          \`\`\`powershell
+          curl.exe -fL -o Otterminal.exe https://github.com/${{ github.repository }}/releases/download/$VERSION/Otterminal-windows-amd64.exe
+          .\\Otterminal.exe start | Out-Host
+          .\\Otterminal.exe window | Out-Host
+          \`\`\`
+          cmd 에서는 \`start /wait Otterminal.exe start\` 처럼 부릅니다.
 
-          - macOS: \`Otterminal-darwin-universal.app.zip\` 을 풀어 \`Otterminal.app\` 을 응용 프로그램 폴더로 옮깁니다. 서명·공증을 하지 않았으므로 처음 한 번은 \`xattr -dr com.apple.quarantine /Applications/Otterminal.app\` 을 실행하거나, Finder 에서 앱을 우클릭 ▸ 열기 로 엽니다. Apple Silicon·Intel 모두 이 파일 하나입니다.
-          - Windows: \`otterminal-windows-amd64-gui.exe\` 를 더블클릭합니다. SmartScreen 이 막으면 '추가 정보 ▸ 실행' 을 누릅니다.
-          - Linux: \`Otterminal-linux-x86_64.AppImage\`(ARM 은 \`aarch64\`)를 받아 실행 권한을 주고(\`chmod +x\` 또는 파일 속성) 더블클릭합니다. 처음 실행할 때 \`~/.local/share/otterminal/app/\` 에 실행 파일을 복사해 그 자리에서 돕니다.
-
-          **Linux / WSL**
+          **Linux / WSL** (CLI)
           \`\`\`bash
           curl -fL -o otterminal https://github.com/${{ github.repository }}/releases/download/$VERSION/otterminal-linux-amd64
           chmod +x otterminal
           ./otterminal start
           \`\`\`
+          ARM 은 \`linux-amd64\` 를 \`linux-arm64\` 로.
 
-          **Windows 10 1809+** (PowerShell)
-          \`\`\`powershell
-          curl.exe -fL -o otterminal.exe https://github.com/${{ github.repository }}/releases/download/$VERSION/otterminal-windows-amd64.exe
-          .\\otterminal.exe start
-          .\\otterminal.exe window
-          \`\`\`
+          **Linux 데스크톱** (앱) — \`Otterminal-linux-x86_64.AppImage\`(ARM 은 \`aarch64\`)를 받아 실행 권한을 주고 더블클릭합니다. 처음 실행할 때 \`~/.local/share/otterminal/app/\` 에 실행 파일을 복사해 그 자리에서 돕니다.
 
           브라우저에서 \`http://localhost:58146/\` 로 접속합니다.
-          \`./otterminal\` 을 인자 없이 실행하면 도움말이, \`./otterminal version\` 이 판을 냅니다.
+          인자 없이 실행하면 CLI 판은 도움말을, 앱은 런처 창을 엽니다. \`version\` 이 판을 냅니다.
 
           ## 확인
 
@@ -507,18 +450,15 @@ jobs:
 
           | 파일 | 대상 |
           |---|---|
-          | \`otterminal-darwin-arm64\` | macOS Apple Silicon |
-          | \`otterminal-darwin-amd64\` | macOS Intel |
-          | \`otterminal-linux-amd64\` | Linux x86_64 · WSL |
-          | \`otterminal-linux-arm64\` | Linux ARM64 |
-          | \`otterminal-windows-amd64.exe\` | Windows 10 1809+ |
-          | \`Otterminal-darwin-universal.app.zip\` | macOS (Apple Silicon·Intel) — GUI 판 앱 |
-          | \`Otterminal-linux-x86_64.AppImage\` | Linux x86_64 — GUI 판 |
-          | \`Otterminal-linux-aarch64.AppImage\` | Linux ARM64 — GUI 판 |
-          | \`otterminal-windows-amd64-gui.exe\` | Windows 10 1809+ — GUI 판 |
-          | \`NotoSansKR-OFL.txt\` | GUI 판 내장 글꼴의 라이선스 (SIL OFL 1.1) |
+          | \`Otterminal-darwin-universal.app.zip\` | macOS (Apple Silicon·Intel) — 앱. CLI 도 이 앱으로 |
+          | \`Otterminal-windows-amd64.exe\` | Windows 10 1809+ — 앱. CLI 도 이 앱으로 |
+          | \`otterminal-linux-amd64\` | Linux x86_64 · WSL — CLI |
+          | \`otterminal-linux-arm64\` | Linux ARM64 — CLI |
+          | \`Otterminal-linux-x86_64.AppImage\` | Linux x86_64 데스크톱 — 앱 |
+          | \`Otterminal-linux-aarch64.AppImage\` | Linux ARM64 데스크톱 — 앱 |
+          | \`NotoSansKR-OFL.txt\` | 앱 내장 글꼴의 라이선스 (SIL OFL 1.1) |
 
-          macOS 산출물은 코드 서명·공증을 하지 않았습니다. 위 \`xattr\` 한 줄이 그래서 필요합니다.
+          macOS 앱은 코드 서명·공증을 하지 않았습니다. 위 \`xattr\` 한 줄이 그래서 필요합니다.
           EOF
 
           # 변경 내용은 설치 안내 **앞**에 온다 — 이미 쓰고 있는 사람에게는 그것이
