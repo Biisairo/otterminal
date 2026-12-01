@@ -49,7 +49,7 @@
 
 ### 2.4 레이아웃 기준선 (V-LAY-1)
 - 묶음 A 뒤 로컬 대조: 값 차이 0, **새 키만 생김**(키바 확인창·취소 단추 등) → 드리프트 80 > 기준 40 으로 진다. 묶음 B·C·E 도 새 키·값 변경을 만들었을 것이다.
-- 갱신: `LAYOUT_BASELINE=write npx playwright test e2e/ui-layout-defaults.spec.ts --project chromium -g "V-LAY-1 "` 로 darwin 을 쓰고, `docs/internal/UI_LAYOUT_DEFAULTS_SRS.md` §9 의 `드리프트:` 줄을 확인한다. 푸시 뒤 linux·win32 는 CI 실패 아티팩트의 `test-results/ui-layout.<판>.json` 을 **새 값 ∪ 옛 기준선에만 있는 키**로 합쳐 커밋한다(1판 §4 그대로).
+- 갱신: `LAYOUT_BASELINE=write npx playwright test e2e/ui-layout-defaults.spec.ts --project chromium -g "V-LAY-1 "` 로 darwin 을 쓰고, `docs/internal/UI_LAYOUT_DEFAULTS_SRS.md` §9 의 `드리프트:` 줄을 확인한다. 푸시 뒤 linux·win32 는 CI 실패 아티팩트의 `test-results/ui-layout.<판>.json` 을 **새 값 ∪ 옛 기준선에만 있는 키**(단, 옛 기준선에만 있는 키 가운데 스펙의 `EXPECTED_DIFF` 면제 패턴에 걸리는 것은 버린다 — 남기면 이름이 바뀐 새 키와 함께 면제 수가 늘어 게이트 40 을 넘는다, 0d0065a6) 로 합쳐 커밋한다.
 
 ## 3. 조사용 스펙 `e2e/uiux-sweep.spec.ts` (커밋하지 않음)
 - 묶음 S1~S7(데스크톱), M1~M4(모바일). 결과는 `/tmp/otter-uiux-sweep/<ko|en|ko-GitHubLight>/<화면>@<폭>.png` 와 `findings.jsonl`(측정: offscreen·clip-no-ellipsis·ellipsis·spill·wrap·ko-midword-break·overlap).
@@ -69,7 +69,7 @@
 - **e2e 경로는 `osenv` 로만**(`appJoin`·`cssPath`·`TMP`·`realPath`), 셸 명령은 `nodeScriptCmd`. Windows 도구 셸은 pwsh 다.
 - **편집기 높이를 재는 시험은 LSP 설치 제안 띠를 뺀다**(`/api/lsp/status` → `{servers: []}`). 띠가 서면 `.cm-editor` 가 그 높이만큼 내려가고 줄어든다(CI 에서 638→603). UI 조사 때도 띠가 있는 상태·없는 상태를 둘 다 본다 — 띠 자체가 조사 대상이다.
 - **서버에 묻는 메뉴**는 답이 50ms 넘게 늦으면 '확인하는 중…' 으로 먼저 그리고 다시 그린다(SERVER_DRIVEN_ACTIONS_SRS FR-SDA-5). 메뉴 스크린숏은 답이 온 뒤에 찍는다(`fixtures.openRowMenu` 가 기다린다).
-- **레이아웃 기준선**: `ui-layout-defaults` 는 지금 값을 `test-results/ui-layout.<판>.json` 에 남긴다. linux·win32 기준선은 CI 아티팩트에서 받아 **새 값 ∪ 옛 기준선에만 있는 키** 로 합친다. darwin 은 로컬에서 `WRITE` 로 뜬다(스펙 안의 방법을 본다). 의도한 UI 변경이면 세 판을 다 갱신한다.
+- **레이아웃 기준선**: `ui-layout-defaults` 는 지금 값을 `test-results/ui-layout.<판>.json` 에 남긴다. linux·win32 기준선은 CI 아티팩트에서 받아 **새 값 ∪ 옛 기준선에만 있는 키**(단, 옛 기준선에만 있는 키 가운데 스펙의 `EXPECTED_DIFF` 면제 패턴에 걸리는 것은 버린다 — 남기면 이름이 바뀐 새 키와 함께 면제 수가 늘어 게이트 40 을 넘는다, 0d0065a6) 로 합친다. darwin 은 로컬에서 `WRITE` 로 뜬다(스펙 안의 방법을 본다). 의도한 UI 변경이면 세 판을 다 갱신한다.
 - 감시는 등록 순간부터의 변경만 알린다(FR-ELR-66 개정). 실패 메시지에 진단값을 실으면 한 회차로 원인이 갈린다.
 - CI 대기는 `gh run watch <id> --interval 60`. e2e 한 회차 약 23분.
 - `gh run rerun` 은 관리자 권한이 없어 못 한다 — 흔들림으로 릴리즈 게이트가 멈추면 사용자에게 다시 돌려 달라고 한다.

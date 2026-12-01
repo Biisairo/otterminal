@@ -25,7 +25,7 @@
 | 90b14a65 | P2 서버: `POST /api/chat/image`(multipart room·file·thumb → ImageRef), `GET /api/chat/image?node=&id=`(nosniff·Cache-Control), `chat_image_*` 오류 5개. **보안 수정**: 보관소·참조 열쇠를 (원 노드, id) 로(같은 id 가로채기 방지), 원 노드 응답에 개인채팅 규칙(`party_ok`). `Service::image(pid, node, id)` |
 | ab6f5c4f | 오류 카탈로그(`docs/external/errors.md`·errdoc 기준 파일) 갱신 |
 
-서버 시험: `rust/crates/webserver/httpapi/src/tests/chat_image.rs`(상태 있는 가짜 데몬). 데몬 시험: `daemon/chat/src/tests_image.rs`(9건), `chatsock/src/tests.rs` `image_put_send_get`.
+서버 시험: `rust/crates/webserver/httpapi/src/tests/chat_image.rs`(상태 있는 가짜 데몬). 데몬 시험: `daemon/chat/src/tests_image.rs`(11건), `chatsock/src/tests.rs` `image_put_send_get`.
 
 ## 2. P2 웹 화면 — 단서
 
