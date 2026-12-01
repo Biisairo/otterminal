@@ -7,9 +7,15 @@ use time::OffsetDateTime;
 use crate::image::Store;
 use otter_shared_edgemesh::sign_frame;
 
-use crate::frame::{FRAME_MSG, MsgBody};
-use crate::tests::{eventually, link, must_code, never, new_fake_peer, new_test_node, part, rt};
+use crate::frame::{
+    FRAME_IMG_GET, FRAME_IMG_NONE, FRAME_IMG_PART, FRAME_MSG, ImgGet, ImgPart, MsgBody,
+};
+use crate::tests::{
+    FakePeer, eventually, link, must_code, never, new_fake_peer, new_test_node, part, rt,
+    until_online_part,
+};
 use crate::*;
+use otter_gocompat::json;
 
 pub(crate) fn png(w: u32, h: u32, len: usize) -> Vec<u8> {
     let mut b = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
@@ -363,5 +369,113 @@ fn same_id_from_other_node_does_not_shadow() {
             .unwrap();
         assert_eq!(got_ref, r);
         assert_eq!(got.as_slice(), bytes.as_slice());
+    });
+}
+
+fn img_reply(f: &FakePeer, rid: &str) -> Option<(String, ImgPart)> {
+    f.got.lock().unwrap().iter().find_map(|fr| {
+        let p = json::unmarshal::<ImgPart>(&fr.b.0).ok()?;
+        ((fr.t == FRAME_IMG_PART || fr.t == FRAME_IMG_NONE) && p.rid == rid)
+            .then(|| (fr.t.clone(), p))
+    })
+}
+
+async fn ask(f: &mut FakePeer, origin: &str, id: &str, rid: &str) -> (String, ImgPart) {
+    let g = ImgGet {
+        rid: rid.into(),
+        id: id.into(),
+        origin: origin.into(),
+        req: f.fp(),
+        off: 0,
+    };
+    let fr = sign_frame(&f.id, FRAME_IMG_GET, &g).unwrap();
+    f.write(&fr).await;
+    let f = &*f;
+    eventually("원 노드가 답한다", || img_reply(f, rid).is_some()).await;
+    img_reply(f, rid).unwrap()
+}
+
+#[test]
+fn origin_refuses_node_without_room_member() {
+    rt().block_on(async {
+        let a = new_test_node("a");
+        let pa = a.register("a/user", KIND_USER);
+        let room = a.create(&pa.id, "img", "").unwrap();
+        let bytes = png(4, 4, 200);
+        let r = a.put_image(&pa.id, &room.id, bytes.clone(), "").unwrap();
+        let mut f = new_fake_peer(&a);
+        let x = f.pid("x");
+        let links = [a.fp()];
+        f.state(
+            vec![part(x.clone(), "fake/x", &[])],
+            Vec::new(),
+            Some(&links),
+        )
+        .await;
+        until_online_part(&a, &x).await;
+        let (t, _) = ask(&mut f, &a.fp(), &r.id, &"1".repeat(32)).await;
+        assert_eq!(t, FRAME_IMG_NONE);
+        f.state(
+            vec![part(x.clone(), "fake/x", std::slice::from_ref(&room.id))],
+            vec![a.record_of(&room.id)],
+            Some(&links),
+        )
+        .await;
+        eventually("A 가 가짜 참가자의 참가를 본다", || {
+            a.first_room_members(&pa.id) == 2
+        })
+        .await;
+        let (t, p) = ask(&mut f, &a.fp(), &r.id, &"2".repeat(32)).await;
+        assert_eq!(t, FRAME_IMG_PART);
+        assert_eq!(p.total, bytes.len() as u64);
+    });
+}
+
+#[test]
+fn origin_refuses_direct_image_to_third_party() {
+    rt().block_on(async {
+        let a = new_test_node("a");
+        let pa = a.register("a/user", KIND_USER);
+        let mut f = new_fake_peer(&a);
+        let (x, y) = (f.pid("x"), f.pid("y"));
+        let links = [a.fp()];
+        f.state(
+            vec![
+                part(x.clone(), "fake/x", &[]),
+                part(y.clone(), "fake/y", &[]),
+            ],
+            Vec::new(),
+            Some(&links),
+        )
+        .await;
+        until_online_part(&a, &x).await;
+        let room = a.direct(&pa.id, &x, "").unwrap();
+        let bytes = png(4, 4, 200);
+        let r = a.put_image(&pa.id, &room.id, bytes.clone(), "").unwrap();
+        let rec = a.record_of(&room.id);
+        let only = std::slice::from_ref(&room.id);
+        f.state(
+            vec![
+                part(x.clone(), "fake/x", &[]),
+                part(y.clone(), "fake/y", only),
+            ],
+            vec![rec.clone()],
+            Some(&links),
+        )
+        .await;
+        let (t, _) = ask(&mut f, &a.fp(), &r.id, &"1".repeat(32)).await;
+        assert_eq!(t, FRAME_IMG_NONE);
+        f.state(
+            vec![
+                part(x.clone(), "fake/x", only),
+                part(y.clone(), "fake/y", &[]),
+            ],
+            vec![rec],
+            Some(&links),
+        )
+        .await;
+        let (t, p) = ask(&mut f, &a.fp(), &r.id, &"2".repeat(32)).await;
+        assert_eq!(t, FRAME_IMG_PART);
+        assert_eq!(p.total, bytes.len() as u64);
     });
 }

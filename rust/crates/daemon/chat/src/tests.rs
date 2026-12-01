@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-use otter_gocompat::json::RawMessage;
+use otter_gocompat::json::{self, RawMessage};
 use otter_shared_edge::{Identity, load_or_create_identity};
 use otter_shared_edgemesh::{self as edgemesh, Conn, FRAME_NET, Frame, Mesh, encode, sign_frame};
 use serde::Serialize;
@@ -237,6 +237,7 @@ pub(crate) struct FakePeer {
     pub id: Identity,
     wr: tokio::io::WriteHalf<DuplexStream>,
     pub kill: CancellationToken,
+    pub got: Arc<Mutex<Vec<Frame>>>,
     seq: u64,
     _dir: TempDir,
 }
@@ -251,9 +252,22 @@ pub(crate) fn new_fake_peer(target: &TestNode) -> FakePeer {
     let (id, dir) = new_identity();
     let (p1, p2, kill) = pipe();
     let (mut rd, wr) = tokio::io::split(p2);
+    let got = Arc::new(Mutex::new(Vec::new()));
+    let sink = got.clone();
     tokio::spawn(async move {
         let mut buf = vec![0u8; PIPE_BUF];
-        while matches!(rd.read(&mut buf).await, Ok(n) if n > 0) {}
+        let mut line = Vec::new();
+        while let Ok(n) = rd.read(&mut buf).await
+            && n > 0
+        {
+            line.extend_from_slice(&buf[..n]);
+            while let Some(i) = line.iter().position(|&b| b == b'\n') {
+                let raw: Vec<u8> = line.drain(..=i).collect();
+                if let Ok(fr) = json::unmarshal::<Frame>(&raw[..i]) {
+                    sink.lock().unwrap().push(fr);
+                }
+            }
+        }
     });
     target
         .mesh
@@ -262,6 +276,7 @@ pub(crate) fn new_fake_peer(target: &TestNode) -> FakePeer {
         id,
         wr,
         kill,
+        got,
         seq: 0,
         _dir: dir,
     }
