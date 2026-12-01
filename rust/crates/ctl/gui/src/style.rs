@@ -503,8 +503,19 @@ pub fn big_button(ui: &mut Ui, p: &Palette, label: &str, enabled: bool) -> Respo
 
 /// 홈의 보조 단추다. 웹 `.ui-btn` 과 같은 꼴이다.
 pub fn chip(ui: &mut Ui, p: &Palette, label: &str, width: f32) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, CHIP_H), Sense::click());
-    let (fill, stroke, fg) = if resp.hovered() {
+    chip_on(ui, p, label, width, true)
+}
+
+pub fn chip_on(ui: &mut Ui, p: &Palette, label: &str, width: f32, enabled: bool) -> Response {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, CHIP_H), sense);
+    let (fill, stroke, fg) = if !enabled {
+        (Color32::TRANSPARENT, p.border, p.hint)
+    } else if resp.hovered() {
         (p.accent_active, p.accent_border, p.accent_text)
     } else {
         (Color32::TRANSPARENT, p.border, p.text)

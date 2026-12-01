@@ -1,7 +1,7 @@
 # SRS: GUI 앱 — 옵션 선택 창으로 실행하는 GUI 판 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: 문서 정리(GUI_APP_HANDOFF §2.4 의 commands.md·getting-started.md, R-1·FR-GUI-23 반영). 빌드·배포(FR-GUI-3~7·9)는 2026-12-01 에 `scripts/lib/gui-dist.sh`·`build.sh --gui`·`release.yml` 로 들어갔다(TC-GUI-15~19). FR-GUI-8 은 `scripts/check-gui-deps.sh`, 교차 검사는 `check-cross.sh` 가 맡는다
+> **남은 것**: 문서 정리(GUI_APP_HANDOFF §2.4 의 commands.md·getting-started.md, R-1·FR-GUI-23 반영). 빌드·배포(FR-GUI-3~7·9)는 2026-12-01 에 `scripts/lib/gui-dist.sh`·`build.sh --gui`·`release.yml` 로 들어갔다(TC-GUI-26~30). FR-GUI-8 은 `scripts/check-gui-deps.sh`, 교차 검사는 `check-cross.sh` 가 맡는다
 > **작성**: 2026-11-29
 > **짝 문서**: [`OTP_HELPER_PORT_SRS`](./OTP_HELPER_PORT_SRS.md) — OTP 도우미의 Linux·Windows 이식. 이 문서의 FR-GUI-60~66 이 그 문서의 설치 인터페이스를 쓴다.
 
@@ -178,7 +178,7 @@ ctl/cli (액션 표·dispatch)               │             ANSI 해석·글꼴
 | FR-GUI-24 | 폼 입력이 파서 규칙에 어긋나면(필수 값 없음, 포트 범위 밖 등) 실행 단추를 비활성으로 두고 칸 옆에 사유를 보인다. 판정은 CLI 의 `parse_*` 함수를 그대로 불러서 한다 — 규칙을 두 벌로 두지 않는다. | 필수 |
 | FR-GUI-25 | 파일·폴더 경로 칸(`--out`, `--home`, restore 의 zip, `--repo`, `--bundle`)에는 OS 파일 선택 창을 여는 단추가 있다. 직접 입력도 된다. | 필수 |
 | FR-GUI-26 | 창 크기와 위치는 다음 실행에 되살린다. 저장 자리는 eframe 의 저장 기능이다. | 권장 |
-| FR-GUI-27 | 홈의 **주 단추**는 서버 상태(FR-GUI-28)를 따른다. 꺼짐·확인 중이면 `시작` 이고, 빠른 옵션(`--expose`·`--foreground`)과 공통 옵션으로 `start` 를 실행한다. 실행 중이면 `창 열기`(`window`)이고, 그 옆에 `정지`(`stop`)와 `주소 복사` 가 선다. 일반 액션이 도는 동안(FR-GUI-45) 주 단추는 비활성이다. 빠른 옵션은 `start` 도구 화면의 같은 칸과 한 값이다. | 필수 |
+| FR-GUI-27 | 홈의 **주 단추**는 서버 상태(FR-GUI-28)를 따른다. 꺼짐·확인 중이면 `시작` 이고, 빠른 옵션(`--expose`·`--foreground`)과 공통 옵션으로 `start` 를 실행한다. 실행 중이면 `창 열기`(`window`)이고, 그 옆에 `정지`(`stop`)와 `주소 복사` 가 선다. 일반 액션이 도는 동안(FR-GUI-45) 주 단추는 비활성이다. 빠른 옵션은 `start` 도구 화면의 같은 칸과 한 값이다. (**개정 2026-12-01** — 이전: 실행 중이면 `start` 를 누를 자리가 없었다 / 새: 실행 중이면 `창 열기` 아래 줄에 `다시 시작`·`정지`·`주소 복사`·`옵션` 이 선다. `다시 시작` 은 주 단추의 `시작` 과 같은 인자로 `start` 를 실행한다 — `start` 는 떠 있는 서버를 데몬 세션을 유지하며 갈아 끼운다. 액션이 도는 동안과, 이 GUI 가 서버 콘솔(`--foreground`)을 들고 있는데 `start` 가 `--foreground` 일 때는 비활성이다(주 단추의 규칙과 같다) / 이유: 서버가 떠 있을 때 새 바이너리로 다시 띄울 방법이 `정지` 뒤 `시작` 뿐이었고, 그 사이에 서버가 내려간다) | 필수 |
 | FR-GUI-28 | **서버 상태**는 `꺼짐`·`확인 중`·`실행 중` 셋이다. GUI 가 뜰 때, 실행(일반 액션·서버 콘솔·권한 상승)이 끝날 때, 사용자가 상태 칸을 누를 때 `otterminal health` 를 공통 옵션 그대로 자식 프로세스로 조용히 실행한다(출력은 로그에 넣지 않는다). 도는 동안 `확인 중`, 종료 코드 0 이면 `실행 중`, 그 밖이면 `꺼짐` 이다. 주기 폴링은 하지 않는다(NFR-GUI-1). 실행 중이면 주소 `http://127.0.0.1:<포트>` 를 보인다. 포트는 CLI 의 `Common::resolve_port` 로 얻는다. 판정과 전이는 순수 함수다. | 필수 |
 | FR-GUI-29 | 홈 맨 아래 **한 줄 안내**는 서버 상태에 따라 정해진 문구 하나를 보인다. 움직이지 않는다(NFR-GUI-1). | 필수 |
 
@@ -315,16 +315,17 @@ ctl/cli (액션 표·dispatch)               │             ANSI 해석·글꼴
 | TC-GUI-12 | FR-GUI-40·41·43·46 | 실제 자식(시험용 바이너리)으로 stdout·stderr 순서·종료 코드, 없는 실행 파일의 오류 |
 | TC-GUI-13 | FR-GUI-52 | 정지: stop 이 성공하면 강제 종료하지 않는다. stop 뒤에도 안 끝나면 대기 시간 뒤 강제 종료한다(시계 주입) |
 | TC-GUI-14 | FR-GUI-57 | uninstall 두 단계의 상태 전이: dry-run 전에는 지우기 불가 |
-| TC-GUI-15 | FR-GUI-3·4 | `gui_triple`: linux 는 `*-unknown-linux-gnu`, darwin·windows 는 CLI 판과 같다. `gui_dist_name`: `otterminal-linux-amd64-gui`·`otterminal-windows-amd64-gui.exe`·`Otterminal-darwin-arm64.app.zip`. 모르는 대상은 실패한다. `build.sh -h` 에 `--gui` 가 보인다 |
-| TC-GUI-16 | FR-GUI-5·9 | `gui_app_bundle`: `Contents/MacOS/otterminal` 이 원본과 같은 바이트이고 실행 가능하다. `Info.plist` 에 FR-GUI-5 의 키와 값이 있다. `Contents/Resources/NotoSansKR-OFL.txt` 가 있다. 판 `v2.0.0` → `2.0.0`, 빈 판 → 워크스페이스 판. 없는 바이너리 → 실패하고 번들을 남기지 않는다 |
-| TC-GUI-17 | FR-GUI-5 | `gui_app_zip`: zip 을 풀면 최상위가 `Otterminal.app/` 이고 실행 파일이 들어 있다 |
-| TC-GUI-18 | FR-GUI-6 | `gui_desktop_entry`: `Type=Application`·`Exec=otterminal-gui`(인자 없음)·`Terminal=false` |
-| TC-GUI-19 | FR-GUI-7·9 | `release.yml`: GUI 작업 셋(darwin·linux gnu 둘·windows)이 `build.sh --gui` 를 부르고, 발행의 필수 애셋 목록에 GUI 산출물·`otterminal.desktop`·`NotoSansKR-OFL.txt` 가 있다. CLI 작업의 정적 링크 검사는 그대로다 |
-| TC-GUI-20 | FR-GUI-110 | 아이콘 생성물: `AppIcon.icns` 머리가 `icns` 이고 길이가 맞으며 1024 그림(`ic10`)을 담는다. `otterminal.ico` 가 16~256 일곱 크기를 담는다. `otterminal.png` 가 512×512 PNG 다 |
-| TC-GUI-21 | FR-GUI-111 | `app_icon()` 이 512×512 RGBA 를 돌려준다(cargo test) |
-| TC-GUI-22 | FR-GUI-112·113 | `gui_app_bundle` 의 Info.plist 에 FR-GUI-113 키가 있고 `Resources/AppIcon.icns` 가 원본과 같다. `gui_dist_name darwin universal` 은 `Otterminal-darwin-universal.app.zip` |
-| TC-GUI-23 | FR-GUI-115·116 | `gui_appdir`: AppDir 구조와 `.desktop`(`Exec=otterminal`·`Icon=otterminal`). AppRun 을 가짜 바이너리로 실행하면 XDG 자리에 복사하고 인자를 그대로 넘긴다. 두 번째 실행은 다시 복사하지 않는다. `gui_dist_name linux amd64` 는 `Otterminal-linux-x86_64.AppImage` |
-| TC-GUI-24 | FR-GUI-114 | build.rs 가 windows·gui 일 때만 리소스를 넣는다 — 교차 검사(`check-cross.sh`)와 release CI 의 Windows GUI 빌드, `.rc` 가 아이콘·판 정보를 담는지(node 시험) |
+| TC-GUI-26 | FR-GUI-3·4 | `gui_triple`: linux 는 `*-unknown-linux-gnu`, darwin·windows 는 CLI 판과 같다. `gui_dist_name`: `otterminal-linux-amd64-gui`·`otterminal-windows-amd64-gui.exe`·`Otterminal-darwin-arm64.app.zip`. 모르는 대상은 실패한다. `build.sh -h` 에 `--gui` 가 보인다 |
+| TC-GUI-27 | FR-GUI-5·9 | `gui_app_bundle`: `Contents/MacOS/otterminal` 이 원본과 같은 바이트이고 실행 가능하다. `Info.plist` 에 FR-GUI-5 의 키와 값이 있다. `Contents/Resources/NotoSansKR-OFL.txt` 가 있다. 판 `v2.0.0` → `2.0.0`, 빈 판 → 워크스페이스 판. 없는 바이너리 → 실패하고 번들을 남기지 않는다 |
+| TC-GUI-28 | FR-GUI-5 | `gui_app_zip`: zip 을 풀면 최상위가 `Otterminal.app/` 이고 실행 파일이 들어 있다 |
+| TC-GUI-29 | FR-GUI-6 | `gui_desktop_entry`: `Type=Application`·`Exec=otterminal`(인자 없음)·`Icon=otterminal`·`Terminal=false` — FR-GUI-115 개정으로 TC-GUI-34 의 AppDir 시험이 검사한다 |
+| TC-GUI-30 | FR-GUI-7·9 | `release.yml`: GUI 작업 셋(darwin·linux gnu 둘·windows)이 `build.sh --gui` 를 부르고, 발행의 필수 애셋 목록에 GUI 산출물·`otterminal.desktop`·`NotoSansKR-OFL.txt` 가 있다. CLI 작업의 정적 링크 검사는 그대로다 |
+| TC-GUI-31 | FR-GUI-110 | 아이콘 생성물: `AppIcon.icns` 머리가 `icns` 이고 길이가 맞으며 1024 그림(`ic10`)을 담는다. `otterminal.ico` 가 16~256 일곱 크기를 담는다. `otterminal.png` 가 512×512 PNG 다 |
+| TC-GUI-32 | FR-GUI-111 | `app_icon()` 이 512×512 RGBA 를 돌려준다(cargo test) |
+| TC-GUI-33 | FR-GUI-112·113 | `gui_app_bundle` 의 Info.plist 에 FR-GUI-113 키가 있고 `Resources/AppIcon.icns` 가 원본과 같다. `gui_dist_name darwin universal` 은 `Otterminal-darwin-universal.app.zip` |
+| TC-GUI-34 | FR-GUI-115·116 | `gui_appdir`: AppDir 구조와 `.desktop`(`Exec=otterminal`·`Icon=otterminal`). AppRun 을 가짜 바이너리로 실행하면 XDG 자리에 복사하고 인자를 그대로 넘긴다. 두 번째 실행은 다시 복사하지 않는다. `gui_dist_name linux amd64` 는 `Otterminal-linux-x86_64.AppImage` |
+| TC-GUI-35 | FR-GUI-114 | build.rs 가 windows·gui 일 때만 리소스를 넣는다 — 교차 검사(`check-cross.sh`)와 release CI 의 Windows GUI 빌드, `.rc` 가 아이콘·판 정보를 담는지(node 시험) |
+| TC-GUI-36 | FR-GUI-27 개정 | `Status::restart_enabled`: 실행 중이고 액션이 돌지 않을 때만 참. 확인 중·꺼짐·실행 중+액션 중이면 거짓. 문구 `launcher.restart` 가 두 언어 표에 있다 |
 | TC-GUI-15 | FR-GUI-61~65 | OS 별 권한 상승 명령 조립. 공백·따옴표·역슬래시·한글이 든 경로. 취소 판정 |
 | TC-GUI-16 | FR-GUI-70 | 내장 테마 54종을 읽는다. 이름·mode·ui 11키·terminal 22키 |
 | TC-GUI-17 | FR-GUI-71 | 순서 ①②③과 대체(파일 없음·깨진 JSON·없는 이름·customTheme 의 색이 아닌 값) |

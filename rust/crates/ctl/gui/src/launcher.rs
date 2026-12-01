@@ -127,6 +127,10 @@ impl Status {
         !self.busy
     }
 
+    pub fn restart_enabled(&self) -> bool {
+        self.server == ServerState::Running && !self.busy
+    }
+
     pub fn hint_key(&self) -> &'static str {
         match self.server {
             ServerState::Checking => "launcher.hint.checking",

@@ -44,6 +44,26 @@ fn health_failure_or_spawn_error_means_stopped() {
 }
 
 #[test]
+fn restart_only_when_running_and_idle() {
+    let mut s = Status::new();
+    assert!(!s.restart_enabled(), "확인 중");
+    s.health_done(Some(1));
+    assert!(!s.restart_enabled(), "꺼짐");
+    s.health_done(Some(0));
+    assert!(s.restart_enabled(), "실행 중");
+    s.run_started();
+    assert!(!s.restart_enabled(), "액션 실행 중");
+    assert_eq!(
+        crate::i18n::t(crate::i18n::Locale::Ko, "launcher.restart"),
+        "다시 시작"
+    );
+    assert_eq!(
+        crate::i18n::t(crate::i18n::Locale::En, "launcher.restart"),
+        "Restart"
+    );
+}
+
+#[test]
 fn busy_run_disables_primary_and_turns_yellow() {
     let mut s = Status::new();
     s.health_done(Some(0));

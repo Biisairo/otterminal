@@ -27,7 +27,7 @@ const pngSize = (b) => [b.readUInt32BE(16), b.readUInt32BE(20)];
 const wsVersion = () =>
   fs.readFileSync(path.join(root, 'rust/Cargo.toml'), 'utf8').match(/^version\s*=\s*"([^"]+)"/m)[1];
 
-test('TC-GUI-15: GUI 판 대상 triple — linux 는 glibc, 나머지는 CLI 판과 같다', () => {
+test('TC-GUI-26: GUI 판 대상 triple — linux 는 glibc, 나머지는 CLI 판과 같다', () => {
   assert.equal(out('gui_triple', 'linux/amd64'), 'x86_64-unknown-linux-gnu');
   assert.equal(out('gui_triple', 'linux/arm64'), 'aarch64-unknown-linux-gnu');
   assert.equal(out('gui_triple', 'darwin/arm64'), 'aarch64-apple-darwin');
@@ -36,7 +36,7 @@ test('TC-GUI-15: GUI 판 대상 triple — linux 는 glibc, 나머지는 CLI 판
   assert.notEqual(sh('gui_triple', 'plan9/amd64').status, 0);
 });
 
-test('TC-GUI-15: GUI 판 산출물 이름', () => {
+test('TC-GUI-26: GUI 판 산출물 이름', () => {
   assert.equal(out('gui_dist_name', 'linux', 'amd64'), 'Otterminal-linux-x86_64.AppImage');
   assert.equal(out('gui_dist_name', 'linux', 'arm64'), 'Otterminal-linux-aarch64.AppImage');
   assert.equal(out('gui_dist_name', 'windows', 'amd64'), 'otterminal-windows-amd64-gui.exe');
@@ -46,12 +46,12 @@ test('TC-GUI-15: GUI 판 산출물 이름', () => {
   assert.notEqual(sh('gui_dist_name', 'plan9', 'amd64').status, 0);
 });
 
-test('TC-GUI-15: build.sh 도움말에 --gui 가 있다', () => {
+test('TC-GUI-26: build.sh 도움말에 --gui 가 있다', () => {
   const help = execFileSync(path.join(root, 'scripts/build.sh'), ['-h'], { cwd: root, encoding: 'utf8' });
   assert.match(help, /--gui/);
 });
 
-test('TC-GUI-16: 번들 구조·Info.plist·OFL', () => {
+test('TC-GUI-27: 번들 구조·Info.plist·OFL', () => {
   const d = tmp();
   const bin = fakeBin(d);
   out('gui_app_bundle', bin, 'v2.0.0', d);
@@ -81,21 +81,21 @@ test('TC-GUI-16: 번들 구조·Info.plist·OFL', () => {
   );
 });
 
-test('TC-GUI-16: 빈 판은 워크스페이스 판이다', () => {
+test('TC-GUI-27: 빈 판은 워크스페이스 판이다', () => {
   const d = tmp();
   out('gui_app_bundle', fakeBin(d), '', d);
   const plist = fs.readFileSync(path.join(d, 'Otterminal.app/Contents/Info.plist'), 'utf8');
   assert.match(plist, new RegExp(`<key>CFBundleShortVersionString</key>\\s*<string>${wsVersion().replace(/\./g, '\\.')}</string>`));
 });
 
-test('TC-GUI-16: 없는 바이너리는 실패하고 번들을 남기지 않는다', () => {
+test('TC-GUI-27: 없는 바이너리는 실패하고 번들을 남기지 않는다', () => {
   const d = tmp();
   const r = sh('gui_app_bundle', path.join(d, 'none'), 'v2.0.0', d);
   assert.notEqual(r.status, 0);
   assert.equal(fs.existsSync(path.join(d, 'Otterminal.app')), false);
 });
 
-test('TC-GUI-17: zip 의 최상위는 Otterminal.app 이다', () => {
+test('TC-GUI-28: zip 의 최상위는 Otterminal.app 이다', () => {
   const d = tmp();
   out('gui_app_bundle', fakeBin(d), 'v2.0.0', d);
   const zip = path.join(d, 'Otterminal-darwin-arm64.app.zip');
@@ -107,7 +107,7 @@ test('TC-GUI-17: zip 의 최상위는 Otterminal.app 이다', () => {
   assert.ok(fs.statSync(path.join(x, 'Otterminal.app/Contents/MacOS/otterminal')).mode & 0o111);
 });
 
-test('TC-GUI-20: 아이콘 생성물', () => {
+test('TC-GUI-31: 아이콘 생성물', () => {
   const icns = fs.readFileSync(path.join(iconDir, 'AppIcon.icns'));
   assert.equal(icns.toString('latin1', 0, 4), 'icns');
   assert.equal(icns.readUInt32BE(4), icns.length);
@@ -125,7 +125,7 @@ test('TC-GUI-20: 아이콘 생성물', () => {
   assert.deepEqual(pngSize(png), [512, 512]);
 });
 
-test('TC-GUI-23: AppDir 구조와 .desktop', () => {
+test('TC-GUI-34: AppDir 구조와 .desktop', () => {
   const d = tmp();
   const dir = path.join(d, 'AppDir');
   out('gui_appdir', fakeBin(d), 'v2.0.0', dir);
@@ -138,7 +138,7 @@ test('TC-GUI-23: AppDir 구조와 .desktop', () => {
   assert.ok(lines.some((l) => l.startsWith('Name=')));
 });
 
-test('TC-GUI-23: AppRun 은 고정된 자리로 복사해 인자 그대로 실행하고, 같으면 다시 복사하지 않는다', () => {
+test('TC-GUI-34: AppRun 은 고정된 자리로 복사해 인자 그대로 실행하고, 같으면 다시 복사하지 않는다', () => {
   const d = tmp();
   const dir = path.join(d, 'AppDir');
   const bin = path.join(d, 'otterminal');
@@ -153,7 +153,7 @@ test('TC-GUI-23: AppRun 은 고정된 자리로 복사해 인자 그대로 실�
   assert.equal(fs.statSync(dest).mtimeMs, m1, '같은 내용인데 다시 복사했다');
 });
 
-test('TC-GUI-24: Windows 리소스 원본은 아이콘과 판 정보를 담고, build.rs 는 windows·gui 에서만 넣는다', () => {
+test('TC-GUI-35: Windows 리소스 원본은 아이콘과 판 정보를 담고, build.rs 는 windows·gui 에서만 넣는다', () => {
   const rc = fs.readFileSync(path.join(root, 'rust/crates/cmd/otterminal/windows/otterminal.rc.in'), 'utf8');
   assert.match(rc, /ICON\s+"@ICON@"/);
   assert.match(rc, /VERSIONINFO/);
@@ -168,7 +168,7 @@ test('TC-GUI-24: Windows 리소스 원본은 아이콘과 판 정보를 담고, 
   assert.match(toml, /embed-resource = \{ workspace = true, optional = true \}/);
 });
 
-test('TC-GUI-19: release.yml 이 GUI 판을 빌드하고 발행한다', () => {
+test('TC-GUI-30: release.yml 이 GUI 판을 빌드하고 발행한다', () => {
   const y = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
   for (const s of [
     'scripts/build.sh --gui --os darwin --arch universal',

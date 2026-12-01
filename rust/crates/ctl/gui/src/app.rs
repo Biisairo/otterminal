@@ -793,7 +793,8 @@ impl GuiApp {
                 ui.add_space(style::SP_4);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = style::SP_4;
-                    let w = ((ui.available_width() - style::SP_4 * 2.0) / 3.0).floor();
+                    let cols = if primary == Primary::Start { 3.0 } else { 4.0 };
+                    let w = ((ui.available_width() - style::SP_4 * (cols - 1.0)) / cols).floor();
                     if primary == Primary::Start {
                         let (expose, fg) =
                             (self.tr("launcher.expose"), self.tr("launcher.foreground"));
@@ -815,6 +816,14 @@ impl GuiApp {
                             );
                         }
                     } else {
+                        let restart = self.status.restart_enabled()
+                            && !(self.forms.is_foreground(ActionId::Start)
+                                && self.server.is_some());
+                        if style::chip_on(ui, &p, &self.tr("launcher.restart"), w, restart)
+                            .clicked()
+                        {
+                            self.press_primary(Primary::Start);
+                        }
                         if style::chip(ui, &p, &self.tr("launcher.stop"), w).clicked() {
                             self.press_stop();
                         }
