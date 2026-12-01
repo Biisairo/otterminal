@@ -29,6 +29,8 @@ const MOBILE_LONG_PRESS_SKIP='.xterm,.tp,.cm-editor,input,textarea,select,[conte
  * `send` 는 sticky 수식을 거치고, `raw` 는 거치지 않는다. `mod` 는 수식 키, `act` 는 동작이다.
  * `id` 는 설정 `keybar` 가 가리키는 이름이다(UX_AUDIT_FIX_SRS FR-UXF-93). `⌨` 는 구성 대상이 아니라 없다.
  */
+/** UIUX_SWEEP_SRS FR-UXS-40·42: 키바 설정 행의 동작 단추 아이콘. */
+const KEYBAR_ROW_ICON=Object.freeze({up:'arrow-up',down:'arrow-down',edit:'pencil',del:'trash-2'});
 const MKB_KEYS=Object.freeze([
   // FR-MKB-8: `⌨` 는 **맨 왼쪽**이다. 종전에는 열일곱 개 중 열일곱 번째였고,
   // 키보드를 내리려면 키바를 끝까지 가로로 밀어야 했다. 이제 이 버튼은

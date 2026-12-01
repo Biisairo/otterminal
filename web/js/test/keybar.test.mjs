@@ -9,7 +9,7 @@ import { CONSTANTS, load, plain } from './harness.mjs';
  */
 const ctx = () => load(['core/i18n.js', 'i18n/ko.js', ...CONSTANTS, 'core/keybar.js'], {
   expose: ['MKB_KEYS', 'keybarResolve', 'keybarRows', 'keybarReset', 'keybarMove', 'keybarToggle',
-    'mkbComboBytes', 'mkbComboLabel', 'mkbComboName', 'mkbMacroValid'],
+    'mkbComboBytes', 'mkbComboLabel', 'mkbComboName', 'mkbMacroValid', 'keybarEditMacro'],
 });
 
 const DEFAULT_IDS = ['esc', 'tab', 'enter', 'ctrl', 'ctrlc', 'alt', 'up', 'down', 'left', 'right',
@@ -79,9 +79,38 @@ test('TC-UXF-92: keybarRows 는 꺼진 키도 켜기 표시와 함께 늘어놓�
   assert.equal(rows[18].key.id, 'm1');
 });
 
-test('TC-UXF-92: 기본값으로는 순서·켜기만 되돌리고 매크로는 남긴다', () => {
+// UIUX_SWEEP_SRS FR-UXS-41 (D-UXS-2) 개정: 이전 '순서·켜기만 되돌리고 매크로는 남긴다' / 지금 '매크로까지 지운다' / 이유 사용자 보고 U3
+test('V-UXS-41: 기본값으로는 순서·켜기·매크로를 모두 출고 상태로 되돌린다', () => {
   const c = ctx();
-  assert.deepEqual(plain(c.keybarReset({ order: ['tab'], off: ['esc'], macros: [D] })), { macros: [D] });
+  assert.deepEqual(plain(c.keybarReset({ order: ['tab'], off: ['esc'], macros: [D] })), {});
+  assert.deepEqual(ids(c.keybarResolve(c.keybarReset({ order: ['tab'], off: ['esc'], macros: [D] }))), ['⌨', ...DEFAULT_IDS]);
+});
+
+test('V-UXS-42: 매크로 수정은 같은 id·순서·켜기를 지키고 값만 바꾼다', () => {
+  const c = ctx();
+  const cfg = { order: ['m2', 'esc', 'm1'], off: ['m1'], macros: [D, B] };
+  const next = c.keybarEditMacro(cfg, 'm1', { key: 'x', ctrl: false, alt: true, shift: true, label: 'XX' });
+  const p = plain(next);
+  assert.deepEqual(p.order, cfg.order);
+  assert.deepEqual(p.off, cfg.off);
+  assert.deepEqual(p.macros, [{ id: 'm1', key: 'x', ctrl: false, alt: true, shift: true, label: 'XX' }, B]);
+  const row = plain(c.keybarRows(next)).find((r) => r.key.id === 'm1');
+  assert.equal(row.on, false);
+  assert.equal(row.key.label, 'XX');
+});
+
+test('V-UXS-42: 라벨을 비우면 기본 라벨로 돌아가고, 없는 id 는 그대로 둔다', () => {
+  const c = ctx();
+  const cfg = { macros: [{ ...D, label: 'old' }] };
+  const p = plain(c.keybarEditMacro(cfg, 'm1', { key: 'd', ctrl: true, alt: false, shift: false }));
+  assert.equal('label' in p.macros[0], false);
+  assert.deepEqual(plain(c.keybarEditMacro(cfg, 'zz', { key: 'q', ctrl: true })), plain({ order: [], off: [], macros: cfg.macros }));
+});
+
+test('V-UXS-42: 유효하지 않은 조합(수식 없음)으로는 바꾸지 않는다', () => {
+  const c = ctx();
+  const cfg = { macros: [D] };
+  assert.deepEqual(plain(c.keybarEditMacro(cfg, 'm1', { key: 'd', ctrl: false, alt: false, shift: false })).macros, [D]);
 });
 
 test('TC-UXF-92: 위·아래는 한 칸 옮기고 끝에서는 그대로다', () => {

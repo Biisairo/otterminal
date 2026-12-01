@@ -92,4 +92,7 @@ const TIP_AG_GROUP_COLLAPSE='Collapse this window group';
 const TIP_KEYBAR_UP='Move up';
 const TIP_KEYBAR_DOWN='Move down';
 const TIP_KEYBAR_DEL='Delete macro';
+const TIP_KEYBAR_EDIT='Edit macro';
+const TIP_KEYBAR_ADD='Add the macro to the key bar';
+const TIP_KEYBAR_SAVE='Save the edited macro';
 const TIP_THEME_HUE='Hue ';

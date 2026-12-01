@@ -168,6 +168,8 @@
 .kbc-mod{display:inline-flex;align-items:center;gap:var(--sp-2);color:var(--text);font-size:var(--fs-md)}
 .kbc-lbl{width:7em}
 .kbc-reset{align-self:flex-start}
+/* UIUX_SWEEP_SRS FR-UXS-42: 고치는 중인 매크로 행. */
+.kbc-row.kbc-editing{background:var(--accent-subtle);border-radius:var(--radius-sm)}
 
 /* 묶음 S — 그룹의 이름. 선은 가르기만 하고 이름을 주지 않으므로(§2.3) 이름을
    주는 자리를 따로 둔다. */

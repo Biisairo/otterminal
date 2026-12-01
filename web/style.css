@@ -264,6 +264,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-famil
    뿌리로 올리고 예외를 **한 덩어리**로 모은다. 표면마다 자기 예외를 적기
    시작하면 "여기는 왜 되고 저기는 왜 안 되는가" 에 답할 자리가 사라진다. */
 body{user-select:none;-webkit-user-select:none}
+/* UIUX_SWEEP_SRS FR-UXS-1: 한국어는 낱말 단위로 줄을 바꾼다. 칸보다 긴 낱말·URL·경로는 칸 안에서 끊긴다. */
+html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
 /* 예외 — **복사가 목적인 자리**. 새 표면이 복사를 필요로 하면 여기 한 줄을
    더하는 일이고, 그 한 줄이 곧 "이 자리는 가져가는 글이다" 라는 선언이다. */
 .xterm,

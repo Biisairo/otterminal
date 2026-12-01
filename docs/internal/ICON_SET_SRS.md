@@ -157,6 +157,7 @@ UI 아이콘 스프라이트(`web/index.html` `#ui-sprite`)를 다시 짠다. �
 | 테마 꾸미기 | 설정 「Customize Current Theme」 | `palette` | ○ | `pencil` |
 | 기본값으로 되돌리기 | 설정 단축키 기본값 | `list-restart` | | `undo` |
 | 삭제 | 프리셋·접근 허용·샌드박스 마운트 한 줄 지우기·채팅방 강제 삭제 | `trash-2` | ○ | `x`·`trash` |
+| 수정 | 키바 매크로 한 줄 고치기(UIUX_SWEEP_SRS FR-UXS-42, 2026-12-01 추가) | `pencil` | ○ | — |
 | 채팅 탭(Chat) | 사이드바 탭 줄 | `messages-square` | ○ | `message-square` |
 | 그룹 채팅방 | 채팅 목록 그룹 방 | `hash` | | `list` |
 | 1:1 대화 | 채팅 목록 1:1 방·「1:1 대화 열기」 | `message-square` | ○ | 같음 |
@@ -188,7 +189,7 @@ UI 아이콘 스프라이트(`web/index.html` `#ui-sprite`)를 다시 짠다. �
 | 작업 중 상태 | 채운 점 | 도는 고리 그림(움직이지 않는다) | 알림 점과 갈린다 |
 | 사용량 요약 펼침 | 닫힘 `chevron-up` | 닫힘 `chevron-right` | 펼침 / 접힘 한 짝(FR-ICN-9) |
 | 패널 접기 | 꺾쇠 | 패널 그림 | 꺾쇠는 「이전/다음」 으로 읽힌다(D-ICN-17) |
-| 스프라이트에서 빠지는 심볼 | `clock`·`download`·`rotate-ccw`·`pencil`·`more-horizontal`·`chevron-up`·`box`·`git-stash`·`git-worktree`·`git-submodule`·`external-link`·`undo`·`circle`·`dot`·`columns`·`rows`·`trash`·`sliders`·`file`·`panel-left`·`terminal`·`terminal-bg` | — | 새 심볼로 옮겼거나 쓰는 곳이 없다 |
+| 스프라이트에서 빠지는 심볼 | `clock`·`download`·`rotate-ccw`·`pencil`(2026-12-01 '수정' 뜻으로 다시 들어옴)·`more-horizontal`·`chevron-up`·`box`·`git-stash`·`git-worktree`·`git-submodule`·`external-link`·`undo`·`circle`·`dot`·`columns`·`rows`·`trash`·`sliders`·`file`·`panel-left`·`terminal`·`terminal-bg` | — | 새 심볼로 옮겼거나 쓰는 곳이 없다 |
 
 ## 5. 검증 (Verification)
 

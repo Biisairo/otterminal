@@ -148,6 +148,7 @@
   <symbol id="i-palette" viewBox="0 0 24 24"><path class="t" d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/></symbol>
   <symbol id="i-list-restart" viewBox="0 0 24 24"><path d="M21 5H3"/><path d="M7 12H3"/><path d="M7 19H3"/><path d="M12 18a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L11 14"/><path d="M11 10v4h4"/></symbol>
   <symbol id="i-trash-2" viewBox="0 0 24 24"><path class="t" d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6z"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path class="t" d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
   <symbol id="i-messages-square" viewBox="0 0 24 24"><path class="t" d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/></symbol>
   <symbol id="i-hash" viewBox="0 0 24 24"><path d="M4 9L20 9"/><path d="M4 15L20 15"/><path d="M10 3L8 21"/><path d="M16 3L14 21"/></symbol>
   <symbol id="i-message-square" viewBox="0 0 24 24"><path class="t" d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></symbol>
@@ -575,7 +576,7 @@
             <span data-i18n="html.claude_scroll_speed"></span>
             <input type="number" class="ds-num" id="ds-scrollspeed" min="1" max="20" step="1">
           </div>
-          <div class="ds-hint" data-i18n="html.claude_scroll_speed_hint"></div>
+          <div class="ds-hint" data-i18n-html="html.claude_scroll_speed_hint"></div>
           <!-- PERF D-25 -->
           <div class="ds-row">
             <span data-i18n="html.term_history_lines"></span>
@@ -586,7 +587,7 @@
             <span data-i18n="html.term_scrollback"></span>
             <input type="number" class="ds-num" id="ds-termsb" min="500" max="50000" step="500">
           </div>
-          <div class="ds-hint" data-i18n="html.term_scrollback_hint"></div>
+          <div class="ds-hint" data-i18n-html="html.term_scrollback_hint"></div>
           <!-- ISSUE_TREE_OPS_SRS FR-ITM-1 -->
           <div class="ds-row">
             <span data-i18n="html.migration_hook"></span>
@@ -623,9 +624,17 @@
               <select class="ui-select kbc-key" aria-label="Key"></select>
               <input type="text" class="ui-input kbc-lbl" maxlength="8" aria-label="Label">
               <button class="ui-btn kbc-add-btn" disabled data-i18n="html.keybar_add" title="Add the macro to the key bar"></button>
+              <button type="button" class="ui-btn kbc-cancel" hidden data-i18n="html.cancel" title="Cancel editing the macro"></button>
             </div>
             <div class="ds-hint" data-i18n="html.keybar_hint"></div>
-            <button class="ui-btn kbc-reset" data-i18n="html.keybar_reset" title="Restore the default order and keys — macros stay"></button>
+            <button class="ui-btn kbc-reset" data-i18n="html.keybar_reset" title="Restore the default order and keys and delete macros"></button>
+            <div class="bk-confirm kbc-reset-confirm" hidden>
+              <div class="bk-summary" data-i18n="html.keybar_reset_summary"></div>
+              <div class="bk-actions">
+                <button type="button" class="ui-btn bk-danger kbc-reset-apply" title="Reset the key bar and delete macros" data-i18n="html.keybar_reset_apply"></button>
+                <button type="button" class="ui-btn kbc-reset-cancel" title="Keep the key bar" data-i18n="html.cancel"></button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

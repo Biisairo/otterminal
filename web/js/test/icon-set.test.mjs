@@ -87,7 +87,10 @@ const MEANINGS = [
   { id: 'theme', symbols: ['palette'], face: true, uses: [html('custom-toggle', 'palette')] },
   { id: 'reset', symbols: ['list-restart'], uses: [['js/core/settings-shortcuts.js', /icon:'list-restart'/]] },
   { id: 'delete', symbols: ['trash-2'], face: true, uses: [['js/core/settings-access.js', /icon:'trash-2'/], ['js/core/settings-presets.js', /icon:'trash-2'/],
-    ['js/core/settings-sandbox.js', /icon:'trash-2'/], ['js/core/chat-human.js', /icon:'trash-2'/], ['js/core/chat-views.js', /icon:'trash-2'/]] },
+    ['js/core/settings-sandbox.js', /icon:'trash-2'/], ['js/core/chat-human.js', /icon:'trash-2'/], ['js/core/chat-views.js', /icon:'trash-2'/],
+    ['js/core/constants-term.js', /del:'trash-2'/]] },
+  // UIUX_SWEEP_SRS FR-UXS-42: 키바 매크로 수정.
+  { id: 'edit', symbols: ['pencil'], face: true, uses: [['js/core/constants-term.js', /edit:'pencil'/]] },
   { id: 'chattab', symbols: ['messages-square'], face: true, uses: [['js/ui/sidebar-tab-chat.js', /icon:'messages-square'/]] },
   { id: 'room', symbols: ['hash'], uses: [['js/core/chat-controller.js', /'direct'\?'message-square':'hash'/]] },
   { id: 'direct', symbols: ['message-square'], face: true, uses: [['js/core/chat-controller.js', /'direct'\?'message-square':'hash'/],
@@ -152,7 +155,7 @@ test('TC-ICN-5: 쓰는 자리마다 표의 이름이 적혀 있다', () => {
 
 // 아이콘 이름을 담는 상수(SRS TC-ICN-6). 새 상수를 만들면 여기 더한다.
 const ICON_CONSTS = ['AGENT_STATE_ICON', 'GIT_REMOTE_ICON', 'GIT_REMOTE_MORE', 'GIT_COMMIT_MORE', 'GIT_BR_FAV_MARK', 'GIT_BR_CURRENT_MARK',
-  'GIT_FILES_MODE_ICON', 'GIT_ACT_ICON', 'EDITOR_TREE_REFRESH', 'EDITOR_TREE_LINK', 'EDITOR_TREE_NEW_FILE', 'EDITOR_TREE_NEW_DIR'];
+  'GIT_FILES_MODE_ICON', 'GIT_ACT_ICON', 'EDITOR_TREE_REFRESH', 'EDITOR_TREE_LINK', 'EDITOR_TREE_NEW_FILE', 'EDITOR_TREE_NEW_DIR', 'KEYBAR_ROW_ICON'];
 
 function walk(dir, out = []) {
   for (const e of readdirSync(dir)) {

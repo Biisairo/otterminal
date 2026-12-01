@@ -73,11 +73,21 @@ class TerminalSection extends SettingsSection {
       if(!mkbMacroValid(m)) return;
       const l=lbl.value.trim();
       if(l) m.label=l;
-      m.id=KEYBAR_MACRO_ID_PREFIX+Date.now().toString(36);
-      lbl.value='';
-      this._keybarSet(keybarAddMacro(keybarCfg,m));
+      const id=this._kbEdit;
+      this._keybarEditEnd();
+      if(id) this._keybarSet(keybarEditMacro(keybarCfg,id,m));
+      else this._keybarSet(keybarAddMacro(keybarCfg,{...m,id:KEYBAR_MACRO_ID_PREFIX+Date.now().toString(36)}));
     });
-    this.listen(sec.querySelector('.kbc-reset'),'click',()=>this._keybarSet(keybarReset(keybarCfg)));
+    this.listen(add.querySelector('.kbc-cancel'),'click',()=>this._keybarEditEnd());
+    // FR-UXS-41 (D-UXS-2): 매크로까지 지우므로 한 단계를 더 둔다 — 설정 백업의 되돌리기(`#bk-reset-confirm`)와 같은 꼴이다.
+    const confirm=sec.querySelector('.kbc-reset-confirm');
+    this.listen(sec.querySelector('.kbc-reset'),'click',()=>{ confirm.hidden=false });
+    this.listen(confirm.querySelector('.kbc-reset-apply'),'click',()=>{
+      confirm.hidden=true;
+      this._keybarEditEnd();
+      this._keybarSet(keybarReset());
+    });
+    this.listen(confirm.querySelector('.kbc-reset-cancel'),'click',()=>{ confirm.hidden=true });
     const list=sec.querySelector('.kbc-list');
     this.listen(list,'change',e=>{
       const row=e.target.closest('.kbc-row');
@@ -88,10 +98,52 @@ class TerminalSection extends SettingsSection {
       const row=b&&b.closest('.kbc-row');
       if(!row) return;
       const id=row.dataset.id;
-      if(b.dataset.act==='del') this._keybarSet(keybarRemoveMacro(keybarCfg,id));
-      else this._keybarSet(keybarMove(keybarCfg,id,b.dataset.act==='up'?-1:1));
+      if(b.dataset.act==='edit') return this._keybarEditStart(id);
+      if(b.dataset.act==='del'){
+        if(this._kbEdit===id) this._keybarEditEnd();
+        return this._keybarSet(keybarRemoveMacro(keybarCfg,id));
+      }
+      this._keybarSet(keybarMove(keybarCfg,id,b.dataset.act==='up'?-1:1));
     });
     sync();
+  }
+
+  /** FR-UXS-42 (D-UXS-3): 매크로 `id` 를 고친다 — 추가 줄을 그 값으로 채우고 `추가` 를 `저장` 으로 바꾼다. */
+  _keybarEditStart(id){
+    const macros=keybarCfg&&Array.isArray(keybarCfg.macros)?keybarCfg.macros:[];
+    const m=macros.find(x=>x&&x.id===id);
+    const add=document.querySelector('#ds-keybar .kbc-add');
+    if(!m||!add) return;
+    this._kbEdit=id;
+    add.querySelector('.kbc-ctrl').checked=!!m.ctrl;
+    add.querySelector('.kbc-alt').checked=!!m.alt;
+    add.querySelector('.kbc-shift').checked=!!m.shift;
+    add.querySelector('.kbc-key').value=m.key;
+    add.querySelector('.kbc-lbl').value=typeof m.label==='string'?m.label:'';
+    this._keybarFormMode();
+  }
+
+  /** 수정을 끝낸다(저장·취소·지우기·초기화). 추가 줄을 비우고 `추가` 로 되돌린다. */
+  _keybarEditEnd(){
+    const add=document.querySelector('#ds-keybar .kbc-add');
+    this._kbEdit=null;
+    if(!add) return;
+    for(const c of ['.kbc-ctrl','.kbc-alt','.kbc-shift']) add.querySelector(c).checked=false;
+    add.querySelector('.kbc-lbl').value='';
+    this._keybarFormMode();
+  }
+
+  /** 추가 줄의 단추 글·툴팁·취소 단추와 고치는 행의 표시를 지금 상태에 맞춘다. */
+  _keybarFormMode(){
+    const sec=document.getElementById('ds-keybar');
+    const add=sec.querySelector('.kbc-add');
+    const btn=add.querySelector('.kbc-add-btn');
+    const editing=!!this._kbEdit;
+    btn.textContent=t(editing?'html.save':'html.keybar_add');
+    btn.title=editing?TIP_KEYBAR_SAVE:TIP_KEYBAR_ADD;
+    add.querySelector('.kbc-cancel').hidden=!editing;
+    for(const r of sec.querySelectorAll('.kbc-row')) r.classList.toggle('kbc-editing',r.dataset.id===this._kbEdit);
+    add.dispatchEvent(new Event('change'));
   }
 
   /** 추가 줄이 지금 가리키는 조합. */
@@ -124,9 +176,10 @@ class TerminalSection extends SettingsSection {
       name.className='kbc-name';name.lang='en';name.textContent=k.name||MKB_FULL_NAMES[k.label]||k.label;
       const sw=document.createElement('input');
       sw.type='checkbox';sw.className='ui-switch kbc-on';sw.checked=on;sw.setAttribute('aria-label',name.textContent);
-      const btn=(act,icon,title,disabled)=>UIKit.button({icon,title,kind:'ghost',size:'sm',cls:'kbc-'+act,dataset:{act},disabled});
-      row.append(lab,name,sw,btn('up','arrow-up',TIP_KEYBAR_UP,i===0),btn('down','arrow-down',TIP_KEYBAR_DOWN,i===rows.length-1));
-      if(k.macro) row.appendChild(btn('del','trash',TIP_KEYBAR_DEL,false));
+      const btn=(act,title,disabled)=>UIKit.button({icon:KEYBAR_ROW_ICON[act],title,kind:'ghost',size:'sm',cls:'kbc-'+act,dataset:{act},disabled});
+      row.append(lab,name,sw,btn('up',TIP_KEYBAR_UP,i===0),btn('down',TIP_KEYBAR_DOWN,i===rows.length-1));
+      if(k.macro) row.append(btn('edit',TIP_KEYBAR_EDIT,false),btn('del',TIP_KEYBAR_DEL,false));
+      if(k.id===this._kbEdit) row.classList.add('kbc-editing');
       list.appendChild(row);
     });
   }

@@ -116,14 +116,24 @@ function keybarMove(cfg,id,dir){
   return {...c,order};
 }
 
-/** FR-UXF-95: `기본값으로` 는 순서와 켜기만 되돌린다. 매크로는 남는다. */
-function keybarReset(cfg){
-  return {macros:_keybarCfg(cfg).macros};
+/** UIUX_SWEEP_SRS FR-UXS-41 (D-UXS-2, FR-UXF-95 개정): `기본값으로` 는 순서·켜기·매크로를 모두 출고 상태로 되돌린다. */
+function keybarReset(){
+  return {};
 }
 
 function keybarAddMacro(cfg,m){
   const c=_keybarCfg(cfg);
   return {...c,macros:[...c.macros,m]};
+}
+
+/** FR-UXS-42 (D-UXS-3): 매크로 `id` 의 키·수식·라벨을 바꾼다. id·순서·켜기는 그대로다. 틀린 조합이거나 없는 id 면 바꾸지 않는다. */
+function keybarEditMacro(cfg,id,m){
+  const c=_keybarCfg(cfg);
+  if(!mkbMacroValid(m)) return c;
+  const l=typeof m.label==='string'?m.label.trim():'';
+  const next={id,key:m.key,ctrl:!!m.ctrl,alt:!!m.alt,shift:!!m.shift};
+  if(l) next.label=l;
+  return {...c,macros:c.macros.map(x=>x&&x.id===id?next:x)};
 }
 
 function keybarRemoveMacro(cfg,id){
