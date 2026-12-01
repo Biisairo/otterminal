@@ -38,7 +38,7 @@
 
 ### 더함
 
-- **GUI 판을 함께 냅니다.** macOS 는 `Otterminal-darwin-<arch>.app.zip`(`Otterminal.app`)으로, Linux·Windows 는 이름 끝에 `-gui` 가 붙은 파일로 냅니다. 인자 없이 실행하면 옵션을 골라 실행하는 창(런처)이 뜨고, 인자를 주면 CLI 판과 똑같이 동작합니다. Linux 용 실행 항목 예시 `otterminal.desktop` 과 내장 글꼴의 라이선스 `NotoSansKR-OFL.txt` 도 함께 냅니다. 직접 만들려면 `scripts/build.sh --gui` 를 쓰세요. 맥에서는 `./Otterminal.app` 도 만듭니다.
+- **GUI 판을 함께 냅니다 — 받아서 더블클릭하면 실행됩니다.** macOS 는 Apple Silicon·Intel 을 하나로 묶은 `Otterminal-darwin-universal.app.zip`(`Otterminal.app`), Windows 는 `otterminal-windows-amd64-gui.exe`, Linux 는 `Otterminal-linux-<x86_64|aarch64>.AppImage` 입니다. 세 OS 모두 수달 앱 아이콘이 보이고, 런처 창·작업 표시줄에도 같은 아이콘이 뜹니다. 인자 없이 실행하면 옵션을 골라 실행하는 창(런처)이 뜨고, 인자를 주면 CLI 판과 똑같이 동작합니다. 내장 글꼴의 라이선스 `NotoSansKR-OFL.txt` 도 함께 냅니다. 직접 만들려면 `scripts/build.sh --gui` 를 쓰세요. 맥에서 대상 없이 실행하면 `./Otterminal.app` 도 만듭니다.
 
 - **터미널의 옛 기록을 위로 스크롤해 봅니다.** 화면 기록 맨 위에서 더 올리면(휠·터치·`Shift+PageUp`) 서버가 남긴 기록을 1,000줄씩 받아 읽기 전용으로 보입니다. `Esc`, 맨 아래에서 더 내리기, 입력 키로 닫힙니다.
 - **터미널 검색이 서버 기록도 찾습니다.** 검색 바의 "이전 기록에서 찾기" 가 서버가 남긴 기록을 찾고, 고른 결과를 기록 보기로 엽니다. HTTP `GET /api/tools/search` 가 같은 일을 합니다.

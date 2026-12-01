@@ -4,8 +4,13 @@ GUI_REPO_ROOT="$(cd "$GUI_LIB_DIR/../.." && pwd -P)"
 GUI_APP_NAME="Otterminal"
 GUI_BUNDLE_ID="com.otterminal.app"
 GUI_EXE_NAME="otterminal"
-GUI_DESKTOP_EXEC="otterminal-gui"
 GUI_DESKTOP_FILE="otterminal.desktop"
+GUI_ICON_DIR="$GUI_REPO_ROOT/rust/crates/ctl/gui/assets/icon"
+GUI_ICNS="$GUI_ICON_DIR/AppIcon.icns"
+GUI_PNG="$GUI_ICON_DIR/otterminal.png"
+GUI_MIN_MACOS="11.0"
+GUI_APP_CATEGORY="public.app-category.developer-tools"
+GUI_LICENSE="$GUI_REPO_ROOT/LICENSE"
 GUI_OFL_NAME="NotoSansKR-OFL.txt"
 GUI_OFL_SRC="$GUI_REPO_ROOT/rust/crates/ctl/gui/assets/$GUI_OFL_NAME"
 GUI_CARGO_TOML="$GUI_REPO_ROOT/rust/Cargo.toml"
@@ -21,14 +26,27 @@ gui_triple() {
   esac
 }
 
+gui_appimage_arch() {
+  case "$1" in
+    amd64) echo x86_64 ;;
+    arm64) echo aarch64 ;;
+    *) echo "지원하지 않는 AppImage 아키텍처입니다: $1" >&2; return 1 ;;
+  esac
+}
+
 gui_dist_name() {
   local os="$1" arch="$2"
+  if [[ "$os/$arch" == "darwin/universal" ]]; then echo "$GUI_APP_NAME-darwin-universal.app.zip"; return; fi
   gui_triple "$os/$arch" >/dev/null || return 1
   case "$os" in
     darwin)  echo "$GUI_APP_NAME-darwin-$arch.app.zip" ;;
     windows) echo "otterminal-windows-$arch-gui.exe" ;;
-    *)       echo "otterminal-$os-$arch-gui" ;;
+    *)       echo "$GUI_APP_NAME-linux-$(gui_appimage_arch "$arch").AppImage" ;;
   esac
+}
+
+gui_copyright() {
+  grep -m1 '^Copyright' "$GUI_LICENSE"
 }
 
 gui_version() {
@@ -63,6 +81,14 @@ gui_info_plist() {
   <string>$v</string>
   <key>CFBundleVersion</key>
   <string>$v</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>$GUI_MIN_MACOS</string>
+  <key>LSApplicationCategoryType</key>
+  <string>$GUI_APP_CATEGORY</string>
+  <key>NSHumanReadableCopyright</key>
+  <string>$(gui_copyright)</string>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>
@@ -82,6 +108,7 @@ gui_app_bundle() {
   cp "$bin" "$tmp/Contents/MacOS/$GUI_EXE_NAME"
   chmod 755 "$tmp/Contents/MacOS/$GUI_EXE_NAME"
   cp "$GUI_OFL_SRC" "$tmp/Contents/Resources/$GUI_OFL_NAME"
+  cp "$GUI_ICNS" "$tmp/Contents/Resources/AppIcon.icns"
   gui_info_plist "$v" > "$tmp/Contents/Info.plist"
   if command -v codesign >/dev/null; then
     codesign --force --sign - "$tmp" || { rm -rf "$stage"; echo "ad-hoc 서명에 실패했습니다: $tmp" >&2; return 1; }
@@ -110,8 +137,50 @@ gui_desktop_entry() {
 Type=Application
 Name=$GUI_APP_NAME
 Comment=Terminal workspace launcher
-Exec=$GUI_DESKTOP_EXEC
+Exec=$GUI_EXE_NAME
+Icon=$GUI_EXE_NAME
 Terminal=false
-Categories=Development;System;
+Categories=Development;
 EOF
+}
+
+gui_apprun() {
+  local v="$1"
+  cat <<EOF
+#!/bin/sh
+set -e
+HERE="\$(dirname "\$(readlink -f "\$0")")"
+DEST="\${XDG_DATA_HOME:-\$HOME/.local/share}/otterminal/app/$v"
+BIN="\$DEST/$GUI_EXE_NAME"
+if ! cmp -s "\$HERE/usr/bin/$GUI_EXE_NAME" "\$BIN"; then
+  mkdir -p "\$DEST"
+  cp "\$HERE/usr/bin/$GUI_EXE_NAME" "\$BIN.tmp.\$\$"
+  chmod 755 "\$BIN.tmp.\$\$"
+  mv -f "\$BIN.tmp.\$\$" "\$BIN"
+fi
+exec "\$BIN" "\$@"
+EOF
+}
+
+gui_appdir() {
+  local bin="$1" ver="$2" dir="$3"
+  [[ -f "$bin" ]] || { echo "GUI 판 바이너리가 없습니다: $bin" >&2; return 1; }
+  local v; v="$(gui_version "$ver")" || return 1
+  rm -rf "$dir"
+  mkdir -p "$dir/usr/bin" "$dir/usr/share/licenses/$GUI_EXE_NAME"
+  cp "$bin" "$dir/usr/bin/$GUI_EXE_NAME"
+  chmod 755 "$dir/usr/bin/$GUI_EXE_NAME"
+  cp "$GUI_OFL_SRC" "$dir/usr/share/licenses/$GUI_EXE_NAME/$GUI_OFL_NAME"
+  cp "$GUI_PNG" "$dir/$GUI_EXE_NAME.png"
+  gui_desktop_entry > "$dir/$GUI_DESKTOP_FILE"
+  gui_apprun "$v" > "$dir/AppRun"
+  chmod 755 "$dir/AppRun"
+}
+
+gui_appimage() {
+  local dir="$1" out="$2" arch="$3"
+  [[ -x "${APPIMAGETOOL:-}" ]] || { echo "APPIMAGETOOL 에 appimagetool 경로를 주세요" >&2; return 1; }
+  [[ -f "${APPIMAGE_RUNTIME:-}" ]] || { echo "APPIMAGE_RUNTIME 에 type2-runtime 경로를 주세요" >&2; return 1; }
+  local a; a="$(gui_appimage_arch "$arch")" || return 1
+  ARCH="$a" APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --no-appstream --runtime-file "$APPIMAGE_RUNTIME" "$dir" "$out"
 }

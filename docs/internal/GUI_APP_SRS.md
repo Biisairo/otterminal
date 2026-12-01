@@ -138,6 +138,23 @@ ctl/cli (액션 표·dispatch)               │             ANSI 해석·글꼴
 | FR-GUI-8 | CI 게이트가 CLI 판의 정상 의존 그래프(`cargo tree -p otterminal -e normal`)에 `eframe`·`egui`·`winit`·`rfd` 가 없음을 검사한다 (C-1). | 필수 |
 | FR-GUI-9 | 내장 글꼴(FR-GUI-81)의 OFL 라이선스 고지를 저장소와 GUI 판 산출물에 넣는다. 산출물에서의 자리: macOS 는 `Otterminal.app/Contents/Resources/NotoSansKR-OFL.txt`, Linux·Windows 는 같은 이름의 파일을 산출물 옆에 함께 낸다. (**보강 2026-12-01**) | 필수 |
 
+### 3.1a 더블클릭으로 실행하는 형식 (개정 2026-12-01)
+
+> 사용자 결정(2026-12-01): "셋 다 그냥 더블클릭하면 바로 실행되는 프로그램". 앱 아이콘을 넣는다 — Q-1(아이콘을 범위에서 뺀다)을 뒤집는다.
+> 이전: macOS 는 아키텍처마다 `Otterminal-darwin-<arch>.app.zip`, Linux 는 맨 바이너리 `otterminal-linux-<arch>-gui` 와 `otterminal.desktop`, 아이콘 없음.
+> 새: 아래 FR-GUI-110~116. 이유: 맨 바이너리는 Linux 파일 관리자에서 더블클릭으로 실행되지 않고, 아이콘이 없으면 Finder·Dock·작업 표시줄에서 앱으로 보이지 않는다.
+> FR-GUI-4·5·6·7 의 산출물 이름·형식은 이 절이 앞선다. CLI 판 산출물은 바뀌지 않는다.
+
+| ID | 요구 | 등급 |
+|---|---|---|
+| FR-GUI-110 | 앱 아이콘의 원본은 `web/assets/brand/otter-01.svg` 다. 생성기 `rust/crates/ctl/gui/tools/gen_app_icons.mjs` 가 `rust/crates/ctl/gui/assets/icon/` 에 `AppIcon.icns`(macOS — 캔버스를 그림의 바탕색 `#2e2b31` 로 꽉 채우고 그림은 6% 안쪽에 둔다. 모서리가 투명하거나 여백이 있으면 macOS 26 이 회색 틀에 가둔다)·`otterminal.ico`(Windows, 16·24·32·48·64·128·256)·`otterminal.png`(512×512, Linux·창 아이콘)을 만든다. 생성물은 저장소에 넣는다. | 필수 |
+| FR-GUI-111 | 런처 창은 `otterminal.png` 를 창 아이콘으로 쓴다(`ViewportBuilder::with_icon`). Windows 작업 표시줄·Linux 창 목록에 수달이 보인다. | 필수 |
+| FR-GUI-112 | macOS 릴리스 산출물은 arm64·x86_64 를 `lipo` 로 합친 universal `Otterminal.app` 하나이고, 이름은 `Otterminal-darwin-universal.app.zip` 이다. `build.sh --gui --os darwin --arch universal` 이 만든다. `--arch arm64`·`amd64` 는 그 아키텍처만의 번들을 만든다(개발용). | 필수 |
+| FR-GUI-113 | `Info.plist` 에 FR-GUI-5 의 키에 더해 `CFBundleIconFile=AppIcon`·`LSMinimumSystemVersion=11.0`·`LSApplicationCategoryType=public.app-category.developer-tools`·`NSHumanReadableCopyright`(LICENSE 의 저작권 줄)를 넣고, `Contents/Resources/AppIcon.icns` 를 둔다. | 필수 |
+| FR-GUI-114 | Windows GUI 판 `otterminal-windows-amd64-gui.exe` 에 아이콘(`otterminal.ico`)과 판 정보(VERSIONINFO: ProductName·FileDescription `Otterminal`, 판)를 리소스로 넣는다. `cmd/otterminal` 의 build.rs 가 대상이 windows 이고 `gui` feature 가 켜졌을 때만 넣는다(`embed-resource`). CLI 판은 바뀌지 않는다. | 필수 |
+| FR-GUI-115 | Linux GUI 판은 AppImage `Otterminal-linux-<x86_64\|aarch64>.AppImage` 로 낸다. AppDir 은 `AppRun`·`otterminal.desktop`·`otterminal.png`·`usr/bin/otterminal`·`usr/share/licenses/otterminal/NotoSansKR-OFL.txt` 다. 만들 때 appimagetool·type2-runtime 은 판과 sha256 을 고정해 받는다. | 필수 |
+| FR-GUI-116 | AppImage 의 `AppRun` 은 `usr/bin/otterminal` 을 `${XDG_DATA_HOME:-$HOME/.local/share}/otterminal/app/<판>/otterminal` 에 복사하고(내용이 같으면 두고) 그것을 인자 그대로 실행한다. 이유: AppImage 안의 경로는 그 AppImage 가 끝나면 사라지는데, 런처가 띄운 배경 서버·데몬은 자기 실행 파일 경로로 다시 뜬다. | 필수 |
+
 ### 3.2 진입 (묶음 E)
 
 | ID | 요구 | 등급 |
@@ -303,6 +320,11 @@ ctl/cli (액션 표·dispatch)               │             ANSI 해석·글꼴
 | TC-GUI-17 | FR-GUI-5 | `gui_app_zip`: zip 을 풀면 최상위가 `Otterminal.app/` 이고 실행 파일이 들어 있다 |
 | TC-GUI-18 | FR-GUI-6 | `gui_desktop_entry`: `Type=Application`·`Exec=otterminal-gui`(인자 없음)·`Terminal=false` |
 | TC-GUI-19 | FR-GUI-7·9 | `release.yml`: GUI 작업 셋(darwin·linux gnu 둘·windows)이 `build.sh --gui` 를 부르고, 발행의 필수 애셋 목록에 GUI 산출물·`otterminal.desktop`·`NotoSansKR-OFL.txt` 가 있다. CLI 작업의 정적 링크 검사는 그대로다 |
+| TC-GUI-20 | FR-GUI-110 | 아이콘 생성물: `AppIcon.icns` 머리가 `icns` 이고 길이가 맞으며 1024 그림(`ic10`)을 담는다. `otterminal.ico` 가 16~256 일곱 크기를 담는다. `otterminal.png` 가 512×512 PNG 다 |
+| TC-GUI-21 | FR-GUI-111 | `app_icon()` 이 512×512 RGBA 를 돌려준다(cargo test) |
+| TC-GUI-22 | FR-GUI-112·113 | `gui_app_bundle` 의 Info.plist 에 FR-GUI-113 키가 있고 `Resources/AppIcon.icns` 가 원본과 같다. `gui_dist_name darwin universal` 은 `Otterminal-darwin-universal.app.zip` |
+| TC-GUI-23 | FR-GUI-115·116 | `gui_appdir`: AppDir 구조와 `.desktop`(`Exec=otterminal`·`Icon=otterminal`). AppRun 을 가짜 바이너리로 실행하면 XDG 자리에 복사하고 인자를 그대로 넘긴다. 두 번째 실행은 다시 복사하지 않는다. `gui_dist_name linux amd64` 는 `Otterminal-linux-x86_64.AppImage` |
+| TC-GUI-24 | FR-GUI-114 | build.rs 가 windows·gui 일 때만 리소스를 넣는다 — 교차 검사(`check-cross.sh`)와 release CI 의 Windows GUI 빌드, `.rc` 가 아이콘·판 정보를 담는지(node 시험) |
 | TC-GUI-15 | FR-GUI-61~65 | OS 별 권한 상승 명령 조립. 공백·따옴표·역슬래시·한글이 든 경로. 취소 판정 |
 | TC-GUI-16 | FR-GUI-70 | 내장 테마 54종을 읽는다. 이름·mode·ui 11키·terminal 22키 |
 | TC-GUI-17 | FR-GUI-71 | 순서 ①②③과 대체(파일 없음·깨진 JSON·없는 이름·customTheme 의 색이 아닌 값) |

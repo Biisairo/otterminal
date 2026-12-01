@@ -15,7 +15,7 @@ workspace = true
 
 # GUI 판 (GUI_APP_SRS FR-GUI-1). 끄면 CLI 판이다 — egui 가 의존 그래프에 들어가지 않는다 (C-1).
 [features]
-gui = ["dep:otter-ctl-gui"]
+gui = ["dep:otter-ctl-gui", "dep:embed-resource"]
 
 [dependencies]
 otter-gocompat = { path = "../../gocompat" }
@@ -57,6 +57,9 @@ otter-web-assets = { path = "../../web" }
 futures-util = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
+
+[build-dependencies]
+embed-resource = { workspace = true, optional = true }
 
 [dev-dependencies]
 otter-daemon-ipc = { path = "../../daemon/ipc" }

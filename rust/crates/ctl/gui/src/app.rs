@@ -1544,11 +1544,15 @@ impl eframe::App for GuiApp {
 /// 옵션 선택 창을 띄우고 닫힐 때까지 돈다.
 pub fn run() -> i32 {
     let title = t(Locale::Ko, "app.title");
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title(title)
+        .with_inner_size(WINDOW_SIZE)
+        .with_min_inner_size(MIN_WINDOW_SIZE);
+    if let Some(icon) = crate::icon::app_icon() {
+        viewport = viewport.with_icon(icon);
+    }
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(title)
-            .with_inner_size(WINDOW_SIZE)
-            .with_min_inner_size(MIN_WINDOW_SIZE),
+        viewport,
         persist_window: true,
         ..Default::default()
     };

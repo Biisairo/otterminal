@@ -210,13 +210,12 @@ jobs:
           targets: aarch64-apple-darwin x86_64-apple-darwin
           cache: 'false'
 
-      - name: GUI darwin arm64 · amd64
+      - name: GUI darwin universal
         env:
           VERSION: ${{ github.event.inputs.version || github.ref_name }}
         run: |
           set -euo pipefail
-          scripts/build.sh --gui --os darwin --arch arm64
-          scripts/build.sh --gui --os darwin --arch amd64
+          scripts/build.sh --gui --os darwin --arch universal
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -231,8 +230,8 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { arch: amd64, runner: ubuntu-latest, triple: x86_64-unknown-linux-gnu }
-          - { arch: arm64, runner: ubuntu-24.04-arm, triple: aarch64-unknown-linux-gnu }
+          - { arch: amd64, runner: ubuntu-latest, triple: x86_64-unknown-linux-gnu, ai: x86_64, tool_sha: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0, rt_sha: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d }
+          - { arch: arm64, runner: ubuntu-24.04-arm, triple: aarch64-unknown-linux-gnu, ai: aarch64, tool_sha: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158, rt_sha: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -242,12 +241,27 @@ jobs:
           targets: ${{ matrix.triple }}
           cache: 'false'
 
-      - name: GUI linux ${{ matrix.arch }}
+      - name: appimagetool · type2-runtime (판·sha256 고정)
+        env:
+          AI: ${{ matrix.ai }}
+          TOOL_SHA: ${{ matrix.tool_sha }}
+          RT_SHA: ${{ matrix.rt_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/appimage"
+          cd "$RUNNER_TEMP/appimage"
+          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$AI.AppImage"
+          curl -fsSL -o runtime "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$AI"
+          printf '%s  appimagetool\n%s  runtime\n' "$TOOL_SHA" "$RT_SHA" | sha256sum -c -
+          chmod +x appimagetool
+
+      - name: GUI linux ${{ matrix.arch }} (AppImage)
         env:
           VERSION: ${{ github.event.inputs.version || github.ref_name }}
         run: |
           set -euo pipefail
-          scripts/build.sh --gui --os linux --arch ${{ matrix.arch }}
+          APPIMAGETOOL="$RUNNER_TEMP/appimage/appimagetool" APPIMAGE_RUNTIME="$RUNNER_TEMP/appimage/runtime" \
+            scripts/build.sh --gui --os linux --arch ${{ matrix.arch }}
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -357,14 +371,14 @@ jobs:
           expected=(otterminal-darwin-arm64 otterminal-darwin-amd64 \
                     otterminal-linux-amd64 otterminal-linux-arm64 \
                     otterminal-windows-amd64.exe \
-                    Otterminal-darwin-arm64.app.zip Otterminal-darwin-amd64.app.zip \
-                    otterminal-linux-amd64-gui otterminal-linux-arm64-gui \
+                    Otterminal-darwin-universal.app.zip \
+                    Otterminal-linux-x86_64.AppImage Otterminal-linux-aarch64.AppImage \
                     otterminal-windows-amd64-gui.exe \
-                    otterminal.desktop NotoSansKR-OFL.txt)
+                    NotoSansKR-OFL.txt)
           for f in "${expected[@]}"; do
             [[ -f "$f" ]] || { echo "::error::애셋 누락: $f"; exit 1; }
           done
-          chmod +x otterminal-darwin-* otterminal-linux-*
+          chmod +x otterminal-darwin-* otterminal-linux-* Otterminal-linux-*.AppImage
           sha256sum "${expected[@]}" > SHA256SUMS
           echo "── 애셋"
           ls -lh
@@ -439,21 +453,11 @@ jobs:
 
           **macOS (Intel)** — 위에서 \`darwin-arm64\` 를 \`darwin-amd64\` 로.
 
-          **macOS 앱 (GUI 판)** — 창에서 옵션을 골라 실행합니다.
-          \`\`\`bash
-          curl -fL -o Otterminal.app.zip https://github.com/${{ github.repository }}/releases/download/$VERSION/Otterminal-darwin-arm64.app.zip
-          ditto -x -k Otterminal.app.zip /Applications
-          xattr -dr com.apple.quarantine /Applications/Otterminal.app
-          open /Applications/Otterminal.app
-          \`\`\`
-          Intel Mac 은 \`Otterminal-darwin-amd64.app.zip\` 을 받습니다.
+          **GUI 판 — 받아서 더블클릭하면 실행됩니다**
 
-          **Linux GUI 판** — 받은 파일을 \`otterminal-gui\` 라는 이름으로 PATH 에 두면 \`otterminal.desktop\` 이 그것을 엽니다.
-          \`\`\`bash
-          curl -fL -o ~/.local/bin/otterminal-gui https://github.com/${{ github.repository }}/releases/download/$VERSION/otterminal-linux-amd64-gui
-          chmod +x ~/.local/bin/otterminal-gui
-          curl -fL -o ~/.local/share/applications/otterminal.desktop https://github.com/${{ github.repository }}/releases/download/$VERSION/otterminal.desktop
-          \`\`\`
+          - macOS: \`Otterminal-darwin-universal.app.zip\` 을 풀어 \`Otterminal.app\` 을 응용 프로그램 폴더로 옮깁니다. 서명·공증을 하지 않았으므로 처음 한 번은 \`xattr -dr com.apple.quarantine /Applications/Otterminal.app\` 을 실행하거나, Finder 에서 앱을 우클릭 ▸ 열기 로 엽니다. Apple Silicon·Intel 모두 이 파일 하나입니다.
+          - Windows: \`otterminal-windows-amd64-gui.exe\` 를 더블클릭합니다. SmartScreen 이 막으면 '추가 정보 ▸ 실행' 을 누릅니다.
+          - Linux: \`Otterminal-linux-x86_64.AppImage\`(ARM 은 \`aarch64\`)를 받아 실행 권한을 주고(\`chmod +x\` 또는 파일 속성) 더블클릭합니다. 처음 실행할 때 \`~/.local/share/otterminal/app/\` 에 실행 파일을 복사해 그 자리에서 돕니다.
 
           **Linux / WSL**
           \`\`\`bash
@@ -508,12 +512,10 @@ jobs:
           | \`otterminal-linux-amd64\` | Linux x86_64 · WSL |
           | \`otterminal-linux-arm64\` | Linux ARM64 |
           | \`otterminal-windows-amd64.exe\` | Windows 10 1809+ |
-          | \`Otterminal-darwin-arm64.app.zip\` | macOS Apple Silicon — GUI 판 앱 |
-          | \`Otterminal-darwin-amd64.app.zip\` | macOS Intel — GUI 판 앱 |
-          | \`otterminal-linux-amd64-gui\` | Linux x86_64 — GUI 판 (glibc) |
-          | \`otterminal-linux-arm64-gui\` | Linux ARM64 — GUI 판 (glibc) |
+          | \`Otterminal-darwin-universal.app.zip\` | macOS (Apple Silicon·Intel) — GUI 판 앱 |
+          | \`Otterminal-linux-x86_64.AppImage\` | Linux x86_64 — GUI 판 |
+          | \`Otterminal-linux-aarch64.AppImage\` | Linux ARM64 — GUI 판 |
           | \`otterminal-windows-amd64-gui.exe\` | Windows 10 1809+ — GUI 판 |
-          | \`otterminal.desktop\` | Linux GUI 판 실행 항목 예시 |
           | \`NotoSansKR-OFL.txt\` | GUI 판 내장 글꼴의 라이선스 (SIL OFL 1.1) |
 
           macOS 산출물은 코드 서명·공증을 하지 않았습니다. 위 \`xattr\` 한 줄이 그래서 필요합니다.

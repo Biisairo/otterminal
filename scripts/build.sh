@@ -32,8 +32,11 @@ otterminal 빌드
   --all              아래 대상 전부를 빌드한다
   --os <os>          darwin | linux | windows
   --arch <arch>      amd64 | arm64  (기본: amd64)
-  --gui              GUI 판을 만든다 (--features gui). linux 는 glibc 대상이고,
-                     macOS 는 Otterminal-darwin-<arch>.app.zip, 그 밖은 이름 뒤에 -gui
+  --gui              더블클릭으로 실행하는 GUI 판을 만든다 (--features gui)
+                     macOS  --arch universal → Otterminal-darwin-universal.app.zip
+                     linux  Otterminal-linux-<x86_64|aarch64>.AppImage
+                            (APPIMAGETOOL·APPIMAGE_RUNTIME 에 appimagetool·type2-runtime 경로)
+                     windows otterminal-windows-amd64-gui.exe (아이콘·판 정보 포함)
   -h, --help         이 도움말
 
 배포 대상:
@@ -163,22 +166,37 @@ distPath() {
   echo "$out"
 }
 
+GUI_TARGETS=(darwin/universal linux/amd64 linux/arm64 windows/amd64)
+
 build_gui_dist() {
-  local os="$1" arch="$2" name triple
+  local os="$1" arch="$2" name
   name="$(gui_dist_name "$os" "$arch")" || exit 1
-  triple="$(gui_triple "$os/$arch")" || exit 1
-  if [[ "$os" == "darwin" ]]; then
-    local stage; stage="$(mktemp -d "${TMPDIR:-/tmp}/otter-gui.XXXXXX")"
-    build_one "$os" "$arch" "$triple" "$stage/$GUI_EXE_NAME"
-    gui_app_bundle "$stage/$GUI_EXE_NAME" "$VERSION" "$stage" || exit 1
-    gui_app_zip "$stage/$GUI_APP_NAME.app" "$DIST/$name" || exit 1
-    rm -rf "$stage"
-    echo "  ✓ $DIST/$name"
-    return
-  fi
-  build_one "$os" "$arch" "$triple" "$DIST/$name"
-  cp "$GUI_OFL_SRC" "$DIST/$GUI_OFL_NAME"
-  if [[ "$os" == "linux" ]]; then gui_desktop_entry > "$DIST/$GUI_DESKTOP_FILE"; fi
+  local stage; stage="$(mktemp -d "${TMPDIR:-/tmp}/otter-gui.XXXXXX")"
+  case "$os" in
+    darwin)
+      if [[ "$arch" == "universal" ]]; then
+        build_one darwin arm64 "$(gui_triple darwin/arm64)" "$stage/arm64"
+        build_one darwin amd64 "$(gui_triple darwin/amd64)" "$stage/amd64"
+        lipo -create -output "$stage/$GUI_EXE_NAME" "$stage/arm64" "$stage/amd64"
+      else
+        build_one darwin "$arch" "$(gui_triple "darwin/$arch")" "$stage/$GUI_EXE_NAME"
+      fi
+      gui_app_bundle "$stage/$GUI_EXE_NAME" "$VERSION" "$stage" || exit 1
+      gui_app_zip "$stage/$GUI_APP_NAME.app" "$DIST/$name" || exit 1
+      ;;
+    linux)
+      build_one linux "$arch" "$(gui_triple "linux/$arch")" "$stage/$GUI_EXE_NAME"
+      gui_appdir "$stage/$GUI_EXE_NAME" "$VERSION" "$stage/AppDir" || exit 1
+      gui_appimage "$stage/AppDir" "$DIST/$name" "$arch" || exit 1
+      cp "$GUI_OFL_SRC" "$DIST/$GUI_OFL_NAME"
+      ;;
+    *)
+      build_one "$os" "$arch" "$(gui_triple "$os/$arch")" "$DIST/$name"
+      cp "$GUI_OFL_SRC" "$DIST/$GUI_OFL_NAME"
+      ;;
+  esac
+  rm -rf "$stage"
+  echo "  ✓ $DIST/$name"
 }
 
 # ── 인자 해석 ─────────────────────────────────────────
@@ -234,7 +252,9 @@ case "$MODE" in
   one)
     ARCH="${ARCH:-amd64}"
     # 오타를 여기서 잡는다. cargo 는 모르는 대상에 낯선 오류를 낸다.
-    printf '%s\n' "${TARGETS[@]}" | grep -qx "$OS/$ARCH" \
+    allowed=("${TARGETS[@]}")
+    [[ -n "$GUI" ]] && allowed+=("${GUI_TARGETS[@]}")
+    printf '%s\n' "${allowed[@]}" | grep -qx "$OS/$ARCH" \
       || die "지원하지 않는 대상입니다: $OS/$ARCH"
     mkdir -p "$DIST"
     if [[ -n "$GUI" ]]; then
@@ -248,14 +268,14 @@ case "$MODE" in
   all)
     rm -rf "$DIST"
     mkdir -p "$DIST"
-    for t in "${TARGETS[@]}"; do
-      os="${t%%/*}"; arch="${t##*/}"
-      if [[ -n "$GUI" ]]; then
-        build_gui_dist "$os" "$arch"
-      else
+    if [[ -n "$GUI" ]]; then
+      for t in "${GUI_TARGETS[@]}"; do build_gui_dist "${t%%/*}" "${t##*/}"; done
+    else
+      for t in "${TARGETS[@]}"; do
+        os="${t%%/*}"; arch="${t##*/}"
         build_one "$os" "$arch" "$(triple_for "$t")" "$(distPath "$os" "$arch")"
-      fi
-    done
+      done
+    fi
     echo "배포 빌드 완료: $DIST/"
     ;;
 esac

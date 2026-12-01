@@ -17,6 +17,7 @@ pub mod flow;
 pub mod font;
 pub mod form;
 pub mod i18n;
+pub mod icon;
 pub mod launcher;
 pub mod layout;
 pub mod lines;
