@@ -23,7 +23,7 @@ test('모바일 활동 시트의 알람 카드를 누르면 알람이 난 도구
   await expect(tabs).toHaveCount(before + 1, { timeout: 10000 });
   await expect.poll(() => focusedId(page)).not.toBe(first);
   await expect(tabs.first()).toHaveClass(/attn/, { timeout: 15000 });
-  await page.getByRole('button', { name: 'Work — everything that is running' }).tap();
+  await page.locator('#m-act-btn').tap();
   const hit = await page.evaluate((id) => {
     (window as any).app.testing.onToolActivity({ toolId: id, state: 'idle', tool: 'claude' });
     const c = document.querySelector(`.ag-card[data-toolid="${id}"]`) as HTMLElement | null;
