@@ -65,7 +65,7 @@
 | D3 | 서비스 정의·백업·복원 | 라벨이 이름 칸을 넘어 입력칸이 다른 줄과 어긋난다 | M |
 | D4 | 정리 · 영어 · 440 | 체크박스 문구가 줄바꿈 없이 오른쪽에서 잘린다('…layout and note'). 상태 확인은 끝에 닿는다 | H |
 | D5 | 백업·복원 · 영어 | 검증 오류가 한국어로 나온다("backup: --out <파일.zip> 이 필요합니다") | M |
-| D6 | 포트·세대 칸 · 영어 | 자리표시가 잘린다("Empty means …", "Empty shows the available generati…") | L |
+| D6 | 포트·세대 칸 · 영어 | 자리표시가 잘린다("Empty means …", "Empty shows the available generati…"). **재확인(2026-12-01)**: c4614b1c 뒤에도 440·480 에서 잘렸다 — 칸 폭에 더한 여백(`SP_4`=8)이 TextEdit 틀의 안쪽 여백(`button_padding.x`=10)보다 작아 늘 4pt 모자랐다 | L |
 | D7 | 모든 도구 · 한국어 · 440 | '찾아보기…' 단추 글자가 잘린다 | L |
 | D8 | 명령 미리보기 | 경로·낱말 중간에서 줄이 바뀐다("instal/l") | L |
 

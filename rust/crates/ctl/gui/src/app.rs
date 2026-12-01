@@ -945,12 +945,7 @@ impl GuiApp {
         let port = &mut self.common.port;
         style::field(ui, &p, t(self.locale, "label.port"), self.label_w, |ui| {
             if id.takes_port() {
-                let w = layout::hint_width(
-                    PORT_FIELD_WIDTH,
-                    style::text_width(ui, &default, style::FS_MD),
-                    style::SP_4,
-                    ui.available_width(),
-                );
+                let w = style::hint_field_width(ui, &default, PORT_FIELD_WIDTH);
                 ui.add(
                     TextEdit::singleline(port)
                         .hint_text(RichText::new(default).color(p.hint))
@@ -1029,12 +1024,7 @@ impl GuiApp {
                 });
                 style::field(ui, &p, &tr("opt.rollback.gen"), lw, |ui| {
                     let hint = tr("opt.rollback.gen_hint");
-                    let w = layout::hint_width(
-                        GEN_FIELD_WIDTH,
-                        style::text_width(ui, &hint, style::FS_MD),
-                        style::SP_4,
-                        ui.available_width(),
-                    );
+                    let w = style::hint_field_width(ui, &hint, GEN_FIELD_WIDTH);
                     ui.add(
                         TextEdit::singleline(&mut f.generation)
                             .hint_text(hint)

@@ -86,3 +86,43 @@ fn shapes_follow_web_tokens() {
         assert!(!src.contains(gone), "style.rs 에 {gone} 가 남았다");
     }
 }
+
+fn shown_texts(hint: &str) -> Vec<(String, bool)> {
+    let ctx = egui::Context::default();
+    apply(
+        &ctx,
+        &palette(Catalog::embedded().get("Tokyo Night").unwrap()),
+    );
+    let mut value = String::new();
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let w = hint_field_width(ui, hint, 120.0);
+        ui.add(
+            egui::TextEdit::singleline(&mut value)
+                .hint_text(hint)
+                .desired_width(w),
+        );
+    });
+    out.textures_delta.clear();
+    out.shapes
+        .iter()
+        .filter_map(|c| match &c.shape {
+            egui::Shape::Text(t) => Some((t.galley.text().to_owned(), t.galley.elided)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn hint_field_shows_the_whole_hint() {
+    for hint in [
+        "Empty means default",
+        "Empty shows the available generations",
+        "x",
+    ] {
+        let texts = shown_texts(hint);
+        assert!(
+            texts.iter().any(|(t, elided)| t == hint && !elided),
+            "{hint}: {texts:?}"
+        );
+    }
+}

@@ -563,6 +563,15 @@ pub fn text_width(ui: &Ui, text: &str, size: f32) -> f32 {
         .x
 }
 
+pub fn hint_field_width(ui: &Ui, hint: &str, min: f32) -> f32 {
+    crate::layout::hint_width(
+        min,
+        text_width(ui, hint, FS_MD).ceil(),
+        ui.spacing().button_padding.x,
+        ui.available_width(),
+    )
+}
+
 pub fn switch_width(ui: &Ui, label: &str) -> f32 {
     SWITCH_W + SP_4 + text_width(ui, label, FS_SM + 0.5)
 }
