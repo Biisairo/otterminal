@@ -390,7 +390,7 @@ I18N.register('ko', {
   'html.acl_host_now': '지금 들어온 이름',
   'html.acl_hostname': '이 서버가 아는 자기 이름',
   'html.acl_list': '허용 목록',
-  'html.acl_list_hint': 'IP(<code>100.64.0.12</code>) · 대역(<code>192.168.0.0/24</code>) · 이름(<code>myaddress</code>, <code>myaddress.example</code>)을 넣습니다. 이름은 서버가 주기적으로 해석해 IP 와 대조하며, 해석된 주소가 줄 끝에 보입니다 — <code>.local</code>(mDNS)은 해석되지 않습니다. 같은 기기라도 <b>tailscale 로 붙을 때와 같은 LAN 에서 붙을 때 주소가 다르므로</b>, 쓰는 경로를 모두 넣으세요.',
+  'html.acl_list_hint': 'IP(<code>ipaddress</code>) · 대역(<code>192.168.0.0/24</code>) · 이름(<code>myaddress</code>, <code>myaddress.example</code>)을 넣습니다. 이름은 서버가 주기적으로 해석해 IP 와 대조하며, 해석된 주소가 줄 끝에 보입니다 — <code>.local</code>(mDNS)은 해석되지 않습니다. 같은 기기라도 <b>tailscale 로 붙을 때와 같은 LAN 에서 붙을 때 주소가 다르므로</b>, 쓰는 경로를 모두 넣으세요.',
   'html.acl_on': '켜기',
   'html.acl_you': '지금 내 주소',
   'html.acl_you_hint': '이 값이 목록에 없으면 저장하는 순간 이 브라우저는 끊깁니다. <b>서버가 돌고 있는 컴퓨터에서는 목록과 무관하게 언제나 접속되므로</b>, 잘못 설정해도 그 컴퓨터에서 되돌릴 수 있습니다.',

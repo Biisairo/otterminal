@@ -362,7 +362,7 @@ I18N.register('en', {
   'html.acl_host_now': 'Name used for this connection',
   'html.acl_hostname': 'Name this server knows itself by',
   'html.acl_list': 'Allowlist',
-  'html.acl_list_hint': 'Enter an IP (<code>100.64.0.12</code>) · a range (<code>192.168.0.0/24</code>) · a name (<code>myaddress</code>, <code>myaddress.example</code>). Names are resolved periodically by the server and matched against the IP; resolved addresses show at the end of the row — <code>.local</code> (mDNS) is not resolved. The same device has <b>different addresses over tailscale and on the same LAN</b>, so enter every path you use.',
+  'html.acl_list_hint': 'Enter an IP (<code>ipaddress</code>) · a range (<code>192.168.0.0/24</code>) · a name (<code>myaddress</code>, <code>myaddress.example</code>). Names are resolved periodically by the server and matched against the IP; resolved addresses show at the end of the row — <code>.local</code> (mDNS) is not resolved. The same device has <b>different addresses over tailscale and on the same LAN</b>, so enter every path you use.',
   'html.acl_on': 'On',
   'html.acl_you': 'My address now',
   'html.acl_you_hint': 'If this value is not in the list, this browser is disconnected the moment you save. <b>The computer running the server is always allowed regardless of the list</b>, so a mistake can be undone from there.',

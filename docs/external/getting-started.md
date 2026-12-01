@@ -131,7 +131,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 ```bash
 otterminal version
-# otterminal v2.0.0 darwin/arm64 go1.27.2
+# otterminal v2.0.0 darwin/arm64
 ```
 
 `dev` 가 나오면 릴리스가 아니라 소스에서 빌드한 것입니다.
@@ -170,7 +170,7 @@ cd otterminal
 | `health` | 서버와 otterminald 의 상태를 확인한다 |
 | `doctor` | 이 호스트에서 플랫폼 계층이 실제로 도는지 계층별로 진단한다 |
 | `verify` | 격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI) |
-| `version` | 판·대상·go 런타임을 찍는다 (`--version` 도 동일) |
+| `version` | 판과 대상을 찍는다 (`--version` 도 동일) |
 
 `start` 는 다음을 수행합니다.
 
@@ -293,7 +293,7 @@ otterminal config get                # 지금 바인드와 server.json 의 값
 
 | 넣는 값 | 예 |
 |---|---|
-| IP | `100.64.0.12` |
+| IP | `ipaddress` |
 | 대역(CIDR) | `192.168.0.0/24` |
 | 이름 | `myaddress`, `myaddress.example` |
 

@@ -422,11 +422,7 @@ fn host_alias_missing_key_is_empty() {
 fn host_alias_accepts_hostnames() {
     let d = tempfile::tempdir().unwrap();
     let st = test_store(d.path());
-    for ok in [
-        "myaddress",
-        "myaddress.example",
-        "myaddress.local",
-    ] {
+    for ok in ["myaddress", "myaddress.example", "myaddress.local"] {
         st.set_config(cfg(false, vec![], vec![entry(ok)])).unwrap();
     }
 }
@@ -471,7 +467,7 @@ fn host_alias_rejects_wildcards_and_non_names() {
 fn host_alias_normalized_on_save() {
     let d = tempfile::tempdir().unwrap();
     let st = test_store(d.path());
-    st.set_config(cfg(false, vec![], vec![entry("  myaddress.  ")]))
+    st.set_config(cfg(false, vec![], vec![entry("  MyAddress.  ")]))
         .unwrap();
     assert_eq!(st.config().hosts.unwrap()[0].value, "myaddress");
 }

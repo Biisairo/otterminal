@@ -96,9 +96,9 @@ Tailscale MagicDNS 가 켜진 macOS 에서 `net.LookupHost` 를 직접 돌린 �
 
 | 입력 | 결과 |
 |---|---|
-| `myaddress` | `100.64.0.12` |
-| `myaddress.example` | `100.64.0.12` |
-| `myaddress` | `100.64.0.34` |
+| `myaddress` | `ipaddress` |
+| `myaddress.example` | `ipaddress` |
+| `myaddress` | `ipaddress` |
 | `myaddress.local` | **실패** (`no such host`) |
 
 두 가지가 따라 나온다: (i) MagicDNS 짧은 이름·FQDN 모두 묶음 N 으로 판정 가능하다,
@@ -136,7 +136,7 @@ Tailscale MagicDNS 가 켜진 macOS 에서 `net.LookupHost` 를 직접 돌린 �
 
 자기 주소는 loopback 만으로는 부족하다. 서버를 띄운 그 컴퓨터에서 브라우저가
 `http://myaddress:8080` 처럼 **자기 이름**으로 붙으면 출발지는 `127.0.0.1` 이
-아니라 그 인터페이스의 주소(`100.64.0.34`)다 — loopback 예외에 걸리지 않아
+아니라 그 인터페이스의 주소(`ipaddress`)다 — loopback 예외에 걸리지 않아
 "내 컴퓨터인데 내 서버에 막히는" 상태가 된다. 자기 이름으로 붙는 것은 흔한 습관이므로
 (북마크·MagicDNS) 이 경우를 예외에 포함한다.
 
@@ -275,7 +275,7 @@ FR-ACL-14a(mDNS 미지원)는 해석이 필요한 축①의 조항이다.
 |---|---|
 | 빈 값·공백만 | `""`, `"   "` |
 | 와일드카드를 포함한 모든 값 | `*`, `*.`, `*.ts.net`, `*.local`, `a*b`, `?`, `**` |
-| IP 리터럴·CIDR | `100.64.0.34`, `192.168.0.0/24` |
+| IP 리터럴·CIDR | `ipaddress`, `192.168.0.0/24` |
 | 스킴·포트·경로·사용자정보가 붙은 값 | `http://x`, `x:58146`, `x/y`, `u@x` |
 | 라벨 규칙 위반·253자 초과 | `-x`, `x-`, `x..y` |
 
@@ -381,7 +381,7 @@ FR-ACL-14a(mDNS 미지원)는 해석이 필요한 축①의 조항이다.
 | FR-ACL-25·27 | 단위: 저장→재로드 왕복에 `hosts` 가 남는다. `hosts` 키가 **없는** 기존 JSON → 빈 목록, 에러 없음 |
 | FR-ACL-28 | 단위: 짧은 이름·FQDN·`.local` 이 저장된다 |
 | FR-ACL-29 | 단위: 거절 표의 **모든 형태**가 400 이고 파일이 바뀌지 않는다. 와일드카드 7형태(`*`·`*.`·`*.ts.net`·`*.local`·`a*b`·`?`·`**`)가 하나도 저장되지 않는다 |
-| FR-ACL-30 | 단위: `" myaddress. "` → `myaddress`. 두 줄 중 뒤 줄만 무효 → **앞 줄도 저장되지 않는다** |
+| FR-ACL-30 | 단위: `" MyAddress. "` → `myaddress`. 두 줄 중 뒤 줄만 무효 → **앞 줄도 저장되지 않는다** |
 | FR-ACL-31·32·33 | 단위: `REQUEST_GATE_SRS` §4.1 TC-RQG-27~33 |
 | FR-ACL-34 | 단위: 저장·`refresh` 가 `hosts` 값으로 가짜 해석기를 **한 번도 부르지 않는다**(호출 수 0) |
 | FR-ACL-35 | 단위: GET 응답에 `hosts`·`hostname`·`host` 가 있고 기존 필드가 그대로다 |

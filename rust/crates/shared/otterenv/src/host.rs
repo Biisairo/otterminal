@@ -129,7 +129,7 @@ mod tests {
             ("172.16.0.1", true),
             ("8.8.8.8", true),
             ("fe80::1", true),
-            ("myhost.local", true),
+            ("myaddress.local", true),
             // Go netip 경계: 4in6 는 풀어서 보고, zone 은 loopback 판정에 무관하다.
             ("::ffff:127.0.0.1", false),
             ("::1%lo0", false),

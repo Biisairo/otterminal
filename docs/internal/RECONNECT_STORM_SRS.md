@@ -39,10 +39,10 @@
 2026-08-30 10:04 관측. `/tmp/otterminal.log` 발췌:
 
 ```
-10:04:46.120669 ws connected addr=100.64.0.12:62053 tool=01a04d3b-f9bc-7000-a92a-621da644fef1
-10:04:46.121254 ws addr=100.64.0.12:62053: tool 01a04d3b-... not found (sent toolhub.OpExit)
-10:04:46.248803 ws connected addr=100.64.0.12:62056 tool=01a04d3b-f9bc-7000-a92a-621da644fef1
-10:04:46.288007 ws connected addr=100.64.0.12:62057 tool=01a04d3b-f9bc-7000-a92a-621da644fef1
+10:04:46.120669 ws connected addr=ipaddress:62053 tool=01a04d3b-f9bc-7000-a92a-621da644fef1
+10:04:46.121254 ws addr=ipaddress:62053: tool 01a04d3b-... not found (sent toolhub.OpExit)
+10:04:46.248803 ws connected addr=ipaddress:62056 tool=01a04d3b-f9bc-7000-a92a-621da644fef1
+10:04:46.288007 ws connected addr=ipaddress:62057 tool=01a04d3b-f9bc-7000-a92a-621da644fef1
 ```
 
 `01a04d3b-…` 는 07:56:21 에 kill 된 도구다 (`~/.otterminal/daemon.log`). 브라우저는

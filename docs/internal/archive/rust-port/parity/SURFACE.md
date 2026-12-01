@@ -602,7 +602,7 @@ UI 명령 허용 목록(`cmdActions`, `webserver/hub/commands.go`): `newWindow` 
 | 값 | 나오는 곳 | 무엇에 따라 갈리나 |
 |---|---|---|
 | `"helper":true\|false` | GET `/api/chat` 본문 (`chatwire.State.Helper`) | 이 기계에 특권 OTP 도우미가 설치되어 있는가. 데몬이 시작할 때와 30초마다 `/var/run/com.dongminal.helper.sock` 에 `info` 를 묻는다(`daemon/boot/edge.go` `watchHelper`). 격리 실행에서도 묻는다. `info` 조회는 C-RSP-1 의 예외로 허용되었다(조정자 결정, 2026-11-23). `sign`·`kill`·`kick` 은 금지다 |
-| 호스트 이름 (예: `…-myaddress-local`) | `/api/chat`·`/api/edges`·`/api/profile` 의 노드 이름 | 기계 이름 |
+| 호스트 이름 (예: `…-Laptop-local`) | `/api/chat`·`/api/edges`·`/api/profile` 의 노드 이름 | 기계 이름 |
 | `darwin/arm64` | `version` 출력 | OS·아키텍처 |
 | `/api/fs/*`·`/api/cwd` 의 경로 | 기본 경로가 HOME(격리 홈) 아래일 때는 `<USERHOME>` 으로 정규화된다 | 홈 밖 경로를 가리키면 기계마다 다르다 |
 | 셸·`PATH`·로캘 | 도구 셸, 에이전트 감지 | 사용자 환경 |

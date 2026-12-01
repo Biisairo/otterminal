@@ -1771,7 +1771,7 @@ server.go:239   logging → accessGate(출발지 IP) → requestGate(Host·Origi
 `~/.dongminal/server.log` 의 거절 로그:
 
 ```
-request denied why=host addr=100.64.0.12:60672 host="myaddress:58146"
+request denied why=host addr=ipaddress:60672 host="myaddress:58146"
                 origin="http://myaddress:58146" GET /ws
 ```
 
@@ -1784,7 +1784,7 @@ request denied why=host addr=100.64.0.12:60672 host="myaddress:58146"
 |---|---|---|
 | loopback/localhost 리터럴 | — | ✗ |
 | `os.Hostname()` + `.local` | `myaddress.local` | ✗ ← **근본 원인** |
-| 숫자 IP 중 `accessStore.isSelf` | `100.64.0.34` 포함 | IP 접속만 ✓ |
+| 숫자 IP 중 `accessStore.isSelf` | `ipaddress` 포함 | IP 접속만 ✓ |
 | `--allowed-host` extra 패턴 | 빈 값 | ✗ |
 | ACL 목록의 호스트명(`hasHostname`) | `myaddress`·`phone`·`macbook` | ✗ |
 
@@ -1810,7 +1810,7 @@ os.Hostname()              myaddress.local
 scutil --get LocalHostName myaddress
 tailscale Self.DNSName     myaddress.example.
 tailscale Self.HostName    myaddress
-TailscaleIPs               100.64.0.34 · fd7a:115c:a1e0::7301:d6bb
+TailscaleIPs               ipaddress · fd7a:115c:a1e0::7301:d6bb
 접속 형태                  http://myaddress:58146  → Host 값에 **점이 없다**
 서버 실행                  dongminal start --foreground (플래그 없음)
 tailscale 호출              코드에 없다 (reqgate.go:40 의 주석 한 줄이 전부)

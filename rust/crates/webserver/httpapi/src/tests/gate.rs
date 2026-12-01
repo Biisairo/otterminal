@@ -240,11 +240,7 @@ async fn deny_is_opaque() {
 #[tokio::test]
 async fn host_alias_passes() {
     let d = tempfile::tempdir().unwrap();
-    let srv = gate_srv_with(
-        d.path(),
-        cfg(false, vec![], vec![entry("myaddress")]),
-        &[],
-    );
+    let srv = gate_srv_with(d.path(), cfg(false, vec![], vec![entry("myaddress")]), &[]);
     assert_ne!(host_status(&srv, "myaddress:58146").await.0, 421);
 }
 
@@ -264,17 +260,8 @@ async fn unknown_alias_rejected_without_leaking() {
 #[tokio::test]
 async fn host_alias_normalization() {
     let d = tempfile::tempdir().unwrap();
-    let srv = gate_srv_with(
-        d.path(),
-        cfg(false, vec![], vec![entry("myaddress")]),
-        &[],
-    );
-    for host in [
-        "myaddress",
-        "myaddress:9999",
-        "myaddress",
-        "myaddress.",
-    ] {
+    let srv = gate_srv_with(d.path(), cfg(false, vec![], vec![entry("myaddress")]), &[]);
+    for host in ["myaddress", "myaddress:9999", "MYADDRESS", "myaddress."] {
         assert_ne!(host_status(&srv, host).await.0, 421, "Host {host}");
     }
 }
@@ -282,11 +269,7 @@ async fn host_alias_normalization() {
 #[tokio::test]
 async fn host_alias_applies_to_origin() {
     let d = tempfile::tempdir().unwrap();
-    let srv = gate_srv_with(
-        d.path(),
-        cfg(false, vec![], vec![entry("myaddress")]),
-        &[],
-    );
+    let srv = gate_srv_with(d.path(), cfg(false, vec![], vec![entry("myaddress")]), &[]);
     assert_ne!(
         host_origin_status(&srv, "myaddress:58146", "http://myaddress:58146").await,
         403
@@ -308,11 +291,7 @@ async fn disabled_alias_is_ignored() {
 #[tokio::test]
 async fn alias_independent_of_enforcement_toggle() {
     let d = tempfile::tempdir().unwrap();
-    let srv = gate_srv_with(
-        d.path(),
-        cfg(false, vec![], vec![entry("myaddress")]),
-        &[],
-    );
+    let srv = gate_srv_with(d.path(), cfg(false, vec![], vec![entry("myaddress")]), &[]);
     assert_ne!(host_status(&srv, "myaddress").await.0, 421);
 }
 
@@ -326,13 +305,8 @@ async fn acl_entry_name_no_longer_allows_host() {
 #[tokio::test]
 async fn allowed_host_wildcard_still_works() {
     let d = tempfile::tempdir().unwrap();
-    let srv = gate_srv_with(d.path(), AccessConfig::default(), &["*.ts.net"]);
-    assert_ne!(
-        host_status(&srv, "myaddress.example")
-            .await
-            .0,
-        421
-    );
+    let srv = gate_srv_with(d.path(), AccessConfig::default(), &["*.example"]);
+    assert_ne!(host_status(&srv, "myaddress.example").await.0, 421);
 }
 
 #[tokio::test]

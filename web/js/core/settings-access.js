@@ -32,7 +32,7 @@ class AccessSection extends SettingsSection {
     on.appendChild(cb);
     const val=document.createElement('input');
     val.type='text';val.className='acl-value';
-    val.placeholder=opts.placeholder||'100.64.0.12 · 192.168.0.0/24 · myaddress';
+    val.placeholder=opts.placeholder||'ipaddress · 192.168.0.0/24 · myaddress';
     val.value=(e&&e.value)||'';
     // PROFILE_NAME_SRS FR-PFN-32·33: 두 축 모두 값만 받는다 — 이름표 칸이 없다.
     const st=document.createElement('span');

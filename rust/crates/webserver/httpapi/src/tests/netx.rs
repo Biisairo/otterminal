@@ -12,7 +12,7 @@ fn normalize_host_matches_go() {
         ("[::1]", "::1"),
         ("::1", "::1"),
         ("127.0.0.1:9999", "127.0.0.1"),
-        ("myaddress.", "myaddress"),
+        ("MYADDRESS.", "myaddress"),
         ("myaddress:9999", "myaddress"),
         ("http://localhost:3000", "localhost"),
         ("https://x.tail.ts.net", "x.tail.ts.net"),

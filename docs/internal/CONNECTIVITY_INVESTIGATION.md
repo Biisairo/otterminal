@@ -23,13 +23,13 @@ otterminal 과 아무 관계가 없는 별개의 데몬이므로, 그것까지 �
 `/tmp/otterminal.log`:
 
 ```
-14:41:26.120674 ws connected addr=100.64.0.12:56776 tool=01a04d3b-f9bc-7000-a92a-621da644fef1
-14:41:26.500775 ws addr=100.64.0.12:56773: tool 01a04d3b-… not found (sent toolhub.OpExit)
-14:41:26.500852 http GET /ws 200 2.003s addr=100.64.0.12:56773
+14:41:26.120674 ws connected addr=ipaddress:56776 tool=01a04d3b-f9bc-7000-a92a-621da644fef1
+14:41:26.500775 ws addr=ipaddress:56773: tool 01a04d3b-… not found (sent toolhub.OpExit)
+14:41:26.500852 http GET /ws 200 2.003s addr=ipaddress:56773
 ```
 
 65초 표본에서 **없는 도구 다섯**을 각각 120~122회씩 부르고 있었다. 부르는 쪽은
-로컬 탭(`[::1]`)과 Tailscale 피어(`100.64.0.12`) 둘 다다.
+로컬 탭(`[::1]`)과 Tailscale 피어(`ipaddress`) 둘 다다.
 
 `GET /ws 200 2.0s` 의 2초는 `ws_miss.go` 의 `MissDelay` 다 — **방어가 작동 중**
 이라는 증거다.
