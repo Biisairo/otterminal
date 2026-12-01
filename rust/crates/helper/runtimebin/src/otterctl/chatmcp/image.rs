@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::SystemTime;
 
 use base64::Engine;
@@ -12,7 +12,9 @@ use serde::{Deserialize, Serialize};
 use super::{ChatConn, ChatMcp, ToolResult, raw_text, tool_error, tool_text};
 use crate::budgets::{CHAT_IMAGE_KEEP, CHAT_IMAGE_WAIT};
 
-const IMAGE_DIR: &str = "otter-chat-images";
+const IMAGE_DIR: &str = "otter-chat-images-";
+#[cfg(unix)]
+const PRIVATE_DIR_MODE: u32 = 0o700;
 
 #[derive(Serialize)]
 pub(super) struct ReadImage {
@@ -62,26 +64,53 @@ struct SendImages {
     images: Vec<String>,
 }
 
-fn image_dir() -> PathBuf {
-    std::env::temp_dir().join(IMAGE_DIR)
+fn old(m: &std::fs::Metadata, now: SystemTime) -> bool {
+    m.modified()
+        .ok()
+        .and_then(|t| now.duration_since(t).ok())
+        .is_some_and(|age| age > CHAT_IMAGE_KEEP)
 }
 
-fn sweep(dir: &Path) {
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
+fn sweep(root: &Path, mine: &Path) {
     let now = SystemTime::now();
-    for e in rd.flatten() {
-        let old = e
-            .metadata()
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(|t| now.duration_since(t).ok())
-            .is_some_and(|age| age > CHAT_IMAGE_KEEP);
-        if old {
-            let _ = std::fs::remove_file(e.path());
+    if let Ok(rd) = std::fs::read_dir(mine) {
+        for e in rd.flatten() {
+            if e.metadata().is_ok_and(|m| m.is_file() && old(&m, now)) {
+                let _ = std::fs::remove_file(e.path());
+            }
         }
     }
+    let Ok(rd) = std::fs::read_dir(root) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let ours = e.file_name().to_string_lossy().starts_with(IMAGE_DIR);
+        let stale = e
+            .metadata()
+            .is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink() && old(&m, now));
+        if ours && stale && e.path() != mine {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
+fn image_dir() -> Result<&'static Path, String> {
+    static DIR: OnceLock<Result<PathBuf, String>> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let mut b = tempfile::Builder::new();
+        b.prefix(IMAGE_DIR);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            b.permissions(std::fs::Permissions::from_mode(PRIVATE_DIR_MODE));
+        }
+        b.tempdir()
+            .map(tempfile::TempDir::keep)
+            .map_err(|e| e.to_string())
+    })
+    .as_ref()
+    .map(PathBuf::as_path)
+    .map_err(Clone::clone)
 }
 
 fn read_image(path: &str) -> Result<Vec<u8>, ToolResult> {
@@ -178,11 +207,13 @@ impl ChatMcp {
             Ok(v) => v,
             Err(e) => return e,
         };
-        let dir = image_dir();
-        sweep(&dir);
+        let dir = match image_dir() {
+            Ok(d) => d,
+            Err(e) => return tool_error(chatwire::CODE_BAD_REQUEST, &e),
+        };
+        sweep(&std::env::temp_dir(), dir);
         let path = dir.join(format!("{}.{}", a.id, ci::ext(&r.mime)));
-        let wrote = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, &bytes));
-        if let Err(e) = wrote {
+        if let Err(e) = std::fs::write(&path, &bytes) {
             return tool_error(chatwire::CODE_BAD_REQUEST, &e.to_string());
         }
         tool_text(&ImageFile {

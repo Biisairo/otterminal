@@ -807,8 +807,11 @@ fn chat_mcp_read_images() {
     assert!(msgs[1].get("images").is_none(), "{read}");
 }
 
-fn image_dir() -> std::path::PathBuf {
-    std::env::temp_dir().join("otter-chat-images")
+fn set_old(p: &std::path::Path) {
+    std::fs::File::open(p)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - Duration::from_secs(25 * 3600))
+        .unwrap();
 }
 
 #[test]
@@ -817,17 +820,15 @@ fn chat_mcp_image_writes_file() {
     let d = h.daemon();
     h.start();
     d.next(chatwire::TYPE_HELLO);
-    std::fs::create_dir_all(image_dir()).unwrap();
-    let stale = image_dir().join(format!("{}.png", "e".repeat(32)));
-    let fresh = image_dir().join(format!("{}.gif", "d".repeat(32)));
-    std::fs::write(&stale, b"old").unwrap();
-    std::fs::write(&fresh, b"new").unwrap();
-    std::fs::File::options()
-        .write(true)
-        .open(&stale)
-        .unwrap()
-        .set_modified(std::time::SystemTime::now() - Duration::from_secs(25 * 3600))
-        .unwrap();
+    let tmp = std::env::temp_dir();
+    let stale = tmp.join(format!("otter-chat-images-stale{}", std::process::id()));
+    let fresh = tmp.join(format!("otter-chat-images-fresh{}", std::process::id()));
+    let other = tmp.join(format!("other-images-{}", std::process::id()));
+    for p in [&stale, &fresh, &other] {
+        std::fs::create_dir_all(p).unwrap();
+    }
+    set_old(&stale);
+    set_old(&other);
     let id = "b".repeat(32);
     let bytes = png(2, 1, 700 << 10);
     let r = image_ref(&id, &bytes);
@@ -854,8 +855,27 @@ fn chat_mcp_image_writes_file() {
     let (text, err) = h.tool_recv();
     assert!(!err, "{text}");
     let v: Value = serde_json::from_str(&text).unwrap();
-    let path = image_dir().join(format!("{id}.png"));
-    assert_eq!(v["path"], json!(path.to_string_lossy()));
+    let path = std::path::PathBuf::from(v["path"].as_str().unwrap());
+    assert_eq!(
+        path.file_name().unwrap().to_string_lossy(),
+        format!("{id}.png")
+    );
+    let dir = path.parent().unwrap();
+    assert!(
+        dir.file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("otter-chat-images-")
+    );
+    assert_eq!(dir.parent().unwrap(), tmp.as_path());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(dir).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+    }
     assert_eq!(
         (&v["mime"], &v["size"], &v["w"], &v["h"]),
         (
@@ -866,10 +886,12 @@ fn chat_mcp_image_writes_file() {
         )
     );
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
-    assert!(!stale.exists(), "24시간 지난 파일은 지운다");
+    assert!(!stale.exists(), "24시간 지난 이미지 폴더는 지운다");
     assert!(fresh.exists());
+    assert!(other.exists(), "다른 폴더는 건드리지 않는다");
     let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(&fresh);
+    let _ = std::fs::remove_dir(&fresh);
+    let _ = std::fs::remove_dir(&other);
 }
 
 #[test]
@@ -912,7 +934,6 @@ fn chat_mcp_image_refuses() {
         &String::from_utf8(json::marshal(&res).unwrap()).unwrap(),
     ));
     assert_eq!(err_code(&h.tool_recv()), ci::CODE_BAD);
-    assert!(!image_dir().join(format!("{id}.png")).exists());
 }
 
 #[test]

@@ -31,8 +31,8 @@ reqwest = { workspace = true }
 rustls = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+tempfile = { workspace = true }
 tokio = { workspace = true }
 
 [dev-dependencies]
 otter-shared-testpath = { path = "../../shared/testpath" }
-tempfile = { workspace = true }
