@@ -10,7 +10,9 @@ publish = false
 workspace = true
 
 [dependencies]
+base64 = { workspace = true }
 otter-daemon-chat = { path = "../chat" }
+otter-shared-chatimage = { path = "../../shared/chatimage" }
 otter-gocompat = { path = "../../gocompat" }
 otter-shared-cadence = { path = "../../shared/cadence" }
 otter-shared-chatwire = { path = "../../shared/chatwire" }

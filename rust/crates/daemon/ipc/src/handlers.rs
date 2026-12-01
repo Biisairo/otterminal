@@ -684,8 +684,9 @@ pub(crate) fn chat_op(c: &Arc<Conn>, req: &PanedRequest) -> Line {
 
 /// kill·kick 은 데몬이 사람 참가자를 내보내며 기다리므로 읽기 루프 밖에서 돈다.
 pub(crate) fn chat_slow(req: &PanedRequest) -> bool {
-    decode::<ipc::ChatParams>(req)
-        .is_ok_and(|p| p.op == chatwire::OP_KILL || p.op == chatwire::OP_KICK)
+    decode::<ipc::ChatParams>(req).is_ok_and(|p| {
+        p.op == chatwire::OP_KILL || p.op == chatwire::OP_KICK || p.op == chatwire::OP_IMAGE_GET
+    })
 }
 
 /// AgentState 를 기록으로 되살린다 (FR-ARD-13).

@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 otter-shared-humancmd = { path = "../humancmd" }
+otter-shared-chatimage = { path = "../chatimage" }
 otter-shared-platform = { path = "../platform" }
 otter-gocompat = { path = "../../gocompat" }
 serde = { workspace = true }

@@ -15,8 +15,11 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
 use otter_daemon_chat::{self as chat, Participant, Service};
 use otter_gocompat::json::{self, RawMessage};
+use otter_shared_chatimage as ci;
 use otter_shared_chatwire::{self as chatwire, Frame, Scanner};
 use otter_shared_platform::{IpcListener, IpcStream};
 use otter_shared_termtext::{self as termtext, FP_SHORT};
@@ -215,7 +218,18 @@ struct State {
     user: Participant,
     /// 교체로 넘겨받아 아직 다시 붙지 않은 참가자다: 세션 키 → (참가자 id, 도구 id) (PERF D-73).
     handed: HashMap<String, VecDeque<(String, String)>>,
+    uploads: HashMap<String, Upload>,
 }
+
+struct Upload {
+    pid: String,
+    room: String,
+    buf: Vec<u8>,
+    at: std::time::Instant,
+}
+
+const UPLOADS_MAX: usize = 32;
+const UPLOAD_TTL: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// 채팅 소켓이다.
 pub struct Server {
@@ -228,6 +242,7 @@ pub struct Server {
 enum CallError {
     Chat(chat::Error),
     Plain(String),
+    Image(&'static str),
 }
 
 impl From<chat::Error> for CallError {
@@ -249,6 +264,10 @@ impl CallError {
             CallError::Plain(m) => chatwire::Error {
                 code: chatwire::CODE_BAD_REQUEST.into(),
                 message: m,
+            },
+            CallError::Image(code) => chatwire::Error {
+                code: code.into(),
+                message: code.into(),
             },
         }
     }
@@ -406,6 +425,7 @@ impl Server {
                 closed: false,
                 user: Participant::default(),
                 handed: HashMap::new(),
+                uploads: HashMap::new(),
             }),
             me: me.clone(),
         });
@@ -496,6 +516,7 @@ impl Server {
             text: m.text,
             call: m.call,
             called: m.called,
+            images: m.images,
             at: i64::try_from(m.at.unix_timestamp_nanos().div_euclid(1_000_000))
                 .unwrap_or(i64::MAX),
         };
@@ -843,7 +864,31 @@ impl Server {
             chatwire::OP_SEND => {
                 let a: chatwire::SendArgs = decode(args)?;
                 let call = self.resolve_call(a.call.as_deref().unwrap_or_default());
-                ok_result(svc.send_call(pid, &a.room, &a.text, &call))
+                ok_result(svc.send_images(
+                    pid,
+                    &a.room,
+                    &a.text,
+                    &call,
+                    a.images.as_deref().unwrap_or_default(),
+                ))
+            }
+            chatwire::OP_IMAGE_PUT => {
+                let a: chatwire::ImagePutArgs = decode(args)?;
+                self.image_put(pid, a)
+            }
+            chatwire::OP_IMAGE_GET => {
+                let a: chatwire::ImageGetArgs = decode(args)?;
+                let (image, bytes) = svc.image(pid, &a.id)?;
+                let off = usize::try_from(a.off)
+                    .unwrap_or(usize::MAX)
+                    .min(bytes.len());
+                let end = (off + ci::CHUNK).min(bytes.len());
+                marshal_raw(&chatwire::ImageGetResult {
+                    image,
+                    off: off as u64,
+                    total: bytes.len() as u64,
+                    data: B64.encode(&bytes[off..end]),
+                })
             }
             chatwire::OP_NOTIFY => {
                 let a: chatwire::NotifyArgs = decode(args)?;
@@ -854,6 +899,61 @@ impl Server {
                 otter_gocompat::strconv::quote(op)
             ))),
         }
+    }
+
+    fn image_put(&self, pid: &str, a: chatwire::ImagePutArgs) -> Result<RawMessage, CallError> {
+        let data = B64
+            .decode(a.data.as_bytes())
+            .map_err(|_| CallError::Plain("data".into()))?;
+        let up = {
+            let mut st = self.lock();
+            let now = std::time::Instant::now();
+            st.uploads
+                .retain(|_, u| now.duration_since(u.at) < UPLOAD_TTL);
+            let up = if a.up.is_empty() {
+                if st.uploads.len() >= UPLOADS_MAX {
+                    return Err(CallError::Plain("uploads".into()));
+                }
+                let up = chat::random_id();
+                st.uploads.insert(
+                    up.clone(),
+                    Upload {
+                        pid: pid.into(),
+                        room: a.room.clone(),
+                        buf: Vec::new(),
+                        at: now,
+                    },
+                );
+                up
+            } else {
+                a.up.clone()
+            };
+            let Some(u) = st
+                .uploads
+                .get_mut(&up)
+                .filter(|u| u.pid == pid && u.room == a.room)
+            else {
+                return Err(CallError::Plain("up".into()));
+            };
+            if u.buf.len() + data.len() > ci::MAX_BYTES {
+                st.uploads.remove(&up);
+                return Err(CallError::Image(ci::CODE_TOO_LARGE));
+            }
+            u.buf.extend_from_slice(&data);
+            u.at = now;
+            up
+        };
+        if !a.last {
+            return marshal_raw(&chatwire::ImagePutResult { up, image: None });
+        }
+        let Some(u) = self.lock().uploads.remove(&up) else {
+            return Err(CallError::Plain("up".into()));
+        };
+        let image = self.o.chat.put_image(pid, &u.room, u.buf, &a.thumb)?;
+        marshal_raw(&chatwire::ImagePutResult {
+            up,
+            image: Some(image),
+        })
     }
 
     /// call 의 도구 id 를 이 노드 연결의 참가자 id 로 바꾼다. 도구 id 는 노드 로컬이라 보내는

@@ -4,13 +4,14 @@
 use std::collections::{HashMap, HashSet};
 
 use otter_gocompat::json;
+use otter_shared_chatimage as ci;
 use otter_shared_edgemesh::{Frame, Upper, encode, mark_expendable, parse_key, verify};
 use otter_shared_termtext as termtext;
 use time::OffsetDateTime;
 
 use crate::frame::{
-    FRAME_CMD, FRAME_MSG, FRAME_STATE, MsgBody, StateBody, bound_to, open_record, valid_body,
-    valid_id,
+    FRAME_CMD, FRAME_IMG_GET, FRAME_IMG_NONE, FRAME_IMG_PART, FRAME_MSG, FRAME_STATE, MsgBody,
+    StateBody, bound_to, open_record, valid_body, valid_id,
 };
 use crate::human::valid_helper_key;
 use crate::service::{
@@ -110,6 +111,14 @@ impl Service {
                         self.broadcast_locked(&fr, from);
                         self.enqueue_locked(&mut st, &node, out);
                     }
+                    None
+                }
+                FRAME_IMG_GET => {
+                    self.on_img_get_locked(&mut st, from, &fr);
+                    None
+                }
+                FRAME_IMG_PART | FRAME_IMG_NONE => {
+                    self.on_img_reply_locked(&mut st, &fr);
                     None
                 }
                 _ => None,
@@ -260,6 +269,8 @@ impl Service {
             || !verify(&r.key, FRAME_MSG, &fr.b.0, &fr.s)
             || b.text.len() > MAX_TEXT
             || !valid_body(&b.text)
+            || (b.text.is_empty() && b.images.is_empty())
+            || !ci::valid_refs(&b.images, &b.node)
             || !part_in_room(&r.st, &b.from, &b.room)
         {
             return None;
@@ -280,6 +291,9 @@ impl Service {
         let now = self.now();
         if !st.recv_rate.allow(&format!("{}/{}", b.node, b.from), now) {
             return None;
+        }
+        for im in &b.images {
+            st.img.learn(im, &b.room);
         }
         let out = self.local_deliveries_locked(st, &b, &label, &kind);
         Some((out, b.node))

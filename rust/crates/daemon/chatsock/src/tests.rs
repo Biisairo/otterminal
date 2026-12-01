@@ -295,6 +295,7 @@ fn calls_and_delivery() {
     let f = b.call(
         chatwire::OP_SEND,
         &chatwire::SendArgs {
+            images: None,
             room: room.id.clone(),
             text: "x".into(),
             call: None,
@@ -312,6 +313,7 @@ fn calls_and_delivery() {
     let f = a.call(
         chatwire::OP_SEND,
         &chatwire::SendArgs {
+            images: None,
             room: room.id.clone(),
             text: "안녕".into(),
             call: None,
@@ -465,6 +467,7 @@ fn user_participant() {
     let f = a.call(
         chatwire::OP_SEND,
         &chatwire::SendArgs {
+            images: None,
             room: rr.room.id.clone(),
             text: "배포함".into(),
             call: None,
@@ -569,6 +572,7 @@ fn send_with(cl: &mut Client, room: &str, text: &str, call: &[&str]) -> Frame {
     cl.call(
         chatwire::OP_SEND,
         &chatwire::SendArgs {
+            images: None,
             room: room.into(),
             text: text.into(),
             call: Some(call.iter().map(|s| s.to_string()).collect()),
@@ -913,4 +917,114 @@ fn state_people_carry_notify_and_tool() {
         (hu.notify.as_str(), hu.tool.as_str()),
         (chatwire::NOTIFY_CALLED, "")
     );
+}
+
+fn put_png(len: usize) -> Vec<u8> {
+    let mut b = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
+    b.extend_from_slice(b"IHDR");
+    b.extend_from_slice(&7u32.to_be_bytes());
+    b.extend_from_slice(&5u32.to_be_bytes());
+    let mut i = 0u32;
+    while b.len() < len {
+        b.push((i % 249) as u8);
+        i += 1;
+    }
+    b
+}
+
+fn user_put(
+    h: &Harness,
+    room: &str,
+    bytes: &[u8],
+    piece: usize,
+) -> Result<chatwire::ImagePutResult, chatwire::Error> {
+    use base64::Engine;
+    let mut up = String::new();
+    let chunks: Vec<&[u8]> = bytes.chunks(piece).collect();
+    for (i, c) in chunks.iter().enumerate() {
+        let a = chatwire::ImagePutArgs {
+            room: room.into(),
+            up: up.clone(),
+            data: base64::engine::general_purpose::STANDARD.encode(c),
+            last: i + 1 == chunks.len(),
+            thumb: String::new(),
+        };
+        let raw = h.srv.user_call(
+            chatwire::OP_IMAGE_PUT,
+            &RawMessage(json::marshal(&a).unwrap()),
+        )?;
+        let r: chatwire::ImagePutResult = json::unmarshal(&raw.0).unwrap();
+        if a.last {
+            return Ok(r);
+        }
+        up = r.up;
+    }
+    unreachable!()
+}
+
+#[test]
+fn image_put_send_get() {
+    use base64::Engine;
+    let h = new_harness(|_| {});
+    h.srv.start_user();
+    let raw = h
+        .srv
+        .user_call(
+            chatwire::OP_CREATE,
+            &RawMessage(r#"{"name":"pics","purpose":""}"#.as_bytes().to_vec()),
+        )
+        .unwrap();
+    let rr: chatwire::RoomResult = json::unmarshal(&raw.0).unwrap();
+    let (mut a, _) = h.agent("sa", "ta", "a");
+    must_room(&a.call(
+        chatwire::OP_JOIN,
+        &chatwire::RoomArgs {
+            room: rr.room.id.clone(),
+        },
+    ));
+    let bytes = put_png(otter_shared_chatimage::CHUNK + 1000);
+    let put = user_put(&h, &rr.room.id, &bytes, 300 << 10).unwrap();
+    let image = put.image.unwrap();
+    assert_eq!(image.size, bytes.len() as u64);
+    let send = chatwire::SendArgs {
+        room: rr.room.id.clone(),
+        text: String::new(),
+        call: None,
+        images: Some(vec![image.id.clone()]),
+    };
+    h.srv
+        .user_call(
+            chatwire::OP_SEND,
+            &RawMessage(json::marshal(&send).unwrap()),
+        )
+        .unwrap();
+    let m = a.next(chatwire::TYPE_MSG).msg.unwrap();
+    assert_eq!(m.images, vec![image.clone()]);
+    let mut got = Vec::new();
+    loop {
+        let f = a.call(
+            chatwire::OP_IMAGE_GET,
+            &chatwire::ImageGetArgs {
+                id: image.id.clone(),
+                off: got.len() as u64,
+            },
+        );
+        assert!(f.error.is_none(), "{:?}", f.error);
+        let r: chatwire::ImageGetResult = json::unmarshal(&f.result.0).unwrap();
+        assert_eq!(r.image, image);
+        got.extend(
+            base64::engine::general_purpose::STANDARD
+                .decode(r.data)
+                .unwrap(),
+        );
+        if got.len() as u64 >= r.total {
+            break;
+        }
+    }
+    assert_eq!(got, bytes);
+    let e = user_put(&h, &rr.room.id, b"not an image", 4).unwrap_err();
+    assert_eq!(e.code, otter_shared_chatimage::CODE_UNSUPPORTED);
+    let big = put_png(otter_shared_chatimage::MAX_BYTES + 1);
+    let e = user_put(&h, &rr.room.id, &big, 1 << 20).unwrap_err();
+    assert_eq!(e.code, otter_shared_chatimage::CODE_TOO_LARGE);
 }

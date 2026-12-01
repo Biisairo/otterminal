@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use otter_gocompat::json::{self, RawMessage};
+use otter_shared_chatimage::ImageRef;
 use otter_shared_edge::Identity;
 use otter_shared_edgemesh::{parse_key, public_key, sign, verify};
 use otter_shared_termtext as termtext;
@@ -15,6 +16,9 @@ use crate::service::{ID_PREFIX, KIND_DIRECT, KIND_GROUP, MAX_ID, MAX_NAME, MAX_P
 pub(crate) const FRAME_STATE: &str = "state";
 pub(crate) const FRAME_MSG: &str = "msg";
 pub(crate) const FRAME_CMD: &str = "cmd";
+pub(crate) const FRAME_IMG_GET: &str = "img.get";
+pub(crate) const FRAME_IMG_PART: &str = "img.part";
+pub(crate) const FRAME_IMG_NONE: &str = "img.none";
 const SIGN_RECORD: &str = "room";
 
 fn no_strings(v: &Option<Vec<String>>) -> bool {
@@ -88,6 +92,35 @@ pub(crate) struct MsgBody {
     /// 지정 (ISSUE_TREE_CHAT_SRS FR-CAL-1). 비면 원문에 싣지 않는다 — 옛 노드의 글과 원문이 같다.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub call: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<ImageRef>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chat.imgGet")]
+pub(crate) struct ImgGet {
+    pub rid: String,
+    pub id: String,
+    pub origin: String,
+    pub req: String,
+    pub off: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chat.imgPart")]
+pub(crate) struct ImgPart {
+    pub rid: String,
+    pub id: String,
+    pub off: u64,
+    pub total: u64,
+    pub data: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chat.imgNone")]
+pub(crate) struct ImgNone {
+    pub rid: String,
+    pub id: String,
 }
 
 impl Default for MsgBody {
@@ -102,6 +135,7 @@ impl Default for MsgBody {
             text: String::new(),
             at: otter_gocompat::time::zero_time(),
             call: Vec::new(),
+            images: Vec::new(),
         }
     }
 }

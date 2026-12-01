@@ -549,6 +549,7 @@ impl telegram::Host for TelegramHost {
         self.chat_op(
             chatwire::OP_SEND,
             &chatwire::SendArgs {
+                images: None,
                 room: room.to_owned(),
                 text: text.to_owned(),
                 call: (!call.is_empty()).then(|| call.to_vec()),

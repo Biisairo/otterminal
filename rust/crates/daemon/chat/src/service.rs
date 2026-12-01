@@ -3,6 +3,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use otter_gocompat::json;
+use otter_shared_chatimage::ImageRef;
 use otter_shared_edge::{Edge, Identity};
 use otter_shared_edgemesh::{Frame, Mesh, public_key, sign_frame};
 use otter_shared_termtext as termtext;
@@ -80,6 +81,7 @@ pub struct Message {
     pub call: Vec<String>,
     /// 받는 참가자를 부른 글인가 (ISSUE_TREE_CHAT_SRS FR-CAL-3·4). 받는 노드가 참가자마다 정한다.
     pub called: bool,
+    pub images: Vec<ImageRef>,
 }
 
 /// 방이나 온라인 목록의 참가자 하나다. online 은 그 노드에 지금 닿는지다.
@@ -253,6 +255,7 @@ pub(crate) struct State {
     pub deliver: Option<DeliverFn>,
     pub closed: bool,
     pub max_nodes: usize,
+    pub img: crate::image::Images,
 }
 
 /// 바뀜을 알리는 신호다. 쌓인 바뀜은 하나로 묶인다.
@@ -404,6 +407,7 @@ impl Service {
                 deliver: o.deliver.clone(),
                 closed: false,
                 max_nodes: MAX_NODES,
+                img: crate::image::Images::new(),
             }),
             signal: Arc::new(Signal {
                 m: Mutex::new((false, false)),
@@ -627,6 +631,17 @@ impl Service {
         text: &str,
         call: &[String],
     ) -> Result<(), Error> {
+        self.send_images(pid, room_id, text, call, &[])
+    }
+
+    pub fn send_images(
+        &self,
+        pid: &str,
+        room_id: &str,
+        text: &str,
+        call: &[String],
+        image_ids: &[String],
+    ) -> Result<(), Error> {
         let mut st = self.lock();
         let p = part_locked(&st, pid)?;
         if !p.rooms.contains(room_id) {
@@ -635,7 +650,7 @@ impl Service {
         if text.len() > MAX_TEXT {
             return Err(Error::fail(CODE_TOO_LARGE, "text"));
         }
-        if text.is_empty() || !valid_body(text) {
+        if (text.is_empty() && image_ids.is_empty()) || !valid_body(text) {
             return Err(Error::fail(CODE_BAD_REQUEST, "text"));
         }
         if call
@@ -645,6 +660,7 @@ impl Service {
             return Err(Error::fail(CODE_BAD_REQUEST, "call"));
         }
         let (label, kind) = (p.p.label.clone(), p.p.kind.clone());
+        let images = self.images_for_send_locked(&mut st, room_id, image_ids)?;
         let now = self.now();
         if !st.send_rate.allow(pid, now) {
             return Err(Error::fail(CODE_RATE_LIMITED, pid));
@@ -660,6 +676,7 @@ impl Service {
             text: text.into(),
             at: now,
             call: call.to_vec(),
+            images,
         };
         let fr = sign_frame(&self.id, FRAME_MSG, &body).map_err(Error::plain)?;
         self.broadcast_locked(&fr, "");
@@ -747,6 +764,7 @@ impl Service {
                     seq: b.seq,
                     call: b.call.clone(),
                     called: is_called(&rk, kind, &b.call, &q.p.id, &q.p.kind),
+                    images: b.images.clone(),
                 },
             })
             .collect();

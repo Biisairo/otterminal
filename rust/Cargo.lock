@@ -3290,6 +3290,7 @@ dependencies = [
  "ed25519-dalek",
  "hex",
  "otter-gocompat",
+ "otter-shared-chatimage",
  "otter-shared-chatwire",
  "otter-shared-edge",
  "otter-shared-edgemesh",
@@ -3310,10 +3311,12 @@ dependencies = [
 name = "otter-daemon-chatsock"
 version = "2.0.1"
 dependencies = [
+ "base64 0.23.1",
  "ed25519-dalek",
  "otter-daemon-chat",
  "otter-gocompat",
  "otter-shared-cadence",
+ "otter-shared-chatimage",
  "otter-shared-chatwire",
  "otter-shared-edge",
  "otter-shared-edgemesh",
@@ -3499,10 +3502,21 @@ name = "otter-shared-cadence"
 version = "2.0.1"
 
 [[package]]
+name = "otter-shared-chatimage"
+version = "2.0.1"
+dependencies = [
+ "hex",
+ "otter-gocompat",
+ "serde",
+ "sha2",
+]
+
+[[package]]
 name = "otter-shared-chatwire"
 version = "2.0.1"
 dependencies = [
  "otter-gocompat",
+ "otter-shared-chatimage",
  "otter-shared-humancmd",
  "otter-shared-platform",
  "serde",

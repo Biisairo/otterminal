@@ -8,6 +8,7 @@ mod carry;
 mod error;
 mod frame;
 mod human;
+mod image;
 mod limit;
 mod service;
 mod upper;
@@ -25,6 +26,10 @@ pub use service::{
     Service,
 };
 
+pub fn random_id() -> String {
+    frame::random_hex(service::ID_BYTES)
+}
+
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -33,3 +38,5 @@ mod tests_call;
 mod tests_carry;
 #[cfg(test)]
 mod tests_human;
+#[cfg(test)]
+mod tests_image;

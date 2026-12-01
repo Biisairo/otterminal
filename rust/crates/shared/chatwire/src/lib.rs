@@ -7,6 +7,7 @@ use std::io::{self, ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
 use otter_gocompat::json::{self, RawMessage};
+pub use otter_shared_chatimage::ImageRef;
 use serde::{Deserialize, Serialize};
 
 /// 채팅 소켓 이름이다. 데몬 소켓과 같은 0700 폴더에 산다.
@@ -45,6 +46,8 @@ pub const OP_LEAVE: &str = "leave";
 pub const OP_SEND: &str = "send";
 /// 내 알림 단계를 방마다 정한다 (FR-CAL-5·6).
 pub const OP_NOTIFY: &str = "notify";
+pub const OP_IMAGE_PUT: &str = "image_put";
+pub const OP_IMAGE_GET: &str = "image_get";
 /// 사람 화면의 한 번 읽기다: 나·온라인 목록·방 목록 (§3.11).
 pub const OP_STATE: &str = "state";
 /// 트리 방 규칙이다 (ISSUE_TREE_CHAT_SRS FR-ITR-2·3·10). 사람 참가자 연산이며 서버만 부른다.
@@ -140,6 +143,8 @@ pub struct Message {
     /// 받는 참가자를 부른 글인가다 (FR-CAL-4). 거짓이면 싣지 않는다 — 옛 형식과 같다.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub called: bool,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub images: Vec<ImageRef>,
 }
 
 /// 온라인 목록의 노드 하나다. FP 는 지문 앞자리다.
@@ -273,6 +278,45 @@ pub struct SendArgs {
     /// 부를 상대다: 참가자 id · 도구 id · `user` (FR-CAL-1).
     #[serde(skip_serializing_if = "json::is_empty")]
     pub call: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub images: Option<Vec<String>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chatwire.ImagePutArgs")]
+pub struct ImagePutArgs {
+    pub room: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub up: String,
+    pub data: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub last: bool,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub thumb: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chatwire.ImagePutResult")]
+pub struct ImagePutResult {
+    pub up: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub image: Option<ImageRef>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chatwire.ImageGetArgs")]
+pub struct ImageGetArgs {
+    pub id: String,
+    pub off: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chatwire.ImageGetResult")]
+pub struct ImageGetResult {
+    pub image: ImageRef,
+    pub off: u64,
+    pub total: u64,
+    pub data: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -155,6 +155,7 @@ fn user_kick_through_helper() {
     let f = cl.call(
         chatwire::OP_SEND,
         &chatwire::SendArgs {
+            images: None,
             room,
             text: "x".into(),
             call: None,

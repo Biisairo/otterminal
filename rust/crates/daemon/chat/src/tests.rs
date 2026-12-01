@@ -346,6 +346,7 @@ pub(crate) fn msg_frame(
             text: text.into(),
             at: OffsetDateTime::now_utc(),
             call: Vec::new(),
+            images: Vec::new(),
         },
     )
     .unwrap()
