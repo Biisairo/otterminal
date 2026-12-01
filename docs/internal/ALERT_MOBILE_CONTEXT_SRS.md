@@ -188,7 +188,7 @@ JS 가 세우며, 보임은 `html.win-unfocused` 클래스가 정하고, 세기�
 | FR-MKB-1 | 모바일에서 터미널을 터치해도 소프트 키보드가 올라오지 않는다. | 필수 |
 | FR-MKB-2 | 수단은 `.xterm-helper-textarea` 의 `inputmode='none'` 이다 (D-3). **포커스는 그대로 준다** — 물리 키보드 입력·선택·붙여넣기·키바 전송이 살아 있어야 한다. | 필수 |
 | FR-MKB-3 | `inputmode` 를 소유하는 것은 `TerminalTool` 이다 (D-10). 키바는 메서드를 부를 뿐 속성을 직접 쓰지 않는다. | 필수 |
-| FR-MKB-4 | 키바의 `⌨` 를 누르면 `inputmode` 를 풀고 포커스를 줘 키보드를 **올린다**. | 필수 |
+| FR-MKB-4 | 키바의 `⌨` 를 누르면 `inputmode` 를 풀고 포커스를 줘 키보드를 **올린다**. 속성을 걷고 입력칸을 놓은(blur) 뒤 포커스는 **다음 프레임**에 다시 준다 — 같은 틱에 blur·focus 를 하지 않는다. 그 프레임이 오기 전에 다시 막혔으면(`⌨` 를 연달아 누름) 포커스를 주지 않는다. (**개정 2026-12-01, MOBILE-IME-1** — 이전: 같은 틱에 `blur()` → `focus()` / 새: blur 뒤 다음 프레임에 focus / 이유: 갤럭시 Chrome 실기기에서 같은 틱 blur·focus 는 `inputmode='none'` 때의 입력 연결을 그대로 남겼다. 키보드가 키코드로만 보내 한국어 입력이 0건이었고, 키보드를 내린 뒤 `⌨` 로 다시 올라오지 않았다 — `MOBILE_IME_HANDOFF.md` §2) | 필수 |
 | FR-MKB-5 | 키보드가 올라와 있을 때 `⌨` 를 누르면 종전처럼 **내린다**. 버튼 하나가 두 방향을 갖는다. | 필수 |
 | FR-MKB-6 | 현재 상태가 버튼에 보인다 (`.sticky` 와 같은 방식의 클래스). | 필수 |
 | FR-MKB-7 | 키보드가 내려간 것을 `visualViewport` 로 감지하면 `inputmode` 를 `none` 으로 되돌린다 (D-11). | 필수 |
@@ -284,6 +284,7 @@ JS 가 세우며, 보임은 `html.win-unfocused` 클래스가 정하고, 세기�
 | V-6 (FR-AED-12) | e2e: 알림이 없는 상태에서 레인지를 만지면 표시가 보이고, 멎고 나면 사라진다 |
 | V-7 (FR-MKB-1·2) | e2e(모바일 뷰포트): 터미널을 탭한 뒤 `.xterm-helper-textarea` 가 `inputmode="none"` 이고 **`document.activeElement` 이기는 하다** |
 | V-8 (FR-MKB-4·5·7) | e2e: `⌨` 를 누르면 `inputmode` 가 풀리고, 다시 누르면 blur 되며 `none` 으로 돌아온다 |
+| V-8a (FR-MKB-4 개정) | e2e(mobile-touch): 입력칸에 포커스가 있는 상태에서 `⌨` 를 누르면 blur 와 다시 받은 focus 가 **다른 프레임**에 일어나고, focus 때 `inputmode` 는 이미 없다. 키보드가 내려간 전이(FR-MKB-7) 뒤 다시 누를 때도 같다. `⌨` 를 한 프레임 안에 두 번 누르면 입력칸이 포커스를 다시 받지 않고 `inputmode` 는 `none` 이다 |
 | V-9 (FR-MKB-8·9) | e2e: 키바의 첫 버튼이 `⌨` 이고 `Ctrl` 다음 버튼이 `^C` 다 |
 | V-10 (FR-MKB-10) | e2e: `Ctrl` 을 켜지 않은 채 `^C` 를 눌러 도구가 `0x03` 을 받는다. 누른 뒤 `Ctrl` 의 sticky 가 켜지지 않는다 |
 | V-11 (FR-MKB-13) | e2e: 데스크톱에서는 `inputmode` 가 설정되지 않는다 |

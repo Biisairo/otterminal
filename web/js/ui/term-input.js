@@ -327,8 +327,11 @@ Object.assign(TerminalTool.prototype, {
     if(!ta) return;
     ta.removeAttribute('inputmode');
     try{ta.blur()}catch{}
-    this.focus();
-    try{ta.focus()}catch{}
+    TIMERS.frame(()=>{
+      if(this._kbSuppressed()) return;
+      this.focus();
+      try{ta.focus()}catch{}
+    },{owner:this,coalesce:'kbAllow',prio:'input'});
   },
 
   // FR-MKB-5: 같은 버튼의 반대 방향. 속성을 되걸고 내린다.
