@@ -47,7 +47,9 @@ async function openRoom(page: Page) {
 async function addMsgs(page: Page, msgs: any[]) {
   await page.evaluate(({ room, list }) => {
     const app = (window as any).app;
-    const now = Date.now();
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    const now = noon.getTime();
     for (const m of list) app.chat._chatS().add(room, { room, ...m, at: now + m.min * 60000 }, true);
     app.chat.views._chatViewsPaint(room);
   }, { room: ROOM, list: msgs });
