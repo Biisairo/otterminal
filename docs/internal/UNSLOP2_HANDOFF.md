@@ -25,7 +25,7 @@
 
 ## 남은 일 (이 순서로)
 
-1. **C6** 마우스로 닫은 설정 뒤 톱니 단추에 포커스 테두리가 남는다 → `:focus-visible` 만 테두리. 모달이 닫히며 opener 로 포커스를 돌려줄 때 생긴다(코드 확인 필요: 모달 닫기의 focus 복원, `focus({focusVisible:false})` 검토).
+1. ~~**C6**~~ 끝남(D-UN2-15): 버그가 아니었다. 점검 스크립트가 닫기 뒤에 `Esc` 를 눌러 FR-UXF-4 대로 링이 섰다. e2e 로 고정만 했다.
 2. **P7** 레일 알림 배지 `1` 이 로봇 아이콘을 가린다 — `.ui-panel[data-rail] .sb-tab-badge`(`web/style-main-panel.css`, top:2px;right:2px). e2e 로 배지 rect 와 아이콘 rect 가 겹치지 않음을 잰다.
 3. **U6** 새 창 영역 단추: `web/index.html:200-201`. `#add-sandbox-window`(상자 아이콘, 라벨 `샌드박스`/`Box`, `새 창` 단추 **안**에 든 span) 와 `#add-preset`(책갈피 아이콘, 툴팁 `New window from default preset`, 라벨 `Preset`). 아이콘·라벨(데스크톱·모바일)·툴팁이 같은 기능을 말하게 맞춘다. 툴팁은 영어가 규칙(FR-TIP-2). 인계 1차 문서의 서술(한 단추에 셋이 섞임)은 코드와 달랐다 — 코드 기준.
 4. 문구·글자: **P2**(Run 빈 상태 명령 꺾임), **C2**(Claude 자동 전환 폼 2열·중복 문장), **P6**(터미널 설정 설명의 굵은 글).

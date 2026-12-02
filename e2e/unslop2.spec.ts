@@ -117,3 +117,22 @@ test.describe('UNSLOP2 — 다른 화면이 쥔 칸 (FR-UN2-U3-1~5)', () => {
     await B.ctx.close();
   });
 });
+
+test.describe('UNSLOP2 — 포커스 테두리 (FR-UN2-C6-1)', () => {
+  test('마우스로 열고 닫은 설정 뒤 톱니 단추에는 테두리가 없고, 키를 누르면 선다', async ({ page }) => {
+    await waitForInit(page, { mode: 'desktop' });
+    const ring = () => page.evaluate(() => {
+      const a = document.activeElement as HTMLElement;
+      const cs = getComputedStyle(a);
+      return { id: a.id, ring: !(cs.outlineStyle === 'none' || cs.outlineColor === 'rgba(0, 0, 0, 0)') };
+    });
+    await page.locator('#settings-btn').click();
+    await expect(page.locator('#modal-close')).toBeVisible();
+    await expect.poll(async () => (await ring()).id).toBe('modal-close');
+    await page.locator('#modal-close').click();
+    await expect.poll(async () => (await ring()).id).toBe('settings-btn');
+    expect((await ring()).ring).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await ring()).ring).toBe(true);
+  });
+});
