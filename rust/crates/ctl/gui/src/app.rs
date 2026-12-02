@@ -157,7 +157,7 @@ pub struct GuiApp {
     upd: UpdateView,
     upd_plan: Plan,
     upd_tag: String,
-    upd_cleanup: Option<PathBuf>,
+    upd_cleanup: Option<tempfile::TempDir>,
     upd_stderr: String,
 }
 
@@ -396,9 +396,7 @@ impl GuiApp {
                 }
             }
             (Kind::Update, Event::Exit(code)) => {
-                if let Some(dir) = self.upd_cleanup.take() {
-                    let _ = std::fs::remove_dir_all(dir);
-                }
+                self.upd_cleanup = None;
                 let f = match elevate::classify(self.os, code, &self.upd_stderr) {
                     Outcome::Cancelled => Finish::Cancelled,
                     Outcome::Exited(0) => Finish::Installed(std::mem::take(&mut self.upd_tag)),

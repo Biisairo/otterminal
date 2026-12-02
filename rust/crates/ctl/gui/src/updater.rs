@@ -13,6 +13,7 @@ use crate::selfupdate::{
 };
 
 const DITTO: &str = "ditto";
+const SCRATCH_PREFIX: &str = "otterminal-update-";
 const APP_EXT: &str = "app";
 #[cfg(unix)]
 const EXEC_MODE: u32 = 0o755;
@@ -38,7 +39,7 @@ pub enum Outcome {
     Elevate {
         tag: String,
         elevation: Elevation,
-        cleanup: PathBuf,
+        cleanup: tempfile::TempDir,
     },
 }
 
@@ -49,21 +50,23 @@ fn runtime() -> Result<tokio::runtime::Runtime, String> {
         .map_err(|e| e.to_string())
 }
 
-fn scratch(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("otterminal-update-{}-{name}", std::process::id()))
+fn scratch() -> Result<tempfile::TempDir, String> {
+    tempfile::Builder::new()
+        .prefix(SCRATCH_PREFIX)
+        .tempdir()
+        .map_err(|e| e.to_string())
 }
 
 fn fetch_sums(rt: &tokio::runtime::Runtime, rel: &Release) -> Result<String, String> {
     let a = rel
         .asset(SUMS_NAME)
-        .filter(|a| allowed_url(&a.url))
+        .filter(|a| allowed_url(&a.url, &rel.tag, SUMS_NAME))
         .ok_or_else(|| format!("릴리스에 {SUMS_NAME} 가 없습니다"))?;
-    let path = scratch(SUMS_NAME);
+    let dir = scratch()?;
+    let path = dir.path().join(SUMS_NAME);
     rt.block_on(download(&a.url, &path, SUMS_LIMIT))
         .map_err(|e| e.to_string())?;
-    let text = fs::read_to_string(&path).map_err(|e| e.to_string());
-    let _ = fs::remove_file(&path);
-    text
+    fs::read_to_string(&path).map_err(|e| e.to_string())
 }
 
 pub fn check(plan: &Plan) -> Result<Checked, String> {
@@ -106,7 +109,10 @@ pub fn install(plan: &Plan, release: Option<Release>) -> Outcome {
             Err(e) => return failed(e.to_string()),
         },
     };
-    let Some(file) = release.asset(asset).filter(|a| allowed_url(&a.url)) else {
+    let Some(file) = release
+        .asset(asset)
+        .filter(|a| allowed_url(&a.url, &release.tag, asset))
+    else {
         return failed(format!("릴리스에 {asset} 가 없습니다"));
     };
     let sums = match fetch_sums(&rt, &release) {
@@ -117,10 +123,15 @@ pub fn install(plan: &Plan, release: Option<Release>) -> Outcome {
         return failed("앱 파일의 폴더를 알 수 없습니다");
     };
     let writable = dir_writable(&parent);
-    let stage = if writable { parent } else { scratch("stage") };
-    if let Err(e) = fs::create_dir_all(&stage) {
-        return failed(e.to_string());
-    }
+    let private = if writable {
+        None
+    } else {
+        match scratch() {
+            Ok(d) => Some(d),
+            Err(e) => return failed(e),
+        }
+    };
+    let stage = private.as_ref().map_or(parent, |d| d.path().to_path_buf());
     let got = stage.join(format!("{asset}{DOWNLOAD_SUFFIX}"));
     if let Err(e) = rt.block_on(download(&file.url, &got, DOWNLOAD_LIMIT)) {
         return failed(e.to_string());
@@ -135,11 +146,18 @@ pub fn install(plan: &Plan, release: Option<Release>) -> Outcome {
             return failed(e);
         }
     };
-    if !writable {
+    if let Some(dir) = private {
+        let hash = match plan.os {
+            Os::MacOs => None,
+            _ => match sha256_file(&new) {
+                Ok(h) => Some(h),
+                Err(e) => return failed(e.to_string()),
+            },
+        };
         return Outcome::Elevate {
             tag: release.tag,
-            elevation: swap_elevation(plan.os, &app, &new),
-            cleanup: stage,
+            elevation: swap_elevation(plan.os, &app, &new, hash.as_deref()),
+            cleanup: dir,
         };
     }
     let r = swap(&app, &new);

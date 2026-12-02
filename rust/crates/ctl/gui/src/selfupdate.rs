@@ -66,8 +66,12 @@ pub fn asset_name(os: Os, arch: &str) -> Option<&'static str> {
     }
 }
 
-pub fn allowed_url(url: &str) -> bool {
-    url.starts_with(&format!("https://github.com/{REPO}/releases/download/"))
+pub fn expected_url(tag: &str, name: &str) -> String {
+    format!("https://github.com/{REPO}/releases/download/{tag}/{name}")
+}
+
+pub fn allowed_url(url: &str, tag: &str, name: &str) -> bool {
+    !tag.is_empty() && url == expected_url(tag, name)
 }
 
 pub fn sums_entry(sums: &str, name: &str) -> Option<String> {
@@ -161,27 +165,41 @@ fn ps_quote(p: &Path) -> String {
     format!("'{}'", p.to_string_lossy().replace('\'', "''"))
 }
 
-pub fn swap_elevation(os: Os, app: &Path, new: &Path) -> Elevation {
+pub fn swap_elevation(os: Os, app: &Path, new: &Path, hash: Option<&str>) -> Elevation {
     let old = old_path(app);
     match os {
         Os::Windows => {
             let (a, n, o) = (ps_quote(app), ps_quote(new), ps_quote(&old));
+            let check = hash
+                .map(|h| format!("if ((Get-FileHash -LiteralPath {n} -Algorithm SHA256).Hash.ToLower() -ne '{h}') {{ exit 1 }}; "))
+                .unwrap_or_default();
             let script = format!(
-                "$ErrorActionPreference='Stop'; Remove-Item -LiteralPath {o} -Recurse -Force -ErrorAction SilentlyContinue; Move-Item -LiteralPath {a} -Destination {o}; try {{ Move-Item -LiteralPath {n} -Destination {a} }} catch {{ Move-Item -LiteralPath {o} -Destination {a}; exit 1 }}"
+                "$ErrorActionPreference='Stop'; {check}Remove-Item -LiteralPath {o} -Recurse -Force -ErrorAction SilentlyContinue; Move-Item -LiteralPath {a} -Destination {o}; try {{ Move-Item -LiteralPath {n} -Destination {a} }} catch {{ Move-Item -LiteralPath {o} -Destination {a}; exit 1 }}"
             );
             let args = ["-NoProfile", "-Command", script.as_str()].map(str::to_owned);
             elevate(os, POWERSHELL, &args)
         }
         _ => {
-            let q = |p: &Path| quote_one(Os::Linux, &p.to_string_lossy());
-            let (a, n, o) = (q(app), q(new), q(&old));
+            let q = |s: &str| quote_one(Os::Linux, s);
+            let (a, n, o) = (
+                q(&app.to_string_lossy()),
+                q(&new.to_string_lossy()),
+                q(&old.to_string_lossy()),
+            );
+            let check = match (os, hash) {
+                (Os::Linux, Some(h)) => format!(
+                    "printf '%s\\n' {} | sha256sum -c --status - && ",
+                    q(&format!("{h}  {}", new.to_string_lossy()))
+                ),
+                _ => String::new(),
+            };
             let chmod = if os == Os::Linux {
                 format!("chmod 755 -- {n} && ")
             } else {
                 String::new()
             };
             let script = format!(
-                "{chmod}rm -rf -- {o} && mv -- {a} {o} && {{ mv -- {n} {a} || {{ mv -- {o} {a}; exit 1; }}; }}"
+                "{check}{chmod}rm -rf -- {o} && mv -- {a} {o} && {{ mv -- {n} {a} || {{ mv -- {o} {a}; exit 1; }}; }}"
             );
             elevate(os, POSIX_SH, &["-c".to_owned(), script])
         }

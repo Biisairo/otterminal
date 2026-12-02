@@ -36,7 +36,8 @@
 
 ### 1.5 가정 (Assumptions)
 - **A-1 (중요)**: GUI 는 서버 없이도 확인할 수 있어야 하므로 확인은 GUI 프로세스가 직접 한다. 확인 함수는 기존 `otter_shared_release::latest` 를 쓴다. 설정 `updateCheck` 는 `server.json` 에서 읽는다(서버가 쓰는 진실값과 같은 자리)
-- **A-2 (중요)**: 내려받기는 릴리스 API 의 `assets[].browser_download_url` 을 쓴다. 주소는 `https://github.com/Biisairo/otterminal/releases/download/` 로 시작해야 한다(리다이렉트 뒤의 객체 저장소 주소는 허용한다). 그 밖의 주소면 받지 않는다
+- **A-2 (중요)**: 내려받기는 릴리스 API 의 `assets[].browser_download_url` 을 쓴다. 주소는 `https://github.com/Biisairo/otterminal/releases/download/<그 릴리스 태그>/<받을 애셋 이름>` 과 **정확히 같아야** 한다(리다이렉트 뒤의 객체 저장소 주소는 허용한다). 그 밖의 주소면 받지 않는다 (2026-12-02 보안 검토로 앞부분 비교 → 정확히 같음으로 좁힘)
+- **A-8**: 쓰기 권한이 없어 권한 상승으로 바꿀 때, 받은 파일은 이름을 예측할 수 없는 본인 전용(0700) 임시 폴더에 두고 권한 상승이 끝날 때까지 지우지 않는다. Linux·Windows 는 권한 상승 스크립트가 옮기기 직전에 해시를 다시 확인한다. macOS 의 `.app` 은 폴더라 다시 확인하지 않고 임시 폴더의 권한으로 막는다 (2026-12-02 보안 검토)
 - **A-3**: macOS 는 zip 을 임시 폴더에 풀어 `.app` 하나가 나와야 하고, 그 `.app` 을 앱 파일 자리에 놓는다. 풀 때 확장 속성은 `ditto` 와 같은 결과여야 한다(코드 서명이 깨지지 않게)
 - **A-4**: Linux 는 `$APPIMAGE` 파일만 바꾼다. 다음 실행 때 AppRun 이 새 판 폴더(`~/.local/share/otterminal/app/<판>`)로 복사해 돈다. 옛 판 폴더는 지우지 않는다(지금 동작 그대로)
 - **A-5**: Windows 는 실행 중인 exe 를 지울 수 없지만 이름은 바꿀 수 있다. `.old` 는 다음 교체 때 지운다

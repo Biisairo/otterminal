@@ -79,19 +79,28 @@ fn asset_names_follow_release_table() {
 }
 
 #[test]
-fn only_this_repo_release_urls_are_allowed() {
-    assert!(allowed_url(
-        "https://github.com/Biisairo/otterminal/releases/download/v2.1.0/SHA256SUMS"
-    ));
+fn only_the_exact_release_asset_url_is_allowed() {
+    let ok = "https://github.com/Biisairo/otterminal/releases/download/v2.1.0/SHA256SUMS";
+    assert_eq!(expected_url("v2.1.0", "SHA256SUMS"), ok);
+    assert!(allowed_url(ok, "v2.1.0", "SHA256SUMS"));
     for bad in [
         "http://github.com/Biisairo/otterminal/releases/download/v2.1.0/SHA256SUMS",
         "https://github.com/other/otterminal/releases/download/v2.1.0/SHA256SUMS",
-        "https://evil.example/Biisairo/otterminal/releases/download/v2.1.0/x",
-        "https://github.com.evil.example/Biisairo/otterminal/releases/download/x",
+        "https://github.com/Biisairo/otterminal/releases/download/v2.0.0/SHA256SUMS",
+        "https://github.com/Biisairo/otterminal/releases/download/v2.1.0/../../x/SHA256SUMS",
+        "https://github.com/Biisairo/otterminal/releases/download/v2.1.0/SHA256SUMS?x=1",
+        "https://github.com:444/Biisairo/otterminal/releases/download/v2.1.0/SHA256SUMS",
+        "https://u@github.com/Biisairo/otterminal/releases/download/v2.1.0/SHA256SUMS",
         "",
     ] {
-        assert!(!allowed_url(bad), "{bad}");
+        assert!(!allowed_url(bad, "v2.1.0", "SHA256SUMS"), "{bad}");
     }
+    assert!(!allowed_url(ok, "v2.1.0", "Otterminal-windows-amd64.exe"));
+    assert!(!allowed_url(
+        "https://github.com/Biisairo/otterminal/releases/download//SHA256SUMS",
+        "",
+        "SHA256SUMS"
+    ));
 }
 
 #[test]
@@ -172,7 +181,7 @@ fn swap_works_on_app_folders() {
 fn elevated_swap_is_a_command_not_a_run() {
     let app = p("/Applications/Otterminal.app");
     let new = p("/tmp/x/Otterminal.app");
-    match swap_elevation(Os::MacOs, &app, &new) {
+    match swap_elevation(Os::MacOs, &app, &new, Some("ab")) {
         Elevation::Spawn { program, args } => {
             assert_eq!(program, "osascript");
             assert!(args[1].contains("with administrator privileges"));
@@ -180,18 +189,27 @@ fn elevated_swap_is_a_command_not_a_run() {
         }
         e => panic!("{e:?}"),
     }
-    match swap_elevation(Os::Linux, &p("/opt/a.AppImage"), &p("/tmp/a")) {
+    match swap_elevation(Os::Linux, &p("/opt/a.AppImage"), &p("/tmp/a"), Some("ab12")) {
         Elevation::Spawn { program, args } => {
             assert_eq!(program, "pkexec");
             assert_eq!(args[0], "/bin/sh");
             assert!(args[2].contains("chmod 755"));
+            assert!(
+                args[2].starts_with("printf '%s\\n' 'ab12  /tmp/a' | sha256sum -c --status - && ")
+            );
         }
         e => panic!("{e:?}"),
     }
-    match swap_elevation(Os::Windows, &p("C:\\P Q\\a.exe"), &p("C:\\T\\a.exe")) {
+    match swap_elevation(
+        Os::Windows,
+        &p("C:\\P Q\\a.exe"),
+        &p("C:\\T\\a.exe"),
+        Some("ab12"),
+    ) {
         Elevation::Runas { file, params } => {
             assert_eq!(file, "powershell.exe");
             assert!(params.contains("'C:\\P Q\\a.exe.old'"));
+            assert!(params.contains("-ne 'ab12') { exit 1 }"));
         }
         e => panic!("{e:?}"),
     }
