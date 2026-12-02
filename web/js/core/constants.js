@@ -45,7 +45,7 @@ const THEME_VARS_KEY='otter.themeVars';
 // M8 FR-B-6 (UX-11): 종전에 CSS `content` 로만 있던 문구 셋. DOM 텍스트가 됐다.
 const SLOT_EMPTY_HINT=t('core.slot_empty_hint');
 const DROP_FILES_HINT=t('core.drop_files_hint');
-const CLICK_TO_FOCUS_HINT=t('core.click_to_focus_hint');
+const OWNED_ELSEWHERE_HINT=t('core.owned_elsewhere_hint');
 // SYSTEM_THEME_FOLLOW_SRS FR-STF-5: 선주입이 두 맵 중 하나를 고를지의 스위치.
 const THEME_FOLLOW_KEY='otter.themeFollow';
 // THEME_SEED_COLOR_SRS FR-SEED-12: 메인색을 껐다 다시 켤 때 돌아올 색 (이 브라우저에서만).

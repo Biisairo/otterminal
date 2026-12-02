@@ -370,7 +370,12 @@ function deriveContrastTokens(ui,mode,attn,term){
      */
     focusRing:at(ui.accent,CONTRAST_FLOORS.ui),
   };
-  if(attn) out.attnText=at(attn,CONTRAST_FLOORS.strong);
+  if(attn){
+    out.attnText=at(attn,CONTRAST_FLOORS.strong);
+    const near=[ui.bg,textBright].reduce((a,b)=>contrastRatio(b,attn)>contrastRatio(a,attn)?b:a);
+    const far=[hexOfOklch(0,0,0),hexOfOklch(1,0,0)].reduce((a,b)=>contrastRatio(b,attn)>contrastRatio(a,attn)?b:a);
+    out.onAttn=liftContrast(near,far,[attn],CONTRAST_FLOORS.strong).color;
+  }
   if(term){
     // 구문 강조도 **글자다** — 같은 바닥을 받는다 (FR-A11Y-6). 코드 블록의
     // 배경(`color-mix(text 6%, bg)`)이 `--bg-alt` 와 사실상 같은 색이므로

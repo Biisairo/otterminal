@@ -76,3 +76,44 @@ test.describe('UNSLOP2 — 지난 대화 (FR-UN2-X4-1)', () => {
     expect(asked.map((b) => JSON.parse(b).room)).toContain('r1');
   });
 });
+
+test.describe('UNSLOP2 — 다른 화면이 쥔 칸 (FR-UN2-U3-1~5)', () => {
+  test('빼앗긴 칸은 주의 띠·주의선 점선·흑백 본문이고, 누르면 가져온다. 포커스 칸은 강조선 실선이다', async ({ browser }) => {
+    const mk = async () => {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      await ctx.addInitScript(() => sessionStorage.setItem('displayMode', 'desktop'));
+      const page = await ctx.newPage();
+      await waitForInit(page);
+      return { ctx, page };
+    };
+    const A = await mk();
+    await A.page.evaluate(() => (window as any).app.layout.tabOps.split('horizontal'));
+    await expect(A.page.locator('#area .sp > .sc .pn')).toHaveCount(2);
+    const B = await mk();
+    await A.page.evaluate(() => (window as any).app.focus.setFocus((window as any).app.focused));
+    const focused = A.page.locator('#area .sp .pn.focused').first();
+    expect(await focused.evaluate((el) => getComputedStyle(el, '::after').borderTopStyle)).toBe('solid');
+    const dimmed = B.page.locator('#area .pn.pn-dimmed').first();
+    await expect(dimmed).toBeVisible({ timeout: 10000 });
+    const got = await dimmed.evaluate((pn) => {
+      const hint = pn.querySelector('.pn-body>.pn-dim-hint') as HTMLElement;
+      const body = pn.querySelector('.pn-body') as HTMLElement;
+      const hs = getComputedStyle(hint);
+      const other = Array.from(body.children).find((c) => !c.classList.contains('pn-dim-hint')) as HTMLElement;
+      return { after: getComputedStyle(pn, '::after').borderTopStyle, bf: hs.backdropFilter,
+        top: Math.round(hint.getBoundingClientRect().top - body.getBoundingClientRect().top),
+        h: Math.round(hint.getBoundingClientRect().height), bh: Math.round(body.getBoundingClientRect().height),
+        filter: other ? getComputedStyle(other).filter : '' };
+    });
+    expect(got.after).toBe('dashed');
+    expect(got.bf).toBe('none');
+    expect(got.top).toBe(0);
+    expect(got.h).toBeLessThan(got.bh / 3);
+    expect(got.filter).toContain('grayscale');
+    await B.page.screenshot({ path: test.info().outputPath('u3-dimmed.png') });
+    await dimmed.locator('.pn-body').click({ position: { x: 200, y: 120 } });
+    await expect(B.page.locator('#area .pn.pn-dimmed')).toHaveCount(0, { timeout: 10000 });
+    await A.ctx.close();
+    await B.ctx.close();
+  });
+});

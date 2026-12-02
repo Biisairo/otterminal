@@ -193,8 +193,8 @@ test.describe('축 B — 국제화', () => {
     await A.page.evaluate(() => (window as any).app.focus.setFocus((window as any).app.focused));
     const dimmed = B.page.locator('#area .pn.pn-dimmed');
     await expect(dimmed).toHaveCount(1, { timeout: 10000 });
-    await expect(dimmed.getByText('클릭하여 포커스')).toBeVisible();
-    expect(await dimmed.ariaSnapshot()).toContain('클릭하여 포커스');
+    await expect(dimmed.getByText('다른 화면이 쓰는 중입니다 · 이 칸을 누르면 여기서 씁니다')).toBeVisible();
+    expect(await dimmed.ariaSnapshot()).toContain('다른 화면이 쓰는 중입니다 · 이 칸을 누르면 여기서 씁니다');
     await A.ctx.close();
     await B.ctx.close();
   });

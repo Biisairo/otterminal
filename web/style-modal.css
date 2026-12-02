@@ -403,12 +403,12 @@ body.mobile .tp-ov-acts .ui-btn{padding:0 var(--sp-6)}
 /* ── Dimmed session overlay (multi-window: another window owns this session) ── */
 .pn-body>.pn-dim-hint{display:none}
 .pn-dimmed .pn-body>.pn-dim-hint{
-  position:absolute;inset:0;z-index:var(--z-overlay);
-  display:flex;align-items:center;justify-content:center;
-  background:var(--backdrop-soft);backdrop-filter:blur(2px);
-  color:var(--text-muted);font-size:var(--fs-lg);font-weight:400;
+  position:absolute;top:0;left:0;right:0;z-index:var(--z-overlay);
+  display:flex;align-items:center;padding:var(--sp-3) var(--sp-5);
+  background:var(--attn);color:var(--on-attn);font-size:var(--fs-md);font-weight:600;
   pointer-events:none;
 }
+.pn-dimmed .pn-body>:not(.pn-dim-hint){opacity:.55;filter:grayscale(1)}
 /* Hide connection-lost overlay behind the dimmed overlay */
 .pn-dimmed .tp-overlay{display:none !important}
 

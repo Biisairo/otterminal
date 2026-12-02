@@ -324,7 +324,7 @@ Object.assign(Renderer.prototype, {
     tabs.appendChild(scroll); tabs.appendChild(acts);
     const body=document.createElement('div'); body.className='pn-body';
     // FR-B-6 (UX-11): 다른 화면이 쥔 칸의 안내. `.pn-dimmed` 일 때만 CSS 가 보인다.
-    const dim=document.createElement('div'); dim.className='pn-dim-hint'; dim.textContent=CLICK_TO_FOCUS_HINT;
+    const dim=document.createElement('div'); dim.className='pn-dim-hint'; dim.textContent=OWNED_ELSEWHERE_HINT;
     body.appendChild(dim);
     el.appendChild(tabs); el.appendChild(body);
     const node=()=>(el._ctx&&el._ctx.node)||null;
