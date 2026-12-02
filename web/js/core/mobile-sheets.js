@@ -21,6 +21,7 @@ class MobileSheets extends Controller {
   mobileChromeSync(){
     const b=document.body;
     const mob=this.app.isMobile;
+    if(mob) this.app.mobile._revealActiveTab(false);
     const ov=document.getElementById('modal-overlay');
     const ag=document.getElementById('agents-panel');
     const sheet=mob&&(!!this.app.drawerOpen||!!(ag&&ag.classList.contains('open'))||!!(ov&&ov.classList.contains('open')));

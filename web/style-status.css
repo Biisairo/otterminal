@@ -93,7 +93,7 @@
    `.ui-modal-foot` 안에 산다. 여백은 상자(`.confirm-box`)의 것이므로 둘은 여백·구분선을
    더하지 않는다 — 종전 골격과 같은 모양이다. */
 .confirm-box>.confirm-body{padding:0;overflow:visible}
-.confirm-box>.confirm-btns{padding:0;border-top:0}
+.confirm-box>.confirm-btns{padding:0}
 /* 버튼의 형태와 역할 색은 키트 등급이다 (DESIGN_TOKENS_SRS §7.3) — 파괴적 닫기·
    삭제는 `ui-btn-danger`, 저장·확인·실행은 `ui-btn-primary`, 나머지는 기본.
    종전에는 `.confirm-ok` 가 어디서나 붉었다 — 오류 알림의 `확인` 과 런타임의

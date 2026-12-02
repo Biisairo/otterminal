@@ -118,7 +118,7 @@ body.mobile .ui-switch{
 .ui-modal-body{flex:1 1 auto;min-height:0;overflow:auto;padding:var(--sp-6)}
 .ui-modal-foot{
   display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-4);flex:0 0 auto;
-  padding:var(--sp-5) var(--sp-6);border-top:1px solid var(--border);
+  padding:var(--sp-5) var(--sp-6);
 }
 
 /* ── 메뉴 (FR-UIK-8) ─────────────────────────────────────────────────── */
@@ -157,6 +157,7 @@ body.mobile .ui-menu-item{min-height:var(--touch-min);padding:0 var(--sp-6);font
   padding:var(--sp-3) 0;border-bottom:1px solid var(--border-weak);
 }
 .ui-field-label{color:var(--text);font-size:var(--fs-md)}
+.ui-modal-body .ui-field{border-bottom:none}
 .ui-input,.ui-select{
   background:var(--bg);border:1px solid var(--border);border-radius:var(--ui-radius);
   color:var(--text);font-family:inherit;font-size:var(--fs-md);padding:var(--sp-2) var(--sp-4);outline:none;

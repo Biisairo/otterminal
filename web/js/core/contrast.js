@@ -370,11 +370,15 @@ function deriveContrastTokens(ui,mode,attn,term){
      */
     focusRing:at(ui.accent,CONTRAST_FLOORS.ui),
   };
+  const onColor=c=>{
+    const near=[ui.bg,textBright].reduce((a,b)=>contrastRatio(b,c)>contrastRatio(a,c)?b:a);
+    const far=[hexOfOklch(0,0,0),hexOfOklch(1,0,0)].reduce((a,b)=>contrastRatio(b,c)>contrastRatio(a,c)?b:a);
+    return liftContrast(near,far,[c],CONTRAST_FLOORS.strong).color;
+  };
+  out.onAccent=onColor(ui.accent);
   if(attn){
     out.attnText=at(attn,CONTRAST_FLOORS.strong);
-    const near=[ui.bg,textBright].reduce((a,b)=>contrastRatio(b,attn)>contrastRatio(a,attn)?b:a);
-    const far=[hexOfOklch(0,0,0),hexOfOklch(1,0,0)].reduce((a,b)=>contrastRatio(b,attn)>contrastRatio(a,attn)?b:a);
-    out.onAttn=liftContrast(near,far,[attn],CONTRAST_FLOORS.strong).color;
+    out.onAttn=onColor(attn);
   }
   if(term){
     // 구문 강조도 **글자다** — 같은 바닥을 받는다 (FR-A11Y-6). 코드 블록의

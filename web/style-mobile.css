@@ -53,13 +53,13 @@ body.mobile .tp{touch-action:none}
 @media (pointer:coarse){.tp{touch-action:none}}
 
 /* mobile content takes full width (no sidebar push) */
-body.mobile #content{width:100%}
+body.mobile #content{width:100%;position:relative}
 /* reserve space at the bottom for the always-visible keybar + iOS safe-area; JS may override paddingBottom inline when the virtual keyboard is up */
 body.mobile{padding-bottom:calc(var(--m-kb-h) + env(safe-area-inset-bottom, 0px))}
 
 /* mobile topbar tighter spacing */
 body.mobile #topbar{padding:0 var(--sp-2);gap:var(--sp-1)}
-body.mobile #window-name{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:35%;color:var(--text-bright)}
+body.mobile #window-name{display:none}
 
 /* mobile keybar (M4) */
 #mobile-keybar{
@@ -140,7 +140,11 @@ body.mobile .display-settings .ui-btn{min-width:var(--touch-min)}
 body.mobile .ui-btn-icon{min-width:var(--touch-min)}
 /* 닫기는 자기 크기를 토큰으로 갖는다 — 아이콘도 그 비율로 함께 큰다. */
 /* 상단바가 32px 이면 그 안의 버튼이 44 가 될 수 없다. 담는 쪽부터 연다. */
-body.mobile #topbar{height:var(--touch-min);min-height:var(--touch-min)}
+body.mobile #topbar{position:absolute;top:0;right:0;z-index:var(--z-raised);max-width:100%;
+  height:calc(var(--m-top-h) - 1px);min-height:calc(var(--m-top-h) - 1px);border-bottom:none}
+body.mobile #area .pn-tabs{padding-right:var(--m-top-w)}
+body.mobile #m-pane-prev{display:none}
+body.mobile #area:not(:has(.pn-tabs)){padding-top:var(--m-top-h)}
 body.mobile .mtab{min-height:var(--touch-min)}
 body.mobile .sbl-item{height:var(--touch-min);font-size:var(--fs-lg)}
 /* `G7-1`: 테마 행이 `option` 이 되자 파생 검사(TC-A11Y-13b)가 30px 를 잡았다 —
@@ -148,11 +152,7 @@ body.mobile .sbl-item{height:var(--touch-min);font-size:var(--fs-lg)}
 body.mobile .tl-item{min-height:var(--touch-min)}
 body.mobile .sbl-x{opacity:1;width:var(--touch-min);height:var(--touch-min);font-size:var(--fs-lg)}
 /* 탭 줄은 `align-items:stretch` 라 줄을 열면 탭과 `+` 가 함께 큰다. */
-/* `+1px` 은 아래 테두리다 — `box-sizing:border-box` 라 테두리가 높이 안에서
-   먹히고, 그러면 늘어난 탭이 43 이 된다 (실측). */
-body.mobile .pn-tabs{
-  height:calc(var(--touch-min) + 1px);min-height:calc(var(--touch-min) + 1px);
-}
+body.mobile .pn-tabs{height:var(--m-top-h);min-height:var(--m-top-h)}
 body.mobile .pn-tab{padding:0 var(--sp-6);font-size:var(--fs-lg)}
 /* FR-GHM-12: Git 창의 고정 탭은 일곱이고 늘거나 줄지 않는다 (FR-GIT-28) — 390px
    폭에서 일곱이 다 들어가려면 일반 탭의 여백을 쓸 수 없다 */

@@ -127,6 +127,7 @@ class MobileController extends MobileShell {
     if(next) next.addEventListener('click',()=>this.navMobilePane(1));
     if(drwr) drwr.addEventListener('click',()=>this._toggleDrawer());
     if(bd) bd.addEventListener('click',()=>this._toggleDrawer(false));
+    this._topWidthWatch();
     // Drawer close button injected into sidebar (visible only on mobile)
     const sb=document.getElementById('sidebar');
     if(sb && !sb.querySelector('.drawer-close')){
@@ -173,6 +174,20 @@ class MobileController extends MobileShell {
 
   // UX_AUDIT_FIX_SRS FR-UXF-91 (D-30): 모바일은 상태바가 없다 — 연결은 창 이름 앞의 점, cwd 는 창 이름의 툴팁이다.
   // 상태바 갱신과 제목 칠하기(`_rPaintTitles` 가 `title` 을 덮는다)가 부른다.
+  _topWidthWatch(){
+    const top=document.getElementById('topbar'), content=document.getElementById('content');
+    if(!top||!content||typeof ResizeObserver==='undefined'||this._topRo) return;
+    this._topRo=new ResizeObserver(()=>{content.style.setProperty('--m-top-w',top.offsetWidth+'px');this._revealActiveTab(true)});
+    this._topRo.observe(top);
+  }
+
+  _revealActiveTab(force){
+    const on=document.querySelector('#area .pn-tab.active');
+    if(!on||(!force&&on.dataset.tabId===this._shownTab)) return;
+    this._shownTab=on.dataset.tabId;
+    on.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+
   mTopPaint(){
     if(!this.app.isMobile) return;
     const ok=this.app._latency!==null&&this.app._latency!==undefined;

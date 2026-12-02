@@ -363,3 +363,42 @@ test.describe('UNSLOP2 — 칸 수 조절 이름 (FR-UN2-P5-1)', () => {
     await expect(ctl.locator('.slot-ctl-label')).toHaveText('1');
   });
 });
+
+test.describe('UNSLOP2 — 모바일 한 줄 머리 (FR-UN2-U5-1)', () => {
+  test('상단 줄과 탭 줄이 48px 한 줄이고, 두 줄에 있던 단추가 모두 가려지지 않고 눌린다', async ({ page }) => {
+    await waitForInit(page, { mode: 'mobile', viewport: { width: 390, height: 844 } });
+    await page.locator('#area .pn-tab-add').click();
+    await page.locator('#area .pn-tab-add').click();
+    await expect(page.locator('#area .pn-tab')).toHaveCount(3);
+    const g = await page.evaluate(() => {
+      const top = document.getElementById('topbar')!.getBoundingClientRect();
+      const tabs = document.querySelector('#area .pn-tabs')!.getBoundingClientRect();
+      const scroll = document.querySelector('#area .pn-tabs-scroll')!.getBoundingClientRect();
+      const acts = document.querySelector('#area .pn-acts')!.getBoundingClientRect();
+      const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-top-h'));
+      const sel = ['#topbar .m-conn-dot', '#m-search-btn', '#m-drawer-toggle', '#area .pn-tab-add', '#area .pn-tab.active', '#area .pn-tab.active .pn-tab-x'];
+      const hit = sel.map((s) => {
+        const el = document.querySelector(s) as HTMLElement | null;
+        if (!el) return s + ':missing';
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return s + ':hidden';
+        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return at && (at === el || el.contains(at)) ? 'ok' : s + ':covered';
+      });
+      return {
+        h,
+        oneRow: Math.round(top.top) === Math.round(tabs.top),
+        height: Math.max(top.bottom, tabs.bottom) - Math.min(top.top, tabs.top),
+        tabsClear: scroll.right <= top.left + 0.5 && acts.right <= top.left + 0.5,
+        activeShown: (() => { const a = document.querySelector('#area .pn-tab.active')!.getBoundingClientRect(); return a.left >= scroll.left - 0.5 && a.right <= scroll.right + 0.5; })(),
+        hit,
+      };
+    });
+    expect(g.h).toBe(48);
+    expect(g.oneRow).toBe(true);
+    expect(g.height).toBeLessThanOrEqual(48);
+    expect(g.tabsClear).toBe(true);
+    expect(g.activeShown).toBe(true);
+    expect(g.hit).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
+  });
+});

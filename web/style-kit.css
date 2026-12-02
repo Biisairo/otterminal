@@ -123,6 +123,8 @@
 
 .ui-btn-primary{color:var(--accent-text);border-color:var(--accent-border);background:var(--accent-subtle)}
 .ui-btn-primary:hover{background:var(--accent-active);border-color:var(--accent)}
+.ui-modal-foot .ui-btn-primary:not(:disabled){color:var(--on-accent);border-color:var(--accent);background:var(--accent)}
+.ui-modal-foot .ui-btn-primary:not(:disabled):hover{color:var(--on-accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 85%,var(--on-accent))}
 .ui-btn-danger{color:var(--danger-text);border-color:var(--danger);background:var(--danger-subtle)}
 .ui-btn-danger:hover{background:var(--danger-strong);color:var(--danger-text);border-color:var(--danger)}
 .ui-btn-attn{color:var(--attn-text);border-color:var(--attn-subtle)}
