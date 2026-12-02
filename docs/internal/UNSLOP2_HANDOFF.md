@@ -1,46 +1,73 @@
-# 인계: UI·UX 정리 2차 (unslop 2) — 착수 문서
+# 인계: UI·UX 정리 2차 (unslop 2) — 3차 착수 문서
 
-> 작성: 2026-12-02. 이전 세션이 점검과 계획까지 마쳤고, 사용자 결정을 받았다. 이 세션은 **스펙(SRS) → 테스트 → 구현**을 한다.
+> 작성: 2026-12-02 (2차 세션이 다시 씀). 1차 세션이 점검·계획, 2차 세션이 SRS·U1·P1·C7·C5·U2·X4·U3 을 끝냈다.
 > 이 문서의 「착수 블록」이 이번 세션의 지시 전부다.
 
 ## 착수 블록
 
-1. 이 문서 전체를 읽는다. 이어서 `docs/internal/WEB_GUI_UNSLOP_SRS.md` §1.3(방향)·§1.4(결정)를 읽는다. 이번 일은 그 방향을 그대로 쓴다(다듬기 모드).
-2. **먼저 사용자에게 아래 「아직 확인할 것」의 Q1·Q2 를 묻는다.** 답을 받기 전에는 U3(소유권 띠)과 X4(지난 대화)를 구현하지 않는다. 나머지는 바로 시작해도 된다.
-3. 새 SRS `docs/internal/UNSLOP2_SRS.md`(IEEE 29148, 이 저장소의 SRS 꼴 — 예: `docs/internal/AGENT_CARD_INPLACE_SRS.md`)를 쓴다. 다른 SRS 를 개정하면 그 문서에도 이전/새/이유를 적는다.
-4. 항목마다 실패하는 테스트(단위 `web/js/test/*.test.mjs` 또는 e2e `e2e/*.spec.ts`)를 먼저 쓰고 구현한다.
-5. 묶음마다 커밋한다. 커밋 메시지에 AI 서명을 넣지 않는다. push 는 사용자가 시킬 때만, `git push git@bii:Biisairo/otterminal.git main:main` 로 한다(origin 의 github.com 키는 권한이 없다. origin 주소는 바꾸지 않는다 — 사용자 결정).
+1. 이 문서 전체를 읽는다. 이어서 `docs/internal/UNSLOP2_SRS.md` 전체(요구·결정 D-UN2-*·§9 개정 목록)를 읽는다. 방향은 `docs/internal/WEB_GUI_UNSLOP_SRS.md` §1.3·§1.4(다듬기 모드).
+2. 아래 「남은 일」을 순서대로 한다. 항목마다 실패하는 테스트(단위 `web/js/test/unslop2-*.test.mjs` 에 더하거나 e2e `e2e/unslop2.spec.ts` 에 더함)를 먼저 쓰고 구현한다. SRS 의 해당 FR 을 코드에 맞게 구체화하고, 다른 SRS 를 개정하면 UNSLOP2_SRS §9 와 그 문서에 이전/새/이유를 적는다.
+3. 묶음마다 커밋한다. 커밋 메시지에 AI 서명을 넣지 않는다. push 는 사용자가 시킬 때만, `git push git@bii:Biisairo/otterminal.git main:main`(origin 주소는 바꾸지 않는다 — 사용자 결정).
+4. 사용자 결정이 필요한 갈림(특히 이전 SRS 결정과 부딪치는 것)은 **구현 전에** 선택지와 권장안을 붙여 묻는다. 모양을 묻는 질문에는 HTML 시안을 그려 PNG 로 보여 준다(아래 「시안 그리는 법」). 사용자는 예시를 원한다.
 
-## 어디까지 왔나
+## 어디까지 왔나 (커밋)
 
-- `34440921` 에이전트 카드 제자리 갱신(AGENT_CARD_INPLACE_SRS)
-- `80dbdcd6` 런처 주소 조립을 otterenv::base_url 로(게이트 수정)
-- `1416b0e6` 트리 방을 잃어도 같은 id 로 되세움(PERF FR-RRM-7~10, PEER_CHAT D-PCH-40)
-- 이 문서의 커밋이 그 다음이다. 그 밖의 작업 트리 변경은 없다.
-
-## 사용자 결정 (2026-12-02, 유효)
-
-| # | 결정 |
+| 커밋 | 항목 |
 |---|---|
-| 범위 | 1~3순위 **전부** 진행한다 |
-| U1 기본 창 이름 | **A**: 첫 탭의 폴더 이름(`otterminal`, `~`). 같은 이름이 있으면 `otterminal 2` 처럼 번호 |
-| U3 다른 화면이 쥔 칸 | **A**: 흐림을 빼고 내용이 읽히게, 띠로 알린다 — 띠 모양은 Q1 로 확정 |
-| P1 한국어 화면 속 영어 | **A**: 기본 이름(Window→창, Shell→셸, User→나)과 테마 미리보기 목업 라벨은 화면 언어를 따른다. `Run` 과 툴팁(FR-TIP-2, 영어가 규칙)은 그대로 |
-| X1 모바일 참가자 목록 | **B**: 방 머리 아래에 접었다 펴는 한 줄(시트가 아님). 채팅을 가리지 않는다 |
-| X2 채팅 목록 묶음 | 두 묶음. **① 열린 방 목록 + 사용자(온라인) 목록**, **② 들어간 방 목록 + 들어간 개인채팅**. 방에 들어갔거나 개인채팅을 했다고 ①에서 빠지지 않는다(①은 전체 목록, ②는 내 것) |
-| X4 지난 대화 | **해결한다**: 같은 방, 같은 사용자(이 노드의 사람 참가자)면 다른 화면·기기에서도 지난 글이 보여야 한다. PEER_CHAT_SRS D-PCH-26·NFR-PCH-1 의 개정이 필요 — Q2 |
+| `ffde68d6` | UNSLOP2_SRS 초안 |
+| `55879f60` | U1 새 창 이름 = 첫 탭 폴더 이름(겹치면 ` 2`), P1-1 기본 탭 `셸`·창 `창`·내 사람 참가자 `나`(보이는 이름만, 저장값 `Shell`) |
+| `3d09892e` | P1-2 테마 미리보기 목업 문구 카탈로그화(`themePreviewHtml()` 함수), C7 한 줄 빈 상태 마침표 제거 |
+| `7059b895` | C5 손잡이 얇게(분할 1px·칸 3px·패널 1px, 끄는 폭 유지, 패널 손잡이 `--z-raised`), U2 레일 이름 단어 경계에서만 꺾음 |
+| `d728c182` | X4 지난 대화: 데몬 `chat::Service` 의 `user_log`(방마다 200, 메모리), `history` 연산, `POST /api/chat/history`, 웹 `ChatStore.merge`·`_chatHistory`. PEER_CHAT_SRS 머리에 개정 |
+| `9fb8052a` | U3 다른 화면이 쥔 칸: 주의 띠(`--attn` 바탕·`--on-attn` 글자, 단추 없음), 흑백·0.55 본문, 주의선 점선 테두리, 포커스 칸 강조선 테두리, 열린 탭 아래에만 강조선(포커스)·회색선(그 밖) |
 
-## 아직 확인할 것 (착수하자마자 사용자에게 묻는다)
+전량 검사 마지막 결과(9fb8052a 시점): `npm run unit` 2158 통과, typecheck 통과, `make gates` 통과, 관련 e2e 통과, `cargo test --workspace --no-fail-fast` 실패 없음(d728c182 시점).
 
-**Q1. U3 띠 모양** — 사용자가 "글자가 화면 글자에 묻혀 티가 안 나지 않을까, 띠는 어떤 식으로?" 라고 물었다. 이전 세션의 제안(사용자 확인 전):
-- 띠는 **칸 위에 겹치지 않고**, 탭 줄 바로 아래에 **자기 자리를 차지하는 줄**이다(높이 32px). 그래서 터미널 글자 위에 얹히지 않는다.
-- 바탕은 테마의 올린 면(`--bg-raised` 계열) + 아래 머리선 1px + 왼쪽 3px 강조색 막대. 글은 기본 글자색.
-- 내용: [모니터 아이콘] `다른 화면(<기기 이름>)이 이 터미널을 쓰고 있습니다` …… 오른쪽에 채운 주 단추 `여기서 쓰기`.
-- 띠 아래 터미널: 흐림 없음. 투명도만 낮춘다(약 0.7)고 커서를 숨긴다 — 읽히지만 "내 것이 아님" 이 보인다.
-- 확인할 갈림: ⓐ 지금처럼 **본문 아무 데나 눌러도** 가져온다 / ⓑ **단추로만** 가져온다(글을 고르거나 스크롤하다가 실수로 뺏지 않는다, 권장). 동작이 바뀌므로 사용자 결정.
-**Q2. X4 범위** — 지난 글을 어디에 두는가. 권장: 데몬(또는 서버) **메모리**에 방마다 최근 N개(예: 200)를 사람 참가자 몫으로 둔다. 디스크에는 쓰지 않는다. 데몬이 새로 뜨면 사라진다. 다른 노드 참가자의 지난 글은 범위 밖. N 과 "디스크에 쓰지 않음" 을 확인한다.
+## 남은 일 (이 순서로)
 
-## 찾은 문제와 고칠 방향 (점검 근거: 아래 「점검 환경」)
+1. **C6** 마우스로 닫은 설정 뒤 톱니 단추에 포커스 테두리가 남는다 → `:focus-visible` 만 테두리. 모달이 닫히며 opener 로 포커스를 돌려줄 때 생긴다(코드 확인 필요: 모달 닫기의 focus 복원, `focus({focusVisible:false})` 검토).
+2. **P7** 레일 알림 배지 `1` 이 로봇 아이콘을 가린다 — `.ui-panel[data-rail] .sb-tab-badge`(`web/style-main-panel.css`, top:2px;right:2px). e2e 로 배지 rect 와 아이콘 rect 가 겹치지 않음을 잰다.
+3. **U6** 새 창 영역 단추: `web/index.html:200-201`. `#add-sandbox-window`(상자 아이콘, 라벨 `샌드박스`/`Box`, `새 창` 단추 **안**에 든 span) 와 `#add-preset`(책갈피 아이콘, 툴팁 `New window from default preset`, 라벨 `Preset`). 아이콘·라벨(데스크톱·모바일)·툴팁이 같은 기능을 말하게 맞춘다. 툴팁은 영어가 규칙(FR-TIP-2). 인계 1차 문서의 서술(한 단추에 셋이 섞임)은 코드와 달랐다 — 코드 기준.
+4. 문구·글자: **P2**(Run 빈 상태 명령 꺾임), **C2**(Claude 자동 전환 폼 2열·중복 문장), **P6**(터미널 설정 설명의 굵은 글).
+5. 배치: **C1**(설정 저장 단추 위치 통일), **U4**(모바일 검색 막대), **C4**(빈 상태 가운데), **P4**(저장소 빈 상태), **X1**(모바일 채팅 참가자 접는 한 줄 + 머리 한 줄), **X2**(채팅 목록 두 묶음), **X3**(탐색기 경로·복사).
+6. **U5** 모바일 상단 줄 + 탭 줄을 한 줄(48px)로 — 위험 R-3(단추 빠짐). 합치기 전에 단추 목록을 e2e 로 고정.
+7. 세부: **C3**(대화상자 주 단추 채움·구분선 제거), **P3**(온라인 목록 노드 이름 한 줄·지문 해시는 툴팁), **P5**(칸 수 조절 `− n +` 이름).
+8. 끝나면: UNSLOP2_SRS 상태를 `승인·구현완료` 로(근거 줄 포함), `gen-decisions`, 점검 서버 탭 정리, 사용자에게 문서-코드 불일치 목록 보고.
+
+각 항목의 점검 근거·고칠 방향은 아래 「점검에서 찾은 문제」(1차 세션 기록)에 있다.
+
+## 사용자 결정 (유효)
+
+UNSLOP2_SRS §2 의 D-UN2-1~14 가 정본이다. 요점:
+- 범위 1~3순위 전부. U3 은 본문(칸 아무 데나) 클릭으로 가져온다(D-UN2-13). U3 모양은 D-UN2-14.
+- 색은 **강조(색)·주의(색)·회색** 으로 부른다. "파란·노란" 이라 부르지 않는다(사용자 지적). 테마 토큰(`--accent`·`--attn`·`--text-muted`)을 쓴다.
+- X4: 메모리 200, 디스크 없음(D-UN2-8). U2: 두 줄·단어 경계(D-UN2-9). C5: 두 단계 유지·얇게(D-UN2-12).
+- X1(B) 접는 한 줄, X2 두 묶음(① 열린 방+온라인 사용자 = 전체, ② 들어간 방+들어간 개인채팅 = 내 것; 들어가도 ①에서 빠지지 않는다).
+
+## 이 세션이 값을 치르고 배운 것
+
+- **`$` 안에서 `cd` 를 쓰면 REPL 셸의 작업 폴더가 바뀐다**(`cd rust && cargo fmt` 뒤 모든 명령이 rust/ 에서 돌았다). `.cwd(경로)` 를 쓴다.
+- 단위 시험 하네스(`web/js/test/harness.mjs` 의 `load`)는 vm 컨텍스트라 배열이 다른 realm 이다 — `assert.deepEqual` 은 `Array.from(...)` 로 꺼내 비교한다. 영어 카탈로그는 ko·en 을 함께 싣고 `expose:['I18N']` 뒤 `I18N.locale='en'`.
+- 묶음 JS 를 싣는 시점에 `t()` 를 부르면 카탈로그 없이 싣는 시험들이 깨진다(`settings-sections` 등) — 문구는 그릴 때 부르는 함수 안에서 만든다.
+- 타이밍 상수(`*_MS`)는 `core/constants*.js` 에만(TC-FR2-5). `constants.js` 에서는 `MS_PER_SEC` 정의 **뒤**에 둔다(앞이면 TDZ 로 전부 깨진다). `chat-store.js` 는 부팅 묶음, `constants-chat.js` 는 지연 `[chat]` 묶음이다.
+- 탭 이름 표시는 `toolDisplayName`(layout-tree.js) 한 곳이고 전경 이름 설정이 꺼진 갈래가 따로 있다 — 거기를 놓치면 e2e `tab-names` 가 실패하고 그 시험이 설정을 끈 채로 끝나 뒤 시험 5개가 연쇄 실패한다.
+- 부모가 `overflow-wrap:break-word`(`html:lang(ko) body`)를 물려준다 — 줄바꿈 규칙은 `overflow-wrap:normal` 을 직접 적는다. 말줄임표가 낀 줄은 `Range.getClientRects()` 가 같은 줄에 rect 둘을 준다 — 줄 수는 top 값의 개수로 센다.
+- 얇은 손잡이의 넓힌 끄는 자리(`.ui-resize-handle::before`)는 옆 패널이 덮는다 — 손잡이에 `z-index` 를 준다. `elementFromPoint` 로 양옆 6px 를 잰다.
+- 대비: `--on-attn` 은 `contrast.js` 의 `deriveContrastTokens` 가 만든다(ui.bg·textBright 중 나은 쪽을 흑/백 쪽으로 `liftContrast`). 새 색 토큰은 `theme-vars.js` 맵과 `style.css :root` 첫 페인트 값(기본 테마 파생값)을 함께 둔다.
+- `release` 크레이트의 `latest_transport_error_is_go_url_error` 는 전체 실행에서 가끔 panic 하고 단독으로는 통과한다(네트워크 — 이번 변경과 무관).
+- 시안 그리는 법: `/private/tmp/otterminal-unslop/shots/u3-mock*.html` + 같은 이름 `.cjs`(playwright chromium 으로 PNG). `otterctl open-url` 은 `file://` 을 못 연다 — 경로를 알려 주고 이 세션에서 `Read` 로 보여 준다. 마지막 확정 시안은 `u3-mock5.png`.
+- e2e 산출물 경로를 고정하려면 `--output=/private/tmp/otterminal-unslop/pw-out`.
+
+### 1차 세션이 배운 것
+
+- **브라우저 컨텍스트를 동시에 여러 개 붙이면** 터미널 소유권이 옮겨 다녀 `.pn-dimmed` 흐림이 생긴다 — 점검 결과가 오염된다. **한 번에 하나**씩 붙인다.
+- `app.testing.onToolActivity` 로 넣은 가짜 에이전트 활동은 서버 재동기화(FR-RSF-3)가 곧 지운다. 카드가 찬 활동 패널을 찍으려면 넣고 바로 찍거나 실제 에이전트를 띄운다.
+- `e2e` 는 `npx playwright test e2e/<파일>.spec.ts` 로 따로 돌릴 수 있다(첫 실행에 서버 빌드 약 2분). `node_modules` 는 설치되어 있다.
+- `make gates` 가 프론트 토큰(글자 크기·간격·색·전환·z-index·대비·i18n·조사·존댓말)을 강하게 잡는다. CSS 값은 토큰으로, 문구는 `web/js/i18n/{ko,en}.js` 카탈로그로만 넣는다. SRS 상태 값은 `초안 승인대기 승인·구현중 승인·구현완료 폐기 대체` 중 하나. SRS 를 바꾸면 `cargo run -q --manifest-path rust/Cargo.toml -p otter-scripts-gen-decisions` 로 `docs/internal/decisions.md` 를 다시 만든다.
+- Serena 에는 이 프로젝트가 등록되어 있지 않다(등록하면 `.serena` 가 생긴다). 편집은 Edit 로 한다.
+
+
+## 점검에서 찾은 문제 (1차 세션 기록 — 끝난 것: U1·U2·U3·C5·C7·P1·X4) (점검 근거: 아래 「점검 환경」)
 
 ### 1순위 — 쓰기 불편한 곳
 - **U1** 창 이름이 모두 `Window` — `web/js/core/layout-controller.js:150`, `web/js/core/git-controller.js:71`. 결정 U1.
@@ -74,19 +101,13 @@
 
 9단계 배치(스킬 순서): 간격(C5, U5, P7) → 색(U3, C6) → 아이콘(U6) → 문구(U1, P1, C7, P2, C2) → 글자(P6, U2) → 배치(C1, C2, U4, C4, P4, X1, X2, X3) → 세부(C3, P3, P5) → 그림(변경 없음, 수달은 빈 상태에만) → 움직임(변경 없음, 반복 움직임 3개는 실제 진행 상태).
 
+
 ## 점검 환경 (다시 쓸 수 있다)
 
-- 따로 띄운 서버: otterminal 탭 `unslop-server`(탭 uuid `bead5d37-182e-43fa-9b4a-25811f284802`)에서 `rust/target/debug/otterminal start --foreground --port 61900`, 홈 `/private/tmp/otterminal-unslop`. 사용자의 실제 워크스페이스(포트 58146)는 건드리지 않는다. 바이너리를 새로 빌드하면 그 탭에서 다시 띄운다. 일이 끝나면 그 탭을 `otterctl close-tab --at bead5d37 --force` 로 닫는다.
+- 따로 띄운 서버: otterminal 탭 `unslop-server`(탭 uuid `bead5d37-182e-43fa-9b4a-25811f284802`)에서 `rust/target/debug/otterminal start --foreground --port 61900`, 홈 `/private/tmp/otterminal-unslop`. 사용자의 실제 워크스페이스(포트 58146)는 건드리지 않는다. **2차 세션 시점에 그 탭은 이미 없었다**(`otterctl` 이 id 를 못 찾음) — 필요하면 새 탭을 열어 다시 띄운다. 바이너리를 새로 빌드하면 그 탭에서 다시 띄운다. 일이 끝나면 그 탭을 `otterctl close-tab --at bead5d37 --force` 로 닫는다.
 - 찍기 스크립트: `/private/tmp/otterminal-unslop/shots/{shot,tour,tour2,tour3,tour4}.cjs` (`node <파일> desk|mob|tab`). 그림은 같은 폴더의 `*.png`.
 - 지금 그 서버의 설정은 라이트 테마(GitHub Light)로 바뀌어 있고, 칸 2·나눈 칸·탭 몇 개와 채팅방 `#배포 점검` 이 있다.
 
-## 값을 치르고 배운 것
-
-- **브라우저 컨텍스트를 동시에 여러 개 붙이면** 터미널 소유권이 옮겨 다녀 `.pn-dimmed` 흐림이 생긴다 — 점검 결과가 오염된다. **한 번에 하나**씩 붙인다.
-- `app.testing.onToolActivity` 로 넣은 가짜 에이전트 활동은 서버 재동기화(FR-RSF-3)가 곧 지운다. 카드가 찬 활동 패널을 찍으려면 넣고 바로 찍거나 실제 에이전트를 띄운다.
-- `e2e` 는 `npx playwright test e2e/<파일>.spec.ts` 로 따로 돌릴 수 있다(첫 실행에 서버 빌드 약 2분). `node_modules` 는 설치되어 있다.
-- `make gates` 가 프론트 토큰(글자 크기·간격·색·전환·z-index·대비·i18n·조사·존댓말)을 강하게 잡는다. CSS 값은 토큰으로, 문구는 `web/js/i18n/{ko,en}.js` 카탈로그로만 넣는다. SRS 상태 값은 `초안 승인대기 승인·구현중 승인·구현완료 폐기 대체` 중 하나. SRS 를 바꾸면 `cargo run -q --manifest-path rust/Cargo.toml -p otter-scripts-gen-decisions` 로 `docs/internal/decisions.md` 를 다시 만든다.
-- Serena 에는 이 프로젝트가 등록되어 있지 않다(등록하면 `.serena` 가 생긴다). 편집은 Edit 로 한다.
 
 ## 변하지 않는 규약
 
