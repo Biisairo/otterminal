@@ -162,8 +162,8 @@ for(const p of this.app.tools.values()) if(p.el.classList.contains('vis')) p.doF
 | `windows` | `▣` |
 | `repo` | `⎇` |
 
-**FR-SBC-14** 배지(FR-SBT-12·13)는 레일에서도 보인다. 자리가 없으므로 아이콘
-**우상단에 겹친다**. 규약은 그대로다 — 비활성 탭에서만, 0·null 이면 없다.
+**FR-SBC-14** 배지(FR-SBT-12·13)는 레일에서도 보인다. 아이콘 옆 위쪽에 나란히 선다
+(UNSLOP2 FR-UN2-P7-1 개정. 이전: 아이콘 우상단에 겹쳤다 / 이유: 배지가 아이콘을 가렸다). 규약은 그대로다 — 비활성 탭에서만, 0·null 이면 없다.
 
 **FR-SBC-15** `#sb-bottom` 의 두 버튼은 레일에서 **세로로** 쌓이며, 자리는
 여전히 사이드바 최하단이다. 이 행을 아래로 미는 것은 `.sb-panel` 의

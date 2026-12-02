@@ -97,7 +97,7 @@
 - **FR-UN2-P4-1** 저장소 탭의 빈 상태는 가운데에 서고, 아래 목록과의 관계를 머리 줄로 알린다.
 - **FR-UN2-P5-1** 상단 칸 수 조절(`− n +`)에 보이는 이름과 접근 이름이 있다.
 - **FR-UN2-P6-1** 터미널 설정 설명에 굵은 글 강조가 없다. 강조할 내용은 따로 된 줄이나 색 토큰으로 낸다.
-- **FR-UN2-P7-1** 레일 알림 배지는 아이콘을 가리지 않는다(모서리로 비켜 선다).
+- **FR-UN2-P7-1** 레일 알림 배지는 아이콘을 가리지 않는다. 레일 탭(39px)에는 아이콘(20px)의 귀퉁이에 배지(12px)를 둘 자리가 없으므로, 배지는 아이콘 옆 위쪽에 나란히 선다(창 탭이 이미 그렇게 선다). 사이드바 탭(`.sb-tab-badge`)과 활동 탭(`.ag-tab-n`)이 같다.
 
 ### 3.4 공통 제약
 
@@ -127,6 +127,7 @@
 | TC-UN2-X3 | FR-UN2-X3-* | 단위: 경로 줄이기(`~/…`); e2e: 파일을 고르면 경로 줄·복사 |
 | TC-UN2-X4 | FR-UN2-X4-* | Rust `chat::tests_history` 4건(받은·보낸 글, 에이전트 제외, 방 소속·나가면 지움, 200개 상한), `chatsock::tests::user_history`, `httpapi` 라우트; 단위 `unslop2-chat-history` 5건; e2e `unslop2` 지난 대화 |
 | TC-UN2-C6 | FR-UN2-C6-1 | e2e `unslop2` 포커스 테두리: 마우스로 열고 닫으면 톱니 단추에 링이 없고 `Esc` 뒤에 선다 |
+| TC-UN2-P7 | FR-UN2-P7-1 | e2e `unslop2` 레일 배지: 사이드바·활동 레일의 모든 탭에서 배지 rect 가 아이콘 rect 와 겹치지 않고 탭 안에 있다 |
 | TC-UN2-C | FR-UN2-C* | 단위(CSS 구조)와 e2e 화면 확인 |
 | TC-UN2-P1 | FR-UN2-P1-* | 단위: ko 에서 기본 이름 `창`·`셸`·`나`; 목업에 하드코딩 영어 없음 |
 | TC-UN2-P | FR-UN2-P2~7 | 단위(CSS 구조·i18n)와 화면 확인 |
@@ -167,6 +168,8 @@
 - `SLOT_TITLE_BOUNDARY_SRS` FR-STB-20·28, TC-STB-10·12: 이전: 슬롯 손잡이 8px, 분할 손잡이 3px / 새: 슬롯 손잡이 3px `--slot-edge`, 분할 손잡이 1px `--border`. 색·굵기로 두 단계를 가르는 것은 그대로다. 끄는 폭은 `--ui-resize-hit` 를 손잡이마다 넓혀 지금과 같다(슬롯 20px, 분할 15px) / 이유: D-UN2-12.
 - 패널 손잡이(`#sb-handle`·`#agents-handle`·`.ed-ex-handle`): 이전: 3px / 새: 1px, 끄는 폭 15px 그대로, 옆 패널보다 위 층(`--z-raised`)이라 넓힌 끄는 자리가 가려지지 않는다 / 이유: D-UN2-12. 1px 로 줄이자 옆 패널이 끄는 자리를 덮는 것이 드러났다.
 - `RAIL_CHAT_USAGE_SRS`·FR-RAL-2 의 레일 두 줄 이름, TC-RCU-5: 이전: `overflow-wrap:anywhere` 라 글자 중간에서도 꺾였다 / 새: 단어 경계에서만 꺾고(`word-break:keep-all`, `overflow-wrap:normal`), 한 단어가 폭보다 길면 그 줄 끝에 `…` 를 찍는다. TC-RCU-5 의 긴 이름은 띄어쓴 한글로 바꾼다 / 이유: D-UN2-9.
+- `SIDEBAR_COLLAPSE_SRS` FR-SBC-14, `PEER_CHAT_SRS` FR-PCH-82 의 레일 배지 자리: 이전: 아이콘 우상단에 겹친다(`position:absolute;top:2px;right:2px`) / 새: 아이콘 옆 위쪽에 나란히 선다(`position:relative;align-self:flex-start`). 배지 규약(비활성 탭에서만, 0 이면 없음)은 그대로다. `ui-layout` 기준선 세 판의 `.ag-tab-n` 10자리를 함께 고쳤다 / 이유: FR-UN2-P7-1, 배지가 아이콘을 가렸다.
+- `UI_POLISH` TC-UIP-6: 이전: 포커스 선은 `.pn-tabs` 의 box-shadow / 새: 칸 둘레 `::after` 강조선과 열린 탭 아래 선(하나면 회색선, 나누면 강조선) / 이유: FR-UN2-U3-4·5(9fb8052a)에서 시험을 고치지 않아 실패하던 것을 바로잡았다.
 
 ## 10. 미해결
 

@@ -288,7 +288,7 @@ body.mobile #sb-panel-windows #add-sandbox-window{margin:-8px -8px -8px auto}
    이 규칙만 `#sidebar` 가 아니라 `.ui-panel` 로 고른다 — 창 탭 배지의 `position`(style-sidebar.css, 숨쉬는 테두리의 자리)이
    이겨 온 특이도를 지킨다 (REFACTOR3_FE_REST4_SRS D-FR4-8). */
 .ui-panel[data-rail] .sb-tab-badge{
-  position:absolute;top:2px;right:2px;min-width:12px;padding:0 3px;
+  position:relative;align-self:flex-start;margin-top:var(--sp-1);min-width:12px;padding:0 3px;
   font-size:var(--fs-xs);line-height:12px;border-radius:var(--radius-md);
 }
 /* FR-SBC-15: 두 버튼이 쌓인다. 좌우 여백은 레일 폭에 맞춰 줄인다.

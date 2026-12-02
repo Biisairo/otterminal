@@ -136,3 +136,30 @@ test.describe('UNSLOP2 — 포커스 테두리 (FR-UN2-C6-1)', () => {
     await expect.poll(async () => (await ring()).ring).toBe(true);
   });
 });
+
+test.describe('UNSLOP2 — 레일 배지 (FR-UN2-P7-1)', () => {
+  test('레일의 배지는 아이콘과 겹치지 않고 탭 안에 선다', async ({ page }) => {
+    await waitForInit(page, { mode: 'desktop' });
+    await page.evaluate(() => (window as any).app.testing.setSidebarCollapsed(true));
+    await expect(page.locator('#sidebar')).toHaveAttribute('data-rail', /.*/);
+    await expect(page.locator('#agents-panel')).toHaveAttribute('data-rail', /.*/);
+    const got = await page.evaluate(() => {
+      const tabs = [
+        ...Array.from(document.querySelectorAll('#sidebar .sb-tab')).map((t) => [t, '.sb-tab-badge'] as const),
+        ...Array.from(document.querySelectorAll('#agents-panel .ag-tab')).map((t) => [t, '.ag-tab-n'] as const),
+      ];
+      return tabs.map(([t, sel]) => {
+        const b = t.querySelector(sel) as HTMLElement;
+        const i = t.querySelector('.ui-tab-icon') as HTMLElement;
+        b.hidden = false;
+        b.textContent = '1';
+        const br = b.getBoundingClientRect(), ir = i.getBoundingClientRect(), tr = t.getBoundingClientRect();
+        const overlap = br.left < ir.right && ir.left < br.right && br.top < ir.bottom && ir.top < br.bottom;
+        const inside = br.left >= tr.left && br.right <= tr.right && br.top >= tr.top && br.bottom <= tr.bottom;
+        return { tab: (t as HTMLElement).dataset.panel || (t as HTMLElement).dataset.sec, overlap, inside };
+      });
+    });
+    expect(got.length).toBeGreaterThan(3);
+    for (const g of got) expect(g, g.tab).toEqual({ tab: g.tab, overlap: false, inside: true });
+  });
+});

@@ -42,9 +42,9 @@ body:not(.mobile) #agents-handle{display:block}
 /* PEER_CHAT_SRS FR-PCH-82: 레일에서는 탭 넷이 아이콘으로 세로로 선다 — 눕는 머리·탭의 높이·활성 띠는
    패널 템플릿이 정한다 (PANEL_TEMPLATE_SRS FR-PNT-8). */
 #agents-panel[data-rail] .ag-tab-icon{font-size:var(--fs-lg)}
-/* FR-SBC-14 와 같다: 배지는 자리만 아이콘의 귀퉁이로 옮긴다. */
+/* FR-SBC-14 와 같다: 배지는 자리만 아이콘 옆 위쪽으로 옮긴다. */
 #agents-panel[data-rail] .ag-tab-n{
-  position:absolute;top:2px;right:2px;min-width:12px;padding:0 3px;
+  position:relative;align-self:flex-start;margin-top:var(--sp-1);min-width:12px;padding:0 3px;
   font-size:var(--fs-xs);line-height:12px;border-radius:var(--radius-md);
 }
 #agents-panel[data-rail] .ag-tab-dot{position:absolute;top:4px;right:6px}

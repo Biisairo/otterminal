@@ -93,12 +93,19 @@ test('TC-UIP-5: 개수가 0 이면 감추고, 개수는 accent 로 칠하지 않
 
 test('TC-UIP-6: 칸이 하나면 포커스 선이 없고, 나누면 있다', async ({ page }) => {
   await waitForInit(page);
-  const shadow = () => page.evaluate(() =>
-    getComputedStyle(document.querySelector('#area .pn.focused .pn-tabs')!).boxShadow);
-  expect(await shadow()).toBe('none');
+  const line = () => page.evaluate(() => {
+    const pn = document.querySelector('#area .pn.focused')!;
+    return {
+      edge: getComputedStyle(pn, '::after').borderTopColor !== 'rgba(0, 0, 0, 0)',
+      tab: getComputedStyle(pn.querySelector('.pn-tab.active')!).boxShadow,
+    };
+  });
+  const one = await line();
+  expect(one.edge).toBe(false);
   await page.locator(SPLIT_H).click();
   await expect(page.locator('#area .pn')).toHaveCount(2);
-  await expect.poll(shadow).not.toBe('none');
+  await expect.poll(async () => (await line()).edge).toBe(true);
+  expect((await line()).tab).not.toBe(one.tab);
 });
 
 test.describe('커밋 (FR-UIP-14·20)', () => {
