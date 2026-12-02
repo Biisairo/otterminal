@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
-use otter_gocompat::json;
+use otter_gocompat::json::{self, RawMessage};
 use otter_shared_chatimage::ImageRef;
 use otter_shared_edge::{Edge, Identity};
 use otter_shared_edgemesh::{Frame, Mesh, public_key, sign_frame};
@@ -525,6 +525,34 @@ impl Service {
             },
         )?;
         let id = add_room(&mut st, rec);
+        if let Some(p) = st.parts.get_mut(pid) {
+            p.rooms.insert(id.clone());
+        }
+        self.changed_locked(&mut st);
+        Ok(self.room_info_locked(&st, pid, &id))
+    }
+
+    pub fn record(&self, room: &str) -> Option<(RawMessage, String)> {
+        let st = self.lock();
+        let r = st.rooms.get(room)?;
+        (r.body.kind == KIND_GROUP && r.body.creator == self.id.fingerprint)
+            .then(|| (r.rec.b.clone(), r.rec.s.clone()))
+    }
+
+    pub fn adopt(&self, pid: &str, b: RawMessage, s: String) -> Result<RoomInfo, Error> {
+        let rec = SignedRecord { b, s };
+        let Some(body) =
+            open_record(&rec).filter(|b| b.kind == KIND_GROUP && b.creator == self.id.fingerprint)
+        else {
+            return Err(Error::fail(CODE_BAD_REQUEST, "record"));
+        };
+        let id = rec.id();
+        let mut st = self.lock();
+        let p = part_locked(&st, pid)?;
+        if !st.rooms.contains_key(&id) {
+            room_cap(p, st.rooms.len())?;
+            st.rooms.insert(id.clone(), Room { rec, body });
+        }
         if let Some(p) = st.parts.get_mut(pid) {
             p.rooms.insert(id.clone());
         }

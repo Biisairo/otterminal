@@ -53,6 +53,7 @@ impl TreeRooms {
 /// 방 확인의 결과다.
 pub(crate) enum RoomFix {
     Kept(String),
+    Restored(String),
     Recreated(String),
 }
 
@@ -67,6 +68,7 @@ struct RoomBody {
 struct RoomAnswer<'a> {
     chat_room: &'a str,
     recreated: bool,
+    restored: bool,
 }
 
 impl Server {
@@ -83,10 +85,17 @@ impl Server {
             Ok(RoomFix::Kept(room)) => write_json(&RoomAnswer {
                 chat_room: &room,
                 recreated: false,
+                restored: false,
+            }),
+            Ok(RoomFix::Restored(room)) => write_json(&RoomAnswer {
+                chat_room: &room,
+                recreated: false,
+                restored: true,
             }),
             Ok(RoomFix::Recreated(room)) => write_json(&RoomAnswer {
                 chat_room: &room,
                 recreated: true,
+                restored: false,
             }),
             Err(RoomFixError::Run(e)) => {
                 write_run_error(&RunFail::of(e), extra1("runId", &body.run_id))
@@ -203,8 +212,16 @@ impl Server {
         }
         let open = open_tree_runs(st, tree, room);
         match send_rule(d.as_ref(), room, &open) {
-            Ok(()) => Ok(RoomFix::Kept(room.to_owned())),
+            Ok(()) => {
+                remember_record(d.as_ref(), st, tree, room, &open);
+                Ok(RoomFix::Kept(room.to_owned()))
+            }
             Err(code) if code == NO_SUCH_ROOM && !open.is_empty() => {
+                if restore_room(d.as_ref(), room, &open) {
+                    self.tree_rooms.set_failure(tree, None);
+                    infof!(None, "[run] 트리 방 되세움 tree={tree} room={room}");
+                    return Ok(RoomFix::Restored(room.to_owned()));
+                }
                 let res = self.recreate_room(d.as_ref(), st, tree, room, &open);
                 self.tree_rooms
                     .set_failure(tree, res.as_ref().err().cloned());
@@ -250,6 +267,7 @@ impl Server {
             .retarget_room(tree, room, &new)
             .map_err(|e| format!("Run 기록을 바꾸지 못했다: {e}"))?;
         send_rule(d, &new, &moved).map_err(|e| format!("새 방 {new} 규칙 거절: {e}"))?;
+        remember_record(d, st, tree, &new, &moved);
         infof!(None, "[run] 트리 방 되살림 tree={tree} {room} → {new}");
         self.announce_room(tree, room, &new, &moved);
         for rec in &moved {
@@ -296,6 +314,55 @@ fn open_tree_runs(st: &run::Store, tree: &str, room: &str) -> Vec<Record> {
         .into_iter()
         .filter(|r| r.state == run::OPEN && r.tree == tree && r.chat_room == room)
         .collect()
+}
+
+fn remember_record(
+    d: &dyn crate::ChatDaemon,
+    st: &run::Store,
+    tree: &str,
+    room: &str,
+    open: &[Record],
+) {
+    if open.is_empty() || open.iter().all(|r| r.chat_room_record.is_some()) {
+        return;
+    }
+    let Ok(raw) = call(
+        d,
+        chatwire::OP_RECORD,
+        &chatwire::RoomArgs {
+            room: room.to_owned(),
+        },
+    ) else {
+        return;
+    };
+    let Ok(rr) = json::unmarshal::<chatwire::RoomRecord>(&raw.0) else {
+        return;
+    };
+    if rr.b.0.is_empty() || rr.s.is_empty() {
+        return;
+    }
+    let rec = run::RoomRecord {
+        b: String::from_utf8_lossy(&rr.b.0).into_owned(),
+        s: rr.s,
+    };
+    if let Err(e) = st.set_room_record(tree, room, &rec) {
+        infof!(None, "[run] 트리 방 기록 저장 실패 room={room}: {e}");
+    }
+}
+
+fn restore_room(d: &dyn crate::ChatDaemon, room: &str, open: &[Record]) -> bool {
+    let Some(rec) = open.iter().find_map(|r| r.chat_room_record.clone()) else {
+        return false;
+    };
+    let args = chatwire::RoomRecord {
+        b: RawMessage(rec.b.into_bytes()),
+        s: rec.s,
+    };
+    let Ok(raw) = call(d, chatwire::OP_ADOPT, &args) else {
+        return false;
+    };
+    let same = json::unmarshal::<chatwire::RoomResult>(&raw.0).is_ok_and(|r| r.room.id == room);
+    same && send_rule(d, room, open).is_ok()
 }
 
 /// 방의 규칙을 보낸다. 열린 Run 이 없으면 규칙을 닫는다. 실패는 데몬의 코드(또는 IPC 오류)다.

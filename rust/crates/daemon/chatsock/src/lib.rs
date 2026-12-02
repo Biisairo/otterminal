@@ -576,6 +576,20 @@ impl Server {
         if op == chatwire::OP_TREE {
             return self.tree(&me.id, args).map_err(CallError::wire);
         }
+        if op == chatwire::OP_RECORD {
+            let a: chatwire::RoomArgs = decode(args).map_err(CallError::wire)?;
+            let Some((b, s)) = self.o.chat.record(&a.room) else {
+                return Err(chatwire::Error {
+                    code: chat::CODE_NO_SUCH_ROOM.into(),
+                    message: a.room,
+                });
+            };
+            return marshal_raw(&chatwire::RoomRecord { b, s }).map_err(CallError::wire);
+        }
+        if op == chatwire::OP_ADOPT {
+            let a: chatwire::RoomRecord = decode(args).map_err(CallError::wire)?;
+            return room_result(self.o.chat.adopt(&me.id, a.b, a.s)).map_err(CallError::wire);
+        }
         if op == chatwire::OP_STATE {
             let svc = &self.o.chat;
             let tools: HashMap<String, String> = self

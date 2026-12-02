@@ -360,6 +360,13 @@ impl Member {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "run.RoomRecord")]
+pub struct RoomRecord {
+    pub b: String,
+    pub s: String,
+}
+
 /// Run 하나의 기록 (runs.json 의 원소).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename = "run.Record", rename_all = "camelCase")]
@@ -400,6 +407,8 @@ pub struct Record {
     pub chat_room_name: String,
     #[serde(skip_serializing_if = "is_empty")]
     pub chat_room_purpose: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat_room_record: Option<RoomRecord>,
     #[serde(skip_serializing_if = "is_empty")]
     pub members: Vec<Member>,
     #[serde(skip_serializing_if = "is_empty")]

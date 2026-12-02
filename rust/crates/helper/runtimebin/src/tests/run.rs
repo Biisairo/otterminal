@@ -526,6 +526,10 @@ fn run_room_recreate() {
             r#"{"chatRoom":"room-2","recreated":true}"#,
             "room=room-2  방을 되살렸다\n",
         ),
+        (
+            r#"{"chatRoom":"room-1","recreated":false,"restored":true}"#,
+            "room=room-1  같은 id 로 방을 되세웠다\n",
+        ),
     ] {
         let srv = TestServer::fixed(200, body);
         let got = ctl(

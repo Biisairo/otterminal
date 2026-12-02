@@ -1029,3 +1029,80 @@ fn image_put_send_get() {
     let e = user_put(&h, &rr.room.id, &big, 1 << 20).unwrap_err();
     assert_eq!(e.code, otter_shared_chatimage::CODE_TOO_LARGE);
 }
+
+#[test]
+fn user_record_adopt_keeps_room_id() {
+    let h = new_harness(|_| {});
+    h.srv.start_user();
+    let raw = h
+        .srv
+        .user_call(
+            chatwire::OP_CREATE,
+            &RawMessage(r#"{"name":"tree","purpose":"p"}"#.as_bytes().to_vec()),
+        )
+        .unwrap();
+    let id = json::unmarshal::<chatwire::RoomResult>(&raw.0)
+        .unwrap()
+        .room
+        .id;
+    let room_args = RawMessage(format!(r#"{{"room":"{id}"}}"#).into_bytes());
+    let raw = h.srv.user_call(chatwire::OP_RECORD, &room_args).unwrap();
+    let rec: chatwire::RoomRecord = json::unmarshal(&raw.0).unwrap();
+    assert!(!rec.b.0.is_empty() && !rec.s.is_empty(), "{rec:?}");
+
+    h.srv.user_call(chatwire::OP_LEAVE, &room_args).unwrap();
+    let e = h
+        .srv
+        .user_call(chatwire::OP_RECORD, &room_args)
+        .unwrap_err();
+    assert_eq!(e.code, "no_such_room");
+
+    let raw = h
+        .srv
+        .user_call(
+            chatwire::OP_ADOPT,
+            &RawMessage(json::marshal(&rec).unwrap()),
+        )
+        .unwrap();
+    let back = json::unmarshal::<chatwire::RoomResult>(&raw.0)
+        .unwrap()
+        .room;
+    assert_eq!(
+        (back.id.as_str(), back.name.as_str()),
+        (id.as_str(), "tree")
+    );
+    let raw = h
+        .srv
+        .user_call(
+            chatwire::OP_ADOPT,
+            &RawMessage(json::marshal(&rec).unwrap()),
+        )
+        .unwrap();
+    assert_eq!(
+        json::unmarshal::<chatwire::RoomResult>(&raw.0)
+            .unwrap()
+            .room
+            .id,
+        id,
+        "있는 방이면 그대로다"
+    );
+
+    let bad = chatwire::RoomRecord {
+        s: "AAAA".into(),
+        ..rec.clone()
+    };
+    let e = h
+        .srv
+        .user_call(
+            chatwire::OP_ADOPT,
+            &RawMessage(json::marshal(&bad).unwrap()),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, chatwire::CODE_BAD_REQUEST);
+
+    let (mut a, _) = h.agent("sa", "ta", "a");
+    for op in [chatwire::OP_RECORD, chatwire::OP_ADOPT] {
+        let f = a.call(op, &rec);
+        assert!(f.error.is_some(), "에이전트 경로에 {op} 가 열렸다");
+    }
+}

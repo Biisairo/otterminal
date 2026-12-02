@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::assign::Assignment;
 use crate::{
     CLOSED, DONE, Error, FAILED, MODE_COORD, MODE_TREE, Member, MsgEvent, OPEN, OUTCOME_FAILED,
-    OUTCOME_SUCCEEDED, Record, STARTING, Worktree, valid_isolation, valid_projection,
+    OUTCOME_SUCCEEDED, Record, RoomRecord, STARTING, Worktree, valid_isolation, valid_projection,
 };
 
 const SCHEMA_VERSION: i64 = 1;
@@ -502,6 +502,7 @@ impl Store {
         let rec = &mut g.runs[idx];
         rec.state = CLOSED.to_owned();
         rec.closed_at = now;
+        rec.chat_room_record = None;
         let out = rec.clone();
         match self.save(g) {
             Ok(()) => (Ok(out), pending),
@@ -591,6 +592,7 @@ impl Store {
             .filter(|r| r.state == OPEN && r.tree == tree && r.chat_room == from)
         {
             rec.chat_room = to.to_owned();
+            rec.chat_room_record = None;
             moved.push(rec.clone());
         }
         if moved.is_empty() {
@@ -598,6 +600,30 @@ impl Store {
         }
         self.save(g)?;
         Ok(moved)
+    }
+
+    pub fn set_room_record(
+        &self,
+        tree: &str,
+        room: &str,
+        rr: &RoomRecord,
+    ) -> Result<Vec<Record>, Error> {
+        let mut g = self.lock();
+        let mut set = Vec::new();
+        for rec in g.runs.iter_mut().filter(|r| {
+            r.state == OPEN
+                && r.tree == tree
+                && r.chat_room == room
+                && r.chat_room_record.as_ref() != Some(rr)
+        }) {
+            rec.chat_room_record = Some(rr.clone());
+            set.push(rec.clone());
+        }
+        if set.is_empty() {
+            return Ok(set);
+        }
+        self.save(g)?;
+        Ok(set)
     }
 
     /// 메시지 메타데이터를 남긴다. 발신·수신 중 하나는 그 Run 의 멤버여야 한다.

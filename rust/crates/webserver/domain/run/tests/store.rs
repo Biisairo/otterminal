@@ -505,3 +505,55 @@ fn coord_mode_is_recorded() {
         );
     }
 }
+
+#[test]
+fn room_record_follows_open_tree_runs() {
+    let d = tempfile::tempdir().unwrap();
+    let s = store(d.path());
+    let root = s
+        .start(StartOptions {
+            tree: "o/r#1".into(),
+            chat_room: "room-1".into(),
+            ..opts("루트")
+        })
+        .unwrap();
+    let other = s
+        .start(StartOptions {
+            tree: "o/r#2".into(),
+            chat_room: "room-1".into(),
+            ..opts("다른 트리")
+        })
+        .unwrap();
+    let rr = RoomRecord {
+        b: r#"{"name":"트리"}"#.into(),
+        s: "sig".into(),
+    };
+    let set = s.set_room_record("o/r#1", "room-1", &rr).unwrap();
+    assert_eq!(set.len(), 1);
+    assert!(
+        s.set_room_record("o/r#1", "room-1", &rr)
+            .unwrap()
+            .is_empty(),
+        "같은 기록은 다시 쓰지 않는다"
+    );
+    assert_eq!(s.get(&root.id).unwrap().chat_room_record, Some(rr.clone()));
+    assert!(s.get(&other.id).unwrap().chat_room_record.is_none());
+    let blob = fs::read_to_string(d.path().join("runs.json")).unwrap();
+    assert!(
+        blob.contains(r#""chatRoomRecord":{"b":"{\"name\":\"트리\"}","s":"sig"}"#),
+        "{blob}"
+    );
+
+    s.retarget_room("o/r#1", "room-1", "room-2").unwrap();
+    assert!(
+        s.get(&root.id).unwrap().chat_room_record.is_none(),
+        "방이 바뀌면 옛 기록을 지운다"
+    );
+
+    s.set_room_record("o/r#1", "room-2", &rr).unwrap();
+    s.close(&root.id, true).0.unwrap();
+    assert!(
+        s.get(&root.id).unwrap().chat_room_record.is_none(),
+        "닫으면 기록을 지운다"
+    );
+}

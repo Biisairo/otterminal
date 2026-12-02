@@ -19,6 +19,7 @@ struct RoomDaemon {
     rooms: Mutex<Vec<chatwire::Room>>,
     ops: Mutex<Vec<ChatParams>>,
     refuse_create: AtomicBool,
+    records: AtomicBool,
 }
 
 impl RoomDaemon {
@@ -100,6 +101,25 @@ impl ChatDaemon for RoomDaemon {
                 let a: chatwire::CreateArgs = json::unmarshal(&p.args.0).unwrap();
                 let r = room(&format!("room-{}", rooms.len() + 2), &a.name, &a.purpose);
                 rooms.push(r.clone());
+                ok_result(&chatwire::RoomResult { room: r })
+            }
+            chatwire::OP_RECORD if self.records.load(Ordering::SeqCst) => {
+                let a: chatwire::RoomArgs = json::unmarshal(&p.args.0).unwrap();
+                if !rooms.iter().any(|r| r.id == a.room) {
+                    return Ok(err_result("no_such_room"));
+                }
+                ok_result(&chatwire::RoomRecord {
+                    b: RawMessage(format!(r#"{{"id":"{}"}}"#, a.room).into_bytes()),
+                    s: "sig".to_owned(),
+                })
+            }
+            chatwire::OP_ADOPT => {
+                let a: chatwire::RoomRecord = json::unmarshal(&p.args.0).unwrap();
+                let b: Value = serde_json::from_slice(&a.b.0).unwrap();
+                let r = room(b["id"].as_str().unwrap(), "트리", "목적");
+                if !rooms.iter().any(|x| x.id == r.id) {
+                    rooms.push(r.clone());
+                }
                 ok_result(&chatwire::RoomResult { room: r })
             }
             chatwire::OP_ROOMS => ok_result(&chatwire::Rooms {
@@ -292,4 +312,81 @@ async fn one_recovery_at_a_time() {
     .await;
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(d.ops(chatwire::OP_CREATE).len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn lost_room_is_restored_with_same_id() {
+    let d = RoomDaemon::with_room("room-1", "트리", "목적");
+    d.records.store(true, Ordering::SeqCst);
+    let (env, run_id, _) = tree_run(&d).await;
+    let mut has_record = false;
+    for _ in 0..600 {
+        if run_view(&env, &run_id).await["chatRoomRecord"]["s"] == "sig" {
+            has_record = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(has_record, "{}", run_view(&env, &run_id).await);
+    env.io.pastes.lock().unwrap().clear();
+    d.lose("room-1");
+    env.srv.chat_resync();
+    eventually("같은 방에 규칙", || {
+        d.ops(chatwire::OP_ADOPT).len() == 1
+            && d.last_tree()
+                .is_some_and(|a| a.room == "room-1" && !a.close)
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(d.ops(chatwire::OP_CREATE).is_empty(), "새 방을 만들었다");
+    assert_eq!(run_view(&env, &run_id).await["chatRoom"], "room-1");
+    assert!(
+        env.io.pastes.lock().unwrap().is_empty(),
+        "방이 같은데 알렸다"
+    );
+
+    d.lose("room-1");
+    let body = format!(r#"{{"runId":"{run_id}"}}"#);
+    let (code, out) = post(&env, "/api/runs/room", &body).await;
+    assert_eq!(code, 200, "{out}");
+    assert_eq!(
+        (&out["chatRoom"], &out["recreated"], &out["restored"]),
+        (
+            &Value::from("room-1"),
+            &Value::from(false),
+            &Value::from(true)
+        )
+    );
+
+    let (code, out) = post(
+        &env,
+        "/api/runs/close",
+        &format!(r#"{{"runId":"{run_id}","force":true}}"#),
+    )
+    .await;
+    assert_eq!(code, 200, "{out}");
+    let closed = env.srv.runs().unwrap().get(&run_id);
+    assert!(
+        closed.is_none_or(|r| r.chat_room_record.is_none()),
+        "닫아도 기록이 남았다"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_record_falls_back_to_new_room() {
+    let d = RoomDaemon::with_room("room-1", "트리", "목적");
+    let (env, run_id, _) = tree_run(&d).await;
+    assert!(
+        run_view(&env, &run_id)
+            .await
+            .get("chatRoomRecord")
+            .is_none()
+    );
+    d.lose("room-1");
+    env.srv.chat_resync();
+    eventually("새 방에 규칙", || {
+        d.last_tree().is_some_and(|a| a.room == "room-2")
+    })
+    .await;
+    assert!(d.ops(chatwire::OP_ADOPT).is_empty());
 }

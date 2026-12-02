@@ -1464,6 +1464,7 @@ fn sub_room(ctx: &mut Ctx<'_>, f: &RunFlags) -> i32 {
     struct Resp {
         chat_room: String,
         recreated: bool,
+        restored: bool,
     }
     let resp: Resp = try_code!(decode(ctx, &raw, "room response"));
     if f.json_out {
@@ -1472,6 +1473,8 @@ fn sub_room(ctx: &mut Ctx<'_>, f: &RunFlags) -> i32 {
     }
     let what = if resp.recreated {
         "방을 되살렸다"
+    } else if resp.restored {
+        "같은 id 로 방을 되세웠다"
     } else {
         "방이 살아 있다 — 새로 만들지 않았다"
     };
