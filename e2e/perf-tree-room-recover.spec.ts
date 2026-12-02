@@ -10,13 +10,14 @@ import { test, expect, hermeticEnv, pingUntilUp, waitForInit, waitShellReady, JS
  * PERF M6 §3.6 트리 Run 의 방 복구 (FR-RRM-1~3, D-75·D-76).
  *
  * 데몬이 죽으면 채팅이 사라진다(진짜 재시작은 인계가 없다, D-72). 서버는 데몬을 다시 띄워 붙은 뒤 열린 트리 Run 의 방을
- * 맞추고, 방이 없으면 같은 이름·목적으로 되살려 Run 의 `chatRoom` 을 바꾼다. 죽이는 데몬은 이 시험이 띄운 인스턴스의 것이다.
+ * 맞추고, 방이 없으면 Run 에 둔 생성 기록으로 **같은 id 의 방**을 되세운다(FR-RRM-8, D-83 — 이전: 새 id 로 만들고 `chatRoom` 을 바꿨다).
+ * 죽이는 데몬은 이 시험이 띄운 인스턴스의 것이다.
  */
 
 /** 데몬을 죽이는 인스턴스의 포트는 워커 포트에서 이만큼 떨어뜨린다 — W5(40)·H1(50)과 다르다. */
 const PORT_OFFSET = 60;
 
-test('R1 (FR-RRM-1·3): 데몬이 죽어 방을 잃은 트리 Run 은 다시 붙은 뒤 같은 이름·목적의 새 방을 얻는다', async ({ browser, otterServer }) => {
+test('R1 (FR-RRM-1·3·8): 데몬이 죽어 방을 잃은 트리 Run 은 다시 붙은 뒤 같은 id·이름·목적의 방을 되찾는다', async ({ browser, otterServer }) => {
   test.setTimeout(180_000);
   const port = otterServer.port + PORT_OFFSET;
   const home = E2E_HOME + '/treeroom-' + otterServer.port;
@@ -46,12 +47,14 @@ test('R1 (FR-RRM-1·3): 데몬이 죽어 방을 잃은 트리 Run 은 다시 붙
       const r = await ctx.request.get('/api/runs?id=' + run.id).catch(() => null);
       return r?.ok() ? (await r.json()).chatRoom : room;
     };
-    await expect.poll(chatRoom, { timeout: 90_000 }).not.toBe(room);
-    const fresh = await chatRoom();
-    const st = await (await ctx.request.get('/api/chat')).json();
-    const got = (st.rooms || []).find((r: any) => r.id === fresh);
-    expect(got, JSON.stringify(st.rooms)).toBeTruthy();
-    expect([got.name, got.purpose, got.joined]).toEqual(['tree-r1', 'room recover', true]);
+    const restored = async () => {
+      const r = await ctx.request.get('/api/chat').catch(() => null);
+      if (!r?.ok()) return null;
+      const got = ((await r.json()).rooms || []).find((x: any) => x.id === room);
+      return got ? [got.name, got.purpose, got.joined] : null;
+    };
+    await expect.poll(restored, { timeout: 90_000 }).toEqual(['tree-r1', 'room recover', true]);
+    expect(await chatRoom()).toBe(room);
     const graph = await (await ctx.request.get('/api/runs/' + run.id + '/graph')).json();
     expect(graph.roomError).toBeUndefined();
     await ctx.close();
