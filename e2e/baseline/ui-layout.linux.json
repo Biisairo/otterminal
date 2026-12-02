@@ -572,6 +572,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "terminal|span.slot-ctl-name": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "terminal|button.tbtn.ui-btn.ui-btn-icon.ui-btn-sm": {
   "display": "flex",
   "overflowX": "visible",
@@ -2332,6 +2341,15 @@
  },
  "git:changes|span.desktop-only.slot-ctl": {
   "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "git:changes|span.slot-ctl-name": {
+  "display": "block",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -5041,6 +5059,15 @@
  },
  "git:diff|span.desktop-only.slot-ctl": {
   "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "git:diff|span.slot-ctl-name": {
+  "display": "block",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -7885,6 +7912,15 @@
  },
  "git:history|span.desktop-only.slot-ctl": {
   "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "git:history|span.slot-ctl-name": {
+  "display": "block",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -10910,6 +10946,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:branches|span.slot-ctl-name": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:branches|button.tbtn.ui-btn.ui-btn-icon.ui-btn-sm": {
   "display": "flex",
   "overflowX": "visible",
@@ -13904,6 +13949,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:stash|span.slot-ctl-name": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:stash|button.tbtn.ui-btn.ui-btn-icon.ui-btn-sm": {
   "display": "flex",
   "overflowX": "visible",
@@ -16655,6 +16709,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:console|span.slot-ctl-name": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:console|button.tbtn.ui-btn.ui-btn-icon.ui-btn-sm": {
   "display": "flex",
   "overflowX": "visible",
@@ -19348,6 +19411,15 @@
  },
  "git:worktrees|span.desktop-only.slot-ctl": {
   "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "git:worktrees|span.slot-ctl-name": {
+  "display": "block",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -22130,6 +22202,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:submodules|span.slot-ctl-name": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:submodules|button.tbtn.ui-btn.ui-btn-icon.ui-btn-sm": {
   "display": "flex",
   "overflowX": "visible",
@@ -24823,6 +24904,15 @@
  },
  "editor|span.desktop-only.slot-ctl": {
   "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "editor|span.slot-ctl-name": {
+  "display": "block",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",

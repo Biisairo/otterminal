@@ -329,3 +329,37 @@ test.describe('UNSLOP2 — 탐색기 경로 (FR-UN2-X3-1·2)', () => {
     rmTree(dir);
   });
 });
+
+test.describe('UNSLOP2 — 온라인 노드 이름 (FR-UN2-P3-1)', () => {
+  test('노드 이름은 한 줄 말줄임이고 지문 해시는 목록에 없고 툴팁에 있다', async ({ page }) => {
+    const ME = 'AAAA-me', FP = '967badc4cf03aa11bb22cc33dd44ee55';
+    const st = {
+      me: { id: ME, label: 'mac/User' }, helper: false, rooms: [],
+      online: { nodes: [{ fp: FP, name: 'DongyoonKimui-Macmini-with-a-very-long-host-name.local', online: true }], participants: [] },
+    };
+    await stubTopic(page, 'chat', () => st);
+    await page.route('**/api/chat**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(route.request().method() === 'GET' ? st : {}) }));
+    await waitForInit(page, { mode: 'desktop' });
+    await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
+    const node = page.locator('#sb-panel-chat .chat-node').first();
+    await expect(node).toBeVisible();
+    await expect(node.locator('.chat-node-fp')).toHaveCount(0);
+    await expect(node).toHaveAttribute('title', new RegExp(FP));
+    const g = await node.locator('.chat-node-name').evaluate((e) => {
+      const r = document.createRange(); r.selectNodeContents(e);
+      return { lines: new Set(Array.from(r.getClientRects()).map((q) => Math.round(q.top))).size, to: getComputedStyle(e).textOverflow };
+    });
+    expect(g).toEqual({ lines: 1, to: 'ellipsis' });
+  });
+});
+
+test.describe('UNSLOP2 — 칸 수 조절 이름 (FR-UN2-P5-1)', () => {
+  test('칸 수 조절은 보이는 이름과 접근 이름을 가진 묶음이다', async ({ page }) => {
+    await waitForInit(page, { mode: 'desktop' });
+    const ctl = page.locator('.slot-ctl');
+    await expect(ctl).toHaveAttribute('role', 'group');
+    await expect(ctl).toHaveAttribute('aria-label', 'Window slots');
+    await expect(ctl.locator('.slot-ctl-name')).toHaveText('칸');
+    await expect(ctl.locator('.slot-ctl-label')).toHaveText('1');
+  });
+});

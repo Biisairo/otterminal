@@ -277,7 +277,8 @@
         <button class="tbtn ui-btn ui-btn-icon ui-btn-sm nav-btn" id="nav-forward" data-i18n-title="html.nav_forward_title" data-i18n-shortcut="focusForward" aria-label="Go forward"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
       </span>
       <!-- UX_AUDIT_FIX_SRS FR-UXF-76 (D-26): 가운데는 지금 칸 수다. 이전: 글자 `칸`(en `Slot`). 칠하기는 renderer-chrome.js 다. -->
-      <span class="slot-ctl desktop-only">
+      <span class="slot-ctl desktop-only" role="group" aria-label="Window slots">
+        <span class="slot-ctl-name" data-i18n="html.slot_ctl_name">Slots</span>
         <button class="tbtn ui-btn ui-btn-icon ui-btn-sm" id="slot-remove" data-i18n-title="html.slot_remove_title" data-i18n-shortcut="slotRemove" aria-label="Remove a window slot"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"/></svg></button>
         <span class="slot-ctl-label"></span>
         <button class="tbtn ui-btn ui-btn-icon ui-btn-sm" id="slot-add" data-i18n-title="html.slot_add_title" data-i18n-shortcut="slotAdd" aria-label="Add a window slot"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></button>

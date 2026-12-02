@@ -149,7 +149,7 @@ body.mobile #attn-center{left:8px;right:8px !important;width:auto;min-width:0;ma
 /* `G7-1` 첫 판: 글자에 `opacity` 를 걸면 토큰이 바닥을 넘어도 화면은 넘지 못한다
    (실측 `.slot-ctl-label` 3.84 · `#add-sandbox-window` 3.27 — 계산 게이트는
    토큰만 보므로 못 잡는다). 흐림은 색으로 말한다 — 파생 토큰은 바닥을 받는다. */
-.slot-ctl-label{font-size:var(--fs-sm);color:var(--text-hint);user-select:none}
+.slot-ctl-label,.slot-ctl-name{font-size:var(--fs-sm);color:var(--text-hint);user-select:none}
 /* FR-WSL-81: 설정의 두 칸짜리 세그먼트 토글. */
 .sp[data-d="horizontal"]{flex-direction:row}
 .sp[data-d="vertical"]{flex-direction:column}

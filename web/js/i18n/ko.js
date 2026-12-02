@@ -554,6 +554,7 @@ I18N.register('ko', {
   'html.sbx_save_hint': '저장하면 곧바로 반영되지만, <b>이미 열려 있는 샌드박스 창은 그대로입니다</b>. 새 설정으로 열려면 그 창을 닫았다 다시 여세요 — 그때 컨테이너 안에 설치했던 것은 사라집니다.',
   'html.search_placeholder': '검색',
   'html.slot_add_title': 'Add a window slot ({key})',
+  'html.slot_ctl_name': '칸',
   'html.slot_dir': '슬롯 방향',
   'html.slot_dir_hint': '두 창을 나란히 볼 때(⧉ 칸 · Ctrl+Shift+S) 칸을 어느 축으로 나눌지 정합니다.',
   'html.slot_remove_title': 'Remove a window slot ({key})',

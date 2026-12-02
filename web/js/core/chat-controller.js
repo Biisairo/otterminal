@@ -26,9 +26,6 @@ const CHAT_DOWN_KEYS=Object.freeze({
 const CHAT_NOTIFY_ALL='all';
 const CHAT_NOTIFY_CALLED='called';
 
-/** 노드 지문은 화면에 앞 16자리를 보인다 (`edges-controller.js` 의 EDGE_FP_SHOWN 과 같다). */
-const CHAT_FP_SHOWN=16;
-
 class ChatController extends Controller {
   constructor(app){
     super(app);
@@ -197,8 +194,7 @@ class ChatController extends Controller {
   _chatNodeEl(n){
     const d=domEl('div','chat-node'+(n.online?'':' off'));
     d.appendChild(domEl('span','chat-node-name',n.name||'?'));
-    d.appendChild(domEl('span','chat-node-fp',String(n.fp||'').slice(0,CHAT_FP_SHOWN)));
-    d.title=n.online?'Online':'Disconnected';
+    d.title=(n.online?'Online':'Disconnected')+' · '+String(n.fp||'');
     return d;
   }
 

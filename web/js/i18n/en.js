@@ -527,6 +527,7 @@ I18N.register('en', {
   'html.sbx_save_hint': 'Saving takes effect right away, but <b>sandbox windows that are already open stay as they are</b>. To open with the new settings, close that window and open it again — whatever was installed inside the container is gone then.',
   'html.search_placeholder': 'Search',
   'html.slot_add_title': 'Add a window slot ({key})',
+  'html.slot_ctl_name': 'Slots',
   'html.slot_dir': 'Slot direction',
   'html.slot_dir_hint': 'Which axis splits the slots when two windows are shown side by side (⧉ Slot · Ctrl+Shift+S).',
   'html.slot_remove_title': 'Remove a window slot ({key})',
