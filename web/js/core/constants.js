@@ -406,6 +406,7 @@ const RUN_LIST_COALESCE_MS=250;
 const RUN_RECENT_SEC=30;
 // 강조가 꺼질 시각 뒤에 다시 그리는 여유. 경계가 닫힌 구간이라 딱 그 시각에 그리면 아직 강조 중이다.
 const RUN_DECAY_SLACK_MS=50;
+const RUN_ISSUE_TREE_CMD='/otterminal:issue-tree';
 
 // ── 한 화면이 쓰는 주기 (REFACTOR3_FE_REST2_SRS FR-FR2-14) ──
 

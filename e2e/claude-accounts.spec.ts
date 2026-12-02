@@ -114,7 +114,7 @@ test.describe('Claude 계정 (TC-CAC-27)', () => {
     await foot.locator('.cacct[data-id="a"] .cacct-head').click();
     await expect(foot.locator('.cacct[data-id="a"] .cacct-pop')).toBeVisible();
     await expect(boxB.locator('.cacct-pop')).toHaveCount(0);
-    await page.locator('#agents-body').click({ position: { x: 5, y: 5 } });
+    await page.locator('#agents-body').click({ position: { x: 20, y: 5 } });
     await expect(foot.locator('.cacct-pop')).toHaveCount(0);
 
     // 전환 → 활성 표식이 옮겨 간다 (FR-CAC-30·91)

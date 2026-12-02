@@ -84,12 +84,13 @@ test.describe('묶음 A — 한국어 글자', () => {
     expect(r).toBe(true);
   });
 
-  test('V-UXS-2 (FR-UXS-2): 안내문에 ** 가 보이지 않고 강조는 굵은 글씨다', async ({ page }) => {
+  test('V-UXS-2 (FR-UXS-2, FR-UN2-P6-1): 안내문에 ** 가 보이지 않고 강조는 따로 된 줄이다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
     await openSettings(page, 'terminal');
     const txt = await page.locator('#panel-terminal').innerText();
     expect(txt).not.toContain('**');
-    await expect(page.locator('#panel-terminal .ds-hint b').first()).toBeVisible();
+    await expect(page.locator('#panel-terminal .ds-hint b')).toHaveCount(0);
+    await expect(page.locator('#panel-terminal .ds-hint .ds-hint-note').first()).toBeVisible();
   });
 });
 

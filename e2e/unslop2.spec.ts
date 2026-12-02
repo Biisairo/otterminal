@@ -163,3 +163,50 @@ test.describe('UNSLOP2 — 레일 배지 (FR-UN2-P7-1)', () => {
     for (const g of got) expect(g, g.tab).toEqual({ tab: g.tab, overlap: false, inside: true });
   });
 });
+
+test.describe('UNSLOP2 — Run 빈 상태 (FR-UN2-P2-1)', () => {
+  test('명령은 따로 된 코드 조각이고 꺾이지 않으며 문장은 본문 글꼴이다', async ({ page }) => {
+    await page.route('**/api/runs', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ runs: [] }) }));
+    await waitForInit(page, { mode: 'desktop' });
+    if (!(await page.locator('#agents-panel.open').count())) await page.keyboard.press('Control+Shift+KeyO');
+    await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
+    const h = page.locator('#agents-panel .ag-sec-empty-h');
+    await expect(h).toBeVisible();
+    const got = await h.evaluate((el) => {
+      const c = el.querySelector('code');
+      const r = document.createRange();
+      if (c) r.selectNodeContents(c);
+      return {
+        cmd: c ? c.textContent : null,
+        cmdWrap: c ? getComputedStyle(c).whiteSpace : null,
+        cmdLines: c ? new Set(Array.from(r.getClientRects()).map((q) => Math.round(q.top))).size : 0,
+        mono: getComputedStyle(el).fontFamily === getComputedStyle(c || el).fontFamily,
+      };
+    });
+    expect(got).toEqual({ cmd: '/otterminal:issue-tree', cmdWrap: 'nowrap', cmdLines: 1, mono: false });
+  });
+});
+
+test.describe('UNSLOP2 — Claude 자동 전환 폼 (FR-UN2-C2-1)', () => {
+  test('라벨·입력 2열이고 켜고 끄는 상태는 스위치 하나로만 말한다', async ({ page }) => {
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
+    await page.click('#settings-btn');
+    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await page.click('.mtab[data-tab="claude"]');
+    const box = page.locator('#panel-claude .cacct-set-auto');
+    await expect(box).toBeVisible({ timeout: 15000 });
+    const got = await box.evaluate((el) => {
+      const cols = getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length;
+      const ins = Array.from(el.querySelectorAll('.cacct-set-field :is(input,select)')).map((i) => Math.round(i.getBoundingClientRect().left));
+      const labs = Array.from(el.querySelectorAll('.cacct-set-field')).map((l) => {
+        const n = Array.from(l.childNodes).find((c) => c.nodeType === 3)!;
+        const r = document.createRange(); r.selectNodeContents(n);
+        return Math.round(r.getBoundingClientRect().left);
+      });
+      const prev = el.previousElementSibling as HTMLElement | null;
+      const dup = !!prev && prev.classList.contains('ds-hint') && /자동 전환 (꺼짐|켜짐)/.test(prev.textContent || '');
+      return { cols, inputCols: new Set(ins).size, labelCols: new Set(labs).size, dup };
+    });
+    expect(got).toEqual({ cols: 2, inputCols: 1, labelCols: 1, dup: false });
+  });
+});

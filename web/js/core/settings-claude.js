@@ -164,7 +164,9 @@ class ClaudeSection extends SettingsSection {
     root.appendChild(domEl('div','ds-sec',t('cacct.set.sec_auto')));
     if(!a) return;
     const form=cacctAutoForm(a.settings);
-    root.appendChild(domEl('div','ds-hint',claudeAcctAutoView({enabled:a.settings&&a.settings.enabled,status:a.state&&a.state.status}).text));
+    const status=a.state&&a.state.status;
+    const view=claudeAcctAutoView({enabled:a.settings&&a.settings.enabled,status});
+    if(view.on&&status!=='on'&&CLAUDE_ACCT_AUTO_STATES.includes(status)) root.appendChild(domEl('div','ds-hint',view.text));
     const box=root.appendChild(domEl('div','cacct-set-auto'));
     const en=box.appendChild(domEl('label','sbx-flag')).appendChild(domEl('input','ui-switch'));
     en.type='checkbox'; en.checked=form.enabled;

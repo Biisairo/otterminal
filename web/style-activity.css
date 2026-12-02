@@ -129,7 +129,8 @@ body:not(.mobile) #agents-handle{display:block}
   content:'';display:block;margin:0 auto var(--sp-4);width:var(--art-panel-w);aspect-ratio:196.75/150.75;
   background:center/contain no-repeat url(assets/brand/otter-face.svg);
 }
-.ag-sec-empty-h{margin-top:var(--sp-2);color:var(--text-hint);font-family:var(--mono);font-size:var(--fs-sm)}
+.ag-sec-empty-h{margin-top:var(--sp-2);color:var(--text-hint);font-size:var(--fs-sm);word-break:keep-all;overflow-wrap:normal}
+.ag-sec-empty-h code{font-family:var(--mono);white-space:nowrap}
 /* PEER_CHAT_SRS FR-PCH-83: Chats 탭 — 방 목록과 온라인 목록. 망에서 온 문자열은 글자로만 들어온다. */
 .chat-act{display:flex;padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--border-weak)}
 .chat-sub-h{padding:var(--sp-3) var(--sp-5) var(--sp-2);font-size:var(--fs-sm);font-weight:600;color:var(--text-muted)}
@@ -308,9 +309,9 @@ body.mobile .ag-group{height:var(--touch-min);padding:0 var(--sp-4) 0 var(--sp-2
 .cacct-set-login.warn,.cacct-set-warn{color:var(--attn-text)}
 .cacct-set-fields,.cacct-set-auto{display:flex;align-items:center;gap:var(--sp-4);flex-wrap:wrap;margin-top:var(--sp-3)}
 /* UIUX_SWEEP_SRS FR-UXS-16: 자동 전환의 라벨·입력 쌍은 칸에 맞춰 줄 단위로 정렬된다 — 종전에는 한 줄로 흘러 들쭉날쭉했다. */
-.cacct-set-auto{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));column-gap:var(--sp-6);row-gap:var(--sp-3)}
-.cacct-set-auto .cacct-set-field{justify-content:space-between;white-space:nowrap}
-.cacct-set-auto .cacct-set-auto-save{justify-self:start}
+.cacct-set-auto{display:grid;grid-template-columns:max-content minmax(0,16em);justify-content:start;column-gap:var(--sp-6);row-gap:var(--sp-3)}
+.cacct-set-auto .cacct-set-field{display:contents;white-space:nowrap}
+.cacct-set-auto .sbx-flag,.cacct-set-auto .cacct-set-auto-save{grid-column:1/-1;justify-self:start}
 .cacct-swatches{display:inline-flex;align-items:center;gap:var(--sp-3)}
 .cacct-swatch{width:16px;height:16px;padding:0;border:0;border-radius:50%;cursor:pointer;box-shadow:0 0 0 1px var(--border)}
 .cacct-swatch:hover{box-shadow:0 0 0 2px var(--border-strong)}
