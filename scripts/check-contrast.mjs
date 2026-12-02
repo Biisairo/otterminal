@@ -32,10 +32,10 @@ import { load } from '../web/js/test/harness.mjs';
 const ctx = load(['core/contrast.js', 'ui/themes.js', 'ui/themes-catalog.js', 'core/theme-vars.js'], {
   // `themes.js` 끝줄이 `TOPTS.theme` 에 대입한다. `theme-vars.js` 는 라벨에 `t` 를 부른다.
   globals: { TOPTS: {}, t: (k) => k },
-  expose: ['CONTRAST_FLOORS', 'THEMES', 'ACCENT2_MIN_DISTANCE', 'pickAttnColor', 'SEED_HARMONY_MAX'],
+  expose: ['CONTRAST_FLOORS', 'THEMES', 'ACCENT2_MIN_DISTANCE', 'pickAttnColor', 'TC_HARMONY_MAX'],
 });
 const { CONTRAST_FLOORS, THEMES, ACCENT2_MIN_DISTANCE, contrastRatio, colorDistance, deriveContrastTokens, deriveAccountColors,
-  pickAttnColor, pickAccent2, seedTheme, oklchOf, hexOfOklch, SEED_HARMONY_MAX } = ctx;
+  pickAttnColor, pickAccent2, themeColorTheme, oklchOf, hexOfOklch, TC_HARMONY_MAX } = ctx;
 
 /** 토큰 → 바닥. `ACCESSIBILITY_BASELINE_SRS` FR-A11Y-6·7 이 근거다. */
 const CHECK = [
@@ -220,19 +220,23 @@ for (const r of rows) {
 }
 
 /**
- * THEME_SEED_COLOR_SRS FR-SEED-14 (TC-SEED-7): 메인색 변환 결과도 같은 바닥을 넘는다.
- * 견본 8 색상(0°·45°·…)을 각 테마에 맞춘 색으로 변환하고, 글자 토큰·구문 6색·`--accent2`(3:1)를
- * 재고, ANSI 6색이 원래 색상에서 조화 한도(15°)보다 멀리 가지 않았는지 본다.
+ * THEME_COLOR_HSV_SRS FR-TCH-13 (TC-TCH-6): 테마색 변환 결과도 같은 바닥을 넘는다. 표본은 색상 8 × 밝기 양 끝 2 × 채도 2 다.
+ * 중간 밝기 배경은 바닥을 맞출 수 없어 재지 않는다 — 사용자가 감수한다(D-TCH-10).
+ * 글자 토큰·구문 6색·`--accent2`(3:1)를 재고, ANSI 6색이 조화 한도(15°)보다 멀리 가지 않았는지,
+ * 강조색과 배경의 대비가 3:1 이상이거나 원래의 80% 이상인지 본다.
  */
-const SEED_HUES = [0, 45, 90, 135, 180, 225, 270, 315];
+const TC_HUES = [0, 45, 90, 135, 180, 225, 270, 315];
+const TC_LS = [0.15, 0.95];
+const TC_CS = [0, 0.04];
+const TC_ACCENT_KEEP = 0.8;
 const hueGap = (a, b) => Math.abs(((b - a + 540) % 360) - 180);
 let seedCombos = 0;
 for (const name of names) {
   const t = THEMES[name];
-  const a0 = oklchOf(t.ui.accent);
-  for (const h of SEED_HUES) {
-    const st = seedTheme(t, hexOfOklch(a0.L, Math.max(a0.C, 0.1), h));
-    const tag = `${name} @${h}°`;
+  const acc0 = contrastRatio(t.ui.accent, t.ui.bg);
+  for (const h of TC_HUES) for (const L of TC_LS) for (const C of TC_CS) {
+    const st = themeColorTheme(t, hexOfOklch(L, C, h));
+    const tag = `${name} @oklch(${L},${C},${h})`;
     const d = deriveContrastTokens(st.ui, st.mode, null, st.terminal);
     const bgs = [['bg', st.ui.bg], ['sidebarBg', st.ui.sidebarBg], ['bg-alt', d.bgAlt]];
     for (const [tok, floor] of CHECK) {
@@ -249,9 +253,9 @@ for (const name of names) {
       }
       for (const key of [k, 'bright' + k[0].toUpperCase() + k.slice(1)]) {
         const o0 = t.terminal[key] && oklchOf(t.terminal[key]), o = st.terminal[key] && oklchOf(st.terminal[key]);
-        if (!o0 || !o || o0.C < 0.02) continue;
-        const g = hueGap(o0.h, o.h);
-        if (g > SEED_HARMONY_MAX + 2) bad.push(`  ${tag} / terminal.${key}: 색상이 ${g.toFixed(0)}° 벗어났다 > ${SEED_HARMONY_MAX}`);
+        if (!o0 || !o || o0.C < 0.03 || o.C < 0.03) continue;
+        const gap = hueGap(o0.h, o.h);
+        if (gap > TC_HARMONY_MAX + 2) bad.push(`  ${tag} / terminal.${key}: 색상이 ${gap.toFixed(0)}° 벗어났다 > ${TC_HARMONY_MAX}`);
       }
     }
     const a2 = pickAccent2(st);
@@ -259,6 +263,8 @@ for (const name of names) {
       const got = contrastRatio(a2, bg);
       if (got < CONTRAST_FLOORS.ui - 1e-9) bad.push(`  ${tag} / accent2(${a2}) on --${bgName}: ${got.toFixed(2)} < ${CONTRAST_FLOORS.ui}`);
     }
+    const acc = contrastRatio(st.ui.accent, st.ui.bg);
+    if (acc < CONTRAST_FLOORS.ui - 1e-9 && acc < acc0 * TC_ACCENT_KEEP - 1e-9) bad.push(`  ${tag} / accent on bg: ${acc.toFixed(2)} < ${CONTRAST_FLOORS.ui} (원래 ${acc0.toFixed(2)})`);
     seedCombos++;
   }
 }
@@ -272,4 +278,4 @@ if (bad.length) {
   process.exit(1);
 }
 
-console.log(`contrast ok (테마 ${names.length}종 × 토큰 ${CHECK.length + CSS_TOKENS.length + SYNTAX_TOKENS.length}개 × 배경 3, 메인색 조합 ${seedCombos}개, 바닥 미달 0)`);
+console.log(`contrast ok (테마 ${names.length}종 × 토큰 ${CHECK.length + CSS_TOKENS.length + SYNTAX_TOKENS.length}개 × 배경 3, 테마색 조합 ${seedCombos}개, 바닥 미달 0)`);

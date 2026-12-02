@@ -48,8 +48,7 @@ const DROP_FILES_HINT=t('core.drop_files_hint');
 const OWNED_ELSEWHERE_HINT=t('core.owned_elsewhere_hint');
 // SYSTEM_THEME_FOLLOW_SRS FR-STF-5: 선주입이 두 맵 중 하나를 고를지의 스위치.
 const THEME_FOLLOW_KEY='otter.themeFollow';
-// THEME_SEED_COLOR_SRS FR-SEED-12: 메인색을 껐다 다시 켤 때 돌아올 색 (이 브라우저에서만).
-const SEED_LAST_KEY='otter.seedLast';
+const THEME_COLOR_LAST_KEY='otter.themeColorLast';
 // REFACTOR3_FE_REST2_SRS FR-FR2-13 (FC-19): 초 ↔ 밀리초. 서버 시각(Unix 초)과 `Date.now()` 를 잇는 자리가 쓴다.
 const MS_PER_SEC=1000;
 const CHAT_LOCAL_SKEW_MS=60*MS_PER_SEC;

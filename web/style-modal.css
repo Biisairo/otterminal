@@ -243,33 +243,31 @@
 
 /* ── Custom editor ── */
 #custom-editor{margin-top:var(--sp-6);border-top:1px solid var(--border);padding-top:var(--sp-6)}
-/* THEME_SEED_COLOR_SRS FR-SEED-12: 메인색 행 — 견본 8개·색 입력·스위치. 꺼져 있으면 견본과 입력이 흐리다. */
-#theme-seed-row .seed-ctl{display:flex;align-items:center;gap:var(--sp-4);flex-wrap:wrap;justify-content:flex-end}
-.seed-swatches{display:flex;gap:var(--sp-2)}
-.ui-btn.seed-swatch{width:16px;min-width:16px;height:16px;padding:0;border:1px solid var(--border-strong);border-radius:var(--radius-pill);cursor:pointer}
-.ui-btn.seed-swatch:disabled,#theme-seed-row .seed-color:disabled{opacity:.4;cursor:default}
-.seed-swatch:focus-visible{outline:2px solid var(--focus-ring);outline-offset:1px}
-#theme-seed-row .seed-color{width:var(--ui-btn-h-sm);height:var(--ui-btn-h-sm);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1px;cursor:pointer;background:transparent}
-#custom-editor .seed-hint{margin-bottom:var(--sp-4)}
-/* FR-SEED-15: 손잡이 묶음은 줄 수 있고 견본은 줄을 바꾼다 — 모바일 견본은 터치 하한(44)이라 여덟 개가
-   한 줄에 들지 않는다. 좁은 폭(행 문법 기준 440px, FR-UXF-50)에서는 묶음이 라벨 아래 줄로 내려가고
-   견본은 넷씩 두 줄이다. 넓은 폭에서는 한 줄에 들어 모양이 그대로다.
-     이전 동작: 손잡이 묶음이 줄지 않아 견본이 카드 오른쪽 밖으로 넘쳐 잘렸다
-     새  동작: 견본·색 입력·스위치가 카드 폭 안에 든다
-     이유:     390px 모바일에서 견본 일부와 색 입력·스위치가 보이지 않았다 */
-#theme-seed-row .seed-ctl{flex:0 1 auto;min-width:0}
-#theme-seed-row .seed-swatches{flex-wrap:wrap;min-width:0}
+#theme-color-row .tc-ctl{display:flex;align-items:center;gap:var(--sp-4);flex-wrap:wrap;justify-content:flex-end;flex:0 1 auto;min-width:0}
+.tc-swatches{display:flex;gap:var(--sp-2);flex-wrap:wrap;min-width:0}
+.ui-btn.tc-swatch{width:16px;min-width:16px;height:16px;padding:0;border:1px solid var(--border-strong);border-radius:var(--radius-pill);cursor:pointer}
+.ui-btn.tc-swatch:disabled,.tc-range:disabled{opacity:.4;cursor:default}
+.tc-swatch:focus-visible{outline:2px solid var(--focus-ring);outline-offset:1px}
+.tc-now{flex:0 0 auto;width:var(--ui-btn-h-sm);height:var(--ui-btn-h-sm);border:1px solid var(--border-strong);border-radius:var(--radius-sm)}
+.tc-hex{font-family:var(--mono);font-size:var(--fs-sm);color:var(--text-muted)}
+.tc-sliders{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;align-items:center;gap:var(--sp-3) var(--sp-5);margin-top:var(--sp-4)}
+.tc-axis{display:contents;font-size:var(--fs-md);color:var(--text)}
+.tc-range{width:100%;height:12px;margin:0;-webkit-appearance:none;appearance:none;border:1px solid var(--border);border-radius:var(--radius-pill);cursor:pointer}
+.tc-range:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.tc-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:var(--radius-pill);background:var(--text-bright);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--border-strong)}
+.tc-range::-moz-range-thumb{width:16px;height:16px;border-radius:var(--radius-pill);background:var(--text-bright);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--border-strong)}
+.tc-val{min-width:3em;text-align:right;font-variant-numeric:tabular-nums;font-size:var(--fs-sm);color:var(--text-muted)}
+#custom-editor .tc-hint{margin-bottom:var(--sp-4)}
 @container (max-width:439.98px){
-  #theme-seed-row{flex-wrap:wrap;row-gap:var(--sp-4)}
-  #theme-seed-row>span:first-child{flex:1 0 100%}
-  #theme-seed-row .seed-ctl{flex:1 1 0;justify-content:flex-start}
-  #theme-seed-row .seed-swatches{display:grid;grid-template-columns:repeat(4,max-content)}
+  #theme-color-row{flex-wrap:wrap;row-gap:var(--sp-4)}
+  #theme-color-row>span:first-child{flex:1 0 100%}
+  #theme-color-row .tc-ctl{flex:1 1 0;justify-content:flex-start}
+  #theme-color-row .tc-swatches{display:grid;grid-template-columns:repeat(4,max-content)}
 }
-/* 색 입력도 견본과 같은 터치 하한을 받는다 — 데스크톱 크기(--ui-btn-h-sm, 22)가 모바일에 그대로 남아 있었다.
-     이전 동작: 모바일 색 입력이 22×22 였다
-     새  동작: 모바일 색 입력이 --touch-min(44) 정사각이다. 데스크톱은 그대로다
-     이유:     손가락으로 누르기 어려웠다 */
-body.mobile #theme-seed-row .seed-color{width:var(--touch-min);height:var(--touch-min);flex:0 0 auto}
+body.mobile .ui-btn.tc-swatch{width:var(--touch-min);min-width:var(--touch-min);height:var(--touch-min)}
+body.mobile .tc-range{height:var(--touch-min)}
+body.mobile .tc-range::-webkit-slider-thumb{width:28px;height:28px}
+body.mobile .tc-now{width:var(--touch-min);height:var(--touch-min)}
 /* UI_POLISH_SRS FR-UIP-16: 키트의 기본 버튼이다 — 점선 상자는 "여기에 놓으세요" 의
    모양이라 누르는 버튼으로 읽히지 않았다. 켜진 상태는 세그먼트의 선택과 같은 말이다. */
 #custom-toggle.active{background:var(--accent-subtle);color:var(--text-bright);border-color:var(--border-strong)}

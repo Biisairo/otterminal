@@ -382,15 +382,21 @@
     </div>
     <div class="modal-body ui-scroll">
       <div class="mpanel" id="panel-theme" hidden>
-        <!-- THEME_SEED_COLOR_SRS FR-SEED-12: 메인색. 견본은 settings-theme.js 가 그린다. -->
         <div class="display-settings">
-          <div class="ds-row" id="theme-seed-row">
-            <span data-i18n="html.theme_seed"></span>
-            <span class="seed-ctl">
-              <span class="seed-swatches"></span>
-              <input type="color" class="seed-color" title="Pick the main color" aria-label="Main color">
-              <input type="checkbox" class="ui-switch" id="ds-theme-seed" aria-label="Use a main color">
+          <div class="ds-row" id="theme-color-row">
+            <span data-i18n="html.theme_color"></span>
+            <span class="tc-ctl">
+              <span class="tc-swatches"></span>
+              <span class="tc-now" role="img" aria-label="Theme color"></span>
+              <code class="tc-hex"></code>
+              <button type="button" class="ui-btn ui-btn-sm tc-reset" title="Reset to the theme's background" data-i18n="html.theme_color_reset"></button>
+              <input type="checkbox" class="ui-switch" id="ds-theme-color" aria-label="Use a theme color">
             </span>
+          </div>
+          <div class="tc-sliders" id="theme-color-sliders">
+            <label class="tc-axis"><span data-i18n="html.theme_color_h"></span><input type="range" class="tc-range" data-axis="h" min="0" max="360" step="1" aria-label="Hue"><output class="tc-val"></output></label>
+            <label class="tc-axis"><span data-i18n="html.theme_color_s"></span><input type="range" class="tc-range" data-axis="s" min="0" max="1" step="0.01" aria-label="Saturation"><output class="tc-val"></output></label>
+            <label class="tc-axis"><span data-i18n="html.theme_color_v"></span><input type="range" class="tc-range" data-axis="v" min="0" max="1" step="0.01" aria-label="Value"><output class="tc-val"></output></label>
           </div>
         </div>
         <!-- SYSTEM_THEME_FOLLOW_SRS FR-STF-8: 추종 스위치. 이름은 `.ds-row` 구조에서 파생한다. -->
@@ -407,7 +413,7 @@
         </div>
         <button id="custom-toggle" class="ui-btn" title="Toggle the custom theme editor"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-palette"/></svg><span class="ui-btn-label" data-i18n="html.custom_toggle">Customize Current Theme</span></button>
         <div id="custom-editor" hidden>
-          <div class="ds-hint seed-hint" hidden data-i18n="html.theme_seed_hint"></div>
+          <div class="ds-hint tc-hint" hidden data-i18n="html.theme_color_hint"></div>
           <div class="ce-section"><div class="ce-title" data-i18n="html.ce_ui">UI Colors</div><div class="ce-colors" id="ce-ui"></div></div>
           <div class="ce-section"><div class="ce-title" data-i18n="html.ce_terminal">Terminal Colors</div><div class="ce-colors" id="ce-terminal"></div></div>
         </div>

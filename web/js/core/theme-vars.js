@@ -66,16 +66,16 @@ function pickAccent2(theme){
   return liftContrast(best,pickContrastAnchor(ui,theme.mode),[ui.bg,ui.sidebarBg].filter(Boolean),CONTRAST_FLOORS.ui).color;
 }
 
-// THEME_SEED_COLOR_SRS §1.3: 테마색은 메인색 방향으로 돌고, 의미색은 그쪽으로 조금만 당긴다.
-// 이 아래 채도는 색상이 정해지지 않는다 — 메인색이면 끔, 테마의 색이면 그대로 둔다 (A-1).
-const SEED_MIN_CHROMA=.02;
-// FR-SEED-6 / D-SEED-6: 의미색 조화 한도. Material Color Utilities `Blend.harmonize` 와 같은 값.
-const SEED_HARMONY_MAX=15;
-const SEED_THEME_UI_KEYS=['bg','sidebarBg','border','accent','text','textMuted','textBright','textDim','accentBorder'];
-const SEED_THEME_TERM_KEYS=['background','foreground','cursor','cursorAccent','selectionBackground','selectionForeground'];
-const SEED_MEANING_TERM_KEYS=['black','red','green','yellow','blue','magenta','cyan','white',
+const TC_MIN_CHROMA=.005;
+const TC_HARMONY_MAX=15;
+const TC_THEME_UI_KEYS=['bg','sidebarBg','border','accent','text','textMuted','textBright','textDim','accentBorder'];
+const TC_THEME_TERM_KEYS=['background','foreground','cursor','cursorAccent','selectionBackground','selectionForeground'];
+const TC_MEANING_TERM_KEYS=['black','red','green','yellow','blue','magenta','cyan','white',
   'brightBlack','brightRed','brightGreen','brightYellow','brightBlue','brightMagenta','brightCyan','brightWhite'];
-const SEED_HEX_RE=/^#[0-9a-fA-F]{6}$/;
+const TC_HEX_RE=/^#[0-9a-fA-F]{6}$/;
+const THEME_BG_HUE={'GitHub Light':250,'Ayu Light':250,'One Light':277,'Tomorrow Night':258,'Gruvbox Dark':70,
+  'Gruvbox Material':67,'Vitesse Light':115,'Vitesse Dark':93,'Zenburn':107,'Panda Syntax':273,'VSCode Dark+':66,
+  'VSCode Dark Modern':71,'Vesper':241,'Apprentice':16,'Tomorrow Night Eighties':69,'Quiet Light':88};
 const THEME_COLOR_RE=/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 const THEME_BASE_NAME='Tokyo Night';
 
@@ -93,47 +93,62 @@ function sanitizeCustomTheme(theme){
   };
   return {mode:theme.mode==='light'?'light':'dark',ui:pick(theme.ui,base.ui),terminal:pick(theme.terminal,base.terminal)};
 }
-// FR-SEED-12: 견본의 색상 간격 — 0°·45°·…·315° 의 8개.
-const SEED_SWATCH_STEP=45;
+const TC_SWATCH_STEP=45;
 
-/** -180~180 으로 정규화한 `b-a`. */
 function hueDelta(a,b){return ((b-a+540)%360)-180}
 
-/** 색 하나의 색상을 `move(h)` 로 옮긴다. 밝기·채도는 두고 색역을 맞춘다. 알파는 보존한다 (FR-SEED-8). */
-function seedShift(val,move){
-  if(typeof val!=='string'||!/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(val)) return val;
-  const o=oklchOf(val.slice(0,7));
-  if(o.C<SEED_MIN_CHROMA) return val;
-  return hexOfOklch(o.L,o.C,(move(o.h)+360)%360)+val.slice(7);
+function themeBgHue(theme){
+  const b=oklchOf(theme.ui.bg.slice(0,7));
+  if(b.C>=TC_MIN_CHROMA) return b.h;
+  for(const n in THEME_BG_HUE){
+    const c=THEMES[n];
+    if(c&&c.ui.bg===theme.ui.bg&&c.ui.accent===theme.ui.accent) return THEME_BG_HUE[n];
+  }
+  return (oklchOf(theme.ui.accent.slice(0,7)).h+180)%360;
 }
 
-/**
- * FR-SEED-3~8: 메인색 변환. 원본을 바꾸지 않고 사본을 돌려준다. 끔·형식 밖·회색이면 같은 값의 사본이다.
- * 새 accent 는 메인색의 색상에 원래 accent 의 밝기·채도(D-SEED-2). `accent2` 명시값은 버린다 —
- * 원래 accent 에 맞춰 고른 값이라 새 accent 와 겹칠 수 있다 (A-2). `themeVarsOf` 가 다시 고른다.
- */
-function seedTheme(theme,seed){
+function tcFlipL(base,d){
+  const up=base+d;
+  if(up>=0&&up<=1) return up;
+  const dn=base-d;
+  if(dn>=0&&dn<=1) return dn;
+  return base<.5?1:0;
+}
+
+function tcMove(val,ref0,ref1,hue,dC,hB){
+  if(typeof val!=='string'||!THEME_COLOR_RE.test(val)) return val;
+  const o=oklchOf(val.slice(0,7));
+  const h=hue(o.C<TC_MIN_CHROMA?hB:o.h);
+  return hexOfOklch(tcFlipL(ref1,o.L-ref0),Math.max(0,o.C+dC),((h%360)+360)%360)+val.slice(7);
+}
+
+function themeColorTheme(theme,color){
   const out=JSON.parse(JSON.stringify(theme));
-  const s=SEED_HEX_RE.test(seed||'')&&oklchOf(seed);
-  const a0=s&&s.C>=SEED_MIN_CHROMA&&oklchOf(theme.ui.accent);
-  if(!a0) return out;
-  const D=hueDelta(a0.h,s.h);
-  for(const k of SEED_THEME_UI_KEYS) if(k in out.ui) out.ui[k]=seedShift(out.ui[k],h=>h+D);
-  out.ui.accent=hexOfOklch(a0.L,a0.C,s.h);
+  if(typeof color!=='string'||!TC_HEX_RE.test(color)) return out;
+  const T=color.toLowerCase();
+  if(T===String(theme.ui.bg).slice(0,7).toLowerCase()) return out;
+  const B=oklchOf(theme.ui.bg.slice(0,7)), t=oklchOf(T), hB=themeBgHue(theme);
+  const D=t.C<TC_MIN_CHROMA?0:hueDelta(hB,t.h), dC=t.C-B.C;
+  const rot=h=>h+D;
+  for(const k of TC_THEME_UI_KEYS) if(k in out.ui) out.ui[k]=tcMove(out.ui[k],B.L,t.L,rot,dC,hB);
+  out.ui.bg=T+String(theme.ui.bg).slice(7);
   delete out.ui.accent2;
-  const ah=s.h;
-  const harmonize=h=>{const d=hueDelta(h,ah);return h+Math.sign(d)*Math.min(Math.abs(d)/2,SEED_HARMONY_MAX)};
-  out.ui.danger=seedShift(out.ui.danger,harmonize);
-  const T=out.terminal;
-  if(T){
-    for(const k of SEED_THEME_TERM_KEYS) if(k in T) T[k]=seedShift(T[k],h=>h+D);
-    for(const k of SEED_MEANING_TERM_KEYS) if(k in T) T[k]=seedShift(T[k],harmonize);
+  const ah=oklchOf(out.ui.accent.slice(0,7)).h;
+  const harm=h=>{const d=hueDelta(h,ah);return h+Math.sign(d)*Math.min(Math.abs(d)/2,TC_HARMONY_MAX)};
+  out.ui.danger=tcMove(out.ui.danger,B.L,t.L,harm,dC,hB);
+  const M=out.terminal;
+  if(M){
+    const bg0=theme.terminal.background;
+    const ok=typeof bg0==='string'&&THEME_COLOR_RE.test(bg0);
+    if('background' in M) M.background=tcMove(M.background,B.L,t.L,rot,dC,hB);
+    const r0=ok?oklchOf(bg0.slice(0,7)).L:B.L, r1=ok?oklchOf(M.background.slice(0,7)).L:t.L;
+    for(const k of TC_THEME_TERM_KEYS) if(k!=='background'&&k in M) M[k]=tcMove(M[k],r0,r1,rot,dC,hB);
+    for(const k of TC_MEANING_TERM_KEYS) if(k in M) M[k]=tcMove(M[k],r0,r1,harm,dC,hB);
   }
   return out;
 }
 
-/** FR-SEED-9a: 지금 화면에 칠해진 테마 — 메인색 변환을 거친 결과다. */
-function getAppliedTheme(){return seedTheme(getCurrentTheme(),seedColor)}
+function getAppliedTheme(){return themeColorTheme(getCurrentTheme(),themeColor)}
 
 // `hexRgb`·`mixHex` 는 **`core/contrast.js` 로 옮겼다** (DESIGN_TOKENS_SRS
 // FR-TOK-14 / D-TOK-5). 게이트와 런타임이 같은 파생을 부르려면 그 계산이 의존 0
@@ -271,8 +286,7 @@ function searchDecorOf(vars){
 }
 
 function applyThemeObj(raw){
-  // THEME_SEED_COLOR_SRS FR-SEED-9: 화면·터미널·편집기·git 그래프가 모두 같은 변환 결과를 쓴다.
-  const theme=seedTheme(raw,seedColor);
+  const theme=themeColorTheme(raw,themeColor);
   const ui=theme.ui;
   const vars=themeVarsOf(theme);
   searchDecor=searchDecorOf(vars);
@@ -284,8 +298,8 @@ function applyThemeObj(raw){
   PrefStore.local.setJson(THEME_VARS_KEY,vars);
   if(typeof themeFollowSystem!=='undefined'&&themeFollowSystem&&THEMES[themeNameDark]&&THEMES[themeNameLight]){
     PrefStore.local.set(THEME_FOLLOW_KEY,'1');
-    PrefStore.local.setJson(THEME_VARS_KEY+'.dark',themeVarsOf(seedTheme(THEMES[themeNameDark],seedColor)));
-    PrefStore.local.setJson(THEME_VARS_KEY+'.light',themeVarsOf(seedTheme(THEMES[themeNameLight],seedColor)));
+    PrefStore.local.setJson(THEME_VARS_KEY+'.dark',themeVarsOf(themeColorTheme(THEMES[themeNameDark],themeColor)));
+    PrefStore.local.setJson(THEME_VARS_KEY+'.light',themeVarsOf(themeColorTheme(THEMES[themeNameLight],themeColor)));
   }else PrefStore.local.remove(THEME_FOLLOW_KEY);
   TOPTS.theme=theme.terminal;
   document.getElementById('area').style.background=ui.bg;

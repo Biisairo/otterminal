@@ -118,54 +118,74 @@ class ThemeSection extends SettingsSection {
     this.app.settings.apply._applyThemeChoice(); this._renderThemePanel(); this.app.settings.apply.saveSettings();
   }
 
-  /**
-   * THEME_SEED_COLOR_SRS FR-SEED-12: 메인색 행 — 스위치·색 입력·견본 8개. 견본은 색상 0°·45°·…를
-   * **지금 테마에 맞춘** 색(원래 accent 의 밝기·채도, D-SEED-2)으로 칠한다. 단추는 한 번 만든다.
-   */
-  _renderSeedRow(){
-    const row=document.getElementById('theme-seed-row'); if(!row) return;
-    const sw=row.querySelector('#ds-theme-seed'), inp=row.querySelector('.seed-color'), box=row.querySelector('.seed-swatches');
-    const on=!!seedColor, a0=oklchOf(getCurrentTheme().ui.accent);
-    sw.checked=on; inp.disabled=!on;
-    inp.value=seedColor||getCurrentTheme().ui.accent;
+  _renderThemeColorRow(){
+    const row=document.getElementById('theme-color-row'), sl=document.getElementById('theme-color-sliders');
+    if(!row||!sl) return;
+    const sw=row.querySelector('#ds-theme-color'), box=row.querySelector('.tc-swatches'), reset=row.querySelector('.tc-reset');
+    const ranges=[...sl.querySelectorAll('.tc-range')];
+    const on=!!themeColor, cur=themeColor||getCurrentTheme().ui.bg.slice(0,7).toLowerCase();
+    const k=this._tcHsv;
+    const hsv=k&&hexOfHsv(k.h,k.s,k.v)===cur?k:hsvOfHex(cur);
+    this._tcHsv=hsv;
     if(!box.children.length){
-      for(let h=0;h<360;h+=SEED_SWATCH_STEP){
+      for(let h=0;h<360;h+=TC_SWATCH_STEP){
         const b=document.createElement('button');
-        b.type='button'; b.className='ui-btn ui-btn-icon seed-swatch'; b.dataset.hue=String(h);
+        b.type='button'; b.className='ui-btn ui-btn-icon tc-swatch'; b.dataset.hue=String(h);
         b.setAttribute('aria-label',TIP_THEME_HUE+h+'°'); b.title=TIP_THEME_HUE+h+'°';
-        b.addEventListener('click',()=>{const o=oklchOf(getCurrentTheme().ui.accent);seedColor=hexOfOklch(o.L,o.C,h);this._seedChanged(true)});
+        b.addEventListener('click',()=>{const c=this._tcHsv;this._tcHsv={h,s:c.s,v:c.v};themeColor=hexOfHsv(h,c.s,c.v);this._themeColorChanged(true)});
         box.appendChild(b);
       }
       this.listen(sw,'change',()=>{
-        seedColor=sw.checked?(PrefStore.local.get(SEED_LAST_KEY)||getCurrentTheme().ui.accent):'';
-        this._seedChanged(true);
+        themeColor=sw.checked?(PrefStore.local.get(THEME_COLOR_LAST_KEY)||getCurrentTheme().ui.bg.slice(0,7).toLowerCase()):'';
+        this._tcHsv=null;
+        this._themeColorChanged(true);
       });
-      // 끄는 동안은 화면만 따라가고 놓을 때 저장한다 (FR-SEED-10, 편집기 FEC-5 와 같다).
-      this.listen(inp,'input',()=>{seedColor=inp.value.toLowerCase();this._seedChanged(false)});
-      this.listen(inp,'change',()=>this.app.settings.apply._saveSettingsNow('seed-color'));
+      this.listen(reset,'click',()=>{
+        themeColor=getCurrentTheme().ui.bg.slice(0,7).toLowerCase();
+        this._tcHsv=null;
+        this._themeColorChanged(true);
+      });
+      for(const r of ranges){
+        this.listen(r,'input',()=>{
+          const c=Object.assign({},this._tcHsv,{[r.dataset.axis]:Number(r.value)});
+          this._tcHsv=c; themeColor=hexOfHsv(c.h,c.s,c.v);
+          this._themeColorChanged(false);
+        });
+        this.listen(r,'change',()=>this.app.settings.apply._saveSettingsNow('theme-color'));
+      }
     }
+    sw.checked=on; reset.disabled=!on;
+    row.querySelector('.tc-now').style.background=cur;
+    row.querySelector('.tc-hex').textContent=cur;
     for(const b of box.children){
       b.disabled=!on;
-      b.style.background=hexOfOklch(a0.L,a0.C,Number(b.dataset.hue));
+      b.style.background=hexOfHsv(Number(b.dataset.hue),hsv.s,hsv.v);
+    }
+    const stops=[0,60,120,180,240,300,360].map(h=>hexOfHsv(h%360,hsv.s,hsv.v)).join(',');
+    const track={h:stops,s:hexOfHsv(hsv.h,0,hsv.v)+','+hexOfHsv(hsv.h,1,hsv.v),v:hexOfHsv(hsv.h,hsv.s,0)+','+hexOfHsv(hsv.h,hsv.s,1)};
+    for(const r of ranges){
+      const ax=r.dataset.axis;
+      r.disabled=!on;
+      r.value=String(hsv[ax]);
+      r.style.background='linear-gradient(to right,'+track[ax]+')';
+      r.nextElementSibling.textContent=ax==='h'?String(Math.round(hsv.h)):hsv[ax].toFixed(2);
     }
   }
 
-  /** FR-SEED-10·11: 메인색이 바뀌었다 — 다시 적용하고, 패널·편집기 안내를 고친다. */
-  _seedChanged(save){
-    if(seedColor) PrefStore.local.set(SEED_LAST_KEY,seedColor);
-    this.app.settings.apply._applyThemeChoice(); this._renderThemePanel(); this._paintSeedHint();
-    if(save) this.app.settings.apply.saveSettings(); else this.app.settings.apply._saveSettingsSoon('seed-color');
+  _themeColorChanged(save){
+    if(themeColor) PrefStore.local.set(THEME_COLOR_LAST_KEY,themeColor);
+    this.app.settings.apply._applyThemeChoice(); this._renderThemePanel(); this._paintThemeColorHint();
+    if(save) this.app.settings.apply.saveSettings(); else this.app.settings.apply._saveSettingsSoon('theme-color');
   }
 
-  /** FR-SEED-11: 편집기는 원본을 고친다 — 메인색이 켜져 있으면 그 사실을 알린다. */
-  _paintSeedHint(){
-    const hint=document.querySelector('#custom-editor .seed-hint');
-    if(hint) hint.hidden=!seedColor;
+  _paintThemeColorHint(){
+    const hint=document.querySelector('#custom-editor .tc-hint');
+    if(hint) hint.hidden=!themeColor;
   }
 
-  // 메인색 줄 → 추종 스위치 → 목록(Dark·Light 그룹) → 미리보기 순서로 그린다 (REFACTOR3_FE_REST5_SRS FR-FR5-13).
+  // 테마색 줄 → 추종 스위치 → 목록(Dark·Light 그룹) → 미리보기 순서로 그린다 (REFACTOR3_FE_REST5_SRS FR-FR5-13).
   _renderThemePanel(){
-    this._renderSeedRow();
+    this._renderThemeColorRow();
     const list=document.getElementById('theme-list'); list.innerHTML='';
     this._themeFollowRow();
     const activeName=customTheme&&!themeFollowSystem?null:currentThemeName;
@@ -250,8 +270,7 @@ class ThemeSection extends SettingsSection {
     const keys=['bg','accent','text','border','danger'];
     const dots=document.createElement('div');
     dots.className='tl-dots';
-    // FR-SEED-13: 점은 메인색 변환 결과다 — 고르기 전에 결과를 본다.
-    const shown=seedTheme(theme,seedColor);
+    const shown=themeColorTheme(theme,themeColor);
     for(const k of keys){
       const dot=document.createElement('span');
       dot.style.background=shown.ui[k];
@@ -277,7 +296,7 @@ class ThemeSection extends SettingsSection {
   }
 
   _renderPreview(){
-    const theme=getAppliedTheme();   // THEME_SEED_COLOR_SRS FR-SEED-9a
+    const theme=getAppliedTheme();
     const tr=theme.terminal;
     /**
      * `G7-1` 첫 판: 미리보기의 글자는 **화면이 실제로 쓸 값**이어야 한다.
@@ -312,7 +331,7 @@ class ThemeSection extends SettingsSection {
     if(!customTheme.ui.accent2) customTheme.ui.accent2=pickAccent2(customTheme);
     document.getElementById('custom-toggle').classList.add('active');
     document.getElementById('custom-editor').hidden=false;
-    this._paintSeedHint();
+    this._paintThemeColorHint();
     // UI colors
     const uiDiv=document.getElementById('ce-ui'); uiDiv.innerHTML='';
     for(const [key,label] of Object.entries(UI_LABELS)){
