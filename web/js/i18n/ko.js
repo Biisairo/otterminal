@@ -544,7 +544,6 @@ I18N.register('ko', {
   'html.profile_fp_hint': '이 기기의 노드 신원입니다. 처음 실행할 때 만들어지며 바꿀 수 없습니다. #번호는 이 값의 앞자리에서 만들어집니다.',
   'html.profile_name': '이름',
   'html.profile_name_hint': '이 기기의 이름입니다. 브라우저 탭에는 이름이, 다른 노드·Telegram 알림·otterctl 에는 이름#번호가 보입니다. 영문·한글·숫자·_·- 1~32자이고, 한글은 21자까지 쓸 수 있습니다.',
-  'html.sandbox_window_title': '샌드박스 창 — 이 창의 모든 탭이 하나의 컨테이너 안에서 돕니다 (docker 필요)',
   'html.save': '저장',
   'html.sbx_image': 'dev 이미지',
   'html.sbx_image_hint': '이미지를 비우면 <code>dev</code> 프로파일을 쓸 수 없고 <code>scratch</code> 만 남습니다. 포트는 쉼표로 구분하며, 컨테이너를 만든 뒤에는 더할 수 없어 미리 넉넉히 적는 편이 낫습니다.',
