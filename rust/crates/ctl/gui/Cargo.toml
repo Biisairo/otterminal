@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 otter-ctl-cli = { path = "../cli" }
 otter-ctl-privhelper = { path = "../privhelper" }
+otter-shared-otterenv = { path = "../../shared/otterenv" }
 otter-shared-platform = { path = "../../shared/platform" }
 otter-web-assets = { path = "../../web" }
 eframe = { workspace = true }

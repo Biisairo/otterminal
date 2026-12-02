@@ -3215,6 +3215,7 @@ dependencies = [
  "notify",
  "otter-ctl-cli",
  "otter-ctl-privhelper",
+ "otter-shared-otterenv",
  "otter-shared-platform",
  "otter-web-assets",
  "regex",

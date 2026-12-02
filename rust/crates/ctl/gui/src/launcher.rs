@@ -157,7 +157,7 @@ pub const TOOLS: [ActionId; 12] = [
 ];
 
 pub fn url(port: &str) -> String {
-    format!("http://{LOOPBACK}:{port}")
+    otter_shared_otterenv::base_url(LOOPBACK, port)
 }
 
 #[cfg(test)]
