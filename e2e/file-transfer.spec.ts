@@ -300,6 +300,7 @@ test.describe('묶음 C — 터미널 (FR-FTR-8·10·11)', () => {
   test('FT11 (V-FTR-9): 업로드가 끝나도 셸에 엔터를 보내지 않는다', async ({ page, request }) => {
     const R = mkRoot('ft11');
     await enter(page, request, R);
+    await toolCwdAt(page, R);
 
     const sent = await page.evaluate(async () => {
       const app = (window as any).app;
