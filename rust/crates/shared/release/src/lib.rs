@@ -3,6 +3,8 @@
 //! **최신 릴리스가 무엇인가** 하나만 안다 (UPDATE_NOTICE_SRS FR-UPD-5).
 
 use std::fmt;
+use std::io::Write;
+use std::path::Path;
 use std::time::Duration;
 
 use otter_gocompat::neturl_err::{self, UrlError};
@@ -16,6 +18,8 @@ pub const API: &str = "https://api.github.com/repos/Biisairo/otterminal/releases
 
 /// 확인에 주는 시간이다.
 pub const TIMEOUT: Duration = Duration::from_secs(5);
+
+pub const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// 응답 본문을 읽는 상한이다 (Go `io.LimitReader(res.Body, 1<<20)`).
 const BODY_LIMIT: usize = 1 << 20;
@@ -40,13 +44,44 @@ impl std::error::Error for Error {}
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
+struct AssetBody {
+    name: String,
+    browser_download_url: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
 struct LatestBody {
     tag_name: String,
     html_url: String,
+    assets: Vec<AssetBody>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Asset {
+    pub name: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Release {
+    pub tag: String,
+    pub link: String,
+    pub assets: Vec<Asset>,
+}
+
+impl Release {
+    pub fn asset(&self, name: &str) -> Option<&Asset> {
+        self.assets.iter().find(|a| a.name == name)
+    }
 }
 
 /// 최신 태그와 그 릴리스 링크를 읽는다. `url` 이 비면 [`API`].
 pub async fn latest(url: &str) -> Result<(String, String), Error> {
+    latest_release(url).await.map(|r| (r.tag, r.link))
+}
+
+pub async fn latest_release(url: &str) -> Result<Release, Error> {
     let url = if url.is_empty() { API } else { url };
     // reqwest 의 rustls-no-provider 는 프로세스 공통 암호 공급자를 요구한다. 이미 있으면 그대로 쓴다.
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -84,7 +119,57 @@ pub async fn latest(url: &str) -> Result<(String, String), Error> {
     if b.tag_name.is_empty() {
         return Err(Error("태그가 비었습니다".into()));
     }
-    Ok((b.tag_name, b.html_url))
+    Ok(Release {
+        tag: b.tag_name,
+        link: b.html_url,
+        assets: b
+            .assets
+            .into_iter()
+            .map(|a| Asset {
+                name: a.name,
+                url: a.browser_download_url,
+            })
+            .collect(),
+    })
+}
+
+pub async fn download(url: &str, dst: &Path, limit: u64) -> Result<u64, Error> {
+    let got = fetch_to(url, dst, limit).await;
+    if got.is_err() {
+        let _ = std::fs::remove_file(dst);
+    }
+    got
+}
+
+async fn fetch_to(url: &str, dst: &Path, limit: u64) -> Result<u64, Error> {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let transport = |e: reqwest::Error| Error(UrlError::from_reqwest("GET", url, &e).to_string());
+    let client = reqwest::Client::builder()
+        .timeout(DOWNLOAD_TIMEOUT)
+        .user_agent(USER_AGENT)
+        .redirect(neturl_err::redirect_policy())
+        .build()
+        .map_err(transport)?;
+    let mut res = client.get(url).send().await.map_err(transport)?;
+    if res.status() != reqwest::StatusCode::OK {
+        return Err(Error(format!("응답 {}", res.status().as_u16())));
+    }
+    let io = |e: std::io::Error| Error(e.to_string());
+    let mut f = std::fs::File::create(dst).map_err(io)?;
+    let mut n: u64 = 0;
+    while let Some(c) = res
+        .chunk()
+        .await
+        .map_err(|e| Error(neturl_err::body_error(&e)))?
+    {
+        n += c.len() as u64;
+        if n > limit {
+            return Err(Error(format!("{limit} 바이트를 넘었습니다")));
+        }
+        f.write_all(&c).map_err(io)?;
+    }
+    f.sync_all().map_err(io)?;
+    Ok(n)
 }
 
 /// a 가 b 보다 새로운가다. 문자열 비교가 아니다.

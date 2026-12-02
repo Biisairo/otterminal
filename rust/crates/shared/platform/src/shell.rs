@@ -41,6 +41,7 @@ pub const POSIX_HOOK_ROOT: &str = "posix";
 pub const WINDOWS_HOOK_ROOT: &str = "windows";
 pub const BASH_HOOK_FILE: &str = "bash-hook.sh";
 pub const POWERSHELL_HOOK_FILE: &str = "powershell-hook.ps1";
+pub const POSIX_SH: &str = "/bin/sh";
 
 /// `os.Getenv`.
 pub(crate) type EnvFn = Box<dyn Fn(&str) -> String + Send + Sync>;

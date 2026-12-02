@@ -23,10 +23,12 @@ pub mod layout;
 pub mod lines;
 pub mod quote;
 pub mod runner;
+pub mod selfupdate;
 pub mod settings;
 pub mod stop;
 pub mod theme;
 pub mod theme_color;
+pub mod updater;
 pub mod watch;
 
 /// GUI 판의 `otterminal gui` 다. 화면이 없으면 알리고 1 이다 (FR-GUI-13).

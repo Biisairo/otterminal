@@ -14,6 +14,8 @@ otter-ctl-cli = { path = "../cli" }
 otter-ctl-privhelper = { path = "../privhelper" }
 otter-shared-otterenv = { path = "../../shared/otterenv" }
 otter-shared-platform = { path = "../../shared/platform" }
+otter-shared-release = { path = "../../shared/release" }
+otter-shared-serverconf = { path = "../../shared/serverconf" }
 otter-web-assets = { path = "../../web" }
 eframe = { workspace = true }
 egui_extras = { workspace = true }
@@ -21,6 +23,8 @@ notify = { workspace = true }
 regex = { workspace = true }
 rfd = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 nix = { workspace = true }

@@ -25,9 +25,11 @@ use crate::layout;
 use crate::lines::{Line, LineBuffer, Stream};
 use crate::quote::{command_line, preview_rows};
 use crate::runner::{Event, Job, Sink};
+use crate::selfupdate::{self, Busy, Finish, UpdateView};
 use crate::settings::{UiSettings, read_settings};
 use crate::stop::{SERVER_STOP_GRACE, StopPlan, StopStep, stop_args};
 use crate::theme::{Catalog, Theme, resolve};
+use crate::updater::{self, Plan};
 use crate::watch::SettingsWatch;
 use crate::{fonts, style, sys};
 
@@ -69,6 +71,7 @@ enum Kind {
     Stop,
     Elevated,
     Health,
+    Update,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -80,6 +83,7 @@ enum Page {
 enum Msg {
     Job(Kind, Event),
     Settings,
+    Update(updater::Outcome),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -93,6 +97,7 @@ enum Pending {
     Run(ActionId),
     UninstallApply,
     Quit,
+    Reinstall,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -149,6 +154,11 @@ pub struct GuiApp {
     server_seen: bool,
     arts: HashMap<Art, Arc<[u8]>>,
     _watch: Option<SettingsWatch>,
+    upd: UpdateView,
+    upd_plan: Plan,
+    upd_tag: String,
+    upd_cleanup: Option<PathBuf>,
+    upd_stderr: String,
 }
 
 fn is_dark(ctx: &egui::Context) -> bool {
@@ -202,6 +212,15 @@ impl GuiApp {
         let exe = std::env::current_exe()
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let upd_plan = update_plan(&exe);
+        let auto = selfupdate::auto_check(
+            otter_shared_serverconf::resolve(&otter_shared_serverconf::Inputs {
+                home: &home,
+                ..Default::default()
+            })
+            .update_check,
+            &std::env::var(otter_shared_otterenv::ENV_NO_CHECK).unwrap_or_default(),
+        );
         let mut app = Self {
             ctx: cc.egui_ctx.clone(),
             os: Os::current(),
@@ -246,9 +265,17 @@ impl GuiApp {
                 .filter_map(|a| otter_web_assets::get(a).map(|b| (*a, Arc::from(b.as_ref()))))
                 .collect(),
             _watch: watch,
+            upd: UpdateView::default(),
+            upd_plan,
+            upd_tag: String::new(),
+            upd_cleanup: None,
+            upd_stderr: String::new(),
         };
         app.apply_theme();
         app.check_health();
+        if auto {
+            app.spawn_check();
+        }
         app
     }
 
@@ -309,6 +336,7 @@ impl GuiApp {
             match msg {
                 Msg::Settings => self.reload_settings(),
                 Msg::Job(kind, ev) => self.on_event(kind, ev),
+                Msg::Update(o) => self.on_update(o),
             }
         }
         self.ctx.request_repaint();
@@ -361,6 +389,25 @@ impl GuiApp {
             }
             (Kind::Stop, Event::Line(_, text)) => self.server_lines.push(info(text)),
             (Kind::Stop, Event::Exit(_)) => self.stop_job = None,
+            (Kind::Update, Event::Line(s, text)) => {
+                if s == Stream::Err {
+                    self.upd_stderr.push_str(&text);
+                    self.upd_stderr.push('\n');
+                }
+            }
+            (Kind::Update, Event::Exit(code)) => {
+                if let Some(dir) = self.upd_cleanup.take() {
+                    let _ = std::fs::remove_dir_all(dir);
+                }
+                let f = match elevate::classify(self.os, code, &self.upd_stderr) {
+                    Outcome::Cancelled => Finish::Cancelled,
+                    Outcome::Exited(0) => Finish::Installed(std::mem::take(&mut self.upd_tag)),
+                    Outcome::Exited(c) => {
+                        Finish::Failed(format!("{c}: {}", self.upd_stderr.trim()))
+                    }
+                };
+                self.upd.finished(f);
+            }
             (Kind::Health, Event::Line(..)) => {}
             (Kind::Health, Event::Exit(code)) => {
                 self.health_job = None;
@@ -534,6 +581,7 @@ impl GuiApp {
     fn confirm_text(&self, p: Pending) -> String {
         let key = match p {
             Pending::Quit => "confirm.quit",
+            Pending::Reinstall => "update.reinstall_confirm",
             Pending::UninstallApply => "confirm.uninstall",
             Pending::Run(id) => match self.forms.confirm(id) {
                 Some(Confirm::RefreshDaemon) => "confirm.refresh_daemon",
@@ -560,7 +608,157 @@ impl GuiApp {
                 self.quitting = true;
                 self.stop_server();
             }
+            Pending::Reinstall => self.spawn_install(None),
         }
+    }
+
+    fn update_sender(&self) -> impl Fn(updater::Outcome) + Send + 'static {
+        let tx = self.tx.clone();
+        let ctx = self.ctx.clone();
+        move |o| {
+            let _ = tx.send(Msg::Update(o));
+            ctx.request_repaint();
+        }
+    }
+
+    fn spawn_check(&mut self) {
+        if !self.upd.can_check() {
+            return;
+        }
+        self.upd.begin(Busy::Checking);
+        let plan = self.upd_plan.clone();
+        let send = self.update_sender();
+        std::thread::spawn(move || send(updater::Outcome::Checked(updater::check(&plan))));
+    }
+
+    fn spawn_install(&mut self, release: Option<otter_shared_release::Release>) {
+        if self.upd.busy() {
+            return;
+        }
+        self.upd.begin(Busy::Installing);
+        let plan = self.upd_plan.clone();
+        let send = self.update_sender();
+        std::thread::spawn(move || send(updater::install(&plan, release)));
+    }
+
+    fn on_update(&mut self, o: updater::Outcome) {
+        match o {
+            updater::Outcome::Checked(r) => self.upd.checked(r),
+            updater::Outcome::Done(f) => self.upd.finished(f),
+            updater::Outcome::Elevate {
+                tag,
+                elevation,
+                cleanup,
+            } => {
+                self.upd_tag = tag;
+                self.upd_cleanup = Some(cleanup);
+                self.upd_stderr.clear();
+                self.run_update_elevation(elevation);
+            }
+        }
+    }
+
+    fn run_update_elevation(&mut self, elevation: Elevation) {
+        match elevation {
+            Elevation::Spawn { program, args } => {
+                if self.os == Os::Linux && otter_shared_platform::try_look_path(&program).is_err() {
+                    self.upd
+                        .finished(Finish::Failed(self.tr("status.no_pkexec")));
+                    return;
+                }
+                if let Err(e) = Job::spawn(&program, &args, self.sink(Kind::Update)) {
+                    self.upd.finished(Finish::Failed(e));
+                }
+            }
+            Elevation::Runas { file, params } => {
+                let sink = self.sink(Kind::Update);
+                std::thread::spawn(move || sink(Event::Exit(sys::run_elevated(&file, &params))));
+            }
+        }
+    }
+
+    fn installed_banner(&mut self, ui: &mut egui::Ui) {
+        let Some(tag) = self.upd.installed.clone() else {
+            return;
+        };
+        let p = self.pal;
+        let running = self.status.server == ServerState::Running;
+        let fg_busy = self.forms.is_foreground(ActionId::Start) && self.server.is_some();
+        let enabled = !fg_busy
+            && if running {
+                self.status.restart_enabled()
+            } else {
+                self.status.primary_enabled()
+            };
+        egui::Frame::new()
+            .fill(p.side)
+            .inner_margin(egui::Margin::same(style::SP_6 as i8))
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new(self.tr("update.installed").replace("{version}", &tag))
+                        .size(style::FS_MD)
+                        .color(p.bright),
+                );
+                ui.add_space(style::SP_4);
+                let label = self.tr(selfupdate::banner_action_key(running));
+                let w = style::text_width(ui, &label, style::FS_MD) + style::SP_8 * 2.0;
+                if style::chip_on(ui, &p, &label, w, enabled).clicked() {
+                    self.press_primary(Primary::Start);
+                }
+            });
+    }
+
+    fn update_section(&mut self, ui: &mut egui::Ui) {
+        let p = self.pal;
+        style::section_head(ui, &p, &self.tr("update.section"));
+        ui.add_space(style::SP_2);
+        let replaceable = self.upd_plan.replaceable();
+        if let Some(s) = self.upd.status() {
+            let text = self
+                .tr(s.key)
+                .replace("{version}", &s.version)
+                .replace("{err}", &s.detail);
+            ui.label(RichText::new(text).size(style::FS_MD).color(p.text));
+        }
+        if !replaceable && self.upd.release().is_some() {
+            Self::hint(ui, &p, &self.tr("update.manual"));
+        }
+        ui.add_space(style::SP_4);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = style::SP_4;
+            let cols = 3.0;
+            let w = ((ui.available_width() - style::SP_4 * (cols - 1.0)) / cols).floor();
+            if style::chip_on(ui, &p, &self.tr("update.check"), w, self.upd.can_check()).clicked() {
+                self.spawn_check();
+            }
+            if replaceable {
+                let tag = self
+                    .upd
+                    .release()
+                    .map(|r| r.tag.clone())
+                    .unwrap_or_default();
+                let label = self.tr("update.install").replace("{version}", &tag);
+                if style::chip_on(ui, &p, &label, w, self.upd.can_install()).clicked() {
+                    let rel = self.upd.release().cloned();
+                    self.spawn_install(rel);
+                }
+                if style::chip_on(
+                    ui,
+                    &p,
+                    &self.tr("update.reinstall"),
+                    w,
+                    self.upd.can_reinstall(),
+                )
+                .clicked()
+                {
+                    self.pending = Some(Pending::Reinstall);
+                }
+            } else if let Some(link) = self.upd.release().map(|r| r.link.clone())
+                && style::chip(ui, &p, &self.tr("update.open_release"), w).clicked()
+            {
+                self.ctx.open_url(egui::OpenUrl::new_tab(link));
+            }
+        });
     }
 
     fn handle_close(&mut self) {
@@ -774,6 +972,7 @@ impl GuiApp {
 
     fn home(&mut self, ui: &mut egui::Ui) {
         let p = self.pal;
+        self.installed_banner(ui);
         self.banner(ui);
         egui::Frame::new()
             .inner_margin(egui::Margin::symmetric(HOME_PAD as i8, 0))
@@ -852,6 +1051,8 @@ impl GuiApp {
                 style::section_head(ui, &p, &self.tr("launcher.tools"));
                 ui.add_space(style::SP_2);
                 self.tiles(ui);
+                ui.add_space(style::SP_8);
+                self.update_section(ui);
                 ui.add_space(style::SP_7);
             });
     }
@@ -1547,6 +1748,20 @@ impl eframe::App for GuiApp {
                 });
         }
         self.confirm_modal();
+    }
+}
+
+fn update_plan(exe: &str) -> Plan {
+    let os = Os::current();
+    let appimage = std::env::var_os("APPIMAGE").map(PathBuf::from);
+    let version = otter_ctl_cli::VERSION;
+    Plan {
+        os,
+        app: selfupdate::app_target(os, std::path::Path::new(exe), version, appimage.as_deref())
+            .filter(|p| p.exists()),
+        asset: selfupdate::asset_name(os, std::env::consts::ARCH),
+        current: version.to_owned(),
+        endpoint: String::new(),
     }
 }
 

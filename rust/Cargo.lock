@@ -3217,11 +3217,15 @@ dependencies = [
  "otter-ctl-privhelper",
  "otter-shared-otterenv",
  "otter-shared-platform",
+ "otter-shared-release",
+ "otter-shared-serverconf",
  "otter-web-assets",
  "regex",
  "rfd",
  "serde_json",
+ "sha2",
  "tempfile",
+ "tokio",
  "windows-sys 0.61.2",
 ]
 
@@ -3801,6 +3805,7 @@ dependencies = [
  "reqwest",
  "rustls",
  "serde",
+ "tempfile",
  "tokio",
 ]
 

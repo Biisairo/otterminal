@@ -146,3 +146,55 @@ async fn latest_short_body_is_unexpected_eof() {
         "unexpected EOF"
     );
 }
+
+#[tokio::test]
+async fn latest_release_reads_assets() {
+    let (url, _) = serve(
+        200,
+        r#"{"tag_name":"v2.1.0","html_url":"https://example/rel","assets":[{"name":"SHA256SUMS","browser_download_url":"https://github.com/Biisairo/otterminal/releases/download/v2.1.0/SHA256SUMS","size":9},{"name":"a.zip","browser_download_url":"https://x/a.zip"}]}"#,
+    )
+    .await;
+    let r = latest_release(&url).await.unwrap();
+    assert_eq!(r.tag, "v2.1.0");
+    assert_eq!(r.link, "https://example/rel");
+    assert_eq!(
+        r.assets,
+        vec![
+            Asset {
+                name: "SHA256SUMS".into(),
+                url: "https://github.com/Biisairo/otterminal/releases/download/v2.1.0/SHA256SUMS"
+                    .into()
+            },
+            Asset {
+                name: "a.zip".into(),
+                url: "https://x/a.zip".into()
+            },
+        ]
+    );
+    assert_eq!(
+        r.asset("a.zip").map(|a| a.url.as_str()),
+        Some("https://x/a.zip")
+    );
+    assert!(r.asset("없음").is_none());
+}
+
+#[tokio::test]
+async fn download_writes_body_to_file() {
+    let (url, _) = serve(200, "hello").await;
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("f");
+    assert_eq!(download(&url, &p, 100).await.unwrap(), 5);
+    assert_eq!(std::fs::read(&p).unwrap(), b"hello");
+}
+
+#[tokio::test]
+async fn download_over_limit_or_bad_status_leaves_no_file() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("f");
+    let (url, _) = serve(200, "hello").await;
+    assert!(download(&url, &p, 3).await.is_err());
+    assert!(!p.exists());
+    let (url, _) = serve(404, "nope").await;
+    assert!(download(&url, &p, 100).await.is_err());
+    assert!(!p.exists());
+}

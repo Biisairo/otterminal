@@ -61,7 +61,7 @@ pub use shell::lookpath::{
     try_look_path, try_look_path_in,
 };
 pub use shell::{
-    BASH_HOOK_FILE, POSIX_HOOK_ROOT, POWERSHELL_HOOK_FILE, ShellProvider, ShellSpec,
+    BASH_HOOK_FILE, POSIX_HOOK_ROOT, POSIX_SH, POWERSHELL_HOOK_FILE, ShellProvider, ShellSpec,
     WINDOWS_HOOK_ROOT,
 };
 pub use statefile::{RETAIN_QUARANTINED, STATE_FILE_GENERATIONS, write_state_file};
