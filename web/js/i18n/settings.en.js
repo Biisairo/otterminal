@@ -187,4 +187,12 @@ I18N.register('en', {
   'sbx.config_read_fail': 'Could not read the sandbox settings',
   'sbx.mount_ro': 'Attach read-only',
   'sbx.mount_scratch': 'Attach in isolated windows too — when on, that window is no longer an isolation boundary',
+  // ── theme ──
+  'theme.pv_err': 'Error',
+  'theme.pv_ok': 'OK',
+  'theme.pv_status': '2 windows · 3 panes',
+  'theme.pv_win_a': 'Main',
+  'theme.pv_win_b': 'Work',
+  'theme.pv_win_c': 'Test',
+  'theme.pv_windows': 'Windows',
 });

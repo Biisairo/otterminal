@@ -187,4 +187,12 @@ I18N.register('ko', {
   'sbx.config_read_fail': '샌드박스 설정을 읽지 못했습니다',
   'sbx.mount_ro': '읽기 전용으로 붙입니다',
   'sbx.mount_scratch': '격리 창에도 붙입니다 — 켜면 그 창은 격리 경계가 아니게 됩니다',
+  // ── theme ──
+  'theme.pv_err': '오류',
+  'theme.pv_ok': '정상',
+  'theme.pv_status': '창 2 · 칸 3',
+  'theme.pv_win_a': '기본',
+  'theme.pv_win_b': '작업',
+  'theme.pv_win_c': '시험',
+  'theme.pv_windows': '창',
 });

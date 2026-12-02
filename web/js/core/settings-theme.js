@@ -37,32 +37,32 @@ function themePreviewSwatches(...names){
  * 색은 `themePreviewVars` 가 세운 변수를 `.pv-*` 규칙이 읽는다(`style-modal.css`). ANSI 16색은 **글자가 아니라 칠**로
  * 보인다. 종전의 `● Bk`(검정 위의 검정, 1.05:1)는 읽으라는 글이 아니었는데 글자로 서 있었다 — 색 표본은 견본이다.
  */
-const THEME_PREVIEW_HTML=`
+function themePreviewHtml(){return `
     <div class="pv-root">
       <div class="pv-sidebar">
-        <div class="pv-sb-head">SESSIONS</div>
+        <div class="pv-sb-head">${t('theme.pv_windows')}</div>
         <div class="pv-sb-row">
           <div class="pv-dot"></div>
-          <span class="pv-sb-name">Main</span>
+          <span class="pv-sb-name">${t('theme.pv_win_a')}</span>
           <span class="pv-sb-x">×</span>
         </div>
         <div class="pv-sb-row pv-on">
           <div class="pv-dot"></div>
-          <span class="pv-sb-name pv-b">Work</span>
+          <span class="pv-sb-name pv-b">${t('theme.pv_win_b')}</span>
           <span class="pv-sb-x">×</span>
         </div>
         <div class="pv-sb-row">
           <div class="pv-dot pv-dim"></div>
-          <span class="pv-sb-name pv-plain">Test</span>
+          <span class="pv-sb-name pv-plain">${t('theme.pv_win_c')}</span>
           <span class="pv-sb-x pv-faint">×</span>
         </div>
       </div>
       <div class="pv-main">
         <div class="pv-topbar">
-          <span class="pv-c-text">Work</span>
+          <span class="pv-c-text">${t('theme.pv_win_b')}</span>
           <span class="pv-grow"></span>
-          <span class="pv-btn">Split H</span>
-          <span class="pv-btn pv-btn-on">Split V</span>
+          <span class="pv-btn">${t('html.btn_split_h')}</span>
+          <span class="pv-btn pv-btn-on">${t('html.btn_split_v')}</span>
         </div>
         <div class="pv-split">
           <div class="pv-split-left">
@@ -97,12 +97,12 @@ const THEME_PREVIEW_HTML=`
         </div>
         <div class="pv-status">
           <span class="pv-c-accent">●</span>
-          <span class="pv-st-info">2 windows · 3 panes</span>
-          <span class="pv-st-err">ERR</span>
-          <span class="pv-st-ok">OK</span>
+          <span class="pv-st-info">${t('theme.pv_status')}</span>
+          <span class="pv-st-err">${t('theme.pv_err')}</span>
+          <span class="pv-st-ok">${t('theme.pv_ok')}</span>
         </div>
       </div>
-    </div>`;
+    </div>`}
 
 class ThemeSection extends SettingsSection {
   constructor(app){ super(app,'theme') }
@@ -297,7 +297,7 @@ class ThemeSection extends SettingsSection {
     // REFACTOR3_FE_REST3_SRS FR-FR3-10·11 (FC-12): 색은 변수로만 들어간다 — 마크업에는 값이 들어갈 자리가 없다.
     const vars=themePreviewVars(u,tr,hexToRgba(u.accent,.08));
     for(const [k,v] of Object.entries(vars)) pv.style.setProperty(k,v);
-    pv.innerHTML=THEME_PREVIEW_HTML;
+    pv.innerHTML=themePreviewHtml();
   }
 
   _hideCustomEditor(){

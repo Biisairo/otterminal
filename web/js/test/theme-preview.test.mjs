@@ -14,8 +14,7 @@ import { load } from './harness.mjs';
 const CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../style-modal.css'), 'utf8');
 
 const ctx = load(['core/settings-theme.js'], {
-  expose: ['THEME_PREVIEW_HTML'],
-  globals: { SettingsSection: class {} },
+  globals: { SettingsSection: class {}, t: (k) => k },
 });
 
 const U = { bg: 'u-bg', sidebarBg: 'u-sb', border: 'u-border', accent: 'u-accent', accentBorder: 'u-ab', text: 'u-text',
@@ -26,7 +25,7 @@ const C = { background: 't-bg', foreground: 't-fg', selectionBackground: 't-sb',
   cursorAccent: 't-ca', ...Object.fromEntries(ANSI.map((k) => [k, 't-' + k])) };
 
 test('TC-FR3-34: 골격에는 인라인 style 도 보간도 없다', () => {
-  const html = ctx.THEME_PREVIEW_HTML;
+  const html = ctx.themePreviewHtml();
   assert.equal(typeof html, 'string');
   assert.doesNotMatch(html, /style=/);
   assert.doesNotMatch(html, /\$\{/);
