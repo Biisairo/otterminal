@@ -147,7 +147,7 @@ class LayoutController extends Controller {
     const wid=newEntityId();
     const p=await this.app.tool.life._newTool(cwd, cwd?null:refTool, {id:wid,sandbox,sandboxWork:sandbox?work:''});
     const r=newEntityId(),tabId=newEntityId();
-    const name=clampEntityName(typeof opts.name==='string'&&opts.name?opts.name:'Window');
+    const name=clampEntityName(typeof opts.name==='string'&&opts.name?opts.name:await this._defaultWindowName(cwd,p.id));
     const s={
       id:wid,name,
       // `opts.name` 은 **창** 이름이다 — 안의 탭은 이름을 받은 적이 없으므로
@@ -186,6 +186,16 @@ class LayoutController extends Controller {
     this.app.wsSave.save();
     // REMOTE_COMMAND_RESULT_SRS FR-RCR-6/7: 생성한 엔터티 id 반환 (echo 용).
     return {win:s.id, pane:r, tab:{uuid:tabId, toolId:p.id}};
+  }
+
+  async _defaultWindowName(cwd,toolId){
+    let dir=cwd;
+    if(!dir){
+      const r=await apiGet('/api/cwd',{query:{tool:toolId}});
+      dir=(r.data&&r.data.cwd)||'';
+    }
+    const home=this.app.editor._edHome();
+    return uniqueWindowName(windowBaseName(dir,home),this.app.ws.windows.map(w=>w.name));
   }
 
   async addWindow(opts){await this._mkWindow(opts||{});this.app.render()}

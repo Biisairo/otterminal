@@ -142,7 +142,7 @@ test.describe('전경 프로세스 기반 탭 이름 (묶음 N)', () => {
     await pushForeground(page, tab.toolId, 'vim');
     await expect(labelOf(page, tab.id)).toHaveText('vim');
     await pushForeground(page, tab.toolId, '');
-    await expect(labelOf(page, tab.id)).toHaveText('Shell');
+    await expect(labelOf(page, tab.id)).toHaveText('셸');
   });
 
   // V-TAN-4: 에이전트가 준 이름(otterctl rename-tab)은 manual 이며 덮이지 않는다.
@@ -243,7 +243,7 @@ test.describe('전경 프로세스 기반 탭 이름 (묶음 N)', () => {
     await page.click('#settings-btn');
     await page.click('.mtab[data-tab="display"]');
     await page.uncheck('#ds-fgnames');
-    await expect(labelOf(page, tab.id)).toHaveText('Shell');
+    await expect(labelOf(page, tab.id)).toHaveText('셸');
     await page.check('#ds-fgnames');
     await expect(labelOf(page, tab.id)).toHaveText('vim');
     await page.click('#modal-close');

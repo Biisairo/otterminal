@@ -4,7 +4,7 @@ test.describe('Session management', () => {
   test('session can be renamed via double-click', async ({ page }) => {
     await waitForInit(page);
     const firstSession = page.locator('#windows .si').first();
-    await expect(firstSession.locator('.si-name')).toHaveText('Window');
+    await expect(firstSession.locator('.si-name')).not.toHaveText(/^(Window|창)?$/);
 
     // Double-click session name to trigger rename.
     await firstSession.locator('.si-name').dblclick();

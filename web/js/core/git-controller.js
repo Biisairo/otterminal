@@ -68,7 +68,7 @@ class GitController extends Controller {
     const n=migrateGitWindows(ws,()=>{
       // 받을 일반 창이 없으면 껍데기 창을 만든다 (O19). PTY 는 붙이지 않는다 —
       // 옮겨 온 탭이 이미 자기 실체를 들고 온다.
-      const w={id:newEntityId(),name:'Window',
+      const w={id:newEntityId(),name:uniqueWindowName(t('core.default_window_name'),ws.map(x=>x.name)),
         layout:{type:'pane',id:newEntityId(),tabs:[],activeTab:null}};
       ws.push(w);
       return w;

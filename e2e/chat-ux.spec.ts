@@ -96,7 +96,7 @@ test('TC-ITH-8 방 머리 세 줄과 참가자 목록 행', async ({ page }) => 
   await expect(page.locator(VIEW + ' .chat-meta-text')).toHaveText('만든 이 builder · 참가자 4');
   await expect(page.locator(VIEW + ' .chat-notify')).toHaveText('알림: 부른 글');
   const rows = page.locator(VIEW + ' .chat-people .chat-person');
-  await expect(rows.locator('.chat-row-name')).toHaveText(['User', 'builder', 'linux › User', 'linux › reviewer']);
+  await expect(rows.locator('.chat-row-name')).toHaveText(['나', 'builder', 'linux › User', 'linux › reviewer']);
   await expect(rows.nth(1).locator('.chat-row-sub')).toHaveText('에이전트 · 작업 중 · 알림: 모든 글');
   await expect(rows.nth(3).locator('.chat-row-sub')).toHaveText('에이전트');
   await expect(page.locator(VIEW + ' .chat-people-node')).toHaveText(['mac', 'linux']);

@@ -422,7 +422,26 @@ function tabName(tab,fgNames){
  * manual 을 앞에 두는 것이 FR-TAN-15 다 — 사람이 준 이름은 덮이지 않는다.
  */
 function toolDisplayName(toolId,fgNames,tab,fallback){
-  if(tab&&(!fgTabNames||tabNameSource(tab)!==NAME_SOURCE_AUTO)) return tab.name;
+  if(tab&&tabNameSource(tab)!==NAME_SOURCE_AUTO) return tab.name;
+  if(tab&&!fgTabNames) return defaultTabLabel(tab.name);
   const fg=(fgTabNames&&fgNames&&toolId)?fgNames.get(toolId):'';
-  return fg||(tab&&tab.name)||fallback||DEFAULT_TOOL_NAME;
+  return defaultTabLabel(fg||(tab&&tab.name)||fallback||DEFAULT_TOOL_NAME);
+}
+
+function defaultTabLabel(name){
+  return name===TAB_NAME_DEFAULT?t('core.default_tab_name'):name;
+}
+
+function windowBaseName(cwd,home){
+  if(!cwd) return t('core.default_window_name');
+  if(home&&pathUnder(home,cwd)&&!pathRel(home,cwd)) return '~';
+  return pathBase(cwd)||t('core.default_window_name');
+}
+
+function uniqueWindowName(base,names){
+  const taken=new Set(names);
+  if(!taken.has(base)) return base;
+  let n=2;
+  while(taken.has(base+' '+n)) n++;
+  return base+' '+n;
 }

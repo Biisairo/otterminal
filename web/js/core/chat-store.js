@@ -8,6 +8,7 @@
 
 /** 방마다 남기는 글의 수. 넘으면 오래된 글부터 버린다. */
 const CHAT_KEEP=500;
+const CHAT_USER_TAB='User';
 
 class ChatStore{
   constructor(keep){
@@ -87,7 +88,8 @@ function chatRoomTitle(room,meId){
 function chatName(label,id,meId){
   const s=String(label||''),i=s.indexOf('/');
   if(i<0) return s||chatShortId(id);
-  return chatNodeOf(id)===chatNodeOf(meId)?s.slice(i+1):t('chat.name_remote',{node:s.slice(0,i),tab:s.slice(i+1)});
+  if(chatNodeOf(id)===chatNodeOf(meId)) return s.slice(i+1)===CHAT_USER_TAB?t('chat.user_me'):s.slice(i+1);
+  return t('chat.name_remote',{node:s.slice(0,i),tab:s.slice(i+1)});
 }
 
 /** 참가자 id 의 노드 지문 — 마지막 `-` 앞이다 (FR-PCH-46). */
