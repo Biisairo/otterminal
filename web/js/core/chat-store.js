@@ -1,7 +1,7 @@
 /**
  * 채팅 — 사람이 본 대화 (PEER_CHAT_SRS §3.11, FR-PCH-85).
  *
- * 대화는 브라우저 메모리에만 둔다. 데몬·서버는 글을 들지 않는다. 새로고침하면 사라진다.
+ * 대화는 브라우저 메모리에 둔다.
  * 안 읽은 수도 여기서 센다: 그 방의 탭이 보이지 않을 때 온 글이다. 알람(ISSUE_TREE_CHAT_SRS FR-CAL-15·16)도 방마다
  * 여기 둔다 — 탭이 보이면 안 읽은 수와 함께 꺼진다.
  */
@@ -9,6 +9,7 @@
 /** 방마다 남기는 글의 수. 넘으면 오래된 글부터 버린다. */
 const CHAT_KEEP=500;
 const CHAT_USER_TAB='User';
+const CHAT_LOCAL_PREFIX='local-';
 
 class ChatStore{
   constructor(keep){
@@ -34,6 +35,22 @@ class ChatStore{
       if(old&&old.id) r.ids.delete(old.id);
     }
     if(!shown) r.unread++;
+    return true;
+  }
+
+  merge(roomId,msgs,meId){
+    if(!roomId||!Array.isArray(msgs)||!msgs.length) return false;
+    const r=this._room(roomId);
+    const local=r.msgs.filter(x=>String(x.id||'').startsWith(CHAT_LOCAL_PREFIX));
+    const same=m=>local.some(l=>l.from===m.from&&l.text===m.text&&Math.abs((l.at||0)-(m.at||0))<CHAT_LOCAL_SKEW_MS);
+    const fresh=msgs.filter(m=>m&&m.id&&!r.ids.has(m.id)&&!(meId&&m.from===meId&&same(m)));
+    if(!fresh.length) return false;
+    r.msgs=[...fresh,...r.msgs].sort((a,b)=>(a.at||0)-(b.at||0));
+    for(const m of fresh) r.ids.add(m.id);
+    while(r.msgs.length>this.keep){
+      const old=r.msgs.shift();
+      if(old&&old.id) r.ids.delete(old.id);
+    }
     return true;
   }
 

@@ -1,4 +1,4 @@
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, stubTopic } from './fixtures';
 
 test.describe('UNSLOP2 — 레일 이름 (FR-UN2-U2-1)', () => {
   test('한 단어 이름은 글자 중간에서 꺾이지 않고 넘치면 말줄임이다', async ({ page }) => {
@@ -41,5 +41,38 @@ test.describe('UNSLOP2 — 경계선 (FR-UN2-C5-1)', () => {
       });
       expect(edge, sel + ' 양옆 6px 를 다른 요소가 덮는다').toEqual([true, true]);
     }
+  });
+});
+
+test.describe('UNSLOP2 — 지난 대화 (FR-UN2-X4-1)', () => {
+  test('방을 열면 데몬이 든 지난 글이 대화에 선다', async ({ page }) => {
+    const ME = 'AAAA-me';
+    const me = { id: ME, label: 'mac/User', kind: 'user', node: 'AAAA', online: true };
+    const st = {
+      me: { id: ME, label: 'mac/User' }, helper: false,
+      rooms: [{ id: 'r1', kind: 'group', name: '#ops', purpose: '', joined: true, members: 2, notify: 'called',
+        people: [me, { id: 'AAAA-b', label: 'mac/builder', kind: 'agent', node: 'AAAA', online: true }] }],
+      online: { nodes: [], participants: [] },
+    };
+    const now = Date.now();
+    const history = { messages: [
+      { id: 'h1', room: 'r1', from: 'AAAA-b', fromLabel: 'mac/builder', fromKind: 'agent', text: '지난 글 하나', at: now - 2000 },
+      { id: 'h2', room: 'r1', from: ME, fromLabel: 'mac/User', fromKind: 'user', text: '지난 내 글', at: now - 1000 },
+    ] };
+    const asked: string[] = [];
+    await stubTopic(page, 'chat', () => st);
+    await page.route('**/api/chat**', (route) => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      if (path === '/api/chat/history') asked.push(req.postData() || '');
+      const body = req.method() === 'GET' ? st : path === '/api/chat/history' ? history : {};
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    });
+    await waitForInit(page);
+    if (!(await page.locator('#sb-panel-chat').isVisible())) await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
+    await page.locator('#sb-panel-chat .chat-room[data-room="r1"]').click();
+    const texts = page.locator('#area .chat-view.vis .chat-log .chat-msg-text');
+    await expect(texts).toHaveText(['지난 글 하나', '지난 내 글']);
+    expect(asked.map((b) => JSON.parse(b).room)).toContain('r1');
   });
 });

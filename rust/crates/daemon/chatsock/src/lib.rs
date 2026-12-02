@@ -286,6 +286,25 @@ fn decode<T: DeserializeOwned>(args: &RawMessage) -> Result<T, CallError> {
     json::unmarshal(&args.0).map_err(|e| CallError::Plain(e.to_string()))
 }
 
+fn wire_msg(m: chat::Message) -> chatwire::Message {
+    chatwire::Message {
+        id: m.id,
+        room: m.room,
+        room_kind: m.room_kind,
+        room_name: m.room_name,
+        room_purpose: m.room_purpose,
+        from: m.from,
+        from_label: m.from_label,
+        from_kind: m.from_kind,
+        node: m.node,
+        text: m.text,
+        call: m.call,
+        called: m.called,
+        images: m.images,
+        at: i64::try_from(m.at.unix_timestamp_nanos().div_euclid(1_000_000)).unwrap_or(i64::MAX),
+    }
+}
+
 fn room_of(r: &chat::RoomInfo) -> chatwire::Room {
     chatwire::Room {
         id: r.id.clone(),
@@ -503,23 +522,7 @@ impl Server {
     /// 이 노드의 참가자에게 온 글을 그 MCP 연결로 넘긴다 (FR-PCH-54). 사람 참가자의 글은 on_user 로
     /// 넘긴다.
     pub fn deliver(&self, pid: &str, m: chat::Message) {
-        let wm = chatwire::Message {
-            id: m.id,
-            room: m.room,
-            room_kind: m.room_kind,
-            room_name: m.room_name,
-            room_purpose: m.room_purpose,
-            from: m.from,
-            from_label: m.from_label,
-            from_kind: m.from_kind,
-            node: m.node,
-            text: m.text,
-            call: m.call,
-            called: m.called,
-            images: m.images,
-            at: i64::try_from(m.at.unix_timestamp_nanos().div_euclid(1_000_000))
-                .unwrap_or(i64::MAX),
-        };
+        let wm = wire_msg(m);
         let (c, to_user) = {
             let st = self.lock();
             (
@@ -585,6 +588,18 @@ impl Server {
                 });
             };
             return marshal_raw(&chatwire::RoomRecord { b, s }).map_err(CallError::wire);
+        }
+        if op == chatwire::OP_HISTORY {
+            let a: chatwire::RoomArgs = decode(args).map_err(CallError::wire)?;
+            let ms = self
+                .o
+                .chat
+                .history(&me.id, &a.room)
+                .map_err(|e| CallError::from(e).wire())?;
+            return marshal_raw(&chatwire::History {
+                messages: Some(ms.into_iter().map(wire_msg).collect()),
+            })
+            .map_err(CallError::wire);
         }
         if op == chatwire::OP_ADOPT {
             let a: chatwire::RoomRecord = decode(args).map_err(CallError::wire)?;

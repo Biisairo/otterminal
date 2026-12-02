@@ -111,6 +111,10 @@ impl Server {
         self.chat_do(r, chatwire::OP_NOTIFY).await
     }
 
+    pub(crate) async fn api_chat_history(&self, r: &mut Req) -> Response {
+        self.chat_do(r, chatwire::OP_HISTORY).await
+    }
+
     pub(crate) async fn api_chat_kill(&self, r: &mut Req) -> Response {
         self.chat_do(r, chatwire::OP_KILL).await
     }
@@ -163,7 +167,7 @@ impl Server {
         let sent = (op == chatwire::OP_SEND)
             .then(|| json::unmarshal::<chatwire::SendArgs>(&p.args.0).ok())
             .flatten();
-        let changes = op != chatwire::OP_STATE;
+        let changes = op != chatwire::OP_STATE && op != chatwire::OP_HISTORY;
         let res = match off_thread(move || d.chat(p)).await {
             Some(Ok(res)) => {
                 if changes && res.error.is_none() {

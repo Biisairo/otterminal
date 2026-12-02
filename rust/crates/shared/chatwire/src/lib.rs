@@ -50,6 +50,7 @@ pub const OP_IMAGE_PUT: &str = "image_put";
 pub const OP_IMAGE_GET: &str = "image_get";
 /// 사람 화면의 한 번 읽기다: 나·온라인 목록·방 목록 (§3.11).
 pub const OP_STATE: &str = "state";
+pub const OP_HISTORY: &str = "history";
 /// 트리 방 규칙이다 (ISSUE_TREE_CHAT_SRS FR-ITR-2·3·10). 사람 참가자 연산이며 서버만 부른다.
 pub const OP_TREE: &str = "tree";
 pub const OP_RECORD: &str = "record";
@@ -213,6 +214,12 @@ pub struct Room {
 #[serde(default, rename = "chatwire.Rooms")]
 pub struct Rooms {
     pub rooms: Option<Vec<Room>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chatwire.History")]
+pub struct History {
+    pub messages: Option<Vec<Message>>,
 }
 
 /// state 의 결과다. Me 는 사람 참가자다.

@@ -437,6 +437,68 @@ fn unread_without_answer_is_zero() {
     }
 }
 
+// UNSLOP2_SRS FR-UN2-X4-1 — 사람 참가자는 방의 지난 글을 history 로 받는다.
+#[test]
+fn user_history() {
+    let got: Arc<Mutex<Vec<chatwire::Message>>> = Arc::default();
+    let g = got.clone();
+    let h = new_harness(|o| o.on_user = Some(Arc::new(move |m| g.lock().unwrap().push(m))));
+    h.srv.start_user();
+    let raw = h
+        .srv
+        .user_call(
+            chatwire::OP_CREATE,
+            &RawMessage(r#"{"name":"ops","purpose":""}"#.as_bytes().to_vec()),
+        )
+        .unwrap();
+    let rr: chatwire::RoomResult = json::unmarshal(&raw.0).unwrap();
+    let (mut a, _) = h.agent("sa", "ta", "a");
+    must_room(&a.call(
+        chatwire::OP_JOIN,
+        &chatwire::RoomArgs {
+            room: rr.room.id.clone(),
+        },
+    ));
+    let f = a.call(
+        chatwire::OP_SEND,
+        &chatwire::SendArgs {
+            images: None,
+            room: rr.room.id.clone(),
+            text: "배포함".into(),
+            call: None,
+        },
+    );
+    assert!(f.error.is_none());
+    eventually("사람이 글을 받는다", || {
+        got.lock().unwrap().len() == 1
+    });
+    let args = format!(r#"{{"room":"{}","text":"확인"}}"#, rr.room.id);
+    h.srv
+        .user_call(chatwire::OP_SEND, &RawMessage(args.into_bytes()))
+        .unwrap();
+    let args = format!(r#"{{"room":"{}"}}"#, rr.room.id);
+    let raw = h
+        .srv
+        .user_call(chatwire::OP_HISTORY, &RawMessage(args.into_bytes()))
+        .unwrap();
+    let hs: chatwire::History = json::unmarshal(&raw.0).unwrap();
+    let ms = hs.messages.unwrap();
+    let texts: Vec<&str> = ms.iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(texts, vec!["배포함", "확인"]);
+    assert!(
+        ms.iter()
+            .all(|m| !m.id.is_empty() && m.at > 0 && m.room_name == "ops")
+    );
+    let e = h
+        .srv
+        .user_call(
+            chatwire::OP_HISTORY,
+            &RawMessage(r#"{"room":"nope"}"#.as_bytes().to_vec()),
+        )
+        .unwrap_err();
+    assert!(!e.code.is_empty());
+}
+
 // PEER_CHAT_SRS §3.11 — 사람 참가자 (FR-PCH-41·85). 노드마다 하나이고 글은 on_user 로만 나간다.
 #[test]
 fn user_participant() {

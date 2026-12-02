@@ -68,12 +68,24 @@ class ChatController extends Controller {
       if(r.ok&&r.data) this.app._chat=r.data;
       else if(r.status) this.app._chat={down:(r.data&&r.data.code)||'chat_unavailable'};
       this.app.wsSync._restoreEnd('chat',flight);
+      for(const room of this._chatRooms()) if(room.joined) this._chatHistory(room.id);
       if(this.app.chat.window._chatRepaint) this.app.chat.window._chatRepaint(); // CHAT_WINDOW_SRS FR-CW-21: 목록은 메인 패널이다
       this.app.chat.views?._chatViewsPaint();
     });
   }
 
   _onChatChanged(){ return this._chatRestore() }
+
+  async _chatHistory(roomId){
+    if(!this._chatHistDone) this._chatHistDone=new Set();
+    if(this._chatHistDone.has(roomId)) return;
+    this._chatHistDone.add(roomId);
+    const r=await apiPost('/api/chat/history',{room:roomId});
+    if(!r.ok){ this._chatHistDone.delete(roomId); return }
+    const me=this._chatMe();
+    if(!this._chatS().merge(roomId,r.data&&r.data.messages,me&&me.id)) return;
+    this.app.chat.views?._chatViewsPaint(roomId);
+  }
 
   /**
    * FR-PCH-85: 사람에게 온 글. 그 방의 탭이 보이지 않으면 안 읽은 수가 는다.
@@ -275,7 +287,7 @@ class ChatController extends Controller {
     if(!(await this._chatPost('send',body,t('chat.err_send')))) return false;
     const me=this._chatMe()||{};
     this._chatSeq=(this._chatSeq||0)+1;
-    const local={id:'local-'+this._chatSeq,room:roomId,from:me.id,fromLabel:me.label,fromKind:'user',text,at:Date.now(),call};
+    const local={id:CHAT_LOCAL_PREFIX+this._chatSeq,room:roomId,from:me.id,fromLabel:me.label,fromKind:'user',text,at:Date.now(),call};
     if(refs.length) local.images=refs;
     this._chatS().add(roomId,local,true);
     this.app.chat.views?._chatViewsPaint(roomId);
@@ -284,6 +296,7 @@ class ChatController extends Controller {
 
   async _chatLeave(roomId){
     if(!(await this._chatPost('leave',{room:roomId},t('chat.err_leave')))) return;
+    this._chatHistDone?.delete(roomId);
     // CHAT_WINDOW_SRS FR-CW-31 (D-CW-4): 나가면 그 방의 탭도 닫힌다.
     if(this.window._chatCloseRoomTabs) this.window._chatCloseRoomTabs(roomId);
     await this._chatRestore();

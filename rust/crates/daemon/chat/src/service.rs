@@ -46,6 +46,15 @@ pub(crate) const MAX_MARKS: usize = 4096;
 /// 참가자 id 앞에 붙는 노드 지문의 길이(지문 전체)다. id 를 노드에 묶는다.
 pub(crate) const ID_PREFIX: usize = 64;
 pub(crate) const ID_BYTES: usize = 16;
+
+pub const USER_LOG_MAX: usize = 200;
+
+pub(crate) fn push_user_log(q: &mut VecDeque<Message>, m: Message) {
+    if q.len() >= USER_LOG_MAX {
+        q.pop_front();
+    }
+    q.push_back(m);
+}
 /// 지정(call)에서 그 방의 사람 참가자 모두를 뜻하는 별칭이다 (ISSUE_TREE_CHAT_SRS FR-CAL-1).
 pub const CALL_USER: &str = "user";
 
@@ -256,6 +265,7 @@ pub(crate) struct State {
     pub closed: bool,
     pub max_nodes: usize,
     pub img: crate::image::Images,
+    pub user_log: HashMap<String, VecDeque<Message>>,
 }
 
 /// 바뀜을 알리는 신호다. 쌓인 바뀜은 하나로 묶인다.
@@ -408,6 +418,7 @@ impl Service {
                 closed: false,
                 max_nodes: MAX_NODES,
                 img: crate::image::Images::new(),
+                user_log: HashMap::new(),
             }),
             signal: Arc::new(Signal {
                 m: Mutex::new((false, false)),
@@ -709,6 +720,10 @@ impl Service {
         let fr = sign_frame(&self.id, FRAME_MSG, &body).map_err(Error::plain)?;
         self.broadcast_locked(&fr, "");
         let out = self.local_deliveries_locked(&st, &body, &label, &kind);
+        if kind == KIND_USER {
+            let own = self.own_copy_locked(&st, &body, &label, &kind);
+            push_user_log(st.user_log.entry(room_id.into()).or_default(), own);
+        }
         let node = self.id.fingerprint.clone();
         self.enqueue_locked(&mut st, &node, out);
         Ok(())
@@ -717,6 +732,16 @@ impl Service {
     /// 노드 node 가 낸 글을 그 노드의 전달 줄에 넣는다. 받은 순서가 넘기는 순서다 — 잠금 밖에서
     /// 넘기면 같은 참가자의 글이 뒤바뀔 수 있다 (FR-ATF-53, FR-PCH-32).
     pub(crate) fn enqueue_locked(&self, st: &mut State, node: &str, out: Vec<Pending>) {
+        if !st.closed {
+            for d in &out {
+                if st.parts.get(&d.pid).is_some_and(|q| q.p.kind == KIND_USER) {
+                    push_user_log(
+                        st.user_log.entry(d.msg.room.clone()).or_default(),
+                        d.msg.clone(),
+                    );
+                }
+            }
+        }
         if out.is_empty() || st.deliver.is_none() || st.closed {
             return;
         }
@@ -752,6 +777,44 @@ impl Service {
             };
             deliver(&d.pid, d.msg);
         }
+    }
+
+    fn own_copy_locked(&self, st: &State, b: &MsgBody, label: &str, kind: &str) -> Message {
+        let r = record_locked(st, &b.room);
+        Message {
+            id: b.id.clone(),
+            room: b.room.clone(),
+            room_kind: r.map(|r| r.body.kind.clone()).unwrap_or_default(),
+            room_name: r.map(|r| r.body.name.clone()).unwrap_or_default(),
+            room_purpose: r.map(|r| r.body.purpose.clone()).unwrap_or_default(),
+            from: b.from.clone(),
+            from_label: label.into(),
+            from_kind: kind.into(),
+            node: b.node.clone(),
+            text: b.text.clone(),
+            at: b.at,
+            epoch: b.epoch,
+            seq: b.seq,
+            call: b.call.clone(),
+            called: false,
+            images: b.images.clone(),
+        }
+    }
+
+    pub fn history(&self, pid: &str, room_id: &str) -> Result<Vec<Message>, Error> {
+        let st = self.lock();
+        let p = part_locked(&st, pid)?;
+        if !p.rooms.contains(room_id) {
+            return Err(Error::fail(CODE_NOT_IN_ROOM, room_id));
+        }
+        if p.p.kind != KIND_USER {
+            return Ok(Vec::new());
+        }
+        Ok(st
+            .user_log
+            .get(room_id)
+            .map(|q| q.iter().cloned().collect())
+            .unwrap_or_default())
     }
 
     /// 그 방에 든 이 노드의 참가자(보낸 이 제외)에게 넘길 글이다.
@@ -1022,6 +1085,9 @@ pub(crate) fn leave_locked(st: &mut State, pid: &str, room: &str) {
         .rooms
         .get(room)
         .is_some_and(|r| r.body.kind == KIND_DIRECT);
+    if st.parts.get(pid).is_some_and(|p| p.p.kind == KIND_USER) {
+        st.user_log.remove(room);
+    }
     if let Some(p) = st.parts.get_mut(pid) {
         p.rooms.remove(room);
         p.peer_seen.remove(room);

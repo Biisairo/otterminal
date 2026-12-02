@@ -196,6 +196,7 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         post("/api/chat/image", h!(api_chat_image_put)),
         get("/api/chat/image", h!(api_chat_image_get)),
         post("/api/chat/notify", h!(api_chat_notify)),
+        post("/api/chat/history", h!(api_chat_history)),
         post("/api/chat/kill", h!(api_chat_kill)),
         post("/api/chat/kick", h!(api_chat_kick)),
         get("/api/edges", h!(api_edges_get)),
