@@ -12,7 +12,24 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+const ETXTBSY: i32 = 26;
+const SPAWN_TRIES: u32 = 50;
+const SPAWN_BACKOFF: Duration = Duration::from_millis(20);
+
+fn output_retrying(cmd: &mut Command) -> std::io::Result<std::process::Output> {
+    let mut tries = 1;
+    loop {
+        match cmd.output() {
+            Err(e) if e.raw_os_error() == Some(ETXTBSY) && tries < SPAWN_TRIES => {
+                tries += 1;
+                std::thread::sleep(SPAWN_BACKOFF);
+            }
+            r => return r,
+        }
+    }
+}
 
 use otter_shared_platform::OsKind;
 
@@ -87,10 +104,7 @@ where
         .env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
         .env("GIT_CONFIG_SYSTEM", NULL_DEVICE)
         .envs(envs);
-    let out = match cmd.output() {
-        Ok(o) => o,
-        Err(e) => panic!("git {}: {e}", args.join(" ")),
-    };
+    let out = output_retrying(&mut cmd).unwrap_or_else(|e| panic!("git {}: {e}", args.join(" ")));
     let mut text = out.stdout;
     text.extend_from_slice(&out.stderr);
     let text = String::from_utf8_lossy(&text).trim().to_owned();
