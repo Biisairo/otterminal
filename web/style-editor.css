@@ -78,7 +78,7 @@
 /* PANEL_DOCK_SRS FR-PDK-13·15: Repo 사이드를 오른쪽에 둔다. DOM 순서는 그대로다. */
 html[data-repo-side="right"] body:not(.mobile) .ed-win{flex-direction:row-reverse}
 html[data-repo-side="right"] body:not(.mobile) .ed-side{border-right:none;border-left:1px solid var(--border-strong)}
-.ed-ex-handle{width:3px;flex-shrink:0;cursor:col-resize;background:var(--border-strong)}
+.ed-ex-handle{width:1px;flex-shrink:0;cursor:col-resize;background:var(--border-strong);--ui-resize-hit:7px;z-index:var(--z-raised)}
 .ed-ex-handle:hover{background:var(--accent)}
 /* `.pn`·`.sp` 가 `position:absolute;inset:0` 이므로 담는 쪽이 위치 기준이어야 한다. */
 .ed-area{flex:1 1 auto;position:relative;min-width:0;overflow:hidden}

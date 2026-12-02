@@ -185,7 +185,7 @@ body.mobile #sb-panel-windows #add-sandbox-window{margin:-8px -8px -8px auto}
 #add-preset:hover{opacity:1}
 
 /* 히트 영역은 킷 `.ui-resize-handle` 이 넓힌다 (FR-CMP-86). */
-#sb-handle{width:3px;flex-shrink:0;cursor:col-resize;background:var(--border-strong)}
+#sb-handle{width:1px;flex-shrink:0;cursor:col-resize;background:var(--border-strong);--ui-resize-hit:7px;z-index:var(--z-raised)}
 #sb-handle:hover{background:var(--accent)}
 
 /* ── 접힌 사이드바 = 아이콘 레일 (SIDEBAR_COLLAPSE_SRS 묶음 SBC) ──
@@ -253,7 +253,7 @@ body.mobile #sb-panel-windows #add-sandbox-window{margin:-8px -8px -8px auto}
 /* RAIL_CHAT_USAGE_SRS FR-RCU-7 (D-RCU-5 개정): 이전 — 1.3 에서도 Windows 한글 글꼴은 셋째 줄 글자 상자가 1px 비쳤다(1.15 는 macOS 에서도) / 새 — 1.4 / 이유 — 두 줄 이름 모두 같은 규칙. */
 #sidebar[data-rail] .sbl-name{
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
-  white-space:normal;overflow-wrap:anywhere;overflow:hidden;
+  white-space:normal;overflow-wrap:normal;word-break:keep-all;overflow:hidden;text-overflow:ellipsis;
   font-size:var(--sb-rail-fs);line-height:1.4;text-align:center;
 }
 /* FR-RAL-7: 배지(변경 수·샌드박스)는 숫자를 넣을 자리가 없으므로 **점의 색**으로
@@ -275,7 +275,7 @@ body.mobile #sb-panel-windows #add-sandbox-window{margin:-8px -8px -8px auto}
 /* RAIL_CHAT_USAGE_SRS FR-RCU-7 (D-RCU-5 개정): 이전 — 1.3 에서도 Windows 한글 글꼴은 셋째 줄 글자 상자가 1px 비쳤다(1.15 는 macOS 에서도) / 새 — 1.4 / 이유 — 두 줄 이름 모두 같은 규칙. */
 #sidebar[data-rail] .chat-row-name{
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
-  white-space:normal;overflow-wrap:anywhere;overflow:hidden;
+  white-space:normal;overflow-wrap:normal;word-break:keep-all;overflow:hidden;text-overflow:ellipsis;
   font-size:var(--sb-rail-fs);line-height:1.4;text-align:center;
 }
 

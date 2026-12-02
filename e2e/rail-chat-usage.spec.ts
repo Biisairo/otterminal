@@ -221,7 +221,7 @@ test.describe('RAIL_CHAT_USAGE 레일의 채팅·사용량', () => {
     await page.evaluate(() => (window as any).app.testing.loadScreen('remote'));
     await page.evaluate(() => (window as any).app.testing.execRemote('newWindow', {}));
     await expect(rows).toHaveCount(n + 1);
-    const name = '아주긴한글창이름입니다정말로깁니다';
+    const name = '아주 긴 한글 창 이름 정말로 깁니다';
     await page.evaluate(() => (window as any).app.testing.loadScreen('remote'));
     await page.evaluate((nm) => (window as any).app.testing.execRemote('renameWindow', { location: 'W1.P1.T1', name: nm }), name);
     await expect(rows.filter({ hasText: name })).toHaveCount(1);

@@ -25,6 +25,17 @@ test('FR-UN2-P1-2: 목업 문구가 ko·en 조각에 있다', () => {
   assert.ok(!/^[A-Z ]+$/.test(val(en, 'theme.pv_windows')), '대문자 라벨');
 });
 
+test('FR-UN2-U2-1 (D-UN2-9): 레일의 두 줄 이름은 단어 경계에서만 꺾이고 넘치는 단어는 말줄임이다', () => {
+  const css = ['web/style-main-panel.css', 'web/style-activity.css'].map(read).join('\n').replace(/\/\*[\s\S]*?\*\//g, ' ');
+  const rules = [...css.matchAll(/([^{}]*\[data-rail\][^{}]*)\{([^{}]*line-clamp:\s*2[^{}]*)\}/g)];
+  assert.ok(rules.length >= 4, String(rules.length));
+  for (const [, sel, d] of rules) {
+    assert.ok(/overflow-wrap:\s*normal/.test(d), sel.trim() + ' overflow-wrap');
+    assert.ok(/word-break:\s*keep-all/.test(d), sel.trim() + ' keep-all');
+    assert.ok(/text-overflow:\s*ellipsis/.test(d), sel.trim() + ' ellipsis');
+  }
+});
+
 test('FR-UN2-C7-1: 한 줄 빈 상태 문구는 마침표로 끝나지 않는다', () => {
   const ko = read('web/js/i18n/ko.js'), en = read('web/js/i18n/en.js');
   for (const k of ['chat.no_rooms', 'chat.empty', 'cacct.hist.empty']) {

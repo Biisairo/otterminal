@@ -188,7 +188,7 @@ test.describe('경계 — 슬롯 계층의 색과 굵기', () => {
   });
 
   // TC-STB-10
-  test('슬롯 손잡이는 8px 이고 분할 손잡이와 다른 색이다', async ({ page }) => {
+  test('슬롯 손잡이는 3px 이고 분할 손잡이와 다른 색이며, 끄는 폭은 20px 이다 (UNSLOP2 D-UN2-12)', async ({ page }) => {
     await waitForInit(page);
     await slotAdd(page);
     const h = page.locator('#area .slot-handle').first();
@@ -200,12 +200,14 @@ test.describe('경계 — 슬롯 계층의 색과 굵기', () => {
       const px = (v: string) => v.trim();
       return {
         w: Math.round(el.getBoundingClientRect().width),
+        hit: Math.round(parseFloat(getComputedStyle(el, '::before').width)),
         bg: cs.backgroundColor,
         border: px(root.getPropertyValue('--border')),
         edge: px(root.getPropertyValue('--slot-edge')),
       };
     });
-    expect(got.w).toBe(8);
+    expect(got.w).toBe(3);
+    expect(got.hit).toBe(20);
     expect(got.edge).not.toBe('');
     expect(got.edge.toLowerCase()).not.toBe(got.border.toLowerCase());
   });
@@ -238,7 +240,7 @@ test.describe('경계 — 슬롯 계층의 색과 굵기', () => {
   });
 
   // TC-STB-12 — 분할 손잡이는 손대지 않는다 (FR-STB-28).
-  test('분할 손잡이는 종전대로다', async ({ page }) => {
+  test('분할 손잡이는 1px --border 이고 끄는 폭은 15px 이다 (UNSLOP2 D-UN2-12)', async ({ page }) => {
     await waitForInit(page);
     await page.evaluate(() => (window as any).app.layout.tabOps.split('horizontal'));
     const sh = page.locator('#area .sp > .sh').first();
@@ -247,9 +249,11 @@ test.describe('경계 — 슬롯 계층의 색과 굵기', () => {
       const cs = getComputedStyle(el);
       const root = getComputedStyle(document.documentElement);
       return { w: Math.round(el.getBoundingClientRect().width), bg: cs.backgroundColor,
+               hit: Math.round(parseFloat(getComputedStyle(el, '::before').width)),
                border: root.getPropertyValue('--border').trim() };
     });
-    expect(got.w).toBe(3);
+    expect(got.w).toBe(1);
+    expect(got.hit).toBe(15);
     // 배경은 여전히 --border 다 — 슬롯만 색을 받는다.
     const asRgb = await page.evaluate((hex) => {
       const d = document.createElement('div');
