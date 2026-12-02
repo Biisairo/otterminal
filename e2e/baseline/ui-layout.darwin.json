@@ -1526,6 +1526,45 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "terminal|span.fnt-ctl": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|input.ds-text.fnt-input": {
+  "display": "block",
+  "overflowX": "clip",
+  "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|div.fnt-preview": {
+  "display": "block",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "terminal|div.ds-hint.fnt-missing[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "terminal|span.ds-range": {
   "display": "flex",
   "overflowX": "visible",
@@ -4293,6 +4332,45 @@
   "display": "block",
   "overflowX": "clip",
   "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|span.fnt-ctl": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|input.ds-text.fnt-input": {
+  "display": "block",
+  "overflowX": "clip",
+  "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|div.fnt-preview": {
+  "display": "block",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "git:changes|div.ds-hint.fnt-missing[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -7200,6 +7278,45 @@
   "display": "block",
   "overflowX": "clip",
   "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|span.fnt-ctl": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|input.ds-text.fnt-input": {
+  "display": "block",
+  "overflowX": "clip",
+  "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|div.fnt-preview": {
+  "display": "block",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "git:diff|div.ds-hint.fnt-missing[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -10286,6 +10403,45 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:history|span.fnt-ctl": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|input.ds-text.fnt-input": {
+  "display": "block",
+  "overflowX": "clip",
+  "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|div.fnt-preview": {
+  "display": "block",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "git:history|div.ds-hint.fnt-missing[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:history|span.ds-range": {
   "display": "flex",
   "overflowX": "visible",
@@ -13343,6 +13499,45 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:branches|span.fnt-ctl": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|input.ds-text.fnt-input": {
+  "display": "block",
+  "overflowX": "clip",
+  "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|div.fnt-preview": {
+  "display": "block",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "git:branches|div.ds-hint.fnt-missing[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:branches|span.ds-range": {
   "display": "flex",
   "overflowX": "visible",
@@ -16157,6 +16352,45 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:stash|span.fnt-ctl": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|input.ds-text.fnt-input": {
+  "display": "block",
+  "overflowX": "clip",
+  "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|div.fnt-preview": {
+  "display": "block",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "git:stash|div.ds-hint.fnt-missing[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:stash|span.ds-range": {
   "display": "flex",
   "overflowX": "visible",
@@ -18915,6 +19149,45 @@
   "display": "block",
   "overflowX": "clip",
   "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|span.fnt-ctl": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|input.ds-text.fnt-input": {
+  "display": "block",
+  "overflowX": "clip",
+  "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|div.fnt-preview": {
+  "display": "block",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "git:console|div.ds-hint.fnt-missing[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -21758,6 +22031,45 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:worktrees|span.fnt-ctl": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|input.ds-text.fnt-input": {
+  "display": "block",
+  "overflowX": "clip",
+  "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|div.fnt-preview": {
+  "display": "block",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "git:worktrees|div.ds-hint.fnt-missing[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:worktrees|span.ds-range": {
   "display": "flex",
   "overflowX": "visible",
@@ -24530,6 +24842,45 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:submodules|span.fnt-ctl": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|input.ds-text.fnt-input": {
+  "display": "block",
+  "overflowX": "clip",
+  "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|div.fnt-preview": {
+  "display": "block",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "git:submodules|div.ds-hint.fnt-missing[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:submodules|span.ds-range": {
   "display": "flex",
   "overflowX": "visible",
@@ -26481,6 +26832,45 @@
   "display": "block",
   "overflowX": "clip",
   "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|span.fnt-ctl": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|input.ds-text.fnt-input": {
+  "display": "block",
+  "overflowX": "clip",
+  "overflowY": "clip",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|div.fnt-preview": {
+  "display": "block",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "editor|div.ds-hint.fnt-missing[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",

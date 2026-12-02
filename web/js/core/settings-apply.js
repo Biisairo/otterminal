@@ -236,6 +236,11 @@ class SettingsApply extends Controller {
     for(const p of this.app.tools.values()) if(p&&p.sizer.applyFontSize) p.sizer.applyFontSize();
   }
 
+  _termApplyFontFamily(){
+    if(!this.app.tools) return;
+    for(const p of this.app.tools.values()) if(p&&p.sizer.applyFontFamily) p.sizer.applyFontFamily();
+  }
+
   /**
    * SYSTEM_THEME_FOLLOW_SRS FR-STF-2·4·7: 세 이름 중 **무엇을 적용할지** 정하는
    * 자리 하나. 추종이 켜져 있으면 시스템 모드의 슬롯, 아니면 사용자 정의 →

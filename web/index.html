@@ -513,6 +513,16 @@
             <input type="number" class="ds-num" id="ds-tabw" min="40" max="480" step="10">
           </div>
           <div class="ds-hint" data-i18n="html.tab_width_hint"></div>
+          <div class="ds-row">
+            <span data-i18n="html.ui_font_family"></span>
+            <span class="fnt-ctl">
+              <input type="text" class="ds-text fnt-input" id="ds-uifont" maxlength="64" autocomplete="off" spellcheck="false" data-i18n-placeholder="html.font_default">
+              <button type="button" class="ds-toggle ui-btn" id="ds-uifont-list" data-i18n="html.font_list" data-i18n-title="html.font_list_title"></button>
+            </span>
+          </div>
+          <div class="fnt-preview" id="ds-uifont-preview" data-i18n="html.font_preview"></div>
+          <div class="ds-hint fnt-missing" id="ds-uifont-missing" data-i18n="html.font_missing" hidden></div>
+          <div class="ds-hint" data-i18n="html.ui_font_family_hint"></div>
           <!-- FONT_SIZE_SETTING_SRS FR-FSS-1 -->
           <div class="ds-row">
             <span data-i18n="html.ui_font_scale"></span>
@@ -574,6 +584,16 @@
             <input type="checkbox" class="ui-switch" id="ds-claudefs">
           </div>
           <div class="ds-hint" data-i18n="html.claude_fullscreen_hint"></div>
+          <div class="ds-row">
+            <span data-i18n="html.term_font_family"></span>
+            <span class="fnt-ctl">
+              <input type="text" class="ds-text fnt-input" id="ds-termfont" maxlength="64" autocomplete="off" spellcheck="false" data-i18n-placeholder="html.font_default">
+              <button type="button" class="ds-toggle ui-btn" id="ds-termfont-list" data-i18n="html.font_list" data-i18n-title="html.font_list_title"></button>
+            </span>
+          </div>
+          <div class="fnt-preview" id="ds-termfont-preview" data-i18n="html.font_preview"></div>
+          <div class="ds-hint fnt-missing" id="ds-termfont-missing" data-i18n="html.font_missing" hidden></div>
+          <div class="ds-hint" data-i18n="html.term_font_family_hint"></div>
           <!-- FONT_SIZE_SETTING_SRS FR-FSS-11 -->
           <div class="ds-row">
             <span data-i18n="html.term_font_size"></span>

@@ -91,6 +91,16 @@ const SETTINGS_ACCESS={
     applyUiFontScale();
     if(this.settings.apply._edApplyFontSize) this.settings.apply._edApplyFontSize();
   }},
+  uiFontFamily:{get:()=>uiFontFamily,set(v){
+    uiFontFamily=fontFamilyClean(v);
+    applyFontFamilies();
+  }},
+  termFontFamily:{get:()=>termFontFamily,set(v){
+    termFontFamily=fontFamilyClean(v);
+    applyFontFamilies();
+    if(this.settings.apply._termApplyFontFamily) this.settings.apply._termApplyFontFamily();
+    if(this.settings.apply._edApplyFontSize) this.settings.apply._edApplyFontSize();
+  }},
   // CHAT_TELEGRAM_UX_SRS FR-CTU-52: 채팅 화면만 움직인다.
   chatFontSize:{get:()=>chatFontSize,set(v){
     chatFontSize=clampSetting('chatFontSize',v);

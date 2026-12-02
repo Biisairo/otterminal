@@ -96,7 +96,7 @@ export const GITPANEL = ['git/git-part.js', 'git/panel.js', 'git/git-changes.js'
  * 9a)도 싣는다 — 이 셋은 끝에서 App 원형에 위임자를 두므로 `App` 전역이 있어야 한다. 값의 표(`settings-table.js`)는
  * 싣지 않는다 — 시험이 `SETTINGS_ACCESS` 를 준다.
  */
-export const SETTINGS = ['core/settings-apply.js', 'core/settings-section.js', 'core/settings-row.js', 'core/settings-display.js',
+export const SETTINGS = ['core/settings-apply.js', 'core/settings-section.js', 'core/settings-row.js', 'core/settings-font.js', 'core/settings-display.js',
   'core/settings-terminal.js', 'core/settings-code.js', 'core/settings-polling.js', 'core/settings-statusbar.js',
   'core/settings-notify.js', 'core/settings-theme.js', 'core/settings-shortcuts.js', 'core/settings-live.js',
   'core/settings-save-state.js', 'core/settings-sandbox.js',

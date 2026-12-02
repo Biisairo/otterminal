@@ -435,6 +435,7 @@ style-chat.css
 js/core/settings-modal.js
 js/core/settings-section.js
 js/core/settings-row.js
+js/core/settings-font.js
 js/core/settings-display.js
 js/core/settings-terminal.js
 js/core/settings-code.js

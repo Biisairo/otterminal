@@ -184,6 +184,8 @@ const TERM_BG_MANY_PANES=5;
 // PERF 5.4 (FR-ACT-4): 입력·포커스 뒤 커서가 깜빡이는 시간. 그 뒤로는 보이는 채로 멈춘다(GTK 의 cursor-blink-timeout 과 같은 방식).
 const TERM_BLINK_IDLE_MS=10000;
 
+const MONO_STACK="'Menlo','Consolas','Liberation Mono','Courier New',monospace";
+
 var TOPTS={
   // PERF D-25: **`scrollback` 도 여기 없다.** 설정 `termScrollback` 이며 `term-pane.js` 가 생성 시점에 읽는다.
   cursorBlink:true,cursorStyle:'block',
@@ -193,7 +195,7 @@ var TOPTS={
   lineHeight:1.2,allowProposedApi:true,logLevel:'off',
   // UX_BATCH11_SRS FR-TCP-5: mac 에서 마우스를 쓰는 TUI 위에서도 Option+드래그로 선택한다.
   macOptionClickForcesSelection:true,
-  fontFamily:"'Menlo','Consolas','Liberation Mono','Courier New',monospace",
+  fontFamily:MONO_STACK,
   theme:null,
 };
 

@@ -190,7 +190,7 @@ class TermHistory {
   /** 읽기 전용 xterm. 실시간 xterm 과 글꼴·색·폭이 같다. */
   _makeView(box){
     const xt=this.pane.term;
-    const v=new Terminal(Object.assign({},TOPTS,{fontSize:termFontSizeNow(),scrollback:TERM_HISTORY_VIEW_ROWS,
+    const v=new Terminal(Object.assign({},TOPTS,{fontSize:termFontSizeNow(),fontFamily:termFontStackNow(),scrollback:TERM_HISTORY_VIEW_ROWS,
       disableStdin:true,cursorBlink:false,cols:xt.cols,rows:xt.rows}));
     try{ v.loadAddon(new Unicode11Addon.Unicode11Addon()); v.unicode.activeVersion='11' }catch{ /* 애드온이 없는 판 */ }
     v.open(box);

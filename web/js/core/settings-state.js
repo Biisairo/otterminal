@@ -106,6 +106,8 @@ var uiFontSize;
 // CHAT_TELEGRAM_UX_SRS FR-CTU-50: 채팅 화면의 글자 크기(px).
 var chatFontSize;
 var termFontSize;
+var termFontFamily;
+var uiFontFamily;
 // PERF D-25: 기록 줄 수 둘. `termHistoryLines` 는 서버가 데몬에 보낸다 — 화면은 들고 저장만 한다.
 // `termScrollback` 은 터미널이 깨어날 때(처음 보일 때·잠든 뒤 다시 보일 때) 맞추는 스크롤백이다(`term-pane.js` `wake`).
 var termHistoryLines;
@@ -127,6 +129,31 @@ function uiFontSizeNow(){ return uiFontSize??SETTINGS_BY_KEY.uiFontSize.def }
 function chatFontSizeNow(){ return chatFontSize??SETTINGS_BY_KEY.chatFontSize.def }
 function termFontSizeNow(){ return termFontSize??SETTINGS_BY_KEY.termFontSize.def }
 function termScrollbackNow(){ return termScrollback??SETTINGS_BY_KEY.termScrollback.def }
+
+const FONT_FAMILY_MAX_LEN=64;
+const FONT_FAMILY_BAD_RE=/["\\;{}<>,\x00-\x1f\x7f]/;
+const FONT_FAMILY_VARS=[['--font-mono-user',()=>termFontFamily],['--font-sans-user',()=>uiFontFamily]];
+
+function fontFamilyValid(v){
+  if(typeof v!=='string') return false;
+  const s=v.trim();
+  return s.length>0&&s.length<=FONT_FAMILY_MAX_LEN&&!FONT_FAMILY_BAD_RE.test(s);
+}
+
+function fontFamilyClean(v){ return fontFamilyValid(v)?v.trim():'' }
+
+function fontStack(name,base){ return fontFamilyValid(name)?'"'+name.trim()+'",'+base:base }
+
+function termFontStackNow(){ return fontStack(termFontFamily,MONO_STACK) }
+
+function applyFontFamilies(){
+  const st=document.documentElement.style;
+  for(const [prop,get] of FONT_FAMILY_VARS){
+    const name=get();
+    if(fontFamilyValid(name)) st.setProperty(prop,'"'+name.trim()+'",');
+    else st.removeProperty(prop);
+  }
+}
 
 /**
  * FR-FSS-3: 배율을 **CSS 변수 하나**로 전달한다.

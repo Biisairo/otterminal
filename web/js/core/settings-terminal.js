@@ -27,6 +27,7 @@ class TerminalSection extends SettingsSection {
       {key:'issueTreeMigration',id:'ds-treemig',kind:'check'},
       {key:'issueTreeCtxPct',id:'ds-treemigpct',kind:'number',guard:true},
     ]);
+    this.fontRow=new FontRow({key:'termFontFamily',id:'ds-termfont',mono:true}).bind(this);
     this.paint();
     this._initTermGpu();
     this._initKeybar();
@@ -38,6 +39,7 @@ class TerminalSection extends SettingsSection {
    */
   paint(){
     super.paint();
+    if(this.fontRow) this.fontRow.paint();
     this._keybarPaint();
   }
 

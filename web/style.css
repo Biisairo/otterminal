@@ -166,12 +166,14 @@
   --bg-alt:#232431;
   /* 고정폭 글꼴은 한 벌이다. `style-docrender.css` 가 같은 스택을 따로 적고
      있었고 `style-git.css` 는 없는 `--mono` 를 읽어 `monospace` 로 떨어졌다. */
-  --mono:'Menlo','Consolas','Liberation Mono','Courier New',monospace;
+  --font-mono-user:initial;
+  --font-sans-user:initial;
+  --mono:var(--font-mono-user,)'Menlo','Consolas','Liberation Mono','Courier New',monospace;
   /* UIUX_OVERHAUL_SRS FR-TYP-5: 스택은 **둘이고 토큰이 정본이다**. `--sans` 는
      한 자리(`html,body`)만 쓰지만 토큰으로 선다 — 고정폭만 토큰이면 규칙이
      "고정폭만" 이 되고, 다음 사람이 sans 리터럴을 적을 때 막을 근거가 없다.
      `scripts/check-font-family.mjs` 가 둘 다 한 자리인지 지킨다. */
-  --sans:-apple-system,sans-serif;
+  --sans:var(--font-sans-user,)-apple-system,sans-serif;
   /* FR-TYP-4: 고정폭은 같은 px 에서 산세리프보다 크게 보인다 (x-height 가 크다).
      한 줄에 섞이는 자리(상태바의 `연결됨 40ms`)에서 그 차가 읽히므로 눈금을
      하나 둔다. **배율이지 크기가 아니다** — `.mono` 가 어느 크기 맥락에

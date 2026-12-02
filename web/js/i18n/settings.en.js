@@ -18,6 +18,10 @@ I18N.register('en', {
   'acl.save_anyway': 'Save anyway',
   'acl.self_addrs': 'Addresses of this server: {addrs}',
 
+  // ── font ──
+  'font.list_empty': 'No matching fonts',
+  'font.mono': 'Monospace',
+
   // ── backup ──
   'backup.export_read_fail': 'Could not read settings, so nothing was exported (HTTP {status})',
   'backup.exported': 'Exported — {name}',

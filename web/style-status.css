@@ -290,3 +290,15 @@ body.mobile .ds-range input[type=range]{height:var(--touch-min)}
 /* 켤 수 없는 스위치는 그렇게 보여야 한다. */
 .display-settings input[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}
 
+.fnt-ctl{display:flex;align-items:center;gap:var(--sp-3);flex:0 1 auto;min-width:0}
+.fnt-input{width:200px}
+.fnt-input.fnt-bad{border-color:var(--danger)}
+.fnt-preview{margin-top:var(--sp-2);padding:var(--sp-2) var(--sp-4);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fnt-pop{position:fixed;z-index:var(--z-popover);max-height:240px;overflow-y:auto;padding:var(--sp-2) 0;
+  background:var(--sidebar-bg);border:1px solid var(--border);border-radius:var(--radius-sm)}
+.fnt-item{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);padding:var(--sp-2) var(--sp-4);cursor:pointer;
+  color:var(--text);font-size:var(--fs-md)}
+.fnt-item:hover,.fnt-item.fnt-sel{background:color-mix(in srgb, var(--text) 10%, transparent)}
+.fnt-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fnt-mono{flex:none;font-size:var(--fs-sm);color:var(--accent-text)}
+.fnt-empty{padding:var(--sp-2) var(--sp-4);color:var(--text-hint);font-size:var(--fs-md)}

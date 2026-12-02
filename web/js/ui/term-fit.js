@@ -87,6 +87,14 @@ class TermFit {
     this.doFit();
   }
 
+  applyFontFamily(){
+    if(!this.pane.term) return;
+    const stack=termFontStackNow();
+    if(this.pane.term.options.fontFamily===stack) return;
+    this.pane.term.options.fontFamily=stack;
+    this.doFit();
+  }
+
   /**
    * FR-M10-1: 소유자가 PTY 에 보낼 **자기 크기**.
    *

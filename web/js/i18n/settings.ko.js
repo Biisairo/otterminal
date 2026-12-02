@@ -19,6 +19,10 @@ I18N.register('ko', {
   'acl.save_anyway': '그래도 저장',
   'acl.self_addrs': '이 서버의 주소: {addrs}',
 
+  // ── font ──
+  'font.list_empty': '맞는 글꼴이 없습니다',
+  'font.mono': '고정폭',
+
   // ── backup ──
   'backup.export_read_fail': '설정을 읽지 못해 내보내지 않았습니다 (HTTP {status})',
   'backup.exported': '내보냈습니다 — {name}',

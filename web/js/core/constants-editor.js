@@ -183,8 +183,7 @@ function edWrapOn(){
   return editorWordWrap||document.body.classList.contains('mobile');
 }
 
-// 글꼴 차례. 편집기 테마의 값이므로 CSS 토큰이 아니다 — `edFontSize` 와 같은 범주다.
-const ED_FONT_FAMILY="'Menlo','Consolas','Liberation Mono','Courier New',monospace";
+const ED_FONT_FAMILY='var(--mono)';
 
 // ── 코드 탐색: 언어 서버의 관측 (EDITOR_LSP_SRS 묶음 A · M1) ──
 //

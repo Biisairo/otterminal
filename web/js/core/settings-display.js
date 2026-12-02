@@ -29,6 +29,7 @@ class DisplaySection extends SettingsSection {
       // OTTERMINAL_RENAME_SRS FR-FAV-3.
       {key:'attnFavicon',id:'ds-attnfavicon',kind:'check'},
     ]);
+    this.fontRow=new FontRow({key:'uiFontFamily',id:'ds-uifont',mono:false}).bind(this);
     this.paint();
     this._initLocale();
     this._initPanelLayout();
@@ -44,6 +45,7 @@ class DisplaySection extends SettingsSection {
    */
   paint(){
     super.paint();
+    if(this.fontRow) this.fontRow.paint();
     this._paintFocusEdgeRow();
     this._paintAttnEdgeRow();
   }
