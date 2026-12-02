@@ -25,6 +25,7 @@ const EDITOR_TREE_LINK_DIR_SUFFIX='/';
 // FR-UXF-100: 머리 단추 셋은 스프라이트 아이콘이다 — 이전에는 16×16·1.3px 선으로 따로 그린 SVG 였다.
 const EDITOR_TREE_REFRESH='refresh-cw';
 const EDITOR_TREE_REFRESH_TITLE='Refresh the tree (re-reads expanded folders only)';
+const EDITOR_TREE_COPY_PATH_TITLE='Copy the path';
 // FR-EDT-65: 상한을 넘긴 폴더. **조회는 실패하지 않는다** — 잘렸다는 사실만 알린다.
 /**
  * FS_LIST_PAGING_SRS FR-FSP-11: 잘림 행은 **사실 둘**을 함께 말한다 — 보이는

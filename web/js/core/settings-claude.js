@@ -185,7 +185,9 @@ class ClaudeSection extends SettingsSection {
     const ml=box.appendChild(domEl('label','cacct-set-field',t('cacct.set.auto_models')));
     const models=ml.appendChild(domEl('input','sbx-input'));
     models.value=form.models; models.placeholder=t('cacct.set.auto_models_ph');
-    box.appendChild(UIKit.button({label:t('cacct.set.save'),size:'sm',cls:'cacct-set-auto-save',onClick:async()=>{
+    const saveRow=root.appendChild(domEl('div','ds-row'));
+    saveRow.appendChild(domEl('span','sbx-status'));
+    saveRow.appendChild(UIKit.button({label:t('cacct.set.save'),cls:'ds-toggle cacct-set-auto-save',onClick:async()=>{
       const f2={enabled:en.checked,strategy:st.value,models:models.value};
       for(const k in inputs) f2[k]=inputs[k].value;
       const {body,bad}=cacctAutoBody(a.settings,f2);

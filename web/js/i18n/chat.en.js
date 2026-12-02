@@ -38,4 +38,5 @@ I18N.register('en', {
   'chat.img_gone': 'The image is not available',
   'chat.img_alt': 'Chat image',
   'chat.img_view': 'Image',
+  'chat.people_n': 'People {n}',
 });

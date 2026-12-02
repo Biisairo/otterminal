@@ -47,7 +47,7 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await chatTab(page).click();
     await expect.poll(() => activeType(page)).toBe('chat');
     await expect(page.locator('#area .chat-window-empty')).toBeVisible();
-    await expect(page.locator('#sb-panel-chat .chat-room')).toHaveCount(2);
+    await expect(page.locator('#sb-panel-chat .chat-room:not(.chat-mine)')).toHaveCount(2);
     await page.locator('#sb-tabs .sb-tab[data-panel="windows"]').click();
     await expect.poll(() => activeType(page)).toBe('');
   });
@@ -56,7 +56,7 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await mockChat(page);
     await waitForInit(page);
     await chatTab(page).click();
-    const row = page.locator('#sb-panel-chat .chat-room[data-room="r1"]');
+    const row = page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]');
     await row.click();
     await expect(chatTabs(page)).toHaveCount(1);
     await expect.poll(() => activeType(page)).toBe('chat');
@@ -73,14 +73,14 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await mockChat(page);
     await waitForInit(page);
     await chatTab(page).click();
-    const row = page.locator('#sb-panel-chat .chat-room[data-room="r1"]');
+    const row = page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]');
     await row.click();
     await expect(chatTabs(page)).toHaveCount(1);
     await row.hover();
     await row.locator('.chat-row-more').click();
     await page.locator('.chat-menu .ui-menu-item[data-id="leave"]').click();
     await expect(chatTabs(page)).toHaveCount(0);
-    await expect(page.locator('#sb-panel-chat .chat-room[data-room="r1"].joined')).toHaveCount(0);
+    await expect(page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"].joined')).toHaveCount(0);
   });
 
   test('TC-CW-10: 모바일은 서랍의 채팅 탭에서 방을 열고, 서랍이 닫힌다', async ({ page }) => {
@@ -89,7 +89,7 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await page.click('#m-drawer-toggle');
     await expect(page.locator('body')).toHaveClass(/drawer-open/);
     await chatTab(page).click();
-    await page.locator('#sb-panel-chat .chat-room[data-room="r1"]').click();
+    await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]').click();
     await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
     await expect.poll(() => activeType(page)).toBe('chat');
     await expect(page.locator('#area .chat-view').first()).toBeVisible();

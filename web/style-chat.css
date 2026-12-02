@@ -106,7 +106,11 @@
 .chat-people-btn,.chat-people-close{display:none}
 body.mobile .chat-people-btn{display:inline-flex}
 body.mobile .chat-people{display:none}
-body.mobile .chat-view.people-open .chat-people{display:block;position:absolute;inset:0;z-index:var(--z-sticky);border-left:0;background:var(--bg)}
+body.mobile .chat-main{flex-direction:column}
+body.mobile .chat-view.people-open .chat-people{display:block;order:-1;flex:0 0 auto;max-height:40%;border-left:0;border-bottom:1px solid var(--border)}
+body.mobile .chat-view:not(.head-open) :is(.chat-purpose,.chat-head-meta,.chat-kind){display:none}
+body.mobile .chat-head-top{align-items:center}
+body.mobile .chat-title{flex:1 1 auto;cursor:pointer}
 body.mobile .chat-view.people-open .chat-people-close{display:inline-flex;margin-left:auto}
 body.mobile .chat-people .chat-sub-h{display:flex;align-items:center}
 body.mobile .chat-chip{width:var(--touch-min);height:var(--touch-min)}

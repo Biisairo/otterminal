@@ -1,4 +1,8 @@
-import { test, expect, waitForInit, stubTopic } from './fixtures';
+import * as fs from 'fs';
+import * as path from 'path';
+
+import { test, expect, waitForInit, stubTopic, gotoWithEditors, switchToEditorRoot, openExplorerSide, rmTree } from './fixtures';
+import { cssPath, realPath, TMP } from './osenv';
 
 test.describe('UNSLOP2 — 레일 이름 (FR-UN2-U2-1)', () => {
   test('한 단어 이름은 글자 중간에서 꺾이지 않고 넘치면 말줄임이다', async ({ page }) => {
@@ -24,7 +28,7 @@ test.describe('UNSLOP2 — 레일 이름 (FR-UN2-U2-1)', () => {
 });
 
 test.describe('UNSLOP2 — 경계선 (FR-UN2-C5-1)', () => {
-  test('사이드바·활동 패널 손잡이는 1px 이고 끄는 폭은 15px 이다', async ({ page }) => {
+  test('사이드바·활동 패널 손잡이는 1px 이고 끄는 자리는 패널 쪽 7px·내용 쪽 3.5px 다', async ({ page }) => {
     await waitForInit(page);
     for (const sel of ['#sb-handle', '#agents-handle']) {
       const h = page.locator(sel);
@@ -33,13 +37,14 @@ test.describe('UNSLOP2 — 경계선 (FR-UN2-C5-1)', () => {
         w: Math.round(el.getBoundingClientRect().width),
         hit: Math.round(parseFloat(getComputedStyle(el, '::before').width)),
       }));
-      expect(got, sel).toEqual({ w: 1, hit: 15 });
-      const edge = await h.evaluate((el) => {
+      expect(got, sel).toEqual({ w: 1, hit: 12 });
+      const edge = await h.evaluate((el, s) => {
         const r = el.getBoundingClientRect();
         const y = r.top + r.height / 2;
-        return [-6, 6].map((dx) => el.contains(document.elementFromPoint(r.left + r.width / 2 + dx, y)));
-      });
-      expect(edge, sel + ' 양옆 6px 를 다른 요소가 덮는다').toEqual([true, true]);
+        const toPanel = s === '#sb-handle' ? -1 : 1;
+        return { panel: el.contains(document.elementFromPoint(r.left + r.width / 2 + toPanel * 6, y)), content: el.contains(document.elementFromPoint(r.left + r.width / 2 - toPanel * 3, y)), past: el.contains(document.elementFromPoint(r.left + r.width / 2 - toPanel * 5, y)) };
+      }, sel);
+      expect(edge, sel + ' 패널 쪽 6px·내용 쪽 3px 는 손잡이이고 내용 쪽 5px 는 아니다').toEqual({ panel: true, content: true, past: false });
     }
   });
 });
@@ -70,7 +75,7 @@ test.describe('UNSLOP2 — 지난 대화 (FR-UN2-X4-1)', () => {
     });
     await waitForInit(page);
     if (!(await page.locator('#sb-panel-chat').isVisible())) await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
-    await page.locator('#sb-panel-chat .chat-room[data-room="r1"]').click();
+    await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]').click();
     const texts = page.locator('#area .chat-view.vis .chat-log .chat-msg-text');
     await expect(texts).toHaveText(['지난 글 하나', '지난 내 글']);
     expect(asked.map((b) => JSON.parse(b).room)).toContain('r1');
@@ -208,5 +213,119 @@ test.describe('UNSLOP2 — Claude 자동 전환 폼 (FR-UN2-C2-1)', () => {
       return { cols, inputCols: new Set(ins).size, labelCols: new Set(labs).size, dup };
     });
     expect(got).toEqual({ cols: 2, inputCols: 1, labelCols: 1, dup: false });
+  });
+});
+
+test.describe('UNSLOP2 — 저장 단추 자리 (FR-UN2-C1-1)', () => {
+  test('프로필·간선·Claude 의 저장 단추는 카드 아래 오른쪽 끝에 같은 크기로 선다', async ({ page }) => {
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 800 } });
+    await page.click('#settings-btn');
+    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    const at = async (tab: string, sel: string) => {
+      await page.click('.mtab[data-tab="' + tab + '"]');
+      const b = page.locator(sel);
+      await expect(b).toBeVisible({ timeout: 15000 });
+      return b.evaluate((el) => {
+        const p = el.closest('.mpanel')!;
+        const pr = p.getBoundingClientRect(), cs = getComputedStyle(p);
+        const r = el.getBoundingClientRect();
+        const row = el.parentElement!;
+        return { gap: Math.round(pr.right - parseFloat(cs.paddingRight) - r.right), h: Math.round(r.height), bare: getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)' };
+      });
+    };
+    const pf = await at('profile', '#pf-save');
+    const eg = await at('edges', '#eg-save');
+    const cl = await at('claude', '#panel-claude .cacct-set-auto-save');
+    expect(eg).toEqual(pf);
+    expect(cl).toEqual(pf);
+  });
+});
+
+test.describe('UNSLOP2 — 빈 상태 가운데 (FR-UN2-C4-1)', () => {
+  test('활동 패널의 빈 상태는 세로 가운데에 선다', async ({ page }) => {
+    await page.route('**/api/runs', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ runs: [] }) }));
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 800 } });
+    if (!(await page.locator('#agents-panel.open').count())) await page.keyboard.press('Control+Shift+KeyO');
+    await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
+    const e = page.locator('#agents-panel .ag-sec-empty');
+    await expect(e).toBeVisible();
+    const g = await e.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const p = el.parentElement!.getBoundingClientRect();
+      const prev = el.previousElementSibling, next = el.nextElementSibling;
+      const top = prev ? prev.getBoundingClientRect().bottom : p.top;
+      const bottom = next ? next.getBoundingClientRect().top : p.bottom;
+      return { up: Math.round(r.top - top), down: Math.round(bottom - r.bottom) };
+    });
+    expect(g.up).toBeGreaterThan(40);
+    expect(Math.abs(g.up - g.down)).toBeLessThanOrEqual(2);
+  });
+});
+
+test.describe('UNSLOP2 — 저장소 빈 상태 (FR-UN2-P4-1)', () => {
+  test('빈 안내는 목록 자리 가운데에 서고, 아래 고정 항목은 머리 줄을 가진다', async ({ page }) => {
+    await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 800 } });
+    await page.locator('#sb-tabs .sb-tab[data-panel="repo"]').click();
+    const none = page.locator('#repo-entries .ed-entries-none');
+    await expect(none).toBeVisible();
+    const g = await none.evaluate((el) => {
+      const r = el.getBoundingClientRect(), p = el.parentElement!.getBoundingClientRect();
+      return { up: Math.round(r.top - p.top), down: Math.round(p.bottom - r.bottom), cx: Math.round((r.left + r.right) / 2 - (p.left + p.right) / 2) };
+    });
+    expect(g.up).toBeGreaterThan(40);
+    expect(Math.abs(g.up - g.down)).toBeLessThanOrEqual(2);
+    expect(Math.abs(g.cx)).toBeLessThanOrEqual(2);
+    const head = page.locator('#sb-panel-repo .sbl-fixed-h');
+    await expect(head).toBeVisible();
+    await expect(head).toHaveText('기본 항목');
+    const touch = await head.evaluate((el) => Math.round(document.getElementById('repo-root')!.getBoundingClientRect().top - el.getBoundingClientRect().bottom));
+    expect(touch).toBe(0);
+  });
+});
+
+test.describe('UNSLOP2 — 모바일 검색 막대 (FR-UN2-U4-1)', () => {
+  test('입력칸이 막대 폭의 절반 이상이고, 이전 기록 단추는 이름을 가진 아이콘 단추이며, 자리표시는 검색이다', async ({ page }) => {
+    await waitForInit(page, { mode: 'mobile', viewport: { width: 390, height: 844 } });
+    await page.locator('#m-search-btn').click();
+    const bar = page.locator('#search-bar');
+    await expect(bar).toBeVisible();
+    const g = await bar.evaluate((el) => {
+      const i = el.querySelector('#search-input') as HTMLInputElement;
+      const o = el.querySelector('#search-older') as HTMLElement;
+      const lab = o.querySelector('.ui-btn-label') as HTMLElement | null;
+      return {
+        half: i.getBoundingClientRect().width >= el.getBoundingClientRect().width / 2,
+        icon: !!o.querySelector('svg.ui-icon'),
+        label: lab ? getComputedStyle(lab).display : 'none',
+        name: o.getAttribute('aria-label'),
+        ph: i.placeholder,
+      };
+    });
+    expect(g).toEqual({ half: true, icon: true, label: 'none', name: 'Search older history', ph: '검색' });
+  });
+});
+
+test.describe('UNSLOP2 — 탐색기 경로 (FR-UN2-X3-1·2)', () => {
+  test('머리는 루트 전체 경로(앞쪽 말줄임)이고, 고른 파일의 경로가 아래 줄에 서며 복사된다', async ({ page, request }) => {
+    const dir = realPath(fs.mkdtempSync(path.join(TMP, 'otter-un2-x3-')));
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'a\n');
+    const r = await request.post('/api/editors/add', { data: { path: dir } });
+    expect(r.ok()).toBeTruthy();
+    await gotoWithEditors(page);
+    await switchToEditorRoot(page, dir);
+    await openExplorerSide(page);
+    const head = page.locator('#area .ed-side .ed-explorer .ed-head-name');
+    await expect(head).toHaveText(dir);
+    await expect(head).toHaveAttribute('title', dir);
+    expect(await head.evaluate((e) => getComputedStyle(e).direction)).toBe('rtl');
+    const foot = page.locator('#area .ed-side .ed-explorer .ed-foot');
+    await expect(foot).toBeHidden();
+    await page.locator('#area .ed-side .ed-tree .ed-row[data-path="' + cssPath(path.join(dir, 'a.txt')) + '"]').click();
+    await expect(foot).toBeVisible();
+    await expect(foot.locator('.ed-foot-path')).toHaveText(path.join(dir, 'a.txt'));
+    await page.evaluate(() => { (window as any).__copied = ''; (window as any).ClipboardWriter.write = async (s: string) => { (window as any).__copied = s; return true }; });
+    await foot.locator('.ed-foot-copy').click();
+    expect(await page.evaluate(() => (window as any).__copied)).toBe(path.join(dir, 'a.txt'));
+    rmTree(dir);
   });
 });

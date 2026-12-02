@@ -250,6 +250,11 @@ body.mobile :is(.git-dialog,.ed-side,.git-view) label:has(>:is(input[type=checkb
 body.mobile .search-bar{gap:var(--sp-1);padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4)}
 body.mobile .search-bar input{flex:1 1 80px;min-width:0;min-height:var(--touch-min);font-size:var(--fs-xl)}
 body.mobile .search-bar button{min-width:32px;height:var(--touch-min)}
+body.mobile .search-bar #search-older .ui-btn-label{display:none}
+body.mobile .search-bar{flex-wrap:wrap}
+body.mobile .search-bar::before{content:'';flex-basis:100%;height:0;order:1}
+body.mobile .search-bar>:is(#search-case,#search-word,#search-regex,#search-count,#search-older){order:2}
+body.mobile .search-bar>#search-case{margin-left:auto}
 body.mobile #search-count{min-width:0}
 /* FR-MUX-25: 좁은 폭에서 긴 값(지문 등)이 라벨을 한 글자 폭까지 누르지 않는다 — 라벨에
    하한을 주고, 손잡이가 들어가지 않으면 다음 줄로 내린다. */

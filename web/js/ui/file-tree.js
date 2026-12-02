@@ -179,6 +179,8 @@ class FileTree {
     this.list.setAttribute('role','tree');
     this.list.setAttribute('aria-label',this.app.editor.edName(this.root));
     this.el.appendChild(this.list);
+    this.foot=this._foot();
+    this.el.appendChild(this.foot);
 
     // 행은 reconcile 로 다시 만들어질 수 있다 — 리스너는 컨테이너 하나에만 건다.
     this.list.addEventListener('click',e=>this.selector._onClick(e));
@@ -236,7 +238,8 @@ class FileTree {
   _head(){
     const h=document.createElement('div'); h.className='ed-head';
     const n=document.createElement('span'); n.className='ed-head-name';
-    n.textContent=this.app.editor.edName(this.root); n.title=this.root;
+    const nt=document.createElement('bdi'); nt.textContent=this.app.editor.edHeadPath(this.root);
+    n.appendChild(nt); n.title=this.root;
     h.appendChild(n);
     // FR-EDT-80: 상단 버튼 셋 — 새 파일 · 새 폴더 · 새로고침. 만드는 자리는
     // 선택이 정한다 (FR-EDT-81) — 버튼은 그 규칙을 다시 적지 않는다.
@@ -250,6 +253,24 @@ class FileTree {
     h.appendChild(this._headBtn('ed-head-refresh',EDITOR_TREE_REFRESH,
       EDITOR_TREE_REFRESH_TITLE,()=>this.loader.refresh()));
     return h;
+  }
+
+  _foot(){
+    const f=document.createElement('div'); f.className='ed-foot'; f.hidden=true;
+    const p=document.createElement('span'); p.className='ed-foot-path';
+    f.appendChild(p);
+    f.appendChild(UIKit.button({icon:'copy',title:EDITOR_TREE_COPY_PATH_TITLE,kind:'ghost',size:'sm',cls:'ed-foot-copy',
+      onClick:()=>{ if(this._sel) ClipboardWriter.write(this._sel) }}));
+    return f;
+  }
+
+  _footPaint(){
+    const s=this._sel&&this._sel!==this.root?this._sel:'';
+    this.foot.hidden=!s;
+    const p=this.foot.firstChild;
+    p.replaceChildren();
+    if(s){ const b=document.createElement('bdi'); b.textContent=this.app.editor.edPathTilde(s); p.appendChild(b) }
+    p.title=s;
   }
 
   // 머리의 버튼 하나 — 스프라이트 아이콘이다 (UX_AUDIT_FIX_SRS FR-UXF-100).

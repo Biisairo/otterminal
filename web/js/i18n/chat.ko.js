@@ -39,4 +39,5 @@ I18N.register('ko', {
   'chat.img_gone': '이미지를 받을 수 없습니다',
   'chat.img_alt': '채팅 이미지',
   'chat.img_view': '이미지 보기',
+  'chat.people_n': '참가자 {n}',
 });

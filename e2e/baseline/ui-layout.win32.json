@@ -339,18 +339,27 @@
   "minHeight": "0px"
  },
  "terminal|div.empty.sbl-list.ui-scroll-sm": {
-  "display": "block",
+  "display": "flex",
   "overflowX": "auto",
   "overflowY": "auto",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "row",
+  "flexDirection": "column",
   "minHeight": "0px",
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
  },
  "terminal|div.ed-entries-none": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|div.sbl-fixed-h": {
   "display": "block",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -2146,6 +2155,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "30px"
+ },
+ "git:changes|div.sbl-fixed-h": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
  },
  "git:changes|div.kb-nav.sbl-fixed.ui-scroll-sm": {
   "display": "block",
@@ -4846,6 +4864,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "30px"
+ },
+ "git:diff|div.sbl-fixed-h": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
  },
  "git:diff|div.kb-nav.sbl-fixed.ui-scroll-sm": {
   "display": "block",
@@ -7681,6 +7708,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "30px"
+ },
+ "git:history|div.sbl-fixed-h": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
  },
  "git:history|div.kb-nav.sbl-fixed.ui-scroll-sm": {
   "display": "block",
@@ -10691,6 +10727,15 @@
   "flexDirection": "row",
   "minHeight": "30px"
  },
+ "git:branches|div.sbl-fixed-h": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:branches|div.kb-nav.sbl-fixed.ui-scroll-sm": {
   "display": "block",
   "overflowX": "visible",
@@ -13676,6 +13721,15 @@
   "flexDirection": "row",
   "minHeight": "30px"
  },
+ "git:stash|div.sbl-fixed-h": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:stash|div.kb-nav.sbl-fixed.ui-scroll-sm": {
   "display": "block",
   "overflowX": "visible",
@@ -16418,6 +16472,15 @@
   "flexDirection": "row",
   "minHeight": "30px"
  },
+ "git:console|div.sbl-fixed-h": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:console|div.kb-nav.sbl-fixed.ui-scroll-sm": {
   "display": "block",
   "overflowX": "visible",
@@ -19108,6 +19171,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "30px"
+ },
+ "git:worktrees|div.sbl-fixed-h": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
  },
  "git:worktrees|div.kb-nav.sbl-fixed.ui-scroll-sm": {
   "display": "block",
@@ -21875,6 +21947,15 @@
   "flexDirection": "row",
   "minHeight": "30px"
  },
+ "git:submodules|div.sbl-fixed-h": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:submodules|div.kb-nav.sbl-fixed.ui-scroll-sm": {
   "display": "block",
   "overflowX": "visible",
@@ -24584,6 +24665,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "editor|div.sbl-fixed-h": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "editor|div.kb-nav.sbl-fixed.ui-scroll-sm": {
   "display": "block",
   "overflowX": "visible",
@@ -24875,8 +24965,17 @@
   "flexDirection": "row",
   "minHeight": "auto",
   "clippedY": false,
-  "clippedX": false,
+  "clippedX": true,
   "scrollsY": false
+ },
+ "editor|bdi": {
+  "display": "inline",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "editor|button.ed-head-btn.ed-head-new-file.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
@@ -24949,6 +25048,36 @@
  },
  "editor|div.ed-file.ed-row": {
   "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|div.ed-foot[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|span.ed-foot-path": {
+  "display": "inline",
+  "overflowX": "hidden",
+  "overflowY": "hidden",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px",
+  "clippedY": false,
+  "clippedX": false,
+  "scrollsY": false
+ },
+ "editor|button.ed-foot-copy.ui-btn.ui-btn-ghost.ui-btn-icon.ui-btn-sm": {
+  "display": "inline-flex",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",

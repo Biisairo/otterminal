@@ -108,13 +108,14 @@ class ChatViews extends Controller {
       onClick:e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();this._chatNotifyMenu(v,{x:r.left,y:r.bottom})}});
     // UIUX_SWEEP_SRS FR-UXS-31 (D-UXS-4): 모바일은 참가자 칸 대신 이 단추로 시트를 연다(데스크톱에서는 감춘다).
     v.peopleBtn=UIKit.button({label:t('chat.people'),kind:'ghost',size:'sm',cls:'chat-people-btn',title:TIP_CHAT_PEOPLE,
-      onClick:e=>{e.stopPropagation();this._chatPeopleSheet(v,true)}});
-    meta.append(v.metaText,v.peopleBtn,v.notify);
+      onClick:e=>{e.stopPropagation();this._chatPeopleSheet(v,!v.root.classList.contains('people-open'))}});
+    meta.append(v.metaText,v.notify);
     // EDGE_MESH_SRS FR-EGM-56: 개인채팅 상대 노드가 간선이 아닌 온라인 망 이웃이면 간선 초대를 보낸다.
     v.invite=UIKit.button({label:t('edge.invite_send'),kind:'ghost',size:'sm',cls:'chat-edge-invite',
       title:TIP_EDGE_INVITE_SEND,onClick:e=>{e.stopPropagation();if(v.invitePeer) this.app.edges._egInviteSend(v.invitePeer)}});
     v.invite.hidden=true;
-    top.append(title,kind,v.invite,UIKit.button({icon:'ellipsis',title:TIP_CHAT_ROOM_ACTIONS,kind:'ghost',size:'sm',cls:'chat-more',
+    title.addEventListener('click',()=>root.classList.toggle('head-open'));
+    top.append(title,kind,v.invite,v.peopleBtn,UIKit.button({icon:'ellipsis',title:TIP_CHAT_ROOM_ACTIONS,kind:'ghost',size:'sm',cls:'chat-more',
       onClick:e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();this._chatViewMenu(v,{x:r.left,y:r.bottom})}}));
     head.append(top,purpose,meta);
     const main=domEl('div','chat-main');
@@ -274,6 +275,7 @@ class ChatViews extends Controller {
       v.purpose.title=r.purpose||'';   // FR-UXS-36: 말줄임된 목적의 전체
       v.purpose.hidden=!r.purpose;
       v.metaText.textContent=chatRoomMeta(r,meId);
+      v.peopleBtn.querySelector('.ui-btn-label').textContent=t('chat.people_n',{n:(r.people||[]).length});
       v.notify.querySelector('.ui-btn-label').textContent=t('chat.notify_is',{level:chatNotifyLabel(r.notify)});
     }
     v.notify.disabled=!(r&&r.joined);

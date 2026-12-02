@@ -54,7 +54,7 @@ export async function openImageRoom(page: Page, opts: { mobile?: boolean; failUp
     await waitForInit(page);
   }
   await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
-  await page.locator('#sb-panel-chat .chat-room[data-room="r1"]').click();
+  await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]').click();
   await expect(page.locator(VIEW + ' .chat-title')).toHaveText('#ops');
   return seen;
 }

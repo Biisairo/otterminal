@@ -150,10 +150,10 @@ class ChatController extends Controller {
     const me=this._chatMe(),meId=me&&me.id;
     const out=[{t:'row',sec:'chats',id:'act',el:this._chatActEl()},
       {t:'row',sec:'chats',id:'h-rooms',el:domEl('div','chat-sub-h',t('chat.rooms'))}];
-    const rooms=this._chatRooms().slice().sort((a,b)=>(b.joined?1:0)-(a.joined?1:0)||chatRoomTitle(a,meId).localeCompare(chatRoomTitle(b,meId)));
-    this._chatRoomOrder=rooms.map(r=>r.id);
-    if(!rooms.length) out.push({t:'row',sec:'chats',id:'no-rooms',el:domEl('div','ui-empty chat-none',t('chat.no_rooms'))});
-    for(const r of rooms) out.push({t:'row',sec:'chats',id:'room:'+r.id,el:this._chatRoomRowEl(r,meId)});
+    const groups=chatListGroups(this._chatRooms(),meId);
+    this._chatRoomOrder=groups.open.map(r=>r.id).concat(groups.mine.filter(r=>r.kind==='direct').map(r=>r.id));
+    if(!groups.open.length) out.push({t:'row',sec:'chats',id:'no-rooms',el:domEl('div','ui-empty chat-none',t('chat.no_rooms'))});
+    for(const r of groups.open) out.push({t:'row',sec:'chats',id:'room:'+r.id,el:this._chatRoomRowEl(r,meId)});
     out.push({t:'row',sec:'chats',id:'h-online',el:domEl('div','chat-sub-h',t('chat.online'))});
     const on=c.online||{};
     for(const n of on.nodes||[]){
@@ -162,6 +162,9 @@ class ChatController extends Controller {
         out.push({t:'row',sec:'chats',id:'p:'+p.id,el:this._chatPersonEl(p,meId)});
       }
     }
+    out.push({t:'row',sec:'chats',id:'h-mine',el:domEl('div','chat-sub-h',t('chat.mine'))});
+    if(!groups.mine.length) out.push({t:'row',sec:'chats',id:'no-mine',el:domEl('div','ui-empty chat-none',t('chat.no_mine'))});
+    for(const r of groups.mine) out.push({t:'row',sec:'chats',id:'mine:'+r.id,el:this._chatRoomRowEl(r,meId,true)});
     return out;
   }
 
@@ -172,9 +175,9 @@ class ChatController extends Controller {
     return d;
   }
 
-  _chatRoomRowEl(r,meId){
+  _chatRoomRowEl(r,meId,mine){
     const sel=this._chatRoomsSel&&this._chatRoomsSel.sel.has(r.id);
-    const row=domEl('div','chat-row chat-room'+(r.joined?' joined':'')+(sel?' sel':'')+(this._chatS().alarmed(r.id)?' attn':''));
+    const row=domEl('div','chat-row chat-room'+(mine?' chat-mine':'')+(r.joined?' joined':'')+(sel?' sel':'')+(this._chatS().alarmed(r.id)?' attn':''));
     row.dataset.room=r.id;
     const title=chatRoomTitle(r,meId);
     row.title=title;

@@ -86,6 +86,13 @@ class EditorController extends Controller {
 
   // FR-NOT-9: 고정 행 둘은 경로에서 이름을 뽑지 않는다 — 파생시키면 `~` 가
   // 홈 디렉터리 이름이 되고 메모장이 `notes` 가 된다.
+  edHeadPath(root){
+    if(root===this._edHome()||(root&&(root===this.edNotes()||root===this._edPlugins()))) return this.edName(root);
+    return pathTilde(this._edHome(),root);
+  }
+
+  edPathTilde(p){ return pathTilde(this._edHome(),p) }
+
   edName(root){
     if(root===this._edHome()) return EDITOR_ROOT_NAME;
     if(root&&root===this.edNotes()) return EDITOR_NOTES_NAME;

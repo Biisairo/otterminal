@@ -46,7 +46,7 @@ async function addMsgs(page: Page, from: number, n: number) {
 
 async function openRoom(page: Page, room: string, title: string) {
   if (!(await page.locator('#sb-panel-chat').isVisible())) await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
-  await page.locator('#sb-panel-chat .chat-room[data-room="' + room + '"]').click();
+  await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="' + room + '"]').click();
   await expect(page.locator(VIEW + ' .chat-title')).toHaveText(title);
 }
 

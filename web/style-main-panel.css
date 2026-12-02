@@ -187,6 +187,8 @@ body.mobile #sb-panel-windows #add-sandbox-window{margin:-8px -8px -8px auto}
 /* 히트 영역은 킷 `.ui-resize-handle` 이 넓힌다 (FR-CMP-86). */
 #sb-handle{width:1px;flex-shrink:0;cursor:col-resize;background:var(--border-strong);--ui-resize-hit:7px;z-index:var(--z-raised)}
 #sb-handle:hover{background:var(--accent)}
+#sb-handle::before{right:calc(var(--ui-resize-hit) * -0.5)}
+html[data-sb-side="right"] #sb-handle::before{left:calc(var(--ui-resize-hit) * -0.5);right:calc(var(--ui-resize-hit) * -1)}
 
 /* ── 접힌 사이드바 = 아이콘 레일 (SIDEBAR_COLLAPSE_SRS 묶음 SBC) ──
 
@@ -227,7 +229,7 @@ body.mobile #sb-panel-windows #add-sandbox-window{margin:-8px -8px -8px auto}
 #sidebar[data-rail] .sbl-badge,
 #sidebar[data-rail] .sbl-x,
 #sidebar[data-rail] .sbl-none,
-#sidebar[data-rail] .ed-entries-none{display:none}
+#sidebar[data-rail] :is(.ed-entries-none,.sbl-fixed-h){display:none}
 /* 여백이 작아야 점(5px)과 글자가 40px 안에 함께 든다 — 펼침의 10px 로는
    글자에 7px 밖에 남지 않는다.
    RAIL_CHAT_USAGE_SRS FR-RCU-6 (D-RCU-4): 이전 — 여백·간격 3px, 이름 칸 25px. 고른 행만 굵기 500 이어서

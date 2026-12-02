@@ -98,6 +98,15 @@ function chatRoomTitle(room,meId){
   return other?chatName(other.label,other.id,meId):t('chat.direct');
 }
 
+function chatListGroups(rooms,meId){
+  const list=Array.isArray(rooms)?rooms:[];
+  const by=(a,b)=>chatRoomTitle(a,meId).localeCompare(chatRoomTitle(b,meId));
+  return {
+    open:list.filter(r=>r.kind!=='direct').sort(by),
+    mine:list.filter(r=>r.joined).sort((a,b)=>(a.kind==='direct'?1:0)-(b.kind==='direct'?1:0)||by(a,b)),
+  };
+}
+
 /**
  * 참가자의 표시 이름 (ISSUE_TREE_CHAT_SRS FR-CUX-9). 원래 이름은 `<노드>/<탭>` 이다(FR-PCH-46). 내 노드의 참가자는
  * 탭 이름, 다른 노드는 `<노드> › <탭>` 이다. 노드는 id 의 지문(마지막 `-` 앞)으로 가른다.

@@ -215,6 +215,7 @@
         <button id="repo-add" class="ui-btn" title="Add a repository or folder"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg><span class="ui-btn-label" data-i18n="html.btn_repo_add">Add</span></button>
       </div>
       <div id="repo-entries"></div>
+      <div class="sbl-fixed-h" data-i18n="html.repo_fixed_head">Built-in</div>
       <div id="repo-root"></div>
     </div>
     <!-- CHAT_WINDOW_SRS FR-CW-21: `채팅` 탭의 본문 — 새 그룹 대화 · 방 · 온라인. 그리기는 chat-window.js 다. -->
@@ -304,7 +305,7 @@
       <button id="search-regex" class="ui-btn ui-btn-sm" title="Use regular expression" data-i18n="html.search_regex">.*</button>
       <span id="search-count"></span>
       <!-- PERF D-21: 브라우저 버퍼 위의 기록은 데몬 저장소에서 찾는다. -->
-      <button id="search-older" class="ui-btn ui-btn-sm" title="Search older history" data-i18n="html.search_older">Search older history</button>
+      <button id="search-older" class="ui-btn ui-btn-sm" title="Search older history" aria-label="Search older history"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-archive"/></svg><span class="ui-btn-label" data-i18n="html.search_older">Search older history</span></button>
       <div id="search-older-list" class="search-older-list ui-scroll-sm" hidden></div>
       <button id="search-close" class="ui-btn ui-btn-icon ui-btn-sm ui-btn-ghost" title="Close (Esc)" aria-label="Close"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>

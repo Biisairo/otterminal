@@ -120,6 +120,7 @@ class FileTreePaint {
     });
     // FR-EXR-3: 루트의 선택은 **머리**가 보인다 — 뿌리에는 행이 없다(위 `_items`).
     this.tree.head.classList.toggle('sel',this.tree._sel===this.tree.root);
+    this.tree._footPaint();
     // D-A11Y-11: 앵커가 행이면 그 행을 가리킨다. 루트·없음이면 가리키는 것이 없다.
     const sel=this.tree.list.querySelector('.ed-row.sel');
     if(sel&&sel.id) this.tree.list.setAttribute('aria-activedescendant',sel.id);

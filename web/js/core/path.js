@@ -86,6 +86,14 @@ function pathUnder(root,p){
  * Changes 머리의 리포명 자리에 절대경로가 통째로 찍혔다). 구분자는 `pathSep` 이
  * 그 경로에게 묻는다.
  */
+function pathTilde(home,p){
+  const s=String(p==null?'':p);
+  if(!home||!pathUnder(home,s)) return s;
+  const sep=pathSep(s);
+  const base=home.endsWith(sep)?home.slice(0,-sep.length):home;
+  return s===base?'~':'~'+s.slice(base.length);
+}
+
 function pathBase(p){
   const s=String(p==null?'':p);
   if(!s) return '';

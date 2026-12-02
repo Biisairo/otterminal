@@ -17,7 +17,7 @@ const FILES = ['ui/file-tree-obs.js', 'ui/file-tree-store.js', 'ui/file-tree.js'
   'ui/file-tree-download.js'];
 
 const PROTO = [
-  '_buildDom:function', '_busy:get', '_dirOwn:getset', '_dirSt:getset', '_gitBusy:getset', '_gitOff:getset', '_gitOn:getset',
+  '_buildDom:function', '_busy:get', '_dirOwn:getset', '_dirSt:getset', '_foot:function', '_footPaint:function', '_gitBusy:getset', '_gitOff:getset', '_gitOn:getset',
   '_gitRetryAt:getset', '_head:function', '_headBtn:function', '_ign:get', '_ignOff:getset', '_join:function', '_kids:getset',
   '_paintAll:function', '_partial:getset', '_rel:function', '_repoPrefix:getset', '_restoreEditFocus:function',
   '_restoreOwnFocus:function', '_st:getset', '_stampBusy:getset', '_stampOff:getset', 'destroy:function', 'mount:function',

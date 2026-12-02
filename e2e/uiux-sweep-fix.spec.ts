@@ -386,7 +386,7 @@ async function openChatRoom(page: Page, mobile: boolean, width: number) {
     await page.locator('#m-drawer-toggle').click();
   }
   await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
-  await page.locator('#sb-panel-chat .chat-room[data-room="r1"]').click();
+  await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]').click();
   await expect(page.locator('#area .chat-view.vis .chat-title')).toHaveText('#release-coordination-room');
   const fence = String.fromCharCode(96).repeat(3);
   await page.evaluate(({ me, fence }) => {
@@ -453,6 +453,36 @@ test.describe('묶음 E — 채팅', () => {
     await expect(sheet).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
+  });
+
+  test('FR-UN2-X1-1·2: 모바일 방 머리는 한 줄이고, 참가자는 머리 아래에 펴져 글 목록을 덮지 않는다', async ({ page }) => {
+    await openChatRoom(page, true, 390);
+    const head = page.locator(VIEW + ' .chat-head');
+    await expect(head.locator('.chat-head-meta')).toBeHidden();
+    await expect(head.locator('.chat-purpose')).toBeHidden();
+    const btn = head.locator('.chat-head-top .chat-people-btn');
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveText(/^참가자 \d+$/);
+    const tops = await head.evaluate((h) => new Set(Array.from(h.querySelectorAll('.chat-head-top > *')).filter((e) => (e as HTMLElement).offsetParent).map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))).size);
+    expect(tops).toBe(1);
+    await head.locator('.chat-title').click();
+    await expect(head.locator('.chat-head-meta')).toBeVisible();
+    await head.locator('.chat-title').click();
+    await expect(head.locator('.chat-head-meta')).toBeHidden();
+    await btn.click();
+    const people = page.locator(VIEW + ' .chat-people');
+    await expect(people).toBeVisible();
+    const g = await page.evaluate((v) => {
+      const p = document.querySelector(v + ' .chat-people')!.getBoundingClientRect();
+      const l = document.querySelector(v + ' .chat-log')!.getBoundingClientRect();
+      const h = document.querySelector(v + ' .chat-head')!.getBoundingClientRect();
+      return { below: Math.round(p.top - h.bottom), apart: l.top >= p.bottom - 1, log: Math.round(l.height) };
+    }, VIEW);
+    expect(g.below).toBe(0);
+    expect(g.apart).toBe(true);
+    expect(g.log).toBeGreaterThan(150);
+    await btn.click();
+    await expect(people).toBeHidden();
   });
 
   test('V-UXS-30 (FR-UXS-30): 데스크톱은 참가자 칸이 그대로이고 시트 단추가 없다', async ({ page }) => {
