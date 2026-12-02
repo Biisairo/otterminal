@@ -78,7 +78,10 @@ function reconcileList(container,items,o){
     let el=old.get(k);
     if(el){
       old.delete(k);
-      if(el.dataset[RPT_ROW_SIG]!==s){container.removeChild(el);el=null}
+      if(el.dataset[RPT_ROW_SIG]!==s){
+        if(o.update&&o.update(el,item)) el.dataset[RPT_ROW_SIG]=s;
+        else{container.removeChild(el);el=null}
+      }
     }
     if(!el){
       el=o.build(item);

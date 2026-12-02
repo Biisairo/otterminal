@@ -236,6 +236,11 @@ class AgentsController extends Controller {
         :it.t==='row'?it.el
         :it.t==='foot'?this.list._actUsageFootEl(it.view)
         :this._agCardEl(panel,it.toolId,it.info,it.loc),
+      update:(el,it)=>{
+        if(it.t!=='card') return false;
+        this._agCardFill(el,it.toolId,it.info,it.loc);
+        return true;
+      },
     };
     // PANEL_TEMPLATE_SRS FR-PNT-1·2: 머리(탭 줄 → 끝 단추)는 몸통 스크롤 밖의 `#agents-head` 다.
     // ACTIVITY_STATE_SUBAGENT_SRS FR-ASV-40 (D-ASV-12): Usage 바닥도 스크롤 몸통 밖에 그린다.
@@ -411,38 +416,10 @@ class AgentsController extends Controller {
   }
 
   _agCardEl(panel,toolId,info,loc){
-    info=info||{};
     const card=document.createElement('div');
-    card.className='ag-card'+(this.app.attn.attnHas(toolId)?' attn':'')+(toolId===this.app.attn._agFocusedTool()?' focused':'');
+    card.className='ag-card';
     card.dataset.toolid=toolId;
-    // FR-NAM-1·6: 도구 이름은 한 자리에서 온다 — 에이전트 패널이 화면의 탭과
-    // 다른 이름을 부르면 어느 도구인지 짚을 수 없다.
-    // FR-AGG-13: 창 이름은 머리가 말한다. 카드에는 도구 이름만 남는다.
-    const locDiv=document.createElement('div');locDiv.className='ag-loc';
-    locDiv.textContent=this.app.tool.life._toolName(toolId,loc.tab.name||toolId);
-    /**
-     * UX_AUDIT_FIX_SRS FR-UXF-25: 첫 줄은 상태 기호 · 탭 이름, 둘째 줄은 상태·도구 · detail 이다.
-     *   이전: detail → 탭 이름(작은 보조 글자) → `● working · Edit` 차례로 세 줄
-     *   이유: 카드의 주인공(어느 탭인가)이 가장 작은 글자였다 (진단 D16·M12)
-     */
-    const dot=document.createElement('span');dot.className='ag-dot';
-    if(info.state) dot.classList.add(info.state);
-    dot.appendChild(agentStateIcon(info.state));  // UX_AUDIT_FIX_SRS FR-UXF-100
-    const head=document.createElement('div');head.className='ag-line ag-line-head';
-    head.append(dot,locDiv);
-    const st=document.createElement('span');st.className='ag-state';
-    if(info.state) st.classList.add(info.state); // 상태별 색(.ag-state.working 등)
-    st.textContent=(AGENT_STATE_LABEL[info.state]||info.state)+(info.tool?' · '+info.tool:'');
-    const what=document.createElement('div');what.className='ag-line ag-line-what';
-    what.appendChild(st);
-    if(info.detail){const dt=document.createElement('span');dt.className='ag-detail';dt.textContent=info.detail;what.appendChild(dt);}
-    card.append(head,what);
-    if(info.state) card.title=st.textContent; // UX_BATCH14_SRS FR-RAS-2: 레일은 상태 글을 감추므로 마우스로 읽는다
-    const uv=agentUsageView(info.usage); // FR-ACU-10·11
-    if(uv) card.appendChild(this._agUsageEl(uv));
-    const subs=Array.isArray(info.subagents)?info.subagents:[];
-    // UX_BATCH12_SRS FR-SVL-1: 서브에이전트는 언제나 카드 안의 목록이다 (FR-ASV-34).
-    for(const s of subs) card.appendChild(this.sub._agSubagentEl(agentSubagentView(s))); // FR-SAU-20
+    this._agCardFill(card,toolId,info,loc);
     // FR-ATA-6: 해제는 jumpToTool 이 한다. PANEL_TEMPLATE_SRS FR-PNT-15: 이동했으면 모바일 시트를 닫는다.
     card.addEventListener('click',()=>{this.app.attn.jumpToTool(toolId);if(this.app.mobile.nav.actSheetLeave)this.app.mobile.nav.actSheetLeave()});
     // FR-AAP-21: 창 사이드바와 동일한 native DnD. drop(즉시) 1순위, dragend 폴백.
@@ -469,5 +446,41 @@ class AgentsController extends Controller {
     // dragend 는 시각 정리만 — 패널 밖 release 는 취소(순서 불변, snap-back 깜빡임 방지).
     card.addEventListener('dragend',()=>{this.app.drag=null;card.classList.remove('dragging');panel.querySelectorAll('.ag-card').forEach(c=>c.classList.remove('drag-above','drag-below'))});
     return card;
+  }
+
+  _agCardFill(card,toolId,info,loc){
+    info=info||{};
+    card.classList.toggle('attn',this.app.attn.attnHas(toolId));
+    card.classList.toggle('focused',toolId===this.app.attn._agFocusedTool());
+    // FR-NAM-1·6: 도구 이름은 한 자리에서 온다 — 에이전트 패널이 화면의 탭과
+    // 다른 이름을 부르면 어느 도구인지 짚을 수 없다.
+    // FR-AGG-13: 창 이름은 머리가 말한다. 카드에는 도구 이름만 남는다.
+    const locDiv=document.createElement('div');locDiv.className='ag-loc';
+    locDiv.textContent=this.app.tool.life._toolName(toolId,loc.tab.name||toolId);
+    /**
+     * UX_AUDIT_FIX_SRS FR-UXF-25: 첫 줄은 상태 기호 · 탭 이름, 둘째 줄은 상태·도구 · detail 이다.
+     *   이전: detail → 탭 이름(작은 보조 글자) → `● working · Edit` 차례로 세 줄
+     *   이유: 카드의 주인공(어느 탭인가)이 가장 작은 글자였다 (진단 D16·M12)
+     */
+    const dot=document.createElement('span');dot.className='ag-dot';
+    if(info.state) dot.classList.add(info.state);
+    dot.appendChild(agentStateIcon(info.state));  // UX_AUDIT_FIX_SRS FR-UXF-100
+    const head=document.createElement('div');head.className='ag-line ag-line-head';
+    head.append(dot,locDiv);
+    const st=document.createElement('span');st.className='ag-state';
+    if(info.state) st.classList.add(info.state); // 상태별 색(.ag-state.working 등)
+    st.textContent=(AGENT_STATE_LABEL[info.state]||info.state)+(info.tool?' · '+info.tool:'');
+    const what=document.createElement('div');what.className='ag-line ag-line-what';
+    what.appendChild(st);
+    if(info.detail){const dt=document.createElement('span');dt.className='ag-detail';dt.textContent=info.detail;what.appendChild(dt);}
+    const kids=[head,what];
+    if(info.state) card.title=st.textContent; // UX_BATCH14_SRS FR-RAS-2: 레일은 상태 글을 감추므로 마우스로 읽는다
+    else card.removeAttribute('title');
+    const uv=agentUsageView(info.usage); // FR-ACU-10·11
+    if(uv) kids.push(this._agUsageEl(uv));
+    const subs=Array.isArray(info.subagents)?info.subagents:[];
+    // UX_BATCH12_SRS FR-SVL-1: 서브에이전트는 언제나 카드 안의 목록이다 (FR-ASV-34).
+    for(const s of subs) kids.push(this.sub._agSubagentEl(agentSubagentView(s))); // FR-SAU-20
+    card.replaceChildren(...kids);
   }
 }
