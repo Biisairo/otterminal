@@ -290,8 +290,8 @@ test.describe('킷 컴포넌트 (KIT_COMPONENTS_SRS)', () => {
     };
     // 짧은 탭 — 넘치지 않으므로 **페이드가 없어야** 한다. 늘 흐리면 그것은
     // 정보가 아니라 장식이다.
-    const short = await read('theme', '');
-    expect(short.over, 'Theme 이 넘친다 — 검사의 전제가 깨졌다').toBe(false);
+    const short = await read('notify', '');
+    expect(short.over, 'Notify 가 넘친다 — 검사의 전제가 깨졌다').toBe(false);
     expect(short.mark, '넘치지 않는데 표식이 섰다').toBe('');
 
     // 긴 탭 — 넘치므로 아래쪽이 흐려진다.

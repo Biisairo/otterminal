@@ -17,7 +17,16 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const GATE = join(ROOT, 'scripts', 'check-boot-bytes.mjs');
 const s = (src) => stripComments(Buffer.from(src)).toString();
 
-test('주석 걷기는 서버 js_strip 과 같다 — 주석·줄 끝 공백만 걷고 줄 수는 그대로', () => {
+test('줄 앞 들여쓰기도 걷는다 — 줄 수는 그대로, 템플릿·문자열 안은 그대로 (D-85)', () => {
+  assert.equal(s('  if (a) {\n    // 왜\n\t\tb();\n  }\n'), 'if (a) {\n\nb();\n}\n');
+  assert.equal(s('  a();\r\n    b();\r\n'), 'a();\r\nb();\r\n');
+  assert.equal(s('  /* x */ f();\n'), 'f();\n');
+  const tpl = "var t = `a\n    b ${x}\n    c`;\nvar q = 'p\\\n    q';\n";
+  assert.equal(s(tpl), tpl);
+  assert.equal(s('f(`${\n    a\n}  x\n  y`);\n'), 'f(`${\na\n}  x\n  y`);\n');
+});
+
+test('주석 걷기는 서버 js_strip 과 같다 — 주석·줄 끝 공백을 걷고 줄 수는 그대로', () => {
   assert.equal(s('a = 1; // 끝\nb = 2;\n'), 'a = 1;\nb = 2;\n');
   assert.equal(s('/**\n * 설명\n */\nfunction f() {}\n'), '\n\n\nfunction f() {}\n');
   assert.equal(s('return/**/x;\n'), 'return x;\n');

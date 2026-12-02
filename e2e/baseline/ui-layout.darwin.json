@@ -1115,7 +1115,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "terminal|span.seed-ctl": {
+ "terminal|span.tc-ctl": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -1124,7 +1124,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "terminal|span.seed-swatches": {
+ "terminal|span.tc-swatches": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -1133,10 +1133,28 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "terminal|input.seed-color": {
+ "terminal|span.tc-now": {
   "display": "block",
-  "overflowX": "clip",
-  "overflowY": "clip",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|code.tc-hex": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|button.tc-reset.ui-btn.ui-btn-sm": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -1147,6 +1165,42 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|div.tc-sliders": {
+  "display": "grid",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|label.tc-axis": {
+  "display": "contents",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|input.tc-range": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|output.tc-val": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
@@ -1202,7 +1256,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "terminal|div.ds-hint.seed-hint[hidden]": {
+ "terminal|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -3833,7 +3887,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:changes|span.seed-ctl": {
+ "git:changes|span.tc-ctl": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -3842,7 +3896,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:changes|span.seed-swatches": {
+ "git:changes|span.tc-swatches": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -3851,10 +3905,28 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:changes|input.seed-color": {
+ "git:changes|span.tc-now": {
   "display": "block",
-  "overflowX": "clip",
-  "overflowY": "clip",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|code.tc-hex": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|button.tc-reset.ui-btn.ui-btn-sm": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -3865,6 +3937,42 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|div.tc-sliders": {
+  "display": "grid",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|label.tc-axis": {
+  "display": "contents",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|input.tc-range": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|output.tc-val": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
@@ -3920,7 +4028,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:changes|div.ds-hint.seed-hint[hidden]": {
+ "git:changes|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -6686,7 +6794,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:diff|span.seed-ctl": {
+ "git:diff|span.tc-ctl": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -6695,7 +6803,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:diff|span.seed-swatches": {
+ "git:diff|span.tc-swatches": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -6704,10 +6812,28 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:diff|input.seed-color": {
+ "git:diff|span.tc-now": {
   "display": "block",
-  "overflowX": "clip",
-  "overflowY": "clip",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|code.tc-hex": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|button.tc-reset.ui-btn.ui-btn-sm": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -6718,6 +6844,42 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|div.tc-sliders": {
+  "display": "grid",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|label.tc-axis": {
+  "display": "contents",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|input.tc-range": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|output.tc-val": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
@@ -6773,7 +6935,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:diff|div.ds-hint.seed-hint[hidden]": {
+ "git:diff|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -9713,7 +9875,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:history|span.seed-ctl": {
+ "git:history|span.tc-ctl": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -9722,7 +9884,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:history|span.seed-swatches": {
+ "git:history|span.tc-swatches": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -9731,10 +9893,28 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:history|input.seed-color": {
+ "git:history|span.tc-now": {
   "display": "block",
-  "overflowX": "clip",
-  "overflowY": "clip",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|code.tc-hex": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|button.tc-reset.ui-btn.ui-btn-sm": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -9745,6 +9925,42 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|div.tc-sliders": {
+  "display": "grid",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|label.tc-axis": {
+  "display": "contents",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|input.tc-range": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|output.tc-val": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
@@ -9800,7 +10016,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:history|div.ds-hint.seed-hint[hidden]": {
+ "git:history|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -12716,7 +12932,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:branches|span.seed-ctl": {
+ "git:branches|span.tc-ctl": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -12725,7 +12941,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:branches|span.seed-swatches": {
+ "git:branches|span.tc-swatches": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -12734,10 +12950,28 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:branches|input.seed-color": {
+ "git:branches|span.tc-now": {
   "display": "block",
-  "overflowX": "clip",
-  "overflowY": "clip",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|code.tc-hex": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|button.tc-reset.ui-btn.ui-btn-sm": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -12748,6 +12982,42 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|div.tc-sliders": {
+  "display": "grid",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|label.tc-axis": {
+  "display": "contents",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|input.tc-range": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|output.tc-val": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
@@ -12803,7 +13073,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:branches|div.ds-hint.seed-hint[hidden]": {
+ "git:branches|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -15476,7 +15746,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:stash|span.seed-ctl": {
+ "git:stash|span.tc-ctl": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -15485,7 +15755,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:stash|span.seed-swatches": {
+ "git:stash|span.tc-swatches": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -15494,10 +15764,28 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:stash|input.seed-color": {
+ "git:stash|span.tc-now": {
   "display": "block",
-  "overflowX": "clip",
-  "overflowY": "clip",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|code.tc-hex": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|button.tc-reset.ui-btn.ui-btn-sm": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -15508,6 +15796,42 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|div.tc-sliders": {
+  "display": "grid",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|label.tc-axis": {
+  "display": "contents",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|input.tc-range": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|output.tc-val": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
@@ -15563,7 +15887,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:stash|div.ds-hint.seed-hint[hidden]": {
+ "git:stash|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -18185,7 +18509,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:console|span.seed-ctl": {
+ "git:console|span.tc-ctl": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -18194,7 +18518,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:console|span.seed-swatches": {
+ "git:console|span.tc-swatches": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -18203,10 +18527,28 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:console|input.seed-color": {
+ "git:console|span.tc-now": {
   "display": "block",
-  "overflowX": "clip",
-  "overflowY": "clip",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|code.tc-hex": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|button.tc-reset.ui-btn.ui-btn-sm": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -18217,6 +18559,42 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|div.tc-sliders": {
+  "display": "grid",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|label.tc-axis": {
+  "display": "contents",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|input.tc-range": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|output.tc-val": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
@@ -18272,7 +18650,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:console|div.ds-hint.seed-hint[hidden]": {
+ "git:console|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -20969,7 +21347,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:worktrees|span.seed-ctl": {
+ "git:worktrees|span.tc-ctl": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -20978,7 +21356,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:worktrees|span.seed-swatches": {
+ "git:worktrees|span.tc-swatches": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -20987,10 +21365,28 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:worktrees|input.seed-color": {
+ "git:worktrees|span.tc-now": {
   "display": "block",
-  "overflowX": "clip",
-  "overflowY": "clip",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|code.tc-hex": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|button.tc-reset.ui-btn.ui-btn-sm": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -21001,6 +21397,42 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|div.tc-sliders": {
+  "display": "grid",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|label.tc-axis": {
+  "display": "contents",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|input.tc-range": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|output.tc-val": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
@@ -21056,7 +21488,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:worktrees|div.ds-hint.seed-hint[hidden]": {
+ "git:worktrees|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -23687,7 +24119,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:submodules|span.seed-ctl": {
+ "git:submodules|span.tc-ctl": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -23696,7 +24128,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:submodules|span.seed-swatches": {
+ "git:submodules|span.tc-swatches": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -23705,10 +24137,28 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:submodules|input.seed-color": {
+ "git:submodules|span.tc-now": {
   "display": "block",
-  "overflowX": "clip",
-  "overflowY": "clip",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|code.tc-hex": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|button.tc-reset.ui-btn.ui-btn-sm": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -23719,6 +24169,42 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|div.tc-sliders": {
+  "display": "grid",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|label.tc-axis": {
+  "display": "contents",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|input.tc-range": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|output.tc-val": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
@@ -23774,7 +24260,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:submodules|div.ds-hint.seed-hint[hidden]": {
+ "git:submodules|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -25589,7 +26075,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "editor|span.seed-ctl": {
+ "editor|span.tc-ctl": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -25598,7 +26084,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "editor|span.seed-swatches": {
+ "editor|span.tc-swatches": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -25607,10 +26093,28 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "editor|input.seed-color": {
+ "editor|span.tc-now": {
   "display": "block",
-  "overflowX": "clip",
-  "overflowY": "clip",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|code.tc-hex": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|button.tc-reset.ui-btn.ui-btn-sm": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
@@ -25621,6 +26125,42 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|div.tc-sliders": {
+  "display": "grid",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|label.tc-axis": {
+  "display": "contents",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|input.tc-range": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|output.tc-val": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
@@ -25676,7 +26216,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "editor|div.ds-hint.seed-hint[hidden]": {
+ "editor|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",

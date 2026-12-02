@@ -1,5 +1,5 @@
-//! 묶음 JS 주석 걷기 (PERF_OPTIMIZATION_SRS D-35, perf 이슈 3.4.10).
-//! 주석과 줄 끝 공백만 걷는다. 줄바꿈·들여쓰기·문자열·정규식·템플릿은 그대로다.
+//! 묶음 JS 주석 걷기 (PERF_OPTIMIZATION_SRS D-35·D-85, perf 이슈 3.4.10).
+//! 주석·줄 끝 공백·줄 앞 들여쓰기를 걷는다. 줄바꿈·문자열·정규식·템플릿은 그대로다.
 
 use crate::js_strip::strip_comments;
 
@@ -25,10 +25,23 @@ fn block_comment_keeps_its_newlines() {
 }
 
 #[test]
-fn indentation_is_kept() {
+fn indentation_goes_but_lines_stay() {
+    let src = "  if (a) {\n    // 왜\n\t\tb();\n  }\n";
+    let out = strip(src);
+    assert_eq!(out, "if (a) {\n\nb();\n}\n");
+    assert_eq!(lines(out.as_str()), lines(src));
+    assert_eq!(strip("  a();\r\n    b();\r\n"), "a();\r\nb();\r\n");
+    assert_eq!(strip("  /* x */ f();\n"), "f();\n");
+    assert_eq!(strip("/**\n * 설명\n */\n  g();\n"), "\n\n\ng();\n");
+}
+
+#[test]
+fn indentation_inside_templates_and_strings_stays() {
+    let src = "var t = `a\n    b ${x}\n    c`;\nvar s = 'p\\\n    q';\n";
+    assert_eq!(strip(src), src);
     assert_eq!(
-        strip("  if (a) {\n    // 왜\n    b();\n  }\n"),
-        "  if (a) {\n\n    b();\n  }\n"
+        strip("f(`${\n    a\n}  x\n  y`);\n"),
+        "f(`${\na\n}  x\n  y`);\n"
     );
 }
 

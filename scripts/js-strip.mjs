@@ -1,12 +1,12 @@
 /**
- * 묶음 JS 의 주석 걷기 모형 (PERF_OPTIMIZATION_SRS D-35·D-42, NFR-PRF-12).
+ * 묶음 JS 의 주석 걷기 모형 (PERF_OPTIMIZATION_SRS D-35·D-42·D-85, NFR-PRF-12).
  *
  * 서버 `rust/crates/webserver/httpapi/src/js_strip.rs` 의 `strip_comments` 와 `bundles.rs` 의 `concat` 을
  * 바이트 단위로 그대로 옮겼다. 서버 묶음을 띄우지 않고 부팅 JS 바이트를 재려고 둔다
  * (`check-boot-bytes.mjs`). 서버 규칙을 바꾸면 이 파일도 같이 바꾼다 — 실측과 같은지는
  * `scenario.mjs --only boot` 의 `jsBytes` 로 확인한다.
  *
- *   stripComments(buf)       주석과 줄 끝 공백을 걷은 바이트
+ *   stripComments(buf)       주석·줄 끝 공백·줄 앞 들여쓰기를 걷은 바이트
  *   concatJs(name, files)    [{path, src}] → `/b/<name>.js` 의 바이트
  */
 
@@ -137,7 +137,7 @@ export function stripComments(src) {
       out.push(c);
       i++;
     } else if (c === SP || c === TAB) {
-      out.push(c);
+      if (out.length && out[out.length - 1] !== LF && out[out.length - 1] !== CR) out.push(c);
       i++;
     } else if (c === LBRACE) {
       if (templates.length) templates[templates.length - 1]++;

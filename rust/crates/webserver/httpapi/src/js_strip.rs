@@ -1,6 +1,6 @@
-//! 묶음 JS 의 주석 걷기 (PERF_OPTIMIZATION_SRS D-35·D-42, perf 이슈 3.4.10).
+//! 묶음 JS 의 주석 걷기 (PERF_OPTIMIZATION_SRS D-35·D-42·D-85, perf 이슈 3.4.10).
 //!
-//! 주석과 줄 끝 공백만 걷는다. 줄바꿈은 남겨 소스맵의 줄 맞춤을 지키고, 들여쓰기·문자열·
+//! 주석·줄 끝 공백·줄 앞 들여쓰기를 걷는다. 줄바꿈은 남겨 소스맵의 줄 맞춤을 지키고, 문자열·
 //! 정규식·템플릿 안은 건드리지 않는다. `/*!` 주석(라이선스)은 남긴다. 같은 줄 안의 블록
 //! 주석이 두 토큰 사이에 있으면 공백 하나로 바꿔 토큰이 붙지 않게 한다.
 //!
@@ -75,7 +75,9 @@ pub(crate) fn strip_comments(src: &[u8]) -> Vec<u8> {
                 i += 1;
             }
             b' ' | b'\t' => {
-                out.push(c);
+                if !at_line_start(&out) {
+                    out.push(c);
+                }
                 i += 1;
             }
             b'{' => {
@@ -165,6 +167,10 @@ fn trim_line_end(out: &mut Vec<u8>) {
     while out.last().is_some_and(|b| *b == b' ' || *b == b'\t') {
         out.pop();
     }
+}
+
+fn at_line_start(out: &[u8]) -> bool {
+    out.last().is_none_or(|b| matches!(b, b'\n' | b'\r'))
 }
 
 fn is_blank(b: u8) -> bool {
