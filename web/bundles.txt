@@ -441,6 +441,7 @@ js/core/settings-code.js
 js/core/settings-polling.js
 js/core/settings-statusbar.js
 js/core/settings-notify.js
+js/core/hsv.js
 js/core/settings-theme.js
 js/core/settings-shortcuts.js
 js/core/settings-sandbox.js

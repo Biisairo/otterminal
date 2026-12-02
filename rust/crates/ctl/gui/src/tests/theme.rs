@@ -119,15 +119,16 @@ fn custom_theme_mode_other_than_light_is_dark() {
 }
 
 #[test]
-fn resolve_applies_seed() {
+fn resolve_applies_theme_color() {
     let cat = Catalog::embedded();
     let mut st = s();
-    st.seed = "#ff0000".into();
+    st.theme_color = "#331414".into();
     let t = resolve(&cat, &st, true);
     assert_eq!(
         t,
-        crate::seed::seed_theme(cat.get(BASE_THEME).unwrap(), "#ff0000")
+        crate::theme_color::theme_color_theme(&cat, cat.get(BASE_THEME).unwrap(), "#331414")
     );
+    assert_eq!(t.ui["bg"], "#331414");
     assert_ne!(t.ui["accent"], cat.get(BASE_THEME).unwrap().ui["accent"]);
 }
 

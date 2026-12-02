@@ -107,7 +107,7 @@ function themePreviewHtml(){return `
 class ThemeSection extends SettingsSection {
   constructor(app){ super(app,'theme') }
 
-  /** 설정을 열 때 — 목록·메인색 행·미리보기를 지금 값으로 다시 그린다. */
+  /** 설정을 열 때 — 목록·테마색 행·미리보기를 지금 값으로 다시 그린다. */
   onOpen(){ this._renderThemePanel() }
 
   /** e2e 계약 — 슬롯을 읽고 세운다 (APP_TESTING_CONTRACT). */

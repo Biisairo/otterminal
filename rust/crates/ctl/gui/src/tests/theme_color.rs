@@ -24,21 +24,21 @@ fn theme_of(v: &serde_json::Value) -> Theme {
 
 #[test]
 fn matches_web_vectors() {
-    let raw = include_str!("../../testdata/seed_vectors.json");
+    let raw = include_str!("../../testdata/theme_color_vectors.json");
     let doc: serde_json::Value = serde_json::from_str(raw).unwrap();
     let cat = Catalog::embedded();
     assert_eq!(doc["count"], 54);
     let cases = doc["cases"].as_array().unwrap();
-    assert!(cases.len() > 200);
+    assert!(cases.len() > 300);
     for c in cases {
         let input = match c.get("custom") {
             Some(t) => theme_of(t),
             None => cat.get(c["theme"].as_str().unwrap()).unwrap().clone(),
         };
-        let seed = c["seed"].as_str().unwrap();
-        let got = seed_theme(&input, seed);
+        let color = c["color"].as_str().unwrap();
+        let got = theme_color_theme(&cat, &input, color);
         let want = theme_of(&c["out"]);
-        assert_eq!(got, want, "theme {} seed {seed:?}", c["theme"]);
+        assert_eq!(got, want, "theme {} color {color:?}", c["theme"]);
     }
 }
 
@@ -66,18 +66,42 @@ fn hex_round_trip_and_gamut() {
 }
 
 #[test]
-fn seed_off_or_gray_returns_copy() {
+fn off_or_malformed_or_default_bg_returns_copy() {
     let cat = Catalog::embedded();
     let t = cat.get("Nord").unwrap();
-    for s in ["", "#808080", "#zzzzzz", "#123"] {
-        assert_eq!(&seed_theme(t, s), t, "{s}");
+    let bg = t.ui["bg"].clone();
+    for c in ["", "#zzzzzz", "#123", "#2e344080", bg.as_str()] {
+        assert_eq!(&theme_color_theme(&cat, t, c), t, "{c}");
     }
 }
 
 #[test]
-fn seed_drops_accent2() {
+fn theme_color_drops_accent2_and_sets_bg() {
     let cat = Catalog::embedded();
     let t = cat.get("Tokyo Night").unwrap();
     assert!(t.ui.contains_key("accent2"));
-    assert!(!seed_theme(t, "#3366ff").ui.contains_key("accent2"));
+    let out = theme_color_theme(&cat, t, "#3366FF");
+    assert!(!out.ui.contains_key("accent2"));
+    assert_eq!(out.ui["bg"], "#3366ff");
+}
+
+#[test]
+fn bg_hue_table_covers_achromatic_catalog() {
+    let cat = Catalog::embedded();
+    for name in cat.names() {
+        let t = cat.get(name).unwrap();
+        let c = oklch_of(&t.ui["bg"]).unwrap().c;
+        let listed = THEME_BG_HUE.iter().any(|(n, _)| *n == name);
+        assert_eq!(listed, c < TC_MIN_CHROMA, "{name}");
+    }
+    let gh = cat.get("GitHub Light").unwrap();
+    assert_eq!(theme_bg_hue(&cat, gh), 250.0);
+}
+
+#[test]
+fn flip_l_reverses_then_pins() {
+    assert!((tc_flip_l(0.2, 0.3) - 0.5).abs() < 1e-12);
+    assert!((tc_flip_l(0.9, 0.3) - 0.6).abs() < 1e-12);
+    assert_eq!(tc_flip_l(0.4, 0.7), 1.0);
+    assert_eq!(tc_flip_l(0.6, 0.7), 0.0);
 }

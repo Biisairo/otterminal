@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { load } from './harness.mjs';
 
-const ctx = load(['core/contrast.js', 'ui/themes.js', 'ui/themes-catalog.js', 'core/theme-vars.js'], {
+const ctx = load(['core/contrast.js', 'core/hsv.js', 'ui/themes.js', 'ui/themes-catalog.js', 'core/theme-vars.js'], {
   globals: { TOPTS: {}, t: (k) => k },
   expose: ['THEMES', 'CONTRAST_FLOORS', 'TC_MIN_CHROMA', 'TC_HARMONY_MAX', 'TC_THEME_UI_KEYS', 'TC_THEME_TERM_KEYS',
     'TC_MEANING_TERM_KEYS', 'THEME_BG_HUE'],

@@ -27,7 +27,7 @@
 | `gui` 액션·진입점 | 구현·시험 통과 | `ctl/cli/src/actions.rs`(`dispatch_gui`·`Launch`·`run_gui`), `options.rs`(`parse_gui`), `help.rs`(`usage_gui`), `cmd/otterminal/src/main.rs` |
 | Windows 헬퍼 console 사본 (FR-GUI-16) | 구현·시험 통과 | `shared/runtime/src/pe.rs`, `install_with` |
 | 내장 한글 글꼴 | 생성 완료 534KB | `ctl/gui/assets/NotoSansKR-Subset.ttf` + `NotoSansKR-OFL.txt`, 생성기 `ctl/gui/tools/gen_font_subset.py` |
-| 메인색 벡터 | 웹과 54종 일치 | `ctl/gui/testdata/seed_vectors.json`, 생성기 `ctl/gui/tools/gen_seed_vectors.mjs` |
+| 테마색 벡터 | 웹과 54종 일치 | `ctl/gui/testdata/theme_color_vectors.json`, 생성기 `ctl/gui/tools/gen_theme_color_vectors.mjs` (2026-12-02 메인색 → 테마색) |
 
 시험: `cargo test -p otter-ctl-gui`(84 내외 통과), `-p otter-ctl-cli`(224 통과, Go 골든 포함), `-p otter-shared-runtime`(전부 통과).
 

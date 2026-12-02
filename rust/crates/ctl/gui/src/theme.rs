@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use regex::Regex;
 use serde_json::Value;
 
-use crate::seed::seed_theme;
 use crate::settings::UiSettings;
+use crate::theme_color::theme_color_theme;
 
 /// 웹의 `THEME_BASE_NAME` 이다. 이름을 찾지 못하면 이것이다.
 pub const BASE_THEME: &str = "Tokyo Night";
@@ -186,7 +186,7 @@ fn sanitize_custom(v: &Value, base: &Theme) -> Theme {
     }
 }
 
-/// 적용 테마다 (FR-GUI-71·72). 시스템 추종 → 사용자 정의 → 이름 순서이고, 끝에 메인색 변환을 한다.
+/// 적용 테마다 (FR-GUI-71·72). 시스템 추종 → 사용자 정의 → 이름 순서이고, 끝에 테마색 변환을 한다.
 pub fn resolve(cat: &Catalog, s: &UiSettings, system_dark: bool) -> Theme {
     let base = cat.get(BASE_THEME).cloned().unwrap_or_else(Theme::empty);
     let named = |name: &str, fallback: &str| {
@@ -206,7 +206,7 @@ pub fn resolve(cat: &Catalog, s: &UiSettings, system_dark: bool) -> Theme {
     } else {
         named(&s.theme_name, BASE_THEME)
     };
-    seed_theme(&picked, &s.seed)
+    theme_color_theme(cat, &picked, &s.theme_color)
 }
 
 #[cfg(test)]

@@ -16,7 +16,7 @@ pub struct UiSettings {
     pub name_dark: String,
     pub name_light: String,
     pub custom: Option<Value>,
-    pub seed: String,
+    pub theme_color: String,
     pub locale: String,
 }
 
@@ -28,7 +28,7 @@ impl Default for UiSettings {
             name_dark: DEFAULT_THEME.to_owned(),
             name_light: DEFAULT_LIGHT_THEME.to_owned(),
             custom: None,
-            seed: String::new(),
+            theme_color: String::new(),
             locale: String::new(),
         }
     }
@@ -50,8 +50,8 @@ pub fn parse_settings(raw: &[u8]) -> UiSettings {
     if let Some(v) = text("themeNameLight") {
         s.name_light = v;
     }
-    if let Some(v) = text("seedColor") {
-        s.seed = v;
+    if let Some(v) = text("themeColor") {
+        s.theme_color = v;
     }
     if let Some(v) = text("locale") {
         s.locale = v;

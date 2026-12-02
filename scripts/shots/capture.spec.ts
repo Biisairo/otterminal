@@ -74,7 +74,7 @@ test('03 — 설정과 테마', async ({ page }) => {
   await neutralShell(page);
   await page.click('#settings-btn');
   await expect(page.locator('#modal-overlay')).toBeVisible();
-  // 프로필 탭에는 기기 이름(호스트명)과 지문이 보인다 — 공개 문서에는 테마 탭(메인색·테마 목록)을 찍는다.
+  // 프로필 탭에는 기기 이름(호스트명)과 지문이 보인다 — 공개 문서에는 테마 탭(테마색·테마 목록)을 찍는다.
   await page.locator('#modal-overlay').getByRole('tab', { name: '테마', exact: true }).click();
   await page.waitForTimeout(600);
   await expect(page.locator('#pf-name')).toBeHidden();

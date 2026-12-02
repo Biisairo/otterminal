@@ -1,8 +1,10 @@
 # SRS: 메인색 — 색 하나로 테마 전체를 그 방향으로 계산 (IEEE 29148 준수)
 
-> **문서 상태**: 승인·구현완료
+> **문서 상태**: 대체
 >
-> 근거: `web/js/core/theme-vars.js` `seedTheme`·`web/js/test/seed-color.test.mjs`·`e2e/theme-seed.spec.ts`·`scripts/check-contrast.mjs`(메인색 조합 432개). FR-SEED-14 실측에서 미달은 Everforest Light 의 `accent2` 대비뿐이었다 — 조화 강도가 아니라 파생 규칙의 문제라 `UX_AUDIT_FIX_SRS` FR-UXF-126 을 개정했다(끌어올림)
+> 대체: 2026-12-02, `THEME_COLOR_HSV_SRS` 가 대체한다. 설정 키 `seedColor`·함수 `seedTheme`·시험 `seed-color.test.mjs`·`e2e/theme-seed.spec.ts` 는 지워졌다)
+>
+> 대체 전 근거: `web/js/core/theme-vars.js` `seedTheme`·`web/js/test/seed-color.test.mjs`·`e2e/theme-seed.spec.ts`·`scripts/check-contrast.mjs`(메인색 조합 432개). FR-SEED-14 실측에서 미달은 Everforest Light 의 `accent2` 대비뿐이었다 — 조화 강도가 아니라 파생 규칙의 문제라 `UX_AUDIT_FIX_SRS` FR-UXF-126 을 개정했다(끌어올림)
 
 ## 1. 개요 (Introduction)
 

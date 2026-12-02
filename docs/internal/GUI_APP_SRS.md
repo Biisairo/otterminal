@@ -265,7 +265,7 @@ ctl/cli (액션 표·dispatch)               │             ANSI 해석·글꼴
 |---|---|---|
 | FR-GUI-70 | 내장 테마 표는 임베드된 `js/ui/themes.js`·`js/ui/themes-catalog.js` 를 실행할 때 읽어 만든다. 테마마다 이름·`mode`·`ui`·`terminal` 을 얻는다. 색 표를 Rust 에 따로 적지 않는다. | 필수 |
 | FR-GUI-71 | 테마는 홈의 `settings.json` 에서 다음 순서로 고른다. ① `themeFollowSystem` 이 true 면 OS 가 다크일 때 `themeNameDark`, 라이트일 때 `themeNameLight` 의 내장 테마(`customTheme` 은 무시한다). ② 아니고 `customTheme` 이 객체면 `sanitizeCustomTheme` 과 같은 규칙으로 정리한 사용자 정의 테마. ③ 아니면 `themeName` 의 내장 테마. 이름이 표에 없거나 파일이 없거나 읽을 수 없으면 `Tokyo Night` 이다. | 필수 |
-| FR-GUI-72 | 고른 테마에 `seedColor` 로 메인색 변환을 한다. 규칙은 웹의 `seedTheme` 과 같다(OKLCH 색상 회전, 의미색 조화 한도 15°, 최소 채도 0.02). 같은 입력이면 웹과 같은 `#rrggbb` 를 낸다. | 필수 |
+| FR-GUI-72 | 고른 테마에 `themeColor` 로 테마색 변환을 한다. 규칙은 웹의 `themeColorTheme` 과 같다(THEME_COLOR_HSV_SRS FR-TCH-3~7, 무채색 배경 테마의 배경 색상 표 §3.3). 같은 입력이면 웹과 같은 `#rrggbb` 를 낸다. (**개정 2026-12-02** — 이전: `seedColor` 로 메인색 변환(`seedTheme`, 색상만 회전, 최소 채도 0.02) / 새: `themeColor` 로 테마색 변환(배경이 테마색, 나머지는 배경과의 관계대로) / 이유: THEME_COLOR_HSV_SRS 가 메인색을 대체했다. 옛 `seedColor` 는 읽지 않는다) | 필수 |
 | FR-GUI-73 | 적용 테마를 egui 화면에 대응시킨다: `mode` → 다크·라이트 바탕, `ui.bg` → 창·중앙 바탕, `ui.sidebarBg` → 액션 목록·패널 바탕, `ui.border` → 테두리, `ui.accent` → 선택·강조·링크, `ui.text` → 본문, `ui.textMuted` → 약한 글자, `ui.danger` → 오류. 서버 콘솔과 출력 패널의 ANSI 색은 `terminal` 을 쓴다. | 필수 |
 | FR-GUI-74 | 창이 떠 있는 동안 `settings.json` 이 바뀌면 다시 읽어 적용 테마를 갱신한다. 감시는 파일 감시 사건(`notify`)으로 하고, 주기 폴링을 하지 않는다. 연속 사건은 묶음 대기 시간(상수)으로 한 번으로 줄인다. | 필수 |
 | FR-GUI-75 | 시스템 추종이 켜져 있을 때 OS 의 다크·라이트 모드가 바뀌면 적용 테마를 다시 고른다. | 필수 |
@@ -348,7 +348,7 @@ ctl/cli (액션 표·dispatch)               │             ANSI 해석·글꼴
 | TC-GUI-15 | FR-GUI-61~65 | OS 별 권한 상승 명령 조립. 공백·따옴표·역슬래시·한글이 든 경로. 취소 판정 |
 | TC-GUI-16 | FR-GUI-70 | 내장 테마 54종을 읽는다. 이름·mode·ui 11키·terminal 22키 |
 | TC-GUI-17 | FR-GUI-71 | 순서 ①②③과 대체(파일 없음·깨진 JSON·없는 이름·customTheme 의 색이 아닌 값) |
-| TC-GUI-18 | FR-GUI-72 | 메인색 변환이 웹 결과와 같다. 기대값은 Node 로 `seedTheme` 을 돌려 만든 고정 벡터(`testdata`)다. 경계: seed 끔·형식 밖·회색·알파 있는 색 |
+| TC-GUI-18 | FR-GUI-72 | 테마색 변환이 웹 결과와 같다. 기대값은 Node 로 `themeColorTheme` 을 돌려 만든 고정 벡터(`testdata/theme_color_vectors.json`, 생성기 `tools/gen_theme_color_vectors.mjs`)다. 표본: 54종 × HSV 6색 + 각 테마의 기본 배경(같은 값 반환). 경계: 끔·형식 밖·알파 있는 색·대문자·무채색 사용자 정의 배경 (**개정 2026-12-02**, FR-GUI-72 개정을 따른다) |
 | TC-GUI-19 | FR-GUI-74 | 설정 파일을 고치면 테마가 갱신된다. 연속 쓰기는 한 번으로 묶인다 |
 | TC-GUI-20 | FR-GUI-80·81·83 | 후보 경로 주입: 첫 번째가 없으면 두 번째, 모두 없으면 내장 글꼴 |
 | TC-GUI-21 | FR-GUI-90·91 | locale 해석(ko·en·없음·이상한 값). ko·en 키 집합이 같다 |
@@ -423,7 +423,7 @@ egui 본체는 SVG 를 해석하지 않는다. PNG 로 미리 바꾸면 그림�
 | R-2 | eframe·rfd 가 끌어오는 crate 가 `deny.toml` 이나 RustSec 에 걸릴 수 있다 | MEDIUM | 의존을 더하는 커밋에서 `cargo deny` 를 돌린다. 걸리면 feature 를 줄인다(예: rfd 는 xdg-portal) |
 | R-3 | Windows `AttachConsole` 방식은 cmd 가 GUI 판의 종료를 기다리지 않아 프롬프트가 출력보다 먼저 나올 수 있다 | MEDIUM | I-3 에서 받아들인 한계다. 사용자 문서에 적는다. 스크립트에서는 CLI 판을 쓰라고 안내한다 |
 | R-4 | Linux glibc 판이 오래된 배포판의 glibc 에서 돌지 않을 수 있다 | MEDIUM | CI 의 Linux GUI 빌드를 가장 오래 지원되는 ubuntu 러너에서 한다. 요구 glibc 판을 릴리스 노트에 적는다 |
-| R-5 | 메인색 변환의 부동소수 반올림이 웹과 1 단위 어긋날 수 있다 | LOW | 웹 계산 순서를 그대로 옮기고, TC-GUI-18 의 고정 벡터로 확인한다 |
+| R-5 | 테마색 변환의 부동소수 반올림이 웹과 1 단위 어긋날 수 있다 | LOW | 웹 계산 순서를 그대로 옮기고, TC-GUI-18 의 고정 벡터로 확인한다 |
 | R-6 | GUI 판 바이너리가 커진다(egui·글꼴) | LOW | CLI 판은 영향이 없다(C-1). GUI 판 크기는 릴리스 노트에 적는다 |
 
 ---
@@ -443,3 +443,4 @@ egui 본체는 SVG 를 해석하지 않는다. PNG 로 미리 바꾸면 그림�
 | 2026-11-29 | 초안. 인터뷰 결정 I-1~I-10 반영 |
 | 2026-11-30 | I-11~I-13 반영. FR-GUI-20·21·23 개정(런처 홈·도구 화면·로그 서랍), FR-GUI-27~29·100~105 추가, D-GUI-7·8, TC-GUI-22~25. FR-GUI-23 은 미리보기가 실행 파일 전체 경로를 쓰는 실제 동작을 반영했다 |
 | 2026-11-30 | WEB_GUI_UNSLOP_SRS 반영: I-11 주석, FR-GUI-21(타일 설명은 마우스·도구 화면), FR-GUI-23(홈 미리보기 한 줄), FR-GUI-101(배너 바탕·상태 줄·판 표시), FR-GUI-103(그림은 배너에), TC-GUI-25 |
+| 2026-12-02 | THEME_COLOR_HSV_SRS 반영: FR-GUI-72·TC-GUI-18 개정(메인색 → 테마색), R-5 문구 |

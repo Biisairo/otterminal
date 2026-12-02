@@ -222,18 +222,16 @@ for (const r of rows) {
 /**
  * THEME_COLOR_HSV_SRS FR-TCH-13 (TC-TCH-6): 테마색 변환 결과도 같은 바닥을 넘는다. 표본은 색상 8 × 밝기 양 끝 2 × 채도 2 다.
  * 중간 밝기 배경은 바닥을 맞출 수 없어 재지 않는다 — 사용자가 감수한다(D-TCH-10).
- * 글자 토큰·구문 6색·`--accent2`(3:1)를 재고, ANSI 6색이 조화 한도(15°)보다 멀리 가지 않았는지,
- * 강조색과 배경의 대비가 3:1 이상이거나 원래의 80% 이상인지 본다.
+ * 글자 토큰·구문 6색·`--accent2`(3:1)를 재고, ANSI 6색이 조화 한도(15°)보다 멀리 가지 않았는지 본다.
+ * 강조색과 배경의 대비는 재지 않는다 — 강조색은 테마의 관계 규칙을 그대로 따른다(D-TCH-11).
  */
 const TC_HUES = [0, 45, 90, 135, 180, 225, 270, 315];
 const TC_LS = [0.15, 0.95];
 const TC_CS = [0, 0.04];
-const TC_ACCENT_KEEP = 0.8;
 const hueGap = (a, b) => Math.abs(((b - a + 540) % 360) - 180);
 let seedCombos = 0;
 for (const name of names) {
   const t = THEMES[name];
-  const acc0 = contrastRatio(t.ui.accent, t.ui.bg);
   for (const h of TC_HUES) for (const L of TC_LS) for (const C of TC_CS) {
     const st = themeColorTheme(t, hexOfOklch(L, C, h));
     const tag = `${name} @oklch(${L},${C},${h})`;
@@ -263,8 +261,6 @@ for (const name of names) {
       const got = contrastRatio(a2, bg);
       if (got < CONTRAST_FLOORS.ui - 1e-9) bad.push(`  ${tag} / accent2(${a2}) on --${bgName}: ${got.toFixed(2)} < ${CONTRAST_FLOORS.ui}`);
     }
-    const acc = contrastRatio(st.ui.accent, st.ui.bg);
-    if (acc < CONTRAST_FLOORS.ui - 1e-9 && acc < acc0 * TC_ACCENT_KEEP - 1e-9) bad.push(`  ${tag} / accent on bg: ${acc.toFixed(2)} < ${CONTRAST_FLOORS.ui} (원래 ${acc0.toFixed(2)})`);
     seedCombos++;
   }
 }

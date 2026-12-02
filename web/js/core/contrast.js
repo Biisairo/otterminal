@@ -79,8 +79,8 @@ function mixHex(a,b,ratio){
 }
 
 /**
- * THEME_SEED_COLOR_SRS §1.3: OKLCH (Björn Ottosson, 2020). 메인색 변환이 밝기·채도를 두고 색상만
- * 옮기려면 지각 균일 공간이어야 한다 — HSL 의 색상 회전은 노랑·파랑의 밝기를 크게 바꾼다.
+ * THEME_COLOR_HSV_SRS A-1: OKLCH (Björn Ottosson, 2020). 테마색 변환이 밝기 차이로 대비를 지키려면
+ * 지각 균일 공간이어야 한다 — HSL·HSV 는 같은 명도라도 노랑·파랑의 보이는 밝기가 크게 다르다.
  * 게이트(`check-contrast.mjs`)도 이 함수를 부른다 (D-TOK-5).
  */
 const SRGB_TO_LIN=v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)};
@@ -124,24 +124,6 @@ function hexOfOklch(L,C,h){
     rgb=oklchRgb(L,lo,h);
   }
   return '#'+rgb.map(x=>Math.min(255,Math.max(0,Math.round(x))).toString(16).padStart(2,'0')).join('');
-}
-
-function hsvOfHex(hex){
-  const c=hexRgb(hex);
-  if(!c) return null;
-  const r=c.r/255, g=c.g/255, b=c.b/255, v=Math.max(r,g,b), d=v-Math.min(r,g,b);
-  let h=0;
-  if(d){
-    if(v===r) h=((g-b)/d+6)%6;
-    else if(v===g) h=(b-r)/d+2;
-    else h=(r-g)/d+4;
-  }
-  return {h:h*60,s:v?d/v:0,v};
-}
-
-function hexOfHsv(h,s,v){
-  const f=n=>{const k=(n+h/60)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};
-  return '#'+[f(5),f(3),f(1)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');
 }
 
 /** WCAG 2.1 상대휘도. 흑 0 · 백 1 이 정확히 나온다. */
