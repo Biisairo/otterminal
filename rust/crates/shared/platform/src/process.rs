@@ -3,8 +3,14 @@
 //! POSIX 의 신호와 Windows 의 종료 API 는 의미론이 정확히 겹치지 않는다. 호출부는
 //! "정중히 요청한다(terminate)" 와 "즉시 끝낸다(kill)" 두 가지만 안다.
 
+use std::fs::File;
 use std::io;
+#[cfg(not(target_os = "macos"))]
+use std::process::Stdio;
 use std::process::{Child, Command, ExitStatus};
+
+#[cfg(target_os = "macos")]
+mod disclaim;
 
 /// Go `*exec.ExitError` 의 문구다 — `ProcessState.String()` 과 같다(`exit status N`·
 /// `signal: segmentation fault`·`… (core dumped)`·Windows 의 `exit status 0xc0000005`).
@@ -66,6 +72,9 @@ pub trait Process: Send + Sync {
     /// Windows 의 std `Command` 는 생성 플래그를 읽을 수 없어 OR 하지 못하고 덮어쓴다.
     /// POSIX 에서 호출자가 `process_group` 을 걸었다면 setsid 와 겹쳐 spawn 이 실패한다.
     fn detach(&self, cmd: &mut Command);
+    /// cmd 를 새 세션의 백그라운드 프로세스로 띄우고 pid 를 낸다. 입력은 null, 출력·오류는 out
+    /// (없으면 null)이다. macOS 는 띄운 앱의 책임을 물려받지 않는다 (DETACHED_SPAWN_SRS FR-NAP-1·2).
+    fn spawn_detached(&self, cmd: &mut Command, out: Option<&File>) -> io::Result<u32>;
     /// "정중히 종료하라" 로 받아들일 신호들. 실제로 전달되는 신호만 나열한다.
     fn shutdown_signals(&self) -> &'static [ShutdownSignal];
     /// cmd 와 그 자손 전체를 한 묶음으로 만들 준비를 하고 그 핸들을 낸다. spawn **전에** 부른다.
@@ -85,6 +94,20 @@ pub trait Group: Send + Sync {
     /// 묶음의 자원을 놓는다. POSIX 는 할 일이 없다. Windows 는 Job 핸들을 닫으며 남은 구성원이
     /// 함께 끝난다. 여러 번 불려도 안전하다. drop 은 이것을 부르지 않는다(Go 와 같다).
     fn close(&self) -> io::Result<()>;
+}
+
+#[cfg(not(target_os = "macos"))]
+fn detached_stdio(cmd: &mut Command, out: Option<&File>) -> io::Result<()> {
+    cmd.stdin(Stdio::null());
+    match out {
+        Some(f) => {
+            cmd.stdout(f.try_clone()?).stderr(f.try_clone()?);
+        }
+        None => {
+            cmd.stdout(Stdio::null()).stderr(Stdio::null());
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn current() -> &'static dyn Process {
@@ -159,6 +182,18 @@ pub(crate) mod posix {
 
         fn detach(&self, cmd: &mut Command) {
             new_session(cmd);
+        }
+
+        #[cfg(target_os = "macos")]
+        fn spawn_detached(&self, cmd: &mut Command, out: Option<&File>) -> io::Result<u32> {
+            super::disclaim::spawn(cmd, out)
+        }
+
+        #[cfg(not(target_os = "macos"))]
+        fn spawn_detached(&self, cmd: &mut Command, out: Option<&File>) -> io::Result<u32> {
+            detached_stdio(cmd, out)?;
+            new_session(cmd);
+            Ok(cmd.spawn()?.id())
         }
 
         /// SIGHUP 은 제어 터미널이 사라진 것이고, SIGTERM 은 관리자의 종료 요청이다.
@@ -313,6 +348,12 @@ pub(crate) mod windows {
 
         fn detach(&self, cmd: &mut Command) {
             cmd.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP);
+        }
+
+        fn spawn_detached(&self, cmd: &mut Command, out: Option<&File>) -> io::Result<u32> {
+            detached_stdio(cmd, out)?;
+            self.detach(cmd);
+            Ok(cmd.spawn()?.id())
         }
 
         /// SIGTERM·SIGHUP 은 전달되지 않으므로 나열하지 않는다.

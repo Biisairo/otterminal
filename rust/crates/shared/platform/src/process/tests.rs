@@ -75,6 +75,57 @@ fn kill_missing_pid_is_raw_errno() {
     );
 }
 
+fn wait_exit(pid: i32) {
+    let mut st = 0;
+    // SAFETY: waitpid 는 st 에만 쓴다.
+    unsafe { libc::waitpid(pid, &mut st, 0) };
+}
+
+#[test]
+fn spawn_detached_leads_new_session() {
+    let mut cmd = sh("sleep 60");
+    let pid = PosixProcess.spawn_detached(&mut cmd, None).unwrap() as i32;
+    // SAFETY: getsid 는 메모리를 건드리지 않는다.
+    let sid = unsafe { libc::getsid(pid) };
+    let _ = PosixProcess.kill(pid);
+    wait_exit(pid);
+    assert_eq!(sid, pid, "새 세션이 아니다");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn spawn_detached_is_its_own_responsible_process() {
+    unsafe extern "C" {
+        fn responsibility_get_pid_responsible_for_pid(pid: libc::pid_t) -> libc::pid_t;
+    }
+    let mut cmd = sh("sleep 60");
+    let pid = PosixProcess.spawn_detached(&mut cmd, None).unwrap() as i32;
+    // SAFETY: pid 만 읽는다.
+    let resp = unsafe { responsibility_get_pid_responsible_for_pid(pid) };
+    let _ = PosixProcess.kill(pid);
+    wait_exit(pid);
+    assert_eq!(resp, pid, "띄운 쪽의 책임을 물려받았다");
+}
+
+#[test]
+fn spawn_detached_passes_env_args_and_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("out.log");
+    let out = std::fs::File::create(&path).unwrap();
+    let mut cmd = Command::new("/bin/sh");
+    cmd.args([
+        "-c",
+        "echo \"$OTTER_T_SET:$OTTER_T_GONE:$0\"; echo err >&2",
+        "arg0",
+    ])
+    .env("OTTER_T_SET", "yes")
+    .env_remove("OTTER_T_GONE");
+    let pid = PosixProcess.spawn_detached(&mut cmd, Some(&out)).unwrap() as i32;
+    wait_exit(pid);
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(text, "yes::arg0\nerr\n");
+}
+
 #[test]
 fn detach_starts_new_session() {
     let mut cmd = sh("sleep 60");

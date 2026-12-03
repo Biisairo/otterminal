@@ -83,6 +83,11 @@ fn max_files_per_proc() -> Option<u64> {
     None
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) fn original_soft() -> Option<u64> {
+    ORIGINAL.get().map(|l| l.rlim_cur)
+}
+
 /// fork 뒤 exec 전에 부른다. setrlimit(2) 는 할당·잠금을 하지 않고, ORIGINAL 은 읽기만 한다.
 /// 실패는 무시한다 — Go 와 같다.
 #[cfg(unix)]

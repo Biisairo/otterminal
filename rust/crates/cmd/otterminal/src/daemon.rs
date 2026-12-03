@@ -4,7 +4,7 @@ use std::fmt;
 use std::fs::OpenOptions;
 use std::io;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -149,12 +149,7 @@ pub(crate) fn daemon_command(home: &str, tool_home: &str, self_exe: &Path) -> io
     let bin = otter_gocompat::filepath::join(&[home, otterenv::BIN_DIR]);
     let exe = otter_shared_runtime::install_daemon_exe(Path::new(&bin), self_exe)?;
     let mut cmd = Command::new(exe);
-    cmd.arg(DAEMON_SUBCOMMAND)
-        .envs(daemon_env(home, tool_home))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    otter_shared_platform::current().process.detach(&mut cmd);
+    cmd.arg(DAEMON_SUBCOMMAND).envs(daemon_env(home, tool_home));
     Ok(cmd)
 }
 
@@ -170,16 +165,11 @@ pub(crate) fn start_daemon(home: &str, tool_home: &str) -> io::Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         opts.mode(0o644);
     }
-    if let Ok(f) = opts.open(&log_path) {
-        let f2 = f.try_clone()?;
-        cmd.stdout(f).stderr(f2);
-    }
-    let child = cmd.spawn()?;
-    infof!(
-        None,
-        "otterminald started pid={} log={log_path}",
-        child.id()
-    );
+    let log = opts.open(&log_path).ok();
+    let pid = otter_shared_platform::current()
+        .process
+        .spawn_detached(&mut cmd, log.as_ref())?;
+    infof!(None, "otterminald started pid={pid} log={log_path}");
     Ok(())
 }
 

@@ -67,6 +67,9 @@ impl Process for FakeProc {
         Ok(())
     }
     fn detach(&self, _: &mut Command) {}
+    fn spawn_detached(&self, _: &mut Command, _: Option<&std::fs::File>) -> std::io::Result<u32> {
+        Err(std::io::Error::other("fake"))
+    }
     fn shutdown_signals(&self) -> &'static [ShutdownSignal] {
         &[]
     }

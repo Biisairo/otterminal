@@ -4,7 +4,7 @@ use std::fs::{File, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, Write};
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::Duration;
 
 use otter_gocompat::filepath;
@@ -259,6 +259,7 @@ pub(crate) fn mkdir_temp(dir: &str, prefix: &str) -> Result<String, String> {
 pub(crate) struct ServerCmd {
     pub cmd: Command,
     pub log_path: String,
+    pub log: File,
 }
 
 /// 자기 자신을 `start --foreground` 로 끊어 띄울 명령을 만든다 (FR-E2C-7). log_path 가 비면
@@ -287,18 +288,10 @@ pub(crate) fn prepare_server_cmd(
             go_error_string(&path_error("open", &log_path, e))
         )
     })?;
-    let stdio = |f: &File| {
-        f.try_clone()
-            .map(Stdio::from)
-            .map_err(|e| format!("로그 파일 열기 실패: {}", go_error_string(&e)))
-    };
     let mut cmd = Command::new(exe);
     cmd.args(["start", "--foreground"])
         // 바인드는 넘기지 않는다 — 자식은 server.json 을 읽는다 (FR-HRB-5).
-        .env(ENV_HOME, home)
-        .stdin(Stdio::null())
-        .stdout(stdio(&log)?)
-        .stderr(stdio(&log)?);
+        .env(ENV_HOME, home);
     let th = ensure_isolated_tool_home(home);
     if !th.is_empty() {
         cmd.env(otterenv::ENV_TOOL_HOME, th);
@@ -314,8 +307,7 @@ pub(crate) fn prepare_server_cmd(
     ] {
         cmd.env_remove(k);
     }
-    otter_shared_platform::current().process.detach(&mut cmd);
-    Ok(ServerCmd { cmd, log_path })
+    Ok(ServerCmd { cmd, log_path, log })
 }
 
 pub(crate) fn open_log(path: &str) -> io::Result<File> {
@@ -337,7 +329,11 @@ fn start_detached(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
-    let ServerCmd { mut cmd, log_path } = match prepare_server_cmd(home, "", env) {
+    let ServerCmd {
+        mut cmd,
+        log_path,
+        log,
+    } = match prepare_server_cmd(home, "", env) {
         Ok(c) => c,
         Err(e) => {
             let _ = writeln!(stderr, "{e}");
@@ -345,8 +341,11 @@ fn start_detached(
         }
     };
     let _ = writeln!(stdout, "otterminal 기동 중 {host}:{port}...");
-    let child = match cmd.spawn() {
-        Ok(c) => c,
+    let pid = match otter_shared_platform::current()
+        .process
+        .spawn_detached(&mut cmd, Some(&log))
+    {
+        Ok(p) => p,
         Err(e) => {
             let _ = writeln!(
                 stderr,
@@ -357,7 +356,7 @@ fn start_detached(
             return 1;
         }
     };
-    let _ = writeln!(stdout, "otterminal PID: {}", child.id());
+    let _ = writeln!(stdout, "otterminal PID: {pid}");
 
     let url = otterenv::base_url(host, port);
     if !wait_ready(&url) {

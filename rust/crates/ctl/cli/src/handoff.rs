@@ -1,7 +1,7 @@
 //! 도구 안 재시작의 위임 (FR-ACT-3a/3b/3c).
 
 use std::io::Write;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use otter_gocompat::filepath;
 use otter_gocompat::oserr::{go_error_string, path_error};
@@ -53,27 +53,18 @@ pub(crate) fn hand_off_restart(
             return Some(1);
         }
     };
-    let (out, err) = match (log.try_clone(), log.try_clone()) {
-        (Ok(a), Ok(b)) => (Stdio::from(a), Stdio::from(b)),
-        (Err(e), _) | (_, Err(e)) => {
-            let _ = writeln!(stderr, "재시작 대리 기동 실패: {}", go_error_string(&e));
-            return Some(1);
-        }
-    };
     // 인자는 재구성하지 않고 그대로 물려준다 — 옮기다 빠뜨리면 대리가 다른 인스턴스를 재시작한다.
     let mut cmd = Command::new(&exe);
     cmd.args(std::env::args_os().skip(1))
-        .env(ENV_RESTART_RUNNER, "1")
-        .stdin(Stdio::null())
-        .stdout(out)
-        .stderr(err);
-    otter_shared_platform::current().process.detach(&mut cmd);
-    match cmd.spawn() {
-        Ok(child) => {
+        .env(ENV_RESTART_RUNNER, "1");
+    match otter_shared_platform::current()
+        .process
+        .spawn_detached(&mut cmd, Some(&log))
+    {
+        Ok(pid) => {
             let _ = writeln!(
                 stdout,
-                "otterminald 재시작을 대리 프로세스에 넘겼습니다 pid={}",
-                child.id()
+                "otterminald 재시작을 대리 프로세스에 넘겼습니다 pid={pid}"
             );
             let _ = writeln!(
                 stdout,

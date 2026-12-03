@@ -675,8 +675,11 @@ pub(crate) fn run_verify_in(
             return 1;
         }
     };
-    let child = match sc.cmd.spawn() {
-        Ok(c) => c,
+    let pid = match otter_shared_platform::current()
+        .process
+        .spawn_detached(&mut sc.cmd, Some(&sc.log))
+    {
+        Ok(p) => p,
         Err(e) => {
             let _ = writeln!(stderr, "기동 실패: {}", go_error_string(&e));
             return 1;
@@ -687,7 +690,7 @@ pub(crate) fn run_verify_in(
         home: home.clone(),
         caps: probe_caps(&repo),
         repo,
-        pid: i32::try_from(child.id()).unwrap_or(0),
+        pid: i32::try_from(pid).unwrap_or(0),
         tool_id: String::new(),
     };
     // 무엇을 겨눴는지 로그만 보고 알 수 있어야 한다 (FR-E2R-6).
@@ -705,7 +708,6 @@ pub(crate) fn run_verify_in(
         verify_summary(&mut r, 0, &home, &sc.log_path)
     };
     cleanup_verify(&home, &port, s.pid, &user_home, &mut r);
-    drop(child);
     code
 }
 
