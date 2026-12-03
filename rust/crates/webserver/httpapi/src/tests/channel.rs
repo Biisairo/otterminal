@@ -209,7 +209,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use futures_util::FutureExt;
 
 use crate::channel::{
-    CHANNEL_PENDING_MAX, DeltaOp, Out, Outbox, Seed, TOPIC_PENDING_MAX, TOPIC_RING, TopicHub,
+    CHANNEL_PENDING_MAX, DeltaOp, Out, Outbox, Seed, TOPIC_PENDING_BYTES, TOPIC_PENDING_MAX,
+    TOPIC_RING, TopicHub,
 };
 
 /// Outbox 에 쌓인 것을 쓰기 태스크처럼 꺼낸다. `NeedFull` 은 허브의 지금 상태로 바꾼다.
@@ -504,6 +505,92 @@ fn outbox_coalesces_full_and_overflowing_deltas() {
     assert_eq!(got[0]["t"], "full");
     assert_eq!(got[0]["seq"], TOPIC_PENDING_MAX as u64 + 1);
     assert_eq!(got[0]["data"]["k"], TOPIC_PENDING_MAX as i64);
+}
+
+/// MOBILE_RECONNECT_SRS TC-MRC-1: 델타가 64개보다 적어도 바이트 합이 상한을 넘으면 full 하나로 접는다.
+#[test]
+fn outbox_folds_deltas_over_topic_bytes() {
+    let (dh, _) = map_hub("d");
+    let o = Outbox::new();
+    futures_util::FutureExt::now_or_never(dh.subscribe(1, &o, "d", None, None))
+        .unwrap()
+        .unwrap();
+    drain(&o, &dh);
+    let big = "x".repeat(TOPIC_PENDING_BYTES / 2);
+    for i in 0..3 {
+        dh.publish_delta("d", vec![put("k", json!(format!("{i}{big}")))]);
+    }
+    assert!(!o.is_closed());
+    let got = drain(&o, &dh);
+    assert_eq!(got.len(), 1, "밀린 델타가 full 하나로 접혀야 한다");
+    assert_eq!(got[0]["t"], "full");
+    assert_eq!(got[0]["seq"], dh.full_item("d").unwrap().seq);
+    assert!(got[0]["data"]["k"].as_str().unwrap().starts_with('2'));
+}
+
+/// MOBILE_RECONNECT_SRS TC-MRC-3: 바이트 합이 상한 이하면 델타가 하나씩 나간다.
+#[test]
+fn outbox_keeps_deltas_under_topic_bytes() {
+    let (dh, _) = map_hub("d");
+    let o = Outbox::new();
+    futures_util::FutureExt::now_or_never(dh.subscribe(1, &o, "d", None, None))
+        .unwrap()
+        .unwrap();
+    drain(&o, &dh);
+    let small = "x".repeat(TOPIC_PENDING_BYTES / 4);
+    for i in 0..3 {
+        dh.publish_delta("d", vec![put("k", json!(format!("{i}{small}")))]);
+    }
+    let got = drain(&o, &dh);
+    assert_eq!(got.len(), 3);
+    assert!(got.iter().all(|v| v["t"] == "delta"));
+}
+
+/// MOBILE_RECONNECT_SRS TC-MRC-4: 상한을 넘겨 닫힌 것과 `close()` 로 닫힌 것을 가른다.
+#[test]
+fn outbox_tells_overflow_close_apart() {
+    let o = Outbox::new();
+    let chunk = vec![0u8; 1 << 20];
+    for _ in 0..(CHANNEL_PENDING_MAX >> 20) + 1 {
+        o.push_term(0, 1, &chunk);
+    }
+    assert!(o.is_closed() && o.overflowed());
+    let o2 = Outbox::new();
+    o2.close();
+    assert!(o2.is_closed() && !o2.overflowed());
+}
+
+/// MOBILE_RECONNECT_SRS TC-MRC-2: 큰 델타가 링에 쌓인 뒤 링 안의 순번으로 재구독해도 채널을 닫지 않고
+/// full 하나를 보낸다.
+#[tokio::test]
+async fn hub_resub_large_replay_folds_instead_of_closing() {
+    let (hub, _) = map_hub("runs");
+    let o0 = Outbox::new();
+    hub.subscribe(9, &o0, "runs", None, None).await.unwrap();
+    let seq0 = drain(&o0, &hub)[0]["seq"].as_u64().unwrap();
+    let big = "x".repeat(CHANNEL_PENDING_MAX / 8);
+    for i in 0..12 {
+        hub.publish_delta("runs", vec![put("k", json!(format!("{i}{big}")))]);
+    }
+    hub.unsubscribe_all(9);
+    let ep = hub.epoch().to_owned();
+    let o = Outbox::new();
+    hub.subscribe(1, &o, "runs", Some(seq0 + 1), Some(&ep))
+        .await
+        .unwrap();
+    assert!(!o.is_closed(), "재생이 채널 상한을 넘겨 채널을 닫았다");
+    let got = drain(&o, &hub);
+    let last = hub.full_item("runs").unwrap().seq;
+    assert_eq!(
+        got.len(),
+        1,
+        "{:?}",
+        got.iter()
+            .map(|v| (v["t"].clone(), v["seq"].clone()))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(got[0]["t"], "full");
+    assert_eq!(got[0]["seq"], last);
 }
 
 #[test]

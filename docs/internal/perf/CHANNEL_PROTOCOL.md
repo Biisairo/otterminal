@@ -118,7 +118,7 @@
 ## 6. 흐름 제어 (FR-CON-6)
 
 - 채널마다 쓰기 담당 태스크 하나가 큐 넷을 우선순위대로 비운다: **제어**(`pong`·`cmd`·`hello`·`error`·터미널 제어 op) > **터미널 출력** > **위로 받기**(`term.history` 답, M2) > **상태 토픽**.
-- 상태 토픽: 보내지 못한 것은 토픽마다 하나로 합친다. `full` 은 최신 것만 남기고, `delta` 가 `TOPIC_PENDING_MAX = 64` 개를 넘으면 버리고 `full` 하나로 바꾼다.
+- 상태 토픽: 보내지 못한 것은 토픽마다 하나로 합친다. `full` 은 최신 것만 남기고, `delta` 가 `TOPIC_PENDING_MAX = 64` 개를 넘거나 바이트 합이 `TOPIC_PENDING_BYTES = 1 MiB` 를 넘으면 버리고 `full` 하나로 바꾼다(재구독의 재생도 같다, `MOBILE_RECONNECT_SRS` FR-MRC-1·2).
 - 터미널 출력: `sid` 마다 보내지 못한 바이트가 `TERM_PENDING_MAX = 1 MB`(데몬 링 `BUF_MAX` 와 같다)를 넘으면, 그 sid 의 밀린 출력만 버리고 서버가 데몬에서 화면 상태 스냅숏을 받아 맞춘다(FR-TRM-6, M2 2.6). 브라우저 왕복은 없다.
 - 명령 구독(`cmd`)을 허브가 닫으면(큐 넘침) 채널을 닫는다. 브라우저는 다시 연결해 새로 구독한다(PERF 1.17, `channel/cmd.rs` `pump`).
 - 채널 전체가 `CHANNEL_PENDING_MAX = 8 MB` 를 넘으면 채널을 닫는다. 브라우저는 다시 연결하고 §5.1 로 맞춘다.
@@ -346,7 +346,7 @@ C4 에 남긴 것: Git Console 탭의 기록 주기(`git/console.js`, 탭이 보
 - `TopicHub` 하나를 `Server` 가 갖는다(`self.topics`). 토픽마다 **지금 상태**를 든다: full 토픽은 마지막 값, delta 토픽은 `id → 값` 맵, event 토픽은 상태가 없다. 그래서 `full` 은 언제나 허브가 가진 상태에서 만든다.
 - 발행: `publish_full(topic, Value)`, `publish_delta(topic, Vec<DeltaOp>)`(`DeltaOp::Put{id,v}` · `DeltaOp::Del{id}`, 상태 맵에 적용한다), `publish_event(topic, Value)`. 발행마다 순번이 1 오르고 링(`TOPIC_RING`=64)에 들어간다. 구독자가 없어도 상태와 순번은 갱신한다.
 - 처음 상태: `register_seed(prefix, f)` — 상태가 아직 없는 토픽을 처음 구독할 때 `f(topic: String) -> BoxFuture<'static, Option<Seed>>` 를 불러 채운다(`Seed::Full(Value)` · `Seed::Map(BTreeMap<String,Value>)` · `Seed::Event` — 사건 토픽을 이름으로 등록한다). 서버가 필요하면 등록하는 쪽이 `Weak<Server>` 를 잡는다. seed 전에 들어온 delta 는 상태에 적용하지 않고(순번·링은 오른다), seed 하는 사이에 발행이 끼면 seed 를 다시 부른다(최대 3회). full 을 보낼 때 그 full 에 이미 든 밀린 변화는 버린다. `prefix` 는 `"workspace"` 처럼 정확한 이름이거나 `"git:"` 처럼 `:` 로 끝난다. seed 가 없는 토픽을 구독하면 `error{code:"unknown_topic"}` 다.
-- 채널 쪽: 채널마다 `Outbox` 하나. 차선 넷 — 제어 > 터미널 > 위로 받기 > 상태(§6). 상태 차선은 토픽마다 합친다(full 은 최신만, delta 가 `TOPIC_PENDING_MAX`=64 를 넘으면 full 로 바꾼다). 채널 전체 `CHANNEL_PENDING_MAX`=8 MB 를 넘으면 닫는다. 쓰기 태스크 하나가 Outbox 를 비운다.
+- 채널 쪽: 채널마다 `Outbox` 하나. 차선 넷 — 제어 > 터미널 > 위로 받기 > 상태(§6). 상태 차선은 토픽마다 합친다(full 은 최신만, delta 가 `TOPIC_PENDING_MAX`=64 개 또는 `TOPIC_PENDING_BYTES`=1 MiB 를 넘으면 full 로 바꾼다). 채널 전체 `CHANNEL_PENDING_MAX`=8 MB 를 넘으면 닫는다. 쓰기 태스크 하나가 Outbox 를 비운다.
 - 메시지 처리: `sub`·`unsub` 을 C1 의 읽기 루프에 더한다. 재구독 판정은 §5.1(epoch 다름·링 밖 → full/reset, 링 안 → 이어지는 것, 같으면 없음).
 - 터미널 차선(C5): `term_begin(sid) -> 세션 번호`(밀린 프레임을 잊고 번호를 올린다), `push_term_as(번호, op, sid, payload)`(지금 세션이 아니면 버린다 — 바뀐 세션의 늦은 프레임이 새 재생 사이에 끼지 않는다), `term_current(sid, 번호)`(지금 세션인가), `term_pending(sid) -> 밀린 바이트`, `drop_term_output(sid)`(밀린 출력만 버림), `forget_term(sid)`, `push_history(프레임)`(위로 받기 차선, M2). 도구 출력은 `push_shared_as(번호, op, sid, Bytes)` 로 넣어 본문을 복사하지 않는다(아래 "한 번 인코딩"). 세션 코드는 `channel/term.rs` 다.
 - 구독자가 생기고 없어지는 순간을 알 수 있게 `on_demand(prefix, f(topic, active: bool))` 를 둔다(`stats` 측정·git 감시 임대가 쓴다).

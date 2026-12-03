@@ -8,7 +8,7 @@ mod term;
 mod topics;
 
 #[cfg(test)]
-pub(crate) use outbox::{CHANNEL_PENDING_MAX, TOPIC_PENDING_MAX};
+pub(crate) use outbox::{CHANNEL_PENDING_MAX, TOPIC_PENDING_BYTES, TOPIC_PENDING_MAX};
 pub(crate) use outbox::{Out, Outbox};
 pub(crate) use screens::ScreenFlights;
 #[cfg(test)]
@@ -125,6 +125,7 @@ impl Server {
             writer,
             out.clone(),
             done.clone(),
+            remote.to_owned(),
         ));
         let mut who = Who::default();
         let terms = Arc::new(term::Terms::default());
@@ -278,6 +279,7 @@ async fn write_loop(
     mut writer: WsWriter,
     out: Arc<Outbox>,
     done: CancellationToken,
+    remote: String,
 ) {
     loop {
         let next = tokio::select! {
@@ -294,7 +296,12 @@ async fn write_loop(
                 }
                 None => continue,
             },
-            Out::Close => break,
+            Out::Close => {
+                if out.overflowed() {
+                    infof!(None, "channel closed addr={remote}: outbox over limit");
+                }
+                break;
+            }
         };
         if write(&mut writer, msg).await.is_err() {
             break;

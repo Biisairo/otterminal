@@ -13,6 +13,7 @@ use super::topics::{Item, ItemKind};
 pub(crate) const TOPIC_PENDING_MAX: usize = 64;
 /// 채널 하나에 밀린 양이 이보다 많으면 채널을 닫는다.
 pub(crate) const CHANNEL_PENDING_MAX: usize = 8 << 20;
+pub(crate) const TOPIC_PENDING_BYTES: usize = 1 << 20;
 /// 터미널 프레임 머리: op 1바이트 + sid 4바이트.
 const TERM_HEAD: usize = 5;
 
@@ -72,6 +73,7 @@ struct Inner {
     state: HashMap<String, Pending>,
     bytes: usize,
     closed: bool,
+    overflowed: bool,
 }
 
 impl Inner {
@@ -79,6 +81,7 @@ impl Inner {
         self.bytes += n;
         if self.bytes > CHANNEL_PENDING_MAX {
             self.close();
+            self.overflowed = true;
         }
     }
 
@@ -116,6 +119,10 @@ impl Outbox {
     #[cfg(test)]
     pub(crate) fn is_closed(&self) -> bool {
         self.inner().closed
+    }
+
+    pub(crate) fn overflowed(&self) -> bool {
+        self.inner().overflowed
     }
 
     /// 밀린 것을 버리고 채널을 닫는다. 쓰기 태스크가 다음에 꺼낼 때 세션을 끝낸다.
@@ -210,10 +217,14 @@ impl Outbox {
         let mut added = 0;
         match g.state.get_mut(&topic) {
             None => {
-                g.state
-                    .insert(topic.clone(), Pending::Items(VecDeque::from([it])));
+                if !matches!(it.kind, ItemKind::Full | ItemKind::Reset) && n > TOPIC_PENDING_BYTES {
+                    g.state.insert(topic.clone(), Pending::NeedFull);
+                } else {
+                    g.state
+                        .insert(topic.clone(), Pending::Items(VecDeque::from([it])));
+                    added = n;
+                }
                 g.order.push_back(topic);
-                added = n;
             }
             // full 을 보낼 때 지금 상태를 쓰므로 이것도 거기 들어간다.
             Some(Pending::NeedFull) => {}
@@ -226,11 +237,12 @@ impl Outbox {
                     added = n;
                 } else {
                     q.push_back(it);
-                    added = n;
-                    if q.len() > TOPIC_PENDING_MAX {
-                        freed = items_bytes(q);
-                        added = 0;
+                    let pending = items_bytes(q);
+                    if q.len() > TOPIC_PENDING_MAX || pending > TOPIC_PENDING_BYTES {
+                        freed = pending - n;
                         *p = Pending::NeedFull;
+                    } else {
+                        added = n;
                     }
                 }
             }
