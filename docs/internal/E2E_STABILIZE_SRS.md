@@ -1,7 +1,7 @@
 # SRS: e2e 흔들림을 원인부터 고치고, 고치지 못한 것은 격리한다 (IEEE 29148)
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: FR-EST-3b · FR-EST-4~8(개별 흔들림·격리) · TC-EST-4~6. 끝난 것: FR-EST-1·2(하네스, TC-EST-1·2) · FR-EST-3(앱: 파일 감시 잠금, TC-EST-3)
+> **남은 것**: TC-EST-6(`make e2e` 2회 연속 flaky 0·failed 0). 끝난 것: FR-EST-1·2(TC-EST-1·2) · FR-EST-3(TC-EST-3) · FR-EST-3b(TC-EST-3b) · FR-EST-4·5(TC-EST-4) · FR-EST-6~8(TC-EST-5·7a)
 >
 > **승인**: 2026-12-03 사용자 승인
 > **접수**: 2026-12-03. 사용자 요청: "흔들리는 테스트들을 없애거나 안 흔들리게 만들 수 있어? 매번 너무 흔들려서 테스트가 안 된다"
@@ -39,6 +39,20 @@
 - **원인 확정(2026-12-03, 앱 결함)**: 앞 시험이 저장소 탭을 열면 편집기가 `PUT /api/fs/watch` 로 편집기 루트(e2e 서버의 HOME = 개발 기계의 실제 홈 `/Users/<사람>`)를 감시하게 한다. `fswatch::Manager::set`(`rust/crates/webserver/fswatch/src/manager.rs:163`)은 상태 잠금(`st: Mutex<State>`)을 쥔 채 `start`·`acquire` 를 하고, 대상이 홈 전체라 오래 걸린다. 그 사이 다음 시험의 채널이 붙으면 `channel_session` → `channel_hello` → `attach_channel_leases`(`rust/crates/webserver/httpapi/src/commands.rs:259`) → `w.attach(cid)` 가 같은 잠금을 기다리며 멈춘다. 브라우저는 `hello` 만 보내고 답을 받지 못해(받은 프레임 0) 구독·`term.open` 을 보내지 않는다. 셸 도구는 데몬에서 정상으로 떠 있다(`daemon.log`). CI 러너는 홈이 작아 금방 끝나므로 로컬에서만 난다. debug 빌드에서는 통과했다(시점 차이)
 - 실사용 영향: 편집기 루트가 홈인 사용자가 저장소 탭을 연 직후에 새로 붙는 화면(재연결·새 탭·휴대폰)이 같은 이유로 멈출 수 있다
 
+### 2.3 FR-EST-4 조사 결과 (2026-12-04)
+CI 로그(최근 실패 회차 8개)에서 시험마다 실패 메시지를 모아 원인을 가렸다. 고친 것은 로컬 release 로 바뀐 파일 전체를 `--repeat-each=10 --retries=0` 돌려 통과했다.
+
+| 시험 | 원인 | 조치 |
+|---|---|---|
+| `uiux-sweep-fix` V-UXS-13 | 설정 PUT 뒤 앱이 locale 변경을 받아 스스로 `location.reload()` 한다(FR-B-4). 시험도 `page.reload()` 를 불러 두 탐색이 부딪혔다(`net::ERR_ABORTED`, 8회 모두 같은 메시지) | 앱의 새로고침(`load`)을 기다린다. PUT 은 페이지 밖(`page.request`)에서 보낸다 — 페이지 안에서 보내면 새로고침이 실행 맥락을 지운다 |
+| `ux-audit-fix` TC-UXF-11 | 화면에만 넣은 활동(`app.testing.onToolActivity`)은 서버가 모른다. `activity` 채널 토픽의 delta 가 오면 서버 맵으로 다시 복원해 카드가 지워진다. 시험이 둔 `/api/tools/activity` route 는 채널 경로에 닿지 않았다 | 활동을 서버에 넣는다(`POST /api/tools/activity/set`, 전경은 `keepToolBusy`) |
+| `ux-audit-fix-7` TC-UXF-94 | 새로고침 직후 키바를 되돌리면, 늦게 온 첫 설정 복원(새로고침 전 값)이 그 값을 덮었다. 또 `^D` 가 빠졌는지를 기다리지 않고 단정했다 | 새로고침 뒤 채널과 첫 설정 복원(`restoreLive('settings', null)`)을 기다리고, 단정은 상태 변화를 기다린다 |
+| `pane-dom-reconcile` :210 | 창 추가 흐름은 `/api/tools` POST 응답 뒤에도 이어져 새 창을 활성으로 만든다. 그 전에 시험이 `switchWindow(home)` 을 불러 나중에 덮였다 | 새 창이 활성이 되고 화면이 멎은 뒤에 돌아간다 |
+| `perf-term-history` H1 | 기록 보기가 다시 채워지는 순간 줄 목록이 비어 `[0].slice` 가 예외를 냈다. `expect.poll` 은 예외를 다시 시도하지 않는다 | 빈 목록을 「아직」(`Infinity`)으로 읽는다 |
+| `git-live-triggers` TC-GLW-1·2 | `_stop()` 과 상태 읽기가 서로 다른 `evaluate` 라, 그 사이 실제 창 포커스·가시성 계기가 폴링을 다시 켰다(windows) | 멈추기와 확인을 한 `evaluate` 에서 한다 |
+| `ui-layout-defaults` V-LAY-1·1b | **흔들림이 아니다.** `46985499120` 한 회차에서만 두 OS 모두 같은 수(지금에만 100)로 졌다. 그 시점 기준선의 어긋남이고 `0010e808` 이 기준선을 갱신한 뒤로는 나지 않는다 | 없음 |
+| `regression-pane-scroll` V-M10-16 · `perf-tree-room-recover` R1 | 로컬에서 재현되지 않아 원인을 확정하지 못했다. R1 은 서버 출력을 `server.log` 에 남기고, 정리를 `stopChild` 로 바꾸고, 시도마다 새 홈을 쓰게 했다(같은 홈을 다시 쓰면 `tree_open` 으로 진다) | 격리(`docs/internal/E2E_QUARANTINE.md`) |
+
 ## 3. 요구
 
 ### 3.1 묶음 H — 하네스
@@ -68,8 +82,10 @@
 | TC-EST-1 | FR-EST-1 | SIGTERM 을 무시하는 가짜 서버로 워커 정리가 5초 뒤 SIGKILL 하는 것을 본다(단위) |
 | TC-EST-2 | FR-EST-2 | 포트를 쥔 `otterminal-e2e` 를 하나 띄워 두고 실행을 시작하면 그것이 내려간다 |
 | TC-EST-3 | FR-EST-3 | `git-sidebar.spec.ts` 전체가 release 바이너리로 `--repeat-each=3` 통과 |
+| TC-EST-3b | FR-EST-3b | e2e 서버의 `GET /api/editors` 의 `home` 이 실제 홈이 아니고 워커 홈(`E2E_HOME`) 아래다(`e2e/e2e-hermetic-home.spec.ts`) |
 | TC-EST-4 | FR-EST-4·5 | §2.1 의 시험마다 `--repeat-each=10 --retries=0` 통과 |
-| TC-EST-5 | FR-EST-6~8 | 꼬리표·표 불일치를 만들면 `make gates` 실패, 맞추면 통과 |
+| TC-EST-5 | FR-EST-6~8 | 꼬리표·표 불일치를 만들면 검사(`scripts/check-quarantine.mjs`, `make gates`)가 실패, 맞추면 통과(`scripts/test/check-quarantine.test.mjs` TC-EST-5a~d) |
+| TC-EST-7a | FR-EST-7 | 게이트 샤드 실행이 `--grep-invert @quarantine` 을 넘긴다(`scripts/test/e2e-shard-run.test.mjs`) |
 | TC-EST-6 | 전체 | `make e2e` 를 2회 연속 돌려 flaky 0 · failed 0 |
 
 ## 5. 리스크

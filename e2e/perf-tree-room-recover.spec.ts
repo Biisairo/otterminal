@@ -1,10 +1,11 @@
 import { spawn } from 'child_process';
-import { mkdirSync, readFileSync } from 'fs';
+import { createWriteStream, mkdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 import { E2E_BIN, E2E_HOME, E2E_HOST } from '../playwright.config';
 import { stopDaemon } from './daemon-cleanup';
-import { test, expect, hermeticEnv, pingUntilUp, waitForInit, waitShellReady, JSON_HDR } from './fixtures';
+import { test, expect, hermeticEnv, pingUntilUp, waitForInit, waitShellReady, JSON_HDR, SERVER_STOP_GRACE_MS } from './fixtures';
+import { stopChild } from '../scripts/lib/e2e-proc.mjs';
 
 /**
  * PERF M6 §3.6 트리 Run 의 방 복구 (FR-RRM-1~3, D-75·D-76).
@@ -17,13 +18,17 @@ import { test, expect, hermeticEnv, pingUntilUp, waitForInit, waitShellReady, JS
 /** 데몬을 죽이는 인스턴스의 포트는 워커 포트에서 이만큼 떨어뜨린다 — W5(40)·H1(50)과 다르다. */
 const PORT_OFFSET = 60;
 
-test('R1 (FR-RRM-1·3·8): 데몬이 죽어 방을 잃은 트리 Run 은 다시 붙은 뒤 같은 id·이름·목적의 방을 되찾는다', async ({ browser, otterServer }) => {
+test('R1 (FR-RRM-1·3·8): 데몬이 죽어 방을 잃은 트리 Run 은 다시 붙은 뒤 같은 id·이름·목적의 방을 되찾는다 @quarantine', async ({ browser, otterServer }) => {
   test.setTimeout(180_000);
   const port = otterServer.port + PORT_OFFSET;
-  const home = E2E_HOME + '/treeroom-' + otterServer.port;
+  const home = E2E_HOME + '/treeroom-' + otterServer.port + '-' + test.info().repeatEachIndex + '-' + test.info().retry;
   mkdirSync(home + '/tool-home', { recursive: true });
   const env = { ...hermeticEnv(), OTTERMINAL_HOME: home, OTTERMINAL_TOOL_HOME: home + '/tool-home' };
-  const proc = spawn(E2E_BIN, ['start', '--foreground', '--port', String(port)], { env, stdio: ['ignore', 'ignore', 'ignore'] });
+  const proc = spawn(E2E_BIN, ['start', '--foreground', '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const log = createWriteStream(join(home, 'server.log'), { flags: 'a' });
+  log.on('error', () => {});
+  proc.stdout?.pipe(log);
+  proc.stderr?.pipe(log);
   const base = `http://${E2E_HOST}:${port}`;
   try {
     await pingUntilUp(base + '/api/ping', 90_000);
@@ -59,7 +64,7 @@ test('R1 (FR-RRM-1·3·8): 데몬이 죽어 방을 잃은 트리 Run 은 다시 
     expect(graph.roomError).toBeUndefined();
     await ctx.close();
   } finally {
-    proc.kill('SIGTERM');
+    await stopChild(proc, SERVER_STOP_GRACE_MS);
     stopDaemon(home);
   }
 });

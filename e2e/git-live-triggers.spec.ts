@@ -49,10 +49,11 @@ async function settled(page: Page) {
  * 토픽이고 그것을 다시 세우는 계기가 복귀 신호다 (PERF_OPTIMIZATION_SRS M1 C4).
  */
 async function stopped(page: Page) {
-  await page.evaluate(`(() => {${PANEL}
+  const on = await page.evaluate(`(() => {${PANEL}
     p.poll._stop();
+    return !!p._pollOn;
   })()`);
-  expect((await panelState(page)).pollOn).toBe(false);
+  expect(on).toBe(false);
 }
 
 test.describe('GIT_LIVE_TRIGGERS — 복귀 계기는 앱당 한 벌이고 전부에 닿는다', () => {

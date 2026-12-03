@@ -246,7 +246,7 @@ test.describe('Pane scroll preserve regression', () => {
    * 옛 줄로 끌려간다. 여기서는 그 순서를 직접 만든다 — 요소를 뗐다 붙여(`scrollTop` 이 0 이 된다) 복원이
    * 쓰게 하고, 이벤트가 오기 전에 버퍼를 키운다.
    */
-  test('V-M10-16 (FR-M10-11): 복원 직후 출력이 들어와도 바닥에 남는다', async ({ page }) => {
+  test('V-M10-16 (FR-M10-11): 복원 직후 출력이 들어와도 바닥에 남는다 @quarantine', async ({ page }) => {
     await waitForInit(page, { clearLocalStorage: true });
     await fillScrollback(page, 40);
     await page.evaluate(() => new Promise<void>((resolve) => {

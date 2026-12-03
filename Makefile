@@ -7,7 +7,7 @@
 # 여기서는 부르기만 한다.
 
 .DEFAULT_GOAL := help
-.PHONY: help gates test lint unit typecheck hooks all e2e e2e-all e2e-rebalance e2e-plan
+.PHONY: help gates test lint unit typecheck hooks all e2e e2e-all e2e-quarantine e2e-rebalance e2e-plan
 
 help:  ## 이 도움말
 	@echo "otterminal 로컬 게이트"
@@ -73,6 +73,8 @@ gates:  ## 커밋 전에 도는 것 — 포맷·정적분석·이음매 4종
 	@scripts/check-logging.sh
 	@echo "── 오류 응답의 단일 경로 (http.Error 를 직접 부르지 않는가)"
 	@scripts/check-http-error.sh
+	@echo "── e2e 격리 (꼬리표와 격리 표가 같은가)"
+	@node scripts/check-quarantine.mjs
 	@echo "── 요청 본문의 단일 경로 (r.Body 를 httpreq 또는 등록된 예외로만 읽는가)"
 	@scripts/check-body-limit.sh
 	@echo "── 오류 카탈로그 (생성물이 코드와 맞는가)"
@@ -253,6 +255,11 @@ e2e:  ## e2e 전량 — **CI 와 같은 분할**(8샤드)을 **병렬**로 돈�
 	@# 글로브가 아무것도 맞히지 못하면 셸이 패턴을 그대로 넘기는데, 스크립트가
 	@# 없는 파일을 flaky 0 으로 읽는다 (FR-EFI-3).
 	@node scripts/e2e-isolate-flaky.mjs test-results/s*/parity-flaky.json
+
+e2e-quarantine:  ## 격리한 시험(@quarantine)만 돈다 — 게이트에서 빠진 것 (E2E_STABILIZE_SRS FR-EST-7)
+	@files=$$(grep -l '@quarantine' e2e/*.spec.ts); \
+	 if [ -z "$$files" ]; then echo "격리한 시험이 없다"; exit 0; fi; \
+	 npx playwright test $$files --grep @quarantine --retries=0
 
 e2e-rebalance:  ## 마지막 전량 실행의 시간으로 샤드 분할을 다시 맞춘다
 	@node scripts/e2e-timings.mjs

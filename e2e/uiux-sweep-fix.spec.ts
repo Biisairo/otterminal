@@ -231,12 +231,15 @@ test.describe('묶음 B — 데스크톱 넘침·잘림', () => {
 
   test('V-UXS-13 (FR-UXS-13): 영어에서도 사이드바 동작 단추 라벨이 잘리지 않는다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
-    await putSettings(page, { locale: 'en' });
-    await page.reload();
+    const cur = await (await page.request.get('/api/settings')).json();
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.request.put('/api/settings', { data: { ...cur, locale: 'en' } }),
+    ]);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     const cut = await page.evaluate(() => [...document.querySelectorAll('#sb-panel-windows .sb-actions .ui-btn-label')]
       .filter((l) => (l as HTMLElement).offsetWidth > 0 && l.scrollWidth > (l as HTMLElement).clientWidth + 1).map((l) => l.textContent));
-    await putSettings(page, { locale: 'ko' });
+    await page.request.put('/api/settings', { data: { ...cur, locale: 'ko' } });
     expect(cut).toEqual([]);
   });
 

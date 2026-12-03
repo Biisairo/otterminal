@@ -149,7 +149,7 @@ jobs:
         shell: bash
         run: |
           specs=$(node scripts/e2e-shard.mjs --list ${{ matrix.shard }}/8)
-          npx playwright test $specs --reporter=line,html,./e2e/parity-reporter.ts
+          npx playwright test $specs --grep-invert @quarantine --reporter=line,html,./e2e/parity-reporter.ts
 
       # 흔들린 항목을 **격리해서 세 번 더** 돈다 (E2E_FLAKY_ISOLATION_SRS FR-EFI-9).
       #

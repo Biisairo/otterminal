@@ -37,6 +37,7 @@ OTTER_E2E_KEEP_PEERS=1 \
 E2E_PORT_BASE=$((root + (i - 1) * 10)) \
 PLAYWRIGHT_JSON_OUTPUT_NAME="test-results/s$i/report.json" \
   npx playwright test $specs \
+    --grep-invert @quarantine \
     --output="test-results/s$i" \
     --reporter=line,json,./e2e/parity-reporter.ts \
   2>&1 | sed "s|^|[샤드 $i/$n] |"

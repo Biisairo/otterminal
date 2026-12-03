@@ -134,6 +134,10 @@ test.describe('7묶음 — 키바 구성과 매크로 (FR-UXF-93~95)', () => {
     // 서버 설정이므로 다시 불러와도 남는다.
     await page.reload();
     await page.waitForSelector('#mobile-keybar .mkb-btn', { timeout: 15000 });
+    await page.waitForFunction(() => {
+      const t = (window as any).app.testing;
+      return !!t.channel && t.channel.alive() && t.restoreLive('settings', null);
+    }, undefined, { timeout: 15000, polling: 50 });
     await expect.poll(() => keyLabels(page)).not.toContain('Esc');
     expect((await keyLabels(page)).at(-1)).toBe('^D');
 
@@ -141,7 +145,7 @@ test.describe('7묶음 — 키바 구성과 매크로 (FR-UXF-93~95)', () => {
     await page.locator('#ds-keybar .kbc-reset').click();
     await page.locator('#ds-keybar .kbc-reset-confirm .kbc-reset-apply').click();
     await expect.poll(() => keyLabels(page)).toContain('Esc');
-    expect(await keyLabels(page)).not.toContain('^D');
+    await expect.poll(() => keyLabels(page)).not.toContain('^D');
     const saved = await (await page.request.get('/api/settings')).json();
     expect(saved.keybar?.macros || []).toEqual([]);
     expect(saved.keybar?.off || []).toEqual([]);

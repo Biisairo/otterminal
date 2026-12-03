@@ -57,7 +57,10 @@ test.describe('PERF 2.7 위로 스크롤 받기', () => {
 
     if (first > 1) {
       await pane(page, 'p => { p.history.view.scrollToTop(); return true }');
-      await expect.poll(async () => num(((await pane(page, viewLines)) as string[])[0]), { timeout: 10000 }).toBeLessThan(first);
+      await expect.poll(async () => {
+        const l = (await pane(page, viewLines)) as string[] | null;
+        return l && l.length ? num(l[0]) : Infinity;
+      }, { timeout: 10000 }).toBeLessThan(first);
       lines = (await pane(page, viewLines)) as string[];
       lines.forEach((s, i) => expect(s).toBe(`H${String(num(lines[0]) + i).padStart(5, '0')}`));
       expect(lines[lines.length - 1]).toBe(`H${String(top - 1).padStart(5, '0')}`);

@@ -33,6 +33,7 @@
 ### 1.3 범위 밖
 
 - 시험을 지우거나 단정을 약하게 해서 통과시키는 것.
+  - 개정(2026-12-04, `E2E_STABILIZE_SRS` §8): 원인을 찾아 고치지 못한 시험의 **격리**(`@quarantine` 꼬리표와 `docs/internal/E2E_QUARANTINE.md` 표, 게이트 실행에서 제외)는 `E2E_STABILIZE_SRS` FR-EST-6~8 을 따른다. 격리는 지우는 것이 아니며 `make e2e-quarantine` 으로 계속 돈다
 - 재시도 횟수(`retries`)·대기 상한을 늘리는 것.
 - `REFACTOR_PROD3_HANDOFF_4.md` 는 이력 문서라 고치지 않는다.
 

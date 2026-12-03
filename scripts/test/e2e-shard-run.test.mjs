@@ -56,6 +56,21 @@ test('노드 포트 기본값 58147 을 덮는 뿌리도 거절한다', { skip }
   assert.equal(r.port, null, '거절했는데 playwright 를 불렀다');
 });
 
+test('TC-EST-7a: 게이트 실행은 격리한 시험을 뺀다 (--grep-invert @quarantine)', { skip }, () => {
+  const bin = mkdtempSync(join(tmpdir(), 'otter-shard-run-'));
+  try {
+    const npx = join(bin, 'npx');
+    writeFileSync(npx, '#!/bin/sh\necho "ARGS=$*"\n');
+    chmodSync(npx, 0o755);
+    const r = spawnSync('bash', [join(ROOT, 'scripts/e2e-shard-run.sh'), '1', '8'], {
+      env: { ...process.env, PATH: bin + ':' + process.env.PATH }, encoding: 'utf8',
+    });
+    assert.match(r.stdout, /ARGS=.*--grep-invert @quarantine/, r.stdout + r.stderr);
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
 test('격리 재실행 대역도 뿌리를 따른다 (기본 61000)', () => {
   assert.equal(isolationPortBase({}), 61000);
   assert.equal(isolationPortBase({ E2E_PORT_BASE: '60500' }), 60500 + 853);

@@ -28,7 +28,7 @@ export const JSON_HDR = { 'Content-Type': 'application/json' };
 // FR-RST-10: 워크스페이스 리셋의 409 재시도 횟수. 겹침은 앞 테스트의 마지막
 // 저장 하나가 원인이므로 몇 번이면 충분하다 — 무한 재시도는 서버가 정말 바쁠 때
 // 테스트 시작을 무한정 미룬다.
-const SERVER_STOP_GRACE_MS = 5000;
+export const SERVER_STOP_GRACE_MS = 5000;
 const RESET_WS_TRIES = 5;
 
 // e2e 는 만든 도구를 정리하지 않는다. 스펙이 workspace 를 비우거나 탭을
@@ -264,6 +264,8 @@ export const test = base.extend<{ cleanTools: void }, { otterServer: DmServer }>
       // 같은 디렉터리에 쓰고, 그 쓰기가 인스턴스의 저장과 같은 자리에서 겹친다.
       const toolHome = home + '/tool-home';
       mkdirSync(toolHome, { recursive: true });
+      const userHome = home + '/user-home';
+      mkdirSync(userHome, { recursive: true });
       // UX_BATCH14_SRS FR-ITV-2: 이슈 트리의 gh 는 진짜 GitHub 으로 나가지 않는다 — PATH 앞자리에 늘 실패하는 gh 를 둔다.
       // 막지 않으면 GitHub 꼴 트리 이름을 쓰는 스펙마다 이 PC 의 gh 계정으로 api.github.com 을 친다(OTTERMINAL_NO_UPDATE_CHECK 와 같은 취지).
       const fakeBin = home + '/fake-bin';
@@ -277,6 +279,7 @@ export const test = base.extend<{ cleanTools: void }, { otterServer: DmServer }>
           ...hermeticEnv(),
           OTTERMINAL_HOME: home,
           OTTERMINAL_TOOL_HOME: toolHome,
+          [process.platform === 'win32' ? 'USERPROFILE' : 'HOME']: userHome,
           PATH: fakeBin + delimiter + (process.env.PATH || ''),
         },
         // 서버의 말은 **모아 두었다가 실패했을 때만** 낸다. 그대로 흘리면 워커

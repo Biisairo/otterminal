@@ -6,6 +6,7 @@ import { APIRequestContext, Page } from '@playwright/test';
 
 import {
   test, expect, waitForInit, openGit, gitFixture, cleanGitFixture, switchToEditorRoot, openExplorerSide, gotoWithEditors, rmTree,
+  keepToolBusy,
 } from './fixtures';
 import { cssPath, realPath, tmpPath, TMP } from './osenv';
 
@@ -153,12 +154,12 @@ test.describe('1묶음 — 데스크톱', () => {
     await page.locator('#area .pn.focused .pn-tab-add').click();
     await expect(page.locator('#area .pn.focused .pn-tab')).toHaveCount(before + 1, { timeout: 10000 });
     const pid2 = await page.locator('#area .pn.focused .pn-tab.active').getAttribute('data-toolid');
-    const set = (toolId: string, state: string) => page.evaluate(
-      (a) => (window as any).app.testing.onToolActivity({ ...a, tool: 'Edit', detail: 'x', updatedAt: Date.now() }),
-      { toolId, state },
-    );
-    await page.route('**/api/tools/activity', (route) => route.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify({ activities: [], limits: [] }) }));
+    await keepToolBusy(page, pid1);
+    await keepToolBusy(page, pid2);
+    const set = async (toolId: string, state: string) => {
+      const res = await page.request.post('/api/tools/activity/set', { data: { toolId, state, tool: 'Edit', detail: 'x' } });
+      expect(res.status()).toBe(200);
+    };
     await page.evaluate(() => (window as any).app.agents.list.actPanelOpen());
     await set(pid1!, 'done');
     await set(pid2!, 'done');

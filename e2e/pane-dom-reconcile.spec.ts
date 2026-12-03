@@ -1,4 +1,4 @@
-import { test, expect, waitForInit, nextFrames } from './fixtures';
+import { test, expect, waitForInit, nextFrames, waitSettled } from './fixtures';
 
 // SRS: PANE_DOM_RECONCILE_SRS.md
 //   render 는 레이아웃 DOM 을 다시 짓지 않는다. 살아 있는 위젯이 DOM 에서
@@ -216,6 +216,10 @@ test.describe('Pane DOM reconcile', () => {
       page.waitForResponse((r) => r.url().includes('/api/tools') && r.request().method() === 'POST'),
       page.click('#add-window'),
     ]);
+    await expect
+      .poll(() => page.evaluate('window.app.ws.activeWindow'), { timeout: 10000 })
+      .not.toBe(home);
+    await waitSettled(page);
     await page.evaluate((sid) => (window as any).app.layout.switchWindow(sid), home);
     await expect
       .poll(() => page.evaluate('window.app.ws.activeWindow'), { timeout: 10000 })
