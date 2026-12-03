@@ -127,21 +127,21 @@ function themeColorTheme(theme,color){
   if(typeof color!=='string'||!TC_HEX_RE.test(color)) return out;
   const T=color.toLowerCase();
   if(T===String(theme.ui.bg).slice(0,7).toLowerCase()) return out;
-  const B=oklchOf(theme.ui.bg.slice(0,7)), t=oklchOf(T), hB=themeBgHue(theme);
-  const D=t.C<TC_MIN_CHROMA?0:hueDelta(hB,t.h), dC=t.C-B.C;
+  const B=oklchOf(theme.ui.bg.slice(0,7)), tgt=oklchOf(T), hB=themeBgHue(theme);
+  const D=tgt.C<TC_MIN_CHROMA?0:hueDelta(hB,tgt.h), dC=tgt.C-B.C;
   const rot=h=>h+D;
-  for(const k of TC_THEME_UI_KEYS) if(k in out.ui) out.ui[k]=tcMove(out.ui[k],B.L,t.L,rot,dC,hB);
+  for(const k of TC_THEME_UI_KEYS) if(k in out.ui) out.ui[k]=tcMove(out.ui[k],B.L,tgt.L,rot,dC,hB);
   out.ui.bg=T+String(theme.ui.bg).slice(7);
   delete out.ui.accent2;
   const ah=oklchOf(out.ui.accent.slice(0,7)).h;
   const harm=h=>{const d=hueDelta(h,ah);return h+Math.sign(d)*Math.min(Math.abs(d)/2,TC_HARMONY_MAX)};
-  out.ui.danger=tcMove(out.ui.danger,B.L,t.L,harm,dC,hB);
+  out.ui.danger=tcMove(out.ui.danger,B.L,tgt.L,harm,dC,hB);
   const M=out.terminal;
   if(M){
     const bg0=theme.terminal.background;
     const ok=typeof bg0==='string'&&THEME_COLOR_RE.test(bg0);
-    if('background' in M) M.background=tcMove(M.background,B.L,t.L,rot,dC,hB);
-    const r0=ok?oklchOf(bg0.slice(0,7)).L:B.L, r1=ok?oklchOf(M.background.slice(0,7)).L:t.L;
+    if('background' in M) M.background=tcMove(M.background,B.L,tgt.L,rot,dC,hB);
+    const r0=ok?oklchOf(bg0.slice(0,7)).L:B.L, r1=ok?oklchOf(M.background.slice(0,7)).L:tgt.L;
     for(const k of TC_THEME_TERM_KEYS) if(k!=='background'&&k in M) M[k]=tcMove(M[k],r0,r1,rot,dC,hB);
     for(const k of TC_MEANING_TERM_KEYS) if(k in M) M[k]=tcMove(M[k],r0,r1,harm,dC,hB);
   }

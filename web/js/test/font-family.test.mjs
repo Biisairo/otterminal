@@ -84,9 +84,9 @@ test('FR-FNT-8: 시스템 글꼴은 가족 이름으로 중복 없이 이름순�
   assert.deepEqual([...fontFamiliesFrom(null)], []);
 });
 
-test('FR-FNT-9: 추천 목록은 스펙의 24개다', () => {
+test('FR-FNT-9: 추천 목록은 스펙의 23개다', () => {
   const { FONT_SUGGEST } = picker();
-  assert.equal(FONT_SUGGEST.length, 24);
+  assert.equal(FONT_SUGGEST.length, 23);
   for (const n of ['D2Coding', 'JetBrains Mono', 'Pretendard', 'Malgun Gothic', 'SF Mono']) assert.ok(FONT_SUGGEST.includes(n), n);
 });
 

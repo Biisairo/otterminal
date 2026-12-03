@@ -79,7 +79,7 @@
 **FR-FNT-8** — 목록 단추를 누르면 `window.queryLocalFonts` 가 있을 때 그것을 부른다. 결과를 가족 이름으로 중복 없이 모은다. API 가 없거나, 거절되거나, 빈 목록이면 추천 목록을 쓴다(D-FNT-2).
 
 **FR-FNT-9** — 추천 목록(이름순으로 보여 준다):
-- 고정폭: `SF Mono`, `Menlo`, `Monaco`, `Consolas`, `Cascadia Code`, `Cascadia Mono`, `JetBrains Mono`, `Fira Code`, `D2Coding`, `Source Code Pro`, `Ubuntu Mono`, `DejaVu Sans Mono`, `Noto Sans Mono`, `Liberation Mono`
+- 고정폭: `SF Mono`, `Menlo`, `Consolas`, `Cascadia Code`, `Cascadia Mono`, `JetBrains Mono`, `Fira Code`, `D2Coding`, `Source Code Pro`, `Ubuntu Mono`, `DejaVu Sans Mono`, `Noto Sans Mono`, `Liberation Mono`
 - 비례: `Pretendard`, `Apple SD Gothic Neo`, `Noto Sans KR`, `Malgun Gothic`, `Nanum Gothic`, `Segoe UI`, `Helvetica Neue`, `Inter`, `Roboto`, `Arial`
 - 두 목록 모두 터미널·UI 행 양쪽에 보여 준다(D-FNT-3). 이 기기에 없는 글꼴은 숨긴다(A-4)
 

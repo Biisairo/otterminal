@@ -57,8 +57,12 @@ test('TC-MTI-25 (FR-MTI-28): 터치 드래그가 xterm 의 wheel 경로로 넘�
 
   const wheelsNow = () => page.evaluate(() => (window as any).__wheels as number[]);
   const row = Math.abs((await wheelsNow())[0]);
+  const termState = await page.evaluate(() => {
+    const t = (window as any).app.testing.focusedTerminal().term;
+    return JSON.stringify({ mouse: t.modes.mouseTrackingMode, buf: t.buffer.active.type, rows: t.rows, len: t.buffer.active.length });
+  });
   await expect
-    .poll(async () => Math.abs((await wheelsNow()).reduce((a, b) => a + b, 0)), { timeout: 10000 })
+    .poll(async () => Math.abs((await wheelsNow()).reduce((a, b) => a + b, 0)), { timeout: 10000, message: termState })
     .toBeGreaterThan(200 - row);
   const got = await wheelsNow();
   expect(got.length).toBeGreaterThan(0);

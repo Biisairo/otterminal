@@ -11,7 +11,7 @@ let BASE = '';
 
 const MISSING_MONO = 'OtterNoSuchMono';
 const MISSING_SANS = 'OtterNoSuchSans';
-const SUGGEST = ['SF Mono', 'Menlo', 'Monaco', 'Consolas', 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', 'Fira Code',
+const SUGGEST = ['SF Mono', 'Menlo', 'Consolas', 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', 'Fira Code',
   'D2Coding', 'Source Code Pro', 'Ubuntu Mono', 'DejaVu Sans Mono', 'Noto Sans Mono', 'Liberation Mono',
   'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'Nanum Gothic', 'Segoe UI', 'Helvetica Neue',
   'Inter', 'Roboto', 'Arial'];
