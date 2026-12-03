@@ -42,18 +42,10 @@ test('TC-MTI-25 (FR-MTI-28): 터치 드래그가 xterm 의 wheel 경로로 넘�
   const wheels = await page.evaluate(() => {
     const p = (window as any).app.testing.focusedTerminal();
     (window as any).__wheels = [];
-    (window as any).__touchLog = [];
-    p.term.element.addEventListener('wheel', (e: WheelEvent) => {
-      (window as any).__wheels.push(e.deltaY);
-      (window as any).__touchLog.push(['w', Math.round(e.timeStamp), Math.round(e.deltaY * 100) / 100]);
+    const pane = p.term.element.closest('.pn');
+    window.addEventListener('wheel', (e: WheelEvent) => {
+      if (pane && pane.contains(e.target as Node)) (window as any).__wheels.push(e.deltaY);
     }, true);
-    for (const type of ['touchstart', 'touchmove', 'touchend']) {
-      window.addEventListener(type, (e: Event) => {
-        const te = e as TouchEvent;
-        const y = te.touches && te.touches[0] ? Math.round(te.touches[0].clientY) : null;
-        (window as any).__touchLog.push([type[5], y, Math.round(e.timeStamp), te.cancelable ? 1 : 0]);
-      }, true);
-    }
     return (window as any).__wheels.length;
   });
   expect(wheels).toBe(0);
@@ -69,10 +61,10 @@ test('TC-MTI-25 (FR-MTI-28): 터치 드래그가 xterm 의 wheel 경로로 넘�
   const termState = await page.evaluate(() => {
     const t = (window as any).app.testing.focusedTerminal().term;
     return JSON.stringify({ mouse: t.modes.mouseTrackingMode, buf: t.buffer.active.type, rows: t.rows, len: t.buffer.active.length,
-      log: (window as any).__touchLog });
+      history: !!document.querySelector('#area .pn.focused .tp-hist') });
   });
   await expect
-    .poll(async () => Math.abs((await wheelsNow()).reduce((a, b) => a + b, 0)), { timeout: 10000, message: termState + ' final=' + JSON.stringify(await page.evaluate(() => (window as any).__touchLog)) })
+    .poll(async () => Math.abs((await wheelsNow()).reduce((a, b) => a + b, 0)), { timeout: 10000, message: termState })
     .toBeGreaterThan(200 - row);
   const got = await wheelsNow();
   expect(got.length).toBeGreaterThan(0);
