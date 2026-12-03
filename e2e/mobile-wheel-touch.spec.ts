@@ -45,14 +45,14 @@ test('TC-MTI-25 (FR-MTI-28): 터치 드래그가 xterm 의 wheel 경로로 넘�
     (window as any).__touchLog = [];
     p.term.element.addEventListener('wheel', (e: WheelEvent) => {
       (window as any).__wheels.push(e.deltaY);
-      (window as any).__touchLog.push(['w', Math.round(e.timeStamp)]);
+      (window as any).__touchLog.push(['w', Math.round(e.timeStamp), Math.round(e.deltaY * 100) / 100]);
     }, true);
     for (const type of ['touchstart', 'touchmove', 'touchend']) {
       window.addEventListener(type, (e: Event) => {
         const te = e as TouchEvent;
         const y = te.touches && te.touches[0] ? Math.round(te.touches[0].clientY) : null;
-        (window as any).__touchLog.push([type[5], y, Math.round(e.timeStamp), te.defaultPrevented ? 1 : 0, te.cancelable ? 1 : 0]);
-      }, false);
+        (window as any).__touchLog.push([type[5], y, Math.round(e.timeStamp), te.cancelable ? 1 : 0]);
+      }, true);
     }
     return (window as any).__wheels.length;
   });
