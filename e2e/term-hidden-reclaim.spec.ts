@@ -17,7 +17,8 @@ import { test, expect, waitForInit, waitSettled, JSON_HDR, trackTermAttach, term
  * 잰다 — 일어나지 않는 일에는 기다릴 신호가 없다.
  */
 
-const FILL = 'yes otter-hrc-fill-0123456789-abcdefghij | head -n 20000';
+const FILL_LINES = 5000;
+const FILL = `yes otter-hrc-fill-0123456789-abcdefghij | head -n ${FILL_LINES}`;
 const TABS = 4;
 
 async function newClient(browser: any, width: number): Promise<Page> {
@@ -48,7 +49,7 @@ test('TC-OTR-10: 다른 기기가 쥔 창의 탭을 오가도 탭마다 전량 �
     await expect.poll(async () => {
       const o = await request.get('/api/tools/output?id=' + id + '&strip=1');
       return o.ok() ? ((await o.json()).text || '').split('otter-hrc-fill').length : 0;
-    }, { timeout: 30000 }).toBeGreaterThan(19000);
+    }, { timeout: 30000 }).toBeGreaterThan(FILL_LINES * 0.95);
   }
 
   // 좁은 기기가 탭을 모두 열어 창을 쥔다 — 그 기기는 보이는 탭만 연결하므로(지연 연결)

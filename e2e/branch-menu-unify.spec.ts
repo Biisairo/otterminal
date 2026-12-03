@@ -473,6 +473,10 @@ test.describe('묶음 T — 진입점이 판정을 가르지 않는다', () => {
 
     // ② History 배지 — 같은 브랜치, 같은 항목.
     await openHistory(page, repo);
+    await expect.poll(() => page.evaluate((n) => {
+      const v = (window as any).app?.gitPanel?._historyView;
+      return ((v && v._refs) || []).some((r: any) => r && r.short === n && !!r.upstream);
+    }, name), { timeout: 20000 }).toBe(true);
     await expect(badge(page, name)).toBeVisible({ timeout: 20000 });
     await badge(page, name).click({ button: 'right' });
     await expect(menu(page)).toBeVisible({ timeout: 10000 });

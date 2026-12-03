@@ -51,7 +51,10 @@ CI 로그(최근 실패 회차 8개)에서 시험마다 실패 메시지를 모�
 | `perf-term-history` H1 | 기록 보기가 다시 채워지는 순간 줄 목록이 비어 `[0].slice` 가 예외를 냈다. `expect.poll` 은 예외를 다시 시도하지 않는다 | 빈 목록을 「아직」(`Infinity`)으로 읽는다 |
 | `git-live-triggers` TC-GLW-1·2 | `_stop()` 과 상태 읽기가 서로 다른 `evaluate` 라, 그 사이 실제 창 포커스·가시성 계기가 폴링을 다시 켰다(windows) | 멈추기와 확인을 한 `evaluate` 에서 한다 |
 | `ui-layout-defaults` V-LAY-1·1b | **흔들림이 아니다.** `46985499120` 한 회차에서만 두 OS 모두 같은 수(지금에만 100)로 졌다. 그 시점 기준선의 어긋남이고 `0010e808` 이 기준선을 갱신한 뒤로는 나지 않는다 | 없음 |
-| `regression-pane-scroll` V-M10-16 · `perf-tree-room-recover` R1 | 로컬에서 재현되지 않아 원인을 확정하지 못했다. R1 은 서버 출력을 `server.log` 에 남기고, 정리를 `stopChild` 로 바꾸고, 시도마다 새 홈을 쓰게 했다(같은 홈을 다시 쓰면 `tree_open` 으로 진다) | 격리(`docs/internal/E2E_QUARANTINE.md`) |
+| `branch-menu-unify` TC-BMU-14 (v2.0.3 CI) | History 배지는 decoration 만으로 그려지고 `upstream` 은 refs 관측이 따로 가져온다. refs 가 오기 전에 배지를 누르면 `delete-both` 가 죽어 있다(이웃 TC-BMU-15 는 이미 refs 를 기다린다) | 그 브랜치의 refs 항목에 `upstream` 이 들어올 때까지 기다린다 |
+| `term-hidden-reclaim` TC-OTR-10 (v2.0.3 CI) | 준비 단계에서 셸 넷에 20000줄씩 내보내고 30초 안에 끝나기를 기다렸는데, windows 러너에서 14558줄에서 시한이 찼다. 단정은 탭마다 붙은 횟수만 세고 양에 기대지 않는다 | 상한은 두고 채우는 양을 5000줄로 줄인다 |
+| `focus-highlight` TC-FHL-3 (v2.0.3 CI) | **앱 경합.** `FileTreeSelect.revealPath` 는 조상 폴더를 받은(`await`) 뒤에 선택한다. 먼저 시작했지만 늦게 끝난 드러내기(한글 폴더 안 파일)가 나중 드러내기(루트 파일)의 선택을 덮었다 — 탭을 빨리 바꾸면 실사용에서도 하이라이트가 엉뚱한 파일에 남는다 | 가장 나중에 시작한 드러내기만 선택을 바꾼다(`web/js/test/file-tree-reveal.test.mjs`) |
+| `regression-pane-scroll` V-M10-16 · `perf-tree-room-recover` R1 · `git-remote` R12 (v2.0.3 CI) | 로컬에서 재현되지 않아 원인을 확정하지 못했다. R1 은 서버 출력을 `server.log` 에 남기고, 정리를 `stopChild` 로 바꾸고, 시도마다 새 홈을 쓰게 했다(같은 홈을 다시 쓰면 `tree_open` 으로 진다) | 격리(`docs/internal/E2E_QUARANTINE.md`) |
 
 ## 3. 요구
 

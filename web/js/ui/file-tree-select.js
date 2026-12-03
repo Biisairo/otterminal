@@ -10,6 +10,7 @@
 class FileTreeSelect {
   constructor(tree){
     this.tree=tree;
+    this._revealSeq=0;
   }
 
   /**
@@ -27,6 +28,7 @@ class FileTreeSelect {
     if(!p||!this.tree.root) return;
     const root=String(this.tree.root).replace(/[\\/]+$/,'');
     if(!pathUnder(root,p)) return;   // 이 트리의 것이 아니다
+    const seq=++this._revealSeq;
     // 부모부터 위로 훑어 루트 바로 아래까지 모은다. 상한을 두는 이유는 `_parent`
     // 가 최상위에서 `'/'` 를 내기 때문이다 — 루트가 `'/'` 면 멈추지 않는다.
     const chain=[];
@@ -39,6 +41,7 @@ class FileTreeSelect {
       this.tree._open.add(dir);
       if(!this.tree._kids.has(dir)) await this.tree.loader.load(dir);
     }
+    if(seq!==this._revealSeq) return;
     this._selOnly(p);
     this.tree._paintAll();
     const row=this.tree.list.querySelector('.ed-row.sel');

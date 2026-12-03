@@ -177,7 +177,7 @@ test.describe('13단계 — 원격 작업', () => {
     expect(git(repo, 'rev-parse', 'main')).toBe(git(remote, 'rev-parse', 'main'));
   });
 
-  test('R12 (V40 / FR-GIT-101·102): 진행 중에는 같은 리포의 다른 원격 버튼이 막히고 취소가 보인다', async ({ page }) => {
+  test('R12 (V40 / FR-GIT-101·102): 진행 중에는 같은 리포의 다른 원격 버튼이 막히고 취소가 보인다 @quarantine', async ({ page }) => {
     const { repo } = copyPair('r12');
     await waitForInit(page);
     await openGit(page, repo);
