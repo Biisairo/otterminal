@@ -1,6 +1,8 @@
 # SRS: 테마색 — HSV 로 배경을 고르고 테마 전체가 그 관계대로 따라온다 (IEEE 29148 준수)
 
-> **문서 상태**: 승인·구현완료 (2026-12-03 개정: §9 터미널 색 보존)
+> **문서 상태**: 승인·구현완료
+>
+> 개정: 2026-12-03 §9 터미널 색 보존
 >
 > 근거: `web/js/core/theme-vars.js` `themeColorTheme`·`web/js/core/hsv.js`·`web/js/core/settings-theme.js` `_renderThemeColorRow`·`web/js/test/theme-color.test.mjs`·`e2e/theme-color.spec.ts`·`scripts/check-contrast.mjs`(테마색 조합 1,728개)·Rust `rust/crates/ctl/gui/src/theme_color.rs`(웹 벡터 385건 일치). 부팅 JS 상한은 PERF D-84 로 1,151,500 B 가 됐다
 > **승인**: 2026-12-02 사용자 승인(§1.5 가정 A-1~A-7 포함)

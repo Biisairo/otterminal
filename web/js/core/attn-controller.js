@@ -216,16 +216,7 @@ class AttnController extends Controller {
     return null;
   }
 
-  windowHasAttn(s){
-    if(!s||!s.layout||!this.app._attn.size) return false;
-    const walk=(node)=>{
-      if(!node) return false;
-      if(node.type==='pane') return (node.tabs||[]).some(tab=>tab.toolId&&this.app._attn.has(tab.toolId));
-      if(node.children) return node.children.some(walk);
-      return false;
-    };
-    return walk(s.layout);
-  }
+  windowHasAttn(s){ return this.windowAttnTool(s)!==null }
 
   /**
    * FR-ATA-3·4·5: **해제의 유일한 판정**이다. 분할 칸 안에서 일어난 사용자

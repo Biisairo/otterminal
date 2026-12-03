@@ -20,6 +20,13 @@ use crate::version::VERSION;
 const OS_MAC: &str = "macos";
 const OS_LINUX: &str = "linux";
 const OS_WINDOWS: &str = "windows";
+const HOST_OS: &str = if cfg!(target_os = "macos") {
+    OS_MAC
+} else if cfg!(windows) {
+    OS_WINDOWS
+} else {
+    OS_LINUX
+};
 const ARCH_X64: &str = "x86_64";
 const ARCH_ARM: &str = "aarch64";
 const MAC_ASSET: &str = "Otterminal-darwin-universal.app.zip";
@@ -89,7 +96,7 @@ pub fn run_update(o: &UpdateOpts, stdout: &mut dyn Write, stderr: &mut dyn Write
         .and_then(fs::canonicalize)
         .unwrap_or_default();
     let host = Host {
-        os: std::env::consts::OS.to_owned(),
+        os: HOST_OS.to_owned(),
         arch: std::env::consts::ARCH.to_owned(),
         exe,
         appimage: std::env::var_os(APPIMAGE_ENV).is_some(),

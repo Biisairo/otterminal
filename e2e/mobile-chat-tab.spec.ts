@@ -16,10 +16,10 @@ test.describe('MOBILE_CHAT_TAB_SRS', () => {
   test('TC-MCT-1: 모바일에서 고른 채팅 탭은 다시 그려도 남는다', async ({ page }) => {
     await gotoMobile(page);
     const before = await page.evaluate(() => (window as any).app.tool.life.aw()?.id);
-    await page.evaluate(() => (window as any).app._sbSetTab('chat'));
+    await page.evaluate(() => (window as any).app.testing.sbSetTab('chat'));
     await page.evaluate(() => (window as any).app.render());
     await page.evaluate(() => (window as any).app.render());
-    const s = await page.evaluate(() => ({ tab: (window as any).app.sbTab, win: (window as any).app.tool.life.aw()?.id }));
+    const s = await page.evaluate(() => ({ tab: (window as any).app.testing.sbTab, win: (window as any).app.tool.life.aw()?.id }));
     expect(s.win).toBe(before);
     expect(s.tab).toBe('chat');
   });
@@ -37,9 +37,9 @@ test.describe('MOBILE_CHAT_TAB_SRS', () => {
       return w ? w.id : null;
     });
     expect(other).toBeTruthy();
-    await page.evaluate(() => (window as any).app._sbSetTab('chat'));
+    await page.evaluate(() => (window as any).app.testing.sbSetTab('chat'));
     await page.evaluate(() => (window as any).app.render());
     await page.evaluate((id) => { const a = (window as any).app; a.layout.winState._activateWindow(id); a.render(); }, other);
-    await expect.poll(() => page.evaluate(() => (window as any).app.sbTab)).toBe('windows');
+    await expect.poll(() => page.evaluate(() => (window as any).app.testing.sbTab)).toBe('windows');
   });
 });
