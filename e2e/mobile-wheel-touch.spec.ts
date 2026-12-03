@@ -55,7 +55,12 @@ test('TC-MTI-25 (FR-MTI-28): 터치 드래그가 xterm 의 wheel 경로로 넘�
     .poll(() => page.evaluate(() => ((window as any).__wheels as number[]).length), { timeout: 10000 })
     .toBeGreaterThan(0);
 
-  const got = await page.evaluate(() => (window as any).__wheels as number[]);
+  const wheelsNow = () => page.evaluate(() => (window as any).__wheels as number[]);
+  const row = Math.abs((await wheelsNow())[0]);
+  await expect
+    .poll(async () => Math.abs((await wheelsNow()).reduce((a, b) => a + b, 0)), { timeout: 10000 })
+    .toBeGreaterThan(200 - row);
+  const got = await wheelsNow();
   expect(got.length).toBeGreaterThan(0);
   // 아래로 끌면(위로 스크롤) deltaY 는 음수여야 한다.
   expect(got.every((d) => d < 0)).toBe(true);
