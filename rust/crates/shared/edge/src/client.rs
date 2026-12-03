@@ -166,7 +166,7 @@ impl Client {
             .handshake::<_, Full<Bytes>>(TokioIo::new(tls))
             .await
             .map_err(|e| classify(Some(url), &e))?;
-        tokio::spawn(conn);
+        let conn = tokio::spawn(conn);
         let req = Request::post(path)
             .header(header::HOST, hp)
             .header(header::USER_AGENT, USER_AGENT)
@@ -174,10 +174,16 @@ impl Client {
             .header(header::CONNECTION, "close")
             .body(Full::new(Bytes::from(body)))
             .map_err(|e| unreachable(Some(url), &e.to_string()))?;
-        let resp = sender
-            .send_request(req)
-            .await
-            .map_err(|e| classify(Some(url), &e))?;
+        let resp = match sender.send_request(req).await {
+            Ok(r) => r,
+            Err(e) if e.is_canceled() => {
+                return Err(match conn.await {
+                    Ok(Err(ce)) => classify(Some(url), &ce),
+                    _ => classify(Some(url), &e),
+                });
+            }
+            Err(e) => return Err(classify(Some(url), &e)),
+        };
         let status = resp.status();
         let raw = read_limited(resp.into_body())
             .await
