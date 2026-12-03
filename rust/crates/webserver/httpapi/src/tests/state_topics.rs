@@ -374,3 +374,47 @@ async fn api_stats_measures_without_sampler() {
     assert_eq!(fs.cached.load(Ordering::SeqCst), 0);
     assert!(!fs.active.load(Ordering::SeqCst));
 }
+
+/// MOBILE_RECONNECT_SRS TC-MRC-8: `runs` 토픽의 멤버는 목록이 읽는 필드만 싣고, GET 은 그대로다.
+#[tokio::test]
+async fn runs_topic_members_carry_list_fields_only() {
+    let env = run_env(true, |_| {});
+    let id = start_run(&env).await;
+    let big = "b".repeat(10_000);
+    let r = call(
+        &env.srv,
+        "POST",
+        "/api/runs/members",
+        &[("Content-Type", "application/json")],
+        &format!(r#"{{"runId":"{id}","role":"r","agent":"claude","id":"tab-b","brief":"{big}"}}"#),
+        LOCAL,
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let runs = sub(&env.srv, "runs").await;
+    tokio::time::sleep(SETTLE).await;
+    let mut model = serde_json::Map::new();
+    apply(&mut model, &drain(&env.srv, &runs));
+    let members = model[&id]["members"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert!(!members.is_empty(), "{model:?}");
+    let keep = [
+        "id",
+        "toolId",
+        "state",
+        "headless",
+        "contextLevel",
+        "createdAt",
+        "reportedAt",
+        "contextAt",
+    ];
+    for m in &members {
+        for k in m.as_object().unwrap().keys() {
+            assert!(keep.contains(&k.as_str()), "목록에 없는 필드 {k}");
+        }
+    }
+    let g = call(&env.srv, "GET", "/api/runs", &[], "", LOCAL).await;
+    assert!(g.body.contains(&big), "GET 이 brief 를 잃었다");
+}

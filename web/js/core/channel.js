@@ -152,6 +152,8 @@ class Channel {
 
   _open(){ return !!this._ws&&this._ws.readyState===1 }
 
+  _connecting(){ return !!this._ws&&this._ws.readyState===0&&Date.now()-this._seen<CHAN_CONNECT_GRACE_MS }
+
   _hello(){
     const m={t:'hello',slots:this._slots};
     const client=this._client();
@@ -162,6 +164,7 @@ class Channel {
   /** 깨어남·소프트 리로드(C2a TC-CH2A-12): 닫혀 있으면(멈춘 것도) 곧바로, 열려 있으면 침묵일 때만 다시 연결한다. */
   kick(){
     if(this._open()&&!this._silent()) return;
+    if(this._connecting()) return;
     if(this._retryT){ this._retryT.stop(); this._retryT=null }
     this._retry=CHAN_RETRY_MIN_MS;
     this.connect();

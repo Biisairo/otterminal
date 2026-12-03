@@ -23,6 +23,16 @@ pub(crate) const STATE_TOPIC_DEBOUNCE: Duration = Duration::from_millis(100);
 pub(crate) const STATS_MIN: Duration = Duration::from_secs(1);
 /// `activity` 맵에서 리밋 목록이 사는 예약 id 다.
 pub(crate) const LIMITS_ID: &str = "_limits";
+const RUN_LIST_MEMBER_KEYS: [&str; 8] = [
+    "id",
+    "toolId",
+    "state",
+    "headless",
+    "contextLevel",
+    "createdAt",
+    "reportedAt",
+    "contextAt",
+];
 
 pub(crate) const T_ATTENTION: u8 = 1;
 pub(crate) const T_ACTIVITY: u8 = 1 << 1;
@@ -112,6 +122,15 @@ fn diff(old: Option<&Map>, new: &Map) -> Vec<DeltaOp> {
             .map(|k| DeltaOp::Del { id: k.clone() }),
     );
     ops
+}
+
+fn run_list_entry(mut v: Value) -> Value {
+    if let Some(ms) = v.get_mut("members").and_then(Value::as_array_mut) {
+        for m in ms.iter_mut().filter_map(Value::as_object_mut) {
+            m.retain(|k, _| RUN_LIST_MEMBER_KEYS.contains(&k.as_str()));
+        }
+    }
+    v
 }
 
 fn as_map(v: Option<&Value>) -> Option<Map> {
@@ -303,7 +322,7 @@ impl Server {
                 off_thread(move || {
                     st.list()
                         .iter()
-                        .map(|rec| (rec.id.clone(), to_value(&me.view_of(rec))))
+                        .map(|rec| (rec.id.clone(), run_list_entry(to_value(&me.view_of(rec)))))
                         .collect::<Map>()
                 })
                 .await?

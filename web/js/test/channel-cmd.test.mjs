@@ -17,7 +17,7 @@ function chan({ client = 'cli1' } = {}) {
   const ctx = load(['core/i18n.js', 'i18n/ko.js', 'core/constants.js', 'core/timer-hub.js', 'core/channel.js'], {
     clock,
     globals: { WebSocket: FakeWS, location: { protocol: 'http:', host: 'h:1' } },
-    expose: ['Channel', 'TIMERS', 'CHAN_RETRY_MIN_MS', 'CHAN_RETRY_MAX_MS', 'CHAN_SILENCE_GRACE_MS'],
+    expose: ['Channel', 'TIMERS', 'CHAN_RETRY_MIN_MS', 'CHAN_RETRY_MAX_MS', 'CHAN_SILENCE_GRACE_MS', 'CHAN_CONNECT_GRACE_MS'],
   });
   const pub = [];
   const bus = { publish: (t, a) => { pub.push(plain([t, a])) } };
@@ -82,6 +82,22 @@ test('TC-CH2A-12: kick — 열려 있으면 침묵일 때만 다시 연결한다
   assert.equal(opened.length, 1);
   c.kick();
   assert.equal(opened.length, 2, '침묵인 연결을 kick 이 되살리지 않았다');
+});
+
+test('TC-MRC-9: kick — 연결 중인 소켓은 버리지 않는다', () => {
+  const { c, opened } = chan();
+  c.connect();
+  c.kick();
+  assert.equal(opened.length, 1, '연결 중인 소켓을 kick 이 버리고 다시 열었다');
+  assert.equal(opened[0].readyState, 0);
+});
+
+test('TC-MRC-10: kick — 유예를 넘겨 연결 중인 소켓은 다시 연다', async () => {
+  const { c, opened, clock, ctx } = chan();
+  c.connect();
+  await clock.advance(ctx.CHAN_CONNECT_GRACE_MS + 1);
+  c.kick();
+  assert.equal(opened.length, 2, '멈춘 연결 시도를 kick 이 되살리지 않았다');
 });
 
 function busWorld() {
