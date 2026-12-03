@@ -111,7 +111,12 @@ const SB_TAB_DEFS=[
             +(s.sandboxCopy?String.fromCharCode(10)+SANDBOX_COPY_BADGE_TITLE:'')}:null,
         removable:true,
         dataset:{sid:s.id,windowType:s.type||WINDOW_TYPE_TERMINAL},
-        onOpen:app=>app.layout.switchWindow(s.id),
+        onOpen:app=>{
+          const tool=app.isMobile?app.attn.windowAttnTool(s):null;
+          if(!tool){app.layout.switchWindow(s.id);return}
+          app.attn.jumpToTool(tool);
+          if(app.drawerOpen) app.mobile._toggleDrawer(false);
+        },
         onRemove:app=>app.layout.delWindow(s.id),
         onRename:(app,el)=>app.rename(s,el),
       }),

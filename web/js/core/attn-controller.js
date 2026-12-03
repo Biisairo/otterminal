@@ -210,6 +210,12 @@ class AttnController extends Controller {
   }
 
   // FR-PAN-16: 창 layout 안에 주의 상태 pane 이 있는지
+  windowAttnTool(s){
+    if(!s||!s.layout||!this.app._attn.size) return null;
+    for(const p of this.app.flattenPanes(s.layout)) for(const tab of (p.tabs||[])) if(tab.toolId&&this.app._attn.has(tab.toolId)) return tab.toolId;
+    return null;
+  }
+
   windowHasAttn(s){
     if(!s||!s.layout||!this.app._attn.size) return false;
     const walk=(node)=>{
