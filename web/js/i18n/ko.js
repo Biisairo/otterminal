@@ -466,7 +466,6 @@ I18N.register('ko', {
   'html.ui_font_family_hint': '앱 화면 본문에 쓸 글꼴입니다. 비우면 기본 글꼴입니다. 설정은 모든 기기가 함께 쓰며, 그 글꼴이 없는 기기는 기본 글꼴로 보입니다.',
   'html.font_default': '기본',
   'html.font_list': '목록',
-  'html.font_list_title': '설치된 글꼴 목록을 엽니다',
   'html.font_preview': 'AaBbCc 0O1lI 가나다 {}[]',
   'html.font_missing': '이 기기에 없는 글꼴 — 기본 글꼴로 표시',
   'html.term_font_size': '터미널 글자 크기 (px)',

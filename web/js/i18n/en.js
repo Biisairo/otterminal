@@ -438,7 +438,6 @@ I18N.register('en', {
   'html.ui_font_family_hint': 'Font for the app body text. Leave it empty for the default font. Every device shares this setting; a device without the font shows the default font.',
   'html.font_default': 'Default',
   'html.font_list': 'List',
-  'html.font_list_title': 'Open the list of installed fonts',
   'html.font_preview': 'AaBbCc 0O1lI 가나다 {}[]',
   'html.font_missing': 'Not installed on this device — showing the default font',
   'html.term_font_size': 'Terminal font size (px)',
