@@ -3223,7 +3223,6 @@ dependencies = [
  "regex",
  "rfd",
  "serde_json",
- "sha2",
  "tempfile",
  "tokio",
  "windows-sys 0.61.2",
@@ -3805,6 +3804,7 @@ dependencies = [
  "reqwest",
  "rustls",
  "serde",
+ "sha2",
  "tempfile",
  "tokio",
 ]

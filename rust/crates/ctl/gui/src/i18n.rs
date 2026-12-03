@@ -97,7 +97,7 @@ pub(crate) const KO: &[(&str, &str)] = &[
     ("update.newer", "새 판 {version} 이 있습니다"),
     (
         "update.dev",
-        "개발 빌드라 판을 견줄 수 없습니다 (최신 {version})",
+        "개발 빌드입니다. 최신 릴리스 {version} 으로 바꿀 수 있습니다",
     ),
     (
         "update.mismatch",
@@ -371,7 +371,7 @@ pub(crate) const EN: &[(&str, &str)] = &[
     ("update.newer", "Version {version} is available"),
     (
         "update.dev",
-        "Development build, so versions can't be compared (latest {version})",
+        "Development build. You can switch to the latest release {version}",
     ),
     (
         "update.mismatch",

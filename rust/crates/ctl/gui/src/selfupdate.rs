@@ -1,20 +1,13 @@
-use std::fs;
-use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use otter_shared_platform::POSIX_SH;
-use otter_shared_release::{REPO, Release, comparable, newer};
-use sha2::{Digest, Sha256};
+use otter_shared_release::artifact::old_path;
+use otter_shared_release::{Release, comparable, newer};
 
 use crate::elevate::{Elevation, elevate};
 use crate::entry::Os;
 use crate::quote::quote_one;
 
-pub const SUMS_NAME: &str = "SHA256SUMS";
-pub const OLD_SUFFIX: &str = ".old";
-pub const DOWNLOAD_SUFFIX: &str = ".download";
-pub const DOWNLOAD_LIMIT: u64 = 1 << 30;
-pub const SUMS_LIMIT: u64 = 1 << 16;
 const KILL_ON: &str = "1";
 const MAC_ASSET: &str = "Otterminal-darwin-universal.app.zip";
 const LINUX_X64_ASSET: &str = "Otterminal-linux-x86_64.AppImage";
@@ -33,9 +26,9 @@ pub fn auto_check(update_check: bool, kill: &str) -> bool {
     update_check && kill != KILL_ON
 }
 
-pub fn app_target(os: Os, exe: &Path, version: &str, appimage: Option<&Path>) -> Option<PathBuf> {
+pub fn app_target(os: Os, exe: &Path, appimage: Option<&Path>) -> Option<PathBuf> {
     let text = exe.to_string_lossy();
-    if !comparable(version) || TARGET_DIRS.iter().any(|d| text.contains(d)) {
+    if TARGET_DIRS.iter().any(|d| text.contains(d)) {
         return None;
     }
     match os {
@@ -65,102 +58,6 @@ pub fn asset_name(os: Os, arch: &str) -> Option<&'static str> {
         _ => None,
     }
 }
-
-pub fn expected_url(tag: &str, name: &str) -> String {
-    format!("https://github.com/{REPO}/releases/download/{tag}/{name}")
-}
-
-pub fn allowed_url(url: &str, tag: &str, name: &str) -> bool {
-    !tag.is_empty() && url == expected_url(tag, name)
-}
-
-pub fn sums_entry(sums: &str, name: &str) -> Option<String> {
-    sums.lines().find_map(|line| {
-        let (hash, file) = line.trim().split_once(char::is_whitespace)?;
-        let file = file.trim_start();
-        let file = file.strip_prefix('*').unwrap_or(file);
-        (file == name).then(|| hash.to_ascii_lowercase())
-    })
-}
-
-pub fn sha256_file(path: &Path) -> io::Result<String> {
-    let mut f = fs::File::open(path)?;
-    let mut h = Sha256::new();
-    let mut buf = vec![0u8; 1 << 16];
-    loop {
-        let n = f.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
-}
-
-pub fn verify(file: &Path, sums: &str, name: &str) -> Result<(), String> {
-    let want = sums_entry(sums, name);
-    let got = sha256_file(file).map_err(|e| e.to_string());
-    match (want, got) {
-        (Some(w), Ok(g)) if w == g => Ok(()),
-        (None, _) => {
-            let _ = fs::remove_file(file);
-            Err(format!("{SUMS_NAME} 에 {name} 이 없습니다"))
-        }
-        (_, Err(e)) => {
-            let _ = fs::remove_file(file);
-            Err(e)
-        }
-        (Some(_), Ok(_)) => {
-            let _ = fs::remove_file(file);
-            Err(format!("{name} 의 해시가 {SUMS_NAME} 와 다릅니다"))
-        }
-    }
-}
-
-fn with_suffix(app: &Path, suffix: &str) -> PathBuf {
-    let mut s = app.as_os_str().to_owned();
-    s.push(suffix);
-    PathBuf::from(s)
-}
-
-pub fn old_path(app: &Path) -> PathBuf {
-    with_suffix(app, OLD_SUFFIX)
-}
-
-pub fn staged_path(app: &Path) -> PathBuf {
-    with_suffix(app, DOWNLOAD_SUFFIX)
-}
-
-fn remove_any(p: &Path) -> io::Result<()> {
-    let r = if p.is_dir() {
-        fs::remove_dir_all(p)
-    } else {
-        fs::remove_file(p)
-    };
-    match r {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    }
-}
-
-pub fn swap(app: &Path, new: &Path) -> io::Result<()> {
-    let old = old_path(app);
-    remove_any(&old)?;
-    fs::rename(app, &old)?;
-    if let Err(e) = fs::rename(new, app) {
-        let _ = fs::rename(&old, app);
-        return Err(e);
-    }
-    Ok(())
-}
-
-pub fn dir_writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".otterminal-update-probe-{}", std::process::id()));
-    let ok = fs::File::create(&probe).is_ok();
-    let _ = fs::remove_file(&probe);
-    ok
-}
-
 fn ps_quote(p: &Path) -> String {
     format!("'{}'", p.to_string_lossy().replace('\'', "''"))
 }
@@ -334,7 +231,8 @@ impl UpdateView {
     }
 
     pub fn can_install(&self) -> bool {
-        self.busy.is_none() && matches!(&self.last, Last::Check(c) if c.verdict == Verdict::Newer)
+        self.busy.is_none()
+            && matches!(&self.last, Last::Check(c) if matches!(c.verdict, Verdict::Newer | Verdict::Dev))
     }
 
     pub fn status(&self) -> Option<Status> {

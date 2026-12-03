@@ -6,10 +6,10 @@ use otter_shared_release::{Release, download, latest_release};
 
 use crate::elevate::Elevation;
 use crate::entry::Os;
-use crate::selfupdate::{
-    Checked, DOWNLOAD_LIMIT, DOWNLOAD_SUFFIX, Finish, SUMS_LIMIT, SUMS_NAME, Verdict, allowed_url,
-    dir_writable, mismatch_applies, sha256_file, staged_path, sums_entry, swap, swap_elevation,
-    verdict, verify,
+use crate::selfupdate::{Checked, Finish, Verdict, mismatch_applies, swap_elevation, verdict};
+use otter_shared_release::artifact::{
+    DOWNLOAD_LIMIT, DOWNLOAD_SUFFIX, SUMS_LIMIT, SUMS_NAME, allowed_url, dir_writable, sha256_file,
+    staged_path, sums_entry, swap, verify,
 };
 
 const DITTO: &str = "ditto";

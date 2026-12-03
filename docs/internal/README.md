@@ -246,6 +246,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [TOOL_HISTORY_ISOLATION_SRS.md](./TOOL_HISTORY_ISOLATION_SRS.md) | **도구별 셸 히스토리 — 재기동이 히스토리를 섞지 않는다** (IEEE 29148, `FR-THI-*`). 서버를 내렸다 올리면 모든 터미널의 `↑` 히스토리가 하나로 합쳐졌다 — 모든 도구 셸이 **한 개의 히스토리 파일**을 공유했기 때문이다. **구현 완료** |
 | [UNFOCUSED_EDGE_SRS.md](./UNFOCUSED_EDGE_SRS.md) | **포커스를 잃은 창의 가장자리 표시** (IEEE 29148, `FR-UFE-*`). 여러 창·여러 기기에 같은 워크스페이스를 띄웠을 때 **지금 키를 받는 창이 어느 것인지** 화면만 보고 알 수 있게 한다. `ALERT_MOBILE_CONTEXT_SRS` 의 알림 가장자리가 이 구조의 두 번째 사례다. **구현 완료** |
 | [UPDATE_NOTICE_SRS.md](./UPDATE_NOTICE_SRS.md) | **새 판이 나온 것을 사용자가 묻지 않아도 알게 한다** (IEEE 29148, `FR-UPD-*`). `otterminal update --check` 는 이미 있었다 — **문제는 그것을 아무도 치지 않는다는 것**이었다. **구현 완료** |
+| [DEV_UPDATE_SRS.md](./DEV_UPDATE_SRS.md) | **개발 빌드에서도 최신 릴리스로 바꾼다** (IEEE 29148, `FR-DUP-*`). CLI `otterminal update --install` 이 받아 바꾸고, GUI 는 `dev` 에서도 새로받기 단추를 보인다. 서버 배지는 `dev` 에서 계속 끈다. **구현 완료** |
 | [VERSION_HEALTH_SRS.md](./VERSION_HEALTH_SRS.md) | **판 불일치 감지와 헬스 의미론** (IEEE 29148, `FR-VHL-*`). 둘을 세운다 — 데몬과 서버의 판이 다르면 **드러나고**(종전에는 조용히 공존했다), `GET /api/health` 가 "이 인스턴스가 어떤 상태인가" 를 한 번에 답한다. **구현 완료** |
 | [VIEWER_URL_OPEN_SRS.md](./VIEWER_URL_OPEN_SRS.md) | **보고 있는 기기에서 URL 열기** (IEEE 29148, `FR-VUO-*`). `claude` 로그인 · `gh auth login` · dev 서버 자동 오픈처럼 CLI 가 브라우저를 띄우는 자리가 대상이다 — 종전에는 그 브라우저가 **서버가 도는 컴퓨터**에서 떠서, 원격으로 보는 사람에게는 아무 일도 일어나지 않았다. **구현 완료** |
 | [WINDOWS_TOOL_CWD_SRS.md](./WINDOWS_TOOL_CWD_SRS.md) | **서버도 도구의 cwd 를 듣는다** (IEEE 29148, `FR-WTC-*`). Windows CI 가 드러낸 것이 **검사의 문제가 아니라 제품의 구멍**이었다. **구현 완료** |

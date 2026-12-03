@@ -1755,7 +1755,7 @@ fn update_plan(exe: &str) -> Plan {
     let version = otter_ctl_cli::VERSION;
     Plan {
         os,
-        app: selfupdate::app_target(os, std::path::Path::new(exe), version, appimage.as_deref())
+        app: selfupdate::app_target(os, std::path::Path::new(exe), appimage.as_deref())
             .filter(|p| p.exists()),
         asset: selfupdate::asset_name(os, std::env::consts::ARCH),
         current: version.to_owned(),
