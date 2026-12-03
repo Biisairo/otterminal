@@ -98,6 +98,9 @@ class SidebarTabBar extends TabBar {
    */
   syncToWindow(){
     const a=this.app, w=a.tool.life.aw();
+    const moved=(w&&w.id)!==this._syncedWin;
+    this._syncedWin=w&&w.id;
+    if(a.isMobile&&a.sbTab===CHAT_TAB_ID&&!moved&&!a.git.isChatWin(w)) return;
     // FR-EDT-8 + FR-RTU-1: Repo 창(과 남은 옛 Git 창)이 활성이면 탭도 `repo` 로 따라온다.
     if(a.git.isGitWin(w)||a.editor.isEditorWin(w)){this.select(REPO_TAB_ID,{silent:true});return}
     if(a.git.isChatWin(w)){this.select(CHAT_TAB_ID,{silent:true});return} // CHAT_WINDOW_SRS FR-CW-22
