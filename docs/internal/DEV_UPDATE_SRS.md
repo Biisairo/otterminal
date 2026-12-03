@@ -2,7 +2,7 @@
 
 > **문서 상태**: 승인·구현완료
 >
-> 근거: `rust/crates/ctl/cli/src/update.rs`(시험 `src/tests/update.rs` — TC-DUP-1~7)·`rust/crates/ctl/gui/src/selfupdate.rs`(시험 `src/tests/selfupdate.rs` — TC-DUP-8·9)·`rust/crates/shared/release/src/artifact.rs`(옮긴 시험 `artifact_tests.rs` — TC-DUP-11)·`rust/crates/shared/updatecheck`(TC-DUP-10). TC-DUP-12 는 2026-12-03 `/tmp` 사본으로 확인했다: `dev` → `update --install` → `v2.0.1`, `otterminal.old` 가 남았다
+> 근거: `rust/crates/ctl/cli/src/update.rs`(시험 `src/tests/update.rs` — TC-DUP-1~7)·`rust/crates/ctl/gui/src/selfupdate.rs`(시험 `src/tests/selfupdate.rs` — TC-DUP-8·9)·`rust/crates/shared/release/src/artifact.rs`(옮긴 시험 `artifact_tests.rs` — TC-DUP-11)·`rust/crates/shared/updatecheck`(TC-DUP-10). TC-DUP-12 는 2026-12-03 `/tmp` 사본으로 확인했다: `dev` → `update --install` → `v2.0.1`, 그때는 `otterminal.old` 가 남았다(아래 개정 전)
 > **승인**: 2026-12-03 사용자 승인(D-DUP-3~10 포함)
 > **접수**: 2026-12-03. 사용자 요청: "새 바이너리(개발 빌드)를 설치하면 업데이트 기능이 먹히지 않는다. 개발 버전이어도 릴리스 버전으로 새로받기를 할 수 있게 해 달라"
 > **사용자 결정(2026-12-03)**: ① 수동만 허용한다. 서버의 자동 "새 판 있음" 배지는 개발 빌드에서 계속 끈다. ② CLI 도 받아서 교체한다(`D-UPD-5` 를 개정한다)
@@ -38,7 +38,7 @@
 | D-DUP-3 | 명령은 `otterminal update --install` 이다. 지금 판이 `dev` 이거나 최신 릴리스보다 낮으면 바꾸고, 같거나 높으면 "최신입니다" 를 보이고 바꾸지 않는다 | 기존 `update` 명령에 동작 하나만 더한다. `--check` 는 그대로다 |
 | D-DUP-4 | 교체 대상은 CLI 실행 파일이다. 다음이면 거절하고 이유를 보인다: 경로에 `/target/`(Windows `\\target\\`)이 있다 · macOS 에서 `.app/Contents/MacOS/` 아래다 · Linux 에서 `APPIMAGE` 가 있다 | `rust/target` 산출물을 덮지 않는 기존 보호를 지킨다. 앱 묶음 안의 파일 하나만 바꾸면 코드 서명이 깨지므로 앱 묶음은 GUI 에 맡긴다 |
 | D-DUP-5 | 애셋: macOS 는 `Otterminal-darwin-universal.app.zip` 을 받아 풀고 `<X>.app/Contents/MacOS/otterminal` 하나를 꺼낸다. Linux 는 `otterminal-linux-amd64`·`otterminal-linux-arm64`, Windows 는 `Otterminal-windows-amd64.exe` 다. 표에 없는 조합이면 거절한다 | 릴리스에 macOS 용 CLI 단독 파일이 없다. 지금 `~/.otterminal/bin/otterminal` 도 앱 안의 파일과 같은 파일이다 |
-| D-DUP-6 | 검증과 교체는 GUI 와 같다. 주소가 정확히 같아야 하고(A-2), SHA256SUMS 의 그 줄과 해시가 같아야 한다. macOS 는 zip 의 해시를 검증한 뒤 푼다. 교체는 같은 폴더의 `<이름>.download` → `<이름>.old` 로 이름 바꾸기 → 새 파일 놓기, 실패하면 되돌린다 | 검증·교체 규칙을 한 벌만 둔다 |
+| D-DUP-6 | 검증과 교체는 GUI 와 같다. 주소가 정확히 같아야 하고(A-2), SHA256SUMS 의 그 줄과 해시가 같아야 한다. macOS 는 zip 의 해시를 검증한 뒤 푼다. 교체는 같은 폴더의 `<이름>.download` → `<이름>.old` 로 이름 바꾸기 → 새 파일 놓기, 실패하면 되돌린다. 성공하면 `.old` 를 지운다(2026-12-03 개정) | 검증·교체 규칙을 한 벌만 둔다 |
 | D-DUP-7 | CLI 는 권한을 올리지 않는다. 폴더에 쓸 수 없으면 바꾸지 않고 "쓸 수 없습니다 — 관리자 권한으로 다시 실행하세요" 를 보이고 1 로 끝난다 | CLI 는 사용자가 `sudo` 를 직접 붙일 수 있다. 암호 창을 띄우는 길을 새로 만들 이유가 없다 |
 | D-DUP-8 | 자동으로 다시 시작하지 않는다. 바꾼 뒤 "vX 를 설치했습니다. 실행 중인 서버는 옛 판으로 돕니다 — otterminal stop --all 뒤 otterminal start 로 바꾸세요" 를 보인다 | D-GUP-6 과 같다 |
 | D-DUP-9 | GUI `ctl/gui/src/selfupdate.rs` 의 검증·교체 함수(`expected_url`·`allowed_url`·`sums_entry`·`sha256_file`·`verify`·`swap`·`old_path`·`staged_path`·`dir_writable` 과 상수)를 `otter_shared_release` 로 옮기고 GUI·CLI 가 함께 쓴다 | GUI crate 가 CLI crate 에 의존하므로 CLI 는 GUI 코드를 쓸 수 없다. 두 벌로 두면 한쪽만 고쳐진다 |
@@ -121,6 +121,9 @@
 | CLI `update --check`(`dev`) | "견줄 기준이 없습니다" | 같은 문구 + `--install` 안내 | FR-DUP-7 |
 | GUI `dev` | 단추 없이 릴리스 링크만 | `업데이트`·`다시 받기` 단추가 나온다 | D-DUP-10 |
 | 서버 배지 `dev` | 뜨지 않는다 | 그대로 | D-DUP-1 |
+
+## 6.1 개정 이력
+- 2026-12-03 사용자 요청: 교체에 성공하면 `.old` 를 남기지 않고 지운다(CLI·GUI 공통, `swap` 과 권한 상승 명령). 이전: 옛 판 1개를 남겼다 / 이유: 사용자가 옛 판을 남기지 않기로 정했다
 
 ## 7. 비목표
 CLI 의 권한 상승, 앱 묶음·AppImage 를 CLI 로 바꾸기, 자동 다시 시작, 서버 배지의 `dev` 허용, cosign 서명 검증, 특정 판·베타 고르기, CLI `--force`(같은 판 다시 받기).

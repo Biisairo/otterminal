@@ -71,7 +71,7 @@ pub fn swap_elevation(os: Os, app: &Path, new: &Path, hash: Option<&str>) -> Ele
                 .map(|h| format!("if ((Get-FileHash -LiteralPath {n} -Algorithm SHA256).Hash.ToLower() -ne '{h}') {{ exit 1 }}; "))
                 .unwrap_or_default();
             let script = format!(
-                "$ErrorActionPreference='Stop'; {check}Remove-Item -LiteralPath {o} -Recurse -Force -ErrorAction SilentlyContinue; Move-Item -LiteralPath {a} -Destination {o}; try {{ Move-Item -LiteralPath {n} -Destination {a} }} catch {{ Move-Item -LiteralPath {o} -Destination {a}; exit 1 }}"
+                "$ErrorActionPreference='Stop'; {check}Remove-Item -LiteralPath {o} -Recurse -Force -ErrorAction SilentlyContinue; Move-Item -LiteralPath {a} -Destination {o}; try {{ Move-Item -LiteralPath {n} -Destination {a} }} catch {{ Move-Item -LiteralPath {o} -Destination {a}; exit 1 }}; Remove-Item -LiteralPath {o} -Recurse -Force -ErrorAction SilentlyContinue"
             );
             let args = ["-NoProfile", "-Command", script.as_str()].map(str::to_owned);
             elevate(os, POWERSHELL, &args)
@@ -96,7 +96,7 @@ pub fn swap_elevation(os: Os, app: &Path, new: &Path, hash: Option<&str>) -> Ele
                 String::new()
             };
             let script = format!(
-                "{check}{chmod}rm -rf -- {o} && mv -- {a} {o} && {{ mv -- {n} {a} || {{ mv -- {o} {a}; exit 1; }}; }}"
+                "{check}{chmod}rm -rf -- {o} && mv -- {a} {o} && {{ mv -- {n} {a} || {{ mv -- {o} {a}; exit 1; }}; }} && {{ rm -rf -- {o}; true; }}"
             );
             elevate(os, POSIX_SH, &["-c".to_owned(), script])
         }

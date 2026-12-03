@@ -97,6 +97,7 @@ pub fn swap(app: &Path, new: &Path) -> io::Result<()> {
         let _ = fs::rename(&old, app);
         return Err(e);
     }
+    let _ = remove_any(&old);
     Ok(())
 }
 

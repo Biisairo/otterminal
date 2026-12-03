@@ -329,9 +329,9 @@ pub fn usage_update() -> String {
   것이 된다.
 
   **CLI 는 사람이 --install 을 칠 때만 내려받는다.** SHA256SUMS 로 검증한 뒤 옛
-  파일을 <이름>.old 로 남기고 바꾼다. 빌드 폴더(target) 안의 파일, 앱 묶음(.app)
-  안의 파일, AppImage 는 바꾸지 않는다 — 앱 산출물은 GUI 의 업데이트가 받아
-  바꾼다 (GUI_SELF_UPDATE_SRS). 폴더에 쓸 수 없으면 권한을 올리지 않고 멈춘다.
+  파일을 지우고 바꾼다. 빌드 폴더(target) 안의 파일, 앱 묶음(.app) 안의 파일,
+  AppImage 는 바꾸지 않는다 — 앱 산출물은 GUI 의 업데이트가 받아 바꾼다
+  (GUI_SELF_UPDATE_SRS). 폴더에 쓸 수 없으면 권한을 올리지 않고 멈춘다.
 "#
     .to_owned()
 }

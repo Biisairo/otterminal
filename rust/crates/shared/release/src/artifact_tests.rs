@@ -59,7 +59,7 @@ fn verify_accepts_match_and_removes_file_on_mismatch() {
 }
 
 #[test]
-fn swap_keeps_one_old_and_replaces() {
+fn swap_replaces_and_leaves_no_old() {
     let d = tempfile::tempdir().unwrap();
     let app = d.path().join("app.exe");
     let new = d.path().join("app.exe.download");
@@ -67,12 +67,12 @@ fn swap_keeps_one_old_and_replaces() {
     fs::write(&new, b"v2").unwrap();
     swap(&app, &new).unwrap();
     assert_eq!(fs::read(&app).unwrap(), b"v2");
-    assert_eq!(fs::read(old_path(&app)).unwrap(), b"v1");
+    assert!(!old_path(&app).exists());
     assert!(!new.exists());
     fs::write(&new, b"v3").unwrap();
     swap(&app, &new).unwrap();
     assert_eq!(fs::read(&app).unwrap(), b"v3");
-    assert_eq!(fs::read(old_path(&app)).unwrap(), b"v2");
+    assert!(!old_path(&app).exists());
 }
 
 #[test]
@@ -97,5 +97,5 @@ fn swap_works_on_app_folders() {
     fs::create_dir_all(old_path(&app)).unwrap();
     swap(&app, &new).unwrap();
     assert_eq!(fs::read(app.join("Contents/v")).unwrap(), b"2");
-    assert_eq!(fs::read(old_path(&app).join("Contents/v")).unwrap(), b"1");
+    assert!(!old_path(&app).exists());
 }

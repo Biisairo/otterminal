@@ -82,6 +82,8 @@ fn elevated_swap_is_a_command_not_a_run() {
             assert_eq!(program, "osascript");
             assert!(args[1].contains("with administrator privileges"));
             assert!(args[1].contains("Otterminal.app.old"));
+            assert_eq!(args[1].matches("rm -rf -- ").count(), 2);
+            assert!(args[1].contains("; true; }"));
         }
         e => panic!("{e:?}"),
     }
@@ -90,6 +92,11 @@ fn elevated_swap_is_a_command_not_a_run() {
             assert_eq!(program, "pkexec");
             assert_eq!(args[0], "/bin/sh");
             assert!(args[2].contains("chmod 755"));
+            assert!(
+                args[2].ends_with("&& { rm -rf -- /opt/a.AppImage.old; true; }"),
+                "{}",
+                args[2]
+            );
             assert!(
                 args[2].starts_with("printf '%s\\n' 'ab12  /tmp/a' | sha256sum -c --status - && ")
             );
@@ -106,6 +113,7 @@ fn elevated_swap_is_a_command_not_a_run() {
             assert_eq!(file, "powershell.exe");
             assert!(params.contains("'C:\\P Q\\a.exe.old'"));
             assert!(params.contains("-ne 'ab12') { exit 1 }"));
+            assert_eq!(params.matches("Remove-Item -LiteralPath").count(), 2);
         }
         e => panic!("{e:?}"),
     }
