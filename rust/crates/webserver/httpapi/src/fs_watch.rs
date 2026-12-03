@@ -155,9 +155,14 @@ impl Server {
         let Some(watch) = &self.fs.watch else {
             return fs_fail(FS_ERR_BAD_REQUEST, "SSE 구독이 없는 clientId");
         };
-        match watch.set(&req.client_id, &dirs) {
-            Ok(watching) => httpresp::json(StatusCode::OK, &WatchResp { watching }),
-            Err(fswatch::NotAttached) => fs_fail(FS_ERR_BAD_REQUEST, "SSE 구독이 없는 clientId"),
+        let watch = watch.clone();
+        let set = tokio::task::spawn_blocking(move || watch.set(&req.client_id, &dirs)).await;
+        match set {
+            Ok(Ok(watching)) => httpresp::json(StatusCode::OK, &WatchResp { watching }),
+            Ok(Err(fswatch::NotAttached)) => {
+                fs_fail(FS_ERR_BAD_REQUEST, "SSE 구독이 없는 clientId")
+            }
+            Err(e) => std::panic::resume_unwind(e.into_panic()),
         }
     }
 }

@@ -490,3 +490,71 @@ fn real_backend_survives_fifo() {
         .expect("FIFO 때문에 감시자가 멈췄다");
     assert!(r.is_ok());
 }
+
+#[test]
+fn attach_not_blocked_by_slow_set() {
+    let (entered_tx, entered_rx) = mpsc::channel::<()>();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let gate = Arc::new(StdMutex::new(Some((entered_tx, release_rx))));
+    let watchable: WatchableFn = Arc::new(move |_| {
+        if let Some((entered, release)) = gate.lock().unwrap().take() {
+            let _ = entered.send(());
+            let _ = release.recv();
+        }
+        true
+    });
+    let f = fx_with(watchable, true);
+    f.m.attach("c1");
+    let m = f.m.clone();
+    let setter = std::thread::spawn(move || m.set("c1", &dirs(&[("/a", "/a")])));
+    entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    let (done_tx, done_rx) = mpsc::channel();
+    let m = f.m.clone();
+    std::thread::spawn(move || {
+        let _ = done_tx.send(m.attach("c2"));
+    });
+    let attached = done_rx.recv_timeout(Duration::from_secs(1));
+    release_tx.send(()).unwrap();
+    assert!(attached.is_ok(), "감시 등록이 도는 동안 attach 가 막혔다");
+    assert_eq!(setter.join().unwrap(), Ok(vec!["/a".to_owned()]));
+    assert_eq!(
+        f.m.set("c2", &dirs(&[("/a", "/a")])),
+        Ok(vec!["/a".to_owned()])
+    );
+}
+
+#[test]
+fn detach_not_blocked_by_slow_set() {
+    let (entered_tx, entered_rx) = mpsc::channel::<()>();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let gate = Arc::new(StdMutex::new(None::<(Sender<()>, mpsc::Receiver<()>)>));
+    let g2 = Arc::clone(&gate);
+    let watchable: WatchableFn = Arc::new(move |_| {
+        if let Some((entered, release)) = g2.lock().unwrap().take() {
+            let _ = entered.send(());
+            let _ = release.recv();
+        }
+        true
+    });
+    let f = fx_with(watchable, true);
+    let e2 = f.m.attach("c2");
+    f.m.set("c2", &dirs(&[("/b", "/b")])).unwrap();
+    f.m.attach("c1");
+    *gate.lock().unwrap() = Some((entered_tx, release_rx));
+    let m = f.m.clone();
+    let setter = std::thread::spawn(move || m.set("c1", &dirs(&[("/a", "/a")])));
+    entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    let (done_tx, done_rx) = mpsc::channel();
+    let m = f.m.clone();
+    std::thread::spawn(move || {
+        m.detach("c2", e2);
+        let _ = done_tx.send(());
+    });
+    let detached = done_rx.recv_timeout(Duration::from_secs(1));
+    release_tx.send(()).unwrap();
+    assert!(detached.is_ok(), "감시 등록이 도는 동안 detach 가 막혔다");
+    assert_eq!(setter.join().unwrap(), Ok(vec!["/a".to_owned()]));
+    let b = f.backend();
+    wait_for(|| b.list() == vec!["/a".to_owned()]);
+    assert_eq!(f.m.set("c2", &dirs(&[("/b", "/b")])), Err(NotAttached));
+}

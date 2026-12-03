@@ -3,7 +3,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::sync::mpsc::Receiver;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, TryLockError};
 
 use otter_gocompat::filepath;
 use otter_shared_otterlog::infof;
@@ -64,16 +64,16 @@ impl ManagerOptions {
     }
 }
 
-struct Client {
-    epoch: u64,
-    /// 철자 → 실제 경로.
-    dirs: HashMap<String, String>,
+#[derive(Default)]
+struct Registry {
+    epochs: HashMap<String, u64>,
+    seq: u64,
 }
 
 #[derive(Default)]
 struct State {
-    clients: HashMap<String, Client>,
-    seq: u64,
+    /// 클라이언트 → 철자 → 실제 경로.
+    dirs: HashMap<String, HashMap<String, String>>,
     /// 실제 경로 → 참조 수.
     refs: HashMap<String, u32>,
     /// 실제 경로 → 철자 → 참조 수.
@@ -96,6 +96,7 @@ struct Shared {
     emit: OutFn,
     pipe: Mutex<Option<Pipeline>>,
     st: Mutex<State>,
+    reg: Mutex<Registry>,
 }
 
 /// 감시 관리자.
@@ -110,6 +111,7 @@ impl Manager {
             emit: Arc::clone(&opt.emit),
             pipe: Mutex::new(None),
             st: Mutex::new(State::default()),
+            reg: Mutex::new(Registry::default()),
         });
         let weak = Arc::downgrade(&sh);
         let pipe = Pipeline::new(PipelineOptions {
@@ -131,48 +133,57 @@ impl Manager {
         self.0.st.lock().unwrap_or_else(|p| p.into_inner())
     }
 
+    fn reg(&self) -> std::sync::MutexGuard<'_, Registry> {
+        self.0.reg.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
     /// SSE 구독이 열렸음을 알린다. 돌려준 epoch 로 detach 한다.
     pub fn attach(&self, cid: &str) -> u64 {
-        let mut g = self.lock();
+        let mut g = self.reg();
         g.seq += 1;
         let seq = g.seq;
-        g.clients
-            .entry(cid.to_owned())
-            .or_insert_with(|| Client {
-                epoch: 0,
-                dirs: HashMap::new(),
-            })
-            .epoch = seq;
+        g.epochs.insert(cid.to_owned(), seq);
         seq
     }
 
     /// 구독이 끊겼음을 알린다. 그 사이 다시 붙은 구독의 등록은 지우지 않는다.
     pub fn detach(&self, cid: &str, epoch: u64) {
-        let mut g = self.lock();
-        if g.clients.get(cid).is_none_or(|c| c.epoch != epoch) {
+        {
+            let mut r = self.reg();
+            if r.epochs.get(cid) != Some(&epoch) {
+                return;
+            }
+            r.epochs.remove(cid);
+        }
+        match self.0.st.try_lock() {
+            Ok(mut g) => self.forget(&mut g, cid),
+            Err(TryLockError::Poisoned(p)) => self.forget(&mut p.into_inner(), cid),
+            Err(TryLockError::WouldBlock) => {
+                let (m, cid) = (self.clone(), cid.to_owned());
+                std::thread::spawn(move || m.forget(&mut m.lock(), &cid));
+            }
+        }
+    }
+
+    fn forget(&self, g: &mut State, cid: &str) {
+        if self.reg().epochs.contains_key(cid) {
             return;
         }
-        if let Some(c) = g.clients.remove(cid) {
-            for (sp, real) in c.dirs {
-                release(&mut g, &sp, &real);
-            }
+        for (sp, real) in g.dirs.remove(cid).unwrap_or_default() {
+            release(g, &sp, &real);
         }
     }
 
     /// cid 의 감시 집합을 통째로 바꾸고, 실제로 감시하게 된 철자를 정렬해 돌려준다.
     pub fn set(&self, cid: &str, dirs: &[Dir]) -> Result<Vec<String>, NotAttached> {
         let mut g = self.lock();
-        if cid.is_empty() || !g.clients.contains_key(cid) {
+        if cid.is_empty() || !self.reg().epochs.contains_key(cid) {
             return Err(NotAttached);
         }
         if g.backend.is_none() && !g.dead && !g.closed {
             self.start(&mut g);
         }
-        let old = g
-            .clients
-            .get(cid)
-            .map(|c| c.dirs.clone())
-            .unwrap_or_default();
+        let old = g.dirs.get(cid).cloned().unwrap_or_default();
         let mut next: HashMap<String, String> = HashMap::new();
         for d in dirs {
             if next.contains_key(&d.path) {
@@ -188,9 +199,7 @@ impl Manager {
             }
         }
         let out: BTreeSet<String> = next.keys().cloned().collect();
-        if let Some(c) = g.clients.get_mut(cid) {
-            c.dirs = next;
-        }
+        g.dirs.insert(cid.to_owned(), next);
         Ok(out.into_iter().collect())
     }
 
