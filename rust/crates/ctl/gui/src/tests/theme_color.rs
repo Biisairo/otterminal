@@ -99,9 +99,32 @@ fn bg_hue_table_covers_achromatic_catalog() {
 }
 
 #[test]
-fn flip_l_reverses_then_pins() {
-    assert!((tc_flip_l(0.2, 0.3) - 0.5).abs() < 1e-12);
-    assert!((tc_flip_l(0.9, 0.3) - 0.6).abs() < 1e-12);
-    assert_eq!(tc_flip_l(0.4, 0.7), 1.0);
-    assert_eq!(tc_flip_l(0.6, 0.7), 0.0);
+fn map_l_keeps_ratio_and_side() {
+    assert!((tc_map_l(0.8, 0.2, 0.2, None) - 0.8).abs() < 1e-12);
+    assert!((tc_map_l(0.8, 0.2, 0.4, None) - (0.4 + 0.6 * 0.6 / 0.8)).abs() < 1e-12);
+    assert!((tc_map_l(0.8, 0.4, 0.2, None) - 0.6).abs() < 1e-12);
+    let flip = tc_map_l(0.8, 0.2, 0.9, Some(TC_FLIP_MEANING));
+    assert!((flip - (0.9 - 0.9 * (0.6 / 0.8) * TC_FLIP_MEANING)).abs() < 1e-12);
+    for r0 in [0.05, 0.3, 0.7, 0.95] {
+        for r1 in [0.05, 0.3, 0.7, 0.95] {
+            for l in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                let v = tc_map_l(l, r0, r1, Some(TC_FLIP_MEANING));
+                assert!((-1e-12..=1.0 + 1e-12).contains(&v), "{l} {r0} {r1} {v}");
+            }
+        }
+    }
+}
+
+#[test]
+fn keep_returns_original_when_contrast_holds() {
+    assert_eq!(
+        tc_keep("#a9b1d6", "#1a1b26", "#202230", TC_KEEP_CAP),
+        "#a9b1d6"
+    );
+    let out = tc_keep("#a9b1d6", "#1a1b26", "#7a7fa0", TC_KEEP_CAP);
+    assert_ne!(out, "#a9b1d6");
+    assert!(
+        contrast_ratio(&out, "#7a7fa0")
+            >= contrast_ratio("#a9b1d6", "#1a1b26").min(TC_KEEP_CAP) - 0.05
+    );
 }

@@ -67,7 +67,24 @@ function pickAccent2(theme){
 }
 
 const TC_MIN_CHROMA=.005;
-const TC_HARMONY_MAX=15;
+const TC_POLARITY_L=.56;
+const TC_FLIP_MEANING=.58;
+const TC_KEEP_CAP=4.5;
+const TC_KEEP_STEPS=16;
+const TC_MEANING_MIN_C=.03;
+const TC_HUE_RANGE=15;
+const TC_HUE_STEP=5;
+const TC_OPT_L_COUNT=100;
+const TC_OPT_REACH=.65;
+const TC_OPT_ITERS=6;
+const TC_OPT_DEV_W=.05;
+const TC_OPT_EPS=1e-9;
+const TC_OPT_KEEP_C=.5;
+const TC_ANSI_NEUTRAL_KEYS=['black','white','brightBlack','brightWhite'];
+const TC_ANSI_GROUPS=[['red','green','yellow','blue','magenta','cyan'],
+  ['brightRed','brightGreen','brightYellow','brightBlue','brightMagenta','brightCyan']];
+const TC_TEXT_UI_KEYS=['text','textMuted','textBright','textDim'];
+const TC_TEXT_TERM_KEYS=['foreground','cursor','selectionForeground'];
 const TC_THEME_UI_KEYS=['bg','sidebarBg','border','accent','text','textMuted','textBright','textDim','accentBorder'];
 const TC_THEME_TERM_KEYS=['background','foreground','cursor','cursorAccent','selectionBackground','selectionForeground'];
 const TC_MEANING_TERM_KEYS=['black','red','green','yellow','blue','magenta','cyan','white',
@@ -107,22 +124,112 @@ function themeBgHue(theme){
   return (oklchOf(theme.ui.accent.slice(0,7)).h+180)%360;
 }
 
-function tcFlipL(base,d){
-  const up=base+d;
-  if(up>=0&&up<=1) return up;
-  const dn=base-d;
-  if(dn>=0&&dn<=1) return dn;
-  return base<.5?1:0;
+function tcMapL(L,ref0,ref1,flipK){
+  const d=L-ref0;
+  if(!d) return ref1;
+  const side=Math.sign(d);
+  const flip=(ref0<TC_POLARITY_L)!==(ref1<TC_POLARITY_L);
+  const to=flip?-side:side;
+  const room0=side>0?1-ref0:ref0, room1=to>0?1-ref1:ref1;
+  if(!flip) return ref1+to*Math.abs(d)*Math.min(1,room1/room0);
+  const k=flipK?(ref1<TC_POLARITY_L?1/flipK:flipK):1;
+  return ref1+to*room1*Math.min(1,Math.abs(d)/room0*k);
 }
 
-function tcMove(val,ref0,ref1,hue,dC,hB){
+function tcMove(val,ref0,ref1,hue,dC,hB,flipK){
   if(typeof val!=='string'||!THEME_COLOR_RE.test(val)) return val;
   const o=oklchOf(val.slice(0,7));
   const h=hue(o.C<TC_MIN_CHROMA?hB:o.h);
-  return hexOfOklch(tcFlipL(ref1,o.L-ref0),Math.max(0,o.C+dC),((h%360)+360)%360)+val.slice(7);
+  return hexOfOklch(tcMapL(o.L,ref0,ref1,flipK),Math.max(0,o.C+dC),((h%360)+360)%360)+val.slice(7);
 }
 
-function themeColorTheme(theme,color){
+function tcKeep(val,bg0,bg1,cap){
+  if(typeof val!=='string'||!THEME_COLOR_RE.test(val)||!TC_HEX_RE.test(bg0)||!TC_HEX_RE.test(bg1)) return val;
+  const c=val.slice(0,7);
+  const floor=Math.min(contrastRatio(c,bg0),cap);
+  if(contrastRatio(c,bg1)>=floor) return val;
+  const o=oklchOf(c), Lb=oklchOf(bg1).L, up=Lb<TC_POLARITY_L;
+  const at=L=>hexOfOklch(L,o.C,o.h);
+  let near=up?Math.max(o.L,Lb):Math.min(o.L,Lb), far=up?1:0;
+  if(contrastRatio(at(far),bg1)>=floor){
+    for(let i=0;i<TC_KEEP_STEPS;i++){const mid=(near+far)/2;if(contrastRatio(at(mid),bg1)>=floor) far=mid; else near=mid;}
+  }
+  return at(far)+val.slice(7);
+}
+
+function tcMeaning(val,bg0,bg1,ref0,ref1,dC,hB){
+  if(typeof val!=='string'||!THEME_COLOR_RE.test(val)) return val;
+  if(oklchOf(val.slice(0,7)).C<TC_MEANING_MIN_C) return tcKeep(val,bg0,bg1,TC_KEEP_CAP);
+  return tcMove(val,ref0,ref1,h=>h,dC,hB,TC_FLIP_MEANING);
+}
+
+function tcLab(hex){
+  const o=oklchOf(hex.slice(0,7)), r=o.h*Math.PI/180;
+  return [o.L,o.C*Math.cos(r),o.C*Math.sin(r)];
+}
+
+function tcDist(a,b){const x=a[0]-b[0],y=a[1]-b[1],z=a[2]-b[2];return Math.sqrt(x*x+y*y+z*z)}
+
+function tcRatio(x,y){return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+
+const TC_OPT_CANDS=new Map();
+function tcCandidates(hex){
+  const hit=TC_OPT_CANDS.get(hex);
+  if(hit) return hit;
+  const o=oklchOf(hex), list=[];
+  for(let d=-TC_HUE_RANGE;d<=TC_HUE_RANGE;d+=TC_HUE_STEP){
+    for(let i=0;i<=TC_OPT_L_COUNT;i++){
+      const c=hexOfOklch(i/TC_OPT_L_COUNT,o.C,((o.h+d)%360+360)%360);
+      const lab=tcLab(c);
+      list.push({hex:c,lab,lum:relLuminance(c),C:Math.sqrt(lab[1]*lab[1]+lab[2]*lab[2])});
+    }
+  }
+  TC_OPT_CANDS.set(hex,list);
+  return list;
+}
+
+function tcOptimize(keys,orig,start,bg0,bg1){
+  const lb=relLuminance(bg1);
+  const target=Math.min(TC_KEEP_CAP,TC_OPT_REACH*Math.max(tcRatio(1,lb),tcRatio(0,lb)));
+  const n=keys.length;
+  const startLab=keys.map(k=>tcLab(start[k]));
+  const pools=keys.map(k=>{
+    const hex=orig[k].slice(0,7), all=tcCandidates(hex);
+    const floor=Math.min(contrastRatio(hex,bg0),target), minC=oklchOf(hex).C*TC_OPT_KEEP_C;
+    const lit=all.filter(c=>tcRatio(c.lum,lb)>=floor);
+    const vivid=lit.filter(c=>c.C>=minC);
+    if(vivid.length) return vivid;
+    if(lit.length) return [lit.reduce((a,b)=>b.C>a.C?b:a)];
+    return [all.reduce((a,b)=>tcRatio(b.lum,lb)>tcRatio(a.lum,lb)?b:a)];
+  });
+  const cur=pools.map((p,i)=>p.reduce((a,b)=>tcDist(b.lab,startLab[i])<tcDist(a.lab,startLab[i])?b:a));
+  const devOf=(c,i)=>tcDist(c.lab,startLab[i]);
+  for(let it=0;it<TC_OPT_ITERS;it++){
+    let changed=false;
+    for(let i=0;i<n;i++){
+      let rest=n<2?0:Infinity, devRest=0;
+      for(let a=0;a<n;a++){
+        if(a===i) continue;
+        devRest+=devOf(cur[a],a);
+        for(let b=a+1;b<n;b++) if(b!==i) rest=Math.min(rest,tcDist(cur[a].lab,cur[b].lab));
+      }
+      const scoreOf=c=>{
+        let m=rest;
+        for(let a=0;a<n;a++) if(a!==i) m=Math.min(m,tcDist(c.lab,cur[a].lab));
+        return m-TC_OPT_DEV_W*(devRest+devOf(c,i))/n;
+      };
+      let best=cur[i], bs=scoreOf(cur[i]);
+      for(const c of pools[i]){const s=scoreOf(c);if(s>bs+TC_OPT_EPS){bs=s;best=c}}
+      if(best!==cur[i]){cur[i]=best;changed=true}
+    }
+    if(!changed) break;
+  }
+  const out={};
+  keys.forEach((k,i)=>{out[k]=cur[i].hex+orig[k].slice(7)});
+  return out;
+}
+
+function tcTransform(theme,color,optimize){
   const out=JSON.parse(JSON.stringify(theme));
   if(typeof color!=='string'||!TC_HEX_RE.test(color)) return out;
   const T=color.toLowerCase();
@@ -130,23 +237,36 @@ function themeColorTheme(theme,color){
   const B=oklchOf(theme.ui.bg.slice(0,7)), tgt=oklchOf(T), hB=themeBgHue(theme);
   const D=tgt.C<TC_MIN_CHROMA?0:hueDelta(hB,tgt.h), dC=tgt.C-B.C;
   const rot=h=>h+D;
-  for(const k of TC_THEME_UI_KEYS) if(k in out.ui) out.ui[k]=tcMove(out.ui[k],B.L,tgt.L,rot,dC,hB);
+  const uiBg0=String(theme.ui.bg).slice(0,7);
+  for(const k of TC_THEME_UI_KEYS) if(k in out.ui&&!TC_TEXT_UI_KEYS.includes(k)) out.ui[k]=tcMove(out.ui[k],B.L,tgt.L,rot,dC,hB);
+  for(const k of TC_TEXT_UI_KEYS) if(k in out.ui) out.ui[k]=tcKeep(out.ui[k],uiBg0,T,TC_KEEP_CAP);
+  out.ui.danger=tcMeaning(out.ui.danger,uiBg0,T,B.L,tgt.L,dC,hB);
   out.ui.bg=T+String(theme.ui.bg).slice(7);
   delete out.ui.accent2;
-  const ah=oklchOf(out.ui.accent.slice(0,7)).h;
-  const harm=h=>{const d=hueDelta(h,ah);return h+Math.sign(d)*Math.min(Math.abs(d)/2,TC_HARMONY_MAX)};
-  out.ui.danger=tcMove(out.ui.danger,B.L,tgt.L,harm,dC,hB);
   const M=out.terminal;
   if(M){
     const bg0=theme.terminal.background;
     const ok=typeof bg0==='string'&&THEME_COLOR_RE.test(bg0);
     if('background' in M) M.background=tcMove(M.background,B.L,tgt.L,rot,dC,hB);
     const r0=ok?oklchOf(bg0.slice(0,7)).L:B.L, r1=ok?oklchOf(M.background.slice(0,7)).L:tgt.L;
-    for(const k of TC_THEME_TERM_KEYS) if(k!=='background'&&k in M) M[k]=tcMove(M[k],r0,r1,rot,dC,hB);
-    for(const k of TC_MEANING_TERM_KEYS) if(k in M) M[k]=tcMove(M[k],r0,r1,harm,dC,hB);
+    const tb0=ok?bg0.slice(0,7):uiBg0, tb1=ok?M.background.slice(0,7):T;
+    for(const k of TC_THEME_TERM_KEYS) if(k!=='background'&&k in M&&!TC_TEXT_TERM_KEYS.includes(k)) M[k]=tcMove(M[k],r0,r1,rot,dC,hB);
+    for(const k of TC_TEXT_TERM_KEYS) if(k in M) M[k]=tcKeep(M[k],tb0,tb1,TC_KEEP_CAP);
+    for(const k of TC_MEANING_TERM_KEYS) if(k in M) M[k]=TC_ANSI_NEUTRAL_KEYS.includes(k)?tcKeep(M[k],tb0,tb1,TC_KEEP_CAP):tcMeaning(M[k],tb0,tb1,r0,r1,dC,hB);
+    if(optimize){
+      const src=theme.terminal;
+      for(const group of TC_ANSI_GROUPS){
+        const keys=group.filter(k=>typeof src[k]==='string'&&THEME_COLOR_RE.test(src[k])&&oklchOf(src[k].slice(0,7)).C>=TC_MEANING_MIN_C);
+        if(keys.length) Object.assign(M,tcOptimize(keys,src,M,tb0,tb1));
+      }
+    }
   }
   return out;
 }
+
+function themeColorTheme(theme,color){return tcTransform(theme,color,true)}
+
+function themeColorUi(theme,color){return tcTransform(theme,color,false)}
 
 function getAppliedTheme(){return themeColorTheme(getCurrentTheme(),themeColor)}
 

@@ -50,7 +50,7 @@ pub fn mix_hex(a: &str, b: &str, ratio: f64) -> String {
     format!("#{:02x}{:02x}{:02x}", ch(0), ch(1), ch(2))
 }
 
-fn rel_luminance(hex: &str) -> f64 {
+pub(crate) fn rel_luminance(hex: &str) -> f64 {
     let Some(c) = rgb(hex) else {
         return 0.0;
     };

@@ -2,10 +2,40 @@
 
 use std::f64::consts::PI;
 
+use std::collections::BTreeMap;
+
+use crate::contrast::{contrast_ratio, rel_luminance};
 use crate::theme::{Catalog, Theme, parse_color};
 
 const TC_MIN_CHROMA: f64 = 0.005;
-const TC_HARMONY_MAX: f64 = 15.0;
+const TC_POLARITY_L: f64 = 0.56;
+const TC_FLIP_MEANING: f64 = 0.58;
+const TC_KEEP_CAP: f64 = 4.5;
+const TC_KEEP_STEPS: usize = 16;
+const TC_MEANING_MIN_C: f64 = 0.03;
+const TC_HUE_RANGE: i32 = 15;
+const TC_HUE_STEP: usize = 5;
+const TC_OPT_L_COUNT: u32 = 100;
+const TC_OPT_REACH: f64 = 0.65;
+const TC_OPT_ITERS: usize = 6;
+const TC_OPT_DEV_W: f64 = 0.05;
+const TC_OPT_EPS: f64 = 1e-9;
+const TC_OPT_KEEP_C: f64 = 0.5;
+const WCAG_FLARE: f64 = 0.05;
+const TC_TEXT_UI_KEYS: [&str; 4] = ["text", "textMuted", "textBright", "textDim"];
+const TC_TEXT_TERM_KEYS: [&str; 3] = ["foreground", "cursor", "selectionForeground"];
+const TC_ANSI_NEUTRAL_KEYS: [&str; 4] = ["black", "white", "brightBlack", "brightWhite"];
+const TC_ANSI_GROUPS: [[&str; 6]; 2] = [
+    ["red", "green", "yellow", "blue", "magenta", "cyan"],
+    [
+        "brightRed",
+        "brightGreen",
+        "brightYellow",
+        "brightBlue",
+        "brightMagenta",
+        "brightCyan",
+    ],
+];
 const OKLCH_GAMUT_STEPS: usize = 16;
 const ACHROMATIC_CHROMA: f64 = 1e-6;
 const GAMUT_SLACK: f64 = 0.5;
@@ -200,16 +230,21 @@ pub fn theme_bg_hue(cat: &Catalog, theme: &Theme) -> f64 {
     (ah + HALF_TURN) % 360.0
 }
 
-fn tc_flip_l(base: f64, d: f64) -> f64 {
-    let up = base + d;
-    if (0.0..=1.0).contains(&up) {
-        return up;
+fn tc_map_l(l: f64, ref0: f64, ref1: f64, flip_k: Option<f64>) -> f64 {
+    let d = l - ref0;
+    if d == 0.0 {
+        return ref1;
     }
-    let dn = base - d;
-    if (0.0..=1.0).contains(&dn) {
-        return dn;
+    let side = d.signum();
+    let flip = (ref0 < TC_POLARITY_L) != (ref1 < TC_POLARITY_L);
+    let to = if flip { -side } else { side };
+    let room0 = if side > 0.0 { 1.0 - ref0 } else { ref0 };
+    let room1 = if to > 0.0 { 1.0 - ref1 } else { ref1 };
+    if !flip {
+        return ref1 + to * d.abs() * (room1 / room0).min(1.0);
     }
-    if base < 0.5 { 1.0 } else { 0.0 }
+    let k = flip_k.map_or(1.0, |k| if ref1 < TC_POLARITY_L { 1.0 / k } else { k });
+    ref1 + to * room1 * (d.abs() / room0 * k).min(1.0)
 }
 
 struct Shift {
@@ -219,7 +254,7 @@ struct Shift {
     hb: f64,
 }
 
-fn tc_move(val: &str, s: &Shift, hue: &dyn Fn(f64) -> f64) -> String {
+fn tc_move(val: &str, s: &Shift, hue: &dyn Fn(f64) -> f64, flip_k: Option<f64>) -> String {
     let Some(o) = color_oklch(val) else {
         return val.to_owned();
     };
@@ -227,12 +262,223 @@ fn tc_move(val: &str, s: &Shift, hue: &dyn Fn(f64) -> f64) -> String {
     format!(
         "{}{}",
         hex_of_oklch(
-            tc_flip_l(s.ref1, o.l - s.ref0),
+            tc_map_l(o.l, s.ref0, s.ref1, flip_k),
             0.0_f64.max(o.c + s.dc),
             ((h % 360.0) + 360.0) % 360.0
         ),
         &val[7..]
     )
+}
+
+fn tc_keep(val: &str, bg0: &str, bg1: &str, cap: f64) -> String {
+    let Some(o) = color_oklch(val) else {
+        return val.to_owned();
+    };
+    if !is_tc_hex(bg0) || !is_tc_hex(bg1) {
+        return val.to_owned();
+    }
+    let c = &val[..7];
+    let floor = contrast_ratio(c, bg0).min(cap);
+    if contrast_ratio(c, bg1) >= floor {
+        return val.to_owned();
+    }
+    let lb = oklch_of(bg1).map_or(0.0, |b| b.l);
+    let up = lb < TC_POLARITY_L;
+    let at = |l: f64| hex_of_oklch(l, o.c, o.h);
+    let mut near = if up { o.l.max(lb) } else { o.l.min(lb) };
+    let mut far = if up { 1.0 } else { 0.0 };
+    if contrast_ratio(&at(far), bg1) >= floor {
+        for _ in 0..TC_KEEP_STEPS {
+            let mid = (near + far) / 2.0;
+            if contrast_ratio(&at(mid), bg1) >= floor {
+                far = mid;
+            } else {
+                near = mid;
+            }
+        }
+    }
+    format!("{}{}", at(far), &val[7..])
+}
+
+fn tc_meaning(val: &str, bg0: &str, bg1: &str, s: &Shift) -> String {
+    let Some(o) = color_oklch(val) else {
+        return val.to_owned();
+    };
+    if o.c < TC_MEANING_MIN_C {
+        return tc_keep(val, bg0, bg1, TC_KEEP_CAP);
+    }
+    tc_move(val, s, &|h| h, Some(TC_FLIP_MEANING))
+}
+
+fn tc_lab(hex: &str) -> [f64; 3] {
+    let o = oklch_of(hex).unwrap_or(Oklch {
+        l: 0.0,
+        c: 0.0,
+        h: 0.0,
+    });
+    let r = o.h * PI / 180.0;
+    [o.l, o.c * r.cos(), o.c * r.sin()]
+}
+
+fn tc_dist(a: &[f64; 3], b: &[f64; 3]) -> f64 {
+    let (x, y, z) = (a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    (x * x + y * y + z * z).sqrt()
+}
+
+fn tc_ratio(x: f64, y: f64) -> f64 {
+    (x.max(y) + WCAG_FLARE) / (x.min(y) + WCAG_FLARE)
+}
+
+struct Cand {
+    hex: String,
+    lab: [f64; 3],
+    lum: f64,
+    c: f64,
+}
+
+fn tc_candidates(hex: &str) -> Vec<Cand> {
+    let Some(o) = oklch_of(hex) else {
+        return Vec::new();
+    };
+    let mut list = Vec::new();
+    for d in (-TC_HUE_RANGE..=TC_HUE_RANGE).step_by(TC_HUE_STEP) {
+        for i in 0..=TC_OPT_L_COUNT {
+            let c = hex_of_oklch(
+                f64::from(i) / f64::from(TC_OPT_L_COUNT),
+                o.c,
+                ((o.h + f64::from(d)) % 360.0 + 360.0) % 360.0,
+            );
+            let lab = tc_lab(&c);
+            let lum = rel_luminance(&c);
+            let chroma = (lab[1] * lab[1] + lab[2] * lab[2]).sqrt();
+            list.push(Cand {
+                hex: c,
+                lab,
+                lum,
+                c: chroma,
+            });
+        }
+    }
+    list
+}
+
+fn first_index(
+    items: &[Cand],
+    keep: impl Fn(&Cand) -> bool,
+    better: impl Fn(&Cand, &Cand) -> bool,
+) -> Option<usize> {
+    let mut best: Option<usize> = None;
+    for (j, c) in items.iter().enumerate() {
+        if !keep(c) {
+            continue;
+        }
+        match best {
+            Some(a) if !better(c, &items[a]) => {}
+            _ => best = Some(j),
+        }
+    }
+    best
+}
+
+fn tc_optimize(
+    keys: &[&str],
+    orig: &BTreeMap<String, String>,
+    start: &BTreeMap<String, String>,
+    bg0: &str,
+    bg1: &str,
+) -> Vec<(String, String)> {
+    let lb = rel_luminance(bg1);
+    let target = TC_KEEP_CAP.min(TC_OPT_REACH * tc_ratio(1.0, lb).max(tc_ratio(0.0, lb)));
+    let n = keys.len();
+    let start_lab: Vec<[f64; 3]> = keys.iter().map(|k| tc_lab(&start[*k])).collect();
+    let pools: Vec<Vec<Cand>> = keys
+        .iter()
+        .map(|k| {
+            let hex = &orig[*k][..7];
+            let all = tc_candidates(hex);
+            let floor = contrast_ratio(hex, bg0).min(target);
+            let min_c = oklch_of(hex).map_or(0.0, |o| o.c) * TC_OPT_KEEP_C;
+            let ok = |c: &Cand| tc_ratio(c.lum, lb) >= floor;
+            if all.iter().any(|c| ok(c) && c.c >= min_c) {
+                return all.into_iter().filter(|c| ok(c) && c.c >= min_c).collect();
+            }
+            let pick = first_index(&all, ok, |b, a| b.c > a.c)
+                .or_else(|| {
+                    first_index(
+                        &all,
+                        |_| true,
+                        |b, a| tc_ratio(b.lum, lb) > tc_ratio(a.lum, lb),
+                    )
+                })
+                .unwrap_or(0);
+            all.into_iter().nth(pick).into_iter().collect()
+        })
+        .collect();
+    let mut cur: Vec<usize> = pools
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let mut best = 0;
+            for (j, c) in p.iter().enumerate() {
+                if tc_dist(&c.lab, &start_lab[i]) < tc_dist(&p[best].lab, &start_lab[i]) {
+                    best = j;
+                }
+            }
+            best
+        })
+        .collect();
+    for _ in 0..TC_OPT_ITERS {
+        let mut changed = false;
+        for i in 0..n {
+            let mut rest = if n < 2 { 0.0 } else { f64::INFINITY };
+            let mut dev_rest = 0.0;
+            for a in 0..n {
+                if a == i {
+                    continue;
+                }
+                dev_rest += tc_dist(&pools[a][cur[a]].lab, &start_lab[a]);
+                for b in a + 1..n {
+                    if b != i {
+                        rest = rest.min(tc_dist(&pools[a][cur[a]].lab, &pools[b][cur[b]].lab));
+                    }
+                }
+            }
+            let score_of = |c: &Cand| {
+                let mut m = rest;
+                for a in 0..n {
+                    if a != i {
+                        m = m.min(tc_dist(&c.lab, &pools[a][cur[a]].lab));
+                    }
+                }
+                m - TC_OPT_DEV_W * (dev_rest + tc_dist(&c.lab, &start_lab[i])) / n as f64
+            };
+            let mut best = cur[i];
+            let mut bs = score_of(&pools[i][cur[i]]);
+            for (j, c) in pools[i].iter().enumerate() {
+                let s = score_of(c);
+                if s > bs + TC_OPT_EPS {
+                    bs = s;
+                    best = j;
+                }
+            }
+            if best != cur[i] {
+                cur[i] = best;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    keys.iter()
+        .enumerate()
+        .map(|(i, k)| {
+            (
+                (*k).to_owned(),
+                format!("{}{}", pools[i][cur[i]].hex, &orig[*k][7..]),
+            )
+        })
+        .collect()
 }
 
 /// 웹의 `themeColorTheme` 이다. 끔·형식 밖·기본 배경과 같으면 같은 값의 사본이다.
@@ -257,65 +503,104 @@ pub fn theme_color_theme(cat: &Catalog, theme: &Theme, color: &str) -> Theme {
     };
     let dc = t.c - b.c;
     let rot = move |h: f64| h + d;
+    let ui_bg0 = bg0[..7].to_owned();
     let ui_shift = Shift {
         ref0: b.l,
         ref1: t.l,
         dc,
         hb,
     };
-    for k in TC_THEME_UI_KEYS {
+    for k in TC_THEME_UI_KEYS
+        .into_iter()
+        .filter(|k| !TC_TEXT_UI_KEYS.contains(k))
+    {
         if let Some(v) = out.ui.get_mut(k) {
-            *v = tc_move(v, &ui_shift, &rot);
+            *v = tc_move(v, &ui_shift, &rot, None);
         }
+    }
+    for k in TC_TEXT_UI_KEYS {
+        if let Some(v) = out.ui.get_mut(k) {
+            *v = tc_keep(v, &ui_bg0, &t_hex, TC_KEEP_CAP);
+        }
+    }
+    if let Some(v) = out.ui.get_mut("danger") {
+        *v = tc_meaning(v, &ui_bg0, &t_hex, &ui_shift);
     }
     out.ui
         .insert("bg".to_owned(), format!("{t_hex}{}", &bg0[7..]));
     out.ui.remove("accent2");
-    let ah = out
-        .ui
-        .get("accent")
-        .and_then(|a| color_oklch(a))
-        .map_or(0.0, |a| a.h);
-    let harm = move |h: f64| {
-        let dd = hue_delta(h, ah);
-        h + dd.signum() * (dd.abs() / 2.0).min(TC_HARMONY_MAX)
-    };
-    if let Some(v) = out.ui.get_mut("danger") {
-        *v = tc_move(v, &ui_shift, &harm);
-    }
     let term_bg0 = theme
         .terminal
         .get("background")
-        .and_then(|v| color_oklch(v));
+        .filter(|v| color_oklch(v).is_some())
+        .cloned();
     if let Some(v) = out.terminal.get_mut("background") {
-        *v = tc_move(v, &ui_shift, &rot);
+        *v = tc_move(v, &ui_shift, &rot, None);
     }
-    let term_bg1 = out.terminal.get("background").and_then(|v| color_oklch(v));
-    let term_shift = match (term_bg0, term_bg1) {
-        (Some(r0), Some(r1)) => Shift {
-            ref0: r0.l,
-            ref1: r1.l,
-            dc,
-            hb,
-        },
-        _ => Shift {
-            ref0: b.l,
-            ref1: t.l,
-            dc,
-            hb,
-        },
+    let term_bg1 = out
+        .terminal
+        .get("background")
+        .filter(|v| color_oklch(v).is_some())
+        .cloned();
+    let (term_shift, tb0, tb1) = match (&term_bg0, &term_bg1) {
+        (Some(r0), Some(r1)) => (
+            Shift {
+                ref0: color_oklch(r0).map_or(b.l, |o| o.l),
+                ref1: color_oklch(r1).map_or(t.l, |o| o.l),
+                dc,
+                hb,
+            },
+            r0[..7].to_owned(),
+            r1[..7].to_owned(),
+        ),
+        _ => (
+            Shift {
+                ref0: b.l,
+                ref1: t.l,
+                dc,
+                hb,
+            },
+            ui_bg0.clone(),
+            t_hex.clone(),
+        ),
     };
     for k in TC_THEME_TERM_KEYS
         .into_iter()
-        .filter(|k| *k != "background")
+        .filter(|k| *k != "background" && !TC_TEXT_TERM_KEYS.contains(k))
     {
         if let Some(v) = out.terminal.get_mut(k) {
-            *v = tc_move(v, &term_shift, &rot);
+            *v = tc_move(v, &term_shift, &rot, None);
+        }
+    }
+    for k in TC_TEXT_TERM_KEYS {
+        if let Some(v) = out.terminal.get_mut(k) {
+            *v = tc_keep(v, &tb0, &tb1, TC_KEEP_CAP);
         }
     }
     for k in TC_MEANING_TERM_KEYS {
         if let Some(v) = out.terminal.get_mut(k) {
-            *v = tc_move(v, &term_shift, &harm);
+            *v = if TC_ANSI_NEUTRAL_KEYS.contains(&k) {
+                tc_keep(v, &tb0, &tb1, TC_KEEP_CAP)
+            } else {
+                tc_meaning(v, &tb0, &tb1, &term_shift)
+            };
+        }
+    }
+    for group in TC_ANSI_GROUPS {
+        let keys: Vec<&str> = group
+            .into_iter()
+            .filter(|k| {
+                theme
+                    .terminal
+                    .get(*k)
+                    .and_then(|v| color_oklch(v))
+                    .is_some_and(|o| o.c >= TC_MEANING_MIN_C)
+            })
+            .collect();
+        if !keys.is_empty() {
+            for (k, v) in tc_optimize(&keys, &theme.terminal, &out.terminal, &tb0, &tb1) {
+                out.terminal.insert(k, v);
+            }
         }
     }
     out

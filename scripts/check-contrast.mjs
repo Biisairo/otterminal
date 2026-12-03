@@ -32,10 +32,10 @@ import { load } from '../web/js/test/harness.mjs';
 const ctx = load(['core/contrast.js', 'ui/themes.js', 'ui/themes-catalog.js', 'core/theme-vars.js'], {
   // `themes.js` 끝줄이 `TOPTS.theme` 에 대입한다. `theme-vars.js` 는 라벨에 `t` 를 부른다.
   globals: { TOPTS: {}, t: (k) => k },
-  expose: ['CONTRAST_FLOORS', 'THEMES', 'ACCENT2_MIN_DISTANCE', 'pickAttnColor', 'TC_HARMONY_MAX'],
+  expose: ['CONTRAST_FLOORS', 'THEMES', 'ACCENT2_MIN_DISTANCE', 'pickAttnColor', 'TC_HUE_RANGE'],
 });
 const { CONTRAST_FLOORS, THEMES, ACCENT2_MIN_DISTANCE, contrastRatio, colorDistance, deriveContrastTokens, deriveAccountColors,
-  pickAttnColor, pickAccent2, themeColorTheme, oklchOf, hexOfOklch, TC_HARMONY_MAX } = ctx;
+  pickAttnColor, pickAccent2, themeColorTheme, oklchOf, hexOfOklch, TC_HUE_RANGE } = ctx;
 
 /** 토큰 → 바닥. `ACCESSIBILITY_BASELINE_SRS` FR-A11Y-6·7 이 근거다. */
 const CHECK = [
@@ -222,7 +222,7 @@ for (const r of rows) {
 /**
  * THEME_COLOR_HSV_SRS FR-TCH-13 (TC-TCH-6): 테마색 변환 결과도 같은 바닥을 넘는다. 표본은 색상 8 × 밝기 양 끝 2 × 채도 2 다.
  * 중간 밝기 배경은 바닥을 맞출 수 없어 재지 않는다 — 사용자가 감수한다(D-TCH-10).
- * 글자 토큰·구문 6색·`--accent2`(3:1)를 재고, ANSI 6색이 조화 한도(15°)보다 멀리 가지 않았는지 본다.
+ * 글자 토큰·구문 6색·`--accent2`(3:1)를 재고, ANSI 6색이 색상 탐색 폭(15°, THEME_COLOR_HSV_SRS FR-TCH-6a)보다 멀리 가지 않았는지 본다.
  * 강조색과 배경의 대비는 재지 않는다 — 강조색은 테마의 관계 규칙을 그대로 따른다(D-TCH-11).
  */
 const TC_HUES = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -253,7 +253,7 @@ for (const name of names) {
         const o0 = t.terminal[key] && oklchOf(t.terminal[key]), o = st.terminal[key] && oklchOf(st.terminal[key]);
         if (!o0 || !o || o0.C < 0.03 || o.C < 0.03) continue;
         const gap = hueGap(o0.h, o.h);
-        if (gap > TC_HARMONY_MAX + 2) bad.push(`  ${tag} / terminal.${key}: 색상이 ${gap.toFixed(0)}° 벗어났다 > ${TC_HARMONY_MAX}`);
+        if (gap > TC_HUE_RANGE + 2) bad.push(`  ${tag} / terminal.${key}: 색상이 ${gap.toFixed(0)}° 벗어났다 > ${TC_HUE_RANGE}`);
       }
     }
     const a2 = pickAccent2(st);

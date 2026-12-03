@@ -270,7 +270,7 @@ class ThemeSection extends SettingsSection {
     const keys=['bg','accent','text','border','danger'];
     const dots=document.createElement('div');
     dots.className='tl-dots';
-    const shown=themeColorTheme(theme,themeColor);
+    const shown=themeColorUi(theme,themeColor);
     for(const k of keys){
       const dot=document.createElement('span');
       dot.style.background=shown.ui[k];
