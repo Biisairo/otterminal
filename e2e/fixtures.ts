@@ -6,6 +6,7 @@ import { delimiter, join } from 'path';
 import { test as base, expect, Locator } from '@playwright/test';
 
 import { E2E_BIN, E2E_HOME, E2E_HOST, E2E_PORT0 } from '../playwright.config';
+import { stopChild } from '../scripts/lib/e2e-proc.mjs';
 import { stopDaemon } from './daemon-cleanup';
 import { ED_SEL, installEdAdapter } from './editor';
 import { appJoin, nodeScriptCmd, realPath } from './osenv';
@@ -27,6 +28,7 @@ export const JSON_HDR = { 'Content-Type': 'application/json' };
 // FR-RST-10: 워크스페이스 리셋의 409 재시도 횟수. 겹침은 앞 테스트의 마지막
 // 저장 하나가 원인이므로 몇 번이면 충분하다 — 무한 재시도는 서버가 정말 바쁠 때
 // 테스트 시작을 무한정 미룬다.
+const SERVER_STOP_GRACE_MS = 5000;
 const RESET_WS_TRIES = 5;
 
 // e2e 는 만든 도구를 정리하지 않는다. 스펙이 workspace 를 비우거나 탭을
@@ -308,7 +310,7 @@ export const test = base.extend<{ cleanTools: void }, { otterServer: DmServer }>
       // 데몬을 먼저 세운다 — 웹서버만 죽이면 detach 된 otterminald 가 자기 도구
       // 셸들의 PTY 를 계속 붙든다 (FR-EPL-4).
       stopDaemon(home);
-      try { child.kill('SIGTERM') } catch { /* 이미 종료 */ }
+      await stopChild(child, SERVER_STOP_GRACE_MS);
       serverLog?.end();
       serverLog = null;
     },

@@ -2,7 +2,8 @@ import { execFileSync, spawnSync } from 'child_process';
 import { chmodSync, copyFileSync, mkdirSync, readdirSync, rmSync, statSync } from 'fs';
 import { basename, isAbsolute, join } from 'path';
 
-import { E2E_BIN, E2E_HOME, E2E_RUN_ENV } from '../playwright.config';
+import { E2E_BIN, E2E_HOME, E2E_PORT0, E2E_RUN_ENV } from '../playwright.config';
+import { killOrphans } from '../scripts/lib/e2e-proc.mjs';
 import { stopDaemon, stopDaemonsUnder } from './daemon-cleanup';
 import { TMP, tmpPath } from './osenv';
 
@@ -98,7 +99,10 @@ function buildServer() {
   chmodSync(E2E_BIN, 0o755);
 }
 
+const PORT_BAND = 10;
+
 async function globalSetup() {
+  killOrphans(E2E_PORT0, E2E_PORT0 + PORT_BAND);
   reapOldRuns();
   buildServer();
   // 워커에게 이 실행의 뿌리를 넘긴다. 설정 파일은 워커마다 다시 평가되므로
