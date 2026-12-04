@@ -51,7 +51,6 @@ const THEME_FOLLOW_KEY='otter.themeFollow';
 const THEME_COLOR_LAST_KEY='otter.themeColorLast';
 // REFACTOR3_FE_REST2_SRS FR-FR2-13 (FC-19): 초 ↔ 밀리초. 서버 시각(Unix 초)과 `Date.now()` 를 잇는 자리가 쓴다.
 const MS_PER_SEC=1000;
-const CHAT_LOCAL_SKEW_MS=60*MS_PER_SEC;
 // 걷힘 애니메이션. 화면이 이미 준비된 뒤의 시간이므로 짧다. `#boot` 의 페이드
 // (`--dur-base`, .15s)가 끝난 뒤에 떼므로 그보다 짧아지면 안 된다.
 const BOOT_FADE_MS=180;

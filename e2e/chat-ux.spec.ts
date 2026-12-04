@@ -33,8 +33,14 @@ async function openRoom(page: Page) {
   await stubTopic(page, 'chat', () => st);
   await page.route('**/api/chat**', (route) => {
     const req = route.request();
-    if (req.method() !== 'GET') posts.push({ op: new URL(req.url()).pathname.split('/').pop() || '', body: req.postDataJSON() });
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(req.method() === 'GET' ? st : {}) });
+    const op = new URL(req.url()).pathname.split('/').pop() || '';
+    if (req.method() !== 'GET') posts.push({ op, body: req.postDataJSON() });
+    let out: object = req.method() === 'GET' ? st : {};
+    if (op === 'send') {
+      const body = req.postDataJSON();
+      out = { ok: true, msg: { ...body, id: 's' + posts.length, from: ME, fromLabel: 'mac/User', fromKind: 'user', at: Date.now() } };
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
   });
   await waitForInit(page);
   await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();

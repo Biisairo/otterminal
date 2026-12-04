@@ -79,8 +79,7 @@ class ChatController extends Controller {
     this._chatHistDone.add(roomId);
     const r=await apiPost('/api/chat/history',{room:roomId});
     if(!r.ok){ this._chatHistDone.delete(roomId); return }
-    const me=this._chatMe();
-    if(!this._chatS().merge(roomId,r.data&&r.data.messages,me&&me.id)) return;
+    if(!this._chatS().merge(roomId,r.data&&r.data.messages)) return;
     this.app.chat.views?._chatViewsPaint(roomId);
   }
 
@@ -276,7 +275,7 @@ class ChatController extends Controller {
     this.window._chatOpenTab(d.room.id);
   }
 
-  /** FR-PCH-85: 보낸 글은 보낸 순간 대화에 넣는다. 데몬은 보낸 이에게 되돌려 주지 않는다. */
+  /** FR-PCH-85: 보낸 글은 보낸 순간 대화에 넣는다. CHAT_COLLAB_SRS FR-CCB-54: send 가 돌려준 그 글이며, 같은 글의 방송은 id 로 겹치지 않는다. */
   /** ISSUE_TREE_CHAT_SRS FR-CUX-13: `call` 은 부른 상대의 참가자 id 들이다. 비면 싣지 않는다. */
   async _chatSend(roomId,text,call,images,reply){
     const refs=images||[];
@@ -285,14 +284,9 @@ class ChatController extends Controller {
     if(call&&call.length) body.call=call;
     if(refs.length) body.images=refs.map(x=>x.id);
     if(reply) body.reply=reply;
-    if(!(await this._chatPost('send',body,t('chat.err_send')))) return false;
-    const me=this._chatMe()||{};
-    this._chatSeq=(this._chatSeq||0)+1;
-    const local={id:CHAT_LOCAL_PREFIX+this._chatSeq,room:roomId,from:me.id,fromLabel:me.label,fromKind:'user',text,at:Date.now(),call};
-    if(refs.length) local.images=refs;
-    if(reply) local.reply=reply;
-    this._chatS().add(roomId,local,true);
-    this.app.chat.views?._chatViewsPaint(roomId);
+    const d=await this._chatPost('send',body,t('chat.err_send'));
+    if(!d) return false;
+    if(d.msg&&d.msg.id&&this._chatS().add(roomId,d.msg,true)) this.app.chat.views?._chatViewsPaint(roomId);
     return true;
   }
 

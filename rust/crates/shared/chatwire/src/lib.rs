@@ -283,11 +283,18 @@ pub struct RoomResult {
     pub recent: Option<Vec<Message>>,
 }
 
-/// leave·send 의 결과다.
+/// leave 의 결과다. send 는 [`SendResult`] 다.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename = "chatwire.OK")]
 pub struct Ok {
     pub ok: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chatwire.SendResult")]
+pub struct SendResult {
+    pub ok: bool,
+    pub msg: Message,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

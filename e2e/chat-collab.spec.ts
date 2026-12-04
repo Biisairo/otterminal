@@ -29,9 +29,13 @@ function state() {
 
 type Posted = { path: string, body: any };
 
+const mine = (id: string, text: string, extra: Record<string, unknown> = {}) => ({ id, room: ROOM, from: ME, fromLabel: 'mac/User',
+  fromKind: 'user', text, at: Date.now(), ...extra });
+
 async function stubChat(page: Page, pages: { first: object[], older: object[], quotes: object[], gone: string[] }) {
   const st = state();
   const posts: Posted[] = [];
+  let sends = 0;
   await stubTopic(page, 'chat', () => st);
   await page.route('**/api/chat**', (route) => {
     const req = route.request();
@@ -40,6 +44,7 @@ async function stubChat(page: Page, pages: { first: object[], older: object[], q
     const body = req.postDataJSON() || {};
     posts.push({ path, body });
     let out: object = { ok: true };
+    if (path.endsWith('/send')) out = { ok: true, msg: mine('s' + ++sends, body.text, body.reply ? { reply: body.reply } : {}) };
     if (path.endsWith('/history')) {
       if (body.ids) out = { messages: pages.quotes, gone: pages.gone };
       else if (body.before) out = { messages: pages.older };
@@ -107,4 +112,17 @@ test('V-CCB-4 참가자 카드·포크 경고와 판 낮은 노드를 보인다 
   await expect(page.locator(VIEW + ' .chat-person-card')).toHaveText('빌드 고치는 중');
   await expect(page.locator(VIEW + ' .chat-person .chat-forked')).toHaveCount(1);
   await expect(page.locator('#sb-panel-chat .chat-node.low .chat-node-low')).toHaveCount(1);
+});
+
+test('V-CCB-5 보낸 내 글은 진짜 id 로 한 번만 보이고, 다른 창구에서 보낸 내 글도 보인다 (FR-CCB-54)', async ({ page }) => {
+  const posts = await stubChat(page, { first: [], older: [], quotes: [], gone: [] });
+  await openRoom(page);
+  await page.locator(VIEW + ' .chat-input').fill('여기서 보냄');
+  await page.locator(VIEW + ' .chat-input').press('Enter');
+  await expect.poll(() => posts.filter((p) => p.path.endsWith('/send')).length).toBe(1);
+  await expect(page.locator(LOG + ' .chat-msg')).toHaveCount(1);
+  await page.evaluate(([m]) => (window as any).app.chat._onChatMessage({ msg: m }), [mine('s1', '여기서 보냄')]);
+  await page.evaluate(([m]) => (window as any).app.chat._onChatMessage({ msg: m }), [mine('t9', '다른 창에서 보냄')]);
+  await expect(page.locator(LOG + ' .chat-msg')).toHaveCount(2);
+  await expect(page.locator(LOG + ' .chat-msg-text').last()).toHaveText('다른 창에서 보냄');
 });

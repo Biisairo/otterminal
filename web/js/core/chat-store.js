@@ -9,7 +9,6 @@
 /** 방마다 남기는 글의 수. 넘으면 오래된 글부터 버린다. */
 const CHAT_KEEP=500;
 const CHAT_USER_TAB='User';
-const CHAT_LOCAL_PREFIX='local-';
 
 class ChatStore{
   constructor(keep){
@@ -38,12 +37,10 @@ class ChatStore{
     return true;
   }
 
-  merge(roomId,msgs,meId){
+  merge(roomId,msgs){
     if(!roomId||!Array.isArray(msgs)||!msgs.length) return false;
     const r=this._room(roomId);
-    const local=r.msgs.filter(x=>String(x.id||'').startsWith(CHAT_LOCAL_PREFIX));
-    const same=m=>local.some(l=>l.from===m.from&&l.text===m.text&&Math.abs((l.at||0)-(m.at||0))<CHAT_LOCAL_SKEW_MS);
-    const fresh=msgs.filter(m=>m&&m.id&&!r.ids.has(m.id)&&!(meId&&m.from===meId&&same(m)));
+    const fresh=msgs.filter(m=>m&&m.id&&!r.ids.has(m.id));
     if(!fresh.length) return false;
     r.msgs=[...fresh,...r.msgs].sort((a,b)=>(a.at||0)-(b.at||0));
     for(const m of fresh) r.ids.add(m.id);

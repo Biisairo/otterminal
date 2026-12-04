@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use http::StatusCode;
 use otter_shared_agentrec as agentrec;
-use otter_shared_chatimage as ci;
 use otter_shared_chatwire as chatwire;
 use otter_shared_httpresp::{self as httpresp, Response};
 use otter_shared_otterlog::infof;
@@ -32,9 +31,6 @@ static TG_TOKEN_RE: LazyLock<Regex> =
 const CHAT_KIND_DIRECT: &str = "direct";
 /// 사람 참가자의 종류 (데몬 `KIND_USER`).
 const CHAT_KIND_USER: &str = "user";
-/// 토픽에서 쓴 글을 웹에 보일 때 쓰는 글 id 의 접두. 웹은 같은 id 를 한 번만 넣는다.
-const WEB_ECHO_PREFIX: &str = "tg-";
-const NANOS_PER_MS: i128 = 1_000_000;
 /// 채팅 데몬에 닿지 못한 것.
 const CHAT_UNAVAILABLE: &str = chatwire::CODE_DAEMON_UNAVAILABLE;
 /// 상대를 모르는 개인채팅의 토픽 이름. 웹 카탈로그 `chat.direct` 와 같다.
@@ -545,7 +541,7 @@ impl telegram::Host for TelegramHost {
     }
 
     /// 토픽에 쓴 글 — 사람 참가자의 send 다 (FR-TGT-9). 토픽에서 온 글이라 토픽에 되올리지 않고, 웹 채팅 창에는 내
-    /// 글로 보인다 — 데몬은 보낸 이에게 글을 되밀지 않는다.
+    /// 글로 보인다 — 데몬이 돌려준 그 글을 방송한다 (CHAT_COLLAB_SRS FR-CCB-54).
     fn chat_send(
         &self,
         room: &str,
@@ -558,7 +554,7 @@ impl telegram::Host for TelegramHost {
             .iter()
             .map(|b| self.image_put(room, b))
             .collect::<Result<Vec<_>, _>>()?;
-        self.chat_op(
+        let raw = self.chat_call(
             chatwire::OP_SEND,
             &chatwire::SendArgs {
                 images: (!refs.is_empty()).then(|| refs.iter().map(|r| r.id.clone()).collect()),
@@ -568,7 +564,12 @@ impl telegram::Host for TelegramHost {
                 reply: reply.to_owned(),
             },
         )?;
-        self.show_mine(room, text, call, refs);
+        if let (Some(s), Ok(sent)) = (
+            self.0.upgrade(),
+            otter_gocompat::json::unmarshal::<chatwire::SendResult>(&raw.0),
+        ) {
+            s.chat_broadcast(&sent.msg);
+        }
         Ok(())
     }
 
@@ -665,44 +666,17 @@ impl telegram::Host for TelegramHost {
 }
 
 impl TelegramHost {
-    /// 토픽에서 쓴 내 글을 웹 채팅 창에 내 글로 방송한다. 나를 읽지 못하면 하지 않는다.
-    fn show_mine(&self, room: &str, text: &str, call: &[String], images: Vec<ci::ImageRef>) {
-        let Some(s) = self.0.upgrade() else {
-            return;
-        };
-        let Some(d) = s.deps.chat_daemon.clone() else {
-            return;
-        };
-        let Ok(res) = d.chat(ChatParams {
-            op: chatwire::OP_STATE.to_owned(),
-            ..ChatParams::default()
-        }) else {
-            return;
-        };
-        let Ok(st) = otter_gocompat::json::unmarshal::<chatwire::State>(&res.result.0) else {
-            return;
-        };
-        if st.me.id.is_empty() {
-            return;
-        }
-        let nanos = OffsetDateTime::now_utc().unix_timestamp_nanos();
-        s.chat_broadcast(&chatwire::Message {
-            id: format!("{WEB_ECHO_PREFIX}{nanos}"),
-            room: room.to_owned(),
-            from: st.me.id,
-            from_label: st.me.label,
-            from_kind: st.me.kind,
-            text: text.to_owned(),
-            at: i64::try_from(nanos / NANOS_PER_MS).unwrap_or_default(),
-            call: call.to_vec(),
-            images,
-            ..chatwire::Message::default()
-        });
+    fn chat_op(&self, op: &str, args: &impl serde::Serialize) -> Result<(), String> {
+        self.chat_call(op, args).map(|_| ())
     }
 
     /// 데몬의 사람 참가자 연산 하나. 오류는 데몬의 채팅 코드나 RPC 오류 문구다. 성공하면 웹 화면(`chat` 토픽)과 거울을
     /// 다시 맞추게 한다 — 웹의 `chat_do` 와 같다.
-    fn chat_op(&self, op: &str, args: &impl serde::Serialize) -> Result<(), String> {
+    fn chat_call(
+        &self,
+        op: &str,
+        args: &impl serde::Serialize,
+    ) -> Result<otter_gocompat::json::RawMessage, String> {
         let s = self.0.upgrade().ok_or(CHAT_UNAVAILABLE)?;
         let d = s.deps.chat_daemon.clone().ok_or(CHAT_UNAVAILABLE)?;
         if !d.chat_ready() {
@@ -718,7 +692,7 @@ impl TelegramHost {
         }
         s.refresh_full_topic("chat");
         s.telegram_chat_changed();
-        Ok(())
+        Ok(res.result)
     }
 }
 

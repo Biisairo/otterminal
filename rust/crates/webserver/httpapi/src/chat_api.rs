@@ -163,7 +163,8 @@ impl Server {
             }
             p.args = RawMessage(raw.to_vec());
         }
-        // 웹에서 보낸 내 글은 데몬이 나에게 밀지 않는다 — 성공하면 여기서 토픽에 올린다 (FR-TGT-7).
+        // 웹에서 보낸 내 글은 데몬이 나에게 밀지 않는다 — 성공하면 여기서 토픽에 올리고, 데몬이 돌려준 그 글을 모든 화면에
+        // 방송한다 (FR-TGT-7, CHAT_COLLAB_SRS FR-CCB-54).
         let sent = (op == chatwire::OP_SEND)
             .then(|| json::unmarshal::<chatwire::SendArgs>(&p.args.0).ok())
             .flatten();
@@ -175,6 +176,9 @@ impl Server {
                     self.telegram_chat_changed();
                     if let Some(a) = sent {
                         self.telegram_chat_post(my_post(a));
+                        if let Ok(s) = json::unmarshal::<chatwire::SendResult>(&res.result.0) {
+                            self.chat_broadcast(&s.msg);
+                        }
                     }
                 }
                 res

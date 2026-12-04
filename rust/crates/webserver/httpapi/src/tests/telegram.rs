@@ -922,6 +922,7 @@ async fn telegram_host_chat_ops_fail() {
 }
 
 /// FR-TGT-9: 토픽에서 쓴 글이 방에 닿으면 웹 채팅 창에도 내 글로 보인다(`chat_message`, 보낸 이 = 나).
+/// CHAT_COLLAB_SRS FR-CCB-54: 방송하는 글은 데몬 send 가 돌려준 그 글(진짜 id)이다.
 /// 단추(join·leave)와 실패한 글은 방송하지 않는다.
 #[tokio::test]
 async fn telegram_sent_message_shows_on_web_as_mine() {
@@ -929,7 +930,9 @@ async fn telegram_sent_message_shows_on_web_as_mine() {
         ready: true,
         res: ChatResult {
             result: RawMessage(
-                br#"{"ok":true,"me":{"id":"fpA-u1","label":"mac/me","kind":"user"}}"#.to_vec(),
+                r#"{"ok":true,"msg":{"id":"h1","room":"r1","from":"fpA-u1","fromLabel":"mac/me","fromKind":"user","text":"안녕 <b>","at":7,"call":["fpB-a7"]}}"#
+                    .as_bytes()
+                    .to_vec(),
             ),
             ..Default::default()
         },
@@ -955,8 +958,8 @@ async fn telegram_sent_message_shows_on_web_as_mine() {
     assert_eq!(m["fromKind"], "user");
     assert_eq!(m["text"], "안녕 <b>");
     assert_eq!(m["call"], serde_json::json!(["fpB-a7"]));
-    assert!(m["id"].as_str().unwrap().starts_with("tg-"));
-    assert!(m["at"].as_i64().unwrap() > 0);
+    assert_eq!(m["id"], "h1");
+    assert_eq!(m["at"], 7);
     assert!(m.get("called").is_none());
 }
 

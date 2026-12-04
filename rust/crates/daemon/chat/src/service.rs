@@ -711,6 +711,7 @@ impl Service {
         image_ids: &[String],
     ) -> Result<(), Error> {
         self.send_full(pid, room_id, text, call, image_ids, None)
+            .map(|_| ())
     }
 
     pub fn send_full(
@@ -721,7 +722,7 @@ impl Service {
         call: &[String],
         image_ids: &[String],
         reply: Option<&str>,
-    ) -> Result<(), Error> {
+    ) -> Result<Message, Error> {
         let mut st = self.lock();
         let p = part_locked(&st, pid)?;
         if !p.rooms.contains(room_id) {
@@ -776,7 +777,7 @@ impl Service {
         let out = local_deliveries(&st, &m);
         let node = self.id.fingerprint.clone();
         self.enqueue_locked(&mut st, &node, out);
-        Ok(())
+        Ok(m)
     }
 
     /// 노드 node 가 낸 글을 그 노드의 전달 줄에 넣는다. 받은 순서가 넘기는 순서다 — 잠금 밖에서

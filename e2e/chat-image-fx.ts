@@ -20,11 +20,18 @@ export async function openImageRoom(page: Page, opts: { mobile?: boolean; failUp
   };
   const seen: Seen = { sends: [], uploads: [] };
   let n = 0;
+  const refs = new Map<string, object>();
   await stubTopic(page, 'chat', () => st);
   await page.route('**/api/chat**', (route) => {
     const req = route.request();
-    if (req.method() === 'POST' && req.url().endsWith('/send')) seen.sends.push(req.postDataJSON());
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(req.method() === 'GET' ? st : {}) });
+    let out: object = req.method() === 'GET' ? st : {};
+    if (req.method() === 'POST' && req.url().endsWith('/send')) {
+      const body = req.postDataJSON();
+      seen.sends.push(body);
+      out = { ok: true, msg: { id: 's' + seen.sends.length, room: 'r1', from: ME, fromLabel: 'mac/User', fromKind: 'user', text: body.text,
+        at: Date.now(), images: (body.images || []).map((id: string) => refs.get(id)) } };
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
   });
   await page.route('**/api/chat/image**', (route) => {
     const req = route.request();
@@ -37,8 +44,9 @@ export async function openImageRoom(page: Page, opts: { mobile?: boolean; failUp
       }
       n++;
       const id = String(n).padStart(32, '0');
-      return route.fulfill({ status: 200, contentType: 'application/json',
-        body: JSON.stringify({ id, node: 'AAAA', mime: 'image/png', size: 70, w: 1, h: 1, sha256: '0'.repeat(64) }) });
+      const ref = { id, node: 'AAAA', mime: 'image/png', size: 70, w: 1, h: 1, sha256: '0'.repeat(64) };
+      refs.set(id, ref);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ref) });
     }
     const u = new URL(req.url());
     if (u.searchParams.get('id') === GONE) {

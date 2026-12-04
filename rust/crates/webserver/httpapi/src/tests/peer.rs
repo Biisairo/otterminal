@@ -224,6 +224,60 @@ async fn chat_error_mapping() {
     assert_eq!(r.json()["message"], "daemon: 끊김");
 }
 
+fn chat_messages(e: &Env) -> Vec<serde_json::Value> {
+    e.cmds
+        .published()
+        .iter()
+        .map(|p| serde_json::from_str::<serde_json::Value>(p).unwrap())
+        .filter(|v| v["action"] == "chat_message")
+        .collect()
+}
+
+/// CHAT_COLLAB_SRS FR-CCB-54 (TC-CCB-13): 웹에서 보낸 내 글은 데몬이 돌려준 그 글(진짜 id)로 모든 화면에 방송한다.
+/// 다른 연산과 실패한 send 는 방송하지 않는다.
+#[tokio::test]
+async fn chat_web_send_broadcasts_sent_message() {
+    let d = Arc::new(FakeChat {
+        ready: true,
+        res: ChatResult {
+            result: RawMessage(
+                br#"{"ok":true,"msg":{"id":"h1","room":"r1","from":"u","fromKind":"user","text":"hi","at":5}}"#
+                    .to_vec(),
+            ),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let e = env(Some(d), None);
+    let r = req(&e, "POST", "/api/chat/join", r#"{"room":"r1"}"#).await;
+    assert_eq!(r.status, 200);
+    assert!(chat_messages(&e).is_empty(), "join 이 글을 방송했다");
+    let r = req(&e, "POST", "/api/chat/send", r#"{"room":"r1","text":"hi"}"#).await;
+    assert_eq!(r.status, 200);
+    let msgs = chat_messages(&e);
+    assert_eq!(msgs.len(), 1);
+    let m = &msgs[0]["args"]["msg"];
+    assert_eq!(
+        (m["id"].as_str(), m["from"].as_str()),
+        (Some("h1"), Some("u"))
+    );
+    assert_eq!(r.json()["msg"]["id"], "h1");
+    let bad = Arc::new(FakeChat {
+        ready: true,
+        res: ChatResult {
+            error: Some(chatwire::Error {
+                code: "not_in_room".into(),
+                message: "r1".into(),
+            }),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let e = env(Some(bad), None);
+    req(&e, "POST", "/api/chat/send", r#"{"room":"r1","text":"hi"}"#).await;
+    assert!(chat_messages(&e).is_empty(), "실패한 send 를 방송했다");
+}
+
 /// chat push 는 chat_message·chat_changed 로, 다시 붙으면 chat_changed 로 방송한다.
 #[tokio::test]
 async fn chat_push_broadcasts() {

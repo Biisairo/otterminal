@@ -68,10 +68,9 @@ test('FR-CCB-52: 원글은 대화에서 먼저, 없으면 받아 둔 것에서 �
   assert.equal(c.chatQuoteOf('q', list, cache), null);
 });
 
-test('FR-CCB-50: 이어 받을 기준은 이 화면에서 보낸 글(local-)을 뺀 가장 오래된 글이다', () => {
+test('FR-CCB-50: 이어 받을 기준은 가장 오래된 글이다', () => {
   const c = pure();
-  assert.equal(c.chatOlderCursor([{ id: 'local-1', at: 0 }, m('a', 1), m('b', 2)]), 'a');
-  assert.equal(c.chatOlderCursor([{ id: 'local-1', at: 0 }]), '');
+  assert.equal(c.chatOlderCursor([m('a', 1), m('b', 2)]), 'a');
   assert.equal(c.chatOlderCursor([]), '');
 });
 
@@ -92,8 +91,29 @@ test('FR-CCB-51: 참가자 행의 서명에 카드와 포크가 들어 바뀌면
   assert.equal(c.chatPeopleSig([{ ...p }], [''], []), a);
 });
 
+const sent = (id, text, extra = {}) => ({ ok: true, data: { ok: true, msg: { id, room: 'r1', from: 'N-me', fromLabel: 'n/User', fromKind: 'user', text, at: 50, ...extra } } });
+
+test('FR-CCB-54: 보낸 글은 send 가 돌려준 그 글(진짜 id)로 한 번만 들어가고, 같은 글의 방송은 겹치지 않는다', async () => {
+  const { app, replies } = rig();
+  replies.push(sent('h1', '보냄'));
+  assert.equal(await app.chat._chatSend('r1', '보냄', [], []), true);
+  app.chat._onChatMessage({ msg: sent('h1', '보냄').data.msg });
+  assert.deepEqual(Array.from(app.chat._chatS().list('r1'), (x) => x.id), ['h1']);
+  app.chat._chatS().merge('r1', [sent('h1', '보냄').data.msg]);
+  assert.deepEqual(Array.from(app.chat._chatS().list('r1'), (x) => x.id), ['h1']);
+});
+
+test('FR-CCB-54: 다른 창구에서 보낸 내 글은 방송으로 들어와 읽은 글로 보인다', () => {
+  const { app } = rig();
+  app.chat._onChatMessage({ msg: sent('h2', '다른 창에서').data.msg });
+  assert.deepEqual(Array.from(app.chat._chatS().list('r1'), (x) => x.text), ['다른 창에서']);
+  assert.equal(app.chat._chatS().unread('r1'), 0);
+  assert.equal(app.chat._chatS().alarmed('r1'), false);
+});
+
 test('FR-CCB-52: 답장을 보내면 send 에 원글 id 가 실리고, 답장이 아니면 싣지 않는다', async () => {
-  const { app, posts } = rig();
+  const { app, posts, replies } = rig();
+  replies.push(sent('h1', '네', { reply: 'abc' }), sent('h2', '그냥'));
   await app.chat._chatSend('r1', '네', [], [], 'abc');
   await app.chat._chatSend('r1', '그냥', [], []);
   assert.equal(posts[0].path, '/api/chat/send');
@@ -104,7 +124,7 @@ test('FR-CCB-52: 답장을 보내면 send 에 원글 id 가 실리고, 답장이
 
 test('FR-CCB-50: 위로 이어 받으면 가장 오래된 글 앞을 쪽 크기로 받아 앞에 채운다', async () => {
   const { ctx, app, posts, replies } = rig();
-  app.chat._chatS().merge('r1', [m('c', 30), m('d', 40)], 'N-me');
+  app.chat._chatS().merge('r1', [m('c', 30), m('d', 40)]);
   replies.push({ ok: true, data: { messages: [m('a', 10), m('b', 20)] } });
   const r = await app.chat.views._chatOlder('r1');
   assert.deepEqual(posts[0], { path: '/api/chat/history', body: { room: 'r1', before: 'c', limit: ctx.CHAT_HISTORY_PAGE } });
@@ -115,7 +135,7 @@ test('FR-CCB-50: 위로 이어 받으면 가장 오래된 글 앞을 쪽 크기�
 
 test('FR-CCB-50: 끝에 닿은 방은 다시 묻지 않는다', async () => {
   const { app, posts, replies } = rig();
-  app.chat._chatS().merge('r1', [m('c', 30)], 'N-me');
+  app.chat._chatS().merge('r1', [m('c', 30)]);
   replies.push({ ok: true, data: { messages: [] } });
   assert.equal(await app.chat.views._chatOlder('r1'), false);
   assert.equal(await app.chat.views._chatOlder('r1'), false);

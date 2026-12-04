@@ -80,6 +80,25 @@ fn send_writes_signed_op_to_links_and_replica() {
     });
 }
 
+/// CHAT_COLLAB_SRS FR-CCB-54 (TC-CCB-13): send 는 사본에 들어간 그 글을 돌려준다.
+#[test]
+fn send_returns_stored_message() {
+    rt().block_on(async {
+        let x = fixture(|_, id, room| member(id, room)).await;
+        joined(&x).await;
+        let m =
+            x.a.send_full(&x.pa.id, &x.room, "안녕", &[], &[], None)
+                .unwrap();
+        let h = x.a.history(&x.pa.id, &x.room).unwrap();
+        assert_eq!(h.len(), 1);
+        assert_eq!(m.id, h[0].id);
+        assert_eq!(
+            (m.text.as_str(), m.from.as_str(), m.room.as_str()),
+            ("안녕", x.pa.id.as_str(), x.room.as_str())
+        );
+    });
+}
+
 #[test]
 fn op_with_mismatched_key_dropped() {
     rt().block_on(async {

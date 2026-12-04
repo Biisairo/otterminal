@@ -916,14 +916,18 @@ impl Server {
             chatwire::OP_SEND => {
                 let a: chatwire::SendArgs = decode(args)?;
                 let call = self.resolve_call(a.call.as_deref().unwrap_or_default());
-                ok_result(svc.send_full(
+                let m = svc.send_full(
                     pid,
                     &a.room,
                     &a.text,
                     &call,
                     a.images.as_deref().unwrap_or_default(),
                     (!a.reply.is_empty()).then_some(a.reply.as_str()),
-                ))
+                )?;
+                marshal_raw(&chatwire::SendResult {
+                    ok: true,
+                    msg: wire_msg(m),
+                })
             }
             chatwire::OP_IMAGE_PUT => {
                 let a: chatwire::ImagePutArgs = decode(args)?;

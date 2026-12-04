@@ -476,9 +476,11 @@ fn user_history() {
         got.lock().unwrap().len() == 1
     });
     let args = format!(r#"{{"room":"{}","text":"확인"}}"#, rr.room.id);
-    h.srv
+    let sent = h
+        .srv
         .user_call(chatwire::OP_SEND, &RawMessage(args.into_bytes()))
         .unwrap();
+    let sent: chatwire::SendResult = json::unmarshal(&sent.0).unwrap();
     let args = format!(r#"{{"room":"{}"}}"#, rr.room.id);
     let raw = h
         .srv
@@ -488,6 +490,12 @@ fn user_history() {
     let ms = hs.messages.unwrap();
     let texts: Vec<&str> = ms.iter().map(|m| m.text.as_str()).collect();
     assert_eq!(texts, vec!["배포함", "확인"]);
+    assert!(sent.ok);
+    assert_eq!(
+        sent.msg.id, ms[1].id,
+        "CHAT_COLLAB_SRS FR-CCB-54: send 결과는 사본의 그 글이다"
+    );
+    assert!(sent.msg.text == "확인" && sent.msg.from_kind == chat::KIND_USER && sent.msg.at > 0);
     assert!(
         ms.iter()
             .all(|m| !m.id.is_empty() && m.at > 0 && m.room_name == "ops")

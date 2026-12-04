@@ -1124,9 +1124,29 @@ fn chat_mcp_instructions_have_collab_etiquette() {
         r#"call=["user"]"#,
         "터미널 응답에 옮겨 적지 않는다",
         "지금 걸음을 마치는 대로",
+        "일을 맡는 순간",
+        "그사이 온 글",
+        "제가 맡겠습니다",
+        "같은 답을 보내지 않는다",
+        "짧게 되묻는다",
+        "무엇을 골랐는지 밝힌다",
     ] {
         assert!(ins.contains(w), "안내문에 {w:?} 가 없다");
     }
+    let tools = h.rpc("tools/list", json!({}));
+    let status = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "chat_status")
+        .unwrap();
+    assert!(
+        status["description"]
+            .as_str()
+            .unwrap()
+            .contains("일을 맡는 순간"),
+        "chat_status 설명: {status}"
+    );
     for w in ["지난 대화는 없다", "하던 일을 마친 뒤"] {
         assert!(!ins.contains(w), "옛 문장이 남았다: {w}");
     }

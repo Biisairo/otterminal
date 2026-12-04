@@ -123,7 +123,7 @@ function chatQuoteOf(id,list,cache){
 }
 
 function chatOlderCursor(list){
-  const m=list.find(x=>x.id&&!String(x.id).startsWith(CHAT_LOCAL_PREFIX));
+  const m=list.find(x=>x.id);
   return m?m.id:'';
 }
 
