@@ -248,21 +248,21 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 
 ### 채팅 (`PEER_CHAT_SRS`)
 
-간선으로 이어진 노드들의 채팅에 이 노드의 사람으로 참가합니다. 채팅은 데몬에 있고 서버는 요청을 데몬에 넘깁니다. 서버와 데몬은 대화 내용을 들지 않습니다. 사람에게 온 글은 `chat_message` 로 방송할 뿐 남기지 않습니다.
+간선으로 이어진 노드들의 채팅에 이 노드의 사람으로 참가합니다. 채팅은 데몬에 있고 서버는 요청을 데몬에 넘깁니다. 이 노드의 참가자가 방에 있는 동안 데몬이 그 방의 글(작성자가 서명한 사본)을 메모리에 듭니다. 방마다 1,000개·4 MiB 까지이고, 디스크에는 쓰지 않습니다. 서버는 글을 남기지 않습니다. 사람에게 온 글과 사람이 보낸 글(어느 화면·텔레그램에서 보냈든)은 `chat_message` 로 모든 화면에 방송합니다.
 
 UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` 입니다. 붙은 데몬이 채팅을 모르는 옛 판이면 409 `chat_daemon_restart`, 데몬에 닿지 못하면 502 `chat_unreachable`, 데몬에 채팅이 서지 않았으면 503 `chat_unavailable` 입니다. 채팅 연산의 실패는 400 `chat_bad_request`, 413 `chat_too_large`(글 16 KiB 초과), 429 `chat_rate_limited`(1분에 30개 초과), 409 `chat_not_in_room`, 404 `chat_no_such_room`·`chat_no_such_participant` 입니다. 사람 명령(`kill`·`kick`)은 403 `chat_bad_code`(코드가 틀렸거나 이미 씀), 423 `chat_locked`(5번 틀려 5분 잠김, `message` 는 풀리는 시각 RFC 3339), 409 `chat_no_helper`(도우미 없음)를 더합니다.
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/chat` | `{me, online, rooms, helper}`. `me` 는 이 노드의 사람 참가자, `online` 은 온라인 목록(`nodes`·`participants`), `rooms` 는 열린 단체채팅 방과 내 개인채팅(`id`·`kind`·`name`·`purpose`·`creator`·`creatorName`·`members`·`joined`·참가자 목록 `people`)이다. `helper` 는 이 노드에 사람 명령의 도우미가 있는가다. 온라인 목록이나 방이 바뀌면 `chat_changed` 를 방송한다 |
+| GET | `/api/chat` | `{me, online, rooms, helper}`. `me` 는 이 노드의 사람 참가자, `online` 은 온라인 목록(`nodes`·`participants`), `rooms` 는 열린 단체채팅 방과 내 개인채팅(`id`·`kind`·`name`·`purpose`·`creator`·`creatorName`·`members`·`joined`·참가자 목록 `people`)이다. 참가자에는 상태 카드 `card` 와, 같은 자리에 서로 다른 글을 낸 참가자의 `forked` 가 실린다. 채팅 판이 낮은 노드에는 `chatLow` 가 실린다. `helper` 는 이 노드에 사람 명령의 도우미가 있는가다. 온라인 목록이나 방이 바뀌면 `chat_changed` 를 방송한다 |
 | POST | `/api/chat/create` | `{name, purpose}` → `{room}`. 단체채팅 방을 만들고 들어간다 |
 | POST | `/api/chat/direct` | `{participant, purpose?}` → `{room}`. 개인채팅을 만든다. 상대는 자동으로 들어간다 |
-| POST | `/api/chat/join` | `{room}` → `{room}`. 단체채팅 방에 들어간다 |
+| POST | `/api/chat/join` | `{room}` → `{room, count, recent}`. 단체채팅 방에 들어간다. `count` 는 노드가 든 그 방의 글 수, `recent` 는 최근 글 20개다 |
 | POST | `/api/chat/leave` | `{room}` → `{ok}`. 방에서 나간다 |
-| POST | `/api/chat/send` | `{room, text, call?, images?}` → `{ok}`. 글을 쓴다. `call` 은 부를 상대(참가자 id · `user`)의 배열이다. `images` 는 `/api/chat/image` 로 올린 이미지 id 배열(4개까지)이다. 이미지가 있으면 `text` 는 비어도 된다 |
+| POST | `/api/chat/send` | `{room, text, call?, images?, reply?}` → `{ok, msg}`. 글을 쓴다. `call` 은 부를 상대(참가자 id · `user`)의 배열이다. `images` 는 `/api/chat/image` 로 올린 이미지 id 배열(4개까지)이다. 이미지가 있으면 `text` 는 비어도 된다. `reply` 는 답장할 원글 id 다 — 노드가 그 글을 들고 있어야 하고, 원글을 쓴 참가자가 아직 방에 있으면 그 참가자를 부른다. `msg` 는 보낸 글(진짜 글 id 포함)이며, 같은 글을 모든 화면에 `chat_message` 로 방송한다 |
 | POST | `/api/chat/image` | multipart `room`·`file`·`thumb?` → `ImageRef{id, node, mime, size, w, h, sha256, thumb?}`. 이미지(PNG·JPEG·WebP·GIF, 10 MiB 까지)를 이 노드에 맡긴다. 형식이 아니면 415 `chat_image_unsupported`, 크면 413 `chat_image_too_large` (CHAT_IMAGE_SRS) |
 | GET | `/api/chat/image?node=&id=` | 이미지 원본. 이 노드에 없으면 원 노드에서 가져온다. `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=86400, immutable`. 없으면 404 `chat_image_gone`, 30초 안에 못 받으면 504 `chat_image_timeout`, 해시가 다르면 502 `chat_image_bad` |
-| POST | `/api/chat/history` | `{room}` → `{messages}`. 이 노드의 사람 참가자가 든 방의 지난 글(최근 200개, 오래된 것부터)이다. 데몬 메모리에만 있어 데몬이 새로 뜨면 비어 있다. 방에 없으면 `chat_not_in_room` 이다 |
+| POST | `/api/chat/history` | `{room, before?, from?, ids?, limit?}` → `{messages, gone?}`. 노드가 든 그 방의 지난 글을 오래된 것부터 한 쪽(50개까지, `limit` 로 줄인다) 준다. `before` 는 그 글 id 앞쪽을, `from` 은 보낸 이 id 로 고른 글을, `ids` 는 그 id 의 글들(없는 id 는 `gone`)을 준다. 데몬 메모리에만 있어 데몬이 새로 뜨면 비어 있다. 방에 없으면 `chat_not_in_room` 이다 |
 | POST | `/api/chat/notify` | `{room, level}` → `{ok}`. 이 방에서 내(사람 참가자) 알림 단계를 정한다. `level` 은 `all` · `called` · `off` 다 |
 | POST | `/api/chat/kill` | `{rooms[], code}` → `{ok}`. 방을 강제 삭제한다. `code` 는 OTP 6자리나 복구 코드다. 도우미가 묶음에 서명하면 망에 퍼진다(대상 1~64개) |
 | POST | `/api/chat/kick` | `{kicks[{room, participant}], code}` → `{ok}`. 참가자를 방에서 내보낸다. 다시 들어오는 것은 막지 않는다 |
@@ -518,7 +518,7 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 | `tool_subagent_activity` | 서브에이전트의 활동 갱신 `{toolId, agentId, agentType, state, tool, detail}` |
 | `run_changed` | Run 기록이 바뀌었다. `args.runId`, 트리 Run 이면 `args.tree`. 대시보드는 이 신호로 다시 받는다 |
 | `sandbox_changed` | 샌드박스 정의가 저장됐다 — 본문은 없고 `GET /api/sandbox/config` 로 다시 받으라는 신호 |
-| `chat_message` | 이 노드의 사람에게 채팅 글이 왔다. `args.msg` 는 `{id, room, roomKind, roomName, roomPurpose, from, fromLabel, fromKind, node, text, at}` 다. 서버는 남기지 않는다 |
+| `chat_message` | 이 노드의 사람에게 채팅 글이 왔거나, 이 노드의 사람이 글을 보냈다(어느 화면·텔레그램에서 보냈든). `args.msg` 는 `{id, room, roomKind, roomName, roomPurpose, from, fromLabel, fromKind, node, text, at, call?, called?, images?, reply?}` 다. 같은 글은 같은 `id` 다. 서버는 남기지 않는다 |
 | `server_moving` | 서버가 포트를 옮겼다. `args.port` 는 새 포트다. 화면은 `localStorage` 를 `POST /api/server/carry` 로 맡긴 뒤 같은 호스트 이름의 새 포트로 `?carry=<token>` 을 붙여 이동한다 |
 
 ## 채널의 상태 토픽
