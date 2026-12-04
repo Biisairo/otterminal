@@ -1,14 +1,13 @@
-//! `start --foreground` 의 서버 프로세스 (Go `cmd/otterminal/app.go`). 임시 홈과 60147 이상 포트에서만 돈다.
+//! `start --foreground` 의 서버 프로세스 (Go `cmd/otterminal/app.go`). 임시 홈과 OS 가 고른 빈 포트에서만 돈다.
 #![cfg(unix)]
 
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 const BIN: &str = env!("CARGO_BIN_EXE_otterminal");
-const PORT: u16 = 60411;
 
 /// 이 시험이 띄운 PID 하나에 SIGTERM 을 보낸다.
 fn term(pid: u32) {
@@ -16,6 +15,13 @@ fn term(pid: u32) {
         .arg("-TERM")
         .arg(pid.to_string())
         .status();
+}
+
+fn free_port() -> u16 {
+    TcpListener::bind(("127.0.0.1", 0))
+        .and_then(|l| l.local_addr())
+        .map(|a| a.port())
+        .unwrap()
 }
 
 fn health_ok(port: u16) -> bool {
@@ -38,6 +44,7 @@ fn health_ok(port: u16) -> bool {
 // SIGTERM 에 정상 종료 마커를 남긴다.
 #[test]
 fn foreground_serve_sets_home_env_before_threads() {
+    let port = free_port();
     let d = tempfile::Builder::new().prefix("otter").tempdir().unwrap();
     let home = d.path().join("h");
     let mut c = Command::new(BIN);
@@ -47,7 +54,7 @@ fn foreground_serve_sets_home_env_before_threads() {
         "--home",
         home.to_str().unwrap(),
         "--port",
-        &PORT.to_string(),
+        &port.to_string(),
     ]);
     for (k, _) in std::env::vars_os() {
         if k.to_string_lossy().starts_with("OTTERMINAL_") {
@@ -62,7 +69,7 @@ fn foreground_serve_sets_home_env_before_threads() {
     let deadline = Instant::now() + Duration::from_secs(20);
     let mut up = false;
     while Instant::now() < deadline {
-        if health_ok(PORT) {
+        if health_ok(port) {
             up = true;
             break;
         }
@@ -107,7 +114,7 @@ fn get_body(port: u16, path: &str) -> Option<String> {
 #[cfg(unix)]
 #[test]
 fn no_update_check_env_disables_update_check() {
-    const PORT2: u16 = 60412;
+    let port = free_port();
     let d = tempfile::Builder::new().prefix("otter").tempdir().unwrap();
     let home = d.path().join("h");
     let mut c = Command::new(BIN);
@@ -117,7 +124,7 @@ fn no_update_check_env_disables_update_check() {
         "--home",
         home.to_str().unwrap(),
         "--port",
-        &PORT2.to_string(),
+        &port.to_string(),
     ]);
     for (k, _) in std::env::vars_os() {
         if k.to_string_lossy().starts_with("OTTERMINAL_") {
@@ -125,26 +132,28 @@ fn no_update_check_env_disables_update_check() {
         }
     }
     c.env("OTTERMINAL_NO_UPDATE_CHECK", "1")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    let mut child = c.spawn().unwrap();
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let child = c.spawn().unwrap();
 
     let deadline = Instant::now() + Duration::from_secs(20);
     let mut body = None;
     while Instant::now() < deadline {
-        if health_ok(PORT2) {
-            body = get_body(PORT2, "/api/update");
+        if health_ok(port) {
+            body = get_body(port, "/api/update");
             break;
         }
         std::thread::sleep(Duration::from_millis(100));
     }
     term(child.id());
-    let _ = child.wait();
+    let out = child.wait_with_output().unwrap();
     if let Ok(pid) = std::fs::read_to_string(home.join("paned.pid"))
         && let Ok(pid) = pid.trim().parse::<u32>()
     {
         term(pid);
     }
-    let body = body.expect("서버가 서지 않았다");
+    let log =
+        String::from_utf8_lossy(&out.stderr).into_owned() + &String::from_utf8_lossy(&out.stdout);
+    let body = body.unwrap_or_else(|| panic!("서버가 서지 않았다:\n{log}"));
     assert!(body.contains(r#""enabled":false"#), "{body}");
 }
