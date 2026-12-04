@@ -13,8 +13,21 @@
 #
 # 사용: rust/scripts/cross-check.sh [<triple>...]   (비우면 다섯 대상 전부)
 #       CROSS_CARGO=check 이면 clippy 대신 cargo check (scripts/check-cross.sh 의 build 단계)
+#       rust/scripts/cross-check.sh --cflags <triple>   그 대상의 C 옵션만 낸다 (scripts/test/cross-check-cflags.test.mjs)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+stub="$PWD/scripts/cross-check-include"
+
+cflags_for() {
+  local f="-ffreestanding -nostdlibinc -isystem $stub"
+  [[ "$1" == *-musl ]] && f+=" -U__musl__"
+  echo "$f"
+}
+
+if [[ "${1:-}" == --cflags ]]; then
+  cflags_for "$2"
+  exit 0
+fi
 
 TARGETS=(
   aarch64-apple-darwin
@@ -36,7 +49,6 @@ tools="$(mktemp -d "${TMPDIR:-/tmp}/otter-cross.XXXXXX")"
 trap 'rm -rf "$tools"' EXIT
 ln -s "$llvm_bin/llvm-ar" "$tools/llvm-ar"
 ln -s "$llvm_bin/llvm-ar" "$tools/llvm-lib"
-stub="$PWD/scripts/cross-check-include"
 
 fail=0
 for t in "${TARGETS[@]}"; do
@@ -48,11 +60,9 @@ for t in "${TARGETS[@]}"; do
   if [[ "$t" != "$host" && ! ( "$t" == *apple-darwin && "$host" == *apple-darwin ) ]]; then
     ar="$tools/llvm-ar"
     [[ "$t" == *windows-msvc ]] && ar="$tools/llvm-lib"
-    cflags="-ffreestanding -isystem $stub"
     # musl 대상에서 clang 의 stddef.h 는 시스템 헤더를 include_next 한다. 시스템 헤더가
     # 없으므로 내장 정의를 쓰게 한다 (검사 전용 — 산출물은 쓰지 않는다).
-    [[ "$t" == *-musl ]] && cflags+=" -U__musl__"
-    envs=("CC_$v=clang" "AR_$v=$ar" "CFLAGS_$v=$cflags")
+    envs=("CC_$v=clang" "AR_$v=$ar" "CFLAGS_$v=$(cflags_for "$t")")
   fi
   echo "── $t"
   if [[ "${CROSS_CARGO:-clippy}" == check ]]; then

@@ -640,6 +640,16 @@ job). 신설만으로는 강제가 되지 않는다 — 두 스크립트가 있�
 바꿔 가며 build·vet 을 돌리는 일이라, 어느 러너에서 돌든 답이 같다 — 매트릭스에
 태우면 같은 답을 두 번 계산한다.
 
+**FR-XBD-3b** (2026-12-04 추가) 크로스 게이트가 C 를 컴파일할 때(대상별 C 툴체인 없이
+도는 `rust/scripts/cross-check.sh` 의 clang 경로) 호스트의 시스템 헤더를 찾지 않는다. 헤더는
+clang 내장 헤더와 `rust/scripts/cross-check-include` 의 최소 선언만 쓴다. 그래야 러너의 OS·clang 판과
+무관하게 답이 같다. 계기: v2.0.4 에서 `blake3` 의 C 가 `aarch64-unknown-linux-musl` 검사에서
+러너의 glibc `stdint.h` 를 집어 실패했다 — 그 clang 은 musl 대상에서 시스템 헤더를 내장 헤더보다
+먼저 찾고, 맥의 clang 21 은 나중에 찾아 맥에서는 드러나지 않았다. 시험은
+`scripts/test/cross-check-cflags.test.mjs` 다: 대상마다 헤더 검색 경로에 내장 헤더와 최소 선언
+밖의 자리가 없는지, 시스템 헤더를 모두 `#error` 로 바꾼 sysroot 에서 C 의존성이 쓰는 헤더가
+컴파일되는지를 본다. 이 시험은 CI 의 단위 시험(`frontend`, ubuntu)에서 게이트와 같은 clang 으로 돈다.
+
 **FR-XBD-4** `go test ./...` 는 darwin·linux 에서 전량 통과해야 한다. Windows 는
 `GOOS=windows go vet ./...` 통과와, 플랫폼 독립 테스트(§4.2)의 통과까지를 이 트랙의
 보증 범위로 한다 (§8 리스크 R-1).
