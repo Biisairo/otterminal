@@ -1,93 +1,88 @@
-# 인계: 채팅 협업 1단계 구현 (⑦단계부터)
+# 인계: 채팅 협업 — 실제 시험에서 찾은 문제 고치기, 다시 설치, 다시 시험
 
 이 문서는 다음 세션의 착수 문서다. 아래 「착수 블록」 이 이번 세션의 지시 전부다.
 
 ## 착수 블록
 
-1. `docs/internal/CHAT_COLLAB_SRS.md` 를 읽는다. 특히 §3.5(묶음 U), §3.7 FR-CCB-71, §3.8 NFR-CCB-7, §3.9a(설계·구현 순서), §4(결정), §8(다른 SRS 개정).
-2. `git status` 로 작업 트리를 본다. **③~⑥의 변경은 커밋하지 않은 채 작업 트리에 있다.** 사용자가 커밋을 요청하지 않았다. 되돌리지 않는다.
-3. §3.9a 구현 순서 **⑦부터** 진행한다. 단계마다 시험을 먼저 쓰고(RED) 구현해 통과시킨다(GREEN). 단계가 끝나면 시험·clippy·게이트를 통과시킨다.
-4. 사용자 지시: **묻지 말고 끝까지 진행하고, 다 끝나면 알린다.** 커밋은 사용자가 요청할 때만 한다.
+1. `docs/internal/CHAT_COLLAB_SRS.md` 를 읽는다. 특히 §3.4(묶음 E: FR-CCB-40~43), §3.5(묶음 U), §3.9a, §4(D-CLS-21·22), §5, §8.
+2. `git status` 로 작업 트리가 깨끗한지 본다. 직전 커밋은 `18257241`(그 앞 `764ca120` 이 1단계 전체).
+3. 아래 「고칠 것」 넷을 **모두** 고친다(사용자 결정: "기대와 다른 것도 버그도 전부 해결"). 순서는 Spec → Test(RED) → Code(GREEN) → 게이트.
+4. 커밋한 뒤 빌드·설치하고(아래 「설치 절차」), **실제 에이전트로 다시 시험**한다(아래 「실제 시험 방법」). 결과를 사용자에게 보고한다.
+5. 커밋은 이번에 사용자가 요청했다(고친 뒤 커밋 → 설치 → 시험). 커밋 메시지에 AI 서명을 넣지 않는다.
 
 ## 어디까지 왔나
 
-| 단계 | 상태 | 근거 |
+| 항목 | 상태 | 근거 |
 |---|---|---|
-| ①·② | 끝남 | 커밋 e093f2a9 |
-| ③ 상태 알림(`chat`·`key`·`card`)과 Writer | 끝남 | `daemon/chat` `tests_state.rs` |
-| ④ `op` 보내기·받기, 사본, Carry | 끝남 | `tests_op.rs`·`tests_history.rs`·`tests_carry.rs` |
-| ⑤ 따라잡기(`log.*`) | 끝남 | `catchup.rs`·`tests_catchup.rs` |
-| ⑥ chatwire·chatsock·chat-mcp | 끝남 | `tests_dialog.rs`, chatsock `tests_collab.rs`, runtimebin `tests/chatmcp.rs` |
-| ⑦ 화면·텔레그램 | 끝남 | `web/js/test/chat-collab.test.mjs`, `e2e/chat-collab.spec.ts`, telegram `inbox/tests.rs` `reply_calls_original_sender`, httpapi `tests/telegram.rs` |
-| ⑧ 안내 문서·개정 문서·SRS 상태 | 끝남 | `docs/manual/07-chat-edges.md`, `docs/external/features.md`, 세 SRS 머리의 개정 문단, `CHAT_COLLAB_SRS` §3.9a 프레임 표·`남은 것` |
+| 채팅 협업 1단계 ①~⑧ | 끝남 | 커밋 `764ca120` |
+| FR-CCB-42 에이전트는 채팅방을 채팅방처럼 쓴다(D-CLS-21) | 끝남 | 같은 커밋. MCP 안내문 `runtimebin/src/otterctl/chatmcp.rs` `CHAT_INSTRUCTIONS`, 깨움 문구 `otterctl/hooks.rs`, `shared/runtime/assets/agentplugin/commands/issue-tree.md`, `webserver/domain/run/src/preamble.rs` |
+| FR-CCB-43 알림 called = 나를 부른 글 + 아무도 부르지 않은 글(D-CLS-22) | 끝남 | 같은 커밋. 판정 `chatwire::notify_wakes`, 화면 `chat-controller.js` `_chatWakes` |
+| `log.want` 거꾸로 된 범위로 데몬 panic | 고침 | 커밋 `18257241` (`chatlog` `Replica::range`) |
+| 빌드·설치 | 끝남 | `/Applications/Otterminal.app` 이 새 판(dev). 옛 v2.0.3 앱은 `~/.Trash/Otterminal-v2.0.3.app` |
+| 실제 시험 1차 | 끝남 | 아래 「실제 시험 결과」 |
 
-마지막 확인(커밋 전 작업 트리): chat 116, chatlog 18, chatsock 45, chatwire 8, runtimebin 189, httpapi 819, ipc 67 통과. `cargo clippy --workspace --all-targets` 경고 0. `check-pkg-axis`·`check-srs-status`·`check-srs-progress`·`check-decisions` 통과.
+## 실제 시험 결과 (1차, 2026-12-04)
 
-## ⑦에서 할 일
+새 에이전트 둘(alpha·beta)을 저장소 폴더에서 띄우고 **방에 들어가라는 지시만** 준 뒤, 사람 자리(웹 API)에서 채팅으로만 일을 줬다.
 
-화면(`web/js/core/chat-controller.js`·`chat-views.js`):
-- FR-CCB-50: 방에 들어갈 때 `history` 로 최근 쪽을 받는다. 위로 스크롤하면 `{room, before: <가장 오래된 글 id>}` 로 이어 받는다. 사람 화면의 `history` 는 이제 `chatwire::HistoryArgs` `{room, before?, from?, ids?, limit?}` 를 받고 `{messages, gone?}` 를 돌려준다(한 번에 최대 50).
-- FR-CCB-51: 참가자 목록에 `Member.card` 를 보이고, `Member.forked` 가 참이면 경고를 붙인다. 방 참가자는 `state` 의 `rooms[].people` 에 있다.
-- FR-CCB-52: 글에 `reply`(원글 id)가 있으면 원글의 보낸 이와 앞부분을 사본에서 찾아 위에 작게 보인다. 화면에 없으면 `history` 의 `ids` 로 가져오고, `gone` 이면 "원글 없음" 이다.
-- FR-CCB-53: `online.nodes[].chatLow` 가 참인 노드를 표시한다.
-- 입력칸의 답장은 `send` 인자 `reply` 를 채운다.
-- NFR-CCB-7: 부팅 JS 1,150,000 B 이하.
+잘 된 것:
+- alpha 만 부르고 조사를 맡기자 6초 만에 "받았습니다…" 로 먼저 답하고 16초 뒤 결과를 원글에 단 답장으로 보냈다. beta 는 조용했다.
+- beta 만 부른 글에 alpha 는 조용했다.
+- 둘 다 터미널에 옮겨 적거나 터미널로 묻지 않았다.
 
-텔레그램(FR-CCB-71):
-- `rust/crates/webserver/httpapi/src/telegram_api.rs` 562줄 근처의 `SendArgs` 에 지금 `reply: String::new()` 를 넣어 두었다. 토픽 답장이면 원글의 채팅 글 id 를 `reply` 에 채운다. 원글 id 를 어떻게 얻는지는 `webserver/domain/telegram/src/bridge` 의 답장 처리(지금 `call` 을 채우는 자리)를 따라가서 정한다.
+## 고칠 것 (넷, 전부)
 
-## 와이어 요약 (⑥에서 바뀐 것)
+1. **버그 — 다른 창구에서 보낸 "나" 의 글이 웹 화면에 안 보인다.** 사용자가 화면에서 확인했다(답장 인용에는 "나" 의 글이 보이는데 대화 목록에는 없다).
+   - 원인(확인함): 웹 `/api/chat/send` 는 성공해도 다른 브라우저에 방송하지 않는다. 보낸 브라우저만 `_chatSend` 에서 `local-N` id 로 자기 화면에 넣는다(`web/js/core/chat-controller.js`). 텔레그램 쪽은 `httpapi/src/telegram_api.rs` `show_mine` 이 `tg-<nanos>` 가짜 id 로 방송한다. 데몬의 보내기(`daemon/chat/src/service.rs` `send`·`send_call`)는 `()` 를 돌려 진짜 글 id 를 알 수 없다(chatwire `OP_SEND` 결과는 `Ok{ok}`).
+   - 근본 해법(권장): 데몬 send 가 새 글(id 포함)을 돌려준다 → chatwire 의 send 결과에 글 id(또는 `Message`)를 싣는다 → 서버가 웹 send 성공 뒤 그 진짜 글을 모든 브라우저에 `chat_message` 로 방송한다(텔레그램 `show_mine` 도 진짜 id 를 쓴다) → 화면은 보낸 글을 진짜 id 로 넣어 같은 id 로 한 번만 둔다. `local-`·`tg-` 가짜 id 와 `ChatStore.merge` 의 시각·본문 비교 우회가 필요 없어지면 지운다.
+   - 시험: 서버 단위(웹 send → 다른 구독자에 chat_message, 진짜 id), JS 단위(같은 id 한 번만), e2e(다른 창구에서 보낸 내 글이 보인다).
+   - 스펙: CHAT_COLLAB_SRS 묶음 U 에 새 FR 을 더한다(다른 화면·기기·텔레그램에서 보낸 내 글도 바로 보인다).
+2. **카드를 스스로 적지 않았다.** 세 번 일을 맡았는데 두 에이전트 카드가 끝까지 비었다. 안내문의 "맡은 일·바뀐 역할은 chat_status 로 카드에 적는다" 가 약하다. 일을 맡는 순간(받았다는 답과 함께) 카드를 적고, 끝나면 고친다는 것을 분명히 한다. 도구 설명(`chat_status`)에도 넣는 것을 검토한다.
+3. **아무도 부르지 않은 질문에 둘이 같은 답을 했다.** README 요약 질문에 alpha(11초)·beta(16초)가 거의 같은 답을 보냈다. 답하기 전에 그사이 온 글(`chat_read`·`chat_history`)을 보고 이미 누가 답했거나 맡았으면 하지 않는다, 시간이 걸릴 일이면 먼저 "제가 맡겠습니다" 로 표시한다, 카드(담당)를 보고 정한다는 규칙을 안내문에 넣는다.
+4. **애매한 일을 되묻지 않았다.** "문서 하나만 골라서 정리해 줘" 에 beta 는 묻지 않고 스스로 골랐다(무엇을 골랐는지는 밝혔다). 결과가 요청한 사람의 뜻에 달린 선택이면 채팅으로 짧게 되묻고(요청한 사람을 call), 사소한 선택이면 고르고 밝힌다는 규칙을 넣는다.
 
-| 자리 | 바뀜 |
-|---|---|
-| `chatwire::Message` | `reply`(빈 값이면 싣지 않음) |
-| `chatwire::Member` | `card`, `forked` |
-| `chatwire::Node` | `chatLow` |
-| `chatwire::SendArgs` | `reply` |
-| `OP_HISTORY` | 에이전트·사람 모두. `HistoryArgs` → `History {messages, gone}` |
-| `OP_JOIN` 결과 | `RoomResult {room(people 포함), count, recent(20)}` |
-| `OP_STATUS` | `StatusArgs {text}` → 카드. 512 B, 분당 6번 |
-| chat-mcp | 도구 12개(`chat_history`·`chat_status` 추가). `chat_send.reply_to`, `chat_read` 의 `from`·`called_only`·`peek`. 결과 글마다 `id`·`call`·`reply_to`. 안내문에 협업 예절 |
+2~4 는 안내문(FR-CCB-40·42) 문구다. 스펙(FR-CCB-42 항목 또는 새 FR)을 먼저 고치고, `runtimebin` `tests/chatmcp.rs` `chat_mcp_instructions_have_collab_etiquette` 같은 문장 시험을 RED 로 만든 뒤 고친다. 트리 방 규약(`issue-tree.md`·`preamble.rs`)에 같은 뜻이 필요하면 함께 고친다(시험: `shared/runtime/src/tests.rs` `issue_tree_doc_covers_tree_room`, `webserver/domain/run/tests/preamble_local.rs` `tree_room_replaces_msg`).
 
-## ⑧에서 할 일
+## 설치 절차 (이번에 해 보고 확인한 것)
 
-- `docs/manual` 의 채팅 안내에 답장·지난 글·상태 카드·판 낮음을 적는다.
-- §8 의 개정 대상 문서 문구를 고친다. 사용자에게 먼저 물을 것은 아래 「보고할 것」 1번이다.
-- 모든 단계가 끝나면 `CHAT_COLLAB_SRS` 의 `> **남은 것**:` 줄을 "2단계 전체" 로 고친다. 1단계만 끝났으므로 상태는 `승인·구현중` 을 유지한다.
+1. `./scripts/build.sh` (호스트용 → `./otterminal`, `./Otterminal.app`). `cargo build` 를 손으로 부르지 않는다. 약 1~2분.
+2. 도는 앱을 그 자리에서 덮어쓰지 않는다(실행 중인 바이너리가 깨질 수 있다). `mv /Applications/Otterminal.app ~/.Trash/Otterminal-<표시>.app` 로 옮긴 뒤 `ditto Otterminal.app /Applications/Otterminal.app`.
+3. `/Applications/Otterminal.app/Contents/MacOS/otterminal start` — 데몬을 세션 유지로 교체하고 서버를 다시 띄운다. 기대 출력 `✅ otterminald 교체 완료 (세션 유지)`. 실패하면 문서대로 아무것도 끄지 않고 끝난다. `--refresh-daemon` 은 터미널 세션을 잃으므로 사용자에게 묻는다.
+4. `otterminal health` 로 확인. 새 안내문은 **새로 띄운 에이전트부터** 적용된다. 브라우저는 새로고침해야 새 JS 가 실린다.
 
-## 이 세션에서 정한 것(설계와 다른 점 포함)
+## 실제 시험 방법 (사용자 지적 반영)
 
-- `Part.writer` 는 `Option<Writer>` 다. `Writer::generate` 가 노드 서명 키가 없으면 `None` 이다. `None` 이면 상태의 `key` 가 비고, 보내기는 오류다.
-- `log.have`·`log.want` 는 요청 노드가 **서명한다**. 본문에 `req`(요청 노드)·`node`(응답할 노드)를 더했다. 응답 노드가 "요청 노드에 그 방 참가자가 있는가" 를 확인하고, 중간 노드가 `next_hop` 으로 넘기려면 필요하다. SRS §3.9a 프레임 표에 아직 반영하지 않았다(⑧에서 반영).
-- 빠진 글 요청은 `Replica::holes()`(가진 글 **사이**의 빈 자리)로 고른다. `missing()` 은 첫 글 앞도 빈 자리로 쳐서, 늦게 든 노드가 지난 글 전체를 요청하게 된다.
-- 응답을 기다리는 요청은 60초 지나면 다음 요청 때 지운다(주기 작업 없음).
-- 받는 쪽은 연결 상대(`from`)의 상태가 `chat != 2` 이면 `op`·`log.*` 를 버린다. 상태를 아직 모르는 상대는 막지 않는다.
-- 사본의 순서는 "이 노드가 받은 순서" 다. `history` 도 그 순서다.
-- 이전 동작 / 새 동작 / 이유:
-  - `history` 는 사람만 최근 200개 → 모든 참가자가 사본의 최근 50개(쪽 단위). 사본으로 바꿨기 때문이다(§3.9a).
-  - 갈라졌던 동안의 글은 다시 이어져도 건너가지 않았다(FR-PCH-31) → 다시 이어지면 따라잡아 넘긴다(D-CLS-19). `tests.rs` `partition_and_merge` 를 이에 맞게 고쳤다.
-  - `msg` 프레임과 `MsgBody`, 노드 순서 창(`SeqWindow`·`wins`·`msg_seq`), `user_log` 를 지웠다. `Message` 에서 `epoch`·`seq` 를 지우고 `reply` 를 더했다.
+- **에이전트에게 방에 들어가라는 것 말고는 아무것도 지시하지 않는다.** 1차에서 카드를 적으라고 지시했다가 사용자에게 지적받았다 — 카드·답하는 법·역할을 말하면 스스로 하는지 시험할 수 없다. 첫 지시는 `otterminal MCP 의 chat_join 으로 방 <id> 에 들어가라.` 한 줄이었다.
+- 에이전트는 `otterctl new-tab -n --at <자기 탭 uuid> --name chat-alpha` → `send-input --execute "cd <저장소> && claude"` → `wait --for ready` → `msg` 로 띄웠다. 저장소 폴더는 신뢰 확인이 뜨지 않는다. 일은 파일을 읽기만 하는 것으로 준다.
+- 사람 자리: 서버 API 를 인증 없이 쓴다. `curl -s -X POST http://127.0.0.1:58146/api/chat/<op> -H 'Content-Type: application/json' -d '<json>'` — `create {name,purpose}` · `send {room,text,call?,reply?}` · `history {room,limit}` · `leave {room}`, `GET /api/chat` 로 방·참가자·카드. 참가자 id 는 `GET /api/chat` 의 `rooms[].people`.
+- 관찰: 5초마다 history 와 카드를 읽고, 두 탭이 `otterctl status` 에서 done 이고 25~40초 조용하면 끝낸다. 1차 시나리오 셋(한 명 부르기 · 아무도 부르지 않은 질문 · 애매한 일)을 다시 하고, 카드가 스스로 적히는지·중복 답이 사라졌는지·되묻는지·"나" 의 글이 화면에 보이는지를 본다. 화면은 사용자가 브라우저로 본다.
+- 시험이 끝나면 만든 탭을 `/exit` 뒤 `close-tab --force` 로 닫고, 사람 참가자로 방에서 나간다(`leave`).
 
-## 시험 도우미
+## 이 세션이 값을 치르고 배운 것
 
-- `daemon/chat` `tests.rs` 의 `FakePeer` 는 참가자마다 `Writer` 를 든다: `writer(pid)`·`key(pid)`·`op(room, from, text)`·`op_full(...)`. `state()` 는 자기 참가자의 `key` 를 채우고 `chat` 을 `FakePeer.chat`(기본 2)으로 싣는다. `op_of(&mut Writer, ...)`·`tamper(frame)`·`now_ms()` 가 있다.
-- chatsock `tests.rs` 에 `join_room` 이 있다.
+- REPL 에서 파일을 쓸 때 코드에 `=&gt;` 같은 HTML 엔티티가 그대로 들어간 적이 있다. 쓴 뒤 `&gt;`·`&lt;` 가 없는지 확인한다.
+- 저장소 뿌리에서 `cargo` 를 **직접** 부르면 기본 툴체인 1.95 가 잡힌다(`rust/rust-toolchain.toml` 은 `rust/` 안에만 있다). 스크립트 다섯은 고쳤다. 결정 색인을 다시 만들 때는 `RUSTUP_TOOLCHAIN=1.96.0 cargo run -q --locked --manifest-path rust/Cargo.toml -p otter-scripts-gen-decisions`. 이 남은 한 곳을 저장소에서 고칠지(이 PC 에 `rustup override set 1.96.0` 으로 둘지)는 사용자 결정 대기다.
+- 결정(D-…) 행을 고치거나 더하면 `docs/internal/decisions.md` 를 다시 만들어야 `check-decisions` 가 통과한다.
+- CSS 에 `[hidden]{display:none}` 를 다시 적으면 `check-visibility` 가 막는다. e2e 에서 `toHaveClass` 로 상태를 재면 같은 검사가 막는다(개수·`toBeHidden` 을 쓴다). 기울임꼴은 `web-gui-unslop` 시험이 막는다.
+- 알림 기준을 바꿨을 때 "아무도 부르지 않은 글은 안 깨운다" 를 전제로 한 기존 시험(`tests/chatmcp.rs` 의 `msg_frame`, `app-controllers.test.mjs` TC-FEA-2)이 깨졌다. 이번 고침에서도 비슷한 전제가 있을 수 있다.
+- 시험 방의 지난 글이 새 에이전트에게 보이면 시험이 오염된다. 시나리오를 다시 할 때는 새 방을 만든다.
+- 커밋 직후 자동 보안 검토가 돈다. 1차에서 panic 하나(고침)와 아래 미결 하나가 나왔다.
+
+## 사용자에게 물을 것 (작업을 막지 않음)
+
+- 보안 검토 미결: 따라잡기(`catchup.rs` `on_log_reply_locked`)로 받은 글은 실시간 글의 분당 30개 제한(`recv_rate`)을 거치지 않는다. 글쓴이 위조는 보증서로 막힌다(`chatlog` `open` → `cert.check`). 악의 있는 짝 노드가 자기 참가자 이름으로 최대 방 상한(1,000개)까지 밀어 넣어 에이전트를 깨울 수 있다. 막으면 갈라졌다 이어질 때 정상적으로 밀린 글도 막힌다. 2단계에서 다룰지 묻는다.
+- 툴체인 남은 한 곳(위).
 
 ## 변하지 않는 규약
 
-- 사용자 전역 규칙(`~/.claude/CLAUDE.md`): 한국어로 답한다. **코드 주석은 쓰지 않는다**(문서 주석 `//!`·`///` 포함, 기존 주석 문구 수정은 된다). Spec → Test → Code. 흐름 제어에 예외를 쓰지 않는다. 상수를 하드코딩하지 않는다. 커밋 메시지에 AI 서명을 넣지 않는다.
-- 게이트: `cargo test -p <crate>`, `cargo clippy --workspace --all-targets`(경고 0), `scripts/check-pkg-axis.sh`, `scripts/check-srs-status.sh`, `scripts/check-srs-progress.sh`, `RUSTUP_TOOLCHAIN=1.96.0 scripts/check-decisions.sh`, JS 는 저장소의 JS 시험·부팅 크기 게이트를 찾아 돌린다.
+- 사용자 전역 규칙(`~/.claude/CLAUDE.md`): 한국어로 답한다. 코드 주석을 쓰지 않는다(`//!`·`///` 포함, 기존 주석 문구 수정은 된다). Spec → Test → Code. 흐름 제어에 예외를 쓰지 않는다. 상수를 하드코딩하지 않는다. 문제는 근본 원인을 고친다. 커밋 메시지에 AI 서명을 넣지 않는다.
+- 게이트: 바뀐 crate 의 `cargo test`, `cargo clippy --workspace --all-targets`(경고 0), `npm run -s unit`, 채팅 e2e(`npx playwright test $(ls e2e/*chat*.spec.ts) --retries=0`), `make gates`, `scripts/check-srs-status.sh`·`check-srs-progress.sh`·`check-decisions.sh`, `node scripts/check-manual.mjs`·`check-i18n.mjs`·`check-boot-bytes.mjs`(부팅 JS 1,150,000 B 이하).
 - 채팅 상태는 디스크에 쓰지 않는다(NFR-CCB-1). 주기 작업을 더하지 않는다(NFR-CCB-2).
-- REPL 의 작업 디렉터리가 바뀔 때가 있다. 경로는 절대 경로로 쓴다. REPL 코드 안에 `\\u` 로 시작하는 escape 를 쓰면 실행이 거부된다.
+- 문서와 코드가 다르면 코드를 따르고, 끝난 뒤 보고한다.
 
-## 2026-12-04 추가 처리
+## 사용자 결정 가운데 유효한 것
 
-- 보고 1(`PEER_CHAT_SRS` 본문)·2(툴체인)를 고쳤다. 개정 대상 문서 본문에 `개정 2026-12-04` 를 달았고, 뿌리에서 `cargo` 를 부르는 스크립트 다섯이 `rust/rust-toolchain.toml` 의 판을 읽는다.
-- 사용자 결정 D-CLS-21 · FR-CCB-42: 에이전트는 채팅 방을 채팅 방처럼 쓴다. MCP 안내문·깨움 알림·`issue-tree.md`·프리앰블을 고쳤고, `FR-ITR-7`(응답에 옮기기)을 없앴다.
-
-## 작업이 끝나면 사용자에게 보고할 것
-
-1. 문서와 코드의 충돌: `PEER_CHAT_SRS` D-PCH-29 는 "사람의 대화는 브라우저만 든다" 인데, 코드에는 `UNSLOP2_SRS` X4 의 `user_log` 가 있었다. 이번에 노드 사본으로 바꿨다(§8). `PEER_CHAT_SRS` 문구를 고칠지 묻는다.
-2. `scripts/check-decisions.sh` 는 저장소 루트에서 돌리면 기본 툴체인(1.95)이 잡혀 실패한다. `RUSTUP_TOOLCHAIN=1.96.0` 이면 통과한다. 스크립트를 고칠지 묻는다.
-3. SRS §3.9a 프레임 표와 구현의 차이(`log.have`·`log.want` 의 `req`·`node`·서명)를 문서에 반영했는지 알린다.
-4. 위 「이전 동작 / 새 동작」 세 가지.
+- D-CLS-21: 채팅을 보는 사용자는 터미널을 보지 않는다. 에이전트는 채팅으로 답하고 응하며, 주고받은 글을 터미널에 옮기지 않는다.
+- D-CLS-22: 알림 called = 나를 부른 글 + 아무도 부르지 않은 글. 에이전트·사람 모두. 화면 이름 "나에게 온 글".
+- 시험은 에이전트에게 방에 들어가라는 것 외에 아무것도 지시하지 않고 한다.
+- 2단계(`chat_wait`·`chat_ask`·텔레그램 단추)는 이번 일이 끝난 뒤다.
