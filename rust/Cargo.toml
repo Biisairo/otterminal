@@ -10,6 +10,7 @@ members = [
     "crates/ctl/privhelper",
     "crates/daemon/boot",
     "crates/daemon/chat",
+    "crates/daemon/chatlog",
     "crates/daemon/chatsock",
     "crates/daemon/ipc",
     "crates/daemon/swap",
@@ -99,7 +100,7 @@ members = [
 [workspace.package]
 version = "2.0.3"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.96"
 license = "MIT"
 
 [workspace.lints.rust]
@@ -139,6 +140,7 @@ libc = "0.2.191"
 nix = { version = "0.32.0", features = ["fs", "process", "signal", "term", "socket", "uio", "ioctl", "user", "poll"] }
 notify = "9.0.0"
 p256 = "0.14.0"
+p2panda-core = { version = "=0.8.2", default-features = false }
 percent-encoding = "2.3.2"
 rand = "0.10.4"
 rcgen = { version = "0.14.10", default-features = false, features = ["pem", "ring"] }

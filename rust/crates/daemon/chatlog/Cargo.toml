@@ -1,0 +1,21 @@
+[package]
+name = "otter-daemon-chatlog"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+otter-shared-chatimage = { path = "../../shared/chatimage" }
+otter-shared-edge = { path = "../../shared/edge" }
+otter-shared-edgemesh = { path = "../../shared/edgemesh" }
+p2panda-core = { workspace = true }
+hex = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
