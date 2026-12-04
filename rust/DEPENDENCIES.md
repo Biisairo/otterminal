@@ -23,7 +23,7 @@ crate 의 Cargo.toml 에서는 언제나 `foo = { workspace = true }` 로 참조
 | 자산 임베드 | rust-embed | `web/` 임베드 |
 | GUI 판 화면 | eframe(egui), egui_extras(svg), rfd | `otter-ctl-gui` 에서만, `otterminal` 의 `gui` feature 가 켜질 때만 끌어온다(GUI_APP_SRS C-1). egui_extras 는 egui 공식 확장으로 브랜드 SVG 를 그린다(resvg, D-GUI-8). rfd 는 OS 파일 선택 창이다 |
 | GUI 판 Windows 리소스 | embed-resource | `otterminal` 의 build-dependency 이고 `gui` feature 가 켜질 때만 끌어온다. Windows GUI 판 exe 에 아이콘·판 정보를 넣는다(GUI_APP_SRS FR-GUI-114) |
-| 채팅 서명 로그 | p2panda-core(`=0.8.2`, 기본 기능 끔) | 방 사본의 작성자 로그·서명·검증(CHAT_COLLAB_SRS D-CLS-12). `otter-daemon-chatlog` 한 crate 에서만 쓴다. 끌어오는 crate: blake3·cbor-core·serde_bytes·ed25519-dalek 2.x(이 목록의 3.x 와 함께 빌드된다)·rand 0.8. `p2panda-store`·`p2panda-sync` 는 쓰지 않는다(SQLite 를 끌어온다, CHAT_LOG_SPIKE_SRS F-3). 판 올림은 `chatlog` 시험을 다시 돌린 뒤에 한다 |
+| 채팅 서명 로그 | p2panda-core(`=0.8.2`, 기본 기능 끔) | 방 사본의 작성자 로그·서명·검증(CHAT_COLLAB_SRS D-CLS-12). `otter-daemon-chatlog` 한 crate 에서만 쓴다. 끌어오는 crate: blake3·cbor-core·serde_bytes·ed25519-dalek 2.x(이 목록의 3.x 와 함께 빌드된다)·rand 0.8. `p2panda-store`·`p2panda-sync` 는 쓰지 않는다(SQLite 를 끌어온다, CHAT_LOG_SPIKE_SRS F-3). 판 올림은 `chatlog` 시험을 다시 돌린 뒤에 한다. ed25519-dalek 2.x 가 끌어오는 curve25519-dalek 4.1.3 의 RUSTSEC-2026-0620(nightly·AVX-512 백엔드 한정)은 `deny.toml` 에서 예외다 — 4.x 에 고친 판이 없고 툴체인은 stable 이다. p2panda-core 가 고친 판을 쓰면 예외를 지운다 |
 | 테스트 전용 | tempfile | dev-dependencies 에서만 |
 
 금지: openssl-sys, native-tls, aws-lc-sys, git 소스 의존, 와일드카드 버전.
