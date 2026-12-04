@@ -255,6 +255,8 @@ fn tc_ccb_3_range_for_gap_request() {
     let author = open(&raws[0]).unwrap().author;
     let got = r.range(&author, 1, 3);
     assert_eq!(got, raws[1..=3].to_vec());
+    assert!(r.range(&author, 3, 1).is_empty());
+    assert!(r.range("nobody", 3, 1).is_empty());
 }
 
 #[test]

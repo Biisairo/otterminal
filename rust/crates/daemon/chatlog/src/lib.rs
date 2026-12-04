@@ -432,6 +432,9 @@ impl Replica {
     }
 
     pub fn range(&self, author: &str, from: SeqNum, to: SeqNum) -> Vec<Raw> {
+        if from > to {
+            return Vec::new();
+        }
         self.logs.get(author).map_or_else(Vec::new, |l| {
             l.entries
                 .range(from..=to)
