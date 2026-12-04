@@ -217,13 +217,15 @@ function alarmRig() {
   return app;
 }
 
-test('FR-CAL-15: 기본 단계(called)는 부른 글만 알람이다', () => {
+test('FR-CAL-15 · CHAT_COLLAB_SRS FR-CCB-43: 기본 단계(called)는 나를 부른 글과 아무도 부르지 않은 글만 알람이다', () => {
   const app = alarmRig();
-  app.chat._onChatMessage({ msg: { id: 'm1', room: 'r1', text: 'a' } });
+  app.chat._onChatMessage({ msg: { id: 'm1', room: 'r1', text: 'a', call: ['x'] } });
+  app.chat._onChatMessage({ msg: { id: 'm0', room: 'r1', text: 'r', reply: 'op1' } });
   assert.equal(app.chat.chatRoomAlarmed('r1'), false);
-  app.chat._onChatMessage({ msg: { id: 'm2', room: 'r1', text: 'b', called: true } });
+  app.chat._onChatMessage({ msg: { id: 'm2', room: 'r1', text: 'b', called: true, call: ['me'] } });
   assert.equal(app.chat.chatRoomAlarmed('r1'), true);
-  assert.deepEqual(plain(app.announced), ['m2']);
+  app.chat._onChatMessage({ msg: { id: 'm3', room: 'r1', text: 'c' } });
+  assert.deepEqual(plain(app.announced), ['m2', 'm3']);
   assert.equal(app.chat.chatAlarmAny(), true);
 });
 

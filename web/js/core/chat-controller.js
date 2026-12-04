@@ -106,11 +106,11 @@ class ChatController extends Controller {
     this.app.chat.views?._chatViewsPaint(m.room);
   }
 
-  /** FR-CAL-5·7: 사람 참가자의 그 방 단계에 걸리는 글인가. 단계가 없으면 called 다(A-1). */
+  /** FR-CAL-5·7: 사람 참가자의 그 방 단계에 걸리는 글인가. 단계가 없으면 called 다(A-1). CHAT_COLLAB_SRS FR-CCB-43: called 는 나를 부른 글과 아무도 부르지 않은 글이다. */
   _chatWakes(m){
     const r=this._chatRoom(m.room);
     const level=(r&&r.notify)||CHAT_NOTIFY_CALLED;
-    return level===CHAT_NOTIFY_ALL||(level===CHAT_NOTIFY_CALLED&&!!m.called);
+    return level===CHAT_NOTIFY_ALL||(level===CHAT_NOTIFY_CALLED&&(!!m.called||(!(m.call&&m.call.length)&&!m.reply)));
   }
 
   /** FR-CAL-15: OS 알림. 에이전트 알람과 같은 설정을 따른다. 본문은 방 이름이다. */
@@ -192,8 +192,9 @@ class ChatController extends Controller {
   }
 
   _chatNodeEl(n){
-    const d=domEl('div','chat-node'+(n.online?'':' off'));
+    const d=domEl('div','chat-node'+(n.online?'':' off')+(n.chatLow?' low':''));
     d.appendChild(domEl('span','chat-node-name',n.name||'?'));
+    if(n.chatLow) d.appendChild(domEl('span','chat-node-low ui-badge',t('chat.node_low')));
     d.title=(n.online?'Online':'Disconnected')+' · '+String(n.fp||'');
     return d;
   }
@@ -277,17 +278,19 @@ class ChatController extends Controller {
 
   /** FR-PCH-85: 보낸 글은 보낸 순간 대화에 넣는다. 데몬은 보낸 이에게 되돌려 주지 않는다. */
   /** ISSUE_TREE_CHAT_SRS FR-CUX-13: `call` 은 부른 상대의 참가자 id 들이다. 비면 싣지 않는다. */
-  async _chatSend(roomId,text,call,images){
+  async _chatSend(roomId,text,call,images,reply){
     const refs=images||[];
     if(!text.trim()&&!refs.length) return false;
     const body={room:roomId,text};
     if(call&&call.length) body.call=call;
     if(refs.length) body.images=refs.map(x=>x.id);
+    if(reply) body.reply=reply;
     if(!(await this._chatPost('send',body,t('chat.err_send')))) return false;
     const me=this._chatMe()||{};
     this._chatSeq=(this._chatSeq||0)+1;
     const local={id:CHAT_LOCAL_PREFIX+this._chatSeq,room:roomId,from:me.id,fromLabel:me.label,fromKind:'user',text,at:Date.now(),call};
     if(refs.length) local.images=refs;
+    if(reply) local.reply=reply;
     this._chatS().add(roomId,local,true);
     this.app.chat.views?._chatViewsPaint(roomId);
     return true;

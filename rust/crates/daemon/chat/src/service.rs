@@ -2,6 +2,10 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
+use otter_daemon_chatlog::{
+    Entry, Ingest, NODE_MAX_BYTES, PAGE, ROOM_MAX_BYTES, ROOM_MAX_OPS, Replica, Writer, open,
+    trim_node,
+};
 use otter_gocompat::json::{self, RawMessage};
 use otter_shared_chatimage::ImageRef;
 use otter_shared_edge::{Edge, Identity};
@@ -14,10 +18,10 @@ use crate::error::{
     CODE_RATE_LIMITED, CODE_TOO_LARGE, Error,
 };
 use crate::frame::{
-    FRAME_MSG, FRAME_STATE, MsgBody, RecordBody, SignedRecord, StateBody, StatePart, new_record,
-    open_record, random_hex, valid_body, valid_id,
+    FRAME_STATE, RecordBody, SignedRecord, StateBody, StatePart, new_record, op_frame, open_record,
+    random_hex, valid_body, valid_id,
 };
-use crate::limit::{Limiter, SeqWindow};
+use crate::limit::Limiter;
 
 // 참가자와 방의 종류다.
 pub const KIND_AGENT: &str = "agent";
@@ -46,15 +50,12 @@ pub(crate) const MAX_MARKS: usize = 4096;
 /// 참가자 id 앞에 붙는 노드 지문의 길이(지문 전체)다. id 를 노드에 묶는다.
 pub(crate) const ID_PREFIX: usize = 64;
 pub(crate) const ID_BYTES: usize = 16;
+pub(crate) const CHAT_VERSION: u32 = 2;
+pub(crate) const MAX_CARD: usize = 512;
+pub(crate) const KEY_HEX: usize = 64;
+pub(crate) const SEEN_MAX: usize = 4096;
+pub(crate) const CARD_PER_MINUTE: usize = 6;
 
-pub const USER_LOG_MAX: usize = 200;
-
-pub(crate) fn push_user_log(q: &mut VecDeque<Message>, m: Message) {
-    if q.len() >= USER_LOG_MAX {
-        q.pop_front();
-    }
-    q.push_back(m);
-}
 /// 지정(call)에서 그 방의 사람 참가자 모두를 뜻하는 별칭이다 (ISSUE_TREE_CHAT_SRS FR-CAL-1).
 pub const CALL_USER: &str = "user";
 
@@ -84,13 +85,12 @@ pub struct Message {
     pub node: String,
     pub text: String,
     pub at: OffsetDateTime,
-    pub epoch: i64,
-    pub seq: u64,
     /// 부른 상대다 (ISSUE_TREE_CHAT_SRS FR-CUX-7). 화면이 `@<이름>` 을 그린다.
     pub call: Vec<String>,
     /// 받는 참가자를 부른 글인가 (ISSUE_TREE_CHAT_SRS FR-CAL-3·4). 받는 노드가 참가자마다 정한다.
     pub called: bool,
     pub images: Vec<ImageRef>,
+    pub reply: Option<String>,
 }
 
 /// 방이나 온라인 목록의 참가자 하나다. online 은 그 노드에 지금 닿는지다.
@@ -103,6 +103,8 @@ pub struct Member {
     pub online: bool,
     /// 방 보기에서 이 노드의 참가자면 그 방의 알림 단계다. 모르면 비어 있다 (FR-CUX-12).
     pub notify: String,
+    pub card: String,
+    pub forked: bool,
 }
 
 /// 방 하나의 보기다.
@@ -127,6 +129,7 @@ pub struct NodeInfo {
     pub name: String,
     pub online: bool,
     pub self_: bool,
+    pub chat_low: bool,
 }
 
 /// 온라인 목록이다 (FR-PCH-3).
@@ -189,6 +192,8 @@ pub(crate) struct Part {
     pub peer_seen: HashSet<String>,
     /// 방마다 정한 알림 단계다. 없으면 [`NOTIFY_CALLED`] 다 (FR-CAL-5·6). 나가면 지운다.
     pub notify: HashMap<String, String>,
+    pub writer: Option<Writer>,
+    pub card: String,
 }
 
 #[derive(Clone)]
@@ -213,16 +218,8 @@ pub(crate) struct Remote {
 pub(crate) struct Mark {
     pub epoch: i64,
     pub state_seq: u64,
-    pub msg_max: u64,
     pub at: OffsetDateTime,
     pub reached: bool,
-}
-
-impl Mark {
-    /// msg_max 까지를 모두 본 것으로 치는 순서 창이다.
-    pub fn window(&self) -> SeqWindow {
-        SeqWindow::new(self.epoch, self.msg_max, true)
-    }
 }
 
 pub(crate) struct Pending {
@@ -240,18 +237,17 @@ struct DeliveryQueue {
 pub(crate) struct State {
     pub epoch: i64,
     pub seq: u64,
-    pub msg_seq: u64,
     pub parts: HashMap<String, Part>,
     /// 이 노드의 참가자가 든 방의 기록이다 (FR-PCH-22).
     pub rooms: HashMap<String, Room>,
     pub nodes: HashMap<String, Remote>,
-    pub wins: HashMap<String, SeqWindow>,
     pub marks: HashMap<String, Mark>,
     pub own: Frame,
     /// 마지막으로 알린 자기 상태의 내용(순서 번호 제외)이다.
     own_content: Vec<u8>,
     send_rate: Limiter,
     pub recv_rate: Limiter,
+    card_rate: Limiter,
     /// 이 노드의 도우미 공개키, cmds 는 본 사람 명령 해시, warned 는 고정과 다른 키를 알린 간선
     /// 상대다 (§3.12).
     pub helper_key: String,
@@ -265,7 +261,36 @@ pub(crate) struct State {
     pub closed: bool,
     pub max_nodes: usize,
     pub img: crate::image::Images,
-    pub user_log: HashMap<String, VecDeque<Message>>,
+    pub replicas: HashMap<String, Replica>,
+    pub logs: crate::catchup::Logs,
+    seen: HashSet<String>,
+    seen_order: VecDeque<String>,
+}
+
+impl State {
+    pub(crate) fn seen(&self, id: &str) -> bool {
+        self.seen.contains(id)
+    }
+
+    pub(crate) fn remember(&mut self, id: &str) {
+        if !self.seen.insert(id.to_string()) {
+            return;
+        }
+        self.seen_order.push_back(id.to_string());
+        while self.seen_order.len() > SEEN_MAX {
+            if let Some(old) = self.seen_order.pop_front() {
+                self.seen.remove(&old);
+            }
+        }
+    }
+
+    pub(crate) fn store(&mut self, e: Entry) -> Option<Ingest> {
+        let rep = self.replicas.get_mut(&e.ext.room)?;
+        let got = rep.insert(e).ok();
+        rep.trim(ROOM_MAX_OPS, ROOM_MAX_BYTES);
+        trim_node(&mut self.replicas, NODE_MAX_BYTES);
+        got
+    }
 }
 
 /// 바뀜을 알리는 신호다. 쌓인 바뀜은 하나로 묶인다.
@@ -398,16 +423,15 @@ impl Service {
             st: Mutex::new(State {
                 epoch: i64::try_from(start.unix_timestamp_nanos()).unwrap_or(i64::MAX),
                 seq: 0,
-                msg_seq: 0,
                 parts: HashMap::new(),
                 rooms: HashMap::new(),
                 nodes: HashMap::new(),
-                wins: HashMap::new(),
                 marks: HashMap::new(),
                 own: Frame::default(),
                 own_content: Vec::new(),
                 send_rate: Limiter::new(PER_MINUTE, RATE_WINDOW),
                 recv_rate: Limiter::new(PER_MINUTE, RATE_WINDOW),
+                card_rate: Limiter::new(CARD_PER_MINUTE, RATE_WINDOW),
                 helper_key: String::new(),
                 cmds: HashMap::new(),
                 warned: HashMap::new(),
@@ -418,7 +442,10 @@ impl Service {
                 closed: false,
                 max_nodes: MAX_NODES,
                 img: crate::image::Images::new(),
-                user_log: HashMap::new(),
+                replicas: HashMap::new(),
+                logs: crate::catchup::Logs::default(),
+                seen: HashSet::new(),
+                seen_order: VecDeque::new(),
             }),
             signal: Arc::new(Signal {
                 m: Mutex::new((false, false)),
@@ -431,7 +458,7 @@ impl Service {
         {
             let mut st = svc.lock();
             if let Some(c) = svc.opts.carry.clone() {
-                crate::carry::restore_locked(&mut st, c);
+                crate::carry::restore_locked(&mut st, &svc.id, c);
             }
             svc.announce_locked(&mut st);
         }
@@ -496,6 +523,8 @@ impl Service {
                 left: HashSet::new(),
                 peer_seen: HashSet::new(),
                 notify: HashMap::new(),
+                writer: Writer::generate(&self.id, &p.id),
+                card: String::new(),
             },
         );
         self.changed_locked(&mut st);
@@ -681,6 +710,18 @@ impl Service {
         call: &[String],
         image_ids: &[String],
     ) -> Result<(), Error> {
+        self.send_full(pid, room_id, text, call, image_ids, None)
+    }
+
+    pub fn send_full(
+        &self,
+        pid: &str,
+        room_id: &str,
+        text: &str,
+        call: &[String],
+        image_ids: &[String],
+        reply: Option<&str>,
+    ) -> Result<(), Error> {
         let mut st = self.lock();
         let p = part_locked(&st, pid)?;
         if !p.rooms.contains(room_id) {
@@ -698,32 +739,41 @@ impl Service {
         {
             return Err(Error::fail(CODE_BAD_REQUEST, "call"));
         }
-        let (label, kind) = (p.p.label.clone(), p.p.kind.clone());
+        if p.writer.is_none() {
+            return Err(Error::plain("no author key"));
+        }
+        let mut call = call.to_vec();
+        if let Some(id) = reply {
+            let Some(orig) = st.replicas.get(room_id).and_then(|r| r.get(id)) else {
+                return Err(Error::fail(CODE_BAD_REQUEST, "reply"));
+            };
+            let author = orig.ext.from.clone();
+            if author != pid
+                && !call.contains(&author)
+                && room_has_member_locked(&st, &author, room_id)
+            {
+                call.push(author);
+            }
+        }
         let images = self.images_for_send_locked(&mut st, room_id, image_ids)?;
         let now = self.now();
         if !st.send_rate.allow(pid, now) {
             return Err(Error::fail(CODE_RATE_LIMITED, pid));
         }
-        st.msg_seq += 1;
-        let body = MsgBody {
-            id: random_hex(ID_BYTES),
-            node: self.id.fingerprint.clone(),
-            epoch: st.epoch,
-            seq: st.msg_seq,
-            room: room_id.into(),
-            from: pid.into(),
-            text: text.into(),
-            at: now,
-            call: call.to_vec(),
-            images,
-        };
-        let fr = sign_frame(&self.id, FRAME_MSG, &body).map_err(Error::plain)?;
+        let at = unix_ms(now);
+        let raw = st
+            .parts
+            .get_mut(pid)
+            .and_then(|p| p.writer.as_mut())
+            .and_then(|w| w.write(room_id, text, &call, reply, &images, at))
+            .ok_or_else(|| Error::plain("write"))?;
+        let e = open(&raw).map_err(|_| Error::plain("open"))?;
+        let fr = op_frame(&raw).ok_or_else(|| Error::plain("op"))?;
         self.broadcast_locked(&fr, "");
-        let out = self.local_deliveries_locked(&st, &body, &label, &kind);
-        if kind == KIND_USER {
-            let own = self.own_copy_locked(&st, &body, &label, &kind);
-            push_user_log(st.user_log.entry(room_id.into()).or_default(), own);
-        }
+        st.remember(&e.id);
+        let m = self.message_of(&st, &e);
+        st.store(e);
+        let out = local_deliveries(&st, &m);
         let node = self.id.fingerprint.clone();
         self.enqueue_locked(&mut st, &node, out);
         Ok(())
@@ -732,16 +782,6 @@ impl Service {
     /// 노드 node 가 낸 글을 그 노드의 전달 줄에 넣는다. 받은 순서가 넘기는 순서다 — 잠금 밖에서
     /// 넘기면 같은 참가자의 글이 뒤바뀔 수 있다 (FR-ATF-53, FR-PCH-32).
     pub(crate) fn enqueue_locked(&self, st: &mut State, node: &str, out: Vec<Pending>) {
-        if !st.closed {
-            for d in &out {
-                if st.parts.get(&d.pid).is_some_and(|q| q.p.kind == KIND_USER) {
-                    push_user_log(
-                        st.user_log.entry(d.msg.room.clone()).or_default(),
-                        d.msg.clone(),
-                    );
-                }
-            }
-        }
         if out.is_empty() || st.deliver.is_none() || st.closed {
             return;
         }
@@ -779,88 +819,117 @@ impl Service {
         }
     }
 
-    fn own_copy_locked(&self, st: &State, b: &MsgBody, label: &str, kind: &str) -> Message {
-        let r = record_locked(st, &b.room);
+    pub(crate) fn message_of(&self, st: &State, e: &Entry) -> Message {
+        let node = &e.ext.cert.node;
+        let (label, kind) = self.who_locked(st, node, &e.ext.from);
+        let r = record_locked(st, &e.ext.room);
         Message {
-            id: b.id.clone(),
-            room: b.room.clone(),
+            id: e.id.clone(),
+            room: e.ext.room.clone(),
             room_kind: r.map(|r| r.body.kind.clone()).unwrap_or_default(),
             room_name: r.map(|r| r.body.name.clone()).unwrap_or_default(),
             room_purpose: r.map(|r| r.body.purpose.clone()).unwrap_or_default(),
-            from: b.from.clone(),
-            from_label: label.into(),
-            from_kind: kind.into(),
-            node: b.node.clone(),
-            text: b.text.clone(),
-            at: b.at,
-            epoch: b.epoch,
-            seq: b.seq,
-            call: b.call.clone(),
+            from: e.ext.from.clone(),
+            from_label: label,
+            from_kind: kind,
+            node: node.clone(),
+            text: e.text.clone(),
+            at: from_unix_ms(e.ext.at).to_offset(self.now().offset()),
+            call: e.ext.call.clone(),
             called: false,
-            images: b.images.clone(),
+            images: e.ext.images.clone(),
+            reply: e.ext.reply.clone(),
         }
     }
 
+    fn who_locked(&self, st: &State, node: &str, pid: &str) -> (String, String) {
+        if node == self.id.fingerprint {
+            return st
+                .parts
+                .get(pid)
+                .map(|p| (p.p.label.clone(), p.p.kind.clone()))
+                .unwrap_or_default();
+        }
+        st.nodes
+            .get(node)
+            .and_then(|r| r.st.parts().iter().rfind(|sp| sp.id == pid))
+            .map(|sp| (sp.label.clone(), sp.kind.clone()))
+            .unwrap_or_default()
+    }
+
     pub fn history(&self, pid: &str, room_id: &str) -> Result<Vec<Message>, Error> {
+        self.history_query(pid, room_id, None, &[], &[], PAGE)
+            .map(|(m, _)| m)
+    }
+
+    pub fn history_query(
+        &self,
+        pid: &str,
+        room_id: &str,
+        before: Option<&str>,
+        from: &[String],
+        ids: &[String],
+        limit: usize,
+    ) -> Result<(Vec<Message>, Vec<String>), Error> {
         let st = self.lock();
         let p = part_locked(&st, pid)?;
         if !p.rooms.contains(room_id) {
             return Err(Error::fail(CODE_NOT_IN_ROOM, room_id));
         }
-        if p.p.kind != KIND_USER {
-            return Ok(Vec::new());
+        let Some(rep) = st.replicas.get(room_id) else {
+            return Ok((Vec::new(), ids.to_vec()));
+        };
+        let rk = record_locked(&st, room_id)
+            .map(|r| r.body.kind.clone())
+            .unwrap_or_default();
+        let view = |e: &Entry| {
+            let mut m = self.message_of(&st, e);
+            m.called = is_called(&rk, &m.from_kind, &m.call, &p.p.id, &p.p.kind);
+            m
+        };
+        if !ids.is_empty() {
+            let mut gone = Vec::new();
+            let mut got = Vec::new();
+            for id in ids.iter().take(PAGE) {
+                match rep.get(id) {
+                    Some(e) => got.push(view(e)),
+                    None => gone.push(id.clone()),
+                }
+            }
+            return Ok((got, gone));
         }
-        Ok(st
-            .user_log
-            .get(room_id)
-            .map(|q| q.iter().cloned().collect())
-            .unwrap_or_default())
+        let limit = if limit == 0 { PAGE } else { limit.min(PAGE) };
+        Ok((
+            rep.page(before, from, limit)
+                .into_iter()
+                .map(view)
+                .collect(),
+            Vec::new(),
+        ))
     }
 
-    /// 그 방에 든 이 노드의 참가자(보낸 이 제외)에게 넘길 글이다.
-    pub(crate) fn local_deliveries_locked(
-        &self,
-        st: &State,
-        b: &MsgBody,
-        label: &str,
-        kind: &str,
-    ) -> Vec<Pending> {
-        let r = record_locked(st, &b.room);
-        let (rk, rn, rp) = r.map_or((String::new(), String::new(), String::new()), |r| {
-            (
-                r.body.kind.clone(),
-                r.body.name.clone(),
-                r.body.purpose.clone(),
-            )
-        });
-        let mut out: Vec<Pending> = st
-            .parts
-            .values()
-            .filter(|q| q.p.id != b.from && q.rooms.contains(&b.room))
-            .map(|q| Pending {
-                pid: q.p.id.clone(),
-                msg: Message {
-                    id: b.id.clone(),
-                    room: b.room.clone(),
-                    room_kind: rk.clone(),
-                    room_name: rn.clone(),
-                    room_purpose: rp.clone(),
-                    from: b.from.clone(),
-                    from_label: label.into(),
-                    from_kind: kind.into(),
-                    node: b.node.clone(),
-                    text: b.text.clone(),
-                    at: b.at,
-                    epoch: b.epoch,
-                    seq: b.seq,
-                    call: b.call.clone(),
-                    called: is_called(&rk, kind, &b.call, &q.p.id, &q.p.kind),
-                    images: b.images.clone(),
-                },
-            })
-            .collect();
-        out.sort_by(|a, b| a.pid.cmp(&b.pid));
-        out
+    pub fn replica_len(&self, room_id: &str) -> usize {
+        self.lock().replicas.get(room_id).map_or(0, Replica::len)
+    }
+
+    pub fn set_card(&self, pid: &str, text: &str) -> Result<(), Error> {
+        if text.len() > MAX_CARD {
+            return Err(Error::fail(CODE_TOO_LARGE, "text"));
+        }
+        if !valid_body(text) {
+            return Err(Error::fail(CODE_BAD_REQUEST, "text"));
+        }
+        let mut st = self.lock();
+        part_locked(&st, pid)?;
+        let now = self.now();
+        if !st.card_rate.allow(pid, now) {
+            return Err(Error::fail(CODE_RATE_LIMITED, pid));
+        }
+        if let Some(p) = st.parts.get_mut(pid) {
+            p.card = text.to_string();
+        }
+        self.changed_locked(&mut st);
+        Ok(())
     }
 
     /// 개인채팅의 따라 나가기·자동 들어가기를 맞춘 뒤 상태를 알린다.
@@ -872,7 +941,11 @@ impl Service {
             }
         }
         prune_left(st);
+        let fresh = sync_replicas(st);
         self.announce_locked(st);
+        for room in fresh {
+            self.ask_have_locked(st, &room, false);
+        }
     }
 
     /// 자기 상태의 내용이 바뀌었을 때만 새 노드 상태 알림을 만들어 모든 연결로 보낸다
@@ -910,6 +983,12 @@ impl Service {
                     label: p.p.label.clone(),
                     kind: p.p.kind.clone(),
                     rooms: (!rooms.is_empty()).then_some(rooms),
+                    key: p
+                        .writer
+                        .as_ref()
+                        .map(|w| w.public().to_hex())
+                        .unwrap_or_default(),
+                    card: p.card.clone(),
                 }
             })
             .collect();
@@ -924,6 +1003,7 @@ impl Service {
             key: self.key.clone(),
             epoch: 0,
             seq: 0,
+            chat: CHAT_VERSION,
             parts: (!parts.is_empty()).then_some(parts),
             rooms: (!rooms.is_empty()).then_some(rooms),
             helper: st.helper_key.clone(),
@@ -1085,9 +1165,6 @@ pub(crate) fn leave_locked(st: &mut State, pid: &str, room: &str) {
         .rooms
         .get(room)
         .is_some_and(|r| r.body.kind == KIND_DIRECT);
-    if st.parts.get(pid).is_some_and(|p| p.p.kind == KIND_USER) {
-        st.user_log.remove(room);
-    }
     if let Some(p) = st.parts.get_mut(pid) {
         p.rooms.remove(room);
         p.peer_seen.remove(room);
@@ -1097,6 +1174,47 @@ pub(crate) fn leave_locked(st: &mut State, pid: &str, room: &str) {
         }
     }
     drop_unclaimed(st);
+}
+
+pub(crate) fn local_deliveries(st: &State, m: &Message) -> Vec<Pending> {
+    let mut out: Vec<Pending> = st
+        .parts
+        .values()
+        .filter(|q| q.p.id != m.from && q.rooms.contains(&m.room))
+        .map(|q| Pending {
+            pid: q.p.id.clone(),
+            msg: Message {
+                called: is_called(&m.room_kind, &m.from_kind, &m.call, &q.p.id, &q.p.kind),
+                ..m.clone()
+            },
+        })
+        .collect();
+    out.sort_by(|a, b| a.pid.cmp(&b.pid));
+    out
+}
+
+pub(crate) fn sync_replicas(st: &mut State) -> Vec<String> {
+    let State {
+        rooms, replicas, ..
+    } = st;
+    replicas.retain(|id, _| rooms.contains_key(id));
+    let mut fresh = Vec::new();
+    for id in rooms.keys() {
+        if !replicas.contains_key(id) {
+            replicas.insert(id.clone(), Replica::new(id));
+            fresh.push(id.clone());
+        }
+    }
+    fresh
+}
+
+pub(crate) fn unix_ms(t: OffsetDateTime) -> i64 {
+    i64::try_from(t.unix_timestamp_nanos().div_euclid(1_000_000)).unwrap_or(i64::MAX)
+}
+
+pub(crate) fn from_unix_ms(ms: i64) -> OffsetDateTime {
+    OffsetDateTime::from_unix_timestamp_nanos(i128::from(ms) * 1_000_000)
+        .unwrap_or(OffsetDateTime::UNIX_EPOCH)
 }
 
 /// 어느 노드의 상태에도 생성 기록이 남지 않은 방을 left 에서 지운다 (FR-ATF-52). 닿지 않는 노드의

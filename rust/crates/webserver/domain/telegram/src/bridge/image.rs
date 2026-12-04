@@ -5,6 +5,7 @@ use otter_shared_chatimage as ci;
 use otter_shared_otterlog::infof;
 use serde_json::{Value, json};
 
+use super::inbox::Outgoing;
 use super::post::units;
 use super::{
     ALARM_RETRY_AFTER_MAX, Bridge, CALL_TIMEOUT, ChatImage, ChatPost, HTTP_TOO_MANY, Item,
@@ -27,6 +28,7 @@ const UPLOAD_TIMEOUT: Duration = Duration::from_secs(60);
 pub(crate) struct Album {
     room: String,
     call: Vec<String>,
+    reply: String,
     msgs: Vec<Message>,
 }
 
@@ -217,7 +219,7 @@ impl Bridge {
         }
         let mut g = self.lock();
         for id in sent_ids(v) {
-            g.senders.remember(id, &p.from);
+            g.senders.remember(id, &p.from, &p.id);
         }
     }
 
@@ -250,6 +252,7 @@ impl Bridge {
         m: &Message,
         room: String,
         call: Vec<String>,
+        reply: String,
     ) {
         let fid = match media_of(m) {
             Some(Ok(f)) => f,
@@ -265,6 +268,9 @@ impl Bridge {
                 let a = g.albums.entry(m.media_group_id.clone()).or_default();
                 let first = a.msgs.is_empty();
                 a.room = room;
+                if a.reply.is_empty() {
+                    a.reply = reply;
+                }
                 for id in call {
                     if !a.call.contains(&id) {
                         a.call.push(id);
@@ -286,8 +292,14 @@ impl Bridge {
         }
         match self.fetch_tg(c, &fid).await {
             Ok(b) => {
-                self.send_room(c, m, room, m.caption.clone(), call, vec![b])
-                    .await
+                let out = Outgoing {
+                    room,
+                    text: m.caption.clone(),
+                    call,
+                    reply,
+                    images: vec![b],
+                };
+                self.send_room(c, m, out).await
             }
             Err(why) => self.thread_reply(c, m, why).await,
         }
@@ -298,6 +310,7 @@ impl Bridge {
             return;
         };
         let mut call = a.call;
+        let mut reply = a.reply;
         for chunk in a.msgs.chunks(ci::MAX_IMAGES) {
             let mut images = Vec::new();
             let mut text = String::new();
@@ -323,8 +336,15 @@ impl Bridge {
             } else {
                 std::mem::take(&mut call)
             };
-            self.send_room(c, &chunk[0], a.room.clone(), text, call_now, images)
-                .await;
+            let reply_now = std::mem::take(&mut reply);
+            let out = Outgoing {
+                room: a.room.clone(),
+                text,
+                call: call_now,
+                reply: reply_now,
+                images,
+            };
+            self.send_room(c, &chunk[0], out).await;
         }
     }
 }

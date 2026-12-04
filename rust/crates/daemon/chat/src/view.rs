@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::service::{
-    KIND_DIRECT, Member, NOTIFY_CALLED, NodeInfo, OnlineView, Participant, Room, RoomInfo, Service,
-    State, part_in_room, party_ok, record_locked,
+    CHAT_VERSION, KIND_DIRECT, Member, NOTIFY_CALLED, NodeInfo, OnlineView, Participant, Room,
+    RoomInfo, Service, State, part_in_room, party_ok, record_locked,
 };
 
 pub(crate) fn sort_members(ms: &mut [Member]) {
@@ -28,7 +28,7 @@ impl Service {
     /// 온라인 목록이다. 노드는 간선 계층이 아는 노드다 (EDGE_MESH_SRS FR-EGM-42). 닿지 않는 노드와
     /// 그 참가자는 online 이 거짓이다 (FR-PCH-3·30).
     pub fn online(&self) -> OnlineView {
-        let nodes = match &self.opts.mesh {
+        let mut nodes = match &self.opts.mesh {
             Some(m) => m
                 .nodes()
                 .into_iter()
@@ -37,6 +37,7 @@ impl Service {
                     name: n.name,
                     online: n.online,
                     self_: n.self_,
+                    chat_low: false,
                 })
                 .collect(),
             None => vec![NodeInfo {
@@ -44,9 +45,16 @@ impl Service {
                 name: String::new(),
                 online: true,
                 self_: true,
+                chat_low: false,
             }],
         };
         let st = self.lock();
+        for n in &mut nodes {
+            n.chat_low = st
+                .nodes
+                .get(&n.fp)
+                .is_some_and(|r| r.st.chat != CHAT_VERSION);
+        }
         let reach = self.reachable();
         let mut participants: Vec<Member> = st
             .parts
@@ -58,6 +66,8 @@ impl Service {
                 node: self.id.fingerprint.clone(),
                 online: true,
                 notify: String::new(),
+                card: p.card.clone(),
+                forked: false,
             })
             .collect();
         for (fp, r) in &st.nodes {
@@ -68,6 +78,8 @@ impl Service {
                 node: fp.clone(),
                 online: reach.contains(fp),
                 notify: String::new(),
+                card: sp.card.clone(),
+                forked: false,
             }));
         }
         sort_members(&mut participants);
@@ -158,6 +170,8 @@ impl Service {
                         .get(id)
                         .cloned()
                         .unwrap_or_else(|| NOTIFY_CALLED.into()),
+                    card: p.card.clone(),
+                    forked: false,
                 });
             }
         }
@@ -176,8 +190,15 @@ impl Service {
                         node: fp.clone(),
                         online: reach.contains(fp),
                         notify: String::new(),
+                        card: sp.card.clone(),
+                        forked: false,
                     });
                 }
+            }
+        }
+        if let Some(rep) = st.replicas.get(id) {
+            for m in &mut info.members {
+                m.forked = rep.forked().contains(&m.id);
             }
         }
         sort_members(&mut info.members);

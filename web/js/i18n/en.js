@@ -779,6 +779,7 @@ I18N.register('en', {
   'chat.me': 'me',
   'chat.name_remote': '{node} › {tab}',
   'chat.human': 'person',
+  'chat.node_low': 'old chat version',
   'chat.user_me': 'User',
   'chat.members': 'Members {n}',
   'chat.direct_open': 'Open direct chat',

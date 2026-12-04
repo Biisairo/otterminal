@@ -13,4 +13,5 @@
 # 사용: scripts/check-decisions.sh
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-$(sed -n 's/^channel = "\(.*\)"/\1/p' rust/rust-toolchain.toml)}"
 exec cargo run -q --locked --manifest-path rust/Cargo.toml -p otter-scripts-gen-decisions -- -check

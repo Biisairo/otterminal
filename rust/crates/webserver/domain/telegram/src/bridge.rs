@@ -81,6 +81,7 @@ pub trait Host: Send + Sync {
         _room: &str,
         _text: &str,
         _call: &[String],
+        _reply: &str,
         _images: &[Vec<u8>],
     ) -> Result<(), String> {
         Err(CHAT_UNSUPPORTED.to_owned())

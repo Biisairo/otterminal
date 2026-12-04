@@ -18,7 +18,13 @@ const CHAT_THUMB_PX=160;
 const CHAT_THUMB_MAX=8<<10;
 const CHAT_THUMB_QUALITY=0.7;
 
-const TIP_CHAT_REPLY='Reply — mention the sender';
+const CHAT_HISTORY_PAGE=50;
+const CHAT_OLDER_EDGE_PX=48;
+const CHAT_QUOTE_CHARS=80;
+const CHAT_QUOTE_GONE=Object.freeze({gone:true});
+
+const TIP_CHAT_REPLY='Reply to this message — mention the sender';
+const TIP_CHAT_REPLY_CANCEL='Cancel the reply';
 const TIP_CHAT_ATTACH='Attach images (PNG, JPEG, WebP, GIF)';
 const TIP_CHAT_IMG_REMOVE='Remove this image';
 const TIP_CHAT_NOTIFY='My notification level in this room';

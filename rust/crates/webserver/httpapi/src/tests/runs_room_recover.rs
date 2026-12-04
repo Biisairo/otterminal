@@ -101,7 +101,10 @@ impl ChatDaemon for RoomDaemon {
                 let a: chatwire::CreateArgs = json::unmarshal(&p.args.0).unwrap();
                 let r = room(&format!("room-{}", rooms.len() + 2), &a.name, &a.purpose);
                 rooms.push(r.clone());
-                ok_result(&chatwire::RoomResult { room: r })
+                ok_result(&chatwire::RoomResult {
+                    room: r,
+                    ..Default::default()
+                })
             }
             chatwire::OP_RECORD if self.records.load(Ordering::SeqCst) => {
                 let a: chatwire::RoomArgs = json::unmarshal(&p.args.0).unwrap();
@@ -120,7 +123,10 @@ impl ChatDaemon for RoomDaemon {
                 if !rooms.iter().any(|x| x.id == r.id) {
                     rooms.push(r.clone());
                 }
-                ok_result(&chatwire::RoomResult { room: r })
+                ok_result(&chatwire::RoomResult {
+                    room: r,
+                    ..Default::default()
+                })
             }
             chatwire::OP_ROOMS => ok_result(&chatwire::Rooms {
                 rooms: Some(rooms.clone()),

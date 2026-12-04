@@ -121,11 +121,17 @@ class ChatViews extends Controller {
     const main=domEl('div','chat-main');
     v.log=document.createElement('div');
     v.log.className='chat-log ui-scroll';
+    v.log.addEventListener('scroll',()=>{ if(v.log.scrollTop<CHAT_OLDER_EDGE_PX) this._chatOlderView(v) });
     v.people=document.createElement('div');
     v.people.className='chat-people ui-scroll';
     main.append(v.log,v.people);
     const foot=domEl('div','chat-foot');
     v.note=domEl('div','chat-note');
+    v.replyBar=domEl('div','chat-reply-bar');
+    v.replyText=domEl('span','chat-reply-text');
+    v.replyBar.append(v.replyText,UIKit.button({icon:'x',title:TIP_CHAT_REPLY_CANCEL,kind:'ghost',size:'sm',cls:'chat-reply-cancel',
+      onClick:e=>{e.stopPropagation();this._chatReplySet(v,null)}}));
+    v.replyBar.hidden=true;
     v.input=domEl('textarea','chat-input');
     v.input.rows=2;
     v.input.placeholder=t('chat.input_ph');
@@ -140,7 +146,7 @@ class ChatViews extends Controller {
     chatImgWire(v);
     const row=domEl('div','chat-input-row');
     row.append(v.input,v.attach);
-    foot.append(v.note,v.mention,v.chips,row,v.pick);
+    foot.append(v.note,v.replyBar,v.mention,v.chips,row,v.pick);
     root.append(head,main,foot);
     return v;
   }
@@ -157,9 +163,9 @@ class ChatViews extends Controller {
     const call=chatCallsIn(text,(r&&r.people)||[],me&&me.id);
     chatImgBusy(v,true);
     const images=files.length?await chatImgUpload(v.roomId,files):[];
-    const ok=!!images&&await this.app.chat._chatSend(v.roomId,text,call,images);
+    const ok=!!images&&await this.app.chat._chatSend(v.roomId,text,call,images,v.reply&&v.reply.id);
     chatImgBusy(v,false);
-    if(ok){ v.input.value=''; chatChipsClear(v); this._chatInputFit(v) }
+    if(ok){ v.input.value=''; chatChipsClear(v); this._chatReplySet(v,null); this._chatInputFit(v) }
   }
 
   /**
@@ -220,6 +226,7 @@ class ChatViews extends Controller {
   /** FR-CUX-13: 답장 — 그 글의 보낸 이를 입력칸 앞에 `@이름` 으로 붙인다. 보낼 때 `call` 이 된다. */
   _chatReply(v,m){
     const me=this.app.chat._chatMe();
+    this._chatReplySet(v,m);
     v.input.value=chatReplyText(v.input.value,chatName(m.fromLabel,m.from,me&&me.id));
     v.input.focus();
     v.input.setSelectionRange(v.input.value.length,v.input.value.length);
@@ -298,7 +305,7 @@ class ChatViews extends Controller {
     v.order=people.map(p=>p.id);
     const sel=v.sel||new Set();
     const subs=people.map(p=>chatPersonSub(p,meId,act));
-    const sig=JSON.stringify([people.map(p=>[p.id,p.label,p.kind,p.online]),subs,[...sel]]);
+    const sig=chatPeopleSig(people,subs,sel);
     if(sig===v.peopleSig) return;
     v.peopleSig=sig;
     const head=domEl('div','chat-sub-h',t('chat.people'));
@@ -325,7 +332,9 @@ class ChatViews extends Controller {
     row.style.setProperty('--chat-c','var('+chatColorVar(p.id,meId)+')');
     const main=domEl('div','chat-person-main');
     main.append(domEl('span','chat-row-name',name),domEl('span','chat-row-sub',sub));
+    if(p.card){ const card=domEl('span','chat-person-card',p.card); card.title=p.card; main.append(card) }
     row.append(domEl('span','chat-avatar',chatInitial(name)),main);
+    if(p.forked){ const f=domEl('span','chat-forked ui-badge',t('chat.forked')); f.title=t('chat.forked_tip'); row.append(f) }
     row.addEventListener('click',e=>{
       if(this.app.chat.human._chatPeoplePick(v,p.id,e)) return;
       if(p.id!==meId&&p.online) this.app.chat._chatPersonMenu(p,{x:e.clientX,y:e.clientY});
@@ -341,6 +350,7 @@ class ChatViews extends Controller {
     const same=v.drawn.length<=list.length&&v.drawn.every((m,i)=>m===list[i]);
     const atEnd=v.log.scrollHeight-v.log.scrollTop-v.log.clientHeight<4;
     if(!same){ v.log.replaceChildren(); v.drawn=[]; v.els=[] }
+    v.quoteWant=[];
     for(let i=v.drawn.length;i<list.length;i++){
       const m=list[i],place=chatMsgPlace(v.drawn[i-1]||null,m);
       if(place.day) v.log.appendChild(domEl('div','chat-day',chatDayLabel(m.at)));
@@ -350,6 +360,7 @@ class ChatViews extends Controller {
       v.els.push(el);
     }
     if(atEnd||!same) v.log.scrollTop=v.log.scrollHeight;
+    if(v.quoteWant.length) this._chatQuoteLoad(v.roomId,v.quoteWant).then(ok=>{ if(ok) this._chatQuoteRefresh(v,meId) });
   }
 
   _chatMsgEl(v,m,meId,place,people){
@@ -368,6 +379,7 @@ class ChatViews extends Controller {
     }
     if(!mine) d.append(UIKit.button({icon:'corner-down-right',title:TIP_CHAT_REPLY,kind:'ghost',size:'sm',cls:'chat-msg-reply',
       onClick:e=>{e.stopPropagation();this._chatReply(v,m)}}));
+    if(m.reply) d.append(this._chatQuoteEl(v,m.reply,meId));
     const tags=chatCallTags(m,meId,people);
     if(tags.length) d.append(domEl('div','chat-msg-call',tags.join(' ')));
     const imgs=m.images&&m.images.length?m.images:null;
@@ -378,5 +390,79 @@ class ChatViews extends Controller {
     else body.textContent=m.text||'';
     d.append(body);
     return d;
+  }
+
+  _chatReplySet(v,m){
+    v.reply=m||null;
+    v.replyBar.hidden=!m;
+    if(!m) return;
+    const me=this.app.chat._chatMe();
+    v.replyText.textContent=t('chat.reply_to',{name:chatName(m.fromLabel,m.from,me&&me.id)})+' — '+(chatSnippet(m.text)||t('chat.reply_image'));
+  }
+
+  _chatQuotes(roomId){
+    if(!this._chatQuoteMap) this._chatQuoteMap=new Map();
+    let c=this._chatQuoteMap.get(roomId);
+    if(!c) this._chatQuoteMap.set(roomId,c=new Map());
+    return c;
+  }
+
+  _chatQuoteEl(v,id,meId){
+    const el=domEl('div','chat-msg-quote');
+    el.dataset.reply=id;
+    if(!this._chatQuoteFill(el,id,v.roomId,meId)) v.quoteWant.push(id);
+    return el;
+  }
+
+  _chatQuoteFill(el,id,roomId,meId){
+    const q=chatQuoteOf(id,this.app.chat._chatS().list(roomId),this._chatQuotes(roomId));
+    el.classList.toggle('wait',!q);
+    el.classList.toggle('gone',q===CHAT_QUOTE_GONE);
+    if(!q) el.textContent='…';
+    else if(q===CHAT_QUOTE_GONE) el.textContent=t('chat.reply_gone');
+    else el.replaceChildren(domEl('span','chat-quote-who',chatName(q.fromLabel,q.from,meId)),domEl('span','chat-quote-text',chatSnippet(q.text)||t('chat.reply_image')));
+    return !!q;
+  }
+
+  _chatQuoteRefresh(v,meId){
+    for(const el of v.log.querySelectorAll('.chat-msg-quote.wait')) this._chatQuoteFill(el,el.dataset.reply,v.roomId,meId);
+  }
+
+  async _chatQuoteLoad(roomId,ids){
+    const cache=this._chatQuotes(roomId);
+    if(!this._chatQuoteAsked) this._chatQuoteAsked=new Set();
+    const want=[...new Set(ids)].filter(id=>!cache.has(id)&&!this._chatQuoteAsked.has(id)).slice(0,CHAT_HISTORY_PAGE);
+    if(!want.length) return false;
+    for(const id of want) this._chatQuoteAsked.add(id);
+    const r=await apiPost('/api/chat/history',{room:roomId,ids:want});
+    if(!r.ok){ for(const id of want) this._chatQuoteAsked.delete(id); return false }
+    for(const x of (r.data&&r.data.messages)||[]) if(x&&x.id) cache.set(x.id,x);
+    for(const id of (r.data&&r.data.gone)||[]) cache.set(id,CHAT_QUOTE_GONE);
+    return true;
+  }
+
+  _chatOlderDone(roomId){ return !!(this._chatOlderEnd&&this._chatOlderEnd.has(roomId)) }
+
+  async _chatOlder(roomId){
+    if(!this._chatOlderEnd) this._chatOlderEnd=new Set();
+    if(!this._chatOlderBusy) this._chatOlderBusy=new Set();
+    if(this._chatOlderEnd.has(roomId)||this._chatOlderBusy.has(roomId)) return false;
+    const s=this.app.chat._chatS(),before=chatOlderCursor(s.list(roomId));
+    if(!before){ this._chatOlderEnd.add(roomId); return false }
+    this._chatOlderBusy.add(roomId);
+    const r=await apiPost('/api/chat/history',{room:roomId,before,limit:CHAT_HISTORY_PAGE});
+    this._chatOlderBusy.delete(roomId);
+    if(!r.ok) return false;
+    const got=(r.data&&r.data.messages)||[],me=this.app.chat._chatMe();
+    const added=s.merge(roomId,got,me&&me.id);
+    if(chatPageFull(got.length,s.list(roomId).length)) this._chatOlderEnd.add(roomId);
+    return added;
+  }
+
+  async _chatOlderView(v){
+    const h=v.log.scrollHeight,top=v.log.scrollTop;
+    if(!(await this._chatOlder(v.roomId))) return;
+    this._chatViewsPaint(v.roomId);
+    v.log.scrollTop=v.log.scrollHeight-h+top;
   }
 }

@@ -551,6 +551,7 @@ impl telegram::Host for TelegramHost {
         room: &str,
         text: &str,
         call: &[String],
+        reply: &str,
         images: &[Vec<u8>],
     ) -> Result<(), String> {
         let refs = images
@@ -564,6 +565,7 @@ impl telegram::Host for TelegramHost {
                 room: room.to_owned(),
                 text: text.to_owned(),
                 call: (!call.is_empty()).then(|| call.to_vec()),
+                reply: reply.to_owned(),
             },
         )?;
         self.show_mine(room, text, call, refs);

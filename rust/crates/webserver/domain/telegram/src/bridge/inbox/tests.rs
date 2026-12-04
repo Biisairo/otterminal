@@ -182,7 +182,7 @@ async fn topic_message_goes_to_room() {
     assert!(r.replies().is_empty(), "{:?}", r.replies());
 }
 
-/// FR-TGT-9: 토픽에 올린 글에 답장하면 그 글의 보낸 이를 부른다.
+/// FR-TGT-9: 토픽에 올린 글에 답장하면 그 글의 보낸 이를 부른다. CHAT_COLLAB_SRS FR-CCB-71: 원글 id 를 reply 로 싣는다.
 #[tokio::test]
 async fn reply_calls_original_sender() {
     let r = ready(true).await;
@@ -191,6 +191,7 @@ async fn reply_calls_original_sender() {
         from: AGENT.into(),
         from_label: "mac/빌드".into(),
         text: "질문".into(),
+        id: "op1".into(),
         ..ChatPost::default()
     }))
     .await;
@@ -210,6 +211,10 @@ async fn reply_calls_original_sender() {
     r.tg_msg(topic).await;
     assert_eq!(r.sends()[0].2, vec![AGENT.to_string()]);
     assert!(r.sends()[1].2.is_empty());
+    assert_eq!(
+        *r.host.sent_replies.lock().unwrap(),
+        vec!["op1".to_string(), String::new()]
+    );
 }
 
 /// FR-TGT-9: 들어가 있지 않으면 올리지 않고 토픽에 안내한다. 보내지 못하면 그렇게 알린다.

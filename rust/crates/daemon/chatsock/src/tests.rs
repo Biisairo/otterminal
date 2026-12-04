@@ -299,6 +299,7 @@ fn calls_and_delivery() {
             room: room.id.clone(),
             text: "x".into(),
             call: None,
+            reply: String::new(),
         },
     );
     let e = f.error.unwrap();
@@ -317,6 +318,7 @@ fn calls_and_delivery() {
             room: room.id.clone(),
             text: "안녕".into(),
             call: None,
+            reply: String::new(),
         },
     );
     assert!(f.error.is_none());
@@ -466,6 +468,7 @@ fn user_history() {
             room: rr.room.id.clone(),
             text: "배포함".into(),
             call: None,
+            reply: String::new(),
         },
     );
     assert!(f.error.is_none());
@@ -533,6 +536,7 @@ fn user_participant() {
             room: rr.room.id.clone(),
             text: "배포함".into(),
             call: None,
+            reply: String::new(),
         },
     );
     assert!(f.error.is_none());
@@ -638,8 +642,13 @@ fn send_with(cl: &mut Client, room: &str, text: &str, call: &[&str]) -> Frame {
             room: room.into(),
             text: text.into(),
             call: Some(call.iter().map(|s| s.to_string()).collect()),
+            reply: String::new(),
         },
     )
+}
+
+pub(crate) fn join_room(cl: &mut Client, room: &str) {
+    join(cl, room);
 }
 
 fn join(cl: &mut Client, room: &str) {
@@ -1053,6 +1062,7 @@ fn image_put_send_get() {
         text: String::new(),
         call: None,
         images: Some(vec![image.id.clone()]),
+        reply: String::new(),
     };
     h.srv
         .user_call(

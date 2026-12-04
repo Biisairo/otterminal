@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
+use otter_daemon_chatlog::Raw;
 use otter_gocompat::json::{self, RawMessage};
-use otter_shared_chatimage::ImageRef;
 use otter_shared_edge::Identity;
-use otter_shared_edgemesh::{parse_key, public_key, sign, verify};
+use otter_shared_edgemesh::{Frame, parse_key, public_key, sign, verify};
 use otter_shared_termtext as termtext;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -14,11 +16,15 @@ use crate::service::{ID_PREFIX, KIND_DIRECT, KIND_GROUP, MAX_ID, MAX_NAME, MAX_P
 
 // 프레임 종류다 (§3.9). 기록 서명은 프레임이 아니지만 같은 서명 방식을 쓴다.
 pub(crate) const FRAME_STATE: &str = "state";
-pub(crate) const FRAME_MSG: &str = "msg";
+pub(crate) const FRAME_OP: &str = "op";
 pub(crate) const FRAME_CMD: &str = "cmd";
 pub(crate) const FRAME_IMG_GET: &str = "img.get";
 pub(crate) const FRAME_IMG_PART: &str = "img.part";
 pub(crate) const FRAME_IMG_NONE: &str = "img.none";
+pub(crate) const FRAME_LOG_HAVE: &str = "log.have";
+pub(crate) const FRAME_LOG_WANT: &str = "log.want";
+pub(crate) const FRAME_LOG_OPS: &str = "log.ops";
+pub(crate) const FRAME_LOG_NONE: &str = "log.none";
 const SIGN_RECORD: &str = "room";
 
 fn no_strings(v: &Option<Vec<String>>) -> bool {
@@ -34,6 +40,10 @@ pub(crate) struct StatePart {
     pub kind: String,
     #[serde(skip_serializing_if = "no_strings")]
     pub rooms: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub key: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub card: String,
 }
 
 impl StatePart {
@@ -51,6 +61,8 @@ pub(crate) struct StateBody {
     pub key: String,
     pub epoch: i64,
     pub seq: u64,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub chat: u32,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub parts: Option<Vec<StatePart>>,
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -76,24 +88,77 @@ impl StateBody {
     }
 }
 
-/// 글 하나다. (epoch, seq) 가 보낸 노드 안의 순서다 (FR-PCH-32).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename = "chat.msgBody")]
-pub(crate) struct MsgBody {
-    pub id: String,
-    pub node: String,
-    pub epoch: i64,
-    pub seq: u64,
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chat.opBody")]
+pub struct OpBody {
+    pub h: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub p: String,
+}
+
+impl OpBody {
+    pub fn of(raw: &Raw) -> OpBody {
+        OpBody {
+            h: B64.encode(&raw.h),
+            p: raw.p.as_ref().map(|p| B64.encode(p)).unwrap_or_default(),
+        }
+    }
+
+    pub fn raw(&self) -> Option<Raw> {
+        let h = B64.decode(self.h.as_bytes()).ok()?;
+        let p = if self.p.is_empty() {
+            None
+        } else {
+            Some(B64.decode(self.p.as_bytes()).ok()?)
+        };
+        Some(Raw { h, p })
+    }
+}
+
+pub(crate) fn op_frame(raw: &Raw) -> Option<Frame> {
+    let b = json::marshal(&OpBody::of(raw)).ok()?;
+    Some(Frame {
+        t: FRAME_OP.to_string(),
+        b: RawMessage(b),
+        s: String::new(),
+    })
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chat.logHave")]
+pub(crate) struct LogHave {
+    pub rid: String,
     pub room: String,
-    pub from: String,
-    pub text: String,
-    #[serde(with = "otter_gocompat::time::json_time")]
-    pub at: OffsetDateTime,
-    /// 지정 (ISSUE_TREE_CHAT_SRS FR-CAL-1). 비면 원문에 싣지 않는다 — 옛 노드의 글과 원문이 같다.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub call: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub images: Vec<ImageRef>,
+    pub req: String,
+    pub node: String,
+    pub heights: BTreeMap<String, u32>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chat.logWant")]
+pub(crate) struct LogWant {
+    pub rid: String,
+    pub room: String,
+    pub req: String,
+    pub node: String,
+    pub author: String,
+    pub from: u32,
+    pub to: u32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chat.logOps")]
+pub(crate) struct LogOps {
+    pub rid: String,
+    pub room: String,
+    pub ops: Vec<OpBody>,
+    pub more: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chat.logNone")]
+pub(crate) struct LogNone {
+    pub rid: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -121,23 +186,6 @@ pub(crate) struct ImgPart {
 pub(crate) struct ImgNone {
     pub rid: String,
     pub id: String,
-}
-
-impl Default for MsgBody {
-    fn default() -> Self {
-        Self {
-            id: String::new(),
-            node: String::new(),
-            epoch: 0,
-            seq: 0,
-            room: String::new(),
-            from: String::new(),
-            text: String::new(),
-            at: otter_gocompat::time::zero_time(),
-            call: Vec::new(),
-            images: Vec::new(),
-        }
-    }
 }
 
 /// 방의 생성 기록이다 (FR-PCH-10·14). key 는 만든 노드의 공개키라서, 만든 노드를 모르는 노드도

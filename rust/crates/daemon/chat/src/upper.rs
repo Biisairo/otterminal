@@ -10,15 +10,17 @@ use otter_shared_termtext as termtext;
 use time::OffsetDateTime;
 
 use crate::frame::{
-    FRAME_CMD, FRAME_IMG_GET, FRAME_IMG_NONE, FRAME_IMG_PART, FRAME_MSG, FRAME_STATE, MsgBody,
-    StateBody, bound_to, open_record, valid_body, valid_id,
+    FRAME_CMD, FRAME_IMG_GET, FRAME_IMG_NONE, FRAME_IMG_PART, FRAME_LOG_HAVE, FRAME_LOG_NONE,
+    FRAME_LOG_OPS, FRAME_LOG_WANT, FRAME_OP, FRAME_STATE, OpBody, StateBody, bound_to, open_record,
+    valid_body, valid_id,
 };
 use crate::human::valid_helper_key;
 use crate::service::{
-    ID_PREFIX, KIND_AGENT, KIND_DIRECT, KIND_USER, MAX_LABEL, MAX_MARKS, MAX_NODE_ROOMS, MAX_NODES,
-    MAX_PART_ROOMS, MAX_PARTS, MAX_TEXT, Mark, Pending, Remote, Room, Service, State, part_in_room,
-    party_ok, record_locked,
+    CHAT_VERSION, ID_PREFIX, KEY_HEX, KIND_AGENT, KIND_DIRECT, KIND_USER, MAX_CARD, MAX_LABEL,
+    MAX_MARKS, MAX_NODE_ROOMS, MAX_NODES, MAX_PART_ROOMS, MAX_PARTS, MAX_TEXT, Mark, Pending,
+    Remote, Room, Service, State, local_deliveries, party_ok, record_locked,
 };
+use otter_daemon_chatlog::{Entry, Ingest, open};
 
 impl Upper for Service {
     /// 간선 계층이 넘긴 채팅 프레임이다. from 은 받은 간선 연결의 상대다.
@@ -38,6 +40,7 @@ impl Upper for Service {
         }
         let mut lines = vec![encode(&st.own)];
         lines.extend(st.nodes.values().map(|r| encode(&r.raw)));
+        lines.extend(self.linked_haves_locked(&mut st, fp));
         // 새 연결은 대개 간선이 바뀐 뒤다 — 고정 판정이 낡은 목록을 보지 않게 한다
         st.edge_cache = None;
         mesh.open(fp, lines);
@@ -78,7 +81,17 @@ fn valid_state(st: &StateBody) -> bool {
             && termtext::line(&p.label, MAX_LABEL)
             // 종류는 agent·user 뿐이다 (DIFF: Go 는 kind 를 보지 않는다).
             && (p.kind == KIND_AGENT || p.kind == KIND_USER)
+            && valid_author_key(&p.key)
+            && p.card.len() <= MAX_CARD
+            && valid_body(&p.card)
     })
+}
+
+fn valid_author_key(k: &str) -> bool {
+    k.is_empty()
+        || k.len() == KEY_HEX
+            && k.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 impl Service {
@@ -89,7 +102,24 @@ impl Service {
             if st.closed {
                 return;
             }
+            let low = st
+                .nodes
+                .get(from)
+                .is_some_and(|r| r.st.chat != CHAT_VERSION);
             match fr.t.as_str() {
+                FRAME_OP | FRAME_LOG_HAVE | FRAME_LOG_WANT | FRAME_LOG_OPS | FRAME_LOG_NONE
+                    if low =>
+                {
+                    None
+                }
+                FRAME_LOG_HAVE | FRAME_LOG_WANT => {
+                    self.on_log_req_locked(&mut st, from, &fr);
+                    None
+                }
+                FRAME_LOG_OPS | FRAME_LOG_NONE => {
+                    self.on_log_reply_locked(&mut st, from, &fr);
+                    None
+                }
                 FRAME_STATE => {
                     if self.accept_state_locked(&mut st, &fr) {
                         self.broadcast_locked(&fr, from);
@@ -106,8 +136,8 @@ impl Service {
                     }
                     None
                 }
-                FRAME_MSG => {
-                    if let Some((out, node)) = self.accept_msg_locked(&mut st, &fr) {
+                FRAME_OP => {
+                    if let Some((out, node)) = self.accept_op_locked(&mut st, &fr) {
                         self.broadcast_locked(&fr, from);
                         self.enqueue_locked(&mut st, &node, out);
                     }
@@ -159,11 +189,8 @@ impl Service {
             if st.nodes.len() >= st.max_nodes && !self.evict_locked(st) {
                 return false;
             }
-            if let Some(m) = mark {
+            if mark.is_some() {
                 st.marks.remove(&body.node);
-                if body.epoch == m.epoch {
-                    st.wins.insert(body.node.clone(), m.window());
-                }
             }
         }
         let rooms: HashMap<String, Room> = body
@@ -240,64 +267,64 @@ impl Service {
         let Some(r) = st.nodes.remove(&victim) else {
             return false;
         };
-        let mut m = Mark {
+        let m = Mark {
             epoch: r.st.epoch,
             state_seq: r.st.seq,
-            msg_max: 0,
             at: now,
             reached: r.reached,
         };
-        if let Some(w) = st.wins.remove(&victim)
-            && w.epoch == r.st.epoch
-        {
-            m.msg_max = w.max;
-        }
         remember_mark(st, victim, m, now);
         true
     }
 
-    /// 처음 보는 바른 글을 받고, 이 노드의 그 방 참가자에게 넘길 것과 낸 노드를 돌려준다. 보낸
-    /// 노드의 최신 상태에서 보낸 이가 그 방에 들어 있어야 하고, 개인채팅이면 두 참가자 중 하나여야
-    /// 한다. 같은 글과 지난 글은 보낸 노드마다의 순서 창으로 거른다 (§3.9).
-    fn accept_msg_locked(&self, st: &mut State, fr: &Frame) -> Option<(Vec<Pending>, String)> {
-        let b: MsgBody = json::unmarshal(&fr.b.0).ok()?;
-        if b.node == self.id.fingerprint || !valid_id(&b.id) || b.id.is_empty() {
+    fn accept_op_locked(&self, st: &mut State, fr: &Frame) -> Option<(Vec<Pending>, String)> {
+        let raw = json::unmarshal::<OpBody>(&fr.b.0).ok()?.raw()?;
+        let e = open(&raw).ok()?;
+        let node = e.ext.cert.node.clone();
+        if node == self.id.fingerprint || st.seen(&e.id) || !valid_op(&e, &node) {
             return None;
         }
-        let r = st.nodes.get(&b.node)?;
-        if b.epoch != r.st.epoch
-            || !verify(&r.key, FRAME_MSG, &fr.b.0, &fr.s)
-            || b.text.len() > MAX_TEXT
-            || !valid_body(&b.text)
-            || (b.text.is_empty() && b.images.is_empty())
-            || !ci::valid_refs(&b.images, &b.node)
-            || !part_in_room(&r.st, &b.from, &b.room)
+        let r = st.nodes.get(&node)?;
+        let live = r.st.chat == CHAT_VERSION
+            && r.st.parts().iter().any(|sp| {
+                sp.id == e.ext.from && sp.key == e.author && sp.rooms().contains(&e.ext.room)
+            });
+        if !live
+            || !record_locked(st, &e.ext.room).is_some_and(|rm| party_ok(rm, &node, &e.ext.from))
         {
             return None;
         }
-        if !record_locked(st, &b.room).is_some_and(|rm| party_ok(rm, &b.node, &b.from)) {
+        if !st
+            .recv_rate
+            .allow(&format!("{node}/{}", e.ext.from), self.now())
+        {
             return None;
         }
-        let (label, kind) =
-            r.st.parts()
-                .iter()
-                .rfind(|sp| sp.id == b.from)
-                .map(|sp| (sp.label.clone(), sp.kind.clone()))
-                .unwrap_or_default();
-        let w = st.wins.entry(b.node.clone()).or_default();
-        if !w.accept(b.epoch, b.seq) {
+        st.remember(&e.id);
+        for im in &e.ext.images {
+            st.img.learn(im, &e.ext.room);
+        }
+        let m = self.message_of(st, &e);
+        if !st.replicas.contains_key(&m.room) {
+            return Some((Vec::new(), node));
+        }
+        let author = e.author.clone();
+        if st.store(e) != Some(Ingest::Added) {
             return None;
         }
-        let now = self.now();
-        if !st.recv_rate.allow(&format!("{}/{}", b.node, b.from), now) {
-            return None;
-        }
-        for im in &b.images {
-            st.img.learn(im, &b.room);
-        }
-        let out = self.local_deliveries_locked(st, &b, &label, &kind);
-        Some((out, b.node))
+        self.ask_holes_locked(st, &m.room, &author);
+        Some((local_deliveries(st, &m), node))
     }
+}
+
+pub(crate) fn valid_op(e: &Entry, node: &str) -> bool {
+    e.text.len() <= MAX_TEXT
+        && valid_body(&e.text)
+        && !(e.text.is_empty() && e.ext.images.is_empty())
+        && ci::valid_refs(&e.ext.images, node)
+        && valid_id(&e.ext.room)
+        && e.ext.call.iter().all(|c| valid_id(c))
+        && e.ext.reply.as_deref().is_none_or(valid_id)
 }
 
 /// 가득 찬 번호 기억에서 밀어낼 것 — 닿은 적 없는 번호를 먼저, 그 안에서 가장 오래된 것을 고른다.

@@ -626,6 +626,7 @@ fn issue_tree_doc_covers_local_and_coord() {
 }
 
 /// ISSUE_TREE_CHAT_SRS FR-ITR-1·4~10 (TC-ITH-17 의 문장 확인): 트리 방에서 상대를 call 로 불러 주고받는다.
+/// CHAT_COLLAB_SRS FR-CCB-42 (D-CLS-21): 주고받은 글을 응답에 옮기지 않는다.
 #[test]
 fn issue_tree_doc_covers_tree_room() {
     let doc = fs::read_to_string(
@@ -638,14 +639,16 @@ fn issue_tree_doc_covers_tree_room() {
         "--chat-room",
         "chat_send",
         r#"call=["user"]"#,
-        "보냄 → <상대>: <본문>",
-        "받음 ← <보낸 이>: <요지>",
         "결정: <내용> (터미널에서|채팅에서)",
+        "터미널 응답에 옮겨 적지 않는다",
         "아무것도 하지 않고 턴을 끝낸다",
         "chat_leave",
         "promptFile",
     ] {
         assert!(doc.contains(w), "issue-tree.md 에 없음: {w}");
+    }
+    for w in ["보냄 →", "받음 ←", "응답에도"] {
+        assert!(!doc.contains(w), "issue-tree.md 에 옛 문장이 남았다: {w}");
     }
 }
 

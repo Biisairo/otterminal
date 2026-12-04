@@ -94,7 +94,7 @@ test('TC-ITH-8 방 머리 세 줄과 참가자 목록 행', async ({ page }) => 
   await page.evaluate(() => (window as any).app.testing.onToolActivity({ toolId: 't-b', state: 'working' }));
   await expect(page.locator(VIEW + ' .chat-purpose')).toHaveText('배포 점검');
   await expect(page.locator(VIEW + ' .chat-meta-text')).toHaveText('만든 이 builder · 참가자 4');
-  await expect(page.locator(VIEW + ' .chat-notify')).toHaveText('알림: 부른 글');
+  await expect(page.locator(VIEW + ' .chat-notify')).toHaveText('알림: 나에게 온 글');
   const rows = page.locator(VIEW + ' .chat-people .chat-person');
   await expect(rows.locator('.chat-row-name')).toHaveText(['나', 'builder', 'linux › User', 'linux › reviewer']);
   await expect(rows.nth(1).locator('.chat-row-sub')).toHaveText('에이전트 · 작업 중 · 알림: 모든 글');
@@ -105,7 +105,7 @@ test('TC-ITH-8 방 머리 세 줄과 참가자 목록 행', async ({ page }) => 
   await expect.poll(() => posts.filter((p) => p.op === 'notify').map((p) => p.body)).toEqual([{ room: ROOM, level: 'all' }]);
 });
 
-test('TC-ITH-8 @ 자동완성과 답장이 call 을 채운다', async ({ page }) => {
+test('TC-ITH-8 @ 자동완성과 답장이 call 을 채운다 — 답장은 reply 도 채운다(CHAT_COLLAB_SRS FR-CCB-52)', async ({ page }) => {
   const posts = await openRoom(page);
   await addMsgs(page, [{ id: '1', from: 'BBBB-x', fromLabel: 'linux/reviewer', fromKind: 'agent', text: 'hi', min: -1 }]);
   const input = page.locator(VIEW + ' .chat-input');
@@ -126,7 +126,7 @@ test('TC-ITH-8 @ 자동완성과 답장이 call 을 채운다', async ({ page })
   await input.pressSequentially('ok');
   await input.press('Enter');
   await expect.poll(() => posts.filter((p) => p.op === 'send').length).toBe(2);
-  expect(posts.filter((p) => p.op === 'send')[1].body).toEqual({ room: ROOM, text: '@linux › reviewer ok', call: ['BBBB-x'] });
+  expect(posts.filter((p) => p.op === 'send')[1].body).toEqual({ room: ROOM, text: '@linux › reviewer ok', call: ['BBBB-x'], reply: '1' });
   // 보낸 글은 바로 대화에 들고, 부른 상대가 머리에 적힌다.
   await expect(page.locator(VIEW + ' .chat-msg.mine .chat-msg-call').last()).toHaveText('@linux › reviewer');
 });

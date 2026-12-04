@@ -159,6 +159,7 @@ pub(crate) struct FakeHost {
     pub(crate) directs: StdMutex<Vec<String>>,
     pub(crate) images: StdMutex<HashMap<(String, String), Stored>>,
     pub(crate) sent_images: StdMutex<Vec<Vec<Vec<u8>>>>,
+    pub(crate) sent_replies: StdMutex<Vec<String>>,
 }
 
 impl Host for FakeHost {
@@ -187,6 +188,7 @@ impl Host for FakeHost {
         room: &str,
         text: &str,
         call: &[String],
+        reply: &str,
         images: &[Vec<u8>],
     ) -> Result<(), String> {
         if *self.fail.lock().unwrap() {
@@ -197,6 +199,7 @@ impl Host for FakeHost {
             .unwrap()
             .push((room.into(), text.into(), call.to_vec()));
         self.sent_images.lock().unwrap().push(images.to_vec());
+        self.sent_replies.lock().unwrap().push(reply.to_owned());
         Ok(())
     }
     fn chat_image(&self, node: &str, id: &str) -> Option<(String, Vec<u8>)> {

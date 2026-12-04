@@ -806,6 +806,7 @@ I18N.register('ko', {
   'chat.me': '나',
   'chat.name_remote': '{node} › {tab}',
   'chat.human': '사람',
+  'chat.node_low': '옛 채팅 판',
   'chat.user_me': '나',
   'chat.members': '참가자 {n}',
   'chat.direct_open': '개인채팅 열기',

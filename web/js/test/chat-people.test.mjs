@@ -33,7 +33,7 @@ test('TC-ITH-8 행의 부제는 종류 · 상태 · 알림 단계다', () => {
   const act = new Map([['t-b', { state: 'working' }], ['t-a', { state: 'waiting' }]]);
   assert.equal(c.chatPersonSub(people[1], ME, act), '에이전트 · 작업 중 · 알림: 모든 글');
   assert.equal(c.chatPersonSub(people[4], ME, act), '에이전트 · 대기 · 알림: 끔');
-  assert.equal(c.chatPersonSub(people[3], ME, act), '사람 · 알림: 부른 글');
+  assert.equal(c.chatPersonSub(people[3], ME, act), '사람 · 알림: 나에게 온 글');
 });
 
 test('TC-ITH-8 다른 노드의 상태와 모르는 단계는 적지 않는다', () => {
@@ -53,5 +53,5 @@ test('TC-ITH-8 방 머리 셋째 줄은 만든 이 · 참가자 수다', () => {
 
 test('TC-ITH-8 알림 단계 이름', () => {
   const c = ctx();
-  assert.deepEqual(['all', 'called', 'off', ''].map((l) => c.chatNotifyLabel(l)), ['모든 글', '부른 글', '끔', '부른 글']);
+  assert.deepEqual(['all', 'called', 'off', ''].map((l) => c.chatNotifyLabel(l)), ['모든 글', '나에게 온 글', '끔', '나에게 온 글']);
 });

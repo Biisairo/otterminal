@@ -1,6 +1,19 @@
 use super::*;
 
 #[test]
+fn notify_wakes_called_or_open() {
+    let to = |v: &[&str]| v.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
+    assert!(notify_wakes(NOTIFY_CALLED, true, &to(&["me"]), ""));
+    assert!(notify_wakes(NOTIFY_CALLED, false, &[], ""));
+    assert!(!notify_wakes(NOTIFY_CALLED, false, &to(&["other"]), ""));
+    assert!(!notify_wakes(NOTIFY_CALLED, false, &[], "op1"));
+    assert!(notify_wakes("", false, &[], ""));
+    assert!(!notify_wakes("", false, &to(&["other"]), ""));
+    assert!(notify_wakes(NOTIFY_ALL, false, &to(&["other"]), "op1"));
+    assert!(!notify_wakes(NOTIFY_OFF, true, &[], ""));
+}
+
+#[test]
 fn human_ops_are_humancmd() {
     assert_eq!(OP_KILL, otter_shared_humancmd::OP_KILL);
     assert_eq!(OP_KICK, otter_shared_humancmd::OP_KICK);

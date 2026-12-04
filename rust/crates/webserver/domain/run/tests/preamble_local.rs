@@ -152,7 +152,7 @@ fn github_coord_worker_does_not_close_issue() {
     has_none(&p, &["otterctl issue", "원본 폴더"]);
 }
 
-/// FR-ITR-4·5·7·8·9: 트리 방이 있으면 통신은 트리 방에서 받을 상대를 call 로 부른다. otterctl msg 를 쓰지 않는다.
+/// FR-ITR-4·5·8·9, CHAT_COLLAB_SRS FR-CCB-42: 트리 방이 있으면 통신은 트리 방에서 받을 상대를 call 로 부른다. otterctl msg 를 쓰지 않는다.
 #[test]
 fn tree_room_replaces_msg() {
     let mut r = rec("o/r#1", "", "");
@@ -169,13 +169,12 @@ fn tree_room_replaces_msg() {
             r#"chat_send room=room-9 call=["coord-1"] text="완료 otter#1›3"#,
             r#"call=["user"]"#,
             "결정: <내용> (터미널에서|채팅에서)",
-            "보냄 → <상대>: <본문>",
-            "받음 ← <보낸 이>: <요지>",
+            "터미널 응답에 옮겨 적지 않는다",
             "chat_read",
             "아무것도 하지 않고 턴을 끝낸다",
         ],
     );
-    has_none(&p, &["otterctl msg --to"]);
+    has_none(&p, &["otterctl msg --to", "보냄 →", "받음 ←", "응답에도"]);
 }
 
 /// coord 일꾼도 트리 방이 있으면 조정자를 call 로 부른다.

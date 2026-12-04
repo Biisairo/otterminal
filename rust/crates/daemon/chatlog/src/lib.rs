@@ -60,6 +60,7 @@ impl Cert {
 pub struct ChatExt {
     pub room: String,
     pub from: String,
+    pub at: i64,
     pub call: Vec<String>,
     pub reply: Option<String>,
     pub images: Vec<ImageRef>,
@@ -123,7 +124,12 @@ pub fn open(raw: &Raw) -> Result<Entry, Reject> {
         None => String::new(),
     };
     let author = op.header.verifying_key;
-    if !op.header.extensions.cert.check(&op.header.extensions.from, &author) {
+    if !op
+        .header
+        .extensions
+        .cert
+        .check(&op.header.extensions.from, &author)
+    {
         return Err(Reject::BadCert);
     }
     Ok(Entry {
@@ -185,10 +191,12 @@ impl Writer {
         call: &[String],
         reply: Option<&str>,
         images: &[ImageRef],
+        at: i64,
     ) -> Option<Raw> {
         let ext = ChatExt {
             room: room.to_string(),
             from: self.pid.clone(),
+            at,
             call: call.to_vec(),
             reply: reply.map(str::to_string),
             images: images.to_vec(),
@@ -319,14 +327,20 @@ impl Replica {
             && let Some(prev) = e.seq.checked_sub(1).and_then(|s| log.entries.get(&s))
             && validate_backlink(&prev.header, &e.header).is_err()
         {
-            let second = e.header.backlink.map_or_else(|| e.id.clone(), |h| h.to_hex());
+            let second = e
+                .header
+                .backlink
+                .map_or_else(|| e.id.clone(), |h| h.to_hex());
             found = Some(fork(prev.seq, &prev.id, second));
         }
         if found.is_none()
             && let Some(next) = e.seq.checked_add(1).and_then(|s| log.entries.get(&s))
             && validate_backlink(&e.header, &next.header).is_err()
         {
-            let second = next.header.backlink.map_or_else(|| next.id.clone(), |h| h.to_hex());
+            let second = next
+                .header
+                .backlink
+                .map_or_else(|| next.id.clone(), |h| h.to_hex());
             found = Some(fork(e.seq, &e.id, second));
         }
         if let Some(f) = found {
@@ -375,6 +389,22 @@ impl Replica {
                     gaps.push((author.clone(), expect, seq - 1));
                 }
                 expect = seq + 1;
+            }
+        }
+        gaps
+    }
+
+    pub fn holes(&self) -> Vec<(String, SeqNum, SeqNum)> {
+        let mut gaps = Vec::new();
+        for (author, log) in &self.logs {
+            let mut prev: Option<SeqNum> = None;
+            for seq in log.entries.keys() {
+                if let Some(p) = prev
+                    && *seq > p + 1
+                {
+                    gaps.push((author.clone(), p + 1, seq - 1));
+                }
+                prev = Some(*seq);
             }
         }
         gaps

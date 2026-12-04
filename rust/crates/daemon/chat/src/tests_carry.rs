@@ -37,7 +37,6 @@ fn carry_keeps_rooms_parts_notify_and_order() {
     let after = s2.export();
     assert_eq!(after.epoch, carry.epoch, "epoch 를 새로 만들었다");
     assert!(after.seq > carry.seq, "상태 순번이 뒤로 갔다");
-    assert!(after.msg_seq >= carry.msg_seq, "글 순번이 뒤로 갔다");
     s2.send(&a.id, &room.id, "after").unwrap();
 }
 
@@ -73,4 +72,61 @@ fn carried_room_goes_when_last_carried_part_leaves() {
     assert_eq!(s2.export().rooms.len(), 1);
     s2.unregister(&a.id);
     assert!(s2.export().rooms.is_empty(), "아무도 없는 방이 남았다");
+}
+
+#[test]
+fn carry_keeps_author_key_and_replica() {
+    let (id, _dir) = new_identity();
+    let s1 = Service::new(Options::new(id.clone()));
+    let a = s1.register("n/a", KIND_AGENT);
+    let room = s1.create(&a.id, "tree", "").unwrap();
+    s1.send(&a.id, &room.id, "before").unwrap();
+    let key = s1.lock().parts[&a.id]
+        .writer
+        .as_ref()
+        .unwrap()
+        .public()
+        .to_hex();
+    let carry = round_trip(&s1.export());
+    s1.close();
+
+    let mut o = Options::new(id);
+    o.carry = Some(carry);
+    let s2 = Service::new(o);
+    assert_eq!(
+        s2.lock().parts[&a.id]
+            .writer
+            .as_ref()
+            .unwrap()
+            .public()
+            .to_hex(),
+        key
+    );
+    s2.send(&a.id, &room.id, "after").unwrap();
+    let h = s2.history(&a.id, &room.id).unwrap();
+    let texts: Vec<&str> = h.iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(texts, ["before", "after"]);
+    let st = s2.lock();
+    let rep = &st.replicas[&room.id];
+    assert!(rep.forked().is_empty());
+    assert!(rep.missing().is_empty());
+}
+
+#[test]
+fn carry_drops_tampered_ops() {
+    let (id, _dir) = new_identity();
+    let s1 = Service::new(Options::new(id.clone()));
+    let a = s1.register("n/a", KIND_AGENT);
+    let room = s1.create(&a.id, "tree", "").unwrap();
+    s1.send(&a.id, &room.id, "before").unwrap();
+    let mut carry = round_trip(&s1.export());
+    for r in &mut carry.replicas {
+        for op in &mut r.ops {
+            op.p = "dGFtcGVyZWQ=".into();
+        }
+    }
+    let mut o = Options::new(id);
+    o.carry = Some(carry);
+    let s2 = Service::new(o);
+    assert!(s2.history(&a.id, &room.id).unwrap().is_empty());
 }

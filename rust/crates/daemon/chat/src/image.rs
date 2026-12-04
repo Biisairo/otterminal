@@ -178,7 +178,7 @@ impl Images {
     }
 }
 
-fn node_may_read(st: &State, req: &StateBody, room: &str) -> bool {
+pub(crate) fn node_may_read(st: &State, req: &StateBody, room: &str) -> bool {
     let Some(rm) = record_locked(st, room) else {
         return false;
     };

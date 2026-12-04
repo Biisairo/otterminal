@@ -7,9 +7,7 @@ use time::OffsetDateTime;
 use crate::image::Store;
 use otter_shared_edgemesh::sign_frame;
 
-use crate::frame::{
-    FRAME_IMG_GET, FRAME_IMG_NONE, FRAME_IMG_PART, FRAME_MSG, ImgGet, ImgPart, MsgBody,
-};
+use crate::frame::{FRAME_IMG_GET, FRAME_IMG_NONE, FRAME_IMG_PART, ImgGet, ImgPart};
 use crate::tests::{
     FakePeer, eventually, link, must_code, never, new_fake_peer, new_test_node, part, rt,
     until_online_part,
@@ -268,33 +266,15 @@ fn received_refs_must_be_valid() {
                 r
             })
             .collect();
-        let fnode = f.fp();
-        let fid = f.id.clone();
-        let body = |seq: u64, text: &str, images: Vec<ImageRef>| MsgBody {
-            id: format!("m{seq}"),
-            node: fnode.clone(),
-            epoch: 1,
-            seq,
-            room: room.id.clone(),
-            from: from.clone(),
-            text: text.into(),
-            at: OffsetDateTime::now_utc(),
-            call: Vec::new(),
-            images,
-        };
-        for b in [
-            body(1, "x", vec![foreign]),
-            body(2, "x", five),
-            body(3, "", Vec::new()),
-        ] {
-            let fr = sign_frame(&fid, FRAME_MSG, &b).unwrap();
+        for (text, images) in [("x", vec![foreign]), ("x", five), ("", Vec::new())] {
+            let fr = f.op_full(&room.id, &from, text, &[], &images);
             f.write(&fr).await;
         }
         never("규칙을 어긴 이미지 글이 전달된다", || {
             !a.deliveries(&pa.id).is_empty()
         })
         .await;
-        let fr = sign_frame(&fid, FRAME_MSG, &body(4, "", vec![good.clone()])).unwrap();
+        let fr = f.op_full(&room.id, &from, "", &[], std::slice::from_ref(&good));
         f.write(&fr).await;
         eventually("바른 이미지 글이 전달된다", || {
             a.deliveries(&pa.id).len() == 1
@@ -334,23 +314,7 @@ fn same_id_from_other_node_does_not_shadow() {
         let bytes = png(6, 6, 300);
         let r = a.put_image(&pa.id, &room.id, bytes.clone(), "").unwrap();
         let forged = ci::make_ref(&r.id, &f.fp(), &png(6, 6, 200), "").unwrap();
-        let fr = sign_frame(
-            &f.id,
-            FRAME_MSG,
-            &MsgBody {
-                id: "m1".into(),
-                node: f.fp(),
-                epoch: 1,
-                seq: 1,
-                room: room.id.clone(),
-                from: from.clone(),
-                text: String::new(),
-                at: OffsetDateTime::now_utc(),
-                call: Vec::new(),
-                images: vec![forged],
-            },
-        )
-        .unwrap();
+        let fr = f.op_full(&room.id, &from, "", &[], &[forged]);
         f.write(&fr).await;
         eventually("C 가 가짜 글을 받는다", || {
             c.deliveries(&pc.id).len() == 1

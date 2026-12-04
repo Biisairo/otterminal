@@ -63,6 +63,7 @@ struct SendImages {
     text: String,
     call: Option<Vec<String>>,
     images: Vec<String>,
+    reply_to: String,
 }
 
 fn old(m: &std::fs::Metadata, now: SystemTime) -> bool {
@@ -300,6 +301,7 @@ impl ChatMcp {
             text: a.text,
             call: a.call.filter(|c| !c.is_empty()),
             images: Some(ids),
+            reply: a.reply_to,
         };
         let res: Result<RawMessage, ToolResult> = json::marshal(&send)
             .map_err(|e| tool_error(chatwire::CODE_BAD_REQUEST, &e.to_string()))

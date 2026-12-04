@@ -730,7 +730,7 @@ fn ctx_hook_carries_chat_unread() {
     );
     assert_eq!(
         out,
-        "{\"hookSpecificOutput\":{\"additionalContext\":\"[otterminal chat] 읽지 않은 글 3건. 하던 일을 마친 뒤 chat_read 로 확인한다.\",\"hookEventName\":\"PostToolUse\"}}\n"
+        "{\"hookSpecificOutput\":{\"additionalContext\":\"[otterminal chat] 읽지 않은 글 3건. 지금 걸음을 마치는 대로 chat_read 로 읽고, 나를 부른 글에는 채팅으로 답한다.\",\"hookEventName\":\"PostToolUse\"}}\n"
     );
 }
 
@@ -786,7 +786,7 @@ fn chat_wait_wakes_with_counts() {
     assert_eq!((rc, out.as_str()), (2, ""));
     assert_eq!(
         err,
-        "[otterminal chat] 읽지 않은 글 3건(나를 부른 글 1건). chat_read 로 확인한다.\n"
+        "[otterminal chat] 읽지 않은 글 3건(나를 부른 글 1건). chat_read 로 읽고, 나를 부른 글에는 채팅으로 답한다.\n"
     );
 }
 
@@ -857,7 +857,7 @@ fn chat_wait_rewaits_after_daemon_swap() {
         (rc, err.as_str()),
         (
             2,
-            "[otterminal chat] 읽지 않은 글 2건(나를 부른 글 0건). chat_read 로 확인한다.\n"
+            "[otterminal chat] 읽지 않은 글 2건(나를 부른 글 0건). chat_read 로 읽고, 나를 부른 글에는 채팅으로 답한다.\n"
         )
     );
 }
@@ -945,7 +945,7 @@ fn chat_wait_chat_first_collects_messages() {
     assert_eq!(rc, 2);
     assert_eq!(
         err,
-        "[otterminal chat] 읽지 않은 글 1건(나를 부른 글 1건). chat_read 로 확인한다.\n셋\n"
+        "[otterminal chat] 읽지 않은 글 1건(나를 부른 글 1건). chat_read 로 읽고, 나를 부른 글에는 채팅으로 답한다.\n셋\n"
     );
 }
 

@@ -3,11 +3,15 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use otter_daemon_chatlog::{Writer, WriterCarry, open};
 use otter_gocompat::json::RawMessage;
+use otter_shared_edge::Identity;
 use serde::{Deserialize, Serialize};
 
-use crate::frame::{SignedRecord, open_record};
-use crate::service::{Part, Participant, Room, Service, State, drop_unclaimed};
+use crate::frame::{OpBody, SignedRecord, open_record, valid_body};
+use crate::service::{
+    MAX_CARD, Part, Participant, Room, Service, State, drop_unclaimed, sync_replicas,
+};
 
 /// 넘기는 채팅 상태다. 순번을 이어 다른 노드가 이 노드의 글을 새 것으로 본다.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -15,10 +19,16 @@ use crate::service::{Part, Participant, Room, Service, State, drop_unclaimed};
 pub struct Carry {
     pub epoch: i64,
     pub seq: u64,
-    #[serde(rename = "msgSeq")]
-    pub msg_seq: u64,
     pub parts: Vec<CarryPart>,
     pub rooms: Vec<CarryRoom>,
+    pub replicas: Vec<CarryReplica>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CarryReplica {
+    pub room: String,
+    pub ops: Vec<OpBody>,
 }
 
 /// 이 노드의 참가자 하나다.
@@ -33,6 +43,8 @@ pub struct CarryPart {
     #[serde(rename = "peerSeen")]
     pub peer_seen: Vec<String>,
     pub notify: BTreeMap<String, String>,
+    pub writer: WriterCarry,
+    pub card: String,
 }
 
 /// 방의 생성 기록 원문과 서명이다. 되살릴 때 서명을 다시 본다.
@@ -68,6 +80,8 @@ impl Service {
                     .iter()
                     .map(|(k, v)| (k.clone(), v.clone()))
                     .collect(),
+                writer: p.writer.as_ref().map(Writer::export).unwrap_or_default(),
+                card: p.card.clone(),
             })
             .collect();
         parts.sort_by(|a, b| a.id.cmp(&b.id));
@@ -80,21 +94,29 @@ impl Service {
             })
             .collect();
         rooms.sort_by(|a, b| a.b.0.cmp(&b.b.0));
+        let mut replicas: Vec<CarryReplica> = st
+            .replicas
+            .values()
+            .map(|r| CarryReplica {
+                room: r.room().to_string(),
+                ops: r.raws().iter().map(OpBody::of).collect(),
+            })
+            .collect();
+        replicas.sort_by(|a, b| a.room.cmp(&b.room));
         Carry {
             epoch: st.epoch,
             seq: st.seq,
-            msg_seq: st.msg_seq,
             parts,
             rooms,
+            replicas,
         }
     }
 }
 
 /// 넘겨받은 상태를 세운다. 서명이 맞지 않는 방 기록은 버리고, 없는 방은 참가자에게서 지운다.
-pub(crate) fn restore_locked(st: &mut State, c: Carry) {
+pub(crate) fn restore_locked(st: &mut State, id: &Identity, c: Carry) {
     st.epoch = c.epoch;
     st.seq = c.seq;
-    st.msg_seq = c.msg_seq;
     for r in c.rooms {
         let rec = SignedRecord { b: r.b, s: r.s };
         if let Some(body) = open_record(&rec) {
@@ -111,6 +133,12 @@ pub(crate) fn restore_locked(st: &mut State, c: Carry) {
             .into_iter()
             .filter(|(r, _)| rooms.contains(r))
             .collect();
+        let writer = Writer::restore(id, &p.id, &p.writer).or_else(|| Writer::generate(id, &p.id));
+        let card = if p.card.len() <= MAX_CARD && valid_body(&p.card) {
+            p.card
+        } else {
+            String::new()
+        };
         st.parts.insert(
             p.id.clone(),
             Part {
@@ -123,8 +151,22 @@ pub(crate) fn restore_locked(st: &mut State, c: Carry) {
                 left: p.left.into_iter().collect(),
                 peer_seen: p.peer_seen.into_iter().collect(),
                 notify,
+                writer,
+                card,
             },
         );
     }
     drop_unclaimed(st);
+    sync_replicas(st);
+    for r in c.replicas {
+        for op in r.ops {
+            let Some(e) = op.raw().and_then(|raw| open(&raw).ok()) else {
+                continue;
+            };
+            if e.ext.room == r.room {
+                st.remember(&e.id);
+                st.store(e);
+            }
+        }
+    }
 }

@@ -17,8 +17,6 @@ use crate::render::{MESSAGE_MAX, chat_md_html, esc};
 pub(crate) const ME_CALL_NAME: &str = "나";
 /// 사람 참가자를 부르는 call 항목 (FR-CAL-1).
 const CALL_USER: &str = "user";
-const NOTIFY_ALL: &str = "all";
-const NOTIFY_OFF: &str = "off";
 const FENCE: &str = "```";
 /// 머리 줄과 다시 연 코드 블록 줄을 위해 조각마다 남겨 두는 UTF-16 단위.
 const CHUNK_RESERVE: usize = 256;
@@ -42,6 +40,8 @@ pub struct ChatPost {
     /// 사람 참가자(나)가 보낸 글인가.
     pub mine: bool,
     pub images: Vec<ChatImage>,
+    pub id: String,
+    pub reply: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -118,7 +118,7 @@ impl Bridge {
                 match self.send_alarm(c, m.clone()).await {
                     Ok(s) => {
                         if !p.mine {
-                            self.lock().senders.remember(s.message_id, &p.from);
+                            self.lock().senders.remember(s.message_id, &p.from, &p.id);
                         }
                         break;
                     }
@@ -144,7 +144,7 @@ impl Bridge {
 }
 
 /// 사용자의 깨울 글인가 (FR-TGT-8 · FR-CAL-5·7). 내 글은 깨우지 않는다. 방의 알림 단계가 all 이면 모든 글,
-/// off 면 없음, 그 밖(called·빈 값)이면 나를 부른 글이다.
+/// off 면 없음, 그 밖(called·빈 값)이면 나를 부른 글과 아무도 부르지 않은 글이다(CHAT_COLLAB_SRS FR-CCB-43).
 pub(crate) fn wakes(view: &ChatView, p: &ChatPost) -> bool {
     if p.mine {
         return false;
@@ -154,11 +154,7 @@ pub(crate) fn wakes(view: &ChatView, p: &ChatPost) -> bool {
         .iter()
         .find(|r| r.id == p.room)
         .map_or("", |r| r.notify.as_str());
-    match level {
-        NOTIFY_ALL => true,
-        NOTIFY_OFF => false,
-        _ => p.called,
-    }
+    otter_shared_chatwire::notify_wakes(level, p.called, &p.call, &p.reply)
 }
 
 /// 머리 줄: `<b>보낸 이</b> HH:MM` 에 부른 상대가 있으면 ` · @이름 …` 을 붙인다 (FR-TGT-7).

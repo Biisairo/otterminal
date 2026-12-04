@@ -111,3 +111,26 @@ function chatResumeTop(list,mark,topOf){
 function chatInputHeight(content,min,viewHeight){
   return Math.max(min,Math.min(content,Math.floor(viewHeight/2)));
 }
+
+function chatSnippet(text){
+  const s=String(text??'').replace(/\s+/g,' ').trim();
+  const cs=[...s];
+  return cs.length>CHAT_QUOTE_CHARS?cs.slice(0,CHAT_QUOTE_CHARS).join('')+'…':s;
+}
+
+function chatQuoteOf(id,list,cache){
+  return list.find(x=>x.id===id)||cache.get(id)||null;
+}
+
+function chatOlderCursor(list){
+  const m=list.find(x=>x.id&&!String(x.id).startsWith(CHAT_LOCAL_PREFIX));
+  return m?m.id:'';
+}
+
+function chatPageFull(got,have){
+  return got<CHAT_HISTORY_PAGE||have>=CHAT_KEEP;
+}
+
+function chatPeopleSig(people,subs,sel){
+  return JSON.stringify([people.map(p=>[p.id,p.label,p.kind,p.online,p.card||'',!!p.forked]),subs,[...sel]]);
+}

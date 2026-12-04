@@ -271,7 +271,7 @@ fn chat_mcp_initialize_and_list() {
         .collect();
     assert_eq!(
         names.join(" "),
-        "chat_online chat_rooms chat_create chat_direct chat_join chat_leave chat_send chat_read chat_image chat_notify"
+        "chat_online chat_rooms chat_create chat_direct chat_join chat_leave chat_send chat_read chat_image chat_notify chat_history chat_status"
     );
     let r = h.rpc("bogus/method", Value::Null);
     assert_eq!(r["error"]["code"], json!(-32601), "{r}");
@@ -419,7 +419,7 @@ fn chat_mcp_read_bytes() {
     d.settle();
     assert_eq!(
         h.tool("chat_read", Value::Null).0,
-        r#"{"dropped":0,"rooms":[{"room":"r1","kind":"group","name":"auth","purpose":"p-auth","messages":[{"from":"x","label":"mac/x","kind":"","node":"","at":1,"text":"a\u003cb","called":false}]}]}"#
+        r#"{"dropped":0,"rooms":[{"room":"r1","kind":"group","name":"auth","purpose":"p-auth","messages":[{"id":"1","from":"x","label":"mac/x","kind":"","node":"","at":1,"text":"a\u003cb","called":false}]}]}"#
     );
 }
 
@@ -530,6 +530,38 @@ fn chat_mcp_without_session() {
     d.quiet();
 }
 
+fn other_frame(id: &str, room: &str, text: &str) -> chatwire::Frame {
+    let mut f = msg_frame(id, room, "auth", text);
+    if let Some(m) = f.msg.as_mut() {
+        m.call = vec!["someone-else".to_owned()];
+    }
+    f
+}
+
+fn reply_frame(id: &str, room: &str, text: &str) -> chatwire::Frame {
+    let mut f = msg_frame(id, room, "auth", text);
+    if let Some(m) = f.msg.as_mut() {
+        m.reply = "op-0".to_owned();
+    }
+    f
+}
+
+/// CHAT_COLLAB_SRS FR-CCB-43: 기본 단계(called)는 아무도 부르지 않은 글에도 깨운다. 다른 이를 부른 글과 답장은 깨우지 않는다.
+#[test]
+fn chat_mcp_wake_open_message() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    wake_ask(&d, 1);
+    d.send(&other_frame("1", "r1", "다른 이를 부름"));
+    d.send(&reply_frame("2", "r1", "남의 글에 답장"));
+    d.quiet();
+    d.send(&msg_frame("3", "r1", "auth", "모두에게"));
+    let w = d.next(chatwire::TYPE_WAKE);
+    assert_eq!((w.n, w.total, w.called), (1, 3, 0));
+}
+
 fn called_frame(id: &str, room: &str, text: &str) -> chatwire::Frame {
     let mut f = msg_frame(id, room, "auth", text);
     if let Some(m) = f.msg.as_mut() {
@@ -635,7 +667,7 @@ fn chat_mcp_read_has_called() {
     assert_eq!(msgs[1]["called"], json!(true));
 }
 
-/// FR-CAL-9~11: 기본 단계(called)에서는 부른 글만 깨운다. 답은 개수만 싣고, 답한 글에는 표식을
+/// FR-CAL-9~11: 기본 단계(called)에서는 다른 이를 부른 글로 깨우지 않는다. 답은 개수만 싣고, 답한 글에는 표식을
 /// 붙여 같은 글로 두 번 깨우지 않는다. 깨울 글이 없으면 생길 때까지 답하지 않는다.
 #[test]
 fn chat_mcp_wake_called_once() {
@@ -643,7 +675,7 @@ fn chat_mcp_wake_called_once() {
     let d = h.daemon();
     h.start();
     d.next(chatwire::TYPE_HELLO);
-    d.send(&msg_frame("1", "r1", "auth", "a"));
+    d.send(&other_frame("1", "r1", "a"));
     d.send(&called_frame("2", "r1", "b"));
     wake_ask(&d, 5);
     let w = d.next(chatwire::TYPE_WAKE);
@@ -651,7 +683,7 @@ fn chat_mcp_wake_called_once() {
 
     wake_ask(&d, 6);
     d.quiet();
-    d.send(&msg_frame("3", "r1", "auth", "c"));
+    d.send(&other_frame("3", "r1", "c"));
     d.quiet();
     d.send(&called_frame("4", "r1", "d"));
     let w = d.next(chatwire::TYPE_WAKE);
@@ -733,7 +765,7 @@ fn chat_mcp_notify_levels() {
 
     wake_ask(&d, 1);
     d.send(&called_frame("1", "r2", "off 방의 부른 글"));
-    d.send(&msg_frame("2", "r3", "x", "실패한 단계의 방"));
+    d.send(&other_frame("2", "r3", "실패한 단계의 방"));
     d.quiet();
     d.send(&msg_frame("3", "r1", "auth", "all 방"));
     let w = d.next(chatwire::TYPE_WAKE);
@@ -741,7 +773,7 @@ fn chat_mcp_notify_levels() {
 
     tool_ok(&mut h, &d, "chat_leave", json!({"room": "r1"}), ok);
     wake_ask(&d, 2);
-    d.send(&msg_frame("4", "r1", "auth", "나간 뒤 기본값"));
+    d.send(&other_frame("4", "r1", "나간 뒤 기본값"));
     d.quiet();
 
     tool_ok(
@@ -758,7 +790,7 @@ fn chat_mcp_notify_levels() {
     d2.next(chatwire::TYPE_HELLO);
     h.tool_recv();
     wake_ask(&d2, 1);
-    d2.send(&msg_frame("5", "r4", "x", "새 참가자는 기본값"));
+    d2.send(&other_frame("5", "r4", "새 참가자는 기본값"));
     d2.quiet();
 }
 
@@ -1043,4 +1075,203 @@ fn chat_mcp_send_images_refuses() {
         chatwire::CODE_BAD_REQUEST
     );
     d.quiet();
+}
+
+fn from_frame(id: &str, from: &str, called: bool, reply: &str) -> chatwire::Frame {
+    let mut f = msg_frame(id, "r1", "auth", id);
+    if let Some(m) = f.msg.as_mut() {
+        m.from = from.to_owned();
+        m.called = called;
+        m.reply = reply.to_owned();
+        m.call = if called {
+            vec!["pid-1".to_owned()]
+        } else {
+            Vec::new()
+        };
+    }
+    f
+}
+
+fn read_ids(h: &mut Harness, args: Value) -> Vec<String> {
+    let v: Value = serde_json::from_str(&h.tool("chat_read", args).0).unwrap();
+    v["rooms"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|r| r["messages"].as_array().unwrap().clone())
+        .map(|m| m["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// CHAT_COLLAB_SRS FR-CCB-40·42: 안내문에 협업 예절과 채팅 방처럼 쓰는 법이 있다.
+#[test]
+fn chat_mcp_instructions_have_collab_etiquette() {
+    let mut h = Harness::new("s1");
+    let _d = h.daemon();
+    h.start();
+    let r = h.rpc("initialize", json!({}));
+    let ins = r["result"]["instructions"].as_str().unwrap();
+    for w in [
+        "끼어들지 않는다",
+        "chat_status",
+        "chat_history",
+        "대안",
+        "꼭 답한다",
+        "넘긴다",
+        "채팅으로 답한다",
+        "받았다는 짧은 답",
+        "받았다고 응하고",
+        r#"call=["user"]"#,
+        "터미널 응답에 옮겨 적지 않는다",
+        "지금 걸음을 마치는 대로",
+    ] {
+        assert!(ins.contains(w), "안내문에 {w:?} 가 없다");
+    }
+    for w in ["지난 대화는 없다", "하던 일을 마친 뒤"] {
+        assert!(!ins.contains(w), "옛 문장이 남았다: {w}");
+    }
+}
+
+/// FR-CCB-21·24: 골라 읽기와 peek, 글마다 id·call·reply_to.
+#[test]
+fn chat_mcp_read_filters_and_peek() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    d.send(&from_frame("1", "x", false, ""));
+    d.send(&from_frame("2", "y", true, "1"));
+    d.send(&from_frame("3", "y", false, ""));
+    d.settle();
+    let v: Value = serde_json::from_str(&h.tool("chat_read", json!({"peek": true})).0).unwrap();
+    let m2 = &v["rooms"][0]["messages"][1];
+    assert_eq!(m2["reply_to"], json!("1"), "{v}");
+    assert_eq!(m2["call"], json!(["pid-1"]), "{v}");
+    assert!(
+        v["rooms"][0]["messages"][0].get("reply_to").is_none(),
+        "{v}"
+    );
+    assert_eq!(read_ids(&mut h, json!({"called_only": true})), ["2"]);
+    assert_eq!(
+        read_ids(&mut h, json!({"from": ["y"], "peek": true})),
+        ["3"]
+    );
+    assert_eq!(read_ids(&mut h, json!({"from": ["y"]})), ["3"]);
+    assert_eq!(read_ids(&mut h, json!({})), ["1"]);
+}
+
+/// FR-CCB-20: reply_to 는 데몬의 reply 로 간다.
+#[test]
+fn chat_mcp_send_reply_to() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    let c = tool_ok(
+        &mut h,
+        &d,
+        "chat_send",
+        json!({"room": "r1", "text": "답", "reply_to": "abc"}),
+        r#"{"ok":true}"#,
+    );
+    let a: chatwire::SendArgs = json::unmarshal(&c.args.0).unwrap();
+    assert_eq!((&*a.room, &*a.text, &*a.reply), ("r1", "답", "abc"));
+}
+
+/// FR-CCB-23: chat_history 는 history 를 부르고 글마다 id·reply_to 를 싣는다.
+#[test]
+fn chat_mcp_history_tool() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    h.tool_send(
+        "chat_history",
+        json!({"room": "r1", "before": "b", "from": ["x"], "ids": ["i1"], "limit": 5}),
+    );
+    let call = d.next(chatwire::TYPE_CALL);
+    assert_eq!(call.op, chatwire::OP_HISTORY);
+    let a: chatwire::HistoryArgs = json::unmarshal(&call.args.0).unwrap();
+    assert_eq!(
+        (&*a.room, &*a.before, a.from, a.ids, a.limit),
+        (
+            "r1",
+            "b",
+            Some(vec!["x".to_owned()]),
+            Some(vec!["i1".to_owned()]),
+            5
+        )
+    );
+    let m = from_frame("9", "x", false, "8").msg.unwrap();
+    let res = chatwire::History {
+        messages: Some(vec![m]),
+        gone: Some(vec!["i1".to_owned()]),
+    };
+    d.send(&reply(
+        call.n,
+        &String::from_utf8(json::marshal(&res).unwrap()).unwrap(),
+    ));
+    let (text, err) = h.tool_recv();
+    assert!(!err, "{text}");
+    let v: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(v["messages"][0]["id"], json!("9"), "{v}");
+    assert_eq!(v["messages"][0]["reply_to"], json!("8"), "{v}");
+    assert_eq!(v["gone"], json!(["i1"]), "{v}");
+}
+
+/// FR-CCB-30: chat_status 는 status 를 부른다.
+#[test]
+fn chat_mcp_status_tool() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    let c = tool_ok(
+        &mut h,
+        &d,
+        "chat_status",
+        json!({"text": "리뷰 담당"}),
+        r#"{"ok":true}"#,
+    );
+    assert_eq!(c.op, chatwire::OP_STATUS);
+    let a: chatwire::StatusArgs = json::unmarshal(&c.args.0).unwrap();
+    assert_eq!(a.text, "리뷰 담당");
+}
+
+/// FR-CCB-22: chat_join 은 카드·글 수·최근 글을 돌려주고, 최근 글은 글함에 넣지 않는다.
+#[test]
+fn chat_mcp_join_summary_not_in_inbox() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    h.tool_send("chat_join", json!({"room": "r1"}));
+    let call = d.next(chatwire::TYPE_CALL);
+    let res = chatwire::RoomResult {
+        room: chatwire::Room {
+            id: "r1".to_owned(),
+            people: Some(vec![chatwire::Member {
+                id: "p".to_owned(),
+                card: "리뷰".to_owned(),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        },
+        count: 7,
+        recent: Some(vec![from_frame("5", "p", false, "").msg.unwrap()]),
+    };
+    d.send(&reply(
+        call.n,
+        &String::from_utf8(json::marshal(&res).unwrap()).unwrap(),
+    ));
+    let (text, err) = h.tool_recv();
+    assert!(!err, "{text}");
+    let v: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(v["count"], json!(7), "{v}");
+    assert_eq!(v["room"]["people"][0]["card"], json!("리뷰"), "{v}");
+    assert_eq!(v["recent"][0]["id"], json!("5"), "{v}");
+    assert_eq!(
+        h.tool("chat_read", json!({})).0,
+        r#"{"dropped":0,"rooms":[]}"#
+    );
 }

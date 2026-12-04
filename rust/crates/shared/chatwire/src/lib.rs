@@ -51,6 +51,7 @@ pub const OP_IMAGE_GET: &str = "image_get";
 /// 사람 화면의 한 번 읽기다: 나·온라인 목록·방 목록 (§3.11).
 pub const OP_STATE: &str = "state";
 pub const OP_HISTORY: &str = "history";
+pub const OP_STATUS: &str = "status";
 /// 트리 방 규칙이다 (ISSUE_TREE_CHAT_SRS FR-ITR-2·3·10). 사람 참가자 연산이며 서버만 부른다.
 pub const OP_TREE: &str = "tree";
 pub const OP_RECORD: &str = "record";
@@ -63,6 +64,14 @@ pub const OP_KICK: &str = otter_shared_humancmd::OP_KICK;
 pub const NOTIFY_ALL: &str = "all";
 pub const NOTIFY_CALLED: &str = "called";
 pub const NOTIFY_OFF: &str = "off";
+
+pub fn notify_wakes(level: &str, called: bool, call: &[String], reply: &str) -> bool {
+    match level {
+        NOTIFY_ALL => true,
+        NOTIFY_OFF => false,
+        _ => called || (call.is_empty() && reply.is_empty()),
+    }
+}
 
 pub const CODE_BAD_REQUEST: &str = "bad_request";
 pub const CODE_DAEMON_UNAVAILABLE: &str = "daemon_unavailable";
@@ -148,6 +157,8 @@ pub struct Message {
     pub called: bool,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub images: Vec<ImageRef>,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub reply: String,
 }
 
 /// 온라인 목록의 노드 하나다. FP 는 지문 앞자리다.
@@ -159,6 +170,8 @@ pub struct Node {
     pub online: bool,
     #[serde(rename = "self")]
     pub self_: bool,
+    #[serde(rename = "chatLow", skip_serializing_if = "json::is_empty")]
+    pub chat_low: bool,
 }
 
 /// 참가자 하나다.
@@ -176,6 +189,10 @@ pub struct Member {
     /// 사람 화면의 state: 이 노드의 에이전트면 그 도구 id 다. 화면이 활동 상태를 읽는다 (FR-CUX-12).
     #[serde(skip_serializing_if = "json::is_empty")]
     pub tool: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub card: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub forked: bool,
 }
 
 /// online 의 결과다.
@@ -220,6 +237,28 @@ pub struct Rooms {
 #[serde(default, rename = "chatwire.History")]
 pub struct History {
     pub messages: Option<Vec<Message>>,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub gone: Option<Vec<String>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chatwire.HistoryArgs")]
+pub struct HistoryArgs {
+    pub room: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub before: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub from: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub ids: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub limit: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chatwire.StatusArgs")]
+pub struct StatusArgs {
+    pub text: String,
 }
 
 /// state 의 결과다. Me 는 사람 참가자다.
@@ -238,6 +277,10 @@ pub struct State {
 #[serde(default, rename = "chatwire.RoomResult")]
 pub struct RoomResult {
     pub room: Room,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub count: i64,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub recent: Option<Vec<Message>>,
 }
 
 /// leave·send 의 결과다.
@@ -296,6 +339,8 @@ pub struct SendArgs {
     pub call: Option<Vec<String>>,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub images: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub reply: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

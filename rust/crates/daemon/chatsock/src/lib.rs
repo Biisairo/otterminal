@@ -302,6 +302,7 @@ fn wire_msg(m: chat::Message) -> chatwire::Message {
         called: m.called,
         images: m.images,
         at: i64::try_from(m.at.unix_timestamp_nanos().div_euclid(1_000_000)).unwrap_or(i64::MAX),
+        reply: m.reply.unwrap_or_default(),
     }
 }
 
@@ -329,6 +330,8 @@ fn members_of(ms: &[chat::Member]) -> Vec<chatwire::Member> {
             node: termtext::cut(&m.node, FP_SHOWN).to_string(),
             online: m.online,
             notify: m.notify.clone(),
+            card: m.card.clone(),
+            forked: m.forked,
             ..chatwire::Member::default()
         })
         .collect()
@@ -344,6 +347,7 @@ fn online_of(v: &chat::OnlineView) -> chatwire::Online {
                     name: n.name.clone(),
                     online: n.online,
                     self_: n.self_,
+                    chat_low: n.chat_low,
                 })
                 .collect(),
         ),
@@ -352,7 +356,10 @@ fn online_of(v: &chat::OnlineView) -> chatwire::Online {
 }
 
 fn room_result(r: Result<chat::RoomInfo, chat::Error>) -> Result<RawMessage, CallError> {
-    marshal_raw(&chatwire::RoomResult { room: room_of(&r?) })
+    marshal_raw(&chatwire::RoomResult {
+        room: room_of(&r?),
+        ..chatwire::RoomResult::default()
+    })
 }
 
 fn ok_result(r: Result<(), chat::Error>) -> Result<RawMessage, CallError> {
@@ -588,18 +595,6 @@ impl Server {
                 });
             };
             return marshal_raw(&chatwire::RoomRecord { b, s }).map_err(CallError::wire);
-        }
-        if op == chatwire::OP_HISTORY {
-            let a: chatwire::RoomArgs = decode(args).map_err(CallError::wire)?;
-            let ms = self
-                .o
-                .chat
-                .history(&me.id, &a.room)
-                .map_err(|e| CallError::from(e).wire())?;
-            return marshal_raw(&chatwire::History {
-                messages: Some(ms.into_iter().map(wire_msg).collect()),
-            })
-            .map_err(CallError::wire);
         }
         if op == chatwire::OP_ADOPT {
             let a: chatwire::RoomRecord = decode(args).map_err(CallError::wire)?;
@@ -884,7 +879,35 @@ impl Server {
             }
             chatwire::OP_JOIN => {
                 let a: chatwire::RoomArgs = decode(args)?;
-                room_result(svc.join(pid, &a.room))
+                let info = svc.join(pid, &a.room)?;
+                let (recent, _) = svc.history_query(pid, &a.room, None, &[], &[], chat::RECENT)?;
+                marshal_raw(&chatwire::RoomResult {
+                    room: chatwire::Room {
+                        people: Some(members_of(&info.members)),
+                        ..room_of(&info)
+                    },
+                    count: i64::try_from(svc.replica_len(&a.room)).unwrap_or(i64::MAX),
+                    recent: Some(recent.into_iter().map(wire_msg).collect()),
+                })
+            }
+            chatwire::OP_HISTORY => {
+                let a: chatwire::HistoryArgs = decode(args)?;
+                let (ms, gone) = svc.history_query(
+                    pid,
+                    &a.room,
+                    (!a.before.is_empty()).then_some(a.before.as_str()),
+                    a.from.as_deref().unwrap_or_default(),
+                    a.ids.as_deref().unwrap_or_default(),
+                    usize::try_from(a.limit).unwrap_or(0),
+                )?;
+                marshal_raw(&chatwire::History {
+                    messages: Some(ms.into_iter().map(wire_msg).collect()),
+                    gone: (!gone.is_empty()).then_some(gone),
+                })
+            }
+            chatwire::OP_STATUS => {
+                let a: chatwire::StatusArgs = decode(args)?;
+                ok_result(svc.set_card(pid, &a.text))
             }
             chatwire::OP_LEAVE => {
                 let a: chatwire::RoomArgs = decode(args)?;
@@ -893,12 +916,13 @@ impl Server {
             chatwire::OP_SEND => {
                 let a: chatwire::SendArgs = decode(args)?;
                 let call = self.resolve_call(a.call.as_deref().unwrap_or_default());
-                ok_result(svc.send_images(
+                ok_result(svc.send_full(
                     pid,
                     &a.room,
                     &a.text,
                     &call,
                     a.images.as_deref().unwrap_or_default(),
+                    (!a.reply.is_empty()).then_some(a.reply.as_str()),
                 ))
             }
             chatwire::OP_IMAGE_PUT => {
@@ -1131,6 +1155,8 @@ impl Server {
 mod tests;
 #[cfg(test)]
 mod tests_carry;
+#[cfg(test)]
+mod tests_collab;
 #[cfg(test)]
 mod tests_human;
 #[cfg(test)]

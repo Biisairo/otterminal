@@ -16,7 +16,7 @@ I18N.register('ko', {
   'chat.gone': '방이 사라졌습니다.',
   'chat.agent': '에이전트',
   'chat.notify_all': '모든 글',
-  'chat.notify_called': '부른 글',
+  'chat.notify_called': '나에게 온 글',
   'chat.notify_off': '끔',
   'chat.notify_is': '알림: {level}',
   'chat.made_by': '만든 이 {name}',
@@ -40,4 +40,9 @@ I18N.register('ko', {
   'chat.img_alt': '채팅 이미지',
   'chat.img_view': '이미지 보기',
   'chat.people_n': '참가자 {n}',
+  'chat.reply_to': '답장: {name}',
+  'chat.reply_gone': '원글 없음',
+  'chat.reply_image': '(이미지)',
+  'chat.forked': '포크',
+  'chat.forked_tip': '이 참가자가 같은 순번에 서로 다른 글을 냈습니다. 이 참가자의 글은 믿을 수 없습니다.',
 });

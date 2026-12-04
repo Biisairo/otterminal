@@ -625,7 +625,7 @@ test('TC-FEA-2(9c): 갈아 끼운 _chatRepaint·_chatViewsPaint·runsPanel·_act
   app.chat.views._chatRoomShown = () => false;
   app.chat.window._chatRepaint = () => log.push('chatRepaint');
   app.chat.views._chatViewsPaint = (room) => log.push('views:' + room);
-  app.chat._onChatMessage({ msg: { room: 'r1' } });
+  app.chat._onChatMessage({ msg: { room: 'r1', call: ['x'] } });
   app.tool.life._bgRefresh = () => log.push('bg');
   app.runsPanel = () => ({ _runsRefresh: () => log.push('runs') });
   app.agents._activityRestore = () => log.push('activity');

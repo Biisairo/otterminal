@@ -15,7 +15,7 @@ I18N.register('en', {
   'chat.gone': 'This room is gone.',
   'chat.agent': 'agent',
   'chat.notify_all': 'All messages',
-  'chat.notify_called': 'Mentions',
+  'chat.notify_called': 'For me',
   'chat.notify_off': 'Off',
   'chat.notify_is': 'Notify: {level}',
   'chat.made_by': 'Created by {name}',
@@ -39,4 +39,9 @@ I18N.register('en', {
   'chat.img_alt': 'Chat image',
   'chat.img_view': 'Image',
   'chat.people_n': 'People {n}',
+  'chat.reply_to': 'Reply to {name}',
+  'chat.reply_gone': 'Original message unavailable',
+  'chat.reply_image': '(image)',
+  'chat.forked': 'fork',
+  'chat.forked_tip': 'This participant wrote two different messages at the same position. Do not trust messages from this participant.',
 });

@@ -27,26 +27,35 @@ const PEOPLE_AGENT: &str = "에이전트";
 /// 답장한 글의 보낸 이를 찾으려고 기억하는, 토픽에 올린 글의 수.
 pub(crate) const SENDERS_MAX: usize = 1024;
 
-/// 토픽에 올린 글 id → 보낸 참가자 id. 오래된 것부터 잊는다.
+/// 토픽에 올린 글 id → 보낸 참가자 id 와 채팅 글 id. 오래된 것부터 잊는다.
+pub(super) struct Outgoing {
+    pub(super) room: String,
+    pub(super) text: String,
+    pub(super) call: Vec<String>,
+    pub(super) reply: String,
+    pub(super) images: Vec<Vec<u8>>,
+}
+
 #[derive(Default)]
 pub(crate) struct Senders {
-    list: VecDeque<(i64, String)>,
+    list: VecDeque<(i64, String, String)>,
 }
 
 impl Senders {
-    pub(crate) fn remember(&mut self, msg_id: i64, from: &str) {
-        self.list.push_back((msg_id, from.to_owned()));
+    pub(crate) fn remember(&mut self, msg_id: i64, from: &str, id: &str) {
+        self.list
+            .push_back((msg_id, from.to_owned(), id.to_owned()));
         while self.list.len() > SENDERS_MAX {
             self.list.pop_front();
         }
     }
 
-    fn of(&self, msg_id: i64) -> Option<String> {
+    fn of(&self, msg_id: i64) -> Option<(String, String)> {
         self.list
             .iter()
             .rev()
-            .find(|(id, _)| *id == msg_id)
-            .map(|(_, f)| f.clone())
+            .find(|(m, _, _)| *m == msg_id)
+            .map(|(_, f, id)| (f.clone(), id.clone()))
     }
 }
 
@@ -189,10 +198,12 @@ impl Bridge {
             return true;
         };
         let mut call: Vec<String> = Vec::new();
+        let mut reply = String::new();
         if let Some(to) = &m.reply_to_message
-            && let Some(from) = self.lock().senders.of(to.message_id)
+            && let Some((from, id)) = self.lock().senders.of(to.message_id)
         {
             call.push(from);
+            reply = id;
         }
         for id in calls_in(text, &r.people, &view.me.id) {
             if !call.contains(&id) {
@@ -200,26 +211,26 @@ impl Bridge {
             }
         }
         if media {
-            self.topic_media(c, m, room, call).await;
+            self.topic_media(c, m, room, call, reply).await;
             return true;
         }
-        self.send_room(c, m, room, text.clone(), call, Vec::new())
-            .await;
+        let out = Outgoing {
+            room,
+            text: text.clone(),
+            call,
+            reply,
+            images: Vec::new(),
+        };
+        self.send_room(c, m, out).await;
         true
     }
 
-    pub(super) async fn send_room(
-        &self,
-        c: &Config,
-        m: &Message,
-        room: String,
-        text: String,
-        call: Vec<String>,
-        images: Vec<Vec<u8>>,
-    ) {
+    pub(super) async fn send_room(&self, c: &Config, m: &Message, out: Outgoing) {
         let host = Arc::clone(&self.host);
-        let res =
-            tokio::task::spawn_blocking(move || host.chat_send(&room, &text, &call, &images)).await;
+        let res = tokio::task::spawn_blocking(move || {
+            host.chat_send(&out.room, &out.text, &out.call, &out.reply, &out.images)
+        })
+        .await;
         if !matches!(res, Ok(Ok(()))) {
             infof!(None, "telegram: 토픽 글을 방에 보내지 못했다");
             self.thread_reply(c, m, SEND_FAILED_REPLY).await;

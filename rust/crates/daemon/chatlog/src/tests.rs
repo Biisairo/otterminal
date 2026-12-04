@@ -22,12 +22,15 @@ struct W {
 
 fn writer(id: &Identity, n: u8) -> W {
     let pid = pid(id, n);
-    W { w: Writer::generate(id, &pid).unwrap(), pid }
+    W {
+        w: Writer::generate(id, &pid).unwrap(),
+        pid,
+    }
 }
 
 impl W {
     fn say(&mut self, room: &str, text: &str) -> Raw {
-        self.w.write(room, text, &[], None, &[]).unwrap()
+        self.w.write(room, text, &[], None, &[], 0).unwrap()
     }
 }
 
@@ -48,7 +51,10 @@ fn tc_ccb_1_open_and_insert_three_authors() {
         }
     }
     assert_eq!(r.len(), 12);
-    assert_eq!(r.insert(open(&first.unwrap()).unwrap()).unwrap(), Ingest::Duplicate);
+    assert_eq!(
+        r.insert(open(&first.unwrap()).unwrap()).unwrap(),
+        Ingest::Duplicate
+    );
     assert!(r.missing().is_empty());
 }
 
@@ -77,16 +83,27 @@ fn tc_ccb_1_cert_from_other_node_rejected() {
     let (b, _db) = node();
     let p = pid(&a, 1);
     let mut w = Writer::generate(&b, &p).unwrap();
-    let raw = w.write("room", "x", &[], None, &[]).unwrap();
+    let raw = w.write("room", "x", &[], None, &[], 0).unwrap();
     assert!(matches!(open(&raw), Err(Reject::BadCert)));
 }
 
 #[test]
 fn tc_ccb_1_cert_for_other_participant_rejected() {
     let (id, _d) = node();
-    let c = Cert::issue(&id, &pid(&id, 1), &Writer::generate(&id, &pid(&id, 2)).unwrap().public()).unwrap();
-    assert!(!c.check(&pid(&id, 1), &Writer::generate(&id, &pid(&id, 1)).unwrap().public()));
-    assert!(!c.check(&pid(&id, 3), &Writer::generate(&id, &pid(&id, 2)).unwrap().public()));
+    let c = Cert::issue(
+        &id,
+        &pid(&id, 1),
+        &Writer::generate(&id, &pid(&id, 2)).unwrap().public(),
+    )
+    .unwrap();
+    assert!(!c.check(
+        &pid(&id, 1),
+        &Writer::generate(&id, &pid(&id, 1)).unwrap().public()
+    ));
+    assert!(!c.check(
+        &pid(&id, 3),
+        &Writer::generate(&id, &pid(&id, 2)).unwrap().public()
+    ));
 }
 
 #[test]
@@ -95,7 +112,10 @@ fn tc_ccb_1_wrong_room_rejected() {
     let mut w = writer(&id, 1);
     let raw = w.say("other", "x");
     let mut r = Replica::new("room");
-    assert!(matches!(r.insert(open(&raw).unwrap()), Err(Reject::WrongRoom)));
+    assert!(matches!(
+        r.insert(open(&raw).unwrap()),
+        Err(Reject::WrongRoom)
+    ));
 }
 
 #[test]
@@ -106,7 +126,7 @@ fn tc_ccb_1_fork_detected_with_evidence() {
     let saved = w.w.export();
     let r1 = w.say("room", "to alice");
     let mut twin = Writer::restore(&id, &w.pid, &saved).unwrap();
-    let r1b = twin.write("room", "to bob", &[], None, &[]).unwrap();
+    let r1b = twin.write("room", "to bob", &[], None, &[], 0).unwrap();
     let mut r = Replica::new("room");
     r.insert(open(&r0).unwrap()).unwrap();
     r.insert(open(&r1).unwrap()).unwrap();
@@ -119,8 +139,11 @@ fn tc_ccb_1_fork_detected_with_evidence() {
         }
         other => panic!("{other:?}"),
     }
-    let r2b = twin.write("room", "after bob", &[], None, &[]).unwrap();
-    assert!(matches!(r.insert(open(&r2b).unwrap()), Err(Reject::Fork(_))));
+    let r2b = twin.write("room", "after bob", &[], None, &[], 0).unwrap();
+    assert!(matches!(
+        r.insert(open(&r2b).unwrap()),
+        Err(Reject::Fork(_))
+    ));
     assert!(r.forked().contains(&w.pid));
     assert_eq!(r.len(), 2);
 }
@@ -152,7 +175,10 @@ fn tc_ccb_2_trim_by_count_keeps_recent() {
     assert_eq!(r.trim(5, usize::MAX), 3);
     assert_eq!(r.len(), 5);
     assert!(r.missing().is_empty());
-    assert!(matches!(r.insert(open(&raws[0]).unwrap()), Err(Reject::BelowFloor)));
+    assert!(matches!(
+        r.insert(open(&raws[0]).unwrap()),
+        Err(Reject::BelowFloor)
+    ));
     let texts: Vec<String> = r.recent(10).iter().map(|e| e.text.clone()).collect();
     assert_eq!(texts, vec!["3", "4", "5", "6", "7"]);
 }
@@ -163,7 +189,8 @@ fn tc_ccb_2_trim_by_bytes() {
     let mut w = writer(&id, 1);
     let mut r = Replica::new("room");
     for i in 0..10 {
-        r.insert(open(&w.say("room", &"x".repeat(1000 + i))).unwrap()).unwrap();
+        r.insert(open(&w.say("room", &"x".repeat(1000 + i))).unwrap())
+            .unwrap();
     }
     let before = r.bytes();
     r.trim(usize::MAX, before / 2);
@@ -179,7 +206,8 @@ fn tc_ccb_2_node_cap_trims_largest_room() {
     for (room, n) in [("big", 20), ("small", 2)] {
         let mut r = Replica::new(room);
         for i in 0..n {
-            r.insert(open(&w.say(room, &format!("{i:0>500}"))).unwrap()).unwrap();
+            r.insert(open(&w.say(room, &format!("{i:0>500}"))).unwrap())
+                .unwrap();
         }
         reps.insert(room.into(), r);
     }
@@ -235,10 +263,13 @@ fn tc_ccb_5_reply_call_images_are_signed() {
     let mut w = writer(&id, 1);
     let r0 = w.say("room", "q");
     let q = open(&r0).unwrap();
-    let raw = w.w.write("room", "a", &["user".into()], Some(&q.id), &[]).unwrap();
+    let raw =
+        w.w.write("room", "a", &["user".into()], Some(&q.id), &[], 1_234)
+            .unwrap();
     let e = open(&raw).unwrap();
     assert_eq!(e.ext.reply.as_deref(), Some(q.id.as_str()));
     assert_eq!(e.ext.call, vec!["user".to_string()]);
+    assert_eq!(e.ext.at, 1_234);
 }
 
 #[test]
@@ -270,7 +301,7 @@ fn tc_ccb_2_writer_carry_restores_chain() {
     let saved = w.w.export();
     let mut back = Writer::restore(&id, &w.pid, &saved).unwrap();
     assert_eq!(back.public(), w.w.public());
-    let raw = back.write("room", "1", &[], None, &[]).unwrap();
+    let raw = back.write("room", "1", &[], None, &[], 0).unwrap();
     assert_eq!(r.insert(open(&raw).unwrap()).unwrap(), Ingest::Added);
     assert!(r.missing().is_empty());
 }
@@ -281,7 +312,8 @@ fn tc_ccb_2_raws_roundtrip_for_carry() {
     let mut w = writer(&id, 1);
     let mut r = Replica::new("room");
     for i in 0..3 {
-        r.insert(open(&w.say("room", &i.to_string())).unwrap()).unwrap();
+        r.insert(open(&w.say("room", &i.to_string())).unwrap())
+            .unwrap();
     }
     let mut back = Replica::new("room");
     for raw in r.raws() {
@@ -289,4 +321,20 @@ fn tc_ccb_2_raws_roundtrip_for_carry() {
     }
     assert_eq!(back.heights(), r.heights());
     assert_eq!(back.bytes(), r.bytes());
+}
+
+#[test]
+fn holes_skip_before_first_entry() {
+    let (id, _d) = node();
+    let mut w = writer(&id, 1);
+    let raws: Vec<Raw> = (0..5).map(|i| w.say("room", &i.to_string())).collect();
+    let mut r = Replica::new("room");
+    for i in [2usize, 4] {
+        r.insert(open(&raws[i]).unwrap()).unwrap();
+    }
+    let author = open(&raws[0]).unwrap().author;
+    assert_eq!(r.holes(), vec![(author.clone(), 3, 3)]);
+    assert_eq!(r.missing().len(), 2);
+    r.insert(open(&raws[3]).unwrap()).unwrap();
+    assert!(r.holes().is_empty());
 }

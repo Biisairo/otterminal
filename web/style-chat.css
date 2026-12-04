@@ -24,6 +24,8 @@
 .chat-people .chat-person{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-2) var(--sp-5);cursor:pointer;font-size:var(--fs-md)}
 .chat-person-main{display:flex;flex-direction:column;min-width:0}
 .chat-person-main .chat-row-sub{font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-person-card{font-size:var(--fs-sm);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-forked{flex:none;margin-left:auto;color:var(--attn-text)}
 .chat-people .chat-avatar{width:var(--chat-avatar-sm);height:var(--chat-avatar-sm);font-size:var(--fs-sm)}
 .chat-people .chat-person:hover{background:var(--accent-hover)}
 /* ISSUE_TREE_CHAT_SRS FR-CUX-1~8: 보낸 이 묶음 · 이어진 글 · 내 글 바탕 · 날짜 구분선 · 부른 글 띠 · 마크다운. */
@@ -48,6 +50,10 @@
 .chat-msg-meta{flex:none;font-size:var(--fs-sm);color:var(--text-hint);font-family:var(--mono)}
 .chat-msg-call{font-size:var(--fs-sm);font-weight:600;color:var(--text-muted)}
 .chat-msg.called .chat-msg-call{color:var(--attn-text)}
+.chat-msg-quote{display:flex;gap:var(--sp-3);min-width:0;margin:var(--sp-1) 0;padding-left:var(--sp-4);border-left:2px solid var(--border);font-size:var(--fs-sm);color:var(--text-muted)}
+.chat-msg-quote.gone,.chat-msg-quote.wait{color:var(--text-hint)}
+.chat-quote-who{flex:none;font-weight:600}
+.chat-quote-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-msg-text{overflow-wrap:anywhere;font-size:var(--fs-lg);line-height:1.6;color:var(--text)}
 .chat-msg-text:not(.chat-md){white-space:pre-wrap}
 .chat-day{display:flex;align-items:center;gap:var(--sp-4);align-self:stretch;margin-top:var(--sp-6);font-size:var(--fs-sm);color:var(--text-hint)}
@@ -81,6 +87,8 @@
 .chat-msg-reply{position:absolute;right:var(--sp-2);top:var(--sp-1);opacity:0}
 .chat-msg:hover .chat-msg-reply,.chat-msg-reply:focus-visible{opacity:1}
 .chat-note{padding-bottom:var(--sp-2);font-size:var(--fs-sm);color:var(--attn-text)}
+.chat-reply-bar{display:flex;align-items:center;gap:var(--sp-3);padding-bottom:var(--sp-2);font-size:var(--fs-sm);color:var(--text-muted)}
+.chat-reply-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-input{width:100%;box-sizing:border-box;resize:none;min-height:36px;padding:var(--sp-3) var(--sp-4);
   background:var(--bg-alt);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);font:inherit;font-size:var(--fs-md)}
 .chat-input:focus{outline:none;border-color:var(--accent-border)}.chat-input:focus-visible{outline:1px solid var(--focus-ring)}

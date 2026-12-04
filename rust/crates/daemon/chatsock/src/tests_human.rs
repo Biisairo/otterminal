@@ -159,6 +159,7 @@ fn user_kick_through_helper() {
             room,
             text: "x".into(),
             call: None,
+            reply: String::new(),
         },
     );
     assert_eq!(

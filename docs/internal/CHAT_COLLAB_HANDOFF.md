@@ -1,81 +1,93 @@
-# 인계: 채팅 협업 1단계 구현 (③단계부터)
+# 인계: 채팅 협업 1단계 구현 (⑦단계부터)
 
 이 문서는 다음 세션의 착수 문서다. 아래 「착수 블록」 이 이번 세션의 지시 전부다.
 
 ## 착수 블록
 
-1. `docs/internal/CHAT_COLLAB_SRS.md` 를 읽는다. 특히 §3.1~3.5(1단계 요구), **§3.9a(1단계 설계, 구현 순서)**, §4(결정 D-CLS-1~20), §8(다른 SRS 개정), §10(가정 A-2~A-6).
-2. `docs/internal/CHAT_LOG_SPIKE_SRS.md` §8.3(발견 F-1~F-5)을 읽는다. F-1 은 구현에서 반드시 지킨다.
-3. `git status` 로 작업 트리가 깨끗한지 확인한다.
-4. §3.9a 구현 순서 **③부터** 진행한다. 단계마다 시험을 먼저 쓰고(RED) 구현해 통과시킨다(GREEN). 단계가 끝나면 시험·clippy·게이트를 통과시킨 뒤 사용자에게 보고한다. 커밋은 사용자가 요청할 때만 한다.
+1. `docs/internal/CHAT_COLLAB_SRS.md` 를 읽는다. 특히 §3.5(묶음 U), §3.7 FR-CCB-71, §3.8 NFR-CCB-7, §3.9a(설계·구현 순서), §4(결정), §8(다른 SRS 개정).
+2. `git status` 로 작업 트리를 본다. **③~⑥의 변경은 커밋하지 않은 채 작업 트리에 있다.** 사용자가 커밋을 요청하지 않았다. 되돌리지 않는다.
+3. §3.9a 구현 순서 **⑦부터** 진행한다. 단계마다 시험을 먼저 쓰고(RED) 구현해 통과시킨다(GREEN). 단계가 끝나면 시험·clippy·게이트를 통과시킨다.
+4. 사용자 지시: **묻지 말고 끝까지 진행하고, 다 끝나면 알린다.** 커밋은 사용자가 요청할 때만 한다.
 
 ## 어디까지 왔나
 
 | 단계 | 상태 | 근거 |
 |---|---|---|
-| 요구·결정 | 끝남. `CHAT_COLLAB_SRS` 승인(문서 상태 `승인·구현중`) | 이 문서와 같은 커밋 |
-| ① 툴체인·의존성 | 끝남. Rust 1.96.0, `p2panda-core =0.8.2`(기본 기능 끔), `rust/DEPENDENCIES.md` | 같은 커밋 |
-| ② `chatlog` crate | 끝남. `rust/crates/daemon/chatlog`, 시험 17건 통과, clippy 경고 0, `check-pkg-axis` 통과 | 같은 커밋 |
-| ③~⑧ | 남음 | — |
+| ①·② | 끝남 | 커밋 e093f2a9 |
+| ③ 상태 알림(`chat`·`key`·`card`)과 Writer | 끝남 | `daemon/chat` `tests_state.rs` |
+| ④ `op` 보내기·받기, 사본, Carry | 끝남 | `tests_op.rs`·`tests_history.rs`·`tests_carry.rs` |
+| ⑤ 따라잡기(`log.*`) | 끝남 | `catchup.rs`·`tests_catchup.rs` |
+| ⑥ chatwire·chatsock·chat-mcp | 끝남 | `tests_dialog.rs`, chatsock `tests_collab.rs`, runtimebin `tests/chatmcp.rs` |
+| ⑦ 화면·텔레그램 | 끝남 | `web/js/test/chat-collab.test.mjs`, `e2e/chat-collab.spec.ts`, telegram `inbox/tests.rs` `reply_calls_original_sender`, httpapi `tests/telegram.rs` |
+| ⑧ 안내 문서·개정 문서·SRS 상태 | 끝남 | `docs/manual/07-chat-edges.md`, `docs/external/features.md`, 세 SRS 머리의 개정 문단, `CHAT_COLLAB_SRS` §3.9a 프레임 표·`남은 것` |
 
-## 남은 일과 순서 (§3.9a 구현 순서)
+마지막 확인(커밋 전 작업 트리): chat 116, chatlog 18, chatsock 45, chatwire 8, runtimebin 189, httpapi 819, ipc 67 통과. `cargo clippy --workspace --all-targets` 경고 0. `check-pkg-axis`·`check-srs-status`·`check-srs-progress`·`check-decisions` 통과.
 
-③ 상태 알림과 보증서
-- `frame.rs` `StatePart` 에 `key`(작성자 공개키 hex)·`card`(512 B 이하), `StateBody` 에 `chat`(채팅 판, 이 판 2)을 더한다. `upper.rs` `valid_state` 에서 검사한다.
-- `service.rs` `Part` 에 `writer: otter_daemon_chatlog::Writer`·`card` 를 더한다. `register` 가 `Writer::generate(&self.id, &pid)` 로 만든다. `own_state_locked` 가 `key`·`card`·`chat` 을 싣는다.
-- `chat` 이 2 가 아닌 노드는 온라인 목록에 "채팅 판 낮음"(`NodeInfo`·`chatwire::Node` 에 `chatLow`).
+## ⑦에서 할 일
 
-④ `op` 보내기·받기, 사본
-- **먼저 `chatlog` 의 `ChatExt` 에 `at: i64`(유닉스 ms)를 더하고 `Writer::write` 가 받게 한다.** 헤더에 시각 칸이 없고, `Message.at` 을 화면·MCP 가 보인다(SRS §3.9a 글 형식에 반영함). chatlog 시험을 함께 고친다.
-- `send_images` 가 `MsgBody`/`FRAME_MSG` 대신 `Part.writer.write(...)` 로 `Raw` 를 만들고, 프레임 `op` `{h, p}`(base64, 서명하지 않는 `plain_frame`)로 `broadcast_locked` 한다. 자기 사본에도 넣는다. 글 id = `Entry.id`(헤더 해시 hex).
-- `upper.rs` `handle` 에 `FRAME_OP` 를 더하고 `FRAME_MSG` 처리는 지운다(새 노드는 `msg` 를 보내지도 받지도 않는다, D-CLS-14). 이전 판 노드는 모르는 프레임을 `_ => None` 으로 버리므로 `op` 를 모든 연결로 보내도 된다.
-- 받기 순서: base64 → `chatlog::open`(F-1·서명·보증서) → 본문 검사(`MAX_TEXT`·`valid_body`·빈 글은 이미지가 있어야, `ci::valid_refs(images, cert.node)`) → 최근 해시 기억(4096)으로 중복 거름 → 살아 있는 글은 `st.nodes[cert.node]` 최신 상태에서 `from` 이 그 방에 있고 `key` 가 같아야 함 → `record_locked`·`party_ok` → `recv_rate` → 사본이 있으면 `insert`(Added 면 이 노드 참가자에게 전달, Duplicate·Fork 면 다시 퍼뜨리지 않음) → 다시 퍼뜨림(`broadcast_locked(fr, from)`).
-- **사본 수명은 `changed_locked` 한 곳에서 `st.rooms` 와 맞춘다.** 방 기록은 `create`·`adopt`·`direct`·`join`·`react_locked`(개인채팅 자동 들어가기)에서 생기고 `drop_unclaimed` 에서 지워지는데, 모두 `changed_locked` 를 거친다. `State` 에 `replicas: HashMap<String, Replica>` 를 두고, 없는 방은 만들고(⑤의 따라잡기 대상으로 표시) `st.rooms` 에 없는 사본은 지운다. 넣은 뒤 `Replica::trim(ROOM_MAX_OPS, ROOM_MAX_BYTES)` 와 `trim_node(NODE_MAX_BYTES)`.
-- `user_log`(UNSLOP2_SRS X4)를 없애고 `history` 는 사본을 읽는다. `leave_locked` 의 `user_log.remove`, `enqueue_locked`·`send_images` 의 `push_user_log`, `USER_LOG_MAX`·`push_user_log` 재수출(`lib.rs`), `tests_history.rs` 를 함께 정리한다.
-- `Message` 에 `reply: Option<String>` 을 더한다. `epoch`·`seq` 의 쓰임을 `chatsock`·화면에서 찾아 정리한다.
-- `carry.rs`: `CarryPart` 에 `writer: WriterCarry`·`card`, `Carry` 에 방 사본(글 원문 base64 목록)을 더한다. `restore_locked` 는 `Writer::restore` 와 `open`→`insert` 로 다시 검증하며 넣는다. `msg_seq` 는 쓰지 않게 되면 지운다.
-- **`Writer` 의 사슬 머리는 참가자가 살아 있는 동안 지우지 않는다.** 나갔다 다시 들어와 0 부터 다시 쓰면 다른 노드가 포크로 본다(그래서 `forget` 을 지웠다).
+화면(`web/js/core/chat-controller.js`·`chat-views.js`):
+- FR-CCB-50: 방에 들어갈 때 `history` 로 최근 쪽을 받는다. 위로 스크롤하면 `{room, before: <가장 오래된 글 id>}` 로 이어 받는다. 사람 화면의 `history` 는 이제 `chatwire::HistoryArgs` `{room, before?, from?, ids?, limit?}` 를 받고 `{messages, gone?}` 를 돌려준다(한 번에 최대 50).
+- FR-CCB-51: 참가자 목록에 `Member.card` 를 보이고, `Member.forked` 가 참이면 경고를 붙인다. 방 참가자는 `state` 의 `rooms[].people` 에 있다.
+- FR-CCB-52: 글에 `reply`(원글 id)가 있으면 원글의 보낸 이와 앞부분을 사본에서 찾아 위에 작게 보인다. 화면에 없으면 `history` 의 `ids` 로 가져오고, `gone` 이면 "원글 없음" 이다.
+- FR-CCB-53: `online.nodes[].chatLow` 가 참인 노드를 표시한다.
+- 입력칸의 답장은 `send` 인자 `reply` 를 채운다.
+- NFR-CCB-7: 부팅 JS 1,150,000 B 이하.
 
-⑤ 따라잡기(`log.have`·`log.want`·`log.ops`·`log.none`)
-- 요청·응답·여러 칸 건너기는 이미지 경로를 본뜬다: `image.rs` `on_img_get_locked`(`mesh.send(from, …)`, `self.next_hop(origin)`, `st.img.route(rid, from)`), `node_may_read`.
-- 때: 사본이 새로 생김(전달 안 함), `Upper::linked(fp)`(전달함), 빠진 글 발견(전달함). 따라잡기로 새로 들어간 글은 `op` 로 다시 퍼뜨린다.
+텔레그램(FR-CCB-71):
+- `rust/crates/webserver/httpapi/src/telegram_api.rs` 562줄 근처의 `SendArgs` 에 지금 `reply: String::new()` 를 넣어 두었다. 토픽 답장이면 원글의 채팅 글 id 를 `reply` 에 채운다. 원글 id 를 어떻게 얻는지는 `webserver/domain/telegram/src/bridge` 의 답장 처리(지금 `call` 을 채우는 자리)를 따라가서 정한다.
 
-⑥ chatwire·chatsock·chat-mcp — `SendArgs.reply`, `Message.id/reply`, `OP_HISTORY` 확장, `OP_JOIN` 요약, 새 `OP_STATUS`(분당 6번), `Member.card/forked`, `chat_read` 필터(`from`·`called_only`·`peek`, MCP 글함에서), 새 도구 `chat_history`·`chat_status`, 안내문 협업 예절(FR-CCB-40). 도구 목록 시험(`runtimebin/src/tests/chatmcp.rs`)과 `chatmcp.rs` 의 "도구 열 개" 문구를 고친다.
+## 와이어 요약 (⑥에서 바뀐 것)
 
-⑦ 화면(`web/js/core/chat-controller.js`·`chat-views.js`)·텔레그램(`telegram/src/bridge`) — FR-CCB-50~53, FR-CCB-71.
+| 자리 | 바뀜 |
+|---|---|
+| `chatwire::Message` | `reply`(빈 값이면 싣지 않음) |
+| `chatwire::Member` | `card`, `forked` |
+| `chatwire::Node` | `chatLow` |
+| `chatwire::SendArgs` | `reply` |
+| `OP_HISTORY` | 에이전트·사람 모두. `HistoryArgs` → `History {messages, gone}` |
+| `OP_JOIN` 결과 | `RoomResult {room(people 포함), count, recent(20)}` |
+| `OP_STATUS` | `StatusArgs {text}` → 카드. 512 B, 분당 6번 |
+| chat-mcp | 도구 12개(`chat_history`·`chat_status` 추가). `chat_send.reply_to`, `chat_read` 의 `from`·`called_only`·`peek`. 결과 글마다 `id`·`call`·`reply_to`. 안내문에 협업 예절 |
 
-⑧ 안내 문서(`docs/manual`), `PEER_CHAT_SRS` 등 개정 대상 문서의 문구, SRS 상태.
+## ⑧에서 할 일
 
-## 먼저 읽을 코드
+- `docs/manual` 의 채팅 안내에 답장·지난 글·상태 카드·판 낮음을 적는다.
+- §8 의 개정 대상 문서 문구를 고친다. 사용자에게 먼저 물을 것은 아래 「보고할 것」 1번이다.
+- 모든 단계가 끝나면 `CHAT_COLLAB_SRS` 의 `> **남은 것**:` 줄을 "2단계 전체" 로 고친다. 1단계만 끝났으므로 상태는 `승인·구현중` 을 유지한다.
 
-- `rust/crates/daemon/chatlog/src/lib.rs` — 이번에 만든 경계. API: `open`, `Writer`(`generate`·`write`·`export`·`restore`·`public`), `Replica`(`insert`·`trim`·`missing`·`heights`·`needs`·`range`·`get`·`recent`·`page`·`raws`·`forked`), `trim_node`, 상수.
-- `rust/crates/daemon/chat/src/` — `frame.rs`(프레임·상태), `service.rs`(참가자·방·보내기·전달·`changed_locked`·`announce_locked`), `upper.rs`(받기 `handle`·`accept_msg_locked`), `image.rs`(요청·응답 경로), `carry.rs`, `view.rs`(온라인·방 보기).
-- `rust/crates/daemon/chatsock/src/lib.rs`(`dispatch`·`wire_msg`), `rust/crates/shared/chatwire/src/lib.rs`, `rust/crates/helper/runtimebin/src/otterctl/chatmcp.rs`(도구·글함 `Inbox`·안내문).
+## 이 세션에서 정한 것(설계와 다른 점 포함)
 
-## 이 세션이 값을 치르고 배운 것
+- `Part.writer` 는 `Option<Writer>` 다. `Writer::generate` 가 노드 서명 키가 없으면 `None` 이다. `None` 이면 상태의 `key` 가 비고, 보내기는 오류다.
+- `log.have`·`log.want` 는 요청 노드가 **서명한다**. 본문에 `req`(요청 노드)·`node`(응답할 노드)를 더했다. 응답 노드가 "요청 노드에 그 방 참가자가 있는가" 를 확인하고, 중간 노드가 `next_hop` 으로 넘기려면 필요하다. SRS §3.9a 프레임 표에 아직 반영하지 않았다(⑧에서 반영).
+- 빠진 글 요청은 `Replica::holes()`(가진 글 **사이**의 빈 자리)로 고른다. `missing()` 은 첫 글 앞도 빈 자리로 쳐서, 늦게 든 노드가 지난 글 전체를 요청하게 된다.
+- 응답을 기다리는 요청은 60초 지나면 다음 요청 때 지운다(주기 작업 없음).
+- 받는 쪽은 연결 상대(`from`)의 상태가 `chat != 2` 이면 `op`·`log.*` 를 버린다. 상태를 아직 모르는 상대는 막지 않는다.
+- 사본의 순서는 "이 노드가 받은 순서" 다. `history` 도 그 순서다.
+- 이전 동작 / 새 동작 / 이유:
+  - `history` 는 사람만 최근 200개 → 모든 참가자가 사본의 최근 50개(쪽 단위). 사본으로 바꿨기 때문이다(§3.9a).
+  - 갈라졌던 동안의 글은 다시 이어져도 건너가지 않았다(FR-PCH-31) → 다시 이어지면 따라잡아 넘긴다(D-CLS-19). `tests.rs` `partition_and_merge` 를 이에 맞게 고쳤다.
+  - `msg` 프레임과 `MsgBody`, 노드 순서 창(`SeqWindow`·`wins`·`msg_seq`), `user_log` 를 지웠다. `Message` 에서 `epoch`·`seq` 를 지우고 `reply` 를 더했다.
 
-- p2panda `Header` 의 공개 `extensions` 는 서명 범위(`extensions_cbor`)와 따로 든다. 받는 쪽은 언제나 `Header::decode(bytes)` 로 다시 푼 값을 쓴다. `chatlog::open` 이 그렇게 한다 — 사본에 넣는 `Entry` 는 `open` 으로만 만든다.
-- 참가자 id 는 `<노드 지문 전체 64자>-<무작위 32 hex>` 다(`ID_PREFIX = 64`). `chatlog::PID_PREFIX` 도 64 다. 둘을 하나로 묶을 때 `daemon/chat` 의 `ID_PREFIX` 가 `chatlog::PID_PREFIX` 를 쓰게 할 수 있다.
-- crate 배치 게이트(`scripts/check-pkg-axis.sh`): `shared/` 는 둘 이상의 프로세스가 쓰는 것만 둔다. 새 crate 는 `docs/internal/architecture.md` 의 패키지 표에도 적어야 한다.
-- 결정 색인 `docs/internal/decisions.md` 는 생성물이다. SRS 결정을 고치면 `cargo run -q --manifest-path rust/Cargo.toml -p otter-scripts-gen-decisions` 로 다시 만들고 `scripts/check-decisions.sh` 로 대조한다.
-- SRS 게이트: `scripts/check-srs-status.sh`, `scripts/check-srs-progress.sh`(`승인·구현중` 이면 `> **남은 것**:` 줄이 있어야 한다).
-- p2panda-sync 는 SQLite 를 끌어오고, 이 Mac 에서 release 빌드의 기본 strip 이 `sqlx_macros` proc-macro 를 망가뜨렸다. 쓰지 않기로 했다(D-CLS-12).
-- REPL 의 작업 디렉터리가 `.cwd()` 사용 뒤 `rust/` 로 바뀔 때가 있다. 파일 경로는 절대 경로로 쓴다.
-- `rust/target` 은 이번 세션 시작 때 지웠다(140 GiB). 첫 빌드는 오래 걸린다.
+## 시험 도우미
+
+- `daemon/chat` `tests.rs` 의 `FakePeer` 는 참가자마다 `Writer` 를 든다: `writer(pid)`·`key(pid)`·`op(room, from, text)`·`op_full(...)`. `state()` 는 자기 참가자의 `key` 를 채우고 `chat` 을 `FakePeer.chat`(기본 2)으로 싣는다. `op_of(&mut Writer, ...)`·`tamper(frame)`·`now_ms()` 가 있다.
+- chatsock `tests.rs` 에 `join_room` 이 있다.
 
 ## 변하지 않는 규약
 
-- 사용자 전역 규칙(`~/.claude/CLAUDE.md`): 한국어로 답한다. **코드 주석은 쓰지 않는다**(문서 주석 `//!`·`///` 포함). Spec → Test → Code. 흐름 제어에 예외를 쓰지 않는다. 상수를 하드코딩하지 않는다. 커밋 메시지에 AI 서명을 넣지 않는다. 질문은 한 번에 하나, 권장안과 함께.
-- 사내 규정: 스펙 없이 작업하지 않는다(IEEE 29148). 비밀 정보를 노출하지 않는다.
-- 게이트: `cargo test -p <crate>`, `cargo clippy --all-targets`(경고 0), `scripts/check-pkg-axis.sh`, `scripts/check-srs-status.sh`, `scripts/check-srs-progress.sh`, `scripts/check-decisions.sh`, 의존성을 바꾸면 `rust/DEPENDENCIES.md` 와 `deny.toml` 의 라이선스.
+- 사용자 전역 규칙(`~/.claude/CLAUDE.md`): 한국어로 답한다. **코드 주석은 쓰지 않는다**(문서 주석 `//!`·`///` 포함, 기존 주석 문구 수정은 된다). Spec → Test → Code. 흐름 제어에 예외를 쓰지 않는다. 상수를 하드코딩하지 않는다. 커밋 메시지에 AI 서명을 넣지 않는다.
+- 게이트: `cargo test -p <crate>`, `cargo clippy --workspace --all-targets`(경고 0), `scripts/check-pkg-axis.sh`, `scripts/check-srs-status.sh`, `scripts/check-srs-progress.sh`, `RUSTUP_TOOLCHAIN=1.96.0 scripts/check-decisions.sh`, JS 는 저장소의 JS 시험·부팅 크기 게이트를 찾아 돌린다.
 - 채팅 상태는 디스크에 쓰지 않는다(NFR-CCB-1). 주기 작업을 더하지 않는다(NFR-CCB-2).
+- REPL 의 작업 디렉터리가 바뀔 때가 있다. 경로는 절대 경로로 쓴다. REPL 코드 안에 `\\u` 로 시작하는 escape 를 쓰면 실행이 거부된다.
 
-## 아직 유효한 사용자 결정
+## 2026-12-04 추가 처리
 
-- D-CLS-1~20 전부(`CHAT_COLLAB_SRS` §4, D-CLS-11·12 는 `CHAT_LOG_SPIKE_SRS` §4).
-- 가정 A-2~A-6 과 설계 가정 DA-1~DA-5 는 그대로 승인됐다.
-- 커밋은 사용자가 요청할 때만 한다. 이 인계 커밋은 인계 절차가 요구해서 했다.
+- 보고 1(`PEER_CHAT_SRS` 본문)·2(툴체인)를 고쳤다. 개정 대상 문서 본문에 `개정 2026-12-04` 를 달았고, 뿌리에서 `cargo` 를 부르는 스크립트 다섯이 `rust/rust-toolchain.toml` 의 판을 읽는다.
+- 사용자 결정 D-CLS-21 · FR-CCB-42: 에이전트는 채팅 방을 채팅 방처럼 쓴다. MCP 안내문·깨움 알림·`issue-tree.md`·프리앰블을 고쳤고, `FR-ITR-7`(응답에 옮기기)을 없앴다.
 
 ## 작업이 끝나면 사용자에게 보고할 것
 
-- 문서와 코드의 충돌: `PEER_CHAT_SRS` D-PCH-29 는 "사람의 대화는 브라우저만 든다" 인데, 코드에는 `UNSLOP2_SRS` X4 의 `user_log`(데몬이 사람 몫 지난 글 200개를 든다)가 있다. 이번 설계는 코드를 기준으로 이것을 노드 사본으로 바꾼다(§8). `PEER_CHAT_SRS` 문구를 고칠지 사용자에게 묻는다.
+1. 문서와 코드의 충돌: `PEER_CHAT_SRS` D-PCH-29 는 "사람의 대화는 브라우저만 든다" 인데, 코드에는 `UNSLOP2_SRS` X4 의 `user_log` 가 있었다. 이번에 노드 사본으로 바꿨다(§8). `PEER_CHAT_SRS` 문구를 고칠지 묻는다.
+2. `scripts/check-decisions.sh` 는 저장소 루트에서 돌리면 기본 툴체인(1.95)이 잡혀 실패한다. `RUSTUP_TOOLCHAIN=1.96.0` 이면 통과한다. 스크립트를 고칠지 묻는다.
+3. SRS §3.9a 프레임 표와 구현의 차이(`log.have`·`log.want` 의 `req`·`node`·서명)를 문서에 반영했는지 알린다.
+4. 위 「이전 동작 / 새 동작」 세 가지.

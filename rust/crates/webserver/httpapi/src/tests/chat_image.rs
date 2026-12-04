@@ -219,7 +219,7 @@ async fn telegram_host_sends_and_fetches_images() {
     let host = crate::telegram_api::TelegramHost(Arc::downgrade(&srv));
     let bytes = png(ci::CHUNK + 5);
     assert_eq!(
-        host.chat_send("r1", "", &[], std::slice::from_ref(&bytes)),
+        host.chat_send("r1", "", &[], "", std::slice::from_ref(&bytes)),
         Ok(())
     );
     let ops = d.ops.lock().unwrap().clone();
@@ -243,7 +243,7 @@ async fn telegram_host_sends_and_fetches_images() {
     let host2 = crate::telegram_api::TelegramHost(Arc::downgrade(&srv2));
     assert_eq!(host2.chat_image("n", &"a".repeat(32)), None);
     assert_eq!(
-        host2.chat_send("r1", "x", &[], &[png(100)]),
+        host2.chat_send("r1", "x", &[], "", &[png(100)]),
         Err(ci::CODE_GONE.to_owned())
     );
 }

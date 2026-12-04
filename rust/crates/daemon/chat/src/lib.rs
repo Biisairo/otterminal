@@ -5,6 +5,7 @@
 //! 참가자에게 넘긴 뒤 버린다. 디스크에 아무것도 쓰지 않는다 (NFR-PCH-1).
 
 mod carry;
+mod catchup;
 mod error;
 mod frame;
 mod human;
@@ -14,18 +15,18 @@ mod service;
 mod upper;
 mod view;
 
-pub use carry::{Carry, CarryPart, CarryRoom};
+pub use carry::{Carry, CarryPart, CarryReplica, CarryRoom};
 pub use error::{
     CODE_BAD_REQUEST, CODE_NO_SUCH_PARTICIPANT, CODE_NO_SUCH_ROOM, CODE_NOT_IN_ROOM,
     CODE_RATE_LIMITED, CODE_TOO_LARGE, Error,
 };
-#[cfg(test)]
-pub(crate) use service::push_user_log;
+pub use frame::OpBody;
+pub use otter_daemon_chatlog::{PAGE, RECENT};
 pub use service::{CALL_USER, NOTIFY_ALL, NOTIFY_CALLED, NOTIFY_OFF};
 pub use service::{
     DeliverFn, KIND_AGENT, KIND_DIRECT, KIND_GROUP, KIND_USER, MAX_PARTICIPANTS, MAX_TEXT, Member,
     Message, NodeInfo, NowFn, OnlineView, Options, PER_MINUTE, Participant, PinFn, RoomInfo,
-    Service, USER_LOG_MAX,
+    Service,
 };
 
 pub fn random_id() -> String {
@@ -39,8 +40,16 @@ mod tests_call;
 #[cfg(test)]
 mod tests_carry;
 #[cfg(test)]
+mod tests_catchup;
+#[cfg(test)]
+mod tests_dialog;
+#[cfg(test)]
 mod tests_history;
 #[cfg(test)]
 mod tests_human;
 #[cfg(test)]
 mod tests_image;
+#[cfg(test)]
+mod tests_op;
+#[cfg(test)]
+mod tests_state;

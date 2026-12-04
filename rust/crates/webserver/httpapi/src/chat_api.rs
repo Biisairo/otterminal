@@ -245,6 +245,8 @@ fn pushed_post(m: &chatwire::Message) -> ChatPost {
         call: m.call.clone(),
         called: m.called,
         mine: false,
+        id: m.id.clone(),
+        reply: m.reply.clone(),
         images: m
             .images
             .iter()

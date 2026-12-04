@@ -1,6 +1,5 @@
 //! ISSUE_TREE_CHAT_SRS 묶음 A — 지정(call)과 부른 글(called) 판정 (FR-CAL-1·3·4, TC-ITH-1).
 
-use crate::frame::MsgBody;
 use crate::tests::{eventually, link, must_code, new_test_node, rt, until_online_part};
 use crate::*;
 
@@ -163,20 +162,6 @@ fn call_crosses_network() {
         assert_eq!(called_of(&b, &pb.id, "remote"), Some(true));
         assert_eq!(called_of(&b, &pc.id, "remote"), Some(false));
     });
-}
-
-// 옛 노드 호환: 지정이 없는 글의 서명 원문에는 call 키가 없다.
-#[test]
-fn msg_body_without_call_has_no_key() {
-    let b = MsgBody::default();
-    let s = otter_gocompat::json::marshal(&b).unwrap();
-    assert!(!String::from_utf8_lossy(&s).contains("\"call\""));
-    let c = MsgBody {
-        call: vec!["p".into()],
-        ..MsgBody::default()
-    };
-    let s = otter_gocompat::json::marshal(&c).unwrap();
-    assert!(String::from_utf8_lossy(&s).contains("\"call\""));
 }
 
 fn notify_of(n: &crate::tests::TestNode, pid: &str, room: &str) -> String {

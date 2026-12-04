@@ -113,32 +113,38 @@ async fn post_goes_to_topic_with_head() {
     );
 }
 
-/// FR-TGT-8: 소리는 사용자의 깨울 글만 낸다 — 단계 called 면 나를 부른 글, all 이면 모든 글, off 면 없음. 내 글은
+/// FR-TGT-8: 소리는 사용자의 깨울 글만 낸다 — 단계 called 면 나를 부른 글과 아무도 부르지 않은 글(CHAT_COLLAB_SRS
+/// FR-CCB-43), all 이면 모든 글, off 면 없음. 내 글은
 /// 소리를 내지 않고 머리에 내 이름을 쓴다.
 #[tokio::test]
 async fn sound_follows_notify_level() {
     // 같은 포트를 다시 잡은 새 가짜 서버로는 재사용된 연결이 닿지 않는다 — rig 하나에서 단계만 바꾼다.
     let r = rig().await;
-    for (level, called, mine, sound) in [
-        ("called", true, false, true),
-        ("called", false, false, false),
-        ("", true, false, true),
-        ("", false, false, false),
-        ("all", false, false, true),
-        ("off", true, false, false),
-        ("all", true, true, false),
+    for (level, called, to, reply, mine, sound) in [
+        ("called", true, &[ME_ID][..], "", false, true),
+        ("called", false, &[REMOTE][..], "", false, false),
+        ("called", false, &[][..], "", false, true),
+        ("called", false, &[][..], "op1", false, false),
+        ("", true, &[ME_ID][..], "", false, true),
+        ("", false, &[REMOTE][..], "", false, false),
+        ("", false, &[][..], "", false, true),
+        ("all", false, &[REMOTE][..], "", false, true),
+        ("off", true, &[][..], "", false, false),
+        ("all", true, &[][..], "", true, false),
     ] {
         r.set_rooms(Some(vec![room_with(level)]));
         r.sync().await;
         r.reset();
         let mut p = post("hi");
         p.called = called;
+        p.call = to.iter().map(|x| (*x).to_owned()).collect();
+        p.reply = reply.to_owned();
         p.mine = mine;
         r.post(p).await;
         let b = &r.posts()[0];
         assert_eq!(
             b["disable_notification"], !sound,
-            "level={level} called={called} mine={mine}"
+            "level={level} called={called} to={to:?} reply={reply} mine={mine}"
         );
         if mine {
             let first = b["text"]

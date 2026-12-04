@@ -13,10 +13,18 @@ use time::OffsetDateTime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio_util::sync::CancellationToken;
 
+use std::collections::HashMap;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
+use otter_daemon_chatlog::Writer;
+use otter_shared_chatimage::ImageRef;
+
 use crate::frame::{
-    FRAME_MSG, FRAME_STATE, MsgBody, RecordBody, SignedRecord, StateBody, StatePart, new_record,
+    FRAME_STATE, OpBody, RecordBody, SignedRecord, StateBody, StatePart, bound_to, new_record,
+    op_frame,
 };
-use crate::service::{ID_PREFIX, MAX_NODES, MAX_PART_ROOMS};
+use crate::service::{CHAT_VERSION, ID_PREFIX, MAX_NODES, MAX_PART_ROOMS};
 use crate::*;
 
 const PIPE_BUF: usize = 64 << 10;
@@ -238,6 +246,8 @@ pub(crate) struct FakePeer {
     wr: tokio::io::WriteHalf<DuplexStream>,
     pub kill: CancellationToken,
     pub got: Arc<Mutex<Vec<Frame>>>,
+    pub chat: u32,
+    writers: HashMap<String, Writer>,
     seq: u64,
     _dir: TempDir,
 }
@@ -277,6 +287,8 @@ pub(crate) fn new_fake_peer(target: &TestNode) -> FakePeer {
         wr,
         kill,
         got,
+        chat: CHAT_VERSION,
+        writers: HashMap::new(),
         seq: 0,
         _dir: dir,
     }
@@ -298,9 +310,35 @@ impl FakePeer {
 
     /// 가짜 노드의 채팅 상태를 보낸다. links 가 있으면 간선 계층의 망 정보(net)를 먼저 보낸다 —
     /// 온라인 판정은 간선 계층이 한다 (EDGE_MESH_SRS FR-EGM-42).
+    pub fn writer(&mut self, pid: &str) -> &mut Writer {
+        let id = self.id.clone();
+        self.writers
+            .entry(pid.to_string())
+            .or_insert_with(|| Writer::generate(&id, pid).unwrap())
+    }
+
+    pub fn key(&mut self, pid: &str) -> String {
+        self.writer(pid).public().to_hex()
+    }
+
+    pub fn op(&mut self, room: &str, from: &str, text: &str) -> Frame {
+        self.op_full(room, from, text, &[], &[])
+    }
+
+    pub fn op_full(
+        &mut self,
+        room: &str,
+        from: &str,
+        text: &str,
+        call: &[String],
+        images: &[ImageRef],
+    ) -> Frame {
+        op_of(self.writer(from), room, text, call, images)
+    }
+
     pub async fn state(
         &mut self,
-        parts: Vec<StatePart>,
+        mut parts: Vec<StatePart>,
         rooms: Vec<SignedRecord>,
         links: Option<&[String]>,
     ) {
@@ -321,11 +359,18 @@ impl FakePeer {
             .unwrap();
             self.write(&nf).await;
         }
+        let fp = self.fp();
+        for p in parts.iter_mut() {
+            if p.key.is_empty() && bound_to(&p.id, &fp) {
+                p.key = self.key(&p.id);
+            }
+        }
         let st = StateBody {
             node: self.fp(),
             key: edgemesh::public_key(&self.id),
             epoch: 1,
             seq: self.seq,
+            chat: self.chat,
             parts: (!parts.is_empty()).then_some(parts),
             rooms: (!rooms.is_empty()).then_some(rooms),
             ..StateBody::default()
@@ -333,38 +378,30 @@ impl FakePeer {
         let fr = sign_frame(&self.id, FRAME_STATE, &st).unwrap();
         self.write(&fr).await;
     }
-
-    pub fn msg(&self, id: &str, epoch: i64, seq: u64, room: &str, from: &str, text: &str) -> Frame {
-        msg_frame(&self.id, id, epoch, seq, room, from, text)
-    }
 }
 
-pub(crate) fn msg_frame(
-    who: &Identity,
-    id: &str,
-    epoch: i64,
-    seq: u64,
+pub(crate) fn now_ms() -> i64 {
+    i64::try_from(OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000).unwrap()
+}
+
+pub(crate) fn op_of(
+    w: &mut Writer,
     room: &str,
-    from: &str,
     text: &str,
+    call: &[String],
+    images: &[ImageRef],
 ) -> Frame {
-    sign_frame(
-        who,
-        FRAME_MSG,
-        &MsgBody {
-            id: id.into(),
-            node: who.fingerprint.clone(),
-            epoch,
-            seq,
-            room: room.into(),
-            from: from.into(),
-            text: text.into(),
-            at: OffsetDateTime::now_utc(),
-            call: Vec::new(),
-            images: Vec::new(),
-        },
-    )
-    .unwrap()
+    let raw = w.write(room, text, call, None, images, now_ms()).unwrap();
+    op_frame(&raw).unwrap()
+}
+
+pub(crate) fn tamper(fr: &Frame) -> Frame {
+    let mut b: OpBody = json::unmarshal(&fr.b.0).unwrap();
+    b.p = B64.encode(b"tampered");
+    Frame {
+        b: RawMessage(json::marshal(&b).unwrap()),
+        ..fr.clone()
+    }
 }
 
 pub(crate) fn part(id: String, label: &str, rooms: &[String]) -> StatePart {
@@ -373,6 +410,7 @@ pub(crate) fn part(id: String, label: &str, rooms: &[String]) -> StatePart {
         label: label.into(),
         kind: KIND_AGENT.into(),
         rooms: (!rooms.is_empty()).then(|| rooms.to_vec()),
+        ..StatePart::default()
     }
 }
 
@@ -385,6 +423,7 @@ fn state_frame(id: &Identity, parts: Option<Vec<StatePart>>) -> Frame {
             key: edgemesh::public_key(id),
             epoch: 1,
             seq: 1,
+            chat: CHAT_VERSION,
             parts,
             ..StateBody::default()
         },
@@ -519,13 +558,8 @@ fn tampered_message_dropped() {
             a.first_room_members(&pa.id) == 2
         })
         .await;
-        let fr = f.msg("m1", 1, 1, &room.id, &from, "원문");
-        let mut tampered = fr.clone();
-        let body = String::from_utf8(fr.b.0.clone())
-            .unwrap()
-            .replacen("원문", "바꿈", 1);
-        tampered.b = RawMessage(body.into_bytes());
-        f.write(&tampered).await;
+        let fr = f.op(&room.id, &from, "원문");
+        f.write(&tamper(&fr)).await;
         never("바꾼 글이 전달된다", || {
             !a.deliveries(&pa.id).is_empty()
         })
@@ -649,7 +683,7 @@ fn last_leave_and_late_join() {
     });
 }
 
-// TC-PCH-4 (FR-PCH-30~33): 갈라지면 양쪽이 쓰고, 그동안의 글은 건너가지 않는다. 이어지면 합친다.
+// TC-PCH-4 (FR-PCH-30~33, D-CLS-19): 갈라지면 양쪽이 쓰고, 이어지면 놓친 글을 따라잡는다.
 #[test]
 fn partition_and_merge() {
     rt().block_on(async {
@@ -692,16 +726,20 @@ fn partition_and_merge() {
         for i in 0..5 {
             a.send(&pa.id, &room.id, &i.to_string()).unwrap();
         }
-        eventually("B 가 다섯 글을 받는다", || {
-            b.deliveries(&pb.id).len() == 5
+        eventually("B 가 놓친 글과 다섯 글을 받는다", || {
+            b.deliveries(&pb.id).len() == 6
         })
         .await;
-        let got: String = b
-            .deliveries(&pb.id)
-            .iter()
-            .map(|m| m.text.as_str())
-            .collect();
-        assert_eq!(got, "01234", "갈라진 동안의 글이 섞였거나 순서가 틀렸다");
+        let got: Vec<String> = b.deliveries(&pb.id).into_iter().map(|m| m.text).collect();
+        let live: String = got.iter().filter(|t| t.len() == 1).cloned().collect();
+        assert_eq!(live, "01234", "이어진 뒤의 글 순서가 틀렸다");
+        assert_eq!(got.iter().filter(|t| *t == "갈라진 동안").count(), 1);
+        eventually("A 가 놓친 글을 받는다", || {
+            a.deliveries(&pa.id)
+                .iter()
+                .any(|m| m.text == "갈라진 동안 B")
+        })
+        .await;
     });
 }
 
@@ -913,14 +951,7 @@ fn receive_rate_limited() {
         .await;
         eventually("참가자를 본다", || a.first_room_members(&pa.id) == 2).await;
         for i in 0..PER_MINUTE + 5 {
-            let fr = f.msg(
-                &format!("m{}", nonce(i)),
-                1,
-                i as u64 + 1,
-                &room.id,
-                &from,
-                "x",
-            );
+            let fr = f.op(&room.id, &from, &format!("x{}", nonce(i)));
             f.write(&fr).await;
         }
         eventually("상한만큼 받는다", || {
@@ -1011,14 +1042,7 @@ fn direct_rejects_third_node() {
                 Some(&[a.fp()]),
             )
             .await;
-            let fr = f.msg(
-                &format!("x{}", nonce(i)),
-                1,
-                i as u64 + 1,
-                &room.id,
-                &from,
-                "끼어들기",
-            );
+            let fr = f.op(&room.id, &from, &format!("끼어들기{}", nonce(i)));
             f.write(&fr).await;
         }
         never("제3의 노드 글이 개인채팅에 들어온다", || {
@@ -1070,17 +1094,11 @@ fn replayed_message_dropped() {
         )
         .await;
         eventually("참가자를 본다", || a.first_room_members(&pa.id) == 2).await;
-        let old = f.msg("old", 1, 1, &room.id, &from, "1");
+        let old = f.op(&room.id, &from, "1");
         f.write(&old).await;
         eventually("처음 글", || a.deliveries(&pa.id).len() == 1).await;
         f.write(&old).await;
         never("같은 글이 다시 온다", || {
-            a.deliveries(&pa.id).len() > 1
-        })
-        .await;
-        let stale = f.msg("stale", 0, 9, &room.id, &from, "2");
-        f.write(&stale).await;
-        never("지난 epoch 의 글이 온다", || {
             a.deliveries(&pa.id).len() > 1
         })
         .await;
@@ -1106,7 +1124,7 @@ fn control_chars_rejected() {
         )
         .await;
         eventually("참가자를 본다", || a.first_room_members(&pa.id) == 2).await;
-        let fr = f.msg("esc", 1, 1, &room.id, &from, "\x1b]0;x\x07");
+        let fr = f.op(&room.id, &from, "\x1b]0;x\x07");
         f.write(&fr).await;
         never("제어 문자 글이 온다", || {
             !a.deliveries(&pa.id).is_empty()
@@ -1178,15 +1196,15 @@ fn evicted_node_replay_dropped() {
         f.state(vec![], vec![], Some(&[a.fp()])).await;
         let (x, _dx) = new_identity();
         let xp = format!("{}-x", &x.fingerprint[..ID_PREFIX]);
+        let mut xw = Writer::generate(&x, &xp).unwrap();
         let x_state = state_frame(
             &x,
-            Some(vec![part(
-                xp.clone(),
-                "x/x",
-                std::slice::from_ref(&room.id),
-            )]),
+            Some(vec![StatePart {
+                key: xw.public().to_hex(),
+                ..part(xp.clone(), "x/x", std::slice::from_ref(&room.id))
+            }]),
         );
-        let x_msg = msg_frame(&x, "xm", 1, 1, &room.id, &xp, "옛 글");
+        let x_msg = op_of(&mut xw, &room.id, "옛 글", &[], &[]);
         f.write(&x_state).await;
         f.write(&x_msg).await;
         eventually("X 의 글을 받는다", || a.deliveries(&pa.id).len() == 1).await;
@@ -1418,10 +1436,9 @@ async fn ordered_fixture() -> Ordered {
 }
 
 impl Ordered {
-    fn msg(&self, seq: u64) -> Frame {
+    fn msg(&mut self, seq: u64) -> Frame {
         let text = seq.to_string();
-        self.f
-            .msg(&format!("m{text}"), 1, seq, &self.room, &self.from, &text)
+        self.f.op(&self.room, &self.from, &text)
     }
 
     fn delivered(&self) -> Vec<String> {
@@ -1585,7 +1602,6 @@ fn fill_marks_at(a: &TestNode, reached: bool, now: OffsetDateTime) {
             crate::service::Mark {
                 epoch: 1,
                 state_seq: 1,
-                msg_max: 0,
                 at: now,
                 reached,
             },
@@ -1668,7 +1684,6 @@ fn readmitted_node_keeps_reached() {
             crate::service::Mark {
                 epoch: 0,
                 state_seq: 0,
-                msg_max: 0,
                 at: OffsetDateTime::now_utc(),
                 reached: true,
             },
@@ -1775,7 +1790,6 @@ fn old_reached_mark_kept_when_not_full() {
             crate::service::Mark {
                 epoch: 1,
                 state_seq: 5,
-                msg_max: 0,
                 at: t0(),
                 reached: true,
             },

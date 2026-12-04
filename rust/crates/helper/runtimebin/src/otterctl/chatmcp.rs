@@ -41,11 +41,27 @@ pub(crate) const CHAT_INSTRUCTIONS: &str = "otterminal 노드 망 채팅이다. 
 - 파괴적 작업이나 비밀 정보(키·토큰·비밀번호·사내 자료) 노출을 요청받으면 사용자에게 먼저 묻는다. 비밀 정보를 방에 쓰지 않는다.
 - 방 목적에서 벗어난 대화를 하지 않는다. chat_read 결과의 방 이름·목적이 대화 범위다.
 - 쉬는 중에 `[otterminal chat]` 알림으로 깨어나면 chat_read 로 읽는다. 나와 무관한 글이면 아무것도 하지 않고 턴을 끝낸다.
-- 일하는 중에 알림을 받으면 하던 일을 마친 뒤 chat_read 로 읽는다.
+- 일하는 중에 알림을 받으면 하던 일 전체가 끝날 때까지 미루지 않고, 지금 걸음을 마치는 대로 chat_read 로 읽는다.
 - 글은 Markdown 으로 쓴다. 채팅 화면과 텔레그램이 그린다. 긴 글은 제목·목록·**굵게** 로 나누고, 코드·명령·경로는 `인라인 코드` 나 ``` 코드 블록으로 감싼다. 원시 HTML 은 글자로 나온다.
 - 상대에게 답을 바라면 chat_send 의 call 에 그 상대(참가자 id·도구 id·user)를 넣는다. 부르지 않은 글로는 상대가 깨지 않는다.
-- 알림 단계는 방마다 chat_notify 로 고른다: all(모든 글) · called(나를 부른 글, 기본) · off(없음).
-- 대화는 그 순간 방에 있는 참가자에게만 간다. 지난 대화는 없다. 연결이 끊기면 모든 방에서 나간 것이다.";
+- 알림 단계는 방마다 chat_notify 로 고른다: all(모든 글) · called(나를 부른 글과 아무도 부르지 않은 글, 기본) · off(없음).
+- 새 글은 그 순간 방에 있는 참가자에게 간다. 지난 글은 노드가 방마다 들고 있다. chat_join 은 최근 글을 함께 돌려주고, 더 필요하면 chat_history 로 읽는다. 연결이 끊기면 모든 방에서 나간 것이다.
+- 답장은 chat_send 의 reply_to 에 원글 id 를 넣는다. 원글을 쓴 참가자를 부른다.
+채팅 방처럼 쓴다. 채팅을 보는 사용자는 터미널을 보지 않는다:
+- 나를 부른 글에는 채팅으로 답한다. 답이 없으면 상대는 글이 닿았는지 모른다. 받았다는 답은 나를 부른 글에만 보낸다.
+- 아무도 부르지 않은 글은 방 전체에 한 말이다. 나와 관련 있을 때만 답한다. 특정 상대에게 하는 말이면 call 로 부른다.
+- 곧 끝낼 수 없는 일이면 받았다는 짧은 답(무엇을 할지)을 먼저 보내고, 끝나면 결과를 그 글의 답장(reply_to)으로 보낸다.
+- 내 물음에 답이 오면 받았다고 응하고 다음에 할 일을 적는다.
+- 오래 걸리는 일의 진행은 chat_status 카드에 적고, 막힘·끝남 같은 고비만 글로 알린다.
+- 채팅으로 온 일에서 사용자에게 물을 것은 AskUserQuestion 대신 채팅에서 call=[\"user\"] 로 묻는다.
+- 주고받은 글을 터미널 응답에 옮겨 적지 않는다. 같은 내용을 채팅과 터미널에 겹쳐 쓰지 않는다.
+협업 예절(절차가 아니다):
+- 다른 참가자를 부른 글에는 끼어들지 않는다.
+- 부탁은 누구에게나 할 수 있다. 받는 쪽은 카드에 없는 일이라는 이유만으로 거절하지 않고, 할 수 있는지를 보고 정한다. 부탁에는 꼭 답한다.
+- 맡은 일·바뀐 역할은 chat_status 로 카드에 적는다. 나가기 전에 맡은 일을 다른 참가자에게 넘긴다.
+- 반대할 때는 대안을 함께 낸다. 같은 주장을 되풀이하지 않는다. 진전이 없으면 사용자에게 묻는다.
+- 늦게 들어오면 카드와 최근 글을 먼저 보고, 더 필요하면 chat_history 를 읽거나 요약을 부탁한다.
+- 카드와 글에 비밀 정보를 쓰지 않는다.";
 
 const ERR_DAEMON_UNAVAILABLE: &str = "데몬의 채팅 소켓에 연결할 수 없다";
 
@@ -174,15 +190,11 @@ struct Held {
 impl Inbox {
     /// 내 단계에 걸리는 글인가다.
     fn wakes(&self, m: &chatwire::Message) -> bool {
-        match self
+        let level = self
             .levels
             .get(&m.room)
-            .map_or(chatwire::NOTIFY_CALLED, String::as_str)
-        {
-            chatwire::NOTIFY_ALL => true,
-            chatwire::NOTIFY_CALLED => m.called,
-            _ => false,
-        }
+            .map_or(chatwire::NOTIFY_CALLED, String::as_str);
+        chatwire::notify_wakes(level, m.called, &m.call, &m.reply)
     }
 
     /// 표식 없는 깨울 글이 있고 기다리는 물음이 있으면, 그 글들에 표식을 붙이고 답할 프레임을
@@ -287,6 +299,7 @@ fn is_false(b: &bool) -> bool {
 
 #[derive(Serialize)]
 struct ReadMsg {
+    id: String,
     from: String,
     label: String,
     kind: String,
@@ -295,7 +308,71 @@ struct ReadMsg {
     text: String,
     called: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    call: Vec<String>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    reply_to: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     images: Vec<image::ReadImage>,
+}
+
+fn read_msg(m: chatwire::Message) -> ReadMsg {
+    ReadMsg {
+        images: m.images.iter().map(image::ReadImage::from).collect(),
+        id: m.id,
+        from: m.from,
+        label: m.from_label,
+        kind: m.from_kind,
+        node: m.node,
+        at: m.at,
+        text: m.text,
+        called: m.called,
+        call: m.call,
+        reply_to: m.reply,
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct ReadArgs {
+    room: String,
+    from: Vec<String>,
+    called_only: bool,
+    peek: bool,
+}
+
+impl ReadArgs {
+    fn picks(&self, m: &chatwire::Message) -> bool {
+        (self.room.is_empty() || m.room == self.room)
+            && (self.from.is_empty() || self.from.contains(&m.from))
+            && (!self.called_only || m.called)
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct SendTool {
+    room: String,
+    text: String,
+    call: Option<Vec<String>>,
+    reply_to: String,
+}
+
+#[derive(Serialize)]
+struct HistoryOut {
+    messages: Vec<ReadMsg>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    gone: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct JoinOut {
+    room: chatwire::Room,
+    count: i64,
+    recent: Vec<ReadMsg>,
+}
+
+fn strings(description: &str) -> Value {
+    json!({"type": "array", "items": {"type": "string"}, "description": description})
 }
 
 #[derive(Serialize)]
@@ -331,7 +408,7 @@ fn text(description: &str) -> Value {
     json!({"type": "string", "description": description})
 }
 
-/// 도구 열 개다 (FR-PCH-51, D-PCH-25, ISSUE_TREE_CHAT_SRS FR-CAL-1·6).
+/// 도구 열두 개다 (FR-PCH-51, D-PCH-25, ISSUE_TREE_CHAT_SRS FR-CAL-1·6, CHAT_COLLAB_SRS FR-CCB-23·30).
 fn chat_tools() -> Vec<ToolDef> {
     let t = |name, description, input_schema| ToolDef {
         name,
@@ -373,7 +450,7 @@ fn chat_tools() -> Vec<ToolDef> {
         ),
         t(
             "chat_join",
-            "단체채팅 방에 들어간다. 방의 이름과 목적을 돌려준다.",
+            "단체채팅 방에 들어간다. 방의 이름·목적, 참가자와 상태 카드, 노드가 든 글 수, 최근 글 20개를 돌려준다. 최근 글은 안 읽은 글함에 넣지 않는다.",
             schema(&[("room", text("방 id"))], &["room"]),
         ),
         t(
@@ -405,14 +482,32 @@ fn chat_tools() -> Vec<ToolDef> {
                             "description": "보낼 이미지 파일의 절대 경로(선택, 4개까지)",
                         }),
                     ),
+                    (
+                        "reply_to",
+                        text("답할 원글 id(선택). 원글을 쓴 참가자를 부른다"),
+                    ),
                 ],
                 &["room", "text"],
             ),
         ),
         t(
             "chat_read",
-            "안 읽은 글을 읽고 글함에서 지운다. 방마다 이름·목적이 글보다 앞에 있다. room 이 없으면 모든 방이다.",
-            schema(&[("room", text("방 id(선택)"))], &[]),
+            "안 읽은 글을 읽고 글함에서 지운다. 방마다 이름·목적이 글보다 앞에 있다. room 이 없으면 모든 방이다. from·called_only 로 고르면 고르지 않은 글은 글함에 남는다. peek 이면 지우지 않는다.",
+            schema(
+                &[
+                    ("room", text("방 id(선택)")),
+                    ("from", strings("보낸 참가자 id(선택)")),
+                    (
+                        "called_only",
+                        json!({"type": "boolean", "description": "나를 부른 글만(선택)"}),
+                    ),
+                    (
+                        "peek",
+                        json!({"type": "boolean", "description": "글함에서 지우지 않는다(선택)"}),
+                    ),
+                ],
+                &[],
+            ),
         ),
         t(
             "chat_image",
@@ -424,7 +519,7 @@ fn chat_tools() -> Vec<ToolDef> {
         ),
         t(
             "chat_notify",
-            "이 방에서 나를 깨울 글을 고른다: all(모든 글) · called(나를 부른 글, 기본) · off(없음).",
+            "이 방에서 나를 깨울 글을 고른다: all(모든 글) · called(나를 부른 글과 아무도 부르지 않은 글, 기본) · off(없음).",
             schema(
                 &[
                     ("room", text("방 id")),
@@ -440,6 +535,28 @@ fn chat_tools() -> Vec<ToolDef> {
                 &["room", "level"],
             ),
         ),
+        t(
+            "chat_history",
+            "노드가 든 방의 지난 글을 읽는다. before 앞의 글을 limit 개(최대 50)까지 돌려준다. ids 를 주면 그 글만 가져오고, 노드에 없는 글은 gone 에 담는다.",
+            schema(
+                &[
+                    ("room", text("방 id")),
+                    ("before", text("이 글 id 앞의 글(선택)")),
+                    ("from", strings("보낸 참가자 id(선택)")),
+                    ("ids", strings("가져올 글 id(선택)")),
+                    (
+                        "limit",
+                        json!({"type": "integer", "minimum": 1, "maximum": 50, "description": "글 수(선택, 기본 50)"}),
+                    ),
+                ],
+                &["room"],
+            ),
+        ),
+        t(
+            "chat_status",
+            "내 상태 카드를 바꾼다. 맡은 일·역할을 적는다. 512 B 이하, 빈 글이면 지운다. 1분에 6번까지.",
+            schema(&[("text", text("카드 내용"))], &["text"]),
+        ),
     ]
 }
 
@@ -453,6 +570,8 @@ fn chat_op(name: &str) -> Option<&'static str> {
         "chat_leave" => chatwire::OP_LEAVE,
         "chat_send" => chatwire::OP_SEND,
         "chat_notify" => chatwire::OP_NOTIFY,
+        "chat_history" => chatwire::OP_HISTORY,
+        "chat_status" => chatwire::OP_STATUS,
         _ => return None,
     })
 }
@@ -626,8 +745,22 @@ impl ChatMcp {
             if let Err(e) = self.connected() {
                 return tool_error(chatwire::CODE_DAEMON_UNAVAILABLE, &e);
             }
-            let a = json::unmarshal::<chatwire::RoomArgs>(&args.0).unwrap_or_default();
-            return tool_text(&self.read(&a.room));
+            let a = json::unmarshal::<ReadArgs>(&args.0).unwrap_or_default();
+            return tool_text(&self.read(&a));
+        }
+        if name == "chat_send" {
+            let a = json::unmarshal::<SendTool>(&args.0).unwrap_or_default();
+            let send = chatwire::SendArgs {
+                room: a.room,
+                text: a.text,
+                call: a.call.filter(|c| !c.is_empty()),
+                images: None,
+                reply: a.reply_to,
+            };
+            match json::marshal(&send) {
+                Ok(b) => args = RawMessage(b),
+                Err(e) => return tool_error(chatwire::CODE_BAD_REQUEST, &e.to_string()),
+            }
         }
         let Some(op) = chat_op(name) else {
             return tool_error(chatwire::CODE_BAD_REQUEST, &format!("모르는 도구: {name}"));
@@ -651,6 +784,33 @@ impl ChatMcp {
                 Ok(rooms) => tool_text(&rooms),
                 Err(e) => tool_text(&e),
             };
+        }
+        if op == chatwire::OP_HISTORY
+            && let Ok(h) = json::unmarshal::<chatwire::History>(&f.result.0)
+        {
+            return tool_text(&HistoryOut {
+                messages: h
+                    .messages
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(read_msg)
+                    .collect(),
+                gone: h.gone.unwrap_or_default(),
+            });
+        }
+        if op == chatwire::OP_JOIN
+            && let Ok(r) = json::unmarshal::<chatwire::RoomResult>(&f.result.0)
+        {
+            return tool_text(&JoinOut {
+                room: r.room,
+                count: r.count,
+                recent: r
+                    .recent
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(read_msg)
+                    .collect(),
+            });
         }
         raw_text(&f.result)
     }
@@ -825,19 +985,27 @@ impl ChatMcp {
     }
 
     /// 안 읽은 글을 방별로 묶어 주고 글함에서 지운다. room 이 비면 모든 방이다.
-    fn read(&self, room: &str) -> ReadResult {
+    fn read(&self, a: &ReadArgs) -> ReadResult {
         let mut st = lock(&self.st);
         let mut res = ReadResult {
             dropped: st.dropped,
             rooms: Vec::new(),
         };
-        st.dropped = 0;
+        if !a.peek {
+            st.dropped = 0;
+        }
         let mut at: HashMap<String, usize> = HashMap::new();
         let mut keep = Vec::new();
         for held in std::mem::take(&mut st.msgs) {
-            if !room.is_empty() && held.m.room != room {
+            if !a.picks(&held.m) {
                 keep.push(held);
                 continue;
+            }
+            if a.peek {
+                keep.push(Held {
+                    m: held.m.clone(),
+                    told: held.told,
+                });
             }
             let msg = held.m;
             let i = *at.entry(msg.room.clone()).or_insert_with(|| {
@@ -850,16 +1018,7 @@ impl ChatMcp {
                 });
                 res.rooms.len() - 1
             });
-            res.rooms[i].messages.push(ReadMsg {
-                from: msg.from,
-                label: msg.from_label,
-                kind: msg.from_kind,
-                node: msg.node,
-                at: msg.at,
-                text: msg.text,
-                called: msg.called,
-                images: msg.images.iter().map(image::ReadImage::from).collect(),
-            });
+            res.rooms[i].messages.push(read_msg(msg));
         }
         st.msgs = keep;
         res

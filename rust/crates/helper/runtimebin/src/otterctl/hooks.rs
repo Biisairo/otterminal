@@ -472,7 +472,7 @@ pub(crate) fn run_otterctl_chat_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 
     if let Some((total, called)) = chat {
         errf!(
             ctx,
-            "[otterminal chat] 읽지 않은 글 {total}건(나를 부른 글 {called}건). chat_read 로 확인한다.\n"
+            "[otterminal chat] 읽지 않은 글 {total}건(나를 부른 글 {called}건). chat_read 로 읽고, 나를 부른 글에는 채팅으로 답한다.\n"
         );
     }
     errf!(
@@ -589,7 +589,7 @@ pub(crate) fn chat_unread_text(home: &str, session: &str) -> String {
         .filter(|&n| n > 0)
         .map(|n| {
             format!(
-                "[otterminal chat] 읽지 않은 글 {n}건. 하던 일을 마친 뒤 chat_read 로 확인한다."
+                "[otterminal chat] 읽지 않은 글 {n}건. 지금 걸음을 마치는 대로 chat_read 로 읽고, 나를 부른 글에는 채팅으로 답한다."
             )
         })
         .unwrap_or_default()
