@@ -3,7 +3,7 @@ import * as path from 'path';
 
 import { Page } from '@playwright/test';
 
-import { test, expect, gitFixture, cleanGitFixture, rmTree, openExplorerSide , SPLIT_H, SPLIT_V} from './fixtures';
+import { test, expect, gitFixture, cleanGitFixture, rmTree, openExplorerSide } from './fixtures';
 import { TMP, tmpPath, realPath } from './osenv';
 
 // EDITOR_TAB_SRS §4 — M2(탭·창 골격)의 검증 V-EDT-*.
@@ -470,7 +470,7 @@ test.describe('묶음 W — Editor 창 (FR-EDT-40~56)', () => {
     expect((await edWins(page)).find((w) => w.root === PROJ2_DIR)!.name).toBe('proj2');
   });
 
-  test('E17 (V-EDT-32 / FR-EDT-50): Editor 창에서 분할 단축키가 무동작이고 분할 버튼이 감춰진다', async ({ page }) => {
+  test('E17 (V-EDT-32 / FR-EDT-50 · TC-UXR-9): Editor 창에서 분할 단축키가 무동작이고 분할 버튼이 감춰진다 (UX-30)', async ({ page }) => {
     await goto(page);
     await openFileInRoot(page, SOME_FILE);
     await expect.poll(() => page.evaluate(() => {
@@ -478,10 +478,7 @@ test.describe('묶음 W — Editor 창 (FR-EDT-40~56)', () => {
       return !!(w && w.type === 'editor' && w.layout);
     })).toBe(true);
 
-    // **감추지 않고 비활성으로 둔다** (UIUX_OVERHAUL_SRS FR-CHR-3 개정) — 분할은
-    // 어느 창에서나 같은 자리에 있고, 쓸 수 없을 때 그렇다고만 말한다.
-    await expect(page.locator(SPLIT_H)).toBeDisabled();
-    await expect(page.locator(SPLIT_V)).toBeDisabled();
+    await expect(page.locator('#area .pn.focused .pn-split')).toHaveCount(0);
 
     const paneCount = () => page.evaluate(() => {
       const a = (window as any).app;

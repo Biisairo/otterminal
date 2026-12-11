@@ -281,7 +281,7 @@ Object.assign(Renderer.prototype, {
      */
     this._place(tail,closed?[]:[this._keep(key+'/add',()=>this._makeTabAdd())]);
     const actKids=[];
-    for(const dir of ['horizontal','vertical']){
+    if(!app.editor.isEditorWin(aw)) for(const dir of ['horizontal','vertical']){
       const b=this._keep(key+'/split-'+dir,()=>this._makeSplitBtn(dir));
       b.disabled=closed;
       actKids.push(b);

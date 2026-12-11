@@ -3,7 +3,7 @@ import { join } from 'path';
 import { Page } from '@playwright/test';
 
 import {
-  test, expect, plainWindows, waitForInit, gitFixture, cleanGitFixture, JSON_HDR, openGit, makeCopyFx, GIT_VIEW_TABS, SPLIT_H, SPLIT_V, clickGitView } from './fixtures';
+  test, expect, plainWindows, waitForInit, gitFixture, cleanGitFixture, JSON_HDR, openGit, makeCopyFx, GIT_VIEW_TABS, clickGitView } from './fixtures';
 import { tmpPath, realPath } from './osenv';
 
 const FIXTURES = tmpPath('otter-git-fx-gitwin-' + process.pid);
@@ -127,10 +127,7 @@ test.describe('묶음 D — Repo 창 골격', () => {
       await clickGitView(page, 'history');
       const before = await page.locator('#area .pn').count();
 
-      // 진입점은 **자리를 지키되 비활성**이다 (UIUX_OVERHAUL_SRS FR-CHR-3 개정).
-      // 감추면 이웃이 왼쪽으로 밀려 같은 픽셀에 다른 동작이 온다.
-      await expect(page.locator(SPLIT_H)).toBeDisabled();
-      await expect(page.locator(SPLIT_V)).toBeDisabled();
+      await expect(page.locator('#area .pn.focused .pn-split')).toHaveCount(0);
       await page.evaluate(async () => {
         const a = (window as any).app;
         await a.executeAction('splitH');
@@ -224,11 +221,7 @@ test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
     await waitForInit(page);
     await openGit(page, gurFx('basic'));
 
-    // **가르는 것은 모드가 아니라 컨트롤이다** (UIUX_OVERHAUL_SRS FR-CHR-3 개정).
-    // 분할 버튼은 자리를 지키고 비활성이 되며, 탭 `+` 는 만들 **대상이 없어**
-    // 아예 서지 않는다.
-    await expect(page.locator(SPLIT_H)).toBeDisabled();
-    await expect(page.locator(SPLIT_V)).toBeDisabled();
+    await expect(page.locator('#area .pn.focused .pn-split')).toHaveCount(0);
     await expect(page.locator('#area .pn-tab-add')).toHaveCount(0);
 
     // 단축키 경로도 막힌다.
