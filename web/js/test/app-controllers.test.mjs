@@ -508,6 +508,7 @@ test('TC-FEA-2(9b): 갈아 끼운 _attnClear·_claudeAcctRestore·updateStatusBa
   app.claude._claudeAcctRestore = () => { log.push('acctRestore'); return 'R' };
   assert.equal(app.claude._onClaudeAccountsChanged(), 'R');
   app.tool.search.focusedTerminal = () => ({ id: 'p1', _cwd: '/w' });
+  app.tool.life.aw = () => null;
   app.statusbar.updateStatusBar = () => log.push('status');
   app.statusbar.updateCwd();
   assert.deepEqual(log, ['clear:t1:false', 'acctRestore', 'status']);
