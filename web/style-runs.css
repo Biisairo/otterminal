@@ -48,10 +48,7 @@
 .runs-close,.runs-confirm,.runs-deleting{margin-left:auto;flex-shrink:0}
 .runs-row:not(:has(.runs-close)) .runs-del{margin-left:auto}
 .runs-del{flex-shrink:0}
-/* 버튼의 외형은 `.ui-btn.ui-btn-sm` 이다 (DESIGN_TOKENS_SRS §7.1). 종료는 파괴적이
-   **아니다** — 기록이 남는다. 그래서 기본 등급이고, 삭제만 hover 에서 위험색을
-   미리 보인다: 색이 같으면 두 버튼이 같은 일을 한다고 읽힌다. */
-.runs-del:hover{color:var(--danger-text);border-color:var(--danger);background:var(--danger-subtle)}
+.runs-close+.runs-del{margin-left:var(--sp-6)}
 .runs-confirm{display:inline-flex;gap:var(--sp-3);align-items:center}
 .runs-q{color:var(--text-bright);font-size:var(--fs-sm);white-space:nowrap}
 .runs-deleting{color:var(--text-muted);font-size:var(--fs-sm);white-space:nowrap}

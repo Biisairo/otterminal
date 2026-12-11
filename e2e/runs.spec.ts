@@ -497,6 +497,23 @@ test.describe('FUI-04 — Run 의 출구', () => {
     await expect(runRow(page, RUN_B).locator('.runs-del')).toHaveCount(1);
   });
 
+  test('TC-UXR-7: 삭제는 위험 모양이고 종료와 떨어져 선다 (UX-09)', async ({ page }) => {
+    const a = graphA();
+    await mockRuns(page, listOf(a), { [RUN_A]: a });
+    await waitForInit(page);
+    await openList(page);
+    const row = runRow(page, RUN_A);
+    await expect(row.locator('.runs-del')).toHaveClass(/ui-btn-danger/);
+    await expect(row.locator('.runs-close')).not.toHaveClass(/ui-btn-danger/);
+    const g = await row.evaluate((el) => {
+      const c = el.querySelector('.runs-close')!.getBoundingClientRect();
+      const d = el.querySelector('.runs-del')!.getBoundingClientRect();
+      return { gap: d.left - c.right, sameLine: Math.abs(d.top - c.top) < 1 };
+    });
+    expect(g.sameLine, JSON.stringify(g)).toBe(true);
+    expect(g.gap, JSON.stringify(g)).toBeGreaterThanOrEqual(16);
+  });
+
   test('V-FUI-4b: 종료는 확인을 거치고 그 문구가 삭제와 다르다', async ({ page }) => {
     const a = graphA();
     await mockRuns(page, listOf(a), { [RUN_A]: a });

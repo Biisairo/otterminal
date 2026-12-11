@@ -214,7 +214,7 @@ Object.assign(RunsPanel.prototype, {
   // FR-DEL-1·2: 항상 보인다 (터치에 hover 가 없다). 행 클릭으로 새지 않는다.
   _runsDelBtn(rv) {
     // FR-TIP-2: 툴팁은 영어다. 어느 Run 인지는 라벨 옆의 행이 이미 말한다.
-    return UIKit.button({ label: t('runs.delete'), title: TIP_RUNS_DEL, size: 'sm', cls: 'runs-del',
+    return UIKit.button({ label: t('runs.delete'), title: TIP_RUNS_DEL, kind: 'danger', size: 'sm', cls: 'runs-del',
       dataset: { runid: rv.id }, onClick: e => { e.stopPropagation(); this._runsConfirmSet(rv.id) } });
   },
 
