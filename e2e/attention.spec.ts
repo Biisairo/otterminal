@@ -208,7 +208,7 @@ test.describe('Pane attention', () => {
       const objs = (window as any).__notifObjs;
       const o = objs[objs.length - 1];
       if (typeof o.onclick !== 'function') return false;
-      o.onclick({ preventDefault() {} });
+      o.onclick();
       return true;
     });
     expect(handled, '데스크톱 알림에 클릭 처리기가 없다').toBe(true);

@@ -401,16 +401,7 @@ class AttnController extends Controller {
     this._attnCloseNotif(toolId);
     const detail=this._attnDetail(toolId);
     const body=[detail,where||('pane '+toolId)].filter(Boolean).join('\n');
-    ErrorLog.quiet('notify',()=>{
-      const n=new Notification(head,{body});
-      n.onclick=e=>{
-        if(e&&e.preventDefault) e.preventDefault();
-        window.focus();
-        this.jumpToTool(toolId);
-        n.close();
-      };
-      this._attnNotifs[toolId]=n;
-    });
+    ErrorLog.quiet('notify',()=>{const n=this._attnNotifs[toolId]=new Notification(head,{body});n.onclick=()=>{window.focus();this.jumpToTool(toolId);n.close()}});
   }
 
   /**
