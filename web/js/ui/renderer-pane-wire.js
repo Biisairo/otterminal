@@ -46,19 +46,8 @@ Object.assign(Renderer.prototype, {
     el.addEventListener('contextmenu',e=>{
       const c=ctx(); if(!c.pane||!c.tab) return;
       e.preventDefault(); e.stopPropagation();
-      const aw=app.tool.life.aw();
-      const noNew=app.git.isKindWin(aw);
-      const label=el.querySelector('.pn-tab-label');
       const at={x:e.clientX,y:e.clientY};
-      // CLAUDE_ACCOUNTS_SRS FR-CAC-85: 계정 기능이 없는 서버면 항목이 없다.
-      const acct=app.claude.maps.claudeTabMenuItem?app.claude.maps.claudeTabMenuItem(c.tab,at):null;
-      UIKit.menu([
-        {id:'new',label:TAB_MENU_NEW,key:'newTab',disabled:noNew?TAB_MENU_NEW_NO:false,onClick:()=>app.layout.tabAdd.addTab(c.pane.id,'terminal')},
-        {id:'rename',label:TAB_MENU_RENAME,disabled:c.tab.type===TAB_TYPE_GIT?TAB_MENU_RENAME_GIT_NO:false,
-          onClick:()=>{if(c.tab.preview) app.repoWin.preview.pinPreviewTab(c.tab); if(label) app.layout.renameTab(c.tab,label)}},
-        ...(acct?[{sep:true},acct,{sep:true}]:[]),
-        {id:'close',label:TAB_MENU_CLOSE,key:'closeTab',onClick:()=>app.layout.tabOps.closeTab(c.pane.id,c.tab.id,null,{slot:c.slot})},
-      ],{at,cls:'tab-menu'});
+      UIKit.menu(this._tabMenuItems(c,at,el.querySelector('.pn-tab-label')),{at,cls:'tab-menu'});
     });
     // FR-RTU-42: 탭 자체의 더블클릭이 고정한다.
     el.addEventListener('dblclick',e=>{
@@ -75,6 +64,41 @@ Object.assign(Renderer.prototype, {
       if(c.tab.preview){app.repoWin.preview.pinPreviewTab(c.tab);return}
       app.layout.renameTab(c.tab,e.target);
     });
+  },
+
+  _tabMenuItems(c,at,label){
+    const app=this.app, ops=app.layout.tabOps, tab=c.tab, pid=c.pane.id;
+    const win=app.ws.windows.find(w=>w&&w.layout&&findPane(w.layout,pid))||app.tool.life.aw();
+    const kind=app.git.isKindWin(win);
+    const tabs=c.pane.tabs, others=tabs.filter(x=>x!==tab), right=tabs.slice(tabs.indexOf(tab)+1);
+    const noSplit=kind?TAB_MENU_SPLIT_NO:(app.isMobile?TAB_MENU_SPLIT_MOBILE:false);
+    const noTool=tab.toolId?false:TAB_MENU_NO_TOOL;
+    const noBg=noTool||(toolBackgroundCapable(tab.type)?false:t('activity.menu_background_no'));
+    const dests=app.git.plainWindows().filter(w=>w.id!==win.id&&w.layout);
+    const count=panesOf(win.layout).reduce((n,p)=>n+(p.tabs||[]).length,0);
+    const noMove=kind||tab.type===TAB_TYPE_GIT?TAB_MENU_MOVE_KIND:count<=1?TAB_MENU_MOVE_LAST:dests.length?false:TAB_MENU_MOVE_NONE;
+    const split=dir=>ops.split(dir,{targetWindow:win.id,targetPane:pid});
+    const closeAll=async list=>{for(const x of list) await ops.closeTab(pid,x.id,win.id,{slot:c.slot})};
+    // CLAUDE_ACCOUNTS_SRS FR-CAC-85: 계정 기능이 없는 서버면 항목이 없다.
+    const acct=app.claude.maps.claudeTabMenuItem?app.claude.maps.claudeTabMenuItem(tab,at):null;
+    return [
+      {id:'new',label:TAB_MENU_NEW,key:'newTab',disabled:kind?TAB_MENU_NEW_NO:false,onClick:()=>app.layout.tabAdd.addTab(pid,'terminal')},
+      {id:'rename',label:TAB_MENU_RENAME,disabled:tab.type===TAB_TYPE_GIT?TAB_MENU_RENAME_GIT_NO:false,
+        onClick:()=>{if(tab.preview) app.repoWin.preview.pinPreviewTab(tab); if(label) app.layout.renameTab(tab,label)}},
+      {sep:true},
+      {id:'split-h',label:TAB_MENU_SPLIT_H,key:'splitH',disabled:noSplit,onClick:()=>split('horizontal')},
+      {id:'split-v',label:TAB_MENU_SPLIT_V,key:'splitV',disabled:noSplit,onClick:()=>split('vertical')},
+      {id:'move',label:TAB_MENU_MOVE,disabled:noMove,onClick:()=>UIKit.menu(dests.map(w=>({id:'win:'+w.id,label:w.name,
+        onClick:()=>app.layout.dnd.moveTabToWindow(pid,tab.id,w.id)})),{at,cls:'tab-menu'})},
+      {sep:true},
+      {id:'background',label:t('activity.menu_background'),disabled:noBg,onClick:()=>ops.closeTab(pid,tab.id,win.id,{keepTool:true,slot:c.slot})},
+      {id:'copy-path',label:t('sidebar.menu_copy_path'),disabled:noTool,onClick:()=>app.agents.menu.copyCwd(tab.toolId)},
+      ...(acct?[acct]:[]),
+      {sep:true},
+      {id:'close',label:TAB_MENU_CLOSE,key:'closeTab',onClick:()=>ops.closeTab(pid,tab.id,null,{slot:c.slot})},
+      {id:'close-others',label:TAB_MENU_CLOSE_OTHERS,disabled:others.length?false:TAB_MENU_CLOSE_OTHERS_NONE,onClick:()=>closeAll(others)},
+      {id:'close-right',label:TAB_MENU_CLOSE_RIGHT,disabled:right.length?false:TAB_MENU_CLOSE_RIGHT_NONE,onClick:()=>closeAll(right)},
+    ];
   },
 
   // 탭 끌어 옮기기 — 같은 칸 안에서는 순서 바꾸기, 다른 칸이면 `moveTabToPane`.

@@ -1,5 +1,9 @@
-import { test, expect, waitForInit, openGitTab, JSON_HDR, gotoWithEditors } from './fixtures';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
 import { Page } from '@playwright/test';
+
+import { test, expect, waitForInit, openGitTab, JSON_HDR, gotoWithEditors, addEditorRoot, switchToEditorRoot, rmTree } from './fixtures';
+import { realPath, tmpPath } from './osenv';
 
 const smallestText = (page: Page) => page.evaluate(() => {
   const out: { px: number; sel: string; text: string }[] = [];
@@ -255,5 +259,103 @@ test.describe('모바일 행 메뉴 (FR-UXC-17)', () => {
     await expect(page.locator(ROW_MENU)).toBeVisible();
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } as any);
     await expect(menuItem(page, 'close')).toBeVisible();
+  });
+});
+
+const TAB_MENU = '.ui-menu.tab-menu';
+const tabMenuIds = (page: Page) => page.locator(TAB_MENU + ' .ui-menu-item').evaluateAll((els) =>
+  els.map((e) => (e as HTMLElement).dataset.id).filter((id) => id !== 'claudeAccount'));
+const tabItem = (page: Page, id: string) => page.locator(TAB_MENU + ` .ui-menu-item[data-id="${id}"]`);
+
+const paneTabs = (page: Page) => page.evaluate(() => {
+  const a = (window as any).app;
+  const pn = a.testing.flattenPanes(a.testing.aw().layout).find((p: any) => p.id === a.focused);
+  return pn.tabs.map((t: any) => ({ id: t.id, name: t.name, toolId: t.toolId }));
+});
+
+async function addTabs(page: Page, names: string[]) {
+  const before = (await paneTabs(page)).length;
+  await page.evaluate(async (ns) => {
+    const a = (window as any).app;
+    for (const name of ns) await a.layout.tabAdd.addTab(a.focused, 'terminal', { name });
+  }, names);
+  await expect.poll(async () => (await paneTabs(page)).length).toBe(before + names.length);
+}
+
+const tabEl = (page: Page, id: string) => page.locator(`#area .pn-tab[data-tab-id="${id}"]`);
+
+test.describe('탭 메뉴 (FR-UXC-20~23)', () => {
+  test('TC-UXC-8: 항목·순서·단축키, 다른 탭 닫기·오른쪽 탭 모두 닫기', async ({ page }) => {
+    await waitForInit(page);
+    const [a] = await paneTabs(page);
+    await tabEl(page, a.id).click({ button: 'right' });
+    await expect(page.locator(TAB_MENU)).toBeVisible();
+    expect(await tabMenuIds(page)).toEqual(['new', 'rename', 'split-h', 'split-v', 'move', 'background', 'copy-path',
+      'close', 'close-others', 'close-right']);
+    for (const id of ['new', 'split-h', 'split-v', 'close']) await expect(tabItem(page, id).locator('.ui-menu-key')).toHaveCount(1);
+    for (const id of ['move', 'close-others', 'close-right']) {
+      await expect(tabItem(page, id)).toHaveClass(/disabled/);
+      await expect(tabItem(page, id)).toHaveAttribute('title', /.+/);
+    }
+    await page.keyboard.press('Escape');
+
+    await addTabs(page, ['X', 'Y']);
+    const [, x] = await paneTabs(page);
+    await tabEl(page, x.id).click({ button: 'right' });
+    await tabItem(page, 'close-right').click();
+    await expect.poll(async () => (await paneTabs(page)).map((t) => t.id)).toEqual([a.id, x.id]);
+
+    await addTabs(page, ['X', 'Z']);
+    await tabEl(page, a.id).click({ button: 'right' });
+    await tabItem(page, 'close-others').click();
+    await expect.poll(async () => (await paneTabs(page)).map((t) => t.id)).toEqual([a.id]);
+  });
+
+  test('TC-UXC-8: 다른 창으로 옮기기·백그라운드로 보내기·분할', async ({ page, request }) => {
+    await waitForInit(page);
+    const w2 = await newWindow(request);
+    await addTabs(page, ['M', 'B']);
+    const [a, m, b] = await paneTabs(page);
+
+    await tabEl(page, b.id).click({ button: 'right' });
+    await tabItem(page, 'background').click();
+    await expect.poll(async () => (await paneTabs(page)).map((t) => t.id)).toEqual([a.id, m.id]);
+    await expect.poll(async () => (await (await request.get('/api/tools/background')).text()).includes(b.toolId)).toBe(true);
+
+    const panes = () => page.evaluate(() => (window as any).app.testing.flattenPanes((window as any).app.testing.aw().layout).length);
+    expect(await panes()).toBe(1);
+    await tabEl(page, a.id).click({ button: 'right' });
+    await tabItem(page, 'split-h').click();
+    await expect.poll(panes).toBe(2);
+    expect(await page.evaluate(() => (window as any).app.testing.aw().layout.direction)).toBe('horizontal');
+
+    await tabEl(page, m.id).click({ button: 'right' });
+    await tabItem(page, 'move').click();
+    await expect(tabItem(page, 'win:' + w2)).toBeVisible();
+    await tabItem(page, 'win:' + w2).click();
+    await expect.poll(() => page.evaluate(([wid, tid]) => {
+      const w = (window as any).app.ws.windows.find((x: any) => x.id === wid);
+      return JSON.stringify(w.layout).includes(tid);
+    }, [w2, m.toolId])).toBe(true);
+  });
+
+  test('TC-UXC-8: Repo 창의 분할·새 탭은 사유와 함께 비활성', async ({ page, request }) => {
+    const made = tmpPath('otter-uxc8-' + process.pid);
+    mkdirSync(made, { recursive: true });
+    const root = realPath(made);
+    writeFileSync(root + '/a.txt', 'a\n');
+    const r = await addEditorRoot(request, root);
+    await waitForInit(page);
+    await switchToEditorRoot(page, r);
+    await page.evaluate((p) => (window as any).app.testing.edOpenFile(p, { pin: true }), r + '/a.txt');
+    const tab = page.locator('#area .pn.focused .pn-tab').first();
+    await expect(tab).toBeVisible({ timeout: 15000 });
+    await tab.click({ button: 'right' });
+    await expect(page.locator(TAB_MENU)).toBeVisible();
+    for (const id of ['new', 'split-h', 'split-v', 'move', 'background', 'copy-path']) {
+      await expect(tabItem(page, id)).toHaveClass(/disabled/);
+      await expect(tabItem(page, id)).toHaveAttribute('title', /.+/);
+    }
+    rmTree(made);
   });
 });

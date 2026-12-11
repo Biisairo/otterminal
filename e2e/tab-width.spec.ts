@@ -234,7 +234,9 @@ test.describe('탭 컨텍스트 메뉴 (FR-CMU-8)', () => {
     await expect(m).toBeVisible();
     // CLAUDE_ACCOUNTS_SRS FR-CAC-85: 계정 기능이 있는 서버(e2e 서버)는 `Claude 계정…` 이 더 선다.
     // UX_AUDIT_FIX_SRS FR-UXF-84 로 개정: 이전 항목 전체 글자 / 지금 라벨(`span` 중 키캡이 아닌 것) / 이유 항목 끝에 단축키 키캡이 선다.
-    await expect(m.locator('.ui-menu-item > span:not(.ui-menu-key)')).toHaveText(['새 탭', '이름 변경', 'Claude 계정…', '탭 닫기']);
+    // UX_CONSISTENCY_SRS FR-UXC-20 으로 개정: 이전 넷 / 지금 분할·옮기기·백그라운드·경로 복사·여러 탭 닫기까지 / 이유 이미 있는 동작을 메뉴로 드러낸다.
+    await expect(m.locator('.ui-menu-item > span:not(.ui-menu-key)')).toHaveText(['새 탭', '이름 변경', '오른쪽으로 분할', '아래로 분할',
+      '다른 창으로 옮기기…', '백그라운드로 보내기', '경로 복사', 'Claude 계정…', '탭 닫기', '다른 탭 닫기', '오른쪽 탭 모두 닫기']);
     await m.locator('.ui-menu-item[data-id="rename"]').click();
     await expect(page.locator(TABS + ' .rename-input')).toHaveCount(1);
   });
