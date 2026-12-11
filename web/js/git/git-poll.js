@@ -57,7 +57,7 @@ class GitPoll extends GitPart {
   // FR-DOR-2·4: 변경 없는 구간의 접기. **기본은 꺼짐**이다 — 접으면 개요 눈금이
   // 접힌 좌표계 위에 서서 실제 파일의 줄 위치와 어긋난다.
   _foldPref(){
-    if(this._fold==null) this._fold=PrefStore.local.bool(GIT_DIFF_FOLD_KEY,false);
+    if(this._fold==null) this._fold=PrefStore.local.bool(GIT_DIFF_FOLD_KEY,true);
     return this._fold;
   }
 

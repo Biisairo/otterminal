@@ -27,6 +27,7 @@ test('TC-UXR-5: Diff 를 처음 열면 첫 변경이 화면 안에 있다 (UX-13
   fs.writeFileSync(j(d, 'b.txt'), body({ 280: 'B-CHANGED' }));
   const r = await request.post('/api/editors/add', { data: { path: d } });
   expect(r.ok(), await r.text()).toBeTruthy();
+  await page.addInitScript(() => localStorage.setItem('gitDiffHideUnchanged', '0'));
   await gotoWithEditors(page);
   await switchToEditorRoot(page, d);
   const row = page.locator('#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="b.txt"]');

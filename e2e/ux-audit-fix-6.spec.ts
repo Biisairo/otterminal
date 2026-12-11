@@ -48,6 +48,7 @@ test.describe('6묶음 — diff 도구 줄 (FR-UXF-80·81)', () => {
   });
 
   test('TC-UXF-81: 모바일 도구 줄은 한 줄이고 Blame·공백·접기는 ⋯ 메뉴로 간다', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('gitDiffHideUnchanged', '0'));
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
     await openGit(page, fx('basic'));
     await page.locator('#m-repo-seg .m-seg-btn', { hasText: '변경' }).click();

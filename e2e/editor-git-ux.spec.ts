@@ -46,12 +46,12 @@ test.describe('묶음 O — Diff 개요 눈금', () => {
   // V-DOR-1·2: 눈금은 켜져 있고 접기는 꺼져 있다 (FR-DOR-1·2). 접기가 켜지면
   // 눈금이 접힌 좌표계 위에 서서 실제 파일의 줄 위치와 어긋난다.
   // 눈금이 Diff 에 서는 것은 `editor-minimap` V-MMP-2b 가 실제 Diff 로 잰다 — 여기는 접기의 기본값이다.
-  test('V-DOR-1/2: 접기는 꺼짐이 기본이다', async ({ page }) => {
+  test('V-DOR-1/2: 접기는 켬이 기본이다 (GIT_COMPACT_SRS FR-GCP-1)', async ({ page }) => {
     await waitForInit(page);
     await openGit(page, fx('basic'));
     await page.evaluate(() => (window as any).app.gitPanel.selection.openView('diff'));
-    await expect(page.locator('#area .pn-body .git-diff-fold input')).not.toBeChecked();
-    expect(await page.evaluate(() => (window as any).app.gitPanel.poll._foldPref())).toBe(false);
+    await expect(page.locator('#area .pn-body .git-diff-fold input')).toBeChecked();
+    expect(await page.evaluate(() => (window as any).app.gitPanel.poll._foldPref())).toBe(true);
   });
 
   // V-DOR-3: 토글이 상태를 바꾸고 남는다 (FR-DOR-3·4).
@@ -62,12 +62,12 @@ test.describe('묶음 O — Diff 개요 눈금', () => {
 
     const box = page.locator('#area .pn-body .git-diff-fold input');
     await expect(box).toHaveCount(1);
-    await expect(box).not.toBeChecked();
+    await expect(box).toBeChecked();
 
-    await box.check();
+    await box.uncheck();
     const key = await page.evaluate(() => GIT_DIFF_FOLD_KEY);
-    expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe('1');
-    expect(await page.evaluate(() => (window as any).app.gitPanel.poll._foldPref())).toBe(true);
+    expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe('0');
+    expect(await page.evaluate(() => (window as any).app.gitPanel.poll._foldPref())).toBe(false);
   });
 
   // FR-DOR-5: 두 뷰가 같은 상태를 쓴다. 갈리면 사용자가 어느 쪽을 보는지 모른다.
