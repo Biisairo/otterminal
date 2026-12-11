@@ -9,7 +9,9 @@
 
 > **2026-12-11 2차 세션: 0단계 10/10 완료.** `make gates` 통과, 0단계 e2e 176/176 통과.
 >
-> **1단계 진행 중 (2차 세션 후반).** 사용자 결정: 일관성 묶음 네 덩어리를 **SRS 하나**로 — [`UX_CONSISTENCY_SRS.md`](./UX_CONSISTENCY_SRS.md) (승인·구현중, 인터뷰 결정은 그 §1.4). 끝난 것: **3.4 글자**(`0584986d`, --fs-xs 11px·.mono 하한) · **3.5 상태 어휘**(`fefba808`, 진행·대기·완료·멈춤 + 카드 아이콘을 탭·창 행에). **다음 세션은 3.1 행 메뉴부터** → 3.2 탭 메뉴 → 3.3 툴팁 순. 시험은 `e2e/ux-consistency.spec.ts`(TC-UXC-n), 단위는 `web/js/test/ux-state.test.mjs`. 3.1 착수 메모: 행은 `sidebar-list.js` `buildRow` 하나가 그리고 서명(`sig`)이 바뀌면 새로 만든다 — 서술자에 `menu(app)` 를 더하고 `⋯`(`.sbl-x` 처럼 `aria-hidden` 표식)·우클릭·Shift+F10·F2 를 건다. `UIKit.menu`(`ui/menu.js`) 항목 필드: `sep`·`danger`·`key`·`disabled`(문자열=사유)·`cur`·`icon` — **하위 메뉴는 없다**, `그룹으로 옮기기 ▸` 는 고르면 그 자리에 둘째 메뉴를 여는 식으로. 그룹 이동은 `layout.groups.moveWindowTo(id,{to:groupId|WIN_ORDER_TOP})`. 1단계 이후 Git 압축 묶음이 남는다.
+> **1단계 일관성 묶음 완료 (3차 세션, 2026-12-11).** [`UX_CONSISTENCY_SRS.md`](./UX_CONSISTENCY_SRS.md) 승인·구현완료 — 3.1 행 메뉴(`799d45b5`) · 3.2 탭 메뉴(`85560659`) · 3.3 툴팁 위임(`7c4c9724`)·문구 사전(`62a7ed1f`) · 3.4 글자 · 3.5 상태 어휘. 시험 정리 `420e64d4`. `make gates` 통과, 단위 2225, e2e 전체 2454 중 실패 2(아래 "끝에 보고할 것").
+>
+> **다음 세션은 로드맵 7부의 다음 묶음(Git 압축 묶음)부터.** 중·대 규모 절차 그대로 — 조사 문서 7부에서 범위를 읽고, 인터뷰(AskUserQuestion, 한 번에 하나, 권장안 함께) → SRS → 실패하는 시험 → 구현. 8부의 ⚑ 결정은 그 묶음 인터뷰에서 묻는다.
 
 1. `git status` 가 깨끗한지, 브랜치가 `ux/redesign-2026-12` 인지 확인한다.
 2. 0단계의 **남은 항목**을 아래 순서로 한다 (항목마다: 작업 이해 1줄 + 가정 + 검증 계획 → 실패하는 e2e 먼저 → 고침 → 회귀 → 커밋).
@@ -38,6 +40,11 @@
 | `54d56874` | **UX-04** 고정 항목을 목록 바로 아래로, 넘치면 바닥 (사용자 결정, D-33·FR-EDT-14 개정) | TC-UXR-10 |
 | `dfaa4717` | **UX-27** `Ctrl+Shift+W`=탭 닫기, `Ctrl+Shift+D`=창 닫기 (사용자 결정: 맞바꿈). 옛 기본값 쌍을 저장한 설정은 `migrateCloseKeys` 가 맞바꿈 | TC-UXR-11, TC-UXR-11a~c (unit) |
 | `3ba09cb6`·(정리) | (로드맵 밖, 사용자 접수) 데스크톱 알림 클릭이 `jumpToTool` 로 그 탭에 간다 | TC-ATN-CLICK |
+| `799d45b5` | **3.1 행 메뉴** — 창·그룹·저장소 행(`sidebar-list.js` `_bindMenu`, 서술자 `menu(app,{at,open,rename})`)과 카드(`agents-menu.js` `AgentsMenu`). ⋯·우클릭·Shift+F10·길게 누르기·F2. 모바일 창 행 `×` 는 선택된 행에만 | TC-UXC-1~7 |
+| `85560659` | **3.2 탭 메뉴** — `renderer-pane-wire.js` `_tabMenuItems`. 분할·다른 창으로·백그라운드·경로 복사·여러 탭 닫기 | TC-UXC-8, TC-CMU-3 |
+| `7c4c9724` | **3.3 툴팁 위임** — `ui/tooltip.js` `Tooltip.install`(App.init). 300ms·키보드 이동 포커스만·누른 뒤엔 떠날 때까지 안 섬·모바일 제외 | TC-UXC-9 |
+| `62a7ed1f` | **3.3 문구** — `TIP_*` → `tip.*`·`chat.tip_*`, index.html `title` → `data-i18n-title` | TC-UXC-10 (unit `ux-tips.test.mjs`) |
+| `420e64d4` | darwin 레이아웃 기준선에 `.sbl-more`, V-EKB-1c 를 `Ctrl+Shift+D` 로 | V-LAY-1, V-EKB-1c |
 | `a6c692ce` | UX-24 뒤 깨져 있던 단위 시험 TC-FEA-2(9b) 의 가짜 app 보강 | unit |
 
 시험 파일: `e2e/ux-redesign-p0.spec.ts`(TC-UXR-1~4), `e2e/ux-redesign-p0-diff.spec.ts`(TC-UXR-5). 0단계 시험은 TC-UXR-n 으로 이어 붙인다.
@@ -54,6 +61,13 @@
 - `DialogStack.stack`(모든 모달)·`Menu._cur`(열린 메뉴)이 오버레이 판정의 한 자리다
 - `app.tool.life.aw()` 활성 창, `app.editor.isEditorWin/edRootOf`, `app.git.isChatWin`
 
+- **e2e 전체는 ~26분**(2454건, `npx playwright test --reporter=line --retries=0 > 파일`). 화면 전체에 걸리는 변경(툴팁·사전·CSS 공통)은 커밋 전에 전체를 돈다 — 관련 파일만 돌렸을 때 V-LAY-1·TC-UXR-8 을 놓쳤다
+- **레이아웃 기준선**: 새 요소가 행마다 생기면 V-LAY-1 이 "지금에만" 으로 진다. darwin 은 `LAYOUT_BASELINE=write npx playwright test e2e/ui-layout-defaults.spec.ts -g "V-LAY-1 "` 로 다시 뜨고 diff 가 추가뿐인지 본다
+- **모듈·함수 크기**: CSS 최대 파일 기준선(414줄)과 함수 100줄(TC-FR5-11)을 넘기면 진다 — 새 규칙은 덜 찬 파일로, 긴 함수는 메서드로 가른다. 타이밍 상수는 `constants*.js`(TC-FR2-5)
+- **카탈로그 글자에 문자 아이콘 금지**(TC-UXF-98) — `▸` 대신 `…`
+- **툴팁은 `title` 을 거둔다** — e2e 에서 `hover` 뒤 `title` 을 읽으면 빈 값일 수 있다. 상수 값은 `page.evaluate('TIP_X')`(전역 렉시컬은 문자열 평가로 닿는다)
+- 카드(`.ag-card`)의 글 줄은 `pointer-events:none` — `_agCardFill` 이 자식을 통째로 바꾸므로 그 위를 누르는 사이 갱신되면 클릭이 사라졌다
+
 ## 변하지 않는 규약 (CLAUDE.md)
 
 - 한국어로 답한다. **주석 금지**(새 코드에 주석을 달지 않는다 — 저장소의 기존 주석은 건드리지 않는다). 커밋에 AI 서명 금지
@@ -68,6 +82,11 @@
 - 기존 유지: D-UB14-3(접힌 계정 줄은 한 줄 — UX-40 은 경고가 있는 줄만 예외로 둠)
 
 ## 끝에 보고할 것 (사용자에게)
+
+- **TC-RCU-4**(레일의 창 이름 `ccr#32` 가 두 줄로 꺾임)는 3차 세션 착수 시점(`3f5006e1`)에도 실패한다 — 3.4 글자 11px(`0584986d`) 뒤로 보인다. 고치지 않았다
+- linux·win32 레이아웃 기준선에는 `.sbl-more` 도 없다 — CI 산출물로 다시 뜰 때 함께 들어간다
+- JS 의 `TIP_*` 밖 `title` 리터럴(예: `sidebar-tabs.js` 탭 설명, `sidebar-list.js` 의 `'Remove'`)과 다른 사전 키의 영어 툴팁 값은 FR-UXC-34 범위 밖이라 영어로 남았다 — 옮길지 물을 것
+- `e2e/tooltips.spec.ts` 머리말과 FR-TIP-2 를 말하는 기존 주석들은 이제 낡았다(툴팁은 화면 언어) — 주석 규약 때문에 손대지 않았다
 
 - linux·win32 레이아웃 기준선(`e2e/baseline/ui-layout.{linux,win32}.json`)은 갱신하지 않았다 — UX-01(\`pn-tabs-tail\` 추가)·UX-30(Git 뷰 분할 단추 제거)로 CI 에서 V-LAY-1 이 질 것이다. CI 산출물로 다시 떠야 한다
 - 채팅 알림(`chat-controller.js` 의 `new Notification`)에도 클릭 처리기가 없다 — 사용자에게 고칠지 물었고 답 전이다
