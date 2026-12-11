@@ -118,7 +118,18 @@ class ToolController extends Controller {
    */
   async _sbxRuntime(){
     const r=await apiGet('/api/sandbox/runtime');
-    return r.ok?r.data:null;
+    const st=r.ok?r.data:null;
+    this._sbxButtonPaint(st);
+    return st;
+  }
+
+  _sbxButtonPaint(st){
+    const el=document.getElementById('add-sandbox-window');
+    if(!el) return;
+    if(!el.dataset.readyTitle) el.dataset.readyTitle=el.title;
+    const off=!!st&&!st.ready;
+    el.classList.toggle('is-unavailable',off);
+    el.title=off?(TIP_SBX_UNAVAILABLE[st.state]||TIP_SBX_UNAVAILABLE.missing):el.dataset.readyTitle;
   }
 
   /**

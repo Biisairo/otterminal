@@ -17,6 +17,10 @@ const TIP_CLOSE_SAVE='Save the file, then close';
 const TIP_CLOSE_BG='Keep it running in the background instead of closing';
 const TIP_SBX_CANCEL='Close without creating a sandbox window';
 const TIP_SBX_SETTINGS='Open settings to define more sandbox profiles';
+const TIP_SBX_UNAVAILABLE={
+  missing:'Sandbox unavailable — the container runtime (docker) is not installed. Click for install steps',
+  stopped:'Sandbox unavailable — the container runtime (docker) is not running. Click to start it',
+};
 const TIP_COPY_DO='Copy the selected text to the clipboard';
 const TIP_COPY_CLOSE='Close without copying';
 const TIP_DEL_OK='Delete permanently — this cannot be undone';

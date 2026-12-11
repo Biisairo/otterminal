@@ -36,6 +36,7 @@ const themeReady=(async()=>{try{
 Promise.allSettled([themeReady,app.init()]).then(()=>BootScreen.done());
 // 설정이 오기 전의 모양이다 — 이후는 설정을 얹는 길이 칠한다 (FR-OPT-1-12).
 app.layout.winState._presetButtonPaint();
+app.tool._sbxRuntime();
 document.getElementById('add-window').addEventListener('click',async(e)=>{
   // 안쪽 박스를 눌렀으면 샌드박스 창이다. 바깥은 종전대로 일반 창.
   let sandbox='',workdir='',work='',copies=false;

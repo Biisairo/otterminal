@@ -137,8 +137,9 @@ test.describe('묶음 B — 런타임 상태별 갈래', () => {
    */
   test('S3 (V-SRT-3 / FR-SRT-7): 실행해서 ok 가 되면 프로파일 선택창으로 이어진다',
     async ({ page }) => {
-      // 첫 조회는 stopped, 그 다음부터 ok — 폴링이 그 전이를 본다.
+      // 부팅 조회와 클릭 조회는 stopped, 그 다음부터 ok — 폴링이 그 전이를 본다.
       await withRuntime(page,
+        { state: 'stopped', os: 'darwin' },
         { state: 'stopped', os: 'darwin' },
         { state: 'ok', os: 'darwin' });
       await withStart(page, { started: true, command: 'open -a Docker' });
@@ -260,4 +261,29 @@ test.describe('묶음 B — 런타임 상태별 갈래', () => {
       await expect(pick(page)).toHaveCount(0);
       expect(await page.evaluate(() => (window as any).app.ws.windows.length)).toBe(before);
     });
+});
+
+test.describe('UX 재설계 UX-15 — 누르기 전에 알린다', () => {
+  for (const [state, why] of [['missing', /not installed/], ['stopped', /not running/]] as const) {
+    test(`TC-UXR-8 (${state}): 런타임이 준비되지 않았으면 샌드박스 단추가 흐리고 툴팁이 사유를 말한다`, async ({ page }) => {
+      await withRuntime(page, { state });
+      await withProfiles(page, [SCRATCH]);
+      await goto(page);
+      const btn = page.locator('#add-sandbox-window');
+      await expect(btn).toHaveClass(/is-unavailable/);
+      await expect(btn).toHaveAttribute('title', why);
+      expect(Number(await btn.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(1);
+      await btn.click();
+      await expect(rt(page)).toHaveAttribute('data-state', state, { timeout: 10000 });
+    });
+  }
+
+  test('TC-UXR-8 (ok): 런타임이 준비됐으면 단추는 그대로다', async ({ page }) => {
+    await withRuntime(page, { state: 'ok' });
+    await withProfiles(page, [SCRATCH]);
+    await goto(page);
+    const btn = page.locator('#add-sandbox-window');
+    await expect(btn).toHaveAttribute('title', /^New sandbox window/);
+    await expect(btn).not.toHaveClass(/is-unavailable/);
+  });
 });
