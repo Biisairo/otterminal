@@ -327,6 +327,11 @@ class GitDiffView {
     c.b.requestMeasure(c.ruler);
     if(head>=0) c.b.dispatch({selection:{anchor:Math.min(head,c.b.state.doc.length)}});
     if(ratio) TIMERS.frame(()=>{ if(this._cm===c) c.scroller.scrollTop=ratio*(c.scroller.scrollHeight-c.scroller.clientHeight) },{owner:this,label:'diff-scroll'});
+    else if(!prev) TIMERS.frame(()=>{
+      if(this._cm!==c) return;
+      const ch=this.chunks();
+      if(ch&&ch.length) c.b.dispatch({effects:CM.EditorView.scrollIntoView(ch[0].fromB,{y:'center'})});
+    },{owner:this,label:'diff-first'});
     if(this._editable!==undefined) this._bindEdit();
     if(this.onEditor) this.onEditor(c.host);
   }
