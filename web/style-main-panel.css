@@ -161,7 +161,7 @@ body:not(.mobile) #sidebar{
   font-size:var(--fs-sm);line-height:14px;color:var(--text-hint);
 }
 #add-sandbox-window:hover{color:var(--accent-text);border-color:var(--accent);background:var(--accent-hover)}
-#add-sandbox-window.is-unavailable{opacity:.4}
+#add-sandbox-window[data-unavailable]{opacity:.4}
 /* UX_REVISION_SRS FR-BLP-5·9: 패널의 액션 버튼 행. 두 패널이 같은 골격을 쓰므로
    여백도 한 자리에서 정한다 — 한쪽만 고치면 "구조가 같다" 가 깨진다. */
 .sb-actions{display:flex;flex-direction:column;flex:0 0 auto;margin-bottom:var(--sp-3)}

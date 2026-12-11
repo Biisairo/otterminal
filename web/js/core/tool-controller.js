@@ -128,7 +128,7 @@ class ToolController extends Controller {
     if(!el) return;
     if(!el.dataset.readyTitle) el.dataset.readyTitle=el.title;
     const off=!!st&&!st.ready;
-    el.classList.toggle('is-unavailable',off);
+    el.toggleAttribute('data-unavailable',off);
     el.title=off?(TIP_SBX_UNAVAILABLE[st.state]||TIP_SBX_UNAVAILABLE.missing):el.dataset.readyTitle;
   }
 

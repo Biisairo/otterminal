@@ -270,7 +270,7 @@ test.describe('UX 재설계 UX-15 — 누르기 전에 알린다', () => {
       await withProfiles(page, [SCRATCH]);
       await goto(page);
       const btn = page.locator('#add-sandbox-window');
-      await expect(btn).toHaveClass(/is-unavailable/);
+      await expect(btn).toHaveAttribute('data-unavailable', '');
       await expect(btn).toHaveAttribute('title', why);
       expect(Number(await btn.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(1);
       await btn.click();
@@ -284,6 +284,6 @@ test.describe('UX 재설계 UX-15 — 누르기 전에 알린다', () => {
     await goto(page);
     const btn = page.locator('#add-sandbox-window');
     await expect(btn).toHaveAttribute('title', /^New sandbox window/);
-    await expect(btn).not.toHaveClass(/is-unavailable/);
+    await expect(btn).not.toHaveAttribute('data-unavailable');
   });
 });
