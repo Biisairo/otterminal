@@ -46,6 +46,7 @@ function setup() {
   });
   Object.assign(ctx, {
     migrateUiFontScale() {},
+    migrateCloseKeys() {},
     SETTINGS_SCHEMA: [{ key: 'n' }, { key: 'themeNameDark' }],
     SETTINGS_ACCESS: {
       n: { set(v) { state.n = v } },

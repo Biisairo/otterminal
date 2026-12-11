@@ -76,6 +76,7 @@ class SettingsApply extends Controller {
     // FR-FSS-2c: 옛 `uiFontScale`(%) 을 `uiFontSize`(px) 로 옮긴다. 세 계기가
     // 모두 이 함수를 지나므로 자리가 여기 하나다.
     migrateUiFontScale(saved);
+    migrateCloseKeys(saved);
     /**
      * **서술자 표 하나를 돈다** (CONFIG_MANAGEMENT_SRS FR-CFG-3·5).
      *

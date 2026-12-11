@@ -163,4 +163,25 @@ test.describe('UX 재설계 0단계', () => {
     });
     expect(far.rootBottom, JSON.stringify(far)).toBeLessThanOrEqual(far.panelBottom + 1);
   });
+  test('TC-UXR-11: Ctrl+Shift+W 는 창이 아니라 탭을 닫는다 (UX-27)', async ({ page }) => {
+    await waitForInit(page);
+    await page.evaluate(async () => {
+      const a = (window as any).app;
+      await a.layout.tabAdd.addTab(a.focused, 'terminal');
+      a.render();
+    });
+    const tabs = page.locator('#area .pn.focused .pn-tab');
+    await expect(tabs).toHaveCount(2, { timeout: 10000 });
+    const winId = await page.evaluate(() => (window as any).app.testing.aw().id);
+    await focusTerminal(page);
+    await page.keyboard.press('Control+Shift+KeyW');
+    const ok = page.locator('.confirm-overlay .confirm-ok');
+    await expect.poll(async () => (await ok.count()) > 0 || (await tabs.count()) === 1, { timeout: 10000 }).toBe(true);
+    if (await ok.count()) await ok.first().click();
+    await expect(tabs).toHaveCount(1, { timeout: 10000 });
+    expect(await page.evaluate((id) => {
+      const a = (window as any).app;
+      return { active: a.testing.aw().id === id, exists: a.ws.windows.some((w: { id: string }) => w.id === id) };
+    }, winId)).toEqual({ active: true, exists: true });
+  });
 });

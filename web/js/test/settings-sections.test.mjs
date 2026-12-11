@@ -747,6 +747,7 @@ function orderSetup() {
   const ctx = loadController();
   Object.assign(ctx, {
     migrateUiFontScale() {},
+    migrateCloseKeys() {},
     SETTINGS_SCHEMA: [{ key: 'n' }, { key: 'keybar' }],
     SETTINGS_ACCESS: {
       n: { set(v) { state.n = v } },

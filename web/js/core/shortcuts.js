@@ -54,7 +54,7 @@ const SHORTCUT_DEFAULTS={
   paneUp:'Ctrl+Shift+ArrowUp',paneDown:'Ctrl+Shift+ArrowDown',paneLeft:'Ctrl+Shift+ArrowLeft',paneRight:'Ctrl+Shift+ArrowRight',
   splitH:'Ctrl+Shift+KeyH',splitV:'Ctrl+Shift+KeyV',
   newWindow:'Ctrl+Shift+KeyN',newTab:'Ctrl+Shift+KeyT',
-  closeWindow:'Ctrl+Shift+KeyW',closeTab:'Ctrl+Shift+KeyD',
+  closeWindow:'Ctrl+Shift+KeyD',closeTab:'Ctrl+Shift+KeyW',
   agentsToggle:'Ctrl+Shift+KeyA',
   // WINDOW_SLOTS_SRS FR-WSL-51: 칸 더하기·빼기. `S`(Slot)·`X`(빼기) 둘 다 비어
   // 있던 자리다.
@@ -200,3 +200,12 @@ const ED_APP_ACTIONS={...ED_SEARCH_ACTIONS,...ED_LSP_ACTIONS};
 // 전역 배선이 건너뛰어야 하는 것 전부 — 수행 주체와 무관하다 (input-binding.js).
 const ED_CAPTURE_ACTIONS={...ED_APP_ACTIONS,...ED_VIEW_ACTIONS};
 var shortcuts={...SHORTCUT_DEFAULTS};
+const SHORTCUT_CLOSE_OLD={closeWindow:'Ctrl+Shift+KeyW',closeTab:'Ctrl+Shift+KeyD'};
+function migrateCloseKeys(blob){
+  const s=blob&&blob.shortcuts;
+  if(!s||typeof s!=='object') return blob;
+  if(s.closeWindow!==SHORTCUT_CLOSE_OLD.closeWindow||s.closeTab!==SHORTCUT_CLOSE_OLD.closeTab) return blob;
+  s.closeWindow=SHORTCUT_DEFAULTS.closeWindow;
+  s.closeTab=SHORTCUT_DEFAULTS.closeTab;
+  return blob;
+}
