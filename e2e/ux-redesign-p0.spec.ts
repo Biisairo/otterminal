@@ -94,4 +94,38 @@ test.describe('UX 재설계 0단계', () => {
     const name = geo.parts.find((p) => p.cls === 'cacct-name');
     expect(name && name.w, JSON.stringify(geo)).toBeGreaterThan(16);
   });
+  test('TC-UXR-6: 새 탭 + 는 마지막 탭 바로 뒤에 서고, 분할 단추는 줄 오른쪽 끝에 남는다 (UX-01)', async ({ page }) => {
+    await waitForInit(page);
+    const geo = () => page.evaluate(() => {
+      const pn = document.querySelector('#area .pn.focused')!;
+      const r = (s: string) => pn.querySelector(s)!.getBoundingClientRect();
+      const tabs = [...pn.querySelectorAll('.pn-tab')];
+      const last = tabs[tabs.length - 1].getBoundingClientRect();
+      const add = r('.pn-tab-add');
+      const hit = document.elementFromPoint(add.left + add.width / 2, add.top + add.height / 2);
+      return {
+        gap: add.left - last.right, barRight: r('.pn-tabs').right, actsRight: r('.pn-acts').right,
+        actsLeft: r('.pn-acts').left, addRight: add.right, addHit: !!hit && !!hit.closest('.pn-tab-add'),
+      };
+    });
+    const g1 = await geo();
+    expect(Math.abs(g1.gap), JSON.stringify(g1)).toBeLessThanOrEqual(2);
+    expect(g1.actsRight).toBe(g1.barRight);
+    await page.locator('#area .pn.focused .pn-tab-add').click();
+    await expect(page.locator('#area .pn.focused .pn-tab')).toHaveCount(2, { timeout: 10000 });
+    const g2 = await geo();
+    expect(Math.abs(g2.gap), JSON.stringify(g2)).toBeLessThanOrEqual(2);
+    await page.setViewportSize({ width: 640, height: 600 });
+    await page.evaluate(async () => {
+      const a = (window as any).app;
+      for (let i = 0; i < 12; i++) await a.layout.tabAdd.addTab(a.focused, 'terminal');
+      a.render();
+    });
+    const scroll = page.locator('#area .pn.focused .pn-tabs-scroll');
+    await expect.poll(() => scroll.evaluate((e) => e.scrollWidth > e.clientWidth), { timeout: 15000 }).toBe(true);
+    const g3 = await geo();
+    expect(g3.addRight, JSON.stringify(g3)).toBeLessThanOrEqual(g3.actsLeft + 0.5);
+    expect(g3.addHit, JSON.stringify(g3)).toBe(true);
+    expect(g3.actsRight).toBe(g3.barRight);
+  });
 });

@@ -266,6 +266,7 @@ Object.assign(Renderer.prototype, {
     // D-A11Y-11: 탭은 `tablist` 안에, 동작은 그 **밖**에 — tablist 의 자식은 tab
     // 뿐이어야 한다.
     const scroll=tabs.firstChild;
+    const tail=scroll.nextSibling;
     const acts=tabs.lastChild;
     const list=scroll.firstChild;
     this._place(list,kids);
@@ -278,8 +279,8 @@ Object.assign(Renderer.prototype, {
      *   `+`      FR-GIT-180·FR-EDT-54 — 닫힌 창에는 만들 **대상이 없다**. 사라진다
      *   분할 둘  FR-CHR-3 — 쪼개는 동작은 어느 창에서나 같은 자리다. `disabled`
      */
+    this._place(tail,closed?[]:[this._keep(key+'/add',()=>this._makeTabAdd())]);
     const actKids=[];
-    if(!closed) actKids.push(this._keep(key+'/add',()=>this._makeTabAdd()));
     for(const dir of ['horizontal','vertical']){
       const b=this._keep(key+'/split-'+dir,()=>this._makeSplitBtn(dir));
       b.disabled=closed;
@@ -309,7 +310,7 @@ Object.assign(Renderer.prototype, {
      *   .pn-tabs            줄 자신 — 포커스 표식(`box-shadow`)의 임자
      *     .pn-tabs-scroll   구르는 것은 **이쪽**이다. 넘침 표식·마스크도 여기
      *       .pn-tablist     탭만 담는다 (D-A11Y-11)
-     *     .pn-acts          고정 구 — `+` · 분할 둘
+     *     .pn-acts          고정 구 — 분할 둘
      *
      * **마스크가 구조를 정했다.** `[data-overflow]` 의 `mask-image` 는 자손까지
      * 걸리므로 고정 구를 스크롤러 **안**에 `position:sticky` 로 두면 그것이
@@ -320,8 +321,9 @@ Object.assign(Renderer.prototype, {
     const list=document.createElement('div'); list.className='pn-tablist';
     list.setAttribute('role','tablist');
     scroll.appendChild(list);
+    const tail=document.createElement('div'); tail.className='pn-tabs-tail';
     const acts=document.createElement('div'); acts.className='pn-acts';
-    tabs.appendChild(scroll); tabs.appendChild(acts);
+    tabs.appendChild(scroll); tabs.appendChild(tail); tabs.appendChild(acts);
     const body=document.createElement('div'); body.className='pn-body';
     // FR-B-6 (UX-11): 다른 화면이 쥔 칸의 안내. `.pn-dimmed` 일 때만 CSS 가 보인다.
     const dim=document.createElement('div'); dim.className='pn-dim-hint'; dim.textContent=OWNED_ELSEWHERE_HINT;
@@ -343,7 +345,7 @@ Object.assign(Renderer.prototype, {
       },
       remove:tabEl=>{const x=tabEl.querySelector('.pn-tab-x');if(x)x.click()},
     });
-    this._wireTabScroll(el,scroll,node);
+    this._wireTabScroll(el,scroll,tail,node);
     this._wireTabsDrop(tabs,node,slotOf);
     this._wireBodyDrop(body,tabs,node);
     this._wirePaneFocus(el,node,slotOf);
@@ -351,7 +353,7 @@ Object.assign(Renderer.prototype, {
   },
 
   // FR-EXR-40~44 · UX-24 · FR-PRF-30: 탭 줄 여백의 더블클릭·넘침 표식·세로 휠.
-  _wireTabScroll(el,scroll,node){
+  _wireTabScroll(el,scroll,tail,node){
     const app=this.app;
     /**
      * FR-EXR-40~44: 탭 바의 **빈 여백** 더블클릭이 새 탭을 연다.
@@ -366,12 +368,14 @@ Object.assign(Renderer.prototype, {
      * FR-EXR-44: Editor·Git 창에서는 `addTab` 이 스스로 거절한다 — `+` 를 두지
      * 않는 조건과 같은 불변식이며(FR-GIT-179·FR-EDT-54) 여기 다시 적지 않는다.
      */
-    scroll.addEventListener('dblclick',e=>{
-      if(e.target.closest('.pn-tab'))return;
+    const onBlank=e=>{
+      if(e.target.closest('.pn-tab,.pn-tab-add'))return;
       const n=node(); if(!n)return;
       e.stopPropagation();
       app.layout.tabAdd.addTab(n.id,'terminal');
-    });
+    };
+    scroll.addEventListener('dblclick',onBlank);
+    tail.addEventListener('dblclick',onBlank);
     /**
      * 로드맵 M7 `UX-24`: 탭이 넘치면 **그 사실이 보인다.** 스크롤바를 감춘 채
      * (`.pn-tabs::-webkit-scrollbar{height:0}`) 아무 표시가 없어 화면 밖의 탭을

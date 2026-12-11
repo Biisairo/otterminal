@@ -683,7 +683,7 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
- "terminal|div.pn-acts": {
+ "terminal|div.pn-tabs-tail": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -693,6 +693,15 @@
   "minHeight": "auto"
  },
  "terminal|button.pn-tab-add.ui-btn.ui-btn-ghost.ui-btn-icon": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "terminal|div.pn-acts": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -3426,6 +3435,15 @@
   "minHeight": "auto"
  },
  "git:changes|div.active.git.pn-tab": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "git:changes|div.pn-tabs-tail": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -6237,6 +6255,15 @@
   "minHeight": "auto"
  },
  "git:diff|div.git.pn-tab": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "git:diff|div.pn-tabs-tail": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -9183,6 +9210,15 @@
   "minHeight": "auto"
  },
  "git:history|div.active.git.pn-tab": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "git:history|div.pn-tabs-tail": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -12311,6 +12347,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:branches|div.pn-tabs-tail": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:branches|div.pn-acts": {
   "display": "flex",
   "overflowX": "visible",
@@ -15407,6 +15452,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:stash|div.pn-tabs-tail": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:stash|div.pn-acts": {
   "display": "flex",
   "overflowX": "visible",
@@ -18260,6 +18314,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:console|div.pn-tabs-tail": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
  "git:console|div.pn-acts": {
   "display": "flex",
   "overflowX": "visible",
@@ -21054,6 +21117,15 @@
   "minHeight": "auto"
  },
  "git:worktrees|div.active.git.pn-tab": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "git:worktrees|div.pn-tabs-tail": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
@@ -23931,6 +24003,15 @@
   "minHeight": "auto"
  },
  "git:submodules|div.active.git.pn-tab": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "auto"
+ },
+ "git:submodules|div.pn-tabs-tail": {
   "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",

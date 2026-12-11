@@ -194,7 +194,7 @@ body.mobile #attn-center{left:8px;right:8px !important;width:auto;min-width:0;ma
   background:var(--sidebar-bg);border-bottom:1px solid var(--border);
   flex-shrink:0;
 }
-.pn-tabs-scroll{display:flex;align-items:stretch;overflow-x:auto;flex:1 1 auto;min-width:0}
+.pn-tabs-scroll{display:flex;align-items:stretch;overflow-x:auto;flex:0 1 auto;min-width:0}
 .pn-tabs-scroll::-webkit-scrollbar{height:0}
 /* UX-24: 넘친 쪽의 가장자리를 흐린다 — 렌더러가 `data-overflow` 를 세운다 (renderer.js
    `_makePane`). 스크롤바를 감춘 대가로 "저 너머에 더 있다" 를 이것이 말한다.
@@ -206,6 +206,7 @@ body.mobile #attn-center{left:8px;right:8px !important;width:auto;min-width:0;ma
 .pn-tabs-scroll[data-overflow="both"]{mask-image:linear-gradient(to right,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
 /* D-A11Y-11: 탭만 담는 tablist. */
 .pn-tablist{display:flex;align-items:stretch;flex-shrink:0}
+.pn-tabs-tail{display:flex;align-items:stretch;flex:1 0 auto}
 /* FR-CHR-2 의 고정 구. 탭이 넘쳐도 자리를 지킨다 — 근육기억이 문맥마다 깨지지
    않는다는 것이 이 묶음의 요지다 (§3.3 원칙 2). */
 .pn-acts{display:flex;align-items:stretch;flex-shrink:0;
@@ -215,6 +216,7 @@ body.mobile #attn-center{left:8px;right:8px !important;width:auto;min-width:0;ma
    FR-CHR-3 의 "자리를 지킨다" 는 **데스크톱의 규칙**이다: 모바일에는 자리를
    견줄 이웃 자체가 없다 — 상단바가 pane 페이저를 들고 따로 선다 (FR-CHR-6). */
 body.mobile .pn-split{display:none}
+body.mobile .pn-acts{border-left:none}
 .pn-act{width:24px}
 .pn-act:hover:not(:disabled){color:var(--accent-text)}
 .pn-tab{

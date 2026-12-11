@@ -564,10 +564,10 @@ test.describe('탭줄의 고정 구 (FR-CHR-2)', () => {
  *
  * 이 자리에 남는 물음은 하나다 — **탭줄이 드는 것이 이 pane 의 것뿐인가.**
  */
-test('V-CHR-10: 탭줄의 고정 구는 새 탭과 분할뿐이다 — 전역은 상단바로 갔다',
+test('V-CHR-10: 탭줄이 드는 것은 새 탭과 분할뿐이다 — 전역은 상단바로 갔다',
   async ({ page }) => {
     await waitForInit(page);
-    const acts = page.locator('#area .pn.focused .pn-acts > button');
+    const acts = page.locator('#area .pn.focused :is(.pn-tabs-tail, .pn-acts) > button');
     await expect(acts).toHaveCount(3);
     expect(await acts.evaluateAll((els) => els.map((e) => {
       const c = (e as HTMLElement).classList;

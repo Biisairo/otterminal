@@ -382,18 +382,19 @@ test.describe('묶음 D — 메모장은 다른 explorer 와 같다 (FR-M9-22·2
  */
 async function dblBlankTabs(page: Page, paneSel = '#area .pn.focused') {
   const gap = await page.evaluate((s) => {
-    const scroll = document.querySelector(`${s} .pn-tabs-scroll`) as HTMLElement;
-    const list = document.querySelector(`${s} .pn-tablist`) as HTMLElement;
-    return scroll.getBoundingClientRect().right - list.getBoundingClientRect().right;
+    const tail = document.querySelector(`${s} .pn-tabs-tail`) as HTMLElement;
+    const add = tail.querySelector('.pn-tab-add');
+    const from = add ? add.getBoundingClientRect().right : tail.getBoundingClientRect().left;
+    return tail.getBoundingClientRect().right - from;
   }, paneSel);
   expect(gap, '탭 바에 여백이 없다 — 이 검증이 성립하지 않는다').toBeGreaterThan(16);
-  const box = (await page.locator(`${paneSel} .pn-tabs-scroll`).boundingBox())!;
+  const box = (await page.locator(`${paneSel} .pn-tabs-tail`).boundingBox())!;
   // **여백의 한가운데**를 누른다. 끝에서 6px 을 누르던 것이 분할 손잡이의 히트
   // 확장(`.sh::before` ±6px)에 먹혔다 — FR-HIE-2 가 `.pn` 의 2px 투명 테두리를
   // 걷으면서 탭줄이 손잡이에 맞닿아 죽은 영역이 4px → 6px 로 늘었다. 한가운데는
   // 손잡이 기하와 무관하고, 이 검증이 묻는 "여백을 누르면 탭이 서는가" 에 더
   // 정확하다.
-  await page.locator(`${paneSel} .pn-tabs-scroll`)
+  await page.locator(`${paneSel} .pn-tabs-tail`)
     .dblclick({ position: { x: box.width - gap / 2, y: box.height / 2 } });
 }
 
