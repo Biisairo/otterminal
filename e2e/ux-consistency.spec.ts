@@ -1,4 +1,4 @@
-import { test, expect, waitForInit, openGitTab } from './fixtures';
+import { test, expect, waitForInit, openGitTab, JSON_HDR, gotoWithEditors } from './fixtures';
 import { Page } from '@playwright/test';
 
 const smallestText = (page: Page) => page.evaluate(() => {
@@ -56,5 +56,204 @@ test.describe('UX 일관성 묶음', () => {
     expect(await set('idle')).toBe(200);
     await expect(tab.locator('.state-icon')).toHaveCount(0, { timeout: 10000 });
     await expect(row.locator('.state-icon')).toHaveCount(0);
+  });
+});
+
+const cmd = (request: any, action: string, args: Record<string, unknown> = {}) =>
+  request.post('/api/commands', { headers: JSON_HDR, data: { action, args } });
+
+async function newWindow(request: any) {
+  const j = await (await cmd(request, 'newWindow', { keepFocus: true })).json();
+  expect(j.newWindows?.[0], JSON.stringify(j)).toBeTruthy();
+  return j.newWindows[0] as string;
+}
+
+async function newGroup(request: any, name: string) {
+  const j = await (await cmd(request, 'newGroup', { name })).json();
+  expect(j.newGroups?.[0], JSON.stringify(j)).toBeTruthy();
+  return j.newGroups[0] as string;
+}
+
+const winOf = (page: Page, id: string) => page.evaluate((i) =>
+  ((window as any).app.ws.windows as any[]).map((w) => ({ id: w.id, groupId: w.groupId || null, name: w.name })).find((w) => w.id === i) || null, id);
+
+const ROW_MENU = '.ui-menu.row-menu';
+const menuIds = (page: Page) => page.locator(ROW_MENU + ' .ui-menu-item').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+const menuItem = (page: Page, id: string) => page.locator(ROW_MENU + ` .ui-menu-item[data-id="${id}"]`);
+
+async function closeMenu(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.locator(ROW_MENU)).toHaveCount(0);
+}
+
+test.describe('행 메뉴 (FR-UXC-10~17)', () => {
+  test('TC-UXC-1: 창 행의 우클릭·⋯·Shift+F10 이 같은 메뉴를 열고, 창 닫기가 창을 닫는다', async ({ page, request }) => {
+    await waitForInit(page);
+    const w2 = await newWindow(request);
+    const row = page.locator(`#windows .si[data-sid="${w2}"]`);
+    await expect(row).toBeVisible({ timeout: 15000 });
+    const want = ['open', 'rename', 'move-group', 'close'];
+
+    await row.click({ button: 'right' });
+    await expect(page.locator(ROW_MENU)).toBeVisible();
+    expect(await menuIds(page)).toEqual(want);
+    await expect(menuItem(page, 'close')).toHaveClass(/danger/);
+    await expect(menuItem(page, 'close').locator('.ui-menu-key')).toHaveCount(1);
+    await closeMenu(page);
+
+    await row.hover();
+    await row.locator('.sbl-more').click();
+    await expect(page.locator(ROW_MENU)).toBeVisible();
+    expect(await menuIds(page)).toEqual(want);
+    await closeMenu(page);
+
+    await row.focus();
+    await page.keyboard.press('Shift+F10');
+    await expect(page.locator(ROW_MENU)).toBeVisible();
+    expect(await menuIds(page)).toEqual(want);
+    await menuItem(page, 'close').click();
+    await expect.poll(() => winOf(page, w2)).toBeNull();
+  });
+
+  test('TC-UXC-2: ⋯ 는 hover 나 선택된 행에서만 보인다', async ({ page, request }) => {
+    await waitForInit(page);
+    const w2 = await newWindow(request);
+    const row = page.locator(`#windows .si[data-sid="${w2}"]`);
+    await expect(row).toBeVisible({ timeout: 15000 });
+    const active = page.locator('#windows .si.active');
+    await page.mouse.move(0, 0);
+    await expect(row.locator('.sbl-more')).toHaveCSS('opacity', '0');
+    await expect(row.locator('.sbl-more')).toHaveAttribute('aria-hidden', 'true');
+    await expect(active.locator('.sbl-more')).toHaveCSS('opacity', '1');
+    await row.hover();
+    await expect(row.locator('.sbl-more')).toHaveCSS('opacity', '1');
+    await expect(row.locator('.sbl-more ~ .sbl-x')).toHaveCount(1);
+  });
+
+  test('TC-UXC-3: 창 행에서 F2 가 이름 바꾸기를 연다', async ({ page, request }) => {
+    await waitForInit(page);
+    const w2 = await newWindow(request);
+    const row = page.locator(`#windows .si[data-sid="${w2}"]`);
+    await expect(row).toBeVisible({ timeout: 15000 });
+    await row.focus();
+    await page.keyboard.press('F2');
+    const input = page.locator('#windows .rename-input');
+    await expect(input).toBeFocused();
+    await input.fill('UXC3');
+    await input.press('Enter');
+    await expect.poll(async () => (await winOf(page, w2))?.name).toBe('UXC3');
+  });
+
+  test('TC-UXC-4: 그룹으로 옮기기·그룹에서 빼기, 그룹 행 메뉴', async ({ page, request }) => {
+    await waitForInit(page);
+    const w2 = await newWindow(request);
+    const g = await newGroup(request, 'G-UXC4');
+    const row = page.locator(`#windows .si[data-sid="${w2}"]`);
+    await expect(row).toBeVisible({ timeout: 15000 });
+
+    await row.click({ button: 'right' });
+    await menuItem(page, 'move-group').click();
+    await expect(page.locator(ROW_MENU)).toBeVisible();
+    expect(await menuIds(page)).toEqual(['group:' + g, 'new-group']);
+    await menuItem(page, 'group:' + g).click();
+    await expect.poll(async () => (await winOf(page, w2))?.groupId).toBe(g);
+
+    await row.click({ button: 'right' });
+    expect(await menuIds(page)).toEqual(['open', 'rename', 'move-group', 'ungroup', 'close']);
+    await menuItem(page, 'ungroup').click();
+    await expect.poll(async () => (await winOf(page, w2))?.groupId).toBeNull();
+
+    await row.click({ button: 'right' });
+    await menuItem(page, 'move-group').click();
+    await menuItem(page, 'new-group').click();
+    await expect.poll(async () => {
+      const w = await winOf(page, w2);
+      return !!w?.groupId && w.groupId !== g;
+    }).toBe(true);
+
+    const grow = page.locator(`#windows .si-group[data-group-id="${g}"]`);
+    await grow.click({ button: 'right' });
+    expect(await menuIds(page)).toEqual(['fold', 'rename', 'delete']);
+    await expect(menuItem(page, 'delete')).toHaveClass(/danger/);
+    await menuItem(page, 'fold').click();
+    await expect(grow).toHaveClass(/folded/);
+    await grow.click({ button: 'right' });
+    await menuItem(page, 'delete').click();
+    await expect(grow).toHaveCount(0);
+  });
+
+  test('TC-UXC-5: 저장소 행 메뉴 — 고정 행의 목록에서 제거는 사유와 함께 비활성', async ({ page }) => {
+    await gotoWithEditors(page);
+    await page.locator('.sb-tab[data-panel="repo"]').click();
+    const fixed = page.locator('#repo-root .sbl-item').first();
+    await expect(fixed).toBeVisible({ timeout: 15000 });
+    await fixed.click({ button: 'right' });
+    await expect(page.locator(ROW_MENU)).toBeVisible();
+    expect(await menuIds(page)).toEqual(['open', 'copy-path', 'remove']);
+    const rm = menuItem(page, 'remove');
+    await expect(rm).toHaveClass(/disabled/);
+    await expect(rm).toHaveAttribute('title', /.+/);
+    await expect(rm).toHaveClass(/danger/);
+  });
+
+  test('TC-UXC-6: 카드 메뉴 — 알람 지우기·그 탭으로 가기', async ({ page, request }) => {
+    await waitForInit(page);
+    const w2 = await newWindow(request);
+    const toolId = await page.evaluate(async (i) => {
+      const a = (window as any).app;
+      for (let n = 0; n < 100; n++) {
+        const w = a.ws.windows.find((x: any) => x.id === i);
+        const ids: string[] = [];
+        const walk = (l: any) => { if (!l) return; if (l.tabs) l.tabs.forEach((t: any) => t.toolId && ids.push(t.toolId)); (l.children || []).forEach(walk) };
+        if (w) walk(w.layout);
+        if (ids.length) return ids[0];
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      return null;
+    }, w2);
+    expect(toolId).toBeTruthy();
+    await page.locator('#agents-panel .ag-collapse').click();
+    await expect(page.locator('#agents-panel.open')).toBeVisible();
+    expect((await request.post('/api/tools/activity/set', { headers: JSON_HDR, data: { toolId, state: 'waiting', tool: '', detail: '' } })).status()).toBe(200);
+    const card = page.locator(`#agents-panel .ag-card[data-toolid="${toolId}"]`);
+    await expect(card).toBeVisible({ timeout: 10000 });
+    expect((await request.post('/api/tools/attention/set', { headers: JSON_HDR, data: { toolId, reason: 'signaled' } })).ok()).toBe(true);
+    await expect(card).toHaveClass(/attn/, { timeout: 10000 });
+
+    await card.click({ button: 'right' });
+    await expect(page.locator(ROW_MENU)).toBeVisible();
+    expect(await menuIds(page)).toEqual(['goto', 'attn-clear', 'copy-path', 'background', 'close']);
+    await expect(menuItem(page, 'close')).toHaveClass(/danger/);
+    await menuItem(page, 'attn-clear').click();
+    await expect(card).not.toHaveClass(/attn/);
+
+    await card.hover();
+    await card.locator('.ag-more').click();
+    await expect(menuItem(page, 'attn-clear')).toHaveClass(/disabled/);
+    await expect(menuItem(page, 'attn-clear')).toHaveAttribute('title', /.+/);
+    await menuItem(page, 'goto').click();
+    await expect.poll(() => page.evaluate(() => (window as any).app.testing.aw().id)).toBe(w2);
+  });
+});
+
+test.describe('모바일 행 메뉴 (FR-UXC-17)', () => {
+  test.use({ hasTouch: true });
+
+  test('TC-UXC-7: 선택되지 않은 창 행에는 × 가 없고, 길게 누르면 메뉴가 선다', async ({ page, request }) => {
+    await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 } });
+    const w2 = await newWindow(request);
+    await page.locator('#m-drawer-toggle').click();
+    await expect(page.locator('body')).toHaveClass(/drawer-open/);
+    await expect.poll(() => page.locator('#sidebar').evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBe(0);
+    const row = page.locator(`#windows .si[data-sid="${w2}"]`);
+    await expect(row).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('#windows .si.active .sbl-x')).toBeVisible();
+    await expect(row.locator('.sbl-x')).toBeHidden();
+    const b = (await row.boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + 40, y: b.y + b.height / 2 }] } as any);
+    await expect(page.locator(ROW_MENU)).toBeVisible();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } as any);
+    await expect(menuItem(page, 'close')).toBeVisible();
   });
 });

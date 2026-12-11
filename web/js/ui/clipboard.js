@@ -76,6 +76,10 @@ const ClipboardWriter={
    * 판정할 수 없으면(app 이 아직 없거나 toolId 를 모르는 부름) 종전대로 띄운다.
    * 이 게이트가 막으려는 것은 **엉뚱한 창**이지 복사 자체가 아니다.
    */
+  async copyWithToast(text){
+    if(await ClipboardWriter.write(text)) Toast.show(t('term.copied'),'ok',TOAST_MS);
+  },
+
   _watchedHere(toolId){
     if(!toolId) return true;
     const app=(typeof window!=='undefined')?window.app:null;

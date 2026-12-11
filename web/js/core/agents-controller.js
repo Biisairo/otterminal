@@ -33,6 +33,7 @@ class AgentsController extends Controller {
   constructor(app){
     super(app);
     this.sub=new AgentsSub(app);
+    this.menu=new AgentsMenu(app);
     this.list=new ActivityList(app);
   }
 
@@ -424,6 +425,7 @@ class AgentsController extends Controller {
     card.addEventListener('click',()=>{this.app.attn.jumpToTool(toolId);if(this.app.mobile.nav.actSheetLeave)this.app.mobile.nav.actSheetLeave()});
     // FR-AAP-21: 창 사이드바와 동일한 native DnD. drop(즉시) 1순위, dragend 폴백.
     // UX_BATCH14_SRS FR-SFX-1·3: 올리면 그 탭의 칸만 또렷하다. 떠나거나 끌기 시작하면 푼다.
+    card.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();this.menu.open(toolId,{x:e.clientX,y:e.clientY})});
     card.addEventListener('mouseenter',()=>this.app.slot.ops.slotHoverTool(toolId));
     card.addEventListener('mouseleave',()=>this.app.slot.ops.slotHoverTool(null));
     card.draggable=true;
@@ -466,7 +468,7 @@ class AgentsController extends Controller {
     if(info.state) dot.classList.add(info.state);
     dot.appendChild(agentStateIcon(info.state));  // UX_AUDIT_FIX_SRS FR-UXF-100
     const head=document.createElement('div');head.className='ag-line ag-line-head';
-    head.append(dot,locDiv);
+    head.append(dot,locDiv,this.menu.moreEl(toolId));
     const st=document.createElement('span');st.className='ag-state';
     if(info.state) st.classList.add(info.state); // 상태별 색(.ag-state.working 등)
     st.textContent=(AGENT_STATE_LABEL[info.state]||info.state)+(info.tool?' · '+info.tool:'');

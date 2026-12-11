@@ -219,6 +219,7 @@ js/core/attn-center.js
 js/core/attn-claim.js
 js/core/agents-controller.js
 js/core/agents-sub.js
+js/core/agents-menu.js
 js/core/activity-list.js
 # 작업 중 표식 (UX_AUDIT_FIX_SRS FR-UXF-60~64) — 도구 묶음의 부품 `ToolWork` (REFACTOR3_FE_APPCTL_SRS 9j, 옛 `app-work.js`).
 js/core/tool-work.js

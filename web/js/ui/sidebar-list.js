@@ -145,6 +145,53 @@ class SidebarList extends ListView {
     });
   }
 
+  _bindMenu(el, r) {
+    if (r.menu) {
+      const more = document.createElement('span');
+      more.className = 'sbl-more';
+      more.setAttribute('aria-hidden', 'true');
+      more.appendChild(UIKit.icon('ellipsis', { size: 'sm' }));
+      more.title = t('sidebar.menu_more');
+      more.addEventListener('click', e => {
+        e.stopPropagation();
+        const b = more.getBoundingClientRect();
+        this._openMenu(el, r, { x: b.left, y: b.bottom });
+      });
+      el.appendChild(more);
+      el.addEventListener('contextmenu', e => {
+        e.preventDefault(); e.stopPropagation();
+        this._openMenu(el, r, { x: e.clientX, y: e.clientY });
+      });
+    }
+
+    if (r.menu || r.onRename) el.addEventListener('keydown', e => {
+      if (e.target !== el) return;
+      if (r.menu && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
+        e.preventDefault(); e.stopPropagation();
+        const b = el.getBoundingClientRect();
+        this._openMenu(el, r, { x: b.left, y: b.bottom });
+      } else if (r.onRename && e.key === 'F2') {
+        e.preventDefault(); e.stopPropagation();
+        this._rename(el, r);
+      }
+    });
+  }
+
+  _rename(el, r) {
+    const live = this._liveName(el.dataset[RPT_KEY]);
+    if (live) r.onRename(this.app, live);
+  }
+
+  _openMenu(el, r, at) {
+    const app = this.app;
+    const items = r.menu(app, {
+      at,
+      open: () => { if (r.onOpen) r.onOpen(app) },
+      rename: () => { if (r.onRename) this._rename(el, r) },
+    });
+    if (items && items.length) UIKit.menu(items, { at, cls: 'row-menu' });
+  }
+
   /**
    * `Tab` 에 닿는 행은 하나다 — 포커스가 목록 안에 있으면 그 행, 아니면 활성 행.
    *
@@ -224,6 +271,8 @@ class SidebarList extends ListView {
       if (r.badge.title) g.title = r.badge.title;
       el.appendChild(g);
     }
+
+    this._bindMenu(el, r);
 
     if (r.removable) {
       const x = document.createElement('span');

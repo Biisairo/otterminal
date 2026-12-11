@@ -44,6 +44,15 @@ body:not(.mobile) #sidebar{
   color:var(--text-muted);opacity:0;cursor:pointer;border-radius:var(--radius-sm);
 }
 .sbl-item:hover .sbl-x{opacity:1}
+.sbl-more,.ag-more{
+  width:16px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  color:var(--text-muted);opacity:0;cursor:pointer;border-radius:var(--radius-sm);
+}
+.sbl-more{height:16px;min-width:var(--sbl-hit);min-height:var(--sbl-hit)}
+.sbl-item:is(:hover,.active,:focus-visible) .sbl-more,.ag-card:hover .ag-more{opacity:1}
+:is(.sbl-more,.ag-more):hover{color:var(--text-bright);background:var(--accent-hover)}
+.ag-card .ag-line{pointer-events:none}
+.ag-card .ag-more{pointer-events:auto}
 .sbl-x:hover{color:var(--danger-text);background:var(--danger-strong)}
 /* 배지는 창 목록에 아직 없지만 자리는 공통이다 — 다음 탭이 그냥 쓴다. */
 /* UI_POLISH_SRS FR-UIP-6: 개수는 글자다 (`.ui-count` 와 같은 값). */
@@ -229,6 +238,8 @@ html[data-sb-side="right"] #sb-handle::before{left:calc(var(--ui-resize-hit) * -
 #sidebar[data-rail] .sb-actions{display:none}
 #sidebar[data-rail] .sbl-badge,
 #sidebar[data-rail] .sbl-x,
+#sidebar[data-rail] .sbl-more,
+#agents-panel[data-rail] .ag-more,
 #sidebar[data-rail] .sbl-none,
 #sidebar[data-rail] :is(.ed-entries-none,.sbl-fixed-h){display:none}
 /* 여백이 작아야 점(5px)과 글자가 40px 안에 함께 든다 — 펼침의 10px 로는

@@ -52,7 +52,26 @@ function groupRow(app,e){
     onOpen:a=>a.layout.groups.wgFoldToggle(g.id),
     onRemove:a=>a.layout.groups.deleteGroup(g.id),
     onRename:(a,el)=>a.rename(g,el),
+    menu:(a,m)=>[
+      {id:'fold',label:t(e.folded?'sidebar.menu_unfold':'sidebar.menu_fold'),onClick:m.open},
+      {id:'rename',label:t('sidebar.menu_rename'),onClick:m.rename},
+      {sep:true},
+      {id:'delete',label:t('sidebar.menu_delete_group'),danger:true,onClick:()=>a.layout.groups.deleteGroup(g.id)},
+    ],
   };
+}
+
+function windowMenu(app,s,m){
+  const groups=app.layout.groups;
+  return [
+    {id:'open',label:t('sidebar.menu_open'),onClick:m.open},
+    {id:'rename',label:t('sidebar.menu_rename'),onClick:m.rename},
+    {sep:true},
+    {id:'move-group',label:t('sidebar.menu_move_group'),onClick:()=>UIKit.menu(groups.moveMenuItems(s.id),{at:m.at,cls:'row-menu'})},
+    ...(s.groupId?[{id:'ungroup',label:t('sidebar.menu_ungroup'),onClick:()=>groups.moveWindowTo(s.id,{after:s.groupId})}]:[]),
+    {sep:true},
+    {id:'close',label:t('sidebar.menu_close_window'),key:'closeWindow',danger:true,onClick:()=>app.layout.delWindow(s.id)},
+  ];
 }
 
 const SB_TAB_DEFS=[
@@ -119,6 +138,7 @@ const SB_TAB_DEFS=[
         },
         onRemove:app=>app.layout.delWindow(s.id),
         onRename:(app,el)=>app.rename(s,el),
+        menu:(app,m)=>windowMenu(app,s,m),
       }),
       reorder:{
         type:'window',
@@ -251,6 +271,13 @@ const SB_TAB_DEFS=[
           // FR-RTU-5 의 대칭: 제거도 하나다 — `/api/editors/remove` 가 연동으로
           // 핀까지 함께 지운다 (FR-EDT-34).
           onRemove:pinned?null:(app=>app.editor.section.edRemove(e.path)),
+          menu:(app,m)=>[
+            {id:'open',label:t('sidebar.menu_open'),onClick:m.open},
+            {id:'copy-path',label:t('sidebar.menu_copy_path'),onClick:()=>ClipboardWriter.copyWithToast(e.path)},
+            {sep:true},
+            {id:'remove',label:t('sidebar.menu_remove_repo'),danger:true,
+              disabled:pinned?t('sidebar.menu_remove_fixed_no'):false,onClick:()=>app.editor.section.edRemove(e.path)},
+          ],
         };
       },
       // FR-EDT-12·27: 순서는 서버가 권위다 — (src,target,before) 델타다.

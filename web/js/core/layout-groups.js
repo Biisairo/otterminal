@@ -65,6 +65,17 @@ class LayoutGroups extends Controller {
     return {position:r.position};
   }
 
+  moveMenuItems(id){
+    const w=this.app.ws.windows.find(x=>x&&x.id===id);
+    const cur=w&&w.groupId;
+    const gs=this.windowGroups();
+    return gs.map(g=>({id:'group:'+g.id,label:g.name,cur:g.id===cur,onClick:()=>this.moveWindowTo(id,{to:g.id})}))
+      .concat(gs.length?[{sep:true}]:[],[{id:'new-group',label:t('sidebar.menu_new_group'),onClick:()=>{
+        const r=this.newGroup(t('sidebar.group_default'));
+        if(!r.error) this.moveWindowTo(id,{to:r.id});
+      }}]);
+  }
+
   moveGroupTo(id,spec){
     const r=winOrderMoveGroup(this.app.ws.windows,this.windowGroups(),id,spec);
     if(!r.ok) return {error:r.error};

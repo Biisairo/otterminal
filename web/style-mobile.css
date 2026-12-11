@@ -151,6 +151,8 @@ body.mobile .sbl-item{height:var(--touch-min);font-size:var(--fs-lg)}
    역할이 없던 동안 보이지 않던 하한 미달이다. 목록 행의 하한과 같다. */
 body.mobile .tl-item{min-height:var(--touch-min)}
 body.mobile .sbl-x{opacity:1;width:var(--touch-min);height:var(--touch-min);font-size:var(--fs-lg)}
+body.mobile #windows .sbl-item:not(.active) .sbl-x{display:none}
+body.mobile .sbl-more{width:var(--touch-min);height:var(--touch-min)}
 /* 탭 줄은 `align-items:stretch` 라 줄을 열면 탭과 `+` 가 함께 큰다. */
 body.mobile .pn-tabs{height:var(--m-top-h);min-height:var(--m-top-h)}
 body.mobile .pn-tab{padding:0 var(--sp-6);font-size:var(--fs-lg)}

@@ -558,7 +558,7 @@ const DELEGATES_9C = {
 };
 
 const FILES_9C = ['core/chat-store.js', 'core/chat-controller.js', 'core/chat-views.js', 'core/chat-human.js', 'core/chat-window.js', 'core/chat-window-open.js',
-  'core/agents-controller.js', 'core/agents-sub.js', 'core/activity-list.js', ...MOBILE];
+  'core/agents-controller.js', 'core/agents-sub.js', 'core/agents-menu.js', 'core/activity-list.js', ...MOBILE];
 
 function load9c(globals = {}) {
   return load([...BASE, ...PANELS, ...FILES_9C], {

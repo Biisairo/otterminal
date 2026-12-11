@@ -108,7 +108,7 @@ export const SETTINGS = ['core/settings-apply.js', 'core/settings-section.js', '
  * App 컨트롤러 묶음 — `web/bundles.txt` 의 순서다 (REFACTOR3_FE_APPCTL_SRS 9c). `BASE` 뒤에 싣는다. 뿌리가 부품을 생성자에서
  * 만들므로 한 묶음의 파일은 함께 싣는다. 끝에서 App 원형에 위임자를 두므로 `App` 전역이 있어야 한다.
  */
-export const AGENTS = ['core/agents-controller.js', 'core/agents-sub.js', 'core/activity-list.js'];
+export const AGENTS = ['core/agents-controller.js', 'core/agents-sub.js', 'core/agents-menu.js', 'core/activity-list.js'];
 /**
  * 화면 묶음이 모두 실린 것으로 보는 등록부 대역 (PERF 3.4.9). 화면을 등록하고 `Screens.ready` 로 본체를 세우는 파일
  * (`chat-controller.js` 등)을 그 본체와 함께 실을 때 `globals.Screens` 로 준다.
