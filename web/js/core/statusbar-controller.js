@@ -170,7 +170,7 @@ class StatusBarController extends Controller {
       const loc=this._locationLabel();
       if(loc)push('location',`<span class="sb-item" title="${e(t('statusbar.location_title',{loc}))}">${e(loc)}</span>`);
     }
-    if(statusBar.cwd){
+    if(statusBar.cwd&&this.app.cwd!==''){
       push('cwd',`<span class="sb-item" title="${e(t('statusbar.cwd'))}"><span class="mono sb-ref">${e(this._shortCwd(this.app.cwd||'~'))}</span></span>`);
     }
     if(statusBar.hostname&&this.app._stats.hostname){
@@ -463,6 +463,13 @@ class StatusBarController extends Controller {
     return `W${sidx+1}.P${pidx+1}.T${tidx+1}`;
   }
   updateCwd(){   // FR-OPT-4-10 (FEC-3): OSC 777;Cwd 값(`_cwd`)이 있으면 그것, 없으면 포커스가 바뀐 때만 묻는다
+    const w=this.app.tool.life.aw();
+    if(w&&(this.app.editor.isEditorWin(w)||this.app.git.isChatWin(w))){
+      this._cwdTool=null;
+      const v=this.app.editor.isEditorWin(w)?this.app.editor.edRootOf(w):'';
+      if(this.app.cwd!==v){this.app.cwd=v;this.updateStatusBar()}
+      return;
+    }
     const p=this.app.tool.search.focusedTerminal();
     if(!p||!statusBar.cwd){this._cwdTool=null;return}
     const moved=p.id!==this._cwdTool; this._cwdTool=p.id;

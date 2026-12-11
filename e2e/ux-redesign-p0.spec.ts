@@ -1,6 +1,16 @@
+import { mkdirSync, mkdtempSync } from 'fs';
+import { join } from 'path';
+
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, addEditorRoot, switchToEditorRoot, rmTree } from './fixtures';
+import { TMP, realPath } from './osenv';
+
+let BASE = '';
+test.beforeAll(() => { BASE = realPath(mkdtempSync(join(TMP, 'otter-uxr-'))) });
+test.afterAll(() => { rmTree(BASE) });
+
+const statusRefs = (page: Page) => page.locator('#status-bar .sb-ref').allTextContents();
 
 const focusZone = (page: Page) => page.evaluate(() => {
   const a = document.activeElement as HTMLElement | null;
@@ -44,5 +54,14 @@ test.describe('UX 재설계 0단계', () => {
     await expect.poll(() => focusZone(page)).toBe('menu');
     await renderAndSettle(page);
     expect(await focusZone(page)).toBe('menu');
+  });
+
+  test('TC-UXR-3: 저장소 창에서는 상태바의 위치가 그 창의 루트를 따른다 (UX-24)', async ({ page, request }) => {
+    const root = join(BASE, 'uxr-cwd-root');
+    mkdirSync(root, { recursive: true });
+    const savedRoot = await addEditorRoot(request, root);
+    await waitForInit(page);
+    await switchToEditorRoot(page, savedRoot);
+    await expect.poll(async () => (await statusRefs(page)).some((s) => s.includes('uxr-cwd-root'))).toBe(true);
   });
 });
