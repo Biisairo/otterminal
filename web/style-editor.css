@@ -207,6 +207,7 @@ body.mobile .ed-row{height:var(--touch-min)}
    전부 먹으므로(`.sbl-list` 가 `flex:1 1 auto`) 이 블록은 자연히 바닥에 붙는다.
    구분선이 "목록의 끝" 과 "고정된 것" 을 가른다. */
 .sbl-fixed{flex:0 0 auto;border-top:1px solid var(--border);padding-top:var(--sp-2)}
+#repo-entries:not(.empty){flex:0 1 auto}
 .sbl-fixed:empty{display:none}
 
 /* ── 파일 조작 (EDITOR_TAB_SRS 묶음 F · FR-EDT-79~92) ── */

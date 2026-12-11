@@ -3,7 +3,7 @@ import { join } from 'path';
 
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, addEditorRoot, switchToEditorRoot, rmTree, stubEmptyLimits, stubTopic } from './fixtures';
+import { test, expect, waitForInit, addEditorRoot, switchToEditorRoot, rmTree, stubEmptyLimits, stubTopic, openGitTab } from './fixtures';
 import { TMP, realPath } from './osenv';
 
 let BASE = '';
@@ -127,5 +127,40 @@ test.describe('UX 재설계 0단계', () => {
     expect(g3.addRight, JSON.stringify(g3)).toBeLessThanOrEqual(g3.actsLeft + 0.5);
     expect(g3.addHit, JSON.stringify(g3)).toBe(true);
     expect(g3.actsRight).toBe(g3.barRight);
+  });
+  test('TC-UXR-10: Repo 탭의 고정 항목은 목록 바로 아래에 서고, 목록이 넘치면 바닥에 남는다 (UX-04)', async ({ page, request }) => {
+    for (let i = 0; i < 2; i++) {
+      const d = join(BASE, 'uxr-fixed-' + i);
+      mkdirSync(d, { recursive: true });
+      await addEditorRoot(request, d);
+    }
+    await waitForInit(page);
+    await openGitTab(page);
+    const entries = page.locator('#repo-entries .ed-entry');
+    await expect.poll(() => entries.count(), { timeout: 10000 }).toBeGreaterThanOrEqual(2);
+    const near = await page.evaluate(() => {
+      const items = [...document.querySelectorAll('#repo-entries .ed-entry')];
+      const last = items[items.length - 1].getBoundingClientRect();
+      const head = document.querySelector('#sb-panel-repo .sbl-fixed-h')!.getBoundingClientRect();
+      return { gap: head.top - last.bottom };
+    });
+    expect(near.gap, JSON.stringify(near)).toBeLessThanOrEqual(16);
+
+    for (let i = 2; i < 14; i++) {
+      const d = join(BASE, 'uxr-fixed-' + i);
+      mkdirSync(d, { recursive: true });
+      await addEditorRoot(request, d);
+    }
+    await page.setViewportSize({ width: 1280, height: 400 });
+    await expect.poll(() => entries.count(), { timeout: 10000 }).toBeGreaterThanOrEqual(14);
+    const list = page.locator('#repo-entries');
+    await expect.poll(() => list.evaluate((e) => e.scrollHeight > e.clientHeight), { timeout: 10000 }).toBe(true);
+    await expect(page.locator('#repo-root')).toBeInViewport();
+    const far = await page.evaluate(() => {
+      const panel = document.getElementById('sb-panel-repo')!.getBoundingClientRect();
+      const root = document.getElementById('repo-root')!.getBoundingClientRect();
+      return { panelBottom: panel.bottom, rootBottom: root.bottom };
+    });
+    expect(far.rootBottom, JSON.stringify(far)).toBeLessThanOrEqual(far.panelBottom + 1);
   });
 });
