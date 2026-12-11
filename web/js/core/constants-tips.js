@@ -100,3 +100,7 @@ const TIP_KEYBAR_EDIT='Edit macro';
 const TIP_KEYBAR_ADD='Add the macro to the key bar';
 const TIP_KEYBAR_SAVE='Save the edited macro';
 const TIP_THEME_HUE='Hue ';
+const TOOLTIP_DELAY_MS=300;
+const TOOLTIP_EDGE_PX=4;
+const TOOLTIP_GAP_PX=6;
+const TOOLTIP_NAV_KEYS=['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'];

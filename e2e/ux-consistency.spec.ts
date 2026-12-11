@@ -359,3 +359,76 @@ test.describe('탭 메뉴 (FR-UXC-20~23)', () => {
     rmTree(made);
   });
 });
+
+test.describe('툴팁 (FR-UXC-30~33)', () => {
+  test('TC-UXC-9: 300ms 뒤에 서고, 사라지면 title 이 돌아오고, 포커스에도 서고, 단축키를 보인다', async ({ page }) => {
+    await waitForInit(page);
+    const tip = page.locator('.ui-tip');
+    const btn = page.locator('#add-group');
+    const title = (await btn.getAttribute('title'))!;
+    expect(title).toBeTruthy();
+    await btn.hover();
+    const t0 = Date.now();
+    await expect(tip).toHaveText(title);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(250);
+    await expect(tip).toHaveAttribute('role', 'tooltip');
+    expect(await btn.getAttribute('title')).toBeNull();
+    expect(await btn.getAttribute('aria-label')).toBeNull();
+    await page.locator('#area').hover();
+    await expect(tip).toHaveCount(0);
+    await expect(btn).toHaveAttribute('title', title);
+
+    await page.evaluate(() => {
+      const b = document.createElement('button');
+      b.id = 'tip-probe';
+      b.title = 'probe';
+      b.style.cssText = 'position:fixed;left:200px;top:200px;width:30px;height:30px';
+      document.body.appendChild(b);
+    });
+    const probe = page.locator('#tip-probe');
+    await probe.hover();
+    await expect(tip).toHaveText('probe');
+    await expect(probe).toHaveAttribute('aria-label', 'probe');
+    await page.locator('#area').hover();
+    await expect(tip).toHaveCount(0);
+    expect(await probe.getAttribute('aria-label')).toBeNull();
+    await expect(probe).toHaveAttribute('title', 'probe');
+
+    await page.evaluate(() => {
+      const a = document.createElement('button');
+      a.id = 'tip-from';
+      a.textContent = 'from';
+      a.style.cssText = 'position:fixed;left:200px;top:260px';
+      const b = document.createElement('button');
+      b.id = 'tip-edge';
+      b.title = 'edge probe';
+      b.dataset.i18nShortcut = 'slotAdd';
+      b.style.cssText = 'position:fixed;right:0;bottom:0;width:20px;height:20px';
+      document.body.append(a, b);
+    });
+    const key = await page.evaluate(() => (window as any).displayKey((window as any).shortcuts.slotAdd));
+    await page.locator('#tip-from').focus();
+    await expect(tip).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#tip-edge')).toBeFocused();
+    await expect(tip).toHaveText('edge probe (' + key + ')');
+    const [tr, br, vw] = await Promise.all([tip.boundingBox(), page.locator('#tip-edge').boundingBox(), page.evaluate(() => innerWidth)]);
+    expect(tr!.x).toBeGreaterThanOrEqual(0);
+    expect(tr!.x + tr!.width).toBeLessThanOrEqual(vw);
+    expect(tr!.y + tr!.height).toBeLessThanOrEqual(br!.y);
+    await page.keyboard.press('Escape');
+    await expect(tip).toHaveCount(0);
+    await expect(page.locator('#tip-edge')).toHaveAttribute('title', 'edge probe');
+  });
+
+  test('TC-UXC-9: 모바일에서는 툴팁이 서지 않는다', async ({ page }) => {
+    await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 } });
+    const el = page.locator('#m-drawer-toggle');
+    await expect(el).toHaveAttribute('title', /.+/);
+    await el.hover();
+    // **예외 (`TEST-16`)**: 재는 것이 "툴팁이 서지 않음" 이다 — 기다릴 신호가 없으므로 지연(300ms)보다 넉넉히 준다.
+    await page.waitForTimeout(600);
+    await expect(page.locator('.ui-tip')).toHaveCount(0);
+    await expect(el).toHaveAttribute('title', /.+/);
+  });
+});

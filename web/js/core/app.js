@@ -152,6 +152,7 @@ class App {
     // OS focus listeners go up before any async work — a `focus` event during
     // init must still claim the active window.
     this.focus._initFocusSync();
+    Tooltip.install(this);
     // F-4: 서버 상수(이름 상한 등)를 받는다. 부팅을 기다리게 하지 않는다 — 받기 전에는
     // 자르지 않을 뿐이다.
     apiGet(META_API).then(r=>{if(r.ok) applyServerMeta(r.data)});

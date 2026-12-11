@@ -98,6 +98,7 @@ js/ui/kit-modal.js
 js/ui/list-view.js
 # 메뉴 (REFACTOR3_FE_ESC_SRS FR-FEE-10). ui-kit.js·View 뒤 — `UIKit.menu` 가 이것에 맡긴다.
 js/ui/menu.js
+js/ui/tooltip.js
 # 패널과 탭 줄 (REFACTOR3_FE_BASE_SRS FR-FEB-20~25). ui-kit.js 뒤 — `extends` 는 로드 시점에 부모를 읽으므로
 # Panel·TabBar 가 하위보다 먼저다. 작업 패널 쪽 둘은 core/ 에 있지만 같은 계층이라 여기서 함께 싣는다.
 js/ui/panel.js

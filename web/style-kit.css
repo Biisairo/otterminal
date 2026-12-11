@@ -311,4 +311,10 @@
    `ghost ui-btn-icon` 이다 (FR-CMP-51) — B2 가 `.fe-offer` 한 줄에서 정한
    판단을 컴포넌트로 올린 것이다. */
 .ui-notice-acts{display:flex;align-items:center;gap:var(--ui-gap)}
+.ui-tip{
+  position:fixed;z-index:var(--z-popover);pointer-events:none;max-width:min(360px,90vw);
+  padding:var(--sp-2) var(--sp-4);border-radius:var(--radius-sm);border:1px solid var(--border);
+  background:var(--bg-alt);color:var(--text-bright);box-shadow:var(--shadow-1);
+  font-size:var(--fs-sm);white-space:pre-line;overflow-wrap:anywhere;
+}
 
