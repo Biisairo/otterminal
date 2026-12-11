@@ -84,7 +84,7 @@
 
    **어휘는 이것 하나다.** `.path`·`.num`·`.code` 류를 새로 만들지 마라 —
    뜻이 갈리는 것이 아니라 출처가 같다. */
-.mono{font-family:var(--mono);font-size:calc(1em * var(--mono-scale))}
+.mono{font-family:var(--mono);font-size:max(var(--fs-sm),calc(1em * var(--mono-scale)))}
 
 /* ── 버튼 (FR-UIK-3·4·5) ─────────────────────────────────────────────── */
 .ui-btn{

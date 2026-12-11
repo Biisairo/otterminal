@@ -125,7 +125,7 @@ test.describe('글자 크기 설정 (FR-FSS-1~23)', () => {
   test('F1 (V-FSS-11 / FR-FSS-23): 기본값은 종전 화면을 낸다', async ({ page }) => {
     await waitForInit(page);
     // 기본 14px(= `--fs-lg` 의 기준)에서 다섯은 사상표의 값 그대로다 (DESIGN_TOKENS_SRS §3.3).
-    expect(await cssPx(page, '--fs-xs')).toBe(9);
+    expect(await cssPx(page, '--fs-xs')).toBe(11);
     expect(await cssPx(page, '--fs-sm')).toBe(11);
     expect(await cssPx(page, '--fs-md')).toBe(12);
     expect(await cssPx(page, '--fs-lg')).toBe(14);
@@ -143,7 +143,7 @@ test.describe('글자 크기 설정 (FR-FSS-1~23)', () => {
       await setUiFontPx(page, 21);
       // 글꼴 다섯.
       await expect.poll(() => cssPx(page, '--fs-sm'), { timeout: 10000 }).toBe(16.5);
-      expect(await cssPx(page, '--fs-xs')).toBe(13.5);
+      expect(await cssPx(page, '--fs-xs')).toBe(16.5);
       expect(await cssPx(page, '--fs-lg')).toBe(21);
       // 상자와 눈금. 글꼴만 커지면 버튼 안에서 글자가 넘친다 — 그것을 막는 것이
       // 이 단정이다 (§2.3).
@@ -270,9 +270,9 @@ test.describe('글자 크기 설정 (FR-FSS-1~23)', () => {
       await waitForInit(page);
       // 8px 은 종전 하한(80% = 11.2px)보다 낮은 **새 구간**이다 (§7 리스크).
       await setUiFontPx(page, 8);
-      // 파생은 비례로 내려간다: 9 × 8/14 ≈ 5.14 · 11 × 8/14 ≈ 6.29.
+      // 파생은 비례로 내려간다: 11 × 8/14 ≈ 6.29.
       await expect.poll(() => cssPx(page, '--fs-lg'), { timeout: 10000 }).toBe(8);
-      expect(await cssPx(page, '--fs-xs')).toBe(5.14);
+      expect(await cssPx(page, '--fs-xs')).toBe(6.29);
       expect(await cssPx(page, '--fs-sm')).toBe(6.29);
       // 상자는 0 이 되지 않는다 — 26 × 8/14 ≈ 14.86. 눌리지만 남는다.
       expect(await cssPx(page, '--ui-btn-h', 'height')).toBeGreaterThan(12);

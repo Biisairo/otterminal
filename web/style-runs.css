@@ -73,7 +73,7 @@ body.mobile .runs-del,body.mobile .runs-close{min-height:var(--touch-min);paddin
 .bg-name{color:var(--text-bright);white-space:nowrap;font-family:var(--mono)}
 .bg-cwd{flex:1 1 100%;min-width:0;color:var(--term-cyan);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  font-family:var(--mono);font-size:calc(1em * var(--mono-scale))}
+  font-family:var(--mono);font-size:max(var(--fs-sm),calc(1em * var(--mono-scale)))}
 
 /* --- track: bg-kill (WS-8 · CONVENIENCE_SRS 묶음 X) --- */
 /* 종료 목표는 행 클릭(복귀)과 겹치지 않도록 오른쪽 끝에 따로 선다 (FR-BGK-1).

@@ -159,7 +159,8 @@
 | FR-TIP-2 | 툴팁은 영어 | 화면 언어 (FR-UXC-34) |
 | FR-CMU-8 | 탭 메뉴 넷 | FR-UXC-20 |
 | FR-UXF-60·61·128·129 | 진행만 정적 점, 창 행은 선택 점 링 | 상태 아이콘 넷 (FR-UXC-52·53) |
-| FR-UXF-100 | (경고 표식 아이콘) | 바꾸지 않는다 |
+| DESIGN_TOKENS_SRS §3.3 · FR-UXF-44 | `--fs-xs` 9px (기호 자리) | 11px — 자리 규칙(기호 자리에만)은 그대로 (FR-UXC-40) |
+| `.mono` 크기 보정 | `1em × --mono-scale` (11px 줄에서 10.34px) | `max(--fs-sm, 1em × --mono-scale)` (FR-UXC-40) |
 
 ## 9. 변경 이력
 

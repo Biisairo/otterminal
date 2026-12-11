@@ -55,7 +55,7 @@
 
      `--fs-scale` 은 설정이 정하고 JS 가 얹는다. 기본 1 은 종전과 같은 화면이다. */
   --fs-scale:1;
-  --fs-xs:calc(9px * var(--fs-scale));
+  --fs-xs:calc(11px * var(--fs-scale));
   --fs-sm:calc(11px * var(--fs-scale));
   --fs-md:calc(12px * var(--fs-scale));
   --fs-lg:calc(14px * var(--fs-scale));
