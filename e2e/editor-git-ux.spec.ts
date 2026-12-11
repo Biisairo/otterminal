@@ -501,7 +501,7 @@ test.describe('묶음 K — 편집기 안에서의 키', () => {
       app.executeAction = (a: string) => { got.push(a); return a === 'closeWindow' ? undefined : run(a); };
     });
 
-    await page.keyboard.press('Control+Shift+W');
+    await page.keyboard.press('Control+Shift+D');
     expect(await page.evaluate(() => (window as any).__ekbActions)).toContain('closeWindow');
   });
 
