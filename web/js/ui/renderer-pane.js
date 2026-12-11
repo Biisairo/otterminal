@@ -256,11 +256,12 @@ Object.assign(Renderer.prototype, {
       const name=this._tabDisplayName(tab);
       const lab=tabEl.querySelector('.pn-tab-label');
       if(lab.textContent!==name) lab.textContent=name;
-      workDotSync(tabEl,app.tool.work.tabWorkDot(tab.toolId),lab);   // UX_AUDIT_FIX_SRS FR-UXF-61
+      const st=app.tool.work.tabState(tab.toolId);
+      stateIconSync(tabEl,st,lab);
       // TAB_WIDTH_SRS FR-TBW-6 / D-5: **언제나** 붙인다 — 잘리지 않는 폭에서는
       // 보이지 않을 뿐이므로 해가 없다.
       tabEl.title=(tab.preview?REPO_PREVIEW_TITLE:name)+(tint?'\n'+tint.title:'');
-      workLabelSync(tabEl,app.tool.work.tabWorkDot(tab.toolId));   // REFACTOR3_FE_FIX_SRS FR-FFX-1
+      stateLabelSync(tabEl,st);
       kids.push(tabEl);
     }
     // D-A11Y-11: 탭은 `tablist` 안에, 동작은 그 **밖**에 — tablist 의 자식은 tab

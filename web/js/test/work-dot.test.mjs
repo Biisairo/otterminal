@@ -37,21 +37,14 @@ test('TC-UXF-62: 주의가 있는 그룹이 있으면 수 대신 점이다', () 
   assert.deepEqual(badge([{ t: 'group', attn: 1 }]), { n: 0, dot: true });
 });
 
-test('FR-UXF-61: 주의가 있는 탭에는 작업 중 점을 두지 않는다', () => {
-  const { app } = setup({ a: 'working', b: 'working', c: 'waiting' }, { attn: new Set(['b']) });
-  assert.equal(app.tool.work.tabWorkDot('a'), true);
-  assert.equal(app.tool.work.tabWorkDot('b'), false);
-  assert.equal(app.tool.work.tabWorkDot('c'), false);
-  assert.equal(app.tool.work.tabWorkDot(undefined), false);
-});
-
 /**
- * REFACTOR3_FE_FIX_SRS TC-FFX-1 (FR-FFX-1~3): 작업 중이면 툴팁 첫 줄 끝과 접근 이름이 `working` 을 말한다.
+ * REFACTOR3_FE_FIX_SRS TC-FFX-1 → UX_CONSISTENCY_SRS FR-UXC-55: 상태가 있으면 툴팁 첫 줄 끝과 접근 이름이 그 상태의 말을 든다.
  */
 function fakeEl(title, kids) {
   const attrs = {};
   return {
     title,
+    dataset: {},
     children: kids.map(([text, hidden]) => ({ textContent: text, getAttribute: (k) => (k === 'aria-hidden' && hidden ? 'true' : null) })),
     attrs,
     setAttribute(k, v) { attrs[k] = String(v) },
@@ -60,45 +53,47 @@ function fakeEl(title, kids) {
   };
 }
 
-// FR-FFX-5: 문구는 상수다 — `constants-tips.js` 의 값을 그대로 쓴다.
-const WORKING_SUFFIX = readFileSync(new URL('../core/constants-tips.js', import.meta.url), 'utf8')
-  .match(/^const TIP_WORKING_SUFFIX='([^']*)';$/m)?.[1];
+const STATE_SEP = readFileSync(new URL('../core/constants-tips.js', import.meta.url), 'utf8')
+  .match(/^const TIP_STATE_SEP='([^']*)';$/m)?.[1];
+const LABEL = { working: '진행', waiting: '대기', done: '완료', idle: '멈춤' };
 
 function labelCtx() {
   return load([...BASE, ...AGENTS, ...TOOL], {
-    expose: ['workLabelSync'],
-    globals: { App: function App() {}, TIMERS: { disposeOwner() {} }, t: (k) => k, ACTIVITY_STATE, TIP_WORKING_SUFFIX: WORKING_SUFFIX },
+    expose: ['stateLabelSync'],
+    globals: { App: function App() {}, TIMERS: { disposeOwner() {} }, t: (k) => k, ACTIVITY_STATE, TIP_STATE_SEP: STATE_SEP, AGENT_STATE_LABEL: LABEL },
   });
 }
 
-test('TC-FFX-1: 접미사 상수는 ` — working` 이다', () => {
-  assert.equal(WORKING_SUFFIX, ' — working');
+test('TC-FFX-1: 구분자 상수는 ` — ` 이다', () => {
+  assert.equal(STATE_SEP, ' — ');
 });
 
-test('TC-FFX-1: 켜면 첫 줄 끝에 붙고 접근 이름은 보이는 글자 + 접미사, 둘째 줄은 그대로다', () => {
+test('TC-FFX-1: 상태를 주면 첫 줄 끝에 붙고 접근 이름은 보이는 글자 + 상태 말, 둘째 줄은 그대로다', () => {
   const ctx = labelCtx();
   const el = fakeEl('claude\nwork@x', [['', true], ['claude', false], ['', true]]);
-  ctx.workLabelSync(el, true);
-  assert.equal(el.title, 'claude — working\nwork@x');
-  assert.equal(el.getAttribute('aria-label'), 'claude — working');
+  ctx.stateLabelSync(el, 'working');
+  assert.equal(el.title, 'claude — 진행\nwork@x');
+  assert.equal(el.getAttribute('aria-label'), 'claude — 진행');
 });
 
-test('TC-FFX-1: 두 번 불러도 한 번이고, 끄면 원래 툴팁으로 돌아가며 aria-label 이 없다', () => {
+test('TC-FFX-1: 두 번 불러도 한 번이고, 상태가 바뀌면 말이 바뀌며, 없애면 원래 툴팁으로 돌아간다', () => {
   const ctx = labelCtx();
   const el = fakeEl('mywin', [['', true], ['mywin', false], [' dev', false]]);
-  ctx.workLabelSync(el, true);
-  ctx.workLabelSync(el, true);
-  assert.equal(el.title, 'mywin — working');
-  assert.equal(el.getAttribute('aria-label'), 'mywin dev — working');
-  ctx.workLabelSync(el, false);
+  ctx.stateLabelSync(el, 'working');
+  ctx.stateLabelSync(el, 'working');
+  assert.equal(el.title, 'mywin — 진행');
+  ctx.stateLabelSync(el, 'waiting');
+  assert.equal(el.title, 'mywin — 대기');
+  assert.equal(el.getAttribute('aria-label'), 'mywin dev — 대기');
+  ctx.stateLabelSync(el, null);
   assert.equal(el.title, 'mywin');
   assert.equal(el.getAttribute('aria-label'), null);
 });
 
-test('TC-FFX-1: 작업 중이 아니면 툴팁도 접근 이름도 건드리지 않는다', () => {
+test('TC-FFX-1: 상태가 없으면 툴팁도 접근 이름도 건드리지 않는다', () => {
   const ctx = labelCtx();
   const el = fakeEl('plain', [['plain', false]]);
-  ctx.workLabelSync(el, false);
+  ctx.stateLabelSync(el, null);
   assert.equal(el.title, 'plain');
   assert.equal(el.getAttribute('aria-label'), null);
 });

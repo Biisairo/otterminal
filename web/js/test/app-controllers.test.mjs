@@ -1464,7 +1464,7 @@ const DELEGATES_9J = {
   'tool.life': ['_setToolBackground', '_bgRefresh', '_restoreTool', '_newTool', '_focusedCwd', '_kill', '_killTool', 'aw', '_toolName',
     'findToolLocation'],
   'tool.cmd': ['_echoResult', '_execRemote', '_findTabById'],
-  'tool.work': ['workingToolIds', 'tabWorkDot', 'windowWorkDot', '_workSync', '_workRefresh'],
+  'tool.work': ['workingToolIds', 'tabState', 'windowState', '_workSync', '_workRefresh'],
   'tool.search': ['toggleSearch', 'closeSearch', 'clearAllSearchDecorations', 'researchIfOpen', 'focusedTerminal', 'doSearch'],
 };
 

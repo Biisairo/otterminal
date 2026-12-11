@@ -99,7 +99,7 @@ I18N.register('ko', {
   'activity.state_done': '완료',
   'activity.state_idle': '멈춤',
   'activity.state_waiting': '대기',
-  'activity.state_working': '작업 중',
+  'activity.state_working': '진행',
   'core.ok': '확인',
   'core.owned_elsewhere_hint': '다른 화면이 쓰는 중입니다 · 이 칸을 누르면 여기서 씁니다',
   'core.open_window_fail': '창을 열지 못했습니다',

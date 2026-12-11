@@ -31,7 +31,7 @@ test('TC-ITH-8 참가자는 노드별로 묶이고 내 노드가 먼저, 묶음 
 test('TC-ITH-8 행의 부제는 종류 · 상태 · 알림 단계다', () => {
   const c = ctx();
   const act = new Map([['t-b', { state: 'working' }], ['t-a', { state: 'waiting' }]]);
-  assert.equal(c.chatPersonSub(people[1], ME, act), '에이전트 · 작업 중 · 알림: 모든 글');
+  assert.equal(c.chatPersonSub(people[1], ME, act), '에이전트 · 진행 · 알림: 모든 글');
   assert.equal(c.chatPersonSub(people[4], ME, act), '에이전트 · 대기 · 알림: 끔');
   assert.equal(c.chatPersonSub(people[3], ME, act), '사람 · 알림: 나에게 온 글');
 });

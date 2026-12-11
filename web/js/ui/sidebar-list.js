@@ -175,7 +175,7 @@ class SidebarList extends ListView {
   sig(r) {
     const b = r.badge, c = r.chip;
     return [r.name || '', r.title || '', r.cls || '', r.dotCls || '',
-      r.active ? 1 : 0, r.attn ? 1 : 0, r.work ? 1 : 0, r.removable ? 1 : 0,
+      r.active ? 1 : 0, r.attn ? 1 : 0, r.state || '', r.removable ? 1 : 0,
       b ? ((b.icon || '') + b.text + '' + (b.cls || '') + '' + (b.title || '')) : '',
       c ? (c.text + '\x02' + c.color) : '',
     ].join('');
@@ -187,7 +187,7 @@ class SidebarList extends ListView {
     // PANEL_SURFACE_SRS FR-RAL-7: 레일에는 숫자를 넣을 자리가 없으므로 배지는
     // **점의 색**으로 축약된다. 그 판정은 행의 클래스여야 CSS 가 딛을 수 있다.
     el.className = ['sbl-item', d.itemClass, r.cls, r.active ? 'active' : '', r.attn ? 'attn' : '',
-      r.badge ? 'has-badge' : '', r.work ? WORK_ROW_CLASS : '']
+      r.badge ? 'has-badge' : '']
       .filter(Boolean).join(' ');
     if (r.dataset) for (const k in r.dataset) if (r.dataset[k] != null) el.dataset[k] = r.dataset[k];
     // FR-A11Y-16: 행은 `option` 이다. `Tab` 에 닿는 하나는 `_rove` 가 정한다 —
@@ -239,7 +239,7 @@ class SidebarList extends ListView {
       el.appendChild(x);
     }
 
-    if (r.work) workLabelSync(el, true);   // REFACTOR3_FE_FIX_SRS FR-FFX-2
+    if (r.state) { stateIconSync(el, r.state, name.nextSibling); stateLabelSync(el, r.state) }
 
     // 열기는 항목 자신이다. × 를 눌렀을 때 열리지 않도록 대상을 가른다 — 창
     // 목록이 쓰던 판정을 그대로 옮겼다.

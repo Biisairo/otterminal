@@ -295,7 +295,7 @@ test.describe('2묶음 — 두 모드', () => {
     expect(Math.abs(st.top + st.height / 2 - (dt.top + dt.height / 2))).toBeLessThanOrEqual(2);
     expect(dt.left).toBeGreaterThan(st.left);
     // UX_AUDIT_FIX_SRS FR-UXF-40 로 개정: 이전 /^working · Edit/ / 지금 /^작업 중 · Edit/ / 이유 한국어 화면의 보이는 글자는 한국어다
-    await expect(card.locator('.ag-state')).toHaveText(/^작업 중 · Edit/);
+    await expect(card.locator('.ag-state')).toHaveText(/^진행 · Edit/);
     await expect(card.locator('.ag-dot')).toHaveClass(/working/);
   });
 });
@@ -427,7 +427,7 @@ test.describe('3묶음 — 말 통일', () => {
       body: JSON.stringify({ activities: [act], limits: [] }) }));
     await page.evaluate((a) => (window as any).app.testing.onToolActivity(a), act);
     await page.evaluate(() => (window as any).app.agents.list.actPanelOpen());
-    await expect(page.locator(`#agents-panel .ag-card[data-toolid="${id}"] .ag-state`)).toHaveText('작업 중 · Edit', { timeout: 10000 });
+    await expect(page.locator(`#agents-panel .ag-card[data-toolid="${id}"] .ag-state`)).toHaveText('진행 · Edit', { timeout: 10000 });
 
     await openGit(page, fx('basic'));
     await expect(page.locator('#area .ed-side-tab[data-side="changes"]')).toHaveText('변경');
@@ -460,12 +460,12 @@ const probe = (page: Page, cls: string, tag = 'span') => page.evaluate(([c, t]) 
 }, [cls, tag]);
 
 test.describe('3묶음 — 눈금', () => {
-  test('TC-UXF-44: 읽는 글은 11px 이다 (9px 는 기호 자리만)', async ({ page }) => {
+  test('TC-UXF-44: 읽는 글은 11px 이다 (기호 자리도 11px — UX_CONSISTENCY_SRS FR-UXC-40)', async ({ page }) => {
     await waitForInit(page);
     // 채팅 탭의 CSS 는 지연 묶음이다(ISSUE_TREE_CHAT_SRS §3.2) — 부팅 CSS 의 채팅 목록 행으로 잰다.
     expect((await probe(page, 'chat-row-sub')).fontSize).toBe('11px');
     expect((await probe(page, 'act-usage-sl-h', 'div')).fontSize).toBe('11px');
-    expect((await probe(page, 'sb-tab-badge')).fontSize).toBe('9px');
+    expect((await probe(page, 'sb-tab-badge')).fontSize).toBe('11px');
   });
 
   test('TC-UXF-46: 설정 섹션 행과 접힌 레일의 탭은 30px 이다', async ({ page }) => {
@@ -580,59 +580,49 @@ const rgbVar = (page: Page, name: string) => page.evaluate((n) => {
   probe.remove();
   return c;
 }, name);
-const shadowOf = (loc: ReturnType<Page['locator']>) => loc.evaluate((e) => getComputedStyle(e).boxShadow);
 
 test.describe('4묶음 — 작업 중 표식', () => {
-  test('TC-UXF-60: 작업 중인 탭에는 점이 서고, 끝나면 걷히며, 주의가 있으면 점이 없다', async ({ page }) => {
+  test('TC-UXF-60 (UX_CONSISTENCY_SRS FR-UXC-52 개정): 탭은 진행·대기·완료의 아이콘을 들고, 알람이 와도 남으며, 멈춤에는 없다', async ({ page }) => {
     await waitForInit(page);
     await quietActivity(page);
     const tab = page.locator('#area .pn.focused .pn-tab.active');
     const id = (await tab.getAttribute('data-toolid'))!;
     await reportAct(page, id, 'working');
-    await expect(tab.locator('.work-dot')).toHaveCount(1);
+    await expect(tab.locator('.state-icon.working')).toHaveCount(1);
     await reportAct(page, id, 'waiting');
-    await expect(tab.locator('.work-dot')).toHaveCount(0);
+    await expect(tab.locator('.state-icon.waiting')).toHaveCount(1);
     await reportAct(page, id, 'working');
-    await expect(tab.locator('.work-dot')).toHaveCount(1);
+    await expect(tab.locator('.state-icon.working')).toHaveCount(1);
     await page.evaluate((t) => (window as any).app.testing.onToolAttention({ toolId: t, reason: 'done' }), id);
     await expect(tab).toHaveClass(/\battn\b/);
-    await expect(tab.locator('.work-dot')).toHaveCount(0);
+    await expect(tab.locator('.state-icon.working')).toHaveCount(1);
     await page.evaluate((t) => (window as any).app.testing.attnClear(t), id);
     await reportAct(page, id, 'done');
-    await expect(tab.locator('.work-dot')).toHaveCount(0);
+    await expect(tab.locator('.state-icon.done')).toHaveCount(1);
+    await reportAct(page, id, 'idle');
+    await expect(tab.locator('.state-icon')).toHaveCount(0);
   });
 
-  // UX_AUDIT_FIX_SRS FR-UXF-129 (D-44) 개정
-  //   이전 동작: 작업 중인 창의 행 이름 뒤에 `.work-dot`, 레일에서는 선택 점 아래 귀퉁이
-  //   새  동작: `.work-dot` 은 없고 선택 점을 두르는 `--accent2` 링이다 (TC-UXF-129)
-  //   이유:     레일에서 두 점이 같은 색으로 겹쳐 구분이 안 됐다
-  test('TC-UXF-61·129: 작업 중인 도구가 있는 창의 사이드바 행은 선택 점에 링이 선다 (레일에서도)', async ({ page }) => {
+  test('TC-UXF-61·129 (UX_CONSISTENCY_SRS FR-UXC-53 개정): 창 행은 대기 > 진행 > 완료 순으로 상태 아이콘 하나를 든다 (레일에서도)', async ({ page }) => {
     await waitForInit(page);
     await quietActivity(page);
     const id = (await page.locator('#area .pn.focused .pn-tab.active').getAttribute('data-toolid'))!;
     const sid: string = await page.evaluate(() => (window as any).app.ws.activeWindow);
     const row = page.locator(`#sidebar .sbl-item[data-sid="${sid}"]`);
-    const dot = row.locator('.sbl-dot');
-    const a2 = await rgbVar(page, '--accent2');
     const h0 = (await row.boundingBox())!.height;
-    await expect.poll(() => shadowOf(dot)).not.toContain(a2);
+    await expect(row.locator('.state-icon')).toHaveCount(0);
     await reportAct(page, id, 'working');
-    await expect.poll(() => shadowOf(dot)).toContain(a2);
-    await expect(row.locator('.work-dot')).toHaveCount(0);
+    await expect(row.locator('.state-icon.working')).toHaveCount(1);
     expect((await row.boundingBox())!.height).toBe(h0);
-    // 선택 점의 색은 그대로 accent 다
-    expect(await dot.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await rgbVar(page, '--accent'));
     await page.locator('#sb-acts .sb-collapse').click();
     await expect.poll(async () => (await rectOf(page, '#sidebar')).width).toBe(40);
-    await expect.poll(() => shadowOf(dot)).toContain(a2);
-    await expect(row.locator('.work-dot')).toHaveCount(0);
-    await page.evaluate((t) => (window as any).app.testing.onToolAttention({ toolId: t, reason: 'done' }), id);
-    await expect(row).toHaveClass(/\battn\b/);
-    await expect.poll(() => shadowOf(dot)).not.toContain(a2);
-    await page.evaluate((t) => (window as any).app.testing.attnClear(t), id);
-    await expect.poll(() => shadowOf(dot)).toContain(a2);
+    await expect(row.locator('.state-icon.working')).toHaveCount(1);
+    await reportAct(page, id, 'waiting');
+    await expect(row.locator('.state-icon.waiting')).toHaveCount(1);
     await reportAct(page, id, 'done');
-    await expect.poll(() => shadowOf(dot)).not.toContain(a2);
+    await expect(row.locator('.state-icon.done')).toHaveCount(1);
+    await reportAct(page, id, 'idle');
+    await expect(row.locator('.state-icon')).toHaveCount(0);
   });
 
   test('TC-UXF-62: 작업 패널 에이전트 탭의 배지는 작업 중인 수다', async ({ page }) => {
@@ -659,7 +649,7 @@ test.describe('4묶음 — 작업 중 표식', () => {
     await quietActivity(page);
     const id = (await page.locator('#area .pn.focused .pn-tab.active').getAttribute('data-toolid'))!;
     await reportAct(page, id, 'working');
-    const tabDot = page.locator('#area .pn.focused .pn-tab.active .work-dot');
+    const tabDot = page.locator('#area .pn.focused .pn-tab.active .state-icon.working');
     await expect(tabDot).toHaveCount(1);
     // PERF 3.4.9: Run 뷰의 CSS(`.run-tree-*`·`.run-card`)는 run 묶음에 있다 — 아래 탐침이 그것을 딛는다.
     await page.evaluate(() => Screens.load('run'));
@@ -667,7 +657,7 @@ test.describe('4묶음 — 작업 중 표식', () => {
       await page.evaluate(`customTheme=null;applyThemeObj(THEMES[${JSON.stringify(name)}])`);
       const a2 = await rgbVar(page, '--accent2');
       expect(a2, name).not.toBe(await rgbVar(page, '--accent'));
-      expect(await tabDot.evaluate((e) => getComputedStyle(e).backgroundColor), name).toBe(a2);
+      expect(await tabDot.evaluate((e) => getComputedStyle(e).color), name).toBe(a2);
       const got = await page.evaluate(() => {
         const host = document.createElement('div');
         host.innerHTML = '<div id="m-act-btn-probe"><span class="ag-state working">x</span><span class="ag-dot working">x</span>'

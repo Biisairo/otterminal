@@ -84,9 +84,9 @@ test('TC-FEL-3 SidebarList 는 ListView 의 하위이고 (app, def) 마다 인�
   a.paint = () => { painted++ };
   SL.paint(app, def);
   assert.equal(painted, 1);
-  const r = { name: 'n', title: 't', cls: 'c', dotCls: 'd', active: true, attn: false, work: true, removable: false,
+  const r = { name: 'n', title: 't', cls: 'c', dotCls: 'd', active: true, attn: false, state: 'working', removable: false,
     badge: { icon: 'i', text: '3', cls: 'bc', title: 'bt' }, chip: { text: 'ch', color: 'red' } };
-  const want = ['n', 't', 'c', 'd', 1, 0, 1, 0, 'i3\x02bc\x02bt', 'ch\x02red'].join('\x01');
+  const want = ['n', 't', 'c', 'd', 1, 0, 'working', 0, 'i3\x02bc\x02bt', 'ch\x02red'].join('\x01');
   assert.equal(a.sig(r), want);
 });
 

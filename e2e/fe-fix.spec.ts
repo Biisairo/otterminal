@@ -18,7 +18,7 @@ const reEsc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // ── FX-1 (P8-2) 작업 중을 이름으로 말한다 ─────────────────────────────
 
 test.describe('FX-1 작업 중의 툴팁·접근 이름', () => {
-  test('TC-FFX-2: 작업 중인 탭과 그 창 행의 title·aria-label 이 working 을 말하고, 끝나면·주의가 있으면 걷힌다', async ({ page }) => {
+  test('TC-FFX-2 (UX_CONSISTENCY_SRS FR-UXC-55 개정): 탭과 창 행의 title·aria-label 이 상태의 말을 들고, 멈춤이면 걷힌다', async ({ page }) => {
     await waitForInit(page);
     await quietActivity(page);
     const tab = page.locator('#area .pn.focused .pn-tab.active');
@@ -31,22 +31,24 @@ test.describe('FX-1 작업 중의 툴팁·접근 이름', () => {
     const title0 = (await tab.getAttribute('title'))!;
 
     await reportAct(page, id, 'working');
-    await expect(tab).toHaveAttribute('aria-label', `${name} — working`);
-    expect((await tab.getAttribute('title'))!.split('\n')[0]).toBe(`${title0.split('\n')[0]} — working`);
-    await expect(row).toHaveAttribute('aria-label', new RegExp(`^${reEsc(rowName)}.* — working$`));
-    await expect(row).toHaveAttribute('title', new RegExp(' — working'));
+    await expect(tab).toHaveAttribute('aria-label', `${name} — 진행`);
+    expect((await tab.getAttribute('title'))!.split('\n')[0]).toBe(`${title0.split('\n')[0]} — 진행`);
+    await expect(row).toHaveAttribute('aria-label', new RegExp(`^${reEsc(rowName)}.* — 진행$`));
+    await expect(row).toHaveAttribute('title', new RegExp(' — 진행'));
 
     await page.evaluate((t) => (window as any).app.testing.onToolAttention({ toolId: t, reason: 'done' }), id);
-    await expect(tab).not.toHaveAttribute('aria-label');
-    await expect(row).not.toHaveAttribute('aria-label');
+    await expect(tab).toHaveAttribute('aria-label', `${name} — 진행`);
     await page.evaluate((t) => (window as any).app.testing.attnClear(t), id);
-    await expect(tab).toHaveAttribute('aria-label', `${name} — working`);
 
     await reportAct(page, id, 'done');
+    await expect(tab).toHaveAttribute('aria-label', `${name} — 완료`);
+    await expect(row).toHaveAttribute('aria-label', new RegExp(' — 완료$'));
+
+    await reportAct(page, id, 'idle');
     await expect(tab).not.toHaveAttribute('aria-label');
     await expect(tab).toHaveAttribute('title', title0);
     await expect(row).not.toHaveAttribute('aria-label');
-    await expect(row).not.toHaveAttribute('title', / — working/);
+    await expect(row).not.toHaveAttribute('title', / — /);
   });
 
   test('TC-FFX-3: Agents 탭의 이름이 작업 중인 수를 말한다', async ({ page }) => {

@@ -8,35 +8,35 @@
  * `ToolController` 의 부품 `.work` 다(REFACTOR3_FE_APPCTL_SRS 9j, 옛 `app-work.js`). 마지막으로 칠한 표식 `_workSig` 는 이 부품의
  * 것이다(§2.2 SH-4).
  */
-const WORK_DOT_CLASS='work-dot';
-// FR-UXF-129 (D-44): 사이드바 창 행은 점 대신 이 클래스로 선택 점에 링을 두른다.
-const WORK_ROW_CLASS='working';
+const STATE_ICON_CLASS='state-icon';
+function stateIconOrder(){ return [ACTIVITY_STATE.WAITING,ACTIVITY_STATE.WORKING,ACTIVITY_STATE.DONE] }
 
-/** FR-UXF-60: `el` 의 직계 자식 표식을 `on` 에 맞춘다. 새로 둘 때는 `before` 앞(없으면 끝)이다. */
-function workDotSync(el,on,before){
-  const cur=el.querySelector(':scope > .'+WORK_DOT_CLASS);
-  if(!on){ if(cur) cur.remove(); return }
-  if(cur) return;
+function stateIconSync(el,state,before){
+  const cur=el.querySelector(':scope > .'+STATE_ICON_CLASS);
+  if(cur&&cur.dataset.state===state) return;
+  if(cur&&before===cur) before=cur.nextSibling;
+  if(cur) cur.remove();
+  if(!state) return;
   const d=document.createElement('span');
-  d.className=WORK_DOT_CLASS;
+  d.className=STATE_ICON_CLASS+' '+state;
+  d.dataset.state=state;
   d.setAttribute('aria-hidden','true');
+  d.appendChild(UIKit.icon(AGENT_STATE_ICON[state],{size:'sm'}));
   el.insertBefore(d,before||null);
 }
 
-/**
- * REFACTOR3_FE_FIX_SRS FR-FFX-1~3 (P8-2): 작업 중이면 툴팁 첫 줄 끝과 접근 이름이 `working` 을 말한다.
- * 첫 줄인 이유는 둘째 줄이 계정 틴트이기 때문이다(D-FFX-3). 이름은 `aria-hidden` 이 아닌 자식의 글자다.
- * 작업 중이 아니면 덧붙인 것을 걷고 `aria-label` 을 지운다(D-FFX-2). 멱등이다.
- */
-function workLabelSync(el,on){
+function stateLabelSync(el,state){
   const lines=String(el.title||'').split('\n');
-  if(lines[0].endsWith(TIP_WORKING_SUFFIX)) lines[0]=lines[0].slice(0,-TIP_WORKING_SUFFIX.length);
-  if(on) lines[0]+=TIP_WORKING_SUFFIX;
+  const prev=el.dataset.stateLabel;
+  if(prev&&lines[0].endsWith(TIP_STATE_SEP+prev)) lines[0]=lines[0].slice(0,-(TIP_STATE_SEP+prev).length);
+  const word=state?(AGENT_STATE_LABEL[state]||''):'';
+  if(word) lines[0]+=TIP_STATE_SEP+word;
   el.title=lines.join('\n');
-  if(!on){ el.removeAttribute('aria-label'); return }
+  if(!word){ delete el.dataset.stateLabel; el.removeAttribute('aria-label'); return }
+  el.dataset.stateLabel=word;
   const name=Array.from(el.children).filter(c=>c.getAttribute('aria-hidden')!=='true')
     .map(c=>(c.textContent||'').trim()).filter(Boolean).join(' ');
-  el.setAttribute('aria-label',name+TIP_WORKING_SUFFIX);
+  el.setAttribute('aria-label',name+TIP_STATE_SEP+word);
 }
 
 class ToolWork extends Controller {
@@ -53,27 +53,27 @@ class ToolWork extends Controller {
     return out;
   }
 
-  /** FR-UXF-62: 창 layout 안에 작업 중인 도구가 있는가 (`windowHasAttn` 과 같은 걸음). */
-  windowWorking(s){
-    if(!s||!s.layout||!this.app._activity.size) return false;
-    const walk=(node)=>{
-      if(!node) return false;
-      if(node.type==='pane') return (node.tabs||[]).some(tab=>this.toolWorking(tab.toolId));
-      if(node.children) return node.children.some(walk);
-      return false;
-    };
-    return walk(s.layout);
+  tabState(toolId){
+    const a=toolId&&this.app._activity.get(toolId);
+    const st=a&&a.state;
+    return stateIconOrder().includes(st)?st:null;
   }
 
-  /** FR-UXF-61: 탭에 점을 두는가. */
-  tabWorkDot(toolId){ return this.toolWorking(toolId)&&!this.app.attn.attnHas(toolId) }
-
-  /** FR-UXF-62·129: 창 행의 선택 점에 링을 두는가. */
-  windowWorkDot(s){ return this.windowWorking(s)&&!this.app.attn.windowHasAttn(s) }
+  windowState(s){
+    if(!s||!s.layout||!this.app._activity.size) return null;
+    const seen=new Set();
+    const walk=(node)=>{
+      if(!node) return;
+      if(node.type==='pane') for(const tab of node.tabs||[]){ const st=this.tabState(tab.toolId); if(st) seen.add(st) }
+      if(node.children) node.children.forEach(walk);
+    };
+    walk(s.layout);
+    return stateIconOrder().find(st=>seen.has(st))||null;
+  }
 
   /** FR-UXF-64: 작업 중 모임이 바뀌었을 때만 표식을 고친다. */
   _workSync(){
-    const sig=Array.from(this.workingToolIds()).sort().join(',');
+    const sig=Array.from(this.app._activity.keys()).map(id=>id+':'+(this.tabState(id)||'')).sort().join(',');
     if(sig===this._workSig) return;
     this._workSig=sig;
     this._workRefresh();
@@ -82,15 +82,16 @@ class ToolWork extends Controller {
   /** 전체 render() 없이 표식만 고친다 — `_attnRefresh` 와 같은 이유(포커스 플리커). */
   _workRefresh(){
     document.querySelectorAll('#area .pn-tab[data-toolid]').forEach(el=>{
-      const on=this.tabWorkDot(el.dataset.toolid);
-      workDotSync(el,on,el.querySelector('.pn-tab-label'));
-      workLabelSync(el,on);
+      const st=this.tabState(el.dataset.toolid);
+      stateIconSync(el,st,el.querySelector('.pn-tab-label'));
+      stateLabelSync(el,st);
     });
     document.querySelectorAll('#windows .si[data-sid]').forEach(el=>{
       const s=this.app.ws.windows.find(x=>x.id===el.dataset.sid);
-      const on=!!s&&this.windowWorkDot(s);
-      el.classList.toggle(WORK_ROW_CLASS,on);
-      workLabelSync(el,on);
+      const st=s?this.windowState(s):null;
+      const name=el.querySelector(':scope > .sbl-name');
+      stateIconSync(el,st,name?name.nextSibling:null);
+      stateLabelSync(el,st);
     });
   }
 }
