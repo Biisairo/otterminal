@@ -387,6 +387,9 @@ body.mobile .ag-group{height:var(--touch-min);padding:0 var(--sp-4) 0 var(--sp-2
   :is(.act-usage-sum,.cacct-head) .cacct-cells{flex:0 0 auto;grid-template-columns:repeat(2,auto)}
 }
 :is(.act-usage-sum,.cacct-head) .cacct-who{flex-wrap:nowrap}
+.cacct-head:has(>.cacct-who>:is(.cacct-st,.cacct-age,.cacct-active)){align-items:flex-start}
+.cacct-head .cacct-who:has(>:is(.cacct-st,.cacct-age,.cacct-active)){flex-wrap:wrap}
+.cacct-head .cacct-who:has(>:is(.cacct-st,.cacct-age,.cacct-active))>.cacct-name{flex:1 1 calc(100% - 8px - var(--sp-3))}
 @container (max-width:149px){
   .cacct-cells{grid-template-columns:minmax(0,1fr);row-gap:var(--sp-2)}
 }

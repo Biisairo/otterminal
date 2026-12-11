@@ -3,7 +3,7 @@ import { join } from 'path';
 
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, addEditorRoot, switchToEditorRoot, rmTree } from './fixtures';
+import { test, expect, waitForInit, addEditorRoot, switchToEditorRoot, rmTree, stubEmptyLimits, stubTopic } from './fixtures';
 import { TMP, realPath } from './osenv';
 
 let BASE = '';
@@ -63,5 +63,35 @@ test.describe('UX 재설계 0단계', () => {
     await waitForInit(page);
     await switchToEditorRoot(page, savedRoot);
     await expect.poll(async () => (await statusRefs(page)).some((s) => s.includes('uxr-cwd-root'))).toBe(true);
+  });
+
+  test('TC-UXR-4: 한 줄 계정 묶음의 이름·상태·n분 전이 사용량 칸과 겹치지 않는다 (UX-40)', async ({ page }) => {
+    const now = Math.floor(Date.now() / 1000);
+    const win = (pct: number, inSec: number) => ({ pct, resetsAt: now + inSec, resetsInSec: inSec, level: pct >= 90 ? 'critical' : '' });
+    const accounts = [
+      { id: 'a', email: 'alice@x.com', color: 'acct-3', disabled: false, priority: 0, active: true,
+        usage: { status: 'ok', ageSeconds: 10, windows: { fiveHour: win(20, 7800), sevenDay: win(50, 368000) } } },
+      { id: 'b', email: 'a-rather-long-mailbox@example.com', color: 'acct-6', disabled: false, priority: 0, active: false,
+        usage: { status: 'relogin_required', stale: true, ageSeconds: 8580, windows: { fiveHour: win(0, 9000), sevenDay: win(100, 86400) } } },
+    ];
+    await stubEmptyLimits(page);
+    await stubTopic(page, 'claude.accounts', () => ({ activeId: 'a', autoswitch: { enabled: false, status: 'off' }, otherStatusLines: [], accounts }));
+    await waitForInit(page);
+    await page.locator('#agents-panel .ag-collapse').click();
+    await expect(page.locator('#agents-panel.open')).toBeVisible();
+    const row = page.locator('#agents-panel .act-usage-foot .cacct[data-id="b"]');
+    await expect(row.locator('.cacct-age')).toBeVisible({ timeout: 10000 });
+    const geo = await row.evaluate((el) => {
+      const cells = el.querySelector('.cacct-head > .cacct-cells')!.getBoundingClientRect();
+      const parts = [...el.querySelectorAll('.cacct-who > *')].map((c) => {
+        const r = c.getBoundingClientRect();
+        return { cls: c.className, w: r.width, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      });
+      return { cells: { left: cells.left, top: cells.top, bottom: cells.bottom }, parts };
+    });
+    const overlaps = geo.parts.filter((p) => p.right > geo.cells.left + 0.5 && p.bottom > geo.cells.top + 0.5 && p.top < geo.cells.bottom - 0.5);
+    expect(overlaps, JSON.stringify(geo)).toEqual([]);
+    const name = geo.parts.find((p) => p.cls === 'cacct-name');
+    expect(name && name.w, JSON.stringify(geo)).toBeGreaterThan(16);
   });
 });
