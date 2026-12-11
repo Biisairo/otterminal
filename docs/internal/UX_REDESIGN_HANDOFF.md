@@ -7,6 +7,8 @@
 
 사용자 지시(2026-12-11): **"전체 진행 순서대로. 브랜치 새로 만들어서."** → 조사 문서 7부 로드맵을 **0단계부터 순서대로** 진행한다.
 
+> **2026-12-11 2차 세션: 0단계 10/10 완료.** `make gates` 통과, 0단계 e2e 176/176 통과. **다음 세션은 아래 4번(1단계)부터 시작한다.** 1~3번은 기록으로 남긴다.
+
 1. `git status` 가 깨끗한지, 브랜치가 `ux/redesign-2026-12` 인지 확인한다.
 2. 0단계의 **남은 항목**을 아래 순서로 한다 (항목마다: 작업 이해 1줄 + 가정 + 검증 계획 → 실패하는 e2e 먼저 → 고침 → 회귀 → 커밋).
    1. **UX-01** 새 탭 `+` 를 마지막 탭 바로 뒤로 (지금은 탭 줄 오른쪽 끝 `.pn-tab` 줄의 "Add a tab to this pane"). 분할 단추는 오른쪽에 남긴다
@@ -27,6 +29,14 @@
 | `7fbbd73c` | **UX-24** 상태바 위치가 활성 창을 따름 (Repo 창=루트, 채팅 창=비움) + `features.md` 표 | TC-UXR-3 |
 | `bf5e8876` | **UX-40** 경고·n분 전·사용 중이 있는 접힌 계정 줄만 두 줄 (원인: `:is(.act-usage-sum,.cacct-head) .cacct-who{flex-wrap:nowrap}` 이 줄바꿈 규칙을 덮음, D-UB14-3 은 유지) | TC-UXR-4 |
 | `4a3337fe` | **UX-13** Diff 를 처음 열면 첫 변경을 가운데로 (`diff-view.js` `_cmBuild`, 커서는 안 옮김 — 조각 툴바가 뜨지 않게) | TC-UXR-5 |
+| `4ca768af` | **UX-01** `+` 가 마지막 탭 바로 뒤(`.pn-tabs-tail`), 분할은 오른쪽 끝 `.pn-acts`. FR-CHR-2 개정 | TC-UXR-6 |
+| `545b7cab` | **UX-09** Run 행 `삭제` 는 `ui-btn-danger`, `종료` 와 12px 더 뗌. 모바일 창 행 `×` 는 1단계로 | TC-UXR-7 (`runs.spec.ts`) |
+| `63e561b9`·`939509ed` | **UX-15** 부팅 때 런타임을 물어 샌드박스 단추를 흐리게(`data-unavailable`) + 사유 툴팁. 누르면 종전 안내 | TC-UXR-8 (`sandbox-runtime.spec.ts`) |
+| `f382212e` | **UX-30** Repo 창(편집기·Git 뷰)에서 분할 단추를 만들지 않음. FR-CHR-3 개정 | E17·E6·V70 |
+| `54d56874` | **UX-04** 고정 항목을 목록 바로 아래로, 넘치면 바닥 (사용자 결정, D-33·FR-EDT-14 개정) | TC-UXR-10 |
+| `dfaa4717` | **UX-27** `Ctrl+Shift+W`=탭 닫기, `Ctrl+Shift+D`=창 닫기 (사용자 결정: 맞바꿈). 옛 기본값 쌍을 저장한 설정은 `migrateCloseKeys` 가 맞바꿈 | TC-UXR-11, TC-UXR-11a~c (unit) |
+| `3ba09cb6`·(정리) | (로드맵 밖, 사용자 접수) 데스크톱 알림 클릭이 `jumpToTool` 로 그 탭에 간다 | TC-ATN-CLICK |
+| `a6c692ce` | UX-24 뒤 깨져 있던 단위 시험 TC-FEA-2(9b) 의 가짜 app 보강 | unit |
 
 시험 파일: `e2e/ux-redesign-p0.spec.ts`(TC-UXR-1~4), `e2e/ux-redesign-p0-diff.spec.ts`(TC-UXR-5). 0단계 시험은 TC-UXR-n 으로 이어 붙인다.
 
@@ -56,6 +66,10 @@
 - 기존 유지: D-UB14-3(접힌 계정 줄은 한 줄 — UX-40 은 경고가 있는 줄만 예외로 둠)
 
 ## 끝에 보고할 것 (사용자에게)
+
+- linux·win32 레이아웃 기준선(`e2e/baseline/ui-layout.{linux,win32}.json`)은 갱신하지 않았다 — UX-01(\`pn-tabs-tail\` 추가)·UX-30(Git 뷰 분할 단추 제거)로 CI 에서 V-LAY-1 이 질 것이다. CI 산출물로 다시 떠야 한다
+- 채팅 알림(`chat-controller.js` 의 `new Notification`)에도 클릭 처리기가 없다 — 사용자에게 고칠지 물었고 답 전이다
+- UX-01·04 로 낡은 기존 주석(`renderer-pane.js` `_rTabs` 의 고정 구 설명 일부, `style-editor.css` `.sbl-fixed` 위·`index.html` 의 "패널 최하단")은 주석 규약 때문에 손대지 않았다
 
 - 작업 안내 문서는 `otterctl` 이 uuid 앞 8자리를 받는다고 하지만, `open-editor --at 7614fbae` 는 "uuid 만 허용" 으로 거절됐다 — 문서 수정 여부를 물어볼 것
 - 직전 세션의 Playwright 측정 때문에 사용자 탭 `work`·`otterminal/claude` 의 터미널 크기가 190×50 으로 남았을 수 있다
