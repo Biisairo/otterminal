@@ -169,6 +169,54 @@ test.describe('Pane attention', () => {
     await expect(page.locator('#attn-badge')).toBeHidden();
   });
 
+  test('TC-ATN-CLICK: 데스크톱 알림을 누르면 그 알람의 탭으로 가고 알람이 거둬진다', async ({ page }) => {
+    await waitForInit(page);
+    await waitShellReady(page);
+    await page.evaluate(() => {
+      const w = window as any;
+      w.app.attnDesktop = true;
+      w.__notifObjs = [];
+      w.__focusCalls = 0;
+      w.focus = () => { w.__focusCalls++; };
+      const Spy: any = function () {
+        const o = { closed: false, close() { o.closed = true; } } as any;
+        w.__notifObjs.push(o);
+        return o;
+      };
+      Spy.permission = 'granted';
+      Spy.requestPermission = () => Promise.resolve('granted');
+      w.Notification = Spy;
+    });
+    const firstTab = page.locator('#area .pn.focused .pn-tab').first();
+    const toolId = await firstTab.getAttribute('data-toolid');
+    await page.keyboard.type(NOTIFY_DONE);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => (window as any).__notifObjs.length), { timeout: 15000 }).toBeGreaterThan(0);
+
+    const before = await page.locator('#area .pn.focused .pn-tab').count();
+    await page.evaluate(async () => {
+      const a = (window as any).app;
+      await a.layout.tabAdd.addTab(a.focused, 'terminal');
+      a.render();
+    });
+    await expect(page.locator('#area .pn.focused .pn-tab')).toHaveCount(before + 1, { timeout: 10000 });
+    const tab = page.locator(`#area .pn-tab[data-toolid="${toolId}"]`);
+    await expect(tab).not.toHaveClass(/active/, { timeout: 10000 });
+    await expect(tab).toHaveClass(/attn/, { timeout: 10000 });
+
+    const handled = await page.evaluate(() => {
+      const objs = (window as any).__notifObjs;
+      const o = objs[objs.length - 1];
+      if (typeof o.onclick !== 'function') return false;
+      o.onclick({ preventDefault() {} });
+      return true;
+    });
+    expect(handled, '데스크톱 알림에 클릭 처리기가 없다').toBe(true);
+    await expect(tab).toHaveClass(/active/, { timeout: 10000 });
+    await expect(tab).not.toHaveClass(/attn/, { timeout: 10000 });
+    expect(await page.evaluate(() => (window as any).__focusCalls)).toBeGreaterThan(0);
+  });
+
   // ATTENTION_LIFECYCLE_GIT_OBSERVE_SRS V-ATL-1·6·7·8: 도구가 사라지면 알람도
   // 사라진다. 지금까지 이 자리에서 배지가 남았고, 그 항목은 이름이 UUID 였으며
   // 클릭해도 아무 데도 가지 않았다 — `모두 제거` 말고는 없앨 방법이 없었다.
