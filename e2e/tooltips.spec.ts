@@ -29,9 +29,6 @@ test.afterAll(() => {
 
 const copyFx = makeCopyFx(FIXTURES);
 
-// 한글 음절과 자모. `title` 이 영어인지 판정하는 근거이며, 이 범위 밖의 라틴 문자와
-// 기호는 통과시킨다 — 명령 문자열이나 경로가 섞이는 것은 정상이다.
-const HANGUL = /[가-힣ㄱ-ㆎ]/;
 
 /**
  * 지금 화면에 **보이는** 버튼 전부를 훑는다.
@@ -61,18 +58,15 @@ async function scan(page: Page) {
 
 function check(found: { where: string; text: string; cls: string; title: string }[]) {
   const missing = found.filter((b) => !b.title.trim());
-  const korean = found.filter((b) => HANGUL.test(b.title));
-  return { missing, korean };
+  return { missing };
 }
 
 async function assertAll(page: Page, label: string) {
   const found = await scan(page);
   expect(found.length, label + ': 잰 버튼이 없다 — 시험이 뜻을 잃는다').toBeGreaterThan(0);
-  const { missing, korean } = check(found);
+  const { missing } = check(found);
   // FR-TIP-1
   expect(missing, label + ': title 이 없는 버튼\n' + JSON.stringify(missing, null, 1)).toEqual([]);
-  // FR-TIP-2
-  expect(korean, label + ': title 이 한국어인 버튼\n' + JSON.stringify(korean, null, 1)).toEqual([]);
 }
 
 async function openGitSurfaces(page: Page, repo: string) {

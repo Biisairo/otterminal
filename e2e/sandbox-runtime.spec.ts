@@ -264,14 +264,14 @@ test.describe('묶음 B — 런타임 상태별 갈래', () => {
 });
 
 test.describe('UX 재설계 UX-15 — 누르기 전에 알린다', () => {
-  for (const [state, why] of [['missing', /not installed/], ['stopped', /not running/]] as const) {
+  for (const state of ['missing', 'stopped'] as const) {
     test(`TC-UXR-8 (${state}): 런타임이 준비되지 않았으면 샌드박스 단추가 흐리고 툴팁이 사유를 말한다`, async ({ page }) => {
       await withRuntime(page, { state });
       await withProfiles(page, [SCRATCH]);
       await goto(page);
       const btn = page.locator('#add-sandbox-window');
       await expect(btn).toHaveAttribute('data-unavailable', '');
-      await expect(btn).toHaveAttribute('title', why);
+      await expect(btn).toHaveAttribute('title', await page.evaluate('TIP_SBX_UNAVAILABLE.' + state) as string);
       expect(Number(await btn.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(1);
       await btn.click();
       await expect(rt(page)).toHaveAttribute('data-state', state, { timeout: 10000 });
@@ -283,7 +283,7 @@ test.describe('UX 재설계 UX-15 — 누르기 전에 알린다', () => {
     await withProfiles(page, [SCRATCH]);
     await goto(page);
     const btn = page.locator('#add-sandbox-window');
-    await expect(btn).toHaveAttribute('title', /^New sandbox window/);
+    await expect(btn).toHaveAttribute('title', await page.evaluate(() => (window as any).t('html.add_sandbox_window_title')));
     await expect(btn).not.toHaveAttribute('data-unavailable');
   });
 });

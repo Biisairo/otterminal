@@ -432,3 +432,12 @@ test.describe('툴팁 (FR-UXC-30~33)', () => {
     await expect(el).toHaveAttribute('title', /.+/);
   });
 });
+
+test.describe('툴팁 문구 (FR-UXC-34)', () => {
+  test('TC-UXC-10: ko 화면의 고정 툴팁과 TIP_* 툴팁이 한국어다', async ({ page }) => {
+    await waitForInit(page);
+    await expect(page.locator('#add-group')).toHaveAttribute('title', '새 창 그룹');
+    await expect(page.locator('#settings-btn')).toHaveAttribute('title', '설정');
+    expect(await page.evaluate('TIP_SIDEBAR_CLOSE')).toBe('사이드바 닫기');
+  });
+});

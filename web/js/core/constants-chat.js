@@ -23,10 +23,10 @@ const CHAT_OLDER_EDGE_PX=48;
 const CHAT_QUOTE_CHARS=80;
 const CHAT_QUOTE_GONE=Object.freeze({gone:true});
 
-const TIP_CHAT_REPLY='Reply to this message — mention the sender';
-const TIP_CHAT_REPLY_CANCEL='Cancel the reply';
-const TIP_CHAT_ATTACH='Attach images (PNG, JPEG, WebP, GIF)';
-const TIP_CHAT_IMG_REMOVE='Remove this image';
-const TIP_CHAT_NOTIFY='My notification level in this room';
-const TIP_CHAT_PEOPLE='Show the participants of this room';
-const TIP_CHAT_PEOPLE_CLOSE='Close the participant list';
+const TIP_CHAT_REPLY=t('chat.tip_reply');
+const TIP_CHAT_REPLY_CANCEL=t('chat.tip_reply_cancel');
+const TIP_CHAT_ATTACH=t('chat.tip_attach');
+const TIP_CHAT_IMG_REMOVE=t('chat.tip_img_remove');
+const TIP_CHAT_NOTIFY=t('chat.tip_notify');
+const TIP_CHAT_PEOPLE=t('chat.tip_people');
+const TIP_CHAT_PEOPLE_CLOSE=t('chat.tip_people_close');

@@ -45,4 +45,11 @@ I18N.register('ko', {
   'chat.reply_image': '(이미지)',
   'chat.forked': '포크',
   'chat.forked_tip': '이 참가자가 같은 순번에 서로 다른 글을 냈습니다. 이 참가자의 글은 믿을 수 없습니다.',
+  'chat.tip_reply': '이 글에 답하기 — 보낸 사람을 부릅니다',
+  'chat.tip_reply_cancel': '답장 취소',
+  'chat.tip_attach': '그림 붙이기 (PNG, JPEG, WebP, GIF)',
+  'chat.tip_img_remove': '이 그림 빼기',
+  'chat.tip_notify': '이 방에서 내 알림 단계',
+  'chat.tip_people': '이 방의 참가자 보기',
+  'chat.tip_people_close': '참가자 목록 닫기',
 });

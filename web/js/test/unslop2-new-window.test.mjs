@@ -15,18 +15,20 @@ const cat = () => {
   return load(['core/i18n.js', 'i18n/ko.js', 'i18n/en.js'], { expose: ['I18N', 't'] });
 };
 
-test('FR-UN2-U6-1: 샌드박스 단추는 상자 아이콘·샌드박스 라벨·영어 툴팁이 모두 샌드박스 창을 말한다', () => {
+test('FR-UN2-U6-1: 샌드박스 단추는 상자 아이콘·샌드박스 라벨·툴팁이 모두 샌드박스 창을 말한다 (툴팁은 FR-UXC-34 로 화면 언어)', () => {
   const t = tag('add-sandbox-window');
   assert.match(t, /title="New sandbox window[^"]*"/);
-  assert.doesNotMatch(t, /data-i18n-title/);
+  assert.match(t, /data-i18n-title="html\.add_sandbox_window_title"/);
   const body = after('add-sandbox-window', 400);
   assert.match(body, /#i-container/);
   assert.match(body, /data-i18n="html\.btn_new_box"/);
   const c = cat();
   c.I18N.locale = 'en';
   assert.equal(c.t('html.btn_new_box'), 'Sandbox');
+  assert.match(c.t('html.add_sandbox_window_title'), /^New sandbox window/);
   c.I18N.locale = 'ko';
   assert.equal(c.t('html.btn_new_box'), '샌드박스');
+  assert.match(c.t('html.add_sandbox_window_title'), /^새 샌드박스 창/);
 });
 
 test('FR-UN2-U6-1: 프리셋 단추는 책갈피 아이콘(설정의 기본 프리셋 표식)·프리셋 라벨·영어 툴팁이 기본 프리셋 창을 말한다', () => {

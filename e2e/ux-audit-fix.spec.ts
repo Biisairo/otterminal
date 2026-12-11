@@ -440,8 +440,9 @@ test.describe('3묶음 — 말 통일', () => {
 
   test('TC-UXF-42: 모바일 상단바의 작업 단추는 Work 를 말한다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    await expect(page.locator('#m-act-btn')).toHaveAttribute('aria-label', /^Work\b/);
-    await expect(page.locator('#m-act-btn')).toHaveAttribute('title', /^Work\b/);
+    const work = await page.evaluate('TIP_MOBILE_ACTIVITY') as string;
+    await expect(page.locator('#m-act-btn')).toHaveAttribute('aria-label', work);
+    await expect(page.locator('#m-act-btn')).toHaveAttribute('title', work);
   });
 });
 

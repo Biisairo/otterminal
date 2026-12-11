@@ -44,4 +44,11 @@ I18N.register('en', {
   'chat.reply_image': '(image)',
   'chat.forked': 'fork',
   'chat.forked_tip': 'This participant wrote two different messages at the same position. Do not trust messages from this participant.',
+  'chat.tip_reply': 'Reply to this message — mention the sender',
+  'chat.tip_reply_cancel': 'Cancel the reply',
+  'chat.tip_attach': 'Attach images (PNG, JPEG, WebP, GIF)',
+  'chat.tip_img_remove': 'Remove this image',
+  'chat.tip_notify': 'My notification level in this room',
+  'chat.tip_people': 'Show the participants of this room',
+  'chat.tip_people_close': 'Close the participant list',
 });

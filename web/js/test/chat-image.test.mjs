@@ -6,7 +6,7 @@ import { load, plain } from './harness.mjs';
 /**
  * `web/js/core/chat-image.js` — 채팅 이미지의 순수 판정 (CHAT_IMAGE_SRS FR-CIM-30·31·34, V-CIM-8).
  */
-const ctx = () => load(['core/api.js', 'core/constants-chat.js', 'core/chat-image.js'], { globals: { MS_PER_SEC: 1000 } });
+const ctx = () => load(['core/api.js', 'core/constants-chat.js', 'core/chat-image.js'], { globals: { MS_PER_SEC: 1000, t: (k) => k } });
 const f = (type, name = 'a') => ({ type, name });
 
 test('V-CIM-8 넣기는 네 형식만 받고 4장에서 멈춘다', () => {

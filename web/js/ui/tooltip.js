@@ -7,6 +7,7 @@ class Tooltip {
   static _wait=null;
   static _timer=null;
   static _navKey=false;
+  static _quiet=false;
 
   static install(app){
     if(Tooltip._app) return;
@@ -16,7 +17,7 @@ class Tooltip {
     document.addEventListener('pointerout',e=>Tooltip._out(e),true);
     document.addEventListener('focusin',e=>Tooltip._focus(e),true);
     document.addEventListener('keydown',e=>{Tooltip._navKey=TOOLTIP_NAV_KEYS.includes(e.key);hide()},true);
-    document.addEventListener('pointerdown',()=>{Tooltip._navKey=false;hide()},true);
+    document.addEventListener('pointerdown',()=>{Tooltip._navKey=false;Tooltip._quiet=true;hide()},true);
     for(const type of ['focusout','wheel']) document.addEventListener(type,hide,true);
     window.addEventListener('scroll',hide,true);
   }
@@ -24,7 +25,7 @@ class Tooltip {
   static _off(){ return !Tooltip._app||!!Tooltip._app.isMobile }
 
   static _over(e){
-    if(Tooltip._off()||e.pointerType==='touch') return;
+    if(Tooltip._off()||Tooltip._quiet||e.pointerType==='touch') return;
     const tg=e.target;
     if(!(tg instanceof Element)) return;
     if(Tooltip._el&&Tooltip._el.contains(tg)) return;
@@ -40,6 +41,11 @@ class Tooltip {
   }
 
   static _out(e){
+    if(Tooltip._quiet){
+      const host=e.target instanceof Element?(e.target.closest('[title]')||e.target):null;
+      const to=e.relatedTarget;
+      if(!(host&&to instanceof Node&&host.contains(to))) Tooltip._quiet=false;
+    }
     const cur=Tooltip._el||Tooltip._wait;
     if(!cur) return;
     const to=e.relatedTarget;

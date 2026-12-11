@@ -164,7 +164,7 @@ test('TC-UIP-11: 설정 탭은 세로 목록이고 검색으로 거른다', asyn
   const search = page.locator('#modal .modal-search');
   const groups = page.locator('#modal .mtab-grp');
   await expect(groups.filter({ visible: true })).toHaveCount(6);
-  await search.fill('edge');
+  await search.fill('간선');
   await expect(page.locator('#modal .mtab:visible')).toHaveCount(1);
   await expect(page.locator('#modal .mtab.active')).toHaveAttribute('data-tab', 'edges');
   // SETTINGS_TAB_ORDER_SRS FR-STO-4: 검색 중에는 묶음 이름이 숨는다.

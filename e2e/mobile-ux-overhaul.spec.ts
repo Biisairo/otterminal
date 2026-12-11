@@ -204,7 +204,7 @@ test.describe('설정 — 전체 화면, 목록 → 상세 (FR-MUX-20~25)', () =
   test('TC-MUX-10c: 목록에서 검색해도 상세로 넘어가지 않는다', async ({ page }) => {
     await mobile(page);
     await openSettings(page);
-    await page.locator('#modal-search').fill('sandbox');
+    await page.locator('#modal-search').fill('샌드박스');
     await expect(page.locator('#modal .mtab[data-tab="sandbox"]')).toBeVisible();
     // 고른 탭(Profile)이 걸러지면 데스크톱은 남은 첫 탭을 누른다 — 모바일 목록에서는 그러지 않는다.
     const total = await page.locator('#modal .mtab').count();

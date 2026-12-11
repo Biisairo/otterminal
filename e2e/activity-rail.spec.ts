@@ -78,11 +78,11 @@ test.describe('FR-ACF Activity 레일', () => {
     await expect(panel(page)).toHaveClass(/\bopen\b/);
 
     const collapse = panel(page).locator('.ag-collapse');
-    await expect(collapse).toHaveAttribute('title', 'Collapse the panel');
+    await expect(collapse).toHaveAttribute('title', await page.evaluate('TIP_PANEL_COLLAPSE') as string);
     await collapse.click();
     await expect(panel(page)).not.toHaveClass(/\bopen\b/);
     await expect(panel(page)).toBeVisible();
-    await expect(collapse).toHaveAttribute('title', 'Expand the panel');
+    await expect(collapse).toHaveAttribute('title', await page.evaluate('TIP_PANEL_EXPAND') as string);
     await collapse.click();
     await expect(panel(page)).toHaveClass(/\bopen\b/);
   });

@@ -135,7 +135,7 @@ test.describe('5묶음 — 상단바 (FR-UXF-76·79)', () => {
     await waitForInit(page);
     const label = page.locator('.slot-ctl-label');
     await expect(label).toHaveText('1');
-    await expect(label).toHaveAttribute('title', 'Window slots: 1');
+    await expect(label).toHaveAttribute('title', (await page.evaluate('TIP_SLOT_COUNT') as string) + '1');
     await page.click('#slot-add');
     await expect(label).toHaveText('2');
     await page.click('#slot-remove');

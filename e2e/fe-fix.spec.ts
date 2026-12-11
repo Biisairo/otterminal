@@ -64,10 +64,11 @@ test.describe('FX-1 작업 중의 툴팁·접근 이름', () => {
     const tip0 = (await agTab.getAttribute('title'))!;
     await reportAct(page, pid1, 'working');
     await reportAct(page, pid2, 'working');
-    await expect(agTab).toHaveAttribute('title', 'Show running agents — 2 working');
-    await expect(agTab).toHaveAttribute('aria-label', 'Show running agents — 2 working');
+    const work = (n: number) => page.evaluate((k) => (window as any).eval('TIP_ACT_AGENTS+TIP_WORKING_COUNT.replace("{n}",String(' + k + '))'), n) as Promise<string>;
+    await expect(agTab).toHaveAttribute('title', await work(2));
+    await expect(agTab).toHaveAttribute('aria-label', await work(2));
     await reportAct(page, pid2, 'done');
-    await expect(agTab).toHaveAttribute('aria-label', 'Show running agents — 1 working');
+    await expect(agTab).toHaveAttribute('aria-label', await work(1));
     await reportAct(page, pid1, 'idle');
     await expect(agTab).toHaveAttribute('title', tip0);
     await expect(agTab).not.toHaveAttribute('aria-label');
