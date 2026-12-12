@@ -15,7 +15,11 @@
 >
 > **5차 세션(2026-12-12): 소 규모 셋 + 명령 팔레트 완료.** [`COMMAND_PALETTE_SRS.md`](./COMMAND_PALETTE_SRS.md) 승인·구현완료(사용자 추가 요구 — 내용 찾기 파일 필터, 모든 찾기의 와일드카드·정규식 — 포함). `make gates` 통과, e2e 전체 2463 중 실패 3 → 고침 1·단독 통과 1·기존 실패 1(TC-RCU-4).
 >
-> **다음 세션은 6.4 인박스(UX-16)다.** 인터뷰는 끝났다(아래 "2단계 진행" 의 결정 둘). **SRS `AGENT_INBOX_SRS.md` 작성 → 사용자 승인 → 실패하는 시험 → 구현.** 범위: ① 작업 패널 위 "나를 기다림" 요약 줄 구역(카드는 제자리, D-37 유지) ② `다음 대기로` 단축키 `Ctrl+Shift+G`(기다리는 다음 에이전트 탭으로, 설정에서 바꿈, 팔레트에도 뜬다) ③ 알림 문구를 `알림 신호` 대신 무엇을 기다리는지로(`uiact.ko.js` `attn.reason_signal`, `attn-center-view.js:42`) ④ 상태바 `⚑ 기다림 n`(6.2 표)은 SRS 에서 범위로 넣을지 사용자에게 묻는다.
+> **6차 세션(2026-12-12): 6.4 인박스 닫음.** [`AGENT_INBOX_SRS.md`](./AGENT_INBOX_SRS.md) 승인·구현완료 — SRS 검토에서 사용자가 "나를 기다림" 구역과 `다음 대기로` 를 뺐다("지금도 불편하지 않고 구현시 오히려 복잡해"). 상태바 `⚑ 기다림 n` 도 넣지 않는다. 남은 범위는 **알림 문구** 하나(`a8aa2683`). `make gates` 통과, 단위 2240 통과, `attention.spec.ts` 11·`perf-uiact-bundle.spec.ts` 4 통과.
+>
+> **로드맵 2단계 끝.** 다음은 7부 **3단계 골격**(6.2 활동 막대·상단바 제거 · 6.13 모바일 아래 탭 막대 · 6.9 리더 키 · (필요 시) 6.3 A안) — 대 규모다. 착수 전에 범위를 사용자에게 묻는다.
+>
+> ~~다음 세션은 6.4 인박스(UX-16)다.~~ 인터뷰는 끝났다(아래 "2단계 진행" 의 결정 둘). **SRS `AGENT_INBOX_SRS.md` 작성 → 사용자 승인 → 실패하는 시험 → 구현.** 범위: ① 작업 패널 위 "나를 기다림" 요약 줄 구역(카드는 제자리, D-37 유지) ② `다음 대기로` 단축키 `Ctrl+Shift+G`(기다리는 다음 에이전트 탭으로, 설정에서 바꿈, 팔레트에도 뜬다) ③ 알림 문구를 `알림 신호` 대신 무엇을 기다리는지로(`uiact.ko.js` `attn.reason_signal`, `attn-center-view.js:42`) ④ 상태바 `⚑ 기다림 n`(6.2 표)은 SRS 에서 범위로 넣을지 사용자에게 묻는다.
 >
 > ~~다음 세션은 로드맵 7부 2단계 '새 기능'(6.5 명령 팔레트 UX-17 · 6.4 인박스·`다음 대기로` UX-16)부터.~~
 >
@@ -59,6 +63,7 @@
 | `dff7c639` | 남은 영어 툴팁 → 사전(`tip.*`, 지연 묶음 키는 git·editor 조각) | TC-UXC-10c |
 | `6e52414e` | otterctl 짧은 uuid — 받는 명령이 없어(소스도 정확 조회뿐) 에이전트 안내 문서를 고침 | 수동 확인 |
 | `93a669ba`·`9c46696d` | 찾기 문법 — 서버 `re`·`case`·`word`·`glob`(`fs_search_opts.rs`), `search-syntax.js`, 편집기 패널 Aa·ab·.* 와 파일 필터 칸 | fs_5572 7건, TC-SRX-1·3, TC-GRF-1 |
+| `a8aa2683` | **알림 문구** — `AttnCenter._attnHead` 하나가 센터 사유와 데스크톱 제목을 만든다. `attn.reason_signal` 삭제 | TC-AWT-1~3 (`attn-reason.test.mjs`, `attention.spec.ts`) |
 | `dfe6da74` | **명령 팔레트** — 지연 묶음 `palette`, 진입점 `palette-entry.js`, `Mod+Shift+P`·`#palette-btn` | TC-CPL-1~7 (`command-palette.spec.ts`) |
 
 시험 파일: `e2e/ux-redesign-p0.spec.ts`(TC-UXR-1~4), `e2e/ux-redesign-p0-diff.spec.ts`(TC-UXR-5). 0단계 시험은 TC-UXR-n 으로 이어 붙인다.
@@ -109,9 +114,13 @@
 
 - 소 규모 셋 완료: 채팅 알림 클릭 `a48725ae` · 남은 영어 툴팁 `dff7c639` · otterctl 짧은 uuid(받는 명령이 없어 문서를 고침) `6e52414e`
 - 명령 팔레트: [`COMMAND_PALETTE_SRS.md`](./COMMAND_PALETTE_SRS.md) 승인 — 인터뷰 결과는 그 §1.4
-- 인박스 인터뷰 결과 (SRS `AGENT_INBOX_SRS.md` 는 아직 없음): ⚑ "나를 기다림" 구역 = **카드는 제자리(D-37 유지), 패널 위에 요약 줄만** · `다음 대기로` 기본 키 = **Ctrl+Shift+G** (Ctrl+Shift+J 는 Win/Linux Chrome 개발자 도구와 겹침)
+- (6차) 인박스: SRS 검토에서 "나를 기다림"·`다음 대기로`·상태바 기다림 수를 모두 뺐다. 알림 문구만 구현(`a8aa2683`)
+- 인박스 인터뷰 결과 (1차, 위 6차 결정으로 대체): ⚑ "나를 기다림" 구역 = **카드는 제자리(D-37 유지), 패널 위에 요약 줄만** · `다음 대기로` 기본 키 = **Ctrl+Shift+G** (Ctrl+Shift+J 는 Win/Linux Chrome 개발자 도구와 겹침)
 
 ## 끝에 보고할 것 (사용자에게)
+
+- (6차) 조사 문서 6.4 의 상태 기호 표(`⚑`·`✕`·`✓`·`◌`)는 UX_CONSISTENCY_SRS §3.5(진행·대기·완료·멈춤, hourglass 등)와 다르다 — 코드가 §3.5 를 따른다. 조사 문서를 고칠지 물을 것
+- (6차) `attn-center-view.js` `_attnCenterRender` 위 주석·`attention.spec.ts` 머리말 일부는 인박스 이전 설명 그대로다 — 주석 규약 때문에 손대지 않았다
 
 - (5차) `make lint` 의 `cargo deny` 가 새 RUSTSEC 권고 셋(2026-0649·0650·0659)으로 진다 — 이번 변경과 무관, 손대지 않았다
 - (5차) otterctl 도움말 "짧은 형식 모두 OK" 는 옛 `t1` 꼴 id 를 뜻하지만 8자리로 오해된다 — 골든(`helper_scenarios.jsonl`) 6곳이라 고치지 않았다. 고칠지 물을 것
