@@ -72,6 +72,7 @@ class FontRow {
     this.btn=document.getElementById(d.id+'-list');
     this.preview=document.getElementById(d.id+'-preview');
     this.missing=document.getElementById(d.id+'-missing');
+    this.std=settingsStdMount(section,this,this.el);
     const el=this.el;
     section.listen(el,'input',()=>{
       this._commit();
@@ -101,6 +102,7 @@ class FontRow {
     if(!this.el) return;
     if(this.el!==document.activeElement) this.el.value=this.value();
     this._paintAux();
+    settingsStdPaint(this);
   }
 
   _commit(){
@@ -110,6 +112,7 @@ class FontRow {
     if(!ok) return;
     SETTINGS_ACCESS[this.decl.key].set.call(this.app,v);
     this._paintAux();
+    settingsStdPaint(this);
     this.app.settings.apply._saveSettingsSoon(this.decl.id);
   }
 

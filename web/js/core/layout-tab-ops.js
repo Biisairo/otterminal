@@ -86,6 +86,7 @@ class LayoutTabOps extends Controller {
    * NFR-RTU-3 이 요구하는 것이다 — 탭이 없는 뷰는 인스턴스도 없다.
    */
   _closeTabAsk(s,tab,opts){
+    if(tab.type===TAB_TYPE_SETTINGS) return this.app.settings.tab.closeAsk(opts);
     if(tab.type===TAB_TYPE_GIT){
       /**
        * FR-RTU-103: Diff 의 저장하지 않은 편집도 확인을 지난다.

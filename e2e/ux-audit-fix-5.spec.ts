@@ -13,7 +13,7 @@ test.afterAll(() => { cleanGitFixture(FIXTURES) });
 
 async function openSettingsTab(page: Page, tab: string) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click(`.mtab[data-tab="${tab}"]`);
   await expect(page.locator(`#panel-${tab}`)).toBeVisible();
 }

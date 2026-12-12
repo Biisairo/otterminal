@@ -36,7 +36,7 @@ pub(crate) const WINDOW_CONTAINER_TOP: &str = "top";
 fn tab_name_source(t: &WsTab) -> &str {
     match t.kind.as_str() {
         // FR-TAN-3: 이름이 콘텐츠에서 파생된다.
-        "editor" | "run" | "git" => return NAME_SOURCE_MANUAL,
+        "editor" | "run" | "git" | "settings" => return NAME_SOURCE_MANUAL,
         _ => {}
     }
     if t.name_source == NAME_SOURCE_MANUAL || t.name_source == NAME_SOURCE_AUTO {
@@ -391,4 +391,34 @@ pub(crate) fn rename_matches(
         return t.name == DEFAULT_TAB_NAME && t.name_source != NAME_SOURCE_MANUAL;
     }
     t.name == want_name && t.name_source == NAME_SOURCE_MANUAL
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tab(kind: &str, name: &str) -> WsTab {
+        WsTab {
+            kind: kind.into(),
+            name: name.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn settings_tab_name_is_manual() {
+        assert_eq!(
+            tab_name_source(&tab("settings", "설정")),
+            NAME_SOURCE_MANUAL
+        );
+        assert_eq!(
+            tab_name_source(&tab("settings", DEFAULT_TAB_NAME)),
+            NAME_SOURCE_MANUAL
+        );
+        let mut never = || -> bool { panic!("manual 이름은 설정을 묻지 않는다") };
+        assert_eq!(
+            tab_display_name(&tab("settings", "설정"), &HashMap::new(), &mut never),
+            "설정"
+        );
+    }
 }

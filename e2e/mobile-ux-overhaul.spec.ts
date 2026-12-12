@@ -148,30 +148,27 @@ test.describe('전체 높이 시트 (FR-MUX-10~14)', () => {
 test.describe('설정 — 전체 화면, 목록 → 상세 (FR-MUX-20~25)', () => {
   async function openSettings(page: Page) {
     await page.evaluate(() => (window as any).app.testing.openSettings());
-    await expect(page.locator('#modal-overlay')).toHaveClass(/open/);
+    await expect(page.locator('#area #modal')).toBeVisible();
   }
 
-  test('TC-MUX-9: 모바일 설정은 뷰포트를 덮고 섹션 목록부터 보인다', async ({ page }) => {
+  test('TC-MUX-9: 모바일 설정은 칸을 채우는 탭이고 섹션 목록부터 보인다 (SETTINGS_TAB_SRS FR-STB-10)', async ({ page }) => {
     await mobile(page);
     await openSettings(page);
     const r = await page.locator('#modal').evaluate((el) => {
-      const b = el.getBoundingClientRect();
-      return { l: b.left, t: b.top, w: b.width, h: b.height, vw: innerWidth, vh: innerHeight };
+      const b = el.getBoundingClientRect(), p = (el.parentElement as HTMLElement).getBoundingClientRect();
+      return { dw: Math.abs(b.width - p.width), dh: Math.abs(b.height - p.height) };
     });
-    expect(r.l).toBe(0);
-    expect(r.t).toBe(0);
-    expect(Math.abs(r.w - r.vw)).toBeLessThanOrEqual(1);
-    expect(Math.abs(r.h - r.vh)).toBeLessThanOrEqual(1);
+    expect(r.dw).toBeLessThanOrEqual(1);
+    expect(r.dh).toBeLessThanOrEqual(1);
     await expect(page.locator('#modal .modal-tabs')).toBeVisible();
     await expect(page.locator('#modal .modal-body')).toBeHidden();
-    // 섹션 하나가 한 줄이다 — 왼쪽 끝이 하나이고 행마다 터치 하한 이상이다.
     const rows = await page.evaluate(() => [...document.querySelectorAll('#modal .mtab')]
-      .map((t) => t.getBoundingClientRect()).map((b) => ({ l: Math.round(b.left), h: b.height, w: b.width })));
+      .map((t) => t.getBoundingClientRect()).map((b) => ({ l: Math.round(b.left), h: b.height })));
     expect(new Set(rows.map((x) => x.l)).size).toBe(1);
-    for (const x of rows) { expect(x.h).toBeGreaterThanOrEqual(44); expect(x.w).toBeGreaterThan(VIEW.width - 4) }
+    for (const x of rows) expect(x.h).toBeGreaterThanOrEqual(44);
   });
 
-  test('TC-MUX-10: 섹션을 누르면 상세, 뒤로·Escape 로 목록, 목록에서 Escape 는 닫는다', async ({ page }) => {
+  test('TC-MUX-10: 섹션을 누르면 상세, 뒤로·Escape 로 목록, 목록에서 Escape 는 설정 탭을 닫지 않는다', async ({ page }) => {
     await mobile(page);
     await openSettings(page);
     await page.locator('#modal .mtab[data-tab="display"]').click();
@@ -189,9 +186,9 @@ test.describe('설정 — 전체 화면, 목록 → 상세 (FR-MUX-20~25)', () =
     await expect(page.locator('#panel-theme')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#modal .modal-tabs')).toBeVisible();
-    await expect(page.locator('#modal-overlay')).toHaveClass(/open/);
+    await expect(page.locator('#area #modal')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/);
+    await expect(page.locator('#area #modal')).toBeVisible();
   });
 
   test('TC-MUX-10b: 딥링크(`_openSettings(tab)`)는 곧바로 그 상세를 연다', async ({ page }) => {
@@ -205,10 +202,9 @@ test.describe('설정 — 전체 화면, 목록 → 상세 (FR-MUX-20~25)', () =
     await mobile(page);
     await openSettings(page);
     await page.locator('#modal-search').fill('샌드박스');
-    await expect(page.locator('#modal .mtab[data-tab="sandbox"]')).toBeVisible();
-    // 고른 탭(Profile)이 걸러지면 데스크톱은 남은 첫 탭을 누른다 — 모바일 목록에서는 그러지 않는다.
-    const total = await page.locator('#modal .mtab').count();
-    await expect.poll(() => page.locator('#modal .mtab:visible').count()).toBeLessThan(total);
+    await expect(page.locator('#panel-sandbox')).toBeVisible();
+    await expect(page.locator('#modal')).toHaveAttribute('data-mview', 'list');
+    await page.locator('#modal-search').fill('');
     await expect(page.locator('#modal .modal-body')).toBeHidden();
   });
 

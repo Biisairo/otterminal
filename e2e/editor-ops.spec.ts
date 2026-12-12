@@ -735,7 +735,7 @@ test.describe('묶음 W — 편집기 줄바꿈', () => {
 
   async function openCodePanel(page: Page) {
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay')).toBeVisible();
+    await expect(page.locator('#area #modal')).toBeVisible();
     await page.click('button.mtab[data-tab="code"]');
     await expect(page.locator('#panel-code')).toBeVisible();
   }

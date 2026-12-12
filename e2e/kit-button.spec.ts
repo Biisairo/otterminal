@@ -74,7 +74,7 @@ test.describe('킷 등급을 받은 버튼 (KIT_APPLICATION_SRS)', () => {
     await waitForInit(page, { clearLocalStorage: true });
     // 설정 모달을 열어 탭 열둘(`.mtab`)까지 화면에 세운다.
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
 
     const all = await buttons(page);
     expect(all.length, '버튼을 찾지 못했다').toBeGreaterThan(20);
@@ -88,7 +88,7 @@ test.describe('킷 등급을 받은 버튼 (KIT_APPLICATION_SRS)', () => {
   test('TC-KIT-6a: 킷 등급의 높이가 세 눈금으로 수렴한다 — 옛 규칙이 킷을 덮지 않는다 (FR-KIT-18b)', async ({ page }) => {
     await waitForInit(page, { clearLocalStorage: true });
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
 
     // **킷 등급인 것만 거르지 않는다.** 그러면 등급을 못 받은 버튼이 검사에서
     // 빠져 나가고, 검사는 "이미 킷인 것이 킷이다" 만 확인한다 (첫 판이 그랬다).
@@ -113,7 +113,7 @@ test.describe('킷 등급을 받은 버튼 (KIT_APPLICATION_SRS)', () => {
   test('TC-KIT-9: 화면의 버튼이 전부 포커스 링을 그린다 (FR-KIT-19 / WCAG 2.4.7)', async ({ page }) => {
     await waitForInit(page, { clearLocalStorage: true });
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
 
     const all = await buttons(page);
     // 착수 시 링을 그리는 규칙은 여섯뿐이었고(§2.4) 나머지는 UA 기본에 기대고

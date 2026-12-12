@@ -159,17 +159,19 @@ test('TC-UIP-10: 저장소 추가 입력은 터미널 cwd 를 후보로 보이�
 test('TC-UIP-11: 설정 탭은 세로 목록이고 검색으로 거른다', async ({ page }) => {
   await waitForInit(page);
   await page.locator('#settings-btn').click();
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   const tabs = page.locator('#modal .modal-tabs');
   expect(await tabs.evaluate((e) => getComputedStyle(e).flexDirection)).toBe('column');
   const search = page.locator('#modal .modal-search');
   const groups = page.locator('#modal .mtab-grp');
   await expect(groups.filter({ visible: true })).toHaveCount(6);
+  const before = await page.locator('#modal .mtab.active').getAttribute('data-tab');
   await search.fill('간선');
-  await expect(page.locator('#modal .mtab:visible')).toHaveCount(1);
-  await expect(page.locator('#modal .mtab.active')).toHaveAttribute('data-tab', 'edges');
-  // SETTINGS_TAB_ORDER_SRS FR-STO-4: 검색 중에는 묶음 이름이 숨는다.
-  await expect(groups.filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator('#panel-edges')).toBeVisible();
+  await expect(page.locator('#modal .sts-head:visible').first()).toBeVisible();
+  await expect(page.locator('#modal .mtab.active')).toHaveAttribute('data-tab', before!);
   await search.fill('');
+  await expect(page.locator('#modal .sts-head:visible')).toHaveCount(0);
   await expect(groups.filter({ visible: true })).toHaveCount(6);
   await expect(page.locator('#modal .mtab:visible')).toHaveCount(17);
 });

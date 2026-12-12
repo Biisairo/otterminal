@@ -1,4 +1,4 @@
-import { test, expect, waitForInit, JSON_HDR, stubTopic } from './fixtures';
+import { test, expect, waitForInit, JSON_HDR, stubTopic, closeSettings } from './fixtures';
 
 /**
  * 새 판 배지 (UPDATE_NOTICE_SRS 묶음 안내).
@@ -102,7 +102,7 @@ test.describe('Update notice', () => {
 
     // **설정 블롭으로 새지 않는다** (D-UPD-2). 이 토글은 서버 설정이다.
     await expect(cb).not.toBeChecked();
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
   // 판 확인이 없는 서버(503)에서는 행 자체가 없다 — 누를 수 없는 것을 보여
@@ -126,7 +126,7 @@ test.describe('Update notice', () => {
     await page.click('#settings-btn');
     await page.click('button.mtab[data-tab="notify"]');
     await expect(page.locator('#ds-update-check')).toBeHidden();
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
   // D-UPD-4 / FR-UPD-9a: **폴링이 없다.** 하루에 한 번 바뀌는 값에 주기를 붙이면

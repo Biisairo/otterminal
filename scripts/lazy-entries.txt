@@ -22,3 +22,5 @@ js/ui/bare-link.js bareLinkifier
 # cm 묶음 (PERF 3.4.12.7, D-44). LspClient·EdDirtyDiff 는 cm 이 실린 뒤에만 만든다 — 그 전엔 null 이다.
 js/core/app.js App.lspClient
 js/core/editor-open.js EditorOpen.edDirtyDiff
+# settings 묶음 (SETTINGS_TAB_SRS). 설정 탭 본문은 렌더러가 Screens.ready 로 가린 뒤에만 부른다.
+js/core/settings-tab.js SettingsTab.viewEl

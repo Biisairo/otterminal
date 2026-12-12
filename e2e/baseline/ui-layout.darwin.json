@@ -1016,17 +1016,17 @@
   "clippedX": false,
   "scrollsY": false
  },
- "terminal|div.ui-modal": {
+ "terminal|div[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "fixed",
-  "inset": "0px 0px 0px 0px",
+  "position": "static",
+  "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "terminal|div.ui-modal-box": {
-  "display": "grid",
+ "terminal|div.settings-view": {
+  "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
   "position": "static",
@@ -1055,15 +1055,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "terminal|button.modal-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "terminal|input.modal-search.ui-input": {
   "display": "block",
   "overflowX": "clip",
@@ -1075,15 +1066,12 @@
  },
  "terminal|div.modal-tabs.ui-scroll-sm": {
   "display": "flex",
-  "overflowX": "auto",
-  "overflowY": "auto",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "column",
-  "minHeight": "0px",
-  "clippedY": false,
-  "clippedX": false,
-  "scrollsY": false
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "terminal|button.active.mtab.ui-tab": {
   "display": "flex",
@@ -1095,7 +1083,7 @@
   "minHeight": "0px"
  },
  "terminal|div.mtab-grp": {
-  "display": "block",
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -1282,15 +1270,6 @@
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
- },
- "terminal|div[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "terminal|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
@@ -3854,17 +3833,17 @@
   "clippedX": false,
   "scrollsY": false
  },
- "git:changes|div.ui-modal": {
+ "git:changes|div[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "fixed",
-  "inset": "0px 0px 0px 0px",
+  "position": "static",
+  "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:changes|div.ui-modal-box": {
-  "display": "grid",
+ "git:changes|div.settings-view": {
+  "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
   "position": "static",
@@ -3893,15 +3872,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:changes|button.modal-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:changes|input.modal-search.ui-input": {
   "display": "block",
   "overflowX": "clip",
@@ -3913,15 +3883,12 @@
  },
  "git:changes|div.modal-tabs.ui-scroll-sm": {
   "display": "flex",
-  "overflowX": "auto",
-  "overflowY": "auto",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "column",
-  "minHeight": "0px",
-  "clippedY": false,
-  "clippedX": false,
-  "scrollsY": false
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:changes|button.active.mtab.ui-tab": {
   "display": "flex",
@@ -3933,7 +3900,7 @@
   "minHeight": "0px"
  },
  "git:changes|div.mtab-grp": {
-  "display": "block",
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -4120,15 +4087,6 @@
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
- },
- "git:changes|div[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:changes|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
@@ -6827,17 +6785,17 @@
   "clippedX": false,
   "scrollsY": false
  },
- "git:diff|div.ui-modal": {
+ "git:diff|div[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "fixed",
-  "inset": "0px 0px 0px 0px",
+  "position": "static",
+  "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:diff|div.ui-modal-box": {
-  "display": "grid",
+ "git:diff|div.settings-view": {
+  "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
   "position": "static",
@@ -6866,15 +6824,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:diff|button.modal-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:diff|input.modal-search.ui-input": {
   "display": "block",
   "overflowX": "clip",
@@ -6886,15 +6835,12 @@
  },
  "git:diff|div.modal-tabs.ui-scroll-sm": {
   "display": "flex",
-  "overflowX": "auto",
-  "overflowY": "auto",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "column",
-  "minHeight": "0px",
-  "clippedY": false,
-  "clippedX": false,
-  "scrollsY": false
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:diff|button.active.mtab.ui-tab": {
   "display": "flex",
@@ -6906,7 +6852,7 @@
   "minHeight": "0px"
  },
  "git:diff|div.mtab-grp": {
-  "display": "block",
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -7093,15 +7039,6 @@
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
- },
- "git:diff|div[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:diff|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
@@ -9974,17 +9911,17 @@
   "clippedX": false,
   "scrollsY": false
  },
- "git:history|div.ui-modal": {
+ "git:history|div[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "fixed",
-  "inset": "0px 0px 0px 0px",
+  "position": "static",
+  "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:history|div.ui-modal-box": {
-  "display": "grid",
+ "git:history|div.settings-view": {
+  "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
   "position": "static",
@@ -10013,15 +9950,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:history|button.modal-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:history|input.modal-search.ui-input": {
   "display": "block",
   "overflowX": "clip",
@@ -10033,15 +9961,12 @@
  },
  "git:history|div.modal-tabs.ui-scroll-sm": {
   "display": "flex",
-  "overflowX": "auto",
-  "overflowY": "auto",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "column",
-  "minHeight": "0px",
-  "clippedY": false,
-  "clippedX": false,
-  "scrollsY": false
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:history|button.active.mtab.ui-tab": {
   "display": "flex",
@@ -10053,7 +9978,7 @@
   "minHeight": "0px"
  },
  "git:history|div.mtab-grp": {
-  "display": "block",
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -10240,15 +10165,6 @@
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
- },
- "git:history|div[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:history|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
@@ -13097,17 +13013,17 @@
   "clippedX": false,
   "scrollsY": false
  },
- "git:branches|div.ui-modal": {
+ "git:branches|div[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "fixed",
-  "inset": "0px 0px 0px 0px",
+  "position": "static",
+  "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:branches|div.ui-modal-box": {
-  "display": "grid",
+ "git:branches|div.settings-view": {
+  "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
   "position": "static",
@@ -13136,15 +13052,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:branches|button.modal-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:branches|input.modal-search.ui-input": {
   "display": "block",
   "overflowX": "clip",
@@ -13156,15 +13063,12 @@
  },
  "git:branches|div.modal-tabs.ui-scroll-sm": {
   "display": "flex",
-  "overflowX": "auto",
-  "overflowY": "auto",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "column",
-  "minHeight": "0px",
-  "clippedY": false,
-  "clippedX": false,
-  "scrollsY": false
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:branches|button.active.mtab.ui-tab": {
   "display": "flex",
@@ -13176,7 +13080,7 @@
   "minHeight": "0px"
  },
  "git:branches|div.mtab-grp": {
-  "display": "block",
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -13363,15 +13267,6 @@
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
- },
- "git:branches|div[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:branches|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
@@ -15977,17 +15872,17 @@
   "clippedX": false,
   "scrollsY": false
  },
- "git:stash|div.ui-modal": {
+ "git:stash|div[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "fixed",
-  "inset": "0px 0px 0px 0px",
+  "position": "static",
+  "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:stash|div.ui-modal-box": {
-  "display": "grid",
+ "git:stash|div.settings-view": {
+  "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
   "position": "static",
@@ -16016,15 +15911,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:stash|button.modal-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:stash|input.modal-search.ui-input": {
   "display": "block",
   "overflowX": "clip",
@@ -16036,15 +15922,12 @@
  },
  "git:stash|div.modal-tabs.ui-scroll-sm": {
   "display": "flex",
-  "overflowX": "auto",
-  "overflowY": "auto",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "column",
-  "minHeight": "0px",
-  "clippedY": false,
-  "clippedX": false,
-  "scrollsY": false
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:stash|button.active.mtab.ui-tab": {
   "display": "flex",
@@ -16056,7 +15939,7 @@
   "minHeight": "0px"
  },
  "git:stash|div.mtab-grp": {
-  "display": "block",
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -16243,15 +16126,6 @@
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
- },
- "git:stash|div[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:stash|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
@@ -18806,17 +18680,17 @@
   "clippedX": false,
   "scrollsY": false
  },
- "git:console|div.ui-modal": {
+ "git:console|div[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "fixed",
-  "inset": "0px 0px 0px 0px",
+  "position": "static",
+  "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:console|div.ui-modal-box": {
-  "display": "grid",
+ "git:console|div.settings-view": {
+  "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
   "position": "static",
@@ -18845,15 +18719,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:console|button.modal-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:console|input.modal-search.ui-input": {
   "display": "block",
   "overflowX": "clip",
@@ -18865,15 +18730,12 @@
  },
  "git:console|div.modal-tabs.ui-scroll-sm": {
   "display": "flex",
-  "overflowX": "auto",
-  "overflowY": "auto",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "column",
-  "minHeight": "0px",
-  "clippedY": false,
-  "clippedX": false,
-  "scrollsY": false
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:console|button.active.mtab.ui-tab": {
   "display": "flex",
@@ -18885,7 +18747,7 @@
   "minHeight": "0px"
  },
  "git:console|div.mtab-grp": {
-  "display": "block",
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -19072,15 +18934,6 @@
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
- },
- "git:console|div[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:console|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
@@ -21710,17 +21563,17 @@
   "clippedX": false,
   "scrollsY": false
  },
- "git:worktrees|div.ui-modal": {
+ "git:worktrees|div[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "fixed",
-  "inset": "0px 0px 0px 0px",
+  "position": "static",
+  "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:worktrees|div.ui-modal-box": {
-  "display": "grid",
+ "git:worktrees|div.settings-view": {
+  "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
   "position": "static",
@@ -21749,15 +21602,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:worktrees|button.modal-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:worktrees|input.modal-search.ui-input": {
   "display": "block",
   "overflowX": "clip",
@@ -21769,15 +21613,12 @@
  },
  "git:worktrees|div.modal-tabs.ui-scroll-sm": {
   "display": "flex",
-  "overflowX": "auto",
-  "overflowY": "auto",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "column",
-  "minHeight": "0px",
-  "clippedY": false,
-  "clippedX": false,
-  "scrollsY": false
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:worktrees|button.active.mtab.ui-tab": {
   "display": "flex",
@@ -21789,7 +21630,7 @@
   "minHeight": "0px"
  },
  "git:worktrees|div.mtab-grp": {
-  "display": "block",
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -21976,15 +21817,6 @@
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
- },
- "git:worktrees|div[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:worktrees|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
@@ -24548,17 +24380,17 @@
   "clippedX": false,
   "scrollsY": false
  },
- "git:submodules|div.ui-modal": {
+ "git:submodules|div[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "fixed",
-  "inset": "0px 0px 0px 0px",
+  "position": "static",
+  "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:submodules|div.ui-modal-box": {
-  "display": "grid",
+ "git:submodules|div.settings-view": {
+  "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
   "position": "static",
@@ -24587,15 +24419,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:submodules|button.modal-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:submodules|input.modal-search.ui-input": {
   "display": "block",
   "overflowX": "clip",
@@ -24607,15 +24430,12 @@
  },
  "git:submodules|div.modal-tabs.ui-scroll-sm": {
   "display": "flex",
-  "overflowX": "auto",
-  "overflowY": "auto",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "column",
-  "minHeight": "0px",
-  "clippedY": false,
-  "clippedX": false,
-  "scrollsY": false
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:submodules|button.active.mtab.ui-tab": {
   "display": "flex",
@@ -24627,7 +24447,7 @@
   "minHeight": "0px"
  },
  "git:submodules|div.mtab-grp": {
-  "display": "block",
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -24814,15 +24634,6 @@
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
- },
- "git:submodules|div[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:submodules|div.ds-hint.tc-hint[hidden]": {
   "display": "none",
@@ -26561,17 +26372,17 @@
   "clippedX": false,
   "scrollsY": false
  },
- "editor|div.ui-modal": {
+ "editor|div[hidden]": {
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "fixed",
-  "inset": "0px 0px 0px 0px",
+  "position": "static",
+  "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "editor|div.ui-modal-box": {
-  "display": "grid",
+ "editor|div.settings-view": {
+  "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
   "position": "static",
@@ -26600,15 +26411,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "editor|button.modal-close.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "editor|input.modal-search.ui-input": {
   "display": "block",
   "overflowX": "clip",
@@ -26620,15 +26422,12 @@
  },
  "editor|div.modal-tabs.ui-scroll-sm": {
   "display": "flex",
-  "overflowX": "auto",
-  "overflowY": "auto",
+  "overflowX": "visible",
+  "overflowY": "visible",
   "position": "static",
   "inset": "auto auto auto auto",
-  "flexDirection": "column",
-  "minHeight": "0px",
-  "clippedY": false,
-  "clippedX": false,
-  "scrollsY": false
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "editor|button.active.mtab.ui-tab": {
   "display": "flex",
@@ -26640,7 +26439,7 @@
   "minHeight": "0px"
  },
  "editor|div.mtab-grp": {
-  "display": "block",
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -26827,15 +26626,6 @@
   "clippedY": false,
   "clippedX": false,
   "scrollsY": false
- },
- "editor|div[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "editor|div.ds-hint.tc-hint[hidden]": {
   "display": "none",

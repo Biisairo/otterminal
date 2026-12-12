@@ -57,7 +57,7 @@ class LayoutTabAdd extends Controller {
     //   새  동작: editor 와 git 탭 (Diff·History·Branches·Stash·Console·Worktrees)
     //   이유:     diff·history 는 좁은 사이드가 아니라 본문에서 봐야 읽힌다.
     //             그리고 그 탭들은 편집기 탭과 같은 자격이어야 한다 (FR-RTU-33)
-    if (this.app.editor.isEditorWin(s) && type !== TAB_TYPE_EDITOR && type !== TAB_TYPE_GIT) return false;
+    if (this.app.editor.isEditorWin(s) && type !== TAB_TYPE_EDITOR && type !== TAB_TYPE_GIT && type !== TAB_TYPE_SETTINGS) return false;
     // CHAT_WINDOW_SRS FR-CW-10: 채팅 창에는 채팅 탭만, 채팅 탭은 채팅 창에만 선다.
     if (this.app.git.isChatWin(s) || type === TAB_TYPE_CHAT) return this.app.git.isChatWin(s) && type === TAB_TYPE_CHAT;
     // FR-EDT-94·106: 그 반대도 불변식이다 — 편집기 탭은 어떤 경로로도 일반

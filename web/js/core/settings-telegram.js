@@ -63,8 +63,7 @@ class TelegramSection extends SettingsSection {
 
   _tgPairShown(){
     const panel=document.getElementById('panel-telegram');
-    const overlay=document.getElementById('modal-overlay');
-    return !!(this._tgPair&&panel&&!panel.hidden&&overlay&&overlay.classList.contains('open'));
+    return !!(this._tgPair&&panel&&!panel.hidden&&this.app.settings.tab.shown());
   }
 
   init(){

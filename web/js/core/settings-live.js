@@ -42,8 +42,7 @@ class SettingsLive extends Controller {
 
   _liveOpen(k){
     const p=document.getElementById(SETTINGS_LIVE_PANEL[k]);
-    const o=document.getElementById('modal-overlay');
-    return !!(p&&!p.hidden&&o&&o.classList.contains('open'));
+    return !!(p&&!p.hidden&&this.app.settings.tab.shown());
   }
 
   /** FR-LIV-4: 방송을 받았을 때. 지문이 같으면 이 패널과 무관한 변화다. */

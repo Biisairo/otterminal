@@ -1494,3 +1494,13 @@ export async function trackTermAttach(page: any): Promise<void> {
 
 export const termAttaches = (page: any): Promise<TermAttach[]> =>
   page.evaluate(() => (window as any).__termTrack || []);
+
+export async function closeSettings(page: any) {
+  await expect.poll(async () => page.evaluate(async () => {
+    const a = (window as any).app;
+    for (const w of a.ws.windows) for (const pn of a.testing.flattenPanes(w.layout)) for (const t of pn.tabs || []) {
+      if (t.type === 'settings') await a.layout.tabOps.closeTab(pn.id, t.id, w.id, { force: true });
+    }
+    return document.querySelectorAll('#area #modal').length;
+  }), { timeout: 10000 }).toBe(0);
+}

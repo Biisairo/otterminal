@@ -29,7 +29,7 @@ test('TC-MOBB-1: 데스크톱 부팅은 mobile·keybar 를 받지 않고, 설정
   await expect(page.locator('#mobile-keybar .mkb-btn')).toHaveCount(0);
 
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  await expect(page.locator('#area #modal')).toBeVisible();
   await expect(page.locator('#ds-keybar .kbc-row').first()).toBeAttached({ timeout: 10000 });
   expect(seen).toEqual({ mobile: 0, keybar: 1 });
 });

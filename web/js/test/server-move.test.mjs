@@ -106,7 +106,7 @@ function setupPanel({ confirm = true } = {}) {
     return replies[method + ' ' + path] || { ok: true, status: 200, data: null };
   };
   const ctx = load([...BASE, 'core/settings-section.js', 'core/server-move.js', 'core/settings-server.js', 'core/screens.js',
-    'core/settings-controller.js'], {
+    'core/settings-tab.js', 'core/settings-controller.js'], {
     expose: ['ServerSection', 'SettingsController'],
     globals: {
       App: function App() {},

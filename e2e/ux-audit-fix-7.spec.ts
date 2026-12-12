@@ -2,7 +2,7 @@
 // TC-UXF-92·93 은 단위(web/js/test/keybar.test.mjs)다.
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, JSON_HDR, stubTopic } from './fixtures';
+import { test, expect, waitForInit, JSON_HDR, stubTopic, closeSettings } from './fixtures';
 
 const MOBILE = { width: 412, height: 839 };
 const NEWER = { enabled: true, current: 'v1.0.0', latest: 'v9.9.9', newer: true, failed: false, link: 'https://example.invalid/releases/v9.9.9' };
@@ -125,7 +125,7 @@ test.describe('7묶음 — 키바 구성과 매크로 (FR-UXF-93~95)', () => {
     await expect.poll(async () => (await keyLabels(page)).at(-1)).toBe('^D');
 
     // 설정을 닫고 매크로를 누르면 0x04 하나가 곧바로 간다.
-    await page.locator('#modal-close').click();
+    await closeSettings(page);
     await captureSends(page);
     await page.locator('#mobile-keybar .mkb-btn').filter({ hasText: /^\^D$/ }).click();
     await expect.poll(() => sent(page), { timeout: 10000 }).toEqual(['\x04']);

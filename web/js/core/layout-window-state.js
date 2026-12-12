@@ -22,6 +22,7 @@ class LayoutWindowState extends Controller {
    * (FR-EDT-105: 되쓰지 않으면 다음 동기화가 같은 일을 되풀이한다).
    */
   _normalizeIncomingWorkspace(sv,live){
+    const dup=settingsTabsDedupe(sv.windows);
     for(const s of sv.windows){
       if(!s||!s.id) continue;
       s.layout=clean(s.layout,live);
@@ -45,7 +46,7 @@ class LayoutWindowState extends Controller {
     if(migrated||chatFixed) keep();
     // ISSUE_AGENT_TREE_SRS FR-WGR-6: 그룹 불변식은 창 목록이 정해진 뒤에 세운다.
     this.app.layout.groups._groupsNormalizeWs(sv);
-    return migrated||!!chatFixed;
+    return migrated||!!chatFixed||!!dup;
   }
 
   /**

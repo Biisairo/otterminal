@@ -23,16 +23,15 @@ const SETTINGS_INIT=[
   NotifySection, PollingSection,
 ];
 
-/** 표의 순서대로 세운다. `ctl.modal` 이 서면 끝난 것이다 — 한 번만 부른다. */
+/** 표의 순서대로 세운다. `ctl.view` 가 서면 끝난 것이다 — 한 번만 부른다. */
 function settingsBuild(ctl){
   for(const step of SETTINGS_INIT){
     if(typeof step==='function') ctl.start(new step(ctl.app));
     else if(step===SETTINGS_INIT_MODAL){
       // REFACTOR3_FE_DIALOG_SRS FR-FED-10: 열기·닫기·탭 고르기는 `SettingsModal` 이 진다. 여기서 만들어야
       // `_initSettingsMobile` 의 탭 리스너가 그 뒤에 붙어 뒤에 돈다.
-      const modal=document.getElementById('modal');
-      ctl.modal=new SettingsModal({onOpen:()=>ctl.onOpen(modal),onTab:n=>ctl.onTab(n)}).init();
-      ctl._bindSettingsSearch(modal);
+      ctl.view=new SettingsView({onTab:n=>ctl.onTab(n)}).init();
+      ctl.search=new SettingsSearch(ctl.app,ctl.view).init();
     }
     else ctl._step(step);
   }

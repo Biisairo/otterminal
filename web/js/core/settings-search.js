@@ -1,0 +1,116 @@
+const SETTINGS_ITEM_SEL='.ds-row,.set-row,.sbs-row';
+const SETTINGS_ITEM_STOP='.ds-row,.set-row,.sbs-row,.ds-sec,.ds-sep';
+const SETTINGS_SEARCH_HL='sts';
+
+function settingsTextNodes(root){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>
+    n.parentElement&&n.parentElement.closest('option,select,script,style,.std')
+      ?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const out=[];
+  for(let n=w.nextNode();n;n=w.nextNode()) out.push(n);
+  return out;
+}
+
+function settingsItemGroups(panel){
+  const out=[];
+  for(const row of panel.querySelectorAll(SETTINGS_ITEM_SEL)){
+    const els=[row];
+    for(let x=row.nextElementSibling;x&&!x.matches(SETTINGS_ITEM_STOP);x=x.nextElementSibling) els.push(x);
+    const text=els.flatMap(settingsTextNodes).map(n=>n.nodeValue).join(' ').toLowerCase();
+    out.push({els,text});
+  }
+  return out;
+}
+
+class SettingsSearch {
+  constructor(app,view){
+    this.app=app;
+    this.view=view;
+    this.box=view.box;
+    this.input=this.box.querySelector('#modal-search');
+    this.empty=null;
+  }
+
+  init(){
+    if(!this.input) return this;
+    this.empty=document.createElement('div');
+    this.empty.className='ui-empty sts-empty';
+    this.empty.hidden=true;
+    this.empty.textContent=t('settings.search_empty');
+    this.box.querySelector('.modal-body').prepend(this.empty);
+    this.input.addEventListener('input',()=>this.apply());
+    for(const tab of this.view.tabs()) tab.addEventListener('click',()=>{ if(this.input.value) this.reset() });
+    return this;
+  }
+
+  reset(){
+    if(!this.input) return;
+    this.input.value='';
+    this.apply();
+  }
+
+  apply(){
+    const q=this.input.value.trim().toLowerCase();
+    this._clear();
+    if(!q){ this.view.showPanel(this.view.current()); return }
+    this.box.dataset.search='1';
+    const ranges=[];
+    let hits=0;
+    for(const tab of this.view.tabs()){
+      const pn=document.getElementById('panel-'+tab.dataset.tab);
+      if(!pn) continue;
+      const name=(tab.textContent||'').trim();
+      const whole=(name+' '+(tab.title||'')).toLowerCase().includes(q);
+      const hit=whole?[]:settingsItemGroups(pn).filter(g=>g.text.includes(q));
+      pn.hidden=!whole&&!hit.length;
+      if(pn.hidden) continue;
+      hits++;
+      const head=this._head(pn,name);
+      if(!whole) this._narrow(pn,hit);
+      for(const el of [head,...hit.flatMap(g=>g.els)]) ranges.push(...this._ranges(el,q));
+    }
+    this.empty.hidden=!!hits;
+    if(window.CSS&&CSS.highlights) CSS.highlights.set(SETTINGS_SEARCH_HL,new Highlight(...ranges));
+  }
+
+  _clear(){
+    delete this.box.dataset.search;
+    for(const el of this.box.querySelectorAll('.sts-miss')) el.classList.remove('sts-miss');
+    if(this.empty) this.empty.hidden=true;
+    if(window.CSS&&CSS.highlights) CSS.highlights.delete(SETTINGS_SEARCH_HL);
+  }
+
+  _head(pn,name){
+    let h=pn.querySelector(':scope>.sts-head');
+    if(!h){
+      h=document.createElement('div');
+      h.className='sts-head';
+      pn.prepend(h);
+    }
+    h.textContent=name;
+    return h;
+  }
+
+  _narrow(pn,hit){
+    const own=new Set(hit.flatMap(g=>g.els));
+    const path=new Set([pn]);
+    for(const el of own) for(let x=el.parentElement;x&&x!==pn;x=x.parentElement) path.add(x);
+    for(const x of path) for(const c of x.children){
+      if(!own.has(c)&&!path.has(c)&&!c.classList.contains('sts-head')) c.classList.add('sts-miss');
+    }
+  }
+
+  _ranges(el,q){
+    const out=[];
+    for(const n of settingsTextNodes(el)){
+      const s=n.nodeValue.toLowerCase();
+      for(let i=s.indexOf(q);i>=0;i=s.indexOf(q,i+q.length)){
+        const r=new Range();
+        r.setStart(n,i);
+        r.setEnd(n,i+q.length);
+        out.push(r);
+      }
+    }
+    return out;
+  }
+}

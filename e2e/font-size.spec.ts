@@ -3,7 +3,7 @@ import * as path from 'path';
 
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, rmTree, enterExplorer } from './fixtures';
+import { test, expect, waitForInit, rmTree, enterExplorer, closeSettings } from './fixtures';
 import { TMP, realPath } from './osenv';
 
 /**
@@ -90,14 +90,14 @@ const edFont = (page: Page) => page.evaluate(() => {
 
 async function openPanel(page: Page, tab: string) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click(`.mtab[data-tab="${tab}"]`);
   await expect(page.locator(`#panel-${tab}`)).toBeVisible({ timeout: 10000 });
 }
 
 async function closePanel(page: Page) {
-  await page.click('#modal-close');
-  await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/, { timeout: 10000 });
+  await closeSettings(page);
+  await expect(page.locator('#area #modal')).toHaveCount(0, { timeout: 10000 });
 }
 
 /** 숫자 입력 하나를 채우고 확정한다 — `blur` 가 곧 확정이다 (FR-FSS-20). */

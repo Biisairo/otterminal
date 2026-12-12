@@ -1,6 +1,6 @@
 import { join } from 'path';
 
-import { test, expect, waitForInit, GIT_VIEW_TABS, gitFixture, cleanGitFixture } from './fixtures';
+import { test, expect, waitForInit, GIT_VIEW_TABS, gitFixture, cleanGitFixture, closeSettings } from './fixtures';
 import { tmpPath, realPath } from './osenv';
 
 // V-FLW-9 (FR-FLW-12) — 상태바의 **브랜치 chip 은 없다.**
@@ -67,7 +67,7 @@ test.describe('묶음 G — 상태바 (브랜치 chip 철회)', () => {
     await expect(page.locator('#panel-statusbar .sbs-row[data-item="git"]')).toHaveCount(0);
     const text = (await page.locator('#panel-statusbar').textContent()) || '';
     expect(text, `설정에 Git 항목이 남아 있다: ${text}`).not.toContain('Git 원격 작업');
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
   // 상태바 본체에도 그 자리가 없다 — chip 을 다시 얹는 변경이 오면 여기서 깨진다.

@@ -25,7 +25,9 @@
 >
 > **6.12 설정 탭화(UX-38) — 인터뷰 끝, SRS 승인.** [`SETTINGS_TAB_SRS.md`](./SETTINGS_TAB_SRS.md) (승인·구현중). 결정: 작업 영역 탭 · 포커스 칸에 워크스페이스 하나만(동기 뒤 중복은 첫 것만 남김) · 칸이 여럿이어도 설정 탭이 보이는 칸은 하나(다른 칸은 이웃 탭) · 창 배치에 저장 · 항목 단위 검색 + `수정됨`·`기본값으로`(서버 패널 저장 단추 유지) · 모바일도 탭.
 >
-> **다음 세션: SETTINGS_TAB_SRS 의 실패하는 시험 → 구현.** 리스크 HIGH 는 섹션 코드의 '모달이 열릴 때' 계기(`onOpen`·`_rereadOnOpen`)를 탭의 `wake` 로 잇는 것. 설정 모달을 여는 e2e 가 많다 — 열기 도우미(`openSettingsTab` 등)를 한 자리에서 새 길로. 그다음 3단계 골격(창·저장소 구조 재설계와 함께).
+> **7차 세션(2026-12-12): 6.12 설정 탭화 완료.** [`SETTINGS_TAB_SRS.md`](./SETTINGS_TAB_SRS.md) 승인·구현완료 — 구현 기록은 그 §8. `make gates` 통과, 단위 2255 통과, e2e 전체 2471 중 실패 10 → 이번 변경 탓 4건 고침, 단독 재실행 통과 5(TC-CAC-27·D10·TC-UIP-14·TC-RTR-1 터미널·TC-STD-1), 기존 실패 TC-RCU-4. darwin 레이아웃 기준선을 다시 떴다. **2단계 '구조' 끝 — 다음은 3단계 골격(창·저장소 구조 재설계와 함께).**
+>
+> ~~다음 세션: SETTINGS_TAB_SRS 의 실패하는 시험 → 구현.~~ 리스크 HIGH 는 섹션 코드의 '모달이 열릴 때' 계기(`onOpen`·`_rereadOnOpen`)를 탭의 `wake` 로 잇는 것. 설정 모달을 여는 e2e 가 많다 — 열기 도우미(`openSettingsTab` 등)를 한 자리에서 새 길로. 그다음 3단계 골격(창·저장소 구조 재설계와 함께).
 >
 > ~~다음 세션은 6.4 인박스(UX-16)다.~~ 인터뷰는 끝났다(아래 "2단계 진행" 의 결정 둘). **SRS `AGENT_INBOX_SRS.md` 작성 → 사용자 승인 → 실패하는 시험 → 구현.** 범위: ① 작업 패널 위 "나를 기다림" 요약 줄 구역(카드는 제자리, D-37 유지) ② `다음 대기로` 단축키 `Ctrl+Shift+G`(기다리는 다음 에이전트 탭으로, 설정에서 바꿈, 팔레트에도 뜬다) ③ 알림 문구를 `알림 신호` 대신 무엇을 기다리는지로(`uiact.ko.js` `attn.reason_signal`, `attn-center-view.js:42`) ④ 상태바 `⚑ 기다림 n`(6.2 표)은 SRS 에서 범위로 넣을지 사용자에게 묻는다.
 >
@@ -87,6 +89,7 @@
 - **심볼 도구**: LSP(`tools.LSP`)는 JS 에서 동작한다. **Serena 는 이 저장소의 `web/js` 를 무시 경로로 보아 JS 심볼을 못 다룬다** → CLAUDE.md 폴백대로 Edit 를 쓴다. Serena 세션 id 는 세션마다 다르다
 - **운영 서버(`:58146`)를 Playwright 로 열지 마라.** 그 화면이 보는 터미널의 PTY 크기를 바꾼다(UX-42, 직전 세션이 사용자 탭 크기를 흔들었다). 화면 확인이 필요하면 e2e 인스턴스를 쓴다
 - `DialogStack.stack`(모든 모달)·`Menu._cur`(열린 메뉴)이 오버레이 판정의 한 자리다
+- **설정은 탭이다**(7차). e2e 에서 닫기는 `closeSettings(page)`(fixtures), 보이는지는 `#area #modal`. 설정 탭은 배치에 남으므로 새로고침 전에 닫지 않으면 포커스 칸이 터미널이 아니다
 - `app.tool.life.aw()` 활성 창, `app.editor.isEditorWin/edRootOf`, `app.git.isChatWin`
 
 - **e2e 전체는 ~26분**(2454건, `npx playwright test --reporter=line --retries=0 > 파일`). 화면 전체에 걸리는 변경(툴팁·사전·CSS 공통)은 커밋 전에 전체를 돈다 — 관련 파일만 돌렸을 때 V-LAY-1·TC-UXR-8 을 놓쳤다
@@ -127,6 +130,10 @@
 - 인박스 인터뷰 결과 (1차, 위 6차 결정으로 대체): ⚑ "나를 기다림" 구역 = **카드는 제자리(D-37 유지), 패널 위에 요약 줄만** · `다음 대기로` 기본 키 = **Ctrl+Shift+G** (Ctrl+Shift+J 는 Win/Linux Chrome 개발자 도구와 겹침)
 
 ## 끝에 보고할 것 (사용자에게)
+
+- (7차) 설정 탭: linux·win32 레이아웃 기준선은 옛 설정 모달 그대로다 — CI 산출물로 다시 뜰 때 바뀐다
+- (7차) 설정 탭: 설정 모달 전제의 낡은 주석(`mobile-sheets.js` FR-MUX-13·EscapeStack 설명, `settings-controller.js` 머리의 onOpen 설명, `style-mobile.css` "설정은 전체 화면" 등)은 주석 규약 때문에 손대지 않았다
+- (7차) 설정 탭: UI_KIT_SRS FR-UIK-12(모달 고정 크기)·UI_POLISH_SRS FR-UIP-23(갈래 거르기)·MOBILE_UX_OVERHAUL FR-MUX-9(전체 화면) 문장은 낡았다 — 문서 수정 여부를 물을 것
 
 - (6차) 크기 정책: SRS FR-TSO-15(줄인 화면의 좌표 보정)는 구현 중 개정했다 — 누르면 곧 주인이 되어 줄임이 풀리므로 보정할 길이 없다. FR-TSO-6 에 '맵을 받기 전에는 주인 없음으로 보지 않는다' 를 더했다
 - (6차) 크기 정책: linux·win32 레이아웃 기준선에 칩 버튼(`button.pn-dim-take`)이 없다 — CI 산출물로 다시 뜰 때 들어간다

@@ -12,8 +12,7 @@ import { join } from 'path';
 import { Page } from '@playwright/test';
 
 import {
-  test, expect, waitForInit, rmTree, enterDocRoot, openDocFile, makeDocDirty,
-} from './fixtures';
+  test, expect, waitForInit, rmTree, enterDocRoot, openDocFile, makeDocDirty, closeSettings } from './fixtures';
 import { TMP, realPath } from './osenv';
 
 let BASE = '';
@@ -50,7 +49,7 @@ const cbSel = '#ds-confirmleave';
 // 앞지르면 값이 유실돼 스펙이 자기 전제를 잃는다.
 async function openDisplay(page: any) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  await expect(page.locator('#area #modal')).toBeVisible();
   await page.click('button.mtab[data-tab="display"]');
   await expect(page.locator('#panel-display')).toBeVisible();
 }
@@ -80,7 +79,7 @@ test.describe('나가기 확인 토글', () => {
     await openDisplay(page);
     await expect(page.locator(cbSel)).not.toBeChecked();
     await setToggle(page, true);
-    await page.click('#modal-close');
+    await closeSettings(page);
     expect(await guardFires(page)).toBe(true);
   });
 
@@ -100,7 +99,7 @@ test.describe('나가기 확인 토글', () => {
     expect(await guardFires(page)).toBe(true);
     await openDisplay(page);
     await setToggle(page, false);
-    await page.click('#modal-close');
+    await closeSettings(page);
     expect(await guardFires(page)).toBe(false);
   });
 

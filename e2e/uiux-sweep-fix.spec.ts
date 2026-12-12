@@ -53,7 +53,7 @@ const keybar = (page: Page) => page.evaluate(async () => (await (await fetch('/a
 
 async function openSettings(page: Page, tab: string) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click('.mtab[data-tab="' + tab + '"]');
   await expect(page.locator('.mtab[data-tab="' + tab + '"]')).toHaveClass(/active/);
 }
@@ -330,7 +330,7 @@ test.describe('묶음 C — 모바일', () => {
       await waitForInit(page, { mode: 'mobile', viewport: { width: w, height: 844 } });
       await page.waitForSelector('body.mobile');
       await page.evaluate(() => (document.getElementById('settings-btn') as HTMLElement).click());
-      await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+      await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
       await expect(async () => {
         await page.evaluate(() => (document.querySelector('.mtab[data-tab="theme"]') as HTMLElement).click());
         await expect(page.locator('#panel-theme')).toBeVisible({ timeout: 2000 });

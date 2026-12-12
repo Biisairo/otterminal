@@ -3,8 +3,7 @@ import { join } from 'path';
 import { Page, APIRequestContext } from '@playwright/test';
 
 import {
-  test, expect, waitForInit as fxWaitForInit, gitFixture, cleanGitFixture, gotoSettled, plainWindows,
-} from './fixtures';
+  test, expect, waitForInit as fxWaitForInit, gitFixture, cleanGitFixture, gotoSettled, plainWindows, closeSettings } from './fixtures';
 import { tmpPath, realPath, cssPath } from './osenv';
 
 /**
@@ -442,6 +441,7 @@ test.describe('묶음 T — 단축키 (FR-SBT-26~33)', () => {
     await expect.poll(() => page.evaluate(() => (window as any).shortcuts.sidebarTab2),
       { timeout: 10000 }).toBe('Ctrl+Shift+Digit8');
 
+    await closeSettings(page);
     await page.reload();
     await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
     await expect.poll(() => page.evaluate(() => (window as any).shortcuts.sidebarTab2),

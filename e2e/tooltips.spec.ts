@@ -89,7 +89,7 @@ test.describe('묶음 C — 모든 버튼의 영어 툴팁', () => {
   test('C2 (V-TIP-2 / FR-TIP-1·2): 설정 창의 모든 탭', async ({ page }) => {
     await waitForInit(page);
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
     // 탭마다 다른 버튼이 선다 — 하나만 보면 나머지 여덟이 검사를 벗어난다.
     for (const tab of ['theme', 'shortcuts', 'statusbar', 'presets', 'display',
       'code', 'notify', 'sandbox', 'backup']) {

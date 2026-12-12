@@ -275,6 +275,7 @@ js/core/statusbar-controller.js
 js/core/statusbar-enc.js
 js/core/update-controller.js
 # 설정 탭들의 조정자 — 부팅 껍데기 (REFACTOR3_FE_SETTINGS_SRS 8e, PERF D-41). 설정 창 본체는 아래 [settings] 묶음이다.
+js/core/settings-tab.js
 js/core/settings-controller.js
 js/core/window-order.js
 # APP_TESTING_CONTRACT_SRS FR-ATC-1·7: e2e 가 보는 공개 계약.
@@ -436,7 +437,8 @@ style-chat.css
 # 설정 창 본체 (PERF D-41, 3.4.9.2). 설정을 처음 열 때 `SettingsController.ready` 가 싣는다.
 # 섹션 (REFACTOR3_FE_SETTINGS_SRS FR-FES-8). 탭 하나가 `SettingsSection` 하위 하나다. `extends` 가 로드
 # 시점에 부모를 읽으므로 섹션 기반과 행이 섹션보다 먼저다.
-js/core/settings-modal.js
+js/core/settings-view.js
+js/core/settings-search.js
 js/core/settings-section.js
 js/core/settings-row.js
 js/core/settings-font.js

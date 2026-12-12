@@ -213,11 +213,10 @@ body.mobile #sb-bottom #m-update-link.mobile-only:not([hidden]){display:inline-f
 /* FR-MUX-20~22: 설정은 전체 화면이고 두 화면(`data-mview`)을 오간다 — list 는 섹션
    목록, detail 은 고른 패널. 데스크톱 규칙(위 @media)은 `body:not(.mobile)` 이라 겹치지 않는다. */
 .modal-back,.modal-section{display:none}
-body.mobile #modal{
-  width:100%;max-width:none;height:100%;max-height:none;min-width:0;
-  border:none;border-radius:0;
-  padding-top:env(safe-area-inset-top, 0px);padding-bottom:env(safe-area-inset-bottom, 0px);
-}
+body.mobile #modal .modal-search{min-height:var(--touch-min)}
+body.mobile .pn-tab{min-width:var(--touch-min)}
+body.mobile #modal[data-search][data-mview] .modal-body{display:block}
+body.mobile #modal[data-search] .modal-tabs{display:none}
 body.mobile .modal-header{padding:var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-6);gap:var(--sp-2);min-height:calc(var(--touch-min) + 8px)}
 body.mobile .modal-body{padding:var(--sp-6)}
 body.mobile #modal[data-mview="list"] .modal-body{display:none}

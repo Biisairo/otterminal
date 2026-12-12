@@ -184,8 +184,7 @@ class EdgesSection extends SettingsSection {
 
   _egInviteShown(){
     const panel=document.getElementById('panel-edges');
-    const overlay=document.getElementById('modal-overlay');
-    return !!(panel&&!panel.hidden&&overlay&&overlay.classList.contains('open')&&this.app._edges&&this.app._edges.invite);
+    return !!(panel&&!panel.hidden&&this.app.settings.tab.shown()&&this.app._edges&&this.app._edges.invite);
   }
 
   init(){

@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, closeSettings } from './fixtures';
 
 /**
  * SETTINGS_ITEM_LEGIBILITY_SRS — 설정 항목은 덩어리로 읽힌다 (FR-SIL-1~7).
@@ -15,14 +15,14 @@ import { test, expect, waitForInit } from './fixtures';
 
 async function openPanel(page: Page, tab: string) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click(`.mtab[data-tab="${tab}"]`);
   await expect(page.locator(`#panel-${tab}`)).toBeVisible({ timeout: 10000 });
 }
 
 async function closePanel(page: Page) {
-  await page.click('#modal-close');
-  await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/, { timeout: 10000 });
+  await closeSettings(page);
+  await expect(page.locator('#area #modal')).toHaveCount(0, { timeout: 10000 });
 }
 
 test.describe('설정 항목의 가시성 (FR-SIL-1~7)', () => {
@@ -79,7 +79,7 @@ test.describe('설정 항목의 가시성 (FR-SIL-1~7)', () => {
     async ({ page }) => {
       await waitForInit(page);
       await page.click('#settings-btn');
-      await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+      await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
       const tabs = await page.locator('.mtab[data-tab]').evaluateAll(
         (els) => els.map((e) => (e as HTMLElement).dataset.tab!));
       expect(tabs.length).toBeGreaterThan(5);

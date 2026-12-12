@@ -20,7 +20,7 @@ declare const OpenUrl: { handle: (url: string) => void };
 /** 설정 모달을 연다. 연 컨트롤이 `#settings-btn` 인 것이 복귀의 기준이다. */
 async function openSettings(page: Page) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  await expect(page.locator('#area #modal')).toBeVisible();
 }
 
 /**
@@ -30,42 +30,7 @@ async function openSettings(page: Page) {
  * 그렇게 적혀 있다(붙기 전에는 `focus()` 가 아무 일도 하지 않으므로 프레임을
  * 넘긴다). 그러므로 한 번 읽고 단정하지 않고 **폴링한다**.
  */
-const focusInfo = (page: Page) => page.evaluate(() => {
-  const a = document.activeElement as HTMLElement | null;
-  if (!a) return null;
-  return {
-    id: a.id || '',
-    cls: typeof a.className === 'string' ? a.className : '',
-    tag: a.tagName.toLowerCase(),
-    inSettings: !!a.closest('#modal-overlay'),
-    inAcl: !!a.closest('.acl-confirm'),
-  };
-});
-
 test.describe('접근성 — 모달의 시맨틱과 포커스 (FR-A11Y-18 / UX-3)', () => {
-  test('TC-A11Y-8a: 설정 모달이 dialog 로 이름을 갖는다', async ({ page }) => {
-    await waitForInit(page);
-    await openSettings(page);
-
-    const box = page.locator('#modal');
-    await expect(box).toHaveAttribute('role', 'dialog');
-    await expect(box).toHaveAttribute('aria-modal', 'true');
-
-    /**
-     * **이름이 실제로 뜻을 갖는지 본다.** `aria-labelledby` 가 있다는 것과 그것이
-     * 가리키는 요소에 글자가 있다는 것은 다르다 — 빈 요소를 가리키면 접근 이름은
-     * 여전히 없고, axe 도 그것을 잡지 못한다.
-     */
-    const named = await page.evaluate(() => {
-      const b = document.getElementById('modal');
-      const id = b?.getAttribute('aria-labelledby') || '';
-      const t = id ? document.getElementById(id) : null;
-      return { id, text: (t?.textContent || '').trim() };
-    });
-    expect(named.id, 'aria-labelledby 가 없다').toBeTruthy();
-    expect(named.text, 'aria-labelledby 가 가리키는 요소가 비었다').toBeTruthy();
-  });
-
   test('TC-A11Y-8b: 탭 줄이 tablist 이고 선택이 상태로 드러난다', async ({ page }) => {
     await waitForInit(page);
     await openSettings(page);
@@ -95,97 +60,6 @@ test.describe('접근성 — 모달의 시맨틱과 포커스 (FR-A11Y-18 / UX-3
     }
   });
 
-  test('TC-A11Y-8c: 열면 포커스가 안으로 들어가고 Tab 이 밖으로 나가지 않는다', async ({ page }) => {
-    await waitForInit(page);
-    await openSettings(page);
-
-    await expect.poll(async () => (await focusInfo(page))?.inSettings, {
-      timeout: 5000,
-      message: '열었을 때 포커스가 모달 안으로 들어가지 않았다',
-    }).toBe(true);
-
-    /**
-     * `Tab` 을 **넉넉히** 눌러 한 바퀴를 돌린다. 설정 모달의 대화 요소는 수십
-     * 개이므로 몇 번으로는 경계에 닿지 못한다 — 닿지 못한 검사는 트랩을 재지 않고
-     * "아직 안쪽이다" 만 확인한다.
-     */
-    for (let i = 0; i < 60; i++) {
-      await page.keyboard.press('Tab');
-      const f = await focusInfo(page);
-      expect(f?.inSettings, `Tab ${i + 1}번에 포커스가 모달을 벗어났다: ` + JSON.stringify(f)).toBe(true);
-    }
-    // 반대 방향도 갇힌다 — 앞쪽 경계는 따로 새는 자리다.
-    for (let i = 0; i < 20; i++) {
-      await page.keyboard.press('Shift+Tab');
-      const f = await focusInfo(page);
-      expect(f?.inSettings, `Shift+Tab ${i + 1}번에 포커스가 모달을 벗어났다: ` + JSON.stringify(f)).toBe(true);
-    }
-  });
-
-  test('TC-A11Y-8d: 닫으면 연 컨트롤로 돌아간다', async ({ page }) => {
-    await waitForInit(page);
-    await openSettings(page);
-    // 먼저 포커스를 **모달 안으로** 보낸다. 열었을 때 포커스가 들어가지 않는
-    // 구현에서는 "돌아왔다" 가 공짜로 참이 되고, 그러면 이 검사는 아무것도 재지
-    // 않는다 (TC-A11Y-8c 가 들어가는 것을 따로 재지만, 여기서도 전제를 세운다).
-    await expect.poll(async () => (await focusInfo(page))?.inSettings, { timeout: 5000 }).toBe(true);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#modal-overlay')).not.toBeVisible();
-    await expect.poll(async () => (await focusInfo(page))?.id, {
-      timeout: 5000, message: 'Escape 로 닫은 뒤 #settings-btn 으로 돌아오지 않았다',
-    }).toBe('settings-btn');
-
-    // 닫기 **버튼**으로 닫아도 같다 — 닫는 길이 셋이면 복귀도 셋에서 같아야 한다.
-    await openSettings(page);
-    await page.click('#modal-close');
-    await expect(page.locator('#modal-overlay')).not.toBeVisible();
-    await expect.poll(async () => (await focusInfo(page))?.id, {
-      timeout: 5000, message: '닫기 버튼으로 닫은 뒤 복귀하지 않았다',
-    }).toBe('settings-btn');
-  });
-
-  test('TC-A11Y-9: 중첩 모달의 Escape 는 안쪽부터 닫는다', async ({ page }) => {
-    // loopback 접속은 잠기지 않는다는 서버의 답을, 원격에서 붙은 것처럼 바꾼다 (X-d) —
-    // 재는 것은 확인창의 포커스다.
-    await page.route('**/api/access/check', (route) => route.fulfill({
-      json: { you: '198.51.100.7', actions: { 'access.save': { ok: false, why: 'locks_you_out', args: { you: '198.51.100.7' } } } },
-    }));
-    await waitForInit(page);
-    await openSettings(page);
-    await page.click('button.mtab[data-tab="access"]');
-    await expect(page.locator('#panel-access')).toBeVisible();
-    // 서버에서 "지금 내 주소" 를 받아야 자기 차단 판정이 선다 (access-allowlist 와
-    // 같은 전제) — 그 전에 저장하면 확인창이 뜨지 않고 검사가 헛돈다.
-    await expect(page.locator('#acl-you')).not.toHaveText('');
-    await expect(page.locator('#acl-you')).not.toHaveText('(알 수 없음)');
-
-    await page.click('#acl-add');
-    await page.locator('#acl-list .acl-row').last().locator('.acl-value').fill('203.0.113.0/24');
-    await page.locator('#acl-enabled').check();
-    await page.click('#acl-save');
-
-    const inner = page.locator('.ui-modal.acl-confirm');
-    await expect(inner).toBeVisible();
-    // 중첩된 동안 포커스는 **안쪽**에 있다.
-    await expect.poll(async () => (await focusInfo(page))?.inAcl, {
-      timeout: 5000, message: '중첩 모달을 열었는데 포커스가 안쪽으로 들어가지 않았다',
-    }).toBe(true);
-
-    // ① 첫 Escape — 안쪽만 닫힌다. 바깥이 함께 닫히면 사용자는 하던 일을 잃는다.
-    await page.keyboard.press('Escape');
-    await expect(inner).toHaveCount(0);
-    await expect(page.locator('#modal-overlay')).toBeVisible();
-    // 포커스는 바깥 모달로 돌아온다 — 문서로 떨어지면 다음 Tab 이 어디서 시작할지
-    // 알 수 없다.
-    await expect.poll(async () => (await focusInfo(page))?.inSettings, {
-      timeout: 5000, message: '안쪽을 닫은 뒤 포커스가 바깥 모달로 돌아오지 않았다',
-    }).toBe(true);
-
-    // ② 두 번째 Escape — 이제 바깥이 닫히고 연 컨트롤로 돌아간다.
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#modal-overlay')).not.toBeVisible();
-    await expect.poll(async () => (await focusInfo(page))?.id, { timeout: 5000 }).toBe('settings-btn');
-  });
 });
 
 // DESIGN_TOKENS_SRS §3.9 — TC-TOK-21 (FR-TOK-40~42 / M7 `UX-16` 나머지 절반).
@@ -224,9 +98,6 @@ test.describe('모달 골격 — 다섯이 한 벌이다 (FR-TOK-40~42 / UX-16 �
   /** 다섯 골격: 이름 · 여는 법 · 오버레이 · 상자 · 닫는 법. */
   const SKELETONS: { name: string; overlay: string; box: string;
     open: (page: Page) => Promise<void>; close: (page: Page) => Promise<void> }[] = [
-    { name: '설정', overlay: '#modal-overlay', box: '#modal',
-      open: async (p) => { await p.click('#settings-btn') },
-      close: async (p) => { await p.keyboard.press('Escape') } },
     { name: '확인창', overlay: '.confirm-overlay', box: '.confirm-overlay .confirm-box',
       open: async (p) => { await p.evaluate(() => { void (window as any).app.testing.confirmClose('골격 검사') }) },
       close: async (p) => { await p.click('.confirm-overlay .confirm-cancel') } },

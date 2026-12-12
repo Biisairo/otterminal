@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, closeSettings } from './fixtures';
 
 /**
  * TERMINAL_GPU_RENDER_SRS FR-TGR-18 — 보이는 칸만 GPU 로 그린다.
@@ -112,7 +112,7 @@ test('V-TGR-3: 설정을 끄면 곧바로 DOM 으로 돌아가고 글자가 .xte
   const cb = page.locator('#ds-termgpu');
   await expect(cb).toBeChecked();
   await cb.uncheck();
-  await page.click('#modal-close');
+  await closeSettings(page);
 
   await expect.poll(() => gpuState(page).then((s) => `${s.renderer}/${s.canvas}`), { timeout: 10000 }).toBe('dom/0');
   const off = await coverage(page);

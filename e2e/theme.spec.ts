@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, closeSettings } from './fixtures';
 
 test.describe('Theme & settings', () => {
   test('theme change updates CSS variables', async ({ page }) => {
@@ -8,7 +8,7 @@ test.describe('Theme & settings', () => {
 
     // Open settings modal.
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay')).toBeVisible();
+    await expect(page.locator('#area #modal')).toBeVisible();
 
     // SETTINGS_TAB_ORDER_SRS FR-STO-2: 처음 열리는 탭은 Profile 이다 — Theme 를 고른다.
     await page.click('button.mtab[data-tab="theme"]');
@@ -38,14 +38,14 @@ test.describe('Theme & settings', () => {
     expect(newBg).not.toBe(initialBg);
 
     // Close modal.
-    await page.click('#modal-close');
-    await expect(page.locator('#modal-overlay')).not.toBeVisible();
+    await closeSettings(page);
+    await expect(page.locator('#area #modal')).not.toBeVisible();
   });
 
   test('light theme switches to a bright background', async ({ page }) => {
     await waitForInit(page);
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay')).toBeVisible();
+    await expect(page.locator('#area #modal')).toBeVisible();
 
     await page.click('button.mtab[data-tab="theme"]');
     // Pick GitHub Light by name (robust to ordering changes).
@@ -58,13 +58,13 @@ test.describe('Theme & settings', () => {
     expect(m).not.toBeNull();
     const r = parseInt(m![1].substring(0,2), 16);
     expect(r).toBeGreaterThanOrEqual(200);
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
   test('settings modal tabs switch', async ({ page }) => {
     await waitForInit(page);
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay')).toBeVisible();
+    await expect(page.locator('#area #modal')).toBeVisible();
 
     // Shortcuts tab.
     await page.click('button.mtab[data-tab="shortcuts"]');
@@ -76,8 +76,8 @@ test.describe('Theme & settings', () => {
     await expect(page.locator('#panel-statusbar')).toBeVisible();
 
     // Close.
-    await page.click('#modal-close');
-    await expect(page.locator('#modal-overlay')).not.toBeVisible();
+    await closeSettings(page);
+    await expect(page.locator('#area #modal')).not.toBeVisible();
   });
 });
 
@@ -176,8 +176,8 @@ test.describe('시스템 다크/라이트 추종 (FR-STF-1~8)', () => {
   test.afterEach(async ({ page }) => { await follow(page, false) });
 
   async function follow(page: Page, on: boolean) {
-    if (!(await page.locator('#modal-overlay.open').count())) await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay')).toBeVisible();
+    if (!(await page.locator('#area #modal').count())) await page.click('#settings-btn');
+    await expect(page.locator('#area #modal')).toBeVisible();
     await page.click('.mtab[data-tab="theme"]');
     const cb = page.locator('#ds-theme-follow');
     if ((await cb.isChecked()) !== on) {
@@ -220,6 +220,7 @@ test.describe('시스템 다크/라이트 추종 (FR-STF-1~8)', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await waitForInit(page);
     await follow(page, true);
+    await closeSettings(page);
     await page.evaluate((n) => { (window as any).app.testing.setThemeSlots({ dark: n[0], light: n[1] }) }, [DARK, LIGHT]);
     await expect.poll(() => bgOf(page)).toBe(await uiBg(page, DARK));
     const lightBg = await uiBg(page, LIGHT), darkBg = await uiBg(page, DARK);

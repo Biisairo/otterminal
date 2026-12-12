@@ -1,6 +1,5 @@
 import {
-  test, expect, waitForInit, waitSettled, gotoSettled, keepToolBusy,
-} from './fixtures';
+  test, expect, waitForInit, waitSettled, gotoSettled, keepToolBusy, closeSettings } from './fixtures';
 
 // 창 슬롯 — WINDOW_SLOTS_SRS §5 TC-WSL-*
 //
@@ -544,7 +543,7 @@ test.describe('묶음 D — 슬롯 방향', () => {
     await expect(t).toHaveAttribute('data-v', 'horizontal');
     await sw.click();
 
-    await page.click('#modal-close');
+    await closeSettings(page);
     expect(await slotDirOf(page)).toBe('vertical');
     expect(await slotAxis(page)).toBe('vertical');
   });

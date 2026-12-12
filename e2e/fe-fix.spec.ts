@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, closeSettings } from './fixtures';
 
 /**
  * REFACTOR3_FE_FIX_SRS — 리팩토링 3차 마무리에서 사용자가 고친다고 정한 다섯.
@@ -85,7 +85,7 @@ test.describe('FX-2·3 설정 — 칠하기·가드·열 때 다시 읽기', () 
 
   const openTab = async (page: Page, tab: string) => {
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
     await page.click(`.mtab[data-tab="${tab}"]`);
     await expect(page.locator(`#panel-${tab}`)).toBeVisible();
   };
@@ -104,7 +104,7 @@ test.describe('FX-2·3 설정 — 칠하기·가드·열 때 다시 읽기', () 
     const sw = page.locator('#panel-statusbar .sbs-row[data-item="hostname"] input');
     const want = await flipStatus(request, 'hostname');
     await expect.poll(() => sw.isChecked(), { timeout: 10000 }).toBe(want);
-    await page.click('#modal-close');
+    await closeSettings(page);
     const want2 = await flipStatus(request, 'hostname');
     await expect.poll(() => page.evaluate('statusBar.hostname'), { timeout: 10000 }).toBe(want2);
     await page.click('#settings-btn');
@@ -143,7 +143,7 @@ test.describe('FX-2·3 설정 — 칠하기·가드·열 때 다시 읽기', () 
       await openTab(page, 'access');
       const rows = page.locator('#acl-list .acl-row');
       await expect(rows).toHaveCount(0);
-      await page.click('#modal-close');
+      await closeSettings(page);
       await put([{ id: 'x', value: '10.9.9.9', enabled: true }]);
       let inflight = 0, maxInflight = 0;
       const isGet = (q: any) => new URL(q.url()).pathname === '/api/access' && q.method() === 'GET';
@@ -152,7 +152,7 @@ test.describe('FX-2·3 설정 — 칠하기·가드·열 때 다시 읽기', () 
       page.on('requestfailed', (q) => { if (isGet(q)) inflight-- });
       await page.click('#settings-btn');
       await expect(rows).toHaveCount(1, { timeout: 10000 });
-      for (let i = 0; i < 4; i++) { await page.click('#modal-close'); await page.click('#settings-btn') }
+      for (let i = 0; i < 4; i++) { await closeSettings(page); await page.click('#settings-btn') }
       await expect.poll(() => inflight, { timeout: 10000 }).toBe(0);
       expect(maxInflight).toBe(1);
       await expect(rows).toHaveCount(1);

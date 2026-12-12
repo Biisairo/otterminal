@@ -1,6 +1,5 @@
 import {
-  test, expect, waitForInit as fxWaitForInit, waitSettled, gotoSettled,
-} from './fixtures';
+  test, expect, waitForInit as fxWaitForInit, waitSettled, gotoSettled, closeSettings } from './fixtures';
 
 /**
  * CONVENIENCE_SRS 묶음 N — 전경 프로세스 기반 탭 이름 (FR-TAN-*).
@@ -246,7 +245,7 @@ test.describe('전경 프로세스 기반 탭 이름 (묶음 N)', () => {
     await expect(labelOf(page, tab.id)).toHaveText('셸');
     await page.check('#ds-fgnames');
     await expect(labelOf(page, tab.id)).toHaveText('vim');
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
   // V-TAN-14: 파생 이름은 워크스페이스에 저장되지 않는다 (FR-TAN-16).

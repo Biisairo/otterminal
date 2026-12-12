@@ -12,7 +12,7 @@ import { test, expect, waitForInit } from './fixtures';
 /** 설정 모달의 한 탭을 연다. */
 async function openSettings(page: Page, tab: string) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click(`.mtab[data-tab="${tab}"]`);
 }
 
@@ -134,7 +134,7 @@ test.describe('킷 컴포넌트 (KIT_COMPONENTS_SRS)', () => {
   test('TC-CMP-3: 설정 모달의 불리언 컨트롤이 한 모양이다 (FR-CMP-20·22)', async ({ page }) => {
     await waitForInit(page, { clearLocalStorage: true });
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
 
     const all = await boolControls(page);
     expect(all.length, '불리언 컨트롤을 찾지 못했다').toBeGreaterThan(8);
@@ -152,7 +152,7 @@ test.describe('킷 컴포넌트 (KIT_COMPONENTS_SRS)', () => {
   test('TC-CMP-5: 스위치를 켜고 끄면 설정 값이 바뀐다 — 동작은 그대로다 (회귀)', async ({ page }) => {
     await waitForInit(page, { clearLocalStorage: true });
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
     await page.click('.mtab[data-tab="display"]');
 
     const box = page.locator('#ds-tabfix');
@@ -174,7 +174,7 @@ test.describe('킷 컴포넌트 (KIT_COMPONENTS_SRS)', () => {
     // 모바일에서 `#settings-btn` 은 드로어 안에 있다 — 열지 않으면 닿지 않는다.
     await page.click('#m-drawer-toggle');
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
     await page.click('.mtab[data-tab="display"]');
 
     const got = await page.evaluate(() => {
@@ -202,33 +202,7 @@ test.describe('킷 컴포넌트 (KIT_COMPONENTS_SRS)', () => {
    * "머리글 오른쪽의 닫기 X" 라는 계약의 대상이 아니다. 구역에는 닫기가 아니라
    * 접기가 있고, 패널을 닫는 길은 패널의 머리 하나다.
    */
-  const MODALS = [
-    { name: '설정', box: '#modal', head: '.modal-header', open: async (p: Page) => { await p.click('#settings-btn') } },
-  ];
-
-  test('TC-CMP-16: 모달마다 닫기 X 가 머리글 오른쪽에 있다 (FR-CMP-82)', async ({ page }) => {
-    await waitForInit(page, { clearLocalStorage: true });
-    const bad: string[] = [];
-    for (const m of MODALS) {
-      await m.open(page);
-      await expect(page.locator(m.box), `${m.name} 이 열리지 않았다`).toBeVisible({ timeout: 10000 });
-      const s = await page.evaluate(([box, head]) => {
-        const h = document.querySelector(head) as HTMLElement | null;
-        if (!h) return { found: false, right: false };
-        // 닫기는 **머리글 안**에 있고 **오른쪽 끝**이다 — 모달마다 찾는 자리가
-        // 다르면 사용자는 닫는 법을 모달마다 다시 배운다.
-        const x = h.querySelector('.ui-btn-icon');
-        if (!x) return { found: false, right: false };
-        const hr = h.getBoundingClientRect(), xr = (x as HTMLElement).getBoundingClientRect();
-        return { found: true, right: hr.right - xr.right < 24 };
-      }, [m.box, m.head]);
-      if (!s.found) bad.push(`${m.name}: 머리글에 닫기 X 가 없다`);
-      else if (!s.right) bad.push(`${m.name}: 닫기 X 가 오른쪽 끝이 아니다`);
-      await page.keyboard.press('Escape');
-      await expect(page.locator(m.box)).toBeHidden({ timeout: 5000 });
-    }
-    expect(bad).toEqual([]);
-  });
+  const MODALS: { name: string; box: string; head: string; open: (p: Page) => Promise<void> }[] = [];
 
   test('TC-CMP-18: 제목에 수가 없고 배지가 그 옆에 선다 (FR-CMP-80·81)', async ({ page }) => {
     await waitForInit(page, { clearLocalStorage: true });
@@ -269,7 +243,7 @@ test.describe('킷 컴포넌트 (KIT_COMPONENTS_SRS)', () => {
   test('TC-CMP-19: 넘치면 잘린 것이 있음을 페이드가 알린다 (FR-CMP-84)', async ({ page }) => {
     await waitForInit(page, { clearLocalStorage: true });
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
 
     const read = async (tab: string, want: string) => {
       await page.click(`.mtab[data-tab="${tab}"]`);

@@ -38,7 +38,7 @@ let aFp = '';
 
 async function openEdgesTab(page) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  await expect(page.locator('#area #modal')).toBeVisible();
   await page.click('button.mtab[data-tab="edges"]');
   await expect(page.locator('#panel-edges')).toBeVisible();
   await expect(page.locator('#eg-port-state')).not.toHaveText('');

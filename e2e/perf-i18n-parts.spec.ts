@@ -3,7 +3,7 @@ import { join } from 'path';
 
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, openGit, clickGitView, gitFixture, cleanGitFixture } from './fixtures';
+import { test, expect, waitForInit, openGit, clickGitView, gitFixture, cleanGitFixture, closeSettings } from './fixtures';
 import { tmpPath, realPath } from './osenv';
 
 // PERF 3.4.12.9 — 언어 카탈로그 조각 (D-46, perf/M3_BOOT_SCOPE.md §3·§6).
@@ -59,15 +59,15 @@ const leaked = (page: Page) => page.evaluate((keys) => {
 
 async function openSettingsEverywhere(page: Page) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  await expect(page.locator('#area #modal')).toBeVisible();
   const tabs = await page.locator('button.mtab[data-tab]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tab));
   for (const tab of tabs) {
     await page.click(`button.mtab[data-tab="${tab}"]`);
     await expect(page.locator(`#panel-${tab}`)).toBeVisible();
     expect(await leaked(page), 'settings ▸ ' + tab).toEqual([]);
   }
-  await page.click('#modal-close');
-  await expect(page.locator('#modal-overlay')).toBeHidden();
+  await closeSettings(page);
+  await expect(page.locator('#area #modal')).toBeHidden();
 }
 
 async function openGitViews(page: Page) {
@@ -132,6 +132,7 @@ test.describe('PERF 3.4.12.9 언어 조각', () => {
     await page.waitForSelector('#boot', { state: 'detached', timeout: 15000 });
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     // 바꾸기 전 페이지가 설정을 열며 받은 ko 조각은 세지 않는다 — 새 페이지의 요청만 본다.
+    await closeSettings(page);
     seen.parts.length = 0;
     seen.warned.length = 0;
     await page.reload();

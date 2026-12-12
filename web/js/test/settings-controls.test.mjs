@@ -24,7 +24,7 @@ const CTLS = {
 
 function setup() {
   const els = {};
-  for (const id of Object.keys(CTLS)) els[id] = { checked: false, value: '', addEventListener() {}, removeEventListener() {} };
+  for (const id of Object.keys(CTLS)) els[id] = { checked: false, value: '', addEventListener() {}, removeEventListener() {}, closest: () => null };
   const ctx = load(['core/settings-schema.js', ...BASE, ...SETTINGS, 'core/settings-table.js'], {
     globals: {
       App: function App() {}, TIMERS: { disposeOwner() {} },

@@ -14,7 +14,7 @@ import * as path from 'path';
 
 import { APIRequestContext, Page, WebSocketRoute } from '@playwright/test';
 
-import { test, expect, rmTree, switchToEditorRoot, openExplorerSide, openGit } from './fixtures';
+import { test, expect, rmTree, switchToEditorRoot, openExplorerSide, openGit, closeSettings } from './fixtures';
 import { ED_SEL } from './editor';
 import { TMP, realPath, cssPath } from './osenv';
 
@@ -427,7 +427,7 @@ test.describe('코드 탐색 — 진단 (FR-CMR-92)', () => {
       await expect(page.locator('#panel-code')).toBeVisible();
       if (on) await page.check('#lsp-diag');
       else await page.uncheck('#lsp-diag');
-      await page.click('#modal-close');
+      await closeSettings(page);
     };
     await toggle(false);
     await expect.poll(() => diags(page), { timeout: 10000 }).toHaveLength(0);

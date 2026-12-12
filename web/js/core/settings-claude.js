@@ -13,8 +13,7 @@ class ClaudeSection extends SettingsSection {
 
   _cacctPanelShown(){
     const panel=document.getElementById('panel-claude');
-    const overlay=document.getElementById('modal-overlay');
-    return !!(panel&&!panel.hidden&&overlay&&overlay.classList.contains('open'));
+    return !!(panel&&!panel.hidden&&this.app.settings.tab.shown());
   }
 
   /**

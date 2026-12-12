@@ -1,4 +1,4 @@
-import { test, expect, waitForInit, waitSettled } from './fixtures';
+import { test, expect, waitForInit, waitSettled, closeSettings } from './fixtures';
 
 /**
  * 에이전트가 화면을 망가뜨리지 않게 띄운다 (AGENT_RENDER_ENV_SRS · V-ARE-5).
@@ -35,7 +35,7 @@ test('V-ARE-5: Settings ▸ Terminal 의 스위치가 기본 켬이고, 끄면 �
   await expect.poll(() => settings(request).then((s: any) => s.claudeFullscreen),
     { timeout: 10000 }).toBe(true);
 
-  await page.click('#modal-close');
+  await closeSettings(page);
 });
 
 /**
@@ -77,7 +77,7 @@ test('V-ARE-9: Settings ▸ Terminal 의 스크롤 속도가 기본 3 이고, �
     await expect.poll(() => settings(request).then((s: any) => s.claudeScrollSpeed),
       { timeout: 10000 }).toBe(20);
 
-    await page.click('#modal-close');
+    await closeSettings(page);
 
     // 새로고침 뒤에도 남는다 — 기기를 옮겨도 따라와야 하는 값이다.
     await page.reload();
@@ -85,7 +85,7 @@ test('V-ARE-9: Settings ▸ Terminal 의 스크롤 속도가 기본 3 이고, �
     await page.click('#settings-btn');
     await page.click('.mtab[data-tab="terminal"]');
     await expect(page.locator('#ds-scrollspeed')).toHaveValue('20');
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
 /** 다음 spec 이 20 을 물려받지 않게 되돌린다 (`font-size.spec.ts` 와 같은 근거). */

@@ -22,8 +22,8 @@ async function seedLocale(request: any, v: string | null) {
 }
 
 async function openSettingsTab(page: Page, tab: string) {
-  if (!(await page.locator('#modal-overlay').isVisible())) await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  if (!(await page.locator('#area #modal').isVisible())) await page.click('#settings-btn');
+  await expect(page.locator('#area #modal')).toBeVisible();
   await page.click(`button.mtab[data-tab="${tab}"]`);
   await expect(page.locator(`#panel-${tab}`)).toBeVisible();
 }
@@ -67,7 +67,7 @@ async function switchLocale(page: Page, to: string) {
   await page.selectOption('#ds-locale', to);
   await put;
   await nav;
-  await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
+  await page.waitForSelector('#area #modal', { timeout: 15000 });
   await page.waitForSelector('#boot', { state: 'detached', timeout: 15000 });
 }
 

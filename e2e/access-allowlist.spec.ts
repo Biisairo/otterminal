@@ -21,7 +21,7 @@ async function lockedOut(page, you: string) {
 
 async function openAccessTab(page) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  await expect(page.locator('#area #modal')).toBeVisible();
   await page.click('button.mtab[data-tab="access"]');
   await expect(page.locator('#panel-access')).toBeVisible();
   // 패널이 보이는 것과 서버에서 값을 받은 것은 다르다. "지금 내 주소" 가 채워져야

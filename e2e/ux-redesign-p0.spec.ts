@@ -15,7 +15,7 @@ const statusRefs = (page: Page) => page.locator('#status-bar .sb-ref').allTextCo
 const focusZone = (page: Page) => page.evaluate(() => {
   const a = document.activeElement as HTMLElement | null;
   if (!a) return 'none';
-  if (a.closest('#modal-overlay')) return 'settings';
+  if (a.closest('#modal')) return 'settings';
   if (a.closest('.ui-menu')) return 'menu';
   if (a.closest('.xterm')) return 'terminal';
   return 'other';
@@ -39,6 +39,7 @@ test.describe('UX 재설계 0단계', () => {
     await waitForInit(page);
     await focusTerminal(page);
     await page.click('#settings-btn');
+    await page.locator('#area #modal #modal-search').click();
     await expect.poll(() => focusZone(page)).toBe('settings');
     await renderAndSettle(page);
     expect(await focusZone(page)).toBe('settings');

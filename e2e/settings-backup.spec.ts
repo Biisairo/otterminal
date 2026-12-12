@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, closeSettings } from './fixtures';
 
 // SETTINGS_PORTABILITY_SRS §7 — 설정 내보내기·가져오기.
 //
@@ -9,7 +9,7 @@ import { test, expect, waitForInit } from './fixtures';
 
 async function openBackupTab(page) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  await expect(page.locator('#area #modal')).toBeVisible();
   await page.click('button.mtab[data-tab="backup"]');
   await expect(page.locator('#panel-backup')).toBeVisible();
 }
@@ -46,7 +46,7 @@ async function importAndApply(page, obj: any) {
     page.waitForEvent('load'),
     page.click('#bk-apply'),
   ]);
-  await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
+  await page.waitForSelector('#area #modal', { timeout: 15000 });
   expect(await page.evaluate(() => (window as any).__bkMark)).toBeUndefined();
 }
 
@@ -57,7 +57,7 @@ test.describe('Settings export/import', () => {
     await openBackupTab(page);
     await expect(page.locator('#bk-export')).toBeVisible();
     await expect(page.locator('#bk-import')).toBeVisible();
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
   // V-1·V-2: 봉투가 세 계층을 담고, 블롭은 통째로 실린다 (FR-SPT-2·5).

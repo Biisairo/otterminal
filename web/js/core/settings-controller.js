@@ -32,7 +32,9 @@ class SettingsController extends Controller {
     super(app);
     this._sections=new Map();
     this._reading=new Map();
-    this.modal=null;
+    this.view=null;
+    this.search=null;
+    this.tab=new SettingsTab(app);
     this.apply=new SettingsApply(app);
     this.live=new SettingsLive(app);
     this.saveState=new SettingsSaveState(app);
@@ -64,7 +66,7 @@ class SettingsController extends Controller {
    */
   async ready(){
     await Screens.load('settings');
-    if(!this.modal) settingsBuild(this);
+    if(!this.view) settingsBuild(this);
     return this;
   }
 
@@ -112,18 +114,7 @@ class SettingsController extends Controller {
     for(const s of this._sections.values()) s.paint();
   }
 
-  /**
-   * 설정창을 열 때 (`SettingsModal` 의 `onOpen`). 열 때마다 현재 값을 다시 칠한다 — FR-LVC-3 · FR-WBR-10 ·
-   * FR-MMT-6 · FR-UXB-43 · FR-FSS-21: 다른 화면에서 바뀐 값이 이 모달에 옛 상태로 남아 있으면 사용자가 그것을
-   * 켜진 줄로 읽는다. 숫자 입력란도 확정하지 않은 글자(`999` 를 치고 `Esc`)를 여기서 맞춘다. 포커스는 다음
-   * 프레임에 오므로 여기서는 전부 칠해진다.
-   *
-   * 순서가 계약이다(INV-S3) — 모든 섹션을 돌지 않는다. profile 은 검색 비우기 뒤다(REFACTOR3_FE_ESC_SRS FR-FEE-9:
-   * 종전 `#settings-btn` 클릭 리스너 셋의 실행 순서 — 검색 비우기 → 프로필 읽기 → 모바일 머리와 목록 화면).
-   * 목록 화면은 열기·패널 칠하기 뒤여야 한다.
-   */
-  onOpen(modal){
-    const app=this.app;
+  onWake(){
     this._hook('theme','onOpen');
     this._hook('shortcuts','onOpen');
     this._hook('presets','onOpen');
@@ -131,11 +122,8 @@ class SettingsController extends Controller {
     this.paint();
     this._labelSettingsRows();
     this._hook('claude','onOpen');
-    if(app.isMobile&&app.drawerOpen) app.mobile._toggleDrawer(false);
-    if(this._settingsSearchReset) this._settingsSearchReset();
     this._hook('profile','onOpen');
     this._rereadOnOpen();
-    app.mobile.sheets._settingsMobileOnOpen(modal);
   }
 
   /**
@@ -145,7 +133,7 @@ class SettingsController extends Controller {
    *   새:   열 때 고른 패널을 다시 읽는다
    */
   _rereadOnOpen(){
-    const tab=this.modal&&this.modal.current();
+    const tab=this.view&&this.view.current();
     if(!SETTINGS_REREAD.includes(tab)) return;
     const s=this.section(tab);
     if(!s||(s.dirty?s.dirty():settingsPanelDirty(this.app,'panel-'+tab))) return;
@@ -180,17 +168,15 @@ class SettingsController extends Controller {
     if(s) s[name]();
   }
 
-  /**
-   * SANDBOX_PICK_COPY_SRS FR-SPK-7: 설정 화면을 특정 탭으로 연다.
-   *
-   * 여는 절차는 `SettingsModal.open()` 한 자리다(REFACTOR3_FE_ESC_SRS FR-FEE-9). 탭은 탭 요소를 **실제로
-   * 누른다** — 탭별 재조회와 모바일 상세 화면이 그 리스너 안에 있다.
-   */
   async _openSettings(tab){
     await this.ready();
-    this.modal.open();
+    const app=this.app;
+    if(app.isMobile&&app.drawerOpen) app.mobile._toggleDrawer(false);
+    this.search.reset();
+    if(!this.tab.open()) return;
+    app.mobile.sheets._settingsMobileOnOpen(this.view.box);
     if(!tab) return;
-    const tabEl=document.querySelector('#modal .mtab[data-tab="'+tab+'"]');
+    const tabEl=this.view.box.querySelector('.mtab[data-tab="'+tab+'"]');
     if(tabEl) tabEl.click();
   }
 
@@ -209,7 +195,7 @@ class SettingsController extends Controller {
    * 열 때마다 돈다 — 상태바·주기 행은 다시 그려질 수 있다. 멱등이다.
    */
   _labelSettingsRows(){
-    const modal=document.getElementById('modal'); if(!modal) return;
+    const modal=this.view&&this.view.box; if(!modal) return;
     let n=0;
     for(const row of modal.querySelectorAll('.ds-row,.sbs-row')){
       const lab=row.firstElementChild;
@@ -221,40 +207,6 @@ class SettingsController extends Controller {
       if(!lab.id) lab.id='ds-lbl-'+(c.id||String(++n));
       c.setAttribute('aria-labelledby',lab.id);
     }
-  }
-
-  /**
-   * UI_POLISH_SRS FR-UIP-23: 설정 검색. 탭 이름(영어 툴팁도, FR-UXF-40)이나 그 탭 안의 글(항목 라벨·설명)에
-   * 입력이 들어 있는 탭만 목록에 남긴다. 선택지(`<option>`)의 글은 보지 않는다 —
-   * 언어·테마 이름 같은 값이 거의 모든 낱말에 걸린다.
-   * 고른 탭이 걸러지면 남은 첫 탭으로 옮긴다. 모달을 열 때마다 비운다.
-   */
-  _bindSettingsSearch(modal){
-    const input=document.getElementById('modal-search'); if(!input) return;
-    const textOf=root=>{
-      const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>
-        n.parentElement&&n.parentElement.closest('option,select,script,style')
-          ?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
-      let out='';
-      for(let n=w.nextNode();n;n=w.nextNode()) out+=' '+n.nodeValue;
-      return out.toLowerCase();
-    };
-    const apply=()=>{
-      const q=input.value.trim().toLowerCase();
-      const tabs=[...modal.querySelectorAll('.mtab')];
-      for(const tab of tabs){
-        const pn=document.getElementById('panel-'+tab.dataset.tab);
-        tab.hidden=!!q&&!((tab.textContent+' '+tab.title).toLowerCase().includes(q)||(pn&&textOf(pn).includes(q)));
-      }
-      for(const g of modal.querySelectorAll('.mtab-grp')) g.hidden=!!q; // FR-STO-4: 거른 목록에 묶음 이름은 없다
-      const cur=modal.querySelector('.mtab.active');
-      if(cur&&cur.hidden&&!(this.app.isMobile&&modal.dataset.mview==='list')){   // MOBILE_UX_OVERHAUL_SRS FR-MUX-21: 모바일 목록에서는 상세로 넘기지 않는다
-        const first=tabs.find(x=>!x.hidden);
-        if(first) first.click();
-      }
-    };
-    input.addEventListener('input',apply);
-    this._settingsSearchReset=()=>{input.value='';apply()};   // 열 때 비운다(`SettingsController.onOpen`)
   }
 
   /**
@@ -274,4 +226,4 @@ class SettingsController extends Controller {
 // PERF 3.4.12.8: 설정 ▸ Terminal 의 키바 구성이 keybar.js(`keybar` 라이브러리 묶음)를 쓴다.
 // PERF 3.4.12.10: 설정 ▸ Edges 의 망 그림이 `chat` 묶음의 `edges-mesh.js` 를 쓴다(D-47).
 Screens.register('themes');
-Screens.register('settings',{needs:['themes','keybar','chat'],i18n:true});
+Screens.register('settings',{needs:['themes','keybar','chat'],i18n:true,tab:(at)=>at.type===TAB_TYPE_SETTINGS});

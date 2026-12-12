@@ -1,4 +1,4 @@
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, closeSettings } from './fixtures';
 
 /**
  * UNFOCUSED_EDGE_SRS 검증 (V-1 ~ V-7).
@@ -49,7 +49,7 @@ async function setLevel(page: any, level: number) {
   await page.click('#settings-btn');
   await page.click('#modal .mtab[data-tab="display"]');
   await moveRange(page, level);
-  await page.click('#modal-close');
+  await closeSettings(page);
 }
 
 // 세기 슬라이더와 그 표시. 설정 ▸ Display 를 연 상태에서 쓴다.
@@ -124,7 +124,7 @@ test.describe('Unfocused window edge', () => {
     const def = await page.evaluate(() => UFE_LEVEL_DEFAULT);
     await expect(page.locator('#ds-focusedge')).toHaveValue(String(def));
     await expect(page.locator('#ds-focusedge-val')).toHaveText(String(def));
-    await page.click('#modal-close');
+    await closeSettings(page);
 
     await setLevel(page, 0);
     await setWindowFocus(page, false);
@@ -139,7 +139,7 @@ test.describe('Unfocused window edge', () => {
     await page.click('#modal .mtab[data-tab="display"]');
     await expect(page.locator('#ds-focusedge')).toHaveValue('0');
     await expect(page.locator('#ds-focusedge-val')).toHaveText('끔');
-    await page.click('#modal-close');
+    await closeSettings(page);
 
     // 다시 올리면 그 자리에서 산다 — 새로고침을 요구하지 않는다.
     await setLevel(page, def);
@@ -173,6 +173,6 @@ test.describe('Unfocused window edge', () => {
     // 기본값으로 되돌린다 — 다음 스펙이 이 값을 전제하지 않도록.
     const def = await page.evaluate(() => UFE_LEVEL_DEFAULT);
     await moveRange(page, def);
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 });

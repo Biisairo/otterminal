@@ -17,6 +17,7 @@ function elem(id, extra) {
   const ls = {};
   return {
     id, value: '', checked: false, parentNode: null, style: { setProperty() {} }, dataset: {}, attrs: {},
+    closest() { return null },
     listeners: ls,
     addEventListener(t, fn) { (ls[t] ||= []).push(fn) },
     removeEventListener(t, fn) { ls[t] = (ls[t] || []).filter((f) => f !== fn) },
@@ -545,7 +546,8 @@ function bootSetup() {
   const ctx = loadController();
   const log = [];
   for (const c of SECTION_CLASSES) ctx[c].prototype.init = function () { log.push(this.tab) };
-  ctx.SettingsModal = class { constructor(h) { this.h = h } init() { log.push('modal'); return this } };
+  ctx.SettingsView = class { constructor(h) { this.h = h } init() { log.push('modal'); return this } };
+  ctx.SettingsSearch = class { init() { log.push('search'); return this } };
   const btn = { listeners: {}, addEventListener(t, f) { this.listeners[t] = f } };
   ctx.document = { getElementById: (id) => (id === 'modal' ? { id } : id === 'settings-btn' ? btn : null) };
   ctx.applyTabWidth = () => log.push('applyTabWidth');
@@ -560,8 +562,6 @@ function bootSetup() {
   const at = (path) => { const ks = path.split('.'); const n = ks.pop(); return [ks.reduce((o, k) => (o[k] = o[k] || {}), app), n] };
   for (const p of ['settings.saveState.initSaveButtons', 'statusbar.initStatusBar', 'mobile.initMobile', 'mobile.initMobileKeybar',
     'mobile.sheets._initSettingsMobile', 'attn.initAttn']) { const [o, n] = at(p); o[n] = () => log.push(n) }
-  // REFACTOR3_FE_APPCTL_SRS 9a: 검색 배선은 컨트롤러의 것이다.
-  c._bindSettingsSearch = (m) => log.push(m.id === 'modal' ? 'search' : 'search?');
   return { ctx, c, log, btn };
 }
 
@@ -572,7 +572,7 @@ test('TC-FES-4·D-41: 부팅의 init 은 섹션 없이 부팅 몫만 옛 상대 
   assert.deepEqual(log, ['applyTabWidth', 'applyUiFontScale', 'applyChatFontScale', 'themeFollow', ...BOOT_PART]);
   assert.equal(c.all().length, 0, '부팅에 섹션이 섰다');
   assert.equal(c.section('theme'), null);
-  assert.equal(c.modal, null);
+  assert.equal(c.view, null);
   assert.equal(typeof btn.listeners.click, 'function');
 });
 
@@ -586,7 +586,7 @@ test('TC-FES-4·D-41: 처음 열 때 settingsBuild 가 열기 몫을 옛 상대 
   assert.ok(c.section('theme') instanceof ctx.ThemeSection);
   assert.ok(c.section('theme') instanceof ctx.SettingsSection);
   assert.equal(c.section('nope'), null);
-  assert.equal(typeof c.modal.h.onOpen, 'function');
+  assert.equal(typeof c.view.h.onTab, 'function');
 });
 
 test('TC-FES-4·D-41: ready 는 settings 묶음을 싣고 한 번만 세운다', async () => {
@@ -614,28 +614,38 @@ test('TC-FES-4: initModal 은 컨트롤러의 init 하나이고 _init 호출이 
   for (const n of ['_settingsOnOpen', '_settingsOnTab', 'initPresets', 'initPollingSettings']) assert.ok(!names.has(n), 'App 원형에 남았다: ' + n);
 });
 
-test('TC-FES-4: 열 때는 theme → shortcuts → presets → display → 칠하기 → 라벨 → claude → 서랍 → 검색 비우기 → profile → 모바일, 다른 섹션은 부르지 않는다', () => {
+test('TC-FES-4: 보일 때는 theme → shortcuts → presets → display → 칠하기 → 라벨 → claude → profile, 다른 섹션은 부르지 않는다', () => {
   const ctx = loadController();
   const log = [];
-  const app = {
-    isMobile: true, drawerOpen: true,
-    mobile: { _toggleDrawer: (v) => log.push('drawer:' + v), sheets: { _settingsMobileOnOpen: (m) => log.push('mobile:' + m) } },
-  };
-  const c = new ctx.SettingsController(app);
+  const c = new ctx.SettingsController({});
   c.paint = () => log.push('paint');
-  // REFACTOR3_FE_APPCTL_SRS 9a: 라벨과 검색 비우기는 컨트롤러의 것이다.
   c._labelSettingsRows = () => log.push('label');
-  c._settingsSearchReset = () => log.push('search');
   for (const tab of ['code', 'profile', 'claude', 'display', 'presets', 'shortcuts', 'theme', 'sandbox']) {
     c.start({ tab, init() {}, onOpen: () => log.push(tab), onTab: () => log.push('tab:' + tab) });
   }
-  c.onOpen('M');
-  assert.deepEqual(log, ['theme', 'shortcuts', 'presets', 'display', 'paint', 'label', 'claude', 'drawer:false', 'search',
-    'profile', 'mobile:M']);
+  c.onWake();
+  assert.deepEqual(log, ['theme', 'shortcuts', 'presets', 'display', 'paint', 'label', 'claude', 'profile']);
   log.length = 0;
   c.onTab('sandbox');
   c.onTab('nope');
   assert.deepEqual(log, ['tab:sandbox']);
+});
+
+test('TC-STB-2: 열기는 서랍 → 검색 비우기 → 탭 열기 → 모바일 목록 → 갈래 순이다', async () => {
+  const ctx = loadController();
+  const log = [];
+  const app = {
+    isMobile: true, drawerOpen: true,
+    mobile: { _toggleDrawer: (v) => log.push('drawer:' + v), sheets: { _settingsMobileOnOpen: (m) => log.push('mobile:' + m.id) } },
+  };
+  const c = new ctx.SettingsController(app);
+  const box = { id: 'M', querySelector: (s) => ({ click: () => log.push('pick:' + s) }) };
+  c.ready = async () => c;
+  c.view = { box };
+  c.search = { reset: () => log.push('search') };
+  c.tab = { open: () => { log.push('open'); return {} } };
+  await c._openSettings('shortcuts');
+  assert.deepEqual(log, ['drawer:false', 'search', 'open', 'mobile:M', 'pick:.mtab[data-tab="shortcuts"]']);
 });
 
 // ── REFACTOR3_FE_FIX_SRS FX-2 ─────────────────────────────────────────────
@@ -690,7 +700,7 @@ function rereadSetup(active, dirty) {
   const c = new ctx.SettingsController(app);
   c.paint = () => {};
   c._labelSettingsRows = () => {};
-  c.modal = { current: () => active.tab };
+  c.view = { current: () => active.tab };
   const reads = [];
   const pending = {};
   for (const tab of ['access', 'sandbox', 'edges', 'telegram', 'server', 'profile', 'display']) {
@@ -702,27 +712,27 @@ function rereadSetup(active, dirty) {
 test('TC-FFX-7: 열 때 고른 탭이 다섯 서버 패널 가운데 하나이고 수정이 없으면 그 섹션만 다시 읽는다', () => {
   for (const tab of ['access', 'sandbox', 'edges', 'telegram', 'server']) {
     const { c, reads } = rereadSetup({ tab }, new Set());
-    c.onOpen('M');
+    c.onWake();
     assert.deepEqual(reads, [tab], tab);
   }
   for (const tab of ['display', 'profile', null]) {
     const { c, reads } = rereadSetup({ tab }, new Set());
-    c.onOpen('M');
+    c.onWake();
     assert.deepEqual(reads, [], String(tab));
   }
 });
 
 test('TC-FFX-7: 저장하지 않은 수정이 있으면 열 때 다시 읽지 않는다 (FR-FFX-10)', () => {
   const { c, reads } = rereadSetup({ tab: 'access' }, new Set(['panel-access']));
-  c.onOpen('M');
+  c.onWake();
   assert.deepEqual(reads, []);
 });
 
 test('TC-FFX-7: 읽기는 섹션마다 하나만 난다 — 비행 중의 열기·탭 누르기는 같은 약속이고, 끝나면 새로 읽는다 (FR-FFX-11)', async () => {
   const { c, reads, pending } = rereadSetup({ tab: 'edges' }, new Set());
-  c.onOpen('M');
+  c.onWake();
   const p1 = c.onTab('edges');
-  c.onOpen('M');
+  c.onWake();
   const p2 = c.onTab('edges');
   assert.equal(p1, p2);
   assert.deepEqual(reads, ['edges']);

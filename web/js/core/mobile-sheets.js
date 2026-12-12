@@ -22,9 +22,8 @@ class MobileSheets extends Controller {
     const b=document.body;
     const mob=this.app.isMobile;
     if(mob) this.app.mobile._revealActiveTab(false);
-    const ov=document.getElementById('modal-overlay');
     const ag=document.getElementById('agents-panel');
-    const sheet=mob&&(!!this.app.drawerOpen||!!(ag&&ag.classList.contains('open'))||!!(ov&&ov.classList.contains('open')));
+    const sheet=mob&&(!!this.app.drawerOpen||!!(ag&&ag.classList.contains('open')));
     const noKb=mob&&(sheet||!this.app.tool.search.focusedTerminal());
     const changed=b.classList.contains('m-no-kb')!==noKb;
     b.classList.toggle('m-sheet',sheet);
@@ -51,21 +50,13 @@ class MobileSheets extends Controller {
    * 먼저 연 설정 닫기보다 먼저 돈다(FR-FEE-6). 서랍·Activity 의 Esc(FR-MUX-14)는 두 패널이 진다(FR-FEE-5).
    */
   _initSettingsMobile(){
-    const overlay=document.getElementById('modal-overlay');
     const modal=document.getElementById('modal');
-    if(!overlay||!modal) return;
+    if(!modal) return;
     modal.querySelectorAll('.mtab').forEach(tab=>tab.addEventListener('click',()=>this._settingsView(modal,'detail')));
     this._settingsDetailEsc={
-      active:()=>this.app.isMobile&&overlay.classList.contains('open')&&modal.dataset.mview==='detail',
+      active:()=>this.app.isMobile&&this.app.settings.tab.shown()&&modal.dataset.mview==='detail',
       close:()=>this._settingsView(modal,'list'),
     };
-    // FR-MUX-13: 닫는 길이 셋이다(닫기·바깥·Escape) — 열림 표식 하나를 지켜본다.
-    if(this._settingsOverlayMo) this._settingsOverlayMo.disconnect();
-    this._settingsOverlayMo=new MutationObserver(()=>{
-      this.mobileChromeSync();
-      if(!overlay.classList.contains('open')) EscapeStack.remove(this._settingsDetailEsc);   // FR-FEE-6
-    });
-    this._settingsOverlayMo.observe(overlay,{attributes:true,attributeFilter:['class']});
   }
 
   /** 설정을 열 때 — 모바일 머리를 세우고 목록 화면으로 간다. 열기·패널 칠하기 뒤에 부른다(FR-FEE-9). */

@@ -203,32 +203,28 @@ test('TC-FED-5 UIKit.modal 은 KitModal 에 맡긴다 — 닫는 길이 여럿�
 
 function settingsDom() {
   const ids = {};
-  const overlay = el('div'); ids['modal-overlay'] = overlay;
-  const modal = el('div'); ids.modal = modal; overlay.appendChild(modal);
+  const modal = el('div'); ids.modal = modal;
   const tabs = modal.appendChild(el('div', 'modal-tabs'));
   const tA = tabs.appendChild(el('button', 'mtab active')); tA.dataset.tab = 'a';
   const tB = tabs.appendChild(el('button', 'mtab')); tB.dataset.tab = 'b';
   const body = modal.appendChild(el('div', 'modal-body'));
   const pA = body.appendChild(el('div', 'mpanel')); pA.id = 'panel-a'; ids['panel-a'] = pA;
   const pB = body.appendChild(el('div', 'mpanel')); pB.id = 'panel-b'; ids['panel-b'] = pB; pB.hidden = true;
-  ids['settings-btn'] = el('button');
-  ids['modal-close'] = el('button');
-  return { ids, overlay, modal, tabs, tA, tB, pA, pB };
+  return { ids, modal, tabs, tA, tB, pA, pB };
 }
 
 function settingsSetup() {
   const d = settingsDom();
   const e = env(d.ids);
-  const ctx = loadDialog(e, ['core/settings-modal.js'], ['SettingsModal']);
-  const calls = { open: 0, tab: [] };
-  const sm = new ctx.SettingsModal({ onOpen: () => { calls.open++ }, onTab: (n) => calls.tab.push(n) }).init();
-  return { d, e, ctx, sm, calls };
+  const ctx = loadDialog(e, ['core/settings-view.js'], ['SettingsView']);
+  const calls = { tab: [] };
+  const sv = new ctx.SettingsView({ onTab: (n) => calls.tab.push(n) }).init();
+  return { d, e, ctx, sv, calls };
 }
 
-test('TC-FED-6 SettingsModal — 탭 줄 속성, 열기·닫기 길 셋, 두 번 닫기', () => {
-  const { d, e, ctx, sm, calls } = settingsSetup();
-  assert.equal(d.ids['settings-btn'].listeners.click, undefined, '모달이 설정 단추를 걸었다');
-  assert.ok(sm instanceof ctx.Dialog);
+test('TC-FED-6 SettingsView — 탭 줄 속성을 세우고 대화상자가 아니다 (SETTINGS_TAB_SRS FR-STB-9)', () => {
+  const { d, e, ctx, sv } = settingsSetup();
+  assert.ok(!(sv instanceof ctx.Dialog));
   assert.equal(d.tabs.attrs.role, 'tablist');
   assert.equal(d.tA.attrs.role, 'tab');
   assert.equal(d.tA.attrs['aria-controls'], 'panel-a');
@@ -236,42 +232,11 @@ test('TC-FED-6 SettingsModal — 탭 줄 속성, 열기·닫기 길 셋, 두 번
   assert.equal(d.tB.attrs['aria-selected'], 'false');
   assert.equal(d.pB.attrs.role, 'tabpanel');
   assert.equal(d.pB.attrs['aria-labelledby'], d.tB.id);
-
-  sm.open();   // 설정 단추는 SettingsController 가 건다 — 묶음을 싣고 이것을 부른다 (PERF D-41)
-  assert.ok(d.overlay.classList.contains('open'));
-  assert.equal(sm.isOpen(), true);
-  assert.equal(e.stack[0].spec.labelledBy, '.modal-title');
-  assert.equal(e.stack[0].spec.returnTo, d.ids['settings-btn']);
-  assert.equal(calls.open, 1);
-  assert.deepEqual(e.log, ['dialogOpen', 'fade']);
-
-  d.ids['modal-close'].listeners.click();
-  assert.ok(!d.overlay.classList.contains('open'));
-  assert.deepEqual(e.log.slice(2).sort(), ['release', 'unfade'], '닫을 때 풀 것 둘');
-  sm.close();
-  assert.equal(e.log.length, 4, '닫힌 뒤의 close 가 무언가를 했다');
-
-  sm.open();
-  d.overlay.listeners.click({ target: d.modal });
-  assert.ok(sm.isOpen(), '상자 안 클릭으로 닫혔다');
-  d.overlay.listeners.click({ target: d.overlay });
-  assert.ok(!sm.isOpen(), '바깥 클릭으로 닫히지 않았다');
-
-  sm.open();
-  const S = ctx.EscapeStack;
-  assert.equal(S._items.length, 1);
-  assert.equal(S._items[0].phase, 'bubble', 'Esc 는 버블 층이다');
-  const k = key('Escape');
-  assert.equal(S.handle(k, 'capture'), false);
-  assert.equal(S.handle(k, 'bubble'), true);
-  assert.ok(!sm.isOpen());
-  assert.ok(k.prevented);
-  assert.ok(!k.stopped, '전파를 끊었다');
-  assert.equal(S._items.length, 0, '닫힌 뒤에도 Esc 항목이 남았다');
-  assert.equal(calls.open, 3);
+  assert.equal(e.stack.length, 0);
+  assert.equal(ctx.EscapeStack._items.length, 0);
 });
 
-test('TC-FED-6 SettingsModal.select 는 탭·aria·패널을 함께 고치고 onTab 을 부른다', () => {
+test('TC-FED-6 SettingsView.select 는 탭·aria·패널을 함께 고치고 onTab 을 부른다', () => {
   const { d, calls } = settingsSetup();
   d.tB.listeners.click();
   assert.ok(!d.tA.classList.contains('active'));

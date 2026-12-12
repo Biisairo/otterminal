@@ -1,23 +1,23 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, closeSettings } from './fixtures';
 
 /**
  * 설정 창을 한 번 세우고 닫는다 (PERF D-41). 섹션은 설정을 처음 열 때 서므로, 섹션의 계약(`savePreset` 등)을 부르는
  * 스펙은 먼저 이것을 기다린다.
  */
-const settingsBuilt = (page: Page) => page.evaluate(async () => {
-  await (window as any).app.testing.openSettings();
-  (document.getElementById('modal-close') as HTMLElement).click();
-});
+const settingsBuilt = async (page: Page) => {
+  await page.evaluate(() => (window as any).app.testing.openSettings());
+  await closeSettings(page);
+};
 
 test.describe('Settings & configuration', () => {
   test('settings modal opens and closes', async ({ page }) => {
     await waitForInit(page);
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay')).toBeVisible();
-    await page.click('#modal-close');
-    await expect(page.locator('#modal-overlay')).not.toBeVisible();
+    await expect(page.locator('#area #modal')).toBeVisible();
+    await closeSettings(page);
+    await expect(page.locator('#area #modal')).not.toBeVisible();
   });
 
   /**
@@ -28,7 +28,7 @@ test.describe('Settings & configuration', () => {
   test('settings panels and custom editor hide by [hidden], not inline display', async ({ page }) => {
     await waitForInit(page);
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay')).toBeVisible();
+    await expect(page.locator('#area #modal')).toBeVisible();
     const state = () => page.evaluate(() => ({
       inline: [...document.querySelectorAll<HTMLElement>('#modal .mpanel, #custom-editor')]
         .filter((el) => el.style.display !== '').map((el) => el.id),
@@ -50,13 +50,13 @@ test.describe('Settings & configuration', () => {
     await page.click('#custom-toggle');
     await expect(page.locator('#custom-editor')).toBeHidden();
     expect((await state()).editorHidden).toBe(true);
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
   test('shortcuts tab shows key bindings', async ({ page }) => {
     await waitForInit(page);
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay')).toBeVisible();
+    await expect(page.locator('#area #modal')).toBeVisible();
 
     await page.click('button.mtab[data-tab="shortcuts"]');
     await expect(page.locator('#panel-shortcuts')).toBeVisible();
@@ -65,13 +65,13 @@ test.describe('Settings & configuration', () => {
     const entryCount = await page.locator('#panel-shortcuts .sc-row').count();
     expect(entryCount).toBeGreaterThan(0);
 
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
   test('statusbar tab shows options', async ({ page }) => {
     await waitForInit(page);
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay')).toBeVisible();
+    await expect(page.locator('#area #modal')).toBeVisible();
 
     await page.click('button.mtab[data-tab="statusbar"]');
     await expect(page.locator('#panel-statusbar')).toBeVisible();
@@ -80,7 +80,7 @@ test.describe('Settings & configuration', () => {
     const sbsCount = await page.locator('#panel-statusbar .sbs-row').count();
     expect(sbsCount).toBeGreaterThan(0);
 
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
   test('theme persists after refresh', async ({ page }) => {
@@ -97,7 +97,7 @@ test.describe('Settings & configuration', () => {
       getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
     );
 
-    await page.click('#modal-close');
+    await closeSettings(page);
     await page.reload();
     await waitForInit(page);
 
@@ -236,7 +236,7 @@ test.describe('프로필 이름', () => {
     await expect(page).toHaveTitle(new RegExp(NAME + '$'));
 
     // 새로고침 뒤에도 그 이름이고, Edges 는 이름#번호를 보여 준다.
-    await page.click('#modal-close');
+    await closeSettings(page);
     await page.reload();
     await waitForInit(page);
     await expect(page).toHaveTitle(new RegExp(NAME + '$'));

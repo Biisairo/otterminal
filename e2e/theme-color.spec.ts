@@ -13,7 +13,7 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i
 
 async function openTheme(page: Page) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click('.mtab[data-tab="theme"]');
   await expect(page.locator('#panel-theme')).toBeVisible();
 }

@@ -125,25 +125,6 @@ test.describe('UNSLOP2 — 다른 화면이 쥔 칸 (FR-UN2-U3-1~5)', () => {
   });
 });
 
-test.describe('UNSLOP2 — 포커스 테두리 (FR-UN2-C6-1)', () => {
-  test('마우스로 열고 닫은 설정 뒤 톱니 단추에는 테두리가 없고, 키를 누르면 선다', async ({ page }) => {
-    await waitForInit(page, { mode: 'desktop' });
-    const ring = () => page.evaluate(() => {
-      const a = document.activeElement as HTMLElement;
-      const cs = getComputedStyle(a);
-      return { id: a.id, ring: !(cs.outlineStyle === 'none' || cs.outlineColor === 'rgba(0, 0, 0, 0)') };
-    });
-    await page.locator('#settings-btn').click();
-    await expect(page.locator('#modal-close')).toBeVisible();
-    await expect.poll(async () => (await ring()).id).toBe('modal-close');
-    await page.locator('#modal-close').click();
-    await expect.poll(async () => (await ring()).id).toBe('settings-btn');
-    expect((await ring()).ring).toBe(false);
-    await page.keyboard.press('Escape');
-    await expect.poll(async () => (await ring()).ring).toBe(true);
-  });
-});
-
 test.describe('UNSLOP2 — 레일 배지 (FR-UN2-P7-1)', () => {
   test('레일의 배지는 아이콘과 겹치지 않고 탭 안에 선다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop' });
@@ -198,7 +179,7 @@ test.describe('UNSLOP2 — Claude 자동 전환 폼 (FR-UN2-C2-1)', () => {
   test('라벨·입력 2열이고 켜고 끄는 상태는 스위치 하나로만 말한다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
     await page.click('.mtab[data-tab="claude"]');
     const box = page.locator('#panel-claude .cacct-set-auto');
     await expect(box).toBeVisible({ timeout: 15000 });
@@ -222,7 +203,7 @@ test.describe('UNSLOP2 — 저장 단추 자리 (FR-UN2-C1-1)', () => {
   test('프로필·간선·Claude 의 저장 단추는 카드 아래 오른쪽 끝에 같은 크기로 선다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 800 } });
     await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
     const at = async (tab: string, sel: string) => {
       await page.click('.mtab[data-tab="' + tab + '"]');
       const b = page.locator(sel);

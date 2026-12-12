@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, resetThemeSettings } from './fixtures';
+import { test, expect, waitForInit, resetThemeSettings, closeSettings } from './fixtures';
 
 // PERF 3.4.12.6 — 기본 두 테마만 부팅에 있고 나머지는 `themes` 묶음이다 (M3_BOOT_SCOPE §3·§6).
 // 테마는 서버 설정에 남는다 — 각 시험은 끝에 기본 테마·추종 꺼짐으로 되돌린다.
@@ -17,8 +17,8 @@ const termBg = (page: Page) => page.evaluate(() => {
 });
 
 async function openThemeTab(page: Page) {
-  if (!(await page.locator('#modal-overlay.open').count())) await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  if (!(await page.locator('#area #modal').count())) await page.click('#settings-btn');
+  await expect(page.locator('#area #modal')).toBeVisible();
   await page.click('.mtab[data-tab="theme"]');
 }
 
@@ -32,12 +32,14 @@ async function pickTheme(page: Page, name: string) {
   await openThemeTab(page);
   const item = page.locator('#theme-list .tl-item').filter({ hasText: new RegExp('^' + name + '$') });
   await saved(page, () => item.click());
+  await closeSettings(page);
 }
 
 async function follow(page: Page, on: boolean) {
   await openThemeTab(page);
   const cb = page.locator('#ds-theme-follow');
   if ((await cb.isChecked()) !== on) await saved(page, () => cb.click());
+  await closeSettings(page);
 }
 
 function countThemes(page: Page) {

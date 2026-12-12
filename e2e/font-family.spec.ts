@@ -3,7 +3,7 @@ import * as path from 'path';
 
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, rmTree, enterExplorer } from './fixtures';
+import { test, expect, waitForInit, rmTree, enterExplorer, closeSettings } from './fixtures';
 import { TMP, realPath } from './osenv';
 
 const j = (...p: string[]) => path.join(...p);
@@ -35,10 +35,13 @@ const probeFont = (page: Page, token: string) => page.evaluate((tk) => {
   return v;
 }, token);
 
-const termFamily = (page: Page) => page.evaluate(() => {
-  const t = (window as any).app.testing.focusedTerminal();
-  return t && t.term ? String(t.term.options.fontFamily) : null;
-});
+const termFamily = async (page: Page) => {
+  if (await page.locator('#area #modal').count()) await closeSettings(page);
+  return page.evaluate(() => {
+    const t = (window as any).app.testing.focusedTerminal();
+    return t && t.term ? String(t.term.options.fontFamily) : null;
+  });
+};
 
 const termCols = (page: Page) => page.evaluate(() => {
   const t = (window as any).app.testing.focusedTerminal();
@@ -49,7 +52,7 @@ const blob = async (request: any) => (await request.get('/api/settings')).json()
 
 async function openPanel(page: Page, tab: string) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click(`.mtab[data-tab="${tab}"]`);
   await expect(page.locator(`#panel-${tab}`)).toBeVisible({ timeout: 10000 });
 }
@@ -86,6 +89,7 @@ test.describe('글꼴 설정 (FONT_FAMILY_SETTING_SRS)', () => {
       const pv = await page.locator('#ds-termfont-preview').evaluate((e) => getComputedStyle(e).fontFamily);
       expect(pv).toContain(MISSING_MONO);
 
+      await openPanel(page, 'terminal');
       await setFont(page, '#ds-termfont', '');
       await expect(page.locator('#ds-termfont-missing')).toBeHidden();
       await expect.poll(() => termFamily(page), { timeout: 10000 }).toMatch(/^'Menlo',/);
@@ -104,6 +108,7 @@ test.describe('글꼴 설정 (FONT_FAMILY_SETTING_SRS)', () => {
     await expect.poll(edFam, { timeout: 15000 }).toMatch(/^Menlo,/);
     await openPanel(page, 'terminal');
     await setFont(page, '#ds-termfont', MISSING_MONO);
+    await closeSettings(page);
     await expect.poll(edFam, { timeout: 10000 }).toContain(MISSING_MONO);
   });
 
@@ -115,6 +120,7 @@ test.describe('글꼴 설정 (FONT_FAMILY_SETTING_SRS)', () => {
     await expect.poll(async () => (await blob(request)).uiFontFamily, { timeout: 10000 }).toBe(MISSING_SANS);
     expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain(MISSING_SANS);
     expect(await probeFont(page, '--mono')).toMatch(/^Menlo,/);
+    await closeSettings(page);
     await page.reload();
     await waitForInit(page);
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).fontFamily), { timeout: 10000 }).toContain(MISSING_SANS);
@@ -154,7 +160,7 @@ test.describe('글꼴 설정 (FONT_FAMILY_SETTING_SRS)', () => {
     await expect(pop.locator('.fnt-item')).toHaveCount(2);
     await page.locator('#ds-termfont').press('Escape');
     await expect(pop).toHaveCount(0);
-    await expect(page.locator('#modal-overlay')).toHaveClass(/open/);
+    await expect(page.locator('#area #modal')).toBeVisible();
 
     await page.locator('#ds-termfont').fill('');
     await page.click('#ds-termfont-list');

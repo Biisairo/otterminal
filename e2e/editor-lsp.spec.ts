@@ -55,7 +55,7 @@ async function fetchStatus(request: any): Promise<Server[]> {
 
 async function openCodePanel(page: any) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  await expect(page.locator('#area #modal')).toBeVisible();
   await page.click('button.mtab[data-tab="code"]');
   await expect(page.locator('#panel-code')).toBeVisible();
 }

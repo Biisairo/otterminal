@@ -103,30 +103,4 @@ test.describe('모달 골격 다섯의 접근성 계약 (KIT_APPLICATION_SRS 묶
     expect(bad).toEqual([]);
   });
 
-  test('TC-KIT-12: 중첩 모달의 Escape 가 위에서부터 닫는다 (FR-KIT-27 / FR-A11Y-18)', async ({ page }) => {
-    await waitForInit(page, { clearLocalStorage: true });
-    // 설정 모달 위에 git 확인창을 얹는다 — 골격이 서로 다른 두 겹이다.
-    await page.click('#settings-btn');
-    await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
-    await page.evaluate(async () => {
-      await (window as any).app.testing.loadScreen('git');
-      (window as any).GitConfirm.open({ action: 'discard', title: '중첩 검사', targets: ['a.txt'], run: async () => ({ ok: true }) });
-    });
-    await expect(page.locator('#git-confirm .gc-box')).toBeVisible({ timeout: 10000 });
-
-    // 위가 먼저 닫힌다.
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#git-confirm .gc-box')).toBeHidden({ timeout: 5000 });
-    await expect(page.locator('#modal-overlay.open'), '아래 모달까지 함께 닫혔다').toBeVisible();
-    // 위가 닫힌 뒤 포커스는 아래 모달 안이어야 한다 — 밖으로 떨어지면 다음 `Tab` 이
-    // 문서 맨 앞에서 시작한다 (`dialogOpen` 의 복귀 주석).
-    const inLower = await page.evaluate(() => {
-      const m = document.getElementById('modal');
-      return !!m && m.contains(document.activeElement);
-    });
-    expect(inLower, '위가 닫힌 뒤 포커스가 아래 모달 밖으로 떨어졌다').toBe(true);
-
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#modal-overlay.open')).toBeHidden({ timeout: 5000 });
-  });
 });

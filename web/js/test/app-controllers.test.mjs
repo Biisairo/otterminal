@@ -83,7 +83,7 @@ function assertContractOwner(n, appProto) {
 const ISSUES = {
   '9a': {
     ctl: ['core/edges-controller.js', 'core/update-controller.js', 'core/settings-apply.js', 'core/settings-live.js',
-      'core/settings-save-state.js', 'core/settings-controller.js'],
+      'core/settings-save-state.js', 'core/settings-tab.js', 'core/settings-controller.js'],
     gone: ['core/app-edges.js', 'core/app-edges-mesh.js', 'core/app-polling.js', 'core/app-update.js', 'core/app-settings.js',
       'core/app-settings-init.js', 'core/app-lsp.js', 'core/app-runs.js'],
     plainNow: ['core/settings-live.js', 'core/settings-save-state.js'],

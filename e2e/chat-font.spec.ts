@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, stubTopic } from './fixtures';
+import { test, expect, waitForInit, stubTopic, closeSettings } from './fixtures';
 
 // CHAT_TELEGRAM_UX_SRS 묶음 F — 채팅 글자 크기 (V-CTU-52).
 
@@ -40,8 +40,9 @@ async function setNum(page: Page, sel: string, v: number) {
   await expect(num).toBeVisible();
   await num.fill(String(v));
   await num.blur();
-  await page.click('#modal-close');
-  await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/);
+  await closeSettings(page);
+  await expect(page.locator('#area #modal')).toHaveCount(0);
+  await page.evaluate(() => { const a = (window as any).app; a.layout.switchWindow(a.chat.window.chatWindow().id) });
 }
 
 const px = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));

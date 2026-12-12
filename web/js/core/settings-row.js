@@ -16,11 +16,44 @@
  *   이전: 탭 폭 행만 가드가 있었다(D-FES-2) — 나머지 다섯은 입력 중에 방송을 받으면 글자가 쓰이는 값으로 바뀌었다(실측)
  *   새:   여섯 모두 가드. 포커스가 떠날 때(`blur`) 쓰이는 값으로 고친다
  */
+function settingsStdMount(section,row,el){
+  const line=el.closest('.ds-row,.set-row');
+  if(!line||!line.firstElementChild) return null;
+  const box=document.createElement('span');
+  box.className='std';
+  box.hidden=true;
+  const mod=document.createElement('span');
+  mod.className='std-mod';
+  mod.textContent=t('settings.modified');
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.className='ui-btn ui-btn-sm std-reset';
+  btn.textContent=t('settings.reset_default');
+  btn.title=t('settings.reset_default');
+  box.append(mod,btn);
+  line.firstElementChild.after(box);
+  section.listen(btn,'click',()=>settingsStdReset(section,row));
+  return box;
+}
+
+function settingsStdReset(section,row){
+  const d=row.decl, app=row.app;
+  SETTINGS_ACCESS[d.key].set.call(app,SETTINGS_BY_KEY[d.key].def);
+  if(d.after) d.after.call(section);
+  app.settings.apply.saveSettings();
+  app.settings.paint();
+}
+
+function settingsStdPaint(row){
+  if(row.std) row.std.hidden=!settingModified(row.decl.key,row.value());
+}
+
 class FormRow {
   constructor(decl){
     this.decl=decl;
     this.el=null;
     this.app=null;
+    this.std=null;
   }
 
   bind(section){
@@ -29,6 +62,7 @@ class FormRow {
     this.el=document.getElementById(d.id);
     const el=this.el;
     if(!el) return this;
+    this.std=settingsStdMount(section,this,el);
     const app=this.app;
     const set=v=>SETTINGS_ACCESS[d.key].set.call(app,v);
     const after=()=>{ if(d.after) d.after.call(section) };
@@ -36,12 +70,14 @@ class FormRow {
       section.listen(el,'change',()=>{
         set(el.checked);
         after();
+        settingsStdPaint(this);
         app.settings.apply.saveSettings();
       });
     }else if(d.kind==='number'){
       section.listen(el,'input',()=>{
         set(clampSetting(d.key,el.value));
         after();
+        settingsStdPaint(this);
         app.settings.apply._saveSettingsSoon(d.id);
       });
       section.listen(el,'blur',()=>{
@@ -64,5 +100,6 @@ class FormRow {
     if(!el) return;
     if(this.decl.kind==='check') el.checked=!!this.value();
     else if(!(this.decl.guard&&el===document.activeElement)) el.value=String(this.value());
+    settingsStdPaint(this);
   }
 }

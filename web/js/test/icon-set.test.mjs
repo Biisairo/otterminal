@@ -26,7 +26,7 @@ const MEANINGS = [
   { id: 'sandbox', symbols: ['container'], face: true, uses: [html('add-sandbox-window', 'container'), ['js/ui/sidebar-tabs.js', /icon:'container'/]] },
   { id: 'preset', symbols: ['bookmark'], face: true, uses: [html('add-preset', 'bookmark'), ['js/core/settings-presets.js', /icon:'bookmark'/]] },
   { id: 'presetload', symbols: ['play'], uses: [['js/core/settings-presets.js', /icon:'play'/]] },
-  { id: 'close', symbols: ['x'], uses: [html('search-close', 'x'), html('modal-close', 'x'), ['js/ui/kit-modal.js', /icon:'x'/],
+  { id: 'close', symbols: ['x'], uses: [html('search-close', 'x'), ['js/ui/kit-modal.js', /icon:'x'/],
     ['js/ui/file-editor-find.js', /iconHTML\('x'\)/], ['js/ui/file-editor-peek.js', /iconHTML\('x'\)/], ['js/ui/file-tree-paint.js', /icon:'x'/],
     ['js/ui/renderer-pane-wire.js', /iconHTML\('x'/], ['js/ui/sidebar-list.js', /UIKit\.icon\('x'/], ['js/core/mobile-controller.js', /UIKit\.icon\('x'\)/],
     ['js/ui/renderer-chrome.js', /drawerOpen\?'x':'menu'/], ['js/core/panel-dock.js', /if\(mobile\) return 'x'/]] },

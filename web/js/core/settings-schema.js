@@ -109,6 +109,12 @@ function settingValue(raw,spec){
  * 따로 들고 있었고, 이제 이 함수로 합쳤다 (FR-OPT-11-4) — 두 벌이 되면 한쪽만
  * 고쳐진다 (FR-CFG-1).
  */
+function settingModified(key,v){
+  const spec=SETTINGS_BY_KEY[key];
+  if(!spec||v===undefined) return false;
+  return JSON.stringify(v)!==JSON.stringify(spec.def);
+}
+
 function clampSetting(key,v){
   const spec=SETTINGS_BY_KEY[key];
   if(!spec||spec.type!=='int') return v;

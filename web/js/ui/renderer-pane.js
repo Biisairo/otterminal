@@ -94,6 +94,9 @@ Object.assign(Renderer.prototype, {
       // FR-RVZ-6: 네 번째 타입. 루트 DOM 은 탭마다 캐시된다 (NFR-RVZ-2).
       el=this.app.runsPanel().runViewEl(at,slot);
       owner=this.app.runsPanel().runViewOwner(at,slot);
+    }else if(at.type===TAB_TYPE_SETTINGS){
+      el=this.app.settings.tab.viewEl(slot);
+      owner=this.app.settings.tab.ownerOf(slot);
     }else if(at.type===TAB_TYPE_CHAT){
       // PEER_CHAT_SRS §3.11: 채팅 탭. 루트 DOM 은 탭과 칸마다 캐시된다.
       el=this.app.chat.views.chatViewEl(at,slot);

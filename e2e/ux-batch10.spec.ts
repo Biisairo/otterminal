@@ -6,8 +6,7 @@ import { Page } from '@playwright/test';
 
 import {
   test, expect, waitForInit, enterExplorer, rmTree, clickRow,
-  makeCopyFx, openGit, gitFixture, cleanGitFixture,
-} from './fixtures';
+  makeCopyFx, openGit, gitFixture, cleanGitFixture, closeSettings } from './fixtures';
 import { ED_SEL } from './editor';
 import { TMP, realPath, tmpPath, cssPath } from './osenv';
 
@@ -267,14 +266,14 @@ async function openDiff(page: Page, path: string) {
 
 async function openPanel(page: Page, tab: string) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click(`.mtab[data-tab="${tab}"]`);
   await expect(page.locator(`#panel-${tab}`)).toBeVisible({ timeout: 10000 });
 }
 
 async function closePanel(page: Page) {
-  await page.click('#modal-close');
-  await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/, { timeout: 10000 });
+  await closeSettings(page);
+  await expect(page.locator('#area #modal')).toHaveCount(0, { timeout: 10000 });
 }
 
 /** 설정 스위치 하나를 켜고 끈다 — 사용자가 지나는 길 그대로다. */
@@ -510,14 +509,14 @@ test.describe('탐색기 머리의 아이콘', () => {
 async function getUifs(page: Page) {
   const num = await openDisplay(page);
   const v = Number(await num.inputValue());
-  await page.click('#modal-close');
-  await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/, { timeout: 10000 });
+  await closeSettings(page);
+  await expect(page.locator('#area #modal')).toHaveCount(0, { timeout: 10000 });
   return v;
 }
 
 async function openDisplay(page: Page) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click('.mtab[data-tab="display"]');
   const num = page.locator('#ds-uifs');
   await expect(num).toBeVisible({ timeout: 10000 });
@@ -529,6 +528,6 @@ async function setUifs(page: Page, v: number) {
   const num = await openDisplay(page);
   await num.fill(String(v));
   await num.blur();
-  await page.click('#modal-close');
-  await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/, { timeout: 10000 });
+  await closeSettings(page);
+  await expect(page.locator('#area #modal')).toHaveCount(0, { timeout: 10000 });
 }

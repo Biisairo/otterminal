@@ -1,4 +1,4 @@
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, closeSettings } from './fixtures';
 
 /**
  * ISSUE_TREE_OPS_SRS 묶음 M — 맥락 기준 migration 설정 넷 (TC-ITM-1 화면 쪽).
@@ -39,5 +39,5 @@ test('TC-ITM-1: 맥락 migration 설정 넷이 따로 저장되고 서버 판정
   await tree.uncheck();
   await expect.poll(() => settings(request).then((s: any) => s.issueTreeMigration), { timeout: 10000 }).toBe(false);
   await expect(hook).not.toBeChecked();
-  await page.click('#modal-close');
+  await closeSettings(page);
 });

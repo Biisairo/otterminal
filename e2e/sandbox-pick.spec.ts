@@ -161,7 +161,7 @@ test.describe('묶음 P — 선택창은 언제나 뜬다', () => {
       // 설정으로 가는 길이 실제로 열린다 — 안내만 있고 길이 없으면 같은 자리에서 막힌다.
       await hint.locator('.sbx-settings').click();
       await expect(dialog(page)).toHaveCount(0);
-      await expect(page.locator('#modal-overlay')).toHaveClass(/open/);
+      await expect(page.locator('#area #modal')).toBeVisible();
       await expect(page.locator('#panel-sandbox')).toBeVisible();
     });
 

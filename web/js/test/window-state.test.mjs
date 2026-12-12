@@ -27,7 +27,7 @@ function memStore() {
 function world() {
   const sessionStorage = memStore();
   const ctx = load([...BASE, 'core/pref-store.js', 'core/i18n.js', 'i18n/ko.js', ...CONSTANTS,
-    ...HELPERS, 'core/window-order.js', ...LAYOUT], {
+    ...HELPERS, 'core/window-order.js', ...LAYOUT, 'core/settings-tab.js'], {
     globals: {
       App: function App() {}, sessionStorage, ACTIVE_EDITOR_ROOT_KEY: 'activeEditorRoot',
       ErrorLog: { push() {} },

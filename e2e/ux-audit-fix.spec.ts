@@ -6,8 +6,7 @@ import { APIRequestContext, Page } from '@playwright/test';
 
 import {
   test, expect, waitForInit, openGit, gitFixture, cleanGitFixture, switchToEditorRoot, openExplorerSide, gotoWithEditors, rmTree,
-  keepToolBusy,
-} from './fixtures';
+  keepToolBusy, closeSettings } from './fixtures';
 import { cssPath, realPath, tmpPath, TMP } from './osenv';
 
 // toast.js 의 전역 — `<script>` 로 로드된다.
@@ -33,13 +32,6 @@ const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-chang
 const row = (page: Page, group: string, p: string) =>
   changes(page).locator(`.git-group[data-group="${group}"] .git-file[data-path="${cssPath(p)}"]`);
 const diffMode = (page: Page) => page.locator('#area .pn-body .git-view.git-diff .git-diff-mode button[aria-pressed="true"]');
-
-const activeOutline = (page: Page) => page.evaluate(() => {
-  const a = document.activeElement as HTMLElement;
-  const cs = getComputedStyle(a);
-  // 링이 보이지 않는다 = 선이 없거나 투명하다 (FR-UXF-4 는 색만 투명하게 한다).
-  return { id: a.id, outline: cs.outlineStyle === 'none' || cs.outlineColor === 'rgba(0, 0, 0, 0)' ? 'none' : 'ring' };
-});
 
 async function enterDoc(page: Page, request: APIRequestContext) {
   const r = await request.post('/api/editors/add', { data: { path: DOC } });
@@ -68,18 +60,6 @@ test.describe('1묶음 — 데스크톱', () => {
       return el.textContent === want && el.getAttribute('title') === want;
     })).toBe(true);
     await expect(top.locator('.tt-sep')).toHaveCount(1);
-  });
-
-  test('TC-UXF-3: 마우스로 연 설정은 링 없이 포커스를 주고 돌려주며, 키를 누르면 링이 선다', async ({ page }) => {
-    await waitForInit(page);
-    await page.locator('#settings-btn').click();
-    await expect.poll(async () => (await activeOutline(page)).id).toBe('modal-close');
-    expect((await activeOutline(page)).outline).toBe('none');
-    await page.keyboard.press('Escape');
-    await expect.poll(async () => (await activeOutline(page)).id).toBe('settings-btn');
-    expect((await activeOutline(page)).outline).toBe('none');
-    await page.keyboard.press('Tab');
-    await expect.poll(async () => (await activeOutline(page)).outline).not.toBe('none');
   });
 
   test('TC-UXF-4: discard 단추는 늘 흐린 위험색이고 앞 단추와 간격을 둔다', async ({ page }) => {
@@ -140,9 +120,6 @@ test.describe('1묶음 — 데스크톱', () => {
     await page.evaluate(() => Toast.show('uxf', 'info', 5000));
     await expect(page.locator('.toast').first()).toBeVisible();
     expect(await anim('.toast')).toBe('ui-surface-in');
-    await page.locator('#settings-btn').click();
-    await expect(page.locator('#modal')).toBeVisible();
-    expect(await anim('#modal')).toBe('ui-surface-in');
   });
 
   // UX_AUDIT_FIX_SRS FR-UXF-110 (D-37) 로 개정: 이전 승인 대기 카드가 그룹 맨 위로 올라갔다(FR-UXF-12) / 지금 상태로 자리를 옮기지 않는다 /
@@ -419,6 +396,7 @@ test.describe('3묶음 — 말 통일', () => {
     await expect(page.locator('#modal .modal-title')).toHaveText('설정');
     await expect(page.locator('#modal .mtab').first()).toHaveText('프로필');
     await expect(page.locator('#modal .mtab[data-tab="telegram"]')).toHaveText('Telegram');
+    await closeSettings(page);
     await page.keyboard.press('Escape');
 
     const id: string = await page.evaluate(() => (window as any).app.testing.focusedTerminal().id);
@@ -504,7 +482,7 @@ const FP_RE = /^[0-9a-f]{64}$/;
 async function openSettingsTab(page: Page, tab: string, mobileMode: boolean) {
   if (mobileMode) await page.click('#m-drawer-toggle');
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay.open')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click(`.mtab[data-tab="${tab}"]`);
   await expect(page.locator(`#panel-${tab}`)).toBeVisible();
 }

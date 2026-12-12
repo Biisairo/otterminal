@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, waitSettled } from './fixtures';
+import { test, expect, waitForInit, waitSettled, closeSettings } from './fixtures';
 
 /**
  * TAB_WIDTH_SRS — 탭 너비 고정 (FR-TBW-1~11).
@@ -41,7 +41,7 @@ const widths = (page: Page) =>
 
 async function setFixed(page: Page, on: boolean, px?: number) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toHaveClass(/open/, { timeout: 10000 });
+  await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click('.mtab[data-tab="display"]');
   const cb = page.locator('#ds-tabfix');
   await expect(cb).toBeVisible({ timeout: 10000 });
@@ -51,8 +51,8 @@ async function setFixed(page: Page, on: boolean, px?: number) {
     await num.fill(String(px));
     await num.blur();
   }
-  await page.click('#modal-close');
-  await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/, { timeout: 10000 });
+  await closeSettings(page);
+  await expect(page.locator('#area #modal')).toHaveCount(0, { timeout: 10000 });
 }
 
 test.describe('탭 너비 고정 (FR-TBW-1~11)', () => {

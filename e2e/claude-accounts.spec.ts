@@ -1,4 +1,4 @@
-import { test, expect, waitForInit, stubEmptyLimits, stubTopic } from './fixtures';
+import { test, expect, waitForInit, stubEmptyLimits, stubTopic, closeSettings } from './fixtures';
 
 /**
  * CLAUDE_ACCOUNTS_SRS TC-CAC-27 — 계정 둘 → foot 두 묶음 + statusLine 줄 → 전환 → 활성 표식 이동 →
@@ -153,7 +153,7 @@ test.describe('Claude 계정 (TC-CAC-27)', () => {
     await expect(hist.locator('.cacct-hist-empty')).toBeVisible();
     await hist.locator('button').last().click();
     await expect(hist).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    await closeSettings(page);
 
     // 설정을 닫은 사이 다른 곳(Explorer 등)에서 폴더를 연결하면, 다시 열 때 Claude 계정 탭이 새 값을 보인다 (FR-CAC-94a)
     st.maps.folders['/work/proj'] = { accountId: 'b' };
@@ -177,8 +177,8 @@ test.describe('Claude 계정 (TC-CAC-27)', () => {
     // **예외 (`TEST-16`)**: 위와 같다 — 다시 그리기가 오지 않음을 잰다.
     await page.waitForTimeout(300);
     await expect(thr).toHaveValue('77');
-    await page.locator('#modal-close').click();
-    await expect(page.locator('#modal-overlay.open')).toHaveCount(0);
+    await closeSettings(page);
+    await expect(page.locator('#area #modal')).toHaveCount(0);
     delete st.maps.folders['/work/proj'];
 
     // 탭 지정 → 진한 틴트 (FR-CAC-85·95)

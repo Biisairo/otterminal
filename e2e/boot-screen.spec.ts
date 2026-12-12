@@ -1,4 +1,4 @@
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, closeSettings } from './fixtures';
 
 /**
  * BOOT_SCREEN_SRS 검증 (V-1 ~ V-6).
@@ -57,7 +57,7 @@ test.describe('Boot screen', () => {
     await page.click('#settings-btn');
     await page.click('button.mtab[data-tab="theme"]');
     await page.locator('#theme-list .tl-item', { hasText: 'GitHub Light' }).click();
-    await page.click('#modal-close');
+    await closeSettings(page);
 
     // 캐시에 최종 CSS 변수 맵이 남는다 (FR-BTS-1).
     const cached = await page.evaluate(
@@ -83,7 +83,7 @@ test.describe('Boot screen', () => {
     await page.click('#settings-btn');
     await page.click('button.mtab[data-tab="theme"]');
     await page.locator('#theme-list .tl-item', { hasText: 'Tokyo Night' }).first().click();
-    await page.click('#modal-close');
+    await closeSettings(page);
   });
 
   test('V-2: 캐시가 없거나 깨졌으면 기본값으로 그린다', async ({ page }) => {

@@ -105,7 +105,7 @@ test.describe('터치 타겟 44px (FR-A11Y-27~29)', () => {
     await page.click('#m-drawer-toggle');
     await page.waitForSelector('#sidebar', { state: 'visible', timeout: 10000 });
     await page.click('#settings-btn');
-    await page.waitForSelector('#modal-overlay:not([hidden])', { timeout: 10000 });
+    await page.waitForSelector('#area #modal', { timeout: 10000 });
     await waitSettled(page);
 
     // FR-ATF-81 (D-SEED-7): 모바일 설정은 섹션 목록 → 상세다. 첫 화면(목록)만
