@@ -118,7 +118,7 @@ class ChatController extends Controller {
     if(!a.attnDesktop||a.attnDesktopBlocked||typeof Notification==='undefined'||Notification.permission!=='granted') return;
     const me=this._chatMe();
     const body=chatRoomTitle(this._chatRoom(m.room),me&&me.id);
-    ErrorLog.quiet('notify',()=>new Notification(t('chat.attn_head'),{body}));
+    ErrorLog.quiet('notify',()=>{const n=new Notification(t('chat.attn_head'),{body});n.onclick=()=>{window.focus();this._chatOpenRoom(m.room);n.close()}});
   }
 
   chatRoomAlarmed(id){ return this._chatS().alarmed(id) }

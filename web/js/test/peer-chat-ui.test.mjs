@@ -211,6 +211,7 @@ test('FR-PCH-83: 같은 방의 채팅 탭은 하나다 — 이미 있으면 그�
 function alarmRig() {
   const ctx = loadUI();
   const app = rig(ctx);
+  app.__ctx = ctx;
   app._chat = { me: { id: 'me' }, rooms: [{ id: 'r1', joined: true }, { id: 'r2', joined: true, notify: 'all' }, { id: 'r3', joined: true, notify: 'off' }] };
   app.announced = [];
   app.attn = { claim: { _attnAnnounceChat: (id) => { app.announced.push(id) } } };
@@ -268,4 +269,26 @@ test('FR-CAL-15: 알람이 걸린 방 행에는 attn 이 붙는다', () => {
   const row = (id) => app.chat._chatRoomRowEl({ id, kind: 'group', name: id, members: 1, joined: false }, 'me').className;
   assert.match(row('r2'), /\battn\b/);
   assert.doesNotMatch(row('r1'), /\battn\b/);
+});
+
+test('채팅 알림 클릭: OS 알림을 누르면 창에 포커스하고 그 방으로 가며 알림을 닫는다', () => {
+  const app = alarmRig();
+  const ctx = app.__ctx;
+  app.attnDesktop = true;
+  const objs = [];
+  let focused = 0;
+  ctx.focus = () => { focused++ };
+  const Spy = function () { const o = { closed: false, close() { o.closed = true } }; objs.push(o); return o };
+  Spy.permission = 'granted';
+  ctx.Notification = Spy;
+  ctx.ErrorLog = { quiet: (_k, fn) => fn() };
+  const opened = [];
+  app.chat._chatOpenRoom = (id) => { opened.push(id) };
+  app.chat._chatBanner({ id: 'm1', room: 'r2', text: 'a' });
+  assert.equal(objs.length, 1);
+  assert.equal(typeof objs[0].onclick, 'function', '채팅 알림에 클릭 처리기가 없다');
+  objs[0].onclick();
+  assert.equal(focused, 1);
+  assert.deepEqual(opened, ['r2']);
+  assert.equal(objs[0].closed, true);
 });
