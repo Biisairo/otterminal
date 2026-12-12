@@ -19,6 +19,8 @@ use crate::fs_search::{
     FS_GREP_MAX_LINE, FindHit, GREP_ENGINE_GO, GREP_ENGINE_RIPGREP, GrepMatch, find_files,
     grep_with_go, grep_with_ripgrep, look_ripgrep, parse_ripgrep_json,
 };
+use crate::fs_search::{find_files_opts, grep_with_go_opts};
+use crate::fs_search_opts::{Query, SearchOpts, parse_globs};
 use crate::fs_watch::{FS_WATCH_DIRS_MAX, fs_changed_args};
 use crate::fs_zip::{ZIP_MAX_CONCURRENT, zip_download_name, zip_many_name};
 use crate::routes::API_ROUTES;
@@ -205,7 +207,7 @@ async fn grep_engines_agree() {
         return;
     };
     let ctx = CancellationToken::new();
-    let (a, _) = grep_with_ripgrep(&ctx, &rg, &home, "Handler", 100)
+    let (a, _) = grep_with_ripgrep(&ctx, &rg, &home, "Handler", 100, &SearchOpts::default())
         .await
         .unwrap();
     let (b, _) = grep_with_go(&ctx, &home, "Handler", 100).unwrap();
@@ -913,4 +915,167 @@ async fn download_dir_client_gone_releases_slot() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert_eq!(e.srv.fs.zip.in_flight.load(Ordering::SeqCst), 0);
+}
+
+// ── 찾기 문법 (COMMAND_PALETTE_SRS FR-SRX-6~8 · FR-GRF-3) ─────────────────────────
+
+fn opts_fixture(home: &str) {
+    search_fixture(home);
+    write(&format!("{home}/w.txt"), b"Handlers here\nHandler x\n");
+}
+
+async fn search(e: &Env, kind: &str, root: &str, q: &str, extra: &str) -> Res {
+    get(
+        &e.srv,
+        &format!("/api/fs/{kind}?root={}&q={}{extra}", qe(root), qe(q)),
+    )
+    .await
+}
+
+fn opts(re: bool, case: bool, word: bool, glob: &str) -> SearchOpts {
+    SearchOpts {
+        re,
+        case,
+        word,
+        globs: parse_globs(glob),
+    }
+}
+
+fn set_of(v: &[&str]) -> BTreeSet<String> {
+    v.iter().map(|s| (*s).to_owned()).collect()
+}
+
+#[tokio::test]
+async fn find_regex_and_case() {
+    let e = fs_env();
+    opts_fixture(&e.home);
+    let re = search(&e, "find", &e.home, r"^src/.*\.go$", "&re=1").await;
+    assert_eq!(re.status, 200);
+    assert_eq!(
+        path_set(&re.json(), "files"),
+        set_of(&["src/app.go", "src/util/helper.go"])
+    );
+    let cs = search(&e, "find", &e.home, "APP", "&case=1").await;
+    assert!(path_set(&cs.json(), "files").is_empty());
+    let ci = search(&e, "find", &e.home, "APP", "").await;
+    assert!(path_set(&ci.json(), "files").contains("src/app.go"));
+}
+
+#[tokio::test]
+async fn grep_regex_case_word_over_http() {
+    let e = fs_env();
+    opts_fixture(&e.home);
+    let re = search(&e, "grep", &e.home, r"func\s+Handler", "&re=1").await;
+    assert_eq!(re.status, 200);
+    assert_eq!(path_set(&re.json(), "matches"), set_of(&["src/app.go"]));
+    let cs = search(&e, "grep", &e.home, "handler", "&case=1").await;
+    assert!(path_set(&cs.json(), "matches").is_empty());
+    let w = search(&e, "grep", &e.home, "Handlers", "&word=1")
+        .await
+        .json();
+    assert_eq!(path_set(&w, "matches"), set_of(&["w.txt"]));
+    let lines: Vec<i64> = w["matches"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["line"].as_i64().unwrap())
+        .collect();
+    assert_eq!(lines, vec![1]);
+}
+
+#[tokio::test]
+async fn grep_glob_filters_over_http() {
+    let e = fs_env();
+    opts_fixture(&e.home);
+    let g = |glob: &'static str| {
+        let e = &e;
+        async move {
+            path_set(
+                &search(
+                    e,
+                    "grep",
+                    &e.home,
+                    "Handler",
+                    &format!("&glob={}", qe(glob)),
+                )
+                .await
+                .json(),
+                "matches",
+            )
+        }
+    };
+    assert_eq!(
+        g("*.go").await,
+        set_of(&["src/app.go", "src/util/helper.go"])
+    );
+    assert_eq!(g(".js").await, set_of(&["src/app.test.js"]));
+    assert_eq!(g("src/**, !*.go").await, set_of(&["src/app.test.js"]));
+    assert_eq!(g("src/util/**").await, set_of(&["src/util/helper.go"]));
+}
+
+#[tokio::test]
+async fn search_rejects_bad_regex() {
+    let e = fs_env();
+    opts_fixture(&e.home);
+    assert_eq!(search(&e, "find", &e.home, "(", "&re=1").await.status, 400);
+    assert_eq!(search(&e, "grep", &e.home, "(", "&re=1").await.status, 400);
+}
+
+#[test]
+fn parse_globs_rules() {
+    let g = parse_globs(" *.ts, .rs ,!*.test.ts,, src/** ");
+    let got: Vec<(bool, String)> = g.iter().map(|x| (x.neg, x.pat.clone())).collect();
+    assert_eq!(
+        got,
+        vec![
+            (false, "*.ts".to_owned()),
+            (false, "*.rs".to_owned()),
+            (true, "*.test.ts".to_owned()),
+            (false, "src/**".to_owned()),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn grep_engines_agree_with_opts() {
+    let (_d, home) = temp_dir();
+    opts_fixture(&home);
+    let Some(rg) = look_ripgrep() else {
+        return;
+    };
+    let ctx = CancellationToken::new();
+    let norm = |ms: &[GrepMatch]| -> BTreeSet<String> {
+        ms.iter()
+            .map(|m| format!("{}:{}:{}", m.path, m.line, m.col))
+            .collect()
+    };
+    for (q, o) in [
+        (r"func\s+Handler", opts(true, false, false, "")),
+        ("handler", opts(false, true, false, "")),
+        ("Handler", opts(false, false, true, "")),
+        ("Handler", opts(false, false, false, "*.go")),
+        ("Handler", opts(false, false, false, "src/**, !*.go")),
+        ("Handler", opts(false, false, false, ".js")),
+        (r"H.ndler", opts(true, false, false, "src/util/**")),
+    ] {
+        let (a, _) = grep_with_ripgrep(&ctx, &rg, &home, q, 100, &o)
+            .await
+            .unwrap();
+        let qy = Query::new(q, o.clone()).unwrap();
+        let (b, _) = grep_with_go_opts(&ctx, &home, &qy, 100).unwrap();
+        assert_eq!(norm(&a), norm(&b), "FR-SRX-7 위반: {q}");
+    }
+}
+
+#[test]
+fn find_files_opts_glob_free_regex() {
+    let (_d, home) = temp_dir();
+    opts_fixture(&home);
+    let qy = Query::new(r"helper\.go$", opts(true, false, false, "")).unwrap();
+    let (f, _) = find_files_opts(&CancellationToken::new(), &home, &qy, 10).unwrap();
+    assert_eq!(
+        f.iter().map(|h| h.path.as_str()).collect::<Vec<_>>(),
+        vec!["src/util/helper.go"]
+    );
+    assert!(Query::new("(", opts(true, false, false, "")).is_err());
 }

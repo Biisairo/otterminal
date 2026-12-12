@@ -39,6 +39,7 @@ mod fs_copy;
 mod fs_limits;
 mod fs_mutate;
 mod fs_search;
+mod fs_search_opts;
 mod fs_stamp;
 mod fs_transfer;
 mod fs_watch;

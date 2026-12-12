@@ -17,6 +17,7 @@ use crate::Server;
 use crate::ansi::go_string;
 use crate::file_probe::is_binary;
 use crate::fs::{FS_ERR_BAD_REQUEST, FS_ERR_IO, FsError, fs_cause, fs_fail, fs_fail_err};
+use crate::fs_search_opts::{Query, SearchOpts};
 use crate::req::Req;
 
 /// 이름 찾기와 내용 찾기의 기본 상한.
@@ -208,17 +209,35 @@ fn go_lower(s: &str) -> String {
 }
 
 /// Go `findFiles`: 상대경로가 q 를 품는 파일을 모은다 (FR-EQO-1·3·6).
+#[cfg(test)]
 pub(crate) fn find_files(
     ctx: &CancellationToken,
     root: &str,
     q: &str,
     limit: usize,
 ) -> Result<(Vec<FindHit>, bool), Canceled> {
-    let needle = go_lower(&filepath::to_slash(q));
+    let Ok(qy) = Query::new(q, SearchOpts::default()) else {
+        return Ok((Vec::new(), false));
+    };
+    find_files_opts(ctx, root, &qy, limit)
+}
+
+/// COMMAND_PALETTE_SRS FR-SRX-6: 찾기 인자가 있으면 정규식으로, 없으면 종전처럼 부분 문자열로 맞춘다.
+pub(crate) fn find_files_opts(
+    ctx: &CancellationToken,
+    root: &str,
+    qy: &Query,
+    limit: usize,
+) -> Result<(Vec<FindHit>, bool), Canceled> {
+    let needle = go_lower(&filepath::to_slash(&qy.q));
     let mut out = Vec::new();
     let mut truncated = false;
     fs_walk_files(ctx, root, &mut |f| {
-        if !go_lower(f.rel).contains(&needle) {
+        let hit = match &qy.re {
+            Some(re) => re.is_match(f.rel.as_bytes()),
+            None => go_lower(f.rel).contains(&needle),
+        };
+        if !hit || !qy.file_allowed(f.rel, f.name) {
             return true;
         }
         if out.len() >= limit {
@@ -264,16 +283,33 @@ fn clip_line(s: &[u8]) -> &[u8] {
 
 /// Go `grepWithGo`: ripgrep 이 없을 때의 폴백이다 (FR-EGS-3). `\n` 이 구분자이고 마지막 개행 뒤의
 /// (빈) 조각도 한 줄이다. `col` 은 `\r` 을 떼기 **전** 줄에서의 자리다 (FR-PRF-59).
+#[cfg(test)]
 pub(crate) fn grep_with_go(
     ctx: &CancellationToken,
     root: &str,
     q: &str,
     limit: usize,
 ) -> Result<(Vec<GrepMatch>, bool), Canceled> {
-    let needle = go_lower(q);
+    let Ok(qy) = Query::new(q, SearchOpts::default()) else {
+        return Ok((Vec::new(), false));
+    };
+    grep_with_go_opts(ctx, root, &qy, limit)
+}
+
+/// COMMAND_PALETTE_SRS FR-SRX-6·7 · FR-GRF-3: 찾기 인자와 파일 필터를 따르는 대체 구현이다.
+pub(crate) fn grep_with_go_opts(
+    ctx: &CancellationToken,
+    root: &str,
+    qy: &Query,
+    limit: usize,
+) -> Result<(Vec<GrepMatch>, bool), Canceled> {
+    let needle = go_lower(&qy.q);
     let mut matches = Vec::new();
     let mut truncated = false;
     fs_walk_files(ctx, root, &mut |f| {
+        if !qy.file_allowed(f.rel, f.name) {
+            return true;
+        }
         let Ok(info) = std::fs::symlink_metadata(f.path) else {
             return true;
         };
@@ -291,7 +327,11 @@ pub(crate) fn grep_with_go(
             return true;
         }
         for (i, line) in blob.split(|&b| b == b'\n').enumerate() {
-            let Some(idx) = grep_index_fold(line, &needle) else {
+            let found = match &qy.re {
+                Some(re) => re.find(line).map(|m| m.start()),
+                None => grep_index_fold(line, &needle),
+            };
+            let Some(idx) = found else {
                 continue;
             };
             if matches.len() >= limit {
@@ -358,22 +398,26 @@ pub(crate) async fn grep_with_ripgrep(
     root: &str,
     q: &str,
     limit: usize,
+    opts: &SearchOpts,
 ) -> Result<(Vec<GrepMatch>, bool), RgFailed> {
-    let mut args: Vec<String> = vec![
-        "--json".into(),
-        "--fixed-strings".into(),
-        "--ignore-case".into(),
+    let mut args: Vec<String> = vec!["--json".into()];
+    args.extend(opts.rg_args());
+    args.extend([
         "--max-filesize".into(),
         FS_GREP_MAX_BYTES.to_string(),
         // FR-EGS-7: 제외 목록은 find 와 같은 한 벌에서 온다.
         "--no-follow".into(),
-    ];
+    ]);
     for name in FS_SKIP_DIRS {
         args.push("--glob".into());
         args.push(format!("!{name}/"));
     }
     args.extend(["--".into(), q.to_owned(), root.to_owned()]);
-    let child = tokio::process::Command::new(rg)
+    let mut cmd = tokio::process::Command::new(rg);
+    if !opts.globs.is_empty() {
+        cmd.current_dir(root);
+    }
+    let child = cmd
         .args(&args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -507,9 +551,13 @@ impl Server {
             Ok(v) => v,
             Err(res) => return res,
         };
+        let qy = match Query::new(&q, SearchOpts::from_req(r)) {
+            Ok(v) => v,
+            Err(e) => return bad_regex(&e),
+        };
         let ctx = r.ctx.clone();
         let rt = root.clone();
-        match off_thread(move || find_files(&ctx, &rt, &q, limit)).await {
+        match off_thread(move || find_files_opts(&ctx, &rt, &qy, limit)).await {
             Ok((files, truncated)) => httpresp::json(
                 StatusCode::OK,
                 &FindResp {
@@ -528,9 +576,14 @@ impl Server {
             Ok(v) => v,
             Err(res) => return res,
         };
+        let qy = match Query::new(&q, SearchOpts::from_req(r)) {
+            Ok(v) => v,
+            Err(e) => return bad_regex(&e),
+        };
         // FR-EGS-3: ripgrep 이 있으면 그것을 쓴다. 실패하면 Go 구현으로 물러선다.
         if let Some(rg) = look_ripgrep()
-            && let Ok((matches, truncated)) = grep_with_ripgrep(&r.ctx, &rg, &root, &q, limit).await
+            && let Ok((matches, truncated)) =
+                grep_with_ripgrep(&r.ctx, &rg, &root, &q, limit, &qy.opts).await
         {
             return httpresp::json(
                 StatusCode::OK,
@@ -544,7 +597,7 @@ impl Server {
         }
         let ctx = r.ctx.clone();
         let rt = root.clone();
-        match off_thread(move || grep_with_go(&ctx, &rt, &q, limit)).await {
+        match off_thread(move || grep_with_go_opts(&ctx, &rt, &qy, limit)).await {
             Ok((matches, truncated)) => httpresp::json(
                 StatusCode::OK,
                 &GrepResp {
@@ -557,4 +610,9 @@ impl Server {
             Err(Canceled) => fs_fail_err(&canceled_fail()),
         }
     }
+}
+
+/// FR-SRX-8: 잘못된 정규식은 400 이다.
+fn bad_regex(e: &regex::Error) -> Response {
+    fs_fail(FS_ERR_BAD_REQUEST, &format!("잘못된 정규식: {e}"))
 }
