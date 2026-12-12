@@ -254,6 +254,7 @@ js/core/editor-file.js
 js/core/editor-section.js
 js/core/editor-doc-render.js
 js/core/search-syntax.js
+js/core/palette-entry.js
 js/core/editor-search.js
 js/core/tool-search.js
 # 모바일의 부팅 쪽 껍데기 (PERF 3.4.12.8). 본체는 아래 [mobile] 묶음이다 — 껍데기가 모바일이어야 할 때 싣는다.
@@ -562,6 +563,11 @@ js/ui/term-transfer-io.js
 # 터치 스크롤·관성 (UX_BATCH11_SRS FR-MTS, PERF M7 F3·D-79). 부팅의 term-touch-shell.js 가 터치 기기에서 칸을 열 때나
 # 첫 touchstart 에서 싣고, `TerminalTool.prototype` 의 `_tsWire`·`_flingStop` 을 바꿔 단다.
 js/ui/term-touch.js
+
+[palette]
+js/core/constants-palette.js
+js/core/command-palette.js
+style-palette.css
 
 [attnpulse]
 # 알림 맥박 (PERF 5.3, FR-ACT-3). `AttnController` 의 부품이고 첫 알림 때 `_pulseSync` 가 싣는다(D-66 — 부팅 JS 상한).

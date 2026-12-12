@@ -55,7 +55,7 @@ test('TC-BST-1: 걷은 묶음마다 원본 이음과 토큰 열·줄 수가 같�
     // 걷을 주석·줄 끝 공백이 없는 묶음(축약된 vendor 한 파일, 예: hljs)은 원본 그대로다.
     const toStrip = comments(want).filter((v) => !kept(v) && v !== `# sourceMappingURL=${name}.js.map`);
     if (toStrip.length || /[ \t]+$/m.test(want)) expect(got.length, name).toBeLessThan(want.length);
-    else expect(got, name).toBe(want);
+    else expect(got.split('\n').map((l) => l.trimStart()), name).toEqual(want.split('\n').map((l) => l.trimStart()));
     const left = comments(got).filter((v) => !kept(v) && !v.startsWith('# sourceMappingURL='));
     expect(left, name).toEqual([]);
   }

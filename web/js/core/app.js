@@ -375,6 +375,8 @@ class App {
     return Object.hasOwn(map,action)?map[action]():undefined;
   }
 
+  hasAction(action){ return Object.hasOwn(this._actionMap||(this._actionMap=this._buildActionMap()),action) }
+
   _buildActionMap(){
     const map={
       // FR-M9-24·25 · UX_BATCH12_SRS FR-RTR-13a: 뒤로·앞으로 버튼과 **같은 함수**를 부른다.
@@ -408,6 +410,7 @@ class App {
       softReload:()=>this.wsSync.reload.softReload(),
       // UX-22: 설정 버튼과 **같은 길**로 열고 Shortcuts 탭으로 간다.
       shortcutsHelp:()=>this.settings._openSettings('shortcuts'),
+      commandPalette:()=>paletteOpen(this),
       toggleSearch:()=>this.tool.search.toggleSearch(),
       // FR-EKB-5: 키 배선과 **같은 함수**를 부른다. 둘 다 Editor 창이 아니면
       // 스스로 아무 일도 하지 않으므로 여기에 가드를 겹치지 않는다.
@@ -462,7 +465,7 @@ class App {
   render(){ this._slotRenderPending=false; this.renderer.render(); this.agents.agentsRender(); this.editor.watch.edWatchSync(); this.focus.hl.focusHighlightSync(); this.focus.hl.attnFocusSync() }
 
 
-  _bind(){ this.inputBinding.bind() }
+  _bind(){ this.inputBinding.bind(); paletteBind(this) }
 
   // ── 코드 탐색·Run 시각화 (위임) — 본체는 `lsp-client.js`·`lsp-paths.js` 의 `LspClient` 와 `ui/runs-panel.js` 의
   // `RunsPanel` 이다 (APP_STATE_EXTRACT_SRS FR-ASE-7·묶음 A, REFACTOR3_FE_APPCTL_SRS 9a 에서 옛 `app-lsp.js`·`app-runs.js`).

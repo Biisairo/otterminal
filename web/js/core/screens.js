@@ -117,3 +117,4 @@ Screens.register('cm',{needs:['mdlib'],i18n:true});
 // 사용자 동작 부품의 본체 (PERF 3.4.12.10, D-47). 끌어 놓기의 옮기기·주의 센터 그리기·경로 후보·터미널 올리기/내려받기 —
 // 부팅 껍데기의 자리표시가 처음 불릴 때(`Screens.call`) 싣는다.
 Screens.register('uiact',{i18n:true});
+Screens.register('palette',{css:true,i18n:true});

@@ -27,7 +27,7 @@ class ShortcutsSection extends SettingsSection {
       // 툴바의 차례(Runs · Background · Agents)와 맞춘다.
       {label:t('keys.group_panel'),keys:['runsToggle','bgToggle','agentsToggle','sidebarToggle']},
       {label:t('keys.group_reload'),keys:['softReload']},
-      {label:t('keys.group_help'),keys:['shortcutsHelp']},
+      {label:t('keys.group_help'),keys:['shortcutsHelp','commandPalette']},
       // EDITOR_GIT_UX_SRS FR-EKB-5: 편집기의 검색 셋. 좁은 것부터 넓은 것으로
       // 늘어놓는다 — 파일 안 → 파일 이름 → 파일 내용 전체.
       {label:t('keys.group_ed_search'),keys:['edFindInFile','edQuickOpen','edGrep']},

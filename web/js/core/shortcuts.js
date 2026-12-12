@@ -124,6 +124,7 @@ const SHORTCUT_DEFAULTS={
   // (`Cmd+Shift+T` 는 Chrome 이 먼저 가져간다. 사용자 결정 "브라우저랑 안겹치는걸로").
   tabReopen:'Ctrl+Shift+KeyU',
   shortcutsHelp:'Ctrl+Shift+Slash',
+  commandPalette:'Mod+Shift+KeyP',
 };
 const SHORTCUT_LABELS={
   // GIT_SIDEBAR_TABS_SRS FR-SBT-31·33: 이 키는 **활성 사이드바 탭의 목록**을 순회한다
@@ -155,6 +156,7 @@ const SHORTCUT_LABELS={
   edSave:t('shortcut.ed_save'),
   edSaveAll:t('shortcut.ed_save_all'),
   shortcutsHelp:t('shortcut.shortcuts_help'),
+  commandPalette:t('shortcut.command_palette'),
   // `DOC-3` (M5): 기본값은 있는데 **라벨이 없었다.** 라벨이 없으면 Settings ▸
   // Shortcuts 의 목록에 뜨지 않고, 뜨지 않으면 사용자가 바꿀 수 없다 — 바꿀 수
   // 있다고 적힌 문서가 그 순간 거짓이 된다.

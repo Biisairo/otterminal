@@ -47,6 +47,7 @@
 | 목록 패널 접기/펼치기 | `Ctrl+Shift+E` |
 | 내부 새로고침 | `Ctrl+Shift+K` |
 | 단축키 목록 | `Ctrl+Shift+/` |
+| 명령 팔레트 열기 | `Ctrl+Shift+P` / `Cmd+Shift+P` |
 | 목록 패널 탭: 창 | `Ctrl+Shift+1` |
 | 목록 패널 탭: 저장소 | `Ctrl+Shift+2` |
 | 목록 패널 탭: 채팅 | `Ctrl+Shift+3` |
