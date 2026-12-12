@@ -171,15 +171,28 @@ class EditorSearch extends Controller {
       p.className='ed-find';
       p.innerHTML=
         '<div class="ed-find-box">'+
-          '<input class="ed-find-q" type="text" spellcheck="false" autocomplete="off">'+
+          '<div class="ed-find-bar">'+
+            '<input class="ed-find-q" type="text" spellcheck="false" autocomplete="off">'+
+          '</div>'+
+          '<input class="ed-find-glob" type="text" spellcheck="false" autocomplete="off" placeholder="'+escHtml(ED_GREP_GLOB_PLACEHOLDER)+'">'+
           '<div class="ed-find-note"></div>'+
           '<div class="ed-find-list ui-scroll-sm"></div>'+
         '</div>';
+      const bar=p.querySelector('.ed-find-bar');
+      for(const k of ED_SRX_OPTS){
+        const b=domEl('button','fe-find-opt',ED_SRX_OPT_LABEL[k]);
+        b.type='button'; b.dataset.opt=k; b.title=ED_SRX_OPT_TITLE[k];
+        bar.appendChild(b);
+      }
       document.body.appendChild(p);
+      p._opts={case:false,word:false,regex:false};
       this._edPanelEl=p;
       this._edPanelWire(p);
     }
     p._mode=mode; p._root=root; p._sel=0; p._items=[];
+    const shown=ED_PANEL_OPTS[mode]||[];
+    for(const b of p.querySelectorAll('.fe-find-opt')) b.hidden=!shown.includes(b.dataset.opt);
+    p.querySelector('.ed-find-glob').hidden=mode!=='grep';
     const q=p.querySelector('.ed-find-q');
     q.placeholder=ED_PANEL_PLACEHOLDER[mode]||ED_GREP_PLACEHOLDER;
     /**
@@ -220,12 +233,24 @@ class EditorSearch extends Controller {
 
   _edPanelWire(p){
     const q=p.querySelector('.ed-find-q');
-    // 입력마다 부르지 않는다 — 한 글자에 저장소 전체를 훑는 요청이 나간다.
-    q.addEventListener('input',()=>{
+    const later=()=>{
       TIMERS.cancel(p._t);
       p._t=this.app.timers.after(ED_SEARCH_DEBOUNCE_MS,()=>this._edPanelQuery(p),{owner:'app',label:'ed-search'});
-    });
-    q.addEventListener('keydown',e=>{
+    };
+    // 입력마다 부르지 않는다 — 한 글자에 저장소 전체를 훑는 요청이 나간다.
+    q.addEventListener('input',later);
+    const glob=p.querySelector('.ed-find-glob');
+    glob.addEventListener('input',later);
+    for(const b of p.querySelectorAll('.fe-find-opt')){
+      b.addEventListener('click',()=>{
+        p._opts[b.dataset.opt]=!p._opts[b.dataset.opt];
+        b.classList.toggle('on',p._opts[b.dataset.opt]);
+        TIMERS.cancel(p._t);
+        this._edPanelQuery(p);
+        q.focus();
+      });
+    }
+    const keys=e=>{
       // 패널 안의 키는 밖으로 내보내지 않는다 — 앱 단축키가 끼어들면
       // 타이핑 중에 창이 바뀐다.
       e.stopPropagation();
@@ -233,7 +258,9 @@ class EditorSearch extends Controller {
       if(e.key==='ArrowDown'){e.preventDefault();this._edPanelMove(p,1);return}
       if(e.key==='ArrowUp'){e.preventDefault();this._edPanelMove(p,-1);return}
       if(e.key==='Enter'){e.preventDefault();this._edPanelPick(p);return}
-    });
+    };
+    q.addEventListener('keydown',keys);
+    glob.addEventListener('keydown',keys);
     p.addEventListener('mousedown',e=>{
       // 바깥을 누르면 닫는다. 안쪽(.ed-find-box)은 그대로 둔다.
       if(e.target===p) this._edPanelClose();
@@ -252,15 +279,19 @@ class EditorSearch extends Controller {
     if(p._mode==='refs'||p._mode==='defs') return;
     const q=p.querySelector('.ed-find-q').value;
     const note=p.querySelector('.ed-find-note');
-    if(!q){
+    const o=p._opts,grep=p._mode==='grep';
+    const s=searchQuery(q,{re:o.regex,caseOn:o.case,word:grep&&o.word});
+    if(!q||s.error){
+      p._seq=(p._seq||0)+1;
       p._items=[]; p.querySelector('.ed-find-list').innerHTML='';
-      note.textContent=p._mode==='find'?ED_FIND_HINT:ED_GREP_HINT;
+      note.textContent=s.error?ED_FIND_BAD_RE:(p._mode==='find'?ED_FIND_HINT:ED_GREP_HINT);
       return;
     }
     // 세대 검사 — 늦게 온 응답이 새 질의의 결과를 덮지 않게 한다.
     const seq=(p._seq=(p._seq||0)+1);
     const url=(p._mode==='find'?ED_FIND_API:ED_GREP_API)+
-      '?root='+encodeURIComponent(p._root)+'&q='+encodeURIComponent(q);
+      '?root='+encodeURIComponent(p._root)+'&q='+encodeURIComponent(s.q)+
+      searchParams(s,grep?p.querySelector('.ed-find-glob').value.trim():'');
     const r=await apiGet(url);
     const d=r.data;
     if(seq!==p._seq) return;

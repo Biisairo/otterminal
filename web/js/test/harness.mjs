@@ -129,7 +129,7 @@ export const TOOL = ['core/screens.js', 'core/tool-cmd.js', 'core/tool-cmd-remot
   'core/tool-search-bar.js'];
 export const EDITOR = ['core/screens.js', 'core/editor-controller.js', 'core/editor-sync.js', 'core/editor-open.js', 'core/editor-doc.js',
   'core/editor-pane.js', 'core/editor-watch.js', 'core/editor-file.js', 'core/editor-section.js', 'core/editor-doc-render.js',
-  'core/editor-search.js'];
+  'core/search-syntax.js', 'core/editor-search.js'];
 export const REPO_WIN = ['core/repo-preview.js', 'core/repo-win-controller.js'];
 
 /** App 필드 → 뿌리 컨트롤러 클래스. App 생성자가 세우는 것과 같다 (REFACTOR3_FE_APPCTL_SRS FR-FEA-1). */

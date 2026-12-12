@@ -12,10 +12,19 @@
   background:var(--sidebar-bg);border:1px solid var(--border);
   border-radius:var(--radius-lg);box-shadow:var(--shadow-2);overflow:hidden;
 }
-.ed-find-q{
-  flex:0 0 auto;padding:var(--sp-5) var(--sp-6);border:none;outline:none;font-size:var(--fs-lg);
-  background:transparent;color:var(--text-bright);border-bottom:1px solid var(--border);
+.ed-find-bar{
+  flex:0 0 auto;display:flex;align-items:center;gap:var(--sp-2);padding-right:var(--sp-4);
+  border-bottom:1px solid var(--border);
 }
+.ed-find-q{
+  flex:1 1 auto;min-width:0;padding:var(--sp-5) var(--sp-6);border:none;outline:none;font-size:var(--fs-lg);
+  background:transparent;color:var(--text-bright);
+}
+.ed-find-glob{
+  flex:0 0 auto;padding:var(--sp-3) var(--sp-6);border:none;outline:none;font-size:var(--fs-md);
+  background:transparent;color:var(--text);border-bottom:1px solid var(--border);
+}
+.ed-find-glob:focus-visible{outline:1px solid var(--focus-ring);outline-offset:-2px}
 /* 팝오버의 모서리 안쪽에 그린다 — 바깥으로 그리면 둥근 모서리에 잘린다. */
 .ed-find-q:focus-visible{outline:1px solid var(--focus-ring);outline-offset:-2px}
 .ed-find-note{

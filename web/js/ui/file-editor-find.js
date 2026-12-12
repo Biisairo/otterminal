@@ -480,13 +480,3 @@ function edFindOptsSave(o) {
   for (const k of ED_FIND_OPT_KEYS) out[k] = !!o[k];
   PrefStore.local.setJson(ED_FIND_OPTS_KEY, out);
 }
-
-/**
- * FR-EFP-24: 정규식이 쓸 수 있는 것인가.
- *
- * JS 에서 이것을 묻는 길은 생성해 보는 것뿐이다 — 그래서 `try` 가 여기 하나 있고,
- * **이 함수 밖으로 나가지 않는다.** 흐름 제어가 아니라 판정이다.
- */
-function edFindReOk(src) {
-  try { new RegExp(src); return true } catch { return false }
-}

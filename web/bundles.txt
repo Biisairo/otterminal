@@ -253,6 +253,7 @@ js/core/editor-watch.js
 js/core/editor-file.js
 js/core/editor-section.js
 js/core/editor-doc-render.js
+js/core/search-syntax.js
 js/core/editor-search.js
 js/core/tool-search.js
 # 모바일의 부팅 쪽 껍데기 (PERF 3.4.12.8). 본체는 아래 [mobile] 묶음이다 — 껍데기가 모바일이어야 할 때 싣는다.

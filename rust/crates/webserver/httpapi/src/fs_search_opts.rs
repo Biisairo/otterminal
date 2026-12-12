@@ -1,12 +1,7 @@
-//! 찾기 문법 (COMMAND_PALETTE_SRS FR-SRX-6·7 · FR-GRF-2·3): 정규식·대소문자·단어 단위와 파일 필터.
-//!
-//! 인자가 하나도 없으면 [`Query::re`] 가 없고, 두 구현은 종전 경로(부분 문자열·대소문자 무시)를 탄다.
-
 use regex::bytes::{Regex, RegexBuilder};
 
 use crate::req::Req;
 
-/// 파일 필터 한 항목. `neg` 이면 제외다.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Glob {
     pub(crate) neg: bool,
@@ -31,7 +26,6 @@ impl SearchOpts {
         }
     }
 
-    /// ripgrep 에 넘길 찾기 인자다. 질의와 경로는 넣지 않는다.
     pub(crate) fn rg_args(&self) -> Vec<String> {
         let mut a: Vec<String> = Vec::new();
         if !self.re {
@@ -60,7 +54,6 @@ impl SearchOpts {
     }
 }
 
-/// 쉼표로 나눈 필터 목록을 읽는다. `!` 는 제외, 점으로 시작하는 낱말은 `*` 를 붙인다.
 pub(crate) fn parse_globs(s: &str) -> Vec<Glob> {
     s.split(',')
         .map(str::trim)
@@ -83,7 +76,6 @@ pub(crate) fn parse_globs(s: &str) -> Vec<Glob> {
         .collect()
 }
 
-/// 한 번 컴파일한 찾기다.
 pub(crate) struct Query {
     pub(crate) q: String,
     pub(crate) opts: SearchOpts,
@@ -131,7 +123,6 @@ impl Query {
         })
     }
 
-    /// 파일 필터를 지나는가 (FR-GRF-3). 포함 항목이 있으면 하나는 맞아야 하고, 제외 항목은 하나도 맞으면 안 된다.
     pub(crate) fn file_allowed(&self, rel: &str, name: &str) -> bool {
         let mut any_inc = false;
         let mut inc_hit = false;

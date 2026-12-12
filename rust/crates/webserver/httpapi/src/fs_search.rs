@@ -222,7 +222,6 @@ pub(crate) fn find_files(
     find_files_opts(ctx, root, &qy, limit)
 }
 
-/// COMMAND_PALETTE_SRS FR-SRX-6: 찾기 인자가 있으면 정규식으로, 없으면 종전처럼 부분 문자열로 맞춘다.
 pub(crate) fn find_files_opts(
     ctx: &CancellationToken,
     root: &str,
@@ -296,7 +295,6 @@ pub(crate) fn grep_with_go(
     grep_with_go_opts(ctx, root, &qy, limit)
 }
 
-/// COMMAND_PALETTE_SRS FR-SRX-6·7 · FR-GRF-3: 찾기 인자와 파일 필터를 따르는 대체 구현이다.
 pub(crate) fn grep_with_go_opts(
     ctx: &CancellationToken,
     root: &str,
@@ -612,7 +610,6 @@ impl Server {
     }
 }
 
-/// FR-SRX-8: 잘못된 정규식은 400 이다.
 fn bad_regex(e: &regex::Error) -> Response {
     fs_fail(FS_ERR_BAD_REQUEST, &format!("잘못된 정규식: {e}"))
 }

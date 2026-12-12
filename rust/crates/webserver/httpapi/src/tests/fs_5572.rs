@@ -917,8 +917,6 @@ async fn download_dir_client_gone_releases_slot() {
     assert_eq!(e.srv.fs.zip.in_flight.load(Ordering::SeqCst), 0);
 }
 
-// ── 찾기 문법 (COMMAND_PALETTE_SRS FR-SRX-6~8 · FR-GRF-3) ─────────────────────────
-
 fn opts_fixture(home: &str) {
     search_fixture(home);
     write(&format!("{home}/w.txt"), b"Handlers here\nHandler x\n");
