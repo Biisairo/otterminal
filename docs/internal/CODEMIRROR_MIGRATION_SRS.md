@@ -298,7 +298,7 @@ Diff 의 추가·삭제 색은 지금처럼 터미널 팔레트에서 파생한�
 **FR-CMR-51** 폭이 `renderSideBySideInlineBreakpoint`(900px) 미만이면 인라인으로 바꾼다. 다시 넓어지면
 나란히 보기로 돌아간다. 바꿀 때 스크롤 위치를 유지한다.
 
-**FR-CMR-52** 변경 없는 구간 접기는 `collapseUnchanged` 로 한다. 기본은 끔이다 (FR-DOR-2).
+**FR-CMR-52** 변경 없는 구간 접기는 `collapseUnchanged` 로 한다. 기본은 켬이고, 저장된 선택이 있으면 그것을 따른다 (GIT_COMPACT_SRS FR-GCP-1·2 로 개정 — 이전: 기본 끔, FR-DOR-2).
 
 **FR-CMR-53** 앞뒤 공백 무시를 켜면 `diffConfig.override` 가 줄 단위로 앞뒤 공백을 걷어 낸 텍스트를
 비교한다. 결과 범위는 원래 텍스트의 offset 으로 되돌려 낸다. 공백만 다른 줄은 변경으로 보이지 않는다.
