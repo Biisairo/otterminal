@@ -13,7 +13,11 @@
 >
 > **1단계 Git 압축 묶음 완료 (4차 세션, 2026-12-12).** [`GIT_COMPACT_SRS.md`](./GIT_COMPACT_SRS.md) — 인터뷰에서 커밋 분할 단추·커밋 후 푸시(사용자: "커밋과 푸시는 각각")·머리 한 줄(아이콘 줄 유지)·F7 이동이 빠지고 **Diff 접기 기본 켬**만 남았다(`d14db077`). `make gates` 통과, e2e 전체 2456 중 실패 9 → 이번 변경 탓 4건은 고침, 나머지는 단독 재실행 통과 또는 변경 전에도 실패(`fd-leak`·TC-RCU-4).
 >
-> **다음 세션은 로드맵 7부 2단계 '새 기능'(6.5 명령 팔레트 UX-17 · 6.4 인박스·`다음 대기로` UX-16)부터.** 8부 ⚑ "명령 팔레트"·"기다리는 카드를 위 구역으로" 를 그 인터뷰에서 묻는다.
+> **5차 세션(2026-12-12): 소 규모 셋 + 명령 팔레트 완료.** [`COMMAND_PALETTE_SRS.md`](./COMMAND_PALETTE_SRS.md) 승인·구현완료(사용자 추가 요구 — 내용 찾기 파일 필터, 모든 찾기의 와일드카드·정규식 — 포함). `make gates` 통과, e2e 전체 2463 중 실패 3 → 고침 1·단독 통과 1·기존 실패 1(TC-RCU-4).
+>
+> **다음 세션은 6.4 인박스(UX-16)다.** 인터뷰는 끝났다(아래 "2단계 진행" 의 결정 둘). **SRS `AGENT_INBOX_SRS.md` 작성 → 사용자 승인 → 실패하는 시험 → 구현.** 범위: ① 작업 패널 위 "나를 기다림" 요약 줄 구역(카드는 제자리, D-37 유지) ② `다음 대기로` 단축키 `Ctrl+Shift+G`(기다리는 다음 에이전트 탭으로, 설정에서 바꿈, 팔레트에도 뜬다) ③ 알림 문구를 `알림 신호` 대신 무엇을 기다리는지로(`uiact.ko.js` `attn.reason_signal`, `attn-center-view.js:42`) ④ 상태바 `⚑ 기다림 n`(6.2 표)은 SRS 에서 범위로 넣을지 사용자에게 묻는다.
+>
+> ~~다음 세션은 로드맵 7부 2단계 '새 기능'(6.5 명령 팔레트 UX-17 · 6.4 인박스·`다음 대기로` UX-16)부터.~~
 >
 > ~~다음 세션은 로드맵 7부의 다음 묶음(Git 압축 묶음)부터.~~ 중·대 규모 절차 그대로 — 조사 문서 7부에서 범위를 읽고, 인터뷰(AskUserQuestion, 한 번에 하나, 권장안 함께) → SRS → 실패하는 시험 → 구현. 8부의 ⚑ 결정은 그 묶음 인터뷰에서 묻는다.
 
@@ -51,6 +55,11 @@
 | `420e64d4` | darwin 레이아웃 기준선에 `.sbl-more`, V-EKB-1c 를 `Ctrl+Shift+D` 로 | V-LAY-1, V-EKB-1c |
 | `a6c692ce` | UX-24 뒤 깨져 있던 단위 시험 TC-FEA-2(9b) 의 가짜 app 보강 | unit |
 | `d14db077` | **Git 압축** — Diff 접기 기본 켬, 저장된 선택 존중 (`git-poll.js` `_foldPref`). FR-DOR-2 개정 | TC-GCP-1·2 (`git-compact.spec.ts`), V-DOR-1/2·3 개정 |
+| `a48725ae` | 채팅 OS 알림 클릭 → 창 포커스·그 방(`_chatOpenRoom`) | unit peer-chat-ui |
+| `dff7c639` | 남은 영어 툴팁 → 사전(`tip.*`, 지연 묶음 키는 git·editor 조각) | TC-UXC-10c |
+| `6e52414e` | otterctl 짧은 uuid — 받는 명령이 없어(소스도 정확 조회뿐) 에이전트 안내 문서를 고침 | 수동 확인 |
+| `93a669ba`·`9c46696d` | 찾기 문법 — 서버 `re`·`case`·`word`·`glob`(`fs_search_opts.rs`), `search-syntax.js`, 편집기 패널 Aa·ab·.* 와 파일 필터 칸 | fs_5572 7건, TC-SRX-1·3, TC-GRF-1 |
+| `dfe6da74` | **명령 팔레트** — 지연 묶음 `palette`, 진입점 `palette-entry.js`, `Mod+Shift+P`·`#palette-btn` | TC-CPL-1~7 (`command-palette.spec.ts`) |
 
 시험 파일: `e2e/ux-redesign-p0.spec.ts`(TC-UXR-1~4), `e2e/ux-redesign-p0-diff.spec.ts`(TC-UXR-5). 0단계 시험은 TC-UXR-n 으로 이어 붙인다.
 
@@ -103,6 +112,13 @@
 - 인박스 인터뷰 결과 (SRS `AGENT_INBOX_SRS.md` 는 아직 없음): ⚑ "나를 기다림" 구역 = **카드는 제자리(D-37 유지), 패널 위에 요약 줄만** · `다음 대기로` 기본 키 = **Ctrl+Shift+G** (Ctrl+Shift+J 는 Win/Linux Chrome 개발자 도구와 겹침)
 
 ## 끝에 보고할 것 (사용자에게)
+
+- (5차) `make lint` 의 `cargo deny` 가 새 RUSTSEC 권고 셋(2026-0649·0650·0659)으로 진다 — 이번 변경과 무관, 손대지 않았다
+- (5차) otterctl 도움말 "짧은 형식 모두 OK" 는 옛 `t1` 꼴 id 를 뜻하지만 8자리로 오해된다 — 골든(`helper_scenarios.jsonl`) 6곳이라 고치지 않았다. 고칠지 물을 것
+- (5차) 상단바에 돋보기 단추가 둘이다(`#palette-btn` 팔레트, `#m-search-btn` 칸 안 찾기) — 아이콘 표(ICON_SET_SRS)의 '찾기' 뜻을 같이 썼다. 다른 아이콘을 원하면 SRS 표부터
+- (5차) 팔레트 `#채팅방` 은 e2e 에 방이 없어 시험하지 않았다
+- (5차) linux·win32 레이아웃 기준선에 `#palette-btn` 이 없다 — CI 산출물로 다시 뜰 때 들어간다
+- (5차) TC-UXF-94(키바 구성)는 전체 묶음에서 1회 지고 단독 통과
 
 - `fd-leak.spec.ts` "열기/닫기·재연결…fd" 는 변경 전 코드에서도 3회 중 1회 진다(IPv4 소켓 하나 차이) — 고치지 않았다
 - 접기 기본값을 바꿨으나 `constants-git-diff.js` `GIT_DIFF_FOLD_KEY` 위·`diff-view.js` 생성자의 "기본은 꺼짐(FR-DOR-2)" 주석, `editor-git-ux.spec.ts` V-DOR-1/2 위 주석은 낡았다 — 주석 규약 때문에 손대지 않았다. `CODEMIRROR_MIGRATION_SRS` FR-CMR-52 의 "기본은 끔" 문장도 낡았다(문서 수정 여부를 물을 것)
