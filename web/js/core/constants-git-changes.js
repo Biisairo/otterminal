@@ -84,8 +84,8 @@ const GIT_RMS_REASON_PREFIX=t('git.rms_reason_prefix');
 const GIT_RMS_CODE='repo_missing';
 const GIT_RMS_UNPIN=t('git.rms_unpin');
 const GIT_RMS_RECHECK=t('git.rms_recheck');
-const GIT_TIP_MISSING_UNPIN='Remove this repository from the GIT section';
-const GIT_TIP_MISSING_RECHECK='Check again whether this folder is back';
+const GIT_TIP_MISSING_UNPIN=t('tip.git_missing_unpin');
+const GIT_TIP_MISSING_RECHECK=t('tip.git_missing_recheck');
 // 파일 목록은 한 번에 다 그리지 않는다 (FR-GIT-42). 스크롤이 끝에 닿을 때마다
 // 이만큼 늘린다.
 const GIT_FILE_ROW_CHUNK=200;
@@ -301,23 +301,23 @@ const GIT_NOTE_CLOSE=t('git.act.note_close');
 //
 // 아래는 라벨이 한두 낱말이라 **무엇을** 하는지 말하지 않는 버튼들이다. 각 상수는
 // 그 라벨 옆이 아니라 여기 모여 산다 (FR-TIP-4).
-const GIT_TIP_NOTE_CLOSE='Dismiss this message';
-const GIT_TIP_JOB_CANCEL='Cancel the running remote operation';
-const GIT_TIP_JOB_COPY='Copy the full output of this operation';
-const GIT_TIP_JOB_CLOSE='Dismiss this operation panel';
-const GIT_TIP_JOB_AUTH_COPY='Copy this command so you can run it in a terminal';
-const GIT_TIP_JOB_FIX='Retry the push with this option';
-const GIT_TIP_PREFLIGHT_COPY='Copy this fix command to the clipboard';
-const GIT_TIP_UNDO='Undo the commit you just made (keeps your changes staged)';
-const GIT_TIP_RETRY='Try loading this list again';
-const GIT_TIP_SEARCH_REPO='Search the whole repository, not just the commits already loaded';
+const GIT_TIP_NOTE_CLOSE=t('tip.git_note_close');
+const GIT_TIP_JOB_CANCEL=t('tip.git_job_cancel');
+const GIT_TIP_JOB_COPY=t('tip.git_job_copy');
+const GIT_TIP_JOB_CLOSE=t('tip.git_job_close');
+const GIT_TIP_JOB_AUTH_COPY=t('tip.git_job_auth_copy');
+const GIT_TIP_JOB_FIX=t('tip.git_job_fix');
+const GIT_TIP_PREFLIGHT_COPY=t('tip.git_preflight_copy');
+const GIT_TIP_UNDO=t('tip.git_undo');
+const GIT_TIP_RETRY=t('tip.git_retry');
+const GIT_TIP_SEARCH_REPO=t('tip.git_search_repo');
 // UX_BATCH5_SRS FR-TIP-2 가 미달이던 자리 (CI 전량 실행이 찾았다). 이 넷은 버튼의
 // 툴팁이므로 **영어**이고, 같은 사실을 말하는 화면의 글자는 한국어 그대로다
 // (FR-TIP-3) — 그래서 replay 는 상수를 둘로 가른다: 확인창의 제목은 사용자가 읽는
 // 글자이고, 이것은 툴팁이다.
-const GIT_TIP_CON_REPLAY='Run this git command again';
-const GIT_TIP_RM_REMOVE='Remove this remote (git remote remove)';
-const GIT_TIP_JOB_FOLD='Expand or collapse the operation log';
+const GIT_TIP_CON_REPLAY=t('tip.git_con_replay');
+const GIT_TIP_RM_REMOVE=t('tip.git_rm_remove');
+const GIT_TIP_JOB_FOLD=t('tip.git_job_fold');
 /**
  * REFACTOR3_FE_REST1_SRS FR-FR1-9 (D-FR1-7): 행의 Stage 가 꺼진 사유 → 툴팁(영어, FR-TIP-2).
  * 판정은 서버의 행 답(`rowActions`)이 한다. 표에 없는 사유는 카탈로그 문구(`why.<code>`)다.

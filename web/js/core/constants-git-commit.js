@@ -23,7 +23,7 @@ const GIT_COMMIT_BTN=t('git.act.commit_btn');
 // UX_AUDIT_FIX_SRS FR-UXF-100: 아이콘 이름이다(이전 글자 `▾`).
 const GIT_COMMIT_MORE='ellipsis';
 // FR-TIP-1: 꺾쇠만으로는 무엇이 열리는지 보이지 않는다.
-const GIT_COMMIT_MORE_TITLE='More commit options';
+const GIT_COMMIT_MORE_TITLE=t('tip.git_commit_more');
 const GIT_COMMIT_AMEND='amend';
 // FR-GIT-79: VSCode 의 조합 명령 20개를 이 체크박스 3개가 대체한다. **선택을
 // localStorage 에 남기지 않는다** — no-verify 가 기억되면 훅이 조용히 계속 꺼진다.
@@ -84,11 +84,11 @@ const GIT_CONFIRM_COPY=t('git.act.confirm_copy');
 const GIT_CONFIRM_HINT_LABEL=t('git.confirm_hint_label');
 // UX_BATCH5_SRS FR-TIP-1: 확인창·다이얼로그의 버튼. 라벨(`Run`·`Cancel`·
 // `Copy`)은 한 낱말이라 **무엇이** 실행·취소·복사되는지 말하지 않는다.
-const GIT_CONFIRM_RUN_TITLE='Run the command shown above';
-const GIT_CONFIRM_CANCEL_TITLE='Close without running anything';
+const GIT_CONFIRM_RUN_TITLE=t('tip.git_confirm_run');
+const GIT_CONFIRM_CANCEL_TITLE=t('tip.git_confirm_cancel');
 // UI_POLISH_SRS FR-UIP-11: 다이얼로그의 실행 라벨이 한국어가 되어도 툴팁은 영어다 (FR-TIP-2).
-const GIT_DIALOG_RUN_TITLE='Run this action';
-const GIT_CONFIRM_COPY_TITLE='Copy this command to the clipboard';
+const GIT_DIALOG_RUN_TITLE=t('tip.git_dialog_run');
+const GIT_CONFIRM_COPY_TITLE=t('tip.git_confirm_copy');
 const GIT_CONFIRM_RUNNING=t('git.act.confirm_running');
 const GIT_CONFIRM_FAIL=t('git.confirm_fail');
 // FR-GIT-92: 값을 얻지 못한 hint 를 조용히 빈 칸으로 두지 않는다.

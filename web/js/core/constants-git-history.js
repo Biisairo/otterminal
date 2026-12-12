@@ -68,10 +68,10 @@ const GIT_HIST_FILTERS=[
 ];
 const GIT_HIST_APPLY=t('git.act.hist_apply');
 // FR-TIP-1: `Apply`·`Go` 만으로는 무엇에 적용하고 어디로 가는지 보이지 않는다.
-const GIT_HIST_APPLY_TITLE='Apply these filters to the history list';
+const GIT_HIST_APPLY_TITLE=t('tip.git_hist_apply');
 // HISTORY_BRANCH_BUTTON_SRS FR-HBB-3: 같은 바의 라벨은 같은 자리에 모인다.
 const GIT_HIST_BRANCH=t('git.hist_branch');
-const GIT_HIST_BRANCH_TITLE='Create a branch at the current HEAD (right-click a commit to branch from it instead)';
+const GIT_HIST_BRANCH_TITLE=t('tip.git_hist_branch');
 
 // reflog 포함 (FR-GIT-280). 어떤 ref 도 가리키지 않게 된 커밋 — reset 으로 되돌린
 // 것, 지운 브랜치의 끝 — 은 이 토글로만 목록에 들어온다.
@@ -98,10 +98,10 @@ const GIT_SEARCH_SCOPE_REPO=t('git.search_scope_repo');
 const GIT_SEARCH_SCOPE_WIDENING=t('git.search_scope_widening');
 // FR-HSU-6: 입력이 실재하는 리비전일 때 결과 위에 서는 줄.
 const GIT_SEARCH_REV_MARK=t('git.search_rev_mark');
-const GIT_SEARCH_REV_TITLE='Jump to this commit in the history list';
+const GIT_SEARCH_REV_TITLE=t('tip.git_search_rev');
 // FR-HSU-9·10: 정렬·필터·reflog 를 담는 드롭다운.
 const GIT_HIST_OPTS=t('git.hist_opts');
-const GIT_HIST_OPTS_TITLE='Sorting, filters and reflog';
+const GIT_HIST_OPTS_TITLE=t('tip.git_hist_opts');
 const GIT_HIST_OPTS_ORDER=t('git.hist_opts_order');
 
 // jump (FR-GIT-131). 상한을 넘으면 찾지 못했다고 알린다 — 무한히 받아 오지 않는다.

@@ -434,8 +434,8 @@ test.describe('3묶음 — 말 통일', () => {
     await expect(page.locator('#area .ed-side-tab[data-side="explorer"]')).toHaveText('탐색기');
     const hist = page.locator('#area .ed-side-act[data-view="history"]');
     await expect(hist.locator('.ed-side-act-label')).toHaveText('기록');
-    await expect(hist).toHaveAttribute('title', 'History');
-    await expect(hist).toHaveAttribute('aria-label', 'History');
+    await expect(hist).toHaveAttribute('title', '기록');
+    await expect(hist).toHaveAttribute('aria-label', '기록');
   });
 
   test('TC-UXF-42: 모바일 상단바의 작업 단추는 Work 를 말한다', async ({ page }) => {

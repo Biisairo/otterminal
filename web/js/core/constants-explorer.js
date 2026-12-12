@@ -24,8 +24,8 @@ const EDITOR_TREE_LINK_DIR_SUFFIX='/';
 // FR-EDT-64: 펼쳐져 있는 폴더만 다시 읽는다.
 // FR-UXF-100: 머리 단추 셋은 스프라이트 아이콘이다 — 이전에는 16×16·1.3px 선으로 따로 그린 SVG 였다.
 const EDITOR_TREE_REFRESH='refresh-cw';
-const EDITOR_TREE_REFRESH_TITLE='Refresh the tree (re-reads expanded folders only)';
-const EDITOR_TREE_COPY_PATH_TITLE='Copy the path';
+const EDITOR_TREE_REFRESH_TITLE=t('tip.editor_tree_refresh');
+const EDITOR_TREE_COPY_PATH_TITLE=t('tip.editor_tree_copy_path');
 // FR-EDT-65: 상한을 넘긴 폴더. **조회는 실패하지 않는다** — 잘렸다는 사실만 알린다.
 /**
  * FS_LIST_PAGING_SRS FR-FSP-11: 잘림 행은 **사실 둘**을 함께 말한다 — 보이는
@@ -87,9 +87,9 @@ const FS_IGNORED_API='/api/fs/ignored';
 // 이모지가 아니라 인라인 SVG 인 이유는 둘이다 — 이모지는 상태 기호의 기존
 // 규약이 배제하고(플랫폼마다 다른 그림이 온다), SVG 는 `currentColor` 로
 const EDITOR_TREE_NEW_FILE='file-plus';
-const EDITOR_TREE_NEW_FILE_TITLE='New file in the selected folder';
+const EDITOR_TREE_NEW_FILE_TITLE=t('tip.editor_tree_new_file');
 const EDITOR_TREE_NEW_DIR='folder-plus';
-const EDITOR_TREE_NEW_DIR_TITLE='New folder in the selected folder';
+const EDITOR_TREE_NEW_DIR_TITLE=t('tip.editor_tree_new_dir');
 const EDITOR_MENU_NEW_FILE=t('editor.menu_new_file');
 const EDITOR_MENU_NEW_DIR=t('editor.menu_new_dir');
 const EDITOR_MENU_RENAME=t('editor.menu_rename');

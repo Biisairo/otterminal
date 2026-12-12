@@ -69,7 +69,7 @@ test.describe('6묶음 — diff 도구 줄 (FR-UXF-80·81)', () => {
 
     const more = bar(page).locator('.git-diff-more');
     await expect(more).toBeVisible();
-    await expect(more).toHaveAttribute('title', 'More diff options');
+    await expect(more).toHaveAttribute('title', await page.evaluate('GIT_DIFF_MORE_TITLE'));
     await more.click();
     const menu = page.locator('.ui-menu');
     await expect(menu.locator('.ui-menu-item')).toHaveCount(3);

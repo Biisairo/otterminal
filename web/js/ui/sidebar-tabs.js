@@ -80,7 +80,7 @@ const SB_TAB_DEFS=[
     panelId:'sb-panel-windows',
     // FR-TIP-1·2: 무슨 탭인지 영어로 알린다. 라벨만으로는 이 목록이
     // **무엇의** 목록인지 처음 보는 사용자에게 보이지 않는다.
-    title:'Terminal windows in this workspace',
+    title:t('tip.sb_windows'),
     // FR-SBT-13: 알람이 있는 창 수. `.si.attn` 이 목록 안에서만 알리던 것을 탭까지 끌어올린다.
     badge:app=>app.git.plainWindows().filter(s=>app.attn.windowHasAttn(s)).length,
     // FR-SBT-22·23: 마지막으로 활성이었던 일반 창. 대상 계산은 `gitBackTarget`
@@ -171,7 +171,7 @@ const SB_TAB_DEFS=[
      * `sidebarTab3` 은 파생이 사라지면서 함께 사라진다 (FR-RTU-7).
      */
     id:REPO_TAB_ID,label:REPO_TAB_LABEL,icon:'git-repo',panelId:REPO_PANEL_ID,
-    title:'Repositories and folders opened as editor windows',
+    title:t('tip.sb_repo'),
     // FR-EDT-120: 목록의 원천은 `/api/editors` 다 — 그것이 없으면 행을 만들 수
     // 없다. **git 이 없는 것은 사유가 되지 않는다** (FR-RTU-9 / D-RTU-12):
     // 탐색기와 편집기는 git 없이 성립하고, 그때 Changes 사이드가 사유를 보인다.

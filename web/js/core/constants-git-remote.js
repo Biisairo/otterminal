@@ -62,7 +62,7 @@ const GIT_REMOTE_TITLE={
   push:'Push the current branch to the remote (git push)',
 };
 const GIT_REMOTE_MORE='ellipsis';
-const GIT_REMOTE_MORE_TITLE='More options';
+const GIT_REMOTE_MORE_TITLE=t('tip.git_remote_more');
 // FR-TIP-2: 이 둘은 **툴팁 전용**이다 — 꺼진 버튼의 사유를 title 로만 알린다
 // (FR-GIT-101). 화면에 글자로 서는 자리가 없으므로 영어로 옮긴다.
 const GIT_REMOTE_WHY_NO_STATUS='Repository status has not been read yet';
@@ -149,7 +149,7 @@ const GIT_REMOTE_DIALOGS={
 
 const GIT_WT_ADD=t('git.wt_add');
 // FR-TIP-1: worktree 가 무엇인지 모르는 사용자에게 라벨은 아무 말도 하지 않는다.
-const GIT_WT_ADD_TITLE='Create a worktree — a second checkout of this repository in its own folder';
+const GIT_WT_ADD_TITLE=t('tip.git_wt_add');
 const GIT_WT_EMPTY=t('git.wt_empty');
 const GIT_WT_LOAD_FAIL=t('git.wt_load_fail');
 const GIT_WT_DETACHED='detached';

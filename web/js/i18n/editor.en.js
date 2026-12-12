@@ -53,4 +53,8 @@ I18N.register('en', {
   // ── panel (UIUX_OVERHAUL_SRS FR-ACT-1) ──
   'cacct.map.folder_menu': 'Link Claude account…',
   'cacct.map.folder_clear': 'Unlink',
+  'tip.editor_tree_refresh': 'Refresh the tree (re-reads expanded folders only)',
+  'tip.editor_tree_copy_path': 'Copy the path',
+  'tip.editor_tree_new_file': 'New file in the selected folder',
+  'tip.editor_tree_new_dir': 'New folder in the selected folder',
 });

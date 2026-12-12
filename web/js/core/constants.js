@@ -378,9 +378,9 @@ const TAB_TYPE_CHAT='chat';
 // 좁으면 닫기가 잘려 **닫을 수 없는 탭**이 된다.
 // 값은 표(`tabWidthPx`)가 갖고 `TAB_WIDTH_*` 는 거기서 파생한다 (settings-defaults.js).
 
-const TAB_ADD_TITLE='Add a tab to this pane';
+const TAB_ADD_TITLE=t('tip.tab_add');
 // UI_KIT_SRS FR-GLY-6: 아이콘만 있는 자리는 툴팁이 유일한 이름이다.
-const TAB_CLOSE_TITLE='Close this tab';
+const TAB_CLOSE_TITLE=t('tip.tab_close');
 
 // UX_BATCH8_SRS FR-CLG-1: 닫기 가드의 문구는 **한 자리**다 — 탭 닫기와 창 닫기가
 // 같은 사건을 두고 다른 말을 쓰면 같은 팝업으로 읽히지 않는다.
@@ -390,7 +390,7 @@ const CLOSE_DIRTY_MSG=t('core.close_dirty_msg');
 const WINDOW_CLOSE_UNDO_MS=5000;
 const WINDOW_CLOSE_UNDO_TEXT=t('core.window_close_undo_text');
 const WINDOW_CLOSE_UNDO_LABEL=t('core.act.window_close_undo_label');
-const WINDOW_CLOSE_UNDO_TITLE='Bring the window and its shells back';
+const WINDOW_CLOSE_UNDO_TITLE=t('tip.window_close_undo');
 
 
 // ── Run 목록 (OPTIMIZE_REFACTOR_SRS FR-OPT-4-10) ──
@@ -429,7 +429,7 @@ const RELOAD_BTN_ID='soft-reload-btn';
 const TITLE_SEP=' · ';
 // UX_AUDIT_FIX_SRS FR-UXF-28: 작업 목록 스냅샷이 이만큼 이어서 실패하면 안내를 세운다 — 한 번은 일시적일 수 있다.
 const ACT_STALE_AFTER=2;
-const RELOAD_TITLE='Reload the app without a full page refresh';
+const RELOAD_TITLE=t('tip.reload');
 const RELOAD_BUSY_TITLE=t('core.reload_busy_title');
 
 // ── 레이아웃 프리셋 ──

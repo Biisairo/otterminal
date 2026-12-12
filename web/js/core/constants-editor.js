@@ -250,10 +250,10 @@ const LSP_DECL_PROBLEM=t('editor.lsp_decl_problem');
 const LSP_INSTALL=t('editor.lsp_install');
 // FR-TIP-1: 라벨은 한 낱말이라 무엇을 받는지 말하지 않는다. 라벨 자체는
 // 그대로다 (FR-TIP-3) — 툴팁만 더한다.
-const LSP_INSTALL_TITLE='Download and install this language server';
+const LSP_INSTALL_TITLE=t('tip.lsp_install');
 // 경로 행 버튼의 툴팁 (FR-TIP-1·2 — 영어). 02 에서 빠졌다(CI 의 V-TIP-2 실측).
-const LSP_PATH_SAVE_TITLE='Save this executable path on the server';
-const LSP_PATH_CLEAR_TITLE='Clear the saved path and use the discovered executable';
+const LSP_PATH_SAVE_TITLE=t('tip.lsp_path_save');
+const LSP_PATH_CLEAR_TITLE=t('tip.lsp_path_clear');
 const LSP_INSTALLING=t('editor.lsp_installing');
 const LSP_STATUS_FAIL=t('editor.lsp_status_fail');
 const LSP_UNAVAILABLE=t('editor.lsp_unavailable');
@@ -290,7 +290,7 @@ const LSP_OFFER_DISMISS=t('editor.lsp_offer_dismiss');
 const LSP_OFFER_SETTINGS=t('editor.lsp_offer_settings');
 // UX_AUDIT_FIX_SRS FR-UXF-83: 제안한 언어의 서버가 없을 때 상태바에 서는 표식.
 const LSP_OFFER_MARK='LSP';
-const LSP_OFFER_MARK_TITLE='Language server for %s is not installed — click to set up';
+const LSP_OFFER_MARK_TITLE=t('tip.lsp_offer_mark');
 
 // ── constants-explorer.js 에서 옮긴 것 — 부팅 코드가 읽는다 (PERF 3.4.7, D-32) ──
 // constants-explorer.js 는 editor 묶음이다. 아래는 원래 순서 그대로다.
@@ -326,8 +326,8 @@ const REPO_SIDE_CHANGES='changes';
 // GIT_CHANGES_CONTROLS_SRS FR-GCC-13 (사용자 지시, 2026-09-06): **Changes 가 왼쪽**이다.
 // 이 창을 여는 이유가 대개 변경을 보는 것이고, 왼쪽이 먼저 읽히는 자리다.
 const REPO_SIDE_TABS=[
-  {id:REPO_SIDE_CHANGES, label:t('editor.side_changes'), title:'Uncommitted changes in this repository'},
-  {id:REPO_SIDE_EXPLORER,label:t('editor.side_explorer'),title:'Browse files in this repository'},
+  {id:REPO_SIDE_CHANGES, label:t('editor.side_changes'), title:t('tip.repo_side_changes')},
+  {id:REPO_SIDE_EXPLORER,label:t('editor.side_explorer'),title:t('tip.repo_side_explorer')},
 ];
 /**
  * UX_BATCH6_SRS FR-DSP-1: 기본 탭도 **Changes** 다.
@@ -344,7 +344,7 @@ const REPO_SIDE_TABS=[
 const REPO_SIDE_DEFAULT=REPO_SIDE_CHANGES;
 // MOBILE_UX_OVERHAUL_SRS FR-MUX-77: 모바일 Repo 세그먼트의 셋째 칸 — 본문(편집기 칸)으로 간다.
 // 앞의 두 칸은 `REPO_SIDE_TABS` 를 그대로 쓴다.
-const REPO_SEG_EDITOR={id:'editor',label:t('editor.seg_editor'),title:'Files open in this repository'};
+const REPO_SEG_EDITOR={id:'editor',label:t('editor.seg_editor'),title:t('tip.repo_seg_editor')};
 // REPO_SIDE_WIDTH_SRS FR-RSW-1 / D-3·D-4 (UX_BATCH10_SRS FR-UXB-7 이 저장 위치를
 // 개정했다 — 워크스페이스가 아니라 **브라우저 창**이다): 사이드 폭은 한 자리에 산다
 // (`ws.repoSideWidth`) — `sidebarWidth` 와 같은 규약이다. 창마다 두던 값이었고

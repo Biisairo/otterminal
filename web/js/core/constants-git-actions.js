@@ -150,7 +150,7 @@ const GIT_FILE_HISTORY=t('git.act.file_history');
 // Diff 탭이 편집기·파일 선택·큰 파일 잘림 규약을 이미 들고 있다.
 const GIT_FILE_BLAME=t('git.act.file_blame');
 const GIT_BLAME_TOGGLE='Blame';
-const GIT_BLAME_TOGGLE_TITLE='Show which commit each line came from';
+const GIT_BLAME_TOGGLE_TITLE=t('tip.git_blame_toggle');
 const GIT_BLAME_LOADING=t('git.blame_loading');
 const GIT_BLAME_FAIL=t('git.blame_fail');
 const GIT_BLAME_RETRY=t('git.blame_retry');
@@ -257,7 +257,7 @@ Object.assign(GIT_WRITE_ERR,{
 // (FR-GIT-104) — 화면이 다시 가리지 않는다. 가리는 자리가 둘이면 한쪽만 고쳐진다.
 const GIT_RM_TITLE=t('git.rm_title');
 const GIT_RM_ADD=t('git.rm_add');
-const GIT_RM_ADD_TITLE='Add a new remote (git remote add)';
+const GIT_RM_ADD_TITLE=t('tip.git_rm_add');
 const GIT_RM_EMPTY=t('git.rm_empty');
 const GIT_RM_LOAD_FAIL=t('git.rm_load_fail');
 const GIT_RM_REMOVE=t('git.act.rm_remove');

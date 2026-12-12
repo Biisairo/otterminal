@@ -54,4 +54,8 @@ I18N.register('ko', {
   // ── panel (UIUX_OVERHAUL_SRS FR-ACT-1) ──
   'cacct.map.folder_menu': 'Claude 계정 연결…',
   'cacct.map.folder_clear': '연결 해제',
+  'tip.editor_tree_refresh': '트리 새로 고침 (펼친 폴더만 다시 읽음)',
+  'tip.editor_tree_copy_path': '경로 복사',
+  'tip.editor_tree_new_file': '고른 폴더에 새 파일',
+  'tip.editor_tree_new_dir': '고른 폴더에 새 폴더',
 });

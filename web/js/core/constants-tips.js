@@ -54,8 +54,8 @@ const TIP_RUNS_RECOVER_FORCE=t('tip.runs_recover_force');
 const TIP_RUNS_ROOM_RECREATE=t('tip.runs_room_recreate');
 // FR-TIP-1: 단축키 설정의 두 버튼. 키 조합과 `↺` 가 라벨이라 무엇을 하는지는
 // 툴팁만 말할 수 있다.
-const SHORTCUT_REBIND_TITLE='Click, then press the keys you want for this action';
-const SHORTCUT_RESET_TITLE='Reset this shortcut to its default';
+const SHORTCUT_REBIND_TITLE=t('tip.shortcut_rebind');
+const SHORTCUT_RESET_TITLE=t('tip.shortcut_reset');
 // FR-TIP-4 (OPTIMIZE_REFACTOR_SRS FR-OPT-14-3): 요소를 만드는 자리에 적혀 있던 것들.
 const TIP_BACKUP_REVERT=t('tip.backup_revert');
 const TIP_ATTN_CLEAR_ALL=t('tip.attn_clear_all');

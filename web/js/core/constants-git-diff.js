@@ -69,11 +69,11 @@ const GIT_DIFF_FOLD_LABEL=t('git.act.diff_fold_label');
 const GIT_DIFF_MODE_LABEL={side:t('git.diff_mode.side'),inline:t('git.diff_mode.inline')};
 // FR-TIP-1: 라벨이 지금 **무엇인지**를 말하므로, 누르면 무엇이 되는지는 툴팁이
 // 말한다 — 라벨만으로는 그것이 상태인지 동작인지 알 수 없다.
-const GIT_DIFF_MODE_TITLE='Switch between side-by-side and unified diff';
+const GIT_DIFF_MODE_TITLE=t('tip.git_diff_mode');
 // 파일 사이를 오가는 화살표. `\u2039`·`\u203a` 만으로는 무엇의 이전·다음인지
 // 보이지 않는다.
 const GIT_DIFF_NAV_TITLE={prev:'Previous changed file',next:'Next changed file'};
-const GIT_DIFF_MORE_TITLE='More diff options';  // UX_AUDIT_FIX_SRS FR-UXF-81
+const GIT_DIFF_MORE_TITLE=t('tip.git_diff_more');  // UX_AUDIT_FIX_SRS FR-UXF-81
 const GIT_DIFF_WS_LABEL=t('git.act.diff_ws_label');
 // FR-GIT-55: 편집기 로드 실패는 Git 창의 나머지를 멈추지 않는다 — diff 자리에만
 // 사유를 보인다.
@@ -116,7 +116,7 @@ const GIT_DIFF_ERR={
 const GIT_CON_READS_LABEL=t('git.act.con_reads_label');
 const GIT_CON_REFRESH=t('git.con_refresh');
 // FR-TIP-1: 무엇을 다시 받는지가 라벨에 없다 — 머리의 `⟳` 와 대상이 다르다.
-const GIT_CON_REFRESH_TITLE='Reload the list of git commands this app has run';
+const GIT_CON_REFRESH_TITLE=t('tip.git_con_refresh');
 const GIT_CON_EMPTY=t('git.con_empty');
 const GIT_CON_EMPTY_READS=t('git.con_empty_reads');
 const GIT_CON_FAIL=t('git.con_fail');

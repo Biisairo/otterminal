@@ -57,7 +57,7 @@ class KitModal extends Dialog {
     }
 
     const close=v=>this.close(v);
-    if(head) head.appendChild(UIKit.button({icon:'x',title:s.closeTitle||'Close',kind:'ghost',cls:'ui-modal-close',onClick:()=>close()}));
+    if(head) head.appendChild(UIKit.button({icon:'x',title:s.closeTitle||t('core.close'),kind:'ghost',cls:'ui-modal-close',onClick:()=>close()}));
     ov.addEventListener('mousedown',e=>{ if(e.target===ov) close() });
     /**
      * FR-PDA-1·11: 목적 버튼은 **기제가 정한다** — `kind` 가 `primary` 또는 `danger` 인 마지막 action 이고, 없으면

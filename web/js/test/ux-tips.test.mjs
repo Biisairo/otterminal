@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
@@ -40,4 +40,29 @@ test('TC-UXC-10b: index.html 의 title 은 모두 data-i18n-title 을 갖고, �
   assert.deepEqual(bare, []);
   assert.deepEqual(missing, []);
   assert.ok(n >= 70, 'title 을 ' + n + '개밖에 읽지 못했다');
+});
+
+const JS_SKIP = /\/(test|i18n|vendor)\//;
+const jsFiles = (dir) => readdirSync(ROOT + dir, { withFileTypes: true }).flatMap((d) => {
+  const p = dir + '/' + d.name;
+  if (d.isDirectory()) return JS_SKIP.test(p + '/') ? [] : jsFiles(p);
+  return p.endsWith('.js') ? [p] : [];
+});
+const BRAND = ['DEFAULT_PAGE_TITLE'];
+
+test('TC-UXC-10c: JS 의 툴팁 상수·title 리터럴은 사전을 지난다 (FR-UXC-34 연장, 사용자 결정 2026-12-12)', () => {
+  const found = [];
+  let n = 0;
+  for (const f of jsFiles('web/js')) {
+    read(f).split('\n').forEach((ln, i) => {
+      n++;
+      const at = f + ':' + (i + 1) + ': ';
+      const c = ln.match(/^const ([A-Z0-9_]*(?:TITLE|TIP)[A-Z0-9_]*)\s*=\s*'([^']*)'/);
+      if (c && /[A-Za-z]/.test(c[2]) && !BRAND.includes(c[1])) found.push(at + c[1]);
+      for (const m of ln.matchAll(/\btitle\s*[:=]\s*(?:[\w.]+\s*\|\|\s*)?'([^']*)'/gi)) if (/[A-Za-z]/.test(m[1])) found.push(at + m[1]);
+      for (const m of ln.matchAll(/\btitle="([^"]*)"/g)) if (/[A-Za-z]/.test(m[1]) && !/'\s*\+|\$\{/.test(m[1])) found.push(at + m[1]);
+    });
+  }
+  assert.deepEqual(found, []);
+  assert.ok(n > 10000, 'JS 를 ' + n + '줄밖에 읽지 못했다');
 });
