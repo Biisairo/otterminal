@@ -29,6 +29,15 @@ class AttnCenter extends Controller {
     if(center) center.classList.remove('open');
   }
 
+  _attnHead(reason,toolId){
+    if(reason==='done') return t('attn.head_done');
+    if(reason==='idle') return t('attn.head_idle');
+    if(reason!=='waiting') return t('attn.head_other');
+    const a=this.app._activity&&this.app._activity.get(toolId);
+    const tool=(a&&a.tool)||'';
+    return tool?t('attn.head_waiting')+' · '+tool:t('attn.head_waiting');
+  }
+
   _attnCenterToggle(...a){ return Screens.call('uiact',this,'_attnCenterToggle',a) }
   _attnCenterRender(...a){ return Screens.call('uiact',this,'_attnCenterRender',a) }
 }

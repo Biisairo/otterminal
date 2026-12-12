@@ -367,6 +367,31 @@ test.describe('FR-ACT-8·9 (D-7): 주의 센터 팝오버', () => {
     await expect(page.locator('#attn-badge')).toBeHidden();
   });
 
+  test('TC-AWT-1 (AGENT_INBOX_SRS FR-AWT-1): 사유마다 무엇 때문에 부르는지 보인다', async ({ page }) => {
+    await waitForInit(page);
+    const before = await page.locator('#area .pn.focused .pn-tab').count();
+    await page.locator('#area .pn.focused .pn-tab-add').click();
+    await page.locator('#area .pn.focused .pn-tab-add').click();
+    await expect(page.locator('#area .pn.focused .pn-tab')).toHaveCount(before + 2, { timeout: 10000 });
+    const made = await page.evaluate(() => {
+      const a = (window as any).app;
+      const ids = [...a.tools.keys()].slice(0, 3);
+      a.testing.activity.set(ids[0], { state: 'waiting', tool: 'Bash', detail: 'git push' });
+      a.testing.attn.set(ids[0], { reason: 'waiting' });
+      a.testing.attn.set(ids[1], { reason: 'done' });
+      a.testing.attn.set(ids[2], { reason: 'signaled' });
+      a.testing.attnRefresh();
+      return ids.length;
+    });
+    expect(made).toBe(3);
+    await page.click('#attn-badge');
+    const reasons = page.locator('#attn-center .attn-item .attn-reason');
+    await expect(reasons).toHaveCount(3);
+    const words = await page.evaluate("[t('attn.head_waiting') + ' · Bash', t('attn.head_done'), t('attn.head_other')]") as string[];
+    await expect(reasons).toHaveText(words);
+    await expect(page.locator('#attn-center')).not.toContainText(/알림 신호|Alert signal/);
+  });
+
   test('바깥을 누르면 닫힌다', async ({ page }) => {
     await waitForInit(page);
     await raise(page, 1);

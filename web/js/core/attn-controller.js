@@ -394,7 +394,7 @@ class AttnController extends Controller {
     if(this.app.attnDesktopBlocked||Notification.permission!=='granted') return;
     const loc=this.app.tool.life.findToolLocation(toolId);
     const where=loc?[loc.win&&loc.win.name,tabName(loc.tab,this.app.fgNames)].filter(Boolean).join(' · '):('pane '+toolId);
-    const head=reason==='done'?t('attn.head_done'):reason==='waiting'?t('attn.head_waiting'):reason==='idle'?t('attn.head_idle'):t('attn.head_other');
+    const head=this.center._attnHead(reason,toolId);
     // 같은 pane 의 이전 알림을 닫고 새로 띄운다 — tag+renotify 는 (특히 macOS 에서)
     // 조용히 갱신만 되어 재팝업이 안 되므로, close→재생성으로 매번 확실히 다시 띄운다.
     this._attnNotifs=this._attnNotifs||{};

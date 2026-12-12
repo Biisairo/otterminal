@@ -8,6 +8,5 @@ I18N.register('ko', {
   // ── attn ──
   'attn.clear_all': '모두 제거',
   'attn.reason_idle': '작업 멈춤',
-  'attn.reason_signal': '알림 신호',
   'attn.title': '주의 알림 {n}',
 });

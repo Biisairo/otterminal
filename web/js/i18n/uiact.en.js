@@ -7,6 +7,5 @@ I18N.register('en', {
   // ── attn ──
   'attn.clear_all': 'Clear all',
   'attn.reason_idle': 'Stalled',
-  'attn.reason_signal': 'Alert signal',
   'attn.title': 'Attention alerts {n}',
 });
