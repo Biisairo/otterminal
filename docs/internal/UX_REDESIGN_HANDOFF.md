@@ -17,7 +17,11 @@
 >
 > **6차 세션(2026-12-12): 6.4 인박스 닫음.** [`AGENT_INBOX_SRS.md`](./AGENT_INBOX_SRS.md) 승인·구현완료 — SRS 검토에서 사용자가 "나를 기다림" 구역과 `다음 대기로` 를 뺐다("지금도 불편하지 않고 구현시 오히려 복잡해"). 상태바 `⚑ 기다림 n` 도 넣지 않는다. 남은 범위는 **알림 문구** 하나(`a8aa2683`). `make gates` 통과, 단위 2240 통과, `attention.spec.ts` 11·`perf-uiact-bundle.spec.ts` 4 통과.
 >
-> **2단계 '새 기능' 끝.** 다음은 7부 **2단계 '구조'**(6.3 B안 프로젝트 짝 UX-12·41 · 6.11 터미널 크기 정책 UX-42 · 6.12 설정 탭화 UX-38) — 대 규모다. 그다음 3단계 골격. 착수 전에 범위를 사용자에게 묻는다.
+> **2단계 '새 기능' 끝.** 7부 **2단계 '구조'** — 사용자 결정: 셋 다(6.11 크기 정책 · 6.3 B안 프로젝트 짝 · 6.12 설정 탭화).
+>
+> **6.11 터미널 크기 정책 완료** — [`TERMINAL_SIZE_OWNER_SRS.md`](./TERMINAL_SIZE_OWNER_SRS.md) 승인·구현완료(`578d5a1c`). 남이 쥔 창은 손대기로만 가져가고, 보기 화면은 평소 색·비율 맞춤·칩. `make gates` 통과, 단위 2249, e2e 전체 2473 중 실패 11 → 이번 변경 탓 7건 고침(시험 전제), 단독 통과 2(TC-CAC-27·R12), 기존 실패 TC-RCU-4, 격리 V-M10-16.
+>
+> **다음은 6.3 B안 프로젝트 짝(UX-12·41)** — 인터뷰부터. 그다음 6.12 설정 탭화, 그다음 3단계 골격.
 >
 > ~~다음 세션은 6.4 인박스(UX-16)다.~~ 인터뷰는 끝났다(아래 "2단계 진행" 의 결정 둘). **SRS `AGENT_INBOX_SRS.md` 작성 → 사용자 승인 → 실패하는 시험 → 구현.** 범위: ① 작업 패널 위 "나를 기다림" 요약 줄 구역(카드는 제자리, D-37 유지) ② `다음 대기로` 단축키 `Ctrl+Shift+G`(기다리는 다음 에이전트 탭으로, 설정에서 바꿈, 팔레트에도 뜬다) ③ 알림 문구를 `알림 신호` 대신 무엇을 기다리는지로(`uiact.ko.js` `attn.reason_signal`, `attn-center-view.js:42`) ④ 상태바 `⚑ 기다림 n`(6.2 표)은 SRS 에서 범위로 넣을지 사용자에게 묻는다.
 >
@@ -64,6 +68,7 @@
 | `6e52414e` | otterctl 짧은 uuid — 받는 명령이 없어(소스도 정확 조회뿐) 에이전트 안내 문서를 고침 | 수동 확인 |
 | `93a669ba`·`9c46696d` | 찾기 문법 — 서버 `re`·`case`·`word`·`glob`(`fs_search_opts.rs`), `search-syntax.js`, 편집기 패널 Aa·ab·.* 와 파일 필터 칸 | fs_5572 7건, TC-SRX-1·3, TC-GRF-1 |
 | `a8aa2683` | **알림 문구** — `AttnCenter._attnHead` 하나가 센터 사유와 데스크톱 제목을 만든다. `attn.reason_signal` 삭제 | TC-AWT-1~3 (`attn-reason.test.mjs`, `attention.spec.ts`) |
+| `578d5a1c` | **터미널 크기 정책** — `FocusOwner.takeWindow/takeTool`, `_ownersKnown`, 부팅 주장 삭제, `TermFit._viewFit`, 칩 `.pn-dim-take` | TC-TSO-1~8 (`terminal-size-owner.spec.ts`, `term-size-owner.test.mjs`) |
 | `dfe6da74` | **명령 팔레트** — 지연 묶음 `palette`, 진입점 `palette-entry.js`, `Mod+Shift+P`·`#palette-btn` | TC-CPL-1~7 (`command-palette.spec.ts`) |
 
 시험 파일: `e2e/ux-redesign-p0.spec.ts`(TC-UXR-1~4), `e2e/ux-redesign-p0-diff.spec.ts`(TC-UXR-5). 0단계 시험은 TC-UXR-n 으로 이어 붙인다.
@@ -118,6 +123,10 @@
 - 인박스 인터뷰 결과 (1차, 위 6차 결정으로 대체): ⚑ "나를 기다림" 구역 = **카드는 제자리(D-37 유지), 패널 위에 요약 줄만** · `다음 대기로` 기본 키 = **Ctrl+Shift+G** (Ctrl+Shift+J 는 Win/Linux Chrome 개발자 도구와 겹침)
 
 ## 끝에 보고할 것 (사용자에게)
+
+- (6차) 크기 정책: SRS FR-TSO-15(줄인 화면의 좌표 보정)는 구현 중 개정했다 — 누르면 곧 주인이 되어 줄임이 풀리므로 보정할 길이 없다. FR-TSO-6 에 '맵을 받기 전에는 주인 없음으로 보지 않는다' 를 더했다
+- (6차) 크기 정책: linux·win32 레이아웃 기준선에 칩 버튼(`button.pn-dim-take`)이 없다 — CI 산출물로 다시 뜰 때 들어간다
+- (6차) 크기 정책: `focus-controller.js` 머리의 "Each window has ONE focus owner — the last window that focused on it" 등 옛 규칙 주석, `term-reclaim.spec.ts`·`focus-owner.spec.ts` 머리말의 last-focus-wins 설명은 낡았다 — 주석 규약 때문에 손대지 않았다
 
 - (6차) 조사 문서 6.4 의 상태 기호 표(`⚑`·`✕`·`✓`·`◌`)는 UX_CONSISTENCY_SRS §3.5(진행·대기·완료·멈춤, hourglass 등)와 다르다 — 코드가 §3.5 를 따른다. 조사 문서를 고칠지 물을 것
 - (6차) `attn-center-view.js` `_attnCenterRender` 위 주석·`attention.spec.ts` 머리말 일부는 인박스 이전 설명 그대로다 — 주석 규약 때문에 손대지 않았다
