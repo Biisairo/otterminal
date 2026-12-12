@@ -31,10 +31,12 @@ class FocusOwner extends Controller {
   //
   // FR-WSL-12: `slot` 을 생략하면 포커스 슬롯이다 — 단일 슬롯 모드의 호출부 여덟
   // 자리가 한 글자도 바뀌지 않아야 한다.
-  _focusWindow(windowId,slot){
+  _focusWindow(windowId,slot,take){
     if(!windowId) return;
     const si=(slot==null)?this.app.slot.slotFocused():slot;
     const cid=this.app.slot._slotIdentity(si);
+    const held=this.app._windowFocusOwner[windowId];
+    if(!take&&(!this.app._ownersKnown||(held&&held!==cid))){ this.applyFocusOverlay(); return }
     let changed=false;
     // Release other windows this SLOT owns (one slot → one window).
     for(const sid of Object.keys(this.app._windowFocusOwner)){
@@ -54,6 +56,16 @@ class FocusOwner extends Controller {
     // size by the time the user sees the panes. Only if OS-focused.
     if(this.app.windowFocused) this.resendWindowSizes(windowId,si);
     this.applyFocusOverlay();
+  }
+
+  takeWindow(windowId,slot){ this._focusWindow(windowId,slot,true) }
+
+  takeTool(toolId,slot){
+    const sid=this._toolWindowId(toolId);
+    if(!sid) return;
+    const si=(slot==null)?this.app.slot.slotFocused():slot;
+    if(this.app._windowFocusOwner[sid]===this.app.slot._slotIdentity(si)) return;
+    this._focusWindow(sid,si,true);
   }
 
   /**
@@ -119,6 +131,7 @@ class FocusOwner extends Controller {
     const next=(a&&a.owners)||{};
     const same=ownersEq(this.app._windowFocusOwner,next);
     this.app._windowFocusOwner=next;
+    this.app._ownersKnown=true;
     this.applyFocusOverlay();   // FR-UXB-25: dim 은 판정과 무관하게 늘 따라간다
     // FR-UXB-27a: 그리기와 되살림이 함께다 — 여긴 `focus` 도 `visibilitychange`
     // 도 오지 않으므로 다른 계기가 이 둘을 대신해 주지 않는다.
@@ -141,6 +154,7 @@ class FocusOwner extends Controller {
       if(!this.app.wsSync._restoreLive('focus',flight)) return;
       this.app.wsSync._restoreEnd('focus',flight);
       this.app._windowFocusOwner=j.owners||{};
+      this.app._ownersKnown=true;
       this.applyFocusOverlay();
       // FR-WSL-12: 슬롯이 둘이면 둘 다 재주장한다 — 각 슬롯의 구독이 따로 끊기고
       // 따로 해제되므로, 하나만 되찾으면 다른 칸이 영영 dim 된 채로 남는다.
@@ -160,7 +174,7 @@ class FocusOwner extends Controller {
     const sid=this._toolWindowId(toolId);
     if(!sid) return true; // pane not in any window yet → allow
     const owner=this.app._windowFocusOwner[sid];
-    if(!owner) return true;
+    if(!owner) return !!this.app._ownersKnown;
     return owner===this.app.slot._slotIdentity(slot||0);
   }
 
@@ -222,7 +236,7 @@ class FocusOwner extends Controller {
     const si=(slot==null)?this.app.slot.slotFocused():slot;
     // Don't send resize if another slot/client owns this window.
     const owner=this.app._windowFocusOwner[windowId];
-    if(owner&&owner!==this.app.slot._slotIdentity(si)) return;
+    if(owner?owner!==this.app.slot._slotIdentity(si):!this.app._ownersKnown) return;
     const s=this.app.ws.windows.find(x=>x.id===windowId);
     if(!s||!s.layout) return;
     const toolIds=new Set();

@@ -108,7 +108,7 @@ I18N.register('ko', {
   'activity.menu_close': '도구 닫기',
   'activity.menu_no_tab': '이 도구에는 탭이 없습니다',
   'core.ok': '확인',
-  'core.owned_elsewhere_hint': '다른 화면이 쓰는 중입니다 · 이 칸을 누르면 여기서 씁니다',
+  'core.owned_elsewhere_hint': '다른 화면 크기 · 내 크기로',
   'core.open_window_fail': '창을 열지 못했습니다',
   'core.open_tab_fail': '탭을 열지 못했습니다',
   'core.preset_del_q': '삭제? 되돌릴 수 없습니다.',

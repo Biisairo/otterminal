@@ -21,6 +21,7 @@ function app(opts = {}) {
   const a = controllers(ctx, new ctx.App());   // REFACTOR3_FE_APPCTL_SRS 9g: 창 소유권은 `focus.owner`
   a.windowFocused = opts.focused !== false;
   a._windowFocusOwner = opts.owners || {};
+  a._ownersKnown = opts.known !== false;
   a.clientId = 'me';
   a.slot._slotIdentity = (i) => (i ? 'me#' + i : 'me');
   a.slot.slotFocused = () => 0;
@@ -56,6 +57,10 @@ test('남이 주인이면 포커스가 있어도 남의 것이다 (FR-XDF-4)', (
 test('주인이 없으면 포커스 있는 화면의 것이다', () => {
   assert.equal(app({ focused: true, owners: {} }).a.focus.owner.resizeCheck('t1', 0), true);
   assert.equal(app({ focused: false, owners: {} }).a.focus.owner.resizeCheck('t1', 0), false);
+});
+
+test('TC-TSO-5: 소유권 맵을 받기 전에는 주인 없음으로 보지 않는다 (FR-TSO-6, A-2)', () => {
+  assert.equal(app({ focused: true, owners: {}, known: false }).a.focus.owner.resizeCheck('t1', 0), false);
 });
 
 test('칸이 다르면 같은 창이라도 주인이 아니다 (FR-WSL-14)', () => {

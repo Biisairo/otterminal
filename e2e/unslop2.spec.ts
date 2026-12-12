@@ -83,7 +83,7 @@ test.describe('UNSLOP2 — 지난 대화 (FR-UN2-X4-1)', () => {
 });
 
 test.describe('UNSLOP2 — 다른 화면이 쥔 칸 (FR-UN2-U3-1~5)', () => {
-  test('빼앗긴 칸은 주의 띠·주의선 점선·흑백 본문이고, 누르면 가져온다. 포커스 칸은 강조선 실선이다', async ({ browser }) => {
+  test('빼앗긴 칸은 평소 색에 오른쪽 위 칩이고(TERMINAL_SIZE_OWNER_SRS FR-TSO-10·12 개정), 누르면 가져온다. 포커스 칸은 강조선 실선이다', async ({ browser }) => {
     const mk = async () => {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
       await ctx.addInitScript(() => sessionStorage.setItem('displayMode', 'desktop'));
@@ -106,15 +106,17 @@ test.describe('UNSLOP2 — 다른 화면이 쥔 칸 (FR-UN2-U3-1~5)', () => {
       const hs = getComputedStyle(hint);
       const other = Array.from(body.children).find((c) => !c.classList.contains('pn-dim-hint')) as HTMLElement;
       return { after: getComputedStyle(pn, '::after').borderTopStyle, bf: hs.backdropFilter,
-        top: Math.round(hint.getBoundingClientRect().top - body.getBoundingClientRect().top),
+        right: Math.round(body.getBoundingClientRect().right - hint.getBoundingClientRect().right),
+        w: Math.round(hint.getBoundingClientRect().width), bw: Math.round(body.getBoundingClientRect().width),
         h: Math.round(hint.getBoundingClientRect().height), bh: Math.round(body.getBoundingClientRect().height),
         filter: other ? getComputedStyle(other).filter : '' };
     });
-    expect(got.after).toBe('dashed');
+    expect(got.after).not.toBe('dashed');
     expect(got.bf).toBe('none');
-    expect(got.top).toBe(0);
+    expect(got.right).toBeLessThan(20);
+    expect(got.w).toBeLessThan(got.bw / 2);
     expect(got.h).toBeLessThan(got.bh / 3);
-    expect(got.filter).toContain('grayscale');
+    expect(got.filter).toBe('none');
     await B.page.screenshot({ path: test.info().outputPath('u3-dimmed.png') });
     await dimmed.locator('.pn-body').click({ position: { x: 200, y: 120 } });
     await expect(B.page.locator('#area .pn.pn-dimmed')).toHaveCount(0, { timeout: 10000 });

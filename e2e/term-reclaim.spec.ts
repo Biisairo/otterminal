@@ -70,9 +70,9 @@ const LOCAL_ONLY = 'LOCALONLY';
 
 test.describe('V-M10-4·5 — 소유를 되찾은 창이 자기 폭으로 선다', () => {
   test('TC-M10-1: 되찾은 넓은 창의 cols 와 PTY 가 모두 자기 폭이 된다 (FR-M10-1)', async ({ browser }) => {
-    // 좁은 쪽을 나중에 띄운다 — last-focus-wins 이므로 그쪽이 PTY 를 잡는다.
     const wide = await newClient(browser, { width: 1440, height: 900 });
     const narrow = await newClient(browser, { width: 390, height: 844 });
+    await claim(narrow.page);
 
     // 넓은 쪽이 좁은 폭으로 수렴한 것을 먼저 확인한다 (FR-M9-3 — 여기까지는 M9 다).
     await expect.poll(async () => {

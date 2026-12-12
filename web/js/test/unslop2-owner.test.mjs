@@ -27,21 +27,19 @@ test('FR-UN2-U3-2: 모든 테마에서 주의 띠의 글자(--on-attn)는 주의
   assert.deepEqual(bad, []);
 });
 
-test('FR-UN2-U3-1·2: 다른 화면이 쥔 칸은 흐림·막이 없고 위쪽 주의 띠다', () => {
+test('FR-UN2-U3-1·2 (TERMINAL_SIZE_OWNER_SRS FR-TSO-10·12 개정): 다른 화면이 쥔 칸은 흐림·흑백 없이 오른쪽 위 칩이다', () => {
   const hint = rule('.pn-dimmed .pn-body>.pn-dim-hint');
   assert.ok(!/backdrop-filter|blur/.test(hint), hint);
-  assert.match(hint, /background:var\(--attn\)/);
-  assert.match(hint, /color:var\(--on-attn\)/);
-  assert.match(hint, /top:0/);
-  assert.ok(!/inset:0/.test(hint));
-  assert.match(rule('.pn-dimmed .pn-body>:not(.pn-dim-hint)'), /grayscale/);
+  assert.match(hint, /right:var\(--sp-2\)/);
+  assert.ok(!/inset:0|left:0/.test(hint));
+  assert.equal(rule('.pn-dimmed .pn-body>:not(.pn-dim-hint)'), '');
 });
 
-test('FR-UN2-U3-4: 칸 둘레는 겹쳐 그린 선 — 포커스는 강조선 실선, 빼앗긴 칸은 주의선 점선', () => {
+test('FR-UN2-U3-4 (FR-TSO-10 개정): 칸 둘레는 겹쳐 그린 선 — 포커스는 강조선 실선, 빼앗긴 칸에 점선이 없다', () => {
   assert.match(rule('.pn::after'), /position:absolute/);
   assert.match(rule('.pn::after'), /pointer-events:none/);
   assert.match(rule('.sp .pn.focused::after'), /2px solid var\(--accent\)/);
-  assert.match(rule('.pn.pn-dimmed::after'), /2px dashed var\(--attn\)/);
+  assert.equal(rule('.pn.pn-dimmed::after'), '');
 });
 
 test('FR-UN2-U3-5: 열린 탭 아래에만 선 — 포커스 칸은 강조선, 그 밖은 회색선', () => {

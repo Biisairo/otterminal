@@ -568,6 +568,7 @@ test.describe('묶음 F — OSC 52 (FR-ETR-37~43)', () => {
 
     // 사용자가 B 로 온다 — 포커스를 받고 되찾는다. 그리고 전량 재생을 받는다.
     await B.page.evaluate(() => { (document as any).hasFocus = () => true; window.dispatchEvent(new Event('focus')) });
+    await B.page.evaluate(() => (window as any).app.focus.setFocus((window as any).app.focused));
     await B.page.evaluate(() => (window as any).app.testing.focusedTerminal().sizer._refreshForWidth());
     await expect.poll(() => B.page.evaluate(() => (window as any).app.testing.focusedTerminal()._seqLive),
       { timeout: 15000 }).toBe(true);

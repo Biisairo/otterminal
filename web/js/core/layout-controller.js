@@ -178,7 +178,7 @@ class LayoutController extends Controller {
       // `switchWindow` 가 밟는 걸음과 같다. 다른 칸은 건드리지 않는다.
       this.app.slot.ops._slotOnSwitch(s.id);
       this.app.focus.setFocusState(r, s);
-      this.app.focus.owner._focusWindow(s.id);
+      this.app.focus.owner.takeWindow(s.id);
     }
     // Fire-and-forget save: keeps the UI snappy. Awaiting here would block
     // render on the PUT roundtrip (see split/addTab which already use

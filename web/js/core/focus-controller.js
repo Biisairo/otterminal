@@ -241,7 +241,7 @@ class FocusController extends Controller {
   setFocus(rid){
     // Claim window ownership on every click — even if focus doesn't change,
     // the user is asserting "I want this window" (multi-window).
-    this.app.focus.owner._focusWindow(this.app.ws.activeWindow);
+    this.app.focus.owner.takeWindow(this.app.ws.activeWindow);
     if(this.app.focused===rid) return;
     this.app.tool.search.clearAllSearchDecorations();
     this.setFocusState(rid);

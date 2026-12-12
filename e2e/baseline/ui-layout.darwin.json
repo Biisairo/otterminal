@@ -758,6 +758,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "terminal|button.pn-dim-take.ui-btn.ui-btn-attn.ui-btn-sm": {
+  "display": "inline-flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "terminal|div.tp.vis": {
   "display": "block",
   "overflowX": "visible",
@@ -3511,6 +3520,15 @@
  },
  "git:changes|div.pn-dim-hint": {
   "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|button.pn-dim-take.ui-btn.ui-btn-attn.ui-btn-sm": {
+  "display": "inline-flex",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -6340,6 +6358,15 @@
  },
  "git:diff|div.pn-dim-hint": {
   "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|button.pn-dim-take.ui-btn.ui-btn-attn.ui-btn-sm": {
+  "display": "inline-flex",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -9304,6 +9331,15 @@
  },
  "git:history|div.pn-dim-hint": {
   "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|button.pn-dim-take.ui-btn.ui-btn-attn.ui-btn-sm": {
+  "display": "inline-flex",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -12449,6 +12485,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:branches|button.pn-dim-take.ui-btn.ui-btn-attn.ui-btn-sm": {
+  "display": "inline-flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:branches|div.git-branches.git-view.vis": {
   "display": "flex",
   "overflowX": "hidden",
@@ -15563,6 +15608,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:stash|button.pn-dim-take.ui-btn.ui-btn-attn.ui-btn-sm": {
+  "display": "inline-flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:stash|div.git-stash.git-view.vis": {
   "display": "flex",
   "overflowX": "hidden",
@@ -18434,6 +18488,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:console|button.pn-dim-take.ui-btn.ui-btn-attn.ui-btn-sm": {
+  "display": "inline-flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:console|div.git-console.git-view.vis": {
   "display": "flex",
   "overflowX": "hidden",
@@ -21247,6 +21310,15 @@
  },
  "git:worktrees|div.pn-dim-hint": {
   "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|button.pn-dim-take.ui-btn.ui-btn-attn.ui-btn-sm": {
+  "display": "inline-flex",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -24142,6 +24214,15 @@
  },
  "git:submodules|div.pn-dim-hint": {
   "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|button.pn-dim-take.ui-btn.ui-btn-attn.ui-btn-sm": {
+  "display": "inline-flex",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",

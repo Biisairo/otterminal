@@ -215,7 +215,7 @@ function fitWorld(o = {}) {
   p.term = {
     cols: 80, rows: 24,
     options: { lineHeight: o.lineHeight ?? 1, letterSpacing: o.letterSpacing ?? 0, scrollback: o.scrollback ?? 1000, fontSize: 14 },
-    element: { parentElement: parent, style: { 'padding-top': '0px', 'padding-bottom': '0px', 'padding-left': '0px', 'padding-right': '0px' } },
+    element: { parentElement: parent, querySelector: () => null, style: { 'padding-top': '0px', 'padding-bottom': '0px', 'padding-left': '0px', 'padding-right': '0px' } },
     _core: {
       _charSizeService: { width: o.charW ?? 8.43, height: o.charH ?? 17 },
       viewport: { scrollBarWidth: o.sb ?? 0 },

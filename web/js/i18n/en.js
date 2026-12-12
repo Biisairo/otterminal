@@ -80,7 +80,7 @@ I18N.register('en', {
   'activity.menu_close': 'Close tool',
   'activity.menu_no_tab': 'This tool has no tab',
   'core.ok': 'OK',
-  'core.owned_elsewhere_hint': 'Another screen is using this · click here to use it',
+  'core.owned_elsewhere_hint': 'Other screen\'s size · Use mine',
   'core.open_window_fail': 'Could not open a window',
   'core.open_tab_fail': 'Could not open a tab',
   'core.preset_del_q': 'Delete? This cannot be undone.',

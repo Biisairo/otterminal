@@ -65,6 +65,7 @@ Object.assign(TerminalTool.prototype, {
 
   // FR-HIN-1: 사용자 입력 프레임. 끊긴 동안은 보내지 않고 보류함에 넣는다.
   _sendUserFrame(m){
+    window.app?.focus?.owner?.takeTool?.(this.id,this._slot);
     if(this._sock.holding()){ this._sock.hold(m); return }
     this._send(m);
   },

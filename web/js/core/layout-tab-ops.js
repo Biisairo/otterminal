@@ -259,7 +259,7 @@ class LayoutTabOps extends Controller {
       }
       const next = lastR || tgtPaneId;
       this.app.focus.setFocusState(next, s);
-      this.app.focus.owner._focusWindow(tgtWindowId);
+      this.app.focus.owner.takeWindow(tgtWindowId);
     }
     this.app.render();
     this.app.wsSave.save();
@@ -338,7 +338,11 @@ class LayoutTabOps extends Controller {
     }
     return this.app.slot.ops.slotNavigate(dir);
   }
-  addTabFocused(){if(this.app.focused)this.app.layout.tabAdd.addTab(this.app.focused,TAB_TYPE_TERMINAL).catch(err=>this.app.tool._notify(errText(t('core.open_tab_fail'),err)))}
+  addTabFocused(){
+    if(!this.app.focused) return;
+    this.app.focus.owner.takeWindow(this.app.ws.activeWindow);
+    this.app.layout.tabAdd.addTab(this.app.focused,TAB_TYPE_TERMINAL).catch(err=>this.app.tool._notify(errText(t('core.open_tab_fail'),err)));
+  }
   closeTabFocused(){
     const s=this.app.tool.life.aw();if(!s||!this.app.focused)return;
     const pn=findPane(s.layout,this.app.focused);if(!pn)return;

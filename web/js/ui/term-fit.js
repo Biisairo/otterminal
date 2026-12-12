@@ -36,8 +36,25 @@ class TermFit {
     if(this.pane.term.cols===this.pane._ptyCols&&this.pane.term.rows===this.pane._ptyRows) return;
     const had=this.pane.term.cols;
     try{this.pane.term.resize(this.pane._ptyCols,this.pane._ptyRows)}catch{}
+    this._viewFit();
     // FR-M10-2 의 재생을 지금 받지 않는다 — dim 인 화면은 아무도 안 기다린다(FR-OTR-1·E-7).
     if(this.pane.term.cols!==had) this.pane._widthDebt=true;
+  }
+
+  _viewFit(){
+    const el=this.pane.term&&this.pane.term.element;
+    if(!el||!el.style) return;
+    const k=this._followsPty()?this._viewScale(el):1;
+    if(k<1){ el.style.transformOrigin='0 0'; el.style.transform='scale('+k+')'; return }
+    if(el.style.transform){ el.style.transform=''; el.style.transformOrigin='' }
+  }
+
+  _viewScale(el){
+    const scr=el.querySelector('.xterm-screen');
+    if(!scr||!this.pane.box) return 1;
+    const sw=scr.offsetWidth,sh=scr.offsetHeight;
+    if(!(sw>0&&sh>0)) return 1;
+    return Math.min(1,this.pane.box.clientWidth/sw,this.pane.box.clientHeight/sh);
   }
 
   /**
@@ -63,7 +80,8 @@ class TermFit {
    * 소유자의 동작은 종전과 완전히 같다.
    */
   doFit(){
-    if(this._followsPty()){ this._applyPtySize(); return }
+    if(this._followsPty()){ this._applyPtySize(); this._viewFit(); return }
+    this._viewFit();
     // TERMINAL_GPU_RENDER_SRS FR-TGR-7b: 붙일 예정인 칸은 WebGL 로 설 크기로 선다 — 붙인 뒤 다시 바뀌지 않는다.
     if(this.pane.fit)try{ if(!(this.pane._gpuFit&&this.pane._gpuFit())) this.pane.fit.fit() }catch{}
     // FR-M10-1: 여기가 **자기 폭이 정해지는 유일한 자리**다. 소유자로서 잰 값만

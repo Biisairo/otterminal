@@ -40,6 +40,7 @@ class App {
     this.kb=false;
     this.windowFocused=typeof document!=='undefined'&&document.hasFocus?document.hasFocus():true;
     this._windowFocusOwner={}; // { windowId: clientId } — per-window focus ownership
+    this._ownersKnown=false;
     // WINDOW_SLOTS_SRS FR-WSL-2: 슬롯은 클라이언트의 것이다 — workspace 에
     // 새지 않는다. null 이면 단일 슬롯 모드이고 그때의 DOM 은 슬롯 도입 전과
     // 같다 (FR-WSL-4, D-4).
@@ -184,14 +185,6 @@ class App {
     this.render();
     this._bind();
     this.wsSync._subscribeCommands();
-    // Initial window claim: only if window has focus AND no other window
-    // already owns this window (prevents init-time claim races).
-    if(document.hasFocus&&document.hasFocus()){
-      const sid=this.ws.activeWindow;
-      if(sid && !this._windowFocusOwner[sid]){
-        this.focus.owner._focusWindow(sid);
-      }
-    }
     this.focus.owner.applyFocusOverlay();
     this.git._initGitSection();
     this.editor.section._initEditorSection();

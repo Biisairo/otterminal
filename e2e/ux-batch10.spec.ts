@@ -213,10 +213,7 @@ test.describe('놓은 창은 되찾을 수 있다', () => {
     await expect.poll(polls, { timeout: 5000 }).toBe(2);
   });
 
-  // V-UXB-7 · FR-UXB-24 — 빼앗긴 쪽에 포커스가 돌아오면 다시 가져간다.
-  // (반납을 걷은 뒤 중간 단정 "B 의 blur 로 A 의 dim 이 풀린다" 를 뺐다 —
-  //  FOCUS_INITIAL_RESTORE_SRS. 되찾기의 계기는 포커스 하나다.)
-  test('포커스가 돌아오면 이 창이 다시 주장한다', async ({ browser }) => {
+  test('V-UXB-7 (TERMINAL_SIZE_OWNER_SRS FR-TSO-2 개정): 포커스가 돌아와도 남이 쥔 창은 가져가지 않는다', async ({ browser }) => {
     const A = await newClient(browser);
     const B = await newClient(browser);
 
@@ -226,9 +223,14 @@ test.describe('놓은 창은 되찾을 수 있다', () => {
     await claim(A.page);
     await expect(B.page.locator('#area .pn.pn-dimmed')).toHaveCount(1, { timeout: 10000 });
 
-    await B.page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(A.page.locator('#area .pn.pn-dimmed')).toHaveCount(1, { timeout: 10000 });
-    await expect(B.page.locator('#area .pn.pn-dimmed')).toHaveCount(0);
+    const took = await B.page.evaluate(() => {
+      const app = (window as any).app;
+      window.dispatchEvent(new Event('focus'));
+      return app.testing.windowFocusOwner[app.ws.activeWindow] === app.clientId;
+    });
+    expect(took).toBe(false);
+    await expect(B.page.locator('#area .pn.pn-dimmed')).toHaveCount(1);
+    await expect(A.page.locator('#area .pn.pn-dimmed')).toHaveCount(0);
 
     await A.ctx.close();
     await B.ctx.close();
