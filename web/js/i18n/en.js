@@ -918,6 +918,8 @@ I18N.register('en', {
   'term.disconnected': 'Disconnected',
   'term.reconnect': 'Reconnecting',
   'term.reconnecting': 'Reconnecting...',
+  'term.reconnecting_for': 'Reconnecting... · {s}s',
+  'term.reconnect_now': 'Reconnect now',
   // UX_BATCH11_SRS FR-TCP-4·8 · FR-HIN-4·8
   'term.history_banner': 'Viewing earlier history · Esc or scroll to the bottom to return',
   'term.copied': 'Copied',
