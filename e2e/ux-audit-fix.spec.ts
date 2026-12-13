@@ -399,6 +399,7 @@ test.describe('3묶음 — 말 통일', () => {
     await closeSettings(page);
     await page.keyboard.press('Escape');
 
+    await expect.poll(() => page.evaluate(() => (window as any).app.testing.focusedTerminal()?.id || '')).not.toBe('');
     const id: string = await page.evaluate(() => (window as any).app.testing.focusedTerminal().id);
     const act = { toolId: id, state: 'working', tool: 'Edit', detail: 'x', updatedAt: Date.now() };
     await page.route('**/api/tools/activity', (route) => route.fulfill({ status: 200, contentType: 'application/json',
