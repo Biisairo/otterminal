@@ -309,7 +309,7 @@ test.describe('FR-RPT — 같은 원인의 다른 자리 (V108~V112)', () => {
     async ({ page }) => {
       await waitForInit(page);
       await openGit(page, fx('basic'));
-      const sel = '#area .ed-side .git-view.git-changes .git-file';
+      const sel = '#sidebar .ed-side .git-view.git-changes .git-file';
       await expect(page.locator(sel).first()).toBeVisible();
       const n = await markAll(page, sel);
       expect(n).toBeGreaterThan(0);
@@ -319,12 +319,12 @@ test.describe('FR-RPT — 같은 원인의 다른 자리 (V108~V112)', () => {
       // 만들면 hover·드래그·선택이 그 자리에서 죽는다 (NFR-RTU-5).
       await page.evaluate(() => {
         const a = (window as any).app;
-        a.testing.edSetSide(a.testing.aw(), 'explorer');
+        a.testing.sbShowTab('explorer');
       });
-      await expect(page.locator('#area .ed-side .ed-explorer')).toBeVisible({ timeout: 10000 });
+      await expect(page.locator('#sidebar .ed-side .ed-explorer')).toBeVisible({ timeout: 10000 });
       await page.evaluate(() => {
         const a = (window as any).app;
-        a.testing.edSetSide(a.testing.aw(), 'changes');
+        a.testing.sbShowTab('git');
       });
       await expect(page.locator(sel).first()).toBeVisible({ timeout: 10000 });
 
@@ -335,7 +335,7 @@ test.describe('FR-RPT — 같은 원인의 다른 자리 (V108~V112)', () => {
     async ({ page }) => {
       await waitForInit(page);
       await openGit(page, fx('basic'));
-      const sel = '#area .ed-side .git-view.git-changes .git-file';
+      const sel = '#sidebar .ed-side .git-view.git-changes .git-file';
       await expect(page.locator(sel).first()).toBeVisible();
       const n = await markAll(page, sel);
       expect(n).toBeGreaterThan(0);
@@ -345,7 +345,7 @@ test.describe('FR-RPT — 같은 원인의 다른 자리 (V108~V112)', () => {
       // 기계가 정하고, 재구성이 없다는 사실은 구조가 정한다.
       await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r),
         fx('with-remote'));
-      await expect(page.locator('#area .ed-win .ed-side')).toBeVisible({ timeout: 10000 });
+      await expect(page.locator('#sidebar .ed-side:visible')).toBeVisible({ timeout: 10000 });
       await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), fx('basic'));
       await expect(page.locator(sel).first()).toBeVisible({ timeout: 10000 });
 

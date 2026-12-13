@@ -53,7 +53,7 @@ async function enter(page: Page, request: APIRequestContext) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 1,
+    () => !!(window as any).app?.testing.editors && ((window as any).app.testing.editors.list || []).length > 1,
     undefined, { timeout: 15000 });
   // 바깥 창에서 시작한다 — 안쪽 파일을 열었을 때 **옮겨 가는지**를 재려면 그렇다.
   await switchToEditorRoot(page, OUTER);
@@ -63,7 +63,7 @@ async function enter(page: Page, request: APIRequestContext) {
 const activeRoot = (page: Page) =>
   page.evaluate(() => {
     const a = (window as any).app;
-    return String(a.testing.edRootOf(a.testing.aw()) || '');
+    return String(a.testing.repoSel() || '');
   });
 
 const key = (p: string) => String(p).replace(/\\/g, '/');

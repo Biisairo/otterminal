@@ -134,7 +134,7 @@ test.describe('FR-GRF 묶음 E — 사이드는 render 를 넘어 산다', () =>
       const repo = copyFx('basic', 'grf-side');
       await waitForInit(page);
       await openGit(page, repo);
-      const ta = page.locator('#area .ed-side .git-commit textarea');
+      const ta = page.locator('#sidebar .ed-side .git-commit textarea');
       await expect(ta).toBeVisible({ timeout: 20000 });
       await ta.click();
       await ta.fill('hello');
@@ -152,11 +152,11 @@ test.describe('FR-GRF 묶음 E — 사이드는 render 를 넘어 산다', () =>
     async ({ page, request }) => {
       await waitForInit(page);
       await openGit(page, fx('basic'));
-      const sel = '#area .ed-side';
+      const sel = '#sidebar .ed-side:visible';
       await expect(page.locator(sel)).toBeVisible({ timeout: 20000 });
       const n = await page.evaluate(() => {
         const els = [...document.querySelectorAll(
-          '#area .ed-side, #area .ed-side-tabs, #area .ed-side-body, #area .ed-side-act')];
+          '#sidebar .ed-side, #sidebar .ed-side-tabs, #sidebar .ed-side-body, #sidebar .ed-side-act')];
         for (const e of els) (e as any).__sideMark = 1;
         return els.length;
       });
@@ -164,7 +164,7 @@ test.describe('FR-GRF 묶음 E — 사이드는 render 를 넘어 산다', () =>
       await page.evaluate(() => (window as any).app.render());
       const got = await page.evaluate(() => {
         const els = [...document.querySelectorAll(
-          '#area .ed-side, #area .ed-side-tabs, #area .ed-side-body, #area .ed-side-act')];
+          '#sidebar .ed-side, #sidebar .ed-side-tabs, #sidebar .ed-side-body, #sidebar .ed-side-act')];
         return { kept: els.filter(e => (e as any).__sideMark === 1).length, total: els.length };
       });
       expect(got).toEqual({ kept: n, total: n });

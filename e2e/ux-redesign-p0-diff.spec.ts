@@ -30,10 +30,10 @@ test('TC-UXR-5: Diff 를 처음 열면 첫 변경이 화면 안에 있다 (UX-13
   await page.addInitScript(() => localStorage.setItem('gitDiffHideUnchanged', '0'));
   await gotoWithEditors(page);
   await switchToEditorRoot(page, d);
-  const row = page.locator('#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="b.txt"]');
+  const row = page.locator('#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="b.txt"]');
   await expect(row).toBeVisible({ timeout: 10000 });
   await row.click();
-  const diff = page.locator('#area .ed-area .git-view.git-diff');
+  const diff = page.locator('#area .git-view.git-diff');
   await expect(diff.locator('.git-diff-path')).toHaveText('b.txt');
   const box = diff.locator('.git-diff-fold input');
   await expect(box).toBeVisible();

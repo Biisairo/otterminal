@@ -178,7 +178,7 @@ test.describe('묶음 B — 데스크톱 넘침·잘림', () => {
     test.setTimeout(120000);
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
     await openGit(page, copyFx('basic', 'uxs10'));
-    const changes = page.locator('#area .ed-side .git-view.git-changes');
+    const changes = page.locator('#sidebar .ed-side .git-view.git-changes');
     await changes.locator('.git-group[data-group="working"] .git-file').first().click();
     await expect(page.locator('#area .pn-body .git-view.git-diff .git-diff-path')).not.toHaveText('', { timeout: 15000 });
     expect(await visible(page, '#area .pn-body .git-diff-ws'), '넓으면 토글이 줄에 있다').toBe(true);
@@ -206,11 +206,11 @@ test.describe('묶음 B — 데스크톱 넘침·잘림', () => {
     test.setTimeout(120000);
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
     await openGit(page, copyFx('conflict', 'uxs11'));
-    await expect(page.locator('#area .ed-side .git-op-bar.vis')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('#sidebar .ed-side .git-op-bar.vis')).toBeVisible({ timeout: 20000 });
     for (const w of [1280, 768]) {
       await page.setViewportSize({ width: w, height: 720 });
       await nextFrames(page, 3);
-      const o = await overflowOf(page, '#area .ed-side .git-op-bar.vis');
+      const o = await overflowOf(page, '#sidebar .ed-side .git-op-bar.vis');
       expect(o.outside, String(w)).toEqual([]);
       expect(o.over, String(w)).toBeLessThanOrEqual(1);
     }

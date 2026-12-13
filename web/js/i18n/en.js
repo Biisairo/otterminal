@@ -41,6 +41,7 @@ I18N.register('en', {
   'core.close_dirty_msg': 'There are unsaved changes.',
   'core.default_tab_name': 'Shell',
   'core.settings_tab': 'Settings',
+  'core.crumb_sep': ' › ',
   'core.default_window_name': 'Window',
   'core.drop_files_hint': 'Drop files here',
   'core.dur_day.one': '{n} day',

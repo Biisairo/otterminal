@@ -90,7 +90,7 @@ async function openTab(page: Page, v: string) {
   await clickGitView(page, v);
 }
 
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 const head = (page: Page) => changes(page).locator('.git-head');
 const btn = (page: Page, kind: string) =>
   head(page).locator(`.git-remote-btn[data-remote="${kind}"]`);
@@ -282,10 +282,10 @@ test.describe('원격 작업·새로고침 뒤의 뷰 갱신', () => {
      * 이 시험이 재려는 조건("열지 않은 뷰")이 성립하지 않는다.
      */
     await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
     await page.evaluate(() => {
       const a = (window as any).app;
-      a.testing.edSetSide(a.testing.aw(), 'changes');
+      a.testing.sbShowTab('git');
     });
     await expect(changes(page)).toBeVisible({ timeout: 10000 });
     await ready(page);
@@ -652,7 +652,7 @@ test('V-GLV-1 (FR-GLV-1·2): 열어 둔 diff 가 파일 수정을 따라온다',
     a.gitPanel.selection.openView('diff');
   });
   await page.evaluate(() => {
-    const row = document.querySelector('#area .ed-side .git-file[data-path="tracked.txt"]') as HTMLElement;
+    const row = document.querySelector('#sidebar .ed-side .git-file[data-path="tracked.txt"]') as HTMLElement;
     if (row) row.click();
   });
   await expect(page.locator(`#area .pn-body .git-view.git-diff ${ED_SEL.diffSurface}`))
@@ -705,7 +705,7 @@ test('V-GLV-2 (FR-GLV-4): 칸을 줄여도 남은 패널의 관측이 산다', a
 
   // 그리고 실제로 따라온다 — 조건뿐 아니라 결과를 잰다.
   writeFileSync(join(repo, 'resettle.txt'), 'x\n');
-  await expect(page.locator('#area .ed-side .git-file[data-path="resettle.txt"]'))
+  await expect(page.locator('#sidebar .ed-side .git-file[data-path="resettle.txt"]'))
     .toHaveCount(1, { timeout: 45000 });
 });
 
@@ -726,7 +726,7 @@ test('V-GLV-3 (FR-GLV-6): 거부당한 diff 는 폴링이 되풀이하지 않는
   await openGit(page, repo);
   await page.evaluate(() => (window as any).app.gitPanel.selection.openView('diff'));
   await page.evaluate(() => {
-    const row = document.querySelector('#area .ed-side .git-file[data-path="tracked.txt"]') as HTMLElement;
+    const row = document.querySelector('#sidebar .ed-side .git-file[data-path="tracked.txt"]') as HTMLElement;
     if (row) row.click();
   });
   // 거부 응답이 **온 것**이 전제다 — 그것을 보고 나서 되풀이 여부를 잰다.

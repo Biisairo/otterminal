@@ -43,7 +43,7 @@ async function enter(page: Page, request: APIRequestContext) {
   expect(r.ok(), `editors/add 실패: ${await r.text()}`).toBeTruthy();
   await gotoWithEditors(page);
   await switchToEditorRoot(page, REPO);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
 }
 
 type TabInfo = { name: string; preview: boolean; kind: string; path: string };
@@ -79,7 +79,7 @@ async function closeByName(page: Page, name: string) {
 }
 
 const reopenKey = async (page: Page) => {
-  await page.locator('#area .ed-win .ed-side').click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await page.locator('#sidebar .ed-side:visible').click({ position: { x: 5, y: 5 } }).catch(() => {});
   await page.keyboard.press('Control+Shift+KeyU');
 };
 
@@ -92,8 +92,8 @@ test.describe('TC-RTR-1 — 닫은 탭을 역순으로 다시 연다 (FR-RTR-1~5
   test('편집기·Diff·History 를 닫고 Ctrl+Shift+U 셋이면 원래 자리에 보통 탭으로 선다', async ({ page, request }) => {
     await enter(page, request);
     await openFile(page, 'a.txt');
-    const changeB = page.locator('#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="b.txt"]');
-    await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'changes') });
+    const changeB = page.locator('#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="b.txt"]');
+    await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('git') });
     await changeB.dblclick();
     await page.evaluate(() => {
       const a = (window as any).app;
@@ -116,7 +116,7 @@ test.describe('TC-RTR-1 — 닫은 탭을 역순으로 다시 연다 (FR-RTR-1~5
     const st = await tabs(page);
     expect(st.active, '다시 연 탭이 활성이 아니다').toBe('a.txt');
     expect(st.focused, '다시 연 칸이 포커스가 아니다').toBe(true);
-    await expect(page.locator('#area .ed-area .git-view.git-diff .git-diff-path')).toHaveCount(0);
+    await expect(page.locator('#area .git-view.git-diff .git-diff-path')).toHaveCount(0);
 
     // 목록이 비었으면 아무 일도 없다.
     await reopenKey(page);
@@ -326,7 +326,7 @@ test.describe('TC-RTR-5 — 창을 오가도 탭의 스크롤이 그대로다 (F
   }, [sel, v] as const);
 
   test('편집기 탭', async ({ page, request }) => {
-    const sel = '#area .ed-area .file-editor.vis .cm-scroller';
+    const sel = '#area .file-editor.vis .cm-scroller';
     await enter(page, request);
     await openFile(page, 'long.txt');
     await expect.poll(() => top(page, sel)).not.toBeNull();
@@ -338,13 +338,13 @@ test.describe('TC-RTR-5 — 창을 오가도 탭의 스크롤이 그대로다 (F
   });
 
   test('Diff 탭', async ({ page, request }) => {
-    const sel = '#area .ed-area .git-view.git-diff.vis .cm-scroller';
+    const sel = '#area .git-view.git-diff.vis .cm-scroller';
     await page.addInitScript(() => localStorage.setItem('gitDiffHideUnchanged', '0'));
     await enter(page, request);
-    await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'changes') });
-    await page.locator('#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="long.txt"]').dblclick();
+    await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('git') });
+    await page.locator('#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="long.txt"]').dblclick();
     await expect.poll(() => top(page, sel), { timeout: 15000 }).not.toBeNull();
-    await expect(page.locator('#area .ed-area .git-diff-side-mod .cm-changedLine').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('#area .git-diff-side-mod .cm-changedLine').first()).toBeVisible({ timeout: 15000 });
     await setTop(page, sel, 1500);
     await expect.poll(() => top(page, sel)).toBeGreaterThan(1000);
     const before = (await top(page, sel))!;

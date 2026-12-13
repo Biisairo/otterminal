@@ -309,28 +309,6 @@ test.describe('묶음 I — 슬롯 신원과 소유권', () => {
 });
 
 test.describe('묶음 N — 슬롯 간 이동', () => {
-  // TC-WSL-11·11b·13·14·26(경계 넘침의 방향·끝·축)은 단위로 옮겼다 — `web/js/test/slots-model.test.mjs`.
-  // 여기에는 실제 창(Repo)과 포커스 pane 을 보는 둘이 남는다.
-  test('TC-WSL-12: 분할 없는 창(Repo)에서도 경계를 넘는다 (FR-WSL-41)', async ({ page }) => {
-    await waitForInit(page);
-    await slotAdd(page);
-    /**
-     * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-70).** `_mkGitWindow` 와 옛 Git 창은
-     * 사라졌다. 여기서 필요한 것은 "분할이 없는 창" 이고, `Repo` 창이 바로
-     * 그것이다 — pane 이 아예 없을 수도 있다 (FR-EDT-55).
-     */
-    const gitWin = await page.evaluate(() => {
-      const app = (window as any).app;
-      const w = app.testing.edWindows()[0];
-      app.render();
-      return w.id;
-    });
-
-    await openInSlot(page, 1, gitWin);
-    await focusSlot(page, 1);
-    await page.evaluate(() => (window as any).app.layout.tabOps.paneNavigate('left'));
-    expect((await slotsState(page)).focused).toBe(0);
-  });
 
   test('TC-WSL-15: 경계 넘침이 activeWindow 와 포커스 pane 을 옮긴다 (FR-WSL-45)', async ({ page }) => {
     await waitForInit(page);
@@ -681,35 +659,6 @@ test.describe('FUI-19 — 슬롯을 건너는 탭 이동', () => {
  */
 
 test.describe('묶음 C — 창 닫기의 활성 창 (FR-CLS-*)', () => {
-  test('V-CLS-1·2: 일반 창을 닫아도 Repo 탭으로 떨어지지 않는다', async ({ page }) => {
-    await gotoSettled(page);
-    /**
-     * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-70 / FR-EDT-13).** 옛 Git 창은 사라졌고
-     * `openGitWindow()` 는 경로 없이는 아무것도 열지 않는다. 그런데 이 시험이
-     * 필요로 하는 상황 — "일반 창을 닫으면 특수 창만 남는다" — 은 **저절로**
-     * 성립한다: Repo 창(`~`)이 늘 하나 있다 (FR-EDT-13).
-     */
-    await expect
-      .poll(() => page.evaluate(() => (window as any).app.testing.edWindows().length))
-      .toBeGreaterThan(0);
-    // 일반 창으로 돌아가 그 창을 닫는다. 남는 것은 Repo 창뿐인 상황이다.
-    const plain = await page.evaluate(() => {
-      const app = (window as any).app;
-      const w = app.testing.plainWindows()[0];
-      app.layout.switchWindow(w.id);
-      return w.id;
-    });
-    await page.evaluate(id => (window as any).app.layout.delWindow(id), plain);
-    await expect
-      .poll(() => page.evaluate(() => {
-        const app = (window as any).app;
-        const a = app.ws.windows.find((w: any) => w.id === app.ws.activeWindow);
-        return (a && a.type) || 'terminal';
-      }), { timeout: 10000 })
-      .toBe('terminal');
-    // FR-CLS-2: 일반 창이 새로 만들어졌고, 사이드바 탭은 Windows 다.
-    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('windows');
-  });
 });
 
 // ── 묶음 M — 탭의 창 간 이동 ──

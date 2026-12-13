@@ -25,8 +25,8 @@ async function openA(page: any) {
   await expect.poll(async () => page.evaluate(async (p: string) => {
     const app = (window as any).app;
     await app.testing.edReconcile?.();
-    await app.testing.edOpenWindow(p);
-    return app.testing.edSearchRoot();
+    app.testing.repoPick(p);
+    return app.testing.repoSel() === p ? p : '';
   }, fx()), { timeout: 15000 }).not.toBe('');
   await page.evaluate((f: string) => (window as any).app.testing.edOpenFile(f), join(fx(), 'a.txt'));
   await expect.poll(() => page.evaluate(() => [...(window as any).app.fileEditors.values()]

@@ -49,10 +49,10 @@ async function enterRepo(page: Page, request: APIRequestContext) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, REPO);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
 }
 
 const editorUp = (page: Page) => page.waitForFunction(() => {
@@ -74,11 +74,11 @@ test('TC-CMB-1: 부팅은 cm 묶음을 받지 않는다', async ({ page }) => {
 test('TC-CMB-2: Diff 를 먼저 열면 cm 을 한 번 받고, 편집기를 열어도 다시 받지 않는다 — 변경 표시·찾기가 선다', async ({ page, request }) => {
   const seen = countCm(page);
   await enterRepo(page, request);
-  await page.locator('.ed-side-tab[data-side="changes"]').click();
-  const row = page.locator(`#area .ed-side .git-group[data-group="working"] .git-file[data-path="${cssPath('a.txt')}"]`);
+  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
+  const row = page.locator(`#sidebar .ed-side .git-group[data-group="working"] .git-file[data-path="${cssPath('a.txt')}"]`);
   await row.click();
-  await expect(page.locator('#area .ed-area .pn-tab[data-git-view="diff"]')).toHaveCount(1, { timeout: 10000 });
-  await expect(page.locator(`#area .ed-area .git-diff ${ED_SEL.diffModified}`)).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#area .pn-tab[data-git-view="diff"]')).toHaveCount(1, { timeout: 10000 });
+  await expect(page.locator(`#area .git-diff ${ED_SEL.diffModified}`)).toBeVisible({ timeout: 20000 });
   expect(seen.n).toBe(1);
   expect(await page.evaluate(() => [Screens.ready('cm'), Screens.ready('editor')])).toEqual([true, false]);
 

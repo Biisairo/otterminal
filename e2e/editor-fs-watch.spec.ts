@@ -161,9 +161,9 @@ test('V-ELR-28: 주기 폴링 없이도 Diff 탭 문서가 1.5초 안에 바뀐�
   writeFileSync(join(root, 'd.txt'), 'one\ntwo\n');
   const log = watchLog(page);
   await enter(page, savedRoot);
-  await page.locator('.ed-side-tab[data-side="changes"]').click();
-  await page.locator(`#area .ed-side .git-group[data-group="working"] .git-file[data-path="d.txt"]`).click();
-  await expect(page.locator(`#area .ed-area .git-diff ${ED_SEL.diffModified}`)).toBeVisible({ timeout: 20000 });
+  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
+  await page.locator(`#sidebar .ed-side .git-group[data-group="working"] .git-file[data-path="d.txt"]`).click();
+  await expect(page.locator(`#area .git-diff ${ED_SEL.diffModified}`)).toBeVisible({ timeout: 20000 });
   await page.waitForFunction(() => {
     const v = edT.diffPanel()._diffView;
     return !!v && edT.diffHasMod(v);

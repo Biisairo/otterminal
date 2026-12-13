@@ -16,7 +16,7 @@ const fx = (name: string) => realPath(path.join(FIXTURES, name));
 const diff = (page: Page) => page.locator('#area .pn-body .git-view.git-diff');
 const bar = (page: Page) => diff(page).locator('.git-diff-bar');
 const row = (page: Page, group: string, p: string) =>
-  page.locator(`#area .ed-side .git-view.git-changes .git-group[data-group="${group}"] .git-file[data-path="${cssPath(p)}"]`);
+  page.locator(`#sidebar .ed-side .git-view.git-changes .git-group[data-group="${group}"] .git-file[data-path="${cssPath(p)}"]`);
 
 test.describe('6묶음 — diff 도구 줄 (FR-UXF-80·81)', () => {
   test('TC-UXF-80: 데스크톱 도구 줄의 단추는 고스트 한 문법이고 높이가 같다', async ({ page }) => {
@@ -51,7 +51,6 @@ test.describe('6묶음 — diff 도구 줄 (FR-UXF-80·81)', () => {
     await page.addInitScript(() => localStorage.setItem('gitDiffHideUnchanged', '0'));
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
     await openGit(page, fx('basic'));
-    await page.locator('#m-repo-seg .m-seg-btn', { hasText: '변경' }).click();
     await row(page, 'working', 'tracked.txt').click();
     await expect(bar(page).locator('.git-diff-path')).toHaveText('tracked.txt', { timeout: 20000 });
 

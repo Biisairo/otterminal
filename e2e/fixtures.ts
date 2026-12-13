@@ -577,15 +577,15 @@ export async function waitRows(
  * 진입점을 직접 부른다 — 그런 스펙이 재려는 것은 탭 전환이 아니라 그 뒤의 패널이다.
  */
 export async function openGitTab(page: any) {
-  const tab = page.locator('.sb-tab[data-panel="repo"]');
+  const tab = page.locator('.sb-tab[data-panel="git"]');
   const box = await tab.boundingBox();
   const vp = page.viewportSize();
   // 모바일 드로어가 닫혀 있으면 사이드바는 화면 밖으로 밀려 있다 — 눌릴 수 없다.
   const clickable = !!box && box.y >= 0 && box.x >= 0 && (!vp || box.y + box.height <= vp.height);
   if (clickable) await tab.click();
-  else await page.evaluate(() => (window as any).app.testing.sbSetTab('repo'));
+  else await page.evaluate(() => (window as any).app.testing.sbSetTab('git'));
   await page.waitForFunction(
-    () => !document.getElementById('sb-panel-repo')?.hasAttribute('hidden'),
+    () => !document.getElementById('sb-panel-git')?.hasAttribute('hidden'),
     undefined, { timeout: 10000 });
 }
 
@@ -1019,7 +1019,8 @@ export async function keepToolBusy(page: any, toolId?: string | null): Promise<s
  */
 export async function openGit(page: any, repo: string) {
   await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+  await page.waitForFunction(
+    (r: string) => (window as any).app.testing.repoSel() === r, repo, { timeout: 15000 });
   /**
    * 뷰를 여는 일과 **그것이 실제로 섰는지**를 한 묶음으로 본다
    * (DRIFT_RECLAIM_SRS FR-DRC-19).
@@ -1036,7 +1037,7 @@ export async function openGit(page: any, repo: string) {
   await expect(async () => {
     await page.evaluate(() => {
       const a = (window as any).app;
-      a.testing.edSetSide(a.testing.aw(), 'changes');
+      a.testing.sbShowTab('git');
       const p = a.gitPanel;
       if (!p) throw new Error('gitPanel 이 아직 없다');
       for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) {
@@ -1053,7 +1054,7 @@ export async function openGit(page: any, repo: string) {
   // `element(s) not found` 로 무너졌다 (실측).
   const mobile = await page.evaluate(() => document.body.classList.contains('mobile'));
   if (!mobile) {
-    await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 20000 });
   }
   // 첫 관측. 이것이 닿아야 그룹 개수·버튼 활성이 뜻을 갖는다.
   //
@@ -1252,12 +1253,13 @@ export async function switchToEditorRoot(page: any, root: string, timeout = 1500
   await page.waitForFunction(
     (r: string) => {
       const a = (window as any).app;
-      if (!a?.testing.edWindows) return false;
+      if (!a?.testing.editors) return false;
       const key = (p: any) => String(p == null ? '' : p).replace(/\\/g, '/');
-      const win = a.testing.edWindows().find((x: any) => x.editor && key(x.editor.root) === key(r));
-      if (!win) return false;
-      if (key(a.testing.edRootOf(a.testing.aw())) === key(r)) return true;
-      a.layout.switchWindow(win.id);
+      const hit = a.editor.edRoots().find((x: string) => key(x) === key(r));
+      if (!hit) return false;
+      if (key(a.testing.repoSel()) === key(r) && a.layout.tabOps.sbShows('git')) return true;
+      a.testing.sbShowTab('git');
+      a.testing.repoPick(hit);
       return false;
     },
     root, { timeout, polling: 100 },
@@ -1279,12 +1281,8 @@ export async function switchToEditorRoot(page: any, root: string, timeout = 1500
  * `openGit` 이 Changes 를 명시로 여는 것과 같은 규약이다 (fixtures.ts:552).
  */
 export async function openExplorerSide(page: any, timeout = 15000) {
-  await page.evaluate(() => {
-    const a = (window as any).app;
-    const w = a.testing.aw();
-    if (w) a.testing.edSetSide(w, 'explorer');
-  });
-  await page.waitForSelector('.ed-win .ed-explorer .ed-tree', { timeout });
+  await page.evaluate(() => (window as any).app.testing.sbShowTab('explorer'));
+  await page.waitForSelector('#sidebar .ed-explorer .ed-tree', { timeout });
 }
 
 /**
@@ -1375,7 +1373,7 @@ export async function gotoWithEditors(page: any) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
     undefined, { timeout: 15000 });
 }
 

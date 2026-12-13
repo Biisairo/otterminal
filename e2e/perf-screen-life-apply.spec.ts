@@ -56,7 +56,7 @@ test('git: 가려진 git 탭의 패널은 2초 뒤 타이머·관측기 구독·
   // 사이드가 Changes 이면 패널은 사이드 표면으로 남는다(잠들어도 관측). 사이드를 Explorer 로 두고 잰다.
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.edSetSide(a.testing.aw(), 'explorer');
+    a.testing.sbShowTab('explorer');
     a.render();
   });
   await expect.poll(obsRoot, { timeout: 8000 }).toBe('');

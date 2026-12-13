@@ -69,14 +69,15 @@ const switchToWindow = (page: Page, id: string) =>
  * Repo 창**이며 `edWindowFor(repo)` 가 그것을 준다.
  */
 const repoWindowId = (page: Page, repo: string) => page.evaluate((r) => {
-  const w = (window as any).app.testing.edWindowFor(r);
-  return w ? w.id : null;
+  const a = (window as any).app;
+  return a.testing.repoSel() === r ? a.testing.aw().id : null;
 }, repo);
 
-const otherWindowId = (page: Page, repo: string) => page.evaluate((r) => {
+const otherWindowId = (page: Page, repo: string) => page.evaluate(async (r) => {
   const app = (window as any).app;
-  const w = app.testing.edWindowFor(r);
-  const gid = w ? w.id : null;
+  const gid = app.testing.repoSel() === r ? app.testing.aw().id : null;
+  app.testing.sbSetTab('windows');
+  await app.testing.mkWindow({ keepFocus: true });
   // 그 Repo 창이 아닌 아무 창. 다른 Repo 창이어도 된다 — 재는 것은 "떠난 창의
   // 패널이 폴링을 멈추는가" 이므로 목적지의 종류는 상관없다.
   return (app.ws.windows.find((x: any) => x && x.id !== gid) || {}).id || null;
@@ -96,7 +97,7 @@ test.describe('묶음 C 클라 — 변경 감지', () => {
     await expect.poll(() => c.n, { timeout: 5000 }).toBeGreaterThanOrEqual(1);
 
     const rows = page.locator(
-      '#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file');
+      '#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file');
     const before = await rows.count();
     writeFileSync(join(repo, 'p1-new.txt'), 'x\n');
 
@@ -209,7 +210,7 @@ test.describe('묶음 C 클라 — 변경 감지', () => {
     // 패널에서 조기 반환하므로 그 자리에 두면 아무 일도 하지 않는다.
     await openGit(page, fast);
 
-    const view = page.locator('#area .ed-side .git-view.git-changes');
+    const view = page.locator('#sidebar .ed-side .git-view.git-changes');
     await expect(view.locator('.git-file[data-path="only-in-fast.txt"]')).toBeVisible({ timeout: 15000 });
 
     // slow 의 응답이 전부 도착하고 한 프레임이 지난 뒤에도 화면은 fast 다.
@@ -266,7 +267,7 @@ test.describe('묶음 C 클라 — 변경 감지', () => {
 
     // 잠금이 살아 있으면 다음 변화가 화면에 오지 않는다 — 값으로 확인한다.
     const rows = page.locator(
-      '#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file');
+      '#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file');
     const before = await rows.count();
     writeFileSync(join(repo, 'p7-last.txt'), 'x\n');
     await expect.poll(() => rows.count(), { timeout: 8000 }).toBeGreaterThan(before);
@@ -319,7 +320,7 @@ test.describe('묶음 C 클라 — 변경 감지', () => {
     // 관측은 다음 변화가 부른다 — 예외 뒤에 변화를 하나 더 만든다. 재는 것은 "한 번 터진 그리기가
     // 뒤의 관측을 잠그지 않는가" 다.
 
-    const view = page.locator('#area .ed-side .git-view.git-changes');
+    const view = page.locator('#sidebar .ed-side .git-view.git-changes');
     // 첫 관측이 그려진 뒤부터 시작한다 — 그래야 뒤이은 변경이 "새 관측" 이다.
     await expect(view.locator('.git-head-repo')).toHaveAttribute('title', repo);
 

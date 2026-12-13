@@ -142,7 +142,7 @@ test.describe('UX 재설계 0단계', () => {
     const near = await page.evaluate(() => {
       const items = [...document.querySelectorAll('#repo-entries .ed-entry')];
       const last = items[items.length - 1].getBoundingClientRect();
-      const head = document.querySelector('#sb-panel-repo .sbl-fixed-h')!.getBoundingClientRect();
+      const head = document.querySelector('#sb-repo-sec .sbl-fixed-h')!.getBoundingClientRect();
       return { gap: head.top - last.bottom };
     });
     expect(near.gap, JSON.stringify(near)).toBeLessThanOrEqual(16);
@@ -158,7 +158,7 @@ test.describe('UX 재설계 0단계', () => {
     await expect.poll(() => list.evaluate((e) => e.scrollHeight > e.clientHeight), { timeout: 10000 }).toBe(true);
     await expect(page.locator('#repo-root')).toBeInViewport();
     const far = await page.evaluate(() => {
-      const panel = document.getElementById('sb-panel-repo')!.getBoundingClientRect();
+      const panel = document.getElementById('sb-repo-sec')!.getBoundingClientRect();
       const root = document.getElementById('repo-root')!.getBoundingClientRect();
       return { panelBottom: panel.bottom, rootBottom: root.bottom };
     });

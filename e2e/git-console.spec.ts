@@ -58,10 +58,10 @@ test.describe('묶음 Q — Console 탭', () => {
     await openGit(page, repo);
 
     // Changes 에서 파일 하나를 스테이지한다 — otterminal 이 `git add` 를 실행한다.
-    const row = page.locator('#area .ed-side .git-group[data-group="working"] .git-file[data-path="tracked.txt"]');
+    const row = page.locator('#sidebar .ed-side .git-group[data-group="working"] .git-file[data-path="tracked.txt"]');
     await expect(row).toBeVisible({ timeout: 10000 });
     await clickRowAct(page, row, 'stage');
-    await expect(page.locator('#area .ed-side .git-group[data-group="staged"] .git-file[data-path="tracked.txt"]'))
+    await expect(page.locator('#sidebar .ed-side .git-group[data-group="staged"] .git-file[data-path="tracked.txt"]'))
       .toBeVisible({ timeout: 15000 });
 
     await clickGitView(page, 'console');
@@ -90,7 +90,7 @@ test.describe('묶음 Q — Console 탭', () => {
 
     // discard 는 파괴적이다 (FR-GIT-95, 해석 I5) — 확인을 거친다.
     writeFileSync(join(repo, 'k4.txt'), 'x\n');
-    const row = page.locator('#area .ed-side .git-group[data-group="working"] .git-file[data-path="k4.txt"]');
+    const row = page.locator('#sidebar .ed-side .git-group[data-group="working"] .git-file[data-path="k4.txt"]');
     await expect(row).toBeVisible({ timeout: 10000 });
     await clickRowAct(page, row, 'discard');
     // 파괴적 동작도 확인은 한 걸음이다 (FR-GIT-95~97, FR-COS-1).
@@ -120,10 +120,10 @@ test.describe('묶음 Q — Console 탭', () => {
     // 않는다. 종전에는 preflight 의 `config --get` 이 미설정에서 exit 1 을 내어
     // 우연히 이 자리를 채우고 있었고, 그것이 `--default=` 로 닫히자(GP-10 의 두
     // 번째 겹) 이 검사의 전제가 함께 사라졌다.
-    const row = page.locator('#area .ed-side .git-group[data-group="working"] .git-file[data-path="tracked.txt"]');
+    const row = page.locator('#sidebar .ed-side .git-group[data-group="working"] .git-file[data-path="tracked.txt"]');
     await expect(row).toBeVisible({ timeout: 10000 });
     await clickRowAct(page, row, 'stage');
-    await expect(page.locator('#area .ed-side .git-group[data-group="staged"] .git-file[data-path="tracked.txt"]'))
+    await expect(page.locator('#sidebar .ed-side .git-group[data-group="staged"] .git-file[data-path="tracked.txt"]'))
       .toBeVisible({ timeout: 15000 });
 
     await clickGitView(page, 'console');

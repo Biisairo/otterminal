@@ -39,34 +39,32 @@ const activeType = (page: Page) => page.evaluate(() => {
 const chatTabs = (page: Page) => page.locator('#area .pn-tab').filter({ hasText: '#ops' });
 
 test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
-  test('TC-CW-1: 메인 패널의 셋째 탭이 채팅이고, 고르면 빈 채팅 창으로 간다', async ({ page }) => {
+  test('TC-CW-1 (FR-WSU-20·30): 메인 패널의 넷째 탭이 채팅이고, 골라도 창을 바꾸지 않는다', async ({ page }) => {
     await mockChat(page);
     await waitForInit(page);
     const ids = await page.evaluate(() => [...document.querySelectorAll('#sb-tabs .sb-tab')].map((e) => (e as HTMLElement).dataset.panel));
-    expect(ids).toEqual(['windows', 'repo', 'chat']);
+    expect(ids).toEqual(['windows', 'git', 'explorer', 'chat']);
     await chatTab(page).click();
-    await expect.poll(() => activeType(page)).toBe('chat');
-    await expect(page.locator('#area .chat-window-empty')).toBeVisible();
+    await expect.poll(() => activeType(page)).toBe('');
     await expect(page.locator('#sb-panel-chat .chat-room:not(.chat-mine)')).toHaveCount(2);
     await page.locator('#sb-tabs .sb-tab[data-panel="windows"]').click();
     await expect.poll(() => activeType(page)).toBe('');
   });
 
-  test('TC-CW-2·9: 방을 누르면 채팅 창에 그 방 탭이 하나 열리고, 마지막 탭을 닫으면 빈 창이 남는다', async ({ page }) => {
+  test('TC-CW-2·9 (FR-WSU-40·41): 방을 누르면 포커스 칸에 그 방 탭이 하나 열리고, 닫으면 사라진다', async ({ page }) => {
     await mockChat(page);
     await waitForInit(page);
     await chatTab(page).click();
     const row = page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]');
     await row.click();
     await expect(chatTabs(page)).toHaveCount(1);
-    await expect.poll(() => activeType(page)).toBe('chat');
+    await expect.poll(() => activeType(page)).toBe('');
     await row.click();
     await expect(chatTabs(page)).toHaveCount(1);
     await chatTabs(page).hover();
     await chatTabs(page).locator('.pn-tab-x').click();
     await expect(chatTabs(page)).toHaveCount(0);
-    await expect.poll(() => activeType(page)).toBe('chat');
-    await expect(page.locator('#area .chat-window-empty')).toBeVisible();
+    await expect.poll(() => activeType(page)).toBe('');
   });
 
   test('TC-CW-7: 방 행의 ⋯ → 나가기는 방에서 나가고 그 탭을 닫는다', async ({ page }) => {
@@ -91,7 +89,7 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await chatTab(page).click();
     await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]').click();
     await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
-    await expect.poll(() => activeType(page)).toBe('chat');
+    await expect.poll(() => activeType(page)).toBe('');
     await expect(page.locator('#area .chat-view').first()).toBeVisible();
   });
 });

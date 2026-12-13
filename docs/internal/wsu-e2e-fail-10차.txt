@@ -1,0 +1,152 @@
+[chromium] › e2e/a11y-axe.spec.ts:68:7 › 접근성 — axe 스모크 (FR-A11Y-11~14) › TC-A11Y-1: 첫 화면에 위반이 없다
+[chromium] › e2e/a11y-axe.spec.ts:74:7 › 접근성 — axe 스모크 (FR-A11Y-11~14) › TC-A11Y-2: 설정 모달 — 탭 전부 (파생) 에 위반이 없다
+[chromium] › e2e/a11y-axe.spec.ts:91:7 › 접근성 — axe 스모크 (FR-A11Y-11~14) › TC-A11Y-3: git 확인창에 위반이 없다
+[chromium] › e2e/a11y-keyboard.spec.ts:303:7 › 접근성 — 탐색기의 키보드 (FR-A11Y-16·17 / UX-4) › TC-A11Y-7: 단축키 없이 — Tab·화살표·Enter 만으로 파일이 열린다
+[chromium] › e2e/bundle-strip.spec.ts:44:5 › TC-BST-1: 걷은 묶음마다 원본 이음과 토큰 열·줄 수가 같고, 주석은 남지 않는다
+[chromium] › e2e/command-palette.spec.ts:103:5 › TC-CPL-5·6: Repo 창 — 파일을 열고, :n 으로 그 줄로 간다
+[chromium] › e2e/command-palette.spec.ts:133:5 › TC-CPL-7: %낱말 in:필터 는 그 파일들의 줄만 보인다
+[chromium] › e2e/diff-no-change.spec.ts:69:9 › TC-DNC-1 — 변경이 없어지면 한 규칙으로 안내한다 (FR-DNC-1) › 커밋(전부) 뒤 "변경이 없습니다" 가 서고 탭은 남는다
+[chromium] › e2e/diff-no-change.spec.ts:69:9 › TC-DNC-1 — 변경이 없어지면 한 규칙으로 안내한다 (FR-DNC-1) › 커밋(그 파일만) 뒤 "변경이 없습니다" 가 서고 탭은 남는다
+[chromium] › e2e/doc-render.spec.ts:157:7 › 문서 렌더 뷰 › 버튼이 옆 칸에 렌더 탭을 열고, 소스 탭과 함께 산다
+[chromium] › e2e/editor-explorer.spec.ts:597:7 › 묶음 X — 다시 그리기와 실패의 회복 (FR-EDT-66·69) › X16 (FR-EDT-42): 일반 창에 있는 동안 Editor 행을 지워도 그 창의 탐색기가 즉시 거둬진다
+[chromium] › e2e/editor-git-ux.spec.ts:324:7 › 묶음 K — 검색 루트의 배선 › V-EKB-3: Editor 창이 활성이면 루트가 실제로 잡힌다
+[chromium] › e2e/editor-git-ux.spec.ts:333:7 › 묶음 K — 검색 루트의 배선 › V-EKB-4: Editor 창이 활성이면 cmd+p 패널이 실제로 뜬다
+[chromium] › e2e/editor-git-ux.spec.ts:343:7 › 묶음 K — 검색 루트의 배선 › V-EKB-5: cmd+shift+f 패널이 뜨고 Escape 로 닫힌다
+[chromium] › e2e/editor-git-ux.spec.ts:376:7 › 묶음 F·G — 고른 결과가 실제로 열린다 › V-EQO-7: 빠른 열기로 고른 파일이 탭으로 열린다
+[chromium] › e2e/editor-git-ux.spec.ts:398:7 › 묶음 F·G — 고른 결과가 실제로 열린다 › V-EGS-10: 검색 결과를 고르면 그 줄로 열린다
+[chromium] › e2e/editor-link.spec.ts:42:7 › 묶음 L — git 핀 ↔ Editor 행 연동 (실서버) › L1 (V-EDT-17 / FR-EDT-31·39): 리포를 핀하면 새로고침 없이 Editor 행과 창이 생긴다
+[chromium] › e2e/editor-link.spec.ts:58:7 › 묶음 L — git 핀 ↔ Editor 행 연동 (실서버) › L2 (V-EDT-18 / FR-EDT-32): 핀을 지우면 Editor 행과 창이 함께 사라진다
+[chromium] › e2e/editor-link.spec.ts:72:7 › 묶음 L — git 핀 ↔ Editor 행 연동 (실서버) › L3 (V-EDT-19·21 / FR-EDT-33·34): Editor 를 더하면 핀이 함께 생기고, 지우면 함께 사라진다
+[chromium] › e2e/editor-link.spec.ts:91:7 › 묶음 L — git 핀 ↔ Editor 행 연동 (실서버) › L4 (FR-EDT-97): 핀 직후의 Git Open File 이 root 가 아니라 리포의 Editor 로 간다
+[chromium] › e2e/editor-link.spec.ts:111:7 › 묶음 L — git 핀 ↔ Editor 행 연동 (실서버) › L5 (FR-EDT-20 / FR-GIT-31): 창이 하나도 없는 워크스페이스에 브라우저가 붙어도 핀과 Editor 목록이 지워지지 않는다
+[chromium] › e2e/editor-link.spec.ts:143:7 › 묶음 L — git 핀 ↔ Editor 행 연동 (실서버) › L6: 보고 있던 리포의 핀을 지우면 그 창이 사라지고 다른 창으로 간다
+[chromium] › e2e/editor-live-reload.spec.ts:145:5 › V-ELR-10: 보이지 않는 창의 파일은 묻지 않는다
+[chromium] › e2e/editor-lsp-nav.spec.ts:252:7 › 코드 탐색 — 정의 (FR-CMR-93) › 편집기가 없는 탭에서는 F12 를 삼키지 않는다
+[chromium] › e2e/editor-nested-root.spec.ts:72:7 › 중첩된 Editor 루트 — 안쪽이 이긴다 (FR-EDT-95) › N1: 안쪽 파일을 열면 안쪽 창으로 간다 — 바깥이 품고 있어도
+[chromium] › e2e/editor-nested-root.spec.ts:81:7 › 중첩된 Editor 루트 — 안쪽이 이긴다 (FR-EDT-95) › N2: 여러 겹 아래의 파일도 안쪽 창이다
+[chromium] › e2e/editor-nested-root.spec.ts:88:7 › 중첩된 Editor 루트 — 안쪽이 이긴다 (FR-EDT-95) › N3: 바깥에만 있는 파일은 바깥 창이다 — 안쪽이 가로채지 않는다
+[chromium] › e2e/editor-nested-root.spec.ts:96:7 › 중첩된 Editor 루트 — 안쪽이 이긴다 (FR-EDT-95) › N4: 그 창의 탐색기가 연 파일을 펼쳐 보인다
+[chromium] › e2e/editor-ops.spec.ts:601:7 › 묶음 R — 파일 열기 라우팅 (FR-EDT-95~101) › R1 (V-EDT-73 / FR-EDT-95): 중첩된 Editor 둘이면 깊은 쪽이 이긴다
+[chromium] › e2e/editor-ops.spec.ts:612:7 › 묶음 R — 파일 열기 라우팅 (FR-EDT-95~101) › R2 (V-EDT-74 / FR-EDT-96): edit <path> 가 연결된 Editor 로 간다
+[chromium] › e2e/editor-ops.spec.ts:626:7 › 묶음 R — 파일 열기 라우팅 (FR-EDT-95~101) › R3 (V-EDT-75 / FR-EDT-96·99): 루트 밖 경로의 edit 은 root 에디터로 간다
+[chromium] › e2e/editor-ops.spec.ts:641:7 › 묶음 R — 파일 열기 라우팅 (FR-EDT-95~101) › R4 (V-EDT-76 / FR-EDT-97): Git Open File 은 파일이 아니라 리포로 고른다
+[chromium] › e2e/editor-ops.spec.ts:655:7 › 묶음 R — 파일 열기 라우팅 (FR-EDT-95~101) › R5 (V-EDT-77 / FR-EDT-98·99): Open File (HEAD) 의 임시 파일도 리포의 Editor 로 간다
+[chromium] › e2e/editor-ops.spec.ts:1043:7 › REPO_FIX 04 — 탐색기 › R4-9: 자기 위 드롭은 무동작, Esc·blur 로 드래그 해제
+[chromium] › e2e/editor-search-keys.spec.ts:51:5 › Mod 기본값은 Ctrl 과 Meta 를 모두 받는다
+[chromium] › e2e/editor-search-keys.spec.ts:65:5 › 설정에서 바꾼 키로 파일 검색이 열린다
+[chromium] › e2e/editor-search-keys.spec.ts:96:5 › 전체 검색으로 연 파일의 조상 폴더가 모두 펼쳐진다
+[chromium] › e2e/editor-search-keys.spec.ts:122:5 › 파일 검색으로 연 파일도 탐색기에서 보인다
+[chromium] › e2e/editor-tab.spec.ts:226:7 › 묶음 T — 사이드바 Editor 탭 (FR-EDT-1~12) › E5 (V-EDT-5): 순회 키가 Editor 행을 돌고 root 행이 마지막에 포함된다
+[chromium] › e2e/editor-tab.spec.ts:353:7 › 묶음 W — Editor 창 (FR-EDT-40~56) › E19 (V-EDT-36 / FR-WSU-4): 탭은 칸 사이로도, 다른 창으로도 옮겨진다
+[chromium] › e2e/explorer-keys-multi.spec.ts:99:7 › UX_BATCH12 — Explorer 단축키 (FR-EXK-1~6) › TC-EXK-2c (FR-EXK-6): 루트만 고르면 Delete·⌘X·⌘C 가 아무 일도 하지 않는다
+[chromium] › e2e/explorer-keys-multi.spec.ts:111:7 › UX_BATCH12 — Explorer 단축키 (FR-EXK-1~6) › TC-EXK-3 (FR-EXK-5): ⌘A 는 보이는 행 전부, Escape 는 앵커 하나
+[chromium] › e2e/explorer-keys-multi.spec.ts:140:7 › UX_BATCH12 — 사각형 선택 (FR-EXM-1) › TC-EXM-1a: 빈 여백에서 위로 끌면 덮인 세 행이 선택되고 상자는 놓으면 사라진다
+[chromium] › e2e/explorer-keys-multi.spec.ts:155:7 › UX_BATCH12 — 사각형 선택 (FR-EXM-1) › TC-EXM-1b: Cmd 를 누른 채 끌면 지금 선택에 더한다
+[chromium] › e2e/explorer-keys-multi.spec.ts:172:7 › UX_BATCH12 — 사각형 선택 (FR-EXM-1) › TC-EXM-1c: 4px 미만으로 움직이면 빈 여백 클릭과 같다
+[chromium] › e2e/explorer-root-keys.spec.ts:85:7 › 묶음 A — 빈 여백과 머리는 루트다 (FR-EXR-1~6) › V-EXR-1 (FR-EXR-1): 빈 여백 클릭이 행의 선택을 거두고 루트를 고른다
+[chromium] › e2e/explorer-root-keys.spec.ts:99:7 › 묶음 A — 빈 여백과 머리는 루트다 (FR-EXR-1~6) › V-EXR-2 (FR-EXR-2): 머리 이름 클릭도 루트를 고른다
+[chromium] › e2e/explorer-root-keys.spec.ts:108:7 › 묶음 A — 빈 여백과 머리는 루트다 (FR-EXR-1~6) › V-EXR-3 (FR-EXR-2): 머리의 버튼 클릭은 루트를 고르지 않는다
+[chromium] › e2e/explorer-root-keys.spec.ts:133:7 › 묶음 A — 빈 여백과 머리는 루트다 (FR-EXR-1~6) › V-EXR-5 (FR-EXR-5): 빈 여백 클릭 뒤 만들면 루트 직속이다
+[chromium] › e2e/explorer-root-keys.spec.ts:307:7 › 묶음 D — 메모장은 다른 explorer 와 같다 (FR-M9-22·23) › V-M9-23c (FR-M9-23): 메모장에서 폴더가 실제로 만들어진다
+[chromium] › e2e/explorer-root-keys.spec.ts:464:7 › 묶음 F — 탐색기의 키보드 길 (FR-EXR-50~57) › V-EXR-53 (FR-EXR-52): ArrowDown 이 보이는 순서를 따른다
+[chromium] › e2e/explorer-root-keys.spec.ts:483:7 › 묶음 F — 탐색기의 키보드 길 (FR-EXR-50~57) › V-EXR-54 (FR-EXR-51): ArrowRight 가 펼치고 ArrowLeft 가 접는다
+[chromium] › e2e/explorer-root-keys.spec.ts:513:7 › 묶음 F — 탐색기의 키보드 길 (FR-EXR-50~57) › V-EXR-56 (FR-EXR-54): 루트가 선택된 동안 Delete·F2 는 아무 일도 하지 않는다
+[chromium] › e2e/explorer-root-keys.spec.ts:560:7 › 묶음 F — 탐색기의 키보드 길 (FR-EXR-50~57) › V-EXR-59 (FR-EXR-58): 한 번 클릭의 미리보기 뒤에도 포커스가 탐색기에 남는다
+[chromium] › e2e/fd-leak.spec.ts:150:7 › PERF 1.20 — fd 누수 › 열기/닫기·재연결을 되풀이해도 서버·데몬의 fd 가 처음 수준으로 돌아온다
+[chromium] › e2e/focus-highlight.spec.ts:67:7 › UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7) › TC-FHL-1: 파일 탭으로 바꾸면 Explorer 는 그 파일 하나, Changes 는 비고, 사이드 탭은 그대로
+[chromium] › e2e/focus-highlight.spec.ts:88:7 › UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7) › TC-FHL-2: Diff 탭이면 Changes 는 대상 행 하나, Explorer 는 비고, ‹ › 이동도 따른다
+[chromium] › e2e/focus-highlight.spec.ts:119:7 › UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7) › TC-FHL-3: 포커스 탭이 그대로면 다시 그려도 사용자의 여러 선택이 남는다
+[chromium] › e2e/focus-highlight.spec.ts:133:7 › UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7) › TC-FHL-5: 미리보기 탭이 같은 id 로 Diff ↔ 파일을 오가도 반대쪽 선택을 지운다
+[chromium] › e2e/focus-highlight.spec.ts:155:9 › UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7) › TC-FHL-6: 새로고침 뒤에도 포커스 탭(file)의 대상이 하이라이트다
+[chromium] › e2e/git-console.spec.ts:112:7 › 묶음 Q — Console 탭 › K5 (V95): 리포를 바꾸면 그 리포의 기록만 보인다
+[chromium] › e2e/git-diff.spec.ts:243:7 › 묶음 F — Diff 뷰 › D8 (V12): 탭·창을 5회 왕복해도 Diff 편집기가 늘지 않는다
+[chromium] › e2e/git-history.spec.ts:389:7 › 16단계 — History 탭 › H14 (V50·FR-GIT-133): 리포를 바꾸면 목록·필터·선택이 초기화된다
+[chromium] › e2e/git-history.spec.ts:658:7 › 17단계 — 커밋 상세 › H18 (FR-GIT-145): 리포가 바뀌면 진행 중인 상세 응답을 폐기한다
+[chromium] › e2e/git-polling.spec.ts:111:7 › 묶음 C 클라 — 변경 감지 › P2 (V6): 다른 창으로 전환하면 git 토픽을 놓고 status 요청이 0건이 된다
+[chromium] › e2e/git-polling.spec.ts:188:7 › 묶음 C 클라 — 변경 감지 › P6 (V4): 활성 리포를 바꾸면 이전 리포의 응답이 화면에 닿지 않는다
+[chromium] › e2e/git-sidebar.spec.ts:225:7 › 묶음 B — 좌측 GIT 섹션 › S7 (V17·V-SBT-2·3): 창이 많아도 각 탭이 사이드바의 남은 높이를 쓴다
+[chromium] › e2e/git-sidebar.spec.ts:328:7 › UI 개정 — 터미널의 리포를 딛는 근거 (D-FLW-6, 옛 FR-GIT-210) › V87 (D-FLW-6): Git 창을 보는 중에 연 + Add 가 마지막 터미널의 리포를 채운다
+[chromium] › e2e/git-sidebar.spec.ts:357:7 › UI 개정 — 터미널의 리포를 딛는 근거 (D-FLW-6, 옛 FR-GIT-210) › V87a (FR-FLW-3): 다른 창으로 옮겨간 뒤 연 + Add 가 그 창의 리포를 채운다
+[chromium] › e2e/git-sidebar.spec.ts:387:7 › UI 개정 — 터미널의 리포를 딛는 근거 (D-FLW-6, 옛 FR-GIT-210) › V87b (FR-FLW-3): 탭을 더한 뒤 연 + Add 가 그 탭의 리포를 채운다
+[chromium] › e2e/git-ui-metrics.spec.ts:164:7 › UI 개정 — 컨트롤 치수 (FR-GIT-195~199) › V81 (FR-GIT-199): 모바일 폭에서도 하한이 지켜진다
+[chromium] › e2e/git-window-name.spec.ts:37:7 › Git 창의 상단 이름 › 상단 이름이 지금 보고 있는 리포다 — 목록과 같은 이름으로
+[chromium] › e2e/git-window.spec.ts:154:7 › UI 개정 — Git 창의 경계 (FR-GIT-179~186) › V71 (V-RTU-31 / FR-WSU-4): git 뷰 탭은 창 안에서 끌리고 다른 창으로도 옮겨진다
+[chromium] › e2e/git-worktrees.spec.ts:380:7 › 묶음 N — I7 Worktrees 제거·동작 (FR-GIT-243·244) › V151 (FR-GIT-244): 네 동작 각각 — 활성 리포로 열기 · 핀 추가 · 터미널 탭(Git 창이 아닌 창) · 제거
+[chromium] › e2e/handle-size-hud.spec.ts:117:9 › 묶음 HSZ — 핸들의 크기 표시 (FR-HSZ-1~10) › HSZ .ed-ex-handle (탐색기 폭): 끄는 동안 양쪽 수치가 보인다
+[chromium] › e2e/mobile-chat-tab.spec.ts:27:7 › MOBILE_CHAT_TAB_SRS › TC-MCT-2: 채팅 탭에서 다른 창으로 옮기면 탭이 따라간다
+[chromium] › e2e/mobile-ux-overhaul.spec.ts:40:7 › 결함 교정 (FR-MUX-1~6) › TC-MUX-1: 모바일 탐색기는 사이드 자리의 전체 폭을 쓴다
+[chromium] › e2e/mobile-ux-overhaul.spec.ts:50:7 › 결함 교정 (FR-MUX-1~6) › TC-MUX-2·3: 키바는 터미널 칸에서만 보이고, 감춰지면 본문이 늘어난다
+[chromium] › e2e/mobile-ux-overhaul.spec.ts:68:7 › 결함 교정 (FR-MUX-1~6) › TC-MUX-4: 모바일에서는 편집기 미니맵을 그리지 않는다
+[chromium] › e2e/mobile-ux-overhaul.spec.ts:264:7 › 터치 메뉴·편집기 (FR-MUX-43·46·50·51) › TC-MUX-16: 파일 행을 길게 누르면 메뉴가 한 번 열리고 행은 열리지 않는다
+[chromium] › e2e/mobile-ux-overhaul.spec.ts:288:7 › 터치 메뉴·편집기 (FR-MUX-43·46·50·51) › TC-MUX-17·18: 편집기 칸의 돋보기는 편집기 찾기를 열고, 줄은 바뀐다
+[chromium] › e2e/notes-live-explorer.spec.ts:362:7 › 묶음 L — 탐색기의 살아있는 반영 (FR-FSL-1~14) › V-25: 같은 루트를 보는 칸이 둘이어도 주기 stamp 요청이 없다
+[chromium] › e2e/perf-repaint.spec.ts:151:7 › 묶음 P-A — 폴링이 목록을 통째로 갈아 끼우지 않는다 › P4 (FR-PRF-10·11 · TC-PRF-2): 관측이 바뀐 회차에도 상태 머리의 배지가 살아남는다
+[chromium] › e2e/perf-uiact-bundle.spec.ts:78:5 › TC-UAB-4: 채팅 탭을 고르면 chat 을 싣고 채팅 창이 선다
+[chromium] › e2e/rail-chat-usage.spec.ts:180:7 › RAIL_CHAT_USAGE 레일의 채팅·사용량 › TC-RCU-4: 사이드바 레일의 창 이름은 고름과 무관하게 같은 모양이다
+[chromium] › e2e/reload-continuity.spec.ts:42:7 › 묶음 Q — 사이드바가 돌아갈 자리의 기억 › TC-RLC-6 (FR-RLC-6·8): 새로고침 뒤 Windows 탭이 보던 창으로 돌아간다
+[chromium] › e2e/reload-continuity.spec.ts:77:7 › 묶음 Q — 사이드바가 돌아갈 자리의 기억 › TC-RLC-5 (FR-RLC-7): 기억은 창을 떠나는 그 자리에서 적힌다
+[chromium] › e2e/reload-continuity.spec.ts:91:7 › 묶음 Q — 사이드바가 돌아갈 자리의 기억 › TC-RLC-8 (FR-RLC-8): 기억된 창이 사라졌으면 폴백으로 간다
+[chromium] › e2e/reload-continuity.spec.ts:107:7 › 묶음 Q — 사이드바가 돌아갈 자리의 기억 › TC-RLC-9 (FR-RLC-9): 기억이 없는 첫 방문은 첫 일반 창으로 간다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:75:7 › TC-RTB-3 — Diff 미리보기는 칸에 하나다 (FR-RTB-1·7) › Changes 두 파일을 차례로 누르면 Diff 미리보기 하나가 대상만 바꾼다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:85:7 › TC-RTB-3 — Diff 미리보기는 칸에 하나다 (FR-RTB-1·7) › 첫 Diff 를 고정하고 둘째를 누르면 Diff 탭이 둘이다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:99:7 › TC-RTB-3 — Diff 미리보기는 칸에 하나다 (FR-RTB-1·7) › 편집기 미리보기가 있는 칸에서 Changes 를 누르면 그 미리보기가 Diff 로 바뀐다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:113:7 › TC-RTB-3 — Diff 미리보기는 칸에 하나다 (FR-RTB-1·7) › 두 칸이 서로 다른 Diff 를 함께 보인다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:135:7 › TC-RTB-2 — Changes 행 더블클릭은 Diff 를 고정한다 (FR-RTB-6 ③) › 더블클릭하면 기울임이 풀리고 다음 클릭은 새 미리보기다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:147:7 › TC-RTB-2 — Diff 미리보기의 수정·저장 고정 (FR-RTB-6 ④⑤) › ④ 수정 가능한 오른쪽에서 입력하면 고정된다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:156:7 › TC-RTB-2 — Diff 미리보기의 수정·저장 고정 (FR-RTB-6 ④⑤) › ⑤ 수정 없이 저장해도 고정된다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:169:7 › TC-RTB-6 — Diff 의 ‹ › (FR-RTB-9) › 미리보기 Diff 에서 › 는 그 탭의 대상을 바꾼다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:178:7 › TC-RTB-6 — Diff 의 ‹ › (FR-RTB-9) › 고정 Diff 에서 › 는 그 탭을 두고 같은 칸에 미리보기 Diff 로 다음 파일을 연다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:190:7 › TC-RTB-5 — Diff 탭은 새로고침을 넘는다 (FR-RTB-13) › 미리보기 상태와 대상이 되살아난다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:210:7 › TC-RTB-7 — Changes 의 파일 열기는 한 파일이면 미리보기다 (FR-RTB-3) › ↗ 로 한 파일씩 열면 편집기 미리보기 하나가 대상만 바꾼다
+[chromium] › e2e/repo-tab-diff-preview.spec.ts:218:7 › TC-RTB-7 — Changes 의 파일 열기는 한 파일이면 미리보기다 (FR-RTB-3) › 여러 파일을 한꺼번에 열면 고정 탭으로 모두 남는다
+[chromium] › e2e/repo-tab-pane-preview.spec.ts:83:7 › TC-RTB-1 — 미리보기는 지금 칸에 선다 (FR-RTB-1·2·4) › 오른쪽 칸 포커스에서 연 미리보기는 오른쪽 칸에 서고 왼쪽은 그대로다
+[chromium] › e2e/repo-tab-pane-preview.spec.ts:108:7 › TC-RTB-1 — 미리보기는 지금 칸에 선다 (FR-RTB-1·2·4) › 다른 칸에만 열린 파일은 지금 칸에 미리보기로 열리고 포커스가 남는다
+[chromium] › e2e/repo-tab-pane-preview.spec.ts:126:7 › TC-RTB-1 — 미리보기는 지금 칸에 선다 (FR-RTB-1·2·4) › 지금 칸에 같은 파일의 탭이 있으면 새로 만들지 않고 그 탭으로 간다
+[chromium] › e2e/repo-tab-pane-preview.spec.ts:139:7 › TC-RTB-1 — 미리보기는 지금 칸에 선다 (FR-RTB-1·2·4) › Explorer 더블클릭은 지금 칸의 미리보기를 고정한다
+[chromium] › e2e/repo-tab-pane-preview.spec.ts:160:7 › TC-RTB-2 — 편집기 미리보기의 고정 계기 (FR-RTB-6 ④⑤) › ④ 미리보기에서 입력하면 고정된다
+[chromium] › e2e/repo-tab-pane-preview.spec.ts:171:7 › TC-RTB-2 — 편집기 미리보기의 고정 계기 (FR-RTB-6 ④⑤) › ⑤ 수정 없이 저장해도 고정된다
+[chromium] › e2e/repo-tab.spec.ts:161:7 › 묶음 V — git 뷰는 본문 탭이 된다 › V4 (V-RTU-31): 저장소가 다르면 History 탭도 따로 선다
+[chromium] › e2e/repo-tab.spec.ts:243:7 › 묶음 P — 미리보기 탭 › P1 (V-RTU-40·41): 한 번 클릭은 탭 하나를 재사용하고 기울임으로 보인다
+[chromium] › e2e/repo-tab.spec.ts:261:7 › 묶음 P — 미리보기 탭 › P2 (V-RTU-42·43): 더블클릭이 고정하고 다음 미리보기는 새 탭이 된다
+[chromium] › e2e/repo-tab.spec.ts:281:7 › 묶음 P — 미리보기 탭 › P3 (V-RTU-44): 미리보기 상태가 새로고침을 넘는다
+[chromium] › e2e/repo-tab.spec.ts:358:7 › 묶음 P — 미리보기의 경계 (FR-RTU-45) › X5 (V-RTU-45): 고정 탭이 있는 대상은 미리보기를 만들지 않는다
+[chromium] › e2e/search-syntax.spec.ts:45:5 › TC-SRX-3: 파일 이름 찾기는 Aa·.* 를 갖고, * 는 와일드카드, .* 를 켜면 정규식이다
+[chromium] › e2e/search-syntax.spec.ts:63:5 › TC-GRF-1: 내용 찾기의 파일 필터와 Aa·ab·.* 가 결과를 거른다
+[chromium] › e2e/settings-tab.spec.ts:66:7 › 설정 탭 (SETTINGS_TAB_SRS) › TC-STB-3: Repo 창에서 열리고, 채팅 창에서 누르면 일반 창에 열린다
+[chromium] › e2e/settings.spec.ts:284:7 › 설정 모달의 가로 (FR-UIK-14) › UIK14c: 좁은 뷰포트에서 상자가 화면 안에 든다
+[chromium] › e2e/sidebar-collapse.spec.ts:178:7 › 묶음 SBC — 레일에서의 탭 전환 (FR-SBC-17·18) › SBC8 (V-SBC-5): 다른 탭의 아이콘을 눌러도 접힌 채로 전환한다
+[chromium] › e2e/sidebar-tabs.spec.ts:323:7 › 묶음 T — 단축키 (FR-SBT-26~33) › T15 (V-SBT-35·36): 설정에 직행 키가 보이고 재바인딩이 영속된다
+[chromium] › e2e/slot-live-refresh.spec.ts:148:7 › M6 — 보이면 갱신된다 › TC-SVS-60 (FR-SVS-36): 옆 칸의 History 가 포커스 없이도 따라온다
+[chromium] › e2e/slot-live-refresh.spec.ts:165:7 › M6 — 보이면 갱신된다 › TC-SVS-61 (FR-SVS-39a): 같은 배치에서 Changes 도 따라온다
+[chromium] › e2e/slot-live-refresh.spec.ts:179:7 › M6 — 보이면 갱신된다 › TC-SVS-62 (FR-SVS-38): 단일 슬롯의 판정은 종전과 같다
+[chromium] › e2e/slot-title-boundary.spec.ts:71:7 › 제목 — <타입 라벨> · <창 이름> › Repo 창은 저장소 라벨에 그 저장소의 이름을 단다
+[chromium] › e2e/slot-title-boundary.spec.ts:97:7 › 제목 — <타입 라벨> · <창 이름> › Repo 창의 머리글은 토프바와 같은 이름을 쓴다
+[chromium] › e2e/slot-view-state.spec.ts:596:7 › 묶음 F — 누른 한 번이 듣는다 (FR-SVS-61) › TC-SVS-42: click 이 소실돼도 미룬 그리기가 돈다 (FR-SVS-62)
+[chromium] › e2e/small-traffic.spec.ts:29:5 › SMT2 (FEC-3): OSC 로 받은 위치가 있으면 포커스가 바뀌어도 묻지 않고 그 값을 쓴다
+[chromium] › e2e/tab-reopen.spec.ts:92:7 › TC-RTR-1 — 닫은 탭을 역순으로 다시 연다 (FR-RTR-1~5) › 편집기·Diff·History 를 닫고 Ctrl+Shift+U 셋이면 원래 자리에 보통 탭으로 선다
+[chromium] › e2e/tab-reopen.spec.ts:126:7 › TC-RTR-1 — 닫은 탭을 역순으로 다시 연다 (FR-RTR-1~5) › 같은 대상의 탭이 이미 있으면 새로 만들지 않고 그 탭으로 간다 (FR-RTR-5)
+[chromium] › e2e/tab-reopen.spec.ts:155:7 › TC-RTR-2 — 다시 연 편집기는 커서·스크롤이 그대로다 (FR-RTR-6) › 스크롤·커서를 옮긴 뒤 닫고 다시 열면 같은 자리다
+[chromium] › e2e/tab-reopen.spec.ts:189:7 › TC-RTR-3 — 뒤로가기가 닫힌 탭의 자리를 다시 연다 (FR-RTR-7) › A → B 뒤 A 를 닫고 뒤로가기면 A 가 그 자리에 다시 열린다
+[chromium] › e2e/tab-reopen.spec.ts:234:7 › TC-RTR-7 — 뒤로·앞으로 버튼 (FR-RTR-13·14) › Repo 창에서만 서고, 갈 곳이 없으면 비활성이다
+[chromium] › e2e/tab-reopen.spec.ts:328:7 › TC-RTR-5 — 창을 오가도 탭의 스크롤이 그대로다 (FR-RTR-10) › 편집기 탭
+[chromium] › e2e/tab-reopen.spec.ts:340:7 › TC-RTR-5 — 창을 오가도 탭의 스크롤이 그대로다 (FR-RTR-10) › Diff 탭
+[chromium] › e2e/ui-layout-defaults.spec.ts:197:5 › V-LAY-1 (FR-LAY-50): 계산값이 기준선과 같다
+[chromium] › e2e/ui-layout-defaults.spec.ts:207:5 › V-LAY-1b (FR-RDF-6): 앞 시험이 남긴 Run 이 대조를 흔들지 않는다
+[chromium] › e2e/ui-polish.spec.ts:30:5 › TC-UIP-2: 저장된 폭이 없으면 사이드바는 200px 이다
+[chromium] › e2e/unslop2.spec.ts:249:7 › UNSLOP2 — 저장소 빈 상태 (FR-UN2-P4-1) › 빈 안내는 목록 자리 가운데에 서고, 아래 고정 항목은 머리 줄을 가진다
+[chromium] › e2e/ux-audit-fix-6.spec.ts:50:7 › 6묶음 — diff 도구 줄 (FR-UXF-80·81) › TC-UXF-81: 모바일 도구 줄은 한 줄이고 Blame·공백·접기는 ⋯ 메뉴로 간다
+[chromium] › e2e/ux-audit-fix-6.spec.ts:103:7 › 패널 탭의 아이콘과 라벨 (FR-UXF-98·99, D-35) › TC-UXF-96: 넓으면 아이콘과 라벨, 좁으면 아이콘만 (두 패널)
+[chromium] › e2e/ux-audit-fix-6.spec.ts:140:7 › 패널 탭의 아이콘과 라벨 (FR-UXF-98·99, D-35) › TC-UXF-97: 모바일 서랍의 탭은 아이콘과 라벨이 함께 보인다
+[chromium] › e2e/ux-audit-fix-7.spec.ts:103:7 › 7묶음 — 키바 구성과 매크로 (FR-UXF-93~95) › TC-UXF-94: 끄기·매크로·다시 불러오기·기본값으로
+[chromium] › e2e/ux-audit-fix-7.spec.ts:180:7 › 7묶음 — 서랍 단추 한 줄 (FR-UXF-96) › TC-UXF-95: 데스크톱 메인 패널의 단추 줄도 한 줄이고 `새 창` 이 잘리지 않는다
+[chromium] › e2e/ux-audit-fix.spec.ts:166:7 › 1묶음 — 모바일 › TC-UXF-7: 저장값이 없으면 모바일 diff 는 통합 보기로 시작한다
+[chromium] › e2e/ux-audit-fix.spec.ts:198:7 › 2묶음 — 모바일 Changes › TC-UXF-12: 파일 행과 그룹 머리는 44px 이고 discard 단추는 그대로다
+[chromium] › e2e/ux-audit-fix.spec.ts:208:7 › 2묶음 — 모바일 Changes › TC-UXF-13: git 새로고침 단추가 없고 새로고침만의 줄도 없다
+[chromium] › e2e/ux-audit-fix.spec.ts:215:7 › 2묶음 — 모바일 Changes › TC-UXF-15: 스테이지가 없으면 커밋 영역은 접혀 있고 Commit 을 누르면 펼쳐진다
+[chromium] › e2e/ux-consistency.spec.ts:342:7 › 탭 메뉴 (FR-UXC-20~23) › TC-UXC-8: Repo 창의 분할·새 탭은 사유와 함께 비활성
+[chromium] › e2e/ux-redesign-p0.spec.ts:60:7 › UX 재설계 0단계 › TC-UXR-3: 저장소 창에서는 상태바의 위치가 그 창의 루트를 따른다 (UX-24)
+[chromium] › e2e/ux-redesign-p0.spec.ts:132:7 › UX 재설계 0단계 › TC-UXR-10: Repo 탭의 고정 항목은 목록 바로 아래에 서고, 목록이 넘치면 바닥에 남는다 (UX-04)
+[chromium] › e2e/view-scroll-restore.spec.ts:199:7 › 시선 보존 › 문서 렌더 뷰의 스크롤이 남는다
+[chromium] › e2e/view-scroll-restore.spec.ts:215:7 › 시선 보존 › 창을 갔다 와도 편집기의 스크롤이 남는다
+[chromium] › e2e/window-unify.spec.ts:123:5 › TC-WSU-6: 표시줄은 편집기 탭의 이동 경로, 터미널 탭의 전체 이름을 보인다
+[chromium] › e2e/workspace-save-conflict.spec.ts:114:7 › 워크스페이스 저장 충돌 › V-WBR-30: 충돌 재시도를 거쳐도 메모장 행과 창이 남는다

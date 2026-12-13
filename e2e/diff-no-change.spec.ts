@@ -38,7 +38,7 @@ function mkRepo(edit: Record<number, string>): string {
 }
 test.afterAll(() => { for (const d of repos) rmTree(d) });
 
-const diffEl = (page: Page, sel: string) => page.locator(`#area .ed-area .git-view.git-diff ${sel}`);
+const diffEl = (page: Page, sel: string) => page.locator(`#area .git-view.git-diff ${sel}`);
 const changed = (page: Page) => diffEl(page, '.git-diff-side-mod .cm-changedLine');
 const folds = (page: Page) => diffEl(page, '.cm-collapsedLines');
 const line = (page: Page, text: string) => diffEl(page, '.git-diff-side-mod .cm-line').filter({ hasText: new RegExp('^' + text + '$') });
@@ -48,7 +48,7 @@ async function openDiff(page: Page, request: APIRequestContext, repo: string, fo
   expect(r.ok(), `editors/add 실패: ${await r.text()}`).toBeTruthy();
   await gotoWithEditors(page);
   await switchToEditorRoot(page, repo);
-  const row = page.locator('#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="b.txt"]');
+  const row = page.locator('#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="b.txt"]');
   await expect(row).toBeVisible({ timeout: 10000 });
   await row.click();
   await expect(diffEl(page, '.git-diff-path')).toHaveText('b.txt');

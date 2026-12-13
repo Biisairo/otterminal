@@ -35,7 +35,7 @@ const copyFx = makeCopyFx(FIXTURES);
  */
 test.describe.configure({ mode: 'parallel' });
 
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 const group = (page: Page, key: string) => changes(page).locator(`.git-group[data-group="${key}"]`);
 const count = (page: Page, key: string) => group(page, key).locator('.git-group-count');
 const row = (page: Page, key: string, path: string) =>
@@ -124,8 +124,8 @@ test.describe('묶음 H — 스테이징 (클라이언트)', () => {
       const st = (sel: string) =>
         getComputedStyle(document.querySelector(sel + ' .git-file-st') as Element).color;
       return {
-        partial: st('#area .ed-side .git-file.partial'),
-        plain: st('#area .ed-side .git-file:not(.partial)'),
+        partial: st('#sidebar .ed-side .git-file.partial'),
+        plain: st('#sidebar .ed-side .git-file:not(.partial)'),
       };
     });
     expect(colors.partial).not.toBe(colors.plain);

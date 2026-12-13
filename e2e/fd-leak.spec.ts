@@ -108,7 +108,7 @@ async function editorCycle(page: Page, request: any, i: number) {
   notePeak('editor');
   const rm = await request.post('/api/editors/remove', { data: { path: saved } });
   expect(rm.ok(), await rm.text()).toBeTruthy();
-  await page.waitForFunction((r: string) => !(window as any).app.testing.edWindowFor(r), saved, { timeout: 15_000 });
+  await page.waitForFunction((r: string) => !(window as any).app.editor.edRoots().includes(r), saved, { timeout: 15_000 });
 }
 
 async function terminalCycle(page: Page) {

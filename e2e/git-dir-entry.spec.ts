@@ -239,7 +239,7 @@ test.describe('묶음 A — 저장소 안의 루트도 색을 갖는다', () => 
 
 // ── 묶음 G — Git 패널의 디렉터리 행 (FR-DIR-20~24) ───
 
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 const diffView = (page: Page) => page.locator('#area .pn-body .git-view.git-diff');
 
 async function openGit(page: Page, repo: string) {

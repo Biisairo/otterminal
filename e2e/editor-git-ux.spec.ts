@@ -34,7 +34,7 @@ async function reopen(page: Page) {
   await page.waitForFunction(() => !!(window as any).app?.ws, null, { timeout: 15000 });
 }
 
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 
 // constants.js 의 전역 상수 — <script> 로 로드되고 `const` 는 전역 렉시컬
 // 환경에 들어가므로 `window.X` 로는 잡히지 않는다. 맨 이름으로 읽는다
@@ -308,8 +308,8 @@ test.describe('묶음 K — 검색 루트의 배선', () => {
       .poll(async () => page.evaluate(async (p) => {
         const app = (window as any).app;
         await app.testing.edReconcile?.();
-        await app.testing.edOpenWindow(p);
-        return app.testing.edSearchRoot();
+        app.testing.repoPick(p);
+        return app.testing.repoSel() === p ? p : '';
       }, fx('basic')), { timeout: 15000 })
       .not.toBe('');
   }
@@ -366,8 +366,8 @@ test.describe('묶음 F·G — 고른 결과가 실제로 열린다', () => {
       .poll(async () => page.evaluate(async (p) => {
         const app = (window as any).app;
         await app.testing.edReconcile?.();
-        await app.testing.edOpenWindow(p);
-        return app.testing.edSearchRoot();
+        app.testing.repoPick(p);
+        return app.testing.repoSel() === p ? p : '';
       }, fx('basic')), { timeout: 15000 })
       .not.toBe('');
   }
@@ -442,8 +442,8 @@ test.describe('묶음 K — 편집기 안에서의 키', () => {
       .poll(async () => page.evaluate(async (p) => {
         const app = (window as any).app;
         await app.testing.edReconcile?.();
-        await app.testing.edOpenWindow(p);
-        return app.testing.edSearchRoot();
+        app.testing.repoPick(p);
+        return app.testing.repoSel() === p ? p : '';
       }, fx('basic')), { timeout: 15000 })
       .not.toBe('');
 

@@ -188,7 +188,7 @@ test.describe('행 메뉴 (FR-UXC-10~17)', () => {
 
   test('TC-UXC-5: 저장소 행 메뉴 — 고정 행의 목록에서 제거는 사유와 함께 비활성', async ({ page }) => {
     await gotoWithEditors(page);
-    await page.locator('.sb-tab[data-panel="repo"]').click();
+    await page.locator('.sb-tab[data-panel="git"]').click();
     const fixed = page.locator('#repo-root .sbl-item').first();
     await expect(fixed).toBeVisible({ timeout: 15000 });
     await fixed.click({ button: 'right' });

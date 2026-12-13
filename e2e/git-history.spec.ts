@@ -257,7 +257,7 @@ test.describe('16단계 — History 탭', () => {
     // 최상단이다.
     await expect(rows(page).first()).toHaveClass(/uncommitted/);
     await unc.click();
-    await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
   });
 
   test('H9 (V64·FR-GIT-128): 정렬 순서를 고르면 그 순서로 다시 받는다', async ({ page }) => {
@@ -563,7 +563,7 @@ test.describe('17단계 — 커밋 상세', () => {
     // 탭이 비활성인 사이 목록에는 높이가 없다 — 그 상태로 행 창을 다시 잡으면
     // 화면 한 줄만 남고 펼친 상세와 스크롤 위치를 잃는다.
     // FR-RTU-32: Changes 는 사이드에 늘 있다 — 돌아갈 탭이 없다.
-    await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
     await clickGitView(page, 'history');
     await expect(page.locator('#area .pn-body .git-view.vis')).toHaveClass(/git-history/);
 

@@ -26,7 +26,7 @@ test('TC-GITB-1: 부팅 때 git 묶음을 싣지 않고, git 창을 열면 실�
   expect(await page.evaluate(() => Screens.ready('git'))).toBe(false);
 
   await openGit(page, fx('basic'));
-  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible();
+  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible();
   expect(js).toHaveLength(1);
   expect(css.filter((u) => /\/b\/git\.css/.test(u))).toHaveLength(1);
   expect(await page.evaluate(() => Screens.ready('git'))).toBe(true);

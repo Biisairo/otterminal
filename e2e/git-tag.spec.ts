@@ -66,10 +66,10 @@ async function openBranches(page: Page, repo: string) {
   // REPO_TAB_UNIFY_SRS: 창의 모양이 바뀌었다 — `Changes` 는 **사이드**에 살고
   // 나머지 여섯 뷰는 **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32). 스펙들이
   // "탭을 클릭한다" 로 뷰를 고르므로 여기서 여섯을 미리 세운다.
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.edSetSide(a.testing.aw(), 'changes');
+    a.testing.sbShowTab('git');
     const p = a.gitPanel;
     for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) p.selection.openView(v);
   });
@@ -209,10 +209,10 @@ test.describe('묶음 C — 태그 생성 (FR-GIT-260)', () => {
   // REPO_TAB_UNIFY_SRS: 창의 모양이 바뀌었다 — `Changes` 는 **사이드**에 살고
   // 나머지 여섯 뷰는 **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32). 스펙들이
   // "탭을 클릭한다" 로 뷰를 고르므로 여기서 여섯을 미리 세운다.
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.edSetSide(a.testing.aw(), 'changes');
+    a.testing.sbShowTab('git');
     const p = a.gitPanel;
     for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) p.selection.openView(v);
   });
@@ -344,7 +344,7 @@ test.describe('묶음 C — 태그 push (FR-GIT-262)', () => {
 
     // 진행·취소 자리는 Changes 의 job 상자다 — 태그 push 도 같은 자리를 쓴다.
     // Changes 는 창의 사이드에 늘 있다 (FR-RTU-32) — 돌아갈 탭이 없다.
-    await expect(page.locator('#area .ed-side .git-view.git-changes .git-job.vis'), 'job 상자가 없다')
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-job.vis'), 'job 상자가 없다')
       .toHaveCount(1, { timeout: 10000 });
 
     await expect.poll(() => tagList(bare), { timeout: 20000 }).toContain('v9.0');

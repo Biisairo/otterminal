@@ -126,7 +126,7 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
     await openGit(page, repo);
     await setSafetyNet(page, FAST_SAFETY_MS);
 
-    const view = page.locator('#area .ed-side .git-view.git-changes');
+    const view = page.locator('#sidebar .ed-side .git-view.git-changes');
     await expect(view.locator('.git-head-repo')).toHaveAttribute('title', repo);
 
     await vanish(repo);
@@ -136,7 +136,7 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
     await expect(missing(page).locator('.git-missing-path')).toHaveText(repo);
     await expect(missing(page).locator('.git-missing-reason')).toContainText('repo_missing');
     // 사라진 폴더의 파일 목록이 남아 있으면 안 된다 (FR-RMS-6).
-    await expect(page.locator('#area .ed-side .git-file')).toHaveCount(0);
+    await expect(page.locator('#sidebar .ed-side .git-file')).toHaveCount(0);
   });
 
   test('M2 (V-RMS-12): 소실돼도 활성 리포는 해제되지 않는다', async ({ page, request }) => {
@@ -144,7 +144,7 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
     await waitForInit(page);
     await openGit(page, repo);
     await setSafetyNet(page, FAST_SAFETY_MS);
-    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo);
 
     await vanish(repo);
@@ -193,7 +193,7 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
 
     // 소실 주기가 30초이므로 그 안에 와야 한다 — 사용자가 아무것도 누르지 않는다.
     await expect(missing(page)).toHaveCount(0, { timeout: 60000 });
-    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo, { timeout: UI_WAIT_MS });
 
     // 다른 탭도 제 내용으로 돌아온다.
@@ -217,7 +217,7 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
      */
     await openGit(page, repo);
     await setSafetyNet(page, FAST_SAFETY_MS);
-    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo, { timeout: UI_WAIT_MS });
 
     await vanish(repo);
@@ -309,7 +309,7 @@ test.describe('GIT_REPO_MISSING — 실패 백오프', () => {
     let failing = false;
     await failStatus(page, () => failing);
     await openGit(page, repo);
-    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo, { timeout: UI_WAIT_MS });
     // 패널이 선 뒤에 기준을 세운다 — 다시 거는 대상이 있어야 한다.
     await backoffBase(page);
@@ -332,7 +332,7 @@ test.describe('GIT_REPO_MISSING — 실패 백오프', () => {
     let failing = false;
     await failStatus(page, () => failing);
     await openGit(page, repo);
-    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo, { timeout: UI_WAIT_MS });
     await backoffBase(page);
 
@@ -359,7 +359,7 @@ test.describe('GIT_REPO_MISSING — 실패 백오프', () => {
     let failing = false;
     await failStatus(page, () => failing);
     await openGit(page, repo);
-    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo, { timeout: UI_WAIT_MS });
     // 종전에는 기준이 안전망(30초)이라 아래 창에 회차가 들지 않았다 (§8.6). 기준을 세운다.
     await backoffBase(page);

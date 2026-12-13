@@ -89,10 +89,10 @@ async function backToWorktrees(page: Page, repo: string) {
   // REPO_TAB_UNIFY_SRS: 창의 모양이 바뀌었다 — `Changes` 는 **사이드**에 살고
   // 나머지 여섯 뷰는 **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32). 스펙들이
   // "탭을 클릭한다" 로 뷰를 고르므로 여기서 여섯을 미리 세운다.
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.edSetSide(a.testing.aw(), 'changes');
+    a.testing.sbShowTab('git');
     const p = a.gitPanel;
     for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) p.selection.openView(v);
   });
@@ -440,7 +440,7 @@ test.describe('묶음 N — I7 Worktrees 제거·동작 (FR-GIT-243·244)', () =
     await rowOpen.locator('.git-wt-act[data-act="open"]').click();
     await expect.poll(() => page.evaluate(() => {
       const a = (window as any).app;
-      return a.testing.isEditorWin(a.testing.aw()) ? a.testing.edRootOf(a.testing.aw()) : null;
+      return a.testing.repoSel();
     }), { timeout: 15000 }).toBe(wtPath);
 
     /**
@@ -617,7 +617,7 @@ test.describe('행 동작의 드러남', () => {
     await waitForInit(page);
     await openWorktrees(page, repo);
     // FR-RTU-32: Changes 는 사이드에 늘 있다 — 돌아갈 탭이 없다.
-    const row = page.locator('#area .ed-side .git-view.git-changes .git-file').first();
+    const row = page.locator('#sidebar .ed-side .git-view.git-changes .git-file').first();
     await expect(row).toBeVisible({ timeout: 20000 });
     const acts = row.locator('.git-file-acts');
     const btn = acts.locator('.git-file-act').first();

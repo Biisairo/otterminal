@@ -33,10 +33,10 @@ async function openBranches(page: Page, repo: string) {
   // REPO_TAB_UNIFY_SRS: 창의 모양이 바뀌었다 — `Changes` 는 **사이드**에 살고
   // 나머지 여섯 뷰는 **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32). 스펙들이
   // "탭을 클릭한다" 로 뷰를 고르므로 여기서 여섯을 미리 세운다.
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.edSetSide(a.testing.aw(), 'changes');
+    a.testing.sbShowTab('git');
     const p = a.gitPanel;
     for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) p.selection.openView(v);
   });

@@ -254,9 +254,9 @@ test.describe('접근성 — 탐색기의 키보드 (FR-A11Y-16·17 / UX-4)', ()
   });
   test.afterAll(() => { rmTree(BASE) });
 
-  const tree = (page: Page) => page.locator('.ed-win .ed-explorer [role=tree]');
+  const tree = (page: Page) => page.locator('#sidebar .ed-explorer [role=tree]');
   const activeRow = (page: Page) => page.evaluate(() => {
-    const t = document.querySelector('.ed-win .ed-explorer [role=tree]');
+    const t = document.querySelector('#sidebar .ed-explorer [role=tree]');
     const id = t?.getAttribute('aria-activedescendant') || '';
     const el = id ? document.getElementById(id) : null;
     return el ? {
@@ -270,10 +270,10 @@ test.describe('접근성 — 탐색기의 키보드 (FR-A11Y-16·17 / UX-4)', ()
     await enterExplorer(page, request, ROOT);
     await expect(tree(page)).toHaveCount(1);
     expect(await page.evaluate(() =>
-      [...document.querySelectorAll('.ed-win .ed-explorer .ed-row')].every((e) => e.getAttribute('role') === 'treeitem'))).toBe(true);
+      [...document.querySelectorAll('#sidebar .ed-explorer .ed-row')].every((e) => e.getAttribute('role') === 'treeitem'))).toBe(true);
 
     await blurAll(page);
-    await tabTo(page, '.ed-win .ed-explorer [role=tree]');
+    await tabTo(page, '#sidebar .ed-explorer [role=tree]');
     // 아직 고른 것이 없다 — 가리키는 행도 없다.
     expect(await activeRow(page)).toBeNull();
 
@@ -290,14 +290,14 @@ test.describe('접근성 — 탐색기의 키보드 (FR-A11Y-16·17 / UX-4)', ()
     await page.keyboard.press('ArrowRight');
     await expect.poll(async () => (await activeRow(page))?.exp, { timeout: 10000 }).toBe('true');
     // 펼침은 곧바로 표시되지만 자식 행은 조회 뒤에 선다 — 행이 서고 나서 내려간다.
-    await expect(page.locator('.ed-win .ed-explorer [role=treeitem][aria-level="2"]').first())
+    await expect(page.locator('#sidebar .ed-explorer [role=treeitem][aria-level="2"]').first())
       .toBeVisible({ timeout: 10000 });
     await page.keyboard.press('ArrowDown');
     row = await activeRow(page);
     expect(row!.level).toBe('2');
     expect(row!.path!.endsWith('inner.txt')).toBe(true);
     // 컨테이너가 포커스를 쥔 채다 — 행이 아니라 (D-A11Y-11).
-    expect(await focusedIs(page, '.ed-win .ed-explorer [role=tree]')).toBe(true);
+    expect(await focusedIs(page, '#sidebar .ed-explorer [role=tree]')).toBe(true);
   });
 
   test('TC-A11Y-7: 단축키 없이 — Tab·화살표·Enter 만으로 파일이 열린다', async ({ page, request }) => {
@@ -306,12 +306,12 @@ test.describe('접근성 — 탐색기의 키보드 (FR-A11Y-16·17 / UX-4)', ()
 
     // ① 사이드바의 Repo 탭.
     await blurAll(page);
-    await tabTo(page, '#sb-tabs .sb-tab[data-panel="repo"]');
+    await tabTo(page, '#sb-tabs .sb-tab[data-panel="git"]');
     await page.keyboard.press('Enter');
-    await expect(page.locator('#sb-panel-repo')).toBeVisible();
+    await expect(page.locator('#sb-repo-sec')).toBeVisible();
 
     // ② 그 루트의 행. 목록의 Tab 정지는 하나(활성 행)이므로 맨 위부터 화살표로 찾는다.
-    await tabTo(page, '#sb-panel-repo [role=option]');
+    await tabTo(page, '#sb-repo-sec [role=option]');
     await page.keyboard.press('Home');
     for (let i = 0; i < 20; i++) {
       const p = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.edRoot || '');
@@ -321,19 +321,19 @@ test.describe('접근성 — 탐색기의 키보드 (FR-A11Y-16·17 / UX-4)', ()
     await page.keyboard.press('Enter');
     await expect.poll(async () => page.evaluate(() => {
       const a = (window as any).app;
-      return String(a.testing.edRootOf(a.testing.aw()) || '').replace(/\\/g, '/').toLowerCase();
+      return String(a.testing.repoSel() || '').replace(/\\/g, '/').toLowerCase();
     }), { timeout: 15000 }).toBe(ROOT.replace(/\\/g, '/').toLowerCase());
 
     // ③ Explorer 사이드 (기본은 Changes 다 — FR-DSP-1).
     await blurAll(page);
-    await tabTo(page, '#area .ed-win .ed-side-tab[data-side="explorer"]');
+    await tabTo(page, '#sb-tabs .sb-tab[data-panel="explorer"]');
     await page.keyboard.press('Enter');
     await expect(tree(page)).toHaveCount(1, { timeout: 10000 });
-    await expect(page.locator('.ed-win .ed-explorer .ed-row').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#sidebar .ed-explorer .ed-row').first()).toBeVisible({ timeout: 10000 });
 
     // ④ 트리에서 파일 행까지 내려가 연다.
     await blurAll(page);
-    await tabTo(page, '.ed-win .ed-explorer [role=tree]');
+    await tabTo(page, '#sidebar .ed-explorer [role=tree]');
     for (let i = 0; i < 20; i++) {
       await page.keyboard.press('ArrowDown');
       const r = await activeRow(page);

@@ -96,12 +96,11 @@ test('TC-WSU-3: Diff 탭을 다른 창으로 옮겨도 같은 저장소를 보�
   const moved = await page.evaluate(async () => {
     const a = (window as any).app;
     const src = a.testing.aw();
-    const dst = a.testing.mkWindow ? a.testing.mkWindow('other') : null;
-    if (!dst) return null;
-    a.ws.windows.push(dst);
-    const find = (n: any): any => !n ? null : n.type === 'pane' ? n : (n.children || []).map(find).find(Boolean);
-    const tab = find(src.layout).tabs.find((t: any) => t.type === 'git');
-    a.testing.moveTabToWindow(tab.id, dst.id);
+    const made = await a.testing.mkWindow({ keepFocus: true });
+    const dst = a.ws.windows.find((w: any) => w.id === made.win);
+    const pane = a.testing.flattenPanes(src.layout).find((p: any) => p.tabs.some((t: any) => t.type === 'git'));
+    const tab = pane.tabs.find((t: any) => t.type === 'git');
+    await a.testing.moveTabToWindow(pane.id, tab.id, dst.id);
     a.layout.switchWindow(dst.id);
     return dst.id;
   });
@@ -136,7 +135,7 @@ test('TC-WSU-8: 머리 탭은 창·Git·탐색기·채팅이고, 창을 바꿔�
   const ids = await page.locator('#sb-tabs .sb-tab').evaluateAll((els: any[]) => els.map((e) => e.dataset.panel));
   expect(ids).toEqual(['windows', 'git', 'explorer', 'chat']);
   await sbTab(page, 'explorer').click();
-  await page.evaluate(() => { const a = (window as any).app; const w = a.testing.mkWindow('x2'); a.ws.windows.push(w); a.layout.switchWindow(w.id) });
+  await page.evaluate(async () => { await (window as any).app.testing.mkWindow({}) });
   await expect(sbTab(page, 'explorer')).toHaveClass(/active/);
 });
 
@@ -190,7 +189,8 @@ test('TC-WSU-13: openEditorTab 은 location 의 칸에 연다', async ({ page, r
   await gotoApp(page);
   const loc = await page.evaluate(() => { const a = (window as any).app; const w = a.testing.aw(); return w.focusedPane });
   const tabId = await page.evaluate(() => { const a = (window as any).app; const w = a.testing.aw(); const find = (n: any): any => !n ? null : n.type === 'pane' ? n : (n.children || []).map(find).find(Boolean); return find(w.layout).activeTab });
-  await page.evaluate(([p, t]) => (window as any).app.testing.execRemote({ action: 'openEditorTab', filePath: p, location: t }), [j(root, 'src', 'a.txt'), tabId]);
+  await page.evaluate(() => (window as any).app.testing.loadScreen('remote'));
+  await page.evaluate(([p, t]) => (window as any).app.testing.execRemote('openEditorTab', { filePath: p, location: t }), [j(root, 'src', 'a.txt'), tabId]);
   await expect.poll(async () => (await focusedTabs(page)).some((t: any) => t.type === 'editor')).toBe(true);
   expect(await page.evaluate(() => (window as any).app.testing.aw().focusedPane)).toBe(loc);
 });

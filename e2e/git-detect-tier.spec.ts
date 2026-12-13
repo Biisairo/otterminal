@@ -34,7 +34,7 @@ const git = (repo: string, ...args: string[]) =>
 // `GitWatchWorktreeEvery`(4) × `GitWatchInterval`(1s) 을 넉넉히 넘긴다.
 const DETECT_WAIT = 20000;
 
-const opBar = (page: Page) => page.locator('#area .ed-side .git-op-bar.vis');
+const opBar = (page: Page) => page.locator('#sidebar .ed-side .git-op-bar.vis');
 
 test('V-GDT-7 (FR-GDT-12): 터미널의 git remote add 가 Branches 원격 목록에 온다',
   async ({ page }) => {
@@ -186,7 +186,7 @@ test('V-GDT-14 (회귀): 작업 트리에 파일을 만들면 여전히 방송�
     const repo = copyFx('basic', 'gdt-worktree');
     await waitForInit(page);
     await openGit(page, repo);
-    const rows = page.locator('#area .ed-side .git-view.git-changes .git-file');
+    const rows = page.locator('#sidebar .ed-side .git-view.git-changes .git-file');
     await expect(rows.first()).toBeVisible({ timeout: 20000 });
     const before = await rows.count();
 
@@ -203,7 +203,7 @@ test('V-GDT-14b (FR-GDT-5): `.git` 안의 변화는 1초 반응을 유지한다'
     const repo = copyFx('basic', 'gdt-fast');
     await waitForInit(page);
     await openGit(page, repo);
-    const branch = page.locator('#area .ed-side .git-view.git-changes .git-head-branch');
+    const branch = page.locator('#sidebar .ed-side .git-view.git-changes .git-head-branch');
     await expect(branch).toHaveText('main', { timeout: 20000 });
 
     // 체크아웃은 `.git/HEAD` 를 바꾼다 — signature 가 그것을 본다. 워크트리

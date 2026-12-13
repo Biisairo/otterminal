@@ -42,14 +42,14 @@ async function waitForInit(page: Page, mode: 'desktop' | 'mobile' = 'desktop') {
   await fxWaitForInit(page, { mode, viewport: mode === 'mobile' ? MOBILE : DESKTOP });
 }
 
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 const group = (page: Page, key: string) => changes(page).locator(`.git-group[data-group="${key}"]`);
 const rows = (page: Page, key: string) => group(page, key).locator('.git-file');
-const files = (page: Page) => page.locator('#area .ed-side .git-file');
+const files = (page: Page) => page.locator('#sidebar .ed-side .git-file');
 // UX_AUDIT_FIX_SRS FR-UXF-27 로 개정: 이전 사이드 탭 줄의 새로고침 단추 / 지금 사이드 어디에도 없다는 단정에만 쓴다
 // / 이유 목록은 자동 관측으로만 바뀐다. 갱신은 `refresh()` 를 부른다.
 const sideRefresh = (page: Page) =>
-  page.locator('#area .ed-side .git-head-refresh');
+  page.locator('#sidebar .ed-side .git-head-refresh');
 const refresh = (page: Page) => page.evaluate(() => (window as any).app.gitPanel.viewReload.refresh());
 
 // 파일 목록이 채워질 때까지 기다린다 — status 조회는 비동기다.
@@ -389,7 +389,7 @@ test.describe('묶음 K — I3 새로고침 (FR-GIT-238)', () => {
         .toHaveClass(/vis/, { timeout: 10000 });
     }
     // Changes 는 사이드에 늘 있다 (FR-RTU-32) — 돌아갈 탭이 없다.
-    await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 
     // 자리는 사이드 탭 줄이며 머리의 원격부 밖이다 (FR-GCC-10) — 원격 버튼
     // 카운트 단정(git-changes.spec.ts C1)과 충돌하지 않아야 한다.
@@ -443,7 +443,7 @@ test.describe('묶음 K — I3 새로고침 (FR-GIT-238)', () => {
     await expect(page.locator('#area .pn-body .git-view.git-history'))
       .toHaveClass(/vis/, { timeout: 10000 });
     // Changes 는 사이드에 늘 있다 (FR-RTU-32) — 돌아갈 탭이 없다.
-    await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 
     // UX_AUDIT_FIX_SRS FR-UXF-27 로 개정: 이전 단추를 두 번 눌렀다 / 지금 단추가 없고 갱신 함수를 겹쳐 부른다
     // / 이유 단추를 없앴다. 겹침 막기는 `refresh()` 안의 `_refreshing` 이 한다.

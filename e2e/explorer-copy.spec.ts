@@ -118,7 +118,7 @@ test.describe('묶음 P — 탐색기의 복사·복제', () => {
       // 않는다 — 창 목록이 선 것으로 판정한다.
       await page.reload();
       await page.waitForFunction(
-        () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+        () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
         undefined, { timeout: 15000 });
       await openExplorerAt(page, R);
       await expect(row(page, j(R, 'top.txt'))).toBeVisible({ timeout: 10000 });

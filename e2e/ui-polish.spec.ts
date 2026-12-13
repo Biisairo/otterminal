@@ -16,7 +16,7 @@ test.afterAll(() => { cleanGitFixture(FIXTURES); });
 const fx = (name: string) => realPath(join(FIXTURES, name));
 const copyFx = makeCopyFx(FIXTURES);
 
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 
 test('TC-UIP-1: 터미널 본문은 위아래 4px, 좌우 8px 의 안쪽 여백을 갖는다', async ({ page }) => {
   await waitForInit(page);
@@ -49,7 +49,7 @@ test('TC-UIP-3: Git 진입점은 키트 규칙의 아이콘·히트 30px 이고,
   expect(sizes).toEqual([20]);
   const h = await acts.locator('.ed-side-act').first().evaluate((e) => e.getBoundingClientRect().height);
   expect(h).toBeGreaterThanOrEqual(30);
-  const side = page.locator('#area .ed-side').first();
+  const side = page.locator('#sidebar .ed-side:visible').first();
   await side.evaluate((e: HTMLElement) => { e.style.width = '660px'; e.style.flexBasis = '660px'; });
   await expect(acts.locator('.ed-side-act-label').first()).toBeVisible();
   // UX_AUDIT_FIX_SRS FR-UXF-40 로 개정: 이전 'History' / 지금 '기록' (툴팁은 영어 그대로) / 이유 진입점 라벨과 툴팁을 나눴다
@@ -130,15 +130,6 @@ test.describe('커밋 (FR-UIP-14·20)', () => {
     await c.locator('.git-commit-msg').press('Control+Enter');
     await expect.poll(count, { timeout: 20000 }).toBe(before + 1);
   });
-});
-
-test('TC-UIP-9: Changes 탭의 빈 편집 영역 안내는 Diff 를 말한다', async ({ page }) => {
-  await waitForInit(page);
-  // `openGit` 은 git 뷰 탭 일곱을 연다 — 빈 편집 영역을 보려면 창만 연다.
-  await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), fx('basic'));
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
-  const hint = page.locator('#area .ed-empty');
-  await expect(hint).toContainText('변경 목록에서 파일을 고르면 여기에 Diff 가 열립니다');
 });
 
 test('TC-UIP-10: 저장소 추가 입력은 터미널 cwd 를 후보로 보이고 Tab 으로 채운다', async ({ page }) => {

@@ -102,7 +102,7 @@ async function openGit(page: Page, repo: string) {
   await fxOpenGit(page, repo);
 }
 
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 const group = (page: Page, key: string) => changes(page).locator(`.git-group[data-group="${key}"]`);
 const count = (page: Page, key: string) => group(page, key).locator('.git-group-count');
 const dir = (page: Page, key: string, p: string) =>

@@ -76,15 +76,15 @@ async function addRepo(request: APIRequestContext, path: string) {
 
 async function openSideChanges(page: Page, root: string) {
   await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), root);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.edSetSide(a.testing.aw(), 'changes');
+    a.testing.sbShowTab('git');
   });
-  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 const head = (page: Page) => changes(page).locator('.git-head');
 
 test.describe('묶음 E — 워크트리를 저장소로 (FR-WTG-1 확정)', () => {

@@ -31,7 +31,7 @@ const fx = (name: string) => realPath(join(FIXTURES, name));
 // 상태를 바꾸는 테스트는 픽스처를 복사해 쓴다 — 원본을 오염시키면 뒤 테스트가
 // 앞 테스트의 순서에 묶인다.
 const copyFx = makeCopyFx(FIXTURES);
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 const group = (page: Page, key: string) => changes(page).locator(`.git-group[data-group="${key}"]`);
 const rows = (page: Page, key: string) => group(page, key).locator('.git-file');
 
@@ -117,7 +117,7 @@ test.describe('묶음 E — Changes 탭', () => {
     // 인라인 미리보기는 폐기됐다, §7 D-RTU-22). 새 파일은 **비교의 왼쪽이 없어**
     // 편집기 탭이다 (FR-RTU-51 — index 에 그 경로가 없다).
     await doc.click();
-    const tab = page.locator('#area .ed-area .pn-tab', { hasText: 'doc.md' });
+    const tab = page.locator('#area .pn-tab', { hasText: 'doc.md' });
     await expect(tab).toHaveCount(1, { timeout: 10000 });
     await expect(page.locator('#area .file-editor.vis')).toContainText('hi', { timeout: 20000 });
   });
@@ -432,10 +432,10 @@ const gurFx = fx;
 async function gurOpenChanges(page: Page, repo: string) {
   await openGit(page, repo);
   await page.evaluate(() => (window as any).app.gitPanel.selection.openView('changes'));
-  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
-const gurFiles = (page: Page) => page.locator('#area .ed-side .git-file');
+const gurFiles = (page: Page) => page.locator('#sidebar .ed-side .git-file');
 
 // 파일 목록이 채워질 때까지 기다린다 — status 조회는 비동기다.
 async function gurWaitFiles(page: Page, min = 1) {
@@ -449,13 +449,13 @@ test.describe('UI 개정 — 파일 선택 (FR-GIT-187~191)', () => {
     await gurWaitFiles(page, 5);
 
     // 체크박스는 사라졌다.
-    await expect(page.locator('#area .ed-side .git-file-check')).toHaveCount(0);
-    await expect(page.locator('#area .ed-side .git-file input[type=checkbox]')).toHaveCount(0);
+    await expect(page.locator('#sidebar .ed-side .git-file-check')).toHaveCount(0);
+    await expect(page.locator('#sidebar .ed-side .git-file input[type=checkbox]')).toHaveCount(0);
 
     const sel = () => page.evaluate(() =>
-      [...document.querySelectorAll('#area .ed-side .git-file.sel')].map(e => (e as HTMLElement).dataset.path));
+      [...document.querySelectorAll('#sidebar .ed-side .git-file.sel')].map(e => (e as HTMLElement).dataset.path));
     const cur = () => page.evaluate(() =>
-      [...document.querySelectorAll('#area .ed-side .git-file.cur')].map(e => (e as HTMLElement).dataset.path));
+      [...document.querySelectorAll('#sidebar .ed-side .git-file.cur')].map(e => (e as HTMLElement).dataset.path));
     const preview = () => page.evaluate(() => ((window as any).app.gitPanel.previewFile || {}).path || null);
 
     // 클릭: 선택을 그 행 하나로 바꾸고 미리보기를 채운다.
@@ -499,7 +499,7 @@ test.describe('UI 개정 — 파일 선택 (FR-GIT-187~191)', () => {
     // 두 행 모두 선택이지만 포커스는 하나다 — 둘을 같게 그리면 미리보기가 어느
     // 행을 보이는지 알 수 없다.
     const marks = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('#area .ed-side .git-file')] as HTMLElement[];
+      const rows = [...document.querySelectorAll('#sidebar .ed-side .git-file')] as HTMLElement[];
       const selOnly = rows.find(r => r.classList.contains('sel') && !r.classList.contains('cur'))!;
       const focused = rows.find(r => r.classList.contains('cur'))!;
       const cs = (e: HTMLElement) => {
@@ -521,7 +521,7 @@ test.describe('UI 개정 — 파일 선택 (FR-GIT-187~191)', () => {
 
     // basic 픽스처의 `디렉터리 한글/파일 이름.txt` 는 staged + unstaged 다.
     const colors = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('#area .ed-side .git-file')] as HTMLElement[];
+      const rows = [...document.querySelectorAll('#sidebar .ed-side .git-file')] as HTMLElement[];
       const partial = rows.find(r => r.classList.contains('partial'));
       const plain = rows.find(r => !r.classList.contains('partial'));
       const st = (r?: HTMLElement) => r ? getComputedStyle(r.querySelector('.git-file-st')!).color : null;
@@ -569,11 +569,11 @@ test.describe('UI 개정 — 목록의 구조 (FR-GIT-211~212)', () => {
     await waitForInit(page);
     await gurOpenChanges(page, gurFx('basic'));
     await gurWaitFiles(page, 3);
-    await page.locator('#area .ed-side .git-files-mode[data-mode="tree"]').click();
-    await expect(page.locator('#area .ed-side .git-dir').first()).toBeVisible({ timeout: 10000 });
+    await page.locator('#sidebar .ed-side .git-files-mode[data-mode="tree"]').click();
+    await expect(page.locator('#sidebar .ed-side .git-dir').first()).toBeVisible({ timeout: 10000 });
 
     const rows = () => page.evaluate(() =>
-      [...document.querySelectorAll('#area .ed-side .git-file, #area .ed-side .git-dir')]
+      [...document.querySelectorAll('#sidebar .ed-side .git-file, #sidebar .ed-side .git-dir')]
         .map((e) => {
           const s = getComputedStyle(e);
           return {
@@ -605,7 +605,7 @@ test.describe('UI 개정 — 목록의 구조 (FR-GIT-211~212)', () => {
     }
 
     // 플랫 보기에는 들여쓴 행 자체가 없다.
-    await page.locator('#area .ed-side .git-files-mode[data-mode="flat"]').click();
+    await page.locator('#sidebar .ed-side .git-files-mode[data-mode="flat"]').click();
     await expect.poll(async () => (await rows()).every((r) => r.depth === 0), { timeout: 10000 })
       .toBe(true);
     expect((await rows()).every((r) => r.depth === 0)).toBe(true);
@@ -617,7 +617,7 @@ test.describe('UI 개정 — 목록의 구조 (FR-GIT-211~212)', () => {
     await gurWaitFiles(page, 3);
 
     const borders = await page.evaluate(() =>
-      [...document.querySelectorAll('#area .ed-side .git-group')]
+      [...document.querySelectorAll('#sidebar .ed-side .git-group')]
         // 제품은 `.gone` 을 `[hidden]` 으로 옮겼다 (FR-LAY-3·30) — 숨김의 어휘는 하나다.
         .filter((e) => !(e as HTMLElement).hidden)
         .map((e) => ({
@@ -640,11 +640,11 @@ test.describe('UI 개정 — 그룹 머리글 높이 (FR-GIT-220)', () => {
     await waitForInit(page);
     await gurOpenChanges(page, gurFx('conflict'));
     await expect.poll(async () =>
-      (await page.locator('#area .ed-side .git-group').count()), { timeout: 20000 })
+      (await page.locator('#sidebar .ed-side .git-group').count()), { timeout: 20000 })
       .toBeGreaterThanOrEqual(2);
 
     const heads = await page.evaluate(() =>
-      [...document.querySelectorAll('#area .ed-side .git-group')].map((g) => ({
+      [...document.querySelectorAll('#sidebar .ed-side .git-group')].map((g) => ({
         group: (g as HTMLElement).dataset.group,
         h: Math.round((g.querySelector('.git-group-head') as HTMLElement).getBoundingClientRect().height),
         bulk: !!g.querySelector('.git-group-bulk'),

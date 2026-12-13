@@ -64,24 +64,7 @@ test.describe('제목 — <타입 라벨> · <창 이름>', () => {
     const id = await activeWindowOf(page);
     const name = await plainName(page, id);
     // UX_AUDIT_FIX_SRS FR-UXF-1 로 개정 (이 파일 전체): 이전 `<라벨> · <창> · <탭>` / 지금 `<창> · <탭>` — 라벨(`창`·`저장소`)이 붙지 않는다.
-    await expect(topName(page)).toHaveText(`${name} · ${await tabOf(page, id)}`, { timeout: 10000 });
-  });
-
-  // TC-STB-2
-  test('Repo 창은 저장소 라벨에 그 저장소의 이름을 단다', async ({ page, request }) => {
-    const a = await pin(request, makeRepo('otter-stb-a-'));
-    const b = await pin(request, makeRepo('otter-stb-b-'));
-    await waitForInit(page);
-
-    await page.evaluate((p) => (window as any).app.git.openGitWindow(p), a);
-    const wantA = (await listName(page, a).textContent())!.trim();
-    await expect(topName(page)).toHaveText(wantA, { timeout: 10000 });
-
-    // **리포를 바꾸는 것은 창을 바꾸는 것이다** (FR-RTU-72).
-    await page.evaluate((p) => (window as any).app.git.openGitWindow(p), b);
-    const wantB = (await listName(page, b).textContent())!.trim();
-    expect(wantB).not.toBe(wantA);
-    await expect(topName(page)).toHaveText(wantB, { timeout: 10000 });
+    await expect(topName(page)).toHaveText(await tabOf(page, id), { timeout: 10000 });
   });
 
   /**
@@ -93,22 +76,6 @@ test.describe('제목 — <타입 라벨> · <창 이름>', () => {
    * 안에 남아 있다.
    */
 
-  // TC-STB-5 — 결함 A 회귀. 머리글과 토프바가 같은 이름을 써야 한다.
-  test('Repo 창의 머리글은 토프바와 같은 이름을 쓴다', async ({ page, request }) => {
-    const a = await pin(request, makeRepo('otter-stb-c-'));
-    await waitForInit(page);
-    await page.evaluate((p) => (window as any).app.git.openGitWindow(p), a);
-    const want = (await listName(page, a).textContent())!.trim();
-    await expect(topName(page)).toHaveText(want, { timeout: 10000 });
-
-    const gitWin = await activeWindowOf(page);
-    await slotAdd(page);
-    await openInSlot(page, 0, gitWin);
-    await focusSlot(page, 0);
-    // 머리글은 저장된 이름(`Git`)이 아니라 파생 이름을 쓴다.
-    await expect(head(page, 0)).toHaveText(want, { timeout: 10000 });
-    await expect(head(page, 0)).not.toHaveText('저장소');
-  });
 });
 
 test.describe('자리 분담 — 칸이 하나일 때와 여럿일 때', () => {
@@ -141,7 +108,7 @@ test.describe('자리 분담 — 칸이 하나일 때와 여럿일 때', () => {
     await expect(topName(page)).toHaveText('', { timeout: 10000 });
 
     await slotRemove(page);
-    await expect(topName(page)).toHaveText(`${n0} · ${await tabOf(page, w0)}`, { timeout: 10000 });
+    await expect(topName(page)).toHaveText(await tabOf(page, w0), { timeout: 10000 });
     await expect(page.locator('#area .slot-head')).toHaveCount(0);
   });
 

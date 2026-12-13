@@ -40,7 +40,7 @@ async function enter(page: Page, request: APIRequestContext, root: string) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, root);
   // RUST_DEFECT_FIX_SRS FR-RDF-7: 사이드가 한 번에 서기를 10초 기다리지 않는다. 활성 창이 이 루트인지 보고,
@@ -49,14 +49,13 @@ async function enter(page: Page, request: APIRequestContext, root: string) {
     await page.evaluate((r: string) => {
       const a = (window as any).app;
       const key = (p: any) => String(p == null ? '' : p).replace(/\\/g, '/');
-      if (key(a.testing.edRootOf(a.testing.aw())) !== key(r)) {
-        const win = a.testing.edWindows().find((x: any) => x.editor && key(x.editor.root) === key(r));
-        if (win) a.layout.switchWindow(win.id);
+      if (key(a.testing.repoSel()) !== key(r)) {
+        a.testing.repoPick(r);
         throw new Error('활성 창이 아직 ' + r + ' 이 아니다');
       }
-      a.testing.edSetSide(a.testing.aw(), 'changes');
+      a.testing.sbShowTab('git');
     }, root);
-    await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 30000 });
   await page.waitForFunction(() => !!(window as any).app.gitPanel?.views.statusOf(), undefined, { timeout: 15000 });
 }
@@ -115,7 +114,7 @@ test('F-9.4: 결과를 모르는 done 은 성공으로 보이지 않는다', asy
     v._attach({ id: 'gone-job', kind: 'commit', repo: r, argv: ['commit'] });
     v._finish({ id: 'gone-job', done: true });
   }, repo);
-  const state = page.locator('#area .ed-side .git-job[data-slot="index"] .git-job-state');
+  const state = page.locator('#sidebar .ed-side .git-job[data-slot="index"] .git-job-state');
   await expect(state).toHaveText('결과 알 수 없음', { timeout: 5000 });
-  await expect(page.locator('#area .ed-side .git-job[data-slot="index"] .git-job-note')).toContainText('결과를 알 수 없습니다');
+  await expect(page.locator('#sidebar .ed-side .git-job[data-slot="index"] .git-job-note')).toContainText('결과를 알 수 없습니다');
 });

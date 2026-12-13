@@ -71,7 +71,7 @@ function conflictRemote(remote: string) {
   rmTree(work);
 }
 
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 const head = (page: Page) => changes(page).locator('.git-head');
 const btn = (page: Page, kind: string) =>
   head(page).locator(`.git-remote-btn[data-remote="${kind}"]`);

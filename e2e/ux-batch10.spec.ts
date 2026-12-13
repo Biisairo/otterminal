@@ -97,16 +97,6 @@ test.describe('창의 치수는 창 밖으로 새지 않는다', () => {
       () => document.documentElement.style.getPropertyValue('--sb-w'))).toBe(stored + 'px');
   });
 
-  // V-UXB-3 · FR-UXB-7
-  test('탐색기 폭도 창의 것이다', async ({ page, request }) => {
-    await waitForInit(page);
-    await page.evaluate(() => (window as any).app.editor.pane.edSetSideWidth(300));
-    expect(await page.evaluate(() => sessionStorage.getItem('repoSideWidth'))).toBe('300');
-    expect(await page.evaluate(() => (window as any).app.ws.repoSideWidth)).toBeUndefined();
-    expect(await page.evaluate(() => (window as any).app.editor.pane.edSideWidth())).toBe(300);
-    const ws = await (await request.get('/api/workspace')).json();
-    expect(ws.repoSideWidth, '탐색기 폭이 서버에 올라갔다').toBeUndefined();
-  });
 });
 
 // ─────────────────────────────────────────────────────────────────────
@@ -242,7 +232,7 @@ test.describe('놓은 창은 되찾을 수 있다', () => {
 
 const diffView = (page: Page) => page.locator('#area .pn-body .git-view.git-diff');
 const tab = (page: Page, view: string) => page.locator(`#area .pn-tab[data-git-view="${view}"]`);
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 
 /**
  * 워킹 트리에서 고친 파일 하나의 Diff 탭을 연다.

@@ -45,16 +45,16 @@ async function enter(page: Page, request: APIRequestContext, root: string) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, root);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
-  await page.locator('.ed-side-tab[data-side="changes"]').click();
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
+  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
   await expect(msg(page)).toBeEnabled({ timeout: 15000 });
 }
 
-const msg = (page: Page) => page.locator('#area .ed-side .git-commit .git-commit-msg');
-const amend = (page: Page) => page.locator('#area .ed-side .git-commit .git-commit-amend input');
+const msg = (page: Page) => page.locator('#sidebar .ed-side .git-commit .git-commit-msg');
+const amend = (page: Page) => page.locator('#sidebar .ed-side .git-commit .git-commit-amend input');
 const draftOf = (page: Page, repo: string) => page.evaluate((r: string) =>
   (((window as any).app.ws.git || {}).drafts || {})[r], repo);
 

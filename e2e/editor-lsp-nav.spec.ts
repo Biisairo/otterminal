@@ -107,7 +107,7 @@ async function enter(page: Page, request: APIRequestContext, root = ROOT) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, root);
   await openExplorerSide(page);
@@ -662,11 +662,11 @@ test.describe('코드 탐색 — Diff 의 오른쪽 (UX_BATCH12 FR-RTB-10)', () 
 
     const tap = await lspTap(page);
     await enter(page, request, repo);
-    await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'changes') });
-    const row = page.locator('#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="main.go"]');
+    await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('git') });
+    const row = page.locator('#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="main.go"]');
     await expect(row).toBeVisible({ timeout: 15000 });
     await row.click();
-    await expect(page.locator(`#area .ed-area ${ED_SEL.diffModified}`)).toBeVisible({ timeout: 20000 });
+    await expect(page.locator(`#area ${ED_SEL.diffModified}`)).toBeVisible({ timeout: 20000 });
     await ready(tap, 'main.go');
 
     const at = await page.evaluate(() => {

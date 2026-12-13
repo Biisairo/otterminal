@@ -50,18 +50,18 @@ async function enter(page: Page, request: APIRequestContext) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, REPO);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
-  await page.locator('.ed-side-tab[data-side="changes"]').click();
-  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
+  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
+  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
 const row = (page: Page, p: string) =>
-  page.locator(`#area .ed-side .git-group[data-group="working"] .git-file[data-path="${cssPath(p)}"]`);
-const diffTab = (page: Page) => page.locator('#area .ed-area .pn-tab[data-git-view="diff"]');
-const modified = (page: Page) => page.locator(`#area .ed-area .git-diff ${ED_SEL.diffModified}`);
+  page.locator(`#sidebar .ed-side .git-group[data-group="working"] .git-file[data-path="${cssPath(p)}"]`);
+const diffTab = (page: Page) => page.locator('#area .pn-tab[data-git-view="diff"]');
+const modified = (page: Page) => page.locator(`#area .git-diff ${ED_SEL.diffModified}`);
 
 async function openDiff(page: Page, name: string) {
   await row(page, name).click();
@@ -100,7 +100,7 @@ test.describe('F-2 — Diff 뷰는 편집기 문서를 공유한다', () => {
     expect(same).toBe(true);
 
     await typeInDiff(page, 'from-diff\n');
-    const edTab = page.locator('#area .ed-area .pn-tab', { hasText: 'a.txt' }).and(page.locator(':not([data-git-view])'));
+    const edTab = page.locator('#area .pn-tab', { hasText: 'a.txt' }).and(page.locator(':not([data-git-view])'));
     await expect(diffTab(page)).toContainText('●', { timeout: 10000 });
     await expect(edTab.first()).toContainText('●', { timeout: 10000 });
 
@@ -210,7 +210,7 @@ test.describe('F-2 — Diff 뷰는 편집기 문서를 공유한다', () => {
     await enter(page, request);
     await openDiff(page, 'e.txt');
     await typeInDiff(page, 'dirty\n');
-    const note = page.locator('#area .ed-area .git-diff .git-diff-hunk-note');
+    const note = page.locator('#area .git-diff .git-diff-hunk-note');
     await expect(note).toContainText('저장한 뒤', { timeout: 10000 });
     const patches: string[] = [];
     page.on('request', (r) => { if (r.url().includes('/api/git/patch')) patches.push(r.url()) });
@@ -235,7 +235,7 @@ test.describe('F-2 — Diff 뷰는 편집기 문서를 공유한다', () => {
     await page.keyboard.press('Control+End');
     await page.keyboard.type('typed');
     await expect.poll(async () => (await docOf(page, abs))?.value, { timeout: 10000 }).toBe('one\ntwo\ntyped');
-    const edTab = page.locator('#area .ed-area .pn-tab', { hasText: 'h.txt' }).and(page.locator(':not([data-git-view])'));
+    const edTab = page.locator('#area .pn-tab', { hasText: 'h.txt' }).and(page.locator(':not([data-git-view])'));
     await expect(edTab.first()).toContainText('●', { timeout: 10000 });
 
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+s' : 'Control+s');

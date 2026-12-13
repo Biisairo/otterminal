@@ -72,7 +72,7 @@ async function openSettingsEverywhere(page: Page) {
 
 async function openGitViews(page: Page) {
   await openGit(page, realPath(join(FIXTURES, 'basic')));
-  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible();
+  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible();
   expect(await leaked(page), 'git changes').toEqual([]);
   await clickGitView(page, 'history');
   expect(await leaked(page), 'git history').toEqual([]);
@@ -86,8 +86,8 @@ async function openEditor(page: Page) {
   await expect.poll(async () => page.evaluate(async (p) => {
     const app = (window as any).app;
     await app.testing.edReconcile?.();
-    await app.testing.edOpenWindow(p);
-    return app.testing.edSearchRoot();
+    app.testing.repoPick(p);
+    return app.testing.repoSel() === p ? p : '';
   }, root), { timeout: 15000 }).not.toBe('');
   await page.evaluate((f) => (window as any).app.testing.edOpenFile(f), join(root, 'one.txt'));
   await expect(page.locator('#area .cm-editor').first()).toBeVisible({ timeout: 30000 });

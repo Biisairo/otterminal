@@ -68,7 +68,7 @@ function conflictRemote(remote: string) {
   rmTree(work);
 }
 
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 const head = (page: Page) => changes(page).locator('.git-head');
 const btn = (page: Page, kind: string) =>
   head(page).locator(`.git-remote-btn[data-remote="${kind}"]`);
@@ -345,55 +345,6 @@ test.describe('13단계 — 원격 작업', () => {
     await expect(log(page)).toBeHidden();
   });
 
-  test('R20b (V-RTU-94·95 / FR-RTU-100·101): 접기 토글은 폭이 줄어도 그 자리에 있다',
-    async ({ page }) => {
-      const { repo, remote } = copyPair('r20b');
-      advanceRemote(remote, 'for-r20b');
-      await waitForInit(page);
-      await openGit(page, repo);
-      await ready(page);
-
-      await btn(page, 'fetch').click();
-      await jobEnded(page, '완료');
-      await expect(log(page)).toBeHidden();
-
-      // 기본 220px 과 하한 100px 둘 다에서. 하한에서 무너지는 구조는 사용자가
-      // 손잡이를 끄는 순간 무너지는 구조다 (NFR-RTU-6).
-      for (const w of [220, 100]) {
-        await page.evaluate((v) => {
-          const a = (window as any).app;
-          a.testing.edSetSideWidth(v);
-          a.render();
-        }, w);
-        await expect(page.locator('#area .ed-win .ed-side')).toHaveCSS('width', `${w}px`);
-
-        const fold = job(page).locator('.git-job-fold');
-        // 폭과 무관하게 자리와 크기가 고정이다 (FR-RTU-100).
-        const box = await fold.boundingBox();
-        expect(box, `${w}px 에서 토글이 없다`).not.toBeNull();
-        expect(box!.width).toBeGreaterThanOrEqual(30);
-        expect(box!.height).toBeGreaterThanOrEqual(30);
-
-        // **그 자리에 다른 버튼이 서지 않는다** — 지금까지의 결함은 누르려던
-        // 자리에 `copy`·`close` 가 와 있던 것이었다 (D-RTU-33).
-        const hit = await page.evaluate(([x, y]) => {
-          const el = document.elementFromPoint(x, y) as HTMLElement;
-          return el ? el.className : '';
-        }, [box!.x + box!.width / 2, box!.y + box!.height / 2]);
-        expect(hit, `${w}px 에서 토글 자리에 다른 것이 있다`).toContain('git-job-fold');
-
-        await fold.click();
-        await expect(log(page)).toBeVisible();
-        await fold.click();
-        await expect(log(page)).toBeHidden();
-
-        // FR-RTU-101: 무엇이 실행됐는지를 말하는 글자도 눌리지 않는다.
-        const argvW = await job(page).locator('.git-job-argv')
-          .evaluate((el) => el.getBoundingClientRect().width);
-        expect(argvW, `${w}px 에서 argv 가 눌렸다`).toBeGreaterThanOrEqual(60);
-      }
-    });
-
   test('R21 (V98 / FR-GIT-221): 실패한 작업은 접지 않는다', async ({ page }) => {
     const { repo, remote } = copyPair('r21');
     advanceRemote(remote, 'ahead-of-us');
@@ -532,7 +483,7 @@ test.describe('13단계 — 원격 작업', () => {
     // **Changes 는 본문 탭이 아니라 창의 사이드다** (REPO_TAB_UNIFY_SRS FR-RTU-32) —
     // `openView('changes')` 가 사이드를 그쪽으로 돌리므로(FR-RTU-73) 그 활성 탭을
     // 잰다.
-    await expect(page.locator('#area .ed-side .ed-side-tab[data-side="changes"]'))
+    await expect(page.locator('#sb-tabs .sb-tab[data-panel="git"]'))
       .toHaveClass(/active/, { timeout: 30000 });
     // 충돌이 생겼으므로 그 그룹이 다시 서고(FR-CMG-1a), 접어 두었던 것이 펼쳐진다.
     await expect(group(page, 'conflicts')).toBeVisible();

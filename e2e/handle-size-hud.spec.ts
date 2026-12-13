@@ -103,7 +103,7 @@ const HANDLES: {
     setup: async (page) => { await openGit(page, fx('basic')); await waitSettled(page) },
   },
   {
-    name: '.git-commit-resize (커밋 입력 높이)', sel: '#area .git-commit-resize', dx: 0, dy: 40, terms: [],
+    name: '.git-commit-resize (커밋 입력 높이)', sel: '#sidebar .git-commit-resize', dx: 0, dy: 40, terms: [],
     setup: async (page) => { await openGit(page, fx('basic')); await waitSettled(page) },
   },
 ];

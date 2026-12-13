@@ -248,7 +248,7 @@ test.describe('UNSLOP2 — 빈 상태 가운데 (FR-UN2-C4-1)', () => {
 test.describe('UNSLOP2 — 저장소 빈 상태 (FR-UN2-P4-1)', () => {
   test('빈 안내는 목록 자리 가운데에 서고, 아래 고정 항목은 머리 줄을 가진다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 800 } });
-    await page.locator('#sb-tabs .sb-tab[data-panel="repo"]').click();
+    await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
     const none = page.locator('#repo-entries .ed-entries-none');
     await expect(none).toBeVisible();
     const g = await none.evaluate((el) => {
@@ -258,7 +258,7 @@ test.describe('UNSLOP2 — 저장소 빈 상태 (FR-UN2-P4-1)', () => {
     expect(g.up).toBeGreaterThan(40);
     expect(Math.abs(g.up - g.down)).toBeLessThanOrEqual(2);
     expect(Math.abs(g.cx)).toBeLessThanOrEqual(2);
-    const head = page.locator('#sb-panel-repo .sbl-fixed-h');
+    const head = page.locator('#sb-repo-sec .sbl-fixed-h');
     await expect(head).toBeVisible();
     await expect(head).toHaveText('기본 항목');
     const touch = await head.evaluate((el) => Math.round(document.getElementById('repo-root')!.getBoundingClientRect().top - el.getBoundingClientRect().bottom));
@@ -297,13 +297,13 @@ test.describe('UNSLOP2 — 탐색기 경로 (FR-UN2-X3-1·2)', () => {
     await gotoWithEditors(page);
     await switchToEditorRoot(page, dir);
     await openExplorerSide(page);
-    const head = page.locator('#area .ed-side .ed-explorer .ed-head-name');
+    const head = page.locator('#sidebar .ed-side .ed-explorer .ed-head-name');
     await expect(head).toHaveText(dir);
     await expect(head).toHaveAttribute('title', dir);
     expect(await head.evaluate((e) => getComputedStyle(e).direction)).toBe('rtl');
-    const foot = page.locator('#area .ed-side .ed-explorer .ed-foot');
+    const foot = page.locator('#sidebar .ed-side .ed-explorer .ed-foot');
     await expect(foot).toBeHidden();
-    await page.locator('#area .ed-side .ed-tree .ed-row[data-path="' + cssPath(path.join(dir, 'a.txt')) + '"]').click();
+    await page.locator('#sidebar .ed-side .ed-tree .ed-row[data-path="' + cssPath(path.join(dir, 'a.txt')) + '"]').click();
     await expect(foot).toBeVisible();
     await expect(foot.locator('.ed-foot-path')).toHaveText(path.join(dir, 'a.txt'));
     await page.evaluate(() => { (window as any).__copied = ''; (window as any).ClipboardWriter.write = async (s: string) => { (window as any).__copied = s; return true }; });

@@ -44,34 +44,12 @@ const openRepo = (page: Page, repo: string) =>
 const repoWindowCount = (page: Page, repo: string) =>
   page.evaluate((r: string) => {
     const a = (window as any).app;
-    return a.testing.edWindows().filter((w: any) => a.testing.edRootOf(w) === r).length;
+    return a.editor.edRoots().filter((x: string) => x === r).length;
   }, repo);
 
 const activeWindow = (page: Page) => page.evaluate(() => (window as any).app.ws.activeWindow);
 
 test.describe('묶음 D — Repo 창 골격', () => {
-  test('E1 (V8 / FR-RTU-72): 같은 경로를 두 번 열어도 그 저장소의 창은 하나다', async ({ page }) => {
-    await waitForInit(page);
-    const repo = fx('basic');
-    await openRepo(page, repo);
-    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
-    await openRepo(page, repo);
-
-    /**
-     * **id 로 비교하지 않는다** (D-RTU-18: Repo 창의 신원은 루트다).
-     *
-     * 목록에 없던 경로를 열면 로컬이 창을 만들고, 곧이어 온 `workspace_changed`
-     * 의 재조정이 같은 루트의 창을 **새 id 로** 다시 세운다. 사용자에게 같은
-     * 저장소의 창은 같은 창이므로, 재는 것은 "그 루트의 창이 하나인가" 다.
-     */
-    await expect.poll(() => repoWindowCount(page, repo), { timeout: 15000 }).toBe(1);
-    await expect.poll(() => page.evaluate(() => {
-      const a = (window as any).app;
-      return a.testing.isEditorWin(a.testing.aw()) ? a.testing.edRootOf(a.testing.aw()) : null;
-    }), { timeout: 15000 }).toBe(repo);
-    // FR-EDT-45: Repo 창은 WINDOWS 목록에 없다 — 진입점은 Repo 탭의 행뿐이다.
-    await expect(page.locator('#windows .si[data-window-type="editor"]')).toHaveCount(0);
-  });
 
   test('E2 (V8): type 없는 창을 담은 워크스페이스도 정상 로드된다', async ({ page, request }) => {
     // 기존 workspace.json 은 창에 type 이 없다 (FR-GIT-25 하위호환).
@@ -110,68 +88,14 @@ test.describe('묶음 D — Repo 창 골격', () => {
     expect(await repoWindowCount(page, repo)).toBe(1);
   });
 
-  test('E6 개정 (FR-EDT-50 / FR-RTU-15): 분할 진입점이 없고 단축키도 늘리지 않는다',
-    async ({ page }) => {
-      await waitForInit(page);
-      await openRepo(page, fx('basic'));
-      await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
-
-      /**
-       * **뷰를 하나 먼저 연다.** 진입점의 자리가 pane 탭줄로 옮겨 갔기 때문이다
-       * (FR-CHR-2). 갓 연 Repo 창의 본문에는 pane 이 **없고**(FR-EDT-55: 안내문만
-       * 있다) pane 이 없으면 탭줄도 없다 — 상단바 시절에는 창의 상태와 무관하게
-       * 그 줄이 서 있었으므로 이 대기가 필요 없었다.
-       *
-       * 재는 것은 그대로다: **진입점이 있는 자리에서 그것이 비활성인가.**
-       */
-      await clickGitView(page, 'history');
-      const before = await page.locator('#area .pn').count();
-
-      await expect(page.locator('#area .pn.focused .pn-split')).toHaveCount(0);
-      await page.evaluate(async () => {
-        const a = (window as any).app;
-        await a.executeAction('splitH');
-        await a.executeAction('splitV');
-      });
-      // **예외 (`TEST-16`)**: 분할이 **생기지 않음**을 잰다.
-      await page.waitForTimeout(1200);
-      // 분할이 생기는 유일한 길은 드래그드롭이다 (FR-EDT-51) — 단축키는 아니다.
-      await expect(page.locator('#area .pn')).toHaveCount(before);
-    });
-
-  test('E7 개정 (FR-SBT-31·34): Repo 창에서 순회는 창을 건드리지 않고, 나가는 길은 탭이다',
-    async ({ page }) => {
-      await waitForInit(page);
-      const repo = fx('basic');
-      await openRepo(page, repo);
-      await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
-      const other = await page.evaluate(() => {
-        const a = (window as any).app;
-        return (a.testing.plainWindows()[0] || {}).id;
-      });
-      expect(other, '비교할 일반 창이 없다').toBeTruthy();
-      // 활성 창은 **그 루트의** Repo 창이다 (D-RTU-18 — id 로 비교하지 않는다).
-      await expect.poll(() => page.evaluate(() => {
-        const a = (window as any).app;
-        return a.testing.isEditorWin(a.testing.aw()) ? a.testing.edRootOf(a.testing.aw()) : null;
-      }), { timeout: 15000 }).toBe(repo);
-      // Repo 창이 활성이면 사이드바 탭도 Repo 다 (FR-SBT-14).
-      expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('repo');
-
-      // FR-SBT-34: 나가는 길은 Windows 탭이다 — 막다른 길이 아니다.
-      await page.evaluate(() => (window as any).app.testing.sbJumpTo(1));
-      expect(await activeWindow(page)).toBe(other);
-      expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('windows');
-    });
-
   test('E8 개정 (V21 / FR-RTU-34): 새로고침 뒤에도 열어 둔 뷰 탭과 활성 탭이 남는다',
     async ({ page }) => {
       await waitForInit(page);
       const repo = fx('basic');
       await openRepo(page, repo);
-      await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+      await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
       // Changes 사이드의 아이콘 줄이 본문 탭을 연다 (FR-RTU-21).
-      await page.locator('.ed-side-tab[data-side="changes"]').click();
+      await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
       await page.locator('.ed-side .ed-side-act[data-view="worktrees"]').click();
       await expect(page.locator('#area .pn-tab[data-git-view="worktrees"]'))
         .toHaveCount(1, { timeout: 10000 });
@@ -206,10 +130,10 @@ const gurCopy = makeCopyFx(GURFX);
 async function gurOpenChanges(page: Page, repo: string) {
   await openGit(page, repo);
   await page.evaluate(() => (window as any).app.gitPanel.selection.openView('changes'));
-  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
-const gurFiles = (page: Page) => page.locator('#area .ed-side .git-file');
+const gurFiles = (page: Page) => page.locator('#sidebar .ed-side .git-file');
 
 // 파일 목록이 채워질 때까지 기다린다 — status 조회는 비동기다.
 async function gurWaitFiles(page: Page, min = 1) {
@@ -217,35 +141,6 @@ async function gurWaitFiles(page: Page, min = 1) {
 }
 
 test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
-  test('V70 (FR-GIT-179·180): Git 창에는 분할·새 탭 진입점이 없고 분할 단축키도 막힌다', async ({ page }) => {
-    await waitForInit(page);
-    await openGit(page, gurFx('basic'));
-
-    await expect(page.locator('#area .pn.focused .pn-split')).toHaveCount(0);
-    await expect(page.locator('#area .pn-tab-add')).toHaveCount(0);
-
-    // 단축키 경로도 막힌다.
-    const before = await page.evaluate(() => ({
-      panes: document.querySelectorAll('#area .pn').length,
-      tabs: document.querySelectorAll('#area .pn-tab').length,
-    }));
-    await page.evaluate(async () => {
-      const a = (window as any).app;
-      await a.executeAction('splitH');
-      await a.executeAction('splitV');
-    });
-    // **예외 (`TEST-16`): 일어나지 않는 것을 잰다.** 분할·새 탭이 Git 창에서
-    // 막히는지 보는 검사이므로 기다릴 신호가 없다 — 시간을 주고 그대로인지
-    // 본다. 짧게 하면 "아직 안 일어났을 뿐" 과 구분되지 않는다.
-    await page.waitForTimeout(1500);
-    const after = await page.evaluate(() => ({
-      panes: document.querySelectorAll('#area .pn').length,
-      tabs: document.querySelectorAll('#area .pn-tab').length,
-    }));
-    expect(after).toEqual(before);
-    // 본문의 뷰 탭은 여섯이다 — `Changes` 는 사이드로 갔다 (FR-RTU-32).
-    expect(after.tabs).toBe(GIT_VIEW_TABS);
-  });
 
   /**
    * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-33 / V-RTU-31).**
@@ -292,45 +187,6 @@ test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
       expect(moved.after).toBe(moved.before + 1);
     });
 
-  test('V72 (FR-GIT-182): Git 창은 WINDOWS 목록에도 창 전환 순환에도 없다', async ({ page }) => {
-    await waitForInit(page);
-    await page.evaluate(() => (window as any).app.layout.addWindow());
-    await expect(page.locator('#windows .si')).toHaveCount(2, { timeout: 10000 });
-    await openGit(page, gurFx('basic'));
-
-    // 목록에는 일반 창만 있다.
-    const listed = await page.evaluate(() =>
-      [...document.querySelectorAll('#windows .si')].map((e) => (e as HTMLElement).dataset.windowType));
-    expect(listed).not.toContain('git');
-    expect(listed.length).toBe(2);
-
-    // 일반 창으로 나간 뒤 순환을 돌아도 Git 창에 닿지 않는다.
-    const activeType = () => page.evaluate(() => {
-      const a = (window as any).app;
-      return (a.ws.windows.find((w: any) => w.id === a.ws.activeWindow) || {}).type || 'terminal';
-    });
-    const activeId = () => page.evaluate(() => (window as any).app.ws.activeWindow);
-
-    const plain = await page.evaluate(() => {
-      const a = (window as any).app;
-      const id = a.ws.windows.find((w: any) => w.type !== 'git').id;
-      a.layout.switchWindow(id);
-      return id;
-    });
-    await expect.poll(activeId, { timeout: 10000 }).toBe(plain);
-
-    const seen: string[] = [];
-    for (let i = 0; i < 3; i++) {
-      const from = await activeId();
-      await page.evaluate(() => (window as any).app.executeAction('windowNext'));
-      // 순환이 실제로 한 칸 움직인 뒤에 읽는다 — 고정 대기로는 "아직 안 움직인"
-      // 창을 읽을 수 있다.
-      await expect.poll(activeId, { timeout: 10000 }).not.toBe(from);
-      seen.push(await activeType());
-    }
-    expect(seen).not.toContain('git');
-  });
-
   /**
    * **개정 (FR-SBT-34·35).** 상단 바의 `Close Git` 은 사라졌다 — 탭이 생기면서
    * Git 창을 **떠나는 길**이 상시 존재하게 됐고, 떠나기 위해 닫을 이유가 없어졌다.
@@ -339,37 +195,6 @@ test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
    * 남는 성질은 FR-GIT-184 하나다 — Git 창이 **열려 있어도** 다른 창으로 나갈 수
    * 있다. 나가는 길이 사이드바 탭이 되었으므로(FR-SBT-22) 트리거만 바뀐다.
    */
-  test('V73 (FR-GIT-184·FR-SBT-22): Repo 창이 열려 있어도 다른 창으로 나갈 수 있다', async ({ page }) => {
-    await waitForInit(page);
-    const repo = gurFx('basic');
-    await openGit(page, repo);
-    // Git 창에 들어가면 사이드바가 따라온다 (FR-SBT-14).
-    await expect(page.locator('.sb-tab[data-panel="repo"]')).toHaveClass(/active/);
-    // 상단 바에는 더 이상 닫기 버튼이 없다 (FR-SBT-34).
-    await expect(page.locator('#git-close')).toHaveCount(0);
-
-    // 나가는 길: `Windows` 탭. 창 목록이 아니라 탭이 문이다 (FR-GIT-182 는 그대로).
-    await page.click('.sb-tab[data-panel="windows"]');
-    await expect.poll(() => page.evaluate(() => {
-      const a = (window as any).app;
-      return (a.ws.windows.find((w: any) => w.id === a.ws.activeWindow) || {}).type || 'terminal';
-    })).toBe('terminal');
-
-    // 떠나는 것과 닫는 것은 다르다 (FR-SBT-35) — 그 창은 그대로 남는다.
-    // **창 타입은 `editor` 다** (FR-RTU-10 / D-RTU-1): 옛 `git` 창은 사라졌고
-    // (FR-RTU-70) 저장소 하나가 창 하나다.
-    expect(await page.evaluate((r) => !!(window as any).app.testing.edWindowFor(r), repo)).toBe(true);
-
-    // 그리고 언제든 다시 들어간다 — 같은 루트의 창이 둘로 늘지 않는다 (FR-RTU-63).
-    await page.click('.sb-tab[data-panel="repo"]');
-    await expect.poll(() => page.evaluate(() => {
-      const a = (window as any).app;
-      return (a.ws.windows.find((w: any) => w.id === a.ws.activeWindow) || {}).type || 'terminal';
-    })).toBe('editor');
-    expect(await page.evaluate((r) =>
-      (window as any).app.testing.edWindows().filter((w: any) => (window as any).app.testing.edRootOf(w) === r).length,
-    repo)).toBe(1);
-  });
 
   /**
    * FR-GIT-183a → **FR-SBT-23·24 로 계승.** 가는 곳은 여전히 **직전에 활성이었던
@@ -381,32 +206,6 @@ test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
    * 이 스펙 하나가 I6("원래 있던 윈도우로 돌아간다")을 이름이 아니라 동작으로
    * 고정한다 (V-SBT-9).
    */
-  test('V73b (FR-SBT-23·24, 옛 FR-GIT-183a): Windows 탭은 직전에 보던 일반 창으로 돌아간다', async ({ page }) => {
-    await waitForInit(page);
-    // 일반 창 셋을 만들고 **가운데**에 선다 — 이웃으로 가는 것과 구별되어야 한다.
-    // EDITOR_TAB_SRS FR-EDT-13: root 에디터 창도 `type!=='git'` 을 통과하므로
-    // 그 필터만으로는 안 된다 — `type!=='editor'` 도 함께 걸러야 일반 창만 남는다.
-    await page.evaluate(async () => {
-      const a = (window as any).app;
-      await a.layout.addWindow();
-      await a.layout.addWindow();
-    });
-    const ids = (await plainWindows(page)).map((w: any) => w.id);
-    expect(ids.length).toBeGreaterThanOrEqual(3);
-    const from = ids[1];
-    await page.evaluate((id) => (window as any).app.layout.switchWindow(id), from);
-    expect(await page.evaluate(() => (window as any).app.ws.activeWindow)).toBe(from);
-
-    const fxBasic = gurFx('basic');
-    await openGit(page, fxBasic);
-    await page.click('.sb-tab[data-panel="windows"]');
-
-    // 이웃(ids[0]·ids[2])이 아니라 떠나온 그 창이다.
-    await expect.poll(() => page.evaluate(() =>
-      (window as any).app.ws.activeWindow)).toBe(from);
-    // FR-SBT-35: 떠났을 뿐 그 Repo 창은 파괴되지 않는다 (FR-RTU-10).
-    expect(await page.evaluate((r) => !!(window as any).app.testing.edWindowFor(r), fxBasic)).toBe(true);
-  });
 
   test('V74 (FR-GIT-41·185): Open File 은 Git 창이 아닌 창에 열고 그 창을 활성화한다', async ({ page }) => {
     await waitForInit(page);

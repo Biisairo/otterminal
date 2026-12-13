@@ -51,12 +51,12 @@ async function enter(page: Page, request: APIRequestContext) {
   expect(r.ok(), `editors/add 실패: ${await r.text()}`).toBeTruthy();
   await gotoWithEditors(page);
   await switchToEditorRoot(page, REPO);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
-  await expect(page.locator('#area .ed-side .git-file').first()).toBeVisible({ timeout: 15000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
+  await expect(page.locator('#sidebar .ed-side .git-file').first()).toBeVisible({ timeout: 15000 });
 }
 
 const setSide = (page: Page, side: string) => page.evaluate((sd) => {
-  const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), sd);
+  const a = (window as any).app; a.testing.sbShowTab(sd === 'changes' ? 'git' : sd);
 }, side);
 
 /** 포커스 칸에서 조건에 맞는 탭의 id. */
@@ -80,8 +80,8 @@ const visibleIn = (page: Page, sel: string) => page.evaluate((s) => {
   return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
 }, sel);
 
-const EXP_ROW = (rel: string) => `#area .ed-side .ed-tree .ed-row.sel[data-path="${cssPath(appJoin(REPO, rel))}"]`;
-const CHG_ROW = (rel: string) => `#area .ed-side .git-changes .git-file.sel[data-path="${rel}"]`;
+const EXP_ROW = (rel: string) => `#sidebar .ed-side .ed-tree .ed-row.sel[data-path="${cssPath(appJoin(REPO, rel))}"]`;
+const CHG_ROW = (rel: string) => `#sidebar .ed-side .git-changes .git-file.sel[data-path="${rel}"]`;
 
 /** Diff 탭(LAST)과 파일 탭(DEEP)을 하나씩 고정으로 만든다. */
 async function twoTabs(page: Page) {

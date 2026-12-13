@@ -71,13 +71,13 @@ async function assertAll(page: Page, label: string) {
 
 async function openGitSurfaces(page: Page, repo: string) {
   await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
   await page.evaluate((views: readonly string[]) => {
     const a = (window as any).app;
-    a.testing.edSetSide(a.testing.aw(), 'changes');
+    a.testing.sbShowTab('git');
     for (const v of views) a.gitPanel.selection.openView(v);
   }, GIT_BODY_VIEWS);
-  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
 test.describe('묶음 C — 모든 버튼의 영어 툴팁', () => {
@@ -106,7 +106,7 @@ test.describe('묶음 C — 모든 버튼의 영어 툴팁', () => {
     await openGitSurfaces(page, copyFx('basic', 'tip3'));
     // 사이드(Changes)를 먼저 잰다 — 행 동작은 hover 없이도 늘 보인다
     // (`.git-file-acts` 는 항상 보인다).
-    await expect(page.locator('#area .ed-side .git-file').first())
+    await expect(page.locator('#sidebar .ed-side .git-file').first())
       .toBeVisible({ timeout: 15000 });
     await assertAll(page, 'Git · Changes');
 
@@ -127,13 +127,13 @@ test.describe('묶음 C — 모든 버튼의 영어 툴팁', () => {
     async ({ page }) => {
       await waitForInit(page);
       await openGitSurfaces(page, copyFx('basic', 'tip4'));
-      await page.locator('#area .ed-side .git-files-mode[data-mode="tree"]').click();
+      await page.locator('#sidebar .ed-side .git-files-mode[data-mode="tree"]').click();
       // 트리 보기가 실제로 선 신호는 폴더 행이다.
-      await expect(page.locator('#area .ed-side .git-dir').first())
+      await expect(page.locator('#sidebar .ed-side .git-dir').first())
         .toBeVisible({ timeout: 10000 });
       await assertAll(page, 'Git · Changes (tree)');
 
-      const gaps = page.locator('#area .ed-side .git-act-gap');
+      const gaps = page.locator('#sidebar .ed-side .git-act-gap');
       const n = await gaps.count();
       for (let i = 0; i < n; i++) {
         expect(await gaps.nth(i).evaluate((e) => e.tagName)).not.toBe('BUTTON');
@@ -144,12 +144,12 @@ test.describe('묶음 C — 모든 버튼의 영어 툴팁', () => {
     await waitForInit(page);
     const repo = copyFx('basic', 'tip5');
     await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
     await page.evaluate(() => {
       const a = (window as any).app;
-      a.testing.edSetSide(a.testing.aw(), 'explorer');
+      a.testing.sbShowTab('explorer');
     });
-    await expect(page.locator('#area .ed-side .ed-tree .ed-row').first())
+    await expect(page.locator('#sidebar .ed-side .ed-tree .ed-row').first())
       .toBeVisible({ timeout: 15000 });
     await assertAll(page, 'Editor · Explorer');
   });
@@ -180,7 +180,7 @@ test.describe('묶음 C — 모달과 조건부 표면', () => {
   test('C7 (V-TIP-7 / FR-TIP-1·2): 파괴적 확인창', async ({ page }) => {
     await waitForInit(page);
     await openGitSurfaces(page, copyFx('basic', 'tip7'));
-    const changes = page.locator('#area .ed-side .git-view.git-changes');
+    const changes = page.locator('#sidebar .ed-side .git-view.git-changes');
     await expect(changes.locator('.git-file').first()).toBeVisible({ timeout: 15000 });
     // 그룹 일괄 폐기가 GitConfirm 을 띄운다 (CONFIRM_ONE_STAGE_SRS).
     await changes.locator('.git-group[data-group="working"] .git-group-bulk[data-act="discard"]')
@@ -203,7 +203,7 @@ test.describe('묶음 C — 모달과 조건부 표면', () => {
   test('C9 (V-TIP-9 / FR-TIP-1·2): 충돌 행의 동작', async ({ page }) => {
     await waitForInit(page);
     await openGitSurfaces(page, copyFx('conflict', 'tip9'));
-    const row = page.locator('#area .ed-side .git-group[data-group="conflicts"] .git-file');
+    const row = page.locator('#sidebar .ed-side .git-group[data-group="conflicts"] .git-file');
     await expect(row.first()).toBeVisible({ timeout: 15000 });
     // 진행 중 조작 바(`git-op-bar`)도 함께 선다 — 머지가 멈춘 상태다.
     await assertAll(page, '충돌 상태');
@@ -323,7 +323,7 @@ test.describe('묶음 C — 띄워야 보이는 표면', () => {
   test('C15 (V-TIP-15 / FR-TIP-1·2): diff 의 hunk 툴바', async ({ page }) => {
     await waitForInit(page);
     await openGitSurfaces(page, copyFx('basic', 'tip15'));
-    const changes = page.locator('#area .ed-side .git-view.git-changes');
+    const changes = page.locator('#sidebar .ed-side .git-view.git-changes');
     const row = changes.locator('.git-group[data-group="working"] .git-file').first();
     await expect(row).toBeVisible({ timeout: 15000 });
     await row.click();

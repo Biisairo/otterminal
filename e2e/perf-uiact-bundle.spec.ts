@@ -80,8 +80,7 @@ test('TC-UAB-4: 채팅 탭을 고르면 chat 을 싣고 채팅 창이 선다', a
   await waitForInit(page);
   expect(seen.chat).toBe(0);
   await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
-  await expect.poll(() => page.evaluate(() => { const w = (window as any).app.testing.aw(); return w && w.type || '' })).toBe('chat');
-  await expect(page.locator('#area .chat-window-empty')).toBeVisible();
+  await expect(page.locator('#sb-panel-chat')).toBeVisible();
   expect(seen.chat).toBe(1);
   expect(await page.evaluate(() => (window as any).app.chat.human !== null)).toBe(true);
 });

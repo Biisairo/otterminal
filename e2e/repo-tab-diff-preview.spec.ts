@@ -40,12 +40,12 @@ async function enter(page: Page, request: APIRequestContext) {
   expect(r.ok(), `editors/add 실패: ${await r.text()}`).toBeTruthy();
   await gotoWithEditors(page);
   await switchToEditorRoot(page, REPO);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
   await expect(changeRow(page, 'c.txt')).toBeVisible({ timeout: 10000 });
 }
 
 const changeRow = (page: Page, p: string) =>
-  page.locator(`#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="${p}"]`);
+  page.locator(`#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="${p}"]`);
 
 type TabInfo = { name: string; preview: boolean; kind: string };
 type PaneInfo = { id: string; tabs: TabInfo[]; active: string };
@@ -67,8 +67,8 @@ async function panes(page: Page): Promise<{ focused: string; list: PaneInfo[] }>
 }
 
 const diffPath = (page: Page, paneId?: string) =>
-  page.locator(`#area .ed-area ${paneId ? `.pn[data-paneid="${paneId}"] ` : ''}.git-view.git-diff .git-diff-path`);
-const mainTabs = (page: Page) => page.locator('#area .ed-area .pn-tab');
+  page.locator(`#area ${paneId ? `.pn[data-paneid="${paneId}"] ` : ''}.git-view.git-diff .git-diff-path`);
+const mainTabs = (page: Page) => page.locator('#area .pn-tab');
 const D = (name: string, preview: boolean) => ({ name, preview, kind: 'diff' });
 
 test.describe('TC-RTB-3 — Diff 미리보기는 칸에 하나다 (FR-RTB-1·7)', () => {
@@ -99,14 +99,14 @@ test.describe('TC-RTB-3 — Diff 미리보기는 칸에 하나다 (FR-RTB-1·7)'
   test('편집기 미리보기가 있는 칸에서 Changes 를 누르면 그 미리보기가 Diff 로 바뀐다', async ({ page, request }) => {
     await enter(page, request);
     await openExplorerSide(page);
-    await page.locator(`#area .ed-side .ed-tree .ed-row[data-path="${cssPath(j(REPO, 'a.txt'))}"]`).click();
+    await page.locator(`#sidebar .ed-side .ed-tree .ed-row[data-path="${cssPath(j(REPO, 'a.txt'))}"]`).click();
     await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([{ name: 'a.txt', preview: true, kind: 'editor' }]);
-    await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'changes') });
+    await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('git') });
     await changeRow(page, 'b.txt').click();
     await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('b.txt', true)]);
     // 거꾸로 — Diff 미리보기가 있는 칸에서 Explorer 를 누르면 편집기 미리보기로 바뀐다.
     await openExplorerSide(page);
-    await page.locator(`#area .ed-side .ed-tree .ed-row[data-path="${cssPath(j(REPO, 'c.txt'))}"]`).click();
+    await page.locator(`#sidebar .ed-side .ed-tree .ed-row[data-path="${cssPath(j(REPO, 'c.txt'))}"]`).click();
     await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([{ name: 'c.txt', preview: true, kind: 'editor' }]);
   });
 
@@ -142,7 +142,7 @@ test.describe('TC-RTB-2 — Changes 행 더블클릭은 Diff 를 고정한다 (F
 });
 
 test.describe('TC-RTB-2 — Diff 미리보기의 수정·저장 고정 (FR-RTB-6 ④⑤)', () => {
-  const mod = (page: Page) => page.locator('#area .ed-area .git-view.git-diff .git-diff-side-mod .cm-content');
+  const mod = (page: Page) => page.locator('#area .git-view.git-diff .git-diff-side-mod .cm-content');
 
   test('④ 수정 가능한 오른쪽에서 입력하면 고정된다', async ({ page, request }) => {
     await enter(page, request);
@@ -164,7 +164,7 @@ test.describe('TC-RTB-2 — Diff 미리보기의 수정·저장 고정 (FR-RTB-6
 });
 
 test.describe('TC-RTB-6 — Diff 의 ‹ › (FR-RTB-9)', () => {
-  const next = (page: Page) => page.locator('#area .ed-area .git-view.git-diff .git-diff-nav[data-nav="next"]');
+  const next = (page: Page) => page.locator('#area .git-view.git-diff .git-diff-nav[data-nav="next"]');
 
   test('미리보기 Diff 에서 › 는 그 탭의 대상을 바꾼다', async ({ page, request }) => {
     await enter(page, request);
@@ -195,7 +195,7 @@ test.describe('TC-RTB-5 — Diff 탭은 새로고침을 넘는다 (FR-RTB-13)', 
 
     await page.evaluate(() => (window as any).app.testing.save());
     await page.reload();
-    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
     await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', false), D('c.txt', true)]);
     await expect(diffPath(page)).toHaveText('c.txt');
     await mainTabs(page).first().click();

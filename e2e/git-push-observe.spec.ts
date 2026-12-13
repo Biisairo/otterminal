@@ -32,7 +32,7 @@ test.afterAll(() => {
 });
 
 const copyFx = makeCopyFx(FIXTURES);
-const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
 // 새 파일은 untracked 그룹에 선다.
 const untracked = (page: Page) =>
   changes(page).locator('.git-group[data-group="working"] .git-file');

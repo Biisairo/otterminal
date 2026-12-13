@@ -135,7 +135,7 @@ test.describe('20단계 — 다이얼로그 공통 규약', () => {
 
     // 원격 `▾` 옵션 (FR-GIT-109·110)
     // FR-RTU-32: Changes 는 사이드에 늘 있다 — 돌아갈 탭이 없다.
-    const more = page.locator('#area .ed-side .git-view.git-changes .git-head '
+    const more = page.locator('#sidebar .ed-side .git-view.git-changes .git-head '
       + '.git-remote-more[data-remote="fetch"]');
     await expect(more).toBeEnabled({ timeout: 20000 });
     await more.click();
@@ -316,7 +316,7 @@ test.describe('20단계 — 다이얼로그 공통 규약', () => {
     await waitForInit(page);
     await openGit(page, repo);
     // 상태 지문은 관측된 status 를 딛는다 — 그것이 오기 전에 열면 비교 기준이 없다.
-    await expect(page.locator('#area .ed-side .git-view.git-changes .git-file').first())
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-file').first())
       .toBeVisible({ timeout: 20000 });
 
     await open(page);

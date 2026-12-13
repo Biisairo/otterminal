@@ -19,7 +19,7 @@ test.beforeAll(() => {
 async function waitForInit(page: Page, opts?: { mobile?: boolean; readySelector?: string }) {
   await fxWaitForInit(page, {
     mode: opts && opts.mobile ? 'mobile' : 'desktop',
-    clearOnFirstLoad: ['panelDock', 'repoSideDock', 'agentsPanelOpen', 'sidebarCollapsed'],
+    clearOnFirstLoad: ['panelDock', 'agentsPanelOpen', 'sidebarCollapsed'],
     // 새로고침 뒤 활성 창이 Repo 창이면 터미널이 없다.
     ...(opts && opts.readySelector ? { readyFor: { selector: opts.readySelector } } : {}),
   });
@@ -138,62 +138,10 @@ test.describe('묶음 PDK — 앱 패널', () => {
   });
 });
 
-test.describe('묶음 PDK — Repo 사이드', () => {
-  async function openRepo(page: Page) {
-    await page.evaluate(async (p: string) => {
-      await fetch('/api/editors/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) });
-    }, fx());
-    await expect.poll(async () => page.evaluate(async (p: string) => {
-      const app = (window as any).app;
-      await app.testing.edReconcile?.();
-      await app.testing.edOpenWindow(p);
-      return app.testing.edSearchRoot();
-    }, fx()), { timeout: 15000 }).not.toBe('');
-    await expect(page.locator('.ed-win>.ed-side-tabs, .ed-win .ed-side-tabs').first()).toBeVisible();
-  }
-
-  test('PDK8 (FR-PDK-34·13·6): Changes/Explorer 를 오른쪽 절반에 놓으면 편집기 오른쪽에 선다', async ({ page }) => {
-    await waitForInit(page);
-    await openRepo(page);
-    const win = await box(page, '.ed-win');
-    await dragTo(page, '.ed-side-tabs', '.ed-win', win.x + win.width * 0.8);
-    expect(await page.evaluate(() => (window as any).app.testing.repoSideDock())).toBe('right');
-    const side = await box(page, '.ed-win>.ed-side'), area = await box(page, '.ed-win>.ed-area');
-    expect(area.x < side.x).toBe(true);
-    await page.reload();
-    await waitForInit(page, { readySelector: '.ed-win>.ed-side' });
-    const side2 = await box(page, '.ed-win>.ed-side'), area2 = await box(page, '.ed-win>.ed-area');
-    expect(area2.x < side2.x).toBe(true);
-  });
-
-  test('PDK9 (FR-PDK-20): 오른쪽 Repo 사이드는 왼쪽으로 끌면 넓어진다', async ({ page }) => {
-    await waitForInit(page);
-    await page.evaluate(() => (window as any).app.testing.setRepoSideDock('right'));
-    await openRepo(page);
-    const w0 = (await box(page, '.ed-win>.ed-side')).width;
-    const h = await box(page, '.ed-win>.ed-ex-handle');
-    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(h.x + h.width / 2 - 30, h.y + h.height / 2, { steps: 6 });
-    await page.mouse.up();
-    await nextFrames(page);
-    expect(Math.round((await box(page, '.ed-win>.ed-side')).width - w0)).toBe(30);
-  });
-
-  test('PDK10 (FR-PDK-38): Repo 사이드를 창 밖에 놓으면 바뀌지 않는다', async ({ page }) => {
-    await waitForInit(page);
-    await openRepo(page);
-    const sb = await box(page, '#sidebar');
-    await dragTo(page, '.ed-side-tabs', '#sidebar', sb.x + sb.width / 2);
-    expect(await page.evaluate(() => (window as any).app.testing.repoSideDock())).toBe('left');
-    expect(await page.evaluate(() => sessionStorage.getItem('repoSideDock'))).toBeNull();
-  });
-});
-
 // 사용자 보고(2026-11-10): 한 탭에서 좌우 배치를 바꾸면 같은 브라우저의 다른 탭에 반영되지 않았고,
 // 그 탭에서 같은 배치로 다시 바꿔도 먹히지 않았다. 새로고침하면 풀렸다.
 test.describe('묶음 PDK — 같은 브라우저의 다른 탭', () => {
-  const side = (page: Page, key: 'sbSide' | 'agSide' | 'repoSide') =>
+  const side = (page: Page, key: 'sbSide' | 'agSide') =>
     page.evaluate((k) => document.documentElement.dataset[k], key);
   const SWAP = { left: ['activity'], right: ['sidebar'] };
 
@@ -203,13 +151,11 @@ test.describe('묶음 PDK — 같은 브라우저의 다른 탭', () => {
     const other = await context.newPage();
     await waitForInit(other);
     await page.evaluate((s) => (window as any).app.testing.setPanelDock(s), SWAP);
-    await page.evaluate(() => (window as any).app.testing.setRepoSideDock('right'));
     expect(await side(page, 'sbSide')).toBe('right');
     // **예외 (`TEST-16`)**: 다른 탭이 **따라가지 않음**을 잰다 — 기다릴 조건이 없다.
     await page.waitForTimeout(300);
     expect(await side(other, 'sbSide')).toBe('left');
     expect(await side(other, 'agSide')).toBe('right');
-    expect(await side(other, 'repoSide')).toBe('left');
   });
 
   test('PDK-X2: 저장소와 화면이 어긋나 있어도 다시 바꾸면 화면에 실린다', async ({ page }) => {
@@ -217,12 +163,9 @@ test.describe('묶음 PDK — 같은 브라우저의 다른 탭', () => {
     // 저장소만 바뀐 상태를 만든다 — 화면은 알림을 받지 못했다.
     await page.evaluate((s) => {
       sessionStorage.setItem('panelDock', JSON.stringify(s));
-      sessionStorage.setItem('repoSideDock', 'right');
     }, SWAP);
     expect(await side(page, 'sbSide')).toBe('left');
     await page.evaluate((s) => (window as any).app.testing.setPanelDock(s), SWAP);
-    await page.evaluate(() => (window as any).app.testing.setRepoSideDock('right'));
     expect(await side(page, 'sbSide'), '같은 배치로 다시 바꿨는데 화면이 그대로다').toBe('right');
-    expect(await side(page, 'repoSide')).toBe('right');
   });
 });

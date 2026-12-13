@@ -41,15 +41,15 @@ async function enter(page: Page, request: APIRequestContext) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, REPO);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
-  await page.locator('.ed-side-tab[data-side="changes"]').click();
-  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
+  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
+  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
-const blameRows = (page: Page) => page.locator('#area .ed-area .git-blame .git-blame-row');
+const blameRows = (page: Page) => page.locator('#area .git-blame .git-blame-row');
 const openBlame = (page: Page, p: string) => page.evaluate((f: string) =>
   (window as any).app.gitPanel.blame.openBlame({ group: 'working', path: f, origPath: '' }), p);
 
@@ -74,9 +74,9 @@ test('F-5.2: Blame 조회 실패는 사유와 재시도다', async ({ page, requ
     await route.continue();
   });
   await openBlame(page, 'b.txt');
-  const retry = page.locator('#area .ed-area .git-blame .git-blame-retry');
+  const retry = page.locator('#area .git-blame .git-blame-retry');
   await expect(retry).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('#area .ed-area .git-blame .git-blame-note')).toContainText('boom');
+  await expect(page.locator('#area .git-blame .git-blame-note')).toContainText('boom');
   fail = false;
   await retry.click();
   await expect(blameRows(page)).toHaveCount(2, { timeout: 10000 });

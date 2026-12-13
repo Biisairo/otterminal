@@ -56,7 +56,7 @@ async function enter(page: Page, request: APIRequestContext) {
   await page.context().addInitScript(() => { sessionStorage.setItem('displayMode', 'desktop') });
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
-  await page.waitForFunction(() => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+  await page.waitForFunction(() => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, ROOT);
   await openExplorerSide(page);

@@ -152,7 +152,7 @@ test.describe('묶음 P-A — 폴링이 목록을 통째로 갈아 끼우지 않
     const dir = scratch('badge', 'detached');
     await waitForInit(page);
     await openGit(page, dir);
-    await expect(page.locator('#area .git-view.git-changes .git-head-badge').first())
+    await expect(page.locator('#sidebar .git-view.git-changes .git-head-badge').first())
       .toBeVisible({ timeout: 20000 });
     const badges = await mark(page, '.git-view.git-changes .git-head-badge');
     expect(badges).toBeGreaterThan(0);
@@ -161,7 +161,7 @@ test.describe('묶음 P-A — 폴링이 목록을 통째로 갈아 끼우지 않
     // 종전에는 그 회차에 배지 줄이 통째로 다시 만들어졌다.
     writeFileSync(join(dir, 'perf-probe.txt'), 'x\n');
     await refresh(page);
-    await expect(page.locator('#area .git-view.git-changes .git-file').first())
+    await expect(page.locator('#sidebar .git-view.git-changes .git-file').first())
       .toBeVisible({ timeout: 20000 });
 
     expect(await kept(page, '.git-view.git-changes .git-head-badge'))

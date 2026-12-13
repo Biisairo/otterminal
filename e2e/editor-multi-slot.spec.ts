@@ -34,13 +34,12 @@ async function sameFileInThreeSlots(page: Page, request: APIRequestContext): Pro
   expect(r.ok(), `editors/add 실패: ${await r.text()}`).toBeTruthy();
   await waitForInit(page);
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
     undefined, { timeout: 15000 });
   const edWin = await page.evaluate((root) => {
     const a = (window as any).app;
-    const win = a.testing.edWindows().find((x: any) => x.editor && String(x.editor.root).replace(/\\/g, '/') === String(root).replace(/\\/g, '/'));
-    a.layout.switchWindow(win.id);
-    return win.id;
+    a.testing.repoPick(root);
+    return a.testing.aw().id;
   }, ROOT);
   await page.evaluate((fp) => (window as any).app.testing.edOpenFile(fp), FILE);
   await page.evaluate(() => { const a = (window as any).app; a.slot.ops.slotAdd(); a.slot.ops.slotAdd() });

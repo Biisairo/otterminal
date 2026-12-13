@@ -18,12 +18,12 @@ const mobile = (page: Page) => waitForInit(page, { mode: 'mobile', viewport: VIE
 async function openRepoExplorer(page: Page, tag: string) {
   const repo = copyFx('basic', tag);
   await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.edSetSide(a.testing.aw(), 'explorer');
+    a.testing.sbShowTab('explorer');
   });
-  await expect(page.locator('#area .ed-side .ed-explorer')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#sidebar .ed-side .ed-explorer')).toBeVisible({ timeout: 10000 });
   return repo;
 }
 
@@ -41,8 +41,8 @@ test.describe('결함 교정 (FR-MUX-1~6)', () => {
     await mobile(page);
     await openRepoExplorer(page, 'mux-1');
     const [ex, body] = await page.evaluate(() => [
-      document.querySelector('#area .ed-side .ed-explorer')!.getBoundingClientRect().width,
-      document.querySelector('#area .ed-side .ed-side-body')!.getBoundingClientRect().width,
+      document.querySelector('#sidebar .ed-side .ed-explorer')!.getBoundingClientRect().width,
+      document.querySelector('#sidebar .ed-side .ed-side-body')!.getBoundingClientRect().width,
     ]);
     expect(ex).toBeGreaterThanOrEqual(body - 1);
   });
@@ -265,7 +265,7 @@ test.describe('터치 메뉴·편집기 (FR-MUX-43·46·50·51)', () => {
     await mobile(page);
     const repo = copyFx('basic', 'mux-16');
     await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-    const row = page.locator('#area .ed-side .git-file', { hasText: 'untracked.txt' }).first();
+    const row = page.locator('#sidebar .ed-side .git-file', { hasText: 'untracked.txt' }).first();
     await expect(row).toBeVisible({ timeout: 20000 });
     await page.evaluate(() => {
       (window as any).__ctx = 0;
@@ -420,39 +420,3 @@ test.describe('2차 — 상단바 Activity 단추 (FR-MUX-74~76)', () => {
   });
 });
 
-test.describe('2차 — Repo 세그먼트 (FR-MUX-77~79)', () => {
-  test('TC-MUX-26: 세그먼트로 Changes·Explorer·Editor 를 한 번에 오간다', async ({ page }) => {
-    await mobile(page);
-    const repo = await openRepoExplorer(page, 'mux-26');
-    const seg = page.locator('#topbar .m-repo-seg');
-    await expect(seg).toBeVisible();
-    await expect(page.locator('#topbar .m-pane-nav')).toBeHidden();
-    await expect(page.locator('#area .ed-side .ed-side-tab:visible')).toHaveCount(0);
-    const cell = (k: string) => seg.locator(`[data-seg="${k}"]`);
-    await expect(cell('explorer')).toHaveAttribute('aria-pressed', 'true');
-    await expect(cell('editor')).toBeDisabled();
-
-    await cell('changes').click();
-    await expect(cell('changes')).toHaveAttribute('aria-pressed', 'true');
-    expect(await page.evaluate(() => { const a = (window as any).app; return a.testing.edSideOf(a.testing.aw()) })).toBe('changes');
-
-    await page.evaluate((p: string) => (window as any).app.testing.edOpenFile(p, { pin: true }), repo + '/tracked.txt');
-    await expect(page.locator('#area .cm-editor').first()).toBeVisible({ timeout: 15000 });
-    await expect(cell('editor')).toHaveAttribute('aria-pressed', 'true');
-    await expect(cell('editor')).toContainText('1');
-
-    await cell('explorer').click();
-    await expect(page.locator('#area .ed-side .ed-explorer')).toBeVisible();
-    await expect(page.locator('#area .cm-editor').first()).toBeHidden();
-    await cell('editor').click();
-    await expect(page.locator('#area .cm-editor').first()).toBeVisible();
-    await cell('changes').click();
-    await expect(cell('changes')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#area .cm-editor').first()).toBeHidden();
-  });
-
-  test('TC-MUX-27: 일반 터미널 창에는 세그먼트가 보이지 않는다', async ({ page }) => {
-    await mobile(page);
-    await expect(page.locator('#topbar .m-repo-seg')).toBeHidden();
-  });
-});

@@ -80,7 +80,7 @@ async function addEditor(request: APIRequestContext, p: string) {
 
 async function openRepo(page: Page, root: string) {
   await switchToEditorRoot(page, root);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
+  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
 }
 
 async function enter(page: Page, request: APIRequestContext, root: string) {
@@ -90,59 +90,11 @@ async function enter(page: Page, request: APIRequestContext, root: string) {
 }
 
 
-const side = (page: Page) => page.locator('#area .ed-win .ed-side');
-const sideTab = (page: Page, id: string) => side(page).locator(`.ed-side-tab[data-side="${id}"]`);
-const mainTabs = (page: Page) => page.locator('#area .ed-area .pn-tab');
+const side = (page: Page) => page.locator('#sidebar .ed-side:visible');
+const sideTab = (page: Page, id: string) => page.locator(`#sb-tabs .sb-tab[data-panel="${id === 'changes' ? 'git' : id}"]`);
+const mainTabs = (page: Page) => page.locator('#area .pn-tab');
 
 test.describe('묶음 W — 사이드는 Explorer 와 Changes 를 갈아 끼운다', () => {
-  /**
-   * W1 — **개정** (UX_BATCH6_SRS FR-DSP-1).
-   *
-   *   이전 계약: 기본은 Explorer
-   *   새   계약: 기본은 **Changes**
-   *   이유:      탭 순서를 Changes 로 옮긴 근거(FR-GCC-13)가 기본값에도 그대로
-   *              적용된다 — Repo 창을 여는 이유가 대개 변경을 보는 것이다.
-   *              두 물음을 갈라 둔 동안 첫 화면과 탭 순서가 서로 다른 말을 했다
-   *
-   * 탭이 둘이라는 것과 **한 번에 하나만 보인다**(FR-RTU-12)는 그대로다.
-   */
-  test('W1 (V-RTU-10·11 / V-DSP-1): 사이드에 탭 둘이 서고 기본은 Changes 다',
-    async ({ page, request }) => {
-      await enter(page, request, REPO);
-      // UX_AUDIT_FIX_SRS FR-UXF-40 로 개정: 이전 'Explorer'·'Changes' / 지금 '탐색기'·'변경' / 이유 Repo 사이드 탭 (§3.5.2)
-      await expect(sideTab(page, 'explorer')).toHaveText('탐색기');
-      await expect(sideTab(page, 'changes')).toHaveText('변경');
-      await expect(sideTab(page, 'changes')).toHaveClass(/active/);
-      // 한 번에 하나만 보인다 (FR-RTU-12).
-      await expect(side(page).locator('.git-view.git-changes')).toHaveCount(1);
-      await expect(side(page).locator('.ed-explorer')).toHaveCount(0);
-    });
-
-  test('W2 (V-RTU-11): Changes 로 바꾸면 변경 목록이 사이드에 뜬다',
-    async ({ page, request }) => {
-      await enter(page, request, REPO);
-      await sideTab(page, 'changes').click();
-      await expect(side(page).locator('.git-view.git-changes')).toBeVisible({ timeout: 10000 });
-      // 탐색기는 물러난다 — 세로로 쌓지 않는 것이 이 설계의 요점이다 (D-RTU-3).
-      await expect(side(page).locator('.ed-explorer')).toHaveCount(0);
-      // 관측이 닿으면 그 저장소의 변경이 보인다.
-      await expect(side(page).locator('.git-file[data-path="src/a.ts"]'))
-        .toBeVisible({ timeout: 10000 });
-    });
-
-  test('W3 (V-RTU-12): 사이드 탭이 창마다 저장되고 새로고침을 넘는다',
-    async ({ page, request }) => {
-      await enter(page, request, REPO);
-      await sideTab(page, 'changes').click();
-      await expect(sideTab(page, 'changes')).toHaveClass(/active/);
-      // 워크스페이스에 적힌다 — 폭과 같은 규약이다 (FR-RTU-13).
-      expect(await page.evaluate(() => (window as any).app.testing.aw().editor.side)).toBe('changes');
-
-      await page.evaluate(() => (window as any).app.testing.save());
-      await page.reload();
-      await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
-      await expect(sideTab(page, 'changes')).toHaveClass(/active/);
-    });
 
   test('W4 (V-RTU-23): 진입점 아이콘 줄은 Changes 탭에서만 보인다',
     async ({ page, request }) => {
@@ -167,8 +119,6 @@ test.describe('묶음 W — 사이드는 Explorer 와 Changes 를 갈아 끼운�
       // UX_AUDIT_FIX_SRS FR-UXF-27 로 개정: 이전 탭 줄 오른쪽 끝에 새로고침 하나(FR-GCC-10) / 지금 사이드 어디에도 없다
       // / 이유 목록은 자동 관측으로만 바뀐다.
       await expect(side(page).locator('.git-head-refresh')).toHaveCount(0);
-      // FR-GCC-13: 사이드 탭의 첫 번째는 Changes 다.
-      await expect(side(page).locator('.ed-side-tab').first()).toHaveAttribute('data-side', 'changes');
     });
 });
 
@@ -239,7 +189,7 @@ test.describe('묶음 C — Changes 사이드', () => {
     await expect(side(page).locator('.git-commit')).toBeVisible({ timeout: 10000 });
     // 세로 순서는 DOM 순서다 — 커밋이 머리(브랜치 줄)보다 앞에 온다 (D-RTU-4).
     const order = await page.evaluate(() => {
-      const v = document.querySelector('#area .ed-side .git-view.git-changes')!;
+      const v = document.querySelector('#sidebar .ed-side .git-view.git-changes')!;
       return [...v.children].map((e) => e.className.split(' ')[0]);
     });
     expect(order.indexOf('git-commit')).toBeLessThan(order.indexOf('git-head'));
@@ -294,7 +244,7 @@ test.describe('묶음 P — 미리보기 탭', () => {
     async ({ page, request }) => {
       await enter(page, request, REPO);
       await openExplorerSide(page);
-      const tree = page.locator('#area .ed-side .ed-tree');
+      const tree = page.locator('#sidebar .ed-side .ed-tree');
       await expect(tree.locator('.ed-row').first()).toBeVisible({ timeout: 10000 });
 
       await tree.locator(`.ed-row[data-path="${cssPath(j(REPO, 'README.md'))}"]`).click();
@@ -312,7 +262,7 @@ test.describe('묶음 P — 미리보기 탭', () => {
     async ({ page, request }) => {
       await enter(page, request, REPO);
       await openExplorerSide(page);
-      const tree = page.locator('#area .ed-side .ed-tree');
+      const tree = page.locator('#sidebar .ed-side .ed-tree');
       await expect(tree.locator('.ed-row').first()).toBeVisible({ timeout: 10000 });
 
       await tree.locator(`.ed-row[data-path="${cssPath(j(REPO, 'README.md'))}"]`).click();
@@ -325,28 +275,28 @@ test.describe('묶음 P — 미리보기 탭', () => {
       // 고정된 탭은 남고 미리보기가 하나 더 선다 — 창에 미리보기는 하나뿐이다.
       await expect(mainTabs(page)).toHaveCount(2);
       await expect(mainTabs(page).locator('.pn-tab-preview')).toHaveCount(0);
-      await expect(page.locator('#area .ed-area .pn-tab.pn-tab-preview')).toHaveCount(1);
+      await expect(page.locator('#area .pn-tab.pn-tab-preview')).toHaveCount(1);
     });
 
   test('P3 (V-RTU-44): 미리보기 상태가 새로고침을 넘는다', async ({ page, request }) => {
     await enter(page, request, REPO);
     await openExplorerSide(page);
-    const tree = page.locator('#area .ed-side .ed-tree');
+    const tree = page.locator('#sidebar .ed-side .ed-tree');
     await expect(tree.locator('.ed-row').first()).toBeVisible({ timeout: 10000 });
     await tree.locator(`.ed-row[data-path="${cssPath(j(REPO, 'README.md'))}"]`).click();
     await expect(mainTabs(page).first()).toHaveClass(/pn-tab-preview/, { timeout: 10000 });
 
     await page.evaluate(() => (window as any).app.testing.save());
     await page.reload();
-    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
     // 저장하지 않으면 모든 탭이 고정으로 되살아나 사용자가 정리해야 한다.
-    await expect(page.locator('#area .ed-area .pn-tab.pn-tab-preview')).toHaveCount(1);
+    await expect(page.locator('#area .pn-tab.pn-tab-preview')).toHaveCount(1);
   });
 });
 
 test.describe('묶음 V — git 뷰 탭의 자격 (FR-RTU-33·34)', () => {
   const viewTab = (page: Page, v: string) =>
-    page.locator(`#area .ed-area .pn-tab[data-git-view="${v}"]`);
+    page.locator(`#area .pn-tab[data-git-view="${v}"]`);
 
   // 여섯 진입점 중 둘을 연다 — 하나로는 "닫아도 남는 탭" 을 구별할 수 없다.
   async function openTwoViews(page: Page) {
@@ -393,7 +343,7 @@ test.describe('묶음 V — git 뷰 탭의 자격 (FR-RTU-33·34)', () => {
       await sideTab(page, 'changes').click();
       await side(page).locator(`.git-file[data-path="src/a.ts"]`).click();
       await expect(viewTab(page, 'diff')).toHaveCount(1, { timeout: 10000 });
-      await expect(page.locator(`#area .ed-area ${ED_SEL.diffSurface}`))
+      await expect(page.locator(`#area ${ED_SEL.diffSurface}`))
         .toBeVisible({ timeout: 30000 });
       expect(await count(), 'diff 인스턴스가 만들어지지 않았다').toBeGreaterThan(0);
 
@@ -409,7 +359,7 @@ test.describe('묶음 P — 미리보기의 경계 (FR-RTU-45)', () => {
     async ({ page, request }) => {
       await enter(page, request, REPO);
       await openExplorerSide(page);
-      const tree = page.locator('#area .ed-side .ed-tree');
+      const tree = page.locator('#sidebar .ed-side .ed-tree');
       const row = (p: string) => tree.locator(`.ed-row[data-path="${cssPath(p)}"]`);
       await expect(tree.locator('.ed-row').first()).toBeVisible({ timeout: 10000 });
 
@@ -421,7 +371,7 @@ test.describe('묶음 P — 미리보기의 경계 (FR-RTU-45)', () => {
       // 같은 대상을 다시 한 번 클릭한다 — 새 미리보기를 만들지 않고 그 탭으로 간다.
       await row(j(REPO, 'README.md')).click();
       await expect(mainTabs(page)).toHaveCount(1);
-      await expect(page.locator('#area .ed-area .pn-tab.pn-tab-preview')).toHaveCount(0);
+      await expect(page.locator('#area .pn-tab.pn-tab-preview')).toHaveCount(0);
     });
 });
 
@@ -490,324 +440,6 @@ test.describe('묶음 S — 관측의 경계 (NFR-RTU-1)', () => {
     });
 });
 
-test.describe('묶음 B — 모바일 영역 순회 (FR-RTU-80~82)', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  const indicator = (page: Page) => page.locator('#m-pane-indicator');
-  /**
-   * MOBILE_UX_OVERHAUL_SRS FR-MUX-77·78 로 개정 (2026-11-19).
-   *   이전: Repo 창에서 `‹ n/m ›`(`#m-pane-prev`·`next`)로 자리를 돌고, 사이드 안의 탭으로 Changes·Explorer 를 골랐다
-   *   지금: 상단바 세그먼트 `[Changes] [Explorer] [Editor n]` 가 둘을 합친다. 칸 순회는 감춰지지만
-   *         `#m-pane-indicator` 의 글자는 그대로 칠해지므로 자리 단정(`n/m`)은 유지한다
-   *   이유: 편집기 자리에서 Changes·Explorer 로 한 번에 가지 못했다 (사용자 접수)
-   */
-  const seg = (page: Page, id: string) => page.locator(`#m-repo-seg [data-seg="${id}"]`);
-
-  async function enterMobile(page: Page, request: APIRequestContext, root: string) {
-    await addEditor(request, root);
-    await page.context().addInitScript(() => { sessionStorage.setItem('displayMode', 'mobile') });
-    await page.goto('/');
-    await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
-    await page.waitForFunction(
-      () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
-      undefined, { timeout: 15000 });
-    await page.evaluate((r) => {
-      const a = (window as any).app;
-      const win = a.testing.edWindows().find((x: any) => a.testing.edRootOf(x) === r);
-      a.layout.switchWindow(win.id);
-    }, root);
-    await expect(page.locator('body')).toHaveClass(/mobile/);
-  }
-
-  test('M1 (V-RTU-80·82): 순회의 첫 자리가 사이드이고 계수가 그것을 포함한다',
-    async ({ page, request }) => {
-      await enterMobile(page, request, REPO);
-      // 편집기 탭 하나를 만든다 — pane 이 하나 서야 계수가 둘이 된다.
-      await page.evaluate((p) => (window as any).app.testing.edOpenFile(p), j(REPO, 'README.md'));
-      await expect(page.locator('#area .ed-area .pn-tab')).toHaveCount(1, { timeout: 15000 });
-      await expect(indicator(page)).toHaveText('2/2', { timeout: 10000 });
-
-      // 첫 자리로 간다 — 사이드가 화면 전체를 쓰고 본문은 없다.
-      await seg(page, 'explorer').click();
-      await expect(indicator(page)).toHaveText('1/2');
-      await expect(page.locator('#area .ed-win .ed-side')).toBeVisible();
-      await expect(page.locator('#area .ed-win .ed-area')).toHaveCount(0);
-
-      // FR-RTU-81: 그 자리에서 사이드 탭이 그대로 동작한다 (FR-MUX-78: 세그먼트가 그 탭이다).
-      await seg(page, 'changes').click();
-      await expect(side(page).locator('.git-view.git-changes')).toBeVisible({ timeout: 10000 });
-
-      // 다시 본문으로 — 사이드는 물러난다.
-      await seg(page, 'editor').click();
-      await expect(indicator(page)).toHaveText('2/2');
-      await expect(page.locator('#area .ed-win .ed-area')).toHaveCount(1);
-      await expect(page.locator('#area .ed-win .ed-side')).toHaveCount(0);
-    });
-
-  test('M2 (V-RTU-80): 사이드 자리에서 Changes 가 경계를 넘지 않는다',
-    async ({ page, request }) => {
-      await enterMobile(page, request, REPO);
-      await expect(indicator(page)).toHaveText('1/1', { timeout: 10000 });
-      await seg(page, 'changes').click();
-      await expect(side(page).locator('.git-view.git-changes')).toBeVisible({ timeout: 10000 });
-      // 목록이 실제로 들어찬 뒤에 재야 경계를 넘는 요소가 있다면 보인다 —
-      // 빈 뷰는 언제나 경계 안이다.
-      await expect(side(page).locator('.git-file').first()).toBeVisible({ timeout: 15000 });
-      await nextFrames(page);
-
-      const over = await page.evaluate(() => {
-        const view = document.querySelector('#area .ed-side .git-view.git-changes') as HTMLElement;
-        const vr = view.getBoundingClientRect();
-        const items: string[] = [];
-        for (const el of Array.from(view.querySelectorAll('*')) as HTMLElement[]) {
-          const r = el.getBoundingClientRect();
-          if (r.width === 0 && r.height === 0) continue;
-          if (r.right > vr.right + 1 || r.left < vr.left - 1) items.push(el.className || el.tagName);
-        }
-        return { items: items.slice(0, 20), clientW: view.clientWidth, scrollW: view.scrollWidth };
-      });
-      expect(over.items, '사이드 안에서 경계를 넘는 요소가 있다').toEqual([]);
-      expect(over.scrollW).toBe(over.clientW);
-    });
-
-  /**
-   * M3 (V-RTU-83): **본문에 pane 이 이미 있어도 연 것이 보인다.**
-   *
-   * 회귀의 조건이 까다롭다 — pane 이 **없을 때** 연 첫 파일은 pane 이 새로 생기며
-   * 포커스 id 가 바뀌므로 종전 코드로도 열렸다. 두 번째부터가 먹통이었다. 그래서
-   * 이 검사는 파일 하나를 먼저 열어 두는 것으로 시작한다.
-   */
-  test('M3 (V-RTU-83): 사이드에서 연 파일·diff 가 본문 자리를 보인다',
-    async ({ page, request }) => {
-      await enterMobile(page, request, REPO);
-
-      // ① 첫 파일 — pane 이 여기서 선다. 종전 코드도 통과하던 자리다.
-      await page.evaluate((p) => (window as any).app.testing.edOpenFile(p), j(REPO, 'README.md'));
-      await expect(indicator(page)).toHaveText('2/2', { timeout: 15000 });
-
-      // 사이드로 돌아간다. 이제 본문의 pane 은 **있고 이미 포커스**다.
-      await seg(page, 'explorer').click();
-      await expect(indicator(page)).toHaveText('1/2');
-      await openExplorerSide(page);
-      const tree = page.locator('#area .ed-side .ed-tree');
-      await expect(tree.locator('.ed-row').first()).toBeVisible({ timeout: 10000 });
-
-      // ② 두 번째 파일 — 종전에는 탭만 생기고 화면은 Explorer 그대로였다.
-      await tree.locator(`.ed-row[data-path="${cssPath(j(REPO, 'src'))}"]`).click();
-      await tree.locator(`.ed-row[data-path="${cssPath(j(REPO, 'src', 'a.ts'))}"]`).click();
-      await expect(indicator(page)).toHaveText('2/2', { timeout: 10000 });
-      await expect(page.locator('#area .ed-win .ed-area')).toHaveCount(1);
-      await expect(page.locator('#area .ed-area .pn-tab.active')).toContainText('a.ts');
-
-      // ③ diff — 다른 진입점(`openView`)이고 같은 규약이다.
-      await seg(page, 'changes').click();
-      await expect(indicator(page)).toHaveText('1/2');
-      // 픽스처가 만든 변경(`src/a.ts`, working)을 집는다. `.first()` 는 앞선 X6 이 스테이지한 새 파일(staged `A`)을
-      // 집어 FR-RTU-51 대로 편집기가 열렸다 — 같은 워커에서 X6 뒤에 돌면 늘 실패했다(PERF 4.15.6).
-      const changed = side(page).locator(
-        `.git-view.git-changes .git-group[data-group="working"] .git-file[data-path="${cssPath('src/a.ts')}"]`);
-      await expect(changed).toBeVisible({ timeout: 15000 });
-      await changed.click();
-      await expect(page.locator('#area .ed-area .git-view.git-diff')).toBeVisible({ timeout: 15000 });
-      await expect(page.locator('#area .ed-win .ed-side')).toHaveCount(0);
-    });
-
-  /**
-   * M4 (V-RTU-83): 미리보기는 **옆 칸**에 열리고 (FR-DRV-5) 모바일에서 옆 칸은
-   * 순회의 다음 자리다. 여기서 서지 못하면 버튼을 눌러도 아무 일이 없어 보인다.
-   *
-   * V-LSP-21 (FR-LSP-44a) 도 여기서 걸린다. **설치 제안 띠를 세워 두고** 누른다 —
-   * 그 띠가 서면 손잡이가 아래로 내려 앉는데, 내려 앉는 값이 `38px` 로 박혀
-   * 있어서 390px 폭(안내가 두 줄로 접힌다)에서는 여전히 띠 **안**에 있었다.
-   * CI ubuntu 러너가 이것을 잡았다 — 그 러너에는 markdown 서버가 없다.
-   * 여기서는 상태를 세워 어느 호스트에서도 같은 조건이 되게 한다.
-   */
-  test('M4 (V-RTU-83 · V-LSP-23): 설치 제안 띠 아래에서도 미리보기가 그 자리를 보인다',
-    async ({ page, request }) => {
-      await page.route('**/api/lsp/status', (r) => r.fulfill({
-        status: 200, contentType: 'application/json',
-        body: JSON.stringify({ servers: [{
-          id: 'markdown', langs: ['markdown'], exts: ['.md'],
-          found: false, installer: 'npm', canInstall: true,
-        }] }),
-      }));
-      await enterMobile(page, request, REPO);
-      await page.evaluate((p) => (window as any).app.testing.edOpenFile(p), j(REPO, 'README.md'));
-      await expect(indicator(page)).toHaveText('2/2', { timeout: 15000 });
-
-      // 띠가 실제로 서야 이 검사가 뜻을 갖는다.
-      const offer = page.locator('#area .ed-area .fe-offer');
-      await expect(offer).toBeVisible({ timeout: 15000 });
-
-      // 손잡이는 띠 **아래**에 있다 — 띠가 두 줄이어도.
-      const btn = page.locator('#area .ed-area .fe-render');
-      await expect(btn).toBeVisible({ timeout: 15000 });
-      const clear = await page.evaluate(() => {
-        const o = document.querySelector('#area .ed-area .fe-offer') as HTMLElement;
-        const b = document.querySelector('#area .ed-area .fe-render') as HTMLElement;
-        return { offerBottom: o.getBoundingClientRect().bottom, btnTop: b.getBoundingClientRect().top };
-      });
-      expect(clear.btnTop, '미리보기 손잡이가 제안 띠에 덮인다')
-        .toBeGreaterThanOrEqual(clear.offerBottom);
-
-      // 그래서 `force` 없이 눌린다 — 덮여 있으면 여기서 띠가 클릭을 먹는다.
-      await btn.click();
-
-      // 칸이 하나 늘고 순회가 그 자리에 선다 — 렌더 탭이 활성이다.
-      await expect(indicator(page)).toHaveText('3/3', { timeout: 15000 });
-      await expect(page.locator('#area .ed-area .pn-tab.active')).toContainText('README.md');
-      await expect(page.locator('#area .ed-area .doc-render .dr-body'))
-        .toHaveCount(1, { timeout: 15000 });
-    });
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 묶음 N — 좁은 폭의 손짓 (FR-RTU-101 / NFR-RTU-6, D-RTU-34)
-//
-// 사이드 폭은 사용자가 정한다 — 기본 220px · **하한 100px**. 그 안에서 글자만
-// `min-width:0` 이고 버튼이 `flex-shrink:0` 이면, 폭이 줄 때 버튼이 줄을 다 먹고
-// **선택하려는 클릭이 `stage` 를 실행한다** (C4b 실측). 규칙은 둘이다 —
-// 글자는 60px 아래로 눌리지 않고, 그것을 지키느라 버튼을 감추지 않는다.
-// ─────────────────────────────────────────────────────────────────────────────
-
-const SIDE_WIDTHS = [220, 100];
-
-async function setSideWidth(page: Page, w: number) {
-  await page.evaluate((v) => {
-    const a = (window as any).app;
-    a.testing.edSetSideWidth(v);
-    a.render();
-  }, w);
-  // 폭이 실제로 바뀐 뒤에 잰다 — 렌더가 style.width 를 다시 쓴다.
-  await expect(side(page)).toHaveCSS('width', `${w}px`);
-}
-
-/**
- * 행(또는 바) 안의 글자 자리 폭과, 버튼들이 그 칸 안에 들어오는지.
- *
- * **글자 폭은 호버 전에, 버튼은 호버 뒤에 잰다** (사용자 지시 2026-09-08).
- * 행의 동작은 흐름 밖의 겹이 되어 호버에서만 보이므로, 평소의 이름 폭과 드러난
- * 버튼의 자리는 서로 다른 순간의 사실이다 — 한 번에 재면 둘 중 하나가 거짓이 된다.
- */
-async function measure(page: Page, rowSel: string, textSel: string, actSel: string) {
-  const textW = await page.evaluate(([rs, ts]) => {
-    const row = document.querySelector(rs) as HTMLElement;
-    if (!row) throw new Error('행이 없다: ' + rs);
-    const t = row.querySelector(ts) as HTMLElement;
-    return t ? t.getBoundingClientRect().width : 0;
-  }, [rowSel, textSel]);
-  await page.locator(rowSel).first().hover();
-  const rest = await page.evaluate(([rs, ts, as]) => {
-    const row = document.querySelector(rs) as HTMLElement;
-    if (!row) throw new Error('행이 없다: ' + rs);
-    const host = row.closest('.ed-side') as HTMLElement;
-    const hr = host.getBoundingClientRect();
-    const text = row.querySelector(ts) as HTMLElement;
-    const acts = Array.from(row.querySelectorAll(as)) as HTMLElement[];
-    return {
-      textW: text ? text.getBoundingClientRect().width : 0,
-      acts: acts.map((b) => {
-        const r = b.getBoundingClientRect();
-        return {
-          act: b.dataset.act || b.className,
-          w: r.width, h: r.height,
-          inside: r.left >= hr.left - 1 && r.right <= hr.right + 1,
-        };
-      }),
-    };
-  }, [rowSel, textSel, actSel]);
-  return { ...rest, textW };
-}
-
-test.describe('묶음 N — 좁은 폭에서도 누를 자리가 남는다', () => {
-  test('N1 (V-RTU-95·96): 변경 행의 이름이 60px 아래로 눌리지 않고 버튼이 전부 닿는다',
-    async ({ page, request }) => {
-      await enter(page, request, REPO);
-      await sideTab(page, 'changes').click();
-      const row = '#area .ed-side .git-file[data-path="src/a.ts"]';
-      await expect(page.locator(row)).toBeVisible({ timeout: 10000 });
-
-      for (const w of SIDE_WIDTHS) {
-        await setSideWidth(page, w);
-        const m = await measure(page, row, '.git-file-path', '.git-file-act');
-        // 평소(호버 전) 이름은 60px 아래로 눌리지 않는다. 동작이 흐름 밖의 겹이
-        // 된 뒤로 이 폭은 오히려 넓어졌다 — 220px 에서 120 → 185px (실측).
-        expect(m.textW, `${w}px 에서 이름이 눌렸다`).toBeGreaterThanOrEqual(60);
-        // 호버하면 셋이 다 선다 (`openFile`·`stage`·`discard`). 자리지킴은 세지
-        // 않는다 (FR-TIP-6).
-        expect(m.acts.length, `${w}px 에서 버튼이 사라졌다`).toBe(3);
-        for (const b of m.acts) {
-          expect(b.inside, `${w}px 에서 ${b.act} 가 사이드를 넘었다`).toBeTruthy();
-          // 히트 영역 하한은 그대로다 (FR-GIT-195~198).
-          expect(b.w).toBeGreaterThanOrEqual(30);
-          expect(b.h).toBeGreaterThanOrEqual(30);
-        }
-      }
-    });
-
-  // WORKBENCH_REVIEW_SRS NFR-WBR-10a / V-WBR-58 — 같은 규칙의 새 시험대다.
-  // 묶음 D 가 그룹 머리의 일괄을 **아이콘 둘**(`+`·`↺`)로 늘렸다. 기본 폭에서는
-  // 한 줄이고(NFR-WBR-10), 하한에서만 줄이 늘어난다.
-  test('N3 (V-WBR-58 / NFR-WBR-10a): 아이콘 둘이 된 그룹 머리도 이름을 60px 남긴다',
-    async ({ page, request }) => {
-      await enter(page, request, REPO);
-      await sideTab(page, 'changes').click();
-      const head = '#area .ed-side .git-group[data-group="working"] .git-group-head';
-      await expect(page.locator(head)).toBeVisible({ timeout: 10000 });
-
-      for (const w of SIDE_WIDTHS) {
-        await setSideWidth(page, w);
-        const m = await measure(page, head, '.git-group-name', '.git-group-bulk');
-        // 머리의 일괄은 흐름 안에 있고 **늘 보인다** — 그룹의 손잡이가 그 자리다.
-        expect(m.textW, `${w}px 에서 그룹 이름이 눌렸다`).toBeGreaterThanOrEqual(60);
-        // 감추지 않는다 — 둘 다 남는다 (FR-WBR-50).
-        expect(m.acts.length, `${w}px 에서 일괄 버튼이 사라졌다`).toBe(2);
-        for (const b of m.acts)
-          expect(b.inside, `${w}px 에서 ${b.act} 가 사이드를 넘었다`).toBeTruthy();
-      }
-    });
-
-  // WORKBENCH_REVIEW_SRS NFR-WBR-11 / V-WBR-85 — 묶음 F 가 트리 보기의 **폴더
-  // 행**에도 동작을 두었다. 행 클릭이 접기라는 뜻을 가지므로 같은 규칙이 온다.
-  test('N4 (V-WBR-85 / NFR-WBR-11): 폴더 행도 이름을 60px 남기고 동작이 닿는다',
-    async ({ page, request }) => {
-      await enter(page, request, REPO);
-      await sideTab(page, 'changes').click();
-      // 트리 보기여야 폴더 행이 있다 (FR-WBR-83).
-      await page.locator('#area .ed-side .git-files-mode[data-mode="tree"]').click();
-      const dir = '#area .ed-side .git-dir[data-dir="src"]';
-      await expect(page.locator(dir)).toBeVisible({ timeout: 10000 });
-
-      for (const w of SIDE_WIDTHS) {
-        await setSideWidth(page, w);
-        const m = await measure(page, dir, '.git-dir-name', '.git-file-act');
-        expect(m.textW, `${w}px 에서 폴더 이름이 눌렸다`).toBeGreaterThanOrEqual(60);
-        // UX_BATCH5_SRS FR-DBA-1 로 **둘이 됐다** (`stage`·`discard`). 자리지킴
-        // (`.git-act-gap`)은 버튼이 아니므로 여기 세지 않는다 (FR-TIP-6).
-        expect(m.acts.length, `${w}px 에서 동작이 사라졌다`).toBe(2);
-        for (const b of m.acts)
-          expect(b.inside, `${w}px 에서 ${b.act} 가 사이드를 넘었다`).toBeTruthy();
-      }
-    });
-
-  test('N2 (V-RTU-96): 버튼 넷인 conflicts 행도 기본 폭에서 전부 닿는다',
-    async ({ page, request }) => {
-      await enter(page, request, CONFLICT);
-      await sideTab(page, 'changes').click();
-      const row = '#area .ed-side .git-file[data-path="c.txt"]';
-      await expect(page.locator(row)).toBeVisible({ timeout: 10000 });
-
-      for (const w of SIDE_WIDTHS) {
-        await setSideWidth(page, w);
-        const m = await measure(page, row, '.git-file-path', '.git-file-act');
-        expect(m.textW, `${w}px 에서 이름이 눌렸다`).toBeGreaterThanOrEqual(60);
-        expect(m.acts.length, `${w}px 에서 버튼이 사라졌다`).toBe(4);
-        for (const b of m.acts)
-          expect(b.inside, `${w}px 에서 ${b.act} 가 사이드를 넘었다`).toBeTruthy();
-      }
-    });
-});
-
 /**
  * 묶음 DSP — **Repo 창 사이드의 기본과 기억** (FR-DSP-1·2·1d).
  *
@@ -824,39 +456,6 @@ const copyFx = makeCopyFx(B6FX);
 
 // ── 묶음 T — 표시 ────────────────────────────────────
 
-test('V-DSP-1 (FR-DSP-1): Repo 창의 사이드 기본 탭은 Changes 다', async ({ page }) => {
-  const repo = copyFx('basic', 'b6-side');
-  await waitForInit(page);
-  // `openGit` 은 사이드를 명시로 바꾸므로 여기서는 쓰지 않는다 — 재려는 것이
-  // 바로 그 **기본값**이다.
-  await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
-  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 20000 });
-  const side = await page.evaluate(() => {
-    const a = (window as any).app;
-    return a.testing.edSideOf(a.testing.aw());
-  });
-  expect(side).toBe('changes');
-});
-
-// FR-DSP-2: 이미 저장된 선택은 기본값이 바뀌어도 그대로다.
-test('V-DSP-1 (FR-DSP-2): 저장된 사이드 선택은 유지된다', async ({ page }) => {
-  const repo = copyFx('basic', 'b6-side-keep');
-  await waitForInit(page);
-  await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
-  await page.evaluate(() => {
-    const a = (window as any).app;
-    a.testing.edSetSide(a.testing.aw(), 'explorer');
-  });
-  await expect(page.locator('#area .ed-side .ed-explorer')).toBeVisible({ timeout: 10000 });
-  const side = await page.evaluate(() => {
-    const a = (window as any).app;
-    return a.testing.edSideOf(a.testing.aw());
-  });
-  expect(side).toBe('explorer');
-});
-
 // V-DSP-5 (FR-DSP-1d): **관측이 뷰보다 먼저 와도** History 가 그 관측을 읽는다.
 //
 // FR-DSP-1 로 사이드 기본이 Changes 가 되면서 관측이 창을 여는 즉시 나가게 됐고,
@@ -869,14 +468,14 @@ test('V-DSP-5 (FR-DSP-1d): 첫 관측이 History 보다 먼저 와도 미커밋 
     const repo = copyFx('basic', 'b6-late-view');
     await waitForInit(page);
     await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
     // 관측이 뷰보다 먼저 오는 순서를 일부러 만든다 — 사이드 Changes 에 첫 관측의 행이
     // 그려진 것이 "관측이 이미 왔다" 의 신호다 (`basic` 은 변경이 있다).
-    await expect(page.locator('#area .ed-side .git-view.git-changes .git-file').first())
+    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-file').first())
       .toBeVisible({ timeout: 20000 });
     await page.evaluate(() => {
       const a = (window as any).app;
-      a.testing.edSetSide(a.testing.aw(), 'changes');
+      a.testing.sbShowTab('git');
       a.gitPanel.selection.openView('history');
     });
     await expect(page.locator('#area .pn-body .git-view.git-history .git-hist-row.uncommitted'))

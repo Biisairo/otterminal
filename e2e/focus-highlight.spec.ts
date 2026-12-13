@@ -53,9 +53,9 @@ async function setup(page: Page) {
   await waitForInit(page);
   await openGit(page, REPO());
   // 탐색기를 한 번 세워 트리가 있게 한 뒤 Changes 로 돌아간다 — 사이드 탭은 자동으로 바뀌지 않는다.
-  await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'explorer') });
+  await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('explorer') });
   await expect(page.locator('.ed-tree .ed-row').first()).toBeVisible({ timeout: 10000 });
-  await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'changes') });
+  await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('git') });
   await page.evaluate(async ([a1, a2]) => {
     const a = (window as any).app;
     await a.editor.file.edOpenFile(a1, { preview: false });
@@ -136,14 +136,14 @@ test.describe('UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7)', () =>
     // Changes 행 클릭 → Diff 미리보기.
     await page.locator('.git-file[data-path="tracked.txt"]').first().click();
     await expect.poll(async () => (await state(page)).changes).toEqual(['tracked.txt']);
-    await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'explorer') });
+    await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('explorer') });
     // Explorer 파일 클릭 → 같은 미리보기 탭이 파일로 바뀐다 (FR-RTB-1). Changes 는 비어야 한다.
     await page.locator('.ed-row', { hasText: 'untracked.txt' }).first().click();
     await expect.poll(async () => (await state(page)).set).toEqual([join(REPO(), 'untracked.txt')]);
     await expect.poll(async () => (await state(page)).changes).toEqual([]);
     // 폴더를 고른 뒤 Changes 행 클릭 → 같은 탭이 다시 Diff 로. Explorer 는 비어야 한다.
     await page.locator('.ed-row', { hasText: '디렉터리 한글' }).first().click();
-    await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'changes') });
+    await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('git') });
     await page.locator('.git-file[data-path="tracked.txt"]').first().click();
     await expect.poll(async () => (await state(page)).changes).toEqual(['tracked.txt']);
     await expect.poll(async () => (await state(page)).set).toEqual([]);
@@ -157,25 +157,25 @@ test.describe('UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7)', () =>
       expect(r.ok(), `editors/add 실패: ${await r.text()}`).toBeTruthy();
       await gotoWithEditors(page);
       await switchToEditorRoot(page, REPO());
-      await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
+      await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
       // 새로고침할 때 **반대쪽** 사이드를 보게 둔다 — 대상 패널이 늦게 서는 경우다.
       if (kind === 'file') {
         await page.evaluate((f) => (window as any).app.editor.file.edOpenFile(f, { preview: false }), TOP());
-        await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'changes') });
+        await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('git') });
       } else {
-        await page.locator('#area .ed-side .git-file[data-path="tracked.txt"]').first().click();
+        await page.locator('#sidebar .ed-side .git-file[data-path="tracked.txt"]').first().click();
         await expect.poll(async () => (await state(page)).changes).toEqual(['tracked.txt']);
         await openExplorer(page);
       }
       // 새로고침 전에 지금 상태의 저장이 서버에 닿게 한다.
       await page.evaluate(() => (window as any).app.wsSave.save());
       await page.reload();
-      await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+      await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
       if (kind === 'file') {
         await openExplorer(page);
         await expect.poll(async () => (await state(page)).set).toEqual([TOP()]);
       } else {
-        await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'changes') });
+        await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('git') });
         await expect.poll(async () => (await state(page)).changes).toEqual(['tracked.txt']);
       }
     });
@@ -183,6 +183,6 @@ test.describe('UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7)', () =>
 });
 
 async function openExplorer(page: Page) {
-  await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'explorer') });
-  await expect(page.locator('#area .ed-tree .ed-row').first()).toBeVisible({ timeout: 10000 });
+  await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('explorer') });
+  await expect(page.locator('#sidebar .ed-tree .ed-row').first()).toBeVisible({ timeout: 10000 });
 }
