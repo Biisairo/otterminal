@@ -191,7 +191,7 @@ test('V-EXC-11: 취소하면 디스크는 그대로고 편집기는 여전히 di
     expect(await dirtyOf(page, 'e.txt'), '쓰지 않았는데 dirty 가 내려갔다').toBe(true);
   });
 
-test('V-EXC-12: 경합으로 저장이 막히면 "저장 후 닫기" 가 탭을 닫지 않는다',
+test('V-EXC-12 (AU-19): 저장 확인은 파일 이름을 말하고, 경합으로 저장이 막히면 "저장 후 닫기" 가 탭을 닫지 않는다',
   async ({ page, request }) => {
     const { root, saved } = await mkroot(request, page, 'closeguard', { 'f.txt': 'before\n' });
     await openFile(page, saved, 'f.txt');
@@ -210,6 +210,10 @@ test('V-EXC-12: 경합으로 저장이 막히면 "저장 후 닫기" 가 탭을 
     }, loc);
 
     // dirty 확인창 → 저장 후 닫기
+    const msg = await page.evaluate(() => (window as any).t('core.close_dirty_file', { name: 'f.txt' }));
+    expect(msg).toContain('f.txt');
+    expect(msg.endsWith('.')).toBe(false);
+    await expect(page.locator('.confirm-msg')).toHaveText(msg);
     await page.locator('.confirm-save').click();
     // 저장이 경합에 걸린다 → 경합 확인창 → 취소
     const modal = page.locator('.ui-modal.fe-conflict');

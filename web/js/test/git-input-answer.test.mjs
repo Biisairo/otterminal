@@ -21,6 +21,8 @@ function setup() {
       GIT_BR_VALIDATE_DEBOUNCE_MS: 200,
       GIT_DIALOG_WHY: 'why',
       GIT_DIALOG_WHY_PENDING: 'pending',
+      GIT_DIALOG_WHY_EMPTY: 'empty',
+      GIT_WHY_EMPTY_PREFIX: 'empty_',
       TIMERS: {
         after(_ms, fn) { timers.push(fn); return timers.length },
         cancel(id) { if (id) timers[id - 1] = null },
@@ -84,6 +86,15 @@ test('거짓 답은 사유 코드의 문구로, 참 답은 열림으로 그린�
   reply(1, answer({ ok: true }));
   await tick();
   assert.deepEqual(dialog.painted.at(-1), { kind: '', why: '' });
+});
+
+test('AU-19: 빈 입력 사유(empty_*)는 empty 종류로 그린다 — 대화상자가 입력 전에는 문구를 숨긴다', async () => {
+  const { ans, dialog, flush, reply, answer } = setup();
+  ans.why({ name: '' }, dialog);
+  flush();
+  reply(0, answer({ ok: false, why: 'empty_name' }));
+  await tick();
+  assert.deepEqual(dialog.painted.at(-1), { kind: 'empty', why: '이름을 적으세요' });
 });
 
 test('판정에 쓰이는 입력이 같으면 다시 묻지 않는다', () => {
