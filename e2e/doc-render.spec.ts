@@ -104,7 +104,7 @@ async function enter(page: Page, request: APIRequestContext) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, ROOT);
   await openExplorerSide(page);
@@ -171,7 +171,6 @@ test.describe('문서 렌더 뷰', () => {
     expect(kinds).toHaveLength(2);
     expect(kinds.find(k => k.render)!.active).toBeTruthy();
     expect(kinds.filter(k => k.render)).toHaveLength(1);
-    // FR-DRV-9: 새 탭 타입을 만들지 않았다.
     expect(kinds.every(k => k.type === 'editor')).toBeTruthy();
   });
 

@@ -1604,7 +1604,7 @@ function load9k1(globals = {}) {
       App: class App extends App9k {}, TIMERS: { disposeOwner() {}, frame() {}, after() { return { stop() {} } } },
       WINDOW_TYPE_EDITOR: 'editor', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_TERMINAL: 'terminal',
       REPO_SIDE_EXPLORER: 'explorer', REPO_SIDE_DEFAULT: 'explorer', REPO_SIDE_TABS: [{ id: 'explorer' }, { id: 'git' }],
-      panesOf: (l) => (l ? [l] : []),
+      panesOf: (l) => (l ? [l] : []), findPane: (l, id) => (l && l.id === id ? l : null),
       document: { hidden: false, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
       ...globals,
     },
