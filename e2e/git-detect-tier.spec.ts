@@ -167,7 +167,7 @@ test('V-GDT-12 (FR-GDT-21): 빈 저장소에서 History 가 "커밋이 아직 �
     const dir = freshDir(join(FIXTURES, 'copy-gdt-empty'));
     execFileSync('git', ['init', '-q', '-b', 'main', dir]);
     // **`realPath` 를 지난다** — 서버가 저장하는 것과 같은 모양이어야
-    // `edWindowFor` 가 방금 더한 창을 찾는다 (`makeCopyFx` 와 같은 규약).
+    // `openGit` 이 방금 더한 저장소를 찾는다 (`makeCopyFx` 와 같은 규약).
     const repo = realPath(dir);
     await waitForInit(page);
     await openGit(page, repo);

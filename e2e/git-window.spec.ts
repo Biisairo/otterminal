@@ -16,7 +16,7 @@ test.afterAll(() => {
 const fx = (name: string) => realPath(join(FIXTURES, name));
 
 /**
- * GIT_M1_STEP3_CONTRACT §6 — **Repo 창의 골격.** 검증 V8·V19·V21.
+ * GIT_M1_STEP3_CONTRACT §6 — 검증 V8·V19·V21.
  *
  * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-70 / D-RTU-1).** 이 묶음이 재던 것은 옛
  * `WINDOW_TYPE_GIT` 창의 성질이었다 — 워크스페이스에 하나, 고정 탭 일곱, 닫히지도
@@ -36,11 +36,11 @@ const fx = (name: string) => realPath(join(FIXTURES, name));
  *   E8  개정 — 새로고침이 뷰 탭과 활성 탭을 보존한다
  */
 
-// FR-RTU-72: 경로 없이는 열 수 없다 — 창의 신원이 루트다 (D-RTU-18).
+// FR-RTU-72: 경로 없이는 열 수 없다.
 const openRepo = (page: Page, repo: string) =>
   page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
 
-// 그 루트의 Repo 창 수. 재조정이 같은 루트를 둘로 만들지 않는다 (FR-RTU-63).
+// 그 루트의 수. 재조정이 같은 루트를 둘로 만들지 않는다 (FR-RTU-63).
 const repoWindowCount = (page: Page, repo: string) =>
   page.evaluate((r: string) => {
     const a = (window as any).app;
@@ -81,7 +81,7 @@ test.describe('묶음 D — Repo 창 골격', () => {
     expect(shape!.tabs, '터미널 탭이 정리 과정에서 사라졌다').toBe(1);
     expect(shape!.type, 'type 이 없는 창에 값이 주입됐다').toBeUndefined();
 
-    // 같은 워크스페이스에서 Repo 창을 열어도 기존 창은 남는다.
+    // 같은 워크스페이스에서 저장소를 열어도 기존 창은 남는다.
     const repo = fx('basic');
     await openRepo(page, repo);
     expect((await plainWindows(page)).length).toBe(1);

@@ -117,10 +117,10 @@ class GitSelection extends GitPart {
    *
    * **표면이 둘이다** (REPO_TAB_UNIFY_SRS FR-RTU-73).
    *
-   *   Repo 창(`this.root` 있음)  본문에 그 뷰의 탭을 연다. 없으면 만든다
-   *   옛 Git 창(`root` 없음)     고정 탭 7개 중 하나를 활성화한다 (FR-GIT-28)
+   *   `root` 있음             본문에 그 뷰의 탭을 연다. 없으면 만든다
+   *   옛 Git 창(`root` 없음)  고정 탭 7개 중 하나를 활성화한다 (FR-GIT-28)
    *
-   * Changes 는 Repo 창에서 **사이드에만** 있으므로(FR-RTU-32) 탭으로 열지 않고
+   * Changes 는 **사이드에만** 있으므로(FR-RTU-32) 탭으로 열지 않고
    * 사이드를 그쪽으로 돌린다 — 그러지 않으면 "Changes 를 열었는데 아무 일도
    * 없다" 가 된다.
    */

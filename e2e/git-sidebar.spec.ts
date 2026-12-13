@@ -98,16 +98,16 @@ test.describe('묶음 B — 좌측 GIT 섹션', () => {
     const root = await pin(request, makeRepo('otter-repo-flw4-'));
     await openGitTab(page);
     await pinned(page, root).click();
-    // FR-RTU-72: 행 클릭은 **그 경로의 Repo 창으로 전환**한다. 뷰 탭은 열지
+    // FR-RTU-72: 행 클릭은 **그 경로를 고른다.** 뷰 탭은 열지
     // 않는다 — 그것은 Changes 사이드의 아이콘 줄이 하는 일이다 (FR-RTU-21).
     await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
-    // `edOpenWindow` 는 목록에 없던 경로면 종단을 지나므로 비동기다 — 값이
+    // `openGitWindow` 는 목록에 없던 경로면 종단을 지나므로 비동기다 — 값이
     // 앉기를 기다린다.
     await expect
       .poll(() => page.evaluate(() => (window as any).app.gitPanel?.repo), { timeout: 10000 })
       .toBe(root);
 
-    // 핀을 눌러 그 저장소의 Repo 창이 활성이 됐다 — 터미널로 돌아가야 cd 를 칠 수 있다.
+    // 터미널로 돌아가야 cd 를 칠 수 있다.
     const other = makeRepo('otter-repo-flw4b-');
     await page.evaluate((id) => (window as any).app.layout.switchWindow(id), termWin);
     await page.waitForSelector('#area .pn.focused .xterm-screen', { state: 'visible', timeout: 15000 });
@@ -164,8 +164,8 @@ test.describe('묶음 B — 좌측 GIT 섹션', () => {
     const gid = await page.evaluate(() => (window as any).app.ws.activeWindow);
 
     await item.click();
-    // FR-RTU-72: 그 경로의 Repo 창이 활성이 된다. 옛 `gitWindow()` 는 사라졌다
-    // (FR-RTU-70) — 창의 신원은 **루트**다 (D-RTU-18).
+    // FR-RTU-72: 그 경로를 고른다. 옛 `gitWindow()` 는 사라졌다
+    // (FR-RTU-70).
     await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
     await expect.poll(() => page.evaluate(() => (window as any).app.gitPanel.repo)).toBe(root);
     expect(await page.evaluate(() => (window as any).app.ws.activeWindow)).toBe(gid);
@@ -544,9 +544,7 @@ test.describe('UI 개정 — 핀 드래그 정렬 (FR-GIT-223)', () => {
 
     // 서버가 권위로 쓴다 (O1) — 새로고침해도 남는다.
     await page.reload();
-    // **터미널을 기다리지 않는다.** 새로고침 뒤 활성 창은 Repo 창일 수 있고
-    // (D-RTU-18: 신원이 루트다) 그 창에는 포커스된 터미널 칸이 없다 (FR-EDT-55).
-    // 이 시험이 기다려야 하는 것은 사이드바 목록이 서는 것뿐이다.
+    // **터미널을 기다리지 않는다.** 이 시험이 기다려야 하는 것은 사이드바 목록이 서는 것뿐이다.
     await openGitTab(page);
     await expect.poll(() => pinOrder(page), { timeout: 20000 }).toEqual([a, c, b]);
   });

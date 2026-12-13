@@ -1864,7 +1864,7 @@ test('TC-FEA-3(9k-2): 옮긴 묶음의 계약 이름이 App 원형에서 함수�
   for (const n of names) assertContractOwner(n, ctx.App.prototype);
 });
 
-// ── 9k-3: Repo 창 — Diff 탭 · 미리보기 탭 ───────────────────────────────────────────────────
+// ── 9k-3: Diff 탭 · 미리보기 탭 ───────────────────────────────────────────────────
 
 const DELEGATES_9K3 = {
   repoWin: ['diffTabKey', 'gitDiffOpen', 'gitDiffStep', 'gitDiffPin', 'gitDiffTabPin', 'gitDiffPanelFor', '_gitDiffPanelOf',

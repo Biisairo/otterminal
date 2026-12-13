@@ -1,7 +1,7 @@
 /**
  * Remote Terminal — 편집기 상수 (constants.js 에서 분리)
  *
- * 탐색기·Repo 창·미리보기 탭·파일 조작·변경 표시는 `constants-explorer.js`(editor 묶음)다
+ * 탐색기·미리보기 탭·파일 조작·변경 표시는 `constants-explorer.js`(editor 묶음)다
  * (REFACTOR3_FE_REST5_SRS FR-FR5-20). 그 가운데 부팅 코드가 읽는 것은 이 파일 끝에 있다(PERF 3.4.7, D-32).
  * 그 `ED_DD_AXIS` 가 `GIT_AXIS` 를 참조하므로 이 파일은 `constants-git*.js` **뒤**에 로드된다
  * (`const` 이므로 TDZ 에 걸린다).
@@ -308,7 +308,7 @@ const EXPLORER_FS_CHANGES_DELAY_MS=500;
 // FR-ELR-67: 문서 하나에 다시 읽기는 실행 중 하나 + 대기 하나까지다 (VS Code
 // `textFileEditorModelManager.ts` `queueModelReload`).
 const EDITOR_DOC_RELOAD_QUEUE=2;
-// ── Repo 창의 사이드 (REPO_TAB_UNIFY_SRS 묶음 W) ──
+// ── 사이드 (REPO_TAB_UNIFY_SRS 묶음 W) ──
 //
 // 좌측은 **탭 교체**다 (D-RTU-3). 세로로 쌓으면 파일 목록도 변경 목록도 절반
 // 높이가 되어 어느 쪽도 한눈에 들어오지 않는다.

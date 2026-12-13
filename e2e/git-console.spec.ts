@@ -131,9 +131,8 @@ test.describe('묶음 Q — Console 탭', () => {
     const hasAdd = async () => (await argvs(page)).some((t) => t.includes('add'));
     await expect.poll(hasAdd, { timeout: 15000 }).toBe(true);
 
-    // **리포를 바꾸는 길은 그 저장소의 Repo 창이다** (REPO_TAB_UNIFY_SRS
-    // FR-RTU-70·72). 종전에는 여기서 `setRepo(b)` 를 불렀으나 그 호출은 아무
-    // 일도 하지 않았다 — Repo 창의 패널은 저장소가 고정이라 `setRepo` 가 첫
+    // REPO_TAB_UNIFY_SRS FR-RTU-70·72: 종전에는 여기서 `setRepo(b)` 를 불렀으나 그 호출은 아무
+    // 일도 하지 않았다 — `root` 가 있는 패널은 저장소가 고정이라 `setRepo` 가 첫
     // 줄에서 반환하고(FR-RTU-60), 그것이 돌던 옛 `WINDOW_TYPE_GIT` 창은
     // 사라졌다.
     await openGit(page, b);

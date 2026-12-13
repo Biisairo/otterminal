@@ -61,7 +61,7 @@ Object.assign(Renderer.prototype, {
       // 패널은 **(루트, 칸)마다** 있다 (FR-SVS-40·42 + FR-RTU-60). 루트는 **이 탭이
       // 있는 창**의 것이다 — 그리는 중인 창이 활성 창이 아닐 수 있다(슬롯).
       const root=at.root||'';
-      // UX_BATCH12_SRS FR-RTB-7: Repo 창의 Diff 탭은 탭마다 전용 패널이다.
+      // UX_BATCH12_SRS FR-RTB-7: Diff 탭은 탭마다 전용 패널이다.
       const p=(root&&at.gitView==='diff')?this.app.repoWin.gitDiffPanelFor(root,slot,at):this.app.git.surfaces.gitPanelAt(root,slot);
       if(p.diffTabId) diffPanel=p;
       el=p.viewRoots.elFor(at.gitView);
@@ -146,7 +146,7 @@ Object.assign(Renderer.prototype, {
 
   /**
    * 아직 실리지 않은 화면 `name` 의 자리표시를 돌려주고 묶음을 싣기 시작한다. 부르는 쪽이 먼저
-   * `Screens.ready` 로 묻는다 — 탭 본문(`_mountTabBody`)과 Editor 창의 사이드(`_rSide`)가 부른다.
+   * `Screens.ready` 로 묻는다 — 탭 본문(`_mountTabBody`)과 사이드바(`_sbWait`)가 부른다.
    * 실리면 `app.render()` 를 한 번 부른다 — 그 그리기가 실제 본문을 붙인다. 실패는 기억하지 않는다(다음
    * 그리기가 다시 싣는다).
    *

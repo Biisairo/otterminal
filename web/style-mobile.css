@@ -191,7 +191,7 @@ body.mobile #add-sandbox-window{min-height:var(--touch-min);padding:0 var(--sp-6
      이유:     키바의 키는 터미널에만 간다 — 다른 자리에서는 눌러도 아무 일이 없는 줄이다 */
 body.mobile.m-no-kb #mobile-keybar.mobile-only:not([hidden]){display:none !important}
 body.mobile.m-no-kb{padding-bottom:calc(var(--m-bb-h) + env(safe-area-inset-bottom, 0px))}
-/* UX_AUDIT_FIX_SRS FR-UXF-90 (D-30): 모바일은 상태바 줄이 없다 — 터미널이 그 높이를 갖는다. 연결·cwd 는 상단바, 새 판은 ☰ 와 서랍 바닥이다.
+/* UX_AUDIT_FIX_SRS FR-UXF-90 (D-30): 모바일은 상태바 줄이 없다 — 터미널이 그 높이를 갖는다. 연결·cwd 는 상단바, 새 판은 아래 막대와 서랍 바닥이다.
      이전 동작: 키바 위 한 줄에 연결·cwd 와 새 판 배지가 섰다(FR-MUX-30), 시트가 열리면 감췄다 */
 body.mobile #status-bar{display:none}
 /* FR-MUX-51: 길게 눌러 메뉴를 여는 자리에서 iOS 의 글자 선택·콜아웃이 먼저 뜨지 않게 한다. */
@@ -199,7 +199,7 @@ body.mobile :is(.pn-tab,.git-file,.git-dir,.ed-row,.git-hist-row,.sbl-item){-web
 /* FR-UXF-91: 창 이름 앞의 연결 점. 색은 상태바의 `.sb-dot` 과 같다. */
 body.mobile #topbar .m-conn-dot.mobile-only{display:inline-block !important;flex:0 0 auto;width:8px;height:8px;margin:0 var(--sp-1) 0 var(--sp-2);border-radius:50%;background:var(--danger)}
 body.mobile #topbar .m-conn-dot.ok{background:var(--term-green)}
-/* FR-UXF-92: 새 판 — ☰ 위의 점과 서랍 바닥의 링크(배지와 같은 모양). */
+/* FR-UXF-92: 새 판 — 아래 막대 '창' 칸 위의 점과 서랍 바닥의 링크(배지와 같은 모양). */
 .m-update-dot:not([hidden]){position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--term-green)}
 body.mobile #sb-bottom #m-update-link.mobile-only:not([hidden]){display:inline-flex !important;align-items:center;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 

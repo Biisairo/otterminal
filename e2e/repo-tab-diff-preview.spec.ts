@@ -1,5 +1,5 @@
 /**
- * UX_BATCH12_SRS §3.5f FR-RTB — Repo 창의 탭: Diff 탭 다중화와 미리보기·고정 (묶음 2).
+ * UX_BATCH12_SRS §3.5f FR-RTB — Diff 탭 다중화와 미리보기·고정 (묶음 2).
  *
  * TC-RTB-3: Diff 미리보기는 칸에 하나이고 대상만 바뀐다. 고정하면 Diff 탭이 여럿 선다 (FR-RTB-1·7).
  * TC-RTB-2: Changes 행 더블클릭이 Diff 를 고정한다 (FR-RTB-6 ③).

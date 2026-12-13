@@ -216,7 +216,7 @@ test.describe('데스크톱 — 머리의 자리와 History 이식', () => {
    * **V9 는 폐기됐다** (REPO_TAB_UNIFY_SRS FR-RTU-24 / D-RTU-18).
    *
    * "리포 없음" 은 옛 Git 창의 상태였다 — 그 창은 리포를 갈아타므로 아무것도
-   * 고르지 않은 순간이 있었다. Repo 창의 저장소는 **창의 루트**이므로 비어 있을
+   * 고르지 않은 순간이 있었다. `root` 가 있는 패널의 저장소는 **그 루트**이므로 비어 있을
    * 수 없고(`repo` getter 가 root 를 준다) `gitPanel.setRepo(null)` 은 조기
    * 반환한다. 그 자리를 대신하는 화면은 "이 폴더는 저장소가 아니다 + git init"
    * 이며 `repo-tab.spec.ts` C2 가 검증한다 (V-RTU-24·25).

@@ -237,8 +237,8 @@ test.describe('묶음 SBC — 부수 효과 (FR-SBC-19·20)', () => {
     expect(await page.evaluate(() => (window as any).__fits)).toBe(0);
   });
 
-  // FR-SBC-20: 모바일에서 사이드바는 드로어이고 여는 손잡이를 `#m-drawer-toggle`
-  // 이 이미 갖고 있다. 두 규약이 겹치면 드로어를 연 채 접힌 상태가 된다.
+  // FR-SBC-20: 모바일에서 사이드바는 드로어이고 여는 손잡이를 `#m-bottom-bar`
+  // 가 이미 갖고 있다. 두 규약이 겹치면 드로어를 연 채 접힌 상태가 된다.
   test('SBC12 (V-SBC-10): 모바일에서는 경계 손잡이가 없고 드로어만 있다', async ({ page }) => {
     await waitForInit(page, { mobile: true });
     // 접기 버튼은 아예 없어졌다 (FR-SBC-7 개정). 모바일에서 남는 것은 드로어다.

@@ -162,7 +162,7 @@ class GitPoll extends GitPart {
     const w=this.p.root?null:this.app.git.gitWindow();
     if(!this.p.root&&(!w||!this.app.slot.windowVisible(w.id))) return false;
     // 창이 보이는 것과 **이 패널의 표면**이 보이는 것은 다르다. 표면은 둘이다 — 본문으로 깬 git 뷰 탭(생명주기,
-    // PERF M3 §3.5)과 Repo 창의 Changes 사이드.
+    // PERF M3 §3.5)과 Changes 사이드.
     //   이전: 창의 어느 pane 에든 git 탭이 **있으면** 보는 것으로 읽었다 — 다른 탭 뒤에 가려져도 구독·회복 주기를 쥐었다
     //   새:   본문이 깨 있거나(가려지고 2초 뒤 잠든다) 사이드가 Changes 일 때만이다
     //   이유: 잠든 화면은 구독·타이머를 갖지 않는다(FR-SPA-3)
@@ -434,9 +434,9 @@ class GitPoll extends GitPart {
     this._fail();
     if(code==='not_a_git_repo'){
       this.p._errMsg=GIT_ERR_NOT_REPO; this.p._status=null;
-      // REPO_TAB_UNIFY_SRS FR-RTU-25: Repo 창은 **그 자리에서 만들 수 있다.**
+      // REPO_TAB_UNIFY_SRS FR-RTU-25: `root` 가 있는 패널은 **그 자리에서 만들 수 있다.**
       // `setRepo(null)` 은 옛 표면의 처리다 — 거기서는 활성 리포를 놓는 것이
-      // 곧 "고를 자리로 돌아간다" 였지만, Repo 창의 저장소는 창의 루트라
+      // 곧 "고를 자리로 돌아간다" 였지만, 이 패널의 저장소는 그 루트라
       // 놓을 대상이 없다 (그래서 `setRepo` 도 no-op 이다).
       this.p._notRepo=true;
       this.p.setRepo(null);

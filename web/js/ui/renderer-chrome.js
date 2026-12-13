@@ -4,7 +4,7 @@
  * `renderer.js` 에서 **구간 이동**했다 (STRUCTURE_CLEANUP_SRS FR-STR-44).
  *
  * 본문이 아닌 것들이다 — 사이드바 탭(GIT_SIDEBAR_TABS_SRS FR-SBT-1·14) · 목록 ·
- * 창 이름(FR-STB-6) · 탑바 · Repo 창의 사이드와 그 손잡이(FR-RTU-11·12).
+ * 창 이름(FR-STB-6) · 탑바 · 사이드(FR-RTU-11·12).
  * 칸과 pane 은 각각 `renderer-layout.js`·`renderer-pane.js` 다.
  *
  * 로드 순서: `renderer.js` **뒤**.
@@ -270,8 +270,7 @@ Object.assign(Renderer.prototype, {
    * 상단바 높이(32px)가 세로 분할을 담지 못해 기각됐다 (D-2).
    *
    * 사각형은 **칸 수가 바뀔 때만** 다시 만든다. 매 render 마다 갈아치우면
-   * mousedown↔mouseup 사이에 요소가 사라져 `click` 이 아예 만들어지지 않는다
-   * (`_rSide` 머리말의 `GP-6`).
+   * mousedown↔mouseup 사이에 요소가 사라져 `click` 이 아예 만들어지지 않는다.
    */
   _rSlotMarker(n){
     const box=document.getElementById('slot-marker');

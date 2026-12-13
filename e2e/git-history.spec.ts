@@ -393,7 +393,7 @@ test.describe('16단계 — History 탭', () => {
     await setFilter(page, 'path', 'f7.txt');
     await expect.poll(() => loadedCount(page), { timeout: 20000 }).toBeLessThan(300);
 
-    // **리포 전환은 창 전환이다** (FR-RTU-72). `gitPanel.setRepo` 는 Repo 창의
+    // **리포 전환은 창 전환이다** (FR-RTU-72). `gitPanel.setRepo` 는 `root` 가 있는
     // 패널에서 조기 반환하므로 그 자리에 두면 아무 일도 하지 않는다.
     await openHistory(page, fx('basic'));
     // 필터가 남아 새 리포의 목록을 조용히 걸러내면 요구사항 실패다.

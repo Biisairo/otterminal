@@ -424,7 +424,7 @@ test.describe('묶음 N — I7 Worktrees 제거·동작 (FR-GIT-243·244)', () =
     await row2.locator('.git-wt-act[data-act="term"]').click();
     await expect.poll(terms, { timeout: 20000 }).toBe(before + 1);
 
-    // 활성 리포로 열기 — 그 경로의 Repo 창으로 간다 (FR-RTU-72).
+    // 활성 리포로 열기 — 그 경로를 고른다 (FR-RTU-72).
     await backToWorktrees(page, repo);
     const rowOpen = wt(page).locator('.git-wt-row').filter({ hasText: 'v151-acts' });
     await rowOpen.hover();

@@ -62,10 +62,10 @@ async function openGitView(page: Page, repo: string, view: string) {
     new RegExp('git-' + view));
 }
 
-// Repo 창을 칸 1 에 두고 **칸 0(터미널 창)에 선다.** 접수한 배치 그대로다.
+// git 탭을 든 창을 칸 1 에 두고 **칸 0(터미널 창)에 선다.** 접수한 배치 그대로다.
 //
 // **개정 (REPO_TAB_UNIFY_SRS FR-RTU-70).** 옛 `gitWindow()` 는 `null` 이다 —
-// git 표면을 든 창은 **활성 Repo 창**이며 `openGit` 이 그것을 세워 두었다.
+// git 표면을 든 창은 **활성 창**이며 `openGit` 이 그것을 세워 두었다.
 async function splitWithGitAside(page: Page) {
   return page.evaluate(() => {
     const app = (window as any).app;
@@ -86,7 +86,7 @@ const histSubjects = (page: Page) =>
 /**
  * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-60·65).** `app.gitPanel` 은 **활성 창의**
  * 패널이다 — 이 배치에서 활성 창은 터미널 칸이므로 그것을 읽으면 늘 거짓이다.
- * 재려는 것은 "**눈앞에 있는** Repo 창의 패널이 관측을 계속하는가" 이므로
+ * 재려는 것은 "**눈앞에 있는** 패널이 관측을 계속하는가" 이므로
  * 그 저장소의 패널을 직접 본다.
  */
 const pollOk = (page: Page, repo: string, slot = 1) =>
@@ -181,7 +181,7 @@ test.describe('M6 — 보이면 갱신된다', () => {
     const repo = copyFx('with-remote', 'slr-62');
     await waitForInit(page);
     await openGitView(page, repo, 'history');
-    // 그 Repo 창이 활성이면 돈다. 단일 슬롯이므로 칸은 0 이다.
+    // 그 창이 활성이면 돈다. 단일 슬롯이므로 칸은 0 이다.
     expect(await pollOk(page, repo, 0)).toBe(true);
     // 다른 창으로 가면 돌지 않는다 — 단일 슬롯에서는 그 창이 화면에서 사라진다.
     await page.evaluate(() => {

@@ -108,8 +108,8 @@ test.describe('묶음 I — I1 Open File (FR-GIT-236)', () => {
     }), { timeout: 20000 }).toBe('ok');
 
     // **개정 (REPO_TAB_UNIFY_SRS FR-RTU-70).** 옛 Git 창은 사라졌으므로 "그 창의
-    // 고정 탭이 그대로다" 를 잴 대상이 없다. 남는 계약은 FR-EDT-94 다 — 편집기
-    // 탭은 **Repo 창**에 열린다. 위의 poll 이 이미 그것을 못박았다.
+    // 고정 탭이 그대로다" 를 잴 대상이 없다. 남는 계약은 FR-EDT-94 다. 위의
+    // poll 이 이미 그것을 못박았다.
   });
 
   test('V133 (FR-GIT-236): 디렉터리 행·그룹 머리에는 Open File 이 없고, 인라인 버튼과 우클릭 메뉴가 같은 함수를 지난다', async ({ page }) => {

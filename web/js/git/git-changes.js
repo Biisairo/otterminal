@@ -88,7 +88,7 @@ class GitChanges extends GitPart {
       return;
     }
     // FR-RTU-25: 저장소가 아닌 자리다. **그 사실만 말하고 끝내지 않는다** —
-    // 여기서 만들 수 있으므로 그 길을 함께 둔다. Repo 창에서만 그린다: 옛
+    // 여기서 만들 수 있으므로 그 길을 함께 둔다. `root` 가 있는 패널에서만 그린다: 옛
     // 표면에는 "어느 폴더를 저장소로 만드는가" 라는 대상이 없다.
     if(this.p.root&&this.p._notRepo){ this._renderInit(el); return }
     if(el.dataset.built!=='1') this._buildChanges(el);

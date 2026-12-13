@@ -83,7 +83,7 @@ class SlotOps extends Controller {
   /**
    * FR-SVS-61: `deferRender` 면 **누른 그 한 번이 목적한 일을 한다.**
    *
-   * mousedown 에서 곧바로 `render()` 를 돌면 `.slot`·`.pn`·`.ed-win` 이 지워지고
+   * mousedown 에서 곧바로 `render()` 를 돌면 `.slot`·`.pn` 이 지워지고
    * 다시 만들어진다. mousedown 을 받은 요소가 그때 문서에서 떨어지므로 브라우저는
    * click 을 발생시키지 않고, 다른 칸의 탭·탐색기 행을 누른 첫 클릭이 통째로
    * 사라졌다 (§2.11).

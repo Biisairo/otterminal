@@ -45,8 +45,7 @@ const git = (repo: string, ...args: string[]) =>
 test.beforeAll(() => { mkdirSync(ROOT, { recursive: true }) });
 test.afterAll(() => { rmTree(ROOT) });
 
-// 편집기를 세우고 그것이 뜰 때까지 기다린다. `openGit` 이 Repo 창을 세우므로
-// 그 안의 편집기 탭이 이 파일을 연다 (FR-EDD-3 의 창 루트가 그 창의 것이다).
+// 편집기를 세우고 그것이 뜰 때까지 기다린다.
 async function openFile(page: Page, repo: string, rel: string) {
   await openGit(page, repo);
   await page.evaluate((f) => (window as any).app.testing.edOpenFile(f), join(repo, rel));

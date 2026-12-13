@@ -27,10 +27,7 @@ class GitController extends Controller {
   /**
    * 지금 보고 있던 리포가 목록에서 사라졌을 때 떠나는 자리.
    *
-   * **REPO_TAB_UNIFY_SRS FR-RTU-70 으로 할 일이 없어졌다.** 옛 Git 창은 리포를
-   * 갈아타는 창이라 "보고 있던 것이 사라졌다" 는 상태가 있었지만, Repo 창은
-   * 저장소 하나에 창 하나라 그 창 자체가 재조정으로 사라진다 — 그 처리는
-   * `_edAfterChange` 가 목록이 바뀌는 모든 경로에서 이미 한다.
+   * **REPO_TAB_UNIFY_SRS FR-RTU-70 으로 할 일이 없어졌다.**
    *
    * 자리를 남겨 두는 이유는 호출자(`gitUnpin`)가 하나 있기 때문이다. 지우면서
    * 그쪽 배선까지 건드리면 이 마일스톤의 범위를 넘는다.
@@ -55,7 +52,7 @@ class GitController extends Controller {
   }
 
   /**
-   * REPO_TAB_UNIFY_SRS FR-RTU-72: **그 저장소의 Repo 창으로 간다.**
+   * REPO_TAB_UNIFY_SRS FR-RTU-72: **그 저장소를 고른다.**
    *
    * 이름과 계약(경로 하나를 받아 그 표면을 연다)은 그대로 두었다 — 부르는 자리가
    * 셋이기 때문이다: 사이드바 행, `otterctl`, e2e. 달라진 것은 가는 곳뿐이다.
@@ -288,7 +285,7 @@ Object.defineProperty(App.prototype,'gitPanel',{
   /**
    * FR-RTU-65: 포커스 칸에서 **지금 보고 있는 git 표면**의 패널이다.
    *
-   * 활성 창이 Repo 창이면 그 루트의 것이고, 아니면 옛 Git 창의 자리('')다.
+   * 고른 저장소(`repoSel`)의 것이다.
    * 터미널 창에 서 있을 때도 유효한 패널을 주어야 한다 — 상태바 chip 과
    * 사이드바 배지가 창을 보지 않을 때도 이 값을 딛는다 (git-poll 의 signal
    * 주석과 같은 근거).

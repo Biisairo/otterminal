@@ -45,8 +45,8 @@ function normalizeLayout(n) {
  * REPO_TAB_UNIFY_SRS FR-RTU-70·75: **Git 창을 걷어낸다.**
  *
  * 종전에는 Git 창 안의 남의 탭(터미널·편집기)을 일반 창으로 옮기고 창은 남겼다
- * (FR-GIT-186). 이제 창 자체가 사라진다 — 저장소마다 Repo 창이 있고 git 뷰는
- * 그 본문의 탭이므로(FR-RTU-30) 이 창에는 갈 곳도 올 곳도 없다.
+ * (FR-GIT-186). 이제 창 자체가 사라진다 — git 뷰는
+ * 칸의 탭이므로(FR-RTU-30) 이 창에는 갈 곳도 올 곳도 없다.
  *
  * **고정 뷰 탭은 버린다** (D-RTU-14). 전부 재현 가능하고 옮길 자리도 없다.
  * 남의 탭만 일반 창으로 건져 낸다 — 그쪽은 사용자가 만든 것이라 사라지면 안 된다.
@@ -65,8 +65,7 @@ function migrateGitWindows(windows,mkWindow){
     for(const p of panesOf(s.layout))
       for(const tab of (p.tabs||[])) if(tab&&tab.type!==TAB_TYPE_GIT) out.push(tab);
     if(out.length){
-      // 받는 곳은 **일반 창**이다 — Repo 창에는 터미널 탭이 들어갈 수 없다
-      // (FR-RTU-16).
+      // 받는 곳은 **일반 창**이다.
       let dst=windows.find(w=>w&&w.type!==WINDOW_TYPE_GIT&&w.layout);
       if(!dst) dst=mkWindow&&mkWindow();
       const dp=dst&&firstPane(dst.layout);
@@ -296,7 +295,7 @@ function mergeUnseenTabs(lw,rw,seenTabs,remTabs){
       const tab=tabs[i];
       if(!tab||!tab.id||remTabs.has(tab.id)||seenTabs.has(tab.id)) continue;
       // FR-OPL-6: 같은 id 의 칸 → 첫 칸 → 칸이 없으면 로컬 칸을 그대로 옮긴다.
-      // 마지막 갈래는 `layout:null` 로 태어나는 Repo 창의 첫 탭이 정확히 그것이다
+      // 마지막 갈래는 `layout:null` 로 태어나는 창의 첫 탭이 정확히 그것이다
       // (FR-EDT-55 · `edEnsurePane`).
       let dst=rById.get(lp.id)||rPanes[0]||null;
       if(!dst){

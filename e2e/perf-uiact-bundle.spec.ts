@@ -4,7 +4,7 @@ import { test, expect, waitForInit } from './fixtures';
 
 // PERF 3.4.12.10 — 사용자 동작·채팅 부품 묶음 (perf/M3_BOOT_SCOPE.md §3 `uiact`·`chat`, D-47).
 //
-// 끌어 놓기의 옮기기·주의 센터 그리기·경로 후보·터미널 올리기/내려받기의 본체는 `[uiact]`, 채팅 창 열기·사람 명령·
+// 끌어 놓기의 옮기기·주의 센터 그리기·경로 후보·터미널 올리기/내려받기의 본체는 `[uiact]`, 방 탭 열기·사람 명령·
 // 망 그림 계산은 `[chat]` 이다. 처음 쓸 때 싣는다. 데스크톱은 addon-webgl 을 종전대로 부팅 때 받는다(D-40).
 
 const UIACT = /\/b\/uiact\.js(\?|$)/;

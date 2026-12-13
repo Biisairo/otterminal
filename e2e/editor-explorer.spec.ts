@@ -543,8 +543,7 @@ test.describe('묶음 X — 다시 그리기와 실패의 회복 (FR-EDT-66·69)
   test('X14 (FR-EDT-66): 바깥 render 가 인라인 입력의 포커스·선택을 깨뜨리지 않는다',
     async ({ page, request }) => {
       await enterExplorer(page, request, PLAIN);
-      // FR-EDT-81 의 인라인 입력. `_rLayout` 은 매 render 마다 `.ed-win` 을
-      // 떼었다 붙이므로(renderer.js) 그 순간 입력이 문서에서 떨어진다.
+      // FR-EDT-81 의 인라인 입력.
       await page.locator('.ed-head-new-file').click();
       const inp = page.locator('.ed-tree .ed-input');
       await expect(inp).toBeFocused();

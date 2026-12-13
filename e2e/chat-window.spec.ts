@@ -1,4 +1,4 @@
-// CHAT_WINDOW_SRS — 채팅 창 (TC-CW-1·2·7·8·9·10)
+// CHAT_WINDOW_SRS — 채팅 (TC-CW-1·2·7·8·9·10)
 import { Page } from '@playwright/test';
 
 import { test, expect, waitForInit, stubTopic } from './fixtures';

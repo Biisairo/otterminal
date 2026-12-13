@@ -81,7 +81,7 @@ class GitSurfaces extends Controller {
    * 하나다. 키가 `slotKey` 를 지나므로 칸 0 의 키는 접미사가 없다 (FR-WSL-75).
    *
    * 종전 키는 칸 번호뿐이었고 근거가 "Git 창은 워크스페이스에 하나" 였다
-   * (FR-GIT-26). 창이 경로마다 생기면 그 전제가 깨진다 — 두 Repo 창이 같은
+   * (FR-GIT-26). 창이 경로마다 생기면 그 전제가 깨진다 — 두 루트가 같은
    * 패널을 다투면 한쪽에서 고른 파일이 다른 쪽 diff 에 뜬다.
    *
    * `root` 가 빈 문자열이면 **옛 Git 창**의 패널이다. 마이그레이션(FR-RTU-70)
@@ -94,7 +94,7 @@ class GitSurfaces extends Controller {
     const key=this._gitPanelKey(root,slot);
     let p=this.app.gitPanels.get(key);
     if(!p){
-      // FR-RTU-24: Repo 창의 패널이 볼 저장소는 **그 창의 루트에서 나온다** —
+      // FR-RTU-24: 패널이 볼 저장소는 **그 루트에서 나온다** —
       // `repo` getter 가 그것을 주므로 여기서 따로 정하지 않는다. 옛 Git
       // 창(root='')은 사용자가 사이드바에서 고른 리포를 따른다.
       p=new GitPanel(this.app,root||'');
@@ -179,9 +179,9 @@ class GitSurfaces extends Controller {
   }
 
   /**
-   * FR-RTU-62: **이 창의 사이드에 git 표면(Changes)이 서 있는가.**
+   * FR-RTU-62: **사이드에 git 표면(Changes)이 서 있는가.**
    *
-   * 창이 보이는 것만으로는 부족하다 — Repo 창은 사이드가 `Explorer` 이고 본문에
+   * 창이 보이는 것만으로는 부족하다 — 사이드가 `Explorer` 이고 본문에
    * git 뷰 탭도 없을 수 있고, 그때 그 저장소의 관측을 쓰는 화면은 하나도 없다.
    * 그것을 세지 않으면 **저장소가 아닌 루트에도** status 가 3초마다 나간다
    * (실측: V-EDT-47 이 1회를 기대하는데 4회였다).
@@ -233,7 +233,7 @@ class GitSurfaces extends Controller {
   _gitPanelReap(){
     if(!this.app.gitPanels||!this.app.gitPanels.size) return;
     const n=this.app.slot.slotCount();
-    // 살아 있는 루트: Repo 창들의 루트 + 옛 Git 창의 자리('').
+    // 살아 있는 루트: 고른 저장소 + git 탭들의 루트 + 옛 Git 창의 자리('').
     const live=new Set(['']);
     live.add(this.app.editor.repoSel());
     for(const s of this.app.ws.windows) if(s&&s.layout)
@@ -252,9 +252,8 @@ class GitSurfaces extends Controller {
   /**
    * FR-RTU-65: 지금 활성인 창이 어느 git 표면인가.
    *
-   * Repo 창이면 그 루트, 아니면 옛 Git 창의 자리('')다. **활성 창이 Repo 창이
-   * 아닐 때 빈 문자열을 주는 것이 요점이다** — 터미널 창에 서 있는 동안에도
-   * 상태바와 사이드바가 딛을 패널이 있어야 하고, 그 자리는 종전과 같다.
+   * 고른 저장소(`repoSel`)다 — 터미널 창에 서 있는 동안에도
+   * 상태바와 사이드바가 딛을 패널이 있어야 한다.
    */
   _gitRootOfActive(){
     return this.app.editor.repoSel();

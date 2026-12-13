@@ -16,8 +16,8 @@ import { TMP, tmpPath, realPath, cssPath } from './osenv';
  * 것을 바꾸게 된다.
  *
  * 이미 확정된 것은 여기서 되풀이하지 않는다:
- *   - Worktrees 탭의 `open` → 그 워크트리의 Repo 창: `git-worktrees.spec.ts` V151
- *     이 `edRootOf(aw())` 로 이미 단정하고 통과한다
+ *   - Worktrees 탭의 `open` → 그 워크트리를 고른다: `git-worktrees.spec.ts` V151
+ *     이 `repoSel()` 로 이미 단정하고 통과한다
  *
  * 그래서 남은 셋만 본다: `+ Add` 경로 · 각 뷰가 딛는 기준 · detached 표시.
  *

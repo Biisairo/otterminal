@@ -210,7 +210,7 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
      * **FR-RMS-10 의 절반은 검증할 길이 없어졌다** (REPO_TAB_UNIFY_SRS FR-RTU-5).
      *
      * 옛 시험은 "핀하지 않은 리포가 사라지면 핀 제거 버튼이 없다" 를 함께 쟀다.
-     * 그런데 Repo 창이 서는 유일한 근거가 `editors.list` 이고, 그 목록에 드는
+     * 그런데 저장소가 서는 유일한 근거가 `editors.list` 이고, 그 목록에 드는
      * 순간 **저장소 루트면 핀도 함께 생긴다** (FR-EDT-33 / `LinkEditorAdd`).
      * 즉 "창은 있는데 핀은 없는 저장소" 라는 상태를 화면으로 만들 수 없다.
      * 규칙 자체(`gitBadgeFor`·핀 여부로 갈리는 UI)는 그대로 남는다.

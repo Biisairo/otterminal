@@ -65,8 +65,7 @@ const switchToWindow = (page: Page, id: string) =>
 
 /**
  * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-70).** 옛 `WINDOW_TYPE_GIT` 창은 로드에
- * 사라지므로 `app.testing.gitWindow()` 는 `null` 이다. git 표면을 든 창은 **그 저장소의
- * Repo 창**이며 `edWindowFor(repo)` 가 그것을 준다.
+ * 사라지므로 `app.testing.gitWindow()` 는 `null` 이다.
  */
 const repoWindowId = (page: Page, repo: string) => page.evaluate((r) => {
   const a = (window as any).app;
@@ -78,7 +77,7 @@ const otherWindowId = (page: Page, repo: string) => page.evaluate(async (r) => {
   const gid = app.testing.repoSel() === r ? app.testing.aw().id : null;
   app.testing.sbSetTab('windows');
   await app.testing.mkWindow({ keepFocus: true });
-  // 그 Repo 창이 아닌 아무 창. 다른 Repo 창이어도 된다 — 재는 것은 "떠난 창의
+  // 그 창이 아닌 아무 창 — 재는 것은 "떠난 창의
   // 패널이 폴링을 멈추는가" 이므로 목적지의 종류는 상관없다.
   return (app.ws.windows.find((x: any) => x && x.id !== gid) || {}).id || null;
 }, repo);
@@ -206,7 +205,7 @@ test.describe('묶음 C 클라 — 변경 감지', () => {
     });
 
     await openGit(page, slow);
-    // **리포 전환은 창 전환이다** (FR-RTU-72). `gitPanel.setRepo` 는 Repo 창의
+    // **리포 전환은 창 전환이다** (FR-RTU-72). `gitPanel.setRepo` 는 `root` 가 있는
     // 패널에서 조기 반환하므로 그 자리에 두면 아무 일도 하지 않는다.
     await openGit(page, fast);
 

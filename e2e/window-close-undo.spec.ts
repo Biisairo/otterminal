@@ -26,7 +26,7 @@ const toolsOf = (page: Page, sid: string) => page.evaluate((id) => {
 
 const windowIds = (page: Page) => page.evaluate(() =>
   ((window as any).app.ws.windows || []).map((w: any) => w.id));
-// 일반(터미널) 창만 — Repo 창의 탭에는 도구가 없다.
+// 일반(터미널) 창만.
 const plainIds = (page: Page) => page.evaluate(() =>
   (window as any).app.testing.plainWindows().map((w: any) => w.id));
 const activeWindow = (page: Page) => page.evaluate(() => (window as any).app.ws.activeWindow);

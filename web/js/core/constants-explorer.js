@@ -1,5 +1,5 @@
 /**
- * Remote Terminal — 탐색기·Repo 창·미리보기 탭·파일 조작·변경 표시 상수 (REFACTOR3_FE_REST5_SRS FR-FR5-20).
+ * Remote Terminal — 탐색기·미리보기 탭·파일 조작·변경 표시 상수 (REFACTOR3_FE_REST5_SRS FR-FR5-20).
  *
  * `constants-editor.js` 의 뒤쪽 절들을 원래 순서 그대로 옮겼다 — 값과 이름은 그대로다. `editor` 묶음의 **맨 앞**에
  * 로드된다(PERF 3.4.7, D-32). 부팅 코드가 읽는 것은 `constants-editor.js` 끝으로 옮겼다 — 이 파일은 묶음이 실리기

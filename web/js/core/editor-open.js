@@ -1,5 +1,5 @@
 /**
- * Otterminal — Editor 창을 **열고 그 안에 무엇을 세우는가** (FE_MODULE_BOUNDARY_SRS FR-FMB-20).
+ * Otterminal — 편집기를 **열고 그 안에 무엇을 세우는가** (FE_MODULE_BOUNDARY_SRS FR-FMB-20).
  *
  * 창·문서·탐색기 트리의 생성 자리. 셋이 한 파일인 이유는 **여는 한 번**이 셋을
  * 함께 세우기 때문이다 — 창을 열면 문서 스토어가 서고 그 위에 트리가 붙는다.
@@ -8,11 +8,9 @@ class EditorOpen extends Controller {
   // ── 탐색기 (FR-EDT-57~68) ──
 
   /**
-   * 창별 탐색기 인스턴스. 렌더러의 마운트 자리가 이것을 부른다.
+   * 루트별 탐색기 인스턴스. 렌더러의 마운트 자리가 이것을 부른다.
    *
-   * **렌더러가 소유하지 않는다.** `_rLayout` 은 매 render 마다 `.ed-win` 을 지우고
-   * 다시 만드는데, 트리를 거기서 만들면 SSE 한 번에 펼침·선택·스크롤이 사라진다
-   * (FR-EDT-66). `fileEditors` 와 같은 규약이다 — 인스턴스는 app 이 쥐고 요소만
+   * **렌더러가 소유하지 않는다** (FR-EDT-66). `fileEditors` 와 같은 규약이다 — 인스턴스는 app 이 쥐고 요소만
    * 옮겨 붙는다.
    */
   // ── 문서 (SLOT_VIEW_STATE_SRS 묶음 E / FR-SVS-50~55) ──
@@ -113,7 +111,7 @@ class EditorOpen extends Controller {
   // ── 열어 둔 파일의 실시간 반영 (EDITOR_LIVE_RELOAD_SRS 묶음 P·R) ──
 
   /**
-   * FR-ELR-11: **보이는 Editor 창에 탭이 있는 파일들.**
+   * FR-ELR-11: **보이는 편집기 탭의 파일들.**
    *
    * 활성 탭만이 아니다 — 탭을 오갈 때의 `refresh()` 는 이미 있으므로(SRS §2.1)
    * 여기서 활성만 보면 그 계기를 되풀이할 뿐이고, 보태는 것이 없다.
@@ -281,11 +279,11 @@ class EditorOpen extends Controller {
 
   /**
    * FR-SVS-20: 탐색기의 **관측**은 루트마다 하나다. 창이 아니라 루트가 단위인
-   * 이유는 두 Editor 창이 같은 루트를 볼 때 요청이 두 벌이 될 이유가 없기
+   * 이유는 두 칸이 같은 루트를 볼 때 요청이 두 벌이 될 이유가 없기
    * 때문이다 (D-5). 마지막 뷰가 떠날 때 store 가 스스로 이 맵에서 빠진다.
    */
   edStore(root){
-    // PERF 3.4.7: 관측·시선은 `editor` 묶음이다. 부르는 쪽(탐색기·`_rSide`)이 먼저 묻지만 여기서도 막는다.
+    // PERF 3.4.7: 관측·시선은 `editor` 묶음이다. 부르는 쪽(탐색기·`_rSbExplorer`)이 먼저 묻지만 여기서도 막는다.
     if(!Screens.ready('editor')) return null;
     if(!this.app.edStores) this.app.edStores=new Map();
     let st=this.app.edStores.get(root);
@@ -297,7 +295,7 @@ class EditorOpen extends Controller {
    * FR-SVS-21·24: 탐색기의 **시선**은 칸마다 하나다. 키가 `slotKey` 를 지나므로
    * 칸 0 의 키는 창 id **그대로**다 (FR-WSL-75 와 같은 이유).
    *
-   * 두 칸이 같은 Editor 창을 볼 때 예전에는 `mount()` 가 같은 요소를 돌려주어
+   * 두 칸이 같은 루트를 볼 때 예전에는 `mount()` 가 같은 요소를 돌려주어
    * 뒤에 그린 칸이 앞 칸에서 탐색기를 **떼어 갔다** — 앞 칸의 탐색기 자리가 비는
    * 것이 접수된 결함의 절반이었다.
    */

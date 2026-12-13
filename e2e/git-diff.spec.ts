@@ -129,7 +129,7 @@ test.describe('묶음 F — Diff 뷰', () => {
 
   test('D4 (V11): side-by-side ↔ unified 전환이 동작한다', async ({ page }) => {
     const repo = fx('basic');
-    // **폭을 넓힌다.** Repo 창의 사이드가 260px 을 쓰므로 기본 1280 뷰포트에서는
+    // **폭을 넓힌다.** 사이드바가 폭을 쓰므로 기본 1280 뷰포트에서는
     // 본문이 inline 임계(900) 아래로 떨어진다 — 이 시험이 재는 것은 모드 전환
     // 이지 폭 접힘이 아니다 (그쪽은 D5).
     await page.setViewportSize({ width: 1400, height: 800 });
@@ -236,7 +236,7 @@ test.describe('묶음 F — Diff 뷰', () => {
 
   /**
    * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-72).** 리포 전환은 이제 **창 전환**이므로
-   * `gitPanel.setRepo` 는 Repo 창의 패널에서 조기 반환한다 — 그 자리에 두면
+   * `gitPanel.setRepo` 는 `root` 가 있는 패널에서 조기 반환한다 — 그 자리에 두면
    * 아무 일도 하지 않는 왕복만 되풀이하는 시험이 된다. 그리고 패널이 창마다
    * 유지되므로(FR-RTU-61) 기준선은 **두 창이 다 선 뒤에** 재야 한다.
    */

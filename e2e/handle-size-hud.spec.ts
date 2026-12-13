@@ -90,7 +90,7 @@ const HANDLES: {
     },
   },
   /**
-   * git 핸들 둘은 **Repo 창이 정착한 뒤에** 잡는다 (E2E_QUIESCENCE_SRS
+   * git 핸들 둘은 **창이 정착한 뒤에** 잡는다 (E2E_QUIESCENCE_SRS
    * FR-EQS-6·7). `openGit` 이 끝났다는 것은 그 창이 **그 순간** 섰다는 뜻이고,
    * 뒤따르는 워크스페이스 적용이 활성 창을 되돌리면 그 창은 `hidden` 이 되어
    * 안의 핸들이 `hidden` 인 채 굳는다 — 전량(16 병렬)에서 `.git-commit-resize`

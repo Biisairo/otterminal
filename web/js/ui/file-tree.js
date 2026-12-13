@@ -1,9 +1,7 @@
 /**
- * Otterminal — Editor 창의 파일 탐색기 (EDITOR_TAB_SRS 묶음 X / FR-EDT-57~78)
+ * Otterminal — 파일 탐색기 (EDITOR_TAB_SRS 묶음 X / FR-EDT-57~78)
  *
- * **인스턴스는 창별로 하나이고 렌더러보다 오래 산다.** 렌더러의 `_rLayout` 은 매
- * render 마다 `.ed-win` 을 지우고 다시 만드는데(renderer.js), 트리를 거기서 함께
- * 만들면 SSE 한 번에 펼침·선택·스크롤이 전부 사라진다 (FR-EDT-66). 그래서 요소는
+ * **인스턴스는 루트별로 하나이고 렌더러보다 오래 산다** (FR-EDT-66). 요소는
  * 여기서 한 번 만들고 렌더러는 `mount()` 가 준 것을 **옮겨 붙이기만** 한다.
  *
  * 갱신 계기는 넷이다 — 새로고침 · 조작 후 재조회(M5) · git 색 폴링 (FR-EDT-67) ·
@@ -156,9 +154,7 @@ class FileTree {
     // 때문에 성립하지 않는다 (아래 `click` 과 같은 근거).
     this.el.addEventListener('keydown',e=>this.keys._onKey(e));
     /**
-     * FR-EXR-58: **누가 포커스를 쥐고 있는가.** `_rLayout` 이 매 render 마다
-     * `.ed-win` 을 떼었다 붙이므로 포커스는 빼앗기는 것이 아니라 **잃는다** —
-     * 인라인 입력이 겪는 함정과 같은 것이다 (FR-EDT-66, `_restoreEditFocus`).
+     * FR-EXR-58: **누가 포커스를 쥐고 있는가.**
      *
      * `focusout` 은 **바깥으로 나간 것만** 센다. 요소가 떨어져 나가며 잃은
      * 포커스는 `relatedTarget` 이 없고, 그 blur 는 요소가 다시 붙은 뒤에
@@ -322,7 +318,7 @@ class FileTree {
    * 끝으로 튀어 타이핑하던 자리를 잃는다 (FR-EDT-82 의 미리 선택도 같이 사라진다).
    *
    * 붙기 전에는 focus() 가 아무 일도 하지 않으므로 다음 프레임에 건다 — 렌더러는
-   * `mount()` 가 준 요소를 그 뒤에 붙인다 (renderer.js `_rEditorWin`).
+   * `mount()` 가 준 요소를 그 뒤에 붙인다 (renderer-chrome.js `_rSbExplorer`).
    */
   _restoreEditFocus(){
     const el=this.list.querySelector('.ed-input');

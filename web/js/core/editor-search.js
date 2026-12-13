@@ -49,7 +49,7 @@ class EditorSearch extends Controller {
    * 패널이 열리면 사용자는 보이지 않는 곳을 찾게 된다.
    */
   _edActiveDiff(){
-    // UX_BATCH12_SRS FR-RTB-7: Repo 창의 Diff 는 그 탭의 패널이 든다.
+    // UX_BATCH12_SRS FR-RTB-7: Diff 는 그 탭의 패널이 든다.
     const p=this.app.repoWin.gitDiffPanelActive()||this.app.gitPanel;
     const d=p&&p._diffView;
     if(!d||!d._cm||!d.el) return null;

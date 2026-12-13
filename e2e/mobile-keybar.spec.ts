@@ -487,12 +487,8 @@ test.describe('Mobile keybar tooltips (SRS REQ-T-1..T-4)', () => {
 //
 // **D-7 개정 (`UIUX_OVERHAUL_SRS` FR-CHR-17).** 둘이 하나가 됐다: `Runs` 와
 // `Agents` 는 같은 패널을 열고 있었다. 상단바의 `Activity` 는 UX_BATCH12_SRS FR-ACF-7 로
-// 없어졌고, 모바일의 길은 드로어 하나다.
+// 없어졌다.
 test.describe('모바일의 Activity (FUI-27 · FR-CHR-17)', () => {
-  // MOBILE_UX_OVERHAUL_SRS FR-MUX-74·76 으로 개정 (2026-11-19).
-  //   이전: 서랍 머리의 단추(`#m-drawer-acts`) 하나가 길이었다
-  //   지금: 상단바 ☰ 앞의 `#m-act-btn` 하나가 길이고, 서랍에는 없다. 서랍이 열려 있으면 닫고 연다
-  //   이유: 서랍을 연 뒤 한 번 더 눌러야 닿았다 (사용자 접수)
   test('아래 막대의 에이전트 칸이 진입점이고 활동 패널을 연다 (FR-WSU-70·71)', async ({ page }) => {
     await gotoMobile(page);
     await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
@@ -507,7 +503,6 @@ test.describe('모바일의 Activity (FUI-27 · FR-CHR-17)', () => {
   });
 
   // UX_BATCH12_SRS FR-ACF-7·10: 데스크톱의 상단바 `Activity`(`#agents-toggle`)는 없다.
-  // FR-MUX-74 로 개정: 모바일의 길은 서랍이 아니라 상단바의 `#m-act-btn` 이다.
   test('데스크톱 Activity 단추가 없고, 모바일 상단바 단추로 Background 구역에 닿는다', async ({ page }) => {
     await gotoMobile(page);
     await expect(page.locator('#agents-toggle')).toHaveCount(0);

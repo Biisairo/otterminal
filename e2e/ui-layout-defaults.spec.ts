@@ -143,8 +143,7 @@ async function collect(page: Page): Promise<Record<string, Row>> {
 
   const repo = copyFx('with-remote', 'lay');
   await fxOpenGit(page, repo);
-  // `changes` 는 본문 탭이 아니라 **사이드**다 — `openGit` 이 `edSetSide` 로
-  // 세운다. 그래서 탭 목록(GIT_BODY_VIEWS)에 없고, 여기서 따로 뜬다.
+  // `changes` 는 본문 탭이 아니라 **사이드**다. 그래서 탭 목록(GIT_BODY_VIEWS)에 없고, 여기서 따로 뜬다.
   merge(await snap(page, 'git:changes'));
   for (const v of GIT_BODY_VIEWS) {
     await clickGitView(page, v);

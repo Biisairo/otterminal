@@ -124,9 +124,9 @@ class GitWorktrees extends GitListTab {
 
   _act(act,e){
     /**
-     * REPO_TAB_UNIFY_SRS FR-RTU-72: **활성 리포로 열기 = 그 경로의 Repo 창으로.**
+     * REPO_TAB_UNIFY_SRS FR-RTU-72: **활성 리포로 열기 = 그 경로를 고른다.**
      *
-     * `setRepo` 는 Repo 창의 패널에서 조기 반환한다 (저장소가 창의 루트다) —
+     * `setRepo` 는 `root` 가 있는 패널에서 조기 반환한다 —
      * 헤더 드롭다운과 같은 결함이었다 (D-RTU-27). worktree 는 목록에 없는 경로일
      * 수 있고 `openGitWindow` 가 그때 먼저 더한다.
      */

@@ -428,8 +428,7 @@ test.describe('묶음 F — 탐색기의 키보드 길 (FR-EXR-50~57)', () => {
       expect(await page.evaluate((s) => !!document.activeElement?.closest(s), ED_SEL.surface)).toBe(true);
 
       await row(page, j(root, 'b.txt')).click();
-      // 포커스 복원은 다음 프레임이다 (FR-EXR-58 / `_restoreOwnFocus`) — 클릭이
-      // 미리보기를 열고 그 render 가 `.ed-win` 을 떼었다 붙이기 때문이다.
+      // 포커스 복원은 다음 프레임이다 (FR-EXR-58 / `_restoreOwnFocus`).
       await expect.poll(() => page.evaluate(() =>
         !!document.activeElement?.closest('.ed-explorer')), { timeout: 10000 }).toBe(true);
     });

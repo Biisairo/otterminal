@@ -40,7 +40,7 @@ test('git: 가려진 git 탭의 패널은 2초 뒤 타이머·관측기 구독·
   const repo = mkrepo('g');
   await waitForInit(page, { clearLocalStorage: true });
   await openGit(page, repo);
-  // Repo 창의 사이드(Changes·Explorer)는 늘 `git:<root>` 를 본다 — 채널 토픽 자체는 창이 보이는 동안 남는다.
+  // 사이드(Changes·Explorer)는 늘 `git:<root>` 를 본다 — 채널 토픽 자체는 창이 보이는 동안 남는다.
   // 그래서 패널 쪽의 것을 잰다: 관측기의 구독(`_topicRoot`), 패널의 타이머, 콘솔의 `gitconsole:<root>`.
   const obsRoot = () => page.evaluate((r: string) => {
     const o = (window as any).app.testing.gitObservers.get(r);

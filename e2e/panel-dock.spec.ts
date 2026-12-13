@@ -20,7 +20,7 @@ async function waitForInit(page: Page, opts?: { mobile?: boolean; readySelector?
   await fxWaitForInit(page, {
     mode: opts && opts.mobile ? 'mobile' : 'desktop',
     clearOnFirstLoad: ['panelDock', 'agentsPanelOpen', 'sidebarCollapsed'],
-    // 새로고침 뒤 활성 창이 Repo 창이면 터미널이 없다.
+    // 새로고침 뒤 포커스 칸에 git 탭이 서면 터미널이 없다.
     ...(opts && opts.readySelector ? { readyFor: { selector: opts.readySelector } } : {}),
   });
 }
