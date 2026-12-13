@@ -379,6 +379,8 @@ const TAB_TYPE_SETTINGS='settings';
 // 값은 표(`tabWidthPx`)가 갖고 `TAB_WIDTH_*` 는 거기서 파생한다 (settings-defaults.js).
 
 const TAB_ADD_TITLE=t('tip.tab_add');
+const TAB_MORE_TITLE=t('tip.tab_more');
+const TAB_REVEAL_PAD_PX=28;
 // UI_KIT_SRS FR-GLY-6: 아이콘만 있는 자리는 툴팁이 유일한 이름이다.
 const TAB_CLOSE_TITLE=t('tip.tab_close');
 

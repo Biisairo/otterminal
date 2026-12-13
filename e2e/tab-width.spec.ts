@@ -216,11 +216,11 @@ test.describe('탭 줄 — 끌 수 있음이 보이고 넘침이 보인다 (UX-2
     await expect.poll(() => bar.evaluate((e) => e.scrollWidth > e.clientWidth), { timeout: 10000 }).toBe(true);
     // 넘침은 속성으로 드러나고 CSS 가 그것을 그린다 — 스크롤바를 감춘 채 아무
     // 표시가 없던 것이 `UX-24` 다.
-    await expect(bar).toHaveAttribute('data-overflow', /right|both/);
-    // 세로 휠이 가로로 구른다 — 가로 휠이 없는 마우스가 대부분이다.
+    await expect(bar).toHaveAttribute('data-overflow', /left|both/);
+    const from = await bar.evaluate((e) => e.scrollLeft);
     await bar.hover();
-    await page.mouse.wheel(0, 120);
-    await expect.poll(() => bar.evaluate((e) => e.scrollLeft), { timeout: 5000 }).toBeGreaterThan(0);
+    await page.mouse.wheel(0, -120);
+    await expect.poll(() => bar.evaluate((e) => e.scrollLeft), { timeout: 5000 }).toBeLessThan(from);
   });
 });
 

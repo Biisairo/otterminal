@@ -106,7 +106,7 @@ test('TC-WSU-3: Diff 탭을 다른 창으로 옮겨도 같은 저장소를 보�
   });
   expect(moved).toBeTruthy();
   await expect(page.locator('#area .git-view.git-diff .git-diff-path')).toHaveText('src/a.txt');
-  await expect(page.locator('#area .pn .pn-acts button').first()).toBeVisible();
+  await expect(page.locator('#area .pn .pn-acts .pn-split').first()).toBeVisible();
 });
 
 test('TC-WSU-5: 같은 창의 History 는 하나, 다른 창이면 따로 열리고 둘 다 그려진다', async ({ page, request }) => {

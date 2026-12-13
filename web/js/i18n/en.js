@@ -1056,6 +1056,7 @@ I18N.register('en', {
   'tip.sbx_unavailable_missing': 'Sandbox unavailable — the container runtime (docker) is not installed. Click for install steps',
   'tip.sbx_unavailable_stopped': 'Sandbox unavailable — the container runtime (docker) is not running. Click to start it',
   'tip.tab_add': 'Add a tab to this pane',
+  'tip.tab_more': 'Tabs outside the bar',
   'tip.tab_close': 'Close this tab',
   'tip.window_close_undo': 'Bring the window and its shells back',
   'tip.reload': 'Reload the app without a full page refresh',

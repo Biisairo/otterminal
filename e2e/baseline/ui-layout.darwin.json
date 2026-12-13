@@ -752,6 +752,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "terminal|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "terminal|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
   "overflowX": "visible",
@@ -3475,6 +3484,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "git:changes|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:changes|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
@@ -6277,6 +6295,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "git:diff|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:diff|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
@@ -9214,6 +9241,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "git:history|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:history|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
@@ -12326,6 +12362,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:branches|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:branches|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
   "overflowX": "visible",
@@ -15413,6 +15458,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:stash|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:stash|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
   "overflowX": "visible",
@@ -18257,6 +18311,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:console|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:console|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
   "overflowX": "visible",
@@ -21049,6 +21112,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "git:worktrees|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:worktrees|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
@@ -23918,6 +23990,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:submodules|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:submodules|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
   "overflowX": "visible",
@@ -26164,6 +26245,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "editor|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "editor|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
