@@ -511,6 +511,7 @@ I18N.register('en', {
   'tip.git_blame_toggle': 'Show which commit each line came from',
   'tip.git_rm_add': 'Add a new remote (git remote add)',
   'tip.git_diff_mode': 'Switch between side-by-side and unified diff',
+  'tip.git_diff_mode_narrow': 'The pane is narrower than {px}px, so the diff is unified — widen it to see side by side',
   'tip.git_diff_more': 'More diff options',
   'tip.git_con_refresh': 'Reload the list of git commands this app has run',
 });

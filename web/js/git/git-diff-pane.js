@@ -115,6 +115,19 @@ class GitDiffPane extends GitPart {
     ],{at:{x:r.right,y:r.bottom},align:'right',flipGap:r.height,cls:'git-diff-more-menu'});
   }
 
+  _paintMode(el){
+    if(!el) return;
+    const side=this._sideBySidePref();
+    const narrow=side&&this._diffKind==='unified';
+    for(const b of el.querySelectorAll('.git-diff-mode>button')){
+      const isSide=b.dataset.mode==='side', on=isSide===side, dim=isSide&&narrow;
+      b.classList.toggle('active',on); b.setAttribute('aria-pressed',String(on));
+      b.classList.toggle('disabled',dim);
+      if(dim) b.setAttribute('aria-disabled','true'); else b.removeAttribute('aria-disabled');
+      b.title=dim?t('tip.git_diff_mode_narrow',{px:GIT_DIFF_INLINE_BREAKPOINT}):GIT_DIFF_MODE_TITLE;
+    }
+  }
+
   _paintDiff(el){
     const list=this._fileList();
     // 커밋 축의 대상은 워킹 트리 목록에 없다 — ‹ › 와 n/m 과 "사라졌습니다" 는
@@ -146,11 +159,7 @@ class GitDiffPane extends GitPart {
     const rev=el.querySelector('.git-diff-rev');
     rev.textContent=cf?this._revLabel(cf):'';
     rev.classList.toggle('vis',!!cf);
-    const side=this._sideBySidePref();
-    for(const b of el.querySelectorAll('.git-diff-mode>button')){
-      const on=(b.dataset.mode==='side')===side;
-      b.classList.toggle('active',on); b.setAttribute('aria-pressed',String(on));
-    }
+    this._paintMode(el);
     el.querySelector('.git-diff-ws input').checked=this._ignoreWsPref();
     el.querySelector('.git-diff-fold input').checked=this.p.poll._foldPref();
     const bl=el.querySelector('.git-diff-blame');
@@ -323,6 +332,7 @@ class GitDiffPane extends GitPart {
     if(!this.p._diffView) this.p._diffView=new GitDiffView({
       inlineBreakpoint:GIT_DIFF_INLINE_BREAKPOINT,
       sideBySide:this._sideBySidePref(),
+      onLayout:kind=>{this._diffKind=kind;this._paintMode(this.p._els.get('diff'))},
       ignoreWhitespace:this._ignoreWsPref(),
       hideUnchanged:this.p.poll._foldPref(),
       isStale:tok=>this.p.isStale(tok),

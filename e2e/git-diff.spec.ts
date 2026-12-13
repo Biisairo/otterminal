@@ -153,7 +153,7 @@ test.describe('묶음 F — Diff 뷰', () => {
     await expect(diffEditor(page)).toHaveClass(/side-by-side/);
   });
 
-  test('D5 (V11): 폭을 900px 아래로 줄이면 inline 으로 전환된다', async ({ page }) => {
+  test('D5 (V11, AU-06): 폭이 기준(720px) 아래면 inline 으로 그리고, 나란히 단추는 흐려져 이유를 말한다', async ({ page }) => {
     const repo = fx('basic');
     await page.setViewportSize({ width: 1400, height: 800 });
     await waitForInit(page);
@@ -161,16 +161,23 @@ test.describe('묶음 F — Diff 뷰', () => {
     await row(page, 'working', 'tracked.txt').click();
     await expect(diffEditor(page)).toBeVisible({ timeout: 20000 });
     await expect(diffEditor(page)).toHaveClass(/side-by-side/);
+    const sideBtn = diff(page).locator('.git-diff-mode button[data-mode="side"]');
+    await expect(sideBtn).not.toHaveAttribute('aria-disabled', 'true');
+    const narrowTip = await page.evaluate(() => (window as any).t('tip.git_diff_mode_narrow', { px: 720 }));
 
-    // GIT_DIFF_INLINE_BREAKPOINT = 900. 사이드바를 뺀
-    // diff 폭이 그 아래로 떨어지면 useInlineViewWhenSpaceIsLimited 가 걸린다.
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await expect(diffEditor(page)).toHaveClass(/side-by-side/);
+
     await page.setViewportSize({ width: 820, height: 800 });
     await expect(diffEditor(page)).not.toHaveClass(/side-by-side/);
-    // 모드 자체는 여전히 side-by-side 다 — 폭 때문에 접힌 것이다.
     await expect(diff(page).locator('.git-diff-mode button[aria-pressed="true"]')).toHaveAttribute('data-mode', 'side');
+    await expect(sideBtn).toHaveAttribute('aria-disabled', 'true');
+    await expect(sideBtn).toHaveClass(/\bdisabled\b/);
+    await expect(sideBtn).toHaveAttribute('title', narrowTip);
 
     await page.setViewportSize({ width: 1400, height: 800 });
     await expect(diffEditor(page)).toHaveClass(/side-by-side/);
+    await expect(sideBtn).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   test('D6 (V11): 공백무시 토글이 동작한다', async ({ page }) => {
