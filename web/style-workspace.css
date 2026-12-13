@@ -245,7 +245,8 @@ body.tabfix .pn-tab .pn-tab-x{flex:0 0 auto}
 .state-icon.working{color:var(--accent2)}
 .state-icon.waiting{color:var(--attn-text)}
 .state-icon.done{color:var(--text-bright)}
-.pn-tab>.state-icon{margin-right:var(--sp-1)}
+body:not(.mobile) .pn-tab:not(:hover):not(:focus-visible)>.state-icon~.pn-tab-x{display:none}
+body:not(.mobile) .pn-tab:is(:hover,:focus-visible)>.state-icon{display:none}
 .sbl-item>.state-icon{margin-left:var(--sp-2)}
 .pn-tab:hover{background:var(--accent-hover);color:var(--text)}
 .pn-tab.active{color:var(--text-bright);background:var(--accent-subtle);box-shadow:inset 0 -2px 0 var(--text-muted)}

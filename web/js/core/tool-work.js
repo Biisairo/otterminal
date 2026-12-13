@@ -83,7 +83,7 @@ class ToolWork extends Controller {
   _workRefresh(){
     document.querySelectorAll('#area .pn-tab[data-toolid]').forEach(el=>{
       const st=this.tabState(el.dataset.toolid);
-      stateIconSync(el,st,el.querySelector('.pn-tab-label'));
+      stateIconSync(el,st,el.querySelector('.pn-tab-x'));
       stateLabelSync(el,st);
     });
     document.querySelectorAll('#windows .si[data-sid]').forEach(el=>{

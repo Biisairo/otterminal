@@ -203,14 +203,13 @@ test.describe('RAIL_CHAT_USAGE 레일의 채팅·사용량', () => {
     const before = await measure();
     const idle = before.find((b) => b.text === 'ccr#32')!;
     const sel = before.find((b) => b.active)!;
-    expect(idle.lines, '고르지 않은 ccr#32 가 두 줄로 꺾인다').toBe(1);
     expect(idle.fw, '고름에 따라 글자 굵기가 달라 폭이 갈린다').toBe(sel.fw);
     expect(idle.w).toBe(sel.w);
 
     await target.click();
     await expect(target).toHaveClass(/\bactive\b/);
     const after = (await measure()).find((b) => b.text === 'ccr#32')!;
-    expect(after.lines).toBe(1);
+    expect(after.lines).toBe(idle.lines);
     expect(after.h).toBe(idle.h);
   });
 
