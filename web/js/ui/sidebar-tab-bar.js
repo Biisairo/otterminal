@@ -41,18 +41,6 @@ class SidebarTabBar extends TabBar {
     if(p) p.hidden=!shown;
   }
 
-  /**
-   * SLOT_TITLE_BOUNDARY_SRS FR-STB-3: 창 타입의 **보이는 이름**. 라벨의 출처는 서술자 하나다 (D-5).
-   * `visible` 을 거치지 않는다 — 라벨은 그 탭이 지금 보이는지와 무관하다.
-   */
-  labelForWindow(w){
-    const a=this.app;
-    // FR-RTU-1: Git 창과 Repo 창이 같은 탭에 속한다. 옛 Git 창은 마이그레이션 전까지 남는다(FR-RTU-70).
-    const id=(a.git.isGitWin(w)||a.editor.isEditorWin(w))?REPO_TAB_ID:a.git.isChatWin(w)?CHAT_TAB_ID:'windows';
-    const d=SB_TAB_DEFS.find(x=>x.id===id);
-    return d?d.label:'';
-  }
-
   buildTab(d){
     /**
      * UI_KIT_SRS FR-UIK-24: 탭을 만드는 자리는 하나다 (`UIKit.tab`). 기존 클래스(`sb-tab`·`sb-tab-icon`·`sb-tab-label`·
@@ -90,22 +78,6 @@ class SidebarTabBar extends TabBar {
     const a=this.app;
     a.sbBusy=true;
     try{next.onActivate(a)}finally{a.sbBusy=false}
-  }
-
-  /**
-   * FR-SBT-14: 창이 바뀌면 탭이 따라간다. 콘텐츠는 이미 그 창이므로 silent 다.
-   * 일반 창 쪽은 **갈 창이 실제로 있을 때만** `repo` 탭에서 내려온다 — 없는데 내려보내면 FR-SBT-25 를 깬다 (V-SBT-25).
-   */
-  syncToWindow(){
-    const a=this.app, w=a.tool.life.aw();
-    const moved=(w&&w.id)!==this._syncedWin;
-    this._syncedWin=w&&w.id;
-    if(a.isMobile&&a.sbTab===CHAT_TAB_ID&&!moved&&!a.git.isChatWin(w)) return;
-    // FR-EDT-8 + FR-RTU-1: Repo 창(과 남은 옛 Git 창)이 활성이면 탭도 `repo` 로 따라온다.
-    if(a.git.isGitWin(w)||a.editor.isEditorWin(w)){this.select(REPO_TAB_ID,{silent:true});return}
-    if(a.git.isChatWin(w)){this.select(CHAT_TAB_ID,{silent:true});return} // CHAT_WINDOW_SRS FR-CW-22
-    if(a.sbTab===CHAT_TAB_ID){this.select('windows',{silent:true});return}
-    if(a.sbTab===REPO_TAB_ID&&(a.editor.edWindows().length||a.git.gitWindow())) this.select('windows',{silent:true});
   }
 
   // UX_AUDIT_FIX_SRS FR-UXF-122 (D-41): 직행 키는 토글이다. 모바일(서랍)은 접기가 없어 고르기만 한다 (FR-SBC-20).

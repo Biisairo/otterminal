@@ -22,13 +22,7 @@ class GitController extends Controller {
   // FR-GIT-179·182: Git 창은 닫힌 창이고 창 목록·순환의 대상이 아니다. 판정은
   // 이 두 곳에만 둔다 — 조건이 흩어지면 한 곳이 빠져도 조용히 지나간다.
   isGitWin(s){return !!(s&&s.type===WINDOW_TYPE_GIT)}
-  // EDITOR_TAB_SRS FR-EDT-45: Editor 창도 같은 근거로 창 목록·창 순회의 대상이
-  // 아니다 — 진입점은 Editor 탭의 행뿐이다. 판정을 여기 하나에 모은다.
-  // CHAT_WINDOW_SRS FR-CW-1·5: 채팅 창도 같다 — 진입점은 메인 패널의 `채팅` 탭이다.
-  isChatWin(s){return !!(s&&s.type===WINDOW_TYPE_CHAT)}
-  /** 일반(터미널) 창이 아닌 창 — Git·Repo·채팅. 창 목록·순회·대체의 판정은 이것 하나다. */
-  isKindWin(s){return this.isGitWin(s)||this.app.editor.isEditorWin(s)||this.isChatWin(s)}
-  plainWindows(){return this.app.ws.windows.filter(s=>!this.isKindWin(s))}
+  plainWindows(){return this.app.ws.windows.filter(s=>s&&!this.isGitWin(s))}
 
   /**
    * FR-GIT-183a → FR-SBT-23·24: Git 창을 떠날 때 가는 창.
@@ -90,11 +84,11 @@ class GitController extends Controller {
     if(!repo) return null;
     // PERF D-30: git 창으로 가는 진입점이다 — 사이드·탭이 그 화면을 그리기 전에 묶음을 싣는다.
     await Screens.load('git');
-    if(!this.app.editor.edWindowFor(repo)) await this.app.editor.section.edMutate('/add',{path:repo});
-    const win=this.app.editor.edWindowFor(repo);
-    if(!win) return null;
-    this.app.layout.switchWindow(win.id);
-    return win.id;
+    if(!this.app.editor.edRoots().includes(repo)) await this.app.editor.section.edMutate('/add',{path:repo});
+    if(!this.app.editor.edRoots().includes(repo)) return null;
+    this.app.layout.tabOps.sbShowTab(GIT_TAB_ID);
+    this.app.editor.repoPick(repo);
+    return repo;
   }
 
   // ── 좌측 GIT 섹션 (FR-GIT-9~17) ──
@@ -184,10 +178,7 @@ class GitController extends Controller {
     // FR-EDT-94·97: 편집기 탭은 일반 창에 열리지 않는다. 대상 창은 **활성 리포
     // 경로에 연결된 Editor** 다 — 파일 경로로 고르지 않는다. 연동(FR-EDT-31)으로
     // 핀이 걸린 리포에는 그 Editor 가 늘 있다.
-    if(this.app.editor.edOn()){ await this.app.editor.file.edOpenFile(filePath,{anchor:this._gitActiveRepo(),preview:!!(opts||{}).preview}); return }
-    const w=await this._gitPlainTarget(); if(!w) return;
-    const rid=this._gitPaneOf(w);
-    if(rid) await this.app.layout.tabAdd.addTab(rid,TAB_TYPE_EDITOR,{filePath,windowId:w.id});
+    await this.app.editor.file.edOpenFile(filePath,{preview:!!(opts||{}).preview});
   }
 
   /**
@@ -204,10 +195,7 @@ class GitController extends Controller {
     // FR-EDT-94·98: Open File 과 같은 규약이다 — **리포로 고른다.** 서버는 HEAD 의
     // 내용을 저장소 밖에 놓으므로 파일로 고르면 언제나 폴백으로 떨어진다. 그 임시
     // 파일이 탐색기 루트 밖인 것은 정상이다 (FR-EDT-99).
-    if(this.app.editor.edOn()){ await this.app.editor.file.edOpenFile(openPath,{name,anchor:this._gitActiveRepo()}); return }
-    const w=await this._gitPlainTarget(); if(!w) return;
-    const rid=this._gitPaneOf(w);
-    if(rid) await this.app.layout.tabAdd.addTab(rid,TAB_TYPE_EDITOR,{filePath:openPath,name,windowId:w.id});
+    await this.app.editor.file.edOpenFile(openPath,{name});
   }
 
   /**
@@ -216,29 +204,10 @@ class GitController extends Controller {
    */
   async gitOpenTerminal(cwd){
     if(!cwd) return;
-    const w=await this._gitPlainTarget(); if(!w) return;
-    const rid=this._gitPaneOf(w);
-    if(rid) await this.app.layout.tabAdd.addTab(rid,TAB_TYPE_TERMINAL,{cwd,windowId:w.id,name:pathBase(cwd)});
+    const w=this.app.tool.life.aw();
+    const rid=w&&this.app.editor.pane.edEnsurePane(w); if(!rid) return;
+    await this.app.layout.tabAdd.addTab(rid,TAB_TYPE_TERMINAL,{cwd,windowId:w.id,name:pathBase(cwd)});
   }
-
-  /**
-   * FR-GIT-185 의 대상 창. 직전에 활성이었던 일반 창이고, 없으면 만든다. 연 뒤
-   * 활성화하는 것까지 여기서 한다 — 열었는데 보이지 않으면 사용자는 실패로 읽는다.
-   *
-   * Open File 과 터미널 열기가 이 한 자리를 쓴다 — 두 벌로 두면 한쪽만 고쳐진다.
-   */
-  async _gitPlainTarget(){
-    const plain=this.plainWindows();
-    let w=plain.find(s=>s.id===this.app._lastPlainWindow)||plain[0];
-    if(!w) w=await this.app.layout._mkWindow();
-    if(!w||!w.layout) return null;
-    this.app.layout.switchWindow(w.id);
-    return w;
-  }
-
-  // FR-EDT-97: 라우팅의 기준이 되는 **활성 리포**. 창에 붙어 있는 값을 패널이
-  // 쥐고 있다 (FR-GIT-29) — 판정 자리를 늘리지 않으려고 여기 하나로 읽는다.
-  _gitActiveRepo(){ return (this.app.gitPanel&&this.app.gitPanel.repo)||'' }
 
   /**
    * REPO_TAB_UNIFY_SRS FR-RTU-6: 그 경로의 마지막 git 관측값.
@@ -264,10 +233,6 @@ class GitController extends Controller {
     if(!path) return null;
     const pinned=((this.app.gitRepos||{}).pinned)||[];
     return pinned.find(e=>e&&e.path===path)||null;
-  }
-
-  _gitPaneOf(w){
-    return (w.focusedPane&&findPane(w.layout,w.focusedPane))?w.focusedPane:firstPane(w.layout)?.id;
   }
 
   /**
@@ -333,7 +298,7 @@ Object.defineProperty(App.prototype,'gitPanel',{
    * 사이드바 배지가 창을 보지 않을 때도 이 값을 딛는다 (git-poll 의 signal
    * 주석과 같은 근거).
    */
-  get(){ const app=this; return app.git.surfaces.gitPanelAt(app.git.surfaces._gitRootOfActive(),app.slot.slotFocused()) },
+  get(){ const app=this; return app.git.surfaces.gitPanelAt(app.git.surfaces._gitRootOfActive(),0) },
   configurable:true,
 });
 

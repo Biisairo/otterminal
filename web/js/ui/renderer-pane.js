@@ -152,11 +152,14 @@ Object.assign(Renderer.prototype, {
    *
    * 자리표시는 `_keep(key)` 로 자리마다 하나다. 쓰이지 않으면 그리기 끝에서 거둔다.
    */
+  _screenLoad(name){
+    if(this._screenLoads.has(name)) return;
+    this._screenLoads.add(name);
+    Screens.load(name).then(()=>{ this._screenLoads.delete(name); this.app.render() },()=>{ this._screenLoads.delete(name) });
+  },
+
   _screenHold(name,key){
-    if(!this._screenLoads.has(name)){
-      this._screenLoads.add(name);
-      Screens.load(name).then(()=>{ this._screenLoads.delete(name); this.app.render() },()=>{ this._screenLoads.delete(name) });
-    }
+    this._screenLoad(name);
     return this._keep(key,()=>{
       const el=document.createElement('div');
       el.className='ui-empty ui-empty-center';

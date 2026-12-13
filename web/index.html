@@ -203,21 +203,19 @@
       </div>
       <div id="windows"></div>
     </div>
-    <!-- REPO_TAB_UNIFY_SRS FR-RTU-1: `Git` 과 `Editor` 두 패널이 **하나**가 됐다.
-         목록이 이미 같은 집합이었기 때문이다 (§2.1) — `git.pinned` 와
-         `editors.list` 는 서버 연동이 한 번의 저장 안에서 함께 바꾼다.
-         FR-EDT-3: 패널 래퍼는 손으로 둔다 (§2.1, D-12).
-         FR-EDT-14: 고정 행(`~`·메모장)은 **패널의 최하단**이며 목록이 길어
-         스크롤이 생겨도 설정 버튼 바로 위에 남는다. -->
-    <div class="sb-panel" id="sb-panel-repo" hidden>
-      <!-- FR-BLP-8: `+ Add` 는 목록 **위**다 — `+ New` 와 같은 자리. -->
+    <div id="sb-repo-sec" hidden>
+      <div class="sb-repo-head" role="button" tabindex="0"><svg class="ui-icon ui-icon-sm sb-repo-chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"/></svg><span class="sb-repo-title" data-i18n="sidebar.repo_sec">Repositories</span><span class="sb-repo-sum"></span></div>
+      <div class="sb-repo-body ui-scroll">
       <div class="sb-actions">
         <button id="repo-add" class="ui-btn" title="Add a repository or folder" data-i18n-title="html.repo_add_title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg><span class="ui-btn-label" data-i18n="html.btn_repo_add">Add</span></button>
       </div>
       <div id="repo-entries"></div>
       <div class="sbl-fixed-h" data-i18n="html.repo_fixed_head">Built-in</div>
       <div id="repo-root"></div>
+      </div>
     </div>
+    <div class="sb-panel" id="sb-panel-git" hidden></div>
+    <div class="sb-panel" id="sb-panel-explorer" hidden></div>
     <!-- CHAT_WINDOW_SRS FR-CW-21: `채팅` 탭의 본문 — 새 그룹 대화 · 방 · 온라인. 그리기는 chat-window.js 다. -->
     <div class="sb-panel" id="sb-panel-chat" hidden>
       <div id="chat-list" class="chat-list ui-scroll"></div>

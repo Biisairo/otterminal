@@ -46,15 +46,34 @@ class EditorController extends Controller {
    */
   edFocusHandoff(){ this.app.focusHandoff=true }
 
-  // `isGitWin` 과 같은 자리·같은 모양이다. 조건이 흩어지면 한 곳이 빠져도
-  // 조용히 지나간다 (§2.2).
-  isEditorWin(s){return !!(s&&s.type===WINDOW_TYPE_EDITOR)}
+  repoSel(){
+    const v=PrefStore.local.get(REPO_SEL_KEY);
+    if(v&&this.edRoots().includes(v)) return v;
+    const first=this.edEntries()[0];
+    return first?first.path:this._edHome();
+  }
 
-  edWindows(){return this.app.ws.windows.filter(s=>this.isEditorWin(s))}
+  repoPick(root){
+    if(!root) return;
+    PrefStore.local.set(REPO_SEL_KEY,root);
+    this.app.render();
+    this.app.git.surfaces._gitRescheduleAll();
+  }
 
-  edRootOf(s){return (s&&s.editor&&s.editor.root)||''}
+  repoFolded(){ return PrefStore.local.get(REPO_SEC_FOLD_KEY)==='1' }
 
-  edWindowFor(root){return this.edWindows().find(s=>this.edRootOf(s)===root)||null}
+  repoFold(v){
+    if(v) PrefStore.local.set(REPO_SEC_FOLD_KEY,'1'); else PrefStore.local.remove(REPO_SEC_FOLD_KEY);
+    this.app.render();
+  }
+
+  repoFixed(root){ return !!root&&this.edFixed().some(e=>e.path===root) }
+
+  edRootForPath(p){
+    let best='';
+    for(const root of this.edRoots()) if(root.length>best.length&&pathUnder(root,p)) best=root;
+    return best;
+  }
 
   // ── 목록 (FR-EDT-19·20·29·120) ──
 

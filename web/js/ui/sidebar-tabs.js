@@ -83,9 +83,6 @@ const SB_TAB_DEFS=[
     title:t('tip.sb_windows'),
     // FR-SBT-13: 알람이 있는 창 수. `.si.attn` 이 목록 안에서만 알리던 것을 탭까지 끌어올린다.
     badge:app=>app.git.plainWindows().filter(s=>app.attn.windowHasAttn(s)).length,
-    // FR-SBT-22·23: 마지막으로 활성이었던 일반 창. 대상 계산은 `gitBackTarget`
-    // 한 자리다 (FR-SBT-36).
-    onActivate:app=>{const w=app.git.gitBackTarget();if(w)app.layout.switchWindow(w.id)},
     // UX_REVISION_SRS FR-BLP-1~3: 목록의 서술자. 그리는 일도 순회도 SidebarList 가
     // 한다 — 이 탭이 주는 것은 **타깃뿐**이다.
     list:{
@@ -159,27 +156,9 @@ const SB_TAB_DEFS=[
     },
   },
   {
-    /**
-     * REPO_TAB_UNIFY_SRS FR-RTU-1: **`Git` 과 `Editor` 를 대신하는 하나의 탭.**
-     *
-     * 둘을 합치는 근거는 목록이 이미 같은 집합이라는 것이다 (§2.1) — `git.pinned`
-     * 와 `editors.list` 는 서버 연동이 한 번의 저장 안에서 함께 바꾼다. 화면만
-     * 둘로 그리고 있었고, 그래서 `+ Add` 한 번이 두 목록에 나타나는 것을 사용자가
-     * 두 가지 일로 읽었다.
-     *
-     * 배열 순서가 곧 직행 키 번호이므로 이 탭은 `Ctrl+Shift+Digit2` 다.
-     * `sidebarTab3` 은 파생이 사라지면서 함께 사라진다 (FR-RTU-7).
-     */
-    id:REPO_TAB_ID,label:REPO_TAB_LABEL,icon:'git-repo',panelId:REPO_PANEL_ID,
-    title:t('tip.sb_repo'),
-    // FR-EDT-120: 목록의 원천은 `/api/editors` 다 — 그것이 없으면 행을 만들 수
-    // 없다. **git 이 없는 것은 사유가 되지 않는다** (FR-RTU-9 / D-RTU-12):
-    // 탐색기와 편집기는 git 없이 성립하고, 그때 Changes 사이드가 사유를 보인다.
+    id:GIT_TAB_ID,label:t('sidebar.tab_git'),icon:'git-repo',panelId:GIT_PANEL_ID,
+    title:t('tip.sb_git'),
     visible:app=>app.editor.edOn(),
-    // FR-RTU-6: 헤더 배지는 두지 않는다 — 근거 없는 숫자를 남기지 않는다는
-    // FR-GOB-13 의 판단이 그대로다. 개수는 행마다 붙는다.
-    // FR-EDT-7: 탭을 고르면 콘텐츠 창까지 바뀐다.
-    onActivate:app=>{const w=app.editor.open.edActivateTarget();if(w)app.layout.switchWindow(w.id)},
     // FR-GOB-9: 들어간 순간 등록된 리포 전부를 관측한다. 다음 폴링(3초)을
     // 기다리면 사용자는 낡은 배지를 먼저 본다.
     //
@@ -202,14 +181,11 @@ const SB_TAB_DEFS=[
       // FR-RTU-8: 순회 대상은 `items` 뒤에 `fixed` 를 이어 붙인 순서다 — 고정 행이
       // 마지막 자리로 **포함된다.** 제외하면 키만으로는 거기 갈 수 없다.
       cycle:{
-        currentKey:app=>{
-          const w=app.tool.life.aw();
-          return app.editor.isEditorWin(w)?('ed:'+app.editor.edRootOf(w)):null;
-        },
-        open:(app,e)=>app.editor.open.edOpenWindow(e.path),
+        currentKey:app=>'ed:'+app.editor.repoSel(),
+        open:(app,e)=>app.editor.repoPick(e.path),
       },
       row:(app,e)=>{
-        const w=app.editor.edWindowFor(e.path);
+        const sel=e.path===app.editor.repoSel();
         // FR-NOT-10: 고정 행 둘(`~`·메모장)은 지울 수 없고 재배치의 출발점도
         // 대상도 아니다. 가르는 것은 클래스뿐이며 CSS 가 그것을 딛는다.
         const pinned=!!e.root||!!e.notes;
@@ -231,13 +207,13 @@ const SB_TAB_DEFS=[
         const pin=app.git.gitPinEntry(e.path);
         const gone=!!pin&&pin.isRepo===false&&!!pin.reason;
         const why=gone?(GIT_WRITE_ERR[pin.reason]||pin.reason):'';
-        const cls=[e.root?'ed-root':(e.notes?'ed-notes':''),gone?'norepo':'']
+        const cls=[e.root?'ed-root':(e.notes?'ed-notes':''),gone?'norepo':'',sel?'selected':'']
           .filter(Boolean).join(' ');
         return {
           // FR-EDT-10 / FR-NOT-9: 표시 이름은 경로의 마지막 조각, 툴팁은 절대경로.
           name:app.editor.edName(e.path),
           title:why?e.path+' — '+why:e.path,
-          active:!!w&&w.id===app.ws.activeWindow,
+          active:sel,
           cls,
           /**
            * 배지는 서버의 마지막 관측값이다. 0 을 보일 이유는 없다 (FR-GIT-14).
@@ -267,7 +243,7 @@ const SB_TAB_DEFS=[
           fixed:pinned,
           removable:!pinned,
           dataset:{edRoot:e.path,gitRepo:e.path},
-          onOpen:app=>app.editor.open.edOpenWindow(e.path),
+          onOpen:app=>app.editor.repoPick(e.path),
           // FR-RTU-5 의 대칭: 제거도 하나다 — `/api/editors/remove` 가 연동으로
           // 핀까지 함께 지운다 (FR-EDT-34).
           onRemove:pinned?null:(app=>app.editor.section.edRemove(e.path)),
@@ -298,7 +274,12 @@ const SB_TAB_DEFS=[
       },
     },
   },
-  SB_CHAT_TAB, // CHAT_WINDOW_SRS FR-CW-20: 셋째 탭 — 서술자는 sidebar-tab-chat.js
+  {
+    id:EXPLORER_TAB_ID,label:t('sidebar.tab_explorer'),icon:'folder',panelId:EXPLORER_PANEL_ID,
+    title:t('tip.sb_explorer'),
+    visible:app=>app.editor.edOn(),
+  },
+  SB_CHAT_TAB,
 ];
 
 /**
@@ -341,10 +322,8 @@ const SidebarTabs={
   bar(app){ return app.layout.tabOps.sbPanel().tabs },
   visible(app){ return this.bar(app).visibleDefs() },
   def(app,id){ return this.bar(app).def(id) },
-  labelForWindow(app,w){ return this.bar(app).labelForWindow(w) },
   restore(){ return TabBar.restoreFrom(SB_TAB_KEY,SB_TAB_DEFS) },
   setTab(app,id,opts){ this.bar(app).select(id,opts) },
-  syncToWindow(app){ this.bar(app).syncToWindow() },
   jumpTo(app,n){ this.bar(app).jump(n) },
   paint(app){ this.bar(app).paint() },
   build(app,d){ return this.bar(app).buildTab(d) },

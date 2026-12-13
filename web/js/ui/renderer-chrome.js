@@ -20,7 +20,6 @@ Object.assign(Renderer.prototype, {
    * (§3.9.2, V-SBT-10).
    */
   _rSbTabs(){
-    this.app.sbSyncTabToWindow();
     SidebarTabs.paint(this.app);
   },
 
@@ -42,6 +41,9 @@ Object.assign(Renderer.prototype, {
    */
   _rLists(){
     for(const d of SB_TAB_DEFS) if(d.list) SidebarList.paint(this.app,d);
+    this._rRepoSec();
+    this._rSbGit();
+    this._rSbExplorer();
   },
 
   // UX_REVISION_SRS FR-BLP-1: 두 이름이 남아 있는 이유는 호출처(SSE·알람·git 폴링)가
@@ -91,7 +93,7 @@ Object.assign(Renderer.prototype, {
    */
   _rWinTitleParts(w,slot){
     if(!w) return [];
-    const name=this._rWinName(w)||SidebarTabs.labelForWindow(this.app,w)||'';
+    const name=this._rWinName(w);
     // ISSUE_TREE_OPS_SRS FR-ITW-1: 그 창의 포커스 탭 이름까지.
     const tab=this._rWinTab(w,slot);
     return [name,tab!==name?tab:''].filter(Boolean);
@@ -274,163 +276,82 @@ Object.assign(Renderer.prototype, {
     }
   },
 
-  /**
-   * FR-RTU-11·12: 사이드의 골격 — 탭 바와 그 본문.
-   *
-   * **내용을 소유하지 않는다.** 탐색기는 `FileTree` 가, Changes 는 `GitPanel` 이
-   * 자기 DOM 을 들고 있고 여기서는 붙이기만 한다.
-   *
-   * GIT_REFRESH_LIFECYCLE_SRS FR-GRF-13~16 (`GP-6`): **골격도 재사용한다.**
-   *
-   *   이전 동작: 매 render 마다 `.ed-side`·`.ed-side-tabs`·`.ed-side-body`·
-   *             탭 버튼·진입점 여섯을 **새로 만들었다**. 캐시된 `.git-view` 는
-   *             살아남지만 **다른 부모로 옮겨졌다** = 문서에서 떼었다 붙인다
-   *   새  동작: `_keep` 으로 골격을 재사용하고 라벨·활성 클래스만 갱신한다
-   *   이유:     옮기는 순간 값으로 되살릴 수 없는 것이 사라진다 — 커밋 메시지
-   *             `textarea` 의 **커서**, 글자 선택, `:hover`, 진행 중 드래그.
-   *             그리고 버튼은 요소 자체가 교체되므로 mousedown↔mouseup 사이에
-   *             render 가 끼면 `click` 이 **아예 만들어지지 않는다**
-   *             (`11 GP-6`; 대비가 스크롤 하나뿐이었다)
-   *
-   * 이 함수가 "종전대로 매번 세운다" 로 남아 있던 근거(`PANE_DOM_RECONCILE_SRS`
-   * 의 "사이드 안쪽은 범위 밖")는 그 SRS 의 범위 선언이지 설계 판단이 아니었다.
-   */
-  _rSide(s){
-    const app=this.app, slot=this._rSlot||0;
-    const key='edwin:'+slot+':'+((s&&s.id)||'')+'/side';
-    const el=this._keep(key,()=>{
-      const e=document.createElement('div'); e.className='ed-side'; return e;
-    });
-    const active=app.editor.pane.edSideOf(s);
-    const bar=this._keep(key+'/tabs',()=>{
-      const b=document.createElement('div'); b.className='ed-side-tabs';
-      b.draggable=true;                                   // PANEL_DOCK_SRS FR-PDK-30
-      // FR-PDR-7: 배선은 한 번. 탭 목록은 고정이므로 버튼도 한 번 만든다.
-      for(const d of REPO_SIDE_TABS){
-        const btn=document.createElement('button');
-        btn.className='ui-tab ed-side-tab';
-        btn.dataset.side=d.id; btn.textContent=d.label;
-        if(d.title) btn.title=d.title;
-        // `s` 를 가두지 않는다 — 이 골격은 창 id 로 키를 갖지만 그 객체는
-        // 채택마다 새로 온다. 지금 그 id 의 창을 찾아 넘긴다.
-        btn.addEventListener('click',()=>{
-          const w=app.ws.windows.find(x=>x&&x.id===((s&&s.id)||''));
-          app.editor.pane.edSetSide(w||s,d.id);
-        });
-        b.appendChild(btn);
-      }
-      return b;
-    });
-    // FR-M9-22: 설 수 없는 탭은 **숨긴다** — 없앴다 만들면 그 위의 손이 클릭을
-    // 잃는다 (FR-GRF-14, 새로고침 버튼과 같은 처리다).
-    const allowed=new Set(app.editor.pane.edSideTabs(s).map(d=>d.id));
-    for(const btn of bar.children)
-      if(btn.dataset&&btn.dataset.side){
-        btn.hidden=!allowed.has(btn.dataset.side);
-        btn.classList.toggle('active',btn.dataset.side===active);
-      }
-    // UX_AUDIT_FIX_SRS FR-UXF-27 (D-10): git 새로고침 단추(GIT_CHANGES_CONTROLS_SRS FR-GCC-10)는 없다 — 목록은 자동
-    // 관측으로만 바뀌고, 관측이 실패하면 낡음 안내가 앱 새로고침을 권한다 (FR-UXF-29).
-    const body=this._keep(key+'/body',()=>{
-      const b=document.createElement('div'); b.className='ed-side-body'; return b;
-    });
-    const kids=[bar];
-    // UX_AUDIT_FIX_SRS FR-UXF-121 (D-41): 안쪽 탭을 바꾸면 그 뷰를 문서에서 떼었다 붙인다 — 그때 스크롤이 0 이 된다.
-    // 바뀌는 순간에만 떼기 전 자리를 적고, 붙인 뒤 되돌린다(두 패널의 탭과 같은 규칙).
-    const turned=body.dataset.side!==active;
-    if(turned) UIKit.scrollSave(body);
-    // PERF D-30: Changes 뷰는 git 묶음에 있다. 실리기 전에는 사이드에 자리표시를 두고 진입점 줄도 두지 않는다.
-    const wait=active===REPO_SIDE_CHANGES&&!Screens.ready('git')?this._screenHold('git',key+'/wait'):null;
-    if(wait){
-      this._place(body,[wait]);
-    }else if(active===REPO_SIDE_CHANGES){
-      // FR-RTU-32: Changes 는 **사이드에만** 있다. 본문 탭이 되지 않으므로 그
-      // 뷰의 DOM 을 여기로 가져온다 — 뷰를 만드는 자리는 패널 하나다.
-      const p=app.git.surfaces.gitPanelAt(app.editor.edRootOf(s),slot);
-      // FR-RTU-21·22: 나머지 여섯으로 가는 진입점. **Changes 탭에만** 둔다 —
-      // Explorer 에서는 git 의 자리가 아니고, 파일 작업 중에 보일 이유가 없다.
-      kids.push(this._rSideActions(key,app.editor.edRootOf(s),slot));
-      const view=p.viewRoots.elFor(REPO_SIDE_CHANGES);
-      view.classList.add('vis');
-      // FR-GRF-15: `_place` 는 이미 그 자리에 있으면 손대지 않는다. `appendChild`
-      // 로 다시 붙이면 같은 부모라도 떼었다 붙이는 것이다.
-      this._place(body,[view]);
+  _rRepoSec(){
+    const app=this.app, sec=document.getElementById(REPO_SEC_ID);
+    if(!sec) return;
+    const on=app.sbTab===GIT_TAB_ID||app.sbTab===EXPLORER_TAB_ID;
+    sec.hidden=!on;
+    if(!on) return;
+    sec.dataset.tab=app.sbTab;
+    if(app.editor.repoFolded()) sec.dataset.collapsed='1'; else delete sec.dataset.collapsed;
+    const root=app.editor.repoSel();
+    const head=app.git.surfaces.gitHeadOf(root);
+    const b=app.git.gitBadgeFor(root);
+    const parts=[[app.editor.edName(root),head&&head.branch].filter(Boolean).join(' ')];
+    if(b&&b.total>0) parts.push(t('sidebar.repo_changes',{n:b.total}));
+    const sum=sec.querySelector('.sb-repo-sum');
+    const text=TITLE_SEP+parts.join(TITLE_SEP);
+    if(sum&&sum.textContent!==text) sum.textContent=text;
+  },
+
+  _rSbGit(){
+    const app=this.app, host=document.getElementById(GIT_PANEL_ID);
+    if(!host||app.sbTab!==GIT_TAB_ID) return;
+    const root=app.editor.repoSel();
+    const side=this._sbGitSide||(this._sbGitSide=domEl('div','ed-side'));
+    const body=this._sbGitBody||(this._sbGitBody=domEl('div','ed-side-body'));
+    let kids=[body];
+    if(app.editor.repoFixed(root)){
+      const note=this._sbGitNote||(this._sbGitNote=domEl('div','ui-empty ui-empty-center'));
+      note.textContent=t('sidebar.repo_fixed_git');
+      this._place(body,[note]);
+    }else if(!Screens.ready('git')){
+      this._place(body,[this._sbWait('git')]);
     }else{
-      // PERF 3.4.7: 탐색기는 `editor` 묶음이다. 아직이면 자리표시를 둔다 (D-30).
-      this._place(body,[Screens.ready('editor')?app.editor.open.edTree(s,slot).mount():this._screenHold('editor',key+'/wait')]);
+      const view=app.git.surfaces.gitPanelAt(root,0).viewRoots.elFor(REPO_SIDE_CHANGES);
+      view.classList.add('vis');
+      this._place(body,[view]);
+      kids=[this._rSideActions(),body];
     }
-    kids.push(body);
-    this._place(el,kids);
-    if(turned){ body.dataset.side=active; UIKit.scrollRestore(body) }
-    return el;
+    this._place(side,kids);
+    this._place(host,[side]);
   },
 
-  /**
-   * FR-RTU-21: 진입점 여섯. 누르면 본문에 그 뷰의 탭이 열리고, 이미 있으면 그
-   * 탭으로 옮긴다 — 판정은 `openView` 한 자리다 (FR-RTU-31).
-   *
-   * FR-GRF-14: **요소를 재사용한다.** 여섯 개가 매 render 마다 교체되던 것이
-   * `GP-6` 이 적은 "mousedown↔mouseup 사이에 render 가 끼면 click 이 아예
-   * 만들어지지 않는다" 의 자리다.
-   */
-  _rSideActions(key,root,slot){
-    const bar=this._keep(key+'/acts',()=>{
-      const b=document.createElement('div'); b.className='ed-side-acts';
-      for(const a of GIT_SIDE_ACTIONS){
-        // FR-GLY-4·6 / FR-UIK-10: 스프라이트로 바꾸되 기존 클래스는 그대로 둔다.
-        // 패널 **인스턴스**는 캡처하지 않는다 — 창이 사라졌다 서면 다시 만들어지고,
-        // 그러면 이 버튼이 죽은 패널에 뷰를 연다. 루트와 칸만 들고 그때 조회한다
-        // (`_makeSlot` 이 인덱스를 드는 것과 같은 규약).
-        const btn=UIKit.button({icon:a.icon,title:a.title,kind:'ghost',size:'lg',cls:'ed-side-act',
-          dataset:{view:a.key},onClick:()=>this.app.git.surfaces.gitPanelAt(root,slot).selection.openView(a.key)});
-        // UI_POLISH_SRS FR-UIP-18: 이름은 늘 DOM 에 있고, 폭이 남을 때만 CSS 가 보인다.
-        // 이름은 `aria-label` 과 같은 말이라 읽기 트리에서는 감춘다.
-        const lab=document.createElement('span');
-        lab.className='ed-side-act-label'; lab.textContent=a.label; lab.setAttribute('aria-hidden','true');
-        btn.appendChild(lab);
-        b.appendChild(btn);
-      }
-      return b;
-    });
-    return bar;
+  _rSbExplorer(){
+    const app=this.app, host=document.getElementById(EXPLORER_PANEL_ID);
+    if(!host||app.sbTab!==EXPLORER_TAB_ID) return;
+    const root=app.editor.repoSel();
+    const side=this._sbExSide||(this._sbExSide=domEl('div','ed-side'));
+    const body=this._sbExBody||(this._sbExBody=domEl('div','ed-side-body'));
+    const turned=body.dataset.root!==root;
+    if(turned) UIKit.scrollSave(body);
+    this._place(body,[Screens.ready('editor')?app.editor.open.edTree(root).mount():this._sbWait('editor')]);
+    this._place(side,[body]);
+    this._place(host,[side]);
+    if(turned){ body.dataset.root=root; UIKit.scrollRestore(body) }
   },
 
-  /**
-   * FR-RSW-3: 폭은 워크스페이스 하나에 저장한다 — `sidebarWidth` 와 같은 규약이다
-   * (§2.10). 드래그 중에는 화면만 바꾸고 확정은 mouseup 한 번이다.
-   *
-   * 끄는 동안 **보이는 사이드 전부**를 함께 움직인다 (D-5). 칸 둘이 나란히 Repo
-   * 창을 보일 때 하나만 따라오면 확정 전까지 둘이 어긋나 보인다. 다시 그리지
-   * 않는 이유는 `_rLayout` 이 매 render 마다 `.ed-win` 을 새로 만들기 때문이다 —
-   * 드래그마다 트리와 편집기를 재조립할 이유가 없다 (NFR-RSW-1).
-   */
-  _rEdHandle(h){
-    const clamp=w=>Math.max(REPO_SIDE_W_MIN,Math.min(REPO_SIDE_W_MAX,w));
-    // FR-PDR-8: 핸들은 재사용되고 사이드는 매 그리기마다 새로 선다. 그때의 것을
-    // **그때 찾는다** — 클로저로 잡으면 첫 그리기의 사이드를 영영 잰다.
-    const ex=()=>h.previousElementSibling;
-    // FR-HSZ-5: 양쪽 다 터미널이 아니다 — 사이드(탐색기·Changes)와 편집기이므로
-    // `C×R` 줄이 붙지 않는다.
-    // PANEL_DOCK_SRS FR-PDK-20·22: 사이드가 오른쪽이면 왼쪽으로 끌어 넓히고 HUD 도 뒤집힌다.
-    const width=(ctx,ev)=>clamp(ctx.start+(ctx.right?-1:1)*(ev.clientX-ctx.sx0));
-    UIKit.drag(h,{
-      axis:'x',
-      start:()=>({start:ex().offsetWidth,win:h.closest('.ed-win'),right:this.app.layout.dock.repoSideDock()==='right'}),
-      move:(ctx,ev)=>{
-        const w=width(ctx,ev)+'px';
-        for(const el of document.querySelectorAll('.ed-win>.ed-side')) el.style.width=w;
-      },
-      sides:(ctx)=>{
-        const sw=ex().offsetWidth;
-        const tot=ctx.win?ctx.win.offsetWidth:sw;
-        const side={px:sw,pct:tot?sw/tot*100:null};
-        const main={px:Math.max(0,tot-sw),pct:tot?(tot-sw)/tot*100:null};
-        return ctx.right?[main,side]:[side,main];
-      },
-      end:(ctx,ev)=>{
-        this.app.editor.pane.edSetSideWidth(width(ctx,ev));
-        for(const p of this.app.tools.values())if(p.el.classList.contains('vis'))p.sizer.doFit();
-      },
-    });
+  _sbWait(name){
+    this._screenLoad(name);
+    if(!this._sbWaitEl){
+      this._sbWaitEl=domEl('div','ui-empty ui-empty-center');
+      this._sbWaitEl.textContent=t('core.screen_loading');
+    }
+    return this._sbWaitEl;
+  },
+
+  _rSideActions(){
+    if(this._sbActs) return this._sbActs;
+    const b=domEl('div','ed-side-acts');
+    for(const a of GIT_SIDE_ACTIONS){
+      const btn=UIKit.button({icon:a.icon,title:a.title,kind:'ghost',size:'lg',cls:'ed-side-act',
+        dataset:{view:a.key},onClick:()=>this.app.git.surfaces.gitPanelAt(this.app.editor.repoSel(),0).selection.openView(a.key)});
+      const lab=document.createElement('span');
+      lab.className='ed-side-act-label'; lab.textContent=a.label; lab.setAttribute('aria-hidden','true');
+      btn.appendChild(lab);
+      b.appendChild(btn);
+    }
+    this._sbActs=b;
+    return b;
   },
 });

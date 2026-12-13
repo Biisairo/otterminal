@@ -193,8 +193,14 @@ class GitSurfaces extends Controller {
    *         지연(`SCREEN_SLEEP_MS`)이 받는다
    */
   gitSideShows(root){
-    return this.app.ws.windows.some(w=>this.app.editor.isEditorWin(w)&&this.app.editor.edRootOf(w)===root
-      &&this.app.slot.windowVisible(w.id)&&this.app.editor.pane.edSideOf(w)===REPO_SIDE_CHANGES);
+    const a=this.app;
+    return a.sbTab===GIT_TAB_ID&&!a.layout.tabOps.sidebarCollapsed()&&!!root&&a.editor.repoSel()===root&&!a.editor.repoFixed(root);
+  }
+
+  gitHeadOf(root){
+    const o=this.app._gitObservers&&this.app._gitObservers.get(root||'');
+    const s=o&&o._status;
+    return s?{branch:s.branch||''}:null;
   }
 
   gitTabShows(root){
@@ -229,7 +235,7 @@ class GitSurfaces extends Controller {
     const n=this.app.slot.slotCount();
     // 살아 있는 루트: Repo 창들의 루트 + 옛 Git 창의 자리('').
     const live=new Set(['']);
-    for(const s of this.app.ws.windows) if(this.app.editor.isEditorWin(s)) live.add(this.app.editor.edRootOf(s));
+    live.add(this.app.editor.repoSel());
     for(const s of this.app.ws.windows) if(s&&s.layout)
       for(const pn of panesOf(s.layout)) for(const t of (pn.tabs||[])) if(t&&t.type===TAB_TYPE_GIT&&t.root) live.add(t.root);
     // FR-RTB-7: Diff 탭 패널은 그 탭이 레이아웃에 남아 있을 때만 산다.
@@ -251,7 +257,6 @@ class GitSurfaces extends Controller {
    * 상태바와 사이드바가 딛을 패널이 있어야 하고, 그 자리는 종전과 같다.
    */
   _gitRootOfActive(){
-    const w=this.app.tool.life.aw();
-    return this.app.editor.isEditorWin(w)?this.app.editor.edRootOf(w):'';
+    return this.app.editor.repoSel();
   }
 }

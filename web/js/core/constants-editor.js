@@ -6,19 +6,16 @@
  * 그 `ED_DD_AXIS` 가 `GIT_AXIS` 를 참조하므로 이 파일은 `constants-git*.js` **뒤**에 로드된다
  * (`const` 이므로 TDZ 에 걸린다).
  */
-// 탭 서술자의 고정 값들. index.html 의 패널 래퍼가 같은 id 를 쓴다 (§2.1).
-//
-// REPO_TAB_UNIFY_SRS FR-RTU-1: `Git` 과 `Editor` 두 탭이 **하나**가 됐다. 목록이
-// 이미 같은 집합이었으므로(§2.1) 화면만 둘로 그리고 있었던 셈이다.
-const REPO_TAB_ID='repo';
-const REPO_TAB_LABEL=t('editor.act.repo_tab_label');
-const REPO_PANEL_ID='sb-panel-repo';
+const GIT_TAB_ID='git';
+const EXPLORER_TAB_ID='explorer';
+const GIT_PANEL_ID='sb-panel-git';
+const EXPLORER_PANEL_ID='sb-panel-explorer';
+const REPO_SEC_ID='sb-repo-sec';
+const REPO_SEL_KEY='repoSel';
+const REPO_SEC_FOLD_KEY='repoSecFolded';
 const REPO_LIST_ID='repo-entries';
 const REPO_ROOT_ID='repo-root';
 const REPO_ADD_ID='repo-add';
-// D-RTU-18: 새로고침을 건너는 활성 Repo 창의 **루트**. id 는 재조정이 다시 만들
-// 수 있으므로(FR-EDT-42) 그것만으로는 사용자가 보던 창을 되찾지 못한다.
-const ACTIVE_EDITOR_ROOT_KEY='activeEditorRoot';
 // FR-EDT-10·44: root 에디터의 표시 이름. 행과 창이 같은 이름을 써야 사용자가
 // 둘을 같은 것으로 읽는다.
 const EDITOR_ROOT_NAME='~';
@@ -326,43 +323,6 @@ const EDITOR_DOC_RELOAD_QUEUE=2;
 // 이름(`Changes`)도 영어이고, 한 화면에서 두 언어가 섞이지 않는다.
 const REPO_SIDE_EXPLORER='explorer';
 const REPO_SIDE_CHANGES='changes';
-// UX_BATCH5_SRS FR-TIP-1·2: 툴팁은 정의 표가 든다 — 그리는 자리에 적으면 표가
-// 두 벌이 된다 (FR-TIP-4).
-// GIT_CHANGES_CONTROLS_SRS FR-GCC-13 (사용자 지시, 2026-09-06): **Changes 가 왼쪽**이다.
-// 이 창을 여는 이유가 대개 변경을 보는 것이고, 왼쪽이 먼저 읽히는 자리다.
-const REPO_SIDE_TABS=[
-  {id:REPO_SIDE_CHANGES, label:t('editor.side_changes'), title:t('tip.repo_side_changes')},
-  {id:REPO_SIDE_EXPLORER,label:t('editor.side_explorer'),title:t('tip.repo_side_explorer')},
-];
-/**
- * UX_BATCH6_SRS FR-DSP-1: 기본 탭도 **Changes** 다.
- *
- *   이전 동작: Explorer
- *   새  동작: Changes
- *   이유:     순서를 Changes 로 옮긴 근거(FR-GCC-13)가 기본값에도 그대로 적용된다 —
- *             Repo 창을 여는 이유가 대개 변경을 보는 것이다. 두 물음을 갈라 둔
- *             동안 첫 화면과 탭 순서가 서로 다른 말을 했다
- *
- * FR-DSP-2: 이미 저장된 창의 선택은 바뀌지 않는다 — 이 값은 **키가 없을 때**의
- * 답이며 `edSideOf` 가 그렇게 읽는다.
- */
-const REPO_SIDE_DEFAULT=REPO_SIDE_CHANGES;
-// MOBILE_UX_OVERHAUL_SRS FR-MUX-77: 모바일 Repo 세그먼트의 셋째 칸 — 본문(편집기 칸)으로 간다.
-// 앞의 두 칸은 `REPO_SIDE_TABS` 를 그대로 쓴다.
-const REPO_SEG_EDITOR={id:'editor',label:t('editor.seg_editor'),title:t('tip.repo_seg_editor')};
-// REPO_SIDE_WIDTH_SRS FR-RSW-1 / D-3·D-4 (UX_BATCH10_SRS FR-UXB-7 이 저장 위치를
-// 개정했다 — 워크스페이스가 아니라 **브라우저 창**이다): 사이드 폭은 한 자리에 산다
-// (`ws.repoSideWidth`) — `sidebarWidth` 와 같은 규약이다. 창마다 두던 값이었고
-// (`window.editor.explorerWidth`, FR-EDT-47) 그러면 창을 옮길 때마다 목록의 폭이
-// 달라졌다. 이름이 `EXPLORER` 가 아닌 이유는 그 폭이 `Changes` 의 것이기도 하기
-// 때문이다. 상·하한은 사이드바(`--sb-w`)의 규약을 그대로 따른다 — 같은 종류의 값이
-// 서로 다른 한계를 가질 이유가 없다.
-// FR-UXB-7: 탐색기 폭도 창의 것이다 (D-UXB-1) — 사이드바 폭과 같은 규약이며
-// 저장소도 같다 (`sessionStorage`).
-const REPO_SIDE_W_KEY='repoSideWidth';
-const REPO_SIDE_W_DEFAULT=220;
-const REPO_SIDE_W_MIN=100;
-const REPO_SIDE_W_MAX=520;
 // ── 미리보기 탭 (REPO_TAB_UNIFY_SRS 묶음 P · FR-RTU-40~45) ──
 //
 // 변경 목록을 훑는 일이 탭 20개가 되면, 목록을 보는 것 자체가 정리를 부른다

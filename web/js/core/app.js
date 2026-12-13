@@ -446,7 +446,6 @@ class App {
   // 지금 보이는 탭들. 배열 순서가 표시 순서다 (FR-SBT-18).
   get _sbTabs(){ return SidebarTabs.visible(this) }
   _sbSetTab(id){ SidebarTabs.setTab(this,id) }
-  sbSyncTabToWindow(){ SidebarTabs.syncToWindow(this) }
   _sbUpdateBadges(){ SidebarTabs.updateBadges(this) }
   _sbJumpTo(n){ SidebarTabs.jumpTo(this,n) }
 
