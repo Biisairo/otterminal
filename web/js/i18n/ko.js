@@ -605,7 +605,7 @@ I18N.register('ko', {
   'html.slot_add_title': '창 칸 더하기 ({key})',
   'html.slot_ctl_name': '칸',
   'html.slot_dir': '슬롯 방향',
-  'html.slot_dir_hint': '두 창을 나란히 볼 때(⧉ 칸 · Ctrl+Shift+S) 칸을 어느 축으로 나눌지 정합니다.',
+  'html.slot_dir_hint': '두 창을 나란히 볼 때(⧉ 칸 · {key}) 칸을 어느 축으로 나눌지 정합니다.',
   'html.slot_remove_title': '창 칸 빼기 ({key})',
   'html.sound': '사운드',
   'html.split_h_title': '가로 분할 ({key})',
