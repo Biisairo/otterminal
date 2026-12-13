@@ -83,6 +83,8 @@
 
 ## 값을 치르고 배운 것
 
+- (8차) **화면 목업은 시험 인스턴스에서 실제 부품을 옮겨 붙여 찍는다**: 임시 `e2e/zz-*.spec.ts` 에서 DOM 을 복제·주입하고 `app.render` 를 잠시 막은 뒤 `page.screenshot`, 결과는 `otterctl open-editor --at <자기 탭> <png>` 로 사용자에게 연다. 사용자는 ASCII 그림보다 이미지를 원한다. 임시 스펙은 커밋하지 않고 지운다
+- (8차) 터미널 크기 줄인 뒤엔 `resize` 사건을 내야 xterm 이 다시 맞춘다. 상태바(`#sb-items`)는 자주 다시 그려져 주입한 요소가 사라진다 — `#status-bar` 에 붙인다
 - **e2e 는 매번 Rust release 바이너리를 빌드한다**(웹 자산이 바이너리에 들어간다). 첫 빌드 ~3분, 이후 증분 ~1분. `npx playwright test <파일> --reporter=line --retries=0` 으로 하나씩 돈다. 포트 60147~ 를 쓴다(운영 58146 과 다르다)
 - **`make gates` 는 ~8분.** CSS 값은 토큰 게이트(font-size·spacing·radius·z-index·색)를 지나야 한다. 커밋 직전 묶음 끝에 한 번 돈다
 - 여러 파일을 한 번에 돌리면 부하로 흔들린다(`tab-reopen` "터미널 탭은 다시 열리지 않는다" 가 묶음에서 1회 실패, 단독 3/3 통과). 실패하면 **단독 `--repeat-each=3` 과 변경 전(stash) 비교**로 판정한다
