@@ -29,6 +29,8 @@
 >
 > **8차 세션(2026-12-13): 3단계 골격 — 창·저장소 구조 인터뷰 끝, SRS 승인.** [`WINDOW_UNIFY_SRS.md`](./WINDOW_UNIFY_SRS.md) — Repo·채팅 창 종류를 없애고, 왼쪽 패널을 `창 | Git | 탐색기 | 채팅` 으로, Git·탐색기 위에 사용자가 고르는 접이식 저장소 구역, 편집기·Diff·채팅은 포커스 칸의 탭, 상단바는 포커스 탭 표시줄, 모바일 아래 막대(작업·창·Git·탐색기·에이전트). 조사·목업 기록은 [`WORKSPACE_MODEL_RESEARCH_2026-12-12.md`](./WORKSPACE_MODEL_RESEARCH_2026-12-12.md)(사용자 전제: "기능 많은 터미널 에뮬레이터" — 프로젝트 계층 없음, 저절로 따라가기 없음). 리더 키(6.9)·상단바 제거는 범위 밖. **실패하는 시험은 커밋했다**(단위 `web/js/test/window-unify.test.mjs` 5건, e2e `e2e/window-unify.spec.ts` TC-WSU-1~14 — 지금은 실패가 맞다). **다음: SRS §9 2단계부터 구현.** 시험이 정한 화면 계약: 머리 탭 `#sb-tabs .sb-tab[data-panel="windows|git|explorer|chat"]` · 저장소 구역 `#sb-repo-sec`(안에 `#repo-entries .ed-entry[data-ed-root]`·`#repo-root` 그대로, 고른 행 `.selected`, 머리 `.sb-repo-head` 누르면 접힘 `data-collapsed="1"`) · Git 본문 `#sb-panel-git .ed-side .git-view.git-changes`(진입점 단추 `.ed-side-act[data-view=…]`) · 탐색기 `#sb-panel-explorer .ed-side .ed-explorer .ed-tree` · 채팅 `#sb-panel-chat` · `app.testing.repoSel()`(새 이름, `editor.repoSel`) · 루트 탭 레코드 `root` · 옮기기 `app.layout.winState._migrateKindWindows(list, isDirtyTab)` → `{removed, recovered}`, 복구 창 이름 `winState.recoveredName()`. 기존 e2e 의 `#area .ed-side` 는 `#sidebar .ed-side` 로, `#area .ed-area` 는 `#area` 로 기계적으로 옮길 수 있게 `.ed-side` 감싸개를 왼쪽 패널에 남긴다. 모바일 시험(TC-WSU-16~18)과 TC-WSU-4·7·11 은 아직 쓰지 않았다.
 >
+> **9차 세션(2026-12-13): WINDOW_UNIFY 2단계·3a단계 완료.** 2단계 `8e140ec9` — 루트 탭(Diff·Git 뷰)이 레코드에 `root` 를 싣고, 본문·닫기·dirty·저장·패널 회수가 `tab.root` 를 읽는다. 감시 판정은 `gitTabShows(root)`(루트 탭이 보이는 창에 있다)·`gitSideShows(root)`(Changes 사이드가 보인다) 둘로 — **4단계에서 `gitSideShows` 를 왼쪽 패널 Git 탭 기준으로 바꾼다.** 옛 Repo 창의 root 없는 git 탭은 읽을 때 창 root 를 받는다(`editor.open._fillRootTabs`, 3b 에서 삭제). 3a `4ffb9921` — `_tabTypeFits` 는 옛 Git 창만 막고, `_migrateEditorTabs` 삭제, `_chatNormalize` 는 채팅 창 합치기만, 창 사이 이동 경계 해제. **사용자 결정: §9 순서를 3a → 4 → 3b 로**(SRS §9 개정). FR-WSU-13 은 6단계(표시줄), FR-WSU-14·5 는 3b. 단위 TC-WSU-4a~e·4m·11 을 더했다. **다음: 4단계(왼쪽 패널 `창 | Git | 탐색기 | 채팅`·저장소 구역·여는 길, FR-WSU-20~30·40~44).** e2e `window-unify.spec.ts` 10건은 4단계 뒤에 통과해야 한다.
+>
 > ~~다음 세션: SETTINGS_TAB_SRS 의 실패하는 시험 → 구현.~~ 리스크 HIGH 는 섹션 코드의 '모달이 열릴 때' 계기(`onOpen`·`_rereadOnOpen`)를 탭의 `wake` 로 잇는 것. 설정 모달을 여는 e2e 가 많다 — 열기 도우미(`openSettingsTab` 등)를 한 자리에서 새 길로. 그다음 3단계 골격(창·저장소 구조 재설계와 함께).
 >
 > ~~다음 세션은 6.4 인박스(UX-16)다.~~ 인터뷰는 끝났다(아래 "2단계 진행" 의 결정 둘). **SRS `AGENT_INBOX_SRS.md` 작성 → 사용자 승인 → 실패하는 시험 → 구현.** 범위: ① 작업 패널 위 "나를 기다림" 요약 줄 구역(카드는 제자리, D-37 유지) ② `다음 대기로` 단축키 `Ctrl+Shift+G`(기다리는 다음 에이전트 탭으로, 설정에서 바꿈, 팔레트에도 뜬다) ③ 알림 문구를 `알림 신호` 대신 무엇을 기다리는지로(`uiact.ko.js` `attn.reason_signal`, `attn-center-view.js:42`) ④ 상태바 `⚑ 기다림 n`(6.2 표)은 SRS 에서 범위로 넣을지 사용자에게 묻는다.
@@ -83,6 +85,8 @@
 
 ## 값을 치르고 배운 것
 
+- (9차) **e2e 회귀는 stash 비교로 판정한다** — 묶음에서 진 시험은 `git stash` → 같은 시험 `--repeat-each` → `git stash pop`. 감시 판정을 바꾼 뒤 `git-polling` P3 가 결정적으로 졌고(본문은 가려진 뒤 2초 지나서야 잠든다 — "깨 있음" 만으로 떠난 창을 못 가른다), stash 비교로 원인을 좁혔다
+- (9차) `$` 셸의 `cd` 는 다음 명령에 남는다 — 경로는 늘 `cd <저장소> &&` 로 시작한다
 - (8차) **화면 목업은 시험 인스턴스에서 실제 부품을 옮겨 붙여 찍는다**: 임시 `e2e/zz-*.spec.ts` 에서 DOM 을 복제·주입하고 `app.render` 를 잠시 막은 뒤 `page.screenshot`, 결과는 `otterctl open-editor --at <자기 탭> <png>` 로 사용자에게 연다. 사용자는 ASCII 그림보다 이미지를 원한다. 임시 스펙은 커밋하지 않고 지운다
 - (8차) 터미널 크기 줄인 뒤엔 `resize` 사건을 내야 xterm 이 다시 맞춘다. 상태바(`#sb-items`)는 자주 다시 그려져 주입한 요소가 사라진다 — `#status-bar` 에 붙인다
 - **e2e 는 매번 Rust release 바이너리를 빌드한다**(웹 자산이 바이너리에 들어간다). 첫 빌드 ~3분, 이후 증분 ~1분. `npx playwright test <파일> --reporter=line --retries=0` 으로 하나씩 돈다. 포트 60147~ 를 쓴다(운영 58146 과 다르다)
@@ -135,6 +139,8 @@
 
 ## 끝에 보고할 것 (사용자에게)
 
+- (9차) TC-UXF-41 이 e2e 전체 직후 부하 회차에서 2/7 졌다(설정 탭을 닫은 직후 `focusedTerminal()` 이 null). 변경 전 6/6, 변경 후 단독 12/12 — 시험이 닫힘을 기다리지 않고 읽는 경합으로 본다
+- (9차) 3a 로 낡은 기존 주석: `repo-win-controller.js` `_diffTabTarget` 위 "저장소는 창의 루트이므로 싣지 않는다", `layout-dnd-move.js` `_moveTabAcrossWindows` 위 "Git·Editor 창의 경계·git 뷰 탭이 그대로 선다", `tool-life.js:49`·`editor-tab.spec.ts:808` 의 `_migrateEditorTabs` 언급 — 주석 규약 때문에 손대지 않았다
 - (8차) 조사 문서 6.2 와 사용자 설명은 상단바가 창 이름·파일 경로를 보인다고 하지만, 코드는 `창 이름 · 탭 이름` 이고 경로는 없다(`renderer-chrome.js:92`). WINDOW_UNIFY_SRS FR-WSU-50 이 경로를 새로 보인다. 조사 문서를 고칠지 물을 것
 - (8차) `#nav-ctl`(← →)은 Repo 창 전용이 아니라 창과 무관한 포커스 자리 기록이다 — SRS 에서 모든 창에 보이기로 했다(A2)
 
