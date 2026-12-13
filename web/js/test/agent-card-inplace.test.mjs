@@ -57,7 +57,7 @@ function setup() {
   return { ctx, app, attn };
 }
 
-const LOC = { tab: { name: 'agent-a' } };
+const LOC = { win: { name: 'w1' }, tab: { name: 'agent-a' } };
 
 test('TC-ACI-1 update 가 true 면 같은 요소를 두고 근거만 바꾼다 (FR-ACI-1)', () => {
   const { ctx } = setup();

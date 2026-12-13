@@ -223,9 +223,7 @@ class AgentsController extends Controller {
         const i=it.info||{};
         // `_agCardEl` 이 읽는 값 전부다 (FR-RPT-2).
         // FR-NAM-6: 표시 이름이 근거에 들어간다 — 파생 이름이 바뀌면 카드도 바뀐다.
-        // FR-AGG-13: 창 이름은 더 이상 카드가 읽지 않으므로 근거에서도 빠진다 —
-        // 창을 옮긴 카드는 **자리**가 바뀌고, 그것은 items 순서가 말한다.
-        return [this.app.tool.life._toolName(it.toolId,it.loc.tab.name),i.state||'',i.tool||'',i.detail||'',
+        return [it.loc.win.name||'',this.app.tool.life._toolName(it.toolId,it.loc.tab.name),i.state||'',i.tool||'',i.detail||'',
                 this.app.attn.attnHas(it.toolId)?1:0,it.toolId===this.app.attn._agFocusedTool()?1:0,
                 agentUsageSig(i.usage),agentSubagentsSig(i.subagents)] // FR-ACU-15 · FR-SAU-24 · FR-ASV-37
           .join('\u0001');
@@ -456,7 +454,8 @@ class AgentsController extends Controller {
     card.classList.toggle('focused',toolId===this.app.attn._agFocusedTool());
     // FR-NAM-1·6: 도구 이름은 한 자리에서 온다 — 에이전트 패널이 화면의 탭과
     // 다른 이름을 부르면 어느 도구인지 짚을 수 없다.
-    // FR-AGG-13: 창 이름은 머리가 말한다. 카드에는 도구 이름만 남는다.
+    const winDiv=document.createElement('div');winDiv.className='ag-win';
+    winDiv.textContent=loc.win.name||'';
     const locDiv=document.createElement('div');locDiv.className='ag-loc';
     locDiv.textContent=this.app.tool.life._toolName(toolId,loc.tab.name||toolId);
     /**
@@ -468,7 +467,7 @@ class AgentsController extends Controller {
     if(info.state) dot.classList.add(info.state);
     dot.appendChild(agentStateIcon(info.state));  // UX_AUDIT_FIX_SRS FR-UXF-100
     const head=document.createElement('div');head.className='ag-line ag-line-head';
-    head.append(dot,locDiv,this.menu.moreEl(toolId));
+    head.append(dot,winDiv,locDiv,this.menu.moreEl(toolId));
     const st=document.createElement('span');st.className='ag-state';
     if(info.state) st.classList.add(info.state); // 상태별 색(.ag-state.working 등)
     st.textContent=(AGENT_STATE_LABEL[info.state]||info.state)+(info.tool?' · '+info.tool:'');

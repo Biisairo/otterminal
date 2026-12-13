@@ -165,3 +165,36 @@ test('AU-08: 단축키 표기는 macOS 면 기호를 붙여 쓰고, 그 밖은 C
   expect(got).toEqual(want);
   await expect(page.locator('.ds-hint[data-i18n="html.slot_dir_hint"]')).toContainText(want.slot);
 });
+
+test('AU-18: 카드 메뉴의 닫기는 탭 메뉴와 같은 이름이고, 레일 카드는 창 이름을 함께 보인다', async ({ page }) => {
+  await waitForInit(page);
+  const activeTool = () => page.locator('#area .pn.focused .pn-tab.active').getAttribute('data-toolid');
+  const setDone = (toolId: string) => page.evaluate(async (id) => (await fetch('/api/tools/activity/set', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ toolId: id, state: 'done', tool: '', detail: '' }),
+  })).status, toolId);
+  const pidA = (await activeTool())!;
+  await page.locator('#add-window').click();
+  await expect(page.locator('#windows .si')).toHaveCount(2, { timeout: 10000 });
+  const pidB = (await activeTool())!;
+  expect(await setDone(pidA)).toBe(200);
+  expect(await setDone(pidB)).toBe(200);
+  const cards = page.locator('#agents-panel .ag-card');
+  await expect(cards).toHaveCount(2, { timeout: 10000 });
+  await expect(page.locator('#agents-panel')).not.toHaveClass(/\bopen\b/);
+  const names = await page.evaluate(() => (window as any).app.ws.windows.map((w: any) => w.name));
+  for (const [pid, name] of [[pidA, names[0]], [pidB, names[1]]]) {
+    const c = page.locator(`#agents-panel .ag-card[data-toolid="${pid}"]`);
+    await expect(c.locator('.ag-win')).toBeVisible();
+    await expect(c.locator('.ag-win')).toHaveText(name);
+    await expect(c.locator('.ag-loc')).not.toContainText(name);
+  }
+  await page.keyboard.press('Control+Shift+KeyA');
+  await expect(page.locator('#agents-panel')).toHaveClass(/\bopen\b/);
+  await expect(cards.first().locator('.ag-win')).toBeHidden();
+  const labels = await page.evaluate((tid) => {
+    const a = (window as any).app;
+    const close = a.agents.menu.items(tid).find((x: any) => x.id === 'close');
+    return [close.label, (window as any).t('core.tab_menu_close')];
+  }, pidA);
+  expect(labels[0]).toBe(labels[1]);
+});
