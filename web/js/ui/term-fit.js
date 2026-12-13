@@ -96,8 +96,10 @@ class TermFit {
     const term=this.pane.term;
     const box=term&&term.element&&term.element.parentElement;
     if(!box||!(box.clientWidth>0&&box.clientHeight>0)) return '';
-    const cs=term._core&&term._core._charSizeService;
-    return [box.clientWidth,box.clientHeight,window.devicePixelRatio||1,cs?cs.width+'x'+cs.height:'',term.options.fontSize,term.options.fontFamily].join('|');
+    const core=term._core, cs=core&&core._charSizeService;
+    const cell=core&&core._renderService&&core._renderService.dimensions&&core._renderService.dimensions.device.cell;
+    return [box.clientWidth,box.clientHeight,window.devicePixelRatio||1,cs?cs.width+'x'+cs.height:'',cell?cell.width+'x'+cell.height:'',
+      term.options.fontSize,term.options.fontFamily].join('|');
   }
 
   _fitSame(key){

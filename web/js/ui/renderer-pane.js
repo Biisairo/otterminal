@@ -263,7 +263,7 @@ Object.assign(Renderer.prototype, {
       const lab=tabEl.querySelector('.pn-tab-label');
       if(lab.textContent!==name) lab.textContent=name;
       const st=app.tool.work.tabState(tab.toolId);
-      stateIconSync(tabEl,st,lab);
+      stateIconSync(tabEl,st,tabEl.querySelector('.pn-tab-x'));
       // TAB_WIDTH_SRS FR-TBW-6 / D-5: **언제나** 붙인다 — 잘리지 않는 폭에서는
       // 보이지 않을 뿐이므로 해가 없다.
       tabEl.title=(tab.preview?REPO_PREVIEW_TITLE:name)+(tint?'\n'+tint.title:'');

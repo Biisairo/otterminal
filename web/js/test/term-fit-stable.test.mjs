@@ -7,7 +7,7 @@ function rig() {
   const ctx = load(['ui/term-fit.js'], { expose: ['TermFit'] });
   const parent = { clientWidth: 462, clientHeight: 300 };
   const term = { cols: 52, rows: 20, options: { fontSize: 13, fontFamily: 'mono' }, element: { parentElement: parent, style: {} },
-    _core: { _charSizeService: { width: 8.43, height: 17 } } };
+    _core: { _charSizeService: { width: 8.43, height: 17 }, _renderService: { dimensions: { device: { cell: { width: 9, height: 17 } } } } } };
   const calls = [];
   const pane = {
     term,
@@ -75,4 +75,13 @@ test('TC-TFS-6: 잰 글자 크기나 화소 비율이 바뀌면 다시 맞춘다
   sizer.doFit();
   sizer.doFit();
   assert.equal(calls.length, 3);
+});
+
+test('TC-TFS-7: 렌더러의 칸 크기가 바뀌면 다시 맞춘다 — WebGL 과 DOM 을 오간 때', () => {
+  const { sizer, term, calls } = rig();
+  sizer.doFit();
+  term._core._renderService.dimensions.device.cell.width = 8;
+  sizer.doFit();
+  sizer.doFit();
+  assert.equal(calls.length, 2);
 });

@@ -61,6 +61,53 @@ test.describe('UX 일관성 묶음', () => {
     await expect(tab.locator('.state-icon')).toHaveCount(0, { timeout: 10000 });
     await expect(row.locator('.state-icon')).toHaveCount(0);
   });
+
+  test('TC-UXC-13 (FR-UXC-56): 상태가 있는 쉬는 창 행은 이름이 상태 아이콘 앞까지 쓰고, hover 때만 동작이 자리를 비운다', async ({ page }) => {
+    await waitForInit(page, { mode: 'desktop' });
+    const pid = await page.locator('#area .pn.focused .pn-tab.active').getAttribute('data-toolid');
+    const sid = await page.evaluate(() => (window as any).app.testing.aw().id);
+    await page.evaluate(() => (window as any).app.layout.addWindow());
+    const row = page.locator(`#windows .si[data-sid="${sid}"]`);
+    await expect(row).not.toHaveClass(/\bactive\b/);
+    await page.evaluate((t: string | null) => (window as any).app.testing.onToolActivity({ toolId: t, state: 'working', tool: 'claude' }), pid);
+    await expect(row.locator('.state-icon.working')).toHaveCount(1);
+    await page.mouse.move(0, 0);
+    const rest = await row.evaluate((el) => {
+      const r = (s: string) => (el.querySelector(s) as HTMLElement).getBoundingClientRect();
+      return { row: el.getBoundingClientRect().right, name: r('.sbl-name').right, icon: r('.state-icon') };
+    });
+    expect(rest.row - rest.icon.right, '상태 아이콘이 행 오른쪽 끝에 서지 않는다').toBeLessThanOrEqual(12);
+    expect(rest.icon.left - rest.name, '이름과 아이콘 사이가 비었다').toBeLessThanOrEqual(12);
+    await row.hover();
+    await expect(row.locator('.sbl-more')).toBeVisible();
+    await expect(row.locator('.sbl-x')).toBeVisible();
+    const hov = await row.evaluate((el) => {
+      const r = (s: string) => (el.querySelector(s) as HTMLElement).getBoundingClientRect();
+      return { name: r('.sbl-name').right, icon: r('.state-icon'), more: r('.sbl-more').left, x: r('.sbl-x').left };
+    });
+    expect(hov.icon.right).toBeLessThanOrEqual(hov.more);
+    expect(hov.name).toBeLessThanOrEqual(hov.icon.left);
+    expect(hov.more).toBeLessThan(hov.x);
+  });
+
+  test('TC-UXC-14 (FR-UXC-57): 탭의 상태 아이콘은 × 와 한 자리를 나눠 이름 폭을 줄이지 않는다', async ({ page }) => {
+    await waitForInit(page, { mode: 'desktop' });
+    const tab = page.locator('#area .pn.focused .pn-tab.active');
+    const pid = await tab.getAttribute('data-toolid');
+    await page.mouse.move(0, 0);
+    const size = () => tab.evaluate((el) => ({ tab: el.getBoundingClientRect().width, label: (el.querySelector('.pn-tab-label') as HTMLElement).getBoundingClientRect().width }));
+    const before = await size();
+    await page.evaluate((t: string | null) => (window as any).app.testing.onToolActivity({ toolId: t, state: 'working', tool: 'claude' }), pid);
+    await expect(tab.locator('.state-icon.working')).toBeVisible();
+    await expect(tab.locator('.pn-tab-x')).toBeHidden();
+    expect(await size()).toEqual(before);
+    const order = await tab.evaluate((el) => [...el.children].map((c) => c.className.split(' ')[0]));
+    expect(order.indexOf('state-icon')).toBeGreaterThan(order.indexOf('pn-tab-label'));
+    await tab.hover();
+    await expect(tab.locator('.pn-tab-x')).toBeVisible();
+    await expect(tab.locator('.state-icon')).toBeHidden();
+    expect(await size()).toEqual(before);
+  });
 });
 
 const cmd = (request: any, action: string, args: Record<string, unknown> = {}) =>
