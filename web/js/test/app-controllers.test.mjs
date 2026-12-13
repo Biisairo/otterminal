@@ -1828,8 +1828,9 @@ test('TC-FEA-2(9k-2): 갈아 끼운 _edDocs·aw·paneTabSet·setFocusState·rend
   app._edDocs = new Map([['/a/x', { views: new Set() }]]);
   assert.deepEqual(plain(app.editor.doc.edDocMove('/a', '/b').moved), [['/a/x', '/b/x']]);
   assert.ok(app._edDocs.has('/b/x'));
-  const pane = { id: 'p', tabs: [{ id: 't', render: true, filePath: '/f' }] };
+  const pane = { type: 'pane', id: 'p', tabs: [{ id: 't', render: true, filePath: '/f' }] };
   app.ws = { windows: [pane], activeWindow: 'w' };
+  app.focused = 'p';
   app.tool.life.aw = () => { log.push('aw'); return { id: 'w', layout: pane } };
   app.slot.paneTabSet = (p, id) => log.push('tab:' + id);
   app.focus.setFocusState = (id) => log.push('focus:' + id);
