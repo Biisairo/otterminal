@@ -165,7 +165,8 @@ test.describe('묶음 F — Diff 뷰', () => {
     await expect(sideBtn).not.toHaveAttribute('aria-disabled', 'true');
     const narrowTip = await page.evaluate(() => (window as any).t('tip.git_diff_mode_narrow', { px: 720 }));
 
-    await page.setViewportSize({ width: 1100, height: 800 });
+    const w0 = (await diffEditor(page).boundingBox())!.width;
+    await page.setViewportSize({ width: Math.round(1400 - (w0 - 800)), height: 800 });
     await expect(diffEditor(page)).toHaveClass(/side-by-side/);
 
     await page.setViewportSize({ width: 820, height: 800 });

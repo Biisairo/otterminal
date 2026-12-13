@@ -96,8 +96,12 @@ test('AU-04: 레일에서 상태 아이콘이 창 이름 칸을 좁히지 않는
   await page.evaluate(() => (window as any).app.testing.loadScreen('remote'));
   await page.evaluate(() => (window as any).app.testing.execRemote('newWindow', {}));
   await expect(rows).toHaveCount(n + 1);
-  await page.evaluate(() => (window as any).app.testing.execRemote('renameWindow', { location: 'W1.P1.T1', name: 'audit-a' }));
-  await page.evaluate(() => (window as any).app.testing.execRemote('renameWindow', { location: 'W2.P1.T1', name: 'audit-b' }));
+  await page.evaluate(() => {
+    const a = (window as any).app;
+    const at = a.ws.windows.map((w: any, i: number) => w.type ? -1 : i).filter((i: number) => i >= 0);
+    a.testing.execRemote('renameWindow', { location: 'W' + (at[0] + 1) + '.P1.T1', name: 'audit-a' });
+    a.testing.execRemote('renameWindow', { location: 'W' + (at[1] + 1) + '.P1.T1', name: 'audit-b' });
+  });
   const busy = rows.filter({ hasText: 'audit-a' });
   const idle = rows.filter({ hasText: 'audit-b' });
   await expect(busy).toHaveCount(1);
@@ -158,8 +162,12 @@ test('AU-18: 카드 메뉴의 닫기는 탭 메뉴와 같은 이름이고, 레�
   const cards = page.locator('#agents-panel .ag-card');
   await expect(cards).toHaveCount(2, { timeout: 10000 });
   await expect(page.locator('#agents-panel')).not.toHaveClass(/\bopen\b/);
-  const names = await page.evaluate(() => (window as any).app.ws.windows.map((w: any) => w.name));
-  for (const [pid, name] of [[pidA, names[0]], [pidB, names[1]]]) {
+  const nameOf = (tid: string) => page.evaluate((id) => {
+    const a = (window as any).app;
+    const has = (nd: any): boolean => !!nd && ((nd.tabs || []).some((t: any) => t.toolId === id) || (nd.children || []).some(has));
+    return a.ws.windows.find((w: any) => has(w.layout)).name;
+  }, tid);
+  for (const [pid, name] of [[pidA, await nameOf(pidA)], [pidB, await nameOf(pidB)]]) {
     const c = page.locator(`#agents-panel .ag-card[data-toolid="${pid}"]`);
     await expect(c.locator('.ag-win')).toBeVisible();
     await expect(c.locator('.ag-win')).toHaveText(name);
@@ -190,7 +198,7 @@ for (const locale of ['ko', 'en']) {
       };
     });
     await expect.poll(state).toEqual({ cut: [], allOrNone: true });
-    await page.locator('#sb-tabs .sb-tab[data-panel="explorer"]').click();
+    await page.locator('#sb-tabs .sb-tab[data-panel="repo"]').click();
     await expect.poll(state).toEqual({ cut: [], allOrNone: true });
     await request.put('/api/settings', { data: { locale: 'ko' } });
   });

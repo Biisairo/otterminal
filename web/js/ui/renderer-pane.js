@@ -298,6 +298,7 @@ Object.assign(Renderer.prototype, {
     UIKit.rove(kids,kids.includes(ae)?ae:kids.find(tabEl=>tabEl.classList.contains('active')));
     // UX-24: 탭이 늘거나 줄면 넘침을 다시 판정한다 (`_makePane` 의 표식).
     const pn=tabs.parentNode;
+    if(pn&&pn._markTabOverflow) pn._markTabOverflow();
     if(pn&&pn._revealTab) pn._revealTab(shown);
     if(pn&&pn._markTabOverflow) pn._markTabOverflow();
   },
