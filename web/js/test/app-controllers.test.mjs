@@ -325,6 +325,7 @@ test('TC-FEA-2(9a): 갈아 끼운 _edgesRestore·_restore*·_liveOpen·_liveNoti
   app.update = new ctx.UpdateController(app);
   app.chat = { views: {} };
   app.wsSync = {};
+  app.mobile = { nav: { mobileActSync() {} } };
   const log = [];
   // REFACTOR3_FE_DELEG_SRS: 갈아 끼우는 자리는 소유 인스턴스다 — 섹션은 탭 이름으로 찾는다.
   const sections = { edges: {}, profile: {} };

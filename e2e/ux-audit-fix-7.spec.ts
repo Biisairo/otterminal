@@ -68,11 +68,11 @@ test.describe('7묶음 — 상태바 줄 없애기 (FR-UXF-90~92)', () => {
     await expect(page.locator('#topbar .m-conn-dot')).toBeHidden();
   });
 
-  test('TC-UXF-91: 새 판이 있으면 ☰ 의 점과 서랍 바닥의 링크가 선다', async ({ page }) => {
+  test('TC-UXF-91 (FR-WSU-73): 새 판이 있으면 아래 막대 창 칸의 점과 서랍 바닥의 링크가 선다', async ({ page }) => {
     await stubUpdate(page, NEWER);
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    await expect(page.locator('#m-drawer-toggle .m-update-dot')).toBeVisible();
-    await page.locator('#m-drawer-toggle').click();
+    await expect(page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"] .m-update-dot')).toBeVisible();
+    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
     const link = page.locator('#sb-bottom #m-update-link');
     await expect(link).toBeVisible();
     const badge = await page.locator('#update-badge').textContent();
@@ -83,8 +83,8 @@ test.describe('7묶음 — 상태바 줄 없애기 (FR-UXF-90~92)', () => {
   test('TC-UXF-91: 새 판이 없으면 점도 링크도 없다 · 데스크톱에서도 없다', async ({ page }) => {
     await stubUpdate(page, LATEST);
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    await expect(page.locator('#m-drawer-toggle .m-update-dot')).toBeHidden();
-    await page.locator('#m-drawer-toggle').click();
+    await expect(page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"] .m-update-dot')).toBeHidden();
+    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
     await expect(page.locator('#m-update-link')).toBeHidden();
   });
 
@@ -163,7 +163,7 @@ test.describe('7묶음 — 키바 구성과 매크로 (FR-UXF-93~95)', () => {
 test.describe('7묶음 — 서랍 단추 한 줄 (FR-UXF-96)', () => {
   test('TC-UXF-95: 서랍 창 패널의 단추 줄은 한 줄이고 단추는 터치 하한이다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    await page.locator('#m-drawer-toggle').click();
+    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
     const acts = page.locator('#sb-panel-windows .sb-actions');
     await expect(acts).toBeVisible();
     const touch = await page.evaluate(() =>

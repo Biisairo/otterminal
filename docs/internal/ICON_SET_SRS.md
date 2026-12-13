@@ -108,7 +108,7 @@ UI 아이콘 스프라이트(`web/index.html` `#ui-sprite`)를 다시 짠다. �
 | 기본 프리셋 | 「Preset」 단추·설정의 기본 프리셋 표시 | `bookmark` | ○ | `star` |
 | 프리셋 불러오기 | 설정 프리셋 행 | `play` | | 같음 |
 | 닫기 | 모달·설정·찾기 줄·탭·미리보기·트리 오류 줄·모바일 서랍·모바일 Activity 시트 | `x` | | 같음 |
-| 서랍 메뉴 열기 | 모바일 서랍 | `menu` | | 같음 |
+| 작업 영역(Work) | 모바일 아래 막대의 `작업` 칸 (WINDOW_UNIFY_SRS FR-WSU-70, 옛 `menu` 서랍 단추를 대신한다) | `panes` | ○ | 없음 |
 | 추가 동작 메뉴 | 채팅방 동작·diff 더 보기·커밋 더 보기·원격 더 보기·계정 Smart 메뉴 | `ellipsis` | | `more-horizontal`·`chevron-down` |
 | 펼침 / 접힘 | 트리·그룹·찾기 바꾸기 줄·에이전트 접기·사용량 요약 | `chevron-down` / `chevron-right` | | `chevron-up` 포함 |
 | 이전 / 다음 항목 | 모바일 칸 포커스·diff 파일 이동 | `chevron-left` / `chevron-right` | | 같음 |

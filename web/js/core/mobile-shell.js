@@ -98,4 +98,4 @@ class MobileShell extends Controller {
 }
 
 Screens.register('keybar');
-Screens.register('mobile',{needs:['keybar']});
+Screens.register('mobile',{needs:['keybar'],i18n:true});

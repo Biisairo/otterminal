@@ -370,6 +370,7 @@ class LayoutTabOps extends Controller {
 
   sbShowTab(id){
     if(!this.app.isMobile&&this.sidebarCollapsed()) this.setSidebarCollapsed(false);
+    if(this.app.isMobile&&!this.app.drawerOpen) this.app.mobile._toggleDrawer(true);
     SidebarTabs.setTab(this.app,id);
     this.app.render();
   }

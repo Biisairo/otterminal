@@ -1052,6 +1052,7 @@ export async function openGit(page: any, repo: string) {
   // 창의 모양이 달라 이 자리가 같은 뜻을 갖지 않는다 — 넣었더니 모바일 스펙이
   // `element(s) not found` 로 무너졌다 (실측).
   const mobile = await page.evaluate(() => document.body.classList.contains('mobile'));
+  if (mobile) await page.evaluate(() => (window as any).app.testing.sbShowTab('git'));
   if (!mobile) {
     await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 20000 });
   }

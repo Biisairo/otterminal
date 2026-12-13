@@ -55,6 +55,7 @@ class LayoutTabAdd extends Controller {
     this.app.slot.paneTabSet(found.pane, found.tab.id);
     this.app.focus.setFocusState(found.pane.id, found.win);
     this.app.focus.owner._focusWindow(found.win.id);
+    this.app.mobile.mobileShowPane(found.pane.id);
   }
 
   // 새 탭 레코드를 칸에 넣고 보인다. `focus` 면 그 칸을 포커스한다 (FR-RTU-80).

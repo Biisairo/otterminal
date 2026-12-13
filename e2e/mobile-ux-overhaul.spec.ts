@@ -30,7 +30,7 @@ async function openRepoExplorer(page: Page, tag: string) {
 const visible = (page: Page, sel: string) => page.locator(sel).first().isVisible();
 
 async function openDrawer(page: Page) {
-  await page.locator('#m-drawer-toggle').click();
+  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
   await expect(page.locator('body')).toHaveClass(/drawer-open/);
   // 슬라이드 전이가 끝날 때까지 기다린다.
   await expect.poll(() => page.locator('#sidebar').evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBe(0);
@@ -95,7 +95,7 @@ test.describe('전체 높이 시트 (FR-MUX-10~14)', () => {
     const r = await page.evaluate(() => {
       const s = document.getElementById('sidebar')!.getBoundingClientRect();
       const b = document.getElementById('sb-bottom')!.getBoundingClientRect();
-      return { top: s.top, left: s.left, w: s.width, h: s.height, bb: b.bottom, vh: innerHeight };
+      return { top: s.top, left: s.left, w: s.width, h: s.height, bb: b.bottom, vh: document.getElementById('m-bottom-bar')!.getBoundingClientRect().top };
     });
     expect(r.top).toBe(0);
     expect(r.left).toBe(0);
@@ -117,7 +117,7 @@ test.describe('전체 높이 시트 (FR-MUX-10~14)', () => {
     await expect.poll(() => panel.evaluate((el) => el.getBoundingClientRect().left)).toBe(0);
     const r = await panel.evaluate((el) => {
       const b = el.getBoundingClientRect();
-      return { top: b.top, left: b.left, w: b.width, h: b.height, vw: innerWidth, vh: innerHeight };
+      return { top: b.top, left: b.left, w: b.width, h: b.height, vw: innerWidth, vh: document.getElementById('m-bottom-bar')!.getBoundingClientRect().top };
     });
     expect(r.top).toBe(0);
     expect(r.left).toBe(0);
@@ -267,11 +267,13 @@ test.describe('터치 메뉴·편집기 (FR-MUX-43·46·50·51)', () => {
     await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
     const row = page.locator('#sidebar .ed-side .git-file', { hasText: 'untracked.txt' }).first();
     await expect(row).toBeVisible({ timeout: 20000 });
+    await expect.poll(() => page.locator('#sidebar').evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBe(0);
     await page.evaluate(() => {
       (window as any).__ctx = 0;
       document.addEventListener('contextmenu', () => { (window as any).__ctx++ }, true);
     });
     const idx0 = await page.evaluate(() => (window as any).app.mPaneIdx);
+    await row.scrollIntoViewIfNeeded();
     const b = (await row.boundingBox())!;
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + 40, y: b.y + b.height / 2 }] });
@@ -388,35 +390,10 @@ test.describe('2차 — 사용량 한 줄 요약 (FR-MUX-70~73)', () => {
   });
 });
 
-test.describe('2차 — 상단바 Activity 단추 (FR-MUX-74~76)', () => {
-  test('TC-MUX-23: ☰ 바로 앞의 단추가 Activity 를 열고, 서랍의 단추는 없다', async ({ page }) => {
-    await mobile(page);
-    const btn = page.locator('#m-act-btn');
-    await expect(btn).toBeVisible();
-    expect(await page.evaluate(() => document.getElementById('m-act-btn')!.nextElementSibling!.id)).toBe('m-drawer-toggle');
-    await expect(page.locator('#m-drawer-acts')).toHaveCount(0);
-    await openDrawer(page);
-    await btn.evaluate((el: HTMLElement) => el.click());
-    await expect(page.locator('#agents-panel')).toHaveClass(/open/);
-    await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
-  });
-
-  test('TC-MUX-24: 작업 중인 에이전트가 있으면 상태 점과 수를 보인다', async ({ page }) => {
-    await mobile(page);
-    const id = await page.evaluate(() => (window as any).app.testing.focusedTerminal().id);
-    const n = page.locator('#m-act-btn .m-act-n');
-    await expect(n).toBeHidden();
-    await page.evaluate((t: string) => (window as any).app.testing.onToolActivity({ toolId: t, state: 'working' }), id);
-    await expect(n).toHaveText('1');
-    await expect(page.locator('#m-act-btn .m-act-dot')).toBeVisible();
-    await expect(page.locator('#m-act-btn')).toHaveAttribute('aria-label', /1/);
-    await page.evaluate((t: string) => (window as any).app.testing.onToolActivity({ toolId: t, state: 'done' }), id);
-    await expect(n).toBeHidden();
-  });
-
-  test('TC-MUX-25: 데스크톱으로 연 앱에는 단추가 없다', async ({ page }) => {
+test.describe('아래 막대 (WINDOW_UNIFY_SRS FR-WSU-70)', () => {
+  test('TC-MUX-25: 데스크톱으로 연 앱에는 아래 막대가 없다', async ({ page }) => {
     await waitForInit(page);
-    await expect(page.locator('#m-act-btn')).toHaveCount(0);
+    await expect(page.locator('#m-bottom-bar')).toHaveCount(0);
   });
 });
 

@@ -1,61 +1,144 @@
 /**
- * Remote Terminal — App 모바일 상단바의 길 (MOBILE_UX_OVERHAUL_SRS FR-MUX-74~79)
- *
- * 상단바의 Activity 단추. **모바일에서 처음 필요할 때** 만든다 — 데스크톱
- * DOM 이 종전과 같아야 계산값 기준선(UI_LAYOUT_DEFAULTS_SRS V-LAY-1)이 재는 대상이 바뀌지 않는다.
- * 한 번 서면 남고, 데스크톱에서는 `.mobile-only` 가 감춘다.
+ * Remote Terminal — App 모바일 아래 막대 (WINDOW_UNIFY_SRS FR-WSU-70~77)
  *
  * `MobileNav` 는 `MobileController` 의 부품이다(`mobile.nav`, REFACTOR3_FE_APPCTL_SRS 9c).
  *
  * 로드 순서 계약: mobile 묶음에서 mobile-sheets.js 뒤 (PERF 3.4.12.8).
  */
 class MobileNav extends Controller {
-  /**
-   * PANEL_TEMPLATE_SRS FR-PNT-15~17: 모바일 Activity 시트에서 **다른 화면으로 이동한 뒤** 시트를 닫는 한 자리.
-   *
-   * 시트는 화면 전체를 덮으므로 이동한 곳은 시트를 닫아야 보인다. 이동을 실제로 한 처리기만 부른다 — 탭 전환·
-   * 접기·확인·취소처럼 패널 안에서 끝나는 누름은 부르지 않으므로 시트가 남는다 (FR-PNT-16). 데스크톱 패널은
-   * 화면을 덮지 않으므로 그대로 둔다.
-   *
-   * 부르는 자리: 에이전트 카드(`agents-controller.js`), Background 행(`statusbar-controller.js`), Runs 행(`runs-panel.js`),
-   * 채팅 탭 열기(`chat-window.js` `_chatOpenTab`).
-   */
   actSheetLeave(){
-    if(this.app.isMobile&&this.app.agents.agentsPanelOpen()) this.app.agents.setAgentsPanelOpen(false);
+    const a=this.app;
+    if(!a.isMobile) return;
+    if(a.agents.agentsPanelOpen()) a.agents.setAgentsPanelOpen(false);
+    if(a.drawerOpen) a.mobile._toggleDrawer(false);
   }
 
-  /**
-   * FR-MUX-74·75: Activity 단추의 수. `agentsRender` 가 맨 앞에서 부른다 — 모바일에서 패널이 닫혀
-   * 있으면 그 함수가 곧바로 물러서므로, 단추는 그보다 먼저 칠해야 한다.
-   * 수는 카드가 그려지는 에이전트(창에 자리가 있는 것)만 센다.
-   */
-  mobileActSync(){
+  mobileActSync(){ this.mBarSync() }
+
+  mTabNow(){
+    const a=this.app;
+    if(a.agents.agentsPanelOpen()) return M_TAB_AGENTS;
+    if(!a.drawerOpen) return M_TAB_WORK;
+    return a.sbTab===GIT_TAB_ID||a.sbTab===EXPLORER_TAB_ID?a.sbTab:M_TAB_WINDOWS;
+  }
+
+  mTabGo(id){
+    const a=this.app;
+    this._mPending=false;
+    if(id===M_TAB_WORK) this.actSheetLeave();
+    else if(id===M_TAB_AGENTS){
+      if(a.drawerOpen) a.mobile._toggleDrawer(false);
+      if(!a.agents.agentsPanelOpen()) a.agents.list.actPanelOpen();
+    }else{
+      if(a.agents.agentsPanelOpen()) a.agents.setAgentsPanelOpen(false);
+      a.layout.tabOps.sbShowTab(id);
+    }
+    this.mBarSync();
+  }
+
+  mBarSync(){
     if(!this.app.isMobile) return;
-    const btn=document.getElementById('m-act-btn')||this._mActBtnEl();
-    if(!btn) return;
-    const n=this.app.tool.work.workingToolIds().size;   // UX_AUDIT_FIX_SRS FR-UXF-63 과 같은 판정
-    const num=btn.querySelector('.m-act-n');
-    if(num) num.textContent=n?String(n):'';
-    btn.classList.toggle('working',n>0);
-    const label=n?TIP_MOBILE_ACTIVITY_WORKING.replace('{n}',String(n)):TIP_MOBILE_ACTIVITY;
-    btn.title=label;btn.setAttribute('aria-label',label);
+    const bar=this._mBarEl();
+    if(!bar) return;
+    this._mRestore();
+    const cur=this.mTabNow();
+    for(const b of bar.querySelectorAll('.m-bb-btn')){
+      const on=b.dataset.mTab===cur;
+      b.classList.toggle('active',on);
+      b.setAttribute('aria-selected',on?'true':'false');
+    }
+    const g=this.app.git.gitBadgeFor(this.app.editor.repoSel());
+    this._mBadge(bar,GIT_TAB_ID,g?g.total:0);
+    this._mBadge(bar,M_TAB_AGENTS,this.app._attn.size);
+    const up=document.getElementById('m-update-link');
+    const dot=bar.querySelector('.m-update-dot');
+    if(dot) dot.hidden=!up||up.hidden;
+    if(!this._mPending&&cur!==this._mSaved){ this._mSaved=cur; PrefStore.local.set(M_TAB_KEY,cur) }
+    this._mChatSync();
   }
 
-  _mActBtnEl(){
-    const menu=document.getElementById('m-drawer-toggle');
-    if(!menu) return null;
-    const b=document.createElement('button');
-    b.type='button';b.id='m-act-btn';
-    b.className='mtbtn ui-btn ui-btn-icon ui-btn-ghost mobile-only';
-    b.appendChild(UIKit.icon('bot'));
-    const dot=document.createElement('span');dot.className='m-act-dot';dot.setAttribute('aria-hidden','true');
-    const num=document.createElement('span');num.className='m-act-n';num.setAttribute('aria-hidden','true');
-    b.append(dot,num);
-    b.addEventListener('click',()=>{
-      if(this.app.drawerOpen) this.app.mobile._toggleDrawer(false);
-      this.app.agents.list.actPanelOpen();
+  _mRestore(){
+    if(this._mRestored) return;
+    this._mRestored=true;
+    const saved=PrefStore.local.get(M_TAB_KEY);
+    this._mSaved=saved||M_TAB_WORK;
+    if(!saved||saved===M_TAB_WORK||!this._mTabs().includes(saved)) return;
+    this._mPending=true;
+    TIMERS.frame(()=>this.mTabGo(saved),{owner:'mobile',label:'m-tab-restore'});
+  }
+
+  _mTabs(){ return [M_TAB_WORK,M_TAB_WINDOWS,GIT_TAB_ID,EXPLORER_TAB_ID,M_TAB_AGENTS] }
+
+  _mBadge(bar,id,n){
+    const g=bar.querySelector('.m-bb-btn[data-m-tab="'+id+'"] .m-bb-badge');
+    if(!g) return;
+    g.hidden=!(n>0);
+    g.textContent=n>0?String(n):'';
+  }
+
+  _mBarEl(){
+    const have=document.getElementById(M_BAR_ID);
+    if(have) return have;
+    const bar=document.createElement('nav');
+    bar.id=M_BAR_ID;
+    bar.className='mobile-only';
+    bar.setAttribute('role','tablist');
+    bar.setAttribute('aria-label',t('mobile.bar'));
+    const defs=[
+      [M_TAB_WORK,t('mobile.tab_work'),'panes'],
+      [M_TAB_WINDOWS,t('sidebar.tab_windows'),'app-window'],
+      [GIT_TAB_ID,t('sidebar.tab_git'),'git-repo'],
+      [EXPLORER_TAB_ID,t('sidebar.tab_explorer'),'folder'],
+      [M_TAB_AGENTS,t('mobile.tab_agents'),'bot'],
+    ];
+    for(const [id,label,icon] of defs){
+      const b=UIKit.tab({label,icon,cls:'m-bb-btn',badgeCls:'m-bb-badge',onClick:()=>this.mTabGo(id)});
+      b.dataset.mTab=id;
+      b.setAttribute('aria-label',label);
+      if(id===M_TAB_WINDOWS){
+        const dot=document.createElement('span');
+        dot.className='m-update-dot';dot.hidden=true;
+        b.appendChild(dot);
+      }
+      bar.appendChild(b);
+    }
+    document.body.appendChild(bar);
+    return bar;
+  }
+
+  _mChatSync(){
+    const p=document.getElementById(CHAT_PANEL_ID);
+    if(!p) return;
+    const head=this._mChatHeadEl(p);
+    const on=this.app.sbTab===M_TAB_WINDOWS;
+    head.hidden=!on;
+    const open=on&&!PrefStore.local.bool(M_CHAT_FOLD_KEY,false);
+    if(on){
+      head.setAttribute('aria-expanded',open?'true':'false');
+      const caret=head.querySelector('.m-chat-caret');
+      if(caret.dataset.open!==(open?'1':'0')) UIKit.caret(caret,open);
+      p.hidden=!open;
+    }
+    const shown=open&&!!this.app.drawerOpen;
+    if(shown&&!this._mChatShown) SB_CHAT_TAB.onEnter(this.app);
+    this._mChatShown=shown;
+  }
+
+  _mChatHeadEl(p){
+    const have=document.getElementById('m-chat-head');
+    if(have) return have;
+    const head=document.createElement('button');
+    head.type='button';head.id='m-chat-head';
+    head.className='ui-btn ui-btn-ghost m-chat-head mobile-only';
+    const caret=document.createElement('span');caret.className='m-chat-caret';
+    const label=document.createElement('span');label.textContent=t('chat.title');
+    head.append(caret,label);
+    head.addEventListener('click',()=>{
+      const open=head.getAttribute('aria-expanded')!=='true';
+      PrefStore.local.setBool(M_CHAT_FOLD_KEY,!open);
+      this._mChatSync();
     });
-    menu.before(b);
-    return b;
+    p.before(head);
+    return head;
   }
 }

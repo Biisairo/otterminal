@@ -314,12 +314,12 @@ test.describe('묶음 C — 모바일', () => {
   test('V-UXS-20 (FR-UXS-20): 활동 시트·서랍을 열어도 화면이 가로로 넘치지 않는다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: { width: 390, height: 844 } });
     await page.waitForSelector('body.mobile');
-    await page.locator('#m-act-btn').click();
+    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
     await expect(page.locator('#agents-panel.open')).toBeVisible();
     await settle(page, '#agents-panel');
     expect(await appOver(page), '활동 시트').toBeLessThanOrEqual(0);
     await page.keyboard.press('Escape');
-    await page.locator('#m-drawer-toggle').click();
+    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
     await expect(page.locator('body')).toHaveClass(/drawer-open/);
     await settle(page, '#sidebar');
     expect(await appOver(page), '서랍').toBeLessThanOrEqual(0);
@@ -386,9 +386,10 @@ async function openChatRoom(page: Page, mobile: boolean, width: number) {
   await waitForInit(page, { mode: mobile ? 'mobile' : 'desktop', viewport: { width, height: mobile ? 844 : 720 } });
   if (mobile) {
     await page.waitForSelector('body.mobile');
-    await page.locator('#m-drawer-toggle').click();
+    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
+  } else {
+    await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
   }
-  await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
   await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]').click();
   await expect(page.locator('#area .chat-view.vis .chat-title')).toHaveText('#release-coordination-room');
   const fence = String.fromCharCode(96).repeat(3);

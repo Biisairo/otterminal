@@ -28,7 +28,8 @@ class ChatWindow extends Controller {
 
   chatPanelRender(){
     const host=document.getElementById('chat-list');
-    if(!host||this.app.sbTab!==CHAT_TAB_ID) return;
+    const panel=document.getElementById(CHAT_PANEL_ID);
+    if(!host||!panel||panel.hidden) return;
     if(!Screens.ready('chat')){ Screens.load('chat').then(()=>this.chatPanelRender(),()=>{}); return }
     const items=this.app.chat._chatItems();
     if(!items.length) items.push({id:'empty',el:domEl('div','ui-empty chat-none',t('chat.empty'))});

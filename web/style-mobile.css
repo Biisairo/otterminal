@@ -55,7 +55,7 @@ body.mobile .tp{touch-action:none}
 /* mobile content takes full width (no sidebar push) */
 body.mobile #content{width:100%;position:relative}
 /* reserve space at the bottom for the always-visible keybar + iOS safe-area; JS may override paddingBottom inline when the virtual keyboard is up */
-body.mobile{padding-bottom:calc(var(--m-kb-h) + env(safe-area-inset-bottom, 0px))}
+body.mobile{padding-bottom:calc(var(--m-kb-h) + var(--m-bb-h) + env(safe-area-inset-bottom, 0px))}
 
 /* mobile topbar tighter spacing */
 body.mobile #topbar{padding:0 var(--sp-2);gap:var(--sp-1)}
@@ -63,7 +63,7 @@ body.mobile #window-name{display:none}
 
 /* mobile keybar (M4) */
 #mobile-keybar{
-  position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom, 0px);
+  position:fixed;left:0;right:0;bottom:calc(var(--m-bb-h) + env(safe-area-inset-bottom, 0px));
   height:var(--m-kb-h);background:var(--sidebar-bg);border-top:1px solid var(--border-strong);
   display:none;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);
   overflow-x:auto;overflow-y:hidden;z-index:var(--z-overlay);
@@ -190,7 +190,7 @@ body.mobile #add-sandbox-window{min-height:var(--touch-min);padding:0 var(--sp-6
      새  동작: 터미널 칸이고 시트가 닫혀 있을 때만 선다 (FR-MUX-2·13)
      이유:     키바의 키는 터미널에만 간다 — 다른 자리에서는 눌러도 아무 일이 없는 줄이다 */
 body.mobile.m-no-kb #mobile-keybar.mobile-only:not([hidden]){display:none !important}
-body.mobile.m-no-kb{padding-bottom:env(safe-area-inset-bottom, 0px)}
+body.mobile.m-no-kb{padding-bottom:calc(var(--m-bb-h) + env(safe-area-inset-bottom, 0px))}
 /* UX_AUDIT_FIX_SRS FR-UXF-90 (D-30): 모바일은 상태바 줄이 없다 — 터미널이 그 높이를 갖는다. 연결·cwd 는 상단바, 새 판은 ☰ 와 서랍 바닥이다.
      이전 동작: 키바 위 한 줄에 연결·cwd 와 새 판 배지가 섰다(FR-MUX-30), 시트가 열리면 감췄다 */
 body.mobile #status-bar{display:none}
@@ -200,7 +200,6 @@ body.mobile :is(.pn-tab,.git-file,.git-dir,.ed-row,.git-hist-row,.sbl-item){-web
 body.mobile #topbar .m-conn-dot.mobile-only{display:inline-block !important;flex:0 0 auto;width:8px;height:8px;margin:0 var(--sp-1) 0 var(--sp-2);border-radius:50%;background:var(--danger)}
 body.mobile #topbar .m-conn-dot.ok{background:var(--term-green)}
 /* FR-UXF-92: 새 판 — ☰ 위의 점과 서랍 바닥의 링크(배지와 같은 모양). */
-body.mobile #m-drawer-toggle{position:relative}
 .m-update-dot:not([hidden]){position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--term-green)}
 body.mobile #sb-bottom #m-update-link.mobile-only:not([hidden]){display:inline-flex !important;align-items:center;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 
@@ -265,12 +264,20 @@ body.mobile .ds-row>span:first-child{min-width:5em}
    ATTIC_FIX_SRS FR-ATF-81: 이전 비밀번호 칸(Telegram 토큰)이 빠져 높이 24 / 새 같은 하한 / 이유 D-SEED-7 */
 body.mobile :is(.display-settings,.ui-modal,.git-view,.ed-side) :is(select,.ui-input,.ui-select,input:not([type]),input[type=text],input[type=search],input[type=number],input[type=password]){min-height:var(--touch-min);font-size:var(--fs-xl)}
 /* ── MOBILE_UX_OVERHAUL_SRS 2차 (FR-MUX-70~79) ── */
-/* FR-MUX-74·75: 상단바 Activity 단추. 작업 중이면 상태 점과 수 — 점은 맥동하지 않는다(조용한 계기판의 램프). */
-#m-act-btn .m-act-dot{display:none;width:6px;height:6px;border-radius:50%;background:var(--accent2)}
-#m-act-btn .m-act-n{font-size:var(--fs-sm);font-variant-numeric:tabular-nums;color:var(--text-bright)}
-#m-act-btn .m-act-n:empty{display:none}
-body.mobile #m-act-btn.working{width:auto;padding:0 var(--sp-5) 0 var(--sp-4);gap:var(--sp-3)}
-#m-act-btn.working .m-act-dot{display:block}
+#m-bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:var(--z-overlay);display:none;align-items:stretch;
+  height:calc(var(--m-bb-h) + env(safe-area-inset-bottom, 0px));padding-bottom:env(safe-area-inset-bottom, 0px);
+  background:var(--sidebar-bg);border-top:1px solid var(--border-strong)}
+body.mobile #m-bottom-bar.mobile-only:not([hidden]){display:flex !important}
+body.mobile.keyboard-up #m-bottom-bar.mobile-only:not([hidden]){display:none !important}
+#m-bottom-bar .m-bb-btn{position:relative;flex:1 1 0;min-width:0;height:var(--m-bb-h);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:var(--sp-1);padding:0;border:none;border-radius:0;background:none;color:var(--text-muted);font-size:var(--fs-sm)}
+#m-bottom-bar .m-bb-btn.active{color:var(--accent-text)}
+#m-bottom-bar .m-bb-badge:not([hidden]){position:absolute;top:var(--sp-2);left:calc(50% + var(--sp-3))}
+body.mobile:not(.keyboard-up) .ui-panel[data-sheet]{bottom:calc(var(--m-bb-h) + env(safe-area-inset-bottom, 0px));padding-bottom:0}
+body.mobile #attn-badge{display:none !important}
+body.mobile #sb-tabs{display:none}
+body.mobile #sidebar .m-chat-head.mobile-only:not([hidden]){display:flex !important;width:100%;justify-content:flex-start;gap:var(--sp-3);
+  min-height:var(--touch-min);padding:0 var(--sp-5);border-top:1px solid var(--border);border-radius:0;font-size:var(--fs-md);color:var(--text-muted)}
 /* FR-MUX-70~72: 사용량 요약 한 줄 — 누르면 펼치고 접는다. 펼치면 요약 아래에 전체가 선다. */
 /* 외형은 킷(`.ui-btn-ghost`)이 갖고, 자리와 글자만 여기 것이다 — 바닥 안에서는 줄 전체를 쓰는 행이다. */
 .act-usage-foot .act-usage-sum{display:flex;align-items:center;justify-content:flex-start;gap:var(--sp-4);width:100%;
