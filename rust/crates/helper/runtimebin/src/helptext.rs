@@ -193,7 +193,7 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
 
 위치 식별자 — uuid 만 허용:
   --at / -l / --to / --from / focus 의 인자 전부가 여기에 해당한다.
-  - tab uuid: list-workspace 의 "uuid=" 컬럼 값 (예: 550e8400-... 또는 짧은 형식 모두 OK).
+  - tab uuid: list-workspace 의 "uuid=" 컬럼 값 (예: 550e8400-e29b-41d4-a716-446655440000 — 36자 전체. short= 의 앞 8자리는 받지 않는다).
   - 좌표(4.1.1)·라벨(W4.P1.T1)은 거부 (400 응답).
     이유: 라벨/좌표는 다른 창 닫힘 시 reflow 되어 다른 탭을 가리킨다.
 
