@@ -82,6 +82,7 @@ const GIT_FILES_MODE_ICON={tree:'folder-tree',flat:'list'};
 const GIT_ERR_REPO_MISSING=t('git.err_repo_missing');
 const GIT_RMS_REASON_PREFIX=t('git.rms_reason_prefix');
 const GIT_RMS_CODE='repo_missing';
+const GIT_RMS_REASON=t('git.rms_reason');
 const GIT_RMS_UNPIN=t('git.rms_unpin');
 const GIT_RMS_RECHECK=t('git.rms_recheck');
 const GIT_TIP_MISSING_UNPIN=t('tip.git_missing_unpin');
