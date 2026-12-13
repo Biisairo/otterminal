@@ -94,6 +94,7 @@ class MobileNav extends Controller {
     for(const [id,label,icon] of defs){
       const b=UIKit.tab({label,icon,cls:'m-bb-btn',badgeCls:'m-bb-badge',onClick:()=>this.mTabGo(id)});
       b.dataset.mTab=id;
+      b.title=label;
       b.setAttribute('aria-label',label);
       if(id===M_TAB_WINDOWS){
         const dot=document.createElement('span');
@@ -130,6 +131,7 @@ class MobileNav extends Controller {
     const head=document.createElement('button');
     head.type='button';head.id='m-chat-head';
     head.className='ui-btn ui-btn-ghost m-chat-head mobile-only';
+    head.title=t('chat.title');
     const caret=document.createElement('span');caret.className='m-chat-caret';
     const label=document.createElement('span');label.textContent=t('chat.title');
     head.append(caret,label);

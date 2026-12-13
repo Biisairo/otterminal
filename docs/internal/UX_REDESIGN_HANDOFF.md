@@ -1,6 +1,6 @@
 # UX 재설계 — 인계 문서 (다음 세션 착수 블록)
 
-> 브랜치: `ux/redesign-2026-12` (main `386d1791` 에서 분기). 직전 세션: 2026-12-13(12차).
+> 브랜치: `ux/redesign-2026-12` (main `386d1791` 에서 분기). 직전 세션: 2026-12-13(13차).
 > 정본 조사 문서: [`UX_REDESIGN_AUDIT_2026-12-11.md`](./UX_REDESIGN_AUDIT_2026-12-11.md) — 기준 K1~K15, 발견 UX-01~43, 재설계안 6부, **로드맵 7부**, 뒤집는 결정 8부.
 
 ## 착수 블록 — 이번 세션이 할 일
@@ -56,6 +56,14 @@
 > - **production 고침(동작 변경 — 끝에 보고)**: ⑥ `+ 추가` 경로 채우기(D-FLW-6): 포커스 칸의 활성 탭이 Git·편집기 탭이면 같은 칸의 터미널을 못 찾아 빈 칸이었다 → `FocusController.navRecent()`(포커스 기록, 최근 것부터) 를 `GitController._recentTermToolId()` 가 먼저 본다 ⑦ 저장소 구역: 몸통(`.sb-repo-body`)이 통째로 스크롤해 고정 항목이 구역 밖으로 밀렸다 → 몸통은 `overflow:hidden`, 목록(`#repo-entries`)만 스크롤. 높이 400px 에서 고정 항목(메모장·~·플러그인)+머리만으로 40% 를 넘어 목록이 0px 이 됐다 → 상한 **40%→50%**(판단 ③ 개정) ⑧ 왼쪽 패널 기본 폭 `280px` → `min(280px,40vw)`(좁은 화면에서 작업 영역이 110px 로 줄어 UIK14c 가 졌다) ⑨ 280px 에서 `샌드박스` 라벨이 보이자 런타임 없음(흐림 `opacity:.4`) 글자가 대비 검사(axe)에 걸렸다 → 흐린 단추에 `aria-disabled="true"` (`tool-controller.js _sbxButtonPaint`)
 > - **남은 일 ①의 나머지(다음 세션이 먼저)**: (a) `a11y-keyboard` TC-A11Y-7 — 저장소 행에서 Enter 뒤 `#sb-tabs` 의 탐색기 탭까지 키보드로 가는 길(Shift+Tab 으로 탭 줄에 닿은 뒤 Tab 으로는 탐색기 탭에 못 감 — 탭 줄이 roving 인지 확인, ArrowRight 도 실패했다) (b) `small-traffic` SMT2 — 넣은 가짜 OSC cwd 를 셸 프롬프트가 덮는 경합으로 보았으나, 분할이 가라앉은 뒤 넣어도 `app.cwd` 가 홈이다. `app.tools.get(id)` 가 그 터미널인지·`setFocus` 가 `updateCwd` 를 부르는지 직접 재 볼 것 (c) `git-polling` P2 — 창을 떠나 토픽 구독이 0 이 된 뒤에도 파일을 쓰면 status 요청이 1건 나간다(`_pollOk` 밖에서 `collect` 를 부르는 자리를 찾을 것 — `git.sync._onGitChanged`·저장소 구역 요약줄 후보) (d) `tab-reopen` TC-RTR-5 Diff — `setTop 1500` 이 0 으로 남는다(접기 키 `gitDiffHideUnchanged` 와 접기 기본값 키가 다른지 확인), TC-RTR-1 "터미널 탭은 다시 열리지 않는다" — `closeTabFocused` 뒤 탭이 2 그대로(단독 `--repeat-each=3` 로 가를 것) (e) `perf-uiact-bundle` TC-UAB-4 는 대기를 `expect.poll` 로 고쳤고 아직 돌리지 않았다 (f) `bundle-strip` TC-BST-1 은 보지 못했다 (g) 7단계로 미룬 모바일 실패: mobile-ux-overhaul TC-MUX-1·2·3·4·16·17, ux-audit-fix TC-UXF-7·12·13·15, ux-audit-fix-6 TC-UXF-81·97, git-ui-metrics V81 — 모바일에서 `openGitWindow`/`sbShowTab` 이 서랍을 열지 않아 `#sidebar .ed-side` 가 안 보인다. 아래 막대(FR-WSU-70~72)에서 `sbShowTab` 이 그 칸을 고르게 하면 함께 풀린다 (h) 8단계: ui-layout-defaults V-LAY-1·1b 기준선 다시 뜨기 (i) 기존 실패: TC-RCU-4·fd-leak
 > - **그다음**: `make gates`(e2e 파일의 쓰지 않는 import 경고가 게이트에 걸리는지 확인 — 진단에 여럿 보였으나 기존 것도 섞여 있다) → e2e 전체 → `feat(wsu)` 커밋(4+3b+6) → 7단계 모바일 → 8단계
+>
+> **13차 세션(2026-12-13): WINDOW_UNIFY_SRS 끝 — 4+3b+6 `0e99bff9` · 7단계 모바일 아래 막대 `4c88ce62` · 8단계 정리·기준선.** SRS 는 `승인·구현완료`(구현 판단은 SRS §10).
+> - **12차 남은 일 (a)~(f)**: TC-A11Y-7·TC-RTR-5 Diff·SMT2 는 시험 쪽(탭 줄은 단추마다 Tab 정지점 → Shift+Tab, 나란히 Diff 의 스크롤 주체는 `.cm-mergeView`, 포커스 복귀 때 서버 스냅숏이 `_cwd` 를 고친다). git-polling P2 는 production — `gitSignal` 이 숨은 Git 탭 패널에도 신호를 주어 셸 프롬프트마다 status 를 물었다(표면이 보일 때만으로). TC-UAB-4·TC-BST-1·TC-RTR-1 터미널은 통과. `_rTabCrumbs` 를 `lazy-entries.txt` 에 등록
+> - **7단계**: `#m-bottom-bar`(작업·창·Git·탐색기·에이전트, `mobile-nav.js`), 상단바 `#m-act-btn`·`#m-drawer-toggle` 삭제, 모바일 `#sb-tabs`·`#attn-badge` 숨김, 창 화면 아래 채팅 접이식 구역(`#m-chat-head`), `sbShowTab` 은 모바일이면 서랍을 연다, `mobileShowPane`·`_revealTab` 이 시트를 닫는다(FR-72), `chatPanelRender` 는 채팅 패널이 보이는지로 판정, 아이콘 `menu` → `panes`, 문구 조각 `i18n/mobile.<locale>.js`(`i18n:true`). 시험 TC-WSU-16~18 은 `e2e/window-unify-mobile.spec.ts`. 지운 단추를 누르던 e2e 19파일을 아래 막대로 옮겼고 `openGit` 도우미는 모바일에서 뷰를 연 뒤 Git 화면을 다시 고른다
+> - **8단계**: FR-82 이름 0(낡은 주석만 남음 — 보고), CSS 기준선 414→408(`FE_MODULE_BOUNDARY_SRS`), darwin 레이아웃 기준선 다시 뜸(새 구조라 diff 가 크다), 드리프트 darwin 40→50(`UI_LAYOUT_DEFAULTS_SRS`, 늘어난 10 은 전부 면제분), 아래 막대 칸·채팅 머리에 `title`(V-TIP-6)
+> - **검증**: `make gates` 통과, 단위 2094 통과, e2e 전체 2412 중 통과 2400·실패 7 → 고침 3(V-TIP-6·V-LAY-1·1b), 단독 재실행 통과 2(TC-CAC-27 3/3·TC-UXF-41 3/3), 기존 실패 2(TC-RCU-4·fd-leak)
+> - **다음**: WINDOW_UNIFY 는 끝났다. 조사 문서 7부 로드맵의 다음 묶음은 사용자에게 묻는다(아래 "끝에 보고할 것" 의 문서 수정 질문과 함께)
+> - **값을 치르고 배운 것**: e2e 를 두 벌(작업 트리 둘) 동시에 돌리면 cargo 빌드가 겹쳐 바이너리 복사가 실패한다 — 한 번에 하나. 회귀 판정용 옛 코드는 `git worktree add` + `CARGO_TARGET_DIR` 따로
 >
 > **4단계 설계 메모(9차 조사, 코드로 확인)**:
 > - 목록 그리기는 `renderer-chrome.js:44` 가 `SB_TAB_DEFS` 중 `list` 가 있는 서술자를 모두 그린다 — 저장소 목록 서술자(지금 `repo` 탭의 `list`, `sidebar-tabs.js` 162~300)를 `git` 탭 서술자에 옮기고 DOM(`#repo-entries`·`#repo-root`·`#repo-add`)은 패널 밖 공용 구역 `#sb-repo-sec` 에 둔다(`index.html` 212~220). 구역은 `sbTab` 이 git·explorer 일 때만 보인다
@@ -172,6 +180,13 @@
 - 인박스 인터뷰 결과 (1차, 위 6차 결정으로 대체): ⚑ "나를 기다림" 구역 = **카드는 제자리(D-37 유지), 패널 위에 요약 줄만** · `다음 대기로` 기본 키 = **Ctrl+Shift+G** (Ctrl+Shift+J 는 Win/Linux Chrome 개발자 도구와 겹침)
 
 ## 끝에 보고할 것 (사용자에게)
+
+- (13차) xterm FitAddon 이 같은 폭에서 칸 수를 52↔53 으로 오간다(`css.cell.width = canvas.width/cols` 반올림, `web/vendor/addon-fit.js`). 폭이 소수(예: 462.5px)일 때 포커스를 돌릴 때마다 그 터미널이 재접속·스냅숏을 받는다. vendor 라 고치지 않았다 — SMT2 는 계약만 재게 고쳤다
+- (13차) 모바일 에이전트 칸은 기다리는 수만 보인다(FR-WSU-73). 옛 Activity 단추의 작업 중 점·수(TC-MUX-24)는 없어졌다 — 되살릴지 물을 것
+- (13차) 모바일 Changes 에서 untracked 파일 행 가운데를 누르면 Diff 가 아니라 편집기가 열렸다(행 동작 단추가 눌림). TC-WSU-17 은 tracked 파일로 쟀다
+- (13차) 낡은 기존 주석(주석 규약상 손대지 않음): `style-main-panel.css:211`(`#m-drawer-toggle`), `style-git-commit.css:346`(`REPO_SIDE_W_MIN`), `file-tree.js:325`(`_rEditorWin`), `chat-window.js:13`(`_chatNormalize`), `style-mobile.css` "FR-UXF-92: 새 판 — ☰ 위의 점", `mobile-keybar.spec.ts:494·510`·`sidebar-collapse.spec.ts:240` 의 옛 단추 설명, `update-controller.js` "☰ 의 점" 주석
+- (13차) MOBILE_UX_OVERHAUL_SRS FR-MUX-74~76(상단바 Activity 단추)·UX_AUDIT_FIX_SRS FR-UXF-92(☰ 의 점)·PANEL_TEMPLATE_SRS FR-PNT-10(시트=화면 전체) 문장은 낡았다 — 문서 수정 여부를 물을 것
+- (13차) linux·win32 레이아웃 기준선은 옛 구조 그대로다 — CI 산출물로 다시 떠야 한다
 
 - (9차) TC-UXF-41 이 e2e 전체 직후 부하 회차에서 2/7 졌다(설정 탭을 닫은 직후 `focusedTerminal()` 이 null). 변경 전 6/6, 변경 후 단독 12/12 — 시험이 닫힘을 기다리지 않고 읽는 경합으로 본다
 - (9차) 3a 로 낡은 기존 주석: `repo-win-controller.js` `_diffTabTarget` 위 "저장소는 창의 루트이므로 싣지 않는다", `layout-dnd-move.js` `_moveTabAcrossWindows` 위 "Git·Editor 창의 경계·git 뷰 탭이 그대로 선다", `tool-life.js:49`·`editor-tab.spec.ts:808` 의 `_migrateEditorTabs` 언급 — 주석 규약 때문에 손대지 않았다
