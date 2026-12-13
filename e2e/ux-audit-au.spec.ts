@@ -58,3 +58,33 @@ test('AU-02: 활성 탭이 줄 밖이면 줄이 그 탭으로 가고, 넘치면 
   await expect(tabs.first()).toHaveClass(/\bactive\b/);
   await expect.poll(() => inView(0)).toBe(true);
 });
+
+test('AU-03: 창 닫기 되돌리기 토스트는 긴 이름을 줄이고 단추를 다 보이며, 작업 패널을 덮지 않는다', async ({ page }) => {
+  await waitForInit(page, { clearLocalStorage: true });
+  const sid = await page.evaluate(async () => {
+    const a = (window as any).app;
+    const before = new Set(a.ws.windows.map((w: any) => w.id));
+    await a.layout.addWindow();
+    const w = a.ws.windows.find((x: any) => !before.has(x.id));
+    w.name = 'very-long-window-name-'.repeat(8);
+    if (!document.getElementById('agents-panel')!.classList.contains('open')) a.testing.agentsToggle();
+    a.render();
+    return w.id;
+  });
+  await expect(page.locator('#agents-panel')).toHaveClass(/\bopen\b/);
+  await page.locator(`#windows .si[data-sid="${sid}"] .si-x`).click();
+  const toast = page.locator('#win-undo');
+  await expect(toast).toBeVisible();
+  const g = await page.evaluate(() => {
+    const t = document.getElementById('win-undo')!.getBoundingClientRect();
+    const b = document.querySelector('#win-undo .toast-act')!.getBoundingClientRect();
+    const p = document.getElementById('agents-panel')!.getBoundingClientRect();
+    const txt = document.querySelector('#win-undo .toast-text') as HTMLElement;
+    return { tl: t.left, tr: t.right, bl: b.left, br: b.right, pl: p.left, vw: innerWidth, clipped: txt.scrollWidth > txt.clientWidth, title: txt.title };
+  });
+  expect(g.br).toBeLessThanOrEqual(g.tr);
+  expect(g.bl).toBeGreaterThanOrEqual(g.tl);
+  expect(g.tr).toBeLessThanOrEqual(g.pl);
+  expect(g.clipped).toBe(true);
+  expect(g.title).toContain('very-long-window-name-');
+});
