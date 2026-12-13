@@ -49,7 +49,7 @@ I18N.register('ko', {
 
   // ── bg ──
   'bg.title': '백그라운드 도구',
-  'bg.empty': '백그라운드 도구가 없습니다 — 터미널에서 detach 를 실행하면 여기 모입니다',
+  'bg.empty': '백그라운드 도구가 없습니다 — 터미널에서 detach 를 실행하면 여기 모입니다',
   'bg.kill_title': '{name} 종료',
   'bg.q_kill': '종료?',
   'bg.q_kill_member': '종료? 이 도구는 Run {short} 의 멤버입니다.',

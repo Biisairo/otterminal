@@ -10,7 +10,7 @@ I18N.register('en', {
   'chat.window_name': 'Chat',
   'chat.group': 'Group chat',
   'chat.leave': 'Leave room',
-  'chat.input_ph': 'Enter sends, Shift+Enter adds a line.',
+  'chat.input_ph': 'Enter sends, Shift+Enter adds a line',
   'chat.not_joined': 'You are not in this room.',
   'chat.gone': 'This room is gone.',
   'chat.agent': 'agent',
