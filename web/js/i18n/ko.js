@@ -1088,6 +1088,7 @@ I18N.register('ko', {
   'tip.sbx_unavailable_missing': '샌드박스를 쓸 수 없습니다 — 컨테이너 런타임 docker 가 설치되어 있지 않습니다. 누르면 설치 방법을 봅니다',
   'tip.sbx_unavailable_stopped': '샌드박스를 쓸 수 없습니다 — 컨테이너 런타임 docker 가 돌고 있지 않습니다. 누르면 시작합니다',
   'tip.tab_add': '이 칸에 탭 추가',
+  'tip.tab_more': '줄 밖의 탭 목록',
   'tip.tab_close': '이 탭 닫기',
   'tip.window_close_undo': '창과 그 셸을 되살리기',
   'tip.reload': '페이지 전체를 새로 고치지 않고 앱 다시 불러오기',
