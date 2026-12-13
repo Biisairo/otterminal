@@ -367,9 +367,7 @@ test.describe('묶음 L — 탐색기의 살아있는 반영 (FR-FSL-1~14)', () 
 
     // FR-SVS-20: 관측은 루트마다 하나다. 칸을 둘로 늘려도 그 사실이 유지된다.
     await page.evaluate(() => (window as any).app.slot.ops.slotAdd());
-    await page.waitForFunction(
-      () => document.querySelectorAll('#sidebar .ed-explorer').length >= 2,
-      undefined, { timeout: 10000 });
+    await expect(page.locator('#area .slot-handle')).toHaveCount(1, { timeout: 10000 });
 
     const stamp = counter(page, (u) => u.includes('/api/fs/stamp'));
     await page.waitForTimeout(ABSENT_WAIT);

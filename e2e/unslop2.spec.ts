@@ -246,7 +246,7 @@ test.describe('UNSLOP2 — 빈 상태 가운데 (FR-UN2-C4-1)', () => {
 });
 
 test.describe('UNSLOP2 — 저장소 빈 상태 (FR-UN2-P4-1)', () => {
-  test('빈 안내는 목록 자리 가운데에 서고, 아래 고정 항목은 머리 줄을 가진다', async ({ page }) => {
+  test('빈 안내는 목록 자리 가운데에 서고, 아래 고정 항목은 머리 줄을 가진다 (FR-WSU-22)', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 800 } });
     await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
     const none = page.locator('#repo-entries .ed-entries-none');
@@ -255,7 +255,6 @@ test.describe('UNSLOP2 — 저장소 빈 상태 (FR-UN2-P4-1)', () => {
       const r = el.getBoundingClientRect(), p = el.parentElement!.getBoundingClientRect();
       return { up: Math.round(r.top - p.top), down: Math.round(p.bottom - r.bottom), cx: Math.round((r.left + r.right) / 2 - (p.left + p.right) / 2) };
     });
-    expect(g.up).toBeGreaterThan(40);
     expect(Math.abs(g.up - g.down)).toBeLessThanOrEqual(2);
     expect(Math.abs(g.cx)).toBeLessThanOrEqual(2);
     const head = page.locator('#sb-repo-sec .sbl-fixed-h');

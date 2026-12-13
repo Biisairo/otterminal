@@ -182,7 +182,7 @@ test.describe('묶음 SBC — 레일에서의 탭 전환 (FR-SBC-17·18)', () =>
 
     await page.locator('.sb-tab[data-panel="git"]').click();
 
-    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('repo');
+    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('git');
     expect(await collapsed(page)).toBe(true);
   });
 

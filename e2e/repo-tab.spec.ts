@@ -92,7 +92,7 @@ async function enter(page: Page, request: APIRequestContext, root: string) {
 
 const side = (page: Page) => page.locator('#sidebar .ed-side:visible');
 const sideTab = (page: Page, id: string) => page.locator(`#sb-tabs .sb-tab[data-panel="${id === 'changes' ? 'git' : id}"]`);
-const mainTabs = (page: Page) => page.locator('#area .pn-tab');
+const mainTabs = (page: Page) => page.locator('#area .pn-tab:not([data-toolid])');
 
 test.describe('묶음 W — 사이드는 Explorer 와 Changes 를 갈아 끼운다', () => {
 
@@ -149,16 +149,17 @@ test.describe('묶음 V — git 뷰는 본문 탭이 된다', () => {
   test('V3 (FR-WSU-3): 본문에 터미널 탭도 선다',
     async ({ page, request }) => {
       await enter(page, request, REPO);
-      const before = await mainTabs(page).count();
+      const all = page.locator('#area .pn-tab');
+      const before = await all.count();
       await page.evaluate(async () => {
         const a = (window as any).app;
         const w = a.testing.aw();
         await a.layout.tabAdd.addTab(a.testing.edEnsurePane(w), 'terminal', { windowId: w.id });
       });
-      await expect.poll(() => mainTabs(page).count()).toBe(before + 1);
+      await expect.poll(() => all.count()).toBe(before + 1);
     });
 
-  test('V4 (V-RTU-31): 저장소가 다르면 History 탭도 따로 선다',
+  test('V4 (V-RTU-31 / FR-WSU-12): 저장소가 다르면 History 탭도 따로 선다',
     async ({ page, request }) => {
       const other = makeRepo(fs.mkdtempSync(j(BASE, 'other-')));
       await addEditor(request, REPO);
@@ -171,12 +172,11 @@ test.describe('묶음 V — git 뷰는 본문 탭이 된다', () => {
       // UX_AUDIT_FIX_SRS FR-UXF-41 로 개정: 이전 hasText 'History' / 지금 '기록' / 이유 새로 여는 git 뷰 탭의 이름 (§3.5.2)
       await expect(mainTabs(page).filter({ hasText: '기록' })).toHaveCount(1, { timeout: 10000 });
 
-      // 다른 저장소의 창으로 간다 — 그쪽에는 아직 History 가 없다.
       await openRepo(page, other);
-      await expect(mainTabs(page).filter({ hasText: '기록' })).toHaveCount(0);
+      await expect(mainTabs(page).filter({ hasText: '기록' })).toHaveCount(1);
       await sideTab(page, 'changes').click();
       await side(page).locator('.ed-side-act[data-view="history"]').click();
-      await expect(mainTabs(page).filter({ hasText: '기록' })).toHaveCount(1, { timeout: 10000 });
+      await expect(mainTabs(page).filter({ hasText: '기록' })).toHaveCount(2, { timeout: 10000 });
     });
 });
 

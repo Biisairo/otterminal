@@ -596,13 +596,13 @@ test.describe('묶음 F — 누른 한 번이 듣는다 (FR-SVS-61)', () => {
   test('TC-SVS-42: click 이 소실돼도 미룬 그리기가 돈다 (FR-SVS-62)', async ({ page }) => {
     await waitForInit(page);
     const term = await activeWindowOf(page);
+    await page.evaluate(() => (window as any).app.layout.addWindow());
     const repo = await openGitWindow(page);
     await slotAdd(page);
     await openInSlot(page, 0, term);
     await openInSlot(page, 1, repo);
     await focusSlot(page, 1);
-    // Repo 창이 활성이므로 사이드바 탭은 `repo` 다 (FR-SBT-14).
-    await expect.poll(() => page.evaluate(() => (window as any).app.testing.sbTab)).toBe('repo');
+    await expect.poll(() => page.evaluate(() => (window as any).app.testing.sbTab)).toBe('git');
     expect(await page.evaluate(() => (window as any).app.testing.slotRenderPending)).toBeFalsy();
 
     await page.evaluate(() => {
@@ -636,7 +636,7 @@ test.describe('묶음 F — 누른 한 번이 듣는다 (FR-SVS-61)', () => {
     await expect.poll(() => page.evaluate(() => (window as any).__flush.length), { timeout: 2000 })
       .toBeGreaterThan(0);
     expect(await page.evaluate(() => (window as any).app.testing.slotRenderPending)).toBeFalsy();
-    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('windows');
+    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('git');
   });
 
   /**

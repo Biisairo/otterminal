@@ -19,13 +19,13 @@ const TOP = () => join(REPO(), 'tracked.txt');
 /** 지금 두 패널의 선택. Changes 는 경로만, Explorer 는 앵커와 집합. */
 const state = (page: Page) => page.evaluate(() => {
   const a = (window as any).app;
-  const t = a.testing.edTree(a.testing.aw());
+  const t = a.testing.edTree(a.testing.repoSel());
   return {
     changes: a.gitPanel.files._selected().map((x: any) => x.path).sort(),
     sel: t ? t._sel : null,
     set: t ? [...t._selSet].sort() : [],
     open: t ? [...t._open] : [],
-    side: (a.testing.aw().editor || {}).side || null,
+    side: a.testing.sbTab,
   };
 });
 
@@ -72,7 +72,7 @@ test.describe('UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7)', () =>
     // 사용자가 다른 것을 고르고 접는다 — 다음 탭 전환이 이것을 바꿔야 한다.
     await pickChange(page, 'untracked.txt');
     await page.evaluate((d) => {
-      const a = (window as any).app; const t = a.testing.edTree(a.testing.aw());
+      const a = (window as any).app; const t = a.testing.edTree(a.testing.repoSel());
       if (t._open.has(d)) t.selector.toggle(d);
     }, join(REPO(), '디렉터리 한글'));
 
@@ -82,7 +82,7 @@ test.describe('UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7)', () =>
     expect(st.sel).toBe(NESTED());
     expect(st.open).toContain(join(REPO(), '디렉터리 한글'));
     expect(st.changes).toEqual([]);
-    expect(st.side).toBe('changes');
+    expect(st.side).toBe('git');
   });
 
   test('TC-FHL-2: Diff 탭이면 Changes 는 대상 행 하나, Explorer 는 비고, ‹ › 이동도 따른다', async ({ page }) => {
@@ -102,7 +102,7 @@ test.describe('UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7)', () =>
 
     // Diff 탭에 있는 동안 사용자가 Explorer 에서 고른 것은 ‹ › 이동이 지운다 (FR-FHL-4).
     await page.evaluate((p) => {
-      const a = (window as any).app; const t = a.testing.edTree(a.testing.aw());
+      const a = (window as any).app; const t = a.testing.edTree(a.testing.repoSel());
       t.selector._selOnly(p); t._paintAll();
     }, TOP());
     // ‹ › 는 그 Diff 탭의 패널이 한다 (FR-RTB-9).
@@ -123,7 +123,7 @@ test.describe('UX_BATCH12 — 포커스 탭 하이라이트 (FR-FHL-1~7)', () =>
     await expect.poll(async () => (await state(page)).set).toEqual([TOP()]);
     const three = [TOP(), join(REPO(), 'untracked.txt'), join(REPO(), 'renamed to.txt')];
     await page.evaluate((ps) => {
-      const a = (window as any).app; const t = a.testing.edTree(a.testing.aw());
+      const a = (window as any).app; const t = a.testing.edTree(a.testing.repoSel());
       t.selector._selOnly(ps[0]); t.selector._selToggle(ps[1]); t.selector._selToggle(ps[2]); t._paintAll();
       a.render(); a.render();
     }, three);

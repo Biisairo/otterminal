@@ -6,7 +6,7 @@
 }
 /* PANEL_TEMPLATE_SRS FR-PNT-10: 폭과 경계는 데스크톱의 것이다 — 모바일에서는 패널 템플릿의 시트가 정한다(style-panel.css). */
 body:not(.mobile) #sidebar{
-  width:var(--sb-w,280px);min-width:var(--sb-w,280px); /* UI_POLISH_SRS FR-UIP-2 */
+  width:var(--sb-w,min(280px,40vw));min-width:var(--sb-w,min(280px,40vw)); /* UI_POLISH_SRS FR-UIP-2 */
   border-right:1px solid var(--border-strong);
 }
 /* UX_REVISION_SRS FR-BLP-7: 목록 컨테이너. 탭이 한 번에 하나만 보이므로 목록은

@@ -111,7 +111,7 @@ test.describe('워크스페이스 저장 충돌', () => {
    * 메모 루트가 `edRoots()` 에서 빠지면 재조정이 **메모장 창을 삭제한다.**
    * 사용자가 접수한 "editor 에서 메모장이 안 보이는 경우가 있음" 이 이것이다.
    */
-  test('V-WBR-30: 충돌 재시도를 거쳐도 메모장 행과 창이 남는다', async ({ browser, request }) => {
+  test('V-WBR-30: 충돌 재시도를 거쳐도 메모장 행이 남는다', async ({ browser, request }) => {
     const A = await openScreen(browser);
     const B = await openScreen(browser);
     const before = await serverPlain(request);
@@ -134,9 +134,8 @@ test.describe('워크스페이스 저장 충돌', () => {
 
     expect(await B.evaluate(() => (window as any).app.testing.editors?.notes as string),
       '충돌 재시도가 메모 루트를 지웠다').toBe(notes);
-    expect(await B.evaluate((r) =>
-      (window as any).app.testing.edWindows().some((w: any) => w.editor && w.editor.root === r), notes),
-      '메모장 창이 사라졌다').toBe(true);
+    expect(await B.evaluate((r) => (window as any).app.editor.edRoots().includes(r), notes),
+      '메모장 행이 사라졌다').toBe(true);
 
     await A.context().close();
     await B.context().close();

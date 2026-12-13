@@ -37,6 +37,7 @@ function commit(repo: string, msg: string) {
 }
 
 async function openGitView(page: Page, repo: string, view: string) {
+  await page.evaluate(() => (window as any).app.layout.addWindow());
   await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
   // REPO_TAB_UNIFY_SRS: 창의 모양이 바뀌었다 — `Changes` 는 **사이드**에 살고
   // 나머지 여섯 뷰는 **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32). 스펙들이
@@ -185,10 +186,11 @@ test.describe('M6 — 보이면 갱신된다', () => {
     // 다른 창으로 가면 돌지 않는다 — 단일 슬롯에서는 그 창이 화면에서 사라진다.
     await page.evaluate(() => {
       const app = (window as any).app;
+      app.testing.sbSetTab('windows');
       const w = app.testing.plainWindows()[0];
       if (w) app.layout.switchWindow(w.id);
     });
-    expect(await pollOk(page, repo, 0), '보이지 않는 창을 관측하고 있다').toBe(false);
+    await expect.poll(() => pollOk(page, repo, 0), { message: '보이지 않는 창을 관측하고 있다' }).toBe(false);
   });
 
   test('TC-SVS-64 (FR-SVS-39c): 관측이 낡아도 다음 로드가 돈다', async ({ page }) => {

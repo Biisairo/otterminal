@@ -241,7 +241,7 @@ class GitController extends Controller {
     //
     // 계기를 셋 더 다는 대신 계기를 지운다 — 이 계산은 워크스페이스의 지금
     // 상태를 읽으므로 셋 모두를 저절로 따라간다.
-    const now=this._anyTermToolId();
+    const now=this._recentTermToolId()||this._anyTermToolId();
     if(now){this.app._lastTermTool=now; return now}
     // 일반 창의 활성 탭이 하나도 터미널이 아닐 때만 기억이 마지막 근거다
     // (D-FLW-6). 사라진 도구를 가리키면 서버가 다시 자기 cwd 로 답하므로
@@ -252,6 +252,16 @@ class GitController extends Controller {
 
   // 일반 창의 활성 탭 중 터미널인 것. 여러 개면 마지막으로 쓴 창을 먼저 본다 —
   // 그것이 사용자가 방금 떠나온 자리다.
+  _recentTermToolId(){
+    for(const p of this.app.focus.navRecent()){
+      const w=this.app.ws.windows.find(x=>x&&x.id===p.win);
+      const pn=w&&w.layout&&findPane(w.layout,p.pane);
+      const tab=pn&&pn.tabs.find(x=>x.id===p.tab);
+      if(tab&&tab.type===TAB_TYPE_TERMINAL&&this.app.toolIds.has(tab.toolId)) return tab.toolId;
+    }
+    return null;
+  }
+
   _anyTermToolId(){
     // 판정은 `plainWindows` 하나다 — Git 창만 걸러 두면 Editor 창의 탭이
     // 후보가 되는데, 거기에는 터미널 탭이 애초에 없다 (FR-EDT-54).

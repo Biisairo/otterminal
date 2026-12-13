@@ -61,7 +61,7 @@ async function openDiff(page: Page, request: APIRequestContext, repo: string, fo
 const tabCount = (page: Page) => page.evaluate(() => {
   const a = (window as any).app;
   const w = a.testing.aw();
-  return w.layout ? a.testing.flattenPanes(w.layout)[0].tabs.length : 0;
+  return w.layout ? a.testing.flattenPanes(w.layout)[0].tabs.filter((t: any) => t.type !== 'terminal').length : 0;
 });
 
 test.describe('TC-DNC-1 — 변경이 없어지면 한 규칙으로 안내한다 (FR-DNC-1)', () => {

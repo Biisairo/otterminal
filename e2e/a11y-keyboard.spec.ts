@@ -29,10 +29,10 @@ const blurAll = (page: Page) =>
  * `Tab` 을 눌러 `sel` 에 닿을 때까지 간다. `cap` 안에 닿지 않으면 그것이 결함이다
  * — xterm·편집기는 `Tab` 을 먹으므로 거기 들어가면 더 가지 못한다(E-1·E-2).
  */
-async function tabTo(page: Page, sel: string, cap = 60) {
+async function tabTo(page: Page, sel: string, cap = 60, key = 'Tab') {
   for (let i = 0; i < cap; i++) {
     if (await focusedIs(page, sel)) return i;
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(key);
   }
   const at = await page.evaluate(() => {
     const a = document.activeElement as HTMLElement | null;
@@ -325,8 +325,11 @@ test.describe('접근성 — 탐색기의 키보드 (FR-A11Y-16·17 / UX-4)', ()
     }), { timeout: 15000 }).toBe(ROOT.replace(/\\/g, '/').toLowerCase());
 
     // ③ Explorer 사이드 (기본은 Changes 다 — FR-DSP-1).
-    await blurAll(page);
-    await tabTo(page, '#sb-tabs .sb-tab[data-panel="explorer"]');
+    await tabTo(page, '#sb-tabs .sb-tab', 60, 'Shift+Tab');
+    for (let i = 0; i < 4 && !(await focusedIs(page, '#sb-tabs .sb-tab[data-panel="explorer"]')); i++) {
+      await page.keyboard.press('Tab');
+    }
+    expect(await focusedIs(page, '#sb-tabs .sb-tab[data-panel="explorer"]')).toBe(true);
     await page.keyboard.press('Enter');
     await expect(tree(page)).toHaveCount(1, { timeout: 10000 });
     await expect(page.locator('#sidebar .ed-explorer .ed-row').first()).toBeVisible({ timeout: 10000 });

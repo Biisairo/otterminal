@@ -185,6 +185,6 @@ test.describe('7묶음 — 서랍 단추 한 줄 (FR-UXF-96)', () => {
     expect(new Set(tops).size, `줄이 갈린다: ${tops.join(',')}`).toBe(1);
     const label = page.locator('#add-window > .ui-btn-label');
     expect(await label.evaluate((e) => e.scrollWidth <= e.clientWidth), '`새 창` 라벨이 잘렸다').toBe(true);
-    await expect(page.locator('#add-sandbox-window .ui-btn-label')).toBeHidden();
+    expect(await page.locator('#add-sandbox-window .ui-btn-label').evaluate((e) => e.scrollWidth <= e.clientWidth), '`샌드박스` 라벨이 잘렸다').toBe(true);
   });
 });

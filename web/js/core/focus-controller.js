@@ -65,6 +65,8 @@ class FocusController extends Controller {
 
   _navSame(a,b){ return !!a&&!!b&&a.win===b.win&&a.pane===b.pane&&a.tab===b.tab }
 
+  navRecent(){ return [this._navCur,...(this._navBack||[]).slice().reverse()].filter(Boolean) }
+
   /**
    * 자리가 바뀌었으면 **앞 자리를** 기록에 넣는다.
    *

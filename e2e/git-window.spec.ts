@@ -176,9 +176,12 @@ test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
       expect(split.panes).toBe(2);
 
       await page.evaluate(() => Screens.load('uiact')); // PERF 3.4.12.10: 옮기기 본체는 uiact 묶음이다
-      const moved = await page.evaluate(() => {
+      const moved = await page.evaluate(async () => {
         const a = (window as any).app;
-        const plain = a.testing.plainWindows()[0];
+        const src = a.testing.aw();
+        await a.layout.addWindow();
+        const plain = a.testing.aw();
+        a.layout.switchWindow(src.id);
         const before = ((a.testing.flattenPanes(plain.layout)[0] || {}).tabs || []).length;
         const pane = a.testing.flattenPanes(a.testing.aw().layout)[0];
         a.testing.moveTabToWindow(pane.id, pane.tabs[0].id, plain.id);

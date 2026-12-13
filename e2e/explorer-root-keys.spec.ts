@@ -56,7 +56,7 @@ const input = (page: Page) => page.locator('.ed-tree .ed-input');
 const notesRoot = (page: Page) => page.evaluate(() => (window as any).app.testing.edNotes() as string);
 const sel = (page: Page) => page.evaluate(() => {
   const a = (window as any).app;
-  const t = a.testing.edTree(a.testing.aw());
+  const t = a.testing.edTree(a.testing.repoSel());
   return t ? t._sel : null;
 });
 
@@ -316,7 +316,7 @@ test.describe('묶음 D — 메모장은 다른 explorer 와 같다 (FR-M9-22·2
       const name = 'm9dir-' + Date.now();
       await page.evaluate(() => {
         const a = (window as any).app;
-        a.testing.edTree(a.testing.aw()).edits.startCreate(true);
+        a.testing.edTree(a.testing.repoSel()).edits.startCreate(true);
       });
       await expect(input(page)).toBeVisible();
       await input(page).fill(name);

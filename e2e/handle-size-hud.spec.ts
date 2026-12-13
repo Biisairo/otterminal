@@ -99,10 +99,6 @@ const HANDLES: {
    * 이미 같은 자리에서 그렇게 한다.
    */
   {
-    name: '.ed-ex-handle (탐색기 폭)', sel: '#area .ed-ex-handle', dx: 60, dy: 0, terms: [],
-    setup: async (page) => { await openGit(page, fx('basic')); await waitSettled(page) },
-  },
-  {
     name: '.git-commit-resize (커밋 입력 높이)', sel: '#sidebar .git-commit-resize', dx: 0, dy: 40, terms: [],
     setup: async (page) => { await openGit(page, fx('basic')); await waitSettled(page) },
   },

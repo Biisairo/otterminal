@@ -102,7 +102,7 @@ test.describe('패널 탭의 아이콘과 라벨 (FR-UXF-98·99, D-35)', () => {
 
   test('TC-UXF-96: 넓으면 아이콘과 라벨, 좁으면 아이콘만 (두 패널)', async ({ page }) => {
     await waitForInit(page);
-    const ids = ['windows', 'repo', 'chat'];
+    const ids = ['windows', 'git', 'explorer', 'chat'];
     await page.evaluate(() => document.documentElement.style.setProperty('--sb-w', '400px'));
     for (const id of ids) {
       await expect(sbTab(page, id).locator('.sb-tab-icon')).toBeVisible();
@@ -112,7 +112,7 @@ test.describe('패널 탭의 아이콘과 라벨 (FR-UXF-98·99, D-35)', () => {
     // 탭을 바꿔도 탭들의 폭이 그대로다 (FR-UXF-99).
     const widths = () => page.locator('#sb-tabs .sb-tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
     const before = await widths();
-    await sbTab(page, 'repo').click();
+    await sbTab(page, 'git').click();
     expect(await widths()).toEqual(before);
     await sbTab(page, 'windows').click();
 

@@ -377,7 +377,7 @@ test.describe('묶음 N — I7 Worktrees 제거·동작 (FR-GIT-243·244)', () =
     expect(branches.trim(), '기본 제거인데 브랜치까지 지워졌다').toContain('v150-remove');
   });
 
-  test('V151 (FR-GIT-244): 네 동작 각각 — 활성 리포로 열기 · 핀 추가 · 터미널 탭(Git 창이 아닌 창) · 제거', async ({ page, request }) => {
+  test('V151 (FR-GIT-244): 네 동작 각각 — 활성 리포로 열기 · 핀 추가 · 터미널 탭(포커스 칸, FR-WSU-42) · 제거', async ({ page, request }) => {
     const repo = await wtRepo(request, 'v151');
     // newBranch:true — V149 주석과 같은 이유('main' 은 main worktree 가 이미 쓴다).
     const wtPath = await createUserWorktree(request, repo, 'v151-acts', 'main', true);
@@ -414,24 +414,15 @@ test.describe('묶음 N — I7 Worktrees 제거·동작 (FR-GIT-243·244)', () =
       return (d?.git?.pinned || []).includes(wtPath);
     }, { timeout: 10000 }).toBe(true);
 
-    // 터미널 탭 — Repo 창이 아닌 창에 연다 (FR-GIT-41·185 와 같은 경로).
+    const terms = () => page.evaluate(() => {
+      const a = (window as any).app;
+      return a.testing.flattenPanes(a.testing.aw().layout)
+        .flatMap((p: any) => p.tabs || []).filter((t: any) => t.type === 'terminal').length;
+    });
+    const before = await terms();
     const row2 = wt(page).locator('.git-wt-row').filter({ hasText: 'v151-acts' });
     await row2.locator('.git-wt-act[data-act="term"]').click();
-    await expect.poll(() => page.evaluate(() => {
-      const a = (window as any).app;
-      const w = a.ws.windows.find((x: any) => x.id === a.ws.activeWindow);
-      return !!w && !a.testing.isGitWin(w) && !a.testing.isEditorWin(w);
-    }), { timeout: 20000 }).toBe(true);
-    const hasTerminalInPlain = await page.evaluate(() => {
-      const a = (window as any).app;
-      const w = a.ws.windows.find((x: any) => x.id === a.ws.activeWindow);
-      if (!w || a.testing.isGitWin(w) || a.testing.isEditorWin(w)) return false;
-      const has = (n: any): boolean =>
-        n.type === 'pane' ? (n.tabs || []).some((t: any) => t.type === 'terminal')
-                          : (n.children || []).some(has);
-      return has(w.layout);
-    });
-    expect(hasTerminalInPlain, '터미널 탭이 일반 창에 없다').toBe(true);
+    await expect.poll(terms, { timeout: 20000 }).toBe(before + 1);
 
     // 활성 리포로 열기 — 그 경로의 Repo 창으로 간다 (FR-RTU-72).
     await backToWorktrees(page, repo);

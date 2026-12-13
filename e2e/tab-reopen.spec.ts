@@ -56,7 +56,7 @@ async function tabs(page: Page): Promise<{ list: TabInfo[]; active: string; focu
     if (!pn) return { list: [], active: '', focused: false };
     const act = pn.tabs.find((x: any) => x.id === pn.activeTab);
     return {
-      list: pn.tabs.map((x: any) => ({
+      list: pn.tabs.filter((x: any) => x.type !== 'terminal').map((x: any) => ({
         name: x.name, preview: !!x.preview,
         kind: x.type === 'git' ? x.gitView : x.type,
         path: x.diffTarget ? x.diffTarget.path : '',
@@ -231,7 +231,7 @@ test.describe('TC-RTR-6 — 마우스 4·5번은 브라우저의 것이다 (FR-R
 });
 
 test.describe('TC-RTR-7 — 뒤로·앞으로 버튼 (FR-RTR-13·14)', () => {
-  test('Repo 창에서만 서고, 갈 곳이 없으면 비활성이다', async ({ page, request }) => {
+  test('모든 창에서 서고, 갈 곳이 없으면 비활성이다 (FR-WSU-51)', async ({ page, request }) => {
     const back = page.locator('#topbar #nav-back');
     const fwd = page.locator('#topbar #nav-forward');
     await enter(page, request);
@@ -257,14 +257,10 @@ test.describe('TC-RTR-7 — 뒤로·앞으로 버튼 (FR-RTR-13·14)', () => {
     await expect.poll(async () => (await tabs(page)).active).toBe('long.txt');
     await expect(fwd).toBeDisabled();
 
-    // 터미널 창으로 가면 버튼이 서지 않는다.
-    await page.evaluate(() => {
-      const a = (window as any).app;
-      const w = a.testing.plainWindows()[0];
-      a.layout.switchWindow(w.id);
-    });
-    await expect(back).toBeHidden();
-    await expect(fwd).toBeHidden();
+    await page.evaluate(async () => { await (window as any).app.layout.addWindow() });
+    await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 10000 });
+    await expect(back).toBeVisible();
+    await expect(fwd).toBeVisible();
   });
 
   test('기록에 갈 수 있는 자리가 없으면 비활성이다 (닫힌 터미널 자리만 남음)', async ({ page }) => {
@@ -310,10 +306,7 @@ test.describe('TC-RTR-4 — 파일 안의 점프도 기록의 한 칸이다 (FR-
 test.describe('TC-RTR-5 — 창을 오가도 탭의 스크롤이 그대로다 (FR-RTR-10)', () => {
   async function roundTrip(page: Page) {
     const back = await page.evaluate(() => (window as any).app.ws.activeWindow);
-    await page.evaluate(() => {
-      const a = (window as any).app;
-      a.layout.switchWindow(a.testing.plainWindows()[0].id);
-    });
+    await page.evaluate(async () => { await (window as any).app.layout.addWindow() });
     await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 10000 });
     await page.evaluate((id) => (window as any).app.layout.switchWindow(id), back);
   }

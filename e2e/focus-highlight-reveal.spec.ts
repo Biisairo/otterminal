@@ -99,7 +99,7 @@ test.describe('FR-FHL-10 — 옮겨 간 하이라이트가 보이게 한다', ()
     await go(page, t.diff);
     await setSide(page, 'explorer');
     await page.evaluate((dir) => {
-      const a = (window as any).app; const tr = a.testing.edTree(a.testing.aw());
+      const a = (window as any).app; const tr = a.testing.edTree(a.testing.repoSel());
       for (const p of [...tr._open]) if (p.startsWith(dir)) tr.selector.toggle(p);
       tr.list.closest('.ed-tree').scrollTop = 0; tr.list.scrollTop = 0;
     }, appJoin(REPO, 'd059'));

@@ -6,7 +6,7 @@ import { APIRequestContext, Page } from '@playwright/test';
 
 import {
   test, expect, rmTree, switchToEditorRoot, openExplorerSide, addEditor, gotoWithEditors, openExplorerAt, enterExplorer,
-  liveRegionOf,
+  liveRegionOf, focusExplorer,
 } from './fixtures';
 import { TMP, realPath, cssPath } from './osenv';
 
@@ -97,7 +97,7 @@ function tabs(page: Page) {
           for (const t of n.tabs || []) {
             if (t && t.type === 'editor') {
               out.push({
-                win: s.id, root: (s.editor && s.editor.root) || '', pane: n.id,
+                win: s.id, root: (window as any).app.editor.edRootForPath(t.filePath) || '', pane: n.id,
                 id: t.id, name: t.name, file: t.filePath,
               });
             }
@@ -619,40 +619,23 @@ test.describe('묶음 R — 파일 열기 라우팅 (FR-EDT-95~101)', () => {
     await page.evaluate((p) => (window as any).app.testing.execRemote('openEditorTab', { filePath: p }),
       j(R, 'top.txt'));
     await expect.poll(async () => (await tabs(page)).map((t) => t.root)).toEqual([R]);
-    // FR-EDT-102: 연 창으로 전환된다.
-    expect(await page.evaluate(() => (window as any).app.testing.aw().editor.root)).toBe(R);
+    const aw = await page.evaluate(() => (window as any).app.testing.aw().id);
+    expect((await tabs(page)).map((t) => t.win)).toEqual([aw]);
   });
 
-  test('R3 (V-EDT-75 / FR-EDT-96·99): 루트 밖 경로의 edit 은 root 에디터로 간다', async ({ page, request }) => {
+  test('R3 (V-EDT-75 / FR-WSU-13): 루트 밖 경로의 edit 은 루트 없는 편집기 탭이다', async ({ page, request }) => {
     const R = mkRoot('r3');
     const OUT = j(BASE, 'r3-outside.txt');
     w(OUT, 'X\n');
     await addEditor(request, R);
     await gotoWithEditors(page);
-    const home = await page.evaluate(() => (window as any).app.testing.edHome());
-
     await page.evaluate(() => (window as any).app.testing.loadScreen('remote'));
     await page.evaluate((p) => (window as any).app.testing.execRemote('openEditorTab', { filePath: p }), OUT);
-    // FR-EDT-99: 그 창의 탐색기가 이 파일을 가리키지 못하는 것이 정상이다.
-    await expect.poll(async () => (await tabs(page)).map((t) => t.root)).toEqual([home]);
-    expect(home).not.toBe(R);
+    await expect.poll(async () => (await tabs(page)).map((t) => t.file)).toEqual([OUT]);
+    expect((await tabs(page)).map((t) => t.root)).toEqual(['']);
   });
 
-  test('R4 (V-EDT-76 / FR-EDT-97): Git Open File 은 파일이 아니라 리포로 고른다', async ({ page, request }) => {
-    // 리포와 **리포 안의 더 깊은 루트**를 함께 세운다. 파일 경로로 골랐다면
-    // 깊은 쪽(FR-EDT-95)이 이겼을 자리다.
-    const SUB = realPath(j(REPO, 'sub'));
-    await addEditor(request, REPO);
-    await addEditor(request, SUB);
-    await gotoWithEditors(page);
-    await page.evaluate((r) => (window as any).app.git.openGitWindow(r), REPO);
-    await page.waitForFunction(() => (window as any).app.gitPanel.repo, undefined, { timeout: 10000 });
-
-    await page.evaluate((p) => (window as any).app.testing.gitOpenFile(p), j(SUB, 'x.txt'));
-    await expect.poll(async () => (await tabs(page)).map((t) => t.root)).toEqual([REPO]);
-  });
-
-  test('R5 (V-EDT-77 / FR-EDT-98·99): Open File (HEAD) 의 임시 파일도 리포의 Editor 로 간다', async ({ page, request }) => {
+  test('R5 (V-EDT-77 / FR-WSU-40): Open File (HEAD) 의 임시 파일은 포커스 칸의 편집기 탭이다', async ({ page, request }) => {
     const SUB = realPath(j(REPO, 'sub'));
     await addEditor(request, REPO);
     await addEditor(request, SUB);
@@ -663,8 +646,9 @@ test.describe('묶음 R — 파일 열기 라우팅 (FR-EDT-95~101)', () => {
     // 진짜 종단을 지난다 — 임시 경로를 테스트가 지어내면 "저장소 밖" 이라는 전제가
     // 픽스처의 것이 된다.
     await page.evaluate(() => (window as any).app.gitPanel.files.openFileAtHead({ path: 'sub/x.txt' }));
-    await expect.poll(async () => (await tabs(page)).map((t) => t.root)).toEqual([REPO]);
+    await expect.poll(async () => (await tabs(page)).length).toBe(1);
     const t = (await tabs(page))[0];
+    expect(t.win).toBe(await page.evaluate(() => (window as any).app.testing.aw().id));
     expect(t.file.startsWith(REPO)).toBe(false);
     expect(t.name).toContain('HEAD');
   });
@@ -1043,6 +1027,7 @@ test.describe('REPO_FIX 04 — 탐색기', () => {
   test('R4-9: 자기 위 드롭은 무동작, Esc·blur 로 드래그 해제', async ({ page, request }) => {
     const R = mkRoot('r4-9');
     await enterExplorer(page, request, R);
+    await focusExplorer(page);
     const fire = (type: string, p: string) => page.evaluate(({ type, p }: any) => {
       const el = document.querySelector(`.ed-tree .ed-row[data-path="${CSS.escape(p)}"]`)!;
       const dt = new DataTransfer();

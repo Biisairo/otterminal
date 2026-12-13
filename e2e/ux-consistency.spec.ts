@@ -339,7 +339,7 @@ test.describe('탭 메뉴 (FR-UXC-20~23)', () => {
     }, [w2, m.toolId])).toBe(true);
   });
 
-  test('TC-UXC-8: Repo 창의 분할·새 탭은 사유와 함께 비활성', async ({ page, request }) => {
+  test('TC-UXC-8 (FR-WSU-5): 편집기 탭도 분할·새 탭을 쓸 수 있다', async ({ page, request }) => {
     const made = tmpPath('otter-uxc8-' + process.pid);
     mkdirSync(made, { recursive: true });
     const root = realPath(made);
@@ -348,13 +348,12 @@ test.describe('탭 메뉴 (FR-UXC-20~23)', () => {
     await waitForInit(page);
     await switchToEditorRoot(page, r);
     await page.evaluate((p) => (window as any).app.testing.edOpenFile(p, { pin: true }), r + '/a.txt');
-    const tab = page.locator('#area .pn.focused .pn-tab').first();
+    const tab = page.locator('#area .pn.focused .pn-tab:not([data-toolid])').first();
     await expect(tab).toBeVisible({ timeout: 15000 });
     await tab.click({ button: 'right' });
     await expect(page.locator(TAB_MENU)).toBeVisible();
-    for (const id of ['new', 'split-h', 'split-v', 'move', 'background', 'copy-path']) {
-      await expect(tabItem(page, id)).toHaveClass(/disabled/);
-      await expect(tabItem(page, id)).toHaveAttribute('title', /.+/);
+    for (const id of ['new', 'split-h', 'split-v']) {
+      await expect(tabItem(page, id)).not.toHaveClass(/disabled/);
     }
     rmTree(made);
   });

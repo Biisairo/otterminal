@@ -75,12 +75,13 @@ test('TC-UAB-3: 주의 센터는 배지를 처음 누를 때 uiact 를 싣고 �
   await expect(page.locator('#attn-center.open')).toHaveCount(0);
 });
 
-test('TC-UAB-4: 채팅 탭을 고르면 chat 을 싣고 채팅 창이 선다', async ({ page }) => {
+test('TC-UAB-4 (FR-WSU-30): 채팅 탭을 고르면 chat 을 싣고 채팅 목록을 그린다', async ({ page }) => {
   const seen = count(page);
   await waitForInit(page);
   expect(seen.chat).toBe(0);
   await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
   await expect(page.locator('#sb-panel-chat')).toBeVisible();
-  expect(seen.chat).toBe(1);
-  expect(await page.evaluate(() => (window as any).app.chat.human !== null)).toBe(true);
+  await expect.poll(() => seen.chat).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as any).app.chat.human !== null)).toBe(true);
+  await expect(page.locator('#chat-list > *').first()).toBeVisible();
 });

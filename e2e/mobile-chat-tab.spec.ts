@@ -24,7 +24,7 @@ test.describe('MOBILE_CHAT_TAB_SRS', () => {
     expect(s.tab).toBe('chat');
   });
 
-  test('TC-MCT-2: 채팅 탭에서 다른 창으로 옮기면 탭이 따라간다', async ({ page }) => {
+  test('TC-MCT-2 (FR-WSU-21): 채팅 탭에서 다른 창으로 옮겨도 탭은 그대로다', async ({ page }) => {
     await gotoMobile(page);
     await page.evaluate(() => fetch('/api/commands', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'newWindow' }) }));
     await expect.poll(() => page.evaluate(() => (window as any).app.ws.windows.filter((w: any) => !w.type).length)).toBeGreaterThan(1);
@@ -40,6 +40,7 @@ test.describe('MOBILE_CHAT_TAB_SRS', () => {
     await page.evaluate(() => (window as any).app.testing.sbSetTab('chat'));
     await page.evaluate(() => (window as any).app.render());
     await page.evaluate((id) => { const a = (window as any).app; a.layout.winState._activateWindow(id); a.render(); }, other);
-    await expect.poll(() => page.evaluate(() => (window as any).app.testing.sbTab)).toBe('windows');
+    await expect.poll(() => page.evaluate(() => (window as any).app.tool.life.aw()?.id)).toBe(other);
+    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('chat');
   });
 });

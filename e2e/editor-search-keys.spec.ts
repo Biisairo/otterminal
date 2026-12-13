@@ -3,7 +3,7 @@ import * as path from 'path';
 
 import { APIRequestContext, Page } from '@playwright/test';
 
-import { test, expect, rmTree, switchToEditorRoot, openExplorerSide } from './fixtures';
+import { test, expect, rmTree, switchToEditorRoot, openExplorerSide, focusExplorer } from './fixtures';
 import { TMP, realPath, cssPath } from './osenv';
 
 // EDITOR_GIT_UX_SRS §4 — V-EKB-3~6 (FR-EKB-5·6).
@@ -42,6 +42,7 @@ async function enter(page: Page, request: APIRequestContext) {
   await switchToEditorRoot(page, ROOT);
   await openExplorerSide(page);
   await expect(page.locator('.ed-tree .ed-row').first()).toBeVisible({ timeout: 10000 });
+  await focusExplorer(page);
 }
 
 const panel = (page: Page) => page.locator('.ed-find.vis');
@@ -56,6 +57,7 @@ test('Mod 기본값은 Ctrl 과 Meta 를 모두 받는다', async ({ page, reque
   await page.keyboard.press('Escape');
   await expect(panel(page)).toBeHidden();
 
+  await focusExplorer(page);
   await page.keyboard.press('Meta+p');
   await expect(panel(page)).toBeVisible({ timeout: 5000 });
   await page.keyboard.press('Escape');

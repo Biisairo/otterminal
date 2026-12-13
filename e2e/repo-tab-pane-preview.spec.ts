@@ -51,7 +51,7 @@ async function panes(page: Page): Promise<{ focused: string; list: PaneInfo[] }>
       const act = pn.tabs.find((x: any) => x.id === pn.activeTab);
       return {
         id: pn.id,
-        tabs: pn.tabs.map((x: any) => ({ name: String(x.filePath || '').split(/[\\/]/).pop(), preview: !!x.preview })),
+        tabs: pn.tabs.filter((x: any) => x.type !== 'terminal').map((x: any) => ({ name: String(x.filePath || '').split(/[\\/]/).pop(), preview: !!x.preview })),
         active: act ? String(act.filePath || '').split(/[\\/]/).pop() : '',
       };
     });
@@ -68,7 +68,7 @@ async function twoPanes(page: Page) {
   await page.evaluate(() => {
     const a = (window as any).app;
     const pn = a.testing.flattenPanes(a.testing.aw().layout)[0];
-    const tab = pn.tabs[1];
+    const tab = pn.tabs.find((x: any) => String(x.filePath || '').endsWith('b.txt'));
     a.testing.splitPaneWithTab(pn.id, tab.id, pn.id, 'right');
   });
   await expect.poll(async () => (await panes(page)).list.length).toBe(2);

@@ -3,7 +3,7 @@ import * as path from 'path';
 
 import { APIRequestContext, Page } from '@playwright/test';
 
-import { test, expect, rmTree, switchToEditorRoot } from './fixtures';
+import { test, expect, rmTree, switchToEditorRoot, focusExplorer } from './fixtures';
 import { TMP, realPath } from './osenv';
 
 const j = (...p: string[]) => path.join(...p);
@@ -35,6 +35,7 @@ async function enter(page: Page, request: APIRequestContext) {
     () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, ROOT);
+  await focusExplorer(page);
 }
 
 const panel = (page: Page) => page.locator('.ed-find.vis');

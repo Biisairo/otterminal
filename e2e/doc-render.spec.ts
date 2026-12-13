@@ -167,7 +167,7 @@ test.describe('문서 렌더 뷰', () => {
       const a = (window as any).app;
       const out: any[] = [];
       for (const pn of a.testing.flattenPanes(a.testing.aw().layout))
-        for (const t of pn.tabs || []) out.push({ type: t.type, render: !!t.render });
+        for (const t of pn.tabs || []) if (t.type !== 'terminal') out.push({ type: t.type, render: !!t.render });
       return out;
     });
     expect(kinds).toHaveLength(2);

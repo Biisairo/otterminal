@@ -27,13 +27,13 @@ test('TC-UIP-1: 터미널 본문은 위아래 4px, 좌우 8px 의 안쪽 여백�
   expect(pad).toEqual(['4px', '8px', '4px', '8px']);
 });
 
-test('TC-UIP-2: 저장된 폭이 없으면 사이드바는 200px 이다', async ({ page }) => {
+test('TC-UIP-2 (WINDOW_UNIFY A4): 저장된 폭이 없으면 사이드바는 280px 이다', async ({ page }) => {
   await waitForInit(page);
   await page.evaluate(() => sessionStorage.removeItem('sidebarWidth'));
   await page.reload();
   await waitForInit(page);
   const w = await page.evaluate(() => Math.round(document.getElementById('sidebar')!.getBoundingClientRect().width));
-  expect(w).toBe(200);
+  expect(w).toBe(280);
 });
 
 test('TC-UIP-3: Git 진입점은 키트 규칙의 아이콘·히트 30px 이고, 폭이 남을 때만 이름을 보인다', async ({ page }) => {

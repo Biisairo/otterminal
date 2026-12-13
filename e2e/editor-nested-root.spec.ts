@@ -59,47 +59,36 @@ async function enter(page: Page, request: APIRequestContext) {
   await switchToEditorRoot(page, OUTER);
 }
 
-// 지금 활성 창의 Editor 루트.
-const activeRoot = (page: Page) =>
-  page.evaluate(() => {
-    const a = (window as any).app;
-    return String(a.testing.repoSel() || '');
-  });
+const crumb = (page: Page) => page.locator('#window-name');
 
 const key = (p: string) => String(p).replace(/\\/g, '/');
 
-test.describe('중첩된 Editor 루트 — 안쪽이 이긴다 (FR-EDT-95)', () => {
-  test('N1: 안쪽 파일을 열면 안쪽 창으로 간다 — 바깥이 품고 있어도', async ({ page, request }) => {
+test.describe('중첩된 Editor 루트 — 안쪽이 이긴다 (FR-EDT-95 / FR-WSU-13)', () => {
+  test('N1: 안쪽 파일의 표시줄은 안쪽 루트에서 시작한다 — 바깥이 품고 있어도', async ({ page, request }) => {
     await enter(page, request);
-    expect(key(await activeRoot(page)), '바깥에서 시작하지 않았다').toBe(key(OUTER));
-
     await page.evaluate((p) => (window as any).app.testing.edOpenFile(p), j(INNER, 'inner.txt'));
-    await expect.poll(async () => key(await activeRoot(page)), { timeout: 15000 })
-      .toBe(key(INNER));
+    await expect(crumb(page)).toHaveText(/^inner\s*›\s*inner\.txt$/, { timeout: 15000 });
   });
 
-  test('N2: 여러 겹 아래의 파일도 안쪽 창이다', async ({ page, request }) => {
+  test('N2: 여러 겹 아래의 파일도 안쪽 루트다', async ({ page, request }) => {
     await enter(page, request);
     await page.evaluate((p) => (window as any).app.testing.edOpenFile(p), j(INNER, 'deep', 'nested.txt'));
-    await expect.poll(async () => key(await activeRoot(page)), { timeout: 15000 })
-      .toBe(key(INNER));
+    await expect(crumb(page)).toHaveText(/^inner\s*›\s*deep\s*›\s*nested\.txt$/, { timeout: 15000 });
   });
 
-  test('N3: 바깥에만 있는 파일은 바깥 창이다 — 안쪽이 가로채지 않는다', async ({ page, request }) => {
+  test('N3: 바깥에만 있는 파일은 바깥 루트다 — 안쪽이 가로채지 않는다', async ({ page, request }) => {
     await enter(page, request);
     await switchToEditorRoot(page, INNER);
     await page.evaluate((p) => (window as any).app.testing.edOpenFile(p), j(OUTER, 'outer.txt'));
-    await expect.poll(async () => key(await activeRoot(page)), { timeout: 15000 })
-      .toBe(key(OUTER));
+    await expect(crumb(page)).toHaveText(/^outer\s*›\s*outer\.txt$/, { timeout: 15000 });
   });
 
-  test('N4: 그 창의 탐색기가 연 파일을 펼쳐 보인다', async ({ page, request }) => {
+  test('N4: 안쪽 루트의 탐색기가 연 파일을 펼쳐 보인다', async ({ page, request }) => {
     await enter(page, request);
-    await page.evaluate((p) => (window as any).app.testing.edOpenFile(p), j(INNER, 'deep', 'nested.txt'));
-    await expect.poll(async () => key(await activeRoot(page)), { timeout: 15000 })
-      .toBe(key(INNER));
-    // 조상까지 펼쳐진다 (FR-EDT-63) — 중첩이어도 그 규약은 같다.
+    await switchToEditorRoot(page, INNER);
     await openExplorerSide(page);
+    expect(key(await page.evaluate(() => (window as any).app.testing.repoSel()))).toBe(key(INNER));
+    await page.evaluate((p) => (window as any).app.testing.edOpenFile(p), j(INNER, 'deep', 'nested.txt'));
     for (const p of [j(INNER, 'deep'), j(INNER, 'deep', 'nested.txt')]) {
       await expect(page.locator(`.ed-tree .ed-row[data-path="${cssPath(p)}"]`))
         .toBeVisible({ timeout: 15000 });

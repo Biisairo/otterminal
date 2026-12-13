@@ -3,7 +3,7 @@ import { join } from 'path';
 
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, openGit, gitFixture, cleanGitFixture } from './fixtures';
+import { test, expect, waitForInit, openGit, gitFixture, cleanGitFixture, focusExplorer } from './fixtures';
 import { ED_SEL } from './editor';
 import { tmpPath, realPath } from './osenv';
 
@@ -312,6 +312,7 @@ test.describe('묶음 K — 검색 루트의 배선', () => {
         return app.testing.repoSel() === p ? p : '';
       }, fx('basic')), { timeout: 15000 })
       .not.toBe('');
+    await focusExplorer(page);
   }
 
   // V-EKB-3: 활성 창을 **실제로** 읽는가.
@@ -370,6 +371,7 @@ test.describe('묶음 F·G — 고른 결과가 실제로 열린다', () => {
         return app.testing.repoSel() === p ? p : '';
       }, fx('basic')), { timeout: 15000 })
       .not.toBe('');
+    await focusExplorer(page);
   }
 
   // V-EQO-7: 빠른 열기에서 고르면 그 파일이 탭으로 열린다.

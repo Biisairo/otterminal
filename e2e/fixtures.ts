@@ -466,11 +466,7 @@ export async function clickGitView(page: any, view: string) {
     //              원격 채택은 아직 나가지 못한 로컬 탭을 덮지 않는다
     //   남는 이유: 창을 갈아타거나 이 스펙이 아직 그 뷰를 연 적이 없을 수 있다.
     //              여는 것은 멱등이므로 이미 있으면 아무 일도 하지 않는다
-    const tab = page.locator(`#area .pn-tab[data-git-view="${view}"]`);
-    if (await tab.count() === 0) {
-      await page.evaluate((v: string) => (window as any).app?.gitPanel?.selection.openView(v), view);
-    }
-    await tab.first().click({ timeout: 5000 });
+    await page.evaluate((v: string) => (window as any).app?.gitPanel?.selection.openView(v), view);
     await expect(page.locator('#area .pn-body .git-view.vis'))
       .toHaveClass(new RegExp('git-' + view), { timeout: 3000 });
   }).toPass({ timeout: 25000 });
@@ -1044,8 +1040,11 @@ export async function openGit(page: any, repo: string) {
         p.selection.openView(v);
       }
     });
-    await expect(page.locator('#area .pn-tab[data-git-view]'))
-      .toHaveCount(GIT_VIEW_TABS, { timeout: 5000 });
+    await expect.poll(() => page.evaluate((r: string) => {
+      const a = (window as any).app;
+      return a.testing.flattenPanes(a.testing.aw().layout)
+        .flatMap((p: any) => p.tabs || []).filter((t: any) => t.type === 'git' && t.root === r).length;
+    }, repo), { timeout: 5000 }).toBe(GIT_VIEW_TABS);
   }).toPass({ timeout: 25000 });
   // 로컬 16벌 중 14벌이 보던 단언 — 사이드가 실제로 섰는가.
   //
@@ -1283,6 +1282,13 @@ export async function switchToEditorRoot(page: any, root: string, timeout = 1500
 export async function openExplorerSide(page: any, timeout = 15000) {
   await page.evaluate(() => (window as any).app.testing.sbShowTab('explorer'));
   await page.waitForSelector('#sidebar .ed-explorer .ed-tree', { timeout });
+}
+
+export async function focusExplorer(page: any) {
+  await openExplorerSide(page);
+  await page.locator('#sidebar .ed-explorer .ed-tree').focus();
+  await expect.poll(() => page.evaluate(() =>
+    !!document.getElementById('sidebar')?.contains(document.activeElement))).toBe(true);
 }
 
 /**

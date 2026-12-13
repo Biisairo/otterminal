@@ -591,28 +591,19 @@ test.describe('묶음 X — 다시 그리기와 실패의 회복 (FR-EDT-66·69)
       // 판정이 굳지 않았다는 사실 자체도 재둔다 — 색이 늦게 오는 것과 구분된다.
       expect(await page.evaluate(() => {
         const a = (window as any).app;
-        return a.testing.edTree(a.testing.aw())._gitOff;
+        return a.testing.edTree(a.testing.repoSel())._gitOff;
       })).toBe(false);
     });
-  test('X16 (FR-EDT-42): 일반 창에 있는 동안 Editor 행을 지워도 그 창의 탐색기가 즉시 거둬진다', async ({ page, request }) => {
+  test('X16 (FR-EDT-42 / FR-WSU-28): 저장소 행을 지우면 그 루트의 탐색기가 즉시 거둬진다', async ({ page, request }) => {
     const base = fs.mkdtempSync(path.join(TMP, 'otter-ed-reap-'));
-    const root = makePlain(base);
+    const root = realPath(makePlain(base));
     await enterExplorer(page, request, root);
-    await expect.poll(() => page.evaluate(() => (window as any).app.testing.edTrees?.size || 0)).toBeGreaterThan(0);
+    const has = () => page.evaluate((r) => (window as any).app.testing.edTrees?.has(r) || false, root);
+    await expect.poll(has).toBe(true);
 
-    // 일반 창으로 옮긴 뒤 행을 지운다. 회수가 `edTree`(활성 창 렌더)에만
-    // 얹혀 있으면 이 경로에서 트리와 분리된 DOM 이 남는다.
-    const before = await page.evaluate(() => {
-      const a = (window as any).app;
-      const plain = a.testing.plainWindows()[0];
-      if (plain) a.layout.switchWindow(plain.id);
-      return a.testing.edTrees.size;
-    });
-    expect(before).toBeGreaterThan(0);
+    await page.evaluate(async (r) => { await (window as any).app.testing.edRemove(r) }, root);
 
-    await page.evaluate(async (r) => { await (window as any).app.testing.edRemove(r) }, realPath(root));
-
-    await expect.poll(() => page.evaluate(() => (window as any).app.testing.edTrees.size)).toBeLessThan(before);
+    await expect.poll(has).toBe(false);
   });
 
 });

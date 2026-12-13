@@ -234,7 +234,8 @@ test.describe('묶음 T — 사이드바 Editor 탭 (FR-EDT-1~12)', () => {
     expect(order).toEqual([PROJ_DIR, PROJ2_DIR, HOME_DIR].map(String));
     expect(st.list).toEqual([PROJ_DIR, PROJ2_DIR]);
 
-    // 목록 밖에서 순회를 시작하면 첫 항목으로 들어간다 (FR-BLP-15 ②).
+    const cyc = [PROJ_DIR, PROJ2_DIR, HOME_DIR].map(String);
+    const start = cyc.indexOf(await page.evaluate(() => (window as any).app.testing.repoSel() || ''));
     const seen: string[] = [];
     for (let i = 0; i < 3; i++) {
       await page.evaluate(() => (window as any).app.executeAction('windowNext'));
@@ -243,7 +244,7 @@ test.describe('묶음 T — 사이드바 Editor 탭 (FR-EDT-1~12)', () => {
         return a.testing.repoSel() || '';
       }));
     }
-    expect(seen).toEqual([PROJ_DIR, PROJ2_DIR, HOME_DIR]);
+    expect(seen).toEqual([1, 2, 3].map((k) => cyc[(start + k) % cyc.length]));
   });
 
   test('E7 (V-EDT-7): root 행은 최하단이고 × 가 없으며 드래그 출발·도착 모두 불가', async ({ page }) => {
@@ -368,7 +369,7 @@ test.describe('묶음 W — Editor 창 (FR-EDT-40~56)', () => {
       const tid = panes[1].tabs[0].id;
       a.testing.moveTabToPane(panes[1].id, tid, panes[0].id, null, false);
       const now = a.testing.flattenPanes(a.testing.aw().layout);
-      return { n: now.length, tabs: now[0].tabs.length };
+      return { n: now.length, tabs: now[0].tabs.filter((t: any) => t.type !== 'terminal').length };
     });
     expect(moved).toEqual({ n: 1, tabs: 2 });
 
@@ -376,12 +377,12 @@ test.describe('묶음 W — Editor 창 (FR-EDT-40~56)', () => {
       const a = (window as any).app;
       const src = a.testing.aw();
       const pane = a.testing.flattenPanes(src.layout)[0];
-      const tid = pane.tabs[0].id;
+      const tid = pane.tabs.find((t: any) => t.type === 'editor').id;
       const made = await a.testing.mkWindow({ keepFocus: true });
       const plain = a.ws.windows.find((w: any) => w.id === made.win);
       a.testing.moveTabToWindow(pane.id, tid, plain.id);
       return {
-        here: a.testing.flattenPanes(a.ws.windows.find((w: any) => w.id === src.id).layout)[0].tabs.length,
+        here: a.testing.flattenPanes(a.ws.windows.find((w: any) => w.id === src.id).layout)[0].tabs.filter((t: any) => t.type === 'editor').length,
         there: a.testing.flattenPanes(plain.layout).some((p: any) => p.tabs.some((t: any) => t.id === tid)),
         active: a.ws.activeWindow === plain.id,
       };

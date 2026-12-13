@@ -98,10 +98,16 @@ async function roundTrip(page: Page, away: string, back: string) {
 
 /** 창을 갔다 온다 — 탭 전환과 다른 이동 경로다 (FR-VSR-21). */
 async function winRoundTrip(page: Page) {
-  const ids = await page.evaluate(() => {
+  const ids = await page.evaluate(async () => {
     const a = (window as any).app;
-    const other = a.ws.windows.find((w: any) => w.id !== a.ws.activeWindow);
-    return { cur: a.ws.activeWindow, other: other ? other.id : '' };
+    const cur = a.ws.activeWindow;
+    let other = a.ws.windows.find((w: any) => w.id !== cur);
+    if (!other) {
+      await a.layout.addWindow();
+      other = a.testing.aw();
+      a.layout.switchWindow(cur);
+    }
+    return { cur, other: other && other.id !== cur ? other.id : '' };
   });
   expect(ids.other).not.toBe('');
   await page.evaluate((id) => (window as any).app.layout.switchWindow(id), ids.other);

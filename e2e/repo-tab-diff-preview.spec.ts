@@ -58,7 +58,7 @@ async function panes(page: Page): Promise<{ focused: string; list: PaneInfo[] }>
       const act = pn.tabs.find((x: any) => x.id === pn.activeTab);
       return {
         id: pn.id,
-        tabs: pn.tabs.map((x: any) => ({ name: x.name, preview: !!x.preview, kind: x.type === 'git' ? x.gitView : x.type })),
+        tabs: pn.tabs.filter((x: any) => x.type !== 'terminal').map((x: any) => ({ name: x.name, preview: !!x.preview, kind: x.type === 'git' ? x.gitView : x.type })),
         active: act ? act.name : '',
       };
     });
@@ -68,7 +68,7 @@ async function panes(page: Page): Promise<{ focused: string; list: PaneInfo[] }>
 
 const diffPath = (page: Page, paneId?: string) =>
   page.locator(`#area ${paneId ? `.pn[data-paneid="${paneId}"] ` : ''}.git-view.git-diff .git-diff-path`);
-const mainTabs = (page: Page) => page.locator('#area .pn-tab');
+const mainTabs = (page: Page) => page.locator('#area .pn-tab:not([data-toolid])');
 const D = (name: string, preview: boolean) => ({ name, preview, kind: 'diff' });
 
 test.describe('TC-RTB-3 — Diff 미리보기는 칸에 하나다 (FR-RTB-1·7)', () => {
@@ -122,10 +122,11 @@ test.describe('TC-RTB-3 — Diff 미리보기는 칸에 하나다 (FR-RTB-1·7)'
     await page.evaluate(() => {
       const a = (window as any).app;
       const pn = a.testing.flattenPanes(a.testing.aw().layout)[0];
-      a.testing.splitPaneWithTab(pn.id, pn.tabs[1].id, pn.id, 'right');
+      a.testing.splitPaneWithTab(pn.id, pn.tabs.find((x: any) => x.name === 'b.txt').id, pn.id, 'right');
     });
     await expect.poll(async () => (await panes(page)).list.length).toBe(2);
     const p = await panes(page);
+    await page.locator(`#area .pn[data-paneid="${p.list[0].id}"] .pn-tab:not([data-toolid])`).first().click();
     await expect(diffPath(page, p.list[0].id)).toHaveText('a.txt');
     await expect(diffPath(page, p.list[1].id)).toHaveText('b.txt');
   });
