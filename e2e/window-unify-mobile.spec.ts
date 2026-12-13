@@ -99,6 +99,19 @@ test.describe('WINDOW_UNIFY 모바일 아래 막대 (FR-WSU-70~77)', () => {
     await expect(page.locator('#area .pn-tab').filter({ hasText: '#ops' })).toHaveCount(1);
   });
 
+  test('TC-WSU-17b (FR-WSU-72, FR-RTU-51): Git 에서 새 파일 행을 누르면 작업으로 돌아와 편집기 미리보기 탭이 보인다', async ({ page }) => {
+    await mobile(page);
+    const repo = copyFx('basic', 'wsum-17b');
+    await page.evaluate((r) => (window as any).app.git.openGitWindow(r), repo);
+    await expect.poll(() => activeTab(page)).toBe('git');
+    const row = page.locator('#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="untracked.txt"]');
+    await expect(row).toBeVisible({ timeout: 15000 });
+    await row.locator('.git-file-path').click();
+    await expect.poll(() => activeTab(page)).toBe('work');
+    await expect(page.locator('#area .pn.focused .pn-tab.active.pn-tab-preview')).toHaveText(/untracked\.txt/, { timeout: 15000 });
+    await expect(page.locator('#area .git-view.git-diff.vis')).toHaveCount(0);
+  });
+
   test('TC-WSU-18 (FR-WSU-75·76): 마지막 칸이 새로고침 뒤 되살아나고, 키보드가 열리면 아래 막대가 숨는다', async ({ page }) => {
     await mobile(page);
     await btn(page, 'explorer').click();
