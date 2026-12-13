@@ -217,7 +217,7 @@ async function gurWaitFiles(page: Page, min = 1) {
 }
 
 test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
-  test('V70 (FR-GIT-179·180): Git 창에는 분할·새 탭 진입점이 없고 단축키도 늘리지 않는다', async ({ page }) => {
+  test('V70 (FR-GIT-179·180): Git 창에는 분할·새 탭 진입점이 없고 분할 단축키도 막힌다', async ({ page }) => {
     await waitForInit(page);
     await openGit(page, gurFx('basic'));
 
@@ -233,7 +233,6 @@ test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
       const a = (window as any).app;
       await a.executeAction('splitH');
       await a.executeAction('splitV');
-      await a.executeAction('newTab');
     });
     // **예외 (`TEST-16`): 일어나지 않는 것을 잰다.** 분할·새 탭이 Git 창에서
     // 막히는지 보는 검사이므로 기다릴 신호가 없다 — 시간을 주고 그대로인지
@@ -257,7 +256,7 @@ test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
    *   이유:     고정의 근거는 Git 창의 탭이 일곱으로 정해져 있어 자리가 늘 같아야
    *             한다는 것이었고, 그 창이 사라졌다 (FR-RTU-70)
    */
-  test('V71 (V-RTU-31 / FR-RTU-17·33): git 뷰 탭은 창 안에서 끌리고 창 밖으로는 못 나간다',
+  test('V71 (V-RTU-31 / FR-WSU-4): git 뷰 탭은 창 안에서 끌리고 다른 창으로도 옮겨진다',
     async ({ page }) => {
       await waitForInit(page);
       await openGit(page, gurFx('basic'));
@@ -281,8 +280,6 @@ test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
       expect(split.layoutType, '분할이 생기지 않았다').toBe('split');
       expect(split.panes).toBe(2);
 
-      // 창 **밖**으로는 못 나간다 (FR-RTU-17 / FR-EDT-53). 일반 창의 탭 수가
-      // 그대로인 것이 그 증거다.
       await page.evaluate(() => Screens.load('uiact')); // PERF 3.4.12.10: 옮기기 본체는 uiact 묶음이다
       const moved = await page.evaluate(() => {
         const a = (window as any).app;
@@ -292,7 +289,7 @@ test.describe('UI 개정 — Git 창의 경계 (FR-GIT-179~186)', () => {
         a.testing.moveTabToWindow(pane.id, pane.tabs[0].id, plain.id);
         return { before, after: ((a.testing.flattenPanes(plain.layout)[0] || {}).tabs || []).length };
       });
-      expect(moved.after, 'git 뷰 탭이 다른 창으로 나갔다').toBe(moved.before);
+      expect(moved.after).toBe(moved.before + 1);
     });
 
   test('V72 (FR-GIT-182): Git 창은 WINDOWS 목록에도 창 전환 순환에도 없다', async ({ page }) => {

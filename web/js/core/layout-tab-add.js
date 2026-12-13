@@ -37,7 +37,7 @@ class LayoutTabAdd extends Controller {
   async addTab(rid, type = TAB_TYPE_TERMINAL, opts = {}) {
     // opts.windowId 지정 시 비활성 창의 pane 에도 추가 가능 (FR-RST-4).
     const s = opts.windowId ? this.app.ws.windows.find(x => x.id === opts.windowId) : this.app.tool.life.aw();
-    if (!s || !this._tabTypeFits(s, type)) return;
+    if (!s || !this._tabTypeFits(s)) return;
     const pn = findPane(s.layout, rid); if (!pn) return;
     // FR-OPT-11-2 (FEC-22): 타입별 여는 길은 `TAB_OPENERS` 표다. 모르는 타입은 종전대로
     // 터미널이다.
@@ -45,29 +45,8 @@ class LayoutTabAdd extends Controller {
     return open(this.app, s, pn, rid, opts);
   }
 
-  // 창 타입의 불변식 — 이 창에 이 타입의 탭이 설 수 있는가.
-  _tabTypeFits(s, type) {
-    // FR-GIT-179: Git 창의 탭은 GIT_VIEWS 의 고정 탭뿐이다 — 더할 수 없다
-    // (FR-GIT-28 개정으로 7개다. 숫자를 여기 적지 않는다 — 선언이 하나뿐이다).
-    if (this.app.git.isGitWin(s)) return false;
-    // FR-EDT-54 → REPO_TAB_UNIFY_SRS FR-RTU-16 으로 개정: Repo 창의 본문에는
-    // **편집기 탭과 git 뷰 탭**이 산다. 터미널·run 탭은 여전히 만들 수 없다.
-    //
-    //   이전 동작: Editor 창에는 editor 탭만
-    //   새  동작: editor 와 git 탭 (Diff·History·Branches·Stash·Console·Worktrees)
-    //   이유:     diff·history 는 좁은 사이드가 아니라 본문에서 봐야 읽힌다.
-    //             그리고 그 탭들은 편집기 탭과 같은 자격이어야 한다 (FR-RTU-33)
-    if (this.app.editor.isEditorWin(s) && type !== TAB_TYPE_EDITOR && type !== TAB_TYPE_GIT && type !== TAB_TYPE_SETTINGS) return false;
-    // CHAT_WINDOW_SRS FR-CW-10: 채팅 창에는 채팅 탭만, 채팅 탭은 채팅 창에만 선다.
-    if (this.app.git.isChatWin(s) || type === TAB_TYPE_CHAT) return this.app.git.isChatWin(s) && type === TAB_TYPE_CHAT;
-    // FR-EDT-94·106: 그 반대도 불변식이다 — 편집기 탭은 어떤 경로로도 일반
-    // 창에 생기지 않는다. Editor 표면이 없는 환경(FR-EDT-120)에서는 갈 곳이
-    // 없으므로 옛 경로가 그대로 남는다.
-    if (type === TAB_TYPE_EDITOR && !this.app.editor.isEditorWin(s) && this.app.editor.edOn()) {
-      console.warn('[addTab] editor tab belongs to an Editor window (FR-EDT-94)');
-      return false;
-    }
-    return true;
+  _tabTypeFits(s) {
+    return !this.app.git.isGitWin(s);
   }
 
   // FR-RVZ-7 · FR-EDT-101: 이미 열린 탭으로 옮긴다 — 창을 바꾸고 그 탭을 보이며 칸을 잡는다.

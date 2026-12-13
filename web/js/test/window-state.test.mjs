@@ -39,7 +39,6 @@ function world() {
   a.git.isChatWin = (s) => !!(s && s.type === 'chat');
   a.editor.edRootOf = (s) => (s && s.editor && s.editor.root) || '';
   a.git._migrateGitWindow = () => 0;
-  a.editor.open._migrateEditorTabs = () => 0;
   a.editor.open._fillRootTabs = () => 0;
   a.editor.pane._edMigrateSideWidth = () => false;
   return { ctx, a, sessionStorage };
@@ -80,17 +79,17 @@ test('FEC-17: 정규화는 죽은 도구 탭을 걷고, layout 이 빈 일반 �
   assert.deepEqual(plain(sv.windows[0].layout.tabs.map((t) => t.id)), ['t1']);
 });
 
-test('FEC-17: 편집기 탭 마이그레이션이 옮겼으면 다시 거르고 바뀜을 알린다', () => {
+test('FEC-17: 채팅 정규화가 바꿨으면 다시 거르고 바뀜을 알린다', () => {
   const { a } = world();
   const seen = [];
   a.git._migrateGitWindow = (list) => { seen.push(['git', list]); return 0 };
-  a.editor.open._migrateEditorTabs = (list) => { seen.push(['ed', list]); list[0].layout = null; return 1 };
+  a.chat.window._chatNormalize = (list) => { seen.push(['chat', list]); list[0].layout = null; return 1 };
   const sv = { windows: [{ id: 'A', layout: pane('p1', [term('t1', 'x')]) }, { id: 'B', layout: pane('p2', [term('t2', 'x')]) }] };
   const changed = a.layout.winState._normalizeIncomingWorkspace(sv, new Set(['x']));
   assert.equal(changed, true);
   assert.deepEqual(plain(sv.windows.map((s) => s.id)), ['B']);
-  assert.equal(seen[0][0], 'git');
-  assert.equal(seen[1][0], 'ed');
+  assert.equal(seen[0][0], 'chat');
+  assert.equal(seen[1][0], 'git');
 });
 
 test('FEC-17: 기기 키를 걷어내고 폭을 옮겼는지 알린다', () => {

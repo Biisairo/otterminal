@@ -162,7 +162,6 @@ I18N.register('ko', {
   'core.tab_menu_split_no': '이 창은 나눌 수 없습니다',
   'core.tab_menu_split_mobile': '모바일에서는 칸을 나눌 수 없습니다',
   'core.tab_menu_move': '다른 창으로 옮기기…',
-  'core.tab_menu_move_kind': '이 탭은 다른 창으로 옮길 수 없습니다',
   'core.tab_menu_move_last': '창의 마지막 탭은 옮길 수 없습니다',
   'core.tab_menu_move_none': '옮겨 갈 다른 창이 없습니다',
   'core.tab_menu_no_tool': '도구가 없는 탭입니다',

@@ -531,7 +531,7 @@ test.describe('묶음 W — Editor 창 (FR-EDT-40~56)', () => {
     })).toBe(1);
   });
 
-  test('E19 (V-EDT-35·36 / FR-EDT-53): 탭은 자기 Editor 창 안에서만 움직인다', async ({ page }) => {
+  test('E19 (V-EDT-36 / FR-WSU-4): 탭은 칸 사이로도, 다른 창으로도 옮겨진다', async ({ page }) => {
     await goto(page);
     await openFileInRoot(page, SOME_FILE);
     const second = path.join(PROJ_DIR, 'c.txt');
@@ -553,27 +553,23 @@ test.describe('묶음 W — Editor 창 (FR-EDT-40~56)', () => {
     });
     expect(moved).toEqual({ n: 1, tabs: 2 });
 
-    // V-EDT-35: 다른 Editor 창으로도, 일반 창으로도 나가지 못한다.
-    await page.evaluate(() => Screens.load('uiact')); // PERF 3.4.12.10: 옮기기 본체는 uiact 묶음이다
-    const stayed = await page.evaluate(() => {
+    const out = await page.evaluate(() => {
       const a = (window as any).app;
       const src = a.testing.aw();
       const pane = a.testing.flattenPanes(src.layout)[0];
       const tid = pane.tabs[0].id;
-      const otherEd = a.testing.edWindows().find((w: any) => w.id !== src.id);
       const plain = a.testing.plainWindows()[0];
-      a.testing.moveTabToWindow(pane.id, tid, otherEd.id);
       a.testing.moveTabToWindow(pane.id, tid, plain.id);
       return {
         here: a.testing.flattenPanes(a.ws.windows.find((w: any) => w.id === src.id).layout)[0].tabs.length,
-        active: a.ws.activeWindow === src.id,
+        there: a.testing.flattenPanes(plain.layout).some((p: any) => p.tabs.some((t: any) => t.id === tid)),
+        active: a.ws.activeWindow === plain.id,
       };
     });
-    expect(stayed.here).toBe(2);
-    expect(stayed.active).toBe(true);
+    expect(out).toEqual({ here: 1, there: true, active: true });
   });
 
-  test('E20 (V-EDT-37 / FR-EDT-54): Editor 창에 터미널 탭을 만들 수 없다', async ({ page }) => {
+  test('E20 (FR-WSU-3): Repo 창에도 터미널 탭이 선다', async ({ page }) => {
     await goto(page);
     await openFileInRoot(page, SOME_FILE);
     const got = await page.evaluate(async () => {
@@ -582,13 +578,9 @@ test.describe('묶음 W — Editor 창 (FR-EDT-40~56)', () => {
       const pane = a.testing.flattenPanes(w.layout)[0];
       const before = a.tools.size;
       await a.layout.tabAdd.addTab(pane.id, 'terminal');
-      await a.layout.tabAdd.addTab(pane.id, 'run', { runId: 'x' });
       return { tabs: a.testing.flattenPanes(a.testing.aw().layout)[0].tabs.length, tools: a.tools.size - before };
     });
-    expect(got.tabs).toBe(1);
-    expect(got.tools).toBe(0);
-    // FR-EDT-54: `+` 자리도 만들지 않는다 — 눌리지만 아무 일도 하지 않는 버튼은 고장이다.
-    await expect(page.locator('#area .pn .pn-tab-add')).toHaveCount(0);
+    expect(got).toEqual({ tabs: 2, tools: 1 });
   });
 
   test('E21 (V-EDT-38 / FR-EDT-55·100): 갓 만든 Editor 창에 pane 이 없고, 파일을 열면 하나 생긴다', async ({ page }) => {
@@ -708,8 +700,9 @@ test.describe('묶음 W — Editor 창 (FR-EDT-40~56)', () => {
 });
 
 test.describe('묶음 R·M — 일반 창 금지와 마이그레이션 (FR-EDT-94·103~107)', () => {
-  test('E23 (V-EDT-72 / FR-EDT-94): 일반 창에서 편집기 탭이 열리지 않는다', async ({ page }) => {
+  test('E23 (FR-WSU-3): 일반 창에도 편집기 탭이 선다', async ({ page }) => {
     await goto(page);
+    const fresh = path.join(PROJ_DIR, 'e23-absent.txt');
     const got = await page.evaluate(async (fp) => {
       const a = (window as any).app;
       const plain = a.testing.plainWindows()[0];
@@ -722,8 +715,8 @@ test.describe('묶음 R·M — 일반 창 금지와 마이그레이션 (FR-EDT-9
       return {
         plainHas: a.testing.plainWindows().some((w: any) => has(w.layout)),
       };
-    }, SOME_FILE);
-    expect(got.plainHas).toBe(false);
+    }, fresh);
+    expect(got.plainHas).toBe(true);
 
     // 대신 **연결된** Editor 로 간다 (FR-EDT-95·96). `SOME_FILE` 을 루트 아래에
     // 포함하는 창이 둘(`HOME_DIR`·`PROJ_DIR`)이므로 깊은 쪽이 이긴다. root
@@ -737,7 +730,7 @@ test.describe('묶음 R·M — 일반 창 금지와 마이그레이션 (FR-EDT-9
     }, SOME_FILE)).toBe('editor:' + PROJ_DIR);
   });
 
-  test('E24 (V-EDT-80 / FR-EDT-103·105): 구 워크스페이스의 일반 창 편집기 탭이 로드 시 사라지고 pane 이 붕괴한다', async ({ page, request }) => {
+  test('E24 (FR-WSU-3): 일반 창의 편집기 탭이 로드를 넘는다', async ({ page, request }) => {
     const get = await request.get('/api/workspace');
     const rev = get.headers()['etag'] || '0';
     const legacyWin = 'legacy-win-1';
@@ -755,7 +748,10 @@ test.describe('묶음 R·M — 일반 창 금지와 마이그레이션 (FR-EDT-9
         }],
       }),
     });
-    await goto(page);
+    await stubEditors(page, { home: HOME_DIR, list: [PROJ_DIR] });
+    await initScripts(page);
+    await page.goto('/');
+    await waitLoaded(page);
     const got = await page.evaluate((wid) => {
       const a = (window as any).app;
       const has = (n: any): boolean => !n ? false
@@ -767,11 +763,7 @@ test.describe('묶음 R·M — 일반 창 금지와 마이그레이션 (FR-EDT-9
         plainCount: a.testing.plainWindows().length,
       };
     }, legacyWin);
-    // 탭이 0이 된 pane 이 붕괴하고, layout 이 빈 일반 창은 사라진다.
-    expect(got.legacyGone).toBe(true);
-    expect(got.plainHasEditor).toBe(false);
-    // 일반 창이 하나도 남지 않으면 새로 만든다 — 사용자를 Editor 창에 가두지 않는다.
-    expect(got.plainCount).toBeGreaterThan(0);
+    expect(got).toEqual({ legacyGone: false, plainHasEditor: true, plainCount: 1 });
   });
 
   test('E25 (V-EDT-81 / FR-EDT-104): clean() 은 여전히 Editor 창의 편집기 탭을 보존한다', async ({ page }) => {

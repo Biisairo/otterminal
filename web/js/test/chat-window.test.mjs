@@ -7,9 +7,7 @@ import { CONSTANTS, BASE, CHAT, GIT, HELPERS, LAYOUT, SCREENS_LOADED, controller
  * CHAT_WINDOW_SRS — 채팅 창 (TC-CW-3~6).
  *
  *   FR-CW-2   채팅 창은 하나 — 여럿이면 첫 창으로 합치고 같은 방은 버린다
- *   FR-CW-10  채팅 창에는 채팅 탭만, 채팅 탭은 채팅 창에만
  *   FR-CW-11  분할은 채팅 창에서 아무 일도 하지 않는다
- *   FR-CW-14  채팅 창 밖의 채팅 탭은 불러올 때 닫는다
  *   FR-CW-5   창 목록(plainWindows)에 채팅 창이 없다
  */
 function world() {
@@ -27,17 +25,6 @@ const pane = (id, tabs) => ({ type: 'pane', id, tabs, activeTab: tabs[0] && tabs
 const chat = (id, roomId) => ({ id, type: 'chat', roomId, name: roomId });
 const term = (id) => ({ id, type: 'terminal', toolId: 't-' + id });
 
-test('TC-CW-3: 채팅 창에는 채팅 탭만, 채팅 탭은 채팅 창에만 선다', () => {
-  const { a } = world();
-  const C = { id: 'C', type: 'chat', layout: null }, P = { id: 'P', layout: pane('p', []) }, E = { id: 'E', type: 'editor' };
-  assert.equal(a.layout.tabAdd._tabTypeFits(C, 'chat'), true);
-  assert.equal(a.layout.tabAdd._tabTypeFits(C, 'terminal'), false);
-  assert.equal(a.layout.tabAdd._tabTypeFits(C, 'editor'), false);
-  assert.equal(a.layout.tabAdd._tabTypeFits(P, 'chat'), false);
-  assert.equal(a.layout.tabAdd._tabTypeFits(E, 'chat'), false);
-  assert.equal(a.layout.tabAdd._tabTypeFits(P, 'terminal'), true, '일반 창의 터미널은 그대로다');
-});
-
 test('TC-CW-3b: 분할은 채팅 창에서 아무 일도 하지 않는다', async () => {
   const { a } = world();
   const C = { id: 'C', type: 'chat', layout: pane('p', [chat('t1', 'r1')]) };
@@ -48,23 +35,6 @@ test('TC-CW-3b: 분할은 채팅 창에서 아무 일도 하지 않는다', asyn
   await a.layout.tabOps.split('h');
   assert.equal(made, 0);
   assert.equal(C.layout.type, 'pane');
-});
-
-test('TC-CW-4: 채팅 창 밖의 채팅 탭은 닫는다 — 빈 칸은 붕괴하고 수를 돌려준다', () => {
-  const { a } = world();
-  const warn = console.warn; const warned = [];
-  console.warn = (m) => warned.push(m);
-  try {
-    const P = { id: 'P', layout: { type: 'split', dir: 'h', children: [pane('a', [term('x'), chat('c1', 'r1')]), pane('b', [chat('c2', 'r2')])], sizes: [50, 50] } };
-    const list = [P];
-    assert.equal(a.chat.window._chatNormalize(list), 2);
-    const left = P.layout;
-    assert.equal(left.type, 'pane', '탭이 0 이 된 칸은 사라진다');
-    assert.deepEqual(plain(left.tabs.map((x) => x.id)), ['x']);
-    assert.equal(left.activeTab, 'x');
-    assert.equal(warned.length, 1);
-    assert.match(warned[0], /closed 2 chat tab/);
-  } finally { console.warn = warn }
 });
 
 test('TC-CW-5: 채팅 창이 둘이면 첫 창으로 합치고 같은 방은 하나다', () => {

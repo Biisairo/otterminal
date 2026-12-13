@@ -134,7 +134,6 @@ I18N.register('en', {
   'core.tab_menu_split_no': 'This window cannot be split',
   'core.tab_menu_split_mobile': 'Panes cannot be split on mobile',
   'core.tab_menu_move': 'Move to another window…',
-  'core.tab_menu_move_kind': 'This tab cannot move to another window',
   'core.tab_menu_move_last': 'The last tab of a window cannot be moved',
   'core.tab_menu_move_none': 'There is no other window to move to',
   'core.tab_menu_no_tool': 'This tab has no tool',

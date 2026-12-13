@@ -17,9 +17,6 @@
  * 로드 순서 계약: `chat-controller.js` 뒤.
  */
 
-/** FR-CW-14: 채팅 창 밖의 채팅 탭을 닫았을 때 남기는 경고. */
-const CHAT_STRAY_WARN='[chat] closed {n} chat tab(s) outside the chat window (CHAT_WINDOW_SRS FR-CW-14)';
-
 class ChatWindow extends Controller {
   /** FR-CW-2: 워크스페이스의 채팅 창. 없으면 null. */
   chatWindow(){ return this.app.ws.windows.find(s=>this.app.git.isChatWin(s))||null }
@@ -42,7 +39,7 @@ class ChatWindow extends Controller {
     if(!Array.isArray(list)) return 0;
     const chats=list.filter(s=>this.app.git.isChatWin(s));
     const keep=chats[0]||null;
-    let n=0,stray=0;
+    let n=0;
     const rooms=new Set();
     if(keep&&keep.layout) for(const p of panesOf(keep.layout)) for(const tab of p.tabs||[]) rooms.add(tab.roomId);
     for(const extra of chats.slice(1)){
@@ -54,18 +51,7 @@ class ChatWindow extends Controller {
       list.splice(list.indexOf(extra),1);
       n++;
     }
-    for(const s of list){
-      if(!s||!s.layout||this.app.git.isChatWin(s)) continue;
-      for(const p of panesOf(s.layout)){
-        const before=(p.tabs||[]).length;
-        p.tabs=(p.tabs||[]).filter(tab=>!tab||tab.type!==TAB_TYPE_CHAT);
-        stray+=before-p.tabs.length;
-        if(!p.tabs.find(tab=>tab.id===p.activeTab)) p.activeTab=p.tabs.length?p.tabs[0].id:null;
-      }
-      for(const p of panesOf(s.layout)) if(!p.tabs.length) s.layout=doRemove(s.layout,p.id);
-    }
-    if(stray) console.warn(CHAT_STRAY_WARN.replace('{n}',String(stray)));
-    return n+stray;
+    return n;
   }
 
   // ── 메인 패널의 `채팅` 탭 (FR-CW-21) ──────────────────────────

@@ -74,17 +74,10 @@ Object.assign(LayoutDnd.prototype,{
    */
   moveTabToWindow(srcRid,tabId,dstWinId){
     const src=this.app.tool.life.aw(); if(!src) return;
-    // FR-MOV-5: Git 창은 주지도 받지도 않는다 (FR-GIT-181).
-    // FR-EDT-53: Editor 창의 탭은 그 창 **밖으로 나가지 못한다** — 다른 Editor
-    // 창으로도, 일반 창으로도.
-    if(this.app.git.isKindWin(src)) return; // CHAT_WINDOW_SRS FR-CW-10: 채팅 창도 경계다
     const dst=this.app.ws.windows.find(w=>w&&w.id===dstWinId);
-    // FR-EDT-53: 밖에서 들어오지도 못한다.
-    if(!dst||dst.id===src.id||this.app.git.isKindWin(dst)||!dst.layout) return;
+    if(!dst||dst.id===src.id||!dst.layout) return;
     const srcPane=findPane(src.layout,srcRid); if(!srcPane) return;
     const ti=srcPane.tabs.findIndex(x=>x.id===tabId); if(ti<0) return;
-    // FR-MOV-6: git 탭은 옮기지 않는다 (FR-GIT-28).
-    if(srcPane.tabs[ti].type===TAB_TYPE_GIT) return;
     // FR-MOV-4: 창의 마지막 탭은 내주지 않는다 — 탭 없는 창이 남으면 그 창으로
     // 돌아갈 진입점이 사이드바 항목뿐이고, 거기서는 아무것도 할 수 없다.
     if(this._windowTabCount(src)<=1) return;
@@ -121,11 +114,9 @@ Object.assign(LayoutDnd.prototype,{
    * FR-EDT-53), 마지막 탭(FR-MOV-4), git 뷰 탭(FR-MOV-6)이 그대로 선다.
    */
   _moveTabAcrossWindows(src,srcRid,tabId,dst,dstRid,beforeTabId,insertBefore){
-    if(this.app.git.isKindWin(src)) return;
-    if(this.app.git.isKindWin(dst)||!dst.layout) return;
+    if(!dst.layout) return;
     const srcPane=findPane(src.layout,srcRid); if(!srcPane) return;
     const ti=srcPane.tabs.findIndex(x=>x.id===tabId); if(ti<0) return;
-    if(srcPane.tabs[ti].type===TAB_TYPE_GIT) return;
     if(this._windowTabCount(src)<=1) return;
     const dstPane=findPane(dst.layout,dstRid); if(!dstPane) return;
 

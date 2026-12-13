@@ -5,38 +5,6 @@
  * 함께 세우기 때문이다 — 창을 열면 문서 스토어가 서고 그 위에 트리가 붙는다.
  */
 class EditorOpen extends Controller {
-  /**
-   * FR-EDT-103·104: 일반 창에 남은 `type==='editor'` 탭을 제거한다.
-   *
-   * **`clean()` 에 넣지 않는다** — `clean` 은 편집기 탭을 보존하도록 만들어져
-   * 있고(§2.9) 시그니처가 창 타입을 알지 못한다. 창을 순회하는 자리인
-   * `_migrateGitWindow` 옆이 그 자리다 (D-19).
-   *
-   * 확인창은 띄우지 않는다 (D-9) — 로드 시점이라 확인이 걸릴 자리가 아니고,
-   * 파일 자체는 디스크에 그대로 있다.
-   */
-  _migrateEditorTabs(list){
-    if(!this.app.editor.edOn()) return 0;
-    const ws=list||this.app.ws.windows;
-    if(!Array.isArray(ws)) return 0;
-    let n=0;
-    for(const s of ws){
-      if(!s||!s.layout) continue;
-      if(this.app.editor.isEditorWin(s)||this.app.git.isGitWin(s)) continue;
-      const panes=panesOf(s.layout);
-      for(const p of panes){
-        const before=(p.tabs||[]).length;
-        p.tabs=(p.tabs||[]).filter(tab=>!tab||tab.type!==TAB_TYPE_EDITOR);
-        n+=before-p.tabs.length;
-        if(!p.tabs.find(tab=>tab.id===p.activeTab)) p.activeTab=p.tabs.length?p.tabs[0].id:null;
-      }
-      // FR-EDT-105: 탭이 0이 된 pane 은 붕괴 규약대로 사라지고, layout 이 빈
-      // 일반 창도 사라진다 (호출처의 필터가 거둔다).
-      for(const p of panes) if(!p.tabs.length) s.layout=doRemove(s.layout,p.id);
-    }
-    return n;
-  }
-
   _fillRootTabs(list){
     let n=0;
     for(const s of list||[]){

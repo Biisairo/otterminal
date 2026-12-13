@@ -196,19 +196,16 @@ test.describe('묶음 V — git 뷰는 본문 탭이 된다', () => {
     await expect(mainTabs(page).filter({ hasText: '브랜치' })).toHaveCount(1);
   });
 
-  test('V3 (V-RTU-14): 본문에 터미널 탭은 여전히 만들 수 없다',
+  test('V3 (FR-WSU-3): 본문에 터미널 탭도 선다',
     async ({ page, request }) => {
       await enter(page, request, REPO);
       const before = await mainTabs(page).count();
-      // 본문 탭이 **늘지 않음**을 잰다. `addTab` 은 여는 길(`TAB_OPENERS`)까지 기다리는
-      // promise 이므로 그것이 끝나고 그림이 한 바퀴 돈 뒤에 센다.
       await page.evaluate(async () => {
         const a = (window as any).app;
         const w = a.testing.aw();
         await a.layout.tabAdd.addTab(a.testing.edEnsurePane(w), 'terminal', { windowId: w.id });
       });
-      await nextFrames(page);
-      expect(await mainTabs(page).count()).toBe(before);
+      await expect.poll(() => mainTabs(page).count()).toBe(before + 1);
     });
 
   test('V4 (V-RTU-31): 저장소가 다르면 History 탭도 따로 선다',

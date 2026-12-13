@@ -1574,7 +1574,7 @@ const PARTS_9K1 = { open: 'EditorOpen', pane: 'EditorPane', section: 'EditorSect
 const DELEGATES_9K1 = {
   editor: ['isEditorWin', 'edWindows', 'edRootOf', 'edWindowFor', 'edOn', '_edHome', 'edNotes', 'edBase', 'edName', 'edEntries', 'edFixed',
     'edRoots', 'edFocusHandoff'],
-  'editor.open': ['_migrateEditorTabs', 'edActivateTarget', 'edOpenWindow', 'edDoc', 'tabDirty', 'edDocDrop', 'edDirtyDiff',
+  'editor.open': ['_fillRootTabs', 'edActivateTarget', 'edOpenWindow', 'edDoc', 'tabDirty', 'edDocDrop', 'edDirtyDiff',
     'edDirtyDiffRepaint', 'edPollDocStamps', '_edOnGitChanged', 'edStore', 'edTree', '_edTreeFor', 'edActiveTree', 'edRefreshTreesFor',
     '_edVisibleTrees'],
   'editor.pane': ['_edKeepActive', 'edPinTabFor', 'edSideTabs', 'edSideOf', 'edSetSide', 'edSideWidth', 'edSetSideWidth',

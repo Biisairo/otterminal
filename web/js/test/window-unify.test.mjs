@@ -178,3 +178,22 @@ test('TC-WSU-11: 감시는 창이 아니라 보이는 루트 탭·사이드가 �
   assert.equal(pollOf({ side: '/r' })._pollOk(), true);
   assert.equal(pollOf({ side: '/other' })._pollOk(), false);
 });
+
+test('TC-WSU-4m: git·편집기 탭도 창 사이로 옮기고, 창 종류 경계가 없다', () => {
+  const { a } = rootWorld();
+  const A = { id: 'A', layout: pane('pa', [term('x'), { id: 'g', type: 'git', gitView: 'history', root: '/r/a' }]) };
+  const B = { id: 'B', layout: pane('pb', [term('y')]) };
+  const E = { id: 'E', type: 'editor', editor: { root: '/r/e' }, layout: pane('pe', [ed('e1', '/r/e/a.js'), ed('e2', '/r/e/b.js')]) };
+  a.ws = { windows: [A, B, E], activeWindow: 'A' };
+  a.tool.life.aw = () => a.ws.windows.find((w) => w.id === a.ws.activeWindow);
+  a.layout.switchWindow = (id) => { a.ws.activeWindow = id };
+  a.layout.dnd.moveTabToWindow('pa', 'g', 'B');
+  assert.deepEqual(B.layout.tabs.map((t) => t.id), ['y', 'g']);
+  assert.equal(B.layout.tabs[1].root, '/r/a');
+  a.ws.activeWindow = 'E';
+  a.layout.dnd.moveTabToWindow('pe', 'e2', 'A');
+  assert.deepEqual(A.layout.tabs.map((t) => t.id), ['x', 'e2']);
+  a.ws.activeWindow = 'A';
+  a.layout.dnd.moveTabToWindow('pa', 'x', 'E');
+  assert.deepEqual(E.layout.tabs.map((t) => t.id), ['e1', 'x']);
+});
