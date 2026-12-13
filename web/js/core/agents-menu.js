@@ -30,7 +30,7 @@ class AgentsMenu extends Controller {
       {id:'copy-path',label:t('sidebar.menu_copy_path'),onClick:()=>this.copyCwd(toolId)},
       {sep:true},
       {id:'background',label:t('activity.menu_background'),disabled:noBg,onClick:()=>close({keepTool:true})},
-      {id:'close',label:t('activity.menu_close'),danger:true,disabled:noTab,onClick:()=>close({})},
+      {id:'close',label:TAB_MENU_CLOSE,danger:true,disabled:noTab,onClick:()=>close({})},
     ];
   }
 

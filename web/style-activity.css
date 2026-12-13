@@ -55,11 +55,11 @@ body:not(.mobile) #agents-handle{display:block}
 /* UX_BATCH14_SRS FR-RAS-1·4: 이전 — 레일의 카드는 이름만 남고 상태 점을 감췄다(「상태 띠가 대신한다」 고 적었으나 띠는 없었다) /
    새 — 펼친 카드와 같은 상태 점이 이름 위 가운데에 선다 / 이유 — 레일에서 상태를 볼 수 없었다(사용자 결정 D-UB14-2). */
 #agents-panel[data-rail] .ag-line-head{flex-direction:column;align-items:center;gap:var(--sp-1)}
-#agents-panel[data-rail] .ag-line-head > .ag-loc{width:100%}
+#agents-panel[data-rail] .ag-line-head > :is(.ag-loc,.ag-win){width:100%}
 #agents-panel[data-rail] :is(.ag-card,.bg-row,.runs-row){padding:var(--sp-3) 3px;display:block}
 /* FR-RAL-2 와 같다: 이름은 두 줄까지, 넘치면 둘째 줄 끝에 `…`. */
 /* RAIL_CHAT_USAGE_SRS FR-RCU-7 (D-RCU-5 개정): 이전 — 1.3 에서도 Windows 한글 글꼴은 셋째 줄 글자 상자가 1px 비쳤다(1.15 는 macOS 에서도) / 새 — 1.4 / 이유 — 두 줄 이름 모두 같은 규칙. */
-#agents-panel[data-rail] :is(.ag-loc,.bg-name,.runs-short){
+#agents-panel[data-rail] :is(.ag-loc,.ag-win,.bg-name,.runs-short){
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
   white-space:normal;overflow-wrap:normal;word-break:keep-all;overflow:hidden;text-overflow:ellipsis;
   font-size:var(--sb-rail-fs);line-height:1.4;text-align:center;
@@ -282,7 +282,7 @@ body.mobile .ag-group{height:var(--touch-min);padding:0 var(--sp-4) 0 var(--sp-2
 .cacct-cell-pct{flex-shrink:0;color:inherit}
 .cacct-cell-left{min-width:0;overflow:hidden;text-overflow:ellipsis;color:inherit}
 .cacct-cell-bar{position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:var(--radius-pill);background:var(--border-weak);overflow:hidden}
-.cacct-cell-win{display:none}
+:is(.cacct-cell-win,.ag-win){display:none}
 /* 채움은 폭과 높이를 같은 값으로 받는다 — 가로 막대는 `min-height` 가 높이를 막대 높이로 덮는다 (레일의 세로 막대: RAIL_CHAT_USAGE_SRS FR-RCU-3 개정). */
 .cacct-cell-fill{display:block;min-height:100%;background:var(--accent)}
 .cacct-cell.lv-warn{color:var(--attn-text)}

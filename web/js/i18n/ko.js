@@ -106,7 +106,6 @@ I18N.register('ko', {
   'activity.menu_attn_none': '지울 알람이 없습니다',
   'activity.menu_background': '백그라운드로 보내기',
   'activity.menu_background_no': '이 탭은 백그라운드로 보낼 수 없습니다',
-  'activity.menu_close': '도구 닫기',
   'activity.menu_no_tab': '이 도구에는 탭이 없습니다',
   'core.ok': '확인',
   'core.owned_elsewhere_hint': '다른 화면 크기 · 내 크기로',

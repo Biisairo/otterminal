@@ -78,7 +78,6 @@ I18N.register('en', {
   'activity.menu_attn_none': 'There is no alert to clear',
   'activity.menu_background': 'Send to background',
   'activity.menu_background_no': 'This tab cannot run in the background',
-  'activity.menu_close': 'Close tool',
   'activity.menu_no_tab': 'This tool has no tab',
   'core.ok': 'OK',
   'core.owned_elsewhere_hint': 'Other screen\'s size · Use mine',
