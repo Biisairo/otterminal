@@ -310,6 +310,10 @@ body.mobile .sc-key{height:var(--touch-min)}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   animation:ui-surface-in var(--dur-fast) ease-out;   /* UX_AUDIT_FIX_SRS FR-UXF-11 */
 }
+body:not(.mobile) .toast-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast-act{flex:none}
+html:not([data-ag-side="left"]) body:not(.mobile):has(#agents-panel.open) .toast-host{right:calc(var(--ag-w,260px) + 16px)}
+html:not([data-ag-side="left"]) body:not(.mobile):has(#agents-panel[data-rail]) .toast-host{right:calc(var(--sb-rail-w) + 16px)}
 .toast.ok{border-color:var(--accent-border);color:var(--text-bright)}
 .toast.err{border-color:var(--danger);color:var(--danger-text)}
 

@@ -63,6 +63,7 @@ const Toast = {
       textEl=document.createElement('span');
       textEl.className=['toast-text',o.textCls||''].filter(Boolean).join(' ');
       textEl.textContent=text;
+      textEl.title=text;
       el.appendChild(textEl);
       for(const a of acts){
         el.appendChild(UIKit.button({label:a.label,title:a.title,kind:'primary',size:'sm',
@@ -83,7 +84,7 @@ const Toast = {
       el,
       close,
       update(msg,k,d){
-        if(textEl) textEl.textContent=msg; else el.textContent=msg;
+        if(textEl){textEl.textContent=msg;textEl.title=msg} else el.textContent=msg;
         el.className=['toast',k||'',o.cls||''].filter(Boolean).join(' ');
         arm(d===undefined?TOAST_MS:d);
       },
