@@ -38,10 +38,19 @@ function edEditKeyWins(e,action,key,mac){
   return ED_EDIT_KEYS_NONMAC.some(k=>matchShortcut(e,k));
 }
 function fmtShortcut(e){const p=[];if(e.ctrlKey)p.push('Ctrl');if(e.altKey)p.push('Alt');if(e.metaKey)p.push('Meta');if(e.shiftKey)p.push('Shift');p.push(e.code);return p.join('+')}
-function displayKey(s){
-  return s.replace(/Key/g,'').replace(/BracketLeft/g,'[').replace(/BracketRight/g,']').replace(/Slash/g,'/')
-    .replace(/Mod/g,'⌘/⌃').replace(/Meta/g,'⌘').replace(/Ctrl/g,'⌃').replace(/Alt/g,'⌥').replace(/Shift/g,'⇧')
-    .replace(/Arrow/g,'');
+const KEY_MOD_MAC={Mod:'⌘',Meta:'⌘',Ctrl:'⌃',Alt:'⌥',Shift:'⇧'};
+const KEY_MOD_OTHER={Mod:'Ctrl',Meta:'Meta',Ctrl:'Ctrl',Alt:'Alt',Shift:'Shift'};
+const KEY_CODE_LABEL={
+  Comma:',',Period:'.',Slash:'/',Backslash:'\\',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Backquote:'`',
+  Minus:'-',Equal:'=',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',
+};
+function displayKey(s,mac=IS_MAC){
+  if(!s) return '';
+  const p=s.split('+');
+  const code=p.pop();
+  const key=KEY_CODE_LABEL[code]||code.replace(/^(Key|Digit)/,'');
+  const mods=mac?KEY_MOD_MAC:KEY_MOD_OTHER;
+  return [...p.map(m=>mods[m]||m),key].join(mac?'':'+');
 }
 
 // ── Shortcut state ──

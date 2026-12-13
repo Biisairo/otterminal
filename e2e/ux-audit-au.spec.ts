@@ -151,3 +151,17 @@ test('AU-05: 데스크톱은 저장소 구역을 펼쳐 시작한다', async ({ 
   await expect(page.locator('#sb-repo-sec')).toBeVisible();
   await expect(page.locator('#sb-repo-sec')).not.toHaveAttribute('data-collapsed', '1');
 });
+
+test('AU-08: 단축키 표기는 macOS 면 기호를 붙여 쓰고, 그 밖은 Ctrl+Shift+, 꼴이다 — 설정·안내문이 같은 표기다', async ({ page }) => {
+  await waitForInit(page);
+  const mac = await page.evaluate('IS_MAC') as boolean;
+  const want = mac ? { back: '⌃⇧,', fwd: '⌃⇧.', up: '⌃⇧↑', pal: '⌘⇧P', slot: '⌃⇧S' }
+    : { back: 'Ctrl+Shift+,', fwd: 'Ctrl+Shift+.', up: 'Ctrl+Shift+↑', pal: 'Ctrl+Shift+P', slot: 'Ctrl+Shift+S' };
+  const got = await page.evaluate(() => {
+    const w = window as any;
+    const d = (a: string) => w.displayKey(w.shortcuts[a]);
+    return { back: d('focusBack'), fwd: d('focusForward'), up: d('paneUp'), pal: d('commandPalette'), slot: d('slotAdd') };
+  });
+  expect(got).toEqual(want);
+  await expect(page.locator('.ds-hint[data-i18n="html.slot_dir_hint"]')).toContainText(want.slot);
+});

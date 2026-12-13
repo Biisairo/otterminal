@@ -576,7 +576,7 @@ I18N.register('en', {
   'html.slot_add_title': 'Add a window slot ({key})',
   'html.slot_ctl_name': 'Slots',
   'html.slot_dir': 'Slot direction',
-  'html.slot_dir_hint': 'Which axis splits the slots when two windows are shown side by side (⧉ Slot · Ctrl+Shift+S).',
+  'html.slot_dir_hint': 'Which axis splits the slots when two windows are shown side by side (⧉ Slot · {key}).',
   'html.slot_remove_title': 'Remove a window slot ({key})',
   'html.sound': 'Sound',
   'html.split_h_title': 'Split Horizontal ({key})',

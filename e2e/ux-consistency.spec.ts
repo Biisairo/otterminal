@@ -484,6 +484,6 @@ test.describe('툴팁 문구 (FR-UXC-34)', () => {
     await waitForInit(page);
     await expect(page.locator('#add-group')).toHaveAttribute('title', '새 창 그룹');
     await expect(page.locator('#settings-btn')).toHaveAttribute('title', '설정');
-    expect(await page.evaluate('TIP_SIDEBAR_CLOSE')).toBe('사이드바 닫기');
+    expect(await page.evaluate('TIP_SLOT_COUNT')).toBe('창 칸: ');
   });
 });
