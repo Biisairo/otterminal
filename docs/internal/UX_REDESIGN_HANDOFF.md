@@ -57,6 +57,21 @@
 > - **남은 일 ①의 나머지(다음 세션이 먼저)**: (a) `a11y-keyboard` TC-A11Y-7 — 저장소 행에서 Enter 뒤 `#sb-tabs` 의 탐색기 탭까지 키보드로 가는 길(Shift+Tab 으로 탭 줄에 닿은 뒤 Tab 으로는 탐색기 탭에 못 감 — 탭 줄이 roving 인지 확인, ArrowRight 도 실패했다) (b) `small-traffic` SMT2 — 넣은 가짜 OSC cwd 를 셸 프롬프트가 덮는 경합으로 보았으나, 분할이 가라앉은 뒤 넣어도 `app.cwd` 가 홈이다. `app.tools.get(id)` 가 그 터미널인지·`setFocus` 가 `updateCwd` 를 부르는지 직접 재 볼 것 (c) `git-polling` P2 — 창을 떠나 토픽 구독이 0 이 된 뒤에도 파일을 쓰면 status 요청이 1건 나간다(`_pollOk` 밖에서 `collect` 를 부르는 자리를 찾을 것 — `git.sync._onGitChanged`·저장소 구역 요약줄 후보) (d) `tab-reopen` TC-RTR-5 Diff — `setTop 1500` 이 0 으로 남는다(접기 키 `gitDiffHideUnchanged` 와 접기 기본값 키가 다른지 확인), TC-RTR-1 "터미널 탭은 다시 열리지 않는다" — `closeTabFocused` 뒤 탭이 2 그대로(단독 `--repeat-each=3` 로 가를 것) (e) `perf-uiact-bundle` TC-UAB-4 는 대기를 `expect.poll` 로 고쳤고 아직 돌리지 않았다 (f) `bundle-strip` TC-BST-1 은 보지 못했다 (g) 7단계로 미룬 모바일 실패: mobile-ux-overhaul TC-MUX-1·2·3·4·16·17, ux-audit-fix TC-UXF-7·12·13·15, ux-audit-fix-6 TC-UXF-81·97, git-ui-metrics V81 — 모바일에서 `openGitWindow`/`sbShowTab` 이 서랍을 열지 않아 `#sidebar .ed-side` 가 안 보인다. 아래 막대(FR-WSU-70~72)에서 `sbShowTab` 이 그 칸을 고르게 하면 함께 풀린다 (h) 8단계: ui-layout-defaults V-LAY-1·1b 기준선 다시 뜨기 (i) 기존 실패: TC-RCU-4·fd-leak
 > - **그다음**: `make gates`(e2e 파일의 쓰지 않는 import 경고가 게이트에 걸리는지 확인 — 진단에 여럿 보였으나 기존 것도 섞여 있다) → e2e 전체 → `feat(wsu)` 커밋(4+3b+6) → 7단계 모바일 → 8단계
 >
+> **14차 세션(2026-12-13): 착수 지시 1번(고칠 것) 끝 — 결정 둘이 사용자 답 대기.** 커밋 `1c9bb42b`~`eeba5856`.
+> - ① 모바일 에이전트 칸 작업 중 점·수 — FR-WSU-78·TC-WSU-21 추가, `mobile-nav.js _mWorkSync` (`1c9bb42b`). mobile-bundle 단위 시험 정규식(13차의 `i18n:true`)도 고침
+> - ② 낡은 SRS 문장 개정 블록 — MUX-74~76·MUX-20·UXF-92·PNT-10·UIK-12(폐기)·UIP-23·조사 문서 6.2·6.4 (`89d46034`). CMR-52 는 이미 개정돼 있었다
+> - ③ 낡은 주석 65 파일 — 지우거나 줄임, 코드 무변경 (`a1d0d720`)
+> - ④ 모바일 untracked 행 → **오진이었다.** FR-RTU-51(비교할 왼쪽 없는 행은 편집기, 사용자 지시 "vsc 패턴") 그대로. TC-WSU-17b 로 못박음 (`09e5d08e`)
+> - ⑤ FitAddon 52↔53 — `TermFit` 이 상자 크기·화소 비율·잰 글자 크기(`_charSizeService`)·글꼴·결과 칸 수가 같으면 fit 을 다시 걸지 않는다. TC-TFS-1~6 (`a75166d6`)
+> - ⑥ otterctl 도움말 "36자 전체. short= 앞 8자리는 받지 않는다", 골든 6곳 (`c4651621`)
+> - ⑦ 영어 툴팁 — production 리터럴 0, 고칠 것 없음
+> - ⑧ RUSTSEC 셋 — serde_json 1.0.157, yanked serde 계열 1.0.230·ecdsa 0.17.1 (`94214b19`). `cargo deny check` 전부 ok
+> - ⑨ fd-leak — **시험 전제가 낡았다**(openGit 이 창을 안 만들어 gitCycle 이 터미널 창을 닫고 되돌리기 유예 중 새로고침 → 백그라운드 도구, FR-WCU-3 설계대로). 시험 고침 3/3 (`d430eaa5`). TC-UXF-41 경합 고침 (`eeba5856`)
+> - **사용자 답 대기 ①**: TC-RCU-4 — FR-UXC-40(최소 11px)이 `--sb-rail-fs` 를 9→11px 로 올려 레일 이름 칸 28px 에 `ccr#32` 가 안 든다(FR-RCU-6 충돌). 선택지: 레일 폭 40→46px(권장) / 레일만 9px 예외 / 두 줄 허용(시험·SRS 개정). AskUserQuestion 이 2시간 응답 없이 끊겼다 — 다시 물을 것
+> - **사용자 답 대기 ②**: 다음 묶음. 7부에서 남은 것은 3단계 골격의 **6.2 활동 막대·상단바 제거(칸 −/+ 를 분할 메뉴로)** 와 **6.9 리더 키**, 6.13 둘째(모바일 행 × 밀어서 꺼내기)·에이전트 첫 화면 후보. WINDOW_UNIFY 는 6.2·6.9 를 비목표로 두었다(사용자 전제 "기능 많은 터미널 에뮬레이터"). 묻고 중·대 절차로
+> - 고칠 수 없는 것: linux·win32 레이아웃 기준선(CI 산출물 필요)
+> - 검증: `make gates` 통과, 단위 2263 통과, `cargo test --workspace` 통과, 터미널 크기 e2e 9파일 56 통과, window-unify-mobile 6 통과. **e2e 전체는 돌리지 않았다**(주석·시험·작은 production 변경 — 다음 세션이 묶음 시작 전에 한 번)
+>
 > **14차 세션 착수 지시 (2026-12-13, 13차가 적음)** — 사용자 지시: **"고칠 수 있는내용 전부 고치고 다음으로 진행"**. 13차 보고에서 사용자에게 물은 셋(작업 중 표시 되살리기 · 낡은 문서 문장 고치기 · 다음 묶음)에 대한 답이 이 지시다. 13차의 해석:
 > 1. **고칠 것(아래 "끝에 보고할 것" 의 13차 항목부터, 이전 세션 항목도)**: ① 모바일 `에이전트` 칸에 작업 중 표시(옛 TC-MUX-24 의 점·수)를 되살린다 — 기다리는 수 배지(FR-WSU-73)는 그대로 두고 작업 중이면 점·수를 함께. SRS 에 FR 을 더하고 시험 먼저 ② 낡은 문서 문장(MOBILE_UX_OVERHAUL FR-MUX-74~76·UX_AUDIT_FIX FR-UXF-92·PANEL_TEMPLATE FR-PNT-10·CODEMIRROR_MIGRATION FR-CMR-52·UI_KIT FR-UIK-12·UI_POLISH FR-UIP-23·MOBILE_UX_OVERHAUL FR-MUX-9·조사 문서 6.2·6.4 표 등 "물을 것" 으로 남은 문서 수정 전부)을 코드에 맞게 고친다 ③ 낡은 기존 주석: 사용자 지시가 "전부" 이므로 **지운 이름을 가리키는 낡은 주석은 지우거나 사실에 맞게 줄인다**(새 설명을 덧붙이지 않는다 — CLAUDE.md 주석 금지) ④ 모바일 Changes 의 untracked 행 가운데 누름이 편집기를 여는 것 — 원인(행 동작 단추가 행 가운데에 겹침)을 고친다 ⑤ xterm FitAddon 52↔53 진동 — vendor 를 고치지 말고 우리 쪽 `TermFit`(`web/js/ui/term-fit.js`)이 같은 폭에서 칸 수를 다시 바꾸지 않게(근본 원인: `css.cell.width = canvas.width/cols`) ⑥ otterctl 도움말 "짧은 형식 모두 OK" 오해(골든 6곳 함께) ⑦ 남은 영어 툴팁(5차 항목) 확인 ⑧ `cargo deny` RUSTSEC 셋 확인 ⑨ 고칠 수 없는 것(linux·win32 기준선 = CI 산출물 필요, 기존 실패 TC-RCU-4·fd-leak 은 조사 후 판단)은 이유와 함께 남긴다
 > 2. **그다음 "다음으로 진행"**: 조사 문서 [`UX_REDESIGN_AUDIT_2026-12-11.md`](./UX_REDESIGN_AUDIT_2026-12-11.md) **7부 로드맵**에서 WINDOW_UNIFY(3단계 골격) 다음 묶음을 찾아 중·대 규모 절차(인터뷰 → SRS → 실패하는 시험 → 구현)로 진행한다. 인터뷰가 필요하면 AskUserQuestion 으로 한 번에 하나, 권장안과 함께
