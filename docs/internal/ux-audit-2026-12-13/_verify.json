@@ -1,0 +1,76 @@
+{
+ "sbTabs": [
+  {
+   "p": "windows",
+   "w": 60.25,
+   "lw": [
+    20,
+    20,
+    ""
+   ]
+  },
+  {
+   "p": "git",
+   "w": 60.25,
+   "lw": [
+    20,
+    20,
+    ""
+   ]
+  },
+  {
+   "p": "explorer",
+   "w": 60.25,
+   "lw": [
+    20,
+    20,
+    ""
+   ]
+  },
+  {
+   "p": "chat",
+   "w": 60.25,
+   "lw": [
+    20,
+    20,
+    ""
+   ]
+  }
+ ],
+ "diff": {
+  "merge": true,
+  "editors": 2,
+  "mvEditors": 2,
+  "cls": [
+   "git-view git-diff vis",
+   "git-diff-bar",
+   "ui-btn ui-btn-sm ui-btn-ghost ui-btn-icon git-diff-nav",
+   "ui-btn ui-btn-sm ui-btn-ghost ui-btn-icon git-diff-nav",
+   "git-diff-path",
+   "git-diff-axis"
+  ]
+ },
+ "diff2": {
+  "merge": true,
+  "mvEditors": 2
+ },
+ "statusConn": "연결됨\n…/.../tmp/otter-audit-fx-74119/copy-audit-v",
+ "tabs": {
+  "sw": 1118,
+  "cw": 1118,
+  "ov": "visible",
+  "n": 26
+ },
+ "toast": {
+  "l": 1224.109375,
+  "r": 1424,
+  "vw": 1440,
+  "text": "창을 닫았습니다 — ~ 2\n되돌리기"
+ },
+ "agentsOpenToast": {
+  "l": 1224.078125,
+  "r": 1424,
+  "vw": 1440,
+  "panelL": 1180
+ }
+}
