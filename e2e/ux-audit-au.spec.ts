@@ -128,3 +128,26 @@ test('AU-04: 레일에서 상태 아이콘이 창 이름 칸을 좁히지 않는
   });
   expect(dot.got).toBe(dot.want);
 });
+
+test('AU-05: 모바일 Git 은 저장소 구역을 접어 시작하고 서랍 × 가 없다 — 작업 칸이 돌아가는 길이다', async ({ page }) => {
+  await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 }, clearLocalStorage: true });
+  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="git"]').click();
+  await expect(page.locator('body')).toHaveClass(/\bdrawer-open\b/);
+  const sec = page.locator('#sb-repo-sec');
+  await expect(sec).toHaveAttribute('data-collapsed', '1');
+  await expect(sec.locator('.sb-repo-head')).toBeVisible();
+  await expect(page.locator('#drawer-close')).toHaveCount(0);
+  await sec.locator('.sb-repo-head').click();
+  await expect(sec).not.toHaveAttribute('data-collapsed', '1');
+  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]').click();
+  await expect(page.locator('body')).not.toHaveClass(/\bdrawer-open\b/);
+  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="git"]').click();
+  await expect(sec).not.toHaveAttribute('data-collapsed', '1');
+});
+
+test('AU-05: 데스크톱은 저장소 구역을 펼쳐 시작한다', async ({ page }) => {
+  await waitForInit(page, { mode: 'desktop', clearLocalStorage: true });
+  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
+  await expect(page.locator('#sb-repo-sec')).toBeVisible();
+  await expect(page.locator('#sb-repo-sec')).not.toHaveAttribute('data-collapsed', '1');
+});

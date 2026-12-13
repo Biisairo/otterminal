@@ -122,18 +122,12 @@ test.describe('모바일 — 같은 시트 (FR-PNT-10~14)', () => {
     expect(agHead.height).toBe(sbHead.height);
   });
 
-  test('TC-PNT-8: 서랍의 × 는 덮이지 않고, 누르면 닫힌다', async ({ page }) => {
+  test('TC-PNT-8: 서랍에는 × 가 없고, 아래 막대의 작업 칸이 닫는다', async ({ page }) => {
     await mobile(page);
     await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
     await expect.poll(async () => (await box(page, '#sidebar')).left).toBe(0);
-    const hit = await page.evaluate(() => {
-      const b = document.getElementById('drawer-close')!;
-      const r = b.getBoundingClientRect();
-      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return !!at && b.contains(at);
-    });
-    expect(hit).toBe(true);
-    await page.locator('#drawer-close').click();
+    await expect(page.locator('#drawer-close')).toHaveCount(0);
+    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]').click();
     await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
   });
 });

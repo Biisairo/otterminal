@@ -60,10 +60,13 @@ class EditorController extends Controller {
     this.app.git.surfaces._gitRescheduleAll();
   }
 
-  repoFolded(){ return PrefStore.local.get(REPO_SEC_FOLD_KEY)==='1' }
+  repoFolded(){
+    const v=PrefStore.local.get(REPO_SEC_FOLD_KEY);
+    return v==='1'||(v!=='0'&&!!this.app.isMobile);
+  }
 
   repoFold(v){
-    if(v) PrefStore.local.set(REPO_SEC_FOLD_KEY,'1'); else PrefStore.local.remove(REPO_SEC_FOLD_KEY);
+    PrefStore.local.set(REPO_SEC_FOLD_KEY,v?'1':'0');
     this.app.render();
   }
 

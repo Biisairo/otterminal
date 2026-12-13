@@ -35,9 +35,6 @@ body.mobile #sb-handle{display:none}
 body.mobile #sidebar{overflow-y:auto}
 #drawer-backdrop{display:none}
 
-/* drawer close button shown only on mobile when drawer open. 외형은 키트, 자리와
-   가시성만 여기 것이다 (D-TOK-11 — 이름이 아니라 id 에 건다). */
-/* PANEL_TEMPLATE_SRS FR-PNT-3·12: 머리의 끝 단추 자리에 선다(`#sb-acts`). 데스크톱에서는 `.ui-panel-act-mobile` 이 감춘다. */
 /* 모바일의 에이전트 패널은 패널 템플릿의 시트다 — 화면 전체, 오른쪽에서 미끄러져 들어온다 (PANEL_TEMPLATE_SRS FR-PNT-10·11). */
 
 /* hide split handles entirely on mobile */
