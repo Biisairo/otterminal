@@ -115,12 +115,21 @@ async function terminalCycle(page: Page) {
   await page.evaluate(() => (window as any).app.layout.addWindow());
   await waitShellReady(page);
   await closeActiveWindow(page);
+  await expect(page.locator('.win-undo-toast')).toHaveCount(0, { timeout: 15_000 });
 }
 
 async function gitCycle(page: Page) {
-  await openGit(page, realPath(join(FIXTURES, 'basic')));
+  const repo = realPath(join(FIXTURES, 'basic'));
+  await openGit(page, repo);
   notePeak('git');
-  await closeActiveWindow(page);
+  await page.evaluate(async (r: string) => {
+    const a = (window as any).app;
+    const w = a.testing.aw();
+    for (const p of a.testing.flattenPanes(w.layout)) {
+      for (const t of [...(p.tabs || [])]) if (t.type === 'git' && t.root === r) await a.layout.tabOps.closeTab(p.id, t.id, w.id, { force: true });
+    }
+    await a.wsSave.save();
+  }, repo);
 }
 
 async function reconnect(page: Page) {
