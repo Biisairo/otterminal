@@ -152,6 +152,23 @@ test('AU-05: 데스크톱은 저장소 구역을 펼쳐 시작한다', async ({ 
   await expect(page.locator('#sb-repo-sec')).not.toHaveAttribute('data-collapsed', '1');
 });
 
+test('AU-10: Git 탭에서 기본 항목을 고르면 빈 상태가 할 일을 말하고, 저장소 추가가 주 동작이다', async ({ page }) => {
+  await waitForInit(page, { mode: 'desktop', clearLocalStorage: true });
+  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
+  const want = await page.evaluate(() => {
+    const a = (window as any).app;
+    a.editor.repoPick(a.editor._edHome());
+    return { note: (window as any).t('sidebar.repo_fixed_git'), add: (window as any).t('sidebar.repo_fixed_git_add') };
+  });
+  const panel = page.locator('#sb-panel-git');
+  await expect(panel.locator('.sb-git-note')).toHaveText(want.note);
+  const add = panel.locator('.sb-git-add');
+  await expect(add).toBeVisible();
+  await expect(add).toHaveText(want.add);
+  await add.click();
+  await expect(page.locator('#editor-add-dlg')).toBeVisible();
+});
+
 test('AU-08: 단축키 표기는 macOS 면 기호를 붙여 쓰고, 그 밖은 Ctrl+Shift+, 꼴이다 — 설정·안내문이 같은 표기다', async ({ page }) => {
   await waitForInit(page);
   const mac = await page.evaluate('IS_MAC') as boolean;

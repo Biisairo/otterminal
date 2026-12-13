@@ -329,9 +329,7 @@ Object.assign(Renderer.prototype, {
     const body=this._sbGitBody||(this._sbGitBody=domEl('div','ed-side-body'));
     let kids=[body];
     if(app.editor.repoFixed(root)){
-      const note=this._sbGitNote||(this._sbGitNote=domEl('div','ui-empty ui-empty-center'));
-      note.textContent=t('sidebar.repo_fixed_git');
-      this._place(body,[note]);
+      this._place(body,[this._sbGitEmpty()]);
     }else if(!Screens.ready('git')){
       this._place(body,[this._sbWait('git')]);
     }else{
@@ -342,6 +340,17 @@ Object.assign(Renderer.prototype, {
     }
     this._place(side,kids);
     this._place(host,[side]);
+  },
+
+  _sbGitEmpty(){
+    if(this._sbGitNote) return this._sbGitNote;
+    const box=domEl('div','ui-empty ui-empty-center');
+    const note=domEl('div','sb-git-note');
+    note.textContent=t('sidebar.repo_fixed_git');
+    const add=UIKit.button({icon:'plus',label:t('sidebar.repo_fixed_git_add'),kind:'primary',cls:'sb-git-add',
+      onClick:()=>this.app.editor.section._edAdd()});
+    box.append(note,add);
+    return this._sbGitNote=box;
   },
 
   _rSbExplorer(){
