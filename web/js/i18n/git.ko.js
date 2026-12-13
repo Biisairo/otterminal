@@ -510,6 +510,7 @@ I18N.register('ko', {
   'tip.git_blame_toggle': '줄마다 어느 커밋에서 왔는지 보기',
   'tip.git_rm_add': '새 원격 추가 (git remote add)',
   'tip.git_diff_mode': '나란히 보기와 한 줄 보기 사이 전환',
+  'tip.git_diff_mode_narrow': '칸 폭이 {px}px 보다 좁아 한 줄로 보입니다 — 넓히면 나란히 보입니다',
   'tip.git_diff_more': 'Diff 옵션 더 보기',
   'tip.git_con_refresh': '이 앱이 실행한 git 명령 목록 다시 불러오기',
 });

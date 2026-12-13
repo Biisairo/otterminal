@@ -99,7 +99,7 @@ LSP 는 서버 중개(REST)를 걷어 내고 `@codemirror/lsp-client` 와 WebSoc
 | `scrollBeyondLastLine` | false |
 | `minimap` | 설정값 (`editorMinimap`), `size:'fill'`, `showSlider:'mouseover'` |
 | `readOnly` | 디코딩 실패 문서 · Diff 원본 |
-| Diff: `renderSideBySide` · 폭 900 미만이면 인라인 · `hideUnchangedRegions` · `ignoreTrimWhitespace` · `renderOverviewRuler` | 토글 · 자동 · 기본 끔 · 토글 · 켬 |
+| Diff: `renderSideBySide` · 폭 720 미만이면 인라인 · `hideUnchangedRegions` · `ignoreTrimWhitespace` · `renderOverviewRuler` | 토글 · 자동 · 기본 끔 · 토글 · 켬 |
 
 - Monaco 기본값으로 켜져 있던 기능: sticky scroll(`enabled:true`, 최대 5줄 — 벤더 번들에서
   확인), 우클릭 메뉴, F1 명령 팔레트, 코드 접기, 다중 커서, 괄호 자동 닫기, 문서 단어 자동완성 등.
@@ -295,7 +295,7 @@ Diff 의 추가·삭제 색은 지금처럼 터미널 팔레트에서 파생한�
 
 **FR-CMR-50** 나란히 보기는 `MergeView`, 인라인은 `unifiedMergeView` 다.
 
-**FR-CMR-51** 폭이 `renderSideBySideInlineBreakpoint`(900px) 미만이면 인라인으로 바꾼다. 다시 넓어지면
+**FR-CMR-51** (2026-12-14 개정, UX_AUDIT AU-06: 900→720px — 1440px 화면에서 작업 패널을 열면 Diff 칸이 약 898px 라 기본 화면부터 한 줄로 떨어졌다) 폭이 `GIT_DIFF_INLINE_BREAKPOINT`(720px) 미만이면 나란히 단추를 흐리게(`aria-disabled`) 하고 툴팁 `tip.git_diff_mode_narrow` 로 이유를 말하며, 인라인으로 바꾼다. 다시 넓어지면
 나란히 보기로 돌아간다. 바꿀 때 스크롤 위치를 유지한다.
 
 **FR-CMR-52** 변경 없는 구간 접기는 `collapseUnchanged` 로 한다. 기본은 켬이고, 저장된 선택이 있으면 그것을 따른다 (GIT_COMPACT_SRS FR-GCP-1·2 로 개정 — 이전: 기본 끔, FR-DOR-2).
@@ -784,7 +784,7 @@ ruler·미니맵 표식이 "있는가" 를 e2e 가 재는 길: ruler 는 그린 
 | 모듈 | 책임 | 비고 |
 |---|---|---|
 | `web/js/git/diff-cm.js` | 순수: `gitDiffIgnoreWs(a, b)` — 줄마다 앞뒤 공백을 걷은 줄 diff(`edDiffLines`)를 원문 offset 의 `Change` 로 (FR-CMR-53) · `gitDiffRulerItems(chunks, side)` — 조각을 ruler 항목으로. CodeMirror: hunk 툴바 tooltip 필드 · 커서 관측 | 상한(`ED_DD_MAX_LINES`)을 넘으면 기본 `diff` 로 돌아간다. (**지금은 2026-11-25, PERF 3.2·3.4.11**: 상한은 편집 수 `GIT_DIFF_LINE_MAX_EDITS` 이고, 넘으면 `gitDiffBounded` 로 간다. Diff 뷰의 기본 diff 도 vendor 가 아니라 `gitDiffBounded`(줄 단위 먼저, 작은 덩어리만 글자 단위)다) |
-| `GitDiffView` (`diff-view.js`) | 폭이 `renderSideBySideInlineBreakpoint`(900px) 이상이면 `MergeView`, 미만이면 `unifiedMergeView` 편집기 하나(FR-CMR-50·51). 폭이 문턱을 넘으면 다시 세우고 위쪽 줄을 지킨다. 원본 쪽은 늘 읽기 전용(FR-CMR-54). 변경 없는 구간 접기는 `collapseUnchanged`(FR-CMR-52). 오른쪽 밖에 Diff 전체의 ruler(`.git-diff-ruler`, FR-CMR-57) | 핸들: `_cm = {kind:'split'\|'unified', a?, b, scroller}`. `_orig`·`_mod` 는 쪽의 표지다 (`lspPathOf`) |
+| `GitDiffView` (`diff-view.js`) | 폭이 `GIT_DIFF_INLINE_BREAKPOINT`(720px) 이상이면 `MergeView`, 미만이면 `unifiedMergeView` 편집기 하나(FR-CMR-50·51). 폭이 문턱을 넘으면 다시 세우고 위쪽 줄을 지킨다. 원본 쪽은 늘 읽기 전용(FR-CMR-54). 변경 없는 구간 접기는 `collapseUnchanged`(FR-CMR-52). 오른쪽 밖에 Diff 전체의 ruler(`.git-diff-ruler`, FR-CMR-57) | 핸들: `_cm = {kind:'split'\|'unified', a?, b, scroller}`. `_orig`·`_mod` 는 쪽의 표지다 (`lspPathOf`) |
 | `diff-view-doc.js` | 편집 가능한 축이면 수정본 편집기가 그 문서 버퍼의 칸이다 (`updateListener` → `EdBuffer.fromSink`, FR-CMR-54) — `GIT_DIFF_SHARES_DOC=true` 로 되돌린다 | 편집기 칸과 같은 실행 취소 규약(칸마다 따로) |
 | `diff-view-parity.js` | 설정 반영(줄바꿈·글자 크기 Compartment) · 찾기 패널은 포커스 쪽 편집기의 `edFindEngineCm` · `lspPathOf` | 미니맵 갈래를 걷는다 |
 | `panel-hunks.js` | 툴바는 수정본 편집기의 tooltip 이고 자리는 커서 줄이다(FR-CMR-55). 편집기에 닿는 자리는 `GitDiffView` 가 넘기는 커서 관측(`{sel, onCursor, onFocus, onBlur, place, unplace}`) 하나다 | hunk **좌표**는 지금처럼 서버의 `hunks` 다 — 패치는 서버가 만든다(D6). `getChunks()` 는 그리기에만 쓴다 |
