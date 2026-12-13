@@ -811,6 +811,7 @@ I18N.register('en', {
   'chat.no_mine': 'No chats joined',
   'chat.online': 'Online',
   'chat.no_rooms': 'No open rooms',
+  'chat.no_online': 'No one online',
   'chat.me': 'me',
   'chat.name_remote': '{node} › {tab}',
   'chat.human': 'person',

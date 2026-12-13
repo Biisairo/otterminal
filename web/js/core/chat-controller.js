@@ -152,6 +152,7 @@ class ChatController extends Controller {
     for(const r of groups.open) out.push({t:'row',sec:'chats',id:'room:'+r.id,el:this._chatRoomRowEl(r,meId)});
     out.push({t:'row',sec:'chats',id:'h-online',el:domEl('div','chat-sub-h',t('chat.online'))});
     const on=c.online||{};
+    if(!(on.nodes||[]).length) out.push({t:'row',sec:'chats',id:'no-online',el:domEl('div','ui-empty chat-none',t('chat.no_online'))});
     for(const n of on.nodes||[]){
       out.push({t:'row',sec:'chats',id:'node:'+n.fp,el:this._chatNodeEl(n)});
       for(const p of (on.participants||[]).filter(x=>x.node===n.fp)){
@@ -179,9 +180,9 @@ class ChatController extends Controller {
     row.title=title;
     row.appendChild(UIKit.icon(r.kind==='direct'?'message-square':'hash',{cls:'chat-row-icon'}));
     row.appendChild(domEl('span','chat-row-name',title));
-    row.appendChild(domEl('span','chat-row-sub',t('chat.members',{n:r.members})));
     const n=this._chatS().unread(r.id);
     if(n) row.appendChild(domEl('span','chat-row-n ui-badge',String(n)));
+    row.appendChild(domEl('span','chat-row-sub chat-row-count',t('chat.members',{n:r.members})));
     // CHAT_WINDOW_SRS FR-CW-23 (D-22): 들어간 방의 행에는 `⋯` 가 선다 — 나가기가 여기서도 된다.
     if(r.joined) row.appendChild(UIKit.button({icon:'ellipsis',kind:'ghost',size:'sm',cls:'chat-row-more',
       title:TIP_CHAT_ROOM_MORE,onClick:e=>{e.stopPropagation();const b=e.currentTarget.getBoundingClientRect();this.human._chatRoomMenu(r.id,{x:b.left,y:b.bottom})}}));

@@ -21,6 +21,7 @@ I18N.register('ko', {
   'chat.made_by': '만든 이 {name}',
   'chat.err_notify': '알림 단계 바꾸기',
   'chat.people': '참가자',
+  'chat.log_empty': '아직 글이 없습니다',
   'chat.kill': '강제 삭제',
   'chat.kick': '강퇴',
   'chat.kill_what': '방 {n}개 강제 삭제: {list}',

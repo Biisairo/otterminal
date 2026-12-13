@@ -91,4 +91,26 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await expect.poll(() => activeType(page)).toBe('');
     await expect(page.locator('#area .chat-view').first()).toBeVisible();
   });
+  test('AU-12: 채팅 목록 — 온라인이 비면 빈 문구, 참가자 수 열이 ⋯ 와 상관없이 맞고 UI 글꼴이다. 글 없는 방은 빈 상태 한 줄', async ({ page }) => {
+    await mockChat(page);
+    await waitForInit(page);
+    await chatTab(page).click();
+    const panel = page.locator('#sb-panel-chat');
+    const noOnline = await page.evaluate(() => (window as any).t('chat.no_online'));
+    await expect(panel.locator('.chat-none', { hasText: noOnline })).toBeVisible();
+    const rows = panel.locator('.chat-room:not(.chat-mine)');
+    await expect(rows).toHaveCount(2);
+    const got = await rows.evaluateAll((els) => els.map((r) => {
+      const sub = r.querySelector('.chat-row-sub') as HTMLElement;
+      const name = r.querySelector('.chat-row-name') as HTMLElement;
+      return { right: sub.getBoundingClientRect().right, font: getComputedStyle(sub).fontFamily, nameFont: getComputedStyle(name).fontFamily };
+    }));
+    expect(Math.abs(got[0].right - got[1].right)).toBeLessThan(1);
+    for (const g of got) expect(g.font).toBe(g.nameFont);
+    await rows.filter({ hasText: '#ops' }).click();
+    await expect(chatTabs(page)).toHaveCount(1);
+    const empty = page.locator('#area .chat-log-empty');
+    await expect(empty).toBeVisible();
+    await expect(empty).toHaveText(await page.evaluate(() => (window as any).t('chat.log_empty')));
+  });
 });
