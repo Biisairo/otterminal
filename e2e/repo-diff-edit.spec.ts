@@ -225,7 +225,7 @@ test.describe('묶음 E — 닫을 때의 확인 (FR-RTU-103)', () => {
       const ov = page.locator('.confirm-overlay');
       await expect(ov).toBeVisible({ timeout: 10000 });
       await expect(ov.locator('.confirm-msg'))
-        .toHaveText('저장되지 않은 변경사항이 있습니다.');
+        .toHaveText('mod.txt에 저장되지 않은 변경사항이 있습니다');
       await expect(ov.locator('.confirm-save')).toHaveText('저장 후 닫기');
 
       // 취소 — 탭도 편집도 그대로여야 한다.

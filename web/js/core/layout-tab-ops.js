@@ -103,7 +103,7 @@ class LayoutTabOps extends Controller {
       const root=tab.root||'';
       if(!this.app.git.surfaces._gitViewDirty(root,tab.gitView,true,tab.id)) return opts;
       return (async()=>{
-        const r=await this.app.tool._confirmClose(CLOSE_DIRTY_MSG,{saveBtn:true});
+        const r=await this.app.tool._confirmClose(closeDirtyMsg(tab),{saveBtn:true});
         if(!r) return null;
         // 저장이 실패하면 닫지 않는다 — 저장한 줄 알고 닫는 것이 곧 손실이다.
         if(r==='save'&&!await this.app.git.surfaces._gitViewSave(root,tab.gitView,tab.id)) return null;
@@ -117,7 +117,7 @@ class LayoutTabOps extends Controller {
       // 파일은 이미 없다.
       if(!editor || !editor._dirty || opts.force) return opts;
       return (async()=>{
-        const result=await this.app.tool._confirmClose(CLOSE_DIRTY_MSG, { saveBtn: true });
+        const result=await this.app.tool._confirmClose(closeDirtyMsg(tab), { saveBtn: true });
         // EDITOR_EXTERNAL_CHANGE_SRS FR-EXC-13: **저장이 실패하면 닫지 않는다.**
         // 위 Diff 경로가 이미 그렇게 한다 — 편집기 경로에만 그 가드가 없었다.
         //

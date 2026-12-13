@@ -327,7 +327,7 @@ test.describe('18단계 — Branches 탭', () => {
     await expect(row(page, 'made/here')).toHaveCount(1, { timeout: 15000 });
   });
 
-  test('B12 (V67 / FR-GIT-159): 이름 규칙 위반은 입력 단계에서 막힌다', async ({ page }) => {
+  test('B12 (V67 / FR-GIT-159, AU-19): 이름 규칙 위반은 입력 단계에서 막히고, 빈 이름 사유는 입력한 뒤에야 보인다', async ({ page }) => {
     const repo = copyFx('with-remote', 'b12');
     await waitForInit(page);
     await openBranches(page, repo);
@@ -337,6 +337,11 @@ test.describe('18단계 — Branches 탭', () => {
     await expect(create(page)).toBeVisible();
     // 이름이 비면 실행할 수 없다.
     await expect(create(page).locator('.gbc-go')).toBeDisabled();
+    await expect(create(page).locator('.gbc-why')).toBeHidden();
+    await create(page).locator('.gbc-name').fill('a');
+    await create(page).locator('.gbc-name').fill('');
+    await expect(create(page).locator('.gbc-why')).toBeVisible();
+    await expect(create(page).locator('.gbc-why')).toHaveAttribute('data-why', 'empty');
 
     // `..` 는 git 의 이름 규칙 위반이다 — /api/git/branch/validate 가 판정한다.
     await create(page).locator('.gbc-name').fill('bad..name');

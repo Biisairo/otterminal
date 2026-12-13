@@ -149,7 +149,7 @@ test.describe('묶음 CLG — 닫기 가드 (FR-CLG-1~6)', () => {
 
     await expect(page.locator(OVERLAY)).toBeVisible({ timeout: 10000 });
     // 탭 닫기와 **같은 팝업**이다 — 문구도 버튼도 (FR-CLG-1).
-    await expect(page.locator(OVERLAY + ' .confirm-msg')).toHaveText('저장되지 않은 변경사항이 있습니다.');
+    await expect(page.locator(OVERLAY + ' .confirm-msg')).toHaveText('저장되지 않은 변경사항이 있습니다');
     await expect(page.locator(OVERLAY + ' .confirm-save')).toHaveText('저장 후 닫기');
     await expect(page.locator(OVERLAY + ' .confirm-ok')).toHaveText('닫기');
     await expect(page.locator(OVERLAY + ' .confirm-cancel')).toHaveText('취소');
