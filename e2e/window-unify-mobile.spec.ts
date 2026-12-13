@@ -119,6 +119,24 @@ test.describe('WINDOW_UNIFY 모바일 아래 막대 (FR-WSU-70~77)', () => {
     await expect(bar(page)).toBeVisible();
   });
 
+  test('TC-WSU-21 (FR-WSU-78): 작업 중인 에이전트가 있으면 에이전트 칸에 점과 수가 보인다', async ({ page }) => {
+    await mobile(page);
+    const agents = btn(page, 'agents');
+    const id = await page.evaluate(() => (window as any).app.testing.focusedTerminal().id);
+    const n = agents.locator('.m-bb-n');
+    await expect(n).toBeHidden();
+    await expect(agents.locator('.m-bb-dot')).toBeHidden();
+    await page.evaluate((t: string) => (window as any).app.testing.onToolActivity({ toolId: t, state: 'working' }), id);
+    await expect(n).toHaveText('1');
+    await expect(agents.locator('.m-bb-dot')).toBeVisible();
+    await expect(agents).toHaveAttribute('aria-label', /1/);
+    await expect(agents.locator('.m-bb-badge')).toBeHidden();
+    await page.evaluate((t: string) => (window as any).app.testing.onToolActivity({ toolId: t, state: 'done' }), id);
+    await expect(n).toBeHidden();
+    await expect(agents.locator('.m-bb-dot')).toBeHidden();
+    await expect(agents).not.toHaveAttribute('aria-label', /1/);
+  });
+
   test('FR-WSU-77: 설정은 창 화면 아래의 ⚙ 로 연다', async ({ page }) => {
     await mobile(page);
     await btn(page, 'windows').click();

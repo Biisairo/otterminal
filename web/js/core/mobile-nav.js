@@ -50,6 +50,7 @@ class MobileNav extends Controller {
     const g=this.app.git.gitBadgeFor(this.app.editor.repoSel());
     this._mBadge(bar,GIT_TAB_ID,g?g.total:0);
     this._mBadge(bar,M_TAB_AGENTS,this.app._attn.size);
+    this._mWorkSync(bar);
     const up=document.getElementById('m-update-link');
     const dot=bar.querySelector('.m-update-dot');
     if(dot) dot.hidden=!up||up.hidden;
@@ -65,6 +66,19 @@ class MobileNav extends Controller {
     if(!saved||saved===M_TAB_WORK||!this._mTabs().includes(saved)) return;
     this._mPending=true;
     TIMERS.frame(()=>this.mTabGo(saved),{owner:'mobile',label:'m-tab-restore'});
+  }
+
+  _mWorkSync(bar){
+    const b=bar.querySelector('.m-bb-btn[data-m-tab="'+M_TAB_AGENTS+'"]');
+    if(!b) return;
+    const n=this.app.tool.work.workingToolIds().size;
+    const num=b.querySelector('.m-bb-n');
+    num.hidden=!(n>0);
+    num.textContent=n>0?String(n):'';
+    b.querySelector('.m-bb-dot').hidden=!(n>0);
+    const label=t('mobile.tab_agents')+(n>0?t('tip.working_count',{n}):'');
+    b.title=label;
+    b.setAttribute('aria-label',label);
   }
 
   _mTabs(){ return [M_TAB_WORK,M_TAB_WINDOWS,GIT_TAB_ID,EXPLORER_TAB_ID,M_TAB_AGENTS] }
@@ -96,6 +110,14 @@ class MobileNav extends Controller {
       b.dataset.mTab=id;
       b.title=label;
       b.setAttribute('aria-label',label);
+      if(id===M_TAB_AGENTS){
+        const work=document.createElement('span');
+        work.className='m-bb-work';work.setAttribute('aria-hidden','true');
+        const dot=document.createElement('span');dot.className='m-bb-dot';dot.hidden=true;
+        const num=document.createElement('span');num.className='m-bb-n';num.hidden=true;
+        work.append(dot,num);
+        b.appendChild(work);
+      }
       if(id===M_TAB_WINDOWS){
         const dot=document.createElement('span');
         dot.className='m-update-dot';dot.hidden=true;

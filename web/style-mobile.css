@@ -273,6 +273,9 @@ body.mobile.keyboard-up #m-bottom-bar.mobile-only:not([hidden]){display:none !im
   gap:var(--sp-1);padding:0;border:none;border-radius:0;background:none;color:var(--text-muted);font-size:var(--fs-sm)}
 #m-bottom-bar .m-bb-btn.active{color:var(--accent-text)}
 #m-bottom-bar .m-bb-badge:not([hidden]){position:absolute;top:var(--sp-2);left:calc(50% + var(--sp-3))}
+#m-bottom-bar .m-bb-work{position:absolute;top:var(--sp-2);right:calc(50% + var(--sp-3));display:flex;align-items:center;gap:var(--sp-1)}
+#m-bottom-bar .m-bb-dot:not([hidden]){display:block;width:6px;height:6px;border-radius:50%;background:var(--accent2)}
+#m-bottom-bar .m-bb-n{font-variant-numeric:tabular-nums;color:var(--text-bright)}
 body.mobile:not(.keyboard-up) .ui-panel[data-sheet]{bottom:calc(var(--m-bb-h) + env(safe-area-inset-bottom, 0px));padding-bottom:0}
 body.mobile #attn-badge{display:none !important}
 body.mobile #sb-tabs{display:none}
