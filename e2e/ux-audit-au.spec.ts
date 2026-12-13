@@ -175,3 +175,23 @@ test('AU-18: 카드 메뉴의 닫기는 탭 메뉴와 같은 이름이고, 레�
   }, pidA);
   expect(labels[0]).toBe(labels[1]);
 });
+
+for (const locale of ['ko', 'en']) {
+  test(`AU-07 (${locale}): 왼쪽 패널 탭 줄은 잘린 라벨이 없다 — 다 들어가면 라벨, 아니면 아이콘만(D-35)`, async ({ page, request }) => {
+    await request.put('/api/settings', { data: { locale } });
+    await waitForInit(page);
+    await page.evaluate(() => document.fonts.ready);
+    const state = () => page.evaluate(() => {
+      const labels = [...document.querySelectorAll('#sb-tabs .sb-tab .sb-tab-label')] as HTMLElement[];
+      const shown = labels.filter((l) => l.offsetParent);
+      return {
+        cut: shown.filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent),
+        allOrNone: shown.length === 0 || shown.length === labels.length,
+      };
+    });
+    await expect.poll(state).toEqual({ cut: [], allOrNone: true });
+    await page.locator('#sb-tabs .sb-tab[data-panel="explorer"]').click();
+    await expect.poll(state).toEqual({ cut: [], allOrNone: true });
+    await request.put('/api/settings', { data: { locale: 'ko' } });
+  });
+}
