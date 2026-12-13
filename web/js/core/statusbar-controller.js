@@ -434,7 +434,7 @@ class StatusBarController extends Controller {
       short=rel?('~'+sep+rel.split('/').join(sep)):'~';
     }
     const parts=short.split(sep);
-    if(parts.length>4) short=(athome?'~':'…')+sep+'...'+sep+parts.slice(-3).join(sep);
+    if(parts.length>4) short=(athome?'~'+sep:'')+'…'+sep+parts.slice(-3).join(sep);
     return short;
   }
 
