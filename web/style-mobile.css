@@ -33,6 +33,8 @@ body.mobile #sb-handle{display:none}
 /* PANEL_TEMPLATE_SRS FR-PNT-10·11·14: 모바일 서랍은 패널 템플릿의 시트다(style-panel.css) — 화면 전체, 왼쪽에서
    미끄러져 들어온다. 배경 막은 보일 자리가 없어 서지 않는다. 몸통은 서랍 안에서 구른다. */
 body.mobile #sidebar{overflow-y:auto}
+body.mobile #sidebar:has(>#m-chat-head:not([hidden])) :is(#sb-panel-windows,#sb-panel-chat,#sb-panel-windows .sbl-list,#chat-list){flex:none;overflow:visible}
+body.mobile #sidebar:has(>#m-chat-head:not([hidden])) #sb-bottom{margin-top:auto}
 #drawer-backdrop{display:none}
 
 /* 모바일의 에이전트 패널은 패널 템플릿의 시트다 — 화면 전체, 오른쪽에서 미끄러져 들어온다 (PANEL_TEMPLATE_SRS FR-PNT-10·11). */

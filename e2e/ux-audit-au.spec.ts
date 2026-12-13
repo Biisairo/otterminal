@@ -169,6 +169,28 @@ test('AU-10: Git 탭에서 기본 항목을 고르면 빈 상태가 할 일을 �
   await expect(page.locator('#editor-add-dlg')).toBeVisible();
 });
 
+test('AU-13: 모바일 창 화면 — 목록은 내용 높이라 아래에 빈 띠가 없고, 넘치면 화면 전체가 스크롤한다', async ({ page }) => {
+  await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 }, clearLocalStorage: true });
+  const bb = page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+  await bb.click();
+  const head = page.locator('#m-chat-head');
+  await expect(head).toBeVisible();
+  const l = (await page.locator('#sb-panel-windows .sbl-item').last().boundingBox())!;
+  const h = (await head.boundingBox())!;
+  expect(h.y - (l.y + l.height)).toBeLessThan(24);
+  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]').click();
+  for (let i = 0; i < 14; i++) await page.evaluate(() => (window as any).app.layout.addWindow());
+  await bb.click();
+  await expect.poll(() => page.locator('#sb-panel-windows .sbl-item').count()).toBeGreaterThanOrEqual(15);
+  const m = await page.evaluate(() => {
+    const el = document.querySelector('#sb-panel-windows .sbl-list') as HTMLElement;
+    const sb = document.getElementById('sidebar') as HTMLElement;
+    return { inner: el.scrollHeight - el.clientHeight, outer: sb.scrollHeight - sb.clientHeight };
+  });
+  expect(m.inner).toBeLessThanOrEqual(1);
+  expect(m.outer).toBeGreaterThan(0);
+});
+
 test('AU-08: 단축키 표기는 macOS 면 기호를 붙여 쓰고, 그 밖은 Ctrl+Shift+, 꼴이다 — 설정·안내문이 같은 표기다', async ({ page }) => {
   await waitForInit(page);
   const mac = await page.evaluate('IS_MAC') as boolean;
