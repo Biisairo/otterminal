@@ -316,17 +316,8 @@ Object.assign(Renderer.prototype, {
     // FR-RTU-60: 지금 그리는 창. 탭 본문을 붙이는 자리(`_mountTabBody`)가 **그 탭이
     // 어느 창의 것인지** 알아야 패널을 고를 수 있다.
     this._rWin=s;
-    // FR-EDT-46: Editor 창은 좌우 둘로 나뉜다 — 좌측 탐색기는 분할 트리 **밖**의
-    // 고정 영역이므로 트리가 붙을 자리를 우측으로 바꾼다. 골격은 재사용한다.
-    const ed=app.editor.isEditorWin(s)?this._rEditorWin(s):null;
-    if(ed) this._placeLayout(host,[ed.root]);
-    const h=ed?ed.main:host;
-    // FR-EDT-55: pane 이 하나도 없는 창이 있다. 그리기를 건너뛴다 — 죽은 편집기
-    // 회수는 호출자(_rLayout)가 슬롯 바깥에서 한다.
     if(!s||!s.layout){
-      // 옛 트리가 남아 있으면 거둔다. Editor 창은 `_rEditorWin` 이 안내문을 놓았다.
-      // CHAT_WINDOW_SRS FR-CW-4: 칸 없는 채팅 창은 빈 상태 한 줄이다.
-      if(!ed) this._placeLayout(host,app.git.isChatWin(s)?[this._rChatEmpty()]:[]);
+      this._placeLayout(host,[]);
       return;
     }
     // 포커스 보정은 **포커스 슬롯에서만** 한다. 비포커스 슬롯의 창을 그린다고
@@ -338,120 +329,18 @@ Object.assign(Renderer.prototype, {
     let dom;
     if(app.isMobile){
       const regs=app.flattenPanes(s.layout);
-      /**
-       * FR-RTU-80·82: 순회의 첫 자리가 **사이드**다 (Repo 창일 때).
-       *
-       * 포커스 동기화는 그 자리를 건너뛴다 — 사이드는 분할 트리 밖이라 포커스된
-       * pane 이 될 수 없고, 무조건 포커스를 따라가면 사이드에 설 수 없다.
-       */
-      const off=app.mobile.mobileSideSlots();
-      const n=regs.length+off;
+      const n=regs.length;
       if(app.mPaneIdx>=n) app.mPaneIdx=n-1;
       if(app.mPaneIdx<0) app.mPaneIdx=0;
-      if(regs.length&&!(off&&app.mPaneIdx===0)){
+      if(regs.length){
         const fIdx=regs.findIndex(r=>r.id===app.focused);
-        if(fIdx>=0) app.mPaneIdx=fIdx+off;
-        const target=regs[app.mPaneIdx-off];
+        if(fIdx>=0) app.mPaneIdx=fIdx;
+        const target=regs[app.mPaneIdx];
         if(target){app.focus.setFocusState(target.id,s);dom=this._buildPane(target,'m')}
       }
     }else{
       dom=this._buildNode(s.layout,'0');
     }
-    if(h) this._placeLayout(h,dom?[dom]:[]);
-  },
-
-  /**
-   * UI_POLISH_SRS FR-UIP-19: 빈 편집 영역의 안내. 말은 지금 사이드 탭을 따른다 —
-   * Changes 에 있는 사람에게 "탐색기에서 열라" 고 하면 다른 탭으로 보내는 말이 된다.
-   * 아래 줄은 빠른 열기의 키다. 키가 비어 있으면 그 줄은 없다.
-   * 매 render 에 불리므로 내용이 같으면 손대지 않는다.
-   */
-  _paintEdEmpty(el,s){
-    const app=this.app;
-    const msg=app.editor.pane.edSideOf(s)===REPO_SIDE_CHANGES?EDITOR_EMPTY_HINT_CHANGES:EDITOR_EMPTY_HINT;
-    const raw=(typeof shortcuts==='object'&&shortcuts.edQuickOpen)||'';
-    const key=raw?displayKey(raw.replace(/Mod/g,IS_MAC?'Meta':'Ctrl')):'';
-    const sig=msg+'\u0000'+key;
-    if(el.dataset.sig===sig) return;
-    el.dataset.sig=sig;
-    el.textContent='';
-    const m=document.createElement('div'); m.textContent=msg; el.appendChild(m);
-    if(!key) return;
-    const q=document.createElement('div'); q.className='ed-empty-keys';
-    q.appendChild(document.createTextNode(EDITOR_EMPTY_QUICK_OPEN+' '));
-    const k=document.createElement('kbd'); k.className='ui-kbd'; k.textContent=key;
-    q.appendChild(k); el.appendChild(q);
-  },
-
-  /**
-   * EDITOR_TAB_SRS FR-EDT-46·47·55: Editor 창의 골격.
-   *
-   * 좌측은 탐색기, 우측은 편집기 영역이다. 탐색기는 분할 트리 **밖**이므로
-   * 어떤 드롭으로도 쪼개지지 않는다 — 트리는 우측(`.ed-area`) 안에만 산다.
-   *
-   * 탐색기의 내용은 M3 의 것이다. 여기서는 자리와 폭만 잡는다.
-   * 분할 트리가 붙을 요소를 돌려준다.
-   */
-  /** CHAT_WINDOW_SRS FR-CW-4: 칸 없는 채팅 창의 안내. 그릴 때마다 같은 원소를 쓴다. */
-  _rChatEmpty(){
-    if(!this._chatEmptyEl) this._chatEmptyEl=domEl('div','ui-empty ui-empty-center ui-empty-art chat-window-empty');
-    this._chatEmptyEl.textContent=t('chat.window_empty');
-    return this._chatEmptyEl;
-  },
-
-  _rEditorWin(s){
-    const app=this.app, slot=this._rSlot||0;
-    // FR-PDR-1: 골격은 창(과 칸)마다 하나다. 이것이 남아 있어야 `.ed-area` 안의
-    // 분할 트리도, 그 안의 터미널도 제자리를 지킨다.
-    const key='edwin:'+slot+':'+((s&&s.id)||'');
-    const el=this._keep(key,()=>{
-      const e=document.createElement('div'); e.className='ed-win'; return e;
-    });
-    /**
-     * FR-RTU-80: **모바일은 사이드와 본문을 나란히 두지 않는다.**
-     *
-     * 폭이 없다 — 대신 순회의 자리 하나로 만들어 **한 번에 하나**를 전체 폭으로
-     * 보인다 (D-RTU-11).
-     */
-    const mob=app.isMobile;
-    const onSide=mob&&app.mobile.mobileOnSide();
-    const kids=[];
-    if(!mob||onSide){
-      // REPO_TAB_UNIFY_SRS FR-RTU-12: 사이드는 `Explorer` 와 `Changes` 를 탭으로
-      // 갈아 끼운다. 사이드 안쪽은 이 SRS 의 범위 밖이므로 종전대로 매번 세운다 —
-      // 그 안의 스크롤은 `_keepScrollAll` 이 이미 지킨다 (FR-SCR-1).
-      const side=this._rSide(s);
-      // REPO_SIDE_WIDTH_SRS FR-RSW-2: 폭은 창의 것이 아니라 워크스페이스 하나다.
-      if(!mob) side.style.width=app.editor.pane.edSideWidth()+'px';
-      kids.push(side);
-      if(!mob){
-        const h=this._keep(key+'/exh',()=>{
-          const x=document.createElement('div'); x.className='ed-ex-handle ui-resize-handle';
-          this._rEdHandle(x);                    // FR-PDR-7: 배선은 한 번
-          return x;
-        });
-        kids.push(h);
-      }
-    }
-    if(onSide){
-      // 본문은 그리지 않는다 — `_rWindowInto` 가 붙일 자리가 없다.
-      this._place(el,kids);
-      return {root:el,main:null};
-    }
-    const main=this._keep(key+'/main',()=>{
-      const m=document.createElement('div'); m.className='ed-area'; return m;
-    });
-    kids.push(main);
-    this._place(el,kids);
-    // FR-EDT-55: pane 이 없는 것이지 빈 pane 이 있는 것이 아니다 — 안내문을 둔다.
-    if(!s||!s.layout){
-      const hint=this._keep(key+'/hint',()=>{
-        const x=document.createElement('div'); x.className='ui-empty ui-empty-center ui-empty-art ed-empty';
-        return x;
-      });
-      this._paintEdEmpty(hint,s);
-      this._place(main,[hint]);
-    }
-    return {root:el,main};
+    this._placeLayout(host,dom?[dom]:[]);
   },
 });

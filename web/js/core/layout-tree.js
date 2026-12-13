@@ -67,7 +67,7 @@ function migrateGitWindows(windows,mkWindow){
     if(out.length){
       // 받는 곳은 **일반 창**이다 — Repo 창에는 터미널 탭이 들어갈 수 없다
       // (FR-RTU-16).
-      let dst=windows.find(w=>w&&w.type!==WINDOW_TYPE_GIT&&w.type!==WINDOW_TYPE_EDITOR&&w.layout);
+      let dst=windows.find(w=>w&&w.type!==WINDOW_TYPE_GIT&&w.layout);
       if(!dst) dst=mkWindow&&mkWindow();
       const dp=dst&&firstPane(dst.layout);
       if(dp){
@@ -252,44 +252,28 @@ function wsViewRestore(windows,view,flatten){
  * @param {any[]} local  이 화면의 창 배열 (`this.ws.windows`)
  * @param {any[]} remote 채택할 원격 창 배열 — 제자리에서 고쳐진다
  * @param {{windows:Set<string>,tabs:Set<string>}} seen 원격이 아는 것
- * @param {(root:string)=>boolean} [wantRoot] Editor 창의 루트가 아직 목록에 있는가 (FR-OPL-14).
- *   주지 않으면 종전대로 모두 되얹는다.
  */
-function mergeUnseenLayout(local,remote,seen,wantRoot){
+function mergeUnseenLayout(local,remote,seen){
   if(!Array.isArray(local)||!Array.isArray(remote)) return 0;
   const seenWins=(seen&&seen.windows)||new Set();
   const seenTabs=(seen&&seen.tabs)||new Set();
   const byId=new Map();
-  const edByRoot=new Map();
   // FR-OPL-3 / D-OPL-2: 원격에 **어디에든** 있는 탭은 미관측이 아니다. 대응 창
   // 안만 보면 원격이 탭을 다른 창으로 옮긴 직후 그 탭이 둘이 된다.
   const remTabs=new Set();
   for(const w of remote){
     if(!w||!w.id) continue;
     if(!byId.has(w.id)) byId.set(w.id,w);
-    if(w.type===WINDOW_TYPE_EDITOR){
-      const r=(w.editor&&w.editor.root)||'';
-      if(r&&!edByRoot.has(r)) edByRoot.set(r,w);
-    }
     for(const p of panesOf(w.layout))
       for(const tab of (p.tabs||[])) if(tab&&tab.id) remTabs.add(tab.id);
   }
   let merged=0;
   for(const w of local){
     if(!w||!w.id) continue;
-    // FR-OPL-4: id → (Editor 창이면) 루트. 재조정이 같은 루트의 창을 새 id 로
-    // 세우므로(`_edReconcile` ④) id 만 보면 그 창의 탭을 전부 잃는다.
-    let rw=byId.get(w.id)||null;
-    if(!rw&&w.type===WINDOW_TYPE_EDITOR){
-      const r=(w.editor&&w.editor.root)||'';
-      if(r) rw=edByRoot.get(r)||null;
-    }
+    const rw=byId.get(w.id)||null;
     if(!rw){
       // 원격이 아는 창인데 스냅샷에 없다 = 삭제다. 되살리지 않는다.
       if(seenWins.has(w.id)) continue;
-      // FR-OPL-14: Editor 창은 목록에서 파생된다 — 목록에서 빠진 루트의 창은 미관측이어도
-      // 되살리지 않는다. 병합이 재조정보다 뒤라(FR-OPL-13) 여기서 막지 않으면 아무도 거두지 않는다.
-      if(wantRoot&&w.type===WINDOW_TYPE_EDITOR&&!wantRoot((w.editor&&w.editor.root)||'')) continue;
       remote.push(w);
       for(const p of panesOf(w.layout))
         for(const tab of (p.tabs||[])) if(tab&&tab.id) remTabs.add(tab.id);

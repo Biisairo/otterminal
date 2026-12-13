@@ -42,7 +42,7 @@ function host(over = {}) {
       ],
       activeWindow: 'B',
     },
-    git: { isKindWin: (s) => o.kind.includes(s.id) },
+    git: { isGitWin: (s) => o.kind.includes(s.id) },
     render() { log.push('render') },
     editor: { sync: { _edWinDirty(s) { log.push('_edWinDirty:' + s.id); return o.dirty }, async _edWinSaveDirty(s) { log.push('_edWinSaveDirty:' + s.id); return o.saveOk } } }, tool: { async _confirmClose(msg, opt) {
       log.push('_confirmClose:' + msg + ':' + Object.keys(opt).sort().join(','));
@@ -144,7 +144,7 @@ test('TC-FR3-33: 마지막 창이면 새 창을 만들고 그리기만 한다', 
   assert.deepEqual(h.log.slice(-3), ['_slotOnWindowGone:B', '_mkWindow', 'render']);
 });
 
-test('TC-FR3-33: 활성 창을 닫으면 가까운 일반 창으로 간다 — 종류 창은 건너뛴다', async () => {
+test('TC-FR3-33: 활성 창을 닫으면 가까운 일반 창으로 간다 — 옛 Git 창은 건너뛴다', async () => {
   const { h, ctl } = setup({ kind: ['C'] });
   await ctl.delWindow('B');
   assert.deepEqual(h.log.slice(-6), ['_slotOnWindowGone:B', '_activateWindow:A', 'setFocusState:a2@A', '_focusWindow:A',

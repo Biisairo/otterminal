@@ -59,9 +59,7 @@ Object.assign(LayoutDnd.prototype,{
     if(beforeTabId){let ins=dst.tabs.findIndex(x=>x.id===beforeTabId);if(ins<0)ins=dst.tabs.length;else if(!insertBefore)ins++;dst.tabs.splice(ins,0,tab)}
     else dst.tabs.push(tab);
     this.app.slot.paneTabSet(dst,tab.id);this.app.focus.setFocusState(dstRid, s);
-    // FR-EDT-55: pane 이 없는 Editor 창은 정상 상태다 — 여기서 터미널 창을
-    // 만들면 안 된다.
-    if(!s.layout&&!this.app.editor.isEditorWin(s)&&!this.app.git.isChatWin(s)){this.app.layout._mkWindow();return}
+    if(!s.layout){this.app.layout._mkWindow();return}
     this.app.wsSave.save();this.app.render();
   },
 
@@ -184,8 +182,7 @@ Object.assign(LayoutDnd.prototype,{
       return n;
     };
     s.layout=splitNode(s.layout);
-    // FR-EDT-55: pane 이 없는 Editor 창은 정상 상태다.
-    if(!s.layout&&!this.app.editor.isEditorWin(s)&&!this.app.git.isChatWin(s)){this.app.layout._mkWindow();return}
+    if(!s.layout){this.app.layout._mkWindow();return}
     this.app.focus.setFocusState(newRid, s);this.app.wsSave.save();this.app.render();
   },
 });

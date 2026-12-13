@@ -25,15 +25,6 @@ class GitController extends Controller {
   plainWindows(){return this.app.ws.windows.filter(s=>s&&!this.isGitWin(s))}
 
   /**
-   * FR-GIT-183a → FR-SBT-23·24: Git 창을 떠날 때 가는 창.
-   *
-   * **직전에 활성이었던 일반 창**이고, 그 창이 이미 닫혔거나 기억이 없으면 일반 창
-   * 목록의 첫 번째다. 일반 창이 하나도 없으면 null 이다.
-   *
-   * 옛 `Close Git` 버튼과 `Windows` 탭이 같은 곳으로 가야 하므로 계산은 여기 하나다
-   * (FR-SBT-36) — 두 벌로 만들면 한쪽만 고쳐진다.
-   */
-  /**
    * 지금 보고 있던 리포가 목록에서 사라졌을 때 떠나는 자리.
    *
    * **REPO_TAB_UNIFY_SRS FR-RTU-70 으로 할 일이 없어졌다.** 옛 Git 창은 리포를
@@ -45,13 +36,6 @@ class GitController extends Controller {
    * 그쪽 배선까지 건드리면 이 마일스톤의 범위를 넘는다.
    */
   _gitLeaveIfRemoved(){}
-
-  // Windows 탭이 돌아갈 자리이기도 하다 (FR-SBT-23·36) — Git 창이 사라져도
-  // 그 계산은 남는다.
-  gitBackTarget(){
-    const plain=this.plainWindows();
-    return plain.find(s=>s.id===this.app._lastPlainWindow)||plain[0]||null;
-  }
 
   // FR-RTU-70: 옛 워크스페이스의 Git 창을 걷어낸다. 그 안의 남의 탭은 일반
   // 창으로 건져 내고 고정 뷰 탭은 버린다 (D-RTU-14).

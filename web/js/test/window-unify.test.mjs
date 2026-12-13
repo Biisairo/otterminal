@@ -107,8 +107,8 @@ test('TC-WSU-4a: Git 뷰 탭은 레코드에 root 를 싣고, 같은 창의 (roo
 
 test('TC-WSU-4b: Diff 탭은 레코드에 root 를 싣는다', () => {
   const { a, W, pn } = rootWorld();
-  a.editor.edWindowFor = () => W;
-  a.editor.pane.edEnsurePane = () => 'p';
+  a.tool.life.aw = () => W;
+  a.focused = 'p';
   a.slot.slotFocused = () => 0;
   const r = a.repoWin.gitDiffOpen('/r/a', { path: 'src/a.js', axis: 'unstaged', group: 'unstaged' }, {});
   const tab = pn.tabs.find((t) => t.id === r.uuid);
@@ -128,7 +128,7 @@ test('TC-WSU-4c: 패널 키에 창 id 가 없고, 루트 탭의 dirty 는 창이
 
 test('TC-WSU-4d: 루트 탭이 남아 있으면 그 root 의 패널을 거두지 않는다', () => {
   const { a, pn } = rootWorld();
-  a.editor.isEditorWin = () => false;
+  a.editor.repoSel = () => '';
   a.repoWin._gitDiffTabIds = () => new Set();
   a.git.surfaces._gitObsReap = () => {};
   const dead = [];
@@ -140,15 +140,6 @@ test('TC-WSU-4d: 루트 탭이 남아 있으면 그 root 의 패널을 거두지
   assert.equal(a.gitPanels.size, 1);
 });
 
-test('TC-WSU-4e: 옛 Repo 창의 root 없는 git 탭은 읽을 때 그 창의 root 를 받는다', () => {
-  const { a } = rootWorld();
-  const E = { id: 'E', type: 'editor', editor: { root: '/r/a' }, layout: pane('e', [{ id: 'g', type: 'git', gitView: 'history' }, ed('e1', '/r/a/x.js')]) };
-  const n = a.editor.open._fillRootTabs([E]);
-  assert.equal(n, 1);
-  assert.equal(E.layout.tabs[0].root, '/r/a');
-  assert.equal(E.layout.tabs[1].root, undefined);
-});
-
 function pollOf({ root = '/r', side = '', tabs = '' } = {}) {
   const ctx = load(['core/constants-git-detect.js', ...BASE, 'git/git-part.js', 'git/git-poll.js'], {
     expose: ['GitPoll'],
@@ -158,7 +149,7 @@ function pollOf({ root = '/r', side = '', tabs = '' } = {}) {
   const p = {
     root, repo: root || '/r', _gitMissing: false, _bodyAwake: false,
     app: {
-      editor: { edWindowFor: none },
+      editor: { repoSel: none },
       git: { gitWindow: () => null, surfaces: { gitSideShows: (r) => !!side && r === side, gitTabShows: (r) => !!tabs && r === tabs } },
       slot: { windowVisible: () => true },
     },

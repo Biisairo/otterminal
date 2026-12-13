@@ -22,26 +22,25 @@ function mem(init = {}) {
 
 test('키 이름은 STORE_KEYS 와 같다', () => {
   const k = ctx.PLY_KEYS, s = ctx.STORE_KEYS;
-  for (const name of ['panelDock', 'repoSideDock', 'agentsPanelOpen', 'agentsWidth']) assert.equal(k[name], s[name], name);
+  for (const name of ['panelDock', 'agentsPanelOpen', 'agentsWidth']) assert.equal(k[name], s[name], name);
   assert.equal(k.sidebarWidth, 'sidebarWidth');
   assert.equal(k.sidebarCollapsed, 'sidebarCollapsed');
-  assert.equal(k.repoSideWidth, 'repoSideWidth');
 });
 
 test('TC-PLY-1: capture → parse 왕복, 폭은 비율이다', () => {
   const lay = ctx.layoutCapture({
-    dock: { left: ['activity'], right: ['sidebar'] }, repoSide: 'right',
-    sidebarPx: 300, sidebarCollapsed: true, repoSidePx: 250, activityPx: 400, activityOpen: true,
+    dock: { left: ['activity'], right: ['sidebar'] },
+    sidebarPx: 300, sidebarCollapsed: true, activityPx: 400, activityOpen: true,
   }, 2000);
   assert.deepEqual(plain(lay), {
-    v: 1, dock: { left: ['activity'], right: ['sidebar'] }, repoSide: 'right',
-    sidebar: { ratio: 0.15, collapsed: true }, repoSideW: { ratio: 0.125 }, activity: { ratio: 0.2, open: true },
+    v: 1, dock: { left: ['activity'], right: ['sidebar'] },
+    sidebar: { ratio: 0.15, collapsed: true }, activity: { ratio: 0.2, open: true },
   });
   assert.deepEqual(plain(ctx.layoutParse(JSON.stringify(lay))), plain(lay));
 });
 
 test('TC-PLY-1: 폭을 모르면 비율을 빼고, 잘못된 필드는 버린다', () => {
-  const lay = ctx.layoutCapture({ dock: null, repoSide: 'x', sidebarPx: NaN, sidebarCollapsed: false, repoSidePx: 0, activityPx: 5000, activityOpen: false }, 1000);
+  const lay = ctx.layoutCapture({ dock: null, sidebarPx: NaN, sidebarCollapsed: false, activityPx: 5000, activityOpen: false }, 1000);
   assert.deepEqual(plain(lay), { v: 1, sidebar: { collapsed: false }, activity: { open: false } });
   for (const bad of [null, '', '{깨진', '42', '[]', JSON.stringify({ v: 2 })]) assert.equal(ctx.layoutParse(bad), null, String(bad));
   const p = ctx.layoutParse(JSON.stringify({ v: 1, sidebar: { ratio: 1.5, collapsed: 'yes' }, dock: { left: 'x' }, repoSide: 'up', activity: { ratio: 0.2 } }));
@@ -49,17 +48,16 @@ test('TC-PLY-1: 폭을 모르면 비율을 빼고, 잘못된 필드는 버린다
 });
 
 test('TC-PLY-2: 씨앗은 비율을 이 화면의 px 로 바꾸고 범위로 접는다', () => {
-  const lay = { v: 1, dock: { left: ['sidebar'], right: ['activity'] }, repoSide: 'right',
-    sidebar: { ratio: 0.15, collapsed: true }, repoSideW: { ratio: 0.125 }, activity: { ratio: 0.2, open: false } };
+  const lay = { v: 1, dock: { left: ['sidebar'], right: ['activity'] },
+    sidebar: { ratio: 0.15, collapsed: true }, activity: { ratio: 0.2, open: false } };
   const e = Object.fromEntries(ctx.layoutSeedEntries(lay, 1000));
   assert.deepEqual(plain(e), {
-    panelDock: JSON.stringify(lay.dock), repoSideDock: 'right',
-    sidebarWidth: '150', sidebarCollapsed: '1', repoSideWidth: '125', agentsWidth: '200', agentsPanelOpen: '0',
+    panelDock: JSON.stringify(lay.dock),
+    sidebarWidth: '150', sidebarCollapsed: '1', agentsWidth: '200', agentsPanelOpen: '0',
   });
-  const small = Object.fromEntries(ctx.layoutSeedEntries({ v: 1, sidebar: { ratio: 0.01 }, activity: { ratio: 0.9 }, repoSideW: { ratio: 0.9 } }, 1000));
+  const small = Object.fromEntries(ctx.layoutSeedEntries({ v: 1, sidebar: { ratio: 0.01 }, activity: { ratio: 0.9 } }, 1000));
   assert.equal(small.sidebarWidth, '100');
   assert.equal(small.agentsWidth, '480');
-  assert.equal(small.repoSideWidth, '520');
 });
 
 test('TC-PLY-2: 표지가 있으면(새로고침) 씨앗을 넣지 않는다', () => {
@@ -90,7 +88,7 @@ test('TC-PLY-3: 옛 localStorage 값은 저장 레이아웃이 되고 옛 키는
   ctx.layoutBoot(local, session, 1500);
   const saved = JSON.parse(local.getItem('panelLayout'));
   assert.deepEqual(saved, {
-    v: 1, dock: { left: [], right: ['activity', 'sidebar'] }, repoSide: 'right',
+    v: 1, dock: { left: [], right: ['activity', 'sidebar'] },
     sidebar: { collapsed: true }, activity: { ratio: 0.2, open: true },
   });
   for (const k of ['panelDock', 'repoSideDock', 'sidebarCollapsed', 'agentsPanelOpen', 'agentsWidth']) assert.equal(local.getItem(k), null, k);

@@ -41,31 +41,14 @@ class MobileController extends MobileShell {
     d.setOpen(open===undefined?!d.isOpen():open);
   }
 
-  /**
-   * REPO_TAB_UNIFY_SRS FR-RTU-80: **모바일 순회의 첫 자리는 사이드다.**
-   *
-   * Repo 창은 사이드와 본문으로 나뉘는데(FR-RTU-11) 모바일에는 둘을 나란히 둘
-   * 폭이 없다. 그래서 기존 pane 순회(`‹ 1/3 ›`)에 자리 하나를 더한다 — 사용자가
-   * 새 조작을 배우지 않는다 (D-RTU-11).
-   *
-   * 사이드 자리를 갖는 조건은 **모바일 + Repo 창**이다. 일반 창에는 사이드가
-   * 없으므로 종전과 한 글자도 다르지 않다.
-   */
-  mobileSideSlots(){
-    return (this.app.isMobile&&this.app.editor.isEditorWin(this.app.tool.life.aw()))?1:0;
-  }
-
   _mobileCurrentPane(){
     const s=this.app.tool.life.aw(); if(!s||!s.layout) return null;
     const regs=this.app.flattenPanes(s.layout);
     if(!regs.length) return null;
-    const off=this.mobileSideSlots();
-    const n=regs.length+off;
+    const n=regs.length;
     if(this.app.mPaneIdx>=n) this.app.mPaneIdx=n-1;
     if(this.app.mPaneIdx<0) this.app.mPaneIdx=0;
-    // 사이드 자리에는 pane 이 없다 — 부르는 쪽이 그 없음을 견딘다.
-    const i=this.app.mPaneIdx-off;
-    return i>=0?regs[i]:null;
+    return regs[this.app.mPaneIdx];
   }
 
   /**
@@ -88,9 +71,8 @@ class MobileController extends MobileShell {
     const s=this.app.tool.life.aw(); if(!s||!s.layout) return false;
     const i=this.app.flattenPanes(s.layout).findIndex(p=>p&&p.id===rid);
     if(i<0) return false;
-    const idx=i+this.mobileSideSlots();
-    if(this.app.mPaneIdx===idx) return false;
-    this.app.mPaneIdx=idx;
+    if(this.app.mPaneIdx===i) return false;
+    this.app.mPaneIdx=i;
     if(opts&&opts.render) this.app.render();
     return true;
   }
@@ -99,9 +81,6 @@ class MobileController extends MobileShell {
     const n=this.mobilePaneCount(); if(n<=1) return;
     this.app.mPaneIdx = (this.app.mPaneIdx + delta + n) % n;
     const pn=this._mobileCurrentPane();
-    // 사이드 자리에서는 포커스를 옮기지 않는다 — 사이드는 분할 트리 밖이라
-    // 포커스의 대상이 아니고(FR-RTU-11), 옮기면 렌더의 포커스 동기화가 곧바로
-    // 본문 자리로 되돌린다.
     if(pn){
       this.app.focus.setFocusState(pn.id);
       this.app.wsSave.save();

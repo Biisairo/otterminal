@@ -28,21 +28,51 @@ class LayoutWindowState extends Controller {
       s.layout=clean(s.layout,live);
       if(s.layout) normalizeLayout(s.layout);
     }
-    // FR-EDT-49 / D-13: **layout 이 없는 Editor 창은 지워지지 않는다.** 갓 만든
-    // Editor 창은 pane 이 없고(FR-EDT-55) 그것이 정상이다 — `git pin` 하나에도
-    // `workspace_changed` 가 오므로(§2.4) 예외가 없으면 다음 핀 한 번에 사라진다.
-    // CHAT_WINDOW_SRS FR-CW-4: 칸이 없는 채팅 창도 남는다.
-    const keep=()=>{sv.windows=sv.windows.filter(s=>s&&(s.layout||this.app.editor.isEditorWin(s)||this.app.git.isChatWin(s)))};
-    keep();
-    // CHAT_WINDOW_SRS FR-CW-2·14: 채팅 창은 하나이고, 그 밖의 채팅 탭은 닫는다.
-    const chatFixed=this.app.chat.window._chatNormalize?this.app.chat.window._chatNormalize(sv.windows):0;
-    // FR-GIT-186: 개정 이전에 Git 창 안에 들어간 탭을 일반 창으로 옮긴다.
+    const mig=this._migrateKindWindows(sv.windows,tab=>this._tabDirtyNow(tab));
     this.app.git._migrateGitWindow(sv.windows);
-    const filled=!!this.app.editor.open._fillRootTabs(sv.windows);
-    if(chatFixed) keep();
+    sv.windows=sv.windows.filter(s=>s&&s.layout);
     // ISSUE_AGENT_TREE_SRS FR-WGR-6: 그룹 불변식은 창 목록이 정해진 뒤에 세운다.
     this.app.layout.groups._groupsNormalizeWs(sv);
-    return filled||!!chatFixed||!!dup;
+    return !!(mig.removed||mig.dropped)||!!dup;
+  }
+
+  _migrateKindWindows(list,isDirtyTab){
+    const out={removed:0,recovered:0,dropped:0};
+    if(!Array.isArray(list)) return out;
+    const keep=[];
+    for(let i=list.length-1;i>=0;i--){
+      const s=list[i];
+      if(!s||(s.type!==LEGACY_WINDOW_TYPE.editor&&s.type!==LEGACY_WINDOW_TYPE.chat)) continue;
+      if(s.type===LEGACY_WINDOW_TYPE.editor&&s.layout)
+        for(const p of panesOf(s.layout)) for(const tab of (p.tabs||[]))
+          if(tab&&tab.type===TAB_TYPE_EDITOR&&isDirtyTab(tab)) keep.unshift(tab);
+      list.splice(i,1);
+      out.removed++;
+    }
+    for(const s of list){
+      if(!s||!s.layout) continue;
+      for(const p of panesOf(s.layout)){
+        const n=(p.tabs||[]).length;
+        p.tabs=(p.tabs||[]).filter(tab=>!(tab&&tab.type===TAB_TYPE_GIT&&!tab.root));
+        if(p.tabs.length===n) continue;
+        out.dropped+=n-p.tabs.length;
+        if(!p.tabs.some(tab=>tab.id===p.activeTab)) p.activeTab=p.tabs[0]?p.tabs[0].id:null;
+        s.layout=clean(s.layout,TOOLS_ALL_LIVE);
+      }
+    }
+    if(keep.length){
+      const pid=newEntityId();
+      list.push({id:newEntityId(),name:this.recoveredName(),layout:{type:'pane',id:pid,tabs:keep,activeTab:keep[0].id},focusedPane:pid});
+      out.recovered=keep.length;
+    }
+    return out;
+  }
+
+  recoveredName(){ return t('sidebar.recovered_name') }
+
+  _tabDirtyNow(tab){
+    const d=this.app._edDocs&&this.app._edDocs.get(tab.filePath);
+    return !!(d&&d.dirty);
   }
 
   /**
@@ -53,7 +83,7 @@ class LayoutWindowState extends Controller {
    */
   _fallbackActiveWindow(ws){
     if(ws.windows.find(s=>s.id===ws.activeWindow)) return;
-    ws.activeWindow=(ws.windows.find(s=>!this.app.editor.isEditorWin(s)&&!this.app.git.isChatWin(s))||ws.windows[0])?.id||null;
+    ws.activeWindow=(ws.windows[0]||null)?.id||null;
   }
 
   /**
@@ -72,7 +102,8 @@ class LayoutWindowState extends Controller {
     delete this.app.ws.mobileBreakpoint;
     let moved=false;
     if('sidebarWidth' in this.app.ws){ delete this.app.ws.sidebarWidth; moved=true }
-    return this.app.editor.pane._edMigrateSideWidth()||moved;
+    if('repoSideWidth' in this.app.ws){ delete this.app.ws.repoSideWidth; moved=true }
+    return moved;
   }
 
   /**
@@ -90,17 +121,9 @@ class LayoutWindowState extends Controller {
   /**
    * 활성 창의 **탭별 기억**. 새로고침을 건너는 유일한 근거다 (`activeWindow` 는
    * PUT 에서 걸러진다, `save`).
-   *
-   * D-RTU-18: 루트도 함께 적는다 — Repo 창은 재조정이 새 id 로 다시 세울 수 있고
-   * 루트는 그대로다. 일반 창이면 지운다: 남겨 두면 새로고침이 옛 Repo 창으로 간다.
-   *
-   * `win` 은 창이 아직 `this.app.ws` 에 없을 때(원격 스냅숏의 창) 넘긴다.
    */
-  _persistActiveWindow(id,win){
-    const w=win||this.app.ws.windows.find(s=>s&&s.id===id);
+  _persistActiveWindow(id){
     PrefStore.session.set(STORE_KEYS.activeWindow,id);
-    if(this.app.editor.isEditorWin(w)) PrefStore.session.set(ACTIVE_EDITOR_ROOT_KEY,this.app.editor.edRootOf(w));
-    else PrefStore.session.remove(ACTIVE_EDITOR_ROOT_KEY);
   }
 
   // ── 레이아웃 프리셋 (PACKAGE_RESTRUCTURE_SRS FR-APP-2, 옛 `app-presets.js`) ──

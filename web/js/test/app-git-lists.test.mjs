@@ -8,20 +8,20 @@ import { BASE, GIT, controllers, load } from './harness.mjs';
  * `git.jobs` 토픽으로 옮겨 사라졌다 — PERF_OPTIMIZATION_SRS M1 C4, `git-topics.test.mjs`.)
  */
 // Repo 탭의 들고 남은 목록 갱신을 합치는 줄(`gitReposKick`)로 보낸다.
-test('Repo 탭의 onEnter·onLeave 는 목록 갱신을 합치는 줄로 보낸다', () => {
+test('Git 탭의 onEnter·onLeave 는 목록 갱신을 합치는 줄로 보내고 감시를 다시 잡는다', () => {
   const ctx = load(['core/constants-api.js', 'ui/sidebar-tab-chat.js', 'ui/sidebar-tabs.js'], {
     expose: ['SB_TAB_DEFS'],
     globals: {
-      t: (k) => k, REPO_TAB_ID: 'repo', REPO_TAB_LABEL: 'Repo', REPO_PANEL_ID: 'p', REPO_LIST_ID: 'l',
+      t: (k) => k, GIT_TAB_ID: 'git', GIT_PANEL_ID: 'p', EXPLORER_TAB_ID: 'explorer', EXPLORER_PANEL_ID: 'e', REPO_LIST_ID: 'l',
       REPO_ROOT_ID: 'r', REPO_ENTRIES_NONE: 'REPO_ENTRIES_NONE', REPO_ADD_ID: 'a', SHORTCUT_DEFAULTS: {}, SHORTCUT_LABELS: {}, shortcuts: {}, SB_JUMP_MAX: 9,
     },
   });
-  const repo = ctx.SB_TAB_DEFS.find((d) => d.id === 'repo');
+  const repo = ctx.SB_TAB_DEFS.find((d) => d.id === 'git');
   const calls = [];
-  const app = { git: { sync: { gitReposKick: () => calls.push('kick'), gitReposRefresh: () => calls.push('refresh') } } };
+  const app = { render: () => calls.push('render'), git: { surfaces: { _gitRescheduleAll: () => calls.push('resched') }, sync: { gitReposKick: () => calls.push('kick'), gitReposRefresh: () => calls.push('refresh') } } };
   repo.onEnter(app);
   repo.onLeave(app);
-  assert.deepEqual(calls, ['kick', 'kick']);
+  assert.deepEqual(calls, ['kick', 'render', 'resched', 'kick', 'resched']);
 });
 
 /**

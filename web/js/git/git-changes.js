@@ -394,16 +394,9 @@ class GitChanges extends GitPart {
     const items=this._repoChoices().map(c=>({
       id:c.path, label:c.name, tip:c.path,
       cur:c.path===this.p.repo,
-      // 고른 뒤 그 창의 사이드도 Changes 로 돌린다 — 사용자가 누른 자리가
-      // Changes 이므로 "같은 자리의 다른 저장소" 로 가는 것이 이 손짓의 뜻이다.
-      // 그러지 않으면 새 창의 기본 사이드(Explorer)가 떠서 누른 목록이 사라진다.
       run:()=>{
         GitMenu.close();
-        this.app.git.openGitWindow(c.path).then(id=>{
-          if(!id) return;
-          const w=this.app.ws.windows.find(s=>s&&s.id===id);
-          if(w) this.app.editor.pane.edSetSide(w,REPO_SIDE_CHANGES);
-        });
+        this.app.git.openGitWindow(c.path);
       },
     }));
     if(!items.length) return;

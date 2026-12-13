@@ -152,15 +152,6 @@ class LayoutTabOps extends Controller {
   // 그 끝의 약속, 공통 처리로 이어가면 false.
   _closeTabLastInPane(s,rid,isActive,toolId,opts){
     s.layout=doRemove(s.layout,rid);
-    // FR-EDT-52·55·56: Editor 창은 pane 이 0이 되어도 남는다 — 창의 수명은
-    // 행의 수명이다 (FR-EDT-42). 빈 pane 을 남기지 않는 것과 창을 지우는 것은
-    // 다른 일이다.
-    if(!s.layout&&(this.app.editor.isEditorWin(s)||this.app.git.isChatWin(s))){ // CHAT_WINDOW_SRS FR-CW-4·13: 채팅 창도 같다
-      if(isActive){this.app.focus.setFocusState(null,s);this.app.focus.owner._focusWindow(s.id)}
-      this.app.render();
-      this.app.wsSave.save();
-      return true;
-    }
     if(!s.layout){
       // FR-BG-6f: 마지막 탭이 닫혀 창까지 사라지는 경로. 공통 처리에
       // 도달하지 못하고 조기 반환하므로 도구 처분을 여기서 마쳐야 한다.
@@ -215,9 +206,6 @@ class LayoutTabOps extends Controller {
     let s=this.app.ws.windows.find(x=>x.id===tgtWindowId);
     // FR-GIT-179: Git 창은 닫힌 창이다 — 분할 칸을 만들 수 없다.
     if(this.app.git.isGitWin(s)) return;
-    // FR-EDT-50·51: Editor 창에서 분할이 생기는 유일한 길은 드래그드롭이다.
-    // 단축키와 버튼은 이 자리에서 무시된다.
-    if(this.app.editor.isEditorWin(s)||this.app.git.isChatWin(s)) return; // CHAT_WINDOW_SRS FR-CW-11: 채팅 창도 같다
     const tgtPaneId=opts.targetPane||(tgtWindowId===this.app.ws.activeWindow?this.app.focused:null);
     if(!s||!tgtPaneId) return;
     let count=parseInt(opts.count,10); if(!Number.isFinite(count)||count<2) count=2;
@@ -379,6 +367,17 @@ class LayoutTabOps extends Controller {
   sbPanel(){ return this.sidebarPanel||(this.sidebarPanel=new SidebarPanel(this.app)) }
 
   _toggleSidebar(){this.setSidebarCollapsed(!this.sidebarCollapsed())}
+
+  sbShowTab(id){
+    if(!this.app.isMobile&&this.sidebarCollapsed()) this.setSidebarCollapsed(false);
+    SidebarTabs.setTab(this.app,id);
+    this.app.render();
+  }
+
+  sbShows(id){
+    if(this.app.sbTab!==id) return false;
+    return this.app.isMobile?!!this.app.drawerOpen:!this.sidebarCollapsed();
+  }
 
   /**
    * PANEL_SURFACE_SRS FR-RAL-9·10: **사이드바가 지금 레일인가.**

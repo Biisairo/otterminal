@@ -6,8 +6,7 @@
  */
 // ── Editor 탭 · Editor 창 (EDITOR_TAB_SRS 묶음 T·W) ──
 
-// FR-EDT-40: 세 번째 창 타입. Git 창과 마찬가지로 판정은 이 값과의 비교 하나다.
-const WINDOW_TYPE_EDITOR='editor';
+const LEGACY_WINDOW_TYPE={editor:'editor',chat:'chat'};
 
 // EDITOR_GIT_UX_SRS 묶음 V — 열 수 있는 형식인가.
 const FILE_PROBE_API='/api/file/probe';

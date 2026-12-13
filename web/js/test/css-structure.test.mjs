@@ -185,7 +185,7 @@ test('FEU-29: 리사이즈 손잡이의 히트 영역은 킷 한 자리가 그�
   assert.deepEqual(bad, [], '손잡이가 히트 영역을 자기 규칙으로 다시 그린다');
 });
 
-test('FEU-29: 손잡이 다섯이 만드는 자리에서 킷 클래스를 단다', () => {
+test('FEU-29: 손잡이 넷이 만드는 자리에서 킷 클래스를 단다', () => {
   const html = readFileSync('web/index.html', 'utf8');
   for (const id of ['sb-handle', 'agents-handle']) {
     const m = html.match(new RegExp(`<div id="${id}"[^>]*>`));
@@ -194,7 +194,6 @@ test('FEU-29: 손잡이 다섯이 만드는 자리에서 킷 클래스를 단다
   }
   const js = {
     'slot-handle': 'web/js/ui/renderer-layout.js',
-    'ed-ex-handle': 'web/js/ui/renderer-layout.js',
     'sh': 'web/js/ui/renderer-pane.js',
   };
   for (const [cls, f] of Object.entries(js)) {

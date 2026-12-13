@@ -8,7 +8,7 @@ import { load } from './harness.mjs';
  */
 const ctx = load(['core/panel-dock.js'], {
   expose: ['dockDefault', 'dockNormalize', 'dockMove', 'dockSideOf', 'dockOrders', 'dockDropTarget',
-    'dockIndicatorX', 'dockEqual', 'repoSideNormalize', 'repoSideDropTarget', 'REPO_SIDE_DOCK_DEFAULT'],
+    'dockIndicatorX', 'dockEqual'],
 });
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -41,13 +41,6 @@ test('FR-PDK-4: 잘못된 값은 기본값이 된다', () => {
     { left: 'sidebar', right: ['activity'] },
     { left: ['sidebar'], right: ['activity', 'activity'] },
   ]) assert.deepEqual(plain(ctx.dockNormalize(bad)), def, JSON.stringify(bad));
-});
-
-test('FR-PDK-5: Repo 사이드 위치는 left/right 이고 나머지는 left', () => {
-  assert.equal(ctx.REPO_SIDE_DOCK_DEFAULT, 'left');
-  assert.equal(ctx.repoSideNormalize('right'), 'right');
-  assert.equal(ctx.repoSideNormalize('left'), 'left');
-  for (const bad of [null, undefined, '', 'top', 1]) assert.equal(ctx.repoSideNormalize(bad), 'left');
 });
 
 test('dockSideOf: 패널의 쪽을 낸다', () => {
@@ -153,10 +146,4 @@ test('FR-PDK-33: 막대는 들어갈 경계에 선다', () => {
   assert.equal(ctx.dockIndicatorX(s, 'activity', { side: 'left', index: 0 }, APP, rects), 0);
   assert.equal(ctx.dockIndicatorX(s, 'activity', { side: 'left', index: 1 }, APP, rects), 200);
   assert.equal(ctx.dockIndicatorX(s, 'sidebar', { side: 'left', index: 0 }, APP, rects), 0);
-});
-
-test('FR-PDK-34: Repo 사이드는 창 가로 중앙으로 좌우를 가른다', () => {
-  const r = { left: 100, width: 400 };
-  assert.equal(ctx.repoSideDropTarget(299, r), 'left');
-  assert.equal(ctx.repoSideDropTarget(300, r), 'right');
 });

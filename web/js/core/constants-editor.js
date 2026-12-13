@@ -40,12 +40,6 @@ const EDITOR_ADD_NO_TERM=t('editor.add_no_term');
 const EDITOR_ACTION_ADD='editor.add';
 const EDITOR_ADD_FAIL=t('editor.add_fail');
 
-// FR-EDT-55: pane 이 하나도 없는 창의 우측. 빈 pane 이 아니라 pane 이 **없는** 것이다.
-const EDITOR_EMPTY_HINT=t('editor.empty_hint');
-// UI_POLISH_SRS FR-UIP-19: 안내는 지금 사이드 탭을 따르고, 다음 손짓(빠른 열기)을 알린다.
-const EDITOR_EMPTY_HINT_CHANGES=t('editor.empty_hint_changes');
-const EDITOR_EMPTY_QUICK_OPEN=t('editor.empty_quick_open');
-
 // EDITOR_GIT_UX_SRS 묶음 F·G — Editor 창의 찾기.
 const ED_FIND_API='/api/fs/find';
 const ED_GREP_API='/api/fs/grep';
@@ -382,7 +376,6 @@ function edFsReason(d){
 }
 // WORKBENCH_REVIEW_SRS FR-WBR-41: 재조정이 지우려던 창을 미뤘다는 사실. 창 이름을
 // 밝히는 이유는 FR-EDT-84 와 같다 — 개수만으로는 무엇을 정리해야 할지 모른다.
-const EDITOR_HELD_DIRTY=t('editor.held_dirty');
 // ── 편집기의 변경 표시 (EDITOR_DIRTY_DIFF_SRS) ──
 //
 // 기준은 **index** 다 (FR-EDD-1 / D-2). 서버의 부분 스테이징이 op 마다 축을

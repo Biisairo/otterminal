@@ -23,7 +23,6 @@ const SB_TAB_KEY='sidebarTab'; // FR-SBT-6: 보는 방식은 클라이언트의 
  *   panelId     이 탭이 보이게 할 패널 래퍼 id (§3.9.1)
  *   badge(app)  헤더 배지 값. 0·null 이면 표시하지 않는다 (FR-SBT-12/13)
  *   visible(app)탭 자체의 표시 여부 (FR-SBT-8)
- *   onActivate(app)     활성화 시의 콘텐츠 창 전환 (FR-SBT-22)
  *   onEnter(app)        탭이 보이게 된 직후. `silent` 여부와 **무관하게** 돈다
  *                       (FR-GOB-9) — 콘텐츠 전환이 아니라 "이제 이 패널이
  *                       화면에 있다" 는 사실에 딸린 일이 여기 온다
@@ -163,8 +162,8 @@ const SB_TAB_DEFS=[
     // 기다리면 사용자는 낡은 배지를 먼저 본다.
     //
     // 둘 다 합치는 줄(`gitReposKick`)로 보낸다 — 들고 나기를 빨리 되풀이해도 요청이 겹치지 않는다.
-    onEnter:app=>{if(app.git.sync.gitReposKick)app.git.sync.gitReposKick()},
-    onLeave:app=>{if(app.git.sync.gitReposKick)app.git.sync.gitReposKick()},
+    onEnter:app=>{if(app.git.sync.gitReposKick)app.git.sync.gitReposKick();app.render();app.git.surfaces._gitRescheduleAll()},
+    onLeave:app=>{if(app.git.sync.gitReposKick)app.git.sync.gitReposKick();app.git.surfaces._gitRescheduleAll()},
     list:{
       containerId:REPO_LIST_ID,
       // FR-EDT-14 / FR-NOT-10: 고정 항목(root·메모장)의 자리는 **패널 최하단**이다.
@@ -278,6 +277,7 @@ const SB_TAB_DEFS=[
     id:EXPLORER_TAB_ID,label:t('sidebar.tab_explorer'),icon:'folder',panelId:EXPLORER_PANEL_ID,
     title:t('tip.sb_explorer'),
     visible:app=>app.editor.edOn(),
+    onEnter:app=>{if(app.git.sync.gitReposKick)app.git.sync.gitReposKick();app.render();app.editor.pane._edTick()},
   },
   SB_CHAT_TAB,
 ];

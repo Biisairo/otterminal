@@ -27,12 +27,10 @@ class EditorFile extends Controller {
     if((opts||{}).line) this.app.focus.navJump();
     const preview=!!(opts||{}).preview;
     const open=preview?null:this.app.layout.tabAdd._findEditorTab(filePath);
-    const anchor=(opts||{}).anchor||filePath;
-    const w=(open&&this.app.editor.isEditorWin(open.win))?open.win
-      :(this.app.editor.pane._edLinkedWindow(anchor)||this.app.editor.edWindowFor(this.app.editor._edHome()));
-    if(!w) return null;
-    const rid=(open&&open.win===w)?open.pane.id:this.app.editor.pane.edEnsurePane(w);
-    if(!rid) return null;
+    const at=this.app.editor.pane.edTarget();
+    if(!at) return null;
+    const w=open?open.win:at.w;
+    const rid=open?open.pane.id:at.rid;
     // FR-EXR-59: 미리보기가 **아닌** 열기는 명시적인 손짓이다 — 편집기가 포커스를
     // 갖는다 (FR-EXR-58 의 예외). 미리보기는 훑어보는 손짓이므로 탐색기가 쥔
     // 포커스를 그대로 둔다. 표명은 render 후 재포커스가 소비한다 (renderer.js).
@@ -64,28 +62,12 @@ class EditorFile extends Controller {
       const v=tab&&this.app.slot.editorAny(tab.tab.id);
       if(v&&v.revealLine) v.revealLine(ln,(opts||{}).col);
     }
-    // 연 파일이 **탐색기에서도** 보이게 한다. 파일 검색·전체 검색으로 열면 그
-    // 파일이 트리 어디에 있는지가 답의 일부인데, 탐색기를 그대로 두면 사용자가
-    // 경로를 눈으로 따라가며 폴더를 하나씩 펼쳐야 한다. 여는 경로가 여럿이므로
-    // (검색 둘·git 변경파일·otterctl open) 각 부름터가 아니라 이 자리에 둔다.
-    const tree=this.app.editor.open._edTreeFor(w);
-    if(tree&&tree.selector) tree.selector.revealPath(filePath);
-    /**
-     * UX_BATCH6_SRS FR-DSP-1c: **탐색기가 아직 없으면 기억해 둔다.**
-     *
-     *   이전 동작: `_edTreeFor` 가 null 이면 그대로 끝났다. 사이드의 기본이
-     *             Explorer 였으므로 트리는 늘 있었다
-     *   새  동작: 사이드가 Changes 인 창에서는 트리가 만들어지지 않으므로
-     *             (`edTree` 는 그릴 때만 불린다) 경로를 적어 두고, 그 자리에
-     *             갔을 때 드러낸다
-     *   이유:     FR-DSP-1 로 기본이 Changes 가 되면서 **연 파일이 탐색기에서
-     *             드러나는 일이 통째로 사라졌다** — 검색·`otterctl open`·변경 클릭이
-     *             모두 이 자리를 지난다. e2e `editor-nested-root` N4 가 잡았다
-     *
-     * 창마다 하나다 — 마지막에 연 파일이 드러날 자리이며, 그 앞의 것은 이미
-     * 뜻을 잃었다.
-     */
-    if(!tree) (this.app.editor.open._edReveal||(this.app.editor.open._edReveal=new Map())).set(w.id,filePath);
+    const root=this.app.editor.repoSel();
+    if(pathUnder(root,filePath)){
+      const tree=this.app.editor.open.edSelTree();
+      if(tree&&tree.selector) tree.selector.revealPath(filePath);
+      else (this.app.editor.open._edReveal||(this.app.editor.open._edReveal=new Map())).set(root,filePath);
+    }
     return w.id;
   }
 

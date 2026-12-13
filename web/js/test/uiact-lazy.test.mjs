@@ -96,11 +96,9 @@ test('ChatController: chat 이 실리기 전에는 사람 명령 부품이 없�
   assert.equal(c.views, null);
 });
 
-test('ChatWindow 껍데기: 정규화는 부팅에서 돌고 창 열기는 chat 을 거친다', () => {
+test('ChatWindow 껍데기: 방 탭 열기는 chat 을 거친다', () => {
   const { ctx, loads } = shell(['core/chat-window.js'], ['ChatWindow']);
-  const w = new ctx.ChatWindow({ git: { isChatWin: () => false } });
-  assert.equal(w._chatNormalize([]), 0);
-  w.chatWindowOpen();
+  const w = new ctx.ChatWindow({});
   w._chatOpenTab('r1');
-  assert.deepEqual([...loads], ['chat:chatWindowOpen', 'chat:_chatOpenTab']);
+  assert.deepEqual([...loads], ['chat:_chatOpenTab']);
 });

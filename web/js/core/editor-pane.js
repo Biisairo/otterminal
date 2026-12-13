@@ -61,37 +61,6 @@ class EditorPane extends Controller {
   }
 
   /**
-   * REPO_TAB_UNIFY_SRS: **Repo 창의 신원은 id 가 아니라 루트다.**
-   *
-   * 실측한 결함이다 — 목록에 없던 경로를 `openGitWindow` 로 열면 로컬이 창을
-   * 만들고 그리로 전환하는데, 곧이어 도착한 `workspace_changed` 가 서버
-   * 스냅샷(아직 그 창이 없다)으로 목록을 덮는다. 재조정이 같은 루트의 창을 **새
-   * id 로** 다시 만들면 `activeWindow` 는 사라진 옛 id 를 가리키고, 폴백이
-   * 엉뚱한 일반 창을 활성으로 고른다. 브라우저가 둘일 때도 같은 순서가 성립한다.
-   *
-   * 그래서 **id 가 아니라 루트로 다시 찾는다.** 사용자에게 같은 저장소의 창은
-   * 같은 창이다.
-   */
-  _edKeepActive(sv){
-    if(!sv||!Array.isArray(sv.windows)) return;
-    const cur=this.app.ws.windows.find(s=>s&&s.id===this.app.ws.activeWindow);
-    if(!this.app.editor.isEditorWin(cur)) return;
-    const root=this.app.editor.edRootOf(cur);
-    if(!root) return;
-    const next=sv.windows.find(s=>this.app.editor.isEditorWin(s)&&this.app.editor.edRootOf(s)===root);
-    if(!next) return;
-    sv.activeWindow=next.id;
-    /**
-     * **sessionStorage 도 함께 옮긴다.** 그 값이 새로고침을 건너는 유일한 근거이고
-     * (`activeWindow` 는 PUT 에서 걸러진다, `save`), 여기서 갱신하지 않으면 새
-     * 창 id 를 아는 곳이 메모리뿐이다 — 새로고침 뒤 옛 id 를 찾지 못한 폴백이
-     * 엉뚱한 일반 창을 고른다. 실측: 새로고침 뒤 Changes 사이드가 사라졌다
-     * (V33·FR-GIT-76).
-     */
-    this.app.layout.winState._persistActiveWindow(next.id,next);
-  }
-
-  /**
    * FR-RTU-42(④): 그 파일의 탭을 고정한다.
    *
    * 여는 것과 고정하는 것을 갈라 둔 이유는 **여는 자리가 여럿**이기 때문이다
@@ -102,113 +71,9 @@ class EditorPane extends Controller {
     if(!filePath) return;
     // UX_BATCH12_SRS FR-RTB-4·6: 같은 파일이 칸마다 열릴 수 있다 — 고정 대상은 앞선
     // 클릭이 미리보기를 세운 **지금 칸**의 탭이다.
-    const w=this._edLinkedWindow(filePath)||this.app.editor.edWindowFor(this.app.editor._edHome());
-    const rid=w&&w.layout&&this.edEnsurePane(w);
+    const at=this.edTarget(), w=at&&at.w, rid=at&&at.rid;
     const found=(rid&&this.app.repoWin.preview._findEditorTabIn(w,findPane(w.layout,rid),filePath))||this.app.layout.tabAdd._findEditorTab(filePath);
     if(found) this.app.repoWin.preview.pinPreviewTab(found.tab);
-  }
-
-  // ── 사이드의 활성 탭 (REPO_TAB_UNIFY_SRS FR-RTU-12·13) ──
-
-  // 폭과 같은 규약으로 **워크스페이스**에 산다 — 창마다 따로이고 새로고침을
-  // 넘는다. 모르는 값은 기본으로 떨어뜨린다 (옛 워크스페이스에는 이 키가 없다).
-  /**
-   * M9_SRS FR-M9-22 / D-M9-15: **고정 행은 저장소가 아니다.**
-   *
-   * `~`·메모장·플러그인 선언(`edFixed`)은 git 저장소가 아니므로 `Changes` 가
-   * 언제나 빈 표면이고, 비어 있는 표면은 고장으로 읽힌다. 그 창에서는 탭이
-   * Explorer 하나다.
-   *
-   * **가르는 것은 "고정 행인가" 이지 "저장소인가" 가 아니다.** 사용자가 더한
-   * 일반 루트도 지금은 저장소가 아닐 수 있지만 그쪽은 `git init` 하면 Changes 가
-   * 뜻을 갖는다 — 고정 행 셋은 그렇게 되지 않는다.
-   */
-  edSideFixed(s){
-    const root=this.app.editor.edRootOf(s);
-    return !!root&&this.app.editor.edFixed().some(e=>e.path===root);
-  }
-
-  // 그 창에서 **설 수 있는** 탭. 화면과 판정이 같은 자리에서 온다 — 둘로 나뉘면
-  // 한쪽만 고쳐진다.
-  edSideTabs(s){
-    return this.edSideFixed(s)?REPO_SIDE_TABS.filter(d=>d.id===REPO_SIDE_EXPLORER):REPO_SIDE_TABS;
-  }
-
-  edSideOf(s){
-    const tabs=this.edSideTabs(s);
-    const v=s&&s.editor&&s.editor.side;
-    if(tabs.some(d=>d.id===v)) return v;
-    // 기본은 Changes 지만(FR-DSP-1) 그것이 설 수 없는 창에서는 남은 하나다.
-    return tabs.some(d=>d.id===REPO_SIDE_DEFAULT)?REPO_SIDE_DEFAULT:tabs[0].id;
-  }
-
-  edSetSide(s,id){
-    if(!s||!this.edSideTabs(s).some(d=>d.id===id)) return;
-    if(!s.editor) s.editor={};
-    if(s.editor.side===id) return;
-    s.editor.side=id;
-    this.app.render();
-    // FR-DIR-32 와 같은 근거: 사이드를 Explorer 로 돌린 것은 사용자가 방금 한
-    // 일이다. 그동안 게이트에 막혀 쉰 트리는 낡았으므로 곧바로 묻는다.
-    if(id===REPO_SIDE_EXPLORER){
-      const tree=this.app.editor.open._edTreeFor(s);
-      if(tree){ tree.loader.pollGit({now:true}); tree.loader.pollStamp() }
-    }
-    // FR-RTU-62: 사이드 탭 전환은 **관측 조건의 계기**다. Changes 를 떠나면 그
-    // 표면이 화면에서 사라지므로(본문에 git 뷰 탭이 없다면) 폴링도 멎어야 한다 —
-    // 조건은 `_applyCadence` 가 불릴 때만 검사되고, 부르는 자리가 여기다.
-    this.app.git.surfaces._gitRescheduleAll();
-    this.app.wsSave.save();
-  }
-
-  // ── 사이드 폭 (REPO_SIDE_WIDTH_SRS FR-RSW-1~5) ──
-
-  /**
-   * 폭은 **이 브라우저 창의 것**이다 — `sidebarWidth` 가 그렇다 (FR-UXB-6·7).
-   *
-   *   이전 동작: `ws.repoSideWidth` — 워크스페이스 하나를 모든 Repo 창이 읽었다
-   *             (REPO_SIDE_WIDTH_SRS D-1·D-2)
-   *   새  동작: `sessionStorage` — 브라우저 창 하나의 치수다
-   *   이유:     "목록 자리의 치수" 라는 근거는 그대로 옳고, 그 자리가 **화면**
-   *             이었다. 워크스페이스는 기기를 건너므로 데스크톱에서 끈 폭이
-   *             휴대폰에 강제된다 (UX_BATCH10_SRS §2.2 · D-UXB-1)
-   *
-   * 앱 안의 Repo 창들이 같은 폭을 쓰는 성질은 유지된다 — 키가 창별일 뿐 앱
-   * 안에서는 여전히 하나다.
-   */
-  edSideWidth(){
-    const w=parseInt(PrefStore.session.get(REPO_SIDE_W_KEY),10);
-    if(!Number.isFinite(w)) return REPO_SIDE_W_DEFAULT;
-    return Math.max(REPO_SIDE_W_MIN,Math.min(REPO_SIDE_W_MAX,w));
-  }
-
-  edSetSideWidth(w){
-    const v=Math.max(REPO_SIDE_W_MIN,Math.min(REPO_SIDE_W_MAX,Math.round(w)));
-    PrefStore.session.set(REPO_SIDE_W_KEY,v);
-  }
-
-  /**
-   * FR-RSW-5 · FR-UXB-8: 워크스페이스에서 **폭을 걷어낸다.**
-   *
-   * 두 세대의 키를 지운다 — 창 레코드의 `editor.explorerWidth`(FR-EDT-47)와
-   * 워크스페이스의 `repoSideWidth`(FR-RSW-1). 값을 승계하지 않는 것이 이번
-   * 개정이다: 승계하면 서버가 마지막으로 본 폭이 **새 창의 폭**이 되고, 그것이
-   * 곧 이 문서가 없애려는 전파다 (D-UXB-1·D-UXB-2).
-   *
-   * `displayMode` 를 지우는 두 자리와 같은 규약이다 — 옮긴 키는 첫 진입과 원격
-   * 반영 **둘 다**에서 지운다.
-   *
-   * 바뀐 것이 있으면 참이다. 저장은 호출자가 한다.
-   */
-  _edMigrateSideWidth(){
-    let changed=false;
-    for(const s of (this.app.ws.windows||[])){
-      if(!s||!s.editor||!('explorerWidth' in s.editor)) continue;
-      delete s.editor.explorerWidth;
-      changed=true;
-    }
-    if('repoSideWidth' in this.app.ws){ delete this.app.ws.repoSideWidth; changed=true }
-    return changed;
   }
 
   // ── 파일 열기 라우팅 (FR-EDT-94~102) ──
@@ -217,21 +82,16 @@ class EditorPane extends Controller {
   // `/a/bc` 가 `/a/b` 아래로 잡히므로 구분자까지 함께 본다.
   _edUnder(root,p){ return pathUnder(root,p) }
 
-  /**
-   * FR-EDT-95: **연결된 Editor** 는 그 절대경로를 자기 루트 아래에 포함하는 창이다.
-   *
-   * 둘 이상이면 **루트가 가장 깊은** 것이 이긴다 — 가장 구체적인 것이 이긴다.
-   * 중첩된 Editor 둘이 있을 때 얕은 쪽이 이기면, 사용자가 좁혀 두려고 만든 행이
-   * 한 번도 쓰이지 않는다.
-   */
-  _edLinkedWindow(p){
-    let best=null,blen=-1;
-    for(const s of this.app.editor.edWindows()){
-      const root=this.app.editor.edRootOf(s);
-      if(!this._edUnder(root,p)) continue;
-      if(root.length>blen){best=s;blen=root.length}
-    }
-    return best;
+  edFocusTab(){
+    const s=this.app.tool.life.aw();
+    const pn=s&&s.layout&&findPane(s.layout,this.app.focused);
+    return (pn&&(pn.tabs||[]).find(x=>x.id===this.app.slot.paneTab(pn)))||null;
+  }
+
+  edTarget(){
+    const w=this.app.tool.life.aw(); if(!w) return null;
+    const rid=(this.app.focused&&w.layout&&findPane(w.layout,this.app.focused))?this.app.focused:this.edEnsurePane(w);
+    return rid?{w,rid}:null;
   }
 
   // FR-EDT-100: 대상 창의 `focusedPane` → `firstPane` → 없으면 새로 만든다.

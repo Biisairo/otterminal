@@ -18,7 +18,7 @@ class RepoWinController extends Controller {
     this.preview=new RepoPreview(app);
   }
 
-  // 탭 레코드에 싣는 대상. 커밋 축이면 `commit` 이 참이다. 저장소는 창의 루트이므로 싣지 않는다.
+  // 탭 레코드에 싣는 대상. 커밋 축이면 `commit` 이 참이다.
   _diffTabTarget(f, commit) {
     const out = { group: f.group || '', axis: f.axis || '', path: f.path || '', origPath: f.origPath || '' };
     for (const k of ['untracked', 'dir']) if (f[k]) out[k] = true;
@@ -43,9 +43,9 @@ class RepoWinController extends Controller {
    * 요청이면 그 칸의 미리보기 탭(종류 무관, FR-RTB-1)을 갈아 끼우며, 없으면 새 탭이다.
    */
   gitDiffOpen(root, f, opts = {}) {
-    const w = root && this.app.editor.edWindowFor(root);
-    if (!w || !f) return null;
-    const rid = (opts.paneId && w.layout && findPane(w.layout, opts.paneId)) ? opts.paneId : this.app.editor.pane.edEnsurePane(w);
+    const at = root && f && this._diffAt(opts.paneId);
+    if (!at) return null;
+    const w = at.w, rid = at.rid;
     const pn = rid && findPane(w.layout, rid);
     if (!pn) return null;
     const target = this._diffTabTarget(f, opts.commit);
@@ -82,6 +82,11 @@ class RepoWinController extends Controller {
     return { uuid: tab.id };
   }
 
+  _diffAt(paneId) {
+    const found = paneId && this.app.ws.windows.find(x => x && x.layout && findPane(x.layout, paneId));
+    return found ? { w: found, rid: paneId } : this.app.editor.pane.edTarget();
+  }
+
   // FR-RTB-9: Diff 탭의 ‹ › — 그 탭이 있는 칸에 미리보기로 연다. 그 탭이 미리보기면
   // 그 칸의 미리보기가 곧 그 탭이므로 대상만 바뀌고, 고정이면 미리보기가 따로 선다.
   gitDiffStep(panel, f) {
@@ -92,9 +97,8 @@ class RepoWinController extends Controller {
 
   // FR-RTB-6 ③: 지금 칸의 그 대상 Diff 탭을 고정한다. 여는 일은 앞선 클릭이 했다.
   gitDiffPin(root, f, commit) {
-    const w = root && f && this.app.editor.edWindowFor(root);
-    const rid = w && w.layout && this.app.editor.pane.edEnsurePane(w);
-    const pn = rid && findPane(w.layout, rid);
+    const at = root && f && this.app.editor.pane.edTarget();
+    const pn = at && findPane(at.w.layout, at.rid);
     const tab = pn && this._diffTabIn(pn, this.diffTabKey(this._diffTabTarget(f, commit)));
     if (tab) this.app.repoWin.preview.pinPreviewTab(tab);
   }
@@ -156,7 +160,7 @@ class RepoWinController extends Controller {
   // 포커스 칸에서 보고 있는 Diff 탭의 패널. Diff 탭이 아니면 null 이다.
   gitDiffPanelActive() {
     const s = this.app.tool.life.aw();
-    if (!s || !s.layout || !this.app.editor.isEditorWin(s)) return null;
+    if (!s || !s.layout) return null;
     const pn = findPane(s.layout, this.app.focused);
     const tab = pn && (pn.tabs || []).find(x => x.id === this.app.slot.paneTab(pn));
     if (!tab || tab.type !== TAB_TYPE_GIT || tab.gitView !== 'diff') return null;

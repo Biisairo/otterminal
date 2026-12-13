@@ -7,7 +7,6 @@ I18N.register('en', {
   // ── panel (UIUX_OVERHAUL_SRS FR-ACT-1) ──
   'edge.pending': 'Not notified',
   'edge.outdated': 'Outdated — needs update',
-  'chat.window_name': 'Chat',
   'chat.group': 'Group chat',
   'chat.leave': 'Leave room',
   'chat.input_ph': 'Enter sends, Shift+Enter adds a line.',

@@ -1,7 +1,7 @@
 /**
  * Remote Terminal — App 모바일 상단바의 길 (MOBILE_UX_OVERHAUL_SRS FR-MUX-74~79)
  *
- * 상단바의 Activity 단추와 Repo 창의 세그먼트. 둘 다 **모바일에서 처음 필요할 때** 만든다 — 데스크톱
+ * 상단바의 Activity 단추. **모바일에서 처음 필요할 때** 만든다 — 데스크톱
  * DOM 이 종전과 같아야 계산값 기준선(UI_LAYOUT_DEFAULTS_SRS V-LAY-1)이 재는 대상이 바뀌지 않는다.
  * 한 번 서면 남고, 데스크톱에서는 `.mobile-only` 가 감춘다.
  *
@@ -57,83 +57,5 @@ class MobileNav extends Controller {
     });
     menu.before(b);
     return b;
-  }
-
-  /** FR-MUX-78: 지금 자리의 세그먼트 — 사이드 자리면 그 사이드 탭, 아니면 편집기. */
-  mobileRepoSegCur(){
-    return this.app.mobile.mobileOnSide()?this.app.editor.pane.edSideOf(this.app.tool.life.aw()):REPO_SEG_EDITOR.id;
-  }
-
-  /**
-   * FR-MUX-78: 세그먼트를 누른 일. 사이드 탭이면 사이드 자리로 가서 그 탭으로 바꾼다. 편집기면 포커스
-   * 칸의 자리로 간다 — 이미 편집기 자리이고 칸이 여럿이면 다음 칸이다 (칸 순회가 하던 일을 잃지 않는다).
-   */
-  mobileRepoSegGo(key){
-    const s=this.app.tool.life.aw();
-    if(!s) return;
-    if(key!==REPO_SEG_EDITOR.id){
-      this.app.mPaneIdx=0;
-      if(this.app.editor.pane.edSideOf(s)!==key) this.app.editor.pane.edSetSide(s,key);   // 다시 그린다
-      else this.app.render();
-      return;
-    }
-    const regs=s.layout?this.app.flattenPanes(s.layout):[];
-    if(!regs.length) return;
-    const off=this.app.mobile.mobileSideSlots();
-    let i=regs.findIndex(p=>p&&p.id===this.app.focused);
-    if(!this.app.mobile.mobileOnSide()&&regs.length>1) i=(this.app.mPaneIdx-off+1)%regs.length;
-    if(i<0) i=0;
-    this.app.mPaneIdx=i+off;
-    this.app.focus.setFocusState(regs[i].id);
-    this.app.wsSave.save();
-    this.app.render();
-  }
-
-  /**
-   * FR-MUX-77·79: 세그먼트를 칠한다. 모바일 Repo 창에서만 서고, 칸 순회(`.m-pane-nav`)는 그동안
-   * 감춘다(`_rPaneIndicator`). 그 창에 설 수 없는 사이드 탭은 세그먼트에도 없다.
-   */
-  mobileRepoSegSync(){
-    const on=this.app.mobile.mobileSideSlots()>0;
-    const seg=document.getElementById('m-repo-seg')||(on?this._mRepoSegEl():null);
-    if(!seg) return;
-    seg.hidden=!on;
-    if(!on) return;
-    const s=this.app.tool.life.aw(),cur=this.mobileRepoSegCur();
-    const allowed=new Set(this.app.editor.pane.edSideTabs(s).map(d=>d.id));
-    let n=0;
-    if(s.layout) for(const p of this.app.flattenPanes(s.layout)) n+=(p&&p.tabs)?p.tabs.length:0;
-    for(const b of seg.children){
-      const k=b.dataset.seg;
-      if(k===REPO_SEG_EDITOR.id){
-        b.disabled=!n;
-        const num=b.querySelector('.m-seg-n');
-        if(num) num.textContent=n?String(n):'';
-      }else b.hidden=!allowed.has(k);
-      b.setAttribute('aria-pressed',String(k===cur));
-    }
-  }
-
-  _mRepoSegEl(){
-    const nav=document.querySelector('#topbar .m-pane-nav');
-    if(!nav) return null;
-    const seg=document.createElement('span');
-    seg.id='m-repo-seg';seg.className='m-repo-seg mobile-only';
-    seg.setAttribute('role','group');
-    for(const d of [...REPO_SIDE_TABS,REPO_SEG_EDITOR]){
-      const b=document.createElement('button');
-      b.type='button';b.className='ui-btn m-seg-btn';
-      b.dataset.seg=d.id;b.title=d.title;
-      const name=document.createElement('span');name.textContent=d.label;
-      b.appendChild(name);
-      if(d.id===REPO_SEG_EDITOR.id){
-        const num=document.createElement('span');num.className='m-seg-n';
-        b.appendChild(num);
-      }
-      b.addEventListener('click',()=>this.mobileRepoSegGo(d.id));
-      seg.appendChild(b);
-    }
-    nav.after(seg);
-    return seg;
   }
 }

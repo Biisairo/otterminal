@@ -278,7 +278,7 @@ Object.assign(Renderer.prototype, {
     const list=scroll.firstChild;
     this._place(list,kids);
     const aw=app.tool.life.aw();
-    const closed=app.git.isKindWin(aw);
+    const closed=app.git.isGitWin(aw);
     /**
      * UIUX_OVERHAUL_SRS FR-CHR-2·3: 고정 구. **가르는 것은 모드가 아니라
      * 컨트롤이다.**
@@ -288,7 +288,7 @@ Object.assign(Renderer.prototype, {
      */
     this._place(tail,closed?[]:[this._keep(key+'/add',()=>this._makeTabAdd())]);
     const actKids=[];
-    if(!app.editor.isEditorWin(aw)) for(const dir of ['horizontal','vertical']){
+    for(const dir of ['horizontal','vertical']){
       const b=this._keep(key+'/split-'+dir,()=>this._makeSplitBtn(dir));
       b.disabled=closed;
       actKids.push(b);

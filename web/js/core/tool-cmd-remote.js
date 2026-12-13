@@ -105,11 +105,8 @@ Object.assign(ToolCmd.prototype, {
   _remoteOpenEditorTab(args){
     const{name,filePath,location}=args;
     if(!filePath){console.warn('[cmd] openEditorTab: filePath required');return}
-    // FR-EDT-94·96: 편집기 탭은 Editor 창에서만 열린다. 대상은 **그 경로에
-    // 연결된 Editor** 이고 없으면 root 에디터다 (FR-EDT-95) — 기준 경로가 파일
-    // 자신이므로 anchor 를 따로 주지 않는다. `location` 은 따라가지 않는다:
-    // 어느 창에 열지는 루트가 정하지 사용자가 서 있던 자리가 정하지 않는다.
     if(this.app.editor.edOn()){
+      if(location) this._focusLocation(location);
       this.app.editor.file.edOpenFile(filePath,{name:name||pathBase(filePath)});
       return;
     }

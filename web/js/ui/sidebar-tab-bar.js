@@ -2,7 +2,7 @@
  * SidebarTabBar — 사이드바 상단 탭 줄 (REFACTOR3_FE_BASE_SRS FR-FEB-21 · GIT_SIDEBAR_TABS_SRS 묶음 T).
  *
  * 서술자는 `SB_TAB_DEFS`(sidebar-tabs.js)이고 고른 탭은 `app.sbTab` 이다 — e2e 와 렌더러가 그 이름을 읽는다(INV-F2).
- * 서술자의 훅은 `app` 을 인자로 받는다(`visible`·`badge`·`onEnter`·`onLeave`·`onActivate`).
+ * 서술자의 훅은 `app` 을 인자로 받는다(`visible`·`badge`·`onEnter`·`onLeave`).
  * `SidebarTabs`(sidebar-tabs.js)는 이 인스턴스에 맡기는 얇은 입구다.
  */
 class SidebarTabBar extends TabBar {
@@ -59,26 +59,9 @@ class SidebarTabBar extends TabBar {
     return b;
   }
 
-  /**
-   * FR-SBT-22: 탭을 고르면 패널과 **콘텐츠 영역의 활성 창도 함께** 바뀐다. `silent` 는 역방향(창 → 탭, FR-SBT-14)의 것이다.
-   * `sbBusy` 는 §3.9.2 의 재진입 가드다 — 탭 전환이 창을 바꾸고 그 창 변경이 다시 탭 동기화를 부르는 순환을 끊는다 (V-SBT-10).
-   */
-  select(id,opts){
-    if(this.app.sbBusy) return false;
-    return super.select(id,opts);
-  }
-
   // FR-GOB-9: 패널이 화면에 온 사실은 `silent` 와 무관하다 — 창 쪽에서 따라온 전환도 "그 탭에 들어갔다" 이다.
   onLeave(prev){ if(prev&&prev.onLeave) prev.onLeave(this.app) }
   onEnter(next){ if(next.onEnter) next.onEnter(this.app) }
-
-  onSelect(next,opts){
-    if(opts&&opts.silent) return;
-    if(!next.onActivate) return;
-    const a=this.app;
-    a.sbBusy=true;
-    try{next.onActivate(a)}finally{a.sbBusy=false}
-  }
 
   // UX_AUDIT_FIX_SRS FR-UXF-122 (D-41): 직행 키는 토글이다. 모바일(서랍)은 접기가 없어 고르기만 한다 (FR-SBC-20).
   //   이전: 토글이 아니어서 이미 그 탭이면 아무 일도 하지 않았다 (FR-SBT-27)

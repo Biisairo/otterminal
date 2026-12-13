@@ -151,21 +151,19 @@ Object.assign(Renderer.prototype, {
     const n=this.app.mobile.mobilePaneCount();
     // FR-MUX-5: 순회할 자리가 둘 이상일 때만 선다. 데스크톱에서는 `.mobile-only` 가 이미 감추므로
     // 속성을 건드리지 않는다 (데스크톱 DOM 은 종전과 같다 — V-LAY-1).
-    // FR-MUX-77: 모바일 Repo 창에서는 세그먼트가 그 자리를 갖는다 (`mobileSideSlots()>0` = 모바일 + Repo 창).
     const nav=ind.closest('.m-pane-nav');
-    if(nav) nav.hidden=this.app.isMobile&&(n<=1||this.app.mobile.mobileSideSlots()>0);
-    if(this.app.mobile.nav.mobileRepoSegSync) this.app.mobile.nav.mobileRepoSegSync();
+    if(nav) nav.hidden=this.app.isMobile&&n<=1;
     if(n<=0){ind.textContent='0/0';return}
     if(this.app.mPaneIdx>=n) this.app.mPaneIdx=n-1;
     if(this.app.mPaneIdx<0) this.app.mPaneIdx=0;
     ind.textContent=`${this.app.mPaneIdx+1}/${n}`;
   },
 
-  // UX_BATCH12_SRS FR-RTR-13·14: 뒤로·앞으로 버튼. Repo 창일 때만 서고, 갈 곳이 없으면 비활성이다.
+  // UX_BATCH12_SRS FR-RTR-13·14, WINDOW_UNIFY_SRS FR-WSU-51: 뒤로·앞으로 버튼. 데스크톱의 모든 창에 서고, 갈 곳이 없으면 비활성이다.
   _rNavButtons(){
     const box=document.getElementById('nav-ctl');
     if(!box) return;
-    box.hidden=this.app.isMobile||!this.app.editor.isEditorWin(this.app.tool.life.aw());
+    box.hidden=this.app.isMobile;
     if(box.hidden) return;
     const back=document.getElementById('nav-back'),fwd=document.getElementById('nav-forward');
     if(back) back.disabled=!this.app.focus.navCan(-1);
@@ -188,10 +186,9 @@ Object.assign(Renderer.prototype, {
     //             2026-09-21). 쪼개는 동작(분할·슬롯 `±`)은 어느 창에서나 같은
     //             자리에 있고, 탭 `+` 는 만들 **대상 자체가 없어** 사라진다
     //
-    // 단축키 경로는 이것과 무관하게 막힌다 — `_splitInner` 가 `isGitWin`·
-    // `isEditorWin` 에서 되돌아간다 (V70·E6 의 뒷문장).
+    // 단축키 경로는 이것과 무관하게 막힌다 — `_splitInner` 가 `isGitWin` 에서 되돌아간다.
     const isGit=this.app.git.isGitWin(a);
-    const noSplit=isGit||this.app.editor.isEditorWin(a)||this.app.git.isChatWin(a);
+    const noSplit=isGit;
     for(const id of ['split-h','split-v']){
       const b=document.getElementById(id);
       if(b) b.disabled=noSplit;

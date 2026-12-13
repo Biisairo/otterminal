@@ -127,14 +127,14 @@ class GitSelection extends GitPart {
   openView(view){
     const app=this.app;
     if(this.p.root){
-      const w=app.editor.edWindowFor(this.p.root); if(!w) return;
-      if(view===REPO_SIDE_CHANGES){ app.editor.pane.edSetSide(w,REPO_SIDE_CHANGES); return }
+      if(view===REPO_SIDE_CHANGES){ app.layout.tabOps.sbShowTab(GIT_TAB_ID); app.editor.repoPick(this.p.root); return }
       // UX_BATCH12_SRS FR-RTB-2·3·7: Diff 는 대상을 든 탭이다 — 지금 칸에 미리보기로 연다.
       // 대상이 없으면(진입점 아이콘) 아래 옛 길이 창의 Diff 탭으로 간다.
       const f=view==='diff'&&this._diffTarget();
       if(f){app.repoWin.gitDiffOpen(this.p.root,f,{preview:true,commit:!!this.p.commitFile});return}
-      const rid=app.editor.pane.edEnsurePane(w); if(!rid) return;
-      app.layout.tabAdd.addTab(rid,TAB_TYPE_GIT,{gitView:view,windowId:w.id,root:this.p.root});
+      const at=app.editor.pane.edTarget(); if(!at) return;
+      const rid=at.rid;
+      app.layout.tabAdd.addTab(rid,TAB_TYPE_GIT,{gitView:view,windowId:at.w.id,root:this.p.root});
       // FR-RTU-83: 모바일은 사이드(Changes)에 서서 이 부름을 낸다. 본문의 칸을
       // 가리키지 않으면 diff 탭은 생기고 화면은 Changes 그대로다.
       app.mobile.mobileShowPane(rid,{render:true});
@@ -181,8 +181,8 @@ class GitSelection extends GitPart {
     const abs=this.p.poll.absPath(f);
     const has=(app.editor?.edEntries?app.editor.edEntries():[]).some(e=>e&&e.path===abs);
     const go=()=>{
-      const w=app.editor.edWindowFor&&app.editor.edWindowFor(abs);
-      if(w) app.layout.switchWindow(w.id);
+      app.layout.tabOps.sbShowTab(GIT_TAB_ID);
+      app.editor.repoPick(abs);
     };
     const acts=has
       ? [{label:GIT_DIR_ENTRY_GO,title:GIT_DIR_ENTRY_GO_TITLE,run:go}]

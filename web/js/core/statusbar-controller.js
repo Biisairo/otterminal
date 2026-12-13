@@ -462,12 +462,19 @@ class StatusBarController extends Controller {
     if(tidx<0)return null;
     return `W${sidx+1}.P${pidx+1}.T${tidx+1}`;
   }
+  _cwdOfTab(tab){
+    if(tab.type===TAB_TYPE_EDITOR) return this.app.editor.edRootForPath(tab.filePath);
+    if(tab.type===TAB_TYPE_GIT) return tab.root||'';
+    if(tab.type===TAB_TYPE_CHAT||tab.type===TAB_TYPE_SETTINGS) return '';
+    return null;
+  }
+
   updateCwd(){   // FR-OPT-4-10 (FEC-3): OSC 777;Cwd 값(`_cwd`)이 있으면 그것, 없으면 포커스가 바뀐 때만 묻는다
-    const w=this.app.tool.life.aw();
-    if(w&&(this.app.editor.isEditorWin(w)||this.app.git.isChatWin(w))){
+    const tab=this.app.editor.pane.edFocusTab();
+    const fixed=tab?this._cwdOfTab(tab):null;
+    if(fixed!==null){
       this._cwdTool=null;
-      const v=this.app.editor.isEditorWin(w)?this.app.editor.edRootOf(w):'';
-      if(this.app.cwd!==v){this.app.cwd=v;this.updateStatusBar()}
+      if(this.app.cwd!==fixed){this.app.cwd=fixed;this.updateStatusBar()}
       return;
     }
     const p=this.app.tool.search.focusedTerminal();

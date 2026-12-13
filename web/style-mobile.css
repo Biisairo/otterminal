@@ -271,21 +271,6 @@ body.mobile :is(.display-settings,.ui-modal,.git-view,.ed-side) :is(select,.ui-i
 #m-act-btn .m-act-n:empty{display:none}
 body.mobile #m-act-btn.working{width:auto;padding:0 var(--sp-5) 0 var(--sp-4);gap:var(--sp-3)}
 #m-act-btn.working .m-act-dot{display:block}
-/* FR-MUX-77: Repo 세그먼트 — 칸 순회 자리에 선다. 지금 자리는 글자색과 밑줄로만 말한다. */
-body.mobile .m-repo-seg.mobile-only:not([hidden]){display:inline-flex !important}
-.m-repo-seg{align-items:stretch;flex:0 0 auto}
-/* 412px 에 창 이름과 세그먼트가 함께 서지 못한다(실측: Editor 칸이 잘렸다). 세그먼트가 서 있으면 창 이름을 감춘다 —
-   저장소 이름은 Changes 머리(`.git-head-repo`)와 편집기 탭이 말한다. */
-body.mobile #topbar:has(>.m-repo-seg:not([hidden])) #window-name{display:none}
-.m-seg-btn{gap:var(--sp-2);padding:0 var(--sp-4);border:none;border-bottom:2px solid transparent;border-radius:0;background:none;
-  font-size:var(--fs-md);color:var(--text-muted)}
-.m-seg-btn[aria-pressed="true"]{color:var(--text-bright);border-bottom-color:var(--accent)}
-.m-seg-btn:disabled{opacity:.4}
-.m-seg-n{font-size:var(--fs-sm);font-variant-numeric:tabular-nums;color:var(--text-hint)}
-.m-seg-n:empty{display:none}
-/* FR-MUX-79: 사이드 안의 Changes·Explorer 탭은 세그먼트가 대신한다. UX_AUDIT_FIX_SRS FR-UXF-27: 줄 끝의 새로고침도
-   없으므로 모바일에는 탭 줄이 서지 않는다. */
-body.mobile .ed-side-tabs{display:none}
 /* FR-MUX-70~72: 사용량 요약 한 줄 — 누르면 펼치고 접는다. 펼치면 요약 아래에 전체가 선다. */
 /* 외형은 킷(`.ui-btn-ghost`)이 갖고, 자리와 글자만 여기 것이다 — 바닥 안에서는 줄 전체를 쓰는 행이다. */
 .act-usage-foot .act-usage-sum{display:flex;align-items:center;justify-content:flex-start;gap:var(--sp-4);width:100%;

@@ -18,42 +18,6 @@
  */
 
 class ChatWindow extends Controller {
-  /** FR-CW-2: 워크스페이스의 채팅 창. 없으면 null. */
-  chatWindow(){ return this.app.ws.windows.find(s=>this.app.git.isChatWin(s))||null }
-
-  /** FR-CW-12: 탭을 놓을 칸 — 포커스 칸, 없으면 첫 칸, 칸이 없으면 새 칸이다. */
-  _chatPaneOf(w){
-    const f=w.focusedPane&&findPane(w.layout,w.focusedPane);
-    if(f) return f;
-    const first=w.layout&&firstPane(w.layout);
-    if(first) return first;
-    w.layout={type:'pane',id:newEntityId(),tabs:[],activeTab:null};
-    return w.layout;
-  }
-
-  /**
-   * FR-CW-2·14: 불러온 창 목록을 정리한다. 채팅 창이 여럿이면 첫 창으로 합치고(같은 방은 버린다),
-   * 채팅 창 밖의 채팅 탭은 닫는다. 바꾼 수를 돌려준다 — 칸·창의 붕괴는 부르는 쪽의 필터가 한다.
-   */
-  _chatNormalize(list){
-    if(!Array.isArray(list)) return 0;
-    const chats=list.filter(s=>this.app.git.isChatWin(s));
-    const keep=chats[0]||null;
-    let n=0;
-    const rooms=new Set();
-    if(keep&&keep.layout) for(const p of panesOf(keep.layout)) for(const tab of p.tabs||[]) rooms.add(tab.roomId);
-    for(const extra of chats.slice(1)){
-      if(extra.layout) for(const p of panesOf(extra.layout)) for(const tab of p.tabs||[]){
-        if(tab.type!==TAB_TYPE_CHAT||rooms.has(tab.roomId)) continue;
-        rooms.add(tab.roomId);
-        this.app.layout.tabAdd._pushTab(keep,this._chatPaneOf(keep),tab,false);
-      }
-      list.splice(list.indexOf(extra),1);
-      n++;
-    }
-    return n;
-  }
-
   // ── 메인 패널의 `채팅` 탭 (FR-CW-21) ──────────────────────────
 
   /** 채팅 목록과 탭 배지를 다시 그린다. 채팅 상태가 바뀌는 자리가 부른다. */
@@ -71,7 +35,6 @@ class ChatWindow extends Controller {
     reconcileList(host,items,{key:it=>it.id,sig:it=>it.el.outerHTML,build:it=>it.el});
   }
 
-  chatWindowOpen(...a){ return Screens.call('chat',this,'chatWindowOpen',a) }
   _chatOpenTab(...a){ return Screens.call('chat',this,'_chatOpenTab',a) }
   _chatCloseRoomTabs(...a){ return Screens.call('chat',this,'_chatCloseRoomTabs',a) }
 }

@@ -22,12 +22,11 @@ class PresetsSection extends SettingsSection {
   // (FR-EDT-55) 그 layout(null)을 저장하면 불러오기가 `_mkWindow` 로 만든 창의
   // layout 을 null 로 덮어써, 그 창이 다음 로드의 창 필터에 지워지고 도구만 남는다.
   //
-  // 활성 창이 Editor·Git 창이면 **직전에 활성이었던 일반 창**으로 간다 —
-  // `gitBackTarget`(FR-GIT-183a)과 같은 규약이다. 기억이 없으면 목록의 첫 일반
+  // 활성 창이 옛 Git 창이면 **직전에 활성이었던 일반 창**으로 간다. 기억이 없으면 목록의 첫 일반
   // 창이고, 일반 창이 하나도 없으면 null 이다.
   _presetSource(){
     const a=this.app.tool.life.aw();
-    if(a&&!this.app.git.isKindWin(a)) return a;
+    if(a&&!this.app.git.isGitWin(a)) return a;
     const plain=this.app.git.plainWindows();
     return plain.find(s=>s.id===this.app._lastPlainWindow)||plain[0]||null;
   }

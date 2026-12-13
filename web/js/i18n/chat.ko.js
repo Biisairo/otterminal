@@ -8,7 +8,6 @@ I18N.register('ko', {
   // ── panel (UIUX_OVERHAUL_SRS FR-ACT-1) ──
   'edge.pending': '알림 대기',
   'edge.outdated': '옛 판 — 업데이트 필요',
-  'chat.window_name': '채팅',
   'chat.group': '단체채팅',
   'chat.leave': '방에서 나가기',
   'chat.input_ph': 'Enter 로 보내고 Shift+Enter 로 줄을 바꿉니다.',

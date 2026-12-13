@@ -17,7 +17,7 @@ import { CONSTANTS, fakeClock, load, TERM_PANE } from './harness.mjs';
 
 const REPO = join(new URL('..', import.meta.url).pathname, '..', '..');
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8');
-const MAIN_EMPTY = ['slot-empty-hint', 'ed-empty', 'chat-window-empty'];
+const MAIN_EMPTY = ['slot-empty-hint'];
 
 /** CSS 의 규칙(선택자 → 선언 본문)을 주석을 걷고 모은다. 중첩 규칙(@media)은 이 검사가 보는 자리에 없다. */
 function rules(css) {
@@ -59,7 +59,7 @@ test('TC-WBA-1: 공용 그림 자리는 --art·--art-w·--art-ar 을 읽어 의�
   assert.match(body, /content\s*:\s*''/);
 });
 
-test('TC-WBA-2: 메인 화면의 빈 자리 셋은 otter-04 이고 폭은 --art-main-w 하나다', () => {
+test('TC-WBA-2: 메인 화면의 빈 자리는 otter-04 이고 폭은 --art-main-w 하나다', () => {
   for (const c of MAIN_EMPTY) {
     const body = bodyOf('.' + c);
     assert.equal(prop(body, '--art'), 'url(assets/brand/otter-04.svg)', c);
@@ -70,7 +70,7 @@ test('TC-WBA-2: 메인 화면의 빈 자리 셋은 otter-04 이고 폭은 --art-
   assert.ok(prop(root, '--art-main-w'), '--art-main-w 가 :root 에 없다');
 });
 
-test('TC-WBA-2: 세 자리를 만드는 JS 가 ui-empty-art 를 붙인다', () => {
+test('TC-WBA-2: 빈 자리를 만드는 JS 가 ui-empty-art 를 붙인다', () => {
   const src = jsFiles().map((f) => readFileSync(f, 'utf8')).join('\n');
   for (const c of MAIN_EMPTY) {
     assert.match(src, new RegExp("'ui-empty ui-empty-center ui-empty-art " + c + "'"), c);

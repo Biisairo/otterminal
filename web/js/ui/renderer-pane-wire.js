@@ -69,7 +69,7 @@ Object.assign(Renderer.prototype, {
   _tabMenuItems(c,at,label){
     const app=this.app, ops=app.layout.tabOps, tab=c.tab, pid=c.pane.id;
     const win=app.ws.windows.find(w=>w&&w.layout&&findPane(w.layout,pid))||app.tool.life.aw();
-    const kind=app.git.isKindWin(win);
+    const kind=app.git.isGitWin(win);
     const tabs=c.pane.tabs, others=tabs.filter(x=>x!==tab), right=tabs.slice(tabs.indexOf(tab)+1);
     const noSplit=kind?TAB_MENU_SPLIT_NO:(app.isMobile?TAB_MENU_SPLIT_MOBILE:false);
     const noTool=tab.toolId?false:TAB_MENU_NO_TOOL;

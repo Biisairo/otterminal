@@ -198,7 +198,7 @@ const TOOLS_ALL_LIVE={has(){return true}};
 
 // RELOAD_CONTINUITY_SRS FR-RLC-6: 사이드바 탭이 돌아갈 창의 기억. `activeWindow`
 // 와 같은 범주이므로 같은 자리(sessionStorage)에 산다 (SRS §2.3).
-const RETURN_WINDOW_KEY={plain:'lastPlainWindow',editor:'lastEditorWindow'};
+const RETURN_WINDOW_KEY={plain:'lastPlainWindow'};
 
 // ── 사이드바 접기 (SIDEBAR_COLLAPSE_SRS 묶음 SBC) ──
 //
@@ -356,7 +356,6 @@ const UI_FONT_BASE_PX=14;
 // 로드돼야 한다 (FR-GIT-25). 판정은 항상 WINDOW_TYPE_GIT 인지로만 한다.
 const WINDOW_TYPE_TERMINAL='terminal';
 const WINDOW_TYPE_GIT='git';
-const WINDOW_TYPE_CHAT='chat'; // CHAT_WINDOW_SRS FR-CW-1: 채팅 창. 노드에 하나다
 const TAB_TYPE_GIT='git';
 // FR-OPT-11-7 (FEC-31): 나머지 탭 타입. 워크스페이스에 저장되는 값이라 바꾸지 않는다.
 const TAB_TYPE_TERMINAL='terminal';

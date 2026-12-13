@@ -76,7 +76,7 @@ class FileTree {
     return walkDropEntry(en,prefix,out,EDITOR_UPLOAD_MAX_ENTRIES);
   }
 
-  constructor(app,win){
+  constructor(app,root){
     // 부품 (REFACTOR3_FE_REST5_SRS FR-FR5-31). 맨 먼저 선다 — 아래가 부르는 `_head`·`load` 의 몸이 부품에 있다.
     this.loader=new FileTreeLoad(this);
     this.selector=new FileTreeSelect(this);
@@ -87,8 +87,7 @@ class FileTree {
     this.xfer=new FileTreeXfer(this);
     this.dl=new FileTreeDownload(this);
     this.app=app;
-    this.winId=win.id;
-    this.root=app.editor.edRootOf(win);
+    this.root=root;
 
     // FR-SVS-20·21: 관측은 루트마다 하나이고 이 뷰는 그것을 **빌려 본다**.
     // 아래 접근자들이 `this._kids` 같은 이름을 그대로 store 로 잇는다 — 뷰의

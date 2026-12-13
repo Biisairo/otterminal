@@ -104,10 +104,6 @@ body:not(.mobile) #agents-handle{display:block}
 #dock-indicator{position:fixed;top:0;bottom:0;width:3px;background:var(--accent);
   pointer-events:none;z-index:var(--z-overlay);display:none}
 #dock-indicator.on{display:block}
-.ed-win.dock-drop-left::after,.ed-win.dock-drop-right::after{content:'';position:absolute;top:0;bottom:0;width:50%;
-  background:var(--accent);opacity:.18;pointer-events:none;z-index:var(--z-raised)}
-.ed-win.dock-drop-left::after{left:0}
-.ed-win.dock-drop-right::after{right:0}
 /* PANEL_TEMPLATE_SRS FR-PNT-2~4: `.ag-head` 는 머리 줄(탭 줄 + 끝 단추)이고 모양은 패널 템플릿이 정한다.
    제목 `.ag-title` 은 없다. */
 /* PANEL_SURFACE_SRS FR-AGG-1·10·11·12: 창 그룹의 머리. 카드가 있는 창만 갖는다. */
