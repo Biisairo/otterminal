@@ -119,6 +119,6 @@ class LayoutTabReopen extends Controller {
       const key = this.app.repoWin.diffTabKey(rec.diffTarget);
       return key ? inPane(x => x.type === TAB_TYPE_GIT && x.gitView === 'diff' && this.app.repoWin.diffTabKey(x.diffTarget) === key) : null;
     }
-    return this.app.layout.tabAdd.findGitViewTab(w, rec.gitView);
+    return this.app.layout.tabAdd.findGitViewTab(w, rec.gitView, rec.root);
   }
 }

@@ -21,7 +21,7 @@ function gitPoll({ side = 'explorer', root = '/r' } = {}) {
     root, repo: '/r', _gitMissing: false, _bodyAwake: false,
     app: {
       editor: { edWindowFor: () => w, pane: { edSideOf: () => side } },
-      git: { gitWindow: () => w, surfaces: { gitSideOn: (x) => x === w && side === 'changes' } },
+      git: { gitWindow: () => w, surfaces: { gitSideShows: (r) => r === root && side === 'changes', gitTabShows: (r) => r === root } },
       slot: { windowVisible: () => true },
     },
   };

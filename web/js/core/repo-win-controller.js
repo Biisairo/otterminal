@@ -52,19 +52,19 @@ class RepoWinController extends Controller {
     let tab = this._diffTabIn(pn, this.diffTabKey(target));
     if (!tab && opts.preview) {
       const prev = this.preview._previewToReplace(w, pn);
-      if (prev) { tab = prev.tab; this._diffTabRetarget(tab, target) }
+      if (prev) { tab = prev.tab; this._diffTabRetarget(tab, target, root) }
     }
     // 대상 없는 Diff 탭(진입점 아이콘으로 연 것 · R19 이전 워크스페이스)은 이 대상을 받는다.
     if (!tab) {
       tab = (pn.tabs || []).find(x => x.type === TAB_TYPE_GIT && x.gitView === 'diff' && !x.diffTarget) || null;
       if (tab) {
-        this._diffTabRetarget(tab, target);
+        this._diffTabRetarget(tab, target, root);
         if (opts.preview && !this.preview._findPreviewTab(w, pn)) tab.preview = true;
       }
     }
     if (!tab) {
       tab = { id: newEntityId(), name: '', type: TAB_TYPE_GIT, gitView: 'diff' };
-      this._diffTabRetarget(tab, target);
+      this._diffTabRetarget(tab, target, root);
       if (opts.preview) tab.preview = true;
       pn.tabs.push(tab);
     }
@@ -106,7 +106,7 @@ class RepoWinController extends Controller {
   }
 
   // 탭을 그 대상의 Diff 탭으로 만든다. 편집기 미리보기였으면 그 인스턴스를 놓는다 (FR-RTB-1).
-  _diffTabRetarget(tab, target) {
+  _diffTabRetarget(tab, target, root) {
     if (tab.type === TAB_TYPE_EDITOR) {
       this.app.slot.editorsDrop(tab.id);
       delete tab.filePath;
@@ -115,6 +115,7 @@ class RepoWinController extends Controller {
     tab.type = TAB_TYPE_GIT;
     tab.gitView = 'diff';
     tab.diffTarget = target;
+    tab.root = root;
     // FR-RTB-8: 이름은 대상 파일명이다.
     tab.name = clampEntityName(pathBase(target.path) || target.path);
   }

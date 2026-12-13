@@ -134,7 +134,7 @@ class GitSelection extends GitPart {
       const f=view==='diff'&&this._diffTarget();
       if(f){app.repoWin.gitDiffOpen(this.p.root,f,{preview:true,commit:!!this.p.commitFile});return}
       const rid=app.editor.pane.edEnsurePane(w); if(!rid) return;
-      app.layout.tabAdd.addTab(rid,TAB_TYPE_GIT,{gitView:view,windowId:w.id});
+      app.layout.tabAdd.addTab(rid,TAB_TYPE_GIT,{gitView:view,windowId:w.id,root:this.p.root});
       // FR-RTU-83: 모바일은 사이드(Changes)에 서서 이 부름을 낸다. 본문의 칸을
       // 가리키지 않으면 diff 탭은 생기고 화면은 Changes 그대로다.
       app.mobile.mobileShowPane(rid,{render:true});

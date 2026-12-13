@@ -40,6 +40,7 @@ function world() {
   a.editor.edRootOf = (s) => (s && s.editor && s.editor.root) || '';
   a.git._migrateGitWindow = () => 0;
   a.editor.open._migrateEditorTabs = () => 0;
+  a.editor.open._fillRootTabs = () => 0;
   a.editor.pane._edMigrateSideWidth = () => false;
   return { ctx, a, sessionStorage };
 }

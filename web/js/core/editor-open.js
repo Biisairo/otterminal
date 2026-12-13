@@ -37,6 +37,17 @@ class EditorOpen extends Controller {
     return n;
   }
 
+  _fillRootTabs(list){
+    let n=0;
+    for(const s of list||[]){
+      const root=this.app.editor.edRootOf(s);
+      if(!root||!s.layout) continue;
+      for(const p of panesOf(s.layout)) for(const tab of (p.tabs||[]))
+        if(tab&&tab.type===TAB_TYPE_GIT&&!tab.root){tab.root=root;n++}
+    }
+    return n;
+  }
+
   // ── 탭 ↔ 창 (FR-EDT-7·9) ──
 
   // FR-EDT-7: Editor 탭을 고르면 마지막으로 활성이었던 Editor 창으로 간다.
@@ -115,8 +126,8 @@ class EditorOpen extends Controller {
       const v=this.app.slot.editorAny(tab.id);
       return !!(v&&v._dirty);
     }
-    if(tab.type===TAB_TYPE_GIT&&win&&this.app.editor.isEditorWin(win)){
-      return this.app.git.surfaces._gitViewDirty(this.app.editor.edRootOf(win),tab.gitView,false,tab.id);
+    if(tab.type===TAB_TYPE_GIT&&tab.root){
+      return this.app.git.surfaces._gitViewDirty(tab.root,tab.gitView,false,tab.id);
     }
     return false;
   }
@@ -190,7 +201,7 @@ class EditorOpen extends Controller {
         // REPO_FIX 05 §3A-3: git Diff 탭의 작업 트리 쪽도 편집기 문서다 — 바깥 변경은
         // 문서 refresh 가 나른다(03). 빼면 Diff 만 연 파일이 낡는다.
         if(tab&&tab.type===TAB_TYPE_GIT&&tab.gitView==='diff')
-          for(const p of this.app.git.surfaces._gitDiffDocPaths(this.app.editor.edRootOf(s))) seen.add(p);
+          for(const p of this.app.git.surfaces._gitDiffDocPaths(tab.root)) seen.add(p);
       }
     }
     return seen;

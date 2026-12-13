@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CONSTANTS, BASE, CHAT, GIT, HELPERS, LAYOUT, SCREENS_LOADED, controllers, load } from './harness.mjs';
+import { CONSTANTS, BASE, CHAT, EDITOR, GIT, HELPERS, LAYOUT, REPO_WIN, SCREENS_LOADED, SLOTS, controllers, load } from './harness.mjs';
 
 function world() {
   const ctx = load([...BASE, 'core/pref-store.js', 'core/i18n.js', 'i18n/ko.js', ...CONSTANTS, 'core/server-meta.js', ...HELPERS, ...CHAT, ...LAYOUT, ...GIT], {
@@ -72,4 +72,109 @@ test('TC-WSU-1u: 채팅 정규화는 일반 창의 채팅 탭을 닫지 않는�
   const list = [P];
   if (a.chat.window && a.chat.window._chatNormalize) a.chat.window._chatNormalize(list);
   assert.deepEqual(P.layout.tabs.map((t) => t.id), ['x', 'c1']);
+});
+
+function rootWorld() {
+  const ctx = load([...BASE, 'core/pref-store.js', 'core/i18n.js', 'i18n/ko.js', ...CONSTANTS, 'core/constants-api.js', 'core/constants-git.js', 'core/constants-git-diff.js', 'core/server-meta.js', ...HELPERS, ...CHAT, ...LAYOUT, ...SLOTS, ...GIT, ...EDITOR, ...REPO_WIN], {
+    globals: { App: function App() {}, Screens: SCREENS_LOADED, ErrorLog: { push() {} }, RPT_SEP: '|', crypto: { randomUUID: (() => { let n = 0; return () => 'id' + (++n) })() } },
+  });
+  const a = controllers(ctx, new ctx.App());
+  a.editor.edOn = () => true;
+  a.focus._navNote = () => {};
+  a.render = () => {};
+  a.wsSave = { save() {} };
+  a.focus.setFocusState = () => {};
+  a.mobile.mobileShowPane = () => {};
+  a.git.surfaces._gitRescheduleAll = () => {};
+  const pn = pane('p', [term('x')]);
+  const W = { id: 'W', layout: pn };
+  a.ws = { windows: [W], activeWindow: 'W' };
+  return { ctx, a, W, pn };
+}
+
+test('TC-WSU-4a: Git 뷰 탭은 레코드에 root 를 싣고, 같은 창의 (root, 뷰)는 하나다', () => {
+  const { a, W, pn } = rootWorld();
+  const r1 = a.layout.tabAdd._addGitTab(W, pn, { gitView: 'history', root: '/r/a' });
+  const r2 = a.layout.tabAdd._addGitTab(W, pn, { gitView: 'history', root: '/r/a' });
+  const r3 = a.layout.tabAdd._addGitTab(W, pn, { gitView: 'history', root: '/r/b' });
+  assert.equal(r1.uuid, r2.uuid);
+  assert.notEqual(r1.uuid, r3.uuid);
+  const git = pn.tabs.filter((t) => t.type === 'git');
+  assert.deepEqual(git.map((t) => t.root), ['/r/a', '/r/b']);
+  assert.equal(a.layout.tabAdd.findGitViewTab(W, 'history', '/r/b').tab.id, r3.uuid);
+  assert.equal(a.layout.tabAdd.findGitViewTab(W, 'history', '/r/c'), null);
+});
+
+test('TC-WSU-4b: Diff 탭은 레코드에 root 를 싣는다', () => {
+  const { a, W, pn } = rootWorld();
+  a.editor.edWindowFor = () => W;
+  a.editor.pane.edEnsurePane = () => 'p';
+  a.slot.slotFocused = () => 0;
+  const r = a.repoWin.gitDiffOpen('/r/a', { path: 'src/a.js', axis: 'unstaged', group: 'unstaged' }, {});
+  const tab = pn.tabs.find((t) => t.id === r.uuid);
+  assert.equal(tab.root, '/r/a');
+  assert.equal(tab.gitView, 'diff');
+});
+
+test('TC-WSU-4c: 패널 키에 창 id 가 없고, 루트 탭의 dirty 는 창이 아니라 탭의 root 로 묻는다', () => {
+  const { a, W } = rootWorld();
+  assert.equal(a.git.surfaces._gitPanelKey('/r/a', 0).includes(W.id), false);
+  const asked = [];
+  a.git.surfaces._gitViewDirty = (root, view, _closing, tabId) => { asked.push([root, view, tabId]); return true };
+  const tab = { id: 'd1', type: 'git', gitView: 'diff', root: '/r/a' };
+  assert.equal(a.editor.open.tabDirty(W, tab), true);
+  assert.deepEqual(asked, [['/r/a', 'diff', 'd1']]);
+});
+
+test('TC-WSU-4d: 루트 탭이 남아 있으면 그 root 의 패널을 거두지 않는다', () => {
+  const { a, pn } = rootWorld();
+  a.editor.isEditorWin = () => false;
+  a.repoWin._gitDiffTabIds = () => new Set();
+  a.git.surfaces._gitObsReap = () => {};
+  const dead = [];
+  const mk = (root) => ({ root, poll: { _reschedule() {} }, destroy() { dead.push(root) } });
+  a.gitPanels = new Map([[a.git.surfaces._gitPanelKey('/r/a', 0), mk('/r/a')], [a.git.surfaces._gitPanelKey('/r/b', 0), mk('/r/b')]]);
+  pn.tabs.push({ id: 'g', type: 'git', gitView: 'history', root: '/r/a' });
+  a.git.surfaces._gitPanelReap();
+  assert.deepEqual(dead, ['/r/b']);
+  assert.equal(a.gitPanels.size, 1);
+});
+
+test('TC-WSU-4e: 옛 Repo 창의 root 없는 git 탭은 읽을 때 그 창의 root 를 받는다', () => {
+  const { a } = rootWorld();
+  const E = { id: 'E', type: 'editor', editor: { root: '/r/a' }, layout: pane('e', [{ id: 'g', type: 'git', gitView: 'history' }, ed('e1', '/r/a/x.js')]) };
+  const n = a.editor.open._fillRootTabs([E]);
+  assert.equal(n, 1);
+  assert.equal(E.layout.tabs[0].root, '/r/a');
+  assert.equal(E.layout.tabs[1].root, undefined);
+});
+
+function pollOf({ root = '/r', side = '', tabs = '' } = {}) {
+  const ctx = load(['core/constants-git-detect.js', ...BASE, 'git/git-part.js', 'git/git-poll.js'], {
+    expose: ['GitPoll'],
+    globals: { t: () => '', MS_PER_SEC: 1000, TIMERS: { every: () => ({ stop() {} }) }, REPO_SIDE_CHANGES: 'changes' },
+  });
+  const none = () => { throw new Error('창을 찾지 않는다') };
+  const p = {
+    root, repo: root || '/r', _gitMissing: false, _bodyAwake: false,
+    app: {
+      editor: { edWindowFor: none },
+      git: { gitWindow: () => null, surfaces: { gitSideShows: (r) => !!side && r === side, gitTabShows: (r) => !!tabs && r === tabs } },
+      slot: { windowVisible: () => true },
+    },
+  };
+  p.poll = new ctx.GitPoll(p);
+  return p.poll;
+}
+
+test('TC-WSU-11: 감시는 창이 아니라 보이는 루트 탭·사이드가 보이는 root 로 정한다', () => {
+  assert.equal(pollOf()._pollOk(), false);
+  const awake = pollOf({ tabs: '/r' });
+  awake.p._bodyAwake = true;
+  assert.equal(awake._pollOk(), true);
+  const left = pollOf({ tabs: '/other' });
+  left.p._bodyAwake = true;
+  assert.equal(left._pollOk(), false);
+  assert.equal(pollOf({ side: '/r' })._pollOk(), true);
+  assert.equal(pollOf({ side: '/other' })._pollOk(), false);
 });

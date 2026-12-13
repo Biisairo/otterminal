@@ -24,8 +24,8 @@ class LayoutTabAdd extends Controller {
    * 하나가 앱에 한 번 열리면 되지만, git 뷰는 **저장소마다** 자기 것이 있어야
    * 한다. 전체를 훑으면 다른 저장소의 History 로 끌려간다.
    */
-  findGitViewTab(s, view) {
-    return s ? findTabWhere([s], tab => tab.type === TAB_TYPE_GIT && tab.gitView === view) : null;
+  findGitViewTab(s, view, root) {
+    return s ? findTabWhere([s], tab => tab.type === TAB_TYPE_GIT && tab.gitView === view && (tab.root || '') === (root || '')) : null;
   }
 
   _findEditorTab(filePath) {
@@ -123,7 +123,7 @@ class LayoutTabAdd extends Controller {
     const view = opts.gitView;
     const def = GIT_VIEWS.find(v => v.key === view);
     if (!def) { console.warn('[addTab] git tab requires a known gitView'); return }
-    const existing = this.findGitViewTab(s, view);
+    const existing = this.findGitViewTab(s, view, opts.root);
     if (existing) {
       this.app.slot.paneTabSet(existing.pane, existing.tab.id);
       this.app.focus.setFocusState(existing.pane.id, s);
@@ -135,7 +135,7 @@ class LayoutTabAdd extends Controller {
     // 새 탭도 **그 칸을 포커스**한다 — 위의 "이미 있으면" 분기가 이미 그렇게
     // 한다. 그러지 않으면 모바일에서 사이드 자리에 머물러 방금 연 탭이 보이지
     // 않는다 (FR-RTU-80).
-    this._pushTab(s, pn, { id, name: def.name, type: TAB_TYPE_GIT, gitView: view }, true);
+    this._pushTab(s, pn, { id, name: def.name, type: TAB_TYPE_GIT, gitView: view, root: opts.root || '' }, true);
     this.app.render();
     // FR-RTU-62: git 뷰 탭이 생기는 것은 **그 창에 git 표면이 서는** 일이다 —
     // 사이드가 Explorer 여도 이제 관측을 쓰는 화면이 있다.

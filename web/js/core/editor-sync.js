@@ -208,10 +208,9 @@ class EditorSync extends Controller {
 
   // 이 창의 git 뷰 탭 중 저장하지 않은 편집을 든 것이 있는가 (FR-RTU-103).
   _edWinGitDirty(s){
-    const root=this.app.editor.edRootOf(s);
     for(const pn of this.app.flattenPanes(s.layout))
       for(const tab of (pn.tabs||[]))
-        if(tab&&tab.type===TAB_TYPE_GIT&&this.app.git.surfaces._gitViewDirty(root,tab.gitView,true,tab.id)) return true;
+        if(tab&&tab.type===TAB_TYPE_GIT&&this.app.git.surfaces._gitViewDirty(tab.root,tab.gitView,true,tab.id)) return true;
     return false;
   }
 
@@ -257,11 +256,10 @@ class EditorSync extends Controller {
     if(!s||!s.layout) return true;
     // FR-RTU-103: Diff 의 편집도 함께 저장한다 — `_edWinDirty` 가 그것을 세었으므로
     // 여기서 빠뜨리면 "저장하고 닫기" 가 일부만 저장한다.
-    const root=this.app.editor.edRootOf(s);
     let ok=true;
     for(const pn of this.app.flattenPanes(s.layout))
       for(const tab of (pn.tabs||[]))
-        if(tab&&tab.type===TAB_TYPE_GIT&&!await this.app.git.surfaces._gitViewSave(root,tab.gitView,tab.id)) ok=false;
+        if(tab&&tab.type===TAB_TYPE_GIT&&!await this.app.git.surfaces._gitViewSave(tab.root,tab.gitView,tab.id)) ok=false;
     if(!this.app.fileEditors) return ok;
     const ids=new Set();
     for(const pn of this.app.flattenPanes(s.layout))

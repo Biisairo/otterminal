@@ -42,11 +42,12 @@ class LayoutWindowState extends Controller {
     // 만든 것도. `clean()` 이 아니라 여기다: `clean` 은 편집기 탭을 보존하도록
     // 만들어져 있고 창 타입을 알지 못한다 (§2.9).
     const migrated=!!this.app.editor.open._migrateEditorTabs(sv.windows);
+    const filled=!!this.app.editor.open._fillRootTabs(sv.windows);
     // FR-EDT-105: 탭이 0이 된 pane 은 붕괴하고, layout 이 빈 **일반** 창은 사라진다.
     if(migrated||chatFixed) keep();
     // ISSUE_AGENT_TREE_SRS FR-WGR-6: 그룹 불변식은 창 목록이 정해진 뒤에 세운다.
     this.app.layout.groups._groupsNormalizeWs(sv);
-    return migrated||!!chatFixed||!!dup;
+    return migrated||filled||!!chatFixed||!!dup;
   }
 
   /**
