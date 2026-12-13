@@ -253,6 +253,7 @@ html[data-sb-side="right"] #sb-handle::before{left:calc(var(--ui-resize-hit) * -
    새 — 여백·간격 `--sp-1`(이름 칸 28px), 이름 굵기는 고름과 무관하게 하나 / 이유 — 굵기가 갈리면 글자 폭이 갈려
    경계에 걸린 이름의 줄 수가 고름에 따라 바뀐다. 고른 행은 바탕색과 점 색이 말한다. */
 #sidebar[data-rail] .sbl-item{padding:0 var(--sp-1);gap:var(--sp-1)}
+#sidebar[data-rail] .sbl-item>.state-icon{display:none}
 #sidebar[data-rail] .sbl-item.active .sbl-name{font-weight:inherit}
 /* FR-RAL-2 (개정, 2026-09-08 접수): **첫 글자가 아니라 이름이다.**
 
@@ -282,6 +283,9 @@ html[data-sb-side="right"] #sb-handle::before{left:calc(var(--ui-resize-hit) * -
 #sidebar[data-rail] .sbl-item.has-badge:not(.attn):not(.si-group) .sbl-dot{
   background:var(--accent);
 }
+#sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.working) .sbl-dot{background:var(--accent2)}
+#sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.waiting) .sbl-dot{background:var(--attn-text)}
+#sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.done) .sbl-dot{background:var(--text-bright)}
 /* RAIL_CHAT_USAGE_SRS FR-RCU-1·2 (D-RCU-1): 채팅 탭도 창 목록과 같은 말씨다 — 방은 아이콘과 두 줄 이름, 사람은 두 줄 이름.
    이전: 이 레일에 채팅 규칙이 없어 구역 제목·빈 안내가 한 글자씩 세로로 꺾이고 온라인 이름이 잘렸다
          (규칙은 채팅이 떠난 `#agents-panel[data-rail]` 에 남아 있었다 — CHAT_WINDOW_SRS D-7) /

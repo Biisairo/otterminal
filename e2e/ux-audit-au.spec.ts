@@ -88,3 +88,43 @@ test('AU-03: 창 닫기 되돌리기 토스트는 긴 이름을 줄이고 단추
   expect(g.clipped).toBe(true);
   expect(g.title).toContain('very-long-window-name-');
 });
+
+test('AU-04: 레일에서 상태 아이콘이 창 이름 칸을 좁히지 않는다', async ({ page }) => {
+  await waitForInit(page, { mode: 'desktop' });
+  const rows = page.locator('#sidebar .sbl-item.si');
+  const n = await rows.count();
+  await page.evaluate(() => (window as any).app.testing.loadScreen('remote'));
+  await page.evaluate(() => (window as any).app.testing.execRemote('newWindow', {}));
+  await expect(rows).toHaveCount(n + 1);
+  await page.evaluate(() => (window as any).app.testing.execRemote('renameWindow', { location: 'W1.P1.T1', name: 'audit-a' }));
+  await page.evaluate(() => (window as any).app.testing.execRemote('renameWindow', { location: 'W2.P1.T1', name: 'audit-b' }));
+  const busy = rows.filter({ hasText: 'audit-a' });
+  const idle = rows.filter({ hasText: 'audit-b' });
+  await expect(busy).toHaveCount(1);
+  await expect(idle).toHaveCount(1);
+  const mark = () => page.evaluate(() => {
+    const a = (window as any).app;
+    const w = a.ws.windows.find((x: any) => x.name === 'audit-a');
+    const ids: string[] = [];
+    const walk = (nd: any) => { if (!nd) return; for (const t of nd.tabs || []) if (t.toolId) ids.push(t.toolId); for (const c of nd.children || []) walk(c) };
+    walk(w.layout);
+    for (const id of ids) a.testing.onToolActivity({ toolId: id, state: 'working', tool: 'Bash' });
+  });
+  await expect.poll(async () => { await mark(); return busy.locator('.state-icon').count() }).toBeGreaterThan(0);
+  await page.locator('#sidebar .sb-collapse').click();
+  await expect(page.locator('#sidebar')).toHaveAttribute('data-rail', /.*/);
+  await mark();
+  await expect(busy.locator('.state-icon')).toHaveCount(1);
+  await expect(busy.locator('.state-icon')).toBeHidden();
+  const w = async (row: any) => row.locator('.sbl-name').evaluate((e: HTMLElement) => e.getBoundingClientRect().width);
+  expect(Math.abs((await w(busy)) - (await w(idle)))).toBeLessThan(0.5);
+  const dot = await busy.evaluate((r: HTMLElement) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--accent2)';
+    document.body.appendChild(probe);
+    const want = getComputedStyle(probe).color;
+    probe.remove();
+    return { got: getComputedStyle(r.querySelector('.sbl-dot')!).backgroundColor, want };
+  });
+  expect(dot.got).toBe(dot.want);
+});
