@@ -10,7 +10,7 @@ I18N.register('ko', {
   'edge.outdated': '옛 판 — 업데이트 필요',
   'chat.group': '단체채팅',
   'chat.leave': '방에서 나가기',
-  'chat.input_ph': 'Enter 로 보내고 Shift+Enter 로 줄을 바꿉니다.',
+  'chat.input_ph': 'Enter 로 보내고 Shift+Enter 로 줄을 바꿉니다',
   'chat.not_joined': '이 방에 들어가 있지 않습니다.',
   'chat.gone': '방이 사라졌습니다.',
   'chat.agent': '에이전트',

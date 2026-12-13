@@ -184,7 +184,7 @@ I18N.register('ko', {
 
   // ── presets ──
   'presets.default_name': '프리셋 {n}',
-  'presets.empty': '저장된 프리셋이 없습니다 — 아래 현재 레이아웃 저장을 누릅니다',
+  'presets.empty': '저장된 프리셋이 없습니다 — 아래 현재 레이아웃 저장을 누르세요',
   'presets.horizontal': '가로',
   'presets.split': '{dir} 분할 [{children}]',
   'presets.tabs.other': '탭 {n}개',
