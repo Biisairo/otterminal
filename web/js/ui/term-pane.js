@@ -182,7 +182,7 @@ class TerminalTool {
     // FR-HIN-7: 도구가 끝났다 — 보낼 곳이 없다.
     this._sock.takeHeld(); this.heldBar._heldHide();
     this.write('\r\n\x1b[90m── exited ──\x1b[0m\r\n');
-    this.el.style.opacity='1'; this._reconnecting=false;
+    this.el.style.opacity='1'; this._reconnecting=false; this._lostStop();
     /**
      * FUI-14: **출구를 함께 놓는다.**
      *
@@ -311,15 +311,37 @@ class TerminalTool {
     else this.heldBar._heldMaybeShow();
   }
   _onWsReady(){
+    this._lostStop();
     this._hideOverlay(); this.el.style.opacity='1'; this._reconnecting=false;
     if(this.term) this.term.scrollToBottom();
     this.heldBar._heldMaybeShow();
   }
 
   _wsLost(kind){
-    if(kind==='close') this._showOverlay(t('term.disconnected'),t('term.reconnecting'),null,TERM_LOST_ART);
-    else this._showOverlay(t('term.conn_error'),t('term.reconnecting'),null,TERM_LOST_ART);
+    this._lostStop();
+    this._lostAt=Date.now();
+    const acts=[{label:t('term.reconnect_now'),cls:'tp-ov-retry',run:()=>this._reconnectByUser()}];
+    this._showOverlay(kind==='close'?t('term.disconnected'):t('term.conn_error'),t('term.reconnecting'),acts,TERM_LOST_ART);
+    this._lostTickArm();
     this._scheduleReconnect();
+  }
+  _lostTickArm(){
+    this._lostTick=TIMERS.after(TERM_LOST_TICK_MS,()=>{
+      this._lostTick=null;
+      const sub=this.el.querySelector('.tp-overlay')?.querySelector('.tp-ov-sub');
+      if(sub) sub.textContent=t('term.reconnecting_for',{s:Math.floor((Date.now()-this._lostAt)/TERM_LOST_TICK_MS)});
+      this._lostTickArm();
+    },{owner:this,label:'lost-tick'});
+  }
+  _lostStop(){
+    if(this._lostTick){ TIMERS.cancel(this._lostTick); this._lostTick=null }
+  }
+  _reconnectByUser(){
+    this._reconnecting=true;
+    this._sock.reset();
+    this._resetDecoderIfNoResume();
+    if(TERM_MUX.chan) TERM_MUX.chan.kick();
+    this.connect();
   }
   /**
    * SOFT_RELOAD_SRS FR-SRL-5·6·7: 내부 새로고침이 부르는 재연결.
@@ -344,6 +366,7 @@ class TerminalTool {
     this._sock.reset();
     this._resetDecoderIfNoResume();
     this._reconnecting=!quiet;
+    this._lostStop();
     if(!quiet) this._showOverlay(t('term.reconnect'), t('term.soft_reload'));
     this.connect();
     return true;
@@ -447,6 +470,7 @@ class TerminalTool {
   destroy(){
     this._destroyed=true;
     this._flingStop();
+    this._lostStop();
     if(this._carryTimer){TIMERS.cancel(this._carryTimer);this._carryTimer=null}
     this.output.cancelBg();   // PERF 5.2
     this._sock.close();

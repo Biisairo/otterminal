@@ -948,6 +948,8 @@ I18N.register('ko', {
   'term.disconnected': '연결 끊김',
   'term.reconnect': '다시 연결',
   'term.reconnecting': '재연결 중...',
+  'term.reconnecting_for': '재연결 중... · {s}초',
+  'term.reconnect_now': '지금 다시 연결',
   // UX_BATCH11_SRS FR-TCP-4·8 · FR-HIN-4·8
   'term.history_banner': '이전 기록 보는 중 · Esc 또는 맨 아래로 내리면 돌아갑니다',
   'term.copied': '복사됨',

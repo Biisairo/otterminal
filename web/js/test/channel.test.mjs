@@ -388,3 +388,22 @@ test('stats: 구독 중인 토픽마다 구독자 수·마지막 순번·받은 
     { topic: 'settings', subs: 2, seq: 3, epoch: 'e1', waiting: false },
   ]);
 });
+
+test('AU-01: 준비된 연결이 어떤 길로 끊기든 지연을 비우고 chan:lost 를 낸다', async () => {
+  for (const how of ['close', 'silence', 'drop']) {
+    const { c, opened, clock, pub, ctx } = chan({ pingMs: 3000 });
+    c.connect();
+    const ws = opened[0];
+    open(ws);
+    recv(ws, { t: 'hello', epoch: 'e1', server: {} });
+    const n = sent(ws).filter((m) => m.t === 'ping')[0].n;
+    await clock.advance(5);
+    recv(ws, { t: 'pong', n });
+    assert.equal(c.latency(), 5);
+    if (how === 'close') c.close();
+    else if (how === 'drop') drop(ws);
+    else await clock.advance(3000 * 3 + ctx.CHAN_SILENCE_GRACE_MS + 1);
+    assert.equal(c.latency(), null, how + ': 지연이 남았다');
+    assert.equal(pub.filter(([t]) => t === 'chan:lost').length, 1, how + ': chan:lost 가 한 번이 아니다');
+  }
+});

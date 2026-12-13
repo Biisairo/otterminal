@@ -107,7 +107,7 @@ function termPane() {
     createElement: mk, body: { classList: { contains: () => false } },
   };
   const ctx = load(['core/i18n.js', 'i18n/ko.js', ...CONSTANTS, 'core/timer-hub.js', 'ui/clipboard.js', 'ui/term-clipboard.js', ...TERM_PANE], {
-    clock: fakeClock(), globals: { document },
+    clock: fakeClock(), globals: { document, UIKit: { button: () => mk('button') } },
     expose: ['TerminalTool', 'TERM_LOST_ART'],
   });
   ctx.app = { isMobile: false, focus: { owner: { resizeCheck: () => true } } };
