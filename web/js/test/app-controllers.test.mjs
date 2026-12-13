@@ -792,10 +792,15 @@ test('FR-FEA-5(9d): gitSignal 은 허브 무효화 → 포커스 패널 신호 �
   controllers(ctx, app);
   const log = [];
   app.git._gitHub = { invalidate: () => log.push('invalidate') };
-  Object.defineProperty(app, 'gitPanel', { value: { poll: { signal: (k) => log.push('panel:' + k) } } });
+  const poll = { shows: true, _pollOk: () => poll.shows, signal: (k) => log.push('panel:' + k) };
+  Object.defineProperty(app, 'gitPanel', { value: { poll } });
   app.editor.pane._edAfterGitSignal = (k) => log.push('editor:' + k);
   app.git.gitSignal('write');
   assert.deepEqual(log, ['invalidate', 'panel:write', 'editor:write']);
+  log.length = 0;
+  poll.shows = false;
+  app.git.gitSignal('cwd');
+  assert.deepEqual(log, ['invalidate', 'editor:cwd']);
   for (const f of EDITOR) assert.doesNotMatch(read(f), /App\.prototype\.gitSignal/, f);
 });
 

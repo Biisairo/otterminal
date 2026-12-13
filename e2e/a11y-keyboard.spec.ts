@@ -327,7 +327,7 @@ test.describe('접근성 — 탐색기의 키보드 (FR-A11Y-16·17 / UX-4)', ()
     // ③ Explorer 사이드 (기본은 Changes 다 — FR-DSP-1).
     await tabTo(page, '#sb-tabs .sb-tab', 60, 'Shift+Tab');
     for (let i = 0; i < 4 && !(await focusedIs(page, '#sb-tabs .sb-tab[data-panel="explorer"]')); i++) {
-      await page.keyboard.press('Tab');
+      await page.keyboard.press('Shift+Tab');
     }
     expect(await focusedIs(page, '#sb-tabs .sb-tab[data-panel="explorer"]')).toBe(true);
     await page.keyboard.press('Enter');

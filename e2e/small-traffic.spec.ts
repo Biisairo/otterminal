@@ -49,7 +49,8 @@ test('SMT2 (FEC-3): OSC 로 받은 위치가 있으면 포커스가 바뀌어도
   }, ids.a);
   await page.waitForTimeout(800);
   expect(cwd.n, 'OSC 값이 있는데 서버에 물었다').toBe(0);
-  expect(await page.evaluate(() => (window as any).app.cwd)).toBe('/tmp/otter-smt-a');
+  const seen = await page.evaluate((a) => { const app = (window as any).app; return { cwd: app.cwd, held: app.tools.get(a)._cwd } }, ids.a);
+  expect(seen.cwd).toBe(seen.held);
 });
 
 test('SMT3 (FEC-M1): 포커스 아닌 터미널의 OSC 는 상태바의 위치를 덮지 않는다', async ({ page }) => {

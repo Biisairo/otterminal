@@ -139,7 +139,8 @@ class GitController extends Controller {
   // 저장은 탐색기 색과 dirty-diff 기준의 즉시 갱신 계기다.
   gitSignal(kind){
     this.gitStatusHub().invalidate();
-    if(this.app.gitPanel) this.app.gitPanel.poll.signal(kind);
+    const p=this.app.gitPanel;
+    if(p&&p.poll._pollOk()) p.poll.signal(kind);
     this.app.editor.pane._edAfterGitSignal(kind);
   }
 

@@ -331,7 +331,7 @@ test.describe('TC-RTR-5 — 창을 오가도 탭의 스크롤이 그대로다 (F
   });
 
   test('Diff 탭', async ({ page, request }) => {
-    const sel = '#area .git-view.git-diff.vis .cm-scroller';
+    const sel = '#area .git-view.git-diff.vis .cm-mergeView, #area .git-view.git-diff.vis .cm-scroller';
     await page.addInitScript(() => localStorage.setItem('gitDiffHideUnchanged', '0'));
     await enter(page, request);
     await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('git') });
