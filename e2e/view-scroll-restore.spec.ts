@@ -47,7 +47,7 @@ async function enter(page: Page, request: APIRequestContext) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, ROOT);
   await openExplorerSide(page);
@@ -98,16 +98,10 @@ async function roundTrip(page: Page, away: string, back: string) {
 
 /** 창을 갔다 온다 — 탭 전환과 다른 이동 경로다 (FR-VSR-21). */
 async function winRoundTrip(page: Page) {
-  const ids = await page.evaluate(async () => {
+  const ids = await page.evaluate(() => {
     const a = (window as any).app;
-    const cur = a.ws.activeWindow;
-    let other = a.ws.windows.find((w: any) => w.id !== cur);
-    if (!other) {
-      await a.layout.addWindow();
-      other = a.testing.aw();
-      a.layout.switchWindow(cur);
-    }
-    return { cur, other: other && other.id !== cur ? other.id : '' };
+    const other = a.ws.windows.find((w: any) => w.id !== a.ws.activeWindow);
+    return { cur: a.ws.activeWindow, other: other ? other.id : '' };
   });
   expect(ids.other).not.toBe('');
   await page.evaluate((id) => (window as any).app.layout.switchWindow(id), ids.other);
@@ -275,9 +269,9 @@ test('V-SCR-1 (FR-SCR-1·2): 변경을 클릭해도 목록 스크롤이 남는�
   const repo = copyFx('many-files', 'b6-scroll');
   await waitForInit(page);
   await openGit(page, repo);
-  const list = page.locator('#sidebar .ed-side .git-view.git-changes .git-files');
+  const list = page.locator('#area .ed-side .git-view.git-changes .git-files');
   await expect(list).toBeVisible({ timeout: 20000 });
-  await expect(page.locator('#sidebar .ed-side .git-file').first()).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#area .ed-side .git-file').first()).toBeVisible({ timeout: 20000 });
 
   await list.evaluate((el: HTMLElement) => { el.scrollTop = 400 });
   const before = await list.evaluate((el: HTMLElement) => el.scrollTop);
@@ -285,9 +279,9 @@ test('V-SCR-1 (FR-SCR-1·2): 변경을 클릭해도 목록 스크롤이 남는�
 
   // 화면 안에 있는 행 하나를 누른다 (diff 를 여는 사용자 경로).
   await page.evaluate(() => {
-    const l = document.querySelector('#sidebar .ed-side .git-files') as HTMLElement;
+    const l = document.querySelector('#area .ed-side .git-files') as HTMLElement;
     const lb = l.getBoundingClientRect();
-    const row = [...document.querySelectorAll('#sidebar .ed-side .git-file')].find((r) => {
+    const row = [...document.querySelectorAll('#area .ed-side .git-file')].find((r) => {
       const b = r.getBoundingClientRect();
       return b.top > lb.top + 20 && b.bottom < lb.bottom;
     }) as HTMLElement;
@@ -295,7 +289,7 @@ test('V-SCR-1 (FR-SCR-1·2): 변경을 클릭해도 목록 스크롤이 남는�
   });
   // **예외 (`TEST-16`)**: 스크롤이 맨 위로 **돌아가지 않음**을 잰다.
   await page.waitForTimeout(1200);
-  const after = await page.locator('#sidebar .ed-side .git-files').evaluate((el: HTMLElement) => el.scrollTop);
+  const after = await page.locator('#area .ed-side .git-files').evaluate((el: HTMLElement) => el.scrollTop);
   expect(after, '목록이 맨 위로 돌아갔다').toBe(before);
 });
 
@@ -304,14 +298,14 @@ test('V-SCR-2 (FR-SCR-3): 본문 git 뷰의 스크롤도 render 를 건넌다', 
   const repo = copyFx('many-files', 'b6-scroll-view');
   await waitForInit(page);
   await openGit(page, repo);
-  const list = page.locator('#sidebar .ed-side .git-view.git-changes .git-files');
-  await expect(page.locator('#sidebar .ed-side .git-file').first()).toBeVisible({ timeout: 20000 });
+  const list = page.locator('#area .ed-side .git-view.git-changes .git-files');
+  await expect(page.locator('#area .ed-side .git-file').first()).toBeVisible({ timeout: 20000 });
   await list.evaluate((el: HTMLElement) => { el.scrollTop = 400 });
   await page.evaluate(() => (window as any).app.render());
   // 그림이 한 바퀴 돈 뒤에도 그대로인지 본다 — "변하지 않음" 은 조건을 되풀이해
   // 읽어서 얻을 수 없다.
   await nextFrames(page);
-  const after = await page.locator('#sidebar .ed-side .git-files').evaluate((el: HTMLElement) => el.scrollTop);
+  const after = await page.locator('#area .ed-side .git-files').evaluate((el: HTMLElement) => el.scrollTop);
   expect(after).toBe(400);
 });
 

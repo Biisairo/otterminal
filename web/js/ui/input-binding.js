@@ -112,7 +112,7 @@ class InputBinding {
   /**
    * PANEL_DOCK_SRS FR-PDK-30~38: 패널을 끌어 좌우에 놓는다.
    *
-   * 손잡이 둘(`#sb-tabs`·`.ag-head`)은 다시 그려지므로 리스너는
+   * 손잡이 셋(`#sb-tabs`·`.ag-head`·`.ed-side-tabs`)은 다시 그려지므로 리스너는
    * 문서에 한 번 붙이고 대상으로 가른다. `dragover`·`drop` 은 **캡처**로 받는다 —
    * `.pn-body` 의 drop 이 종류를 가리지 않고 전파를 끊기 때문이다 (renderer-pane-wire.js).
    */
@@ -124,12 +124,16 @@ class InputBinding {
     bar.id='dock-indicator';
     document.body.appendChild(bar);
     const rectOf=id=>{const el=document.getElementById(id);return el?el.getBoundingClientRect():{left:0,width:0}};
-    const clear=()=>{ bar.classList.remove('on') };
+    const clear=()=>{
+      bar.classList.remove('on');
+      for(const w of document.querySelectorAll('.ed-win.dock-drop-left,.ed-win.dock-drop-right'))
+        w.classList.remove('dock-drop-left','dock-drop-right');
+    };
     document.addEventListener('dragstart',e=>{
-      const el=e.target&&e.target.closest&&e.target.closest('#sb-tabs,.ag-head');
+      const el=e.target&&e.target.closest&&e.target.closest('#sb-tabs,.ag-head,.ed-side-tabs');
       if(!el||el!==e.target) return;
       if(app.isMobile){e.preventDefault();return}                // FR-PDK-37
-      const panel=el.id==='sb-tabs'?'sidebar':'activity';
+      const panel=el.id==='sb-tabs'?'sidebar':el.classList.contains('ag-head')?'activity':'repoSide';
       app.drag={type:'dock',panel,target:null};
       e.dataTransfer.effectAllowed='move';
       e.dataTransfer.setData('text/plain',panel);
@@ -137,6 +141,13 @@ class InputBinding {
     document.addEventListener('dragover',e=>{
       const dr=app.drag; if(!dr||dr.type!=='dock') return;
       e.preventDefault(); clear(); dr.target=null;
+      if(dr.panel==='repoSide'){
+        const win=e.target.closest&&e.target.closest('.ed-win');
+        if(!win) return;                                          // FR-PDK-38
+        dr.target=repoSideDropTarget(e.clientX,win.getBoundingClientRect());
+        win.classList.add('dock-drop-'+dr.target);
+        return;
+      }
       const appEl=document.getElementById('app');
       if(!appEl||!appEl.contains(e.target)) return;
       const r=appEl.getBoundingClientRect(), box={left:r.left,width:r.width};
@@ -151,7 +162,8 @@ class InputBinding {
       const dr=app.drag; if(!dr||dr.type!=='dock') return;
       e.preventDefault(); e.stopPropagation(); clear(); app.drag=null;
       if(!dr.target) return;                                       // FR-PDK-35
-      app.layout.dock.setPanelDock(dockMove(app.layout.dock.panelDock(),dr.panel,dr.target.side,dr.target.index));
+      if(dr.panel==='repoSide') app.layout.dock.setRepoSideDock(dr.target);
+      else app.layout.dock.setPanelDock(dockMove(app.layout.dock.panelDock(),dr.panel,dr.target.side,dr.target.index));
     },true);
     document.addEventListener('dragend',()=>{
       const dr=app.drag; if(!dr||dr.type!=='dock') return;

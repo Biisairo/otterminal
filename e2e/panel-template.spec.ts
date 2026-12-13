@@ -79,26 +79,25 @@ test.describe('모바일 — 같은 시트 (FR-PNT-10~14)', () => {
     await mobile(page);
     // 전환 중의 자리를 잰다 — 전환이 있다는 것이 재는 대상이다.
     const mid = (sel: string, open: string) => page.evaluate(([s, o]) => new Promise<number>((res) => {
-      (document.querySelector(o) as HTMLElement).click();
+      (document.getElementById(o) as HTMLElement).click();
       requestAnimationFrame(() => requestAnimationFrame(() => res(document.querySelector(s)!.getBoundingClientRect().left)));
     }), [sel, open]);
 
-    const barTop = await page.evaluate(() => document.getElementById('m-bottom-bar')!.getBoundingClientRect().top);
-    const dMid = await mid('#sidebar', '#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+    const dMid = await mid('#sidebar', 'm-drawer-toggle');
     expect(dMid).toBeLessThan(0);
     await expect.poll(async () => (await box(page, '#sidebar')).left).toBe(0);
     const d = await box(page, '#sidebar');
     expect(d.width).toBe(MOBILE.width);
-    expect(d.height).toBe(barTop);
+    expect(d.height).toBe(MOBILE.height);
     await page.keyboard.press('Escape');
     await expect(page.locator('#sidebar')).toBeHidden();
 
-    const aMid = await mid('#agents-panel', '#m-bottom-bar .m-bb-btn[data-m-tab="agents"]');
+    const aMid = await mid('#agents-panel', 'm-act-btn');
     expect(aMid).toBeGreaterThan(0);
     await expect.poll(async () => (await box(page, '#agents-panel')).left).toBe(0);
     const a = await box(page, '#agents-panel');
     expect(a.width).toBe(MOBILE.width);
-    expect(a.height).toBe(barTop);
+    expect(a.height).toBe(MOBILE.height);
   });
 
   test('TC-PNT-6: 닫힌 두 시트는 보이지 않는다', async ({ page }) => {
@@ -107,27 +106,35 @@ test.describe('모바일 — 같은 시트 (FR-PNT-10~14)', () => {
     await expect(page.locator('#agents-panel')).toBeHidden();
   });
 
-  test('TC-PNT-7: 두 시트의 머리 높이가 같다 (서랍의 탭 줄은 아래 막대가 맡는다, FR-WSU-70)', async ({ page }) => {
+  test('TC-PNT-7: 두 시트의 머리와 탭 높이가 같다', async ({ page }) => {
     await mobile(page);
-    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
+    await page.locator('#m-drawer-toggle').click();
     await expect.poll(async () => (await box(page, '#sidebar')).left).toBe(0);
     const touch = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--touch-min')));
     const sbHead = await box(page, '#sidebar > .ui-panel-head');
-    await expect(page.locator('#sb-tabs')).toBeHidden();
+    const sbTab = await box(page, '#sb-tabs .ui-panel-tab');
     await page.keyboard.press('Escape');
-    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
+    await page.locator('#m-act-btn').click();
     await expect.poll(async () => (await box(page, '#agents-panel')).left).toBe(0);
     const agHead = await box(page, '#agents-panel > .ui-panel-head');
+    const agTab = await box(page, '#agents-panel .ui-panel-tab');
     expect(sbHead.height).toBe(touch);
     expect(agHead.height).toBe(sbHead.height);
+    expect(agTab.height).toBe(sbTab.height);
   });
 
-  test('TC-PNT-8: 서랍에는 × 가 없고, 아래 막대의 작업 칸이 닫는다', async ({ page }) => {
+  test('TC-PNT-8: 서랍의 × 는 덮이지 않고, 누르면 닫힌다', async ({ page }) => {
     await mobile(page);
-    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
+    await page.locator('#m-drawer-toggle').click();
     await expect.poll(async () => (await box(page, '#sidebar')).left).toBe(0);
-    await expect(page.locator('#drawer-close')).toHaveCount(0);
-    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]').click();
+    const hit = await page.evaluate(() => {
+      const b = document.getElementById('drawer-close')!;
+      const r = b.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!at && b.contains(at);
+    });
+    expect(hit).toBe(true);
+    await page.locator('#drawer-close').click();
     await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
   });
 });
@@ -165,7 +172,7 @@ test.describe('모바일 Activity — 누른 뒤 (FR-PNT-15~17)', () => {
   test('TC-PNT-9: 에이전트 카드를 누르면 시트가 닫히고 그 탭이 포커스다', async ({ page }) => {
     await mobile(page);
     const id = await workingAgent(page);
-    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
+    await page.locator('#m-act-btn').click();
     await expect(panel(page)).toHaveClass(/open/);
     await page.locator(`#agents-panel .ag-card[data-toolid="${id}"]`).click();
     await expect(panel(page)).not.toHaveClass(/open/);
@@ -174,7 +181,7 @@ test.describe('모바일 Activity — 누른 뒤 (FR-PNT-15~17)', () => {
 
   test('TC-PNT-10: 탭 전환·새로고침·사용량 요약은 시트를 유지한다', async ({ page }) => {
     await mobile(page);
-    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
+    await page.locator('#m-act-btn').click();
     await expect(panel(page)).toHaveClass(/open/);
     await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
     await expect(page.locator('#agents-panel .ag-tab[data-sec="runs"]')).toHaveClass(/active/);
@@ -188,7 +195,7 @@ test.describe('모바일 Activity — 누른 뒤 (FR-PNT-15~17)', () => {
   test('TC-PNT-11: Runs 행은 닫고, 삭제 확인이 열린 행을 누르면(취소) 유지한다', async ({ page }) => {
     await mockRuns(page);
     await mobile(page);
-    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
+    await page.locator('#m-act-btn').click();
     await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
     const row = page.locator(`#agents-panel .runs-row[data-runid="${RUN.id}"]`);
     await expect(row).toBeVisible({ timeout: 10000 });

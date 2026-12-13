@@ -45,8 +45,8 @@ async function openEditorWindow(page: Page) {
     .poll(async () => page.evaluate(async (p) => {
       const app = (window as any).app;
       await app.testing.edReconcile?.();
-      app.testing.repoPick(p);
-      return app.testing.repoSel() === p ? p : '';
+      await app.testing.edOpenWindow(p);
+      return app.testing.edSearchRoot();
     }, fx()), { timeout: 15000 })
     .not.toBe('');
 }

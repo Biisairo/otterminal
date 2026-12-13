@@ -57,11 +57,11 @@ export async function openImageRoom(page: Page, opts: { mobile?: boolean; failUp
   if (opts.mobile) {
     await waitForInit(page, { mode: 'mobile', viewport: { width: 390, height: 844 } });
     await page.waitForSelector('body.mobile');
-    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
+    await page.locator('#m-drawer-toggle').click();
   } else {
     await waitForInit(page);
-    await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
   }
+  await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
   await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]').click();
   await expect(page.locator(VIEW + ' .chat-title')).toHaveText('#ops');
   return seen;

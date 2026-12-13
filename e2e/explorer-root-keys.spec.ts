@@ -56,7 +56,7 @@ const input = (page: Page) => page.locator('.ed-tree .ed-input');
 const notesRoot = (page: Page) => page.evaluate(() => (window as any).app.testing.edNotes() as string);
 const sel = (page: Page) => page.evaluate(() => {
   const a = (window as any).app;
-  const t = a.testing.edTree(a.testing.repoSel());
+  const t = a.testing.edTree(a.testing.aw());
   return t ? t._sel : null;
 });
 
@@ -316,7 +316,7 @@ test.describe('묶음 D — 메모장은 다른 explorer 와 같다 (FR-M9-22·2
       const name = 'm9dir-' + Date.now();
       await page.evaluate(() => {
         const a = (window as any).app;
-        a.testing.edTree(a.testing.repoSel()).edits.startCreate(true);
+        a.testing.edTree(a.testing.aw()).edits.startCreate(true);
       });
       await expect(input(page)).toBeVisible();
       await input(page).fill(name);
@@ -337,6 +337,37 @@ test.describe('묶음 D — 메모장은 다른 explorer 와 같다 (FR-M9-22·2
       await expect(row(page, j(notes, name))).toBeVisible({ timeout: 10000 });
     });
 
+  // FR-M9-22: 고정 행은 저장소가 아니다 — Changes 는 언제나 빈 표면이다.
+  //
+  // **재는 것은 탭의 수와 정체다.** "Changes 가 안 보인다" 만 재면 그것을 숨기는
+  // 아무 경로에나 초록을 준다 (M9_PROGRESS §2-12) — 기본 side 가 Explorer 로
+  // 떨어졌는지, 저장소 창에서는 둘이 그대로인지를 함께 본다.
+  test('V-M9-22 (FR-M9-22): 고정 행에는 Explorer 탭만 선다. 저장소 창에는 둘 다',
+    async ({ page, request }) => {
+      const root = mkRoot('d5');
+      await enterExplorer(page, request, root);
+
+      const tabs = page.locator('#area .ed-win .ed-side .ed-side-tab:not([hidden])');
+      const notes = await notesRoot(page);
+      await openExplorerAt(page, notes);
+      await expect(tabs, '메모장에 탭이 하나가 아니다').toHaveCount(1);
+      await expect(tabs.first()).toHaveAttribute('data-side', 'explorer');
+      expect(await page.evaluate(() => {
+        const a = (window as any).app;
+        return a.testing.edSideOf(a.testing.aw());
+      }), '메모장의 기본 side 가 explorer 가 아니다').toBe('explorer');
+
+      const home = await page.evaluate(() => (window as any).app.testing.edHome() as string);
+      expect(home, '홈 루트가 없다').toBeTruthy();
+      await openExplorerAt(page, home);
+      await expect(tabs, '홈에 탭이 하나가 아니다').toHaveCount(1);
+      await expect(tabs.first()).toHaveAttribute('data-side', 'explorer');
+
+      // 저장소가 아닌 **일반** 루트는 건드리지 않는다 — 그쪽은 `git init` 하면
+      // Changes 가 뜻을 갖는다. 가르는 것은 "고정 행인가" 다.
+      await openExplorerAt(page, root);
+      await expect(tabs, '일반 루트의 탭이 줄었다').toHaveCount(2);
+    });
 });
 
 // ── 묶음 E — 탭 바 여백 더블클릭 (U-11) ──────────────────
@@ -406,6 +437,24 @@ test.describe('묶음 E — 탭 바 여백 더블클릭 (FR-EXR-40~43)', () => {
         .toHaveCount(before + 1, { timeout: 10000 });
     });
 
+  test('V-EXR-43 (FR-EXR-44): Editor 창의 탭 바 여백은 탭을 만들지 않는다',
+    async ({ page, request }) => {
+      const root = mkRoot('e4');
+      await enterExplorer(page, request, root);
+      // Editor 창은 파일을 열기 전까지 **pane 이 하나도 없다** (FR-EDT-55) —
+      // 탭 바가 서려면 먼저 열어야 한다.
+      await row(page, j(root, 'a.txt')).dblclick();
+      await expect(page.locator('#area .pn.focused .pn-tabs')).toBeVisible({ timeout: 15000 });
+
+      const tabs = page.locator('#area .pn.focused .pn-tab');
+      const before = await tabs.count();
+      // 그 창에는 `+` 자리도 없다 (FR-GIT-180·FR-EDT-54) — 같은 판정이어야 한다.
+      await expect(page.locator('#area .pn.focused .pn-tab-add')).toHaveCount(0);
+
+      await dblBlankTabs(page);
+
+      await expect(tabs).toHaveCount(before);
+    });
 });
 
 // ── 묶음 F — 탐색기의 키보드 길 (U-14) ───────────────────
@@ -428,7 +477,8 @@ test.describe('묶음 F — 탐색기의 키보드 길 (FR-EXR-50~57)', () => {
       expect(await page.evaluate((s) => !!document.activeElement?.closest(s), ED_SEL.surface)).toBe(true);
 
       await row(page, j(root, 'b.txt')).click();
-      // 포커스 복원은 다음 프레임이다 (FR-EXR-58 / `_restoreOwnFocus`).
+      // 포커스 복원은 다음 프레임이다 (FR-EXR-58 / `_restoreOwnFocus`) — 클릭이
+      // 미리보기를 열고 그 render 가 `.ed-win` 을 떼었다 붙이기 때문이다.
       await expect.poll(() => page.evaluate(() =>
         !!document.activeElement?.closest('.ed-explorer')), { timeout: 10000 }).toBe(true);
     });

@@ -104,7 +104,7 @@ async function enter(page: Page, request: APIRequestContext) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, ROOT);
   await openExplorerSide(page);
@@ -154,54 +154,26 @@ test.describe('문서 렌더 뷰', () => {
   });
 
   // V-DRV-2 · V-DRV-3
-  test('버튼이 칸을 나누지 않고 포커스 칸에 렌더 탭을 열고, 소스 탭과 함께 산다', async ({ page }) => {
+  test('버튼이 옆 칸에 렌더 탭을 열고, 소스 탭과 함께 산다', async ({ page }) => {
     await openFile(page, 'doc.md');
     await expect(page.locator('#area .pn')).toHaveCount(1);
     await page.locator(RENDER_BTN).click();
+    // 형제 칸이 없었으므로 나뉜다 (FR-DRV-8).
+    await expect(page.locator('#area .pn')).toHaveCount(2);
     await expect(page.locator(RENDER_BODY)).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('#area .pn')).toHaveCount(1);
+    // 소스도 여전히 보인다 — 대체가 아니라 나란히다.
+    await expect(page.locator(`.file-editor.vis ${ED_SEL.surface}`).first()).toBeVisible();
     const kinds = await page.evaluate(() => {
       const a = (window as any).app;
       const out: any[] = [];
       for (const pn of a.testing.flattenPanes(a.testing.aw().layout))
-        for (const t of pn.tabs || []) if (t.type !== 'terminal')
-          out.push({ type: t.type, render: !!t.render, active: pn.id === a.focused && t.id === a.slot.paneTab(pn, 0) });
+        for (const t of pn.tabs || []) out.push({ type: t.type, render: !!t.render });
       return out;
     });
     expect(kinds).toHaveLength(2);
-    expect(kinds.find(k => k.render)!.active).toBeTruthy();
     expect(kinds.filter(k => k.render)).toHaveLength(1);
     // FR-DRV-9: 새 탭 타입을 만들지 않았다.
     expect(kinds.every(k => k.type === 'editor')).toBeTruthy();
-  });
-
-  test('다른 칸에 있던 렌더 탭은 포커스 칸으로 옮겨 온다 — 둘로 늘지 않는다', async ({ page }) => {
-    await openFile(page, 'doc.md');
-    await page.locator(RENDER_BTN).click();
-    await expect(page.locator(RENDER_BODY)).toBeVisible({ timeout: 15000 });
-    await page.evaluate(() => {
-      const a = (window as any).app;
-      const pn = a.testing.flattenPanes(a.testing.aw().layout)[0];
-      const r = pn.tabs.find((x: any) => x.render);
-      a.layout.dnd.splitPaneWithTab(pn.id, r.id, pn.id, 'right');
-    });
-    await expect(page.locator('#area .pn')).toHaveCount(2);
-    await page.evaluate(() => {
-      const a = (window as any).app;
-      const src = a.testing.flattenPanes(a.testing.aw().layout).find((p: any) => p.tabs.some((x: any) => x.type === 'editor' && !x.render));
-      a.focus.setFocusState(src.id, a.testing.aw());
-      a.slot.paneTabSet(src, src.tabs.find((x: any) => x.type === 'editor' && !x.render).id);
-      a.render();
-    });
-    await page.locator(RENDER_BTN).click();
-    await expect(page.locator('#area .pn')).toHaveCount(1);
-    const where = await page.evaluate(() => {
-      const a = (window as any).app;
-      const all = a.testing.flattenPanes(a.testing.aw().layout).flatMap((p: any) => p.tabs.filter((x: any) => x.render).map(() => p.id));
-      return { n: all.length, focused: all[0] === a.focused };
-    });
-    expect(where).toEqual({ n: 1, focused: true });
-    await expect(page.locator(RENDER_BODY)).toBeVisible({ timeout: 15000 });
   });
 
   // V-DRV-4
@@ -286,7 +258,7 @@ test.describe('문서 렌더 뷰', () => {
     await page.evaluate(() => {
       const a = (window as any).app;
       for (const pn of a.testing.flattenPanes(a.testing.aw().layout)) {
-        const t = (pn.tabs || []).find((x: any) => x.type === 'editor' && !x.render);
+        const t = (pn.tabs || []).find((x: any) => !x.render);
         if (t) { a.layout.tabOps.closeTab(pn.id, t.id); return }
       }
     });
@@ -434,19 +406,9 @@ test.describe('문서 렌더 뷰', () => {
   });
 
   // FR-DRV-44: 소스를 스크롤하면 렌더가 그 자리를 따라간다.
-  test('나란히 놓으면 소스를 스크롤할 때 렌더가 따라간다', async ({ page }) => {
+  test('소스를 스크롤하면 렌더가 따라간다', async ({ page }) => {
     await openFile(page, 'links.md');
     await page.locator(RENDER_BTN).click();
-    await page.evaluate(() => {
-      const a = (window as any).app;
-      const pn = a.testing.flattenPanes(a.testing.aw().layout)[0];
-      a.layout.dnd.splitPaneWithTab(pn.id, pn.tabs.find((x: any) => x.render).id, pn.id, 'right');
-      const src = a.testing.flattenPanes(a.testing.aw().layout).find((p: any) => p.tabs.some((x: any) => x.type === 'editor' && !x.render));
-      a.slot.paneTabSet(src, src.tabs.find((x: any) => x.type === 'editor' && !x.render).id);
-      a.render();
-    });
-    await expect(page.locator('#area .pn')).toHaveCount(2);
-    await expect(page.locator(`.file-editor.vis ${ED_SEL.surface}`).first()).toBeVisible({ timeout: 15000 });
     await expect(page.locator(RENDER_BODY + ' h1')).toHaveText('위', { timeout: 15000 });
     expect(await page.locator(RENDER_BODY).evaluate((el) => el.scrollTop)).toBe(0);
     // 소스를 아래로 옮긴다 — 렌더가 그 줄의 블록으로 따라와야 한다.

@@ -6,7 +6,7 @@
 }
 /* PANEL_TEMPLATE_SRS FR-PNT-10: 폭과 경계는 데스크톱의 것이다 — 모바일에서는 패널 템플릿의 시트가 정한다(style-panel.css). */
 body:not(.mobile) #sidebar{
-  width:var(--sb-w,min(280px,40vw));min-width:var(--sb-w,min(280px,40vw)); /* UI_POLISH_SRS FR-UIP-2 */
+  width:var(--sb-w,200px);min-width:var(--sb-w,200px); /* UI_POLISH_SRS FR-UIP-2 */
   border-right:1px solid var(--border-strong);
 }
 /* UX_REVISION_SRS FR-BLP-7: 목록 컨테이너. 탭이 한 번에 하나만 보이므로 목록은
@@ -54,10 +54,6 @@ body:not(.mobile) #sidebar{
 .ag-card .ag-line{pointer-events:none}
 .ag-card .ag-more{pointer-events:auto}
 .sbl-x:hover{color:var(--danger-text);background:var(--danger-strong)}
-body:not(.mobile) #sidebar:not([data-rail]) #windows .si{position:relative}
-body:not(.mobile) #sidebar:not([data-rail]) #windows .si>:is(.sbl-more,.sbl-x){position:absolute;top:0;bottom:0;right:var(--sp-5);margin:auto 0}
-body:not(.mobile) #sidebar:not([data-rail]) #windows .si>.sbl-more{right:calc(var(--sp-5) + var(--sbl-hit))}
-body:not(.mobile) #sidebar:not([data-rail]) #windows .si:is(:hover,:focus-visible,.active){padding-right:calc(var(--sp-5) + 2 * var(--sbl-hit) + var(--sp-4))}
 /* 배지는 창 목록에 아직 없지만 자리는 공통이다 — 다음 탭이 그냥 쓴다. */
 /* UI_POLISH_SRS FR-UIP-6: 개수는 글자다 (`.ui-count` 와 같은 값). */
 .sbl-badge{
@@ -212,7 +208,7 @@ html[data-sb-side="right"] #sb-handle::before{left:calc(var(--ui-resize-hit) * -
    (FR-SBC-5) 그때 `body` 는 아직 없다.
 
    FR-SBC-20: 모바일에서는 걸리지 않는다. 모바일에서 사이드바는 드로어이고
-   (§2.4) 여는 손잡이를 `#m-bottom-bar` 가 이미 갖고 있다 — 두 규약이 겹치면
+   (§2.4) 여는 손잡이를 `#m-drawer-toggle` 이 이미 갖고 있다 — 두 규약이 겹치면
    드로어를 연 채 접힌 상태가 된다. 규칙마다 되돌리는 대신 아예 걸리지 않게 한다.
 
    REFACTOR3_FE_REST4_SRS FU-8: 규칙이 보는 것은 접힘 클래스가 아니라 **레일 표식** `#sidebar[data-rail]` 이다.
@@ -253,7 +249,6 @@ html[data-sb-side="right"] #sb-handle::before{left:calc(var(--ui-resize-hit) * -
    새 — 여백·간격 `--sp-1`(이름 칸 28px), 이름 굵기는 고름과 무관하게 하나 / 이유 — 굵기가 갈리면 글자 폭이 갈려
    경계에 걸린 이름의 줄 수가 고름에 따라 바뀐다. 고른 행은 바탕색과 점 색이 말한다. */
 #sidebar[data-rail] .sbl-item{padding:0 var(--sp-1);gap:var(--sp-1)}
-#sidebar[data-rail] .sbl-item>.state-icon{display:none}
 #sidebar[data-rail] .sbl-item.active .sbl-name{font-weight:inherit}
 /* FR-RAL-2 (개정, 2026-09-08 접수): **첫 글자가 아니라 이름이다.**
 
@@ -283,9 +278,6 @@ html[data-sb-side="right"] #sb-handle::before{left:calc(var(--ui-resize-hit) * -
 #sidebar[data-rail] .sbl-item.has-badge:not(.attn):not(.si-group) .sbl-dot{
   background:var(--accent);
 }
-#sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.working) .sbl-dot{background:var(--accent2)}
-#sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.waiting) .sbl-dot{background:var(--attn-text)}
-#sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.done) .sbl-dot{background:var(--text-bright)}
 /* RAIL_CHAT_USAGE_SRS FR-RCU-1·2 (D-RCU-1): 채팅 탭도 창 목록과 같은 말씨다 — 방은 아이콘과 두 줄 이름, 사람은 두 줄 이름.
    이전: 이 레일에 채팅 규칙이 없어 구역 제목·빈 안내가 한 글자씩 세로로 꺾이고 온라인 이름이 잘렸다
          (규칙은 채팅이 떠난 `#agents-panel[data-rail]` 에 남아 있었다 — CHAT_WINDOW_SRS D-7) /

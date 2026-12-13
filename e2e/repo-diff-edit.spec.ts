@@ -57,13 +57,13 @@ async function enter(page: Page, request: APIRequestContext, root: string) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, root);
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
   // Changes 사이드로 옮겨 변경 목록을 띄운다.
-  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
-  await expect(page.locator('#sidebar .ed-side .git-view.git-changes'))
+  await page.locator('.ed-side-tab[data-side="changes"]').click();
+  await expect(page.locator('#area .ed-side .git-view.git-changes'))
     .toBeVisible({ timeout: 10000 });
 }
 
@@ -72,10 +72,10 @@ declare const GIT_AXIS_READONLY_WHY: Record<string, string>;
 declare const GIT_AXIS: Record<string, string>;
 
 const row = (page: Page, group: string, p: string) =>
-  page.locator(`#sidebar .ed-side .git-group[data-group="${group}"] .git-file[data-path="${cssPath(p)}"]`);
-const diffTab = (page: Page) => page.locator('#area .pn-tab[data-git-view="diff"]');
+  page.locator(`#area .ed-side .git-group[data-group="${group}"] .git-file[data-path="${cssPath(p)}"]`);
+const diffTab = (page: Page) => page.locator('#area .ed-area .pn-tab[data-git-view="diff"]');
 const modified = (page: Page) =>
-  page.locator(`#area .git-diff ${ED_SEL.diffModified}`);
+  page.locator(`#area .ed-area .git-diff ${ED_SEL.diffModified}`);
 
 test.describe('묶음 D — diff 편집 (FR-RTU-50~56)', () => {
   test('D1 (V-RTU-50·54): unstaged 는 오른쪽이 편집 가능하다', async ({ page, request }) => {
@@ -166,7 +166,7 @@ test.describe('묶음 D — diff 편집 (FR-RTU-50~56)', () => {
 
       // ① 새 파일 — index 에 없다. 편집기 탭이며 미리보기다 (FR-RTU-40·41).
       await row(page, 'working', name).click();
-      const tab = page.locator('#area .pn-tab', { hasText: name });
+      const tab = page.locator('#area .ed-area .pn-tab', { hasText: name });
       await expect(tab).toHaveCount(1, { timeout: 10000 });
       await expect(tab).not.toHaveAttribute('data-git-view', /.*/);
       await expect(diffTab(page)).toHaveCount(0);
@@ -191,7 +191,7 @@ test.describe('묶음 D — diff 편집 (FR-RTU-50~56)', () => {
       await expect(row(page, 'staged', name).locator('.git-file-st'))
         .toHaveText('A', { timeout: 20000 });
       await row(page, 'staged', name).click();
-      await expect(page.locator('#area .pn-tab', { hasText: name }))
+      await expect(page.locator('#area .ed-area .pn-tab', { hasText: name }))
         .toHaveCount(1, { timeout: 15000 });
     });
 });
@@ -225,7 +225,7 @@ test.describe('묶음 E — 닫을 때의 확인 (FR-RTU-103)', () => {
       const ov = page.locator('.confirm-overlay');
       await expect(ov).toBeVisible({ timeout: 10000 });
       await expect(ov.locator('.confirm-msg'))
-        .toHaveText('mod.txt에 저장되지 않은 변경사항이 있습니다');
+        .toHaveText('저장되지 않은 변경사항이 있습니다.');
       await expect(ov.locator('.confirm-save')).toHaveText('저장 후 닫기');
 
       // 취소 — 탭도 편집도 그대로여야 한다.

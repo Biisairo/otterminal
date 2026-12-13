@@ -25,7 +25,7 @@ test.afterAll(() => {
 const fx = (name: string) => realPath(join(FIXTURES, name));
 
 const copyFx = makeCopyFx(FIXTURES);
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const diff = (page: Page) => page.locator('#area .pn-body .git-view.git-diff');
 const row = (page: Page, group: string, path: string) =>
   changes(page).locator(`.git-group[data-group="${group}"] .git-file[data-path="${cssPath(path)}"]`);
@@ -129,7 +129,7 @@ test.describe('묶음 F — Diff 뷰', () => {
 
   test('D4 (V11): side-by-side ↔ unified 전환이 동작한다', async ({ page }) => {
     const repo = fx('basic');
-    // **폭을 넓힌다.** 사이드바가 폭을 쓰므로 기본 1280 뷰포트에서는
+    // **폭을 넓힌다.** Repo 창의 사이드가 260px 을 쓰므로 기본 1280 뷰포트에서는
     // 본문이 inline 임계(900) 아래로 떨어진다 — 이 시험이 재는 것은 모드 전환
     // 이지 폭 접힘이 아니다 (그쪽은 D5).
     await page.setViewportSize({ width: 1400, height: 800 });
@@ -153,7 +153,7 @@ test.describe('묶음 F — Diff 뷰', () => {
     await expect(diffEditor(page)).toHaveClass(/side-by-side/);
   });
 
-  test('D5 (V11, AU-06): 폭이 기준(720px) 아래면 inline 으로 그리고, 나란히 단추는 흐려져 이유를 말한다', async ({ page }) => {
+  test('D5 (V11): 폭을 900px 아래로 줄이면 inline 으로 전환된다', async ({ page }) => {
     const repo = fx('basic');
     await page.setViewportSize({ width: 1400, height: 800 });
     await waitForInit(page);
@@ -161,23 +161,16 @@ test.describe('묶음 F — Diff 뷰', () => {
     await row(page, 'working', 'tracked.txt').click();
     await expect(diffEditor(page)).toBeVisible({ timeout: 20000 });
     await expect(diffEditor(page)).toHaveClass(/side-by-side/);
-    const sideBtn = diff(page).locator('.git-diff-mode button[data-mode="side"]');
-    await expect(sideBtn).not.toHaveAttribute('aria-disabled', 'true');
-    const narrowTip = await page.evaluate(() => (window as any).t('tip.git_diff_mode_narrow', { px: 720 }));
 
-    await page.setViewportSize({ width: 1100, height: 800 });
-    await expect(diffEditor(page)).toHaveClass(/side-by-side/);
-
+    // GIT_DIFF_INLINE_BREAKPOINT = 900. 사이드바를 뺀
+    // diff 폭이 그 아래로 떨어지면 useInlineViewWhenSpaceIsLimited 가 걸린다.
     await page.setViewportSize({ width: 820, height: 800 });
     await expect(diffEditor(page)).not.toHaveClass(/side-by-side/);
+    // 모드 자체는 여전히 side-by-side 다 — 폭 때문에 접힌 것이다.
     await expect(diff(page).locator('.git-diff-mode button[aria-pressed="true"]')).toHaveAttribute('data-mode', 'side');
-    await expect(sideBtn).toHaveAttribute('aria-disabled', 'true');
-    await expect(sideBtn).toHaveClass(/\bdisabled\b/);
-    await expect(sideBtn).toHaveAttribute('title', narrowTip);
 
     await page.setViewportSize({ width: 1400, height: 800 });
     await expect(diffEditor(page)).toHaveClass(/side-by-side/);
-    await expect(sideBtn).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   test('D6 (V11): 공백무시 토글이 동작한다', async ({ page }) => {
@@ -243,7 +236,7 @@ test.describe('묶음 F — Diff 뷰', () => {
 
   /**
    * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-72).** 리포 전환은 이제 **창 전환**이므로
-   * `gitPanel.setRepo` 는 `root` 가 있는 패널에서 조기 반환한다 — 그 자리에 두면
+   * `gitPanel.setRepo` 는 Repo 창의 패널에서 조기 반환한다 — 그 자리에 두면
    * 아무 일도 하지 않는 왕복만 되풀이하는 시험이 된다. 그리고 패널이 창마다
    * 유지되므로(FR-RTU-61) 기준선은 **두 창이 다 선 뒤에** 재야 한다.
    */

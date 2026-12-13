@@ -63,10 +63,10 @@ async function measure(page: Page, scope: string) {
 async function gurOpenChanges(page: Page, repo: string) {
   await openGit(page, repo);
   await page.evaluate(() => (window as any).app.gitPanel.selection.openView('changes'));
-  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
-const gurFiles = (page: Page) => page.locator('#sidebar .ed-side .git-file');
+const gurFiles = (page: Page) => page.locator('#area .ed-side .git-file');
 
 async function gurWaitFiles(page: Page, min = 1) {
   await expect.poll(() => gurFiles(page).count(), { timeout: 20000 }).toBeGreaterThanOrEqual(min);
@@ -83,7 +83,7 @@ test.describe('UI 개정 — 컨트롤 치수 (FR-GIT-195~199)', () => {
     // **Git 표면이 둘이 됐다** (REPO_TAB_UNIFY_SRS FR-RTU-11): Changes 는 창의
     // 사이드, 나머지 뷰는 본문의 탭이다. 치수 하한은 표면의 자리와 무관하므로
     // 둘 다 잰다 — 사이드만 재면 뷰 탭의 버튼이 검사를 벗어난다.
-    const m = (await measure(page, '#sidebar'))!;
+    const m = (await measure(page, '#area .ed-win'))!;
     expect(m.buttons.length).toBeGreaterThan(5);
 
     const tooSmall = m.buttons.filter((b) => b.w < MIN_HIT || b.h < MIN_HIT);
@@ -180,10 +180,10 @@ test.describe('UI 개정 — 컨트롤 치수 (FR-GIT-195~199)', () => {
       a.render();
       a.gitPanel.selection.openView('changes');
     });
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
     await gurWaitFiles(page, 3);
 
-    const m = (await measure(page, '#sidebar'))!;
+    const m = (await measure(page, '#area .ed-win'))!;
     expect(m.buttons.length, '잴 버튼이 없다').toBeGreaterThan(5);
     expect(m.rows.length, '잴 행이 없다').toBeGreaterThanOrEqual(3);
     const tooSmall = m.buttons.filter((b) => b.w < MIN_HIT || b.h < MIN_HIT);
@@ -239,7 +239,7 @@ test.describe('UI 개정 — 버튼 라벨 (FR-GIT-200~202 → FR-UIP-11·12)', 
     const hangul = /[가-힣]/;
     // Git 표면은 사이드 + 본문 둘이다 (FR-RTU-11) — V80 과 같은 근거.
     const labels = await page.evaluate(() =>
-      [...document.querySelectorAll('#sidebar .ed-side button, #area button')]
+      [...document.querySelectorAll('#area .ed-win button')]
         .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
         .map((e) => (e.textContent || '').trim()));
     // UX_AUDIT_FIX_SRS FR-UXF-40 로 개정: 이전 부록 A 낱말만 / 지금 §3.5.2 의 화면 이름도 / 이유 뷰·사이드 이름이 한국어가 됐다
@@ -334,7 +334,7 @@ test.describe('UI 개정 — 라디오 (FR-GIT-203~206)', () => {
     await waitForInit(page);
     await gurOpenChanges(page, gurFx('with-remote'));
     // Pull 의 `▾` 옵션 다이얼로그가 라디오를 쓴다 (constants.js 의 pull 옵션).
-    await page.locator('#sidebar .ed-side .git-remote-more[data-remote="pull"]').click();
+    await page.locator('#area .ed-side .git-remote-more[data-remote="pull"]').click();
     const radios = page.locator('.git-dialog input[type="radio"]');
     await expect(radios.first()).toBeVisible({ timeout: 15000 });
 

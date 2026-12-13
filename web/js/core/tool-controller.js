@@ -129,7 +129,6 @@ class ToolController extends Controller {
     if(!el.dataset.readyTitle) el.dataset.readyTitle=el.title;
     const off=!!st&&!st.ready;
     el.toggleAttribute('data-unavailable',off);
-    if(off) el.setAttribute('aria-disabled','true'); else el.removeAttribute('aria-disabled');
     el.title=off?(TIP_SBX_UNAVAILABLE[st.state]||TIP_SBX_UNAVAILABLE.missing):el.dataset.readyTitle;
   }
 

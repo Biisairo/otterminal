@@ -104,11 +104,83 @@ class EditorSync extends Controller {
     this.app.editor.section._edAfterChange();
   }
 
-  _edReconcile(){
-    if(!this.app.editor.edOn()) return;
+  // ── 창의 재조정 (FR-EDT-42·43 / D-14) ──
+
+  _edMkWindow(root){
+    // FR-EDT-42(2)·55: `layout:null` 로 태어난다. pane 이 **없는** 것이지 빈
+    // pane 이 있는 것이 아니다. 이 창이 살아남는 근거는 FR-EDT-49 의 필터다.
+    return {id:newEntityId(),name:this.app.editor.edName(root),type:WINDOW_TYPE_EDITOR,
+      editor:{root},layout:null};
+  }
+
+  /**
+   * FR-EDT-42: 창의 생성·소멸은 **멱등한 재조정**이다.
+   *
+   * 창을 만드는 주체는 브라우저인데(§2.3) 목록 변경은 SSE 로 모든 브라우저에
+   * 도달한다. 게이팅이 없으면 브라우저 수만큼 같은 루트의 창이 생기고, 단일
+   * 실행자 지명은 `POST /api/commands` 경로에만 있어 여기 쓸 수 없다. 그래서
+   * **결정론적 중복 제거**가 그 자리를 대신한다 — 어느 브라우저가 먼저 쓰든
+   * 수렴하는 값이 같다 (D-14).
+   *
+   * 바뀐 창 수를 돌려준다. 저장은 호출자가 한다 (`_migrateGitWindow` 와 같은 규약).
+   */
+  _edReconcile(list){
+    if(!this.app.editor.edOn()) return 0;
     this.edMirror();
-    this._edReapTrees();
+    const ws=list||this.app.ws.windows;
+    if(!Array.isArray(ws)) return 0;
+    const want=this.app.editor.edRoots();
+    const wantSet=new Set(want);
+    const keep=new Map(),drop=new Set();
+    for(const s of ws){
+      if(!this.app.editor.isEditorWin(s)) continue;
+      const root=this.app.editor.edRootOf(s);
+      // ③ 집합에 없는 루트의 창은 지운다.
+      if(!root||!wantSet.has(root)){drop.add(s);continue}
+      const cur=keep.get(root);
+      if(!cur){keep.set(root,s);continue}
+      // ④ 같은 루트가 둘이면 id 사전순으로 앞선 하나만 남긴다.
+      if(s.id<cur.id){keep.set(root,s);drop.add(cur)} else drop.add(s);
+    }
+    let n=0;
+    // WORKBENCH_REVIEW_SRS FR-WBR-40: **저장하지 않은 편집이 있는 창은 지우지
+    // 않는다.**
+    //
+    //   이전 동작: 루트가 목록에서 빠지면 창을 통째로 splice 했다. 그 순간 탭
+    //             id 가 사라져 렌더러의 회수기가 편집기를 파괴하고
+    //             `edDocDrop` 이 모델까지 dispose 한다 — 편집이 **묻지도
+    //             알리지도 않고** 사라졌다
+    //   새  동작: dirty 인 편집기가 있으면 그 창을 남긴다
+    //   이유:     탭을 닫을 때는 이미 묻고 있다 (`app-layout` 의 dirty 가드).
+    //             같은 손실을 다른 길에서 조용히 낼 이유가 없다
+    //
+    // **묻지 않는 이유는 NFR-WBR-3 이다** — 재조정은 SSE 로 아무 때나 불리는
+    // 비동기 반영이라 사용자의 답을 기다리는 동안 화면과 워크스페이스가 어긋난 채
+    // 멈춘다. **조용히 저장하지 않는 이유는 NFR-WBR-4** — 버리려던 내용이 디스크에
+    // 남는다. 그래서 미룬다: 저장하거나 되돌리면 다음 재조정이 거둔다 (FR-WBR-42).
+    const held=[];
+    for(const s of drop) if(this._edWinDirty(s)) held.push(s);
+    for(const s of held) drop.delete(s);
+    for(let i=ws.length-1;i>=0;i--) if(drop.has(ws[i])){ws.splice(i,1);n++}
+    // FR-WBR-41: 목록과 창이 어긋난 채 남으므로 그 이유가 화면에 없으면 "지웠는데
+    // 안 지워진다" 가 된다. 같은 창을 두고 되풀이해 알리지는 않는다.
+    if(held.length) this._edNotifyHeld(held);
+    // 미룰 것이 없어지면 다음에 다시 알릴 수 있어야 한다.
+    else this._edHeldKey='';
+    // ② 집합에 있는데 창이 없으면 만든다.
+    for(const root of want){
+      if(keep.has(root)) continue;
+      ws.push(this._edMkWindow(root));
+      n++;
+    }
+    // 이름은 루트에서 파생된다 — 홈이 바뀌면 root 창의 이름도 따라간다 (FR-EDT-17).
+    for(const[root,s] of keep){const nm=this.app.editor.edName(root);if(s.name!==nm){s.name=nm;n++}}
+    this._edReapTrees(ws);
+    // REPO_TAB_UNIFY_SRS FR-RTU-63: Git 패널도 창의 것이다 — 탐색기와 같은
+    // 자리에서 거둔다. 재조정은 창이 사라지는 것을 아는 유일한 자리이므로,
+    // 여기서 빠지면 볼 사람이 없는 패널이 편집기를 든 채 남는다.
     this.app.git.surfaces._gitPanelReap();
+    return n;
   }
 
   /**
@@ -136,9 +208,10 @@ class EditorSync extends Controller {
 
   // 이 창의 git 뷰 탭 중 저장하지 않은 편집을 든 것이 있는가 (FR-RTU-103).
   _edWinGitDirty(s){
+    const root=this.app.editor.edRootOf(s);
     for(const pn of this.app.flattenPanes(s.layout))
       for(const tab of (pn.tabs||[]))
-        if(tab&&tab.type===TAB_TYPE_GIT&&this.app.git.surfaces._gitViewDirty(tab.root,tab.gitView,true,tab.id)) return true;
+        if(tab&&tab.type===TAB_TYPE_GIT&&this.app.git.surfaces._gitViewDirty(root,tab.gitView,true,tab.id)) return true;
     return false;
   }
 
@@ -184,10 +257,11 @@ class EditorSync extends Controller {
     if(!s||!s.layout) return true;
     // FR-RTU-103: Diff 의 편집도 함께 저장한다 — `_edWinDirty` 가 그것을 세었으므로
     // 여기서 빠뜨리면 "저장하고 닫기" 가 일부만 저장한다.
+    const root=this.app.editor.edRootOf(s);
     let ok=true;
     for(const pn of this.app.flattenPanes(s.layout))
       for(const tab of (pn.tabs||[]))
-        if(tab&&tab.type===TAB_TYPE_GIT&&!await this.app.git.surfaces._gitViewSave(tab.root,tab.gitView,tab.id)) ok=false;
+        if(tab&&tab.type===TAB_TYPE_GIT&&!await this.app.git.surfaces._gitViewSave(root,tab.gitView,tab.id)) ok=false;
     if(!this.app.fileEditors) return ok;
     const ids=new Set();
     for(const pn of this.app.flattenPanes(s.layout))
@@ -214,10 +288,22 @@ class EditorSync extends Controller {
    */
   async _edSaveAll(){
     const s=this.app.tool.life.aw();
-    if(!s) return;
+    if(!this.app.editor.isEditorWin(s)) return;
     if(!this._edWinDirty(s)){ Toast.show(ED_SAVE_ALL_NONE,'ok'); return }
     const ok=await this._edWinSaveDirty(s);
     Toast.show(ok?ED_SAVE_ALL_OK:ED_SAVE_ALL_PARTIAL,ok?'ok':'err');
+  }
+
+  // FR-WBR-41: 미룬 사실을 알린다. 창 이름을 밝힌다 — 개수만 말하면 어느 것을
+  // 정리해야 하는지 알 수 없다 (FR-EDT-84 와 같은 근거).
+  _edNotifyHeld(held){
+    const names=held.map(s=>s&&s.name).filter(Boolean);
+    if(!names.length||!this.app.tool?._notify) return;
+    const key=names.slice().sort().join('\u0001');
+    // 재조정은 되풀이해 불린다 — 같은 창을 두고 매번 알리면 그것이 소음이다.
+    if(this._edHeldKey===key) return;
+    this._edHeldKey=key;
+    this.app.tool._notify(EDITOR_HELD_DIRTY.replace('%s',names.join(', ')));
   }
 
   /**
@@ -229,14 +315,18 @@ class EditorSync extends Controller {
    * 활성화될 때까지 `_edTrees` 에 남았다. 재조정은 창이 사라지는 것을 아는
    * 유일한 자리이므로 여기가 맞다.
    */
-  _edReapTrees(){
+  _edReapTrees(ws){
     if(!this.app._edTrees||!this.app._edTrees.size) return;
-    const alive=new Set(this.app.editor.edRoots());
-    for(const[root,tree] of this.app._edTrees){
-      if(alive.has(root)) continue;
+    const alive=new Set((ws||this.app.ws.windows||[]).map(s=>s&&s.id).filter(Boolean));
+    const n=this.app.slot.slotCount();
+    for(const[key,tree] of this.app._edTrees){
+      // FR-SVS-24: 키는 복합키다 — 창 id 와 칸을 갈라 본다.
+      const id=this.app.slot.slotBase(key);
+      // FR-SVS-23: 창이 사라졌거나 그 칸 자체가 사라졌으면 시선을 거둔다.
+      if(alive.has(id)&&this.app.slot._slotOf(key)<n) continue;
       tree.destroy();
-      this.app._edTrees.delete(root);
-      if(this.app.editor.open._edLastActive===root) this.app.editor.open._edLastActive=null;
+      this.app._edTrees.delete(key);
+      if(this.app.editor.open._edLastActive===id&&!this.app._edTrees.has(id)) this.app.editor.open._edLastActive=null;
     }
   }
 

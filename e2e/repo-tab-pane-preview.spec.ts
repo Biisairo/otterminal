@@ -1,5 +1,5 @@
 /**
- * UX_BATCH12_SRS §3.5f FR-RTB — 칸마다 미리보기 (묶음 1, 편집기).
+ * UX_BATCH12_SRS §3.5f FR-RTB — Repo 창의 탭: 칸마다 미리보기 (묶음 1, 편집기).
  *
  * TC-RTB-1: 미리보기는 지금 칸에 서고 다른 칸을 건드리지 않는다 (FR-RTB-1·2·4).
  * TC-RTB-2: 고정 계기 중 편집기 쪽 — 수정 시작·저장 (FR-RTB-6 ④⑤).
@@ -33,13 +33,13 @@ async function enter(page: Page, request: APIRequestContext) {
   expect(r.ok(), `editors/add 실패: ${await r.text()}`).toBeTruthy();
   await gotoWithEditors(page);
   await switchToEditorRoot(page, ROOT);
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
   await openExplorerSide(page);
   await expect(row(page, 'a.txt')).toBeVisible({ timeout: 10000 });
 }
 
 const row = (page: Page, n: string) =>
-  page.locator(`#sidebar .ed-side .ed-tree .ed-row[data-path="${cssPath(j(ROOT, n))}"]`);
+  page.locator(`#area .ed-side .ed-tree .ed-row[data-path="${cssPath(j(ROOT, n))}"]`);
 
 type PaneInfo = { id: string; tabs: { name: string; preview: boolean }[]; active: string };
 
@@ -51,7 +51,7 @@ async function panes(page: Page): Promise<{ focused: string; list: PaneInfo[] }>
       const act = pn.tabs.find((x: any) => x.id === pn.activeTab);
       return {
         id: pn.id,
-        tabs: pn.tabs.filter((x: any) => x.type !== 'terminal').map((x: any) => ({ name: String(x.filePath || '').split(/[\\/]/).pop(), preview: !!x.preview })),
+        tabs: pn.tabs.map((x: any) => ({ name: String(x.filePath || '').split(/[\\/]/).pop(), preview: !!x.preview })),
         active: act ? String(act.filePath || '').split(/[\\/]/).pop() : '',
       };
     });
@@ -68,7 +68,7 @@ async function twoPanes(page: Page) {
   await page.evaluate(() => {
     const a = (window as any).app;
     const pn = a.testing.flattenPanes(a.testing.aw().layout)[0];
-    const tab = pn.tabs.find((x: any) => String(x.filePath || '').endsWith('b.txt'));
+    const tab = pn.tabs[1];
     a.testing.splitPaneWithTab(pn.id, tab.id, pn.id, 'right');
   });
   await expect.poll(async () => (await panes(page)).list.length).toBe(2);
@@ -77,7 +77,7 @@ async function twoPanes(page: Page) {
   return p;
 }
 
-const paneTab = (page: Page, paneId: string) => page.locator(`#area .pn[data-paneid="${paneId}"] .pn-tab`);
+const paneTab = (page: Page, paneId: string) => page.locator(`#area .ed-area .pn[data-paneid="${paneId}"] .pn-tab`);
 
 test.describe('TC-RTB-1 — 미리보기는 지금 칸에 선다 (FR-RTB-1·2·4)', () => {
   test('오른쪽 칸 포커스에서 연 미리보기는 오른쪽 칸에 서고 왼쪽은 그대로다', async ({ page, request }) => {
@@ -161,7 +161,7 @@ test.describe('TC-RTB-2 — 편집기 미리보기의 고정 계기 (FR-RTB-6 �
     await enter(page, request);
     await row(page, 'a.txt').click();
     await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([{ name: 'a.txt', preview: true }]);
-    const text = page.locator(`#area ${ED_SEL.text}`).first();
+    const text = page.locator(`#area .ed-area ${ED_SEL.text}`).first();
     await expect(text).toContainText('a', { timeout: 10000 });
     await text.click();
     await page.keyboard.type('x');
@@ -172,7 +172,7 @@ test.describe('TC-RTB-2 — 편집기 미리보기의 고정 계기 (FR-RTB-6 �
     await enter(page, request);
     await row(page, 'a.txt').click();
     await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([{ name: 'a.txt', preview: true }]);
-    const text = page.locator(`#area ${ED_SEL.text}`).first();
+    const text = page.locator(`#area .ed-area ${ED_SEL.text}`).first();
     await expect(text).toContainText('a', { timeout: 10000 });
     await text.click();
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+s' : 'Control+s');

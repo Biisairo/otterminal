@@ -25,12 +25,12 @@ test.afterAll(() => {
 });
 
 const fx = (name: string) => realPath(join(FIXTURES, name));
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const hist = (page: Page) => page.locator('#area .pn-body .git-view.git-history');
 // UX_AUDIT_FIX_SRS FR-UXF-27 로 개정: 이전 사이드 탭 줄의 새로고침 단추를 잡았다 / 지금 단추가 없으므로
 // 어디에도 없다는 단정에 쓴다 / 이유 목록은 자동 관측으로만 바뀐다.
 const sideRefresh = (page: Page) =>
-  page.locator('#sidebar .ed-side .git-head-refresh');
+  page.locator('#area .ed-side .git-head-refresh');
 
 async function init(page: Page, mode: 'mobile' | 'desktop') {
   await page.context().addInitScript((m) => {
@@ -216,7 +216,7 @@ test.describe('데스크톱 — 머리의 자리와 History 이식', () => {
    * **V9 는 폐기됐다** (REPO_TAB_UNIFY_SRS FR-RTU-24 / D-RTU-18).
    *
    * "리포 없음" 은 옛 Git 창의 상태였다 — 그 창은 리포를 갈아타므로 아무것도
-   * 고르지 않은 순간이 있었다. `root` 가 있는 패널의 저장소는 **그 루트**이므로 비어 있을
+   * 고르지 않은 순간이 있었다. Repo 창의 저장소는 **창의 루트**이므로 비어 있을
    * 수 없고(`repo` getter 가 root 를 준다) `gitPanel.setRepo(null)` 은 조기
    * 반환한다. 그 자리를 대신하는 화면은 "이 폴더는 저장소가 아니다 + git init"
    * 이며 `repo-tab.spec.ts` C2 가 검증한다 (V-RTU-24·25).
@@ -255,7 +255,7 @@ test.describe('모바일 390px', () => {
     await page.waitForTimeout(800);
 
     // V10
-    const c = await overflow(page, '#sidebar .ed-side .git-view.git-changes');
+    const c = await overflow(page, '#area .ed-side .git-view.git-changes');
     expect(c.items).toEqual([]);
     expect(c.scrollW).toBe(c.clientW);
 
@@ -266,6 +266,8 @@ test.describe('모바일 390px', () => {
     expect(hHead).toBeLessThanOrEqual(108);
 
     // ── 본문 자리 ───────────────────────────────────────────────────
+    // MOBILE_UX_OVERHAUL_SRS FR-MUX-77 로 개정: Repo 창의 칸 순회(`#m-pane-next`)는 세그먼트의 `Editor` 가 대신한다.
+    await page.locator('#m-repo-seg [data-seg="editor"]').click();
     await clickGitView(page, 'history');
     await expect(hist(page).locator('.git-head-repo')).toHaveText('with-remote', { timeout: 10000 });
     // **예외 (`TEST-16`)**: 위와 같다.

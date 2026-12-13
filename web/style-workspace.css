@@ -127,7 +127,7 @@ body.mobile #attn-center{left:8px;right:8px !important;width:auto;min-width:0;ma
 .slot-body>.slot-empty-hint{display:none}
 .slot-empty>.slot-body>.slot-empty-hint{display:block;opacity:.45;font-size:var(--fs-md)}
 /* WEB_BRAND_ART_SRS FR-WBA-10: 메인 화면의 빈 자리는 otter-04 다. */
-.slot-empty-hint{--art:url(assets/brand/otter-04.svg);--art-w:var(--art-main-w);--art-ar:240/224}
+.slot-empty-hint,.chat-window-empty{--art:url(assets/brand/otter-04.svg);--art-w:var(--art-main-w);--art-ar:240/224}
 /* FR-WSL-32: 칸 사이마다 하나씩. 생김새와 히트 확장은 `#sb-handle` 과 같고,
    끄는 축만 방향을 따른다 — 창 안 분할의 `.sh` 가 이미 그렇게 갈라져 있다. */
 /* FR-STB-20·24: 슬롯 계층은 분할 손잡이(`.sh`, 3px·`--border`)와 **다른 색과
@@ -245,8 +245,7 @@ body.tabfix .pn-tab .pn-tab-x{flex:0 0 auto}
 .state-icon.working{color:var(--accent2)}
 .state-icon.waiting{color:var(--attn-text)}
 .state-icon.done{color:var(--text-bright)}
-body:not(.mobile) .pn-tab:not(:hover):not(:focus-visible)>.state-icon~.pn-tab-x{display:none}
-body:not(.mobile) .pn-tab:is(:hover,:focus-visible)>.state-icon{display:none}
+.pn-tab>.state-icon{margin-right:var(--sp-1)}
 .sbl-item>.state-icon{margin-left:var(--sp-2)}
 .pn-tab:hover{background:var(--accent-hover);color:var(--text)}
 .pn-tab.active{color:var(--text-bright);background:var(--accent-subtle);box-shadow:inset 0 -2px 0 var(--text-muted)}

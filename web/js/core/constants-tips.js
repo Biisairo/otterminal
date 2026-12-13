@@ -68,6 +68,10 @@ const TIP_ACCESS_DEL=t('tip.access_del');
 const TIP_SBX_MOUNT_DEL=t('tip.sbx_mount_del');
 const TIP_THEME_LIST=t('tip.theme_list');
 const TIP_THEME_PREVIEW=t('tip.theme_preview');
+const TIP_SIDEBAR_CLOSE=t('tip.sidebar_close');
+const TIP_MOBILE_ACTIVITY=t('tip.mobile_activity');
+// MOBILE_UX_OVERHAUL_SRS FR-MUX-75: 작업 중인 에이전트가 있으면 단추의 이름이 그 수를 말한다.
+const TIP_MOBILE_ACTIVITY_WORKING=t('tip.mobile_activity_working');
 // REFACTOR3_FE_FIX_SRS FR-FFX-1·4 (P8-2): 작업 중 점은 `aria-hidden` 이다 — 툴팁과 접근 이름이 대신 말한다.
 const TIP_STATE_SEP=' — ';
 const TIP_WORKING_COUNT=t('tip.working_count');

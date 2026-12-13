@@ -92,7 +92,7 @@
   <symbol id="i-bookmark" viewBox="0 0 24 24"><path class="t" d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
-  <symbol id="i-panes" viewBox="0 0 24 24"><rect class="t" x="3" y="3" width="18" height="18" rx="2"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M12 9v12"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
   <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
   <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
@@ -185,6 +185,7 @@
            (sidebar-tabs.js). 여기 비워 두는 것이 "새 탭 = 서술자 1개" 를 지키는
            자리다 — 탭이 늘어도 이 파일을 다시 열지 않는다. -->
       <div id="sb-tabs" class="ui-panel-tabs"></div>
+      <!-- FR-PNT-3·12: 끝 단추. 모바일의 닫기(`#drawer-close`)를 mobile-controller.js 가 여기 넣는다 — 모바일 본체(`mobile` 묶음)가 선 뒤에만이다(PERF 3.4.12.8). -->
       <div id="sb-acts" class="ui-panel-acts"></div>
     </div>
     <!-- UX_REVISION_SRS FR-BLP-5: 두 패널의 골격은 같다 — 액션 버튼 행이 먼저,
@@ -202,19 +203,21 @@
       </div>
       <div id="windows"></div>
     </div>
-    <div id="sb-repo-sec" hidden>
-      <div class="sb-repo-head" role="button" tabindex="0"><svg class="ui-icon ui-icon-sm sb-repo-chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"/></svg><span class="sb-repo-title" data-i18n="sidebar.repo_sec">Repositories</span><span class="sb-repo-sum"></span></div>
-      <div class="sb-repo-body">
+    <!-- REPO_TAB_UNIFY_SRS FR-RTU-1: `Git` 과 `Editor` 두 패널이 **하나**가 됐다.
+         목록이 이미 같은 집합이었기 때문이다 (§2.1) — `git.pinned` 와
+         `editors.list` 는 서버 연동이 한 번의 저장 안에서 함께 바꾼다.
+         FR-EDT-3: 패널 래퍼는 손으로 둔다 (§2.1, D-12).
+         FR-EDT-14: 고정 행(`~`·메모장)은 **패널의 최하단**이며 목록이 길어
+         스크롤이 생겨도 설정 버튼 바로 위에 남는다. -->
+    <div class="sb-panel" id="sb-panel-repo" hidden>
+      <!-- FR-BLP-8: `+ Add` 는 목록 **위**다 — `+ New` 와 같은 자리. -->
       <div class="sb-actions">
         <button id="repo-add" class="ui-btn" title="Add a repository or folder" data-i18n-title="html.repo_add_title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg><span class="ui-btn-label" data-i18n="html.btn_repo_add">Add</span></button>
       </div>
       <div id="repo-entries"></div>
       <div class="sbl-fixed-h" data-i18n="html.repo_fixed_head">Built-in</div>
       <div id="repo-root"></div>
-      </div>
     </div>
-    <div class="sb-panel" id="sb-panel-git" hidden></div>
-    <div class="sb-panel" id="sb-panel-explorer" hidden></div>
     <!-- CHAT_WINDOW_SRS FR-CW-21: `채팅` 탭의 본문 — 새 그룹 대화 · 방 · 온라인. 그리기는 chat-window.js 다. -->
     <div class="sb-panel" id="sb-panel-chat" hidden>
       <div id="chat-list" class="chat-list ui-scroll"></div>
@@ -268,7 +271,7 @@
       <!-- WINDOW_SLOTS_SRS FR-WSL-50: 창 **밖**을 쪼갠다 — 창 **안**을 쪼개는
            Split H·V 와 떨어진 자리다 (§7 R-3). 한계에 닿으면 비활성이 된다.
            리스너는 slot-ops.js 가 붙인다. -->
-      <!-- UX_BATCH12_SRS FR-RTR-13·14: 뒤로·앞으로. 슬롯 버튼의 왼쪽이며
+      <!-- UX_BATCH12_SRS FR-RTR-13·14: 뒤로·앞으로. Repo 창일 때만 선다. 슬롯 버튼의 왼쪽이며
            구분선으로 묶음이 갈린다. 갈 곳이 없으면 비활성이다. 칠하기는 renderer-chrome.js 다. -->
       <span class="nav-ctl desktop-only" id="nav-ctl" hidden>
         <button class="tbtn ui-btn ui-btn-icon ui-btn-sm nav-btn" id="nav-back" data-i18n-title="html.nav_back_title" data-i18n-shortcut="focusBack" aria-label="Go back"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
@@ -281,6 +284,10 @@
         <span class="slot-ctl-label"></span>
         <button class="tbtn ui-btn ui-btn-icon ui-btn-sm" id="slot-add" data-i18n-title="html.slot_add_title" data-i18n-shortcut="slotAdd" aria-label="Add a window slot"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></button>
       </span>
+      <!-- UX_BATCH12_SRS FR-ACF-7: Activity 단추(`#agents-toggle`)는 없다. 데스크톱은 패널의 레일이 그 길이다.
+           모바일은 ☰ 바로 앞의 `#m-act-btn` 이다 — 모바일에서 처음 필요할 때 mobile-nav.js 가
+           만든다 (MOBILE_UX_OVERHAUL_SRS FR-MUX-74·76, 이전: 서랍의 `#m-drawer-acts`). -->
+      <button class="mtbtn ui-btn ui-btn-icon ui-btn-ghost mobile-only" id="m-drawer-toggle" title="Open the menu" data-i18n-title="html.m_drawer_toggle_title" aria-label="Open the menu"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-menu"/></svg><span class="m-update-dot" hidden></span></button>
     </div>
     <div id="area"></div>
     <div id="search-bar" class="search-bar" hidden>
@@ -481,7 +488,7 @@
               <span class="ds-sw-lbl r" data-i18n="html.slotdir_v">Vertical</span>
             </span>
           </div>
-          <div class="ds-hint" data-i18n="html.slot_dir_hint" data-i18n-shortcut="slotAdd"></div>
+          <div class="ds-hint" data-i18n="html.slot_dir_hint"></div>
           <div class="ds-row">
             <span data-i18n="html.display_mode"></span>
             <select class="sbs-select" id="ds-mode">

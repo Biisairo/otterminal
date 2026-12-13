@@ -350,8 +350,6 @@ class ChatViews extends Controller {
     const same=v.drawn.length<=list.length&&v.drawn.every((m,i)=>m===list[i]);
     const atEnd=v.log.scrollHeight-v.log.scrollTop-v.log.clientHeight<4;
     if(!same){ v.log.replaceChildren(); v.drawn=[]; v.els=[] }
-    if(!list.length){ if(!this._chatLogEmpty(v).isConnected) v.log.appendChild(v.logEmpty) }
-    else if(v.logEmpty) v.logEmpty.remove();
     v.quoteWant=[];
     for(let i=v.drawn.length;i<list.length;i++){
       const m=list[i],place=chatMsgPlace(v.drawn[i-1]||null,m);
@@ -363,10 +361,6 @@ class ChatViews extends Controller {
     }
     if(atEnd||!same) v.log.scrollTop=v.log.scrollHeight;
     if(v.quoteWant.length) this._chatQuoteLoad(v.roomId,v.quoteWant).then(ok=>{ if(ok) this._chatQuoteRefresh(v,meId) });
-  }
-
-  _chatLogEmpty(v){
-    return v.logEmpty||(v.logEmpty=domEl('div','ui-empty chat-log-empty',t('chat.log_empty')));
   }
 
   _chatMsgEl(v,m,meId,place,people){

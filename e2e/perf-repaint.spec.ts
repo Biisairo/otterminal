@@ -79,14 +79,14 @@ async function mutationsPerRound(page: Page, sels: string[], n = 2) {
 
 /** `sel` 의 요소마다 표식을 남긴다. 표식은 DOM 밖(속성이 아닌 프로퍼티)이라 다시 만들면 사라진다. */
 const mark = (page: Page, sel: string) => page.evaluate((s) => {
-  const els = [...document.querySelectorAll(s.startsWith('#') ? s : '#area ' + s)];
+  const els = [...document.querySelectorAll('#area ' + s)];
   els.forEach((el, i) => { (el as any).__otterMark = 'm' + i });
   return els.length;
 }, sel);
 
 /** 표식이 남아 있는 요소의 수. */
 const kept = (page: Page, sel: string) => page.evaluate((s) => {
-  const els = [...document.querySelectorAll(s.startsWith('#') ? s : '#area ' + s)];
+  const els = [...document.querySelectorAll('#area ' + s)];
   return { total: els.length, kept: els.filter((el) => (el as any).__otterMark !== undefined).length };
 }, sel);
 
@@ -152,19 +152,19 @@ test.describe('묶음 P-A — 폴링이 목록을 통째로 갈아 끼우지 않
     const dir = scratch('badge', 'detached');
     await waitForInit(page);
     await openGit(page, dir);
-    await expect(page.locator('#sidebar .git-view.git-changes .git-head-badge').first())
+    await expect(page.locator('#area .git-view.git-changes .git-head-badge').first())
       .toBeVisible({ timeout: 20000 });
-    const badges = await mark(page, '#sidebar .git-view.git-changes .git-head-badge');
+    const badges = await mark(page, '.git-view.git-changes .git-head-badge');
     expect(badges).toBeGreaterThan(0);
 
     // 워킹 트리를 건드리면 관측이 달라진다 — detached 라는 사실은 그대로인데
     // 종전에는 그 회차에 배지 줄이 통째로 다시 만들어졌다.
     writeFileSync(join(dir, 'perf-probe.txt'), 'x\n');
     await refresh(page);
-    await expect(page.locator('#sidebar .git-view.git-changes .git-file').first())
+    await expect(page.locator('#area .git-view.git-changes .git-file').first())
       .toBeVisible({ timeout: 20000 });
 
-    expect(await kept(page, '#sidebar .git-view.git-changes .git-head-badge'))
+    expect(await kept(page, '.git-view.git-changes .git-head-badge'))
       .toEqual({ total: badges, kept: badges });
   });
 

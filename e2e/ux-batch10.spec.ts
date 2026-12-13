@@ -97,6 +97,16 @@ test.describe('창의 치수는 창 밖으로 새지 않는다', () => {
       () => document.documentElement.style.getPropertyValue('--sb-w'))).toBe(stored + 'px');
   });
 
+  // V-UXB-3 · FR-UXB-7
+  test('탐색기 폭도 창의 것이다', async ({ page, request }) => {
+    await waitForInit(page);
+    await page.evaluate(() => (window as any).app.editor.pane.edSetSideWidth(300));
+    expect(await page.evaluate(() => sessionStorage.getItem('repoSideWidth'))).toBe('300');
+    expect(await page.evaluate(() => (window as any).app.ws.repoSideWidth)).toBeUndefined();
+    expect(await page.evaluate(() => (window as any).app.editor.pane.edSideWidth())).toBe(300);
+    const ws = await (await request.get('/api/workspace')).json();
+    expect(ws.repoSideWidth, '탐색기 폭이 서버에 올라갔다').toBeUndefined();
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────
@@ -232,7 +242,7 @@ test.describe('놓은 창은 되찾을 수 있다', () => {
 
 const diffView = (page: Page) => page.locator('#area .pn-body .git-view.git-diff');
 const tab = (page: Page, view: string) => page.locator(`#area .pn-tab[data-git-view="${view}"]`);
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 
 /**
  * 워킹 트리에서 고친 파일 하나의 Diff 탭을 연다.
@@ -422,8 +432,8 @@ test.describe('diff 는 편집기와 같은 것을 한다', () => {
     git(repo, 'add', 'f.txt'); git(repo, 'commit', '-m', 'f');
     writeFileSync(join(repo, 'f.txt'), 'alpha one\nnew two\n');
 
-    // 나란히 보기는 본문 폭이 GIT_DIFF_INLINE_BREAKPOINT 이상일 때만 선다 —
-    // 폭을 시험이 정한다.
+    // 나란히 보기는 본문 폭이 GIT_DIFF_INLINE_BREAKPOINT(900) 이상일 때만 선다. 기본
+    // 1280px 창의 본문은 그보다 좁으므로 폭을 시험이 정한다.
     await page.setViewportSize({ width: 1600, height: 720 });
     await waitForInit(page);
     await openGit(page, repo);

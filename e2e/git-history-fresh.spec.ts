@@ -42,10 +42,10 @@ async function enter(page: Page, request: APIRequestContext, before?: (repo: str
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, REPO);
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
   // PERF 3.4.6: 패널은 git 묶음에 있다 — 사이드가 Explorer 면 아직 실리지 않았다.
   await page.evaluate(() => (window as any).app.testing.loadScreen('git'));
   await page.evaluate(() => (window as any).app.gitPanel.selection.openView('history'));
@@ -61,7 +61,7 @@ test('H1 (F-8.1): 저장된 ref 필터가 더 이상 없으면 풀고 사유를 
   await enter(page, request, (repo: string) => { localStorage.setItem('gitHistRef:' + repo, 'refs/heads/gone-branch') });
   await expect.poll(() => hv(page, 'h._ref'), { timeout: 10000 }).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('gitHistRef:' + (window as any).app.gitPanel.repo))).toBeNull();
-  await expect(page.locator('#area .git-history')).toContainText('gone-branch', { timeout: 5000 });
+  await expect(page.locator('#area .ed-area .git-history')).toContainText('gone-branch', { timeout: 5000 });
   expect(await hv(page, 'h._commits.length')).toBeGreaterThan(0);
 });
 
@@ -83,7 +83,7 @@ test('H3 (F-8.3): Compare 기준 표시는 reload 에도 남는다', async ({ pa
   const oid = rev(REPO, 'HEAD~2');
   await page.evaluate((o: string) => (window as any).GitCommitOps.mark((window as any).app.gitPanel,
     { oid: o, abbrev: o.slice(0, 7), subject: 'marked-subject' }), oid);
-  const bar = page.locator('#area .git-history');
+  const bar = page.locator('#area .ed-area .git-history');
   await expect(bar).toContainText('marked-subject', { timeout: 5000 });
   await page.evaluate(() => (window as any).app.gitPanel._historyView.reload());
   await expect.poll(() => hv(page, '!h._loading'), { timeout: 10000 }).toBe(true);
@@ -101,7 +101,7 @@ test('H4 (F-8.4): 부모 해시는 로드 범위 밖이어도 찾아간다', asy
     h._goto(o);
     h._toggle(h._view.find((c: any) => c.oid === o));
   }, last);
-  const link = page.locator(`#area .git-hist-d-parent[data-oid="${parent}"]`);
+  const link = page.locator(`#area .ed-area .git-hist-d-parent[data-oid="${parent}"]`);
   await expect(link).toBeVisible({ timeout: 15000 });
   await link.click();
   await expect.poll(() => hv(page, 'h._jumped'), { timeout: 15000 }).toBe(parent);

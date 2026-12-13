@@ -157,7 +157,7 @@ test.describe('5묶음 — 상단바 (FR-UXF-76·79)', () => {
   });
 });
 
-const head = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes .git-head');
+const head = (page: Page) => page.locator('#area .ed-side .git-view.git-changes .git-head');
 
 test.describe('5묶음 — 원격 단추 라벨 (FR-UXF-77)', () => {
   test('TC-UXF-74: 넓은 머리에서는 라벨이 보이고 좁으면 아이콘만이다', async ({ page }) => {
@@ -165,7 +165,7 @@ test.describe('5묶음 — 원격 단추 라벨 (FR-UXF-77)', () => {
     await openGit(page, copyFx('basic', 'uxf74'));
     const labels = head(page).locator('.git-remote-label');
     await expect(labels).toHaveText(['Fetch', 'Pull', 'Push']);
-    const side = page.locator('#sidebar .ed-side:visible');
+    const side = page.locator('#area .ed-side');
     await side.evaluate((e) => { (e as HTMLElement).style.width = '640px' });
     await expect(labels.first()).toBeVisible();
     await side.evaluate((e) => { (e as HTMLElement).style.width = '280px' });

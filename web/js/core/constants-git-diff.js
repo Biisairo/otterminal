@@ -14,7 +14,7 @@ const GIT_DIFF_RULER_ADD='--diff-add';
 const GIT_DIFF_COLLAPSE={margin:3,minSize:4};
 
 // FR-CMR-50·51: Diff 칸의 폭이 이 값 이상이면 나란히 보기, 미만이면 인라인 보기다.
-const GIT_DIFF_INLINE_BREAKPOINT=720;
+const GIT_DIFF_INLINE_BREAKPOINT=900;
 // FR-DOR-6: 눈금의 색은 `GIT_DIFF_RULER_ADD`·`_DEL` 이 가리키는 테마 변수다 (`--diff-add`·`--diff-del`).
 // Changes 탭의 미리보기는 좁다. 접기와 inline 전환을 더 이르게 건다.
 const GIT_PREVIEW_INLINE_BREAKPOINT=560;

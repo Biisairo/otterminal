@@ -54,10 +54,10 @@ test('TC-MOBB-2: 폭을 줄이면 묶음을 실은 뒤 모바일 UI 가 선다(�
   release();
   await expect(page.locator('body')).toHaveClass(/\bmobile\b/, { timeout: 10000 });
   await expect(page.locator('#mobile-keybar .mkb-btn').first()).toBeVisible();
-  await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+  await page.click('#m-drawer-toggle');
   await expect(page.locator('#sidebar')).toHaveClass(/\bopen\b/);
   await expect(page.locator('body')).toHaveClass(/\bdrawer-open\b/);
-  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]').click();
+  await page.locator('#drawer-close').click();
   await expect(page.locator('#sidebar')).not.toHaveClass(/\bopen\b/);
 
   // 다시 넓히면 본체가 데스크톱으로 되돌린다. 묶음은 더 받지 않는다.
@@ -72,7 +72,7 @@ test('TC-MOBB-3: 모바일 뷰포트로 부팅하면 첫 화면부터 키바·�
   await expect(page.locator('body')).toHaveClass(/\bmobile\b/);
   expect(await page.evaluate(() => (window as any).app.mobile.loaded)).toBe(true);
   await expect(page.locator('#mobile-keybar .mkb-btn').first()).toBeVisible();
-  await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+  await page.click('#m-drawer-toggle');
   await expect(page.locator('#sidebar')).toHaveClass(/\bopen\b/);
   await page.locator('#drawer-backdrop').dispatchEvent('click');
   await expect(page.locator('#sidebar')).not.toHaveClass(/\bopen\b/);

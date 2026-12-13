@@ -59,13 +59,13 @@ test.describe('묶음 B — 좌측 GIT 섹션', () => {
     await waitForInit(page);
     // V-SBT-1: 최초 접속은 Windows 활성, Git 패널 숨김.
     await expect(page.locator('.sb-tab[data-panel="windows"]')).toHaveClass(/active/);
-    await expect(page.locator('#sb-repo-sec')).toBeHidden();
+    await expect(page.locator('#sb-panel-repo')).toBeHidden();
     // WINDOWS 목록은 그대로 남는다 — 옮겨진 것은 GIT 쪽이다.
     await expect(page.locator('#windows .si')).toHaveCount(1);
 
     // FR-RTU-1 / D-RTU-15: 탭은 **하나**다 — `Git` 과 `Editor` 를 합친 것이다.
     // 이름은 카탈로그의 데이터이고 ko 에서는 `저장소` 다 (FR-WRD-50).
-    await expect(page.locator('.sb-tab[data-panel="git"] .sb-tab-label')).toHaveText('Git');
+    await expect(page.locator('.sb-tab[data-panel="repo"] .sb-tab-label')).toHaveText('저장소');
     await openGitTab(page);
     await expect(page.locator('#sb-panel-windows')).toBeHidden();
     await expect(page.locator('#repo-entries')).toBeVisible();
@@ -98,16 +98,16 @@ test.describe('묶음 B — 좌측 GIT 섹션', () => {
     const root = await pin(request, makeRepo('otter-repo-flw4-'));
     await openGitTab(page);
     await pinned(page, root).click();
-    // FR-RTU-72: 행 클릭은 **그 경로를 고른다.** 뷰 탭은 열지
+    // FR-RTU-72: 행 클릭은 **그 경로의 Repo 창으로 전환**한다. 뷰 탭은 열지
     // 않는다 — 그것은 Changes 사이드의 아이콘 줄이 하는 일이다 (FR-RTU-21).
-    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
-    // `openGitWindow` 는 목록에 없던 경로면 종단을 지나므로 비동기다 — 값이
+    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    // `edOpenWindow` 는 목록에 없던 경로면 종단을 지나므로 비동기다 — 값이
     // 앉기를 기다린다.
     await expect
       .poll(() => page.evaluate(() => (window as any).app.gitPanel?.repo), { timeout: 10000 })
       .toBe(root);
 
-    // 터미널로 돌아가야 cd 를 칠 수 있다.
+    // 핀을 눌러 그 저장소의 Repo 창이 활성이 됐다 — 터미널로 돌아가야 cd 를 칠 수 있다.
     const other = makeRepo('otter-repo-flw4b-');
     await page.evaluate((id) => (window as any).app.layout.switchWindow(id), termWin);
     await page.waitForSelector('#area .pn.focused .xterm-screen', { state: 'visible', timeout: 15000 });
@@ -126,7 +126,8 @@ test.describe('묶음 B — 좌측 GIT 섹션', () => {
     await expect
       .poll(() => page.evaluate((r) => {
         const a = (window as any).app;
-        return a.testing.repoSel() === r ? a.testing.gitPanelAt(r, 0).repo : null;
+        const w = a.testing.edWindowFor(r);
+        return w ? a.testing.gitPanelAt(a.testing.edRootOf(w), 0).repo : null;
       }, root), { timeout: 8000, intervals: [1000] })
       .toBe(root);
   });
@@ -161,13 +162,13 @@ test.describe('묶음 B — 좌측 GIT 섹션', () => {
     await openGitTab(page);
     const item = pinned(page, root);
     await expect(item).toHaveCount(1, { timeout: 10000 });
-    const gid = await page.evaluate(() => (window as any).app.ws.activeWindow);
 
     await item.click();
-    // FR-RTU-72: 그 경로를 고른다. 옛 `gitWindow()` 는 사라졌다
-    // (FR-RTU-70).
-    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
-    await expect.poll(() => page.evaluate(() => (window as any).app.gitPanel.repo)).toBe(root);
+    // FR-RTU-72: 그 경로의 Repo 창이 활성이 된다. 옛 `gitWindow()` 는 사라졌다
+    // (FR-RTU-70) — 창의 신원은 **루트**다 (D-RTU-18).
+    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    expect(await page.evaluate(() => (window as any).app.gitPanel.repo)).toBe(root);
+    const gid = await page.evaluate((r) => (window as any).app.testing.edWindowFor(r).id, root);
     expect(await page.evaluate(() => (window as any).app.ws.activeWindow)).toBe(gid);
     await expect(item).toHaveClass(/active/);
   });
@@ -190,7 +191,7 @@ test.describe('묶음 B — 좌측 GIT 섹션', () => {
 
     // 활성 리포를 골라도 나머지가 낡지 않는다 — 낡음의 근거는 관측 시각이다.
     await a.click();
-    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
+    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
     await expect(a).toHaveClass(/active/);
     await expect(b.locator('.git-badge')).not.toHaveClass(/stale/, { timeout: 10000 });
   });
@@ -244,6 +245,13 @@ test.describe('묶음 B — 좌측 GIT 섹션', () => {
     const box = (await page.locator('#repo-entries').boundingBox())!;
     expect(box.y + box.height, 'GIT 목록이 사이드바 밖으로 밀렸다')
       .toBeLessThanOrEqual(sb.y + sb.height + 1);
+    // V-SBT-2: 40% 상한이 사라졌다 — 남은 높이 전부를 쓴다. 남은 높이는 액션 행 아래부터
+    // 고정 행 머리 줄(FR-UN2-P4-1) 위까지다. 고정 행 수는 늘 수 있으므로
+    // (`~`·메모장·플러그인) 사이드바 비율로 재지 않는다.
+    const acts = (await page.locator('#sb-panel-repo .sb-actions').boundingBox())!;
+    const fixedHead = (await page.locator('#sb-panel-repo .sbl-fixed-h').boundingBox())!;
+    expect(box.height, 'GIT 목록이 패널의 남은 높이를 쓰지 않는다')
+      .toBeGreaterThan((fixedHead.y - (acts.y + acts.height)) * 0.9);
   });
   test('S8 (V16): 서버가 쓴 핀은 클라이언트의 409 재시도 저장에도 살아남는다', async ({ page, request }) => {
     await waitForInit(page);
@@ -303,10 +311,10 @@ async function gurCdFocused(page: Page, dir: string) {
 async function gurOpenChanges(page: Page, repo: string) {
   await openGit(page, repo);
   await page.evaluate(() => (window as any).app.gitPanel.selection.openView('changes'));
-  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
-const gurFiles = (page: Page) => page.locator('#sidebar .ed-side .git-file');
+const gurFiles = (page: Page) => page.locator('#area .ed-side .git-file');
 
 const gurRepos = (page: Page) => page.locator('#repo-entries .ed-entry');
 
@@ -544,7 +552,9 @@ test.describe('UI 개정 — 핀 드래그 정렬 (FR-GIT-223)', () => {
 
     // 서버가 권위로 쓴다 (O1) — 새로고침해도 남는다.
     await page.reload();
-    // **터미널을 기다리지 않는다.** 이 시험이 기다려야 하는 것은 사이드바 목록이 서는 것뿐이다.
+    // **터미널을 기다리지 않는다.** 새로고침 뒤 활성 창은 Repo 창일 수 있고
+    // (D-RTU-18: 신원이 루트다) 그 창에는 포커스된 터미널 칸이 없다 (FR-EDT-55).
+    // 이 시험이 기다려야 하는 것은 사이드바 목록이 서는 것뿐이다.
     await openGitTab(page);
     await expect.poll(() => pinOrder(page), { timeout: 20000 }).toEqual([a, c, b]);
   });
@@ -607,7 +617,7 @@ test.describe('UI 개정 — 섹션 경계 (FR-GIT-216)', () => {
     // ① Changes 그룹 — **처음 보이는** 그룹 위에는 없고, 그다음부터 경계를 갖는다.
     // 충돌이 없으면 `Conflicts` 는 서지 않으므로 세는 대상에서 뺀다.
     // 제품은 `.gone` 을 `[hidden]` 으로 옮겼다 (FR-LAY-3·30) — 숨김의 어휘는 하나다.
-    const SEL_GROUP = '#sidebar .ed-side .git-group:not([hidden])';
+    const SEL_GROUP = '#area .ed-side .git-group:not([hidden])';
     await expect.poll(async () => (await edges(page, SEL_GROUP, 'top')).length,
       { timeout: 15000 }).toBeGreaterThanOrEqual(2);
     const groups = await edges(page, SEL_GROUP, 'top');
@@ -615,7 +625,7 @@ test.describe('UI 개정 — 섹션 경계 (FR-GIT-216)', () => {
     expect(groups[1].w).toBeGreaterThanOrEqual(SEC_BORDER_W);
 
     // 같은 화면의 행과 달라야 한다 — 굵기든 색이든.
-    const rowLine = (await edges(page, '#sidebar .ed-side .git-file', 'top'))[0];
+    const rowLine = (await edges(page, '#area .ed-side .git-file', 'top'))[0];
     expect(groups[1].w + '/' + groups[1].color, '섹션 경계가 행과 구별되지 않는다')
       .not.toBe(rowLine.w + '/' + rowLine.color);
 
@@ -633,7 +643,7 @@ test.describe('UI 개정 — 섹션 경계 (FR-GIT-216)', () => {
       'return THEMES[k].ui.border.toLowerCase()!==cur});' +
       'customTheme=null;currentThemeName=n;applyThemeObj(THEMES[n]);return n})()');
     await expect.poll(async () =>
-      (await edges(page, '#sidebar .ed-side .git-group', 'top'))[1].color,
+      (await edges(page, '#area .ed-side .git-group', 'top'))[1].color,
       { timeout: 10000 }).not.toBe(before);
   });
 
@@ -695,7 +705,7 @@ test.describe('UI 개정 — GIT 섹션의 간격 (FR-GIT-214 → FR-BLP-5·8)',
     // 간격은 요소 사각형 사이의 빈 거리다 — 숨은 패널에서는 잴 수 없다 (FR-SBT-2).
     await openGitTab(page);
 
-    const gitGap = await panelGap(page, 'sb-repo-sec', 'repo-entries');
+    const gitGap = await panelGap(page, 'sb-panel-repo', 'repo-entries');
     expect(gitGap, '+ Add 와 목록이 붙어 있다').toBeGreaterThanOrEqual(MIN_GAP_ACTIONS_LIST);
     // FR-BLP-5: 두 패널의 골격이 같다 — 같은 자리의 같은 간격이어야 "구조가
     // 같다" 가 눈으로도 성립한다. 숨은 패널은 잴 수 없으므로 탭을 옮겨 잰다.
@@ -716,7 +726,7 @@ test.describe('UI 개정 — GIT 섹션의 간격 (FR-GIT-214 → FR-BLP-5·8)',
     // 사이드바가 실제로 서는 것은 아래 `openGitTab` 이 확인한다.
     await openGitTab(page);
 
-    expect(await panelGap(page, 'sb-repo-sec', 'repo-entries')).toBeGreaterThanOrEqual(MIN_GAP_ACTIONS_LIST);
+    expect(await panelGap(page, 'sb-panel-repo', 'repo-entries')).toBeGreaterThanOrEqual(MIN_GAP_ACTIONS_LIST);
   });
 });
 

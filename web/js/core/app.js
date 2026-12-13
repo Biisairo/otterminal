@@ -58,8 +58,10 @@ class App {
     // Editor 탭 (EDITOR_TAB_SRS 묶음 T·E). 목록의 권위는 서버다 (FR-EDT-20).
     this.editors=null; // {home,list[]} — 첫 응답 전에는 null (FR-EDT-29)
     this._edOff=false;  // /api/editors 가 실패하면 탭 자체를 숨긴다 (FR-EDT-120)
+    this._lastEditorWindow=null; // Editor 탭이 돌아갈 창 (FR-EDT-7)
     // 사이드바 탭 (GIT_SIDEBAR_TABS_SRS §3.9.2). 활성 탭은 클라이언트의 것이다 (D-1).
     this.sbTab=SidebarTabs.restore();
+    this.sbBusy=false; // FR-SBT-14 ↔ 22 의 재진입 가드
     // 주제별 조정자 (REFACTOR3_FE_APPCTL_SRS FR-FEA-1). 생성자에서 선다 — 부팅의 `_settingsApply`(`main.js`)는
     // 설정창(`initModal`)보다 먼저 올 수 있고(순서 무관, QUALITY_FIX_SRS FR-QFX-9), 간선·판 확인의 복원은 구독이 열리자마자 온다.
     this.settings=new SettingsController(this);
@@ -241,8 +243,9 @@ class App {
     // 목록의 순서가 곧 사이드바의 순서이고, 사용자가 만든 적 없는 Editor 창이
     // 그 앞자리를 차지할 이유가 없다.
     if(!this.git.plainWindows().length) await this.layout._mkWindow();
-    this.editor.sync._edReconcile();
-    if(sideWidthMoved) this.wsSave.save();
+    // FR-EDT-42·43: 재조정이 도는 첫 번째 자리. 워크스페이스가 비어 있어도
+    // root 에디터 창은 있어야 한다 (FR-EDT-13).
+    if(this.editor.sync._edReconcile()||sideWidthMoved) this.wsSave.save();
   }
 
   // Restore per-window activeWindow from sessionStorage (survives refresh).
@@ -251,6 +254,21 @@ class App {
     const saved=PrefStore.session.get(STORE_KEYS.activeWindow);
     if(saved && this.ws.windows.some(s=>s.id===saved)){
       this.layout.winState._activateWindow(saved);
+    }else{
+      /**
+       * REPO_TAB_UNIFY_SRS D-RTU-18: **Repo 창의 신원은 id 가 아니라 루트다.**
+       *
+       * 그 창은 `editors.list` 에서 **재조정이 만든다** (FR-EDT-42) — 저장이
+       * 아직 서버에 닿지 않았거나 다른 브라우저가 쓴 워크스페이스를 처음 읽으면
+       * 같은 루트의 창이 **새 id 로** 선다. 그때 id 만 보면 사용자가 보던 창을
+       * 찾지 못하고 폴백이 엉뚱한 일반 창을 고른다 (실측: 새로고침 뒤 Repo 탭이
+       * `Windows` 로 돌아갔다, V-SBT-4).
+       *
+       * 그래서 루트로 한 번 더 찾는다. 사용자에게 같은 저장소의 창은 같은 창이다.
+       */
+      const root=PrefStore.session.get(ACTIVE_EDITOR_ROOT_KEY);
+      const w=root?this.editor.edWindowFor(root):null;
+      if(w) this.layout.winState._activateWindow(w.id);
     }
     // FR-RLC-8: 사이드바 탭이 돌아갈 창의 기억도 같은 성질이다 — 같은 블록에서
     // 되살린다.
@@ -428,6 +446,7 @@ class App {
   // 지금 보이는 탭들. 배열 순서가 표시 순서다 (FR-SBT-18).
   get _sbTabs(){ return SidebarTabs.visible(this) }
   _sbSetTab(id){ SidebarTabs.setTab(this,id) }
+  sbSyncTabToWindow(){ SidebarTabs.syncToWindow(this) }
   _sbUpdateBadges(){ SidebarTabs.updateBadges(this) }
   _sbJumpTo(n){ SidebarTabs.jumpTo(this,n) }
 

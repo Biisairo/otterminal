@@ -89,10 +89,10 @@ async function backToWorktrees(page: Page, repo: string) {
   // REPO_TAB_UNIFY_SRS: 창의 모양이 바뀌었다 — `Changes` 는 **사이드**에 살고
   // 나머지 여섯 뷰는 **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32). 스펙들이
   // "탭을 클릭한다" 로 뷰를 고르므로 여기서 여섯을 미리 세운다.
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.sbShowTab('git');
+    a.testing.edSetSide(a.testing.aw(), 'changes');
     const p = a.gitPanel;
     for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) p.selection.openView(v);
   });
@@ -377,7 +377,7 @@ test.describe('묶음 N — I7 Worktrees 제거·동작 (FR-GIT-243·244)', () =
     expect(branches.trim(), '기본 제거인데 브랜치까지 지워졌다').toContain('v150-remove');
   });
 
-  test('V151 (FR-GIT-244): 네 동작 각각 — 활성 리포로 열기 · 핀 추가 · 터미널 탭(포커스 칸, FR-WSU-42) · 제거', async ({ page, request }) => {
+  test('V151 (FR-GIT-244): 네 동작 각각 — 활성 리포로 열기 · 핀 추가 · 터미널 탭(Git 창이 아닌 창) · 제거', async ({ page, request }) => {
     const repo = await wtRepo(request, 'v151');
     // newBranch:true — V149 주석과 같은 이유('main' 은 main worktree 가 이미 쓴다).
     const wtPath = await createUserWorktree(request, repo, 'v151-acts', 'main', true);
@@ -414,24 +414,33 @@ test.describe('묶음 N — I7 Worktrees 제거·동작 (FR-GIT-243·244)', () =
       return (d?.git?.pinned || []).includes(wtPath);
     }, { timeout: 10000 }).toBe(true);
 
-    const terms = () => page.evaluate(() => {
-      const a = (window as any).app;
-      return a.testing.flattenPanes(a.testing.aw().layout)
-        .flatMap((p: any) => p.tabs || []).filter((t: any) => t.type === 'terminal').length;
-    });
-    const before = await terms();
+    // 터미널 탭 — Repo 창이 아닌 창에 연다 (FR-GIT-41·185 와 같은 경로).
     const row2 = wt(page).locator('.git-wt-row').filter({ hasText: 'v151-acts' });
     await row2.locator('.git-wt-act[data-act="term"]').click();
-    await expect.poll(terms, { timeout: 20000 }).toBe(before + 1);
+    await expect.poll(() => page.evaluate(() => {
+      const a = (window as any).app;
+      const w = a.ws.windows.find((x: any) => x.id === a.ws.activeWindow);
+      return !!w && !a.testing.isGitWin(w) && !a.testing.isEditorWin(w);
+    }), { timeout: 20000 }).toBe(true);
+    const hasTerminalInPlain = await page.evaluate(() => {
+      const a = (window as any).app;
+      const w = a.ws.windows.find((x: any) => x.id === a.ws.activeWindow);
+      if (!w || a.testing.isGitWin(w) || a.testing.isEditorWin(w)) return false;
+      const has = (n: any): boolean =>
+        n.type === 'pane' ? (n.tabs || []).some((t: any) => t.type === 'terminal')
+                          : (n.children || []).some(has);
+      return has(w.layout);
+    });
+    expect(hasTerminalInPlain, '터미널 탭이 일반 창에 없다').toBe(true);
 
-    // 활성 리포로 열기 — 그 경로를 고른다 (FR-RTU-72).
+    // 활성 리포로 열기 — 그 경로의 Repo 창으로 간다 (FR-RTU-72).
     await backToWorktrees(page, repo);
     const rowOpen = wt(page).locator('.git-wt-row').filter({ hasText: 'v151-acts' });
     await rowOpen.hover();
     await rowOpen.locator('.git-wt-act[data-act="open"]').click();
     await expect.poll(() => page.evaluate(() => {
       const a = (window as any).app;
-      return a.testing.repoSel();
+      return a.testing.isEditorWin(a.testing.aw()) ? a.testing.edRootOf(a.testing.aw()) : null;
     }), { timeout: 15000 }).toBe(wtPath);
 
     /**
@@ -608,7 +617,7 @@ test.describe('행 동작의 드러남', () => {
     await waitForInit(page);
     await openWorktrees(page, repo);
     // FR-RTU-32: Changes 는 사이드에 늘 있다 — 돌아갈 탭이 없다.
-    const row = page.locator('#sidebar .ed-side .git-view.git-changes .git-file').first();
+    const row = page.locator('#area .ed-side .git-view.git-changes .git-file').first();
     await expect(row).toBeVisible({ timeout: 20000 });
     const acts = row.locator('.git-file-acts');
     const btn = acts.locator('.git-file-act').first();

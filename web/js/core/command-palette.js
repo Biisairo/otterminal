@@ -203,9 +203,9 @@ class CommandPalette {
   }
 
   _root(){
-    const a=this.app,tab=a.editor.pane.edFocusTab();
-    if(tab&&(tab.type===TAB_TYPE_EDITOR||tab.type===TAB_TYPE_GIT)) return a.editor.search._edSearchRoot()||null;
-    if(tab&&(tab.type===TAB_TYPE_CHAT||tab.type===TAB_TYPE_SETTINGS)) return null;
+    const a=this.app,aw=a.tool.life.aw();
+    if(a.editor.isEditorWin(aw)) return a.editor.search._edSearchRoot()||null;
+    if(a.git.isChatWin(aw)) return null;
     return a.cwd||null;
   }
 

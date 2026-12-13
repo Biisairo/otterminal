@@ -40,15 +40,15 @@ const topFx = (name: string) => realPath(path.join(TOP_FIXTURES, name));
 const openGitWindow = async (page: Page) => {
   const repo = topFx('basic');
   await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.sbShowTab('git');
+    a.testing.edSetSide(a.testing.aw(), 'changes');
     const p = a.gitPanel;
     for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) p.selection.openView(v);
   });
   await expect(page.locator('#area .pn-tab[data-git-view]')).toHaveCount(GIT_VIEW_TABS);
-  const id = await page.evaluate(() => (window as any).app.testing.aw().id);
+  const id = await page.evaluate((r: string) => (window as any).app.testing.edWindowFor(r).id, repo);
   await page.evaluate(() => (window as any).app.render());
   return id;
 };
@@ -515,8 +515,12 @@ test.describe('묶음 F — 함께 고치는 결함 (FR-SVS-60)', () => {
     });
     await waitForInit(page);
 
-    await page.waitForFunction(() => !!(window as any).app.testing.repoSel(), undefined, { timeout: 10000 });
-    const edWin = await page.evaluate(() => (window as any).app.testing.aw().id);
+    // root Editor 창이 섰는지 확인한다 — 이것이 없으면 편집기 탭을 열 길이 없다.
+    await page.waitForFunction(
+      () => (window as any).app.ws.windows.some((w: any) => w.type === 'editor'),
+      undefined, { timeout: 10000 });
+    const edWin = await page.evaluate(
+      () => (window as any).app.ws.windows.find((w: any) => w.type === 'editor').id);
 
     const opened = await page.evaluate((fp) => (window as any).app.testing.edOpenFile(fp), SOME_FILE);
     expect(opened).not.toBeNull();
@@ -547,6 +551,148 @@ test.describe('묶음 F — 함께 고치는 결함 (FR-SVS-60)', () => {
 
     const after = await page.evaluate(() => [...(window as any).app.fileEditors.keys()]);
     expect(after.sort()).toEqual(before.sort());
+  });
+});
+
+test.describe('묶음 X — 탐색기의 관측과 시선 (FR-SVS-20~24)', () => {
+  // 루트는 **서버에 실제로 등록**한다 (`/api/editors/add`) — editor-explorer.spec.ts
+  // 와 같은 경로다. `/api/fs/*` 를 스텁하면 서버의 허용 루트 밖이라 403 이 오고,
+  // 재는 것이 탐색기가 아니라 권한 검사가 된다.
+  let BASE = '';
+  let ROOT = '';
+
+  test.beforeAll(() => {
+    BASE = realPath(fs.mkdtempSync(path.join(TMP, 'otter-svs-x-')));
+    ROOT = path.join(BASE, 'proj');
+    fs.mkdirSync(ROOT);
+    for (const d of ['dirA', 'dirB']) {
+      fs.mkdirSync(path.join(ROOT, d));
+      fs.writeFileSync(path.join(ROOT, d, 'inside.txt'), 'x\n');
+    }
+  });
+  test.afterAll(() => {
+    rmTree(BASE);
+  });
+
+  async function twoSlotsOnEditor(page: Page, request: any) {
+    const r = await request.post('/api/editors/add', { data: { path: ROOT } });
+    expect(r.ok(), `editors/add 실패: ${await r.text()}`).toBeTruthy();
+    await waitForInit(page);
+    await page.waitForFunction(
+      () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
+      undefined, { timeout: 15000 });
+    const edWin = await page.evaluate((root) => {
+      const a = (window as any).app;
+      const win = a.testing.edWindows().find((x: any) => x.editor && String(x.editor.root).replace(/\\/g, '/') === String(root).replace(/\\/g, '/'));
+      if (!win) throw new Error('Editor 창이 없다: ' + root);
+      // UX_BATCH6_SRS FR-DSP-1: 사이드의 기본이 Changes 다. 이 묶음이 재는 것은
+      // **탐색기**의 관측과 시선이므로 그 자리를 명시로 연다.
+      a.testing.edSetSide(win, 'explorer');
+      a.layout.switchWindow(win.id);
+      return win.id;
+    }, ROOT);
+    await slotAdd(page);
+    await openInSlot(page, 0, edWin);
+    await openInSlot(page, 1, edWin);
+    await renderNow(page);
+    await page.waitForFunction(() =>
+      document.querySelectorAll('#area .slot .ed-explorer').length === 2
+      && document.querySelectorAll('#area .slot[data-slot="0"] .ed-row').length > 0
+      && document.querySelectorAll('#area .slot[data-slot="1"] .ed-row').length > 0,
+      undefined, { timeout: 15000 });
+    return edWin;
+  }
+
+  const rowIn = (page: Page, slot: number, p: string) =>
+    page.locator(`#area .slot[data-slot="${slot}"] .ed-row[data-path="${cssPath(p)}"]`);
+
+  // 이 묶음은 **X(관측과 시선)만** 재려 하므로 포커스를 명시적으로 옮긴 뒤 행을
+  // 누른다. 비포커스 칸을 한 번 눌러도 듣는다는 것은 FR-SVS-61 의 요구이고
+  // TC-SVS-40·41 이 따로 잰다 — 한 검사가 두 요구에 걸치면 무엇이 깨졌는지
+  // 실패가 말해 주지 못한다.
+  const clickRow = async (page: Page, slot: number, p: string) => {
+    await focusSlot(page, slot);
+    await rowIn(page, slot, p).click();
+  };
+
+  test('TC-SVS-10: 칸마다 다른 폴더를 펼친다 (FR-SVS-21)', async ({ page, request }) => {
+    await twoSlotsOnEditor(page, request);
+    const A = path.join(ROOT, 'dirA'), B = path.join(ROOT, 'dirB');
+
+    // 두 칸 모두 탐색기를 갖는다 — 예전에는 뒤 칸이 앞 칸에서 떼어 갔다.
+    expect(await page.locator('#area .slot[data-slot="0"] .ed-explorer').count()).toBe(1);
+    expect(await page.locator('#area .slot[data-slot="1"] .ed-explorer').count()).toBe(1);
+
+    await clickRow(page, 0, A);
+    await expect(rowIn(page, 0, path.join(A, 'inside.txt'))).toHaveCount(1);
+    await clickRow(page, 1, B);
+    await expect(rowIn(page, 1, path.join(B, 'inside.txt'))).toHaveCount(1);
+
+    // 펼침은 칸의 것이다 — 서로 새지 않는다 (FR-SVS-21).
+    await expect(rowIn(page, 0, path.join(B, 'inside.txt'))).toHaveCount(0);
+    await expect(rowIn(page, 1, path.join(A, 'inside.txt'))).toHaveCount(0);
+  });
+
+  test('TC-SVS-11: 관측은 루트마다 하나다 (FR-SVS-20)', async ({ page, request }) => {
+    let statusReqs = 0;
+    page.on('request', (r) => { if (r.url().includes('/api/git/status')) statusReqs++ });
+    await twoSlotsOnEditor(page, request);
+    await slotAdd(page);
+    await slotAdd(page);
+    const edWin = await page.evaluate((root) =>
+      (window as any).app.testing.edWindows().find((x: any) => x.editor && String(x.editor.root).replace(/\\/g, '/') === String(root).replace(/\\/g, '/')).id, ROOT);
+    for (let i = 0; i < 4; i++) await openInSlot(page, i, edWin);
+    await renderNow(page);
+    await page.waitForFunction(
+      () => document.querySelectorAll('#area .slot .ed-explorer').length === 4,
+      undefined, { timeout: 15000 });
+
+    // 시선은 넷, 관측은 하나다.
+    expect(await page.evaluate(() => (window as any).app.testing.edTrees.size)).toBe(4);
+    expect(await page.evaluate(() => (window as any).app.testing.edStores.size)).toBe(1);
+
+    // 네 뷰가 동시에 git 색을 물어도 요청은 한 벌이다 — `gitBusy` 가 공유이기
+    // 때문이며, 그것이 "폴링은 하나, 화면은 여럿" 의 실체다.
+    const before = statusReqs;
+    await page.evaluate(async () => {
+      const ts = [...(window as any).app.testing.edTrees.values()];
+      await Promise.all(ts.map((t: any) => t.loader.pollGit()));
+    });
+    expect(statusReqs - before).toBeLessThanOrEqual(1);
+  });
+
+  test('TC-SVS-41: 비포커스 칸의 폴더를 한 번 눌러 펼쳐진다 (FR-SVS-61)', async ({ page, request }) => {
+    await twoSlotsOnEditor(page, request);
+    const B = path.join(ROOT, 'dirB');
+    // 포커스를 칸 0 에 두고 **칸 1** 의 폴더를 한 번만 누른다.
+    await focusSlot(page, 0);
+    await rowIn(page, 1, B).click();
+    // 그 한 번으로 칸 1 이 포커스가 되고 폴더가 펼쳐진다.
+    await expect(rowIn(page, 1, path.join(B, 'inside.txt'))).toHaveCount(1);
+    expect(await page.evaluate(() => (window as any).app.slots.focused)).toBe(1);
+  });
+
+  test('TC-SVS-12: 칸을 없애면 그 시선만 거둬진다 (FR-SVS-23)', async ({ page, request }) => {
+    await twoSlotsOnEditor(page, request);
+    const A = path.join(ROOT, 'dirA');
+    await clickRow(page, 0, A);
+    await expect(rowIn(page, 0, path.join(A, 'inside.txt'))).toHaveCount(1);
+    expect(await page.evaluate(() => (window as any).app.testing.edTrees.size)).toBe(2);
+
+    // 칸 1 을 없앤다 → 칸 0 의 펼침은 그대로고, 관측도 살아 있다.
+    await page.evaluate(() => {
+      (window as any).app.slot.ops.slotFocusTo(1);
+      (window as any).app.slot.ops.slotRemove();
+    });
+    await renderNow(page);
+    await page.waitForFunction(
+      () => document.querySelectorAll('#area .ed-explorer').length === 1,
+      undefined, { timeout: 15000 });
+
+    await expect(page.locator(`#area .ed-row[data-path="${cssPath(path.join(A, 'inside.txt'))}"]`))
+      .toHaveCount(1);
+    expect(await page.evaluate(() => (window as any).app.testing.edTrees.size)).toBe(1);
+    expect(await page.evaluate(() => (window as any).app.testing.edStores.size)).toBe(1);
   });
 });
 
@@ -596,13 +742,13 @@ test.describe('묶음 F — 누른 한 번이 듣는다 (FR-SVS-61)', () => {
   test('TC-SVS-42: click 이 소실돼도 미룬 그리기가 돈다 (FR-SVS-62)', async ({ page }) => {
     await waitForInit(page);
     const term = await activeWindowOf(page);
-    await page.evaluate(() => (window as any).app.layout.addWindow());
     const repo = await openGitWindow(page);
     await slotAdd(page);
     await openInSlot(page, 0, term);
     await openInSlot(page, 1, repo);
     await focusSlot(page, 1);
-    await expect.poll(() => page.evaluate(() => (window as any).app.testing.sbTab)).toBe('git');
+    // Repo 창이 활성이므로 사이드바 탭은 `repo` 다 (FR-SBT-14).
+    await expect.poll(() => page.evaluate(() => (window as any).app.testing.sbTab)).toBe('repo');
     expect(await page.evaluate(() => (window as any).app.testing.slotRenderPending)).toBeFalsy();
 
     await page.evaluate(() => {
@@ -636,7 +782,7 @@ test.describe('묶음 F — 누른 한 번이 듣는다 (FR-SVS-61)', () => {
     await expect.poll(() => page.evaluate(() => (window as any).__flush.length), { timeout: 2000 })
       .toBeGreaterThan(0);
     expect(await page.evaluate(() => (window as any).app.testing.slotRenderPending)).toBeFalsy();
-    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('git');
+    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('windows');
   });
 
   /**
@@ -696,6 +842,289 @@ test.describe('묶음 F — 누른 한 번이 듣는다 (FR-SVS-61)', () => {
   });
 });
 
+test.describe('묶음 O·V — Git 의 관측과 시선 (FR-SVS-30~47)', () => {
+  // 저장소는 e2e/git_fixture.sh 가 만든다 — 다른 git 스펙과 같은 규약이다.
+  const FIXTURES = tmpPath('otter-git-fx-svs-' + process.pid);
+
+  test.beforeAll(() => {
+    gitFixture(FIXTURES);
+  });
+  test.afterAll(() => {
+    cleanGitFixture(FIXTURES);
+  });
+
+  const fx = (name: string) => realPath(path.join(FIXTURES, name));
+
+  // 상태를 바꾸는 검사는 픽스처를 복사해 쓴다 — 원본을 오염시키면 뒤 검사가 앞
+  // 검사의 순서에 묶인다.
+  function copyFx(name: string, tag: string) {
+    const dst = freshDir(path.join(FIXTURES, 'copy-' + tag));
+    copyDir(path.join(FIXTURES, name), dst);
+    return realPath(dst);
+  }
+
+  async function twoSlotsOnGit(page: Page, repo: string) {
+    await waitForInit(page);
+    await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
+  // REPO_TAB_UNIFY_SRS: 창의 모양이 바뀌었다 — `Changes` 는 **사이드**에 살고
+  // 나머지 여섯 뷰는 **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32). 스펙들이
+  // "탭을 클릭한다" 로 뷰를 고르므로 여기서 여섯을 미리 세운다.
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+  await page.evaluate(() => {
+    const a = (window as any).app;
+    a.testing.edSetSide(a.testing.aw(), 'changes');
+    const p = a.gitPanel;
+    for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) p.selection.openView(v);
+  });
+    await expect(page.locator('#area .pn-tab[data-git-view]')).toHaveCount(GIT_VIEW_TABS);
+    // FR-RTU-70: 옛 `gitWindow()` 는 사라졌다 — 창의 신원은 루트다 (D-RTU-18).
+    const git = await page.evaluate((r: string) => (window as any).app.testing.edWindowFor(r).id, repo);
+    await slotAdd(page);
+    await openInSlot(page, 0, git);
+    await openInSlot(page, 1, git);
+    await renderNow(page);
+    // 두 칸 모두 Changes 를 그리고 목록이 도착할 때까지 기다린다.
+    await page.waitForFunction(() =>
+      document.querySelectorAll('#area .slot .git-view.git-changes.vis').length === 2
+      && document.querySelectorAll('#area .slot[data-slot="0"] .git-file').length > 0
+      && document.querySelectorAll('#area .slot[data-slot="1"] .git-file').length > 0,
+      undefined, { timeout: 15000 });
+    return git;
+  }
+
+  const fileIn = (page: Page, slot: number, group: string, p: string) =>
+    page.locator(`#area .slot[data-slot="${slot}"] .git-view.git-changes .git-file[data-group="${group}"][data-path="${cssPath(p)}"]`);
+
+  /**
+   * FR-RTU-60: 패널의 키는 **(루트, 칸)** 이다 — 칸 번호 하나가 아니다.
+   *
+   * 그래서 "칸 수만큼 패널" 도 그 루트로 좁혀 센다: 워크스페이스에는 다른 Repo
+   * 창(`~`·메모장)의 패널도 함께 살 수 있다.
+   */
+  const panelOf = (page: Page, slot: number) =>
+    page.evaluate((n) => {
+      const a = (window as any).app;
+      return a.testing.gitPanelAt(a.testing.gitRootOfActive(), n);
+    }, slot);
+
+  const panelsForActiveRoot = (page: Page) =>
+    page.evaluate(() => {
+      const a = (window as any).app;
+      const root = a.testing.gitRootOfActive();
+      let n = 0;
+      // (루트, 칸)의 패널만 센다 — Diff 탭 전용 패널(UX_BATCH12_SRS FR-RTB-7)은 그 개념 밖이다.
+      for (const [k, p] of a.testing.gitPanels) if (a.testing.gitPanelRoot(k) === root && !p.diffTabId) n++;
+      return n;
+    });
+
+  const previewOf = (page: Page, slot: number) =>
+    page.evaluate((n) => {
+      const a = (window as any).app;
+      const p = a.testing.gitPanelAt(a.testing.gitRootOfActive(), n);
+      return p.previewFile ? p.previewFile.path : null;
+    }, slot);
+
+  test('TC-SVS-20: 두 칸이 같은 뷰를 각자 그린다 (FR-SVS-42)', async ({ page }) => {
+    await twoSlotsOnGit(page, fx('basic'));
+    // 예전에는 `elFor` 가 view 별 단일 DOM 이라 뒤 칸이 앞 칸에서 떼어 갔다.
+    expect(await page.locator('#area .slot[data-slot="0"] .git-view.git-changes').count()).toBe(1);
+    expect(await page.locator('#area .slot[data-slot="1"] .git-view.git-changes').count()).toBe(1);
+    // 시선은 둘, 관측은 하나다. **그 저장소의 패널만** 센다 (FR-RTU-60).
+    expect(await panelsForActiveRoot(page)).toBe(2);
+    expect(await page.evaluate(() => {
+      const a = (window as any).app;
+      const r = a.testing.gitRootOfActive();
+      return a.testing.gitPanelAt(r, 0).obs === a.testing.gitPanelAt(r, 1).obs;
+    })).toBe(true);
+  });
+
+  test('TC-SVS-21: 칸마다 다른 파일을 고른다 (FR-SVS-43)', async ({ page }) => {
+    await twoSlotsOnGit(page, fx('basic'));
+
+    await focusSlot(page, 0);
+    await fileIn(page, 0, 'working', 'tracked.txt').click();
+    await focusSlot(page, 1);
+    await fileIn(page, 1, 'working', 'untracked.txt').click();
+
+    // 미리보기 대상이 칸마다 다르다 — 예전에는 패널이 하나라 함께 움직였다.
+    expect(await previewOf(page, 0)).toBe('tracked.txt');
+    expect(await previewOf(page, 1)).toBe('untracked.txt');
+
+    // 선택 표시도 각자다.
+    await expect(fileIn(page, 0, 'working', 'tracked.txt')).toHaveClass(/sel/);
+    await expect(fileIn(page, 1, 'working', 'tracked.txt')).not.toHaveClass(/sel/);
+  });
+
+  test('TC-SVS-22: status 요청이 칸 수만큼 늘지 않는다 (FR-SVS-31)', async ({ page }) => {
+    let reqs = 0;
+    page.on('request', (r) => { if (r.url().includes('/api/git/status')) reqs++ });
+    await twoSlotsOnGit(page, fx('basic'));
+    await slotAdd(page);
+    await slotAdd(page);
+    const git = await page.evaluate(() => (window as any).app.ws.activeWindow);
+    for (let i = 0; i < 4; i++) await openInSlot(page, i, git);
+    await renderNow(page);
+    await page.waitForFunction(
+      () => document.querySelectorAll('#area .slot .git-view.git-changes.vis').length === 4,
+      undefined, { timeout: 15000 });
+
+    expect(await panelsForActiveRoot(page)).toBe(4);
+
+    // 네 패널이 동시에 관측을 물어도 요청 수는 **칸 수에 비례하지 않는다.**
+    // single-flight 가 observer 에 있으므로, 겹친 부름은 진행 중인 요청에 합쳐지고
+    // "끝나면 한 번 더" 한 번만 남는다 (FR-GIT-21) — 그 상한이 2다. 칸이 넷이어도
+    // 넷이 되지 않는 것이 FR-SVS-31 이 요구하는 것이다.
+    const before = reqs;
+    await page.evaluate(async () => {
+      const a = (window as any).app;
+      const r = a.testing.gitRootOfActive();
+      const ps = [0, 1, 2, 3].map((i) => a.testing.gitPanelAt(r, i));
+      await Promise.all(ps.map((p: any) => p.poll.collect()));
+    });
+    expect(reqs - before).toBeLessThanOrEqual(2);
+  });
+
+  test('TC-SVS-23: 한 칸의 쓰기가 모든 칸에 반영된다 (FR-SVS-44)', async ({ page }) => {
+    const repo = copyFx('basic', 'stage');
+    await twoSlotsOnGit(page, repo);
+
+    // 칸 0 에서 unstaged 파일을 스테이징한다.
+    await focusSlot(page, 0);
+    // 행 동작은 hover 에서 드러난다 (사용자 지시 2026-09-08).
+    await clickRowAct(page, fileIn(page, 0, 'working', 'tracked.txt'), 'stage');
+
+    // 결과는 관측이므로 **양쪽** 목록이 함께 움직인다.
+    await expect(fileIn(page, 0, 'staged', 'tracked.txt')).toHaveCount(1, { timeout: 15000 });
+    await expect(fileIn(page, 1, 'staged', 'tracked.txt')).toHaveCount(1, { timeout: 15000 });
+  });
+
+  test('TC-SVS-24: 소실은 두 칸에 함께 온다 (FR-SVS-33)', async ({ page }) => {
+    const repo = copyFx('basic', 'gone');
+    await twoSlotsOnGit(page, repo);
+
+    await rmTreeHard(repo);
+    /**
+     * 폴링이 소실을 관측하면 두 칸 모두 안내로 간다.
+     *
+     * **세는 자리를 좁혔다** (FR-RTU-32). 소실 안내는 **뷰마다** 서므로, 사이드의
+     * `Changes` 와 본문의 활성 뷰가 각각 하나씩 그린다 — 칸당 둘이다. 이 시험이
+     * 재는 것은 "두 칸에 함께 오는가" 이니 칸마다 하나씩 세면 된다.
+     */
+    await page.waitForFunction(
+      () => document.querySelectorAll(
+        '#area .slot .ed-side .git-view.git-changes .git-missing').length === 2,
+      undefined, { timeout: 30000 });
+  });
+
+  // REPO_FIX 05 F-6.2: 비저장소 판정은 관측기의 것이다 — 한 칸의 관측이 세운 판정을
+  // 다른 칸도 본다. 종전에는 collect 를 돈 칸에만 기록돼 다른 칸은 빈 목록이었다.
+  test('TC-SVS-24b: 비저장소 판정은 두 칸에 함께 온다 (REPO_FIX 05 F-6.2)', async ({ page }) => {
+    const repo = copyFx('basic', 'unrepo');
+    await twoSlotsOnGit(page, repo);
+
+    await rmTreeHard(path.join(repo, '.git'));
+    const inits = () => page.evaluate(
+      () => document.querySelectorAll('#area .slot .ed-side .git-view.git-changes .git-init').length);
+    await expect.poll(inits, { timeout: 30000 }).toBe(2);
+
+    // 한 칸에서 풀면 다른 칸도 풀린다 — 비저장소 루트는 폴링을 멈추므로(F-6.2), 판정이
+    // 칸마다 따로면 다른 칸은 init 안내에 갇힌다.
+    await page.locator('#area .slot[data-slot="0"] .ed-side .git-init-btn').click();
+    await page.locator('#git-confirm .gc-go').click();
+    await expect.poll(inits, { timeout: 30000 }).toBe(0);
+  });
+
+  test('TC-SVS-25: 칸을 없애면 그 패널이 파괴된다 (FR-SVS-46)', async ({ page }) => {
+    await twoSlotsOnGit(page, fx('basic'));
+    expect(await panelsForActiveRoot(page)).toBe(2);
+
+    await page.evaluate(() => {
+      (window as any).app.slot.ops.slotFocusTo(1);
+      (window as any).app.slot.ops.slotRemove();
+    });
+    await renderNow(page);
+    await page.waitForFunction(
+      () => document.querySelectorAll('#area .git-view.git-changes.vis').length === 1,
+      undefined, { timeout: 15000 });
+
+    expect(await panelsForActiveRoot(page)).toBe(1);
+    // 남은 패널은 관측을 계속 본다.
+    expect(await page.evaluate(() => {
+      const a = (window as any).app;
+      return !!a.testing.gitPanelAt(a.testing.gitRootOfActive(), 0).obs;
+    })).toBe(true);
+  });
+
+  test('TC-SVS-51: 리포를 바꾸면 모든 칸의 시선이 되돌아간다 (FR-SVS-34)', async ({ page }) => {
+    await twoSlotsOnGit(page, fx('basic'));
+
+    // 두 칸이 각자 파일을 고른다.
+    await focusSlot(page, 0);
+    await fileIn(page, 0, 'working', 'tracked.txt').click();
+    await focusSlot(page, 1);
+    await fileIn(page, 1, 'working', 'untracked.txt').click();
+    expect(await previewOf(page, 0)).toBe('tracked.txt');
+    expect(await previewOf(page, 1)).toBe('untracked.txt');
+
+    // 활성 리포는 창의 것이므로 모든 칸이 같은 리포를 본다 — 바뀌면 이전 리포의
+    // 선택이 새 리포의 헤더와 함께 보이는 순간이 **어느 칸에도** 있어서는 안 된다.
+    /**
+     * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-72 / D-RTU-27).** 리포 전환은 이제 **창
+     * 전환**이다 — `gitPanel.setRepo` 는 Repo 창의 패널에서 조기 반환한다.
+     *
+     * 그래서 재는 것이 바뀐다: 다른 저장소로 옮기면 두 칸 모두 **그 저장소의**
+     * 패널을 보고, 이전 저장소의 선택이 새 저장소의 화면과 함께 보이는 순간이
+     * 어느 칸에도 없다. 이전 저장소의 시선은 그 창에 그대로 남는다 (FR-RTU-61) —
+     * 그것이 D-RTU-6 이 창마다 패널을 유지한 이유다.
+     */
+    const other = fx('detached');
+    await page.evaluate((r) => (window as any).app.git.openGitWindow(r), other);
+    await page.waitForFunction((r) => {
+      const a = (window as any).app;
+      return a.testing.isEditorWin(a.testing.aw()) && a.testing.edRootOf(a.testing.aw()) === r;
+    }, other, { timeout: 15000 });
+    await renderNow(page);
+
+    // 새 저장소의 칸에는 고른 것이 없다.
+    expect(await previewOf(page, 0)).toBeNull();
+  });
+
+  test('TC-SVS-53: 두 칸에서 겹친 쓰기가 한 번만 나간다 (FR-SVS-45)', async ({ page }) => {
+    const repo = copyFx('basic', 'write');
+    await twoSlotsOnGit(page, repo);
+
+    let writes = 0;
+    page.on('request', (r) => {
+      if (r.url().includes('/api/git/uncommitted/reset')) writes++;
+    });
+
+    // 두 패널이 같은 쓰기를 동시에 부른다. `_writing` 이 관측이므로 뒤에 온 쪽은
+    // 가드에 걸린다 — 칸마다 두면 같은 쓰기가 두 번 나간다.
+    await page.evaluate(async () => {
+      const a = (window as any).app;
+      const r = a.testing.gitRootOfActive();
+      const p0 = a.testing.gitPanelAt(r, 0);
+      const p1 = a.testing.gitPanelAt(r, 1);
+      await Promise.all([p0.files.uncommittedReset(), p1.files.uncommittedReset()]);
+    });
+    expect(writes).toBe(1);
+  });
+
+  test('TC-SVS-57: 전역 진입점은 포커스 칸의 패널이다 (FR-SVS-47)', async ({ page }) => {
+    await twoSlotsOnGit(page, fx('basic'));
+
+    // 메뉴·확인창·다이얼로그는 화면에 하나만 서고 사용자가 방금 조작한 자리에
+    // 속한다 — 그 자리가 포커스 칸이다 (D-8).
+    for (const i of [0, 1, 0]) {
+      await focusSlot(page, i);
+      expect(await page.evaluate((n) => {
+        const a = (window as any).app;
+        return a.gitPanel === a.testing.gitPanelAt(a.testing.gitRootOfActive(), n);
+      }, i)).toBe(true);
+    }
+  });
+});
+
 test.describe('묶음 E — 편집기 문서 (FR-SVS-50~55)', () => {
   // 루트는 서버에 실제로 등록한다 — 묶음 X 와 같은 이유다.
   let BASE = '';
@@ -720,12 +1149,13 @@ test.describe('묶음 E — 편집기 문서 (FR-SVS-50~55)', () => {
     expect(r.ok(), `editors/add 실패: ${await r.text()}`).toBeTruthy();
     await waitForInit(page);
     await page.waitForFunction(
-      () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+      () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
       undefined, { timeout: 15000 });
     const edWin = await page.evaluate((root) => {
       const a = (window as any).app;
-      a.testing.repoPick(root);
-      return a.testing.aw().id;
+      const win = a.testing.edWindows().find((x: any) => x.editor && String(x.editor.root).replace(/\\/g, '/') === String(root).replace(/\\/g, '/'));
+      a.layout.switchWindow(win.id);
+      return win.id;
     }, ROOT);
     await page.evaluate((fp) => (window as any).app.testing.edOpenFile(fp), FILE);
     await slotAdd(page);
@@ -928,10 +1358,10 @@ test.describe('묶음 E — 편집기 문서 (FR-SVS-50~55)', () => {
     // 탭까지 닫으면 보는 칸이 하나도 없다 → 문서와 모델이 거둬진다.
     await page.evaluate(() => {
       const a = (window as any).app;
-      const w = a.testing.aw();
-      const pn = a.testing.flattenPanes(w.layout).find((p: any) => p.tabs.some((t: any) => t.type === 'editor'));
-      const tab = pn.tabs.find((t: any) => t.type === 'editor');
-      return a.layout.tabOps.closeTab(pn.id, tab.id, w.id);
+      const w = a.ws.windows.find((x: any) => x.type === 'editor' && x.layout);
+      const walk = (n: any): any => (n.type === 'pane' ? n : walk(n.children[0]));
+      const pn = walk(w.layout);
+      return a.layout.tabOps.closeTab(pn.id, pn.tabs[0].id, w.id);
     });
     await renderNow(page);
     await page.waitForFunction(

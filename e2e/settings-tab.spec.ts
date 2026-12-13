@@ -63,7 +63,7 @@ test.describe('설정 탭 (SETTINGS_TAB_SRS)', () => {
     await expect.poll(async () => (await settingsTabs(page)).map((x) => x.tab), { timeout: 15000 }).toEqual(['stb-tab-a']);
   });
 
-  test('TC-STB-3 (FR-WSU-44): 저장소를 골라도, 채팅 탭을 골라도 지금 창에 열린다', async ({ page, request }) => {
+  test('TC-STB-3: Repo 창에서 열리고, 채팅 창에서 누르면 일반 창에 열린다', async ({ page, request }) => {
     const base = realPath(fs.mkdtempSync(path.join(TMP, 'otter-stb-')));
     try {
       await addEditorRoot(request, base);
@@ -71,11 +71,12 @@ test.describe('설정 탭 (SETTINGS_TAB_SRS)', () => {
       const plain = await awId(page);
       await switchToEditorRoot(page, base);
       await openGear(page);
-      expect((await settingsTabs(page)).map((x) => x.win)).toEqual([plain]);
+      const inRepo = await page.evaluate(() => { const a = (window as any).app; return a.testing.isEditorWin(a.testing.aw()) });
+      expect(inRepo).toBe(true);
       await page.locator('#area .pn.focused .pn-tab.active .pn-tab-x').click();
       await expect.poll(async () => (await settingsTabs(page)).length).toBe(0);
       await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
-      expect(await awId(page)).toBe(plain);
+      await expect.poll(() => page.evaluate(() => (window as any).app.testing.aw()?.type || '')).toBe('chat');
       await openGear(page);
       const tabs = await settingsTabs(page);
       expect(tabs).toHaveLength(1);

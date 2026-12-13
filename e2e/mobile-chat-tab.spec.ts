@@ -24,23 +24,22 @@ test.describe('MOBILE_CHAT_TAB_SRS', () => {
     expect(s.tab).toBe('chat');
   });
 
-  test('TC-MCT-2 (FR-WSU-21): 채팅 탭에서 다른 창으로 옮겨도 탭은 그대로다', async ({ page }) => {
+  test('TC-MCT-2: 채팅 탭에서 다른 창으로 옮기면 탭이 따라간다', async ({ page }) => {
     await gotoMobile(page);
     await page.evaluate(() => fetch('/api/commands', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'newWindow' }) }));
     await expect.poll(() => page.evaluate(() => (window as any).app.ws.windows.filter((w: any) => !w.type).length)).toBeGreaterThan(1);
-    const first = await page.evaluate(() => { const a = (window as any).app; return a.ws.windows.find((w: any) => !a.git.isGitWin(w))?.id; });
+    const first = await page.evaluate(() => { const a = (window as any).app; return a.ws.windows.find((w: any) => !a.git.isGitWin(w) && !a.editor.isEditorWin(w) && !a.git.isChatWin(w))?.id; });
     await page.evaluate((id) => { const a = (window as any).app; a.layout.winState._activateWindow(id); a.render(); }, first);
     const other = await page.evaluate(() => {
       const a = (window as any).app;
       const cur = a.tool.life.aw()?.id;
-      const w = a.ws.windows.find((x: any) => x.id !== cur && !a.git.isGitWin(x));
+      const w = a.ws.windows.find((x: any) => x.id !== cur && !a.git.isGitWin(x) && !a.editor.isEditorWin(x) && !a.git.isChatWin(x));
       return w ? w.id : null;
     });
     expect(other).toBeTruthy();
     await page.evaluate(() => (window as any).app.testing.sbSetTab('chat'));
     await page.evaluate(() => (window as any).app.render());
     await page.evaluate((id) => { const a = (window as any).app; a.layout.winState._activateWindow(id); a.render(); }, other);
-    await expect.poll(() => page.evaluate(() => (window as any).app.tool.life.aw()?.id)).toBe(other);
-    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('chat');
+    await expect.poll(() => page.evaluate(() => (window as any).app.testing.sbTab)).toBe('windows');
   });
 });

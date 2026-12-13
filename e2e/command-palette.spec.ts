@@ -100,13 +100,11 @@ test('TC-CPL-4: 탭 이름으로 찾아 고르면 그 탭이 활성이다', asyn
   await expect(tab).toHaveClass(/active/, { timeout: 10000 });
 });
 
-test('TC-CPL-5·6: 저장소의 편집기 탭에서 — 파일을 열고, :n 으로 그 줄로 간다', async ({ page, request }) => {
+test('TC-CPL-5·6: Repo 창 — 파일을 열고, :n 으로 그 줄로 간다', async ({ page, request }) => {
   await addEditorRoot(request, ROOT);
   await page.context().addInitScript(() => { sessionStorage.setItem('displayMode', 'desktop') });
   await waitForInit(page);
   await switchToEditorRoot(page, ROOT);
-  await page.evaluate((p: string) => (window as any).app.testing.edOpenFile(p, { pin: true }), j(ROOT, 'b.txt'));
-  await expect(page.locator('#area .cm-content').first()).toContainText('cplneedle in txt', { timeout: 10000 });
   await openKey(page);
   await page.keyboard.type('cplfile_zz');
   const f = rows(page, 'file').first();
@@ -137,8 +135,6 @@ test('TC-CPL-7: %낱말 in:필터 는 그 파일들의 줄만 보인다', async 
   await page.context().addInitScript(() => { sessionStorage.setItem('displayMode', 'desktop') });
   await waitForInit(page);
   await switchToEditorRoot(page, ROOT);
-  await page.evaluate((p: string) => (window as any).app.testing.edOpenFile(p, { pin: true }), j(ROOT, 'b.txt'));
-  await expect(page.locator('#area .cm-content').first()).toContainText('cplneedle in txt', { timeout: 10000 });
   await openKey(page);
   await page.keyboard.type('%cplneedle in:*.md');
   await expect(rows(page, 'grep')).toHaveCount(1, { timeout: 10000 });

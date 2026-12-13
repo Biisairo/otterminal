@@ -24,7 +24,10 @@ class GitSync extends Controller {
   _gitObserveOk(){
     if(this.app._gitOff) return false;
     if(typeof document!=='undefined'&&document.hidden) return false;
-    return this.app.sbTab===GIT_TAB_ID||this.app.sbTab===EXPLORER_TAB_ID;
+    // REPO_TAB_UNIFY_SRS FR-RTU-1·6: 탭 id 는 `repo` 다. 옛 `'git'` 문자열이
+    // 그대로 남아 있어 **배지가 영영 서지 않았다** — 관측을 부르는 조건이 늘
+    // 거짓이었다 (실측: V-GOB-1).
+    return this.app.sbTab===REPO_TAB_ID;
   }
 
   /**

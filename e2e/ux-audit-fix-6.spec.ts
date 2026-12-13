@@ -16,7 +16,7 @@ const fx = (name: string) => realPath(path.join(FIXTURES, name));
 const diff = (page: Page) => page.locator('#area .pn-body .git-view.git-diff');
 const bar = (page: Page) => diff(page).locator('.git-diff-bar');
 const row = (page: Page, group: string, p: string) =>
-  page.locator(`#sidebar .ed-side .git-view.git-changes .git-group[data-group="${group}"] .git-file[data-path="${cssPath(p)}"]`);
+  page.locator(`#area .ed-side .git-view.git-changes .git-group[data-group="${group}"] .git-file[data-path="${cssPath(p)}"]`);
 
 test.describe('6묶음 — diff 도구 줄 (FR-UXF-80·81)', () => {
   test('TC-UXF-80: 데스크톱 도구 줄의 단추는 고스트 한 문법이고 높이가 같다', async ({ page }) => {
@@ -51,6 +51,7 @@ test.describe('6묶음 — diff 도구 줄 (FR-UXF-80·81)', () => {
     await page.addInitScript(() => localStorage.setItem('gitDiffHideUnchanged', '0'));
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
     await openGit(page, fx('basic'));
+    await page.locator('#m-repo-seg .m-seg-btn', { hasText: '변경' }).click();
     await row(page, 'working', 'tracked.txt').click();
     await expect(bar(page).locator('.git-diff-path')).toHaveText('tracked.txt', { timeout: 20000 });
 
@@ -102,7 +103,7 @@ test.describe('패널 탭의 아이콘과 라벨 (FR-UXF-98·99, D-35)', () => {
 
   test('TC-UXF-96: 넓으면 아이콘과 라벨, 좁으면 아이콘만 (두 패널)', async ({ page }) => {
     await waitForInit(page);
-    const ids = ['windows', 'git', 'explorer', 'chat'];
+    const ids = ['windows', 'repo', 'chat'];
     await page.evaluate(() => document.documentElement.style.setProperty('--sb-w', '400px'));
     for (const id of ids) {
       await expect(sbTab(page, id).locator('.sb-tab-icon')).toBeVisible();
@@ -112,7 +113,7 @@ test.describe('패널 탭의 아이콘과 라벨 (FR-UXF-98·99, D-35)', () => {
     // 탭을 바꿔도 탭들의 폭이 그대로다 (FR-UXF-99).
     const widths = () => page.locator('#sb-tabs .sb-tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
     const before = await widths();
-    await sbTab(page, 'git').click();
+    await sbTab(page, 'repo').click();
     expect(await widths()).toEqual(before);
     await sbTab(page, 'windows').click();
 
@@ -137,12 +138,12 @@ test.describe('패널 탭의 아이콘과 라벨 (FR-UXF-98·99, D-35)', () => {
     }
   });
 
-  test('TC-UXF-97 (FR-WSU-70): 모바일 아래 막대의 칸은 아이콘과 라벨이 함께 보인다', async ({ page }) => {
+  test('TC-UXF-97: 모바일 서랍의 탭은 아이콘과 라벨이 함께 보인다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    for (const id of ['work', 'windows', 'git', 'explorer', 'agents']) {
-      const b = page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="' + id + '"]');
-      await expect(b.locator('.ui-tab-icon')).toBeVisible();
-      await expect(b.locator('.ui-tab-label')).toBeVisible();
+    await page.locator('#m-drawer-toggle').click();
+    for (const id of ['windows', 'repo', 'chat']) {
+      await expect(sbTab(page, id).locator('.sb-tab-icon')).toBeVisible();
+      await expect(sbTab(page, id).locator('.sb-tab-label')).toBeVisible();
     }
   });
 });

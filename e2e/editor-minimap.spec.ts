@@ -458,7 +458,7 @@ test('V-MMP-2b: Diff 에는 미니맵이 없고 Diff 의 눈금은 있다', asyn
   await page.locator('#area .pn-tab[data-git-view="diff"]').click();
   const view = page.locator('#area .pn-body .git-view.git-diff');
   await expect(view).toHaveClass(/vis/);
-  const row = page.locator(`#sidebar .ed-side .git-view.git-changes .git-file[data-path="${cssPath('tracked.txt')}"]`).first();
+  const row = page.locator(`#area .ed-side .git-view.git-changes .git-file[data-path="${cssPath('tracked.txt')}"]`).first();
   await expect(row).toBeVisible({ timeout: 15000 });
   await clickRow(page, row, async () => {
     await page.waitForFunction(

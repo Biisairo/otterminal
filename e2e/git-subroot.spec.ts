@@ -46,16 +46,16 @@ async function enter(page: Page, request: APIRequestContext) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, SUB);
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
-  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
-  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
+  await page.locator('.ed-side-tab[data-side="changes"]').click();
+  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
 const row = (page: Page, p: string) =>
-  page.locator(`#sidebar .ed-side .git-group[data-group="working"] .git-file[data-path="${cssPath(p)}"]`);
+  page.locator(`#area .ed-side .git-group[data-group="working"] .git-file[data-path="${cssPath(p)}"]`);
 
 test('F-3.1: 하위 폴더 루트에서 Diff 의 저장 대상은 저장소 최상위 기준 경로다', async ({ page, request }) => {
   await enter(page, request);
@@ -80,7 +80,7 @@ test('F-3.1: 새 파일 행은 저장소 최상위 기준 경로로 편집기에
 
 test('F-3.3: 머리의 저장소 이름은 상위 저장소 이름이다', async ({ page, request }) => {
   await enter(page, request);
-  await expect(page.locator('#sidebar .ed-side .git-head-repo')).toHaveText('toprepo', { timeout: 10000 });
+  await expect(page.locator('#area .ed-side .git-head-repo')).toHaveText('toprepo', { timeout: 10000 });
 });
 
 test('F-3.2: Console 은 하위 폴더 루트에서도 기록을 보인다', async ({ page, request }) => {

@@ -90,7 +90,6 @@ const I18N={
     const els=root.querySelectorAll('[data-i18n-shortcut]');
     for(const el of els){
       const d=el.dataset, params={key:I18N._shortcutLabel(d.i18nShortcut)};
-      if(d.i18n) el.textContent=t(d.i18n,params);
       if(d.i18nTitle) el.setAttribute('title',t(d.i18nTitle,params));
       if(d.i18nAriaLabel) el.setAttribute('aria-label',t(d.i18nAriaLabel,params));
     }

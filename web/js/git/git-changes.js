@@ -88,7 +88,7 @@ class GitChanges extends GitPart {
       return;
     }
     // FR-RTU-25: 저장소가 아닌 자리다. **그 사실만 말하고 끝내지 않는다** —
-    // 여기서 만들 수 있으므로 그 길을 함께 둔다. `root` 가 있는 패널에서만 그린다: 옛
+    // 여기서 만들 수 있으므로 그 길을 함께 둔다. Repo 창에서만 그린다: 옛
     // 표면에는 "어느 폴더를 저장소로 만드는가" 라는 대상이 없다.
     if(this.p.root&&this.p._notRepo){ this._renderInit(el); return }
     if(el.dataset.built!=='1') this._buildChanges(el);
@@ -394,9 +394,16 @@ class GitChanges extends GitPart {
     const items=this._repoChoices().map(c=>({
       id:c.path, label:c.name, tip:c.path,
       cur:c.path===this.p.repo,
+      // 고른 뒤 그 창의 사이드도 Changes 로 돌린다 — 사용자가 누른 자리가
+      // Changes 이므로 "같은 자리의 다른 저장소" 로 가는 것이 이 손짓의 뜻이다.
+      // 그러지 않으면 새 창의 기본 사이드(Explorer)가 떠서 누른 목록이 사라진다.
       run:()=>{
         GitMenu.close();
-        this.app.git.openGitWindow(c.path);
+        this.app.git.openGitWindow(c.path).then(id=>{
+          if(!id) return;
+          const w=this.app.ws.windows.find(s=>s&&s.id===id);
+          if(w) this.app.editor.pane.edSetSide(w,REPO_SIDE_CHANGES);
+        });
       },
     }));
     if(!items.length) return;

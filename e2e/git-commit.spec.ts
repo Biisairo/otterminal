@@ -36,7 +36,7 @@ async function openGit(page: Page, repo: string) {
   await expect(msg(page)).toBeEnabled({ timeout: 10000 });
 }
 
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const commit = (page: Page) => changes(page).locator('.git-commit');
 const msg = (page: Page) => commit(page).locator('.git-commit-msg');
 const btn = (page: Page) => commit(page).locator('.git-commit-btn');
@@ -100,7 +100,7 @@ test.describe('묶음 I — 커밋 (클라이언트)', () => {
     expect(st.git.pinned, 'draft 저장이 핀을 지웠다').toContain(repo);
 
     await page.reload();
-    await page.waitForSelector('#sidebar .ed-side .git-view.git-changes .git-commit-msg',
+    await page.waitForSelector('#area .ed-side .git-view.git-changes .git-commit-msg',
       { timeout: 15000 });
     await expect(msg(page)).toHaveValue(text);
     // 새로고침 뒤에도 핀은 남아 있다.
@@ -302,7 +302,7 @@ test.describe('묶음 I — 커밋 (클라이언트)', () => {
     );
     await page.evaluate(() => (window as any).app.testing.save());
     await page.reload();
-    await page.waitForSelector('#sidebar .ed-side .git-view.git-changes .git-commit-msg',
+    await page.waitForSelector('#area .ed-side .git-view.git-changes .git-commit-msg',
       { timeout: 15000 });
     await expect(msg(page)).toHaveValue('e13 사용자가 쓴 것');
   });
@@ -413,18 +413,18 @@ const gurCopy = makeCopyFx(GURFX);
 async function gurOpenChanges(page: Page, repo: string) {
   await openGit(page, repo);
   await page.evaluate(() => (window as any).app.gitPanel.selection.openView('changes'));
-  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
 test.describe('UI 개정 — 커밋 영역의 정렬 (FR-GIT-213)', () => {
   test('V90 (FR-GIT-213): 입력창이 폭을 다 쓰고 amend·Commit 이 그 아래 한 줄에 선다', async ({ page }) => {
     await waitForInit(page);
     await gurOpenChanges(page, gurFx('basic'));
-    const area = page.locator('#sidebar .ed-side .git-commit');
+    const area = page.locator('#area .ed-side .git-commit');
     await expect(area).toBeVisible({ timeout: 15000 });
 
     const read = () => page.evaluate(() => {
-      const q = (s: string) => document.querySelector('#sidebar .ed-side ' + s) as HTMLElement;
+      const q = (s: string) => document.querySelector('#area .ed-side ' + s) as HTMLElement;
       const box = (s: string) => { const e = q(s); const r = e.getBoundingClientRect();
         return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
                  cy: Math.round(r.y + r.height / 2), bottom: Math.round(r.bottom) }; };
@@ -451,7 +451,7 @@ test.describe('UI 개정 — 커밋 영역의 정렬 (FR-GIT-213)', () => {
     expect(a.go.x).toBeLessThan(a.main.x + a.main.w / 2);
 
     // 입력창이 자라도 그 줄의 정렬은 그대로다 (FR-GIT-74 로 높이가 변한다).
-    await page.locator('#sidebar .ed-side .git-commit-msg').fill('a\nb\nc\nd\ne\nf');
+    await page.locator('#area .ed-side .git-commit-msg').fill('a\nb\nc\nd\ne\nf');
     await expect.poll(async () => (await read()).msg.h, { timeout: 10000 })
       .toBeGreaterThan(a.msg.h);
     const b = await read();

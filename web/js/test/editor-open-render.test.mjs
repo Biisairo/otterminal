@@ -16,7 +16,7 @@ function world() {
   const clock = fakeClock();
   let seq = 0;
   const findPane = (n, rid) => (n && n.id === rid ? n : null);
-  const ctx = load(['core/i18n.js', 'i18n/ko.js', 'core/constants.js', 'core/path.js', 'core/timer-hub.js', ...BASE,
+  const ctx = load(['core/i18n.js', 'i18n/ko.js', 'core/constants.js', 'core/timer-hub.js', ...BASE,
     'ui/screen-life.js', 'core/layout-tab-add.js', 'core/editor-file.js'], {
     clock,
     globals: {
@@ -65,12 +65,13 @@ function world() {
   app.editor.file = new ctx.EditorFile(app);
   Object.assign(app.editor, {
     edOn: () => true,
-    repoSel: () => '/r',
+    isEditorWin: (w) => !!w && w.type === 'editor',
+    edWindowFor: () => ed,
     _edHome: () => '/r',
     edFocusHandoff: () => {},
   });
-  Object.assign(app.editor.pane, { edTarget: () => ({ w: ed, rid: 'p2' }), edEnsurePane: () => 'p2' });
-  app.editor.open.edSelTree = () => null;
+  Object.assign(app.editor.pane, { _edLinkedWindow: () => ed, edEnsurePane: () => 'p2' });
+  app.editor.open._edTreeFor = () => null;
   app.mobile.mobileShowPane = () => {};
   app.slot.paneTabSet = (pn, id) => { pn.active = id };
   app.focus.setFocusState = () => {};
@@ -79,7 +80,7 @@ function world() {
   app.wsSave.save = () => {};
   app.slot.editorAny = () => null;
   app.chat._addChatTab = () => {};
-  Object.assign(app.git, { isGitWin: () => false });
+  Object.assign(app.git, { isGitWin: () => false, isChatWin: () => false });
   app.render();   // 처음 화면: 일반 창의 탭 하나가 깨어 있다
   log.length = 0;
   return { ctx, clock, app, log, term, ed };

@@ -24,7 +24,7 @@ const git = (repo: string, ...args: string[]) =>
   execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commits = (repo: string) => Number(git(repo, 'rev-list', '--count', 'HEAD'));
 
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const indexBox = (page: Page) => changes(page).locator('.git-job[data-slot="index"]');
 const commitBox = (page: Page) => changes(page).locator('.git-commit');
 const msg = (page: Page) => commitBox(page).locator('.git-commit-msg');
@@ -138,7 +138,7 @@ test.describe('REPO_FIX 01 §6.4 — 잡 표시기', () => {
     await btn(page).click();
     await expect(indexBox(page)).toHaveClass(/vis/, { timeout: 10000 });
     await page.reload();
-    await page.waitForSelector('#sidebar .ed-side .git-view.git-changes .git-commit-msg', { timeout: 15000 });
+    await page.waitForSelector('#area .ed-side .git-view.git-changes .git-commit-msg', { timeout: 15000 });
     await expect(indexBox(page).locator('.git-job-kind')).toHaveText('Commit', { timeout: 20000 });
     await expect.poll(() => commits(repo), { timeout: 30000 }).toBe(before + 1);
     await expect(msg(page)).toHaveValue('', { timeout: 20000 });

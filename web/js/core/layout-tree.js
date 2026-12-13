@@ -45,8 +45,8 @@ function normalizeLayout(n) {
  * REPO_TAB_UNIFY_SRS FR-RTU-70·75: **Git 창을 걷어낸다.**
  *
  * 종전에는 Git 창 안의 남의 탭(터미널·편집기)을 일반 창으로 옮기고 창은 남겼다
- * (FR-GIT-186). 이제 창 자체가 사라진다 — git 뷰는
- * 칸의 탭이므로(FR-RTU-30) 이 창에는 갈 곳도 올 곳도 없다.
+ * (FR-GIT-186). 이제 창 자체가 사라진다 — 저장소마다 Repo 창이 있고 git 뷰는
+ * 그 본문의 탭이므로(FR-RTU-30) 이 창에는 갈 곳도 올 곳도 없다.
  *
  * **고정 뷰 탭은 버린다** (D-RTU-14). 전부 재현 가능하고 옮길 자리도 없다.
  * 남의 탭만 일반 창으로 건져 낸다 — 그쪽은 사용자가 만든 것이라 사라지면 안 된다.
@@ -65,8 +65,9 @@ function migrateGitWindows(windows,mkWindow){
     for(const p of panesOf(s.layout))
       for(const tab of (p.tabs||[])) if(tab&&tab.type!==TAB_TYPE_GIT) out.push(tab);
     if(out.length){
-      // 받는 곳은 **일반 창**이다.
-      let dst=windows.find(w=>w&&w.type!==WINDOW_TYPE_GIT&&w.layout);
+      // 받는 곳은 **일반 창**이다 — Repo 창에는 터미널 탭이 들어갈 수 없다
+      // (FR-RTU-16).
+      let dst=windows.find(w=>w&&w.type!==WINDOW_TYPE_GIT&&w.type!==WINDOW_TYPE_EDITOR&&w.layout);
       if(!dst) dst=mkWindow&&mkWindow();
       const dp=dst&&firstPane(dst.layout);
       if(dp){
@@ -251,28 +252,44 @@ function wsViewRestore(windows,view,flatten){
  * @param {any[]} local  이 화면의 창 배열 (`this.ws.windows`)
  * @param {any[]} remote 채택할 원격 창 배열 — 제자리에서 고쳐진다
  * @param {{windows:Set<string>,tabs:Set<string>}} seen 원격이 아는 것
+ * @param {(root:string)=>boolean} [wantRoot] Editor 창의 루트가 아직 목록에 있는가 (FR-OPL-14).
+ *   주지 않으면 종전대로 모두 되얹는다.
  */
-function mergeUnseenLayout(local,remote,seen){
+function mergeUnseenLayout(local,remote,seen,wantRoot){
   if(!Array.isArray(local)||!Array.isArray(remote)) return 0;
   const seenWins=(seen&&seen.windows)||new Set();
   const seenTabs=(seen&&seen.tabs)||new Set();
   const byId=new Map();
+  const edByRoot=new Map();
   // FR-OPL-3 / D-OPL-2: 원격에 **어디에든** 있는 탭은 미관측이 아니다. 대응 창
   // 안만 보면 원격이 탭을 다른 창으로 옮긴 직후 그 탭이 둘이 된다.
   const remTabs=new Set();
   for(const w of remote){
     if(!w||!w.id) continue;
     if(!byId.has(w.id)) byId.set(w.id,w);
+    if(w.type===WINDOW_TYPE_EDITOR){
+      const r=(w.editor&&w.editor.root)||'';
+      if(r&&!edByRoot.has(r)) edByRoot.set(r,w);
+    }
     for(const p of panesOf(w.layout))
       for(const tab of (p.tabs||[])) if(tab&&tab.id) remTabs.add(tab.id);
   }
   let merged=0;
   for(const w of local){
     if(!w||!w.id) continue;
-    const rw=byId.get(w.id)||null;
+    // FR-OPL-4: id → (Editor 창이면) 루트. 재조정이 같은 루트의 창을 새 id 로
+    // 세우므로(`_edReconcile` ④) id 만 보면 그 창의 탭을 전부 잃는다.
+    let rw=byId.get(w.id)||null;
+    if(!rw&&w.type===WINDOW_TYPE_EDITOR){
+      const r=(w.editor&&w.editor.root)||'';
+      if(r) rw=edByRoot.get(r)||null;
+    }
     if(!rw){
       // 원격이 아는 창인데 스냅샷에 없다 = 삭제다. 되살리지 않는다.
       if(seenWins.has(w.id)) continue;
+      // FR-OPL-14: Editor 창은 목록에서 파생된다 — 목록에서 빠진 루트의 창은 미관측이어도
+      // 되살리지 않는다. 병합이 재조정보다 뒤라(FR-OPL-13) 여기서 막지 않으면 아무도 거두지 않는다.
+      if(wantRoot&&w.type===WINDOW_TYPE_EDITOR&&!wantRoot((w.editor&&w.editor.root)||'')) continue;
       remote.push(w);
       for(const p of panesOf(w.layout))
         for(const tab of (p.tabs||[])) if(tab&&tab.id) remTabs.add(tab.id);
@@ -295,7 +312,7 @@ function mergeUnseenTabs(lw,rw,seenTabs,remTabs){
       const tab=tabs[i];
       if(!tab||!tab.id||remTabs.has(tab.id)||seenTabs.has(tab.id)) continue;
       // FR-OPL-6: 같은 id 의 칸 → 첫 칸 → 칸이 없으면 로컬 칸을 그대로 옮긴다.
-      // 마지막 갈래는 `layout:null` 로 태어나는 창의 첫 탭이 정확히 그것이다
+      // 마지막 갈래는 `layout:null` 로 태어나는 Repo 창의 첫 탭이 정확히 그것이다
       // (FR-EDT-55 · `edEnsurePane`).
       let dst=rById.get(lp.id)||rPanes[0]||null;
       if(!dst){

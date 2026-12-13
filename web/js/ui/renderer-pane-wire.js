@@ -69,14 +69,14 @@ Object.assign(Renderer.prototype, {
   _tabMenuItems(c,at,label){
     const app=this.app, ops=app.layout.tabOps, tab=c.tab, pid=c.pane.id;
     const win=app.ws.windows.find(w=>w&&w.layout&&findPane(w.layout,pid))||app.tool.life.aw();
-    const kind=app.git.isGitWin(win);
+    const kind=app.git.isKindWin(win);
     const tabs=c.pane.tabs, others=tabs.filter(x=>x!==tab), right=tabs.slice(tabs.indexOf(tab)+1);
     const noSplit=kind?TAB_MENU_SPLIT_NO:(app.isMobile?TAB_MENU_SPLIT_MOBILE:false);
     const noTool=tab.toolId?false:TAB_MENU_NO_TOOL;
     const noBg=noTool||(toolBackgroundCapable(tab.type)?false:t('activity.menu_background_no'));
-    const dests=app.ws.windows.filter(w=>w&&w.id!==win.id&&w.layout);
+    const dests=app.git.plainWindows().filter(w=>w.id!==win.id&&w.layout);
     const count=panesOf(win.layout).reduce((n,p)=>n+(p.tabs||[]).length,0);
-    const noMove=count<=1?TAB_MENU_MOVE_LAST:dests.length?false:TAB_MENU_MOVE_NONE;
+    const noMove=kind||tab.type===TAB_TYPE_GIT?TAB_MENU_MOVE_KIND:count<=1?TAB_MENU_MOVE_LAST:dests.length?false:TAB_MENU_MOVE_NONE;
     const split=dir=>ops.split(dir,{targetWindow:win.id,targetPane:pid});
     const closeAll=async list=>{for(const x of list) await ops.closeTab(pid,x.id,win.id,{slot:c.slot})};
     // CLAUDE_ACCOUNTS_SRS FR-CAC-85: 계정 기능이 없는 서버면 항목이 없다.
@@ -208,26 +208,6 @@ Object.assign(Renderer.prototype, {
     return b;
   },
 
-  _makeTabMore(){
-    const app=this.app;
-    const b=UIKit.button({icon:'chevron-down',iconSize:'sm',label:'0',title:TAB_MORE_TITLE,kind:'ghost',cls:'pn-tab-more'});
-    b.hidden=true;
-    b.addEventListener('click',e=>{
-      e.stopPropagation();
-      const pn=b.closest('.pn');
-      if(!(pn&&pn._ctx&&pn._ctx.node)) return;
-      const r=b.getBoundingClientRect();
-      const items=[...pn.querySelectorAll('.pn-tablist .pn-tab')].map(tabEl=>({
-        id:'tab:'+tabEl.dataset.tabId,
-        label:tabEl.querySelector('.pn-tab-label').textContent,
-        cur:tabEl.classList.contains('active'),
-        onClick:()=>{app.focusHandoff=true;tabEl.click()},
-      }));
-      UIKit.menu(items,{at:{x:r.right,y:r.bottom},align:'right',cls:'tab-menu'});
-    });
-    return b;
-  },
-
   _makeTabAdd(){
     const app=this.app;
     const add=UIKit.button({icon:'plus',iconSize:'sm',title:TAB_ADD_TITLE,kind:'ghost',cls:'pn-tab-add'});
@@ -354,90 +334,5 @@ Object.assign(Renderer.prototype, {
         }
       }
     });
-  },
-
-  // FR-EXR-40~44 · UX-24 · FR-PRF-30: 탭 줄 여백의 더블클릭·넘침 표식·세로 휠.
-  _wireTabScroll(el,scroll,tail,node){
-    const app=this.app;
-    /**
-     * FR-EXR-40~44: 탭 바의 **빈 여백** 더블클릭이 새 탭을 연다.
-     *
-     * FR-EXR-41: 탭에서 올라온 이벤트는 그 탭의 것이다 — `:914`(고정)·`:922`
-     * (이름 변경)가 이미 쓰고 있고, 여백으로 읽으면 **이름을 고치려다 새 탭이
-     * 열린다.**
-     *
-     * FR-EXR-42: 자리는 활성 pane 이 아니라 **이 여백이 속한 pane** 이다
-     * (`addTabFocused` 는 `this.focused` 를 쓴다).
-     *
-     * FR-EXR-44: Editor·Git 창에서는 `addTab` 이 스스로 거절한다 — `+` 를 두지
-     * 않는 조건과 같은 불변식이며(FR-GIT-179·FR-EDT-54) 여기 다시 적지 않는다.
-     */
-    const onBlank=e=>{
-      if(e.target.closest('.pn-tab,.pn-tab-add'))return;
-      const n=node(); if(!n)return;
-      e.stopPropagation();
-      app.layout.tabAdd.addTab(n.id,'terminal');
-    };
-    scroll.addEventListener('dblclick',onBlank);
-    tail.addEventListener('dblclick',onBlank);
-    /**
-     * 로드맵 M7 `UX-24`: 탭이 넘치면 **그 사실이 보인다.** 스크롤바를 감춘 채
-     * (`.pn-tabs::-webkit-scrollbar{height:0}`) 아무 표시가 없어 화면 밖의 탭을
-     * 찾을 계기가 없었다. 넘친 쪽을 속성으로 적고 CSS 가 가장자리를 흐린다;
-     * 세로 휠은 가로로 구른다 — 가로 휠이 없는 마우스가 대부분이다.
-     */
-    const markOverflow=()=>{
-      const left=scroll.scrollLeft>0;
-      const right=scroll.scrollLeft+scroll.clientWidth<scroll.scrollWidth-1;
-      const v=left&&right?'both':left?'left':right?'right':'';
-      if(v) scroll.dataset.overflow=v; else delete scroll.dataset.overflow;
-      const more=el.querySelector('.pn-tab-more');
-      if(!more) return;
-      let n=0;
-      if(v){
-        const s=scroll.getBoundingClientRect();
-        for(const tabEl of scroll.firstChild.children){
-          const r=tabEl.getBoundingClientRect();
-          if(r.left<s.left-1||r.right>s.right+1) n++;
-        }
-      }
-      more.hidden=!n;
-      const lab=more.querySelector('.ui-btn-label');
-      if(lab.textContent!==String(n)) lab.textContent=String(n);
-    };
-    let want=null, shown=null;
-    const reveal=()=>{
-      if(want===shown||!scroll.clientWidth) return;
-      const a=scroll.querySelector('.pn-tab.active');
-      if(!a) return;
-      shown=want;
-      const r=a.getBoundingClientRect(), s=scroll.getBoundingClientRect();
-      if(r.left<s.left) scroll.scrollLeft-=s.left-r.left+TAB_REVEAL_PAD_PX;
-      else if(r.right>s.right) scroll.scrollLeft+=r.right-s.right+TAB_REVEAL_PAD_PX;
-    };
-    el._revealTab=id=>{ want=id; reveal() };
-    scroll.addEventListener('scroll',markOverflow,{passive:true});
-    scroll.addEventListener('wheel',e=>{
-      if(e.deltaX||!e.deltaY||scroll.scrollWidth<=scroll.clientWidth)return;
-      e.preventDefault();
-      scroll.scrollLeft+=e.deltaY;
-    },{passive:false});
-    /**
-     * FR-PRF-30: **만든 관측자를 잡는다.**
-     *
-     *   이전 동작: `new ResizeObserver(markOverflow).observe(tabs)` — 어디에도
-     *             저장되지 않아 `disconnect()` 할 길이 자체가 없었다
-     *   새  동작: 골격에 얹고 `_domGC()` 가 골격을 거둘 때 함께 끊는다
-     *   이유:     같은 파일군의 다른 여덟 자리는 전부 참조를 든다 —
-     *             **이 한 자리만 규약 밖**이었고, 그러면 다음 사람이 어느 쪽이
-     *             규칙인지 알 수 없다 (`AUDIT-fe-ui.md` M-6)
-     *
-     * `_markTabOverflow` 를 같은 방식으로 이미 얹고 있으므로 자리가 하나다.
-     */
-    if(typeof ResizeObserver!=='undefined'){
-      el._tabOverflowRo=new ResizeObserver(()=>{ reveal(); markOverflow() });
-      el._tabOverflowRo.observe(scroll);
-    }
-    el._markTabOverflow=markOverflow;
   },
 });

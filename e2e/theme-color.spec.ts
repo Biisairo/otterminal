@@ -118,7 +118,7 @@ test.describe('테마색', () => {
 
   test('TC-TCH-8: 390px 모바일에서 손잡이·단추가 행 안에 들고 터치 하한을 지킨다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: { width: 390, height: 844 } });
-    await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+    await page.click('#m-drawer-toggle');
     await openTheme(page);
     await page.locator('#theme-color-row input.ui-switch').check();
     const g = await page.evaluate(() => {

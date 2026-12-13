@@ -1,7 +1,7 @@
 /**
  * Otterminal — 닫은 탭 다시 열기 (UX_BATCH12_SRS §3.5g FR-RTR-1~7).
  *
- * 편집기·Diff·git 뷰 탭을 닫으면 그 자리·레코드·커서·스크롤을 목록에 적는다.
+ * Repo 창의 탭(편집기·Diff·git 뷰)을 닫으면 그 자리·레코드·커서·스크롤을 목록에 적는다.
  * 목록은 브라우저 메모리에만 있다 (FR-RTR-2). 뒤로·앞으로가 닫힌 자리를 만나면 이 목록으로
  * 다시 연다 (FR-RTR-7, `focus-controller.js` 의 `_navGo`).
  *
@@ -11,7 +11,7 @@
 class LayoutTabReopen extends Controller {
   // FR-RTR-1·2: 닫히는 탭을 적는다. `closeTab` 이 확인을 지난 뒤, 인스턴스를 놓기 전에 부른다.
   _tabReopenNote(s, pn, tab) {
-    if (tab.type !== TAB_TYPE_EDITOR && tab.type !== TAB_TYPE_GIT) return;
+    if (!this.app.editor.isEditorWin(s) || (tab.type !== TAB_TYPE_EDITOR && tab.type !== TAB_TYPE_GIT)) return;
     const rec = { ...tab };
     delete rec.id;
     delete rec.preview;
@@ -73,7 +73,8 @@ class LayoutTabReopen extends Controller {
   }
 
   _tabReopenWin(e) {
-    return this.app.ws.windows.find(x => x && x.id === e.win) || null;
+    const w = this.app.ws.windows.find(x => x && x.id === e.win);
+    return w && this.app.editor.isEditorWin(w) ? w : null;
   }
 
   /**
@@ -118,6 +119,6 @@ class LayoutTabReopen extends Controller {
       const key = this.app.repoWin.diffTabKey(rec.diffTarget);
       return key ? inPane(x => x.type === TAB_TYPE_GIT && x.gitView === 'diff' && this.app.repoWin.diffTabKey(x.diffTarget) === key) : null;
     }
-    return this.app.layout.tabAdd.findGitViewTab(w, rec.gitView, rec.root);
+    return this.app.layout.tabAdd.findGitViewTab(w, rec.gitView);
   }
 }

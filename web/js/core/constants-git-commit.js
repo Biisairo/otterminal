@@ -114,8 +114,6 @@ const GIT_DIALOG_RADIO='radio';
 // 판정을 모르는 동안 열어 두면 위반이 그대로 지나간다 (FR-GIT-159).
 const GIT_DIALOG_WHY='why';
 const GIT_DIALOG_WHY_PENDING='pending';
-const GIT_DIALOG_WHY_EMPTY='empty';
-const GIT_WHY_EMPTY_PREFIX='empty_';
 // FR-GIT-178 의 상태 지문에 넣는 그룹. 대상 파일들의 `xy` 조합이다.
 // FR-CMG-13: 화면과 **같은 묶음**을 딛는다 — 한쪽만 합치면 같은 파일 집합이
 // 자리마다 다르게 묶인다.

@@ -270,7 +270,7 @@ async function loadPanelPoll(page: Page) {
       app = {
         // 소유 경로의 대역 (REFACTOR3_FE_DELEG_SRS FR-DLG-5).
         git: {
-          gitWindow: () => ({ id: 'w1' }), surfaces: { gitSideShows: () => true, gitTabShows: () => true },
+          gitWindow: () => ({ id: 'w1' }), surfaces: { gitSideOn: () => true },
           topics: new ((window as any).eval('GitTopics'))({ onChange() {}, onJobs() {} }),
         },
         editor: { edWindowFor: () => ({ id: 'w1' }) },

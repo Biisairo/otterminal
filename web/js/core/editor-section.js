@@ -11,12 +11,6 @@ class EditorSection extends Controller {
     // FR-RTU-5: 진입점은 하나다 — 이 한 번이 목록과 핀을 함께 만든다 (연동).
     const add=document.getElementById(REPO_ADD_ID);
     if(add) add.addEventListener('click',()=>this._edAdd());
-    const head=document.querySelector('#'+REPO_SEC_ID+' .sb-repo-head');
-    if(head){
-      const fold=()=>this.app.editor.repoFold(!this.app.editor.repoFolded());
-      head.addEventListener('click',fold);
-      head.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();fold()} });
-    }
     this.app.editor.pane._edStartSync();
   }
 
@@ -163,11 +157,17 @@ class EditorSection extends Controller {
     this._edAfterChange();
   }
 
-  // 재조정 → 저장 → 그리기. 목록이 바뀌는 모든 경로가 여기 하나를
+  // 재조정 → 활성 창 보정 → 저장 → 그리기. 목록이 바뀌는 모든 경로가 여기 하나를
   // 지난다 — 두 벌로 두면 한쪽만 고쳐진다.
   _edAfterChange(){
     this.app.editor.sync._edReconcile();
     this.app.wsSave.save();
+    // 보고 있던 Editor 창이 사라졌으면 남는 자리로 옮긴다. 옮기지 않으면
+    // activeWindow 가 없는 창을 가리켜 콘텐츠 영역이 빈다.
+    if(!this.app.ws.windows.some(s=>s.id===this.app.ws.activeWindow)){
+      const back=this.app.editor.open.edActivateTarget()||this.app.git.gitBackTarget();
+      if(back){this.app.layout.switchWindow(back.id);return}
+    }
     this.app.render();
   }
 }

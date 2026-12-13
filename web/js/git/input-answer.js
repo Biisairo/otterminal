@@ -63,16 +63,11 @@ class GitInputAnswer {
       :await gitFetch(GIT_API.actions,Object.assign({},who,p),{stale,echo:who});
     if(res.stale) return;
     this._asking=false;
-    const a=res.ok?res.data.actions[id]:null;
-    this._state=res.ok?this._of(actionState(a,false),a)
+    this._state=res.ok?this._of(actionState(res.data.actions[id],false))
       :{kind:GIT_DIALOG_WHY,why:this.fail(res)};
     if(this.onChange) this.onChange(this._state,d);
     else d.setWhy(this._state.kind,this._state.why);
   }
 
-  _of(s,a){
-    if(s.enabled) return {kind:'',why:''};
-    const empty=!!a&&String(a.why||'').startsWith(GIT_WHY_EMPTY_PREFIX);
-    return {kind:empty?GIT_DIALOG_WHY_EMPTY:GIT_DIALOG_WHY,why:s.why};
-  }
+  _of(s){return s.enabled?{kind:'',why:''}:{kind:GIT_DIALOG_WHY,why:s.why}}
 }

@@ -27,6 +27,6 @@ test('모바일 본체 넷은 [mobile], keybar.js 는 [keybar] 이고 페이지�
 test('등록: keybar 는 라이브러리, mobile·settings 는 keybar 를 needs 로 든다', () => {
   const shell = src('js/core/mobile-shell.js');
   assert.match(shell, /Screens\.register\('keybar'\)/);
-  assert.match(shell, /Screens\.register\('mobile',\{needs:\['keybar'\][^}]*\}\)/);
+  assert.match(shell, /Screens\.register\('mobile',\{needs:\['keybar'\]\}\)/);
   assert.match(src('js/core/settings-controller.js'), /Screens\.register\('settings',\s*\{needs:\[[^\]]*'keybar'[^\]]*\][^}]*\}\)/);
 });

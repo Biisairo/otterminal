@@ -37,15 +37,14 @@ function commit(repo: string, msg: string) {
 }
 
 async function openGitView(page: Page, repo: string, view: string) {
-  await page.evaluate(() => (window as any).app.layout.addWindow());
   await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
   // REPO_TAB_UNIFY_SRS: 창의 모양이 바뀌었다 — `Changes` 는 **사이드**에 살고
   // 나머지 여섯 뷰는 **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32). 스펙들이
   // "탭을 클릭한다" 로 뷰를 고르므로 여기서 여섯을 미리 세운다.
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.sbShowTab('git');
+    a.testing.edSetSide(a.testing.aw(), 'changes');
     const p = a.gitPanel;
     for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) p.selection.openView(v);
   });
@@ -53,7 +52,7 @@ async function openGitView(page: Page, repo: string, view: string) {
   // FR-RTU-32: `Changes` 는 본문 탭이 아니라 창의 **사이드**다 — `openGit` 이 이미
   // 그리로 돌려 두었으므로 보이는지만 확인한다.
   if (view === 'changes') {
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes'))
+    await expect(page.locator('#area .ed-side .git-view.git-changes'))
       .toBeVisible({ timeout: 10000 });
     return;
   }
@@ -62,14 +61,15 @@ async function openGitView(page: Page, repo: string, view: string) {
     new RegExp('git-' + view));
 }
 
-// git 탭을 든 창을 칸 1 에 두고 **칸 0(터미널 창)에 선다.** 접수한 배치 그대로다.
+// Repo 창을 칸 1 에 두고 **칸 0(터미널 창)에 선다.** 접수한 배치 그대로다.
 //
 // **개정 (REPO_TAB_UNIFY_SRS FR-RTU-70).** 옛 `gitWindow()` 는 `null` 이다 —
-// git 표면을 든 창은 **활성 창**이며 `openGit` 이 그것을 세워 두었다.
+// git 표면을 든 창은 **활성 Repo 창**이며 `openGit` 이 그것을 세워 두었다.
 async function splitWithGitAside(page: Page) {
   return page.evaluate(() => {
     const app = (window as any).app;
-    const gitWin = app.testing.aw();
+    const gitWin = app.testing.edWindows().find((w: any) => app.testing.edRootOf(w) === app.testing.gitRootOfActive())
+      || app.testing.aw();
     const plain = app.testing.plainWindows()[0];
     app.slot.ops.slotAdd();
     app.slot.ops.slotOpen(0, plain.id);
@@ -86,7 +86,7 @@ const histSubjects = (page: Page) =>
 /**
  * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-60·65).** `app.gitPanel` 은 **활성 창의**
  * 패널이다 — 이 배치에서 활성 창은 터미널 칸이므로 그것을 읽으면 늘 거짓이다.
- * 재려는 것은 "**눈앞에 있는** 패널이 관측을 계속하는가" 이므로
+ * 재려는 것은 "**눈앞에 있는** Repo 창의 패널이 관측을 계속하는가" 이므로
  * 그 저장소의 패널을 직접 본다.
  */
 const pollOk = (page: Page, repo: string, slot = 1) =>
@@ -181,16 +181,15 @@ test.describe('M6 — 보이면 갱신된다', () => {
     const repo = copyFx('with-remote', 'slr-62');
     await waitForInit(page);
     await openGitView(page, repo, 'history');
-    // 그 창이 활성이면 돈다. 단일 슬롯이므로 칸은 0 이다.
+    // 그 Repo 창이 활성이면 돈다. 단일 슬롯이므로 칸은 0 이다.
     expect(await pollOk(page, repo, 0)).toBe(true);
     // 다른 창으로 가면 돌지 않는다 — 단일 슬롯에서는 그 창이 화면에서 사라진다.
     await page.evaluate(() => {
       const app = (window as any).app;
-      app.testing.sbSetTab('windows');
       const w = app.testing.plainWindows()[0];
       if (w) app.layout.switchWindow(w.id);
     });
-    await expect.poll(() => pollOk(page, repo, 0), { message: '보이지 않는 창을 관측하고 있다' }).toBe(false);
+    expect(await pollOk(page, repo, 0), '보이지 않는 창을 관측하고 있다').toBe(false);
   });
 
   test('TC-SVS-64 (FR-SVS-39c): 관측이 낡아도 다음 로드가 돈다', async ({ page }) => {
@@ -225,6 +224,45 @@ test.describe('M6 — 보이면 갱신된다', () => {
     commit(repo, 'stale64');
     expect(await waitSubject(page, 'stale64'),
       `목록이 멎었다: ${JSON.stringify(await pollDiag(page, repo))}`).toBe(true);
+  });
+});
+
+test.describe('M6 — Editor 도 같은 원칙', () => {
+  test('TC-SVS-63 (FR-SVS-39b): 보이는 모든 탐색기가 갱신된다', async ({ page, request }) => {
+    const repo = copyFx('with-remote', 'slr-63');
+    // Editor 목록은 서버가 권위다 (FR-EDT-20) — 행을 만들면 재조정이 창을 만든다.
+    const r = await request.post('/api/editors/add', { data: { path: repo } });
+    expect(r.ok(), `editors/add 실패: ${await r.text()}`).toBeTruthy();
+
+    await waitForInit(page);
+    await page.waitForFunction(
+      (root) => ((window as any).app.testing.edWindows() || [])
+        .some((w: any) => w.editor && w.editor.root === root),
+      repo, { timeout: 20000 });
+
+    // 그 Editor 창을 칸 1 에 놓고 **칸 0(터미널)에 선다.**
+    const info = await page.evaluate((root) => {
+      const app = (window as any).app;
+      const ed = app.testing.edWindows().find((w: any) => w.editor && w.editor.root === root);
+      // UX_BATCH6_SRS FR-DSP-1: 사이드의 기본이 Changes 다. 재려는 것은 **탐색기**의
+      // 갱신이므로 그 자리를 명시로 연다 — 이 창은 활성이 아니라서 공용
+      // `openExplorerSide`(활성 창을 본다)로는 닿지 않는다.
+      app.testing.edSetSide(ed, 'explorer');
+      const plain = app.testing.plainWindows()[0];
+      app.slot.ops.slotAdd();
+      app.slot.ops.slotOpen(0, plain.id);
+      app.slot.ops.slotOpen(1, ed.id);
+      app.slot.ops.slotFocusTo(0);
+      app.render();
+      return { ed: ed.id, plain: plain.id, active: app.ws.activeWindow };
+    }, repo);
+    expect(info.active, '터미널 칸에 서지 않았다').not.toBe(info.ed);
+    await expect(page.locator('.ed-win .ed-explorer .ed-tree')).toHaveCount(1, { timeout: 15000 });
+
+    // 보이는 트리가 폴링 대상에 들어 있는가 — 활성 창의 것 **하나**가 아니다.
+    const n = await page.evaluate(() =>
+      ((window as any).app.testing.edVisibleTrees?.() || []).length);
+    expect(n, '보이는 탐색기가 폴링 대상에서 빠졌다').toBeGreaterThan(0);
   });
 });
 

@@ -33,10 +33,10 @@ async function openBranches(page: Page, repo: string) {
   // REPO_TAB_UNIFY_SRS: 창의 모양이 바뀌었다 — `Changes` 는 **사이드**에 살고
   // 나머지 여섯 뷰는 **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32). 스펙들이
   // "탭을 클릭한다" 로 뷰를 고르므로 여기서 여섯을 미리 세운다.
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.sbShowTab('git');
+    a.testing.edSetSide(a.testing.aw(), 'changes');
     const p = a.gitPanel;
     for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) p.selection.openView(v);
   });
@@ -174,7 +174,7 @@ test.describe('18단계 — Branches 탭', () => {
     expect(ws?.git?.pinned || []).toContain(repo);
 
     // 새로고침 후에도 남는다 (FR-GIT-149: 고정 목록은 영속한다).
-    // 탭이 서기를 기다린다.
+    // 활성 창이 Repo 창이므로 포커스된 분할 칸에 터미널이 없다 — 탭이 서기를 기다린다.
     // 뷰 탭은 여섯이다 (REPO_TAB_UNIFY_SRS FR-RTU-32 — Changes 는 사이드로 갔다).
     await page.reload();
     await expect(page.locator('#area .pn-tab[data-git-view]'))
@@ -327,7 +327,7 @@ test.describe('18단계 — Branches 탭', () => {
     await expect(row(page, 'made/here')).toHaveCount(1, { timeout: 15000 });
   });
 
-  test('B12 (V67 / FR-GIT-159, AU-19): 이름 규칙 위반은 입력 단계에서 막히고, 빈 이름 사유는 입력한 뒤에야 보인다', async ({ page }) => {
+  test('B12 (V67 / FR-GIT-159): 이름 규칙 위반은 입력 단계에서 막힌다', async ({ page }) => {
     const repo = copyFx('with-remote', 'b12');
     await waitForInit(page);
     await openBranches(page, repo);
@@ -337,11 +337,6 @@ test.describe('18단계 — Branches 탭', () => {
     await expect(create(page)).toBeVisible();
     // 이름이 비면 실행할 수 없다.
     await expect(create(page).locator('.gbc-go')).toBeDisabled();
-    await expect(create(page).locator('.gbc-why')).toBeHidden();
-    await create(page).locator('.gbc-name').fill('a');
-    await create(page).locator('.gbc-name').fill('');
-    await expect(create(page).locator('.gbc-why')).toBeVisible();
-    await expect(create(page).locator('.gbc-why')).toHaveAttribute('data-why', 'empty');
 
     // `..` 는 git 의 이름 규칙 위반이다 — /api/git/branch/validate 가 판정한다.
     await create(page).locator('.gbc-name').fill('bad..name');

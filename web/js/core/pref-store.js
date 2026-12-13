@@ -37,6 +37,7 @@ const STORE_KEYS=Object.freeze({
   agentsPanelOpen:'agentsPanelOpen',
   agentsWidth:'agentsWidth',
   panelDock:'panelDock',
+  repoSideDock:'repoSideDock',
   // local — 기기의 취향
   attnSound:'attnSound',
   attnDesktop:'attnDesktop',

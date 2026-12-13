@@ -21,18 +21,18 @@ async function enter(page: Page, request: APIRequestContext, root: string) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, root);
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
-  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
+  await page.locator('.ed-side-tab[data-side="changes"]').click();
 }
 
 test('F-6.2: 비저장소 루트에서는 워치독이 status 폴링을 되살리지 않는다', async ({ page, request }) => {
   const root = path.join(BASE, 'plain1');
   fs.mkdirSync(root, { recursive: true });
   await enter(page, request, root);
-  await expect(page.locator('#sidebar .ed-side .git-init')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#area .ed-side .git-init')).toBeVisible({ timeout: 15000 });
   const seen: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/git/status?')) seen.push(r.url()) });
   // **예외 (`TEST-16`)**: 재는 것이 "일어나지 않음" 이다 — 워치독 회차(렌더 1초)와 기본
@@ -50,14 +50,14 @@ test('F-6.3: git init 실패는 서버 사유를 보인다', async ({ page, requ
   const root = path.join(BASE, 'plain2');
   fs.mkdirSync(root, { recursive: true });
   await enter(page, request, root);
-  await expect(page.locator('#sidebar .ed-side .git-init')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#area .ed-side .git-init')).toBeVisible({ timeout: 15000 });
   await page.route('**/api/git/init', async (route) => {
     await route.fulfill({ status: 500, contentType: 'application/json',
       body: JSON.stringify({ ok: false, error: 'git_failed', message: 'init-boom-reason' }) });
   });
-  await page.locator('#sidebar .ed-side .git-init-btn').click();
+  await page.locator('#area .ed-side .git-init-btn').click();
   await page.locator('#git-confirm .gc-go').click();
   await expect(page.locator('#git-confirm')).toContainText('init-boom-reason', { timeout: 10000 });
   await page.locator('#git-confirm .gc-cancel').click();
-  await expect(page.locator('#sidebar .ed-side .git-init-err')).toContainText('init-boom-reason', { timeout: 5000 });
+  await expect(page.locator('#area .ed-side .git-init-err')).toContainText('init-boom-reason', { timeout: 5000 });
 });

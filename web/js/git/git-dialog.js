@@ -115,7 +115,7 @@ class GitDialog extends GitModalBase {
     this._fpFn=typeof o.fingerprint==='function'?o.fingerprint:GitDialog.fingerprint;
     this.run=typeof o.run==='function'?o.run:null;
     this.why=''; this.whyKind='';
-    this.busy=false; this.changed=false; this.touched=false;
+    this.busy=false; this.changed=false;
     this.err=null;   // {reason,tail}
     this._fp0=this._fingerprint();
   }
@@ -281,7 +281,6 @@ class GitDialog extends GitModalBase {
   }
 
   _changed(key){
-    this.touched=true;
     this._revalidate(key);
     this._paint();
   }
@@ -311,10 +310,9 @@ class GitDialog extends GitModalBase {
     bd.classList.toggle('vis',!!this.body);
     // pending 은 사유가 없다 — 검사 중임을 문구로 떠들지 않고 실행만 막는다.
     const w=b.querySelector('.git-dialog-why');
-    const quiet=this.whyKind===GIT_DIALOG_WHY_EMPTY&&!this.touched;
-    w.textContent=quiet?'':this.why;
+    w.textContent=this.why;
     w.dataset.why=this.whyKind===GIT_DIALOG_WHY_PENDING?'':this.whyKind;
-    w.classList.toggle('vis',!!this.why&&!quiet);
+    w.classList.toggle('vis',!!this.why);
     this._paintErr(b.querySelector('.git-dialog-copy'),true);
     // FR-GIT-174: 실행 중에는 진행을 보이고 옵션·버튼을 전부 막는다.
     for(const i of b.querySelectorAll('.git-dialog-fields input')) i.disabled=this.busy;

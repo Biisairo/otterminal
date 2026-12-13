@@ -180,9 +180,9 @@ test.describe('묶음 SBC — 레일에서의 탭 전환 (FR-SBC-17·18)', () =>
     await toggleKey(page);
     expect(await collapsed(page)).toBe(true);
 
-    await page.locator('.sb-tab[data-panel="git"]').click();
+    await page.locator('.sb-tab[data-panel="repo"]').click();
 
-    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('git');
+    expect(await page.evaluate(() => (window as any).app.testing.sbTab)).toBe('repo');
     expect(await collapsed(page)).toBe(true);
   });
 
@@ -237,14 +237,14 @@ test.describe('묶음 SBC — 부수 효과 (FR-SBC-19·20)', () => {
     expect(await page.evaluate(() => (window as any).__fits)).toBe(0);
   });
 
-  // FR-SBC-20: 모바일에서 사이드바는 드로어이고 여는 손잡이를 `#m-bottom-bar`
-  // 가 이미 갖고 있다. 두 규약이 겹치면 드로어를 연 채 접힌 상태가 된다.
+  // FR-SBC-20: 모바일에서 사이드바는 드로어이고 여는 손잡이를 `#m-drawer-toggle`
+  // 이 이미 갖고 있다. 두 규약이 겹치면 드로어를 연 채 접힌 상태가 된다.
   test('SBC12 (V-SBC-10): 모바일에서는 경계 손잡이가 없고 드로어만 있다', async ({ page }) => {
     await waitForInit(page, { mobile: true });
     // 접기 버튼은 아예 없어졌다 (FR-SBC-7 개정). 모바일에서 남는 것은 드로어다.
     await expect(page.locator('#sidebar-toggle')).toHaveCount(0);
     await expect(page.locator('#sb-handle')).toBeHidden();
-    await expect(page.locator('#m-bottom-bar')).toBeVisible();
+    await expect(page.locator('#m-drawer-toggle')).toBeVisible();
   });
 
   test('SBC13 (V-SBC-10): 모바일에서는 접힘 규칙이 걸리지 않는다', async ({ page }) => {

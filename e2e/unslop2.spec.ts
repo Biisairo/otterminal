@@ -246,18 +246,19 @@ test.describe('UNSLOP2 — 빈 상태 가운데 (FR-UN2-C4-1)', () => {
 });
 
 test.describe('UNSLOP2 — 저장소 빈 상태 (FR-UN2-P4-1)', () => {
-  test('빈 안내는 목록 자리 가운데에 서고, 아래 고정 항목은 머리 줄을 가진다 (FR-WSU-22)', async ({ page }) => {
+  test('빈 안내는 목록 자리 가운데에 서고, 아래 고정 항목은 머리 줄을 가진다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 800 } });
-    await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
+    await page.locator('#sb-tabs .sb-tab[data-panel="repo"]').click();
     const none = page.locator('#repo-entries .ed-entries-none');
     await expect(none).toBeVisible();
     const g = await none.evaluate((el) => {
       const r = el.getBoundingClientRect(), p = el.parentElement!.getBoundingClientRect();
       return { up: Math.round(r.top - p.top), down: Math.round(p.bottom - r.bottom), cx: Math.round((r.left + r.right) / 2 - (p.left + p.right) / 2) };
     });
+    expect(g.up).toBeGreaterThan(40);
     expect(Math.abs(g.up - g.down)).toBeLessThanOrEqual(2);
     expect(Math.abs(g.cx)).toBeLessThanOrEqual(2);
-    const head = page.locator('#sb-repo-sec .sbl-fixed-h');
+    const head = page.locator('#sb-panel-repo .sbl-fixed-h');
     await expect(head).toBeVisible();
     await expect(head).toHaveText('기본 항목');
     const touch = await head.evaluate((el) => Math.round(document.getElementById('repo-root')!.getBoundingClientRect().top - el.getBoundingClientRect().bottom));
@@ -296,13 +297,13 @@ test.describe('UNSLOP2 — 탐색기 경로 (FR-UN2-X3-1·2)', () => {
     await gotoWithEditors(page);
     await switchToEditorRoot(page, dir);
     await openExplorerSide(page);
-    const head = page.locator('#sidebar .ed-side .ed-explorer .ed-head-name');
+    const head = page.locator('#area .ed-side .ed-explorer .ed-head-name');
     await expect(head).toHaveText(dir);
     await expect(head).toHaveAttribute('title', dir);
     expect(await head.evaluate((e) => getComputedStyle(e).direction)).toBe('rtl');
-    const foot = page.locator('#sidebar .ed-side .ed-explorer .ed-foot');
+    const foot = page.locator('#area .ed-side .ed-explorer .ed-foot');
     await expect(foot).toBeHidden();
-    await page.locator('#sidebar .ed-side .ed-tree .ed-row[data-path="' + cssPath(path.join(dir, 'a.txt')) + '"]').click();
+    await page.locator('#area .ed-side .ed-tree .ed-row[data-path="' + cssPath(path.join(dir, 'a.txt')) + '"]').click();
     await expect(foot).toBeVisible();
     await expect(foot.locator('.ed-foot-path')).toHaveText(path.join(dir, 'a.txt'));
     await page.evaluate(() => { (window as any).__copied = ''; (window as any).ClipboardWriter.write = async (s: string) => { (window as any).__copied = s; return true }; });
@@ -358,7 +359,7 @@ test.describe('UNSLOP2 — 모바일 한 줄 머리 (FR-UN2-U5-1)', () => {
       const scroll = document.querySelector('#area .pn-tabs-scroll')!.getBoundingClientRect();
       const acts = document.querySelector('#area .pn-acts')!.getBoundingClientRect();
       const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-top-h'));
-      const sel = ['#topbar .m-conn-dot', '#m-search-btn', '#area .pn-tab-add', '#area .pn-tab.active', '#area .pn-tab.active .pn-tab-x'];
+      const sel = ['#topbar .m-conn-dot', '#m-search-btn', '#m-drawer-toggle', '#area .pn-tab-add', '#area .pn-tab.active', '#area .pn-tab.active .pn-tab-x'];
       const hit = sel.map((s) => {
         const el = document.querySelector(s) as HTMLElement | null;
         if (!el) return s + ':missing';
@@ -381,6 +382,6 @@ test.describe('UNSLOP2 — 모바일 한 줄 머리 (FR-UN2-U5-1)', () => {
     expect(g.height).toBeLessThanOrEqual(48);
     expect(g.tabsClear).toBe(true);
     expect(g.activeShown).toBe(true);
-    expect(g.hit).toEqual(['ok', 'ok', 'ok', 'ok', 'ok']);
+    expect(g.hit).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
   });
 });

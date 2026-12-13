@@ -266,17 +266,15 @@ class Channel {
     this._ready=false;
     // 준비됐던 연결을 잃었다 — 원시 수신 `lost` 로 알린다(터미널이 다시 붙는다, C5).
     if(was) for(const r of Array.from(this._raw.get('lost')||[])) r.fn({t:'lost'});
-    this._latency=null;
-    if(was) this.bus.publish('chan:lost',{gen:this._gen});
     if(!ws) return;
     ws.onopen=null; ws.onclose=null; ws.onerror=null; ws.onmessage=null;
     try{ ws.close() }catch{ /* 이미 닫혔다 */ }
   }
 
   _lost(){
-    const was=this._ready;
     this._drop();
-    if(!was) this.bus.publish('chan:lost',{gen:this._gen});
+    this._latency=null;
+    this.bus.publish('chan:lost',{gen:this._gen});
     if(this._stopped||this._retryT) return;
     const wait=this._retry;
     this._retry=Math.min(wait*2,CHAN_RETRY_MAX_MS);

@@ -31,7 +31,7 @@ const row = (page: Page, p: string) => page.locator(`.ed-tree .ed-row[data-path=
 const selRows = (page: Page) => page.locator('.ed-tree .ed-row.sel');
 const tree = (page: Page) => page.evaluate(() => {
   const a = (window as any).app;
-  const t = a.testing.edTree(a.testing.repoSel());
+  const t = a.testing.edTree(a.testing.aw());
   return { sel: t._sel as string, set: [...t._selSet].sort() as string[] };
 });
 const onDisk = (fn: () => boolean) => expect.poll(fn, { timeout: 10000 });

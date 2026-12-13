@@ -31,7 +31,6 @@ class GitDiffView {
     // 사라졌다는 사실은 여기가 알고, 그 위에 무엇을 붙일지는 부르는 쪽이 안다 —
     // hunk 관측을 이 안에 넣으면 "탭도 관측도 모른다" 는 원칙이 깨진다.
     this.onEditor=o.onEditor||null;
-    this.onLayout=o.onLayout||null;
     this._absOf=o.absPath||null;
     this._seq=0; this._dead=false;
     // `_cm`: 선 편집기 — `{kind:'split'|'unified', mv?, a?, b, scroller, cmpA?, cmpB, host, wrap}`.
@@ -316,7 +315,6 @@ class GitDiffView {
     c.resize.observe(this._host);
     c.host=gitDiffCursorHost(c.b);
     this._cm=c;
-    if(this.onLayout) this.onLayout(kind);
     this._orig=c.a||{side:'orig'};
     this._mod=c.b;
     GitDiffView.live.add(this);

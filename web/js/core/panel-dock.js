@@ -4,6 +4,7 @@
 // 도크 상태는 `{left:[], right:[]}` 이고 각 배열은 **바깥 → 안쪽** 순서다 (FR-PDK-1).
 const DOCK_PANELS=['sidebar','activity'];
 const DOCK_SIDES=['left','right'];
+const REPO_SIDE_DOCK_DEFAULT='left';
 // FR-PDK-10: `#content` 의 order 는 0 이다. 왼쪽은 음수, 오른쪽은 양수로 벌린다.
 const DOCK_ORDER_BASE=100;
 
@@ -75,6 +76,12 @@ function dockIndicatorX(s,panel,at,app,rects){
   const r=rects[others[at.index-1]];
   return at.side==='left'?r.left+r.width:r.left;
 }
+
+/** FR-PDK-5 */
+function repoSideNormalize(v){ return v==='right'?'right':REPO_SIDE_DOCK_DEFAULT }
+
+/** FR-PDK-34 */
+function repoSideDropTarget(x,r){ return x<r.left+r.width/2?'left':'right' }
 
 /**
  * UX_BATCH13_SRS FR-ACB-1~4: Activity 접기 단추의 아이콘. 펼친 패널은 자기 쪽 가장자리로 접히고,

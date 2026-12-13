@@ -434,7 +434,7 @@ class StatusBarController extends Controller {
       short=rel?('~'+sep+rel.split('/').join(sep)):'~';
     }
     const parts=short.split(sep);
-    if(parts.length>4) short=(athome?'~'+sep:'')+'…'+sep+parts.slice(-3).join(sep);
+    if(parts.length>4) short=(athome?'~':'…')+sep+'...'+sep+parts.slice(-3).join(sep);
     return short;
   }
 
@@ -462,19 +462,12 @@ class StatusBarController extends Controller {
     if(tidx<0)return null;
     return `W${sidx+1}.P${pidx+1}.T${tidx+1}`;
   }
-  _cwdOfTab(tab){
-    if(tab.type===TAB_TYPE_EDITOR) return this.app.editor.edRootForPath(tab.filePath);
-    if(tab.type===TAB_TYPE_GIT) return tab.root||'';
-    if(tab.type===TAB_TYPE_CHAT||tab.type===TAB_TYPE_SETTINGS) return '';
-    return null;
-  }
-
   updateCwd(){   // FR-OPT-4-10 (FEC-3): OSC 777;Cwd 값(`_cwd`)이 있으면 그것, 없으면 포커스가 바뀐 때만 묻는다
-    const tab=this.app.editor.pane.edFocusTab();
-    const fixed=tab?this._cwdOfTab(tab):null;
-    if(fixed!==null){
+    const w=this.app.tool.life.aw();
+    if(w&&(this.app.editor.isEditorWin(w)||this.app.git.isChatWin(w))){
       this._cwdTool=null;
-      if(this.app.cwd!==fixed){this.app.cwd=fixed;this.updateStatusBar()}
+      const v=this.app.editor.isEditorWin(w)?this.app.editor.edRootOf(w):'';
+      if(this.app.cwd!==v){this.app.cwd=v;this.updateStatusBar()}
       return;
     }
     const p=this.app.tool.search.focusedTerminal();

@@ -108,28 +108,19 @@ async function editorCycle(page: Page, request: any, i: number) {
   notePeak('editor');
   const rm = await request.post('/api/editors/remove', { data: { path: saved } });
   expect(rm.ok(), await rm.text()).toBeTruthy();
-  await page.waitForFunction((r: string) => !(window as any).app.editor.edRoots().includes(r), saved, { timeout: 15_000 });
+  await page.waitForFunction((r: string) => !(window as any).app.testing.edWindowFor(r), saved, { timeout: 15_000 });
 }
 
 async function terminalCycle(page: Page) {
   await page.evaluate(() => (window as any).app.layout.addWindow());
   await waitShellReady(page);
   await closeActiveWindow(page);
-  await expect(page.locator('.win-undo-toast')).toHaveCount(0, { timeout: 15_000 });
 }
 
 async function gitCycle(page: Page) {
-  const repo = realPath(join(FIXTURES, 'basic'));
-  await openGit(page, repo);
+  await openGit(page, realPath(join(FIXTURES, 'basic')));
   notePeak('git');
-  await page.evaluate(async (r: string) => {
-    const a = (window as any).app;
-    const w = a.testing.aw();
-    for (const p of a.testing.flattenPanes(w.layout)) {
-      for (const t of [...(p.tabs || [])]) if (t.type === 'git' && t.root === r) await a.layout.tabOps.closeTab(p.id, t.id, w.id, { force: true });
-    }
-    await a.wsSave.save();
-  }, repo);
+  await closeActiveWindow(page);
 }
 
 async function reconnect(page: Page) {

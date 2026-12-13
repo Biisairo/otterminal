@@ -3,7 +3,7 @@ import * as path from 'path';
 
 import { APIRequestContext, Page } from '@playwright/test';
 
-import { test, expect, rmTree, switchToEditorRoot, openExplorerSide, focusExplorer } from './fixtures';
+import { test, expect, rmTree, switchToEditorRoot, openExplorerSide } from './fixtures';
 import { TMP, realPath, cssPath } from './osenv';
 
 // EDITOR_GIT_UX_SRS §4 — V-EKB-3~6 (FR-EKB-5·6).
@@ -37,12 +37,11 @@ async function enter(page: Page, request: APIRequestContext) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, ROOT);
   await openExplorerSide(page);
   await expect(page.locator('.ed-tree .ed-row').first()).toBeVisible({ timeout: 10000 });
-  await focusExplorer(page);
 }
 
 const panel = (page: Page) => page.locator('.ed-find.vis');
@@ -57,7 +56,6 @@ test('Mod 기본값은 Ctrl 과 Meta 를 모두 받는다', async ({ page, reque
   await page.keyboard.press('Escape');
   await expect(panel(page)).toBeHidden();
 
-  await focusExplorer(page);
   await page.keyboard.press('Meta+p');
   await expect(panel(page)).toBeVisible({ timeout: 5000 });
   await page.keyboard.press('Escape');
@@ -83,7 +81,9 @@ test('터미널 창의 Mod+F 는 종전대로 터미널 검색이다', async ({ 
   await enter(page, request);
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.layout.addWindow();
+    const term = a.ws.windows.find((w: any) => !a.testing.isEditorWin(w));
+    if (!term) throw new Error('터미널 창이 없다');
+    a.layout.switchWindow(term.id);
   });
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 10000 });
 

@@ -13,7 +13,7 @@ import { CONSTANTS, load, plain, HELPERS } from './harness.mjs';
 
 // `constants.js` 가 `t()` 로 문구를 읽으므로 카탈로그가 앞선다 (index.html 과 같은 순서).
 const h = () => load(['core/i18n.js', 'i18n/ko.js', ...CONSTANTS, ...HELPERS], {
-  expose: ['mergeUnseenLayout'],
+  expose: ['mergeUnseenLayout', 'WINDOW_TYPE_EDITOR'],
 });
 
 /** 탭 하나를 든 칸. */
@@ -43,6 +43,22 @@ test('V-OPL-4: 원격이 알았다가 없앤 창은 되살아나지 않는다', 
   const n = c.mergeUnseenLayout(local, remote, seen(['w1'], ['t1']));
   assert.equal(n, 0);
   assert.equal(remote.length, 0);
+});
+
+test('V-OPL-11: 미관측 Editor 창은 루트가 목록에 있을 때만 되얹는다 (FR-OPL-14)', () => {
+  const c = h();
+  const ed = () => win('e1', null, { type: c.WINDOW_TYPE_EDITOR, editor: { root: '/r' } });
+  // 언핀 스냅샷: 목록에서 빠진 루트의 창은 되살리지 않는다.
+  let remote = [];
+  assert.equal(c.mergeUnseenLayout([ed()], remote, seen([], []), () => false), 0);
+  assert.equal(remote.length, 0);
+  // 루트가 아직 목록에 있으면 종전대로 되얹는다.
+  remote = [];
+  assert.equal(c.mergeUnseenLayout([ed()], remote, seen([], []), (r) => r === '/r'), 1);
+  assert.equal(remote[0].id, 'e1');
+  // Editor 가 아닌 창은 판정을 받지 않는다.
+  remote = [];
+  assert.equal(c.mergeUnseenLayout([win('w1', pane('p1', [tab('t1')]))], remote, seen([], []), () => false), 1);
 });
 
 // ── 탭 (FR-OPL-5·6·7·8) ────────────────────────────────────────────────────
@@ -95,10 +111,25 @@ test('V-OPL-8: 탭 순서가 로컬의 상대 순서를 유지한다', () => {
   assert.deepEqual(plain(remote[0].layout.tabs).map((t) => t.id), ['x', 'a', 'b', 'c', 'd']);
 });
 
+// ── 창 신원 (FR-OPL-4(2) · D-OPL-4) ────────────────────────────────────────
+
+test('V-OPL-6: 재조정이 Repo 창 id 를 바꿔도 탭이 산다', () => {
+  const c = h();
+  const ed = (id, root, layout) => win(id, layout, { type: c.WINDOW_TYPE_EDITOR, editor: { root } });
+  const local = [ed('wOLD', '/r', pane('p1', [tab('t1'), tab('t2')]))];
+  const remote = [ed('wNEW', '/r', pane('p9', [tab('t1')]))];
+  const n = c.mergeUnseenLayout(local, remote, seen(['wOLD', 'wNEW'], ['t1']));
+  assert.equal(n, 1);
+  assert.equal(remote.length, 1, '창이 둘로 늘면 안 된다');
+  assert.deepEqual(plain(remote[0].layout.tabs).map((t) => t.id), ['t1', 't2']);
+});
+
 test('V-OPL-6a: 칸이 없는 대응 창에는 로컬 칸을 그대로 옮긴다', () => {
   const c = h();
-  const local = [win('w1', pane('p1', [tab('t1'), tab('t2')], 't2'))];
-  const remote = [win('w1', null)];
+  const ed = (id, root, layout) => win(id, layout, { type: c.WINDOW_TYPE_EDITOR, editor: { root } });
+  // `_edMkWindow` 는 `layout:null` 로 태어나고(FR-EDT-55) 첫 탭이 칸을 만든다.
+  const local = [ed('w1', '/r', pane('p1', [tab('t1'), tab('t2')], 't2'))];
+  const remote = [ed('w1', '/r', null)];
   const n = c.mergeUnseenLayout(local, remote, seen(['w1'], []));
   assert.equal(n, 1);
   assert.equal(remote[0].layout.id, 'p1');

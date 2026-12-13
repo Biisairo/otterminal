@@ -206,11 +206,12 @@ test.describe('내부 새로고침 (SOFT_RELOAD_SRS)', () => {
 
       await enter(page);
       await page.waitForFunction(
-        () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+        () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
         undefined, { timeout: 15000 });
       await page.evaluate((root) => {
         const a = (window as any).app;
-        a.testing.repoPick(root);
+        const win = a.testing.edWindows().find((x: any) => x.editor && String(x.editor.root).replace(/\\/g, '/') === String(root).replace(/\\/g, '/'));
+        a.layout.switchWindow(win.id);
       }, stored);
       await openExplorerSide(page);
       const sub = path.join(base, 'sub');

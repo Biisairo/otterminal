@@ -57,7 +57,7 @@ function hunkRepo(tag: string) {
 const indexOf = (repo: string) => git(repo, 'show', ':f.txt');
 const worktreeOf = (repo: string) => readFileSync(join(repo, 'f.txt'), 'utf8');
 
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const diff = (page: Page) => page.locator('#area .pn-body .git-view.git-diff');
 const row = (page: Page, group: string, path: string) =>
   changes(page).locator(`.git-group[data-group="${group}"] .git-file[data-path="${cssPath(path)}"]`);

@@ -325,7 +325,6 @@ test('TC-FEA-2(9a): 갈아 끼운 _edgesRestore·_restore*·_liveOpen·_liveNoti
   app.update = new ctx.UpdateController(app);
   app.chat = { views: {} };
   app.wsSync = {};
-  app.mobile = { nav: { mobileActSync() {} } };
   const log = [];
   // REFACTOR3_FE_DELEG_SRS: 갈아 끼우는 자리는 소유 인스턴스다 — 섹션은 탭 이름으로 찾는다.
   const sections = { edges: {}, profile: {} };
@@ -510,7 +509,6 @@ test('TC-FEA-2(9b): 갈아 끼운 _attnClear·_claudeAcctRestore·updateStatusBa
   assert.equal(app.claude._onClaudeAccountsChanged(), 'R');
   app.tool.search.focusedTerminal = () => ({ id: 'p1', _cwd: '/w' });
   app.tool.life.aw = () => null;
-  app.editor = Object.assign(app.editor || {}, { pane: { edFocusTab: () => null } });
   app.statusbar.updateStatusBar = () => log.push('status');
   app.statusbar.updateCwd();
   assert.deepEqual(log, ['clear:t1:false', 'acctRestore', 'status']);
@@ -545,17 +543,17 @@ const CLASSES_9C = ['ChatController', 'ChatWindow', 'ChatHuman', 'ChatViews', 'A
 
 const DELEGATES_9C = {
   chat: ['_chatRestore', '_onChatChanged', '_onChatMessage', 'chatUnreadTotal', '_chatItems', '_addChatTab'],
-  'chat.window': ['_chatRepaint', 'chatPanelRender'],
+  'chat.window': ['chatWindowOpen', '_chatNormalize', '_chatRepaint', 'chatPanelRender'],
   'chat.views': ['chatViewEl', '_chatViewsPaint'],
   agents: ['_onToolActivity', '_activityRestore', 'agentsToggle', 'setAgentsPanelOpen', 'agentsPanelOpen', '_agentsPanelShown',
     'reorderAgents', '_pruneAgentOrder', '_agentOrderSync', 'agentsRender', '_agWindowItems', '_agFolded'],
   'agents.sub': ['_onToolSubagentActivity'],
   'agents.list': ['actPanel', '_actTabSelect', 'actPanelOpen', '_actRefresh', '_actBgRows', '_actCellsEl', '_actUsageWinEl',
     '_actRunsRows'],
-  mobile: ['applyMobileMode', '_toggleDrawer', 'mobileShowPane', 'mobilePaneCount', 'initMobile',
+  mobile: ['applyMobileMode', '_toggleDrawer', 'mobileSideSlots', 'mobileOnSide', 'mobileShowPane', 'mobilePaneCount', 'initMobile',
     'initMobileKeybar', 'mTopPaint', '_mkbRender', '_scheduleFit', '_scheduleMobileFit', '_mobileVvApply', '_kbSuppressAll',
     'mkbRefresh'],
-  'mobile.nav': ['actSheetLeave', 'mobileActSync'],
+  'mobile.nav': ['actSheetLeave', 'mobileActSync', 'mobileRepoSegSync'],
   'mobile.sheets': ['mobileChromeSync', '_settingsMobileOnOpen'],
 };
 
@@ -666,11 +664,11 @@ test('TC-FEA-3(9c): 옮긴 묶음의 계약 이름이 App 원형에서 함수로
 const CLASSES_9D = ['GitController', 'GitSurfaces', 'GitSync'];
 
 const DELEGATES_9D = {
-  git: ['gitWindow', 'isGitWin', 'plainWindows', '_migrateGitWindow', 'openGitWindow',
+  git: ['gitWindow', 'isGitWin', 'isChatWin', 'isKindWin', 'plainWindows', 'gitBackTarget', '_migrateGitWindow', 'openGitWindow',
     '_initGitSection', 'gitSignal', 'gitStatusHub', 'gitOpenFile', 'gitOpenFileHead', 'gitOpenTerminal', 'gitBadgeFor', 'gitPinEntry',
     '_gitTermToolId'],
   'git.surfaces': ['gitObs', '_gitRescheduleAll', '_gitNotifyPinsAll', 'gitPanelAt', '_gitDropView',
-    '_gitViewDirty', '_gitDiffDocPaths', '_gitViewSave', 'gitSideShows', 'gitTabShows', '_gitPanelKey', '_gitPanelRoot', '_gitPanelReap',
+    '_gitViewDirty', '_gitDiffDocPaths', '_gitViewSave', 'gitSideOn', '_gitPanelKey', '_gitPanelRoot', '_gitPanelReap',
     '_gitRootOfActive'],
   'git.sync': ['gitReposKick', '_gitObserveOk', '_onGitChanged', 'gitReposRefresh', 'gitPin', 'gitUnpin',
     '_gitPinsApply', '_gitJobsAdopt'],
@@ -711,11 +709,12 @@ test('TC-DLG-1(DL-2): 옛 위임자 이름은 App 원형에 없고 소유 클래
   assertWalked(load9d(), DELEGATES_9D, { git: 'GitController', 'git.surfaces': 'GitSurfaces', 'git.sync': 'GitSync' });
 });
 
-test('TC-FEA-1(9d): gitPanel 접근자는 App 에 남아 고른 저장소의 왼쪽 패널 표면(칸 0)을 준다', () => {
+test('TC-FEA-1(9d): gitPanel 접근자는 App 에 남아 포커스 칸의 지금 표면 패널을 준다', () => {
   const ctx = load9d();
   const app = new ctx.App();
   app.git = { surfaces: { _gitRootOfActive: () => '/r', gitPanelAt: (root, slot) => 'p:' + root + ':' + slot } };
-  assert.equal(app.gitPanel, 'p:/r:0');
+  app.slot = { slotFocused: () => 2 };
+  assert.equal(app.gitPanel, 'p:/r:2');
 });
 
 // PERF 3.4.6 (D-30): git 패널·관측기는 git 묶음이 실린 뒤에만 선다. 그 전의 `gitPanel` 은 null 이고 부팅의 GIT 섹션
@@ -775,7 +774,7 @@ test('TC-FEA-2(9d): 갈아 끼운 plainWindows·gitReposRefresh·gitSignal·_git
   const log = [];
   app._lastPlainWindow = 'w2';
   app.git.plainWindows = () => { log.push('plain'); return [{ id: 'w1' }, { id: 'w2' }] };
-  assert.deepEqual(plain(app.git.plainWindows().map((w) => w.id)), ['w1', 'w2']);
+  assert.equal(app.git.gitBackTarget().id, 'w2');
   app.git.sync.gitReposRefresh = async () => { log.push('refresh') };
   app.sbTab = 'repo';
   app.git.sync.gitReposKick();
@@ -793,15 +792,10 @@ test('FR-FEA-5(9d): gitSignal 은 허브 무효화 → 포커스 패널 신호 �
   controllers(ctx, app);
   const log = [];
   app.git._gitHub = { invalidate: () => log.push('invalidate') };
-  const poll = { shows: true, _pollOk: () => poll.shows, signal: (k) => log.push('panel:' + k) };
-  Object.defineProperty(app, 'gitPanel', { value: { poll } });
+  Object.defineProperty(app, 'gitPanel', { value: { poll: { signal: (k) => log.push('panel:' + k) } } });
   app.editor.pane._edAfterGitSignal = (k) => log.push('editor:' + k);
   app.git.gitSignal('write');
   assert.deepEqual(log, ['invalidate', 'panel:write', 'editor:write']);
-  log.length = 0;
-  poll.shows = false;
-  app.git.gitSignal('cwd');
-  assert.deepEqual(log, ['invalidate', 'editor:cwd']);
   for (const f of EDITOR) assert.doesNotMatch(read(f), /App\.prototype\.gitSignal/, f);
 });
 
@@ -1279,9 +1273,9 @@ test('TC-FEA-2(9i-1): 갈아 끼운 aw·setFocusState·render·save·slotFocused
   stub(app, {
     'slot.paneTab': (pn) => pn.activeTab, 'layout.winState._activateWindow': (id) => { app.ws.activeWindow = id },
     'slot.ops._slotOnSwitch': () => {}, 'focus.focusClear': () => {}, 'focus.owner._focusWindow': () => {},
-    'slot.ops.slotNavigate': (d) => log.push('nav:' + d), 'editor.edOn': () => true,
+    'slot.ops.slotNavigate': (d) => log.push('nav:' + d), 'editor.isEditorWin': () => false, 'editor.edOn': () => true,
   });
-  Object.assign(app.git, { isGitWin: () => false });
+  Object.assign(app.git, { isKindWin: () => false, isGitWin: () => false, isChatWin: () => false });
   app.git.surfaces._gitRescheduleAll = () => {};
   app.tool.life.aw = () => { log.push('aw'); return app.ws.windows.find((w) => w.id === app.ws.activeWindow) };
   app.slot.slotFocused = () => { log.push('slot'); return 0 };
@@ -1295,7 +1289,7 @@ test('TC-FEA-2(9i-1): 갈아 끼운 aw·setFocusState·render·save·slotFocused
   app.layout.tabAdd.addTab('p1', 'run', { runId: 'r' });
   assert.deepEqual(log.splice(0), ['aw', 'reveal:t1', 'render', 'save']);
   app.layout.switchWindow('w2');
-  assert.deepEqual(log.splice(0), ['aw', 'aw', 'focus:p2', 'save', 'render']);
+  assert.deepEqual(log.splice(0), ['aw', 'aw', 'aw', 'focus:p2', 'save', 'render']);
   app.focused = null;
   app.layout.tabOps.paneNavigate('left');
   assert.deepEqual(log.splice(0), ['aw', 'nav:left']);
@@ -1326,7 +1320,7 @@ const CLASSES_9I2 = ['LayoutDock', 'LayoutDnd', 'LayoutGroups', 'LayoutWindowSta
 const PARTS_9I2 = { dock: 'LayoutDock', dnd: 'LayoutDnd', groups: 'LayoutGroups', winState: 'LayoutWindowState', reopen: 'LayoutTabReopen' };
 
 const DELEGATES_9I2 = {
-  'layout.dock': ['panelDock', 'setPanelDock', 'applyPanelDock', 'sbCollapsePaint', 'saveLayout',
+  'layout.dock': ['panelDock', 'setPanelDock', 'applyPanelDock', 'sbCollapsePaint', 'repoSideDock', 'setRepoSideDock', 'saveLayout',
     'resetLayout'],
   'layout.dnd': ['getDragZone', 'showBodyDropIndicator', 'clearBodyDropIndicator', 'moveTabToPane', 'moveTabToWindow', 'splitPaneWithTab'],
   'layout.groups': ['windowGroups', 'newGroup', 'deleteGroup', 'moveWindowTo', 'moveTabTo', 'wgFoldToggle', 'sidebarWindowEntries',
@@ -1341,7 +1335,7 @@ function load9i2(globals = {}) {
   const store = new Map();
   return load9i1({
     PrefStore: { session: { get: (k) => store.get(k), set: (k, v) => store.set(k, v), remove: (k) => store.delete(k) } },
-    STORE_KEYS: { activeWindow: 'activeWindow' }, TAB_REOPEN_MAX: 20,
+    STORE_KEYS: { activeWindow: 'activeWindow' }, ACTIVE_EDITOR_ROOT_KEY: 'activeEditorRoot', TAB_REOPEN_MAX: 20,
     newEntityId: (() => { let n = 0; return () => 'id' + (++n) })(), clampEntityName: (s) => s,
     doRemove: () => null,
     findPane: function find(node, id) {
@@ -1381,7 +1375,7 @@ test('TC-DLG-1(DL-4): 9i-2 의 옛 위임자 이름은 App 원형에 없고 소�
 test('TC-FEA-1(9i-2): 묶음 하나만 닿는 필드는 부품이 든다 — 닫은 탭 목록·도킹·그룹 접기 (§2.2 SH-4)', () => {
   const ctx = load9i2();
   const app = controllers(ctx, new ctx.App());
-  stub(app, { 'slot.editorAny': () => null });
+  stub(app, { 'slot.editorAny': () => null, 'editor.isEditorWin': () => true });
   const tab = { id: 't1', type: 'editor', filePath: '/a' };
   app.layout.reopen._tabReopenNote({ id: 'w' }, { id: 'p', tabs: [tab] }, tab);
   assert.equal(app.layout.reopen._tabClosed.length, 1);
@@ -1414,8 +1408,8 @@ test('TC-FEA-2(9i-2): 갈아 끼운 aw·focused·setFocusState·paneTabSet·save
   const w2 = { id: 'w2', layout: { type: 'pane', id: 'p9', tabs: [], activeTab: null } };
   app.ws = { activeWindow: 'w1', windows: [w1, w2] };
   app.focused = 'p1';
-  Object.assign(app, { editor: {}, repoWin: { _gitDiffPanelOf: () => null } });
-  Object.assign(app.git, { isGitWin: () => false });
+  Object.assign(app, { editor: { isEditorWin: () => false }, repoWin: { _gitDiffPanelOf: () => null } });
+  Object.assign(app.git, { isGitWin: () => false, isChatWin: () => false });
   app.tool.life.aw = () => { log.push('aw'); return app.ws.windows.find((w) => w.id === app.ws.activeWindow) };
   app.focus.setFocusState = (id) => log.push('focus:' + id);
   app.slot.paneTabSet = (pn, id) => log.push('tab:' + id);
@@ -1578,12 +1572,13 @@ const CLASSES_9K1 = ['EditorController', 'EditorOpen', 'EditorPane', 'EditorSect
 const PARTS_9K1 = { open: 'EditorOpen', pane: 'EditorPane', section: 'EditorSection', sync: 'EditorSync', watch: 'EditorWatch' };
 
 const DELEGATES_9K1 = {
-  editor: ['repoSel', 'repoPick', 'repoFolded', 'repoFold', 'repoFixed', 'edRootForPath', 'edOn', '_edHome', 'edNotes', 'edBase', 'edName', 'edEntries', 'edFixed',
+  editor: ['isEditorWin', 'edWindows', 'edRootOf', 'edWindowFor', 'edOn', '_edHome', 'edNotes', 'edBase', 'edName', 'edEntries', 'edFixed',
     'edRoots', 'edFocusHandoff'],
-  'editor.open': ['edDoc', 'tabDirty', 'edDocDrop', 'edDirtyDiff',
-    'edDirtyDiffRepaint', 'edPollDocStamps', '_edOnGitChanged', 'edStore', 'edTree', 'edSelTree', 'edActiveTree', 'edRefreshTreesFor',
+  'editor.open': ['_migrateEditorTabs', 'edActivateTarget', 'edOpenWindow', 'edDoc', 'tabDirty', 'edDocDrop', 'edDirtyDiff',
+    'edDirtyDiffRepaint', 'edPollDocStamps', '_edOnGitChanged', 'edStore', 'edTree', '_edTreeFor', 'edActiveTree', 'edRefreshTreesFor',
     '_edVisibleTrees'],
-  'editor.pane': ['edPinTabFor', 'edFocusTab', 'edTarget', 'edEnsurePane', 'edDirtyUnder', 'edRetargetTabs', 'edCloseTabsUnder', '_edAfterGitSignal',
+  'editor.pane': ['_edKeepActive', 'edPinTabFor', 'edSideTabs', 'edSideOf', 'edSetSide', 'edSideWidth', 'edSetSideWidth',
+    '_edMigrateSideWidth', 'edEnsurePane', 'edDirtyUnder', 'edRetargetTabs', 'edCloseTabsUnder', '_edAfterGitSignal',
     '_edGitHold'],
   'editor.section': ['_initEditorSection', '_edTermCwd', '_edPathCandidates', 'edRemove', 'edReorder', 'edMutate', 'edRefresh'],
   'editor.sync': ['_edLoad', '_edPatchList', 'edMirror', '_edApplyLinked', '_edReconcile', '_edWinDirty', 'edAnyDirty', '_edWinSaveDirty',
@@ -1607,8 +1602,9 @@ function load9k1(globals = {}) {
     expose: ['EditorController', 'Controller', 'Component'],
     globals: {
       App: class App extends App9k {}, TIMERS: { disposeOwner() {}, frame() {}, after() { return { stop() {} } } },
-      TAB_TYPE_EDITOR: 'editor', TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_GIT: 'git', EXPLORER_TAB_ID: 'explorer',
-      panesOf: (l) => (l ? [l] : []), findPane: (l, id) => (l && l.id === id ? l : null),
+      WINDOW_TYPE_EDITOR: 'editor', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_TERMINAL: 'terminal',
+      REPO_SIDE_EXPLORER: 'explorer', REPO_SIDE_DEFAULT: 'explorer', REPO_SIDE_TABS: [{ id: 'explorer' }, { id: 'git' }],
+      panesOf: (l) => (l ? [l] : []),
       document: { hidden: false, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
       ...globals,
     },
@@ -1632,7 +1628,7 @@ test('TC-FEA-1(9k-1): App 생성자가 컨트롤러를 만든다 — 목록·끔
   const src = read('core/app.js');
   const ctor = src.slice(src.indexOf('  constructor(){'), src.indexOf('\n  }\n', src.indexOf('  constructor(){')));
   assert.ok(ctor.includes('this.editor=new EditorController(this);'));
-  for (const f of ['this.editors=null;', 'this._edOff=false;']) assert.ok(ctor.includes(f), f);
+  for (const f of ['this.editors=null;', 'this._edOff=false;', 'this._lastEditorWindow=null;']) assert.ok(ctor.includes(f), f);
 });
 
 test('TC-DLG-1(DL-5): 9k-1 의 옛 위임자 이름은 App 원형에 없고 소유 클래스 원형의 메서드다', () => {
@@ -1643,9 +1639,8 @@ test('TC-DLG-1(DL-5): 9k-1 의 옛 위임자 이름은 App 원형에 없고 소�
 test('TC-FEA-1(9k-1): 묶음 하나만 닿는 필드는 부품이 든다 — 감시·문서 스탬프·알림 키 (§2.2 SH-4)', async () => {
   const puts = [];
   const ctx = load9k1({ apiPut: async (path, body) => { puts.push(body.dirs); return { ok: true, status: 200 } },
-    FS_WATCH_API: '/w', serverMeta: {}, capToServer: (l) => l });
+    FS_WATCH_API: '/w', serverMeta: {}, capToServer: (l) => l, EDITOR_HELD_DIRTY: 'held %s' });
   const app = controllers(ctx, new ctx.App());
-  app.layout = { tabOps: { sbShows: () => false } };
   app.editor.open._edVisibleDocPaths = () => new Set(['/r/a.txt']);
   await app.editor.watch._edWatchRestore();
   assert.deepEqual(plain(puts), [['/r']]);
@@ -1654,7 +1649,13 @@ test('TC-FEA-1(9k-1): 묶음 하나만 닿는 필드는 부품이 든다 — 감
   app.editor.open._edDocStampsEnd([], { ok: false, status: 404 });
   assert.equal(app.editor.open._edStampsOff, true);
   assert.equal(app.editor.open._edStampsBusy, false);
-  for (const k of ['_edWatchLive', '_edWatchKey', '_edWatchBusy', '_edStampsOff', '_edStampsBusy']) assert.equal(k in app, false, k);
+  const notes = [];
+  app.tool._notify = (m) => notes.push(m);
+  app.editor.sync._edNotifyHeld([{ name: 'a' }]);
+  app.editor.sync._edNotifyHeld([{ name: 'a' }]);
+  assert.deepEqual(notes, ['held a']);
+  assert.equal(app.editor.sync._edHeldKey, 'a');
+  for (const k of ['_edWatchLive', '_edWatchKey', '_edWatchBusy', '_edStampsOff', '_edStampsBusy', '_edHeldKey']) assert.equal(k in app, false, k);
   for (const f of walk(join(JS_ROOT, 'core'), (n) => n.endsWith('.js'))) {
     if (f.endsWith('/editor-open.js')) continue;
     assert.doesNotMatch(readFileSync(f, 'utf8'), /(?<![\w$.])this\._edReveal\b/, f);
@@ -1700,16 +1701,19 @@ test('TC-FEA-2(9k-1): 컨트롤러는 덮어쓰기 대상·계약 이름을 this
   }
 });
 
-test('TC-FEA-2(9k-1): 갈아 끼운 sbShows·repoSel·edActiveTree·_edDocs·plainWindows·toolIds·fileEditors 를 부품 경로가 부른다', async () => {
+test('TC-FEA-2(9k-1): 갈아 끼운 aw·slotFocused·render·save·edActiveTree·_edDocs·plainWindows·toolIds·fileEditors·ws 를 부품 경로가 부른다', async () => {
   const ctx = load9k1({ apiGet: async () => ({ ok: true, data: { source: 'tool', cwd: '/c' } }), GIT_CWD_SOURCE_TOOL: 'tool',
     PATH_SUGGEST_TERM_MAX: 4, CWD_API: '/api/cwd' });
   const app = controllers(ctx, new ctx.App());
   const log = [];
-  app.layout = { tabOps: { sbShows: (id) => { log.push('shows:' + id); return true } } };
-  app.editor.repoSel = () => { log.push('sel'); return '/r' };
+  app.tool.life.aw = () => { log.push('aw'); return { id: 'w', type: 'editor', editor: { side: 'explorer' } } };
+  app.slot.slotFocused = () => { log.push('slot'); return 0 };
   const tree = { loader: { pollGit: (o) => log.push('poll:' + o.now), pollStamp() {} } };
-  app._edTrees = new Map([['/r', tree]]);
+  app._edTrees = new Map([['w', tree]]);
   assert.equal(app.editor.open.edActiveTree(), tree);
+  app.render = () => log.push('render');
+  app.wsSave.save = () => log.push('save');
+  app.editor.pane.edSetSide({ id: 'w', type: 'editor', editor: { side: 'git' } }, 'explorer');
   app.editor.open.edActiveTree = () => { log.push('tree'); return null };
   app._edDocs = new Map([['a', { dd: { refresh: () => log.push('dd') } }]]);
   app.editor.pane._edAfterGitSignal();
@@ -1719,7 +1723,10 @@ test('TC-FEA-2(9k-1): 갈아 끼운 sbShows·repoSel·edActiveTree·_edDocs·pla
   app._edDocs = null;
   app.fileEditors = new Map([['x', { _dirty: true }]]);
   assert.equal(app.editor.sync.edAnyDirty(), true);
-  assert.deepEqual(log, ['shows:explorer', 'sel', 'tree', 'dd', 'plain']);
+  app.ws = { windows: [{ editor: { explorerWidth: 1 } }], repoSideWidth: 2 };
+  assert.equal(app.editor.pane._edMigrateSideWidth(), true);
+  assert.deepEqual(plain(app.ws), { windows: [{ editor: {} }] });
+  assert.deepEqual(log, ['aw', 'slot', 'render', 'slot', 'poll:true', 'save', 'tree', 'dd', 'plain']);
 });
 
 test('TC-FEA-3(9k-1): 옮긴 mixin 파일이 없고 Object.assign(App.prototype 의 수가 준다', () => {
@@ -1739,7 +1746,7 @@ test('TC-FEA-3(9k-1): 옮긴 묶음의 계약 이름이 App 원형에서 함수�
   const names = Object.values(DELEGATES_9K1).flat().filter((x) => contract.has(x));
   assert.ok(names.length > 0);
   for (const n of names) assertContractOwner(n, ctx.App.prototype);
-  for (const [n, c] of [['_edAfterGitSignal', 'EditorPane'], ['_edOnGitChanged', 'EditorOpen'],
+  for (const [n, c] of [['_edAfterGitSignal', 'EditorPane'], ['_edOnGitChanged', 'EditorOpen'], ['_edMigrateSideWidth', 'EditorPane'],
     ['_edGitHold', 'EditorPane']]) assert.equal(typeof runInContext(c, ctx).prototype[n], 'function', n);
 });
 
@@ -1795,7 +1802,7 @@ test('TC-FEA-1(9k-2): 편집기 키는 주인까지의 점 경로로 부른다 �
     matchShortcut: (e, k) => e.key === k });
   const app = controllers(ctx, new ctx.App());
   const log = [];
-  app.editor.search._edSearchRoot = () => '/r';
+  app.tool.life.aw = () => ({ type: 'editor' });
   app.editor.sync._edSaveAll = () => log.push('saveAll');
   const e = { key: 's', preventDefault: () => log.push('pd'), stopImmediatePropagation: () => {} };
   assert.equal(app.editor.search.edTrySearchKey(e), true);
@@ -1821,9 +1828,8 @@ test('TC-FEA-2(9k-2): 갈아 끼운 _edDocs·aw·paneTabSet·setFocusState·rend
   app._edDocs = new Map([['/a/x', { views: new Set() }]]);
   assert.deepEqual(plain(app.editor.doc.edDocMove('/a', '/b').moved), [['/a/x', '/b/x']]);
   assert.ok(app._edDocs.has('/b/x'));
-  const pane = { type: 'pane', id: 'p', tabs: [{ id: 't', render: true, filePath: '/f' }] };
+  const pane = { id: 'p', tabs: [{ id: 't', render: true, filePath: '/f' }] };
   app.ws = { windows: [pane], activeWindow: 'w' };
-  app.focused = 'p';
   app.tool.life.aw = () => { log.push('aw'); return { id: 'w', layout: pane } };
   app.slot.paneTabSet = (p, id) => log.push('tab:' + id);
   app.focus.setFocusState = (id) => log.push('focus:' + id);
@@ -1834,12 +1840,7 @@ test('TC-FEA-2(9k-2): 갈아 끼운 _edDocs·aw·paneTabSet·setFocusState·rend
   app.editor.docRender.docRenderToSource({ filePath: '/f' });
   app.fileEditors = new Map([['x', { render: true, filePath: '/f', onDocBuf: (b) => log.push('buf:' + b) }]]);
   app.editor.docRender._docRenderNotifyBuf('/f', 'B');
-  const ew = { id: 'w', layout: { type: 'pane', id: 'q', tabs: [{ id: 'e', type: 'editor', filePath: '/r/a.js' }], activeTab: 'e' } };
-  app.ws = { windows: [ew], activeWindow: 'w' };
-  app.tool.life.aw = () => ew;
-  app.focused = 'q';
-  app.slot.paneTab = (p) => p.activeTab;
-  app.editor.edRootForPath = () => '/r';
+  app.ws = { windows: [{ id: 'w', type: 'editor', editor: { root: '/r' } }], activeWindow: 'w' };
   assert.equal(app.editor.search._edSearchRoot(), '/r');
   app.editor.file._edConfirm = (lines) => { log.push('confirm:' + lines.join('|')); return 'asked' };
   assert.equal(app.editor.file.edConfirmDelete('/r/a.txt', false, 0, [], ''), 'asked');
@@ -1865,7 +1866,7 @@ test('TC-FEA-3(9k-2): 옮긴 묶음의 계약 이름이 App 원형에서 함수�
   for (const n of names) assertContractOwner(n, ctx.App.prototype);
 });
 
-// ── 9k-3: Diff 탭 · 미리보기 탭 ───────────────────────────────────────────────────
+// ── 9k-3: Repo 창 — Diff 탭 · 미리보기 탭 ───────────────────────────────────────────────────
 
 const DELEGATES_9K3 = {
   repoWin: ['diffTabKey', 'gitDiffOpen', 'gitDiffStep', 'gitDiffPin', 'gitDiffTabPin', 'gitDiffPanelFor', '_gitDiffPanelOf',
@@ -1882,7 +1883,7 @@ function load9k3(globals = {}) {
           super();
           // 편집기 뿌리의 대역 — 소유 경로에 둔다 (REFACTOR3_FE_DELEG_SRS FR-DLG-5).
           this.editor = {
-            edFocusHandoff: () => { this.focusHandoff = true },
+            edFocusHandoff: () => { this.focusHandoff = true }, isEditorWin: (s) => !!(s && s.type === 'editor'),
             open: { tabDirty: () => false },
           };
           Object.assign(this.slot, { paneTab: (pn) => pn.activeTab, editorsDrop() {}, _slotOf: () => 0 });

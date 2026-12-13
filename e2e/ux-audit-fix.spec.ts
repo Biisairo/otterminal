@@ -28,7 +28,7 @@ test.afterAll(() => {
 });
 
 const fx = (name: string) => realPath(path.join(FIXTURES, name));
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const row = (page: Page, group: string, p: string) =>
   changes(page).locator(`.git-group[data-group="${group}"] .git-file[data-path="${cssPath(p)}"]`);
 const diffMode = (page: Page) => page.locator('#area .pn-body .git-view.git-diff .git-diff-mode button[aria-pressed="true"]');
@@ -42,10 +42,10 @@ async function enterDoc(page: Page, request: APIRequestContext) {
 }
 
 const openDocRow = (page: Page) =>
-  page.locator(`#sidebar .ed-side .ed-tree .ed-row[data-path="${cssPath(path.join(DOC, 'long.md'))}"]`).click();
+  page.locator(`#area .ed-side .ed-tree .ed-row[data-path="${cssPath(path.join(DOC, 'long.md'))}"]`).click();
 
 test.describe('1묶음 — 데스크톱', () => {
-  test('TC-UXF-1 (FR-WSU-50): 상단바 제목은 포커스 탭의 전체 이름이다', async ({ page }) => {
+  test('TC-UXF-1: 상단바 제목은 창 이름 · 탭 이름이고 구분점은 흐린 글자다', async ({ page }) => {
     await waitForInit(page);
     const top = page.locator('#window-name');
     await expect(top).not.toHaveText(/^창 · /, { timeout: 10000 });
@@ -55,11 +55,11 @@ test.describe('1묶음 — 데스크톱', () => {
     await expect.poll(() => page.evaluate(() => {
       const a = (window as any).app;
       const w = a.tool.life.aw();
-      const want = a.renderer._rWinTab(w);
+      const want = a.renderer._rWinName(w) + ' · ' + a.renderer._rWinTab(w);
       const el = document.getElementById('window-name')!;
       return el.textContent === want && el.getAttribute('title') === want;
     })).toBe(true);
-    await expect(top.locator('.tt-sep')).toHaveCount(0);
+    await expect(top.locator('.tt-sep')).toHaveCount(1);
   });
 
   test('TC-UXF-4: discard 단추는 늘 흐린 위험색이고 앞 단추와 간격을 둔다', async ({ page }) => {
@@ -98,7 +98,7 @@ test.describe('1묶음 — 데스크톱', () => {
   test('TC-UXF-8: 미리보기 탭 이름은 기울임꼴이 아니다', async ({ page, request }) => {
     await enterDoc(page, request);
     await openDocRow(page);
-    const label = page.locator('#area .pn-tab.pn-tab-preview .pn-tab-label');
+    const label = page.locator('#area .ed-area .pn-tab.pn-tab-preview .pn-tab-label');
     await expect(label).toHaveCount(1, { timeout: 10000 });
     expect(await label.evaluate((el) => getComputedStyle(el).fontStyle)).toBe('normal');
   });
@@ -167,6 +167,9 @@ test.describe('1묶음 — 모바일', () => {
     await mobile(page);
     await page.evaluate(() => localStorage.removeItem('gitDiffSideBySide'));
     await openGit(page, fx('basic'));
+    // UX_AUDIT_FIX_SRS FR-UXF-40 로 개정: 이전 hasText 'Changes' / 지금 '변경' / 이유 Repo 세그먼트 (§3.5.2)
+    // 모바일 Repo 창은 세그먼트로 Changes 를 고른다 (MOBILE_UX_OVERHAUL_SRS FR-MUX-77).
+    await page.locator('#m-repo-seg .m-seg-btn', { hasText: '변경' }).click();
     await row(page, 'working', 'tracked.txt').click();
     await expect(diffMode(page)).toHaveAttribute('data-mode', 'inline', { timeout: 20000 });
   });
@@ -191,6 +194,7 @@ async function mobileChanges(page: Page, repo: string) {
   await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
   // UX_AUDIT_FIX_SRS FR-UXF-40 로 개정: 이전 hasText 'Changes' / 지금 '변경' / 이유 Repo 세그먼트 (§3.5.2)
   await openGit(page, repo);
+  await page.locator('#m-repo-seg .m-seg-btn', { hasText: '변경' }).click();
   await expect(changes(page)).toBeVisible({ timeout: 15000 });
 }
 
@@ -201,20 +205,20 @@ test.describe('2묶음 — 모바일 Changes', () => {
     await expect(r).toBeVisible({ timeout: 15000 });
     expect((await r.boundingBox())!.height).toBeLessThanOrEqual(44.5);
     await expect(r.locator('[data-act="discard"]')).toBeVisible();
-    const gh = await rectOf(page, '#sidebar .git-changes .git-group[data-group="working"] .git-group-head');
+    const gh = await rectOf(page, '#area .git-changes .git-group[data-group="working"] .git-group-head');
     expect(Math.round(gh.height)).toBe(44);
   });
 
   test('TC-UXF-13: git 새로고침 단추가 없고 새로고침만의 줄도 없다', async ({ page }) => {
     await mobileChanges(page, fx('basic'));
-    await expect(page.locator('#sidebar .ed-side-acts')).toBeVisible();
-    await expect(page.locator('#sidebar .ed-side .ed-side-refresh')).toHaveCount(0);
-    await expect(page.locator('#sidebar .ed-side .ed-side-tabs')).toBeHidden();
+    await expect(page.locator('#area .ed-side-acts')).toBeVisible();
+    await expect(page.locator('#area .ed-side .ed-side-refresh')).toHaveCount(0);
+    await expect(page.locator('#area .ed-side .ed-side-tabs')).toBeHidden();
   });
 
   test('TC-UXF-15: 스테이지가 없으면 커밋 영역은 접혀 있고 Commit 을 누르면 펼쳐진다', async ({ page }) => {
     await mobileChanges(page, fx('detached'));
-    const box = page.locator('#sidebar .git-changes .git-commit');
+    const box = page.locator('#area .git-changes .git-commit');
     await expect(box).toHaveClass(/folded/, { timeout: 15000 });
     await expect(box.locator('.git-commit-msg')).toBeHidden();
     const btn = box.locator('.git-commit-btn');
@@ -229,19 +233,19 @@ test.describe('2묶음 — 두 모드', () => {
   test('TC-UXF-13b·15b: 데스크톱에도 새로고침 단추가 없고 커밋 영역은 접히지 않는다', async ({ page }) => {
     await waitForInit(page);
     await openGit(page, fx('detached'));
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('#sidebar .ed-side .ed-side-refresh')).toHaveCount(0);
-    await expect(page.locator('#sidebar .git-changes .git-commit-msg')).toBeVisible();
-    await expect(page.locator('#sidebar .git-changes .git-commit')).not.toHaveClass(/folded/);
+    await expect(page.locator('#area .ed-side .ed-side-tabs')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('#area .ed-side .ed-side-refresh')).toHaveCount(0);
+    await expect(page.locator('#area .git-changes .git-commit-msg')).toBeVisible();
+    await expect(page.locator('#area .git-changes .git-commit')).not.toHaveClass(/folded/);
   });
 
   test('TC-UXF-14: 보기 전환은 브랜치 줄 끝에 구분선과 함께 선다', async ({ page }) => {
     await waitForInit(page);
     await openGit(page, fx('basic'));
-    const head = page.locator('#sidebar .git-changes .git-head');
+    const head = page.locator('#area .git-changes .git-head');
     await expect(head.locator('.git-files-mode')).toHaveCount(2, { timeout: 15000 });
     await expect(head.locator('.git-head-sep')).toHaveCount(1);
-    await expect(page.locator('#sidebar .git-changes .git-files-bar')).toHaveCount(0);
+    await expect(page.locator('#area .git-changes .git-files-bar')).toHaveCount(0);
   });
 
   test('TC-UXF-16: 카드 첫 줄은 상태 기호와 탭 이름, 둘째 줄은 상태·도구와 detail 이다', async ({ page }) => {
@@ -280,7 +284,7 @@ test('TC-UXF-17: 모바일 Activity 그룹 머리는 44px 이고 사이드바 �
   await page.route('**/api/tools/activity', (route) => route.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ activities: [act], limits: [] }) }));
   await page.evaluate((a) => (window as any).app.testing.onToolActivity(a), act);
-  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
+  await page.locator('#m-act-btn').click();
   const g = page.locator('#agents-panel .ag-group').first();
   await expect(g).toBeVisible({ timeout: 10000 });
   // 시트는 오른쪽에서 미끄러져 들어온다(PANEL_TEMPLATE_SRS FR-PNT-11) — 전환이 끝난 자리를 잰다.
@@ -336,7 +340,7 @@ test.describe('갱신', () => {
     await expect(changes(page)).toBeVisible({ timeout: 15000 });
     await page.route('**/api/git/status**', (route) => route.fulfill({ status: 500, body: 'boom' }));
     await page.evaluate(() => (window as any).app.gitPanel.viewReload.refresh());
-    const note = page.locator('#sidebar .git-changes .git-stale-note.vis');
+    const note = page.locator('#area .git-changes .git-stale-note.vis');
     await expect(note).toBeVisible({ timeout: 20000 });
     await expect(note.locator('.git-stale-reload')).toBeVisible();
   });
@@ -395,7 +399,6 @@ test.describe('3묶음 — 말 통일', () => {
     await closeSettings(page);
     await page.keyboard.press('Escape');
 
-    await expect.poll(() => page.evaluate(() => (window as any).app.testing.focusedTerminal()?.id || '')).not.toBe('');
     const id: string = await page.evaluate(() => (window as any).app.testing.focusedTerminal().id);
     const act = { toolId: id, state: 'working', tool: 'Edit', detail: 'x', updatedAt: Date.now() };
     await page.route('**/api/tools/activity', (route) => route.fulfill({ status: 200, contentType: 'application/json',
@@ -405,19 +408,19 @@ test.describe('3묶음 — 말 통일', () => {
     await expect(page.locator(`#agents-panel .ag-card[data-toolid="${id}"] .ag-state`)).toHaveText('진행 · Edit', { timeout: 10000 });
 
     await openGit(page, fx('basic'));
-    await expect(page.locator('#sb-tabs .sb-tab[data-panel="git"] .sb-tab-label')).toHaveText('Git');
-    await expect(page.locator('#sb-tabs .sb-tab[data-panel="explorer"] .sb-tab-label')).toHaveText('탐색기');
-    const hist = page.locator('#sidebar .ed-side-act[data-view="history"]');
+    await expect(page.locator('#area .ed-side-tab[data-side="changes"]')).toHaveText('변경');
+    await expect(page.locator('#area .ed-side-tab[data-side="explorer"]')).toHaveText('탐색기');
+    const hist = page.locator('#area .ed-side-act[data-view="history"]');
     await expect(hist.locator('.ed-side-act-label')).toHaveText('기록');
     await expect(hist).toHaveAttribute('title', '기록');
     await expect(hist).toHaveAttribute('aria-label', '기록');
   });
 
-  test('TC-UXF-42 (FR-WSU-70): 모바일 아래 막대의 작업·에이전트 칸은 사전의 이름을 말한다', async ({ page }) => {
+  test('TC-UXF-42: 모바일 상단바의 작업 단추는 Work 를 말한다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    const [work, agents] = await page.evaluate("[t('mobile.tab_work'), t('mobile.tab_agents')]") as [string, string];
-    await expect(page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]')).toHaveAttribute('aria-label', work);
-    await expect(page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]')).toHaveAttribute('aria-label', agents);
+    const work = await page.evaluate('TIP_MOBILE_ACTIVITY') as string;
+    await expect(page.locator('#m-act-btn')).toHaveAttribute('aria-label', work);
+    await expect(page.locator('#m-act-btn')).toHaveAttribute('title', work);
   });
 });
 
@@ -477,7 +480,7 @@ test.describe('3묶음 — 눈금', () => {
 const FP_RE = /^[0-9a-f]{64}$/;
 
 async function openSettingsTab(page: Page, tab: string, mobileMode: boolean) {
-  if (mobileMode) await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+  if (mobileMode) await page.click('#m-drawer-toggle');
   await page.click('#settings-btn');
   await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click(`.mtab[data-tab="${tab}"]`);
@@ -655,6 +658,16 @@ test.describe('4묶음 — 작업 중 표식', () => {
       });
       for (const [k, v] of Object.entries(got)) expect(v, `${name} ${k}`).toBe(a2);
     }
+    // 모바일 작업 단추의 점은 규칙 문자열로 본다 — 단추는 모바일에서만 만들어진다
+    const rule = await page.evaluate(() => {
+      for (const sh of Array.from(document.styleSheets)) {
+        for (const r of Array.from(sh.cssRules) as CSSStyleRule[]) {
+          if (r.selectorText === '#m-act-btn .m-act-dot') return r.style.background || r.style.backgroundColor;
+        }
+      }
+      return null;
+    });
+    expect(rule).toContain('var(--accent2)');
   });
 
   test('TC-UXF-127: accent2 가 없는 사용자 정의 테마는 파생값을 쓰고, 편집기에서 바꾸면 그 값이 된다', async ({ page }) => {

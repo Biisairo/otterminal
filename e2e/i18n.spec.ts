@@ -204,17 +204,16 @@ test.describe('축 B — 국제화', () => {
     await seedLocale(request, null);
     await waitForInit(page);
     const btn = page.locator(SPLIT_H);
-    const label = (s: string) => page.evaluate((k) => (window as any).displayKey(k), s);
-    await expect(btn).toHaveAttribute('title', `가로 분할 (${await label('Ctrl+Shift+KeyH')})`);
+    await expect(btn).toHaveAttribute('title', '가로 분할 (⌃+⇧+H)');
     await openSettingsTab(page, 'shortcuts');
     await page.click('.sc-key[data-action="splitH"]');
     await page.keyboard.press('Control+Shift+KeyJ');
     await expect.poll(() => page.evaluate(() => (window as any).shortcuts.splitH),
       { timeout: 10000 }).toBe('Ctrl+Shift+KeyJ');
-    await expect(btn).toHaveAttribute('title', `가로 분할 (${await label('Ctrl+Shift+KeyJ')})`);
+    await expect(btn).toHaveAttribute('title', '가로 분할 (⌃+⇧+J)');
     // 되돌리면 툴팁도 되돌아온다.
     await page.locator('.sc-row').filter({ has: page.locator('.sc-key[data-action="splitH"]') })
       .locator('.ui-btn').last().click();
-    await expect(btn).toHaveAttribute('title', `가로 분할 (${await label('Ctrl+Shift+KeyH')})`);
+    await expect(btn).toHaveAttribute('title', '가로 분할 (⌃+⇧+H)');
   });
 });

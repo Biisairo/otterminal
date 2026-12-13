@@ -99,7 +99,7 @@ async function openBranches(page: Page, repo: string) {
 
 async function openChanges(page: Page, repo: string) {
   await openGit(page, repo);
-  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
 const br = (page: Page) => page.locator('#area .pn-body .git-view.git-branches');
@@ -400,11 +400,11 @@ test.describe('묶음 B — 브랜치 동작 (V177~V186 · V195)', () => {
     // FR-RTU-32). 그래서 "본문의 보이는 뷰" 가 아니라 **사이드의 활성 탭**이
     // 그리로 돌아갔는지를 잰다 (FR-RTU-73 의 `openView('changes')` 경로).
     await expect.poll(() => opKind(page), { timeout: 20000 }).toBe('merge');
-    await expect(page.locator('#sb-tabs .sb-tab[data-panel="git"]'))
+    await expect(page.locator('#area .ed-side .ed-side-tab[data-side="changes"]'))
       .toHaveClass(/active/, { timeout: 15000 });
-    await expect(page.locator('#sidebar .ed-side .git-changes .git-op-bar')).toBeVisible();
+    await expect(page.locator('#area .ed-side .git-changes .git-op-bar')).toBeVisible();
     // 충돌 그룹이 펼쳐져 있다 — 해결 진입점이 접힌 채면 갈 곳이 없다.
-    const conflicts = page.locator('#sidebar .ed-side .git-changes .git-group[data-group="conflicts"]');
+    const conflicts = page.locator('#area .ed-side .git-changes .git-group[data-group="conflicts"]');
     await expect(conflicts).not.toHaveClass(/collapsed/, { timeout: 15000 });
     await expect(conflicts.locator('.git-file')).toHaveCount(1, { timeout: 15000 });
   });

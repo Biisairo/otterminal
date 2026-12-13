@@ -30,8 +30,12 @@ class SettingsTab extends Controller {
   _home(){
     const app=this.app;
     const aw=app.tool.life.aw();
+    if(aw&&app.editor.isEditorWin(aw)&&app.editor.pane){
+      const pn=findPane(aw.layout,app.editor.pane.edEnsurePane(aw));
+      if(pn) return {win:aw,pane:pn};
+    }
     const plain=app.git.plainWindows();
-    const cands=[aw&&!app.git.isGitWin(aw)?aw:null,plain.find(s=>s.id===app._lastPlainWindow),plain[0]];
+    const cands=[aw&&!app.git.isChatWin(aw)&&!app.git.isGitWin(aw)?aw:null,plain.find(s=>s.id===app._lastPlainWindow),plain[0]];
     for(const s of cands){
       if(!s||!s.layout) continue;
       const pn=findPane(s.layout,s.id===app.ws.activeWindow?app.focused:s.focusedPane)||firstPane(s.layout);

@@ -1,7 +1,9 @@
 /**
- * Otterminal — 파일 탐색기 (EDITOR_TAB_SRS 묶음 X / FR-EDT-57~78)
+ * Otterminal — Editor 창의 파일 탐색기 (EDITOR_TAB_SRS 묶음 X / FR-EDT-57~78)
  *
- * **인스턴스는 루트별로 하나이고 렌더러보다 오래 산다** (FR-EDT-66). 요소는
+ * **인스턴스는 창별로 하나이고 렌더러보다 오래 산다.** 렌더러의 `_rLayout` 은 매
+ * render 마다 `.ed-win` 을 지우고 다시 만드는데(renderer.js), 트리를 거기서 함께
+ * 만들면 SSE 한 번에 펼침·선택·스크롤이 전부 사라진다 (FR-EDT-66). 그래서 요소는
  * 여기서 한 번 만들고 렌더러는 `mount()` 가 준 것을 **옮겨 붙이기만** 한다.
  *
  * 갱신 계기는 넷이다 — 새로고침 · 조작 후 재조회(M5) · git 색 폴링 (FR-EDT-67) ·
@@ -74,7 +76,7 @@ class FileTree {
     return walkDropEntry(en,prefix,out,EDITOR_UPLOAD_MAX_ENTRIES);
   }
 
-  constructor(app,root){
+  constructor(app,win){
     // 부품 (REFACTOR3_FE_REST5_SRS FR-FR5-31). 맨 먼저 선다 — 아래가 부르는 `_head`·`load` 의 몸이 부품에 있다.
     this.loader=new FileTreeLoad(this);
     this.selector=new FileTreeSelect(this);
@@ -85,7 +87,8 @@ class FileTree {
     this.xfer=new FileTreeXfer(this);
     this.dl=new FileTreeDownload(this);
     this.app=app;
-    this.root=root;
+    this.winId=win.id;
+    this.root=app.editor.edRootOf(win);
 
     // FR-SVS-20·21: 관측은 루트마다 하나이고 이 뷰는 그것을 **빌려 본다**.
     // 아래 접근자들이 `this._kids` 같은 이름을 그대로 store 로 잇는다 — 뷰의
@@ -154,7 +157,9 @@ class FileTree {
     // 때문에 성립하지 않는다 (아래 `click` 과 같은 근거).
     this.el.addEventListener('keydown',e=>this.keys._onKey(e));
     /**
-     * FR-EXR-58: **누가 포커스를 쥐고 있는가.**
+     * FR-EXR-58: **누가 포커스를 쥐고 있는가.** `_rLayout` 이 매 render 마다
+     * `.ed-win` 을 떼었다 붙이므로 포커스는 빼앗기는 것이 아니라 **잃는다** —
+     * 인라인 입력이 겪는 함정과 같은 것이다 (FR-EDT-66, `_restoreEditFocus`).
      *
      * `focusout` 은 **바깥으로 나간 것만** 센다. 요소가 떨어져 나가며 잃은
      * 포커스는 `relatedTarget` 이 없고, 그 blur 는 요소가 다시 붙은 뒤에
@@ -318,7 +323,7 @@ class FileTree {
    * 끝으로 튀어 타이핑하던 자리를 잃는다 (FR-EDT-82 의 미리 선택도 같이 사라진다).
    *
    * 붙기 전에는 focus() 가 아무 일도 하지 않으므로 다음 프레임에 건다 — 렌더러는
-   * `mount()` 가 준 요소를 그 뒤에 붙인다 (renderer-chrome.js `_rSbExplorer`).
+   * `mount()` 가 준 요소를 그 뒤에 붙인다 (renderer.js `_rEditorWin`).
    */
   _restoreEditFocus(){
     const el=this.list.querySelector('.ed-input');

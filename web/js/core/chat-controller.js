@@ -8,10 +8,10 @@
  * 표시 이름이 아니라 참가자의 `kind`·글의 `fromKind` 로 가린다 (§3.11).
  *
  * `ChatController` 가 목록 읽기·Chats 탭 항목·사람 참가자의 동작을 진다. App 은 이것을 `chat` 으로 든다
- * (REFACTOR3_FE_APPCTL_SRS 9c). 부품 셋 — `ChatWindow`(`chat-window.js`) `.window` · 사람 명령 `ChatHuman`
+ * (REFACTOR3_FE_APPCTL_SRS 9c). 부품 셋 — 채팅 창 `ChatWindow`(`chat-window.js`) `.window` · 사람 명령 `ChatHuman`
  * (`chat-human.js`) `.human` · 채팅 탭의 뷰 `ChatViews`(`chat-views.js`, 옛 `ui/chat-view.js`) `.views`. 읽은 상태 `_chat` 은
- * App 에 남는다 — 시험이 갈아 끼운다. 뷰는 `chat` 화면 묶음이고 처음 채팅 탭을 그릴 때 실린다 (PERF 3.4.9). 사람 명령과 방 탭
- * 열기의 본체(`chat-window-open.js`), 망 그림 계산(`edges-mesh.js`)도 그 묶음이다 — 채팅 목록을 처음 그리거나 방 탭을 처음 열
+ * App 에 남는다 — 시험이 갈아 끼운다. 뷰는 `chat` 화면 묶음이고 처음 채팅 탭을 그릴 때 실린다 (PERF 3.4.9). 사람 명령과 채팅 창
+ * 열기의 본체(`chat-window-open.js`), 망 그림 계산(`edges-mesh.js`)도 그 묶음이다 — 채팅 목록을 처음 그리거나 채팅 창을 처음 열
  * 때 실린다 (PERF 3.4.12.10).
  *
  * 로드 순서 계약: `chat-store.js` 뒤, `activity-list.js` 뒤, `core/screens.js` 뒤(끝에서 화면을 등록한다).
@@ -152,7 +152,6 @@ class ChatController extends Controller {
     for(const r of groups.open) out.push({t:'row',sec:'chats',id:'room:'+r.id,el:this._chatRoomRowEl(r,meId)});
     out.push({t:'row',sec:'chats',id:'h-online',el:domEl('div','chat-sub-h',t('chat.online'))});
     const on=c.online||{};
-    if(!(on.nodes||[]).length) out.push({t:'row',sec:'chats',id:'no-online',el:domEl('div','ui-empty chat-none',t('chat.no_online'))});
     for(const n of on.nodes||[]){
       out.push({t:'row',sec:'chats',id:'node:'+n.fp,el:this._chatNodeEl(n)});
       for(const p of (on.participants||[]).filter(x=>x.node===n.fp)){
@@ -180,9 +179,9 @@ class ChatController extends Controller {
     row.title=title;
     row.appendChild(UIKit.icon(r.kind==='direct'?'message-square':'hash',{cls:'chat-row-icon'}));
     row.appendChild(domEl('span','chat-row-name',title));
+    row.appendChild(domEl('span','chat-row-sub',t('chat.members',{n:r.members})));
     const n=this._chatS().unread(r.id);
     if(n) row.appendChild(domEl('span','chat-row-n ui-badge',String(n)));
-    row.appendChild(domEl('span','chat-row-sub chat-row-count',t('chat.members',{n:r.members})));
     // CHAT_WINDOW_SRS FR-CW-23 (D-22): 들어간 방의 행에는 `⋯` 가 선다 — 나가기가 여기서도 된다.
     if(r.joined) row.appendChild(UIKit.button({icon:'ellipsis',kind:'ghost',size:'sm',cls:'chat-row-more',
       title:TIP_CHAT_ROOM_MORE,onClick:e=>{e.stopPropagation();const b=e.currentTarget.getBoundingClientRect();this.human._chatRoomMenu(r.id,{x:b.left,y:b.bottom})}}));
@@ -250,7 +249,7 @@ class ChatController extends Controller {
     return { uuid: id };
   }
 
-  // `_chatOpenTab` 은 `ChatWindow`(`chat-window.js`) 다.
+  // `_chatOpenTab` 은 `ChatWindow`(`chat-window.js`) 다 — 탭은 채팅 창에만 선다 (CHAT_WINDOW_SRS FR-CW-12).
 
   async _chatCreateAsk(){
     const body=domEl('div','chat-create');

@@ -1,4 +1,4 @@
-// CHAT_WINDOW_SRS — 채팅 (TC-CW-1·2·7·8·9·10)
+// CHAT_WINDOW_SRS — 채팅 창 (TC-CW-1·2·7·8·9·10)
 import { Page } from '@playwright/test';
 
 import { test, expect, waitForInit, stubTopic } from './fixtures';
@@ -39,32 +39,34 @@ const activeType = (page: Page) => page.evaluate(() => {
 const chatTabs = (page: Page) => page.locator('#area .pn-tab').filter({ hasText: '#ops' });
 
 test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
-  test('TC-CW-1 (FR-WSU-20·30): 메인 패널의 넷째 탭이 채팅이고, 골라도 창을 바꾸지 않는다', async ({ page }) => {
+  test('TC-CW-1: 메인 패널의 셋째 탭이 채팅이고, 고르면 빈 채팅 창으로 간다', async ({ page }) => {
     await mockChat(page);
     await waitForInit(page);
     const ids = await page.evaluate(() => [...document.querySelectorAll('#sb-tabs .sb-tab')].map((e) => (e as HTMLElement).dataset.panel));
-    expect(ids).toEqual(['windows', 'git', 'explorer', 'chat']);
+    expect(ids).toEqual(['windows', 'repo', 'chat']);
     await chatTab(page).click();
-    await expect.poll(() => activeType(page)).toBe('');
+    await expect.poll(() => activeType(page)).toBe('chat');
+    await expect(page.locator('#area .chat-window-empty')).toBeVisible();
     await expect(page.locator('#sb-panel-chat .chat-room:not(.chat-mine)')).toHaveCount(2);
     await page.locator('#sb-tabs .sb-tab[data-panel="windows"]').click();
     await expect.poll(() => activeType(page)).toBe('');
   });
 
-  test('TC-CW-2·9 (FR-WSU-40·41): 방을 누르면 포커스 칸에 그 방 탭이 하나 열리고, 닫으면 사라진다', async ({ page }) => {
+  test('TC-CW-2·9: 방을 누르면 채팅 창에 그 방 탭이 하나 열리고, 마지막 탭을 닫으면 빈 창이 남는다', async ({ page }) => {
     await mockChat(page);
     await waitForInit(page);
     await chatTab(page).click();
     const row = page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]');
     await row.click();
     await expect(chatTabs(page)).toHaveCount(1);
-    await expect.poll(() => activeType(page)).toBe('');
+    await expect.poll(() => activeType(page)).toBe('chat');
     await row.click();
     await expect(chatTabs(page)).toHaveCount(1);
     await chatTabs(page).hover();
     await chatTabs(page).locator('.pn-tab-x').click();
     await expect(chatTabs(page)).toHaveCount(0);
-    await expect.poll(() => activeType(page)).toBe('');
+    await expect.poll(() => activeType(page)).toBe('chat');
+    await expect(page.locator('#area .chat-window-empty')).toBeVisible();
   });
 
   test('TC-CW-7: 방 행의 ⋯ → 나가기는 방에서 나가고 그 탭을 닫는다', async ({ page }) => {
@@ -81,36 +83,15 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await expect(page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"].joined')).toHaveCount(0);
   });
 
-  test('TC-CW-10 (FR-WSU-71·72): 모바일은 창 화면의 채팅 구역에서 방을 열고, 서랍이 닫힌다', async ({ page }) => {
+  test('TC-CW-10: 모바일은 서랍의 채팅 탭에서 방을 열고, 서랍이 닫힌다', async ({ page }) => {
     await mockChat(page);
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+    await page.click('#m-drawer-toggle');
     await expect(page.locator('body')).toHaveClass(/drawer-open/);
+    await chatTab(page).click();
     await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]').click();
     await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
-    await expect.poll(() => activeType(page)).toBe('');
+    await expect.poll(() => activeType(page)).toBe('chat');
     await expect(page.locator('#area .chat-view').first()).toBeVisible();
-  });
-  test('AU-12: 채팅 목록 — 온라인이 비면 빈 문구, 참가자 수 열이 ⋯ 와 상관없이 맞고 UI 글꼴이다. 글 없는 방은 빈 상태 한 줄', async ({ page }) => {
-    await mockChat(page);
-    await waitForInit(page);
-    await chatTab(page).click();
-    const panel = page.locator('#sb-panel-chat');
-    const noOnline = await page.evaluate(() => (window as any).t('chat.no_online'));
-    await expect(panel.locator('.chat-none', { hasText: noOnline })).toBeVisible();
-    const rows = panel.locator('.chat-room:not(.chat-mine)');
-    await expect(rows).toHaveCount(2);
-    const got = await rows.evaluateAll((els) => els.map((r) => {
-      const sub = r.querySelector('.chat-row-sub') as HTMLElement;
-      const name = r.querySelector('.chat-row-name') as HTMLElement;
-      return { right: sub.getBoundingClientRect().right, font: getComputedStyle(sub).fontFamily, nameFont: getComputedStyle(name).fontFamily };
-    }));
-    expect(Math.abs(got[0].right - got[1].right)).toBeLessThan(1);
-    for (const g of got) expect(g.font).toBe(g.nameFont);
-    await rows.filter({ hasText: '#ops' }).click();
-    await expect(chatTabs(page)).toHaveCount(1);
-    const empty = page.locator('#area .chat-log-empty');
-    await expect(empty).toBeVisible();
-    await expect(empty).toHaveText(await page.evaluate(() => (window as any).t('chat.log_empty')));
   });
 });

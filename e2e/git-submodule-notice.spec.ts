@@ -89,7 +89,7 @@ async function goto(page: Page) {
   await waitSettled(page);
 }
 
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const diffView = (page: Page) => page.locator('#area .pn-body .git-view.git-diff');
 const fileRow = (page: Page, p: string) =>
   changes(page).locator(`.git-file[data-path="${cssPath(p)}"]`);

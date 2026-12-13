@@ -1,7 +1,7 @@
 /**
  * Remote Terminal — 패널 좌우 도킹 (PANEL_DOCK_SRS).
  *
- * 앱 패널(사이드바·Activity)의 자리를 읽고, 바꾸고, 화면에 싣는다.
+ * 앱 패널(사이드바·Activity)과 Repo 사이드의 자리를 읽고, 바꾸고, 화면에 싣는다.
  * 계산은 `panel-dock.js` 의 순수 함수가 하고, 드래그 배선은 `input-binding.js` 가 한다.
  * `LayoutController` 의 부품 `.dock` 이다(REFACTOR3_FE_APPCTL_SRS 9i-2, 옛 `app-dock.js`). 화면에 실린 자리 `_dockShown` 은
  * 이 부품의 것이다(§2.2 SH-4).
@@ -41,6 +41,7 @@ class LayoutDock extends Controller {
     st.setProperty('--dock-ag-h-ord',String(o.activity.handle));
     de.dataset.sbSide=dockSideOf(s,'sidebar');
     de.dataset.agSide=dockSideOf(s,'activity');
+    de.dataset.repoSide=this.repoSideDock();
     this.sbCollapsePaint();
   }
 
@@ -67,6 +68,16 @@ class LayoutDock extends Controller {
     b.replaceChildren(UIKit.icon(agCollapseIcon(open,document.documentElement.dataset.sbSide||'left',false)));
   }
 
+  repoSideDock(){return repoSideNormalize(PrefStore.session.get(STORE_KEYS.repoSideDock))}
+
+  setRepoSideDock(v){
+    const n=repoSideNormalize(v);
+    if(n===document.documentElement.dataset.repoSide) return;   // FR-PDK-36 — 화면에 실린 값과 비교한다
+    PrefStore.session.set(STORE_KEYS.repoSideDock,n);
+    this.applyPanelDock();
+    this._dockRefit();
+  }
+
   /**
    * PANEL_LAYOUT_SRS FR-PLY-11: 지금 탭의 배치. 폭은 저장된 탭 값을 먼저, 없으면 화면에
    * 보이는 패널의 실제 폭을 쓴다. 둘 다 없으면(접혀 있고 바꾼 적 없음) 비율을 빼고 기본값이 된다.
@@ -80,8 +91,9 @@ class LayoutDock extends Controller {
     };
     const open=this.app.agents.agentsPanelOpen(), collapsed=this.app.layout.tabOps.sidebarCollapsed();
     return {
-      dock:this.panelDock(),
+      dock:this.panelDock(), repoSide:this.repoSideDock(),
       sidebarPx:px(SIDEBAR_W_KEY,'sidebar',!collapsed), sidebarCollapsed:collapsed,
+      repoSidePx:this.app.editor.pane.edSideWidth(),
       activityPx:px(STORE_KEYS.agentsWidth,'agents-panel',open), activityOpen:open,
     };
   }

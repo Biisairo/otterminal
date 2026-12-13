@@ -42,16 +42,16 @@ async function enter(page: Page, request: APIRequestContext, root: string) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, root);
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
-  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
-  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 10000 });
+  await page.locator('.ed-side-tab[data-side="changes"]').click();
+  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
 const row = (page: Page, group: string, p: string) =>
-  page.locator(`#sidebar .ed-side .git-group[data-group="${group}"] .git-file[data-path="${cssPath(p)}"]`);
+  page.locator(`#area .ed-side .git-group[data-group="${group}"] .git-file[data-path="${cssPath(p)}"]`);
 const staged = (page: Page) => page.evaluate(() =>
   (((window as any).app.gitPanel.views.statusOf() || {}).staged || []).map((e: any) => e.path).sort());
 const stageRow = (page: Page, p: string) => page.evaluate((f: string) =>
@@ -103,7 +103,7 @@ test('Q2 (F-4.2): 409 repo_busy 면 큐를 멈추고 사유를 보이며 남은 
   release();
   await burstDone(page);
   expect(sent).toEqual(['a.txt']);
-  await expect(page.locator('#sidebar .ed-side .git-partial-note, #sidebar .ed-side .git-note').first())
+  await expect(page.locator('#area .ed-side .git-partial-note, #area .ed-side .git-note').first())
     .toContainText('다른 쓰기가 진행 중', { timeout: 5000 });
 });
 

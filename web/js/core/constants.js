@@ -198,7 +198,7 @@ const TOOLS_ALL_LIVE={has(){return true}};
 
 // RELOAD_CONTINUITY_SRS FR-RLC-6: 사이드바 탭이 돌아갈 창의 기억. `activeWindow`
 // 와 같은 범주이므로 같은 자리(sessionStorage)에 산다 (SRS §2.3).
-const RETURN_WINDOW_KEY={plain:'lastPlainWindow'};
+const RETURN_WINDOW_KEY={plain:'lastPlainWindow',editor:'lastEditorWindow'};
 
 // ── 사이드바 접기 (SIDEBAR_COLLAPSE_SRS 묶음 SBC) ──
 //
@@ -356,6 +356,7 @@ const UI_FONT_BASE_PX=14;
 // 로드돼야 한다 (FR-GIT-25). 판정은 항상 WINDOW_TYPE_GIT 인지로만 한다.
 const WINDOW_TYPE_TERMINAL='terminal';
 const WINDOW_TYPE_GIT='git';
+const WINDOW_TYPE_CHAT='chat'; // CHAT_WINDOW_SRS FR-CW-1: 채팅 창. 노드에 하나다
 const TAB_TYPE_GIT='git';
 // FR-OPT-11-7 (FEC-31): 나머지 탭 타입. 워크스페이스에 저장되는 값이라 바꾸지 않는다.
 const TAB_TYPE_TERMINAL='terminal';
@@ -379,15 +380,12 @@ const TAB_TYPE_SETTINGS='settings';
 // 값은 표(`tabWidthPx`)가 갖고 `TAB_WIDTH_*` 는 거기서 파생한다 (settings-defaults.js).
 
 const TAB_ADD_TITLE=t('tip.tab_add');
-const TAB_MORE_TITLE=t('tip.tab_more');
-const TAB_REVEAL_PAD_PX=28;
 // UI_KIT_SRS FR-GLY-6: 아이콘만 있는 자리는 툴팁이 유일한 이름이다.
 const TAB_CLOSE_TITLE=t('tip.tab_close');
 
 // UX_BATCH8_SRS FR-CLG-1: 닫기 가드의 문구는 **한 자리**다 — 탭 닫기와 창 닫기가
 // 같은 사건을 두고 다른 말을 쓰면 같은 팝업으로 읽히지 않는다.
 const CLOSE_DIRTY_MSG=t('core.close_dirty_msg');
-const closeDirtyMsg=tab=>tab&&tab.name?t('core.close_dirty_file',{name:tab.name}):CLOSE_DIRTY_MSG;
 // WINDOW_CLOSE_UNDO_SRS FR-WCU-1·2 / NFR-WCU-1: 한가한 창의 닫기는 묻지 않고
 // 되돌린다. 유예는 git Undo 와 같은 5초다. `%s` 는 창 이름.
 const WINDOW_CLOSE_UNDO_MS=5000;
@@ -430,7 +428,6 @@ const SEARCH_FIRST_DELAY_MS=50;
 const RELOAD_BTN_ID='soft-reload-btn';
 // UX_AUDIT_FIX_SRS FR-UXF-2: 상단바·칸 머리글 제목의 구분점.
 const TITLE_SEP=' · ';
-const CRUMB_SEP=t('core.crumb_sep');
 // UX_AUDIT_FIX_SRS FR-UXF-28: 작업 목록 스냅샷이 이만큼 이어서 실패하면 안내를 세운다 — 한 번은 일시적일 수 있다.
 const ACT_STALE_AFTER=2;
 const RELOAD_TITLE=t('tip.reload');
@@ -455,6 +452,7 @@ const TAB_MENU_SPLIT_V=t('core.tab_menu_split_v');
 const TAB_MENU_SPLIT_NO=t('core.tab_menu_split_no');
 const TAB_MENU_SPLIT_MOBILE=t('core.tab_menu_split_mobile');
 const TAB_MENU_MOVE=t('core.tab_menu_move');
+const TAB_MENU_MOVE_KIND=t('core.tab_menu_move_kind');
 const TAB_MENU_MOVE_LAST=t('core.tab_menu_move_last');
 const TAB_MENU_MOVE_NONE=t('core.tab_menu_move_none');
 const TAB_MENU_NO_TOOL=t('core.tab_menu_no_tool');

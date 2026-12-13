@@ -28,8 +28,8 @@ async function enter(page: any) {
   await expect.poll(async () => page.evaluate(async (p: string) => {
     const app = (window as any).app;
     await app.testing.edReconcile?.();
-    app.testing.repoPick(p);
-    return app.testing.repoSel() === p ? p : '';
+    await app.testing.edOpenWindow(p);
+    return app.testing.edSearchRoot();
   }, fx()), { timeout: 15000 }).not.toBe('');
 }
 

@@ -172,7 +172,7 @@ test.describe('킷 컴포넌트 (KIT_COMPONENTS_SRS)', () => {
     // 안 걸리는 것을 결함으로 읽었다.
     await waitForInit(page, { clearLocalStorage: true, mode: 'mobile' });
     // 모바일에서 `#settings-btn` 은 드로어 안에 있다 — 열지 않으면 닿지 않는다.
-    await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+    await page.click('#m-drawer-toggle');
     await page.click('#settings-btn');
     await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
     await page.click('.mtab[data-tab="display"]');

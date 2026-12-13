@@ -120,13 +120,13 @@ const missing = (page: Page) => page.locator('#area .pn-body .git-missing');
 const gitTab = (page: Page, view: string) => page.locator(`#area .pn-tab[data-git-view="${view}"]`);
 
 test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
-  test('M1 (V-RMS-4·5, AU-11): 활성 리포의 폴더가 사라지면 목록 대신 소실 안내가 뜬다 — 사유는 문장, 코드는 툴팁', async ({ page, request }) => {
+  test('M1 (V-RMS-4·5): 활성 리포의 폴더가 사라지면 목록 대신 소실 안내가 뜬다', async ({ page, request }) => {
     const repo = copyFx('m1');
     await waitForInit(page);
     await openGit(page, repo);
     await setSafetyNet(page, FAST_SAFETY_MS);
 
-    const view = page.locator('#sidebar .ed-side .git-view.git-changes');
+    const view = page.locator('#area .ed-side .git-view.git-changes');
     await expect(view.locator('.git-head-repo')).toHaveAttribute('title', repo);
 
     await vanish(repo);
@@ -134,12 +134,9 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
     await expect(missing(page)).toBeVisible({ timeout: MISSING_WAIT_MS });
     // 사유와 경로가 함께 보여야 "사라졌다는 표시가 참인지" 판정할 수 있다.
     await expect(missing(page).locator('.git-missing-path')).toHaveText(repo);
-    const reason = missing(page).locator('.git-missing-reason');
-    await expect(reason).not.toContainText('repo_missing');
-    await expect(reason).toHaveText(/\S+: \S/);
-    await expect(reason).toHaveAttribute('title', 'repo_missing');
+    await expect(missing(page).locator('.git-missing-reason')).toContainText('repo_missing');
     // 사라진 폴더의 파일 목록이 남아 있으면 안 된다 (FR-RMS-6).
-    await expect(page.locator('#sidebar .ed-side .git-file')).toHaveCount(0);
+    await expect(page.locator('#area .ed-side .git-file')).toHaveCount(0);
   });
 
   test('M2 (V-RMS-12): 소실돼도 활성 리포는 해제되지 않는다', async ({ page, request }) => {
@@ -147,7 +144,7 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
     await waitForInit(page);
     await openGit(page, repo);
     await setSafetyNet(page, FAST_SAFETY_MS);
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo);
 
     await vanish(repo);
@@ -196,7 +193,7 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
 
     // 소실 주기가 30초이므로 그 안에 와야 한다 — 사용자가 아무것도 누르지 않는다.
     await expect(missing(page)).toHaveCount(0, { timeout: 60000 });
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo, { timeout: UI_WAIT_MS });
 
     // 다른 탭도 제 내용으로 돌아온다.
@@ -205,7 +202,7 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
     await expect(missing(page)).toHaveCount(0);
   });
 
-  test('M5 (V-RMS-6·7, AU-11): 핀된 리포에는 행 메뉴와 같은 이름의 목록에서 제거가 있고, 누르면 목록에서 빠진다', async ({ page, request }) => {
+  test('M5 (V-RMS-6·7): 핀된 리포에는 핀 제거가 있고, 누르면 목록에서 빠진다', async ({ page, request }) => {
     const repo = copyFx('m5');
     await waitForInit(page);
 
@@ -213,21 +210,19 @@ test.describe('GIT_REPO_MISSING — 소실의 확정과 알림', () => {
      * **FR-RMS-10 의 절반은 검증할 길이 없어졌다** (REPO_TAB_UNIFY_SRS FR-RTU-5).
      *
      * 옛 시험은 "핀하지 않은 리포가 사라지면 핀 제거 버튼이 없다" 를 함께 쟀다.
-     * 그런데 저장소가 서는 유일한 근거가 `editors.list` 이고, 그 목록에 드는
+     * 그런데 Repo 창이 서는 유일한 근거가 `editors.list` 이고, 그 목록에 드는
      * 순간 **저장소 루트면 핀도 함께 생긴다** (FR-EDT-33 / `LinkEditorAdd`).
      * 즉 "창은 있는데 핀은 없는 저장소" 라는 상태를 화면으로 만들 수 없다.
      * 규칙 자체(`gitBadgeFor`·핀 여부로 갈리는 UI)는 그대로 남는다.
      */
     await openGit(page, repo);
     await setSafetyNet(page, FAST_SAFETY_MS);
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo, { timeout: UI_WAIT_MS });
 
     await vanish(repo);
     await expect(missing(page)).toBeVisible({ timeout: MISSING_WAIT_MS });
     await expect(missing(page).locator('.git-missing-unpin')).toBeVisible({ timeout: UI_WAIT_MS });
-    const menuLabel = await page.evaluate(() => (window as any).t('sidebar.menu_remove_repo'));
-    await expect(missing(page).locator('.git-missing-unpin')).toHaveText(menuLabel);
 
     await missing(page).locator('.git-missing-unpin').click();
     await expect.poll(async () => {
@@ -314,7 +309,7 @@ test.describe('GIT_REPO_MISSING — 실패 백오프', () => {
     let failing = false;
     await failStatus(page, () => failing);
     await openGit(page, repo);
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo, { timeout: UI_WAIT_MS });
     // 패널이 선 뒤에 기준을 세운다 — 다시 거는 대상이 있어야 한다.
     await backoffBase(page);
@@ -337,7 +332,7 @@ test.describe('GIT_REPO_MISSING — 실패 백오프', () => {
     let failing = false;
     await failStatus(page, () => failing);
     await openGit(page, repo);
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo, { timeout: UI_WAIT_MS });
     await backoffBase(page);
 
@@ -364,7 +359,7 @@ test.describe('GIT_REPO_MISSING — 실패 백오프', () => {
     let failing = false;
     await failStatus(page, () => failing);
     await openGit(page, repo);
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes .git-head-repo'))
+    await expect(page.locator('#area .ed-side .git-view.git-changes .git-head-repo'))
       .toHaveAttribute('title', repo, { timeout: UI_WAIT_MS });
     // 종전에는 기준이 안전망(30초)이라 아래 창에 회차가 들지 않았다 (§8.6). 기준을 세운다.
     await backoffBase(page);

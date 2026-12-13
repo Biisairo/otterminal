@@ -133,9 +133,9 @@ test('V-OPL-2: 되얹은 탭은 저장으로 나가 새로고침 뒤에도 있�
     expect(tabs.filter((t: any) => t && t.type === 'git').length).toBe(GIT_VIEW_TABS);
   }).toPass({ timeout: 20000 });
 
-  // 새로고침 뒤 기본 준비 판정(포커스 칸의 xterm)이
+  // 새로고침 뒤의 활성 창은 Repo 창이다 — 기본 준비 판정(포커스 칸의 xterm)이
   // 서지 않으므로 자기 기준을 준다.
-  await waitForInit(page, { readyFor: { selector: '#sidebar .ed-side:visible' } });
+  await waitForInit(page, { readyFor: { selector: '#area .ed-win .ed-side' } });
   await expect(viewTabs(page)).toHaveCount(GIT_VIEW_TABS);
 });
 

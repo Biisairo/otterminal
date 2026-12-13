@@ -74,7 +74,7 @@ test.describe('묶음 UIK — 아이콘이 버튼을 채운다 (V-1)', () => {
     await waitForInit(page);
     await openGit(page, fx('basic'));
     // 행 동작은 hover 에서만 보인다 (겹 규약) — 하나를 띄워 함께 잰다.
-    const row = page.locator('#sidebar .ed-side .git-file').first();
+    const row = page.locator('#area .ed-side .git-file').first();
     if (await row.count()) await row.hover();
     const bad = await offenders(page);
     expect(bad, report(bad)).toEqual([]);

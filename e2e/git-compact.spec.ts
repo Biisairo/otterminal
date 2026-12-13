@@ -31,14 +31,14 @@ function mkRepo(): string {
   return d;
 }
 
-const diffEl = (page: Page, sel: string) => page.locator(`#area .git-view.git-diff ${sel}`);
+const diffEl = (page: Page, sel: string) => page.locator(`#area .ed-area .git-view.git-diff ${sel}`);
 
 async function openDiff(page: Page, request: import('@playwright/test').APIRequestContext, repo: string) {
   const r = await request.post('/api/editors/add', { data: { path: repo } });
   expect(r.ok(), await r.text()).toBeTruthy();
   await gotoWithEditors(page);
   await switchToEditorRoot(page, repo);
-  const row = page.locator('#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="b.txt"]');
+  const row = page.locator('#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="b.txt"]');
   await expect(row).toBeVisible({ timeout: 10000 });
   await row.click();
   await expect(diffEl(page, '.git-diff-path')).toHaveText('b.txt');

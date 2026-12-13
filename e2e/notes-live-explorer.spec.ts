@@ -54,14 +54,14 @@ async function goto(page: Page) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
 }
 
 async function openEditorTab(page: Page) {
-  await page.locator('.sb-tab[data-panel="git"]').click();
+  await page.locator('.sb-tab[data-panel="repo"]').click();
   await page.waitForFunction(
-    () => !document.getElementById('sb-panel-git')?.hasAttribute('hidden'),
+    () => !document.getElementById('sb-panel-repo')?.hasAttribute('hidden'),
     undefined, { timeout: 10000 });
 }
 
@@ -118,16 +118,19 @@ test.describe('묶음 N — 메모장 (FR-NOT-1~12)', () => {
     // 재려는 것은 **어느 창이 활성인가**이지 어느 사이드 탭이 섰는가가 아니다.
     // 사이드의 기본이 Changes 가 됐으므로(UX_BATCH6_SRS FR-DSP-1) 탭에 매이지
     // 않는 자리를 기다린다.
-    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 10000 });
+    await page.waitForSelector('.ed-win .ed-side', { timeout: 10000 });
     const got = await page.evaluate(() => {
       const a = (window as any).app;
-      return { root: a.testing.repoSel() };
+      const w = a.testing.aw();
+      return { root: a.testing.edRootOf(w), name: w.name };
     });
     expect(got.root).toBe(notes);
+    // FR-NOT-9: 행과 창이 같은 이름을 쓴다.
+    expect(got.name).toBe('메모장');
     // 그 이름이 서는 자리는 **탐색기의 머리**다 — 사이드의 기본이 Changes 가
     // 됐으므로(UX_BATCH6_SRS FR-DSP-1) 그 자리를 명시로 연다.
     await openExplorerSide(page);
-    await expect(page.locator('#sidebar .ed-explorer .ed-head-name')).toHaveText('메모장');
+    await expect(page.locator('.ed-win .ed-head-name')).toHaveText('메모장');
   });
 
   test('V-16: 메모장 창에서 만든 파일이 메모 루트 아래에 생긴다', async ({ page }) => {
@@ -174,6 +177,9 @@ test.describe('묶음 N — 메모장 (FR-NOT-1~12)', () => {
     expect(await notesRoot(page), '동기화가 메모 루트를 지웠다').toBe(notes);
     expect(await page.evaluate(() => (window as any).app.ws.windows.length),
       '동기화가 창을 지웠다').toBe(before);
+    expect(await page.evaluate((r) =>
+      (window as any).app.testing.edWindows().some((w: any) => w.editor && w.editor.root === r), notes),
+      '메모장 창이 사라졌다').toBe(true);
     await expect(fixedRows(page)).toHaveCount(3);
   });
 
@@ -191,7 +197,7 @@ test.describe('묶음 N — 메모장 (FR-NOT-1~12)', () => {
     await openEditorTab(page);
     await expect(fixedRows(page)).toHaveCount(2);
     expect(await fixedRows(page).locator('.sbl-name').allTextContents()).toEqual(['~', '플러그인']);
-    await expect(page.locator('.sb-tab[data-panel="git"]')).toBeVisible();
+    await expect(page.locator('.sb-tab[data-panel="repo"]')).toBeVisible();
   });
 
   /**
@@ -205,7 +211,89 @@ test.describe('묶음 N — 메모장 (FR-NOT-1~12)', () => {
    * 메모장이 유독 약한 이유는 `notes` 가 선택적이기 때문이다 (FR-NOT-11) —
    * 응답 한 번에 빈 문자열이 되면 그 창이 지워진다.
    */
+  test('V-WBR-40·41: 저장 안 된 편집이 있으면 메모장 창이 재조정에 지워지지 않는다',
+    async ({ page }) => {
+      await goto(page);
+      const notes = await notesRoot(page);
+      expect(notes, '메모 루트가 없다').not.toBe('');
 
+      // 메모 하나를 열고 저장하지 않은 채 고친다.
+      const file = notes + '/keep-me.txt';
+      await page.evaluate(async (f) => {
+        await fetch('/api/file/write', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: f, content: 'disk\n' }),
+        });
+        await (window as any).app.testing.edOpenFile(f);
+      }, file);
+      await page.waitForFunction(() =>
+        [...(window as any).app.fileEditors.values()].some((e: any) => edT.has(e)),
+        undefined, { timeout: 15000 });
+      await page.evaluate(() => {
+        const ed = [...(window as any).app.fileEditors.values()].find((e: any) => edT.has(e));
+        edT.setText(edT.of(ed), '저장하지 않은 편집\n');
+      });
+      expect(await page.evaluate(() =>
+        [...(window as any).app.fileEditors.values()].some((e: any) => e._dirty))).toBe(true);
+
+      // `notes` 가 빠진 채로 재조정이 돈다 — FR-NOT-11 이 허용하는 응답이다.
+      const gone = await page.evaluate((r) => {
+        const a = (window as any).app;
+        a.testing.editors.notes = '';
+        a.testing.edReconcile();
+        return !a.testing.edWindows().some((w: any) => w.editor && w.editor.root === r);
+      }, notes);
+      expect(gone, '저장하지 않은 편집이 있는데 창이 지워졌다').toBe(false);
+
+      // 내용도 그대로다 — 모델이 dispose 되지 않았다.
+      expect(await page.evaluate(() => {
+        const ed = [...(window as any).app.fileEditors.values()].find((e: any) => edT.has(e));
+        return ed ? edT.text(edT.of(ed)) : '';
+      })).toBe('저장하지 않은 편집\n');
+    });
+
+  test('V-WBR-42: 저장하면 다음 재조정이 그 창을 거둔다', async ({ page }) => {
+    await goto(page);
+    const notes = await notesRoot(page);
+    expect(notes).not.toBe('');
+
+    const file = notes + '/reap-me.txt';
+    await page.evaluate(async (f) => {
+      await fetch('/api/file/write', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: f, content: 'disk\n' }),
+      });
+      await (window as any).app.testing.edOpenFile(f);
+    }, file);
+    await page.waitForFunction(() =>
+      [...(window as any).app.fileEditors.values()].some((e: any) => edT.has(e)),
+      undefined, { timeout: 15000 });
+    await page.evaluate(() => {
+      const ed = [...(window as any).app.fileEditors.values()].find((e: any) => edT.has(e));
+      edT.setText(edT.of(ed), '고친다\n');
+    });
+
+    // 미룬다.
+    await page.evaluate((r) => {
+      const a = (window as any).app;
+      a.testing.editors.notes = '';
+      a.testing.edReconcile();
+      return r;
+    }, notes);
+    expect(await page.evaluate((r) =>
+      (window as any).app.testing.edWindows().some((w: any) => w.editor && w.editor.root === r), notes))
+      .toBe(true);
+
+    // 저장하면 미룰 이유가 사라진다 — 다음 재조정이 거둔다 (면제가 아니다).
+    await page.evaluate(async () => {
+      const ed = [...(window as any).app.fileEditors.values()].find((e: any) => edT.has(e));
+      await ed.save();
+    });
+    await page.evaluate(() => (window as any).app.testing.edReconcile());
+    expect(await page.evaluate((r) =>
+      (window as any).app.testing.edWindows().some((w: any) => w.editor && w.editor.root === r), notes))
+      .toBe(false);
+  });
 });
 
 // ── 묶음 L — 탐색기의 살아있는 반영 ─────────────────
@@ -367,7 +455,9 @@ test.describe('묶음 L — 탐색기의 살아있는 반영 (FR-FSL-1~14)', () 
 
     // FR-SVS-20: 관측은 루트마다 하나다. 칸을 둘로 늘려도 그 사실이 유지된다.
     await page.evaluate(() => (window as any).app.slot.ops.slotAdd());
-    await expect(page.locator('#area .slot-handle')).toHaveCount(1, { timeout: 10000 });
+    await page.waitForFunction(
+      () => document.querySelectorAll('.ed-win .ed-explorer').length >= 2,
+      undefined, { timeout: 10000 });
 
     const stamp = counter(page, (u) => u.includes('/api/fs/stamp'));
     await page.waitForTimeout(ABSENT_WAIT);

@@ -19,13 +19,9 @@ class EditorSearch extends Controller {
   // 처음에 그것을 읽어 이 함수가 언제나 빈 문자열을 냈고, 두 단축키가 통째로
   // 죽어 있었다. "터미널 창에서는 빈 문자열"만 보던 검사는 그것을 통과시킨다.
   _edSearchRoot(){
-    const tab=this.app.editor.pane.edFocusTab();
-    const sb=document.getElementById('sidebar');
-    const inSide=!!sb&&sb.contains(document.activeElement);
-    if(!inSide&&(!tab||tab.type===TAB_TYPE_TERMINAL)) return '';
-    if(!inSide&&tab.type===TAB_TYPE_GIT&&tab.root) return tab.root;
-    if(!inSide&&tab.type===TAB_TYPE_EDITOR) return this.app.editor.edRootForPath(tab.filePath)||this.app.editor.repoSel();
-    return this.app.editor.repoSel();
+    const s=this.app.ws.windows.find(w=>w.id===this.app.ws.activeWindow);
+    if(!this.app.editor.isEditorWin(s)) return '';
+    return this.app.editor.edRootOf(s)||'';
   }
 
   // FR-EFP-13 의 판정. `_edActiveEditor` 와 가르는 이유는 위의 주석이다.
@@ -49,7 +45,7 @@ class EditorSearch extends Controller {
    * 패널이 열리면 사용자는 보이지 않는 곳을 찾게 된다.
    */
   _edActiveDiff(){
-    // UX_BATCH12_SRS FR-RTB-7: Diff 는 그 탭의 패널이 든다.
+    // UX_BATCH12_SRS FR-RTB-7: Repo 창의 Diff 는 그 탭의 패널이 든다.
     const p=this.app.repoWin.gitDiffPanelActive()||this.app.gitPanel;
     const d=p&&p._diffView;
     if(!d||!d._cm||!d.el) return null;
@@ -103,8 +99,8 @@ class EditorSearch extends Controller {
   // 활성 Editor 창에서 지금 보이는 편집기. `fileEditors` 는 탭 id 로 열려 있고
   // 활성 탭은 pane 이 안다.
   _edActiveEditor(){
-    const s=this.app.tool.life.aw();
-    if(!s) return null;
+    const s=this.app.ws.windows.find(w=>w.id===this.app.ws.activeWindow);
+    if(!this.app.editor.isEditorWin(s)) return null;
     const p=findPane(s.layout,s.focusedPane||this.app.focused)
       ||((s.layout&&s.layout.type==='pane')?s.layout:null);
     // 편집기 인스턴스는 칸마다 선다 (FR-WSL-20) — 포커스 칸의 것을 찾는다.
@@ -156,6 +152,7 @@ class EditorSearch extends Controller {
   _edKeyGate(action){
     if(ED_LSP_ACTIONS[action]) return this._edFindReady()&&!!this._edSearchRoot();
     if(action==='edFindInFile'||action==='edGotoLine') return this._edFindReady();   // UX_BATCH13_SRS FR-EGL-3
+    if(action==='edSaveAll') return this.app.editor.isEditorWin(this.app.tool.life.aw());
     return !!this._edSearchRoot();
   }
 

@@ -41,7 +41,7 @@ async function openView(page: Page, view: string, cls: RegExp) {
   await expect(page.locator('#area .pn-body .git-view.vis')).toHaveClass(cls);
 }
 
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const group = (page: Page, key: string) => changes(page).locator(`.git-group[data-group="${key}"]`);
 const st = (page: Page) => page.locator('#area .pn-body .git-view.git-stash');
 const stashRow = (page: Page, i: number) => st(page).locator(`.git-stash-row[data-index="${i}"]`);
@@ -428,10 +428,10 @@ const gurCopy = makeCopyFx(GURFX);
 async function gurOpenChanges(page: Page, repo: string) {
   await openGit(page, repo);
   await page.evaluate(() => (window as any).app.gitPanel.selection.openView('changes'));
-  await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 10000 });
 }
 
-const gurFiles = (page: Page) => page.locator('#sidebar .ed-side .git-file');
+const gurFiles = (page: Page) => page.locator('#area .ed-side .git-file');
 
 async function gurWaitFiles(page: Page, min = 1) {
   await expect.poll(() => gurFiles(page).count(), { timeout: 20000 }).toBeGreaterThanOrEqual(min);
@@ -445,11 +445,11 @@ test.describe('UI 개정 — 동작의 진입점 (FR-GIT-207~209)', () => {
     // 여러 개를 골라도 줄이 생기지 않는다 — 진입점은 행 버튼 하나다.
     await gurFiles(page).nth(0).click();
     await gurFiles(page).nth(1).click({ modifiers: ['ControlOrMeta'] });
-    await expect(page.locator('#sidebar .ed-side .git-sel')).toHaveCount(0);
-    await expect(page.locator('#sidebar .ed-side .git-sel-act')).toHaveCount(0);
-    await expect(page.locator('#sidebar .ed-side .git-sel-clear')).toHaveCount(0);
+    await expect(page.locator('#area .ed-side .git-sel')).toHaveCount(0);
+    await expect(page.locator('#area .ed-side .git-sel-act')).toHaveCount(0);
+    await expect(page.locator('#area .ed-side .git-sel-clear')).toHaveCount(0);
     // 그룹 일괄은 남는다 (FR-GIT-66~68).
-    await expect(page.locator('#sidebar .ed-side .git-group-bulk').first()).toHaveCount(1);
+    await expect(page.locator('#area .ed-side .git-group-bulk').first()).toHaveCount(1);
   });
 
   test('V86 (FR-GIT-208): 선택 안의 행에서 누르면 선택 전체가, 밖이면 그 행만 대상이다', async ({ page }) => {
@@ -458,22 +458,22 @@ test.describe('UI 개정 — 동작의 진입점 (FR-GIT-207~209)', () => {
     await gurOpenChanges(page, repo);
     await gurWaitFiles(page, 5);
     // 플랫 보기로 고정한다 — 트리는 행 순서가 디렉터리로 묶여 헷갈린다.
-    await page.locator('#sidebar .ed-side .git-files-mode[data-mode="flat"]').click();
+    await page.locator('#area .ed-side .git-files-mode[data-mode="flat"]').click();
 
     // FR-CMG-1: 워킹 그룹 하나에 수정과 새 파일이 함께 있다 — `basic` 은 셋이다.
-    const work = page.locator('#sidebar .ed-side .git-group[data-group="working"] .git-file');
+    const work = page.locator('#area .ed-side .git-group[data-group="working"] .git-file');
     await expect.poll(() => work.count(), { timeout: 15000 }).toBe(3);
 
     // ① 선택 **밖**의 행에서 누른다 — 그 행만 대상이다.
     await work.nth(0).click();
-    await expect(page.locator('#sidebar .ed-side .git-file.sel')).toHaveCount(1);
+    await expect(page.locator('#area .ed-side .git-file.sel')).toHaveCount(1);
     await clickRowAct(page, work.nth(1), 'stage');
     await expect.poll(() => work.count(), { timeout: 20000 }).toBe(2);
 
     // ② 선택 **안**의 행에서 누른다 — 선택 전체가 대상이다.
     await work.nth(0).click();
     await work.nth(1).click({ modifiers: ['ControlOrMeta'] });
-    await expect(page.locator('#sidebar .ed-side .git-file.sel')).toHaveCount(2);
+    await expect(page.locator('#area .ed-side .git-file.sel')).toHaveCount(2);
     await clickRowAct(page, work.nth(0), 'stage');
     await expect.poll(() => work.count(), { timeout: 20000 }).toBe(0);
   });

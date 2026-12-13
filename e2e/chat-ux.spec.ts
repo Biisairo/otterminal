@@ -156,7 +156,7 @@ test('TC-ITH-9 마크다운 — 코드 블록은 언어를 싣고 가로로 구�
 
 test('FR-CUX-16 가려진 채팅 탭은 잠들어 그리지 않고, 다시 보이면 밀린 글을 그린다', async ({ page }) => {
   await openRoom(page);
-  // 다른 방을 열면 같은 칸의 다른 탭이 되어 #ops 탭이 가려진다.
+  // 다른 방을 열면 같은 채팅 창의 다른 탭이 되어 #ops 탭이 가려진다.
   await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r2"]').click();
   await expect(page.locator(VIEW + ' .chat-title')).toHaveText('#dev');
   const sleeping = () => page.evaluate(() => (window as any).app.testing.sleepers().filter((s: any) => s.kind === 'ChatView').length);

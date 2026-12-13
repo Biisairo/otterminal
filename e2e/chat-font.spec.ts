@@ -42,8 +42,7 @@ async function setNum(page: Page, sel: string, v: number) {
   await num.blur();
   await closeSettings(page);
   await expect(page.locator('#area #modal')).toHaveCount(0);
-  await page.evaluate(() => (window as any).app.testing.sbShowTab('chat'));
-  await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]').click();
+  await page.evaluate(() => { const a = (window as any).app; a.layout.switchWindow(a.chat.window.chatWindow().id) });
 }
 
 const px = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));

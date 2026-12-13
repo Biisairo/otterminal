@@ -466,7 +466,11 @@ export async function clickGitView(page: any, view: string) {
     //              원격 채택은 아직 나가지 못한 로컬 탭을 덮지 않는다
     //   남는 이유: 창을 갈아타거나 이 스펙이 아직 그 뷰를 연 적이 없을 수 있다.
     //              여는 것은 멱등이므로 이미 있으면 아무 일도 하지 않는다
-    await page.evaluate((v: string) => (window as any).app?.gitPanel?.selection.openView(v), view);
+    const tab = page.locator(`#area .pn-tab[data-git-view="${view}"]`);
+    if (await tab.count() === 0) {
+      await page.evaluate((v: string) => (window as any).app?.gitPanel?.selection.openView(v), view);
+    }
+    await tab.first().click({ timeout: 5000 });
     await expect(page.locator('#area .pn-body .git-view.vis'))
       .toHaveClass(new RegExp('git-' + view), { timeout: 3000 });
   }).toPass({ timeout: 25000 });
@@ -573,19 +577,24 @@ export async function waitRows(
  * 진입점을 직접 부른다 — 그런 스펙이 재려는 것은 탭 전환이 아니라 그 뒤의 패널이다.
  */
 export async function openGitTab(page: any) {
-  const tab = page.locator('.sb-tab[data-panel="git"]');
+  const tab = page.locator('.sb-tab[data-panel="repo"]');
   const box = await tab.boundingBox();
   const vp = page.viewportSize();
   // 모바일 드로어가 닫혀 있으면 사이드바는 화면 밖으로 밀려 있다 — 눌릴 수 없다.
   const clickable = !!box && box.y >= 0 && box.x >= 0 && (!vp || box.y + box.height <= vp.height);
   if (clickable) await tab.click();
-  else await page.evaluate(() => (window as any).app.testing.sbSetTab('git'));
+  else await page.evaluate(() => (window as any).app.testing.sbSetTab('repo'));
   await page.waitForFunction(
-    () => !document.getElementById('sb-panel-git')?.hasAttribute('hidden'),
+    () => !document.getElementById('sb-panel-repo')?.hasAttribute('hidden'),
     undefined, { timeout: 10000 });
 }
 
 /**
+ * EDITOR_TAB_SRS FR-EDT-13·42: Editor 창(root 에디터 포함)이 이제 항상 최소
+ * 하나 존재한다. `ws.windows` 를 그대로 세거나 인덱싱하는 스펙은 그 창까지
+ * 세어 개수·순서가 밀린다. Git 창도 이미 같은 이유로 제외 대상이었다
+ * (`git-controller.js` `plainWindows`).
+ *
  * 앱 내부의 `plainWindows()` 를 재사용하지 않고 여기서 같은 조건을 독립적으로
  * 판정한다 — 구현이 필터를 잘못 짜면 검증 쪽도 같은 실수를 공유해 결함을
  * 가려버린다.
@@ -985,11 +994,11 @@ export async function keepToolBusy(page: any, toolId?: string | null): Promise<s
 }
 
 /**
- * 그 저장소를 열고 git 뷰를 화면에 세운다 (FR-EHR-4).
+ * 그 저장소의 Repo 창을 열고 git 뷰를 화면에 세운다 (FR-EHR-4).
  *
  * **창의 모양이 바뀌었다** (REPO_TAB_UNIFY_SRS).
  *   이전: Git 창 하나에 고정 탭 7개가 처음부터 서 있었다
- *   지금: `Changes` 는 **사이드**에, 나머지 여섯은
+ *   지금: 저장소마다 Repo 창이 있고, `Changes` 는 **사이드**에, 나머지 여섯은
  *         **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32)
  *
  * 그래서 이 헬퍼가 여섯을 미리 연다 — 기존 스펙들이 "탭을 클릭한다" 로 뷰를
@@ -1010,8 +1019,7 @@ export async function keepToolBusy(page: any, toolId?: string | null): Promise<s
  */
 export async function openGit(page: any, repo: string) {
   await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
-  await page.waitForFunction(
-    (r: string) => (window as any).app.testing.repoSel() === r, repo, { timeout: 15000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
   /**
    * 뷰를 여는 일과 **그것이 실제로 섰는지**를 한 묶음으로 본다
    * (DRIFT_RECLAIM_SRS FR-DRC-19).
@@ -1028,18 +1036,15 @@ export async function openGit(page: any, repo: string) {
   await expect(async () => {
     await page.evaluate(() => {
       const a = (window as any).app;
-      a.testing.sbShowTab('git');
+      a.testing.edSetSide(a.testing.aw(), 'changes');
       const p = a.gitPanel;
       if (!p) throw new Error('gitPanel 이 아직 없다');
       for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) {
         p.selection.openView(v);
       }
     });
-    await expect.poll(() => page.evaluate((r: string) => {
-      const a = (window as any).app;
-      return a.testing.flattenPanes(a.testing.aw().layout)
-        .flatMap((p: any) => p.tabs || []).filter((t: any) => t.type === 'git' && t.root === r).length;
-    }, repo), { timeout: 5000 }).toBe(GIT_VIEW_TABS);
+    await expect(page.locator('#area .pn-tab[data-git-view]'))
+      .toHaveCount(GIT_VIEW_TABS, { timeout: 5000 });
   }).toPass({ timeout: 25000 });
   // 로컬 16벌 중 14벌이 보던 단언 — 사이드가 실제로 섰는가.
   //
@@ -1047,14 +1052,13 @@ export async function openGit(page: any, repo: string) {
   // 창의 모양이 달라 이 자리가 같은 뜻을 갖지 않는다 — 넣었더니 모바일 스펙이
   // `element(s) not found` 로 무너졌다 (실측).
   const mobile = await page.evaluate(() => document.body.classList.contains('mobile'));
-  if (mobile) await page.evaluate(() => (window as any).app.testing.sbShowTab('git'));
   if (!mobile) {
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('#area .ed-side .git-view.git-changes')).toBeVisible({ timeout: 20000 });
   }
   // 첫 관측. 이것이 닿아야 그룹 개수·버튼 활성이 뜻을 갖는다.
   //
   // 관측의 **주인**까지 확인하려 `gitPanel.repo === repo` 를 걸어 봤으나 그 값은
-  // 패널의 root 라 보낸 경로와 다를 수 있어 영원히 기다렸다 — 되돌렸다.
+  // Repo 창의 root 라 보낸 경로와 다를 수 있어 영원히 기다렸다 — 되돌렸다.
   //
   // 상한이 45초인 것은 **병렬의 부하** 때문이다 (E2E_PARALLEL_SRS D-6). 이 대기가
   // 딛는 것은 `git status` 한 바퀴이고, 같은 기계에서 도는 다른 워커의 `git` 들과
@@ -1124,8 +1128,8 @@ export async function openGit(page: any, repo: string) {
  *
  * 검사가 보낸 문자열과 서버가 저장하는 문자열은 같지 않을 수 있다 —
  * `wsentry.NormalizePath` 가 `EvalSymlinks`+`Clean` 을 지나므로 심링크·짧은
- * 이름(`RUNNER~1`)·구분자가 그 자리에서 바뀐다. 저장소를 찾는 쪽은 **문자열 완전
- * 일치**이므로(`edRoots().includes`), 검사가 자기 철자를 들고 있으면 그 저장소를 영원히
+ * 이름(`RUNNER~1`)·구분자가 그 자리에서 바뀐다. 창을 찾는 쪽은 **문자열 완전
+ * 일치**이므로(`edWindowFor`), 검사가 자기 철자를 들고 있으면 그 창을 영원히
  * 찾지 못한다 (Windows CI 실측).
  *
  * 그래서 짐작하지 않고 **묻는다**. 목록에서 같은 자리를 가리키는 항목을 골라
@@ -1231,12 +1235,12 @@ export async function rmTreeHard(p: string, limitMs = 45_000) {
 }
 
 /**
- * 그 뿌리를 고르고 Git 탭을 열어, **실제로 그 뿌리가 골라질 때까지** 기다린다
+ * 그 뿌리의 Editor 창으로 옮기고, **그 창이 실제로 활성이 될 때까지** 기다린다
  * (CI_E2E_MATRIX_SRS FR-CEM-23).
  *
- * 고르기만 하고 `.ed-tree .ed-row` 가 보이기만 기다리면 **아무 창의
+ * `switchWindow` 를 부르고 `.ed-tree .ed-row` 가 보이기만 기다리면 **아무 창의
  * 트리라도 그 조건을 만족한다.** 앱은 사용자의 홈을 뿌리로 하는 편집기를 늘 하나
- * 세우므로(FR-EDT-13) 그 트리에는 언제나 행이 있고, 전환이 뒤늦은 워크스페이스
+ * 세우므로(FR-EDT-13) 그 창의 트리에는 언제나 행이 있고, 전환이 뒤늦은 워크스페이스
  * 적용에 덮여도 검사는 그것을 모른 채 진행한다 — 그 뒤의 모든 단정이 남의 트리를
  * 본다 (러너 실측: 화면에 뜬 것이 검사의 뿌리가 아니라 `C:\Users\runneradmin`
  * 이었다).
@@ -1248,13 +1252,12 @@ export async function switchToEditorRoot(page: any, root: string, timeout = 1500
   await page.waitForFunction(
     (r: string) => {
       const a = (window as any).app;
-      if (!a?.testing.editors) return false;
+      if (!a?.testing.edWindows) return false;
       const key = (p: any) => String(p == null ? '' : p).replace(/\\/g, '/');
-      const hit = a.editor.edRoots().find((x: string) => key(x) === key(r));
-      if (!hit) return false;
-      if (key(a.testing.repoSel()) === key(r) && a.layout.tabOps.sbShows('git')) return true;
-      a.testing.sbShowTab('git');
-      a.testing.repoPick(hit);
+      const win = a.testing.edWindows().find((x: any) => x.editor && key(x.editor.root) === key(r));
+      if (!win) return false;
+      if (key(a.testing.edRootOf(a.testing.aw())) === key(r)) return true;
+      a.layout.switchWindow(win.id);
       return false;
     },
     root, { timeout, polling: 100 },
@@ -1269,22 +1272,19 @@ export async function switchToEditorRoot(page: any, root: string, timeout = 1500
 /**
  * 사이드를 **Explorer 로 세우고** 트리가 설 때까지 기다린다.
  *
- * UX_BATCH6_SRS FR-DSP-1 로 기본 사이드가 `Changes` 가 됐다. 탐색기를
+ * UX_BATCH6_SRS FR-DSP-1 로 Repo 창의 기본 사이드가 `Changes` 가 됐다. 탐색기를
  * 재는 스펙은 그 자리를 **명시로** 연다 — 기본값에 기대던 동안은 기본값이 바뀌는
  * 날 전부가 함께 무너진다 (실측: 이 개정 하나에 일곱 스펙이 걸렸다).
  *
  * `openGit` 이 Changes 를 명시로 여는 것과 같은 규약이다 (fixtures.ts:552).
  */
 export async function openExplorerSide(page: any, timeout = 15000) {
-  await page.evaluate(() => (window as any).app.testing.sbShowTab('explorer'));
-  await page.waitForSelector('#sidebar .ed-explorer .ed-tree', { timeout });
-}
-
-export async function focusExplorer(page: any) {
-  await openExplorerSide(page);
-  await page.locator('#sidebar .ed-explorer .ed-tree').focus();
-  await expect.poll(() => page.evaluate(() =>
-    !!document.getElementById('sidebar')?.contains(document.activeElement))).toBe(true);
+  await page.evaluate(() => {
+    const a = (window as any).app;
+    const w = a.testing.aw();
+    if (w) a.testing.edSetSide(w, 'explorer');
+  });
+  await page.waitForSelector('.ed-win .ed-explorer .ed-tree', { timeout });
 }
 
 /**
@@ -1312,7 +1312,7 @@ export async function gotoSettled(page: any) {
 export const EDITOR_DOC_400 = ['# 제목', '', '본문 하나.', '',
   ...Array.from({ length: 400 }, (_, i) => `line ${i + 1} 내용 ${i + 1}`)].join('\n') + '\n';
 
-/** 그 문서를 담은 루트를 세우고 고른다 (`TEST-7`). */
+/** 그 문서를 담은 루트를 세우고 그 Editor 창으로 들어간다 (`TEST-7`). */
 export async function enterDocRoot(page: any, request: any, base: string, name: string): Promise<string> {
   const root = join(base, name);
   mkdirSync(root, { recursive: true });
@@ -1359,11 +1359,11 @@ export async function addEditor(request: any, p: string) {
 }
 
 /**
- * 데스크톱으로 열고 **편집기 표면이 설 때까지** 기다린다 (`TEST-17`).
+ * 데스크톱으로 열고 **Editor 창이 설 때까지** 기다린다 (`TEST-17`).
  *
  * 여섯 파일이 같은 것을 따로 들고 있었다. 기다리는 둘이 핵심이다: 터미널의
- * helper textarea 는 앱이 섰다는 뜻이고, `repoSel()` 은 편집기
- * 표면이 섰다는 뜻이다.
+ * helper textarea 는 앱이 섰다는 뜻이고, `edWindows().length > 0` 은 편집기
+ * 표면이 섰다는 뜻이다 — 뒤엣것 없이 루트를 고르면 아직 없는 창을 찾는다.
  *
  * **변종은 올리지 않았다** (`E2E_HELPER_RECLAIM_SRS`): `notes-live-explorer`
  * 는 `sidebarTab` 을 지우고, `sandbox-*` 는 다른 버튼을 기다리며,
@@ -1375,11 +1375,11 @@ export async function gotoWithEditors(page: any) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
 }
 
-/** 그 루트를 고르고 탐색기를 연다 (`TEST-17`, 다섯 파일 공통). */
+/** 그 루트의 Editor 창으로 가서 탐색기를 연다 (`TEST-17`, 다섯 파일 공통). */
 export async function openExplorerAt(page: any, root: string) {
   await switchToEditorRoot(page, root);
   await openExplorerSide(page);
@@ -1394,7 +1394,7 @@ export async function resyncEditor(page: any) {
 }
 
 /**
- * 루트를 세우고 그 탐색기로 들어간다 (`TEST-17`).
+ * 루트를 세우고 그 Editor 창의 탐색기로 들어간다 (`TEST-17`).
  *
  * **첫 행이 보이는 것까지가 이 준비다** — 뿌리 조회가 끝났다는 뜻이고, 그 전에
  * 행을 찾으면 아직 비어 있는 트리를 본다.
@@ -1457,7 +1457,7 @@ export function makeCopyFx(root: string) {
     // **그 OS 의 정규형**이다. `osenv.realPath` 를 지나는 것이 규약인 이유는
     // Windows 의 **짧은 이름**이다: 순수 JS 의 `realpathSync` 는 `RUNNER~1` 을
     // 그대로 두고, 서버는 긴 이름으로 답한다 — 그 둘은 문자열로 같지 않아
-    // `edRoots().includes` 가 방금 더한 저장소를 찾지 못한다 (러너 실측).
+    // `edWindowFor` 가 방금 더한 창을 찾지 못한다 (러너 실측).
     return realPath(dst);
   };
 }

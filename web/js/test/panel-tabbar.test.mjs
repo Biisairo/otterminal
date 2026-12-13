@@ -141,7 +141,7 @@ function setup() {
   /** 사이드바와 작업 패널 쪽을 함께 든 App 대역. */
   const app = controllers(ctx, new ctx.App());
   Object.assign(app, {
-    sbTab: 'a', isMobile: false, tools: new Map(), refreshes: 0, renders: 0, settings: { apply: {} },
+    sbTab: 'a', sbBusy: false, isMobile: false, tools: new Map(), refreshes: 0, renders: 0, settings: { apply: {} },
     counts: {}, dots: {},
   });
   Object.assign(app.layout.tabOps, {
@@ -236,7 +236,7 @@ test('TC-FEB-20: jump 의 세 갈래 — 펼친 채 같은 탭 → 접기 / 다�
   assert.equal(t.current, 'x', '없는 번호');
 });
 
-test('SidebarTabBar: 숨은 탭·패널·배지, 보던 탭이 숨으면 첫 탭', () => {
+test('SidebarTabBar: 숨은 탭·패널·배지, 보던 탭이 숨으면 첫 탭, 재진입 가드', () => {
   const { app, ids } = setup();
   const sb = app.layout.tabOps.sbPanel().tabs;
   app.nA = 3;
@@ -249,6 +249,9 @@ test('SidebarTabBar: 숨은 탭·패널·배지, 보던 탭이 숨으면 첫 탭
   app.sbTab = 'c';   // 보이지 않는 탭
   sb.paint();
   assert.equal(app.sbTab, 'a');
+  app.sbBusy = true;
+  assert.equal(sb.select('b'), false);
+  app.sbBusy = false;
   assert.equal(sb.select('b'), true);
   assert.equal(app.sbTab, 'b');
 });

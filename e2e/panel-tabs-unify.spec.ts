@@ -58,16 +58,17 @@ test('TC-UXF-121: 저장소 사이드의 변경·탐색기도 보던 자리로 �
   await tall(page, '.ed-side .git-files');
   await tall(page, '.ed-side .ed-tree');
   await openGit(page, realPath(path.join(FIXTURES, 'basic')));
-  const files = page.locator('#sb-panel-git .git-files');
+  const side = page.locator('#area .ed-side').first();
+  const files = side.locator('.git-files');
   await expect(files).toBeVisible({ timeout: 20000 });
   await files.evaluate((e) => { e.scrollTop = 300 });
-  await page.locator('#sb-tabs .sb-tab[data-panel="explorer"]').click();
-  const tree = page.locator('#sb-panel-explorer .ed-tree');
+  await side.locator('.ed-side-tab[data-side="explorer"]').click();
+  const tree = side.locator('.ed-tree');
   await expect(tree).toBeVisible();
   await tree.evaluate((e) => { e.scrollTop = 200 });
-  await page.locator('#sb-tabs .sb-tab[data-panel="git"]').click();
+  await side.locator('.ed-side-tab[data-side="changes"]').click();
   await expect.poll(() => files.evaluate((e) => e.scrollTop)).toBe(300);
-  await page.locator('#sb-tabs .sb-tab[data-panel="explorer"]').click();
+  await side.locator('.ed-side-tab[data-side="explorer"]').click();
   await expect.poll(() => tree.evaluate((e) => e.scrollTop)).toBe(200);
 });
 

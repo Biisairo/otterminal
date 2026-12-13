@@ -6,7 +6,7 @@
  * `.tabAdd`, 탭 닫기·전환·분할·사이드바는 부품 `LayoutTabOps`(`layout-tab-ops.js`) `.tabOps` 다. 9i-2 의 부품 다섯 —
  * 도킹 `.dock`(`layout-dock.js`) · 끌어 놓기 `.dnd`(`layout-dnd.js`) · 창 그룹 `.groups`(`layout-groups.js`) · 받은 워크스페이스의
  * 정규화·활성 창·프리셋 `.winState`(`layout-window-state.js`) · 닫은 탭 다시 열기 `.reopen`(`layout-tab-reopen.js`).
- * 돌아갈 창 `_lastPlainWindow`·`mPaneIdx` 는 App 에 남고 쓰기는 이 묶음만 한다(§2.2 A/9i).
+ * 돌아갈 창 `_lastPlainWindow`·`_lastEditorWindow`·`mPaneIdx` 는 App 에 남고 쓰기는 이 묶음만 한다(§2.2 A/9i).
  *
  * app.js 이후 main.js 이전에 로드된다 (FR-APP-5).
  */
@@ -34,7 +34,7 @@ class LayoutController extends Controller {
    * 화면을 세우지 못하게 해서는 안 된다.
    */
   _rememberReturn(kind,id){
-    this.app._lastPlainWindow=id;
+    if(kind==='plain') this.app._lastPlainWindow=id; else this.app._lastEditorWindow=id;
     PrefStore.session.set(RETURN_WINDOW_KEY[kind],id);
   }
 
@@ -50,7 +50,7 @@ class LayoutController extends Controller {
     for(const kind of Object.keys(RETURN_WINDOW_KEY)){
       const id=PrefStore.session.get(RETURN_WINDOW_KEY[kind]);
       if(!has(id)) continue;
-      this.app._lastPlainWindow=id;
+      if(kind==='plain') this.app._lastPlainWindow=id; else this.app._lastEditorWindow=id;
     }
   }
 
@@ -111,7 +111,7 @@ class LayoutController extends Controller {
     const arr=this.app.ws.windows;
     // FR-EDT-45: Editor 창도 대상이 아니다 — 창 하나 닫았을 뿐인데 편집기
     // 화면에 떨어지면 안 된다 (Git 창을 거르는 것과 같은 근거).
-    const plain=s=>s&&!this.app.git.isGitWin(s);
+    const plain=s=>s&&!this.app.git.isKindWin(s);
     for(let d=0;d<arr.length;d++){
       const a=arr[removedIdx+d], b=arr[removedIdx-d];
       if(plain(a)) return a;
@@ -406,11 +406,14 @@ class LayoutController extends Controller {
     // 탭 자체는 이미 건너는데(localStorage `sidebarTab`) 그 탭이 **돌아갈 자리**는
     // 건너지 못해, 새로고침 뒤 Windows 탭이 늘 첫 창으로 갔다 (SRS §2.2).
     // 적는 자리는 여기 하나다 — 두 벌로 만들면 한쪽만 갱신된다.
-    if(cur&&!this.app.git.isGitWin(cur)) this._rememberReturn('plain',cur.id);
+    if(cur&&!this.app.git.isKindWin(cur)) this._rememberReturn('plain',cur.id);
     this.app.layout.winState._activateWindow(sid);
     // WINDOW_SLOTS_SRS FR-WSL-54: 포커스 슬롯이 이 창을 받는다. 다른 슬롯은
     // 건드리지 않는다 — 그것이 두 칸을 나란히 두는 이유다.
     this.app.slot.ops._slotOnSwitch(sid);
+    // FR-EDT-7: Editor 탭이 돌아갈 창을 같은 규약으로 기억한다 — 들어가는
+    // 순간에 적는다. 나갈 때 적으면 한 번도 떠난 적 없는 창을 기억하지 못한다.
+    if(this.app.editor.isEditorWin(this.app.tool.life.aw())) this._rememberReturn('editor',sid);
     const a=this.app.tool.life.aw();
     if(a&&a.layout){
       const next=(a.focusedPane&&findPane(a.layout,a.focusedPane))?a.focusedPane:firstPane(a.layout)?.id||null;

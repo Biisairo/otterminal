@@ -44,6 +44,13 @@ const activeWinType = (page: Page) =>
     const a = (window as any).app;
     return (a.ws.windows.find((w: any) => w.id === a.ws.activeWindow) || {}).type || 'terminal';
   });
+/**
+ * **개정 (REPO_TAB_UNIFY_SRS FR-RTU-70 / D-RTU-1).** 옛 `WINDOW_TYPE_GIT` 창은
+ * 로드에 사라진다. `Repo` 탭이 여는 창은 타입이 `editor` 이고 **저장소마다 하나**
+ * 이므로, "탭이 창을 만들었는가" 는 그 루트의 창이 있는가로 잰다.
+ */
+const repoWinFor = (page: Page, root: string) =>
+  page.evaluate((r) => !!(window as any).app.testing.edWindowFor(r), root);
 
 async function pin(page: Page, repo: string) {
   await page.evaluate(async (p) => { await (window as any).app.testing.gitPin(p) }, repo);
@@ -53,12 +60,12 @@ test.describe('묶음 T — 탭 바와 영속 (FR-SBT-1~8)', () => {
   test('T1 (V-SBT-1): 최초 접속은 Windows 활성이고 Git 패널은 숨는다', async ({ page }) => {
     await waitForInit(page);
     await expect(tab(page, 'windows')).toHaveClass(/active/);
-    await expect(tab(page, 'git')).not.toHaveClass(/active/);
+    await expect(tab(page, 'repo')).not.toHaveClass(/active/);
     await expect(page.locator('#sb-panel-windows')).toBeVisible();
-    await expect(page.locator('#sb-panel-git')).toBeHidden();
+    await expect(page.locator('#sb-panel-repo')).toBeHidden();
     // FR-SBT-4: ⚙ 은 탭 밖이다 — 어느 탭에서나 보인다.
     await expect(page.locator('#settings-btn')).toBeVisible();
-    await tab(page, 'git').click();
+    await tab(page, 'repo').click();
     await expect(page.locator('#settings-btn')).toBeVisible();
   });
 
@@ -74,22 +81,22 @@ test.describe('묶음 T — 탭 바와 영속 (FR-SBT-1~8)', () => {
    */
   test('T2 (V-SBT-4): Repo 탭 활성 상태로 새로고침하면 그 탭과 그 창으로 돌아온다', async ({ page }) => {
     await waitForInit(page);
-    await tab(page, 'git').click();
-    expect(await activeTab(page)).toBe('git');
+    await tab(page, 'repo').click();
+    expect(await activeTab(page)).toBe('repo');
     const root = await page.evaluate(() => {
       const a = (window as any).app;
-      return a.testing.repoSel();
+      return a.testing.isEditorWin(a.testing.aw()) ? a.testing.edRootOf(a.testing.aw()) : null;
     });
     expect(root, 'Repo 탭이 창으로 데려가지 않았다').toBeTruthy();
 
     await page.reload();
-    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
-    expect(await activeTab(page)).toBe('git');
-    expect(await activeWinType(page)).toBe('terminal');
+    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    expect(await activeTab(page)).toBe('repo');
+    expect(await activeWinType(page)).toBe('editor');
     // **같은 루트의 창이다** — id 가 바뀌어도 사용자에게는 같은 창이다.
     expect(await page.evaluate(() => {
       const a = (window as any).app;
-      return a.testing.repoSel();
+      return a.testing.edRootOf(a.testing.aw());
     })).toBe(root);
   });
 
@@ -103,7 +110,7 @@ test.describe('묶음 T — 탭 바와 영속 (FR-SBT-1~8)', () => {
     await page.evaluate(() =>
       document.documentElement.style.setProperty('--sb-w', '100px'));
     const w = (await tab(page, 'windows').boundingBox())!;
-    const g = (await tab(page, 'git').boundingBox())!;
+    const g = (await tab(page, 'repo').boundingBox())!;
     const c = (await tab(page, 'chat').boundingBox())!;
     expect(Math.abs(w.width - g.width), '탭이 균등 분할되지 않는다').toBeLessThan(2);
     expect(Math.abs(g.width - c.width), '탭이 균등 분할되지 않는다').toBeLessThan(2);
@@ -127,13 +134,81 @@ test.describe('묶음 T — 탭 바와 영속 (FR-SBT-1~8)', () => {
     });
     expect(top, '목록이 스크롤되지 않는다 — 전제가 성립하지 않았다').toBeGreaterThan(0);
 
-    await tab(page, 'git').click();
+    await tab(page, 'repo').click();
     await tab(page, 'windows').click();
     expect(await page.evaluate(() => document.getElementById('windows')!.scrollTop)).toBe(top);
   });
 });
 
 test.describe('묶음 T — 탭과 콘텐츠 창 (FR-SBT-14·22~25)', () => {
+  test('T5 (V-SBT-8·21): 리포를 열면 탭이 따라오고, Windows 탭이 직전 창으로 돌린다', async ({ page }) => {
+    await waitForInit(page);
+    await page.evaluate(async () => { await (window as any).app.layout.addWindow() });
+    const from = await page.evaluate(() => (window as any).app.ws.activeWindow);
+
+    // V-SBT-8 (FR-SBT-14): Git 창으로 들어가면 사이드바가 따라간다.
+    await page.evaluate((r) => (window as any).app.git.openGitWindow(r), fx('basic'));
+    // FR-RTU-21: 뷰 탭은 Changes 사이드의 아이콘 줄이 연다 — 창을 여는 것만으로는
+    // 서지 않는다. 창이 섰는지는 사이드로 확인한다.
+    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    await expect(tab(page, 'repo')).toHaveClass(/active/);
+    expect(await activeTab(page)).toBe('repo');
+
+    // V-SBT-9 (I6 해소): Windows 탭이 **직전 일반 창**으로 콘텐츠까지 되돌린다.
+    await tab(page, 'windows').click();
+    expect(await page.evaluate(() => (window as any).app.ws.activeWindow)).toBe(from);
+    expect(await activeTab(page)).toBe('windows');
+    // FR-SBT-35: 떠난 것이지 닫은 것이 아니다.
+    expect(await repoWinFor(page, fx('basic'))).toBe(true);
+
+    // V-SBT-21: 다시 Git 탭이면 Git 창으로 돌아간다.
+    await tab(page, 'repo').click();
+    expect(await activeWinType(page)).toBe('editor');
+    expect(await repoWinFor(page, fx('basic'))).toBe(true);
+  });
+
+  test('T6 (V-SBT-22): 직전 일반 창이 닫혔으면 첫 일반 창으로 간다', async ({ page }) => {
+    await waitForInit(page);
+    const from = await page.evaluate(async () => {
+      const a = (window as any).app;
+      await a.layout.addWindow();
+      return a.ws.activeWindow;
+    });
+    await page.evaluate((r) => (window as any).app.git.openGitWindow(r), fx('basic'));
+    // FR-RTU-21: 뷰 탭은 Changes 사이드의 아이콘 줄이 연다 — 창을 여는 것만으로는
+    // 서지 않는다. 창이 섰는지는 사이드로 확인한다.
+    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    expect(await page.evaluate(() => (window as any).app.testing.lastPlainWindow)).toBe(from);
+
+    // 직전 창을 워크스페이스에서 들어낸다 — 복귀 대상이 사라진 상태다.
+    //
+    // **서버까지 알린다.** 클라이언트의 `ws.windows` 만 고치면 서버는 그 창을
+    // 여전히 알고 있고, 다음 `workspace_changed` 한 번에 되살아난다 — 그러면
+    // `gitBackTarget` 이 되살아난 직전 창을 찾아내 이 테스트가 세운 전제
+    // ("복귀 대상이 사라졌다") 자체가 무너진다. 실측으로 확인한 실패였다:
+    // 앞선 스펙이 Editor 창 재조정을 남기면 그 왕복이 실제로 일어난다.
+    // 저장이 409 로 겹치면 앱은 **그 저장을 포기하고** 서버 것을 채택한다
+    // (WORKSPACE_SAVE_CONFLICT_SRS FR-WSC-1) — 지운 창이 그대로 돌아온다. 한 번
+    // 부르고 마는 것으로는 부족하므로, 서버가 실제로 지워진 목록을 갖게 될
+    // 때까지 지우고-저장하기를 되풀이한다. 포기한 저장은 클라이언트 ws 를 서버
+    // 것으로 갱신하므로 다음 회차의 ETag 는 맞는다.
+    await expect(async () => {
+      await page.evaluate(async (id) => {
+        const a = (window as any).app;
+        a.ws.windows = a.ws.windows.filter((w: any) => w.id !== id);
+        await a.testing.save();
+      }, from);
+      const st = await (await page.request.get('/api/state')).json();
+      expect((st?.workspace?.windows || []).some((w: any) => w.id === from)).toBe(false);
+    }).toPass({ timeout: 20000 });
+
+    await tab(page, 'windows').click();
+    const [first, active] = await page.evaluate(() => {
+      const a = (window as any).app;
+      return [a.testing.plainWindows()[0].id, a.ws.activeWindow];
+    });
+    expect(active, '첫 일반 창으로 가지 않았다').toBe(first);
+  });
 
   /**
    * **개정 (FR-RTU-70·72).** 옛 규칙은 "Git 창이 없으면 Git 탭이 창을 만들지
@@ -143,7 +218,33 @@ test.describe('묶음 T — 탭과 콘텐츠 창 (FR-SBT-14·22~25)', () => {
    *
    * 남는 계약은 "탭을 누른 것만으로 **새 창이 생기지 않는다**" 다 — 창 수가 그대로다.
    */
+  test('T7 (V-SBT-24): Repo 탭을 눌러도 새 창이 생기지 않는다', async ({ page }) => {
+    await waitForInit(page);
+    const before = await page.evaluate(() => (window as any).app.ws.windows.length);
+    await tab(page, 'repo').click();
+    expect(await page.evaluate(() => (window as any).app.ws.windows.length),
+      'Repo 탭이 창을 만들었다').toBe(before);
+    expect(await activeTab(page)).toBe('repo');
+  });
 
+  test('T8 (V-SBT-10): 탭 ↔ 창 동기화가 한 번에 멈춘다', async ({ page }) => {
+    await waitForInit(page);
+    await page.evaluate((r) => (window as any).app.git.openGitWindow(r), fx('basic'));
+    // FR-RTU-21: 뷰 탭은 Changes 사이드의 아이콘 줄이 연다 — 창을 여는 것만으로는
+    // 서지 않는다. 창이 섰는지는 사이드로 확인한다.
+    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+
+    // 왕복을 여러 번 돌려도 상태가 어긋나거나 멈추지 않는다.
+    for (let i = 0; i < 3; i++) {
+      await tab(page, 'windows').click();
+      expect(await activeTab(page)).toBe('windows');
+      expect(await activeWinType(page)).toBe('terminal');
+      await tab(page, 'repo').click();
+      expect(await activeTab(page)).toBe('repo');
+      expect(await activeWinType(page)).toBe('editor');
+    }
+    expect(await page.evaluate(() => (window as any).app.testing.sbBusy)).toBe(false);
+  });
 });
 
 test.describe('묶음 T — 배지 (FR-SBT-13 · FR-GOB-13·14)', () => {
@@ -161,12 +262,12 @@ test.describe('묶음 T — 배지 (FR-SBT-13 · FR-GOB-13·14)', () => {
     // 목록의 **행** 배지는 그대로다 (FR-GOB-14). 행 배지는 변경 **파일 수**이므로
     // 픽스처의 값을 못박지 않고 보이는 것만 본다 — 옛 헤더 배지(변경 있는 리포
     // 수)와 세는 것이 다르다.
-    await tab(page, 'git').click();
+    await tab(page, 'repo').click();
     await expect(page.locator('#repo-entries [data-git-repo="' + cssPath(repo) + '"] .git-badge'))
       .toHaveText(/^[1-9][0-9]*$/, { timeout: 15000 });
 
     // 헤더 배지는 활성이든 아니든 뜨지 않는다.
-    const badge = tab(page, 'git').locator('.sb-tab-badge');
+    const badge = tab(page, 'repo').locator('.sb-tab-badge');
     await expect(badge).toBeHidden();
     await tab(page, 'windows').click();
     await expect(badge).toBeHidden();
@@ -188,14 +289,14 @@ test.describe('묶음 T — 배지 (FR-SBT-13 · FR-GOB-13·14)', () => {
 
     // FR-GOB-9: 들어가는 순간 관측이 한 번 돈다 — 다음 폴링을 기다리지 않는다.
     urls.length = 0;
-    await tab(page, 'git').click();
+    await tab(page, 'repo').click();
     await expect.poll(() => urls.filter(u => u.includes('observe=1')).length,
       { timeout: 10000 }).toBeGreaterThan(0);
   });
 
   test('T10 (V-SBT-12): 알람 있는 창 수가 비활성 Windows 탭의 배지가 된다', async ({ page }) => {
     await waitForInit(page);
-    await tab(page, 'git').click();
+    await tab(page, 'repo').click();
     const badge = tab(page, 'windows').locator('.sb-tab-badge');
     await expect(badge).toBeHidden();
 
@@ -216,7 +317,7 @@ test.describe('묶음 T — 단축키 (FR-SBT-26~33)', () => {
     await page.evaluate((r) => (window as any).app.git.openGitWindow(r), fx('basic'));
     // FR-RTU-21: 뷰 탭은 Changes 사이드의 아이콘 줄이 연다 — 창을 여는 것만으로는
     // 서지 않는다. 창이 섰는지는 사이드로 확인한다.
-    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
+    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
     // 단축키 핸들러는 INPUT/TEXTAREA 에 포커스가 있으면 먼저 빠진다.
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
 
@@ -227,16 +328,16 @@ test.describe('묶음 T — 단축키 (FR-SBT-26~33)', () => {
 
     // V-SBT-26: Ctrl+Shift+2 → Git 탭 + Git 창.
     await page.keyboard.press('Control+Shift+Digit2');
-    await expect.poll(() => activeTab(page)).toBe('git');
-    expect(await activeWinType(page)).toBe('terminal');
+    await expect.poll(() => activeTab(page)).toBe('repo');
+    expect(await activeWinType(page)).toBe('editor');
 
     // UX_AUDIT_FIX_SRS FR-UXF-122 (D-41) 로 개정: 이전 같은 키를 다시 눌러도 아무 일도 없었다(V-SBT-27, 토글 아님) /
     // 지금 패널을 레일로 접는다(탭·창은 그대로) / 이유 작업 패널의 직행 키와 같은 토글로 맞췄다.
     const collapsed = () => page.evaluate(() => document.documentElement.classList.contains('sb-collapsed'));
     await page.keyboard.press('Control+Shift+Digit2');
     await expect.poll(collapsed).toBe(true);
-    expect(await activeTab(page)).toBe('git');
-    expect(await activeWinType(page)).toBe('terminal');
+    expect(await activeTab(page)).toBe('repo');
+    expect(await activeWinType(page)).toBe('editor');
     await page.keyboard.press('Control+Shift+Digit2');
     await expect.poll(collapsed).toBe(false);
   });
@@ -281,8 +382,8 @@ test.describe('묶음 T — 단축키 (FR-SBT-26~33)', () => {
     await pin(page, a);
     await pin(page, b);
     await page.evaluate((r) => (window as any).app.git.openGitWindow(r), a);
-    await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
-    expect(await activeTab(page)).toBe('git');
+    await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
+    expect(await activeTab(page)).toBe('repo');
 
     // 순회의 순서는 `items` 뒤에 `fixed` 를 이어 붙인 것이다 (FR-RTU-8) — 화면의
     // 두 컨테이너가 그 순서를 그대로 그린다.
@@ -306,7 +407,8 @@ test.describe('묶음 T — 단축키 (FR-SBT-26~33)', () => {
 
     const cur = () => page.evaluate(() => {
       const app = (window as any).app;
-      return app.testing.repoSel() || null;
+      const w = app.testing.aw();
+      return app.testing.isEditorWin(w) ? app.testing.edRootOf(w) : null;
     });
     await expect.poll(cur, { timeout: 10000 }).toBe(a);
 
@@ -329,8 +431,7 @@ test.describe('묶음 T — 단축키 (FR-SBT-26~33)', () => {
     // 카탈로그의 데이터이고 ko 에서는 `창`·`저장소` 다 (WORDING_COLOR_SRS FR-WRD-50).
     const rows = page.locator('#sc-list .sc-row');
     await expect(rows.filter({ hasText: '목록 패널 탭: 창' })).toHaveCount(1);
-    await expect(rows.filter({ hasText: '목록 패널 탭: Git' })).toHaveCount(1);
-    await expect(rows.filter({ hasText: '목록 패널 탭: 탐색기' })).toHaveCount(1);
+    await expect(rows.filter({ hasText: '목록 패널 탭: 저장소' })).toHaveCount(1);
     // 순회 키 라벨이 모드 의존을 설명한다 (FR-SBT-33).
     await expect(rows.filter({ hasText: '다음 항목 (활성 탭 기준)' })).toHaveCount(1);
 
@@ -441,9 +542,9 @@ async function uxrUnpinAll(request: APIRequestContext) {
 test.describe('묶음 B — 사이드바 리스트 블루프린트 (FR-BLP-*)', () => {
   test('V-BLP-1: 두 패널의 첫 자식이 액션 버튼 행이다', async ({ page }) => {
     await gotoSettled(page);
-    for (const id of ['#sb-panel-windows', '#sb-repo-sec .sb-repo-body']) {
+    for (const id of ['sb-panel-windows', 'sb-panel-repo']) {
       const first = await page.evaluate(
-        p => document.querySelector(p)?.firstElementChild?.className, id);
+        p => document.getElementById(p)?.firstElementChild?.className, id);
       expect(first, `${id} 의 첫 자식`).toBe('sb-actions');
     }
     // FR-BLP-8: `+ Add` 가 목록 위에 온다 — `+ New` 와 같은 자리.
@@ -525,7 +626,7 @@ test.describe('묶음 B — 목록 순회 (FR-BLP-15~18)', () => {
     const root = await uxrPin(request, uxrFx('basic'));
     await expect.poll(() => page.evaluate(() =>
       ((window as any).app.testing.gitRepos?.pinned || []).length), { timeout: 20000 }).toBe(1);
-    await page.locator('.sb-tab[data-panel="git"]').click();
+    await page.locator('.sb-tab[data-panel="repo"]').click();
 
     const order = await page.evaluate(() => [
       ...document.querySelectorAll('#repo-entries .ed-entry'),
@@ -536,7 +637,7 @@ test.describe('묶음 B — 목록 순회 (FR-BLP-15~18)', () => {
 
     const cur = () => page.evaluate(() => {
       const a = (window as any).app;
-      return a.testing.repoSel();
+      return a.testing.isEditorWin(a.testing.aw()) ? a.testing.edRootOf(a.testing.aw()) : null;
     });
     const start = await cur();
     let i = order.indexOf(start!);

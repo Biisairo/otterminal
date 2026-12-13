@@ -102,7 +102,7 @@ test.describe('터치 타겟 44px (FR-A11Y-27~29)', () => {
     await gotoMobile(page);
     // 모바일에서 사이드바는 드로어다 (FR-SBC-20) — `#settings-btn` 은 그 안에
     // 있고 닫혀 있으면 화면 밖이다.
-    await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+    await page.click('#m-drawer-toggle');
     await page.waitForSelector('#sidebar', { state: 'visible', timeout: 10000 });
     await page.click('#settings-btn');
     await page.waitForSelector('#area #modal', { timeout: 10000 });

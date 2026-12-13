@@ -67,7 +67,6 @@ class TabBar extends View {
     if(this._fitRo||!this.el||typeof ResizeObserver!=='function') return;
     const ro=new ResizeObserver(()=>this.fit());
     this._fitRo=this.observe(ro,this.el);
-    if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>this.fit());
   }
 
   /** 단추를 서술자마다 한 번 만든다. 줄이 비었을 때만 만든다 — 나중에 보이게 된 탭도 순서를 지킨다. */

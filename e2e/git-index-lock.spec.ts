@@ -19,7 +19,7 @@ test.afterAll(() => {
 });
 
 const copyFx = makeCopyFx(FIXTURES);
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const row = (page: Page, key: string, path: string) =>
   changes(page).locator(`.git-group[data-group="${key}"] .git-file[data-path="${cssPath(path)}"]`);
 const note = (page: Page) => changes(page).locator('.git-partial-note');

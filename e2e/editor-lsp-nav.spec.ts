@@ -107,7 +107,7 @@ async function enter(page: Page, request: APIRequestContext, root = ROOT) {
   await page.goto('/');
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
   await page.waitForFunction(
-    () => !!(window as any).app?.testing.editors && !!(window as any).app.testing.repoSel(),
+    () => !!(window as any).app?.testing.editors && (window as any).app.testing.edWindows().length > 0,
     undefined, { timeout: 15000 });
   await switchToEditorRoot(page, root);
   await openExplorerSide(page);
@@ -251,7 +251,12 @@ test.describe('코드 탐색 — 정의 (FR-CMR-93)', () => {
   // V-LSP-19 · FR-LSP-40b — 편집기가 없는 탭이면 이 키는 우리 것이 아니다.
   test('편집기가 없는 탭에서는 F12 를 삼키지 않는다', async ({ page, request }) => {
     const tap = await atHelperCall(page, request);
-    await page.evaluate(async () => { await (window as any).app.layout.addWindow() });
+    await page.evaluate(() => {
+      const a = (window as any).app;
+      const term = a.ws.windows.find((w: any) => !a.testing.isEditorWin(w));
+      if (!term) throw new Error('터미널 창이 없다');
+      a.layout.switchWindow(term.id);
+    });
     await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 10000 });
     await page.keyboard.press('F12');
     await page.waitForTimeout(500);
@@ -657,11 +662,11 @@ test.describe('코드 탐색 — Diff 의 오른쪽 (UX_BATCH12 FR-RTB-10)', () 
 
     const tap = await lspTap(page);
     await enter(page, request, repo);
-    await page.evaluate(() => { const a = (window as any).app; a.testing.sbShowTab('git') });
-    const row = page.locator('#sidebar .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="main.go"]');
+    await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'changes') });
+    const row = page.locator('#area .ed-side .git-view.git-changes .git-group[data-group="working"] .git-file[data-path="main.go"]');
     await expect(row).toBeVisible({ timeout: 15000 });
     await row.click();
-    await expect(page.locator(`#area ${ED_SEL.diffModified}`)).toBeVisible({ timeout: 20000 });
+    await expect(page.locator(`#area .ed-area ${ED_SEL.diffModified}`)).toBeVisible({ timeout: 20000 });
     await ready(tap, 'main.go');
 
     const at = await page.evaluate(() => {

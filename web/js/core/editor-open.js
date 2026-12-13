@@ -1,16 +1,65 @@
 /**
- * Otterminal — 편집기를 **열고 그 안에 무엇을 세우는가** (FE_MODULE_BOUNDARY_SRS FR-FMB-20).
+ * Otterminal — Editor 창을 **열고 그 안에 무엇을 세우는가** (FE_MODULE_BOUNDARY_SRS FR-FMB-20).
  *
  * 창·문서·탐색기 트리의 생성 자리. 셋이 한 파일인 이유는 **여는 한 번**이 셋을
  * 함께 세우기 때문이다 — 창을 열면 문서 스토어가 서고 그 위에 트리가 붙는다.
  */
 class EditorOpen extends Controller {
+  /**
+   * FR-EDT-103·104: 일반 창에 남은 `type==='editor'` 탭을 제거한다.
+   *
+   * **`clean()` 에 넣지 않는다** — `clean` 은 편집기 탭을 보존하도록 만들어져
+   * 있고(§2.9) 시그니처가 창 타입을 알지 못한다. 창을 순회하는 자리인
+   * `_migrateGitWindow` 옆이 그 자리다 (D-19).
+   *
+   * 확인창은 띄우지 않는다 (D-9) — 로드 시점이라 확인이 걸릴 자리가 아니고,
+   * 파일 자체는 디스크에 그대로 있다.
+   */
+  _migrateEditorTabs(list){
+    if(!this.app.editor.edOn()) return 0;
+    const ws=list||this.app.ws.windows;
+    if(!Array.isArray(ws)) return 0;
+    let n=0;
+    for(const s of ws){
+      if(!s||!s.layout) continue;
+      if(this.app.editor.isEditorWin(s)||this.app.git.isGitWin(s)) continue;
+      const panes=panesOf(s.layout);
+      for(const p of panes){
+        const before=(p.tabs||[]).length;
+        p.tabs=(p.tabs||[]).filter(tab=>!tab||tab.type!==TAB_TYPE_EDITOR);
+        n+=before-p.tabs.length;
+        if(!p.tabs.find(tab=>tab.id===p.activeTab)) p.activeTab=p.tabs.length?p.tabs[0].id:null;
+      }
+      // FR-EDT-105: 탭이 0이 된 pane 은 붕괴 규약대로 사라지고, layout 이 빈
+      // 일반 창도 사라진다 (호출처의 필터가 거둔다).
+      for(const p of panes) if(!p.tabs.length) s.layout=doRemove(s.layout,p.id);
+    }
+    return n;
+  }
+
+  // ── 탭 ↔ 창 (FR-EDT-7·9) ──
+
+  // FR-EDT-7: Editor 탭을 고르면 마지막으로 활성이었던 Editor 창으로 간다.
+  // 그런 창이 없으면 root 에디터 창이다 (`gitBackTarget` 과 같은 모양).
+  edActivateTarget(){
+    const wins=this.app.editor.edWindows();
+    return wins.find(s=>s.id===this.app._lastEditorWindow)
+      ||this.app.editor.edWindowFor(this.app.editor._edHome())||wins[0]||null;
+  }
+
+  edOpenWindow(root){
+    const w=this.app.editor.edWindowFor(root);
+    if(w) this.app.layout.switchWindow(w.id);
+  }
+
   // ── 탐색기 (FR-EDT-57~68) ──
 
   /**
-   * 루트별 탐색기 인스턴스. 렌더러의 마운트 자리가 이것을 부른다.
+   * 창별 탐색기 인스턴스. 렌더러의 마운트 자리가 이것을 부른다.
    *
-   * **렌더러가 소유하지 않는다** (FR-EDT-66). `fileEditors` 와 같은 규약이다 — 인스턴스는 app 이 쥐고 요소만
+   * **렌더러가 소유하지 않는다.** `_rLayout` 은 매 render 마다 `.ed-win` 을 지우고
+   * 다시 만드는데, 트리를 거기서 만들면 SSE 한 번에 펼침·선택·스크롤이 사라진다
+   * (FR-EDT-66). `fileEditors` 와 같은 규약이다 — 인스턴스는 app 이 쥐고 요소만
    * 옮겨 붙는다.
    */
   // ── 문서 (SLOT_VIEW_STATE_SRS 묶음 E / FR-SVS-50~55) ──
@@ -66,8 +115,8 @@ class EditorOpen extends Controller {
       const v=this.app.slot.editorAny(tab.id);
       return !!(v&&v._dirty);
     }
-    if(tab.type===TAB_TYPE_GIT&&tab.root){
-      return this.app.git.surfaces._gitViewDirty(tab.root,tab.gitView,false,tab.id);
+    if(tab.type===TAB_TYPE_GIT&&win&&this.app.editor.isEditorWin(win)){
+      return this.app.git.surfaces._gitViewDirty(this.app.editor.edRootOf(win),tab.gitView,false,tab.id);
     }
     return false;
   }
@@ -111,7 +160,7 @@ class EditorOpen extends Controller {
   // ── 열어 둔 파일의 실시간 반영 (EDITOR_LIVE_RELOAD_SRS 묶음 P·R) ──
 
   /**
-   * FR-ELR-11: **보이는 편집기 탭의 파일들.**
+   * FR-ELR-11: **보이는 Editor 창에 탭이 있는 파일들.**
    *
    * 활성 탭만이 아니다 — 탭을 오갈 때의 `refresh()` 는 이미 있으므로(SRS §2.1)
    * 여기서 활성만 보면 그 계기를 되풀이할 뿐이고, 보태는 것이 없다.
@@ -130,7 +179,7 @@ class EditorOpen extends Controller {
   _edVisibleDocPaths(){
     const seen=new Set();
     for(const s of (this.app.ws&&this.app.ws.windows)||[]){
-      if(!s||!s.layout) continue;
+      if(!s||!s.layout||!this.app.editor.isEditorWin(s)) continue;
       // FR-ELR-11a: 보이지 않는 창은 묻지 않는다 (FR-STAT-17). 돌아오면 그 틱의
       // 첫 회차가 낡음을 갚는다 (`visiblePoll` 의 복귀 갱신).
       if(!this.app.slot.windowVisible(s.id)) continue;
@@ -141,7 +190,7 @@ class EditorOpen extends Controller {
         // REPO_FIX 05 §3A-3: git Diff 탭의 작업 트리 쪽도 편집기 문서다 — 바깥 변경은
         // 문서 refresh 가 나른다(03). 빼면 Diff 만 연 파일이 낡는다.
         if(tab&&tab.type===TAB_TYPE_GIT&&tab.gitView==='diff')
-          for(const p of this.app.git.surfaces._gitDiffDocPaths(tab.root)) seen.add(p);
+          for(const p of this.app.git.surfaces._gitDiffDocPaths(this.app.editor.edRootOf(s))) seen.add(p);
       }
     }
     return seen;
@@ -279,11 +328,11 @@ class EditorOpen extends Controller {
 
   /**
    * FR-SVS-20: 탐색기의 **관측**은 루트마다 하나다. 창이 아니라 루트가 단위인
-   * 이유는 두 칸이 같은 루트를 볼 때 요청이 두 벌이 될 이유가 없기
+   * 이유는 두 Editor 창이 같은 루트를 볼 때 요청이 두 벌이 될 이유가 없기
    * 때문이다 (D-5). 마지막 뷰가 떠날 때 store 가 스스로 이 맵에서 빠진다.
    */
   edStore(root){
-    // PERF 3.4.7: 관측·시선은 `editor` 묶음이다. 부르는 쪽(탐색기·`_rSbExplorer`)이 먼저 묻지만 여기서도 막는다.
+    // PERF 3.4.7: 관측·시선은 `editor` 묶음이다. 부르는 쪽(탐색기·`_rSide`)이 먼저 묻지만 여기서도 막는다.
     if(!Screens.ready('editor')) return null;
     if(!this.app.edStores) this.app.edStores=new Map();
     let st=this.app.edStores.get(root);
@@ -295,31 +344,63 @@ class EditorOpen extends Controller {
    * FR-SVS-21·24: 탐색기의 **시선**은 칸마다 하나다. 키가 `slotKey` 를 지나므로
    * 칸 0 의 키는 창 id **그대로**다 (FR-WSL-75 와 같은 이유).
    *
-   * 두 칸이 같은 루트를 볼 때 예전에는 `mount()` 가 같은 요소를 돌려주어
+   * 두 칸이 같은 Editor 창을 볼 때 예전에는 `mount()` 가 같은 요소를 돌려주어
    * 뒤에 그린 칸이 앞 칸에서 탐색기를 **떼어 갔다** — 앞 칸의 탐색기 자리가 비는
    * 것이 접수된 결함의 절반이었다.
    */
-  edTree(root){
-    if(!Screens.ready('editor')||!root) return null;
+  edTree(s,slot){
+    if(!Screens.ready('editor')) return null;
     if(!this.app._edTrees) this.app._edTrees=new Map();
+    // 회수의 주 자리는 `_edReapTrees`(재조정)다. 여기서 한 번 더 부르는 것은
+    // 재조정을 지나지 않는 경로로 창이 사라졌을 때의 그물이다.
     this.app.editor.sync._edReapTrees();
-    let tree=this.app._edTrees.get(root);
-    if(!tree){tree=new FileTree(this.app,root);this.app._edTrees.set(root,tree)}
-    if(this._edReveal&&this._edReveal.has(root)){
-      const want=this._edReveal.get(root);
-      this._edReveal.delete(root);
+    const key=this.app.slot.slotKey(s.id,slot||0);
+    let tree=this.app._edTrees.get(key);
+    if(tree&&tree.root!==this.app.editor.edRootOf(s)){tree.destroy();tree=null}
+    if(!tree){tree=new FileTree(this.app,s);this.app._edTrees.set(key,tree)}
+    // FR-DSP-1c: 트리가 없던 동안 열린 파일을 이제 드러낸다. 한 번만이다 —
+    // 지운 뒤에 부르므로 다음 render 가 같은 일을 되풀이하지 않는다.
+    if(this._edReveal&&this._edReveal.has(s.id)){
+      const want=this._edReveal.get(s.id);
+      this._edReveal.delete(s.id);
       if(tree.selector) tree.selector.revealPath(want);
     }
-    if(this._edLastActive!==root){this._edLastActive=root;tree.loader.pollGit({now:true});tree.loader.pollStamp()}
+    // FR-EDT-78: 창 활성화가 즉시 갱신의 계기 하나다. 여기가 그 사실을 아는
+    // 유일한 자리다 — 마운트는 활성 창에만 일어난다. 관측이 공유되므로 어느
+    // 칸에서 부르든 요청은 한 벌이고, 결과는 모든 칸에 칠해진다 (FR-SVS-22).
+    // FR-FSL-7 과 같은 짝: 활성화는 색과 목록 **둘 다**의 계기다. 색만 새로
+    // 받으면 사용자는 창을 바꾸자마자 "색은 맞는데 목록은 옛것" 을 본다.
+    // FR-DIR-32: 활성화는 사용자가 방금 한 일이다 — 백오프를 넘겨 곧바로 묻는다.
+    if(this._edLastActive!==s.id){this._edLastActive=s.id;tree.loader.pollGit({now:true});tree.loader.pollStamp()}
     return tree;
   }
 
-  edSelTree(){
-    return (this.app._edTrees&&this.app._edTrees.get(this.app.editor.repoSel()))||null;
+  // FR-EDT-76: 폴링의 대상은 **활성 Editor 창 하나**다. 비활성 창의 트리는 살아
+  // 있어도 git 을 부르지 않는다 (FR-GIT-24 와 같은 근거).
+  /**
+   * FR-SVS-21: 그 창의 탐색기 중 **포커스 칸의 것**. 펼침·드러내기는 시선이므로
+   * 사용자가 있는 칸에만 일어난다 — 다른 칸의 펼침을 앱이 임의로 바꾸지 않는다.
+   */
+  _edTreeFor(w){
+    if(!w||!this.app._edTrees) return null;
+    return this.app._edTrees.get(this.app.slot.slotKey(w.id,this.app.slot.slotFocused()))
+      ||this.app._edTrees.get(w.id)||null;
   }
 
+  // 관측이 루트마다 하나이므로 **어느 칸의 뷰를 통해 불러도** 요청은 한 벌이고
+  // 결과는 모든 칸에 칠해진다 (FR-SVS-20·22). 포커스 칸의 것을 고르고, 없으면
+  // 그 창을 보는 아무 칸의 것을 쓴다.
   edActiveTree(){
-    return this.app.layout.tabOps.sbShows(EXPLORER_TAB_ID)?this.edSelTree():null;
+    const s=this.app.tool.life.aw();
+    if(!this.app.editor.isEditorWin(s)||!this.app._edTrees) return null;
+    // FR-RTU-12·14: 사이드가 `Changes` 면 탐색기는 화면에 없다 — `_edVisibleTrees`
+    // 와 같은 게이트다. 이 자리가 빠지면 즉시 신호(`gitSignal`)마다 보이지도
+    // 않는 트리의 status 가 한 건 더 나가 디바운스가 무의미해진다 (V5 실측).
+    if(this.app.editor.pane.edSideOf(s)!==REPO_SIDE_EXPLORER) return null;
+    const mine=this.app._edTrees.get(this.app.slot.slotKey(s.id,this.app.slot.slotFocused()));
+    if(mine) return mine;
+    for(const[key,tree] of this.app._edTrees) if(this.app.slot.slotBase(key)===s.id) return tree;
+    return null;
   }
 
   /**
@@ -352,7 +433,26 @@ class EditorOpen extends Controller {
   }
 
   _edVisibleTrees(){
-    const tree=this.edActiveTree();
-    return tree?[tree]:[];
+    if(!this.app._edTrees) return [];
+    const out=[];
+    for(const [key,tree] of this.app._edTrees){
+      if(!tree) continue;
+      const id=this.app.slot.slotBase(key);
+      if(!this.app.slot.windowVisible(id)) continue;
+      /**
+       * REPO_TAB_UNIFY_SRS FR-RTU-12·14: **사이드가 Explorer 일 때만** 묻는다.
+       *
+       * 창이 보이는 것과 탐색기가 보이는 것이 이제 다르다 — 사이드는 탭 교체이고
+       * `Changes` 쪽에 있으면 트리는 화면에 없다. 트리 객체는 그때도 살아 있으므로
+       * (돌아왔을 때 펼침·스크롤이 남아야 한다, FR-EDT-66) 목록에서만 뺀다.
+       *
+       * 실측: 이 게이트가 없으면 `Changes` 사이드에서도 3초마다 status·stamp 가
+       * 나가 "폴링을 껐는데 status 가 온다" 가 됐다 (V18).
+       */
+      const w=this.app.ws.windows.find(x=>x&&x.id===id);
+      if(this.app.editor.isEditorWin(w)&&this.app.editor.pane.edSideOf(w)!==REPO_SIDE_EXPLORER) continue;
+      out.push(tree);
+    }
+    return out;
   }
 }

@@ -9,12 +9,12 @@
  * 앞에서 기다린다), resize, 렌더(설정의 표시 모드 바꿈). 본체가 서기 전에는 `app.isMobile` 이 거짓이다 — 화면 전체가 한 판으로
  * 데스크톱에 남았다가 본체가 서면 함께 모바일이 된다.
  *
- * 본체는 이 클래스를 잇는다. 모드와 무관한 `_scheduleFit`·`mobilePaneCount` 는 여기 한 벌이다.
+ * 본체는 이 클래스를 잇는다. 모드와 무관한 `_scheduleFit`·`mobilePaneCount`·`mobileOnSide` 는 여기 한 벌이다.
  */
 class MobileShell extends Controller {
   constructor(app){
     super(app);
-    this.nav={actSheetLeave(){}, mobileActSync(){}};
+    this.nav={actSheetLeave(){}, mobileActSync(){}, mobileRepoSegSync(){}};
     const shell=this;
     this.sheets={
       mobileChromeSync(){},
@@ -67,6 +67,7 @@ class MobileShell extends Controller {
   initMobileKeybar(){ this.app.modKbd={ctrl:false,alt:false} }
 
   _toggleDrawer(){}
+  mobileSideSlots(){ return 0 }
   mobileShowPane(){ return false }
   mTopPaint(){}
   _mkbRender(){}
@@ -74,9 +75,17 @@ class MobileShell extends Controller {
   _kbSuppressAll(){}
   _mobileVvApply(){}
 
+  // 지금 사이드 자리에 서 있는가. 그 자리에서는 본문의 pane 을 그리지 않는다.
+  mobileOnSide(){
+    return this.mobileSideSlots()>0&&this.app.mPaneIdx===0;
+  }
+
+  // REPO_TAB_UNIFY_SRS FR-RTU-82: 계수는 **사이드를 포함한다** — pane 이 둘이면 `1/3` 이다.
   mobilePaneCount(){
-    const s=this.app.tool.life.aw(); if(!s||!s.layout) return 0;
-    return this.app.flattenPanes(s.layout).length;
+    const s=this.app.tool.life.aw(); if(!s) return 0;
+    const off=this.mobileSideSlots();
+    if(!s.layout) return off;
+    return this.app.flattenPanes(s.layout).length+off;
   }
 
   // FR-MTI-12/20: 뷰포트 변화마다 fit 하면 PTY SIGWINCH 가 이벤트 수만큼 나가고
@@ -98,4 +107,4 @@ class MobileShell extends Controller {
 }
 
 Screens.register('keybar');
-Screens.register('mobile',{needs:['keybar'],i18n:true});
+Screens.register('mobile',{needs:['keybar']});

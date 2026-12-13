@@ -344,13 +344,13 @@ for (const [tab, name] of [['화면', '08-display'], ['테마', '08-theme'], ['�
 test('09 휴대폰 터미널', async ({ browser }) => {
   const page = await phone(browser);
   await type(page, `cd ${DEMO} && clear && ls`);
-  await mark(page, [{ sel: '[aria-label="Toggle keyboard"]', n: 1 }, { sel: '#m-bottom-bar .m-bb-btn[data-m-tab="agents"]', n: 2 }, { sel: '#m-bottom-bar .m-bb-btn[data-m-tab="windows"]', n: 3 }]);
+  await mark(page, [{ sel: '[aria-label="Toggle keyboard"]', n: 1 }, { sel: '#m-act-btn', n: 2 }, { sel: '#m-drawer-toggle', n: 3 }]);
   await shot(page, '09-phone');
 });
 
 test('09 휴대폰 메뉴', async ({ browser }) => {
   const page = await phone(browser);
-  await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+  await page.click('#m-drawer-toggle');
   await page.waitForTimeout(900);
   await shot(page, '09-phone-menu');
 });
@@ -360,7 +360,7 @@ test('09 휴대폰 작업', async ({ browser }) => {
   const id = (await page.locator('#area .pn.focused .pn-tab.active').getAttribute('data-toolid'))!;
   await type(page, 'sleep 600');
   await post(page, '/api/tools/activity/set', { toolId: id, state: 'working', tool: 'Bash', detail: 'npm test' });
-  await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]');
+  await page.click('#m-act-btn');
   await page.waitForTimeout(1200);
   await shot(page, '09-phone-work');
 });

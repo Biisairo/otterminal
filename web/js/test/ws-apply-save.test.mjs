@@ -21,7 +21,7 @@ function syncCtx() {
   return load([...BASE, 'core/layout-tree.js', ...WS_SYNC], {
     expose: ['WsSyncController'],
     globals: {
-      App: function App() {}, TIMERS: { disposeOwner() {} }, TOOLS_ALL_LIVE,
+      App: function App() {}, TIMERS: { disposeOwner() {} }, TOOLS_ALL_LIVE, WINDOW_TYPE_EDITOR: 'editor',
       ErrorLog: { quiet(_k, fn) { fn() }, push() {} },
     },
   });
@@ -34,7 +34,7 @@ const pane = (id, tabs, activeTab) => ({ type: 'pane', id, tabs: tabs.map((t) =>
  */
 function host(ctx, over = {}) {
   const log = [];
-  const ret = { normalize: false, strip: false, merge: 0, attnDrop: false, edOn: false, ...over };
+  const ret = { normalize: false, reconcile: false, strip: false, merge: 0, attnDrop: false, edOn: false, ...over };
   const seenBefore = { windows: new Set(['before']), tabs: new Set() };
   const h = {
     log, seenBefore, args: {},
@@ -46,11 +46,11 @@ function host(ctx, over = {}) {
     git: {
       gitWindow: () => h.ws.windows.find((s) => s.type === 'git') || null,
       sync: { gitReposKick() { log.push('gitReposKick') } },
-    }, attn: { _attnDrop(id) { log.push('_attnDrop:' + id); return ret.attnDrop }, _attnRefresh() { log.push('_attnRefresh') } }, editor: { edOn: () => ret.edOn, edRoots: () => ['/kept'], sync: { _edPatchList(list) { log.push('_edPatchList'); h.args.list = list }, _edReconcile() { log.push('_edReconcile') } } }, tool: { life: { aw: () => h.ws.windows.find((s) => s.id === h.ws.activeWindow) || null } }, slot: { slotBase: (k) => String(k).split('@')[0], _slotTabsToWs() { log.push('_slotTabsToWs') } }, wsSave: { _wsSeen() { log.push('_wsSeen'); return seenBefore }, _wsMarkSaved(w) { log.push('_wsMarkSaved'); h.args.marked = w.map((s) => s.id) }, save() { log.push('save') } }, layout: { winState: { _normalizeIncomingWorkspace(_sv, live) { log.push('_normalizeIncomingWorkspace'); h.args.live = live; return ret.normalize }, _fallbackActiveWindow(sv) { log.push('_fallbackActiveWindow'); h.args.fallback = sv }, _activateWindow(id) { log.push('_activateWindow:' + id); h.args.activatedOnNew = h.ws === h.args.sv; h.ws.activeWindow = id }, _stripDeviceKeys() { log.push('_stripDeviceKeys'); return ret.strip } } }, focus: { setFocusState(id) { log.push('setFocusState:' + id) } },
+    }, attn: { _attnDrop(id) { log.push('_attnDrop:' + id); return ret.attnDrop }, _attnRefresh() { log.push('_attnRefresh') } }, editor: { edOn: () => ret.edOn, edRoots: () => ['/kept'], sync: { _edPatchList(list) { log.push('_edPatchList'); h.args.list = list }, _edReconcile(w) { log.push('_edReconcile'); h.args.reconcile = w; return ret.reconcile } }, pane: { _edKeepActive(sv) { log.push('_edKeepActive'); h.args.keep = sv } } }, tool: { life: { aw: () => h.ws.windows.find((s) => s.id === h.ws.activeWindow) || null } }, slot: { slotBase: (k) => String(k).split('@')[0], _slotTabsToWs() { log.push('_slotTabsToWs') } }, wsSave: { _wsSeen() { log.push('_wsSeen'); return seenBefore }, _wsMarkSaved(w) { log.push('_wsMarkSaved'); h.args.marked = w.map((s) => s.id) }, save() { log.push('save') } }, layout: { winState: { _normalizeIncomingWorkspace(_sv, live) { log.push('_normalizeIncomingWorkspace'); h.args.live = live; return ret.normalize }, _fallbackActiveWindow(sv) { log.push('_fallbackActiveWindow'); h.args.fallback = sv }, _activateWindow(id) { log.push('_activateWindow:' + id); h.args.activatedOnNew = h.ws === h.args.sv; h.ws.activeWindow = id }, _stripDeviceKeys() { log.push('_stripDeviceKeys'); return ret.strip } } }, focus: { setFocusState(id) { log.push('setFocusState:' + id) } },
   };
-  ctx.mergeUnseenLayout = (local, remote, seen) => {
+  ctx.mergeUnseenLayout = (local, remote, seen, want) => {
     log.push('merge');
-    h.args.merge = { local, remote, seen, wsAtMerge: h.ws };
+    h.args.merge = { local, remote, seen, want, wsAtMerge: h.ws };
     return ret.merge;
   };
   return h;
@@ -67,12 +67,14 @@ function apply(over, setup) {
   return { h, sv, ctx };
 }
 
-test('TC-FR3-1: 기본 순서 — 기억 집기 → 기억 갈기 → 정규화 → 재조정 → 폴백 → 병합 → 교체 → 시선 → 그리기', () => {
+test('TC-FR3-1: 기본 순서 — 기억 집기 → 기억 갈기 → 정규화 → 재조정 → 활성 잇기 → 폴백 → 병합 → 교체 → 시선 → 그리기', () => {
   const { h, sv } = apply({}, (hh) => { hh.ws = { windows: [{ id: 'W1' }], activeWindow: 'W1', git: { pinned: ['p'] } } });
-  assert.deepEqual(h.log, ['_wsSeen', '_wsMarkSaved', '_normalizeIncomingWorkspace', '_edReconcile',
+  assert.deepEqual(h.log, ['_wsSeen', '_wsMarkSaved', '_normalizeIncomingWorkspace', '_edReconcile', '_edKeepActive',
     '_fallbackActiveWindow', 'merge', '_activateWindow:W1', '_stripDeviceKeys', 'setFocusState:p1', '_slotTabsToWs', 'render']);
   assert.equal(h.ws, sv, '적용 뒤 앱의 워크스페이스는 받은 스냅샷이다');
   assert.equal(h.args.activatedOnNew, true, '활성 창 복원은 교체 뒤다');
+  assert.equal(h.args.reconcile, sv.windows);
+  assert.equal(h.args.keep, sv);
   assert.equal(h.args.fallback, sv);
 });
 
@@ -84,6 +86,13 @@ test('TC-FR3-2: 병합은 이 채택 이전의 기억을 받고, 교체 전의 �
   assert.notEqual(m.wsAtMerge, sv);
   assert.deepEqual(plain(m.local.map((s) => s.id)), ['L']);
   assert.equal(m.remote, sv.windows);
+  assert.equal(m.want, null, '편집기가 꺼져 있으면 루트 판정을 주지 않는다');
+});
+
+test('TC-FR3-3: 편집기가 켜져 있으면 병합의 루트 판정은 지금 목록의 루트다', () => {
+  const { h } = apply({ edOn: true });
+  assert.equal(h.args.merge.want('/kept'), true);
+  assert.equal(h.args.merge.want('/gone'), false);
 });
 
 test('TC-FR3-4: 도구를 알면 받은 id 를 적고, 없는 도구는 칸 접미를 떼고 견주어 거둔다', () => {
@@ -133,20 +142,20 @@ test('TC-FR3-7: 받은 스냅샷에 editors 가 있고 앱에 편집기가 있�
   assert.ok(!apply({}, (_hh, sv) => { sv.editors = { list: [] } }).h.log.includes('_edPatchList'));
 });
 
-test('TC-FR3-8: 되쓰기는 정규화·병합·기기 키 벗기기 중 하나라도 바꿨을 때 한 번, 그리기 앞이다', () => {
-  for (const k of ['normalize', 'strip']) {
+test('TC-FR3-8: 되쓰기는 정규화·재조정·병합·기기 키 벗기기 중 하나라도 바꿨을 때 한 번, 그리기 앞이다', () => {
+  for (const k of ['normalize', 'reconcile', 'strip']) {
     const { h } = apply({ [k]: true });
     assert.deepEqual(h.log.slice(-3), ['_slotTabsToWs', 'save', 'render'], k);
     assert.equal(h.log.filter((l) => l === 'save').length, 1, k);
   }
-  const { h } = apply({ normalize: true, strip: true, merge: 2 });
+  const { h } = apply({ normalize: true, reconcile: true, strip: true, merge: 2 });
   assert.equal(h.log.filter((l) => l === 'save').length, 1);
   assert.ok(!apply({}).h.log.includes('save'));
 });
 
 test('TC-FR3-9: 병합이 일어나면 활성 창 폴백을 한 번 더 부르고 되쓴다', () => {
   const { h } = apply({ merge: 1 });
-  assert.deepEqual(h.log.slice(4, 7), ['_fallbackActiveWindow', 'merge', '_fallbackActiveWindow']);
+  assert.deepEqual(h.log.slice(5, 8), ['_fallbackActiveWindow', 'merge', '_fallbackActiveWindow']);
   assert.ok(h.log.includes('save'));
 });
 
@@ -243,7 +252,7 @@ function saveRig() {
   const ctx = load([...BASE, 'core/layout-tree.js', 'core/app.js', 'core/ws-save-controller.js'], {
     expose: ['App', 'WsSaveController'],
     globals: {
-      TIMERS: { disposeOwner() {} },
+      TIMERS: { disposeOwner() {} }, WINDOW_TYPE_EDITOR: 'editor',
       WS_SCHEMA_VERSION: 2, WS_SAVE_BACKOFF_MS: 200, WS_SAVE_BACKOFF_MAX_MS: 2000, WS_SAVE_CONFLICT_WARN: 4,
       apiPut: (url, body, opts) => { net.puts.push({ url, body: JSON.parse(body), headers: { ...opts.headers } }); return net.put(body) },
       apiGet: (url) => { net.gets.push(url); return net.get(url) },

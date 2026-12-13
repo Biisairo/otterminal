@@ -152,8 +152,12 @@ test('V-ELR-10: 보이지 않는 창의 파일은 묻지 않는다', async ({ pa
   await expect.poll(() => probe.bodies.some(b => b.includes('e.txt')), { timeout: POLL_WAIT })
     .toBe(true);
 
-  await page.evaluate(async () => { await (window as any).app.layout.addWindow() });
-  await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 10000 });
+  // 일반 창으로 간다. Editor 창은 이제 화면에 없다 (FR-STAT-17).
+  await page.evaluate(() => {
+    const a: any = (window as any).app;
+    const plain = a.ws.windows.find((s: any) => s && !a.editor.isEditorWin(s));
+    if (plain) a.layout.switchWindow(plain.id);
+  });
   probe.bodies.length = 0;
   await resyncEditor(page);
   // **예외 (`TEST-16`)**: 그 경로를 **묻지 않음**을 잰다. 오지 않는 요청을

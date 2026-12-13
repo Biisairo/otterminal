@@ -23,7 +23,7 @@ class LayoutTabOps extends Controller {
     opts=ask;
     // UX_BATCH12_SRS FR-RTR-2: 닫은 탭 목록에 적는다. 커서·스크롤을 읽으므로 인스턴스를 놓기 전이다.
     this.app.layout.reopen._tabReopenNote(s,pn,tab);
-    if(gitTab) this.app.git.surfaces._gitDropView(tab.root,tab.gitView,tab.id);
+    if(gitTab) this.app.git.surfaces._gitDropView(this.app.editor.edRootOf(s),tab.gitView,tab.id);
     // REPO_FIX 03 E-4: 칸 1 이상의 인스턴스도 함께 거둔다.
     if(isEditor) this.app.slot.editorsDrop(tab.id);
     const toolId=tab.toolId;
@@ -100,10 +100,10 @@ class LayoutTabOps extends Controller {
        * 뒤라서, 취소를 눌러도 편집은 돌아오지 않는다.
        */
       if(opts.force) return opts;
-      const root=tab.root||'';
+      const root=this.app.editor.edRootOf(s);
       if(!this.app.git.surfaces._gitViewDirty(root,tab.gitView,true,tab.id)) return opts;
       return (async()=>{
-        const r=await this.app.tool._confirmClose(closeDirtyMsg(tab),{saveBtn:true});
+        const r=await this.app.tool._confirmClose(CLOSE_DIRTY_MSG,{saveBtn:true});
         if(!r) return null;
         // 저장이 실패하면 닫지 않는다 — 저장한 줄 알고 닫는 것이 곧 손실이다.
         if(r==='save'&&!await this.app.git.surfaces._gitViewSave(root,tab.gitView,tab.id)) return null;
@@ -117,7 +117,7 @@ class LayoutTabOps extends Controller {
       // 파일은 이미 없다.
       if(!editor || !editor._dirty || opts.force) return opts;
       return (async()=>{
-        const result=await this.app.tool._confirmClose(closeDirtyMsg(tab), { saveBtn: true });
+        const result=await this.app.tool._confirmClose(CLOSE_DIRTY_MSG, { saveBtn: true });
         // EDITOR_EXTERNAL_CHANGE_SRS FR-EXC-13: **저장이 실패하면 닫지 않는다.**
         // 위 Diff 경로가 이미 그렇게 한다 — 편집기 경로에만 그 가드가 없었다.
         //
@@ -152,6 +152,15 @@ class LayoutTabOps extends Controller {
   // 그 끝의 약속, 공통 처리로 이어가면 false.
   _closeTabLastInPane(s,rid,isActive,toolId,opts){
     s.layout=doRemove(s.layout,rid);
+    // FR-EDT-52·55·56: Editor 창은 pane 이 0이 되어도 남는다 — 창의 수명은
+    // 행의 수명이다 (FR-EDT-42). 빈 pane 을 남기지 않는 것과 창을 지우는 것은
+    // 다른 일이다.
+    if(!s.layout&&(this.app.editor.isEditorWin(s)||this.app.git.isChatWin(s))){ // CHAT_WINDOW_SRS FR-CW-4·13: 채팅 창도 같다
+      if(isActive){this.app.focus.setFocusState(null,s);this.app.focus.owner._focusWindow(s.id)}
+      this.app.render();
+      this.app.wsSave.save();
+      return true;
+    }
     if(!s.layout){
       // FR-BG-6f: 마지막 탭이 닫혀 창까지 사라지는 경로. 공통 처리에
       // 도달하지 못하고 조기 반환하므로 도구 처분을 여기서 마쳐야 한다.
@@ -206,6 +215,9 @@ class LayoutTabOps extends Controller {
     let s=this.app.ws.windows.find(x=>x.id===tgtWindowId);
     // FR-GIT-179: Git 창은 닫힌 창이다 — 분할 칸을 만들 수 없다.
     if(this.app.git.isGitWin(s)) return;
+    // FR-EDT-50·51: Editor 창에서 분할이 생기는 유일한 길은 드래그드롭이다.
+    // 단축키와 버튼은 이 자리에서 무시된다.
+    if(this.app.editor.isEditorWin(s)||this.app.git.isChatWin(s)) return; // CHAT_WINDOW_SRS FR-CW-11: 채팅 창도 같다
     const tgtPaneId=opts.targetPane||(tgtWindowId===this.app.ws.activeWindow?this.app.focused:null);
     if(!s||!tgtPaneId) return;
     let count=parseInt(opts.count,10); if(!Number.isFinite(count)||count<2) count=2;
@@ -367,18 +379,6 @@ class LayoutTabOps extends Controller {
   sbPanel(){ return this.sidebarPanel||(this.sidebarPanel=new SidebarPanel(this.app)) }
 
   _toggleSidebar(){this.setSidebarCollapsed(!this.sidebarCollapsed())}
-
-  sbShowTab(id){
-    if(!this.app.isMobile&&this.sidebarCollapsed()) this.setSidebarCollapsed(false);
-    if(this.app.isMobile&&!this.app.drawerOpen) this.app.mobile._toggleDrawer(true);
-    SidebarTabs.setTab(this.app,id);
-    this.app.render();
-  }
-
-  sbShows(id){
-    if(this.app.sbTab!==id) return false;
-    return this.app.isMobile?!!this.app.drawerOpen:!this.sidebarCollapsed();
-  }
 
   /**
    * PANEL_SURFACE_SRS FR-RAL-9·10: **사이드바가 지금 레일인가.**

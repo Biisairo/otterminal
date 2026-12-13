@@ -3,7 +3,7 @@ import { join } from 'path';
 
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, openGit, gitFixture, cleanGitFixture, focusExplorer } from './fixtures';
+import { test, expect, waitForInit, openGit, gitFixture, cleanGitFixture } from './fixtures';
 import { ED_SEL } from './editor';
 import { tmpPath, realPath } from './osenv';
 
@@ -34,7 +34,7 @@ async function reopen(page: Page) {
   await page.waitForFunction(() => !!(window as any).app?.ws, null, { timeout: 15000 });
 }
 
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 
 // constants.js 의 전역 상수 — <script> 로 로드되고 `const` 는 전역 렉시컬
 // 환경에 들어가므로 `window.X` 로는 잡히지 않는다. 맨 이름으로 읽는다
@@ -308,11 +308,10 @@ test.describe('묶음 K — 검색 루트의 배선', () => {
       .poll(async () => page.evaluate(async (p) => {
         const app = (window as any).app;
         await app.testing.edReconcile?.();
-        app.testing.repoPick(p);
-        return app.testing.repoSel() === p ? p : '';
+        await app.testing.edOpenWindow(p);
+        return app.testing.edSearchRoot();
       }, fx('basic')), { timeout: 15000 })
       .not.toBe('');
-    await focusExplorer(page);
   }
 
   // V-EKB-3: 활성 창을 **실제로** 읽는가.
@@ -367,11 +366,10 @@ test.describe('묶음 F·G — 고른 결과가 실제로 열린다', () => {
       .poll(async () => page.evaluate(async (p) => {
         const app = (window as any).app;
         await app.testing.edReconcile?.();
-        app.testing.repoPick(p);
-        return app.testing.repoSel() === p ? p : '';
+        await app.testing.edOpenWindow(p);
+        return app.testing.edSearchRoot();
       }, fx('basic')), { timeout: 15000 })
       .not.toBe('');
-    await focusExplorer(page);
   }
 
   // V-EQO-7: 빠른 열기에서 고르면 그 파일이 탭으로 열린다.
@@ -444,8 +442,8 @@ test.describe('묶음 K — 편집기 안에서의 키', () => {
       .poll(async () => page.evaluate(async (p) => {
         const app = (window as any).app;
         await app.testing.edReconcile?.();
-        app.testing.repoPick(p);
-        return app.testing.repoSel() === p ? p : '';
+        await app.testing.edOpenWindow(p);
+        return app.testing.edSearchRoot();
       }, fx('basic')), { timeout: 15000 })
       .not.toBe('');
 

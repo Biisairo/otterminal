@@ -60,8 +60,8 @@ Object.assign(Renderer.prototype, {
     }else if(at.type===TAB_TYPE_GIT){
       // 패널은 **(루트, 칸)마다** 있다 (FR-SVS-40·42 + FR-RTU-60). 루트는 **이 탭이
       // 있는 창**의 것이다 — 그리는 중인 창이 활성 창이 아닐 수 있다(슬롯).
-      const root=at.root||'';
-      // UX_BATCH12_SRS FR-RTB-7: Diff 탭은 탭마다 전용 패널이다.
+      const root=this.app.editor.isEditorWin(this._rWin)?this.app.editor.edRootOf(this._rWin):'';
+      // UX_BATCH12_SRS FR-RTB-7: Repo 창의 Diff 탭은 탭마다 전용 패널이다.
       const p=(root&&at.gitView==='diff')?this.app.repoWin.gitDiffPanelFor(root,slot,at):this.app.git.surfaces.gitPanelAt(root,slot);
       if(p.diffTabId) diffPanel=p;
       el=p.viewRoots.elFor(at.gitView);
@@ -146,20 +146,17 @@ Object.assign(Renderer.prototype, {
 
   /**
    * 아직 실리지 않은 화면 `name` 의 자리표시를 돌려주고 묶음을 싣기 시작한다. 부르는 쪽이 먼저
-   * `Screens.ready` 로 묻는다 — 탭 본문(`_mountTabBody`)과 사이드바(`_sbWait`)가 부른다.
+   * `Screens.ready` 로 묻는다 — 탭 본문(`_mountTabBody`)과 Editor 창의 사이드(`_rSide`)가 부른다.
    * 실리면 `app.render()` 를 한 번 부른다 — 그 그리기가 실제 본문을 붙인다. 실패는 기억하지 않는다(다음
    * 그리기가 다시 싣는다).
    *
    * 자리표시는 `_keep(key)` 로 자리마다 하나다. 쓰이지 않으면 그리기 끝에서 거둔다.
    */
-  _screenLoad(name){
-    if(this._screenLoads.has(name)) return;
-    this._screenLoads.add(name);
-    Screens.load(name).then(()=>{ this._screenLoads.delete(name); this.app.render() },()=>{ this._screenLoads.delete(name) });
-  },
-
   _screenHold(name,key){
-    this._screenLoad(name);
+    if(!this._screenLoads.has(name)){
+      this._screenLoads.add(name);
+      Screens.load(name).then(()=>{ this._screenLoads.delete(name); this.app.render() },()=>{ this._screenLoads.delete(name) });
+    }
     return this._keep(key,()=>{
       const el=document.createElement('div');
       el.className='ui-empty ui-empty-center';
@@ -263,7 +260,7 @@ Object.assign(Renderer.prototype, {
       const lab=tabEl.querySelector('.pn-tab-label');
       if(lab.textContent!==name) lab.textContent=name;
       const st=app.tool.work.tabState(tab.toolId);
-      stateIconSync(tabEl,st,tabEl.querySelector('.pn-tab-x'));
+      stateIconSync(tabEl,st,lab);
       // TAB_WIDTH_SRS FR-TBW-6 / D-5: **언제나** 붙인다 — 잘리지 않는 폭에서는
       // 보이지 않을 뿐이므로 해가 없다.
       tabEl.title=(tab.preview?REPO_PREVIEW_TITLE:name)+(tint?'\n'+tint.title:'');
@@ -278,7 +275,7 @@ Object.assign(Renderer.prototype, {
     const list=scroll.firstChild;
     this._place(list,kids);
     const aw=app.tool.life.aw();
-    const closed=app.git.isGitWin(aw);
+    const closed=app.git.isKindWin(aw);
     /**
      * UIUX_OVERHAUL_SRS FR-CHR-2·3: 고정 구. **가르는 것은 모드가 아니라
      * 컨트롤이다.**
@@ -287,8 +284,8 @@ Object.assign(Renderer.prototype, {
      *   분할 둘  FR-CHR-3 — 쪼개는 동작은 어느 창에서나 같은 자리다. `disabled`
      */
     this._place(tail,closed?[]:[this._keep(key+'/add',()=>this._makeTabAdd())]);
-    const actKids=[this._keep(key+'/more',()=>this._makeTabMore())];
-    for(const dir of ['horizontal','vertical']){
+    const actKids=[];
+    if(!app.editor.isEditorWin(aw)) for(const dir of ['horizontal','vertical']){
       const b=this._keep(key+'/split-'+dir,()=>this._makeSplitBtn(dir));
       b.disabled=closed;
       actKids.push(b);
@@ -301,7 +298,6 @@ Object.assign(Renderer.prototype, {
     UIKit.rove(kids,kids.includes(ae)?ae:kids.find(tabEl=>tabEl.classList.contains('active')));
     // UX-24: 탭이 늘거나 줄면 넘침을 다시 판정한다 (`_makePane` 의 표식).
     const pn=tabs.parentNode;
-    if(pn&&pn._revealTab) pn._revealTab(shown);
     if(pn&&pn._markTabOverflow) pn._markTabOverflow();
   },
 
@@ -360,6 +356,67 @@ Object.assign(Renderer.prototype, {
     this._wireBodyDrop(body,tabs,node);
     this._wirePaneFocus(el,node,slotOf);
     return el;
+  },
+
+  // FR-EXR-40~44 · UX-24 · FR-PRF-30: 탭 줄 여백의 더블클릭·넘침 표식·세로 휠.
+  _wireTabScroll(el,scroll,tail,node){
+    const app=this.app;
+    /**
+     * FR-EXR-40~44: 탭 바의 **빈 여백** 더블클릭이 새 탭을 연다.
+     *
+     * FR-EXR-41: 탭에서 올라온 이벤트는 그 탭의 것이다 — `:914`(고정)·`:922`
+     * (이름 변경)가 이미 쓰고 있고, 여백으로 읽으면 **이름을 고치려다 새 탭이
+     * 열린다.**
+     *
+     * FR-EXR-42: 자리는 활성 pane 이 아니라 **이 여백이 속한 pane** 이다
+     * (`addTabFocused` 는 `this.focused` 를 쓴다).
+     *
+     * FR-EXR-44: Editor·Git 창에서는 `addTab` 이 스스로 거절한다 — `+` 를 두지
+     * 않는 조건과 같은 불변식이며(FR-GIT-179·FR-EDT-54) 여기 다시 적지 않는다.
+     */
+    const onBlank=e=>{
+      if(e.target.closest('.pn-tab,.pn-tab-add'))return;
+      const n=node(); if(!n)return;
+      e.stopPropagation();
+      app.layout.tabAdd.addTab(n.id,'terminal');
+    };
+    scroll.addEventListener('dblclick',onBlank);
+    tail.addEventListener('dblclick',onBlank);
+    /**
+     * 로드맵 M7 `UX-24`: 탭이 넘치면 **그 사실이 보인다.** 스크롤바를 감춘 채
+     * (`.pn-tabs::-webkit-scrollbar{height:0}`) 아무 표시가 없어 화면 밖의 탭을
+     * 찾을 계기가 없었다. 넘친 쪽을 속성으로 적고 CSS 가 가장자리를 흐린다;
+     * 세로 휠은 가로로 구른다 — 가로 휠이 없는 마우스가 대부분이다.
+     */
+    const markOverflow=()=>{
+      const left=scroll.scrollLeft>0;
+      const right=scroll.scrollLeft+scroll.clientWidth<scroll.scrollWidth-1;
+      const v=left&&right?'both':left?'left':right?'right':'';
+      if(v) scroll.dataset.overflow=v; else delete scroll.dataset.overflow;
+    };
+    scroll.addEventListener('scroll',markOverflow,{passive:true});
+    scroll.addEventListener('wheel',e=>{
+      if(e.deltaX||!e.deltaY||scroll.scrollWidth<=scroll.clientWidth)return;
+      e.preventDefault();
+      scroll.scrollLeft+=e.deltaY;
+    },{passive:false});
+    /**
+     * FR-PRF-30: **만든 관측자를 잡는다.**
+     *
+     *   이전 동작: `new ResizeObserver(markOverflow).observe(tabs)` — 어디에도
+     *             저장되지 않아 `disconnect()` 할 길이 자체가 없었다
+     *   새  동작: 골격에 얹고 `_domGC()` 가 골격을 거둘 때 함께 끊는다
+     *   이유:     같은 파일군의 다른 여덟 자리는 전부 참조를 든다 —
+     *             **이 한 자리만 규약 밖**이었고, 그러면 다음 사람이 어느 쪽이
+     *             규칙인지 알 수 없다 (`AUDIT-fe-ui.md` M-6)
+     *
+     * `_markTabOverflow` 를 같은 방식으로 이미 얹고 있으므로 자리가 하나다.
+     */
+    if(typeof ResizeObserver!=='undefined'){
+      el._tabOverflowRo=new ResizeObserver(markOverflow);
+      el._tabOverflowRo.observe(scroll);
+    }
+    el._markTabOverflow=markOverflow;
   },
 
   _buildSp(n,path){

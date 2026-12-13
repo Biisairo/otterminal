@@ -362,7 +362,11 @@ class WsSyncController extends Controller {
     // 갱신하지 않으면 재조정이 낡은 `editors` 를 딛어, 다른 브라우저가(또는
     // git 핀 연동이) 만든 행의 창이 생기지 않고 지워진 행의 창이 남는다.
     if(this.app.editors&&sv.editors) this.app.editor.sync._edPatchList(sv.editors.list);
-    this.app.editor.sync._edReconcile();
+    if(this.app.editor.sync._edReconcile(sv.windows)) changed=true;
+    // 재조정이 같은 루트의 창을 새 id 로 만들었을 수 있다 — 그때 활성 창을
+    // **루트로** 다시 찾는다. 아래 폴백보다 먼저여야 한다: 폴백은 id 가 없으면
+    // 일반 창을 고르므로, 여기서 잇지 않으면 방금 연 Repo 창을 잃는다.
+    this.app.editor.pane._edKeepActive(sv);
     // FR-EDT-45: 활성 창의 폴백은 Editor 창이 아니다 (첫 로드와 같은 한 자리).
     this.app.layout.winState._fallbackActiveWindow(sv);
     return changed;
@@ -403,7 +407,9 @@ class WsSyncController extends Controller {
    * 판정의 근거는 **이 채택 이전의** 기억이다 (`seenBefore`, FR-OPL-10).
    */
   _mergeUnseen(sv,seenBefore){
-    if(!mergeUnseenLayout(this.app.ws.windows,sv.windows,seenBefore)) return false;
+    // FR-OPL-14: 판정의 목록은 위에서 스냅샷으로 갈아 끼운 것이다(FR-EDT-20·43).
+    const edWant=new Set(this.app.editor.edOn()?this.app.editor.edRoots():[]);
+    if(!mergeUnseenLayout(this.app.ws.windows,sv.windows,seenBefore,this.app.editor.edOn()?(r=>edWant.has(r)):null)) return false;
     // FR-OPL-9 (= FR-WSC-13): 화면에만 남기면 다음 새로고침에서 사라진다.
     // 되얹은 창이 활성 창 폴백보다 뒤에 왔다 — 폴백이 고른 창이 그 창이어야
     // 했을 수 있으므로 다시 본다. `_viewRestore` 의 활성 창 복원이 있으나 그것은

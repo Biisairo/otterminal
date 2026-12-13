@@ -117,24 +117,24 @@ class GitSelection extends GitPart {
    *
    * **표면이 둘이다** (REPO_TAB_UNIFY_SRS FR-RTU-73).
    *
-   *   `root` 있음             본문에 그 뷰의 탭을 연다. 없으면 만든다
-   *   옛 Git 창(`root` 없음)  고정 탭 7개 중 하나를 활성화한다 (FR-GIT-28)
+   *   Repo 창(`this.root` 있음)  본문에 그 뷰의 탭을 연다. 없으면 만든다
+   *   옛 Git 창(`root` 없음)     고정 탭 7개 중 하나를 활성화한다 (FR-GIT-28)
    *
-   * Changes 는 **사이드에만** 있으므로(FR-RTU-32) 탭으로 열지 않고
+   * Changes 는 Repo 창에서 **사이드에만** 있으므로(FR-RTU-32) 탭으로 열지 않고
    * 사이드를 그쪽으로 돌린다 — 그러지 않으면 "Changes 를 열었는데 아무 일도
    * 없다" 가 된다.
    */
   openView(view){
     const app=this.app;
     if(this.p.root){
-      if(view===REPO_SIDE_CHANGES){ app.layout.tabOps.sbShowTab(GIT_TAB_ID); app.editor.repoPick(this.p.root); return }
+      const w=app.editor.edWindowFor(this.p.root); if(!w) return;
+      if(view===REPO_SIDE_CHANGES){ app.editor.pane.edSetSide(w,REPO_SIDE_CHANGES); return }
       // UX_BATCH12_SRS FR-RTB-2·3·7: Diff 는 대상을 든 탭이다 — 지금 칸에 미리보기로 연다.
       // 대상이 없으면(진입점 아이콘) 아래 옛 길이 창의 Diff 탭으로 간다.
       const f=view==='diff'&&this._diffTarget();
       if(f){app.repoWin.gitDiffOpen(this.p.root,f,{preview:true,commit:!!this.p.commitFile});return}
-      const at=app.editor.pane.edTarget(); if(!at) return;
-      const rid=at.rid;
-      app.layout.tabAdd.addTab(rid,TAB_TYPE_GIT,{gitView:view,windowId:at.w.id,root:this.p.root});
+      const rid=app.editor.pane.edEnsurePane(w); if(!rid) return;
+      app.layout.tabAdd.addTab(rid,TAB_TYPE_GIT,{gitView:view,windowId:w.id});
       // FR-RTU-83: 모바일은 사이드(Changes)에 서서 이 부름을 낸다. 본문의 칸을
       // 가리키지 않으면 diff 탭은 생기고 화면은 Changes 그대로다.
       app.mobile.mobileShowPane(rid,{render:true});
@@ -181,8 +181,8 @@ class GitSelection extends GitPart {
     const abs=this.p.poll.absPath(f);
     const has=(app.editor?.edEntries?app.editor.edEntries():[]).some(e=>e&&e.path===abs);
     const go=()=>{
-      app.layout.tabOps.sbShowTab(GIT_TAB_ID);
-      app.editor.repoPick(abs);
+      const w=app.editor.edWindowFor&&app.editor.edWindowFor(abs);
+      if(w) app.layout.switchWindow(w.id);
     };
     const acts=has
       ? [{label:GIT_DIR_ENTRY_GO,title:GIT_DIR_ENTRY_GO_TITLE,run:go}]

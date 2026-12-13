@@ -124,6 +124,52 @@ test.describe('레이아웃 프리셋과 Editor 창', () => {
     }).catch(() => { /* 페이지가 이미 닫혔으면 할 일이 없다 */ });
   });
 
+  test('Editor 창이 활성이어도 layout:null 이 저장되지 않는다', async ({ page }) => {
+    await waitForInit(page);
+    await settingsBuilt(page);
+    const got = await page.evaluate(() => {
+      const a = (window as any).app;
+      (window as any).layoutPresets.length = 0;
+      const ed = a.testing.edWindows()[0];
+      a.layout.switchWindow(ed.id);
+      a.testing.savePreset();
+      const list = (window as any).layoutPresets;
+      return {
+        activeIsEditor: a.testing.isEditorWin(a.testing.aw()),
+        edHasLayout: !!ed.layout,
+        count: list.length,
+        layouts: list.map((p: any) => p.layout),
+      };
+    });
+    // 전제 — 활성 창이 Editor 창이고 그 창에는 pane 이 없다 (FR-EDT-55).
+    expect(got.activeIsEditor).toBe(true);
+    expect(got.edHasLayout).toBe(false);
+    // 저장됐다면 그것은 일반 창의 것이다. layout:null 은 남지 않는다.
+    expect(got.layouts.every((l: unknown) => l !== null)).toBe(true);
+    expect(got.count).toBe(1);
+  });
+
+  test('저장할 일반 창이 없으면 저장하지 않고 사유를 남긴다', async ({ page }) => {
+    await waitForInit(page);
+    await settingsBuilt(page);
+    const got = await page.evaluate(() => {
+      const a = (window as any).app;
+      (window as any).layoutPresets.length = 0;
+      const ed = a.testing.edWindows()[0];
+      a.layout.switchWindow(ed.id);
+      // 일반 창이 하나도 없는 상태는 delWindow 의 과도 상태뿐이므로 그 자리를
+      // 대신 세운다 — 재는 것은 "대상이 없을 때의 처신" 이다.
+      const real = a.testing.plainWindows;
+      a.testing.plainWindows = () => [];
+      a.testing.savePreset();
+      a.testing.plainWindows = real;
+      const msg = document.querySelector('#panel-presets .preset-msg');
+      return { count: (window as any).layoutPresets.length, msg: msg ? msg.textContent : '' };
+    });
+    expect(got.count).toBe(0);
+    expect(got.msg).toBeTruthy();
+  });
+
   test('layout 이 빈 프리셋을 불러와도 창이 고아가 되지 않는다', async ({ page }) => {
     await waitForInit(page);
     const got = await page.evaluate(async () => {
@@ -138,7 +184,7 @@ test.describe('레이아웃 프리셋과 Editor 창', () => {
         isNew: !before.includes(w.id),
         hasLayout: !!w.layout,
         // 창 필터(FR-EDT-49)를 그대로 태운다 — 여기서 지워지면 도구만 남는다.
-        survives: a.ws.windows.filter((s: any) => s && s.layout)
+        survives: a.ws.windows.filter((s: any) => s && (s.layout || a.testing.isEditorWin(s)))
           .some((s: any) => s.id === w.id),
       };
     });

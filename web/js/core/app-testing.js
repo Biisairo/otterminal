@@ -6,7 +6,7 @@
  * e2e 가 프론트의 private 상태를 **507곳에서 86파일에 걸쳐** 직접 만지고 있었다
  * (`05-test.md TEST-6`). 대가는 둘이다:
  *
- *   ① 리팩터가 결함이 아니라 **이름 변경**으로 깨진다. 이름 하나를 고치려면
+ *   ① 리팩터가 결함이 아니라 **이름 변경**으로 깨진다. `edWindows` 를 고치려면
  *     33곳의 e2e 를 함께 열어야 하고, 그러면 그 리팩터의 diff 에서 "무엇이
  *     바뀌었나" 가 보이지 않는다
  *   ② e2e 가 **무엇을 계약으로 여기는지** 아무도 모른다. 114개 이름 중 어느
@@ -43,8 +43,8 @@
 const APP_TESTING_NAMES = [
   // ── 창·칸·탭 (layout) ──
   //
-  // 창 목록과 그 안의 칸·탭. `aw` 는 활성 창, `plainWindows` 는 옛 Git 창을 뺀 것이다.
-  'tool.life.aw', 'layout._mkWindow', 'git.plainWindows', 'flattenPanes', 'git.isGitWin',
+  // 창 목록과 그 안의 칸·탭. `aw` 는 활성 창, `plainWindows` 는 Editor·Git 을 뺀 것이다.
+  'tool.life.aw', 'layout._mkWindow', 'git.plainWindows', 'flattenPanes', 'editor.isEditorWin', 'git.isGitWin',
   '_lastPlainWindow', 'layout.dnd.moveTabToPane', 'layout.dnd.moveTabToWindow', 'layout.tabAdd._findEditorTab', 'slot.slotFocused',
   'slot.slotWindow', 'slot.ops.slotRenderFlush', '_slotRenderPending', 'windowFocused',
   '_windowFocusOwner', 'tool._confirmClose', 'drag',
@@ -54,17 +54,17 @@ const APP_TESTING_NAMES = [
 
   // ── 편집기·탐색기 (editor) ──
   //
-  // 왼쪽 패널의 Git·탐색기와 편집기 탭. `editors` 는 목록의 원본 자료구조다 (D-ATC-5).
+  // Repo 창의 좌우 두 표면. `editors` 는 목록의 원본 자료구조다 (D-ATC-5).
   'editor.search._edActiveEditor', 'editor.open.edActiveTree', 'editor.file._edConfirm', 'editor.open.edDirtyDiff', '_edDocs', 'editor._edHome',
-  'editors', 'editor.section.edMutate', 'editor.edNotes', '_edOff', 'editor.file.edOpenFile', 'editor.repoSel', 'editor.repoPick',
-  'editor.search._edQuickOpen', 'editor.sync._edReconcile', 'editor.section.edRemove', 'editor.search._edSearchOpen', 'editor.search._edSearchRoot',
-  'edStores', '_edTrees', 'editor.open._edVisibleTrees', 'layout.tabOps.sbShowTab',
-  'layout.winState._migrateKindWindows', 'layout.winState.recoveredName',
+  'editors', 'editor.section.edMutate', 'editor.edNotes', '_edOff', 'editor.file.edOpenFile', 'editor.open.edOpenWindow',
+  'editor.search._edQuickOpen', 'editor.sync._edReconcile', 'editor.section.edRemove', 'editor.edRootOf', 'editor.search._edSearchOpen', 'editor.search._edSearchRoot',
+  'editor.pane.edSetSide', 'edStores', '_edTrees', 'editor.open._edVisibleTrees', 'editor.edWindowFor', 'editor.edWindows',
   // 같은 구멍 (FR-FMB-45a). 사이드의 **폭**은 탭 선택과 다른 축이다 (REPO_SIDE_WIDTH_SRS).
   // M9_SRS FR-M9-24: 보던 자리의 기록. 검사가 재는 것은 **자리 셋**과 두 더미의
   // 길이다 — 화면만 보면 "돌아갔다" 와 "새로 갔다" 를 가를 수 없다.
   'focus._navPlace', 'focus._navCounts',
-  'editor.pane.edEnsurePane', 'editor.open.edStore', 'editor.open.edTree',
+  'editor.pane.edEnsurePane', 'editor.pane.edSideOf', 'editor.pane.edSideWidth',
+  'editor.pane.edSetSideWidth', 'editor.pane._edMigrateSideWidth', 'editor.open.edStore', 'editor.open.edTree',
   // UI_POLISH_SRS TC-UIP-10: 저장소 추가 후보의 첫 줄이 될 포커스 터미널의 cwd.
   'editor.section._edTermCwd',
 
@@ -90,9 +90,9 @@ const APP_TESTING_NAMES = [
   // ── 사이드바·상태바 (sidebar) ──
   //
   // 탭과 레일, 그리고 하단 상태바.
-  '_sbJumpTo', 'layout.tabOps.sbRail', '_sbSetTab', 'sbTab', 'layout.tabOps.setSidebarCollapsed',
+  'sbBusy', '_sbJumpTo', 'layout.tabOps.sbRail', '_sbSetTab', 'sbTab', 'layout.tabOps.setSidebarCollapsed',
   // PANEL_DOCK_SRS: 패널의 좌우 자리.
-  'layout.dock.panelDock', 'layout.dock.setPanelDock',
+  'layout.dock.panelDock', 'layout.dock.setPanelDock', 'layout.dock.repoSideDock', 'layout.dock.setRepoSideDock',
   // PANEL_LAYOUT_SRS: 새 탭의 시작값으로 쓰는 저장 레이아웃.
   'layout.dock.saveLayout', 'layout.dock.resetLayout',
   'statusbar.updateStatusBar', '_stats',

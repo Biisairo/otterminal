@@ -61,53 +61,6 @@ test.describe('UX 일관성 묶음', () => {
     await expect(tab.locator('.state-icon')).toHaveCount(0, { timeout: 10000 });
     await expect(row.locator('.state-icon')).toHaveCount(0);
   });
-
-  test('TC-UXC-13 (FR-UXC-56): 상태가 있는 쉬는 창 행은 이름이 상태 아이콘 앞까지 쓰고, hover 때만 동작이 자리를 비운다', async ({ page }) => {
-    await waitForInit(page, { mode: 'desktop' });
-    const pid = await page.locator('#area .pn.focused .pn-tab.active').getAttribute('data-toolid');
-    const sid = await page.evaluate(() => (window as any).app.testing.aw().id);
-    await page.evaluate(() => (window as any).app.layout.addWindow());
-    const row = page.locator(`#windows .si[data-sid="${sid}"]`);
-    await expect(row).not.toHaveClass(/\bactive\b/);
-    await page.evaluate((t: string | null) => (window as any).app.testing.onToolActivity({ toolId: t, state: 'working', tool: 'claude' }), pid);
-    await expect(row.locator('.state-icon.working')).toHaveCount(1);
-    await page.mouse.move(0, 0);
-    const rest = await row.evaluate((el) => {
-      const r = (s: string) => (el.querySelector(s) as HTMLElement).getBoundingClientRect();
-      return { row: el.getBoundingClientRect().right, name: r('.sbl-name').right, icon: r('.state-icon') };
-    });
-    expect(rest.row - rest.icon.right, '상태 아이콘이 행 오른쪽 끝에 서지 않는다').toBeLessThanOrEqual(12);
-    expect(rest.icon.left - rest.name, '이름과 아이콘 사이가 비었다').toBeLessThanOrEqual(12);
-    await row.hover();
-    await expect(row.locator('.sbl-more')).toBeVisible();
-    await expect(row.locator('.sbl-x')).toBeVisible();
-    const hov = await row.evaluate((el) => {
-      const r = (s: string) => (el.querySelector(s) as HTMLElement).getBoundingClientRect();
-      return { name: r('.sbl-name').right, icon: r('.state-icon'), more: r('.sbl-more').left, x: r('.sbl-x').left };
-    });
-    expect(hov.icon.right).toBeLessThanOrEqual(hov.more);
-    expect(hov.name).toBeLessThanOrEqual(hov.icon.left);
-    expect(hov.more).toBeLessThan(hov.x);
-  });
-
-  test('TC-UXC-14 (FR-UXC-57): 탭의 상태 아이콘은 × 와 한 자리를 나눠 이름 폭을 줄이지 않는다', async ({ page }) => {
-    await waitForInit(page, { mode: 'desktop' });
-    const tab = page.locator('#area .pn.focused .pn-tab.active');
-    const pid = await tab.getAttribute('data-toolid');
-    await page.mouse.move(0, 0);
-    const size = () => tab.evaluate((el) => ({ tab: el.getBoundingClientRect().width, label: (el.querySelector('.pn-tab-label') as HTMLElement).getBoundingClientRect().width }));
-    const before = await size();
-    await page.evaluate((t: string | null) => (window as any).app.testing.onToolActivity({ toolId: t, state: 'working', tool: 'claude' }), pid);
-    await expect(tab.locator('.state-icon.working')).toBeVisible();
-    await expect(tab.locator('.pn-tab-x')).toBeHidden();
-    expect(await size()).toEqual(before);
-    const order = await tab.evaluate((el) => [...el.children].map((c) => c.className.split(' ')[0]));
-    expect(order.indexOf('state-icon')).toBeGreaterThan(order.indexOf('pn-tab-label'));
-    await tab.hover();
-    await expect(tab.locator('.pn-tab-x')).toBeVisible();
-    await expect(tab.locator('.state-icon')).toBeHidden();
-    expect(await size()).toEqual(before);
-  });
 });
 
 const cmd = (request: any, action: string, args: Record<string, unknown> = {}) =>
@@ -235,7 +188,7 @@ test.describe('행 메뉴 (FR-UXC-10~17)', () => {
 
   test('TC-UXC-5: 저장소 행 메뉴 — 고정 행의 목록에서 제거는 사유와 함께 비활성', async ({ page }) => {
     await gotoWithEditors(page);
-    await page.locator('.sb-tab[data-panel="git"]').click();
+    await page.locator('.sb-tab[data-panel="repo"]').click();
     const fixed = page.locator('#repo-root .sbl-item').first();
     await expect(fixed).toBeVisible({ timeout: 15000 });
     await fixed.click({ button: 'right' });
@@ -293,7 +246,7 @@ test.describe('모바일 행 메뉴 (FR-UXC-17)', () => {
   test('TC-UXC-7: 선택되지 않은 창 행에는 × 가 없고, 길게 누르면 메뉴가 선다', async ({ page, request }) => {
     await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 } });
     const w2 = await newWindow(request);
-    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
+    await page.locator('#m-drawer-toggle').click();
     await expect(page.locator('body')).toHaveClass(/drawer-open/);
     await expect.poll(() => page.locator('#sidebar').evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBe(0);
     const row = page.locator(`#windows .si[data-sid="${w2}"]`);
@@ -386,7 +339,7 @@ test.describe('탭 메뉴 (FR-UXC-20~23)', () => {
     }, [w2, m.toolId])).toBe(true);
   });
 
-  test('TC-UXC-8 (FR-WSU-5): 편집기 탭도 분할·새 탭을 쓸 수 있다', async ({ page, request }) => {
+  test('TC-UXC-8: Repo 창의 분할·새 탭은 사유와 함께 비활성', async ({ page, request }) => {
     const made = tmpPath('otter-uxc8-' + process.pid);
     mkdirSync(made, { recursive: true });
     const root = realPath(made);
@@ -395,12 +348,13 @@ test.describe('탭 메뉴 (FR-UXC-20~23)', () => {
     await waitForInit(page);
     await switchToEditorRoot(page, r);
     await page.evaluate((p) => (window as any).app.testing.edOpenFile(p, { pin: true }), r + '/a.txt');
-    const tab = page.locator('#area .pn.focused .pn-tab:not([data-toolid])').first();
+    const tab = page.locator('#area .pn.focused .pn-tab').first();
     await expect(tab).toBeVisible({ timeout: 15000 });
     await tab.click({ button: 'right' });
     await expect(page.locator(TAB_MENU)).toBeVisible();
-    for (const id of ['new', 'split-h', 'split-v']) {
-      await expect(tabItem(page, id)).not.toHaveClass(/disabled/);
+    for (const id of ['new', 'split-h', 'split-v', 'move', 'background', 'copy-path']) {
+      await expect(tabItem(page, id)).toHaveClass(/disabled/);
+      await expect(tabItem(page, id)).toHaveAttribute('title', /.+/);
     }
     rmTree(made);
   });
@@ -469,7 +423,7 @@ test.describe('툴팁 (FR-UXC-30~33)', () => {
 
   test('TC-UXC-9: 모바일에서는 툴팁이 서지 않는다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 } });
-    const el = page.locator('#m-search-btn');
+    const el = page.locator('#m-drawer-toggle');
     await expect(el).toHaveAttribute('title', /.+/);
     await el.hover();
     // **예외 (`TEST-16`)**: 재는 것이 "툴팁이 서지 않음" 이다 — 기다릴 신호가 없으므로 지연(300ms)보다 넉넉히 준다.
@@ -484,6 +438,6 @@ test.describe('툴팁 문구 (FR-UXC-34)', () => {
     await waitForInit(page);
     await expect(page.locator('#add-group')).toHaveAttribute('title', '새 창 그룹');
     await expect(page.locator('#settings-btn')).toHaveAttribute('title', '설정');
-    expect(await page.evaluate('TIP_SLOT_COUNT')).toBe('창 칸: ');
+    expect(await page.evaluate('TIP_SIDEBAR_CLOSE')).toBe('사이드바 닫기');
   });
 });

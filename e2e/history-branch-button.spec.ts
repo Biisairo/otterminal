@@ -32,10 +32,10 @@ async function openView(page: Page, repo: string, view: string, cls: RegExp) {
   // REPO_TAB_UNIFY_SRS: 창의 모양이 바뀌었다 — `Changes` 는 **사이드**에 살고
   // 나머지 여섯 뷰는 **본문 탭**으로 필요할 때 열린다 (FR-RTU-30·32). 스펙들이
   // "탭을 클릭한다" 로 뷰를 고르므로 여기서 여섯을 미리 세운다.
-  await page.waitForSelector('#sidebar .ed-side:visible', { timeout: 15000 });
+  await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
   await page.evaluate(() => {
     const a = (window as any).app;
-    a.testing.sbShowTab('git');
+    a.testing.edSetSide(a.testing.aw(), 'changes');
     const p = a.gitPanel;
     for (const v of ['diff', 'history', 'branches', 'stash', 'console', 'worktrees', 'submodules']) p.selection.openView(v);
   });
@@ -43,7 +43,7 @@ async function openView(page: Page, repo: string, view: string, cls: RegExp) {
   // FR-RTU-32: `Changes` 는 본문 탭이 아니라 창의 **사이드**다 — `openGit` 이 이미
   // 그리로 돌려 두었으므로 보이는지만 확인한다.
   if (view === 'changes') {
-    await expect(page.locator('#sidebar .ed-side .git-view.git-changes'))
+    await expect(page.locator('#area .ed-side .git-view.git-changes'))
       .toBeVisible({ timeout: 10000 });
     return;
   }
@@ -57,7 +57,7 @@ const openChanges = (page: Page, repo: string) =>
   openView(page, repo, 'changes', /git-changes/);
 
 const hist = (page: Page) => page.locator('#area .pn-body .git-view.git-history');
-const changes = (page: Page) => page.locator('#sidebar .ed-side .git-view.git-changes');
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const brBtn = (page: Page) => hist(page).locator('.git-hist-branch');
 const create = (page: Page) => page.locator('#git-br-create .gbc-box');
 

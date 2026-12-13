@@ -255,7 +255,15 @@ Object.assign(LspClient.prototype, {
   // 그 파일을 품은 Editor 루트. 등록된 루트 중 가장 긴 것이 답이다 — 루트가
   // 겹쳐 있을 때 짧은 쪽을 고르면 언어 서버가 엉뚱한 저장소를 읽는다.
   _lspRootOfPath(path){
-    return this.app.editor.edRootForPath(path);
+    let best='';
+    for(const w of this.app.editor.edWindows()){
+      const r=w.editor&&w.editor.root;
+      if(!r) continue;
+      // 구분자를 `/` 로 굳히지 않는다 — Windows 에서는 어떤 루트도 걸리지 않아
+      // 이 함수가 빈 값을 내고, 그러면 코드 탐색이 통째로 서지 않는다.
+      if(pathUnder(r,path)&&r.length>best.length) best=r;
+    }
+    return best;
   },
 
   // ── 설치 제안 (묶음 G · M5) ──

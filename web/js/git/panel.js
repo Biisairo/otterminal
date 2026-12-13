@@ -35,7 +35,7 @@ class GitPanel {
   /**
    * REPO_TAB_UNIFY_SRS FR-RTU-60: 패널은 **(루트, 칸)마다** 하나다.
    *
-   * `root` 는 이 패널의 저장소 루트다. 빈 문자열은 **옛 Git 창**의
+   * `root` 는 이 패널이 속한 Repo 창의 루트다. 빈 문자열은 **옛 Git 창**의
    * 것이며(마이그레이션 전까지 공존한다, FR-RTU-70) 그 창이 사라지면 함께
    * 사라진다.
    *
@@ -130,7 +130,8 @@ class GitPanel {
    *
    * **소유자가 둘로 갈린다** (REPO_TAB_UNIFY_SRS FR-RTU-60·65).
    *
-   *   `root` 있음           루트가 곧 저장소다. **바뀌지 않는다**
+   *   Repo 창(`root` 있음)  창의 루트가 곧 저장소다. **바뀌지 않는다** — 창
+   *                          하나가 저장소 하나이므로 갈아탈 대상이 없다
    *   옛 Git 창             사용자가 사이드바에서 고른 리포이며 창 레코드
    *                          (`w.git.repo`)가 그것을 든다 (FR-GIT-29)
    *
@@ -146,7 +147,7 @@ class GitPanel {
   // ── 리포 전환과 수명 (옛 panel-life.js) — 이 패널이 지금 무엇을 보고 있으며 그것이 유효한가 ──
 
   setRepo(path){
-    // FR-RTU-60: `root` 가 있는 패널은 저장소가 **고정**이다 (루트가 그것이다) —
+    // FR-RTU-60: Repo 창의 패널은 저장소가 **고정**이다 (창의 루트가 그것이다) —
     // 갈아탈 대상이 없으므로 전환도 없다. 그 값은 `repo` getter 가 준다.
     if(this.root) return;
     const w=this.app.git.gitWindow(); if(!w) return;

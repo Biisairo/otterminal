@@ -6,14 +6,16 @@
  *
  * **이 파일은 첫 페인트 전에 돈다** (FR-PLY-22). 그래서 `constants.js`·`PrefStore` 를 쓸 수
  * 없고, 키 이름과 폭 범위를 여기 적는다. 키 이름은 `STORE_KEYS` 와 같은지 단위 시험이 본다.
- * 폭 범위는 `SIDEBAR_W_*`·`AGENTS_W_*`(constants.js)와 같다.
+ * 폭 범위는 `SIDEBAR_W_*`·`AGENTS_W_*`(constants.js)·`REPO_SIDE_W_*`(constants-editor.js)와 같다.
  */
 const PLY_KEYS = Object.freeze({
   seeded: 'layoutSeeded',
   saved: 'panelLayout',
   panelDock: 'panelDock',
+  repoSideDock: 'repoSideDock',
   sidebarWidth: 'sidebarWidth',
   sidebarCollapsed: 'sidebarCollapsed',
+  repoSideWidth: 'repoSideWidth',
   agentsWidth: 'agentsWidth',
   agentsPanelOpen: 'agentsPanelOpen',
 });
@@ -21,6 +23,7 @@ const PLY_KEYS = Object.freeze({
 const PLY_RANGE = Object.freeze({
   sidebar: [100, 400],
   activity: [160, 480],
+  repoSideW: [100, 520],
 });
 
 // FR-PLY-30: 업데이트 전에 localStorage 에 살던 키. 옮긴 뒤 지운다.
@@ -48,6 +51,7 @@ function layoutParse(raw) {
   if (!o || typeof o !== 'object' || Array.isArray(o) || o.v !== 1) return null;
   const out = { v: 1 };
   if (plyDockOk(o.dock)) out.dock = { left: o.dock.left.slice(), right: o.dock.right.slice() };
+  if (o.repoSide === 'left' || o.repoSide === 'right') out.repoSide = o.repoSide;
   const part = (name, flag) => {
     const p = o[name];
     if (!p || typeof p !== 'object') return;
@@ -57,6 +61,7 @@ function layoutParse(raw) {
     out[name] = q;
   };
   part('sidebar', 'collapsed');
+  part('repoSideW', '');
   part('activity', 'open');
   return out;
 }
@@ -65,6 +70,7 @@ function layoutParse(raw) {
 function layoutCapture(st, innerWidth) {
   const out = { v: 1 };
   if (plyDockOk(st.dock)) out.dock = { left: st.dock.left.slice(), right: st.dock.right.slice() };
+  if (st.repoSide === 'left' || st.repoSide === 'right') out.repoSide = st.repoSide;
   const part = (name, px, flag, val) => {
     const q = {};
     const r = plyRatio(px, innerWidth);
@@ -73,6 +79,7 @@ function layoutCapture(st, innerWidth) {
     if (Object.keys(q).length) out[name] = q;
   };
   part('sidebar', st.sidebarPx, 'collapsed', st.sidebarCollapsed);
+  part('repoSideW', st.repoSidePx, '', false);
   part('activity', st.activityPx, 'open', st.activityOpen);
   return out;
 }
@@ -85,9 +92,12 @@ function layoutSeedEntries(lay, innerWidth) {
     return String(Math.max(lo, Math.min(hi, Math.round(ratio * innerWidth))));
   };
   if (lay.dock) out.push([PLY_KEYS.panelDock, JSON.stringify(lay.dock)]);
+  if (lay.repoSide) out.push([PLY_KEYS.repoSideDock, lay.repoSide]);
   const sb = lay.sidebar || {};
   if (sb.ratio !== undefined) out.push([PLY_KEYS.sidebarWidth, px('sidebar', sb.ratio)]);
   if (sb.collapsed) out.push([PLY_KEYS.sidebarCollapsed, '1']);
+  const rs = lay.repoSideW || {};
+  if (rs.ratio !== undefined) out.push([PLY_KEYS.repoSideWidth, px('repoSideW', rs.ratio)]);
   const ag = lay.activity || {};
   if (ag.ratio !== undefined) out.push([PLY_KEYS.agentsWidth, px('activity', ag.ratio)]);
   if (typeof ag.open === 'boolean') out.push([PLY_KEYS.agentsPanelOpen, ag.open ? '1' : '0']);
@@ -103,6 +113,7 @@ function layoutFromLegacy(get, innerWidth) {
   try { dock = JSON.parse(v.panelDock) } catch (e) { dock = null }
   const st = {
     dock,
+    repoSide: v.repoSideDock,
     sidebarCollapsed: v.sidebarCollapsed === '1',
     activityPx: parseInt(v.agentsWidth, 10),
     activityOpen: v.agentsPanelOpen === '1',
