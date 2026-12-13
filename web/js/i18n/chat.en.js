@@ -21,6 +21,7 @@ I18N.register('en', {
   'chat.made_by': 'Created by {name}',
   'chat.err_notify': 'Change notification level',
   'chat.people': 'People',
+  'chat.log_empty': 'No messages yet',
   'chat.kill': 'Force delete',
   'chat.kick': 'Kick',
   'chat.kill_what': 'Force delete {n} room(s): {list}',

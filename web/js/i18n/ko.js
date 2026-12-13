@@ -840,6 +840,7 @@ I18N.register('ko', {
   'chat.no_mine': '들어간 대화가 없습니다',
   'chat.online': '온라인',
   'chat.no_rooms': '열린 방이 없습니다',
+  'chat.no_online': '온라인 참가자가 없습니다',
   'chat.me': '나',
   'chat.name_remote': '{node} › {tab}',
   'chat.human': '사람',
