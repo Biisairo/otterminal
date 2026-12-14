@@ -787,8 +787,8 @@
           <div class="ds-row"><span data-i18n="html.eg_name"></span><code id="eg-handle" class="eg-fp"></code></div>
           <div class="ds-hint" data-i18n="html.eg_name_hint"></div>
           <div class="ds-row"><span data-i18n="html.eg_port"></span><input type="number" class="ds-num" id="eg-port" min="1" max="65535"></div>
-          <div class="ds-row"><span data-i18n="html.eg_bind"></span><input type="text" class="ds-text" id="eg-bind" placeholder="0.0.0.0"></div>
-          <div class="ds-row"><span data-i18n="html.eg_advertise"></span><input type="text" class="ds-text" id="eg-advertise" placeholder="192.168.0.5"></div>
+          <div class="ds-row"><span data-i18n="html.eg_bind"></span><input type="text" class="ds-text" id="eg-bind" placeholder="0.0.0.0" data-i18n-aria-label="html.eg_bind" aria-label="Bind address"></div>
+          <div class="ds-row"><span data-i18n="html.eg_advertise"></span><input type="text" class="ds-text" id="eg-advertise" placeholder="192.168.0.5" data-i18n-aria-label="html.eg_advertise" aria-label="Advertise address"></div>
           <div class="ds-hint" data-i18n="html.eg_advertise_hint"></div>
           <div class="ds-row"><span data-i18n="html.eg_port_state"></span><span id="eg-port-state" class="sbx-status"></span></div>
           <div class="ds-row"><span data-i18n="html.eg_fp"></span><code id="eg-fp" class="eg-fp"></code></div>
@@ -810,7 +810,7 @@
           </div>
           <div class="ds-hint" data-i18n="html.eg_inv_hint"></div>
           <div class="set-row">
-            <input type="text" class="sbx-input" id="eg-add-code" placeholder="dmedge1:…">
+            <input type="text" class="sbx-input" id="eg-add-code" placeholder="dmedge1:…" data-i18n-aria-label="html.eg_add_title" aria-label="Make an edge with an invite code">
             <button type="button" class="ds-toggle ui-btn" id="eg-add" data-i18n-title="html.eg_add_title" title="Make an edge with an invite code" data-i18n="html.eg_pair"></button>
           </div>
           <span id="eg-add-status" class="sbx-status"></span>
@@ -843,7 +843,7 @@
           <div class="ds-sec" data-i18n="html.tg_sec_bot"></div>
           <div class="ds-row"><span data-i18n="html.tg_bot"></span><span id="tg-bot" class="sbx-status"></span></div>
           <div class="set-row">
-            <input type="password" class="sbx-input" id="tg-token" autocomplete="off" spellcheck="false" data-i18n-placeholder="html.tg_token_ph">
+            <input type="password" class="sbx-input" id="tg-token" autocomplete="off" spellcheck="false" data-i18n-placeholder="html.tg_token_ph" data-i18n-aria-label="html.tg_token_ph" aria-label="Token from BotFather">
             <button type="button" class="ds-toggle ui-btn" id="tg-token-save" data-i18n-title="html.tg_token_save_title" title="Check and save the bot token" data-i18n="html.save"></button>
           </div>
           <span id="tg-token-status" class="sbx-status"></span>
@@ -879,11 +879,11 @@
         <div class="display-settings">
           <div class="ds-row">
             <span data-i18n="html.sbx_image"></span>
-            <input type="text" id="sbx-image" class="sbx-input" placeholder="node:22">
+            <input type="text" id="sbx-image" class="sbx-input" placeholder="node:22" data-i18n-aria-label="html.sbx_image" aria-label="dev image">
           </div>
           <div class="ds-row">
             <span data-i18n="html.sbx_ports"></span>
-            <input type="text" id="sbx-ports" class="sbx-input" placeholder="3000, 5173-5180">
+            <input type="text" id="sbx-ports" class="sbx-input" placeholder="3000, 5173-5180" data-i18n-aria-label="html.sbx_ports" aria-label="Ports">
           </div>
           <div class="ds-hint" data-i18n-html="html.sbx_image_hint"></div>
 

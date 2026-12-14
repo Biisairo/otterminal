@@ -169,11 +169,11 @@
 .git-group-acts{
   position:absolute;right:6px;top:0;bottom:0;align-items:center;
   padding-left:var(--sp-6);
-  background:linear-gradient(to right,transparent,var(--sidebar-bg) 14px);
+  background:linear-gradient(to right,transparent,var(--bg) 14px);
 }
 .git-group-head:hover .git-group-acts{
   background:linear-gradient(to right,transparent,var(--accent-hover) 14px),
-             linear-gradient(to right,transparent,var(--sidebar-bg) 14px);
+             linear-gradient(to right,transparent,var(--bg) 14px);
 }
 /* FR-GIT-197: 행 자체가 클릭 대상이다 (FR-GIT-187) — 히트 영역이 곧 행 높이이므로
    VSCode 의 목록 행(22px)을 하한으로 둔다. 좌측 여백은 포커스 바가 쓴다.

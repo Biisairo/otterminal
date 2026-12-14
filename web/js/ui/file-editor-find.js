@@ -59,7 +59,7 @@ const ED_FIND_MIXIN = {
       + ' title="' + ED_FIND_REPLACE_TOGGLE_TITLE + '" aria-label="' + ED_FIND_REPLACE_TOGGLE_TITLE + '" aria-expanded="false">'
       + UIKit.iconHTML('chevron-right') + '</button>'
       + '<input class="fe-find-q" type="text" spellcheck="false" autocomplete="off"'
-      + ' placeholder="' + ED_FIND_IN_PLACEHOLDER + '">'
+      + ' placeholder="' + ED_FIND_IN_PLACEHOLDER + '" aria-label="' + ED_FIND_IN_PLACEHOLDER + '">'
       + '<span class="fe-find-count"></span>'
       + opt('case', ED_FIND_OPT_CASE, ED_FIND_OPT_CASE_TITLE)
       + opt('regex', ED_FIND_OPT_REGEX, ED_FIND_OPT_REGEX_TITLE)
@@ -73,7 +73,7 @@ const ED_FIND_MIXIN = {
       + '</div>'
       + '<div class="fe-find-line fe-find-rep">'
       + '<input class="fe-find-r" type="text" spellcheck="false" autocomplete="off"'
-      + ' placeholder="' + ED_FIND_REPLACE_PLACEHOLDER + '">'
+      + ' placeholder="' + ED_FIND_REPLACE_PLACEHOLDER + '" aria-label="' + ED_FIND_REPLACE_PLACEHOLDER + '">'
       + '<button type="button" class="ui-btn ui-btn-sm fe-find-rep-one">' + ED_FIND_REPLACE_ONE + '</button>'
       + '<button type="button" class="ui-btn ui-btn-sm fe-find-rep-all">' + ED_FIND_REPLACE_ALL + '</button>'
       + '</div>';

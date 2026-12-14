@@ -38,7 +38,7 @@ Object.assign(LspClient.prototype, {
       const key=(s.pack||pack)+'/'+s.id;
       return '<div class="lsp-pathrow" data-key="'+escHtml(key)+'">'+
         '<span class="lsp-pathid">'+escHtml(s.id)+'</span>'+
-        '<input class="ui-input lsp-pathin" spellcheck="false" placeholder="'+escHtml(LSP_PATH_PH)+'" value="'+escHtml(map[key]||'')+'">'+
+        '<input class="ui-input lsp-pathin" spellcheck="false" placeholder="'+escHtml(LSP_PATH_PH)+'" aria-label="'+escHtml(s.id+' '+LSP_PATH_PH)+'" value="'+escHtml(map[key]||'')+'">'+
         '<button class="ui-btn ui-btn-sm lsp-pathsave" title="'+escHtml(LSP_PATH_SAVE_TITLE)+'">'+escHtml(LSP_PATH_SAVE)+'</button>'+
         '<button class="ui-btn ui-btn-sm lsp-pathclear" title="'+escHtml(LSP_PATH_CLEAR_TITLE)+'">'+escHtml(LSP_PATH_CLEAR)+'</button>'+
       '</div>';

@@ -76,7 +76,7 @@ class GitStash extends GitView {
     // FR-GIT-272: 필터는 **이미 받아 둔 목록**에만 건다 — 다시 받을 이유가 없고,
     // 키 하나마다 요청을 사면 목록이 깜빡인다.
     const fi=el.querySelector('.git-stash-filter');
-    fi.placeholder=GIT_STASH_FILTER_PH;
+    fi.placeholder=GIT_STASH_FILTER_PH;fi.setAttribute('aria-label',GIT_STASH_FILTER_PH);
     fi.addEventListener('input',ev=>{
       this._filter=ev.target.value;
       this._paintList();

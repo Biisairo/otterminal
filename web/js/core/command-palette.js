@@ -66,7 +66,7 @@ class CommandPalette {
     const el=domEl('div','cpl');
     const box=domEl('div','cpl-box');
     const q=domEl('input','cpl-q');
-    q.type='text'; q.spellcheck=false; q.autocomplete='off'; q.placeholder=PALETTE_PLACEHOLDER;
+    q.type='text'; q.spellcheck=false; q.autocomplete='off'; q.placeholder=PALETTE_PLACEHOLDER; q.setAttribute('aria-label',PALETTE_PLACEHOLDER);
     const list=domEl('div','cpl-list ui-scroll-sm');
     box.append(q,list);
     el.appendChild(box);

@@ -161,7 +161,8 @@ class GitHistory extends GitView {
     this._list=el.querySelector('.git-hist-list');
     this._spTop=el.querySelector('.git-hist-sp-top');
     this._spBot=el.querySelector('.git-hist-sp-bot');
-    el.querySelector('.git-hist-search').placeholder=GIT_SEARCH_PLACEHOLDER;
+    const hs=el.querySelector('.git-hist-search');
+    hs.placeholder=GIT_SEARCH_PLACEHOLDER;hs.setAttribute('aria-label',GIT_SEARCH_PLACEHOLDER);
     const brb=el.querySelector('.git-hist-branch');
     brb.textContent=GIT_HIST_BRANCH; brb.title=GIT_HIST_BRANCH_TITLE;
     const histRetry=el.querySelector('.git-hist-retry');

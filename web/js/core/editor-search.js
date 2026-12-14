@@ -174,7 +174,7 @@ class EditorSearch extends Controller {
           '<div class="ed-find-bar">'+
             '<input class="ed-find-q" type="text" spellcheck="false" autocomplete="off">'+
           '</div>'+
-          '<input class="ed-find-glob" type="text" spellcheck="false" autocomplete="off" placeholder="'+escHtml(ED_GREP_GLOB_PLACEHOLDER)+'">'+
+          '<input class="ed-find-glob" type="text" spellcheck="false" autocomplete="off" placeholder="'+escHtml(ED_GREP_GLOB_PLACEHOLDER)+'" aria-label="'+escHtml(ED_GREP_GLOB_PLACEHOLDER)+'">'+
           '<div class="ed-find-note"></div>'+
           '<div class="ed-find-list ui-scroll-sm"></div>'+
         '</div>';
@@ -195,6 +195,7 @@ class EditorSearch extends Controller {
     p.querySelector('.ed-find-glob').hidden=mode!=='grep';
     const q=p.querySelector('.ed-find-q');
     q.placeholder=ED_PANEL_PLACEHOLDER[mode]||ED_GREP_PLACEHOLDER;
+    q.setAttribute('aria-label',q.placeholder);
     /**
      * EDITOR_REPLACE_AND_SEED_SRS FR-ERS-20~23: 전체 검색은 **고른 글자를 들고**
      * 열린다.

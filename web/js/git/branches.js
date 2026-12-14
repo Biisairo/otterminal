@@ -84,7 +84,8 @@ class GitBranches extends GitView {
       // FR-GIT-269: 원격 목록. 트리 **아래**에 둔다 — 브랜치가 이 탭의 본체이고
       // 원격 설정은 그것을 보조한다. 채우는 것은 GitRemoteList 다 (remote.js).
       '<div class="git-br-remotes"></div>';
-    el.querySelector('.git-br-search').placeholder=GIT_BR_SEARCH_PLACEHOLDER;
+    const bs=el.querySelector('.git-br-search');
+    bs.placeholder=GIT_BR_SEARCH_PLACEHOLDER;bs.setAttribute('aria-label',GIT_BR_SEARCH_PLACEHOLDER);
     const brNew=el.querySelector('.git-br-new');
     brNew.textContent=GIT_BR_NEW; brNew.title=GIT_BR_NEW_TITLE;
     const brRetry=el.querySelector('.git-br-retry');

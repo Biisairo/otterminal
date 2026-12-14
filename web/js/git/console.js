@@ -46,7 +46,7 @@ class GitConsole extends GitView {
       this.reload();
     });
     const q=el.querySelector('.git-con-search');
-    q.placeholder=GIT_CON_SEARCH_PH;
+    q.placeholder=GIT_CON_SEARCH_PH;q.setAttribute('aria-label',GIT_CON_SEARCH_PH);
     // 검색은 **이미 받은 기록 안에서** 거른다 — 서버로 질의를 보내지 않는다.
     // 버퍼가 유한하므로(FR-GIT-5) 그 안이 곧 전부다.
     q.addEventListener('input',ev=>{this._q=ev.target.value||'';this._paintList()});
