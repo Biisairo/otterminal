@@ -1084,7 +1084,7 @@ I18N.register('ko', {
   'tip.keybar_edit': '매크로 고치기',
   'tip.keybar_add': '매크로를 키바에 더하기',
   'tip.keybar_save': '고친 매크로 저장',
-  'tip.theme_hue': '색상 ',
+  'tip.theme_hue': '바탕 색조 ',
   'tip.sbx_unavailable_missing': '샌드박스를 쓸 수 없습니다 — 컨테이너 런타임 docker 가 설치되어 있지 않습니다. 누르면 설치 방법을 봅니다',
   'tip.sbx_unavailable_stopped': '샌드박스를 쓸 수 없습니다 — 컨테이너 런타임 docker 가 돌고 있지 않습니다. 누르면 시작합니다',
   'tip.tab_add': '이 칸에 탭 추가',

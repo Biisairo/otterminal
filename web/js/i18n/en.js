@@ -1057,7 +1057,7 @@ I18N.register('en', {
   'tip.keybar_edit': 'Edit macro',
   'tip.keybar_add': 'Add the macro to the key bar',
   'tip.keybar_save': 'Save the edited macro',
-  'tip.theme_hue': 'Hue ',
+  'tip.theme_hue': 'Background hue ',
   'tip.sbx_unavailable_missing': 'Sandbox unavailable — the container runtime (docker) is not installed. Click for install steps',
   'tip.sbx_unavailable_stopped': 'Sandbox unavailable — the container runtime (docker) is not running. Click to start it',
   'tip.tab_add': 'Add a tab to this pane',

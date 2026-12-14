@@ -452,3 +452,24 @@ test('AU-34: 탭 너비 고정이 꺼져 있으면 탭 너비 입력이 흐리�
   await fix.click();
   await expect(w).toBeDisabled();
 });
+
+test('AU-33: 테마 목록은 남은 높이를 쓰고, 색조 견본의 툴팁은 바탕 색조라고 말한다', async ({ page }) => {
+  await waitForInit(page, { viewport: { width: 1440, height: 900 } });
+  await page.click('#settings-btn');
+  await page.click('#area .mtab[data-tab="theme"]');
+  const list = page.locator('#theme-list');
+  await expect(list).toBeVisible();
+  const g = await page.evaluate(() => {
+    const body = document.querySelector('#area #modal .modal-body') as HTMLElement;
+    const l = document.getElementById('theme-list')!.getBoundingClientRect();
+    const btn = document.getElementById('custom-toggle')!.getBoundingClientRect();
+    const b = body.getBoundingClientRect();
+    return { h: l.height, gap: b.bottom - btn.bottom, scroll: body.scrollHeight - body.clientHeight };
+  });
+  expect(g.h).toBeGreaterThan(300);
+  expect(g.scroll).toBeLessThanOrEqual(1);
+  expect(g.gap).toBeLessThan(80);
+  const tip = await page.locator('#theme-color-row .tc-swatch').first().getAttribute('aria-label');
+  expect(tip).toBe(await page.evaluate(() => (window as any).t('tip.theme_hue') + '0°'));
+  expect(tip).not.toMatch(/^색상 /);
+});

@@ -99,7 +99,9 @@
 .modal-body{flex:1 1 auto;min-height:0;padding:var(--sp-7);overflow-y:auto;overflow-x:hidden}
 
 /* ── Theme layout (list + preview) ── */
-.theme-layout{display:flex;gap:var(--sp-6);height:300px}
+#panel-theme:not([hidden]){display:flex;flex-direction:column;min-height:100%}
+#panel-theme>#custom-toggle{align-self:flex-start}
+.theme-layout{display:flex;gap:var(--sp-6);flex:1 0 300px;min-height:0}
 .theme-list{
   width:200px;min-width:200px;
   overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-md);
