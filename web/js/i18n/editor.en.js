@@ -37,6 +37,7 @@ I18N.register('en', {
   'editor.paste_none': 'Nothing has been copied',
   'editor.size_with_limit': '{size} · limit {max}',
   'editor.tree_err': 'Could not read',
+  'editor.tree_empty': 'Empty folder',
   'editor.tree_more_busy': '%s / %t — loading…',
   'editor.tree_more_fail': '%s / %t — could not load more. Click to retry',
   'editor.tree_truncated': '%s / %t — show more',

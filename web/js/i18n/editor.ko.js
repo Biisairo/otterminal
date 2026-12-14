@@ -38,6 +38,7 @@ I18N.register('ko', {
   'editor.paste_none': '복사한 것이 없습니다',
   'editor.size_with_limit': '{size} · 상한 {max}',
   'editor.tree_err': '읽지 못했습니다',
+  'editor.tree_empty': '빈 폴더',
   'editor.tree_more_busy': '%s / %t — 받는 중…',
   'editor.tree_more_fail': '%s / %t — 더 받지 못했습니다. 눌러 다시 시도',
   'editor.tree_truncated': '%s / %t — 더 보기',

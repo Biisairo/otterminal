@@ -1,4 +1,7 @@
-import { test, expect, waitForInit, gitFixture, cleanGitFixture, makeCopyFx, openGit, clickGitView } from './fixtures';
+import { mkdirSync } from 'fs';
+import { join } from 'path';
+
+import { test, expect, waitForInit, gitFixture, cleanGitFixture, makeCopyFx, openGit, clickGitView, openExplorerSide } from './fixtures';
 import { tmpPath } from './osenv';
 
 const AU_FX = tmpPath('otter-git-fx-au-' + process.pid);
@@ -341,4 +344,20 @@ test('AU-24: 주 worktree 행은 브랜치 이름을 되풀이하지 않고, 소
   expect(branch).not.toBe('');
   await expect(row.locator('.git-wt-main')).not.toHaveText(branch);
   await expect(row.locator('.git-wt-own')).toHaveText('');
+});
+
+test('AU-25: 탐색기는 .git 을 보이지 않고, 펼친 빈 폴더에는 빈 폴더라고 한 줄 적는다', async ({ page }) => {
+  await waitForInit(page);
+  const repo = makeCopyFx(AU_FX)('basic', 'au25');
+  mkdirSync(join(repo, 'au25-empty'));
+  await openGit(page, repo);
+  await openExplorerSide(page);
+  const rows = page.locator('#area .ed-explorer .ed-row');
+  const dir = rows.filter({ hasText: 'au25-empty' });
+  await expect(dir).toHaveCount(1);
+  expect(await rows.evaluateAll((els) => els.map((e) => (e.textContent || '').trim()))).not.toContain('.git');
+  await dir.click();
+  const empty = page.locator('#area .ed-explorer .ed-tree-empty');
+  await expect(empty).toHaveCount(1);
+  await expect(empty).toHaveText(await page.evaluate(() => (window as any).t('editor.tree_empty')));
 });

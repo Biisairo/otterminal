@@ -37,6 +37,8 @@ const EDITOR_TREE_MORE_BUSY=t('editor.tree_more_busy');
 const EDITOR_TREE_MORE_FAIL=t('editor.tree_more_fail');
 // FR-EDT-63: 조회 실패는 그 폴더 행에만 남고 트리를 깨뜨리지 않는다.
 const EDITOR_TREE_ERR=t('editor.tree_err');
+const EDITOR_TREE_EMPTY=t('editor.tree_empty');
+const EDITOR_TREE_HIDDEN=new Set(['.git']);
 
 // FR-EDT-74 / D-5: 폴더 색의 우선순위. 삭제(D)가 표에 **없는 것이 규칙이다** —
 // 지워진 파일은 애초에 탐색기에 없으므로 그 상태가 폴더 색을 정할 근거가 없다.

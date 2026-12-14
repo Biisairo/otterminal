@@ -52,8 +52,10 @@ class FileTreePaint {
         out.push(input(depth));
         errAt('input',depth);
       }
+      let shown=0;
       for(const e of st.entries){
-        if(!e||!e.name) continue;
+        if(!e||!e.name||EDITOR_TREE_HIDDEN.has(e.name)) continue;
+        shown++;
         const p=this.tree._join(dir,e.name);
         // FR-EDT-60: `dir` 은 Lstat 기준이라 링크는 언제나 false 이고, 대상 종류는
         // `linkDir` 이 알린다. 셋을 여기 한 번만 가른다.
@@ -86,6 +88,8 @@ class FileTreePaint {
         errAt(p,depth);
         if(it.open) walk(p,depth+1);
       }
+      if(!shown&&!st.truncated&&!st.err&&!(ed&&ed.mode==='create'&&ed.dir===dir))
+        out.push({t:'empty',depth,k:'z:'+dir,s:rptKey('z',depth)});
       // FR-EDT-65: 잘린 폴더. 조회가 실패한 것이 아니므로 행 뒤에 사실만 덧붙인다.
       if(st.truncated){
         out.push({t:'more',path:dir,depth,n:st.entries.length,total:st.total||st.entries.length,
@@ -174,6 +178,12 @@ class FileTreePaint {
           this.tree.loader.load(it.path,{offset:st.entries.length});
         });
       }
+      return d;
+    }
+    if(it.t==='empty'){
+      const d=document.createElement('div'); d.className='ed-tree-empty';
+      this._pad(d,it.depth);
+      d.textContent=EDITOR_TREE_EMPTY;
       return d;
     }
     if(it.t==='err'){

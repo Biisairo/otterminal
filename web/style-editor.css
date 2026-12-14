@@ -166,7 +166,7 @@ body.mobile .ed-row{height:var(--touch-min)}
 .ed-mark{flex:0 0 auto;display:inline-flex;align-items:center;font-size:var(--fs-sm);color:var(--text-muted)}
 /* FR-EDT-63: 조회 실패는 그 폴더 행에만 남는다 — 트리는 그대로 산다. */
 .ed-row.ed-err .ed-name{color:var(--danger-text);text-decoration:line-through}
-.ed-tree-err,.ed-more{font-size:var(--fs-sm);color:var(--text-hint);padding-top:var(--sp-1);padding-bottom:var(--sp-1)}
+.ed-tree-err,.ed-tree-empty,.ed-more{font-size:var(--fs-sm);color:var(--text-hint);padding-top:var(--sp-1);padding-bottom:var(--sp-1)}
 
 /* FR-ETR-7: 무시된 항목은 흐려진다 (VS Code 의 표시와 같다). 폴더도 함께 —
    `node_modules` 가 그 예다.
