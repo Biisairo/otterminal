@@ -63,7 +63,7 @@ Object.assign(AttnCenter.prototype,{
     const toolId=it.toolId;
     const item=document.createElement('div');
     item.className='attn-item';
-    const nameSpan=document.createElement('span');nameSpan.className='attn-name';nameSpan.textContent=it.name;
+    const nameSpan=document.createElement('span');nameSpan.className='attn-name';nameSpan.textContent=it.name;nameSpan.title=it.name;
     const reasonSpan=document.createElement('span');reasonSpan.className='attn-reason';reasonSpan.textContent=it.reason;
     item.appendChild(nameSpan);
     item.appendChild(reasonSpan);

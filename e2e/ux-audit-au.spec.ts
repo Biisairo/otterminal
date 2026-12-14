@@ -381,3 +381,26 @@ test('AU-26: 빈 창 그룹은 창을 넣는 길을 말하고, 창이 들면 수
   await other.hover();
   expect(await other.locator('.sbl-name').evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(40);
 });
+
+test('AU-27: 알림 센터는 흔한 길이의 탭 이름을 자르지 않고, 이름 전체를 툴팁으로 준다', async ({ page }) => {
+  await waitForInit(page, { mode: 'desktop', viewport: { width: 1440, height: 900 } });
+  const name = 'claude: 결제 리팩터링 작업';
+  const tid = await page.evaluate((nm) => {
+    const a = (window as any).app;
+    const pn = a.testing.flattenPanes(a.testing.aw().layout)[0];
+    const tab = pn.tabs.find((t: any) => t.toolId);
+    tab.name = nm;
+    a.testing.attn.set(tab.toolId, { reason: 'idle' });
+    a.testing.attnRefresh();
+    a.render();
+    return tab.toolId;
+  }, name);
+  await page.locator('#attn-badge').click();
+  const item = page.locator('#attn-center.open .attn-item');
+  await expect(item).toHaveCount(1);
+  const nm = item.locator('.attn-name');
+  await expect(nm).toHaveText(name);
+  await expect(nm).toHaveAttribute('title', name);
+  expect(await nm.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  expect(tid).toBeTruthy();
+});
