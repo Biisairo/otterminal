@@ -404,3 +404,18 @@ test('AU-27: 알림 센터는 흔한 길이의 탭 이름을 자르지 않고, �
   expect(await nm.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   expect(tid).toBeTruthy();
 });
+
+test('AU-30: Git 변경 행에 마우스를 올려 동작이 서도 파일 이름을 덮지 않는다 — 이름이 먼저 줄어든다', async ({ page }) => {
+  await waitForInit(page, { viewport: { width: 1440, height: 900 } });
+  await openGit(page, makeCopyFx(AU_FX)('basic', 'au30'));
+  const row = page.locator('#sidebar .git-file, #area .git-file').filter({ hasText: 'renamed' }).first();
+  await row.hover();
+  const acts = row.locator('.git-file-acts');
+  await expect(acts).toHaveCSS('opacity', '1');
+  const g = await row.evaluate((r) => {
+    const p = r.querySelector('.git-file-path')!.getBoundingClientRect();
+    const a = r.querySelector('.git-file-acts')!.getBoundingClientRect();
+    return { pr: p.right, al: a.left };
+  });
+  expect(g.pr).toBeLessThanOrEqual(g.al + 0.5);
+});

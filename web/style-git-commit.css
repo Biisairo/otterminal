@@ -306,7 +306,7 @@
 }
 .git-file:hover .git-file-acts,.git-dir:hover .git-file-acts,
 .git-file.sel .git-file-acts,.git-file .git-file-acts:focus-within{
-  opacity:1;pointer-events:auto;
+  opacity:1;pointer-events:auto;position:static;
 }
 .git-file:hover .git-file-acts,.git-dir:hover .git-file-acts{
   background:linear-gradient(to right,transparent,var(--accent-hover) 14px),
