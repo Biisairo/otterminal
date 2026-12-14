@@ -419,3 +419,21 @@ test('AU-30: Git 변경 행에 마우스를 올려 동작이 서도 파일 이�
   });
   expect(g.pr).toBeLessThanOrEqual(g.al + 0.5);
 });
+
+test('AU-32: 설정 ▸ 코드에서 받지 않은 언어 서버는 경고색이 아니다', async ({ page }) => {
+  await waitForInit(page);
+  await page.route('**/api/lsp/status*', (r) => r.fulfill({ json: { servers: [{ id: 'au32', pack: 'au32', langs: ['AU'], found: false, canInstall: true }] } }));
+  await page.click('#settings-btn');
+  await page.click('#area .mtab[data-tab="code"]');
+  const st = page.locator('#lsp-list .lsp-row[data-found="false"] .lsp-state').first();
+  await expect(st).toBeVisible();
+  const c = await st.evaluate((e) => {
+    const p = document.createElement('span');
+    p.style.color = 'var(--attn-text)';
+    document.body.appendChild(p);
+    const attn = getComputedStyle(p).color;
+    p.remove();
+    return { got: getComputedStyle(e).color, attn };
+  });
+  expect(c.got).not.toBe(c.attn);
+});

@@ -198,7 +198,7 @@ body.mobile :is(.fe-find-q,.fe-find-r,.fe-goto-q){flex:1 1 120px;width:auto;min-
 .lsp-id{color:var(--text-muted);font-size:var(--fs-sm);font-family:var(--mono)}
 .lsp-state{grid-area:state;font-size:var(--fs-sm);color:var(--text-hint)}
 /* 없는 서버는 그 사실이 눈에 들어와야 한다 — 그것이 이 패널을 여는 이유다. */
-.lsp-row[data-found="false"] .lsp-state{color:var(--attn-text)}
+.lsp-row[data-found="false"] .lsp-state{color:var(--text)}
 .lsp-path{
   grid-area:path;font-size:var(--fs-sm);color:var(--text-muted);font-family:var(--mono);
   overflow-wrap:anywhere;
