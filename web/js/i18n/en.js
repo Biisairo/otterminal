@@ -1034,6 +1034,7 @@ I18N.register('en', {
   'tip.sbx_mount_del': 'Remove this mount',
   'tip.theme_list': 'Theme',
   'tip.theme_preview': 'Theme preview: ',
+  'tip.sidebar_close': 'Close the sidebar',
   'tip.working_count': ' — {n} working',
   'tip.usage_sum_open': 'Show usage of every account',
   'tip.usage_sum_close': 'Hide usage details',

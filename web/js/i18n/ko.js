@@ -1061,6 +1061,7 @@ I18N.register('ko', {
   'tip.sbx_mount_del': '이 마운트 지우기',
   'tip.theme_list': '테마',
   'tip.theme_preview': '테마 미리 보기: ',
+  'tip.sidebar_close': '사이드바 닫기',
   'tip.working_count': ' — {n}개 진행',
   'tip.usage_sum_open': '모든 계정의 사용량 보기',
   'tip.usage_sum_close': '사용량 자세히 숨기기',

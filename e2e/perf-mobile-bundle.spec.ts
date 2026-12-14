@@ -57,7 +57,7 @@ test('TC-MOBB-2: 폭을 줄이면 묶음을 실은 뒤 모바일 UI 가 선다(�
   await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
   await expect(page.locator('#sidebar')).toHaveClass(/\bopen\b/);
   await expect(page.locator('body')).toHaveClass(/\bdrawer-open\b/);
-  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]').click();
+  await page.locator('#drawer-close').click();
   await expect(page.locator('#sidebar')).not.toHaveClass(/\bopen\b/);
 
   // 다시 넓히면 본체가 데스크톱으로 되돌린다. 묶음은 더 받지 않는다.

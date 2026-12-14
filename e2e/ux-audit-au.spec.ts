@@ -212,13 +212,31 @@ for (const locale of ['ko', 'en']) {
   });
 }
 
-test('AU-05 (WINDOW_SPLIT_RESTORE §6.3): 모바일 서랍에 × 가 없고, 아래 막대의 작업 칸이 닫는다', async ({ page }) => {
+test('AU-05 개정(사용자 지시 2026-12-14): 모바일 서랍의 × 가 닫고, 아래 막대를 오가도 서랍·시트가 누른 칸을 따른다', async ({ page }) => {
   await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 }, clearLocalStorage: true });
-  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
-  await expect(page.locator('body')).toHaveClass(/\bdrawer-open\b/);
-  await expect(page.locator('#drawer-close')).toHaveCount(0);
-  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]').click();
-  await expect(page.locator('body')).not.toHaveClass(/\bdrawer-open\b/);
+  const bb = (tab: string) => page.locator(`#m-bottom-bar .m-bb-btn[data-m-tab="${tab}"]`);
+  const state = () => page.evaluate(() => {
+    const sb = document.getElementById('sidebar')!.getBoundingClientRect();
+    const ag = document.getElementById('agents-panel')!.getBoundingClientRect();
+    const on = (r: DOMRect) => r.right > 1 && r.left < innerWidth - 1 && r.width > 0;
+    return {
+      drawer: document.body.classList.contains('drawer-open'),
+      sbShown: on(sb),
+      agShown: on(ag) && document.getElementById('agents-panel')!.classList.contains('open'),
+      sel: (document.querySelector('#m-bottom-bar .m-bb-btn.active, #m-bottom-bar .m-bb-btn[aria-selected="true"]') as HTMLElement | null)?.dataset.mTab || '',
+    };
+  });
+  const want = (tab: string) => ({ drawer: ['windows', 'repo', 'chat'].includes(tab), sbShown: ['windows', 'repo', 'chat'].includes(tab), agShown: tab === 'agents', sel: tab });
+  const seq = ['windows', 'repo', 'chat', 'agents', 'windows', 'work', 'repo', 'agents', 'chat', 'work', 'agents', 'work', 'windows', 'x', 'repo', 'x', 'agents', 'windows', 'x'];
+  for (const s of seq) {
+    if (s === 'x') {
+      await page.locator('#drawer-close').click();
+      await expect.poll(state, { message: '× 뒤' }).toEqual(want('work'));
+    } else {
+      await bb(s).click();
+      await expect.poll(state, { message: s + ' 뒤' }).toEqual(want(s));
+    }
+  }
 });
 
 test('AU-13 (WINDOW_SPLIT_RESTORE §6.3): 모바일 창 화면의 목록은 내용 높이이고, 넘치면 서랍 전체가 스크롤한다', async ({ page }) => {
