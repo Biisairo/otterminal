@@ -62,7 +62,7 @@ body.mobile #window-name{display:none}
 
 /* mobile keybar (M4) */
 #mobile-keybar{
-  position:fixed;left:0;right:0;bottom:calc(var(--m-bb-h) + env(safe-area-inset-bottom, 0px));
+  position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom, 0px);
   height:var(--m-kb-h);background:var(--sidebar-bg);border-top:1px solid var(--border-strong);
   display:none;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);
   overflow-x:auto;overflow-y:hidden;z-index:var(--z-overlay);
@@ -267,6 +267,7 @@ body.mobile :is(.display-settings,.ui-modal,.git-view,.ed-side) :is(select,.ui-i
   height:calc(var(--m-bb-h) + env(safe-area-inset-bottom, 0px));padding-bottom:env(safe-area-inset-bottom, 0px);
   background:var(--sidebar-bg);border-top:1px solid var(--border-strong)}
 body.mobile #m-bottom-bar.mobile-only:not([hidden]){display:flex !important}
+body.mobile:not(.keyboard-up) #mobile-keybar{bottom:calc(var(--m-bb-h) + env(safe-area-inset-bottom, 0px))}
 body.mobile.keyboard-up #m-bottom-bar.mobile-only:not([hidden]){display:none !important}
 #m-bottom-bar .m-bb-btn{position:relative;flex:1 1 0;min-width:0;height:var(--m-bb-h);display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:var(--sp-1);padding:0;border:none;border-radius:0;background:none;color:var(--text-muted);font-size:var(--fs-sm)}
