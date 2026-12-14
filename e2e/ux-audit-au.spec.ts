@@ -203,3 +203,40 @@ for (const locale of ['ko', 'en']) {
     await request.put('/api/settings', { data: { locale: 'ko' } });
   });
 }
+
+test('AU-05 (WINDOW_SPLIT_RESTORE §6.3): 모바일 서랍에 × 가 없고, 아래 막대의 작업 칸이 닫는다', async ({ page }) => {
+  await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 }, clearLocalStorage: true });
+  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
+  await expect(page.locator('body')).toHaveClass(/\bdrawer-open\b/);
+  await expect(page.locator('#drawer-close')).toHaveCount(0);
+  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]').click();
+  await expect(page.locator('body')).not.toHaveClass(/\bdrawer-open\b/);
+});
+
+test('AU-13 (WINDOW_SPLIT_RESTORE §6.3): 모바일 창 화면의 목록은 내용 높이이고, 넘치면 서랍 전체가 스크롤한다', async ({ page }) => {
+  await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 }, clearLocalStorage: true });
+  const bb = page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
+  await bb.click();
+  await expect(page.locator('#sb-bottom')).toBeVisible();
+  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]').click();
+  for (let i = 0; i < 24; i++) await page.evaluate(() => (window as any).app.layout.addWindow());
+  await bb.click();
+  await expect.poll(() => page.locator('#sb-panel-windows .sbl-item').count()).toBeGreaterThanOrEqual(25);
+  const m = await page.evaluate(() => {
+    const el = document.querySelector('#sb-panel-windows .sbl-list') as HTMLElement;
+    const sb = document.getElementById('sidebar') as HTMLElement;
+    return { inner: el.scrollHeight - el.clientHeight, outer: sb.scrollHeight - sb.clientHeight };
+  });
+  expect(m.inner).toBeLessThanOrEqual(1);
+  expect(m.outer).toBeGreaterThan(0);
+});
+
+test('AU-10 (WINDOW_SPLIT_RESTORE §6.3): 저장소가 없으면 빈 상태가 다음 할 일(추가)을 말한다', async ({ page }) => {
+  await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 800 } });
+  await page.locator('#sb-tabs .sb-tab[data-panel="repo"]').click();
+  const none = page.locator('#repo-entries .ed-entries-none');
+  await expect(none).toBeVisible();
+  const add = (await page.locator('#repo-add .ui-btn-label, #repo-add').first().innerText()).trim();
+  expect(add).not.toBe('');
+  await expect(none).toContainText(add);
+});

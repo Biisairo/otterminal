@@ -109,7 +109,7 @@ Activity: 탭 줄은 `.ag-tabs`, 끝 단추는 새로고침(`.ag-refresh`)과 �
 > **FR-UXF-30·31 로 개정 (2026-11-19)**: 메인 패널도 데스크톱 끝 단추로 접기(`.sb-collapse`)를 갖는다. 펼친 패널의 끝 단추는 바깥
 > 가장자리 쪽 끝이다(왼쪽 패널은 탭 줄 앞).
 > **UX_AUDIT_2026-12-13 AU-05 로 개정 (2026-12-13)**: 메인 패널의 모바일 닫기(`#drawer-close`)는 없다. 모바일에서 서랍은 아래 막대
-> (WINDOW_UNIFY_SRS FR-WSU-70)의 `창`·`Git`·`탐색기` 가 열고 `작업` 이 닫는다 — Activity 시트처럼 머리에 닫기를 두지 않는다.
+> (WINDOW_SPLIT_RESTORE_SRS FR-WSR-20)의 `창`·`저장소`·`채팅` 이 열고 `작업` 이 닫는다 — Activity 시트처럼 머리에 닫기를 두지 않는다.
 
 **FR-PNT-4** — Activity 의 제목 줄(`Activity`)을 없앤다.
 

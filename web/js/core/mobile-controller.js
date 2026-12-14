@@ -127,18 +127,6 @@ class MobileController extends MobileShell {
     if(next) next.addEventListener('click',()=>this.navMobilePane(1));
     if(bd) bd.addEventListener('click',()=>this._toggleDrawer(false));
     this._topWidthWatch();
-    // Drawer close button injected into sidebar (visible only on mobile)
-    const sb=document.getElementById('sidebar');
-    if(sb && !sb.querySelector('.drawer-close')){
-      const xb=document.createElement('button');
-      xb.id='drawer-close'; xb.className='ui-btn ui-btn-icon ui-btn-ghost drawer-close ui-panel-act-mobile';
-      xb.appendChild(UIKit.icon('x'));
-      xb.title=TIP_SIDEBAR_CLOSE;xb.setAttribute('aria-label',TIP_SIDEBAR_CLOSE);
-      xb.addEventListener('click',()=>this._toggleDrawer(false));
-      // PANEL_TEMPLATE_SRS FR-PNT-3·12: 머리의 끝 단추 자리다. 이전에는 사이드바 우상단에 겹쳐 서서 탭 줄이 덮었다.
-      const acts=document.getElementById('sb-acts');
-      if(acts) acts.appendChild(xb); else sb.insertBefore(xb, sb.firstChild);
-    }
     this.sheets._initMobileSheets();   // MOBILE_UX_OVERHAUL_SRS — mobile-sheets.js
     // Auto-close drawer on window switch (mobile)
     // (handled in switchWindow via drawerOpen check)
