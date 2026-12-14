@@ -271,6 +271,7 @@ test.describe('UX 재설계 UX-15 — 누르기 전에 알린다', () => {
       await goto(page);
       const btn = page.locator('#add-sandbox-window');
       await expect(btn).toHaveAttribute('data-unavailable', '');
+      await expect(btn).toHaveAttribute('aria-disabled', 'true');
       await expect(btn).toHaveAttribute('title', await page.evaluate('TIP_SBX_UNAVAILABLE.' + state) as string);
       expect(Number(await btn.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(1);
       await btn.click();
@@ -285,5 +286,6 @@ test.describe('UX 재설계 UX-15 — 누르기 전에 알린다', () => {
     const btn = page.locator('#add-sandbox-window');
     await expect(btn).toHaveAttribute('title', await page.evaluate(() => (window as any).t('html.add_sandbox_window_title')));
     await expect(btn).not.toHaveAttribute('data-unavailable');
+    await expect(btn).not.toHaveAttribute('aria-disabled');
   });
 });
