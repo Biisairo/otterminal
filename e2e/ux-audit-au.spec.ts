@@ -240,3 +240,22 @@ test('AU-10 (WINDOW_SPLIT_RESTORE §6.3): 저장소가 없으면 빈 상태가 �
   expect(add).not.toBe('');
   await expect(none).toContainText(add);
 });
+
+test('AU-16: 설정의 스위치 행은 행 제목과 스위치뿐이다 — 상태와 상관없는 켜기 글자가 없다', async ({ page }) => {
+  await waitForInit(page);
+  await page.click('#settings-btn');
+  await expect(page.locator('#area #modal')).toBeVisible();
+  const tabs = await page.locator('#area .mtab[data-tab]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tab));
+  const bad: string[] = [];
+  for (const tab of tabs) {
+    await page.click(`#area .mtab[data-tab="${tab}"]`);
+    const rows = await page.evaluate(() => [...document.querySelectorAll('#area #modal .mpanel:not([hidden]) .ds-row')]
+      .filter((r) => (r as HTMLElement).offsetParent)
+      .flatMap((r) => [...r.querySelectorAll('input.ui-switch')].map((sw) => ({
+        title: (r.firstElementChild as HTMLElement).innerText.trim(),
+        label: ((sw.closest('label') as HTMLElement | null)?.innerText || '').trim(),
+      }))));
+    for (const r of rows) if (r.label) bad.push(`${tab}: ${JSON.stringify(r)}`);
+  }
+  expect(bad).toEqual([]);
+});

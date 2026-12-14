@@ -123,10 +123,8 @@ class TelegramSection extends SettingsSection {
     if(!box||document.getElementById('tg-topics')) return;
     const sw=domEl('input','ui-switch');
     sw.type='checkbox'; sw.id='tg-topics';
-    const flag=domEl('label','sbx-flag');
-    flag.append(sw,domEl('span','',t('html.acl_on')));
     const row=domEl('div','ds-row');
-    row.append(domEl('span','',t('tg.topics')),flag);
+    row.append(domEl('span','',t('tg.topics')),sw);
     const st=domEl('span','sbx-status');
     st.id='tg-topics-status';
     box.append(domEl('div','ds-sec',t('tg.sec_topics')),row,st,domEl('div','ds-hint',t('tg.topics_hint')),domEl('div','ds-hint',t('tg.topics_out')));
