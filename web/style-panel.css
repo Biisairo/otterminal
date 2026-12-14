@@ -96,3 +96,7 @@ body.mobile .ui-panel[data-sheet].open{transform:none;visibility:visible}
 /* FR-PNT-5·6: 모바일의 머리는 모바일 상단바와 같은 터치 하한이다. */
 body.mobile .ui-panel-head{height:var(--touch-min)}
 body.mobile .ui-panel-tab{font-size:var(--fs-md)}
+@media (max-width:1099.98px){
+  body:not(.mobile) #agents-panel.open:not([data-rail]){position:fixed;top:0;bottom:0;right:0;z-index:var(--z-overlay);box-shadow:var(--shadow-2)}
+  html[data-ag-side="left"] body:not(.mobile) #agents-panel.open:not([data-rail]){right:auto;left:0}
+}

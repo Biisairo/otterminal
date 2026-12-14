@@ -495,3 +495,22 @@ test('AU-09: 팔레트 — 빈 입력은 도움말 줄, > 는 명령 전부, 넘
   await expect(more).toHaveText(/\d/);
   expect(await more.evaluate((e) => e.classList.contains('cpl-row'))).toBe(false);
 });
+
+test('AU-14: 1100px 미만에서 작업 패널은 작업 영역을 밀지 않고 덮어 연다 — 넓으면 종전대로 나란히', async ({ page }) => {
+  const areaW = () => page.evaluate(() => document.getElementById('area')!.getBoundingClientRect().width);
+  const toggle = () => page.evaluate(() => (window as any).app.testing.agentsToggle());
+  await page.setViewportSize({ width: 900, height: 640 });
+  await waitForInit(page, { mode: 'desktop' });
+  const ag = page.locator('#agents-panel');
+  if (await ag.evaluate((e) => e.classList.contains('open'))) await toggle();
+  await expect(ag).not.toHaveClass(/\bopen\b/);
+  const before = await areaW();
+  await toggle();
+  await expect(ag).toHaveClass(/\bopen\b/);
+  await expect.poll(areaW).toBeGreaterThanOrEqual(before - 0.5);
+  const r = await ag.evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width } });
+  expect(r.r).toBeLessThanOrEqual(900.5);
+  expect(r.w).toBeGreaterThan(200);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(async () => (await areaW()) + r.w).toBeLessThanOrEqual(1440 - 100);
+});
