@@ -92,6 +92,7 @@
   <symbol id="i-bookmark" viewBox="0 0 24 24"><path class="t" d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-command" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0 3-3"/></symbol>
   <symbol id="i-panes" viewBox="0 0 24 24"><rect class="t" x="3" y="3" width="18" height="18" rx="2"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M12 9v12"/></symbol>
   <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
   <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
@@ -265,7 +266,7 @@
            갖는다 (FR-CHR-18 · PANEL_SHORTCUTS_SRS). -->
       <!-- UX_AUDIT_FIX_SRS FR-UXF-79 (X4): 돋보기는 두 모드에 다 선다. 이전: 모바일 전용(`mobile-only`) — 데스크톱은 키보드뿐이었다.
            데스크톱에서는 뒤로·앞으로와 칸 단추 묶음의 왼쪽이다 — 칸 더하기가 가장 오른쪽이다(FR-WSL-50). 하는 일은 같다(FR-MUX-46). -->
-      <button class="tbtn ui-btn ui-btn-icon ui-btn-sm desktop-only" id="palette-btn" title="Command palette" data-i18n-title="html.palette_btn_title" data-i18n-shortcut="commandPalette" aria-label="Command palette"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg></button>
+      <button class="tbtn ui-btn ui-btn-icon ui-btn-sm desktop-only" id="palette-btn" title="Command palette" data-i18n-title="html.palette_btn_title" data-i18n-shortcut="commandPalette" aria-label="Command palette"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-command"/></svg></button>
       <button class="mtbtn ui-btn ui-btn-icon ui-btn-ghost" id="m-search-btn" title="Find in this pane" data-i18n-title="html.m_search_btn_title" aria-label="Find in this pane"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg></button>
       <!-- WINDOW_SLOTS_SRS FR-WSL-50: 창 **밖**을 쪼갠다 — 창 **안**을 쪼개는
            Split H·V 와 떨어진 자리다 (§7 R-3). 한계에 닿으면 비활성이 된다.
