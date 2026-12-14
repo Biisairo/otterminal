@@ -14,7 +14,7 @@
 class MobileShell extends Controller {
   constructor(app){
     super(app);
-    this.nav={actSheetLeave(){}, mobileActSync(){}, mobileRepoSegSync(){}};
+    this.nav={actSheetLeave(){}, mobileActSync(){}, mBarSync(){}, mobileRepoSegSync(){}};
     const shell=this;
     this.sheets={
       mobileChromeSync(){},
@@ -107,4 +107,4 @@ class MobileShell extends Controller {
 }
 
 Screens.register('keybar');
-Screens.register('mobile',{needs:['keybar']});
+Screens.register('mobile',{needs:['keybar'],i18n:true});

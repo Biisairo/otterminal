@@ -284,7 +284,7 @@ test('TC-UXF-17: 모바일 Activity 그룹 머리는 44px 이고 사이드바 �
   await page.route('**/api/tools/activity', (route) => route.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ activities: [act], limits: [] }) }));
   await page.evaluate((a) => (window as any).app.testing.onToolActivity(a), act);
-  await page.locator('#m-act-btn').click();
+  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
   const g = page.locator('#agents-panel .ag-group').first();
   await expect(g).toBeVisible({ timeout: 10000 });
   // 시트는 오른쪽에서 미끄러져 들어온다(PANEL_TEMPLATE_SRS FR-PNT-11) — 전환이 끝난 자리를 잰다.
@@ -417,11 +417,11 @@ test.describe('3묶음 — 말 통일', () => {
     await expect(hist).toHaveAttribute('aria-label', '기록');
   });
 
-  test('TC-UXF-42: 모바일 상단바의 작업 단추는 Work 를 말한다', async ({ page }) => {
+  test('TC-UXF-42 (FR-WSR-20): 모바일 아래 막대의 작업·에이전트 칸은 사전의 이름을 말한다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    const work = await page.evaluate('TIP_MOBILE_ACTIVITY') as string;
-    await expect(page.locator('#m-act-btn')).toHaveAttribute('aria-label', work);
-    await expect(page.locator('#m-act-btn')).toHaveAttribute('title', work);
+    const [work, agents] = await page.evaluate("[t('mobile.tab_work'), t('mobile.tab_agents')]") as [string, string];
+    await expect(page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]')).toHaveAttribute('aria-label', work);
+    await expect(page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]')).toHaveAttribute('aria-label', agents);
   });
 });
 
@@ -481,7 +481,7 @@ test.describe('3묶음 — 눈금', () => {
 const FP_RE = /^[0-9a-f]{64}$/;
 
 async function openSettingsTab(page: Page, tab: string, mobileMode: boolean) {
-  if (mobileMode) await page.click('#m-drawer-toggle');
+  if (mobileMode) await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
   await page.click('#settings-btn');
   await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
   await page.click(`.mtab[data-tab="${tab}"]`);
@@ -659,16 +659,6 @@ test.describe('4묶음 — 작업 중 표식', () => {
       });
       for (const [k, v] of Object.entries(got)) expect(v, `${name} ${k}`).toBe(a2);
     }
-    // 모바일 작업 단추의 점은 규칙 문자열로 본다 — 단추는 모바일에서만 만들어진다
-    const rule = await page.evaluate(() => {
-      for (const sh of Array.from(document.styleSheets)) {
-        for (const r of Array.from(sh.cssRules) as CSSStyleRule[]) {
-          if (r.selectorText === '#m-act-btn .m-act-dot') return r.style.background || r.style.backgroundColor;
-        }
-      }
-      return null;
-    });
-    expect(rule).toContain('var(--accent2)');
   });
 
   test('TC-UXF-127: accent2 가 없는 사용자 정의 테마는 파생값을 쓰고, 편집기에서 바꾸면 그 값이 된다', async ({ page }) => {

@@ -244,7 +244,7 @@ test.describe('묶음 SBC — 부수 효과 (FR-SBC-19·20)', () => {
     // 접기 버튼은 아예 없어졌다 (FR-SBC-7 개정). 모바일에서 남는 것은 드로어다.
     await expect(page.locator('#sidebar-toggle')).toHaveCount(0);
     await expect(page.locator('#sb-handle')).toBeHidden();
-    await expect(page.locator('#m-drawer-toggle')).toBeVisible();
+    await expect(page.locator('#m-bottom-bar')).toBeVisible();
   });
 
   test('SBC13 (V-SBC-10): 모바일에서는 접힘 규칙이 걸리지 않는다', async ({ page }) => {

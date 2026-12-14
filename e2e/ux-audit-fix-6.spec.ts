@@ -138,12 +138,12 @@ test.describe('패널 탭의 아이콘과 라벨 (FR-UXF-98·99, D-35)', () => {
     }
   });
 
-  test('TC-UXF-97: 모바일 서랍의 탭은 아이콘과 라벨이 함께 보인다', async ({ page }) => {
+  test('TC-UXF-97 (FR-WSR-20): 모바일 아래 막대의 칸은 아이콘과 라벨이 함께 보인다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    await page.locator('#m-drawer-toggle').click();
-    for (const id of ['windows', 'repo', 'chat']) {
-      await expect(sbTab(page, id).locator('.sb-tab-icon')).toBeVisible();
-      await expect(sbTab(page, id).locator('.sb-tab-label')).toBeVisible();
+    for (const id of ['work', 'windows', 'repo', 'chat', 'agents']) {
+      const b = page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="' + id + '"]');
+      await expect(b.locator('.ui-tab-icon')).toBeVisible();
+      await expect(b.locator('.ui-tab-label')).toBeVisible();
     }
   });
 });

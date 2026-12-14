@@ -88,6 +88,7 @@ class MobileController extends MobileShell {
     const s=this.app.tool.life.aw(); if(!s||!s.layout) return false;
     const i=this.app.flattenPanes(s.layout).findIndex(p=>p&&p.id===rid);
     if(i<0) return false;
+    this.nav.actSheetLeave();
     const idx=i+this.mobileSideSlots();
     if(this.app.mPaneIdx===idx) return false;
     this.app.mPaneIdx=idx;
@@ -121,11 +122,9 @@ class MobileController extends MobileShell {
     // Topbar mobile buttons
     const prev=document.getElementById('m-pane-prev');
     const next=document.getElementById('m-pane-next');
-    const drwr=document.getElementById('m-drawer-toggle');
     const bd=document.getElementById('drawer-backdrop');
     if(prev) prev.addEventListener('click',()=>this.navMobilePane(-1));
     if(next) next.addEventListener('click',()=>this.navMobilePane(1));
-    if(drwr) drwr.addEventListener('click',()=>this._toggleDrawer());
     if(bd) bd.addEventListener('click',()=>this._toggleDrawer(false));
     this._topWidthWatch();
     // Drawer close button injected into sidebar (visible only on mobile)
@@ -139,8 +138,6 @@ class MobileController extends MobileShell {
       // PANEL_TEMPLATE_SRS FR-PNT-3·12: 머리의 끝 단추 자리다. 이전에는 사이드바 우상단에 겹쳐 서서 탭 줄이 덮었다.
       const acts=document.getElementById('sb-acts');
       if(acts) acts.appendChild(xb); else sb.insertBefore(xb, sb.firstChild);
-      // MOBILE_UX_OVERHAUL_SRS FR-MUX-76: 서랍 머리의 Activity 단추(`#m-drawer-acts`, FUI-27)가 없다 —
-      // 상단바의 단추(`#m-act-btn`, mobile-nav.js)가 한 번에 연다. 같은 패널의 문은 하나다.
     }
     this.sheets._initMobileSheets();   // MOBILE_UX_OVERHAUL_SRS — mobile-sheets.js
     // Auto-close drawer on window switch (mobile)

@@ -4,7 +4,7 @@ import * as path from 'path';
 
 import { APIRequestContext, Page } from '@playwright/test';
 
-import { test, expect, waitForInit, openGit, clickGitView, gitFixture, cleanGitFixture } from './fixtures';
+import { test, expect, waitForInit, waitSettled, openGit, clickGitView, gitFixture, cleanGitFixture, stubTopic } from './fixtures';
 import { TMP, cssPath, realPath, tmpPath } from './osenv';
 
 const FIXTURES = tmpPath('otter-git-fx-wsr-' + process.pid);
@@ -80,5 +80,151 @@ test.describe('상단 표시줄 — 이동 경로 (WINDOW_SPLIT_RESTORE FR-WSR-1
       return document.getElementById('window-name')!.textContent === want;
     })).toBe(true);
     await expect(top(page)).not.toContainText('›');
+  });
+});
+
+const VIEW = { width: 412, height: 839 };
+const TABS = ['work', 'windows', 'repo', 'chat', 'agents'];
+const mobile = (page: Page) => waitForInit(page, { mode: 'mobile', viewport: VIEW, clearOnFirstLoad: 'mBottomTab' });
+const bar = (page: Page) => page.locator('#m-bottom-bar');
+const btn = (page: Page, id: string) => page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="' + id + '"]');
+const activeTab = (page: Page) => page.evaluate(() => {
+  const b = document.querySelector('#m-bottom-bar .m-bb-btn.active') as HTMLElement | null;
+  return b ? b.dataset.mTab : '';
+});
+
+async function mockChat(page: Page) {
+  const st = {
+    me: { id: 'me', label: 'mac/User' }, helper: false,
+    rooms: [{ id: 'r1', kind: 'group', name: 'ops', purpose: '', joined: true, members: 2, people: [] }],
+    online: { nodes: [], participants: [] },
+  };
+  await stubTopic(page, 'chat', () => st);
+  await page.route('**/api/chat**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(st) }));
+}
+
+async function simulateKeyboard(page: Page, kb: number) {
+  await page.evaluate((h) => {
+    const vv = window.visualViewport!;
+    const base = (window as any).__vvBase ?? (((window as any).__vvBase = vv.height));
+    Object.defineProperty(vv, 'height', { get: () => base - h, configurable: true });
+    Object.defineProperty(vv, 'offsetTop', { get: () => 0, configurable: true });
+    vv.dispatchEvent(new Event('resize'));
+  }, kb);
+}
+
+async function restoreViewport(page: Page) {
+  await page.evaluate(() => {
+    const vv = window.visualViewport!;
+    delete (vv as unknown as Record<string, unknown>).height;
+    delete (vv as unknown as Record<string, unknown>).offsetTop;
+    vv.dispatchEvent(new Event('resize'));
+  });
+}
+
+test.describe('모바일 아래 막대 (WINDOW_SPLIT_RESTORE FR-WSR-20~27)', () => {
+  test('TC-WSR-20 (FR-WSR-20·23): 다섯 칸, 상단바에 에이전트·☰ 단추가 없고 알림은 에이전트 배지로 보인다', async ({ page }) => {
+    await mobile(page);
+    await expect(bar(page)).toBeVisible();
+    const ids = await page.evaluate(() => [...document.querySelectorAll('#m-bottom-bar .m-bb-btn')].map((e) => (e as HTMLElement).dataset.mTab));
+    expect(ids).toEqual(TABS);
+    expect(await activeTab(page)).toBe('work');
+    const h = await bar(page).evaluate((el) => el.getBoundingClientRect().height);
+    expect(h).toBeGreaterThanOrEqual(48);
+    await expect(page.locator('#m-act-btn')).toHaveCount(0);
+    await expect(page.locator('#m-drawer-toggle')).toHaveCount(0);
+
+    const tabsW = () => page.locator('#area .pn.focused .pn-tabs').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    const before = await tabsW();
+    await page.evaluate(() => {
+      const a = (window as any).app;
+      a.testing.attn.set(a.testing.focusedTerminal().id, { reason: 'e2e' });
+      a.testing.attnRefresh();
+    });
+    await expect(btn(page, 'agents').locator('.m-bb-badge')).toHaveText('1');
+    await expect(page.locator('#attn-badge')).toBeHidden();
+    expect(await tabsW()).toBe(before);
+  });
+
+  test('TC-WSR-21 (FR-WSR-21·22): 저장소 화면에서 행을 누르면 Repo 창이 작업에 보이고, 채팅 화면에서 방을 누르면 채팅 탭이 보인다', async ({ page, request }) => {
+    const root = await pin(request, makeRepo('otter-wsr21-'));
+    await mockChat(page);
+    await mobile(page);
+    await btn(page, 'repo').click();
+    await expect.poll(() => activeTab(page)).toBe('repo');
+    await expect(page.locator('body')).toHaveClass(/drawer-open/);
+    await expect(page.locator('#sb-tabs')).toBeHidden();
+    const row = page.locator(`#repo-entries .ed-entry[data-git-repo="${cssPath(root)}"]`);
+    await expect(row).toBeVisible({ timeout: 15000 });
+    await row.click();
+    await expect.poll(() => activeTab(page)).toBe('work');
+    await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
+    await expect.poll(() => page.evaluate(() => {
+      const a = (window as any).app;
+      return a.editor.edRootOf(a.tool.life.aw());
+    })).toBe(root);
+    await expect(page.locator('#m-repo-seg')).toBeVisible();
+
+    await btn(page, 'chat').click();
+    await expect.poll(() => activeTab(page)).toBe('chat');
+    const room = page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]');
+    await expect(room).toBeVisible({ timeout: 10000 });
+    await room.click();
+    await expect.poll(() => activeTab(page)).toBe('work');
+    await expect(page.locator('#area .pn-tab').filter({ hasText: '#ops' })).toHaveCount(1);
+  });
+
+  test('TC-WSR-22 (FR-WSR-24·25): 마지막 칸이 새로고침 뒤 되살아나고, 키보드가 열리면 아래 막대가 숨는다', async ({ page }) => {
+    await mobile(page);
+    await btn(page, 'repo').click();
+    await expect.poll(() => activeTab(page)).toBe('repo');
+    const win = await page.evaluate(() => (window as any).app.tool.life.aw().id);
+    await page.reload();
+    await page.waitForSelector('#boot', { state: 'detached', timeout: 15000 });
+    await waitSettled(page);
+    await expect.poll(() => activeTab(page)).toBe('repo');
+    await expect(page.locator('body')).toHaveClass(/drawer-open/);
+    expect(await page.evaluate(() => (window as any).app.tool.life.aw().id)).toBe(win);
+
+    await btn(page, 'work').click();
+    await expect.poll(() => activeTab(page)).toBe('work');
+    await expect(bar(page)).toBeVisible();
+    await simulateKeyboard(page, 300);
+    await expect(page.locator('body')).toHaveClass(/keyboard-up/);
+    await expect(bar(page)).toBeHidden();
+    await restoreViewport(page);
+    await expect(bar(page)).toBeVisible();
+  });
+
+  test('TC-WSR-23 (FR-WSR-26): 작업 중인 에이전트가 있으면 에이전트 칸에 점과 수가 보인다', async ({ page }) => {
+    await mobile(page);
+    const agents = btn(page, 'agents');
+    const id = await page.evaluate(() => (window as any).app.testing.focusedTerminal().id);
+    const n = agents.locator('.m-bb-n');
+    await expect(n).toBeHidden();
+    await expect(agents.locator('.m-bb-dot')).toBeHidden();
+    await page.evaluate((t: string) => (window as any).app.testing.onToolActivity({ toolId: t, state: 'working' }), id);
+    await expect(n).toHaveText('1');
+    await expect(agents.locator('.m-bb-dot')).toBeVisible();
+    await expect(agents).toHaveAttribute('aria-label', /1/);
+    await expect(agents.locator('.m-bb-badge')).toBeHidden();
+    await page.evaluate((t: string) => (window as any).app.testing.onToolActivity({ toolId: t, state: 'done' }), id);
+    await expect(n).toBeHidden();
+    await expect(agents.locator('.m-bb-dot')).toBeHidden();
+    await expect(agents).not.toHaveAttribute('aria-label', /1/);
+  });
+
+  test('TC-WSR-24 (FR-WSR-21·27): 에이전트 칸은 시트를 열고, 설정은 창 화면 아래의 ⚙ 로 연다', async ({ page }) => {
+    await mobile(page);
+    await btn(page, 'agents').click();
+    await expect.poll(() => activeTab(page)).toBe('agents');
+    await expect(page.locator('#agents-panel')).toHaveClass(/\bopen\b/);
+    await btn(page, 'windows').click();
+    await expect.poll(() => activeTab(page)).toBe('windows');
+    await expect(page.locator('#agents-panel')).not.toHaveClass(/\bopen\b/);
+    await expect(page.locator('#windows')).toBeVisible();
+    await page.locator('#sb-bottom #settings-btn').click();
+    await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
+    await expect.poll(() => activeTab(page)).toBe('work');
   });
 });

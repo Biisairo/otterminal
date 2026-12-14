@@ -83,12 +83,11 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await expect(page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"].joined')).toHaveCount(0);
   });
 
-  test('TC-CW-10: 모바일은 서랍의 채팅 탭에서 방을 열고, 서랍이 닫힌다', async ({ page }) => {
+  test('TC-CW-10 (FR-WSR-21·22): 모바일은 아래 막대의 채팅 칸에서 방을 열고, 서랍이 닫힌다', async ({ page }) => {
     await mockChat(page);
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    await page.click('#m-drawer-toggle');
+    await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="chat"]');
     await expect(page.locator('body')).toHaveClass(/drawer-open/);
-    await chatTab(page).click();
     await page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]').click();
     await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
     await expect.poll(() => activeType(page)).toBe('chat');

@@ -28,6 +28,7 @@ class MobileSheets extends Controller {
     const changed=b.classList.contains('m-no-kb')!==noKb;
     b.classList.toggle('m-sheet',sheet);
     b.classList.toggle('m-no-kb',noKb);
+    this.app.mobile.nav.mBarSync();
     if(!changed) return;
     // 키보드가 올라와 있으면 그 보정(padding-bottom)이 키바 높이를 품고 있다 — 다시 잰다.
     this.app._mKbH=null;

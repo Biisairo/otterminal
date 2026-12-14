@@ -293,7 +293,7 @@ test.describe('모바일 행 메뉴 (FR-UXC-17)', () => {
   test('TC-UXC-7: 선택되지 않은 창 행에는 × 가 없고, 길게 누르면 메뉴가 선다', async ({ page, request }) => {
     await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 } });
     const w2 = await newWindow(request);
-    await page.locator('#m-drawer-toggle').click();
+    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]').click();
     await expect(page.locator('body')).toHaveClass(/drawer-open/);
     await expect.poll(() => page.locator('#sidebar').evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBe(0);
     const row = page.locator(`#windows .si[data-sid="${w2}"]`);
@@ -470,7 +470,7 @@ test.describe('툴팁 (FR-UXC-30~33)', () => {
 
   test('TC-UXC-9: 모바일에서는 툴팁이 서지 않는다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: { width: 412, height: 839 } });
-    const el = page.locator('#m-drawer-toggle');
+    const el = page.locator('#m-search-btn');
     await expect(el).toHaveAttribute('title', /.+/);
     await el.hover();
     // **예외 (`TEST-16`)**: 재는 것이 "툴팁이 서지 않음" 이다 — 기다릴 신호가 없으므로 지연(300ms)보다 넉넉히 준다.

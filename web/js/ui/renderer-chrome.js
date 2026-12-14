@@ -233,11 +233,6 @@ Object.assign(Renderer.prototype, {
     // MOBILE_UX_OVERHAUL_SRS FR-MUX-6: 상단바의 새 탭 버튼(`#m-add-tab`)은 없다 —
     // 탭바의 `+` 와 같은 일을 하는 두 번째 자리였다.
     this._rPaneIndicator();
-    const dt=document.getElementById('m-drawer-toggle');
-    // UI_KIT_SRS FR-GLY-4: 글자가 아니라 아이콘이므로 `textContent` 로 바꿀 수
-    // 없다 — 그 대입은 `<svg>` 를 지운다.
-    // UX_AUDIT_FIX_SRS FR-UXF-92: 아이콘만 바꾼다 — 새 판 점(`.m-update-dot`)이 같은 단추 안에 있다.
-    if(dt){ const ic=dt.querySelector('svg'); const n=UIKit.icon(this.app.drawerOpen?'x':'menu'); if(ic) ic.replaceWith(n); else dt.prepend(n) }
     // FR-WSL-50·62: 칸 더하기·빼기. 모바일에는 칸을 만드는 길이 없다.
     // 한계에 닿은 버튼은 비활성이다 — 눌리지만 아무 일도 하지 않는 버튼은
     // 고장으로 읽힌다 (FR-GIT-180 이 세운 규약).

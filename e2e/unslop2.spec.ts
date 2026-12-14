@@ -359,7 +359,7 @@ test.describe('UNSLOP2 — 모바일 한 줄 머리 (FR-UN2-U5-1)', () => {
       const scroll = document.querySelector('#area .pn-tabs-scroll')!.getBoundingClientRect();
       const acts = document.querySelector('#area .pn-acts')!.getBoundingClientRect();
       const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-top-h'));
-      const sel = ['#topbar .m-conn-dot', '#m-search-btn', '#m-drawer-toggle', '#area .pn-tab-add', '#area .pn-tab.active', '#area .pn-tab.active .pn-tab-x'];
+      const sel = ['#topbar .m-conn-dot', '#m-search-btn', '#area .pn-tab-add', '#area .pn-tab.active', '#area .pn-tab.active .pn-tab-x'];
       const hit = sel.map((s) => {
         const el = document.querySelector(s) as HTMLElement | null;
         if (!el) return s + ':missing';
@@ -382,6 +382,6 @@ test.describe('UNSLOP2 — 모바일 한 줄 머리 (FR-UN2-U5-1)', () => {
     expect(g.height).toBeLessThanOrEqual(48);
     expect(g.tabsClear).toBe(true);
     expect(g.activeShown).toBe(true);
-    expect(g.hit).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
+    expect(g.hit).toEqual(['ok', 'ok', 'ok', 'ok', 'ok']);
   });
 });

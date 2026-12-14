@@ -184,7 +184,8 @@ test.describe('묶음 F — 모바일 키보드 뷰포트 (FR-MKV-*)', () => {
 
     const p = await pads(page);
     expect(p.top).toBe('0px');
-    expect(p.bottom).toBe(`${await keybarH(page)}px`);
+    const bb = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-bb-h')));
+    expect(p.bottom).toBe(`${(await keybarH(page)) + bb}px`);
     expect(p.up).toBe(false);
   });
 
@@ -492,14 +493,14 @@ test.describe('모바일의 Activity (FUI-27 · FR-CHR-17)', () => {
   //   이전: 서랍 머리의 단추(`#m-drawer-acts`) 하나가 길이었다
   //   지금: 상단바 ☰ 앞의 `#m-act-btn` 하나가 길이고, 서랍에는 없다. 서랍이 열려 있으면 닫고 연다
   //   이유: 서랍을 연 뒤 한 번 더 눌러야 닿았다 (사용자 접수)
-  test('상단바의 진입점이 하나이고 활동 패널을 연다', async ({ page }) => {
+  test('아래 막대의 에이전트 칸이 진입점이고 활동 패널을 연다 (FR-WSR-20·21)', async ({ page }) => {
     await gotoMobile(page);
-    await page.click('#m-drawer-toggle');
+    await page.click('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
     await expect(page.locator('body')).toHaveClass(/drawer-open/);
     await expect(page.locator('#m-drawer-acts')).toHaveCount(0);
-    const acts = page.locator('#m-act-btn');
+    const acts = page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]');
     await expect(acts).toHaveCount(1);
-    await acts.evaluate((el: HTMLElement) => el.click());
+    await acts.click();
     // PEER_CHAT_SRS FR-PCH-80: 패널은 탭 줄이다. 드로어는 구역을 고르지 않고 열며, 구역은 탭 하나 거리다.
     await expect(page.locator('#agents-panel.open .ag-tab[data-sec="runs"]')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
@@ -511,7 +512,7 @@ test.describe('모바일의 Activity (FUI-27 · FR-CHR-17)', () => {
     await gotoMobile(page);
     await expect(page.locator('#agents-toggle')).toHaveCount(0);
     await expect(page.locator('#agents-panel')).toBeHidden();
-    await page.locator('#m-act-btn').click();
+    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
     const bg = page.locator('#agents-panel.open .ag-tab[data-sec="bg"]');
     await bg.click({ timeout: 10000 });
     await expect(bg).toHaveClass(/\bactive\b/);

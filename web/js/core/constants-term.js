@@ -105,6 +105,11 @@ const MTI_FLING_MAX_V=120/MTI_FRAME_MS;
 const MTI_VELOCITY_WINDOW_MS=100;
 const MTI_KB_EPS_PX=4;
 const MOBILE_KB_UP_PX=80;
+const M_BAR_ID='m-bottom-bar';
+const M_TAB_KEY='mBottomTab';
+const M_TAB_WORK='work';
+const M_TAB_WINDOWS='windows';
+const M_TAB_AGENTS='agents';
 // 스크롤 제스처 뒤에 오는 합성 마우스 이벤트를 무시하는 창 (FR-MTI-29).
 const MTI_SYNTH_MOUSE_MS=700;
 
