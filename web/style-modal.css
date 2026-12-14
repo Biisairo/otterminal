@@ -243,8 +243,7 @@ body.mobile .tc-now{width:var(--touch-min);height:var(--touch-min)}
 .ce-item input[type=color]{width:var(--ui-btn-h-sm);height:var(--ui-btn-h-sm);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1px;cursor:pointer;background:transparent}
 
 /* ── Shortcuts ── */
-.sc-group-title{font-size:var(--fs-sm);font-weight:600;color:var(--accent-text);margin:var(--sp-6) 0 var(--sp-3);padding-bottom:var(--sp-2);border-bottom:1px solid var(--border)}
-.sc-group-title:first-child{margin-top:0}
+.sc-group-title{font-size:var(--fs-sm);font-weight:600;color:var(--text-bright);margin:var(--sp-6) 0 var(--sp-3);padding-bottom:var(--sp-2);border-bottom:1px solid var(--border)}
 .sc-row{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-3) 0;border-bottom:1px solid var(--border-weak)}
 .sc-row>span{color:var(--text);font-size:var(--fs-md);flex:1;min-width:0}
 .sc-btns{display:flex;align-items:center;gap:var(--sp-2);flex-shrink:0}

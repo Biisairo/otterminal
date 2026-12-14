@@ -158,6 +158,12 @@
 .ds-row:has(+.sbx-mounts){border-bottom-left-radius:0;border-bottom-right-radius:0}
 .ds-row+.sbx-mounts{margin:-10px 0 0;padding:0 var(--sp-6) var(--sp-4);background:var(--bg-alt)}
 .ds-row+.sbx-mounts+.ds-hint{margin-top:-10px;padding:0 var(--sp-6) var(--sp-5);background:var(--bg-alt);border-radius:0 0 var(--radius-md) var(--radius-md)}
+.ds-row:has(+.fnt-preview){border-bottom-left-radius:0;border-bottom-right-radius:0}
+.ds-row+.fnt-preview{margin-top:-10px;padding:0 var(--sp-6) var(--sp-4);background:var(--bg-alt)}
+:is(.fnt-preview,.fnt-missing)+.ds-hint{margin-top:-10px;padding:0 var(--sp-6) var(--sp-5);background:var(--bg-alt);border-radius:0 0 var(--radius-md) var(--radius-md)}
+.fnt-preview+.fnt-missing{border-radius:0;padding-bottom:var(--sp-3)}
+.ds-row:has(>.sbx-status:first-child)+.ds-hint{margin-top:0;padding:0;background:none}
+.mpanel>.ds-hint:first-child{margin:0 0 var(--sp-5)}
 /* UX_AUDIT_FIX_SRS FR-UXF-95: 모바일 키바 구역은 카드 하나다 — 키가 열여덟이라 행마다 카드를 세우면 탭이 세 배로 길어진다. */
 .kbc{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-4) var(--sp-6);background:var(--bg-alt);border-radius:var(--radius-md)}
 .kbc-list{display:flex;flex-direction:column}

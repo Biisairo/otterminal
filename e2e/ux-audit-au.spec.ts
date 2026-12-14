@@ -259,3 +259,43 @@ test('AU-16: 설정의 스위치 행은 행 제목과 스위치뿐이다 — 상
   }
   expect(bad).toEqual([]);
 });
+
+test('AU-17: 설정 설명은 자기 카드 안이고, 저장 단추가 설명에 겹치지 않으며, 절 제목 색이 하나다', async ({ page }) => {
+  await waitForInit(page, { viewport: { width: 1440, height: 900 } });
+  await page.click('#settings-btn');
+  await expect(page.locator('#area #modal')).toBeVisible();
+  const open = async (tab: string) => { await page.click(`#area .mtab[data-tab="${tab}"]`); await expect(page.locator(`#panel-${tab}`)).toBeVisible() };
+  const bg = (sel: string) => page.locator(sel).evaluate((e) => getComputedStyle(e).backgroundColor);
+  await open('terminal');
+  const row = await page.locator('#ds-termfont').evaluate((e) => getComputedStyle(e.closest('.ds-row')!).backgroundColor);
+  expect(await bg('#ds-termfont-preview')).toBe(row);
+  expect(await bg('#ds-termfont-missing + .ds-hint')).toBe(row);
+  const glued = await page.evaluate(() => {
+    const r = document.getElementById('ds-termfont')!.closest('.ds-row')!.getBoundingClientRect();
+    const p = document.getElementById('ds-termfont-preview')!.getBoundingClientRect();
+    return Math.abs(p.top - r.bottom);
+  });
+  expect(glued).toBeLessThan(1);
+  await open('polling');
+  await expect(page.locator('#poll-settings .ds-row').first()).toBeVisible();
+  const order = await page.evaluate(() => {
+    const h = document.querySelector('#panel-polling > .ds-hint')!.getBoundingClientRect();
+    const r = document.querySelector('#poll-settings .ds-row')!.getBoundingClientRect();
+    return h.bottom <= r.top;
+  });
+  expect(order).toBe(true);
+  await open('sandbox');
+  const ov = await page.evaluate(() => {
+    const b = document.getElementById('sbx-save')!.getBoundingClientRect();
+    const h = (document.getElementById('sbx-save')!.closest('.ds-row')!.nextElementSibling as HTMLElement).getBoundingClientRect();
+    return b.bottom <= h.top;
+  });
+  expect(ov).toBe(true);
+  const secColor = await page.evaluate(() => {
+    const s = document.querySelector('#area #modal .ds-sec') as HTMLElement;
+    return getComputedStyle(s).color;
+  });
+  await open('shortcuts');
+  const titles = await page.locator('#area .sc-group-title').evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).color))]);
+  expect(titles).toEqual([secColor]);
+});
