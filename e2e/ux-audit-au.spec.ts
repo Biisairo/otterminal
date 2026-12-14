@@ -322,3 +322,11 @@ for (const locale of ['ko', 'en']) {
     await request.put('/api/settings', { data: { locale: 'ko' } });
   });
 }
+
+test('AU-23: 서브모듈이 없으면 일괄 단추(모두 Update·Sync)를 보이지 않는다', async ({ page }) => {
+  await waitForInit(page);
+  await openGit(page, makeCopyFx(AU_FX)('basic', 'au23'));
+  await clickGitView(page, 'submodules');
+  await expect(page.locator('#area .git-sub-empty, #area .git-sub .git-list-empty, #area [class*="git-sub"] [class*="empty"]').first()).toBeVisible();
+  await expect(page.locator('#area .git-sub-bulk:visible')).toHaveCount(0);
+});

@@ -44,8 +44,10 @@ class GitSubmodules extends GitListTab {
   _paintHead(){
     // update 는 common 칸 잡이다 — 칸이 찼는지는 서버의 1층 답이다 (GR-1b).
     const upd=actionState(this.panel.views.actionOf(GIT_ACTION.submoduleUpdate),false).enabled;
-    for(const b of this.el.querySelectorAll('.git-sub-bulk'))
+    for(const b of this.el.querySelectorAll('.git-sub-bulk')){
+      b.hidden=!this._list.length;
       b.disabled=!this._list.length||this._busy||(b.dataset.act==='update'&&!upd);
+    }
     const c=this.el.querySelector('.git-sub-cancel');
     if(c){ c.hidden=!this._job; c.disabled=!!this._canceling; }
   }
