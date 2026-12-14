@@ -570,6 +570,8 @@ I18N.register('ko', {
   'html.update_check_hint': '새 판이 나오면 상태바에 알립니다. 서버가 GitHub 릴리스를 하루 한 번, 그리고 화면을 열 때 확인합니다. 끄면 확인 자체가 돌지 않습니다.',
   'sidebar.tab_windows': '창',
   'sidebar.group_default': '그룹',
+  'sidebar.group_empty': '창을 끌어 넣습니다',
+  'sidebar.group_empty_title': '{name} — 비어 있습니다. 창을 이 머리로 끌어 넣거나 창 메뉴의 {move}{을를} 씁니다',
   'sidebar.group_title.other': '{name} — 창 {n}개',
   'sidebar.group_tree': '이슈 트리 {ref}',
   'sidebar.group_remove': '그룹 지우기 (창은 남는다)',

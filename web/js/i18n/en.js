@@ -542,6 +542,8 @@ I18N.register('en', {
   'html.update_check_hint': 'Tells you in the status bar when a new release is out. The server asks GitHub once a day and when you open the screen. Turning this off stops the check itself.',
   'sidebar.tab_windows': 'Windows',
   'sidebar.group_default': 'Group',
+  'sidebar.group_empty': 'Drag windows here',
+  'sidebar.group_empty_title': '{name} — empty. Drag a window onto this header, or use {move} in its menu',
   'sidebar.group_title.one': '{name} — {n} window',
   'sidebar.group_title.other': '{name} — {n} windows',
   'sidebar.group_tree': 'Issue tree {ref}',

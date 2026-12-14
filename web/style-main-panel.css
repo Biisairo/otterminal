@@ -74,7 +74,8 @@ body:not(.mobile) #sidebar:not([data-rail]) #windows .si:is(:hover,:focus-visibl
   border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--text-muted)}
 .sbl-item.si-group.folded .sbl-dot{border-top:4px solid transparent;border-bottom:4px solid transparent;
   border-left:5px solid var(--text-muted);border-right:0}
-.sbl-badge.si-group-count{background:transparent;color:var(--text-hint)}
+.sbl-badge.si-group-count{background:transparent;color:var(--text-hint);flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbl-item.si-group .sbl-name{flex:1 1 auto}
 .sbl-item.si-in-group{--sb-indent:22px;padding-left:var(--sb-indent);position:relative}
 /* 샌드박스 프로파일 선택. 등급이 이름 옆에 붙어, 무엇을 고르는지가 고르는
    자리에서 보인다 (FR-SBX-25). */

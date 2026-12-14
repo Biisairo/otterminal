@@ -42,10 +42,10 @@ function groupRow(app,e){
   const tree=g.tree?t('sidebar.group_tree',{ref:g.tree.repo+'#'+g.tree.root}):'';
   return {
     name:g.name,
-    title:tn('sidebar.group_title',n,{name:g.name})+(tree?' · '+tree:''),
+    title:(n?tn('sidebar.group_title',n,{name:g.name}):t('sidebar.group_empty_title',{name:g.name,move:t('sidebar.menu_move_group')}))+(tree?' · '+tree:''),
     cls:['si-group',e.folded?'folded':'',g.tree?'si-group-tree':''].filter(Boolean).join(' '),
     attn:app.layout.groups.groupHasAttn(e),
-    badge:{text:String(n),cls:'si-group-count'},
+    badge:{text:n?String(n):t('sidebar.group_empty'),cls:'si-group-count'},
     removable:true,
     removeTitle:t('sidebar.group_remove'),
     dataset:{groupId:g.id},

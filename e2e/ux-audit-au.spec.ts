@@ -361,3 +361,23 @@ test('AU-25: 탐색기는 .git 을 보이지 않고, 펼친 빈 폴더에는 빈
   await expect(empty).toHaveCount(1);
   await expect(empty).toHaveText(await page.evaluate(() => (window as any).t('editor.tree_empty')));
 });
+
+test('AU-26: 빈 창 그룹은 창을 넣는 길을 말하고, 창이 들면 수로 돌아간다', async ({ page }) => {
+  await waitForInit(page, { mode: 'desktop' });
+  const gid = await page.evaluate(() => (window as any).app.layout.groups.newGroup('au26').id);
+  const head = page.locator(`#windows [data-group-id="${gid}"]`);
+  const badge = head.locator('.si-group-count');
+  const hint = await page.evaluate(() => (window as any).t('sidebar.group_empty'));
+  await expect(badge).toHaveText(hint);
+  expect(await head.getAttribute('title')).toContain(await page.evaluate(() => (window as any).t('sidebar.menu_move_group')));
+  await page.evaluate((g) => {
+    const a = (window as any).app;
+    a.layout.groups.moveWindowTo(a.ws.activeWindow, { to: g, index: 1 });
+    a.render();
+  }, gid);
+  await expect(badge).toHaveText('1');
+  await page.evaluate(() => { const a = (window as any).app; a.layout.groups.newGroup('au26-empty-with-a-longer-name'); a.render(); });
+  const other = page.locator('#windows .si-group', { hasText: 'au26-empty' });
+  await other.hover();
+  expect(await other.locator('.sbl-name').evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(40);
+});
