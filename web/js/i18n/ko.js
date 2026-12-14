@@ -73,6 +73,7 @@ I18N.register('ko', {
   'core.close_dirty_file': '{name}에 저장되지 않은 변경사항이 있습니다',
   'core.default_tab_name': '셸',
   'core.settings_tab': '설정',
+  'core.crumb_sep': ' › ',
   'core.default_window_name': '창',
   'core.drop_files_hint': '여기에 파일을 놓으세요',
   'core.dur_day.other': '{n}일',

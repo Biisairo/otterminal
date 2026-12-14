@@ -99,12 +99,44 @@ Object.assign(Renderer.prototype, {
 
   /** FR-UXF-2: 제목을 칠한다 — 구분점은 흐린 글자(`.tt-sep`), `title` 은 전체 문자열이다. */
   _rPaintTitle(el,parts){
+    this._rPaintCrumbs(el,parts,TITLE_SEP,'');
+  },
+
+  _rPaintCrumbs(el,parts,sep,tail){
     el.replaceChildren();
     parts.forEach((p,i)=>{
-      if(i){ const sep=document.createElement('span'); sep.className='tt-sep'; sep.textContent=TITLE_SEP; el.appendChild(sep) }
+      if(i) el.appendChild(this._rTitleSep(sep));
       el.appendChild(document.createTextNode(p));
     });
-    el.title=parts.join(TITLE_SEP);
+    if(tail){ el.appendChild(this._rTitleSep(TITLE_SEP)); el.appendChild(document.createTextNode(tail)) }
+    el.title=parts.join(sep)+(tail?TITLE_SEP+tail:'');
+  },
+
+  _rTitleSep(text){
+    const s=document.createElement('span');
+    s.className='tt-sep'; s.textContent=text;
+    return s;
+  },
+
+  _rPaintTop(el,w){
+    const ed=this.app.editor;
+    if(!ed.isEditorWin(w)){ this._rPaintTitle(el,this._rWinTitleParts(w)); return }
+    const c=this._rTabCrumbs(ed.edRootOf(w),this._rWinTabRec(w));
+    this._rPaintCrumbs(el,c.parts,CRUMB_SEP,c.tail);
+  },
+
+  _rTabCrumbs(root,tab){
+    const app=this.app, name=app.editor.edName(root);
+    if(!tab) return {parts:[name],tail:''};
+    const segs=p=>String(p||'').split('/').filter(Boolean);
+    if(tab.type===TAB_TYPE_EDITOR&&pathUnder(root,tab.filePath)) return {parts:[name,...segs(pathRel(root,tab.filePath))],tail:''};
+    const d=tab.type===TAB_TYPE_GIT&&tab.gitView==='diff'&&tab.diffTarget;
+    if(d){
+      const axis=Screens.ready('git')?(GIT_AXIS_LABEL[d.axis]||d.axis||''):'';
+      return {parts:[name,...segs(d.path)],tail:axis};
+    }
+    const tn=tabName(tab,app.fgNames);
+    return {parts:[name,tn!==name?tn:''].filter(Boolean),tail:''};
   },
 
   /**
@@ -112,12 +144,16 @@ Object.assign(Renderer.prototype, {
    * 포함)이다. `slot` 은 그 창을 보는 칸이다(칸마다 활성 탭이 다르다, `paneTab`).
    */
   _rWinTab(w,slot){
+    const tab=this._rWinTabRec(w,slot);
+    return tab?tabName(tab,this.app.fgNames):'';
+  },
+
+  _rWinTabRec(w,slot){
     const app=this.app;
-    if(!w||!w.layout) return '';
+    if(!w||!w.layout) return null;
     const pn=findPane(w.layout,w.focusedPane)||app.flattenPanes(w.layout)[0];
     const tid=pn&&app.slot.paneTab(pn,slot);
-    const tab=tid&&(pn.tabs||[]).find(x=>x.id===tid);
-    return tab?tabName(tab,app.fgNames):'';
+    return (tid&&(pn.tabs||[]).find(x=>x.id===tid))||null;
   },
 
   /**
@@ -128,7 +164,7 @@ Object.assign(Renderer.prototype, {
     const app=this.app;
     const multi=!app.isMobile&&app.slot.slotCount()>1;
     const top=document.getElementById('window-name');
-    if(top) this._rPaintTitle(top,multi?[]:this._rWinTitleParts(app.tool.life.aw()));
+    if(top){ if(multi) this._rPaintTitle(top,[]); else this._rPaintTop(top,app.tool.life.aw()) }
     app.mobile.mTopPaint();   // UX_AUDIT_FIX_SRS FR-UXF-91: 모바일에서 창 이름의 툴팁은 cwd 다
     if(!multi) return;
     document.querySelectorAll('#area .slot[data-slot] .slot-head').forEach(h=>{
