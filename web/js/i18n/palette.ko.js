@@ -6,9 +6,11 @@
  */
 I18N.register('ko', {
   'palette.title': '명령 팔레트',
-  'palette.placeholder': '찾기 — > 명령 · @ 에이전트 · # 채팅방 · : 줄 · % 내용 (in:*.ts)',
+  'palette.placeholder': '찾기',
+  'palette.help': '> 명령 · @ 에이전트 · # 채팅방 · : 줄 · % 내용 (in:*.ts)',
   'palette.win': '창',
   'palette.more': '더 있습니다 — 더 좁혀 찾으세요',
+  'palette.more_n': '{n}개 더 — 더 좁혀 찾거나 앞글자로 한 구역만 보세요',
   'palette.no_editor': '열린 편집기가 없습니다',
   'palette.line_hint': '줄 번호를 입력하세요 (예: 12 또는 12:4)',
   'palette.line_go': '{n} 줄로 가기',

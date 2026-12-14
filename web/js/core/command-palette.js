@@ -19,7 +19,7 @@ function paletteLine(text){
 }
 
 function paletteRank(items,text,max){
-  if(!text) return {items:items.slice(0,max),more:items.length>max};
+  if(!text) return {items:items.slice(0,max),more:Math.max(0,items.length-max)};
   const m=searchMatcher(text);
   if(!m) return null;
   const hit=[];
@@ -29,7 +29,7 @@ function paletteRank(items,text,max){
     if(r>=0) hit.push({it,i,r});
   });
   hit.sort((a,b)=>a.r-b.r||a.i-b.i);
-  return {items:hit.slice(0,max).map(x=>x.it),more:hit.length>max};
+  return {items:hit.slice(0,max).map(x=>x.it),more:Math.max(0,hit.length-max)};
 }
 
 class CommandPalette {
@@ -97,8 +97,9 @@ class CommandPalette {
     const p=paletteParse(this.q.value);
     const groups=[];
     if(p.scope==='line') groups.push(this._lineGroup(p.text));
+    const cap=p.scope==='all'?PALETTE_SECTION_MAX:Infinity;
     for(const sec of PALETTE_SCOPE_SECTIONS[p.scope]||[]){
-      const g=this._localGroup(sec,p.text);
+      const g=this._localGroup(sec,p.text,cap);
       if(g) groups.push(g);
     }
     this._paint(groups);
@@ -107,9 +108,9 @@ class CommandPalette {
     this._t=this.app.timers.after(ED_SEARCH_DEBOUNCE_MS,()=>this._remote(remote,p,seq,groups),{owner:'app',label:'palette-search'});
   }
 
-  _localGroup(sec,text){
+  _localGroup(sec,text,cap){
     if(sec==='file') return null;
-    const r=paletteRank(this._items(sec),text,PALETTE_SECTION_MAX);
+    const r=paletteRank(this._items(sec),text,cap);
     if(!r) return {sec,items:[],note:ED_FIND_BAD_RE};
     return r.items.length?{sec,items:r.items,more:r.more}:null;
   }
@@ -230,7 +231,7 @@ class CommandPalette {
       ?{name:it.path+':'+it.line,detail:it.text,run:()=>this._openFile(pathJoin(root,it.path),{line:it.line,col:it.col})}
       :{name:it.name,detail:it.path,run:()=>this._openFile(pathJoin(root,it.path))});
     if(!items.length&&kind==='file') return;
-    put({sec,items,more:list.length>PALETTE_SECTION_MAX||!!r.data.truncated,note:items.length?'':ED_SEARCH_EMPTY});
+    put({sec,items,more:r.data.truncated?true:Math.max(0,list.length-PALETTE_SECTION_MAX),note:items.length?'':ED_SEARCH_EMPTY});
   }
 
   _openFile(abs,at){
@@ -243,6 +244,7 @@ class CommandPalette {
     this._lastText=paletteParse(this.q.value).text;
     const frag=document.createDocumentFragment();
     this._rows=[];
+    if(!this.q.value.trim()) frag.appendChild(domEl('div','cpl-help',PALETTE_HELP));
     for(const g of groups){
       frag.appendChild(domEl('div','cpl-sec',PALETTE_SECTION_LABEL[g.sec]||''));
       if(g.note) frag.appendChild(domEl('div','cpl-note',g.note));
@@ -257,7 +259,7 @@ class CommandPalette {
         frag.appendChild(row);
         this._rows.push(it);
       }
-      if(g.more) frag.appendChild(domEl('div','cpl-note',PALETTE_MORE));
+      if(g.more) frag.appendChild(domEl('div','cpl-more',g.more===true?PALETTE_MORE:t('palette.more_n',{n:g.more})));
     }
     if(!this._rows.length&&!groups.some(g=>g.note)) frag.appendChild(domEl('div','cpl-note',ED_SEARCH_EMPTY));
     this.list.replaceChildren(frag);

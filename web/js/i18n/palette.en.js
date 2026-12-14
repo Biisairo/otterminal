@@ -6,9 +6,11 @@
  */
 I18N.register('en', {
   'palette.title': 'Command palette',
-  'palette.placeholder': 'Search — > commands · @ agents · # chat rooms · : line · % contents (in:*.ts)',
+  'palette.placeholder': 'Search',
+  'palette.help': '> commands · @ agents · # chat rooms · : line · % contents (in:*.ts)',
   'palette.win': 'Window',
   'palette.more': 'More results — narrow your search',
+  'palette.more_n': '{n} more — narrow your search or use a prefix for one section',
   'palette.no_editor': 'No editor is open',
   'palette.line_hint': 'Type a line number (e.g. 12 or 12:4)',
   'palette.line_go': 'Go to line {n}',

@@ -4,6 +4,7 @@ const PALETTE_TITLE=t('palette.title');
 const PALETTE_PLACEHOLDER=t('palette.placeholder');
 const PALETTE_WIN=t('palette.win');
 const PALETTE_MORE=t('palette.more');
+const PALETTE_HELP=t('palette.help');
 const PALETTE_NO_EDITOR=t('palette.no_editor');
 const PALETTE_LINE_HINT=t('palette.line_hint');
 const PALETTE_NO_ROOT=t('palette.no_root');

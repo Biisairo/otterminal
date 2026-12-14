@@ -24,9 +24,14 @@ test('TC-CPL-3c: 순서는 앞 일치 먼저, 그 안은 원래 순서, 상한�
   const items = ['Close tab', 'New tab', 'Next tab', 'Newline', 'Tab next'].map((name) => ({ name }));
   const r = ctx.paletteRank(items, 'n', 3);
   assert.deepEqual(plain(r.items.map((x) => x.name)), ['New tab', 'Next tab', 'Newline']);
-  assert.equal(r.more, true);
+  assert.equal(r.more, 1);
   assert.deepEqual(plain(ctx.paletteRank(items, 'tab', 9).items.map((x) => x.name)), ['Tab next', 'Close tab', 'New tab', 'Next tab']);
+  assert.equal(ctx.paletteRank(items, 'tab', 9).more, 0);
   assert.deepEqual(plain(ctx.paletteRank(items, '', 2).items.map((x) => x.name)), ['Close tab', 'New tab']);
+  assert.equal(ctx.paletteRank(items, '', 2).more, 3);
+  const all = ctx.paletteRank(items, '', Infinity);
+  assert.equal(all.items.length, 5);
+  assert.equal(all.more, 0);
   assert.equal(ctx.paletteRank(items, '/(/', 9), null);
 });
 

@@ -473,3 +473,25 @@ test('AU-33: 테마 목록은 남은 높이를 쓰고, 색조 견본의 툴팁�
   expect(tip).toBe(await page.evaluate(() => (window as any).t('tip.theme_hue') + '0°'));
   expect(tip).not.toMatch(/^색상 /);
 });
+
+test('AU-09: 팔레트 — 빈 입력은 도움말 줄, > 는 명령 전부, 넘친 섞어 찾기는 남은 수를 적은 더 있음 줄', async ({ page }) => {
+  await waitForInit(page, { viewport: { width: 1440, height: 900 } });
+  await page.locator('#palette-btn').click();
+  const q = page.locator('.cpl.vis .cpl-q');
+  await expect(q).toBeFocused();
+  const ph = await page.evaluate(() => (window as any).t('palette.placeholder'));
+  await expect(q).toHaveAttribute('placeholder', ph);
+  expect(ph.length).toBeLessThanOrEqual(12);
+  await expect(page.locator('.cpl.vis .cpl-help')).toBeVisible();
+  await q.fill('>');
+  await expect(page.locator('.cpl.vis .cpl-help')).toHaveCount(0);
+  const rows = page.locator('.cpl.vis .cpl-row[data-sec="cmd"]');
+  const max = await page.evaluate('PALETTE_SECTION_MAX') as number;
+  await expect.poll(() => rows.count()).toBeGreaterThan(max);
+  await expect(page.locator('.cpl.vis .cpl-more')).toHaveCount(0);
+  await q.fill('');
+  const more = page.locator('.cpl.vis .cpl-more').first();
+  await expect(more).toBeVisible();
+  await expect(more).toHaveText(/\d/);
+  expect(await more.evaluate((e) => e.classList.contains('cpl-row'))).toBe(false);
+});
