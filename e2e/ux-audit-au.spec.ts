@@ -1,4 +1,9 @@
-import { test, expect, waitForInit } from './fixtures';
+import { test, expect, waitForInit, gitFixture, cleanGitFixture, makeCopyFx, openGit, clickGitView } from './fixtures';
+import { tmpPath } from './osenv';
+
+const AU_FX = tmpPath('otter-git-fx-au-' + process.pid);
+test.beforeAll(() => gitFixture(AU_FX));
+test.afterAll(() => cleanGitFixture(AU_FX));
 
 /**
  * UX_AUDIT_2026-12-13 — 전수 감사 발견(AU-nn)을 고친 것을 화면에서 잰다.
@@ -299,3 +304,21 @@ test('AU-17: 설정 설명은 자기 카드 안이고, 저장 단추가 설명�
   const titles = await page.locator('#area .sc-group-title').evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).color))]);
   expect(titles).toEqual([secColor]);
 });
+
+for (const locale of ['ko', 'en']) {
+  test(`AU-20 (${locale}): 브랜치 뷰의 원격 저장소 목록은 원격 브랜치 묶음과 이름이 다르다`, async ({ page, request }) => {
+    await request.put('/api/settings', { data: { locale } });
+    await waitForInit(page);
+    const repo = makeCopyFx(AU_FX)('basic', 'au20-' + locale);
+    await openGit(page, repo);
+    await clickGitView(page, 'branches');
+    const groups = page.locator('#area .git-br-group-name');
+    await expect(groups.first()).toBeVisible();
+    const title = page.locator('#area .git-rm-title');
+    await expect(title).toBeVisible();
+    const norm = (s: string) => s.trim().toLowerCase().replace(/s$/, '');
+    const names = (await groups.allInnerTexts()).map(norm);
+    expect(names).not.toContain(norm(await title.innerText()));
+    await request.put('/api/settings', { data: { locale: 'ko' } });
+  });
+}
