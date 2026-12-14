@@ -227,14 +227,17 @@ test('AU-05 개정(사용자 지시 2026-12-14): 모바일 서랍의 × 가 닫�
     };
   });
   const want = (tab: string) => ({ drawer: ['windows', 'repo', 'chat'].includes(tab), sbShown: ['windows', 'repo', 'chat'].includes(tab), agShown: tab === 'agents', sel: tab });
-  const seq = ['windows', 'repo', 'chat', 'agents', 'windows', 'work', 'repo', 'agents', 'chat', 'work', 'agents', 'work', 'windows', 'x', 'repo', 'x', 'agents', 'windows', 'x'];
+  const seq = ['windows', 'repo', 'chat', 'agents', 'windows', 'windows', 'repo', 'agents', 'chat', 'chat', 'agents', 'agents', 'windows', 'x', 'repo', 'x', 'agents', 'windows', 'x'];
+  let cur = '';
   for (const s of seq) {
     if (s === 'x') {
       await page.locator('#drawer-close').click();
-      await expect.poll(state, { message: '× 뒤' }).toEqual(want('work'));
+      cur = '';
+      await expect.poll(state, { message: '× 뒤' }).toEqual(want(''));
     } else {
       await bb(s).click();
-      await expect.poll(state, { message: s + ' 뒤' }).toEqual(want(s));
+      cur = s === cur ? '' : s;
+      await expect.poll(state, { message: s + ' 뒤' }).toEqual(want(cur));
     }
   }
 });
@@ -244,7 +247,8 @@ test('AU-13 (WINDOW_SPLIT_RESTORE §6.3): 모바일 창 화면의 목록은 내�
   const bb = page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="windows"]');
   await bb.click();
   await expect(page.locator('#sb-bottom')).toBeVisible();
-  await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]').click();
+  await bb.click();
+  await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
   for (let i = 0; i < 24; i++) await page.evaluate(() => (window as any).app.layout.addWindow());
   await bb.click();
   await expect.poll(() => page.locator('#sb-panel-windows .sbl-item').count()).toBeGreaterThanOrEqual(25);

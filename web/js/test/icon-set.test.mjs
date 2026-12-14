@@ -30,7 +30,6 @@ const MEANINGS = [
     ['js/ui/file-editor-find.js', /iconHTML\('x'\)/], ['js/ui/file-editor-peek.js', /iconHTML\('x'\)/], ['js/ui/file-tree-paint.js', /icon:'x'/],
     ['js/ui/renderer-pane-wire.js', /iconHTML\('x'/], ['js/ui/sidebar-list.js', /UIKit\.icon\('x'/], ['js/core/mobile-controller.js', /UIKit\.icon\('x'\)/],
     ['js/core/panel-dock.js', /if\(mobile\) return 'x'/]] },
-  { id: 'work', symbols: ['panes'], face: true, uses: [['js/core/mobile-nav.js', /\[M_TAB_WORK,t\('mobile\.tab_work'\),'panes'\]/]] },
   { id: 'more', symbols: ['ellipsis'], uses: [['js/core/chat-controller.js', /icon:'ellipsis'/], ['js/core/chat-views.js', /icon:'ellipsis'/],
     ['js/git/git-diff-pane.js', /UIKit\.icon\('ellipsis'\)/], ['js/core/constants-git-commit.js', /GIT_COMMIT_MORE='ellipsis'/],
     ['js/core/constants-git-remote.js', /GIT_REMOTE_MORE='ellipsis'/], ['js/core/activity-list.js', /UIKit\.icon\('ellipsis'/]] },

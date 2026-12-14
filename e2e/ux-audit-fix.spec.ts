@@ -417,10 +417,9 @@ test.describe('3묶음 — 말 통일', () => {
     await expect(hist).toHaveAttribute('aria-label', '기록');
   });
 
-  test('TC-UXF-42 (FR-WSR-20): 모바일 아래 막대의 작업·에이전트 칸은 사전의 이름을 말한다', async ({ page }) => {
+  test('TC-UXF-42 (FR-WSR-20): 모바일 아래 막대의 에이전트 칸은 사전의 이름을 말한다', async ({ page }) => {
     await waitForInit(page, { mode: 'mobile', viewport: MOBILE });
-    const [work, agents] = await page.evaluate("[t('mobile.tab_work'), t('mobile.tab_agents')]") as [string, string];
-    await expect(page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="work"]')).toHaveAttribute('aria-label', work);
+    const agents = await page.evaluate("t('mobile.tab_agents')") as string;
     await expect(page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]')).toHaveAttribute('aria-label', agents);
   });
 });

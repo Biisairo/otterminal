@@ -4,7 +4,7 @@ import * as path from 'path';
 
 import { APIRequestContext, Page } from '@playwright/test';
 
-import { test, expect, waitForInit, waitSettled, openGit, clickGitView, gitFixture, cleanGitFixture, stubTopic } from './fixtures';
+import { test, expect, waitForInit, waitSettled, nextFrames, openGit, clickGitView, gitFixture, cleanGitFixture, stubTopic } from './fixtures';
 import { TMP, cssPath, realPath, tmpPath } from './osenv';
 
 const FIXTURES = tmpPath('otter-git-fx-wsr-' + process.pid);
@@ -84,7 +84,7 @@ test.describe('상단 표시줄 — 이동 경로 (WINDOW_SPLIT_RESTORE FR-WSR-1
 });
 
 const VIEW = { width: 412, height: 839 };
-const TABS = ['work', 'windows', 'repo', 'chat', 'agents'];
+const TABS = ['windows', 'repo', 'chat', 'agents'];
 const mobile = (page: Page) => waitForInit(page, { mode: 'mobile', viewport: VIEW, clearOnFirstLoad: 'mBottomTab' });
 const bar = (page: Page) => page.locator('#m-bottom-bar');
 const btn = (page: Page, id: string) => page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="' + id + '"]');
@@ -123,12 +123,12 @@ async function restoreViewport(page: Page) {
 }
 
 test.describe('모바일 아래 막대 (WINDOW_SPLIT_RESTORE FR-WSR-20~27)', () => {
-  test('TC-WSR-20 (FR-WSR-20·23): 다섯 칸, 상단바에 에이전트·☰ 단추가 없고 알림은 에이전트 배지로 보인다', async ({ page }) => {
+  test('TC-WSR-20 (FR-WSR-20·23): 네 칸, 처음에는 고른 칸이 없고, 상단바에 에이전트·☰ 단추가 없고 알림은 에이전트 배지로 보인다', async ({ page }) => {
     await mobile(page);
     await expect(bar(page)).toBeVisible();
     const ids = await page.evaluate(() => [...document.querySelectorAll('#m-bottom-bar .m-bb-btn')].map((e) => (e as HTMLElement).dataset.mTab));
     expect(ids).toEqual(TABS);
-    expect(await activeTab(page)).toBe('work');
+    expect(await activeTab(page)).toBe('');
     const h = await bar(page).evaluate((el) => el.getBoundingClientRect().height);
     expect(h).toBeGreaterThanOrEqual(48);
     await expect(page.locator('#m-act-btn')).toHaveCount(0);
@@ -157,7 +157,7 @@ test.describe('모바일 아래 막대 (WINDOW_SPLIT_RESTORE FR-WSR-20~27)', () 
     const row = page.locator(`#repo-entries .ed-entry[data-git-repo="${cssPath(root)}"]`);
     await expect(row).toBeVisible({ timeout: 15000 });
     await row.click();
-    await expect.poll(() => activeTab(page)).toBe('work');
+    await expect.poll(() => activeTab(page)).toBe('');
     await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
     await expect.poll(() => page.evaluate(() => {
       const a = (window as any).app;
@@ -170,7 +170,7 @@ test.describe('모바일 아래 막대 (WINDOW_SPLIT_RESTORE FR-WSR-20~27)', () 
     const room = page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"]');
     await expect(room).toBeVisible({ timeout: 10000 });
     await room.click();
-    await expect.poll(() => activeTab(page)).toBe('work');
+    await expect.poll(() => activeTab(page)).toBe('');
     await expect(page.locator('#area .pn-tab').filter({ hasText: '#ops' })).toHaveCount(1);
   });
 
@@ -186,8 +186,9 @@ test.describe('모바일 아래 막대 (WINDOW_SPLIT_RESTORE FR-WSR-20~27)', () 
     await expect(page.locator('body')).toHaveClass(/drawer-open/);
     expect(await page.evaluate(() => (window as any).app.tool.life.aw().id)).toBe(win);
 
-    await btn(page, 'work').click();
-    await expect.poll(() => activeTab(page)).toBe('work');
+    await btn(page, 'repo').click();
+    await expect.poll(() => activeTab(page)).toBe('');
+    await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
     await expect(bar(page)).toBeVisible();
     await simulateKeyboard(page, 300);
     await expect(page.locator('body')).toHaveClass(/keyboard-up/);
@@ -225,6 +226,56 @@ test.describe('모바일 아래 막대 (WINDOW_SPLIT_RESTORE FR-WSR-20~27)', () 
     await expect(page.locator('#windows')).toBeVisible();
     await page.locator('#sb-bottom #settings-btn').click();
     await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
-    await expect.poll(() => activeTab(page)).toBe('work');
+    await expect.poll(() => activeTab(page)).toBe('');
+  });
+
+  test('TC-WSR-25 (FR-WSR-21 개정): 고른 칸을 다시 누르면 서랍·시트가 닫히고 작업 화면이 보인다', async ({ page }) => {
+    await mobile(page);
+    const shown = () => page.evaluate(() => ({
+      drawer: document.body.classList.contains('drawer-open'),
+      sheet: document.getElementById('agents-panel')!.classList.contains('open'),
+    }));
+    for (const id of TABS) {
+      await btn(page, id).click();
+      await expect.poll(() => activeTab(page)).toBe(id);
+      expect(await shown()).toEqual({ drawer: id !== 'agents', sheet: id === 'agents' });
+      await btn(page, id).click();
+      await expect.poll(() => activeTab(page)).toBe('');
+      await expect.poll(shown).toEqual({ drawer: false, sheet: false });
+    }
+  });
+
+  test('TC-WSR-26 (FR-WSR-21 개정): 칸을 오가도 작업 화면의 창은 바뀌지 않는다 — 창은 목록의 행을 눌러야 바뀐다', async ({ page, request }) => {
+    const root = await pin(request, makeRepo('otter-wsr26-'));
+    await mobile(page);
+    const aw = () => page.evaluate(() => (window as any).app.tool.life.aw().id);
+    const first = await aw();
+    for (const id of ['repo', 'windows', 'repo', 'chat', 'agents', 'repo', 'windows']) {
+      await btn(page, id).click();
+      await expect.poll(() => activeTab(page)).toBe(id);
+      expect(await aw()).toBe(first);
+    }
+    await btn(page, 'windows').click();
+    await expect.poll(() => activeTab(page)).toBe('');
+    await expect(page.locator('#area .pn.focused .xterm-screen')).toBeVisible();
+
+    await btn(page, 'repo').click();
+    const row = page.locator(`#repo-entries .ed-entry[data-git-repo="${cssPath(root)}"]`);
+    await expect(row).toBeVisible({ timeout: 15000 });
+    await row.click();
+    await expect.poll(() => page.evaluate(() => {
+      const a = (window as any).app;
+      return a.editor.edRootOf(a.tool.life.aw());
+    })).toBe(root);
+    const repoWin = await aw();
+    await btn(page, 'windows').click();
+    await expect.poll(() => activeTab(page)).toBe('windows');
+    await expect(page.locator('#windows')).toBeVisible();
+    await nextFrames(page, 4);
+    expect(await activeTab(page)).toBe('windows');
+    expect(await aw()).toBe(repoWin);
+    await page.locator(`#windows .si[data-sid="${first}"]`).click();
+    await expect.poll(() => activeTab(page)).toBe('');
+    await expect.poll(aw).toBe(first);
   });
 });

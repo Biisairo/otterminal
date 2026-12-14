@@ -22,16 +22,16 @@ class MobileNav extends Controller {
     return this._mTabs().includes(a.sbTab)?a.sbTab:M_TAB_WINDOWS;
   }
 
-  mTabGo(id,opts){
+  mTabGo(id){
     const a=this.app;
     this._mPending=false;
-    if(id===M_TAB_WORK) this.actSheetLeave();
+    if(id===this.mTabNow()) this.actSheetLeave();
     else if(id===M_TAB_AGENTS){
       if(a.drawerOpen) a.mobile._toggleDrawer(false);
       if(!a.agents.agentsPanelOpen()) a.agents.list.actPanelOpen();
     }else{
       if(a.agents.agentsPanelOpen()) a.agents.setAgentsPanelOpen(false);
-      SidebarTabs.setTab(a,id,opts);
+      SidebarTabs.setTab(a,id,{silent:true});
       if(!a.drawerOpen) a.mobile._toggleDrawer(true);
       a.render();
     }
@@ -61,9 +61,9 @@ class MobileNav extends Controller {
     this._mRestored=true;
     const saved=PrefStore.local.get(M_TAB_KEY);
     this._mSaved=saved||M_TAB_WORK;
-    if(!saved||saved===M_TAB_WORK||!this._mTabs().includes(saved)) return;
+    if(!saved||!this._mTabs().includes(saved)) return;
     this._mPending=true;
-    TIMERS.frame(()=>this.mTabGo(saved,{silent:true}),{owner:'mobile',label:'m-tab-restore'});
+    TIMERS.frame(()=>this.mTabGo(saved),{owner:'mobile',label:'m-tab-restore'});
   }
 
   _mWorkSync(bar){
@@ -78,7 +78,7 @@ class MobileNav extends Controller {
     b.setAttribute('aria-label',label);
   }
 
-  _mTabs(){ return [M_TAB_WORK,M_TAB_WINDOWS,REPO_TAB_ID,CHAT_TAB_ID,M_TAB_AGENTS] }
+  _mTabs(){ return [M_TAB_WINDOWS,REPO_TAB_ID,CHAT_TAB_ID,M_TAB_AGENTS] }
 
   _mBadge(bar,id,n){
     const g=bar.querySelector('.m-bb-btn[data-m-tab="'+id+'"] .m-bb-badge');
@@ -95,7 +95,6 @@ class MobileNav extends Controller {
     bar.setAttribute('role','tablist');
     bar.setAttribute('aria-label',t('mobile.bar'));
     const defs=[
-      [M_TAB_WORK,t('mobile.tab_work'),'panes'],
       [M_TAB_WINDOWS,t('sidebar.tab_windows'),'app-window'],
       [REPO_TAB_ID,REPO_TAB_LABEL,'git-repo'],
       [CHAT_TAB_ID,t('chat.title'),'messages-square'],
