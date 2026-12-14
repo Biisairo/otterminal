@@ -245,6 +245,26 @@ test.describe('모바일 아래 막대 (WINDOW_SPLIT_RESTORE FR-WSR-20~27)', () 
     }
   });
 
+  test('TC-WSR-27 (FR-WSR-28): Repo 창의 변경·탐색기 화면은 상단바 아래에서 시작한다 — 단추가 상단바에 가리지 않는다', async ({ page, request }) => {
+    const root = await pin(request, makeRepo('otter-wsr27-'));
+    await mobile(page);
+    await btn(page, 'repo').click();
+    const row = page.locator(`#repo-entries .ed-entry[data-git-repo="${cssPath(root)}"]`);
+    await expect(row).toBeVisible({ timeout: 15000 });
+    await row.click();
+    const hidden = () => page.evaluate(() => {
+      const t = document.getElementById('topbar')!.getBoundingClientRect();
+      return [...document.querySelectorAll('#area .ed-side button, #area .ed-side .ed-head-name')]
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.top < t.bottom - 1 && r.right > t.left + 1).length;
+    });
+    for (const seg of ['changes', 'explorer']) {
+      await page.locator(`#m-repo-seg .m-seg-btn[data-seg="${seg}"]`).click();
+      await expect(page.locator(seg === 'explorer' ? '#area .ed-side .ed-head' : '#area .ed-side .ed-side-acts')).toBeVisible();
+      await expect.poll(hidden, { message: seg }).toBe(0);
+    }
+  });
+
   test('TC-WSR-26 (FR-WSR-21 개정): 칸을 오가도 작업 화면의 창은 바뀌지 않는다 — 창은 목록의 행을 눌러야 바뀐다', async ({ page, request }) => {
     const root = await pin(request, makeRepo('otter-wsr26-'));
     await mobile(page);
