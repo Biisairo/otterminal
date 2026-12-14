@@ -617,24 +617,6 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
- "terminal|button.mobile-only.mtbtn.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "terminal|span.m-update-dot[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "terminal|div.focused.pn": {
   "display": "flex",
   "overflowX": "visible",
@@ -1778,15 +1760,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "terminal|label.sbx-flag": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "terminal|div.sbx-mounts": {
   "display": "flex",
   "overflowX": "visible",
@@ -2509,24 +2482,6 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
- },
- "git:changes|button.mobile-only.mtbtn.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "git:changes|span.m-update-dot[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:changes|div.ed-win": {
   "display": "flex",
@@ -3554,8 +3509,8 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
- "git:changes|button.git-sub-bulk.ui-btn.ui-btn-sm": {
-  "display": "flex",
+ "git:changes|button.git-sub-bulk.ui-btn.ui-btn-sm[hidden]": {
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -4604,15 +4559,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:changes|label.sbx-flag": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:changes|div.sbx-mounts": {
   "display": "flex",
   "overflowX": "visible",
@@ -5335,24 +5281,6 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
- },
- "git:diff|button.mobile-only.mtbtn.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "git:diff|span.m-update-dot[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:diff|div.ed-win": {
   "display": "flex",
@@ -7565,15 +7493,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:diff|label.sbx-flag": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:diff|div.sbx-mounts": {
   "display": "flex",
   "overflowX": "visible",
@@ -8296,24 +8215,6 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
- },
- "git:history|button.mobile-only.mtbtn.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "git:history|span.m-update-dot[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:history|div.ed-win": {
   "display": "flex",
@@ -10700,15 +10601,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:history|label.sbx-flag": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:history|div.sbx-mounts": {
   "display": "flex",
   "overflowX": "visible",
@@ -11431,24 +11323,6 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
- },
- "git:branches|button.mobile-only.mtbtn.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "git:branches|span.m-update-dot[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:branches|div.ed-win": {
   "display": "flex",
@@ -13811,15 +13685,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:branches|label.sbx-flag": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:branches|div.sbx-mounts": {
   "display": "flex",
   "overflowX": "visible",
@@ -14542,24 +14407,6 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
- },
- "git:stash|button.mobile-only.mtbtn.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "git:stash|span.m-update-dot[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:stash|div.ed-win": {
   "display": "flex",
@@ -16679,15 +16526,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:stash|label.sbx-flag": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:stash|div.sbx-mounts": {
   "display": "flex",
   "overflowX": "visible",
@@ -17410,24 +17248,6 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
- },
- "git:console|button.mobile-only.mtbtn.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "git:console|span.m-update-dot[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:console|div.ed-win": {
   "display": "flex",
@@ -19496,15 +19316,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:console|label.sbx-flag": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:console|div.sbx-mounts": {
   "display": "flex",
   "overflowX": "visible",
@@ -20227,24 +20038,6 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
- },
- "git:worktrees|button.mobile-only.mtbtn.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "git:worktrees|span.m-update-dot[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:worktrees|div.ed-win": {
   "display": "flex",
@@ -22388,15 +22181,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:worktrees|label.sbx-flag": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:worktrees|div.sbx-mounts": {
   "display": "flex",
   "overflowX": "visible",
@@ -23119,24 +22903,6 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
- },
- "git:submodules|button.mobile-only.mtbtn.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "git:submodules|span.m-update-dot[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "git:submodules|div.ed-win": {
   "display": "flex",
@@ -24164,8 +23930,8 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
- "git:submodules|button.git-sub-bulk.ui-btn.ui-btn-sm": {
-  "display": "flex",
+ "git:submodules|button.git-sub-bulk.ui-btn.ui-btn-sm[hidden]": {
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",
@@ -25214,15 +24980,6 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:submodules|label.sbx-flag": {
-  "display": "flex",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
  "git:submodules|div.sbx-mounts": {
   "display": "flex",
   "overflowX": "visible",
@@ -25936,24 +25693,6 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
- },
- "editor|button.mobile-only.mtbtn.ui-btn.ui-btn-ghost.ui-btn-icon": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "editor|span.m-update-dot[hidden]": {
-  "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
  },
  "editor|div.ed-win": {
   "display": "flex",
@@ -27199,15 +26938,6 @@
  },
  "editor|div.ds-hint.ds-warn[hidden]": {
   "display": "none",
-  "overflowX": "visible",
-  "overflowY": "visible",
-  "position": "static",
-  "inset": "auto auto auto auto",
-  "flexDirection": "row",
-  "minHeight": "0px"
- },
- "editor|label.sbx-flag": {
-  "display": "flex",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "static",

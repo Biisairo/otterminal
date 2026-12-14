@@ -176,7 +176,7 @@ test.describe('UNSLOP2 — Run 빈 상태 (FR-UN2-P2-1)', () => {
 });
 
 test.describe('UNSLOP2 — Claude 자동 전환 폼 (FR-UN2-C2-1)', () => {
-  test('라벨·입력 2열이고 켜고 끄는 상태는 스위치 하나로만 말한다', async ({ page }) => {
+  test('다른 설정과 같은 카드 행이고, 켜고 끄는 상태는 스위치 하나로만 말한다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
     await page.click('#settings-btn');
     await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
@@ -184,18 +184,14 @@ test.describe('UNSLOP2 — Claude 자동 전환 폼 (FR-UN2-C2-1)', () => {
     const box = page.locator('#panel-claude .cacct-set-auto');
     await expect(box).toBeVisible({ timeout: 15000 });
     const got = await box.evaluate((el) => {
-      const cols = getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length;
-      const ins = Array.from(el.querySelectorAll('.cacct-set-field :is(input,select)')).map((i) => Math.round(i.getBoundingClientRect().left));
-      const labs = Array.from(el.querySelectorAll('.cacct-set-field')).map((l) => {
-        const n = Array.from(l.childNodes).find((c) => c.nodeType === 3)!;
-        const r = document.createRange(); r.selectNodeContents(n);
-        return Math.round(r.getBoundingClientRect().left);
-      });
+      const rows = Array.from(el.querySelectorAll(':scope > label'));
+      const ins = Array.from(el.querySelectorAll('.cacct-set-field :is(input,select)')).map((i) => Math.round(i.getBoundingClientRect().right));
+      const labs = rows.map((l) => Math.round(l.querySelector('span')!.getBoundingClientRect().left));
       const prev = el.previousElementSibling as HTMLElement | null;
       const dup = !!prev && prev.classList.contains('ds-hint') && /자동 전환 (꺼짐|켜짐)/.test(prev.textContent || '');
-      return { cols, inputCols: new Set(ins).size, labelCols: new Set(labs).size, dup };
+      return { allRows: rows.every((r) => r.classList.contains('ds-row')), switches: el.querySelectorAll('input.ui-switch').length, inputCols: new Set(ins).size, labelCols: new Set(labs).size, dup };
     });
-    expect(got).toEqual({ cols: 2, inputCols: 1, labelCols: 1, dup: false });
+    expect(got).toEqual({ allRows: true, switches: 1, inputCols: 1, labelCols: 1, dup: false });
   });
 });
 

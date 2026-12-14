@@ -119,7 +119,7 @@ I18N.register('en', {
   'cacct.set.drag': 'Drag to reorder',
   'cacct.set.save': 'Save',
   'cacct.set.sec_auto': 'Auto-switch',
-  'cacct.set.auto_enabled': 'On',
+  'cacct.set.auto_enabled': 'Use auto switch',
   'cacct.set.auto_threshold': 'Threshold (5-hour)',
   'cacct.set.auto_weekly': 'Weekly threshold',
   'cacct.set.auto_interval': 'Check interval (s)',

@@ -166,7 +166,7 @@ test.describe('행 메뉴 (FR-UXC-10~17)', () => {
     await expect.poll(() => winOf(page, w2)).toBeNull();
   });
 
-  test('TC-UXC-2: ⋯ 는 hover 나 선택된 행에서만 보인다', async ({ page, request }) => {
+  test('TC-UXC-2: ⋯ 는 hover 한 행에서만 보인다 — 선택된 행이라도 hover 가 아니면 숨고 자리도 비우지 않는다 (FR-UXC-56 개정)', async ({ page, request }) => {
     await waitForInit(page);
     const w2 = await newWindow(request);
     const row = page.locator(`#windows .si[data-sid="${w2}"]`);
@@ -175,7 +175,8 @@ test.describe('행 메뉴 (FR-UXC-10~17)', () => {
     await page.mouse.move(0, 0);
     await expect(row.locator('.sbl-more')).toHaveCSS('opacity', '0');
     await expect(row.locator('.sbl-more')).toHaveAttribute('aria-hidden', 'true');
-    await expect(active.locator('.sbl-more')).toHaveCSS('opacity', '1');
+    await expect(active.locator('.sbl-more')).toHaveCSS('opacity', '0');
+    expect(await active.evaluate((e) => getComputedStyle(e).paddingRight)).toBe(await row.evaluate((e) => getComputedStyle(e).paddingRight));
     await row.hover();
     await expect(row.locator('.sbl-more')).toHaveCSS('opacity', '1');
     await expect(row.locator('.sbl-more ~ .sbl-x')).toHaveCount(1);

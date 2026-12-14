@@ -120,7 +120,7 @@ I18N.register('ko', {
   'cacct.set.drag': '끌어서 순서 바꾸기',
   'cacct.set.save': '저장',
   'cacct.set.sec_auto': '자동 전환',
-  'cacct.set.auto_enabled': '켜기',
+  'cacct.set.auto_enabled': '자동 전환 사용',
   'cacct.set.auto_threshold': '문턱값(5시간)',
   'cacct.set.auto_weekly': '주간 문턱값',
   'cacct.set.auto_interval': '판단 주기(초)',

@@ -208,7 +208,7 @@ function edCmTheme() {
     '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection':
       { backgroundColor: 'color-mix(in srgb, var(--text) 15%, var(--bg))' },
     '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--text) 8%, transparent)' },
-    '.cm-gutters': { backgroundColor: 'var(--bg)', color: 'color-mix(in srgb, var(--text) 40%, var(--bg))', border: 'none' },
+    '.cm-gutters': { backgroundColor: 'var(--bg)', color: 'var(--text-muted)', border: 'none' },
     '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--text)' },
     // UX_BATCH12_SRS FR-EFC-3: 같은 단어는 배경 없이 테두리만 — 검색 일치(배경)와 겹쳐도 구분된다.
     '.cm-selectionMatch': { backgroundColor: 'transparent', boxShadow: '0 0 0 1px var(--accent) inset', borderRadius: 'var(--radius-sm)' },

@@ -167,22 +167,24 @@ class ClaudeSection extends SettingsSection {
     const view=claudeAcctAutoView({enabled:a.settings&&a.settings.enabled,status});
     if(view.on&&status!=='on'&&CLAUDE_ACCT_AUTO_STATES.includes(status)) root.appendChild(domEl('div','ds-hint',view.text));
     const box=root.appendChild(domEl('div','cacct-set-auto'));
-    const en=box.appendChild(domEl('label','sbx-flag')).appendChild(domEl('input','ui-switch'));
+    const enRow=box.appendChild(domEl('label','ds-row cacct-set-on'));
+    enRow.appendChild(domEl('span','',t('cacct.set.auto_enabled')));
+    const en=enRow.appendChild(domEl('input','ui-switch'));
     en.type='checkbox'; en.checked=form.enabled;
-    en.parentNode.appendChild(document.createTextNode(t('cacct.set.auto_enabled')));
     const inputs={};
+    const row=(key)=>{const l=box.appendChild(domEl('label','ds-row cacct-set-field'));l.appendChild(domEl('span','',t(key)));return l};
     for(const fd of CACCT_AUTO_FIELDS){
-      const lab=box.appendChild(domEl('label','cacct-set-field',t(fd.label)));
+      const lab=row(fd.label);
       const inp=lab.appendChild(domEl('input','ds-num'));
       inp.type='number'; inp.value=form[fd.key];
       cacctRangeApply(inp,a.ranges,fd.key);
       inputs[fd.key]=inp;
     }
-    const sl=box.appendChild(domEl('label','cacct-set-field',t('cacct.set.auto_strategy')));
+    const sl=row('cacct.set.auto_strategy');
     const st=sl.appendChild(domEl('select','sbs-select'));
     for(const s of CACCT_STRATEGIES){const o=st.appendChild(domEl('option','',t(s.label)));o.value=s.id;o.selected=s.id===form.strategy}
-    const ml=box.appendChild(domEl('label','cacct-set-field',t('cacct.set.auto_models')));
-    const models=ml.appendChild(domEl('input','sbx-input'));
+    const ml=row('cacct.set.auto_models');
+    const models=ml.appendChild(domEl('input','ds-text'));
     models.value=form.models; models.placeholder=t('cacct.set.auto_models_ph');
     const saveRow=root.appendChild(domEl('div','ds-row'));
     saveRow.appendChild(domEl('span','sbx-status'));

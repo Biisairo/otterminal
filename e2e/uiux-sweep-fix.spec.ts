@@ -289,7 +289,7 @@ test.describe('묶음 B — 데스크톱 넘침·잘림', () => {
       await page.setViewportSize({ width: w, height: 720 });
       await nextFrames(page, 2);
       const multi = await page.evaluate(() => [...document.querySelectorAll('#panel-claude .cacct-set-auto .cacct-set-field')].filter((l) => {
-        const n = [...l.childNodes].find((c) => c.nodeType === 3);
+        const n = l.querySelector('span');
         if (!n) return false;
         const r = document.createRange(); r.selectNodeContents(n);
         return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1;

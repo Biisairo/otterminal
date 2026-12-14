@@ -80,3 +80,32 @@ test('US-04: 단축키 되돌리기 단추는 기본값과 다를 때만 누를 
   await rst.click();
   await expect(rst).toBeDisabled();
 });
+
+test('US-05: 작은 단추·키캡·스위치도 웹 하한 24px 을 지킨다(데스크톱)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await waitForInit(page);
+  const low = async () => page.evaluate(() => [...document.querySelectorAll('.ui-btn-sm,.ui-key,.ui-switch')]
+    .filter((e) => (e as HTMLElement).offsetParent)
+    .map((e) => e.getBoundingClientRect())
+    .filter((r) => r.height < 23.5).length);
+  expect(await low()).toBe(0);
+  await page.click('#settings-btn');
+  await page.click('#area .mtab[data-tab="shortcuts"]');
+  await expect(page.locator('#area #panel-shortcuts')).toBeVisible();
+  expect(await low()).toBe(0);
+});
+
+test('US-06: 편집기 줄 번호는 보조 글자 색(--text-muted)이다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await waitForInit(page);
+  await openGit(page, makeCopyFx(FX)('basic', 'us6'));
+  await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'explorer'); });
+  await page.locator('#area .ed-tree .ed-row.ed-file').first().dblclick();
+  await expect(page.locator('#area .cm-gutters').first()).toBeVisible();
+  const r = await page.evaluate(() => {
+    const p = document.createElement('span'); p.style.color = 'var(--text-muted)'; document.body.appendChild(p);
+    const want = getComputedStyle(p).color; p.remove();
+    return { got: getComputedStyle(document.querySelector('#area .cm-gutters')!).color, want };
+  });
+  expect(r.got).toBe(r.want);
+});

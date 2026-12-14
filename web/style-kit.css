@@ -27,7 +27,7 @@
 
      `--ui-radius` 는 빠진다 (FR-FSS-6) — 모서리는 크기의 함수가 아니다. */
   --ui-btn-h:calc(26px * var(--fs-scale));
-  --ui-btn-h-sm:calc(22px * var(--fs-scale));
+  --ui-btn-h-sm:calc(24px * var(--fs-scale));
   --ui-btn-h-lg:calc(30px * var(--fs-scale));
   --ui-btn-px:calc(10px * var(--fs-scale));
   /* FR-CMP-81: 배지의 **지름**이다. 한 글자면 원이 되고 두 자리부터 알약으로

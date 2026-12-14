@@ -49,7 +49,7 @@ body:not(.mobile) #sidebar{
   color:var(--text-muted);opacity:0;cursor:pointer;border-radius:var(--radius-sm);
 }
 .sbl-more{height:16px;min-width:var(--sbl-hit);min-height:var(--sbl-hit)}
-.sbl-item:is(:hover,.active,:focus-visible) .sbl-more,.ag-card:hover .ag-more{opacity:1}
+.sbl-item:is(:hover,:focus-visible) .sbl-more,body.mobile .sbl-item.active .sbl-more,.ag-card:hover .ag-more{opacity:1}
 :is(.sbl-more,.ag-more):hover{color:var(--text-bright);background:var(--accent-hover)}
 .ag-card .ag-line{pointer-events:none}
 .ag-card .ag-more{pointer-events:auto}
@@ -57,7 +57,7 @@ body:not(.mobile) #sidebar{
 body:not(.mobile) #sidebar:not([data-rail]) #windows .si{position:relative}
 body:not(.mobile) #sidebar:not([data-rail]) #windows .si>:is(.sbl-more,.sbl-x){position:absolute;top:0;bottom:0;right:var(--sp-5);margin:auto 0}
 body:not(.mobile) #sidebar:not([data-rail]) #windows .si>.sbl-more{right:calc(var(--sp-5) + var(--sbl-hit))}
-body:not(.mobile) #sidebar:not([data-rail]) #windows .si:is(:hover,:focus-visible,.active){padding-right:calc(var(--sp-5) + 2 * var(--sbl-hit) + var(--sp-4))}
+body:not(.mobile) #sidebar:not([data-rail]) #windows .si:is(:hover,:focus-visible){padding-right:calc(var(--sp-5) + 2 * var(--sbl-hit) + var(--sp-4))}
 /* 배지는 창 목록에 아직 없지만 자리는 공통이다 — 다음 탭이 그냥 쓴다. */
 /* UI_POLISH_SRS FR-UIP-6: 개수는 글자다 (`.ui-count` 와 같은 값). */
 .sbl-badge{
