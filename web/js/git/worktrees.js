@@ -81,8 +81,10 @@ class GitWorktrees extends GitListTab {
 
     const o=document.createElement('span'); o.className='git-wt-own';
     o.dataset.own=e.owner||'';
-    o.textContent=GIT_WT_OWN_LABEL[e.owner]||'';
-    if(GIT_WT_OWN_TITLE[e.owner]) o.title=GIT_WT_OWN_TITLE[e.owner];
+    if(!e.main){
+      o.textContent=GIT_WT_OWN_LABEL[e.owner]||'';
+      if(GIT_WT_OWN_TITLE[e.owner]) o.title=GIT_WT_OWN_TITLE[e.owner];
+    }
 
     d.appendChild(p); d.appendChild(b); d.appendChild(o);
     if(e.main){

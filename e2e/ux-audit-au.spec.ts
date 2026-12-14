@@ -330,3 +330,15 @@ test('AU-23: 서브모듈이 없으면 일괄 단추(모두 Update·Sync)를 보
   await expect(page.locator('#area .git-sub-empty, #area .git-sub .git-list-empty, #area [class*="git-sub"] [class*="empty"]').first()).toBeVisible();
   await expect(page.locator('#area .git-sub-bulk:visible')).toHaveCount(0);
 });
+
+test('AU-24: 주 worktree 행은 브랜치 이름을 되풀이하지 않고, 소유 표식(외부)을 보이지 않는다', async ({ page }) => {
+  await waitForInit(page);
+  await openGit(page, makeCopyFx(AU_FX)('basic', 'au24'));
+  await clickGitView(page, 'worktrees');
+  const row = page.locator('#area .git-wt-row.main');
+  await expect(row).toHaveCount(1);
+  const branch = (await row.locator('.git-wt-branch').innerText()).trim();
+  expect(branch).not.toBe('');
+  await expect(row.locator('.git-wt-main')).not.toHaveText(branch);
+  await expect(row.locator('.git-wt-own')).toHaveText('');
+});

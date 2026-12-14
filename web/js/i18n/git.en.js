@@ -394,6 +394,7 @@ I18N.register('en', {
   'git.wt_act.term': 'Shell',
   'git.wt_act.unpin': 'Unpin',
   'git.wt_add': '+ New Worktree',
+  'git.wt_main': 'Main worktree',
   'git.wt_load_fail': 'Could not load the worktree list',
   'git.wt_name_ph': 'Name — becomes the directory name',
   'git.wt_opt_newbranch': 'Create a new branch with this name',

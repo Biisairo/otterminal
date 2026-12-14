@@ -393,6 +393,7 @@ I18N.register('ko', {
   'git.wt_act.term': '셸',
   'git.wt_act.unpin': '고정 해제',
   'git.wt_add': '+ 새 워크트리',
+  'git.wt_main': '주 워크트리',
   'git.wt_load_fail': 'worktree 목록을 불러오지 못했습니다',
   'git.wt_name_ph': '이름 — 디렉터리 이름이 됩니다',
   'git.wt_opt_newbranch': '이 이름으로 새 브랜치를 만듭니다',
