@@ -437,3 +437,18 @@ test('AU-32: 설정 ▸ 코드에서 받지 않은 언어 서버는 경고색이
   });
   expect(c.got).not.toBe(c.attn);
 });
+
+test('AU-34: 탭 너비 고정이 꺼져 있으면 탭 너비 입력이 흐리고 막힌다', async ({ page }) => {
+  await waitForInit(page);
+  await page.click('#settings-btn');
+  await page.click('#area .mtab[data-tab="display"]');
+  const fix = page.locator('#ds-tabfix');
+  const w = page.locator('#ds-tabw');
+  if (await fix.isChecked()) await fix.click();
+  await expect(fix).not.toBeChecked();
+  await expect(w).toBeDisabled();
+  await fix.click();
+  await expect(w).toBeEnabled();
+  await fix.click();
+  await expect(w).toBeDisabled();
+});

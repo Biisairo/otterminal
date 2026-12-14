@@ -31,6 +31,8 @@ class DisplaySection extends SettingsSection {
     ]);
     this.fontRow=new FontRow({key:'uiFontFamily',id:'ds-uifont',mono:false}).bind(this);
     this.paint();
+    const tabFix=document.getElementById('ds-tabfix');
+    if(tabFix) this.listen(tabFix,'change',()=>this._paintTabWidth());
     this._initLocale();
     this._initPanelLayout();
     this._initDisplayMode();
@@ -46,8 +48,14 @@ class DisplaySection extends SettingsSection {
   paint(){
     super.paint();
     if(this.fontRow) this.fontRow.paint();
+    this._paintTabWidth();
     this._paintFocusEdgeRow();
     this._paintAttnEdgeRow();
+  }
+
+  _paintTabWidth(){
+    const w=document.getElementById('ds-tabw');
+    if(w) w.disabled=!tabFixedWidth;
   }
 
   /** 열 때마다 현재 값을 다시 칠한다 — 표시 모드·경계 폭은 탭별 값, 슬롯 방향은 창의 값이라 행이 아니다. */
