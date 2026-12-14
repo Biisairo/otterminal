@@ -667,7 +667,7 @@ impl Server {
             return write_run_error(&RunFail::of(run::Error::UnknownRun), Obj::new());
         };
         // 작업 트리를 멤버 등록보다 먼저 만든다 — 반대 순서로는 트리 없는 멤버가 남는다 (FR-WKT-3).
-        let mi = match self.provision_member(rt, &rec, &body.role) {
+        let mi = match self.provision_member(rt, &rec, &body.role, body.assign.as_ref()) {
             Ok(mi) => mi,
             Err(e) => return write_run_error(&e, Obj::new()),
         };

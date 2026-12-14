@@ -433,13 +433,14 @@ Run 해체가 건드려서는 안 된다. 판정 근거는 Run 레코드의 `mem
 
 ### 3.4 묶음 W — worktree 격리 (FR-WKT-\*)
 
-**FR-WKT-1** 격리는 **Run 단위 선택**이며 기본은 `none` 이다 (D-A). 세 값의 뜻:
+**FR-WKT-1** 격리는 **Run 단위 선택**이며 기본은 `none` 이다 (D-A). 네 값의 뜻(2026-12-15 `per-branch` 추가):
 
 | 값 | 뜻 |
 |---|---|
 | `none` | 전원이 조정자의 cwd 를 공유한다. **기본값** |
 | `per-run` | Run 전체가 worktree 하나를 공유한다. 사용자의 작업 트리와는 분리 |
 | `per-member` | 멤버마다 worktree 하나. 팬아웃용 |
+| `per-branch` | 이슈 트리 Run(`--tree`) 전용. Run 의 worktree 하나를 루트 사슬이 쓰고, 가지 멤버(`run member --branch`)는 부모 멤버 브랜치에서 갈라진 자기 worktree 를, 그 밖의 멤버는 배정 부모 멤버의 worktree 를 쓴다 (`ISSUE_AGENT_TREE_SRS` FR-IAT-35~37). 트리가 아닌 Run 에 주면 `invalid_argument` |
 
 근거: 참조 구현 둘 다 격리를 **명시적 선택**으로 두고 기본은 현재 작업 공간이다.
 "독립 태스크·병렬 실행·편의"는 격리 사유가 아니며, otterminal 의 차별점인 신뢰 채널
@@ -798,3 +799,4 @@ FR-SK-\*). 본 SRS 가 추가하는 명령들도 같은 규약을 따른다.
 | 2026-08-25 | **묶음 W 구현 완료** — `internal/worktree`(생성·제거·안전 가드·직렬화) + 서버 접합(`provisionRun`/`provisionMember`/`cleanupWorktrees`) + `otterctl run start --isolation\|--base` · `run close --keep-worktrees` + 스킬 §3.5. TC-WKT-1~9 를 RED 로 세운 뒤 구현했고, 파괴적 동작의 검출기 셋(dirty 보존·직렬화·격리 규칙)은 **반증으로 물리는지 확인했다** — `--force` 로 바꾸면 실패, 잠금을 빼면 실패, 스킬의 "격리 사유가 아니다"를 뒤집으면 실패. 구현 중 드러난 것: (1) **`short` 는 유일하지 않다** — uuid v7 의 앞 8자는 타임스탬프 상위 비트라 같은 기간의 Run 이 전부 겹친다. FR-WKT-3 을 `PathSlug`(앞 8 + 뒤 8)로 개정했고 회귀 테스트를 붙였다. (2) 격리 준비는 **레코드보다 먼저**여야 한다 — 경로가 uuid 파생이므로 id 를 먼저 정하고(`StartOptions.ID`/`MemberSpec.ID`), 생성이 실패하면 레코드가 아예 없어야 고아가 남지 않는다. (3) 정리 결과를 레코드에 영속해 `run status` 가 잔여물을 계속 말하게 했다. Go 전량 통과, Playwright 187 통과 2회 |
 | 2026-08-25 | **묶음 S 구현 완료** — `GET /api/tools/activity/{get,wait}` + `otterctl status` / `otterctl wait`. TC-STA-1~8 을 RED 로 세운 뒤 구현했고, e2e `skill-contract.spec.ts` 에 라이브 왕복 3건을 추가했다 (Go 전량 통과, Playwright 180 통과 2회 연속). FR-STA-4 2단계는 묶음 A 대기. 구현 중 발견해 고친 것: daemon 모드에서 liveness 확인이 데몬 RPC 라 매 tick 확인하면 30분 대기가 RPC 수만 건이 된다 → 상태 재평가 100ms / liveness 1초로 분리 (NFR-RUN-4) |
 | 2026-08-25 | **별건 정리 — FR-WKT-8a 신설.** epoch 펜싱으로 `aborted` 된 Run 의 worktree 에 정리 경로가 없던 구멍(묶음 W 인계)을 닫았다. `run close --force` 가 종료된 Run 에 대해 **정리 전용 진입**(sweep)으로 동작한다 — `state`·`closedAt`·`abortReason` 은 건드리지 않는다. `aborted` 가 `closed` 로 둔갑하면 왜 끝났는지 아는 유일한 근거가 사라지기 때문이다. 정리 규칙·안전 가드·잔여물 보고는 FR-WKT-8/9/10/12 를 그대로 쓴다. 멱등성은 `Record.WorktreeTargets` 가 이미 `removed` 인 트리를 제외하도록 해서 얻었다 — 사라진 경로를 다시 지우려 들면 **없던 잔여물**이 생긴다. `--force` 없는 종료 Run 의 close 는 종전대로 `run_closed` 거부이며, 열린 Run 에서의 `--force`(FR-RUN-11) 의미는 불변이다. TC-WKT-5a/5b/5c + dirty 보존 1건을 RED 로 세운 뒤 구현했다 (5b 는 처음부터 GREEN — 거부는 보존되어야 하는 동작이다) |
+| 2026-12-15 | FR-WKT-1 에 `per-branch` 추가. 이전: 격리 값은 none·per-run·per-member 셋이었고, 이슈 트리는 병렬 가지마다 `per-run` Run 을 새로 열었다. 새: 트리 Run 전용 값 `per-branch` — Run 하나 안에서 루트 사슬은 Run worktree, 가지 멤버는 자기 worktree, 사슬 자식은 부모 멤버의 worktree. 이유: 사용자 결정(2026-12-15) "트리 = Run 하나 + 가지 멤버" (`ISSUE_AGENT_TREE_SRS` D-IAT-6 개정) |

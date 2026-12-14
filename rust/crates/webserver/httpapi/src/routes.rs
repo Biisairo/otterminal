@@ -58,6 +58,7 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         post("/api/runs/members", h!(api_run_member_add)),
         post("/api/runs/report", h!(api_run_report)),
         post("/api/runs/close", h!(api_run_close)),
+        post("/api/runs/branch/close", h!(api_run_branch_close)),
         get("/api/runs/preamble", h!(api_run_preamble)),
         // 정확 매칭 종단들이 /api/runs/{id}/graph 의 prefix 매칭보다 먼저 와야 한다.
         get("/api/runs/team", h!(api_run_team)),

@@ -15,8 +15,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::assign::Assignment;
 use crate::{
-    CLOSED, DONE, Error, FAILED, MODE_COORD, MODE_TREE, Member, MsgEvent, OPEN, OUTCOME_FAILED,
-    OUTCOME_SUCCEEDED, Record, RoomRecord, STARTING, Worktree, valid_isolation, valid_projection,
+    CLOSED, DONE, Error, FAILED, ISOLATION_PER_BRANCH, MODE_COORD, MODE_TREE, Member, MsgEvent,
+    OPEN, OUTCOME_FAILED, OUTCOME_SUCCEEDED, Record, RoomRecord, STARTING, Worktree,
+    valid_isolation, valid_projection,
 };
 
 const SCHEMA_VERSION: i64 = 1;
@@ -333,6 +334,9 @@ impl Store {
         let mut issue_dir = opt.issue_dir.trim().to_owned();
         if tree.is_empty() && !issue_dir.is_empty() {
             return Err(Error::invalid("issueDir 는 tree 와 함께 쓴다"));
+        }
+        if tree.is_empty() && opt.isolation == ISOLATION_PER_BRANCH {
+            return Err(Error::invalid("per-branch 는 tree 와 함께 쓴다"));
         }
         let mode = match opt.mode.trim() {
             "" | MODE_TREE => String::new(),

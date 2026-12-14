@@ -4,7 +4,7 @@ use otter_gocompat::json::is_empty;
 use serde::{Deserialize, Serialize};
 
 use crate::store::{index_of_member, open_tree_runs};
-use crate::{Error, Member, OPEN, Record, Store};
+use crate::{Error, ISOLATION_PER_BRANCH, Member, OPEN, Record, Store};
 
 /// 트리 멤버의 배정.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +26,8 @@ pub struct Assignment {
     pub ctx_pct: i64,
     #[serde(skip_serializing_if = "is_empty")]
     pub no_commit: bool,
+    #[serde(skip_serializing_if = "is_empty")]
+    pub branch: bool,
 }
 
 /// 배정의 부분 갱신. `None` 은 그대로 둔다.
@@ -65,6 +67,13 @@ pub(crate) fn check_assign(
     };
     if a.ctx_pct != 0 && !valid_ctx_pct(a.ctx_pct) {
         return Err(ctx_range_error());
+    }
+    if a.branch
+        && (rec.isolation != ISOLATION_PER_BRANCH || !rec.members.iter().any(|m| m.id == a.parent))
+    {
+        return Err(Error::invalid(
+            "가지 멤버는 per-branch 트리 Run 에서 같은 Run 의 부모 멤버(--parent)와 함께만 선다",
+        ));
     }
     if !a.parent.is_empty() && !tree_has_member(runs, &rec.tree, &a.parent) {
         return Err(Error::invalid(format!(

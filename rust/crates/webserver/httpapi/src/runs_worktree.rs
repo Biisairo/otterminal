@@ -10,7 +10,7 @@ use otter_webserver_domain_run::{self as run, Record};
 use otter_webserver_domain_worktree::{self as worktree, RemoveResult, RemoveSpec, Spec};
 
 use crate::Server;
-use crate::runs::{Rt, RunFail, block};
+use crate::runs::{Rt, RunFail, block, invalid};
 
 /// 사용 중인 트리를 지우지 않았을 때의 설명이다 (Go `runTreeBusyDetail`).
 const RUN_TREE_BUSY_DETAIL: &str = "사용 중인 worktree — 작업이 끝난 뒤 정리";
@@ -82,7 +82,7 @@ impl Server {
             worktree: None,
             spec: Spec::default(),
         };
-        if iso != run::ISOLATION_PER_RUN {
+        if iso != run::ISOLATION_PER_RUN && iso != run::ISOLATION_PER_BRANCH {
             return Ok(Some(out));
         }
         let slug = run::path_slug(&out.id);
@@ -127,7 +127,10 @@ impl Server {
         rt: &Rt,
         rec: &Record,
         role: &str,
+        assign: Option<&run::Assignment>,
     ) -> Result<MemberIsolation, RunFail> {
+        let mut base = rec.base.clone();
+        let mut merge_into = String::new();
         match rec.isolation.as_str() {
             "" | run::ISOLATION_NONE => return Ok(MemberIsolation::default()),
             run::ISOLATION_PER_RUN => {
@@ -138,6 +141,30 @@ impl Server {
                     worktree: Some(wt.clone()),
                     ..MemberIsolation::default()
                 });
+            }
+            run::ISOLATION_PER_BRANCH => {
+                let a = assign.cloned().unwrap_or_default();
+                let from = if a.parent.is_empty() {
+                    rec.worktree.clone()
+                } else {
+                    let Some(p) = rec.members.iter().find(|m| m.id == a.parent) else {
+                        return Err(invalid(format!("부모 멤버 {} 가 이 Run 에 없다", a.parent)));
+                    };
+                    p.worktree.clone()
+                };
+                let Some(from) = from.filter(|w| !w.path.is_empty()) else {
+                    return Err(RunFail::isolation(
+                        "per-branch Run 에 이어 쓸 작업 트리가 없다",
+                    ));
+                };
+                if !a.branch || a.parent.is_empty() {
+                    return Ok(MemberIsolation {
+                        worktree: Some(from),
+                        ..MemberIsolation::default()
+                    });
+                }
+                base = from.branch.clone();
+                merge_into = from.branch;
             }
             _ => {}
         }
@@ -157,7 +184,7 @@ impl Server {
             repo: rec.repo.clone(),
             path: wt.path(&run_slug, &slug),
             branch: self.free_branch(rt, &rec.repo, &run_slug, role, &slug),
-            base: rec.base.clone(),
+            base,
             lock_key: key,
         };
         rt.wait(wt.create(&rt.git(), &spec)).map_err(RunFail::of)?;
@@ -167,6 +194,7 @@ impl Server {
                 path: spec.path.clone(),
                 branch: spec.branch.clone(),
                 base: spec.base.clone(),
+                merge_into,
                 ..run::Worktree::default()
             }),
             spec,
@@ -232,7 +260,16 @@ impl Server {
 
     /// Go `cleanupWorktrees`: 정리 결과를 레코드에 남기고 돌려준다. 관리자가 없으면 모두 잔여다.
     pub(crate) fn cleanup_worktrees(&self, rt: &Rt, rec: &Record, keep: bool) -> Vec<RemoveResult> {
-        let targets = rec.worktree_targets();
+        self.remove_worktrees(rt, rec, &rec.worktree_targets(), keep)
+    }
+
+    pub(crate) fn remove_worktrees(
+        &self,
+        rt: &Rt,
+        rec: &Record,
+        targets: &[run::Worktree],
+        keep: bool,
+    ) -> Vec<RemoveResult> {
         if targets.is_empty() {
             return Vec::new();
         }
@@ -249,10 +286,10 @@ impl Server {
                 .collect();
         };
         let ctx = rt.git();
-        let repo = self.cleanup_repo(rt, &rec.repo, &targets);
+        let repo = self.cleanup_repo(rt, &rec.repo, targets);
         let key = self.common_key(rt, &repo).unwrap_or_default();
         let mut out = Vec::with_capacity(targets.len());
-        for t in &targets {
+        for t in targets {
             let spec = RemoveSpec {
                 repo: repo.clone(),
                 path: t.path.clone(),
@@ -260,7 +297,11 @@ impl Server {
                 keep,
                 lock_key: key.clone(),
                 require_merged: !rec.tree.is_empty(),
-                merge_into: rec.merge_into.clone(),
+                merge_into: if t.merge_into.is_empty() {
+                    rec.merge_into.clone()
+                } else {
+                    t.merge_into.clone()
+                },
                 ..RemoveSpec::default()
             };
             // 보존은 지우지 않으므로 사용 중인지 볼 것이 없다.

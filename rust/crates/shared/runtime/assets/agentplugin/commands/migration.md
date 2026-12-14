@@ -291,7 +291,7 @@ otterctl status --at <새 탭 uuid>
 
 ### M7. 자기 탭을 닫는다
 
-M6 이 `working` 을 준 뒤에만 한다. 먼저 일반 절차의 8a 처럼 조율 자리를 넘긴다 — 이슈 트리의 중간 노드는 자기가 연 가지 Run 의 조율이다.
+M6 이 `working` 을 준 뒤에만 한다. 먼저 일반 절차의 8a 처럼 조율 자리를 넘긴다 — 조율하는 Run 이 없으면 아무 일도 하지 않는다.
 
 ```
 otterctl run coordinate --to <새 탭 toolId>

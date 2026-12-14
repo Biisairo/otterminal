@@ -70,6 +70,20 @@ struct CleanupTarget {
     tool_id: String,
 }
 
+impl ClosedTab {
+    pub(crate) fn member(m: &Member, exited: bool, delivered: usize) -> ClosedTab {
+        ClosedTab {
+            closed: delivered > 0,
+            delivered,
+            empty: None,
+            exited: Some(exited),
+            member_id: Some(m.id.clone()),
+            role: Some(m.role.clone()),
+            tab_id: m.tab_id.clone(),
+        }
+    }
+}
+
 /// Go `closedTabIDs`: 실제로 닫힌 탭만 고른다.
 fn closed_tab_ids(closed: &[ClosedTab]) -> HashSet<String> {
     closed
@@ -99,7 +113,7 @@ fn exit_command_for(agent: &str) -> &'static str {
         .unwrap_or_default()
 }
 
-fn close_tab_args(tab_id: &str) -> BTreeMap<String, Value> {
+pub(crate) fn close_tab_args(tab_id: &str) -> BTreeMap<String, Value> {
     BTreeMap::from([
         ("location".to_owned(), Value::String(tab_id.to_owned())),
         ("force".to_owned(), Value::Bool(true)),
@@ -179,7 +193,7 @@ impl Server {
     }
 
     /// Go `unreportedExtra`: 보고하지 않은 멤버를 거절 응답에 싣는다 (FR-PRE-6).
-    fn unreported_extra(&self, pending: &[Member]) -> Obj {
+    pub(crate) fn unreported_extra(&self, pending: &[Member]) -> Obj {
         if pending.is_empty() {
             return Obj::new();
         }
@@ -231,9 +245,32 @@ impl Server {
         if keep || self.commands().is_none() {
             return out;
         }
+        for (m, exited) in self.exit_member_agents(rt, &rec.members) {
+            out.push(self.close_member_tab(m, exited));
+        }
+        for e in self.empty_run_tabs(rec) {
+            let n = self.broadcast_layout("closeTab", Some(&close_tab_args(&e)));
+            out.push(ClosedTab {
+                closed: n > 0,
+                delivered: n,
+                empty: Some(true),
+                exited: None,
+                member_id: None,
+                role: None,
+                tab_id: e,
+            });
+        }
+        out
+    }
+
+    pub(crate) fn exit_member_agents<'a>(
+        &self,
+        rt: &Rt,
+        members: &'a [Member],
+    ) -> Vec<(&'a Member, bool)> {
         let hub = self.tools(None);
         let mut targets: Vec<&Member> = Vec::new();
-        for m in &rec.members {
+        for m in members {
             if m.tab_id.is_empty() || !self.tool_live(&m.tool_id) {
                 continue;
             }
@@ -262,32 +299,15 @@ impl Server {
             },
             None => (Default::default(), true),
         };
-        for m in targets {
-            let exited = known && !busy.get(&m.tool_id).copied().unwrap_or(false);
-            let n = self.broadcast_layout("closeTab", Some(&close_tab_args(&m.tab_id)));
-            out.push(ClosedTab {
-                closed: n > 0,
-                delivered: n,
-                empty: None,
-                exited: Some(exited),
-                member_id: Some(m.id.clone()),
-                role: Some(m.role.clone()),
-                tab_id: m.tab_id.clone(),
-            });
-        }
-        for e in self.empty_run_tabs(rec) {
-            let n = self.broadcast_layout("closeTab", Some(&close_tab_args(&e)));
-            out.push(ClosedTab {
-                closed: n > 0,
-                delivered: n,
-                empty: Some(true),
-                exited: None,
-                member_id: None,
-                role: None,
-                tab_id: e,
-            });
-        }
-        out
+        targets
+            .into_iter()
+            .map(|m| (m, known && !busy.get(&m.tool_id).copied().unwrap_or(false)))
+            .collect()
+    }
+
+    pub(crate) fn close_member_tab(&self, m: &Member, exited: bool) -> ClosedTab {
+        let n = self.broadcast_layout("closeTab", Some(&close_tab_args(&m.tab_id)));
+        ClosedTab::member(m, exited, n)
     }
 
     /// Go `waitToolsIdle`: 셸이 에이전트에서 돌아오기를 상한까지 기다린다.

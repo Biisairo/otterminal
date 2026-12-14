@@ -42,6 +42,7 @@ pub const RUNS_PREFIX: &str = "/api/runs/";
 pub const RUNS_MEMBERS: &str = "/api/runs/members";
 pub const RUNS_REPORT: &str = "/api/runs/report";
 pub const RUNS_CLOSE: &str = "/api/runs/close";
+pub const RUNS_BRANCH_CLOSE: &str = "/api/runs/branch/close";
 pub const RUNS_PREAMBLE: &str = "/api/runs/preamble";
 pub const RUNS_TEAM: &str = "/api/runs/team";
 pub const RUNS_ATTACH: &str = "/api/runs/attach";

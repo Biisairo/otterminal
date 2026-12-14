@@ -336,6 +336,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | POST | `/api/runs/attach` · `/api/runs/detach` | 도구를 Run 에 붙이고 뗀다 |
 | POST | `/api/runs/handoff` | 팀원 자리를 넘긴다 |
 | POST | `/api/runs/assign` | 이슈 트리 노드의 배정을 고친다 |
+| POST | `/api/runs/branch/close` | 이슈 트리의 가지 멤버 하나를 정리한다(`{"memberId"}`). 그 가지 worktree 를 쓰는 멤버가 모두 보고했고 가지 브랜치가 부모 브랜치에 병합됐을 때만 worktree·브랜치를 지우고 탭·window 를 닫는다. 병합되지 않았으면 `worktree.removed:false` 와 잔여 사유(`unmerged`·`dirty`)를 답하고 아무것도 닫지 않는다. 보고하지 않은 멤버가 있으면 `unreported_members`(409), 가지 멤버가 아니면 `invalid_argument`(400) |
 | POST | `/api/runs/coordinate` | 부르는 도구가 조율하는 열린 Run 을 다른 도구로 넘긴다(조율 migration). 트리 Run 이면 루트 노드에 알린다 |
 | POST | `/api/runs/report` | 팀원이 자기 몫의 결과를 보고한다 |
 | POST | `/api/runs/recover` | 데몬이 죽은 뒤 빈 셸이 된 조정자·팀원의 에이전트를 기록된 세션 id 로 재개한다(`otterctl run recover`). 본문은 `{runId, memberId?, coordinator?, force?}` 다. 둘 다 없으면 Run 전체이고, `force` 는 대상 하나일 때만 받는다. 응답은 `{runId, results:[{target, memberId?, toolId, agent, outcome, reason?, needsForce?}]}` 다. `outcome` 은 `resumed`·`skipped`·`failed` 이다. 세션이 이미 돌거나(`running-here`·`running-elsewhere`) 셸에서 다른 프로그램이 돌면(`busy`) 강제여도 넣지 않는다. 재개줄을 넣은 도구는 15초 동안 `recovering` 으로 건너뛴다. 판정하지 못하면 `unknown` 이고, 대상 하나 복구면 `needsForce:true` 를 함께 낸다. Run 목록의 팀원에는 `recoverable`, Run 에는 `coordinatorRecoverable` 이 실린다 |

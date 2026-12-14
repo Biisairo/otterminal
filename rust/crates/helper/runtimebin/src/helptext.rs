@@ -289,6 +289,7 @@ pub(crate) const OTTERCTL_RUN_HELP: &str = r#"otterctl run — 오케스트레�
   otterctl run report --outcome succeeded|failed --summary <3문장> [--files a,b] [--run <uuid>] [--member <uuid>]
   otterctl run status [--run <uuid>]
   otterctl run close  --run <uuid> [--force] [--keep-worktrees] [--keep-tools]
+  otterctl run close-branch --member <uuid>   # 병합된 가지 멤버의 worktree·브랜치·탭·window 를 정리한다
   otterctl run delete --run <uuid>
   otterctl run graph  --run <uuid> [--json]
   otterctl run tree   --ref <owner/repo#N> [--json]   # 이슈 트리의 열린 노드 (ISSUE_AGENT_TREE_SRS)
@@ -308,18 +309,21 @@ pub(crate) const OTTERCTL_RUN_HELP: &str = r#"otterctl run — 오케스트레�
 
   --projection   dedicated-window(기본) | background | inline
                  전용 창이 기본이다 — 사용자 작업 공간을 침범하지 않는다.
-  --isolation    none(기본) | per-run | per-member
+  --isolation    none(기본) | per-run | per-member | per-branch
                  격리는 명시적 선택이다. 병렬·편의는 격리 사유가 아니다.
                  per-run 은 Run 전체가 트리 하나를 공유하고, per-member 는
-                 멤버마다 하나다. 격리 Run 은 **이 셸의 cwd 가 git 저장소일 때만**
+                 멤버마다 하나다. per-branch 는 이슈 트리(--tree) 전용이다 —
+                 가지 멤버(--branch)만 부모 브랜치에서 갈라진 자기 트리를 갖고,
+                 나머지 멤버는 부모 멤버의 트리를 잇는다. 격리 Run 은 **이 셸의 cwd 가 git 저장소일 때만**
                  시작된다 — 아니면 none 으로 낮추지 않고 그 자리에서 실패한다.
   --tree         이슈 트리 표지(owner/repo#N). 같은 트리의 열린 루트 Run 이 있으면 거절된다
                  (tree_open — 멈춘 트리면 정리 방법을 알린다).
-  --branch       --tree 와 함께. 그 트리의 병렬 가지 Run 이다. 열린 루트 Run 이 있어야 한다.
+  --branch       run member 에서 --issue · --parent 와 함께. 그 멤버는 같은 Run 의 병렬 가지다.
+                 per-branch Run 이어야 한다. 가지가 끝나 부모가 병합하면 run close-branch 로 정리한다.
                  트리 Run 의 멤버는 같은 트리 안에서 역할 이름(사슬 이름)이 겹치면 거절된다(node_taken).
   --issue        트리 Run 멤버의 배정(ISSUE_TREE_OPS_SRS). 트리 Run 의 멤버는 필수다.
                  함께 받는 것: --title · --parent <부모 member uuid> · --goal <남은 번호들> ·
-                 --parallel(병렬 가지) · --ctx <퍼센트>(맥락 기준) · --no-commit.
+                 --parallel(병렬 가지) · --branch(자기 worktree) · --ctx <퍼센트>(맥락 기준) · --no-commit.
                  배정은 프리앰블의 [ISSUE-TREE 배정] 블록에 실리고 승계로 물려받는다.
                  run assign 이 고친다 — 그 멤버 자신이나 부모 멤버만 고칠 수 있다.
   --base         worktree 가 갈라져 나올 ref. 기본은 이 셸 cwd 의 HEAD 다.
@@ -563,8 +567,8 @@ pub(crate) const OTTERCTL_ISSUE_HELP: &str = r#"otterctl issue — 로컬 이슈
   otterctl issue log <ID> ["<글>"] --dir <폴더>           # 글(없으면 stdin)을 진행 기록에 덧붙인다
 
 --dir 을 빼면 부르는 탭의 Run 이 기록한 원본 폴더를 쓴다. 로컬 트리는
-  otterctl run start --objective <목적> --tree <별칭>:<ID> --issue-dir <폴더> [--branch] [--mode tree|coord]
-로 연다(가지 Run 은 루트의 폴더를 잇는다). --mode coord 는 조정자가 일꾼을 띄우는 실행 방식이다(기본 tree).
+  otterctl run start --objective <목적> --tree <별칭>:<ID> --issue-dir <폴더> [--mode tree|coord]
+로 연다. --mode coord 는 조정자가 일꾼을 띄우는 실행 방식이다(기본 tree).
 
 상태 흐름: todo → ready → in-progress → review → done, →blocked(이유), blocked → ready|in-progress, in-progress → split
 종료 코드: 0 성공 · 1 거절(형식·전이·없는 이슈) · 2 사용법

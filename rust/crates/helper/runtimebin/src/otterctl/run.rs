@@ -220,6 +220,7 @@ pub(crate) fn run_otterctl_run(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         "report" => sub_report(ctx, &f),
         "status" | "list" => sub_status(ctx, sub, &f),
         "close" => sub_close(ctx, &f),
+        "close-branch" => sub_close_branch(ctx, &f),
         "delete" => sub_delete(ctx, &f),
         "graph" => sub_graph(ctx, &f),
         "attach" => sub_attach(ctx, &f),
@@ -341,8 +342,11 @@ fn sub_start(ctx: &mut Ctx<'_>, mut f: RunFlags) -> i32 {
     if !f.window.is_empty() {
         body.insert("windowId".into(), Value::from(f.window.as_str()));
     }
-    if f.branch && f.tree.is_empty() {
-        errf!(ctx, "run start: --branch 는 --tree 와 함께 쓴다\n");
+    if f.branch {
+        errf!(
+            ctx,
+            "run start: --branch 는 없어졌다 — 병렬 가지는 같은 Run 에 run member --branch 로 선다\n"
+        );
         return 2;
     }
     if !f.chat_room.is_empty() {
@@ -396,15 +400,11 @@ fn sub_start(ctx: &mut Ctx<'_>, mut f: RunFlags) -> i32 {
             "issueDir".into(),
             Value::from(abs.to_string_lossy().as_ref()),
         );
-        if f.branch {
-            body.insert("treeBranch".into(), Value::Bool(true));
-        }
     } else if !f.tree.is_empty() {
-        // 로컬 트리의 가지 Run 은 원본 폴더를 비운다 — 서버가 열린 루트의 것을 잇는다(결정 I-26).
-        if otter_shared_issuefile::is_local_tree_ref(&f.tree) && !f.branch {
+        if otter_shared_issuefile::is_local_tree_ref(&f.tree) {
             errf!(
                 ctx,
-                "run start: 로컬 트리의 루트 Run 은 --issue-dir 가 필요하다(가지 Run 은 --branch 로 루트의 폴더를 잇는다): {}\n",
+                "run start: 로컬 트리의 Run 은 --issue-dir 가 필요하다: {}\n",
                 f.tree
             );
             return 2;
@@ -418,9 +418,6 @@ fn sub_start(ctx: &mut Ctx<'_>, mut f: RunFlags) -> i32 {
             return 2;
         }
         body.insert("tree".into(), Value::from(f.tree.as_str()));
-        if f.branch {
-            body.insert("treeBranch".into(), Value::Bool(true));
-        }
     }
     if f.isolation != "none" {
         let wd = try_code!(getwd(ctx, "run start"));
@@ -760,6 +757,52 @@ fn sub_close(ctx: &mut Ctx<'_>, f: &RunFlags) -> i32 {
     }
     let rec: CloseResponse = try_code!(decode(ctx, &raw, "close response"));
     print_close_report(ctx, &rec);
+    0
+}
+
+fn sub_close_branch(ctx: &mut Ctx<'_>, f: &RunFlags) -> i32 {
+    if f.member.is_empty() {
+        errf!(
+            ctx,
+            "run close-branch: --member 는 필수다 (가지 멤버의 uuid)\n"
+        );
+        return 2;
+    }
+    let raw = try_code!(run_post(
+        ctx,
+        apipath::RUNS_BRANCH_CLOSE,
+        &json!({"memberId": f.member})
+    ));
+    if f.json_out {
+        write_raw_json(ctx, &raw);
+        return 0;
+    }
+    #[derive(Default, Deserialize)]
+    #[serde(default)]
+    struct Rec {
+        #[serde(rename = "memberId")]
+        member_id: String,
+        worktree: RunWorktree,
+        #[serde(rename = "closedWindow")]
+        closed_window: String,
+    }
+    let rec: Rec = try_code!(decode(ctx, &raw, "close-branch response"));
+    if !rec.worktree.removed {
+        errf!(
+            ctx,
+            "run close-branch: 정리하지 않았다 — 병합한 뒤 다시 부른다\n{}\n",
+            residue_line(&rec.worktree)
+        );
+        return 1;
+    }
+    let mut line = format!(
+        "closed-branch  member={}  worktree={}  branch={}",
+        rec.member_id, rec.worktree.path, rec.worktree.branch
+    );
+    if !rec.closed_window.is_empty() {
+        line += &format!("  window={}", rec.closed_window);
+    }
+    outf!(ctx, "{line}\n");
     0
 }
 
@@ -1308,10 +1351,10 @@ fn assign_of(ctx: &mut Ctx<'_>, f: &RunFlags) -> Result<Option<Map<String, Value
                 return Err(());
             }
         }
-        if f.parallel || f.no_commit {
+        if f.parallel || f.no_commit || f.branch {
             errf!(
                 ctx,
-                "run member: --parallel·--no-commit 은 --issue 와 함께 쓴다\n"
+                "run member: --parallel·--branch·--no-commit 은 --issue 와 함께 쓴다\n"
             );
             return Err(());
         }
@@ -1333,6 +1376,9 @@ fn assign_of(ctx: &mut Ctx<'_>, f: &RunFlags) -> Result<Option<Map<String, Value
     }
     if f.no_commit {
         a.insert("noCommit".into(), Value::Bool(true));
+    }
+    if f.branch {
+        a.insert("branch".into(), Value::Bool(true));
     }
     if f.given("--ctx") {
         let n = ctx_pct_arg(ctx, &f.ctx, "run member")?;

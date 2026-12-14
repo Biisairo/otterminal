@@ -81,7 +81,7 @@ fn run_usage_errors() {
         ),
         (
             &["run", "start", "--objective", "o", "--branch"],
-            "run start: --branch 는 --tree 와 함께 쓴다\n",
+            "run start: --branch 는 없어졌다 — 병렬 가지는 같은 Run 에 run member --branch 로 선다\n",
         ),
         (
             &["run", "start", "--objective", "o", "--tree", "x"],
@@ -366,7 +366,7 @@ fn run_start_local_tree() {
         ),
         (
             vec!["run", "start", "--objective", "o", "--tree", "perf:2"],
-            "run start: 로컬 트리의 루트 Run 은 --issue-dir 가 필요하다(가지 Run 은 --branch 로 루트의 폴더를 잇는다): perf:2\n",
+            "run start: 로컬 트리의 Run 은 --issue-dir 가 필요하다: perf:2\n",
         ),
         (
             vec![
@@ -387,14 +387,10 @@ fn run_start_local_tree() {
     }
 }
 
-/// 격리 실측 발견 6: 로컬 트리의 가지 Run 은 --issue-dir 없이 연다 — 서버가 열린 루트의 원본 폴더를 잇는다(I-26).
 #[test]
-fn run_start_local_tree_branch_inherits_dir() {
+fn run_start_branch_is_refused() {
     let home = tmp();
-    let srv = TestServer::fixed(
-        200,
-        r#"{"id":"r2","short":"r2s","state":"open","projection":"dedicated-window","isolation":"none"}"#,
-    );
+    let srv = TestServer::fixed(200, "{}");
     let env = srv.env(home.path());
     let got = ctl(
         &env,
@@ -408,11 +404,74 @@ fn run_start_local_tree_branch_inherits_dir() {
             "--branch",
         ],
     );
+    assert_eq!(got.0, 2, "{}", got.2);
+    assert!(got.2.contains("run member --branch"), "{}", got.2);
+    assert!(srv.requests().is_empty());
+}
+
+#[test]
+fn run_member_branch_sets_assign_branch() {
+    let home = tmp();
+    let srv = TestServer::fixed(
+        200,
+        r#"{"id":"m1","role":"t#1›3","agent":"claude","toolId":"t","tabId":"tb","state":"starting"}"#,
+    );
+    let env = srv.env(home.path());
+    let base = [
+        "run", "member", "--run", "r1", "--role", "t#1›3", "--agent", "claude", "--at", "tb",
+    ];
+    let mut args: Vec<&str> = base.to_vec();
+    args.extend([
+        "--issue",
+        "o/r#3",
+        "--parent",
+        "p1",
+        "--parallel",
+        "--branch",
+    ]);
+    let got = ctl(&env, &args);
     assert_eq!(got.0, 0, "{}", got.2);
     let body = srv.requests()[0].json();
-    assert_eq!(body["tree"], "perf:2");
-    assert_eq!(body["treeBranch"], true);
-    assert!(body.get("issueDir").is_none(), "{body}");
+    assert_eq!(
+        body["assign"],
+        json!({"issue":"o/r#3","parent":"p1","parallel":true,"branch":true})
+    );
+    let mut bare: Vec<&str> = base.to_vec();
+    bare.push("--branch");
+    let got = ctl(&env, &bare);
+    assert_eq!(got.0, 2, "{}", got.2);
+    assert_eq!(srv.requests().len(), 1);
+}
+
+#[test]
+fn run_close_branch_reports_removal_or_residue() {
+    let home = tmp();
+    let srv = TestServer::fixed(
+        200,
+        r#"{"memberId":"m1","worktree":{"path":"/w","branch":"b","removed":true},"closedTabs":[],"closedWindow":"win-2"}"#,
+    );
+    let env = srv.env(home.path());
+    let got = ctl(&env, &["run", "close-branch", "--member", "m1"]);
+    assert_eq!(got.0, 0, "{}", got.2);
+    assert_eq!(
+        got.1,
+        "closed-branch  member=m1  worktree=/w  branch=b  window=win-2\n"
+    );
+    let req = &srv.requests()[0];
+    assert_eq!(req.path(), "/api/runs/branch/close");
+    assert_eq!(req.json(), json!({"memberId":"m1"}));
+
+    let kept = TestServer::fixed(
+        200,
+        r#"{"memberId":"m1","worktree":{"path":"/w","branch":"b","removed":false,"residue":"unmerged","detail":"b 가 r 에 병합되지 않았다"},"closedTabs":[]}"#,
+    );
+    let env = kept.env(home.path());
+    let got = ctl(&env, &["run", "close-branch", "--member", "m1"]);
+    assert_eq!(got.0, 1);
+    assert!(got.2.contains("사유=unmerged"), "{}", got.2);
+
+    let got = ctl(&env, &["run", "close-branch"]);
+    assert_eq!(got.0, 2);
 }
 
 /// ISSUE_TREE_CHAT_SRS FR-ITR-6: promptFile 이면 프리앰블을 홈의 파일로 쓰고, 기동줄의 첫 프롬프트는 그 파일을

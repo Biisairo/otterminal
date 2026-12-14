@@ -772,6 +772,162 @@ async fn per_run_isolation_shares_one_worktree() {
     assert_eq!(s(&out["worktree"]["path"]), shared);
 }
 
+async fn tree_member(
+    env: &RunEnv,
+    run_id: &str,
+    at: &str,
+    role: &str,
+    issue: &str,
+    parent: &str,
+    branch: bool,
+) -> Value {
+    let (code, out) = post(
+        env,
+        "/api/runs/members",
+        &format!(
+            r#"{{"runId":"{run_id}","role":"{role}","agent":"claude","id":"{at}","assign":{{"issue":"{issue}","parent":"{parent}","parallel":{branch},"branch":{branch}}}}}"#
+        ),
+    )
+    .await;
+    assert_eq!(code, 200, "{out}");
+    out
+}
+
+fn report_done(env: &RunEnv, tool: &str) {
+    env.store
+        .as_ref()
+        .unwrap()
+        .report(
+            tool,
+            run::ReportSpec {
+                outcome: run::OUTCOME_SUCCEEDED.into(),
+                summary: "끝".into(),
+                ..run::ReportSpec::default()
+            },
+        )
+        .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn per_branch_tree_branches_get_own_worktree_and_close_after_merge() {
+    let Some((env, repo, _home)) = isolated_env() else {
+        return;
+    };
+    let repo_path = repo.path().to_string_lossy().into_owned();
+    let (code, out) = post(
+        &env,
+        "/api/runs",
+        &format!(
+            r#"{{"objective":"트리","projection":"dedicated-window","windowId":"win-1","isolation":"per-branch","tree":"o/r#1","cwd":{},"toolId":"tool-c"}}"#,
+            jq(&repo_path)
+        ),
+    )
+    .await;
+    assert_eq!(code, 200, "{out}");
+    let id = s(&out["id"]);
+    let run_tree = s(&out["worktree"]["path"]);
+    let run_branch = s(&out["worktree"]["branch"]);
+    assert!(std::path::Path::new(&run_tree).is_dir(), "{out}");
+
+    let root = tree_member(&env, &id, "tab-a", "t#1", "o/r#1", "", false).await;
+    assert_eq!(s(&root["worktree"]["path"]), run_tree);
+    let root_id = s(&root["id"]);
+    let chain = tree_member(&env, &id, "tab-b", "t#1›2", "o/r#2", &root_id, false).await;
+    assert_eq!(s(&chain["worktree"]["path"]), run_tree);
+    let br = tree_member(&env, &id, "tab-e", "t#1›3", "o/r#3", &root_id, true).await;
+    let br_id = s(&br["id"]);
+    let br_tree = s(&br["worktree"]["path"]);
+    let br_branch = s(&br["worktree"]["branch"]);
+    assert_ne!(br_tree, run_tree);
+    assert!(std::path::Path::new(&br_tree).is_dir(), "{br}");
+    assert_eq!(s(&br["worktree"]["base"]), run_branch);
+    assert_eq!(s(&br["worktree"]["mergeInto"]), run_branch);
+    let leaf = tree_member(&env, &id, "tab-f", "t#1›3›4", "o/r#4", &br_id, false).await;
+    assert_eq!(s(&leaf["worktree"]["path"]), br_tree);
+    assert_eq!(env.store.as_ref().unwrap().list().len(), 1);
+
+    let close_branch = |member: String| {
+        let env = &env;
+        async move {
+            post(
+                env,
+                "/api/runs/branch/close",
+                &format!(r#"{{"memberId":"{member}"}}"#),
+            )
+            .await
+        }
+    };
+    let (code, out) = close_branch(s(&chain["id"])).await;
+    assert_eq!(
+        (code, s(&out["error"])),
+        (400, "invalid_argument".into()),
+        "{out}"
+    );
+    let (code, out) = close_branch(br_id.clone()).await;
+    assert_eq!(
+        (code, s(&out["error"])),
+        (409, "unreported_members".into()),
+        "{out}"
+    );
+
+    let git = |dir: &str, args: &[&str]| otter_shared_gittest::run(std::path::Path::new(dir), args);
+    git(&br_tree, &["commit", "--allow-empty", "-m", "가지 일"]);
+    report_done(&env, "tool-e");
+    report_done(&env, "tool-f");
+    let (code, out) = close_branch(br_id.clone()).await;
+    assert_eq!(code, 200, "{out}");
+    assert_eq!(out["worktree"]["removed"], Value::Bool(false), "{out}");
+    assert_eq!(s(&out["worktree"]["residue"]), "unmerged");
+    assert!(std::path::Path::new(&br_tree).is_dir());
+    assert!(
+        !env.cmds
+            .published()
+            .iter()
+            .any(|p| p.contains("closeTab") || p.contains("closeWindow")),
+        "병합 전에는 탭을 닫지 않는다"
+    );
+
+    git(&run_tree, &["merge", "--no-ff", "--no-edit", &br_branch]);
+    let (code, out) = close_branch(br_id.clone()).await;
+    assert_eq!(code, 200, "{out}");
+    assert_eq!(out["worktree"]["removed"], Value::Bool(true), "{out}");
+    assert!(!std::path::Path::new(&br_tree).exists());
+    assert!(
+        otter_shared_gittest::try_run(
+            repo.path(),
+            &[
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                &format!("refs/heads/{br_branch}")
+            ]
+        )
+        .is_err(),
+        "가지 브랜치가 남았다"
+    );
+    assert_eq!(s(&out["closedWindow"]), "win-2", "{out}");
+    assert!(
+        env.cmds
+            .published()
+            .iter()
+            .any(|p| p.contains("closeWindow") && p.contains("tab-e")),
+        "{:?}",
+        env.cmds.published()
+    );
+
+    report_done(&env, "tool-a");
+    report_done(&env, "tool-b");
+    let (code, out) = post(&env, "/api/runs/close", &format!(r#"{{"runId":"{id}"}}"#)).await;
+    assert_eq!(code, 200, "{out}");
+    let trees: Vec<String> = out["worktrees"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| s(&t["path"]))
+        .collect();
+    assert_eq!(trees, [run_tree], "{out}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn isolation_outside_a_repo_is_refused_and_leaves_no_record() {
     let Some((env, _repo, _home)) = isolated_env() else {

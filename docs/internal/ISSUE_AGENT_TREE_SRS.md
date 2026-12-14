@@ -46,7 +46,8 @@
 | **잎 노드** | 지금 직접 작업하는 노드. 하위 노드를 띄우지 않았다 |
 | **중간 노드** | 하위 노드를 띄우고 그 보고를 기다리는 노드 |
 | **사슬** | 루트 노드에서 어떤 노드까지의 경로 |
-| **가지** | 병렬로 갈라진 하위 경로 하나. 가지 하나 = Run 하나 = window 하나 = worktree 하나 (D-IAT-6) |
+| **가지** | 병렬로 갈라진 하위 경로 하나. 가지 하나 = 가지 멤버 하나 = window 하나 = worktree 하나. 트리 전체는 Run 하나다 (D-IAT-6, 2026-12-15 개정) |
+| **가지 멤버** | 트리 Run 의 멤버 가운데 `run member --branch` 로 선 병렬 가지의 첫 노드. 자기 worktree 를 갖는다 (FR-IAT-36) |
 | **Run 격리 단위** | window. Run 하나는 window 하나를 갖고, 두 Run 이 한 window 를 나눠 쓰지 않는다 (D-IAT-15) |
 | **트리 격리 단위** | window 그룹. 이슈 트리 하나는 그룹 하나이고, 트리의 window 는 모두 그 그룹 안에 있다. 다른 트리·사용자 window 와 섞이지 않는다 (D-IAT-15) |
 | **사슬 이름** | `<별칭>#<번호>›<번호>›…` 꼴의 문자열. 탭·window·그룹 이름의 머리다 (FR-IAT-40) |
@@ -145,10 +146,14 @@ T 는 S·G·O 가 모두 선 뒤에 시범 적용한다. S·G·O 는 T 없이도
 
 | ID | 요구 | 우선 |
 |---|---|---|
-| FR-IAT-30 | 루트 노드는 `otterctl run start --isolation per-run` 으로 Run 을 열어 사용자 작업 트리와 분리된 worktree 하나를 만든다. 사용자 작업 트리는 트리가 도는 동안 고치지 않는다 | 필수 |
+| FR-IAT-30 | 발사대는 `otterctl run start --isolation per-branch` 로 트리의 Run 을 열어 사용자 작업 트리와 분리된 worktree 하나(루트 사슬의 worktree)를 만든다. 사용자 작업 트리는 트리가 도는 동안 고치지 않는다 (2026-12-15 개정: `per-run` → `per-branch`) | 필수 |
 | FR-IAT-31 | 사슬(병렬 아님)의 자식 노드는 부모와 **같은 Run·같은 worktree** 에서 일한다. 부모는 자식이 도는 동안 파일을 고치지 않는다 | 필수 |
-| FR-IAT-32 | 병렬 자식 중 **첫째**는 부모의 Run·worktree 를 이어 쓴다. **둘째부터**는 각자 새 Run(`--isolation per-run --base <부모 브랜치 HEAD>`)을 연다 (D-IAT-6) | 필수 |
-| FR-IAT-33 | 병렬 가지의 브랜치는 그 가지가 끝나면 부모가 자기 브랜치에 병합한다. 충돌은 부모가 푼다 | 필수 |
+| FR-IAT-32 | 병렬 자식 중 **첫째**는 부모의 worktree 를 이어 쓴다. **둘째부터**는 새 Run 을 열지 않고 **같은 Run 의 가지 멤버**(`run member --branch`)로 선다. 서버가 그 가지의 worktree 를 부모 멤버 브랜치의 지금 HEAD 에서 만든다 (D-IAT-6, 2026-12-15 개정) | 필수 |
+| FR-IAT-33 | 병렬 가지의 브랜치는 그 가지가 끝나면 부모가 자기 브랜치에 병합한다. 충돌은 부모가 푼다. 풀 수 없으면 멈추고 사용자에게 알린다. 병합한 뒤 부모는 곧바로 `otterctl run close-branch --member <가지 member>` 를 불러 서버가 그 가지를 정리하게 한다 (FR-ITX-52~55, 2026-12-15 개정) | 필수 |
+| FR-IAT-35 | 트리 Run 의 격리 `per-branch`(FR-WKT-1)는 멤버의 worktree 를 이렇게 정한다. ① 부모가 없는 멤버(루트 노드)는 Run 의 worktree ② 가지 멤버는 자기 worktree(새로 만든다) ③ 그 밖의 멤버(사슬 자식 · 병렬 첫째)는 배정 부모 멤버의 worktree. 승계(`run succeed`)는 지금처럼 이전 멤버의 worktree 를 물려받는다 | 필수 |
+| FR-IAT-36 | 가지 멤버는 `otterctl run member … --issue … --parent <부모 member> --parallel --branch` 로 등록한다. 배정에 `branch` 가 실린다. `--parent` 가 없거나, Run 이 `per-branch` 가 아니거나, 부모 멤버가 같은 Run 에 없으면 `invalid_argument` 다 | 필수 |
+| FR-IAT-37 | 가지 worktree 의 base 는 부모 멤버 worktree 의 브랜치다. 서버는 그 브랜치를 그 worktree 의 **병합 대상**(`mergeInto`)으로 worktree 기록에 남긴다 (FR-ITX-54) | 필수 |
+| FR-IAT-38 | 가지 멤버의 탭은 가지의 새 window 에 선다. 에이전트를 띄우기 전에 그 탭의 셸을 `run member` 가 낸 worktree 경로로 옮긴다(`send-input --execute "cd …"`) — `run launch` 는 cwd 를 바꾸지 않는다 | 필수 |
 | FR-IAT-34 | 루트 브랜치를 사용자의 원래 브랜치에 병합하는 일과 push 는 **사용자에게 확인을 받은 뒤**에만 한다 (FR-IAT-71) | 필수 |
 
 #### 3.1.5 화면 배치와 이름
@@ -164,7 +169,7 @@ T 는 S·G·O 가 모두 선 뒤에 시범 적용한다. S·G·O 는 T 없이도
 | FR-IAT-46 | 새 탭은 부모 탭 **바로 뒤**에, 새 window 는 트리 그룹의 **끝**에 놓는다 (FR-ORD-*, FR-WGR-*) | 필수 |
 | FR-IAT-47 | 트리 하나는 window 그룹 하나다(트리 격리 단위). 루트 노드가 시작할 때 그룹을 만들고 그룹에 트리 표지(`tree: {repo, root}`, FR-WGR-8)를 단다. 같은 표지의 그룹이 이미 있으면 그것을 쓴다. 이름으로 찾지 않는다. 그룹의 기본 이름은 `<별칭>#<루트 번호> <루트 제목>` 이다 | 필수 |
 | FR-IAT-48 | 트리의 window 는 모두 그 트리 그룹 안에 만든다(`new-window --group`). 트리 노드는 자기 트리 그룹 밖의 window·탭을 만들거나 옮기거나 닫지 않는다 | 필수 |
-| FR-IAT-49 | Run 하나는 window 하나다(Run 격리 단위). 가지의 Run 은 그 가지의 window 를 `run start --window` 로 갖는다. 병렬 첫째 자식은 부모의 Run 을 이어 쓰므로 새 window·새 Run 을 만들지 않는다 | 필수 |
+| FR-IAT-49 | 트리 하나는 Run 하나다. Run 의 window(`run start --window`)는 루트 window 다. 가지 멤버는 자기 window 를 갖지만 Run 을 새로 열지 않는다. 병렬 첫째 자식은 부모의 window 에 탭으로 붙는다 (2026-12-15 개정) | 필수 |
 
 #### 3.1.6 메시지·질문·문서
 
@@ -329,9 +334,9 @@ T 는 S·G·O 가 모두 선 뒤에 시범 적용한다. S·G·O 는 T 없이도
 
 | ID | 요구 | 우선 |
 |---|---|---|
-| FR-ITU-1 | `otterctl run start --tree <owner/repo#N> [--branch]` 는 Run 에 트리 표지를 기록한다. `--branch` 가 없으면 루트 Run, 있으면 병렬 가지의 Run 이다 | 필수 |
+| FR-ITU-1 | `otterctl run start --tree <owner/repo#N>` 는 Run 에 트리 표지를 기록한다. 트리 하나에 열린 Run 은 하나다. `run start --branch` 는 없어졌다 — 쓰면 `run member --branch` 를 쓰라는 안내와 함께 거절한다 (2026-12-15 개정) | 필수 |
 | FR-ITU-2 | 같은 트리 표지의 **열린** Run 이 있으면 루트 Run 을 새로 열지 않는다. 오류 코드 `tree_open` 과 그 Run 의 id 를 낸다 | 필수 |
-| FR-ITU-3 | 가지 Run(`--branch`)은 같은 트리의 열린 루트 Run 이 있을 때만 연다. 없으면 `tree_not_open` 이다 | 필수 |
+| FR-ITU-3 | (2026-12-15 폐기) 가지 Run 은 열지 않는다. 서버는 옛 기록의 `treeBranch` 를 읽고, 옛 클라이언트의 `treeBranch` 요청도 지금처럼 받는다(`tree_not_open` 포함) — 새 절차는 이 길을 쓰지 않는다 | — |
 | FR-ITU-4 | 트리 표지가 있는 Run 에 멤버를 등록할 때, 같은 트리의 열린 Run 들 안에 **같은 역할 이름**(사슬 이름 = 같은 이슈)의 멤버가 있으면 거절한다. 오류 코드 `node_taken` | 필수 |
 | FR-ITU-5 | `tree_open` 응답에는 그 트리가 **멈췄는지**(`stale`)를 싣는다. 열린 Run 의 멤버 도구가 하나도 살아 있지 않으면 멈춘 트리다. 멈춘 트리는 `otterctl run close --run <id> --force` 로 정리한 뒤 다시 열 수 있다 | 필수 |
 | FR-ITU-6 | 발사대는 `tree_open` 을 받으면 멈춘다. `stale` 이면 사용자에게 정리할지 묻는다. 노드는 `node_taken` 을 받으면 그 하위를 띄우지 않고 부모에게 보고한다 | 필수 |
@@ -356,7 +361,7 @@ T 는 S·G·O 가 모두 선 뒤에 시범 적용한다. S·G·O 는 T 없이도
 | D-IAT-3 | 노드는 바로 아래 자식만 띄운다(재귀) | 트리를 키우는 규칙이 하나가 된다. 각 조상이 자기 이슈 맥락을 직접 읽는다 |
 | D-IAT-4 | 커밋·이슈 닫기는 자동, push·사용자 브랜치 병합만 확인 | 사람이 붙어 있지 않아도 트리가 진행된다. 되돌리기 어려운 지점에서만 멈춘다. 사용자 결정 2026-11-05 |
 | D-IAT-5 | 깊이는 탭, 병렬은 새 window | pane 은 한 번 나누면 다시 합칠 수 없다. 깊이마다 나누면 잎의 화면이 1/2ⁿ 로 준다 |
-| D-IAT-6 | 가지 = Run = window = worktree. 병렬 첫째는 부모 것을 이어 쓴다 | Run 격리는 Run 하나에 값 하나다(FR-WKT-1). 가지마다 Run 을 두면 "사슬은 공유, 병렬은 따로"가 기존 값(`per-run`)만으로 표현된다. 첫째가 부모 것을 이어 쓰면 일하는 에이전트가 없는 window 가 생기지 않는다(window 수 = 잎 수) |
+| D-IAT-6 | (2026-12-15 개정) 트리 = Run 하나. 가지 = 가지 멤버 = window = worktree. 병렬 첫째는 부모 것을 이어 쓴다 | 사용자 결정(2026-12-15, "같은 run 에서 다수의 이슈를 병렬로 가는 것 뿐"). 옛 결정(가지 = Run)은 병렬마다 Run 이 늘어 Runs 화면과 정리가 갈라졌다. "사슬은 공유, 병렬은 따로"는 새 격리 값 `per-branch` 로 Run 하나 안에서 표현한다. 첫째가 부모 것을 이어 쓰는 이유는 그대로다(window 수 = 잎 수) |
 | D-IAT-7 | 이슈 규약은 프로젝트의 것이다 | 규약은 이 명령이 아니라 프로젝트에 묶인다. otterminal 이 복사하면 두 진실이 생긴다 |
 | D-IAT-8 | 별칭은 자동 생성, 설정 파일 없음 | 별칭은 규약이 아니다. 저장소에 otterminal 전용 파일을 늘리지 않는다 |
 | D-IAT-9 | 병렬 상한 없음 | 병렬 여부는 부모의 판단이다(FR-IAT-21·22). 사용자 결정 |
@@ -430,6 +435,7 @@ T 는 S·G·O 가 모두 선 뒤에 시범 적용한다. S·G·O 는 T 없이도
 
 | 날짜 | 내용 |
 |---|---|
+| 2026-12-15 | 가지 모델 개정(사용자 지시: "왜 issue tree run 에서 병렬 이슈 처리할 때 마다 run 이 늘어. 같은 run 에서 다수의 이슈를 병렬로 가는 것 뿐이잖아. 그리고 병렬 끝나면 워크트리 정리 안해?"). 이전 동작: 병렬 둘째부터 가지마다 `run start --branch --isolation per-run` 으로 새 Run 을 열었다(D-IAT-6 옛 판). 가지 worktree 는 트리 종료 때 가지 Run 을 닫을 때만 정리됐다. 새 동작: 트리는 Run 하나(`--isolation per-branch`)이고, 병렬 가지는 같은 Run 의 가지 멤버(`run member --branch`)로 서서 자기 worktree·window 를 갖는다(FR-IAT-32·35~38·49, FR-ITU-1). 가지가 끝나 부모가 병합하면 `run close-branch` 로 서버가 곧바로 정리한다(FR-IAT-33, `ISSUE_TREE_CLOSE_SRS` FR-ITX-52~56). FR-ITU-3 폐기. 이유: 사용자 결정 둘(2026-12-15) — 가지 모델 "Run 하나 + 가지 멤버", 가지 정리 "부모가 병합 뒤 곧바로 정리" |
 | 2026-11-20 | FR-WGR-24 개정(사용자 보고: "그룹 아래에 두면 무조건 안에 두어진다", "그룹 밖 표시선을 만들기가 너무 힘들다"). 이전 동작: 표시선과 놓을 자리는 포인터가 행 위에 있을 때만 바뀌었고, 그룹 밖 판정 띠는 들여쓰기(22px)뿐이었다. 그룹이 목록 끝이면 밖에 놓을 자리가 없었고, 패널 밖에서 놓으면 마지막으로 지나간 행 기준으로 놓였다. 새 동작: 자리는 포인터 높이로 고르고 패널 밖에서도 따라온다. 안·밖은 행의 가로 가운데로 가르고, 목록 끝 아래는 늘 맨 뒤 그룹 밖이다. e2e: `window-groups.spec.ts` TC-WGR-3b(실제 끌기) |
 | 2026-11-10 | FR-WGR-23 결함 수정(사용자 보고). 이전 동작: 사이드바에서 window·그룹 이름을 고치다가 이름을 그대로 둔 채 끝내면(같은 이름으로 Enter, Esc) 편집칸이 남았다. 다른 window 를 눌러 행이 다시 그려질 때까지 풀리지 않았다. 원인: `App.rename` 이 이름 요소를 입력칸으로 바꿔 끼우는데, 이름이 그대로면 행의 서명도 같아 `reconcileList` 가 행을 다시 만들지 않았다. 새 동작: 끝날 때 이름 요소를 되돌린 뒤 다시 그린다. e2e: `window-groups.spec.ts` 의 "편집칸이 남지 않는다" 8건 |
 | 2026-11-08 | `ISSUE_TREE_CLOSE_SRS` 가 개정한다: 병합 확인(FR-IAT-71 → FR-ITX-31, 조율이 묻는다), 트리 정리(FR-IAT-74 → FR-ITX-32·33, 조율이 Run · window · 그룹을 닫는다). 이 문서의 본문은 기록으로 남긴다 |

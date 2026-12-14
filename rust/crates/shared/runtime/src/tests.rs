@@ -653,6 +653,30 @@ fn issue_tree_doc_covers_tree_room() {
 }
 
 #[test]
+fn issue_tree_doc_one_run_with_branch_members() {
+    let doc = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/agentplugin/commands/issue-tree.md"),
+    )
+    .unwrap();
+    for w in [
+        "--isolation per-branch",
+        "--parallel --branch",
+        "otterctl run close-branch --member",
+        "cd '<run member 가 낸 worktree>'",
+    ] {
+        assert!(doc.contains(w), "issue-tree.md 에 없음: {w}");
+    }
+    for w in [
+        "#<루트> --branch",
+        "가지 Run 부터",
+        "| 새 Run (아래) |",
+        "--isolation per-run",
+    ] {
+        assert!(!doc.contains(w), "issue-tree.md 에 옛 문장이 남았다: {w}");
+    }
+}
+
+#[test]
 fn daemon_exe_is_fixed_name_in_bin() {
     let bin = Path::new("/h/bin");
     assert_eq!(

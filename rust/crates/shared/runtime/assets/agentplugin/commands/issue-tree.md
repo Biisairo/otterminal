@@ -87,7 +87,7 @@ otterctl issue resolve <첫 낱말>
 
 트리의 통신은 채팅 방 하나(트리 방)에서 한다. 이 문서의 메시지(보고 · 지시 · 완료 · 실패 · 종료 요청 · 종료 준비 · 준비됨 · 막힘 · review · blocked · split · commit)는 모두 트리 방에서 오간다.
 
-- **만들기**: 발사대(조율) 또는 조정자가 그룹을 만든 뒤 MCP `chat_create` 로 만든다. 이름은 그룹 이름, 목적은 `<트리 표지> <루트 제목>` 이다. 돌려받은 방 id 를 `otterctl run start … --chat-room <방 id>` 로 Run 에 적는다. 가지 Run 은 루트 Run 의 방을 잇는다 — `--chat-room` 을 주지 않는다.
+- **만들기**: 발사대(조율) 또는 조정자가 그룹을 만든 뒤 MCP `chat_create` 로 만든다. 이름은 그룹 이름, 목적은 `<트리 표지> <루트 제목>` 이다. 돌려받은 방 id 를 `otterctl run start … --chat-room <방 id>` 로 Run 에 적는다.
 - **들어가기 · 나가기**는 otterminal 이 한다. Run 에 방을 적으면 이 PC 의 사람 참가자가 들어간다. 트리 멤버(배정을 가진 Run 멤버)와 조율 · 조정자의 세션이 채팅에 붙으면 들어가고, 세션이 끝나면 나간다. 에이전트는 `chat_join` · `chat_leave` 를 하지 않는다(트리 종료의 마지막 나가기만 예외다).
 - **보내기**: `chat_send room=<방 id> call=[<받을 이의 toolId>] text="<종류> <사슬 이름>\n<본문>"`. 이 문서의 `otterctl msg --to <X> - <<'M' … M` 는 트리 방이 있으면 모두 이 꼴로 바꾼다 — 받을 이 X 를 `call` 에 넣고, 본문(첫 줄의 종류 포함)은 그대로다. 트리 안에서는 `otterctl msg` 를 쓰지 않는다.
 - **받기**: 나를 부른 글이 오면 깨어난다. `chat_read` 로 읽는다. 나를 부르지 않았거나 나와 무관한 글이면 아무것도 하지 않고 턴을 끝낸다.
@@ -200,12 +200,11 @@ gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$
 
 ```
 otterctl new-group --name "<별칭>:<루트> <루트 제목>"
-otterctl run start --objective "<별칭>:<루트> 이슈 트리" --window <newWindows[0]> --isolation per-run \
+otterctl run start --objective "<별칭>:<루트> 이슈 트리" --window <newWindows[0]> --isolation per-branch \
   --tree <별칭>:<루트> --issue-dir <원본 폴더 절대 경로> --chat-room <방 id>
 ```
 
 - 같은 트리의 그룹은 `otterctl list-groups --json` 에서 이름이 `<별칭>:<루트> ` 로 시작하는 행이다.
-- 가지 Run 은 `--tree <별칭>:<루트> --branch` 로 연다. `--issue-dir` 을 빼면 루트 Run 의 원본 폴더를 잇는다.
 - 노드 배정은 `run member … --issue <별칭>:<ID>` 다. 트리 보기는 `otterctl run tree --ref <별칭>:<루트>` 다.
 - 트리 종료의 이슈 쓰기도 위 표로 바꾼다: WIP 메모는 `otterctl issue log`, 닫기는 `review → done`. 버린 노드의 이슈는 `blocked --reason "트리 종료로 중단"` 으로 둔다.
 
@@ -264,7 +263,7 @@ otterctl new-group --name "<별칭>#<루트> <루트 제목>" --tree <owner/repo
 ```
 otterctl new-window -n --group <그룹> --name "<별칭>#<루트>" --cwd "<저장소 루트>"
 cd "<저장소 루트>"
-otterctl run start --objective "<별칭>#<루트> 이슈 트리" --window <newWindows[0]> --isolation per-run --tree <owner/repo>#<루트> --chat-room <방 id>
+otterctl run start --objective "<별칭>#<루트> 이슈 트리" --window <newWindows[0]> --isolation per-branch --tree <owner/repo>#<루트> --chat-room <방 id>
 ```
 
 **같은 트리는 두 번 열리지 않는다.** 같은 트리의 열린 Run 이 있으면 `run start` 가 `tree_open` 으로 거절한다.
@@ -274,7 +273,7 @@ otterctl run start --objective "<별칭>#<루트> 이슈 트리" --window <newWi
 
 - 새 window 의 `newTabs[0].uuid`·`toolId` 를 적는다. 이 탭이 루트 노드의 자리다.
 - 트리의 진행은 Runs 대시보드의 「이슈 트리」 에 보인다(노드를 누르면 그 탭으로 간다). 같은 내용을 `otterctl run tree --ref <owner/repo>#<루트>` 로 읽는다.
-- `run start` 의 `run=` 을 적는다. `--isolation per-run` 이 사용자 작업 트리와 분리된 worktree 를 만든다. 사용자 작업 트리는 트리가 도는 동안 고치지 않는다.
+- `run start` 의 `run=` 을 적는다. **트리 전체가 이 Run 하나다** — 병렬 가지도 Run 을 새로 열지 않고 이 Run 의 가지 멤버로 선다. `--isolation per-branch` 가 사용자 작업 트리와 분리된 worktree 를 만들고, 가지 멤버에게는 서버가 따로 worktree 를 만든다. 사용자 작업 트리는 트리가 도는 동안 고치지 않는다.
 
 ### 5. 루트 노드를 띄운다
 
@@ -294,16 +293,12 @@ otterctl run start --objective "<별칭>#<루트> 이슈 트리" --window <newWi
 
 ### 자리
 
-| 경우 | 자리 | Run |
+| 경우 | 자리 | worktree |
 |---|---|---|
-| 사슬의 자식 · 병렬 자식 중 첫째 | `otterctl new-tab -n --at <자기 탭 uuid> --after <자기 탭 uuid> --name "<자식 탭 이름>"` | 부모와 같은 Run |
-| 병렬 자식 중 둘째부터 | `otterctl new-window -n --group <그룹> --name "<자식 사슬 이름>" --cwd "<자기 worktree>"` | 새 Run (아래) |
+| 사슬의 자식 · 병렬 자식 중 첫째 | `otterctl new-tab -n --at <자기 탭 uuid> --after <자기 탭 uuid> --name "<자식 탭 이름>"` | 내 worktree 를 잇는다 |
+| 병렬 자식 중 둘째부터(가지) | `otterctl new-window -n --group <그룹> --name "<자식 사슬 이름>" --cwd "<자기 worktree>"` | 서버가 새로 만든다(`--branch`) |
 
-새 Run 은 자식 window 를 갖고, 부모 브랜치의 지금 HEAD 에서 갈라진다. 부모의 worktree 에서 실행한다.
-
-```
-otterctl run start --objective "<자식 사슬 이름>" --window <newWindows[0]> --isolation per-run --base "$(git rev-parse HEAD)" --tree <owner/repo>#<루트> --branch
-```
+Run 은 언제나 내 Run(트리의 Run 하나)이다. **`run start` 를 부르지 않는다.** 가지는 `run member` 에 `--parallel --branch` 를 붙여 같은 Run 의 가지 멤버로 세운다. 서버가 내 브랜치의 지금 HEAD 에서 가지 worktree 를 만들고, 그 브랜치가 끝나면 내 브랜치에 병합될 것으로 기록한다. 커밋하지 않은 내 변경은 가지에 가지 않는다 — 가지를 세우기 전에 넘길 것을 커밋한다.
 
 기대 출력을 확인한다: `newTabs` 하나, `timedOut:false`. `delivered:0` 이면 브라우저가 없다 — 사용자에게 말하고 멈춘다.
 
@@ -317,9 +312,10 @@ otterctl run start --objective "<자식 사슬 이름>" --window <newWindows[0]>
 otterctl rename-tab --at <새 탭 uuid> "<자식 탭 이름>"      # new-window 로 만든 탭만
 otterctl run member --run <Run> --role "<자식 사슬 이름>" --agent claude --at <새 탭 uuid> \
   --issue <owner/repo#번호> --title "<제목>" --parent <내 member uuid> \
-  [--goal "<남은 번호 목록>"] [--parallel] [--ctx <퍼센트>] [--no-commit] --brief - <<'B'
+  [--goal "<남은 번호 목록>"] [--parallel --branch] [--ctx <퍼센트>] [--no-commit] --brief - <<'B'
 <자식 이슈 한 줄 요약>
 B
+otterctl send-input --at <새 탭 uuid> --execute "cd '<run member 가 낸 worktree>'"   # 가지(--branch)만
 otterctl run launch --member <member uuid> | otterctl send-input --at <새 탭 uuid> --execute -
 otterctl wait --at <새 탭 uuid> --for ready --timeout-ms 180000
 otterctl read-screen --at <새 탭 uuid>
@@ -332,7 +328,7 @@ otterctl status --at <새 탭 uuid>
 |---|---|
 | `--parent <내 member uuid>` | 언제나. 발사대가 루트를 띄울 때만 뺀다 |
 | `--goal` | 목표 경로가 남았을 때 |
-| `--parallel` | 병렬 가지의 노드일 때 |
+| `--parallel --branch` | 병렬 자식 중 둘째부터(가지)일 때. `run member` 출력의 `worktree=` 가 가지의 작업 경로다 — 에이전트를 띄우기 전에 그 탭의 셸을 그 경로로 옮긴다(`run launch` 는 cwd 를 바꾸지 않는다) |
 | `--ctx` | 사용자가 `--ctx` 를 줬을 때만. 주지 않으면 설정을 따른다 |
 | `--no-commit` | 사용자가 커밋하지 말라고 했을 때 |
 
@@ -401,13 +397,16 @@ otterctl who-am-i
 
 ### 6. 하위가 끝났을 때 (안전 지점)
 
-1. 그 하위의 탭을 닫는다. 병렬 가지의 마지막 노드였으면 window 를 닫는다. **하위는 스스로 닫지 않는다 — 닫는 것은 나다.**
+1. 사슬의 자식 · 병렬 첫째였으면 그 탭을 닫는다. **하위는 스스로 닫지 않는다 — 닫는 것은 나다.**
    ```
    otterctl close-tab --at <하위 탭 uuid> --force
-   otterctl close-window -n --at <하위 탭 uuid> --force
    ```
-   둘 중 하나만 쓴다.
-2. 병렬 가지였으면 그 브랜치를 내 브랜치에 병합한다. 충돌은 내가 푼다. 풀 수 없으면 사용자에게 묻는다. 병합 뒤 `otterctl run close --run <그 가지의 Run>`.
+2. 가지(`--branch` 로 세운 하위)였으면 탭을 직접 닫지 않는다. 그 브랜치(`run member` 가 낸 `branch=`, 완료 메시지의 브랜치)를 내 worktree 에서 내 브랜치에 병합한다. 충돌은 내가 푼다. 풀 수 없으면 병합을 멈추고(`git merge --abort`) 사용자에게 알린다 — 그 가지는 닫지 않는다. 병합했으면 곧바로 서버에 정리를 청한다.
+   ```
+   git merge --no-ff <가지 브랜치>
+   otterctl run close-branch --member <가지 member uuid>
+   ```
+   서버가 병합을 확인한 뒤 그 가지의 worktree · 브랜치 · 탭 · window 를 지운다. `정리하지 않았다` 와 종료 코드 1 이면(`unmerged` · `dirty` · 보고하지 않은 멤버) 사유를 보고 고친 뒤 다시 부른다. 스스로 `close-tab` · `close-window` · `git worktree remove` 로 대신하지 않는다.
 3. 그 하위 이슈와 내 이슈의 **결정 코멘트**(첫 줄 `결정:`)를 읽는다. 내 범위의 다른 이슈나 앞선 결정과 충돌하면 사용자에게 묻는다. 공유 문서로 옮길지는 프로젝트 규약을 따른다 — 규약이 없으면 옮기지 않는다.
 4. 보고에 문서에 남길 것이 있으면 적는다(프로젝트 규약이 있을 때).
 5. 하위 이슈를 더했거나 진행 순서가 바뀌었으면 서브이슈 순서를 진행 순서에 맞게 다시 놓는다(쓰기 — 「이슈 접근 규칙」 의 「권한」 을 먼저 지난다). 닫힌 하위는 닫힌 순서대로 앞에 둔다.
@@ -539,7 +538,7 @@ otterctl who-am-i
      ```
      otterctl run report --outcome failed --summary "트리 종료로 중단: <어디까지 했는가>"
      ```
-3. 병렬 가지의 이슈가 닫혔으면 그 브랜치를 내 브랜치에 병합한다. 닫히지 않았으면 병합하지 않고 「남긴 브랜치」 에 적는다. 충돌은 스스로 풀고, 풀 수 없으면 `막힘` 이다.
+3. 병렬 가지의 이슈가 닫혔으면 그 브랜치를 내 브랜치에 병합하고 `otterctl run close-branch --member <가지 member uuid>` 로 정리한다(「노드 절차」 6의 2). 닫히지 않았으면 병합하지 않고 「남긴 브랜치」 에 적는다 — 그 가지는 트리 종료 때 `unmerged` 로 남는다. 충돌은 스스로 풀고, 풀 수 없으면 `막힘` 이다.
 4. 내 worktree 가 깨끗한지 본다. 출력이 비어 있어야 한다.
    ```
    git status --porcelain
@@ -558,12 +557,12 @@ otterctl who-am-i
 루트의 `준비됨`(중간 종료) 또는 `완료`(정상 완료)를 받으면 한다. `막힘` 을 받으면 **아무것도 닫지 않는다.** 무엇이 막혔는지 사용자에게 알리고, 사용자가 풀면 루트에 `종료 준비` 를 다시 보낸다.
 
 1. 사용자에게 루트 Run 브랜치를 어떻게 할지 묻는다: 사용자 브랜치에 병합 · push · PR · 브랜치만 남김. **답을 받기 전에는 하지 않는다.** 병합 충돌이 나면 사용자 작업 트리에서 풀지 않고 알린다.
-2. 트리의 열린 Run 을 **가지 Run 부터** 닫는다. `runs` 에서 `treeBranch` 인 Run 이 가지 Run 이다. 노드가 깊은 가지가 먼저이고 루트 Run 이 마지막이다. `--force` 를 쓰지 않는다. 보고하지 않은 멤버 때문에 거절되면 그 멤버의 `state` 를 본다. 모두 `lost`(탭이 이미 닫혔다)면 사용자에게 알리고 확인을 받은 뒤 `--force` 로 닫는다. 살아 있는 멤버가 있으면 멈추고 사용자에게 알린다.
+2. 트리의 Run 을 닫는다. 트리의 Run 은 하나다(`runs` 에 `treeBranch` 인 옛 가지 Run 이 남아 있으면 그것을 먼저 닫는다). `--force` 를 쓰지 않는다. 보고하지 않은 멤버 때문에 거절되면 그 멤버의 `state` 를 본다. 모두 `lost`(탭이 이미 닫혔다)면 사용자에게 알리고 확인을 받은 뒤 `--force` 로 닫는다. 살아 있는 멤버가 있으면 멈추고 사용자에게 알린다.
    ```
    otterctl run tree --ref <owner/repo>#<루트> --json
    otterctl run close --run <id>
    ```
-   `run close` 가 세션 종료 · 탭 닫기 · worktree 정리를 한다. 트리 Run 의 worktree 는 그 브랜치가 병합 대상(그 Run 을 연 곳의 브랜치)에 들어가 있을 때만 지워진다. 아니면 잔여물 `unmerged` 로 남고 Run 기록도 남는다. 나중에 병합한 뒤 `otterctl run close --run <id> --force` 로 다시 정리한다.
+   `run close` 가 세션 종료 · 탭 닫기 · worktree 정리를 한다. 트리 Run 의 worktree 는 그 브랜치가 병합 대상(루트 worktree 는 그 Run 을 연 곳의 브랜치, 가지 worktree 는 부모의 브랜치)에 들어가 있을 때만 지워진다. 아니면 잔여물 `unmerged` 로 남고 Run 기록도 남는다. 나중에 병합한 뒤 `otterctl run close --run <id> --force` 로 다시 정리한다.
 3. 그룹에 남은 window 를 모두 닫고 그룹을 지운다. 그룹 uuid 는 `list-groups` 에서 `tree` 가 이 트리인 행이다. 남은 window 는 `list-workspace` 에서 `groupUuid` 가 그 그룹인 행이다. `windowUuid` 마다 탭 `uuid` 하나로 닫는다.
    ```
    otterctl list-groups --json
@@ -578,7 +577,7 @@ otterctl who-am-i
 조율이 없으면 루트가 2~4를 내 탭에서 한다. 조율이 없다는 것은 셋 중 하나다: 프리앰블이 「부모: 없음」 이다 · 조율에게 보낸 `msg` 가 전송되지 않는다 · `otterctl status --at <조율 toolId>` 가 `live=false` 이거나 `state=unknown` 이다(에이전트가 끝나면 활동 기록이 지워져 `unknown` 이 된다. 탭만 남은 셸에 보낸 엔벨로프는 셸 명령으로 실행된다). 루트는 조율에게 `완료` · `종료 요청` · `준비됨` · `막힘` 을 보내기 전에 늘 `status` 를 본다. 다른 점은 다섯이다.
 
 - 2의 4에서 `종료 준비` 는 나에게 보내지 않는다. 내가 받은 것으로 보고 3의 1부터 한다.
-- 4의 2에서 가지 Run 은 그대로 닫는다. 루트 Run 은 아직 닫지 않는다.
+- 4의 2에서 Run 은 아직 닫지 않는다.
 - 4의 3에서 내 window 는 닫지 않는다. 그 대신 내 window 의 다른 노드 탭을 닫는다. `run tree --json` 의 `nodes` 중 루트 Run 의 다른 노드다. 이들은 모두 멈췄다.
   ```
   otterctl close-tab --at <그 노드의 tabId> --force

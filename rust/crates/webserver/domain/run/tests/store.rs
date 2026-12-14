@@ -557,3 +557,75 @@ fn room_record_follows_open_tree_runs() {
         "닫으면 기록을 지운다"
     );
 }
+
+fn tree_member(role: &str, tool: &str, issue: &str, parent: &str, branch: bool) -> MemberSpec {
+    MemberSpec {
+        role: role.into(),
+        agent: "claude".into(),
+        tool_id: tool.into(),
+        assign: Some(Assignment {
+            issue: issue.into(),
+            parent: parent.into(),
+            parallel: branch,
+            branch,
+            ..Assignment::default()
+        }),
+        ..MemberSpec::default()
+    }
+}
+
+#[test]
+fn per_branch_needs_tree_and_branch_needs_parent_in_run() {
+    let d = tempfile::tempdir().unwrap();
+    let s = store(d.path());
+    let bad = s.start(StartOptions {
+        isolation: ISOLATION_PER_BRANCH.into(),
+        ..opts("트리 없음")
+    });
+    assert!(matches!(bad, Err(Error::InvalidArgument(_))), "{bad:?}");
+    let rec = s
+        .start(StartOptions {
+            isolation: ISOLATION_PER_BRANCH.into(),
+            tree: "o/r#1".into(),
+            ..opts("트리")
+        })
+        .unwrap();
+    let root = s
+        .add_member(&rec.id, tree_member("t#1", "tool-a", "o/r#1", "", false))
+        .unwrap();
+    let orphan = s.add_member(&rec.id, tree_member("t#1›2", "tool-b", "o/r#2", "", true));
+    assert!(
+        matches!(orphan, Err(Error::InvalidArgument(_))),
+        "{orphan:?}"
+    );
+    let br = s
+        .add_member(
+            &rec.id,
+            tree_member("t#1›2", "tool-b", "o/r#2", &root.id, true),
+        )
+        .unwrap();
+    assert!(br.assign.as_ref().unwrap().branch);
+    let blob = fs::read_to_string(d.path().join("runs.json")).unwrap();
+    assert!(blob.contains(r#""branch":true"#), "{blob}");
+
+    let shared = s
+        .start(StartOptions {
+            isolation: ISOLATION_PER_RUN.into(),
+            tree: "o/r#9".into(),
+            ..opts("공유 트리")
+        })
+        .unwrap();
+    let top = s
+        .add_member(&shared.id, tree_member("u#9", "tool-c", "o/r#9", "", false))
+        .unwrap();
+    let wrong = s.add_member(
+        &shared.id,
+        tree_member("u#9›1", "tool-d", "o/r#10", &top.id, true),
+    );
+    assert!(matches!(wrong, Err(Error::InvalidArgument(_))), "{wrong:?}");
+    let other = s.add_member(
+        &rec.id,
+        tree_member("t#1›5", "tool-e", "o/r#5", &top.id, true),
+    );
+    assert!(matches!(other, Err(Error::InvalidArgument(_))), "{other:?}");
+}

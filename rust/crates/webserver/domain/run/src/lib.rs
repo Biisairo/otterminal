@@ -44,9 +44,13 @@ pub const ABORT_DAEMON_RESTART: &str = "daemon-restart";
 pub const ISOLATION_NONE: &str = "none";
 pub const ISOLATION_PER_RUN: &str = "per-run";
 pub const ISOLATION_PER_MEMBER: &str = "per-member";
+pub const ISOLATION_PER_BRANCH: &str = "per-branch";
 
 pub fn valid_isolation(i: &str) -> bool {
-    matches!(i, ISOLATION_NONE | ISOLATION_PER_RUN | ISOLATION_PER_MEMBER)
+    matches!(
+        i,
+        ISOLATION_NONE | ISOLATION_PER_RUN | ISOLATION_PER_MEMBER | ISOLATION_PER_BRANCH
+    )
 }
 
 // ── 트리 실행 방식 (ISSUE_TREE_CHAT_SRS FR-LIS-1) ──
@@ -155,6 +159,8 @@ pub struct Worktree {
     pub residue: String,
     #[serde(skip_serializing_if = "is_empty")]
     pub detail: String,
+    #[serde(rename = "mergeInto", skip_serializing_if = "is_empty")]
+    pub merge_into: String,
 }
 
 /// 한 에이전트의 컨텍스트 관측 (FR-RCX-8). 멤버와 조정자가 같은 어휘를 쓴다.

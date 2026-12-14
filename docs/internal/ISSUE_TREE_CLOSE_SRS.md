@@ -89,7 +89,7 @@
 | FR-ITX-6 | 조율은 트리의 탭을 닫거나 window 를 만들지 않는다. 트리 종료(§3.3)만 예외다 | 필수 |
 | FR-ITX-7 | **조율 승계.** `otterctl run coordinate --to <toolId>` 는 호출한 도구가 조율인 열린 Run 전부의 `coordinatorToolId` 를 대상 도구로 옮긴다. 대상은 살아 있어야 하고 호출자와 달라야 한다. 아니면 `invalid_argument` 다. 옮길 Run 이 없으면 빈 목록으로 답한다 | 필수 |
 | FR-ITX-8 | 옮긴 Run 이 트리 Run 이면 서버는 그 Run 의 루트 노드(배정 부모가 없고 보고하지 않은 트리 멤버)의 지금 도구에 `[ISSUE-TREE 승계] 조율 새 toolId=<id>` 를 신뢰 엔벨로프로 보낸다. 루트의 다음 프리앰블(승계)은 새 조율을 부모로 싣는다(FR-ITX-2) | 필수 |
-| FR-ITX-9 | `/otterminal:migration` 은 일반 절차와 멤버 갈래 모두 자기 탭을 닫기 직전에 `otterctl run coordinate --to <새 탭 toolId>` 를 부른다(중간 노드는 자기가 연 가지 Run 의 조율이다). 조율하는 Run 이 없으면 아무 일도 하지 않는다 | 필수 |
+| FR-ITX-9 | `/otterminal:migration` 은 일반 절차와 멤버 갈래 모두 자기 탭을 닫기 직전에 `otterctl run coordinate --to <새 탭 toolId>` 를 부른다(2026-12-15 전에는 중간 노드가 자기가 연 가지 Run 의 조율이었다 — 지금은 트리의 Run 이 하나라 조율은 발사대 하나다). 조율하는 Run 이 없으면 아무 일도 하지 않는다 | 필수 |
 
 ### 3.2 묶음 P — 종료 요청과 준비 (FR-ITX-10~29)
 
@@ -111,7 +111,7 @@
 | FR-ITX-13 | 사용자가 확인하지 않으면 조율은 요청한 노드에 `종료 취소` 를 보내고 아무것도 닫지 않는다. 받은 노드는 사용자에게 알리고 기다린다 | 필수 |
 | FR-ITX-14 | 확인을 받으면 조율은 루트에 `종료 준비` 를 보낸다. 각 노드는 그것을 일하는 하위 전부(사슬의 자식 · 병렬 가지)에 그대로 내려보낸다 | 필수 |
 | FR-ITX-15 | 하위가 없는 노드(또는 하위가 모두 `준비됨` 을 보낸 노드)는 `종료 준비` 를 받으면 자기 일을 이렇게 정리한다: 미완료이고 보존이면 `wip(#<번호>): <한 줄>` 커밋(커밋 금지 배정이면 `git stash push -m "issue-tree #<번호>"`)과 이슈 진행 메모를 남긴다. 미완료이고 버림이면 **자기 worktree 의** 커밋하지 않은 변경만 버린다. 그 뒤 `otterctl run report --outcome failed --summary "트리 종료로 중단: …"` 을 한다. 이미 보고한 노드는 다시 보고하지 않는다 | 필수 |
-| FR-ITX-16 | 중간 노드는 하위가 모두 `준비됨` 을 보낸 뒤 병렬 가지를 처리한다. 그 가지의 이슈가 닫혔으면 브랜치를 자기 브랜치에 병합한다. 닫히지 않았으면 병합하지 않고 「남긴 브랜치」 에 적는다. 병합 충돌은 스스로 풀고, 풀 수 없으면 `막힘` 이다 | 필수 |
+| FR-ITX-16 | 중간 노드는 하위가 모두 `준비됨` 을 보낸 뒤 병렬 가지를 처리한다. 그 가지의 이슈가 닫혔으면 브랜치를 자기 브랜치에 병합하고 `run close-branch` 를 부른다(FR-ITX-52). 닫히지 않았으면 병합하지 않고 「남긴 브랜치」 에 적는다. 병합 충돌은 스스로 풀고, 풀 수 없으면 `막힘` 이다 (2026-12-15 개정: `close-branch` 추가) | 필수 |
 | FR-ITX-17 | 노드는 자기 worktree 가 깨끗할 때만(`git status --porcelain` 이 비었을 때) 부모에게 `준비됨` 을 보낸다. 깨끗하지 않으면 `막힘` 이다 | 필수 |
 | FR-ITX-18 | `막힘` 을 받은 노드는 그것을 그대로 부모에게 올린다. 조율은 `막힘` 을 받으면 **아무것도 닫지 않고** 무엇이 막혔는지 사용자에게 알린다. 사용자가 풀면 조율이 `종료 준비` 를 다시 보낸다 | 필수 |
 | FR-ITX-19 | `준비됨` · `막힘` 을 보낸 노드는 멈춘다. 자기 탭을 닫지 않는다 | 필수 |
@@ -122,13 +122,13 @@
 |---|---|---|
 | FR-ITX-30 | 조율은 루트의 `준비됨`(중간 종료) 또는 `완료`(정상 완료)를 받으면 정리를 시작한다 | 필수 |
 | FR-ITX-31 | 조율은 루트 Run 브랜치의 처리를 사용자에게 묻는다: 사용자 브랜치에 병합 · push · PR · 브랜치만 남김. **답을 받기 전에는 하지 않는다** (FR-IAT-34 유지). 병합 충돌은 조율이 사용자 작업 트리에서 풀지 않고 사용자에게 알린다 | 필수 |
-| FR-ITX-32 | 조율은 트리의 열린 Run 을 **가지 Run 부터** 닫는다(깊은 가지가 먼저, 루트 Run 이 마지막). `otterctl run close --run <id>` 이고 `--force` 를 쓰지 않는다. 보고하지 않은 멤버 때문에 거절되면, 그 멤버가 모두 `lost` 일 때만 사용자 확인 뒤 `--force` 로 닫는다. 살아 있는 멤버가 있으면 멈추고 알린다 | 필수 |
+| FR-ITX-32 | (2026-12-15 개정) 트리의 Run 은 하나다. 조율은 그 Run 을 `otterctl run close --run <id>` 로 닫고 `--force` 를 쓰지 않는다. 옛 기록으로 가지 Run(`treeBranch`)이 남아 있으면 그것을 먼저 닫는다. 보고하지 않은 멤버 때문에 거절되면, 그 멤버가 모두 `lost` 일 때만 사용자 확인 뒤 `--force` 로 닫는다. 살아 있는 멤버가 있으면 멈추고 알린다 | 필수 |
 | FR-ITX-32a | 미완료 노드가 보존을 골랐어도 커밋할 변경이 없으면(사슬의 하위가 같은 worktree 를 이미 커밋했다) 커밋하지 않는다 | 필수 |
 | FR-ITX-33 | 조율은 그룹에 남은 window 를 모두 닫고(`otterctl close-window --at <그 window 의 탭 uuid> --force`) 그룹을 지운다(`otterctl delete-group`). 남은 window 는 `list-workspace --json` 의 `groupUuid` 로 찾는다(`list-groups` 는 개수만 준다) | 필수 |
 | FR-ITX-34 | 조율은 자기 탭에 최종 보고를 남긴다: 닫은 이슈 · 남긴 브랜치 · worktree 잔여물(`run close` 응답의 `residue` 와 사유) · 병합/push 결과. 조율은 자기 탭을 닫지 않는다 | 필수 |
 | FR-ITX-35 | 정상 완료(FR-ITX-4)에서는 FR-ITX-12~19 를 건너뛰고 FR-ITX-31 부터 한다 | 필수 |
 | FR-ITX-36 | **대신 조율.** 조율이 없으면 루트가 조율의 일(FR-ITX-12~18 · 31~34)을 자기 탭에서 맡는다. 조율이 없다는 것은 셋 중 하나다: 프리앰블이 「부모: 없음」 · 조율에게 보낸 `msg` 가 전송되지 않음 · `otterctl status --at <조율>` 이 `live=false` 이거나 `state=unknown`(에이전트가 끝나면 활동 기록이 지워진다). 루트는 조율에게 보내기 전에 늘 `status` 를 본다 | 필수 |
-| FR-ITX-37 | 대신 조율하는 루트는 ① `종료 준비` 를 자기에게 보내지 않고 바로 하위에 내린다 ② 가지 Run 을 닫은 뒤 자기 window 의 다른 노드 탭을 `close-tab --force` 로 닫는다(`--keep-tools` 는 탭을 하나도 닫지 않는다) ③ 자기 window 는 닫지 않고 그룹을 지운다 ④ 자기 `run report` 뒤 루트 Run 을 `--keep-tools` 로 **맨 마지막 명령**으로 닫는다(자기 worktree 가 지워질 수 있다) ⑤ 최종 보고에 「이 탭과 window 는 직접 닫는다」 를 적는다 | 필수 |
+| FR-ITX-37 | 대신 조율하는 루트는 ① `종료 준비` 를 자기에게 보내지 않고 바로 하위에 내린다 ② 자기 window 의 다른 노드 탭을 `close-tab --force` 로 닫는다(`--keep-tools` 는 탭을 하나도 닫지 않는다) ③ 자기 window 는 닫지 않고 그룹을 지운다 ④ 자기 `run report` 뒤 루트 Run 을 `--keep-tools` 로 **맨 마지막 명령**으로 닫는다(자기 worktree 가 지워질 수 있다) ⑤ 최종 보고에 「이 탭과 window 는 직접 닫는다」 를 적는다 | 필수 |
 
 ### 3.4 묶음 G — 서버 가드 (FR-ITX-40~49)
 
@@ -140,11 +140,16 @@
 | FR-ITX-43 | 판정과 제거는 같은 저장소 잠금 안에서 한다. 잠금을 쥔 뒤 판정한다 | 필수 |
 | FR-ITX-44 | 서버는 병합 · rebase · reset 같은 쓰기 git 명령을 하지 않는다. 판정은 읽기 전용이다 | 필수 |
 | FR-ITX-45 | 트리가 아닌 Run 의 정리 규칙은 바뀌지 않는다 | 필수 |
-| FR-ITX-47 | 격리 Run 의 `repo` 는 **메인 worktree 경로**다. cwd 가 연결된 worktree(가지 Run 은 부모 worktree 에서 연다)여도 그렇다. 메인 경로를 구하지 못하면 cwd 의 toplevel 이다 | 필수 |
+| FR-ITX-47 | 격리 Run 의 `repo` 는 **메인 worktree 경로**다. cwd 가 연결된 worktree 여도 그렇다(2026-12-15: 가지 Run 은 없어졌다 — 옛 가지 Run 은 부모 worktree 에서 열렸다). 메인 경로를 구하지 못하면 cwd 의 toplevel 이다 | 필수 |
 | FR-ITX-48 | 정리할 때 기록의 `repo` 경로가 없으면(옛 가지 Run 의 기록이 지워진 부모 worktree 를 가리킨다) 대상 worktree 에서 메인 worktree 경로를 구해 쓴다 | 필수 |
 | FR-ITX-49 | worktree 경로가 이미 없고 브랜치도 없으면 병합 판정을 하지 않고 「정리됨」(`removed`)으로 본다(등록만 남았으면 prune 한다). 경로만 없고 브랜치가 남아 있으면 FR-ITX-41 의 판정을 그대로 한다 — 잃을 커밋이 있을 수 있다 | 필수 |
 | FR-ITX-50 | `run close` 의 정리(멤버 탭 닫기 · worktree 제거)는 요청 연결과 무관하게 끝까지 한다. 클라이언트가 끊겨도 제거가 중간에 멈추지 않는다. 각 git 명령의 시한은 그대로다 | 필수 |
 | FR-ITX-51 | `otterctl run close` 의 시한은 서버 정리를 기다릴 만큼 길다(5분 20초). 그래도 넘기면 날것의 오류 대신 「서버는 정리를 계속한다 — `otterctl run status --run <id>` 로 결과를 본다」를 낸다(종료 코드 1) | 필수 |
+| FR-ITX-52 | **가지 정리.** `otterctl run close-branch --member <가지 member>`(`POST /api/runs/branch/close`)는 가지 하나를 정리한다. 대상은 열린 트리 Run 의 가지 멤버(배정 `branch`, FR-IAT-36)다. 아니면 `invalid_argument`, Run 이 닫혔으면 `run_closed`, 멤버가 없으면 `unknown_member` 다 | 필수 |
+| FR-ITX-53 | 그 가지의 worktree 를 쓰는 멤버(가지 멤버 · 그 승계자 · 그 가지의 사슬 자식)가 모두 보고 · 승계 · 풀림이어야 한다. 아니면 아무것도 하지 않고 `unreported_members` 와 그 목록을 낸다 | 필수 |
+| FR-ITX-54 | 서버는 가지 worktree 의 브랜치가 그 worktree 의 병합 대상(FR-IAT-37 의 `mergeInto`)의 조상일 때만 worktree 와 브랜치를 지운다. 판정·제거 규칙은 FR-ITX-41~44·49 그대로다. 병합되지 않았으면 잔여물 `unmerged` 를 답하고 탭·window 를 닫지 않는다. dirty 도 지금처럼 `dirty` 로 남긴다 | 필수 |
+| FR-ITX-55 | 지웠으면 서버는 그 worktree 를 쓰던 멤버의 탭을 닫는다(살아 있는 에이전트는 종료 명령 뒤에, FR-RCL 과 같다). 가지 멤버의 탭이 있던 window 가 Run 의 window 가 아니면 그 window 도 닫는다. 응답에 정리 결과 · 닫은 탭 · 닫은 window 를 싣는다. `otterctl run close-branch` 는 지우지 못했으면 잔여 사유를 내고 종료 코드 1 이다 | 필수 |
+| FR-ITX-56 | Run 을 닫을 때의 worktree 정리는 worktree 마다 기록된 병합 대상을 쓴다. 없으면 Run 의 `mergeInto` 다. 이미 지운 가지 worktree 는 건너뛴다 | 필수 |
 | FR-ITX-46 | `unmerged` 잔여물이 있으면 Run 기록은 지우지 않는다(FR-DEL-9a 와 같다). 나중에 병합한 뒤 `otterctl run close --run <id> --force`(정리 전용 진입, FR-WKT-8a)를 부르면 다시 판정한다 | 필수 |
 
 ### 3.5 비기능 요구사항 (Non-functional)
@@ -162,7 +167,8 @@
 | D-ITX-2 | 서버에 「트리 통째로 닫기」 명령을 두지 않는다. 조율은 기존 명령(`run close` · `close-window` · `delete-group`)을 순서대로 부른다 | 안전 판정이 노드에 있으므로, 서버가 한 번에 닫으면 판정을 건너뛴다. 사용자 지시: 서버가 임의로 git 정리를 해서는 안 된다 |
 | D-ITX-3 | 미완료 노드는 조율이 사용자에게 노드마다 보존·버림을 묻는다 | 사용자 결정(2026-11-08). 묻는 자리를 조율 한 곳으로 모아 사용자가 탭을 옮겨 다니지 않게 한다 |
 | D-ITX-4 | 조율이 없으면 루트가 대신 조율한다. 같은 트리로 발사대를 다시 불러 자리를 이어받는 장치는 두지 않는다 | 사용자 결정(2026-11-08). 대가로 루트의 탭과 window 는 남는다(FR-ITX-37) |
-| D-ITX-5 | 서버는 트리 Run 의 worktree 를 병합 대상에 병합된 뒤에만 지운다 | 사용자 결정(2026-11-08): 「병합되지 않은 worktree 는 정리하면 안 되고, 마음대로 병합해서도 안 된다」 |
+| D-ITX-5 | 서버는 트리 Run 의 worktree 를 병합 대상에 병합된 뒤에만 지운다. (2026-12-15 개정) 가지 worktree 는 트리 종료를 기다리지 않고 가지가 병합되는 대로 지운다(FR-ITX-52~55). 나머지는 트리 종료 때다 | 사용자 결정(2026-11-08): 「병합되지 않은 worktree 는 정리하면 안 되고, 마음대로 병합해서도 안 된다」. 사용자 결정(2026-12-15): 「부모가 병합 뒤 곧바로 정리」 — 병렬이 끝나도 가지 worktree 가 트리 종료까지 남았다 |
+| D-ITX-8 | 가지 정리의 계기는 부모가 부르는 `run close-branch` 다. 서버는 병합을 지켜보지 않는다 | 서버는 병합하지 않으므로(FR-ITX-44) 병합이 언제 됐는지 알 길은 묻는 것뿐이다. 지켜보려면 폴링해야 한다. 부르는 쪽이 병합한 당사자라 순서가 분명하다 |
 | D-ITX-6 | 병합 대상은 `run start` 시점 cwd 의 현재 브랜치다 | 루트 Run 은 발사대가 사용자 저장소에서 연다(사용자 브랜치). 가지 Run 은 부모 worktree 에서 연다(부모 브랜치). 규칙 하나로 둘 다 맞는다 |
 | D-ITX-7 | 미완료 노드는 `run report --outcome failed` 로 보고한다. 새 결과 값을 만들지 않는다 | 결과 값은 `succeeded` · `failed` 둘이다. 이유는 `--summary` 에 「트리 종료로 중단」 으로 남긴다. 값을 더하면 Run 화면·집계를 모두 고쳐야 한다 |
 
@@ -179,6 +185,7 @@
 | TC-ITX-8 | FR-ITX-9 | Go(문서 대조): `migration.md` 에 `otterctl run coordinate --to` |
 | TC-ITX-9 | FR-ITX-47·48 | Go(실제 git): 연결된 worktree 를 cwd 로 연 Run 의 `repo` 가 메인 경로이고 `mergeInto` 가 그 worktree 의 브랜치다 · 기록의 `repo` 가 없어도 정리가 메인 경로로 돈다 |
 | TC-ITX-10 | FR-ITX-49~51 | Go(실제 git): 경로·브랜치를 손으로 지운 뒤 `RequireMerged` 정리가 `removed` · 경로만 없고 병합 안 된 브랜치가 남으면 `unmerged`. close 요청 ctx 가 이미 취소돼도 worktree 가 지워진다. otterctl close 가 시한을 넘기면 `run status` 안내를 낸다 |
+| TC-ITX-11 | FR-ITX-52~56 · FR-IAT-35~37 | Rust(실제 git): `per-branch` 트리 Run — 루트·사슬 자식은 Run worktree, 가지 멤버는 부모 브랜치에서 갈라진 새 worktree(`mergeInto` = 부모 브랜치), 가지의 사슬 자식은 가지 worktree. `close-branch` — 보고 전 `unreported_members` · 병합 전 `unmerged`(경로가 남고 탭을 닫지 않는다) · 병합 뒤 worktree·브랜치 삭제와 탭 닫기 · 가지가 아닌 멤버는 `invalid_argument`. 그 뒤 Run close 가 가지 worktree 를 다시 건드리지 않는다. 단위: `per-branch` 는 트리 Run 에서만, `branch` 배정은 부모와 `per-branch` 가 있을 때만. otterctl: `run member --branch` 가 배정에 `branch` 를 싣고, `run start --branch` 는 거절, `run close-branch` 의 요청과 종료 코드 |
 | TC-ITX-6 | FR-ITX-44 · 45 | Go: 트리가 아닌 Run 의 close 결과가 변경 전과 같다. 정리 중 실행된 git 명령에 merge · rebase · reset 이 없다 |
 
 ## 6. 비목표 (Non-goals)
@@ -203,6 +210,7 @@
 
 | 날짜 | 내용 |
 |---|---|
+| 2026-12-15 | 가지 정리 추가(FR-ITX-52~56, D-ITX-8, TC-ITX-11), FR-ITX-16·32·37·47 · D-ITX-5 개정. 이전 동작: 병렬 가지마다 가지 Run 이 섰고, 가지 worktree 는 트리 종료 때 조율이 가지 Run 부터 닫아야 정리됐다(부모가 가지 Run 을 닫는 걸음은 문서에만 있었다). 새 동작: 트리는 Run 하나이고, 부모가 가지 브랜치를 병합한 뒤 `run close-branch` 를 부르면 서버가 병합을 확인하고 곧바로 그 가지의 worktree · 브랜치 · 탭 · window 를 정리한다. 병합되지 않은 것은 지우지 않는다. 이유: 사용자 지시(2026-12-15, "병렬 끝나면 워크트리 정리 안해? 제대로 하도록 만들어")와 결정 「부모가 병합 뒤 곧바로 정리」. `ISSUE_AGENT_TREE_SRS` D-IAT-6 개정과 함께 |
 | 2026-11-11 | FR-ITX-49~51 · TC-ITX-10 추가. 이전 동작: ① 경로·브랜치를 이미 지운 worktree 도 병합 판정이 실패해 `unmerged` 로 남아, `--force` 재진입으로도 기록을 지우지 못했다 ② close 의 탭 닫기·worktree 제거가 요청 ctx 에 묶여, otterctl 이 60초에 끊으면 `git worktree remove` 가 중간에 죽고 반쯤 지운 worktree 가 `remove-failed` 로 남았다 ③ otterctl 은 60초 뒤 날것의 시한 오류를 냈다. 새 동작: ① 경로와 브랜치가 모두 없으면 `removed` ② 정리는 연결과 무관하게 끝까지 한다 ③ otterctl 시한 5분 20초, 넘기면 `run status` 안내. 이유: 실사용 결함 보고(이슈 트리 Run 이 닫힌 뒤에도 목록에 남음) |
 | 2026-11-08 | 보완. ① 조율 승계(FR-ITX-7~9): 이전 — 조율이 migration 하면 루트가 옛 주소로 보내다 대신 조율로 갔다. 새 — 옛 세션이 `run coordinate --to` 로 조율 자리를 넘기고 루트에 새 주소를 알린다. ② 저장소 경로(FR-ITX-47·48): 이전 — 가지 Run 의 `repo` 는 부모 worktree 경로였고, 부모 worktree 가 지워지면 남은 가지 worktree 를 정리하지 못했다. 새 — 메인 worktree 경로를 기록하고, 옛 기록은 정리할 때 대상 worktree 에서 구한다. ③ 정리 3단계는 `list-workspace --json` 으로 그룹의 window 를 찾는다(`list-groups` 는 개수만 준다). 이유: 구현 뒤 점검 |
 | 2026-11-08 | 구현. ① 서버 가드: 이전 동작 — `run close` 는 깨끗한 worktree 를 병합 여부와 관계없이 지우고 브랜치는 `-d` 로 지웠다. 새 동작 — 격리 Run 은 시작할 때 cwd 의 현재 브랜치를 `mergeInto` 로 기록하고, 트리 Run 의 worktree 는 그 브랜치에 병합됐을 때만 지운다(브랜치는 `-D`). 아니면 `unmerged` 잔여물로 남긴다. 트리가 아닌 Run 은 그대로다. ② 프리앰블: 이전 — 루트는 언제나 「부모: 없음」. 새 — 조율이 살아 있고 루트 자신이 아니면 「부모: <조율> — 조율 에이전트」. 모든 트리 프리앰블에 `종료 요청` 줄. ③ `issue-tree.md`: 「보고하고 빠진다」 → 「보고하고 조율로 남는다」, 「루트 노드의 끝」 → 「트리 종료」(요청 · 확인 · 준비 · 정리 · 대신 조율). 이유: §2.1~2.5 |
