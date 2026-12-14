@@ -325,7 +325,7 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "absolute",
-  "inset": "0px 40px 0px 209px",
+  "inset": "0px 40px 0px 129px",
   "flexDirection": "row",
   "minHeight": "30px"
  },
@@ -334,7 +334,7 @@
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "absolute",
-  "inset": "0px 10px 0px 239px",
+  "inset": "0px 10px 0px 159px",
   "flexDirection": "row",
   "minHeight": "30px"
  },
@@ -727,6 +727,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "terminal|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "terminal|button.pn-act.pn-split.ui-btn.ui-btn-ghost.ui-btn-icon": {
   "display": "flex",
@@ -3484,6 +3493,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "git:changes|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:changes|div.pn-body": {
   "display": "block",
@@ -6301,6 +6319,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "git:diff|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:diff|div.pn-body": {
   "display": "block",
@@ -9253,6 +9280,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "git:history|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:history|div.pn-body": {
   "display": "block",
@@ -12380,6 +12416,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:branches|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:branches|div.pn-body": {
   "display": "block",
   "overflowX": "hidden",
@@ -15482,6 +15527,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:stash|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:stash|div.pn-body": {
   "display": "block",
   "overflowX": "hidden",
@@ -18341,6 +18395,15 @@
   "flexDirection": "row",
   "minHeight": "auto"
  },
+ "git:console|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:console|div.pn-body": {
   "display": "block",
   "overflowX": "hidden",
@@ -21148,6 +21211,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "git:worktrees|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:worktrees|div.pn-body": {
   "display": "block",
@@ -24031,6 +24103,15 @@
   "inset": "auto auto auto auto",
   "flexDirection": "row",
   "minHeight": "auto"
+ },
+ "git:submodules|button.pn-tab-more.ui-btn.ui-btn-ghost[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
  },
  "git:submodules|div.pn-body": {
   "display": "block",

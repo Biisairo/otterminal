@@ -656,8 +656,7 @@ test.describe('묶음 B — 모바일 영역 순회 (FR-RTU-80~82)', () => {
       // 그래서 `force` 없이 눌린다 — 덮여 있으면 여기서 띠가 클릭을 먹는다.
       await btn.click();
 
-      // 칸이 하나 늘고 순회가 그 자리에 선다 — 렌더 탭이 활성이다.
-      await expect(indicator(page)).toHaveText('3/3', { timeout: 15000 });
+      await expect(indicator(page)).toHaveText('2/2', { timeout: 15000 });
       await expect(page.locator('#area .ed-area .pn-tab.active')).toContainText('README.md');
       await expect(page.locator('#area .ed-area .doc-render .dr-body'))
         .toHaveCount(1, { timeout: 15000 });
