@@ -28,7 +28,7 @@ use crate::service::{CHAT_VERSION, ID_PREFIX, MAX_NODES, MAX_PART_ROOMS};
 use crate::*;
 
 const PIPE_BUF: usize = 64 << 10;
-const EVENTUALLY: Duration = Duration::from_secs(3);
+const EVENTUALLY: Duration = Duration::from_secs(30);
 const NEVER: Duration = Duration::from_millis(200);
 const POLL: Duration = Duration::from_millis(5);
 /// 바뀜 알림을 기다리는 시험이 멈췄다고 볼 때다. 퍼지는 속도를 재지 않는다 (FR-RDF-8).

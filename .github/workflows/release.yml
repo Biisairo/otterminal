@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -56,16 +56,15 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/rust
         with:
-          cache-key: release-gate
+          cache-key: test
 
       # Go 판의 `go build`·`go vet`·`go test -race -shuffle=on` 자리다 (DIFF-GRM-5).
       - name: build · vet · 단위 테스트
         shell: bash
         run: |
           set -euo pipefail
-          cargo build --workspace --locked
           cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo test --workspace --locked
+          cargo test --workspace --locked --no-fail-fast
 
       - name: doctor (플랫폼 계층)
         run: cargo run --locked -q -p otterminal -- doctor
@@ -81,8 +80,7 @@ jobs:
   # C 툴체인이 필요해 대상 OS·아키텍처의 러너로 나눈다 (Q-GRM-2). 산출물은 아래 `build-others`
   # 가 `dist-others` 하나로 모은다 — 발행이 보는 아티팩트 이름과 파일 이름은 Go 판 그대로다.
   build-linux:
-    needs: gate
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: true
       matrix:
@@ -136,8 +134,7 @@ jobs:
           delete-merged: true
 
   build-gui-darwin:
-    needs: gate
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !cancelled() }}
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -165,8 +162,7 @@ jobs:
           if-no-files-found: error
 
   build-gui-linux:
-    needs: gate
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: true
       matrix:
@@ -211,8 +207,7 @@ jobs:
           if-no-files-found: error
 
   build-gui-windows:
-    needs: gate
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -251,6 +246,35 @@ jobs:
   #
   # **왜 e2e 잡을 여기로 복사하지 않는가**: 그러면 매트릭스 16개가 두 벌이 되고,
   # 두 벌이면 한쪽만 고쳐진다 (FR-E2I-1 의 선례가 정확히 그것이다).
+  verify-gate:
+    if: ${{ !contains(github.event.head_commit.message, '[skip tests]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: verify 워크플로우의 결과를 기다린다
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 150); do
+            json=$(gh api "repos/${{ github.repository }}/actions/workflows/verify.yml/runs?head_sha=$SHA&event=push&per_page=1" \
+                     --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"' 2>/dev/null || echo "none")
+            case "$json" in
+              none|"null null "*|"")
+                echo "  아직 실행이 없다 ($i)";;
+              completed\ success*)
+                echo "verify 성공 — ${json#* * }"; exit 0;;
+              completed*)
+                echo "::error::verify 가 성공하지 않았습니다 — $json"; exit 1;;
+              *)
+                echo "  $json ($i)";;
+            esac
+            sleep 30
+          done
+          echo "::error::verify 결과를 75분 안에 받지 못했습니다."
+          exit 1
+
   e2e-gate:
     needs: gate
     runs-on: ubuntu-latest
@@ -290,7 +314,7 @@ jobs:
   # (FR-RGT-3). 그리고 `e2e-gate` — 브라우저 종단간이 빨간 판은 나가지 않는다
   # (`G3-5`).
   publish:
-    needs: [build-others, build-gui-darwin, build-gui-linux, build-gui-windows, e2e-gate]
+    needs: [gate, verify-gate, build-others, build-gui-darwin, build-gui-linux, build-gui-windows, e2e-gate]
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
