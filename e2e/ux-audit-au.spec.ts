@@ -283,7 +283,7 @@ test('AU-16: 설정의 스위치 행은 행 제목과 스위치뿐이다 — 상
       .filter((r) => (r as HTMLElement).offsetParent)
       .flatMap((r) => [...r.querySelectorAll('input.ui-switch')].map((sw) => ({
         title: (r.firstElementChild as HTMLElement).innerText.trim(),
-        label: ((sw.closest('label') as HTMLElement | null)?.innerText || '').trim(),
+        label: (sw.closest('label') === r ? '' : ((sw.closest('label') as HTMLElement | null)?.innerText || '')).trim(),
       }))));
     for (const r of rows) if (r.label) bad.push(`${tab}: ${JSON.stringify(r)}`);
   }

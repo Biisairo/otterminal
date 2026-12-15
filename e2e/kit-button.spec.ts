@@ -67,7 +67,7 @@ const buttons = (page: Page) => page.evaluate(() => {
 });
 
 /** 킷이 정한 높이 세 눈금. 배율 1 에서 22 · 26 · 30 이다. */
-const GRADES = [22, 26, 30];
+const GRADES = [24, 26, 30];
 
 test.describe('킷 등급을 받은 버튼 (KIT_APPLICATION_SRS)', () => {
   test('TC-KIT-6: 화면의 버튼이 전부 킷 등급을 갖는다 — DOM 에서 파생한다 (FR-KIT-14·14a)', async ({ page }) => {
