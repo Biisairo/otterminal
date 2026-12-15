@@ -237,6 +237,7 @@ test.describe('Pane attention', () => {
 
     // 알람이 붙은 탭을 닫는다 — 도구가 죽는다.
     const toolId = await firstTab.getAttribute('data-toolid');
+    await firstTab.hover();
     await firstTab.locator('.pn-tab-x').click();
     // 실행 중이면 확인이 뜬다 (FR-BG-3) — `닫기` 가 곧 도구 종료다.
     const ok = page.locator('.confirm-overlay .confirm-ok');

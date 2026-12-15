@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, closeSettings } from './fixtures';
+import { test, expect, waitForInit, waitShellReady, closeSettings } from './fixtures';
 
 /**
  * REFACTOR3_FE_FIX_SRS — 리팩토링 3차 마무리에서 사용자가 고친다고 정한 다섯.
@@ -20,28 +20,30 @@ const reEsc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 test.describe('FX-1 작업 중의 툴팁·접근 이름', () => {
   test('TC-FFX-2 (UX_CONSISTENCY_SRS FR-UXC-55 개정): 탭과 창 행의 title·aria-label 이 상태의 말을 들고, 멈춤이면 걷힌다', async ({ page }) => {
     await waitForInit(page);
+    await waitShellReady(page);
     await quietActivity(page);
     const tab = page.locator('#area .pn.focused .pn-tab.active');
     const id = (await tab.getAttribute('data-toolid'))!;
     const sid: string = await page.evaluate(() => (window as any).app.ws.activeWindow);
     const row = page.locator(`#sidebar .sbl-item[data-sid="${sid}"]`);
-    const name = (await tab.locator('.pn-tab-label').textContent())!;
+    const label = async () => (await tab.locator('.pn-tab-label').textContent())!;
+    const said = (state: string) => expect.poll(async () => (await tab.getAttribute('aria-label')) === `${await label()} — ${state}`).toBe(true);
     const rowName = (await row.locator('.sbl-name').textContent())!;
     await expect(tab).not.toHaveAttribute('aria-label');
     const title0 = (await tab.getAttribute('title'))!;
 
     await reportAct(page, id, 'working');
-    await expect(tab).toHaveAttribute('aria-label', `${name} — 진행`);
+    await said('진행');
     expect((await tab.getAttribute('title'))!.split('\n')[0]).toBe(`${title0.split('\n')[0]} — 진행`);
     await expect(row).toHaveAttribute('aria-label', new RegExp(`^${reEsc(rowName)}.* — 진행$`));
     await expect(row).toHaveAttribute('title', new RegExp(' — 진행'));
 
     await page.evaluate((t) => (window as any).app.testing.onToolAttention({ toolId: t, reason: 'done' }), id);
-    await expect(tab).toHaveAttribute('aria-label', `${name} — 진행`);
+    await said('진행');
     await page.evaluate((t) => (window as any).app.testing.attnClear(t), id);
 
     await reportAct(page, id, 'done');
-    await expect(tab).toHaveAttribute('aria-label', `${name} — 완료`);
+    await said('완료');
     await expect(row).toHaveAttribute('aria-label', new RegExp(' — 완료$'));
 
     await reportAct(page, id, 'idle');

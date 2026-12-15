@@ -491,6 +491,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "terminal|span.tt-sep": {
+  "display": "inline",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "terminal|span.desktop-only[hidden]": {
   "display": "none",
   "overflowX": "visible",
