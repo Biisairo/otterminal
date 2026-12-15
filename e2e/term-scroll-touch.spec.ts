@@ -1,6 +1,6 @@
 import { CDPSession, Page } from '@playwright/test';
 
-import { test, expect, waitSettled, waitShellReady } from './fixtures';
+import { test, expect, waitSettled } from './fixtures';
 
 /**
  * UX_BATCH11_SRS FR-MTS (개정 1) — 모바일 터치 스크롤이 움직임을 잃지 않고 손가락을 따라온다.
@@ -14,7 +14,6 @@ async function goto(page: Page, mode: 'mobile' | 'desktop' = 'mobile') {
   if (mode === 'mobile') await page.waitForSelector('body.mobile', { timeout: 15000 });
   await waitSettled(page);
   await page.waitForSelector('#area .pn.focused .xterm-helper-textarea', { timeout: 15000 });
-  await waitShellReady(page);
 }
 
 async function fill(page: Page) {

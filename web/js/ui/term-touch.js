@@ -308,6 +308,9 @@ Object.assign(TerminalTool.prototype, {
   _rowHeight(){
     const core=this.term&&this.term._core;
     const dims=core&&core._renderService&&core._renderService.dimensions;
+    const dev=dims&&dims.device&&dims.device.cell&&dims.device.cell.height;
+    const dpr=typeof devicePixelRatio==='number'&&devicePixelRatio>0?devicePixelRatio:1;
+    if(dev>0) return dev/dpr;
     const h=dims&&dims.css&&dims.css.cell&&dims.css.cell.height;
     if(h>0) return h;
     const scr=this.term&&this.term.element&&this.term.element.querySelector('.xterm-screen');

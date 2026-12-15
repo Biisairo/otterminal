@@ -83,3 +83,15 @@ test('FR-MTS-10 관성 감쇠는 프레임당 0.97 이다', () => {
   const c = load(['core/i18n.js', 'i18n/ko.js', ...CONSTANTS], { expose: ['MTI_FLING_DECAY'] });
   assert.equal(c.MTI_FLING_DECAY, 0.97);
 });
+
+test('TC-MTS-13 한 행의 높이는 xterm 이 wheel 을 행으로 바꾸는 값(device 높이 / dpr)이다', () => {
+  class T {}
+  load(['core/i18n.js', 'i18n/ko.js', ...CONSTANTS, 'ui/term-touch.js'], {
+    globals: { TerminalTool: T, devicePixelRatio: 2.625 },
+  });
+  const dims = { css: { cell: { height: 20.5625 } }, device: { cell: { height: 54 } } };
+  const tool = { term: { rows: 32, _core: { _renderService: { dimensions: dims } } } };
+  assert.equal(T.prototype._rowHeight.call(tool), 54 / 2.625);
+  const css = { term: { rows: 32, _core: { _renderService: { dimensions: { css: { cell: { height: 20 } } } } } } };
+  assert.equal(T.prototype._rowHeight.call(css), 20);
+});
