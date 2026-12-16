@@ -30,7 +30,7 @@ const PORT_HI: u16 = 65500;
 static NEXT_PORT: AtomicU16 = AtomicU16::new(0);
 
 /// 빈 루프백 포트 하나 (Go `freeTCPPort`).
-fn free_port() -> u16 {
+pub(super) fn free_port() -> u16 {
     let _ = NEXT_PORT.compare_exchange(
         0,
         PORT_LO + (std::process::id() % 300) as u16,
@@ -118,7 +118,7 @@ async fn ping_ok(port: u16) -> bool {
         .is_some_and(|r| r.status == 200)
 }
 
-async fn post_bind(port: u16, body: &str) -> (u16, String, serde_json::Value) {
+pub(super) async fn post_bind(port: u16, body: &str) -> (u16, String, serde_json::Value) {
     let r = request(port, "POST", "/api/server/bind", body)
         .await
         .expect("응답이 없다");

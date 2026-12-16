@@ -105,6 +105,10 @@ pub fn home_layout() -> Vec<HomeEntry> {
             false,
         ),
         state(otterenv::EDGE_KEY_FILE, "노드 개인키", false),
+        kept_dir(
+            serverconf::TLS_DIR,
+            "HTTPS 인증서·개인키 (cert.pem·key.pem, 없으면 서버가 자체 서명으로 만든다)",
+        ),
         state(
             otterenv::TELEGRAM_FILE,
             "Telegram 알림 설정 (봇 token·허용 계정·무음 시간)",

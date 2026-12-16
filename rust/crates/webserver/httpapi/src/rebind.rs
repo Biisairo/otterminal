@@ -19,8 +19,10 @@ use otter_shared_platform::canonical_addr;
 use otter_shared_serverconf as serverconf;
 use otter_webserver_apierr as apierr;
 use serde::{Deserialize, Serialize};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
 use tokio::task::JoinHandle;
+use tokio_rustls::TlsAcceptor;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
@@ -29,7 +31,7 @@ use crate::carry::CarryStore;
 use crate::httperr::{code_fail, read_json_body, write_json};
 use crate::netx::split_host_port;
 use crate::openurl::is_loopback_addr;
-use crate::rebind_conns::{ConnIo, ConnSet, ConnTimeouts, DoneBody, Phase};
+use crate::rebind_conns::{ConnIo, ConnSet, ConnTimeouts, ConnTrack, DoneBody, Phase};
 use crate::req::Req;
 
 /// 포트를 옮긴 뒤 옛 리스너를 남겨 두는 시간이다 (FR-HRB-23 ⑧).
@@ -124,10 +126,22 @@ pub(crate) struct Rebinder {
     pub(crate) force: CancellationToken,
     pub(crate) tasks: TaskTracker,
     next_ln: AtomicU64,
+    tls: Option<TlsAcceptor>,
+}
+
+enum Sniff {
+    Tls,
+    Plain,
+    Closed,
 }
 
 impl Rebinder {
-    pub(crate) fn new(srv: &Arc<Server>, host: String, port: String) -> Arc<Rebinder> {
+    pub(crate) fn new(
+        srv: &Arc<Server>,
+        host: String,
+        port: String,
+        tls: Option<TlsAcceptor>,
+    ) -> Arc<Rebinder> {
         Arc::new(Rebinder {
             srv: Arc::downgrade(srv),
             home: srv.cfg.data_dir.clone(),
@@ -144,6 +158,7 @@ impl Rebinder {
             force: CancellationToken::new(),
             tasks: TaskTracker::new(),
             next_ln: AtomicU64::new(1),
+            tls,
         })
     }
 
@@ -236,41 +251,91 @@ impl Rebinder {
             return;
         };
         let phase = Phase::new(self.timeouts);
-        let io = ConnIo::new(sock, self.conns.track(remote), Arc::clone(&phase));
+        let track = self.conns.track(remote);
         let b = Arc::clone(self);
         self.tasks.spawn(async move {
-            let (shutdown, force) = (b.shutdown.clone(), b.force.clone());
-            let svc = hyper::service::service_fn(move |req: http::Request<Incoming>| {
-                let (srv, b, phase) = (Arc::clone(&srv), Arc::clone(&b), Arc::clone(&phase));
-                async move {
-                    let guard = phase.begin();
-                    let res = b.handle(&srv, req, remote, local).await;
-                    if res.status() == StatusCode::SWITCHING_PROTOCOLS {
-                        phase.upgraded();
-                    }
-                    Ok::<_, Infallible>(res.map(|inner| DoneBody {
-                        inner,
-                        _guard: guard,
-                    }))
-                }
-            });
-            let mut builder = hyper::server::conn::http1::Builder::new();
-            builder.timer(TokioTimer::new()).header_read_timeout(None);
-            let conn = builder
-                .serve_connection(TokioIo::new(io), svc)
-                .with_upgrades();
-            tokio::pin!(conn);
-            tokio::select! {
-                _ = conn.as_mut() => return,
-                _ = force.cancelled() => return,
-                _ = shutdown.cancelled() => {}
-            }
-            conn.as_mut().graceful_shutdown();
-            tokio::select! {
-                _ = conn.as_mut() => {}
-                _ = force.cancelled() => {}
+            let acc = match b.tls.clone() {
+                None => None,
+                Some(acc) => match b.sniff(&sock, &track).await {
+                    Sniff::Tls => Some(acc),
+                    Sniff::Plain => None,
+                    Sniff::Closed => return,
+                },
+            };
+            let io = ConnIo::new(sock, track, Arc::clone(&phase));
+            let Some(acc) = acc else {
+                b.serve_io(srv, io, phase, remote, local, false).await;
+                return;
+            };
+            let tls = tokio::select! {
+                r = acc.accept(io) => r,
+                _ = b.force.cancelled() => return,
+                _ = b.shutdown.cancelled() => return,
+            };
+            if let Ok(tls) = tls {
+                b.serve_io(srv, tls, phase, remote, local, true).await;
             }
         });
+    }
+
+    async fn sniff(&self, sock: &TcpStream, track: &ConnTrack) -> Sniff {
+        let mut first = [0u8; 1];
+        let peek = tokio::time::timeout(self.timeouts.read_header, sock.peek(&mut first));
+        tokio::select! {
+            r = peek => match r {
+                Ok(Ok(n)) if n > 0 && first[0] == crate::tls::HANDSHAKE_BYTE => Sniff::Tls,
+                Ok(Ok(n)) if n > 0 => Sniff::Plain,
+                _ => Sniff::Closed,
+            },
+            _ = track.kill.cancelled() => Sniff::Closed,
+            _ = self.force.cancelled() => Sniff::Closed,
+            _ = self.shutdown.cancelled() => Sniff::Closed,
+        }
+    }
+
+    async fn serve_io<I>(
+        self: Arc<Self>,
+        srv: Arc<Server>,
+        io: I,
+        phase: Arc<Phase>,
+        remote: SocketAddr,
+        local: SocketAddr,
+        tls: bool,
+    ) where
+        I: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+    {
+        let (shutdown, force) = (self.shutdown.clone(), self.force.clone());
+        let b = Arc::clone(&self);
+        let svc = hyper::service::service_fn(move |req: http::Request<Incoming>| {
+            let (srv, b, phase) = (Arc::clone(&srv), Arc::clone(&b), Arc::clone(&phase));
+            async move {
+                let guard = phase.begin();
+                let res = b.handle(&srv, req, remote, local, tls).await;
+                if res.status() == StatusCode::SWITCHING_PROTOCOLS {
+                    phase.upgraded();
+                }
+                Ok::<_, Infallible>(res.map(|inner| DoneBody {
+                    inner,
+                    _guard: guard,
+                }))
+            }
+        });
+        let mut builder = hyper::server::conn::http1::Builder::new();
+        builder.timer(TokioTimer::new()).header_read_timeout(None);
+        let conn = builder
+            .serve_connection(TokioIo::new(io), svc)
+            .with_upgrades();
+        tokio::pin!(conn);
+        tokio::select! {
+            _ = conn.as_mut() => return,
+            _ = force.cancelled() => return,
+            _ = shutdown.cancelled() => {}
+        }
+        conn.as_mut().graceful_shutdown();
+        tokio::select! {
+            _ = conn.as_mut() => {}
+            _ = force.cancelled() => {}
+        }
     }
 
     /// 요청 하나 (Go `http.Server` 의 요청 검사 → `graceRedirect` → 처리기).
@@ -280,11 +345,12 @@ impl Rebinder {
         req: http::Request<Incoming>,
         remote: SocketAddr,
         local: SocketAddr,
+        tls: bool,
     ) -> Response {
         if let Some(res) = crate::run::host_check(&req) {
             return res;
         }
-        if let Some(res) = self.grace_redirect(&req, local) {
+        if let Some(res) = self.grace_redirect(&req, local, tls) {
             return res;
         }
         srv.serve(req, remote).await
@@ -300,7 +366,12 @@ impl Rebinder {
 
     /// 유예 중인 옛 주소의 문서 요청을 같은 호스트 이름의 새 포트로 보낸다 (FR-HRB-23 ⑧). API 와
     /// WebSocket 은 그대로 서빙한다.
-    fn grace_redirect<B>(&self, req: &http::Request<B>, local: SocketAddr) -> Option<Response> {
+    fn grace_redirect<B>(
+        &self,
+        req: &http::Request<B>,
+        local: SocketAddr,
+        tls: bool,
+    ) -> Option<Response> {
         if req.method() != Method::GET {
             return None;
         }
@@ -311,8 +382,9 @@ impl Rebinder {
         let port = self.moved_from(local)?;
         let host = crate::run::request_host(req);
         let name = split_host_port(&host).map_or(host.as_str(), |(h, _)| h);
+        let scheme = if tls { "https" } else { "http" };
         let mut to = format!(
-            "http://{}/",
+            "{scheme}://{}/",
             otter_shared_otterenv::join_host_port(name, &port)
         );
         if let Some(q) = req.uri().query() {

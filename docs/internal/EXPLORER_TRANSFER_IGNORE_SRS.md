@@ -440,7 +440,7 @@ FR-ATA-7) — 브라우저가 OS 포커스를 갖고, 그 도구가 포커스된
 | **D-1** | 무시 판정은 `check-ignore` 온디맨드 | `status --ignored` 는 큰 저장소에서 3초 폴링을 무겁게 하고 그 argv 를 고정한 테스트를 깨뜨린다. 온디맨드는 **보고 있는 겹**만 판정하므로 비용이 화면에 비례한다 (사용자 결정) |
 | **D-2** | 무시된 폴더의 하위는 묻지 않는다 | `gitignore(5)`: 제외된 부모 아래의 파일은 다시 포함될 수 없다. 생략이 판정을 바꾸지 않는다 (FR-ETR-6) |
 | **D-3** | `--no-index` 를 주지 않는다 | 기본 판정은 추적 중인 파일을 무시로 보지 않으며, 그것이 VS Code 의 표시와 같다 (§2.6). 요구가 "VS Code 와 동일" 이다 |
-| **D-4** | 폴더 다운로드는 zip 이다 | 폴더를 구조 그대로 로컬에 쓰는 것은 File System Access API 로만 가능하고, 그것은 secure context(HTTPS/localhost)를 요구한다. 서버는 평문 HTTP 로 뜨고 접속은 Tailscale IP 이므로 조건이 성립하지 않는다. HTTPS 도입은 사용자가 보류했다 |
+| **D-4** | 폴더 다운로드는 zip 이다 | 폴더를 구조 그대로 로컬에 쓰는 것은 File System Access API 로만 가능하고, 그것은 secure context(HTTPS/localhost)를 요구한다. 서버는 평문 HTTP 로 뜨고 접속은 Tailscale IP 이므로 조건이 성립하지 않는다. HTTPS 도입은 사용자가 보류했다. **개정 2026-12-17**: 서버가 HTTPS 도 받게 됐다(`SERVER_HTTPS_SRS`). zip 결정은 그대로다 — 평문 접속이 여전히 가능하고, File System Access API 의 폴더 쓰기는 Chromium 계열에만 있다 |
 | **D-5** | Deflate 로 압축한다 | 원격이 Tailscale 이라 대역폭이 CPU 보다 비싸다. 소스 트리에서 3~5배가 흔하다 |
 | **D-6** | 세기와 쓰기를 나눈다 | 헤더가 나간 뒤에는 오류를 보낼 자리가 없다. FR-FTR-2 가 같은 사고에서 나왔다 |
 | **D-7** | zip 에 링크를 넣지 않는다 | 따라가면 순환·루트 밖 유출, 링크로 저장하면 푸는 쪽마다 결과가 갈린다 |

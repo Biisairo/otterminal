@@ -7,6 +7,7 @@ use crate::{Error, atoi, fsx, raw_of, set_keys};
 /// 폴더째 샌드박스에 마운트하므로 전용 폴더에 두고, 폴더는 지우지 않는다 (D-HRB-9).
 pub const ADDR_DIR: &str = "run";
 pub const ADDR_FILE_NAME: &str = "server.addr";
+pub const TLS_DIR: &str = "tls";
 
 /// 홈의 주소 파일 경로다.
 pub fn addr_path(home: &Path) -> PathBuf {

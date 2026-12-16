@@ -13,7 +13,7 @@ mod bind;
 mod fsx;
 
 pub use bind::{
-    ADDR_DIR, ADDR_FILE_NAME, addr_path, read_addr, read_addr_file, remove_addr, set_bind,
+    ADDR_DIR, ADDR_FILE_NAME, TLS_DIR, addr_path, read_addr, read_addr_file, remove_addr, set_bind,
     write_addr,
 };
 

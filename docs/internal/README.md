@@ -41,6 +41,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [SETTINGS_TAB_ORDER_SRS.md](./SETTINGS_TAB_ORDER_SRS.md) | **설정 탭의 순서와 묶음** (IEEE 29148, `FR-STO-*`). 상태: 승인·구현완료 |
 | [ISSUE_TREE_OPS_SRS.md](./ISSUE_TREE_OPS_SRS.md) | **issue-tree 운영 — 배정·승계·트리 구조·맥락 migration·표시줄 탭 이름·편집기 단축키** (IEEE 29148, `FR-ITA-*`). 상태: 승인·구현완료 |
 | [PROFILE_NAME_SRS.md](./PROFILE_NAME_SRS.md) | **프로필 이름 — 이름#번호 한 곳에서 정하기** (IEEE 29148, `FR-PFN-*`). 상태: 승인·구현중 — 남은 것: 데몬 모드 검증 |
+| [SERVER_HTTPS_SRS.md](./SERVER_HTTPS_SRS.md) | **서버 HTTPS — 같은 포트 HTTP·HTTPS 겸용** (IEEE 29148, `FR-HTS-*`). 연결의 첫 바이트로 TLS 를 가르고, 인증서는 `$OTTERMINAL_HOME/tls/` 에 없을 때만 자체 서명으로 만든다. D-HTS-6 이 `G1-5`(TLS 영구 제외)를 뒤집은 기록이다. **승인·구현완료** |
 | [HOT_REBIND_SRS.md](./HOT_REBIND_SRS.md) | **포트·expose 의 실행 중 변경** (IEEE 29148, `FR-HRB-*`). 상태: 승인·구현중 — 남은 것: 사용자의 실제 확인(실서버에서 포트·expose 리바인드와 브라우저 이사)과 e2e. 묶음 S·D·R·U 는 구현·유닛 시험 완료 |
 | [EDGE_MESH_SRS.md](./EDGE_MESH_SRS.md) | **간선 계층의 망 정보 · 내 설정 변경 알림 · 망 그리기 · 간선 초대** (IEEE 29148, `FR-EGM-*`). 상태: 승인·구현완료 — 남은 것: 없음. 적용(모든 노드 업데이트·데몬 재시작)과 V-LAY-1 의 linux·win32 기준선(CI 산출물)은 사용자가 한다 |
 | [DAEMON_SESSION_KEEP_SRS.md](./DAEMON_SESSION_KEEP_SRS.md) | **데몬 교체 때 터미널 세션 유지** (IEEE 29148, `FR-DSK-*`). 상태: 승인·구현중 — 남은 것: 실제 운영 데몬에서의 첫 교체 확인(사용자 몫 — 처음 한 번은 `--refresh-daemon` 이 필요하다). 묶음 C·H·R 과 사용자 문서는 마쳤다 |

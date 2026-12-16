@@ -21,12 +21,15 @@ http-body-util = { workspace = true }
 hyper = { workspace = true }
 hyper-util = { workspace = true }
 rand = { workspace = true }
+rcgen = { workspace = true }
 regex = { workspace = true }
+rustls = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 time = { workspace = true }
 tokio = { workspace = true }
+tokio-rustls = { workspace = true }
 sockudo-ws = { workspace = true }
 tokio-util = { workspace = true }
 otter-shared-activity = { path = "../../shared/activity" }
@@ -85,6 +88,7 @@ otter-shared-gittest = { path = "../../shared/gittest" }
 otter-shared-termlimit = { path = "../../shared/termlimit" }
 otter-shared-testpath = { path = "../../shared/testpath" }
 tempfile = { workspace = true }
+x509-parser = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 # 시험의 WebSocket 클라이언트가 `SinkExt::send` 를 쓴다.
 futures-util = { workspace = true, features = ["sink"] }

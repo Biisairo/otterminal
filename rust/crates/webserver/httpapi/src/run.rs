@@ -135,7 +135,8 @@ impl Server {
         let host = split_host_port(addr).map_or("", |(h, _)| h).to_owned();
         let port =
             split_host_port(&bound_addr(addr, &ln)).map_or(String::new(), |(_, p)| p.to_owned());
-        let b = Rebinder::new(self, host, port);
+        let tls = crate::tls::prepare(&self.cfg.data_dir);
+        let b = Rebinder::new(self, host, port, tls);
         let h = b.serve(ln)?;
         b.set_ln(h);
         *self.rebind.bind.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&b));

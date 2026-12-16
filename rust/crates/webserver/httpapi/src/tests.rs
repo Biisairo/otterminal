@@ -52,6 +52,7 @@ mod subagent_activity;
 mod support;
 mod telegram;
 mod term;
+mod tls;
 mod toolio;
 mod tools_api;
 mod transfer;
