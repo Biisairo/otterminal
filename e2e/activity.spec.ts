@@ -630,7 +630,8 @@ test.describe('Activity subagent views and usage limits', () => {
     await expect(segs.nth(0)).toHaveClass(/lv-warn/);
     await expect(segs.nth(0)).toContainText('72%');
     // UX_AUDIT_FIX_SRS FR-UXF-40 로 개정: 이전 '2h' / 지금 '2시간' / 이유 사용량 남은 시간 단위 (§3.5.2)
-    await expect(segs.nth(0).locator('.cacct-cell-left')).toHaveText('2시간');
+    // CLAUDE_ACCOUNTS_SRS D-CAC-37 개정: 이전 '2시간' / 지금 '3시간' / 이유 짧은 남은 시간은 올림이다
+    await expect(segs.nth(0).locator('.cacct-cell-left')).toHaveText('3시간');
     await expect(segs.nth(1)).toContainText('21%');
     await expect(segs.nth(0)).toHaveAttribute('title', /(2h (9|10)m|2시간 (9|10)분)/);
     const pinned = await foot.evaluate((el) => {

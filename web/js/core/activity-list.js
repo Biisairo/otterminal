@@ -95,12 +95,12 @@ function limitResetText(sec){
   return t('usage.resets_in',{t:span});
 }
 
-/** D-CAC-37: 남은 시간을 가장 큰 단위 하나로 짧게 — `4d`·`2h`·`35m`. 1분 미만·모름은 빈 값이다. */
+/** D-CAC-37: 남은 시간을 가장 큰 단위 하나로 짧게, 올림으로 — `4d`·`2h`·`35m`. 1분 미만·모름은 빈 값이다. */
 function limitShortLeft(sec){
   if(!(sec>=60)) return '';
-  const m=Math.floor(sec/60);
-  if(m>=1440) return t('usage.short.d',{n:Math.floor(m/1440)});
-  if(m>=60) return t('usage.short.h',{n:Math.floor(m/60)});
+  const m=Math.ceil(sec/60),h=Math.ceil(sec/3600);
+  if(h>=24) return t('usage.short.d',{n:Math.ceil(sec/86400)});
+  if(m>=60) return t('usage.short.h',{n:h});
   return t('usage.short.m',{n:m});
 }
 
