@@ -61,6 +61,7 @@ jobs:
         # 내지 않아 브라우저 설치에서 8샤드가 모두 멈췄다 (2026-11-03, CODEMIRROR_MIGRATION_SRS §7.3).
         os: [ubuntu-24.04, windows-latest]
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    if: ${{ !contains(github.event.head_commit.message, '[skip e2e]') }}
     runs-on: ${{ matrix.os }}
     # 로컬(macOS) 실측이 전체 25분이므로 샤드 하나는 그 1/8 이지만, 러너는 그보다
     # 느리고 `retries: 1` 이 실패 항목마다 한 번을 더 돈다

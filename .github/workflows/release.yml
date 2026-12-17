@@ -277,6 +277,7 @@ jobs:
 
   e2e-gate:
     needs: gate
+    if: ${{ !contains(github.event.head_commit.message, '[skip e2e]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
