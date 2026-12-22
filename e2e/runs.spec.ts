@@ -358,6 +358,7 @@ test.describe('Run 시각화 (묶음 V)', () => {
       const g = withActions({ ...a, edges: [],
         members: Array.from({ length: n }, (_, i) => member('w' + i, '구현-백엔드-' + i, { state: states[i % 4], contextRatio: 0.5, contextLevel: 'ok' })) });
       await mockRuns(page, listOf(g), { [RUN_A]: g });
+      await page.setViewportSize({ width, height: 839 });
       await waitForInit(page, { mode, viewport: { width, height: 839 } });
       await page.evaluate((id) => (window as any).app.layout.tabAdd.addTab((window as any).app.focused, 'run', { runId: id }), RUN_A);
       const view = page.locator('#area .run-view.vis');
