@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [2.0.8] — 2026-12-22
+
 ### 보안
 
 - **다른 웹페이지가 이 기계의 파일 내용을 읽을 수 있던 것을 고쳤습니다.** 다른 출처의 페이지가 `<script src>` 로 `/api/file/read`·`/api/download` 를 겨누면 JS 로 해석되는 파일의 내용이 넘어갔습니다. 이제 `/api/*` 응답은 `nosniff` 와 `Cross-Origin-Resource-Policy` 를 싣고, 서버는 교차 출처의 `GET` 을 거절합니다. 자세한 것은 `SECURITY.md` §6 입니다.
