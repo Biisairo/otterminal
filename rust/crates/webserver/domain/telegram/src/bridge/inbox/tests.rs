@@ -6,7 +6,7 @@ use crate::bridge::chatrig::*;
 use crate::bridge::mirror::{JOIN_PREFIX, LEAVE_PREFIX, PEOPLE_PREFIX, PEOPLE_TEXT};
 use crate::bridge::{ChatPerson, ChatPost, ChatRoom, Item};
 use crate::client::{CallbackQuery, Chat, Message, Update, User};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const OTHER: i64 = 77;
 const AGENT: &str = "fpA-a7";
@@ -227,11 +227,238 @@ async fn not_joined_or_failed_send_replies() {
     assert_eq!(rep.len(), 1);
     assert_eq!(rep[0]["message_thread_id"], THREAD);
     assert_eq!(rep[0]["chat_id"], ME);
-    assert_eq!(rep[0]["text"], NOT_JOINED_REPLY);
+    assert!(!rep[0]["text"].as_str().unwrap().contains("고정 글"));
     let r = ready(true).await;
     *r.host.fail.lock().unwrap() = true;
     r.tg_msg(msg(ME, THREAD, "hi")).await;
     assert_eq!(r.replies()[0]["text"], SEND_FAILED_REPLY);
+}
+
+fn from_tg(thread: i64, extra: Value) -> Message {
+    let mut v = json!({"message_id": 901, "from": {"id": ME}, "chat": {"id": ME, "type": "private"},
+        "message_thread_id": thread});
+    for (k, x) in extra.as_object().unwrap() {
+        v[k] = x.clone();
+    }
+    otter_gocompat::json::unmarshal(v.to_string().as_bytes()).unwrap()
+}
+
+fn press_data(rep: &Value) -> String {
+    let b = &rep["reply_markup"]["inline_keyboard"][0][0];
+    assert_eq!(b["text"], "들어가서 보내기", "{rep}");
+    b["callback_data"].as_str().unwrap().to_owned()
+}
+
+/// V-URT-21 (FR-URT-42): 방에 보낼 수 없는 종류에는 그렇게 답한다.
+#[tokio::test]
+async fn unsupported_kinds_are_answered() {
+    let kinds = [
+        json!({"voice": {"file_id": "v", "duration": 3}}),
+        json!({"video": {"file_id": "v", "width": 1}}),
+        json!({"video_note": {"file_id": "v"}}),
+        json!({"sticker": {"file_id": "s", "emoji": "👍"}}),
+        json!({"audio": {"file_id": "a"}}),
+        json!({"location": {"latitude": 1.5, "longitude": 2.5}}),
+        json!({"contact": {"first_name": "x"}}),
+        json!({"poll": {"id": "p"}}),
+        json!({"dice": {"value": 3}}),
+    ];
+    let r = ready(true).await;
+    for joined in [true, false] {
+        r.set_rooms(Some(vec![room_with(joined)]));
+        for k in &kinds {
+            r.reset();
+            r.tg_msg(from_tg(THREAD, k.clone())).await;
+            assert!(r.sends().is_empty(), "{k}");
+            let rep = r.replies();
+            assert_eq!(rep.len(), 1, "{k}");
+            assert_eq!(rep[0]["text"], "글과 이미지만 보낼 수 있습니다.", "{k}");
+            assert_eq!(rep[0]["message_thread_id"], THREAD);
+            assert!(rep[0].get("reply_markup").is_none(), "{k}");
+        }
+        r.reset();
+        let pdf = json!({"document": {"file_id": "d", "mime_type": "application/pdf"}});
+        r.tg_msg(from_tg(THREAD, pdf)).await;
+        assert!(r.sends().is_empty());
+        let rep = r.replies();
+        assert_eq!(rep.len(), 1);
+        assert_eq!(rep[0]["text"], crate::bridge::image::IMAGE_TYPE_REPLY);
+    }
+}
+
+/// V-URT-21 (FR-URT-42): 설명 글은 방에 보내고 첨부가 빠졌다고 알린다. 보내지 못하면 실패만 알린다.
+#[tokio::test]
+async fn unsupported_with_caption_sends_text() {
+    let kinds = [
+        json!({"video": {"file_id": "v"}, "caption": "@빌드 이거"}),
+        json!({"animation": {"file_id": "g"}, "document": {"file_id": "g", "mime_type": "video/mp4"}, "caption": "@빌드 이거"}),
+        json!({"document": {"file_id": "d", "mime_type": "application/pdf"}, "caption": "@빌드 이거"}),
+    ];
+    let r = ready(true).await;
+    for k in &kinds {
+        r.reset();
+        r.host.sends.lock().unwrap().clear();
+        r.tg_msg(from_tg(THREAD, k.clone())).await;
+        assert_eq!(
+            r.sends(),
+            vec![(
+                "r1".to_string(),
+                "@빌드 이거".to_string(),
+                vec![AGENT.to_string()]
+            )],
+            "{k}"
+        );
+        let rep = r.replies();
+        assert_eq!(rep.len(), 1, "{k}");
+        assert!(
+            rep[0]["text"].as_str().unwrap().contains("첨부는 빠지고"),
+            "{k}"
+        );
+    }
+    r.reset();
+    *r.host.fail.lock().unwrap() = true;
+    r.tg_msg(from_tg(THREAD, kinds[0].clone())).await;
+    let rep = r.replies();
+    assert_eq!(rep.len(), 1);
+    assert_eq!(rep[0]["text"], SEND_FAILED_REPLY);
+}
+
+/// FR-URT-42: 토픽 이름 바꾸기 같은 서비스 글에는 답하지 않는다.
+#[tokio::test]
+async fn service_messages_stay_silent() {
+    let r = ready(true).await;
+    r.tg_msg(from_tg(
+        THREAD,
+        json!({"forum_topic_edited": {"name": "x"}}),
+    ))
+    .await;
+    r.tg_msg(from_tg(
+        THREAD,
+        json!({"pinned_message": {"message_id": 3}, "video": null}),
+    ))
+    .await;
+    assert!(r.replies().is_empty(), "{:?}", r.replies());
+}
+
+/// V-URT-21 (FR-URT-43): `[들어가서 보내기]` 는 들어간 뒤 그 글을 보내고 단추를 걷는다. 두 번 보내지 않는다.
+#[tokio::test]
+async fn join_and_send() {
+    let r = ready(false).await;
+    r.tg_msg(msg(ME, THREAD, "@빌드 안녕")).await;
+    let data = press_data(&r.replies()[0]);
+    assert!(data.len() <= 64, "{data}");
+    r.reset();
+    r.tg_press(ME, &data).await;
+    assert_eq!(r.joins(), vec![("r1".to_string(), true)]);
+    assert_eq!(
+        r.sends(),
+        vec![(
+            "r1".to_string(),
+            "@빌드 안녕".to_string(),
+            vec![AGENT.to_string()]
+        )]
+    );
+    assert_eq!(r.answer(), "들어가서 보냈습니다");
+    assert!(r.methods().contains(&"editMessageReplyMarkup".to_string()));
+    r.tg_press(ME, &data).await;
+    assert_eq!(r.sends().len(), 1);
+    assert_eq!(r.joins().len(), 1);
+    assert_eq!(r.answer(), "보관한 글이 없습니다. 다시 써 주세요");
+}
+
+/// V-URT-21 (FR-URT-43): 10분이 지나면 들어가지도 보내지도 않는다. 그 전이면 보낸다.
+#[tokio::test]
+async fn pending_expires_after_ten_minutes() {
+    let r = ready(false).await;
+    for (secs, total) in [(600, 0), (599, 1)] {
+        r.reset();
+        r.tg_msg(msg(ME, THREAD, "안녕")).await;
+        let data = press_data(&r.replies()[0]);
+        r.advance(secs);
+        r.tg_press(ME, &data).await;
+        assert_eq!(r.sends().len(), total, "{secs}");
+        assert_eq!(r.joins().len(), total, "{secs}");
+    }
+}
+
+/// V-URT-21 (FR-URT-43): 들어가기나 보내기에 실패하면 글을 두고, 다시 누르면 보낸다.
+#[tokio::test]
+async fn pending_survives_failure() {
+    let r = ready(false).await;
+    r.tg_msg(msg(ME, THREAD, "안녕")).await;
+    let data = press_data(&r.replies()[0]);
+    *r.host.fail.lock().unwrap() = true;
+    r.tg_press(ME, &data).await;
+    assert_eq!(r.answer(), BUTTON_FAILED);
+    assert!(r.sends().is_empty());
+    *r.host.fail.lock().unwrap() = false;
+    r.tg_press(ME, &data).await;
+    assert_eq!(r.sends().len(), 1);
+}
+
+/// FR-URT-43: 보관 시간이 지나면 작업자가 글을 메모리에서 지운다. 그사이 새로 둔 글은 지우지 않는다.
+#[tokio::test]
+async fn pending_is_dropped_from_memory() {
+    let r = ready(false).await;
+    r.tg_msg(msg(ME, THREAD, "안녕")).await;
+    r.b.process(Item::Unhold {
+        thread: THREAD,
+        id: 1,
+    })
+    .await;
+    assert_eq!(r.b.lock().pending.len(), 1);
+    r.b.process(Item::Unhold {
+        thread: THREAD,
+        id: 900,
+    })
+    .await;
+    assert!(r.b.lock().pending.is_empty());
+}
+
+/// FR-URT-43: 토픽마다 마지막 글 하나만 둔다. 앞 글의 단추는 다른 글을 보내지 않는다.
+#[tokio::test]
+async fn pending_keeps_last_only() {
+    let r = ready(false).await;
+    let mut first = msg(ME, THREAD, "하나");
+    first.message_id = 899;
+    r.tg_msg(first).await;
+    r.tg_msg(msg(ME, THREAD, "둘")).await;
+    let rep = r.replies();
+    r.tg_press(ME, &press_data(&rep[0])).await;
+    assert!(r.sends().is_empty() && r.joins().is_empty());
+    r.tg_press(ME, &press_data(&rep[1])).await;
+    assert_eq!(r.sends()[0].1, "둘");
+}
+
+/// FR-URT-43: 앨범은 글 하나다 — 안내는 한 번이고, 누르면 모두 보낸다.
+#[tokio::test]
+async fn pending_album_is_one_post() {
+    let r = ready(false).await;
+    for i in 0..2 {
+        r.tg_msg(from_tg(
+            THREAD,
+            json!({"message_id": 910 + i, "media_group_id": "g", "photo": [{"file_id": format!("p{i}"), "width": 1, "height": 1}]}),
+        ))
+        .await;
+    }
+    let rep = r.replies();
+    assert_eq!(rep.len(), 1);
+    r.tg_press(ME, &press_data(&rep[0])).await;
+    assert_eq!(r.b.lock().albums["g"].msgs.len(), 2);
+}
+
+/// FR-URT-43: 모르는 토픽과 남의 단추는 처리하지 않는다. 설명 없는 첨부도 그대로 지킨다.
+#[tokio::test]
+async fn join_and_send_rejects_unknown() {
+    let r = ready(false).await;
+    r.tg_msg(msg(ME, THREAD, "안녕")).await;
+    let data = press_data(&r.replies()[0]);
+    r.tg_press(OTHER, &data).await;
+    r.tg_press(ME, "cs:4242:900").await;
+    assert_eq!(r.answer(), UNSUPPORTED_BUTTON);
+    r.tg_press(ME, "cs:x").await;
+    assert_eq!(r.answer(), UNSUPPORTED_BUTTON);
+    assert!(r.sends().is_empty() && r.joins().is_empty());
 }
 
 /// 모르는 토픽의 글은 지금처럼 안내만 한다. 토픽 밖의 글은 메뉴 키보드로 답한다(CHAT_TELEGRAM_UX_SRS FR-CTU-21).

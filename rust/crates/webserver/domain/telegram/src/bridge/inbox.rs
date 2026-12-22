@@ -7,8 +7,9 @@ use std::sync::Arc;
 use otter_shared_otterlog::infof;
 use serde_json::json;
 
+use super::image::{IMAGE_TYPE_REPLY, foreign_file, has_media};
 use super::mirror::{
-    ChatPerson, ChatRoom, JOIN_PREFIX, LEAVE_PREFIX, PEOPLE_PREFIX, PEOPLE_TEXT, node_of,
+    ChatPerson, ChatRoom, ChatView, JOIN_PREFIX, LEAVE_PREFIX, PEOPLE_PREFIX, PEOPLE_TEXT, node_of,
 };
 use super::{Bridge, UNSUPPORTED_BUTTON};
 use crate::client::{CallbackQuery, Message};
@@ -18,8 +19,9 @@ use crate::render::esc;
 pub(crate) const JOINED_ANSWER: &str = "들어갔습니다";
 pub(crate) const LEFT_ANSWER: &str = "나갔습니다";
 pub(crate) const BUTTON_FAILED: &str = "처리하지 못했습니다";
-pub(crate) const NOT_JOINED_REPLY: &str =
-    "이 방에 들어간 뒤에 쓸 수 있습니다. 맨 위 고정 글의 [들어가기] 를 누르세요.";
+pub(crate) const UNSUPPORTED_REPLY: &str = "글과 이미지만 보낼 수 있습니다.";
+pub(crate) const TEXT_ONLY_REPLY: &str =
+    "첨부는 빠지고 글만 방에 보냈습니다. 글과 이미지만 보낼 수 있습니다.";
 pub(crate) const SEND_FAILED_REPLY: &str = "방에 보내지 못했습니다.";
 const PEOPLE_ME: &str = " (나)";
 const PEOPLE_HUMAN: &str = "사람";
@@ -154,21 +156,36 @@ impl Bridge {
             self.answer(c, &q.id, UNSUPPORTED_BUTTON).await;
             return true;
         };
-        let host = Arc::clone(&self.host);
-        let res = tokio::task::spawn_blocking(move || host.chat_join(&room, join)).await;
-        let text = match res {
-            Ok(Ok(())) => {
-                self.on_chat_changed();
-                if join { JOINED_ANSWER } else { LEFT_ANSWER }
-            }
-            Ok(Err(e)) => {
-                infof!(None, "telegram: 토픽 단추를 처리하지 못했다: {e}");
-                BUTTON_FAILED
-            }
-            Err(_) => BUTTON_FAILED,
+        let text = match (self.join_room(room, join).await, join) {
+            (false, _) => BUTTON_FAILED,
+            (true, true) => JOINED_ANSWER,
+            (true, false) => LEFT_ANSWER,
         };
         self.answer(c, &q.id, text).await;
         true
+    }
+
+    pub(super) async fn join_room(&self, room: String, join: bool) -> bool {
+        let host = Arc::clone(&self.host);
+        match tokio::task::spawn_blocking(move || host.chat_join(&room, join)).await {
+            Ok(Ok(())) => {
+                self.on_chat_changed();
+                true
+            }
+            Ok(Err(e)) => {
+                infof!(None, "telegram: 토픽 단추를 처리하지 못했다: {e}");
+                false
+            }
+            Err(_) => false,
+        }
+    }
+
+    pub(super) async fn read_view(&self) -> Option<ChatView> {
+        let host = Arc::clone(&self.host);
+        tokio::task::spawn_blocking(move || host.chat_view())
+            .await
+            .ok()
+            .flatten()
     }
 
     /// 거울 토픽에 쓴 글 (FR-TGT-9). 거울 토픽의 글이 아니면 false 다.
@@ -179,24 +196,40 @@ impl Bridge {
         let Some(room) = self.topics.by_thread(m.message_thread_id) else {
             return false;
         };
-        let media = super::image::has_media(m);
-        let text = if media { &m.caption } else { &m.text };
-        if text.trim().is_empty() && !media {
-            return true;
+        if m.text.trim().is_empty() && m.caption.trim().is_empty() {
+            if m.unsupported_kind() {
+                self.thread_reply(c, m, UNSUPPORTED_REPLY).await;
+                return true;
+            }
+            if foreign_file(m) {
+                self.thread_reply(c, m, IMAGE_TYPE_REPLY).await;
+                return true;
+            }
+            if !has_media(m) {
+                return true;
+            }
         }
-        let host = Arc::clone(&self.host);
-        let view = tokio::task::spawn_blocking(move || host.chat_view())
-            .await
-            .ok()
-            .flatten();
-        let Some(view) = view else {
+        let Some(view) = self.read_view().await else {
             self.thread_reply(c, m, SEND_FAILED_REPLY).await;
             return true;
         };
         let Some(r) = view.rooms.iter().find(|r| r.id == room && r.joined) else {
-            self.thread_reply(c, m, NOT_JOINED_REPLY).await;
+            self.hold(c, m).await;
             return true;
         };
+        self.forward(c, m, r, &view.me.id).await;
+        true
+    }
+
+    pub(super) async fn forward(&self, c: &Config, m: &Message, r: &ChatRoom, me: &str) -> bool {
+        let text_only = m.unsupported_kind() || foreign_file(m);
+        let media = has_media(m);
+        let text = if text_only || media {
+            &m.caption
+        } else {
+            &m.text
+        };
+        let room = r.id.clone();
         let mut call: Vec<String> = Vec::new();
         let mut reply = String::new();
         if let Some(to) = &m.reply_to_message
@@ -205,14 +238,13 @@ impl Bridge {
             call.push(from);
             reply = id;
         }
-        for id in calls_in(text, &r.people, &view.me.id) {
+        for id in calls_in(text, &r.people, me) {
             if !call.contains(&id) {
                 call.push(id);
             }
         }
-        if media {
-            self.topic_media(c, m, room, call, reply).await;
-            return true;
+        if media && !text_only {
+            return self.topic_media(c, m, room, call, reply).await;
         }
         let out = Outgoing {
             room,
@@ -221,20 +253,25 @@ impl Bridge {
             reply,
             images: Vec::new(),
         };
-        self.send_room(c, m, out).await;
-        true
+        let sent = self.send_room(c, m, out).await;
+        if sent && text_only {
+            self.thread_reply(c, m, TEXT_ONLY_REPLY).await;
+        }
+        sent
     }
 
-    pub(super) async fn send_room(&self, c: &Config, m: &Message, out: Outgoing) {
+    pub(super) async fn send_room(&self, c: &Config, m: &Message, out: Outgoing) -> bool {
         let host = Arc::clone(&self.host);
         let res = tokio::task::spawn_blocking(move || {
             host.chat_send(&out.room, &out.text, &out.call, &out.reply, &out.images)
         })
         .await;
-        if !matches!(res, Ok(Ok(()))) {
+        let sent = matches!(res, Ok(Ok(())));
+        if !sent {
             infof!(None, "telegram: 토픽 글을 방에 보내지 못했다");
             self.thread_reply(c, m, SEND_FAILED_REPLY).await;
         }
+        sent
     }
 
     pub(super) async fn thread_reply(&self, c: &Config, m: &Message, text: &str) {

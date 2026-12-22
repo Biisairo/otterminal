@@ -29,6 +29,7 @@ mod image;
 mod inbox;
 mod menu;
 mod mirror;
+mod pending;
 mod post;
 
 pub use menu::ChatOnline;
@@ -147,6 +148,10 @@ pub(crate) enum Item {
     /// 토픽에 올릴 채팅 글 (FR-TGT-7).
     ChatPost(ChatPost),
     Album(String),
+    Unhold {
+        thread: i64,
+        id: i64,
+    },
 }
 
 /// 탭 하나의 직전 hook (FR-TGB-51·55). 알람이 울릴 때 종류와 내용을 정한다.
@@ -249,6 +254,7 @@ pub(crate) struct State {
     /// 일반 대화의 메뉴 (CHAT_TELEGRAM_UX_SRS 묶음 T).
     pub(crate) menu: menu::Menu,
     pub(crate) albums: HashMap<String, image::Album>,
+    pub(crate) pending: HashMap<i64, pending::Pending>,
 }
 
 /// Telegram 알림.
@@ -370,6 +376,10 @@ impl Bridge {
             self.lock().tabs.remove(t);
             return;
         }
+        if let Item::Unhold { thread, id } = it {
+            self.unhold(thread, id);
+            return;
+        }
         if let Item::ChatSync = it {
             self.sync_queued.store(false, Ordering::Release);
         }
@@ -396,7 +406,7 @@ impl Bridge {
             Item::ChatSync => self.sync_topics(&c).await,
             Item::ChatPost(p) => self.post_chat(&c, p).await,
             Item::Album(g) => self.flush_album(&c, &g).await,
-            Item::Gone(_) => {}
+            Item::Gone(_) | Item::Unhold { .. } => {}
         }
     }
 
@@ -551,6 +561,7 @@ impl Bridge {
             return;
         }
         if self.room_button(c, &q).await
+            || self.send_button(c, &q).await
             || self.people_button(c, &q).await
             || self.menu_button(c, &q).await
         {

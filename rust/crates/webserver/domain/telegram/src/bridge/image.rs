@@ -29,11 +29,19 @@ pub(crate) struct Album {
     room: String,
     call: Vec<String>,
     reply: String,
-    msgs: Vec<Message>,
+    pub(super) msgs: Vec<Message>,
 }
 
 pub(crate) fn has_media(m: &Message) -> bool {
     !m.photo.is_empty() || m.document.is_some()
+}
+
+pub(crate) fn foreign_file(m: &Message) -> bool {
+    m.photo.is_empty()
+        && m.media_group_id.is_empty()
+        && m.document
+            .as_ref()
+            .is_some_and(|d| !ci::MIMES.contains(&d.mime_type.as_str()))
 }
 
 fn too_big(size: i64) -> bool {
@@ -253,14 +261,14 @@ impl Bridge {
         room: String,
         call: Vec<String>,
         reply: String,
-    ) {
+    ) -> bool {
         let fid = match media_of(m) {
             Some(Ok(f)) => f,
             Some(Err(why)) => {
                 self.thread_reply(c, m, why).await;
-                return;
+                return false;
             }
-            None => return,
+            None => return false,
         };
         if !m.media_group_id.is_empty() {
             let first = {
@@ -288,7 +296,7 @@ impl Bridge {
                     let _ = tx.send(Item::Album(gid)).await;
                 });
             }
-            return;
+            return true;
         }
         match self.fetch_tg(c, &fid).await {
             Ok(b) => {
@@ -301,7 +309,10 @@ impl Bridge {
                 };
                 self.send_room(c, m, out).await
             }
-            Err(why) => self.thread_reply(c, m, why).await,
+            Err(why) => {
+                self.thread_reply(c, m, why).await;
+                false
+            }
         }
     }
 

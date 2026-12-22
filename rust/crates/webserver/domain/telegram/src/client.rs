@@ -354,7 +354,46 @@ pub struct Message {
     pub document: Option<Document>,
     pub caption: String,
     pub media_group_id: String,
+    pub voice: Option<Attachment>,
+    pub audio: Option<Attachment>,
+    pub video: Option<Attachment>,
+    pub video_note: Option<Attachment>,
+    pub sticker: Option<Attachment>,
+    pub story: Option<Attachment>,
+    pub paid_media: Option<Attachment>,
+    pub location: Option<Attachment>,
+    pub contact: Option<Attachment>,
+    pub poll: Option<Attachment>,
+    pub dice: Option<Attachment>,
+    pub game: Option<Attachment>,
+    pub checklist: Option<Attachment>,
 }
+
+impl Message {
+    pub(crate) fn unsupported_kind(&self) -> bool {
+        [
+            &self.voice,
+            &self.audio,
+            &self.video,
+            &self.video_note,
+            &self.sticker,
+            &self.story,
+            &self.paid_media,
+            &self.location,
+            &self.contact,
+            &self.poll,
+            &self.dice,
+            &self.game,
+            &self.checklist,
+        ]
+        .iter()
+        .any(|k| k.is_some())
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename = "telegram.Attachment")]
+pub struct Attachment {}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename = "telegram.PhotoSize")]

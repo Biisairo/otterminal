@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex as StdMutex;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 use time::OffsetDateTime;
 
@@ -238,6 +239,7 @@ pub(crate) struct Rig {
     pub(crate) st: Arc<Store>,
     pub(crate) dir: tempfile::TempDir,
     pub(crate) srv: Server,
+    clock: Arc<AtomicI64>,
 }
 
 pub(crate) async fn rig_with(topics: bool) -> Rig {
@@ -252,12 +254,13 @@ pub(crate) async fn rig_with(topics: bool) -> Rig {
         st.set_chat_topics(true).unwrap();
     }
     let host = Arc::new(FakeHost::default());
-    let now = OffsetDateTime::from_unix_timestamp(10_000).unwrap();
+    let clock = Arc::new(AtomicI64::new(10_000));
+    let at = Arc::clone(&clock);
     let b = Bridge::new(
         Arc::clone(&st),
         host.clone(),
         &srv.url,
-        Arc::new(move || now),
+        Arc::new(move || OffsetDateTime::from_unix_timestamp(at.load(Ordering::Relaxed)).unwrap()),
     );
     Rig {
         b,
@@ -266,6 +269,7 @@ pub(crate) async fn rig_with(topics: bool) -> Rig {
         st,
         dir,
         srv,
+        clock,
     }
 }
 
@@ -294,6 +298,9 @@ impl Rig {
             },
             rooms,
         });
+    }
+    pub(crate) fn advance(&self, secs: i64) {
+        self.clock.fetch_add(secs, Ordering::Relaxed);
     }
     pub(crate) async fn sync(&self) {
         self.b.process(Item::ChatSync).await;
