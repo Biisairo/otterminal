@@ -191,7 +191,7 @@ function docFixHeadings(root) {
     let id = base;
     for (let n = 1; used.has(id); n++) id = base + '-' + n;
     used.add(id);
-    h.id = id;
+    h.id = DOC_RENDER_ID_PREFIX + id;
   }
 }
 

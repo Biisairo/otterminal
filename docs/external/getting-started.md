@@ -368,7 +368,7 @@ CI 가 잡습니다 (`scripts/check-env-docs.sh`) — 문서는 조용히 낡으
 | `OTTERMINAL_PORT` | (없음) | **서버의 포트를 정하지 않습니다** — 설정된 채로 `start` 하면 경고를 한 줄 냅니다. 호스트의 `otterctl`·`edit` 도 읽지 않고 `run/server.addr` 로 서버를 찾습니다. 샌드박스 컨테이너 안에서만, 주소 파일이 없을 때 쓰는 기동 때의 포트입니다 |
 | `OTTERMINAL_HOST` | (없음) | **서버의 바인드를 정하지 않습니다** — 노출은 `--expose` 와 `server.json` 의 `host` 가 정합니다. 샌드박스 컨테이너 안에서만 `host.docker.internal` 로 넣어, `otterctl` 이 호스트의 서버를 부릅니다 |
 | `OTTERMINAL_HOME` | `~/.otterminal` | 설치 루트. `bin/`(런타임 헬퍼), `server.json`, `settings.json`, `access.json`(접속 허용 목록), `workspace.json`, `tools.json`, `notes/`(메모장) 모두 이 아래. 없으면 서버 기동 시 자동 생성 |
-| `OTTERMINAL_LOG` | `/tmp/otterminal.log`<br>(Windows: `%LOCALAPPDATA%` 아래) | `start` 가 배경 모드에서 서버 로그를 리다이렉트할 파일 |
+| `OTTERMINAL_LOG` | `$OTTERMINAL_HOME/server.log` | `start` 가 배경 모드에서 서버 로그를 리다이렉트할 파일 |
 | `OTTERMINAL_LOG_LEVEL` | `info` | 로그 수준 — `debug`·`info`·`warn`·`error`. 알 수 없는 값은 `info` 로 떨어집니다 |
 | `OTTERMINAL_NO_UPDATE_CHECK` | (없음) | `1` 이면 서버가 새 판을 **확인하지 않습니다**. `server.json` 의 `updateCheck` 와 설정 화면의 토글보다 **먼저** 이깁니다 — 에어갭·CI 환경에서 한 줄로 막는 자리입니다. `otterminal update --check` 는 사람이 직접 친 명령이므로 이 변수와 무관하게 동작합니다 |
 | `OTTERMINAL_RESTART_RUNNER` | (내부) | **직접 설정하지 마세요.** `--refresh-daemon` 이 재시작을 대리 프로세스에 넘길 때 그 대리에게 심는 표시입니다 — 대리가 다시 위임하지 않게 하는 것이 전부입니다 |
@@ -517,7 +517,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 
 배경 모드 기동 로그는 `$OTTERMINAL_LOG`, 정하지 않았으면
 **`$OTTERMINAL_HOME/server.log`** 입니다. 홈은 `0700` 이라 같은 기계의 다른
-사용자가 읽지 못합니다.
+사용자가 읽지 못합니다. `start` 가 기동할 때마다 홈의 권한을 `0700` 으로 맞춥니다.
 
 ```bash
 otterminal backup --out ~/otter-backup.zip   # 옮겨지는 것 전부

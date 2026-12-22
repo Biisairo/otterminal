@@ -9,6 +9,20 @@ use http_body_util::{BodyExt, Full};
 use crate::access::{AccessConfig, AccessEntry, AccessStore};
 use crate::{Config, Deps, Server};
 
+const POST_GO_HEADERS: [&str; 2] = ["cross-origin-resource-policy", "x-content-type-options"];
+
+pub(crate) fn post_go(name: &str) -> bool {
+    POST_GO_HEADERS.contains(&name.to_ascii_lowercase().as_str())
+}
+
+pub(crate) fn post_go_line(line: &str) -> bool {
+    line.split(['=', ':']).next().is_some_and(post_go)
+}
+
+pub(crate) fn without_post_go(text: &str) -> String {
+    text.replace("|X-Content-Type-Options=nosniff", "")
+}
+
 /// 응답 하나를 읽어 둔 것이다.
 pub(crate) struct Resp {
     pub(crate) status: u16,

@@ -151,6 +151,8 @@ DNS 리바인딩 방어의 본체이며, 그 공격은 `GET` 으로 응답을 �
 **FR-RQG-4 (Sec-Fetch-Site)** 상태 변경 메서드에서 `Sec-Fetch-Site` 가 있고 그 값이
 `same-origin`·`same-site`·`none` 중 하나가 아니면 403. 헤더가 없으면 판정하지 않는다
 (비브라우저 클라이언트와 구형 브라우저).
+> **개정 (2026-12-22, `SECURITY_REVIEW_FIXES_SRS` FR-SRF-4)**: `GET`·`HEAD` 에서도
+> `Sec-Fetch-Site` 가 `cross-site`·`same-site` 이면 403 이다. `/api/file/raw` 는 예외다.
 
 **FR-RQG-5 (Content-Type)** 상태 변경 메서드는 `application/json` 또는
 `multipart/form-data`(업로드)를 요구한다. 그 밖은 **415 Unsupported Media Type**.
@@ -442,4 +444,5 @@ M4 가 미들웨어 자리를 다시 여는 것보다 싸다.
 | 2026-09-10 | **U-18** — FR-RQG-6 항목 4 개정(`hasHostname` 제거 → `access.json` 의 `hosts`), FR-RQG-9 에 Host 거절 본문 문구, §4.1 TC-RQG-27~33 추가. 목록의 소유·검증·UI 는 `ACCESS_ALLOWLIST_SRS` 묶음 H |
 | 2026-09-12 | **M5 `TLS-2`** — `FR-RQG-24` 신설: 노출 판정을 `otterenv.IsExposedHost` 한 벌로 모은다. 종전에는 게이트(`host != DefaultHost`)와 표시(`0.0.0.0`/`::` 만)가 갈라져, `::1` 바인드는 ACL 을 강제받고 `OTTERMINAL_HOST=192.168.1.5` 는 `local-only` 로 거짓 표시됐다. `TC-RQG-34~36` 추가. §5 비목표 2(TLS)를 **영구 비목표**로 개정(결정 9) |
 | 2026-09-14 | **M9 P1** — `FR-RQG-20` **철회**(노출 게이트 삭제, 사용자 결정 · `M9_SRS` FR-M9-1/D-M9-1). `--insecure-no-acl` 도 함께 사라졌다. `TC-RQG-22`·`23` ⊘, `TC-RQG-35` 문구 정정. `FR-RQG-21`·`24` 는 그대로. 남은 위험(무인증 노출)은 §3.5 에 기록 |
+| 2026-12-22 | **`SECURITY_REVIEW_FIXES_SRS`** — FR-RQG-4 개정(읽기 메서드의 `Sec-Fetch-Site`), §5 비목표 8 의 보안 헤더 가운데 `/api/*` 응답의 `nosniff`·CORP 를 그 문서가 맡는다. 다른 출처의 문서가 `<script src>` 로 파일 내용을 읽던 결함 |
 | 2026-09-27 | **`REQUEST_GATE_ORIGIN_PORT_SRS`** — FR-RQG-3·7·TC-RQG-30 개정. `Origin` 의 포트를 버려 같은 기계 다른 포트의 페이지가 `/ws` 로 셸을 얻던 결함. authority 일치 판정(FR-ROP-1~7)을 더한다 |

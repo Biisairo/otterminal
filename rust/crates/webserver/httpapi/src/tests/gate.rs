@@ -404,3 +404,126 @@ async fn origin_default_port_not_inferred() {
         403
     );
 }
+
+const READ: &str = "/api/file/read";
+const RAW: &str = "/api/file/raw";
+const NOSNIFF: &str = "x-content-type-options";
+const CORP: &str = "cross-origin-resource-policy";
+const PNG_1X1: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+    0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0xda, 0x63, 0xfc, 0xcf, 0xc0, 0xf0,
+    0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0xab, 0xce, 0x36, 0x89, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+    0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
+
+fn file_target(base: &str, dir: &std::path::Path, name: &str, data: &[u8]) -> String {
+    let p = dir.join(name);
+    std::fs::write(&p, data).unwrap();
+    format!("{base}?path={}", p.to_string_lossy())
+}
+
+fn hdr(r: &Resp, name: &str) -> String {
+    r.headers
+        .get(name)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn api_responses_carry_nosniff_and_corp() {
+    let d = tempfile::tempdir().unwrap();
+    let srv = gate_srv(d.path());
+    let read = file_target(READ, d.path(), "config.js", b"module.exports = {};\n");
+    let download = file_target("/api/download", d.path(), "a.bin", b"x");
+    for target in [read.as_str(), download.as_str(), "/api/state", "/api/nope"] {
+        let r = call(&srv, "GET", target, &[], "", LOCAL).await;
+        assert_eq!(hdr(&r, NOSNIFF), "nosniff", "{target}");
+        assert_eq!(hdr(&r, CORP), "same-origin", "{target}");
+    }
+}
+
+#[tokio::test]
+async fn gate_denial_carries_nosniff_and_corp() {
+    let d = tempfile::tempdir().unwrap();
+    let srv = gate_srv(d.path());
+    let r = call(
+        &srv,
+        "GET",
+        "/api/state",
+        &[("Origin", "https://evil.example")],
+        "",
+        LOCAL,
+    )
+    .await;
+    assert_eq!(r.status, 403);
+    assert_eq!(hdr(&r, NOSNIFF), "nosniff");
+    assert_eq!(hdr(&r, CORP), "same-origin");
+}
+
+#[tokio::test]
+async fn raw_image_has_nosniff_without_corp() {
+    let d = tempfile::tempdir().unwrap();
+    let srv = gate_srv(d.path());
+    let raw = file_target(RAW, d.path(), "p.png", PNG_1X1);
+    let r = call(&srv, "GET", &raw, &[], "", LOCAL).await;
+    assert_eq!(r.status, 200);
+    assert_eq!(hdr(&r, NOSNIFF), "nosniff");
+    assert_eq!(hdr(&r, CORP), "");
+}
+
+#[tokio::test]
+async fn static_document_has_no_corp() {
+    let d = tempfile::tempdir().unwrap();
+    let srv = gate_srv(d.path());
+    let r = call(&srv, "GET", "/", &[], "", LOCAL).await;
+    assert_eq!(hdr(&r, CORP), "");
+}
+
+#[tokio::test]
+async fn cross_site_get_rejected() {
+    let d = tempfile::tempdir().unwrap();
+    let srv = gate_srv(d.path());
+    let read = file_target(READ, d.path(), "config.js", b"module.exports = {};\n");
+    let download = file_target("/api/download", d.path(), "a.bin", b"x");
+    for site in ["cross-site", "same-site"] {
+        for target in [read.as_str(), download.as_str(), "/api/state"] {
+            for method in ["GET", "HEAD"] {
+                let st = gate_req(&srv, method, target, &[("Sec-Fetch-Site", site)]).await;
+                assert_eq!(st, 403, "{method} {target} {site}");
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn same_origin_get_passes() {
+    let d = tempfile::tempdir().unwrap();
+    let srv = gate_srv(d.path());
+    let read = file_target(READ, d.path(), "config.js", b"module.exports = {};\n");
+    assert_eq!(gate_req(&srv, "GET", &read, &[]).await, 200);
+    for site in ["same-origin", "none"] {
+        let st = gate_req(&srv, "GET", &read, &[("Sec-Fetch-Site", site)]).await;
+        assert_eq!(st, 200, "{site}");
+    }
+}
+
+#[tokio::test]
+async fn cross_site_raw_image_passes() {
+    let d = tempfile::tempdir().unwrap();
+    let srv = gate_srv(d.path());
+    let raw = file_target(RAW, d.path(), "p.png", PNG_1X1);
+    let st = gate_req(&srv, "GET", &raw, &[("Sec-Fetch-Site", "cross-site")]).await;
+    assert_eq!(st, 200);
+}
+
+#[tokio::test]
+async fn cross_site_exempt_paths_pass() {
+    let d = tempfile::tempdir().unwrap();
+    let srv = gate_srv(d.path());
+    for path in ["/", "/api/ping"] {
+        let st = gate_req(&srv, "GET", path, &[("Sec-Fetch-Site", "cross-site")]).await;
+        assert_ne!(st, 403, "{path}");
+    }
+}

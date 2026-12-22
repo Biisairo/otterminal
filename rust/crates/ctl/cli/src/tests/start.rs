@@ -630,3 +630,49 @@ fn start_executable_is_fixed_copy() {
     assert_eq!(std::fs::read(&want).unwrap(), b"payload");
     assert!(start_executable_in(home.to_str().unwrap(), &root.path().join("nope")).is_err());
 }
+
+#[cfg(unix)]
+fn home_with_mode(mode: u32) -> tempfile::TempDir {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(d.path(), std::fs::Permissions::from_mode(mode)).unwrap();
+    d
+}
+
+#[cfg(unix)]
+fn home_mode(p: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(p).unwrap().permissions().mode() & 0o777
+}
+
+#[cfg(unix)]
+#[test]
+fn tighten_home_fixes_loose_home_and_says_so() {
+    let d = home_with_mode(0o755);
+    let mut err = Vec::new();
+    crate::start::tighten_home(d.path().to_str().unwrap(), &mut err);
+    assert_eq!(home_mode(d.path()), 0o700);
+    let said = String::from_utf8(err).unwrap();
+    assert_eq!(said.lines().count(), 1, "{said}");
+    assert!(said.contains("0755") && said.contains("0700"), "{said}");
+}
+
+#[cfg(unix)]
+#[test]
+fn tighten_home_is_silent_on_private_home() {
+    let d = home_with_mode(0o700);
+    let mut err = Vec::new();
+    crate::start::tighten_home(d.path().to_str().unwrap(), &mut err);
+    assert_eq!(home_mode(d.path()), 0o700);
+    assert!(err.is_empty());
+}
+
+#[test]
+fn tighten_home_warns_and_returns_on_failure() {
+    let d = tempfile::tempdir().unwrap();
+    let mut err = Vec::new();
+    crate::start::tighten_home(d.path().join("none").to_str().unwrap(), &mut err);
+    let said = String::from_utf8(err).unwrap();
+    assert_eq!(said.lines().count(), 1, "{said}");
+    assert!(said.starts_with('⚠'), "{said}");
+}

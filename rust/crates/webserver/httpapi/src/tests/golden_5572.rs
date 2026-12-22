@@ -251,7 +251,11 @@ async fn search_ignore_watch_zip_match_go_golden() {
         let mut hs: Vec<String> = res
             .headers
             .iter()
-            .filter(|(k, _)| k.as_str() != "x-request-id" && k.as_str() != "connection")
+            .filter(|(k, _)| {
+                k.as_str() != "x-request-id"
+                    && k.as_str() != "connection"
+                    && !super::support::post_go(k.as_str())
+            })
             .map(|(k, v)| {
                 format!(
                     "{}={}",
@@ -277,6 +281,7 @@ async fn search_ignore_watch_zip_match_go_golden() {
                 c.headers
                     .unwrap_or_default()
                     .iter()
+                    .filter(|h| !super::support::post_go_line(h))
                     .map(|h| golden_os(h))
                     .collect::<Vec<_>>(),
                 String::from_utf8_lossy(&want_body)

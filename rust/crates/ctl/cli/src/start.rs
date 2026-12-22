@@ -31,6 +31,7 @@ use crate::staleness::DAEMON_BUILD;
 use crate::update_notice::announce_update_check;
 use crate::wait::poll_until;
 
+pub(crate) const HOME_PERM: u32 = 0o700;
 const READY_TRIES: u32 = 10;
 const READY_INTERVAL: Duration = Duration::from_millis(500);
 /// 데몬 연결을 기다리는 덤의 횟수다 (FR-VHL-20a).
@@ -117,10 +118,11 @@ pub(crate) fn run_start_in(
     let port = conf.port.value.as_str();
 
     // 04-secops P1-6: 홈은 0700 이다.
-    if let Err(e) = mkdir_all(&home, 0o700) {
+    if let Err(e) = mkdir_all(&home, HOME_PERM) {
         let _ = writeln!(stderr, "OTTERMINAL_HOME 생성 실패: {}", go_error_string(&e));
         return 1;
     }
+    tighten_home(&home, stderr);
 
     // 도구 안에서 데몬을 내리면 이 프로세스도 PTY 와 함께 죽는다 — 대리에게 넘긴다 (FR-ACT-3a).
     if let Some(code) = hand_off_restart(o, &home, env, stdout, stderr) {
@@ -253,6 +255,25 @@ pub(crate) fn mkdir_temp(dir: &str, prefix: &str) -> Result<String, String> {
         &pattern,
         io::Error::from(io::ErrorKind::AlreadyExists),
     )))
+}
+
+pub(crate) fn tighten_home(home: &str, stderr: &mut dyn Write) {
+    match otter_shared_platform::restrict_dir(Path::new(home), HOME_PERM) {
+        Ok(None) => {}
+        Ok(Some(old)) => {
+            let _ = writeln!(
+                stderr,
+                "OTTERMINAL_HOME 권한을 {old:04o} 에서 {HOME_PERM:04o} 으로 바꿨습니다: {home}"
+            );
+        }
+        Err(e) => {
+            let _ = writeln!(
+                stderr,
+                "⚠ OTTERMINAL_HOME 권한을 {HOME_PERM:04o} 으로 바꾸지 못했습니다: {}",
+                go_error_string(&e)
+            );
+        }
+    }
 }
 
 /// 끊어 띄울 서버 명령과 그 출력이 갈 로그다. spawn 은 부르는 쪽이 한다.

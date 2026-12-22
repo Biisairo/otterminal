@@ -64,6 +64,30 @@ pub(crate) fn chmod(path: &Path, perm: u32) -> io::Result<()> {
     fs::set_permissions(path, p).map_err(|e| path_err("chmod", path, e))
 }
 
+const SHARED_BITS: u32 = 0o077;
+
+pub fn loose_perm(path: &Path) -> io::Result<Option<u32>> {
+    let meta = fs::metadata(path).map_err(|e| path_err("stat", path, e))?;
+    #[cfg(unix)]
+    {
+        let perm = file_perm(&meta);
+        Ok((perm & SHARED_BITS != 0).then_some(perm))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (meta, SHARED_BITS);
+        Ok(None)
+    }
+}
+
+pub fn restrict_dir(path: &Path, perm: u32) -> io::Result<Option<u32>> {
+    let Some(old) = loose_perm(path)? else {
+        return Ok(None);
+    };
+    chmod(path, perm)?;
+    Ok(Some(old))
+}
+
 /// Go `FileMode.Perm()` 의 값. Windows 는 읽기 전용이면 0444, 아니면 0666 이다.
 pub(crate) fn file_perm(meta: &fs::Metadata) -> u32 {
     #[cfg(unix)]

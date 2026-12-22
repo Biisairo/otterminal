@@ -34,7 +34,7 @@ fn dump(m: &str, p: &str, r: &Resp) -> String {
     let mut hs: Vec<String> = r
         .headers
         .iter()
-        .filter(|(k, _)| k.as_str() != "x-request-id")
+        .filter(|(k, _)| k.as_str() != "x-request-id" && !post_go(k.as_str()))
         .map(|(k, v)| format!("{}={}", canon(k.as_str()), v.to_str().unwrap()))
         .collect();
     hs.sort();
@@ -224,7 +224,7 @@ async fn golden_553() {
             otter_gocompat::strconv::quote(&mask(&b))
         ));
     }
-    let want = include_str!("go_golden_553.txt");
+    let want = without_post_go(include_str!("go_golden_553.txt"));
     if out != want {
         for (i, (a, b)) in out.lines().zip(want.lines()).enumerate() {
             if a != b {

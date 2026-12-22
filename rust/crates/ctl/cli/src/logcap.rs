@@ -18,6 +18,9 @@ pub const LOG_MAX_BYTES: u64 = 64 << 20;
 pub const LOG_KEEP_BYTES: u64 = 8 << 20;
 pub use otter_shared_cadence::LOG_CHECK_EVERY;
 
+#[cfg(unix)]
+const ROTATED_LOG_PERM: u32 = 0o600;
+
 /// 홈 아래에서 무한히 자랄 수 있는 로그들이다.
 pub(crate) const HOME_LOGS: [&str; 3] = [
     otterenv::SERVER_LOG_FILE,
@@ -64,7 +67,7 @@ fn create_log(path: &str) -> io::Result<File> {
     let mut o = OpenOptions::new();
     o.create(true).write(true).truncate(true);
     #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o644);
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, ROTATED_LOG_PERM);
     o.open(path)
 }
 

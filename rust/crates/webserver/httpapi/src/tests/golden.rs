@@ -136,7 +136,7 @@ async fn responses_match_go_golden() {
         let mut hs: Vec<String> = r
             .headers
             .iter()
-            .filter(|(k, _)| k.as_str() != "x-request-id")
+            .filter(|(k, _)| k.as_str() != "x-request-id" && !post_go(k.as_str()))
             .map(|(k, v)| format!("{}={}", canon(k.as_str()), v.to_str().unwrap()))
             .collect();
         hs.sort();
@@ -148,6 +148,6 @@ async fn responses_match_go_golden() {
         ));
     }
     let hn = srv.hosts.hostname.clone();
-    let want = include_str!("go_golden.txt").replace("{HOSTNAME}", &hn);
+    let want = without_post_go(&include_str!("go_golden.txt").replace("{HOSTNAME}", &hn));
     assert_eq!(out, want);
 }

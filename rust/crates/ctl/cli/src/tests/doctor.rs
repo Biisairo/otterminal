@@ -197,3 +197,35 @@ fn trim_keeps_bytes_and_cuts_at_300() {
     assert_eq!(doctor_trim(&long), want);
     assert_eq!(doctor_trim(&long[..300]), &long[..300]);
 }
+
+#[cfg(unix)]
+fn environment_report(mode: u32) -> (usize, String) {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(d.path(), std::fs::Permissions::from_mode(mode)).unwrap();
+    let mut out = Vec::new();
+    let mut r = CheckReport::new(&mut out);
+    crate::doctor::doctor_environment(
+        &mut r,
+        otter_shared_platform::current(),
+        d.path().to_str().unwrap(),
+    );
+    let fail = r.fail;
+    drop(r);
+    (fail, String::from_utf8(out).unwrap())
+}
+
+#[cfg(unix)]
+#[test]
+fn environment_flags_loose_home() {
+    let (fail, out) = environment_report(0o755);
+    assert_eq!(fail, 1, "{out}");
+    assert!(out.contains("0755") && out.contains("chmod 700"), "{out}");
+}
+
+#[cfg(unix)]
+#[test]
+fn environment_accepts_private_home() {
+    let (fail, out) = environment_report(0o700);
+    assert_eq!(fail, 0, "{out}");
+}

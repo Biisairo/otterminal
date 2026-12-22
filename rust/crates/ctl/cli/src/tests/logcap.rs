@@ -194,3 +194,15 @@ fn watch_loop_caps_given_home() {
         40
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn rotated_log_is_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("server.log");
+    write_log(&p, 5000);
+    cap_log(s(&p), 1000, 400);
+    let rotated = fs::metadata(d.path().join("server.log.1")).unwrap();
+    assert_eq!(rotated.permissions().mode() & 0o777, 0o600);
+}

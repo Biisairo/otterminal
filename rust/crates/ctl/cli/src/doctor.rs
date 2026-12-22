@@ -137,7 +137,7 @@ fn mkdir_all(path: &str) -> io::Result<()> {
     crate::start::mkdir_all(path, 0o755)
 }
 
-fn doctor_environment(r: &mut CheckReport<'_>, p: &Platform, home: &str) {
+pub(crate) fn doctor_environment(r: &mut CheckReport<'_>, p: &Platform, home: &str) {
     r.section("환경");
     r.info(format!("OTTERMINAL_HOME = {home}"));
     // 홈을 아는 자리이므로 홈 아래를 답한다 (FR-STR-33).
@@ -155,6 +155,11 @@ fn doctor_environment(r: &mut CheckReport<'_>, p: &Platform, home: &str) {
         )),
         Ok(m) if !m.is_dir() => r.bad(format!("홈이 디렉터리가 아닙니다: {home}")),
         Ok(_) => r.ok("홈 존재"),
+    }
+    if let Ok(Some(perm)) = otter_shared_platform::loose_perm(Path::new(home)) {
+        r.bad(format!(
+            "홈 권한이 {perm:04o} 입니다 — 다른 사용자가 읽을 수 있습니다. chmod 700 {home}"
+        ));
     }
 }
 

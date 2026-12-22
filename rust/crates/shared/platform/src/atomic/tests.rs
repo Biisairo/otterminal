@@ -379,3 +379,43 @@ fn write_executable_keeps_same_and_replaces_changed() {
     assert_ne!(file_id(&p), first);
     assert_only(d.path(), &["otterminal"]);
 }
+
+#[cfg(unix)]
+fn mode_of(p: &std::path::Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(p).unwrap().permissions().mode() & 0o777
+}
+
+#[cfg(unix)]
+fn dir_with_mode(mode: u32) -> tempfile::TempDir {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(d.path(), std::fs::Permissions::from_mode(mode)).unwrap();
+    d
+}
+
+#[cfg(unix)]
+#[test]
+fn restrict_dir_tightens_loose_dir() {
+    for loose in [0o755, 0o750, 0o701] {
+        let d = dir_with_mode(loose);
+        assert_eq!(super::loose_perm(d.path()).unwrap(), Some(loose));
+        assert_eq!(super::restrict_dir(d.path(), 0o700).unwrap(), Some(loose));
+        assert_eq!(mode_of(d.path()), 0o700);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn restrict_dir_leaves_private_dir() {
+    let d = dir_with_mode(0o700);
+    assert_eq!(super::loose_perm(d.path()).unwrap(), None);
+    assert_eq!(super::restrict_dir(d.path(), 0o700).unwrap(), None);
+    assert_eq!(mode_of(d.path()), 0o700);
+}
+
+#[test]
+fn restrict_dir_fails_on_missing_path() {
+    let d = tempfile::tempdir().unwrap();
+    assert!(super::restrict_dir(&d.path().join("none"), 0o700).is_err());
+}

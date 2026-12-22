@@ -38,7 +38,8 @@ mod tcp_listen;
 
 pub use anon_file::anon_file;
 pub use atomic::{
-    copy_executable, write_executable_if_changed, write_file_atomic, write_file_if_changed,
+    copy_executable, loose_perm, restrict_dir, write_executable_if_changed, write_file_atomic,
+    write_file_if_changed,
 };
 pub use browser::{Browser, Opener};
 pub use envset::{ThreadsRunning, set_env_before_threads, thread_count};

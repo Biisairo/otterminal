@@ -25,7 +25,7 @@ use crate::access_api::access_gate;
 use crate::access_denied::html_escape;
 use crate::httperr::http_err;
 use crate::req::{BodyError, Handler, Req, ReqBody};
-use crate::reqgate::request_gate;
+use crate::reqgate::{protect_api_response, request_gate};
 use crate::routes::API_ROUTES;
 
 /// `/api/git/*` 처리기 (Go `gitapi.GitServer.Handle`). `None` 이면 처리하지 않은 것이다 — 404 다.
@@ -118,6 +118,7 @@ impl Server {
         };
         let path = String::from_utf8_lossy(&decoded).into_owned();
         let host = request_host(&req);
+        let served_path = path.clone();
         let (parts, body) = req.into_parts();
         let hdr_id = parts
             .headers
@@ -147,6 +148,7 @@ impl Server {
         if res.status() == StatusCode::SWITCHING_PROTOCOLS {
             return res;
         }
+        protect_api_response(&served_path, res.headers_mut());
         if let Ok(v) = HeaderValue::from_str(&id) {
             res.headers_mut()
                 .insert(otter_shared_otterlog::REQ_ID_HEADER, v);

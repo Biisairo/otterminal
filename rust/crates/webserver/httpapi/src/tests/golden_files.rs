@@ -149,7 +149,11 @@ async fn replay(golden: &str) {
             .headers
             .iter()
             // `Connection: close` 는 Go 실서버(`MaxBytesReader`)가 쓰고 `httptest` 기록기는 쓰지 않는다.
-            .filter(|(k, _)| k.as_str() != "x-request-id" && k.as_str() != "connection")
+            .filter(|(k, _)| {
+                k.as_str() != "x-request-id"
+                    && k.as_str() != "connection"
+                    && !super::support::post_go(k.as_str())
+            })
             .map(|(k, v)| {
                 format!(
                     "{}={}",
@@ -166,6 +170,7 @@ async fn replay(golden: &str) {
             c.headers
                 .unwrap_or_default()
                 .iter()
+                .filter(|h| !super::support::post_go_line(h))
                 .map(|h| golden_os(h))
                 .collect::<Vec<_>>(),
             norm(&String::from_utf8_lossy(&resp)),

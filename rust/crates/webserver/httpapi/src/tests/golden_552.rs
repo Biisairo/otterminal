@@ -39,7 +39,7 @@ fn dump(m: &str, p: &str, r: &Resp) -> String {
     let mut hs: Vec<String> = r
         .headers
         .iter()
-        .filter(|(k, _)| k.as_str() != "x-request-id")
+        .filter(|(k, _)| k.as_str() != "x-request-id" && !post_go(k.as_str()))
         .map(|(k, v)| format!("{}={}", canon(k.as_str()), v.to_str().unwrap()))
         .collect();
     hs.sort();
@@ -309,7 +309,10 @@ async fn golden_552() {
     }
     let host = otter_shared_platform::hostname().unwrap();
     let out = out.replace(&host, "HOST");
-    let want = super::full_topics::without_migrated(include_str!("go_golden_552.txt"), None);
+    let want = without_post_go(&super::full_topics::without_migrated(
+        include_str!("go_golden_552.txt"),
+        None,
+    ));
     let want = want.as_str();
     for (i, (g, w)) in out.lines().zip(want.lines()).enumerate() {
         assert_eq!(g, w, "{}번째 줄", i + 1);

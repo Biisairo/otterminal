@@ -9,6 +9,9 @@
 // TSV 와 탭이 든 CSV 가 둘 다 흔하고, 추측이 틀리면 표가 통째로 어긋난다.
 const DOC_RENDER_DELIM = { '.csv': ',', '.tsv': '\t' };
 
+const DOC_RENDER_FORBID_TAGS = ['style', 'form', 'input', 'button', 'select', 'textarea'];
+const DOC_RENDER_ID_PREFIX = 'user-content-';
+
 const DOC_RENDER_SOURCE = t('docrender.source');
 const DOC_RENDER_SOURCE_TITLE = t('docrender.source_title');
 

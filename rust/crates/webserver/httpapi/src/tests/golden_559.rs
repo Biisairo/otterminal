@@ -70,7 +70,7 @@ fn dump(m: &str, p: &str, r: &Resp) -> String {
     let mut hs: Vec<String> = r
         .headers
         .iter()
-        .filter(|(k, _)| k.as_str() != "x-request-id")
+        .filter(|(k, _)| k.as_str() != "x-request-id" && !post_go(k.as_str()))
         .map(|(k, v)| format!("{}={}", canon(k.as_str()), v.to_str().unwrap()))
         .collect();
     hs.sort();
@@ -242,8 +242,10 @@ async fn golden_559() {
             otter_gocompat::strconv::quote(&p)
         ));
     }
-    let want =
-        super::full_topics::without_migrated(include_str!("go_golden_559.txt"), Some("== BCAST"));
+    let want = without_post_go(&super::full_topics::without_migrated(
+        include_str!("go_golden_559.txt"),
+        Some("== BCAST"),
+    ));
     let (got, want) = (mask(&got), mask(&want));
     for (i, (g, w)) in got.lines().zip(want.lines()).enumerate() {
         assert_eq!(g, w, "줄 {}", i + 1);

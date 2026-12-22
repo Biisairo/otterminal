@@ -222,8 +222,12 @@ URL 의 출처로, `Host` 를 같은 URL 의 authority 로 싣는다. 기본 포
 
 1. **Sec-Fetch-Site 조이기.** `same-site` 를 빼는 것은 FR-ROP-1 뒤에는 추가 효과가 없다 —
    상태 변경 메서드에서 브라우저는 교차 출처 요청에 늘 `Origin` 을 싣는다.
-2. **`Origin` 없는 교차 출처 GET** (`<img>`·`<script src>`·링크 이동). 응답을 읽지 못하고,
+2. **`Origin` 없는 교차 출처 GET** (`<img>`·`<script src>`·링크 이동). ~~응답을 읽지 못하고,~~
    부작용 있는 `GET` 종단은 이 문서의 범위가 아니다.
+   > **개정 (2026-12-22)**: "응답을 읽지 못하고" 는 사실과 다르다. `/api/file/read`·
+   > `/api/download` 의 응답에 `nosniff` 가 없어, 다른 출처의 문서가 `<script src>` 로 JS 로
+   > 해석되는 파일의 내용을 읽었다(Chromium 147 실측). 이 문서의 범위 밖이라는 판단은
+   > 그대로이고, 수정은 `SECURITY_REVIEW_FIXES_SRS` 묶음 X 가 맡는다.
 3. **`X-Forwarded-*` 읽기** — FR-RQG-10 승계. R-ROP-1 은 그 대가로 남긴다.
 4. **인증·TLS** — `REQUEST_GATE_SRS` §5 의 영구 비목표 승계.
 
@@ -235,3 +239,4 @@ URL 의 출처로, `Host` 를 같은 URL 의 authority 로 싣는다. 기본 포
 |---|---|
 | 2026-09-27 | 초안. `BROWSER_TAB_INVESTIGATION` §6 에서 발견·실측. 사용자 지시로 브라우저 탭의 0단계로 선행 |
 | 2026-09-27 | 구현 완료. `reqgate.go` 의 `sameAuthority` · 거절 사유 `origin-authority` · TC-ROP-1~9 · TC-RQG-30 개정 · TC-ROP-12 실측(격리 서버, `Origin: http://localhost:3000` → 403, 자기 출처 → 101). **구현 중 결정**: 잔여 위험 R-ROP-1 은 `SECURITY.md` §4-6 으로 적는다 |
+| 2026-12-22 | §5 비목표 2 개정. "응답을 읽지 못하고" 라는 전제가 실측과 달랐다 — `<script src>` 로 파일 내용이 읽혔다. 수정은 `SECURITY_REVIEW_FIXES_SRS` 묶음 X |

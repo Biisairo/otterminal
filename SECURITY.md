@@ -27,6 +27,7 @@ otterminal 은 **상시 노출된 원격 작업 도구**입니다. 브라우저�
 | 공격 | 무엇이 막는가 |
 |---|---|
 | 다른 웹페이지가 여러분의 터미널에 명령을 보내는 것 (CSRF·DNS rebinding) | `requestGate` — Origin(포트까지)·Host·`Sec-Fetch-Site`·Content-Type 을 mux 바깥에서 봅니다 |
+| 다른 웹페이지가 이 서버의 응답을 스크립트·자원으로 읽는 것 | `/api/*` 응답의 `nosniff`·`Cross-Origin-Resource-Policy`, 그리고 `requestGate` 가 교차 출처 `GET` 을 거절합니다 (§4-7 의 예외 하나) |
 | 허용하지 않은 기기에서의 접속 | `accessGate` — 출발지 IP 를 봅니다 (**켠 경우에만**) |
 | 터미널 출력이 스크립트가 되는 것 | 마크업 보간이 전부 이스케이프를 지납니다 (CI 게이트) |
 | 같은 호스트의 다른 사용자가 소켓에 붙는 것 | 홈 `0700` · 소켓 `0600` |
@@ -191,23 +192,39 @@ otterminal 의 출처와 구별되지 않습니다. 가르려면 브라우저의
 값은 서버가 읽지 않는 `X-Forwarded-Proto` 뿐입니다. 그 이름으로 다른 웹 서버를 함께
 띄우지 마세요.
 
+### 4-7. 이미지 파일의 존재와 크기는 다른 웹페이지에 드러납니다
+
+`/api/file/raw` 는 이미지 바이트를 내는 종단입니다. HTML 미리보기가 `sandbox` 프레임
+안에서 이 종단으로 이미지를 받기 때문에, 이 종단만 교차 출처 요청을 받습니다. 다른
+웹페이지가 `<img>` 로 이 종단을 겨누면 그 경로에 이미지가 있는지와 가로·세로 크기를 알 수
+있습니다. 픽셀은 읽지 못합니다.
+
 ---
 
 ## 5. 데이터가 사는 곳
 
 | 자리 | 무엇 | 권한 |
 |---|---|---|
-| `$OTTERMINAL_HOME` | 홈 전체 | `0700` |
+| `$OTTERMINAL_HOME` | 홈 전체 | `0700`. `start` 가 기동할 때마다 맞춥니다 (아래) |
 | `$OTTERMINAL_HOME/paned.sock` | 데몬 IPC 소켓 | `0600` |
 | `$OTTERMINAL_HOME/access.json` | 허용 목록 | 홈 권한을 따릅니다 |
 | `$OTTERMINAL_HOME/settings.json` | 브라우저 설정 blob | 같음 |
 | `$OTTERMINAL_HOME/workspace.json` | 창·탭 배치 | 같음 |
 | `$OTTERMINAL_HOME/tool-history/` | 도구 셸의 히스토리 | 같음 |
-| `/tmp/otterminal.log` (또는 `$OTTERMINAL_LOG`) | 서버 로그 | OS 기본 |
+| `$OTTERMINAL_HOME/server.log` (또는 `$OTTERMINAL_LOG`) | 서버 로그 | `0600`. 회전한 `server.log.1` 도 `0600` |
 
 **데몬 IPC 에는 인증이 없습니다.** 같은 호스트의 다른 UID 가 그 소켓에 붙으면
 여러분의 PTY 전부에 입출력 접근이 가능합니다 — 홈 `0700` 과 소켓 `0600` 이
 그것을 막는 전부입니다. 멀티유저 호스트를 지원하지 않는 이유가 여기 있습니다.
+
+**`start` 는 기동할 때 홈의 권한을 `0700` 으로 맞춥니다.** 이미 있던 디렉터리(옛 판이
+만든 홈, 직접 만들어 `--home` 으로 준 자리)도 같습니다. 권한을 바꾸면 그 사실을 한 줄로
+알립니다. 홈 안의 `settings.json`·`access.json`·`workspace.json`·`runs.json`·`daemon.log`
+는 `0644` 로 만들어지므로 홈의 `0700` 이 이 파일들을 지킵니다.
+
+v2.0.7 이하는 **이미 있던 홈의 권한을 바꾸지 않았습니다.** 그 판에서 홈이 `0755` 였다면
+같은 기계의 다른 사용자가 위 파일들을 읽을 수 있었습니다. `otterminal doctor` 가 홈의
+권한을 확인합니다.
 
 **로그에 무엇이 실리나요.** 요청의 메서드·경로·상태·출발지 주소가 실립니다.
 터미널의 **내용**은 실리지 않습니다. `otterminal doctor --bundle` 로 만드는 신고용
@@ -216,6 +233,35 @@ otterminal 의 출처와 구별되지 않습니다. 가르려면 브라우저의
 ---
 
 ## 6. 고쳐진 취약점
+
+### 2026-12-22 — 다른 웹페이지가 이 기계의 파일 내용을 읽을 수 있었습니다 (다음 판에서 고침)
+
+**무엇이었나.** `requestGate` 는 `Origin` 이 있을 때만 출처를 대조하고, `Sec-Fetch-Site` 는
+상태 변경 메서드에서만 봤습니다. 브라우저는 `<script src>` 의 `GET` 에 `Origin` 을 싣지
+않으므로 그 요청은 게이트를 지났습니다. `/api/file/read`·`/api/download` 의 응답에는
+`X-Content-Type-Options: nosniff` 가 없어, 브라우저가 파일 내용을 스크립트로 실행했습니다.
+
+**무엇이 가능했나.** 다른 출처의 페이지가 `<script src="http://localhost:58146/api/file/read?path=…">`
+로 **JS 로 해석되는 파일**(`module.exports = {…}` 꼴의 설정 파일 등)의 내용을 읽었습니다.
+`onload`·`onerror` 로 임의 경로가 있는지도 알 수 있었습니다. `.env` 처럼 JS 로 해석되지 않는
+파일은 읽히지 않았습니다. 명령 실행이나 쓰기는 아닙니다.
+
+**해당 조건.** otterminal 을 띄운 채, 이 서버에 닿는 브라우저로 다른 출처의 페이지를 열 때입니다.
+같은 기계의 다른 포트에서 서빙되는 페이지가 대표입니다(아래 2026-09-27 건과 같은 조건).
+공격자는 포트와 파일 경로를 알아야 합니다.
+
+**영향 판.** v2.0.7 이하. **고친 판.** 다음 판.
+
+**지금 할 일.** 올리세요. 올릴 수 없다면 otterminal 을 띄운 동안 같은 기계의 다른 포트에서
+서빙되는 페이지를 **otterminal 을 연 브라우저에서** 열지 마세요.
+
+**어떻게 고쳤나.** `/api/*` 응답 전부에 `nosniff` 와 `Cross-Origin-Resource-Policy: same-origin`
+을 싣습니다. `requestGate` 는 `GET`·`HEAD` 에서도 `Sec-Fetch-Site` 가 `cross-site`·`same-site`
+이면 거절합니다. 예외는 `/api/file/raw` 하나입니다(§4-7).
+
+**어떻게 드러났나.** 보안 검토에서 격리 인스턴스와 Chromium 으로 실측했습니다.
+`REQUEST_GATE_ORIGIN_PORT_SRS` 가 이 경로를 "응답을 읽지 못한다" 는 전제로 범위 밖에 두었는데,
+그 전제가 틀렸습니다.
 
 ### 2026-09-27 — 같은 기계의 다른 포트에서 연 웹페이지가 터미널을 얻을 수 있었습니다 (다음 판에서 고침)
 

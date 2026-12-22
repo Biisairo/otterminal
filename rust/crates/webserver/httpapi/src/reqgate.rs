@@ -4,7 +4,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use http::{Method, StatusCode};
+use http::header::HeaderName;
+use http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use otter_shared_httpresp::Response;
 use otter_shared_otterlog::infof;
 use otter_webserver_apierr as apierr;
@@ -13,6 +14,15 @@ use crate::access::{AccessStore, go_trim_space};
 use crate::httperr::http_err;
 use crate::netx;
 use crate::req::Req;
+
+const API_PREFIX: &str = "/api/";
+pub(crate) const RAW_IMAGE_PATH: &str = "/api/file/raw";
+const NOSNIFF: &str = "nosniff";
+const CORP_HEADER: HeaderName = HeaderName::from_static("cross-origin-resource-policy");
+const CORP_SAME_ORIGIN: &str = "same-origin";
+const SEC_FETCH_SITE: &str = "Sec-Fetch-Site";
+const CROSS_SITE: &str = "cross-site";
+const SAME_SITE: &str = "same-site";
 
 /// 출처 게이트가 거절한 수다 (Go `requestDenies`, `/api/diag` 가 읽는다).
 pub(crate) static REQUEST_DENIES: AtomicI64 = AtomicI64::new(0);
@@ -124,6 +134,28 @@ pub(crate) fn gate_exempt(method: &Method, path: &str) -> bool {
     !path.starts_with("/api/") && path != "/channel"
 }
 
+fn is_read(method: &Method) -> bool {
+    method == Method::GET || method == Method::HEAD
+}
+
+fn foreign_read(r: &Req) -> bool {
+    is_read(&r.method)
+        && r.path != RAW_IMAGE_PATH
+        && matches!(r.header(SEC_FETCH_SITE).as_str(), CROSS_SITE | SAME_SITE)
+}
+
+pub(crate) fn protect_api_response(path: &str, h: &mut HeaderMap) {
+    if !path.starts_with(API_PREFIX) {
+        return;
+    }
+    h.entry(header::X_CONTENT_TYPE_OPTIONS)
+        .or_insert(HeaderValue::from_static(NOSNIFF));
+    if path != RAW_IMAGE_PATH {
+        h.entry(CORP_HEADER)
+            .or_insert(HeaderValue::from_static(CORP_SAME_ORIGIN));
+    }
+}
+
 fn is_state_changing(method: &Method) -> bool {
     matches!(
         *method,
@@ -159,9 +191,17 @@ pub(crate) fn request_gate(allow: &HostAllow, r: &Req) -> Option<Response> {
         }
     }
     if !is_state_changing(&r.method) {
+        if foreign_read(r) {
+            return Some(gate_deny(
+                r,
+                StatusCode::FORBIDDEN,
+                "sec-fetch-site",
+                "forbidden",
+            ));
+        }
         return None;
     }
-    match r.header("Sec-Fetch-Site").as_str() {
+    match r.header(SEC_FETCH_SITE).as_str() {
         "" | "same-origin" | "same-site" | "none" => {}
         _ => {
             return Some(gate_deny(

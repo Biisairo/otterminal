@@ -259,7 +259,9 @@ fn headers(r: &Resp) -> Vec<String> {
     let mut hs: Vec<String> = r
         .headers
         .iter()
-        .filter(|(k, _)| k.as_str() != "x-request-id" && k.as_str() != "date")
+        .filter(|(k, _)| {
+            k.as_str() != "x-request-id" && k.as_str() != "date" && !post_go(k.as_str())
+        })
         .map(|(k, v)| format!("{}: {}", canon(k.as_str()), v.to_str().unwrap()))
         .collect();
     hs.sort();
@@ -297,7 +299,7 @@ async fn golden_554() {
             .headers
             .unwrap_or_default()
             .into_iter()
-            .filter(|h| !h.starts_with("X-Request-Id:"))
+            .filter(|h| !h.starts_with("X-Request-Id:") && !post_go_line(h))
             .collect();
         assert_eq!(headers(&r), want_h, "{at} 헤더");
         if i + 3 >= n {

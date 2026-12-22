@@ -165,7 +165,11 @@ class DocRender {
       // FR-DRV-20: 렌더 결과는 **정화를 지난다.** `<script>`·`on*`·`javascript:` 가
       // 남지 않는다. 이 한 줄이 이 뷰의 방어선이며, 그래서 정화기가 우리
       // 배포물에 있다 (FR-DRV-21).
-      html = DOMPurify.sanitize(docMarkdown().render(text), { ADD_ATTR: ['target'] });
+      html = DOMPurify.sanitize(docMarkdown().render(text), {
+        ADD_ATTR: ['target'],
+        FORBID_TAGS: DOC_RENDER_FORBID_TAGS,
+        SANITIZE_NAMED_PROPS: true,
+      });
     } catch (e) {
       console.error('[DocRender] render error:', e);
       this._note(DOC_RENDER_FAIL);
@@ -243,7 +247,7 @@ class DocRender {
     let id = frag;
     try { id = decodeURIComponent(frag) } catch { /* 그대로 쓴다 */ }
     let el = null;
-    try { el = this._body.querySelector('#' + CSS.escape(id)) } catch { el = null }
+    try { el = this._body.querySelector('#' + CSS.escape(DOC_RENDER_ID_PREFIX + id)) } catch { el = null }
     if (!el) return;
     const r = el.getBoundingClientRect();
     const b = this._body.getBoundingClientRect();

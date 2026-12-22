@@ -29,7 +29,7 @@
    않는다 — 미리보기는 소스 편집기와 나란히 서고, 그 차이가 가장 크게 보이는
    자리였다. */
 .dr-body{
-  flex:1 1 auto;min-height:0;overflow:auto;
+  flex:1 1 auto;min-height:0;overflow:auto;contain:paint;
   padding:var(--sp-7) 20px 40px;line-height:1.7;font-size:var(--fs-lg);
   /* CODEMIRROR_MIGRATION_SRS FR-CMR-160: 모든 미리보기는 탭 폭을 따라간다 (사용자 결정). 종전의 읽기 폭
      제한(`max-width:52em`)은 넓은 탭에서 본문을 왼쪽에 멈춰 세웠다. */
