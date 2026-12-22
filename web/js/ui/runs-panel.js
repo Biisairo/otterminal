@@ -63,7 +63,7 @@ function runLastActivity(rv) {
 }
 
 class RunsPanel {
-  constructor(app) { this.app = app; this._runsBusyKind = new Map(); this._runsErrs = new Map(); }
+  constructor(app) { this.app = app; this._runsBusyKind = new Map(); this._runsErrs = new Map(); this._runCardErrs = new Map(); }
 }
 
 Object.assign(RunsPanel.prototype, {

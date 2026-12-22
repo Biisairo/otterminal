@@ -60,6 +60,7 @@ test('FR-RRC-41: 조정자 항목은 복구 근거와 Run id 를 싣는다', () 
 test('FR-RRC-30: Run 단위 버튼은 /graph 응답으로 그려지고 그 Run 을 복구한다', async () => {
   const { ctx, posts } = setup([{ json: { results: [{ outcome: 'resumed' }] } }]);
   const self = Object.create(ctx.RunsPanel.prototype);
+  self._runCardErrs = new Map();
   self._runRefreshViewsOf = () => {};
   const bar = { dataset: {}, textContent: '', kids: [], appendChild(x) { this.kids.push(x) } };
   const root = { querySelector: (q) => (q === '.run-summary' ? {} : q === '.run-recover-bar' ? bar : null) };
@@ -87,6 +88,7 @@ test('FR-RRC-32: 판정 불가면 확인(토스트의 계속 버튼)을 받고 �
     { json: { results: [{ outcome: 'resumed' }] } },
   ]);
   const self = Object.create(ctx.RunsPanel.prototype);
+  self._runCardErrs = new Map();
   self._runRefreshViewsOf = () => {};
   await self._runRecover('R', { id: 'M' }, false);
   assert.equal(posts.length, 1);
@@ -104,6 +106,7 @@ test('FR-RRC-32: 판정 불가면 확인(토스트의 계속 버튼)을 받고 �
 test('FR-RRC-33·34: 결과를 알리고, 누른 동안 버튼을 막았다가 푼다', async () => {
   const { ctx, toasts } = setup([{ json: { results: [{ outcome: 'resumed' }, { outcome: 'skipped', reason: 'busy' }] } }]);
   const self = Object.create(ctx.RunsPanel.prototype);
+  self._runCardErrs = new Map();
   self._runRefreshViewsOf = () => {};
   const btn = { disabled: false };
   const p = self._runRecover('R', null, false, btn);
@@ -118,6 +121,7 @@ test('FR-RRC-33·34: 결과를 알리고, 누른 동안 버튼을 막았다가 �
 test('실패 응답은 오류 토스트다', async () => {
   const { ctx, toasts } = setup([{ ok: false, status: 409, json: null }]);
   const self = Object.create(ctx.RunsPanel.prototype);
+  self._runCardErrs = new Map();
   self._runRefreshViewsOf = () => {};
   await self._runRecover('R', null, false);
   assert.equal(toasts[0].kind, 'err');
@@ -126,6 +130,7 @@ test('실패 응답은 오류 토스트다', async () => {
 test('리뷰 지적 3: 같은 대상의 복구는 응답이 오기 전까지 한 번만 나간다(단추·계속 모두)', async () => {
   const { ctx, posts } = setup([{ json: { results: [{ outcome: 'resumed' }] } }, { json: { results: [{ outcome: 'resumed' }] } }]);
   const self = Object.create(ctx.RunsPanel.prototype);
+  self._runCardErrs = new Map();
   self._runRefreshViewsOf = () => {};
   const a = self._runRecover('R', { id: 'M' }, false);
   const b = self._runRecover('R', { id: 'M' }, true);
@@ -140,6 +145,7 @@ test('리뷰 지적 3: 같은 대상의 복구는 응답이 오기 전까지 한
 test('FR-RRM-5: 방을 잃은 Run 은 경고 줄과 다시 만들기 버튼을 보인다', async () => {
   const { ctx, posts, toasts } = setup([{ json: { chatRoom: 'room-2', recreated: true } }]);
   const self = Object.create(ctx.RunsPanel.prototype);
+  self._runCardErrs = new Map();
   let refreshed = '';
   self._runRefreshViewsOf = (id) => { refreshed = id };
   const bar = { dataset: {}, textContent: '', kids: [], appendChild(x) { this.kids.push(x) } };
@@ -163,6 +169,7 @@ test('FR-RRM-5: 방을 잃은 Run 은 경고 줄과 다시 만들기 버튼을 �
 test('FR-RRM-5: 닫힌 Run 에는 경고를 그리지 않고, 실패한 다시 만들기는 오류 토스트다', async () => {
   const { ctx, toasts } = setup([{ ok: false, status: 502, json: null }]);
   const self = Object.create(ctx.RunsPanel.prototype);
+  self._runCardErrs = new Map();
   self._runRefreshViewsOf = () => {};
   const bar = { dataset: {}, textContent: '', kids: [], appendChild(x) { this.kids.push(x) } };
   const root = { querySelector: (q) => (q === '.run-summary' ? {} : q === '.run-room-bar' ? bar : null) };

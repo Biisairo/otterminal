@@ -39,6 +39,7 @@ Object.assign(RunsPanel.prototype, {
     const body = domEl('div', 'run-body');
     body.appendChild(domEl('div', 'run-summary'));
     body.appendChild(domEl('div', 'run-end'));
+    body.appendChild(domEl('div', 'run-att'));
     // ISSUE_AGENT_TREE_SRS FR-ITD-1: 트리 표지가 있는 Run 이면 「이슈 트리」 가 여기 선다.
     body.appendChild(domEl('div', 'run-tree'));
     const wrap = domEl('div', 'run-graph-wrap ui-scroll');
@@ -49,6 +50,7 @@ Object.assign(RunsPanel.prototype, {
     wrap.appendChild(svg);
     body.appendChild(wrap);
     body.appendChild(domEl('div', 'run-cards'));
+    body.appendChild(domEl('div', 'run-reports'));
     body.appendChild(domEl('div', 'run-timeline'));
     root.appendChild(body);
     return root;

@@ -23,10 +23,10 @@ Object.assign(RunsPanel.prototype, {
     paintIfChanged(el, sig, () => {
       el.textContent = '';
       if (!tree) return;
-      el.appendChild(domEl('div', 'run-tree-h', t('runs.tree_title', {ref: tree.tree})));
+      const bar = el.appendChild(domEl('div', 'run-tree-bar'));
+      bar.appendChild(domEl('div', 'run-tree-h', t('runs.tree_title', {ref: tree.tree})));
       // FR-ITV-3 ③·FR-ITV-10: 이슈 새로고침 단추와 읽지 못한 까닭.
       if (issues && refresh) {
-        const bar = el.appendChild(domEl('div', 'run-tree-bar'));
         bar.appendChild(UIKit.button({ label: t('runs.tree_refresh'), title: t('runs.tree_refresh_title'), size: 'sm', cls: 'run-tree-refresh', onClick: refresh }));
         if (issues.error) bar.appendChild(domEl('span', 'run-tree-err', t('runs.tree_issue_err', { msg: issues.message || issues.error })));
       }

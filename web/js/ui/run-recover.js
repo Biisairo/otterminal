@@ -93,6 +93,7 @@ Object.assign(RunsPanel.prototype, {
       return;
     }
     const why = s.reasons.map(k => t(RUN_RECOVER_REASONS[k] || 'runs.recover_r_other')).join(' · ');
+    if (target && s.resumed) this._runCardErrs.delete(target.id);
     Toast.show(t('runs.recover_done', { ok: s.resumed, skip: s.skipped, fail: s.failed }) + (why ? ' — ' + why : ''),
       s.resumed ? 'ok' : 'err', TOAST_MS);
     this._runRefreshViewsOf(runId);

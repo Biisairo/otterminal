@@ -8,30 +8,27 @@ Object.assign(RunsPanel.prototype, {
   // ── 대시보드 (FR-RVZ-10~13) ──
 
   _runPaint(v) {
-    const miss = v.root.querySelector('.run-miss');
-    const body = v.root.querySelector('.run-body');
     // FR-RVZ-9: 사라진 Run 은 그렇게 말하고 만다. 탭은 자동으로 닫지 않는다 —
     // 사용자가 만든 것은 사용자가 닫는다.
-    const gone = v.err === 'gone';
-    const failed = !!v.err && !gone;
-    const note = gone ? RUN_GONE_TEXT : failed ? v.err : '';
-    paintIfChanged(miss, note, () => { miss.textContent = note });
-    miss.classList.toggle('vis', !!note);
-    miss.classList.toggle('err', failed);
-    body.classList.toggle('vis', !note && !!v.data);
-    if (note || !v.data) return;
+    const ready = this._runPaintNote(v);
+    v.root.querySelector('.run-body').classList.toggle('vis', ready);
+    if (!ready) return;
 
+    const refocus = this._runFocusKeep(v.root);
     const d = v.data;
     const members = this._runTreeOrder(d.members || [], v.tree);
     this._runPaintSummary(v, d, members);
     this._runPaintEnd(v);
+    this._runPaintHuman(v.root, d);
     this._runPaintRecover(v.root, d);
     this._runPaintRoom(v.root, d);
     this._runPaintTree(v.root, v.tree, d, v.issues, () => this._runIssuesRefresh(v));
     this._runPaintGraph(v, d, members);
     this._runPaintCards(v.root, d, members);
-    this._runPaintTimeline(v.root, d);
+    this._runPaintReports(v);
+    this._runPaintTimeline(v);
     this._runScheduleDecay(v, d);
+    refocus();
   },
 
   // "최근 30초" 는 시각의 함수이므로 마지막 이벤트만으로는 꺼지지 않는다.
@@ -98,6 +95,7 @@ Object.assign(RunsPanel.prototype, {
   },
 
   _runRefit(v) {
+    this._runReportsFit(v.root);
     const wrap = v.root.querySelector('.run-graph-wrap');
     const members = v.data ? this._runTreeOrder(v.data.members || [], v.tree) : [];
     if (v.data && wrap.clientWidth && runGraphLayout(members.length, runGraphAvail(wrap)).w !== v.graphW) this._runPaintGraph(v, v.data, members);
@@ -284,7 +282,7 @@ Object.assign(RunsPanel.prototype, {
         Math.round((m.contextRatio || 0) * 100), m.compactCount || 0,
         m.contextTokens || 0, m.contextLimit || 0,
         (m.worktree && m.worktree.branch) || '', m.succeededBy || '',
-        actionOk(m, RUN_ACTION_DETACH) ? 1 : 0, this._runDetachErr === m.id ? 1 : 0, m.recoverable ? 1 : 0].join(':'),
+        actionOk(m, RUN_ACTION_DETACH) ? 1 : 0, this._runCardErrs.get(m.id) || '', m.recoverable ? 1 : 0].join(':'),
       build: m => this._runCardEl(m, d.runId),
     });
   },
@@ -330,7 +328,7 @@ Object.assign(RunsPanel.prototype, {
       card.title = m.headless
         ? t('runs.card_attach_title')
         : t('runs.card_jump_title');
-      card.addEventListener('click', () => this._runJumpToMember(m));
+      runPressable(card, () => this._runJumpToMember(m));
     }
     /**
      * `12-func-ui.md FUI-04`: **분리.** 탭은 닫히고 도구는 산다.
@@ -348,9 +346,8 @@ Object.assign(RunsPanel.prototype, {
     // 실패는 버튼보다 **앞**에 둔다 — 오른쪽 끝(`margin-left:auto`)이 버튼의
     // 자리이고, 사유가 그 뒤에 붙으면 카드마다 끝이 흔들린다 (FR-BGK-10 과
     // 같은 자리, `runs-err-inline` 이 삭제 목표 앞에 서는 것과 같은 규약).
-    if (this._runDetachErr === m.id && this._runDetachMsg) {
-      card.appendChild(domEl('div', 'run-card-err', this._runDetachMsg));
-    }
+    const err = this._runCardErrs.get(m.id);
+    if (err) card.appendChild(domEl('div', 'run-card-err', err));
     // R-g: 뗄 수 있는지는 서버의 답이다. 이전에는 화면이 `m.tabId` 로 골랐다.
     if (actionOk(m, RUN_ACTION_DETACH)) card.appendChild(this._runDetachBtn(m));
     if (m.recoverable) card.appendChild(this._runRecoverBtn(runId, m)); // RUN_RECOVERY_SRS FR-RRC-31
@@ -373,9 +370,9 @@ Object.assign(RunsPanel.prototype, {
    */
   async _runDetachMember(m) {
     if (!m || !m.id) return;
-    this._runDetachErr = null; this._runDetachMsg = '';
     const r = await apiPost(RUNS_DETACH_API, { memberId: m.id });
     if (!r.ok) { this._runCardFail(m, r, t('runs.detach_fail')); return }
+    this._runCardErrs.delete(m.id);
     // 이 멤버를 보고 있는 대시보드 탭들이 결과를 따라온다. 분리는 서버의 사실을
     // 바꾸므로 `run_changed` 가 오지만, **실패한 경우에는 오지 않는다** — 그
     // 안내는 이 다시 그리기가 낸다.
@@ -395,7 +392,7 @@ Object.assign(RunsPanel.prototype, {
   // 현재 포커스 분할 칸에 새 탭을 만든다 (FR-HLM-6).
   async _runJumpToMember(m) {
     if (!m || !m.id) return;
-    if (m.toolId && this.app.tool.life.findToolLocation(m.toolId)) { this.app.attn.jumpToTool(m.toolId); return }
+    if (m.toolId && this.app.tool.life.findToolLocation(m.toolId)) { this._runCardErrs.delete(m.id); this.app.attn.jumpToTool(m.toolId); return }
     // FR-RRC-41: 조정자는 멤버가 아니라 부착할 것이 없다 — 탭이 없으면 가지 않는다.
     if (m.coord) return;
     try {
@@ -412,7 +409,7 @@ Object.assign(RunsPanel.prototype, {
       if (!r.ok) {
         console.warn('[run] attach 실패', r.status, r.text.trim());
         this._runCardFail(m, r, t('runs.attach_fail'));
-      }
+      } else this._runCardErrs.delete(m.id);
     } catch (e) {
       console.warn('[run] attach 실패', e);
       this._runCardFail(m, null, t('runs.attach_fail'));
@@ -426,8 +423,7 @@ Object.assign(RunsPanel.prototype, {
    * 어느 쪽이 무엇인지 매번 다시 읽는다 (`runs-err-inline` 과 같은 규약).
    */
   _runCardFail(m, r, what) {
-    this._runDetachErr = m.id;
-    this._runDetachMsg = apiErrText(r, what);
+    this._runCardErrs.set(m.id, apiErrText(r, what));
     this._runRefreshViewsOf(m.runId);
   },
 

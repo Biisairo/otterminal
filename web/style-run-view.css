@@ -12,6 +12,7 @@
 /* FR-RVZ-9: 사라진 Run. 탭은 남으므로 본문만 이 문구로 바뀐다. */
 .run-view .run-miss{display:none;padding:var(--sp-8);color:var(--text-muted);font-size:var(--fs-lg)}
 .run-view .run-miss.vis{display:block}
+.run-view .run-retry{margin-top:var(--sp-4)}
 .run-view .run-miss.err{color:var(--danger-text)}
 .run-view .run-body{display:none;flex-direction:column;gap:1px}
 .run-view .run-body.vis{display:flex}
@@ -37,7 +38,7 @@
    그래프와 같은 규칙이다. */
 .run-view .run-tree{display:none;flex-direction:column;gap:var(--sp-1);padding:var(--sp-4) var(--sp-6);border-bottom:1px solid var(--border)}
 .run-view .run-tree.vis{display:flex}
-.run-view .run-tree-h{color:var(--text-muted);font-size:var(--fs-sm);margin-bottom:var(--sp-1)}
+.run-view .run-tree-h{color:var(--text-muted);font-size:var(--fs-sm)}
 .run-view .run-tree-empty{color:var(--text-hint);font-size:var(--fs-sm)}
 /* UX_BATCH14_SRS FR-ITV-3·10: 이슈 새로고침 단추와 읽지 못한 까닭. */
 .run-view .run-tree-bar{display:flex;align-items:center;gap:var(--sp-3);min-width:0}
@@ -108,10 +109,10 @@
 .run-view .run-tree-recover rect{fill:var(--accent-subtle);stroke:var(--accent-border)}
 .run-view .run-tree-recover text{fill:var(--accent-text);font-size:var(--fs-sm)}
 .run-view .run-tree-recover:hover rect,.run-view .run-tree-recover:focus-visible rect{fill:var(--accent);stroke:var(--accent)}
-.run-view .run-recover-bar{display:flex;gap:var(--sp-3)}
+.run-view .run-recover-bar{display:flex;gap:var(--sp-3);padding:var(--sp-4) var(--sp-6);border-bottom:1px solid var(--border)}
 .run-view .run-recover-bar:empty{display:none}
 /* PERF FR-RRM-5: 트리 방 되살리기 실패 경고 줄. */
-.run-view .run-room-bar{display:flex;gap:var(--sp-3);align-items:center;color:var(--danger-text)}
+.run-view .run-room-bar{display:flex;gap:var(--sp-3);align-items:center;padding:var(--sp-4) var(--sp-6);border-bottom:1px solid var(--border);color:var(--danger-text)}
 .run-view .run-room-bar:empty{display:none}
 /* ISSUE_TREE_OPS_SRS FR-ITC-6·7: 트리 Run 은 트리가 중심이다 — 평평한 그래프를 감추고 트리를 넓힌다. */
 .run-view.tree-run .run-graph-wrap{display:none}
@@ -167,7 +168,7 @@
 /* 멤버가 없으면 자리도 없다 — 빈 띠는 덜 그려진 화면으로 읽힌다. */
 .run-view .run-cards:empty{display:none}
 .run-view .run-card{
-  display:flex;gap:var(--sp-3);align-items:baseline;min-height:28px;
+  display:flex;gap:var(--sp-3);align-items:center;min-height:28px;
   padding:var(--sp-3) var(--sp-4);font-size:var(--fs-sm);cursor:pointer;
   background:var(--sidebar-bg);border:1px solid var(--border);border-left-width:3px;border-radius:var(--radius-sm);
 }
@@ -197,7 +198,33 @@
 body.mobile .run-view .run-card{min-height:var(--touch-min)}
 body.mobile .run-view .run-card-detach{min-height:var(--touch-min);padding:0 var(--sp-6)}
 
+.run-view :is(.run-card,.run-att-row):focus-visible{outline:1px solid var(--focus-ring);outline-offset:1px}
+
+.run-view :is(.run-att,.run-reports){display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--sp-5) var(--sp-6);border-bottom:1px solid var(--border)}
+.run-view :is(.run-att,.run-reports):empty{display:none}
+.run-view .run-sec-h{color:var(--text-muted);font-size:var(--fs-sm)}
+.run-view .run-att-row{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);align-items:center;min-height:28px;
+  padding:var(--sp-3) var(--sp-4);font-size:var(--fs-sm);cursor:pointer;
+  background:var(--sidebar-bg);border:1px solid var(--border);border-left:3px solid var(--attn);border-radius:var(--radius-sm)}
+.run-view .run-att-row:hover{background:var(--accent-subtle)}
+.run-view .run-att-row.inactive{cursor:default;background:var(--sidebar-bg)}
+.run-view .run-att-row.state-failed{border-left-color:var(--danger)}
+.run-view .run-att-role{color:var(--text-bright)}
+.run-view .run-att-state{color:var(--attn-text);white-space:nowrap}
+.run-view .run-att-row.state-failed .run-att-state{color:var(--danger-text)}
+.run-view .run-att-why{flex:1 1 160px;min-width:0;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.mobile .run-view .run-att-row{min-height:var(--touch-min)}
+.run-view .run-rep{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-1);font-size:var(--fs-sm)}
+.run-view .run-rep-head{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);align-items:baseline}
+.run-view .run-rep-role{color:var(--text-bright)}
+.run-view .run-rep-outcome{color:var(--run-ok)}
+.run-view .run-rep-outcome.o-failed{color:var(--danger-text)}
+.run-view .run-rep-text{color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.run-view .run-rep-text.open{display:block;overflow:visible}
+
 /* FR-RVZ-10: 타임라인. */
+.run-view .run-tl-day{margin:var(--sp-3) 0 var(--sp-1);padding-top:var(--sp-3);border-top:1px solid var(--border);color:var(--text-muted)}
 .run-view .run-timeline{padding:var(--sp-4) var(--sp-6) var(--sp-7);font-size:var(--fs-sm)}
 .run-view .run-tl-row{display:flex;gap:var(--sp-4);align-items:baseline;padding:var(--sp-1) 0}
 .run-view .run-tl-at{color:var(--text-hint);font-family:var(--mono);flex-shrink:0}
