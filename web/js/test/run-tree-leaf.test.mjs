@@ -16,8 +16,8 @@ const el = (tag, attrs) => ({
   appendChild(c) { this.childNodes.push(c); return c },
   addEventListener() {},
 });
-const ctx = load(['core/screens.js', 'ui/runs-panel.js', 'ui/run-tree.js'], {
-  globals: { t: (k) => k, panesOf: () => [], svgEl: el },
+const ctx = load(['core/screens.js', 'ui/runs-panel.js', 'ui/runs-list.js', 'ui/run-tree.js'], {
+  globals: { t: (k) => k, panesOf: () => [], svgEl: el, AGENT_STATE_LABEL: {} },
   expose: ['RunsPanel'],
 });
 

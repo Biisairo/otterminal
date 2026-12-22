@@ -64,7 +64,7 @@ Object.assign(RunsPanel.prototype, {
       ['short', d.short ? 'Run ' + d.short : 'Run'],
       ['obj', d.objective ? t('runs.objective', { v: d.objective }) : ''],
       // UIUX_SWEEP_SRS FR-UXS-15: 이름은 화면 언어로 적는다(종전 `state=`·`isolation=` 원시 표기).
-      ['state', t('runs.state', { v: d.state || '' })],
+      ['state', t('runs.state', { v: runStateLabel(d.state) })],
       ['iso', t('runs.isolation', { v: d.isolation || 'none' })],
       ['ago', t('runs.elapsed', { ago: this._runAgo(d.createdAt) })],
       ['members', headless ? t('runs.member_count_headless', { n: members.length, h: headless }) : t('runs.member_count', { n: members.length })],
@@ -259,7 +259,7 @@ Object.assign(RunsPanel.prototype, {
 
     const title = svgEl('title');
     title.textContent = m.coord ? t('runs.coordinator')
-      : [m.role, m.agent, m.state, m.headless ? t('runs.headless') : ''].filter(Boolean).join(' · ');
+      : [m.role, m.agent, runStateLabel(m.state), m.headless ? t('runs.headless') : ''].filter(Boolean).join(' · ');
     g.appendChild(title);
 
     g.appendChild(svgEl('rect', {
@@ -269,7 +269,7 @@ Object.assign(RunsPanel.prototype, {
     role.textContent = runTreeClip(m.role || (m.coord ? t('runs.coordinator') : t('runs.no_role_paren')), RUN_NODE_ROLE_UNITS);
     g.appendChild(role);
     const sub = svgEl('text', { class: 'run-node-sub', x: cx, y: y + RUN_NODE_SUB_DY, 'text-anchor': 'middle' });
-    sub.textContent = m.coord ? '' : [m.agent, m.state].filter(Boolean).join(' · ');
+    sub.textContent = m.coord ? '' : [m.agent, runStateLabel(m.state)].filter(Boolean).join(' · ');
     g.appendChild(sub);
 
     /**
@@ -328,7 +328,7 @@ Object.assign(RunsPanel.prototype, {
     if (m.coord) card.classList.add('coord');
     card.appendChild(domEl('div', 'run-card-role', '[' + (m.coord ? t('runs.coordinator') : (m.role || t('runs.no_role'))) + ']'));
     if (m.agent) card.appendChild(domEl('div', 'run-card-agent', m.agent));
-    card.appendChild(domEl('div', 'run-card-state', m.state || ''));
+    card.appendChild(domEl('div', 'run-card-state', runStateLabel(m.state)));
     if (m.contextLevel && !lost) {
       const pct = Math.round((m.contextRatio || 0) * 100);
       /**
@@ -345,13 +345,13 @@ Object.assign(RunsPanel.prototype, {
       const measured = m.contextTokens && m.contextLimit;
       const text = measured
         ? `${this._runTokens(m.contextTokens)} / ${this._runTokens(m.contextLimit)} · ${pct}%`
-        : `ctx ~${pct}%`;
+        : t('runs.ctx_guess', { n: pct });
       const ctx = domEl('div', 'run-card-ctx lv-' + m.contextLevel, text);
       if (m.contextLevel !== 'ok') ctx.append(' ', UIKit.icon('triangle-alert', { size: 'sm' }));   // UX_AUDIT_FIX_SRS FR-UXF-100: 이전 글자 `⚠`
       card.appendChild(ctx);
     }
     if (m.compactCount) card.appendChild(domEl('div', 'run-card-compact', tn('runs.compact_count', m.compactCount)));
-    if (m.worktree && m.worktree.branch) card.appendChild(domEl('div', 'run-card-wt', 'wt: ' + m.worktree.branch));
+    if (m.worktree && m.worktree.branch) card.appendChild(domEl('div', 'run-card-wt', t('runs.branch', { v: m.worktree.branch })));
     if (m.headless) card.appendChild(domEl('div', 'run-card-headless', t('runs.headless_paren')));
     if (lost) {
       card.title = t('runs.card_lost_title');
@@ -460,23 +460,6 @@ Object.assign(RunsPanel.prototype, {
     this._runRefreshViewsOf(m.runId);
   },
 
-  // FR-RVZ-10: 타임라인. 서버가 준 순서를 그대로 쓴다 — 사건의 순서는 서버의 사실이다.
-  _runPaintTimeline(root, d) {
-    const el = root.querySelector('.run-timeline');
-    const items = d.timeline || [];
-    reconcileList(el, items, {
-      key: it => (it.at || 0) + ':' + (it.kind || '') + ':' + (it.memberId || ''),
-      sig: it => (it.kind || '') + ':' + (it.text || ''),
-      build: it => {
-        const row = domEl('div', 'run-tl-row');
-        row.appendChild(domEl('div', 'run-tl-at', this._runClock(it.at)));
-        row.appendChild(domEl('div', 'run-tl-kind k-' + (it.kind || ''), it.kind || ''));
-        row.appendChild(domEl('div', 'run-tl-text', it.text || ''));
-        return row;
-      },
-    });
-  },
-
   // ── 표기 ──
 
   // 토큰 수를 사람이 읽을 크기로. 1000 단위이며 소수 한 자리다 — 컨텍스트는
@@ -486,11 +469,5 @@ Object.assign(RunsPanel.prototype, {
     if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
     if (v >= 1e3) return Math.round(v / 1e3) + 'k';
     return String(Math.round(v));
-  },
-
-  _runClock(ts) {
-    if (!ts) return '';
-    const d = new Date(ts * MS_PER_SEC);
-    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   },
 });

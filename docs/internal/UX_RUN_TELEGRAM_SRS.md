@@ -152,6 +152,7 @@
   |---|---|
   | `open` · `closed` · `aborted` | 진행 중 · 종료됨 · 중단됨 |
   | `starting` · `working` · `waiting` · `waiting-children` | 시작 중 · 작업 중 · 기다림 · 하위 대기 |
+  | `ready` | 멈춤 (에이전트 패널의 `idle` 과 같은 말) |
   | `done` · `failed` · `lost` · `released` · `succeeded` | 완료 · 실패 · 세션 잃음 · 내보냄 · 승계됨 |
   | `run_start` · `member_add` · `report` · `succeed` · `close` | 시작 · 합류 · 보고 · 승계 · 종료 |
   | `ctx` · `wt:` · `compact` | 맥락 · 브랜치 · 맥락 압축 |

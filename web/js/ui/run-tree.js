@@ -212,7 +212,7 @@ Object.assign(RunsPanel.prototype, {
     g.dataset.depth = String(p.depth);
     const x = p.x - p.w / 2;
     const tip = svgEl('title');
-    tip.textContent = [n.num || runTreeIssueNumber(n.issue), n.title, n.coord ? n.agent : n.role, n.state, active ? t('runs.tree_jump') : '']
+    tip.textContent = [n.num || runTreeIssueNumber(n.issue), n.title, n.coord ? n.agent : n.role, runStateLabel(n.state), active ? t('runs.tree_jump') : '']
       .filter(Boolean).join(' · ');
     g.appendChild(tip);
     g.appendChild(svgEl('rect', { class: 'run-tree-box', x, y: p.y, width: p.w, height: p.h, rx: 5 }));
@@ -234,7 +234,7 @@ Object.assign(RunsPanel.prototype, {
     role.textContent = runTreeClip((n.coord ? n.agent : n.role) || '', RUN_TREE_TEXT_UNITS);
     g.appendChild(role);
     const foot = svgEl('text', { x: tx, y: p.y + 54 });
-    foot.appendChild(runTreeSpan('run-tree-state', n.state || ''));
+    foot.appendChild(runTreeSpan('run-tree-state', runStateLabel(n.state)));
     if (active && n.contextRatio) foot.appendChild(runTreeSpan('run-tree-ctx', Math.round(n.contextRatio * 100) + '%', '8'));
     if (n.leaf && n.state === 'working') foot.appendChild(runTreeSpan('run-tree-leaf', t('runs.tree_leaf'), '8'));
     g.appendChild(foot);
