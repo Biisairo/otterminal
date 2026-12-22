@@ -240,25 +240,49 @@ Object.assign(RunsPanel.prototype, {
     wrap.appendChild(domEl('div', 'runs-q', closing
       ? (rv.unreported ? t('runs.q_close_unreported', { n: rv.unreported }) : t('runs.q_close'))
       : (open ? t('runs.q_delete_open') : t('runs.q_delete'))));
-    const yes = UIKit.button({ label: t('core.yes'), title: closing ? TIP_RUNS_CLOSE_YES : TIP_RUNS_YES,
+    const yes = UIKit.button({ label: closing ? t('runs.close') : t('runs.delete'), title: closing ? TIP_RUNS_CLOSE_YES : TIP_RUNS_YES,
       kind: 'danger', size: 'sm', cls: 'runs-yes', onClick: e => {
         e.stopPropagation();
         if (closing) this._runsClose(rv.id); else this._runsDelete(rv.id);
       } });
-    const no = UIKit.button({ label: t('core.no'), title: TIP_RUNS_NO, size: 'sm', cls: 'runs-no',
-      onClick: e => { e.stopPropagation(); this._runsConfirmSet(null) } });
+    const no = UIKit.button({ label: t('core.cancel'), title: TIP_RUNS_NO, size: 'sm', cls: 'runs-no',
+      onClick: e => { e.stopPropagation(); this._runsConfirmCancel(rv.id) } });
     wrap.appendChild(yes); wrap.appendChild(no);
+    wrap.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); e.stopPropagation();
+      this._runsConfirmCancel(rv.id);
+    });
+    this._runsConfirmFocusKeep(rv.id);
     return wrap;
+  },
+
+  _runsConfirmCancel(runId) {
+    const back = this._runsConfirmKind === 'close' ? '.runs-close' : '.runs-del';
+    this._runsConfirmSet(null);
+    this._runsFocus(runId, back);
+  },
+
+  _runsConfirmFocusKeep(runId) {
+    const cur = document.activeElement;
+    const sel = ['.runs-no', '.runs-yes'].find(s => cur && cur.matches('.runs-confirm ' + s));
+    if (sel) queueMicrotask(() => this._runsFocus(runId, sel));
+  },
+
+  _runsFocus(runId, sel) {
+    const el = document.querySelector('#agents-body .runs-row[data-runid="' + CSS.escape(runId) + '"] ' + sel);
+    if (el) el.focus();
   },
 
   // FR-DEL-3: 확인은 한 번에 하나다. 다른 행의 삭제를 누르면 앞의 확인은 취소된다.
   // FUI-04: **종류도 함께 기억한다** — 같은 행에서 종료와 삭제가 갈리므로,
-  // 무엇을 물었는지 모르면 "예" 가 무엇을 하는지 말할 수 없다.
+  // 무엇을 물었는지 모르면 확인 단추가 무엇을 하는지 말할 수 없다.
   _runsConfirmSet(runId, kind) {
     this._runsConfirm = runId || null;
     this._runsConfirmKind = runId ? (kind || 'delete') : null;
     this._runsDelErr = null;
     this._runsPanelPaint();
+    if (runId) this._runsFocus(runId, '.runs-no');
   },
 
   /**

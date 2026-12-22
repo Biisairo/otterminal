@@ -42,20 +42,19 @@
 /* UX_REVISION_SRS FR-DEL-1~6: 삭제 목표. 백그라운드 구역의 종료(FR-BGK-1~10)와
    **같은 규약이므로 같은 모양**이다 — 두 자리에서 파괴적 동작이 다르게 생기면
    사용자가 매번 다시 읽는다. */
-/* FUI-04: `종료` 는 삭제 **왼쪽**에 선다 — 오른쪽 끝은 파괴적인 것의 자리다
-   (`runs-yes` 가 오른쪽 끝인 것과 같은 규약). `margin-left:auto` 는 그 묶음의
+/* FUI-04: `종료` 는 삭제 **왼쪽**에 선다 — 오른쪽 끝은 파괴적인 것의 자리다. `margin-left:auto` 는 그 묶음의
    맨 앞 요소 하나에만 걸어야 둘이 붙어 선다. */
-.runs-close,.runs-confirm,.runs-deleting{margin-left:auto;flex-shrink:0}
+.runs-close,.runs-deleting{margin-left:auto;flex-shrink:0}
 .runs-row:not(:has(.runs-close)) .runs-del{margin-left:auto}
 .runs-del{flex-shrink:0}
 .runs-close+.runs-del{margin-left:var(--sp-6)}
-.runs-confirm{display:inline-flex;gap:var(--sp-3);align-items:center}
-.runs-q{color:var(--text-bright);font-size:var(--fs-sm);white-space:nowrap}
+.runs-confirm{display:flex;flex-wrap:wrap;gap:var(--sp-3);flex:1 1 100%;min-width:0}
+.runs-q{flex:1 1 100%;min-width:0;color:var(--text-bright);font-size:var(--fs-sm);overflow-wrap:anywhere}
 .runs-deleting{color:var(--text-muted);font-size:var(--fs-sm);white-space:nowrap}
 .runs-err-inline{flex:1 1 100%;color:var(--danger-text);font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 터치. hover 없이 닿아야 하므로 히트 영역만 키운다 (.bg-row 와 같은 44px 규약). */
 body.mobile .runs-row{min-height:var(--touch-min)}
-body.mobile .runs-del,body.mobile .runs-close{min-height:var(--touch-min);padding:0 var(--sp-6)}
+body.mobile :is(.runs-del,.runs-close,.runs-yes,.runs-no){min-height:var(--touch-min);padding:0 var(--sp-6)}
 
 /* --- 백그라운드 행 (UIUX_OVERHAUL_SRS FR-ACT-1·2 · REFACTOR3_FE_REST4_SRS FU-18: style.css 에서 옮겼다) --- */
 /* UIUX_OVERHAUL_SRS FR-ACT-1·2: 백그라운드 목록은 모달이 아니라 **활동 패널의

@@ -559,6 +559,96 @@ test.describe('FUI-04 — Run 의 출구', () => {
     await expect(confirm.locator('.runs-q')).toContainText('기록도 함께 사라집니다');
   });
 
+  const CONFIRM_KINDS = [
+    { open: '.runs-close', yes: '종료', api: '/api/runs/close' },
+    { open: '.runs-del', yes: '삭제', api: '' },
+  ];
+
+  async function expectConfirmInside(page: Page, yesLabel: string) {
+    const confirm = runRow(page, RUN_A).locator('.runs-confirm');
+    await expect(confirm.locator('.runs-yes')).toHaveText(yesLabel);
+    await expect(confirm.locator('.runs-no')).toHaveText('취소');
+    const g = await confirm.evaluate((el) => {
+      const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom } };
+      const hit = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!at && e.contains(at);
+      };
+      const q = el.querySelector('.runs-q')!, yes = el.querySelector('.runs-yes')!, no = el.querySelector('.runs-no')!;
+      return {
+        panel: box(document.getElementById('agents-body')!), q: box(q), yes: box(yes), no: box(no),
+        clipped: q.scrollWidth > q.clientWidth + 1, hitYes: hit(yes), hitNo: hit(no),
+      };
+    });
+    const why = JSON.stringify(g);
+    for (const b of [g.q, g.yes, g.no]) {
+      expect(b.l, why).toBeGreaterThanOrEqual(g.panel.l);
+      expect(b.r, why).toBeLessThanOrEqual(g.panel.r);
+    }
+    expect(g.yes.t, why).toBeGreaterThanOrEqual(g.q.b);
+    expect(g.no.t, why).toBeGreaterThanOrEqual(g.q.b);
+    expect([g.clipped, g.hitYes, g.hitNo], why).toEqual([false, true, true]);
+  }
+
+  for (const width of [200, 260]) {
+    test(`V-URT-1 (FR-URT-1·2): 폭 ${width}px 패널에서 확인의 문구와 두 단추가 패널 안에 있다`, async ({ page }) => {
+      const a = graphA();
+      await mockRuns(page, listOf(a).map((r) => ({ ...r, unreported: 3 })), { [RUN_A]: a });
+      const posts = captureRunPost(page, '/api/runs/close');
+      await waitForInit(page);
+      await openList(page);
+      await page.locator('#agents-panel').evaluate((el, w) => (el as HTMLElement).style.setProperty('--ag-w', w + 'px'), width);
+      for (const k of CONFIRM_KINDS) {
+        await runRow(page, RUN_A).locator(k.open).click();
+        await expectConfirmInside(page, k.yes);
+        await runRow(page, RUN_A).locator('.runs-no').click();
+        await expect(runRow(page, RUN_A).locator('.runs-confirm')).toHaveCount(0);
+      }
+      await runRow(page, RUN_A).locator('.runs-close').click();
+      await runRow(page, RUN_A).locator('.runs-yes').click();
+      await expect.poll(() => posts.length).toBe(1);
+    });
+  }
+
+  for (const width of [412, 375]) {
+    test(`V-URT-1 (FR-URT-1·2): 모바일 ${width}px 에서 확인의 문구와 두 단추가 화면 안에 있다`, async ({ page }) => {
+      const a = graphA();
+      await mockRuns(page, listOf(a).map((r) => ({ ...r, unreported: 3 })), { [RUN_A]: a });
+      await waitForInit(page, { mode: 'mobile', viewport: { width, height: 839 } });
+      await page.locator('[data-m-tab="agents"], [data-m-tab="act"]').first().click();
+      await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
+      for (const k of CONFIRM_KINDS) {
+        await runRow(page, RUN_A).locator(k.open).click();
+        await expectConfirmInside(page, k.yes);
+        await runRow(page, RUN_A).locator('.runs-no').click();
+        await expect(runRow(page, RUN_A).locator('.runs-confirm')).toHaveCount(0);
+      }
+    });
+  }
+
+  test('V-URT-1 (FR-URT-2): 확인의 포커스는 취소이고, 다시 그려도 남으며, Esc 는 취소다', async ({ page }) => {
+    const a = graphA();
+    const list = listOf(a);
+    await mockRuns(page, list, { [RUN_A]: a });
+    const posts = captureRunPost(page, '/api/runs/close');
+    await waitForInit(page);
+    await openList(page);
+    await runRow(page, RUN_A).locator('.runs-close').click();
+    await expect(runRow(page, RUN_A).locator('.runs-no')).toBeFocused();
+
+    list[0].objective = '다시 그려진 목적';
+    await page.evaluate(() => (window as any).app.testing.runsPanel()._runsRefresh());
+    await expect(runRow(page, RUN_A).locator('.runs-obj')).toHaveText('다시 그려진 목적');
+    await expect(runRow(page, RUN_A).locator('.runs-no')).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(runRow(page, RUN_A).locator('.runs-confirm')).toHaveCount(0);
+    await expect(runRow(page, RUN_A).locator('.runs-close')).toBeFocused();
+    await expect(page.locator('#agents-panel.open')).toBeVisible();
+    expect(posts).toHaveLength(0);
+  });
+
   test('V-FUI-4d: 붙어 있는 멤버 카드에만 분리가 서고, 누르면 detach 가 나간다',
     async ({ page }) => {
       const a = graphAttached();
