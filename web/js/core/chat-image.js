@@ -111,7 +111,7 @@ function chatChipsClear(v){
 function chatImgBusy(v,on){
   v.busy=on;
   v.foot.classList.toggle('busy',on);
-  v.attach.disabled=on;
+  v.attach.disabled=v.send.disabled=on;
   v.input.setAttribute('aria-busy',on?'true':'false');
 }
 

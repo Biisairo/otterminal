@@ -11,7 +11,7 @@ test('V-CIM-10 모바일 첨부 단추로 이미지를 넣어 보낸다', async 
   await attach.tap();
   await (await chooser).setFiles([pngFile('a.png')]);
   await expect(page.locator(VIEW + ' .chat-chip')).toHaveCount(1);
-  await page.locator(VIEW + ' .chat-input').press('Enter');
+  await page.locator(VIEW + ' .chat-send').tap();
   await expect.poll(() => seen.sends.length).toBe(1);
   await expect(page.locator(VIEW + ' .chat-msg .chat-imgs img')).toHaveCount(1);
 });

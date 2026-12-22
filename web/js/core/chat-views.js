@@ -134,7 +134,6 @@ class ChatViews extends Controller {
     v.replyBar.hidden=true;
     v.input=domEl('textarea','chat-input');
     v.input.rows=2;
-    v.input.placeholder=t('chat.input_ph');
     v.input.addEventListener('keydown',e=>this._chatViewKey(v,e));
     // FR-CUX-13: `@` 를 치면 방의 참가자를 고르는 목록이 뜬다.
     v.mention=domEl('div','ui-menu chat-mention ui-scroll-sm');
@@ -144,18 +143,29 @@ class ChatViews extends Controller {
     v.input.addEventListener('blur',()=>this._chatMentionClose(v));
     v.foot=foot;
     chatImgWire(v);
+    chatSendWire(v,{onSend:()=>this._chatViewSend(v),onJoin:()=>this._chatViewJoin(v)});
     const row=domEl('div','chat-input-row');
-    row.append(v.input,v.attach);
+    row.append(v.input,v.attach,v.send);
     foot.append(v.note,v.replyBar,v.mention,v.chips,row,v.pick);
     root.append(head,main,foot);
     return v;
   }
 
-  /** Enter 는 보내고 Shift+Enter 는 줄을 바꾼다. 한글 조합 중의 Enter 는 조합을 끝낼 뿐이다. */
+  /** 데스크톱의 Enter 는 보내고 Shift+Enter 는 줄을 바꾼다. 모바일의 Enter 는 줄을 바꾼다. 한글 조합 중의 Enter 는 조합을 끝낼 뿐이다. */
   async _chatViewKey(v,e){
     if(!v.mention.hidden&&!e.isComposing&&this._chatMentionKey(v,e)) return;
-    if(e.key!=='Enter'||e.shiftKey||e.isComposing) return;
+    if(e.key!=='Enter'||e.shiftKey||e.isComposing||this.app.isMobile) return;
     e.preventDefault();
+    await this._chatViewSend(v);
+  }
+
+  async _chatViewJoin(v){
+    v.join.disabled=true;
+    if(await this.app.chat._chatPost('join',{room:v.roomId},t('chat.err_join'))) await this.app.chat._chatRestore();
+    v.join.disabled=false;
+  }
+
+  async _chatViewSend(v){
     if(v.busy) return;
     const text=v.input.value,files=v.files.map(x=>x.file);
     if(!text.trim()&&!files.length) return;
@@ -289,11 +299,7 @@ class ChatViews extends Controller {
     v.invitePeer=meshDirectPeer(r,meId,this.app._edges&&this.app._edges.mesh);
     v.invite.hidden=!v.invitePeer;
     // FR-PCH-84·§3.11: 방이 사라졌거나 내가 들어 있지 않으면 입력칸을 막고 그 사실을 보인다.
-    const why=!r?t('chat.gone'):!r.joined?t('chat.not_joined'):'';
-    v.note.textContent=why;
-    v.note.hidden=!why;
-    v.input.disabled=!!why;
-    v.attach.disabled=!!why||!!v.busy;
+    chatSendPaint(v,r,this.app.isMobile);
     this._chatPeoplePaint(v,r,meId);
     this._chatLogPaint(v,meId);
   }
