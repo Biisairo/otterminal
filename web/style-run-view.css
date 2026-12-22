@@ -117,10 +117,8 @@
 .run-view.tree-run .run-graph-wrap{display:none}
 .run-view.tree-run .run-tree{padding:var(--sp-6) var(--sp-6);gap:var(--sp-2)}
 
-/* FR-RVZ-11 · UX_REVISION_SRS FR-FIT-1~4: SVG 를 직접 그린다. 표시 크기는 칸의
-   폭에 맞춰 축소되고(확대는 하지 않는다), 축소 하한 아래에서만 가로로 스크롤한다.
-   `overflow-x:auto` 를 남겨 두는 이유가 그 하한이다 — 20명짜리 Run 을 읽을 수
-   없을 만큼 줄이는 대신 스크롤로 돌려보낸다. */
+/* FR-RVZ-11 · UX_REVISION_SRS FR-FIT-1~4: SVG 를 직접 그린다. 멤버 줄은 칸의 폭에 맞춰 꺾이므로
+   (UX_RUN_TELEGRAM_SRS FR-URT-23) 가로 스크롤은 노드 하나도 들지 않는 폭에서만 선다. */
 .run-view .run-graph-wrap{overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--border);padding:var(--sp-3) var(--sp-4)}
 .run-view .run-graph{display:block;margin:0 auto}
 

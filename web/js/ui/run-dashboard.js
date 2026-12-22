@@ -23,13 +23,12 @@ Object.assign(RunsPanel.prototype, {
 
     const d = v.data;
     const members = this._runTreeOrder(d.members || [], v.tree);
-    const pos = this._runLayout(members.length);
     this._runPaintSummary(v, d, members);
     this._runPaintEnd(v);
     this._runPaintRecover(v.root, d);
     this._runPaintRoom(v.root, d);
     this._runPaintTree(v.root, v.tree, d, v.issues, () => this._runIssuesRefresh(v));
-    this._runPaintGraph(v.root, d, members, pos);
+    this._runPaintGraph(v, d, members);
     this._runPaintCards(v.root, d, members);
     this._runPaintTimeline(v.root, d);
     this._runScheduleDecay(v, d);
@@ -83,34 +82,26 @@ Object.assign(RunsPanel.prototype, {
     });
   },
 
-  // FR-RVZ-11: 계층형 고정 배치. 조정자가 최상단, 멤버는 그 아래 한 줄에 균등.
-  // 멤버 수만으로 결정되므로 같은 Run 은 볼 때마다 같은 자리에 온다.
-  _runLayout(n) {
-    const w = Math.max(RUN_MIN_W, n * (RUN_NODE_W + RUN_NODE_GAP_X) + RUN_GRAPH_PAD_X);
-    const xs = [];
-    for (let i = 0; i < n; i++) xs.push(Math.round(w * (i + 1) / (n + 1)));
-    // 멤버가 없으면 멤버 줄도 그 아래 호 자리도 필요 없다 — 빈 띠를 남기면
-    // 대시보드가 덜 그려진 것처럼 보인다.
-    const h = n ? RUN_ROW_Y + RUN_NODE_H + RUN_GRAPH_PAD_BOTTOM : RUN_COORD_Y + RUN_NODE_H + RUN_GRAPH_PAD_COORD;
-    return { w, h, cx: Math.round(w / 2), xs };
-  },
-
-  _runPaintGraph(root, d, members, pos) {
-    const svg = root.querySelector('.run-graph');
-    // FR-FIT-5: viewBox 는 배치 좌표 그대로다 — 같은 Run 은 어디서 봐도 같은
-    // 모양이며, 맞춤은 **표시 크기**만 건드린다.
+  _runPaintGraph(v, d, members) {
+    const root = v.root, svg = root.querySelector('.run-graph');
+    const pos = runGraphLayout(members.length, runGraphAvail(root.querySelector('.run-graph-wrap')));
+    v.graphW = pos.w;
     svg.setAttribute('viewBox', `0 0 ${pos.w} ${pos.h}`);
     svg.dataset.w = pos.w;
     svg.dataset.h = pos.h;
     this._runFitGraph(root);
     this._runDefs(svg);
 
-    const at = new Map(); // 노드 id → 중심 x
-    at.set(RUN_COORD, pos.cx);
-    members.forEach((m, i) => at.set(m.id, pos.xs[i]));
-
+    const at = new Map([[RUN_COORD, pos.coord], ...members.map((m, i) => [m.id, pos.at[i]])]);
     this._runPaintEdges(root, d, members, at);
     this._runPaintNodes(root, d, members, at);
+  },
+
+  _runRefit(v) {
+    const wrap = v.root.querySelector('.run-graph-wrap');
+    const members = v.data ? this._runTreeOrder(v.data.members || [], v.tree) : [];
+    if (v.data && wrap.clientWidth && runGraphLayout(members.length, runGraphAvail(wrap)).w !== v.graphW) this._runPaintGraph(v, v.data, members);
+    else this._runFitGraph(v.root);
   },
 
   // FR-FIT-1~4: 그래프를 감싼 칸의 폭에 맞춘다 (`runFitSvg`).
@@ -126,7 +117,7 @@ Object.assign(RunsPanel.prototype, {
     if (v.ro || typeof ResizeObserver === 'undefined') return;
     const wrap = v.root.querySelector('.run-graph-wrap');
     if (!wrap) return;
-    v.ro = new ResizeObserver(() => this._runFitGraph(v.root));
+    v.ro = new ResizeObserver(() => this._runRefit(v));
     v.ro.observe(wrap);
     // 트리 Run 은 그래프 wrap 이 감춰져 폭 변화를 알리지 않는다 — 트리 영역도 본다.
     const tree = v.root.querySelector('.run-tree');
@@ -161,7 +152,6 @@ Object.assign(RunsPanel.prototype, {
     const g = root.querySelector('.run-edges');
     const sfx = root.querySelector('.run-graph').dataset.mk;
     const now = Date.now() / MS_PER_SEC;
-    const rowIdx = new Map(); members.forEach((m, i) => rowIdx.set(m.id, i));
     const items = [];
 
     for (const e of d.edges || []) {
@@ -179,37 +169,16 @@ Object.assign(RunsPanel.prototype, {
 
     reconcileList(g, items, {
       key: it => it.kind + ':' + it.from + '>' + it.to,
-      sig: it => it.kind + ':' + it.count + ':' + (it.recent ? 1 : 0) + ':' + at.get(it.from) + ':' + at.get(it.to),
-      build: it => this._runEdgeEl(it, at, rowIdx, sfx),
+      sig: it => it.kind + ':' + it.count + ':' + (it.recent ? 1 : 0) + ':' + runEdgePath(it.kind, at.get(it.from), at.get(it.to)),
+      build: it => this._runEdgeEl(it, at, sfx),
     });
   },
 
-  _runEdgeEl(it, at, rowIdx, sfx) {
-    const x1 = at.get(it.from), x2 = at.get(it.to);
+  _runEdgeEl(it, at, sfx) {
     const cls = ['run-edge', 'run-edge-' + it.kind];
     if (it.recent) cls.push('recent');
-    let d, mk;
-    if (it.kind === 'succ') {
-      // 승계는 멤버 줄 **위쪽** 호다. 메시지 호(아래쪽)와 자리가 겹치지 않아야
-      // 굵기만으로 구분하지 않아도 읽힌다.
-      d = `M${x1},${RUN_ROW_Y} Q${(x1 + x2) / 2},${RUN_ROW_Y - 46} ${x2},${RUN_ROW_Y}`;
-      mk = 'succ';
-    } else if (it.from === RUN_COORD || it.to === RUN_COORD) {
-      // 조정자와의 통신은 직선이다. 두 방향이 같은 선 위에 겹치지 않도록
-      // 방향마다 조금 어긋나게 둔다.
-      const off = it.from === RUN_COORD ? -5 : 5;
-      const mx = it.from === RUN_COORD ? x2 : x1;
-      d = it.from === RUN_COORD
-        ? `M${at.get(RUN_COORD) + off},${RUN_COORD_Y + RUN_NODE_H} L${mx + off},${RUN_ROW_Y}`
-        : `M${mx + off},${RUN_ROW_Y} L${at.get(RUN_COORD) + off},${RUN_COORD_Y + RUN_NODE_H}`;
-      mk = it.recent ? 'recent' : 'msg';
-    } else {
-      // 멤버끼리는 호다. 떨어진 만큼 더 깊게 내려 서로 포개지지 않게 한다.
-      const gap = Math.abs((rowIdx.get(it.from) || 0) - (rowIdx.get(it.to) || 0));
-      const dip = RUN_ROW_Y + RUN_NODE_H + 24 + gap * 14;
-      d = `M${x1},${RUN_ROW_Y + RUN_NODE_H} Q${(x1 + x2) / 2},${dip} ${x2},${RUN_ROW_Y + RUN_NODE_H}`;
-      mk = it.recent ? 'recent' : 'msg';
-    }
+    const d = runEdgePath(it.kind, at.get(it.from), at.get(it.to));
+    const mk = it.kind === 'succ' ? 'succ' : it.recent ? 'recent' : 'msg';
     const p = svgEl('path', { class: cls.join(' '), d, 'marker-end': `url(#rm-${sfx}-${mk})` });
     if (it.kind !== 'succ') {
       // 굵기 = 건수의 로그 스케일. 선형이면 한 쌍이 나머지를 전부 눌러 버린다.
@@ -244,13 +213,12 @@ Object.assign(RunsPanel.prototype, {
       key: it => it.id,
       // FR-RPT-2: 보이는 값 전부다. 퍼센트가 글자로 나왔으므로 그것도 여기 든다.
       sig: it => [it.coord ? 'c' : 'm', it.role, it.agent, it.state, it.headless ? 1 : 0,
-        it.contextLevel || '', Math.round((it.contextRatio || 0) * 100), at.get(it.id)].join(':'),
+        it.contextLevel || '', Math.round((it.contextRatio || 0) * 100), at.get(it.id).x, at.get(it.id).y].join(':'),
       build: it => this._runNodeEl(it, at.get(it.id)),
     });
   },
 
-  _runNodeEl(m, cx) {
-    const y = m.coord ? RUN_COORD_Y : RUN_ROW_Y;
+  _runNodeEl(m, { x: cx, y }) {
     const x = cx - RUN_NODE_W / 2;
     const cls = ['run-node'];
     if (m.coord) cls.push('coord'); else cls.push('state-' + (m.state || 'starting'));

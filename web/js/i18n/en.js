@@ -862,7 +862,7 @@ I18N.register('en', {
   'runs.st_starting': 'starting',
   'runs.st_working': 'working',
   'runs.st_waiting': 'waiting',
-  'runs.st_waiting_children': 'waiting for children',
+  'runs.st_waiting_children': 'on children',
   'runs.st_done': 'done',
   'runs.st_failed': 'failed',
   'runs.st_lost': 'session lost',

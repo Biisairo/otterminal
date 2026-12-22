@@ -29,7 +29,7 @@ Object.assign(RunsPanel.prototype, {
     // 마운트 직후에는 wrap 이 아직 배치되지 않아 폭이 0 일 수 있다. 다음 프레임에
     // 한 번 더 맞춘다 — ResizeObserver 가 첫 배치를 알려 주지만, 그 사이 한 프레임
     // 동안 기본 크기로 보이는 것을 없앤다.
-    TIMERS.frame(() => this._runFitGraph(v.root),{owner:this,label:'run-fit'});
+    TIMERS.frame(() => this._runRefit(v),{owner:this,label:'run-fit'});
     return v.root;
   },
 

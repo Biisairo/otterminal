@@ -351,6 +351,35 @@ test.describe('Run 시각화 (묶음 V)', () => {
     expect(bad.out).toEqual([]);
   });
 
+  for (const [n, mode, width] of [[1, 'desktop', 1280], [8, 'desktop', 900], [16, 'desktop', 1280], [40, 'desktop', 1280], [16, 'mobile', 375]] as const) {
+    test(`V-URT-6 (FR-URT-23): 멤버 ${n}명, ${mode} ${width}px 에서 가로로 넘치지 않고 글자가 11px 이상이다`, async ({ page }) => {
+      const a = graphA();
+      const states = ['working', 'waiting', 'waiting-children', 'lost'];
+      const g = withActions({ ...a, edges: [],
+        members: Array.from({ length: n }, (_, i) => member('w' + i, '구현-백엔드-' + i, { state: states[i % 4], contextRatio: 0.5, contextLevel: 'ok' })) });
+      await mockRuns(page, listOf(g), { [RUN_A]: g });
+      await waitForInit(page, { mode, viewport: { width, height: 839 } });
+      await page.evaluate((id) => (window as any).app.layout.tabAdd.addTab((window as any).app.focused, 'run', { runId: id }), RUN_A);
+      const view = page.locator('#area .run-view.vis');
+      await expect(view.locator('.run-node:not(.coord)')).toHaveCount(n);
+      const read = () => view.locator('.run-graph-wrap').evaluate((wrap) => {
+        const svg = wrap.querySelector('.run-graph') as SVGSVGElement;
+        const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+        const texts = [...svg.querySelectorAll('.run-node text')].filter((e) => e.textContent);
+        const boxes = texts.map((e) => e.getBoundingClientRect());
+        let hits = 0;
+        boxes.forEach((p, i) => boxes.slice(i + 1).forEach((q) => {
+          if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5) hits++;
+        }));
+        return { over: wrap.scrollWidth - wrap.clientWidth, font: Math.min(...texts.map((e) => parseFloat(getComputedStyle(e).fontSize) * scale)), hits };
+      });
+      await expect.poll(async () => (await read()).over).toBeLessThanOrEqual(0);
+      const r = await read();
+      expect(r.font, JSON.stringify(r)).toBeGreaterThanOrEqual(10.99);
+      expect(r.hits, JSON.stringify(r)).toBe(0);
+    });
+  }
+
   /**
    * ALERT_MOBILE_CONTEXT_SRS V-12 (FR-RCX-1·2·5) — **숫자가 툴팁 밖으로 나온다.**
    *
