@@ -402,6 +402,7 @@ const WINDOW_CLOSE_UNDO_TITLE=t('tip.window_close_undo');
 // FEU-8: `run_changed` 가 몰려 와도 목록(`/api/runs`) 재조회는 이 창 안에서 한 번이다.
 // 멤버 메시지 하나마다 이벤트가 오므로 합치지 않으면 이벤트 수만큼 겹쳐 나간다.
 const RUN_LIST_COALESCE_MS=250;
+const RUN_TAB_NAME_MAX=24;
 // FR-RVZ-12: "최근 통신" 의 경계. 서버 시각은 Unix **초**다 (Go 기준선 run/store.go 의 now()).
 //
 // 경계를 닫힌 구간(<=)으로 두는 이유는 브라우저 시계와 서버 시계를 비교하기

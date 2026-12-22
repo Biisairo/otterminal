@@ -100,12 +100,11 @@ class LayoutTabAdd extends Controller {
       this.app.wsSave.save();
       return;
     }
-    // FR-RVZ-8: 이름은 `Run <short>` 다. 여기서 한 번만 정한다 — 사용자가
+    // FR-RVZ-8 (개정 UX_RUN_TELEGRAM_SRS FR-URT-12): 이름은 목적의 앞부분이고, 목적이 없으면 `Run <short>` 다. 여기서 한 번만 정한다 — 사용자가
     // rename 하면 그것이 이기려면 이 값을 나중에 덮어쓰지 않아야 한다.
     // 짧은 id 는 서버가 보낸 `short` 다 — 없으면 `Run` 만 쓴다 (SERVER_DRIVEN_ACTIONS_SRS K-l).
     const id = newEntityId();
-    const label = opts.short ? 'Run ' + opts.short : 'Run';
-    this._pushTab(s, pn, { id, name: clampEntityName(opts.name || label), type: TAB_TYPE_RUN, runId: opts.runId }, false);
+    this._pushTab(s, pn, { id, name: clampEntityName(opts.name || runTabName(opts)), type: TAB_TYPE_RUN, runId: opts.runId }, false);
     this.app.render();
     this.app.wsSave.save();
     return { uuid: id };

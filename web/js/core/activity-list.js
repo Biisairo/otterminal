@@ -59,7 +59,7 @@ const ACTIVITY_SECTIONS=[
   {key:'bg', icon:'layers', title:()=>t('bg.title'), tip:()=>TIP_ACT_BG, empty:()=>t('bg.empty'),
    items:app=>app.agents.list._actBgRows()},
   {key:'runs', icon:'workflow', title:()=>t('runs.title'), tip:()=>TIP_ACT_RUNS, empty:()=>t('runs.empty'), hint:()=>t('runs.empty_hint'), cmd:()=>RUN_ISSUE_TREE_CMD,
-   items:app=>app.agents.list._actRunsRows()},
+   items:app=>app.agents.list._actRunsRows(), badge:app=>({n:runsSplit(app.runsPanel()._runsList).open.length})},
   // CHAT_WINDOW_SRS FR-CW-40 (D-7): Chats 구역은 메인 패널의 `채팅` 탭으로 옮겼다. 이전: 넷째 탭 `chats`.
 ];
 
@@ -352,6 +352,11 @@ class ActivityList extends Controller {
       const d=document.createElement('div'); d.className='runs-err'; d.textContent=rp._runsErr;
       return [{t:'row',sec:'runs',id:'err',el:d}];
     }
-    return (rp._runsList||[]).map(rv=>({t:'row',sec:'runs',id:String(rv.id),el:rp._runsRow(rv)}));
+    rp._runsFocusKeep();
+    const {open,ended}=runsSplit(rp._runsList);
+    const rows=list=>list.map(rv=>({t:'row',sec:'runs',id:String(rv.id),el:rp._runsRow(rv)}));
+    if(!ended.length) return rows(open);
+    return (open.length?rows(open):[{t:'secempty',sec:ACTIVITY_SECTIONS.find(s=>s.key==='runs')}])
+      .concat({t:'row',sec:'runs',id:RUNS_ENDED_ID,el:rp._runsEndedEl(ended)},rp._runsEndedOpen()?rows(ended):[]);
   }
 }

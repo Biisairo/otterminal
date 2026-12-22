@@ -29,6 +29,10 @@
 .run-view .run-sum-state,.run-view .run-sum-iso,
 .run-view .run-sum-ago,.run-view .run-sum-members{color:var(--text-muted);font-size:var(--fs-sm);white-space:nowrap}
 
+.run-view .run-sum-more{margin-left:auto;align-self:center}
+.run-view .run-end{padding:var(--sp-4) var(--sp-6);border-bottom:1px solid var(--border)}
+.run-view .run-end:empty{display:none}
+
 /* ISSUE_AGENT_TREE_SRS FR-ITD-1~4: 이슈 트리. 트리 Run 에서만 선다. 상태 색은 멤버
    그래프와 같은 규칙이다. */
 .run-view .run-tree{display:none;flex-direction:column;gap:var(--sp-1);padding:var(--sp-4) var(--sp-6);border-bottom:1px solid var(--border)}

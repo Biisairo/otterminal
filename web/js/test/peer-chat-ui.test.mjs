@@ -23,6 +23,7 @@ function loadUI() {
     expose: ['ACTIVITY_SECTIONS', 'ChatStore', 'chatRoomTitle', 'chatShortId'],
     globals: {
       App: class {},
+      runsSplit: () => ({ open: [], ended: [] }),
       Screens: SCREENS_LOADED,
       PrefStore: { local },
       STORE_KEYS: { activityTab: 'activityTab' },
@@ -47,6 +48,7 @@ function rig(ctx) {
   app.agents._agWindowItems = () => [{ t: 'group', attn: 0 }, { t: 'card', toolId: 'a' }];
   app.agents.list._actBgRows = () => [{ t: 'row', id: 'b1' }, { t: 'row', id: 'b2' }];
   app.agents.list._actRunsRows = () => [];
+  app.runsPanel = () => ({});
   app.agents._agFolded = () => new Set();
   app._limits = [];
   app.renders = 0;

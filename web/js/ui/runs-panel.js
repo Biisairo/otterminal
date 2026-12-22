@@ -63,7 +63,7 @@ function runLastActivity(rv) {
 }
 
 class RunsPanel {
-  constructor(app) { this.app = app; }
+  constructor(app) { this.app = app; this._runsBusyKind = new Map(); this._runsErrs = new Map(); }
 }
 
 Object.assign(RunsPanel.prototype, {
@@ -82,7 +82,7 @@ Object.assign(RunsPanel.prototype, {
    */
   _runsModalToggle(open) {
     if (open === false) return;              // 조회는 남의 동작에 닫히지 않는다
-    this._runsErr = null; this._runsConfirm = null; this._runsDelErr = null;
+    this._runsErr = null; this._runsConfirm = null; this._runsErrs.clear();
     this.app.agents.list.actPanelOpen('runs');
   },
 
@@ -143,19 +143,28 @@ Object.assign(RunsPanel.prototype, {
   _runsRow(rv) {
     const members = rv.members || [];
     const cnt = runMemberCounts(members);
-    const row = domEl('div', 'runs-row');
+    const open = rv.state === 'open';
+    const row = domEl('div', 'runs-row' + (runNeedsHuman(rv) ? ' attn' : ''));
     row.dataset.runid = rv.id;
-    row.title = t('runs.row_title');
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.title = [rv.objective, t('runs.row_title')].filter(Boolean).join('\n');
 
-    row.appendChild(domEl('div', 'runs-short', rv.short || ''));
-    row.appendChild(domEl('div', 'runs-obj', rv.objective || ''));
+    row.appendChild(domEl('div', 'runs-obj', (rv.objective || '').trim() || runTabName(rv)));
+    const pending = this._runsPendingOf(rv.id);
+    if (!pending) row.appendChild(this._runsMoreBtn('runs-more', at => this._runsMenu(rv, at)));
 
-    const st = domEl('div', 'runs-state st-' + (rv.state || ''), rv.state || '');
-    row.appendChild(st);
-
-    row.appendChild(domEl('div', 'runs-members', cnt.headless
+    if (!open) row.appendChild(domEl('div', 'runs-state st-' + (rv.state || ''), runStateLabel(rv.state)));
+    const total = cnt.headless
       ? t('runs.members_active_headless', { a: cnt.active, n: cnt.total, h: cnt.headless })
-      : t('runs.members_active', { a: cnt.active, n: cnt.total })));
+      : t('runs.members_active', { a: cnt.active, n: cnt.total });
+    const counts = open ? runRowCounts(members) : [];
+    const who = row.appendChild(domEl('div', 'runs-members', counts.length ? undefined : total));
+    who.title = total;
+    counts.forEach((c, i) => {
+      if (i) who.append(' · ');
+      who.appendChild(domEl('span', 'runs-n' + (c.human ? ' human' : ''), c.text));
+    });
 
     // FR-RVZ-3: 격리가 none 이면 표시하지 않는다 — 없는 것이 기본값이므로
     // 적어 두면 목록에서 눈에 띄는 것이 전부 같아진다.
@@ -166,111 +175,82 @@ Object.assign(RunsPanel.prototype, {
     const lv = members.some(m => m.contextLevel === 'critical') ? 'critical'
       : members.some(m => m.contextLevel === 'warn') ? 'warn' : '';
     // UX_AUDIT_FIX_SRS FR-UXF-100: 경고 표식은 아이콘이다(이전 글자 `⚠`).
-    if (lv) row.appendChild(domEl('div', 'runs-ctx lv-' + lv, ' ' + lv)).prepend(UIKit.icon('triangle-alert', { size: 'sm' }));
+    if (lv) row.appendChild(domEl('div', 'runs-ctx lv-' + lv, ' ' + (lv === 'critical' ? t('runs.ctx_critical') : t('runs.ctx_warn')))).prepend(UIKit.icon('triangle-alert', { size: 'sm' }));
 
     const ago = this._runAgo(runLastActivity(rv));
     row.appendChild(domEl('div', 'runs-ago', ago ? t('runs.ago', { ago }) : ''));
+    row.appendChild(domEl('div', 'runs-short', rv.short || ''));
 
-    // FR-DEL-6: 실패는 그 행에 남는다. 삭제 목표보다 앞에 두어 오른쪽 끝이
-    // 흔들리지 않는다 (FR-BGK-10 과 같은 자리).
-    if (this._runsDelErr && this._runsDelErr.runId === rv.id) {
-      row.appendChild(domEl('div', 'runs-err-inline', this._runsDelErr.msg));
-    }
-    const pending = this._runsPending === rv.id;
-    const confirming = this._runsConfirm === rv.id;
-    if (pending) row.appendChild(domEl('div', 'runs-deleting', this._runsPendingKind === 'close' ? t('runs.closing') : t('runs.deleting')));
-    else if (confirming) row.appendChild(this._runsConfirmEl(rv));
-    else {
-      /**
-       * FUI-04: **진행 중인 Run 을 기록을 잃지 않고 멈춘다.**
-       *
-       *   이전 동작: 유일한 출구가 `삭제` 였고 그것은 기록까지 지운다 —
-       *             "이 Run 을 멈추고 싶다" 와 "이 Run 을 잊고 싶다" 가
-       *             한 버튼이었다
-       *   새  동작: 열린 Run 에는 `종료` 가 함께 선다 (`POST /api/runs/close`)
-       *   이유:     서버는 `close` 를 이미 노출한다 — 없던 것은 화면뿐이었다.
-       *             종료는 정리까지 한다 (FR-RUN-6~9): 에이전트를 끝내고 탭을
-       *             닫고 worktree 를 거둔다
-       *
-       * 닫힌 Run 에는 두지 않는다 — 끝난 것을 또 끝내는 버튼은 뜻이 없다. 그 판정은
-       * 서버의 답이다 (SERVER_DRIVEN_ACTIONS_SRS R-g · FR-SDA-61).
-       *	이전 동작: 화면이 `rv.state==='open'` 으로 스스로 골랐다
-       */
-      if (actionOk(rv, RUN_ACTION_CLOSE)) row.appendChild(this._runsCloseBtn(rv));
-      if (actionOk(rv, RUN_ACTION_DELETE)) row.appendChild(this._runsDelBtn(rv));
-    }
+    const err = this._runsErrOf(rv.id);
+    if (err) row.appendChild(domEl('div', 'runs-err-inline', err));
+    if (pending) row.appendChild(domEl('div', 'runs-deleting', pending === 'close' ? t('runs.closing') : t('runs.deleting')));
+    else if (this._runsConfirm === rv.id) row.appendChild(this._runsConfirmEl(rv));
 
     // FR-RVZ-5: 모달이 닫히고, 현재 포커스 분할 칸에 새 탭이 생긴다.
     row.addEventListener('click', () => {
-      if (this._runsPending) return;
+      if (this._runsPendingOf(rv.id)) return;
       // FR-DEL-3·4: 확인이 열려 있으면 행을 건드리는 것은 **취소일 뿐**이다.
       if (this._runsConfirm) { this._runsConfirmSet(null); return }
-      this.app.layout.tabAdd.addTab(this.app.focused, 'run', { runId: rv.id, short: rv.short });
-      if (this.app.mobile.nav.actSheetLeave) this.app.mobile.nav.actSheetLeave();   // PANEL_TEMPLATE_SRS FR-PNT-15
+      this._runsOpen(rv);
+    });
+    row.addEventListener('contextmenu', e => {
+      e.preventDefault(); e.stopPropagation();
+      if (!this._runsPendingOf(rv.id)) this._runsMenu(rv, { x: e.clientX, y: e.clientY });
+    });
+    row.addEventListener('keydown', e => {
+      if (e.target !== row) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click() }
     });
     return row;
-  },
-
-  // FR-DEL-1·2: 항상 보인다 (터치에 hover 가 없다). 행 클릭으로 새지 않는다.
-  _runsDelBtn(rv) {
-    // FR-TIP-2: 툴팁은 영어다. 어느 Run 인지는 라벨 옆의 행이 이미 말한다.
-    return UIKit.button({ label: t('runs.delete'), title: TIP_RUNS_DEL, kind: 'danger', size: 'sm', cls: 'runs-del',
-      dataset: { runid: rv.id }, onClick: e => { e.stopPropagation(); this._runsConfirmSet(rv.id) } });
-  },
-
-  // FUI-04: 종료. **삭제와 나란히 서고 확인도 같은 규약이다** — 두 출구가
-  // 다른 모양이면 사용자가 어느 쪽이 무엇을 지우는지 배워야 한다.
-  _runsCloseBtn(rv) {
-    return UIKit.button({ label: t('runs.close'), title: TIP_RUNS_CLOSE, size: 'sm', cls: 'runs-close',
-      dataset: { runid: rv.id }, onClick: e => { e.stopPropagation(); this._runsConfirmSet(rv.id, 'close') } });
   },
 
   // FR-DEL-4: 확인은 행 안에서 한다 — 모달 위의 모달은 Escape 처리와 포커스
   // 관리를 복잡하게 만든다 (FR-BGK-4 와 같은 판단).
   _runsConfirmEl(rv) {
-    const wrap = domEl('div', 'runs-confirm');
     const closing = this._runsConfirmKind === 'close';
-    wrap.dataset.kind = closing ? 'close' : 'delete';
+    return this._runsConfirmBox(closing ? 'close' : 'delete', this._runsQuestion(rv, closing),
+      () => (closing ? this._runsClose(rv.id) : this._runsDelete(rv.id)), () => this._runsConfirmCancel(rv.id));
+  },
+
+  _runsQuestion(rv, closing) {
     // 삭제는 되돌릴 수 없다 (FR-DEL-7). 무엇이 함께 사라지는지 적는다.
     //
     // FUI-04: 종료는 **기록을 남긴다** — 그 차이가 두 출구의 전부이므로 확인
     // 문구가 그것을 말한다. 말하지 않으면 사용자는 안전한 쪽을 고를 수 없다.
     const open = rv.state === 'open';
     // R-d: 아직 보고하지 않은 멤버가 있으면 그 수를 밝힌다 — 종료는 그들을 기다리지 않는다.
-    wrap.appendChild(domEl('div', 'runs-q', closing
-      ? (rv.unreported ? t('runs.q_close_unreported', { n: rv.unreported }) : t('runs.q_close'))
-      : (open ? t('runs.q_delete_open') : t('runs.q_delete'))));
+    if (closing) return rv.unreported ? t('runs.q_close_unreported', { n: rv.unreported }) : t('runs.q_close');
+    return open ? t('runs.q_delete_open') : t('runs.q_delete');
+  },
+
+  _runsConfirmBox(kind, question, onYes, onNo) {
+    const closing = kind === 'close';
+    const wrap = domEl('div', 'runs-confirm');
+    wrap.dataset.kind = kind;
+    wrap.appendChild(domEl('div', 'runs-q', question));
     const yes = UIKit.button({ label: closing ? t('runs.close') : t('runs.delete'), title: closing ? TIP_RUNS_CLOSE_YES : TIP_RUNS_YES,
       kind: 'danger', size: 'sm', cls: 'runs-yes', onClick: e => {
-        e.stopPropagation();
-        if (closing) this._runsClose(rv.id); else this._runsDelete(rv.id);
+        e.stopPropagation(); onYes();
       } });
     const no = UIKit.button({ label: t('core.cancel'), title: TIP_RUNS_NO, size: 'sm', cls: 'runs-no',
-      onClick: e => { e.stopPropagation(); this._runsConfirmCancel(rv.id) } });
+      onClick: e => { e.stopPropagation(); onNo() } });
     wrap.appendChild(yes); wrap.appendChild(no);
     wrap.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
       e.preventDefault(); e.stopPropagation();
-      this._runsConfirmCancel(rv.id);
+      onNo();
     });
-    this._runsConfirmFocusKeep(rv.id);
     return wrap;
   },
 
   _runsConfirmCancel(runId) {
-    const back = this._runsConfirmKind === 'close' ? '.runs-close' : '.runs-del';
     this._runsConfirmSet(null);
-    this._runsFocus(runId, back);
-  },
-
-  _runsConfirmFocusKeep(runId) {
-    const cur = document.activeElement;
-    const sel = ['.runs-no', '.runs-yes'].find(s => cur && cur.matches('.runs-confirm ' + s));
-    if (sel) queueMicrotask(() => this._runsFocus(runId, sel));
+    this._runsFocus(runId, runId === RUNS_ENDED_ID ? '.runs-ended-del' : '.runs-more');
   },
 
   _runsFocus(runId, sel) {
-    const el = document.querySelector('#agents-body .runs-row[data-runid="' + CSS.escape(runId) + '"] ' + sel);
+    const row = document.querySelector('#agents-body [data-runid="' + CSS.escape(runId) + '"]');
+    const el = row && ((sel && row.querySelector(sel)) || row);
     if (el) el.focus();
   },
 
@@ -280,7 +260,7 @@ Object.assign(RunsPanel.prototype, {
   _runsConfirmSet(runId, kind) {
     this._runsConfirm = runId || null;
     this._runsConfirmKind = runId ? (kind || 'delete') : null;
-    this._runsDelErr = null;
+    this._runsErrs.clear();
     this._runsPanelPaint();
     if (runId) this._runsFocus(runId, '.runs-no');
   },
@@ -293,40 +273,21 @@ Object.assign(RunsPanel.prototype, {
    * 여기서 누른 것은 "지금 멈춘다" 이고, 그 뜻을 반만 전하면 버튼이 듣지 않는
    * 것으로 보인다.
    *
-   * 실패·성공 처리는 삭제와 **같은 자리**를 쓴다 (`_runsDelErr`·`_runsRefresh`)
+   * 실패·성공 처리는 삭제와 **같은 자리**를 쓴다 (`_runsSettled`)
    * — 두 출구의 오류 표시가 갈리면 한쪽만 고쳐진다.
    */
   async _runsClose(runId) {
-    this._runsConfirm = null; this._runsConfirmKind = null; this._runsDelErr = null;
-    this._runsPending = runId; this._runsPendingKind = 'close';
-    this._runsPanelPaint();
+    this._runsBusy(runId, 'close');
     const r = await apiPost(RUNS_CLOSE_API, { runId, force: true });
-    let msg = '';
-    if (!r.ok) {
-      msg = apiErrText(r, t('runs.close_fail'));
-    }
-    this._runsPending = null; this._runsPendingKind = null;
-    if (msg) this._runsDelErr = { runId, msg };
-    else await this._runsRefresh();
-    // 응답을 기다리는 사이에 모달이 닫혔을 수 있다 — 그때 그리면 되살아난다.
-    this._runsPanelPaint();
+    await this._runsSettled(runId, r.ok ? '' : apiErrText(r, t('runs.close_fail')));
   },
 
   // FR-DEL-5: DELETE /api/runs/{id}. 성공하면 목록만 다시 받는다 — 모달은 열린
   // 채로 남고, 빈 목록 안내는 그 갱신이 따라온다.
   async _runsDelete(runId) {
-    this._runsConfirm = null; this._runsConfirmKind = null; this._runsDelErr = null;
-    this._runsPending = runId; this._runsPendingKind = 'delete';
-    this._runsPanelPaint();
-    let ok = false, msg = '';
+    this._runsBusy(runId, 'delete');
     const r = await apiDel(RUNS_API + '/' + encodeURIComponent(runId));
-    ok = r.ok;
-    if (!ok) msg = apiErrText(r, t('runs.delete_fail'));
-    this._runsPending = null; this._runsPendingKind = null;
-    if (!ok) this._runsDelErr = { runId, msg };
-    else await this._runsRefresh();
-    // 응답을 기다리는 사이에 모달이 닫혔을 수 있다 — 그때 그리면 되살아난다.
-    this._runsPanelPaint();
+    await this._runsSettled(runId, r.ok ? '' : apiErrText(r, t('runs.delete_fail')));
   },
 
   // ── 탭 (FR-RVZ-6~9) ──

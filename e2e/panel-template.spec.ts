@@ -197,17 +197,19 @@ test.describe('모바일 Activity — 누른 뒤 (FR-PNT-15~17)', () => {
     await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
     await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
     const row = page.locator(`#agents-panel .runs-row[data-runid="${RUN.id}"]`);
+    await page.locator('#agents-panel .runs-ended-fold').click();
     await expect(row).toBeVisible({ timeout: 10000 });
 
-    await row.locator('.runs-del').click();
-    await expect(row.locator('.runs-del')).toHaveCount(0);
+    await row.locator('.runs-more').click();
+    await page.locator('.row-menu [data-id="delete"]').click();
+    await expect(row.locator('.runs-confirm')).toBeVisible();
     await row.locator('.runs-short').click();
     await expect(panel(page)).toHaveClass(/open/);
-    await expect(row.locator('.runs-del')).toHaveCount(1);
+    await expect(row.locator('.runs-confirm')).toHaveCount(0);
 
     await row.locator('.runs-short').click();
     await expect(panel(page)).not.toHaveClass(/open/);
-    await expect(page.locator('#area .pn-tab.active')).toContainText(RUN.short);
+    await expect(page.locator('#area .pn-tab.active')).toContainText(RUN.objective);
   });
 
   test('TC-PNT-12: 데스크톱에서는 에이전트 카드를 눌러도 패널이 열린 채다', async ({ page }) => {

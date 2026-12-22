@@ -40,7 +40,7 @@ body:not(.mobile) #agents-handle{display:block}
    지금 — 둘 다 없다 / 이유 — 채팅은 메인 패널로 옮겨 이 자리에 없고(CHAT_WINDOW_SRS D-7), 사용량은 레일에서 요약만 보인다(아래). */
 #agents-panel[data-rail] :is(.ag-tab-name,
   .ag-sec-empty,.ag-state,.ag-detail,.ag-usage,.ag-sub,
-  .bg-row > :not(.bg-name),.runs-row > :not(.runs-short)){display:none}
+  .bg-row > :not(.bg-name),.runs-row > :not(.runs-short),.runs-ended){display:none}
 /* PEER_CHAT_SRS FR-PCH-82: 레일에서는 탭 넷이 아이콘으로 세로로 선다 — 눕는 머리·탭의 높이·활성 띠는
    패널 템플릿이 정한다 (PANEL_TEMPLATE_SRS FR-PNT-8). */
 #agents-panel[data-rail] .ag-tab-icon{font-size:var(--fs-lg)}

@@ -157,6 +157,14 @@ async function openList(page: Page) {
 
 const runRow = (page: Page, id: string) => page.locator(`#agents-panel .runs-row[data-runid="${id}"]`);
 
+async function pickRowMenu(page: Page, id: string, item: 'open' | 'close' | 'delete') {
+  await runRow(page, id).locator('.runs-more').click();
+  await page.locator(`.row-menu .ui-menu-item[data-id="${item}"]`).click();
+}
+
+const menuIds = (page: Page) =>
+  page.locator('.row-menu .ui-menu-item').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+
 // 활성 창의 탭 개수. 새 탭이 생겼는지/안 생겼는지를 세는 유일한 자리다.
 function tabCount(page: Page) {
   return page.evaluate(() => {
@@ -206,17 +214,18 @@ test.describe('Run 시각화 (묶음 V)', () => {
     const before = await tabCount(page);
 
     await openList(page);
-    await expect(page.locator('#agents-panel .runs-row')).toHaveCount(2);
+    await expect(page.locator('#agents-panel .runs-row')).toHaveCount(1);
+    await expect(page.locator('#agents-panel .runs-ended-fold')).toHaveText('끝난 Run 1');
     await runRow(page, RUN_A).click();
 
     // FR-ACT-2: 조회는 남의 동작에 닫히지 않는다 — 탭이 열려도 목록은 산다.
     await expect(page.locator('#agents-panel.open')).toBeVisible();
     expect(await tabCount(page)).toBe(before + 1);
 
-    // FR-RVZ-8: 이름은 `Run <short>` 다.
+    // FR-RVZ-8 (개정 UX_RUN_TELEGRAM_SRS FR-URT-12): 이전 `Run <short>` / 지금 목적의 앞부분 / 이유 id 만으로는 어느 Run 인지 알 수 없다.
     const tabs = await runTabs(page);
     expect(tabs).toHaveLength(1);
-    expect(tabs[0].name).toBe('Run a1b2');
+    expect(tabs[0].name).toBe('토론으로 초안을 다듬는다');
     expect(tabs[0].runId).toBe(RUN_A);
 
     // FR-RVZ-10: 네 영역이 전부 그려진다.
@@ -521,29 +530,23 @@ test.describe('FUI-04 — Run 의 출구', () => {
     await waitForInit(page);
     await openList(page);
 
-    await expect(runRow(page, RUN_A).locator('.runs-close')).toHaveCount(1);
-    // 끝난 것을 또 끝내는 버튼은 뜻이 없다.
-    await expect(runRow(page, RUN_B).locator('.runs-close')).toHaveCount(0);
-    // 삭제는 둘 다에 남는다 — 종료가 삭제를 대신하지 않는다.
-    await expect(runRow(page, RUN_A).locator('.runs-del')).toHaveCount(1);
-    await expect(runRow(page, RUN_B).locator('.runs-del')).toHaveCount(1);
+    await page.locator('#agents-panel .runs-ended-fold').click();
+    await runRow(page, RUN_A).locator('.runs-more').click();
+    expect(await menuIds(page)).toEqual(['open', 'close', 'delete']);
+    await page.keyboard.press('Escape');
+    // 끝난 것을 또 끝내는 동작은 뜻이 없다. 삭제는 둘 다에 남는다.
+    await runRow(page, RUN_B).locator('.runs-more').click();
+    expect(await menuIds(page)).toEqual(['open', 'delete']);
   });
 
-  test('TC-UXR-7: 삭제는 위험 모양이고 종료와 떨어져 선다 (UX-09)', async ({ page }) => {
+  test('TC-UXR-7: 메뉴에서 삭제만 위험 모양이다 (UX-09)', async ({ page }) => {
     const a = graphA();
     await mockRuns(page, listOf(a), { [RUN_A]: a });
     await waitForInit(page);
     await openList(page);
-    const row = runRow(page, RUN_A);
-    await expect(row.locator('.runs-del')).toHaveClass(/ui-btn-danger/);
-    await expect(row.locator('.runs-close')).not.toHaveClass(/ui-btn-danger/);
-    const g = await row.evaluate((el) => {
-      const c = el.querySelector('.runs-close')!.getBoundingClientRect();
-      const d = el.querySelector('.runs-del')!.getBoundingClientRect();
-      return { gap: d.left - c.right, sameLine: Math.abs(d.top - c.top) < 1 };
-    });
-    expect(g.sameLine, JSON.stringify(g)).toBe(true);
-    expect(g.gap, JSON.stringify(g)).toBeGreaterThanOrEqual(16);
+    await runRow(page, RUN_A).locator('.runs-more').click();
+    await expect(page.locator('.row-menu [data-id="delete"]')).toHaveClass(/danger/);
+    await expect(page.locator('.row-menu [data-id="close"]')).not.toHaveClass(/danger/);
   });
 
   test('V-FUI-4b: 종료는 확인을 거치고 그 문구가 삭제와 다르다', async ({ page }) => {
@@ -553,7 +556,7 @@ test.describe('FUI-04 — Run 의 출구', () => {
     await waitForInit(page);
     await openList(page);
 
-    await runRow(page, RUN_A).locator('.runs-close').click();
+    await pickRowMenu(page, RUN_A, 'close');
     const confirm = runRow(page, RUN_A).locator('.runs-confirm');
     await expect(confirm).toHaveAttribute('data-kind', 'close');
     // **기록이 남는다** 는 것이 두 출구의 차이 전부다 — 문구가 그것을 말한다.
@@ -575,7 +578,7 @@ test.describe('FUI-04 — Run 의 출구', () => {
     await mockRuns(page, listOf(a).map((r) => ({ ...r, unreported: 3 })), { [RUN_A]: a });
     await waitForInit(page);
     await openList(page);
-    await runRow(page, RUN_A).locator('.runs-close').click();
+    await pickRowMenu(page, RUN_A, 'close');
     await expect(runRow(page, RUN_A).locator('.runs-confirm .runs-q')).toContainText('3명');
   });
 
@@ -585,16 +588,16 @@ test.describe('FUI-04 — Run 의 출구', () => {
     await waitForInit(page);
     await openList(page);
 
-    await runRow(page, RUN_A).locator('.runs-del').click();
+    await pickRowMenu(page, RUN_A, 'delete');
     const confirm = runRow(page, RUN_A).locator('.runs-confirm');
     await expect(confirm).toHaveAttribute('data-kind', 'delete');
     await expect(confirm.locator('.runs-q')).toContainText('기록도 함께 사라집니다');
   });
 
   const CONFIRM_KINDS = [
-    { open: '.runs-close', yes: '종료', api: '/api/runs/close' },
-    { open: '.runs-del', yes: '삭제', api: '' },
-  ];
+    { open: 'close', yes: '종료' },
+    { open: 'delete', yes: '삭제' },
+  ] as const;
 
   async function expectConfirmInside(page: Page, yesLabel: string) {
     const confirm = runRow(page, RUN_A).locator('.runs-confirm');
@@ -632,12 +635,12 @@ test.describe('FUI-04 — Run 의 출구', () => {
       await openList(page);
       await page.locator('#agents-panel').evaluate((el, w) => (el as HTMLElement).style.setProperty('--ag-w', w + 'px'), width);
       for (const k of CONFIRM_KINDS) {
-        await runRow(page, RUN_A).locator(k.open).click();
+        await pickRowMenu(page, RUN_A, k.open);
         await expectConfirmInside(page, k.yes);
         await runRow(page, RUN_A).locator('.runs-no').click();
         await expect(runRow(page, RUN_A).locator('.runs-confirm')).toHaveCount(0);
       }
-      await runRow(page, RUN_A).locator('.runs-close').click();
+      await pickRowMenu(page, RUN_A, 'close');
       await runRow(page, RUN_A).locator('.runs-yes').click();
       await expect.poll(() => posts.length).toBe(1);
     });
@@ -651,7 +654,7 @@ test.describe('FUI-04 — Run 의 출구', () => {
       await page.locator('[data-m-tab="agents"], [data-m-tab="act"]').first().click();
       await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
       for (const k of CONFIRM_KINDS) {
-        await runRow(page, RUN_A).locator(k.open).click();
+        await pickRowMenu(page, RUN_A, k.open);
         await expectConfirmInside(page, k.yes);
         await runRow(page, RUN_A).locator('.runs-no').click();
         await expect(runRow(page, RUN_A).locator('.runs-confirm')).toHaveCount(0);
@@ -666,7 +669,7 @@ test.describe('FUI-04 — Run 의 출구', () => {
     const posts = captureRunPost(page, '/api/runs/close');
     await waitForInit(page);
     await openList(page);
-    await runRow(page, RUN_A).locator('.runs-close').click();
+    await pickRowMenu(page, RUN_A, 'close');
     await expect(runRow(page, RUN_A).locator('.runs-no')).toBeFocused();
 
     list[0].objective = '다시 그려진 목적';
@@ -676,9 +679,120 @@ test.describe('FUI-04 — Run 의 출구', () => {
 
     await page.keyboard.press('Escape');
     await expect(runRow(page, RUN_A).locator('.runs-confirm')).toHaveCount(0);
-    await expect(runRow(page, RUN_A).locator('.runs-close')).toBeFocused();
+    await expect(runRow(page, RUN_A).locator('.runs-more')).toBeFocused();
     await expect(page.locator('#agents-panel.open')).toBeVisible();
     expect(posts).toHaveLength(0);
+  });
+
+  test('V-URT-2 (FR-URT-3): 메뉴는 단추 · 우클릭 · 길게 누르기로 열리고 열기가 대시보드를 연다', async ({ page }) => {
+    const a = graphA();
+    await mockRuns(page, listOf(a), { [RUN_A]: a });
+    await waitForInit(page);
+    await openList(page);
+    const ids = ['open', 'close', 'delete'];
+    await runRow(page, RUN_A).click({ button: 'right' });
+    expect(await menuIds(page)).toEqual(ids);
+    await page.keyboard.press('Escape');
+    await runRow(page, RUN_A).locator('.runs-obj').dispatchEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 });
+    expect(await menuIds(page)).toEqual(ids);
+    await page.keyboard.press('Escape');
+    await pickRowMenu(page, RUN_A, 'open');
+    await expect(page.locator('#area .run-view.vis')).toBeVisible();
+  });
+
+  test('V-URT-2 (FR-URT-5): 하나를 종료하는 동안 다른 행이 열린다', async ({ page }) => {
+    const a = graphA(), b = { ...graphB(), state: 'open' };
+    await mockRuns(page, listOf(a, b), { [RUN_A]: a, [RUN_B]: b });
+    let free = () => {};
+    const held = new Promise<void>((r) => { free = r });
+    await page.route('**/api/runs/close', async (route) => { await held; await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) });
+    await waitForInit(page);
+    await openList(page);
+    await pickRowMenu(page, RUN_A, 'close');
+    await runRow(page, RUN_A).locator('.runs-yes').click();
+    await expect(runRow(page, RUN_A).locator('.runs-deleting')).toHaveText('종료 중…');
+    await expect(runRow(page, RUN_B).locator('.runs-deleting')).toHaveCount(0);
+    await runRow(page, RUN_B).click();
+    await expect(page.locator('#area .run-view.vis .run-summary')).toContainText('리팩터 검토');
+    free();
+    await expect(runRow(page, RUN_A).locator('.runs-deleting')).toHaveCount(0);
+  });
+
+  test('V-URT-2 (FR-URT-4): 대시보드 요약 줄의 메뉴에서 종료한다', async ({ page }) => {
+    const a = graphA();
+    await mockRuns(page, listOf(a).map((r) => ({ ...r, unreported: 3 })), { [RUN_A]: a });
+    const posts = captureRunPost(page, '/api/runs/close');
+    await waitForInit(page);
+    await openList(page);
+    await runRow(page, RUN_A).click();
+    const view = page.locator('#area .run-view.vis');
+    await view.locator('.run-sum-more').click();
+    expect(await menuIds(page)).toEqual(['close', 'delete']);
+    await page.locator('.row-menu [data-id="close"]').click();
+    await expect(view.locator('.run-end .runs-q')).toContainText('3명');
+    await expect(view.locator('.run-end .runs-no')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(view.locator('.run-end .runs-confirm')).toHaveCount(0);
+    await expect(view.locator('.run-sum-more')).toBeFocused();
+    await view.locator('.run-sum-more').click();
+    await page.locator('.row-menu [data-id="close"]').click();
+    await view.locator('.run-end .runs-yes').click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]).toEqual({ runId: RUN_A, force: true });
+  });
+
+  test('V-URT-3 (FR-URT-10·11): 끝난 Run 은 접혀 있고, 모두 삭제는 개수를 묻고 지운다', async ({ page }) => {
+    const a = graphA(), b = graphB();
+    await mockRuns(page, listOf(a, b), { [RUN_A]: a, [RUN_B]: b });
+    const dels: string[] = [];
+    await page.route('**/api/runs/' + RUN_B, (route) => { dels.push(route.request().method()); return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) });
+    await waitForInit(page);
+    await openList(page);
+    await expect(page.locator('#agents-panel .ag-tab[data-sec="runs"] .ag-tab-n')).toHaveText('1');
+    await expect(runRow(page, RUN_B)).toHaveCount(0);
+    await page.locator('#agents-panel .runs-ended-fold').click();
+    await expect(runRow(page, RUN_B)).toBeVisible();
+    await expect(page.locator('#agents-panel .runs-ended-fold')).toBeFocused();
+    await page.locator('#agents-panel .runs-ended-del').click();
+    await expect(page.locator('#agents-panel .runs-ended .runs-q')).toContainText('1개');
+    expect(dels).toEqual([]);
+    await page.locator('#agents-panel .runs-ended .runs-yes').click();
+    await expect.poll(() => dels).toEqual(['DELETE']);
+  });
+
+  test('V-URT-3 (FR-URT-12·13): 첫 줄은 목적, 둘째 줄은 사람 차례가 먼저다', async ({ page }) => {
+    const a = graphA();
+    await mockRuns(page, listOf(a), { [RUN_A]: a });
+    await waitForInit(page);
+    await openList(page);
+    const row = runRow(page, RUN_A);
+    await expect(row).toHaveClass(/attn/);
+    await expect(row.locator('.runs-members')).toHaveText('기다림 1 · 작업 중 3');
+    const g = await row.evaluate((el) => {
+      const top = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+      return { obj: top('.runs-obj').bottom, who: top('.runs-members').top, id: top('.runs-short').top, more: top('.runs-more').top, objTop: top('.runs-obj').bottom };
+    });
+    expect(g.who, JSON.stringify(g)).toBeGreaterThanOrEqual(g.obj - 1);
+    expect(g.id, JSON.stringify(g)).toBeGreaterThanOrEqual(g.obj - 1);
+    expect(g.more, JSON.stringify(g)).toBeLessThan(g.obj);
+  });
+
+  test('V-URT-4 (FR-URT-15): Tab 으로 행에 닿고 Enter 로 열며, 다시 그려도 포커스가 남는다', async ({ page }) => {
+    const a = graphA();
+    const list = listOf(a);
+    await mockRuns(page, list, { [RUN_A]: a });
+    await waitForInit(page);
+    await openList(page);
+    await page.locator('#agents-panel .ag-collapse').focus();
+    await page.keyboard.press('Tab');
+    await expect(runRow(page, RUN_A)).toBeFocused();
+    expect(await runRow(page, RUN_A).evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid');
+    list[0].objective = '다시 그려진 목적';
+    await page.evaluate(() => (window as any).app.testing.runsPanel()._runsRefresh());
+    await expect(runRow(page, RUN_A).locator('.runs-obj')).toHaveText('다시 그려진 목적');
+    await expect(runRow(page, RUN_A)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#area .run-view.vis')).toBeVisible();
   });
 
   test('V-FUI-4d: 붙어 있는 멤버 카드에만 분리가 서고, 누르면 detach 가 나간다',
@@ -871,7 +985,7 @@ test.describe('묶음 D — Run 삭제 (FR-DEL-*)', () => {
     const tabsBefore = await page.locator('.pn-tab').count();
 
     // FR-DEL-3: 첫 클릭은 확인이다.
-    await row.locator('.runs-del').click();
+    await pickRowMenu(page, runId, 'delete');
     await expect(row.locator('.runs-confirm')).toBeVisible();
     // FR-DEL-2: 여기까지 탭이 하나도 늘지 않았다 — 대시보드가 열리지 않았다.
     expect(await page.locator('.pn-tab').count()).toBe(tabsBefore);

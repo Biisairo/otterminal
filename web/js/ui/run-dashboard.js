@@ -24,7 +24,8 @@ Object.assign(RunsPanel.prototype, {
     const d = v.data;
     const members = this._runTreeOrder(d.members || [], v.tree);
     const pos = this._runLayout(members.length);
-    this._runPaintSummary(v.root, d, members);
+    this._runPaintSummary(v, d, members);
+    this._runPaintEnd(v);
     this._runPaintRecover(v.root, d);
     this._runPaintRoom(v.root, d);
     this._runPaintTree(v.root, v.tree, d, v.issues, () => this._runIssuesRefresh(v));
@@ -56,8 +57,9 @@ Object.assign(RunsPanel.prototype, {
 
   // FR-RVZ-10: 요약. 도해의 `패턴` 행은 그리지 않는다 — Run 레코드에 패턴 필드가
   // 없고, 시각화에만 있는 정보를 만들지 않는다 (NFR-RVZ-4, SRS §3.5.3 판정).
-  _runPaintSummary(root, d, members) {
-    const el = root.querySelector('.run-summary');
+  _runPaintSummary(v, d, members) {
+    const el = v.root.querySelector('.run-summary');
+    const end = this._runsEndItems(d, kind => this._runEndAsk(v, kind));
     const headless = members.filter(m => m.headless).length;
     const parts = [
       // 짧은 id 는 서버가 싣는다 — 없으면 `Run` 만 쓴다 (SERVER_DRIVEN_ACTIONS_SRS K-l).
@@ -69,7 +71,7 @@ Object.assign(RunsPanel.prototype, {
       ['ago', t('runs.elapsed', { ago: this._runAgo(d.createdAt) })],
       ['members', headless ? t('runs.member_count_headless', { n: members.length, h: headless }) : t('runs.member_count', { n: members.length })],
     ].filter(p => p[1]);
-    paintIfChanged(el, parts.map(p => p[1]).join('|'), () => {
+    paintIfChanged(el, parts.map(p => p[1]).concat(end.map(i => i.id)).join('|'), () => {
       el.innerHTML = '';
       for (const [cls, text] of parts) {
         const div = domEl('div', 'run-sum-' + cls, text);
@@ -77,6 +79,7 @@ Object.assign(RunsPanel.prototype, {
         if (cls === 'obj') div.title = d.objective;
         el.appendChild(div);
       }
+      if (end.length) el.appendChild(this._runsMoreBtn('run-sum-more', at => UIKit.menu(end, { at, cls: 'row-menu' })));
     });
   },
 
