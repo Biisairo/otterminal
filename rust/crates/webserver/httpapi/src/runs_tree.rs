@@ -75,7 +75,7 @@ impl Serialize for TreeNode {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         Embed {
             inner: &self.gm,
-            hide: &["recoverable"],
+            hide: &["recoverable", "summary"],
             outer: TreeOuter {
                 run_id: &self.run_id,
                 parent: &self.parent,

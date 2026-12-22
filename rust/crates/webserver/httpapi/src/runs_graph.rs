@@ -74,6 +74,8 @@ pub(crate) struct GraphMember {
     pub(crate) actions: Actions,
     #[serde(skip_serializing_if = "is_empty")]
     pub(crate) outcome: String,
+    #[serde(skip_serializing_if = "is_empty")]
+    pub(crate) summary: String,
     #[serde(skip_serializing_if = "is_false")]
     pub(crate) recoverable: bool,
     #[serde(skip_serializing_if = "is_empty")]
@@ -273,6 +275,7 @@ impl Server {
                 state: self.graph_member_state(m),
                 actions: member_actions(m),
                 outcome: m.outcome.clone(),
+                summary: m.summary.clone(),
                 recoverable: open && self.recoverable(&member_target(m)),
                 context_ratio: m.context.context_ratio,
                 context_level: m.context.context_level.clone(),

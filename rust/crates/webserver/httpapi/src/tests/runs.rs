@@ -808,6 +808,35 @@ fn report_done(env: &RunEnv, tool: &str) {
         .unwrap();
 }
 
+#[tokio::test]
+async fn graph_carries_the_report_summary_and_tree_does_not() {
+    let env = run_env(true, |_| {});
+    let (code, out) = post(
+        &env,
+        "/api/runs",
+        r#"{"objective":"트리","projection":"dedicated-window","windowId":"win-1","tree":"o/r#1","toolId":"tool-c"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{out}");
+    let id = s(&out["id"]);
+    let root = tree_member(&env, &id, "tab-a", "t#1", "o/r#1", "", false).await;
+    let root_id = s(&root["id"]);
+    tree_member(&env, &id, "tab-b", "t#1›2", "o/r#2", &root_id, false).await;
+    report_done(&env, "tool-b");
+
+    let (code, graph) = get_json(&env, &format!("/api/runs/{id}/graph")).await;
+    assert_eq!(code, 200, "{graph}");
+    let members = graph["members"].as_array().unwrap();
+    assert_eq!(members.len(), 2, "{graph}");
+    assert!(members[0].get("summary").is_none(), "{graph}");
+    assert_eq!(members[1]["summary"], "끝", "{graph}");
+
+    let (code, tree) = get_json(&env, "/api/runs/tree?ref=o%2Fr%231").await;
+    assert_eq!(code, 200, "{tree}");
+    assert_eq!(tree["nodes"].as_array().map(Vec::len), Some(2), "{tree}");
+    assert!(!tree.to_string().contains("\"summary\""), "{tree}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn per_branch_tree_branches_get_own_worktree_and_close_after_merge() {
     let Some((env, repo, _home)) = isolated_env() else {
