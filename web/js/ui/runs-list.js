@@ -68,6 +68,8 @@ Object.assign(RunsPanel.prototype, {
   _runsOpen(rv) {
     this.app.layout.tabAdd.addTab(this.app.focused, 'run', { runId: rv.id, short: rv.short, objective: rv.objective });
     if (this.app.mobile.nav.actSheetLeave) this.app.mobile.nav.actSheetLeave();
+    const agents = this.app.agents, panel = document.getElementById('agents-panel');
+    if (panel && agents.agentsPanelOpen() && getComputedStyle(panel).position === 'fixed') agents.setAgentsPanelOpen(false);
   },
 
   _runsMoreBtn(cls, open) {
