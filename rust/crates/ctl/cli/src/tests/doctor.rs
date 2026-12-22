@@ -229,3 +229,24 @@ fn environment_accepts_private_home() {
     let (fail, out) = environment_report(0o700);
     assert_eq!(fail, 0, "{out}");
 }
+
+#[cfg(unix)]
+#[test]
+fn environment_creates_missing_home_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    let home = d.path().join("fresh");
+    let mut out = Vec::new();
+    let mut r = CheckReport::new(&mut out);
+    crate::doctor::doctor_environment(
+        &mut r,
+        otter_shared_platform::current(),
+        home.to_str().unwrap(),
+    );
+    let fail = r.fail;
+    drop(r);
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(fail, 0, "{out}");
+    let mode = std::fs::metadata(&home).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o700, "{out}");
+}

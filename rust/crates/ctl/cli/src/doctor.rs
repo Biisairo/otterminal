@@ -144,7 +144,7 @@ pub(crate) fn doctor_environment(r: &mut CheckReport<'_>, p: &Platform, home: &s
     r.info(format!("로그 기본 경로  = {}", default_log_file(home)));
     r.info(format!("실행 확장자     = {}", quote(p.paths.exe_suffix())));
     // doctor 는 홈이 없는 상태에서도 돌 수 있어야 하므로 여기서도 만든다 — 없는 것은 실패가 아니다.
-    if let Err(e) = mkdir_all(home) {
+    if let Err(e) = crate::start::mkdir_all(home, crate::start::HOME_PERM) {
         r.bad(format!("홈을 만들지 못했습니다: {}", go_error_string(&e)));
         return;
     }

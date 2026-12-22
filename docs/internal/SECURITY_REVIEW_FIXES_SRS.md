@@ -223,6 +223,8 @@ no-referrer` 때문에 브라우저가 폼 POST 의 `Origin` 을 `null` 로 보�
 
 **FR-SRF-14** `doctor` 는 홈의 권한이 `0700` 이 아니면 그 사실과 고치는 명령을 보여야 한다.
 
+**FR-SRF-15** `doctor` 는 홈이 없어서 만들 때 `0700` 으로 만들어야 한다. POSIX 에만 해당한다.
+
 ### 3.3 묶음 M — 문서 렌더
 
 **FR-SRF-20** Markdown 렌더의 정화는 `<style>`·`<form>`·`<input>`·`<button>`·`<select>`·
@@ -302,6 +304,7 @@ no-referrer` 때문에 브라우저가 폼 POST 의 `Origin` 을 `null` 로 보�
 | TC-SRF-22 | 권한을 바꿀 수 없는 홈 → 경고 한 줄, 기동은 성공 |
 | TC-SRF-23 | 회전한 `server.log.1` 이 `0600` |
 | TC-SRF-24 | `doctor` 가 `0755` 홈에서 그 사실과 `chmod 700` 을 보인다 |
+| TC-SRF-25 | 홈이 없는 상태의 `doctor` → 홈이 `0700` 으로 생기고 환경 검사에 실패가 없다 |
 
 ### 4.3 묶음 M (e2e `doc-render.spec.ts`)
 
@@ -363,3 +366,4 @@ no-referrer` 때문에 브라우저가 폼 POST 의 `Origin` 을 `null` 로 보�
 | 2026-12-22 | 초안. 보안 검토의 재현 결과(§2)와 요구사항 |
 | 2026-12-22 | 승인. 미해결 질문 여섯을 권장안대로 닫아 결정 D-SRF-1~6 으로 옮겼다 |
 | 2026-12-22 | 구현 완료. 묶음 X: `reqgate.rs` 의 `foreign_read`·`protect_api_response`, `serve.rs` 가 한 자리에서 싣는다. 묶음 H: `platform` 의 `restrict_dir`·`loose_perm`, `start.rs` 의 `tighten_home`, `logcap.rs`, `doctor.rs`. 묶음 M: `doc-render.js` 의 정화 설정, `docFixHeadings` 의 접두, `.dr-body` 의 `contain: paint`. 시험: `tests/gate.rs`·`tests/start.rs`·`tests/logcap.rs`·`tests/doctor.rs`·`platform/atomic/tests.rs`·`e2e/security-review-fixes.spec.ts`. **구현 중 결정**: Go 기준선 골든 시험은 새 헤더 둘(`nosniff`·CORP)을 양쪽에서 빼고 견준다 — 그 헤더는 `tests/gate.rs` 가 모든 `/api/*` 응답에서 직접 확인한다. TC-SRF-3(101 응답)과 TC-SRF-22(권한을 바꿀 수 없는 실제 홈)는 자동 시험이 없다 — 앞의 것은 `serve_addr` 가 101 을 헤더 삽입 앞에서 돌려보내는 코드로, 뒤의 것은 없는 경로로 실패를 대신 쟀다 |
+| 2026-12-22 | FR-SRF-15·TC-SRF-25 추가. 이전: `doctor` 가 없는 홈을 `0755` 로 만들고 FR-SRF-14 의 검사로 그 홈을 실패로 보고했다. 새: `0700` 으로 만든다. 이유: 홈이 없는 기계에서 `doctor` 가 늘 실패했다 (v2.0.8 의 `linux-runtime` 게이트가 찾았다) |
