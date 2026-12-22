@@ -236,7 +236,7 @@ Object.assign(RunsPanel.prototype, {
     const foot = svgEl('text', { x: tx, y: p.y + 54 });
     foot.appendChild(runTreeSpan('run-tree-state', n.state || ''));
     if (active && n.contextRatio) foot.appendChild(runTreeSpan('run-tree-ctx', Math.round(n.contextRatio * 100) + '%', '8'));
-    if (n.leaf) foot.appendChild(runTreeSpan('run-tree-leaf', t('runs.tree_leaf'), '8'));
+    if (n.leaf && n.state === 'working') foot.appendChild(runTreeSpan('run-tree-leaf', t('runs.tree_leaf'), '8'));
     g.appendChild(foot);
     if (n.recoverable) g.appendChild(this._runTreeRecoverEl(n, p)); // RUN_RECOVERY_SRS FR-RRC-31
     if (!active) return g;
