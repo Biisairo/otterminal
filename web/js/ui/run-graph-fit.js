@@ -7,7 +7,11 @@
 // 계층형 고정 배치의 치수. 전부 viewBox 좌표다 — 뷰포트 크기와 무관하므로
 // 같은 Run 은 어떤 창에서도 같은 모양으로 그려진다 (FR-RVZ-11).
 const RUN_NODE_W = 112;
-const RUN_NODE_H = 52;
+const RUN_NODE_H = 66;
+const RUN_NODE_ROLE_DY = 21;
+const RUN_NODE_SUB_DY = 36;
+const RUN_NODE_CTX_DY = 52;
+const RUN_NODE_ROLE_UNITS = 16;
 const RUN_COORD_Y = 24;
 const RUN_ROW_Y = 168;
 const RUN_MIN_W = 720;

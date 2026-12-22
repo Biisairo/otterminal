@@ -265,10 +265,10 @@ Object.assign(RunsPanel.prototype, {
     g.appendChild(svgEl('rect', {
       class: 'run-node-box', x, y, width: RUN_NODE_W, height: RUN_NODE_H, rx: 5,
     }));
-    const role = svgEl('text', { class: 'run-node-role', x: cx, y: y + 21, 'text-anchor': 'middle' });
-    role.textContent = m.role || (m.coord ? t('runs.coordinator') : t('runs.no_role_paren'));
+    const role = svgEl('text', { class: 'run-node-role', x: cx, y: y + RUN_NODE_ROLE_DY, 'text-anchor': 'middle' });
+    role.textContent = runTreeClip(m.role || (m.coord ? t('runs.coordinator') : t('runs.no_role_paren')), RUN_NODE_ROLE_UNITS);
     g.appendChild(role);
-    const sub = svgEl('text', { class: 'run-node-sub', x: cx, y: y + 36, 'text-anchor': 'middle' });
+    const sub = svgEl('text', { class: 'run-node-sub', x: cx, y: y + RUN_NODE_SUB_DY, 'text-anchor': 'middle' });
     sub.textContent = m.coord ? '' : [m.agent, m.state].filter(Boolean).join(' · ');
     g.appendChild(sub);
 
@@ -292,7 +292,7 @@ Object.assign(RunsPanel.prototype, {
       // FR-RCX-4: 게이지 옆에 **숫자**도 적는다. 4px 막대만으로는 "얼마나" 를
       // 읽을 수 없다 — 접수한 말("run 의 context 표기")이 그것이다.
       const pct = svgEl('text', {
-        class: 'run-node-ctx lv-' + m.contextLevel, x: cx, y: y + RUN_NODE_H - 13,
+        class: 'run-node-ctx lv-' + m.contextLevel, x: cx, y: y + RUN_NODE_CTX_DY,
         'text-anchor': 'middle',
       });
       pct.textContent = Math.round((m.contextRatio || 0) * 100) + '%';

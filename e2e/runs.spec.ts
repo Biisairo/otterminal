@@ -310,6 +310,38 @@ test.describe('Run 시각화 (묶음 V)', () => {
     await expect(view.locator('.run-card[data-member="m3"] .run-card-ctx.lv-critical')).toBeVisible();
   });
 
+  test('V-URT-6 (FR-URT-22): 노드의 역할·상태·맥락 글자 상자가 겹치지 않는다', async ({ page }) => {
+    const a = graphA();
+    const longRole = '아주-긴-역할-이름을-가진-구현-백엔드-담당';
+    const g = withActions({
+      ...a, coordinator: { contextRatio: 0.55, contextLevel: 'ok' },
+      members: [
+        ...a.members,
+        ...['m6', 'm7', 'm8'].map((id) => member(id, longRole, { state: 'waiting-children', contextRatio: 0.5, contextLevel: 'warn' })),
+      ],
+    });
+    await mockRuns(page, listOf(g), { [RUN_A]: g });
+    await waitForInit(page);
+    await openList(page);
+    await runRow(page, RUN_A).click();
+    const view = page.locator('#area .run-view.vis');
+    await expect(view.locator('.run-node')).toHaveCount(9);
+    await expect(view.locator('.run-node[data-node="m6"] title')).toContainText(longRole);
+    const bad = await view.locator('.run-graph').evaluate((root) => {
+      const texts = [...root.querySelectorAll('.run-node text')].filter((e) => e.textContent)
+        .map((e) => ({ t: e.textContent, r: e.getBoundingClientRect() }));
+      const out: string[] = [];
+      texts.forEach((x, i) => texts.slice(i + 1).forEach((y) => {
+        const w = Math.min(x.r.right, y.r.right) - Math.max(x.r.left, y.r.left);
+        const h = Math.min(x.r.bottom, y.r.bottom) - Math.max(x.r.top, y.r.top);
+        if (w > 0.5 && h > 0.5) out.push(`${x.t} × ${y.t} (${w.toFixed(1)}×${h.toFixed(1)})`);
+      }));
+      return { n: texts.length, out };
+    });
+    expect(bad.n).toBeGreaterThan(20);
+    expect(bad.out).toEqual([]);
+  });
+
   /**
    * ALERT_MOBILE_CONTEXT_SRS V-12 (FR-RCX-1·2·5) — **숫자가 툴팁 밖으로 나온다.**
    *
