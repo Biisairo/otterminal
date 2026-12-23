@@ -120,3 +120,58 @@ test('V-URT-8: 모바일은 목록으로 열리고, 고른 그림을 기억한�
   await page.reload();
   await expect(view.locator('.run-tree-svg')).toBeVisible();
 });
+
+test.describe('모바일 그림 보기의 터치', () => {
+  test.use({ hasTouch: true });
+
+  test('V-URT-8: 미니맵이 없고 배율 단추는 영역 밖이며, 한 손가락은 화면을 스크롤하고 두 손가락은 확대하고 옮긴다', async ({ page }) => {
+    const view = await openTree(page, treeNodes(30), { mode: 'mobile', viewport: { width: 375, height: 812 } });
+    await view.locator('.run-tree-view [data-view="map"]').click();
+    const wrap = view.locator('.run-tree-wrap');
+    await expect(wrap).toBeVisible();
+    await expect(view.locator('.run-tree-mini')).toBeHidden();
+    expect(await textPx(view)).toBeGreaterThanOrEqual(10.99);
+    await view.locator('.run-tree').evaluate((e: any) => e.scrollIntoView());
+    const area = (await wrap.boundingBox())!;
+    const gauge = (await view.locator('.run-tree-gauge').boundingBox())!;
+    expect(gauge.y + gauge.height <= area.y || gauge.y >= area.y + area.height, '배율 단추가 트리를 덮는다').toBe(true);
+
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: string, touchPoints: any[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints } as any);
+    const viewBox = () => view.locator('.run-tree-svg').getAttribute('viewBox');
+    const scrollTop = () => view.evaluate((e: any) => e.scrollTop);
+    const cx = area.x + area.width / 2, cy = area.y + area.height / 2;
+
+    const before = await viewBox();
+    const top = await scrollTop();
+    await touch('touchStart', [{ x: cx, y: cy + 100 }]);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: cx, y: cy + 100 - i * 20 }]);
+    await touch('touchEnd', []);
+    await expect.poll(scrollTop).toBeGreaterThan(top + 50);
+    expect(await viewBox(), '한 손가락이 트리를 옮겼다').toBe(before);
+
+    let rest = -1;
+    await expect.poll(async () => {
+      const seen = await scrollTop();
+      const still = seen === rest;
+      rest = seen;
+      return still;
+    }, { intervals: [300] }).toBe(true);
+    await view.locator('.run-tree').evaluate((e: any) => e.scrollIntoView());
+    await expect.poll(async () => Math.abs((await wrap.boundingBox())!.y - area.y)).toBeLessThanOrEqual(1);
+    const pct = async () => parseInt((await view.locator('.run-tree-pct').textContent()) || '0', 10);
+    const from = await pct();
+    const held = await scrollTop();
+    const two = (gap: number, dy = 0) => [{ x: cx - gap, y: cy + dy, id: 0 }, { x: cx + gap, y: cy + dy, id: 1 }];
+    await touch('touchStart', two(30));
+    for (let i = 1; i <= 6; i++) await touch('touchMove', two(30 + i * 5));
+    await expect.poll(pct).toBeGreaterThan(from * 1.8);
+    const zoomed = await pct();
+    const y0 = Number((await viewBox())!.split(' ')[1]);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', two(60, i * 10));
+    await expect.poll(async () => Number((await viewBox())!.split(' ')[1])).toBeLessThan(y0 - 10);
+    await touch('touchEnd', []);
+    expect(Math.abs((await pct()) - zoomed)).toBeLessThanOrEqual(1);
+    expect(await scrollTop(), '두 손가락이 화면을 스크롤했다').toBe(held);
+  });
+});

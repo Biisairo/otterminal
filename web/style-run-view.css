@@ -73,6 +73,10 @@ body.mobile .run-view :is(.run-tree-fold,.run-tree-view .ui-btn){min-height:var(
   opacity:.7;transition:opacity var(--dur-fast)}
 .run-view .run-tree-hud:hover{opacity:1}
 .run-view .run-tree-mini{display:block;width:140px;height:84px;cursor:pointer}
+body.mobile .run-view .run-tree-mini{display:none}
+body.mobile .run-view .run-tree-hud{position:static;padding:0;border:none;background:none;opacity:1}
+body.mobile .run-view :is(.run-tree-zoom,.run-tree-fit){min-height:var(--touch-min)}
+body.mobile .run-view .run-tree-wrap{touch-action:pan-x pan-y}
 /* UX_BATCH12_SRS FR-RMM-1·2: 미니맵은 트리를 줄인 것이다. 테두리는 화면 px 로 그려 작은 노드도 보인다. */
 .run-view .run-tree-mini-edge{fill:none;stroke:var(--border-strong);stroke-width:1;vector-effect:non-scaling-stroke}
 .run-view .run-tree-mini-node{fill:var(--text-muted);stroke:var(--text-muted);stroke-width:1;vector-effect:non-scaling-stroke}

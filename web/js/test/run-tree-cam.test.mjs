@@ -7,9 +7,9 @@ import { load } from './harness.mjs';
  * 보기는 {s, x, y} 다 — s 는 화면 px / viewBox 단위, (x, y) 는 보는 범위의 왼쪽 위(viewBox 좌표).
  */
 const ctx = load(['ui/run-tree-cam.js'], {
-  expose: ['runCamFit', 'runCamZoomAt', 'runCamPan', 'runCamClamp', 'runCamCenterOn', 'runCamRange', 'runCamStart', 'RUN_CAM_FIT_MAX', 'RUN_CAM_MIN', 'RUN_CAM_MAX', 'RUN_CAM_TEXT_MIN_PX'],
+  expose: ['runCamFit', 'runCamZoomAt', 'runCamPan', 'runCamClamp', 'runCamCenterOn', 'runCamRange', 'runCamStart', 'runCamPinch', 'RUN_CAM_FIT_MAX', 'RUN_CAM_MIN', 'RUN_CAM_MAX', 'RUN_CAM_TEXT_MIN_PX'],
 });
-const { runCamFit, runCamZoomAt, runCamPan, runCamClamp, runCamCenterOn, runCamRange, runCamStart, RUN_CAM_FIT_MAX, RUN_CAM_MIN, RUN_CAM_MAX, RUN_CAM_TEXT_MIN_PX } = ctx;
+const { runCamFit, runCamZoomAt, runCamPan, runCamClamp, runCamCenterOn, runCamRange, runCamStart, runCamPinch, RUN_CAM_FIT_MAX, RUN_CAM_MIN, RUN_CAM_MAX, RUN_CAM_TEXT_MIN_PX } = ctx;
 
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg}: ${a} != ${b}`);
 const tree = { w: 1000, h: 400 };
@@ -100,4 +100,16 @@ test('V-URT-8: 읽을 수 있는 크기로 다 들어가면 맞춤 그대로다'
   assert.deepEqual({ ...runCamStart(small, { x: 0, y: 0 }, 11, area) }, { ...small });
   const exact = runCamFit({ w: 500, h: 300 }, area);
   assert.deepEqual({ ...runCamStart(exact, { x: 0, y: 0 }, 11, area) }, { ...exact });
+});
+
+test('V-URT-8: 두 손가락 — 벌린 만큼 커지고, 손가락 사이의 트리 점이 손가락을 따라온다', () => {
+  const r = { min: 0.2, max: 3 };
+  const c = { s: 1, x: 100, y: 50 };
+  const z = runCamPinch(c, { x: 100, y: 80, d: 100 }, { x: 130, y: 60, d: 200 }, r);
+  close(z.s, 2, '배율');
+  close(z.x + 130 / z.s, 200, '가로 점');
+  close(z.y + 60 / z.s, 130, '세로 점');
+  const p = runCamPinch(c, { x: 100, y: 80, d: 100 }, { x: 90, y: 100, d: 100 }, r);
+  assert.deepEqual({ ...p }, { s: 1, x: 110, y: 30 });
+  close(runCamPinch(c, { x: 0, y: 0, d: 0 }, { x: 0, y: 0, d: 500 }, r).s, 3, '겹친 손가락에서 시작해도 상한 안이다');
 });

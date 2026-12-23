@@ -40,6 +40,11 @@ function runCamPan(cam, dx, dy) {
   return { s: cam.s, x: cam.x - dx / cam.s, y: cam.y - dy / cam.s };
 }
 
+function runCamPinch(cam, from, to, range) {
+  const z = runCamZoomAt(cam, to.d / Math.max(1, from.d), from.x, from.y, range);
+  return runCamPan(z, to.x - from.x, to.y - from.y);
+}
+
 /** (tx, ty) 를 보는 범위의 가운데로 놓는다. */
 function runCamCenterOn(cam, tx, ty, area) {
   return { s: cam.s, x: tx - area.w / cam.s / 2, y: ty - area.h / cam.s / 2 };

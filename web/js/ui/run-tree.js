@@ -19,9 +19,9 @@ Object.assign(RunsPanel.prototype, {
     root.classList.toggle('tree-run', !!tree);
     const nodeSig = n => [n.id, n.role, n.parent, n.state, n.leaf, n.contextRatio || 0, n.issue || '', n.title || '', n.agent || '',
       n.recoverable ? 1 : 0, n.tid || '', n.tparent || '', n.istate || '', n.linked ? 1 : 0];
-    const view = this._runTreeView();
+    const view = this._runTreeView(), mobile = !!this.app.isMobile;
     const folded = root._treeFold || (root._treeFold = new Set());
-    const sig = tree ? JSON.stringify([view, view === RUN_TREE_VIEW_LIST ? [...folded] : null, issues ? [issues.error || '', issues.message || ''] : null, nodes.map(nodeSig)]) : '';
+    const sig = tree ? JSON.stringify([view, mobile, view === RUN_TREE_VIEW_LIST ? [...folded] : null, issues ? [issues.error || '', issues.message || ''] : null, nodes.map(nodeSig)]) : '';
     paintIfChanged(el, sig, () => {
       el.textContent = '';
       if (!tree) return;
@@ -48,9 +48,10 @@ Object.assign(RunsPanel.prototype, {
       // FR-ITC-11: 높이가 고정된 보기 영역. 줌·패닝은 viewBox 만 바꾼다 (`_runTreeCam`).
       const wrap = domEl('div', 'run-tree-wrap');
       wrap.appendChild(svg);
-      wrap.appendChild(this._runTreeHud(nodes, lay));
+      (mobile ? el : wrap).appendChild(this._runTreeHud(nodes, lay));
       el.appendChild(wrap);
       this._runTreeWire(root, wrap, svg);
+      if (mobile) this._runTreeTouch(root, wrap);
     });
     this._runTreeCam(root);
   },
@@ -88,12 +89,12 @@ Object.assign(RunsPanel.prototype, {
     if (!st || !st.cam || !wrap) return;
     const { s, x, y } = st.cam;
     wrap.querySelector('.run-tree-svg').setAttribute('viewBox', `${x} ${y} ${st.area.w / s} ${st.area.h / s}`);
-    const zoom = wrap.querySelector('.run-tree-zoom');
+    const zoom = root.querySelector('.run-tree-zoom');
     zoom.min = String(Math.round(st.range.min * 100));
     zoom.max = String(Math.round(st.range.max * 100));
     zoom.value = String(Math.round(s * 100));
-    wrap.querySelector('.run-tree-pct').textContent = Math.round(s * 100) + '%';
-    const v = wrap.querySelector('.run-tree-mini-view');
+    root.querySelector('.run-tree-pct').textContent = Math.round(s * 100) + '%';
+    const v = root.querySelector('.run-tree-mini-view');
     v.setAttribute('x', x); v.setAttribute('y', y);
     v.setAttribute('width', st.area.w / s); v.setAttribute('height', st.area.h / s);
   },
@@ -152,7 +153,7 @@ Object.assign(RunsPanel.prototype, {
 
     let drag = null;
     svg.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || !st()) return;
+      if (e.button !== 0 || !st() || (e.pointerType === 'touch' && this.app.isMobile)) return;
       drag = { x: e.clientX, y: e.clientY, cam: st().cam, moved: false, id: e.pointerId };
     });
     svg.addEventListener('pointermove', e => {
@@ -176,7 +177,7 @@ Object.assign(RunsPanel.prototype, {
       e.preventDefault();
     }, true);
 
-    const mini = wrap.querySelector('.run-tree-mini');
+    const mini = root.querySelector('.run-tree-mini');
     const toTree = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(mini.getScreenCTM().inverse());
     // UX_BATCH12_SRS FR-RMM-3: 상자 안을 잡으면 잡은 거리를 지키며 끌고, 밖이면 그 점을 가운데로 옮긴 뒤 따라온다.
     let grab = null;
@@ -195,12 +196,12 @@ Object.assign(RunsPanel.prototype, {
     mini.addEventListener('pointerup', release);
     mini.addEventListener('pointercancel', release);
 
-    wrap.querySelector('.run-tree-zoom').addEventListener('input', e => {
+    root.querySelector('.run-tree-zoom').addEventListener('input', e => {
       if (!st()) return;
       const a = st().area;
       this._runTreeMove(root, runCamZoomAt(st().cam, Number(e.target.value) / 100 / st().cam.s, a.w / 2, a.h / 2, st().range));
     });
-    wrap.querySelector('.run-tree-fit').addEventListener('click', () => {
+    root.querySelector('.run-tree-fit').addEventListener('click', () => {
       if (!st()) return;
       st().user = false;
       st().whole = true;

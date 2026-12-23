@@ -413,6 +413,7 @@ js/ui/run-tree-cam.js
 js/ui/run-tree.js
 js/ui/run-tree-issues.js
 js/ui/run-tree-list.js
+js/ui/run-tree-touch.js
 js/ui/run-recover.js
 style-run-view.css
 
