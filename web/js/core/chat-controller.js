@@ -168,7 +168,7 @@ class ChatController extends Controller {
   _chatActEl(){
     const d=domEl('div','chat-act');
     d.appendChild(UIKit.button({icon:'plus',label:t('chat.new_group'),kind:'ghost',size:'sm',cls:'chat-new',
-      title:TIP_CHAT_NEW_GROUP,onClick:e=>{e.stopPropagation();this._chatCreateAsk()}}));
+      title:TIP_CHAT_NEW_GROUP,onClick:e=>{e.stopPropagation();this.human._chatCreateAsk()}}));
     return d;
   }
 
@@ -251,23 +251,6 @@ class ChatController extends Controller {
   }
 
   // `_chatOpenTab` 은 `ChatWindow`(`chat-window.js`) 다 — 탭은 채팅 창에만 선다 (CHAT_WINDOW_SRS FR-CW-12).
-
-  async _chatCreateAsk(){
-    const body=domEl('div','chat-create');
-    const title=domEl('div','chat-create-title',t('chat.new_group'));
-    const name=domEl('input','sbx-input chat-create-name');
-    const purpose=domEl('input','sbx-input chat-create-purpose');
-    body.append(title,UIKit.field({label:t('chat.name'),control:name}),UIKit.field({label:t('chat.purpose'),control:purpose}));
-    const ok=await UIKit.ask({body,labelledBy:title,label:t('chat.new_group'),focus:name,escValue:false,actions:[
-      {label:t('chat.create'),kind:'primary',cls:'confirm-ok',tip:TIP_CHAT_CREATE,value:true,default:true},
-      {label:t('core.cancel'),cls:'confirm-cancel',tip:TIP_CHAT_CANCEL,value:false},
-    ]});
-    if(!ok) return;
-    const d=await this._chatPost('create',{name:name.value.trim(),purpose:purpose.value.trim()},t('chat.err_create'));
-    if(!d||!d.room) return;
-    await this._chatRestore();
-    this.window._chatOpenTab(d.room.id);
-  }
 
   async _chatDirect(pid){
     const d=await this._chatPost('direct',{participant:pid},t('chat.err_direct'));

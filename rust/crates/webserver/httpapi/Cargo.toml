@@ -55,6 +55,7 @@ otter-shared-sandbox = { path = "../../shared/sandbox" }
 otter-shared-serverconf = { path = "../../shared/serverconf" }
 otter-shared-settingsschema = { path = "../../shared/settingsschema" }
 otter-shared-statusline = { path = "../../shared/statusline" }
+otter-shared-termtext = { path = "../../shared/termtext" }
 otter-shared-textenc = { path = "../../shared/textenc" }
 otter-shared-toolhub = { path = "../../shared/toolhub" }
 otter-shared-toolipc = { path = "../../shared/toolipc" }

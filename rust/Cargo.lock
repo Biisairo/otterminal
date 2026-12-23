@@ -4550,6 +4550,7 @@ dependencies = [
  "otter-shared-settingsschema",
  "otter-shared-statusline",
  "otter-shared-termlimit",
+ "otter-shared-termtext",
  "otter-shared-testpath",
  "otter-shared-textenc",
  "otter-shared-toolhub",

@@ -43,6 +43,41 @@ function chatCmdText(op,names){
 }
 
 class ChatHuman extends Controller {
+  async _chatCreateAsk(){
+    const body=domEl('div','chat-create');
+    const title=domEl('div','chat-create-title',t('chat.new_group'));
+    const name=domEl('input','sbx-input chat-create-name');
+    const purpose=domEl('input','sbx-input chat-create-purpose');
+    const note=domEl('div','chat-note chat-create-note');
+    note.setAttribute('role','alert');
+    note.hidden=true;
+    body.append(title,UIKit.field({label:t('chat.name'),control:name}),UIKit.field({label:t('chat.purpose'),control:purpose}),note);
+    let finish=()=>{},busy=false;
+    const submit=async()=>{
+      if(busy) return;
+      busy=true;
+      const r=await apiPost('/api/chat/create',{name:name.value.trim(),purpose:purpose.value.trim()});
+      busy=false;
+      if(r.ok){ finish(r.data&&r.data.room); return }
+      note.textContent=apiErrText(r,t('chat.err_create'));
+      note.hidden=false;
+    };
+    const room=await UIKit.ask({body,labelledBy:title,label:t('chat.new_group'),focus:name,escValue:null,
+      onOpen:(m,done)=>{
+        finish=done;
+        const sync=()=>{ m.defBtn.disabled=!name.value.trim() };
+        name.addEventListener('input',sync);
+        sync();
+      },
+      actions:[
+        {label:t('chat.create'),kind:'primary',cls:'confirm-ok',tip:TIP_CHAT_CREATE,keepOpen:true,default:true,onClick:()=>submit()},
+        {label:t('core.cancel'),cls:'confirm-cancel',tip:TIP_CHAT_CANCEL,value:null},
+      ]});
+    if(!room) return;
+    await this.app.chat._chatRestore();
+    this.app.chat.window._chatOpenTab(room.id);
+  }
+
   _chatHelper(){ return !!(this.app._chat&&this.app._chat.helper) }
 
   _chatRoomSel(){

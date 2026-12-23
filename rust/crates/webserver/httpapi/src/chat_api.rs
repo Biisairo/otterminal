@@ -8,6 +8,7 @@ use otter_gocompat::json::{self, RawMessage};
 use otter_shared_chatimage as ci;
 use otter_shared_chatwire as chatwire;
 use otter_shared_httpresp::{self as httpresp, Response};
+use otter_shared_termtext as termtext;
 use otter_shared_toolipc::{CHAT_KIND_CHANGED, CHAT_KIND_MSG, ChatEvent, ChatParams, ChatResult};
 use otter_webserver_apierr as apierr;
 use otter_webserver_domain_telegram::{ChatImage, ChatPost};
@@ -57,6 +58,24 @@ pub(crate) fn chat_error(code: &str) -> (StatusCode, &'static str) {
         chatwire::CODE_NO_HELPER => (StatusCode::CONFLICT, apierr::CODE_CHAT_NO_HELPER),
         _ => (StatusCode::BAD_REQUEST, apierr::CODE_CHAT_BAD_REQUEST),
     }
+}
+
+fn create_error(code: &str) -> (StatusCode, &'static str) {
+    if code == chatwire::CODE_BAD_REQUEST {
+        return (StatusCode::CONFLICT, apierr::CODE_CHAT_ROOMS_FULL);
+    }
+    chat_error(code)
+}
+
+fn create_problem(raw: &[u8]) -> Option<&'static str> {
+    let Ok(a) = json::unmarshal::<chatwire::CreateArgs>(raw) else {
+        return Some(apierr::CODE_CHAT_BAD_REQUEST);
+    };
+    if a.name.is_empty() || !termtext::line(&a.name, chatwire::MAX_NAME) {
+        return Some(apierr::CODE_CHAT_NAME_INVALID);
+    }
+    (!termtext::line(&a.purpose, chatwire::MAX_PURPOSE))
+        .then_some(apierr::CODE_CHAT_PURPOSE_INVALID)
 }
 
 /// 본문을 그대로 싣고 끝에 줄바꿈을 붙인 JSON 응답이다 (Go `w.Write(append(body, '\n'))`).
@@ -161,6 +180,11 @@ impl Server {
                     "body is not JSON",
                 );
             }
+            if op == chatwire::OP_CREATE
+                && let Some(code) = create_problem(&raw)
+            {
+                return code_fail(StatusCode::BAD_REQUEST, code, "invalid name or purpose");
+            }
             p.args = RawMessage(raw.to_vec());
         }
         // 웹에서 보낸 내 글은 데몬이 나에게 밀지 않는다 — 성공하면 여기서 토픽에 올리고, 데몬이 돌려준 그 글을 모든 화면에
@@ -201,7 +225,11 @@ impl Server {
             }
         };
         if let Some(e) = &res.error {
-            let (status, code) = chat_error(&e.code);
+            let (status, code) = if op == chatwire::OP_CREATE {
+                create_error(&e.code)
+            } else {
+                chat_error(&e.code)
+            };
             return code_fail(status, code, &e.message);
         }
         raw_json(StatusCode::OK, &res.result.0)

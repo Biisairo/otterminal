@@ -137,6 +137,9 @@ pub const CODE_CHAT_IMAGE_TOO_LARGE: &str = "chat_image_too_large";
 pub const CODE_CHAT_IMAGE_GONE: &str = "chat_image_gone";
 pub const CODE_CHAT_IMAGE_BAD: &str = "chat_image_bad";
 pub const CODE_CHAT_IMAGE_TIMEOUT: &str = "chat_image_timeout";
+pub const CODE_CHAT_NAME_INVALID: &str = "chat_name_invalid";
+pub const CODE_CHAT_PURPOSE_INVALID: &str = "chat_purpose_invalid";
+pub const CODE_CHAT_ROOMS_FULL: &str = "chat_rooms_full";
 pub const CODE_CLAUDE_ACCOUNTS_UNAVAILABLE: &str = "claude_accounts_unavailable";
 pub const CODE_CLAUDE_ACCOUNT_NOT_FOUND: &str = "claude_account_not_found";
 pub const CODE_CLAUDE_ACCOUNT_INVALID: &str = "claude_account_invalid";
@@ -313,6 +316,9 @@ pub(crate) const CHAT_CODES: &[&str] = &[
     CODE_CHAT_IMAGE_GONE,
     CODE_CHAT_IMAGE_BAD,
     CODE_CHAT_IMAGE_TIMEOUT,
+    CODE_CHAT_NAME_INVALID,
+    CODE_CHAT_PURPOSE_INVALID,
+    CODE_CHAT_ROOMS_FULL,
 ];
 pub(crate) const TELEGRAM_CODES: &[&str] = &[
     CODE_TELEGRAM_UNAVAILABLE,
@@ -517,6 +523,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         },
     ),
     (
+        "chat_name_invalid",
+        Doc {
+            meaning: "방 이름이 비었거나 256바이트를 넘었거나 보이지 않는 글자를 담았습니다.",
+            recover: "한 줄로 줄여 다시 보내세요. 한글은 85자, 영문은 256자까지입니다.",
+        },
+    ),
+    (
         "chat_no_helper",
         Doc {
             meaning: "이 노드에 사람 명령의 도우미가 없거나 닿지 않습니다.",
@@ -545,10 +558,24 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         },
     ),
     (
+        "chat_purpose_invalid",
+        Doc {
+            meaning: "방의 목적이 512바이트를 넘었거나 보이지 않는 글자를 담았습니다.",
+            recover: "한 줄로 줄여 다시 보내세요. 한글은 170자, 영문은 512자까지입니다.",
+        },
+    ),
+    (
         "chat_rate_limited",
         Doc {
             meaning: "참가자 하나가 1분 동안 보낼 수 있는 글 수(30)를 넘었습니다.",
             recover: "잠시 뒤 다시 보내세요.",
+        },
+    ),
+    (
+        "chat_rooms_full",
+        Doc {
+            meaning: "방이 상한에 닿아 새 방을 만들 수 없습니다.",
+            recover: "쓰지 않는 방에서 나간 뒤 다시 만드세요.",
         },
     ),
     (

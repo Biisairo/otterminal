@@ -667,6 +667,11 @@ I18N.register('en', {
   'err.chat_image_gone': 'The image is no longer kept — the sending node restarted or 24 hours have passed.',
   'err.chat_image_bad': 'The received image does not match the original.',
   'err.chat_image_timeout': 'The image did not arrive in time.',
+  'err.chat_name_invalid': 'A room name is one line of up to 256 English letters, fewer in other scripts. Invisible characters (including some emoji) are not allowed.',
+  'err.chat_purpose_invalid': 'A purpose is one line of up to 512 English letters, fewer in other scripts. Invisible characters (including some emoji) are not allowed.',
+  'err.chat_rooms_full': 'There are too many rooms. Leave the ones you do not use and try again.',
+  'err.chat_unavailable': 'Chat is not ready yet. Try again in a moment.',
+  'err.chat_unreachable': 'The chat daemon could not be reached. Try again in a moment.',
 
   // ── poll ──
   'poll.stats.hint': 'CPU · memory · latency in the bottom status bar',
@@ -826,12 +831,8 @@ I18N.register('en', {
   'chat.direct_open': 'Open direct chat',
   'chat.need_restart': 'Restart the daemon to use chat.',
   'chat.unavailable': 'Chat is unavailable right now.',
-  'chat.name': 'Name',
-  'chat.purpose': 'Purpose',
-  'chat.create': 'Create',
   'chat.err_send': 'Sending the message',
   'chat.err_join': 'Joining the room',
-  'chat.err_create': 'Creating the room',
   'chat.err_leave': 'Leaving the room',
   'chat.err_direct': 'Opening the direct chat',
 

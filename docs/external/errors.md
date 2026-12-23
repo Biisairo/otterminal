@@ -56,11 +56,14 @@
 | `chat_image_too_large` | 이미지 하나가 10 MiB 를 넘었습니다. | 이미지를 줄여 다시 보내세요. |
 | `chat_image_unsupported` | PNG·JPEG·WebP·GIF 가 아닌 파일입니다. SVG 는 받지 않습니다. | 네 형식 가운데 하나로 바꿔 보내세요. |
 | `chat_locked` | 코드를 5번 틀려 도우미가 잠겼습니다. 메시지는 풀리는 시각(RFC 3339)입니다. | 그 시각이 지난 뒤 다시 넣으세요. |
+| `chat_name_invalid` | 방 이름이 비었거나 256바이트를 넘었거나 보이지 않는 글자를 담았습니다. | 한 줄로 줄여 다시 보내세요. 한글은 85자, 영문은 256자까지입니다. |
 | `chat_no_helper` | 이 노드에 사람 명령의 도우미가 없거나 닿지 않습니다. | OS 기본 터미널에서 sudo otterminal otp install 로 설치하세요. otterminal otp status 로 확인합니다. |
 | `chat_no_such_participant` | 그 참가자가 온라인 목록에 없습니다. | 온라인 목록을 다시 받아 지금 있는 참가자를 고르세요. |
 | `chat_no_such_room` | 그 방이 없습니다 — 참가자가 모두 나가 사라졌습니다. | 방 목록을 다시 받아 확인하세요. |
 | `chat_not_in_room` | 그 방에 들어가 있지 않습니다. | 방에 다시 들어간 뒤 보내세요. 개인채팅은 상대가 나가면 끝나므로 새로 만드세요. |
+| `chat_purpose_invalid` | 방의 목적이 512바이트를 넘었거나 보이지 않는 글자를 담았습니다. | 한 줄로 줄여 다시 보내세요. 한글은 170자, 영문은 512자까지입니다. |
 | `chat_rate_limited` | 참가자 하나가 1분 동안 보낼 수 있는 글 수(30)를 넘었습니다. | 잠시 뒤 다시 보내세요. |
+| `chat_rooms_full` | 방이 상한에 닿아 새 방을 만들 수 없습니다. | 쓰지 않는 방에서 나간 뒤 다시 만드세요. |
 | `chat_too_large` | 글 하나가 16 KiB 를 넘었습니다. | 글을 나눠 보내세요. |
 | `chat_unavailable` | 데몬에 채팅이 서지 않았습니다 — 노드 인증서를 읽지 못했습니다. | daemon.log 의 edge identity 줄을 보세요. 노드 기능이 서야 채팅도 섭니다. |
 | `chat_unreachable` | 데몬에 닿지 못했습니다. | otterminal health 로 데몬 연결을 보세요. |
@@ -208,4 +211,4 @@
 | `workspace_unavailable` | 워크스페이스 계층이 아직 서지 않았습니다. | 잠시 뒤 다시 시도하세요. |
 | `worktree_exists` | 그 자리에 이미 worktree 가 있습니다. | 다른 경로를 고르거나 기존 것을 여세요. |
 
-총 **174개**.
+총 **177개**.

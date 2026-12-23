@@ -256,7 +256,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/api/chat` | `{me, online, rooms, helper}`. `me` 는 이 노드의 사람 참가자, `online` 은 온라인 목록(`nodes`·`participants`), `rooms` 는 열린 단체채팅 방과 내 개인채팅(`id`·`kind`·`name`·`purpose`·`creator`·`creatorName`·`members`·`joined`·참가자 목록 `people`)이다. 참가자에는 상태 카드 `card` 와, 같은 자리에 서로 다른 글을 낸 참가자의 `forked` 가 실린다. 채팅 판이 낮은 노드에는 `chatLow` 가 실린다. `helper` 는 이 노드에 사람 명령의 도우미가 있는가다. 온라인 목록이나 방이 바뀌면 `chat_changed` 를 방송한다 |
-| POST | `/api/chat/create` | `{name, purpose}` → `{room}`. 단체채팅 방을 만들고 들어간다 |
+| POST | `/api/chat/create` | `{name, purpose}` → `{room}`. 단체채팅 방을 만들고 들어간다. 이름이 비었거나 256바이트를 넘거나 보이지 않는 글자를 담으면 400 `chat_name_invalid`, 목적이 512바이트를 넘거나 보이지 않는 글자를 담으면 400 `chat_purpose_invalid`, 방이 상한에 닿았으면 409 `chat_rooms_full` |
 | POST | `/api/chat/direct` | `{participant, purpose?}` → `{room}`. 개인채팅을 만든다. 상대는 자동으로 들어간다 |
 | POST | `/api/chat/join` | `{room}` → `{room, count, recent}`. 단체채팅 방에 들어간다. `count` 는 노드가 든 그 방의 글 수, `recent` 는 최근 글 20개다 |
 | POST | `/api/chat/leave` | `{room}` → `{ok}`. 방에서 나간다 |

@@ -158,12 +158,17 @@ async fn chat_passes_op_and_body() {
         chatwire::OP_KILL,
         chatwire::OP_KICK,
     ] {
-        let r = req(&e, "POST", &format!("/api/chat/{op}"), r#"{"room":"r1"}"#).await;
+        let body = if op == chatwire::OP_CREATE {
+            r#"{"name":"ops","purpose":""}"#
+        } else {
+            r#"{"room":"r1"}"#
+        };
+        let r = req(&e, "POST", &format!("/api/chat/{op}"), body).await;
         let got = d.got.lock().unwrap();
         let last = got.last().unwrap();
         assert_eq!(r.status, 200, "{op}");
         assert_eq!(last.op, op);
-        assert_eq!(last.args.0, br#"{"room":"r1"}"#);
+        assert_eq!(last.args.0, body.as_bytes());
     }
     let r = req(&e, "POST", "/api/chat/send", "{").await;
     assert_eq!(
@@ -222,6 +227,69 @@ async fn chat_error_mapping() {
         (502, "chat_unreachable")
     );
     assert_eq!(r.json()["message"], "daemon: 끊김");
+}
+
+/// UX_RUN_TELEGRAM_SRS FR-URT-84: 방 만들기의 거절은 이유마다 코드가 다르고, 쓸 수 없는 이름·목적은 데몬에 보내지 않는다.
+#[tokio::test]
+async fn chat_create_says_why() {
+    let d = Arc::new(FakeChat {
+        ready: true,
+        ..Default::default()
+    });
+    let e = env(Some(d.clone()), None);
+    let fits = "a".repeat(chatwire::MAX_NAME);
+    let cases = [
+        (String::new(), String::new(), "chat_name_invalid"),
+        (format!("{fits}a"), String::new(), "chat_name_invalid"),
+        ("줄\n바꿈".into(), String::new(), "chat_name_invalid"),
+        ("a\u{200d}b".into(), String::new(), "chat_name_invalid"),
+        (
+            "ops".into(),
+            "p".repeat(chatwire::MAX_PURPOSE + 1),
+            "chat_purpose_invalid",
+        ),
+        ("ops".into(), "줄\n바꿈".into(), "chat_purpose_invalid"),
+    ];
+    for (name, purpose, want) in cases {
+        let body = serde_json::json!({"name": name, "purpose": purpose}).to_string();
+        let r = req(&e, "POST", "/api/chat/create", &body).await;
+        assert_eq!(
+            (r.status, r.header("X-Error-Code").as_str()),
+            (400, want),
+            "{name:?} {purpose:?}"
+        );
+    }
+    let r = req(&e, "POST", "/api/chat/create", r#"{"name":1}"#).await;
+    assert_eq!(r.header("X-Error-Code"), "chat_bad_request");
+    assert!(d.got.lock().unwrap().is_empty());
+
+    let body = serde_json::json!({"name": fits, "purpose": "p".repeat(chatwire::MAX_PURPOSE)});
+    let r = req(&e, "POST", "/api/chat/create", &body.to_string()).await;
+    assert_eq!(r.status, 200);
+
+    let full = Arc::new(FakeChat {
+        ready: true,
+        res: ChatResult {
+            error: Some(chatwire::Error {
+                code: chatwire::CODE_BAD_REQUEST.into(),
+                message: "too many rooms".into(),
+            }),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let e = env(Some(full), None);
+    let r = req(
+        &e,
+        "POST",
+        "/api/chat/create",
+        r#"{"name":"ops","purpose":""}"#,
+    )
+    .await;
+    assert_eq!(
+        (r.status, r.header("X-Error-Code").as_str()),
+        (409, "chat_rooms_full")
+    );
 }
 
 fn chat_messages(e: &Env) -> Vec<serde_json::Value> {
