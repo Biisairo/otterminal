@@ -130,12 +130,17 @@ impl Server {
         }
     }
 
-    fn shows_claude(&self, tool_id: &str) -> bool {
-        self.deps.tool_io.as_ref().is_some_and(|io| {
-            io.list()
-                .iter()
-                .any(|t| t.id == tool_id && t.foreground_name == agentadapter::CLAUDE_ID)
-        })
+    pub(crate) fn shows_claude(&self, tool_id: &str) -> bool {
+        self.foreground_of(tool_id) == agentadapter::CLAUDE_ID
+    }
+
+    pub(crate) fn foreground_of(&self, tool_id: &str) -> String {
+        self.deps
+            .tool_io
+            .as_ref()
+            .and_then(|io| io.list().into_iter().find(|t| t.id == tool_id))
+            .map(|t| t.foreground_name)
+            .unwrap_or_default()
     }
 
     pub(crate) async fn api_tool_inbox_wait(&self, _r: &mut Req) -> Response {

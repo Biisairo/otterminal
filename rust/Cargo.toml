@@ -80,6 +80,7 @@ members = [
     "crates/webserver/domain/git/write",
     "crates/webserver/domain/lsp",
     "crates/webserver/domain/run",
+    "crates/webserver/domain/todo",
     "crates/webserver/domain/submodule",
     "crates/webserver/domain/sysstat",
     "crates/webserver/domain/telegram",

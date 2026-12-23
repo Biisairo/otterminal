@@ -405,6 +405,7 @@ impl Server {
                 return write_run_error(&RunFail::of(e), Obj::new());
             }
         };
+        self.hand_over_todo(&prev.tool_id, tool_id);
         let mut view = self.member_view(next.clone());
         if let Some(cur) = st.get(&rec.id) {
             self.mark_workspace_run(&cur, &next.tab_id, &cur.id);

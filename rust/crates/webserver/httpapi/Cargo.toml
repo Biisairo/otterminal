@@ -72,6 +72,7 @@ otter-webserver-domain-git-jobs = { path = "../domain/git/jobs" }
 otter-webserver-domain-git-store = { path = "../domain/git/store" }
 otter-webserver-domain-lsp = { path = "../domain/lsp" }
 otter-webserver-domain-run = { path = "../domain/run" }
+otter-webserver-domain-todo = { path = "../domain/todo" }
 otter-webserver-domain-submodule = { path = "../domain/submodule" }
 otter-webserver-domain-sysstat = { path = "../domain/sysstat" }
 otter-webserver-domain-telegram = { path = "../domain/telegram" }

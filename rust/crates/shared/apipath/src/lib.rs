@@ -63,6 +63,10 @@ pub const RUNS_ISSUES: &str = "/api/runs/issues";
 /// 안 되기 때문이다 (NFR-CBG-2).
 pub const RUNS_CONTEXT: &str = "/api/runs/context";
 
+pub const TODOS: &str = "/api/todos";
+pub const TODOS_CHANGE: &str = "/api/todos/change";
+pub const TODOS_HAND_OVER: &str = "/api/todos/hand-over";
+
 // Claude 계정.
 pub const CLAUDE_ACCOUNTS: &str = "/api/claude-accounts";
 pub const CLAUDE_ACCOUNTS_ADD: &str = "/api/claude-accounts/add";
@@ -135,6 +139,9 @@ pub const ALL: &[(&str, &str)] = &[
     ("RUNS_TREE", RUNS_TREE),
     ("RUNS_ISSUES", RUNS_ISSUES),
     ("RUNS_CONTEXT", RUNS_CONTEXT),
+    ("TODOS", TODOS),
+    ("TODOS_CHANGE", TODOS_CHANGE),
+    ("TODOS_HAND_OVER", TODOS_HAND_OVER),
     ("CLAUDE_ACCOUNTS", CLAUDE_ACCOUNTS),
     ("CLAUDE_ACCOUNTS_ADD", CLAUDE_ACCOUNTS_ADD),
     ("CLAUDE_ACCOUNTS_SWITCH", CLAUDE_ACCOUNTS_SWITCH),

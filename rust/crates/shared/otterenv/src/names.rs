@@ -39,6 +39,7 @@ pub const ENV_SCREEN_IDLE_COMPACT_MS: &str = "OTTERMINAL_SCREEN_IDLE_COMPACT_MS"
 // 홈(`$OTTERMINAL_HOME`) 바로 아래 이름들 (FR-OPT-10-2). 값은 디스크의 계약이다.
 pub const WORKSPACE_FILE: &str = "workspace.json";
 pub const SETTINGS_FILE: &str = "settings.json";
+pub const TODOS_FILE: &str = "todos.json";
 pub const ACCESS_FILE: &str = "access.json";
 pub const LSP_PATHS_FILE: &str = "lsp-paths.json";
 pub const TOOLS_FILE: &str = "tools.json";
@@ -79,6 +80,7 @@ mod tests {
         for (got, want) in [
             (WORKSPACE_FILE, "workspace.json"),
             (SETTINGS_FILE, "settings.json"),
+            (TODOS_FILE, "todos.json"),
             (ACCESS_FILE, "access.json"),
             (LSP_PATHS_FILE, "lsp-paths.json"),
             (TOOLS_FILE, "tools.json"),

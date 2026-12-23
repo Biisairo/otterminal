@@ -4420,6 +4420,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "otter-webserver-domain-todo"
+version = "2.0.9"
+dependencies = [
+ "otter-gocompat",
+ "otter-shared-otterenv",
+ "otter-shared-otterlog",
+ "otter-shared-platform",
+ "otter-shared-uuid",
+ "serde",
+ "tempfile",
+]
+
+[[package]]
 name = "otter-webserver-domain-worktree"
 version = "2.0.9"
 dependencies = [
@@ -4571,6 +4584,7 @@ dependencies = [
  "otter-webserver-domain-submodule",
  "otter-webserver-domain-sysstat",
  "otter-webserver-domain-telegram",
+ "otter-webserver-domain-todo",
  "otter-webserver-domain-worktree",
  "otter-webserver-domain-wsentry",
  "otter-webserver-envelope",

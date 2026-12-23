@@ -1,0 +1,191 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use otter_gocompat::json;
+use otter_shared_otterlog::errorf;
+use serde::{Deserialize, Serialize};
+
+use crate::{By, Error, FILE_NAME, Op, Todo, notice, ops};
+
+const SCHEMA_VERSION: i64 = 1;
+const FILE_PERM: u32 = 0o600;
+
+type Writer = Box<dyn Fn(&Path, &[u8], u32) -> io::Result<()> + Send + Sync>;
+type Todos = BTreeMap<String, Todo>;
+
+#[derive(Serialize)]
+struct FileOut<'a> {
+    #[serde(rename = "schemaVersion")]
+    schema_version: i64,
+    todos: Vec<&'a Todo>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct FileIn {
+    todos: Vec<Todo>,
+}
+
+pub struct Store {
+    path: PathBuf,
+    write: Writer,
+    writing: Mutex<()>,
+    todos: Mutex<Todos>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Store {
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
+        Self {
+            path: dir.into().join(FILE_NAME),
+            write: Box::new(otter_shared_platform::write_state_file),
+            writing: Mutex::new(()),
+            todos: Mutex::new(Todos::new()),
+        }
+    }
+
+    pub fn with_writer(
+        mut self,
+        f: impl Fn(&Path, &[u8], u32) -> io::Result<()> + Send + Sync + 'static,
+    ) -> Self {
+        self.write = Box::new(f);
+        self
+    }
+
+    pub fn load(&self) {
+        let _w = lock(&self.writing);
+        let read = match fs::read(&self.path) {
+            Ok(b) => json::unmarshal::<FileIn>(&b).map_err(|e| e.to_string()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(FileIn::default()),
+            Err(e) => Err(e.to_string()),
+        };
+        let body = read.unwrap_or_else(|e| {
+            errorf!(
+                None,
+                "[todo] {FILE_NAME} 읽기 실패 — 빈 상태로 시작한다: {e}"
+            );
+            FileIn::default()
+        });
+        *lock(&self.todos) = body
+            .todos
+            .into_iter()
+            .map(|mut t| {
+                ops::restore_sent(&mut t);
+                (t.tool_id.clone(), t)
+            })
+            .collect();
+    }
+
+    pub fn get(&self, tool: &str) -> Option<Todo> {
+        lock(&self.todos).get(tool).cloned()
+    }
+
+    fn change<T>(&self, f: impl FnOnce(&mut Todos) -> Result<T, Error>) -> Result<T, Error> {
+        let _w = lock(&self.writing);
+        let mut next = lock(&self.todos).clone();
+        let out = f(&mut next)?;
+        if *lock(&self.todos) == next {
+            return Ok(out);
+        }
+        let blob = json::marshal(&FileOut {
+            schema_version: SCHEMA_VERSION,
+            todos: next.values().collect(),
+        })
+        .map_err(|e| Error::Write(e.to_string()))?;
+        (self.write)(&self.path, &blob, FILE_PERM).map_err(|e| Error::Write(e.to_string()))?;
+        *lock(&self.todos) = next;
+        Ok(out)
+    }
+
+    pub fn apply(&self, tool: &str, by: &By, op: Op) -> Result<Todo, Error> {
+        let id = otter_shared_uuid::new_string();
+        self.change(|all| {
+            if !all.contains_key(tool) && !matches!(op, Op::Add { .. }) {
+                return Err(Error::UnknownItem);
+            }
+            let t = all.entry(tool.to_owned()).or_insert_with(|| Todo {
+                tool_id: tool.to_owned(),
+                ..Todo::default()
+            });
+            ops::apply(t, by, op, &id)?;
+            Ok(t.clone())
+        })
+    }
+
+    pub fn take_notice(&self, tool: &str) -> Result<Option<String>, Error> {
+        self.change(|all| {
+            let Some(t) = all.get_mut(tool) else {
+                return Ok(None);
+            };
+            if t.pending.is_empty() || !t.sent.is_empty() {
+                return Ok(None);
+            }
+            let text = notice::text(t);
+            t.sent = std::mem::take(&mut t.pending);
+            Ok(Some(text))
+        })
+    }
+
+    pub fn untold(&self, tool: &str) -> bool {
+        lock(&self.todos)
+            .get(tool)
+            .is_some_and(|t| !t.pending.is_empty() && t.sent.is_empty())
+    }
+
+    pub fn settle_notice(&self, tool: &str, entered: bool) -> Result<(), Error> {
+        let settle = |all: &mut Todos| {
+            if let Some(t) = all.get_mut(tool) {
+                if entered {
+                    t.sent.clear();
+                } else {
+                    ops::restore_sent(t);
+                }
+            }
+            Ok(())
+        };
+        let saved = self.change(settle);
+        if saved.is_err() {
+            let _w = lock(&self.writing);
+            let _ = settle(&mut lock(&self.todos));
+        }
+        saved
+    }
+
+    pub fn hand_over(&self, from: &str, to: &str) -> Result<(), Error> {
+        self.change(|all| {
+            if from == to {
+                return Ok(());
+            }
+            let Some(mut old) = all.remove(from) else {
+                return Ok(());
+            };
+            ops::restore_sent(&mut old);
+            if let Some(new) = all.remove(to) {
+                old.items.extend(new.items);
+                old.pending.extend(new.pending);
+                old.sent.extend(new.sent);
+            }
+            to.clone_into(&mut old.tool_id);
+            all.insert(to.to_owned(), old);
+            Ok(())
+        })
+    }
+
+    pub fn prune(&self, keep: impl Fn(&str) -> bool) -> Result<(), Error> {
+        let tools: Vec<String> = lock(&self.todos).keys().cloned().collect();
+        let gone: Vec<String> = tools.into_iter().filter(|t| !keep(t)).collect();
+        if gone.is_empty() {
+            return Ok(());
+        }
+        self.change(|all| {
+            all.retain(|t, _| !gone.contains(t));
+            Ok(())
+        })
+    }
+}

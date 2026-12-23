@@ -5,11 +5,12 @@
 //! 남겨 둔다. 메모리에만 둔다 (NFR-PSM-3).
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use otter_shared_activity as activity;
-use otter_shared_otterlog::infof;
+use otter_shared_otterlog::{infof, warnf};
 use otter_shared_toolhub::TurnNote;
+use otter_webserver_domain_todo as todo;
 use tokio::sync::oneshot;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,7 +85,26 @@ impl Unread {
     }
 }
 
+struct TodoFlight {
+    text: String,
+    tool: String,
+    store: Arc<todo::Store>,
+}
+
+impl TodoFlight {
+    fn settle(self, entered: bool) {
+        if let Err(e) = self.store.settle_notice(&self.tool, entered) {
+            warnf!(
+                None,
+                "[todo] 전달 결과를 저장하지 못했다 tool={}: {e}",
+                self.tool
+            );
+        }
+    }
+}
+
 struct Flight {
+    todo: Option<TodoFlight>,
     id: String,
     user: Vec<UserText>,
     agent: Vec<String>,
@@ -97,6 +117,7 @@ impl Flight {
         self.user
             .iter()
             .map(|u| u.text.clone())
+            .chain(self.todo.iter().map(|t| t.text.clone()))
             .chain(self.agent.iter().cloned())
             .chain(self.unread.map(Unread::text))
             .collect::<Vec<_>>()
@@ -117,6 +138,7 @@ struct Slot {
     queue: VecDeque<String>,
     user: VecDeque<UserText>,
     unread: Option<Unread>,
+    todo: bool,
     told_rooms: HashSet<String>,
     link: Option<Link>,
     retired: VecDeque<String>,
@@ -138,11 +160,14 @@ impl Slot {
     }
 
     fn is_empty(&self) -> bool {
-        self.queue.is_empty() && self.user.is_empty() && self.unread.is_none()
+        self.queue.is_empty() && self.user.is_empty() && self.unread.is_none() && !self.todo
     }
 
     fn left(&self) -> usize {
-        self.user.len() + self.queue.len() + usize::from(self.unread.is_some())
+        self.user.len()
+            + self.queue.len()
+            + usize::from(self.unread.is_some())
+            + usize::from(self.todo)
     }
 
     fn deferred(&mut self) -> Vec<Late> {
@@ -163,8 +188,14 @@ impl Slot {
     }
 
     fn entered(&mut self) {
-        if self.flight.take().is_some_and(|f| !f.user.is_empty()) {
+        let Some(f) = self.flight.take() else {
+            return;
+        };
+        if !f.user.is_empty() {
             self.told_rooms.clear();
+        }
+        if let Some(t) = f.todo {
+            t.settle(true);
         }
     }
 
@@ -172,8 +203,33 @@ impl Slot {
         self.refused || self.stopped != Stopped::No
     }
 
-    fn hand(&mut self, tool: &str) {
-        if !self.may_deliver() || self.is_empty() {
+    fn take_todo(&mut self, tool: &str, todos: Option<&Arc<todo::Store>>) -> Option<TodoFlight> {
+        let store = todos.filter(|_| self.todo)?;
+        match store.take_notice(tool) {
+            Ok(text) => {
+                self.todo = false;
+                text.map(|text| TodoFlight {
+                    text,
+                    tool: tool.to_owned(),
+                    store: Arc::clone(store),
+                })
+            }
+            Err(e) => {
+                warnf!(None, "[todo] 전할 변경을 꺼내지 못했다 tool={tool}: {e}");
+                None
+            }
+        }
+    }
+
+    fn hand(&mut self, tool: &str, todos: Option<&Arc<todo::Store>>) {
+        self.todo = todos.is_some_and(|t| t.untold(tool));
+        let listening = self.link.as_ref().is_some_and(|l| l.tx.is_some());
+        if !listening || !self.may_deliver() || self.is_empty() {
+            return;
+        }
+        let todo = self.take_todo(tool, todos);
+        if todo.is_none() && self.user.is_empty() && self.queue.is_empty() && self.unread.is_none()
+        {
             return;
         }
         let Some(tx) = self.link.as_mut().and_then(|l| l.tx.take()) else {
@@ -181,13 +237,14 @@ impl Slot {
         };
         self.offers += 1;
         let mut f = Flight {
+            todo,
             id: self.offers.to_string(),
             user: std::mem::take(&mut self.user).into(),
             agent: Vec::new(),
             unread: None,
             started: false,
         };
-        let from = if f.user.is_empty() {
+        let from = if f.user.is_empty() && f.todo.is_none() {
             f.agent = std::mem::take(&mut self.queue).into();
             f.unread = self.unread.take();
             Queue::Agent
@@ -197,7 +254,10 @@ impl Slot {
         infof!(
             None,
             "[inbox] 건넨다 tool={tool} from={from:?} n={}",
-            f.user.len() + f.agent.len() + usize::from(f.unread.is_some())
+            f.user.len()
+                + f.agent.len()
+                + usize::from(f.unread.is_some())
+                + usize::from(f.todo.is_some())
         );
         let sent = tx.send(Some(Offer {
             id: f.id.clone(),
@@ -223,11 +283,19 @@ impl Slot {
             self.queue.push_front(m);
         }
         self.unread = self.unread.or(f.unread);
+        if let Some(t) = f.todo {
+            t.settle(false);
+            self.todo = true;
+        }
         self.woken = false;
     }
 
     fn lose_link(&mut self) {
         self.link = None;
+        self.close_flight();
+    }
+
+    fn close_flight(&mut self) {
         if self.flight.as_ref().is_some_and(|f| f.started) {
             self.entered();
         } else {
@@ -235,14 +303,14 @@ impl Slot {
         }
     }
 
-    fn end_turn(&mut self, tool: &str) {
+    fn end_turn(&mut self, tool: &str, todos: Option<&Arc<todo::Store>>) {
         self.turn_open = false;
         self.stopped = Stopped::No;
         self.refused = false;
-        self.hand(tool);
+        self.hand(tool, todos);
     }
 
-    fn interrupt(&mut self, tool: &str, note: &TurnNote<'_>) {
+    fn interrupt(&mut self, tool: &str, note: &TurnNote<'_>, todos: Option<&Arc<todo::Store>>) {
         self.claude = true;
         self.turn_open = false;
         self.woken = false;
@@ -252,7 +320,7 @@ impl Slot {
             Stopped::Other
         };
         note.prompt_id.clone_into(&mut self.stopped_prompt);
-        self.hand(tool);
+        self.hand(tool, todos);
     }
 
     fn drop_queue(&mut self, tool: &str, why: &str) {
@@ -273,10 +341,18 @@ impl Slot {
 
 #[derive(Default)]
 pub(crate) struct Inbox {
+    todos: Option<Arc<todo::Store>>,
     m: Mutex<(u64, HashMap<String, Slot>)>,
 }
 
 impl Inbox {
+    pub(crate) fn new(todos: Arc<todo::Store>) -> Self {
+        Self {
+            todos: Some(todos),
+            ..Self::default()
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, (u64, HashMap<String, Slot>)> {
         self.m
             .lock()
@@ -296,8 +372,21 @@ impl Inbox {
             }),
             Queue::Agent => s.queue.push_back(msg.to_owned()),
         }
-        s.hand(tool);
+        s.hand(tool, self.todos.as_ref());
         if !s.is_empty() && (s.link.is_none() || s.waits_for_turn()) {
+            Enqueued::Held
+        } else {
+            Enqueued::Queued
+        }
+    }
+
+    pub(crate) fn enqueue_todo(&self, tool: &str) -> Enqueued {
+        let mut g = self.lock();
+        let Some(s) = g.1.get_mut(tool).filter(|s| s.claude) else {
+            return Enqueued::NoTarget;
+        };
+        s.hand(tool, self.todos.as_ref());
+        if s.todo && (s.link.is_none() || s.waits_for_turn()) {
             Enqueued::Held
         } else {
             Enqueued::Queued
@@ -316,7 +405,7 @@ impl Inbox {
             text: text.to_owned(),
             chat: Some(chat),
         });
-        s.hand(tool);
+        s.hand(tool, self.todos.as_ref());
         s.deferred()
     }
 
@@ -325,7 +414,7 @@ impl Inbox {
         let s = g.1.entry(tool.to_owned()).or_default();
         s.claude = true;
         s.unread = (total > 0).then_some(Unread { total, called });
-        s.hand(tool);
+        s.hand(tool, self.todos.as_ref());
     }
 
     pub(crate) fn attach_link(&self, tool: &str, name: &str) -> Linked {
@@ -355,7 +444,7 @@ impl Inbox {
             n,
             tx: Some(tx),
         });
-        s.hand(tool);
+        s.hand(tool, self.todos.as_ref());
         Linked::Wait(n, rx)
     }
 
@@ -388,7 +477,7 @@ impl Inbox {
             s.put_back();
             s.refused = true;
         }
-        s.hand(tool);
+        s.hand(tool, self.todos.as_ref());
         s.deferred()
     }
 
@@ -398,7 +487,7 @@ impl Inbox {
         let mut g = self.lock();
         if note.interrupted() {
             let s = g.1.entry(tool.to_owned()).or_default();
-            s.interrupt(tool, note);
+            s.interrupt(tool, note, self.todos.as_ref());
             return s.deferred();
         }
         if g.1
@@ -423,11 +512,12 @@ impl Inbox {
             activity::DONE | activity::IDLE => {
                 if let Some(s) = g.1.get_mut(tool) {
                     s.ended = false;
-                    s.end_turn(tool);
+                    s.end_turn(tool, self.todos.as_ref());
                 }
             }
             activity::ENDED => {
                 if let Some(mut s) = g.1.remove(tool) {
+                    s.close_flight();
                     s.drop_queue(tool, "세션 끝");
                     if s.link.is_some() {
                         g.1.insert(

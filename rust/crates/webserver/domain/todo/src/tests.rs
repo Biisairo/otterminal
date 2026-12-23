@@ -1,0 +1,401 @@
+use std::fs;
+use std::io;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use tempfile::TempDir;
+
+use crate::{By, ChangeKind, Error, FILE_NAME, Op, Patch, State, Store, TITLE_MAX, Todo};
+
+const T: &str = "tool-1";
+
+fn store() -> (TempDir, Store) {
+    let d = tempfile::tempdir().unwrap();
+    let s = Store::new(d.path());
+    (d, s)
+}
+
+fn add_op(title: &str, after: &[&str]) -> Op {
+    Op::Add {
+        title: title.to_owned(),
+        memo: String::new(),
+        after: after.iter().map(|s| (*s).to_owned()).collect(),
+        before: None,
+    }
+}
+
+fn add(s: &Store, by: &By, title: &str, after: &[&str]) -> String {
+    let t = s.apply(T, by, add_op(title, after)).unwrap();
+    t.items.last().map(|i| i.id.clone()).unwrap_or_default()
+}
+
+fn edit(s: &Store, by: &By, id: &str, patch: Patch) -> Result<Todo, Error> {
+    let rev = s
+        .get(T)
+        .and_then(|t| t.items.iter().find(|i| i.id == id).map(|i| i.rev))
+        .unwrap_or_default();
+    s.apply(
+        T,
+        by,
+        Op::Edit {
+            id: id.to_owned(),
+            rev,
+            patch,
+        },
+    )
+}
+
+fn to(state: State) -> Patch {
+    Patch {
+        state: Some(state),
+        ..Patch::default()
+    }
+}
+
+fn titled(title: &str) -> Patch {
+    Patch {
+        title: Some(title.to_owned()),
+        ..Patch::default()
+    }
+}
+
+fn after(ids: &[&str]) -> Patch {
+    Patch {
+        after: Some(ids.iter().map(|s| (*s).to_owned()).collect()),
+        ..Patch::default()
+    }
+}
+
+fn remove(s: &Store, by: &By, id: &str) {
+    let rev = s
+        .get(T)
+        .and_then(|t| t.items.iter().find(|i| i.id == id).map(|i| i.rev))
+        .unwrap_or_default();
+    s.apply(
+        T,
+        by,
+        Op::Remove {
+            id: id.to_owned(),
+            rev,
+        },
+    )
+    .unwrap();
+}
+
+fn titles(s: &Store) -> Vec<String> {
+    s.get(T)
+        .map(|t| t.items.into_iter().map(|i| i.title).collect())
+        .unwrap_or_default()
+}
+
+fn kinds(s: &Store) -> Vec<ChangeKind> {
+    s.get(T)
+        .map(|t| t.pending.into_iter().map(|c| c.kind).collect())
+        .unwrap_or_default()
+}
+
+#[test]
+fn first_item_makes_the_todo() {
+    let (_d, s) = store();
+    assert!(s.get(T).is_none());
+    add(&s, &By::Owner, "하나", &[]);
+    assert_eq!(titles(&s), ["하나"]);
+}
+
+#[test]
+fn editing_a_missing_todo_is_unknown_and_makes_nothing() {
+    let (_d, s) = store();
+    assert_eq!(
+        edit(&s, &By::Owner, "x", titled("t")),
+        Err(Error::UnknownItem)
+    );
+    assert!(s.get(T).is_none());
+}
+
+#[test]
+fn items_move_before_another_or_to_the_end() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    add(&s, &By::Owner, "b", &[]);
+    let c = add(&s, &By::Owner, "c", &[]);
+    let mv = |id: &str, before: Option<&str>| {
+        s.apply(
+            T,
+            &By::Owner,
+            Op::Move {
+                id: id.to_owned(),
+                before: before.map(str::to_owned),
+            },
+        )
+    };
+    mv(&c, Some(&a)).unwrap();
+    assert_eq!(titles(&s), ["c", "a", "b"]);
+    mv(&c, None).unwrap();
+    assert_eq!(titles(&s), ["a", "b", "c"]);
+    assert_eq!(mv(&c, Some("none")), Err(Error::UnknownItem));
+    assert_eq!(titles(&s), ["a", "b", "c"]);
+}
+
+#[test]
+fn several_items_run_at_once() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    let b = add(&s, &By::Owner, "b", &[]);
+    edit(&s, &By::Owner, &a, to(State::Doing)).unwrap();
+    let t = edit(&s, &By::Owner, &b, to(State::Doing)).unwrap();
+    assert!(t.items.iter().all(|i| i.state == State::Doing));
+}
+
+#[test]
+fn blocked_needs_a_reason_and_loses_it_when_it_moves_on() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    assert_eq!(
+        edit(&s, &By::Owner, &a, to(State::Blocked)),
+        Err(Error::ReasonRequired)
+    );
+    let blank = Patch {
+        reason: Some("  ".to_owned()),
+        ..to(State::Blocked)
+    };
+    assert_eq!(edit(&s, &By::Owner, &a, blank), Err(Error::ReasonRequired));
+    let why = Patch {
+        reason: Some("답을 기다림".to_owned()),
+        ..to(State::Blocked)
+    };
+    let t = edit(&s, &By::Owner, &a, why).unwrap();
+    assert_eq!(t.items[0].reason, "답을 기다림");
+    let t = edit(&s, &By::Owner, &a, to(State::Doing)).unwrap();
+    assert_eq!(t.items[0].reason, "");
+}
+
+#[test]
+fn an_item_waits_for_its_predecessor() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    let b = add(&s, &By::Owner, "b", &[&a]);
+    assert_eq!(
+        edit(&s, &By::Owner, &b, to(State::Doing)),
+        Err(Error::NotReady)
+    );
+    assert_eq!(
+        edit(&s, &By::User, &b, to(State::Done)),
+        Err(Error::NotReady)
+    );
+    edit(&s, &By::Owner, &a, to(State::Done)).unwrap();
+    edit(&s, &By::Owner, &b, to(State::Doing)).unwrap();
+}
+
+#[test]
+fn removing_a_predecessor_frees_the_item() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    let b = add(&s, &By::Owner, "b", &[&a]);
+    remove(&s, &By::Owner, &a);
+    let t = edit(&s, &By::Owner, &b, to(State::Doing)).unwrap();
+    assert!(t.items[0].after.is_empty());
+}
+
+#[test]
+fn cycles_and_unknown_predecessors_are_refused() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    let b = add(&s, &By::Owner, "b", &[&a]);
+    let c = add(&s, &By::Owner, "c", &[&b]);
+    assert_eq!(edit(&s, &By::Owner, &a, after(&[&c])), Err(Error::Cycle));
+    assert_eq!(edit(&s, &By::Owner, &a, after(&[&a])), Err(Error::Cycle));
+    assert_eq!(
+        edit(&s, &By::Owner, &a, after(&["none"])),
+        Err(Error::UnknownItem)
+    );
+    assert_eq!(
+        s.apply(T, &By::Owner, add_op("d", &["none"])),
+        Err(Error::UnknownItem)
+    );
+    assert!(s.get(T).unwrap().items[0].after.is_empty());
+}
+
+#[test]
+fn the_later_of_two_overlapping_edits_is_refused() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    let rev = s.get(T).unwrap().items[0].rev;
+    edit(&s, &By::User, &a, titled("사용자")).unwrap();
+    let late = s.apply(
+        T,
+        &By::Owner,
+        Op::Edit {
+            id: a.clone(),
+            rev,
+            patch: titled("에이전트"),
+        },
+    );
+    assert_eq!(late, Err(Error::StaleItem));
+    let gone = s.apply(T, &By::Owner, Op::Remove { id: a, rev });
+    assert_eq!(gone, Err(Error::StaleItem));
+    assert_eq!(titles(&s), ["사용자"]);
+}
+
+#[test]
+fn titles_are_one_short_line() {
+    let (_d, s) = store();
+    let long = "가".repeat(TITLE_MAX + 1);
+    for bad in ["", "  ", "a\nb", "a\rb", "a\u{2028}b", long.as_str()] {
+        assert_eq!(
+            s.apply(T, &By::User, add_op(bad, &[])),
+            Err(Error::BadTitle),
+            "{bad:?}"
+        );
+    }
+    assert!(s.get(T).is_none());
+    add(&s, &By::User, &"가".repeat(TITLE_MAX), &[]);
+}
+
+#[test]
+fn owner_changes_are_not_told_but_others_are() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    edit(&s, &By::Owner, &a, titled("b")).unwrap();
+    assert_eq!(s.take_notice(T), Ok(None));
+    add(&s, &By::User, "사용자 일", &[]);
+    add(&s, &By::Agent("tool-9".to_owned()), "동료 일", &[]);
+    let text = s.take_notice(T).unwrap().unwrap();
+    let line = |t: &str| {
+        text.lines()
+            .find(|l| l.contains(t))
+            .unwrap_or_default()
+            .to_owned()
+    };
+    assert!(line("사용자 일").contains("사용자가"), "{text}");
+    assert!(line("동료 일").contains("tool-9"), "{text}");
+    assert!(!line("동료 일").contains("사용자가"), "{text}");
+    assert!(!text.starts_with('/'));
+}
+
+#[test]
+fn changes_before_delivery_become_one() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    let n = add(&s, &By::User, "n", &[]);
+    edit(&s, &By::User, &n, titled("n2")).unwrap();
+    assert_eq!(kinds(&s), [ChangeKind::Added]);
+    remove(&s, &By::User, &n);
+    assert!(kinds(&s).is_empty());
+    edit(&s, &By::User, &a, titled("a2")).unwrap();
+    edit(&s, &By::User, &a, titled("a3")).unwrap();
+    assert_eq!(kinds(&s), [ChangeKind::Edited]);
+    remove(&s, &By::User, &a);
+    assert_eq!(kinds(&s), [ChangeKind::Removed]);
+    let text = s.take_notice(T).unwrap().unwrap();
+    assert!(text.contains("a3"), "{text}");
+}
+
+#[test]
+fn a_dropped_notice_comes_back_merged() {
+    let (_d, s) = store();
+    let n = add(&s, &By::User, "n", &[]);
+    assert!(s.take_notice(T).unwrap().is_some());
+    edit(&s, &By::User, &n, titled("n2")).unwrap();
+    assert_eq!(s.take_notice(T), Ok(None));
+    s.settle_notice(T, false).unwrap();
+    assert_eq!(kinds(&s), [ChangeKind::Added]);
+    assert!(s.take_notice(T).unwrap().unwrap().contains("n2"));
+}
+
+#[test]
+fn a_change_after_handing_is_told_next() {
+    let (_d, s) = store();
+    let n = add(&s, &By::User, "n", &[]);
+    s.take_notice(T).unwrap();
+    remove(&s, &By::User, &n);
+    s.settle_notice(T, true).unwrap();
+    assert_eq!(kinds(&s), [ChangeKind::Removed]);
+}
+
+#[test]
+fn a_restart_keeps_items_and_untold_changes() {
+    let (d, s) = store();
+    add(&s, &By::User, "보낸 것", &[]);
+    s.take_notice(T).unwrap();
+    add(&s, &By::User, "남은 것", &[]);
+    let again = Store::new(d.path());
+    again.load();
+    assert_eq!(titles(&again), ["보낸 것", "남은 것"]);
+    assert_eq!(kinds(&again), [ChangeKind::Added, ChangeKind::Added]);
+}
+
+#[test]
+fn a_broken_file_starts_empty() {
+    let (d, s) = store();
+    fs::write(d.path().join(FILE_NAME), b"{broken").unwrap();
+    s.load();
+    assert!(s.get(T).is_none());
+    add(&s, &By::Owner, "a", &[]);
+    assert_eq!(titles(&s), ["a"]);
+}
+
+#[test]
+fn a_failed_write_changes_nothing() {
+    let d = tempfile::tempdir().unwrap();
+    let fail = Arc::new(AtomicBool::new(false));
+    let f = Arc::clone(&fail);
+    let s = Store::new(d.path()).with_writer(move |p, b, _| {
+        if f.load(Ordering::SeqCst) {
+            Err(io::Error::other("disk full"))
+        } else {
+            fs::write(p, b)
+        }
+    });
+    add(&s, &By::Owner, "a", &[]);
+    fail.store(true, Ordering::SeqCst);
+    assert!(matches!(
+        s.apply(T, &By::Owner, add_op("b", &[])),
+        Err(Error::Write(_))
+    ));
+    assert_eq!(titles(&s), ["a"]);
+}
+
+#[test]
+fn a_settled_notice_moves_on_even_if_the_disk_refuses() {
+    let d = tempfile::tempdir().unwrap();
+    let fail = Arc::new(AtomicBool::new(false));
+    let f = Arc::clone(&fail);
+    let s = Store::new(d.path()).with_writer(move |p, b, _| {
+        if f.load(Ordering::SeqCst) {
+            Err(io::Error::other("disk full"))
+        } else {
+            fs::write(p, b)
+        }
+    });
+    add(&s, &By::User, "a", &[]);
+    s.take_notice(T).unwrap();
+    assert!(!s.untold(T));
+    fail.store(true, Ordering::SeqCst);
+    assert!(s.settle_notice(T, false).is_err());
+    assert!(s.untold(T));
+}
+
+#[test]
+fn a_successor_gets_the_todo_before_its_own_items() {
+    let (_d, s) = store();
+    add(&s, &By::Owner, "옛 일", &[]);
+    s.apply("tool-2", &By::Owner, add_op("새 일", &[])).unwrap();
+    s.hand_over(T, "tool-2").unwrap();
+    assert!(s.get(T).is_none());
+    let t = s.get("tool-2").unwrap();
+    assert_eq!(t.tool_id, "tool-2");
+    let got: Vec<_> = t.items.iter().map(|i| i.title.as_str()).collect();
+    assert_eq!(got, ["옛 일", "새 일"]);
+    s.hand_over("none", "tool-2").unwrap();
+    assert!(s.get("tool-2").is_some());
+}
+
+#[test]
+fn a_removed_todo_is_gone_from_disk() {
+    let (d, s) = store();
+    add(&s, &By::Owner, "a", &[]);
+    s.prune(|t| t != T).unwrap();
+    let again = Store::new(d.path());
+    again.load();
+    assert!(again.get(T).is_none());
+}

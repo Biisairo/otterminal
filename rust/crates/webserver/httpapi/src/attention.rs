@@ -551,6 +551,9 @@ impl Server {
         // AGENT_MSG_REWAKE_SRS FR-AMW-12·17: 턴이 끝나면 대기열을 건넨다.
         let late = self.inbox.on_activity(tool_id, state, note);
         self.tell_deferred(tool_id, late);
+        if matches!(state, activity::DONE | activity::IDLE) {
+            self.paste_todo(tool_id);
+        }
         let tool = agentrec::sanitize(tool, agentrec::TOOL_MAX);
         let detail = agentrec::sanitize(detail, agentrec::DETAIL_MAX);
         self.attention()

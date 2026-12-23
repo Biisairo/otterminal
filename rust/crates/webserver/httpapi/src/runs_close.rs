@@ -491,5 +491,6 @@ impl Server {
         self.agents.usage.prune(live);
         self.agents.subagents.prune(live);
         self.agents.sub_acts.prune(live);
+        self.prune_todos(&live);
     }
 }

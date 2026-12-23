@@ -97,6 +97,7 @@ mod subagents;
 mod telegram_api;
 mod telegram_image;
 mod tls;
+mod todos_api;
 mod toolhub;
 mod toolio;
 mod tools_api;
@@ -273,6 +274,7 @@ pub struct Server {
     /// 활동 보고의 알림이다 — 활동 대기가 이것과 마감 시각에만 다시 본다 (FR-OPT-16-3).
     pub(crate) activity_changed: otter_shared_pollwait::Signal,
     /// 에이전트 메시지의 전달 대기열이다 (AGENT_MSG_REWAKE_SRS).
+    pub(crate) todos: Arc<otter_webserver_domain_todo::Store>,
     pub(crate) inbox: inbox::Inbox,
     /// 실행 중 리바인드·이사 보관·연결 시한이다 (HOT_REBIND_SRS 묶음 R).
     pub(crate) rebind: rebind::RebindState,
@@ -375,6 +377,10 @@ impl Server {
             let g = gitwire::new_git_server(&deps, limits.file_read_max, git_watch.as_ref(), &me);
             deps.git = Some(Arc::new(gitwire::GitApi(Arc::new(g))));
         }
+        let todos = Arc::new(otter_webserver_domain_todo::Store::new(
+            cfg.data_dir.clone(),
+        ));
+        todos.load();
         let me_fs = me.clone();
         let tg = telegram_api::init_telegram(&cfg, me.clone());
         let ca = claude_accounts::init_claude_accounts(&cfg, &deps.claude, me.clone());
@@ -406,7 +412,8 @@ impl Server {
             attn_claims: attention::AttnClaims::default(),
             waits: status::StatusWaits::default(),
             activity_changed: otter_shared_pollwait::Signal::default(),
-            inbox: inbox::Inbox::default(),
+            inbox: inbox::Inbox::new(Arc::clone(&todos)),
+            todos,
             rebind: rebind::RebindState::default(),
             git_watch,
             statics,

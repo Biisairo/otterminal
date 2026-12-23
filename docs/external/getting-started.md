@@ -491,6 +491,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `access.json` | 접속 허용 목록 | ✅ |
 | `lsp-paths.json` | 언어 서버 실행 파일 경로 (설정 ▸ 코드) | ✅ |
 | `runs.json` | Run(오케스트레이션) 기록 | ✅ |
+| `todos.json` | 에이전트마다의 할 일 목록 | ✅ |
 | `tools.json` | 도구의 이름·작업 폴더 | ✅ |
 | `server.json` | 서버 기동값 | ✅ |
 | `sandbox.json` | 샌드박스 프로파일 | ✅ |

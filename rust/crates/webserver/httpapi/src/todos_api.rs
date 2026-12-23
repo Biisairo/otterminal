@@ -1,0 +1,261 @@
+use std::collections::HashSet;
+
+use http::StatusCode;
+use otter_shared_agentadapter as agentadapter;
+use otter_shared_httpresp::{self as httpresp, Response};
+use otter_shared_otterlog::warnf;
+use otter_webserver_apierr as apierr;
+use otter_webserver_domain_todo::{By, Error, Item, Op, Patch};
+use serde::{Deserialize, Serialize};
+
+use crate::Server;
+use crate::httperr::{decode_json_body, write_json, write_tool_io_error_code};
+use crate::inbox::Enqueued;
+use crate::req::Req;
+
+const DELIVERY_NONE: &str = "none";
+const DELIVERY_QUEUED: &str = "queued";
+const DELIVERY_HELD: &str = "held";
+const DELIVERY_PASTED: &str = "pasted";
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct ChangeReq {
+    id: String,
+    from: String,
+    op: String,
+    item: String,
+    rev: u64,
+    before: Option<String>,
+    title: String,
+    memo: String,
+    after: Vec<String>,
+    patch: Patch,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct HandOverReq {
+    from: String,
+    to: String,
+}
+
+#[derive(Serialize)]
+struct TodoView {
+    #[serde(rename = "toolId")]
+    tool_id: String,
+    items: Vec<Item>,
+    undelivered: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delivery: Option<&'static str>,
+}
+
+#[derive(Serialize)]
+struct Refused {
+    error: String,
+    todo: TodoView,
+}
+
+fn status_of(e: &Error) -> StatusCode {
+    match e {
+        Error::UnknownItem => StatusCode::NOT_FOUND,
+        Error::StaleItem | Error::NotReady | Error::Cycle => StatusCode::CONFLICT,
+        Error::ReasonRequired | Error::BadTitle => StatusCode::BAD_REQUEST,
+        Error::Write(_) => StatusCode::INTERNAL_SERVER_ERROR,
+    }
+}
+
+impl ChangeReq {
+    fn into_op(self) -> Option<Op> {
+        Some(match self.op.as_str() {
+            "add" => Op::Add {
+                title: self.title,
+                memo: self.memo,
+                after: self.after,
+                before: self.before,
+            },
+            "edit" => Op::Edit {
+                id: self.item,
+                rev: self.rev,
+                patch: self.patch,
+            },
+            "move" => Op::Move {
+                id: self.item,
+                before: self.before,
+            },
+            "remove" => Op::Remove {
+                id: self.item,
+                rev: self.rev,
+            },
+            _ => return None,
+        })
+    }
+}
+
+impl Server {
+    fn todo_view(&self, tool: &str, delivery: Option<&'static str>) -> TodoView {
+        let t = self.todos.get(tool).unwrap_or_default();
+        TodoView {
+            tool_id: tool.to_owned(),
+            items: t.items,
+            undelivered: !t.pending.is_empty() || !t.sent.is_empty(),
+            delivery,
+        }
+    }
+
+    pub(crate) async fn api_todo_get(&self, r: &mut Req) -> Response {
+        match self.resolve_tool_id(&r.q("id")) {
+            Ok(tool) => write_json(&self.todo_view(&tool, None)),
+            Err(res) => res,
+        }
+    }
+
+    pub(crate) async fn api_todo_change(&self, r: &mut Req) -> Response {
+        let body: ChangeReq = match decode_json_body(r, 0).await {
+            Ok(b) => b,
+            Err(res) => return res,
+        };
+        let tool = match self.resolve_tool_id(&body.id) {
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        let caller = match self.resolve_sender(&self.caller_tool_id(r, &body.from)) {
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        let Some(op) = body.into_op() else {
+            return write_tool_io_error_code(
+                StatusCode::BAD_REQUEST,
+                apierr::CODE_BAD_REQUEST,
+                "op 는 add·edit·move·remove 중 하나다",
+            );
+        };
+        let by = if caller.is_empty() {
+            By::User
+        } else if caller == tool {
+            By::Owner
+        } else {
+            By::Agent(caller)
+        };
+        self.run_sync(r, move |s, _| s.change_todo(&tool, &by, op))
+            .await
+    }
+
+    fn change_todo(&self, tool: &str, by: &By, op: Op) -> Response {
+        if let Err(e) = self.todos.apply(tool, by, op) {
+            return httpresp::fail_json(
+                status_of(&e),
+                e.code(),
+                &Refused {
+                    error: e.to_string(),
+                    todo: self.todo_view(tool, None),
+                },
+            );
+        }
+        let delivery = if *by == By::Owner {
+            DELIVERY_NONE
+        } else {
+            self.push_todo(tool)
+        };
+        write_json(&self.todo_view(tool, Some(delivery)))
+    }
+
+    pub(crate) fn prune_todos(&self, live: &dyn Fn(&str) -> bool) {
+        let members: HashSet<String> = self
+            .runs()
+            .map(|st| st.list())
+            .unwrap_or_default()
+            .into_iter()
+            .flat_map(|rec| rec.members)
+            .map(|m| m.tool_id)
+            .collect();
+        if let Err(e) = self.todos.prune(|id| members.contains(id) || live(id)) {
+            warnf!(None, "[todo] 사라진 탭의 Todo 를 지우지 못했다: {e}");
+        }
+    }
+
+    pub(crate) fn hand_over_todo(&self, from: &str, to: &str) -> bool {
+        let moved = self.todos.hand_over(from, to);
+        if let Err(e) = &moved {
+            warnf!(None, "[todo] 넘기지 못했다 from={from} to={to}: {e}");
+        }
+        moved.is_ok()
+    }
+
+    pub(crate) async fn api_todo_hand_over(&self, r: &mut Req) -> Response {
+        let body: HandOverReq = match decode_json_body(r, 0).await {
+            Ok(b) => b,
+            Err(res) => return res,
+        };
+        let from = match self.resolve_sender(&self.caller_tool_id(r, &body.from)) {
+            Ok(id) if id.is_empty() => {
+                return write_tool_io_error_code(
+                    StatusCode::BAD_REQUEST,
+                    apierr::CODE_MISSING_ARG,
+                    "넘기는 탭을 알 수 없다",
+                );
+            }
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        let to = match self.resolve_tool_id(&body.to) {
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        self.run_sync(r, move |s, _| {
+            if s.hand_over_todo(&from, &to) {
+                write_json(&s.todo_view(&to, Some(s.push_todo(&to))))
+            } else {
+                write_tool_io_error_code(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    apierr::CODE_INTERNAL,
+                    "Todo 를 저장하지 못했다",
+                )
+            }
+        })
+        .await
+    }
+
+    fn push_todo(&self, tool: &str) -> &'static str {
+        if !self.todos.untold(tool) {
+            return DELIVERY_NONE;
+        }
+        let mut put = self.inbox.enqueue_todo(tool);
+        if put == Enqueued::NoTarget && self.shows_claude(tool) {
+            self.inbox.mark_claude(tool);
+            put = self.inbox.enqueue_todo(tool);
+        }
+        match put {
+            Enqueued::Queued => DELIVERY_QUEUED,
+            Enqueued::Held => DELIVERY_HELD,
+            Enqueued::NoTarget if self.paste_todo(tool) => DELIVERY_PASTED,
+            Enqueued::NoTarget => DELIVERY_HELD,
+        }
+    }
+
+    pub(crate) fn paste_todo(&self, tool: &str) -> bool {
+        if !self.todos.untold(tool) {
+            return false;
+        }
+        let shown = self.foreground_of(tool);
+        if shown == agentadapter::CLAUDE_ID || agentadapter::get(&shown).is_err() {
+            return false;
+        }
+        let text = match self.todos.take_notice(tool) {
+            Ok(Some(text)) => text,
+            Ok(None) => return false,
+            Err(e) => {
+                warnf!(None, "[todo] 전할 변경을 꺼내지 못했다 tool={tool}: {e}");
+                return false;
+            }
+        };
+        let sent = self.deliver_to_tool(tool, &text, true);
+        if let Err(e) = &sent {
+            warnf!(None, "[todo] 변경을 전하지 못했다 tool={tool}: {e}");
+        }
+        if let Err(e) = self.todos.settle_notice(tool, sent.is_ok()) {
+            warnf!(None, "[todo] 전달 결과를 저장하지 못했다 tool={tool}: {e}");
+        }
+        sent.is_ok()
+    }
+}

@@ -55,6 +55,7 @@ mod support;
 mod telegram;
 mod term;
 mod tls;
+mod todos;
 mod toolio;
 mod tools_api;
 mod transfer;

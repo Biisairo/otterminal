@@ -520,6 +520,31 @@ async fn succeed_waits_for_the_handoff_it_asked_for() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn succeed_moves_the_todo_to_the_successor() {
+    let env = run_env(true, |_| {});
+    std::fs::create_dir_all(&env.srv.config().data_dir).unwrap();
+    let id = start(&env, "tool-a").await;
+    let m1 = add_member(&env, &id, "writer", "tab-b").await;
+    let (code, out) = post(
+        &env,
+        "/api/todos/change",
+        r#"{"id":"tab-b","op":"add","title":"남은 일"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{out}");
+    let (code, out) = post(
+        &env,
+        "/api/runs/succeed",
+        &format!(r#"{{"memberId":"{m1}","at":"tab-c","timeoutMs":1}}"#),
+    )
+    .await;
+    assert_eq!(code, 200, "{out}");
+    let (code, out) = get_json(&env, "/api/todos?id=tab-c").await;
+    assert_eq!(code, 200, "{out}");
+    assert_eq!(out["items"][0]["title"], "남은 일", "{out}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn preamble_waits_for_a_late_handoff() {
     let env = run_env(true, |_| {});
     let id = start(&env, "tool-a").await;

@@ -55,6 +55,9 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         get("/api/tools/activity/wait", h!(api_tool_status_wait)),
         post("/api/tools/usage", h!(api_tool_usage)),
         post("/api/tools/subagents", h!(api_tool_subagents)),
+        get("/api/todos", h!(api_todo_get)),
+        post("/api/todos/change", h!(api_todo_change)),
+        post("/api/todos/hand-over", h!(api_todo_hand_over)),
         // 묶음 R — Run 레코드 (RUN_ORCHESTRATION_SRS FR-RUN-1/2/8/11).
         get("/api/runs", h!(api_runs_get)),
         post("/api/runs", h!(api_run_start)),
