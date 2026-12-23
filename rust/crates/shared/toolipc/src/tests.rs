@@ -172,8 +172,8 @@ fn wire_golden() {
         ),
         (
             "screenconfig-params",
-            enc(&ScreenConfigParams { history_lines: 2000 }),
-            r#"{"historyLines":2000}"#.into(),
+            enc(&ScreenConfigParams { cmd_alarm_sec: 10, history_lines: 2000 }),
+            r#"{"cmdAlarmSec":10,"historyLines":2000}"#.into(),
         ),
         ("cwd-result", enc(&CwdResult { cwd: "/x".into() }), r#"{"cwd":"/x"}"#.into()),
         ("busy-result", enc(&BusyResult { busy: true }), r#"{"busy":true}"#.into()),

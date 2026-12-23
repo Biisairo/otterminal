@@ -134,10 +134,13 @@ async fn screen_config_sets_history_lines_and_rejects_out_of_range() {
     let (d, mut c) = connected(&[], &["t1"]);
     let pm = &d.srv.inner.pm;
     assert_eq!(
-        c.call(r#"{"id":1,"method":"screenconfig","params":{"historyLines":2000}}"#),
+        c.call(
+            r#"{"id":1,"method":"screenconfig","params":{"cmdAlarmSec":7,"historyLines":2000}}"#
+        ),
         r#"{"id":1,"result":{}}"#
     );
     assert_eq!(pm.history_lines(), 2_000);
+    assert_eq!(pm.command_alarm_ms(), 7_000);
     for (id, n) in [(2, 999), (3, 200_001), (4, 0)] {
         let r = c.call(&format!(
             r#"{{"id":{id},"method":"screenconfig","params":{{"historyLines":{n}}}}}"#

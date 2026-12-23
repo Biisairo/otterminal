@@ -1492,3 +1492,25 @@ async fn interrupt_closes_permission_record() {
     let text = r.sent();
     assert!(text.contains("<b>입력 대기</b>"), "{text}");
 }
+
+#[test]
+fn finished_command_says_result_and_time() {
+    let text = |reason: &str, tx: &'static Texts| {
+        let (kind, body) = classify(reason, None, tx);
+        fit_alarm(&kind, &Location::default(), &body, tx)
+    };
+    let ko = text("cmd_done:65000", &KO);
+    assert!(
+        ko.contains("완료") && ko.contains("명령이 끝났습니다 (1분 5초)"),
+        "{ko}"
+    );
+    let bad = text("cmd_failed:12000", &KO);
+    assert!(
+        bad.contains("오류") && bad.contains("명령이 실패했습니다 (12초)"),
+        "{bad}"
+    );
+    let en = text("cmd_failed:12000", &crate::texts::EN);
+    assert!(en.contains("Command failed (12s)"), "{en}");
+    let (kind, _) = classify("cmd_done:x", None, &KO);
+    assert_eq!(kind.kind, Kind::Other);
+}

@@ -617,7 +617,7 @@ fn ext_request_wire() {
         op: "rooms".into(),
         ..Default::default()
     });
-    let _ = pc.screen_config(2000);
+    let _ = pc.screen_config(2000, 10);
     let _ = pc.seat_tool("t1", true);
     let _ = pc.last_output_at("t1");
     let want = [
@@ -631,7 +631,7 @@ fn ext_request_wire() {
         r#"{"id":8,"method":"edge","params":{"op":"list"}}"#,
         r#"{"id":9,"method":"edgeport","params":{"addr":"127.0.0.1:60200","listening":true}}"#,
         r#"{"id":10,"method":"chat","params":{"op":"rooms"}}"#,
-        r#"{"id":11,"method":"screenconfig","params":{"historyLines":2000}}"#,
+        r#"{"id":11,"method":"screenconfig","params":{"cmdAlarmSec":10,"historyLines":2000}}"#,
         r#"{"id":12,"method":"seat","params":{"held":true,"id":"t1"}}"#,
         r#"{"id":13,"method":"lastoutput","params":{"id":"t1"}}"#,
     ];

@@ -84,6 +84,10 @@ pub struct MarkOutput {
 }
 
 impl Mark {
+    pub fn took(&self) -> i64 {
+        self.ended.map_or(0, |e| e - self.began)
+    }
+
     fn is_open(&self) -> bool {
         self.state == MarkState::Running
     }
@@ -150,6 +154,8 @@ pub struct Marks {
     list: VecDeque<Mark>,
     prompt: Option<(Option<String>, Option<Spot>)>,
     next: u64,
+    #[serde(skip)]
+    finished: Option<Mark>,
 }
 
 impl Marks {
@@ -225,12 +231,20 @@ impl Marks {
                 .map_or(MarkState::Unknown, |c| Signals::HOST.judge(c));
             m.end = end;
             m.ended = Some(now);
+            let took = now - m.began;
+            if i == from && self.finished.as_ref().is_none_or(|f| f.took() <= took) {
+                self.finished = Some(m.clone());
+            }
         }
     }
 
     pub(crate) fn close_all(&mut self, end: Option<Spot>, now: i64) {
         let first = self.list.iter().position(Mark::is_open);
         self.close_from(first, None, end, now);
+    }
+
+    pub(crate) fn take_finished(&mut self) -> Option<Mark> {
+        self.finished.take()
     }
 
     pub(crate) fn note_interrupt(&mut self) {

@@ -178,6 +178,7 @@ struct State {
     allow_bell: bool,
     /// 줄 저장소 상한(D-25 `termHistoryLines`). 도구를 등록할 때마다 얹는다.
     history_lines: usize,
+    command_alarm_ms: i64,
     attn_notify: Option<AttentionFn>,
     attn_clear: Option<ClearFn>,
     activity_notify: Option<ActivityFn>,
@@ -290,6 +291,7 @@ impl ToolManager {
                         .unwrap_or(i64::MAX),
                     allow_bell: attention_allow_bell(),
                     history_lines: HISTORY_CAP,
+                    command_alarm_ms: 0,
                     attn_notify: None,
                     attn_clear: None,
                     activity_notify: None,
@@ -1175,6 +1177,7 @@ impl ToolManager {
     /// 등록한 도구에 기록 줄 수 설정과 유휴 비우기·L2 유휴 판정 깨우개를 건다.
     fn enroll(&self, p: &Tool, cap: usize) {
         p.set_history_lines(cap);
+        p.set_command_alarm(self.command_alarm_ms());
         p.set_compact_wake(&self.inner.compact_wake);
         p.set_fg_wake(&self.inner.fg_wake);
         p.set_attn_wake(&self.inner.attn_wake);
@@ -1194,6 +1197,21 @@ impl ToolManager {
         }
         for p in tools {
             p.set_allow_bell(allow_bell);
+        }
+    }
+
+    pub fn command_alarm_ms(&self) -> i64 {
+        self.rd().command_alarm_ms
+    }
+
+    pub fn set_command_alarm_ms(&self, min_ms: i64) {
+        let tools: Vec<Arc<Tool>> = {
+            let mut st = self.wr();
+            st.command_alarm_ms = min_ms;
+            st.tools.values().cloned().collect()
+        };
+        for p in tools {
+            p.set_command_alarm(min_ms);
         }
     }
 

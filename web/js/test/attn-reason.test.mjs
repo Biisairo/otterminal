@@ -36,8 +36,8 @@ function rig() {
     globals: {
       App: function App() {}, TIMERS: { disposeOwner() {} }, Screens: { register() {}, call() {} },
       document: { getElementById: (id) => (id === 'attn-center' ? center : null), createElement: el },
-      escHtml: (s) => s, t: (k) => k, tabName: (tab) => tab.name, ATTN_DETAIL_VIEW_MAX: 200,
-      TIP_ATTN_CLEAR_ALL: '', TIP_ATTN_DISMISS: '', UIKit: { button: () => el('button') },
+      escHtml: (s) => s, t: (k, o) => (o && o.t ? k + ' ' + o.t : k), tn: (_k, n) => String(n), tabName: (tab) => tab.name, ATTN_DETAIL_VIEW_MAX: 200,
+      MS_PER_SEC: 1000, TIP_ATTN_CLEAR_ALL: '', TIP_ATTN_DISMISS: '', UIKit: { button: () => el('button') },
       AttnClaim: function AttnClaim() {},
       ErrorLog: { quiet: (_k, fn) => fn() },
       Notification: Object.assign(function Notification(title, opts) { notes.push({ title, body: opts.body }); this.close = () => {} }, { permission: 'granted' }),
@@ -94,6 +94,12 @@ test('TC-AWT-3: 데스크톱 알림 제목은 기다림이면 도구를 붙이�
   a.attn._attnDesktopNotify('signaled', 's');
   assert.deepEqual(notes.map((n) => n.title), ['attn.head_waiting · Bash', 'attn.head_done', 'attn.head_idle', 'attn.head_other']);
   assert.equal(notes[0].body, 'git push\nw · t');
+});
+
+test('FR-CMK-43: 끝난 명령의 사유는 성공·실패와 걸린 시간을 말한다', () => {
+  const { a, notes } = rig();
+  for (const r of ['cmd_done:12999', 'cmd_failed:125000', 'cmd_done:x']) a.attn._attnDesktopNotify(r, 'c');
+  assert.deepEqual(notes.map((n) => n.title), ['attn.head_cmd_done 12', 'attn.head_cmd_failed 2 5', 'attn.head_other']);
 });
 
 test('TC-AWT-2: 사유 문구가 ko·en 사전에 있고 알림 신호는 없다', () => {

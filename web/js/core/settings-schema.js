@@ -52,6 +52,7 @@ const SETTINGS_SCHEMA = [
   {"key":"focusEdgeLevel","type":"int","def":5,"min":0,"max":10,"where":"Display ▸ 비활성 창 가장자리"},
   {"key":"attnEdgeLevel","type":"int","def":5,"min":0,"max":10,"where":"Display ▸ 알림 가장자리"},
   {"key":"attnFavicon","type":"bool","def":true,"where":"Display ▸ 알림 파비콘"},
+  {"key":"cmdAlarmSec","type":"int","def":10,"min":0,"max":3600,"where":"Notify ▸ 명령 끝남 알림(초)"},
   {"key":"themeFollowSystem","type":"bool","def":false,"where":"Theme ▸ 시스템 추종"},
   {"key":"themeNameDark","type":"string","def":"Tokyo Night","where":"Theme ▸ 다크 슬롯"},
   {"key":"themeNameLight","type":"string","def":"GitHub Light","where":"Theme ▸ 라이트 슬롯"},

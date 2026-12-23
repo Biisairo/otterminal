@@ -27,7 +27,22 @@ class NotifySection extends SettingsSection {
       sd.checked=app.attnSound;
       this.listen(sd,'change',()=>{app.attnSound=sd.checked});
     }
+    this._mountCmdAlarm(sd);
+    this.bindRows([{key:'cmdAlarmSec',id:'ds-cmdalarm',kind:'number',guard:true}]);
+    this.paint();
     this._initUpdateCheck();
+  }
+
+  _mountCmdAlarm(sound){
+    const above=sound&&sound.closest('.ds-row');
+    if(!above) return;
+    const {min,max}=SETTINGS_BY_KEY.cmdAlarmSec;
+    const row=domEl('div','ds-row');
+    const input=domEl('input','ds-num');
+    Object.assign(input,{type:'number',id:'ds-cmdalarm',min,max});
+    input.setAttribute('aria-label',t('settings.cmd_alarm'));
+    row.append(domEl('span','',t('settings.cmd_alarm')),input);
+    above.after(row,domEl('div','ds-hint',t('settings.cmd_alarm_hint')));
   }
 
   /**

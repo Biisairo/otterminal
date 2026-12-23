@@ -82,6 +82,7 @@ const POST_GO_SETTINGS: &[&str] = &[
     "termScrollback",
     "termFontFamily",
     "uiFontFamily",
+    "cmdAlarmSec",
 ];
 
 fn without_post_go_settings(out: &str) -> String {

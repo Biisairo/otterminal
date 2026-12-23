@@ -123,6 +123,8 @@ I18N.register('ko', {
   'keys.group_help': '도움말',
   'keys.group_panel': '패널',
   'keys.group_reload': '새로고침',
+  'settings.cmd_alarm': '명령 끝남 알림(초)',
+  'settings.cmd_alarm_hint': '이 시간 이상 걸린 명령이 끝나면 알립니다. 0 이면 알리지 않습니다',
   'keys.group_term': '터미널',
   'keys.group_sidebar_tabs': '목록 패널 탭',
   'keys.group_split': '분할',

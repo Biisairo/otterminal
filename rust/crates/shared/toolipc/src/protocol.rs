@@ -360,6 +360,8 @@ pub use otter_shared_termlimit::{HISTORY_LINES_MAX, HISTORY_LINES_MIN};
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename = "toolipc.ScreenConfigParams")]
 pub struct ScreenConfigParams {
+    #[serde(rename = "cmdAlarmSec")]
+    pub cmd_alarm_sec: u32,
     #[serde(rename = "historyLines")]
     pub history_lines: usize,
 }

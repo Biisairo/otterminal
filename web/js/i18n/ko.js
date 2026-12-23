@@ -41,6 +41,8 @@ I18N.register('ko', {
   // ── attn ──
   'attn.alarm_count.other': '{n}개의 알람',
   'attn.head_done': '작업 완료',
+  'attn.head_cmd_done': '명령이 끝났습니다 ({t})',
+  'attn.head_cmd_failed': '명령이 실패했습니다 ({t})',
   'attn.head_idle': '작업이 멈췄습니다',
   'attn.head_interrupted': '작업이 중단됐습니다',
   'attn.head_other': '주의가 필요합니다',

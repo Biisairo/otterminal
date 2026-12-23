@@ -17,6 +17,7 @@ use tokio::sync::Notify;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
+use crate::cmdalarm;
 use crate::env::{Getenv, tool_bin_dir, tool_env, tool_start_dir};
 use crate::{
     ATTN_MAX_CARRY, ActivityState, AgentState, AgentTurn, DEFAULT_COLS, DEFAULT_ROWS, EscClass,
@@ -160,6 +161,8 @@ pub struct Tool {
     agent_seen: AtomicBool,
     turn: AgentTurn,
     allow_bell: AtomicBool,
+    command_alarm: AtomicI64,
+    last_input_at: AtomicI64,
     hooks: ToolHooks,
     relay: Mutex<Arc<Relay>>,
     wired: AtomicBool,
@@ -213,6 +216,8 @@ impl Tool {
             agent_seen: AtomicBool::new(false),
             turn: AgentTurn::default(),
             allow_bell: AtomicBool::new(hooks.allow_bell),
+            command_alarm: AtomicI64::new(0),
+            last_input_at: AtomicI64::new(0),
             hooks,
             relay: Mutex::new(Arc::new(Relay::default())),
             wired: AtomicBool::new(false),
@@ -408,7 +413,7 @@ impl Tool {
     /// 출력 한 조각의 처리다: 버퍼에 넣고 중계한 뒤 주의·모드를 관측한다.
     pub(crate) fn handle_chunk(&self, chunk: &[u8]) {
         let r = Arc::clone(&lock(&self.relay));
-        let end = self.feed(chunk);
+        let (end, finished) = self.feed(chunk);
         if let Some(f) = &r.on_output {
             f(&self.id, chunk, end);
         }
@@ -416,27 +421,51 @@ impl Tool {
         let mut rs = lock(&self.read);
         self.observe_output_classified(&mut rs, chunk, attn_now(), c);
         self.observe_modes_classified(&mut rs, chunk, c.modes);
+        drop(rs);
+        if let Some(m) = finished {
+            self.alarm_command(&m);
+        }
+    }
+
+    fn alarm_command(&self, m: &Mark) {
+        let min = self.command_alarm.load(SeqCst);
+        let input = self.last_input_at.load(SeqCst);
+        if self.agent_seen.load(SeqCst) {
+            return;
+        }
+        if let Some(r) = cmdalarm::reason(m, min, input) {
+            self.signal_attention(&r);
+        }
+    }
+
+    pub fn command_alarm(&self) -> i64 {
+        self.command_alarm.load(SeqCst)
+    }
+
+    pub fn set_command_alarm(&self, min_ms: i64) {
+        self.command_alarm.store(min_ms, SeqCst);
     }
 
     /// 링과 화면 상태에 넣는다. 좌석이 비었으면 화면 상태가 낸 질의의 답을 PTY 에 쓴다(D-23).
     /// 답할지는 넣은 잠금 안에서 정한다 — 좌석을 쥔 뒤의 조각에는 답하지 않는다.
-    fn feed(&self, chunk: &[u8]) -> i64 {
+    fn feed(&self, chunk: &[u8]) -> (i64, Option<Mark>) {
         let mut g = lock(&self.cmu);
-        let replies = g.screen.as_mut().map(|s| {
+        let fed = g.screen.as_mut().map(|s| {
             s.feed_at(chunk, attn_now() / NANOS_PER_MILLI);
-            s.take_replies()
+            (s.take_replies(), s.take_finished())
         });
+        let (replies, finished) = fed.unwrap_or_default();
         self.touch(&mut g);
         let end = self.stream.as_ref().map_or(0, |s| s.feed(chunk).1);
-        let answer = replies.filter(|r| !r.is_empty() && g.seat_holds == 0);
+        let answer = Some(replies).filter(|r| !r.is_empty() && g.seat_holds == 0);
         if answer.is_some() {
             g.replied_end = end;
         }
         drop(g);
         if let Some(r) = answer {
-            let _ = self.write(&r);
+            let _ = self.write_raw(&r);
         }
-        end
+        (end, finished)
     }
 
     /// 답장 좌석을 쥐거나(`true`) 놓는다. 쥔 수가 0 일 때만 화면 상태가 답한다. 돌려주는 값은 화면 상태가
@@ -799,14 +828,20 @@ impl Tool {
     }
 
     pub fn write(&self, data: &[u8]) -> io::Result<()> {
-        let Some(term) = &self.term else {
-            return Err(io::Error::other(format!("tool {}: 터미널이 없다", self.id)));
-        };
         if data.contains(&INTERRUPT_KEY)
             && let Some(s) = lock(&self.cmu).screen.as_mut()
         {
             s.note_interrupt();
         }
+        self.last_input_at
+            .store(attn_now() / NANOS_PER_MILLI, SeqCst);
+        self.write_raw(data)
+    }
+
+    fn write_raw(&self, data: &[u8]) -> io::Result<()> {
+        let Some(term) = &self.term else {
+            return Err(io::Error::other(format!("tool {}: 터미널이 없다", self.id)));
+        };
         term.write(data)?;
         self.note_fg_io();
         Ok(())

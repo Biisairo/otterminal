@@ -1256,3 +1256,88 @@ fn bad_regex_is_an_error_and_tool_without_terminal_is_none() {
     let d = Tool::new_detached("d", None);
     assert!(d.search(&sq("x", false, true, false), 10, 1).is_none());
 }
+
+fn command_tool() -> (Arc<Tool>, Arc<Mutex<Vec<String>>>) {
+    let fired = Arc::new(Mutex::new(Vec::new()));
+    let f = Arc::clone(&fired);
+    let p = Tool::on_term(
+        "c",
+        "c",
+        PidTerm::boxed(1001),
+        false,
+        None,
+        Some(ToolHooks {
+            on_attention: Some(Arc::new(move |_, r| f.lock().unwrap().push(r.to_string()))),
+            ..Default::default()
+        }),
+        Stream::new(BUF_MAX),
+    );
+    p.set_command_alarm(5);
+    (p, fired)
+}
+
+fn alarm_ms(fired: &Mutex<Vec<String>>, head: &str) -> i64 {
+    let got = fired.lock().unwrap().clone();
+    assert_eq!(got.len(), 1, "{got:?}");
+    got[0].strip_prefix(head).unwrap().parse().unwrap()
+}
+
+const CMD_START: &[u8] = b"\x1b]133;C;aid=7;n=1\x07";
+const CMD_LONG: Duration = Duration::from_millis(20);
+
+#[test]
+fn long_command_raises_attention_once() {
+    let (p, fired) = command_tool();
+    p.handle_chunk(CMD_START);
+    std::thread::sleep(CMD_LONG);
+    p.handle_chunk(b"\x1b]133;D;2;aid=7\x07");
+    p.handle_chunk(b"\x1b]133;A;aid=7\x07$ ");
+    assert!(alarm_ms(&fired, "cmd_failed:") >= 20);
+    assert!(p.attention());
+}
+
+#[test]
+fn longest_command_of_a_chunk_decides() {
+    let (p, fired) = command_tool();
+    p.handle_chunk(CMD_START);
+    std::thread::sleep(CMD_LONG);
+    p.handle_chunk(b"\x1b]133;D;0;aid=7\x07\x1b]133;C;aid=7;n=2\x07\x1b]133;D;1;aid=7\x07");
+    assert!(alarm_ms(&fired, "cmd_done:") >= 20);
+}
+
+#[test]
+fn command_alarm_skips_agents_input_and_off() {
+    for case in ["agent", "input", "off"] {
+        let (p, fired) = command_tool();
+        p.handle_chunk(CMD_START);
+        std::thread::sleep(CMD_LONG);
+        match case {
+            "agent" => p.set_activity(activity::WORKING, "Bash", "ls"),
+            "input" => p.write(b"y").unwrap(),
+            _ => p.set_command_alarm(0),
+        }
+        p.handle_chunk(b"\x1b]133;D;0;aid=7\x07");
+        assert!(fired.lock().unwrap().is_empty(), "{case}");
+    }
+}
+
+#[test]
+fn automatic_reply_is_not_user_input() {
+    let (p, fired) = command_tool();
+    p.handle_chunk(CMD_START);
+    std::thread::sleep(CMD_LONG);
+    p.handle_chunk(b"\x1b[6n");
+    p.handle_chunk(b"\x1b]133;D;0;aid=7\x07");
+    assert!(alarm_ms(&fired, "cmd_done:") >= 20);
+}
+
+#[test]
+fn command_alarm_setting_reaches_later_tools() {
+    let m = ToolManager::with_proc_info("", None, leak(FakeInfo::default()));
+    m.set_command_alarm_ms(7_000);
+    let p = pid_tool("a", 1001);
+    m.adopt(Arc::clone(&p));
+    assert_eq!((m.command_alarm_ms(), p.command_alarm()), (7_000, 7_000));
+    m.set_command_alarm_ms(0);
+    assert_eq!(p.command_alarm(), 0);
+}

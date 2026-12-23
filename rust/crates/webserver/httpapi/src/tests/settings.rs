@@ -294,12 +294,12 @@ async fn start_git_watch_without_watcher_is_noop() {
 
 #[derive(Default)]
 struct FakeScreenDaemon {
-    sent: Mutex<Vec<usize>>,
+    sent: Mutex<Vec<(usize, u32)>>,
 }
 
 impl crate::ScreenDaemon for FakeScreenDaemon {
-    fn set_history_lines(&self, lines: usize) -> Result<(), crate::DaemonCallError> {
-        self.sent.lock().unwrap().push(lines);
+    fn set_screen(&self, lines: usize, alarm: u32) -> Result<(), crate::DaemonCallError> {
+        self.sent.lock().unwrap().push((lines, alarm));
         Ok(())
     }
 }
@@ -386,11 +386,18 @@ async fn settings_put_sends_history_lines_to_the_daemon() {
         200
     );
     assert_eq!(
-        put(&s, "/api/settings", r#"{"termHistoryLines":5}"#)
-            .await
-            .status,
+        put(
+            &s,
+            "/api/settings",
+            r#"{"termHistoryLines":5,"cmdAlarmSec":0}"#
+        )
+        .await
+        .status,
         200
     );
     use otter_shared_termlimit::HISTORY_LINES_DEFAULT as DEF;
-    assert_eq!(*daemon.sent.lock().unwrap(), [DEF, 3_000, DEF]);
+    assert_eq!(
+        *daemon.sent.lock().unwrap(),
+        [(DEF, 10), (3_000, 10), (DEF, 0)]
+    );
 }

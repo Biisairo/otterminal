@@ -191,7 +191,7 @@ const MOVED = [
   // 8b — 특이 행은 섹션 메서드다(FR-FES-4). 섹션을 세우던 입구(`initPollingSettings` 등)는 8e 에서 컨트롤러로 갔다(TC-FES-4).
   { cls: 'PollingSection', tab: 'polling', gone: ['_pollPaintRows'], rows: [] },
   { cls: 'StatusbarSection', tab: 'statusbar', gone: ['_renderStatusBarSettings'], rows: [] },
-  { cls: 'NotifySection', tab: 'notify', gone: ['initUpdateSettings'], rows: [] },
+  { cls: 'NotifySection', tab: 'notify', gone: ['initUpdateSettings'], rows: [['cmdAlarmSec', 'ds-cmdalarm', 'number']] },
   // 8c — 서버 자원 패널. 설정 밖·저장 단추 판정이 부르는 이름은 섹션에서 부른다(`ROUTES`).
   { cls: 'ProfileSection', tab: 'profile', rows: [],
     gone: ['_pfPaint', '_pfApply', '_loadProfilePanel', '_profileSave', '_initProfilePanel', '_profileOnSettingsOpen'] },

@@ -10,6 +10,8 @@ I18N.register('en', {
   'attn.alarm_count.one': '{n} alert',
   'attn.alarm_count.other': '{n} alerts',
   'attn.head_done': 'Task finished',
+  'attn.head_cmd_done': 'Command finished ({t})',
+  'attn.head_cmd_failed': 'Command failed ({t})',
   'attn.head_idle': 'Task has stalled',
   'attn.head_interrupted': 'Work was interrupted',
   'attn.head_other': 'Attention needed',

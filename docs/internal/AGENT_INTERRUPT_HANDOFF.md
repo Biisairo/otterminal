@@ -17,7 +17,7 @@
 | 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | **구현 끝남**(2026-12-23, C 는 `56accb2d`, F 는 그다음 커밋). 결과는 SRS §5.1. 아래 실측이 남았다 |
 | 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 코드는 모두 끝남(화면 `1a37b68b`). 진짜 claude 실측만 남았고 사용자의 허락을 기다린다. 아래 표를 본다 |
 | 4 | 일반 에이전트 탭의 세션 복원 | [`AGENT_SESSION_RESTORE_SRS`](./AGENT_SESSION_RESTORE_SRS.md) | 코드는 모두 끝남(2026-12-24). 진짜 claude 실측(V-ASR-7)만 남았고 3번과 같은 허락을 기다린다 |
-| 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | **하는 중**. H · S · R 과 서버 종단 · `--last-command` 는 끝남(2026-12-24, `2c468755` · `066fb30f` · `24f3dd39`). 남은 것은 U 의 화면과 N |
+| 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | **구현 끝남**(2026-12-24). 결과는 SRS §5.1. V-CMK-9(세 OS 의 Chrome 에서 기본 키)만 사람이 재야 한다 |
 
 ### 이번 세션이 할 일 — 3번 Todo 의 나머지
 
@@ -39,33 +39,12 @@
 3. 격리 인스턴스에서 진짜 claude 로 잰다. 할 일 탭을 함께 열어 `waiting`(`turn`·`stopped`·`unlinked`)이 사실과 맞는지, 맡은 이의 이름과 그 탭으로 가기가 되는지도 본다. `otterctl todo delegate` 는 가짜 서버로만 확인했다. 새 탭 열기 · 기동 · 첫 전달 · 완료 보고 · 탭 닫기 · claude 만 종료 · `/clear` 를 모두 본다. 자동 진행의 상한 `STILL_MAX`(지금 3)도 여기서 정한다.
 4. 실측을 기다리지 않는다. 4번은 끝났고 다음은 5번이다.
 
-### 5번을 시작할 때
+### 5번의 결과
 
-이번 세션의 일은 **U 의 화면(FR-CMK-28·30~32) → N(FR-CMK-40~42)** 이다. `COMMAND_MARKS_SRS` 전체를 먼저 읽는다. §2.4 와 D-CMK-7~13 이 이미 정한 설계다.
-
-#### 이미 있는 것
-
-- `shared/termstate/src/marks.rs` — 신호 읽기와 상태 판정. `Screen::marks` · `mark_output` · `note_interrupt` · `shell_exited`. 줄 자리는 `emu.rs` 의 `spot_at` · `on_stop` 이 잡는다.
-- `toolhub/src/tool.rs` 의 `marks` · `mark_output`. `write` 가 `0x03` 을 보면 중단 입력을 적는다. 데몬 교체는 `HandoverTool.marks` 로 넘긴다.
-- 훅: `runtime/assets/shellhooks/posix` 의 `bash-hook.sh` · `zdotdir/.zshrc`. 시험은 `toolhub/tests/shell_marks.rs` 다. bash 4.4 이상은 `OTTER_TEST_BASH=/private/tmp/otter-cmk/bashsrc/bash-5.2.37/bash` 를 주면 함께 돈다(이 PC 에는 3.2 뿐이라 소스에서 빌드했다. 지워질 수 있다).
-- 서버: `httpapi/src/marks_api.rs` 의 `GET /api/tools/marks?id=` · `GET /api/tools/marks/output?id=&mark=&bytes=`. 데몬 기능 이름은 `marks` 다.
-
-#### U 의 화면 — 정해 둔 길
-
-1. **부팅 JS 는 43바이트만 남았다.** 상한을 올리지 않는다. `web/js/ui/term-pane.js` 의 우클릭 메뉴 본체와 `constants.js` 의 `TERM_MENU_*`, 그 문구(`core.term_menu_*`)를 `uiact` 묶음으로 옮겨 자리를 만든다. 얼마나 줄어드는지는 아직 재지 않았다. `node scripts/check-boot-bytes.mjs` 로 먼저 잰다. 메뉴의 e2e 는 `e2e/terminal.spec.ts` 와 `e2e/term-select-touch.spec.ts` 다.
-2. 부팅에는 `registerOscHandler(133, …)` 의 받는 자리만 둔다. 신호 글과 그 순간의 `registerMarker(0)` 을 모아 두고 새 지연 묶음(예: `cmdmark`)을 싣는다. 묶음이 서면 모아 둔 것부터 처리한다.
-3. 실시간: `C;aid=…;n=…` 에서 찍은 마커를 `(aid, n)` 으로 적고, 신호가 오면 조금 모아 `/api/tools/marks` 를 물어 상태를 붙인다. `A` 의 마커가 시작 줄, `C` 의 마커가 출력의 시작이다.
-4. 스냅숏: `pane.history.topNo()` 가 버퍼 맨 윗줄의 번호를 준다. 스냅숏에 실린 표식만 줄 번호로 자리를 찾는다. 대체 화면 중이면 주 화면으로 돌아온 뒤에 한다.
-5. xterm.js 는 ED2 때 화면을 기록으로 밀지 않는다. 지워진 자리의 마커는 브라우저가 스스로 버리고, 그 표식을 줄 번호로 되살리지 않는다. 다음 스냅숏에서 다시 맞는다.
-6. 이동 키 둘은 `shortcuts.js` 의 표와 `app.js` 의 동작 표에 넣으면 팔레트에도 나온다. API 경로 문자열은 `core/` 에 둔다.
-7. 출력 복사는 `/api/tools/marks/output` 으로 읽는다(D-CMK-13). `cut` 이면 앞부분이 없다고 알린다.
-8. V-CMK-7 은 e2e 로 잰다. V-CMK-9(세 OS 의 Chrome)는 수동이라 하지 못하면 하지 않았다고 적는다.
-
-#### N — 정해 둔 것과 정할 것
-
-- 판정은 데몬이 한다. 끝난 표식을 꺼내는 자리는 아직 없다. 한 번 만들었다가, 꺼내 가는 쪽이 없어 쌓이기만 해서 뺐다. N 에서 쓰는 쪽과 함께 만든다.
-- 조건은 FR-CMK-41 이다. 표식에 `depth` · `alt` · `interrupt_key` · `began` · `ended` 가 이미 있다. "끝나기 전 5초 안의 입력" 은 마지막 입력 시각을 따로 적어야 한다. 에이전트 도구는 `agent_seen` 으로 가른다.
-- 정할 것: 알람의 까닭 이름과 걸린 시간을 문구까지 나르는 법, 설정 키 둘(켜기 · 기준 초)의 자리.
+- 화면: 지연 묶음 `cmdmark`(`web/js/ui/cmdmark.js` · `core/constants-cmdmark.js` · `style-cmdmark.css`). 부팅에는 신호를 모으는 자리만 있다(`term-pane.js` 의 `_onMark` · `marksOn`). 묶음은 명령이 시작되거나 표식이 있는 스냅숏(`SEQ` 깃발 8)이 오면 싣는다.
+- 알림: 판정은 `toolhub/src/cmdalarm.rs`, 까닭은 `cmd_done:<ms>` · `cmd_failed:<ms>`, 설정은 `cmdAlarmSec`(0 이 끔)이다. 설정은 데몬 연산 `screenconfig` 로 간다.
+- 동작 변경: 터미널 우클릭 메뉴의 본체를 `uiact` 묶음으로 옮겼다. 첫 우클릭만 묶음을 받은 뒤 뜬다.
+- 부팅 JS 는 213바이트 남았다(ko 1,151,287 / 1,151,500).
 
 5번이 끝나면 남는 것은 사용자의 허락이 필요한 실측뿐이다. 마지막 보고에 하지 않은 것(push · 운영 반영 · 이슈 트리 삭제 · 3번과 4번의 실측 · 텔레그램 실측 · HTTPS 문서 두 곳 · `subagentStatusLine` 안내)을 모두 적는다.
 
@@ -126,7 +105,7 @@
 
 ## 값을 치르고 안 것
 
-- **부팅 JS 상한이 43바이트 남았다**(ko 1,151,457 / 1,151,500, NFR-PRF-12). 부팅 묶음에 문구 하나만 더해도 넘는다. 상한은 사용자 결정으로만 고친다. 새 화면 코드와 문구는 지연 묶음(`uiact` 등)에 두고, 묶음 목록은 `scripts/test/uiact-bundle.test.mjs` 도 고친다. `node scripts/check-boot-bytes.mjs` 로 먼저 잰다.
+- **부팅 JS 상한이 213바이트 남았다**(ko 1,151,287 / 1,151,500, NFR-PRF-12). 부팅 묶음에 문구 하나만 더해도 넘는다. 상한은 사용자 결정으로만 고친다. 새 화면 코드와 문구는 지연 묶음(`uiact` 등)에 두고, 묶음 목록은 `scripts/test/uiact-bundle.test.mjs` 도 고친다. `node scripts/check-boot-bytes.mjs` 로 먼저 잰다.
 - API 경로 문자열은 `web/js/ui`·`git` 에 두지 못한다(`check-fetch.sh`). `core/` 에 둔다.
 - `run_env` 시험 환경은 데이터 폴더를 만들지 않는다. 파일을 쓰는 시험은 폴더를 먼저 만든다(`tests/sessions.rs` 의 `seated`).
 - `make -k gates` 는 막힌 것을 한 번에 다 보여 준다. 캐시가 있으면 3분쯤이다.

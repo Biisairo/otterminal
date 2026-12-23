@@ -122,6 +122,8 @@ I18N.register('en', {
   'keys.group_help': 'Help',
   'keys.group_panel': 'Panels',
   'keys.group_reload': 'Reload',
+  'settings.cmd_alarm': 'Command finished alert (seconds)',
+  'settings.cmd_alarm_hint': 'Alerts when a command that ran at least this long finishes. 0 turns it off',
   'keys.group_term': 'Terminal',
   'keys.group_sidebar_tabs': 'List panel tabs',
   'keys.group_split': 'Split',

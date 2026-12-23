@@ -15,9 +15,11 @@ use crate::{DaemonCallError, Server};
 
 pub(crate) const HISTORY_LINES_KEY: &str = "termHistoryLines";
 pub(crate) const SCROLLBACK_KEY: &str = "termScrollback";
+const CMD_ALARM_KEY: &str = "cmdAlarmSec";
 
 static HISTORY_LINES_SPEC: LazyLock<Spec> = LazyLock::new(|| spec(HISTORY_LINES_KEY));
 static SCROLLBACK_SPEC: LazyLock<Spec> = LazyLock::new(|| spec(SCROLLBACK_KEY));
+static CMD_ALARM_SPEC: LazyLock<Spec> = LazyLock::new(|| spec(CMD_ALARM_KEY));
 
 fn spec(key: &str) -> Spec {
     match settingsschema::load() {
@@ -30,7 +32,7 @@ fn spec(key: &str) -> Spec {
 
 /// 데몬의 화면 상태 설정이다.
 pub trait ScreenDaemon: Send + Sync {
-    fn set_history_lines(&self, lines: usize) -> Result<(), DaemonCallError>;
+    fn set_screen(&self, lines: usize, cmd_alarm_sec: u32) -> Result<(), DaemonCallError>;
 }
 
 /// blob 의 기록 줄 수다. 없거나 범위 밖이면 표의 기본값이고, 표가 없으면 `None` 이다.
@@ -58,9 +60,11 @@ impl Server {
             .unwrap_or_default()
     }
 
-    fn screen_config_job(&self) -> Option<(Arc<dyn ScreenDaemon>, usize)> {
+    fn screen_config_job(&self) -> Option<(Arc<dyn ScreenDaemon>, usize, u32)> {
         let d = self.deps.screen_daemon.clone()?;
-        Some((d, parse_history_lines(&self.settings_blob())?))
+        let blob = self.settings_blob();
+        let alarm = parse(&CMD_ALARM_SPEC, &blob).and_then(|n| u32::try_from(n).ok());
+        Some((d, parse_history_lines(&blob)?, alarm.unwrap_or_default()))
     }
 
     /// 깨움·흐름 제어 스냅숏에 싣는 기록 행 수 — 설정 `termScrollback` (FR-TRM-4, D-25). 표를 읽지
@@ -71,21 +75,21 @@ impl Server {
 
     /// 지금 설정의 기록 줄 수를 데몬에 보낸다. 데몬에 붙을 때와 다시 붙을 때 부른다.
     pub fn sync_screen_config(&self) {
-        if let Some((d, n)) = self.screen_config_job() {
-            send(&*d, n);
+        if let Some((d, n, alarm)) = self.screen_config_job() {
+            send(&*d, n, alarm);
         }
     }
 
     /// 설정을 저장한 뒤 부른다. 데몬 호출은 런타임 밖에서 한다.
     pub(crate) async fn apply_screen_config(&self) {
-        if let Some((d, n)) = self.screen_config_job() {
-            crate::tools_api::off_thread(move || send(&*d, n)).await;
+        if let Some((d, n, alarm)) = self.screen_config_job() {
+            crate::tools_api::off_thread(move || send(&*d, n, alarm)).await;
         }
     }
 }
 
-fn send(d: &dyn ScreenDaemon, n: usize) {
-    if let Err(e) = d.set_history_lines(n) {
-        warnf!(None, "screen: 기록 줄 수를 데몬에 보내지 못했다: {e}");
+fn send(d: &dyn ScreenDaemon, n: usize, alarm: u32) {
+    if let Err(e) = d.set_screen(n, alarm) {
+        warnf!(None, "screen: 화면 설정을 데몬에 보내지 못했다: {e}");
     }
 }

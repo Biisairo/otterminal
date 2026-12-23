@@ -232,7 +232,18 @@ impl TabState {
 
 /// 알람 사유와 직전 hook 으로 종류와 내용을 정한다. ts 가 None 이면 hook 이 없는 에이전트다
 /// (FR-TGB-52·59).
-fn classify(reason: &str, ts: Option<&TabState>) -> (AlarmKind, Body) {
+fn command_body(reason: &str, tx: &'static Texts) -> Option<(AlarmKind, Body)> {
+    let (word, ms) = reason.split_once(':')?;
+    let secs = ms.parse::<u64>().ok()? / 1_000;
+    let (kind, say) = match word {
+        "cmd_done" => (Kind::Done, tx.command_done),
+        "cmd_failed" => (Kind::Error, tx.command_failed),
+        _ => return None,
+    };
+    Some((AlarmKind::new(kind), Body::Plain(say(&(tx.took)(secs)))))
+}
+
+fn classify(reason: &str, ts: Option<&TabState>, tx: &'static Texts) -> (AlarmKind, Body) {
     let empty = TabState::default();
     let ts = ts.unwrap_or(&empty);
     match reason {
@@ -268,7 +279,7 @@ fn classify(reason: &str, ts: Option<&TabState>) -> (AlarmKind, Body) {
                 Body::Plain(ts.notice.clone()),
             )
         }
-        _ => (AlarmKind::new(Kind::Other), Body::None),
+        _ => command_body(reason, tx).unwrap_or((AlarmKind::new(Kind::Other), Body::None)),
     }
 }
 
@@ -711,7 +722,8 @@ impl Bridge {
     async fn alarm(&self, c: &Config, tool_id: &str, reason: &str) {
         // classify 는 transcript 를 읽으므로 잠금 밖에서 사본으로 한다 (FR-ATF-43 · FR-RD3-40).
         let snap = self.lock().tabs.get(tool_id).cloned();
-        let (kind, body) = classify(reason, snap.as_ref());
+        let tx = self.tx();
+        let (kind, body) = classify(reason, snap.as_ref(), tx);
         if kind
             .kind
             .key()
@@ -719,7 +731,6 @@ impl Bridge {
         {
             return;
         }
-        let tx = self.tx();
         let text = fit_alarm(&kind, &self.host.location(tool_id), &body, tx);
         let mut p = Map::new();
         p.insert("chat_id".into(), json!(c.user_id));

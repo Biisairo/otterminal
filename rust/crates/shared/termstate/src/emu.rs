@@ -341,6 +341,10 @@ impl Screen {
         }
     }
 
+    pub fn take_finished(&mut self) -> Option<Mark> {
+        self.marks.take_finished()
+    }
+
     pub fn marks(&self) -> impl Iterator<Item = &Mark> {
         self.marks.iter()
     }

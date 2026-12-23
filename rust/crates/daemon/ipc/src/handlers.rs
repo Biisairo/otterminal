@@ -580,6 +580,7 @@ pub(crate) fn screen_config(c: &Conn, req: &PanedRequest) -> Line {
         );
     }
     c.pm.set_history_lines(p.history_lines);
+    c.pm.set_command_alarm_ms(i64::from(p.cmd_alarm_sec) * 1_000);
     ok_empty(req.id)
 }
 

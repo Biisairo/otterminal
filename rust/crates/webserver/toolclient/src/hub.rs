@@ -492,9 +492,12 @@ impl ToolClient {
     }
 
     /// 기록 줄 수 설정을 보낸다 (D-25).
-    pub fn screen_config(&self, history_lines: usize) -> Result<(), Error> {
-        self.call_raw(METHOD_SCREEN_CONFIG, &ScreenConfigParams { history_lines })
-            .map(drop)
+    pub fn screen_config(&self, history_lines: usize, cmd_alarm_sec: u32) -> Result<(), Error> {
+        let params = ScreenConfigParams {
+            cmd_alarm_sec,
+            history_lines,
+        };
+        self.call_raw(METHOD_SCREEN_CONFIG, &params).map(drop)
     }
 
     pub fn snapshot_tool(&self, id: &str) -> Result<ToolSnapshot, Error> {

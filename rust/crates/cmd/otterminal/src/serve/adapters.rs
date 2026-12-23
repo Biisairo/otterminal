@@ -373,8 +373,8 @@ impl ChatDaemon for Daemon {
 }
 
 impl ScreenDaemon for Daemon {
-    fn set_history_lines(&self, lines: usize) -> Result<(), DaemonCallError> {
-        self.0.screen_config(lines).map_err(call_err)
+    fn set_screen(&self, lines: usize, cmd_alarm_sec: u32) -> Result<(), DaemonCallError> {
+        self.0.screen_config(lines, cmd_alarm_sec).map_err(call_err)
     }
 }
 

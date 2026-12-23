@@ -34,6 +34,11 @@ class AttnCenter extends Controller {
     if(reason==='idle') return t('attn.head_idle');
     if(reason==='interrupted') return t('attn.head_interrupted');
     if(reason==='todo_stalled') return t('attn.head_todo_stalled');
+    const c=/^cmd_(done|failed):(\d+)$/.exec(reason);
+    if(c){
+      const s=Math.floor(c[2]/MS_PER_SEC), m=Math.floor(s/60);
+      return t(c[1]==='done'?'attn.head_cmd_done':'attn.head_cmd_failed',{t:(m?tn('core.dur_min',m)+' ':'')+tn('core.dur_sec',s%60)});
+    }
     if(reason!=='waiting') return t('attn.head_other');
     const a=this.app._activity&&this.app._activity.get(toolId);
     const tool=(a&&a.tool)||'';

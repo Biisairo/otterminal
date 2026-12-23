@@ -1,6 +1,6 @@
-import { Page } from '@playwright/test';
+import { APIRequestContext, Page } from '@playwright/test';
 
-import { test, expect, waitForInit, waitShellReady } from './fixtures';
+import { test, expect, waitForInit, waitShellReady, closeSettings, JSON_HDR } from './fixtures';
 
 test.skip(process.platform === 'win32', '셸 훅은 zsh · bash 에만 있다');
 
@@ -64,4 +64,32 @@ test.describe('명령 표식 (COMMAND_MARKS_SRS V-CMK-7)', () => {
     for (let i = 0; i < 3; i++) await page.keyboard.press('Control+Shift+PageDown');
     await expect.poll(() => focused(page, 'p => p.term.buffer.active.viewportY === p.term.buffer.active.baseY')).toBe(true);
   });
+});
+
+async function resetAlarm(request: APIRequestContext) {
+  const cur = await (await request.get('/api/settings')).json();
+  delete cur.cmdAlarmSec;
+  await request.put('/api/settings', { headers: JSON_HDR, data: cur });
+}
+
+test.afterAll(({ request }) => resetAlarm(request));
+
+test('오래 걸린 명령이 끝나면 다른 탭에 있어도 알린다 (FR-CMK-40·42·43)', async ({ page, request }) => {
+  await resetAlarm(request);
+  await waitForInit(page);
+  await waitShellReady(page);
+  await page.evaluate(() => (window as any).app.settings._openSettings('notify'));
+  const input = page.locator('#ds-cmdalarm');
+  await expect(input).toHaveValue('10');
+  await input.fill('1');
+  await input.blur();
+  const saved = async () => (await (await request.get('/api/settings')).json()).cmdAlarmSec;
+  await expect.poll(saved).toBe(1);
+  await closeSettings(page);
+  await page.click('#area .pn.focused .xterm-screen');
+  await run(page, 'sleep 2; false');
+  await page.evaluate(() => (window as any).app.layout.tabOps.addTabFocused());
+  await expect(page.locator('#attn-badge')).toBeVisible({ timeout: 10_000 });
+  await page.click('#attn-badge');
+  await expect(page.locator('#attn-center .attn-reason')).toHaveText('명령이 실패했습니다 (2초)');
 });

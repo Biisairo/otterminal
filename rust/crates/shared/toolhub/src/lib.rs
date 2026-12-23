@@ -4,6 +4,7 @@
 
 mod agentturn;
 mod attention;
+mod cmdalarm;
 mod conn;
 mod env;
 mod hub;

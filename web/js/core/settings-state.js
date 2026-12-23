@@ -112,6 +112,7 @@ var uiFontFamily;
 // `termScrollback` 은 터미널이 깨어날 때(처음 보일 때·잠든 뒤 다시 보일 때) 맞추는 스크롤백이다(`term-pane.js` `wake`).
 var termHistoryLines;
 var termScrollback;
+var cmdAlarmSec;
 // AGENT_RENDER_ENV_SRS FR-ARE-8: 값을 들고 저장할 뿐, 얹을 화면이 없다 —
 // 서버가 도구를 띄울 때 환경변수로 넣는다.
 var claudeScrollSpeed;
