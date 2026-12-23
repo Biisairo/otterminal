@@ -18,7 +18,7 @@
 .chat-more{flex:none;align-self:center;margin-left:auto}
 .chat-main{flex:1;min-height:0;display:flex;position:relative}
 /* FR-UXS-32: 글은 왼쪽(남)·오른쪽(나)에 붙는 말풍선이다 — 세로 흐름의 항목이 내용 폭만큼만 선다. */
-.chat-log{flex:1;min-width:0;overflow-y:auto;padding:var(--sp-4) var(--sp-5);display:flex;flex-direction:column;align-items:flex-start}
+.chat-log{container-type:inline-size;flex:1;min-width:0;overflow-y:auto;padding:var(--sp-4) var(--sp-5);display:flex;flex-direction:column;align-items:flex-start}
 .chat-log-box{flex:1;min-width:0;min-height:0;display:flex;position:relative}
 .chat-fresh{position:absolute;left:50%;bottom:var(--sp-4);transform:translateX(-50%);box-shadow:var(--shadow-1)}
 .chat-people{flex:0 0 220px;overflow-y:auto;border-left:1px solid var(--border)}
@@ -31,13 +31,14 @@
 .chat-forked{flex:none;margin-left:auto;color:var(--attn-text)}
 .chat-people .chat-avatar{width:var(--chat-avatar-sm);height:var(--chat-avatar-sm);font-size:var(--fs-sm)}
 .chat-people .chat-person:hover{background:var(--accent-hover)}
+:is(.chat-row,.chat-person):focus-visible{outline:1px solid var(--focus-ring);outline-offset:-1px}
 /* ISSUE_TREE_CHAT_SRS FR-CUX-1~8: 보낸 이 묶음 · 이어진 글 · 내 글 바탕 · 날짜 구분선 · 부른 글 띠 · 마크다운. */
 /* FR-UXS-32~35: 말풍선. 동그라미는 풍선 바깥 왼쪽, 내 글은 오른쪽이고 이름·종류를 줄인다(시각만 — DOM 은 그대로).
    최대 폭은 칸 폭이고(min-width:0 이라 넓은 코드 블록은 풍선 안에서 구른다), 묶음 사이는 간격, 풍선 사이는 바탕이 가른다. */
 .chat-msg{position:relative;min-width:0;max-width:calc(100% - var(--chat-avatar) - var(--sp-4));margin:var(--sp-1) 0 0 calc(var(--chat-avatar) + var(--sp-4));
   padding:var(--sp-2) var(--sp-5);border:1px solid var(--border-weak);border-radius:var(--radius-lg);background:var(--bg-alt)}
 .chat-msg.head{margin-top:var(--sp-6)}
-.chat-msg.mine{align-self:flex-end;max-width:calc(100% - var(--sp-8));margin-left:var(--sp-8);background:var(--accent-subtle);border-color:var(--accent-border)}
+.chat-msg.mine{align-self:flex-end;max-width:calc(100% - var(--ui-btn-h-sm) - var(--sp-2));margin-left:calc(var(--ui-btn-h-sm) + var(--sp-2));background:var(--accent-subtle);border-color:var(--accent-border)}
 .chat-msg.mine :is(.chat-avatar,.chat-msg-name,.chat-msg-kind){display:none}
 .chat-msg.mine .chat-msg-who{justify-content:flex-end}
 .chat-msg.called{box-shadow:inset 3px 0 0 var(--attn);background:var(--attn-subtle)}
@@ -70,7 +71,9 @@
 .chat-code{margin:var(--sp-3) 0;padding:var(--sp-5) var(--sp-6);border:1px solid var(--border);border-radius:var(--radius-md);
   overflow-x:auto;overflow-wrap:normal;background:color-mix(in srgb,var(--text) 6%,var(--bg))}
 /* FR-UXS-33: 표도 풍선보다 넓으면 그 블록이 구른다. */
-.chat-md table{display:block;max-width:100%;overflow-x:auto}
+.chat-md table{display:block;max-width:100%;overflow-x:auto;margin:var(--sp-3) 0;border-collapse:collapse}
+.chat-md :is(th,td){padding:var(--sp-2) var(--sp-4);border:1px solid var(--border);text-align:left}
+.chat-md th{font-weight:600;background:color-mix(in srgb,var(--text) 6%,var(--bg))}
 .chat-code[data-lang]::before{content:attr(data-lang);display:block;margin-bottom:var(--sp-2);font-family:var(--mono);font-size:var(--fs-sm);color:var(--text-hint)}
 .chat-code code{padding:0;background:none;white-space:pre;line-height:1.5}
 /* 강조 토큰 — 색은 문서 렌더(style-docrender.css)와 같은 터미널 팔레트에서 온다. */
@@ -87,9 +90,16 @@
 .chat-foot{position:relative;border-top:1px solid var(--border);padding:var(--sp-3) var(--sp-5)}
 /* FR-CUX-13: `@` 목록은 입력칸 바로 위에 뜬다. 답장 단추는 글에 올렸을 때 보이고, 마우스가 없는 기기에서는 글 아래에 늘 보인다 (UX_RUN_TELEGRAM_SRS FR-URT-82). */
 .chat-mention.ui-menu{position:absolute;left:var(--sp-5);bottom:100%;max-height:240px;overflow-y:auto}
-.chat-msg-acts{position:absolute;right:var(--sp-2);top:var(--sp-1);display:flex;justify-content:flex-end;opacity:0}
+.chat-msg-acts{--acts-w:calc(2 * var(--ui-btn-h-sm));position:absolute;top:var(--sp-1);
+  right:calc(-1 * clamp(0px,100cqi - var(--chat-avatar) - var(--sp-5) - 100%,var(--acts-w)));display:flex;justify-content:flex-end;opacity:0}
 .chat-msg:hover .chat-msg-acts,.chat-msg-acts:focus-within{opacity:1}
-@media (hover:none){.chat-msg-acts{position:static;opacity:1}}
+.chat-msg.mine .chat-msg-acts{right:100%}
+@media (hover:none){
+  .chat-msg{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--sp-3)}
+  .chat-msg>:not(.chat-msg-text,.chat-msg-acts){flex:0 0 100%}
+  .chat-msg-text{min-width:0;max-width:100%}
+  .chat-msg-acts{position:static;opacity:1;margin:0 calc(-1 * var(--sp-4)) 0 auto}
+}
 .chat-note{padding-bottom:var(--sp-2);font-size:var(--fs-sm);color:var(--attn-text)}
 .chat-reply-bar{display:flex;align-items:center;gap:var(--sp-3);padding-bottom:var(--sp-2);font-size:var(--fs-sm);color:var(--text-muted)}
 .chat-reply-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

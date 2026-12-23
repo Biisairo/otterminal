@@ -190,6 +190,7 @@ class ChatController extends Controller {
     if(r.joined) row.appendChild(UIKit.button({icon:'ellipsis',kind:'ghost',size:'sm',cls:'chat-row-more',
       title:TIP_CHAT_ROOM_MORE,onClick:e=>{e.stopPropagation();const b=e.currentTarget.getBoundingClientRect();this.human._chatRoomMenu(r.id,{x:b.left,y:b.bottom})}}));
     row.addEventListener('click',e=>{ if(!this.human._chatRoomPick(r.id,e)) this._chatOpenRoom(r.id) });
+    chatRowKeys(row);
     row.addEventListener('contextmenu',e=>this.human._chatRoomCtx(r.id,e));
     return row;
   }
@@ -198,7 +199,7 @@ class ChatController extends Controller {
     const d=domEl('div','chat-node'+(n.online?'':' off')+(n.chatLow?' low':''));
     d.appendChild(domEl('span','chat-node-name',n.name||'?'));
     if(n.chatLow) d.appendChild(domEl('span','chat-node-low ui-badge',t('chat.node_low')));
-    d.title=(n.online?'Online':'Disconnected')+' · '+String(n.fp||'');
+    d.title=t(n.online?'chat.online':'chat.node_off')+' · '+String(n.fp||'');
     return d;
   }
 
@@ -207,8 +208,11 @@ class ChatController extends Controller {
     const row=domEl('div','chat-row chat-person'+(p.online?'':' off')+(p.kind==='user'?' human':''));
     row.title=p.label+' · '+chatShortId(p.id);
     row.appendChild(domEl('span','chat-row-name',chatName(p.label,p.id,meId)));
-    row.appendChild(domEl('span','chat-row-sub',(p.kind==='user'?t('chat.human')+' · ':'')+chatShortId(p.id)+(p.id===meId?' · '+t('chat.me'):'')));
-    if(p.id!==meId&&p.online) row.addEventListener('click',e=>this._chatPersonMenu(p,{x:e.clientX,y:e.clientY}));
+    if(p.kind==='user') row.appendChild(domEl('span','chat-row-sub',t('chat.human')+(p.id===meId?' · '+t('chat.me'):'')));
+    if(p.id!==meId&&p.online){
+      row.addEventListener('click',e=>this._chatPersonMenu(p,{x:e.clientX,y:e.clientY}));
+      chatRowKeys(row);
+    }
     return row;
   }
 

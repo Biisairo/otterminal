@@ -54,6 +54,7 @@ I18N.register('en', {
   'chat.err_create': 'Creating the room',
   'chat.fresh_n': '{n} new',
   'chat.tip_fresh': 'Go to the new messages at the bottom',
+  'chat.tip_copy': 'Copy this message as written',
   'chat.tip_reply': 'Reply to this message — mention the sender',
   'chat.tip_reply_cancel': 'Cancel the reply',
   'chat.tip_send': 'Send this message to the room',

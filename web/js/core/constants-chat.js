@@ -26,6 +26,7 @@ const CHAT_QUOTE_GONE=Object.freeze({gone:true});
 
 const TIP_CHAT_REPLY=t('chat.tip_reply');
 const TIP_CHAT_REPLY_CANCEL=t('chat.tip_reply_cancel');
+const TIP_CHAT_COPY=t('chat.tip_copy');
 const TIP_CHAT_FRESH=t('chat.tip_fresh');
 const TIP_CHAT_ATTACH=t('chat.tip_attach');
 const TIP_CHAT_SEND=t('chat.tip_send');

@@ -127,6 +127,7 @@ class ChatViews extends Controller {
     const main=domEl('div','chat-main');
     v.log=document.createElement('div');
     v.log.className='chat-log ui-scroll';
+    v.log.setAttribute('role','log');
     v.log.addEventListener('scroll',()=>{ this._chatFresh(v); if(v.log.scrollTop<CHAT_OLDER_EDGE_PX) this._chatOlderView(v) });
     v.people=document.createElement('div');
     v.people.className='chat-people ui-scroll';
@@ -293,6 +294,7 @@ class ChatViews extends Controller {
     const r=this.app.chat._chatRoom(v.roomId),me=this.app.chat._chatMe(),meId=me&&me.id;
     if(r){
       v.title.textContent=chatRoomTitle(r,meId);
+      v.log.setAttribute('aria-label',v.title.textContent);
       v.kind.textContent=t(r.kind==='direct'?'chat.direct':'chat.group');
       v.purpose.textContent=r.purpose||'';
       v.purpose.title=r.purpose||'';   // FR-UXS-36: 말줄임된 목적의 전체
@@ -327,7 +329,7 @@ class ChatViews extends Controller {
       if(groups.length>1) els.push(domEl('div','chat-people-node',g.name));
       for(const p of g.people) els.push(this._chatPersonRow(v,p,meId,subs[people.indexOf(p)],sel));
     }
-    v.people.replaceChildren(...els);
+    chatKeepFocus(v.people,'pid',()=>v.people.replaceChildren(...els));
   }
 
   /** FR-UXS-31: 모바일 참가자 시트를 열고 닫는다. Esc 로도 닫힌다. */
@@ -341,6 +343,8 @@ class ChatViews extends Controller {
     const name=chatName(p.label,p.id,meId);
     const row=domEl('div','chat-person'+(p.online?'':' off')+(p.kind==='user'?' human':'')+(sel.has(p.id)?' sel':''));
     row.title=p.label+' · '+chatShortId(p.id);
+    row.dataset.pid=p.id;
+    if(p.id!==meId&&p.online) chatRowKeys(row);
     row.style.setProperty('--chat-c','var('+chatColorVar(p.id,meId)+')');
     const main=domEl('div','chat-person-main');
     main.append(domEl('span','chat-row-name',name),domEl('span','chat-row-sub',sub));
@@ -408,7 +412,7 @@ class ChatViews extends Controller {
       else body.textContent=m.text||'';
       d.append(body);
     }
-    if(!mine) d.append(chatMsgActs(m,{onReply:()=>this._chatReply(v,m)}));
+    d.append(chatMsgActs(m,mine?null:()=>this._chatReply(v,m)));
     return d;
   }
 

@@ -82,7 +82,7 @@ class ChatWindow extends Controller {
     if(!Screens.ready('chat')){ Screens.load('chat').then(()=>this.chatPanelRender(),()=>{}); return }
     const items=this.app.chat._chatItems();
     if(!items.length) items.push({id:'empty',el:domEl('div','ui-empty chat-none',t('chat.empty'))});
-    reconcileList(host,items,{key:it=>it.id,sig:it=>it.el.outerHTML,build:it=>it.el});
+    chatKeepFocus(host,RPT_KEY,()=>reconcileList(host,items,{key:it=>it.id,sig:it=>it.el.outerHTML,build:it=>it.el}));
   }
 
   chatWindowOpen(...a){ return Screens.call('chat',this,'chatWindowOpen',a) }

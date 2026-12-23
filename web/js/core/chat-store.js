@@ -105,6 +105,24 @@ function chatRoomTitle(room,meId){
   return other?chatName(other.label,other.id,meId):t('chat.direct');
 }
 
+function chatRowKeys(row){
+  row.tabIndex=0;
+  row.setAttribute('role','button');
+  row.addEventListener('keydown',e=>{
+    if(e.target!==row||(e.key!=='Enter'&&e.key!==' ')) return;
+    e.preventDefault();
+    const r=row.getBoundingClientRect();
+    row.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:r.left,clientY:r.bottom}));
+  });
+}
+
+function chatKeepFocus(host,attr,paint){
+  const at=document.activeElement,key=at&&at.parentElement===host?at.dataset[attr]:'';
+  paint();
+  if(!key||document.activeElement===at) return;
+  for(const el of host.children) if(el.dataset[attr]===key) el.focus({preventScroll:true});
+}
+
 function chatRoomName(room,meId){ return chatRoomTitle(room,meId).replace(/^#/,'') }
 
 function chatListGroups(rooms,meId,lastAt){

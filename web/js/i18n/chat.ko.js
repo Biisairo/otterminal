@@ -55,6 +55,7 @@ I18N.register('ko', {
   'chat.err_create': '방 만들기',
   'chat.fresh_n': '새 글 {n}개',
   'chat.tip_fresh': '맨 아래의 새 글로 가기',
+  'chat.tip_copy': '이 글을 쓴 그대로 복사',
   'chat.tip_reply': '이 글에 답하기 — 보낸 사람을 부릅니다',
   'chat.tip_reply_cancel': '답장 취소',
   'chat.tip_send': '쓴 글을 이 방에 보내기',
