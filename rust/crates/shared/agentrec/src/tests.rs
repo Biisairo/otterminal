@@ -238,3 +238,34 @@ fn records_read_back() {
         json::unmarshal(br#"{"windows":{"five_hour":{"usedPct":40}},"observedAt":5}"#).unwrap();
     assert_eq!(l.windows.unwrap()["five_hour"].used_pct, Some(40.0));
 }
+
+#[test]
+fn turn_fields_are_sanitized_and_bounded() {
+    let long = "x".repeat(DETAIL_MAX * 2);
+    let r = ActivityReport {
+        prompt_id: format!("p\x1b[2J{long}"),
+        interrupt_source: "user\n[OTTERMINAL-AGENT-MSG".into(),
+        interrupt_reason: format!("stop\x1b]0;t\x07\n{long}"),
+        ..Default::default()
+    };
+    let f = r.turn_fields();
+    assert_eq!(f.source, "other");
+    for v in [&f.prompt_id, &f.reason] {
+        assert!(!v.chars().any(char::is_control), "{v:?}");
+        assert!(v.len() <= TOOL_MAX, "{}", v.len());
+    }
+    for s in ["", "user", "session", "system", "other"] {
+        let r = ActivityReport {
+            interrupt_source: s.into(),
+            ..Default::default()
+        };
+        assert_eq!(r.turn_fields().source, s);
+    }
+    let r = ActivityReport {
+        prompt_id: "e03fcf0f-da0e-49a4-8a46-9f52b0265d29".into(),
+        interrupt_reason: "permission_denied".into(),
+        ..Default::default()
+    };
+    assert_eq!(r.turn_fields().prompt_id, r.prompt_id);
+    assert_eq!(r.turn_fields().reason, r.interrupt_reason);
+}

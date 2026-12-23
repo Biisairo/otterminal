@@ -516,6 +516,7 @@ impl Server {
             self.report_subagent_activity(req);
             return None;
         }
+        let turn = req.turn_fields();
         self.report_activity(
             &req.tool_id,
             &req.state,
@@ -523,9 +524,9 @@ impl Server {
             &req.detail,
             agentrec::agent_reports_turn_start(&req.agent),
             &TurnNote {
-                prompt_id: &req.prompt_id,
-                source: &req.interrupt_source,
-                reason: &req.interrupt_reason,
+                prompt_id: &turn.prompt_id,
+                source: &turn.source,
+                reason: &turn.reason,
             },
         );
         self.telegram_activity(req);

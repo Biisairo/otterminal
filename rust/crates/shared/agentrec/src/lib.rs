@@ -100,6 +100,27 @@ pub struct ActivityReport {
     pub interrupt_reason: String,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TurnFields {
+    pub prompt_id: String,
+    pub source: String,
+    pub reason: String,
+}
+
+impl ActivityReport {
+    pub fn turn_fields(&self) -> TurnFields {
+        let source = match self.interrupt_source.as_str() {
+            s @ ("" | "user" | "session" | "system") => s,
+            _ => "other",
+        };
+        TurnFields {
+            prompt_id: sanitize(&self.prompt_id, TOOL_MAX),
+            source: source.to_owned(),
+            reason: sanitize(&self.interrupt_reason, TOOL_MAX),
+        }
+    }
+}
+
 /// `POST /api/tools/usage` 와 report.usage 의 본문.
 ///
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

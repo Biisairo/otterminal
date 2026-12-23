@@ -409,3 +409,18 @@ async fn restored_records_keep_the_hold() {
     report(&env, "done", r#","promptId":"b""#).await;
     assert_eq!(w.await.unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn interrupt_fields_from_outside_are_sanitized() {
+    let env = env();
+    let body = serde_json::json!({
+        "toolId": "p1", "state": "idle", "agent": "claude", "promptId": "a",
+        "interruptSource": "evil\x1b[2J", "interruptReason": "stop\x1b[2J\nx",
+    });
+    let r = post(&env.srv, "/api/tools/activity/set", &body.to_string()).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let v = get(&env.srv, "/api/tools/activity/get?id=p1").await.json();
+    assert_eq!(v["interrupt"]["source"], "other");
+    let reason = v["interrupt"]["reason"].as_str().unwrap();
+    assert!(!reason.chars().any(char::is_control), "{reason:?}");
+}

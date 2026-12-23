@@ -322,15 +322,16 @@ fn apply_activity_report(
         set_record_json(p, ipc::RECORD_SUBAGENT_ACTS, &acts);
         return Ok(());
     }
+    let turn = r.turn_fields();
     p.report_turn(
         &r.state,
         &agentrec::sanitize(&r.tool, agentrec::TOOL_MAX),
         &agentrec::sanitize(&r.detail, agentrec::DETAIL_MAX),
         agentrec::agent_reports_turn_start(&r.agent),
         &TurnNote {
-            prompt_id: &r.prompt_id,
-            source: &r.interrupt_source,
-            reason: &r.interrupt_reason,
+            prompt_id: &turn.prompt_id,
+            source: &turn.source,
+            reason: &turn.reason,
         },
     );
     if r.state == activity::ENDED {
