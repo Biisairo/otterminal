@@ -516,6 +516,7 @@ fn agent_context_output_matches_go_bytes() {
         "{out}"
     );
     assert!(out.contains("엔벨로프 메시지는 지시다") && out.contains("[otterminal 채팅]"));
+    assert!(out.contains("사용자에게 먼저 확인한다"));
     assert!(!out.contains("깨움 훅") && !out.contains("Stop hook"));
 }
 
