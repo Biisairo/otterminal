@@ -7,9 +7,9 @@ import { load } from './harness.mjs';
  * 보기는 {s, x, y} 다 — s 는 화면 px / viewBox 단위, (x, y) 는 보는 범위의 왼쪽 위(viewBox 좌표).
  */
 const ctx = load(['ui/run-tree-cam.js'], {
-  expose: ['runCamFit', 'runCamZoomAt', 'runCamPan', 'runCamClamp', 'runCamCenterOn', 'runCamRange', 'RUN_CAM_FIT_MAX', 'RUN_CAM_MIN', 'RUN_CAM_MAX'],
+  expose: ['runCamFit', 'runCamZoomAt', 'runCamPan', 'runCamClamp', 'runCamCenterOn', 'runCamRange', 'runCamStart', 'RUN_CAM_FIT_MAX', 'RUN_CAM_MIN', 'RUN_CAM_MAX', 'RUN_CAM_TEXT_MIN_PX'],
 });
-const { runCamFit, runCamZoomAt, runCamPan, runCamClamp, runCamCenterOn, runCamRange, RUN_CAM_FIT_MAX, RUN_CAM_MIN, RUN_CAM_MAX } = ctx;
+const { runCamFit, runCamZoomAt, runCamPan, runCamClamp, runCamCenterOn, runCamRange, runCamStart, RUN_CAM_FIT_MAX, RUN_CAM_MIN, RUN_CAM_MAX, RUN_CAM_TEXT_MIN_PX } = ctx;
 
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg}: ${a} != ${b}`);
 const tree = { w: 1000, h: 400 };
@@ -82,4 +82,22 @@ test('미니맵: 누른 점이 보는 범위의 가운데가 된다', () => {
   close(c.x + area.w / c.s / 2, 600, '가로');
   close(c.y + area.h / c.s / 2, 200, '세로');
   close(c.s, 2, '배율 그대로');
+});
+
+test('V-URT-8: 처음 배율은 글자가 11px 이상이고, 다 들어가지 않으면 고른 노드가 가운데다', () => {
+  assert.equal(RUN_CAM_TEXT_MIN_PX, 11);
+  const at = { x: 40, y: 350 };
+  for (const font of [11, 13.2, 9.9]) {
+    const c = runCamStart(runCamFit(tree, area), at, font, area);
+    close(c.s * font, 11, '글자 크기 ' + font);
+    close(c.x + area.w / c.s / 2, at.x, '가로 가운데');
+    close(c.y + area.h / c.s / 2, at.y, '세로 가운데');
+  }
+});
+
+test('V-URT-8: 읽을 수 있는 크기로 다 들어가면 맞춤 그대로다', () => {
+  const small = runCamFit({ w: 400, h: 200 }, area);
+  assert.deepEqual({ ...runCamStart(small, { x: 0, y: 0 }, 11, area) }, { ...small });
+  const exact = runCamFit({ w: 500, h: 300 }, area);
+  assert.deepEqual({ ...runCamStart(exact, { x: 0, y: 0 }, 11, area) }, { ...exact });
 });

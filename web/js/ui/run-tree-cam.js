@@ -10,12 +10,18 @@ const RUN_CAM_FIT_MAX = 1.5;
 // FR-ITC-13: 배율 범위.
 const RUN_CAM_MIN = 0.2;
 const RUN_CAM_MAX = 3;
+const RUN_CAM_TEXT_MIN_PX = 11;
 
 /** 트리 전체가 영역에 들어오는 배율로 가운데에 놓는다. 잴 수 없으면 null. */
 function runCamFit(tree, area) {
   if (!tree.w || !tree.h || !area.w || !area.h) return null;
   const s = Math.min(RUN_CAM_FIT_MAX, area.w / tree.w, area.h / tree.h);
   return runCamCenterOn({ s, x: 0, y: 0 }, tree.w / 2, tree.h / 2, area);
+}
+
+function runCamStart(fit, at, font, area) {
+  const s = RUN_CAM_TEXT_MIN_PX / font;
+  return fit.s >= s ? fit : runCamCenterOn({ s, x: 0, y: 0 }, at.x, at.y, area);
 }
 
 /** 맞춤 배율이 하한보다 작으면 하한은 맞춤 배율이다 — 맞춤으로 돌아갈 수 없는 범위는 없다. */

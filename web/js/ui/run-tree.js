@@ -35,6 +35,8 @@ Object.assign(RunsPanel.prototype, {
       const svg = svgEl('svg', { class: 'run-tree-svg', viewBox: `0 0 ${lay.w} ${lay.h}` });
       svg.dataset.w = lay.w;
       svg.dataset.h = lay.h;
+      svg._spots = nodes.map((n, i) => ({ id: n.id, x: lay.pos[i].x, y: lay.pos[i].y + lay.pos[i].h / 2 }));
+      svg._focus = runTreeFocus(nodes, d.state === 'open');
       const edges = svgEl('g', { class: 'run-tree-edges' });
       for (const [p, c] of lay.edges) edges.appendChild(svgEl('path', { class: 'run-tree-edge', d: runTreeEdgePath(lay.pos[p], lay.pos[c]) }));
       svg.appendChild(edges);
@@ -51,7 +53,7 @@ Object.assign(RunsPanel.prototype, {
 
   /**
    * FR-ITC-11·12·17: 영역 높이(Run 화면의 50%)와 보기를 정한다. 사용자가 움직이기 전이면
-   * 맞춤이고, 움직인 뒤에는 그 보기를 지킨다 — 다시 그려도 viewBox 좌표는 같은 트리에서 같다.
+   * 글자를 읽을 수 있는 처음 보기(`runCamStart`, UX_RUN_TELEGRAM_SRS FR-URT-30)이거나 `맞춤` 이고, 움직인 뒤에는 그 보기를 지킨다 — 다시 그려도 viewBox 좌표는 같은 트리에서 같다.
    * 보기 상태는 Run 화면(root)에 둔다. 트리 영역은 데이터가 바뀌면 새로 만들어진다.
    */
   _runTreeCam(root) {
@@ -63,10 +65,15 @@ Object.assign(RunsPanel.prototype, {
     const area = { w: wrap.clientWidth, h: wrap.clientHeight };
     const fit = runCamFit(tree, area);
     if (!fit) return;
-    const st = root._treeCam || (root._treeCam = { cam: null, user: false });
+    const st = root._treeCam || (root._treeCam = { cam: null, user: false, whole: false, at: '' });
     Object.assign(st, { fit, tree, area, range: runCamRange(fit.s) });
-    if (!st.user || !st.cam) st.cam = fit;
-    else st.cam = runCamClamp(st.cam, tree, area);
+    if (st.user && st.cam) st.cam = runCamClamp(st.cam, tree, area);
+    else if (st.whole) st.cam = fit;
+    else {
+      const at = svg._spots.find(p => p.id === st.at) || svg._spots[svg._focus];
+      st.at = at.id;
+      st.cam = runCamStart(fit, at, parseFloat(getComputedStyle(svg.querySelector('text') || svg).fontSize), area);
+    }
     this._runTreeApply(root);
   },
 
@@ -192,6 +199,7 @@ Object.assign(RunsPanel.prototype, {
     wrap.querySelector('.run-tree-fit').addEventListener('click', () => {
       if (!st()) return;
       st().user = false;
+      st().whole = true;
       this._runTreeCam(root);
     });
   },
@@ -255,6 +263,12 @@ Object.assign(RunsPanel.prototype, {
     return members.slice().sort((a, b) => at(a) - at(b));
   },
 });
+
+function runTreeFocus(nodes, open) {
+  const first = has => nodes.findIndex(n => !n.coord && !n.issueNode && has(n.state));
+  const human = open ? first(s => RUN_HUMAN_STATES.has(s)) : -1;
+  return human >= 0 ? human : Math.max(0, first(s => s === 'working'));
+}
 
 /** FR-RIN-10: 카드 목록에는 끝난 멤버를 싣지 않는다. 잃은 멤버는 남는다(FR-RIN-11). */
 function runCardsShown(members) {
