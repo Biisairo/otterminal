@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use http::StatusCode;
+use otter_shared_agentadapter as agentadapter;
 use otter_shared_agentrec as agentrec;
 use otter_shared_httpresp::Response;
 use otter_shared_otterlog::infof;
@@ -14,7 +15,7 @@ use crate::Server;
 use crate::ToolHub;
 use crate::ansi::go_string;
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error};
-use crate::inbox::{Attach, Batch, Enqueued, Linked, Queue, WaitMode};
+use crate::inbox::{Enqueued, Linked, Queue};
 use crate::req::Req;
 use crate::toolhub::with_req;
 
@@ -108,14 +109,19 @@ impl Server {
         }
     }
 
-    /// 에이전트 메시지를 보낸다 (AGENT_MSG_REWAKE_SRS FR-AMW-1~3·9). 깨움 대상이면 대기열에 넣고
-    /// `queued`, 아니면 지금처럼 넣고 제출해 `pasted` 다.
+    /// 에이전트 메시지를 보낸다 (AGENT_PROMPT_SUBMIT_SRS FR-PSM-40·42). claude 가 도는 탭이면 큐에 넣고
+    /// `queued`·`held`, 아니면 입력에 넣고 제출해 `pasted` 다.
     pub(crate) fn deliver_envelope(
         &self,
         tool_id: &str,
         envelope: &str,
     ) -> Result<&'static str, String> {
-        match self.inbox.enqueue(tool_id, Queue::Agent, envelope) {
+        let mut put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
+        if put == Enqueued::NoTarget && self.shows_claude(tool_id) {
+            self.inbox.mark_claude(tool_id);
+            put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
+        }
+        match put {
             Enqueued::Queued => Ok(DELIVERY_QUEUED),
             Enqueued::Held => Ok(DELIVERY_HELD),
             Enqueued::NoTarget => self
@@ -124,38 +130,17 @@ impl Server {
         }
     }
 
-    /// GET /api/tools/inbox/wait?id=&session=[&now=1] (FR-AMW-10~13). 깨움 훅이 연다. 건넬 메시지가
-    /// 생길 때까지 붙잡는다. `now=1` 이면 기다리지 않는다. 같은 탭의 앞선 대기는 빈 답으로 끝난다.
-    pub(crate) async fn api_tool_inbox_wait(&self, r: &mut Req) -> Response {
-        if let Err(res) = self.tool_io_ready() {
-            return res;
-        }
-        let tool_id = match self.resolve_tool_id(&r.q("id")) {
-            Ok(id) => id,
-            Err(res) => return res,
-        };
-        let mode = if r.q("now") == "1" {
-            WaitMode::Now
-        } else if r.q("release") == "1" {
-            WaitMode::Release
-        } else {
-            WaitMode::Hold
-        };
-        let messages = match self.inbox.attach(&tool_id, &r.q("session"), mode) {
-            Attach::Ready(b) => b,
-            Attach::Wait(n, rx) => {
-                tokio::select! {
-                    _ = r.ctx.cancelled() => {
-                        self.inbox.detach(&tool_id, n);
-                        return write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "canceled");
-                    }
-                    got = rx => got.unwrap_or_default(),
-                }
-            }
-        };
+    fn shows_claude(&self, tool_id: &str) -> bool {
+        self.deps.tool_io.as_ref().is_some_and(|io| {
+            io.list()
+                .iter()
+                .any(|t| t.id == tool_id && t.foreground_name == agentadapter::CLAUDE_ID)
+        })
+    }
+
+    pub(crate) async fn api_tool_inbox_wait(&self, _r: &mut Req) -> Response {
         write_json(&InboxResp {
-            held: self.inbox.held(&tool_id),
-            messages,
+            messages: Vec::new(),
         })
     }
 
@@ -445,9 +430,7 @@ pub(crate) const DELIVERY_HELD: &str = "held";
 
 #[derive(Serialize)]
 struct InboxResp {
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    held: bool,
-    messages: Batch,
+    messages: Vec<String>,
 }
 
 const RESULT_ENTERED: &str = "entered";
@@ -502,7 +485,7 @@ struct PromptResultResp {
 
 #[derive(Serialize)]
 struct MessageResp {
-    /// `queued`(깨움 훅이 건넨다) 또는 `pasted`(입력창에 넣고 제출했다) (FR-AMW-7).
+    /// `queued`(연결로 건넨다) · `held`(남겨 두었다) · `pasted`(입력에 넣고 제출했다) (FR-PSM-42).
     delivery: &'static str,
     from: String,
     len: usize,

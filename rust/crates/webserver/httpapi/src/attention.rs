@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use http::StatusCode;
 use otter_shared_activity as activity;
+use otter_shared_agentadapter as agentadapter;
 use otter_shared_agentrec as agentrec;
 use otter_shared_httpresp::Response;
 use otter_shared_otterlog::warnf;
@@ -515,6 +516,9 @@ impl Server {
         if !req.agent_id.is_empty() {
             self.report_subagent_activity(req);
             return None;
+        }
+        if req.agent == agentadapter::CLAUDE_ID && req.state != activity::ENDED {
+            self.inbox.mark_claude(&req.tool_id);
         }
         let turn = req.turn_fields();
         self.report_activity(

@@ -1,9 +1,8 @@
-//! 에이전트 메시지의 전달 대기열이다 (AGENT_MSG_REWAKE_SRS 묶음 Q·H·S).
+//! 탭으로 가는 글의 두 큐다 (AGENT_PROMPT_SUBMIT_SRS 묶음 Q·I·C·F).
 //!
-//! claude 에게 가는 에이전트 메시지는 입력창에 넣지 않고 이 대기열에 둔다. 깨움 훅
-//! (`otterctl chat-wait`)이 `GET /api/tools/inbox/wait` 로 열어 둔 대기에, 그 탭이 일하는 중이
-//! 아닐 때만 건넨다 — 일하는 중에 건네면 claude 는 그것을 지시가 아닌 알림으로 받아 무시한다
-//! (§2.3b). 메모리에만 둔다 (NFR-AMW-3).
+//! claude 에게 가는 글은 입력창에 넣지 않고 여기에 둔다. 주입한 mod 의 연결(`otterctl prompt-link`)이
+//! `GET /api/tools/prompt/wait` 로 열어 둔 대기에, 그 탭의 턴이 닫혀 있을 때만 건넨다. 연결이 없으면
+//! 남겨 둔다. 메모리에만 둔다 (NFR-PSM-3).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, MutexGuard};
@@ -13,29 +12,11 @@ use otter_shared_otterlog::infof;
 use otter_shared_toolhub::TurnNote;
 use tokio::sync::oneshot;
 
-/// 훅 대기에 건넬 메시지 묶음이다. 온 순서다.
-pub(crate) type Batch = Vec<String>;
-
-/// 훅 대기를 열었을 때의 결말이다.
-pub(crate) enum Attach {
-    /// 곧바로 답한다. 비어 있을 수 있다(`now`).
-    Ready(Batch),
-    /// 건넬 것이 생길 때까지 기다린다. 앞의 것은 대기 번호다 — 끊기면 `detach` 에 넘긴다.
-    Wait(u64, oneshot::Receiver<Batch>),
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Enqueued {
     NoTarget,
     Queued,
     Held,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum WaitMode {
-    Now,
-    Hold,
-    Release,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -75,6 +56,12 @@ struct Link {
 pub(crate) struct ChatRef {
     pub(crate) room: String,
     pub(crate) id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Late {
+    pub(crate) chat: ChatRef,
+    pub(crate) linked: bool,
 }
 
 struct UserText {
@@ -120,18 +107,9 @@ impl Flight {
 const RETIRED_MAX: usize = 8;
 const BETWEEN: &str = "\n\n";
 
-struct Waiter {
-    n: u64,
-    tx: oneshot::Sender<Batch>,
-    release: bool,
-}
-
 #[derive(Default)]
 struct Slot {
-    /// 훅 대기가 알린 세션이다. 바뀌면 대기열을 버린다 (FR-AMW-5).
-    session: String,
-    /// 이 세션에서 훅 대기가 한 번이라도 열렸다 — 깨움 대상이다 (FR-AMW-1).
-    hooked: bool,
+    claude: bool,
     /// 활동 보고로 본 턴이 열려 있다(`working`·`waiting`). 열려 있으면 건네지 않는다 (FR-AMW-12).
     turn_open: bool,
     /// 메시지를 건넸고, 깨어난 턴이 아직 `working` 을 보고하지 않았다 (FR-AMW-18).
@@ -146,7 +124,6 @@ struct Slot {
     offers: u64,
     refused: bool,
     ended: bool,
-    waiter: Option<Waiter>,
     stopped: Stopped,
     stopped_prompt: String,
 }
@@ -168,8 +145,9 @@ impl Slot {
         self.user.len() + self.queue.len() + usize::from(self.unread.is_some())
     }
 
-    fn deferred(&mut self) -> Vec<ChatRef> {
-        if !self.refused && self.stopped != Stopped::ByUser {
+    fn deferred(&mut self) -> Vec<Late> {
+        let linked = self.link.is_some();
+        if linked && !self.refused && self.stopped != Stopped::ByUser {
             return Vec::new();
         }
         let told = &mut self.told_rooms;
@@ -177,7 +155,10 @@ impl Slot {
             .iter()
             .filter_map(|u| u.chat.as_ref())
             .filter(|c| told.insert(c.room.clone()))
-            .cloned()
+            .map(|c| Late {
+                chat: c.clone(),
+                linked,
+            })
             .collect()
     }
 
@@ -259,14 +240,10 @@ impl Slot {
         self.stopped = Stopped::No;
         self.refused = false;
         self.hand(tool);
-        self.flush();
-        if let Some(w) = self.waiter.take_if(|w| w.release) {
-            let _ = w.tx.send(Batch::new());
-        }
     }
 
     fn interrupt(&mut self, tool: &str, note: &TurnNote<'_>) {
-        self.hooked = true;
+        self.claude = true;
         self.turn_open = false;
         self.woken = false;
         self.stopped = if note.by_user() {
@@ -276,22 +253,6 @@ impl Slot {
         };
         note.prompt_id.clone_into(&mut self.stopped_prompt);
         self.hand(tool);
-        self.flush();
-    }
-
-    /// 건넬 수 있으면 건넨다. 받는 쪽이 이미 사라졌으면 메시지를 되돌린다.
-    fn flush(&mut self) {
-        if self.link.is_some() || !self.may_deliver() || self.queue.is_empty() {
-            return;
-        }
-        let Some(w) = self.waiter.take() else {
-            return;
-        };
-        let batch: Batch = self.queue.drain(..).collect();
-        match w.tx.send(batch) {
-            Ok(()) => self.woken = true,
-            Err(back) => self.queue.extend(back),
-        }
     }
 
     fn drop_queue(&mut self, tool: &str, why: &str) {
@@ -322,10 +283,10 @@ impl Inbox {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// 깨움 대상이면 대기열에 넣는다 (FR-AMW-1·2·4). `NoTarget` 이면 부르는 쪽이 붙여넣는다.
+    /// claude 가 도는 탭이면 큐에 넣는다 (FR-PSM-40). `NoTarget` 이면 부르는 쪽이 붙여넣는다.
     pub(crate) fn enqueue(&self, tool: &str, to: Queue, msg: &str) -> Enqueued {
         let mut g = self.lock();
-        let Some(s) = g.1.get_mut(tool).filter(|s| s.hooked) else {
+        let Some(s) = g.1.get_mut(tool).filter(|s| s.claude) else {
             return Enqueued::NoTarget;
         };
         match to {
@@ -336,18 +297,21 @@ impl Inbox {
             Queue::Agent => s.queue.push_back(msg.to_owned()),
         }
         s.hand(tool);
-        s.flush();
-        if s.waits_for_turn() && !s.is_empty() {
+        if !s.is_empty() && (s.link.is_none() || s.waits_for_turn()) {
             Enqueued::Held
         } else {
             Enqueued::Queued
         }
     }
 
-    pub(crate) fn enqueue_chat(&self, tool: &str, text: &str, chat: ChatRef) -> Vec<ChatRef> {
+    pub(crate) fn mark_claude(&self, tool: &str) {
+        self.lock().1.entry(tool.to_owned()).or_default().claude = true;
+    }
+
+    pub(crate) fn enqueue_chat(&self, tool: &str, text: &str, chat: ChatRef) -> Vec<Late> {
         let mut g = self.lock();
         let s = g.1.entry(tool.to_owned()).or_default();
-        s.hooked = true;
+        s.claude = true;
         s.user.push_back(UserText {
             text: text.to_owned(),
             chat: Some(chat),
@@ -359,7 +323,7 @@ impl Inbox {
     pub(crate) fn set_unread(&self, tool: &str, total: i64, called: i64) {
         let mut g = self.lock();
         let s = g.1.entry(tool.to_owned()).or_default();
-        s.hooked = true;
+        s.claude = true;
         s.unread = (total > 0).then_some(Unread { total, called });
         s.hand(tool);
     }
@@ -385,7 +349,7 @@ impl Inbox {
             s.lose_link();
         }
         let (tx, rx) = oneshot::channel();
-        s.hooked = true;
+        s.claude = true;
         s.link = Some(Link {
             name: name.to_owned(),
             n,
@@ -410,7 +374,7 @@ impl Inbox {
     }
 
     #[must_use]
-    pub(crate) fn settle(&self, tool: &str, offer: &str, entered: bool) -> Vec<ChatRef> {
+    pub(crate) fn settle(&self, tool: &str, offer: &str, entered: bool) -> Vec<Late> {
         let mut g = self.lock();
         let Some(s) = g.1.get_mut(tool) else {
             return Vec::new();
@@ -428,46 +392,9 @@ impl Inbox {
         s.deferred()
     }
 
-    /// 훅 대기를 연다 (FR-AMW-12·25). 앞의 대기는 빈 답으로 끝난다. `Now` 면 기다리지 않는다.
-    pub(crate) fn attach(&self, tool: &str, session: &str, mode: WaitMode) -> Attach {
-        let mut g = self.lock();
-        g.0 += 1;
-        let n = g.0;
-        let s = g.1.entry(tool.to_owned()).or_default();
-        if !session.is_empty() && s.session != session {
-            if !s.session.is_empty() {
-                s.drop_queue(tool, "새 세션");
-            }
-            s.session = session.to_owned();
-        }
-        s.hooked = true;
-        s.waiter = None;
-        if s.may_deliver() && !s.queue.is_empty() {
-            s.woken = true;
-            return Attach::Ready(s.queue.drain(..).collect());
-        }
-        let release = mode == WaitMode::Release;
-        if mode == WaitMode::Now || (release && s.may_deliver()) {
-            return Attach::Ready(Batch::new());
-        }
-        let (tx, rx) = oneshot::channel();
-        s.waiter = Some(Waiter { n, tx, release });
-        Attach::Wait(n, rx)
-    }
-
-    /// 끊긴 훅 대기를 거둔다. 그 사이에 새 대기가 섰으면 건드리지 않는다.
-    pub(crate) fn detach(&self, tool: &str, n: u64) {
-        let mut g = self.lock();
-        if let Some(s) = g.1.get_mut(tool)
-            && s.waiter.as_ref().is_some_and(|w| w.n == n)
-        {
-            s.waiter = None;
-        }
-    }
-
     /// 활동 보고 하나를 본다 (FR-AMW-12·17). 턴이 끝나면 대기열을 건넨다.
     #[must_use]
-    pub(crate) fn on_activity(&self, tool: &str, state: &str, note: &TurnNote<'_>) -> Vec<ChatRef> {
+    pub(crate) fn on_activity(&self, tool: &str, state: &str, note: &TurnNote<'_>) -> Vec<Late> {
         let mut g = self.lock();
         if note.interrupted() {
             let s = g.1.entry(tool.to_owned()).or_default();
@@ -481,7 +408,7 @@ impl Inbox {
             return Vec::new();
         }
         if matches!(state, activity::WORKING | activity::WAITING) {
-            // 훅 대기가 열리기 전의 턴도 기억한다 — 열린 턴에는 건네지 않는다. 깨어난 턴이 시작됐다.
+            // 연결이 열리기 전의 턴도 기억한다 — 열린 턴에는 건네지 않는다. 깨어난 턴이 시작됐다.
             let s = g.1.entry(tool.to_owned()).or_default();
             s.turn_open = true;
             s.ended = false;
@@ -506,7 +433,7 @@ impl Inbox {
                         g.1.insert(
                             tool.to_owned(),
                             Slot {
-                                hooked: true,
+                                claude: true,
                                 link: s.link,
                                 retired: s.retired,
                                 offers: s.offers,
@@ -529,57 +456,20 @@ impl Inbox {
             .map_or((false, 0), |s| (s.link.is_some(), s.left()))
     }
 
-    pub(crate) fn held(&self, tool: &str) -> bool {
-        self.lock()
-            .1
-            .get(tool)
-            .is_some_and(|s| s.stopped == Stopped::ByUser)
-    }
-
     /// 이 탭에 건넬 메시지가 남았거나, 건넨 메시지의 깨어난 턴이 아직 시작하지 않았다. 그동안 그 탭은
     /// `done`·`idle` 이 아니라 `working` 으로 보인다 (FR-AMW-17·18 · D-AMW-5). 상태는 데몬이 판정할 수
     /// 있으므로 보고를 바꾸지 않고 보이는 곳에서 덧씌운다.
     pub(crate) fn holds(&self, tool: &str) -> bool {
-        self.lock().1.get(tool).is_some_and(|s| {
-            let due = !s.queue.is_empty() || (s.link.is_some() && !s.is_empty());
-            s.woken || (!s.waits_for_turn() && due)
-        })
+        self.lock()
+            .1
+            .get(tool)
+            .is_some_and(|s| s.woken || (s.link.is_some() && !s.waits_for_turn() && !s.is_empty()))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // 받는 쪽이 사라진 대기에 건네면 메시지를 되돌리고, 다음 대기가 받는다.
-    #[test]
-    fn flush_to_dropped_waiter_requeues() {
-        let ib = Inbox::default();
-        let Attach::Wait(_, rx) = ib.attach("t", "s", WaitMode::Hold) else {
-            panic!("기다려야 한다");
-        };
-        drop(rx);
-        assert_eq!(ib.enqueue("t", Queue::Agent, "m"), Enqueued::Queued);
-        let Attach::Ready(b) = ib.attach("t", "s", WaitMode::Now) else {
-            panic!("곧바로 답해야 한다");
-        };
-        assert_eq!(b, vec!["m".to_owned()]);
-    }
-
-    // 끊긴 대기를 거둘 때 그 사이에 선 새 대기는 건드리지 않는다.
-    #[test]
-    fn detach_keeps_newer_waiter() {
-        let ib = Inbox::default();
-        let Attach::Wait(old, _rx1) = ib.attach("t", "s", WaitMode::Hold) else {
-            panic!();
-        };
-        let Attach::Wait(_, mut rx2) = ib.attach("t", "s", WaitMode::Hold) else {
-            panic!();
-        };
-        ib.detach("t", old);
-        assert_eq!(ib.enqueue("t", Queue::Agent, "m"), Enqueued::Queued);
-        assert_eq!(rx2.try_recv().unwrap(), vec!["m".to_owned()]);
-    }
 
     // 모르는 탭의 활동 보고는 그대로 지난다.
     #[test]

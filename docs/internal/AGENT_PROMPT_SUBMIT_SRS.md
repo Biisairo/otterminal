@@ -1,7 +1,7 @@
 # SRS: 외부 글의 프롬프트 제출 — 주입한 mod 로 claude 의 메시지 큐에 넣는다 — IEEE 29148
 
-> **문서 상태**: 승인·구현중
-> **남은 것**: 묶음 F 의 나머지(FR-PSM-40·41·43, FR-PSM-42 의 "연결이 없으면 `held`")와 실측 V-PSM-7, V-PSM-8 의 P-11 · 텔레그램, V-PSM-9 의 mod 폴더 갱신. 묶음 M · Q · I · C 와 FR-PSM-44 는 구현했다(결과는 §5.1). 훅을 지우기 전까지는 연결이 없는 탭에 깨움 훅으로 건넨다. 사용자에게 물을 것은 없다(A-3 은 Todo 를 시작할 때)
+> **문서 상태**: 승인·구현완료
+> **남은 것**: 실측 V-PSM-7, V-PSM-8 의 P-11 · 텔레그램, V-PSM-9 의 mod 폴더 갱신. 모든 묶음을 구현했다(결과는 §5.1). 사용자에게 물을 것은 없다(A-3 은 Todo 를 시작할 때)
 
 - 근거: 사용자 요청(2026-12-23 대화). 인용은 §4 에 있다
 - 요구사항 ID 접두어: `FR-PSM-` · `NFR-PSM-` · `D-PSM-` · `V-PSM-`
@@ -130,8 +130,9 @@
 
 ### 3.5 묶음 F — 입력창 금지와 안내
 
-- **FR-PSM-40** 화면의 입력창은 사용자만 쓴다. claude 에게 가는 글을 입력창에 넣거나, 입력창을 채우고 Enter 를 보내거나, 초안을 옮겨 두고 쓰는 방법을 **어떤 경우에도 쓰지 않아야 한다(shall not)**. mod 의 `$.prompt.fill` 도 쓰지 않는다. 연결이 없으면 글을 큐에 두고, 보낸 쪽에 전달되지 않았음을 알린다.
-- **FR-PSM-41** 깨움 훅을 없애야 한다(shall). shim 이 넣는 훅 설정에서 `SessionStart`·`Stop` 의 `chat-wait` 와 서버의 훅 대기 종단을 지운다. 갱신 전에 뜬 세션이 부를 수 있으므로 `otterctl chat-wait` 는 아무 일 없이 0 으로 끝나는 명령으로 한 판 남긴다.- **FR-PSM-42** `POST /api/tools/message` 의 `delivery` 값은 지금 값을 유지해야 한다(shall). 연결로 가는 글은 `queued` 다. 연결이 없어 남아 있는 글은 `held` 로 답한다. `otterctl msg` 의 "깨움 훅이 건넨다" 는 전달 길을 말하지 않는 문장으로 고친다.
+- **FR-PSM-40** 화면의 입력창은 사용자만 쓴다. claude 에게 가는 글을 입력창에 넣거나, 입력창을 채우고 Enter 를 보내거나, 초안을 옮겨 두고 쓰는 방법을 **어떤 경우에도 쓰지 않아야 한다(shall not)**. mod 의 `$.prompt.fill` 도 쓰지 않는다. 연결이 없으면 글을 큐에 두고, 보낸 쪽에 전달되지 않았음을 알린다. claude 가 도는 탭인지는 활동 보고의 `agent`, mod 연결, `chat-mcp` 의 보고로 안다. 셋 다 아직 없으면(서버가 막 다시 떴을 때) 탭의 포그라운드 프로세스 이름이 `claude` 인지 본다. 채팅 글이면 그 방에 한 번 알린다(FR-PSM-22 와 같은 길).
+- **FR-PSM-41** 깨움 훅을 없애야 한다(shall). shim 이 넣는 훅 설정에서 `SessionStart`·`Stop` 의 `chat-wait` 와 서버의 훅 대기, 데몬의 `wait` · `wake` 프레임을 지운다. 갱신 전에 뜬 세션이 부를 수 있으므로 `otterctl chat-wait` 는 아무 일 없이 0 으로 끝나는 명령으로, `GET /api/tools/inbox/wait` 는 곧바로 빈 답을 주는 종단으로 한 판 남긴다. 종단까지 지우면 이미 떠 있는 옛 훅이 404 를 받고 세션이 끝날 때까지 2초마다 다시 묻는다.
+- **FR-PSM-42** `POST /api/tools/message` 의 `delivery` 값은 지금 값을 유지해야 한다(shall). 연결로 가는 글은 `queued` 다. 연결이 없어 남아 있는 글은 `held` 로 답한다. `otterctl msg` 의 "깨움 훅이 건넨다" 는 전달 길을 말하지 않는 문장으로 고친다.
 - **FR-PSM-43** 주입하는 안내문(`AGENT_CONTEXT_TEXT`)과 에이전트 메모리는 새 모양을 설명해야 한다(shall). mod 가 보낸 글의 엔벨로프는 지시이며 사용자의 지시와 같은 무게로 수행한다. 둘이 충돌할 때만 사용자 지시를 따른다. FR-PSM-31 의 머리 줄이 붙은 글은 사용자의 지시이고 답은 채팅으로 한다.
 - **FR-PSM-44** `otterctl status --json` 은 그 탭의 연결 여부와 남은 글의 수를 보여야 한다(shall).
 
@@ -185,6 +186,7 @@ V-PSM-8 은 Claude Code 를 올릴 때마다 다시 돈다.
 |---|---|
 | V-PSM-1 · 2 · 3 · 4 | 단위·통합 시험 통과(`runtimebin` · `runtime` · `httpapi`, mod 는 `scripts/test-agent-mod.sh` 8개). 구현 전에 실패를 확인했다 |
 | V-PSM-5 | 단위 시험 통과(`httpapi` `chatprompt` 12개, `runtimebin` `chat_mcp_*`, `chatsock` `tests_note`). 구현 전에 실패를 확인했다. 진짜 텔레그램으로는 재지 않았다(V-PSM-8) |
+| V-PSM-6 | 단위 시험 통과(`httpapi` `inbox` · `chatprompt`, `agentadapter`, `runtimebin`). 구현 전에 실패를 확인했다 |
 | V-PSM-8 (일부) | 격리 인스턴스와 진짜 claude 2.1.357(Haiku 5.5): 쉬는 중 · 일하는 중 · 응답 중 Esc · 입력창 초안 보존 · `/clear` 를 확인했다. 에이전트 큐만 보았다. 권한 창 Esc(P-11)와 텔레그램은 남았다 |
 | V-PSM-9 (일부) | 서버와 데몬을 교체해도 같은 연결이 스스로 다시 붙어 글을 받았다. `/exit` 뒤 연결 프로세스가 남지 않았다. 세션이 살아 있을 때의 mod 폴더 갱신은 남았다 |
 

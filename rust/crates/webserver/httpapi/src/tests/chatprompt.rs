@@ -356,3 +356,21 @@ async fn unread_for_unknown_tool_is_refused() {
     .await;
     assert_eq!(r.status, 404, "{}", r.body);
 }
+
+#[tokio::test]
+async fn message_for_a_tab_without_link_is_told_once_and_kept() {
+    let (env, room) = env(Room::default());
+    say(
+        &env,
+        json!({"room": "g1", "text": "하나", "call": ["n1-a1"]}),
+    )
+    .await;
+    say(&env, json!({"room": "g1", "text": "둘", "call": ["n1-a1"]})).await;
+    settle().await;
+    let notes = room.notes();
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0]["text"].as_str().unwrap().contains("연결"));
+    let got = offered(open(&env, "p1").await).await;
+    assert!(text(&got).contains("하나") && text(&got).contains("둘"));
+    assert!(env.io.pastes.lock().unwrap().is_empty());
+}

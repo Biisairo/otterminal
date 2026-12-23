@@ -18,17 +18,34 @@ pub(crate) struct LiveIo {
     pub(crate) has: Mutex<HashMap<String, bool>>,
     /// (도구, 글, 제출 여부) — AGENT_MSG_REWAKE_SRS 시험이 본다.
     pub(crate) pastes: Mutex<Vec<(String, String, bool)>>,
+    pub(crate) foreground: Mutex<HashMap<String, String>>,
 }
 
 impl LiveIo {
     pub(crate) fn set_has(&self, id: &str, v: bool) {
         self.has.lock().unwrap().insert(id.to_owned(), v);
     }
+
+    pub(crate) fn set_foreground(&self, id: &str, name: &str) {
+        self.foreground
+            .lock()
+            .unwrap()
+            .insert(id.to_owned(), name.to_owned());
+    }
 }
 
 impl ToolReader for LiveIo {
     fn list(&self) -> Vec<ToolInfo> {
-        Vec::new()
+        self.foreground
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(id, name)| ToolInfo {
+                id: id.clone(),
+                foreground_name: name.clone(),
+                ..ToolInfo::default()
+            })
+            .collect()
     }
     fn has(&self, id: &str) -> bool {
         self.has.lock().unwrap().get(id).copied().unwrap_or(false)

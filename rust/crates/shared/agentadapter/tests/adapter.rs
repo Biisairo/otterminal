@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime};
 use otter_gocompat::json;
 use otter_shared_agentadapter::*;
 use otter_shared_platform::{ShellProvider, ShellSpec};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 fn host_quote(s: &str) -> String {
     otter_shared_platform::current().shell.quote(s)
@@ -890,25 +890,12 @@ fn claude_settings_hooks_statusline_and_ctx() {
     assert_eq!(hooks.len(), 14);
     assert!(hooks.iter().all(|(ev, _)| ev != "Interrupt"));
     let ctx = r#""/opt/otter/bin/otterctl" ctx-hook claude"#;
-    // ISSUE_TREE_CHAT_SRS FR-CAL-8 · AGENT_MSG_REWAKE_SRS FR-AMW-23: SessionStart 와 Stop 에 깨움 훅을
-    // 따로 건다. 활동 훅에는 asyncRewake 가 없다.
-    let wait = r#""/opt/otter/bin/otterctl" chat-wait"#;
-    for ev in ["SessionStart", "Stop"] {
-        let list = &v["hooks"][ev][0]["hooks"];
-        assert_eq!(list[1]["asyncRewake"], json!(true), "{ev}: {list}");
-        assert_eq!(
-            list[1]["timeout"],
-            json!(CHAT_WAIT_TIMEOUT_SECS),
-            "{ev}: {list}"
-        );
-        assert!(list[0].get("asyncRewake").is_none(), "{ev}: {list}");
-    }
+    let whole = String::from_utf8_lossy(&blob);
+    assert!(!whole.contains("chat-wait") && !whole.contains("asyncRewake"));
     for (ev, cmds) in &hooks {
         assert_eq!(cmds[0], r#""/opt/otter/bin/otterctl" activity claude"#);
         if ev == "PostToolUse" || ev == "UserPromptSubmit" {
             assert_eq!(cmds, &[cmds[0].clone(), ctx.to_owned()]);
-        } else if ev == "Stop" || ev == "SessionStart" {
-            assert_eq!(cmds, &[cmds[0].clone(), wait.to_owned()]);
         } else {
             assert_eq!(cmds.len(), 1, "{ev}");
         }

@@ -140,23 +140,3 @@ fn call_called_notify_wire() {
     assert_eq!(OP_NOTIFY, "notify");
     assert_eq!(OP_HISTORY, "history");
 }
-
-// FR-CAL-9·10: 깨움 대기의 프레임 — 부른 글 수(called)는 개수만이다.
-#[test]
-fn wait_frames() {
-    let f = Frame {
-        t: TYPE_WAKE.into(),
-        n: 4,
-        total: 3,
-        called: 1,
-        ..Default::default()
-    };
-    assert_eq!(
-        encode(&f).unwrap(),
-        b"{\"t\":\"wake\",\"n\":4,\"total\":3,\"called\":1}\n"
-    );
-    assert_eq!(
-        [TYPE_WAIT, TYPE_WAKE_ASK, TYPE_WAKE, TYPE_WAKE_DROP],
-        ["wait", "wake?", "wake", "wake-drop"]
-    );
-}

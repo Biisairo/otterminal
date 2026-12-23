@@ -270,7 +270,7 @@ pub(crate) fn run_otterctl_msg(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     if rec.delivery == DELIVERY_HELD {
         outf!(
             ctx,
-            "전달 보류: 받는 에이전트의 턴이 중단됐다. 다음 턴이 끝난 뒤 건넨다\n"
+            "전달 보류: 받는 에이전트가 멈췄거나 연결되지 않았다. 다음 턴이 끝나거나 연결되면 건넨다\n"
         );
     }
     0

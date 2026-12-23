@@ -27,15 +27,6 @@ pub const TYPE_MSG: &str = "msg";
 pub const TYPE_COUNT_ASK: &str = "count?";
 pub const TYPE_COUNT: &str = "count";
 pub const TYPE_UNREAD: &str = "unread";
-/// 깨움 훅(chat-wait)의 첫 프레임이자 데몬의 답이다 (ISSUE_TREE_CHAT_SRS FR-CAL-9). 답의 total 이
-/// 0 이면 깨우지 않는다.
-pub const TYPE_WAIT: &str = "wait";
-/// 데몬이 MCP 에 깨울 글을 묻는다. MCP 는 표식 없는 깨울 글이 생기면 wake 로 답한다.
-pub const TYPE_WAKE_ASK: &str = "wake?";
-/// MCP 의 답이다. 답한 글에는 표식을 붙인다 (FR-CAL-11).
-pub const TYPE_WAKE: &str = "wake";
-/// 기다리던 훅이 사라져 데몬이 그 물음을 거둔다.
-pub const TYPE_WAKE_DROP: &str = "wake-drop";
 
 pub const OP_ONLINE: &str = "online";
 pub const OP_ROOMS: &str = "rooms";
@@ -117,12 +108,9 @@ pub struct Frame {
     pub error: Option<Error>,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub msg: Option<Message>,
-    /// count·unread·wake·wait: 안 읽은 글 수. 방 이름은 싣지 않는다 (§3.10).
+    /// count·unread: 안 읽은 글 수. 방 이름은 싣지 않는다 (§3.10).
     #[serde(skip_serializing_if = "json::is_empty")]
     pub total: i64,
-    /// wake·wait: 그 가운데 나를 부른 글 수다 (FR-CAL-10).
-    #[serde(skip_serializing_if = "json::is_empty")]
-    pub called: i64,
 }
 
 /// 실패 하나다.

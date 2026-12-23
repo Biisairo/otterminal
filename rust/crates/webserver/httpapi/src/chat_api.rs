@@ -19,7 +19,7 @@ use serde::Serialize;
 
 use crate::Server;
 use crate::httperr::{JSON_BODY_LIMIT, code_fail, mark};
-use crate::inbox::ChatRef;
+use crate::inbox::{ChatRef, Late};
 use crate::req::Req;
 use crate::tools_api::off_thread;
 
@@ -98,6 +98,7 @@ pub(crate) fn raw_json(status: StatusCode, body: &[u8]) -> Response {
 
 const NANOS_PER_MS: i128 = 1_000_000;
 const KIND_AGENT: &str = "agent";
+const UNLINKED_TEXT: &str = "[otterminal] 이 탭의 claude 와 연결되어 있지 않아 이 글을 아직 전하지 못했다. 연결되면 이어서 전한다. 계속 받지 못하면 그 탭에서 claude 를 다시 띄운다.";
 const DEFERRED_TEXT: &str = "[otterminal] 이 탭은 사용자가 멈춰 두어 이 글을 아직 받지 못했다. 그 탭에서 한 번 입력하면 그 턴이 끝난 뒤에 이어서 받는다.";
 
 #[derive(Serialize)]
@@ -284,7 +285,7 @@ impl Server {
         }
     }
 
-    pub(crate) fn tell_deferred(&self, tool: &str, late: Vec<ChatRef>) {
+    pub(crate) fn tell_deferred(&self, tool: &str, late: Vec<Late>) {
         if late.is_empty() {
             return;
         }
@@ -293,12 +294,12 @@ impl Server {
         };
         let tool = tool.to_owned();
         std::thread::spawn(move || {
-            for c in late {
+            for Late { chat: c, linked } in late {
                 let args = chatwire::NoteArgs {
                     tool: tool.clone(),
                     room: c.room,
                     reply: c.id,
-                    text: DEFERRED_TEXT.to_owned(),
+                    text: if linked { DEFERRED_TEXT } else { UNLINKED_TEXT }.to_owned(),
                 };
                 let Ok(raw) = json::marshal(&args) else {
                     continue;

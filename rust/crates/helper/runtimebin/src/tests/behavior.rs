@@ -1106,7 +1106,7 @@ fn msg_held_and_wait_status_tell_interrupt() {
     assert_eq!(
         got.1,
         "에이전트 메시지 전송 완료: from=self-tool → to=u2, 본문 5 자\n\
-         전달 보류: 받는 에이전트의 턴이 중단됐다. 다음 턴이 끝난 뒤 건넨다\n"
+         전달 보류: 받는 에이전트가 멈췄거나 연결되지 않았다. 다음 턴이 끝나거나 연결되면 건넨다\n"
     );
 
     let srv = TestServer::fixed(
