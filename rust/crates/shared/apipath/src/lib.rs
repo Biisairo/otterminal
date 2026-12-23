@@ -27,6 +27,7 @@ pub const TOOLS_MESSAGE: &str = "/api/tools/message";
 pub const TOOLS_INBOX_WAIT: &str = "/api/tools/inbox/wait";
 pub const TOOLS_PROMPT_WAIT: &str = "/api/tools/prompt/wait";
 pub const TOOLS_PROMPT_RESULT: &str = "/api/tools/prompt/result";
+pub const TOOLS_CHAT_UNREAD: &str = "/api/tools/chat/unread";
 pub const TOOLS_HEADLESS: &str = "/api/tools/headless";
 pub const TOOLS_BACKGROUND: &str = "/api/tools/background";
 pub const TOOLS_ACTIVITY_SET: &str = "/api/tools/activity/set";
@@ -109,6 +110,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("TOOLS_INBOX_WAIT", TOOLS_INBOX_WAIT),
     ("TOOLS_PROMPT_WAIT", TOOLS_PROMPT_WAIT),
     ("TOOLS_PROMPT_RESULT", TOOLS_PROMPT_RESULT),
+    ("TOOLS_CHAT_UNREAD", TOOLS_CHAT_UNREAD),
     ("TOOLS_HEADLESS", TOOLS_HEADLESS),
     ("TOOLS_BACKGROUND", TOOLS_BACKGROUND),
     ("TOOLS_ACTIVITY_SET", TOOLS_ACTIVITY_SET),

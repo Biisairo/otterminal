@@ -9,7 +9,7 @@ use std::net::Shutdown;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
 
 use otter_gocompat::json::{self, RawMessage};
@@ -20,11 +20,12 @@ use serde_json::{Map, Value, json};
 
 use crate::argparse::is_help_arg;
 use crate::budgets::{
-    CHAT_CALL_WAIT, CHAT_DIAL_WAIT, CHAT_REDIAL_FIRST, CHAT_REDIAL_MAX, CHAT_TAB_WAIT,
+    CHAT_CALL_WAIT, CHAT_DIAL_WAIT, CHAT_REDIAL_FIRST, CHAT_REDIAL_MAX, CHAT_TAB_WAIT, HOOK_BUDGET,
+    INBOX_REWAIT_FIRST, INBOX_REWAIT_MAX,
 };
 use crate::ctx::{Ctx, Env, outf};
 use crate::helptext::OTTERCTL_CHAT_MCP_HELP;
-use crate::http::{base_url, http_get_within, self_tool_id};
+use crate::http::{base_url, http_get_within, http_post_json_within, self_tool_id};
 use crate::otterctl::whoami::query_escape;
 
 mod image;
@@ -66,6 +67,9 @@ pub(crate) const CHAT_INSTRUCTIONS: &str = "otterminal 노드 망 채팅이다. 
 - 늦게 들어오면 카드와 최근 글을 먼저 보고, 더 필요하면 chat_history 를 읽거나 요약을 부탁한다.
 - 카드와 글에 비밀 정보를 쓰지 않는다.";
 
+const SERVER_ERROR: u16 = 500;
+const KIND_USER: &str = "user";
+
 const ERR_DAEMON_UNAVAILABLE: &str = "데몬의 채팅 소켓에 연결할 수 없다";
 
 /// 데몬과의 연결 하나의 읽기·쓰기 끝과 닫기다.
@@ -77,6 +81,7 @@ pub(crate) struct ChatLink {
 
 pub(crate) type Dial = Box<dyn Fn() -> Option<ChatLink> + Send + Sync>;
 pub(crate) type TabName = Box<dyn Fn() -> String + Send + Sync>;
+pub(crate) type Report = Box<dyn Fn(i64, i64) -> bool + Send + Sync>;
 
 pub(crate) fn run_otterctl_chat_mcp(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     if args.iter().any(|a| is_help_arg(a)) {
@@ -92,9 +97,11 @@ pub(crate) fn run_otterctl_chat_mcp(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         }
         ipc_link(&chatwire::socket_path(Path::new(&home)))
     });
-    let tool2 = tool.clone();
+    let (env2, tool2) = (env.clone(), tool.clone());
     let tab: TabName = Box::new(move || chat_tab_name(&env, &tool2));
-    let m = ChatMcp::new(ctx.env.get(ENV_CLAUDE_SESSION), tool, dial, tab);
+    let tool3 = tool.clone();
+    let report: Report = Box::new(move |total, called| report_unread(&env2, &tool3, total, called));
+    let m = ChatMcp::new(ctx.env.get(ENV_CLAUDE_SESSION), tool, dial, tab, report);
     m.serve(ctx.inp, ctx.out);
     0
 }
@@ -156,6 +163,24 @@ fn chat_tab_name(env: &Env, tool: &str) -> String {
     json::unmarshal::<W>(&r.body).unwrap_or_default().tab
 }
 
+fn report_unread(env: &Env, tool: &str, total: i64, called: i64) -> bool {
+    if tool.is_empty() {
+        return true;
+    }
+    let url = format!(
+        "{}{}",
+        base_url(env),
+        otter_shared_apipath::TOOLS_CHAT_UNREAD
+    );
+    let body = json!({"id": tool, "total": total, "called": called});
+    let r = http_post_json_within(&url, &body, HOOK_BUDGET);
+    r.err.is_none() && r.status < SERVER_ERROR
+}
+
+fn node_of(id: &str) -> &str {
+    id.rsplit_once('-').map_or("", |(node, _)| node)
+}
+
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -165,7 +190,9 @@ pub(crate) struct ChatMcp {
     tool: String,
     dial: Dial,
     tab: TabName,
+    report: Report,
     st: Mutex<Inbox>,
+    changed: Condvar,
     /// stdin 이 닫혔다. 더는 데몬에 붙지 않는다.
     closed: AtomicBool,
 }
@@ -180,11 +207,10 @@ struct Inbox {
     /// 방마다 내 알림 단계다. 없으면 called 다 (ISSUE_TREE_CHAT_SRS FR-CAL-5·6). 성공한
     /// chat_notify 로 채우고, 나간 방과 끊긴 연결에서 지운다.
     levels: HashMap<String, String>,
-    /// 데몬이 물은 깨움 대기(wake?)의 번호다. 깨울 글이 생기면 가장 먼저 물은 것에 답한다.
-    waits: Vec<u64>,
+    reported: bool,
 }
 
-/// 글함의 글 하나다. told 는 깨움 답에 이미 센 글인가다 (FR-CAL-11).
+/// 글함의 글 하나다. told 는 서버에 이미 보고한 글인가다 (FR-CAL-11).
 struct Held {
     m: chatwire::Message,
     told: bool,
@@ -200,31 +226,47 @@ impl Inbox {
         chatwire::notify_wakes(level, m.called, &m.call, &m.reply)
     }
 
-    /// 표식 없는 깨울 글이 있고 기다리는 물음이 있으면, 그 글들에 표식을 붙이고 답할 프레임을
-    /// 돌려준다. 답은 개수만 싣는다 (FR-CAL-10).
-    fn wake(&mut self) -> Option<chatwire::Frame> {
-        if self.waits.is_empty() {
-            return None;
-        }
-        let due: Vec<usize> = (0..self.msgs.len())
-            .filter(|&i| !self.msgs[i].told && self.wakes(&self.msgs[i].m))
+    fn submitted(&self, m: &chatwire::Message) -> bool {
+        m.from_kind == KIND_USER
+            && !node_of(&self.id).is_empty()
+            && node_of(&m.from) == node_of(&self.id)
+            && (m.call.is_empty() || m.call.contains(&self.id))
+    }
+
+    fn counted(&self) -> impl Iterator<Item = &Held> {
+        self.msgs.iter().filter(|h| !self.submitted(&h.m))
+    }
+
+    fn due(&self) -> Option<Due> {
+        let ids: Vec<String> = self
+            .counted()
+            .filter(|h| !h.told && self.wakes(&h.m))
+            .map(|h| h.m.id.clone())
             .collect();
-        if due.is_empty() {
+        let total = self.counted().count();
+        if ids.is_empty() && !(self.reported && total == 0) {
             return None;
         }
-        for i in due {
-            self.msgs[i].told = true;
-        }
-        let n = self.waits.remove(0);
-        let called = self.msgs.iter().filter(|h| h.m.called).count();
-        Some(chatwire::Frame {
-            t: chatwire::TYPE_WAKE.to_owned(),
-            n,
-            total: i64::try_from(self.msgs.len()).unwrap_or(i64::MAX),
+        let called = self.counted().filter(|h| h.m.called).count();
+        Some(Due {
+            ids,
+            total: i64::try_from(total).unwrap_or(i64::MAX),
             called: i64::try_from(called).unwrap_or(i64::MAX),
-            ..Default::default()
         })
     }
+
+    fn mark(&mut self, due: &Due) {
+        self.reported = due.total > 0;
+        for h in &mut self.msgs {
+            h.told |= due.ids.contains(&h.m.id);
+        }
+    }
+}
+
+struct Due {
+    ids: Vec<String>,
+    total: i64,
+    called: i64,
 }
 
 /// 데몬과의 연결 하나다. 끊기면 새 ChatConn 을 만든다.
@@ -612,13 +654,21 @@ fn tool_error(code: &str, msg: &str) -> ToolResult {
 }
 
 impl ChatMcp {
-    pub(crate) fn new(session: String, tool: String, dial: Dial, tab: TabName) -> Arc<Self> {
+    pub(crate) fn new(
+        session: String,
+        tool: String,
+        dial: Dial,
+        tab: TabName,
+        report: Report,
+    ) -> Arc<Self> {
         Arc::new(Self {
             session,
             tool,
             dial,
             tab,
+            report,
             st: Mutex::new(Inbox::default()),
+            changed: Condvar::new(),
             closed: AtomicBool::new(false),
         })
     }
@@ -628,6 +678,8 @@ impl ChatMcp {
     pub(crate) fn serve(self: &Arc<Self>, inp: &mut dyn Read, out: &mut dyn Write) {
         if !self.session.is_empty() {
             self.redial();
+            let m = self.clone();
+            thread::spawn(move || m.report_loop());
         }
         let enc = json::Encoder::new();
         let mut sc = chatwire::Scanner::new(inp);
@@ -651,8 +703,34 @@ impl ChatMcp {
         }
         self.closed.store(true, Ordering::Release);
         let cc = lock(&self.st).conn.clone();
+        self.changed.notify_all();
         if let Some(cc) = cc {
             (cc.close)();
+        }
+    }
+
+    fn report_loop(&self) {
+        let mut gap = INBOX_REWAIT_FIRST;
+        let mut st = lock(&self.st);
+        while !self.closed.load(Ordering::Acquire) {
+            let Some(due) = st.due() else {
+                st = self.changed.wait(st).unwrap_or_else(|e| e.into_inner());
+                continue;
+            };
+            drop(st);
+            let ok = (self.report)(due.total, due.called);
+            st = lock(&self.st);
+            if ok {
+                st.mark(&due);
+                gap = INBOX_REWAIT_FIRST;
+            } else {
+                st = self
+                    .changed
+                    .wait_timeout(st, gap)
+                    .unwrap_or_else(|e| e.into_inner())
+                    .0;
+                gap = (gap * 2).min(INBOX_REWAIT_MAX);
+            }
         }
     }
 
@@ -780,7 +858,7 @@ impl ChatMcp {
             return tool_error(&e.code, &e.message);
         }
         if op == chatwire::OP_NOTIFY || op == chatwire::OP_LEAVE {
-            self.level_changed(&cc, op, &args);
+            self.level_changed(op, &args);
         }
         if op == chatwire::OP_ROOMS {
             return match self.fill_unread(&f.result) {
@@ -859,6 +937,7 @@ impl ChatMcp {
                     st.dropped = 0;
                     st.levels.clear();
                     st.id = f.id;
+                    self.changed.notify_all();
                 }
             }
             Ok(f) => {
@@ -908,16 +987,10 @@ impl ChatMcp {
                 chatwire::TYPE_MSG => {
                     if let Some(msg) = f.msg {
                         self.push(msg);
-                        self.wake(cc);
                     }
                 }
-                chatwire::TYPE_WAKE_ASK => {
-                    lock(&self.st).waits.push(f.n);
-                    self.wake(cc);
-                }
-                chatwire::TYPE_WAKE_DROP => lock(&self.st).waits.retain(|&n| n != f.n),
                 chatwire::TYPE_COUNT_ASK => {
-                    let n = lock(&self.st).msgs.len();
+                    let n = lock(&self.st).counted().count();
                     let _ = cc.write(&chatwire::Frame {
                         t: chatwire::TYPE_COUNT.to_owned(),
                         n: f.n,
@@ -943,7 +1016,6 @@ impl ChatMcp {
         let mut st = lock(&self.st);
         if st.conn.as_ref().is_some_and(|c| Arc::ptr_eq(c, cc)) {
             st.conn = None;
-            st.waits.clear();
             drop(st);
             self.redial();
         }
@@ -951,7 +1023,7 @@ impl ChatMcp {
 
     /// 성공한 chat_notify·chat_leave 를 내 단계에 옮긴다. 단계가 바뀌면 이미 든 글이 깨울 글이
     /// 될 수 있다.
-    fn level_changed(&self, cc: &Arc<ChatConn>, op: &str, args: &RawMessage) {
+    fn level_changed(&self, op: &str, args: &RawMessage) {
         {
             let mut st = lock(&self.st);
             if op == chatwire::OP_NOTIFY {
@@ -962,15 +1034,7 @@ impl ChatMcp {
                 st.levels.remove(&a.room);
             }
         }
-        self.wake(cc);
-    }
-
-    /// 기다리는 물음이 있고 깨울 글이 있으면 답한다.
-    fn wake(&self, cc: &Arc<ChatConn>) {
-        let f = lock(&self.st).wake();
-        if let Some(f) = f {
-            let _ = cc.write(&f);
-        }
+        self.changed.notify_all();
     }
 
     /// 글을 글함에 넣는다.
@@ -985,6 +1049,7 @@ impl ChatMcp {
             st.msgs.drain(..over);
             st.dropped += over;
         }
+        self.changed.notify_all();
     }
 
     /// 안 읽은 글을 방별로 묶어 주고 글함에서 지운다. room 이 비면 모든 방이다.
@@ -1024,6 +1089,7 @@ impl ChatMcp {
             res.rooms[i].messages.push(read_msg(msg));
         }
         st.msgs = keep;
+        self.changed.notify_all();
         res
     }
 

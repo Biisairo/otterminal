@@ -5,7 +5,7 @@
 //! 아닐 때만 건넨다 — 일하는 중에 건네면 claude 는 그것을 지시가 아닌 알림으로 받아 무시한다
 //! (§2.3b). 메모리에만 둔다 (NFR-AMW-3).
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, MutexGuard};
 
 use otter_shared_activity as activity;
@@ -71,11 +71,50 @@ struct Link {
     tx: Option<oneshot::Sender<Option<Offer>>>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ChatRef {
+    pub(crate) room: String,
+    pub(crate) id: String,
+}
+
+struct UserText {
+    text: String,
+    chat: Option<ChatRef>,
+}
+
+#[derive(Clone, Copy)]
+struct Unread {
+    total: i64,
+    called: i64,
+}
+
+impl Unread {
+    fn text(self) -> String {
+        format!(
+            "[otterminal chat] 읽지 않은 글 {}건(나를 부른 글 {}건). chat_read 로 읽고, 나를 부른 글에는 채팅으로 답한다.",
+            self.total, self.called
+        )
+    }
+}
+
 struct Flight {
     id: String,
-    from: Queue,
-    msgs: Vec<String>,
+    user: Vec<UserText>,
+    agent: Vec<String>,
+    unread: Option<Unread>,
     started: bool,
+}
+
+impl Flight {
+    fn text(&self) -> String {
+        self.user
+            .iter()
+            .map(|u| u.text.clone())
+            .chain(self.agent.iter().cloned())
+            .chain(self.unread.map(Unread::text))
+            .collect::<Vec<_>>()
+            .join(BETWEEN)
+    }
 }
 
 const RETIRED_MAX: usize = 8;
@@ -98,7 +137,9 @@ struct Slot {
     /// 메시지를 건넸고, 깨어난 턴이 아직 `working` 을 보고하지 않았다 (FR-AMW-18).
     woken: bool,
     queue: VecDeque<String>,
-    user: VecDeque<String>,
+    user: VecDeque<UserText>,
+    unread: Option<Unread>,
+    told_rooms: HashSet<String>,
     link: Option<Link>,
     retired: VecDeque<String>,
     flight: Option<Flight>,
@@ -120,7 +161,30 @@ impl Slot {
     }
 
     fn is_empty(&self) -> bool {
-        self.queue.is_empty() && self.user.is_empty()
+        self.queue.is_empty() && self.user.is_empty() && self.unread.is_none()
+    }
+
+    fn left(&self) -> usize {
+        self.user.len() + self.queue.len() + usize::from(self.unread.is_some())
+    }
+
+    fn deferred(&mut self) -> Vec<ChatRef> {
+        if !self.refused && self.stopped != Stopped::ByUser {
+            return Vec::new();
+        }
+        let told = &mut self.told_rooms;
+        self.user
+            .iter()
+            .filter_map(|u| u.chat.as_ref())
+            .filter(|c| told.insert(c.room.clone()))
+            .cloned()
+            .collect()
+    }
+
+    fn entered(&mut self) {
+        if self.flight.take().is_some_and(|f| !f.user.is_empty()) {
+            self.told_rooms.clear();
+        }
     }
 
     fn waits_for_turn(&self) -> bool {
@@ -134,29 +198,32 @@ impl Slot {
         let Some(tx) = self.link.as_mut().and_then(|l| l.tx.take()) else {
             return;
         };
-        let (from, msgs) = if self.user.is_empty() {
-            (Queue::Agent, Vec::from(std::mem::take(&mut self.queue)))
-        } else {
-            (Queue::User, Vec::from(std::mem::take(&mut self.user)))
-        };
         self.offers += 1;
-        let id = self.offers.to_string();
+        let mut f = Flight {
+            id: self.offers.to_string(),
+            user: std::mem::take(&mut self.user).into(),
+            agent: Vec::new(),
+            unread: None,
+            started: false,
+        };
+        let from = if f.user.is_empty() {
+            f.agent = std::mem::take(&mut self.queue).into();
+            f.unread = self.unread.take();
+            Queue::Agent
+        } else {
+            Queue::User
+        };
         infof!(
             None,
             "[inbox] 건넨다 tool={tool} from={from:?} n={}",
-            msgs.len()
+            f.user.len() + f.agent.len() + usize::from(f.unread.is_some())
         );
         let sent = tx.send(Some(Offer {
-            id: id.clone(),
-            text: msgs.join(BETWEEN),
+            id: f.id.clone(),
+            text: f.text(),
             as_user: from == Queue::User,
         }));
-        self.flight = Some(Flight {
-            id,
-            from,
-            msgs,
-            started: false,
-        });
+        self.flight = Some(f);
         self.woken = true;
         if sent.is_err() {
             self.link = None;
@@ -168,20 +235,20 @@ impl Slot {
         let Some(f) = self.flight.take() else {
             return;
         };
-        let q = match f.from {
-            Queue::User => &mut self.user,
-            Queue::Agent => &mut self.queue,
-        };
-        for m in f.msgs.into_iter().rev() {
-            q.push_front(m);
+        for u in f.user.into_iter().rev() {
+            self.user.push_front(u);
         }
+        for m in f.agent.into_iter().rev() {
+            self.queue.push_front(m);
+        }
+        self.unread = self.unread.or(f.unread);
         self.woken = false;
     }
 
     fn lose_link(&mut self) {
         self.link = None;
         if self.flight.as_ref().is_some_and(|f| f.started) {
-            self.flight = None;
+            self.entered();
         } else {
             self.put_back();
         }
@@ -233,10 +300,12 @@ impl Slot {
             infof!(
                 None,
                 "[inbox] 대기열을 버린다 tool={tool} n={} why={why}",
-                self.queue.len() + self.user.len()
+                self.left()
             );
             self.queue.clear();
             self.user.clear();
+            self.unread = None;
+            self.told_rooms.clear();
         }
     }
 }
@@ -260,7 +329,10 @@ impl Inbox {
             return Enqueued::NoTarget;
         };
         match to {
-            Queue::User => s.user.push_back(msg.to_owned()),
+            Queue::User => s.user.push_back(UserText {
+                text: msg.to_owned(),
+                chat: None,
+            }),
             Queue::Agent => s.queue.push_back(msg.to_owned()),
         }
         s.hand(tool);
@@ -270,6 +342,26 @@ impl Inbox {
         } else {
             Enqueued::Queued
         }
+    }
+
+    pub(crate) fn enqueue_chat(&self, tool: &str, text: &str, chat: ChatRef) -> Vec<ChatRef> {
+        let mut g = self.lock();
+        let s = g.1.entry(tool.to_owned()).or_default();
+        s.hooked = true;
+        s.user.push_back(UserText {
+            text: text.to_owned(),
+            chat: Some(chat),
+        });
+        s.hand(tool);
+        s.deferred()
+    }
+
+    pub(crate) fn set_unread(&self, tool: &str, total: i64, called: i64) {
+        let mut g = self.lock();
+        let s = g.1.entry(tool.to_owned()).or_default();
+        s.hooked = true;
+        s.unread = (total > 0).then_some(Unread { total, called });
+        s.hand(tool);
     }
 
     pub(crate) fn attach_link(&self, tool: &str, name: &str) -> Linked {
@@ -317,21 +409,23 @@ impl Inbox {
         }
     }
 
-    pub(crate) fn settle(&self, tool: &str, offer: &str, entered: bool) {
+    #[must_use]
+    pub(crate) fn settle(&self, tool: &str, offer: &str, entered: bool) -> Vec<ChatRef> {
         let mut g = self.lock();
         let Some(s) = g.1.get_mut(tool) else {
-            return;
+            return Vec::new();
         };
         if s.flight.as_ref().is_none_or(|f| f.id != offer) {
-            return;
+            return Vec::new();
         }
         if entered {
-            s.flight = None;
+            s.entered();
         } else {
             s.put_back();
             s.refused = true;
         }
         s.hand(tool);
+        s.deferred()
     }
 
     /// 훅 대기를 연다 (FR-AMW-12·25). 앞의 대기는 빈 답으로 끝난다. `Now` 면 기다리지 않는다.
@@ -372,19 +466,19 @@ impl Inbox {
     }
 
     /// 활동 보고 하나를 본다 (FR-AMW-12·17). 턴이 끝나면 대기열을 건넨다.
-    pub(crate) fn on_activity(&self, tool: &str, state: &str, note: &TurnNote<'_>) {
+    #[must_use]
+    pub(crate) fn on_activity(&self, tool: &str, state: &str, note: &TurnNote<'_>) -> Vec<ChatRef> {
         let mut g = self.lock();
         if note.interrupted() {
-            g.1.entry(tool.to_owned())
-                .or_default()
-                .interrupt(tool, note);
-            return;
+            let s = g.1.entry(tool.to_owned()).or_default();
+            s.interrupt(tool, note);
+            return s.deferred();
         }
         if g.1
             .get(tool)
             .is_some_and(|s| s.stopped != Stopped::No && note.is_late(state, &s.stopped_prompt))
         {
-            return;
+            return Vec::new();
         }
         if matches!(state, activity::WORKING | activity::WAITING) {
             // 훅 대기가 열리기 전의 턴도 기억한다 — 열린 턴에는 건네지 않는다. 깨어난 턴이 시작됐다.
@@ -396,7 +490,7 @@ impl Inbox {
             }
             s.woken = false;
             s.stopped = Stopped::No;
-            return;
+            return Vec::new();
         }
         match state {
             activity::DONE | activity::IDLE => {
@@ -425,12 +519,14 @@ impl Inbox {
             }
             _ => {}
         }
+        Vec::new()
     }
 
     pub(crate) fn link_state(&self, tool: &str) -> (bool, usize) {
-        self.lock().1.get(tool).map_or((false, 0), |s| {
-            (s.link.is_some(), s.user.len() + s.queue.len())
-        })
+        self.lock()
+            .1
+            .get(tool)
+            .map_or((false, 0), |s| (s.link.is_some(), s.left()))
     }
 
     pub(crate) fn held(&self, tool: &str) -> bool {
@@ -444,10 +540,10 @@ impl Inbox {
     /// `done`·`idle` 이 아니라 `working` 으로 보인다 (FR-AMW-17·18 · D-AMW-5). 상태는 데몬이 판정할 수
     /// 있으므로 보고를 바꾸지 않고 보이는 곳에서 덧씌운다.
     pub(crate) fn holds(&self, tool: &str) -> bool {
-        self.lock()
-            .1
-            .get(tool)
-            .is_some_and(|s| s.woken || (!s.waits_for_turn() && !s.is_empty()))
+        self.lock().1.get(tool).is_some_and(|s| {
+            let due = !s.queue.is_empty() || (s.link.is_some() && !s.is_empty());
+            s.woken || (!s.waits_for_turn() && due)
+        })
     }
 }
 
@@ -489,7 +585,7 @@ mod tests {
     #[test]
     fn unknown_tool_activity_passes() {
         let ib = Inbox::default();
-        ib.on_activity("t", activity::DONE, &TurnNote::default());
+        let _ = ib.on_activity("t", activity::DONE, &TurnNote::default());
         assert!(!ib.holds("t"));
         assert_eq!(ib.enqueue("t", Queue::Agent, "m"), Enqueued::NoTarget);
     }

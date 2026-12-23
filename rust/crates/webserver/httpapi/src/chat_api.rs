@@ -3,11 +3,14 @@
 //! 채팅은 데몬에 있다(NFR-PCH-5). 서버는 화면의 요청을 데몬의 사람 참가자 연산 하나로 넘기고,
 //! 데몬이 민 글과 바뀜을 SSE 로 방송한다. 서버는 글을 들지 않는다 (FR-PCH-85).
 
+use std::collections::BTreeSet;
+
 use http::{HeaderValue, StatusCode, header};
 use otter_gocompat::json::{self, RawMessage};
 use otter_shared_chatimage as ci;
 use otter_shared_chatwire as chatwire;
 use otter_shared_httpresp::{self as httpresp, Response};
+use otter_shared_otterlog::warnf;
 use otter_shared_termtext as termtext;
 use otter_shared_toolipc::{CHAT_KIND_CHANGED, CHAT_KIND_MSG, ChatEvent, ChatParams, ChatResult};
 use otter_webserver_apierr as apierr;
@@ -16,6 +19,7 @@ use serde::Serialize;
 
 use crate::Server;
 use crate::httperr::{JSON_BODY_LIMIT, code_fail, mark};
+use crate::inbox::ChatRef;
 use crate::req::Req;
 use crate::tools_api::off_thread;
 
@@ -93,6 +97,8 @@ pub(crate) fn raw_json(status: StatusCode, body: &[u8]) -> Response {
 }
 
 const NANOS_PER_MS: i128 = 1_000_000;
+const KIND_AGENT: &str = "agent";
+const DEFERRED_TEXT: &str = "[otterminal] 이 탭은 사용자가 멈춰 두어 이 글을 아직 받지 못했다. 그 탭에서 한 번 입력하면 그 턴이 끝난 뒤에 이어서 받는다.";
 
 #[derive(Serialize)]
 struct ChatMsgArgs<'a> {
@@ -193,6 +199,7 @@ impl Server {
             .then(|| json::unmarshal::<chatwire::SendArgs>(&p.args.0).ok())
             .flatten();
         let changes = op != chatwire::OP_STATE && op != chatwire::OP_HISTORY;
+        let daemon = d.clone();
         let res = match off_thread(move || d.chat(p)).await {
             Some(Ok(res)) => {
                 if changes && res.error.is_none() {
@@ -204,6 +211,12 @@ impl Server {
                         self.telegram_chat_post(my_post(a, id));
                         if let Some(s) = got {
                             self.chat_broadcast(&s.msg);
+                            let known = !s.msg.id.is_empty();
+                            let state =
+                                off_thread(move || known.then(|| read_state(daemon.as_ref()))?);
+                            if let Some(st) = state.await.flatten() {
+                                self.submit_user_chat(&st, &s.msg);
+                            }
                         }
                     }
                 }
@@ -259,6 +272,49 @@ impl Server {
         }
     }
 
+    pub(crate) fn submit_user_chat(&self, st: &chatwire::State, m: &chatwire::Message) {
+        let text = user_chat_text(m);
+        for tool in chat_tools(st, m) {
+            let chat = ChatRef {
+                room: m.room.clone(),
+                id: m.id.clone(),
+            };
+            let late = self.inbox.enqueue_chat(&tool, &text, chat);
+            self.tell_deferred(&tool, late);
+        }
+    }
+
+    pub(crate) fn tell_deferred(&self, tool: &str, late: Vec<ChatRef>) {
+        if late.is_empty() {
+            return;
+        }
+        let Some(d) = self.deps.chat_daemon.clone() else {
+            return;
+        };
+        let tool = tool.to_owned();
+        std::thread::spawn(move || {
+            for c in late {
+                let args = chatwire::NoteArgs {
+                    tool: tool.clone(),
+                    room: c.room,
+                    reply: c.id,
+                    text: DEFERRED_TEXT.to_owned(),
+                };
+                let Ok(raw) = json::marshal(&args) else {
+                    continue;
+                };
+                let res = d.chat(ChatParams {
+                    op: chatwire::OP_NOTE.to_owned(),
+                    args: RawMessage(raw),
+                });
+                let failed = res.map_or_else(Some, |r| r.error.map(|e| e.code));
+                if let Some(e) = failed {
+                    warnf!(None, "chat: 미뤄진 글을 알리지 못했다 tool={tool}: {e}");
+                }
+            }
+        });
+    }
+
     /// Go `ChatResync`: 데몬에 다시 붙은 뒤다. 끊긴 동안의 바뀜을 잃었으므로 화면이 다시 읽게 하고, 트리 방을
     /// 다시 맞춘다 (PERF FR-RRM-3).
     pub fn chat_resync(&self) {
@@ -266,6 +322,47 @@ impl Server {
         self.telegram_chat_changed();
         self.sync_tree_rooms();
     }
+}
+
+pub(crate) fn read_state(d: &dyn ChatDaemon) -> Option<chatwire::State> {
+    let res = d
+        .chat(ChatParams {
+            op: chatwire::OP_STATE.to_owned(),
+            ..ChatParams::default()
+        })
+        .ok()?;
+    if res.error.is_some() {
+        return None;
+    }
+    json::unmarshal(&res.result.0).ok()
+}
+
+fn chat_tools(st: &chatwire::State, m: &chatwire::Message) -> BTreeSet<String> {
+    st.rooms
+        .iter()
+        .flatten()
+        .filter(|r| !m.id.is_empty() && r.id == m.room)
+        .flat_map(|r| r.people.iter().flatten())
+        .filter(|p| p.kind == KIND_AGENT && !p.tool.is_empty())
+        .filter(|p| m.call.is_empty() || m.call.contains(&p.id))
+        .map(|p| p.tool.clone())
+        .collect()
+}
+
+fn user_chat_text(m: &chatwire::Message) -> String {
+    let mut s = format!(
+        "[otterminal 채팅] 사용자가 채팅으로 한 말이다. 답은 chat_send 로 room=\"{}\", reply_to=\"{}\" 을 넣어 보낸다.",
+        m.room, m.id
+    );
+    if !m.images.is_empty() {
+        s.push_str(&format!(
+            " 이미지 {}장이 붙어 있다. chat_read 로 읽는다.",
+            m.images.len()
+        ));
+    }
+    s.push('\n');
+    s.push_str(&m.text);
+    s
 }
 
 /// 데몬이 사람 참가자에게 민 글 (ISSUE_TREE_CHAT_SRS FR-TGT-7).

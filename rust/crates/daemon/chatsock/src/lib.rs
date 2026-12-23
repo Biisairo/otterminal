@@ -586,6 +586,9 @@ impl Server {
         if op == chatwire::OP_TREE {
             return self.tree(&me.id, args).map_err(CallError::wire);
         }
+        if op == chatwire::OP_NOTE {
+            return self.note(args).map_err(CallError::wire);
+        }
         if op == chatwire::OP_RECORD {
             let a: chatwire::RoomArgs = decode(args).map_err(CallError::wire)?;
             let Some((b, s)) = self.o.chat.record(&a.room) else {
@@ -649,6 +652,26 @@ impl Server {
             Some(e) => Err(e),
             None => Ok(f.result),
         }
+    }
+
+    fn note(&self, args: &RawMessage) -> Result<RawMessage, CallError> {
+        let a: chatwire::NoteArgs = decode(args)?;
+        let pid = self
+            .lock()
+            .by_pid
+            .values()
+            .find(|c| c.tool == a.tool)
+            .map(|c| c.pid.clone())
+            .ok_or_else(|| CallError::Plain("tool".into()))?;
+        self.o.chat.send_full(
+            &pid,
+            &a.room,
+            &a.text,
+            &[chat::CALL_USER.to_owned()],
+            &[],
+            Some(&a.reply),
+        )?;
+        marshal_raw(&chatwire::Ok { ok: true })
     }
 
     fn serve_conn(&self, nc: IpcStream) {
@@ -1163,5 +1186,7 @@ mod tests_carry;
 mod tests_collab;
 #[cfg(test)]
 mod tests_human;
+#[cfg(test)]
+mod tests_note;
 #[cfg(test)]
 mod tests_tree;

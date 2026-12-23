@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 
-use crate::chat_api::pushed_post;
+use crate::chat_api::{pushed_post, read_state};
 use crate::httperr::{code_fail, read_json_body};
 use crate::req::Req;
 use crate::{Config, Server};
@@ -653,6 +653,10 @@ impl telegram::Host for TelegramHost {
         };
         if let Some(s) = self.0.upgrade() {
             s.chat_broadcast(&sent.msg);
+            let d = s.deps.chat_daemon.clone();
+            if let Some(st) = d.and_then(|d| read_state(d.as_ref())) {
+                s.submit_user_chat(&st, &sent.msg);
+            }
         }
         Ok(sent.msg.id)
     }

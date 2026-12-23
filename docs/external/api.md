@@ -203,6 +203,7 @@
 | POST | `/api/tools/subagents` | `otterctl subagent-statusline` 이 보내는 도구별 서브에이전트 목록 `{toolId, tasks}`. 보고마다 목록을 통째로 바꾼다. 허용 목록 밖의 필드(`label`·경로)는 저장하지 않는다. 작업 설명(`description`)은 저장한다. 15초 동안 보고가 없으면 목록이 없는 것으로 본다 |
 | GET | `/api/tools/inbox/wait?id=&session=[&now=1]` | 깨움 훅(`otterctl chat-wait`)이 그 탭의 전달 대기열을 **기다린다** (long-poll). 탭이 일하는 중이 아닐 때 쌓인 메시지를 온 순서대로 `{ messages }` 로 한 번에 건넨다. 같은 탭의 앞선 대기는 빈 `messages` 로 끝난다. `now=1` 이면 기다리지 않는다. 다른 `session` 이 오면 앞 세션의 대기열을 버린다 |
 | GET | `/api/tools/prompt/wait?id=&link=` | 주입한 mod 의 연결(`otterctl prompt-link`)이 그 탭에 건넬 글을 **기다린다** (long-poll). 탭의 턴이 닫혀 있을 때 `{ offer: { id, text, asUser } }` 로 답한다. 앞 글의 결과가 오기 전에는 다음 글을 건네지 않는다. 다른 `link` 가 오면 앞의 연결은 `{ closed: true }` 로 끝나고 다시 이을 수 없다 |
+| POST | `/api/tools/chat/unread` | 채팅 MCP(`otterctl chat-mcp`)가 그 탭의 읽지 않은 글 수를 보고한다. 본문 `{ id, total, called }`. 서버는 마지막 값 하나만 들고 있다가 탭의 턴이 닫혀 있을 때 에이전트 큐로 건넨다. `total` 이 0 이면 지운다 |
 | POST | `/api/tools/prompt/result` | `{ id, link, offer, result, reason }` — 건넨 글의 제출 결과다. `result` 가 `entered` 이면 글을 지우고, 그 밖이면 큐의 맨 앞으로 되돌려 다음 턴이 끝난 뒤 다시 건넨다. `{ id, link, error }` 는 mod 의 오류를 서버 기록에 남긴다 |
 | GET | `/api/tools/activity/wait` | 그 상태가 바뀔 때까지 **기다린다** (long-poll). 폴링 루프를 짜지 마세요. 도구가 사라졌다고 확인되면 `gone` 으로 끝난다. 생존을 모르는 동안(`liveUnknown`)은 `gone` 으로 끝내지 않고 계속 기다린다 |
 | POST | `/api/tools/kill` | 도구의 전경 프로세스를 정지시킨다 |

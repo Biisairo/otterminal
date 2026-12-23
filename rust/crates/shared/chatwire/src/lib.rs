@@ -56,6 +56,7 @@ pub const OP_STATUS: &str = "status";
 pub const OP_TREE: &str = "tree";
 pub const OP_RECORD: &str = "record";
 pub const OP_ADOPT: &str = "adopt";
+pub const OP_NOTE: &str = "note";
 /// 사람 명령이다 (§3.12). 서명한 명령 본문의 종류로 그대로 건네지므로 humancmd 의 이름을 가리킨다.
 pub const OP_KILL: &str = otter_shared_humancmd::OP_KILL;
 pub const OP_KICK: &str = otter_shared_humancmd::OP_KICK;
@@ -351,6 +352,15 @@ pub struct SendArgs {
     pub images: Option<Vec<String>>,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reply: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "chatwire.NoteArgs")]
+pub struct NoteArgs {
+    pub tool: String,
+    pub room: String,
+    pub reply: String,
+    pub text: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

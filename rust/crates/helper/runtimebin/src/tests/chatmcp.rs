@@ -4,6 +4,7 @@
 use std::io::{BufRead, BufReader, PipeReader, PipeWriter, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -73,6 +74,8 @@ struct Harness {
     outw: Option<PipeWriter>,
     out: BufReader<PipeReader>,
     dials: Sender<UnixStream>,
+    reports: Receiver<(i64, i64)>,
+    server_down: Arc<AtomicBool>,
     id: i64,
     serve: Option<JoinHandle<()>>,
 }
@@ -83,11 +86,21 @@ impl Harness {
         let (outr, outw) = std::io::pipe().unwrap();
         let (tx, rx) = mpsc::channel::<UnixStream>();
         let rx = Mutex::new(rx);
+        let (rtx, reports) = mpsc::channel();
+        let server_down = Arc::new(AtomicBool::new(false));
+        let down = server_down.clone();
         let m = ChatMcp::new(
             session.to_owned(),
             "tool-1".to_owned(),
             Box::new(move || rx.lock().unwrap().try_recv().ok().map(link)),
             Box::new(|| "review".to_owned()),
+            Box::new(move |total, called| {
+                let up = !down.load(Ordering::SeqCst);
+                if up {
+                    let _ = rtx.send((total, called));
+                }
+                up
+            }),
         );
         Self {
             m,
@@ -96,8 +109,22 @@ impl Harness {
             outw: Some(outw),
             out: BufReader::new(outr),
             dials: tx,
+            reports,
+            server_down,
             id: 0,
             serve: None,
+        }
+    }
+
+    fn reported(&self) -> (i64, i64) {
+        self.reports
+            .recv_timeout(Duration::from_secs(3))
+            .expect("개수를 보고하지 않는다")
+    }
+
+    fn unreported(&self) {
+        if let Ok(r) = self.reports.recv_timeout(Duration::from_millis(50)) {
+            panic!("뜻밖의 보고 {r:?}");
         }
     }
 
@@ -501,15 +528,15 @@ fn chat_mcp_redials_and_keeps_same_participant() {
         r#"{"ok":true}"#,
     );
     d.send(&msg_frame("1", "r1", "auth", "a"));
-    d.settle();
+    assert_eq!(h.reported(), (1, 0));
     d.c.shutdown(Shutdown::Both).unwrap();
     thread::sleep(Duration::from_millis(150));
     let d2 = h.daemon();
     let hello = d2.next(chatwire::TYPE_HELLO);
     assert_eq!(hello.session, "s1");
-    wake_ask(&d2, 1);
-    let w = d2.next(chatwire::TYPE_WAKE);
-    assert_eq!((w.n, w.total, w.called), (1, 1, 0));
+    h.unreported();
+    d2.send(&other_frame("2", "r1", "단계가 남아 있다"));
+    assert_eq!(h.reported(), (2, 0));
     let read: Value = serde_json::from_str(&h.tool("chat_read", json!({})).0).unwrap();
     assert_eq!(
         read["rooms"][0]["messages"][0]["text"],
@@ -553,13 +580,11 @@ fn chat_mcp_wake_open_message() {
     let d = h.daemon();
     h.start();
     d.next(chatwire::TYPE_HELLO);
-    wake_ask(&d, 1);
     d.send(&other_frame("1", "r1", "다른 이를 부름"));
     d.send(&reply_frame("2", "r1", "남의 글에 답장"));
-    d.quiet();
+    h.unreported();
     d.send(&msg_frame("3", "r1", "auth", "모두에게"));
-    let w = d.next(chatwire::TYPE_WAKE);
-    assert_eq!((w.n, w.total, w.called), (1, 3, 0));
+    assert_eq!(h.reported(), (3, 0));
 }
 
 fn called_frame(id: &str, room: &str, text: &str) -> chatwire::Frame {
@@ -568,14 +593,6 @@ fn called_frame(id: &str, room: &str, text: &str) -> chatwire::Frame {
         m.called = true;
     }
     f
-}
-
-fn wake_ask(d: &FakeDaemon, n: u64) {
-    d.send(&chatwire::Frame {
-        t: chatwire::TYPE_WAKE_ASK.to_owned(),
-        n,
-        ..Default::default()
-    });
 }
 
 /// 도구 하나를 부르고 가짜 데몬이 result 로 답한다. 데몬이 받은 call 프레임을 돌려준다.
@@ -667,64 +684,82 @@ fn chat_mcp_read_has_called() {
     assert_eq!(msgs[1]["called"], json!(true));
 }
 
-/// FR-CAL-9~11: 기본 단계(called)에서는 다른 이를 부른 글로 깨우지 않는다. 답은 개수만 싣고, 답한 글에는 표식을
-/// 붙여 같은 글로 두 번 깨우지 않는다. 깨울 글이 없으면 생길 때까지 답하지 않는다.
 #[test]
-fn chat_mcp_wake_called_once() {
+fn chat_mcp_reports_called_once() {
     let mut h = Harness::new("s1");
     let d = h.daemon();
     h.start();
     d.next(chatwire::TYPE_HELLO);
     d.send(&other_frame("1", "r1", "a"));
     d.send(&called_frame("2", "r1", "b"));
-    wake_ask(&d, 5);
-    let w = d.next(chatwire::TYPE_WAKE);
-    assert_eq!((w.n, w.total, w.called), (5, 2, 1));
-
-    wake_ask(&d, 6);
-    d.quiet();
+    assert_eq!(h.reported(), (2, 1));
     d.send(&other_frame("3", "r1", "c"));
-    d.quiet();
+    h.unreported();
     d.send(&called_frame("4", "r1", "d"));
-    let w = d.next(chatwire::TYPE_WAKE);
-    assert_eq!((w.n, w.total, w.called), (6, 4, 2));
-
-    wake_ask(&d, 7);
+    assert_eq!(h.reported(), (4, 2));
+    h.unreported();
     d.quiet();
 }
 
-/// 읽은 글은 글함에서 빠져 깨우지 않는다 (FR-CAL-11).
 #[test]
-fn chat_mcp_read_message_does_not_wake() {
+fn chat_mcp_reports_zero_after_everything_was_read() {
     let mut h = Harness::new("s1");
     let d = h.daemon();
     h.start();
     d.next(chatwire::TYPE_HELLO);
     d.send(&called_frame("1", "r1", "a"));
-    d.settle();
+    assert_eq!(h.reported(), (1, 1));
+    h.tool("chat_read", json!({"peek": true}));
+    h.unreported();
     h.tool("chat_read", json!({}));
-    wake_ask(&d, 1);
-    d.quiet();
+    assert_eq!(h.reported(), (0, 0));
+    h.tool("chat_read", json!({}));
+    h.unreported();
 }
 
-/// 데몬이 물음을 거두면(wake-drop) 그 물음에는 답하지 않고 표식도 붙이지 않는다.
 #[test]
-fn chat_mcp_wake_drop() {
+fn chat_mcp_reports_again_when_the_server_was_down() {
     let mut h = Harness::new("s1");
+    h.server_down.store(true, Ordering::SeqCst);
     let d = h.daemon();
     h.start();
     d.next(chatwire::TYPE_HELLO);
-    wake_ask(&d, 3);
+    d.send(&called_frame("1", "r1", "a"));
+    h.unreported();
+    h.server_down.store(false, Ordering::SeqCst);
+    assert_eq!(h.reported(), (1, 1));
+    h.unreported();
+}
+
+fn human_frame(id: &str, from: &str, call: &[&str]) -> chatwire::Frame {
+    let mut f = from_frame(id, from, call.contains(&"n1-a1"), "");
+    if let Some(m) = f.msg.as_mut() {
+        m.from_kind = "user".to_owned();
+        m.call = call.iter().map(|c| (*c).to_owned()).collect();
+    }
+    f
+}
+
+#[test]
+fn chat_mcp_does_not_count_text_the_server_submits() {
+    let mut h = Harness::new("s1");
+    let d = h.daemon_as("n1-a1");
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    d.send(&human_frame("1", "n1-u1", &[]));
+    d.send(&human_frame("2", "n1-u1", &["n1-a1"]));
     d.send(&chatwire::Frame {
-        t: chatwire::TYPE_WAKE_DROP.to_owned(),
-        n: 3,
+        t: chatwire::TYPE_COUNT_ASK.to_owned(),
+        n: 7,
         ..Default::default()
     });
-    d.send(&called_frame("1", "r1", "a"));
-    d.quiet();
-    wake_ask(&d, 4);
-    let w = d.next(chatwire::TYPE_WAKE);
-    assert_eq!((w.n, w.total, w.called), (4, 1, 1));
+    assert_eq!(d.next(chatwire::TYPE_COUNT).total, 0);
+    h.unreported();
+    d.send(&human_frame("3", "n1-u1", &["n1-a2"]));
+    h.unreported();
+    d.send(&human_frame("4", "n2-u1", &[]));
+    assert_eq!(h.reported(), (2, 0));
+    assert_eq!(read_ids(&mut h, json!({})), ["1", "2", "3", "4"]);
 }
 
 /// FR-CAL-5·6: chat_notify 가 성공하면 그 방의 단계를 따른다. all 은 모든 글, off 는 아무 글도
@@ -763,18 +798,15 @@ fn chat_mcp_notify_levels() {
     });
     assert_eq!(err_code(&h.tool_recv()), "not_in_room");
 
-    wake_ask(&d, 1);
     d.send(&called_frame("1", "r2", "off 방의 부른 글"));
     d.send(&other_frame("2", "r3", "실패한 단계의 방"));
-    d.quiet();
+    h.unreported();
     d.send(&msg_frame("3", "r1", "auth", "all 방"));
-    let w = d.next(chatwire::TYPE_WAKE);
-    assert_eq!((w.total, w.called), (3, 1));
+    assert_eq!(h.reported(), (3, 1));
 
     tool_ok(&mut h, &d, "chat_leave", json!({"room": "r1"}), ok);
-    wake_ask(&d, 2);
     d.send(&other_frame("4", "r1", "나간 뒤 기본값"));
-    d.quiet();
+    h.unreported();
 
     tool_ok(
         &mut h,
@@ -789,9 +821,9 @@ fn chat_mcp_notify_levels() {
     h.tool_send("chat_read", json!({}));
     d2.next(chatwire::TYPE_HELLO);
     h.tool_recv();
-    wake_ask(&d2, 1);
+    assert_eq!(h.reported(), (0, 0));
     d2.send(&other_frame("5", "r4", "새 참가자는 기본값"));
-    d2.quiet();
+    h.unreported();
 }
 
 fn png(w: u32, h: u32, pad: usize) -> Vec<u8> {

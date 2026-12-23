@@ -45,6 +45,7 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         get("/api/tools/inbox/wait", h!(api_tool_inbox_wait)),
         get("/api/tools/prompt/wait", h!(api_tool_prompt_wait)),
         post("/api/tools/prompt/result", h!(api_tool_prompt_result)),
+        post("/api/tools/chat/unread", h!(api_tool_chat_unread)),
         get("/api/tools/background", h!(api_tools_background)),
         post("/api/tools/background/set", h!(api_tool_background_set)),
         post("/api/tools/activity/set", h!(api_tool_activity_set)),

@@ -218,8 +218,26 @@ impl Server {
             clean(&body.result),
             clean(&body.reason)
         );
-        self.inbox
+        let late = self
+            .inbox
             .settle(&tool_id, &body.offer, body.result == RESULT_ENTERED);
+        self.tell_deferred(&tool_id, late);
+        write_json(&PromptResultResp { ok: true })
+    }
+
+    pub(crate) async fn api_tool_chat_unread(&self, r: &mut Req) -> Response {
+        if let Err(res) = self.tool_io_ready() {
+            return res;
+        }
+        let body: ChatUnreadReq = match decode_json_body(r, 0).await {
+            Ok(b) => b,
+            Err(res) => return res,
+        };
+        let tool_id = match self.resolve_tool_id(&body.id) {
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        self.inbox.set_unread(&tool_id, body.total, body.called);
         write_json(&PromptResultResp { ok: true })
     }
 
@@ -433,6 +451,14 @@ struct InboxResp {
 }
 
 const RESULT_ENTERED: &str = "entered";
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct ChatUnreadReq {
+    id: String,
+    total: i64,
+    called: i64,
+}
 
 #[derive(Serialize)]
 struct OfferResp {
