@@ -99,6 +99,7 @@
 - **FR-UN2-P5-1** 상단 칸 수 조절(`− n +`)은 `role=group`·`aria-label="Window slots"` 묶음이고, 앞에 보이는 이름 `칸`/`Slots`(`.slot-ctl-name`)이 선다. 가운데 칸 수(FR-UXF-76)는 그대로다.
 - **FR-UN2-P6-1** 터미널 설정 설명에 굵은 글 강조가 없다. 강조하던 문장(적용 시점)은 설명 아래 따로 된 줄(`.ds-hint-note`, `--text-muted`)이다.
 - **FR-UN2-P7-1** 레일 알림 배지는 아이콘을 가리지 않는다. 레일 탭(39px)에는 아이콘(20px)의 귀퉁이에 배지(12px)를 둘 자리가 없으므로, 배지는 아이콘 옆 위쪽에 나란히 선다(창 탭이 이미 그렇게 선다). 사이드바 탭(`.sb-tab-badge`)과 활동 탭(`.ag-tab-n`)이 같다.
+  - 개정(UX_RUN_TELEGRAM_SRS FR-URT-90, 2026-12-23): 배지는 아이콘 오른쪽 위에 겹쳐 선다. 이전: 나란히 섰다 / 이유: 배지가 서면 아이콘이 왼쪽으로 밀리고 배지가 화면 끝에 걸렸다. 한 자리 수는 아이콘의 귀퉁이만 덮는다.
 
 ### 3.4 공통 제약
 
@@ -132,7 +133,7 @@
 | TC-UN2-P4 | FR-UN2-P4-1 | e2e `unslop2` 저장소 빈 상태: 빈 안내가 목록 자리 가운데, 머리 줄이 고정 항목 바로 위 |
 | TC-UN2-X4 | FR-UN2-X4-* | Rust `chat::tests_history` 4건(받은·보낸 글, 에이전트 제외, 방 소속·나가면 지움, 200개 상한), `chatsock::tests::user_history`, `httpapi` 라우트; 단위 `unslop2-chat-history` 5건; e2e `unslop2` 지난 대화 |
 | TC-UN2-C6 | FR-UN2-C6-1 | e2e `unslop2` 포커스 테두리: 마우스로 열고 닫으면 톱니 단추에 링이 없고 `Esc` 뒤에 선다 |
-| TC-UN2-P7 | FR-UN2-P7-1 | e2e `unslop2` 레일 배지: 사이드바·활동 레일의 모든 탭에서 배지 rect 가 아이콘 rect 와 겹치지 않고 탭 안에 있다 |
+| TC-UN2-P7 | FR-UN2-P7-1 | e2e `unslop2` 레일 배지: 사이드바·활동 레일의 모든 탭에서 한 자리 배지가 덮는 넓이가 아이콘의 10% 이하이고 탭 안에 있다 (FR-URT-90 개정) |
 | TC-UN2-C | FR-UN2-C* | 단위(CSS 구조)와 e2e 화면 확인 |
 | TC-UN2-P1 | FR-UN2-P1-* | 단위: ko 에서 기본 이름 `창`·`셸`·`나`; 목업에 하드코딩 영어 없음 |
 | TC-UN2-P2 | FR-UN2-P2-1 | e2e `unslop2` Run 빈 상태: 명령이 `<code>` 이고 `nowrap`·한 줄, 문장 글꼴은 mono 가 아니다 |

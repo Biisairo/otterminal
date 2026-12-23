@@ -68,6 +68,10 @@ body:not(.mobile) .ui-panel-acts:not(:has(>:not(.ui-panel-act-mobile))){display:
   flex:0 0 auto;height:var(--row);padding:0;border-bottom:none;border-left:2px solid transparent;
 }
 .ui-panel[data-rail] .ui-panel-tab.active{border-left-color:var(--accent)}
+:is(#sidebar,#agents-panel)[data-rail] .ui-panel-tab>.ui-tab-badge{
+  position:absolute;top:var(--sp-1);right:0;min-width:10px;padding:0 var(--sp-1);
+  font-size:var(--fs-xs);line-height:12px;border-radius:var(--radius-md);
+}
 /* 오른쪽에 선 레일. Activity 의 기본 자리는 오른쪽이다 (PANEL_DOCK_SRS). */
 :is(html[data-sb-side="right"] #sidebar,html:not([data-ag-side="left"]) #agents-panel)[data-rail] .ui-panel-tab{
   border-left:none;border-right:2px solid transparent;

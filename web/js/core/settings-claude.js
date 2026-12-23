@@ -171,6 +171,11 @@ class ClaudeSection extends SettingsSection {
     enRow.appendChild(domEl('span','',t('cacct.set.auto_enabled')));
     const en=enRow.appendChild(domEl('input','ui-switch'));
     en.type='checkbox'; en.checked=form.enabled;
+    const dim=()=>box.classList.toggle('is-off',!en.checked);
+    en.addEventListener('change',dim);
+    dim();
+    const explain=(inp,key)=>{const h=box.appendChild(domEl('div','ds-hint',t(key)));h.id=key.replaceAll('.','-');inp.setAttribute('aria-describedby',h.id)};
+    explain(en,'cacct.set.auto_enabled_hint');
     const inputs={};
     const row=(key)=>{const l=box.appendChild(domEl('label','ds-row cacct-set-field'));l.appendChild(domEl('span','',t(key)));return l};
     for(const fd of CACCT_AUTO_FIELDS){
@@ -179,13 +184,16 @@ class ClaudeSection extends SettingsSection {
       inp.type='number'; inp.value=form[fd.key];
       cacctRangeApply(inp,a.ranges,fd.key);
       inputs[fd.key]=inp;
+      explain(inp,fd.hint);
     }
     const sl=row('cacct.set.auto_strategy');
     const st=sl.appendChild(domEl('select','sbs-select'));
     for(const s of CACCT_STRATEGIES){const o=st.appendChild(domEl('option','',t(s.label)));o.value=s.id;o.selected=s.id===form.strategy}
+    explain(st,'cacct.set.auto_strategy_hint');
     const ml=row('cacct.set.auto_models');
     const models=ml.appendChild(domEl('input','ds-text'));
     models.value=form.models; models.placeholder=t('cacct.set.auto_models_ph');
+    explain(models,'cacct.set.auto_models_hint');
     const saveRow=root.appendChild(domEl('div','ds-row'));
     saveRow.appendChild(domEl('span','sbx-status'));
     saveRow.appendChild(UIKit.button({label:t('cacct.set.save'),cls:'ds-toggle cacct-set-auto-save',onClick:async()=>{

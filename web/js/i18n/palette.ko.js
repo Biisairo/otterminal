@@ -9,6 +9,8 @@ I18N.register('ko', {
   'palette.placeholder': '찾기',
   'palette.help': '> 명령 · @ 에이전트 · # 채팅방 · : 줄 · % 내용 (in:*.ts)',
   'palette.win': '창',
+  'palette.win_repo': '저장소',
+  'palette.win_chat': '채팅',
   'palette.more': '더 있습니다 — 더 좁혀 찾으세요',
   'palette.more_n': '{n}개 더 — 더 좁혀 찾거나 앞글자로 한 구역만 보세요',
   'palette.no_editor': '열린 편집기가 없습니다',

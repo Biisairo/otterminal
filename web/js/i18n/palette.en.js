@@ -9,6 +9,8 @@ I18N.register('en', {
   'palette.placeholder': 'Search',
   'palette.help': '> commands · @ agents · # chat rooms · : line · % contents (in:*.ts)',
   'palette.win': 'Window',
+  'palette.win_repo': 'Repo',
+  'palette.win_chat': 'Chat',
   'palette.more': 'More results — narrow your search',
   'palette.more_n': '{n} more — narrow your search or use a prefix for one section',
   'palette.no_editor': 'No editor is open',

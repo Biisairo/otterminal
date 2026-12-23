@@ -125,8 +125,8 @@ test.describe('UNSLOP2 — 다른 화면이 쥔 칸 (FR-UN2-U3-1~5)', () => {
   });
 });
 
-test.describe('UNSLOP2 — 레일 배지 (FR-UN2-P7-1)', () => {
-  test('레일의 배지는 아이콘과 겹치지 않고 탭 안에 선다', async ({ page }) => {
+test.describe('UNSLOP2 — 레일 배지 (FR-UN2-P7-1, UX_RUN_TELEGRAM_SRS FR-URT-90 개정)', () => {
+  test('레일의 한 자리 배지는 아이콘의 귀퉁이만 덮고 탭 안에 선다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop' });
     await page.evaluate(() => (window as any).app.testing.setSidebarCollapsed(true));
     await expect(page.locator('#sidebar')).toHaveAttribute('data-rail', /.*/);
@@ -142,13 +142,14 @@ test.describe('UNSLOP2 — 레일 배지 (FR-UN2-P7-1)', () => {
         b.hidden = false;
         b.textContent = '1';
         const br = b.getBoundingClientRect(), ir = i.getBoundingClientRect(), tr = t.getBoundingClientRect();
-        const overlap = br.left < ir.right && ir.left < br.right && br.top < ir.bottom && ir.top < br.bottom;
+        const w = Math.min(br.right, ir.right) - Math.max(br.left, ir.left), h = Math.min(br.bottom, ir.bottom) - Math.max(br.top, ir.top);
+        const cover = Math.max(0, w) * Math.max(0, h) / (ir.width * ir.height) > 0.1;
         const inside = br.left >= tr.left && br.right <= tr.right && br.top >= tr.top && br.bottom <= tr.bottom;
-        return { tab: (t as HTMLElement).dataset.panel || (t as HTMLElement).dataset.sec, overlap, inside };
+        return { tab: (t as HTMLElement).dataset.panel || (t as HTMLElement).dataset.sec, cover, inside };
       });
     });
     expect(got.length).toBeGreaterThan(3);
-    for (const g of got) expect(g, g.tab).toEqual({ tab: g.tab, overlap: false, inside: true });
+    for (const g of got) expect(g, g.tab).toEqual({ tab: g.tab, cover: false, inside: true });
   });
 });
 

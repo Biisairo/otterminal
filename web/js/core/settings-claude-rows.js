@@ -12,12 +12,12 @@
  * 범위는 여기 없다 — 서버 응답의 `ranges` 가 준다(`cacctRange`, REFACTOR3_FE_REST1_SRS FR-FR1-13).
  */
 const CACCT_AUTO_FIELDS=[
-  {key:'threshold',label:'cacct.set.auto_threshold',required:true},
-  {key:'weeklyThreshold',label:'cacct.set.auto_weekly',required:false},
-  {key:'intervalSeconds',label:'cacct.set.auto_interval',required:true},
-  {key:'cooldownSeconds',label:'cacct.set.auto_cooldown',required:true},
-  {key:'hysteresisPct',label:'cacct.set.auto_hysteresis',required:true},
-  {key:'unhealthyTicks',label:'cacct.set.auto_unhealthy',required:true},
+  {key:'threshold',label:'cacct.set.auto_threshold',hint:'cacct.set.auto_threshold_hint',required:true},
+  {key:'weeklyThreshold',label:'cacct.set.auto_weekly',hint:'cacct.set.auto_weekly_hint',required:false},
+  {key:'intervalSeconds',label:'cacct.set.auto_interval',hint:'cacct.set.auto_interval_hint',required:true},
+  {key:'cooldownSeconds',label:'cacct.set.auto_cooldown',hint:'cacct.set.auto_cooldown_hint',required:true},
+  {key:'hysteresisPct',label:'cacct.set.auto_hysteresis',hint:'cacct.set.auto_hysteresis_hint',required:true},
+  {key:'unhealthyTicks',label:'cacct.set.auto_unhealthy',hint:'cacct.set.auto_unhealthy_hint',required:true},
 ];
 /** FR-CAC-70: 전략과 그 문구. */
 const CACCT_STRATEGIES=[

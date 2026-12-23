@@ -23,8 +23,6 @@ const CSS_DIR = 'web';
 
 /** 예외 표 — REFACTOR3_FE_REST4_SRS 부록 B 와 같은 열쇠다. 줄마다 사유를 적는다. */
 const EXCEPT = [
-  { f: 'style-main-panel.css', sel: '.ui-panel[data-rail] .sb-tab-badge', prop: 'padding', v: '3px', why: '레일 아이콘 귀퉁이의 12px 배지' },
-  { f: 'style-activity.css', sel: '#agents-panel[data-rail] .ag-tab-n', prop: 'padding', v: '3px', why: '작업 패널 레일의 12px 배지' },
   { f: 'style-activity.css', sel: '#agents-panel[data-rail] :is(.ag-card,.bg-row,.runs-row)', prop: 'padding', v: '3px', why: '레일 40px 안의 이름 두 줄 — 좌우 1px 이 글자 폭을 가른다' },
   { f: 'style-main-panel.css', sel: '#sidebar[data-rail] .chat-row', prop: 'padding', v: '3px', why: '레일 40px 안의 이름 두 줄 — 창 목록(.sbl-item)의 옛 여백 3px 을 따랐다 (RAIL_CHAT_USAGE_SRS FR-RCU-2)' },
   { f: 'style-main-panel.css', sel: '#add-sandbox-window', prop: 'padding', v: '5px', why: '`#add-window` 의 padding-right 와 실측(상자 48px + right:5px)으로 묶였다' },

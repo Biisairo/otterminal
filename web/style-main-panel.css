@@ -306,14 +306,8 @@ html[data-sb-side="right"] #sb-handle::before{left:calc(var(--ui-resize-hit) * -
    탭 사이의 구분선처럼 읽힌다. 눕는 머리·탭 높이·띠는 패널 템플릿이 정한다 (PANEL_TEMPLATE_SRS FR-PNT-8). */
 #sidebar[data-rail] .sb-tab-label{display:none}
 #sidebar[data-rail] .sb-tab-icon{display:block;font-size:var(--fs-lg);line-height:1}
-/* FR-SBC-14: 배지 규약(비활성 탭에서만·0 이면 없음)은 그대로이고 **자리만** 옮긴다 —
-   레일에 나란히 놓을 폭이 없다.
-   이 규칙만 `#sidebar` 가 아니라 `.ui-panel` 로 고른다 — 창 탭 배지의 `position`(style-sidebar.css, 숨쉬는 테두리의 자리)이
-   이겨 온 특이도를 지킨다 (REFACTOR3_FE_REST4_SRS D-FR4-8). */
-.ui-panel[data-rail] .sb-tab-badge{
-  position:relative;align-self:flex-start;margin-top:var(--sp-1);min-width:12px;padding:0 3px;
-  font-size:var(--fs-xs);line-height:12px;border-radius:var(--radius-md);
-}
+#sidebar[data-rail] .sb-tab-badge{background:linear-gradient(var(--accent-subtle),var(--accent-subtle)),var(--sidebar-bg)}
+#sidebar[data-rail] :is(.sb-tab[data-panel="windows"],.sb-tab[data-panel="chat"].attn) .sb-tab-badge{background:var(--sidebar-bg)}
 /* FR-SBC-15: 두 버튼이 쌓인다. 좌우 여백은 레일 폭에 맞춰 줄인다.
 
    `margin-top:auto` 는 자리를 지키기 위한 것이다 — 펼침에서 이 행을 최하단으로

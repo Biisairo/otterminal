@@ -144,7 +144,7 @@ class CommandPalette {
   _tabItems(){
     const a=this.app,out=[];
     for(const win of a.ws.windows||[]){
-      out.push({name:win.name||'',detail:PALETTE_WIN,run:()=>a.layout.switchWindow(win.id)});
+      out.push({name:win.name||'',detail:PALETTE_WIN[win.type]||PALETTE_WIN_TERM,run:()=>a.layout.switchWindow(win.id)});
       if(!win.layout) continue;
       for(const pane of panesOf(win.layout)) for(const tab of pane.tabs||[]){
         if(!tab) continue;
