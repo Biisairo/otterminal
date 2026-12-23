@@ -5,6 +5,7 @@
   /* CHAT_TELEGRAM_UX_SRS FR-CTU-52: 채팅 화면은 채팅 글자 크기의 배율을 쓴다. 토큰은 선언한 요소에서 계산되므로 여기서 다시 정한다. */
   --fs-xs:calc(11px * var(--chat-fs-scale,1));--fs-sm:calc(11px * var(--chat-fs-scale,1));--fs-md:calc(12px * var(--chat-fs-scale,1));
   --fs-lg:calc(14px * var(--chat-fs-scale,1));--fs-xl:calc(18px * var(--chat-fs-scale,1));
+  --chat-input-min:16px;
   --chat-avatar:calc(32px * var(--chat-fs-scale,1));--chat-avatar-sm:calc(24px * var(--chat-fs-scale,1))}
 /* ISSUE_TREE_CHAT_SRS FR-CUX-11: 머리 세 줄 — 이름·종류 / 목적 / 만든 이·참가자 수·내 알림 단계. */
 .chat-head{display:flex;flex-direction:column;gap:var(--sp-1);padding:var(--sp-3) var(--sp-5);border-bottom:1px solid var(--border)}
@@ -82,10 +83,11 @@
 .chat-md .hljs-comment,.chat-md .hljs-quote{color:var(--text-hint);font-style:italic}
 .chat-md .hljs-deletion{color:var(--term-red,var(--danger))}
 .chat-foot{position:relative;border-top:1px solid var(--border);padding:var(--sp-3) var(--sp-5)}
-/* FR-CUX-13: `@` 목록은 입력칸 바로 위에 뜬다. 답장 단추는 글에 올렸을 때만 보인다. */
+/* FR-CUX-13: `@` 목록은 입력칸 바로 위에 뜬다. 답장 단추는 글에 올렸을 때 보이고, 마우스가 없는 기기에서는 글 아래에 늘 보인다 (UX_RUN_TELEGRAM_SRS FR-URT-82). */
 .chat-mention.ui-menu{position:absolute;left:var(--sp-5);bottom:100%;max-height:240px;overflow-y:auto}
-.chat-msg-reply{position:absolute;right:var(--sp-2);top:var(--sp-1);opacity:0}
-.chat-msg:hover .chat-msg-reply,.chat-msg-reply:focus-visible{opacity:1}
+.chat-msg-acts{position:absolute;right:var(--sp-2);top:var(--sp-1);display:flex;justify-content:flex-end;opacity:0}
+.chat-msg:hover .chat-msg-acts,.chat-msg-acts:focus-within{opacity:1}
+@media (hover:none){.chat-msg-acts{position:static;opacity:1}}
 .chat-note{padding-bottom:var(--sp-2);font-size:var(--fs-sm);color:var(--attn-text)}
 .chat-reply-bar{display:flex;align-items:center;gap:var(--sp-3);padding-bottom:var(--sp-2);font-size:var(--fs-sm);color:var(--text-muted)}
 .chat-reply-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -98,6 +100,7 @@
 .chat-attach,.chat-send,.chat-join{flex:none}
 .chat-foot .chat-note{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3)}
 body.mobile :is(.chat-send,.chat-join){min-height:var(--touch-min)}
+body.mobile .chat-input{font-size:max(var(--chat-input-min),var(--fs-lg))}
 .chat-chips{display:flex;flex-wrap:wrap;gap:var(--sp-3);padding-bottom:var(--sp-3)}
 .chat-chip{position:relative;width:var(--chat-avatar);height:var(--chat-avatar);flex:none;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--bg-alt)}
 .chat-chip img{display:block;width:100%;height:100%;object-fit:cover}

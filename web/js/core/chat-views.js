@@ -389,18 +389,18 @@ class ChatViews extends Controller {
         domEl('span','chat-msg-kind ui-badge',t(human?'chat.human':'chat.agent')),domEl('span','chat-msg-meta',chatClock(m.at)));
       d.append(who);
     }
-    if(!mine) d.append(UIKit.button({icon:'corner-down-right',title:TIP_CHAT_REPLY,kind:'ghost',size:'sm',cls:'chat-msg-reply',
-      onClick:e=>{e.stopPropagation();this._chatReply(v,m)}}));
     if(m.reply) d.append(this._chatQuoteEl(v,m.reply,meId));
     const tags=chatCallTags(m,meId,people);
     if(tags.length) d.append(domEl('div','chat-msg-call',tags.join(' ')));
     const imgs=m.images&&m.images.length?m.images:null;
     if(imgs) d.append(chatImgGrid(imgs));
-    if(imgs&&!m.text) return d;
-    const body=domEl('div','chat-msg-text');
-    if(chatMdReady()){ body.classList.add('chat-md'); body.append(chatMdFragment(m.text)) }
-    else body.textContent=m.text||'';
-    d.append(body);
+    if(!imgs||m.text){
+      const body=domEl('div','chat-msg-text');
+      if(chatMdReady()){ body.classList.add('chat-md'); body.append(chatMdFragment(m.text)) }
+      else body.textContent=m.text||'';
+      d.append(body);
+    }
+    if(!mine) d.append(chatMsgActs(m,{onReply:()=>this._chatReply(v,m)}));
     return d;
   }
 
