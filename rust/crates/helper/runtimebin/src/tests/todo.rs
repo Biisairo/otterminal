@@ -272,6 +272,23 @@ fn a_bad_delegation_opens_nothing() {
     assert!(!srv.requests().iter().any(|r| r.target == "/api/commands"));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_folder_that_could_type_keys_opens_nothing() {
+    let srv = delegating(false);
+    let home = tmp();
+    let env = srv.env(home.path());
+    for name in ["a\nid", "a\x1b[201~\rid", "a\x03id"] {
+        let dir = home.path().join(name);
+        std::fs::create_dir(&dir).unwrap();
+        let dir = dir.to_str().unwrap();
+        let (code, _, err) = ctl(&env, &["todo", "delegate", "i", "--rev", "2", "--cwd", dir]);
+        assert_eq!(code, 2, "{name:?}");
+        assert!(!err.trim_end().contains(char::is_control), "{err:?}");
+    }
+    assert!(srv.requests().is_empty());
+}
+
 #[test]
 fn auto_switches_the_named_or_own_tab() {
     let srv = TestServer::fixed(200, LIST);

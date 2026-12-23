@@ -222,6 +222,13 @@ fn delegate(ctx: &mut Ctx<'_>, a: &Args) -> i32 {
         errf!(ctx, "todo delegate: 폴더가 없다\n");
         return 2;
     };
+    let Some(dir) = dir.to_str().filter(|d| !d.contains(char::is_control)) else {
+        errf!(
+            ctx,
+            "todo delegate: 폴더 경로에 제어 문자나 읽을 수 없는 글자가 있다\n"
+        );
+        return 2;
+    };
     let base = base_url(ctx.env);
     let url = format!("{base}{}?id={}", apipath::TODOS, query_escape(&me));
     let list = match fetched(ctx, http_get(&url)) {
@@ -245,9 +252,7 @@ fn delegate(ctx: &mut Ctx<'_>, a: &Args) -> i32 {
             return code;
         }
     };
-    let quoted = otter_shared_platform::current()
-        .shell
-        .quote(&dir.to_string_lossy());
+    let quoted = otter_shared_platform::current().shell.quote(dir);
     for line in [format!("cd {quoted}"), CLAUDE_ID.to_owned()] {
         let typed = json!({"id": tab.tool_id, "text": line, "execute": true});
         let r = http_post_json(&format!("{base}{}", apipath::TOOLS_INPUT), &typed);
