@@ -1,6 +1,7 @@
 //! 봇이 보내는 글의 두 언어 표 (UX_RUN_TELEGRAM_SRS FR-URT-75).
 
 const LOCALE_EN: &str = "en";
+const HANGUL_BYTES: usize = 3;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Lang {
@@ -90,10 +91,20 @@ pub(crate) struct Texts {
     pub(crate) direct_opened: &'static str,
     pub(crate) direct_failed: &'static str,
     pub(crate) direct_topic: &'static str,
+    pub(crate) name_empty: &'static str,
+    pub(crate) line_hidden: &'static str,
+    pub(crate) create_full: &'static str,
+    pub(crate) create_not_ready: &'static str,
+    pub(crate) create_retry: &'static str,
+    pub(crate) notify_all: &'static str,
+    pub(crate) notify_called: &'static str,
+    pub(crate) notify_off: &'static str,
     pub(crate) people_count: fn(i64) -> String,
     pub(crate) topic_failed: fn(&str, &str) -> String,
     pub(crate) posts_lost: fn(usize) -> String,
     pub(crate) room_created: fn(&str) -> String,
+    pub(crate) notify_is: fn(&str) -> String,
+    pub(crate) line_long: fn(usize) -> String,
 }
 
 pub(crate) static KO: Texts = Texts {
@@ -147,7 +158,7 @@ pub(crate) static KO: Texts = Texts {
     ask_name: "새 방의 이름을 보내세요.",
     ask_purpose: "방의 목적을 보내세요. 없으면 [건너뛰기] 를 누르세요.",
     skip: "건너뛰기",
-    create_failed: "방을 만들지 못했습니다",
+    create_failed: "방을 만들지 못했습니다.",
     menu_expired: "입력이 끝났거나 시간이 지났습니다",
     who_empty: "접속한 참가자가 없습니다.",
     who_failed: "접속자를 읽지 못했습니다.",
@@ -156,10 +167,25 @@ pub(crate) static KO: Texts = Texts {
     direct_opened: "개인채팅을 열었습니다",
     direct_failed: "개인채팅을 열지 못했습니다",
     direct_topic: "개인채팅",
+    name_empty: "이름은 글로 보내세요.",
+    line_hidden: "줄바꿈이나 보이지 않는 글자(일부 이모지 포함)는 쓸 수 없습니다.",
+    create_full: "방이 너무 많습니다. 쓰지 않는 방에서 나간 뒤 다시 만드세요.",
+    create_not_ready: "채팅이 아직 준비되지 않았습니다. 잠시 뒤 다시 만드세요.",
+    create_retry: "잠시 뒤 다시 만드세요.",
+    notify_all: "모든 글",
+    notify_called: "나에게 온 글",
+    notify_off: "끔",
     people_count: |n| format!("참가자 {n}명"),
     topic_failed: |names, reason| format!("토픽을 만들지 못했습니다: {names}\n이유: {reason}"),
     posts_lost: |n| format!("글 {n}건을 올리지 못했습니다. PC 에서 확인하세요"),
     room_created: |name| format!("방 「{name}」 을 만들었습니다. 같은 이름의 토픽에서 대화하세요."),
+    line_long: |max| {
+        format!(
+            "너무 깁니다. 한글은 {}자, 영문은 {max}자까지 쓸 수 있습니다.",
+            max / HANGUL_BYTES
+        )
+    },
+    notify_is: |level| format!("알림: {level}"),
 };
 
 pub(crate) static EN: Texts = Texts {
@@ -213,7 +239,7 @@ pub(crate) static EN: Texts = Texts {
     ask_name: "Send a name for the new room.",
     ask_purpose: "Send the purpose of the room, or press [Skip].",
     skip: "Skip",
-    create_failed: "The room could not be created",
+    create_failed: "The room could not be created.",
     menu_expired: "This input has ended or timed out",
     who_empty: "No one is online.",
     who_failed: "The online list could not be read.",
@@ -222,6 +248,14 @@ pub(crate) static EN: Texts = Texts {
     direct_opened: "Direct chat opened",
     direct_failed: "The direct chat could not be opened",
     direct_topic: "Direct chat",
+    name_empty: "Send the name as text.",
+    line_hidden: "Line breaks and invisible characters (including some emoji) are not allowed.",
+    create_full: "There are too many rooms. Leave the ones you do not use and try again.",
+    create_not_ready: "Chat is not ready yet. Try again in a moment.",
+    create_retry: "Try again in a moment.",
+    notify_all: "All messages",
+    notify_called: "For me",
+    notify_off: "Off",
     people_count: |n| match n {
         1 => "1 participant".to_owned(),
         _ => format!("{n} participants"),
@@ -229,6 +263,10 @@ pub(crate) static EN: Texts = Texts {
     topic_failed: |names, reason| format!("Topics could not be created: {names}\nReason: {reason}"),
     posts_lost: |n| format!("Messages not delivered: {n}. See them on your PC"),
     room_created: |name| format!("Room “{name}” created. Chat in the topic with the same name."),
+    line_long: |max| {
+        format!("It is too long. Up to {max} English letters fit, fewer in other scripts.")
+    },
+    notify_is: |level| format!("Notify: {level}"),
 };
 
 #[cfg(test)]

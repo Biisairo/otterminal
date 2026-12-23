@@ -39,8 +39,7 @@ pub const PER_MINUTE: usize = 30;
 pub(crate) const MAX_PARTS: usize = MAX_PARTICIPANTS;
 pub(crate) const MAX_PART_ROOMS: usize = 64;
 pub(crate) const MAX_NODE_ROOMS: usize = 128;
-pub(crate) const MAX_NAME: usize = 64 * 4;
-pub(crate) const MAX_PURPOSE: usize = 512;
+pub(crate) use otter_shared_chatwire::{MAX_NAME, MAX_PURPOSE};
 pub(crate) const MAX_LABEL: usize = 128;
 pub(crate) const MAX_ID: usize = 128;
 /// 아는 노드의 상한이다. 넘으면 닿지 않는 노드부터 잊는다.

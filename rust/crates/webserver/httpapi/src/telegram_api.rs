@@ -590,6 +590,16 @@ impl telegram::Host for TelegramHost {
         Ok(sent.msg.id)
     }
 
+    fn chat_notify(&self, room: &str, level: &str) -> Result<(), String> {
+        self.chat_op(
+            chatwire::OP_NOTIFY,
+            &chatwire::NotifyArgs {
+                room: room.to_owned(),
+                level: level.to_owned(),
+            },
+        )
+    }
+
     fn chat_original(&self, room: &str, id: &str) -> Option<telegram::ChatPost> {
         let d = self.0.upgrade()?.deps.chat_daemon.clone()?;
         if !d.chat_ready() {

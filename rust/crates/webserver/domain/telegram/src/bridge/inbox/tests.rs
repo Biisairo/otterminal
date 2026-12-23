@@ -132,6 +132,79 @@ async fn buttons_join_and_leave() {
     assert_eq!(r.answer(), KO.left_answer);
 }
 
+fn notify_button(b: &Value) -> Option<(String, String)> {
+    let btn = &b["reply_markup"]["inline_keyboard"][1][0];
+    Some((
+        btn["text"].as_str()?.to_owned(),
+        btn["callback_data"].as_str()?.to_owned(),
+    ))
+}
+
+#[tokio::test]
+async fn notify_button_cycles_levels() {
+    let r = rig().await;
+    r.set_rooms(Some(vec![room("r1", "설계", true)]));
+    r.sync().await;
+    let data = format!("cn:{THREAD}");
+    let pin = r.replies().pop().unwrap();
+    assert_eq!(
+        notify_button(&pin),
+        Some(("알림: 나에게 온 글".to_owned(), data.clone()))
+    );
+    for (level, label) in [
+        ("off", "알림: 끔"),
+        ("all", "알림: 모든 글"),
+        ("called", "알림: 나에게 온 글"),
+    ] {
+        r.reset();
+        let _ = r.queued();
+        r.tg_press(ME, &data).await;
+        assert_eq!(r.answer(), label);
+        assert_eq!(r.b.host.chat_view().unwrap().rooms[0].notify, level);
+        assert_eq!(r.queued(), 1, "맞추기를 넣지 않았다");
+        r.sync().await;
+        let edit = r.calls().pop().unwrap();
+        assert_eq!(edit.method, "editMessageText");
+        assert_eq!(
+            notify_button(&edit.body),
+            Some((label.to_owned(), data.clone()))
+        );
+    }
+    r.reset();
+    r.sync().await;
+    assert!(r.methods().is_empty(), "바뀐 것이 없는데 고쳤다");
+}
+
+#[tokio::test]
+async fn notify_button_only_while_joined() {
+    let r = rig().await;
+    r.set_rooms(Some(vec![room("r1", "설계", false)]));
+    r.sync().await;
+    assert_eq!(notify_button(&r.replies().pop().unwrap()), None);
+    let data = format!("cn:{THREAD}");
+    r.tg_press(ME, &data).await;
+    assert_eq!(r.answer(), KO.button_failed);
+    r.tg_press(ME, "cn:9999").await;
+    assert_eq!(r.answer(), KO.unsupported_button);
+    r.set_rooms(Some(vec![room("r1", "설계", true)]));
+    *r.host.fail.lock().unwrap() = true;
+    r.tg_press(ME, &data).await;
+    assert_eq!(r.answer(), KO.button_failed);
+}
+
+#[tokio::test]
+async fn old_pin_gains_notify_button() {
+    let r = rig().await;
+    r.set_rooms(Some(vec![room("r1", "설계", true)]));
+    r.sync().await;
+    let mut t = r.b.topics.get("r1").unwrap();
+    t.pin_notify = String::new();
+    r.b.topics.set("r1", t).unwrap();
+    r.reset();
+    r.sync().await;
+    assert_eq!(r.methods(), ["editMessageText"]);
+}
+
 /// 처리하지 못하면 그렇게 답하고, 모르는 토픽·꺼진 채팅 토픽의 단추는 지원하지 않는다고 답한다.
 #[tokio::test]
 async fn button_failures() {

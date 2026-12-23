@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
+use otter_shared_chatwire as chatwire;
 use otter_shared_otterlog::infof;
+use otter_shared_termtext as termtext;
 use serde_json::{Value, json};
 use time::{Duration as TimeDuration, OffsetDateTime};
 
@@ -81,6 +83,32 @@ fn who_order(list: Vec<ChatOnline>, me: &str) -> Vec<ChatOnline> {
     people
 }
 
+fn line_problem(text: &str, max: usize, tx: &Texts) -> Option<String> {
+    if text.chars().any(termtext::hidden) {
+        return Some(tx.line_hidden.to_owned());
+    }
+    (text.len() > max).then(|| (tx.line_long)(max))
+}
+
+fn name_problem(name: &str, tx: &Texts) -> Option<String> {
+    if name.is_empty() {
+        return Some(tx.name_empty.to_owned());
+    }
+    line_problem(name, chatwire::MAX_NAME, tx)
+}
+
+fn create_problem(code: &str, tx: &Texts) -> &'static str {
+    match code {
+        chatwire::CODE_BAD_REQUEST => tx.create_full,
+        chatwire::CODE_DAEMON_UNAVAILABLE => tx.create_not_ready,
+        _ => tx.create_retry,
+    }
+}
+
+fn skip_keyboard(tx: &Texts) -> Value {
+    json!({"inline_keyboard": [[{"text": tx.skip, "callback_data": SKIP_DATA}]]})
+}
+
 fn pressed(text: &str, label: fn(&Texts) -> &'static str) -> bool {
     [Lang::Ko, Lang::En]
         .iter()
@@ -122,13 +150,30 @@ impl Bridge {
         }
         let step = self.lock().menu.take_live(now);
         match step {
-            Some(Step::Name) if !text.is_empty() => {
+            Some(Step::Name) => {
+                let tx = self.tx();
+                if let Some(why) = name_problem(text, tx) {
+                    self.lock().menu.pending = Some((Step::Name, now));
+                    let ask = format!("{why}\n{}", tx.ask_name);
+                    self.menu_send(c, &ask, json!({"force_reply": true}), false)
+                        .await;
+                    return true;
+                }
                 self.lock().menu.pending = Some((Step::Purpose(text.to_owned()), now));
-                let skip = json!({"inline_keyboard": [[{"text": self.tx().skip, "callback_data": SKIP_DATA}]]});
-                self.menu_send(c, self.tx().ask_purpose, skip, false).await;
+                self.menu_send(c, tx.ask_purpose, skip_keyboard(tx), false)
+                    .await;
             }
-            Some(Step::Purpose(name)) => self.create_room(c, &name, text).await,
-            _ => {
+            Some(Step::Purpose(name)) => {
+                let tx = self.tx();
+                if let Some(why) = line_problem(text, chatwire::MAX_PURPOSE, tx) {
+                    self.lock().menu.pending = Some((Step::Purpose(name), now));
+                    let ask = format!("{why}\n{}", tx.ask_purpose);
+                    self.menu_send(c, &ask, skip_keyboard(tx), false).await;
+                    return true;
+                }
+                self.create_room(c, &name, text).await;
+            }
+            None => {
                 self.menu_send(c, self.tx().menu_text, menu_keyboard(self.tx()), false)
                     .await
             }
@@ -241,7 +286,11 @@ impl Bridge {
                 self.on_chat_changed();
                 (self.tx().room_created)(name)
             }
-            Ok(Err(e)) => format!("{}: {e}", self.tx().create_failed),
+            Ok(Err(e)) => {
+                infof!(None, "telegram: 방을 만들지 못했다: {e}");
+                let tx = self.tx();
+                format!("{} {}", tx.create_failed, create_problem(&e, tx))
+            }
             Err(_) => self.tx().create_failed.to_owned(),
         };
         self.menu_send(c, &text, Value::Null, false).await;

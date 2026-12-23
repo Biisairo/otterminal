@@ -14,6 +14,7 @@ fn topic(thread: i64) -> Topic {
         pin_id: thread + 100,
         name: format!("room{thread}"),
         pin_text: "pin".into(),
+        pin_notify: "called".into(),
     }
 }
 

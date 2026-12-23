@@ -101,6 +101,9 @@ pub trait Host: Send + Sync {
     fn chat_image(&self, _node: &str, _id: &str) -> Option<(String, Vec<u8>)> {
         None
     }
+    fn chat_notify(&self, _room: &str, _level: &str) -> Result<(), String> {
+        Err(CHAT_UNSUPPORTED.to_owned())
+    }
     /// 지금 접속한 참가자 (CHAT_TELEGRAM_UX_SRS FR-CTU-25). 읽지 못하면 None 이다.
     fn chat_online(&self) -> Option<Vec<ChatOnline>> {
         None
@@ -650,6 +653,7 @@ impl Bridge {
             return;
         }
         if self.room_button(c, &q).await
+            || self.notify_button(c, &q).await
             || self.send_button(c, &q).await
             || self.people_button(c, &q).await
             || self.menu_button(c, &q).await

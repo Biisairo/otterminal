@@ -9,7 +9,8 @@ use serde_json::json;
 use super::Bridge;
 use super::image::{foreign_file, has_media};
 use super::mirror::{
-    ChatPerson, ChatRoom, ChatView, JOIN_PREFIX, LEAVE_PREFIX, PEOPLE_PREFIX, node_of,
+    ChatPerson, ChatRoom, ChatView, JOIN_PREFIX, LEAVE_PREFIX, NOTIFY_PREFIX, PEOPLE_PREFIX,
+    next_notify, node_of, notify_level, notify_text,
 };
 use crate::client::{CallbackQuery, Message};
 use crate::config::Config;
@@ -127,6 +128,39 @@ impl Bridge {
             (true, false) => self.tx().left_answer,
         };
         self.answer(c, &q.id, text).await;
+        true
+    }
+
+    pub(crate) async fn notify_button(&self, c: &Config, q: &CallbackQuery) -> bool {
+        let Some(rest) = q.data.strip_prefix(NOTIFY_PREFIX) else {
+            return false;
+        };
+        let tx = self.tx();
+        let room = match rest.parse::<i64>() {
+            Ok(t) if c.topics_active() => self.topics.by_thread(t),
+            _ => None,
+        };
+        let Some(room) = room else {
+            self.answer(c, &q.id, tx.unsupported_button).await;
+            return true;
+        };
+        let level = self.read_view().await.and_then(|v| {
+            let r = v.rooms.iter().find(|r| r.id == room && r.joined)?;
+            Some(next_notify(notify_level(r)))
+        });
+        let Some(level) = level else {
+            self.answer(c, &q.id, tx.button_failed).await;
+            return true;
+        };
+        let host = Arc::clone(&self.host);
+        let res = tokio::task::spawn_blocking(move || host.chat_notify(&room, level)).await;
+        if let Ok(Ok(())) = res {
+            self.on_chat_changed();
+            self.answer(c, &q.id, &notify_text(level, tx)).await;
+            return true;
+        }
+        infof!(None, "telegram: 알림 단계를 바꾸지 못했다: {res:?}");
+        self.answer(c, &q.id, tx.button_failed).await;
         true
     }
 

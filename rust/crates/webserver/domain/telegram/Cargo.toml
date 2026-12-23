@@ -17,6 +17,7 @@ otter-shared-otterenv = { path = "../../../shared/otterenv" }
 otter-shared-otterlog = { path = "../../../shared/otterlog" }
 otter-shared-fanout = { path = "../../../shared/fanout" }
 otter-shared-platform = { path = "../../../shared/platform" }
+otter-shared-termtext = { path = "../../../shared/termtext" }
 rand = { workspace = true }
 regex = { workspace = true }
 reqwest = { workspace = true }

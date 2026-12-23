@@ -887,6 +887,7 @@ async fn telegram_host_chat_ops() {
     let host = TelegramHost(Arc::downgrade(&srv));
     assert_eq!(host.chat_join("r1", true), Ok(()));
     assert_eq!(host.chat_join("r1", false), Ok(()));
+    assert_eq!(host.chat_notify("r1", "all"), Ok(()));
     assert_eq!(
         host.chat_send("r1", "안녕", &["fpB-a7".to_string()], "", &[]),
         Ok(String::new())
@@ -915,6 +916,10 @@ async fn telegram_host_chat_ops() {
                 r#"{"room":"r1"}"#.to_string()
             ),
             (
+                chatwire::OP_NOTIFY.to_string(),
+                r#"{"room":"r1","level":"all"}"#.to_string()
+            ),
+            (
                 chatwire::OP_SEND.to_string(),
                 r#"{"room":"r1","text":"안녕","call":["fpB-a7"]}"#.to_string()
             ),
@@ -924,7 +929,7 @@ async fn telegram_host_chat_ops() {
             ),
         ]
     );
-    assert_eq!(rec.chat.load(Ordering::SeqCst), 4);
+    assert_eq!(rec.chat.load(Ordering::SeqCst), 5);
     assert!(
         rec.posts.lock().unwrap().is_empty(),
         "토픽에서 온 글을 토픽에 되올렸다"

@@ -29,6 +29,8 @@ pub(crate) struct Topic {
     pub(crate) name: String,
     #[serde(rename = "pinText")]
     pub(crate) pin_text: String,
+    #[serde(rename = "pinNotify", skip_serializing_if = "String::is_empty")]
+    pub(crate) pin_notify: String,
 }
 
 struct Inner {

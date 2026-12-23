@@ -65,6 +65,9 @@ pub const NOTIFY_ALL: &str = "all";
 pub const NOTIFY_CALLED: &str = "called";
 pub const NOTIFY_OFF: &str = "off";
 
+pub const MAX_NAME: usize = 64 * 4;
+pub const MAX_PURPOSE: usize = 512;
+
 pub fn notify_wakes(level: &str, called: bool, call: &[String], reply: &str) -> bool {
     match level {
         NOTIFY_ALL => true,

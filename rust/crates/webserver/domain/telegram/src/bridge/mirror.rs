@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use otter_shared_chatwire as chatwire;
 use otter_shared_otterlog::infof;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -25,6 +26,7 @@ pub(crate) const JOIN_PREFIX: &str = "cj:";
 pub(crate) const LEAVE_PREFIX: &str = "cl:";
 /// 안내 글의 `[참가자]` 단추 (CHAT_TELEGRAM_UX_SRS FR-CTU-70).
 pub(crate) const PEOPLE_PREFIX: &str = "cp:";
+pub(crate) const NOTIFY_PREFIX: &str = "cn:";
 /// 다른 노드 참가자 이름의 나눔 (FR-CUX-9). 웹 카탈로그 `chat.name_remote` 와 같다.
 const REMOTE_SEP: &str = " › ";
 /// 참가자 하나의 id 와 표시 이름 (FR-CUX-9).
@@ -111,15 +113,52 @@ pub(crate) fn topic_missing(e: &Error) -> bool {
     })
 }
 
-/// 안내 글의 단추. 들어가 있으면 `[나가기]`, 아니면 `[들어가기]` 이고, 옆에 `[참가자]` 가 있다 (FR-TGT-5·6, FR-CTU-70).
-pub(crate) fn pin_keyboard(thread: i64, joined: bool, tx: &Texts) -> Value {
+fn pin_notify(r: &ChatRoom) -> &'static str {
+    if r.joined { notify_level(r) } else { "" }
+}
+
+pub(crate) fn notify_level(r: &ChatRoom) -> &'static str {
+    match r.notify.as_str() {
+        chatwire::NOTIFY_ALL => chatwire::NOTIFY_ALL,
+        chatwire::NOTIFY_OFF => chatwire::NOTIFY_OFF,
+        _ => chatwire::NOTIFY_CALLED,
+    }
+}
+
+pub(crate) fn next_notify(level: &str) -> &'static str {
+    match level {
+        chatwire::NOTIFY_ALL => chatwire::NOTIFY_CALLED,
+        chatwire::NOTIFY_OFF => chatwire::NOTIFY_ALL,
+        _ => chatwire::NOTIFY_OFF,
+    }
+}
+
+pub(crate) fn notify_text(level: &str, tx: &Texts) -> String {
+    (tx.notify_is)(match level {
+        chatwire::NOTIFY_ALL => tx.notify_all,
+        chatwire::NOTIFY_OFF => tx.notify_off,
+        _ => tx.notify_called,
+    })
+}
+
+/// 안내 글의 단추. 들어가 있으면 `[나가기]`, 아니면 `[들어가기]` 이고, 옆에 `[참가자]` 가 있다 (FR-TGT-5·6, FR-CTU-70). 들어가 있으면 다음 줄에 `[알림: <단계>]` 가 있다 (FR-URT-63).
+pub(crate) fn pin_keyboard(thread: i64, notify: &str, tx: &Texts) -> Value {
+    let joined = !notify.is_empty();
     let (text, prefix) = if joined {
         (tx.leave, LEAVE_PREFIX)
     } else {
         (tx.join, JOIN_PREFIX)
     };
-    json!({"inline_keyboard": [[{"text": text, "callback_data": format!("{prefix}{thread}")},
-        {"text": tx.people, "callback_data": format!("{PEOPLE_PREFIX}{thread}")}]]})
+    let mut rows = vec![
+        json!([{"text": text, "callback_data": format!("{prefix}{thread}")},
+        {"text": tx.people, "callback_data": format!("{PEOPLE_PREFIX}{thread}")}]),
+    ];
+    if joined {
+        rows.push(
+            json!([{"text": notify_text(notify, tx), "callback_data": format!("{NOTIFY_PREFIX}{thread}")}]),
+        );
+    }
+    json!({"inline_keyboard": rows})
 }
 
 pub(crate) struct TopicFail {
@@ -231,6 +270,7 @@ impl Bridge {
         let tx = self.tx();
         let name = topic_name(&r.name, tx);
         let text = pin_text(r, tx);
+        let notify = pin_notify(r);
         let Some(mut t) = self.topics.get(&r.id) else {
             self.open_topic(c, r, name, text).await;
             return;
@@ -248,17 +288,19 @@ impl Bridge {
             }
         }
         if t.pin_id == 0 {
-            if let Some(id) = self.post_pin(c, t.thread_id, r.joined, &text).await {
+            if let Some(id) = self.post_pin(c, t.thread_id, notify, &text).await {
                 t.pin_id = id;
                 t.pin_text = text;
+                t.pin_notify = notify.to_owned();
                 dirty = true;
             }
-        } else if t.pin_text != text {
+        } else if t.pin_text != text || t.pin_notify != notify {
             let p = json!({"chat_id": c.user_id, "message_id": t.pin_id, "text": text,
-                "parse_mode": "HTML", "reply_markup": pin_keyboard(t.thread_id, r.joined, tx)});
+                "parse_mode": "HTML", "reply_markup": pin_keyboard(t.thread_id, notify, tx)});
             match self.call_in(c, Lane::Chat, "editMessageText", &p).await {
                 Ok(()) => {
                     t.pin_text = text;
+                    t.pin_notify = notify.to_owned();
                     dirty = true;
                 }
                 Err(e) if topic_missing(&e) => return self.reopen_topic(c, r, &e).await,
@@ -282,6 +324,7 @@ impl Bridge {
 
     /// 짝이 없는 방의 토픽과 고정 글을 만든다. 고정 글을 못 올리면 다음 맞추기에서 다시 올린다.
     async fn open_topic(&self, c: &Config, r: &ChatRoom, name: String, text: String) {
+        let notify = pin_notify(r);
         let p = json!({"chat_id": c.user_id, "name": name});
         if self.enter(c, Lane::Chat).await.is_err() {
             return;
@@ -308,17 +351,18 @@ impl Bridge {
             name,
             ..Topic::default()
         };
-        if let Some(id) = self.post_pin(c, thread, r.joined, &text).await {
+        if let Some(id) = self.post_pin(c, thread, notify, &text).await {
             t.pin_id = id;
             t.pin_text = text;
+            t.pin_notify = notify.to_owned();
         }
         let _ = self.topics.set(&r.id, t);
     }
 
     /// 안내 글을 올린다. 고정하지 않는다 (CHAT_TELEGRAM_UX_SRS FR-CTU-40). 올린 글의 id 를 돌려준다.
-    async fn post_pin(&self, c: &Config, thread: i64, joined: bool, text: &str) -> Option<i64> {
+    async fn post_pin(&self, c: &Config, thread: i64, notify: &str, text: &str) -> Option<i64> {
         let p = json!({"chat_id": c.user_id, "message_thread_id": thread, "text": text,
-            "parse_mode": "HTML", "reply_markup": pin_keyboard(thread, joined, self.tx()),
+            "parse_mode": "HTML", "reply_markup": pin_keyboard(thread, notify, self.tx()),
             "disable_notification": true});
         self.enter(c, Lane::Chat).await.ok()?;
         let cl = self.client(c);

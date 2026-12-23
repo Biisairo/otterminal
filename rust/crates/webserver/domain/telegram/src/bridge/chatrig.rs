@@ -166,6 +166,7 @@ pub(crate) struct FakeHost {
     pub(crate) sent_replies: StdMutex<Vec<String>>,
     pub(crate) originals: StdMutex<HashMap<String, ChatPost>>,
     pub(crate) lang: StdMutex<Lang>,
+    pub(crate) create_error: StdMutex<Option<String>>,
 }
 
 impl Host for FakeHost {
@@ -225,7 +226,21 @@ impl Host for FakeHost {
     fn chat_online(&self) -> Option<Vec<ChatOnline>> {
         self.online.lock().unwrap().clone()
     }
+    fn chat_notify(&self, room: &str, level: &str) -> Result<(), String> {
+        if *self.fail.lock().unwrap() {
+            return Err("not_in_room".into());
+        }
+        if let Some(v) = self.view.lock().unwrap().as_mut() {
+            for r in v.rooms.iter_mut().filter(|r| r.id == room) {
+                r.notify = level.into();
+            }
+        }
+        Ok(())
+    }
     fn chat_create(&self, name: &str, purpose: &str) -> Result<(), String> {
+        if let Some(code) = self.create_error.lock().unwrap().clone() {
+            return Err(code);
+        }
         if *self.fail.lock().unwrap() {
             return Err("no_such_room".into());
         }

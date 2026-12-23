@@ -268,7 +268,7 @@ fn topic_name_and_button_limits() {
     assert_eq!(topic_name(" 설계 ", &KO), "설계");
     let long: String = "가".repeat(TOPIC_NAME_MAX + 10);
     assert_eq!(topic_name(&long, &KO).chars().count(), TOPIC_NAME_MAX);
-    let kb = pin_keyboard(i64::MAX, false, &KO);
+    let kb = pin_keyboard(i64::MAX, "", &KO);
     let data = kb["inline_keyboard"][0][0]["callback_data"]
         .as_str()
         .unwrap();
@@ -391,7 +391,7 @@ async fn alarms_stay_outside_topics() {
 /// CHAT_TELEGRAM_UX_SRS V-CTU-70: 안내 글 단추 줄은 들어가기/나가기와 참가자 둘이다.
 #[test]
 fn pin_keyboard_has_people_button() {
-    let kb = pin_keyboard(7, true, &KO);
+    let kb = pin_keyboard(7, "called", &KO);
     let row = kb["inline_keyboard"][0].as_array().unwrap();
     assert_eq!(row.len(), 2);
     assert_eq!(row[0]["callback_data"], format!("{LEAVE_PREFIX}7"));

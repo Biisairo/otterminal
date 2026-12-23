@@ -166,6 +166,48 @@ async fn create_room_asks_name_then_purpose() {
     assert_eq!(r.last_send()["text"], KO.menu_text);
 }
 
+#[tokio::test]
+async fn bad_name_is_asked_again_at_once() {
+    let r = ready(true).await;
+    r.say(KO.menu_create).await;
+    let long = "가".repeat(86);
+    for (name, why) in [
+        (
+            long.as_str(),
+            "너무 깁니다. 한글은 85자, 영문은 256자까지 쓸 수 있습니다.",
+        ),
+        (
+            "배포\n점검",
+            "줄바꿈이나 보이지 않는 글자(일부 이모지 포함)는 쓸 수 없습니다.",
+        ),
+        ("", "이름은 글로 보내세요."),
+    ] {
+        r.say(name).await;
+        let s = r.last_send();
+        assert_eq!(s["text"], format!("{why}\n{}", KO.ask_name));
+        assert_eq!(s["reply_markup"]["force_reply"], true);
+    }
+    r.say(&"가".repeat(85)).await;
+    assert_eq!(r.last_send()["text"], KO.ask_purpose);
+}
+
+#[tokio::test]
+async fn bad_purpose_is_asked_again() {
+    let r = ready(true).await;
+    r.say(KO.menu_create).await;
+    r.say("배포").await;
+    r.say("첫 줄\n둘째 줄").await;
+    let s = r.last_send();
+    assert!(s["text"].as_str().unwrap().ends_with(KO.ask_purpose), "{s}");
+    assert_eq!(inline_data(&s), vec![SKIP_DATA]);
+    assert!(r.host.creates.lock().unwrap().is_empty());
+    r.say("배포 점검").await;
+    assert_eq!(
+        r.host.creates.lock().unwrap().clone(),
+        vec![("배포".to_string(), "배포 점검".to_string())]
+    );
+}
+
 /// V-CTU-23: `[건너뛰기]` 는 목적을 비운다.
 #[tokio::test]
 async fn skip_purpose_creates_with_empty_purpose() {
@@ -192,13 +234,26 @@ async fn skip_without_pending_does_nothing() {
 #[tokio::test]
 async fn create_failure_is_reported() {
     let r = ready(true).await;
-    *r.host.fail.lock().unwrap() = true;
-    r.say(KO.menu_create).await;
-    r.say("배포").await;
-    r.press(SKIP_DATA).await;
-    let t = r.last_send()["text"].as_str().unwrap().to_owned();
-    assert!(t.starts_with(KO.create_failed), "{t}");
-    assert!(t.contains("no_such_room"), "{t}");
+    for (code, why) in [
+        (
+            "bad_request",
+            "방이 너무 많습니다. 쓰지 않는 방에서 나간 뒤 다시 만드세요.",
+        ),
+        (
+            "daemon_unavailable",
+            "채팅이 아직 준비되지 않았습니다. 잠시 뒤 다시 만드세요.",
+        ),
+        ("whatever", "잠시 뒤 다시 만드세요."),
+    ] {
+        *r.host.create_error.lock().unwrap() = Some(code.into());
+        r.say(KO.menu_create).await;
+        r.say("배포").await;
+        r.press(SKIP_DATA).await;
+        assert_eq!(
+            r.last_send()["text"],
+            format!("방을 만들지 못했습니다. {why}")
+        );
+    }
 }
 
 /// V-CTU-25: 10분 지난 입력은 버린다.
