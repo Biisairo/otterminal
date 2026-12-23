@@ -393,6 +393,7 @@ impl ToolClient {
             rows: r.rows,
             alt: r.alt,
             first_line: r.first_line,
+            has_marks: r.has_marks,
             cwd: r.cwd,
         })
     }

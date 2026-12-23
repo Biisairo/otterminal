@@ -465,6 +465,7 @@ impl Tool {
         let s = sc.snapshot(history);
         let (cols, rows) = sc.size();
         let alt = sc.modes().alt_screen;
+        let has_marks = sc.marks().next().is_some();
         drop(g);
         Some(ToolScreen {
             data: s.bytes,
@@ -473,6 +474,7 @@ impl Tool {
             rows,
             alt,
             first_line: s.first_line,
+            has_marks,
             cwd: self.reported_cwd(),
         })
     }

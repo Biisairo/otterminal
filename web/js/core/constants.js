@@ -31,7 +31,7 @@ const OP={INPUT:0,RESIZE:1,OUTPUT:0,ERROR:1,EXIT:2,TOOLID:3,SEQ:4,SIZE:5,REPLY_S
 // TERMINAL_RESUME_SRS FR-TRS-18b: `OpSeq` 플래그 바이트의 비트.
 // bit0 은 "버퍼를 통째로 바꿨다", bit1 이 "그 도구가 alt screen 안이다" 다.
 // PERF D-19: bit2 는 "앞의 OUTPUT 이 화면 상태 스냅숏이다" — 뒤에 첫 기록 줄 번호(u64 BE)와 cwd 가 붙는다.
-const SEQ_FLAG_FULL=1, SEQ_FLAG_ALT=2, SEQ_FLAG_SNAP=4;
+const SEQ_FLAG_FULL=1, SEQ_FLAG_ALT=2, SEQ_FLAG_SNAP=4, SEQ_FLAG_MARKS=8;
 const enc=new TextEncoder(), dec=new TextDecoder();
 // PAGE_TITLE_SRS FR-PGT-7: 설정이 비었을 때 쓰는 페이지 제목.
 const DEFAULT_PAGE_TITLE='Otterminal';
@@ -467,13 +467,6 @@ const TAB_MENU_CLOSE_OTHERS=t('core.tab_menu_close_others');
 const TAB_MENU_CLOSE_OTHERS_NONE=t('core.tab_menu_close_others_none');
 const TAB_MENU_CLOSE_RIGHT=t('core.tab_menu_close_right');
 const TAB_MENU_CLOSE_RIGHT_NONE=t('core.tab_menu_close_right_none');
-const TERM_MENU_COPY=t('core.term_menu_copy');
-const TERM_MENU_PASTE=t('core.term_menu_paste');
-const TERM_MENU_SELECT_ALL=t('core.term_menu_select_all');
-const TERM_MENU_FIND=t('core.term_menu_find');
-const TERM_MENU_COPY_NO=t('core.term_menu_copy_no');
-const TERM_MENU_PASTE_NO=t('core.term_menu_paste_no');
-const TERM_MENU_PASTE_DENIED=t('core.term_menu_paste_denied');
 // 로드맵 M7 `FUI-25`: 삭제의 인라인 확인 문구와 로드 실패 알림.
 const PRESET_DEL_Q=t('core.preset_del_q');
 const PRESET_LOAD_FAIL=t('core.preset_load_fail');

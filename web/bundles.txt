@@ -574,6 +574,7 @@ js/core/layout-dnd-move.js
 js/core/attn-center-view.js
 js/ui/path-suggest.js
 js/ui/term-transfer-io.js
+js/ui/term-menu.js
 js/core/session-resume.js
 
 [touch]
@@ -585,6 +586,12 @@ js/ui/term-touch.js
 js/core/constants-palette.js
 js/core/command-palette.js
 style-palette.css
+
+[cmdmark]
+# 명령 표식의 표시 · 이동 · 출력 복사 (COMMAND_MARKS_SRS FR-CMK-28~35). 명령이 시작되거나 표식이 있는 스냅숏이 오면 싣는다.
+js/core/constants-cmdmark.js
+js/ui/cmdmark.js
+style-cmdmark.css
 
 [attnpulse]
 # 알림 맥박 (PERF 5.3, FR-ACT-3). `AttnController` 의 부품이고 첫 알림 때 `_pulseSync` 가 싣는다(D-66 — 부팅 JS 상한).

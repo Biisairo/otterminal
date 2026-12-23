@@ -49,6 +49,11 @@ fn snap_seq_payload_layout() {
     assert_eq!(&p[17..], "/tmp/깨움".as_bytes());
     let main = snap_seq_payload(&ToolScreen::default());
     assert_eq!((main[8], main.len()), (1 | 4, 17));
+    let marked = snap_seq_payload(&ToolScreen {
+        has_marks: true,
+        ..ToolScreen::default()
+    });
+    assert_eq!(marked[8], 1 | 4 | 8);
 }
 
 #[test]

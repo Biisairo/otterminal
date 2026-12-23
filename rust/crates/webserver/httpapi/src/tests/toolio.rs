@@ -443,6 +443,16 @@ async fn marks_are_listed() {
     assert_eq!(r.json()["marks"][0]["state"], "failed");
     assert_eq!(r.json()["marks"][1]["n"], 2);
     assert_eq!(get(&srv, "/api/tools/marks").await.status, 400);
+    let r = get(&srv, "/api/tools/marks?id=p1&from=1").await;
+    let ids: Vec<_> = r.json()["marks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["id"].as_u64())
+        .collect();
+    assert_eq!(ids, [Some(1)]);
+    let r = get(&srv, "/api/tools/marks?id=p1&from=x").await;
+    assert_eq!(r.status, 400);
 }
 
 #[tokio::test]

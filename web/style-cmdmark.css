@@ -1,0 +1,10 @@
+.xterm .xterm-decoration.cmdmark{
+  display:flex;align-items:center;justify-content:center;
+  width:var(--sp-4) !important;margin-left:calc(-1 * var(--sp-4));
+  color:var(--text-dim);cursor:pointer;
+}
+.xterm .cmdmark>.ui-icon{width:var(--sp-4);height:var(--sp-4);stroke-width:3}
+.xterm .cmdmark[data-state="running"]{color:var(--accent-text)}
+.xterm .cmdmark[data-state="failed"]{color:var(--danger-text)}
+.xterm .cmdmark[data-state="interrupted"],.xterm .cmdmark[data-state="paused"]{color:var(--attn-text)}
+.xterm .cmdmark:hover,.xterm .cmdmark.cur{color:var(--text-bright);background:var(--accent-active)}

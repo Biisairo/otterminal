@@ -16,7 +16,7 @@ class TerminalTool {
     this.xfer=new TermTransfer(this); this.heldBar=new TermHeld(this); this.output=new TermOutput(this); this.sizer=new TermFit(this);
     this.blink=new TermBlink(this);   // PERF 5.4: 커서 깜빡임
     this.history=new TermHistory(this);   // PERF FR-TRM-5: 위로 스크롤 받기
-    this.term=null; this.fit=null; this._opened=false; this._buf=[]; this._reconnecting=false; this._destroyed=false;
+    this.marks=[]; this.term=null; this.fit=null; this._opened=false; this._buf=[]; this._reconnecting=false; this._destroyed=false;
     // FR-RCS-1: 도구가 사라졌다는 서버의 통보(OP.EXIT)를 받았는가. 서면 재연결을
     // 영구히 멈춘다.
     this._exited=false;
@@ -55,28 +55,22 @@ class TerminalTool {
     this._wireContextMenu();
   }
   _wireContextMenu(){
-    /**
-     * CONTEXT_MENU_UNIFY_SRS FR-CMU-10 (`FUI-17`): 본문의 컨텍스트 메뉴. 복사는
-     * `TermClipboard.write`(세 단 폴백), 붙여넣기는 xterm 의 `paste`. 못 하는 것은
-     * 감추지 않고 사유를 든다 — 권한이 없는 붙여넣기는 조용히 실패하지 않는다
-     * (D-CMU-3).
-     */
     this.el.addEventListener('contextmenu',e=>{
       if(!this.term||this._exited) return;
       e.preventDefault(); e.stopPropagation();
-      const sel=this.term.hasSelection()?this.term.getSelection():'';
-      const canRead=!!(navigator.clipboard&&navigator.clipboard.readText);
-      UIKit.menu([
-        {id:'copy',label:TERM_MENU_COPY,disabled:sel?false:TERM_MENU_COPY_NO,onClick:()=>TermClipboard.write(sel,this.id)},
-        {id:'paste',label:TERM_MENU_PASTE,disabled:canRead?false:TERM_MENU_PASTE_NO,onClick:()=>{
-          navigator.clipboard.readText().then(text=>{if(text)this.term.paste(text)},()=>Toast.show(TERM_MENU_PASTE_DENIED,'err'));
-        }},
-        {id:'selectAll',label:TERM_MENU_SELECT_ALL,onClick:()=>this.term.selectAll()},
-        {sep:true},
-        {id:'find',label:TERM_MENU_FIND,onClick:()=>{if(window.app&&app.tool?.search.toggleSearch)app.tool.search.toggleSearch()}},
-        {id:'newTab',label:TAB_MENU_NEW,onClick:()=>{if(window.app&&app.layout?.tabOps.addTabFocused)app.layout.tabOps.addTabFocused()}},
-      ],{at:{x:e.clientX,y:e.clientY},cls:'term-menu'});
+      this._openMenu({x:e.clientX,y:e.clientY});
     });
+  }
+  _openMenu(at){ return Screens.call('uiact',this,'_openMenu',[at]) }
+  _onMark(s){
+    this.marks.push([s,this._srvAlt?null:this.term.registerMarker(0)]);
+    if(s[0]==='C') this.marksOn().catch(()=>{});
+    return true;
+  }
+  async marksOn(d){
+    await Screens.load('cmdmark');
+    CmdMarks.on(this);
+    if(d) this.marks.move(d);
   }
   open() {
     if(this._opened) return; this._opened=true;
@@ -149,6 +143,7 @@ class TerminalTool {
       // PERF 3.4.12.4: 찾기 addon 은 `search` 묶음이다 — 실렸으면 지금 붙고, 아니면 찾기 줄을 처음 열 때 붙는다.
       ()=>{if(window.app)app.tool.search.attachIfReady(this)},
       ()=>TermClipboard.attach(this.term,this.id,this),
+      ()=>this.term.parser.registerOscHandler(133,s=>this._onMark(s)),
     ];
     for(const step of steps){
       try{ step() }catch{ /* 애드온이 없는 판 — 그 기능만 빠진다 */ }
@@ -260,7 +255,7 @@ class TerminalTool {
     this._seqLive=true;
     const flag=p[8];
     this._srvAlt=!!(flag&SEQ_FLAG_ALT); if(flag&SEQ_FLAG_FULL) this._widthDebt=false;   // FR-OTR-3·9
-    if(flag&SEQ_FLAG_SNAP&&p.length>=17){ this._firstLine=dv.getUint32(9,false)*4294967296+dv.getUint32(13,false); this.history.base(this._firstLine) }   // PERF FR-TRM-5
+    if(flag&SEQ_FLAG_SNAP&&p.length>=17){ this._firstLine=dv.getUint32(9,false)*4294967296+dv.getUint32(13,false); this.history.base(this._firstLine,flag&SEQ_FLAG_MARKS) }   // PERF FR-TRM-5
     if(flag&SEQ_FLAG_SNAP&&p.length>17){
       const cwd=dec.decode(p.subarray(17));
       if(cwd!==this._cwd) this.output._onCwd(cwd);

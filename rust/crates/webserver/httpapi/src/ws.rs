@@ -28,6 +28,7 @@ const SEQ_FLAG_FULL: u8 = 1 << 0;
 const SEQ_FLAG_ALT: u8 = 1 << 1;
 /// 앞의 `OUTPUT` 이 화면 상태 스냅숏이다 (PERF D-19). FULL 과 함께 선다.
 const SEQ_FLAG_SNAP: u8 = 1 << 2;
+const SEQ_FLAG_MARKS: u8 = 1 << 3;
 
 const BAD_HANDSHAKE: &str = "websocket: the client is not using the websocket protocol: ";
 
@@ -141,6 +142,9 @@ pub(crate) fn seq_payload(offset: i64, alt: bool) -> [u8; 9] {
 pub(crate) fn snap_seq_payload(s: &ToolScreen) -> Vec<u8> {
     let mut p = seq_payload(s.end, s.alt).to_vec();
     p[8] |= SEQ_FLAG_FULL | SEQ_FLAG_SNAP;
+    if s.has_marks {
+        p[8] |= SEQ_FLAG_MARKS;
+    }
     p.extend_from_slice(&s.first_line.to_be_bytes());
     p.extend_from_slice(s.cwd.as_bytes());
     p

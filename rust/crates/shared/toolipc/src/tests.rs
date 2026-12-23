@@ -145,9 +145,10 @@ fn wire_golden() {
                 data: DATA.to_vec(),
                 end: 9,
                 first_line: 3,
+                has_marks: true,
                 rows: 24,
             }),
-            format!(r#"{{"alt":true,"cols":80,"cwd":"/w","data":"{B64}","end":9,"firstLine":3,"rows":24}}"#),
+            format!(r#"{{"alt":true,"cols":80,"cwd":"/w","data":"{B64}","end":9,"firstLine":3,"hasMarks":true,"rows":24}}"#),
         ),
         (
             "screentext-params",

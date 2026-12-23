@@ -74,17 +74,21 @@ impl Server {
     }
 
     pub(crate) async fn api_tool_marks(&self, r: &mut Req) -> Response {
-        let tool = match self.marks_target(r) {
-            Ok(t) => t,
-            Err(res) => return res,
-        };
-        match self.marks_of(r, &tool).await {
-            Ok(m) => write_json(&MarksBody {
-                supported: m.is_some(),
-                marks: m.unwrap_or_default(),
-            }),
-            Err(res) => res,
-        }
+        self.mark_list(r).await.unwrap_or_else(|res| res)
+    }
+
+    async fn mark_list(&self, r: &Req) -> Result<Response, Response> {
+        let tool = self.marks_target(r)?;
+        let from: u64 = number("from", &r.query().get_or_empty("from"))?.unwrap_or(0);
+        let marks = self.marks_of(r, &tool).await?;
+        Ok(write_json(&MarksBody {
+            supported: marks.is_some(),
+            marks: marks
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|m| m.id >= from)
+                .collect(),
+        }))
     }
 
     pub(crate) async fn api_tool_mark_output(&self, r: &mut Req) -> Response {

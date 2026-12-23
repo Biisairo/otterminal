@@ -50,13 +50,14 @@ class TermHistory {
   _buf(){ const xt=this.pane.term; return xt&&xt.buffer&&xt.buffer.active }
 
   /** 스냅숏 `SEQ` 의 첫 기록 줄 번호. 스냅숏을 다 그린 뒤 0행에 표지를 단다. */
-  base(no){
+  base(no,marks){
     const xt=this.pane.term;
     if(!xt) return;
     // 스냅숏 글자는 아직 출력 묶음(`_doFlush` 대기)에 있을 수 있다 — 먼저 xterm 에 넣어야 0행이 스냅숏 첫 줄이다.
     if(this.pane._flushScheduled) this.pane.output._doFlush();
     xt.write('',()=>{
       this._drop();
+      this.pane.marks.push([null]); if(marks) this.pane.marksOn().catch(()=>{});
       const b=this._buf();
       if(!b||b.type!=='normal') return;
       this._mark(0,no);

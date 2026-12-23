@@ -122,6 +122,7 @@ I18N.register('en', {
   'keys.group_help': 'Help',
   'keys.group_panel': 'Panels',
   'keys.group_reload': 'Reload',
+  'keys.group_term': 'Terminal',
   'keys.group_sidebar_tabs': 'List panel tabs',
   'keys.group_split': 'Split',
   'keys.group_tab': 'Tabs',

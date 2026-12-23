@@ -610,8 +610,13 @@ fn screen_tool_gives_snapshot_and_resume_offset() {
         (screen_text(&b, 0), screen_text(&b, 1)),
         ("hello".into(), "world".into())
     );
+    assert!(!s.has_marks);
     p.handle_chunk(b"1mX\x1b[?1049h");
     assert!(m.screen_tool("a", 10).unwrap().alt);
+    p.handle_chunk(b"\x1b]133;A;aid=7\x07");
+    assert!(!m.screen_tool("a", 10).unwrap().has_marks);
+    p.handle_chunk(b"\x1b]133;C;aid=7;n=1\x07");
+    assert!(m.screen_tool("a", 10).unwrap().has_marks);
 }
 
 /// read-screen 의 글자는 화면 상태에서 나온다(FR-TRM-8, D-22). 링에 남은 지운 글자는 나오지 않는다.

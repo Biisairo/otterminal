@@ -268,6 +268,8 @@ pub struct ScreenResult {
     /// 실린 가장 오래된 기록 줄의 절대 번호(줄 저장소 번호)다.
     #[serde(rename = "firstLine")]
     pub first_line: u64,
+    #[serde(rename = "hasMarks")]
+    pub has_marks: bool,
     pub rows: u16,
 }
 

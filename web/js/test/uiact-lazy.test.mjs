@@ -89,6 +89,19 @@ test('TermTransfer 껍데기: 올리기·내려받기는 uiact 를 거친다', (
   assert.deepEqual([...loads], ['uiact:_uploadFiles', 'uiact:_downloadFile']);
 });
 
+test('터미널 메뉴 껍데기: 기본 메뉴는 그 자리에서 막고 본체는 uiact 를 거친다', () => {
+  const { ctx, loads } = shell(['ui/term-pane.js'], ['TerminalTool']);
+  const p = Object.create(ctx.TerminalTool.prototype);
+  let on = null;
+  p.el = { addEventListener: (_t, f) => { on = f } };
+  p.term = {};
+  p._wireContextMenu();
+  let stopped = 0;
+  on({ clientX: 1, clientY: 2, preventDefault() { stopped++ }, stopPropagation() { stopped++ } });
+  assert.equal(stopped, 2);
+  assert.deepEqual([...loads], ['uiact:_openMenu']);
+});
+
 test('ChatController: chat 이 실리기 전에는 사람 명령 부품이 없다', () => {
   const { ctx } = shell(['core/chat-store.js', 'core/chat-controller.js', 'core/chat-window.js'], ['ChatController']);
   const c = new ctx.ChatController({});

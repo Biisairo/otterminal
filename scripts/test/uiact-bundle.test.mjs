@@ -16,7 +16,8 @@ const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
 const defs = readBundles(ROOT);
 const boot = pageScripts(html, defs);
 
-const UIACT = ['js/core/layout-dnd-move.js', 'js/core/attn-center-view.js', 'js/ui/path-suggest.js', 'js/ui/term-transfer-io.js', 'js/core/session-resume.js'];
+const UIACT = ['js/core/layout-dnd-move.js', 'js/core/attn-center-view.js', 'js/ui/path-suggest.js', 'js/ui/term-transfer-io.js', 'js/ui/term-menu.js', 'js/core/session-resume.js'];
+const CMDMARK = ['js/core/constants-cmdmark.js', 'js/ui/cmdmark.js'];
 const CHAT = ['js/core/edges-mesh.js', 'js/core/constants-chat.js', 'js/core/chat-md.js', 'js/core/chat-log.js', 'js/core/chat-mention.js', 'js/core/chat-image.js', 'js/core/chat-send.js', 'js/core/chat-acts.js', 'js/core/chat-views.js', 'js/core/chat-human.js', 'js/core/chat-window-open.js'];
 // 부팅 껍데기(동기 몫)와 부팅에 남기는 파일 — 이유는 이슈 3.4.12.10 진행 기록.
 const STAY = ['js/core/layout-dnd.js', 'js/core/attn-center.js', 'js/ui/term-transfer.js', 'js/core/chat-window.js',
@@ -25,6 +26,11 @@ const STAY = ['js/core/layout-dnd.js', 'js/core/attn-center.js', 'js/ui/term-tra
 test('[uiact] 는 사용자 동작 부품의 본체이고 부팅이 싣지 않는다', () => {
   assert.deepEqual(defs.get('uiact')?.js, UIACT);
   for (const f of UIACT) assert.ok(!boot.includes(f), '부팅이 싣는다: ' + f);
+});
+
+test('[cmdmark] 는 명령 표식의 본체이고 부팅이 싣지 않는다', () => {
+  assert.deepEqual(defs.get('cmdmark')?.js, CMDMARK);
+  for (const f of CMDMARK) assert.ok(!boot.includes(f), '부팅이 싣는다: ' + f);
 });
 
 test('[chat] 은 채팅 부품과 망 그림 계산을 담고 부팅이 싣지 않는다', () => {

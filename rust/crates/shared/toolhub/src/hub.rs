@@ -76,6 +76,7 @@ pub struct ToolScreen {
     pub rows: u16,
     pub alt: bool,
     pub first_line: u64,
+    pub has_marks: bool,
     pub cwd: String,
 }
 

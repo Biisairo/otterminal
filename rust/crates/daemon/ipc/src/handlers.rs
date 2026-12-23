@@ -294,6 +294,7 @@ pub(crate) fn screen(c: &Conn, req: &PanedRequest) -> Line {
             data: s.data,
             end: s.end,
             first_line: s.first_line,
+            has_marks: s.has_marks,
             rows: s.rows,
         },
     )

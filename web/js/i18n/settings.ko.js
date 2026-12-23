@@ -123,6 +123,7 @@ I18N.register('ko', {
   'keys.group_help': '도움말',
   'keys.group_panel': '패널',
   'keys.group_reload': '새로고침',
+  'keys.group_term': '터미널',
   'keys.group_sidebar_tabs': '목록 패널 탭',
   'keys.group_split': '분할',
   'keys.group_tab': '탭',
