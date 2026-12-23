@@ -20,7 +20,8 @@ use crate::client::{CallbackQuery, Client, Error, Message, POLL_TIMEOUT, Update,
 use crate::config::{Config, Store};
 use crate::pair::{NowFn, Pairing};
 use crate::posts::{PostMap, posts_path};
-use crate::render::{AlarmKind, Body, READ_PREFIX, fit_alarm, plain_text, read_keyboard};
+use crate::render::{AlarmKind, Body, Kind, READ_PREFIX, fit_alarm, plain_text, read_keyboard};
+use crate::texts::{Lang, Texts};
 use crate::topics::{TopicMap, topics_path};
 use crate::transcript::last_reply;
 
@@ -71,6 +72,9 @@ pub trait Host: Send + Sync {
     fn attend(&self, tool_id: &str, typed: bool);
     /// 짝맞춤으로 허용 계정이 바뀌었다.
     fn paired(&self) {}
+    fn lang(&self) -> Lang {
+        Lang::Ko
+    }
     /// 사람 참가자가 보는 채팅 (ISSUE_TREE_CHAT_SRS FR-TGT-3). 읽지 못하면 None 이다. 막힐 수 있어 작업자는
     /// 블로킹 스레드에서 부른다. 아래 채팅 연산도 같다.
     fn chat_view(&self) -> Option<ChatView> {
@@ -130,14 +134,10 @@ pub(crate) const ASK_TOOL: &str = "AskUserQuestion";
 const HTTP_TOO_MANY: i64 = 429;
 /// 채팅을 모르는 Host 의 답.
 const CHAT_UNSUPPORTED: &str = "chat unsupported";
-pub(crate) const UNSUPPORTED_BUTTON: &str = "지원하지 않는 버튼입니다.";
 const HTTP_BAD_REQUEST: i64 = 400;
 const PAIR_COMMAND: &str = "/pair";
 const START_COMMAND: &str = "/start";
 const PRIVATE_CHAT: &str = "private";
-pub(crate) const PAIR_WRONG: &str = "코드가 틀렸거나 지났습니다.";
-pub(crate) const START_HINT: &str =
-    "PC 의 설정 ▸ Telegram 에 보이는 /pair 명령을 그대로 보내면 등록됩니다.";
 
 /// 알림 재전송 전의 기다림. 시험은 자지 않는 것으로 바꾼다.
 pub(crate) type SleepFn =
@@ -224,13 +224,6 @@ impl TabState {
     }
 }
 
-const KIND_DONE: AlarmKind = AlarmKind::new("✅", "완료");
-const KIND_ERROR: AlarmKind = AlarmKind::new("❌", "오류");
-const KIND_QUESTION: AlarmKind = AlarmKind::new("❓", "질문");
-const KIND_PERMISSION: AlarmKind = AlarmKind::new("🔐", "권한 요청");
-const KIND_WAITING: AlarmKind = AlarmKind::new("⏳", "입력 대기");
-const KIND_OTHER: AlarmKind = AlarmKind::new("🔔", "알림");
-
 /// 알람 사유와 직전 hook 으로 종류와 내용을 정한다. ts 가 None 이면 hook 이 없는 에이전트다
 /// (FR-TGB-52·59).
 fn classify(reason: &str, ts: Option<&TabState>) -> (AlarmKind, Body) {
@@ -239,28 +232,37 @@ fn classify(reason: &str, ts: Option<&TabState>) -> (AlarmKind, Body) {
     match reason {
         "done" => {
             if ts.failed {
-                return (KIND_ERROR, Body::Plain(ts.failure.clone()));
+                return (AlarmKind::new(Kind::Error), Body::Plain(ts.failure.clone()));
             }
             if ts.transcript.is_empty() {
-                return (KIND_DONE, Body::None);
+                return (AlarmKind::new(Kind::Done), Body::None);
             }
-            (KIND_DONE, Body::Reply(last_reply(&ts.transcript)))
+            (
+                AlarmKind::new(Kind::Done),
+                Body::Reply(last_reply(&ts.transcript)),
+            )
         }
         "waiting" => {
             if let Some(p) = &ts.perm
                 && p.tool != ASK_TOOL
             {
-                let mut k = KIND_PERMISSION;
+                let mut k = AlarmKind::new(Kind::Permission);
                 k.tool = p.tool.clone();
                 let summary = crate::render::perm_summary(&p.input, &p.detail);
                 return (k, Body::Code(summary));
             }
             if ts.ask.is_some() || ts.perm.is_some() {
-                return (KIND_QUESTION, Body::Question(question_input(ts)));
+                return (
+                    AlarmKind::new(Kind::Question),
+                    Body::Question(question_input(ts)),
+                );
             }
-            (KIND_WAITING, Body::Plain(ts.notice.clone()))
+            (
+                AlarmKind::new(Kind::Waiting),
+                Body::Plain(ts.notice.clone()),
+            )
         }
-        _ => (KIND_OTHER, Body::None),
+        _ => (AlarmKind::new(Kind::Other), Body::None),
     }
 }
 
@@ -347,6 +349,10 @@ impl Bridge {
 
     pub fn pairing(&self) -> &Pairing {
         &self.pair
+    }
+
+    pub(crate) fn tx(&self) -> &'static Texts {
+        self.host.lang().texts()
     }
 
     pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, State> {
@@ -591,37 +597,26 @@ impl Bridge {
             if self.pair.redeem(code) {
                 if let Err(e) = self.st.set_user(from_id) {
                     infof!(None, "telegram: 짝맞춤 저장 실패 from={from_id}: {e}");
-                    self.reply(
-                        &c,
-                        &m,
-                        "코드는 맞았지만 등록을 저장하지 못했습니다. PC 에서 새 코드를 받아 다시 시도하세요.",
-                    )
-                    .await;
+                    self.reply(&c, &m, self.tx().pair_save_failed).await;
                     return;
                 }
                 c.user_id = from_id;
                 self.host.paired();
                 // CHAT_TELEGRAM_UX_SRS FR-CTU-21: 채팅 토픽이 켜져 있으면 메뉴 키보드도 단다.
                 let kb = if c.topics_active() {
-                    menu::menu_keyboard()
+                    menu::menu_keyboard(self.tx())
                 } else {
                     Value::Null
                 };
-                self.menu_send(
-                    &c,
-                    "등록했습니다. 이제 이 대화방으로 알림을 보냅니다.",
-                    kb,
-                    false,
-                )
-                .await;
+                self.menu_send(&c, self.tx().paired, kb, false).await;
                 return;
             }
             infof!(None, "telegram: 짝맞춤 실패 from={from_id}");
             if owner || (live && m.chat.kind == PRIVATE_CHAT) {
                 let text = if code.is_empty() {
-                    START_HINT
+                    self.tx().start_hint
                 } else {
-                    PAIR_WRONG
+                    self.tx().pair_wrong
                 };
                 self.reply(&c, &m, text).await;
             }
@@ -641,7 +636,7 @@ impl Bridge {
         if self.menu_message(&c, &m).await {
             return;
         }
-        self.reply(&c, &m, "이 봇은 알림만 보냅니다.").await;
+        self.reply(&c, &m, self.tx().alarm_only).await;
     }
 
     /// `[✓ 읽음]` (FR-TGB-58a). 그 밖의 버튼은 로딩으로 멈추지 않게 답만 한다 (FR-TGB-14).
@@ -664,12 +659,12 @@ impl Bridge {
         let tool = match q.data.strip_prefix(READ_PREFIX) {
             Some(t) if !t.is_empty() => t.to_owned(),
             _ => {
-                self.answer(c, &q.id, UNSUPPORTED_BUTTON).await;
+                self.answer(c, &q.id, self.tx().unsupported_button).await;
                 return;
             }
         };
         self.host.attend(&tool, false);
-        self.answer(c, &q.id, "읽음").await;
+        self.answer(c, &q.id, self.tx().read).await;
         // 걷지 못하면 목록에 남겨 해제 때 다시 걷는다 (FR-ATF-41).
         if let Some(m) = &q.message
             && self.drop_button(c, m.chat.id, m.message_id).await.is_ok()
@@ -689,12 +684,13 @@ impl Bridge {
         // classify 는 transcript 를 읽으므로 잠금 밖에서 사본으로 한다 (FR-ATF-43 · FR-RD3-40).
         let snap = self.lock().tabs.get(tool_id).cloned();
         let (kind, body) = classify(reason, snap.as_ref());
-        let text = fit_alarm(&kind, &self.host.location(tool_id), &body);
+        let tx = self.tx();
+        let text = fit_alarm(&kind, &self.host.location(tool_id), &body, tx);
         let mut p = Map::new();
         p.insert("chat_id".into(), json!(c.user_id));
         p.insert("text".into(), json!(text));
         p.insert("parse_mode".into(), json!("HTML"));
-        let kb = read_keyboard(tool_id);
+        let kb = read_keyboard(tool_id, tx);
         if let Some(kb) = &kb {
             p.insert("reply_markup".into(), kb.clone());
         }

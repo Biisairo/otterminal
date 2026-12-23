@@ -1,11 +1,11 @@
 //! ISSUE_TREE_CHAT_SRS FR-TGT-6·9·10 — 토픽의 단추와 글을 방으로 받는다.
 
 use super::*;
-use crate::bridge::UNSUPPORTED_BUTTON;
 use crate::bridge::chatrig::*;
-use crate::bridge::mirror::{JOIN_PREFIX, LEAVE_PREFIX, PEOPLE_PREFIX, PEOPLE_TEXT};
+use crate::bridge::mirror::{JOIN_PREFIX, LEAVE_PREFIX, PEOPLE_PREFIX};
 use crate::bridge::{ChatPerson, ChatPost, ChatRoom, Item};
 use crate::client::{CallbackQuery, Chat, Message, Update, User};
+use crate::texts::KO;
 use serde_json::{Value, json};
 
 const OTHER: i64 = 77;
@@ -125,11 +125,11 @@ async fn buttons_join_and_leave() {
     let r = ready(false).await;
     r.tg_press(ME, &format!("{JOIN_PREFIX}{THREAD}")).await;
     assert_eq!(r.joins(), vec![("r1".to_string(), true)]);
-    assert_eq!(r.answer(), JOINED_ANSWER);
+    assert_eq!(r.answer(), KO.joined_answer);
     assert_eq!(r.queued(), 1, "맞추기를 넣지 않았다");
     r.tg_press(ME, &format!("{LEAVE_PREFIX}{THREAD}")).await;
     assert_eq!(r.joins()[1], ("r1".to_string(), false));
-    assert_eq!(r.answer(), LEFT_ANSWER);
+    assert_eq!(r.answer(), KO.left_answer);
 }
 
 /// 처리하지 못하면 그렇게 답하고, 모르는 토픽·꺼진 채팅 토픽의 단추는 지원하지 않는다고 답한다.
@@ -138,7 +138,7 @@ async fn button_failures() {
     let r = ready(false).await;
     *r.host.fail.lock().unwrap() = true;
     r.tg_press(ME, &format!("{JOIN_PREFIX}{THREAD}")).await;
-    assert_eq!(r.answer(), BUTTON_FAILED);
+    assert_eq!(r.answer(), KO.button_failed);
     *r.host.fail.lock().unwrap() = false;
     r.tg_press(ME, &format!("{JOIN_PREFIX}999")).await;
     assert_eq!(r.answer(), "지원하지 않는 버튼입니다.");
@@ -231,7 +231,7 @@ async fn not_joined_or_failed_send_replies() {
     let r = ready(true).await;
     *r.host.fail.lock().unwrap() = true;
     r.tg_msg(msg(ME, THREAD, "hi")).await;
-    assert_eq!(r.replies()[0]["text"], SEND_FAILED_REPLY);
+    assert_eq!(r.replies()[0]["text"], KO.send_failed);
 }
 
 fn from_tg(thread: i64, extra: Value) -> Message {
@@ -282,7 +282,7 @@ async fn unsupported_kinds_are_answered() {
         assert!(r.sends().is_empty());
         let rep = r.replies();
         assert_eq!(rep.len(), 1);
-        assert_eq!(rep[0]["text"], crate::bridge::image::IMAGE_TYPE_REPLY);
+        assert_eq!(rep[0]["text"], KO.image_type);
     }
 }
 
@@ -320,7 +320,7 @@ async fn unsupported_with_caption_sends_text() {
     r.tg_msg(from_tg(THREAD, kinds[0].clone())).await;
     let rep = r.replies();
     assert_eq!(rep.len(), 1);
-    assert_eq!(rep[0]["text"], SEND_FAILED_REPLY);
+    assert_eq!(rep[0]["text"], KO.send_failed);
 }
 
 /// FR-URT-42: 토픽 이름 바꾸기 같은 서비스 글에는 답하지 않는다.
@@ -389,7 +389,7 @@ async fn pending_survives_failure() {
     let data = press_data(&r.replies()[0]);
     *r.host.fail.lock().unwrap() = true;
     r.tg_press(ME, &data).await;
-    assert_eq!(r.answer(), BUTTON_FAILED);
+    assert_eq!(r.answer(), KO.button_failed);
     assert!(r.sends().is_empty());
     *r.host.fail.lock().unwrap() = false;
     r.tg_press(ME, &data).await;
@@ -455,9 +455,9 @@ async fn join_and_send_rejects_unknown() {
     let data = press_data(&r.replies()[0]);
     r.tg_press(OTHER, &data).await;
     r.tg_press(ME, "cs:4242:900").await;
-    assert_eq!(r.answer(), UNSUPPORTED_BUTTON);
+    assert_eq!(r.answer(), KO.unsupported_button);
     r.tg_press(ME, "cs:x").await;
-    assert_eq!(r.answer(), UNSUPPORTED_BUTTON);
+    assert_eq!(r.answer(), KO.unsupported_button);
     assert!(r.sends().is_empty() && r.joins().is_empty());
 }
 
@@ -471,10 +471,7 @@ async fn other_messages_keep_old_reply() {
     r.tg_msg(msg(ME, THREAD, "")).await;
     assert!(r.sends().is_empty());
     let texts: Vec<Value> = r.replies().iter().map(|b| b["text"].clone()).collect();
-    assert_eq!(
-        texts,
-        vec![crate::bridge::menu::MENU_TEXT, "이 봇은 알림만 보냅니다."]
-    );
+    assert_eq!(texts, vec![KO.menu_text, "이 봇은 알림만 보냅니다."]);
 }
 
 /// NFR-ITH-4: 채팅 토픽이 꺼져 있으면 토픽 글도 지금처럼 안내만 한다.
@@ -542,7 +539,7 @@ async fn people_button_lists_members() {
             "<b>참가자 3명</b>\n• {ME_NAME} (나) · 사람\n• 빌드 · 에이전트\n• linux › User · 사람"
         )
     );
-    assert_eq!(r.answer(), PEOPLE_TEXT);
+    assert_eq!(r.answer(), KO.people);
 }
 
 /// CHAT_TELEGRAM_UX_SRS V-CTU-72: 모르는 토픽이나 방 보기 없음은 실패로 답하고 글을 보내지 않는다.
@@ -554,11 +551,11 @@ async fn people_button_failures() {
     r.reset();
     r.tg_press(ME, &format!("{PEOPLE_PREFIX}4242")).await;
     assert!(r.replies().is_empty());
-    assert_eq!(r.answer(), UNSUPPORTED_BUTTON);
+    assert_eq!(r.answer(), KO.unsupported_button);
     r.set_rooms(None);
     r.tg_press(ME, &format!("{PEOPLE_PREFIX}{THREAD}")).await;
     assert!(r.replies().is_empty());
-    assert_eq!(r.answer(), BUTTON_FAILED);
+    assert_eq!(r.answer(), KO.button_failed);
 }
 
 fn reply_to(id: i64, text: &str) -> Message {

@@ -15,22 +15,16 @@ use super::{Bridge, CALL_TIMEOUT, HTTP_BAD_REQUEST, HTTP_TOO_MANY, Item, Sent};
 use crate::client::{Error, with_deadline};
 use crate::config::Config;
 use crate::render::{MESSAGE_MAX, cut_units, esc};
+use crate::texts::Texts;
 use crate::topics::Topic;
 
 /// 토픽 이름의 상한(글자). Bot API createForumTopic 의 name 은 1~128자다.
 pub(crate) const TOPIC_NAME_MAX: usize = 128;
-/// 이름이 빈 방의 토픽 이름.
-pub(crate) const UNNAMED_TOPIC: &str = "채팅";
 /// 고정 글 단추의 데이터 접두. 뒤에 토픽 thread id 가 붙는다 (FR-TGT-6).
 pub(crate) const JOIN_PREFIX: &str = "cj:";
 pub(crate) const LEAVE_PREFIX: &str = "cl:";
 /// 안내 글의 `[참가자]` 단추 (CHAT_TELEGRAM_UX_SRS FR-CTU-70).
 pub(crate) const PEOPLE_PREFIX: &str = "cp:";
-pub(crate) const PEOPLE_TEXT: &str = "참가자";
-const JOIN_TEXT: &str = "들어가기";
-const LEAVE_TEXT: &str = "나가기";
-const JOINED_TEXT: &str = "들어가 있음";
-const NOT_JOINED_TEXT: &str = "들어가 있지 않음";
 /// 다른 노드 참가자 이름의 나눔 (FR-CUX-9). 웹 카탈로그 `chat.name_remote` 와 같다.
 const REMOTE_SEP: &str = " › ";
 /// 참가자 하나의 id 와 표시 이름 (FR-CUX-9).
@@ -82,28 +76,24 @@ pub(crate) fn node_of(id: &str) -> &str {
     id.rfind('-').map_or("", |i| &id[..i])
 }
 
-/// 토픽 이름. 비면 [`UNNAMED_TOPIC`], 길면 [`TOPIC_NAME_MAX`] 글자에서 자른다.
-pub(crate) fn topic_name(name: &str) -> String {
+/// 토픽 이름. 비면 `unnamed_topic`, 길면 [`TOPIC_NAME_MAX`] 글자에서 자른다.
+pub(crate) fn topic_name(name: &str, tx: &Texts) -> String {
     let n = name.trim();
     if n.is_empty() {
-        return UNNAMED_TOPIC.to_owned();
+        return tx.unnamed_topic.to_owned();
     }
     n.chars().take(TOPIC_NAME_MAX).collect()
 }
 
 /// 토픽 안내 글 (FR-TGT-5): 이름 · 목적 · 참가자 수 · 들어가 있는지. Telegram HTML 이다.
-pub(crate) fn pin_text(r: &ChatRoom) -> String {
-    let mut s = format!("<b>{}</b>\n", esc(&topic_name(&r.name)));
+pub(crate) fn pin_text(r: &ChatRoom, tx: &Texts) -> String {
+    let mut s = format!("<b>{}</b>\n", esc(&topic_name(&r.name, tx)));
     if !r.purpose.trim().is_empty() {
         s.push_str(&esc(r.purpose.trim()));
         s.push('\n');
     }
-    let state = if r.joined {
-        JOINED_TEXT
-    } else {
-        NOT_JOINED_TEXT
-    };
-    s.push_str(&format!("참가자 {}명 · {state}", r.members));
+    let state = if r.joined { tx.joined } else { tx.not_joined };
+    s.push_str(&format!("{} · {state}", (tx.people_count)(r.members)));
     s
 }
 
@@ -113,8 +103,6 @@ const TOPIC_MISSING: &[&str] = &[
     "TOPIC_ID_INVALID",
     "TOPIC_DELETED",
 ];
-const REASON_LIMIT: &str = "Telegram 이 잠시 요청을 막았습니다";
-const REASON_UNREACHED: &str = "Telegram 에 닿지 못했습니다";
 
 /// 토픽이 없어졌다는 오류인가 (FR-TGT-11). 사용자가 토픽을 지웠거나 Telegram 이 치웠다.
 pub(crate) fn topic_missing(e: &Error) -> bool {
@@ -124,14 +112,14 @@ pub(crate) fn topic_missing(e: &Error) -> bool {
 }
 
 /// 안내 글의 단추. 들어가 있으면 `[나가기]`, 아니면 `[들어가기]` 이고, 옆에 `[참가자]` 가 있다 (FR-TGT-5·6, FR-CTU-70).
-pub(crate) fn pin_keyboard(thread: i64, joined: bool) -> Value {
+pub(crate) fn pin_keyboard(thread: i64, joined: bool, tx: &Texts) -> Value {
     let (text, prefix) = if joined {
-        (LEAVE_TEXT, LEAVE_PREFIX)
+        (tx.leave, LEAVE_PREFIX)
     } else {
-        (JOIN_TEXT, JOIN_PREFIX)
+        (tx.join, JOIN_PREFIX)
     };
     json!({"inline_keyboard": [[{"text": text, "callback_data": format!("{prefix}{thread}")},
-        {"text": PEOPLE_TEXT, "callback_data": format!("{PEOPLE_PREFIX}{thread}")}]]})
+        {"text": tx.people, "callback_data": format!("{PEOPLE_PREFIX}{thread}")}]]})
 }
 
 pub(crate) struct TopicFail {
@@ -140,11 +128,11 @@ pub(crate) struct TopicFail {
     told: bool,
 }
 
-fn fail_reason(e: &Error) -> String {
+fn fail_reason(e: &Error, tx: &Texts) -> String {
     match e.api() {
-        Some(a) if a.code == HTTP_TOO_MANY => REASON_LIMIT.to_owned(),
+        Some(a) if a.code == HTTP_TOO_MANY => tx.reason_limit.to_owned(),
         Some(a) => a.description.clone(),
-        None => REASON_UNREACHED.to_owned(),
+        None => tx.reason_unreached.to_owned(),
     }
 }
 
@@ -197,10 +185,11 @@ impl Bridge {
     }
 
     fn topic_failed(&self, r: &ChatRoom, e: &Error) {
-        let reason = fail_reason(e);
+        let tx = self.tx();
+        let reason = fail_reason(e, tx);
         let mut g = self.lock();
         if g.topic_fails.get(&r.id).is_none_or(|f| f.reason != reason) {
-            let name = topic_name(&r.name);
+            let name = topic_name(&r.name, tx);
             let fail = TopicFail {
                 name,
                 reason,
@@ -211,6 +200,7 @@ impl Bridge {
     }
 
     async fn tell_topic_fails(&self, c: &Config) {
+        let tx = self.tx();
         let mut groups: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
         for (id, f) in self.lock().topic_fails.iter().filter(|(_, f)| !f.told) {
             let names = groups.entry(f.reason.clone()).or_default();
@@ -219,11 +209,9 @@ impl Bridge {
         for (reason, rooms) in groups {
             let names: Vec<&str> = rooms.iter().map(|(_, n)| n.as_str()).collect();
             let text = cut_units(
-                &format!(
-                    "토픽을 만들지 못했습니다: {}\n이유: {reason}",
-                    names.join(", ")
-                ),
+                &(tx.topic_failed)(&names.join(", "), &reason),
                 MESSAGE_MAX / 2,
+                tx,
             );
             let p = json!({"chat_id": c.user_id, "text": text});
             if let Err(e) = self.call_in(c, Lane::Chat, "sendMessage", &p).await {
@@ -240,8 +228,9 @@ impl Bridge {
     }
 
     async fn sync_room(&self, c: &Config, r: &ChatRoom) {
-        let name = topic_name(&r.name);
-        let text = pin_text(r);
+        let tx = self.tx();
+        let name = topic_name(&r.name, tx);
+        let text = pin_text(r, tx);
         let Some(mut t) = self.topics.get(&r.id) else {
             self.open_topic(c, r, name, text).await;
             return;
@@ -266,7 +255,7 @@ impl Bridge {
             }
         } else if t.pin_text != text {
             let p = json!({"chat_id": c.user_id, "message_id": t.pin_id, "text": text,
-                "parse_mode": "HTML", "reply_markup": pin_keyboard(t.thread_id, r.joined)});
+                "parse_mode": "HTML", "reply_markup": pin_keyboard(t.thread_id, r.joined, tx)});
             match self.call_in(c, Lane::Chat, "editMessageText", &p).await {
                 Ok(()) => {
                     t.pin_text = text;
@@ -284,8 +273,9 @@ impl Bridge {
     /// 토픽이 없어졌다 — 짝을 지우고 다시 만든다 (FR-TGT-11). 방에는 아무 영향이 없다.
     async fn reopen_topic(&self, c: &Config, r: &ChatRoom, e: &Error) {
         infof!(None, "telegram: 토픽이 없어져 다시 만든다: {e}");
+        let tx = self.tx();
         if self.forget_topic(&r.id).is_ok() {
-            self.open_topic(c, r, topic_name(&r.name), pin_text(r))
+            self.open_topic(c, r, topic_name(&r.name, tx), pin_text(r, tx))
                 .await;
         }
     }
@@ -328,7 +318,7 @@ impl Bridge {
     /// 안내 글을 올린다. 고정하지 않는다 (CHAT_TELEGRAM_UX_SRS FR-CTU-40). 올린 글의 id 를 돌려준다.
     async fn post_pin(&self, c: &Config, thread: i64, joined: bool, text: &str) -> Option<i64> {
         let p = json!({"chat_id": c.user_id, "message_thread_id": thread, "text": text,
-            "parse_mode": "HTML", "reply_markup": pin_keyboard(thread, joined),
+            "parse_mode": "HTML", "reply_markup": pin_keyboard(thread, joined, self.tx()),
             "disable_notification": true});
         self.enter(c, Lane::Chat).await.ok()?;
         let cl = self.client(c);

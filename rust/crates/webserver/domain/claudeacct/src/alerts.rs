@@ -89,6 +89,36 @@ impl Alert {
             _ => String::new(),
         }
     }
+
+    pub fn text_en(&self) -> String {
+        match self.kind.as_str() {
+            ALERT_AUTOSWITCH => format!(
+                "Claude account switched automatically: {} → {} ({})",
+                self.from, self.to, self.trigger
+            ),
+            ALERT_NEAR_LIMIT => format!(
+                "Claude account near its limit: the {} window of {} reached the line and no account is left to switch to",
+                self.window, self.name
+            ),
+            ALERT_ALL_EXHAUSTED if self.reset_available => {
+                "Claude accounts: every account has reached its limit. A limit reset is available"
+                    .to_owned()
+            }
+            ALERT_ALL_EXHAUSTED => {
+                "Claude accounts: every account has reached its limit".to_owned()
+            }
+            ALERT_RELOGIN => format!("Claude account {}: sign in again", self.name),
+            ALERT_LOGIN_EXPIRING => format!(
+                "Claude account {}: the sign-in expires soon ({})",
+                self.name,
+                local_day(self.expires_at)
+            ),
+            ALERT_AUTOSWITCH_STOPPED => {
+                "Claude automatic switching is off because cswap auto is running".to_owned()
+            }
+            _ => String::new(),
+        }
+    }
 }
 
 impl Auto {

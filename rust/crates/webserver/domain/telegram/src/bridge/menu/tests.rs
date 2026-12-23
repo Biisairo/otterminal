@@ -3,6 +3,7 @@
 use super::*;
 use crate::bridge::chatrig::*;
 use crate::client::{CallbackQuery, Chat, Message, Update, User};
+use crate::texts::{KO, Lang};
 use serde_json::Value;
 use time::Duration as TimeDuration;
 
@@ -131,8 +132,8 @@ async fn general_message_gets_menu_keyboard() {
     let r = ready(true).await;
     r.say("안녕").await;
     let s = r.last_send();
-    assert_eq!(s["text"], MENU_TEXT);
-    assert_eq!(keyboard_texts(&s), vec![MENU_CREATE, MENU_WHO]);
+    assert_eq!(s["text"], KO.menu_text);
+    assert_eq!(keyboard_texts(&s), vec![KO.menu_create, KO.menu_who]);
     assert_eq!(s["reply_markup"]["is_persistent"], true);
 }
 
@@ -140,13 +141,13 @@ async fn general_message_gets_menu_keyboard() {
 #[tokio::test]
 async fn create_room_asks_name_then_purpose() {
     let r = ready(true).await;
-    r.say(MENU_CREATE).await;
+    r.say(KO.menu_create).await;
     let s = r.last_send();
-    assert_eq!(s["text"], ASK_NAME);
+    assert_eq!(s["text"], KO.ask_name);
     assert_eq!(s["reply_markup"]["force_reply"], true);
     r.say("배포").await;
     let s = r.last_send();
-    assert_eq!(s["text"], ASK_PURPOSE);
+    assert_eq!(s["text"], KO.ask_purpose);
     assert_eq!(inline_data(&s), vec![SKIP_DATA]);
     let _ = r.queued();
     r.say("배포 점검").await;
@@ -162,14 +163,14 @@ async fn create_room_asks_name_then_purpose() {
         1,
         "입력이 끝났는데 또 만들었다"
     );
-    assert_eq!(r.last_send()["text"], MENU_TEXT);
+    assert_eq!(r.last_send()["text"], KO.menu_text);
 }
 
 /// V-CTU-23: `[건너뛰기]` 는 목적을 비운다.
 #[tokio::test]
 async fn skip_purpose_creates_with_empty_purpose() {
     let r = ready(true).await;
-    r.say(MENU_CREATE).await;
+    r.say(KO.menu_create).await;
     r.say("배포").await;
     r.press(SKIP_DATA).await;
     assert_eq!(
@@ -184,7 +185,7 @@ async fn skip_without_pending_does_nothing() {
     let r = ready(true).await;
     r.press(SKIP_DATA).await;
     assert!(r.host.creates.lock().unwrap().is_empty());
-    assert_eq!(r.last_answer(), MENU_EXPIRED);
+    assert_eq!(r.last_answer(), KO.menu_expired);
 }
 
 /// V-CTU-24: 만들기 실패를 답한다.
@@ -192,11 +193,11 @@ async fn skip_without_pending_does_nothing() {
 async fn create_failure_is_reported() {
     let r = ready(true).await;
     *r.host.fail.lock().unwrap() = true;
-    r.say(MENU_CREATE).await;
+    r.say(KO.menu_create).await;
     r.say("배포").await;
     r.press(SKIP_DATA).await;
     let t = r.last_send()["text"].as_str().unwrap().to_owned();
-    assert!(t.starts_with(CREATE_FAILED), "{t}");
+    assert!(t.starts_with(KO.create_failed), "{t}");
     assert!(t.contains("no_such_room"), "{t}");
 }
 
@@ -204,12 +205,12 @@ async fn create_failure_is_reported() {
 #[tokio::test]
 async fn pending_expires() {
     let r = ready(true).await;
-    r.say(MENU_CREATE).await;
+    r.say(KO.menu_create).await;
     r.b.lock()
         .menu
         .age_pending(MENU_PENDING_TTL + TimeDuration::seconds(1));
     r.say("배포").await;
-    assert_eq!(r.last_send()["text"], MENU_TEXT);
+    assert_eq!(r.last_send()["text"], KO.menu_text);
     assert!(r.host.creates.lock().unwrap().is_empty());
 }
 
@@ -218,11 +219,11 @@ async fn pending_expires() {
 async fn menu_button_cancels_pending() {
     let r = ready(true).await;
     r.set_online(Vec::new());
-    r.say(MENU_CREATE).await;
-    r.say(MENU_WHO).await;
-    assert_eq!(r.last_send()["text"], WHO_EMPTY);
+    r.say(KO.menu_create).await;
+    r.say(KO.menu_who).await;
+    assert_eq!(r.last_send()["text"], KO.who_empty);
     r.say("배포").await;
-    assert_eq!(r.last_send()["text"], MENU_TEXT);
+    assert_eq!(r.last_send()["text"], KO.menu_text);
     assert!(r.host.creates.lock().unwrap().is_empty());
 }
 
@@ -235,7 +236,7 @@ async fn who_lists_online_by_node() {
         online(REMOTE, "linux › User", "linux", true),
         online(AGENT, "빌드", "mac", false),
     ]);
-    r.say(MENU_WHO).await;
+    r.say(KO.menu_who).await;
     let s = r.last_send();
     let text = s["text"].as_str().unwrap();
     assert!(!text.contains(ME_NAME), "{text}");
@@ -247,13 +248,44 @@ async fn who_lists_online_by_node() {
     assert_eq!(inline_data(&s).len(), 2);
 }
 
+#[tokio::test]
+async fn who_buttons_carry_names_only() {
+    let r = ready(true).await;
+    r.set_online(vec![online(AGENT, "빌드", "mac", false)]);
+    r.say(KO.menu_who).await;
+    let s = r.last_send();
+    let text = s["text"].as_str().unwrap();
+    assert!(
+        text.starts_with("<b>접속자</b>\n누르면 개인채팅을 엽니다\n"),
+        "{text}"
+    );
+    assert_eq!(s["reply_markup"]["inline_keyboard"][0][0]["text"], "빌드");
+}
+
+#[tokio::test]
+async fn menu_follows_english_and_takes_both_keyboards() {
+    let r = ready(true).await;
+    *r.host.lang.lock().unwrap() = Lang::En;
+    r.set_online(Vec::new());
+    r.say("hello").await;
+    assert_eq!(keyboard_texts(&r.last_send()), vec!["New room", "Online"]);
+    for create in ["New room", "방 만들기"] {
+        r.say(create).await;
+        assert_eq!(r.last_send()["text"], "Send a name for the new room.");
+    }
+    for who in ["접속자", "Online"] {
+        r.say(who).await;
+        assert_eq!(r.last_send()["text"], "No one is online.");
+    }
+}
+
 /// V-CTU-26: 아무도 없으면 그렇게 답한다.
 #[tokio::test]
 async fn who_empty() {
     let r = ready(true).await;
     r.set_online(vec![online(ME_ID, ME_NAME, "mac", true)]);
-    r.say(MENU_WHO).await;
-    assert_eq!(r.last_send()["text"], WHO_EMPTY);
+    r.say(KO.menu_who).await;
+    assert_eq!(r.last_send()["text"], KO.who_empty);
 }
 
 /// V-CTU-26: 단추는 상한까지만이다.
@@ -264,7 +296,7 @@ async fn who_caps_buttons() {
         .map(|i| online(&format!("fpA-a{i}"), &format!("a{i}"), "mac", false))
         .collect();
     r.set_online(many);
-    r.say(MENU_WHO).await;
+    r.say(KO.menu_who).await;
     assert_eq!(inline_data(&r.last_send()).len(), MENU_WHO_MAX);
 }
 
@@ -273,7 +305,7 @@ async fn who_caps_buttons() {
 async fn direct_button_opens_direct() {
     let r = ready(true).await;
     r.set_online(vec![online(AGENT, "빌드", "mac", false)]);
-    r.say(MENU_WHO).await;
+    r.say(KO.menu_who).await;
     let first = inline_data(&r.last_send())[0].clone();
     let _ = r.queued();
     r.press(&first).await;
@@ -281,23 +313,23 @@ async fn direct_button_opens_direct() {
         r.host.directs.lock().unwrap().clone(),
         vec![AGENT.to_string()]
     );
-    assert_eq!(r.last_answer(), DIRECT_OPENED);
+    assert_eq!(r.last_answer(), KO.direct_opened);
     assert_eq!(r.queued(), 1, "맞추기를 넣지 않았다");
-    r.say(MENU_WHO).await;
+    r.say(KO.menu_who).await;
     r.press(&first).await;
     assert_eq!(
         r.host.directs.lock().unwrap().len(),
         1,
         "낡은 단추로 열었다"
     );
-    assert_eq!(r.last_answer(), WHO_STALE);
+    assert_eq!(r.last_answer(), KO.who_stale);
 }
 
 /// FR-CTU-27: 허용 계정이 아니면 답하지 않는다.
 #[tokio::test]
 async fn stranger_is_ignored() {
     let r = ready(true).await;
-    let mut m = msg(MENU_CREATE);
+    let mut m = msg(KO.menu_create);
     m.from = Some(User {
         id: 77,
         ..User::default()

@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::bridge::chatrig::*;
+use crate::texts::{KO, Lang};
 
 const NOT_FOUND: &str =
     r#"{"ok":false,"error_code":400,"description":"Bad Request: TOPIC_ID_INVALID"}"#;
@@ -29,9 +30,9 @@ async fn new_room_opens_topic_and_pin() {
     assert!(text.contains("<b>설계</b>"), "{text}");
     assert!(text.contains("설계 논의"), "{text}");
     assert!(text.contains("참가자 3명"), "{text}");
-    assert!(text.contains(NOT_JOINED_TEXT), "{text}");
+    assert!(text.contains(KO.not_joined), "{text}");
     let btn = &send["reply_markup"]["inline_keyboard"][0][0];
-    assert_eq!(btn["text"], JOIN_TEXT);
+    assert_eq!(btn["text"], KO.join);
     assert_eq!(btn["callback_data"], format!("{JOIN_PREFIX}{thread}"));
     let t = r.map().get("r1").expect("짝을 저장하지 않았다");
     assert_eq!(t.thread_id, thread);
@@ -52,6 +53,23 @@ async fn unchanged_rooms_send_nothing() {
     r.reset();
     r.sync().await;
     assert!(r.methods().is_empty(), "{:?}", r.methods());
+}
+
+#[tokio::test]
+async fn pin_follows_language() {
+    let r = rig().await;
+    r.set_rooms(Some(vec![room("r1", "설계", true)]));
+    r.sync().await;
+    r.reset();
+    *r.host.lang.lock().unwrap() = Lang::En;
+    r.sync().await;
+    assert_eq!(r.methods(), ["editMessageText"]);
+    let b = &r.calls()[0].body;
+    let text = b["text"].as_str().unwrap();
+    assert!(text.ends_with("3 participants · joined"), "{text}");
+    let row = &b["reply_markup"]["inline_keyboard"][0];
+    assert_eq!(row[0]["text"], "Leave");
+    assert_eq!(row[1]["text"], "Participants");
 }
 
 /// FR-TGT-3·5: 이름이 바뀌면 토픽 이름을, 들어감·참가자 수가 바뀌면 고정 글과 단추를 고친다.
@@ -78,9 +96,9 @@ async fn changes_edit_topic_and_pin() {
     assert_eq!(b["parse_mode"], "HTML");
     let text = b["text"].as_str().unwrap();
     assert!(text.contains("참가자 4명"), "{text}");
-    assert!(text.contains(JOINED_TEXT), "{text}");
+    assert!(text.contains(KO.joined), "{text}");
     let btn = &b["reply_markup"]["inline_keyboard"][0][0];
-    assert_eq!(btn["text"], LEAVE_TEXT);
+    assert_eq!(btn["text"], KO.leave);
     assert_eq!(
         btn["callback_data"],
         format!("{LEAVE_PREFIX}{}", THREAD_BASE + 1)
@@ -246,11 +264,11 @@ fn display_names() {
 /// 토픽 이름은 비면 기본 이름, 길면 128자에서 자른다. 단추 데이터는 64바이트 안이다.
 #[test]
 fn topic_name_and_button_limits() {
-    assert_eq!(topic_name("  "), UNNAMED_TOPIC);
-    assert_eq!(topic_name(" 설계 "), "설계");
+    assert_eq!(topic_name("  ", &KO), KO.unnamed_topic);
+    assert_eq!(topic_name(" 설계 ", &KO), "설계");
     let long: String = "가".repeat(TOPIC_NAME_MAX + 10);
-    assert_eq!(topic_name(&long).chars().count(), TOPIC_NAME_MAX);
-    let kb = pin_keyboard(i64::MAX, false);
+    assert_eq!(topic_name(&long, &KO).chars().count(), TOPIC_NAME_MAX);
+    let kb = pin_keyboard(i64::MAX, false, &KO);
     let data = kb["inline_keyboard"][0][0]["callback_data"]
         .as_str()
         .unwrap();
@@ -262,10 +280,10 @@ fn topic_name_and_button_limits() {
 fn pin_text_escapes() {
     let mut r = room("r1", "<a&b>", true);
     r.purpose = String::new();
-    let t = pin_text(&r);
+    let t = pin_text(&r, &KO);
     assert_eq!(
         t,
-        format!("<b>&lt;a&amp;b&gt;</b>\n참가자 3명 · {JOINED_TEXT}")
+        format!("<b>&lt;a&amp;b&gt;</b>\n참가자 3명 · {}", KO.joined)
     );
 }
 
@@ -373,11 +391,11 @@ async fn alarms_stay_outside_topics() {
 /// CHAT_TELEGRAM_UX_SRS V-CTU-70: 안내 글 단추 줄은 들어가기/나가기와 참가자 둘이다.
 #[test]
 fn pin_keyboard_has_people_button() {
-    let kb = pin_keyboard(7, true);
+    let kb = pin_keyboard(7, true, &KO);
     let row = kb["inline_keyboard"][0].as_array().unwrap();
     assert_eq!(row.len(), 2);
     assert_eq!(row[0]["callback_data"], format!("{LEAVE_PREFIX}7"));
-    assert_eq!(row[1]["text"], PEOPLE_TEXT);
+    assert_eq!(row[1]["text"], KO.people);
     assert_eq!(row[1]["callback_data"], format!("{PEOPLE_PREFIX}7"));
 }
 

@@ -2,6 +2,7 @@ use super::*;
 use crate::bridge::chatrig::*;
 use crate::bridge::{ChatImage, ChatPerson, ChatPost, ChatRoom, Item};
 use crate::client::{Chat, Document, Message, PhotoSize, Update, User};
+use crate::texts::KO;
 use serde_json::Value;
 
 const AGENT: &str = "fpA-a7";
@@ -206,10 +207,7 @@ async fn missing_image_sends_text_with_note() {
         .await;
     assert_eq!(r.methods(), vec!["sendMessage"]);
     let t = r.of("sendMessage")[0]["text"].as_str().unwrap().to_owned();
-    assert!(
-        t.contains("봐 주세요") && t.contains(IMAGE_LOST_TEXT),
-        "{t}"
-    );
+    assert!(t.contains("봐 주세요") && t.contains(KO.image_lost), "{t}");
 }
 
 fn photo_msg(thread: i64, file: &str, size: i64, caption: &str, group: &str) -> Message {
@@ -287,16 +285,16 @@ async fn topic_image_document_and_refusals() {
     });
     r.tg_media(m.clone()).await;
     assert!(r.of("getFile").is_empty());
-    assert_eq!(r.of("sendMessage")[0]["text"], json!(IMAGE_TYPE_REPLY));
+    assert_eq!(r.of("sendMessage")[0]["text"], json!(KO.image_type));
     r.reset();
     r.tg_media(photo_msg(THREAD, "huge", (10 << 20) + 1, "", ""))
         .await;
     assert!(r.of("getFile").is_empty());
-    assert_eq!(r.of("sendMessage")[0]["text"], json!(IMAGE_SIZE_REPLY));
+    assert_eq!(r.of("sendMessage")[0]["text"], json!(KO.image_size));
     r.reset();
     r.put_file("svg", b"<svg/>".to_vec());
     r.tg_media(photo_msg(THREAD, "svg", 6, "", "")).await;
-    assert_eq!(r.of("sendMessage")[0]["text"], json!(IMAGE_TYPE_REPLY));
+    assert_eq!(r.of("sendMessage")[0]["text"], json!(KO.image_type));
     assert_eq!(r.sent_images().len(), 1);
 }
 

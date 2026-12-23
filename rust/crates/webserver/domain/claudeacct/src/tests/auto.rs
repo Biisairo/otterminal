@@ -975,6 +975,55 @@ fn alert_text() {
     assert_eq!(a("unknown").text(), "");
 }
 
+#[test]
+fn alert_text_english() {
+    let named = |kind: &str| Alert {
+        kind: kind.into(),
+        name: "work".into(),
+        from: "ab***@".into(),
+        to: "work".into(),
+        trigger: TRIGGER_PROACTIVE.into(),
+        window: "five_hour".into(),
+        expires_at: 1_800_000_000,
+        ..Alert::default()
+    };
+    for (kind, want) in [
+        (
+            ALERT_AUTOSWITCH,
+            "Claude account switched automatically: ab***@ → work (proactive)",
+        ),
+        (
+            ALERT_NEAR_LIMIT,
+            "Claude account near its limit: the five_hour window of work reached the line and no account is left to switch to",
+        ),
+        (
+            ALERT_ALL_EXHAUSTED,
+            "Claude accounts: every account has reached its limit",
+        ),
+        (ALERT_RELOGIN, "Claude account work: sign in again"),
+        (
+            ALERT_AUTOSWITCH_STOPPED,
+            "Claude automatic switching is off because cswap auto is running",
+        ),
+        ("unknown", ""),
+    ] {
+        assert_eq!(named(kind).text_en(), want);
+    }
+    let reset = Alert {
+        reset_available: true,
+        ..named(ALERT_ALL_EXHAUSTED)
+    };
+    assert_eq!(
+        reset.text_en(),
+        "Claude accounts: every account has reached its limit. A limit reset is available"
+    );
+    let exp = named(ALERT_LOGIN_EXPIRING).text_en();
+    assert!(
+        exp.starts_with("Claude account work: the sign-in expires soon (20") && exp.ends_with(')'),
+        "{exp}"
+    );
+}
+
 // Go `time.Unix(sec, 0).Format("2006-01-02")` 를 Local 시간대로 본다.
 #[test]
 fn local_day_matches_go_layout() {

@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::bridge::Location;
+use crate::texts::Texts;
 
 mod inline;
 
@@ -18,7 +19,6 @@ use inline::inline_html;
 pub(crate) const CONTENT_MAX: usize = 3500;
 /// Telegram 글의 상한 — 엔티티를 푼 뒤의 UTF-16 단위 (D-ATF-6).
 pub(crate) const MESSAGE_MAX: usize = 4096;
-pub(crate) const CUT_MARK: &str = "…(PC 에서 보기)";
 /// 버튼 데이터의 상한(바이트).
 const CALLBACK_MAX: usize = 64;
 pub(crate) const READ_PREFIX: &str = "r:";
@@ -99,25 +99,30 @@ fn units_prefix(s: &str, limit: usize) -> (usize, usize) {
     (s.len(), units)
 }
 
-/// limit UTF-16 단위를 넘으면 앞부분만 남기고 CUT_MARK 를 붙인다.
-pub(crate) fn cut_units(s: &str, limit: usize) -> String {
+/// limit UTF-16 단위를 넘으면 앞부분만 남기고 `cut_mark` 를 붙인다.
+pub(crate) fn cut_units(s: &str, limit: usize, tx: &Texts) -> String {
     let (end, _) = units_prefix(s, limit);
     if end < s.len() {
-        format!("{}{CUT_MARK}", &s[..end])
+        format!("{}{}", &s[..end], tx.cut_mark)
     } else {
         s.to_owned()
     }
 }
 
-/// 알림 하나의 내용에 남은 UTF-16 단위. 처음 넘친 자리에 CUT_MARK 를 붙이고 그 뒤는 버린다.
+/// 알림 하나의 내용에 남은 UTF-16 단위. 처음 넘친 자리에 `cut_mark` 를 붙이고 그 뒤는 버린다.
 pub(crate) struct Budget {
     left: usize,
     full: bool,
+    tx: &'static Texts,
 }
 
 impl Budget {
-    pub(crate) fn new(left: usize) -> Self {
-        Budget { left, full: false }
+    pub(crate) fn new(left: usize, tx: &'static Texts) -> Self {
+        Budget {
+            left,
+            full: false,
+            tx,
+        }
     }
 
     pub(crate) fn take(&mut self, s: &str) -> String {
@@ -127,7 +132,7 @@ impl Budget {
         let (end, n) = units_prefix(s, self.left);
         if end < s.len() {
             self.full = true;
-            return format!("{}{CUT_MARK}", &s[..end]);
+            return format!("{}{}", &s[..end], self.tx.cut_mark);
         }
         self.left -= n;
         s.to_owned()
@@ -154,18 +159,50 @@ fn text_units(s: &str) -> usize {
 }
 
 /// 알림의 종류 (FR-TGB-51).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Done,
+    Error,
+    Question,
+    Permission,
+    Waiting,
+    Other,
+}
+
+impl Kind {
+    fn emoji(self) -> &'static str {
+        match self {
+            Kind::Done => "✅",
+            Kind::Error => "❌",
+            Kind::Question => "❓",
+            Kind::Permission => "🔐",
+            Kind::Waiting => "⏳",
+            Kind::Other => "🔔",
+        }
+    }
+
+    fn label(self, tx: &Texts) -> &'static str {
+        match self {
+            Kind::Done => tx.kind_done,
+            Kind::Error => tx.kind_error,
+            Kind::Question => tx.kind_question,
+            Kind::Permission => tx.kind_permission,
+            Kind::Waiting => tx.kind_waiting,
+            Kind::Other => tx.kind_other,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct AlarmKind {
-    pub emoji: &'static str,
-    pub label: &'static str,
+    pub kind: Kind,
     pub tool: String,
 }
 
 impl AlarmKind {
-    pub(crate) const fn new(emoji: &'static str, label: &'static str) -> Self {
+    pub(crate) const fn new(kind: Kind) -> Self {
         AlarmKind {
-            emoji,
-            label,
+            kind,
             tool: String::new(),
         }
     }
@@ -199,19 +236,19 @@ impl Body {
 
 /// 알림 전체. 사용자·에이전트 유래 글(도구·위치 이름, 내용)은 HTML 로 옮기기 전에 limit 단위로
 /// 잘라 태그가 깨지지 않는다. MESSAGE_MAX 를 넘으면 limit 을 반으로 줄여 다시 만든다 (FR-ATF-40).
-pub(crate) fn fit_alarm(k: &AlarmKind, loc: &Location, body: &Body) -> String {
-    let lead = first_sentence(body);
+pub(crate) fn fit_alarm(k: &AlarmKind, loc: &Location, body: &Body, tx: &'static Texts) -> String {
+    let lead = first_sentence(body, tx);
     let mut limit = CONTENT_MAX;
     loop {
         let mut kk = k.clone();
-        kk.tool = cut_units(&k.tool, limit);
+        kk.tool = cut_units(&k.tool, limit, tx);
         let l = Location {
-            device: cut_units(&loc.device, limit),
-            window: cut_units(&loc.window, limit),
-            tab: cut_units(&loc.tab, limit),
+            device: cut_units(&loc.device, limit, tx),
+            window: cut_units(&loc.window, limit, tx),
+            tab: cut_units(&loc.tab, limit, tx),
         };
-        let body_html = body.render(&mut Budget::new(limit)).unwrap_or_default();
-        let text = alarm_text(&kk, &l, &lead, &body_html);
+        let body_html = body.render(&mut Budget::new(limit, tx)).unwrap_or_default();
+        let text = alarm_text(&kk, &l, &lead, &body_html, tx);
         if limit == 0 || text_units(&text) <= MESSAGE_MAX {
             return text;
         }
@@ -221,8 +258,14 @@ pub(crate) fn fit_alarm(k: &AlarmKind, loc: &Location, body: &Body) -> String {
 
 /// 첫 줄 아래에 위치와 내용의 첫 문장을 보인다 (FR-URT-53). 접힌 문단의 머리는 위치이고, 내용이 있으면 구분선 아래에
 /// 둔다 (FR-TGB-51·52).
-pub(crate) fn alarm_text(k: &AlarmKind, loc: &Location, lead: &str, body_html: &str) -> String {
-    let mut head = format!("{} <b>{}</b>", k.emoji, k.label);
+pub(crate) fn alarm_text(
+    k: &AlarmKind,
+    loc: &Location,
+    lead: &str,
+    body_html: &str,
+    tx: &Texts,
+) -> String {
+    let mut head = format!("{} <b>{}</b>", k.kind.emoji(), k.kind.label(tx));
     if !k.tool.is_empty() {
         head.push_str(" · ");
         head.push_str(&esc(&k.tool));
@@ -243,9 +286,9 @@ pub(crate) fn alarm_text(k: &AlarmKind, loc: &Location, lead: &str, body_html: &
     format!("{head}\n<blockquote expandable>{quote}</blockquote>")
 }
 
-fn first_sentence(body: &Body) -> String {
+fn first_sentence(body: &Body, tx: &'static Texts) -> String {
     let html = body
-        .render(&mut Budget::new(CONTENT_MAX))
+        .render(&mut Budget::new(CONTENT_MAX, tx))
         .unwrap_or_default();
     let text = plain_text(&html);
     let Some(line) = text.lines().map(str::trim).find(|l| !l.is_empty()) else {
@@ -290,12 +333,12 @@ fn place(l: &Location) -> String {
 }
 
 /// `[✓ 읽음]` 버튼. 데이터가 상한을 넘으면 None 이다 (FR-TGB-58).
-pub(crate) fn read_keyboard(tool_id: &str) -> Option<Value> {
+pub(crate) fn read_keyboard(tool_id: &str, tx: &Texts) -> Option<Value> {
     let data = format!("{READ_PREFIX}{tool_id}");
     if data.len() > CALLBACK_MAX {
         return None;
     }
-    Some(serde_json::json!({"inline_keyboard": [[{"text": "읽음", "callback_data": data}]]}))
+    Some(serde_json::json!({"inline_keyboard": [[{"text": tx.read, "callback_data": data}]]}))
 }
 
 fn plain_html(s: &str, b: &mut Budget) -> String {

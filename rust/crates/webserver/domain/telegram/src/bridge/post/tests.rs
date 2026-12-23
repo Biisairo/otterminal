@@ -4,6 +4,7 @@ use super::*;
 use crate::bridge::chatrig::*;
 use crate::bridge::{ChatPerson, ChatRoom};
 use crate::render::plain_text;
+use crate::texts::KO;
 
 const AGENT: &str = "fpA-a7";
 const REMOTE: &str = "fpB-b2";
@@ -476,13 +477,13 @@ async fn cut_long_post_is_told() {
     r.post(post(&long)).await;
     let got = r.posts();
     assert_eq!(got.len(), 4);
-    assert_eq!(got[3]["text"], CUT_TEXT);
+    assert_eq!(got[3]["text"], KO.post_cut);
     assert_eq!(got[3]["message_thread_id"], THREAD_BASE + 1);
     r.reset();
     r.fail("sendMessage", 500, BROKEN);
     r.fail("sendMessage", 500, BROKEN);
     r.post(post(&long)).await;
-    assert!(r.posts().iter().all(|b| b["text"] != CUT_TEXT));
+    assert!(r.posts().iter().all(|b| b["text"] != KO.post_cut));
 }
 
 #[tokio::test]
@@ -500,5 +501,5 @@ async fn untold_cut_is_told_later() {
     r.b.tell_lost(&c).await;
     let got = r.posts();
     assert_eq!(got.len(), 1);
-    assert_eq!(got[0]["text"], CUT_TEXT);
+    assert_eq!(got[0]["text"], KO.post_cut);
 }

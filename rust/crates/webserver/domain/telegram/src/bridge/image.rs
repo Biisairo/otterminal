@@ -12,14 +12,11 @@ use super::{Bridge, CALL_TIMEOUT, ChatImage, ChatPost, HTTP_TOO_MANY, Item};
 use crate::client::{Error, FilePart, Message, TgFile, with_deadline};
 use crate::config::Config;
 use crate::render::chat_md_html;
+use crate::texts::Texts;
 
 const CAPTION_MAX: usize = 1024;
 const CAPTION_RESERVE: usize = 256;
 pub(crate) const CAPTION_TEXT_MAX: usize = CAPTION_MAX - CAPTION_RESERVE;
-pub(crate) const IMAGE_LOST_TEXT: &str = "[이미지를 받을 수 없습니다]";
-pub(crate) const IMAGE_TYPE_REPLY: &str = "PNG·JPEG·WebP·GIF 이미지만 방에 보낼 수 있습니다.";
-pub(crate) const IMAGE_SIZE_REPLY: &str = "이미지는 한 장에 10 MiB 까지 방에 보낼 수 있습니다.";
-pub(crate) const IMAGE_FETCH_REPLY: &str = "Telegram 에서 이미지를 받지 못했습니다.";
 const ALBUM_WAIT: Duration = Duration::from_millis(1500);
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -47,19 +44,19 @@ fn too_big(size: i64) -> bool {
     usize::try_from(size).is_ok_and(|n| n > ci::MAX_BYTES)
 }
 
-fn media_of(m: &Message) -> Option<Result<String, &'static str>> {
+fn media_of(m: &Message, tx: &Texts) -> Option<Result<String, &'static str>> {
     if let Some(p) = m.photo.iter().max_by_key(|p| p.width * p.height) {
         if too_big(p.file_size) {
-            return Some(Err(IMAGE_SIZE_REPLY));
+            return Some(Err(tx.image_size));
         }
         return Some(Ok(p.file_id.clone()));
     }
     let d = m.document.as_ref()?;
     if !ci::MIMES.contains(&d.mime_type.as_str()) {
-        return Some(Err(IMAGE_TYPE_REPLY));
+        return Some(Err(tx.image_type));
     }
     if too_big(d.file_size) {
-        return Some(Err(IMAGE_SIZE_REPLY));
+        return Some(Err(tx.image_size));
     }
     Some(Ok(d.file_id.clone()))
 }
@@ -251,9 +248,9 @@ impl Bridge {
         let p = json!({"file_id": file_id});
         let f: TgFile = with_deadline("getFile", CALL_TIMEOUT, cl.call("getFile", Some(&p)))
             .await
-            .map_err(|_| IMAGE_FETCH_REPLY)?;
+            .map_err(|_| self.tx().image_fetch)?;
         if too_big(f.file_size) {
-            return Err(IMAGE_SIZE_REPLY);
+            return Err(self.tx().image_size);
         }
         let b = with_deadline(
             "file",
@@ -261,11 +258,11 @@ impl Bridge {
             cl.download(&f.file_path, ci::MAX_BYTES + 1),
         )
         .await
-        .map_err(|_| IMAGE_FETCH_REPLY)?;
+        .map_err(|_| self.tx().image_fetch)?;
         match ci::probe(&b) {
             Ok(_) => Ok(b),
-            Err(ci::ImageError::TooLarge) => Err(IMAGE_SIZE_REPLY),
-            Err(ci::ImageError::Unsupported) => Err(IMAGE_TYPE_REPLY),
+            Err(ci::ImageError::TooLarge) => Err(self.tx().image_size),
+            Err(ci::ImageError::Unsupported) => Err(self.tx().image_type),
         }
     }
 
@@ -277,7 +274,7 @@ impl Bridge {
         call: Vec<String>,
         reply: String,
     ) -> bool {
-        let fid = match media_of(m) {
+        let fid = match media_of(m, self.tx()) {
             Some(Ok(f)) => f,
             Some(Err(why)) => {
                 self.thread_reply(c, m, why).await;
@@ -345,7 +342,7 @@ impl Bridge {
                 if text.trim().is_empty() && !m.caption.trim().is_empty() {
                     text = m.caption.clone();
                 }
-                let got = match media_of(m) {
+                let got = match media_of(m, self.tx()) {
                     Some(Ok(fid)) => self.fetch_tg(c, &fid).await,
                     Some(Err(why)) => Err(why),
                     None => continue,

@@ -15,6 +15,7 @@ use crate::bridge::{
 };
 use crate::config::Store;
 use crate::testsrv::{self, Handler, Server};
+use crate::texts::Lang;
 use crate::topics::{TopicMap, topics_path};
 
 pub(crate) const ME: i64 = 42;
@@ -164,9 +165,13 @@ pub(crate) struct FakeHost {
     pub(crate) sent_images: StdMutex<Vec<Vec<Vec<u8>>>>,
     pub(crate) sent_replies: StdMutex<Vec<String>>,
     pub(crate) originals: StdMutex<HashMap<String, ChatPost>>,
+    pub(crate) lang: StdMutex<Lang>,
 }
 
 impl Host for FakeHost {
+    fn lang(&self) -> Lang {
+        *self.lang.lock().unwrap()
+    }
     fn last_browser_input(&self, _: &str) -> Option<OffsetDateTime> {
         None
     }

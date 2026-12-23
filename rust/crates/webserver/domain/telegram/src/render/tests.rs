@@ -1,6 +1,7 @@
 //! Go `bridge_test.go`(Markdown·위치)·`render_limit_test.go`(자르기) 의 렌더 검사.
 
 use super::*;
+use crate::texts::KO;
 
 pub(crate) fn check_tags(text: &str) {
     let allowed = [
@@ -84,7 +85,13 @@ fn markdown_to_html() {
             window: String::new(),
             tab: "t".into(),
         };
-        check_tags(&alarm_text(&AlarmKind::new("✅", "완료"), &loc, "", &got));
+        check_tags(&alarm_text(
+            &AlarmKind::new(Kind::Done),
+            &loc,
+            "",
+            &got,
+            &KO,
+        ));
     }
 }
 
@@ -211,20 +218,20 @@ fn first_sentence_rules() {
         (Body::Question(b"broken".to_vec()), String::new()),
     ];
     for (body, want) in cases {
-        assert_eq!(first_sentence(&body), want, "{body:?}");
+        assert_eq!(first_sentence(&body, &KO), want, "{body:?}");
     }
 }
 
 #[test]
 fn alarm_shows_place_and_first_sentence() {
-    let k = AlarmKind::new("✅", "완료");
+    let k = AlarmKind::new(Kind::Done);
     let mut loc = Location {
         device: "mac".into(),
         window: "창 <1>".into(),
         tab: "탭".into(),
     };
     let body = Body::Reply("끝 <b>. 다음".into());
-    let text = fit_alarm(&k, &loc, &body);
+    let text = fit_alarm(&k, &loc, &body, &KO);
     check_tags(&text);
     assert!(
         text.starts_with(
@@ -234,7 +241,7 @@ fn alarm_shows_place_and_first_sentence() {
     );
     assert!(text.ends_with("끝 &lt;b&gt;. 다음</blockquote>"), "{text}");
     loc.window.clear();
-    let text = fit_alarm(&k, &loc, &Body::None);
+    let text = fit_alarm(&k, &loc, &Body::None, &KO);
     assert!(
         text.starts_with("✅ <b>완료</b>\n탭\n<blockquote expandable>"),
         "{text}"
@@ -245,14 +252,14 @@ fn alarm_shows_place_and_first_sentence() {
 fn cut_units_cases() {
     let cases = [
         ("안", "가나", 2, "가나".to_owned()),
-        ("넘침", "가나다", 2, format!("가나{CUT_MARK}")),
-        ("이모지 경계", "😀😀😀", 4, format!("😀😀{CUT_MARK}")),
-        ("이모지 반쪽", "😀😀", 3, format!("😀{CUT_MARK}")),
-        ("0", "a", 0, CUT_MARK.to_owned()),
+        ("넘침", "가나다", 2, format!("가나{}", KO.cut_mark)),
+        ("이모지 경계", "😀😀😀", 4, format!("😀😀{}", KO.cut_mark)),
+        ("이모지 반쪽", "😀😀", 3, format!("😀{}", KO.cut_mark)),
+        ("0", "a", 0, KO.cut_mark.to_owned()),
         ("빈 글", "", 0, String::new()),
     ];
     for (name, input, limit, want) in cases {
-        assert_eq!(cut_units(input, limit), want, "{name}");
+        assert_eq!(cut_units(input, limit, &KO), want, "{name}");
     }
 }
 
@@ -260,16 +267,16 @@ fn cut_units_cases() {
 fn question_html_budget() {
     let input = r#"{"questions":[{"question":"가나","options":[{"label":"a"},{"label":"b"}]},{"question":"다"}]}"#.as_bytes();
     assert_eq!(
-        question_html(input, &mut Budget::new(CONTENT_MAX)),
+        question_html(input, &mut Budget::new(CONTENT_MAX, &KO)),
         "<b>가나</b>\n1. a\n2. b\n\n<b>다</b>"
     );
     // 가나(2) + \n(1) + "1. a"(4) = 7, 다음 \n 에서 넘친다.
     assert_eq!(
-        question_html(input, &mut Budget::new(7)),
-        format!("<b>가나</b>\n1. a{CUT_MARK}")
+        question_html(input, &mut Budget::new(7, &KO)),
+        format!("<b>가나</b>\n1. a{}", KO.cut_mark)
     );
-    assert_eq!(question_html(b"", &mut Budget::new(10)), "");
-    assert_eq!(question_html(b"null", &mut Budget::new(10)), "");
+    assert_eq!(question_html(b"", &mut Budget::new(10, &KO)), "");
+    assert_eq!(question_html(b"null", &mut Budget::new(10, &KO)), "");
 }
 
 #[test]

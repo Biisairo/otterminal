@@ -221,6 +221,7 @@ impl Server {
                 apierr::CODE_BAD_REQUEST,
             );
         }
+        let lang = self.telegram_lang();
         if let Some(s) = self.deps.settings.clone() {
             let saved = crate::tools_api::off_thread(move || {
                 s.set(body);
@@ -239,6 +240,9 @@ impl Server {
         self.apply_screen_config().await;
         // 저장이 끝난 **뒤에** 알린다 (CHANNEL_PROTOCOL C2b).
         self.refresh_full_topic("settings");
+        if self.telegram_lang() != lang {
+            self.telegram_chat_changed();
+        }
         let mut res = Response::new(httpresp::empty());
         *res.status_mut() = StatusCode::OK;
         res

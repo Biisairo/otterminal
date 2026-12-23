@@ -34,8 +34,7 @@ const CHAT_KIND_DIRECT: &str = "direct";
 const CHAT_KIND_USER: &str = "user";
 /// 채팅 데몬에 닿지 못한 것.
 const CHAT_UNAVAILABLE: &str = chatwire::CODE_DAEMON_UNAVAILABLE;
-/// 상대를 모르는 개인채팅의 토픽 이름. 웹 카탈로그 `chat.direct` 와 같다.
-const DIRECT_TOPIC_NAME: &str = "개인채팅";
+const LOCALE_KEY: &str = "locale";
 
 /// Go `tgGetMeTimeout`: token 확인의 상한이다.
 const TG_GET_ME_TIMEOUT: Duration = Duration::from_secs(10);
@@ -166,6 +165,16 @@ struct SilenceReq {
 }
 
 impl Server {
+    pub(crate) fn telegram_lang(&self) -> telegram::Lang {
+        let blob = otter_gocompat::json::unmarshal::<serde_json::Value>(&self.settings_blob());
+        let locale = blob.ok().and_then(|v| {
+            v.get(LOCALE_KEY)
+                .and_then(serde_json::Value::as_str)
+                .map(telegram::Lang::from_locale)
+        });
+        locale.unwrap_or_default()
+    }
+
     /// Go `telegramReady`.
     fn telegram_ready(&self) -> Result<(&TelegramWire, &Arc<telegram::Bridge>), Response> {
         match &self.tg {
@@ -479,6 +488,13 @@ impl telegram::Host for TelegramHost {
         }
     }
 
+    fn lang(&self) -> telegram::Lang {
+        self.0
+            .upgrade()
+            .map(|s| s.telegram_lang())
+            .unwrap_or_default()
+    }
+
     fn last_browser_input(&self, tool_id: &str) -> Option<OffsetDateTime> {
         self.0
             .upgrade()?
@@ -619,10 +635,11 @@ impl telegram::Host for TelegramHost {
         }
         let st: chatwire::State = otter_gocompat::json::unmarshal(&res.result.0).ok()?;
         let me = &st.me.id;
+        let lang = telegram::Host::lang(self);
         let rooms = st.rooms.unwrap_or_default();
         Some(telegram::ChatView {
             me: chat_person(&st.me, me),
-            rooms: rooms.iter().map(|r| chat_room(r, me)).collect(),
+            rooms: rooms.iter().map(|r| chat_room(r, me, lang)).collect(),
         })
     }
 
@@ -722,10 +739,10 @@ impl TelegramHost {
 }
 
 /// 방 하나의 거울 값. 단체채팅은 겹친 `#` 없는 방 이름, 개인채팅은 상대의 표시 이름이다 (FR-CUX-9·14).
-fn chat_room(r: &chatwire::Room, me: &str) -> telegram::ChatRoom {
+fn chat_room(r: &chatwire::Room, me: &str, lang: telegram::Lang) -> telegram::ChatRoom {
     let name = if r.kind == CHAT_KIND_DIRECT {
         r.people.iter().flatten().find(|p| p.id != me).map_or_else(
-            || DIRECT_TOPIC_NAME.to_owned(),
+            || lang.direct_topic().to_owned(),
             |p| telegram::display_name(&p.label, &p.id, me),
         )
     } else {

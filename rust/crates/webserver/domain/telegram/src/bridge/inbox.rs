@@ -6,27 +6,16 @@ use std::sync::Arc;
 use otter_shared_otterlog::infof;
 use serde_json::json;
 
-use super::image::{IMAGE_TYPE_REPLY, foreign_file, has_media};
+use super::Bridge;
+use super::image::{foreign_file, has_media};
 use super::mirror::{
-    ChatPerson, ChatRoom, ChatView, JOIN_PREFIX, LEAVE_PREFIX, PEOPLE_PREFIX, PEOPLE_TEXT, node_of,
+    ChatPerson, ChatRoom, ChatView, JOIN_PREFIX, LEAVE_PREFIX, PEOPLE_PREFIX, node_of,
 };
-use super::{Bridge, UNSUPPORTED_BUTTON};
 use crate::client::{CallbackQuery, Message};
 use crate::config::Config;
 use crate::posts::POSTS_MAX;
 use crate::render::esc;
-
-pub(crate) const JOINED_ANSWER: &str = "들어갔습니다";
-pub(crate) const LEFT_ANSWER: &str = "나갔습니다";
-pub(crate) const BUTTON_FAILED: &str = "처리하지 못했습니다";
-pub(crate) const UNSUPPORTED_REPLY: &str = "글과 이미지만 보낼 수 있습니다.";
-pub(crate) const TEXT_ONLY_REPLY: &str =
-    "첨부는 빠지고 글만 방에 보냈습니다. 글과 이미지만 보낼 수 있습니다.";
-pub(crate) const SEND_FAILED_REPLY: &str = "방에 보내지 못했습니다.";
-const EDITED_REPLY: &str = "고친 내용은 방에 반영되지 않습니다. 새 글로 보내세요";
-const PEOPLE_ME: &str = " (나)";
-const PEOPLE_HUMAN: &str = "사람";
-const PEOPLE_AGENT: &str = "에이전트";
+use crate::texts::Texts;
 
 pub(super) struct Outgoing {
     pub(super) room: String,
@@ -62,7 +51,7 @@ pub(crate) fn calls_in(text: &str, people: &[ChatPerson], me: &str) -> Vec<Strin
 }
 
 /// 토픽의 참가자 목록 (CHAT_TELEGRAM_UX_SRS FR-CTU-71). 내 노드 먼저, 사람 먼저, 이름 차례다. Telegram HTML 이다.
-pub(crate) fn people_text(r: &ChatRoom, me: &str) -> String {
+pub(crate) fn people_text(r: &ChatRoom, me: &str, tx: &Texts) -> String {
     let mut people: Vec<&ChatPerson> = r.people.iter().collect();
     people.sort_by(|a, b| {
         (node_of(&a.id) != node_of(me))
@@ -70,10 +59,10 @@ pub(crate) fn people_text(r: &ChatRoom, me: &str) -> String {
             .then_with(|| b.human.cmp(&a.human))
             .then_with(|| a.name.cmp(&b.name))
     });
-    let mut s = format!("<b>{PEOPLE_TEXT} {}명</b>", people.len());
+    let mut s = format!("<b>{}</b>", (tx.people_count)(people.len() as i64));
     for p in people {
-        let mine = if p.id == me { PEOPLE_ME } else { "" };
-        let kind = if p.human { PEOPLE_HUMAN } else { PEOPLE_AGENT };
+        let mine = if p.id == me { tx.people_me } else { "" };
+        let kind = if p.human { tx.human } else { tx.agent };
         s.push_str(&format!("\n• {}{mine} · {kind}", esc(&p.name)));
     }
     s
@@ -90,7 +79,7 @@ impl Bridge {
             _ => None,
         };
         let Some((thread, room)) = target else {
-            self.answer(c, &q.id, UNSUPPORTED_BUTTON).await;
+            self.answer(c, &q.id, self.tx().unsupported_button).await;
             return true;
         };
         let host = Arc::clone(&self.host);
@@ -102,16 +91,16 @@ impl Bridge {
             v.rooms
                 .iter()
                 .find(|r| r.id == room)
-                .map(|r| people_text(r, &v.me.id))
+                .map(|r| people_text(r, &v.me.id, self.tx()))
         });
         let Some(text) = text else {
-            self.answer(c, &q.id, BUTTON_FAILED).await;
+            self.answer(c, &q.id, self.tx().button_failed).await;
             return true;
         };
         let p = json!({"chat_id": c.user_id, "message_thread_id": thread, "text": text,
             "parse_mode": "HTML", "disable_notification": true});
         let _ = self.call(c, "sendMessage", &p).await;
-        self.answer(c, &q.id, PEOPLE_TEXT).await;
+        self.answer(c, &q.id, self.tx().people).await;
         true
     }
 
@@ -129,13 +118,13 @@ impl Bridge {
             _ => None,
         };
         let Some(room) = room else {
-            self.answer(c, &q.id, UNSUPPORTED_BUTTON).await;
+            self.answer(c, &q.id, self.tx().unsupported_button).await;
             return true;
         };
         let text = match (self.join_room(room, join).await, join) {
-            (false, _) => BUTTON_FAILED,
-            (true, true) => JOINED_ANSWER,
-            (true, false) => LEFT_ANSWER,
+            (false, _) => self.tx().button_failed,
+            (true, true) => self.tx().joined_answer,
+            (true, false) => self.tx().left_answer,
         };
         self.answer(c, &q.id, text).await;
         true
@@ -174,11 +163,11 @@ impl Bridge {
         };
         if m.text.trim().is_empty() && m.caption.trim().is_empty() {
             if m.unsupported_kind() {
-                self.thread_reply(c, m, UNSUPPORTED_REPLY).await;
+                self.thread_reply(c, m, self.tx().unsupported_reply).await;
                 return true;
             }
             if foreign_file(m) {
-                self.thread_reply(c, m, IMAGE_TYPE_REPLY).await;
+                self.thread_reply(c, m, self.tx().image_type).await;
                 return true;
             }
             if !has_media(m) {
@@ -186,7 +175,7 @@ impl Bridge {
             }
         }
         let Some(view) = self.read_view().await else {
-            self.thread_reply(c, m, SEND_FAILED_REPLY).await;
+            self.thread_reply(c, m, self.tx().send_failed).await;
             return true;
         };
         let Some(r) = view.rooms.iter().find(|r| r.id == room && r.joined) else {
@@ -217,7 +206,7 @@ impl Bridge {
             }
         }
         let p = json!({"chat_id": m.chat.id, "message_thread_id": m.message_thread_id,
-            "text": EDITED_REPLY, "reply_parameters": {"message_id": m.message_id}});
+            "text": self.tx().edited_reply, "reply_parameters": {"message_id": m.message_id}});
         let _ = self.call(c, "sendMessage", &p).await;
     }
 
@@ -257,7 +246,7 @@ impl Bridge {
         };
         let sent = self.send_room(c, m, out).await;
         if sent && text_only {
-            self.thread_reply(c, m, TEXT_ONLY_REPLY).await;
+            self.thread_reply(c, m, self.tx().text_only_reply).await;
         }
         sent
     }
@@ -271,7 +260,7 @@ impl Bridge {
         .await;
         let Ok(Ok(id)) = res else {
             infof!(None, "telegram: 토픽 글을 방에 보내지 못했다");
-            self.thread_reply(c, m, SEND_FAILED_REPLY).await;
+            self.thread_reply(c, m, self.tx().send_failed).await;
             return false;
         };
         for msg in msgs {

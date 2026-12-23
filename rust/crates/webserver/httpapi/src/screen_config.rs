@@ -50,7 +50,7 @@ fn parse(spec: &Spec, blob: &[u8]) -> Option<usize> {
 }
 
 impl Server {
-    fn settings_blob(&self) -> Vec<u8> {
+    pub(crate) fn settings_blob(&self) -> Vec<u8> {
         self.deps
             .settings
             .as_ref()

@@ -10,6 +10,7 @@ mod config;
 mod pair;
 mod posts;
 mod render;
+mod texts;
 mod topics;
 mod transcript;
 
@@ -26,4 +27,5 @@ pub use client::{
 pub use config::{Config, DEFAULT_SILENCE_MIN, MAX_SILENCE_MIN, Store, StoreError, View};
 pub use otter_shared_fanout::CancellationToken;
 pub use pair::{NowFn, PAIR_MAX_FAILS, PAIR_TTL, Pairing};
+pub use texts::Lang;
 pub use transcript::last_reply;

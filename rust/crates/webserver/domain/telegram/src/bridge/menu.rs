@@ -11,25 +11,10 @@ use super::Bridge;
 use crate::client::{CallbackQuery, Message};
 use crate::config::Config;
 use crate::render::esc;
+use crate::texts::{Lang, Texts};
 
-pub(crate) const MENU_CREATE: &str = "방 만들기";
-pub(crate) const MENU_WHO: &str = "접속자";
-pub(crate) const MENU_TEXT: &str = "아래 단추로 방을 만들거나 접속자를 봅니다.";
-pub(crate) const ASK_NAME: &str = "새 방의 이름을 보내세요.";
-pub(crate) const ASK_PURPOSE: &str = "방의 목적을 보내세요. 없으면 [건너뛰기] 를 누르세요.";
-const SKIP_LABEL: &str = "건너뛰기";
 pub(crate) const SKIP_DATA: &str = "menu:skip";
 const DIRECT_PREFIX: &str = "dc:";
-const DIRECT_LABEL_PREFIX: &str = "개인채팅: ";
-pub(crate) const CREATE_FAILED: &str = "방을 만들지 못했습니다";
-pub(crate) const MENU_EXPIRED: &str = "입력이 끝났거나 시간이 지났습니다";
-pub(crate) const WHO_EMPTY: &str = "접속한 참가자가 없습니다.";
-const WHO_FAILED: &str = "접속자를 읽지 못했습니다.";
-pub(crate) const WHO_STALE: &str = "목록이 바뀌었습니다. 다시 [접속자] 를 누르세요.";
-pub(crate) const DIRECT_OPENED: &str = "개인채팅을 열었습니다";
-const DIRECT_FAILED: &str = "개인채팅을 열지 못했습니다";
-const KIND_HUMAN: &str = "사람";
-const KIND_AGENT: &str = "에이전트";
 /// 방 만들기의 물음에 답을 기다리는 시간 (FR-CTU-24).
 pub(crate) const MENU_PENDING_TTL: TimeDuration = TimeDuration::minutes(10);
 /// 접속자 목록에 다는 개인채팅 단추의 상한 (FR-CTU-25).
@@ -73,13 +58,9 @@ impl Menu {
 }
 
 /// 늘 보이는 키보드 (FR-CTU-21).
-pub(crate) fn menu_keyboard() -> Value {
-    json!({"keyboard": [[{"text": MENU_CREATE}, {"text": MENU_WHO}]],
+pub(crate) fn menu_keyboard(tx: &Texts) -> Value {
+    json!({"keyboard": [[{"text": tx.menu_create}, {"text": tx.menu_who}]],
         "resize_keyboard": true, "is_persistent": true})
-}
-
-fn created_text(name: &str) -> String {
-    format!("방 「{name}」 을 만들었습니다. 같은 이름의 토픽에서 대화하세요.")
 }
 
 /// 접속자 목록의 차례: 내 노드 먼저, 다른 노드는 이름 차례, 노드 안에서는 사람 먼저·이름 차례다 (FR-CUX-12 와 같다).
@@ -100,15 +81,21 @@ fn who_order(list: Vec<ChatOnline>, me: &str) -> Vec<ChatOnline> {
     people
 }
 
-fn who_text(people: &[ChatOnline]) -> String {
-    let mut out = format!("<b>{}</b>", esc(MENU_WHO));
+fn pressed(text: &str, label: fn(&Texts) -> &'static str) -> bool {
+    [Lang::Ko, Lang::En]
+        .iter()
+        .any(|l| label(l.texts()) == text)
+}
+
+fn who_text(people: &[ChatOnline], tx: &Texts) -> String {
+    let mut out = format!("<b>{}</b>\n{}", esc(tx.menu_who), esc(tx.who_hint));
     let mut node: Option<&str> = None;
     for p in people {
         if node != Some(p.node.as_str()) {
             out.push_str(&format!("\n\n<b>{}</b>", esc(&p.node)));
             node = Some(p.node.as_str());
         }
-        let kind = if p.human { KIND_HUMAN } else { KIND_AGENT };
+        let kind = if p.human { tx.human } else { tx.agent };
         out.push_str(&format!("\n• {} · {kind}", esc(&p.name)));
     }
     out
@@ -122,13 +109,13 @@ impl Bridge {
         }
         let text = m.text.trim();
         let now = (self.now)();
-        if text == MENU_CREATE {
+        if pressed(text, |tx| tx.menu_create) {
             self.lock().menu.pending = Some((Step::Name, now));
-            self.menu_send(c, ASK_NAME, json!({"force_reply": true}), false)
+            self.menu_send(c, self.tx().ask_name, json!({"force_reply": true}), false)
                 .await;
             return true;
         }
-        if text == MENU_WHO {
+        if pressed(text, |tx| tx.menu_who) {
             self.lock().menu.pending = None;
             self.who(c).await;
             return true;
@@ -137,11 +124,14 @@ impl Bridge {
         match step {
             Some(Step::Name) if !text.is_empty() => {
                 self.lock().menu.pending = Some((Step::Purpose(text.to_owned()), now));
-                let skip = json!({"inline_keyboard": [[{"text": SKIP_LABEL, "callback_data": SKIP_DATA}]]});
-                self.menu_send(c, ASK_PURPOSE, skip, false).await;
+                let skip = json!({"inline_keyboard": [[{"text": self.tx().skip, "callback_data": SKIP_DATA}]]});
+                self.menu_send(c, self.tx().ask_purpose, skip, false).await;
             }
             Some(Step::Purpose(name)) => self.create_room(c, &name, text).await,
-            _ => self.menu_send(c, MENU_TEXT, menu_keyboard(), false).await,
+            _ => {
+                self.menu_send(c, self.tx().menu_text, menu_keyboard(self.tx()), false)
+                    .await
+            }
         }
         true
     }
@@ -155,14 +145,14 @@ impl Bridge {
             let step = self.lock().menu.take_live((self.now)());
             match step {
                 Some(Step::Purpose(name)) => {
-                    self.answer(c, &q.id, SKIP_LABEL).await;
+                    self.answer(c, &q.id, self.tx().skip).await;
                     self.create_room(c, &name, "").await;
                 }
                 other => {
                     if let Some(s @ Step::Name) = other {
                         self.lock().menu.pending = Some((s, (self.now)()));
                     }
-                    self.answer(c, &q.id, MENU_EXPIRED).await;
+                    self.answer(c, &q.id, self.tx().menu_expired).await;
                 }
             }
             return true;
@@ -182,7 +172,7 @@ impl Bridge {
                 }
             });
         let Some(id) = target else {
-            self.answer(c, &q.id, WHO_STALE).await;
+            self.answer(c, &q.id, self.tx().who_stale).await;
             return true;
         };
         let host = Arc::clone(&self.host);
@@ -190,13 +180,13 @@ impl Bridge {
         let text = match res {
             Ok(Ok(())) => {
                 self.on_chat_changed();
-                DIRECT_OPENED
+                self.tx().direct_opened
             }
             Ok(Err(e)) => {
                 infof!(None, "telegram: 개인채팅을 열지 못했다: {e}");
-                DIRECT_FAILED
+                self.tx().direct_failed
             }
-            Err(_) => DIRECT_FAILED,
+            Err(_) => self.tx().direct_failed,
         };
         self.answer(c, &q.id, text).await;
         true
@@ -207,13 +197,15 @@ impl Bridge {
         let read =
             tokio::task::spawn_blocking(move || (host.chat_online(), host.chat_view())).await;
         let Ok((Some(list), view)) = read else {
-            self.menu_send(c, WHO_FAILED, Value::Null, false).await;
+            self.menu_send(c, self.tx().who_failed, Value::Null, false)
+                .await;
             return;
         };
         let me = view.map(|v| v.me.id).unwrap_or_default();
         let people = who_order(list, &me);
         if people.is_empty() {
-            self.menu_send(c, WHO_EMPTY, Value::Null, false).await;
+            self.menu_send(c, self.tx().who_empty, Value::Null, false)
+                .await;
             return;
         }
         let shown: Vec<&ChatOnline> = people.iter().take(MENU_WHO_MAX).collect();
@@ -227,13 +219,13 @@ impl Bridge {
             .iter()
             .enumerate()
             .map(|(i, p)| {
-                json!([{"text": format!("{DIRECT_LABEL_PREFIX}{}", p.name),
+                json!([{"text": p.name,
                     "callback_data": format!("{DIRECT_PREFIX}{generation}:{i}")}])
             })
             .collect();
         self.menu_send(
             c,
-            &who_text(&people),
+            &who_text(&people, self.tx()),
             json!({"inline_keyboard": rows}),
             true,
         )
@@ -247,10 +239,10 @@ impl Bridge {
         let text = match res {
             Ok(Ok(())) => {
                 self.on_chat_changed();
-                created_text(name)
+                (self.tx().room_created)(name)
             }
-            Ok(Err(e)) => format!("{CREATE_FAILED}: {e}"),
-            Err(_) => CREATE_FAILED.to_owned(),
+            Ok(Err(e)) => format!("{}: {e}", self.tx().create_failed),
+            Err(_) => self.tx().create_failed.to_owned(),
         };
         self.menu_send(c, &text, Value::Null, false).await;
     }

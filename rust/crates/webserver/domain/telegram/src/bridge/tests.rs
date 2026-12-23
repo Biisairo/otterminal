@@ -11,8 +11,9 @@ use std::time::Instant;
 use super::*;
 use crate::client::{Chat, User};
 use crate::render::tests::check_tags;
-use crate::render::{CONTENT_MAX, CUT_MARK, DIVIDER};
+use crate::render::{CONTENT_MAX, DIVIDER};
 use crate::testsrv::{self, Handler, Server};
+use crate::texts::KO;
 
 const ME: i64 = 42;
 const TAB_A: &str = "tool-A";
@@ -107,9 +108,13 @@ struct FakeHost {
     last_in: StdMutex<HashMap<String, OffsetDateTime>>,
     locs: StdMutex<HashMap<String, Location>>,
     attends: StdMutex<Vec<String>>,
+    lang: StdMutex<Lang>,
 }
 
 impl Host for FakeHost {
+    fn lang(&self) -> Lang {
+        *self.lang.lock().unwrap()
+    }
     fn last_browser_input(&self, tool: &str) -> Option<OffsetDateTime> {
         self.last_in.lock().unwrap().get(tool).copied()
     }
@@ -412,12 +417,12 @@ async fn stranger_gets_one_sentence_while_code_lives() {
     r.msg(77, "/start").await;
     let c = last(&r.tg, "sendMessage").expect("빈 /start 에 답하지 않았다");
     assert_eq!(c.body["chat_id"], 77);
-    assert_eq!(c.body["text"], START_HINT);
+    assert_eq!(c.body["text"], KO.start_hint);
     for (n, text) in ["/pair 1", "/start 1"].into_iter().enumerate() {
         r.msg(77, text).await;
         assert_eq!(r.sends(), n + 2, "{text}");
         let c = last(&r.tg, "sendMessage").unwrap();
-        assert_eq!(c.body["text"], PAIR_WRONG);
+        assert_eq!(c.body["text"], KO.pair_wrong);
     }
     r.msg(77, "hello").await;
     r.msg(77, "/started").await;
@@ -497,6 +502,33 @@ async fn owner_gets_notice_only() {
     let a = last(&r.tg, "answerCallbackQuery").unwrap();
     assert_eq!(a.body["callback_query_id"], "cb");
     assert!(a.body["text"].as_str().unwrap().contains("지원하지 않는"));
+}
+
+#[tokio::test]
+async fn alarm_and_replies_follow_english() {
+    let r = rig().await;
+    *r.host.lang.lock().unwrap() = Lang::En;
+    r.attn(TAB_A, "done").await;
+    let c = last(&r.tg, "sendMessage").unwrap();
+    let text = c.body["text"].as_str().unwrap();
+    assert!(text.starts_with("✅ <b>Done</b>"), "{text}");
+    let read = &c.body["reply_markup"]["inline_keyboard"][0][0];
+    assert_eq!(read["text"], "Read");
+    r.act(Event {
+        input: serde_json::to_vec(&json!({"command": "x".repeat(CONTENT_MAX + 1)})).unwrap(),
+        tool: "Bash".into(),
+        ..ev(TAB_A, "PermissionRequest")
+    })
+    .await;
+    r.attn(TAB_A, "waiting").await;
+    let c = last(&r.tg, "sendMessage").unwrap();
+    want_has(
+        c.body["text"].as_str().unwrap(),
+        &["<b>Permission request</b>", "…(see it on the PC)"],
+    );
+    r.msg(ME, "hello").await;
+    let c = last(&r.tg, "sendMessage").unwrap();
+    assert_eq!(c.body["text"], "This bot only sends notifications.");
 }
 
 // ── 알림 (TC-TGB-40~45) ──
@@ -673,7 +705,7 @@ async fn long_content_cut() {
     r.attn(TAB_A, "done").await;
     let text = r.sent();
     let got = folded(&text);
-    let body = got.strip_suffix(CUT_MARK).expect("자르지 않았다");
+    let body = got.strip_suffix(KO.cut_mark).expect("자르지 않았다");
     assert_eq!(body.chars().count(), CONTENT_MAX);
     assert!(text.chars().count() <= 4096);
 }
@@ -1039,7 +1071,7 @@ async fn long_question_fits() {
     r.attn(TAB_A, "waiting").await;
     let text = r.sent();
     want_fits(&text);
-    want_has(&folded(&text), &[CUT_MARK, "<b>[머"]);
+    want_has(&folded(&text), &[KO.cut_mark, "<b>[머"]);
 }
 
 #[tokio::test]
@@ -1055,7 +1087,7 @@ async fn emoji_reply_fits() {
     let text = r.sent();
     want_fits(&text);
     let got = folded(&text);
-    assert_eq!(units(got.strip_suffix(CUT_MARK).unwrap()), CONTENT_MAX);
+    assert_eq!(units(got.strip_suffix(KO.cut_mark).unwrap()), CONTENT_MAX);
 }
 
 #[tokio::test]

@@ -10,15 +10,13 @@ use serde_json::{Map, Value, json};
 use time::OffsetDateTime;
 
 use super::gate::Lane;
-use super::image::IMAGE_LOST_TEXT;
 use super::mirror::{ChatView, topic_missing};
 use super::{Bridge, HTTP_BAD_REQUEST, Item};
 use crate::client::Error;
 use crate::config::Config;
 use crate::render::{MESSAGE_MAX, chat_md_html, clip, esc, plain_text};
+use crate::texts::Texts;
 
-/// 부른 상대가 사람 참가자(나)일 때 쓰는 이름 (FR-CUX-7 의 `@나`).
-pub(crate) const ME_CALL_NAME: &str = "나";
 /// 사람 참가자를 부르는 call 항목 (FR-CAL-1).
 const CALL_USER: &str = "user";
 const FENCE: &str = "```";
@@ -28,11 +26,8 @@ const CHUNK_RESERVE: usize = 256;
 pub(crate) const CHUNK_MAX: usize = MESSAGE_MAX - CHUNK_RESERVE;
 const MS_PER_SEC: i64 = 1000;
 pub(crate) const QUOTE_RESERVE: usize = 256;
-pub(crate) const CUT_TEXT: &str = "글이 중간에 끊겼습니다. 나머지는 PC 에서 확인하세요";
 const QUOTE_NAME_MAX: usize = 40;
 const QUOTE_TEXT_MAX: usize = 80;
-const QUOTE_GONE: &str = "원글 없음";
-const QUOTE_IMAGE: &str = "(이미지)";
 const REPLY_MISSING: &[&str] = &[
     "message to be replied not found",
     "replied message not found",
@@ -93,7 +88,10 @@ impl Bridge {
             let Some(t) = self.topics.get(&room) else {
                 continue;
             };
-            if let Err(e) = self.tell_topic(c, t.thread_id, &lost_text(n)).await {
+            if let Err(e) = self
+                .tell_topic(c, t.thread_id, &(self.tx().posts_lost)(n))
+                .await
+            {
                 infof!(None, "telegram: 올리지 못한 글의 수를 알리지 못했다: {e}");
                 if !topic_missing(&e) {
                     *self.lock().lost.entry(room).or_default() += n;
@@ -114,7 +112,7 @@ impl Bridge {
         let Some(t) = self.topics.get(room) else {
             return;
         };
-        if let Err(e) = self.tell_topic(c, t.thread_id, CUT_TEXT).await {
+        if let Err(e) = self.tell_topic(c, t.thread_id, self.tx().post_cut).await {
             infof!(None, "telegram: 끊긴 글을 알리지 못했다: {e}");
             if !topic_missing(&e) {
                 self.lock().cuts.insert(room.to_owned());
@@ -140,7 +138,7 @@ impl Bridge {
             .unwrap_or_else(|x| x.into_inner())
             .clone()
             .unwrap_or_default();
-        let head = post_head(&view, &p);
+        let head = post_head(&view, &p, self.tx());
         let mut tie = self.tie(&view, &p).await;
         let mut sound = wakes(&view, &p);
         let mut started = false;
@@ -149,9 +147,9 @@ impl Bridge {
             let (got, lost) = self.fetch_images(&p.images).await;
             if lost > 0 {
                 text = if text.trim().is_empty() {
-                    IMAGE_LOST_TEXT.to_owned()
+                    self.tx().image_lost.to_owned()
                 } else {
-                    format!("{text}\n\n{IMAGE_LOST_TEXT}")
+                    format!("{text}\n\n{}", self.tx().image_lost)
                 };
             }
             if !got.is_empty() {
@@ -268,7 +266,10 @@ impl Bridge {
             .await
             .ok()
             .flatten();
-        let line = original.map_or_else(|| QUOTE_GONE.to_owned(), |o| quote_line(view, &o));
+        let line = original.map_or_else(
+            || self.tx().quote_gone.to_owned(),
+            |o| quote_line(view, &o, self.tx()),
+        );
         Tie {
             msg: None,
             quote: format!("<blockquote>{}</blockquote>", esc(&line)),
@@ -298,7 +299,7 @@ pub(super) fn reply_missing(e: &Error) -> bool {
     })
 }
 
-fn quote_line(view: &ChatView, o: &ChatPost) -> String {
+fn quote_line(view: &ChatView, o: &ChatPost, tx: &Texts) -> String {
     let who = if o.mine || o.from == view.me.id {
         view.me.name.clone()
     } else {
@@ -306,15 +307,11 @@ fn quote_line(view: &ChatView, o: &ChatPost) -> String {
     };
     let text = clip(&plain_text(&chat_md_html(&o.text)), QUOTE_TEXT_MAX);
     let text = if text.is_empty() {
-        QUOTE_IMAGE.to_owned()
+        tx.quote_image.to_owned()
     } else {
         text
     };
     format!("{}: {text}", clip(&who, QUOTE_NAME_MAX))
-}
-
-fn lost_text(n: usize) -> String {
-    format!("글 {n}건을 올리지 못했습니다. PC 에서 확인하세요")
 }
 
 /// 사용자의 깨울 글인가 (FR-TGT-8 · FR-CAL-5·7). 내 글은 깨우지 않는다. 방의 알림 단계가 all 이면 모든 글,
@@ -332,7 +329,7 @@ pub(crate) fn wakes(view: &ChatView, p: &ChatPost) -> bool {
 }
 
 /// 머리 줄: `<b>보낸 이</b> HH:MM` 에 부른 상대가 있으면 ` · @이름 …` 을 붙인다 (FR-TGT-7).
-pub(crate) fn post_head(view: &ChatView, p: &ChatPost) -> String {
+pub(crate) fn post_head(view: &ChatView, p: &ChatPost, tx: &Texts) -> String {
     let from = if p.mine {
         view.me.name.clone()
     } else {
@@ -342,7 +339,7 @@ pub(crate) fn post_head(view: &ChatView, p: &ChatPost) -> String {
     let names: Vec<String> = p
         .call
         .iter()
-        .map(|id| call_name(view, &p.room, id))
+        .map(|id| call_name(view, &p.room, id, tx))
         .collect();
     if !names.is_empty() {
         let tags: Vec<String> = names.iter().map(|n| format!("@{}", esc(n))).collect();
@@ -352,9 +349,9 @@ pub(crate) fn post_head(view: &ChatView, p: &ChatPost) -> String {
     head
 }
 
-fn call_name(view: &ChatView, room: &str, id: &str) -> String {
+fn call_name(view: &ChatView, room: &str, id: &str, tx: &Texts) -> String {
     if id == CALL_USER || id == view.me.id {
-        return ME_CALL_NAME.to_owned();
+        return tx.me_call.to_owned();
     }
     view.rooms
         .iter()

@@ -4,16 +4,11 @@ use std::time::Duration;
 use serde_json::json;
 use time::OffsetDateTime;
 
-use super::inbox::{BUTTON_FAILED, SEND_FAILED_REPLY};
-use super::{Bridge, Item, UNSUPPORTED_BUTTON};
+use super::{Bridge, Item};
 use crate::client::{CallbackQuery, Message};
 use crate::config::Config;
 
 pub(crate) const SEND_PREFIX: &str = "cs:";
-const SEND_TEXT: &str = "들어가서 보내기";
-const HOLD_REPLY: &str = "이 방에 들어가 있지 않아 글을 보내지 않았습니다. 10분 안에 아래 단추를 누르면 들어간 뒤 이 글을 보냅니다.";
-const SENT_ANSWER: &str = "들어가서 보냈습니다";
-const GONE_ANSWER: &str = "보관한 글이 없습니다. 다시 써 주세요";
 const HOLD_FOR: Duration = Duration::from_secs(10 * 60);
 
 pub(crate) struct Pending {
@@ -58,9 +53,9 @@ impl Bridge {
             sleep(HOLD_FOR).await;
             let _ = tx.send(Item::Unhold { thread, id }).await;
         });
-        let p = json!({"chat_id": m.chat.id, "message_thread_id": thread, "text": HOLD_REPLY,
+        let p = json!({"chat_id": m.chat.id, "message_thread_id": thread, "text": self.tx().hold_reply,
             "reply_markup": {"inline_keyboard": [[
-                {"text": SEND_TEXT, "callback_data": format!("{SEND_PREFIX}{thread}:{id}")}]]}});
+                {"text": self.tx().send_held, "callback_data": format!("{SEND_PREFIX}{thread}:{id}")}]]}});
         let _ = self.call(c, "sendMessage", &p).await;
     }
 
@@ -87,17 +82,17 @@ impl Bridge {
             .and_then(|(t, id)| Some((t.parse::<i64>().ok()?, id.parse::<i64>().ok()?)))
             .and_then(|(t, id)| Some((t, id, self.topics.by_thread(t)?)));
         let Some((thread, id, room)) = target else {
-            self.answer(c, &q.id, UNSUPPORTED_BUTTON).await;
+            self.answer(c, &q.id, self.tx().unsupported_button).await;
             return true;
         };
         let Some(msgs) = self.held(thread, id) else {
             self.unhold(thread, id);
             self.drop_pressed(c, q).await;
-            self.answer(c, &q.id, GONE_ANSWER).await;
+            self.answer(c, &q.id, self.tx().held_gone).await;
             return true;
         };
         if !self.join_room(room.clone(), true).await {
-            self.answer(c, &q.id, BUTTON_FAILED).await;
+            self.answer(c, &q.id, self.tx().button_failed).await;
             return true;
         }
         let view = self.read_view().await;
@@ -105,7 +100,7 @@ impl Bridge {
             .as_ref()
             .and_then(|v| Some((v.rooms.iter().find(|r| r.id == room)?, &v.me.id)));
         let Some((r, me)) = found else {
-            self.answer(c, &q.id, BUTTON_FAILED).await;
+            self.answer(c, &q.id, self.tx().button_failed).await;
             return true;
         };
         let mut sent = true;
@@ -113,12 +108,12 @@ impl Bridge {
             sent &= self.forward(c, m, r, me).await;
         }
         if !sent {
-            self.answer(c, &q.id, SEND_FAILED_REPLY).await;
+            self.answer(c, &q.id, self.tx().send_failed).await;
             return true;
         }
         self.unhold(thread, id);
         self.drop_pressed(c, q).await;
-        self.answer(c, &q.id, SENT_ANSWER).await;
+        self.answer(c, &q.id, self.tx().held_sent).await;
         true
     }
 

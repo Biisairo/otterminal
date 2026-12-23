@@ -15,6 +15,7 @@ use otter_shared_platform::{Secrets, SecretsError};
 use otter_shared_statusline::RateWindow;
 use otter_webserver_apierr as apierr;
 use otter_webserver_domain_claudeacct as ca;
+use otter_webserver_domain_telegram as telegram;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
@@ -497,7 +498,10 @@ impl Server {
         self.topics
             .publish_event("alert", serde_json::to_value(a).unwrap_or_default());
         if let Some(b) = self.tg.as_ref().and_then(|tg| tg.bridge.as_ref()) {
-            let text = a.text();
+            let text = match self.telegram_lang() {
+                telegram::Lang::Ko => a.text(),
+                telegram::Lang::En => a.text_en(),
+            };
             if !text.is_empty() {
                 b.on_notice(&text);
             }

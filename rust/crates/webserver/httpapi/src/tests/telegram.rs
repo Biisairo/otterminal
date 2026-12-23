@@ -572,6 +572,9 @@ fn tg_chat_server_with(
         Deps {
             commands: Some(cmds.clone()),
             chat_daemon: Some(chat as Arc<dyn ChatDaemon>),
+            settings: Some(Arc::new(crate::settings::FileSettings::new(
+                dir.path().join("settings.json"),
+            ))),
             ..Deps::default()
         },
         move |s| {
@@ -727,6 +730,47 @@ async fn telegram_host_view_unknown_without_daemon() {
         ..Default::default()
     }));
     assert_eq!(TelegramHost(Arc::downgrade(&srv)).chat_view(), None);
+}
+
+#[tokio::test]
+async fn telegram_language_follows_settings() {
+    let (srv, rec, _d) = tg_chat_server(Arc::new(FakeChat {
+        ready: true,
+        res: ChatResult {
+            result: RawMessage(STATE.as_bytes().to_vec()),
+            ..Default::default()
+        },
+        ..Default::default()
+    }));
+    let host = TelegramHost(Arc::downgrade(&srv));
+    assert_eq!(host.lang(), telegram::Lang::Ko);
+    let changes = || rec.chat.load(Ordering::SeqCst);
+    for (body, lang, want) in [
+        (r#"{"locale":"en"}"#, telegram::Lang::En, 1),
+        (r#"{"locale":"en","tabWidth":200}"#, telegram::Lang::En, 1),
+        (r#"{"locale":"ko"}"#, telegram::Lang::Ko, 2),
+        (r#"{"locale":7}"#, telegram::Lang::Ko, 2),
+    ] {
+        let r = call(
+            &srv,
+            "PUT",
+            "/api/settings",
+            &[("Content-Type", "application/json")],
+            body,
+            support::LOCAL,
+        )
+        .await;
+        assert_eq!(r.status, 200, "{}", r.body);
+        assert_eq!(host.lang(), lang, "{body}");
+        assert_eq!(changes(), want, "{body}");
+    }
+    srv.deps
+        .settings
+        .as_ref()
+        .unwrap()
+        .set(br#"{"locale":"en"}"#.to_vec());
+    let view = host.chat_view().unwrap();
+    assert!(view.rooms.iter().any(|r| r.name == "Direct chat"));
 }
 
 /// FR-TGT-7: 데몬이 사람에게 민 글은 브리지 글로 옮긴다(부름·시각·보낸 이 그대로).
