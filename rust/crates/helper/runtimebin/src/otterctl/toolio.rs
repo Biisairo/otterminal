@@ -264,7 +264,7 @@ pub(crate) fn run_otterctl_msg(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     if rec.delivery == DELIVERY_QUEUED {
         outf!(
             ctx,
-            "전달 대기: 받는 claude 가 쉬고 있으면 곧바로, 일하는 중이면 그 턴이 끝난 뒤 깨움 훅이 건넨다\n"
+            "전달 대기: 받는 claude 가 쉬고 있으면 곧바로, 일하는 중이면 그 턴이 끝난 뒤 받는다\n"
         );
     }
     if rec.delivery == DELIVERY_HELD {

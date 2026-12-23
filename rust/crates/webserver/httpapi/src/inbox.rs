@@ -427,6 +427,12 @@ impl Inbox {
         }
     }
 
+    pub(crate) fn link_state(&self, tool: &str) -> (bool, usize) {
+        self.lock().1.get(tool).map_or((false, 0), |s| {
+            (s.link.is_some(), s.user.len() + s.queue.len())
+        })
+    }
+
     pub(crate) fn held(&self, tool: &str) -> bool {
         self.lock()
             .1

@@ -1,7 +1,7 @@
 # SRS: 외부 글의 프롬프트 제출 — 주입한 mod 로 claude 의 메시지 큐에 넣는다 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: 묶음 F(FR-PSM-40~44) · C(FR-PSM-30~34)와 실측 V-PSM-7~9. 묶음 M · Q · I 는 구현했다(2026-12-23, 시험은 `httpapi/src/tests/promptlink.rs` · `runtimebin/src/tests/promptlink.rs` · `scripts/test-agent-mod.sh`). F 까지는 연결이 없는 탭에 깨움 훅으로 건넨다. 사용자에게 물을 것은 없다(A-3 은 Todo 를 시작할 때)
+> **남은 것**: 묶음 C(FR-PSM-30~34) → 묶음 F 의 나머지(FR-PSM-40·41·43, FR-PSM-42 의 "연결이 없으면 `held`")와 실측 V-PSM-7, V-PSM-8 의 P-11 · 텔레그램, V-PSM-9 의 mod 폴더 갱신. 묶음 M · Q · I 와 FR-PSM-44 는 구현했다(결과는 §5.1). 훅을 지우기 전까지는 연결이 없는 탭에 깨움 훅으로 건넨다. 사용자에게 물을 것은 없다(A-3 은 Todo 를 시작할 때)
 
 - 근거: 사용자 요청(2026-12-23 대화). 인용은 §4 에 있다
 - 요구사항 ID 접두어: `FR-PSM-` · `NFR-PSM-` · `D-PSM-` · `V-PSM-`
@@ -177,6 +177,17 @@
 
 V-PSM-8 은 Claude Code 를 올릴 때마다 다시 돈다.
 
+### 5.1 검증 결과 (2026-12-23)
+
+| ID | 결과 |
+|---|---|
+| V-PSM-1 · 2 · 3 · 4 | 단위·통합 시험 통과(`runtimebin` · `runtime` · `httpapi`, mod 는 `scripts/test-agent-mod.sh` 8개). 구현 전에 실패를 확인했다 |
+| V-PSM-8 (일부) | 격리 인스턴스와 진짜 claude 2.1.357(Haiku 5.5): 쉬는 중 · 일하는 중 · 응답 중 Esc · 입력창 초안 보존 · `/clear` 를 확인했다. 에이전트 큐만 보았다. 권한 창 Esc(P-11)와 텔레그램은 남았다 |
+| V-PSM-9 (일부) | 서버와 데몬을 교체해도 같은 연결이 스스로 다시 붙어 글을 받았다. `/exit` 뒤 연결 프로세스가 남지 않았다. 세션이 살아 있을 때의 mod 폴더 갱신은 남았다 |
+
+- `claude plugin test` 는 shim 을 거치면 거절된다("no options before `plugin`"). 스크립트는 PATH 에서 `agent-shims` 를 뺀다. `make gates` 와 CI 는 이 스크립트를 부르지 않는다.
+- mod 는 `<홈>/bin/otterctl` 을 확장자 없이 부른다. Windows 에서는 재지 않았다.
+
 ## 6. 비목표 (Non-goals)
 
 - codex · omp 의 전달 방식. 지금 길을 쓴다.
@@ -212,7 +223,7 @@ V-PSM-8 은 Claude Code 를 올릴 때마다 다시 돈다.
 
 ## 9. 구현 순서
 
-`AGENT_INTERRUPT_SRS` → **이 문서** → `TODO_CORE_SRS`. 중단 기록(FR-AIN-2~4)이 있어야 FR-PSM-13·22 를 구현할 수 있고, Todo 의 사용자 편집(FR-TDO-20)이 이 길을 쓴다. 안에서는 M → Q → I → F → C 순서로 한다.
+`AGENT_INTERRUPT_SRS` → **이 문서** → `TODO_CORE_SRS`. 중단 기록(FR-AIN-2~4)이 있어야 FR-PSM-13·22 를 구현할 수 있고, Todo 의 사용자 편집(FR-TDO-20)이 이 길을 쓴다. 안에서는 M → Q → I → C → F 순서로 한다. 이전: F 가 C 보다 먼저 / 이유: 쉬는 에이전트에게 채팅 글을 알리는 일을 깨움 훅이 한다. FR-PSM-32 의 알림이 생기기 전에 훅을 지우면 채팅이 에이전트를 깨우지 못한다.
 
 ## 10. 확인할 가정 (Assumptions)
 

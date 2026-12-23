@@ -7,25 +7,34 @@
 | 순서 | 일 | 스펙 | 상태 |
 |:-:|---|---|---|
 | 1 | 에이전트 중단(Esc) 감지 | [`AGENT_INTERRUPT_SRS`](./AGENT_INTERRUPT_SRS.md) | **구현 끝남**(2026-12-23). 결과는 SRS §5.1, 남은 FR-AIN-18 은 Todo 에서 한다. 사용자 결정: 중단 뒤의 메시지는 누가 열었든 다음 턴이 끝나면 건넨다(D-AIN-3) |
-| 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | 승인됨. **여기서 시작한다** |
+| 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | M · Q · I 구현 끝남(`b7193ee7` 과 그다음 커밋). **C 부터 이어서 한다**. 결과는 SRS §5.1 |
 | 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 승인됨 |
 | 4 | 일반 에이전트 탭의 세션 복원 | 없음 | SRS 를 새로 쓴다. 인터뷰부터 |
 | 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | 승인됨. 묶음 R 시제품부터 |
 
-### 2번의 첫 걸음
+### 2번의 남은 일
 
-1. `AGENT_PROMPT_SUBMIT_SRS` 전체와 `AGENT_INTERRUPT_SRS` §2.3·§3·§5.1 을 읽는다. §10 의 가정은 모두 답을 받았다. A-3 만 Todo 때 확인한다.
-2. 코드는 `httpapi/src/inbox.rs` 부터 본다. "건네도 되는가" 는 `Slot::may_deliver` 한 자리다(턴이 닫혔고 사용자 중단이 아님). 전달 방식과 떼어 두었으니 두 큐와 연결이 이것을 쓴다.
-3. 순서는 스펙 §9 의 M → Q → I → F → C 다. 실패하는 시험 → 구현 → 통과.
-4. 깨움 훅을 지울 때(FR-PSM-41) 1번이 더한 것도 함께 지운다: `chat-wait` 의 `InboxAsk::Release`, 종단의 `release=1`, 응답의 `held`, `WaitMode::Release`. `msg` 의 `delivery=held` 는 남긴다(FR-PSM-42 가 쓴다).
-5. 끝나면 사용자에게 보고하고 3번으로 간다.
+순서는 C → F 다. 채팅 글을 알리는 일을 아직 깨움 훅이 하므로, 훅을 먼저 지우면 채팅이 쉬는 에이전트를 깨우지 못한다.
+
+1. `AGENT_PROMPT_SUBMIT_SRS` 전체를 읽는다. 특히 §3.4 · §3.5 · §4 의 D-PSM-9 · 11 · §5.1.
+2. **C**: 이 노드의 사람이 쓴 글을 `self.inbox.enqueue(tool, Queue::User, 본문)` 로 넣는다. 들어오는 자리는 둘이다: 웹 `chat_api.rs` 의 `chat_do`(OP_SEND 성공 뒤), 텔레그램 `telegram/src/bridge/inbox.rs` 의 `forward`. 대상 도구는 데몬 `state` 의 `people[].tool` 과 글의 `call` 로 고른다.
+3. 그 밖의 글의 개수 알림(FR-PSM-32)은 지금 `otterctl chat-wait` → 데몬 `chatsock` 의 `answer_wait` → MCP(`chatmcp.rs` 의 `wake`)로 센다. 이것을 서버의 에이전트 큐로 옮기는 길을 정한다. 본문을 건넨 글은 개수에서 빼야 한다(FR-PSM-33).
+4. 미뤄진 채팅 글은 그 방에 한 번 알린다(FR-PSM-22).
+5. **F**: `SessionStart` · `Stop` 의 `chat-wait`, `/api/tools/inbox/wait`, `inbox.rs` 의 `Waiter` · `WaitMode` · `Attach`, `InboxAsk`, 응답의 `held` 를 지운다. `chat-wait` 명령은 0 으로 끝나는 껍데기로 한 판 남긴다. `msg` 의 `delivery=held` 는 남긴다.
+6. F 에서 정할 것: 연결이 없는 claude 를 서버가 어떻게 아는가. 지금은 `Slot.hooked`(훅이나 연결을 본 적이 있음)뿐이고, 아니면 입력창에 넣는다. claude 에는 입력창을 쓰지 않아야 한다(FR-PSM-40). codex · omp 는 입력창을 유지한다(D-PSM-10).
+7. 끝나면 사용자에게 보고하고 3번으로 간다.
 
 ## 어디까지 왔나
 
 - `7b3027ac` — 1번 구현(FR-AIN-1~17). `b7771de5` — 중단 보고의 바깥 값을 거른다. 모두 push 하지 않았다.
 - `ce6d882f` · `1e1ccd7b` 와 그 뒤의 `docs(srs)` 커밋 — 스펙. 운영 인스턴스에는 새 빌드를 올리지 않았다.
 
+- `b7193ee7` — 2번의 M · Q · I. 그다음 커밋 — `status` 의 `linked` · `queued`, 문서. 실측에 쓴 재료는 `/private/tmp/otter-psm`(`otterminal-psm` 바이너리, `br.mjs`, `key.mjs`)이고 인스턴스는 내렸다.
+
 ## 유효한 사용자 결정
+
+- **사람 글의 종단은 보낸 이를 가리지 않는다**(D-PSM-11). 오케스트레이터의 메시지도 사용자의 지시와 같은 무게다. 출처 표시는 남긴다.
+- **Esc 뒤에는 사용자 큐와 에이전트 큐를 똑같이 미룬다**(D-PSM-9).
 
 - **정보보호팀 승인**: 이 프로젝트에서 쓰는 모든 방법(구독 계정의 claude 에 채팅·텔레그램·에이전트 글을 자동으로 넣는 일 포함)을 승인받았다고 사용자가 확인했다(2026-12-23). 다시 묻지 않는다.
 - Todo 가 Run 의 핵심이고, 이슈 트리는 Todo 를 쓰는 방법 하나다. 이슈 트리는 Todo 가 충분하다고 사용자가 판단한 뒤에만 지운다.

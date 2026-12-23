@@ -43,7 +43,7 @@
 | GET | `/api/tools/output?id=&bytes=&strip=` | 도구의 화면·최근 출력. `strip=1`(read-screen)이면 데몬이 그린 화면의 글자(화면과 그 위 기록)이고, 아니면(read-output) 최근 출력 바이트를 ANSI 째로 준다. `bytes<=0`/생략이면 전체 (기본값 판단은 `otterctl` 몫). `{ toolId, text, dropped }` |
 | GET | `/api/tools/search?id=&q=&before=&regex=&case=&word=` | 서버가 남긴 터미널 기록(설정 `termHistoryLines`)에서 줄 번호 `before` 앞의 줄을 새 줄부터 찾는다. `before` 는 필수 숫자(아니면 **400**), `regex`·`case`·`word` 는 `1` 이면 켠다. `{ hits }`. 없는 도구는 **404**, 데몬이 찾지 못하면(깨진 정규식 등) **422** |
 | POST | `/api/tools/input` | `{ id, text, execute }` — bracketed paste 로 주입, `execute` 면 자동 엔터 |
-| POST | `/api/tools/message` | `{ to, from, message }` — 신뢰 봉투로 감싼다. 받는 탭이 otterminal 의 깨움 훅이 걸린 claude 면 입력창에 넣지 않고 전달 대기열에 두며, 그 탭의 턴이 끝나면 깨움 훅이 건넨다(`delivery: "queued"`). 그 밖의 탭은 주입 + 자동 엔터다(`delivery: "pasted"`). `from` 이 비면 `unknown`. 봉투 헤더와 응답의 `from`/`to` 는 **uuid** 뿐. 본문 안의 `[OTTERMINAL-AGENT-MSG` · `[/OTTERMINAL-AGENT-MSG` 는 `[\OTTERMINAL-AGENT-MSG` · `[\/OTTERMINAL-AGENT-MSG` 로 **인용**된다 — 정확한 헤더는 서버가 만든 것 하나뿐이다 |
+| POST | `/api/tools/message` | `{ to, from, message }` — 신뢰 봉투로 감싼다. 받는 탭이 otterminal 이 띄운 claude 면 입력창에 넣지 않고 전달 대기열에 두며, 그 탭의 턴이 끝나면 건넨다(`delivery: "queued"`). 그 밖의 탭은 주입 + 자동 엔터다(`delivery: "pasted"`). `from` 이 비면 `unknown`. 봉투 헤더와 응답의 `from`/`to` 는 **uuid** 뿐. 본문 안의 `[OTTERMINAL-AGENT-MSG` · `[/OTTERMINAL-AGENT-MSG` 는 `[\OTTERMINAL-AGENT-MSG` · `[\/OTTERMINAL-AGENT-MSG` 로 **인용**된다 — 정확한 헤더는 서버가 만든 것 하나뿐이다 |
 
 `id`/`to`/`from` 은 tab uuid·`toolId` 만 받는다. `W?.P?.T?` 좌표 라벨은 400, 대상이
 없으면 404 `{ "error": … }`.
@@ -197,7 +197,7 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/tools/activity/get` | 도구 하나의 현재 활동 상태. statusLine 관측이 있으면 `context`(사용률·창·토큰·출처)와 `usage`(모델·판·비용·맥락 상세·한도 등)를 싣는다. 15초 안에 받은 서브에이전트 목록이 있으면 `subagents`(종류·상태·모델·effort·토큰·창 크기·시작 시각·작업 설명)를 싣는다. 계정 한도가 있으면 `limits`(형식은 `/api/tools/activity` 와 같다)를 싣는다. `live` 는 도구가 살아 있는가다. 데몬 모드에서 데몬이 잠시 답하지 못하면 생존을 모르므로 `live:false` 와 함께 `liveUnknown:true` 를 싣는다. 이때 도구가 죽었다고 보지 마세요 |
+| GET | `/api/tools/activity/get` | 도구 하나의 현재 활동 상태. statusLine 관측이 있으면 `context`(사용률·창·토큰·출처)와 `usage`(모델·판·비용·맥락 상세·한도 등)를 싣는다. 15초 안에 받은 서브에이전트 목록이 있으면 `subagents`(종류·상태·모델·effort·토큰·창 크기·시작 시각·작업 설명)를 싣는다. 계정 한도가 있으면 `limits`(형식은 `/api/tools/activity` 와 같다)를 싣는다. 주입한 mod 의 연결이 있으면 `linked:true` 를, 건네지 않은 글이 있으면 그 수를 `queued` 로 싣는다. `live` 는 도구가 살아 있는가다. 데몬 모드에서 데몬이 잠시 답하지 못하면 생존을 모르므로 `live:false` 와 함께 `liveUnknown:true` 를 싣는다. 이때 도구가 죽었다고 보지 마세요 |
 | GET | `/api/tools/migration-advice` | 맥락 훅이 묻는 migration 제안 판정 `?id=<toolId>` → `{verdict, ctxPct, judgePct, capPct, usedPct?}`. `ctxPct` 는 기준(`migrationHookCtxPct`), `judgePct` 는 판단을 시작하는 값(기준의 80%), `capPct` 는 판단 없이 넘기는 값(85)이다. `verdict` 는 `skip`(꺼짐이거나 issue-tree 노드)·`unknown`(사용률 모름, 도구마다 한 번)·`ok`·`advise`(`judgePct` 이상)·`must`(`capPct` 이상)다 |
 | POST | `/api/tools/usage` | `otterctl statusline` 이 보내는 도구별 사용량 `{toolId, usage}`. 허용 목록 밖의 필드는 저장하지 않는다(경로·본문 없음) |
 | POST | `/api/tools/subagents` | `otterctl subagent-statusline` 이 보내는 도구별 서브에이전트 목록 `{toolId, tasks}`. 보고마다 목록을 통째로 바꾼다. 허용 목록 밖의 필드(`label`·경로)는 저장하지 않는다. 작업 설명(`description`)은 저장한다. 15초 동안 보고가 없으면 목록이 없는 것으로 본다 |

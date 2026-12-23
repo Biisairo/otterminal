@@ -102,6 +102,10 @@ pub(crate) struct ToolStatus {
     pub(crate) limits: Vec<LimitEntry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) interrupt: Option<Interrupt>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) linked: bool,
+    #[serde(skip_serializing_if = "otter_gocompat::json::is_empty")]
+    pub(crate) queued: usize,
 }
 
 /// Go `toolMember`.
@@ -303,6 +307,7 @@ impl Server {
         {
             activity::WORKING.clone_into(&mut st.state);
         }
+        (st.linked, st.queued) = self.inbox.link_state(tool_id);
         note_last_output(&mut st, attn.last_output_at(tool_id));
         (st.context, st.usage) = self.tool_usage_view(tool_id);
         st.subagents = self.fresh_subagents(tool_id);

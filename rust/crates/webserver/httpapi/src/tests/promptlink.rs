@@ -253,6 +253,22 @@ async fn new_session_drops_messages_but_keeps_link() {
 }
 
 #[tokio::test]
+async fn status_shows_link_and_waiting_messages() {
+    let env = env();
+    let read = || async {
+        let v = get(&env.srv, "/api/tools/activity/get?id=p1").await.json();
+        (v["linked"].as_bool(), v["queued"].as_u64())
+    };
+    assert_eq!(read().await, (None, None));
+    let w = open(&env, "a").await;
+    activity(&env, "working").await;
+    send(&env, "하나").await;
+    env.srv.inbox.enqueue("p1", Queue::User, "둘");
+    assert_eq!(read().await, (Some(true), Some(2)));
+    w.abort();
+}
+
+#[tokio::test]
 async fn unknown_offer_and_tool() {
     let env = env();
     result(&env, &json!({"offer": {"id": "none"}}), "entered").await;
