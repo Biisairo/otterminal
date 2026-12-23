@@ -153,7 +153,11 @@ fn tree_chain_order(members: &[Member]) -> (HashMap<String, i64>, HashMap<String
 }
 
 /// Go `linkTree`: 부모·잎을 정하고 깊이 우선 순서로 놓는다.
-fn link_tree(mut nodes: Vec<TreeNode>, successor: &HashMap<String, String>) -> Vec<TreeNode> {
+fn link_tree(
+    mut nodes: Vec<TreeNode>,
+    successor: &HashMap<String, String>,
+    closed: bool,
+) -> Vec<TreeNode> {
     let end = |id: &str| -> String {
         let mut id = id.to_owned();
         let mut seen = HashSet::new();
@@ -166,16 +170,16 @@ fn link_tree(mut nodes: Vec<TreeNode>, successor: &HashMap<String, String>) -> V
         id
     };
     let mut role_of = HashMap::new();
-    let mut active = HashSet::new();
+    let mut parents = HashSet::new();
     for n in &nodes {
         role_of.insert(n.gm.id.clone(), n.gm.role.clone());
-        if !tree_ended(&n.gm.state) {
-            active.insert(n.gm.role.clone());
+        if closed || !tree_ended(&n.gm.state) {
+            parents.insert(n.gm.role.clone());
         }
     }
     for n in &mut nodes {
         n.parent = if n.parent_id.is_empty() {
-            tree_parent(&n.gm.role, &active)
+            tree_parent(&n.gm.role, &parents)
         } else {
             role_of.get(&end(&n.parent_id)).cloned().unwrap_or_default()
         };
@@ -306,7 +310,7 @@ impl Server {
         }
     }
 
-    /// GET /api/runs/tree?ref= (ISSUE_AGENT_TREE_SRS 묶음 D).
+    /// GET /api/runs/tree?ref=[&run=] (ISSUE_AGENT_TREE_SRS 묶음 D, UX_RUN_TELEGRAM_SRS FR-URT-32).
     pub(crate) async fn api_runs_tree(&self, r: &mut Req) -> Response {
         let st = match self.runs_ready() {
             Ok(st) => st,
@@ -320,15 +324,25 @@ impl Server {
                 apierr::CODE_MISSING_ARG,
             );
         }
+        let run_id = r.q("run").trim().to_owned();
         self.run_sync(r, move |s, _| {
+            let closed = st
+                .get(&run_id)
+                .filter(|rec| rec.state != run::OPEN && rec.tree == reference);
+            let from_closed = closed.is_some();
+            let recs = closed.map_or_else(
+                || {
+                    let mut open = st.list();
+                    open.retain(|rec| rec.state == run::OPEN && rec.tree == reference);
+                    open
+                },
+                |rec| vec![rec],
+            );
             let mut runs = Vec::new();
             let mut nodes = Vec::new();
             let mut successor = HashMap::new();
             let mut issue_dir = String::new();
-            for rec in st.list() {
-                if rec.state != run::OPEN || rec.tree != reference {
-                    continue;
-                }
+            for rec in recs {
                 if issue_dir.is_empty() {
                     issue_dir = rec.issue_dir.clone();
                 }
@@ -340,7 +354,7 @@ impl Server {
                 });
                 nodes.extend(s.tree_nodes_of(&rec, &mut successor));
             }
-            let nodes = link_tree(nodes, &successor);
+            let nodes = link_tree(nodes, &successor, from_closed);
             let mut out = Obj::new();
             out.insert("tree", raw(&reference));
             out.insert("runs", raw(&runs));

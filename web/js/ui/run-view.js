@@ -66,10 +66,10 @@ Object.assign(RunsPanel.prototype, {
     if (r.status === 404) err = 'gone';
     else if (!r.ok) err = apiErrText(r, t('runs.graph_fail'));
     else data = r.data;
-    // FR-ITD-5: 트리 Run 이면 같은 트리의 열린 노드를 함께 받는다. 실패해도 대시보드는 그린다.
+    // FR-ITD-5: 트리 Run 이면 같은 트리의 열린 노드(끝난 Run 이면 그 Run 의 노드)를 함께 받는다. 실패해도 대시보드는 그린다.
     let tree = null;
     if (data && data.tree) {
-      const tr = await apiGet(RUNS_TREE_API + '?ref=' + encodeURIComponent(data.tree));
+      const tr = await apiGet(RUNS_TREE_API + '?ref=' + encodeURIComponent(data.tree) + '&run=' + encodeURIComponent(v.runId));
       if (tr.ok) tree = tr.data;
     }
     await this._runIssuesSync(v, tree);   // UX_BATCH14_SRS FR-ITV-3
@@ -99,7 +99,7 @@ Object.assign(RunsPanel.prototype, {
     if (m.data === null) { v.err = 'gone'; this._runPaint(v); return }
     let tree = null;
     if (m.data.tree) {
-      const tr = await apiGet(RUNS_TREE_API + '?ref=' + encodeURIComponent(m.data.tree));
+      const tr = await apiGet(RUNS_TREE_API + '?ref=' + encodeURIComponent(m.data.tree) + '&run=' + encodeURIComponent(v.runId));
       if (tr.ok) tree = tr.data;
     }
     await this._runIssuesSync(v, tree);   // UX_BATCH14_SRS FR-ITV-3

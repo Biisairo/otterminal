@@ -127,3 +127,26 @@ test('TC-CH3-8: runs 토픽의 목록을 GET 없이 얹는다', () => {
   assert.equal(p._runsErr, null);
   assert.equal(painted, 1);
 });
+
+test('V-URT-9: 트리를 받을 때 보고 있는 Run 을 함께 보낸다', async () => {
+  const asked = [];
+  const graph = { runId: 'run/a', state: 'closed', tree: 'o/r#1' };
+  const c = load(['core/constants-api.js', 'core/screens.js', 'ui/runs-panel.js', 'ui/run-view.js', 'ui/run-tree.js', 'ui/run-tree-issues.js'], {
+    globals: {
+      t: (k) => k, panesOf: () => [], TIMERS: { cancel() {} },
+      apiGet: async (u) => { asked.push(u); return { ok: true, status: 200, data: u.endsWith('/graph') ? graph : { tree: 'o/r#1', nodes: [] } } },
+    },
+    expose: ['RunsPanel'],
+  });
+  const p = new c.RunsPanel({ ws: { windows: [] }, slot: { slotBase: (k) => k }, renderer: { life: { unmount() {} } } });
+  p._runPaint = () => {};
+  p._runIssuesSync = async () => {};
+  const v = { key: 'tab-a', runId: 'run/a', data: null, err: null };
+  p._runViewMap().set(v.key, v);
+  const want = '/api/runs/tree?ref=o%2Fr%231&run=run%2Fa';
+  await p._runFetch(v);
+  assert.equal(asked.at(-1), want);
+  asked.length = 0;
+  await p._runOnGraph(v, { kind: 'full', data: graph });
+  assert.deepEqual(asked, [want]);
+});

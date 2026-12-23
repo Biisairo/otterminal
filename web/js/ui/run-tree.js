@@ -4,7 +4,7 @@
  */
 Object.assign(RunsPanel.prototype, {
   /**
-   * ISSUE_AGENT_TREE_SRS FR-ITD-1~4: 이슈 트리. 노드 = 그 트리의 열린 Run 들의 멤버이고,
+   * ISSUE_AGENT_TREE_SRS FR-ITD-1~4: 이슈 트리. 노드 = 그 트리의 열린 Run 들(끝난 Run 을 보면 그 Run)의 멤버이고,
    * 부모·잎은 서버가 사슬 이름에서 정했다. 누르면 그 에이전트의 탭으로 간다.
    * ISSUE_TREE_OPS_SRS FR-ITC-6·10: 도형 다이어그램(SVG)이다. UX_BATCH14_SRS FR-ITV-11 로 왼쪽→오른쪽이다(이전: 위→아래).
    */

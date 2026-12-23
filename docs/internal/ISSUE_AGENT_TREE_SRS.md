@@ -326,7 +326,7 @@ T 는 S·G·O 가 모두 선 뒤에 시범 적용한다. S·G·O 는 T 없이도
 | FR-ITD-2 | 노드의 부모·자식은 멤버 역할 이름(사슬 이름, FR-IAT-40)에서 얻는다. 부모는 그 사슬의 가장 긴 앞부분을 가진 노드다. 부모 노드가 없으면(이미 끝났거나 migration 중) 그 위의 가장 가까운 노드에 붙인다 | 필수 |
 | FR-ITD-3 | 노드마다 이슈(사슬 끝 번호 · 제목) · 에이전트 상태 · 맥락 사용률을 보인다. 자식 노드가 없는 노드(지금 일하는 잎)를 구분해 표시한다 | 필수 |
 | FR-ITD-4 | 노드를 누르면 그 에이전트의 탭으로 간다. 기존 멤버 카드의 이동(`_runJumpToMember`)과 같은 경로다 | 필수 |
-| FR-ITD-5 | 서버는 `GET /api/runs/tree?ref=<owner/repo#N>` 로 그 트리의 열린 Run 과 노드를 낸다. `otterctl run tree --ref <owner/repo#N> [--json]` 이 같은 값을 낸다(NFR-RVZ-4: 화면에만 있는 정보는 없다) | 필수 |
+| FR-ITD-5 | 서버는 `GET /api/runs/tree?ref=<owner/repo#N>` 로 그 트리의 열린 Run 과 노드를 낸다. `&run=<id>` 가 그 트리의 끝난 Run 이면 그 Run 의 멤버만 낸다(UX_RUN_TELEGRAM_SRS FR-URT-32). `otterctl run tree --ref <owner/repo#N> [--json]` 이 같은 값을 낸다(NFR-RVZ-4: 화면에만 있는 정보는 없다) | 필수 |
 | FR-ITD-6 | 이슈 트리는 Run 기록만으로 그린다. 서버는 GitHub 에 접근하지 않는다. 끝난 이슈와 아직 열지 않은 이슈는 그리지 않는다 (D-IAT-18) | 필수 |
 | FR-ITD-7 | 트리 표지가 있는 Run 의 `run_changed` 는 payload 에 `tree`(그 표지)를 싣는다. 트리 영역이 있는 대시보드는 바뀐 Run 이 **자기 Run 이거나 `tree` 가 자기 트리와 같을 때만** 다시 받는다. 다른 트리·트리 아닌 Run 의 변경으로는 요청하지 않는다 | 필수 |
 

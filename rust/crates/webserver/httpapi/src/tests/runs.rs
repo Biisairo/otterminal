@@ -837,6 +837,87 @@ async fn graph_carries_the_report_summary_and_tree_does_not() {
     assert!(!tree.to_string().contains("\"summary\""), "{tree}");
 }
 
+#[tokio::test]
+async fn closed_tree_run_draws_its_own_members() {
+    let env = run_env(true, |_| {});
+    let (code, out) = post(
+        &env,
+        "/api/runs",
+        r#"{"objective":"트리","projection":"dedicated-window","windowId":"win-1","tree":"o/r#1","toolId":"tool-c"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{out}");
+    let id = s(&out["id"]);
+    let root = tree_member(&env, &id, "tab-a", "t#1", "o/r#1", "", false).await;
+    let root_id = s(&root["id"]);
+    tree_member(&env, &id, "tab-b", "t#1›2", "o/r#2", &root_id, false).await;
+    report_done(&env, "tool-b");
+    let plain = "/api/runs/tree?ref=o%2Fr%231";
+    let with_run = format!("{plain}&run={id}");
+
+    let (_, open) = get_json(&env, plain).await;
+    let (_, open_with_run) = get_json(&env, &with_run).await;
+    assert_eq!(open["nodes"].as_array().map(Vec::len), Some(2), "{open}");
+    assert_eq!(open, open_with_run);
+
+    report_done(&env, "tool-a");
+    env.store.as_ref().unwrap().close(&id, true).0.unwrap();
+
+    let (_, gone) = get_json(&env, plain).await;
+    assert_eq!(gone["nodes"].as_array().map(Vec::len), Some(0), "{gone}");
+    let (code, tree) = get_json(&env, &with_run).await;
+    assert_eq!(code, 200, "{tree}");
+    assert_eq!(tree["runs"][0]["id"], id.as_str(), "{tree}");
+    let nodes = tree["nodes"].as_array().unwrap();
+    let shape: Vec<(String, String)> = nodes
+        .iter()
+        .map(|n| (s(&n["role"]), s(&n["parent"])))
+        .collect();
+    assert_eq!(
+        shape,
+        [
+            ("t#1".to_owned(), String::new()),
+            ("t#1›2".to_owned(), "t#1".to_owned())
+        ],
+        "{tree}"
+    );
+    assert!(
+        nodes.iter().all(|n| n["leaf"] == Value::Bool(false)),
+        "{tree}"
+    );
+
+    let (_, other) = get_json(&env, &format!("/api/runs/tree?ref=o%2Fr%239&run={id}")).await;
+    assert_eq!(other["nodes"].as_array().map(Vec::len), Some(0), "{other}");
+    let (_, unknown) = get_json(&env, &format!("{plain}&run=none")).await;
+    assert_eq!(unknown, gone);
+}
+
+#[tokio::test]
+async fn closed_tree_run_links_ended_parents_by_role_and_ignores_the_open_run() {
+    let env = run_env(true, |_| {});
+    let body = r#"{"objective":"트리","projection":"dedicated-window","windowId":"win-1","tree":"o/r#1","toolId":"tool-c"}"#;
+    let (code, out) = post(&env, "/api/runs", body).await;
+    assert_eq!(code, 200, "{out}");
+    let old = s(&out["id"]);
+    tree_member(&env, &old, "tab-a", "t#1", "o/r#1", "", false).await;
+    tree_member(&env, &old, "tab-b", "t#1›2", "o/r#2", "", false).await;
+    report_done(&env, "tool-b");
+    report_done(&env, "tool-a");
+    env.store.as_ref().unwrap().close(&old, true).0.unwrap();
+    let (code, out) = post(&env, "/api/runs", body).await;
+    assert_eq!(code, 200, "{out}");
+    let new = s(&out["id"]);
+
+    let (_, tree) = get_json(&env, &format!("/api/runs/tree?ref=o%2Fr%231&run={old}")).await;
+    assert_eq!(tree["runs"].as_array().map(Vec::len), Some(1), "{tree}");
+    assert_eq!(tree["runs"][0]["id"], old.as_str(), "{tree}");
+    assert_eq!(tree["nodes"][1]["parent"], "t#1", "{tree}");
+
+    let (_, tree) = get_json(&env, &format!("/api/runs/tree?ref=o%2Fr%231&run={new}")).await;
+    assert_eq!(tree["runs"][0]["id"], new.as_str(), "{tree}");
+    assert_eq!(tree["nodes"].as_array().map(Vec::len), Some(0), "{tree}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn per_branch_tree_branches_get_own_worktree_and_close_after_merge() {
     let Some((env, repo, _home)) = isolated_env() else {
