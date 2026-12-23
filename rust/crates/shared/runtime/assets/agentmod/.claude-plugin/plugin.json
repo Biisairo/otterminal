@@ -1,0 +1,7 @@
+{
+  "name": "otterminal-link",
+  "displayName": "otterminal link",
+  "description": "otterminal 이 받은 채팅과 에이전트 메시지를 이 세션의 프롬프트로 제출한다. otterminal 이 띄운 도구 안에서만 세션 스코프로 주입된다.",
+  "version": "0.1.0",
+  "author": {"name": "otterminal"}
+}

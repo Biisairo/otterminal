@@ -163,6 +163,9 @@ fn install_modes_and_layout() {
         ("agent-plugin/commands/migration.md", 0o644),
         ("agent-plugin/hooks/hooks.json", 0o644),
         ("agent-memory/CLAUDE.md", 0o644),
+        ("agent-mod/.claude-plugin/plugin.json", 0o644),
+        ("agent-mod/hooks/hooks.json", 0o644),
+        ("agent-mod/hooks/register.ts", 0o644),
     ] {
         assert_eq!(mode(&bin.join(rel)), m, "{rel}");
     }
@@ -244,6 +247,21 @@ fn install_overwrites_and_prunes_plugin_tree() {
         assert!(bin.join(rel).exists(), "{rel}");
     }
     assert!(fs::symlink_metadata(helper_path(&bin, "otterctl")).is_ok());
+}
+
+#[test]
+fn install_prunes_agent_mod_but_keeps_engine_types() {
+    let (_r, bin, exe) = installed();
+    let dir = agent_mod_dir(&bin);
+    let types = dir.join(".claude-plugin/types/claude-code/index.d.ts");
+    fs::create_dir_all(types.parent().unwrap()).unwrap();
+    fs::write(&types, "t").unwrap();
+    fs::write(dir.join("hooks/gone.ts"), "x").unwrap();
+    fs::write(dir.join("hooks/register.ts"), "stale").unwrap();
+    install_with(&bin, &exe).unwrap();
+    assert!(types.exists());
+    assert!(!dir.join("hooks/gone.ts").exists());
+    assert_ne!(fs::read(dir.join("hooks/register.ts")).unwrap(), b"stale");
 }
 
 /// FR-OPT-5-5: 셸 훅·자산을 되풀이해 써도 같은 파일은 교체되지 않는다.

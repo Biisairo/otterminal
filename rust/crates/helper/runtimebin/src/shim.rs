@@ -114,10 +114,12 @@ fn shim_hook_args(cmd: &str, home: &str) -> Vec<String> {
         out.push("--settings".to_owned());
         out.push(settings);
     }
-    let plugin = filepath::join(&[&bin, "agent-plugin"]);
-    if fs::metadata(&plugin).is_ok_and(|m| m.is_dir()) {
-        out.push("--plugin-dir".to_owned());
-        out.push(plugin);
+    for name in ["agent-plugin", "agent-mod"] {
+        let dir = filepath::join(&[&*bin, name]);
+        if fs::metadata(&dir).is_ok_and(|m| m.is_dir()) {
+            out.push("--plugin-dir".to_owned());
+            out.push(dir);
+        }
     }
     out
 }

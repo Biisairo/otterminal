@@ -15,6 +15,9 @@ macro_rules! assets {
 /// 경로 순으로 둔다 (Go `fs.WalkDir` 의 순서).
 pub(crate) static ASSETS: &[Asset] = assets![
     "agentmemory/CLAUDE.md",
+    "agentmod/.claude-plugin/plugin.json",
+    "agentmod/hooks/hooks.json",
+    "agentmod/hooks/register.ts",
     "agentplugin/.claude-plugin/plugin.json",
     "agentplugin/commands/issue-tree.md",
     "agentplugin/commands/migration.md",

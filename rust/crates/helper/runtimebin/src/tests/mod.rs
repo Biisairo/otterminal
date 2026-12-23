@@ -9,6 +9,7 @@ mod edge;
 mod golden;
 mod hooks;
 mod issue;
+mod promptlink;
 mod run;
 mod shim;
 

@@ -1,0 +1,183 @@
+use std::io::{PipeWriter, Write, pipe};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use otter_shared_apipath as apipath;
+use serde_json::{Value, json};
+
+use super::{Req, TestServer};
+use crate::otterctl::promptlink::serve_link;
+
+const WITHIN: Duration = Duration::from_secs(5);
+const HELD: Duration = Duration::from_secs(8);
+
+#[derive(Clone, Default)]
+struct Out(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Out {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Out {
+    fn lines(&self) -> Vec<Value> {
+        String::from_utf8(self.0.lock().unwrap().clone())
+            .unwrap()
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect()
+    }
+}
+
+struct Link {
+    srv: TestServer,
+    out: Out,
+    stdin: PipeWriter,
+    run: JoinHandle<i32>,
+    _home: tempfile::TempDir,
+}
+
+fn start(handler: impl Fn(&Req, usize) -> (u16, Vec<u8>) + Send + Sync + 'static) -> Link {
+    let polls = AtomicUsize::new(0);
+    let srv = TestServer::new(move |r: &Req| {
+        if r.path() == apipath::TOOLS_PROMPT_RESULT {
+            return (200, b"{}".to_vec());
+        }
+        handler(r, polls.fetch_add(1, Ordering::SeqCst))
+    });
+    let home = tempfile::tempdir().unwrap();
+    let env = srv.env(home.path());
+    let (rd, stdin) = pipe().unwrap();
+    let out = Out::default();
+    let mut w = out.clone();
+    let run = thread::spawn(move || serve_link(&env, "t1", rd, &mut w));
+    Link {
+        srv,
+        out,
+        stdin,
+        run,
+        _home: home,
+    }
+}
+
+fn hold() -> (u16, Vec<u8>) {
+    thread::sleep(HELD);
+    (200, br#"{"closed":true}"#.to_vec())
+}
+
+fn offer() -> (u16, Vec<u8>) {
+    (
+        200,
+        json!({"offer": {"id": "o1", "text": "하나\n둘", "asUser": true}})
+            .to_string()
+            .into_bytes(),
+    )
+}
+
+fn until(what: &str, ok: impl Fn() -> bool) {
+    let end = Instant::now() + WITHIN;
+    while !ok() {
+        assert!(Instant::now() < end, "{what}");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn results(srv: &TestServer) -> Vec<Value> {
+    srv.requests()
+        .iter()
+        .filter(|r| r.path() == apipath::TOOLS_PROMPT_RESULT)
+        .map(Req::json)
+        .collect()
+}
+
+fn waits(srv: &TestServer) -> Vec<String> {
+    srv.requests()
+        .iter()
+        .filter(|r| r.path() == apipath::TOOLS_PROMPT_WAIT)
+        .map(|r| r.target.clone())
+        .collect()
+}
+
+#[test]
+fn relays_offer_and_posts_result() {
+    let mut l = start(|_, n| if n == 0 { offer() } else { hold() });
+    until("글을 넘기지 않았다", || !l.out.lines().is_empty());
+    assert_eq!(
+        l.out.lines(),
+        [json!({"t": "offer", "id": "o1", "text": "하나\n둘", "asUser": true})]
+    );
+    until("대기를 다시 열지 않았다", || {
+        waits(&l.srv).len() == 2
+    });
+    let seen = waits(&l.srv);
+    assert_eq!(seen[0], seen[1], "한 연결은 같은 이름을 쓴다");
+    assert!(seen[0].contains("id=t1&link="), "{seen:?}");
+    writeln!(
+        l.stdin,
+        r#"{{"t":"result","id":"o1","result":"dropped","reason":"r"}}"#
+    )
+    .unwrap();
+    until("결과를 보내지 않았다", || {
+        !results(&l.srv).is_empty()
+    });
+    let got = results(&l.srv).remove(0);
+    assert_eq!(got["id"], "t1");
+    assert_eq!(got["offer"], "o1");
+    assert_eq!(got["result"], "dropped");
+    assert_eq!(got["reason"], "r");
+    assert!(seen[0].ends_with(got["link"].as_str().unwrap()));
+    drop(l.stdin);
+    assert_eq!(l.run.join().unwrap(), 0);
+}
+
+#[test]
+fn reconnects_after_server_failure() {
+    let l = start(|_, n| match n {
+        0 | 1 => (503, b"{}".to_vec()),
+        2 => offer(),
+        _ => hold(),
+    });
+    until("다시 잇지 않았다", || l.out.lines().len() == 1);
+    drop(l.stdin);
+    assert_eq!(l.run.join().unwrap(), 0);
+}
+
+#[test]
+fn superseded_link_says_closed_and_ends() {
+    let l = start(|_, _| (200, br#"{"closed":true}"#.to_vec()));
+    assert_eq!(l.run.join().unwrap(), 0);
+    assert_eq!(l.out.lines(), [json!({"t": "closed"})]);
+    assert_eq!(waits(&l.srv).len(), 1);
+}
+
+#[test]
+fn stdin_close_ends_while_waiting() {
+    let l = start(|_, _| hold());
+    until("대기를 열지 않았다", || waits(&l.srv).len() == 1);
+    let at = Instant::now();
+    drop(l.stdin);
+    assert_eq!(l.run.join().unwrap(), 0);
+    assert!(at.elapsed() < HELD / 2);
+}
+
+#[test]
+fn broken_line_is_skipped_and_error_is_reported() {
+    let mut l = start(|_, _| hold());
+    writeln!(l.stdin, "not json").unwrap();
+    writeln!(l.stdin, r#"{{"t":"error","reason":"bad"}}"#).unwrap();
+    until("오류를 넘기지 않았다", || {
+        !results(&l.srv).is_empty()
+    });
+    let got = results(&l.srv);
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0]["error"], "bad");
+    drop(l.stdin);
+    assert_eq!(l.run.join().unwrap(), 0);
+}

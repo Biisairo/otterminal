@@ -19,6 +19,7 @@ use otter_shared_platform::{copy_executable, write_executable_if_changed, write_
 
 const SHELL_HOOK_ROOT: &str = "shellhooks";
 const AGENT_PLUGIN_ROOT: &str = "agentplugin";
+const AGENT_MOD_ROOT: &str = "agentmod";
 const AGENT_MEMORY_ROOT: &str = "agentmemory";
 
 /// 덧없는 자기 자신을 붙들어 두는 자리. 헬퍼 이름이 아니어야 한다 (FR-HLI-4).
@@ -38,6 +39,8 @@ const RETIRED_HELPER_NAMES: &[&str] = &[
 
 /// 임베드가 아니라 설치가 만드는 것들. 거울 비교에서 뺀다.
 const GENERATED_PLUGIN_PATHS: &[&str] = &["hooks", "hooks/hooks.json"];
+
+const ENGINE_MOD_PATHS: &[&str] = &[".claude-plugin/types"];
 
 /// 아직 설치 전이라는 안내. 고장이 아니다 (FR-HLI-11).
 pub const HELPER_NOT_INSTALLED: &str =
@@ -65,6 +68,10 @@ fn wrap(e: io::Error, prefix: &str) -> io::Error {
 /// 세션 스코프로 주입되는 Claude Code 플러그인의 경로 (FR-INJ-4).
 pub fn agent_plugin_dir(bin_dir: &Path) -> PathBuf {
     go_join(bin_dir, "agent-plugin")
+}
+
+pub fn agent_mod_dir(bin_dir: &Path) -> PathBuf {
+    go_join(bin_dir, "agent-mod")
 }
 
 /// 주입 메모리(CLAUDE.md) 폴더 (FR-AMI-2).
@@ -156,11 +163,16 @@ pub fn install_with(bin_dir: &Path, self_exe: &Path) -> io::Result<()> {
     let plugin = agent_plugin_dir(bin_dir);
     unpack_embedded(AGENT_PLUGIN_ROOT, &plugin).map_err(|e| wrap(e, "install agent plugin"))?;
     install_agent_assets(bin_dir)?;
-    prune_to_embedded(AGENT_PLUGIN_ROOT, &plugin, GENERATED_PLUGIN_PATHS)
+    prune_to_embedded(AGENT_PLUGIN_ROOT, &plugin, GENERATED_PLUGIN_PATHS, &[])
         .map_err(|e| wrap(e, "install agent plugin"))?;
+    let agent_mod = agent_mod_dir(bin_dir);
+    unpack_embedded(AGENT_MOD_ROOT, &agent_mod).map_err(|e| wrap(e, "install agent mod"))?;
+    prune_to_embedded(AGENT_MOD_ROOT, &agent_mod, &[], ENGINE_MOD_PATHS)
+        .map_err(|e| wrap(e, "install agent mod"))?;
     let memory = agent_memory_dir(bin_dir);
     unpack_embedded(AGENT_MEMORY_ROOT, &memory).map_err(|e| wrap(e, "install agent memory"))?;
-    prune_to_embedded(AGENT_MEMORY_ROOT, &memory, &[]).map_err(|e| wrap(e, "install agent memory"))
+    prune_to_embedded(AGENT_MEMORY_ROOT, &memory, &[], &[])
+        .map_err(|e| wrap(e, "install agent memory"))
 }
 
 /// `go run` 의 임시 산출물인가. 임시 디렉터리 아래이고 `go-build*` 조각이 있을 때만이다 (FR-HLI-2, D-2).
@@ -346,7 +358,7 @@ fn unpack_embedded(root: &str, dst: &Path) -> io::Result<()> {
 }
 
 /// dst 아래에서 임베드 트리에도 keep 에도 없는 것을 지운다. 범위는 dst 서브트리다.
-fn prune_to_embedded(root: &str, dst: &Path, keep: &[&str]) -> io::Result<()> {
+fn prune_to_embedded(root: &str, dst: &Path, keep: &[&str], skip: &[&str]) -> io::Result<()> {
     let mut want: HashSet<String> = keep.iter().map(|k| (*k).to_owned()).collect();
     for (rel, _) in assets::under(root) {
         let mut acc = String::new();
@@ -362,7 +374,7 @@ fn prune_to_embedded(root: &str, dst: &Path, keep: &[&str]) -> io::Result<()> {
         fs::symlink_metadata(dst).map_err(|e| path_error("lstat", &dst.to_string_lossy(), e))?;
     let mut extra = Vec::new();
     if meta.is_dir() {
-        collect_extra(dst, "", &want, &mut extra)?;
+        collect_extra(dst, "", &want, skip, &mut extra)?;
     }
     for p in extra {
         let r = if fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir()) {
@@ -385,6 +397,7 @@ fn collect_extra(
     dir: &Path,
     prefix: &str,
     want: &HashSet<String>,
+    skip: &[&str],
     extra: &mut Vec<PathBuf>,
 ) -> io::Result<()> {
     let rd = fs::read_dir(dir).map_err(|e| path_error("open", &dir.to_string_lossy(), e))?;
@@ -397,11 +410,14 @@ fn collect_extra(
         } else {
             format!("{prefix}/{name}")
         };
+        if skip.contains(&rel.as_str()) {
+            continue;
+        }
         let is_dir = e.file_type().is_ok_and(|t| t.is_dir());
         if !want.contains(&rel) {
             extra.push(e.path());
         } else if is_dir {
-            collect_extra(&e.path(), &rel, want, extra)?;
+            collect_extra(&e.path(), &rel, want, skip, extra)?;
         }
     }
     Ok(())

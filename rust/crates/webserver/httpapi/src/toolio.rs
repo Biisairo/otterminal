@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use http::StatusCode;
+use otter_shared_agentrec as agentrec;
 use otter_shared_httpresp::Response;
 use otter_shared_otterlog::infof;
 use serde::{Deserialize, Serialize};
@@ -13,7 +14,7 @@ use crate::Server;
 use crate::ToolHub;
 use crate::ansi::go_string;
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error};
-use crate::inbox::{Attach, Batch, Enqueued, WaitMode};
+use crate::inbox::{Attach, Batch, Enqueued, Linked, Queue, WaitMode};
 use crate::req::Req;
 use crate::toolhub::with_req;
 
@@ -114,7 +115,7 @@ impl Server {
         tool_id: &str,
         envelope: &str,
     ) -> Result<&'static str, String> {
-        match self.inbox.enqueue(tool_id, envelope) {
+        match self.inbox.enqueue(tool_id, Queue::Agent, envelope) {
             Enqueued::Queued => Ok(DELIVERY_QUEUED),
             Enqueued::Held => Ok(DELIVERY_HELD),
             Enqueued::NoTarget => self
@@ -156,6 +157,70 @@ impl Server {
             held: self.inbox.held(&tool_id),
             messages,
         })
+    }
+
+    pub(crate) async fn api_tool_prompt_wait(&self, r: &mut Req) -> Response {
+        if let Err(res) = self.tool_io_ready() {
+            return res;
+        }
+        let tool_id = match self.resolve_tool_id(&r.q("id")) {
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        let link = r.q("link");
+        if link.is_empty() {
+            return write_tool_io_error(StatusCode::BAD_REQUEST, "link 누락");
+        }
+        let (n, rx) = match self.inbox.attach_link(&tool_id, &link) {
+            Linked::Closed => return write_json(&PromptWaitResp::closed()),
+            Linked::Wait(n, rx) => (n, rx),
+        };
+        tokio::select! {
+            _ = r.ctx.cancelled() => {
+                self.inbox.detach_link(&tool_id, n);
+                write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "canceled")
+            }
+            got = rx => match got {
+                Ok(Some(o)) => write_json(&PromptWaitResp {
+                    closed: false,
+                    offer: Some(OfferResp { as_user: o.as_user, id: o.id, text: o.text }),
+                }),
+                Ok(None) => write_json(&PromptWaitResp::closed()),
+                Err(_) => write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "replaced"),
+            },
+        }
+    }
+
+    pub(crate) async fn api_tool_prompt_result(&self, r: &mut Req) -> Response {
+        if let Err(res) = self.tool_io_ready() {
+            return res;
+        }
+        let body: PromptResultReq = match decode_json_body(r, 0).await {
+            Ok(b) => b,
+            Err(res) => return res,
+        };
+        let tool_id = match self.resolve_tool_id(&body.id) {
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        let clean = |s: &str| agentrec::sanitize(s, agentrec::DETAIL_MAX);
+        if !body.error.is_empty() {
+            infof!(
+                None,
+                "[inbox] mod 오류 tool={tool_id} {}",
+                clean(&body.error)
+            );
+            return write_json(&PromptResultResp { ok: true });
+        }
+        infof!(
+            None,
+            "[inbox] 결과 tool={tool_id} result={} reason={}",
+            clean(&body.result),
+            clean(&body.reason)
+        );
+        self.inbox
+            .settle(&tool_id, &body.offer, body.result == RESULT_ENTERED);
+        write_json(&PromptResultResp { ok: true })
     }
 
     /// GET /api/tools/output?id=&bytes=&strip=1. `strip=1`(read-screen)은 데몬 화면 상태의 글자,
@@ -365,6 +430,48 @@ struct InboxResp {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     held: bool,
     messages: Batch,
+}
+
+const RESULT_ENTERED: &str = "entered";
+
+#[derive(Serialize)]
+struct OfferResp {
+    #[serde(rename = "asUser")]
+    as_user: bool,
+    id: String,
+    text: String,
+}
+
+#[derive(Serialize)]
+struct PromptWaitResp {
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    closed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offer: Option<OfferResp>,
+}
+
+impl PromptWaitResp {
+    fn closed() -> Self {
+        Self {
+            closed: true,
+            offer: None,
+        }
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PromptResultReq {
+    id: String,
+    offer: String,
+    result: String,
+    reason: String,
+    error: String,
+}
+
+#[derive(Serialize)]
+struct PromptResultResp {
+    ok: bool,
 }
 
 #[derive(Serialize)]

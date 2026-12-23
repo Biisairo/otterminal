@@ -9,6 +9,7 @@ pub(crate) mod listworkspace;
 pub(crate) mod notify;
 pub(crate) mod order;
 pub(crate) mod post;
+pub(crate) mod promptlink;
 pub(crate) mod rename;
 pub(crate) mod rows;
 pub(crate) mod run;
@@ -66,6 +67,7 @@ fn command(name: &str) -> Option<Command> {
         }
         "chat-mcp" => Raw(|ctx, _, a| chatmcp::run_otterctl_chat_mcp(ctx, a)),
         "chat-wait" => Raw(|ctx, _, a| hooks::run_otterctl_chat_wait(ctx, a)),
+        "prompt-link" => Raw(|ctx, _, a| promptlink::run_otterctl_prompt_link(ctx, a)),
         "read-screen" | "read-output" => Raw(toolio::run_otterctl_read),
         "send-input" => Raw(|ctx, _, a| toolio::run_otterctl_send_input(ctx, a)),
         "msg" => Raw(|ctx, _, a| toolio::run_otterctl_msg(ctx, a)),

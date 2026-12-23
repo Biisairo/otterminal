@@ -46,6 +46,41 @@ enum Stopped {
     Other,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Queue {
+    User,
+    Agent,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Offer {
+    pub(crate) id: String,
+    pub(crate) text: String,
+    pub(crate) as_user: bool,
+}
+
+#[derive(Debug)]
+pub(crate) enum Linked {
+    Closed,
+    Wait(u64, oneshot::Receiver<Option<Offer>>),
+}
+
+struct Link {
+    name: String,
+    n: u64,
+    tx: Option<oneshot::Sender<Option<Offer>>>,
+}
+
+struct Flight {
+    id: String,
+    from: Queue,
+    msgs: Vec<String>,
+    started: bool,
+}
+
+const RETIRED_MAX: usize = 8;
+const BETWEEN: &str = "\n\n";
+
 struct Waiter {
     n: u64,
     tx: oneshot::Sender<Batch>,
@@ -63,6 +98,13 @@ struct Slot {
     /// 메시지를 건넸고, 깨어난 턴이 아직 `working` 을 보고하지 않았다 (FR-AMW-18).
     woken: bool,
     queue: VecDeque<String>,
+    user: VecDeque<String>,
+    link: Option<Link>,
+    retired: VecDeque<String>,
+    flight: Option<Flight>,
+    offers: u64,
+    refused: bool,
+    ended: bool,
     waiter: Option<Waiter>,
     stopped: Stopped,
     stopped_prompt: String,
@@ -70,19 +112,93 @@ struct Slot {
 
 impl Slot {
     fn may_deliver(&self) -> bool {
-        !self.turn_open && self.stopped != Stopped::ByUser
+        !self.turn_open
+            && !self.ended
+            && !self.refused
+            && self.flight.is_none()
+            && self.stopped != Stopped::ByUser
     }
 
-    fn end_turn(&mut self) {
+    fn is_empty(&self) -> bool {
+        self.queue.is_empty() && self.user.is_empty()
+    }
+
+    fn waits_for_turn(&self) -> bool {
+        self.refused || self.stopped != Stopped::No
+    }
+
+    fn hand(&mut self, tool: &str) {
+        if !self.may_deliver() || self.is_empty() {
+            return;
+        }
+        let Some(tx) = self.link.as_mut().and_then(|l| l.tx.take()) else {
+            return;
+        };
+        let (from, msgs) = if self.user.is_empty() {
+            (Queue::Agent, Vec::from(std::mem::take(&mut self.queue)))
+        } else {
+            (Queue::User, Vec::from(std::mem::take(&mut self.user)))
+        };
+        self.offers += 1;
+        let id = self.offers.to_string();
+        infof!(
+            None,
+            "[inbox] 건넨다 tool={tool} from={from:?} n={}",
+            msgs.len()
+        );
+        let sent = tx.send(Some(Offer {
+            id: id.clone(),
+            text: msgs.join(BETWEEN),
+            as_user: from == Queue::User,
+        }));
+        self.flight = Some(Flight {
+            id,
+            from,
+            msgs,
+            started: false,
+        });
+        self.woken = true;
+        if sent.is_err() {
+            self.link = None;
+            self.put_back();
+        }
+    }
+
+    fn put_back(&mut self) {
+        let Some(f) = self.flight.take() else {
+            return;
+        };
+        let q = match f.from {
+            Queue::User => &mut self.user,
+            Queue::Agent => &mut self.queue,
+        };
+        for m in f.msgs.into_iter().rev() {
+            q.push_front(m);
+        }
+        self.woken = false;
+    }
+
+    fn lose_link(&mut self) {
+        self.link = None;
+        if self.flight.as_ref().is_some_and(|f| f.started) {
+            self.flight = None;
+        } else {
+            self.put_back();
+        }
+    }
+
+    fn end_turn(&mut self, tool: &str) {
         self.turn_open = false;
         self.stopped = Stopped::No;
+        self.refused = false;
+        self.hand(tool);
         self.flush();
         if let Some(w) = self.waiter.take_if(|w| w.release) {
             let _ = w.tx.send(Batch::new());
         }
     }
 
-    fn interrupt(&mut self, note: &TurnNote<'_>) {
+    fn interrupt(&mut self, tool: &str, note: &TurnNote<'_>) {
         self.hooked = true;
         self.turn_open = false;
         self.woken = false;
@@ -92,12 +208,13 @@ impl Slot {
             Stopped::Other
         };
         note.prompt_id.clone_into(&mut self.stopped_prompt);
+        self.hand(tool);
         self.flush();
     }
 
     /// 건넬 수 있으면 건넨다. 받는 쪽이 이미 사라졌으면 메시지를 되돌린다.
     fn flush(&mut self) {
-        if !self.may_deliver() || self.queue.is_empty() {
+        if self.link.is_some() || !self.may_deliver() || self.queue.is_empty() {
             return;
         }
         let Some(w) = self.waiter.take() else {
@@ -111,14 +228,15 @@ impl Slot {
     }
 
     fn drop_queue(&mut self, tool: &str, why: &str) {
-        if !self.queue.is_empty() {
+        if !self.is_empty() {
             // FR-AMW-6: 본문은 남기지 않는다.
             infof!(
                 None,
                 "[inbox] 대기열을 버린다 tool={tool} n={} why={why}",
-                self.queue.len()
+                self.queue.len() + self.user.len()
             );
             self.queue.clear();
+            self.user.clear();
         }
     }
 }
@@ -136,18 +254,84 @@ impl Inbox {
     }
 
     /// 깨움 대상이면 대기열에 넣는다 (FR-AMW-1·2·4). `NoTarget` 이면 부르는 쪽이 붙여넣는다.
-    pub(crate) fn enqueue(&self, tool: &str, msg: &str) -> Enqueued {
+    pub(crate) fn enqueue(&self, tool: &str, to: Queue, msg: &str) -> Enqueued {
         let mut g = self.lock();
         let Some(s) = g.1.get_mut(tool).filter(|s| s.hooked) else {
             return Enqueued::NoTarget;
         };
-        s.queue.push_back(msg.to_owned());
+        match to {
+            Queue::User => s.user.push_back(msg.to_owned()),
+            Queue::Agent => s.queue.push_back(msg.to_owned()),
+        }
+        s.hand(tool);
         s.flush();
-        if s.stopped != Stopped::No && !s.queue.is_empty() {
+        if s.waits_for_turn() && !s.is_empty() {
             Enqueued::Held
         } else {
             Enqueued::Queued
         }
+    }
+
+    pub(crate) fn attach_link(&self, tool: &str, name: &str) -> Linked {
+        let mut g = self.lock();
+        g.0 += 1;
+        let n = g.0;
+        let s = g.1.entry(tool.to_owned()).or_default();
+        if s.retired.iter().any(|r| r == name) {
+            return Linked::Closed;
+        }
+        if s.link.as_ref().is_some_and(|l| l.name != name)
+            && let Some(old) = s.link.take()
+        {
+            if let Some(tx) = old.tx {
+                let _ = tx.send(None);
+            }
+            s.retired.push_back(old.name);
+            if s.retired.len() > RETIRED_MAX {
+                s.retired.pop_front();
+            }
+            s.lose_link();
+        }
+        let (tx, rx) = oneshot::channel();
+        s.hooked = true;
+        s.link = Some(Link {
+            name: name.to_owned(),
+            n,
+            tx: Some(tx),
+        });
+        s.hand(tool);
+        Linked::Wait(n, rx)
+    }
+
+    pub(crate) fn detach_link(&self, tool: &str, n: u64) {
+        let mut g = self.lock();
+        let Some(s) = g.1.get_mut(tool) else {
+            return;
+        };
+        if s.link.as_ref().is_none_or(|l| l.n != n) {
+            return;
+        }
+        s.lose_link();
+        if s.ended {
+            g.1.remove(tool);
+        }
+    }
+
+    pub(crate) fn settle(&self, tool: &str, offer: &str, entered: bool) {
+        let mut g = self.lock();
+        let Some(s) = g.1.get_mut(tool) else {
+            return;
+        };
+        if s.flight.as_ref().is_none_or(|f| f.id != offer) {
+            return;
+        }
+        if entered {
+            s.flight = None;
+        } else {
+            s.put_back();
+            s.refused = true;
+        }
+        s.hand(tool);
     }
 
     /// 훅 대기를 연다 (FR-AMW-12·25). 앞의 대기는 빈 답으로 끝난다. `Now` 면 기다리지 않는다.
@@ -191,7 +375,9 @@ impl Inbox {
     pub(crate) fn on_activity(&self, tool: &str, state: &str, note: &TurnNote<'_>) {
         let mut g = self.lock();
         if note.interrupted() {
-            g.1.entry(tool.to_owned()).or_default().interrupt(note);
+            g.1.entry(tool.to_owned())
+                .or_default()
+                .interrupt(tool, note);
             return;
         }
         if g.1
@@ -204,6 +390,10 @@ impl Inbox {
             // 훅 대기가 열리기 전의 턴도 기억한다 — 열린 턴에는 건네지 않는다. 깨어난 턴이 시작됐다.
             let s = g.1.entry(tool.to_owned()).or_default();
             s.turn_open = true;
+            s.ended = false;
+            if let Some(f) = s.flight.as_mut() {
+                f.started = true;
+            }
             s.woken = false;
             s.stopped = Stopped::No;
             return;
@@ -211,12 +401,26 @@ impl Inbox {
         match state {
             activity::DONE | activity::IDLE => {
                 if let Some(s) = g.1.get_mut(tool) {
-                    s.end_turn();
+                    s.ended = false;
+                    s.end_turn(tool);
                 }
             }
             activity::ENDED => {
                 if let Some(mut s) = g.1.remove(tool) {
                     s.drop_queue(tool, "세션 끝");
+                    if s.link.is_some() {
+                        g.1.insert(
+                            tool.to_owned(),
+                            Slot {
+                                hooked: true,
+                                link: s.link,
+                                retired: s.retired,
+                                offers: s.offers,
+                                ended: true,
+                                ..Slot::default()
+                            },
+                        );
+                    }
                 }
             }
             _ => {}
@@ -237,7 +441,7 @@ impl Inbox {
         self.lock()
             .1
             .get(tool)
-            .is_some_and(|s| s.woken || (s.stopped == Stopped::No && !s.queue.is_empty()))
+            .is_some_and(|s| s.woken || (!s.waits_for_turn() && !s.is_empty()))
     }
 }
 
@@ -253,7 +457,7 @@ mod tests {
             panic!("기다려야 한다");
         };
         drop(rx);
-        assert_eq!(ib.enqueue("t", "m"), Enqueued::Queued);
+        assert_eq!(ib.enqueue("t", Queue::Agent, "m"), Enqueued::Queued);
         let Attach::Ready(b) = ib.attach("t", "s", WaitMode::Now) else {
             panic!("곧바로 답해야 한다");
         };
@@ -271,7 +475,7 @@ mod tests {
             panic!();
         };
         ib.detach("t", old);
-        assert_eq!(ib.enqueue("t", "m"), Enqueued::Queued);
+        assert_eq!(ib.enqueue("t", Queue::Agent, "m"), Enqueued::Queued);
         assert_eq!(rx2.try_recv().unwrap(), vec!["m".to_owned()]);
     }
 
@@ -281,6 +485,6 @@ mod tests {
         let ib = Inbox::default();
         ib.on_activity("t", activity::DONE, &TurnNote::default());
         assert!(!ib.holds("t"));
-        assert_eq!(ib.enqueue("t", "m"), Enqueued::NoTarget);
+        assert_eq!(ib.enqueue("t", Queue::Agent, "m"), Enqueued::NoTarget);
     }
 }

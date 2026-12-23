@@ -34,6 +34,7 @@ mod mimetable;
 mod mux;
 mod netx;
 mod peer;
+mod promptlink;
 mod rebind;
 mod records;
 mod render_env;

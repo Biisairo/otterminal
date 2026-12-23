@@ -179,6 +179,39 @@ fn claude_shim_injects_hook_args() {
 }
 
 #[test]
+fn claude_shim_injects_agent_mod_after_plugin() {
+    let srv = TestServer::fixed(200, NONE);
+    let f = fixture(srv.port);
+    let plugin = f.bin().join("agent-plugin");
+    let agent_mod = f.bin().join("agent-mod");
+    fs::create_dir_all(&plugin).unwrap();
+    fs::create_dir_all(&agent_mod).unwrap();
+    f.run(&["--plugin-dir", "/mine"]);
+    let ran = f.ran().unwrap();
+    assert_eq!(
+        ran.argv[1..],
+        [
+            "--plugin-dir",
+            plugin.to_str().unwrap(),
+            "--plugin-dir",
+            agent_mod.to_str().unwrap(),
+            "--plugin-dir",
+            "/mine",
+        ]
+    );
+}
+
+#[test]
+fn claude_shim_ignores_agent_mod_file() {
+    let srv = TestServer::fixed(200, NONE);
+    let f = fixture(srv.port);
+    fs::create_dir_all(f.bin()).unwrap();
+    fs::write(f.bin().join("agent-mod"), "x").unwrap();
+    f.run(&["x"]);
+    assert_eq!(f.ran().unwrap().argv.len(), 2);
+}
+
+#[test]
 fn claude_shim_user_config_dir_wins() {
     let srv = TestServer::fixed(200, NONE);
     let mut f = fixture(srv.port);

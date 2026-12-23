@@ -25,6 +25,8 @@ pub const TOOLS_OUTPUT: &str = "/api/tools/output";
 pub const TOOLS_MESSAGE: &str = "/api/tools/message";
 /// `TOOLS_INBOX_WAIT` 는 깨움 훅이 에이전트 메시지를 기다리는 종단이다 (AGENT_MSG_REWAKE_SRS FR-AMW-12).
 pub const TOOLS_INBOX_WAIT: &str = "/api/tools/inbox/wait";
+pub const TOOLS_PROMPT_WAIT: &str = "/api/tools/prompt/wait";
+pub const TOOLS_PROMPT_RESULT: &str = "/api/tools/prompt/result";
 pub const TOOLS_HEADLESS: &str = "/api/tools/headless";
 pub const TOOLS_BACKGROUND: &str = "/api/tools/background";
 pub const TOOLS_ACTIVITY_SET: &str = "/api/tools/activity/set";
@@ -105,6 +107,8 @@ pub const ALL: &[(&str, &str)] = &[
     ("TOOLS_OUTPUT", TOOLS_OUTPUT),
     ("TOOLS_MESSAGE", TOOLS_MESSAGE),
     ("TOOLS_INBOX_WAIT", TOOLS_INBOX_WAIT),
+    ("TOOLS_PROMPT_WAIT", TOOLS_PROMPT_WAIT),
+    ("TOOLS_PROMPT_RESULT", TOOLS_PROMPT_RESULT),
     ("TOOLS_HEADLESS", TOOLS_HEADLESS),
     ("TOOLS_BACKGROUND", TOOLS_BACKGROUND),
     ("TOOLS_ACTIVITY_SET", TOOLS_ACTIVITY_SET),

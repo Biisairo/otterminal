@@ -88,6 +88,13 @@ stdin 의 훅 JSON 에서 session_id 를 읽고 두 가지를 함께 기다린�
 사람이 직접 실행하는 명령이 아니다.
 "#;
 
+pub(crate) const OTTERCTL_PROMPT_LINK_HELP: &str = r#"otterctl prompt-link — 받은 글을 claude 의 프롬프트로 넘기는 연결 (주입한 mod 가 띄운다)
+
+서버에서 이 도구에 온 글을 기다려 stdout 에 한 줄 JSON 으로 쓰고, stdin 으로 받은 제출 결과를
+서버에 돌려준다. 서버가 끊기면 다시 잇는다. 새 연결에 밀려나거나 stdin 이 닫히면 0 으로 끝난다.
+사람이 직접 실행하는 명령이 아니다.
+"#;
+
 /// `otterctlCtxHookHelp` (otterctl_ctxhook.go)
 pub(crate) const OTTERCTL_CTX_HOOK_HELP: &str = r#"otterctl ctx-hook <agent> — 맥락 기준 migration 제안 (에이전트 훅에서 호출)
 
@@ -159,6 +166,7 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl ctx-hook <agent>            # 맥락 기준 migration 제안 (에이전트 hook 에서 호출)
   otterctl chat-mcp                    # 노드 망 채팅 MCP 서버 (claude shim 이 주입)
   otterctl chat-wait                   # 노드 망 채팅 깨움 훅 (claude shim 이 주입)
+  otterctl prompt-link                 # 받은 글을 프롬프트로 넘기는 연결 (주입한 mod 가 띄움)
   otterctl send <action> [json-args]   # raw 전송
 
 에이전트 접합면 — 다른 도구의 화면을 읽고 입력을 넣는다:
