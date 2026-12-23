@@ -29,15 +29,15 @@
 | 도구(MCP · `otterctl todo`) | FR-TDO-2·50·53·68 | 끝남(`8ec82990`, `f7dacb13`) |
 | 자동 진행 | FR-TDO-30~33·70~77, `AGENT_INTERRUPT_SRS` FR-AIN-18 | 끝남(`8a3713c1`). 설계는 SRS §3.7 |
 | 맡기기 | FR-TDO-5·6·40~42·80~87 | 끝남(`628f7f24`). 설계는 SRS §3.8 |
-| 화면(탭) | FR-TDO-4·23 | **다음 일**. 자동 진행의 켜고 끄기(`auto`)와 맡은 이 · `origin` 도 보인다. `TAB_TYPE_RUN` 이 선례다. 목록이 바뀐 것을 화면에 알리는 토픽이 아직 없다 |
-| 진짜 claude 실측 | V-TDO-2·4·5, FR-TDO-53, FR-TDO-32 의 횟수(`STILL_MAX`), `todo delegate` 의 처음부터 끝까지 | 남음. 2번의 남은 실측 1번을 함께 잰다 |
+| 화면(탭) | FR-TDO-4·23·90~96 | 끝남. 설계는 SRS §3.9 |
+| 진짜 claude 실측 | V-TDO-2·4·5, FR-TDO-53, FR-TDO-32 의 횟수(`STILL_MAX`), `todo delegate` 의 처음부터 끝까지 | **다음 일**. 2번의 남은 실측 1번을 함께 잰다 |
 
 1. `TODO_CORE_SRS` 전체를 읽는다. 구현과 맞춰 두었다. §3.6 이 지금 설계다.
-2. 화면부터 한다. 목록이 바뀐 것을 알리는 토픽을 만들고, 진행 중 항목을 지우면 "이번 턴이 끝나면 반영됨" 을 보인다(FR-TDO-23).
-3. 화면이 끝나면 격리 인스턴스에서 진짜 claude 로 잰다. `otterctl todo delegate` 는 가짜 서버로만 확인했다. 새 탭 열기 · 기동 · 첫 전달 · 완료 보고 · 탭 닫기 · claude 만 종료 · `/clear` 를 모두 본다. 자동 진행의 상한 `STILL_MAX`(지금 3)도 여기서 정한다.
+2. (끝남) 화면. 열린 화면은 토픽 `todo:<도구 id>` 를 구독하고, 저장소의 `on_change` 한 자리가 모든 변경을 알린다.
+3. 격리 인스턴스에서 진짜 claude 로 잰다. 할 일 탭을 함께 열어 `waiting`(`turn`·`stopped`·`unlinked`)이 사실과 맞는지, 맡은 이의 이름과 그 탭으로 가기가 되는지도 본다. `otterctl todo delegate` 는 가짜 서버로만 확인했다. 새 탭 열기 · 기동 · 첫 전달 · 완료 보고 · 탭 닫기 · claude 만 종료 · `/clear` 를 모두 본다. 자동 진행의 상한 `STILL_MAX`(지금 3)도 여기서 정한다.
 4. Spec → Test → Code 로 하고, 끝나면 짧게 보고한 뒤 4번으로 간다.
 
-코드: `domain/todo`(저장소 · 변경 합치기 · 전달 글, `delegate.rs` 는 맡긴 두 항목의 이음), `httpapi/src/todos_api.rs`(종단 · 정리 · 붙여넣기), `httpapi/src/inbox.rs`(`take_todo` · `TodoFlight` · `end_turn`), `httpapi/src/todopace.rs`(이어 갈지와 멈출지의 판정, `STILL_MAX`), `runtimebin/src/otterctl/todo.rs`(CLI 와 MCP 가 함께 쓰는 `call`), `otterctl/chatmcp.rs`(`todo_tools`).
+코드: `domain/todo`(저장소 · 변경 합치기 · 전달 글, `delegate.rs` 는 맡긴 두 항목의 이음), `httpapi/src/todos_api.rs`(종단 · 정리 · 붙여넣기), `httpapi/src/inbox.rs`(`take_todo` · `TodoFlight` · `end_turn`), `httpapi/src/todopace.rs`(이어 갈지와 멈출지의 판정, `STILL_MAX`), `runtimebin/src/otterctl/todo.rs`(CLI 와 MCP 가 함께 쓰는 `call`), `otterctl/chatmcp.rs`(`todo_tools`). 화면은 `web/js/ui/todo-tabs.js`(부팅 쪽, 탭 열기) · `todo-view.js` · `todo-form.js` · `todo-model.js`(묶음 `[todo]`), 토픽은 `httpapi/src/state_topics.rs`(`wire_todo_topic`)다.
 
 ### 2번의 남은 실측 (이번 세션의 일이 아니다)
 
@@ -79,6 +79,9 @@
 - 하지 않는다: Diff 코멘트를 에이전트에게 보내기. 보류: 새 worktree 준비 자동화.
 
 ## 값을 치르고 안 것
+
+- 화면을 더할 때 게이트가 막는 것: z-index 숫자, `[hidden]` 의 display, 100줄 넘는 함수, 묶음 전역을 부팅 코드가 읽는 일(`scripts/lazy-entries.txt`), 결정 색인. 새 탭 종류는 `web/js/test` 의 가짜 전역 다섯 곳에도 넣는다.
+- 맡긴 탭의 화면 e2e 는 `npx playwright test e2e/todo-tab.spec.ts` 다. 첫 실행은 빌드 때문에 2분쯤 걸린다.
 
 - 자동 진행 중에는 턴이 끝날 때마다 완료 알람이 울린다. 바꾸지 않았고 사용자에게 알렸다. 실측 때 얼마나 거슬리는지 본다.
 - `StopFailure` 도 `done` 으로 온다. 정상 종료인지는 `TurnNote.failed` 로 가른다. 세션 끝(`ended`)은 `/clear` 에서도 오므로 포그라운드 프로세스로 다시 확인한다(`watch_worker_exit`).

@@ -14,7 +14,7 @@ pub use parse::{
     referenced_tool_ids, short_code,
 };
 pub use recover::{FilePersister, LOAD_EMPTY, LOAD_RESTORED, PERSIST_FAILED, Recoverable};
-pub use runmarks::apply_run_marks;
+pub use runmarks::{apply_run_marks, retarget_todo_tabs};
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;

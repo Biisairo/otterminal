@@ -274,7 +274,7 @@ test.describe('행 메뉴 (FR-UXC-10~17)', () => {
 
     await card.click({ button: 'right' });
     await expect(page.locator(ROW_MENU)).toBeVisible();
-    expect(await menuIds(page)).toEqual(['goto', 'attn-clear', 'copy-path', 'background', 'close']);
+    expect(await menuIds(page)).toEqual(['goto', 'attn-clear', 'copy-path', 'todo', 'background', 'close']);
     await expect(menuItem(page, 'close')).toHaveClass(/danger/);
     await menuItem(page, 'attn-clear').click();
     await expect(card).not.toHaveClass(/attn/);
@@ -338,7 +338,7 @@ test.describe('탭 메뉴 (FR-UXC-20~23)', () => {
     const [a] = await paneTabs(page);
     await tabEl(page, a.id).click({ button: 'right' });
     await expect(page.locator(TAB_MENU)).toBeVisible();
-    expect(await tabMenuIds(page)).toEqual(['new', 'rename', 'split-h', 'split-v', 'move', 'background', 'copy-path',
+    expect(await tabMenuIds(page)).toEqual(['new', 'rename', 'split-h', 'split-v', 'move', 'background', 'copy-path', 'todo',
       'close', 'close-others', 'close-right']);
     for (const id of ['new', 'split-h', 'split-v', 'close']) await expect(tabItem(page, id).locator('.ui-menu-key')).toHaveCount(1);
     for (const id of ['move', 'close-others', 'close-right']) {

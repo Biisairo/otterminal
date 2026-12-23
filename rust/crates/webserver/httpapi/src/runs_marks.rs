@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use otter_gocompat::json;
 use otter_shared_otterlog::{errorf, infof};
-use otter_shared_workspace::apply_run_marks;
+use otter_shared_workspace::{apply_run_marks, retarget_todo_tabs};
 use otter_webserver_domain_run::{self as run, Record};
 use serde_json::{Map, Value};
 
@@ -62,6 +62,27 @@ impl Server {
         }
         let mark_window = rec.projection == run::DEDICATED_WINDOW && !window_id.is_empty();
 
+        self.edit_workspace(
+            work,
+            &format!("[run] workspace 표식 runId={run_id}"),
+            |tree| apply_run_marks(tree, &tabs, window_id, mark_window, run_id),
+        );
+    }
+
+    pub(crate) fn retarget_todo_tabs(&self, from: &str, to: &str) {
+        if let Some(work) = self.work() {
+            self.edit_workspace(work, "[todo] 화면 탭의 대상", |tree| {
+                retarget_todo_tabs(tree, from, to)
+            });
+        }
+    }
+
+    fn edit_workspace(
+        &self,
+        work: &dyn crate::WorkspaceStore,
+        what: &str,
+        change: impl Fn(&mut Map<String, Value>) -> bool,
+    ) {
         for _ in 0..MARK_ATTEMPTS {
             let (blob, rev) = work.snapshot();
             if blob.is_empty() {
@@ -71,17 +92,17 @@ impl Server {
                 match json::unmarshal::<Option<Map<String, Value>>>(&blob) {
                     Ok(t) => t.unwrap_or_default(),
                     Err(e) => {
-                        errorf!(None, "[run] workspace 표식 생략 — 파싱 실패: {e}");
+                        errorf!(None, "{what} 생략 — 파싱 실패: {e}");
                         return;
                     }
                 };
-            if !apply_run_marks(&mut tree, &tabs, window_id, mark_window, run_id) {
+            if !change(&mut tree) {
                 return; // 바꿀 것이 없다
             }
             let out = match json::marshal(&tree) {
                 Ok(b) => b,
                 Err(e) => {
-                    errorf!(None, "[run] workspace 표식 생략 — 직렬화 실패: {e}");
+                    errorf!(None, "{what} 생략 — 직렬화 실패: {e}");
                     return;
                 }
             };
@@ -92,14 +113,11 @@ impl Server {
                 }
                 Err(e) if e.is_stale() => {}
                 Err(e) => {
-                    errorf!(None, "[run] workspace 표식 실패: {e}");
+                    errorf!(None, "{what} 실패: {e}");
                     return;
                 }
             }
         }
-        infof!(
-            None,
-            "[run] workspace 표식 포기 — 동시 편집으로 3회 stale (runId={run_id})"
-        );
+        infof!(None, "{what} 포기 — 동시 편집으로 3회 stale");
     }
 }

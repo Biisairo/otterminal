@@ -31,6 +31,13 @@ enum Stopped {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Delay {
+    Turn,
+    Stopped,
+    Unlinked,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Queue {
     User,
     Agent,
@@ -583,6 +590,15 @@ impl Inbox {
             _ => {}
         }
         heard
+    }
+
+    pub(crate) fn delay(&self, tool: &str) -> Delay {
+        let g = self.lock();
+        match g.1.get(tool).filter(|s| s.link.is_some()) {
+            None => Delay::Unlinked,
+            Some(s) if s.waits_for_turn() => Delay::Stopped,
+            Some(_) => Delay::Turn,
+        }
     }
 
     pub(crate) fn link_state(&self, tool: &str) -> (bool, usize) {

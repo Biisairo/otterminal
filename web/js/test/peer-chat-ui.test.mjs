@@ -181,7 +181,7 @@ test('ISSUE_TREE_CHAT FR-TGT-9: 텔레그램에서 쓴 내 글은 읽은 글로 
 test('FR-PCH-83: 같은 방의 채팅 탭은 하나다 — 이미 있으면 그리로 간다', () => {
   const ctx = load([...BASE, ...LAYOUT, ...CHAT], {
     globals: {
-      App: class {}, Screens: SCREENS_LOADED, TAB_TYPE_RUN: 'run', TAB_TYPE_GIT: 'git', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_CHAT: 'chat',
+      App: class {}, Screens: SCREENS_LOADED, TAB_TYPE_RUN: 'run', TAB_TYPE_TODO: 'todo', TAB_TYPE_GIT: 'git', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_CHAT: 'chat',
       newEntityId: (() => { let n = 0; return () => 'tab' + (++n) })(),
       clampEntityName: (s) => s,
       findTabWhere: (wins, f) => {

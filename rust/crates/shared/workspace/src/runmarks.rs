@@ -27,8 +27,10 @@ pub fn apply_run_marks(
         } else if run_id.is_empty() && !window_id.is_empty() && is_target {
             changed = set_or_clear(win, "ownerRunId", "") || changed;
         }
+        let mut mark =
+            |tab: &mut Obj| tabs.contains(str_of(tab, "id")) && set_or_clear(tab, "runId", run_id);
         if let Some(layout) = win.get_mut("layout")
-            && mark_tabs_in(layout, tabs, run_id)
+            && change_tabs(layout, &mut mark)
         {
             changed = true;
         }
@@ -36,20 +38,36 @@ pub fn apply_run_marks(
     changed
 }
 
-fn mark_tabs_in(node: &mut Value, tabs: &std::collections::HashSet<String>, run_id: &str) -> bool {
+pub fn retarget_todo_tabs(tree: &mut Obj, from: &str, to: &str) -> bool {
+    let Some(Value::Array(wins)) = tree.get_mut("windows") else {
+        return false;
+    };
+    let mut changed = false;
+    let mut point = |tab: &mut Obj| {
+        !from.is_empty() && str_of(tab, "todoOf") == from && set_or_clear(tab, "todoOf", to)
+    };
+    for win in wins {
+        if let Some(layout) = win.get_mut("layout")
+            && change_tabs(layout, &mut point)
+        {
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn change_tabs(node: &mut Value, change: &mut dyn FnMut(&mut Obj) -> bool) -> bool {
     let Value::Object(n) = node else { return false };
     let mut changed = false;
     if let Some(Value::Array(list)) = n.get_mut("tabs") {
         for tv in list {
             let Value::Object(tab) = tv else { continue };
-            if tabs.contains(str_of(tab, "id")) {
-                changed = set_or_clear(tab, "runId", run_id) || changed;
-            }
+            changed = change(tab) || changed;
         }
     }
     if let Some(Value::Array(kids)) = n.get_mut("children") {
         for kid in kids {
-            if mark_tabs_in(kid, tabs, run_id) {
+            if change_tabs(kid, change) {
                 changed = true;
             }
         }

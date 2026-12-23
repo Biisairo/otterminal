@@ -349,6 +349,10 @@ class SlotOps extends Controller {
       rp._runDisposeView(v);
       rp._runViews.delete(k);
     }
+    for(const k of [...this.app.todos.views.keys()]){
+      const i=this.app.slot._slotOf(k);
+      if(i&&!keepTabs.get(i)?.has(this.app.slot.slotBase(k))) this.app.todos.drop(k);
+    }
   }
 
   // ── 진입점 배선 (FR-WSL-50·51·81) ──

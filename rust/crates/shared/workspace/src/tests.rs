@@ -1239,6 +1239,25 @@ fn apply_run_marks_cases() {
     assert!(!apply_run_marks(&mut broken, &tabs, "w1", true, "r"));
 }
 
+#[test]
+fn todo_tabs_follow_the_successor() {
+    let blob = br#"{"windows":[{"id":"w1","layout":{"type":"split","children":[
+	  {"type":"pane","tabs":[{"id":"t1","toolId":"a"},{"id":"t2","todoOf":"a"}]},
+	  {"type":"pane","tabs":[{"id":"t3","todoOf":"b"}]}]}}]}"#;
+    let mut tree: serde_json::Map<String, serde_json::Value> = json::unmarshal(blob).unwrap();
+    assert!(retarget_todo_tabs(&mut tree, "a", "c"));
+    let out = String::from_utf8(json::marshal(&tree).unwrap()).unwrap();
+    for want in [
+        r#"{"id":"t1","toolId":"a"}"#,
+        r#"{"id":"t2","todoOf":"c"}"#,
+        r#"{"id":"t3","todoOf":"b"}"#,
+    ] {
+        assert!(out.contains(want), "{want} 가 없다:\n{out}");
+    }
+    assert!(!retarget_todo_tabs(&mut tree, "a", "c"));
+    assert!(!retarget_todo_tabs(&mut tree, "", "c"));
+}
+
 // Go `id, _ := m["id"].(string)`: id 가 없으면 "" 로 비교한다.
 #[test]
 fn apply_run_marks_missing_ids_compare_as_empty() {

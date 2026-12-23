@@ -166,6 +166,7 @@ js/ui/term-touch-shell.js
 # 탭의 뷰(그리기·구독)는 아래 [run] 묶음이 진다.
 js/ui/runs-panel.js
 js/ui/runs-list.js
+js/ui/todo-tabs.js
 # 탭 본문 주인의 생명주기 (PERF M3 §3.5). `Component` 를 잇고, 렌더러가 세운다.
 js/ui/screen-life.js
 js/ui/renderer.js
@@ -416,6 +417,12 @@ js/ui/run-tree-list.js
 js/ui/run-tree-touch.js
 js/ui/run-recover.js
 style-run-view.css
+
+[todo]
+js/ui/todo-model.js
+js/ui/todo-form.js
+js/ui/todo-view.js
+style-todo-view.css
 
 [chat]
 # 채팅 탭의 뷰 (PERF 3.4.9, D-30). `ChatController.views` 가 묶음이 실린 뒤에 세운다. 채팅 탭의 CSS 는 style-chat.css 이고

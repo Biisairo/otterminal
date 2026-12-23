@@ -81,6 +81,8 @@ const GIT_API_PREFIX='/api/git/';
 
 // Run·터미널이 쓰는 종단 (ui/). 도구 생성·파일·편집기·LSP 의 것은 제 상수 파일에 있다.
 const RUNS_API='/api/runs';
+const TODOS_CHANGE_API='/api/todos/change';
+const TODOS_AUTO_API='/api/todos/auto';
 const RUNS_CLOSE_API='/api/runs/close';
 // SERVER_DRIVEN_ACTIONS_SRS R-a: Run·멤버에 실리는 답의 동작 ID (서버 `action.Run*`).
 const RUN_ACTION_CLOSE='run.close';

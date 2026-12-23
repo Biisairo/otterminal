@@ -10,16 +10,21 @@ use otter_shared_otterlog::warnf;
 use otter_webserver_apierr as apierr;
 use otter_webserver_domain_todo::{By, Error, Item, Op, Patch};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::Server;
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error_code};
-use crate::inbox::Enqueued;
+use crate::inbox::{Delay, Enqueued};
 use crate::req::Req;
+use crate::state_topics::to_value;
 
 const DELIVERY_NONE: &str = "none";
 const DELIVERY_QUEUED: &str = "queued";
 const DELIVERY_HELD: &str = "held";
 const DELIVERY_PASTED: &str = "pasted";
+const WAIT_TURN: &str = "turn";
+const WAIT_STOPPED: &str = "stopped";
+const WAIT_UNLINKED: &str = "unlinked";
 const REASON_STALLED: &str = "todo_stalled";
 const TAB_GONE: &str = "맡은 탭이 사라졌다";
 const AGENT_GONE: &str = "맡은 에이전트가 끝났다";
@@ -72,6 +77,7 @@ struct TodoView {
     tool_id: String,
     items: Vec<Item>,
     undelivered: bool,
+    waiting: &'static str,
     auto: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     delivery: Option<&'static str>,
@@ -124,13 +130,31 @@ impl ChangeReq {
 impl Server {
     fn todo_view(&self, tool: &str, delivery: Option<&'static str>) -> TodoView {
         let t = self.todos.get(tool).unwrap_or_default();
+        let undelivered = !t.pending.is_empty() || !t.sent.is_empty();
+        let waiting = if !undelivered {
+            ""
+        } else {
+            match self.inbox.delay(tool) {
+                Delay::Turn => WAIT_TURN,
+                Delay::Stopped => WAIT_STOPPED,
+                Delay::Unlinked => WAIT_UNLINKED,
+            }
+        };
         TodoView {
             tool_id: tool.to_owned(),
             items: t.items,
-            undelivered: !t.pending.is_empty() || !t.sent.is_empty(),
+            undelivered,
+            waiting,
             auto: !t.auto_off,
             delivery,
         }
+    }
+
+    pub(crate) fn todo_screen(&self, tool: &str) -> Value {
+        if self.todos.get(tool).is_none() && self.resolve_tool_id(tool).is_err() {
+            return Value::Null;
+        }
+        to_value(&self.todo_view(tool, None))
     }
 
     pub(crate) async fn api_todo_get(&self, r: &mut Req) -> Response {
@@ -361,8 +385,9 @@ impl Server {
 
     pub(crate) fn hand_over_todo(&self, from: &str, to: &str) -> bool {
         let moved = self.todos.hand_over(from, to);
-        if let Err(e) = &moved {
-            warnf!(None, "[todo] 넘기지 못했다 from={from} to={to}: {e}");
+        match &moved {
+            Ok(()) => self.retarget_todo_tabs(from, to),
+            Err(e) => warnf!(None, "[todo] 넘기지 못했다 from={from} to={to}: {e}"),
         }
         moved.is_ok()
     }

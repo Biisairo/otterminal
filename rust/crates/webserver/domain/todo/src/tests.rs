@@ -1,7 +1,7 @@
 use std::fs;
 use std::io;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use tempfile::TempDir;
 
@@ -519,4 +519,22 @@ fn the_link_follows_a_hand_over_on_either_side() {
     assert_eq!(s.delegators("w2"), ["tool-2"]);
     finish(&s, "w2");
     assert_eq!(s.get("tool-2").unwrap().items[0].state, State::Done);
+}
+
+#[test]
+fn a_watcher_hears_real_changes_only() {
+    let (_d, s) = store();
+    let heard = Arc::new(AtomicUsize::new(0));
+    let h = Arc::clone(&heard);
+    s.on_change(move || {
+        h.fetch_add(1, Ordering::SeqCst);
+    });
+    let id = add(&s, &By::User, "일", &[]);
+    assert_eq!(heard.load(Ordering::SeqCst), 1);
+    edit(&s, &By::User, &id, titled("일")).unwrap();
+    assert!(edit(&s, &By::User, &id, titled("")).is_err());
+    assert_eq!(heard.load(Ordering::SeqCst), 1, "바뀌지 않았는데 알렸다");
+    s.take_notice(T).unwrap();
+    s.settle_notice(T, true).unwrap();
+    assert_eq!(heard.load(Ordering::SeqCst), 3);
 }

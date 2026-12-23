@@ -1,0 +1,129 @@
+import { APIRequestContext, Page } from '@playwright/test';
+
+import { test, expect, waitForInit, waitSettled } from './fixtures';
+
+const JSON_HDR = { 'Content-Type': 'application/json' };
+
+async function firstTool(page: Page): Promise<string> {
+  return page.evaluate(() => (window as any).app.ws.windows[0].layout.tabs[0].toolId);
+}
+
+async function change(request: APIRequestContext, id: string, body: Record<string, unknown>) {
+  const r = await request.post('/api/todos/change', { headers: JSON_HDR, data: { id, from: id, ...body } });
+  expect(r.ok()).toBe(true);
+  return (await r.json()).items;
+}
+
+async function openTodo(page: Page) {
+  await page.locator('#area .pn-tab').first().click({ button: 'right' });
+  await page.locator('.ui-menu [data-id="todo"]').click();
+  await expect(page.locator('.todo-view.vis .todo-add-title')).toBeVisible();
+}
+
+const row = (page: Page, title: string) => page.locator('.todo-view.vis .todo-row', { hasText: title });
+
+async function addItem(page: Page, title: string) {
+  await page.locator('.todo-view.vis .todo-add-title').fill(title);
+  await page.keyboard.press('Enter');
+  await expect(row(page, title)).toBeVisible();
+}
+
+test('V-TDO-7 (FR-TDO-90~93): 탭 메뉴로 열어 더하고, 상태를 바꾸고, 옮기고, 지운다', async ({ page }) => {
+  await waitForInit(page);
+  await openTodo(page);
+  await expect(page.locator('.todo-note')).toBeVisible();
+  await addItem(page, '첫 일');
+  await addItem(page, '둘째 일');
+  await expect(page.locator('.todo-count')).toContainText('0/2');
+  await expect(page.locator('.todo-wait')).toBeVisible();
+
+  await row(page, '첫 일').locator('.todo-state').click();
+  await page.locator('.ui-menu [data-id="done"]').click();
+  await expect(row(page, '첫 일')).toHaveClass(/state-done/);
+  await expect(page.locator('.todo-count')).toContainText('1/2');
+
+  await row(page, '첫 일').locator('.todo-more').click();
+  await page.locator('.ui-menu [data-id="down"]').click();
+  await expect(page.locator('.todo-row .todo-title')).toHaveText(['둘째 일', '첫 일']);
+
+  await row(page, '첫 일').locator('.todo-more').click();
+  await page.locator('.ui-menu [data-id="remove"]').click();
+  await page.locator('.confirm-btns .ui-btn-danger').click();
+  await expect(page.locator('.todo-row')).toHaveCount(1);
+
+  await openTodo(page);
+  await expect(page.locator('#area .pn-tab')).toHaveCount(2);
+});
+
+test('V-TDO-7 (FR-TDO-92·94): 에이전트의 변경이 곧바로 보이고, 쓰던 글은 남는다', async ({ page, request }) => {
+  await waitForInit(page);
+  const tool = await firstTool(page);
+  const [item] = await change(request, tool, { op: 'add', title: '에이전트의 일' });
+  await openTodo(page);
+  await expect(row(page, '에이전트의 일')).toBeVisible();
+
+  await row(page, '에이전트의 일').locator('.todo-title').click();
+  await page.locator('.todo-f-memo').fill('내가 쓰던 메모');
+  await change(request, tool, { op: 'edit', item: item.id, rev: item.rev, patch: { state: 'doing' } });
+  await change(request, tool, { op: 'add', title: '새로 넣은 일' });
+  await expect(row(page, '새로 넣은 일')).toBeVisible();
+  await expect(page.locator('.todo-f-memo')).toHaveValue('내가 쓰던 메모');
+
+  await page.locator('.todo-save').click();
+  await expect(page.locator('.todo-err')).toBeVisible();
+  await expect(page.locator('.todo-f-memo')).toHaveValue('내가 쓰던 메모');
+  await page.locator('.todo-save').click();
+  await expect(row(page, '에이전트의 일').locator('.todo-memo')).toHaveText('내가 쓰던 메모');
+  await expect(row(page, '에이전트의 일')).toHaveClass(/state-doing/);
+});
+
+test('V-TDO-7 (FR-TDO-10·77): 막힘은 이유를 받고, 자동 진행을 끈다', async ({ page, request }) => {
+  await waitForInit(page);
+  const tool = await firstTool(page);
+  await openTodo(page);
+  await addItem(page, '막힐 일');
+  await row(page, '막힐 일').locator('.todo-state').click();
+  await page.locator('.ui-menu [data-id="blocked"]').click();
+  await expect(page.locator('.todo-f-reason')).toBeFocused();
+  await page.locator('.todo-save').click();
+  await expect(page.locator('.todo-err')).toBeVisible();
+  await page.locator('.todo-f-reason').fill('답을 기다림');
+  await page.locator('.todo-save').click();
+  await expect(row(page, '막힐 일').locator('.todo-reason')).toHaveText('답을 기다림');
+
+  await page.locator('.todo-auto-on').click();
+  await expect(async () => {
+    expect((await (await request.get('/api/todos?id=' + tool)).json()).auto).toBe(false);
+  }).toPass();
+  await expect(page.locator('.todo-auto-on')).not.toBeChecked();
+});
+
+test('V-TDO-7 (FR-TDO-93): 모바일에서 넘치지 않고, 누를 자리가 충분하다', async ({ page }) => {
+  await page.context().addInitScript(() => { sessionStorage.setItem('displayMode', 'mobile') });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/');
+  await page.waitForSelector('body.mobile');
+  await waitSettled(page);
+  const tool = await firstTool(page);
+  await page.evaluate((id) => (window as any).app.todos.open(id), tool);
+  await expect(page.locator('.todo-view.vis .todo-add-title')).toBeVisible();
+  await addItem(page, '휴대전화에서 넣은 조금 긴 제목의 할 일');
+  const box = await page.locator('.todo-view.vis').evaluate((el) => [el.scrollWidth, el.clientWidth]);
+  expect(box[0]).toBeLessThanOrEqual(box[1]);
+  for (const sel of ['.todo-state', '.todo-more', '.todo-add-go']) {
+    expect((await page.locator('.todo-view.vis ' + sel).first().boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  }
+});
+
+test('V-TDO-7 (FR-TDO-90): 새로고침해도 탭이 남고, 닫아도 도구는 산다', async ({ page }) => {
+  await waitForInit(page);
+  const tool = await firstTool(page);
+  await openTodo(page);
+  await addItem(page, '남을 일');
+  await page.evaluate(() => (window as any).app.wsSave.save());
+  await page.reload();
+  await expect(row(page, '남을 일')).toBeVisible();
+  await page.locator('#area .pn-tab.active .pn-tab-x').click();
+  await expect(page.locator('#area .pn-tab')).toHaveCount(1);
+  expect(await firstTool(page)).toBe(tool);
+});

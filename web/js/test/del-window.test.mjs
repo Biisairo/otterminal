@@ -19,7 +19,7 @@ function ctx() {
     expose: ['LayoutController'],
     globals: {
       App: function App() {}, TIMERS: { disposeOwner() {} }, t: (k) => k, tn: (k) => k,
-      TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_RUN: 'run', TAB_TYPE_CHAT: 'chat', TAB_TYPE_GIT: 'git',
+      TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_RUN: 'run', TAB_TYPE_TODO: 'todo', TAB_TYPE_CHAT: 'chat', TAB_TYPE_GIT: 'git',
       CLOSE_DIRTY_MSG: 'dirty?', RETURN_WINDOW_KEY: { plain: 'rp', editor: 're' },
       PrefStore: { session: { get: () => null, set() {} } },
     },

@@ -28,6 +28,7 @@ class AgentsMenu extends Controller {
       {id:'attn-clear',label:t('activity.menu_attn_clear'),disabled:app.attn.attnHas(toolId)?false:t('activity.menu_attn_none'),
         onClick:()=>app.attn._attnClear(toolId,false)},
       {id:'copy-path',label:t('sidebar.menu_copy_path'),onClick:()=>this.copyCwd(toolId)},
+      app.todos.menuItem(toolId,false),
       {sep:true},
       {id:'background',label:t('activity.menu_background'),disabled:noBg,onClick:()=>close({keepTool:true})},
       {id:'close',label:TAB_MENU_CLOSE,danger:true,disabled:noTab,onClick:()=>close({})},

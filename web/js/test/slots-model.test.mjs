@@ -44,6 +44,7 @@ function world(nWins = 3) {
     focused: wins[0].layout.id,
     tools: new Map(),
     fileEditors: new Map(),
+    todos: { views: new Map() },
     renders: 0,
     render() { app.renders++ },
     flattenPanes: (l) => (l.type === 'pane' ? [l] : l.children.flatMap((c) => app.flattenPanes(c))),

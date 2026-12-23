@@ -365,6 +365,8 @@ const TAB_TYPE_RUN='run';
 // PEER_CHAT_SRS §3.11: 채팅 방 하나의 탭. 레코드는 `{id, name, type:'chat', roomId}` 다.
 const TAB_TYPE_CHAT='chat';
 const TAB_TYPE_SETTINGS='settings';
+const TAB_TYPE_TODO='todo';
+const TODO_TITLE_MAX=200;
 
 
 // UX_BATCH5_SRS FR-TIP-1: 칸의 탭 추가 버튼. `+` 만으로는 무엇이 더해지는지

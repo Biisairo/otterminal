@@ -72,6 +72,7 @@ class App {
     this.statusbar=new StatusBarController(this);
     this.chat=new ChatController(this);
     this.agents=new AgentsController(this);
+    this.todos=new TodoTabs(this);
     this.mobile=new MobileShell(this);   // 본체(MobileController)는 mobile 묶음 — 껍데기가 실은 뒤 바꾼다 (PERF 3.4.12.8)
     this.git=new GitController(this);
     this.wsSync=new WsSyncController(this);

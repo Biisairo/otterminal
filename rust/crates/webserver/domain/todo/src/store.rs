@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use otter_gocompat::json;
 use otter_shared_otterlog::errorf;
@@ -14,6 +14,7 @@ const SCHEMA_VERSION: i64 = 1;
 const FILE_PERM: u32 = 0o600;
 
 type Writer = Box<dyn Fn(&Path, &[u8], u32) -> io::Result<()> + Send + Sync>;
+type Watcher = Box<dyn Fn() + Send + Sync>;
 type Todos = BTreeMap<String, Todo>;
 
 #[derive(Serialize)]
@@ -34,6 +35,7 @@ pub struct Store {
     write: Writer,
     writing: Mutex<()>,
     todos: Mutex<Todos>,
+    watcher: OnceLock<Watcher>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -62,6 +64,17 @@ impl Store {
             write: Box::new(otter_shared_platform::write_state_file),
             writing: Mutex::new(()),
             todos: Mutex::new(Todos::new()),
+            watcher: OnceLock::new(),
+        }
+    }
+
+    pub fn on_change(&self, f: impl Fn() + Send + Sync + 'static) {
+        let _ = self.watcher.set(Box::new(f));
+    }
+
+    fn tell_watcher(&self) {
+        if let Some(f) = self.watcher.get() {
+            f();
         }
     }
 
@@ -115,6 +128,7 @@ impl Store {
         .map_err(|e| Error::Write(e.to_string()))?;
         (self.write)(&self.path, &blob, FILE_PERM).map_err(|e| Error::Write(e.to_string()))?;
         *lock(&self.todos) = next;
+        self.tell_watcher();
         Ok(out)
     }
 
@@ -216,6 +230,7 @@ impl Store {
         if saved.is_err() {
             let _w = lock(&self.writing);
             let _ = settle(&mut lock(&self.todos));
+            self.tell_watcher();
         }
         saved
     }

@@ -1217,7 +1217,7 @@ function load9i1(globals = {}) {
     expose: [...CLASSES_9I1, 'Controller', 'Component'],
     globals: {
       App: function App() {}, TIMERS: { disposeOwner() {} }, t: (k) => k, tn: (k) => k,
-      TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_RUN: 'run', TAB_TYPE_CHAT: 'chat', TAB_TYPE_GIT: 'git',
+      TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_RUN: 'run', TAB_TYPE_TODO: 'todo', TAB_TYPE_CHAT: 'chat', TAB_TYPE_GIT: 'git',
       RETURN_WINDOW_KEY: { plain: 'rp', editor: 're' }, PrefStore: { session: { get: () => null, set() {} } },
       findPane: (layout, id) => (layout && layout.id === id ? layout : null),
       firstPane: (layout) => layout || null, findPath: () => null,

@@ -23,6 +23,7 @@ pub(crate) const STATE_TOPIC_DEBOUNCE: Duration = Duration::from_millis(100);
 pub(crate) const STATS_MIN: Duration = Duration::from_secs(1);
 /// `activity` 맵에서 리밋 목록이 사는 예약 id 다.
 pub(crate) const LIMITS_ID: &str = "_limits";
+const TODO_PREFIX: &str = "todo:";
 const RUN_LIST_MEMBER_KEYS: [&str; 8] = [
     "id",
     "toolId",
@@ -38,7 +39,8 @@ pub(crate) const T_ATTENTION: u8 = 1;
 pub(crate) const T_ACTIVITY: u8 = 1 << 1;
 pub(crate) const T_BACKGROUND: u8 = 1 << 2;
 pub(crate) const T_RUNS: u8 = 1 << 3;
-pub(crate) const T_ALL: u8 = T_ATTENTION | T_ACTIVITY | T_BACKGROUND | T_RUNS;
+pub(crate) const T_TODO: u8 = 1 << 4;
+pub(crate) const T_ALL: u8 = T_ATTENTION | T_ACTIVITY | T_BACKGROUND | T_RUNS | T_TODO;
 
 const MAP_TOPICS: [(u8, &str); 4] = [
     (T_ATTENTION, "attention"),
@@ -70,6 +72,7 @@ pub(crate) struct StateTopics {
     /// 토픽마다 마지막으로 낸 상태. seed 와 계산이 한 줄로 선다.
     last: tokio::sync::Mutex<HashMap<String, Value>>,
     runs_open: Mutex<HashSet<String>>,
+    todos_open: Mutex<HashSet<String>>,
     stats: Mutex<StatsLoop>,
 }
 
@@ -78,7 +81,7 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 /// GET 과 같은 바이트가 되도록 GET 의 직렬화(Go 호환)를 지난다.
-fn to_value<T: Serialize>(v: &T) -> Value {
+pub(crate) fn to_value<T: Serialize>(v: &T) -> Value {
     otter_gocompat::json::marshal(v)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
@@ -89,7 +92,7 @@ fn to_value<T: Serialize>(v: &T) -> Value {
 fn flags_of(action: &str) -> u8 {
     match action {
         "tool_attention" | "tool_attention_clear" => T_ATTENTION,
-        "tool_activity" | "tool_subagent_activity" => T_ACTIVITY | T_RUNS,
+        "tool_activity" | "tool_subagent_activity" => T_ACTIVITY | T_RUNS | T_TODO,
         "tools_background_changed" => T_BACKGROUND,
         // `working` 항목은 PTY 가 바쁠 때만 보인다(`activity_snapshot` 의 busy 판정). 바쁨이
         // 바뀌는 사건은 전경 이름의 변화다 — 활동·Run 도 다시 계산한다.
@@ -177,6 +180,7 @@ impl Server {
                 }
             }
         });
+        self.wire_todo_topic();
         let w = Arc::downgrade(self);
         self.topics.register_seed("stats:", move |topic| {
             let w = w.clone();
@@ -205,6 +209,37 @@ impl Server {
                 }
             })));
         }
+    }
+
+    fn wire_todo_topic(self: &Arc<Self>) {
+        let w = Arc::downgrade(self);
+        self.topics.register_seed(TODO_PREFIX, move |topic| {
+            let w = w.clone();
+            Box::pin(async move {
+                let s = w.upgrade()?;
+                let mut last = s.state_topics.last.lock().await;
+                let v = s.todo_screen(topic.strip_prefix(TODO_PREFIX)?);
+                last.insert(topic, v.clone());
+                Some(Seed::Full(v))
+            }) as BoxFuture<'static, Option<Seed>>
+        });
+        let w = Arc::downgrade(self);
+        self.topics.on_demand(TODO_PREFIX, move |topic, active| {
+            if let Some(s) = w.upgrade() {
+                let mut open = lock(&s.state_topics.todos_open);
+                if active {
+                    open.insert(topic.to_owned());
+                } else {
+                    open.remove(topic);
+                }
+            }
+        });
+        let w = Arc::downgrade(self);
+        self.todos.on_change(move || {
+            if let Some(s) = w.upgrade() {
+                s.mark_state_topics(T_TODO);
+            }
+        });
     }
 
     fn on_broadcast(&self, payload: &[u8]) {
@@ -268,6 +303,22 @@ impl Server {
                 self.topics.publish_delta(name, ops);
             }
             last.insert(name.to_owned(), Value::Object(new.into_iter().collect()));
+        }
+        if flags & T_TODO != 0 {
+            let open: Vec<String> = lock(&self.state_topics.todos_open)
+                .iter()
+                .cloned()
+                .collect();
+            for topic in open {
+                let Some(tool) = topic.strip_prefix(TODO_PREFIX) else {
+                    continue;
+                };
+                let v = self.todo_screen(tool);
+                if last.get(&topic) != Some(&v) {
+                    self.topics.publish_full(&topic, v.clone());
+                    last.insert(topic, v);
+                }
+            }
         }
         if flags & T_RUNS == 0 {
             return;

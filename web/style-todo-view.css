@@ -1,0 +1,44 @@
+.todo-view{container-type:inline-size;position:absolute;inset:0;display:none;overflow:auto;background:var(--bg);color:var(--text);font-size:var(--fs-md)}
+.todo-view.vis{display:block}
+.todo-view .todo-top{position:sticky;top:0;z-index:var(--z-raised);background:var(--bg);border-bottom:1px solid var(--border)}
+.todo-view .todo-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-5);padding:var(--sp-3) var(--sp-6)}
+.todo-view .todo-owner{min-width:0}
+.todo-view .todo-owner .ui-btn-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.todo-view .todo-count{color:var(--text-muted);font-size:var(--fs-sm);white-space:nowrap}
+.todo-view .todo-auto{display:flex;align-items:center;gap:var(--sp-3);margin-left:auto;font-size:var(--fs-sm);white-space:nowrap;cursor:pointer}
+.todo-view :is(.todo-wait,.todo-err){padding:var(--sp-3) var(--sp-6);border-top:1px solid var(--border);font-size:var(--fs-sm)}
+.todo-view .todo-wait{color:var(--text-muted)}
+.todo-view .todo-err{color:var(--danger-text)}
+.todo-view .todo-note{padding:var(--sp-8) var(--sp-6);color:var(--text-muted)}
+.todo-view .todo-row{display:flex;align-items:flex-start;gap:var(--sp-3);padding:var(--sp-4) var(--sp-6);border-bottom:1px solid var(--border)}
+.todo-view .todo-state{flex:0 0 auto;min-width:7.5em;justify-content:flex-start;color:var(--text-muted)}
+.todo-view .state-doing .todo-state{color:var(--accent-text)}
+.todo-view .state-blocked .todo-state{color:var(--attn-text)}
+.todo-view .todo-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-2)}
+.todo-view .todo-title{max-width:100%;padding:var(--sp-2) 0;border:none;background:none;color:var(--text-bright);font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.todo-view .todo-title:hover{text-decoration:underline}
+.todo-view .todo-title:focus-visible{outline:1px solid var(--focus-ring);outline-offset:1px}
+.todo-view .state-done .todo-title{color:var(--text-muted)}
+.todo-view :is(.todo-reason,.todo-result,.todo-memo,.todo-sub){max-width:100%;font-size:var(--fs-sm);white-space:pre-wrap;overflow-wrap:anywhere}
+.todo-view .todo-reason{color:var(--attn-text)}
+.todo-view :is(.todo-memo,.todo-sub){color:var(--text-muted)}
+.todo-view :is(.todo-memo,.todo-result){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.todo-view .todo-more{flex:0 0 auto}
+.todo-view .todo-form{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-5) var(--sp-6);border-bottom:1px solid var(--border);background:var(--sidebar-bg)}
+.todo-view .todo-field{display:flex;flex-direction:column;gap:var(--sp-2)}
+.todo-view .todo-field-label{color:var(--text-muted);font-size:var(--fs-sm)}
+.todo-view .todo-f-state{align-self:flex-start}
+.todo-view .todo-f-memo{resize:vertical}
+.todo-view .todo-f-result{white-space:pre-wrap;overflow-wrap:anywhere}
+.todo-view .todo-after{min-width:0;margin:0;padding:0;border:none}
+.todo-view .todo-after-row{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) 0;cursor:pointer}
+.todo-view .todo-after-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.todo-view .todo-form-foot{display:flex;gap:var(--sp-3)}
+.todo-view .todo-add{display:flex;gap:var(--sp-3);padding:var(--sp-5) var(--sp-6)}
+.todo-view .todo-add-title{flex:1 1 auto;min-width:0}
+body.mobile .todo-view :is(.ui-btn,.ui-input,.ui-select,.todo-title,.todo-after-row,.todo-auto){min-height:var(--touch-min)}
+@container (max-width:480px){
+  .todo-view .todo-row{flex-wrap:wrap}
+  .todo-view .todo-main{order:1;flex-basis:100%}
+  .todo-view .todo-more{margin-left:auto}
+}

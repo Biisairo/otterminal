@@ -93,6 +93,7 @@ Object.assign(Renderer.prototype, {
       {sep:true},
       {id:'background',label:t('activity.menu_background'),disabled:noBg,onClick:()=>ops.closeTab(pid,tab.id,win.id,{keepTool:true,slot:c.slot})},
       {id:'copy-path',label:t('sidebar.menu_copy_path'),disabled:noTool,onClick:()=>app.agents.menu.copyCwd(tab.toolId)},
+      app.todos.menuItem(tab.toolId,noTool),
       ...(acct?[acct]:[]),
       {sep:true},
       {id:'close',label:TAB_MENU_CLOSE,key:'closeTab',onClick:()=>ops.closeTab(pid,tab.id,null,{slot:c.slot})},

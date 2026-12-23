@@ -355,7 +355,7 @@ Run 이 바뀌면(보고·배정·조율 승계·메시지 기록·닫기·삭�
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/todos` | `?id=<탭 uuid 또는 toolId>` 그 에이전트의 할 일 목록. 응답은 `{toolId, items, undelivered, auto}` 다. 항목은 `id`·`rev`·`title`·`memo`·`state`(`todo`·`doing`·`blocked`·`done`)·`reason`·`assignee`·`result`·`after` 다. `undelivered` 가 참이면 에이전트에게 아직 닿지 않은 변경이 있다. `auto` 는 자동 진행이 켜져 있는지다 |
+| GET | `/api/todos` | `?id=<탭 uuid 또는 toolId>` 그 에이전트의 할 일 목록. 응답은 `{toolId, items, undelivered, waiting, auto}` 다. 항목은 `id`·`rev`·`title`·`memo`·`state`(`todo`·`doing`·`blocked`·`done`)·`reason`·`assignee`·`result`·`after` 다. `undelivered` 가 참이면 에이전트에게 아직 닿지 않은 변경이 있고, `waiting` 이 까닭을 말한다: `turn`(이번 턴이 끝나면 전한다)·`stopped`(사용자가 멈춰 다음 턴이 끝날 때까지 미룬다)·`unlinked`(에이전트와 연결이 없다). 없으면 빈 글이다. 같은 본문이 바뀔 때마다 채널의 `todo:<toolId>` 토픽으로 온다. `auto` 는 자동 진행이 켜져 있는지다 |
 | POST | `/api/todos/change` | 항목 하나를 바꾼다. `{id, op, from?}` 에 `op` 마다 값을 더한다: `add`(`title`·`memo`·`after`·`before`), `edit`(`item`·`rev`·`patch`), `move`(`item`·`before`), `remove`(`item`·`rev`). 누가 부르는지 모르면(탭 밖이고 `Origin` 도 없으면) 400 이다. 부른 이가 그 탭의 에이전트가 아니면 변경을 사용자 프롬프트로 전하고, `delivery` 로 `queued`·`held`·`pasted`·`none` 을 답한다. 거절하면 `X-Error-Code` 와 함께 지금 목록을 `todo` 에 싣는다: `stale_item`·`item_not_ready`·`dependency_cycle`(409), `unknown_item`(404), `bad_title`·`reason_required`(400) |
 | POST | `/api/todos/hand-over` | `{from, to}` 한 탭의 목록을 다음 세션의 탭으로 옮긴다. 받는 탭에 이미 항목이 있으면 그 앞에 넣고, 옮긴 항목을 그 탭의 에이전트에게 알린다 |
 | POST | `/api/todos/auto` | `{id, on, from?}` 그 에이전트의 자동 진행을 켜고 끈다(기본 켬). 켜져 있으면 claude 의 턴이 정상으로 끝났을 때 할 수 있는 항목이 남았으면 이어서 진행하게 한다. 이어 간 턴에서 목록이 세 번 이어서 그대로면 멈추고 `todo_stalled` 알람을 낸다. 누가 부르는지 모르면 400 이다 |
@@ -563,7 +563,7 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 | `alert` | event | `claude_account_alert` | 위 「Claude 다중 계정」의 알림 본문 |
 | `fs` | event | `fs_changed` | `PUT /api/fs/watch` 로 등록한 디렉터리의 직속 항목이 바뀌었다. `changes` 는 `[{path, type}]` 이고 `type` 은 `added`·`updated`·`deleted` 다. `path` 는 등록한 철자 그대로다. 75ms 동안 모아 같은 경로끼리 합친 값이다. 서버가 이벤트를 놓쳤으면 `{overflow: true}` 가 한 번 온다 — 그때 브라우저는 감시하던 디렉터리를 한 번 다시 읽어 맞춘다 |
 
-그 밖의 토픽(`attention`·`activity`·`foreground`·`background`·`runs`·`run:<id>`·`stats:<ms>`·`update`·`telegram`·`git:<repo>`·`git.jobs`·`gitjob:<id>`·`gitconsole:<root>`)과 각 본문은 `docs/internal/perf/CHANNEL_PROTOCOL.md` §5.2 에 있다. 이 토픽들이 있으므로 브라우저는 상태를 알려고 주기적으로 GET 하지 않는다.
+그 밖의 토픽(`attention`·`activity`·`foreground`·`background`·`runs`·`run:<id>`·`todo:<toolId>`·`stats:<ms>`·`update`·`telegram`·`git:<repo>`·`git.jobs`·`gitjob:<id>`·`gitconsole:<root>`)과 각 본문은 `docs/internal/perf/CHANNEL_PROTOCOL.md` §5.2 에 있다. 이 토픽들이 있으므로 브라우저는 상태를 알려고 주기적으로 GET 하지 않는다.
 
 ## OSC 777 커스텀 이스케이프
 

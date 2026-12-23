@@ -25,3 +25,4 @@ js/core/app.js App.lspClient
 js/core/editor-open.js EditorOpen.edDirtyDiff
 # settings 묶음 (SETTINGS_TAB_SRS). 설정 탭 본문은 렌더러가 Screens.ready 로 가린 뒤에만 부른다.
 js/core/settings-tab.js SettingsTab.viewEl
+js/ui/todo-tabs.js TodoTabs.viewOf

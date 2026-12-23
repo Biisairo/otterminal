@@ -17,7 +17,7 @@ use crate::{Deps, Server};
 /// 계기를 합치는 창(100 ms)보다 넉넉히 기다린다.
 const SETTLE: Duration = Duration::from_millis(400);
 
-async fn sub(srv: &Arc<Server>, topic: &str) -> Arc<Outbox> {
+pub(super) async fn sub(srv: &Arc<Server>, topic: &str) -> Arc<Outbox> {
     let out = Outbox::new();
     srv.topics
         .subscribe(1, &out, topic, None, None)
@@ -27,7 +27,7 @@ async fn sub(srv: &Arc<Server>, topic: &str) -> Arc<Outbox> {
 }
 
 /// 쌓인 프레임 전부. `NeedFull` 은 지금 상태의 full 로 바꾼다.
-fn drain(srv: &Server, out: &Outbox) -> Vec<Value> {
+pub(super) fn drain(srv: &Server, out: &Outbox) -> Vec<Value> {
     let mut v = Vec::new();
     while let Some(o) = out.pop() {
         match o {
