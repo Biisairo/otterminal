@@ -20,6 +20,7 @@ use otter_shared_otterlog::{debugf, errorf, infof, warnf};
 use otter_shared_outbuf::Stream;
 use otter_shared_platform::{ProcInfo, ProcSpec, Terminal};
 use otter_shared_termlimit::SCREEN_IDLE_COMPACT;
+use otter_shared_termstate::Marks;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 use tokio::time::Instant;
@@ -133,6 +134,8 @@ pub struct HandoverTool {
     /// 줄 저장소 그림(블록과 절대 줄 번호).
     #[serde(with = "json::bytes")]
     pub history: Vec<u8>,
+    #[serde(skip_serializing_if = "Marks::is_empty")]
+    pub marks: Marks,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub modes: u64,
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -1497,6 +1500,7 @@ impl ToolManager {
                 screen_state: sh.snapshot,
                 screen_back: sh.back as u64,
                 history: sh.store,
+                marks: sh.marks,
                 modes: p.modes_packed(),
                 cwd: p.reported_cwd(),
                 agent: p.agent_state(),
@@ -1543,6 +1547,7 @@ impl ToolManager {
             usize::try_from(ht.screen_back).unwrap_or(0),
             &ht.history,
             self.history_lines(),
+            ht.marks,
         );
         p.set_modes_packed(ht.modes);
         p.note_cwd_report(&ht.cwd);

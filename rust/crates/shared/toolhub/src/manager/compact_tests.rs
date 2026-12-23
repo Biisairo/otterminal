@@ -137,7 +137,7 @@ async fn adopted_screen_starts_dirty() {
     let cancel = CancellationToken::new();
     m.spawn_screen_compactor(cancel.clone());
     let (p, _) = written_tool("dst");
-    p.adopt_screen(&ring, &h.snapshot, h.back, &h.store, HISTORY_CAP);
+    p.adopt_screen(&ring, &h.snapshot, h.back, &h.store, HISTORY_CAP, h.marks);
     m.adopt(Arc::clone(&p));
     assert!(history_len(&p) > 0);
     pass(SCREEN_IDLE_COMPACT + SEC).await;
@@ -215,4 +215,34 @@ async fn compaction_keeps_screen_history_search_and_text() {
         .collect();
     assert_eq!(plain, emu_rows);
     cancel.cancel();
+}
+
+#[test]
+fn adopted_screen_keeps_marks() {
+    let (src, _) = written_tool("src");
+    src.handle_chunk(b"\x1b]133;C;aid=1\x07");
+    src.handle_chunk(&numbered(0, 3_000));
+    let h = src.screen_handover().unwrap();
+    let (p, _) = written_tool("dst");
+    p.adopt_screen(&[], &h.snapshot, 0, &h.store, HISTORY_CAP, h.marks);
+    p.handle_chunk(b"\x1b]133;D;0;aid=1\x07");
+    let marks = p.marks();
+    assert_eq!(marks.len(), 1);
+    assert_eq!(marks[0].state, otter_shared_termstate::MarkState::Done);
+    assert_eq!(marks[0].start.map(|s| s.line), Some(0));
+    assert_eq!(marks[0].end.map(|s| s.line), Some(3_000));
+}
+
+#[test]
+fn typed_interrupt_is_noted_on_running_mark() {
+    let (p, _) = written_tool("a");
+    p.handle_chunk(b"\x1b]133;C;aid=1\x07");
+    for keys in [b"\x1b".as_slice(), b"\x1b[A", b"x"] {
+        p.write(keys).unwrap();
+    }
+    assert!(!p.marks()[0].interrupt_key);
+    p.write(b"\x03").unwrap();
+    let m = &p.marks()[0];
+    assert!(m.interrupt_key);
+    assert_eq!(m.state, otter_shared_termstate::MarkState::Running);
 }

@@ -6,11 +6,13 @@
 
 mod emu;
 mod hist;
+mod marks;
 mod scan;
 mod snap;
 mod text;
 
 pub use emu::Screen;
+pub use marks::{Mark, MarkState, Marks, Spot};
 pub use otter_shared_linestore::DEFAULT_CAP as HISTORY_CAP;
 
 /// [`Screen::snapshot`] 의 결과다.
@@ -33,6 +35,7 @@ pub struct Handover {
     pub back: usize,
     /// 줄 저장소 그림이다(블록과 절대 줄 번호).
     pub store: Vec<u8>,
+    pub marks: Marks,
 }
 
 /// 셀의 색이다. 16색 이름 색도 번호로 적는다(xterm.js 와 같은 꼴).
@@ -159,6 +162,8 @@ pub struct Modes {
 
 #[cfg(test)]
 mod compact_tests;
+#[cfg(test)]
+mod marks_tests;
 #[cfg(test)]
 mod reply_tests;
 #[cfg(test)]

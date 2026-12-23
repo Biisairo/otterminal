@@ -12,7 +12,7 @@ use otter_shared_activity as activity;
 use otter_shared_otterlog::{errorf, infof};
 use otter_shared_outbuf::Stream;
 use otter_shared_platform::{ProcSpec, Terminal};
-use otter_shared_termstate::{HISTORY_CAP, Handover, Screen};
+use otter_shared_termstate::{HISTORY_CAP, Handover, Mark, Marks, Screen};
 use tokio::sync::Notify;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -30,6 +30,8 @@ pub use otter_shared_termlimit::OUTPUT_RING_BYTES as BUF_MAX;
 /// kill 이 SIGTERM 뒤 SIGKILL 까지 기다리는 시간이다.
 pub const TERMINATE_GRACE: Duration = Duration::from_millis(50);
 const READ_BUF: usize = 8192;
+const INTERRUPT_KEY: u8 = 0x03;
+const NANOS_PER_MILLI: i64 = 1_000_000;
 
 pub type AttentionFn = Arc<dyn Fn(&str, &str) + Send + Sync>;
 pub type ClearFn = Arc<dyn Fn(&str) + Send + Sync>;
@@ -421,7 +423,7 @@ impl Tool {
     fn feed(&self, chunk: &[u8]) -> i64 {
         let mut g = lock(&self.cmu);
         let replies = g.screen.as_mut().map(|s| {
-            s.feed(chunk);
+            s.feed_at(chunk, attn_now() / NANOS_PER_MILLI);
             s.take_replies()
         });
         self.touch(&mut g);
@@ -496,6 +498,13 @@ impl Tool {
         })
     }
 
+    pub fn marks(&self) -> Vec<Mark> {
+        let g = lock(&self.cmu);
+        g.screen
+            .as_ref()
+            .map_or_else(Vec::new, |s| s.marks().cloned().collect())
+    }
+
     /// 데몬 교체로 넘길 화면 상태다(D-27). 터미널이 없는 도구는 `None` 이다.
     pub fn screen_handover(&self) -> Option<Handover> {
         lock(&self.cmu).screen.as_mut().map(Screen::handover)
@@ -503,7 +512,15 @@ impl Tool {
 
     /// 넘겨받은 화면 상태를 되세운다(D-27, 인계 판 2). 스냅숏과 저장소 그림으로 되세우고 링의 마지막
     /// `back` 바이트를 이어 넣는다. 스냅숏이 비면(터미널이 없던 도구) 새 화면 그대로 둔다.
-    pub fn adopt_screen(&self, ring: &[u8], state: &[u8], back: usize, history: &[u8], cap: usize) {
+    pub fn adopt_screen(
+        &self,
+        ring: &[u8],
+        state: &[u8],
+        back: usize,
+        history: &[u8],
+        cap: usize,
+        marks: Marks,
+    ) {
         if state.is_empty() {
             return;
         }
@@ -512,7 +529,7 @@ impl Tool {
             return;
         };
         let (cols, rows) = sc.size();
-        let mut s = Screen::restore(cols, rows, cap, state, history);
+        let mut s = Screen::restore(cols, rows, cap, state, history, marks);
         s.feed(&ring[ring.len().saturating_sub(back)..]);
         s.take_replies();
         *sc = s;
@@ -611,6 +628,9 @@ impl Tool {
     }
 
     fn exit_after_read(self: &Arc<Self>) {
+        if let Some(s) = lock(&self.cmu).screen.as_mut() {
+            s.shell_exited();
+        }
         self.kill();
         let r = Arc::clone(&lock(&self.relay));
         if let Some(f) = r.on_exit.clone() {
@@ -776,6 +796,11 @@ impl Tool {
         let Some(term) = &self.term else {
             return Err(io::Error::other(format!("tool {}: 터미널이 없다", self.id)));
         };
+        if data.contains(&INTERRUPT_KEY)
+            && let Some(s) = lock(&self.cmu).screen.as_mut()
+        {
+            s.note_interrupt();
+        }
         term.write(data)?;
         self.note_fg_io();
         Ok(())

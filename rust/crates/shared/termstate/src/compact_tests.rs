@@ -236,7 +236,7 @@ fn restore_accepts_handover_from_old_keep() {
     a.feed(&lines(0, 3_000));
     assert_eq!(a.history_len(), OLD_EMU_KEEP);
     let h = a.handover();
-    let b = Screen::restore(120, 40, HIST, &h.snapshot, &h.store);
+    let b = Screen::restore(120, 40, HIST, &h.snapshot, &h.store, Marks::default());
     assert_eq!(b.history_len(), emu_keep(40));
     assert_eq!(b.text(0), a.text(0));
 }

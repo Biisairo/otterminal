@@ -19,7 +19,8 @@ use otter_shared_termlimit::FEED_SLACK as SLACK;
 use otter_shared_termlimit::{emu_cap, emu_keep};
 
 use crate::hist;
-use crate::scan::Scan;
+use crate::marks::{Mark, Marks, Spot};
+use crate::scan::{Scan, Stop};
 use crate::snap::{self, CursorState, GridState, Pen, State};
 use crate::{Attrs, Cell, Color, Cursor, Handover, Link, Modes, MouseMode, Row, Snapshot};
 
@@ -104,6 +105,8 @@ impl Dimensions for Size {
 /// 조각과 행 끝에 걸친 넓은 글자 자리 몫이다.
 const REFLOW_CARRY_ROWS: usize = 1;
 
+const RIS: &[u8] = b"\x1bc";
+
 /// 도구 하나의 화면 상태다. 에뮬레이터 화면·짧은 기록과, 그 위의 줄 저장소를 함께 든다.
 pub struct Screen {
     term: Term<Quiet>,
@@ -118,6 +121,8 @@ pub struct Screen {
     /// ([`emu_keep`], D-52). 넘는 줄은 줄 저장소로 옮긴다(EMULATOR §6, D-14).
     keep: Option<usize>,
     store: LineStore,
+    marks: Marks,
+    now: i64,
 }
 
 impl Screen {
@@ -147,7 +152,14 @@ impl Screen {
             replies,
             keep,
             store: LineStore::new(store_cap),
+            marks: Marks::default(),
+            now: 0,
         }
+    }
+
+    pub fn feed_at(&mut self, bytes: &[u8], now: i64) {
+        self.now = now;
+        self.feed(bytes);
     }
 
     pub fn feed(&mut self, bytes: &[u8]) {
@@ -155,6 +167,10 @@ impl Screen {
         for piece in split_for_rows(bytes, cols, SLACK) {
             self.feed_piece(piece);
             self.settle_history();
+            self.marks.drop_before(Spot {
+                line: self.store.first(),
+                col: 0,
+            });
             if self.scan.take_reset() {
                 // RIS 는 alacritty 의 제목을 지우지만 사건을 보내지 않는다. 설정을 다시 걸면 지금 제목을 보낸다.
                 self.reload_options();
@@ -208,10 +224,19 @@ impl Screen {
             .map(|i| row_of(g, -i32::try_from(hl - i).unwrap_or(i32::MAX)))
             .collect();
         let (lines, moved) = hist::complete_lines(&rows, limit, cut);
+        let split = moved.checked_sub(1).is_some_and(|i| rows[i].wrapped);
+        let from = split.then(|| self.spot_at(row_index(moved, hl), 0));
         for l in lines {
             self.store.push(l);
         }
         self.drop_oldest(moved);
+        if let Some(from) = from {
+            let to = Spot {
+                line: self.store.end(),
+                col: 0,
+            };
+            self.marks.rebase(from, to);
+        }
     }
 
     /// 에뮬레이터 기록을 모두 줄 저장소로 옮기고 그리드 저장 공간을 화면만큼으로 줄인다(D-50, 설계 §3).
@@ -226,9 +251,111 @@ impl Screen {
         self.term.grid_mut().truncate();
     }
 
-    fn feed_piece(&mut self, bytes: &[u8]) {
+    fn feed_piece(&mut self, mut bytes: &[u8]) {
         let rows = self.size().1;
-        self.scan.feed(bytes, rows);
+        while !bytes.is_empty() {
+            let (n, stop) = self.scan.feed(bytes, rows);
+            let top = matches!(stop, Some(Stop::HistoryCleared)).then(|| self.spot_at(0, 0));
+            self.advance(&bytes[..n]);
+            bytes = &bytes[n..];
+            if let Some(stop) = stop {
+                self.on_stop(stop, top);
+            }
+        }
+    }
+
+    fn on_stop(&mut self, stop: Stop, top: Option<Spot>) {
+        let alt = self.term.mode().contains(TermMode::ALT_SCREEN);
+        match stop {
+            Stop::Mark(body) => {
+                let spot = (!alt).then(|| self.cursor_spot());
+                self.marks.signal(&body, spot, self.now);
+            }
+            Stop::Reset => self.marks.reset(),
+            Stop::AltScreen => {
+                if alt {
+                    self.marks.note_alt();
+                }
+            }
+            Stop::HistoryCleared | Stop::Erased | Stop::ErasedBelow
+                if alt || !self.marks.has_spots() => {}
+            Stop::HistoryCleared => {
+                if let Some(top) = top {
+                    let to = Spot {
+                        line: self.store.end(),
+                        col: 0,
+                    };
+                    self.marks.drop_before(top);
+                    self.marks.rebase(top, to);
+                }
+            }
+            Stop::Erased => {
+                let top = self.spot_at(0, 0);
+                self.marks.redraw_prompt_at(top);
+            }
+            Stop::ErasedBelow => {
+                let at = self.cursor_spot();
+                self.marks.erase_after(at);
+            }
+        }
+    }
+
+    fn make_room_in_hidden_main(&mut self, size: &Size) {
+        let cap = emu_cap(self.keep(), self.size().1);
+        let alt = self.term.grid().clone();
+        self.term.swap_alt();
+        let g = self.term.grid();
+        let grow = g.columns().div_ceil(size.cols) + REFLOW_CARRY_ROWS;
+        let room = (cap / grow).saturating_sub(g.screen_lines());
+        let excess = g.history_size().saturating_sub(room);
+        if excess > 0 {
+            self.move_oldest(excess, true);
+        }
+        self.term.swap_alt();
+        *self.term.grid_mut() = alt;
+    }
+
+    fn cursor_spot(&self) -> Spot {
+        let g = self.term.grid();
+        let at = g.cursor.point;
+        if g.cursor.input_needs_wrap {
+            if at.column.0 + 1 < g.columns() {
+                return self.spot_at(at.line.0 + 1, 0);
+            }
+            return self.spot_at(at.line.0, g.columns());
+        }
+        self.spot_at(at.line.0, at.column.0)
+    }
+
+    fn spot_at(&self, line: i32, col: usize) -> Spot {
+        let g = self.term.grid();
+        let last = Column(g.columns() - 1);
+        let hist = i32::try_from(g.history_size()).unwrap_or(i32::MAX);
+        let ends = |l: &i32| !g[Line(*l)][last].flags.contains(Flags::WRAPLINE);
+        let above = (-hist..line).filter(ends).count();
+        let head = (-hist..line).rev().find(ends).map_or(-hist, |l| l + 1);
+        let full: usize = (head..line).map(|l| width_of(g, l, g.columns())).sum();
+        Spot {
+            line: self.store.end() + above as u64,
+            col: full + width_of(g, line, col),
+        }
+    }
+
+    pub fn marks(&self) -> impl Iterator<Item = &Mark> {
+        self.marks.iter()
+    }
+
+    pub fn note_interrupt(&mut self) {
+        self.marks.note_interrupt();
+    }
+
+    pub fn shell_exited(&mut self) {
+        let alt = self.term.mode().contains(TermMode::ALT_SCREEN);
+        let end = (!alt).then(|| self.cursor_spot());
+        self.marks.close_all(end, self.now);
+    }
+
+    fn advance(&mut self, bytes: &[u8]) {
         let hold = if self.scan.in_ground() {
             self.scan.pending().len()
         } else {
@@ -261,10 +388,13 @@ impl Screen {
             let grow = g.columns().div_ceil(size.cols) + REFLOW_CARRY_ROWS;
             let most = (g.history_size() + g.screen_lines()).saturating_mul(grow);
             g.update_history(most);
+        } else if size.cols < self.term.grid().columns() {
+            self.make_room_in_hidden_main(&size);
         }
         self.term.resize(size);
         self.scan.resized();
         self.compact();
+        self.settle_history();
         self.reload_options();
     }
 
@@ -287,13 +417,21 @@ impl Screen {
             snapshot: snap::encode(&st),
             back: st.back,
             store: self.store.export(),
+            marks: self.marks.clone(),
         }
     }
 
     /// [`handover`](Self::handover) 의 스냅숏과 저장소 그림으로 되세운다. 그림이 깨졌으면 저장소는 비운 채
     /// 시작한다(화면은 되세운다).
-    pub fn restore(cols: u16, rows: u16, store_cap: usize, snapshot: &[u8], store: &[u8]) -> Self {
-        Self::restore_with_keep(cols, rows, None, store_cap, snapshot, store)
+    pub fn restore(
+        cols: u16,
+        rows: u16,
+        store_cap: usize,
+        snapshot: &[u8],
+        store: &[u8],
+        marks: Marks,
+    ) -> Self {
+        Self::restore_with_keep(cols, rows, None, store_cap, snapshot, store, marks)
     }
 
     pub(crate) fn restore_with_keep(
@@ -303,17 +441,18 @@ impl Screen {
         store_cap: usize,
         snapshot: &[u8],
         store: &[u8],
+        marks: Marks,
     ) -> Self {
         let mut s = Self::with_keep(cols, rows, keep, store_cap);
-        s.feed(snapshot);
-        // 스냅숏을 넣는 동안 `keep` 을 넘어 옮겨진 줄은 넘겨받은 저장소 뒤에 잇는다.
-        let moved = s.store.lines(s.store.first(), s.store.len()).1;
-        let mut st =
-            LineStore::import(store_cap, store).unwrap_or_else(|| LineStore::new(store_cap));
-        for l in moved {
-            st.push(l);
+        let kept = LineStore::import(store_cap, store);
+        let (ris, rest) = snapshot.split_at(snapshot.len().min(RIS.len()));
+        s.feed(ris);
+        s.marks = marks;
+        if kept.is_none() {
+            s.marks.reset();
         }
-        s.store = st;
+        s.store = kept.unwrap_or_else(|| LineStore::new(store_cap));
+        s.feed(rest);
         s.take_replies();
         s
     }
@@ -451,6 +590,30 @@ impl Screen {
     }
 }
 
+fn width_of(g: &Grid<ACell>, line: i32, cols: usize) -> usize {
+    if cols == 0 {
+        return 0;
+    }
+    g[Line(line)][..Column(cols)]
+        .iter()
+        .map(|c| usize::from(cell_width(c.flags)))
+        .sum()
+}
+
+fn cell_width(fl: Flags) -> u8 {
+    if fl.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
+        0
+    } else if fl.contains(Flags::WIDE_CHAR) {
+        2
+    } else {
+        1
+    }
+}
+
+fn row_index(i: usize, hist: usize) -> i32 {
+    i32::try_from(i).unwrap_or(i32::MAX) - i32::try_from(hist).unwrap_or(i32::MAX)
+}
+
 fn grid_state(g: &Grid<ACell>, history: usize) -> GridState {
     let rows = i32::try_from(g.screen_lines()).unwrap_or(i32::MAX);
     let hist = i32::try_from(g.history_size().min(history)).unwrap_or(i32::MAX);
@@ -558,13 +721,7 @@ fn cell(c: &ACell) -> Cell {
     if let Some(z) = c.zerowidth() {
         text.extend(z.iter());
     }
-    let width = if spacer {
-        0
-    } else if fl.contains(Flags::WIDE_CHAR) {
-        2
-    } else {
-        1
-    };
+    let width = cell_width(fl);
     let attrs = ATTRS
         .iter()
         .filter(|(f, _)| fl.intersects(*f))

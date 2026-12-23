@@ -8,6 +8,18 @@
 //!
 //! 상태 전이는 vte 0.15 `Parser` 의 표를 그대로 옮겼다. 판을 올리면 분할점 시험을 다시 돌린다.
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Stop {
+    Mark(String),
+    HistoryCleared,
+    Reset,
+    Erased,
+    ErasedBelow,
+    AltScreen,
+}
+
+const MARK_PREFIX: &[u8] = b"\x1b]133;";
+
 /// 끝나지 않은 시퀀스를 이만큼까지만 들고 있는다(끝나지 않는 OSC 로 메모리가 자라지 않게).
 const PENDING_MAX: usize = 64 << 10;
 
@@ -38,6 +50,7 @@ pub(crate) struct Scan {
     history_cleared: bool,
     /// 지난번 [`Scan::take_reset`] 뒤로 RIS 가 왔다.
     reset: bool,
+    stop: Option<Stop>,
 }
 
 const CAN: u8 = 0x18;
@@ -89,9 +102,21 @@ impl Scan {
         self.region = None;
     }
 
-    pub(crate) fn feed(&mut self, bytes: &[u8], rows: u16) {
-        for &b in bytes {
+    pub(crate) fn feed(&mut self, bytes: &[u8], rows: u16) -> (usize, Option<Stop>) {
+        for (i, &b) in bytes.iter().enumerate() {
             self.step(b, rows);
+            if let Some(stop) = self.stop.take() {
+                return (i + 1, Some(stop));
+            }
+        }
+        (bytes.len(), None)
+    }
+
+    fn osc_end(&mut self) {
+        if let Some(body) = self.pending.strip_prefix(MARK_PREFIX)
+            && let Ok(body) = std::str::from_utf8(body)
+        {
+            self.stop = Some(Stop::Mark(body.to_string()));
         }
     }
 
@@ -175,8 +200,15 @@ impl Scan {
                 _ => {}
             },
             State::Osc => match b {
-                0x07 => self.enter_ground(),
-                CAN | SUB | ESC => self.anywhere(b),
+                0x07 => {
+                    self.osc_end();
+                    self.enter_ground();
+                }
+                ESC => {
+                    self.osc_end();
+                    self.anywhere(b);
+                }
+                CAN | SUB => self.anywhere(b),
                 _ => self.push(b),
             },
         }
@@ -249,6 +281,7 @@ impl Scan {
             self.shift_out = false;
             self.history_cleared = true;
             self.reset = true;
+            self.stop = Some(Stop::Reset);
         }
         self.enter_ground();
     }
@@ -257,7 +290,19 @@ impl Scan {
         if b == b'r' {
             self.decstbm(rows);
         }
-        if b == b'J' && self.pending.get(2..) == Some(b"3".as_slice()) {
+        let args = self.pending.get(2..).unwrap_or(&[]);
+        if b == b'J' {
+            self.stop = match args {
+                b"3" => Some(Stop::HistoryCleared),
+                b"2" => Some(Stop::Erased),
+                b"" | b"0" => Some(Stop::ErasedBelow),
+                _ => None,
+            };
+        }
+        if b == b'h' && args.starts_with(b"?") {
+            self.stop = Some(Stop::AltScreen);
+        }
+        if self.stop == Some(Stop::HistoryCleared) {
             self.history_cleared = true;
         }
         self.enter_ground();

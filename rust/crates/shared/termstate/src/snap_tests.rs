@@ -736,7 +736,15 @@ pub(crate) fn check_handover_with(
             a.compact();
         }
         let h = a.handover();
-        let mut b = Screen::restore_with_keep(cols, rows, keeps.1, HIST, &h.snapshot, &h.store);
+        let mut b = Screen::restore_with_keep(
+            cols,
+            rows,
+            keeps.1,
+            HIST,
+            &h.snapshot,
+            &h.store,
+            Marks::default(),
+        );
         b.feed(&data[k - h.back..k]);
         let mut sa = norm(a.state(HIST));
         let mut sb = norm(b.state(HIST));
@@ -812,7 +820,7 @@ fn restore_with_a_broken_store_keeps_the_screen() {
             .collect::<Vec<_>>(),
     );
     let h = a.handover();
-    let b = Screen::restore(10, 5, HIST, &h.snapshot, b"broken");
+    let b = Screen::restore(10, 5, HIST, &h.snapshot, b"broken", Marks::default());
     assert_eq!(b.cursor(), a.cursor());
     assert_eq!(b.row(0), a.row(0));
 }

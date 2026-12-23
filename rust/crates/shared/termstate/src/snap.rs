@@ -192,6 +192,7 @@ fn place_cursor(o: &mut String, cur: &CursorState, rows: &[Row], top: u16) {
     let line = cur.row.saturating_sub(top) + 1;
     let cells = rows.get(row).map(|r| r.cells.as_slice()).unwrap_or(&[]);
     if cur.pending_wrap
+        && !rows.get(row).is_some_and(|r| r.wrapped)
         && let Some(last) = cells.last()
     {
         let (x, c) = if last.width == 0 && cells.len() >= 2 && cells[cells.len() - 2].width == 2 {

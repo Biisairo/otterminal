@@ -13,7 +13,7 @@ workspace = true
 alacritty_terminal = { workspace = true }
 otter-shared-linestore = { path = "../linestore" }
 otter-shared-termlimit = { path = "../termlimit" }
+serde = { workspace = true }
 
 [dev-dependencies]
-serde = { workspace = true }
 serde_json = { workspace = true }

@@ -48,6 +48,6 @@ fn restore_does_not_carry_replies() {
     let mut a = Screen::new(80, 24, HISTORY_CAP);
     a.feed(b"hi");
     let h = a.handover();
-    let mut b = Screen::restore(80, 24, HISTORY_CAP, &h.snapshot, &h.store);
+    let mut b = Screen::restore(80, 24, HISTORY_CAP, &h.snapshot, &h.store, Marks::default());
     assert!(b.take_replies().is_empty());
 }

@@ -786,6 +786,23 @@ fn handover_tool_json_shape() {
 }
 
 #[test]
+fn handover_tool_carries_marks() {
+    let p = pid_tool("a", 1001);
+    p.handle_chunk(b"$ x\r\n\x1b]133;C;aid=1\x07out\r\n\x1b]133;D;1;aid=1\x07\x1b]133;C;aid=1\x07");
+    let ht = HandoverTool {
+        id: "a".into(),
+        marks: p.screen_handover().unwrap().marks,
+        ..Default::default()
+    };
+    let s = json::marshal(&ht).unwrap();
+    assert!(String::from_utf8_lossy(&s).contains(r#""marks":{"#));
+    let back: HandoverTool = json::unmarshal(&s).unwrap();
+    assert_eq!(back, ht);
+    let empty = json::marshal(&HandoverTool::default()).unwrap();
+    assert!(!String::from_utf8_lossy(&empty).contains("marks"));
+}
+
+#[test]
 fn export_handover_requires_frozen() {
     let m = ToolManager::with_proc_info("", None, leak(FakeInfo::default()));
     assert!(m.export_handover().unwrap().is_empty());
