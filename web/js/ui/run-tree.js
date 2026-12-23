@@ -19,7 +19,9 @@ Object.assign(RunsPanel.prototype, {
     root.classList.toggle('tree-run', !!tree);
     const nodeSig = n => [n.id, n.role, n.parent, n.state, n.leaf, n.contextRatio || 0, n.issue || '', n.title || '', n.agent || '',
       n.recoverable ? 1 : 0, n.tid || '', n.tparent || '', n.istate || '', n.linked ? 1 : 0];
-    const sig = tree ? JSON.stringify([issues ? [issues.error || '', issues.message || ''] : null, nodes.map(nodeSig)]) : '';
+    const view = this._runTreeView();
+    const folded = root._treeFold || (root._treeFold = new Set());
+    const sig = tree ? JSON.stringify([view, view === RUN_TREE_VIEW_LIST ? [...folded] : null, issues ? [issues.error || '', issues.message || ''] : null, nodes.map(nodeSig)]) : '';
     paintIfChanged(el, sig, () => {
       el.textContent = '';
       if (!tree) return;
@@ -31,6 +33,8 @@ Object.assign(RunsPanel.prototype, {
         if (issues.error) bar.appendChild(domEl('span', 'run-tree-err', t('runs.tree_issue_err', { msg: issues.message || issues.error })));
       }
       if (!nodes.length) { el.appendChild(domEl('div', 'run-tree-empty', t('runs.tree_empty'))); return }
+      bar.appendChild(this._runTreeViewEl(root, view));
+      if (view === RUN_TREE_VIEW_LIST) { el.appendChild(this._runTreeListEl(nodes, folded)); return }
       const lay = runTreeLayout(nodes);
       const svg = svgEl('svg', { class: 'run-tree-svg', viewBox: `0 0 ${lay.w} ${lay.h}` });
       svg.dataset.w = lay.w;
@@ -330,16 +334,7 @@ const RUN_TREE_WHEEL = 0.002;
 // FR-ITC-14: 이보다 많이 끌어야 패닝이다. 그 아래는 노드 클릭으로 남는다.
 const RUN_TREE_DRAG_PX = 4;
 
-/**
- * FR-ITC-10: 노드 목록(깊이 우선)만으로 배치를 정한다. 부모가 목록에 없는 노드는 루트다.
- * UX_BATCH14_SRS FR-ITV-11 (D-UB14-11): 이전 — 위→아래였고 잎이 가로로 나란히 서서 큰 트리가 옆으로 너무 넓었다 /
- *   새 — 왼쪽→오른쪽이다. 깊이는 열이고, 잎은 세로 칸을 하나씩 받고, 부모는 첫 자식과 끝 자식의 세로 가운데에 선다 /
- *   이유 — 폭이 깊이에만 비례한다(사용자 결정).
- * RUN_INACTIVE_NODE_SRS FR-RIN-5: 칸 높이는 상자 높이다. 부모가 자식들보다 크면 가지를 민다.
- * `pos[i]` 는 i 번째 노드의 {x(가운데), y(위), depth, w, h}, `edges` 는 [부모, 자식] 자리 쌍이다.
- */
-function runTreeLayout(nodes) {
-  if (!nodes.length) return { w: 0, h: 0, pos: [], edges: [] };
+function runTreeKids(nodes) {
   // UX_BATCH14_SRS FR-ITV-6: 이슈 원천을 입힌 노드는 `tid`·`tparent` 로 잇는다(`runTreeMerge`). 아니면 역할 사슬이다.
   const idOf = n => (n.tid !== undefined ? n.tid : n.role);
   const parentOf = n => (n.tparent !== undefined ? n.tparent : n.parent);
@@ -351,6 +346,20 @@ function runTreeLayout(nodes) {
     const p = parentOf(n) ? byRole.get(parentOf(n)) : undefined;
     if (p === undefined || p === i) roots.push(i); else kids[p].push(i);
   });
+  return { kids, roots };
+}
+
+/**
+ * FR-ITC-10: 노드 목록(깊이 우선)만으로 배치를 정한다. 부모가 목록에 없는 노드는 루트다.
+ * UX_BATCH14_SRS FR-ITV-11 (D-UB14-11): 이전 — 위→아래였고 잎이 가로로 나란히 서서 큰 트리가 옆으로 너무 넓었다 /
+ *   새 — 왼쪽→오른쪽이다. 깊이는 열이고, 잎은 세로 칸을 하나씩 받고, 부모는 첫 자식과 끝 자식의 세로 가운데에 선다 /
+ *   이유 — 폭이 깊이에만 비례한다(사용자 결정).
+ * RUN_INACTIVE_NODE_SRS FR-RIN-5: 칸 높이는 상자 높이다. 부모가 자식들보다 크면 가지를 민다.
+ * `pos[i]` 는 i 번째 노드의 {x(가운데), y(위), depth, w, h}, `edges` 는 [부모, 자식] 자리 쌍이다.
+ */
+function runTreeLayout(nodes) {
+  if (!nodes.length) return { w: 0, h: 0, pos: [], edges: [] };
+  const { kids, roots } = runTreeKids(nodes);
   const pos = new Array(nodes.length);
   const edges = [];
   // 다음 칸이 시작하는 y. 노드 하나를 놓을 때마다 그 가지의 아래 끝 + 간격으로 옮긴다.

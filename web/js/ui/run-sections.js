@@ -1,5 +1,5 @@
 const RUN_HUMAN_STATES = new Set(RUN_ROW_COUNTS.filter(c => c.human).map(c => c.state));
-const RUN_FOCUS_ON = ['.run-att-row', '.run-card', '.run-rep-more', '.run-card-detach', '.run-recover'];
+const RUN_FOCUS_ON = ['.run-att-row', '.run-card', '.run-rep-more', '.run-card-detach', '.run-recover', '.run-tree-fold', '.run-tree-row-go'];
 
 function runHumanMembers(d) {
   return d.state === 'open' ? (d.members || []).filter(m => RUN_HUMAN_STATES.has(m.state)) : [];

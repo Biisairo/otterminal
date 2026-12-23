@@ -69,3 +69,54 @@ test('V-URT-8: 노드 30개 트리는 글자 11px 이상으로 열리고 사람 
   await expect.poll(outside).toBe(0);
   expect(await textPx(view)).toBeLessThan(10.99);
 });
+
+test('V-URT-8: 목록으로 바꾸면 한 줄 행으로 보이고, 접고 펴며, 새로 고쳐도 목록이다', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const view = await openTree(page, treeNodes(30));
+  const map = view.locator('.run-tree-view [data-view="map"]');
+  const list = view.locator('.run-tree-view [data-view="list"]');
+  await expect(map).toHaveAttribute('aria-pressed', 'true');
+  await list.click();
+  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(list).toBeFocused();
+  await expect(view.locator('.run-tree-svg')).toHaveCount(0);
+  const rows = view.locator('.run-tree-row');
+  await expect(rows).toHaveCount(31);
+  const row = view.locator('.run-tree-row[data-member="n3"]');
+  await expect(row.locator('.run-tree-row-num')).toHaveText('#3');
+  await expect(row.locator('.run-tree-row-title')).toHaveText('하위 이슈 3 재시도 정책');
+  await expect(row.locator('.run-tree-row-state')).toHaveText('실패');
+  await expect(view.locator('.run-tree-row[data-member="n1"] .run-tree-row-ctx')).toHaveText('40%');
+  const right = await view.locator('.run-tree-row-state').evaluateAll((els: any[]) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+  expect(new Set(right).size, '상태 열이 어긋났다').toBe(1);
+  const heights = await rows.evaluateAll((els: any[]) => els.map((e) => e.getBoundingClientRect().height));
+  expect(Math.max(...heights)).toBeLessThanOrEqual(30);
+
+  const fold = row.locator('.run-tree-fold');
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(fold).toBeFocused();
+  expect(await rows.count()).toBeLessThan(31);
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(31);
+
+  await page.reload();
+  await expect(view.locator('.run-tree-row')).toHaveCount(31);
+});
+
+test('V-URT-8: 모바일은 목록으로 열리고, 고른 그림을 기억한다', async ({ page }) => {
+  const mobile = { mode: 'mobile', viewport: { width: 375, height: 812 } };
+  const view = await openTree(page, treeNodes(30), mobile);
+  const rows = view.locator('.run-tree-row');
+  await expect(rows).toHaveCount(31);
+  const box = await rows.evaluateAll((els: any[]) => els.map((e) => {
+    const r = e.getBoundingClientRect();
+    return { h: r.height, over: e.scrollWidth - e.clientWidth };
+  }));
+  expect(Math.min(...box.map((b: any) => b.h))).toBeGreaterThanOrEqual(44);
+  expect(Math.max(...box.map((b: any) => b.over))).toBeLessThanOrEqual(0);
+  await view.locator('.run-tree-view [data-view="map"]').click();
+  await expect(view.locator('.run-tree-svg')).toBeVisible();
+  await page.reload();
+  await expect(view.locator('.run-tree-svg')).toBeVisible();
+});

@@ -114,6 +114,11 @@ Object.assign(RunsPanel.prototype, {
     for (const v of runIssueFsHit([...this._runViewMap().values()], paths)) this._runIssuesRefresh(v);
   },
 
+  _runTreeIssueOpen(n) {
+    if (n.url) window.open(n.url, '_blank', 'noopener');
+    else if (n.path && this.app.editor && this.app.editor.file) this.app.editor.file.edOpenFile(n.path, {});
+  },
+
   /** FR-ITV-8: 이슈 노드 — 번호·제목 / 상태. 누르면 GitHub 이슈는 브라우저로, 로컬 이슈는 편집기로 연다. */
   _runTreeIssueEl(n, p) {
     const g = svgEl('g', { class: 'run-tree-node issue istate-' + (n.istate || 'unknown'), role: 'button', tabindex: '0' });
@@ -133,10 +138,7 @@ Object.assign(RunsPanel.prototype, {
     const foot = svgEl('text', { x: tx, y: p.y + 37 });
     foot.appendChild(runTreeSpan('run-tree-state', n.istate || ''));
     g.appendChild(foot);
-    const open = () => {
-      if (n.url) window.open(n.url, '_blank', 'noopener');
-      else if (n.path && this.app.editor && this.app.editor.file) this.app.editor.file.edOpenFile(n.path, {});
-    };
+    const open = () => this._runTreeIssueOpen(n);
     g.addEventListener('click', open);
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } });
     return g;
