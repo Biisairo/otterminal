@@ -2,6 +2,41 @@
 
 ## 착수 블록 — 이번 세션이 할 일
 
+> **지금 할 일(2026-12-24)은 이 절이다.** 표의 1~5번은 코드가 모두 끝났다. 아래의 옛 지시와 규약은 그대로 유효하다.
+
+사용자가 허락한 것(2026-12-24). 물음은 둘이었고 답은 **"둘다 확인"** 이다.
+
+1. "`subagentStatusLine`을 mod로 완전히 바꾸는 작업을 진행할까요?"
+2. "격리된 시험 인스턴스에 이 PC의 claude 로그인 정보(`~/.claude`, `~/.claude.json`, `~/Library`)를 연결하고, 진짜 claude를 띄워 확인해도 될까요? 구독 사용량이 조금 듭니다."
+
+허락의 범위는 여기까지다. push · 운영 인스턴스(:58146) · 이슈 트리 삭제 · 사용자의 탭은 여전히 허락되지 않았다. 연결은 심볼릭 링크로 한다. 로그인 정보의 내용을 읽거나 복사하거나 출력하지 않는다. 링크를 지울 때 원본을 지우지 않는다(`rm` 은 링크 자체에만, 끝에 `/` 를 붙이지 않는다).
+
+### A. `subagentStatusLine` 을 mod 로 바꾼다 (먼저)
+
+- 순서: `SUBAGENT_USAGE_SRS`(FR-SAU-5~8, D-SAU-5) 개정 → 시험 → 구현.
+- 값: `$.agent.list()` 의 `AgentInfo` 가 `id` · `type` · `taskStatus` · `model` · `effort` · `contextWindowSize` · `tokenCount` · `startTime` · `description` 을 준다. 타입 정의(2.1.357)로만 확인했고 돌려 보지 않았다.
+- 상태는 `taskStatus` 가 지금 값과 같은 뜻이다. `status` 는 `waiting` · `idle` 을 더 가른다. 카드는 `running` 이 아니면 흐리게 그린다(FR-SAU-22).
+- 자리: `rust/crates/shared/runtime/assets/agentmod/hooks/register.ts`. 약 5초마다 읽어 `otterctl` 로 보낸다. 서버는 보고가 15초 없으면 목록을 지우므로(FR-SAU-12) 목록이 있는 동안은 되풀이해 보낸다. 목록이 비면 한 번만 보낸다.
+- 보내는 길은 정하지 않았다. 후보는 이미 열린 `otterctl prompt-link` 의 줄에 종류를 더하는 것과 `$.process` 로 보고 명령을 부르는 것이다. 데몬 보고 소켓을 먼저 쓰는 규칙(FR-ARD-23)과 100ms 시한을 지킨다.
+- 지울 것: `agentadapter/src/claude.rs` 의 `write_activity_hooks` 가 넣는 키, `otterctl/statusline.rs` 의 서브에이전트 프록시와 하위 명령 찾기, 그 시험과 문서(`commands.md` · `api.md` · 도움말 golden).
+- 두 방식을 함께 두지 않는다. mod 를 모르는 옛 claude 에서는 서브에이전트 줄이 보이지 않는다(사용자에게 알렸고 허락받은 방식이다). `--settings` 에 새 훅 이름을 넣지 않는 규칙은 그대로다.
+- 시험: `scripts/test-agent-mod.sh` 와 `runtime/tests/agentmod/register.test.ts`. mod API 는 스킬 `plugin-authoring` 이 타입 파일을 준다.
+- 실측할 것: 시작할 때의 경고가 사라지는가, 카드에 서브에이전트 줄이 서는가, 끝난 줄이 언제 빠지는가, 사용자가 등록한 `subagentStatusLine` 이 스스로 도는가.
+
+### B. 진짜 claude 실측
+
+- 방법은 `ISSUE_TREE_CHAT_PROGRESS.md` 의 「격리 실측 방법」 1~6 이다. 바이너리는 다시 빌드한다. 격리 홈은 `/private/tmp` 아래에 둔다.
+- 잴 것: 아래 「진짜 claude 실측」 행(V-TDO-2·4·5, FR-TDO-53, `STILL_MAX`, `todo delegate` 전체), V-ASR-7, 「2번의 남은 실측」 의 1 · 3, A 의 실측. 텔레그램은 사용자의 봇이 필요해 하지 않는다.
+- 끝나면 자기가 띄운 인스턴스를 내리고 링크를 지운다. 결과는 각 SRS 에 적는다.
+
+### C. 작은 것
+
+- `docs/external/getting-started.md:310` 의 "통신은 평문 HTTP 그대로입니다" 가 옛 설명이다. HTTPS 도 같은 포트에서 받는다(`SECURITY.md` §4-1). 다른 두 곳은 `1e47b092` 에서 고쳤다.
+
+끝나면 사용자에게 보고한다. 하지 않은 것: push · 운영 반영 · 이슈 트리 삭제 · 텔레그램 실측 · V-CMK-9.
+
+### 앞 세션까지의 지시
+
 사용자 지시(2026-12-23): **"직접 새 세션으로 넘어가서 하나씩 진행하자."** 아래 순서로 하나씩 한다.
 
 사용자 지시(2026-12-23, 맡기기를 끝낸 뒤): **"작업 완료할 때 까지 물어보지말고 알아서 세션 넘겨가면서 마무리해. 있는 모든 작업을 완료해"**. 아래 표의 3 · 4 · 5번을 모두 끝낼 때까지 이어 간다.
@@ -15,8 +50,8 @@
 |:-:|---|---|---|
 | 1 | 에이전트 중단(Esc) 감지 | [`AGENT_INTERRUPT_SRS`](./AGENT_INTERRUPT_SRS.md) | **구현 끝남**(2026-12-23). 결과는 SRS §5.1. FR-AIN-18 도 Todo 의 자동 진행에서 끝났다. 사용자 결정: 중단 뒤의 메시지는 누가 열었든 다음 턴이 끝나면 건넨다(D-AIN-3) |
 | 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | **구현 끝남**(2026-12-23, C 는 `56accb2d`, F 는 그다음 커밋). 결과는 SRS §5.1. 아래 실측이 남았다 |
-| 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 코드는 모두 끝남(화면 `1a37b68b`). 진짜 claude 실측만 남았고 사용자의 허락을 기다린다. 아래 표를 본다 |
-| 4 | 일반 에이전트 탭의 세션 복원 | [`AGENT_SESSION_RESTORE_SRS`](./AGENT_SESSION_RESTORE_SRS.md) | 코드는 모두 끝남(2026-12-24). 진짜 claude 실측(V-ASR-7)만 남았고 3번과 같은 허락을 기다린다 |
+| 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 코드는 모두 끝남(화면 `1a37b68b`). 진짜 claude 실측만 남았다. 허락받았다(위 B) |
+| 4 | 일반 에이전트 탭의 세션 복원 | [`AGENT_SESSION_RESTORE_SRS`](./AGENT_SESSION_RESTORE_SRS.md) | 코드는 모두 끝남(2026-12-24). 진짜 claude 실측(V-ASR-7)만 남았다. 허락받았다(위 B) |
 | 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | **구현 끝남**(2026-12-24). 결과는 SRS §5.1. V-CMK-9(세 OS 의 Chrome 에서 기본 키)만 사람이 재야 한다 |
 
 ### 이번 세션이 할 일 — 3번 Todo 의 나머지
@@ -30,9 +65,9 @@
 | 자동 진행 | FR-TDO-30~33·70~77, `AGENT_INTERRUPT_SRS` FR-AIN-18 | 끝남(`8a3713c1`). 설계는 SRS §3.7 |
 | 맡기기 | FR-TDO-5·6·40~42·80~87 | 끝남(`628f7f24`). 설계는 SRS §3.8 |
 | 화면(탭) | FR-TDO-4·23·90~96 | 끝남. 설계는 SRS §3.9 |
-| 진짜 claude 실측 | V-TDO-2·4·5, FR-TDO-53, FR-TDO-32 의 횟수(`STILL_MAX`), `todo delegate` 의 처음부터 끝까지 | 막힘(아래 인용문). 2번의 남은 실측 1번을 함께 잰다 |
+| 진짜 claude 실측 | V-TDO-2·4·5, FR-TDO-53, FR-TDO-32 의 횟수(`STILL_MAX`), `todo delegate` 의 처음부터 끝까지 | 허락받았다(위 B). 2번의 남은 실측 1번을 함께 잰다 |
 
-> 실측은 2026-12-23 에 시작하지 못했다. 격리 인스턴스의 `tool-home` 에 사용자의 로그인 정보(`~/.claude` · `~/.claude.json` · `~/Library`)를 잇는 명령이 권한 확인을 기다리다 2시간 제한에 걸렸다. 사용자가 이 연결을 허락한 뒤에 한다. 다른 길로 돌아가지 않는다. 그동안 4번을 먼저 한다.
+> 2026-12-23 에는 로그인 정보를 잇는 명령이 권한 확인에 걸려 시작하지 못했다. 2026-12-24 에 사용자가 허락했다.
 
 1. `TODO_CORE_SRS` 전체를 읽는다. 구현과 맞춰 두었다. §3.6 이 지금 설계다.
 2. (끝남) 화면. 열린 화면은 토픽 `todo:<도구 id>` 를 구독하고, 저장소의 `on_change` 한 자리가 모든 변경을 알린다.
@@ -74,7 +109,7 @@
 
 운영에 올릴 때: 갱신 전에 뜬 claude 는 mod 연결이 없어 글을 받지 못한다(`held`). 그 탭의 claude 를 다시 띄워야 한다.
 
-사용자에게 이미 보고한 것: claude 2.1.357 이 시작할 때 "subagentStatusLine is deprecated in favor of mods and will stop working in a future release" 를 띄운다. `agentadapter/src/claude.rs` 의 `write_activity_hooks` 가 넣는 설정이다. 고치지 않았다. 고칠지 답을 받지 못했다.
+사용자에게 이미 보고한 것: claude 2.1.357 이 시작할 때 "subagentStatusLine is deprecated in favor of mods and will stop working in a future release" 를 띄운다. `agentadapter/src/claude.rs` 의 `write_activity_hooks` 가 넣는 설정이다. 위 A 에서 고친다.
 
 ## 어디까지 왔나
 
@@ -155,4 +190,4 @@
 
 ## 사용자에게 물을 것
 
-- `subagentStatusLine` 을 mod 로 옮길지(조사 2026-12-24, 코드는 고치지 않았다). `$.agent.list()` 의 `AgentInfo` 가 지금 쓰는 값을 모두 준다: `id` · `type` · `taskStatus` · `model` · `effort` · `contextWindowSize` · `tokenCount` · `startTime` · `description`. 이미 싣는 `runtime/assets/agentmod/hooks/register.ts` 에서 약 5초마다 읽어 `otterctl` 로 보내면 된다. mod 를 모르는 옛 claude 를 어떻게 할지 함께 정한다.
+- 없음. `subagentStatusLine` 은 mod 로 바꾸기로 정했다(위 A).
