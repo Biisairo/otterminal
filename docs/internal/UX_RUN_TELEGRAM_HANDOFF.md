@@ -1,67 +1,69 @@
 # Run · Telegram · 채팅 사용성 개선 — 인계 문서
 
 > 스펙(정본): [UX_RUN_TELEGRAM_SRS.md](./UX_RUN_TELEGRAM_SRS.md) — 발견 59, 요구 FR-URT-1~93, 결정 D-URT-1~5
-> 직전 세션: 2026-12-23. 1단계를 끝냈고, 2단계는 코드를 읽기만 했다(제품 코드는 고치지 않았다)
+> 직전 세션: 2026-12-23. 1·2단계를 끝냈다. 3단계의 코드는 함수 목록만 보았다
 
 ## 착수 블록 — 이번 세션의 지시 전부
 
-사용자는 1단계 보고를 받고 **2단계(Run 목록과 대시보드)를 같은 브랜치에서 시작하라**고 했다(2026-12-23, "진행").
+사용자는 2단계 보고를 받고 **3단계(Telegram 전달과 읽기)를 새 세션에서 시작하라**고 했다(2026-12-23, "진행"). 리스크가 HIGH 다.
 
-1. SRS 의 §3.1(FR-URT-3~5 · 10~16 · 20 · 21 · 23~28), §3.5, §6 의 V-URT-2~7 을 읽는다.
+1. SRS 의 §3.2(FR-URT-40 · 41 · 44~46 · 50~53), §3.5(NFR-URT-1·3·4), §4(D-URT-1), §6 의 V-URT-20~22, §8 의 R-1 · R-3 · A-1 을 읽는다. 고칠 문서는 §9 다.
 2. 브랜치가 `ux/run-telegram` 이고 `git status` 가 깨끗한지 본다. main 병합과 push 는 사용자가 분명히 지시할 때만 한다.
-3. **2단계만** 아래 순서로 구현한다. 항목마다 실패하는 시험 → 구현 → 바뀐 부분의 시험 → 커밋이다.
-4. 끝나면 `make gates` 와 관련 시험을 돌리고, SRS 머리의 「남은 것」 을 고치고, 사용자에게 보고한 뒤 3단계를 시작할지 묻는다. 3단계는 리스크가 HIGH 다.
+3. **A-1 확인은 사용자와 함께 한다.** 1:1 대화방의 토픽에서 봇이 반응(👀)을 달 수 있는지 휴대폰으로 본다(FR-URT-44 의 전제). 사용자가 있어야 하므로 먼저 부탁하고, 답을 기다리는 동안 FR-URT-44 를 뺀 나머지를 진행한다. 의미 없는 대화로만 한다. 운영 서버와 홈은 열지 않으므로 어느 봇과 서버로 볼지도 사용자에게 묻는다. 안 되면 FR-URT-44 를 고친다.
+4. 아래 순서로 구현한다. 항목마다 실패하는 시험 → 구현 → 바뀐 부분의 시험 → 커밋이다. 1번은 구현 전에 큐 · 순서 · 한도의 설계를 짧게 적고 스스로 반증한다.
+5. 끝나면 `make gates` 와 관련 시험을 돌리고, SRS 머리의 「남은 것」 을 고치고, 사용자에게 보고한 뒤 4단계를 시작할지 묻는다.
 
-| 순서 | 요구 | 할 일 | 자리 |
+| 순서 | 요구 | 할 일 | 자리 (`rust/crates/webserver/domain/telegram/src/`) |
 |---|---|---|---|
-| 1 | FR-URT-21 (서버) | 그래프 응답의 멤버에 `summary`. 보고하기 전에는 키가 없다 | `rust/crates/webserver/httpapi/src/runs_graph.rs` `GraphMember` · `graph_members`. 값은 이미 `Member.summary` 에 있다. `docs/external/api.md` 도 고친다 |
-| 2 | FR-URT-14 | 상태·사건 이름을 화면 언어로. 모르는 값은 원문 | 부팅(목록)과 `run` 묶음(대시보드)이 함께 쓴다. `AGENT_STATE_LABEL`(`web/js/core/constants.js:145`)에 working · done · waiting · idle 이 있다 |
-| 3 | FR-URT-10~13 · 15 · 5 | 정렬, 끝난 Run 접기와 모두 삭제, 배지, 행의 글, 키보드, 행마다 진행 중 표시 | `web/js/ui/runs-panel.js` `_runsRow` · `web/js/core/activity-list.js` `_actRunsRows` 와 `ACTIVITY_SECTIONS` 의 `runs` |
-| 4 | FR-URT-3 · 4 | 행과 대시보드 요약 줄의 `⋯` 메뉴 | `UIKit.menu(items,{at,cls:'row-menu'})`. 본보기는 `web/js/ui/sidebar-list.js:161~192`, `web/js/ui/sidebar-tabs.js` |
-| 5 | FR-URT-23 | 멤버 줄을 여러 줄로 꺾는다 | `run-dashboard.js` `_runLayout` · `_runPaintGraph` · `_runEdgeEl`, 치수와 맞춤은 `run-graph-fit.js` |
-| 6 | FR-URT-20 · 21 · 24 · 25 · 27 · 28 | 확인이 필요한 멤버, 보고, 타임라인, 불러오는 중과 다시 시도, 카드 정렬, 멤버별 실패 문구 | `run-view.js` `_runBuildRoot` · `_runFetch`, `run-dashboard.js` `_runPaint` · `_runPaintTimeline` · `_runCardFail` |
-| 7 | FR-URT-26 · 16 | 덮개로 뜬 작업 패널 닫기, 팔레트의 `Run` 구역 | `runs-panel.js` 행 클릭, `web/js/core/command-palette.js` `PALETTE_SECTIONS` · `_items` |
+| 1 | FR-URT-40 | 알림과 채팅의 큐·작업자를 나눈다. 429 는 둘 다 지키고, 풀리면 알림부터 보낸다. 같은 방의 글 순서는 지킨다 | `bridge.rs` `Bridge.tx`·`rx`(큐 하나) · `enqueue` · `push` · `run` · `process` · `send_alarm`, `bridge/post.rs` · `image.rs:96` 의 재시도 |
+| 2 | FR-URT-41 | 채팅 큐가 차서 버린 글의 수를 풀린 뒤 그 토픽에 한 번 알린다 | `push` 와 `post.rs` |
+| 3 | FR-URT-51 | 토픽 글과 채팅 글의 짝을 파일에 둔다. 권한 600, id 만, 방마다 1024개, 내가 보낸 글도 | `bridge/inbox.rs:30` `SENDERS_MAX` 근처의 메모리 짝, 저장의 본보기는 `topics.rs`. 홈에 쓰는 새 파일은 `check-home-layout.sh` 의 표와 `getting-started.md` 의 홈 표에 더한다 |
+| 4 | FR-URT-50 | 답장을 Telegram 답장으로. 원글이 없으면 한 줄 인용 | `bridge/post.rs`. 3번의 짝을 쓴다 |
+| 5 | FR-URT-52 | 링크 · 기울임 · 취소선 · 인용의 서식. 링크는 http · https 만 | `render.rs` |
+| 6 | FR-URT-53 | 알림의 첫 줄 아래에 위치와 내용의 첫 문장(120자) | `render.rs`, `bridge.rs` `alarm` |
+| 7 | FR-URT-45 · 46 | 토픽 만들기 실패와 끊긴 글 알림, 고친 글 안내 한 번 | `bridge/mirror.rs` · `post.rs` · `inbox.rs`, 고친 글은 `client.rs` 의 받는 종류(`allowed_updates`)부터 본다 |
+| 8 | FR-URT-44 | 닿은 글에 👀 반응. 실패해도 전송은 성공 | `inbox.rs`. 3의 확인 뒤에 한다 |
 
-## 끝난 것 — 1단계
+## 끝난 것
 
-| 커밋 | 내용 |
-|---|---|
-| `45d2f81f` | FR-URT-1·2 종료·삭제 확인 |
-| `a414b914` | FR-URT-22 노드의 세 줄 |
-| `d75a00e0` | FR-URT-33·35 잎 표시와 배율 툴팁 |
-| `cbe13fbc` | FR-URT-42·43 Telegram 첨부와 `[들어가서 보내기]` (`bridge/pending.rs`) |
-| `626b1ab6` | FR-URT-80·81 `보내기` · `들어가기` (`chat-send.js`) |
-| `e665c099` | SRS 상태와 `features.md` 의 채팅 설명 |
+| 단계 | 커밋 | 내용 |
+|---|---|---|
+| 1 | `45d2f81f` ~ `e665c099` | 종료·삭제 확인, 노드의 세 줄, Telegram 첨부와 `[들어가서 보내기]`, 채팅의 `보내기` |
+| 2 | `8d7d65c9` | 그래프 응답의 `summary` (FR-URT-21) |
+| 2 | `19464584` | 상태·사건 이름 (FR-URT-14) |
+| 2 | `bfec0d48` | 목록 · 끝난 Run · `⋯` 메뉴 (FR-URT-3~5 · 10~13 · 15) |
+| 2 | `c5cc302d` | 멤버 줄 꺾기 (FR-URT-23) |
+| 2 | `0adc5bdf` | 확인이 필요한 멤버 · 보고 · 타임라인 · 불러오는 중 · 멤버별 실패 (FR-URT-15 · 20 · 21 · 24 · 25 · 27 · 28) |
+| 2 | `97c435be` | 덮개 패널 닫기 · 팔레트의 Run (FR-URT-16 · 26) |
+| 2 | `5d55fd55` · `439cec1e` | 문서, 에이전트 상태의 말, 줌 설명 |
 
-검증: `make gates`, 타입 검사, JS 단위 2286, Rust(telegram 147 · httpapi 849), 관련 e2e 171 통과. 실기기 확인(V-URT-90)과 e2e 전체는 하지 않았다.
+2단계 검증: `make gates`, 단위 2315, Rust httpapi 850, 관련 e2e 134 통과. `439cec1e` 뒤에는 단위 전체와 관련 e2e 만 돌렸다(게이트 전체는 그 앞 커밋에서 통과). 실기기 확인(V-URT-90)과 e2e 전체는 하지 않았다.
 
 ## 남은 일
 
-2단계 → 3단계(Telegram 전달·읽기, HIGH) → 4단계(이슈 트리) → 5단계(Telegram 조작·설정) → 6단계(채팅·그 밖). 내용은 SRS §5 다. 단계마다 보고하고 사용자 확인을 받는다. e2e 전체는 모든 단계의 끝에 한 번 돌린다.
+3단계 → 4단계(이슈 트리) → 5단계(Telegram 조작·설정) → 6단계(채팅·그 밖). 내용은 SRS §5 다. 단계마다 보고하고 사용자 확인을 받는다. e2e 전체는 모든 단계의 끝에 한 번 돌린다.
 
-## 사용자에게 보고했고 답을 기다리는 것
+- **4단계에서 할 것을 사용자가 다시 말했다**: 모바일에서 Run 트리의 핀치 줌(FR-URT-34). "이미 있는 거면 계획대로 진행해"(2026-12-23). 자리는 `run-tree.js` `_runTreeWire` 이고 계산은 `run-tree-cam.js` `runCamZoomAt` 이다. 지금은 포인터 하나만 다룬다
 
-- `docs/external/features.md:404` 는 트리를 `Cmd/Ctrl+휠` 로 줌하고 수식키 없는 휠은 스크롤한다고 적는다. 실제로는 수식키 없는 휠이 줌이다. 2단계에서 함께 고치겠다고 제안했지만, 사용자의 "진행" 은 2단계 시작에 대한 답이었다. 2단계 보고 때 다시 묻는다
+## 사용자에게 알렸고 결정하지 않은 것
+
+- `e2e/uiux-sweep-fix.spec.ts` V-UXS-15 는 폭 768px 이라 적혀 있지만 1280px 에서 돈다(아래 `waitForInit` 함정)
 
 ## 유효한 사용자 결정
 
 - D-URT-1 알림의 첫 문장을 접지 않고 보인다 · D-URT-2 Telegram 에서 질문·권한 요청에 답하지 않는다 · **D-URT-3 방이 사라지면 토픽을 지운다**(권장안과 달리 지금 동작 유지) · D-URT-4 `새 글 n개` 단추 · D-URT-5 큰 트리는 읽을 수 있는 크기로
+- 상태의 말은 어디서나 `작업 중` · `기다림` · `완료` · `멈춤` 이다(2026-12-23)
 - 트리 위의 수식키 없는 휠 줌은 사용자 결정이다(UX_BATCH12 R8). 고치지 않는다
 - 그대로 두는 것: SRS §4.1
 
-## 2단계 코드를 읽고 안 것
+## 2단계에서 배운 것
 
-- `run-dashboard.js` 는 496줄이고 상한은 500줄이다. 새 구역과 타임라인은 새 짝 파일로 나누고 `web/bundles.txt` 의 `[run]` 에 더한다
-- 목록의 행은 `outerHTML` 이 바뀌면 통째로 새로 만든다(`agents-controller.js` `agentsRender` → `repaint.js` `reconcileList`). `5분 전` 같은 글자만 바뀌어도 포커스가 사라진다. 1단계는 `_runsConfirmFocusKeep` 로 확인 단추의 포커스를 지켰다. FR-URT-15 의 행 포커스도 같은 문제를 푼다
-- 진행 중 표시는 `_runsPending` 하나다. FR-URT-5 는 Run 마다 두어야 한다
-- 카드 실패 문구는 `_runDetachErr` · `_runDetachMsg` 하나씩이다(FR-URT-28)
-- 대시보드 데이터는 두 길로 온다: `_runFetch`(GET)와 `_runOnGraph`(채널 `run:<id>`). 받는 중·실패 표시는 두 길을 모두 본다
-- 노드의 줄 자리는 `RUN_NODE_*_DY`, 역할 글자 수는 `RUN_NODE_ROLE_UNITS` 다. 지금 맞춤의 하한은 0.5 배(`RUN_FIT_MIN`)라 글자가 11px 아래로 내려간다. FR-URT-23 은 11px 을 요구한다
-- 호(`_runEdgeEl`)는 모든 멤버가 한 줄(`RUN_ROW_Y`)에 있다고 본다. 줄을 꺾으면 x 뿐 아니라 y 도 노드마다 받아야 한다
-- 탭 이름은 `web/js/core/layout-tab-add.js:107` 이 `Run <short>` 로 만든다. FR-URT-12 를 고치면 `e2e/runs.spec.ts` 의 V-RVZ-2(탭 이름 단정)와 `e2e/tab-names.spec.ts:227` 을 함께 본다
-- `⋯` 로 옮기면 `.runs-close` · `.runs-del` 을 직접 누르는 시험(V-FUI-4*, TC-UXR-7, V-DEL, V-URT-1)을 새 길로 고친다. 확인을 취소한 뒤 포커스가 돌아갈 자리도 `⋯` 로 바뀐다(`_runsConfirmCancel`)
-- 길게 누르기는 `mobile-sheets.js` 가 `contextmenu` 로 바꿔 보낸다. 행에 `contextmenu` 만 달면 된다. 대상 선택자는 `constants-term.js:19` 근처를 본다
-- 작업 패널이 좁은 창에서 덮개가 되는 규칙의 자리는 아직 찾지 못했다(RUN-16, 폭 1000px)
+- 부팅 JS 는 한국어 1,146,368 B 다. NFR-URT-2 의 1,150,000 B 까지 약 3.6KB 남았다. 새 화면 코드는 지연 묶음에 둔다
+- `waitForInit` 은 모바일일 때만 `viewport` 를 쓴다. 데스크톱 폭은 `page.setViewportSize` 로 먼저 정한다
+- `e2e/ui-layout-defaults.spec.ts` V-LAY-1 은 `ux-audit-fix` · `chat-ux` 등과 한 묶음으로 돌리면 실패하고, 단독이면 통과한다. `5d55fd55` 에서도 같았다. 이번 변경 탓으로 읽지 않는다. 드리프트가 기준선보다 낫다(40/50)는 알림도 있다
+- `TC-UXF-41` 은 한 번 실패했고 원인은 보지 않았다. 그 뒤 4번 되풀이는 모두 통과했다
+- REPL 에서 글을 바꿀 때 `replaceAll(a, b)` 의 b 에 달러 기호가 있으면 특수 문자로 풀린다. `() => b` 로 준다
+- 커밋은 그 커밋에 든 시험이 모두 통과한 뒤에 한다
 
 ## 값을 치르고 배운 것
 
