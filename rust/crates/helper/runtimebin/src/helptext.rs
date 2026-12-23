@@ -77,6 +77,22 @@ stdio 로 MCP 를 말하고 데몬의 채팅 소켓에 붙는다. 세션 id 는 
 CLAUDE_CODE_SESSION_ID 다. 사람이 직접 실행하는 명령이 아니다.
 "#;
 
+pub(crate) const OTTERCTL_TODO_HELP: &str = r#"otterctl todo — 에이전트마다 하나인 할 일 목록 (Todo)
+
+  otterctl todo [list] [--at <uuid>]
+  otterctl todo add <제목> [--memo <글>] [--after <id,id>] [--before <id>] [--at <uuid>]
+  otterctl todo edit <id> --rev <N> [--title <글>] [--memo <글>] [--state todo|doing|blocked|done]
+                     [--reason <글>] [--assignee <탭>] [--result <글>] [--after <id,id>] [--at <uuid>]
+  otterctl todo move <id> [--before <id>] [--at <uuid>]     # --before 가 없으면 맨 뒤
+  otterctl todo remove <id> --rev <N> [--at <uuid>]
+  otterctl todo hand-over --to <uuid>                       # 다음 세션의 탭으로 목록을 옮긴다
+
+--at 이 없으면 이 탭의 목록이다. 출력은 언제나 지금 목록의 JSON 이다. --rev 는 읽은 항목의 rev 다.
+그사이 다른 이가 고쳤으면 stale_item 과 지금 목록을 stderr 에 내고 1 로 끝난다.
+blocked 에는 --reason 이 필요하고, 선행 항목(--after)이 끝나지 않으면 doing·done 으로 바꿀 수 없다.
+다른 탭의 목록을 고치면 그 탭의 에이전트에게 사용자의 지시와 같은 무게로 전한다.
+"#;
+
 /// AGENT_PROMPT_SUBMIT_SRS FR-PSM-41
 pub(crate) const OTTERCTL_CHAT_WAIT_HELP: &str = r#"otterctl chat-wait — 예전 깨움 훅 (아무 일도 하지 않고 0 으로 끝난다)
 
@@ -171,6 +187,7 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl msg --to <uuid> [--from <uuid>] <메시지>      # 에이전트 대상 (신뢰 엔벨로프)
   otterctl status [--at <uuid> | --member <uuid>] [--json]      # 그 도구의 에이전트 상태
   otterctl wait [--at <uuid> | --member <uuid>] --for ready|done [--timeout-ms N]  # 상태 대기 (서버 long-poll)
+  otterctl todo [list|add|edit|move|remove|hand-over] …   # 에이전트의 할 일 목록 (상세: otterctl todo --help)
 
 오케스트레이션 실행 기록 — 누가 어느 Run 의 팀원인가:
   otterctl run start --objective <목적> [--projection <p>] [--isolation <i>]

@@ -12,8 +12,16 @@ fn env() -> Env {
     tracked(&["p1", "p2"])
 }
 
+async fn from_screen(env: &Env, body: &Value) -> Resp {
+    let headers = [
+        ("Content-Type", "application/json"),
+        ("Origin", TEST_ORIGIN),
+    ];
+    call(&env.srv, "POST", CHANGE, &headers, &body.to_string(), LOCAL).await
+}
+
 async fn change(env: &Env, body: Value) -> (u16, Value) {
-    let r = post(&env.srv, CHANGE, &body.to_string()).await;
+    let r = from_screen(env, &body).await;
     (r.status, r.json())
 }
 
@@ -214,7 +222,7 @@ async fn codex_gets_the_edit_in_its_input_and_a_shell_does_not() {
 }
 
 async fn refused(env: &Env, body: Value) -> (u16, String, Value) {
-    let r = post(&env.srv, CHANGE, &body.to_string()).await;
+    let r = from_screen(env, &body).await;
     (r.status, r.header("X-Error-Code"), r.json())
 }
 
@@ -305,4 +313,23 @@ async fn a_session_hands_its_todo_over() {
     assert_eq!(r.json()["items"][0]["title"], "남은 일");
     assert_eq!(r.json()["undelivered"], true);
     assert_eq!(list(&env).await["items"], json!([]));
+}
+
+#[tokio::test]
+async fn a_change_from_nobody_is_refused_not_called_the_users() {
+    let env = env();
+    let body = json!({"id": "p1", "op": "add", "title": "누가 넣었나"}).to_string();
+    let send = |headers: &'static [(&'static str, &'static str)]| {
+        let (srv, body) = (env.srv.clone(), body.clone());
+        async move { call(&srv, "POST", CHANGE, headers, &body, LOCAL).await }
+    };
+    let r = send(&[("Content-Type", "application/json")]).await;
+    assert_eq!(r.status, 400, "{}", r.body);
+    assert_eq!(list(&env).await["items"], json!([]));
+    let r = send(&[
+        ("Content-Type", "application/json"),
+        ("Origin", TEST_ORIGIN),
+    ])
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
 }

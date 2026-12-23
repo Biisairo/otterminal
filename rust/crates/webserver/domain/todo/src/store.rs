@@ -166,6 +166,7 @@ impl Store {
                 return Ok(());
             };
             ops::restore_sent(&mut old);
+            ops::mark_moved(&mut old, from);
             if let Some(new) = all.remove(to) {
                 old.items.extend(new.items);
                 old.pending.extend(new.pending);

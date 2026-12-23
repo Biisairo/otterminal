@@ -427,7 +427,11 @@ fn claude_shim_injects_chat_mcp() {
     let (f, ran) = chat_shim_run(true);
     let home = f.home().to_str().unwrap();
     let n = ran.argv.len();
-    assert!(n >= 5, "{:?}", ran.argv);
+    assert!(n >= 6, "{:?}", ran.argv);
+    assert_eq!(
+        ran.argv[n - 6],
+        "--disallowedTools=TodoWrite,TaskCreate,TaskGet,TaskList,TaskUpdate"
+    );
     assert_eq!(
         ran.argv[n - 3..].join("|"),
         "--mcp-config|user.json|질문",
@@ -446,9 +450,9 @@ fn claude_shim_injects_chat_mcp() {
 fn claude_shim_no_chat_without_socket() {
     let (_f, ran) = chat_shim_run(false);
     assert!(
-        ran.argv
-            .iter()
-            .all(|a| !a.starts_with("--mcp-config=") && !a.starts_with("--allowedTools")),
+        ran.argv.iter().all(|a| !a.starts_with("--mcp-config=")
+            && !a.starts_with("--allowedTools")
+            && !a.starts_with("--disallowedTools")),
         "소켓이 없는데 주입했다: {:?}",
         ran.argv
     );

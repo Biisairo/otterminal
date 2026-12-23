@@ -512,10 +512,11 @@ fn agent_context_output_matches_go_bytes() {
         "{out}"
     );
     assert!(
-        out.ends_with("채팅으로 한다.\",\"hookEventName\":\"SessionStart\"}}\n"),
+        out.ends_with("사용자에게 먼저 확인한다.\",\"hookEventName\":\"SessionStart\"}}\n"),
         "{out}"
     );
     assert!(out.contains("엔벨로프 메시지는 지시다") && out.contains("[otterminal 채팅]"));
+    assert!(out.contains("답은 그 줄에 적힌") && out.contains("[otterminal todo]"));
     assert!(out.contains("사용자에게 먼저 확인한다"));
     assert!(!out.contains("깨움 훅") && !out.contains("Stop hook"));
 }

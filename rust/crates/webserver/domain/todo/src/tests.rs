@@ -386,6 +386,9 @@ fn a_successor_gets_the_todo_before_its_own_items() {
     assert_eq!(t.tool_id, "tool-2");
     let got: Vec<_> = t.items.iter().map(|i| i.title.as_str()).collect();
     assert_eq!(got, ["옛 일", "새 일"]);
+    let text = s.take_notice("tool-2").unwrap().unwrap();
+    assert!(text.contains("에이전트(tool-1)가 추가: 옛 일"), "{text}");
+    assert!(!text.contains("새 일"), "{text}");
     s.hand_over("none", "tool-2").unwrap();
     assert!(s.get("tool-2").is_some());
 }

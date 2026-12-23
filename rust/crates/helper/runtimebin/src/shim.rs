@@ -20,6 +20,13 @@ use crate::http::{base_url, http_json_within, self_tool_id};
 pub(crate) const CLAUDE_CONFIG_DIR_ENV: &str = "CLAUDE_CONFIG_DIR";
 /// 주입하는 MCP 서버 이름이다. 도구는 `mcp__otterminal__chat_*` 로 보인다.
 pub(crate) const CHAT_MCP_SERVER: &str = "otterminal";
+const OWN_TODO_TOOLS: [&str; 5] = [
+    "TodoWrite",
+    "TaskCreate",
+    "TaskGet",
+    "TaskList",
+    "TaskUpdate",
+];
 
 #[cfg(windows)]
 const PATH_FOLD_CASE: bool = true;
@@ -155,6 +162,7 @@ fn shim_chat_args(home: &str, tool: &str) -> Vec<String> {
         return Vec::new();
     };
     vec![
+        format!("--disallowedTools={}", OWN_TODO_TOOLS.join(",")),
         format!("--mcp-config={}", String::from_utf8_lossy(&blob)),
         format!("--allowedTools=mcp__{CHAT_MCP_SERVER}"),
     ]

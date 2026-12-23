@@ -101,6 +101,7 @@ impl Harness {
                 }
                 up
             }),
+            Box::new(|_, _| crate::http::HttpOut::ok(200, b"{}")),
         );
         Self {
             m,
@@ -298,7 +299,7 @@ fn chat_mcp_initialize_and_list() {
         .collect();
     assert_eq!(
         names.join(" "),
-        "chat_online chat_rooms chat_create chat_direct chat_join chat_leave chat_send chat_read chat_image chat_notify chat_history chat_status"
+        "chat_online chat_rooms chat_create chat_direct chat_join chat_leave chat_send chat_read chat_image chat_notify chat_history chat_status todo_list todo_add todo_edit todo_move todo_remove"
     );
     let r = h.rpc("bogus/method", Value::Null);
     assert_eq!(r["error"]["code"], json!(-32601), "{r}");

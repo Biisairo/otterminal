@@ -12,6 +12,7 @@ mod issue;
 mod promptlink;
 mod run;
 mod shim;
+mod todo;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};

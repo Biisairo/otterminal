@@ -35,7 +35,7 @@ impl HttpOut {
             refused: false,
         }
     }
-    fn failed(err: String) -> Self {
+    pub(crate) fn failed(err: String) -> Self {
         Self {
             status: 0,
             body: Vec::new(),

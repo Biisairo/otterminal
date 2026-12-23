@@ -1,0 +1,191 @@
+use serde_json::json;
+
+use super::*;
+use crate::otterctl::chatmcp::ChatMcp;
+use crate::otterctl::todo;
+
+fn tmp() -> tempfile::TempDir {
+    tempfile::tempdir().unwrap()
+}
+
+const LIST: &str = r#"{"toolId":"self-tool","items":[],"undelivered":false}"#;
+
+fn mcp(env: &Env, name: &str, args: Value) -> (String, bool) {
+    let e = env.clone();
+    let m = ChatMcp::new(
+        String::new(),
+        "self-tool".to_owned(),
+        Box::new(|| None),
+        Box::new(String::new),
+        Box::new(|_, _| true),
+        Box::new(move |op, a| todo::call(&e, op, a)),
+    );
+    let line = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": name, "arguments": args},
+    });
+    let input = format!("{line}\n");
+    let mut out = Vec::new();
+    m.serve(&mut input.as_bytes(), &mut out);
+    let v: Value = serde_json::from_slice(&out).unwrap();
+    let r = &v["result"];
+    (
+        r["content"][0]["text"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+        r["isError"].as_bool().unwrap_or(false),
+    )
+}
+
+#[test]
+fn mcp_and_cli_ask_and_answer_the_same() {
+    let home = tmp();
+    let cases: &[(&[&str], &str, Value)] = &[
+        (&["todo"], "todo_list", json!({})),
+        (
+            &["todo", "list", "--at", "u-1"],
+            "todo_list",
+            json!({"tab": "u-1"}),
+        ),
+        (
+            &[
+                "todo", "add", "고칠", "일", "--memo", "m", "--after", "a,b", "--before", "c",
+            ],
+            "todo_add",
+            json!({"title": "고칠 일", "memo": "m", "after": ["a", "b"], "before": "c"}),
+        ),
+        (
+            &[
+                "todo",
+                "edit",
+                "i",
+                "--rev",
+                "3",
+                "--state",
+                "blocked",
+                "--reason",
+                "답을 기다림",
+            ],
+            "todo_edit",
+            json!({"item": "i", "rev": 3, "state": "blocked", "reason": "답을 기다림"}),
+        ),
+        (
+            &["todo", "edit", "i", "--rev=3", "--after="],
+            "todo_edit",
+            json!({"item": "i", "rev": 3, "after": []}),
+        ),
+        (&["todo", "move", "i"], "todo_move", json!({"item": "i"})),
+        (
+            &["todo", "remove", "i", "--rev", "4"],
+            "todo_remove",
+            json!({"item": "i", "rev": 4}),
+        ),
+    ];
+    for (args, name, params) in cases {
+        let srv = TestServer::fixed(200, LIST);
+        let env = srv.env(home.path());
+        let (code, out, err) = ctl(&env, args);
+        assert_eq!((code, err.as_str()), (0, ""), "{args:?}");
+        let (text, failed) = mcp(&env, name, params.clone());
+        assert!(!failed, "{text}");
+        assert_eq!(out.trim_end(), text, "{args:?}");
+        let got = srv.requests();
+        assert_eq!(got.len(), 2, "{args:?}");
+        assert_eq!(got[0].target, got[1].target, "{args:?}");
+        assert_eq!(got[0].json(), got[1].json(), "{args:?}");
+    }
+}
+
+#[test]
+fn a_change_names_the_caller_and_the_target() {
+    let srv = TestServer::fixed(200, LIST);
+    let home = tmp();
+    let env = srv.env(home.path());
+    ctl(&env, &["todo", "add", "일", "--at", "u-9"]);
+    ctl(
+        &env,
+        &["todo", "edit", "i", "--rev", "2", "--title", "새 이름"],
+    );
+    let got = srv.requests();
+    assert_eq!(got[0].target, "/api/todos/change");
+    assert_eq!(
+        got[0].json(),
+        json!({"id": "u-9", "from": "self-tool", "op": "add", "title": "일"})
+    );
+    assert_eq!(
+        got[1].json(),
+        json!({"id": "self-tool", "from": "self-tool", "op": "edit", "item": "i", "rev": 2, "patch": {"title": "새 이름"}})
+    );
+}
+
+#[test]
+fn a_refusal_shows_the_current_list_both_ways() {
+    let body = r#"{"error":"stale_item","todo":{"items":[{"title":"지금"}]}}"#;
+    let srv = TestServer::fixed(409, body);
+    let home = tmp();
+    let env = srv.env(home.path());
+    let (code, out, err) = ctl(&env, &["todo", "remove", "i", "--rev", "1"]);
+    assert_eq!((code, out.as_str()), (1, ""));
+    assert_eq!(err.trim_end(), body);
+    let (text, failed) = mcp(&env, "todo_remove", json!({"item": "i", "rev": 1}));
+    assert!(failed);
+    assert_eq!(text, body);
+}
+
+#[test]
+fn bad_arguments_never_reach_the_server() {
+    let srv = TestServer::fixed(200, LIST);
+    let home = tmp();
+    let env = srv.env(home.path());
+    for args in [
+        &["todo", "add"][..],
+        &["todo", "edit", "i", "--title", "t"],
+        &["todo", "edit", "i", "--rev", "x"],
+        &["todo", "remove", "i"],
+        &["todo", "remove", "--rev", "1"],
+        &["todo", "move"],
+        &["todo", "hand-over"],
+        &["todo", "fly"],
+    ] {
+        let (code, _, err) = ctl(&env, args);
+        assert_eq!(code, 2, "{args:?} {err}");
+        assert!(!err.is_empty(), "{args:?}");
+    }
+    let (_, failed) = mcp(&env, "todo_edit", json!({"item": "i", "title": "t"}));
+    assert!(failed, "rev 없이 고쳤다");
+    assert!(srv.requests().is_empty());
+    let (code, out, _) = ctl(&env, &["todo", "--help"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("otterctl todo"), "{out}");
+}
+
+#[test]
+fn a_dead_server_is_an_error_both_ways() {
+    let home = tmp();
+    let env = env_at(home.path(), closed_port());
+    assert_eq!(ctl(&env, &["todo"]).0, 1);
+    assert!(mcp(&env, "todo_list", json!({})).1);
+}
+
+#[test]
+fn hand_over_moves_from_this_tab() {
+    let srv = TestServer::fixed(200, LIST);
+    let home = tmp();
+    let env = srv.env(home.path());
+    assert_eq!(ctl(&env, &["todo", "hand-over", "--to", "u-2"]).0, 0);
+    let got = srv.requests();
+    assert_eq!(got[0].target, "/api/todos/hand-over");
+    assert_eq!(got[0].json(), json!({"from": "self-tool", "to": "u-2"}));
+}
+
+#[test]
+fn a_tab_less_shell_must_name_the_tab() {
+    let srv = TestServer::fixed(200, LIST);
+    let home = tmp();
+    let mut env = srv.env(home.path());
+    env.set(otter_shared_otterenv::ENV_TOOL_ID, "");
+    assert_eq!(ctl(&env, &["todo"]).0, 2);
+    assert_eq!(ctl(&env, &["todo", "--at", "u-1"]).0, 0);
+    assert_eq!(srv.requests().len(), 1);
+}

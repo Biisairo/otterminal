@@ -8,19 +8,28 @@
 |:-:|---|---|---|
 | 1 | 에이전트 중단(Esc) 감지 | [`AGENT_INTERRUPT_SRS`](./AGENT_INTERRUPT_SRS.md) | **구현 끝남**(2026-12-23). 결과는 SRS §5.1, 남은 FR-AIN-18 은 Todo 에서 한다. 사용자 결정: 중단 뒤의 메시지는 누가 열었든 다음 턴이 끝나면 건넨다(D-AIN-3) |
 | 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | **구현 끝남**(2026-12-23, C 는 `56accb2d`, F 는 그다음 커밋). 결과는 SRS §5.1. 아래 실측이 남았다 |
-| 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 승인됨 |
+| 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | **구현중**. 아래 표를 본다 |
 | 4 | 일반 에이전트 탭의 세션 복원 | 없음 | SRS 를 새로 쓴다. 인터뷰부터 |
 | 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | 승인됨. 묶음 R 시제품부터 |
 
-### 이번 세션이 할 일 — 3번 Todo
+### 이번 세션이 할 일 — 3번 Todo 의 나머지
 
-사용자 지시(2026-12-23): **"그럼 여기서 커밋하고 새 세션에서 3번 진행하자"**
+사용자 지시(2026-12-23): **"그럼 여기서 커밋하고 새 세션에서 3번 진행하자"**. 3번을 단위로 나눠 진행하고 있다.
 
-1. `TODO_CORE_SRS` 전체를 읽는다. 승인된 스펙이다. 이어서 `AGENT_PROMPT_SUBMIT_SRS` §3.2~3.5 와 `AGENT_INTERRUPT_SRS` 의 FR-AIN-18 을 읽는다.
-2. 스펙을 지금 코드에 맞춘다. FR-TDO-20 과 V-TDO-2 는 "깨움 훅" 으로 건넨다고 적었는데 그 훅은 없어졌다. 지금 길은 서버의 두 큐와 mod 연결이다(`httpapi/src/inbox.rs`). 연결이 없는 claude 의 글은 남고 `held` 다. codex · omp 만 입력에 넣는다.
-3. 구현 전에 사용자에게 묻는다: `AGENT_PROMPT_SUBMIT_SRS` §10 의 A-3 — 사용자의 Todo 편집을 사용자 큐로 보내는가. 권장은 사용자 큐다.
-4. FR-AIN-18 은 1번에서 남긴 것이고 Todo 에서 한다.
-5. Spec → Test → Code 로 하고, 끝나면 사용자에게 보고한 뒤 4번으로 간다.
+| 단위 | 요구 | 상태 |
+|---|---|---|
+| 저장소 · 전달 · 수명 | FR-TDO-1·3·7·10~12·20~22·24·51·52·60~67 | 끝남(`25124ded` 와 그다음 커밋) |
+| 도구(MCP · `otterctl todo`) | FR-TDO-2·50·53·68 | 끝남(그다음 커밋) |
+| 자동 진행 | FR-TDO-30~33, `AGENT_INTERRUPT_SRS` FR-AIN-18 | **다음 일** |
+| 맡기기 | FR-TDO-5·6·40~42 | 남음 |
+| 화면(탭) | FR-TDO-4·23 | 남음. `TAB_TYPE_RUN` 이 선례다. 목록이 바뀐 것을 화면에 알리는 토픽이 아직 없다 |
+| 진짜 claude 실측 | V-TDO-2·5, FR-TDO-53, FR-TDO-32 의 횟수 | 남음. 2번의 남은 실측 1번을 함께 잰다 |
+
+1. `TODO_CORE_SRS` 전체를 읽는다. 구현과 맞춰 두었다. §3.6 이 지금 설계다.
+2. 자동 진행부터 한다. 턴의 끝은 `inbox.rs` 의 `end_turn` 과 `attention.rs` 의 `report_activity` 가 안다. 이어 가라는 글은 에이전트 큐로 보내고, 전할 편집이 있으면 보내지 않는다(FR-TDO-30).
+3. Spec → Test → Code 로 하고, 끝나면 사용자에게 보고한 뒤 4번으로 간다.
+
+코드: `domain/todo`(저장소 · 변경 합치기 · 전달 글), `httpapi/src/todos_api.rs`(종단 · 정리 · 붙여넣기), `httpapi/src/inbox.rs`(`take_todo` · `TodoFlight`), `runtimebin/src/otterctl/todo.rs`(CLI 와 MCP 가 함께 쓰는 `call`), `otterctl/chatmcp.rs`(`todo_tools`).
 
 ### 2번의 남은 실측 (이번 세션의 일이 아니다)
 
@@ -46,6 +55,9 @@
 
 ## 유효한 사용자 결정
 
+- **Todo 의 사용자 편집은 사용자 큐로 보낸다**(D-TDO-7, 2026-12-23).
+- **Todo 의 변경은 누가 했든 사용자 입력과 같은 무게다**(D-TDO-8, 2026-12-23). 다른 에이전트의 편집도 사용자 큐로 가고, 글에는 고친 이를 사실대로 적는다.
+
 - **에이전트의 엔벨로프는 사용자 지시와 같은 무게다. 단 삭제 · 배포 · 권한 변경 · 비밀 정보 노출은 사용자에게 먼저 확인한다**(FR-PSM-43, 2026-12-23). 서버는 `from` 이 정말 그 탭인지 확인하지 않는다.
 
 - **사람 글의 종단은 보낸 이를 가리지 않는다**(D-PSM-11). 오케스트레이터의 메시지도 사용자의 지시와 같은 무게다. 출처 표시는 남긴다.
@@ -59,6 +71,11 @@
 - 하지 않는다: Diff 코멘트를 에이전트에게 보내기. 보류: 새 worktree 준비 자동화.
 
 ## 값을 치르고 안 것
+
+- 오류 코드는 본문이 아니라 `X-Error-Code` 헤더로 간다.
+- 새 상태 파일을 만들면 `home_layout()` · `getting-started.md` 표 · `go_cli_golden.json` 의 backup 도움말을, 새 crate 를 만들면 `architecture.md` 표를 함께 고친다.
+- `claude -p` 의 도구 목록에는 할 일 도구가 없다(2.1.357). 끄는 인자의 효과는 대화형에서만 잴 수 있다.
+- 게이트는 두 번에 나눠 걸린다: 첫 실행은 9분, 그다음은 1분 안팎이다. `make gates | tail` 은 실패해도 0 으로 끝나므로 `pipefail` 을 켠다.
 
 - **오지 않을 글을 기다리는 시험에는 시한을 건다.** 구현 전의 실패를 확인할 때 `prompt/wait` 를 시한 없이 기다려 두 번 멈췄다. `tests/chatprompt.rs` 의 `offered` 와 `tests/inbox.rs` 의 `spawn_wait` 에 시한이 있다.
 - 주입하는 안내문이나 `otterctl` 도움말을 고치면 `runtimebin/testdata` 의 `argparse.golden` · `helper_scenarios.jsonl` 도 고쳐야 한다.

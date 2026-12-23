@@ -356,8 +356,8 @@ Run 이 바뀌면(보고·배정·조율 승계·메시지 기록·닫기·삭�
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/api/todos` | `?id=<탭 uuid 또는 toolId>` 그 에이전트의 할 일 목록. 응답은 `{toolId, items, undelivered}` 다. 항목은 `id`·`rev`·`title`·`memo`·`state`(`todo`·`doing`·`blocked`·`done`)·`reason`·`assignee`·`result`·`after` 다. `undelivered` 가 참이면 에이전트에게 아직 닿지 않은 변경이 있다 |
-| POST | `/api/todos/change` | 항목 하나를 바꾼다. `{id, op, from?}` 에 `op` 마다 값을 더한다: `add`(`title`·`memo`·`after`·`before`), `edit`(`item`·`rev`·`patch`), `move`(`item`·`before`), `remove`(`item`·`rev`). 부른 이가 그 탭의 에이전트가 아니면 변경을 사용자 프롬프트로 전하고, `delivery` 로 `queued`·`held`·`pasted`·`none` 을 답한다. 거절하면 `X-Error-Code` 와 함께 지금 목록을 `todo` 에 싣는다: `stale_item`·`item_not_ready`·`dependency_cycle`(409), `unknown_item`(404), `bad_title`·`reason_required`(400) |
-| POST | `/api/todos/hand-over` | `{from, to}` 한 탭의 목록을 다음 세션의 탭으로 옮긴다. 받는 탭에 이미 항목이 있으면 그 앞에 넣는다 |
+| POST | `/api/todos/change` | 항목 하나를 바꾼다. `{id, op, from?}` 에 `op` 마다 값을 더한다: `add`(`title`·`memo`·`after`·`before`), `edit`(`item`·`rev`·`patch`), `move`(`item`·`before`), `remove`(`item`·`rev`). 누가 부르는지 모르면(탭 밖이고 `Origin` 도 없으면) 400 이다. 부른 이가 그 탭의 에이전트가 아니면 변경을 사용자 프롬프트로 전하고, `delivery` 로 `queued`·`held`·`pasted`·`none` 을 답한다. 거절하면 `X-Error-Code` 와 함께 지금 목록을 `todo` 에 싣는다: `stale_item`·`item_not_ready`·`dependency_cycle`(409), `unknown_item`(404), `bad_title`·`reason_required`(400) |
+| POST | `/api/todos/hand-over` | `{from, to}` 한 탭의 목록을 다음 세션의 탭으로 옮긴다. 받는 탭에 이미 항목이 있으면 그 앞에 넣고, 옮긴 항목을 그 탭의 에이전트에게 알린다 |
 
 ### Git — 저장소·상태
 

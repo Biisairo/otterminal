@@ -25,7 +25,8 @@ use crate::budgets::{
 };
 use crate::ctx::{Ctx, Env, outf};
 use crate::helptext::OTTERCTL_CHAT_MCP_HELP;
-use crate::http::{base_url, http_get_within, http_post_json_within, self_tool_id};
+use crate::http::{HttpOut, base_url, http_get_within, http_post_json_within, self_tool_id};
+use crate::otterctl::todo;
 use crate::otterctl::whoami::query_escape;
 
 mod image;
@@ -69,6 +70,7 @@ pub(crate) const CHAT_INSTRUCTIONS: &str = "otterminal 노드 망 채팅이다. 
 - 카드와 글에 비밀 정보를 쓰지 않는다.";
 
 const SERVER_ERROR: u16 = 500;
+const TODO_OK: u16 = 200;
 const KIND_USER: &str = "user";
 
 const ERR_DAEMON_UNAVAILABLE: &str = "데몬의 채팅 소켓에 연결할 수 없다";
@@ -83,6 +85,7 @@ pub(crate) struct ChatLink {
 pub(crate) type Dial = Box<dyn Fn() -> Option<ChatLink> + Send + Sync>;
 pub(crate) type TabName = Box<dyn Fn() -> String + Send + Sync>;
 pub(crate) type Report = Box<dyn Fn(i64, i64) -> bool + Send + Sync>;
+pub(crate) type TodoCall = Box<dyn Fn(&str, &todo::Args) -> HttpOut + Send + Sync>;
 
 pub(crate) fn run_otterctl_chat_mcp(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     if args.iter().any(|a| is_help_arg(a)) {
@@ -102,7 +105,16 @@ pub(crate) fn run_otterctl_chat_mcp(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let tab: TabName = Box::new(move || chat_tab_name(&env, &tool2));
     let tool3 = tool.clone();
     let report: Report = Box::new(move |total, called| report_unread(&env2, &tool3, total, called));
-    let m = ChatMcp::new(ctx.env.get(ENV_CLAUDE_SESSION), tool, dial, tab, report);
+    let env3 = ctx.env.clone();
+    let todo: TodoCall = Box::new(move |op, a| todo::call(&env3, op, a));
+    let m = ChatMcp::new(
+        ctx.env.get(ENV_CLAUDE_SESSION),
+        tool,
+        dial,
+        tab,
+        report,
+        todo,
+    );
     m.serve(ctx.inp, ctx.out);
     0
 }
@@ -192,6 +204,7 @@ pub(crate) struct ChatMcp {
     dial: Dial,
     tab: TabName,
     report: Report,
+    todo: TodoCall,
     st: Mutex<Inbox>,
     changed: Condvar,
     /// stdin 이 닫혔다. 더는 데몬에 붙지 않는다.
@@ -606,6 +619,95 @@ fn chat_tools() -> Vec<ToolDef> {
     ]
 }
 
+fn todo_tools() -> Vec<ToolDef> {
+    let tab = || {
+        (
+            "tab",
+            text("다른 탭의 목록이면 그 탭 uuid(선택). 없으면 내 목록이다"),
+        )
+    };
+    let item = || ("item", text("항목 id"));
+    let rev = || {
+        (
+            "rev",
+            json!({"type": "integer", "description": "읽은 항목의 rev. 그사이 바뀌었으면 stale_item 과 지금 목록을 돌려준다"}),
+        )
+    };
+    let after = || ("after", strings("먼저 끝나야 하는 항목 id(선택)"));
+    let t = |name, description, input_schema| ToolDef {
+        name,
+        description,
+        input_schema,
+    };
+    vec![
+        t(
+            "todo_list",
+            "이 에이전트의 할 일 목록(Todo)을 읽는다. 사용자도 화면에서 보고 고친다.",
+            schema(&[tab()], &[]),
+        ),
+        t(
+            "todo_add",
+            "Todo 에 항목을 더한다. 응답은 지금 목록이다. 다른 탭의 목록에 더하면 그 에이전트에게 사용자의 지시와 같은 무게로 전한다.",
+            schema(
+                &[
+                    ("title", text("제목. 한 줄, 200자까지")),
+                    ("memo", text("메모(선택)")),
+                    after(),
+                    ("before", text("이 항목 앞에 넣는다(선택). 없으면 맨 뒤다")),
+                    tab(),
+                ],
+                &["title"],
+            ),
+        ),
+        t(
+            "todo_edit",
+            "항목을 고친다. 준 값만 바뀐다. 시작할 때 doing, 끝나면 done, 막히면 reason 과 함께 blocked 로 둔다. 여러 항목이 함께 doing 일 수 있다.",
+            schema(
+                &[
+                    item(),
+                    rev(),
+                    ("title", text("제목(선택)")),
+                    ("memo", text("메모(선택)")),
+                    (
+                        "state",
+                        json!({
+                            "type": "string",
+                            "enum": ["todo", "doing", "blocked", "done"],
+                            "description": "상태(선택)",
+                        }),
+                    ),
+                    ("reason", text("막힌 이유. blocked 에 필요하다")),
+                    ("assignee", text("맡은 탭(선택)")),
+                    ("result", text("결과(선택)")),
+                    after(),
+                    tab(),
+                ],
+                &["item", "rev"],
+            ),
+        ),
+        t(
+            "todo_move",
+            "항목의 순서를 바꾼다.",
+            schema(
+                &[
+                    item(),
+                    (
+                        "before",
+                        text("이 항목 앞으로 옮긴다(선택). 없으면 맨 뒤다"),
+                    ),
+                    tab(),
+                ],
+                &["item"],
+            ),
+        ),
+        t(
+            "todo_remove",
+            "항목을 지운다.",
+            schema(&[item(), rev(), tab()], &["item", "rev"]),
+        ),
+    ]
+}
+
 fn chat_op(name: &str) -> Option<&'static str> {
     Some(match name {
         "chat_online" => chatwire::OP_ONLINE,
@@ -661,6 +763,7 @@ impl ChatMcp {
         dial: Dial,
         tab: TabName,
         report: Report,
+        todo: TodoCall,
     ) -> Arc<Self> {
         Arc::new(Self {
             session,
@@ -668,6 +771,7 @@ impl ChatMcp {
             dial,
             tab,
             report,
+            todo,
             st: Mutex::new(Inbox::default()),
             changed: Condvar::new(),
             closed: AtomicBool::new(false),
@@ -774,7 +878,7 @@ impl ChatMcp {
                     tools: Vec<ToolDef>,
                 }
                 json::marshal(&L {
-                    tools: chat_tools(),
+                    tools: chat_tools().into_iter().chain(todo_tools()).collect(),
                 })
             }
             "tools/call" => {
@@ -805,7 +909,21 @@ impl ChatMcp {
         })
     }
 
+    fn todo_tool(&self, op: &str, args: &RawMessage) -> ToolResult {
+        let a = json::unmarshal::<todo::Args>(&args.0).unwrap_or_default();
+        let r = (self.todo)(op, &a);
+        if let Some(e) = r.err {
+            return tool_error(chatwire::CODE_BAD_REQUEST, &e);
+        }
+        let mut out = raw_text(&RawMessage(r.body.trim_ascii_end().to_vec()));
+        out.is_error = r.status != TODO_OK;
+        out
+    }
+
     fn call_tool(self: &Arc<Self>, name: &str, mut args: RawMessage) -> ToolResult {
+        if let Some(op) = todo::tool_op(name) {
+            return self.todo_tool(op, &args);
+        }
         if self.session.is_empty() {
             return tool_error(
                 chatwire::CODE_BAD_REQUEST,

@@ -16,6 +16,7 @@ pub(crate) mod run;
 pub(crate) mod runhttp;
 pub(crate) mod status;
 pub(crate) mod statusline;
+pub(crate) mod todo;
 pub(crate) mod toolio;
 pub(crate) mod whoami;
 
@@ -50,6 +51,7 @@ fn command(name: &str) -> Option<Command> {
             0
         }),
         "run" => Raw(|ctx, _, a| run::run_otterctl_run(ctx, a)),
+        "todo" => Raw(|ctx, _, a| todo::run_otterctl_todo(ctx, a)),
         "issue" => Raw(|ctx, _, a| issue::run_otterctl_issue(ctx, a)),
         "send" => Raw(|ctx, _, a| post::otterctl_send(ctx, a)),
         "list-workspace" => Raw(|ctx, _, a| listworkspace::otterctl_list_workspace(ctx, a)),

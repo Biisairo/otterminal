@@ -528,7 +528,7 @@ async fn succeed_moves_the_todo_to_the_successor() {
     let (code, out) = post(
         &env,
         "/api/todos/change",
-        r#"{"id":"tab-b","op":"add","title":"남은 일"}"#,
+        r#"{"id":"tab-b","from":"tab-b","op":"add","title":"남은 일"}"#,
     )
     .await;
     assert_eq!(code, 200, "{out}");

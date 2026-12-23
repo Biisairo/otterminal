@@ -123,6 +123,13 @@ impl Server {
             Ok(id) => id,
             Err(res) => return res,
         };
+        if caller.is_empty() && r.header("Origin").is_empty() {
+            return write_tool_io_error_code(
+                StatusCode::BAD_REQUEST,
+                apierr::CODE_MISSING_ARG,
+                "누가 고치는지 알 수 없다. otterminal 화면이나 탭 안에서 고친다",
+            );
+        }
         let Some(op) = body.into_op() else {
             return write_tool_io_error_code(
                 StatusCode::BAD_REQUEST,
