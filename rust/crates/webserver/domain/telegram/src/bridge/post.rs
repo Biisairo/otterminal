@@ -15,7 +15,7 @@ use super::mirror::{ChatView, topic_missing};
 use super::{Bridge, HTTP_BAD_REQUEST, Item};
 use crate::client::Error;
 use crate::config::Config;
-use crate::render::{MESSAGE_MAX, chat_md_html, esc, plain_text};
+use crate::render::{MESSAGE_MAX, chat_md_html, clip, esc, plain_text};
 
 /// 부른 상대가 사람 참가자(나)일 때 쓰는 이름 (FR-CUX-7 의 `@나`).
 pub(crate) const ME_CALL_NAME: &str = "나";
@@ -268,15 +268,6 @@ pub(super) fn reply_missing(e: &Error) -> bool {
     e.api().is_some_and(|a| {
         a.code == HTTP_BAD_REQUEST && REPLY_MISSING.iter().any(|s| a.description.contains(s))
     })
-}
-
-fn clip(s: &str, max: usize) -> String {
-    let one = s.split_whitespace().collect::<Vec<_>>().join(" ");
-    if one.chars().count() <= max {
-        return one;
-    }
-    let cut: String = one.chars().take(max).collect();
-    format!("{cut}…")
 }
 
 fn quote_line(view: &ChatView, o: &ChatPost) -> String {

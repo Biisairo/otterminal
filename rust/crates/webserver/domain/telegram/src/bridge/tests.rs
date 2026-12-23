@@ -17,6 +17,7 @@ use crate::testsrv::{self, Handler, Server};
 const ME: i64 = 42;
 const TAB_A: &str = "tool-A";
 const TEST_TOKEN: &str = "123456:SECRET-token-value";
+const PLACE_A: &str = "otterminal › API 리팩터";
 const LOC_A: &str = "<code>Server :</code> <b>myaddress</b>\n<code>Window :</code> <b>otterminal</b>\n<code>Tab    :</code> <b>API 리팩터</b>";
 
 #[derive(Clone)]
@@ -428,7 +429,7 @@ async fn done_carries_last_reply_folded() {
     let head = text.split(DIVIDER).next().unwrap();
     assert_eq!(
         head,
-        format!("✅ <b>완료</b>\n<blockquote expandable>{LOC_A}\n\n")
+        format!("✅ <b>완료</b>\n{PLACE_A}\n모두 고쳤습니다.\n<blockquote expandable>{LOC_A}\n\n")
     );
     assert_eq!(
         folded(&text),
@@ -474,7 +475,7 @@ async fn question_alarm() {
     want_has(
         &text,
         &[&format!(
-            "❓ <b>질문</b>\n<blockquote expandable>{LOC_A}\n\n{DIVIDER}\n\n"
+            "❓ <b>질문</b>\n{PLACE_A}\n[색] 어느 색?\n<blockquote expandable>{LOC_A}\n\n{DIVIDER}\n\n"
         )],
     );
     assert_eq!(
@@ -499,7 +500,12 @@ async fn permission_alarm() {
     .await;
     r.attn(TAB_A, "waiting").await;
     let text = r.sent();
-    want_has(&text, &["🔐 <b>권한 요청</b> · Bash\n"]);
+    want_has(
+        &text,
+        &[
+            "🔐 <b>권한 요청</b> · Bash\notterminal › API 리팩터\nrm -rf build &amp;&amp; make\n<blockquote",
+        ],
+    );
     assert_eq!(folded(&text), "<code>rm -rf build &amp;&amp; make</code>");
     r.act(Event {
         tool: "Write".into(),
@@ -552,7 +558,7 @@ async fn no_hook_agent() {
     r.attn("codex-tab", "done").await;
     assert_eq!(
         r.sent(),
-        "✅ <b>완료</b>\n<blockquote expandable><code>Server :</code> <b>mac</b>\n<code>Tab    :</code> <b>codex-tab</b></blockquote>"
+        "✅ <b>완료</b>\ncodex-tab\n<blockquote expandable><code>Server :</code> <b>mac</b>\n<code>Tab    :</code> <b>codex-tab</b></blockquote>"
     );
     r.attn("codex-tab", "waiting").await;
     want_has(&r.sent(), &["⏳"]);
@@ -700,7 +706,7 @@ async fn alarm_wire_bytes_match_go() {
         String::from_utf8(c.raw).unwrap(),
         concat!(
             r#"{"chat_id":42,"parse_mode":"HTML","reply_markup":{"inline_keyboard":[[{"callback_data":"r:t\u003c\u0026\u003e","text":"읽음"}]]},"#,
-            r#""text":"🔔 \u003cb\u003e알림\u003c/b\u003e\n\u003cblockquote expandable\u003e\u003ccode\u003eServer :\u003c/code\u003e \u003cb\u003emac\u003c/b\u003e\n\u003ccode\u003eTab    :\u003c/code\u003e \u003cb\u003et\u0026lt;\u0026amp;\u0026gt;\u003c/b\u003e\u003c/blockquote\u003e"}"#
+            r#""text":"🔔 \u003cb\u003e알림\u003c/b\u003e\nt\u0026lt;\u0026amp;\u0026gt;\n\u003cblockquote expandable\u003e\u003ccode\u003eServer :\u003c/code\u003e \u003cb\u003emac\u003c/b\u003e\n\u003ccode\u003eTab    :\u003c/code\u003e \u003cb\u003et\u0026lt;\u0026amp;\u0026gt;\u003c/b\u003e\u003c/blockquote\u003e"}"#
         )
     );
     r.clear("t<&>").await;

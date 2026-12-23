@@ -25,6 +25,10 @@ pub(crate) const READ_PREFIX: &str = "r:";
 const CELL_SEP: &str = " · ";
 /// 접힌 문단에서 위치와 내용을 나누는 줄 (FR-TGB-52).
 pub(crate) const DIVIDER: &str = "──────────";
+const SENTENCE_MAX: usize = 120;
+const PLACE_NAME_MAX: usize = 60;
+const PLACE_SEP: &str = " › ";
+const BULLET: &str = "• ";
 
 /// Go `html.EscapeString`.
 pub(crate) fn esc(s: &str) -> String {
@@ -196,6 +200,7 @@ impl Body {
 /// 알림 전체. 사용자·에이전트 유래 글(도구·위치 이름, 내용)은 HTML 로 옮기기 전에 limit 단위로
 /// 잘라 태그가 깨지지 않는다. MESSAGE_MAX 를 넘으면 limit 을 반으로 줄여 다시 만든다 (FR-ATF-40).
 pub(crate) fn fit_alarm(k: &AlarmKind, loc: &Location, body: &Body) -> String {
+    let lead = first_sentence(body);
     let mut limit = CONTENT_MAX;
     loop {
         let mut kk = k.clone();
@@ -206,7 +211,7 @@ pub(crate) fn fit_alarm(k: &AlarmKind, loc: &Location, body: &Body) -> String {
             tab: cut_units(&loc.tab, limit),
         };
         let body_html = body.render(&mut Budget::new(limit)).unwrap_or_default();
-        let text = alarm_text(&kk, &l, &body_html);
+        let text = alarm_text(&kk, &l, &lead, &body_html);
         if limit == 0 || text_units(&text) <= MESSAGE_MAX {
             return text;
         }
@@ -214,12 +219,19 @@ pub(crate) fn fit_alarm(k: &AlarmKind, loc: &Location, body: &Body) -> String {
     }
 }
 
-/// 위치는 접힌 문단의 머리이고, 내용이 있으면 구분선 아래에 둔다 (FR-TGB-51·52).
-pub(crate) fn alarm_text(k: &AlarmKind, loc: &Location, body_html: &str) -> String {
+/// 첫 줄 아래에 위치와 내용의 첫 문장을 보인다 (FR-URT-53). 접힌 문단의 머리는 위치이고, 내용이 있으면 구분선 아래에
+/// 둔다 (FR-TGB-51·52).
+pub(crate) fn alarm_text(k: &AlarmKind, loc: &Location, lead: &str, body_html: &str) -> String {
     let mut head = format!("{} <b>{}</b>", k.emoji, k.label);
     if !k.tool.is_empty() {
         head.push_str(" · ");
         head.push_str(&esc(&k.tool));
+    }
+    head.push('\n');
+    head.push_str(&esc(&place(loc)));
+    if !lead.is_empty() {
+        head.push('\n');
+        head.push_str(&esc(lead));
     }
     let mut quote = location_lines(loc);
     if !body_html.is_empty() {
@@ -229,6 +241,52 @@ pub(crate) fn alarm_text(k: &AlarmKind, loc: &Location, body_html: &str) -> Stri
         quote.push_str(body_html);
     }
     format!("{head}\n<blockquote expandable>{quote}</blockquote>")
+}
+
+fn first_sentence(body: &Body) -> String {
+    let html = body
+        .render(&mut Budget::new(CONTENT_MAX))
+        .unwrap_or_default();
+    let text = plain_text(&html);
+    let Some(line) = text.lines().map(str::trim).find(|l| !l.is_empty()) else {
+        return String::new();
+    };
+    clip(
+        sentence(line.strip_prefix(BULLET).unwrap_or(line)),
+        SENTENCE_MAX,
+    )
+}
+
+fn sentence(line: &str) -> &str {
+    let mut it = line.char_indices().peekable();
+    while let Some((i, c)) = it.next() {
+        let ends = match c {
+            '。' | '！' | '？' => true,
+            '.' | '!' | '?' => it.peek().is_none_or(|(_, n)| n.is_whitespace()),
+            _ => false,
+        };
+        if ends && !line[..i].chars().all(|c| c.is_ascii_digit()) {
+            return &line[..i + c.len_utf8()];
+        }
+    }
+    line
+}
+
+pub(crate) fn clip(s: &str, max: usize) -> String {
+    let one = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    if one.chars().count() <= max {
+        return one;
+    }
+    let cut: String = one.chars().take(max).collect();
+    format!("{cut}…")
+}
+
+fn place(l: &Location) -> String {
+    let tab = clip(&l.tab, PLACE_NAME_MAX);
+    if l.window.is_empty() {
+        return tab;
+    }
+    format!("{}{PLACE_SEP}{tab}", clip(&l.window, PLACE_NAME_MAX))
 }
 
 /// `[✓ 읽음]` 버튼. 데이터가 상한을 넘으면 None 이다 (FR-TGB-58).

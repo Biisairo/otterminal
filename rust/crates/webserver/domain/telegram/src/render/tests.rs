@@ -84,7 +84,7 @@ fn markdown_to_html() {
             window: String::new(),
             tab: "t".into(),
         };
-        check_tags(&alarm_text(&AlarmKind::new("✅", "완료"), &loc, &got));
+        check_tags(&alarm_text(&AlarmKind::new("✅", "완료"), &loc, "", &got));
     }
 }
 
@@ -174,6 +174,71 @@ fn chat_quote_is_a_block() {
     );
     assert_eq!(md_to_html("> 하나\n> 둘"), "하나\n둘");
     assert_eq!(chat_md_html(">"), "");
+}
+
+#[test]
+fn first_sentence_rules() {
+    let long = "가".repeat(200);
+    let cases = [
+        (Body::None, String::new()),
+        (Body::Plain("  \n".into()), String::new()),
+        (Body::Reply("## 고친 것\n본문".into()), "고친 것".to_owned()),
+        (
+            Body::Reply("**모두** [고쳤습니다](https://a.b). 다음은 배포입니다.".into()),
+            "모두 고쳤습니다.".to_owned(),
+        ),
+        (
+            Body::Reply("```\nv1.2 를 냈다! 끝\n```".into()),
+            "v1.2 를 냈다!".to_owned(),
+        ),
+        (
+            Body::Reply("- 1. 첫째 일. 둘째".into()),
+            "1. 첫째 일.".to_owned(),
+        ),
+        (Body::Reply(long.clone()), format!("{}…", "가".repeat(120))),
+        (Body::Reply("가".repeat(120)), "가".repeat(120)),
+        (
+            Body::Code("git push --force\norigin".into()),
+            "git push --force".to_owned(),
+        ),
+        (
+            Body::Question(
+                br#"{"questions":[{"question":"A? B","header":"H","options":[{"label":"x"}]}]}"#
+                    .to_vec(),
+            ),
+            "[H] A?".to_owned(),
+        ),
+        (Body::Question(b"broken".to_vec()), String::new()),
+    ];
+    for (body, want) in cases {
+        assert_eq!(first_sentence(&body), want, "{body:?}");
+    }
+}
+
+#[test]
+fn alarm_shows_place_and_first_sentence() {
+    let k = AlarmKind::new("✅", "완료");
+    let mut loc = Location {
+        device: "mac".into(),
+        window: "창 <1>".into(),
+        tab: "탭".into(),
+    };
+    let body = Body::Reply("끝 <b>. 다음".into());
+    let text = fit_alarm(&k, &loc, &body);
+    check_tags(&text);
+    assert!(
+        text.starts_with(
+            "✅ <b>완료</b>\n창 &lt;1&gt; › 탭\n끝 &lt;b&gt;.\n<blockquote expandable>"
+        ),
+        "{text}"
+    );
+    assert!(text.ends_with("끝 &lt;b&gt;. 다음</blockquote>"), "{text}");
+    loc.window.clear();
+    let text = fit_alarm(&k, &loc, &Body::None);
+    assert!(
+        text.starts_with("✅ <b>완료</b>\n탭\n<blockquote expandable>"),
+        "{text}"
+    );
 }
 
 #[test]
