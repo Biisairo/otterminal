@@ -94,7 +94,7 @@
 - **FR-PSM-1** claude shim 은 mod 폴더를 `--plugin-dir` 로 하나 더 붙여야 한다(shall). 폴더는 `<home>/bin/agent-mod` 이고 `agent-plugin` 과 같은 방식으로 설치·갱신한다. 폴더가 없으면 붙이지 않는다.
 - **FR-PSM-2** mod 는 `agent-plugin` 과 다른 폴더에 두어야 한다(shall). mod 가 거절되거나 옛 claude 가 `modules` 를 모르더라도 지금의 훅과 명령이 함께 빠지지 않게 한다.
 - **FR-PSM-3** mod 는 대화형 세션에서만 연결을 열어야 한다(shall). `isInteractive` 가 거짓이거나 `OTTERMINAL_TOOL_ID` 가 없으면 아무 일도 하지 않는다.
-- **FR-PSM-4** 연결의 자식은 새 하위 명령 `otterctl prompt-link` 여야 한다(shall). 서버 주소, 도구 id, 재접속은 자식이 맡고, mod 는 글을 제출하고 결과를 돌려주는 일만 한다.
+- **FR-PSM-4** 연결의 자식은 새 하위 명령 `otterctl prompt-link` 여야 한다(shall). 서버 주소, 도구 id, 재접속은 자식이 맡고, mod 는 글을 제출하고 결과를 돌려주는 일만 한다. 개정 2026-12-24: 서브에이전트 목록을 자식에 넘기는 일도 한다(`SUBAGENT_USAGE_SRS` FR-SAU-6~8).
 - **FR-PSM-5** 자식은 서버 연결이 끊기면 물러서며 다시 이어야 한다(shall). 간격은 FR-AMW-26 의 상수를 쓴다. 자식이 끝나면 mod 가 같은 간격으로 다시 띄운다. claude 가 끝나 stdin 이 닫히면 자식은 곧바로 끝난다.
 - **FR-PSM-6** 한 탭의 연결은 하나여야 한다(shall). 새 연결이 오면 앞의 것을 닫는다.
 - **FR-PSM-7** `/clear` 로 세션 id 가 바뀌어도 연결을 이어 써야 한다(shall). 세션이 끝나면 이유를 가리지 않고 대기 중인 글만 버리고(FR-AMW-5), 연결은 그것이 실제로 끊길 때 지운다. 이전: `SessionEnd` 의 `reason` 이 `clear` 일 때만 연결을 남김 / 이유: 연결의 수명은 mod 의 프로세스와 같으므로 이유를 볼 필요가 없다.
@@ -138,11 +138,10 @@
 
 ### 3.6 비기능
 
-- **NFR-PSM-1** 주기적으로 묻지 않아야 한다. mod 의 타이머로 큐를 읽지 않는다. 유휴 규칙(NFR-PRF-5)을 지킨다.
-- **NFR-PSM-2** 쉬는 claude 하나에 전달을 위한 프로세스는 하나여야 한다. 연결이 `chat-wait` 를 대신한다(FR-PSM-41).
+- **NFR-PSM-1** 주기적으로 묻지 않아야 한다. mod 의 타이머로 큐를 읽지 않는다. 유휴 규칙(NFR-PRF-5)을 지킨다.- **NFR-PSM-2** 쉬는 claude 하나에 전달을 위한 프로세스는 하나여야 한다. 연결이 `chat-wait` 를 대신한다(FR-PSM-41).
 - **NFR-PSM-3** 큐는 서버 메모리에 둔다. 본문은 로그에 남기지 않는다. 출처(사용자·에이전트), 탭 id, 개수, 결과만 남긴다.
 - **NFR-PSM-4** 연결의 종단은 `/api/tools/*` 와 같은 접근 제한을 쓰고, 자기 탭의 큐만 받는다.
-- **NFR-PSM-5** mod 는 네트워크·파일·모델 API 를 쓰지 않는다. 쓰는 것은 `$.process.*`, `$.prompt.submit`, `$.clock`, `$.env` 뿐이다. V-PSM-3 이 mod 의 원천에서 이것을 잰다.
+- **NFR-PSM-5** mod 는 네트워크·파일·모델 API 를 쓰지 않는다. 쓰는 것은 `$.process.*`, `$.prompt.submit`, `$.agent.list`, `$.clock`, `$.env` 뿐이다. V-PSM-3 이 mod 의 원천에서 이것을 잰다.
 
 ## 4. 결정 (Decisions)
 

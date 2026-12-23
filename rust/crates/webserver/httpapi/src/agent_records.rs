@@ -14,8 +14,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::Server;
-use crate::subagents::SubagentList;
-use crate::usage::{ToolUsage, from_unix_milli, lock};
+use crate::usage::{ToolUsage, lock};
 
 /// Go `RecordSink`: 기록을 데몬에 쓰는 큐다 (recordsync.Writer). `v` 가 `None` 이면 지운다.
 /// `v` 는 기록 값의 JSON 이다.
@@ -45,7 +44,7 @@ impl Server {
         let tools = res.tools.as_deref().unwrap_or_default();
         let mut agents: HashMap<String, AgentState> = HashMap::with_capacity(tools.len());
         let mut usage: HashMap<String, ToolUsage> = HashMap::new();
-        let mut subs: HashMap<String, SubagentList> = HashMap::new();
+        let mut subs: HashMap<String, Vec<otter_shared_statusline::Subagent>> = HashMap::new();
         let mut acts: HashMap<String, BTreeMap<String, SubagentActivity>> = HashMap::new();
         let mut told: HashSet<String> = HashSet::new();
         for tr in tools {
@@ -61,13 +60,7 @@ impl Server {
                         if let Some(r) =
                             decode_record::<agentrec::SubagentList>(kind, &tr.tool, raw)
                         {
-                            subs.insert(
-                                tr.tool.clone(),
-                                SubagentList {
-                                    tasks: r.tasks,
-                                    observed_at: from_unix_milli(r.observed_at),
-                                },
-                            );
+                            subs.insert(tr.tool.clone(), r.tasks.unwrap_or_default());
                         }
                     }
                     toolipc::RECORD_SUBAGENT_ACTS => {

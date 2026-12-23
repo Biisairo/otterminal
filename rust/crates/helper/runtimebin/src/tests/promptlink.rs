@@ -45,10 +45,20 @@ struct Link {
 }
 
 fn start(handler: impl Fn(&Req, usize) -> (u16, Vec<u8>) + Send + Sync + 'static) -> Link {
+    start_with(200, handler)
+}
+
+fn start_with(
+    result_status: u16,
+    handler: impl Fn(&Req, usize) -> (u16, Vec<u8>) + Send + Sync + 'static,
+) -> Link {
     let polls = AtomicUsize::new(0);
     let srv = TestServer::new(move |r: &Req| {
         if r.path() == apipath::TOOLS_PROMPT_RESULT {
-            return (200, b"{}".to_vec());
+            return (result_status, b"{}".to_vec());
+        }
+        if r.path() == apipath::TOOLS_SUBAGENTS {
+            return (200, br#"{"ok":true}"#.to_vec());
         }
         handler(r, polls.fetch_add(1, Ordering::SeqCst))
     });
@@ -93,6 +103,14 @@ fn results(srv: &TestServer) -> Vec<Value> {
     srv.requests()
         .iter()
         .filter(|r| r.path() == apipath::TOOLS_PROMPT_RESULT)
+        .map(Req::json)
+        .collect()
+}
+
+fn agents(srv: &TestServer) -> Vec<Value> {
+    srv.requests()
+        .iter()
+        .filter(|r| r.path() == apipath::TOOLS_SUBAGENTS)
         .map(Req::json)
         .collect()
 }
@@ -178,6 +196,43 @@ fn broken_line_is_skipped_and_error_is_reported() {
     let got = results(&l.srv);
     assert_eq!(got.len(), 1);
     assert_eq!(got[0]["error"], "bad");
+    drop(l.stdin);
+    assert_eq!(l.run.join().unwrap(), 0);
+}
+
+#[test]
+fn reports_agents_with_allowed_fields_only() {
+    let mut l = start(|_, _| hold());
+    writeln!(l.stdin, r#"{{"t":"agents","tasks":"x"}}"#).unwrap();
+    writeln!(
+        l.stdin,
+        r#"{{"t":"agents","tasks":[{{"id":"a1","agentType":"Explore","status":"running","label":"secret","cwd":"/Users/x","tokenCount":10}}]}}"#
+    )
+    .unwrap();
+    writeln!(l.stdin, r#"{{"t":"agents","tasks":[]}}"#).unwrap();
+    until("목록을 보고하지 않았다", || {
+        agents(&l.srv).len() == 2
+    });
+    let got = agents(&l.srv);
+    assert_eq!(got[0]["toolId"], "t1");
+    assert_eq!(got[0]["tasks"][0]["id"], "a1");
+    assert_eq!(got[0]["tasks"][0]["agentType"], "Explore");
+    assert!(!got[0].to_string().contains("secret") && !got[0].to_string().contains("/Users/x"));
+    assert_eq!(got[1], json!({"tasks": [], "toolId": "t1"}));
+    assert!(results(&l.srv).is_empty());
+    drop(l.stdin);
+    assert_eq!(l.run.join().unwrap(), 0);
+}
+
+#[test]
+fn agents_are_reported_while_a_result_is_retried() {
+    let mut l = start_with(503, |_, _| hold());
+    writeln!(l.stdin, r#"{{"t":"result","id":"o1","result":"entered"}}"#).unwrap();
+    until("결과를 보내지 않았다", || {
+        !results(&l.srv).is_empty()
+    });
+    writeln!(l.stdin, r#"{{"t":"agents","tasks":[]}}"#).unwrap();
+    until("목록이 막혔다", || !agents(&l.srv).is_empty());
     drop(l.stdin);
     assert_eq!(l.run.join().unwrap(), 0);
 }

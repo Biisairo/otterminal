@@ -11,17 +11,11 @@
 
 허락의 범위는 여기까지다. push · 운영 인스턴스(:58146) · 이슈 트리 삭제 · 사용자의 탭은 여전히 허락되지 않았다. 연결은 심볼릭 링크로 한다. 로그인 정보의 내용을 읽거나 복사하거나 출력하지 않는다. 링크를 지울 때 원본을 지우지 않는다(`rm` 은 링크 자체에만, 끝에 `/` 를 붙이지 않는다).
 
-### A. `subagentStatusLine` 을 mod 로 바꾼다 (먼저)
+### A. `subagentStatusLine` 을 mod 로 바꾼다 — 코드 끝남(2026-12-24)
 
-- 순서: `SUBAGENT_USAGE_SRS`(FR-SAU-5~8, D-SAU-5) 개정 → 시험 → 구현.
-- 값: `$.agent.list()` 의 `AgentInfo` 가 `id` · `type` · `taskStatus` · `model` · `effort` · `contextWindowSize` · `tokenCount` · `startTime` · `description` 을 준다. 타입 정의(2.1.357)로만 확인했고 돌려 보지 않았다.
-- 상태는 `taskStatus` 가 지금 값과 같은 뜻이다. `status` 는 `waiting` · `idle` 을 더 가른다. 카드는 `running` 이 아니면 흐리게 그린다(FR-SAU-22).
-- 자리: `rust/crates/shared/runtime/assets/agentmod/hooks/register.ts`. 약 5초마다 읽어 `otterctl` 로 보낸다. 서버는 보고가 15초 없으면 목록을 지우므로(FR-SAU-12) 목록이 있는 동안은 되풀이해 보낸다. 목록이 비면 한 번만 보낸다.
-- 보내는 길은 정하지 않았다. 후보는 이미 열린 `otterctl prompt-link` 의 줄에 종류를 더하는 것과 `$.process` 로 보고 명령을 부르는 것이다. 데몬 보고 소켓을 먼저 쓰는 규칙(FR-ARD-23)과 100ms 시한을 지킨다.
-- 지울 것: `agentadapter/src/claude.rs` 의 `write_activity_hooks` 가 넣는 키, `otterctl/statusline.rs` 의 서브에이전트 프록시와 하위 명령 찾기, 그 시험과 문서(`commands.md` · `api.md` · 도움말 golden).
-- 두 방식을 함께 두지 않는다. mod 를 모르는 옛 claude 에서는 서브에이전트 줄이 보이지 않는다(사용자에게 알렸고 허락받은 방식이다). `--settings` 에 새 훅 이름을 넣지 않는 규칙은 그대로다.
-- 시험: `scripts/test-agent-mod.sh` 와 `runtime/tests/agentmod/register.test.ts`. mod API 는 스킬 `plugin-authoring` 이 타입 파일을 준다.
-- 실측할 것: 시작할 때의 경고가 사라지는가, 카드에 서브에이전트 줄이 서는가, 끝난 줄이 언제 빠지는가, 사용자가 등록한 `subagentStatusLine` 이 스스로 도는가.
+- 결과는 `SUBAGENT_USAGE_SRS` §3.2 · §5.1 이다. 주입한 mod 가 `$.agent.list()` 를 읽어 `prompt-link` 의 `agents` 줄로 보낸다. 프록시(`otterctl subagent-statusline`)와 그 설정은 지웠다.
+- **주기적으로 읽지 않는다**(사용자 결정 2026-12-24, D-SAU-9: "폴링은 최대한 안쓰기로 했잖아"). 서브에이전트의 시작 · 도구 실행 · 턴의 시작과 끝에만 읽고, 값이 바뀔 때만 보낸다. 서버는 15초 기한 대신 그 탭의 mod 연결이 있을 때만 목록을 보인다(FR-SAU-12).
+- 실측할 것(TC-SAU-10, B 와 함께): 시작할 때의 경고가 사라지는가, 카드에 서브에이전트 줄이 서는가, 도구를 쓸 때마다 토큰이 바뀌는가, 끝난 줄이 25초 뒤에 빠지는가, 사용자가 등록한 `subagentStatusLine` 이 스스로 도는가, 서버를 다시 띄운 뒤 목록이 돌아오는가.
 
 ### B. 진짜 claude 실측
 
@@ -29,9 +23,9 @@
 - 잴 것: 아래 「진짜 claude 실측」 행(V-TDO-2·4·5, FR-TDO-53, `STILL_MAX`, `todo delegate` 전체), V-ASR-7, 「2번의 남은 실측」 의 1 · 3, A 의 실측. 텔레그램은 사용자의 봇이 필요해 하지 않는다.
 - 끝나면 자기가 띄운 인스턴스를 내리고 링크를 지운다. 결과는 각 SRS 에 적는다.
 
-### C. 작은 것
+### C. 작은 것 — 끝남(2026-12-24)
 
-- `docs/external/getting-started.md:310` 의 "통신은 평문 HTTP 그대로입니다" 가 옛 설명이다. HTTPS 도 같은 포트에서 받는다(`SECURITY.md` §4-1). 다른 두 곳은 `1e47b092` 에서 고쳤다.
+- `docs/external/getting-started.md` 의 평문 HTTP 설명을 고쳤다.
 
 끝나면 사용자에게 보고한다. 하지 않은 것: push · 운영 반영 · 이슈 트리 삭제 · 텔레그램 실측 · V-CMK-9.
 

@@ -14,6 +14,7 @@
 
 - **사용자가 Esc 나 Ctrl+C 로 멈춘 에이전트를 다른 에이전트의 메시지가 곧바로 깨우지 않습니다.** 메시지와 채팅 알림은 다음 턴이 끝난 뒤 전달됩니다. 보낸 쪽은 `전달 보류` 를 봅니다.
 - `otterctl wait --for done` 은 상대의 턴이 중단되면 종료 코드 6 으로 곧바로 끝납니다. 이전에는 시간 초과(4)까지 기다리거나 `blocked`(5)로 끝났습니다.
+- **서브에이전트의 모델과 맥락 사용량을 `subagentStatusLine` 대신 주입한 mod 로 읽습니다.** `otterctl subagent-statusline` 은 없어졌습니다. 직접 등록한 `subagentStatusLine` 은 Claude Code 가 그대로 실행합니다. 갱신 전에 띄운 claude 와 mod 를 모르는 옛 claude 에서는 이 값이 보이지 않습니다.
 
 ### 고침
 

@@ -53,7 +53,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [ACTIVITY_RUNS_REFRESH_SRS.md](./ACTIVITY_RUNS_REFRESH_SRS.md) | **Activity 패널 Runs 구역의 갱신** (IEEE 29148, `FR-ARR-*`). 상태: 승인·구현완료 |
 | [UX_BATCH11_SRS.md](./UX_BATCH11_SRS.md) | **UX 묶음 11 — 터미널 복사·붙여넣기 · 파일 경로 링크 · 끊긴 동안의 입력 · 주의 맥박 합성 · 모바일 터치 스크롤** (IEEE 29148, `FR-MTS-*`). 상태: 승인·구현완료 |
 | [RUN_VIEW_LIVE_SRS.md](./RUN_VIEW_LIVE_SRS.md) | **Run 대시보드의 즉시 갱신** (IEEE 29148, `FR-RLV-*`). 상태: 승인·구현완료 |
-| [SUBAGENT_USAGE_SRS.md](./SUBAGENT_USAGE_SRS.md) | **서브에이전트 사용량 — subagentStatusLine 프록시와 Activity 카드** (IEEE 29148, `FR-SAU-*`). 상태: 승인·구현완료 |
+| [SUBAGENT_USAGE_SRS.md](./SUBAGENT_USAGE_SRS.md) | **서브에이전트 사용량 — mod 의 보고와 Activity 카드** (IEEE 29148, `FR-SAU-*`). 상태: 승인·구현완료 |
 | [EDITOR_LINK_LSP_SRS.md](./EDITOR_LINK_LSP_SRS.md) | **편집기 링크 이동 · Markdown 언어 서버 교체 · 스크롤바 표식 · LSP 대화상자 테마** (IEEE 29148, `FR-ELS-*`). 상태: 승인·구현중 — 남은 것: 수동 검증 V-ELS-11·12 (실서버), e2e 스크린 V-ELS-10 |
 | [WORKTREE_REMOVE_ALL_SRS.md](./WORKTREE_REMOVE_ALL_SRS.md) | **Worktrees 탭 — 모든 worktree 의 제거** (IEEE 29148, `FR-WRA-*`). 상태: 승인·구현완료 |
 | [OWNER_HANDBACK_SRS.md](./OWNER_HANDBACK_SRS.md) | **소유권은 떠난 자리로 돌아간다 — 주인 없는 창의 복귀** (IEEE 29148, `FR-OHB-*`). 상태: 폐기 |

@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { AgentInfo, On } from 'claude-code'
 
 type Piece = { stream: 'stdout'; text: string } | { exit: { code: number | null; signal: null } }
 
@@ -27,8 +27,23 @@ const link = (on: On, runs: Piece[][]) => {
     return { value: undefined } as never
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  return { opened, sent }
+  const agents = { now: [] as AgentInfo[], reads: 0, isBroken: false }
+  on('agent.list', () => {
+    agents.reads += 1
+    if (agents.isBroken) throw new Error('no list')
+    return { value: agents.now } as never
+  })
+  on('classic.SubagentStart', () => ({}) as never)
+  on('classic.SubagentStop', () => ({}) as never)
+  on('classic.PostToolUse', () => ({}) as never)
+  on('classic.PostToolUseFailure', () => ({}) as never)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  return { opened, sent, agents }
 }
+
+const agentsIn = (sent: unknown[]) => sent.filter(m => (m as { t: string }).t === 'agents')
+const promptsIn = (sent: unknown[]) => sent.filter(m => (m as { t: string }).t !== 'agents')
 
 test('submits what the link offers and returns the result', async ($, on) => {
   const clock = mock.clock(on)
@@ -43,7 +58,7 @@ test('submits what the link offers and returns the result', async ($, on) => {
   await clock.settle()
   expect(l.opened).toEqual([['/h/bin/otterctl', 'prompt-link']])
   expect(submitted).toEqual([['a', true], ['b', undefined]])
-  expect(l.sent).toEqual([{ t: 'result', id: '1', result: 'entered' }, { t: 'result', id: '2', result: 'entered' }])
+  expect(promptsIn(l.sent)).toEqual([{ t: 'result', id: '1', result: 'entered' }, { t: 'result', id: '2', result: 'entered' }])
 })
 
 test('joins a line that came in pieces', async ($, on) => {
@@ -54,7 +69,7 @@ test('joins a line that came in pieces', async ($, on) => {
   const l = link(on, [[{ stream: 'stdout', text: whole.slice(0, 9) }, { stream: 'stdout', text: whole.slice(9) }]])
   await $.session.start(START)
   await clock.settle()
-  expect(l.sent).toEqual([{ t: 'result', id: '1', result: 'entered' }])
+  expect(promptsIn(l.sent)).toEqual([{ t: 'result', id: '1', result: 'entered' }])
 })
 
 test('says why a prompt was dropped', async ($, on) => {
@@ -64,7 +79,7 @@ test('says why a prompt was dropped', async ($, on) => {
   const l = link(on, [[line({ t: 'offer', id: '1', text: 'a' })]])
   await $.session.start(START)
   await clock.settle()
-  expect(l.sent).toEqual([{ t: 'result', id: '1', result: 'dropped', reason: 'stopped' }])
+  expect(promptsIn(l.sent)).toEqual([{ t: 'result', id: '1', result: 'dropped', reason: 'stopped' }])
 })
 
 test('reports a broken line and goes on', async ($, on) => {
@@ -74,7 +89,7 @@ test('reports a broken line and goes on', async ($, on) => {
   const l = link(on, [[{ stream: 'stdout', text: 'nope\n' }, line({ t: 'offer', id: '1', text: 'a' })]])
   await $.session.start(START)
   await clock.settle()
-  expect(l.sent).toEqual([{ t: 'error', reason: 'broken line' }, { t: 'result', id: '1', result: 'entered' }])
+  expect(promptsIn(l.sent)).toEqual([{ t: 'error', reason: 'broken line' }, { t: 'result', id: '1', result: 'entered' }])
 })
 
 test('starts the link again after it ends, further apart each time', async ($, on) => {
@@ -118,4 +133,174 @@ test('outside an otterminal tool no link is opened', async ($, on) => {
   await $.session.start(START)
   await clock.settle()
   expect(l.opened).toEqual([])
+})
+
+const agent = (over: Partial<AgentInfo> = {}): AgentInfo => ({
+  id: 'a1',
+  description: 'find it',
+  type: 'Explore',
+  status: 'running',
+  taskStatus: 'running',
+  kind: 'local_agent',
+  label: 'secret',
+  startTime: 7,
+  cwd: '/w',
+  model: 'claude-haiku-5-5',
+  contextWindowSize: 200_000,
+  tokenCount: 10,
+  tokenSamples: [10],
+  hasRow: true,
+  ...over,
+})
+
+const TASK = {
+  id: 'a1',
+  agentType: 'Explore',
+  status: 'running',
+  description: 'find it',
+  model: 'claude-haiku-5-5',
+  contextWindowSize: 200_000,
+  tokenCount: 10,
+  startTime: 7,
+}
+const STARTED = { agent_id: 'a1', agent_type: 'Explore' }
+const USED = { tool_name: 'Read', tool_input: {}, tool_response: {}, tool_use_id: 'u1' }
+const ANSWERED = { turnId: 'n1', reason: 'answer', text: '', durationMs: 1 } as never
+
+test('tells the agents as the link opens, even none, and again when it opens again', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const l = link(on, [[EXIT], []])
+  const { agents } = l
+  await $.session.start(START)
+  await clock.settle()
+  expect(agentsIn(l.sent)).toEqual([{ t: 'agents', tasks: [] }])
+  agents.now = [agent()]
+  await clock.advance(100)
+  expect(agentsIn(l.sent)).toEqual([{ t: 'agents', tasks: [] }, { t: 'agents', tasks: [TASK] }])
+})
+
+test('reads the agents only when something happens', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const l = link(on, [[]])
+  const { agents } = l
+  await $.session.start(START)
+  await clock.settle()
+  const idle = agents.reads
+  await $.classic.PostToolUse(USED)
+  await clock.advance(600_000)
+  expect(agents.reads).toBe(idle)
+  agents.now = [agent()]
+  await $.classic.SubagentStart(STARTED)
+  await clock.settle()
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [TASK] })
+  const started = agents.reads
+  await clock.advance(600_000)
+  expect(agents.reads).toBe(started)
+  agents.now = [agent({ tokenCount: 20, effort: 'low' })]
+  await $.classic.PostToolUse({ ...USED, agent_id: 'a1', agent_type: 'Explore' })
+  await clock.settle()
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [{ ...TASK, tokenCount: 20, effort: 'low' }] })
+  const { length } = l.sent
+  await $.classic.PostToolUse({ ...USED, agent_id: 'a1', agent_type: 'Explore' })
+  await clock.settle()
+  expect(l.sent.length).toBe(length)
+})
+
+test('an agent listed only after its start is told when its turn starts', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const l = link(on, [[]])
+  const { agents } = l
+  await $.session.start(START)
+  await $.classic.SubagentStart(STARTED)
+  await clock.settle()
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [] })
+  agents.now = [agent()]
+  await $.turn.start({ text: '', turnId: 'n1', agentId: 'a1' })
+  await clock.settle()
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [TASK] })
+})
+
+test('an end the list shows late is told a second later, and the row goes after 25 seconds', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const l = link(on, [[]])
+  const { agents } = l
+  agents.now = [agent()]
+  await $.session.start(START)
+  await clock.settle()
+  await $.classic.SubagentStop({ ...STARTED, stop_hook_active: false, agent_transcript_path: '' })
+  await clock.settle()
+  agents.now = [agent({ taskStatus: 'completed', status: 'completed' })]
+  await clock.advance(1_000)
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [{ ...TASK, status: 'completed' }] })
+  await clock.advance(24_000)
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [{ ...TASK, status: 'completed' }] })
+  await clock.advance(1_000)
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [] })
+  const { reads } = agents
+  await clock.advance(600_000)
+  expect(agents.reads).toBe(reads)
+})
+
+test('an agent that runs again stays', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const l = link(on, [[]])
+  const { agents } = l
+  agents.now = [agent({ taskStatus: 'failed', status: 'failed' })]
+  await $.session.start(START)
+  await clock.settle()
+  await clock.advance(10_000)
+  agents.now = [agent()]
+  await $.turn.start({ text: '', turnId: 'n2', agentId: 'a1' })
+  await clock.settle()
+  await clock.advance(60_000)
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [TASK] })
+})
+
+test('the main turn tells an end nothing else told', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const l = link(on, [[]])
+  const { agents } = l
+  agents.now = [agent()]
+  await $.session.start(START)
+  await clock.settle()
+  agents.now = []
+  await $.turn.complete(ANSWERED)
+  await clock.settle()
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [] })
+})
+
+test('a list that cannot be read is told once and read again later', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const l = link(on, [[]])
+  const { agents } = l
+  await $.session.start(START)
+  await clock.settle()
+  agents.isBroken = true
+  await $.classic.SubagentStart(STARTED)
+  await clock.settle()
+  await $.classic.SubagentStart(STARTED)
+  await clock.settle()
+  expect(l.sent.slice(1)).toEqual([{ t: 'error', reason: 'agent list failed' }])
+  agents.isBroken = false
+  agents.now = [agent()]
+  await $.classic.SubagentStart(STARTED)
+  await clock.settle()
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [TASK] })
+})
+
+test('a session nobody sits at reads no agents', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const { agents } = link(on, [])
+  await $.session.start({ ...START, surface: null, isInteractive: false })
+  await $.classic.SubagentStart(STARTED)
+  await clock.settle()
+  expect(agents.reads).toBe(0)
 })

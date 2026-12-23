@@ -113,9 +113,7 @@ async fn records_apply_snapshot_replaces_mirror() {
     let env = tracked_with(&[], |d| d.tools = None);
     let s = &env.srv;
     s.agents.usage.put("old", ToolUsage::default());
-    s.agents
-        .subagents
-        .put("old", None, OffsetDateTime::now_utc());
+    s.agents.subagents.put("old", None);
     lock(&s.agents.migration_unknown_told).insert("old".into());
     env.tr.set_activity("old", "working", "", "");
     let before = env.cmds.published().len();
@@ -164,7 +162,7 @@ async fn records_apply_snapshot_replaces_mirror() {
     assert!(s.agents.usage.get("old").is_none());
     let u = s.agents.usage.get("t1").unwrap();
     assert_eq!((u.usage.effort.as_deref(), u.observed_at), (Some("low"), 5));
-    assert_eq!(s.agents.subagents.get("t1", now).unwrap().len(), 1);
+    assert_eq!(s.agents.subagents.get("t1").unwrap().len(), 1);
     assert_eq!(
         s.agents.sub_acts.list("t1", now)["a1"].agent_type,
         "Explore"
@@ -227,7 +225,7 @@ async fn apply_report_subagent_and_records() {
     );
     let u = env.srv.agents.usage.get("t1").unwrap();
     assert!(u.usage.effort.as_deref() == Some("high") && u.observed_at != 0);
-    assert_eq!(env.srv.agents.subagents.get("t1", now).unwrap().len(), 1);
+    assert_eq!(env.srv.agents.subagents.get("t1").unwrap().len(), 1);
     for key in ["usage/t1", "subagents/t1", "subagentActs/t1"] {
         assert!(sink.value(key).is_some(), "{key} 를 데몬에 되쓰지 않았다");
     }

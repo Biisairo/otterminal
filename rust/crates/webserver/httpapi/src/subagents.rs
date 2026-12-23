@@ -1,7 +1,7 @@
 //! 도구별 서브에이전트 목록과 훅 활동 (Go `handlers_subagents.go`·`handlers_subagent_activity.go`).
 //!
-//! `otterctl subagent-statusline` 이 틱(약 5초)마다 목록을 보낸다. 보일 행이 없으면 틱이 멈추므로,
-//! 받은 지 [`SUBAGENT_STALE`] 이 지난 목록은 없는 것으로 본다 (FR-SAU-12).
+//! `otterctl prompt-link` 가 값이 바뀔 때만 목록을 보낸다. 그 탭의 mod 연결이 있을 때만
+//! 내보낸다 (FR-SAU-12).
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -24,43 +24,22 @@ use crate::httperr::{decode_json_body, http_err, write_json};
 use crate::req::Req;
 use crate::usage::{lock, running_subagents, unix_milli};
 
-/// 목록이 신선한 기한이다 — 틱 셋이다 (FR-SAU-12).
-pub(crate) const SUBAGENT_STALE: Duration = Duration::from_secs(15);
-
-#[derive(Clone)]
-pub(crate) struct SubagentList {
-    pub(crate) tasks: Option<Vec<Subagent>>,
-    pub(crate) observed_at: OffsetDateTime,
-}
-
 fn older_than(now: OffsetDateTime, at: OffsetDateTime, keep: Duration) -> bool {
     (now - at) > keep
 }
 
 #[derive(Default)]
 pub(crate) struct SubagentStore {
-    pub(crate) m: Mutex<HashMap<String, SubagentList>>,
+    pub(crate) m: Mutex<HashMap<String, Vec<Subagent>>>,
 }
 
 impl SubagentStore {
-    pub(crate) fn put(&self, tool_id: &str, tasks: Option<Vec<Subagent>>, at: OffsetDateTime) {
-        lock(&self.m).insert(
-            tool_id.to_owned(),
-            SubagentList {
-                tasks,
-                observed_at: at,
-            },
-        );
+    pub(crate) fn put(&self, tool_id: &str, tasks: Option<Vec<Subagent>>) {
+        lock(&self.m).insert(tool_id.to_owned(), tasks.unwrap_or_default());
     }
 
-    /// now 기준으로 신선한 목록이다. 없거나 기한이 지났으면 `None` 이다.
-    pub(crate) fn get(&self, tool_id: &str, now: OffsetDateTime) -> Option<Vec<Subagent>> {
-        let m = lock(&self.m);
-        let l = m.get(tool_id)?;
-        if older_than(now, l.observed_at, SUBAGENT_STALE) {
-            return None;
-        }
-        Some(l.tasks.clone().unwrap_or_default())
+    pub(crate) fn get(&self, tool_id: &str) -> Option<Vec<Subagent>> {
+        lock(&self.m).get(tool_id).cloned()
     }
 
     /// live 가 거짓인 도구의 목록을 지우고 지운 수를 돌려준다 (FR-SAU-11).
@@ -307,9 +286,7 @@ impl Server {
         // 사용률·서브에이전트는 방송 없이 바뀐다 — 채널 토픽에 직접 알린다 (C3).
         self.mark_state_topics(crate::state_topics::T_ACTIVITY);
         let now = OffsetDateTime::now_utc();
-        self.agents
-            .subagents
-            .put(&body.tool_id, body.tasks.clone(), now);
+        self.agents.subagents.put(&body.tool_id, body.tasks.clone());
         let rec = agentrec::SubagentList {
             tasks: body.tasks.clone(),
             observed_at: unix_milli(now),
@@ -319,15 +296,19 @@ impl Server {
 
     /// Go `freshSubagents`: 상태 응답에 얹을 목록이다. 비었으면 `None` 이다 (FR-SAU-15).
     pub(crate) fn fresh_subagents(&self, tool_id: &str) -> Option<Vec<Subagent>> {
-        self.agents
-            .subagents
-            .get(tool_id, OffsetDateTime::now_utc())
-            .filter(|t| !t.is_empty())
+        Some(self.listed_subagents(tool_id)).filter(|t| !t.is_empty())
+    }
+
+    pub(crate) fn listed_subagents(&self, tool_id: &str) -> Vec<Subagent> {
+        if !self.inbox.link_state(tool_id).0 {
+            return Vec::new();
+        }
+        self.agents.subagents.get(tool_id).unwrap_or_default()
     }
 
     pub(crate) fn subagents_running(&self, tool_id: &str) -> bool {
         let now = OffsetDateTime::now_utc();
-        let listed = self.agents.subagents.get(tool_id, now).unwrap_or_default();
+        let listed = self.listed_subagents(tool_id);
         let acts = &self.agents.sub_acts;
         acts.drop_stale(tool_id, now, false, &running_subagents(&listed));
         acts.list(tool_id, now)

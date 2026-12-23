@@ -1,5 +1,5 @@
-//! `otterctl statusline`·`subagent-statusline` — Claude Code 의 statusLine 프록시 (FR-SLP-1~8,
-//! FR-SAU-6~8). 받은 값을 서버에 남기고, 같은 입력을 원래 등록된 하위 명령에 그대로 넘긴다.
+//! `otterctl statusline` — Claude Code 의 statusLine 프록시 (FR-SLP-1~8). 받은 값을
+//! 서버에 남기고, 같은 입력을 원래 등록된 하위 명령에 그대로 넘긴다.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -11,7 +11,7 @@ use otter_gocompat::json::{self, RawMessage};
 use otter_shared_agentrec::{self as agentrec, ReportAccount};
 use otter_shared_apipath as apipath;
 use otter_shared_otterenv as otterenv;
-use otter_shared_statusline::{self as statusline, Subagent, Usage};
+use otter_shared_statusline::{self as statusline, Usage};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
@@ -19,17 +19,15 @@ use crate::budgets::SL_REPORT_BUDGET;
 use crate::ctx::{Ctx, Env};
 use crate::report::post_report;
 
-/// otterminal 자신의 statusLine·subagentStatusLine 명령이다 — 하위 명령으로 고르면 재귀다.
-static SL_SELF: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"otterctl["']?\s+(subagent-)?statusline\b"#).expect("고정된 정규식")
-});
+/// otterminal 자신의 statusLine 명령이다 — 하위 명령으로 고르면 재귀다.
+static SL_SELF: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"otterctl["']?\s+statusline\b"#).expect("고정된 정규식"));
 
-/// 하위 명령을 찾는 설정 키다 (D-SAU-5).
+/// 하위 명령을 찾는 설정 키다.
 pub(crate) const STATUS_LINE_KEY: &str = "statusLine";
-pub(crate) const SUBAGENT_STATUS_LINE_KEY: &str = "subagentStatusLine";
 const ENV_CLAUDE_CONFIG_DIR: &str = "CLAUDE_CONFIG_DIR";
 
-/// 두 프록시가 설정을 찾고 보고 대상을 정하는 데 쓰는 환경 값이다.
+/// 프록시가 설정을 찾고 보고 대상을 정하는 데 쓰는 환경 값이다.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SlEnv {
     pub home: String,
@@ -59,9 +57,9 @@ struct SlCommand {
     command: String,
 }
 
-/// otterminal 이 없을 때 Claude Code 가 실행했을 key 의 명령이다 (FR-SLP-4·FR-SAU-7).
+/// otterminal 이 없을 때 Claude Code 가 실행했을 statusLine 명령이다 (FR-SLP-4).
 /// 우선순위: 프로젝트 local → 프로젝트 → 사용자.
-pub(crate) fn statusline_downstream(project_dir: &str, env: &SlEnv, key: &str) -> String {
+pub(crate) fn statusline_downstream(project_dir: &str, env: &SlEnv) -> String {
     let user_dir = if env.config_dir.is_empty() {
         Path::new(&env.home).join(".claude")
     } else {
@@ -89,7 +87,7 @@ pub(crate) fn statusline_downstream(project_dir: &str, env: &SlEnv, key: &str) -
             return String::new();
         }
         if let Some(c) = s
-            .get(key)
+            .get(STATUS_LINE_KEY)
             .and_then(|raw| json::unmarshal::<SlCommand>(&raw.0).ok())
         {
             cmds.push(c);
@@ -137,13 +135,6 @@ struct UsageBody<'a> {
     usage: Usage,
 }
 
-#[derive(Serialize)]
-struct SubagentsBody<'a> {
-    tasks: Vec<Subagent>,
-    #[serde(rename = "toolId")]
-    tool_id: &'a str,
-}
-
 fn read_all(ctx: &mut Ctx<'_>) -> Vec<u8> {
     let mut raw = Vec::new();
     let _ = ctx.inp.read_to_end(&mut raw);
@@ -169,34 +160,7 @@ pub(crate) fn run_otterctl_statusline(ctx: &mut Ctx<'_>, _args: &[String]) -> i3
             SL_REPORT_BUDGET,
         );
     }
-    let cmd = statusline_downstream(&statusline_project_dir(&raw), &env, STATUS_LINE_KEY);
-    sl_pass_through(ctx, &raw, &cmd)
-}
-
-/// 하위 명령이 없으면 아무것도 출력하지 않는다 (FR-SAU-8).
-pub(crate) fn run_otterctl_subagent_statusline(ctx: &mut Ctx<'_>, _args: &[String]) -> i32 {
-    let raw = read_all(ctx);
-    let env = SlEnv::from(ctx.env);
-    if !env.tool_id.is_empty()
-        && let Some(tasks) = statusline::subagents_from_input(&raw)
-    {
-        let body = SubagentsBody {
-            tasks,
-            tool_id: &env.tool_id,
-        };
-        let _ = post_report(
-            ctx.env,
-            agentrec::METHOD_SUBAGENTS,
-            apipath::TOOLS_SUBAGENTS,
-            &body,
-            SL_REPORT_BUDGET,
-        );
-    }
-    let cmd = statusline_downstream(
-        &statusline_project_dir(&raw),
-        &env,
-        SUBAGENT_STATUS_LINE_KEY,
-    );
+    let cmd = statusline_downstream(&statusline_project_dir(&raw), &env);
     sl_pass_through(ctx, &raw, &cmd)
 }
 

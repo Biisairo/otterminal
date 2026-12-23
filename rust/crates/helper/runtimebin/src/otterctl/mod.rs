@@ -66,9 +66,6 @@ fn command(name: &str) -> Option<Command> {
         "agent-context" => Raw(|ctx, _, a| hooks::run_otterctl_agent_context(ctx, a)),
         "ctx-hook" => Raw(|ctx, _, a| hooks::run_otterctl_ctx_hook(ctx, a)),
         "statusline" => Raw(|ctx, _, a| statusline::run_otterctl_statusline(ctx, a)),
-        "subagent-statusline" => {
-            Raw(|ctx, _, a| statusline::run_otterctl_subagent_statusline(ctx, a))
-        }
         "chat-mcp" => Raw(|ctx, _, a| chatmcp::run_otterctl_chat_mcp(ctx, a)),
         "chat-wait" => Raw(|ctx, _, a| hooks::run_otterctl_chat_wait(ctx, a)),
         "prompt-link" => Raw(|ctx, _, a| promptlink::run_otterctl_prompt_link(ctx, a)),

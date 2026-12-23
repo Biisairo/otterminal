@@ -882,10 +882,7 @@ fn claude_settings_hooks_statusline_and_ctx() {
         v["statusLine"]["command"],
         r#""/opt/otter/bin/otterctl" statusline"#
     );
-    assert_eq!(
-        v["subagentStatusLine"]["command"],
-        r#""/opt/otter/bin/otterctl" subagent-statusline"#
-    );
+    assert!(v.get("subagentStatusLine").is_none());
     let hooks = hook_commands(&blob);
     assert_eq!(hooks.len(), 14);
     assert!(hooks.iter().all(|(ev, _)| ev != "Interrupt"));

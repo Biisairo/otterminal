@@ -2,16 +2,13 @@
 //! `activity_usage_test.go`).
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use otter_shared_statusline::{Model, Subagent, Usage};
 use otter_webserver_domain_run::{ContextPolicy, LEVEL_CRITICAL, LEVEL_OK, LEVEL_WARN};
-use time::OffsetDateTime;
 
 use super::attnenv::*;
 use super::fakes::FakeSettings;
 use super::support::*;
-use crate::subagents::SUBAGENT_STALE;
 use crate::usage::{ToolContext, ToolUsage, UsageStore, card_usage_of};
 
 const USAGE_BODY: &str = r#"{"toolId":"p1","usage":{"sessionId":"s1","version":"2.1.318",
@@ -43,6 +40,7 @@ fn p1_env_settings(blob: &str) -> Env {
 
 /// Go `activityUsageServer`: 활동을 보고한 도구 하나.
 fn activity_env(env: Env) -> Env {
+    let _ = env.srv.inbox.attach_link("p1", "l1");
     env.tr.set_activity("p1", "working", "Edit", "app.js");
     env
 }
@@ -172,25 +170,20 @@ async fn activity_carries_subagents() {
 }
 
 #[tokio::test]
-async fn activity_subagents_expire() {
+async fn activity_subagents_last_as_long_as_the_link() {
     let env = activity_env(p1_env());
-    let task = || {
-        Some(vec![Subagent {
-            id: Some("x".into()),
-            ..Subagent::default()
-        }])
+    let task = Subagent {
+        id: Some("x".into()),
+        ..Subagent::default()
     };
-    let stale = SUBAGENT_STALE + Duration::from_secs(1);
-    env.srv
-        .agents
-        .subagents
-        .put("p1", task(), OffsetDateTime::now_utc() - stale);
+    env.srv.agents.subagents.put("p1", Some(vec![task]));
+    assert!(activity_subagents(&env).await.is_some());
+    let crate::inbox::Linked::Wait(n, _rx) = env.srv.inbox.attach_link("p1", "l1") else {
+        panic!("연결이 닫혔다");
+    };
+    env.srv.inbox.detach_link("p1", n);
     assert!(activity_subagents(&env).await.is_none());
-    let fresh = SUBAGENT_STALE - Duration::from_secs(1);
-    env.srv
-        .agents
-        .subagents
-        .put("p1", task(), OffsetDateTime::now_utc() - fresh);
+    let _ = env.srv.inbox.attach_link("p1", "l2");
     assert!(activity_subagents(&env).await.is_some());
 }
 
@@ -226,6 +219,7 @@ async fn subagents_rejects_missing_tool() {
 #[tokio::test]
 async fn status_carries_subagents() {
     let env = p1_env();
+    let _ = env.srv.inbox.attach_link("p1", "l1");
     post(&env.srv, "/api/tools/subagents", SUBAGENTS_BODY).await;
     let r = get(&env.srv, "/api/tools/activity/get?id=p1").await;
     assert_eq!(r.json()["subagents"].as_array().unwrap().len(), 3);
@@ -236,11 +230,10 @@ async fn status_carries_subagents() {
 #[test]
 fn subagent_store_prune() {
     let st = crate::subagents::SubagentStore::default();
-    let now = OffsetDateTime::now_utc();
-    st.put("live", None, now);
-    st.put("dead", None, now);
+    st.put("live", None);
+    st.put("dead", None);
     assert_eq!(st.prune(|id| id == "live"), 1);
-    assert!(st.get("dead", now).is_none() && st.get("live", now).is_some());
+    assert!(st.get("dead").is_none() && st.get("live").is_some());
 }
 
 // ── 활동 카드 요약 (ACTIVITY_CARD_USAGE_SRS) ──

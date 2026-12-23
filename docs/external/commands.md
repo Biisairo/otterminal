@@ -40,7 +40,6 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `otterctl move-window --at <window> <위치> [--to <그룹> \| --ungroup]` | window 순서 바꾸기. 기준이 그룹 안 window 면 그 그룹에 들어간다. `--ungroup` 은 그룹에서 뺀다 |
 | `otterctl move-group --at <그룹> <위치>` | 그룹을 통째로 옮긴다. 빈 그룹은 옮길 수 없다 |
 | `otterctl statusline` | Claude Code 의 statusLine 프록시. otterminal 이 띄운 claude 세션에서 Claude Code 가 부른다 — 사용량을 서버에 남기고, 원래 등록된 statusLine 명령에 같은 입력을 그대로 넘긴다(그 명령은 고치지 않는다). 직접 부를 일은 없다 |
-| `otterctl subagent-statusline` | Claude Code 의 subagentStatusLine 프록시. otterminal 이 띄운 claude 세션에서 Claude Code 가 부른다 — 서브에이전트의 종류·모델·effort·맥락 토큰을 서버에 남기고, 원래 등록된 subagentStatusLine 명령에 같은 입력을 그대로 넘긴다. 원래 명령이 없으면 아무것도 출력하지 않아 Claude Code 의 기본 행이 그대로 보인다. 직접 부를 일은 없다 |
 | `otterctl list-workspace [--json] [--window <substr>] [--tab <substr>]` | 열린 도구 목록 조회. 표준 KEY=VALUE 라인 (아래 박스). ▶ 표시는 현재 포커스. `--window`/`--tab` 으로 이름 필터 (부분 일치·대소문자 무시, AND, 0건이면 rc=1). `--json` 시 JSON 배열 |
 | `otterctl who-am-i [--json]` | 현재 쉘이 속한 탭의 식별 정보. 같은 표준 라인 한 줄. 스크립트에서 `UUID=$(otterctl who-am-i --json \| jq -r .uuid)` 패턴으로 자기 식별 |
 | `otterctl send <action> [json]` | 원시 action 전송 (확장용) |
@@ -71,7 +70,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 
 이 넷은 사람이 직접 치는 명령이 아닙니다. 에이전트의 훅이 부릅니다.
 
-데몬 모드에서 `notify`·`activity`(그리고 `statusline`·`subagent-statusline`)는 보고를 데몬의 보고 소켓(`report.sock`)에 먼저 보냅니다. 서버가 꺼져 있어도 데몬이 기록해 두었다가, 서버가 다시 붙으면 그 상태를 보입니다. 보고 소켓이 없거나(샌드박스 창·옛 데몬) 실패하면 이전처럼 서버에 HTTP 로 보냅니다. 두 시도를 합쳐도 이전 시한을 넘지 않습니다. 보고 소켓은 데몬을 다시 띄워야 생깁니다(`otterminal start`. 교체를 모르는 옛 데몬이면 `otterminal start --refresh-daemon`).
+데몬 모드에서 `notify`·`activity`(그리고 `statusline` 과 `prompt-link` 의 서브에이전트 보고)는 보고를 데몬의 보고 소켓(`report.sock`)에 먼저 보냅니다. 서버가 꺼져 있어도 데몬이 기록해 두었다가, 서버가 다시 붙으면 그 상태를 보입니다. 보고 소켓이 없거나(샌드박스 창·옛 데몬) 실패하면 이전처럼 서버에 HTTP 로 보냅니다. 두 시도를 합쳐도 이전 시한을 넘지 않습니다. 보고 소켓은 데몬을 다시 띄워야 생깁니다(`otterminal start`. 교체를 모르는 옛 데몬이면 `otterminal start --refresh-daemon`).
 
 | 명령 | 설명 |
 |------|------|
@@ -81,7 +80,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `otterctl ctx-hook <agent>` | 설정 `migrationHook`(기본 끔)이 켜져 있고 맥락 사용률이 기준(`migrationHookCtxPct`, 기본 50)의 80% 이상이면 다음 일의 크기를 보고 `/otterminal:migration` 시점을 정하라고 알리고, 85% 이상이면 지금 넘기라고 알립니다. 데몬 모드에서는 노드 망 채팅의 읽지 않은 글 수도 함께 알립니다. 에이전트 훅(PostToolUse·UserPromptSubmit)이 부릅니다 |
 | `otterctl chat-mcp` | 노드 망 채팅의 MCP 서버입니다. 데몬 모드에서 otterminal 탭의 `claude` 를 띄우면 shim 이 주입합니다. 사람이 직접 실행하는 명령이 아닙니다 |
 | `otterctl chat-wait` | 예전 깨움 훅입니다. 아무 일도 하지 않고 0 으로 끝납니다. 갱신 전에 뜬 claude 세션이 부를 수 있어 남겨 두었습니다. 받은 글은 `prompt-link` 가 넘깁니다 |
-| `otterctl prompt-link` | 받은 글을 `claude` 의 프롬프트로 넘기는 연결입니다. otterminal 탭에서 `claude` 를 띄우면 shim 이 주입한 mod 가 실행합니다. 서버가 끊기면 다시 잇고, `claude` 가 끝나면 함께 끝납니다. 사람이 직접 실행하는 명령이 아닙니다 |
+| `otterctl prompt-link` | 받은 글을 `claude` 의 프롬프트로 넘기고, 서브에이전트의 종류·모델·effort·맥락 토큰을 서버에 보고하는 연결입니다. otterminal 탭에서 `claude` 를 띄우면 shim 이 주입한 mod 가 실행합니다. 서버가 끊기면 다시 잇고, `claude` 가 끝나면 함께 끝납니다. 사람이 직접 실행하는 명령이 아닙니다 |
 
 #### 파일·URL 열기
 

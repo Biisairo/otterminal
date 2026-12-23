@@ -173,6 +173,7 @@ async fn subagent_activity_broadcasts() {
 #[tokio::test]
 async fn activity_merges_subagent_activity() {
     let env = p1();
+    let _ = env.srv.inbox.attach_link("p1", "l1");
     env.tr.set_activity("p1", "working", "Edit", "app.js");
     post(
         &env.srv,

@@ -406,8 +406,6 @@ pub(crate) fn write_activity_hooks(s: &InstallSpec) -> io::Result<()> {
         "hooks": hooks,
         // FR-SLP-1: statusLine 프록시.
         "statusLine": {"type": "command", "command": s.hook_command(&["statusline"])},
-        // FR-SAU-5: 서브에이전트 값의 프록시.
-        "subagentStatusLine": {"type": "command", "command": s.hook_command(&["subagent-statusline"])},
     });
     write_json(&s.dir.join(HOOKS_FILE), &settings)
 }

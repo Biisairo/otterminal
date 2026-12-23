@@ -1,6 +1,6 @@
 //! 에이전트 훅(activity·agent-context·ctx-hook)과 statusLine 프록시의 시험. Go
 //! `otterctl_activity*_test.go`·`otterctl_ctxhook_test.go`·`otterctl_statusline*_test.go`·
-//! `otterctl_subagent_statusline_test.go`·`report_socket_test.go`·`hook_budget_test.go` 를 옮겼다.
+//! `report_socket_test.go`·`hook_budget_test.go` 를 옮겼다.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
@@ -23,8 +23,7 @@ use crate::otterctl::hooks::{
 };
 use crate::otterctl::notify::report_notify_activity;
 use crate::otterctl::statusline::{
-    STATUS_LINE_KEY, SUBAGENT_STATUS_LINE_KEY, SlEnv, run_otterctl_statusline,
-    run_otterctl_subagent_statusline, statusline_account, statusline_downstream,
+    STATUS_LINE_KEY, SlEnv, run_otterctl_statusline, statusline_account, statusline_downstream,
     statusline_project_dir,
 };
 
@@ -766,10 +765,6 @@ const SL_SAMPLE: &str = r#"{"session_id":"c009","transcript_path":"/Users/x/.cla
 "rate_limits":{"five_hour":{"used_percentage":12.5,"resets_at":1793860000},"seven_day":{"used_percentage":40,"resets_at":null}},
 "exceeds_200k_tokens":false,"fast_mode":false,"thinking":{"enabled":true},"secret_new_field":"leak?"}"#;
 
-const SSL_SAMPLE: &str = r#"{"session_id":"9cfd","transcript_path":"/Users/x/t.jsonl","cwd":"PROJ","columns":80,
-"tasks":[{"id":"a3b7","agentType":"Explore","status":"running","label":"secret","model":"claude-haiku-5-5",
-"contextWindowSize":1000000,"tokenCount":19250,"startTime":1794204238088}]}"#;
-
 fn sl_env(home: &Path) -> SlEnv {
     SlEnv {
         home: home.to_string_lossy().into_owned(),
@@ -790,15 +785,15 @@ fn statusline_downstream_precedence() {
     let env = sl_env(home.path());
     let k = STATUS_LINE_KEY;
     write_setting(&home.path().join(".claude/settings.json"), k, "user-cmd");
-    assert_eq!(statusline_downstream(projs, &env, k), "user-cmd");
+    assert_eq!(statusline_downstream(projs, &env), "user-cmd");
     write_setting(&proj.path().join(".claude/settings.json"), k, "proj-cmd");
-    assert_eq!(statusline_downstream(projs, &env, k), "proj-cmd");
+    assert_eq!(statusline_downstream(projs, &env), "proj-cmd");
     write_setting(
         &proj.path().join(".claude/settings.local.json"),
         k,
         "local-cmd",
     );
-    assert_eq!(statusline_downstream(projs, &env, k), "local-cmd");
+    assert_eq!(statusline_downstream(projs, &env), "local-cmd");
     let cfg = tempfile::tempdir().unwrap();
     write_setting(&cfg.path().join("settings.json"), k, "cfg-cmd");
     let other = tempfile::tempdir().unwrap();
@@ -807,7 +802,7 @@ fn statusline_downstream_precedence() {
         ..env.clone()
     };
     assert_eq!(
-        statusline_downstream(other.path().to_str().unwrap(), &env2, k),
+        statusline_downstream(other.path().to_str().unwrap(), &env2),
         "cfg-cmd"
     );
     write_setting(
@@ -815,7 +810,7 @@ fn statusline_downstream_precedence() {
         k,
         "otterctl statusline",
     );
-    assert_eq!(statusline_downstream(projs, &env, k), "proj-cmd");
+    assert_eq!(statusline_downstream(projs, &env), "proj-cmd");
 }
 
 #[test]
@@ -833,48 +828,7 @@ fn statusline_downstream_disable_all_hooks() {
         "proj-cmd",
     );
     assert_eq!(
-        statusline_downstream(
-            proj.path().to_str().unwrap(),
-            &sl_env(home.path()),
-            STATUS_LINE_KEY
-        ),
-        ""
-    );
-}
-
-#[test]
-fn subagent_statusline_downstream() {
-    let (home, proj) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let projs = proj.path().to_str().unwrap();
-    let env = sl_env(home.path());
-    let user = home.path().join(".claude/settings.json");
-    std::fs::create_dir_all(user.parent().unwrap()).unwrap();
-    std::fs::write(
-        &user,
-        "{\"statusLine\":{\"type\":\"command\",\"command\":\"main-cmd\"},\n\"subagentStatusLine\":{\"type\":\"command\",\"command\":\"sub-cmd\"}}",
-    )
-    .unwrap();
-    assert_eq!(
-        statusline_downstream(projs, &env, SUBAGENT_STATUS_LINE_KEY),
-        "sub-cmd"
-    );
-    assert_eq!(
-        statusline_downstream(projs, &env, STATUS_LINE_KEY),
-        "main-cmd"
-    );
-    let local = proj.path().join(".claude/settings.local.json");
-    write_setting(
-        &local,
-        SUBAGENT_STATUS_LINE_KEY,
-        "\"/x/otterctl\" subagent-statusline",
-    );
-    assert_eq!(
-        statusline_downstream(projs, &env, SUBAGENT_STATUS_LINE_KEY),
-        "sub-cmd"
-    );
-    std::fs::write(&local, r#"{"disableAllHooks":true}"#).unwrap();
-    assert_eq!(
-        statusline_downstream(projs, &env, SUBAGENT_STATUS_LINE_KEY),
+        statusline_downstream(proj.path().to_str().unwrap(), &sl_env(home.path())),
         ""
     );
 }
@@ -966,99 +920,6 @@ fn statusline_proxy_server_hang_does_not_block() {
         el < Duration::from_millis(600),
         "서버 지연이 표시를 막았다: {el:?}"
     );
-}
-
-#[cfg(unix)]
-#[test]
-fn subagent_statusline_proxy_pass_through() {
-    let (home, gotd) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let got = gotd.path().join("got.txt");
-    let cmd = format!(
-        "cat > {}; printf '{{\"id\":\"a3b7\",\"content\":\"X\"}}'; exit 3",
-        got.display()
-    );
-    write_setting(
-        &home.path().join(".claude/settings.json"),
-        SUBAGENT_STATUS_LINE_KEY,
-        &cmd,
-    );
-    let srv = TestServer::fixed(200, r#"{"ok":true}"#);
-    let (rc, out, err) = sl_run(
-        run_otterctl_subagent_statusline,
-        &srv,
-        home.path(),
-        "p1",
-        SSL_SAMPLE,
-    );
-    assert_eq!(
-        (rc, out.as_str()),
-        (3, r#"{"id":"a3b7","content":"X"}"#),
-        "{err}"
-    );
-    assert_eq!(std::fs::read_to_string(&got).unwrap(), SSL_SAMPLE);
-}
-
-#[test]
-fn subagent_statusline_reports() {
-    let srv = TestServer::fixed(200, r#"{"ok":true}"#);
-    let home = tempfile::tempdir().unwrap();
-    let (rc, out, _) = sl_run(
-        run_otterctl_subagent_statusline,
-        &srv,
-        home.path(),
-        "p1",
-        SSL_SAMPLE,
-    );
-    assert_eq!((rc, out.as_str()), (0, ""));
-    let reqs = srv.requests();
-    assert_eq!(reqs.len(), 1);
-    assert_eq!(reqs[0].path(), apipath::TOOLS_SUBAGENTS);
-    let body = String::from_utf8_lossy(&reqs[0].body).into_owned();
-    assert!(body.starts_with(r#"{"tasks":[{"id":"a3b7""#), "{body}");
-    assert!(body.ends_with(r#""toolId":"p1"}"#), "{body}");
-    assert!(
-        !body.contains("secret") && !body.contains("/Users/x"),
-        "{body}"
-    );
-}
-
-#[test]
-fn subagent_statusline_reports_empty() {
-    let srv = TestServer::fixed(200, r#"{"ok":true}"#);
-    let home = tempfile::tempdir().unwrap();
-    sl_run(
-        run_otterctl_subagent_statusline,
-        &srv,
-        home.path(),
-        "p1",
-        r#"{"tasks":[]}"#,
-    );
-    let reqs = srv.requests();
-    assert_eq!(
-        String::from_utf8_lossy(&reqs[0].body),
-        r#"{"tasks":[],"toolId":"p1"}"#
-    );
-}
-
-#[test]
-fn subagent_statusline_no_report() {
-    let srv = TestServer::fixed(200, r#"{"ok":true}"#);
-    let home = tempfile::tempdir().unwrap();
-    sl_run(
-        run_otterctl_subagent_statusline,
-        &srv,
-        home.path(),
-        "",
-        SSL_SAMPLE,
-    );
-    sl_run(
-        run_otterctl_subagent_statusline,
-        &srv,
-        home.path(),
-        "p1",
-        r#"{"session_id":"x"}"#,
-    );
-    assert!(srv.requests().is_empty());
 }
 
 fn write_claude_json(dir: &Path, body: &str) {
@@ -1227,16 +1088,9 @@ fn statusline_via_socket() {
     let home = tempfile::tempdir().unwrap();
     env.set("HOME", home.path().to_str().unwrap());
     run_with(&env, run_otterctl_statusline, &[], SL_SAMPLE.as_bytes());
-    run_with(
-        &env,
-        run_otterctl_subagent_statusline,
-        &[],
-        SSL_SAMPLE.as_bytes(),
-    );
     let got = sock.got();
-    assert_eq!(got.len(), 2);
+    assert_eq!(got.len(), 1);
     assert_eq!(got[0].method, agentrec::METHOD_USAGE);
-    assert_eq!(got[1].method, agentrec::METHOD_SUBAGENTS);
     assert!(srv.requests().is_empty());
 }
 

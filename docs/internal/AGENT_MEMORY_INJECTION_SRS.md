@@ -34,7 +34,7 @@ otterminal 탭에서 실행한 claude 에 otterminal 이 정한 CLAUDE.md 를 �
 | **agent-memory** | `$OTTERMINAL_HOME/bin/agent-memory/`. 주입 메모리 하나만 든 폴더 |
 | **주입 메모리** | `agent-memory/CLAUDE.md`. otterminal 탭의 claude 가 사용자 CLAUDE.md 에 더해 읽는 메모리 파일 |
 | **추가 폴더 메모리** | Claude Code 가 `--add-dir` 로 받은 폴더의 CLAUDE.md 를 메모리로 읽는 동작. 환경 변수 `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` 일 때만 켜진다. D-AMI-1 로 쓰지 않는다 |
-| **훅 전용 명령** | Claude Code 나 셸 훅이 부르는 `otterctl` 명령. `notify`·`activity`·`agent-context`·`ctx-hook`·`statusline`·`subagent-statusline` |
+| **훅 전용 명령** | Claude Code 나 셸 훅이 부르는 `otterctl` 명령. `notify`·`activity`·`agent-context`·`ctx-hook`·`statusline` |
 
 ### 1.4 참고 (References)
 

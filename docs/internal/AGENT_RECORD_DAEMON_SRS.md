@@ -168,7 +168,7 @@
 - **FR-ARD-20** 데몬은 서버 연결 소켓과 **다른** 보고 소켓(`report.sock`, 같은 0700 폴더)을 연다. 이 소켓은 연결을 동시에 받고, 연결마다 요청 하나를 처리한 뒤 닫는다.
 - **FR-ARD-21** 보고 소켓이 받는 메서드는 넷뿐이다: `report.activity`·`report.usage`·`report.subagents`·`report.notify`. 그 밖은 오류로 답한다. 본문은 지금의 HTTP 본문과 같다.
 - **FR-ARD-22** 보고의 `toolId` 가 데몬의 살아 있는 도구가 아니면 거절한다. 받은 보고는 FR-ARD-10 의 기록에 쓰고, **보고 자체**를 push `report` 로 서버에 넘긴다. 보고로 바뀐 기록을 따로 push 하지 않는다 — 그 이유는 §3.2a 에 있다. 알람 판정(done·waiting 파생)은 단계 3 전에는 서버가 push 를 받고 한다.
-- **FR-ARD-23** `otterctl activity`·`statusline`·`subagent-statusline`·`notify` 는 보고 소켓에 **먼저** 보낸다. 보고 소켓이 없거나(직접 모드·샌드박스·옛 데몬) 실패하면 지금처럼 서버 HTTP 로 보낸다. 두 시도의 합이 종전 시한(`hookBudget`·`slReportBudget`)을 넘지 않는다.
+- **FR-ARD-23** `otterctl activity`·`statusline`·`notify` 와 `prompt-link` 의 서브에이전트 보고(이전: `subagent-statusline`)는 보고 소켓에 **먼저** 보낸다. 보고 소켓이 없거나(직접 모드·샌드박스·옛 데몬) 실패하면 지금처럼 서버 HTTP 로 보낸다. 두 시도의 합이 종전 시한(`hookBudget`·`slReportBudget`)을 넘지 않는다.
 - **FR-ARD-24** 서버의 HTTP 보고 종단(`/api/tools/activity/set`·`usage`·`subagents`·`attention/set`)은 그대로 둔다. 데몬이 `records` 를 말하면 FR-ARD-11 로 데몬에 먼저 쓴다. 샌드박스 창의 보고가 이 길로 데몬에 닿는다.
 - **FR-ARD-25** 서버가 꺼져 있어도 데몬은 보고를 받아 기록한다. 서버가 다시 붙으면 FR-ARD-13 의 스냅샷이 그 결과를 싣는다. 그동안의 알람은 울리지 않는다.
 

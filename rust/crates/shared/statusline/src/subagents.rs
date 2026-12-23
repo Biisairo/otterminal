@@ -6,7 +6,7 @@ use crate::{num_at, str_at};
 /// 한 보고에 싣는 서브에이전트의 최대 수다 (SUBAGENT_USAGE_SRS FR-SAU-4).
 pub const SUBAGENT_MAX_TASKS: usize = 32;
 
-/// subagentStatusLine 입력의 `tasks` 원소에서 내보내도 되는 값 전부다 (FR-SAU-1·2).
+/// `prompt-link` 의 `agents` 줄에 든 `tasks` 원소에서 내보내도 되는 값 전부다 (FR-SAU-1·2).
 /// `label` 과 경로(`cwd`)는 나가지 않는다 (FR-SAU-3). `effort` 는 글자이면 `effort`, 수이면 `effortBudget` 이다.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename = "statusline.Subagent")]
@@ -40,7 +40,7 @@ struct TasksIn {
     tasks: Option<Vec<Value>>,
 }
 
-/// subagentStatusLine 입력의 `tasks` 에서 허용 목록의 값만 꺼낸다. `tasks` 가 배열이 아니면
+/// `agents` 줄의 `tasks` 에서 허용 목록의 값만 꺼낸다. `tasks` 가 배열이 아니면
 /// `None` 이다. 빈 배열은 빈 목록이다. id 가 없는 원소는 버리고, 앞에서부터
 /// [`SUBAGENT_MAX_TASKS`] 개만 싣는다.
 pub fn subagents_from_input(raw: &[u8]) -> Option<Vec<Subagent>> {

@@ -458,11 +458,7 @@ impl Server {
         snap.into_iter()
             .map(|a| {
                 let (c, u) = self.tool_usage_view(&a.tool_id);
-                let subs = self
-                    .agents
-                    .subagents
-                    .get(&a.tool_id, now)
-                    .unwrap_or_default();
+                let subs = self.listed_subagents(&a.tool_id);
                 let busy = a.state == activity::WORKING || a.state == activity::WAITING;
                 self.agents
                     .sub_acts

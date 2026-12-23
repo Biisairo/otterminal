@@ -4,7 +4,9 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use otter_gocompat::json;
+use otter_shared_agentrec as agentrec;
 use otter_shared_apipath as apipath;
+use otter_shared_statusline::{self as statusline, Subagent};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -14,6 +16,7 @@ use crate::budgets::{HOOK_BUDGET, INBOX_REWAIT_FIRST, INBOX_REWAIT_MAX, PROMPT_W
 use crate::ctx::{Ctx, Env, outf};
 use crate::helptext::OTTERCTL_PROMPT_LINK_HELP;
 use crate::http::{base_url, http_get_within, http_post_json_within, is_2xx, self_tool_id};
+use crate::report::post_report;
 
 const SERVER_ERROR: u16 = 500;
 
@@ -52,6 +55,14 @@ enum FromMod {
     Error {
         reason: String,
     },
+    Agents,
+}
+
+#[derive(Serialize)]
+struct AgentsBody<'a> {
+    tasks: Vec<Subagent>,
+    #[serde(rename = "toolId")]
+    tool_id: &'a str,
 }
 
 enum Event {
@@ -81,9 +92,10 @@ pub(crate) fn serve_link(
     let (events, inbox) = mpsc::channel();
     let (results, posts) = mpsc::channel();
     {
-        let (events, tool, link) = (events.clone(), tool.to_owned(), link.clone());
+        let (env, events) = (env.clone(), events.clone());
+        let (tool, link) = (tool.to_owned(), link.clone());
         thread::spawn(move || {
-            read_mod(inp, &tool, &link, &results);
+            read_mod(&env, inp, &tool, &link, &results);
             let _ = events.send(Event::StdinClosed);
         });
     }
@@ -115,7 +127,7 @@ fn link_name() -> String {
     format!("{}-{nanos}", std::process::id())
 }
 
-fn read_mod(inp: impl Read, tool: &str, link: &str, results: &Sender<Value>) {
+fn read_mod(env: &Env, inp: impl Read, tool: &str, link: &str, results: &Sender<Value>) {
     for line in BufReader::new(inp).lines() {
         let Ok(line) = line else {
             return;
@@ -125,12 +137,29 @@ fn read_mod(inp: impl Read, tool: &str, link: &str, results: &Sender<Value>) {
                 json!({"id": tool, "link": link, "offer": id, "result": result, "reason": reason})
             }
             Ok(FromMod::Error { reason }) => json!({"id": tool, "link": link, "error": reason}),
+            Ok(FromMod::Agents) => {
+                report_agents(env, tool, line.as_bytes());
+                continue;
+            }
             Err(_) => continue,
         };
         if results.send(body).is_err() {
             return;
         }
     }
+}
+
+fn report_agents(env: &Env, tool_id: &str, line: &[u8]) {
+    let Some(tasks) = statusline::subagents_from_input(line) else {
+        return;
+    };
+    let _ = post_report(
+        env,
+        agentrec::METHOD_SUBAGENTS,
+        apipath::TOOLS_SUBAGENTS,
+        &AgentsBody { tasks, tool_id },
+        HOOK_BUDGET,
+    );
 }
 
 fn post_results(env: &Env, posts: &Receiver<Value>) {

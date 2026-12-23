@@ -538,6 +538,7 @@ test.describe('Agent card subagent rows', () => {
 
     expect(await setActivity(page, pid, 'done', '', 'app.js')).toBe(200);
     const status = await page.evaluate(async (toolId) => {
+      void fetch(`/api/tools/prompt/wait?id=${encodeURIComponent(toolId!)}&link=e2e`).catch(() => undefined);
       const r = await fetch('/api/tools/subagents', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -591,6 +592,7 @@ test.describe('Activity subagent views and usage limits', () => {
       const post = (url: string, body: unknown) => fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       }).then((r) => r.status);
+      void fetch(`/api/tools/prompt/wait?id=${encodeURIComponent(toolId!)}&link=e2e`).catch(() => undefined);
       return [
         await post('/api/tools/subagents', { toolId, tasks: [
           { id: 'a1', agentType: 'Explore', status: 'running', model: 'claude-haiku-5-5', effort: 'low',

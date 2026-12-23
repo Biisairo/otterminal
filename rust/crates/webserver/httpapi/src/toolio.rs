@@ -165,9 +165,11 @@ impl Server {
             Linked::Closed => return write_json(&PromptWaitResp::closed()),
             Linked::Wait(n, rx) => (n, rx),
         };
+        self.mark_state_topics(crate::state_topics::T_ACTIVITY);
         tokio::select! {
             _ = r.ctx.cancelled() => {
                 self.inbox.detach_link(&tool_id, n);
+                self.mark_state_topics(crate::state_topics::T_ACTIVITY);
                 write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "canceled")
             }
             got = rx => match got {

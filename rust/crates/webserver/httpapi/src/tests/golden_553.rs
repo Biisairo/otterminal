@@ -27,7 +27,8 @@ fn mask(s: &str) -> String {
         r#""(updatedAt|observedAt|waitedMs|resetsInSec|quietMs|lastOutputAt|seq)":-?[0-9.e+]+"#,
     )
     .unwrap();
-    re.replace_all(s, r#""$1":N"#).into_owned()
+    re.replace_all(s, r#""$1":N"#)
+        .replace(r#","linked":true"#, "")
 }
 
 fn dump(m: &str, p: &str, r: &Resp) -> String {
@@ -53,6 +54,7 @@ async fn golden_553() {
         ..FakeSettings::default()
     });
     let env = tracked_with(&["p1"], move |d| d.settings = Some(st));
+    let _ = env.srv.inbox.attach_link("p1", "l1");
     let d2 = tempfile::tempdir().unwrap();
     let nosrv = server(d2.path(), Deps::default());
     let srv = &env.srv;
