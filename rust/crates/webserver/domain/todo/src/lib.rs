@@ -9,6 +9,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+pub use notice::GO_ON;
 pub use store::Store;
 
 pub const FILE_NAME: &str = otter_shared_otterenv::TODOS_FILE;
@@ -63,6 +64,7 @@ pub struct Todo {
     pub items: Vec<Item>,
     pub pending: Vec<Change>,
     pub sent: Vec<Change>,
+    pub auto_off: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

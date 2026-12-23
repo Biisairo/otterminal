@@ -8,7 +8,7 @@ use super::support::*;
 
 const CHANGE: &str = "/api/todos/change";
 
-fn env() -> Env {
+pub(super) fn env() -> Env {
     tracked(&["p1", "p2"])
 }
 
@@ -20,12 +20,12 @@ async fn from_screen(env: &Env, body: &Value) -> Resp {
     call(&env.srv, "POST", CHANGE, &headers, &body.to_string(), LOCAL).await
 }
 
-async fn change(env: &Env, body: Value) -> (u16, Value) {
+pub(super) async fn change(env: &Env, body: Value) -> (u16, Value) {
     let r = from_screen(env, &body).await;
     (r.status, r.json())
 }
 
-async fn add(env: &Env, from: &str, title: &str) -> Value {
+pub(super) async fn add(env: &Env, from: &str, title: &str) -> Value {
     let (status, v) = change(
         env,
         json!({"id": "p1", "from": from, "op": "add", "title": title}),
@@ -35,13 +35,13 @@ async fn add(env: &Env, from: &str, title: &str) -> Value {
     v
 }
 
-async fn list(env: &Env) -> Value {
+pub(super) async fn list(env: &Env) -> Value {
     let r = get(&env.srv, "/api/todos?id=p1").await;
     assert_eq!(r.status, 200, "{}", r.body);
     r.json()
 }
 
-async fn report(env: &Env, state: &str, extra: &str) {
+pub(super) async fn report(env: &Env, state: &str, extra: &str) {
     let r = post(
         &env.srv,
         "/api/tools/activity/set",
@@ -51,7 +51,7 @@ async fn report(env: &Env, state: &str, extra: &str) {
     assert_eq!(r.status, 200, "{}", r.body);
 }
 
-async fn offer(env: &Env) -> Option<Value> {
+pub(super) async fn offer(env: &Env) -> Option<Value> {
     let wait = get(&env.srv, "/api/tools/prompt/wait?id=p1&link=a");
     let r = tokio::time::timeout(Duration::from_millis(300), wait)
         .await
@@ -60,13 +60,13 @@ async fn offer(env: &Env) -> Option<Value> {
     Some(r.json()["offer"].clone())
 }
 
-async fn settle(env: &Env, offer: &Value, result: &str) {
+pub(super) async fn settle(env: &Env, offer: &Value, result: &str) {
     let body = json!({"id": "p1", "link": "a", "offer": offer["id"], "result": result});
     let r = post(&env.srv, "/api/tools/prompt/result", &body.to_string()).await;
     assert_eq!(r.status, 200, "{}", r.body);
 }
 
-fn text(offer: &Value) -> &str {
+pub(super) fn text(offer: &Value) -> &str {
     offer["text"].as_str().unwrap_or_default()
 }
 
@@ -93,7 +93,8 @@ async fn a_user_edit_reaches_an_idle_claude_as_the_user() {
     assert_eq!(list(&env).await["undelivered"], false);
     report(&env, "working", "").await;
     report(&env, "done", "").await;
-    assert!(offer(&env).await.is_none(), "두 번 건넸다");
+    let next = offer(&env).await.expect("이어 가게 하지 않았다");
+    assert!(!text(&next).contains("추가: 로그인 고치기"), "두 번 건넸다");
 }
 
 #[tokio::test]

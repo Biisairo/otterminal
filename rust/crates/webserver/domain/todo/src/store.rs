@@ -8,7 +8,7 @@ use otter_gocompat::json;
 use otter_shared_otterlog::errorf;
 use serde::{Deserialize, Serialize};
 
-use crate::{By, Error, FILE_NAME, Op, Todo, notice, ops};
+use crate::{By, Error, FILE_NAME, Item, Op, Todo, notice, ops};
 
 const SCHEMA_VERSION: i64 = 1;
 const FILE_PERM: u32 = 0o600;
@@ -138,6 +138,31 @@ impl Store {
             .is_some_and(|t| !t.pending.is_empty() && t.sent.is_empty())
     }
 
+    pub fn to_go_on(&self, tool: &str) -> Option<Vec<Item>> {
+        lock(&self.todos)
+            .get(tool)
+            .filter(|t| !t.auto_off && ops::can_go_on(t))
+            .map(|t| t.items.clone())
+    }
+
+    pub fn set_auto(&self, tool: &str, on: bool) -> Result<(), Error> {
+        self.change(|all| {
+            if on {
+                if let Some(t) = all.get_mut(tool) {
+                    t.auto_off = false;
+                }
+                return Ok(());
+            }
+            all.entry(tool.to_owned())
+                .or_insert_with(|| Todo {
+                    tool_id: tool.to_owned(),
+                    ..Todo::default()
+                })
+                .auto_off = true;
+            Ok(())
+        })
+    }
+
     pub fn settle_notice(&self, tool: &str, entered: bool) -> Result<(), Error> {
         let settle = |all: &mut Todos| {
             if let Some(t) = all.get_mut(tool) {
@@ -171,6 +196,7 @@ impl Store {
                 old.items.extend(new.items);
                 old.pending.extend(new.pending);
                 old.sent.extend(new.sent);
+                old.auto_off |= new.auto_off;
             }
             to.clone_into(&mut old.tool_id);
             all.insert(to.to_owned(), old);

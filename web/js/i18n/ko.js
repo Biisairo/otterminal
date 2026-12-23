@@ -44,6 +44,7 @@ I18N.register('ko', {
   'attn.head_idle': '작업이 멈췄습니다',
   'attn.head_interrupted': '작업이 중단됐습니다',
   'attn.head_other': '주의가 필요합니다',
+  'attn.head_todo_stalled': '할 일이 진행되지 않아 멈췄습니다',
   'attn.head_waiting': '입력 대기 중',
   'attn.insecure_note': '평문 HTTP 접속에서는 브라우저가 데스크톱 알림을 막습니다. 이 화면의 토글을 켜도 알림은 오지 않습니다.\n대신 이 환경에서는 사운드가 기본으로 켜지고, 탭 제목의 배지가 대기 중인 도구 수를 계속 보여 줍니다.',
   'attn.no_active_agents': '활동 중인 에이전트 없음 — 터미널에서 에이전트를 띄우면 여기 모입니다',

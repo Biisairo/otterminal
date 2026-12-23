@@ -97,6 +97,7 @@ mod subagents;
 mod telegram_api;
 mod telegram_image;
 mod tls;
+mod todopace;
 mod todos_api;
 mod toolhub;
 mod toolio;

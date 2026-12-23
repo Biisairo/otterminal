@@ -23,6 +23,8 @@ pub const METHOD_USAGE: &str = "report.usage";
 pub const METHOD_SUBAGENTS: &str = "report.subagents";
 pub const METHOD_NOTIFY: &str = "report.notify";
 
+pub const HOOK_STOP_FAILURE: &str = "StopFailure";
+
 /// 보고 소켓 연결 하나의 읽기·쓰기 시한.
 pub const IO_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -105,6 +107,7 @@ pub struct TurnFields {
     pub prompt_id: String,
     pub source: String,
     pub reason: String,
+    pub failed: bool,
 }
 
 impl ActivityReport {
@@ -117,6 +120,7 @@ impl ActivityReport {
             prompt_id: sanitize(&self.prompt_id, TOOL_MAX),
             source: source.to_owned(),
             reason: sanitize(&self.interrupt_reason, TOOL_MAX),
+            failed: self.hook == HOOK_STOP_FAILURE,
         }
     }
 }

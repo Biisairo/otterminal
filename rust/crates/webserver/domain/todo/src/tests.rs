@@ -402,3 +402,46 @@ fn a_removed_todo_is_gone_from_disk() {
     again.load();
     assert!(again.get(T).is_none());
 }
+
+#[test]
+fn going_on_needs_an_item_of_its_own_to_do() {
+    let (_d, s) = store();
+    assert!(s.to_go_on(T).is_none());
+    let a = add(&s, &By::Owner, "a", &[]);
+    add(&s, &By::Owner, "b", &[&a]);
+    let given = |who: &str| Patch {
+        assignee: Some(who.to_owned()),
+        ..Patch::default()
+    };
+    assert_eq!(s.to_go_on(T).unwrap().len(), 2);
+    edit(&s, &By::Owner, &a, given("tool-2")).unwrap();
+    assert!(s.to_go_on(T).is_none(), "맡긴 결과를 기다리지 않았다");
+    edit(&s, &By::Owner, &a, given(T)).unwrap();
+    edit(&s, &By::Owner, &a, to(State::Doing)).unwrap();
+    assert!(s.to_go_on(T).is_some());
+    let blocked = Patch {
+        reason: Some("이유".to_owned()),
+        ..to(State::Blocked)
+    };
+    edit(&s, &By::Owner, &a, blocked).unwrap();
+    assert!(s.to_go_on(T).is_none(), "막힌 항목 뒤를 시작하려 했다");
+    edit(&s, &By::Owner, &a, to(State::Done)).unwrap();
+    assert!(s.to_go_on(T).is_some());
+}
+
+#[test]
+fn the_switch_survives_a_restart_and_a_hand_over() {
+    let (d, s) = store();
+    s.set_auto(T, true).unwrap();
+    assert!(s.get(T).is_none(), "켜는 것만으로 만들었다");
+    s.set_auto(T, false).unwrap();
+    add(&s, &By::Owner, "a", &[]);
+    assert!(s.to_go_on(T).is_none());
+    let again = Store::new(d.path());
+    again.load();
+    assert!(again.to_go_on(T).is_none());
+    again.hand_over(T, "tool-2").unwrap();
+    assert!(again.to_go_on("tool-2").is_none());
+    again.set_auto("tool-2", true).unwrap();
+    assert!(again.to_go_on("tool-2").is_some());
+}

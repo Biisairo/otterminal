@@ -13,6 +13,8 @@ use otter_shared_toolhub::TurnNote;
 use otter_webserver_domain_todo as todo;
 use tokio::sync::oneshot;
 
+use crate::todopace::{Next, Opened, Pace};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Enqueued {
     NoTarget,
@@ -65,6 +67,12 @@ pub(crate) struct Late {
     pub(crate) linked: bool,
 }
 
+#[derive(Debug, Default)]
+pub(crate) struct Heard {
+    pub(crate) late: Vec<Late>,
+    pub(crate) stalled: bool,
+}
+
 struct UserText {
     text: String,
     chat: Option<ChatRef>,
@@ -109,6 +117,7 @@ struct Flight {
     user: Vec<UserText>,
     agent: Vec<String>,
     unread: Option<Unread>,
+    go_on: bool,
     started: bool,
 }
 
@@ -120,6 +129,7 @@ impl Flight {
             .chain(self.todo.iter().map(|t| t.text.clone()))
             .chain(self.agent.iter().cloned())
             .chain(self.unread.map(Unread::text))
+            .chain(self.go_on.then(|| todo::GO_ON.to_owned()))
             .collect::<Vec<_>>()
             .join(BETWEEN)
     }
@@ -139,6 +149,8 @@ struct Slot {
     user: VecDeque<UserText>,
     unread: Option<Unread>,
     todo: bool,
+    go_on: bool,
+    pace: Pace,
     told_rooms: HashSet<String>,
     link: Option<Link>,
     retired: VecDeque<String>,
@@ -223,12 +235,18 @@ impl Slot {
 
     fn hand(&mut self, tool: &str, todos: Option<&Arc<todo::Store>>) {
         self.todo = todos.is_some_and(|t| t.untold(tool));
+        self.go_on = self.go_on && todos.is_some_and(|t| t.to_go_on(tool).is_some());
         let listening = self.link.as_ref().is_some_and(|l| l.tx.is_some());
-        if !listening || !self.may_deliver() || self.is_empty() {
+        if !listening || !self.may_deliver() || (self.is_empty() && !self.go_on) {
             return;
         }
         let todo = self.take_todo(tool, todos);
-        if todo.is_none() && self.user.is_empty() && self.queue.is_empty() && self.unread.is_none()
+        let go_on = self.go_on && todo.is_none() && self.is_empty();
+        if !go_on
+            && todo.is_none()
+            && self.user.is_empty()
+            && self.queue.is_empty()
+            && self.unread.is_none()
         {
             return;
         }
@@ -242,8 +260,10 @@ impl Slot {
             user: std::mem::take(&mut self.user).into(),
             agent: Vec::new(),
             unread: None,
+            go_on,
             started: false,
         };
+        self.go_on = false;
         let from = if f.user.is_empty() && f.todo.is_none() {
             f.agent = std::mem::take(&mut self.queue).into();
             f.unread = self.unread.take();
@@ -251,6 +271,11 @@ impl Slot {
         } else {
             Queue::User
         };
+        self.pace.open(match from {
+            _ if go_on => Opened::GoOn,
+            Queue::Agent => Opened::Message,
+            Queue::User => Opened::Other,
+        });
         infof!(
             None,
             "[inbox] 건넨다 tool={tool} from={from:?} n={}",
@@ -258,6 +283,7 @@ impl Slot {
                 + f.agent.len()
                 + usize::from(f.unread.is_some())
                 + usize::from(f.todo.is_some())
+                + usize::from(f.go_on)
         );
         let sent = tx.send(Some(Offer {
             id: f.id.clone(),
@@ -283,6 +309,8 @@ impl Slot {
             self.queue.push_front(m);
         }
         self.unread = self.unread.or(f.unread);
+        self.go_on |= f.go_on;
+        self.pace.open(Opened::Other);
         if let Some(t) = f.todo {
             t.settle(false);
             self.todo = true;
@@ -303,17 +331,27 @@ impl Slot {
         }
     }
 
-    fn end_turn(&mut self, tool: &str, todos: Option<&Arc<todo::Store>>) {
+    fn end_turn(&mut self, tool: &str, todos: Option<&Arc<todo::Store>>, may_go_on: bool) -> bool {
         self.turn_open = false;
         self.stopped = Stopped::No;
         self.refused = false;
+        let next = if may_go_on {
+            self.pace.turn_ended(todos.and_then(|t| t.to_go_on(tool)))
+        } else {
+            self.pace.open(Opened::Other);
+            Next::Rest
+        };
+        self.go_on = next == Next::GoOn;
         self.hand(tool, todos);
+        next == Next::Stalled
     }
 
     fn interrupt(&mut self, tool: &str, note: &TurnNote<'_>, todos: Option<&Arc<todo::Store>>) {
         self.claude = true;
         self.turn_open = false;
         self.woken = false;
+        self.go_on = false;
+        self.pace.open(Opened::Other);
         self.stopped = if note.by_user() {
             Stopped::ByUser
         } else {
@@ -483,18 +521,26 @@ impl Inbox {
 
     /// 활동 보고 하나를 본다 (FR-AMW-12·17). 턴이 끝나면 대기열을 건넨다.
     #[must_use]
-    pub(crate) fn on_activity(&self, tool: &str, state: &str, note: &TurnNote<'_>) -> Vec<Late> {
+    pub(crate) fn on_activity(
+        &self,
+        tool: &str,
+        state: &str,
+        note: &TurnNote<'_>,
+        may_go_on: bool,
+    ) -> Heard {
+        let mut heard = Heard::default();
         let mut g = self.lock();
         if note.interrupted() {
             let s = g.1.entry(tool.to_owned()).or_default();
             s.interrupt(tool, note, self.todos.as_ref());
-            return s.deferred();
+            heard.late = s.deferred();
+            return heard;
         }
         if g.1
             .get(tool)
             .is_some_and(|s| s.stopped != Stopped::No && note.is_late(state, &s.stopped_prompt))
         {
-            return Vec::new();
+            return heard;
         }
         if matches!(state, activity::WORKING | activity::WAITING) {
             // 연결이 열리기 전의 턴도 기억한다 — 열린 턴에는 건네지 않는다. 깨어난 턴이 시작됐다.
@@ -506,13 +552,13 @@ impl Inbox {
             }
             s.woken = false;
             s.stopped = Stopped::No;
-            return Vec::new();
+            return heard;
         }
         match state {
             activity::DONE | activity::IDLE => {
                 if let Some(s) = g.1.get_mut(tool) {
                     s.ended = false;
-                    s.end_turn(tool, self.todos.as_ref());
+                    heard.stalled = s.end_turn(tool, self.todos.as_ref(), may_go_on);
                 }
             }
             activity::ENDED => {
@@ -536,7 +582,7 @@ impl Inbox {
             }
             _ => {}
         }
-        Vec::new()
+        heard
     }
 
     pub(crate) fn link_state(&self, tool: &str) -> (bool, usize) {
@@ -550,10 +596,9 @@ impl Inbox {
     /// `done`·`idle` 이 아니라 `working` 으로 보인다 (FR-AMW-17·18 · D-AMW-5). 상태는 데몬이 판정할 수
     /// 있으므로 보고를 바꾸지 않고 보이는 곳에서 덧씌운다.
     pub(crate) fn holds(&self, tool: &str) -> bool {
-        self.lock()
-            .1
-            .get(tool)
-            .is_some_and(|s| s.woken || (s.link.is_some() && !s.waits_for_turn() && !s.is_empty()))
+        self.lock().1.get(tool).is_some_and(|s| {
+            s.woken || (s.link.is_some() && !s.waits_for_turn() && (!s.is_empty() || s.go_on))
+        })
     }
 }
 
@@ -565,7 +610,7 @@ mod tests {
     #[test]
     fn unknown_tool_activity_passes() {
         let ib = Inbox::default();
-        let _ = ib.on_activity("t", activity::DONE, &TurnNote::default());
+        let _ = ib.on_activity("t", activity::DONE, &TurnNote::default(), true);
         assert!(!ib.holds("t"));
         assert_eq!(ib.enqueue("t", Queue::Agent, "m"), Enqueued::NoTarget);
     }

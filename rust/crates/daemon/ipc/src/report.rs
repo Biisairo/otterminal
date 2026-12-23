@@ -332,6 +332,7 @@ fn apply_activity_report(
             prompt_id: &turn.prompt_id,
             source: &turn.source,
             reason: &turn.reason,
+            failed: turn.failed,
         },
     );
     if r.state == activity::ENDED {

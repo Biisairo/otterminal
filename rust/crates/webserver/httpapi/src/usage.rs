@@ -305,7 +305,7 @@ pub(crate) struct ActivityEntry {
 }
 
 /// statusLine 목록에서 running 인 서브에이전트의 id 들이다 (D-ASV-14).
-fn running_subagents(tasks: &[statusline::Subagent]) -> HashSet<String> {
+pub(crate) fn running_subagents(tasks: &[statusline::Subagent]) -> HashSet<String> {
     tasks
         .iter()
         .filter(|t| t.status.as_deref() == Some("running"))

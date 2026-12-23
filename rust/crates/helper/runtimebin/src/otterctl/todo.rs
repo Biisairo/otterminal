@@ -116,6 +116,15 @@ fn hand_over(env: &Env, a: &Args) -> HttpOut {
     )
 }
 
+fn auto(env: &Env, a: &Args, on: bool) -> HttpOut {
+    let me = self_tool_id(env);
+    let tab = a.get("tab").and_then(Value::as_str).unwrap_or(&me);
+    http_post_json(
+        &format!("{}{}", base_url(env), apipath::TODOS_AUTO),
+        &json!({"id": tab, "from": me, "on": on}),
+    )
+}
+
 fn set(a: &mut Args, flag: &str, v: &str) -> Result<(), String> {
     let value = match flag {
         "--rev" => json!(
@@ -150,7 +159,7 @@ pub(crate) fn run_otterctl_todo(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     };
     if !matches!(
         op,
-        "list" | "add" | "edit" | "move" | "remove" | "hand-over"
+        "list" | "add" | "edit" | "move" | "remove" | "hand-over" | "auto"
     ) {
         errf!(ctx, "todo: 모르는 명령: {op}\n{OTTERCTL_TODO_HELP}");
         return 2;
@@ -187,6 +196,16 @@ pub(crate) fn run_otterctl_todo(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
             return 2;
         }
         hand_over(ctx.env, &a)
+    } else if op == "auto" {
+        let on = match pos.join(" ").as_str() {
+            "on" => true,
+            "off" => false,
+            _ => {
+                errf!(ctx, "todo auto: on 이나 off 가 필요하다\n");
+                return 2;
+            }
+        };
+        auto(ctx.env, &a, on)
     } else {
         call(ctx.env, op, &a)
     };

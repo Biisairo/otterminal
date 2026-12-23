@@ -180,6 +180,29 @@ fn hand_over_moves_from_this_tab() {
 }
 
 #[test]
+fn auto_switches_the_named_or_own_tab() {
+    let srv = TestServer::fixed(200, LIST);
+    let home = tmp();
+    let env = srv.env(home.path());
+    assert_eq!(ctl(&env, &["todo", "auto", "off"]).0, 0);
+    assert_eq!(ctl(&env, &["todo", "auto", "on", "--at", "u-9"]).0, 0);
+    let got = srv.requests();
+    assert_eq!(got[0].target, "/api/todos/auto");
+    assert_eq!(
+        got[0].json(),
+        json!({"id": "self-tool", "from": "self-tool", "on": false})
+    );
+    assert_eq!(
+        got[1].json(),
+        json!({"id": "u-9", "from": "self-tool", "on": true})
+    );
+    for args in [&["todo", "auto"][..], &["todo", "auto", "maybe"]] {
+        assert_eq!(ctl(&env, args).0, 2, "{args:?}");
+    }
+    assert_eq!(srv.requests().len(), 2);
+}
+
+#[test]
 fn a_tab_less_shell_must_name_the_tab() {
     let srv = TestServer::fixed(200, LIST);
     let home = tmp();

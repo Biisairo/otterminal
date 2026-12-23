@@ -28,6 +28,7 @@ impl Interrupt {
             prompt_id: &self.prompt_id,
             source: &self.source,
             reason: &self.reason,
+            failed: false,
         }
     }
 }
@@ -37,6 +38,7 @@ pub struct TurnNote<'a> {
     pub prompt_id: &'a str,
     pub source: &'a str,
     pub reason: &'a str,
+    pub failed: bool,
 }
 
 impl TurnNote<'_> {

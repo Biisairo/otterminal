@@ -662,6 +662,7 @@ fn note<'a>(prompt_id: &'a str, source: &'a str) -> TurnNote<'a> {
         prompt_id,
         source,
         reason: if source.is_empty() { "" } else { "stop" },
+        failed: false,
     }
 }
 

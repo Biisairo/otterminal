@@ -537,6 +537,51 @@ fn daemon_env(judges: bool) -> (Env, Arc<FakeAttnDaemon>) {
 }
 
 #[tokio::test]
+async fn a_stalled_todo_is_told_through_the_judging_daemon() {
+    let (env, d) = daemon_env(true);
+    env.srv
+        .todos
+        .apply(
+            "t1",
+            &otter_webserver_domain_todo::By::Owner,
+            otter_webserver_domain_todo::Op::Add {
+                title: "일".into(),
+                memo: String::new(),
+                after: Vec::new(),
+                before: None,
+            },
+        )
+        .unwrap();
+    let turn = || {
+        for state in ["working", "done"] {
+            let body = format!(r#"{{"toolId":"t1","state":"{state}","agent":"claude"}}"#);
+            env.srv
+                .apply_report(otter_shared_agentrec::METHOD_ACTIVITY, body.as_bytes());
+        }
+    };
+    turn();
+    for _ in 0..3 {
+        let wait = get(&env.srv, "/api/tools/prompt/wait?id=t1&link=a");
+        let r = tokio::time::timeout(std::time::Duration::from_secs(5), wait)
+            .await
+            .expect("이어 가게 하지 않았다");
+        let offer = r.json()["offer"]["id"].clone();
+        let body =
+            serde_json::json!({"id": "t1", "link": "a", "offer": offer, "result": "entered"});
+        post(&env.srv, "/api/tools/prompt/result", &body.to_string()).await;
+        turn();
+    }
+    let told = || d.reports.lock().unwrap().clone();
+    for _ in 0..50 {
+        if !told().is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(told(), ["report.notify/t1"]);
+}
+
+#[tokio::test]
 async fn attn_daemon_http_reports_forwarded() {
     let (env, d) = daemon_env(true);
     let before = env.cmds.published().len();

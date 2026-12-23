@@ -13,6 +13,7 @@ I18N.register('en', {
   'attn.head_idle': 'Task has stalled',
   'attn.head_interrupted': 'Work was interrupted',
   'attn.head_other': 'Attention needed',
+  'attn.head_todo_stalled': 'To-do list stopped making progress',
   'attn.head_waiting': 'Waiting for input',
   'attn.insecure_note': 'Over plain HTTP the browser blocks desktop notifications. Turning on the toggle here will not deliver any.\nInstead, sound is on by default in this environment and the badge in the tab title keeps showing how many tools are waiting.',
   'attn.no_active_agents': 'No active agents — agents you start in a terminal gather here',

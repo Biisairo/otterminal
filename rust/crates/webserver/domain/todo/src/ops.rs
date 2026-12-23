@@ -197,6 +197,17 @@ fn patched(t: &Todo, at: usize, p: Patch) -> Result<Item, Error> {
     Ok(i)
 }
 
+pub(crate) fn can_go_on(t: &Todo) -> bool {
+    t.items
+        .iter()
+        .filter(|i| i.assignee.is_empty() || i.assignee == t.tool_id)
+        .any(|i| match i.state {
+            State::Doing => true,
+            State::Todo => ready(t, i),
+            State::Blocked | State::Done => false,
+        })
+}
+
 fn ready(t: &Todo, item: &Item) -> bool {
     t.items
         .iter()

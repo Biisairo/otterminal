@@ -361,7 +361,7 @@ impl Server {
         }
     }
 
-    fn daemon_judges(&self) -> bool {
+    pub(crate) fn daemon_judges(&self) -> bool {
         self.deps.attn_daemon.as_ref().is_some_and(|d| d.judges())
     }
 
@@ -531,6 +531,7 @@ impl Server {
                 prompt_id: &turn.prompt_id,
                 source: &turn.source,
                 reason: &turn.reason,
+                failed: turn.failed,
             },
         );
         self.telegram_activity(req);
@@ -549,8 +550,9 @@ impl Server {
         note: &TurnNote<'_>,
     ) {
         // AGENT_MSG_REWAKE_SRS FR-AMW-12·17: 턴이 끝나면 대기열을 건넨다.
-        let late = self.inbox.on_activity(tool_id, state, note);
-        self.tell_deferred(tool_id, late);
+        let may_go_on = state == activity::DONE && !note.failed && !self.subagents_running(tool_id);
+        let heard = self.inbox.on_activity(tool_id, state, note, may_go_on);
+        self.tell_deferred(tool_id, heard.late);
         if matches!(state, activity::DONE | activity::IDLE) {
             self.paste_todo(tool_id);
         }
@@ -558,6 +560,9 @@ impl Server {
         let detail = agentrec::sanitize(detail, agentrec::DETAIL_MAX);
         self.attention()
             .report_activity(tool_id, state, &tool, &detail, turn_known, note);
+        if heard.stalled {
+            self.tell_stalled_todo(tool_id);
+        }
         if state == activity::ENDED {
             // ACTIVITY_STATE_SUBAGENT_SRS FR-ASV-12
             self.agents.sub_acts.drop_tool(tool_id);

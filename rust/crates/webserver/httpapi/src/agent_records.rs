@@ -108,8 +108,8 @@ impl Server {
             if let Some(a) = &st.activity
                 && let Some(i) = &a.interrupt
             {
-                let late = self.inbox.on_activity(id, &a.state, &i.note());
-                self.tell_deferred(id, late);
+                let heard = self.inbox.on_activity(id, &a.state, &i.note(), false);
+                self.tell_deferred(id, heard.late);
             }
         }
         if let Some(t) = &self.deps.attn_tracker {

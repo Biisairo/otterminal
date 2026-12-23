@@ -67,9 +67,10 @@ test('TC-AWT-1: 알림 센터의 사유 글자는 사유마다 다르고 기다�
   a._attn.set('s', { reason: 'signaled' });
   a._attn.set('x', { reason: 'e2e' });
   a._attn.set('z', { reason: 'interrupted' });
+  a._attn.set('zz', { reason: 'todo_stalled' });
   a.attn.center._attnCenterRender();
   assert.deepEqual(reasons(center), [
-    'attn.head_waiting · Bash', 'attn.head_waiting', 'attn.head_done', 'attn.reason_idle', 'attn.head_other', 'attn.head_other', 'attn.head_interrupted',
+    'attn.head_waiting · Bash', 'attn.head_waiting', 'attn.head_done', 'attn.reason_idle', 'attn.head_other', 'attn.head_other', 'attn.head_interrupted', 'attn.head_todo_stalled',
   ]);
 });
 
@@ -99,7 +100,7 @@ test('TC-AWT-2: 사유 문구가 ko·en 사전에 있고 알림 신호는 없다
   for (const lang of ['ko', 'en']) {
     const boot = readFileSync(join(WEB, 'i18n', lang + '.js'), 'utf8');
     const uiact = readFileSync(join(WEB, 'i18n', 'uiact.' + lang + '.js'), 'utf8');
-    for (const k of ['attn.head_done', 'attn.head_waiting', 'attn.head_idle', 'attn.head_other']) assert.ok(boot.includes("'" + k + "'"), lang + ' ' + k);
+    for (const k of ['attn.head_done', 'attn.head_waiting', 'attn.head_idle', 'attn.head_other', 'attn.head_todo_stalled']) assert.ok(boot.includes("'" + k + "'"), lang + ' ' + k);
     assert.ok(uiact.includes("'attn.reason_idle'"), lang + ' reason_idle');
     assert.ok(!(uiact + boot).includes('attn.reason_signal'), lang + ' reason_signal');
   }

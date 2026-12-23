@@ -1,7 +1,9 @@
 use std::collections::HashSet;
 
 use http::StatusCode;
+use otter_gocompat::json;
 use otter_shared_agentadapter as agentadapter;
+use otter_shared_agentrec as agentrec;
 use otter_shared_httpresp::{self as httpresp, Response};
 use otter_shared_otterlog::warnf;
 use otter_webserver_apierr as apierr;
@@ -17,6 +19,7 @@ const DELIVERY_NONE: &str = "none";
 const DELIVERY_QUEUED: &str = "queued";
 const DELIVERY_HELD: &str = "held";
 const DELIVERY_PASTED: &str = "pasted";
+const REASON_STALLED: &str = "todo_stalled";
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
@@ -40,12 +43,21 @@ struct HandOverReq {
     to: String,
 }
 
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct AutoReq {
+    id: String,
+    from: String,
+    on: Option<bool>,
+}
+
 #[derive(Serialize)]
 struct TodoView {
     #[serde(rename = "toolId")]
     tool_id: String,
     items: Vec<Item>,
     undelivered: bool,
+    auto: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     delivery: Option<&'static str>,
 }
@@ -99,6 +111,7 @@ impl Server {
             tool_id: tool.to_owned(),
             items: t.items,
             undelivered: !t.pending.is_empty() || !t.sent.is_empty(),
+            auto: !t.auto_off,
             delivery,
         }
     }
@@ -110,6 +123,69 @@ impl Server {
         }
     }
 
+    fn todo_caller(&self, r: &Req, from: &str) -> Result<String, Response> {
+        let caller = self.resolve_sender(&self.caller_tool_id(r, from))?;
+        if caller.is_empty() && r.header("Origin").is_empty() {
+            return Err(write_tool_io_error_code(
+                StatusCode::BAD_REQUEST,
+                apierr::CODE_MISSING_ARG,
+                "누가 고치는지 알 수 없다. otterminal 화면이나 탭 안에서 고친다",
+            ));
+        }
+        Ok(caller)
+    }
+
+    pub(crate) async fn api_todo_auto(&self, r: &mut Req) -> Response {
+        let body: AutoReq = match decode_json_body(r, 0).await {
+            Ok(b) => b,
+            Err(res) => return res,
+        };
+        let tool = match self.resolve_tool_id(&body.id) {
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        if let Err(res) = self.todo_caller(r, &body.from) {
+            return res;
+        }
+        let Some(on) = body.on else {
+            return write_tool_io_error_code(
+                StatusCode::BAD_REQUEST,
+                apierr::CODE_MISSING_ARG,
+                "on 이 필요하다",
+            );
+        };
+        self.run_sync(r, move |s, _| {
+            if let Err(e) = s.todos.set_auto(&tool, on) {
+                return write_tool_io_error_code(status_of(&e), e.code(), &e.to_string());
+            }
+            let _ = s.inbox.enqueue_todo(&tool);
+            write_json(&s.todo_view(&tool, None))
+        })
+        .await
+    }
+
+    pub(crate) fn tell_stalled_todo(&self, tool: &str) {
+        let judge = self.deps.attn_daemon.clone();
+        let Some(d) = judge.filter(|_| self.daemon_judges()) else {
+            self.attention().signal_attention(tool, REASON_STALLED);
+            return;
+        };
+        let req = agentrec::NotifyReport {
+            tool_id: tool.to_owned(),
+            reason: REASON_STALLED.to_owned(),
+        };
+        std::thread::spawn(move || {
+            let blob = json::marshal(&req).unwrap_or_default();
+            if let Err(e) = d.report(agentrec::METHOD_NOTIFY, &blob) {
+                warnf!(
+                    None,
+                    "[todo] 멈춘 것을 데몬에 알리지 못했다 tool={}: {e}",
+                    req.tool_id
+                );
+            }
+        });
+    }
+
     pub(crate) async fn api_todo_change(&self, r: &mut Req) -> Response {
         let body: ChangeReq = match decode_json_body(r, 0).await {
             Ok(b) => b,
@@ -119,17 +195,10 @@ impl Server {
             Ok(id) => id,
             Err(res) => return res,
         };
-        let caller = match self.resolve_sender(&self.caller_tool_id(r, &body.from)) {
+        let caller = match self.todo_caller(r, &body.from) {
             Ok(id) => id,
             Err(res) => return res,
         };
-        if caller.is_empty() && r.header("Origin").is_empty() {
-            return write_tool_io_error_code(
-                StatusCode::BAD_REQUEST,
-                apierr::CODE_MISSING_ARG,
-                "누가 고치는지 알 수 없다. otterminal 화면이나 탭 안에서 고친다",
-            );
-        }
         let Some(op) = body.into_op() else {
             return write_tool_io_error_code(
                 StatusCode::BAD_REQUEST,

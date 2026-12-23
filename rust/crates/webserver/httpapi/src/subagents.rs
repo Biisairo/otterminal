@@ -22,7 +22,7 @@ use time::OffsetDateTime;
 use crate::Server;
 use crate::httperr::{decode_json_body, http_err, write_json};
 use crate::req::Req;
-use crate::usage::{lock, unix_milli};
+use crate::usage::{lock, running_subagents, unix_milli};
 
 /// 목록이 신선한 기한이다 — 틱 셋이다 (FR-SAU-12).
 pub(crate) const SUBAGENT_STALE: Duration = Duration::from_secs(15);
@@ -323,6 +323,16 @@ impl Server {
             .subagents
             .get(tool_id, OffsetDateTime::now_utc())
             .filter(|t| !t.is_empty())
+    }
+
+    pub(crate) fn subagents_running(&self, tool_id: &str) -> bool {
+        let now = OffsetDateTime::now_utc();
+        let listed = self.agents.subagents.get(tool_id, now).unwrap_or_default();
+        let acts = &self.agents.sub_acts;
+        acts.drop_stale(tool_id, now, false, &running_subagents(&listed));
+        acts.list(tool_id, now)
+            .values()
+            .any(|a| a.state != activity::DONE)
     }
 
     /// Go `reportSubagentActivity`: 서브에이전트 활동을 저장하고 방송한다 (FR-ASV-10·13). main
