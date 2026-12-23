@@ -138,6 +138,7 @@ class CommandPalette {
         a.executeAction(action);
       }});
     }
+    out.push({name:t('palette.resume_all'),run:()=>Screens.load('uiact').then(()=>sessionRun({all:true}))});
     return out;
   }
 

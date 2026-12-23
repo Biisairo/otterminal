@@ -46,6 +46,18 @@ const RUN_RECOVER_REASONS = {
   'failed': 'runs.recover_r_failed',
 };
 
+function runRecoverTell(s) {
+  const why = s.reasons.map(k => t(RUN_RECOVER_REASONS[k] || 'runs.recover_r_other')).join(' · ');
+  Toast.show(t('runs.recover_done', { ok: s.resumed, skip: s.skipped, fail: s.failed }) + (why ? ' — ' + why : ''),
+    s.resumed ? 'ok' : 'err', TOAST_MS);
+}
+
+function runRecoverAsk(go) {
+  // 출구는 시한이다 — 버튼이 달린 토스트는 눌러도 닫히지 않으므로 「계속」 도 직접 닫는다.
+  const q = Toast.show(t('runs.recover_q_force'), '', TOAST_ERR_MS, { actions: [{ label: t('runs.recover_force'),
+    title: TIP_RUNS_RECOVER_FORCE, onClick: () => { q.close(); return go() } }] });
+}
+
 Object.assign(RunsPanel.prototype, {
   /** FR-RRC-31: 대상 하나의 복구 버튼. 카드 클릭(그 도구로 가기)으로 번지지 않는다. */
   _runRecoverBtn(runId, target) {
@@ -86,16 +98,9 @@ Object.assign(RunsPanel.prototype, {
     this._runRecovering.delete(key);
     if (!r.ok || !r.data) { Toast.show(apiErrText(r, t('runs.recover_fail')), 'err', TOAST_ERR_MS); return }
     const s = runRecoverSummary(r.data.results);
-    if (target && s.needsForce) {
-      // 출구는 시한이다 — 버튼이 달린 토스트는 눌러도 닫히지 않으므로 「계속」 도 직접 닫는다.
-      const q = Toast.show(t('runs.recover_q_force'), '', TOAST_ERR_MS, { actions: [{ label: t('runs.recover_force'),
-        title: TIP_RUNS_RECOVER_FORCE, onClick: () => { q.close(); return this._runRecover(runId, target, true) } }] });
-      return;
-    }
-    const why = s.reasons.map(k => t(RUN_RECOVER_REASONS[k] || 'runs.recover_r_other')).join(' · ');
+    if (target && s.needsForce) { runRecoverAsk(() => this._runRecover(runId, target, true)); return }
     if (target && s.resumed) this._runCardErrs.delete(target.id);
-    Toast.show(t('runs.recover_done', { ok: s.resumed, skip: s.skipped, fail: s.failed }) + (why ? ' — ' + why : ''),
-      s.resumed ? 'ok' : 'err', TOAST_MS);
+    runRecoverTell(s);
     this._runRefreshViewsOf(runId);
   },
 });

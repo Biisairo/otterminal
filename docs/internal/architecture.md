@@ -86,6 +86,7 @@ rust/                    # Cargo 워크스페이스 — crate 하나가 디렉�
           store/         #       TTL + single-flight 캐시
           jobs/          #       원격 작업(fetch/pull/push) 잡 큐
         run/             #     Run 레코드 — runs.json + 투영/격리 타입 + 멤버 프리앰블
+        agentsession/    #     탭마다의 마지막 에이전트 세션 — agent-sessions.json + 끝냈는지의 표시
         todo/            #     에이전트마다의 할 일 목록 — todos.json + 아직 전하지 않은 변경
         worktree/        #     Run 격리의 git worktree 생성·정리 + 안전 가드
         sysstat/         #     상태바 지표를 커널에서 직접 읽는다 (OS 모듈 격리)

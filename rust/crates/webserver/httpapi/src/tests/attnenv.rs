@@ -19,11 +19,16 @@ pub(crate) struct LiveIo {
     /// (도구, 글, 제출 여부) — AGENT_MSG_REWAKE_SRS 시험이 본다.
     pub(crate) pastes: Mutex<Vec<(String, String, bool)>>,
     pub(crate) foreground: Mutex<HashMap<String, String>>,
+    pub(crate) shells: Mutex<HashMap<String, i64>>,
 }
 
 impl LiveIo {
     pub(crate) fn set_has(&self, id: &str, v: bool) {
         self.has.lock().unwrap().insert(id.to_owned(), v);
+    }
+
+    pub(crate) fn set_shell(&self, id: &str, pid: i64) {
+        self.shells.lock().unwrap().insert(id.to_owned(), pid);
     }
 
     pub(crate) fn set_foreground(&self, id: &str, name: &str) {
@@ -43,6 +48,7 @@ impl ToolReader for LiveIo {
             .map(|(id, name)| ToolInfo {
                 id: id.clone(),
                 foreground_name: name.clone(),
+                shell_pid: self.shells.lock().unwrap().get(id).copied().unwrap_or(0),
                 ..ToolInfo::default()
             })
             .collect()
@@ -128,6 +134,14 @@ pub(crate) fn tracked(ids: &[&str]) -> Env {
 }
 
 pub(crate) fn tracked_with(ids: &[&str], f: impl FnOnce(&mut Deps)) -> Env {
+    tracked_tweaked(ids, f, |_| {})
+}
+
+pub(crate) fn tracked_tweaked(
+    ids: &[&str],
+    f: impl FnOnce(&mut Deps),
+    tweak: impl FnOnce(&mut Server),
+) -> Env {
     let hub = Arc::new(FakeHub::default());
     let io = Arc::new(LiveIo::default());
     let mut index = IdIndex::default();
@@ -148,7 +162,11 @@ pub(crate) fn tracked_with(ids: &[&str], f: impl FnOnce(&mut Deps)) -> Env {
     };
     f(&mut deps);
     let dir = tempfile::tempdir().unwrap();
-    let srv = server(dir.path(), deps);
+    let cfg = crate::Config {
+        data_dir: dir.path().to_path_buf(),
+        ..crate::Config::default()
+    };
+    let srv = Server::new_with(cfg, deps, tweak);
     Env {
         _dir: dir,
         srv,

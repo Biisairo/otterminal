@@ -17,6 +17,7 @@ I18N.register('en', {
   'palette.line_hint': 'Type a line number (e.g. 12 or 12:4)',
   'palette.line_go': 'Go to line {n}',
   'palette.no_root': 'No folder to search here',
+  'palette.resume_all': 'Resume all interrupted sessions',
   'palette.sec_cmd': 'Commands',
   'palette.sec_tab': 'Windows & tabs',
   'palette.sec_agent': 'Agents',

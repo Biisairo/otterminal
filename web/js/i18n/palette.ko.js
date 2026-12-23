@@ -17,6 +17,7 @@ I18N.register('ko', {
   'palette.line_hint': '줄 번호를 입력하세요 (예: 12 또는 12:4)',
   'palette.line_go': '{n} 줄로 가기',
   'palette.no_root': '찾을 폴더를 알 수 없습니다',
+  'palette.resume_all': '끊긴 세션 모두 이어 열기',
   'palette.sec_cmd': '명령',
   'palette.sec_tab': '창·탭',
   'palette.sec_agent': '에이전트',

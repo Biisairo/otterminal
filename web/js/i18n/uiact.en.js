@@ -8,4 +8,10 @@ I18N.register('en', {
   'attn.clear_all': 'Clear all',
   'attn.reason_idle': 'Stalled',
   'attn.title': 'Attention alerts {n}',
+  'runs.resume_fail': 'Resume failed',
+  'runs.resume_none': 'No interrupted sessions',
+  'activity.menu_resume': 'Resume last session',
+  'activity.menu_resume_wait': 'Checking for a session to resume',
+  'activity.menu_resume_none': 'This tab has no agent session to resume',
+  'activity.menu_resume_fail': 'Could not check for a session to resume',
 });

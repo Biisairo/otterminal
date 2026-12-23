@@ -92,6 +92,11 @@ pub fn home_layout() -> Vec<HomeEntry> {
         ),
         state(otterenv::TODOS_FILE, "에이전트마다의 할 일 목록", false),
         state(
+            otterenv::AGENT_SESSIONS_FILE,
+            "탭마다의 마지막 에이전트 세션 (이어 열기)",
+            false,
+        ),
+        state(
             otterenv::TOOLS_FILE,
             "도구의 이름·작업 폴더 등 복원 정보",
             true,

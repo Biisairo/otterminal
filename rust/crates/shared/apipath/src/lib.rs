@@ -35,6 +35,8 @@ pub const TOOLS_ATTENTION_SET: &str = "/api/tools/attention/set";
 pub const TOOLS_USAGE: &str = "/api/tools/usage";
 pub const TOOLS_SUBAGENTS: &str = "/api/tools/subagents";
 pub const TOOLS_MIGRATION_ADVICE: &str = "/api/tools/migration-advice";
+pub const TOOLS_SESSION: &str = "/api/tools/session";
+pub const TOOLS_SESSION_RESUME: &str = "/api/tools/session/resume";
 
 // Run.
 pub const RUNS: &str = "/api/runs";

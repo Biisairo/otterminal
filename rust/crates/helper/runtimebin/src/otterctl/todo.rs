@@ -152,7 +152,7 @@ struct Tab {
     tool_id: String,
 }
 
-fn fetched(ctx: &mut Ctx<'_>, r: HttpOut) -> Result<Vec<u8>, i32> {
+pub(crate) fn fetched(ctx: &mut Ctx<'_>, r: HttpOut) -> Result<Vec<u8>, i32> {
     if let Some(e) = &r.err {
         errf!(ctx, "otterctl: {e}\n");
         return Err(1);

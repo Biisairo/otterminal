@@ -338,8 +338,8 @@ test.describe('탭 메뉴 (FR-UXC-20~23)', () => {
     const [a] = await paneTabs(page);
     await tabEl(page, a.id).click({ button: 'right' });
     await expect(page.locator(TAB_MENU)).toBeVisible();
-    expect(await tabMenuIds(page)).toEqual(['new', 'rename', 'split-h', 'split-v', 'move', 'background', 'copy-path', 'todo',
-      'close', 'close-others', 'close-right']);
+    await expect.poll(() => tabMenuIds(page)).toEqual(['new', 'rename', 'split-h', 'split-v', 'move', 'background', 'copy-path', 'todo',
+      'resume-session', 'close', 'close-others', 'close-right']);
     for (const id of ['new', 'split-h', 'split-v', 'close']) await expect(tabItem(page, id).locator('.ui-menu-key')).toHaveCount(1);
     for (const id of ['move', 'close-others', 'close-right']) {
       await expect(tabItem(page, id)).toHaveClass(/disabled/);

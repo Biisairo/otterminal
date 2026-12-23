@@ -43,11 +43,14 @@ Object.assign(Renderer.prototype, {
      * 이미 있는 길을 부른다 — 더블클릭·`×`·`+` 와 같은 함수다. 못 하는 것은
      * 감추지 않고 사유를 든다 (FR-CMU-1).
      */
-    el.addEventListener('contextmenu',e=>{
+    el.addEventListener('contextmenu',async e=>{
       const c=ctx(); if(!c.pane||!c.tab) return;
       e.preventDefault(); e.stopPropagation();
       const at={x:e.clientX,y:e.clientY};
       UIKit.menu(this._tabMenuItems(c,at,el.querySelector('.pn-tab-label')),{at,cls:'tab-menu'});
+      const menu=Menu._cur;
+      await Screens.load('uiact');
+      sessionMenuAdd(menu,c.tab.toolId);
     });
     // FR-RTU-42: 탭 자체의 더블클릭이 고정한다.
     el.addEventListener('dblclick',e=>{

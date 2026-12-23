@@ -11,6 +11,7 @@ mod hooks;
 mod issue;
 mod promptlink;
 mod run;
+mod session;
 mod shim;
 mod todo;
 

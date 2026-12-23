@@ -1,0 +1,21 @@
+[package]
+name = "otter-webserver-domain-agentsession"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+otter-gocompat = { path = "../../../gocompat" }
+otter-shared-agentadapter = { path = "../../../shared/agentadapter" }
+otter-shared-otterenv = { path = "../../../shared/otterenv" }
+otter-shared-otterlog = { path = "../../../shared/otterlog" }
+otter-shared-platform = { path = "../../../shared/platform" }
+serde = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

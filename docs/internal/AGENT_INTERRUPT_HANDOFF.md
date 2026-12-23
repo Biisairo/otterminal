@@ -16,8 +16,8 @@
 | 1 | 에이전트 중단(Esc) 감지 | [`AGENT_INTERRUPT_SRS`](./AGENT_INTERRUPT_SRS.md) | **구현 끝남**(2026-12-23). 결과는 SRS §5.1. FR-AIN-18 도 Todo 의 자동 진행에서 끝났다. 사용자 결정: 중단 뒤의 메시지는 누가 열었든 다음 턴이 끝나면 건넨다(D-AIN-3) |
 | 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | **구현 끝남**(2026-12-23, C 는 `56accb2d`, F 는 그다음 커밋). 결과는 SRS §5.1. 아래 실측이 남았다 |
 | 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 코드는 모두 끝남(화면 `1a37b68b`). 진짜 claude 실측만 남았고 사용자의 허락을 기다린다. 아래 표를 본다 |
-| 4 | 일반 에이전트 탭의 세션 복원 | [`AGENT_SESSION_RESTORE_SRS`](./AGENT_SESSION_RESTORE_SRS.md) | **다음 일**. SRS 를 썼다(초안, 2026-12-23). 코드는 아직 없다. Test → Code 로 간다. 시작할 때 문서 상태를 `승인·구현중` 으로 바꾼다 |
-| 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | 승인됨. 묶음 R 시제품부터 |
+| 4 | 일반 에이전트 탭의 세션 복원 | [`AGENT_SESSION_RESTORE_SRS`](./AGENT_SESSION_RESTORE_SRS.md) | 코드는 모두 끝남(2026-12-24). 진짜 claude 실측(V-ASR-7)만 남았고 3번과 같은 허락을 기다린다 |
+| 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | **다음 일**. 승인됨. 묶음 R 시제품부터 |
 
 ### 이번 세션이 할 일 — 3번 Todo 의 나머지
 
@@ -37,14 +37,19 @@
 1. `TODO_CORE_SRS` 전체를 읽는다. 구현과 맞춰 두었다. §3.6 이 지금 설계다.
 2. (끝남) 화면. 열린 화면은 토픽 `todo:<도구 id>` 를 구독하고, 저장소의 `on_change` 한 자리가 모든 변경을 알린다.
 3. 격리 인스턴스에서 진짜 claude 로 잰다. 할 일 탭을 함께 열어 `waiting`(`turn`·`stopped`·`unlinked`)이 사실과 맞는지, 맡은 이의 이름과 그 탭으로 가기가 되는지도 본다. `otterctl todo delegate` 는 가짜 서버로만 확인했다. 새 탭 열기 · 기동 · 첫 전달 · 완료 보고 · 탭 닫기 · claude 만 종료 · `/clear` 를 모두 본다. 자동 진행의 상한 `STILL_MAX`(지금 3)도 여기서 정한다.
-4. 실측을 기다리지 않고 4번을 먼저 한다. 4번이 끝나면 5번이다.
+4. 실측을 기다리지 않는다. 4번은 끝났고 다음은 5번이다.
 
-### 4번을 시작할 때
+### 5번을 시작할 때
 
-- `AGENT_SESSION_RESTORE_SRS` 전체를 읽는다. 조사는 §2 에 있으므로 다시 하지 않아도 된다.
-- 차례: 저장소(새 파일 `agent-sessions.json`, `domain/todo/src/store.rs` 가 본보기) → `runs_context.rs` 의 `api_run_context` 에서 기록(열린 Run 이 없어 일찍 돌아가는 자리보다 앞) → 정리(`runs_close.rs` `reap_tick`) → `closed` 판정(`todos_api.rs` `watch_worker_exit`) → 종단(`runs_recover.rs` `recover_one` 을 다시 쓴다) → `otterctl session` → 탭 메뉴와 팔레트.
-- 탭 메뉴에 항목을 더하면 `e2e/ux-consistency.spec.ts` 의 TC-UXC-8 목록도 고친다.
-- 격리 실측 재료: `/private/tmp/otter-tdo`(`otterminal-tdo` 는 `1a37b68b` 의 빌드, `br.mjs` · `key.mjs` 는 만들지 못했다). 인스턴스는 내렸다. 로그인 정보는 잇지 않았다.
+- `COMMAND_MARKS_SRS` 전체를 읽는다. 셸 신호의 실측은 그 문서 §2.2 에 있으므로 다시 재지 않는다. 문서가 정한 묶음 R 의 시제품부터 한다.
+- 5번이 끝나면 남는 것은 사용자의 허락이 필요한 실측뿐이다. 마지막 보고에 하지 않은 것(push · 운영 반영 · 이슈 트리 삭제 · 3번과 4번의 실측 · 텔레그램 실측 · HTTPS 문서 두 곳 · `subagentStatusLine` 안내)을 모두 적는다.
+
+### 4번의 결과
+
+- 코드: `domain/agentsession`(저장소, `agent-sessions.json`), `httpapi/src/sessions_api.rs`(기록 · 끝남 판정 · 정리 · 종단 둘), `runs_recover.rs` 의 `recover_one` 을 함께 쓴다, `runtimebin/src/otterctl/session.rs`, `web/js/core/session-resume.js`(묶음 `uiact`).
+- 정한 것: 셸 PID 가 바뀌었으면 끝낸 세션으로 적지 않는다(D-ASR-6). 전경 이름과 셸 판정을 함께 본다(D-ASR-7). 화면 본체는 지연 묶음에 둔다(D-ASR-8).
+- 재지 않은 것: 데몬이나 PC 가 꺼질 때 claude 가 SessionEnd 를 보내는지, 되살아난 탭에서 진짜 claude 를 이어 열고 Todo 가 이어지는지, 샌드박스 창의 기록 정리.
+- 격리 실측 재료: `/private/tmp/otter-tdo`(`otterminal-tdo` 는 `1a37b68b` 의 빌드라 4번이 없다. 다시 빌드한다). 인스턴스는 내렸다. 로그인 정보는 잇지 않았다.
 
 코드: `domain/todo`(저장소 · 변경 합치기 · 전달 글, `delegate.rs` 는 맡긴 두 항목의 이음), `httpapi/src/todos_api.rs`(종단 · 정리 · 붙여넣기), `httpapi/src/inbox.rs`(`take_todo` · `TodoFlight` · `end_turn`), `httpapi/src/todopace.rs`(이어 갈지와 멈출지의 판정, `STILL_MAX`), `runtimebin/src/otterctl/todo.rs`(CLI 와 MCP 가 함께 쓰는 `call`), `otterctl/chatmcp.rs`(`todo_tools`). 화면은 `web/js/ui/todo-tabs.js`(부팅 쪽, 탭 열기) · `todo-view.js` · `todo-form.js` · `todo-model.js`(묶음 `[todo]`), 토픽은 `httpapi/src/state_topics.rs`(`wire_todo_topic`)다.
 
@@ -88,6 +93,11 @@
 - 하지 않는다: Diff 코멘트를 에이전트에게 보내기. 보류: 새 worktree 준비 자동화.
 
 ## 값을 치르고 안 것
+
+- **부팅 JS 상한이 43바이트 남았다**(ko 1,151,457 / 1,151,500, NFR-PRF-12). 부팅 묶음에 문구 하나만 더해도 넘는다. 상한은 사용자 결정으로만 고친다. 새 화면 코드와 문구는 지연 묶음(`uiact` 등)에 두고, 묶음 목록은 `scripts/test/uiact-bundle.test.mjs` 도 고친다. `node scripts/check-boot-bytes.mjs` 로 먼저 잰다.
+- API 경로 문자열은 `web/js/ui`·`git` 에 두지 못한다(`check-fetch.sh`). `core/` 에 둔다.
+- `run_env` 시험 환경은 데이터 폴더를 만들지 않는다. 파일을 쓰는 시험은 폴더를 먼저 만든다(`tests/sessions.rs` 의 `seated`).
+- `make -k gates` 는 막힌 것을 한 번에 다 보여 준다. 캐시가 있으면 3분쯤이다.
 
 - 화면을 더할 때 게이트가 막는 것: z-index 숫자, `[hidden]` 의 display, 100줄 넘는 함수, 묶음 전역을 부팅 코드가 읽는 일(`scripts/lazy-entries.txt`), 결정 색인. 새 탭 종류는 `web/js/test` 의 가짜 전역 다섯 곳에도 넣는다.
 - 맡긴 탭의 화면 e2e 는 `npx playwright test e2e/todo-tab.spec.ts` 다. 첫 실행은 빌드 때문에 2분쯤 걸린다.

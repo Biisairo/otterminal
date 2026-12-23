@@ -35,7 +35,7 @@ pub(crate) const REASON_RUNNING_HERE: &str = "running-here";
 pub(crate) const REASON_RUNNING_ELSEWHERE: &str = "running-elsewhere";
 pub(crate) const REASON_BUSY: &str = "busy";
 
-const RECOVER_RESUMED: &str = "resumed";
+pub(crate) const RECOVER_RESUMED: &str = "resumed";
 const RECOVER_SKIPPED: &str = "skipped";
 const RECOVER_FAILED: &str = "failed";
 
@@ -118,19 +118,19 @@ pub(crate) struct RecoverTarget {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct RecoverResult {
+pub(crate) struct RecoverResult {
     target: &'static str,
     #[serde(skip_serializing_if = "String::is_empty")]
     member_id: String,
     #[serde(skip_serializing_if = "String::is_empty")]
-    tool_id: String,
+    pub(crate) tool_id: String,
     #[serde(skip_serializing_if = "String::is_empty")]
-    agent: String,
-    outcome: &'static str,
+    pub(crate) agent: String,
+    pub(crate) outcome: &'static str,
     #[serde(skip_serializing_if = "String::is_empty")]
-    reason: String,
+    pub(crate) reason: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
-    needs_force: bool,
+    pub(crate) needs_force: bool,
 }
 
 fn run_wide_targets(rec: &Record) -> Vec<RecoverTarget> {
@@ -231,7 +231,7 @@ impl Server {
         recover_static(t, self.tool_liveness(&t.tool_id) != Liveness::Dead).is_ok()
     }
 
-    fn shell_state(&self, tool_id: &str, pids: Option<&[i64]>) -> ShellState {
+    pub(crate) fn shell_state(&self, tool_id: &str, pids: Option<&[i64]>) -> ShellState {
         if let Some(p) = &self.run_aux.recover_probe {
             return p(tool_id, pids);
         }
@@ -242,7 +242,7 @@ impl Server {
     }
 
     /// Go `agentConfigDirs`: 세션 등록부를 볼 설정 폴더들이다. 계정 서비스가 있으면 그 목록이다.
-    fn agent_config_dirs(&self) -> Vec<PathBuf> {
+    pub(crate) fn agent_config_dirs(&self) -> Vec<PathBuf> {
         if let Some(d) = &self.run_aux.recover_dirs {
             return d();
         }
@@ -257,7 +257,7 @@ impl Server {
         }
     }
 
-    fn recover_one(
+    pub(crate) fn recover_one(
         &self,
         t: &RecoverTarget,
         dirs: &[PathBuf],

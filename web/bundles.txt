@@ -574,6 +574,7 @@ js/core/layout-dnd-move.js
 js/core/attn-center-view.js
 js/ui/path-suggest.js
 js/ui/term-transfer-io.js
+js/core/session-resume.js
 
 [touch]
 # 터치 스크롤·관성 (UX_BATCH11_SRS FR-MTS, PERF M7 F3·D-79). 부팅의 term-touch-shell.js 가 터치 기기에서 칸을 열 때나

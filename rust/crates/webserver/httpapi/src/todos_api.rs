@@ -220,9 +220,13 @@ impl Server {
         .await
     }
 
+    pub(crate) fn agent_left(&self, tool: &str) -> bool {
+        let shown = self.foreground_of(tool);
+        !shown.is_empty() && agentadapter::get(&shown).is_err()
+    }
+
     pub(crate) fn worker_gone(&self, worker: &str) -> bool {
-        let shown = self.foreground_of(worker);
-        if shown.is_empty() || agentadapter::get(&shown).is_ok() {
+        if !self.agent_left(worker) {
             return false;
         }
         self.lose_worker(worker, AGENT_GONE);
@@ -247,14 +251,18 @@ impl Server {
         if self.todos.delegators(worker).is_empty() {
             return;
         }
+        let worker = worker.to_owned();
+        self.check_exit(move |s| s.worker_gone(&worker));
+    }
+
+    pub(crate) fn check_exit(&self, gone: impl Fn(&Server) -> bool + Send + 'static) {
         let Some(srv) = self.arc() else {
             return;
         };
-        let worker = worker.to_owned();
         std::thread::spawn(move || {
             for _ in 0..EXIT_CHECKS {
                 std::thread::sleep(EXIT_CHECK_EVERY);
-                if srv.worker_gone(&worker) {
+                if gone(&srv) {
                     return;
                 }
             }
@@ -364,15 +372,18 @@ impl Server {
         write_json(&self.todo_view(tool, Some(delivery)))
     }
 
-    pub(crate) fn prune_todos(&self, live: &dyn Fn(&str) -> bool) {
-        let members: HashSet<String> = self
-            .runs()
+    pub(crate) fn run_member_tools(&self) -> HashSet<String> {
+        self.runs()
             .map(|st| st.list())
             .unwrap_or_default()
             .into_iter()
             .flat_map(|rec| rec.members)
             .map(|m| m.tool_id)
-            .collect();
+            .collect()
+    }
+
+    pub(crate) fn prune_todos(&self, live: &dyn Fn(&str) -> bool) {
+        let members = self.run_member_tools();
         for t in self.todos.tools() {
             if !live(&t) {
                 self.lose_worker(&t, TAB_GONE);

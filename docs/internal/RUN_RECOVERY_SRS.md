@@ -60,7 +60,7 @@
 | 조정자 | `Record.Coordinator.SessionID` | **기록하지 않는다.** 맥락 관측(`ContextObservation.Agent`)으로 오지만 저장하지 않는다 |
 
 - 세션 id 는 맥락 관측 훅(`POST /api/runs/context`)과 statusLine 보고가 채운다(`store_context.go` `applyContextObservation`).
-- Run 밖의 에이전트 탭은 세션 id 를 저장하지 않는다(FR-AGR-9). 이 문서의 범위 밖이다(§6).
+- Run 밖의 에이전트 탭의 세션은 이 문서의 범위 밖이다(§6). `AGENT_SESSION_RESTORE_SRS` 가 정한다.
 
 ### 2.3 에이전트 등록부
 

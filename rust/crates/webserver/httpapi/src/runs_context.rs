@@ -193,16 +193,17 @@ struct HandoffBody {
 impl Server {
     /// POST /api/runs/context (묶음 C): 훅이 보낸 관측을 기록한다.
     pub(crate) async fn api_run_context(&self, r: &mut Req) -> Response {
-        let st = match self.runs_ready() {
-            Ok(st) => st,
-            Err(res) => return res,
-        };
         let body: ContextReq = match decode_json_body(r, 0).await {
             Ok(b) => b,
-            Err(res) => return res,
+            Err(res) => return self.runs_ready().err().unwrap_or(res),
         };
         let sender = self.caller_tool_id(r, &body.tool_id);
         self.run_sync(r, move |s, _| {
+            s.note_session(&sender, &body.agent, &body.session_id);
+            let st = match s.runs_ready() {
+                Ok(st) => st,
+                Err(res) => return res,
+            };
             let obs = context_observation(&body);
             if !st.has_open() {
                 return not_observed();

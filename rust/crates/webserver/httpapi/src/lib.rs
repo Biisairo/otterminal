@@ -87,6 +87,7 @@ mod sandbox_api;
 mod screen_config;
 mod serve;
 mod serve_content;
+mod sessions_api;
 mod settings;
 mod settings_etag;
 mod snapshot;
@@ -276,6 +277,7 @@ pub struct Server {
     pub(crate) activity_changed: otter_shared_pollwait::Signal,
     /// 에이전트 메시지의 전달 대기열이다 (AGENT_MSG_REWAKE_SRS).
     pub(crate) todos: Arc<otter_webserver_domain_todo::Store>,
+    pub(crate) sessions: otter_webserver_domain_agentsession::Store,
     pub(crate) inbox: inbox::Inbox,
     /// 실행 중 리바인드·이사 보관·연결 시한이다 (HOT_REBIND_SRS 묶음 R).
     pub(crate) rebind: rebind::RebindState,
@@ -382,6 +384,8 @@ impl Server {
             cfg.data_dir.clone(),
         ));
         todos.load();
+        let sessions = otter_webserver_domain_agentsession::Store::new(cfg.data_dir.clone());
+        sessions.load();
         let me_fs = me.clone();
         let tg = telegram_api::init_telegram(&cfg, me.clone());
         let ca = claude_accounts::init_claude_accounts(&cfg, &deps.claude, me.clone());
@@ -415,6 +419,7 @@ impl Server {
             activity_changed: otter_shared_pollwait::Signal::default(),
             inbox: inbox::Inbox::new(Arc::clone(&todos)),
             todos,
+            sessions,
             rebind: rebind::RebindState::default(),
             git_watch,
             statics,

@@ -14,6 +14,7 @@ pub(crate) mod rename;
 pub(crate) mod rows;
 pub(crate) mod run;
 pub(crate) mod runhttp;
+pub(crate) mod session;
 pub(crate) mod status;
 pub(crate) mod statusline;
 pub(crate) mod todo;
@@ -51,6 +52,7 @@ fn command(name: &str) -> Option<Command> {
             0
         }),
         "run" => Raw(|ctx, _, a| run::run_otterctl_run(ctx, a)),
+        "session" => Raw(|ctx, _, a| session::run_otterctl_session(ctx, a)),
         "todo" => Raw(|ctx, _, a| todo::run_otterctl_todo(ctx, a)),
         "issue" => Raw(|ctx, _, a| issue::run_otterctl_issue(ctx, a)),
         "send" => Raw(|ctx, _, a| post::otterctl_send(ctx, a)),

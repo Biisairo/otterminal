@@ -46,6 +46,7 @@ mod runs_local;
 mod runs_room_recover;
 mod runs_tree_room;
 mod sandbox_api;
+mod sessions;
 mod settings;
 mod state_topics;
 mod statics;

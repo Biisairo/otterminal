@@ -77,6 +77,17 @@ stdio 로 MCP 를 말하고 데몬의 채팅 소켓에 붙는다. 세션 id 는 
 CLAUDE_CODE_SESSION_ID 다. 사람이 직접 실행하는 명령이 아니다.
 "#;
 
+pub(crate) const OTTERCTL_SESSION_HELP: &str = r#"otterctl session — 탭마다 하나인 마지막 에이전트 세션
+
+  otterctl session resume --at <uuid> [--force] [--json]   # 그 탭의 마지막 세션을 이어 연다
+  otterctl session resume --all [--json]                   # 끊긴 세션을 모두 이어 연다
+
+데몬이나 PC 가 꺼졌다 켜져 빈 셸이 된 탭에서 에이전트를 세션 id 로 다시 연다(claude·omp).
+--all 은 사용자가 끝낸 세션을 건너뛴다. 대상마다 resumed·skipped <사유>·failed <사유> 한 줄을 낸다.
+세션이 이미 돌거나 셸에서 다른 프로그램이 돌면 --force 여도 건너뛴다. 셸을 판정하지 못하면(unknown)
+화면을 확인한 뒤 --at 과 --force 로 하나씩 연다. 이어 연 것이 있으면 0, 없으면 1, 요청 오류는 2 로 끝난다.
+"#;
+
 pub(crate) const OTTERCTL_TODO_HELP: &str = r#"otterctl todo — 에이전트마다 하나인 할 일 목록 (Todo)
 
   otterctl todo [list] [--at <uuid>]
@@ -198,6 +209,7 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl status [--at <uuid> | --member <uuid>] [--json]      # 그 도구의 에이전트 상태
   otterctl wait [--at <uuid> | --member <uuid>] --for ready|done [--timeout-ms N]  # 상태 대기 (서버 long-poll)
   otterctl todo [list|add|edit|move|remove|hand-over|auto|delegate] …   # 에이전트의 할 일 목록 (상세: otterctl todo --help)
+  otterctl session resume (--at <uuid> | --all) [--force] [--json]   # 끊긴 에이전트 세션을 빈 셸에서 이어 연다
 
 오케스트레이션 실행 기록 — 누가 어느 Run 의 팀원인가:
   otterctl run start --objective <목적> [--projection <p>] [--isolation <i>]

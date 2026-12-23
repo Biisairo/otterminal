@@ -390,7 +390,7 @@
       "--help"
     ],
     "exit": 0,
-    "stdout": "사용법: dongminal backup --out <파일.zip> [--home <경로>]\n\n  홈 전체를 zip 하나로 담는다 (G4-3).\n\n  담는 것:\n    workspace.json · settings.json · access.json · lsp-paths.json\n    runs.json · todos.json · tools.json · server.json\n    sandbox.json · edges.json · edge-cert.pem · edge-key.pem\n    tls/ · telegram.json · telegram-topics.json\n    telegram-posts.json · claude-accounts/ · notes/\n    git-worktrees/ · panes.json\n\n  담지 않는 것 — 다음 기동이 다시 만드는 것들이고, 소켓은 zip 에 담기지도 않는다:\n    bin/ · tool-history/ · paned.sock · paned.pid · .lastexit\n    server.log · daemon.log · restart.log · run/ · worktrees/\n    ext/ · cache/ · tool-home/ · paned.build · doctor/\n    doctor-tools/ · doctor-probe.txt · verify-too-large.bin\n\n  되돌리는 것은 dongminal restore 다.\n  상태 파일 하나를 세대로 되돌리는 것은 dongminal rollback 이다 — 이쪽이 더 좁다.\n",
+    "stdout": "사용법: dongminal backup --out <파일.zip> [--home <경로>]\n\n  홈 전체를 zip 하나로 담는다 (G4-3).\n\n  담는 것:\n    workspace.json · settings.json · access.json · lsp-paths.json\n    runs.json · todos.json · agent-sessions.json · tools.json\n    server.json · sandbox.json · edges.json · edge-cert.pem\n    edge-key.pem · tls/ · telegram.json · telegram-topics.json\n    telegram-posts.json · claude-accounts/ · notes/\n    git-worktrees/ · panes.json\n\n  담지 않는 것 — 다음 기동이 다시 만드는 것들이고, 소켓은 zip 에 담기지도 않는다:\n    bin/ · tool-history/ · paned.sock · paned.pid · .lastexit\n    server.log · daemon.log · restart.log · run/ · worktrees/\n    ext/ · cache/ · tool-home/ · paned.build · doctor/\n    doctor-tools/ · doctor-probe.txt · verify-too-large.bin\n\n  되돌리는 것은 dongminal restore 다.\n  상태 파일 하나를 세대로 되돌리는 것은 dongminal rollback 이다 — 이쪽이 더 좁다.\n",
     "stderr": ""
   },
   {
@@ -399,7 +399,7 @@
       "-h"
     ],
     "exit": 0,
-    "stdout": "사용법: dongminal backup --out <파일.zip> [--home <경로>]\n\n  홈 전체를 zip 하나로 담는다 (G4-3).\n\n  담는 것:\n    workspace.json · settings.json · access.json · lsp-paths.json\n    runs.json · todos.json · tools.json · server.json\n    sandbox.json · edges.json · edge-cert.pem · edge-key.pem\n    tls/ · telegram.json · telegram-topics.json\n    telegram-posts.json · claude-accounts/ · notes/\n    git-worktrees/ · panes.json\n\n  담지 않는 것 — 다음 기동이 다시 만드는 것들이고, 소켓은 zip 에 담기지도 않는다:\n    bin/ · tool-history/ · paned.sock · paned.pid · .lastexit\n    server.log · daemon.log · restart.log · run/ · worktrees/\n    ext/ · cache/ · tool-home/ · paned.build · doctor/\n    doctor-tools/ · doctor-probe.txt · verify-too-large.bin\n\n  되돌리는 것은 dongminal restore 다.\n  상태 파일 하나를 세대로 되돌리는 것은 dongminal rollback 이다 — 이쪽이 더 좁다.\n",
+    "stdout": "사용법: dongminal backup --out <파일.zip> [--home <경로>]\n\n  홈 전체를 zip 하나로 담는다 (G4-3).\n\n  담는 것:\n    workspace.json · settings.json · access.json · lsp-paths.json\n    runs.json · todos.json · agent-sessions.json · tools.json\n    server.json · sandbox.json · edges.json · edge-cert.pem\n    edge-key.pem · tls/ · telegram.json · telegram-topics.json\n    telegram-posts.json · claude-accounts/ · notes/\n    git-worktrees/ · panes.json\n\n  담지 않는 것 — 다음 기동이 다시 만드는 것들이고, 소켓은 zip 에 담기지도 않는다:\n    bin/ · tool-history/ · paned.sock · paned.pid · .lastexit\n    server.log · daemon.log · restart.log · run/ · worktrees/\n    ext/ · cache/ · tool-home/ · paned.build · doctor/\n    doctor-tools/ · doctor-probe.txt · verify-too-large.bin\n\n  되돌리는 것은 dongminal restore 다.\n  상태 파일 하나를 세대로 되돌리는 것은 dongminal rollback 이다 — 이쪽이 더 좁다.\n",
     "stderr": ""
   },
   {
@@ -409,7 +409,7 @@
     ],
     "exit": 2,
     "stdout": "",
-    "stderr": "알 수 없는 옵션: --no-such-flag\n\n사용법: dongminal backup --out <파일.zip> [--home <경로>]\n\n  홈 전체를 zip 하나로 담는다 (G4-3).\n\n  담는 것:\n    workspace.json · settings.json · access.json · lsp-paths.json\n    runs.json · todos.json · tools.json · server.json\n    sandbox.json · edges.json · edge-cert.pem · edge-key.pem\n    tls/ · telegram.json · telegram-topics.json\n    telegram-posts.json · claude-accounts/ · notes/\n    git-worktrees/ · panes.json\n\n  담지 않는 것 — 다음 기동이 다시 만드는 것들이고, 소켓은 zip 에 담기지도 않는다:\n    bin/ · tool-history/ · paned.sock · paned.pid · .lastexit\n    server.log · daemon.log · restart.log · run/ · worktrees/\n    ext/ · cache/ · tool-home/ · paned.build · doctor/\n    doctor-tools/ · doctor-probe.txt · verify-too-large.bin\n\n  되돌리는 것은 dongminal restore 다.\n  상태 파일 하나를 세대로 되돌리는 것은 dongminal rollback 이다 — 이쪽이 더 좁다.\n\n"
+    "stderr": "알 수 없는 옵션: --no-such-flag\n\n사용법: dongminal backup --out <파일.zip> [--home <경로>]\n\n  홈 전체를 zip 하나로 담는다 (G4-3).\n\n  담는 것:\n    workspace.json · settings.json · access.json · lsp-paths.json\n    runs.json · todos.json · agent-sessions.json · tools.json\n    server.json · sandbox.json · edges.json · edge-cert.pem\n    edge-key.pem · tls/ · telegram.json · telegram-topics.json\n    telegram-posts.json · claude-accounts/ · notes/\n    git-worktrees/ · panes.json\n\n  담지 않는 것 — 다음 기동이 다시 만드는 것들이고, 소켓은 zip 에 담기지도 않는다:\n    bin/ · tool-history/ · paned.sock · paned.pid · .lastexit\n    server.log · daemon.log · restart.log · run/ · worktrees/\n    ext/ · cache/ · tool-home/ · paned.build · doctor/\n    doctor-tools/ · doctor-probe.txt · verify-too-large.bin\n\n  되돌리는 것은 dongminal restore 다.\n  상태 파일 하나를 세대로 되돌리는 것은 dongminal rollback 이다 — 이쪽이 더 좁다.\n\n"
   },
   {
     "args": [
@@ -444,7 +444,7 @@
     ],
     "exit": 2,
     "stdout": "",
-    "stderr": "알 수 없는 옵션: extra\n\n사용법: dongminal backup --out <파일.zip> [--home <경로>]\n\n  홈 전체를 zip 하나로 담는다 (G4-3).\n\n  담는 것:\n    workspace.json · settings.json · access.json · lsp-paths.json\n    runs.json · todos.json · tools.json · server.json\n    sandbox.json · edges.json · edge-cert.pem · edge-key.pem\n    tls/ · telegram.json · telegram-topics.json\n    telegram-posts.json · claude-accounts/ · notes/\n    git-worktrees/ · panes.json\n\n  담지 않는 것 — 다음 기동이 다시 만드는 것들이고, 소켓은 zip 에 담기지도 않는다:\n    bin/ · tool-history/ · paned.sock · paned.pid · .lastexit\n    server.log · daemon.log · restart.log · run/ · worktrees/\n    ext/ · cache/ · tool-home/ · paned.build · doctor/\n    doctor-tools/ · doctor-probe.txt · verify-too-large.bin\n\n  되돌리는 것은 dongminal restore 다.\n  상태 파일 하나를 세대로 되돌리는 것은 dongminal rollback 이다 — 이쪽이 더 좁다.\n\n"
+    "stderr": "알 수 없는 옵션: extra\n\n사용법: dongminal backup --out <파일.zip> [--home <경로>]\n\n  홈 전체를 zip 하나로 담는다 (G4-3).\n\n  담는 것:\n    workspace.json · settings.json · access.json · lsp-paths.json\n    runs.json · todos.json · agent-sessions.json · tools.json\n    server.json · sandbox.json · edges.json · edge-cert.pem\n    edge-key.pem · tls/ · telegram.json · telegram-topics.json\n    telegram-posts.json · claude-accounts/ · notes/\n    git-worktrees/ · panes.json\n\n  담지 않는 것 — 다음 기동이 다시 만드는 것들이고, 소켓은 zip 에 담기지도 않는다:\n    bin/ · tool-history/ · paned.sock · paned.pid · .lastexit\n    server.log · daemon.log · restart.log · run/ · worktrees/\n    ext/ · cache/ · tool-home/ · paned.build · doctor/\n    doctor-tools/ · doctor-probe.txt · verify-too-large.bin\n\n  되돌리는 것은 dongminal restore 다.\n  상태 파일 하나를 세대로 되돌리는 것은 dongminal rollback 이다 — 이쪽이 더 좁다.\n\n"
   },
   {
     "args": [

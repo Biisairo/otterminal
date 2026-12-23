@@ -40,6 +40,7 @@ pub const ENV_SCREEN_IDLE_COMPACT_MS: &str = "OTTERMINAL_SCREEN_IDLE_COMPACT_MS"
 pub const WORKSPACE_FILE: &str = "workspace.json";
 pub const SETTINGS_FILE: &str = "settings.json";
 pub const TODOS_FILE: &str = "todos.json";
+pub const AGENT_SESSIONS_FILE: &str = "agent-sessions.json";
 pub const ACCESS_FILE: &str = "access.json";
 pub const LSP_PATHS_FILE: &str = "lsp-paths.json";
 pub const TOOLS_FILE: &str = "tools.json";
@@ -81,6 +82,7 @@ mod tests {
             (WORKSPACE_FILE, "workspace.json"),
             (SETTINGS_FILE, "settings.json"),
             (TODOS_FILE, "todos.json"),
+            (AGENT_SESSIONS_FILE, "agent-sessions.json"),
             (ACCESS_FILE, "access.json"),
             (LSP_PATHS_FILE, "lsp-paths.json"),
             (TOOLS_FILE, "tools.json"),
