@@ -12,7 +12,7 @@ use otter_shared_activity as activity;
 use otter_shared_otterlog::{errorf, infof};
 use otter_shared_outbuf::Stream;
 use otter_shared_platform::{ProcSpec, Terminal};
-use otter_shared_termstate::{HISTORY_CAP, Handover, Mark, Marks, Screen};
+use otter_shared_termstate::{HISTORY_CAP, Handover, Mark, MarkOutput, Marks, Screen};
 use tokio::sync::Notify;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -496,6 +496,10 @@ impl Tool {
             top,
             lines: lines.iter().map(|l| l.to_ansi()).collect(),
         })
+    }
+
+    pub fn mark_output(&self, id: u64) -> Option<MarkOutput> {
+        lock(&self.cmu).screen.as_mut()?.mark_output(id)
     }
 
     pub fn marks(&self) -> Vec<Mark> {

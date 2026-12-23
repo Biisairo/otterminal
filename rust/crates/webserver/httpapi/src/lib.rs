@@ -56,6 +56,7 @@ mod inbox;
 mod js_strip;
 mod lsp_api;
 mod lspsvc;
+mod marks_api;
 mod mediatype;
 mod meta;
 mod migration_advice;

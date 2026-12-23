@@ -404,6 +404,42 @@ pub(crate) fn history(c: &Conn, req: &PanedRequest) -> Line {
     )
 }
 
+fn not_found(req: &PanedRequest) -> Line {
+    err_msg(
+        req.id,
+        ipc::CODE_NOT_FOUND,
+        &ManagerError::NotFound.to_string(),
+    )
+}
+
+pub(crate) fn marks(c: &Conn, req: &PanedRequest) -> Line {
+    let p: ipc::IdParams = match decode(req) {
+        Ok(p) => p,
+        Err(l) => return l,
+    };
+    match c.pm.marks_tool(&p.id) {
+        Some(marks) => ok(req.id, &ipc::MarksResult { marks }),
+        None => not_found(req),
+    }
+}
+
+pub(crate) fn mark_output(c: &Conn, req: &PanedRequest) -> Line {
+    let p: ipc::MarkOutputParams = match decode(req) {
+        Ok(p) => p,
+        Err(l) => return l,
+    };
+    match c.pm.mark_output_tool(&p.id, p.mark) {
+        Some(o) => ok(
+            req.id,
+            &ipc::MarkOutputResult {
+                cut: o.cut,
+                text: o.text,
+            },
+        ),
+        None => not_found(req),
+    }
+}
+
 pub(crate) fn cwd(c: &Conn, req: &PanedRequest) -> Line {
     match decode::<ipc::IdParams>(req) {
         Ok(p) => ok(

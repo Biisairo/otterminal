@@ -19,7 +19,7 @@ use otter_shared_termlimit::FEED_SLACK as SLACK;
 use otter_shared_termlimit::{emu_cap, emu_keep};
 
 use crate::hist;
-use crate::marks::{Mark, Marks, Spot};
+use crate::marks::{Mark, MarkOutput, MarkState, Marks, Spot};
 use crate::scan::{Scan, Stop};
 use crate::snap::{self, CursorState, GridState, Pen, State};
 use crate::{Attrs, Cell, Color, Cursor, Handover, Link, Modes, MouseMode, Row, Snapshot};
@@ -343,6 +343,38 @@ impl Screen {
 
     pub fn marks(&self) -> impl Iterator<Item = &Mark> {
         self.marks.iter()
+    }
+
+    pub fn mark_output(&mut self, id: u64) -> Option<MarkOutput> {
+        let m = self.marks.iter().find(|m| m.id == id)?.clone();
+        if !self.term.mode().contains(TermMode::ALT_SCREEN) {
+            return Some(self.output_of(&m));
+        }
+        let alt = self.term.grid().clone();
+        self.term.swap_alt();
+        let out = self.output_of(&m);
+        self.term.swap_alt();
+        *self.term.grid_mut() = alt;
+        Some(out)
+    }
+
+    fn output_of(&self, m: &Mark) -> MarkOutput {
+        let running = m.state == MarkState::Running;
+        let end = m.end.or_else(|| running.then(|| self.cursor_spot()));
+        let Some(end) = end else {
+            return MarkOutput {
+                text: String::new(),
+                cut: true,
+            };
+        };
+        let first = Spot {
+            line: self.store.first(),
+            col: 0,
+        };
+        MarkOutput {
+            text: self.text_between(m.out.unwrap_or(first), end),
+            cut: m.out.is_none(),
+        }
     }
 
     pub fn note_interrupt(&mut self) {

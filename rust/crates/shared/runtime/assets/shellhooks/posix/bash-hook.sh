@@ -105,12 +105,12 @@ _otter_mark_start() {
   _otter_at_prompt=
   case "$BASH_COMMAND" in _otter_mark_end*) return 0 ;; esac
   _otter_ran=1
-  _otter_mark C
+  _otter_mark "C;n=$((_otter_n += 1))"
 }
-_otter_marks= _otter_ran= _otter_at_prompt= _otter_code=0 _otter_nil=x
+_otter_marks= _otter_ran= _otter_at_prompt= _otter_code=0 _otter_nil=x _otter_n=0
 if [ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -ge 404 ] && shopt -q promptvars; then
   _otter_marks=1
-  PS0="${PS0-}"'${_otter_nil:$((_otter_ran=1,0)):0}\e]133;C;aid=$$\a'
+  PS0="${PS0-}"'${_otter_nil:$((_otter_ran=1,0)):0}\e]133;C;n=$((_otter_n+=1));aid=$$\a'
 elif [ -z "$(trap -p DEBUG)" ]; then
   _otter_marks=1
   trap '_otter_mark_start "$_"' DEBUG

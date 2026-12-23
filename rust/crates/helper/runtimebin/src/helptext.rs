@@ -498,11 +498,15 @@ pub(crate) const OTTERCTL_READ_HELP: &str = r#"otterctl read-screen / read-outpu
 
 사용법:
   otterctl read-screen [--at <uuid>] [--bytes N]   # 화면 글자 + 기록 (기본 16384 바이트)
+  otterctl read-screen --last-command [--at <uuid>] [--bytes N]   # 마지막으로 끝난 명령의 결과와 출력
   otterctl read-output [--at <uuid>] [--bytes N]   # raw 바이트, ANSI 포함 (기본 8192)
 
   --at <uuid>, -l <uuid>   대상 도구. 생략 시 현재 셸이 속한 도구.
                            list-workspace 의 uuid 컬럼 값을 쓴다.
   --bytes N                최근 N 바이트만. 0 이면 전체.
+  --last-command           마지막으로 끝난 명령만 본다. 첫 줄은 state(done·failed·
+                           interrupted·paused·unknown)·code·ms·cut 이고 그 아래가 출력이다.
+                           cut=true 면 앞부분이 없다. zsh·bash 에서만 된다.
 
 read-screen 은 데몬이 그린 화면의 글자다(TUI 는 지금 보이는 화면, 셸은 화면과 그 위
 기록). read-output 은 최근 출력 바이트를 ANSI 째로 봐야 할 때 쓴다.

@@ -20,7 +20,7 @@ use otter_shared_otterlog::{debugf, errorf, infof, warnf};
 use otter_shared_outbuf::Stream;
 use otter_shared_platform::{ProcInfo, ProcSpec, Terminal};
 use otter_shared_termlimit::SCREEN_IDLE_COMPACT;
-use otter_shared_termstate::Marks;
+use otter_shared_termstate::{Mark, MarkOutput, Marks};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 use tokio::time::Instant;
@@ -865,6 +865,14 @@ impl ToolManager {
     pub fn screen_text_tool(&self, id: &str, bytes: usize) -> Option<String> {
         self.get(id)?.screen_text(bytes)
     }
+    pub fn marks_tool(&self, id: &str) -> Option<Vec<Mark>> {
+        Some(self.get(id)?.marks())
+    }
+
+    pub fn mark_output_tool(&self, id: &str, mark: u64) -> Option<MarkOutput> {
+        self.get(id)?.mark_output(mark)
+    }
+
     /// 줄 저장소의 기록 구간이다 (PERF FR-TRM-5). 없는 도구·터미널 없는 도구는 `None`.
     pub fn history_tool(&self, id: &str, before: u64, count: usize) -> Option<ToolHistory> {
         self.get(id)?.history(before, count)

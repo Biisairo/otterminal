@@ -5,18 +5,19 @@ use std::time::{Duration, Instant};
 
 use otter_gocompat::json;
 use otter_shared_toolhub::{
-    BackgroundEntry, ExitInfo, Placement, ShellState, ToolHistory, ToolInfo, ToolScreen,
-    ToolSnapshot,
+    BackgroundEntry, ExitInfo, Mark, MarkOutput, Placement, ShellState, ToolHistory, ToolInfo,
+    ToolScreen, ToolSnapshot,
 };
 use otter_shared_toolipc::{
     BackgroundListResult, BusyManyParams, BusyManyResult, BusyResult, CODE_NOT_FOUND,
-    CODE_TOOL_CAP, CreateParams, CreateResult, CwdResult, FEATURE_BUSY_MANY, FEATURE_NOTIFY,
-    FEATURE_SHELL_PROBE, HistoryParams, HistoryResult, IdParams, LastOutputParams,
+    CODE_TOOL_CAP, CreateParams, CreateResult, CwdResult, FEATURE_BUSY_MANY, FEATURE_MARKS,
+    FEATURE_NOTIFY, FEATURE_SHELL_PROBE, HistoryParams, HistoryResult, IdParams, LastOutputParams,
     LastOutputResult, METHOD_BACKGROUND_LIST, METHOD_BUSY, METHOD_BUSY_MANY, METHOD_CREATE,
     METHOD_CWD, METHOD_HISTORY, METHOD_INPUT, METHOD_KILL, METHOD_LAST_OUTPUT, METHOD_LIST,
-    METHOD_PASTE, METHOD_RESIZE, METHOD_RESIZE_NOTIFY, METHOD_RESTORE, METHOD_SCREEN,
-    METHOD_SCREEN_CONFIG, METHOD_SCREEN_TEXT, METHOD_SEARCH, METHOD_SEAT, METHOD_SET_BACKGROUND,
-    METHOD_SHELL_PROBE, METHOD_SNAPSHOT, METHOD_TERMINATE, METHOD_WRITE, PasteParams, ResizeParams,
+    METHOD_MARK_OUTPUT, METHOD_MARKS, METHOD_PASTE, METHOD_RESIZE, METHOD_RESIZE_NOTIFY,
+    METHOD_RESTORE, METHOD_SCREEN, METHOD_SCREEN_CONFIG, METHOD_SCREEN_TEXT, METHOD_SEARCH,
+    METHOD_SEAT, METHOD_SET_BACKGROUND, METHOD_SHELL_PROBE, METHOD_SNAPSHOT, METHOD_TERMINATE,
+    METHOD_WRITE, MarkOutputParams, MarkOutputResult, MarksResult, PasteParams, ResizeParams,
     RestoreParams, ScreenConfigParams, ScreenParams, ScreenResult, ScreenTextParams,
     ScreenTextResult, SearchHit, SearchParams, SearchResult, SeatParams, SeatResult,
     SetBackgroundParams, SetBackgroundResult, ShellProbeParams, ShellProbeResult, SnapshotParams,
@@ -131,6 +132,13 @@ impl Inner {
             seen.insert(t.id.clone(), e);
         }
         fg.seen = seen;
+    }
+}
+
+fn missing(e: Error, id: &str) -> Error {
+    match e {
+        Error::Rpc(r) if r.code == CODE_NOT_FOUND => Error::ToolNotFound(id.to_owned()),
+        e => e,
     }
 }
 
@@ -447,6 +455,30 @@ impl ToolClient {
                 e => e,
             })?;
         Ok(r.at)
+    }
+
+    pub fn marks_tool(&self, id: &str) -> Result<Option<Vec<Mark>>, Error> {
+        if !self.has_feature(FEATURE_MARKS) {
+            return Ok(None);
+        }
+        let r: MarksResult = self
+            .call(METHOD_MARKS, &IdParams { id: id.to_owned() })
+            .map_err(|e| missing(e, id))?;
+        Ok(Some(r.marks))
+    }
+
+    pub fn mark_output_tool(&self, id: &str, mark: u64) -> Result<MarkOutput, Error> {
+        let params = MarkOutputParams {
+            id: id.to_owned(),
+            mark,
+        };
+        let r: MarkOutputResult = self
+            .call(METHOD_MARK_OUTPUT, &params)
+            .map_err(|e| missing(e, id))?;
+        Ok(MarkOutput {
+            text: r.text,
+            cut: r.cut,
+        })
     }
 
     /// 줄 저장소 검색 (D-21). "없음" 은 [`Error::ToolNotFound`] 다.

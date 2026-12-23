@@ -14,8 +14,8 @@ use std::time::Duration;
 use otter_gocompat::time::format_std_duration;
 use otter_shared_otterlog::{ReqCtx, Value};
 use otter_shared_toolhub::{
-    BackgroundEntry, DaemonInfo, OutChunk, Placement, ShellState, ToolHistory, ToolInfo,
-    ToolScreen, ToolSnapshot,
+    BackgroundEntry, DaemonInfo, Mark, MarkOutput, OutChunk, Placement, ShellState, ToolHistory,
+    ToolInfo, ToolScreen, ToolSnapshot,
 };
 use tokio::sync::mpsc::Sender;
 use tokio_util::sync::CancellationToken;
@@ -67,6 +67,12 @@ pub trait ToolHub: Send + Sync {
     /// 쪽은 주의 추적기의 거울 값을 쓴다 (PERF FR-OUT-5, D-71).
     fn last_output_at(&self, _id: &str) -> Option<i64> {
         None
+    }
+    fn marks_tool(&self, _id: &str) -> Result<Option<Vec<Mark>>, ToolError> {
+        Ok(None)
+    }
+    fn mark_output_tool(&self, id: &str, _mark: u64) -> Result<MarkOutput, ToolError> {
+        Err(ToolError::NotFound(id.to_owned()))
     }
     /// 줄 저장소 검색 (D-21). 일치는 새 줄부터다.
     fn search_tool(
@@ -149,6 +155,12 @@ impl ToolHub for ReqHub {
     }
     fn last_output_at(&self, id: &str) -> Option<i64> {
         self.hub.last_output_at(id)
+    }
+    fn marks_tool(&self, id: &str) -> Result<Option<Vec<Mark>>, ToolError> {
+        self.hub.marks_tool(id)
+    }
+    fn mark_output_tool(&self, id: &str, mark: u64) -> Result<MarkOutput, ToolError> {
+        self.hub.mark_output_tool(id, mark)
     }
     fn search_tool(
         &self,

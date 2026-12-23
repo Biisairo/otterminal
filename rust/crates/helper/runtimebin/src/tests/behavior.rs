@@ -933,6 +933,38 @@ fn who_am_i_text_and_json() {
 }
 
 #[test]
+fn last_command_prints_state_and_output() {
+    let home = tmp();
+    let srv = TestServer::fixed(
+        200,
+        r#"{"cut":true,"mark":{"state":"failed","code":2,"began":1000,"ended":3500},"text":"boom"}"#,
+    );
+    let env = srv.env(home.path());
+    assert_eq!(
+        ctl(&env, &["read-screen", "--last-command"]).1,
+        "state=failed  code=2  ms=2500  cut=true\nboom\n"
+    );
+    assert_eq!(
+        srv.requests()[0].target,
+        "/api/tools/marks/output?bytes=16384&id=self-tool"
+    );
+    let got = ctl(&env, &["read-output", "--last-command"]);
+    assert_eq!(got.0, 2);
+    let srv = TestServer::fixed(
+        200,
+        r#"{"cut":false,"mark":{"state":"unknown","code":null,"began":1,"ended":2},"text":""}"#,
+    );
+    assert_eq!(
+        ctl(
+            &srv.env(home.path()),
+            &["read-screen", "--last-command", "--at", "x"]
+        )
+        .1,
+        "state=unknown  code=-  ms=1  cut=false\n(출력 없음)\n"
+    );
+}
+
+#[test]
 fn toolio_requests_and_output() {
     let home = tmp();
     let srv = TestServer::fixed(200, r#"{"text":"","dropped":0}"#);

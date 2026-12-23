@@ -60,9 +60,11 @@ impl Signals {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Mark {
     pub id: u64,
     pub aid: Option<String>,
+    pub n: Option<u64>,
     pub depth: usize,
     pub state: MarkState,
     pub code: Option<i32>,
@@ -73,6 +75,12 @@ pub struct Mark {
     pub ended: Option<i64>,
     pub interrupt_key: bool,
     pub alt: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarkOutput {
+    pub text: String,
+    pub cut: bool,
 }
 
 impl Mark {
@@ -100,11 +108,18 @@ enum Signal {
     End(Option<i32>),
 }
 
-fn parse(body: &str) -> Option<(Signal, Option<String>)> {
+struct Parsed {
+    signal: Signal,
+    aid: Option<String>,
+    n: Option<u64>,
+}
+
+fn parse(body: &str) -> Option<Parsed> {
     let mut parts = body.split(';');
     let kind = parts.next()?;
     let mut code = None;
     let mut aid = None;
+    let mut n = None;
     for (i, p) in parts.enumerate() {
         match p.split_once('=') {
             Some(("aid", v)) => {
@@ -114,6 +129,7 @@ fn parse(body: &str) -> Option<(Signal, Option<String>)> {
                 }
                 aid = Some(v.to_string());
             }
+            Some(("n", v)) => n = Some(v.parse().ok()?),
             Some(_) => {}
             None if kind == "D" && i == 0 => code = Some(p.parse().ok()?),
             None => {}
@@ -125,7 +141,7 @@ fn parse(body: &str) -> Option<(Signal, Option<String>)> {
         "D" => Signal::End(code),
         _ => return None,
     };
-    Some((signal, aid))
+    Some(Parsed { signal, aid, n })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -142,7 +158,7 @@ impl Marks {
     }
 
     pub(crate) fn signal(&mut self, body: &str, spot: Option<Spot>, now: i64) {
-        let Some((signal, aid)) = parse(body) else {
+        let Some(Parsed { signal, aid, n }) = parse(body) else {
             return;
         };
         let foreign = |m: &Mark| m.is_open() && m.aid.is_some();
@@ -157,13 +173,13 @@ impl Marks {
             }
             Signal::Start => {
                 self.close_from(mine, None, spot, now);
-                self.open(aid, spot, now);
+                self.open(aid, n, spot, now);
             }
             Signal::End(code) => self.close_from(mine, code, spot, now),
         }
     }
 
-    fn open(&mut self, aid: Option<String>, out: Option<Spot>, now: i64) {
+    fn open(&mut self, aid: Option<String>, n: Option<u64>, out: Option<Spot>, now: i64) {
         let depth = self.list.iter().filter(|m| m.is_open()).count();
         if depth >= DEPTH_MAX {
             return;
@@ -180,6 +196,7 @@ impl Marks {
         self.list.push_back(Mark {
             id: self.next,
             aid,
+            n,
             depth,
             state: MarkState::Running,
             code: None,

@@ -235,3 +235,60 @@ async fn shell_probe_real_shell() {
     wait_state(&mut c, "busy", &format!("[{}]", 1 << 30));
     kill_shell(&mut c, &id);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn marks_and_output_are_answered() {
+    if !otter_shared_testpath::posix_shell() {
+        return;
+    }
+    let d = daemon("b");
+    let mut c = raw(&d.sock);
+    let (id, _) = create_shell(&mut c);
+    // printf '\033]133;C;aid=q;n=4\007A-%s\n\033]133;D;3;aid=q\007' ok
+    let b64 =
+        "cHJpbnRmICdcMDMzXTEzMztDO2FpZD1xO249NFwwMDdBLSVzXG5cMDMzXTEzMztEOzM7YWlkPXFcMDA3JyBvawo=";
+    c.send(&format!(
+        r#"{{"id":2,"method":"write","params":{{"id":"{id}","data":"{b64}"}}}}"#
+    ));
+    c.recv_id(2);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut n = 10;
+    let mark = loop {
+        n += 1;
+        c.send(&format!(
+            r#"{{"id":{n},"method":"marks","params":{{"id":"{id}"}}}}"#
+        ));
+        let r: Value = serde_json::from_str(&c.recv_id(n)).unwrap();
+        let got = r["result"]["marks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["aid"] == "q")
+            .cloned();
+        if let Some(m) = got.filter(|m| m["state"] == "failed") {
+            break m;
+        }
+        assert!(Instant::now() < deadline, "{r}");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(
+        (mark["n"].as_i64(), mark["code"].as_i64()),
+        (Some(4), Some(3))
+    );
+    c.send(&format!(
+        r#"{{"id":3,"method":"markoutput","params":{{"id":"{id}","mark":{}}}}}"#,
+        mark["id"]
+    ));
+    let r: Value = serde_json::from_str(&c.recv_id(3)).unwrap();
+    assert_eq!(r["result"]["text"], "A-ok\n", "{r}");
+    c.send(&format!(
+        r#"{{"id":4,"method":"markoutput","params":{{"id":"{id}","mark":9999}}}}"#
+    ));
+    let r: Value = serde_json::from_str(&c.recv_id(4)).unwrap();
+    assert_eq!(
+        r["error"]["code"],
+        otter_shared_toolipc::CODE_NOT_FOUND,
+        "{r}"
+    );
+    kill_shell(&mut c, &id);
+}

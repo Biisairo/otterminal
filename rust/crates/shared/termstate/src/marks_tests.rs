@@ -520,3 +520,76 @@ fn narrowing_in_alt_keeps_main_history() {
     assert_eq!(all.matches('L').count(), 600);
     assert_eq!(all.matches('x').count(), 600 * 110);
 }
+
+fn output(s: &mut Screen, id: u64) -> (String, bool) {
+    let o = s.mark_output(id).unwrap();
+    (o.text, o.cut)
+}
+
+#[test]
+fn signal_number_is_kept() {
+    let s = run(&["C;aid=1;n=7", "D;0;aid=1", "C;aid=1"]);
+    assert_eq!(s.marks().map(|m| m.n).collect::<Vec<_>>(), [Some(7), None]);
+    assert!(states(&run(&["C;aid=1;n=x"])).is_empty());
+}
+
+#[test]
+fn output_is_between_start_and_end() {
+    let mut s = Screen::new(10, 5, CAP);
+    s.feed(b"\x1b]133;A;aid=1\x07$ ls\r\n\x1b]133;C;aid=1\x07");
+    s.feed("0123456789abc\r\n가나 \r\n\r\n".as_bytes());
+    s.feed(b"\x1b]133;D;0;aid=1\x07\x1b]133;A;aid=1\x07$ ");
+    assert_eq!(output(&mut s, 0), ("0123456789abc\n가나\n\n".into(), false));
+    assert!(s.mark_output(9).is_none());
+}
+
+#[test]
+fn output_without_last_newline_is_whole() {
+    let mut s = run(&["C;aid=1"]);
+    s.feed(b"a\r\nbc\x1b]133;D;0;aid=1\x07");
+    assert_eq!(output(&mut s, 0), ("a\nbc".into(), false));
+}
+
+#[test]
+fn output_of_running_command_reaches_cursor() {
+    let mut s = run(&["C;aid=1"]);
+    s.feed(b"a\r\nbc");
+    assert_eq!(output(&mut s, 0), ("a\nbc".into(), false));
+}
+
+#[test]
+fn output_joins_store_history_and_screen() {
+    let mut s = Screen::with_keep(40, 10, Some(20), CAP);
+    s.feed(osc("C;aid=1").as_bytes());
+    let want: String = (0..600).map(|i| format!("line {i}\n")).collect();
+    s.feed(want.replace('\n', "\r\n").as_bytes());
+    s.feed(osc("D;0;aid=1").as_bytes());
+    assert_eq!(output(&mut s, 0), (want.clone(), false));
+    s.feed(b"\x1b[?1049h\x1b[2JTUI");
+    assert_eq!(output(&mut s, 0), (want, false));
+    assert_eq!(s.text(0).trim(), "TUI");
+}
+
+#[test]
+fn output_that_lost_its_head_is_marked_cut() {
+    let mut s = Screen::with_keep(40, 10, Some(0), 300);
+    s.feed(osc("C;aid=1").as_bytes());
+    for i in 0..1_000 {
+        s.feed(format!("l{i}\r\n").as_bytes());
+    }
+    s.feed(osc("D;0;aid=1").as_bytes());
+    let (text, cut) = output(&mut s, 0);
+    assert!(cut);
+    assert!(text.ends_with("l999\n"));
+    assert_eq!(
+        text.lines().next().unwrap(),
+        format!("l{}", s.store().first())
+    );
+}
+
+#[test]
+fn output_of_command_inside_alt_is_empty() {
+    let mut s = run(&[]);
+    s.feed(b"\x1b[?1049h\x1b]133;C;aid=2\x07x\x1b]133;D;0;aid=2\x07");
+    assert_eq!(output(&mut s, 0), (String::new(), true));
+}

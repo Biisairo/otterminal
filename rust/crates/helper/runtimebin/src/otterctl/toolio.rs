@@ -28,14 +28,18 @@ pub(crate) fn run_otterctl_read(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -
         READ_OUTPUT_DEFAULT_BYTES
     };
     let mut target = String::new();
+    let mut last = false;
     let spec = ArgSpec {
         help: OTTERCTL_READ_HELP,
         vals: &["--at", "-l", "--bytes"],
+        bools: if strip { &["--last-command"] } else { &[] },
         ..Default::default()
     };
     let stop = spec.run(ctx, cmd, args, &mut Vec::new(), &mut |k, v| {
         let v = v.unwrap_or_default();
-        if k == "--bytes" {
+        if k == "--last-command" {
+            last = true;
+        } else if k == "--bytes" {
             match atoi(v) {
                 Some(n) if n >= 0 => bytes_n = n,
                 _ => return Err(format!("--bytes 는 0 이상의 정수여야 한다: {v}")),
@@ -60,6 +64,9 @@ pub(crate) fn run_otterctl_read(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -
     }
     let n = bytes_n.to_string();
     let mut q = vec![("id", target.as_str()), ("bytes", n.as_str())];
+    if last {
+        return read_last_command(ctx, &q);
+    }
     if strip {
         q.push(("strip", "1"));
     }
@@ -98,6 +105,56 @@ pub(crate) fn run_otterctl_read(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -
     if !text.is_empty() && !text.ends_with('\n') {
         outf!(ctx, "\n");
     }
+    0
+}
+
+fn read_last_command(ctx: &mut Ctx<'_>, q: &[(&str, &str)]) -> i32 {
+    #[derive(Default, Deserialize)]
+    #[serde(default)]
+    struct Mark {
+        state: String,
+        code: Option<i64>,
+        began: i64,
+        ended: Option<i64>,
+    }
+    #[derive(Default, Deserialize)]
+    #[serde(default)]
+    struct Rec {
+        cut: bool,
+        mark: Mark,
+        text: String,
+    }
+    let path = apipath::TOOLS_MARK_OUTPUT;
+    let url = format!("{}{path}?{}", base_url(ctx.env), encode_query(q));
+    let body = match api_result(ctx, path, http_get(&url)) {
+        Ok(b) => b,
+        Err(code) => return code,
+    };
+    let rec = match json::unmarshal::<Rec>(&body) {
+        Ok(r) => r,
+        Err(e) => {
+            errf!(ctx, "otterctl: invalid {path} response: {e}\n");
+            return 1;
+        }
+    };
+    let dash = || "-".to_owned();
+    let code = rec.mark.code.map_or_else(dash, |c| c.to_string());
+    let began = rec.mark.began;
+    let ms = rec
+        .mark
+        .ended
+        .map_or_else(dash, |e| (e - began).to_string());
+    let text = if rec.text.is_empty() {
+        "(출력 없음)"
+    } else {
+        rec.text.trim_end_matches('\n')
+    };
+    outf!(
+        ctx,
+        "state={}  code={code}  ms={ms}  cut={}\n{text}\n",
+        rec.mark.state,
+        rec.cut
+    );
     0
 }
 

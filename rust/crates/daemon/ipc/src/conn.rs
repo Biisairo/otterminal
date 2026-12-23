@@ -309,6 +309,10 @@ impl Conn {
             ipc::METHOD_HISTORY => handlers::history(self, &req),
             ipc::METHOD_SEAT => handlers::seat(self, &req),
             ipc::METHOD_LAST_OUTPUT => handlers::last_output(self, &req),
+            ipc::METHOD_MARKS => handlers::marks(self, &req),
+            ipc::METHOD_MARK_OUTPUT => {
+                return self.go_slow(false, move |c| handlers::mark_output(c, &req));
+            }
             ipc::METHOD_SEARCH => {
                 return self.go_slow(false, move |c| handlers::search(c, &req));
             }

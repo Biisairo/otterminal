@@ -18,6 +18,7 @@ autoload -Uz add-zsh-hook
 add-zsh-hook precmd _rt_cwd_hook
 add-zsh-hook chpwd _rt_cwd_hook
 
+typeset -gi _otter_n=0
 _otter_mark() { printf '\033]133;%s;aid=%s\007' "$1" "$$" }
 _otter_mark_end() {
   local code=$?
@@ -31,7 +32,7 @@ _otter_mark_end() {
 _otter_mark_prompt() { _otter_mark A }
 _otter_mark_start() {
   _otter_ran=1
-  _otter_mark C
+  _otter_mark "C;n=$((_otter_n += 1))"
 }
 typeset -ga precmd_functions
 precmd_functions=(_otter_mark_end "${precmd_functions[@]}")

@@ -28,6 +28,7 @@ use crate::{
 /// Go `fakePaneHub` 중 이 종단들이 쓰는 것.
 #[derive(Default)]
 pub(crate) struct FakeHub {
+    pub(crate) marks: Mutex<Option<Vec<otter_shared_toolhub::Mark>>>,
     pub(crate) tools: Mutex<Vec<ToolInfo>>,
     /// `background_list` 의 답이다.
     pub(crate) bg: Mutex<Vec<BackgroundEntry>>,
@@ -141,6 +142,19 @@ impl ToolHub for FakeHub {
             .get(id)
             .cloned()
             .unwrap_or_default())
+    }
+    fn marks_tool(&self, _: &str) -> Result<Option<Vec<otter_shared_toolhub::Mark>>, ToolError> {
+        Ok(self.marks.lock().unwrap().clone())
+    }
+    fn mark_output_tool(
+        &self,
+        _: &str,
+        mark: u64,
+    ) -> Result<otter_shared_toolhub::MarkOutput, ToolError> {
+        Ok(otter_shared_toolhub::MarkOutput {
+            text: format!("출력{mark}"),
+            cut: false,
+        })
     }
     fn history_tool(&self, id: &str, before: u64, count: usize) -> Result<ToolHistory, ToolError> {
         if !self.has(id) {

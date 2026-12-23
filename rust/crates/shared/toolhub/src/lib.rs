@@ -37,7 +37,7 @@ pub use manager::{
     MAX_TERMINAL_DIM, ManagerError, OwnedFn, PASTE_SUBMIT_DELAY, Placement, PlacerFn, StartFn,
     StartReq, TOOL_CAP, ToolManager, ToolState, parse_size, wrap_paste,
 };
-pub use otter_shared_termstate::HISTORY_CAP;
+pub use otter_shared_termstate::{HISTORY_CAP, Mark, MarkOutput, MarkState, Spot};
 pub use records::{AgentState, ExitInfo};
 pub use search::{HIT_TEXT_MAX, Query, SearchHit};
 pub use shellprobe::{ShellState, judge_shell};

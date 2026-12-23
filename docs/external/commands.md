@@ -50,6 +50,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | 명령 | 설명 |
 |------|------|
 | `otterctl read-screen [--at <uuid>] [--bytes N]` | 그 도구의 화면을 **데몬이 그린 화면의 글자**로 읽습니다 — TUI 는 지금 보이는 화면, 셸은 화면과 그 위 기록 (기본 16384바이트). 사람이 보는 것과 같은 내용입니다 |
+| `otterctl read-screen --last-command [--at <uuid>] [--bytes N]` | 마지막으로 끝난 명령의 결과와 출력만 읽습니다. 첫 줄이 `state`·`code`·`ms`·`cut` 이고 그 아래가 출력입니다. zsh·bash 에서 됩니다 |
 | `otterctl read-output [--at <uuid>] [--bytes N]` | 같은 자리를 **raw 바이트**로 읽습니다 — ANSI 를 포함합니다 (기본 8192바이트). 색·커서 이동까지 봐야 할 때만 쓰세요 |
 | `otterctl send-input --at <uuid> [--execute] <텍스트>` | 그 도구의 **셸에 입력**을 넣습니다. `--execute` 면 Enter 까지 칩니다. 텍스트 자리에 `-` 를 주거나 생략하면 stdin 을 읽습니다 |
 | `otterctl msg --to <uuid> [--from <uuid>] <메시지>` | 그 도구의 **에이전트에게** 신뢰 엔벨로프로 메시지를 보냅니다. `send-input` 과 다릅니다 — 이쪽은 상대가 에이전트임을 전제하고 봉투를 씌웁니다. 상대의 턴이 중단된 상태면 `전달 보류` 를 알리고, 다음 턴이 끝난 뒤 전달합니다. `--to <노드>/<uuid>` 는 짝맞춘 다른 노드의 에이전트이며 원격 엔벨로프로 들어갑니다 |

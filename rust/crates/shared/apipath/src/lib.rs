@@ -22,6 +22,7 @@ pub const TOOLS: &str = "/api/tools";
 pub const TOOLS_PREFIX: &str = "/api/tools/";
 pub const TOOLS_INPUT: &str = "/api/tools/input";
 pub const TOOLS_OUTPUT: &str = "/api/tools/output";
+pub const TOOLS_MARK_OUTPUT: &str = "/api/tools/marks/output";
 pub const TOOLS_MESSAGE: &str = "/api/tools/message";
 pub const TOOLS_PROMPT_WAIT: &str = "/api/tools/prompt/wait";
 pub const TOOLS_PROMPT_RESULT: &str = "/api/tools/prompt/result";

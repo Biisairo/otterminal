@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use otter_gocompat::json::{self, RawMessage};
-use otter_shared_toolhub::{AgentState, BackgroundEntry, TermModes, ToolInfo};
+use otter_shared_toolhub::{AgentState, BackgroundEntry, Mark, TermModes, ToolInfo};
 use serde::{Deserialize, Serialize};
 
 pub const METHOD_HELLO: &str = "hello";
@@ -53,6 +53,8 @@ pub const METHOD_CHAT: &str = "chat";
 pub const METHOD_SHELL_PROBE: &str = "shellprobe";
 /// 도구의 마지막 출력 시각을 묻는다 (PERF FR-OUT-5, D-71).
 pub const METHOD_LAST_OUTPUT: &str = "lastoutput";
+pub const METHOD_MARKS: &str = "marks";
+pub const METHOD_MARK_OUTPUT: &str = "markoutput";
 
 pub const EVENT_OUTPUT: &str = "output";
 pub const EVENT_FOREGROUND: &str = "fg";
@@ -106,6 +108,7 @@ pub const FEATURE_SHELL_PROBE: &str = "shellprobe";
 pub const FEATURE_SCREEN_STATE: &str = "screen";
 /// 좌석(D-23)을 쥔 도구의 출력만 민다. 데몬은 `lastoutput` 에 답한다 (PERF FR-OUT-1~6). 양쪽이 말한다.
 pub const FEATURE_OUTPUT_SEAT: &str = "outseat";
+pub const FEATURE_MARKS: &str = "marks";
 
 /// 이 데몬이 hello 에서 말하는 기능이다.
 pub const DAEMON_FEATURES: &[&str] = &[
@@ -120,6 +123,7 @@ pub const DAEMON_FEATURES: &[&str] = &[
     FEATURE_SHELL_PROBE,
     FEATURE_SCREEN_STATE,
     FEATURE_OUTPUT_SEAT,
+    FEATURE_MARKS,
 ];
 /// 서버가 hello 에서 말하는 기능이다.
 pub const SERVER_FEATURES: &[&str] = &[
@@ -382,6 +386,26 @@ pub struct CwdResult {
 #[serde(default, rename = "toolipc.BusyResult")]
 pub struct BusyResult {
     pub busy: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "toolipc.MarksResult")]
+pub struct MarksResult {
+    pub marks: Vec<Mark>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "toolipc.MarkOutputParams")]
+pub struct MarkOutputParams {
+    pub id: String,
+    pub mark: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "toolipc.MarkOutputResult")]
+pub struct MarkOutputResult {
+    pub cut: bool,
+    pub text: String,
 }
 
 /// shellprobe 다 (FR-RRC-10). pids 는 세션 등록부가 그 세션을 기록한 pid 들이다.

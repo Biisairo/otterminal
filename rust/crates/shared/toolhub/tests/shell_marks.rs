@@ -382,3 +382,14 @@ fn command_text_is_not_sent() {
         }
     });
 }
+
+#[test]
+fn every_start_signal_has_its_own_number() {
+    each(|sh, s| {
+        for _ in 0..3 {
+            s.run("true");
+        }
+        let n: Vec<_> = s.tool.marks().iter().map(|m| m.n).collect();
+        assert_eq!(n, [Some(1), Some(2), Some(3)], "{sh}");
+    });
+}

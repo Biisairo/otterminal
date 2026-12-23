@@ -10,8 +10,8 @@ use otter_gocompat::json::RawMessage;
 use otter_shared_sandbox as sandbox;
 use otter_shared_sandboxplace::Placer;
 use otter_shared_toolhub::{
-    BackgroundEntry, DaemonInfo, OutChunk, Placement, ShellState, ToolHistory, ToolInfo,
-    ToolScreen, ToolSnapshot,
+    BackgroundEntry, DaemonInfo, Mark, MarkOutput, OutChunk, Placement, ShellState, ToolHistory,
+    ToolInfo, ToolScreen, ToolSnapshot,
 };
 use otter_shared_toolipc::{
     ChatParams, ChatResult, EdgeParams, EdgePortParams, EdgeResult, RecordsResult,
@@ -73,6 +73,12 @@ impl ToolHub for Hub {
             return None;
         }
         self.0.last_output_at(id).ok().filter(|at| *at > 0)
+    }
+    fn marks_tool(&self, id: &str) -> Result<Option<Vec<Mark>>, ToolError> {
+        self.0.marks_tool(id).map_err(tool_err)
+    }
+    fn mark_output_tool(&self, id: &str, mark: u64) -> Result<MarkOutput, ToolError> {
+        self.0.mark_output_tool(id, mark).map_err(tool_err)
     }
     fn search_tool(
         &self,

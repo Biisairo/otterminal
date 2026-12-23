@@ -12,7 +12,7 @@ mod snap;
 mod text;
 
 pub use emu::Screen;
-pub use marks::{Mark, MarkState, Marks, Spot};
+pub use marks::{Mark, MarkOutput, MarkState, Marks, Spot};
 pub use otter_shared_linestore::DEFAULT_CAP as HISTORY_CAP;
 
 /// [`Screen::snapshot`] 의 결과다.

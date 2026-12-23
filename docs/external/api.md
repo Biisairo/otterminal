@@ -41,6 +41,8 @@
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
 | GET | `/api/tools/output?id=&bytes=&strip=` | 도구의 화면·최근 출력. `strip=1`(read-screen)이면 데몬이 그린 화면의 글자(화면과 그 위 기록)이고, 아니면(read-output) 최근 출력 바이트를 ANSI 째로 준다. `bytes<=0`/생략이면 전체 (기본값 판단은 `otterctl` 몫). `{ toolId, text, dropped }` |
+| GET | `/api/tools/marks?id=` | 명령 표식의 목록. `{ supported, marks }`. 표식마다 `state`(`running`·`done`·`failed`·`interrupted`·`paused`·`unknown`)·`code`·시작과 끝 시각(ms)·줄 자리가 있다. 옛 데몬이면 `supported:false` 와 빈 목록이다 |
+| GET | `/api/tools/marks/output?id=&mark=&bytes=` | 명령 하나의 출력 글자. `mark` 를 빼면 마지막으로 끝난 명령이다. `bytes` 는 끝에서의 바이트 상한이다. `{ mark, text, cut }` 이고 `cut` 은 앞부분이 없다는 뜻이다. 표식이 없으면 **404** |
 | GET | `/api/tools/search?id=&q=&before=&regex=&case=&word=` | 서버가 남긴 터미널 기록(설정 `termHistoryLines`)에서 줄 번호 `before` 앞의 줄을 새 줄부터 찾는다. `before` 는 필수 숫자(아니면 **400**), `regex`·`case`·`word` 는 `1` 이면 켠다. `{ hits }`. 없는 도구는 **404**, 데몬이 찾지 못하면(깨진 정규식 등) **422** |
 | POST | `/api/tools/input` | `{ id, text, execute }` — bracketed paste 로 주입, `execute` 면 자동 엔터 |
 | POST | `/api/tools/message` | `{ to, from, message }` — 신뢰 봉투로 감싼다. 받는 탭에서 claude 가 돌면 입력창에 넣지 않고 전달 대기열에 두며, 그 탭의 턴이 끝나면 건넨다(`delivery: "queued"`). 사용자가 턴을 멈췄거나 mod 연결이 없으면 남겨 두고 `delivery: "held"` 로 답한다. 그 밖의 탭은 주입 + 자동 엔터다(`delivery: "pasted"`). `from` 이 비면 `unknown`. 봉투 헤더와 응답의 `from`/`to` 는 **uuid** 뿐. 본문 안의 `[OTTERMINAL-AGENT-MSG` · `[/OTTERMINAL-AGENT-MSG` 는 `[\OTTERMINAL-AGENT-MSG` · `[\/OTTERMINAL-AGENT-MSG` 로 **인용**된다 — 정확한 헤더는 서버가 만든 것 하나뿐이다 |

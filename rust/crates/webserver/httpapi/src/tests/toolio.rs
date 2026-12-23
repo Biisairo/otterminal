@@ -388,3 +388,104 @@ fn envelope_quotes_markers() {
     let ts = &e["[OTTERMINAL-AGENT-MSG from=s to=t ts=".len()..][..8];
     assert!(ts.as_bytes()[2] == b':' && ts.as_bytes()[5] == b':', "{ts}");
 }
+
+fn marks_server(
+    dir: &std::path::Path,
+    marks: Option<Vec<otter_shared_toolhub::Mark>>,
+) -> Arc<Server> {
+    let (_, io) = tool_io_server(dir);
+    let hub = super::fakes::FakeHub {
+        marks: Mutex::new(marks),
+        ..Default::default()
+    };
+    let wi = Arc::new(FakeWorkIndex {
+        resolve: HashMap::from([("p1", "p1")]),
+        labels: HashMap::new(),
+        sig: otter_shared_pollwait::Signal::default(),
+    });
+    server(
+        dir,
+        Deps {
+            tool_io: Some(io),
+            work_index: Some(wi),
+            tools: Some(Arc::new(hub)),
+            ..Deps::default()
+        },
+    )
+}
+
+fn mark(id: u64, state: otter_shared_toolhub::MarkState) -> otter_shared_toolhub::Mark {
+    otter_shared_toolhub::Mark {
+        id,
+        aid: Some("1".into()),
+        n: Some(id + 1),
+        depth: 0,
+        state,
+        code: Some(1),
+        start: None,
+        out: None,
+        end: None,
+        began: 5,
+        ended: Some(9),
+        interrupt_key: false,
+        alt: false,
+    }
+}
+
+#[tokio::test]
+async fn marks_are_listed() {
+    use otter_shared_toolhub::MarkState::{Failed, Running};
+    let d = tempfile::tempdir().unwrap();
+    let srv = marks_server(d.path(), Some(vec![mark(0, Failed), mark(1, Running)]));
+    let r = get(&srv, "/api/tools/marks?id=p1").await;
+    assert_eq!(r.status, 200);
+    assert_eq!(r.json()["supported"], true);
+    assert_eq!(r.json()["marks"][0]["state"], "failed");
+    assert_eq!(r.json()["marks"][1]["n"], 2);
+    assert_eq!(get(&srv, "/api/tools/marks").await.status, 400);
+}
+
+#[tokio::test]
+async fn old_daemon_has_no_marks() {
+    let d = tempfile::tempdir().unwrap();
+    let srv = marks_server(d.path(), None);
+    let r = get(&srv, "/api/tools/marks?id=p1").await;
+    assert_eq!(r.json()["supported"], false);
+    assert_eq!(r.json()["marks"].as_array().unwrap().len(), 0);
+    assert_eq!(get(&srv, "/api/tools/marks/output?id=p1").await.status, 404);
+}
+
+#[tokio::test]
+async fn last_output_skips_running_command() {
+    use otter_shared_toolhub::MarkState::{Failed, Running};
+    let d = tempfile::tempdir().unwrap();
+    let srv = marks_server(d.path(), Some(vec![mark(0, Failed), mark(1, Running)]));
+    let r = get(&srv, "/api/tools/marks/output?id=p1").await;
+    assert_eq!(r.status, 200);
+    assert_eq!(r.json()["mark"]["id"], 0);
+    assert_eq!(r.json()["text"], "출력0");
+    let r = get(&srv, "/api/tools/marks/output?id=p1&mark=1").await;
+    assert_eq!(r.json()["text"], "출력1");
+    let r = get(&srv, "/api/tools/marks/output?id=p1&bytes=4").await;
+    assert_eq!(
+        (r.json()["text"].as_str(), r.json()["cut"].as_bool()),
+        (Some("력0"), Some(true))
+    );
+    assert_eq!(
+        get(&srv, "/api/tools/marks/output?id=p1&mark=7")
+            .await
+            .status,
+        404
+    );
+    assert_eq!(
+        get(&srv, "/api/tools/marks/output?id=p1&mark=x")
+            .await
+            .status,
+        400
+    );
+    let none = marks_server(d.path(), Some(vec![mark(1, Running)]));
+    assert_eq!(
+        get(&none, "/api/tools/marks/output?id=p1").await.status,
+        404
+    );
+}
