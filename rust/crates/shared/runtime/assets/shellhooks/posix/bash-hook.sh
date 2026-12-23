@@ -28,7 +28,7 @@ unset _otter_rc _otter_sourced_profile
 
 # ── cwd 통지 ──────────────────────────────────────────
 _rt_cwd_hook() { printf '\033]777;Cwd;%s\007' "$PWD"; }
-PROMPT_COMMAND="_rt_cwd_hook${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+PROMPT_COMMAND="_rt_cwd_hook;_otter_status${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
 # otterminal: claude shim 폴더를 PATH 맨 앞에 둔다 (CLAUDE_ACCOUNTS_SRS FR-CAC-83, D-CAC-24).
 # shim 이 훅 인자(--settings·--plugin-dir)와 탭·폴더의 Claude 계정을 넣고 진짜 claude 를 실행한다.
@@ -80,3 +80,39 @@ xdg-open() {
   if _otter_url_target "$@"; then "${OTTERMINAL_HOME}/bin/open-url" "$1"
   else command xdg-open "$@"; fi
 }
+
+_otter_mark() { printf '\033]133;%s;aid=%s\007' "$1" "$$"; }
+_otter_status() { return "${_otter_code:-0}"; }
+_otter_mark_end() {
+  _otter_code=$?
+  _otter_at_prompt=
+  [ -n "${_otter_marks-}" ] || return 0
+  if [ -n "${_otter_ran-}" ]; then
+    _otter_ran=
+    _otter_mark "D;$_otter_code"
+  else
+    _otter_mark D
+  fi
+}
+_otter_mark_prompt() {
+  [ -n "${_otter_marks-}" ] || return 0
+  _otter_mark A
+  _otter_at_prompt=1
+}
+_otter_mark_start() {
+  [ -n "${_otter_at_prompt-}" ] || return 0
+  [ -z "${COMP_LINE+x}${READLINE_LINE+x}" ] || return 0
+  _otter_at_prompt=
+  case "$BASH_COMMAND" in _otter_mark_end*) return 0 ;; esac
+  _otter_ran=1
+  _otter_mark C
+}
+_otter_marks= _otter_ran= _otter_at_prompt= _otter_code=0 _otter_nil=x
+if [ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -ge 404 ] && shopt -q promptvars; then
+  _otter_marks=1
+  PS0="${PS0-}"'${_otter_nil:$((_otter_ran=1,0)):0}\e]133;C;aid=$$\a'
+elif [ -z "$(trap -p DEBUG)" ]; then
+  _otter_marks=1
+  trap '_otter_mark_start "$_"' DEBUG
+fi
+PROMPT_COMMAND="_otter_mark_end;${PROMPT_COMMAND}"$'\n'"_otter_mark_prompt"

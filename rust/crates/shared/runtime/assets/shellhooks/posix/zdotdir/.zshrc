@@ -18,6 +18,24 @@ autoload -Uz add-zsh-hook
 add-zsh-hook precmd _rt_cwd_hook
 add-zsh-hook chpwd _rt_cwd_hook
 
+_otter_mark() { printf '\033]133;%s;aid=%s\007' "$1" "$$" }
+_otter_mark_end() {
+  local code=$?
+  if [ -n "${_otter_ran-}" ]; then
+    _otter_ran=
+    _otter_mark "D;$code"
+  else
+    _otter_mark D
+  fi
+}
+_otter_mark_prompt() { _otter_mark A }
+_otter_mark_start() {
+  _otter_ran=1
+  _otter_mark C
+}
+typeset -ga precmd_functions
+precmd_functions=(_otter_mark_end "${precmd_functions[@]}")
+
 # otterminal: claude shim 폴더를 PATH 맨 앞에 둔다 (CLAUDE_ACCOUNTS_SRS FR-CAC-83, D-CAC-24).
 # shim 이 훅 인자(--settings·--plugin-dir)와 탭·폴더의 Claude 계정을 넣고 진짜 claude 를 실행한다.
 # 셸 함수와 달리 사용자의 함수·alias 래핑에 덮이지 않는다. 사용자 rc 가 PATH 를 바꿀 수 있으므로
@@ -68,3 +86,6 @@ xdg-open() {
   if _otter_url_target "$@"; then "${OTTERMINAL_HOME}/bin/open-url" "$1"
   else command xdg-open "$@"; fi
 }
+
+add-zsh-hook precmd _otter_mark_prompt
+add-zsh-hook preexec _otter_mark_start
