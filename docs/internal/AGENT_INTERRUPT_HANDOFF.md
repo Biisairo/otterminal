@@ -7,21 +7,23 @@
 | 순서 | 일 | 스펙 | 상태 |
 |:-:|---|---|---|
 | 1 | 에이전트 중단(Esc) 감지 | [`AGENT_INTERRUPT_SRS`](./AGENT_INTERRUPT_SRS.md) | **구현 끝남**(2026-12-23). 결과는 SRS §5.1, 남은 FR-AIN-18 은 Todo 에서 한다. 사용자 결정: 중단 뒤의 메시지는 누가 열었든 다음 턴이 끝나면 건넨다(D-AIN-3) |
-| 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | 승인됨(2026-12-23 사용자 지시로 더했다) |
+| 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | 승인됨. **여기서 시작한다** |
 | 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 승인됨 |
 | 4 | 일반 에이전트 탭의 세션 복원 | 없음 | SRS 를 새로 쓴다. 인터뷰부터 |
 | 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | 승인됨. 묶음 R 시제품부터 |
 
-### 1번의 첫 걸음
+### 2번의 첫 걸음
 
-1. `AGENT_INTERRUPT_SRS` 전체와 `AGENT_MSG_REWAKE_SRS` §2.3a·2.3b·묶음 Q·H·S 를 읽는다.
-2. **V-AIN-1**: 고치기 전에 격리 인스턴스의 실제 claude 에서 재현한다. 응답 중 · 도구 실행 중 · 권한 창의 Esc, 그리고 Ctrl+C. `Interrupt` 훅의 실제 입력과 늦게 오는 도구 훅의 순서를 기록한다. SRS §2.2 의 표는 **코드를 읽어 얻은 것**이고 재현한 것이 아니다. 다르면 SRS 를 먼저 고친다.
-3. 실패하는 시험 → 구현 → 통과. 구현하는 커밋이 `ACTIVITY_STATE_SUBAGENT_SRS` 의 C-9·D-ASV-1·비목표에 뒤집힘을 표시한다.
+1. `AGENT_PROMPT_SUBMIT_SRS` 전체와 `AGENT_INTERRUPT_SRS` §2.3·§3·§5.1 을 읽는다. §10 의 가정은 모두 답을 받았다. A-3 만 Todo 때 확인한다.
+2. 코드는 `httpapi/src/inbox.rs` 부터 본다. "건네도 되는가" 는 `Slot::may_deliver` 한 자리다(턴이 닫혔고 사용자 중단이 아님). 전달 방식과 떼어 두었으니 두 큐와 연결이 이것을 쓴다.
+3. 순서는 스펙 §9 의 M → Q → I → F → C 다. 실패하는 시험 → 구현 → 통과.
+4. 깨움 훅을 지울 때(FR-PSM-41) 1번이 더한 것도 함께 지운다: `chat-wait` 의 `InboxAsk::Release`, 종단의 `release=1`, 응답의 `held`, `WaitMode::Release`. `msg` 의 `delivery=held` 는 남긴다(FR-PSM-42 가 쓴다).
+5. 끝나면 사용자에게 보고하고 3번으로 간다.
 
 ## 어디까지 왔나
 
-- `ce6d882f` — 스펙 셋과 색인. 제품 코드는 고치지 않았다. push 하지 않았다.
-- 다른 IDE·ADE 조사는 끝났고, 고른 것은 위 넷이다.
+- `7b3027ac` — 1번 구현(FR-AIN-1~17). `b7771de5` — 중단 보고의 바깥 값을 거른다. 모두 push 하지 않았다.
+- `ce6d882f` · `1e1ccd7b` 와 그 뒤의 `docs(srs)` 커밋 — 스펙. 운영 인스턴스에는 새 빌드를 올리지 않았다.
 
 ## 유효한 사용자 결정
 
@@ -34,6 +36,14 @@
 
 ## 값을 치르고 안 것
 
+- **`--settings` 의 훅 설정에 새 훅 이름을 넣지 않는다.** 그 이름을 모르는 옛 claude(2.1.330)는 시작할 때 확인 창을 띄워 멈춘다. 플러그인의 `hooks.json` 이면 조용히 무시한다. mod 도 옛 claude 에서 같은 확인이 필요하다.
+- 대기 글의 턴은 `UserPromptSubmit` 없이 시작한다. 새 턴은 훅 이름이 아니라 `prompt_id` 로 가른다.
+- 백그라운드 서브에이전트의 완료 알림도 사용자 입력 없이 턴을 연다.
+- 훅·보고로 받은 바깥 값은 `agentrec::sanitize` 를 지나야 한다. 데몬(`daemon/ipc/src/report.rs`)과 서버(`httpapi/src/attention.rs`) 두 입구가 같은 함수를 쓴다.
+- 운영 구성에서는 데몬이 활동 상태를 판정하고 서버는 거울이다. 한쪽만 고치면 시험은 통과하고 실제로는 틀린다.
+- 격리 실측 재료: `/private/tmp/otter-ain`(`br.mjs` 화면을 여는 브라우저, `key.mjs` 키 입력, `samp.mjs` 상태 기록, `hooklog.pl` 훅 기록, `old/` 의 claude 2.1.330). 띄우는 법은 `ISSUE_TREE_CHAT_PROGRESS.md` 의 「격리 실측 방법」 이다. 도구 셸의 홈에 `.claude` · `.claude.json` · `Library` 를 이어야 로그인된다. mod 시험 재료는 `/private/tmp/otter-modprobe.OLS8Ep/h2` 다. 둘 다 지워질 수 있다.
+- `daemon/ipc` 의 `shell_probe_real_shell` 은 가끔 실패한다. 1번과 무관하고 다시 돌리면 통과한다(16번 중 0번 실패).
+- 시험이 10분 넘게 걸리면 멈춘 시험이 있는 것이다. `sample <pid>` 로 어느 시험인지 본다. 전체 Rust 시험은 약 5분이다.
 - `Interrupt` 훅은 Claude Code 2.1.335 부터다(이 PC 2.1.357). **이 훅에서는 `asyncRewake` 와 출력·종료 코드가 무시된다.** 여기에 깨움 대기를 걸어도 소용없다.
 - 일하는 중에 건넨 글을 claude 는 지시로 받지 않는다(`AGENT_MSG_REWAKE_SRS` §2.3b).
 - 관련 코드: `agentadapter/src/claude.rs`(`HOOK_EVENTS`·`parse_hook`·`write_activity_hooks`), `toolhub/src/agentturn.rs`, `httpapi/src/inbox.rs`(`turn_open`·`on_activity`), `httpapi/src/runs.rs`(`member_state_from`), `httpapi/src/subagents.rs`(`drop_stale`), `domain/telegram/src/bridge.rs`(`observe`).
@@ -45,6 +55,8 @@
 - Spec → Test → Code. 시험은 구현 전에 실패를 확인한다. 바뀐 부분은 구현 후 한 번, 전체는 마지막에 한 번 돌린다.
 - 새 주석을 쓰지 않는다. 커밋에 AI 서명을 넣지 않는다. push 는 사용자가 정한다.
 - 운영 인스턴스(:58146)를 시험에 쓰거나 멈추지 않는다. 격리 인스턴스를 쓴다(`building.md`).
+- e2e 전량은 사용자가 말하지 않으면 돌리지 않는다.
+- 다른 에이전트가 같은 저장소의 문서를 고칠 수 있다. 커밋 전에 `git status` 로 자기 것만 담는지 본다.
 - 커밋 전에 `make gates` 를 돌린다. 스펙의 결정을 고치면 색인을 다시 만든다.
 
 ## 사용자에게 물을 것
