@@ -17,7 +17,7 @@
 | 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | **구현 끝남**(2026-12-23, C 는 `56accb2d`, F 는 그다음 커밋). 결과는 SRS §5.1. 아래 실측이 남았다 |
 | 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 코드는 모두 끝남(화면 `1a37b68b`). 진짜 claude 실측만 남았고 사용자의 허락을 기다린다. 아래 표를 본다 |
 | 4 | 일반 에이전트 탭의 세션 복원 | [`AGENT_SESSION_RESTORE_SRS`](./AGENT_SESSION_RESTORE_SRS.md) | 코드는 모두 끝남(2026-12-24). 진짜 claude 실측(V-ASR-7)만 남았고 3번과 같은 허락을 기다린다 |
-| 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | **다음 일**. 승인됨. 묶음 R 시제품부터 |
+| 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | **하는 중**. H · S · R 과 서버 종단 · `--last-command` 는 끝남(2026-12-24, `2c468755` · `066fb30f` · `24f3dd39`). 남은 것은 U 의 화면과 N |
 
 ### 이번 세션이 할 일 — 3번 Todo 의 나머지
 
@@ -41,8 +41,40 @@
 
 ### 5번을 시작할 때
 
-- `COMMAND_MARKS_SRS` 전체를 읽는다. 셸 신호의 실측은 그 문서 §2.2 에 있으므로 다시 재지 않는다. 문서가 정한 묶음 R 의 시제품부터 한다.
-- 5번이 끝나면 남는 것은 사용자의 허락이 필요한 실측뿐이다. 마지막 보고에 하지 않은 것(push · 운영 반영 · 이슈 트리 삭제 · 3번과 4번의 실측 · 텔레그램 실측 · HTTPS 문서 두 곳 · `subagentStatusLine` 안내)을 모두 적는다.
+이번 세션의 일은 **U 의 화면(FR-CMK-28·30~32) → N(FR-CMK-40~42)** 이다. `COMMAND_MARKS_SRS` 전체를 먼저 읽는다. §2.4 와 D-CMK-7~13 이 이미 정한 설계다.
+
+#### 이미 있는 것
+
+- `shared/termstate/src/marks.rs` — 신호 읽기와 상태 판정. `Screen::marks` · `mark_output` · `note_interrupt` · `shell_exited`. 줄 자리는 `emu.rs` 의 `spot_at` · `on_stop` 이 잡는다.
+- `toolhub/src/tool.rs` 의 `marks` · `mark_output`. `write` 가 `0x03` 을 보면 중단 입력을 적는다. 데몬 교체는 `HandoverTool.marks` 로 넘긴다.
+- 훅: `runtime/assets/shellhooks/posix` 의 `bash-hook.sh` · `zdotdir/.zshrc`. 시험은 `toolhub/tests/shell_marks.rs` 다. bash 4.4 이상은 `OTTER_TEST_BASH=/private/tmp/otter-cmk/bashsrc/bash-5.2.37/bash` 를 주면 함께 돈다(이 PC 에는 3.2 뿐이라 소스에서 빌드했다. 지워질 수 있다).
+- 서버: `httpapi/src/marks_api.rs` 의 `GET /api/tools/marks?id=` · `GET /api/tools/marks/output?id=&mark=&bytes=`. 데몬 기능 이름은 `marks` 다.
+
+#### U 의 화면 — 정해 둔 길
+
+1. **부팅 JS 는 43바이트만 남았다.** 상한을 올리지 않는다. `web/js/ui/term-pane.js` 의 우클릭 메뉴 본체와 `constants.js` 의 `TERM_MENU_*`, 그 문구(`core.term_menu_*`)를 `uiact` 묶음으로 옮겨 자리를 만든다. 얼마나 줄어드는지는 아직 재지 않았다. `node scripts/check-boot-bytes.mjs` 로 먼저 잰다. 메뉴의 e2e 는 `e2e/terminal.spec.ts` 와 `e2e/term-select-touch.spec.ts` 다.
+2. 부팅에는 `registerOscHandler(133, …)` 의 받는 자리만 둔다. 신호 글과 그 순간의 `registerMarker(0)` 을 모아 두고 새 지연 묶음(예: `cmdmark`)을 싣는다. 묶음이 서면 모아 둔 것부터 처리한다.
+3. 실시간: `C;aid=…;n=…` 에서 찍은 마커를 `(aid, n)` 으로 적고, 신호가 오면 조금 모아 `/api/tools/marks` 를 물어 상태를 붙인다. `A` 의 마커가 시작 줄, `C` 의 마커가 출력의 시작이다.
+4. 스냅숏: `pane.history.topNo()` 가 버퍼 맨 윗줄의 번호를 준다. 스냅숏에 실린 표식만 줄 번호로 자리를 찾는다. 대체 화면 중이면 주 화면으로 돌아온 뒤에 한다.
+5. xterm.js 는 ED2 때 화면을 기록으로 밀지 않는다. 지워진 자리의 마커는 브라우저가 스스로 버리고, 그 표식을 줄 번호로 되살리지 않는다. 다음 스냅숏에서 다시 맞는다.
+6. 이동 키 둘은 `shortcuts.js` 의 표와 `app.js` 의 동작 표에 넣으면 팔레트에도 나온다. API 경로 문자열은 `core/` 에 둔다.
+7. 출력 복사는 `/api/tools/marks/output` 으로 읽는다(D-CMK-13). `cut` 이면 앞부분이 없다고 알린다.
+8. V-CMK-7 은 e2e 로 잰다. V-CMK-9(세 OS 의 Chrome)는 수동이라 하지 못하면 하지 않았다고 적는다.
+
+#### N — 정해 둔 것과 정할 것
+
+- 판정은 데몬이 한다. 끝난 표식을 꺼내는 자리는 아직 없다. 한 번 만들었다가, 꺼내 가는 쪽이 없어 쌓이기만 해서 뺐다. N 에서 쓰는 쪽과 함께 만든다.
+- 조건은 FR-CMK-41 이다. 표식에 `depth` · `alt` · `interrupt_key` · `began` · `ended` 가 이미 있다. "끝나기 전 5초 안의 입력" 은 마지막 입력 시각을 따로 적어야 한다. 에이전트 도구는 `agent_seen` 으로 가른다.
+- 정할 것: 알람의 까닭 이름과 걸린 시간을 문구까지 나르는 법, 설정 키 둘(켜기 · 기준 초)의 자리.
+
+5번이 끝나면 남는 것은 사용자의 허락이 필요한 실측뿐이다. 마지막 보고에 하지 않은 것(push · 운영 반영 · 이슈 트리 삭제 · 3번과 4번의 실측 · 텔레그램 실측 · HTTPS 문서 두 곳 · `subagentStatusLine` 안내)을 모두 적는다.
+
+#### 마지막 보고에 함께 적을 것 (5번에서 한 일)
+
+- 표식과 무관한 기존 결함 넷을 고쳤다. 긴 줄이 걸친 채 폭을 좁히면 줄 앞부분이 사라짐, vim 같은 대체 화면 안에서 폭을 좁히면 주 화면의 오래된 줄이 사라짐(시험에서 600줄 중 228줄), 데몬 교체 뒤 감긴 줄이 둘로 갈라짐, bash 에서 사용자의 `PROMPT_COMMAND` 가 보는 `$?` 가 늘 0 임.
+- 줄 자리의 남은 한계(SRS §2.4): 2,000 seed 의 무작위 시험에서 8건이 어긋났고 원인을 하나씩 확인하지 않았다.
+- 전체 Rust 시험은 `2c468755` 직전에 한 번 돌렸다. `24f3dd39` 에서는 바뀐 crate 만 돌렸다. U · N 이 끝난 뒤 전체를 한 번 돌린다.
+- 가끔 실패하는 시험 둘: `auto_reconnect_to_replacement`(5번 전 커밋에서도 72번 중 2번 실패. 연결된 뒤 횟수를 올리기 전에 시험이 읽는다), `find_orphans_matches_child_shells`(한 번 실패, 다시 8번은 통과. 원인은 확인하지 않았다). 둘 다 고치지 않았다.
 
 ### 4번의 결과
 
