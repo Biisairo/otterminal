@@ -4403,6 +4403,7 @@ dependencies = [
  "otter-shared-chatimage",
  "otter-shared-chatwire",
  "otter-shared-fanout",
+ "otter-shared-otterenv",
  "otter-shared-otterlog",
  "otter-shared-platform",
  "rand 0.10.4",

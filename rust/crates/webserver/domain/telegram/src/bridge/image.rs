@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::gate::Lane;
 use super::inbox::Outgoing;
-use super::post::units;
+use super::post::{QUOTE_RESERVE, reply_missing, units};
 use super::{Bridge, CALL_TIMEOUT, ChatImage, ChatPost, HTTP_TOO_MANY, Item};
 use crate::client::{Error, FilePart, Message, TgFile, with_deadline};
 use crate::config::Config;
@@ -138,9 +138,15 @@ impl Bridge {
         head: &str,
         text: &str,
         sound: bool,
-        imgs: Vec<(String, Vec<u8>)>,
-    ) -> (bool, bool) {
-        let caption = (units(text) <= CAPTION_TEXT_MAX).then(|| {
+        reply: Option<i64>,
+        imgs: &[(String, Vec<u8>)],
+    ) -> Option<(bool, bool)> {
+        let limit = if p.reply.is_empty() {
+            CAPTION_TEXT_MAX
+        } else {
+            CAPTION_TEXT_MAX - QUOTE_RESERVE
+        };
+        let caption = (units(text) <= limit).then(|| {
             if text.trim().is_empty() {
                 head.to_owned()
             } else {
@@ -150,14 +156,19 @@ impl Bridge {
         let mut cap = caption.clone();
         let mut sent = false;
         let (photos, mut docs): (Vec<_>, Vec<_>) =
-            imgs.into_iter().partition(|(mime, _)| mime != ci::MIME_GIF);
+            imgs.iter().partition(|(mime, _)| mime != ci::MIME_GIF);
         let base = |sent: bool| {
-            vec![
+            let mut f = vec![
                 ("chat_id", c.user_id.to_string()),
                 ("message_thread_id", thread.to_string()),
                 ("disable_notification", (!sound || sent).to_string()),
-            ]
+            ];
+            if let Some(id) = reply.filter(|_| !sent) {
+                f.push(("reply_parameters", json!({"message_id": id}).to_string()));
+            }
+            f
         };
+        let gone = |e: &Error| reply.is_some() && reply_missing(e);
         let with_cap = |mut f: Vec<(&'static str, String)>, cap: &Option<String>| {
             if let Some(t) = cap {
                 f.push(("caption", t.clone()));
@@ -168,7 +179,7 @@ impl Bridge {
         let res = match photos.len() {
             0 => None,
             1 => {
-                let (mime, data) = &photos[0];
+                let (mime, data) = photos[0];
                 let files = [file_part("photo".into(), mime, data.clone())];
                 Some(
                     self.form(c, "sendPhoto", &with_cap(base(sent), &cap), &files)
@@ -204,6 +215,7 @@ impl Bridge {
                 sent = true;
                 cap = None;
             }
+            Some(Err(e)) if gone(&e) => return None,
             Some(Err(e)) => {
                 infof!(None, "telegram: 사진을 보내지 못해 파일로 보낸다: {e}");
                 docs.splice(0..0, photos);
@@ -211,7 +223,7 @@ impl Bridge {
             None => {}
         }
         for (mime, data) in docs {
-            let files = [file_part("document".into(), &mime, data)];
+            let files = [file_part("document".into(), mime, data.clone())];
             match self
                 .form(c, "sendDocument", &with_cap(base(sent), &cap), &files)
                 .await
@@ -221,19 +233,16 @@ impl Bridge {
                     sent = true;
                     cap = None;
                 }
+                Err(e) if !sent && gone(&e) => return None,
                 Err(e) => infof!(None, "telegram: 이미지를 보내지 못했다: {e}"),
             }
         }
-        (sent, caption.is_some() && cap.is_none())
+        Some((sent, caption.is_some() && cap.is_none()))
     }
 
     fn remember(&self, p: &ChatPost, v: &Value) {
-        if p.mine {
-            return;
-        }
-        let mut g = self.lock();
         for id in sent_ids(v) {
-            g.senders.remember(id, &p.from, &p.id);
+            self.pair_post(p, id);
         }
     }
 
@@ -312,6 +321,7 @@ impl Bridge {
                     call,
                     reply,
                     images: vec![b],
+                    msgs: vec![m.message_id],
                 };
                 self.send_room(c, m, out).await
             }
@@ -360,6 +370,7 @@ impl Bridge {
                 call: call_now,
                 reply: reply_now,
                 images,
+                msgs: chunk.iter().map(|m| m.message_id).collect(),
             };
             self.send_room(c, &chunk[0], out).await;
         }

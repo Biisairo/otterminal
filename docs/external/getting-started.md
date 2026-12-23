@@ -498,6 +498,8 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `edge-cert.pem` · `edge-key.pem` | 노드 인증서와 개인키 (노드의 신원) | ✅ 개인키가 들어가므로 백업 파일을 남에게 주지 마세요 |
 | `tls/` | HTTPS 인증서와 개인키 (`cert.pem`·`key.pem`, 없으면 서버가 자체 서명으로 만듭니다) | ✅ 개인키가 들어가므로 백업 파일을 남에게 주지 마세요 |
 | `telegram.json` | Telegram 알림 설정 (봇 token·허용 계정·무음 시간) | ✅ 봇 token 이 들어가므로 백업 파일을 남에게 주지 마세요 |
+| `telegram-topics.json` | 채팅 방과 Telegram 토픽의 짝 | ✅ |
+| `telegram-posts.json` | 채팅 글과 Telegram 글의 짝. 답장을 이을 때 씁니다. id 만 있고 본문은 없습니다 | ✅ |
 | `claude-accounts/` | Claude 다중 계정 (계정 목록·자격증명 백업·사용량 캐시) | ✅ macOS 가 아닌 OS 에서는 자격증명이 들어가므로 백업 파일을 남에게 주지 마세요 |
 | `notes/` | 메모장 | ✅ |
 | `git-worktrees/` | Git 창에서 만든 worktree | ✅ |

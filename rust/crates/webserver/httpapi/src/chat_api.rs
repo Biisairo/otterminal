@@ -175,8 +175,10 @@ impl Server {
                     self.refresh_full_topic("chat");
                     self.telegram_chat_changed();
                     if let Some(a) = sent {
-                        self.telegram_chat_post(my_post(a));
-                        if let Ok(s) = json::unmarshal::<chatwire::SendResult>(&res.result.0) {
+                        let got = json::unmarshal::<chatwire::SendResult>(&res.result.0).ok();
+                        let id = got.as_ref().map(|s| s.msg.id.clone()).unwrap_or_default();
+                        self.telegram_chat_post(my_post(a, id));
+                        if let Some(s) = got {
                             self.chat_broadcast(&s.msg);
                         }
                     }
@@ -239,7 +241,7 @@ impl Server {
 }
 
 /// 데몬이 사람 참가자에게 민 글 (ISSUE_TREE_CHAT_SRS FR-TGT-7).
-fn pushed_post(m: &chatwire::Message) -> ChatPost {
+pub(crate) fn pushed_post(m: &chatwire::Message) -> ChatPost {
     ChatPost {
         room: m.room.clone(),
         from: m.from.clone(),
@@ -263,7 +265,7 @@ fn pushed_post(m: &chatwire::Message) -> ChatPost {
 }
 
 /// 웹에서 보낸 내 글. 시각은 지금이다.
-fn my_post(a: chatwire::SendArgs) -> ChatPost {
+fn my_post(a: chatwire::SendArgs, id: String) -> ChatPost {
     let now = time::OffsetDateTime::now_utc().unix_timestamp_nanos() / NANOS_PER_MS;
     ChatPost {
         room: a.room,
@@ -271,6 +273,8 @@ fn my_post(a: chatwire::SendArgs) -> ChatPost {
         at_ms: i64::try_from(now).unwrap_or_default(),
         call: a.call.unwrap_or_default(),
         mine: true,
+        id,
+        reply: a.reply,
         images: a
             .images
             .unwrap_or_default()

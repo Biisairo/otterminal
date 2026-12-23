@@ -220,7 +220,7 @@ async fn telegram_host_sends_and_fetches_images() {
     let bytes = png(ci::CHUNK + 5);
     assert_eq!(
         host.chat_send("r1", "", &[], "", std::slice::from_ref(&bytes)),
-        Ok(())
+        Ok(String::new())
     );
     let ops = d.ops.lock().unwrap().clone();
     assert_eq!(

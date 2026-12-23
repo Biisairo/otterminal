@@ -58,6 +58,8 @@ pub const LEGACY_NODE_CERT_FILE: &str = "node-cert.pem";
 pub const LEGACY_NODE_KEY_FILE: &str = "node-key.pem";
 /// Telegram 브리지 설정. token 이 있어 권한 600 이다 (FR-TGB-2).
 pub const TELEGRAM_FILE: &str = "telegram.json";
+pub const TELEGRAM_TOPICS_FILE: &str = "telegram-topics.json";
+pub const TELEGRAM_POSTS_FILE: &str = "telegram-posts.json";
 /// Claude 다중 계정의 자리. 0700 이다 (FR-CAC-1).
 pub const CLAUDE_ACCOUNTS_DIR: &str = "claude-accounts";
 pub const BIN_DIR: &str = "bin";

@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 
+use crate::chat_api::pushed_post;
 use crate::httperr::{code_fail, read_json_body};
 use crate::req::Req;
 use crate::{Config, Server};
@@ -549,7 +550,7 @@ impl telegram::Host for TelegramHost {
         call: &[String],
         reply: &str,
         images: &[Vec<u8>],
-    ) -> Result<(), String> {
+    ) -> Result<String, String> {
         let refs = images
             .iter()
             .map(|b| self.image_put(room, b))
@@ -564,13 +565,37 @@ impl telegram::Host for TelegramHost {
                 reply: reply.to_owned(),
             },
         )?;
-        if let (Some(s), Ok(sent)) = (
-            self.0.upgrade(),
-            otter_gocompat::json::unmarshal::<chatwire::SendResult>(&raw.0),
-        ) {
+        let Ok(sent) = otter_gocompat::json::unmarshal::<chatwire::SendResult>(&raw.0) else {
+            return Ok(String::new());
+        };
+        if let Some(s) = self.0.upgrade() {
             s.chat_broadcast(&sent.msg);
         }
-        Ok(())
+        Ok(sent.msg.id)
+    }
+
+    fn chat_original(&self, room: &str, id: &str) -> Option<telegram::ChatPost> {
+        let d = self.0.upgrade()?.deps.chat_daemon.clone()?;
+        if !d.chat_ready() {
+            return None;
+        }
+        let args = otter_gocompat::json::marshal(&chatwire::HistoryArgs {
+            room: room.to_owned(),
+            ids: Some(vec![id.to_owned()]),
+            ..chatwire::HistoryArgs::default()
+        })
+        .ok()?;
+        let res = d
+            .chat(ChatParams {
+                op: chatwire::OP_HISTORY.to_owned(),
+                args: otter_gocompat::json::RawMessage(args),
+            })
+            .ok()?;
+        if res.error.is_some() {
+            return None;
+        }
+        let h: chatwire::History = otter_gocompat::json::unmarshal(&res.result.0).ok()?;
+        h.messages?.iter().find(|m| m.id == id).map(pushed_post)
     }
 
     fn chat_image(&self, node: &str, id: &str) -> Option<(String, Vec<u8>)> {

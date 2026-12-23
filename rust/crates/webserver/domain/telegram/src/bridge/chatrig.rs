@@ -10,7 +10,9 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::bridge::{Bridge, ChatOnline, ChatPerson, ChatRoom, ChatView, Host, Item, Location};
+use crate::bridge::{
+    Bridge, ChatOnline, ChatPerson, ChatPost, ChatRoom, ChatView, Host, Item, Location,
+};
 use crate::config::Store;
 use crate::testsrv::{self, Handler, Server};
 use crate::topics::{TopicMap, topics_path};
@@ -161,6 +163,7 @@ pub(crate) struct FakeHost {
     pub(crate) images: StdMutex<HashMap<(String, String), Stored>>,
     pub(crate) sent_images: StdMutex<Vec<Vec<Vec<u8>>>>,
     pub(crate) sent_replies: StdMutex<Vec<String>>,
+    pub(crate) originals: StdMutex<HashMap<String, ChatPost>>,
 }
 
 impl Host for FakeHost {
@@ -191,7 +194,7 @@ impl Host for FakeHost {
         call: &[String],
         reply: &str,
         images: &[Vec<u8>],
-    ) -> Result<(), String> {
+    ) -> Result<String, String> {
         if *self.fail.lock().unwrap() {
             return Err("rate_limited".into());
         }
@@ -200,8 +203,12 @@ impl Host for FakeHost {
             .unwrap()
             .push((room.into(), text.into(), call.to_vec()));
         self.sent_images.lock().unwrap().push(images.to_vec());
-        self.sent_replies.lock().unwrap().push(reply.to_owned());
-        Ok(())
+        let mut replies = self.sent_replies.lock().unwrap();
+        replies.push(reply.to_owned());
+        Ok(format!("sent{}", replies.len()))
+    }
+    fn chat_original(&self, _: &str, id: &str) -> Option<ChatPost> {
+        self.originals.lock().unwrap().get(id).cloned()
     }
     fn chat_image(&self, node: &str, id: &str) -> Option<(String, Vec<u8>)> {
         self.images

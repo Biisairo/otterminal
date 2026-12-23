@@ -13,6 +13,7 @@ workspace = true
 otter-gocompat = { path = "../../../gocompat" }
 otter-shared-chatimage = { path = "../../../shared/chatimage" }
 otter-shared-chatwire = { path = "../../../shared/chatwire" }
+otter-shared-otterenv = { path = "../../../shared/otterenv" }
 otter-shared-otterlog = { path = "../../../shared/otterlog" }
 otter-shared-fanout = { path = "../../../shared/fanout" }
 otter-shared-platform = { path = "../../../shared/platform" }

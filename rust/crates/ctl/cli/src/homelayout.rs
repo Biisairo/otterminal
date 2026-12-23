@@ -114,6 +114,16 @@ pub fn home_layout() -> Vec<HomeEntry> {
             "Telegram 알림 설정 (봇 token·허용 계정·무음 시간)",
             false,
         ),
+        state(
+            otterenv::TELEGRAM_TOPICS_FILE,
+            "채팅 방과 Telegram 토픽의 짝",
+            false,
+        ),
+        state(
+            otterenv::TELEGRAM_POSTS_FILE,
+            "채팅 글과 Telegram 글의 짝 (id 만, 본문은 없음)",
+            false,
+        ),
         // ── 사용자가 만든 내용 ──
         kept_dir(
             otterenv::CLAUDE_ACCOUNTS_DIR,

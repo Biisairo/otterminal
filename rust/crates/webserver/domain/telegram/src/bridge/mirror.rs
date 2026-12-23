@@ -221,7 +221,7 @@ impl Bridge {
     /// 토픽이 없어졌다 — 짝을 지우고 다시 만든다 (FR-TGT-11). 방에는 아무 영향이 없다.
     async fn reopen_topic(&self, c: &Config, r: &ChatRoom, e: &Error) {
         infof!(None, "telegram: 토픽이 없어져 다시 만든다: {e}");
-        if self.topics.remove(&r.id).is_ok() {
+        if self.forget_topic(&r.id).is_ok() {
             self.open_topic(c, r, topic_name(&r.name), pin_text(r))
                 .await;
         }
@@ -284,6 +284,11 @@ impl Bridge {
         Some(id)
     }
 
+    pub(super) fn forget_topic(&self, room: &str) -> std::io::Result<()> {
+        self.posts.forget(room);
+        self.topics.remove(room)
+    }
+
     /// 방이 사라진 토픽을 지운다 (FR-TGT-3·4). Telegram 이 거절하면(이미 없음 등) 짝도 지운다. 닿지 못하면 짝을
     /// 남겨 다음 맞추기에서 다시 지운다.
     async fn drop_topic(&self, c: &Config, room: &str) {
@@ -304,7 +309,7 @@ impl Bridge {
                 return;
             }
         }
-        let _ = self.topics.remove(room);
+        let _ = self.forget_topic(room);
     }
 }
 

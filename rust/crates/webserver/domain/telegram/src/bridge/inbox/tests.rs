@@ -560,3 +560,74 @@ async fn people_button_failures() {
     assert!(r.replies().is_empty());
     assert_eq!(r.answer(), BUTTON_FAILED);
 }
+
+fn reply_to(id: i64, text: &str) -> Message {
+    let mut m = msg(ME, THREAD, text);
+    m.reply_to_message = Some(Box::new(Message {
+        message_id: id,
+        ..Message::default()
+    }));
+    m
+}
+
+fn agent_post(id: &str, text: &str) -> ChatPost {
+    ChatPost {
+        room: "r1".into(),
+        from: AGENT.into(),
+        from_label: "mac/빌드".into(),
+        text: text.into(),
+        id: id.into(),
+        ..ChatPost::default()
+    }
+}
+
+#[tokio::test]
+async fn pairs_survive_restart_without_text() {
+    let r = ready(true).await;
+    r.b.process(Item::ChatPost(agent_post("op1", "비밀 질문")))
+        .await;
+    let sent_id = r.calls().len() as i64;
+    let b = crate::bridge::Bridge::new(
+        r.st.clone(),
+        r.host.clone(),
+        &r.srv.url,
+        std::sync::Arc::new(time::OffsetDateTime::now_utc),
+    );
+    b.handle_update(Update {
+        message: Some(reply_to(sent_id, "답")),
+        ..Update::default()
+    })
+    .await;
+    assert_eq!(r.sends()[0].2, vec![AGENT.to_string()]);
+    assert_eq!(*r.host.sent_replies.lock().unwrap(), vec!["op1"]);
+    let raw = std::fs::read_to_string(r.dir.path().join("telegram-posts.json")).unwrap();
+    assert!(raw.contains("op1") && !raw.contains("비밀"), "{raw}");
+    assert!(!raw.contains("답"), "{raw}");
+}
+
+#[tokio::test]
+async fn my_posts_are_paired_but_not_replied() {
+    let r = ready(true).await;
+    r.tg_msg(msg(ME, THREAD, "휴대폰에서")).await;
+    assert_eq!(r.b.posts.message("r1", "sent1"), Some(900));
+    r.b.process(Item::ChatPost(ChatPost {
+        mine: true,
+        from: ME_ID.into(),
+        ..agent_post("web1", "PC 에서")
+    }))
+    .await;
+    let web = r.b.posts.message("r1", "web1").unwrap();
+    r.tg_msg(reply_to(web, "이어서")).await;
+    assert!(r.sends()[1].2.is_empty());
+    assert_eq!(r.host.sent_replies.lock().unwrap()[1], "");
+}
+
+#[tokio::test]
+async fn gone_room_forgets_pairs() {
+    let r = ready(true).await;
+    r.b.process(Item::ChatPost(agent_post("op1", "x"))).await;
+    assert!(r.b.posts.message("r1", "op1").is_some());
+    r.set_rooms(Some(vec![]));
+    r.sync().await;
+    assert!(r.b.posts.message("r1", "op1").is_none());
+}

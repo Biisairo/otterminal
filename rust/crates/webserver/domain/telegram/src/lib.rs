@@ -8,6 +8,7 @@ mod bridge;
 mod client;
 mod config;
 mod pair;
+mod posts;
 mod render;
 mod topics;
 mod transcript;

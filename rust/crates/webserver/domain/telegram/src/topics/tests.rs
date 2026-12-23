@@ -4,7 +4,7 @@ use super::*;
 
 fn open_temp() -> (TopicMap, std::path::PathBuf, tempfile::TempDir) {
     let d = tempfile::tempdir().unwrap();
-    let p = d.path().join(TOPICS_FILE);
+    let p = d.path().join(TELEGRAM_TOPICS_FILE);
     (TopicMap::open(&p), p, d)
 }
 
@@ -46,7 +46,7 @@ fn file_mode_600() {
 #[test]
 fn broken_file_starts_empty() {
     let d = tempfile::tempdir().unwrap();
-    let p = d.path().join(TOPICS_FILE);
+    let p = d.path().join(TELEGRAM_TOPICS_FILE);
     std::fs::write(&p, "{not json").unwrap();
     assert!(TopicMap::open(&p).rooms().is_empty());
 }
@@ -55,6 +55,6 @@ fn broken_file_starts_empty() {
 fn file_sits_next_to_settings() {
     assert_eq!(
         topics_path(std::path::Path::new("/x/telegram.json")),
-        std::path::PathBuf::from("/x").join(TOPICS_FILE)
+        std::path::PathBuf::from("/x").join(TELEGRAM_TOPICS_FILE)
     );
 }

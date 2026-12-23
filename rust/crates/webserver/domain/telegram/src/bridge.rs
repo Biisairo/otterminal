@@ -19,6 +19,7 @@ use tokio::sync::mpsc;
 use crate::client::{CallbackQuery, Client, Error, Message, POLL_TIMEOUT, Update, with_deadline};
 use crate::config::{Config, Store};
 use crate::pair::{NowFn, Pairing};
+use crate::posts::{PostMap, posts_path};
 use crate::render::{AlarmKind, Body, READ_PREFIX, fit_alarm, plain_text, read_keyboard};
 use crate::topics::{TopicMap, topics_path};
 use crate::transcript::last_reply;
@@ -79,7 +80,7 @@ pub trait Host: Send + Sync {
     fn chat_join(&self, _room: &str, _join: bool) -> Result<(), String> {
         Err(CHAT_UNSUPPORTED.to_owned())
     }
-    /// 사람 참가자로 방에 글을 보낸다 (FR-TGT-9).
+    /// 사람 참가자로 방에 글을 보내고 그 글의 id 를 돌려준다 (FR-TGT-9).
     fn chat_send(
         &self,
         _room: &str,
@@ -87,8 +88,11 @@ pub trait Host: Send + Sync {
         _call: &[String],
         _reply: &str,
         _images: &[Vec<u8>],
-    ) -> Result<(), String> {
+    ) -> Result<String, String> {
         Err(CHAT_UNSUPPORTED.to_owned())
+    }
+    fn chat_original(&self, _room: &str, _id: &str) -> Option<ChatPost> {
+        None
     }
     fn chat_image(&self, _node: &str, _id: &str) -> Option<(String, Vec<u8>)> {
         None
@@ -269,8 +273,6 @@ pub(crate) struct State {
     pub(crate) tabs: HashMap<String, TabState>,
     /// 탭마다 `[읽음]` 이 남은 알림의 메시지 id (FR-TGB-58b).
     pub(crate) buttons: HashMap<String, Vec<i64>>,
-    /// 토픽에 올린 글의 보낸 이 (ISSUE_TREE_CHAT_SRS FR-TGT-9).
-    pub(crate) senders: inbox::Senders,
     /// 일반 대화의 메뉴 (CHAT_TELEGRAM_UX_SRS 묶음 T).
     pub(crate) menu: menu::Menu,
     pub(crate) albums: HashMap<String, image::Album>,
@@ -294,6 +296,7 @@ pub struct Bridge {
     pub(crate) state: Mutex<State>,
     /// 방과 토픽의 짝 (FR-TGT-4).
     topics: TopicMap,
+    pub(crate) posts: PostMap,
     /// 큐에 처리하지 않은 ChatSync 가 있다.
     sync_queued: AtomicBool,
     /// 마지막 맞추기에서 읽은 채팅 (FR-TGT-7·8).
@@ -327,6 +330,7 @@ impl Bridge {
             sleep: Mutex::new(sleep),
             state: Mutex::new(State::default()),
             topics: TopicMap::open(&topics_path(&st_path)),
+            posts: PostMap::open(&posts_path(&st_path)),
             sync_queued: AtomicBool::new(false),
             view: Mutex::new(None),
         })
@@ -728,7 +732,7 @@ impl Bridge {
         let err = match self.send_once(c, lane, &p).await {
             Ok(s) => return Ok(s),
             // 토픽이 없어졌다 — 같은 것을 다시 보내도 같다. 부른 쪽이 토픽을 다시 만든다 (FR-TGT-11).
-            Err(e) if mirror::topic_missing(&e) => return Err(e),
+            Err(e) if mirror::topic_missing(&e) || post::reply_missing(&e) => return Err(e),
             Err(e) => e,
         };
         let sleep = Arc::clone(&self.sleep.lock().unwrap_or_else(|x| x.into_inner()));

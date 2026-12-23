@@ -1,7 +1,6 @@
 //! 거울 토픽에서 받기 (ISSUE_TREE_CHAT_SRS FR-TGT-6·9·10). 고정 글의 단추는 사람 참가자의 join·leave 이고, 토픽에
 //! 쓴 글은 그 방에 사람 글로 오른다. 허용 계정의 것만 받는다 — 판정은 부르는 쪽(on_message·on_callback)이 한다.
 
-use std::collections::VecDeque;
 use std::sync::Arc;
 
 use otter_shared_otterlog::infof;
@@ -26,39 +25,14 @@ pub(crate) const SEND_FAILED_REPLY: &str = "방에 보내지 못했습니다.";
 const PEOPLE_ME: &str = " (나)";
 const PEOPLE_HUMAN: &str = "사람";
 const PEOPLE_AGENT: &str = "에이전트";
-/// 답장한 글의 보낸 이를 찾으려고 기억하는, 토픽에 올린 글의 수.
-pub(crate) const SENDERS_MAX: usize = 1024;
 
-/// 토픽에 올린 글 id → 보낸 참가자 id 와 채팅 글 id. 오래된 것부터 잊는다.
 pub(super) struct Outgoing {
     pub(super) room: String,
     pub(super) text: String,
     pub(super) call: Vec<String>,
     pub(super) reply: String,
     pub(super) images: Vec<Vec<u8>>,
-}
-
-#[derive(Default)]
-pub(crate) struct Senders {
-    list: VecDeque<(i64, String, String)>,
-}
-
-impl Senders {
-    pub(crate) fn remember(&mut self, msg_id: i64, from: &str, id: &str) {
-        self.list
-            .push_back((msg_id, from.to_owned(), id.to_owned()));
-        while self.list.len() > SENDERS_MAX {
-            self.list.pop_front();
-        }
-    }
-
-    fn of(&self, msg_id: i64) -> Option<(String, String)> {
-        self.list
-            .iter()
-            .rev()
-            .find(|(m, _, _)| *m == msg_id)
-            .map(|(_, f, id)| (f.clone(), id.clone()))
-    }
+    pub(super) msgs: Vec<i64>,
 }
 
 /// 본문에서 부른 참가자 (FR-TGT-9). 낱말 처음(글 처음이나 공백 뒤)의 `@` 에 이어진 표시 이름이고, 긴 이름을 먼저
@@ -233,7 +207,8 @@ impl Bridge {
         let mut call: Vec<String> = Vec::new();
         let mut reply = String::new();
         if let Some(to) = &m.reply_to_message
-            && let Some((from, id)) = self.lock().senders.of(to.message_id)
+            && let Some((id, from)) = self.posts.post(&room, to.message_id)
+            && !from.is_empty()
         {
             call.push(from);
             reply = id;
@@ -252,6 +227,7 @@ impl Bridge {
             call,
             reply,
             images: Vec::new(),
+            msgs: vec![m.message_id],
         };
         let sent = self.send_room(c, m, out).await;
         if sent && text_only {
@@ -262,16 +238,20 @@ impl Bridge {
 
     pub(super) async fn send_room(&self, c: &Config, m: &Message, out: Outgoing) -> bool {
         let host = Arc::clone(&self.host);
+        let (room, msgs) = (out.room.clone(), out.msgs.clone());
         let res = tokio::task::spawn_blocking(move || {
             host.chat_send(&out.room, &out.text, &out.call, &out.reply, &out.images)
         })
         .await;
-        let sent = matches!(res, Ok(Ok(())));
-        if !sent {
+        let Ok(Ok(id)) = res else {
             infof!(None, "telegram: 토픽 글을 방에 보내지 못했다");
             self.thread_reply(c, m, SEND_FAILED_REPLY).await;
+            return false;
+        };
+        for msg in msgs {
+            self.posts.remember(&room, msg, &id, "");
         }
-        sent
+        true
     }
 
     pub(super) async fn thread_reply(&self, c: &Config, m: &Message, text: &str) {

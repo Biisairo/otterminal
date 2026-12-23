@@ -7,15 +7,15 @@ use std::sync::Mutex;
 
 use otter_gocompat::json;
 use otter_gocompat::oserr::go_error_string;
+use otter_shared_otterenv::TELEGRAM_TOPICS_FILE;
 use otter_shared_otterlog::infof;
 use serde::{Deserialize, Serialize};
 
-pub(crate) const TOPICS_FILE: &str = "telegram-topics.json";
 const FILE_MODE: u32 = 0o600;
 
 /// 설정 파일 옆의 짝 파일 경로.
 pub(crate) fn topics_path(settings: &Path) -> PathBuf {
-    settings.with_file_name(TOPICS_FILE)
+    settings.with_file_name(TELEGRAM_TOPICS_FILE)
 }
 
 /// 방 하나의 토픽. 고정 글은 내용이 바뀔 때만 고친다(FR-TGT-5).

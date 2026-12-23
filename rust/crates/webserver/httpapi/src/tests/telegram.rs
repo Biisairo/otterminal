@@ -845,9 +845,12 @@ async fn telegram_host_chat_ops() {
     assert_eq!(host.chat_join("r1", false), Ok(()));
     assert_eq!(
         host.chat_send("r1", "안녕", &["fpB-a7".to_string()], "", &[]),
-        Ok(())
+        Ok(String::new())
     );
-    assert_eq!(host.chat_send("r1", "둘", &[], "op9", &[]), Ok(()));
+    assert_eq!(
+        host.chat_send("r1", "둘", &[], "op9", &[]),
+        Ok(String::new())
+    );
     let got: Vec<(String, String)> = d
         .got
         .lock()
@@ -1058,4 +1061,72 @@ async fn telegram_api_alarms() {
     assert_eq!(r.status, 200, "{}", r.body);
     assert!(!r.body.contains("alarmsOff"), "{}", r.body);
     assert!(!st().config().alarms_off);
+}
+
+#[tokio::test]
+async fn sent_post_carries_id_and_reply() {
+    let d = Arc::new(FakeChat {
+        ready: true,
+        res: ChatResult {
+            result: RawMessage(
+                br#"{"ok":true,"msg":{"id":"h1","room":"r1","from":"fpA-u1","text":"x"}}"#.to_vec(),
+            ),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let (srv, rec, _d) = tg_chat_server(d);
+    let host = TelegramHost(Arc::downgrade(&srv));
+    assert_eq!(host.chat_send("r1", "x", &[], "", &[]), Ok("h1".into()));
+    let r = call(
+        &srv,
+        "POST",
+        "/api/chat/send",
+        &[("Content-Type", "application/json")],
+        r#"{"room":"r1","text":"x","reply":"op9"}"#,
+        support::LOCAL,
+    )
+    .await;
+    assert_eq!(r.status, 200);
+    let posts = rec.posts.lock().unwrap().clone();
+    assert_eq!(posts.len(), 1);
+    assert_eq!(
+        (posts[0].id.as_str(), posts[0].reply.as_str()),
+        ("h1", "op9")
+    );
+}
+
+#[tokio::test]
+async fn telegram_host_reads_original() {
+    let d = Arc::new(FakeChat {
+        ready: true,
+        res: ChatResult {
+            result: RawMessage(
+                r#"{"messages":[{"id":"op9","room":"r1","from":"fpB-b2","fromLabel":"office/리뷰","text":"질문"}]}"#
+                    .as_bytes()
+                    .to_vec(),
+            ),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let (srv, rec, _d) = tg_chat_server(d.clone());
+    let host = TelegramHost(Arc::downgrade(&srv));
+    let got = host.chat_original("r1", "op9").unwrap();
+    assert_eq!(
+        (got.from_label.as_str(), got.text.as_str()),
+        ("office/리뷰", "질문")
+    );
+    assert!(host.chat_original("r1", "other").is_none());
+    let asked = d.got.lock().unwrap()[0].clone();
+    assert_eq!(asked.op, chatwire::OP_HISTORY);
+    assert_eq!(
+        String::from_utf8(asked.args.0).unwrap(),
+        r#"{"room":"r1","ids":["op9"]}"#
+    );
+    assert_eq!(
+        rec.chat.load(Ordering::SeqCst),
+        0,
+        "읽기가 거울을 맞추게 했다"
+    );
 }

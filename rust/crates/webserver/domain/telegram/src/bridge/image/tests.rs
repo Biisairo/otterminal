@@ -319,3 +319,42 @@ async fn album_is_gathered_and_split_by_four() {
     let texts: Vec<String> = r.room_sends().into_iter().map(|s| s.1).collect();
     assert_eq!(texts, vec!["앨범".to_string(), String::new()]);
 }
+
+#[tokio::test]
+async fn image_answer_is_a_reply_or_a_quote() {
+    let r = ready().await;
+    r.b.posts.remember("r1", 77, "op1", AGENT);
+    r.host.originals.lock().unwrap().insert(
+        "op1".into(),
+        ChatPost {
+            text: "질문".into(),
+            ..post("", &[])
+        },
+    );
+    r.put_image("a", "image/png", vec![1]);
+    r.put_image("b", "image/png", vec![2]);
+    let answer = |ids: &[&str]| ChatPost {
+        reply: "op1".into(),
+        ..post("답", ids)
+    };
+    r.b.process(Item::ChatPost(answer(&["a", "b"]))).await;
+    let g = &r.of("sendMediaGroup")[0];
+    assert_eq!(g["reply_parameters"], r#"{"message_id":77}"#);
+    r.fail(
+        "sendPhoto",
+        400,
+        r#"{"ok":false,"error_code":400,"description":"Bad Request: message to be replied not found"}"#,
+    );
+    r.b.process(Item::ChatPost(answer(&["a"]))).await;
+    let ph = r.of("sendPhoto");
+    assert_eq!(ph.len(), 2);
+    assert_eq!(ph[0]["reply_parameters"], r#"{"message_id":77}"#);
+    assert!(ph[1].get("reply_parameters").is_none());
+    assert!(
+        ph[1]["caption"]
+            .as_str()
+            .unwrap()
+            .contains("<blockquote>빌드: 질문</blockquote>\n답")
+    );
+    assert!(r.of("sendDocument").is_empty());
+}

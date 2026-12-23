@@ -64,7 +64,16 @@ impl Rig {
 fn check_tags(text: &str) {
     let re = regex::Regex::new(r"<[^>]*>").unwrap();
     let lang = regex::Regex::new(r#"^<code class="language-[A-Za-z0-9_+-]+">$"#).unwrap();
-    let allowed = ["<b>", "</b>", "<code>", "</code>", "<pre>", "</pre>"];
+    let allowed = [
+        "<b>",
+        "</b>",
+        "<code>",
+        "</code>",
+        "<pre>",
+        "</pre>",
+        "<blockquote>",
+        "</blockquote>",
+    ];
     for m in re.find_iter(text) {
         let t = m.as_str();
         assert!(
@@ -72,7 +81,7 @@ fn check_tags(text: &str) {
             "허용 목록 밖의 태그 {t}: {text}"
         );
     }
-    for tag in ["b", "code", "pre"] {
+    for tag in ["b", "code", "pre", "blockquote"] {
         let open =
             text.matches(&format!("<{tag}>")).count() + text.matches(&format!("<{tag} ")).count();
         assert_eq!(
@@ -306,4 +315,145 @@ async fn missing_topic_retries_once() {
         .filter(|m| *m == "createForumTopic")
         .count();
     assert_eq!(n, 1, "{:?}", r.methods());
+}
+
+const REPLY_GONE: &str =
+    r#"{"ok":false,"error_code":400,"description":"Bad Request: message to be replied not found"}"#;
+
+fn answer(to: &str, text: &str) -> ChatPost {
+    ChatPost {
+        id: "a1".into(),
+        reply: to.into(),
+        ..post(text)
+    }
+}
+
+fn original(r: &Rig, id: &str, p: ChatPost) {
+    r.host.originals.lock().unwrap().insert(id.into(), p);
+}
+
+#[tokio::test]
+async fn answer_is_a_telegram_reply() {
+    let r = ready("all").await;
+    r.post(ChatPost {
+        id: "op1".into(),
+        ..post(&"긴 글\n".repeat(1500))
+    })
+    .await;
+    let first = r.b.posts.message("r1", "op1").unwrap();
+    assert_eq!(first, 1);
+    let n = r.posts().len();
+    assert!(n > 1);
+    r.post(answer("op1", &"답 글\n".repeat(1500))).await;
+    let got = r.posts();
+    assert_eq!(got[n]["reply_parameters"], json!({"message_id": first}));
+    assert!(!got[n]["text"].as_str().unwrap().contains("blockquote"));
+    assert!(
+        got[n + 1..]
+            .iter()
+            .all(|b| b.get("reply_parameters").is_none())
+    );
+    assert!(got[..n].iter().all(|b| b.get("reply_parameters").is_none()));
+}
+
+#[tokio::test]
+async fn answer_without_pair_quotes_original() {
+    let r = ready("all").await;
+    original(
+        &r,
+        "old1",
+        ChatPost {
+            from: REMOTE.into(),
+            from_label: "office/리뷰".into(),
+            ..post(&format!("**첫** 줄 <b>\n둘째 {}", "가".repeat(200)))
+        },
+    );
+    original(
+        &r,
+        "old2",
+        ChatPost {
+            from: ME_ID.into(),
+            text: String::new(),
+            ..post("")
+        },
+    );
+    r.post(answer("old1", "답")).await;
+    r.post(answer("old2", "답")).await;
+    r.post(answer("none", "답")).await;
+    let got: Vec<String> = r
+        .posts()
+        .iter()
+        .map(|b| {
+            assert!(b.get("reply_parameters").is_none());
+            let t = b["text"].as_str().unwrap().to_owned();
+            check_tags(&t);
+            t.lines().nth(1).unwrap().to_owned()
+        })
+        .collect();
+    assert!(
+        got[0].starts_with("<blockquote>office › 리뷰: 첫 줄 &lt;b&gt; 둘째 가"),
+        "{}",
+        got[0]
+    );
+    assert!(got[0].ends_with("…</blockquote>"), "{}", got[0]);
+    assert!(units(&plain_text(&got[0])) <= QUOTE_RESERVE);
+    assert_eq!(
+        got[1],
+        format!("<blockquote>{ME_NAME}: (이미지)</blockquote>")
+    );
+    assert_eq!(got[2], "<blockquote>원글 없음</blockquote>");
+}
+
+#[tokio::test]
+async fn deleted_original_falls_back_to_quote() {
+    let r = ready("all").await;
+    *r.b.sleep.lock().unwrap() = std::sync::Arc::new(|_| panic!("기다렸다"));
+    r.b.posts.remember("r1", 77, "op1", AGENT);
+    original(&r, "op1", post("질문"));
+    r.fail("sendMessage", 400, REPLY_GONE);
+    r.post(answer("op1", "답")).await;
+    let got = r.posts();
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[0]["reply_parameters"]["message_id"], 77);
+    assert!(got[1].get("reply_parameters").is_none());
+    assert!(
+        got[1]["text"]
+            .as_str()
+            .unwrap()
+            .ends_with("\n<blockquote>빌드: 질문</blockquote>\n답"),
+        "{}",
+        got[1]
+    );
+    assert_eq!(got[1]["disable_notification"], false);
+}
+
+#[tokio::test]
+async fn recreated_topic_quotes_original() {
+    let r = ready("all").await;
+    r.b.posts.remember("r1", 77, "op1", AGENT);
+    original(&r, "op1", post("질문"));
+    r.fail("sendMessage", 400, THREAD_GONE);
+    r.post(answer("op1", "답")).await;
+    let last = r.posts().pop().unwrap();
+    assert_eq!(last["message_thread_id"], THREAD_BASE + 2);
+    assert!(last.get("reply_parameters").is_none());
+    assert!(last["text"].as_str().unwrap().contains("빌드: 질문"));
+}
+
+#[tokio::test]
+async fn long_quoted_answer_fits() {
+    let r = ready("all").await;
+    original(
+        &r,
+        "old1",
+        ChatPost {
+            from_label: format!("mac/{}", "😀".repeat(300)),
+            ..post(&"😀".repeat(500))
+        },
+    );
+    r.post(answer("old1", &"가".repeat(9000))).await;
+    for b in r.posts() {
+        let t = b["text"].as_str().unwrap();
+        assert!(units(&plain_text(t)) <= crate::render::MESSAGE_MAX);
+    }
 }
