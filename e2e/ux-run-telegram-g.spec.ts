@@ -68,21 +68,23 @@ test('V-URT-32 (FR-URT-91): 자동 전환의 칸마다 설명이 있고, 꺼져 
   await expect(box).toContainText('두 계정 사이를 자꾸 오가지 않게 두는 차이입니다');
   await expect(box).not.toContainText('히스테리시스');
   const look = () => box.evaluate((el) => {
-    const op = (e: Element) => parseFloat(getComputedStyle(e).opacity);
+    const ink = (e: Element) => getComputedStyle(e).color;
     const rows = [...el.querySelectorAll(':scope > label')];
     return {
       hints: rows.every((r) => !!r.nextElementSibling?.classList.contains('ds-hint') && !!r.nextElementSibling.textContent!.trim()),
       described: rows.every((r) => r.querySelector('input,select')!.getAttribute('aria-describedby') === r.nextElementSibling!.id),
       glued: rows.every((r) => Math.abs(r.nextElementSibling!.getBoundingClientRect().top - r.getBoundingClientRect().bottom) <= 1),
-      on: op(rows[0]), rest: [...new Set([...el.children].slice(2).map(op))],
+      on: ink(rows[0].querySelector('span')!), rest: [...new Set(rows.slice(1).flatMap((r) => [ink(r.querySelector('span')!), ink(r.querySelector('input,select')!)]))],
+      hint: ink(rows[0].nextElementSibling!), locked: el.querySelectorAll(':disabled').length,
     };
   });
   const sw = box.locator('input.ui-switch');
   await expect(sw).not.toBeChecked();
   const off = await look();
-  expect(off).toMatchObject({ hints: true, described: true, glued: true, on: 1 });
-  expect(off.rest).toHaveLength(1);
-  expect(off.rest[0]).toBeLessThan(1);
+  expect(off).toMatchObject({ hints: true, described: true, glued: true, rest: [off.hint], locked: 0 });
+  expect(off.on).not.toBe(off.hint);
   await sw.check();
-  expect(await look()).toMatchObject({ on: 1, rest: [1] });
+  const on = await look();
+  expect(on.on).toBe(off.on);
+  expect(on.rest).not.toContain(off.hint);
 });
