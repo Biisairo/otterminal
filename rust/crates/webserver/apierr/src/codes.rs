@@ -173,6 +173,7 @@ pub const CODE_TELEGRAM_CONFIG_INVALID: &str = "telegram_config_invalid";
 pub const CODE_TELEGRAM_NO_TOKEN: &str = "telegram_no_token";
 pub const CODE_TELEGRAM_TOPICS_NEED_BRIDGE: &str = "telegram_topics_need_bridge";
 pub const CODE_TELEGRAM_TOPICS_MODE_OFF: &str = "telegram_topics_mode_off";
+pub const CODE_TELEGRAM_SEND_FAILED: &str = "telegram_send_failed";
 pub const CODE_RUN_CLOSED: &str = "run_closed";
 pub const CODE_MEMBER_NOT_ATTACHED: &str = "member_not_attached";
 
@@ -321,6 +322,7 @@ pub(crate) const TELEGRAM_CODES: &[&str] = &[
     CODE_TELEGRAM_NO_TOKEN,
     CODE_TELEGRAM_TOPICS_NEED_BRIDGE,
     CODE_TELEGRAM_TOPICS_MODE_OFF,
+    CODE_TELEGRAM_SEND_FAILED,
 ];
 pub(crate) const CLAUDE_CODES: &[&str] = &[
     CODE_CLAUDE_ACCOUNTS_UNAVAILABLE,
@@ -1421,7 +1423,7 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         "telegram_config_invalid",
         Doc {
             meaning: "Telegram 설정 값이 규칙에 맞지 않습니다.",
-            recover: "무음 시간은 0~1440분입니다.",
+            recover: "무음 시간은 0~1440분이고, 알림 종류는 done · error · question · permission · waiting 입니다.",
         },
     ),
     (
@@ -1429,6 +1431,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "봇 token 이 없어 등록 코드를 만들 수 없습니다.",
             recover: "먼저 봇 token 을 저장하세요.",
+        },
+    ),
+    (
+        "telegram_send_failed",
+        Doc {
+            meaning: "Telegram 이 시험 알림을 받지 않았습니다.",
+            recover: "Telegram 에서 봇과의 대화를 열어 시작을 누르세요. 봇을 차단했으면 차단을 푼 뒤 다시 보내세요.",
         },
     ),
     (
@@ -1448,7 +1457,7 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
     (
         "telegram_topics_need_bridge",
         Doc {
-            meaning: "채팅 토픽은 Telegram 이 켜져 있고 봇 token 과 허용 계정이 있을 때만 켤 수 있습니다.",
+            meaning: "채팅 토픽과 시험 알림은 Telegram 이 켜져 있고 봇 token 과 허용 계정이 있을 때만 쓸 수 있습니다.",
             recover: "Telegram 을 켜고 token 을 저장한 뒤 계정을 등록하세요.",
         },
     ),
@@ -1462,8 +1471,8 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
     (
         "telegram_unreachable",
         Doc {
-            meaning: "Telegram 에 닿지 못해 token 을 확인하지 못했습니다.",
-            recover: "인터넷 연결을 확인하고 다시 시도하세요. 저장은 되지 않았습니다.",
+            meaning: "Telegram 에 닿지 못했습니다.",
+            recover: "인터넷 연결을 확인하고 다시 시도하세요. 저장하던 값은 저장되지 않았습니다.",
         },
     ),
     (

@@ -126,7 +126,7 @@
 
 - **FR-CTU-30** `telegram.json` 에 `alarmsOff` 를 더한다. 기본은 거짓이고, 거짓이면 파일에 싣지 않는다(옛 파일 형식 그대로).
 - **FR-CTU-31** `alarmsOff` 가 참이면 에이전트 알림(`Item::Attention`)을 보내지 않는다. 메시지 받기·짝맞춤·채팅 토픽·메뉴·안내 글(`Item::Notice`)은 그대로다.
-- **FR-CTU-32** `PUT /api/telegram/alarms` `{"alarms": bool}` 가 값을 바꾼다. 전제는 없다(Telegram 이 꺼져 있어도 저장한다). 화면 값(`GET /api/telegram`)은 `alarmsOff` 가 참일 때만 싣는다.
+- **FR-CTU-32** `PUT /api/telegram/alarms` `{"alarms": bool}` 가 값을 바꾼다. 전제는 없다(Telegram 이 꺼져 있어도 저장한다). 화면 값(`GET /api/telegram`)은 `alarmsOff` 가 참일 때만 싣는다. 종류마다 고르는 것은 `PUT /api/telegram/alarm-kinds` 다(2026-12-23, `UX_RUN_TELEGRAM_SRS` FR-URT-64).
 - **FR-CTU-33** 설정 ▸ Telegram 의 첫 스위치 이름을 "Telegram 사용" 으로 바꾸고, 그 아래에 "에이전트 알림" 스위치를 둔다. 켜져 있으면 알림을 보낸다.
 
 동작 변경: 첫 스위치의 이름만 바뀐다. 동작은 같다(끄면 Telegram 전체가 꺼진다).

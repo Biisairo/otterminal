@@ -125,6 +125,21 @@ struct TelegramView {
     /// CHAT_TELEGRAM_UX_SRS FR-CTU-32. 꺼짐일 때만 싣는다 — 골든 그대로다.
     #[serde(rename = "alarmsOff", skip_serializing_if = "std::ops::Not::not")]
     alarms_off: bool,
+    #[serde(rename = "alarmKindsOff", skip_serializing_if = "Vec::is_empty")]
+    alarm_kinds_off: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    link: Option<&'static str>,
+}
+
+#[derive(Serialize)]
+struct TestSent {
+    ok: bool,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct AlarmKindsReq {
+    off: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -197,6 +212,8 @@ impl Server {
             pair: b.pairing().pending().map(|expires| PairView { expires }),
             chat_topics: v.chat_topics,
             alarms_off: v.alarms_off,
+            alarm_kinds_off: v.alarm_kinds_off,
+            link: b.link().map(telegram::Link::key),
         }
     }
 
@@ -212,7 +229,9 @@ impl Server {
                 self.refresh_full_topic("telegram");
                 httpresp::json(StatusCode::OK, &self.telegram_view(tg, b))
             }
-            Err(e @ telegram::StoreError::InvalidSilence) => code_fail(
+            Err(
+                e @ (telegram::StoreError::InvalidSilence | telegram::StoreError::InvalidAlarmKind),
+            ) => code_fail(
                 StatusCode::BAD_REQUEST,
                 apierr::CODE_TELEGRAM_CONFIG_INVALID,
                 &e.to_string(),
@@ -280,7 +299,9 @@ impl Server {
         };
         // 바꾸기 전에 만든 등록 코드는 그 봇을 위한 것이다. 허용 계정과 함께 버린다.
         b.pairing().cancel();
-        self.telegram_saved(tg, b, tg.st.set_token(&req.token, &me.username))
+        let res = tg.st.set_token(&req.token, &me.username);
+        b.config_changed();
+        self.telegram_saved(tg, b, res)
     }
 
     pub(crate) async fn api_telegram_enabled(&self, r: &mut Req) -> Response {
@@ -292,7 +313,47 @@ impl Server {
             Ok(v) => v,
             Err(res) => return res,
         };
-        self.telegram_saved(tg, b, tg.st.set_enabled(req.enabled))
+        let res = tg.st.set_enabled(req.enabled);
+        b.config_changed();
+        self.telegram_saved(tg, b, res)
+    }
+
+    pub(crate) async fn api_telegram_alarm_kinds(&self, r: &mut Req) -> Response {
+        let (tg, b) = match self.telegram_ready() {
+            Ok(v) => v,
+            Err(res) => return res,
+        };
+        let req: AlarmKindsReq = match read_json_body(r).await {
+            Ok(v) => v,
+            Err(res) => return res,
+        };
+        self.telegram_saved(tg, b, tg.st.set_alarm_kinds_off(&req.off))
+    }
+
+    pub(crate) async fn api_telegram_test(&self, _r: &mut Req) -> Response {
+        let (_, b) = match self.telegram_ready() {
+            Ok(v) => v,
+            Err(res) => return res,
+        };
+        match b.send_test().await {
+            Ok(()) => httpresp::json(StatusCode::OK, &TestSent { ok: true }),
+            Err(telegram::TestError::NotReady) => code_fail(
+                StatusCode::CONFLICT,
+                apierr::CODE_TELEGRAM_TOPICS_NEED_BRIDGE,
+                "telegram is not set up",
+            ),
+            Err(telegram::TestError::TokenRejected) => code_fail(
+                StatusCode::BAD_REQUEST,
+                apierr::CODE_TELEGRAM_TOKEN_INVALID,
+                "telegram rejected the token",
+            ),
+            Err(telegram::TestError::Refused) => code_fail(
+                StatusCode::BAD_GATEWAY,
+                apierr::CODE_TELEGRAM_SEND_FAILED,
+                "telegram refused the message",
+            ),
+            Err(telegram::TestError::Unreachable) => telegram_unreachable(),
+        }
     }
 
     /// CHAT_TELEGRAM_UX_SRS FR-CTU-32: 에이전트 알림을 켜고 끈다.
@@ -483,6 +544,12 @@ pub(crate) struct TelegramHost(pub(crate) Weak<Server>);
 impl telegram::Host for TelegramHost {
     /// 짝맞춤이 끝났다 — 열린 설정 화면이 `telegram` 토픽으로 안다 (CHANNEL_PROTOCOL C2b).
     fn paired(&self) {
+        if let Some(s) = self.0.upgrade() {
+            s.refresh_full_topic("telegram");
+        }
+    }
+
+    fn link_changed(&self) {
         if let Some(s) = self.0.upgrade() {
             s.refresh_full_topic("telegram");
         }

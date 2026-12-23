@@ -170,6 +170,29 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
+    const CHOICES: [Kind; 5] = [
+        Kind::Done,
+        Kind::Error,
+        Kind::Question,
+        Kind::Permission,
+        Kind::Waiting,
+    ];
+
+    pub(crate) fn keys() -> impl Iterator<Item = &'static str> {
+        Kind::CHOICES.into_iter().filter_map(Kind::key)
+    }
+
+    pub(crate) fn key(self) -> Option<&'static str> {
+        match self {
+            Kind::Done => Some("done"),
+            Kind::Error => Some("error"),
+            Kind::Question => Some("question"),
+            Kind::Permission => Some("permission"),
+            Kind::Waiting => Some("waiting"),
+            Kind::Other => None,
+        }
+    }
+
     fn emoji(self) -> &'static str {
         match self {
             Kind::Done => "✅",

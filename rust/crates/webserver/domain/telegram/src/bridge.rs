@@ -14,9 +14,9 @@ use otter_shared_otterlog::{infof, warnf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use time::OffsetDateTime;
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 
-use crate::client::{CallbackQuery, Client, Error, Message, POLL_TIMEOUT, Update, with_deadline};
+use crate::client::{CallbackQuery, Client, Error, Message, Update, with_deadline};
 use crate::config::{Config, Store};
 use crate::pair::{NowFn, Pairing};
 use crate::posts::{PostMap, posts_path};
@@ -32,11 +32,13 @@ mod chatrig;
 mod gate;
 mod image;
 mod inbox;
+mod link;
 mod menu;
 mod mirror;
 mod pending;
 mod post;
 
+pub use link::{Link, TestError};
 pub use menu::ChatOnline;
 pub use mirror::{ChatPerson, ChatRoom, ChatView, display_name};
 pub use post::{ChatImage, ChatPost};
@@ -75,6 +77,7 @@ pub trait Host: Send + Sync {
     fn lang(&self) -> Lang {
         Lang::Ko
     }
+    fn link_changed(&self) {}
     /// 사람 참가자가 보는 채팅 (ISSUE_TREE_CHAT_SRS FR-TGT-3). 읽지 못하면 None 이다. 막힐 수 있어 작업자는
     /// 블로킹 스레드에서 부른다. 아래 채팅 연산도 같다.
     fn chat_view(&self) -> Option<ChatView> {
@@ -306,6 +309,8 @@ pub struct Bridge {
     chat_tx: mpsc::Sender<Item>,
     pub(crate) chat_rx: Mutex<Option<mpsc::Receiver<Item>>>,
     gate: Gate,
+    link: Mutex<Option<(String, Link)>>,
+    repoll: Notify,
     pub(crate) sleep: Mutex<SleepFn>,
     pub(crate) state: Mutex<State>,
     /// 방과 토픽의 짝 (FR-TGT-4).
@@ -341,6 +346,8 @@ impl Bridge {
             chat_tx,
             chat_rx: Mutex::new(Some(chat_rx)),
             gate: Gate::new(),
+            link: Mutex::new(None),
+            repoll: Notify::new(),
             sleep: Mutex::new(sleep),
             state: Mutex::new(State::default()),
             topics: TopicMap::open(&topics_path(&st_path)),
@@ -521,19 +528,30 @@ impl Bridge {
     async fn poll_loop(self: Arc<Self>, cancel: CancellationToken) {
         let mut offset: i64 = 0;
         let mut wait = BACKOFF_FIRST;
+        let mut token = String::new();
         while !cancel.is_cancelled() {
             let c = self.st.config();
             if !c.enabled || c.token.is_empty() {
-                if !sleep_ctx(&cancel, DISABLED_RECHECK).await {
-                    return;
+                tokio::select! {
+                    _ = self.repoll.notified() => {}
+                    on = sleep_ctx(&cancel, DISABLED_RECHECK) => if !on {
+                        return;
+                    }
                 }
                 continue;
+            }
+            if c.token != token {
+                token = c.token.clone();
+                offset = 0;
+                wait = BACKOFF_FIRST;
             }
             let cl = self.client(&c);
             let res = tokio::select! {
                 _ = cancel.cancelled() => return,
-                r = cl.get_updates(offset, POLL_TIMEOUT.as_secs() as i64) => r,
+                _ = self.repoll.notified() => continue,
+                r = cl.get_updates(offset, self.poll_secs()) => r,
             };
+            self.polled(&token, &res);
             match res {
                 Err(e) => {
                     let d = match e.api() {
@@ -545,8 +563,14 @@ impl Bridge {
                         "telegram: 받기 실패 — {} 뒤 다시: {e}",
                         format_std_duration(d)
                     );
-                    if !sleep_ctx(&cancel, d).await {
-                        return;
+                    tokio::select! {
+                        _ = self.repoll.notified() => {
+                            wait = BACKOFF_FIRST;
+                            continue;
+                        }
+                        on = sleep_ctx(&cancel, d) => if !on {
+                            return;
+                        }
                     }
                     wait = (wait * 2).min(BACKOFF_MAX);
                 }
@@ -688,6 +712,13 @@ impl Bridge {
         // classify 는 transcript 를 읽으므로 잠금 밖에서 사본으로 한다 (FR-ATF-43 · FR-RD3-40).
         let snap = self.lock().tabs.get(tool_id).cloned();
         let (kind, body) = classify(reason, snap.as_ref());
+        if kind
+            .kind
+            .key()
+            .is_some_and(|k| c.alarm_kinds_off.iter().any(|off| off == k))
+        {
+            return;
+        }
         let tx = self.tx();
         let text = fit_alarm(&kind, &self.host.location(tool_id), &body, tx);
         let mut p = Map::new();

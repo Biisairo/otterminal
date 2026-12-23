@@ -531,6 +531,63 @@ async fn alarm_and_replies_follow_english() {
     assert_eq!(c.body["text"], "This bot only sends notifications.");
 }
 
+#[tokio::test]
+async fn muted_kinds_are_not_sent() {
+    let r = rig().await;
+    r.st.set_alarm_kinds_off(&["done".into(), "permission".into()])
+        .unwrap();
+    r.attn(TAB_A, "done").await;
+    r.act(Event {
+        tool: "Bash".into(),
+        ..ev(TAB_A, "PermissionRequest")
+    })
+    .await;
+    r.attn(TAB_A, "waiting").await;
+    assert_eq!(r.sends(), 0, "끈 종류를 보냈다");
+    assert_eq!(r.buttons(TAB_A), None);
+    r.act(ev(TAB_A, "StopFailure")).await;
+    r.attn(TAB_A, "done").await;
+    assert!(r.sent().contains("<b>오류</b>"));
+    r.act(ev(TAB_A, "SessionStart")).await;
+    r.attn(TAB_A, "waiting").await;
+    assert!(r.sent().contains("<b>입력 대기</b>"));
+    r.attn(TAB_A, "bell").await;
+    assert!(r.sent().contains("<b>알림</b>"));
+    r.b.process(Item::Notice("계정 알림".into())).await;
+    assert_eq!(r.sends(), 4);
+}
+
+#[tokio::test]
+async fn test_alarm_reports_result() {
+    let r = rig().await;
+    assert_eq!(r.b.send_test().await, Ok(()));
+    let c = last(&r.tg, "sendMessage").unwrap();
+    assert_eq!(c.body["chat_id"], ME);
+    assert_eq!(c.body["text"], KO.test_alarm);
+    r.fail_sends(&[
+        (401, r#"{"ok":false,"error_code":401,"description":"Unauthorized"}"#),
+        (
+            403,
+            r#"{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}"#,
+        ),
+        (502, "bad gateway"),
+    ]);
+    for want in [
+        TestError::TokenRejected,
+        TestError::Refused,
+        TestError::Unreachable,
+    ] {
+        assert_eq!(r.b.send_test().await, Err(want));
+    }
+    let n = r.sends();
+    r.st.set_user(0).unwrap();
+    assert_eq!(r.b.send_test().await, Err(TestError::NotReady));
+    r.st.set_user(ME).unwrap();
+    r.st.set_enabled(false).unwrap();
+    assert_eq!(r.b.send_test().await, Err(TestError::NotReady));
+    assert_eq!(r.sends(), n, "꺼졌는데 요청을 보냈다");
+}
+
 // ── 알림 (TC-TGB-40~45) ──
 
 #[tokio::test]

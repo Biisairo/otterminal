@@ -274,6 +274,8 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         put("/api/telegram/silence", h!(api_telegram_silence)),
         put("/api/telegram/topics", h!(api_telegram_topics)),
         put("/api/telegram/alarms", h!(api_telegram_alarms)),
+        put("/api/telegram/alarm-kinds", h!(api_telegram_alarm_kinds)),
+        post("/api/telegram/test", h!(api_telegram_test)),
         post("/api/telegram/pair", h!(api_telegram_pair)),
         when(
             METHOD_DELETE,

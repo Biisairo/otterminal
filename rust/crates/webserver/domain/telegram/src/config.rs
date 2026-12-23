@@ -10,6 +10,8 @@ use otter_gocompat::oserr::{go_error_string, path_error};
 use otter_shared_otterlog::infof;
 use serde::{Deserialize, Serialize};
 
+use crate::render::Kind;
+
 /// PC 입력 뒤 알림을 소리 없이 보내는 시간(분)의 기본값 (D-TGB-9).
 pub const DEFAULT_SILENCE_MIN: i64 = 5;
 /// 그 상한. 하루.
@@ -19,6 +21,7 @@ const FILE_MODE: u32 = 0o600;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StoreError {
     InvalidSilence,
+    InvalidAlarmKind,
     SaveFailed,
     /// 채팅 토픽은 켜기·token·허용 계정이 있어야 켠다 (ISSUE_TREE_CHAT_SRS FR-TGT-1).
     TopicsNeedBridge,
@@ -28,6 +31,7 @@ impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             StoreError::InvalidSilence => "무음 시간은 0~1440분입니다",
+            StoreError::InvalidAlarmKind => "모르는 알림 종류입니다",
             StoreError::SaveFailed => "Telegram 설정을 저장하지 못했습니다",
             StoreError::TopicsNeedBridge => {
                 "채팅 토픽은 Telegram 이 켜져 있고 token 과 허용 계정이 있을 때만 켭니다"
@@ -58,6 +62,8 @@ pub struct Config {
     /// 에이전트 알림을 보내지 않는다 (CHAT_TELEGRAM_UX_SRS FR-CTU-30·31). 거짓이면 싣지 않는다 — 옛 파일 형식 그대로다.
     #[serde(rename = "alarmsOff", skip_serializing_if = "json::is_empty")]
     pub alarms_off: bool,
+    #[serde(rename = "alarmKindsOff", skip_serializing_if = "Vec::is_empty")]
+    pub alarm_kinds_off: Vec<String>,
 }
 
 impl Config {
@@ -77,6 +83,7 @@ impl Default for Config {
             silence_min: DEFAULT_SILENCE_MIN,
             chat_topics: false,
             alarms_off: false,
+            alarm_kinds_off: Vec::new(),
         }
     }
 }
@@ -96,6 +103,8 @@ pub struct View {
     pub chat_topics: bool,
     #[serde(rename = "alarmsOff", skip_serializing_if = "json::is_empty")]
     pub alarms_off: bool,
+    #[serde(rename = "alarmKindsOff", skip_serializing_if = "Vec::is_empty")]
+    pub alarm_kinds_off: Vec<String>,
 }
 
 struct Inner {
@@ -161,6 +170,7 @@ impl Store {
             silence_min: g.cfg.silence_min,
             chat_topics: g.cfg.chat_topics,
             alarms_off: g.cfg.alarms_off,
+            alarm_kinds_off: g.cfg.alarm_kinds_off.clone(),
         }
     }
 
@@ -215,6 +225,17 @@ impl Store {
     /// 에이전트 알림을 끄고 켠다 (FR-CTU-32). 전제가 없다.
     pub fn set_alarms_off(&self, off: bool) -> Result<(), StoreError> {
         self.update(|c| c.alarms_off = off)
+    }
+
+    pub fn set_alarm_kinds_off(&self, off: &[String]) -> Result<(), StoreError> {
+        if off.iter().any(|k| Kind::keys().all(|key| key != k)) {
+            return Err(StoreError::InvalidAlarmKind);
+        }
+        let kinds: Vec<String> = Kind::keys()
+            .filter(|key| off.iter().any(|k| k == key))
+            .map(str::to_owned)
+            .collect();
+        self.update(|c| c.alarm_kinds_off = kinds)
     }
 
     /// 허용 계정을 바꾼다. 0 이면 해제다.

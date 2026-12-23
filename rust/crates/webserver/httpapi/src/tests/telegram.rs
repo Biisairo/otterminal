@@ -55,6 +55,13 @@ async fn tg_fake_api() -> (String, Arc<AtomicI64>, tokio::task::JoinHandle<()>) 
                                     200,
                                     r#"{"ok":true,"result":{"id":9,"is_bot":true,"username":"plain_bot","has_topics_enabled":false}}"#,
                                 )
+                            } else if path == format!("/bot{TG_GOOD_TOKEN}/sendMessage") {
+                                (200, r#"{"ok":true,"result":{"message_id":1}}"#)
+                            } else if path == format!("/bot{TG_NO_TOPICS_TOKEN}/sendMessage") {
+                                (
+                                    403,
+                                    r#"{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}"#,
+                                )
                             } else {
                                 (
                                     401,
@@ -1178,4 +1185,81 @@ async fn telegram_host_reads_original() {
         0,
         "읽기가 거울을 맞추게 했다"
     );
+}
+
+#[tokio::test]
+async fn telegram_api_alarm_kinds() {
+    let (base, _, _t) = tg_fake_api().await;
+    let e = tg_api_server(&base);
+    let path = "/api/telegram/alarm-kinds";
+    let r = tg_do(&e, "PUT", path, r#"{"off":["waiting","done"]}"#).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(
+        r.body.contains(r#""alarmKindsOff":["done","waiting"]"#),
+        "{}",
+        r.body
+    );
+    let r = tg_do(&e, "PUT", path, r#"{"off":["nope"]}"#).await;
+    want_err(&r, 400, "telegram_config_invalid");
+    let r = tg_do(&e, "PUT", path, r#"{"off":[]}"#).await;
+    assert_eq!(r.status, 200);
+    assert!(!r.body.contains("alarmKindsOff"), "{}", r.body);
+}
+
+#[tokio::test]
+async fn telegram_api_test_alarm() {
+    let (base, _, _t) = tg_fake_api().await;
+    let e = tg_api_server(&base);
+    let st = e.srv.tg.as_ref().unwrap().st.clone();
+    let r = tg_do(&e, "POST", "/api/telegram/test", "{}").await;
+    want_err(&r, 409, "telegram_topics_need_bridge");
+    st.set_enabled(true).unwrap();
+    for (token, want) in [
+        (TG_GOOD_TOKEN, None),
+        (TG_NO_TOPICS_TOKEN, Some((502, "telegram_send_failed"))),
+        (TG_BAD_TOKEN, Some((400, "telegram_token_invalid"))),
+    ] {
+        st.set_token(token, "b").unwrap();
+        st.set_user(7).unwrap();
+        let r = tg_do(&e, "POST", "/api/telegram/test", "{}").await;
+        match want {
+            Some((status, code)) => want_err(&r, status, code),
+            None => assert_eq!((r.status, r.body.as_str()), (200, "{\"ok\":true}\n")),
+        }
+        assert!(!r.body.contains(token), "{}", r.body);
+    }
+    let gone = tg_api_server("http://127.0.0.1:1");
+    let st = gone.srv.tg.as_ref().unwrap().st.clone();
+    st.set_token(TG_GOOD_TOKEN, "b").unwrap();
+    st.set_user(7).unwrap();
+    st.set_enabled(true).unwrap();
+    let r = tg_do(&gone, "POST", "/api/telegram/test", "{}").await;
+    want_err(&r, 502, "telegram_unreachable");
+}
+
+#[tokio::test]
+async fn telegram_view_shows_link_without_token() {
+    let (base, _, _t) = tg_fake_api().await;
+    let e = tg_api_server(&base);
+    let st = e.srv.tg.as_ref().unwrap().st.clone();
+    st.set_token(TG_BAD_TOKEN, "b").unwrap();
+    st.set_enabled(true).unwrap();
+    let r = tg_do(&e, "GET", "/api/telegram", "").await;
+    assert!(!r.body.contains("link"), "{}", r.body);
+    let stop = telegram::CancellationToken::new();
+    let run = e.srv.start_telegram(stop.clone());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let r = tg_do(&e, "GET", "/api/telegram", "").await;
+        assert!(!r.body.contains(TG_BAD_TOKEN), "{}", r.body);
+        if r.body.contains(r#""link":"token_rejected""#) {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "{}", r.body);
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let r = tg_do(&e, "PUT", "/api/telegram/enabled", r#"{"enabled":false}"#).await;
+    assert!(!r.body.contains("link"), "{}", r.body);
+    stop.cancel();
+    run.await.unwrap();
 }

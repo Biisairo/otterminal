@@ -181,3 +181,21 @@ fn alarms_off_round_trip() {
     s.set_alarms_off(false).unwrap();
     assert!(!std::fs::read_to_string(&p).unwrap().contains("alarmsOff"));
 }
+
+#[test]
+fn alarm_kinds_off_round_trip() {
+    let (s, p, _d) = open_temp();
+    s.set_alarm_kinds_off(&["waiting".into(), "done".into(), "done".into()])
+        .unwrap();
+    let want = vec!["done".to_owned(), "waiting".to_owned()];
+    assert_eq!(Store::open(&p).config().alarm_kinds_off, want);
+    assert_eq!(s.view().alarm_kinds_off, want);
+    assert_eq!(
+        s.set_alarm_kinds_off(&["other".into()]),
+        Err(StoreError::InvalidAlarmKind)
+    );
+    assert_eq!(s.config().alarm_kinds_off, want);
+    s.set_alarm_kinds_off(&[]).unwrap();
+    let raw = std::fs::read_to_string(&p).unwrap();
+    assert!(!raw.contains("alarmKindsOff"), "{raw}");
+}

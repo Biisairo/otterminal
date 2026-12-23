@@ -99,6 +99,7 @@ pub(crate) struct Texts {
     pub(crate) notify_all: &'static str,
     pub(crate) notify_called: &'static str,
     pub(crate) notify_off: &'static str,
+    pub(crate) test_alarm: &'static str,
     pub(crate) people_count: fn(i64) -> String,
     pub(crate) topic_failed: fn(&str, &str) -> String,
     pub(crate) posts_lost: fn(usize) -> String,
@@ -175,6 +176,7 @@ pub(crate) static KO: Texts = Texts {
     notify_all: "모든 글",
     notify_called: "나에게 온 글",
     notify_off: "끔",
+    test_alarm: "시험 알림입니다. 알림은 이 대화방으로 옵니다.",
     people_count: |n| format!("참가자 {n}명"),
     topic_failed: |names, reason| format!("토픽을 만들지 못했습니다: {names}\n이유: {reason}"),
     posts_lost: |n| format!("글 {n}건을 올리지 못했습니다. PC 에서 확인하세요"),
@@ -256,6 +258,7 @@ pub(crate) static EN: Texts = Texts {
     notify_all: "All messages",
     notify_called: "For me",
     notify_off: "Off",
+    test_alarm: "This is a test notification. Notifications arrive in this chat.",
     people_count: |n| match n {
         1 => "1 participant".to_owned(),
         _ => format!("{n} participants"),

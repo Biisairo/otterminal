@@ -285,12 +285,14 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/telegram` | `{enabled, tokenSet, botName, paired, silenceMin, pair}`. `pair` 는 살아 있는 등록 코드의 만료(`{expires}`)이고, 없으면 `null` 입니다. 코드 자체는 싣지 않습니다 |
+| GET | `/api/telegram` | `{enabled, tokenSet, botName, paired, silenceMin, pair, link?}`. `link` 는 봇과의 연결 상태입니다: `connected` · `token_rejected`(Telegram 이 token 을 거절) · `conflict`(다른 곳에서 같은 봇을 사용) · `unreachable`(닿지 못함). 꺼져 있거나 아직 모르면 싣지 않습니다. 상태가 바뀌면 채널의 `telegram` 토픽으로 이 본문이 나갑니다. `pair` 는 살아 있는 등록 코드의 만료(`{expires}`)이고, 없으면 `null` 입니다. 코드 자체는 싣지 않습니다 |
 | PUT | `/api/telegram/token` | `{token}` — Telegram `getMe` 로 확인한 뒤 저장하고 화면 값을 돌려줍니다. 모양이 틀리거나 Telegram 이 거절하면 400 `telegram_token_invalid`, Telegram 에 닿지 못하면 502 `telegram_unreachable` 입니다. token 을 저장하면 살아 있는 등록 코드를 버리고, token 이 바뀌면 허용 계정도 지웁니다 |
 | PUT | `/api/telegram/enabled` | `{enabled}` — 켜기·끄기. 꺼져 있으면 Telegram 에 아무 요청도 보내지 않습니다 |
 | PUT | `/api/telegram/silence` | `{minutes}` — PC 브라우저에서 그 탭에 입력한 뒤 알림을 소리 없이 보내는 시간(0~1440분). 범위 밖은 400 `telegram_config_invalid` |
 | PUT | `/api/telegram/topics` | `{topics}` — 채팅 토픽 켜기·끄기(ISSUE_TREE_CHAT_SRS). 켜려면 Telegram 이 켜져 있고 token 과 허용 계정이 있어야 합니다(아니면 409 `telegram_topics_need_bridge`). 켤 때 getMe 로 봇의 1:1 대화방 토픽 모드를 보고, 꺼져 있으면 409 `telegram_topics_mode_off` 입니다. 응답과 `GET /api/telegram` 은 켜져 있을 때만 `chatTopics: true` 를 싣습니다 |
 | PUT | `/api/telegram/alarms` | `{alarms}` — 에이전트 알림 켜기·끄기(CHAT_TELEGRAM_UX_SRS). 끄면 에이전트 알림(완료·권한 요청·질문·입력 대기)만 보내지 않고, 메시지 받기·채팅 토픽·안내 글은 그대로입니다. 전제가 없습니다. 응답과 `GET /api/telegram` 은 꺼져 있을 때만 `alarmsOff: true` 를 싣습니다 |
+| PUT | `/api/telegram/alarm-kinds` | `{off}` — 받지 않을 알림 종류의 목록입니다: `done` · `error` · `question` · `permission` · `waiting`. 빈 목록이면 모두 받습니다. 모르는 종류는 400 `telegram_config_invalid` 입니다. 응답과 `GET /api/telegram` 은 끈 종류가 있을 때만 `alarmKindsOff` 를 싣습니다 |
+| POST | `/api/telegram/test` | `{ok: true}` — 허용 계정에 시험 알림을 보냅니다. 준비되지 않았으면 409 `telegram_topics_need_bridge`, token 이 거절되면 400 `telegram_token_invalid`, Telegram 이 글을 받지 않으면 502 `telegram_send_failed`, 닿지 못하면 502 `telegram_unreachable` 입니다 |
 | POST | `/api/telegram/pair` | `{code, expires}` — 6자리 등록 코드(10분, 한 번). 코드는 이 응답에만 있습니다. 새 코드를 만들면 이전 코드는 버립니다. 틀린 코드가 5번 오면 코드를 버립니다. 봇에 `/pair <코드>` 나 `/start <코드>` 를 보내면 보낸 계정이 허용 계정이 됩니다. token 이 없으면 409 `telegram_no_token` |
 | DELETE | `/api/telegram/pair` | 허용 계정을 지우고 살아 있는 등록 코드도 버립니다 |
 
