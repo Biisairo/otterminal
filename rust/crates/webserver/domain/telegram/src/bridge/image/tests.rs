@@ -97,13 +97,13 @@ impl Rig {
             .await;
     }
     async fn drain(&self) {
-        let mut rx = self.b.rx.lock().unwrap().take().unwrap();
+        let mut rx = self.b.chat_rx.lock().unwrap().take().unwrap();
         while let Ok(Some(it)) =
             tokio::time::timeout(std::time::Duration::from_millis(300), rx.recv()).await
         {
             self.b.process(it).await;
         }
-        *self.b.rx.lock().unwrap() = Some(rx);
+        *self.b.chat_rx.lock().unwrap() = Some(rx);
     }
     fn sent_images(&self) -> Vec<Vec<Vec<u8>>> {
         self.host.sent_images.lock().unwrap().clone()

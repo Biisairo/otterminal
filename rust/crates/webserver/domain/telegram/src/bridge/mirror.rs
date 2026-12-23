@@ -9,6 +9,7 @@ use otter_shared_otterlog::infof;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::gate::Lane;
 use super::{Bridge, CALL_TIMEOUT, Item, Sent};
 use crate::client::{Error, with_deadline};
 use crate::config::Config;
@@ -147,7 +148,7 @@ impl Bridge {
         if self.sync_queued.swap(true, Ordering::AcqRel) {
             return;
         }
-        if self.tx.try_send(Item::ChatSync).is_err() {
+        if self.chat_tx.try_send(Item::ChatSync).is_err() {
             self.sync_queued.store(false, Ordering::Release);
             infof!(None, "telegram: 사건 큐가 가득 찼다 — 토픽 맞추기를 버린다");
         }
@@ -185,7 +186,7 @@ impl Bridge {
         let mut dirty = false;
         if t.name != name {
             let p = json!({"chat_id": c.user_id, "message_thread_id": t.thread_id, "name": name});
-            match self.call(c, "editForumTopic", &p).await {
+            match self.call_in(c, Lane::Chat, "editForumTopic", &p).await {
                 Ok(()) => {
                     t.name = name;
                     dirty = true;
@@ -203,7 +204,7 @@ impl Bridge {
         } else if t.pin_text != text {
             let p = json!({"chat_id": c.user_id, "message_id": t.pin_id, "text": text,
                 "parse_mode": "HTML", "reply_markup": pin_keyboard(t.thread_id, r.joined)});
-            match self.call(c, "editMessageText", &p).await {
+            match self.call_in(c, Lane::Chat, "editMessageText", &p).await {
                 Ok(()) => {
                     t.pin_text = text;
                     dirty = true;
@@ -229,6 +230,9 @@ impl Bridge {
     /// 짝이 없는 방의 토픽과 고정 글을 만든다. 고정 글을 못 올리면 다음 맞추기에서 다시 올린다.
     async fn open_topic(&self, c: &Config, r: &ChatRoom, name: String, text: String) {
         let p = json!({"chat_id": c.user_id, "name": name});
+        if self.enter(c, Lane::Chat).await.is_err() {
+            return;
+        }
         let cl = self.client(c);
         let res = with_deadline(
             "createForumTopic",
@@ -236,7 +240,7 @@ impl Bridge {
             cl.call::<Option<ForumTopic>>("createForumTopic", Some(&p)),
         )
         .await;
-        let thread = match res {
+        let thread = match self.heed_limit(res) {
             Ok(Some(t)) if t.message_thread_id != 0 => t.message_thread_id,
             Ok(_) => return,
             Err(e) => {
@@ -261,6 +265,7 @@ impl Bridge {
         let p = json!({"chat_id": c.user_id, "message_thread_id": thread, "text": text,
             "parse_mode": "HTML", "reply_markup": pin_keyboard(thread, joined),
             "disable_notification": true});
+        self.enter(c, Lane::Chat).await.ok()?;
         let cl = self.client(c);
         let res = with_deadline(
             "sendMessage",
@@ -268,7 +273,7 @@ impl Bridge {
             cl.call::<Option<Sent>>("sendMessage", Some(&p)),
         )
         .await;
-        let id = match res {
+        let id = match self.heed_limit(res) {
             Ok(Some(s)) if s.message_id != 0 => s.message_id,
             Ok(_) => return None,
             Err(e) => {
@@ -286,7 +291,7 @@ impl Bridge {
             return;
         };
         let p = json!({"chat_id": c.user_id, "message_thread_id": t.thread_id});
-        match self.call(c, "deleteForumTopic", &p).await {
+        match self.call_in(c, Lane::Chat, "deleteForumTopic", &p).await {
             Ok(()) => {}
             Err(e) if e.api().is_some() => {
                 infof!(

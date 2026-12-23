@@ -327,7 +327,7 @@ impl Rig {
         TopicMap::open(&topics_path(&self.dir.path().join("telegram.json")))
     }
     pub(crate) fn queued(&self) -> usize {
-        let mut g = self.b.rx.lock().unwrap();
+        let mut g = self.b.chat_rx.lock().unwrap();
         let rx = g.as_mut().unwrap();
         let mut n = 0;
         while rx.try_recv().is_ok() {

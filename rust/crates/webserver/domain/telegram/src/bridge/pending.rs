@@ -52,7 +52,7 @@ impl Bridge {
             };
             g.pending.insert(thread, p);
         }
-        let tx = self.tx.clone();
+        let tx = self.chat_tx.clone();
         let sleep = Arc::clone(&self.sleep.lock().unwrap_or_else(|x| x.into_inner()));
         tokio::spawn(async move {
             sleep(HOLD_FOR).await;

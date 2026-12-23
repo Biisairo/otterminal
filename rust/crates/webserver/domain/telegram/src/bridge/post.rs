@@ -7,6 +7,7 @@ use otter_shared_otterlog::infof;
 use serde_json::{Map, Value, json};
 use time::OffsetDateTime;
 
+use super::gate::Lane;
 use super::image::IMAGE_LOST_TEXT;
 use super::mirror::{ChatView, topic_missing};
 use super::{Bridge, Item};
@@ -115,7 +116,7 @@ impl Bridge {
             m.insert("disable_notification".into(), json!(!(sound && i == 0)));
             loop {
                 m.insert("message_thread_id".into(), json!(thread));
-                match self.send_alarm(c, m.clone()).await {
+                match self.send_alarm(c, Lane::Chat, m.clone()).await {
                     Ok(s) => {
                         if !p.mine {
                             self.lock().senders.remember(s.message_id, &p.from, &p.id);

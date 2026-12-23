@@ -1,4 +1,4 @@
-//! Telegram 알림 브리지. 사건은 큐로 받고(NFR-TGB-2), 작업자 하나와 polling 하나가 처리한다.
+//! Telegram 알림 브리지. 사건은 알림과 채팅의 두 큐로 받고(NFR-TGB-2), 큐마다 작업자 하나와 polling 하나가 처리한다.
 //! 상태 잠금(state)은 tabs·buttons 만 지킨다 — Telegram HTTP 는 잠금 밖에서 부른다
 //! (REFACTOR3_DEFECTS_SRS FR-RD3-40).
 
@@ -23,8 +23,11 @@ use crate::render::{AlarmKind, Body, READ_PREFIX, fit_alarm, plain_text, read_ke
 use crate::topics::{TopicMap, topics_path};
 use crate::transcript::last_reply;
 
+use gate::{Gate, Lane};
+
 #[cfg(test)]
 mod chatrig;
+mod gate;
 mod image;
 mod inbox;
 mod menu;
@@ -154,6 +157,23 @@ pub(crate) enum Item {
     },
 }
 
+impl Item {
+    fn lane(&self) -> Lane {
+        match self {
+            Item::Activity(_)
+            | Item::Attention { .. }
+            | Item::Clear(_)
+            | Item::Gone(_)
+            | Item::Notice(_) => Lane::Alarm,
+            Item::ChatSync | Item::ChatPost(_) | Item::Album(_) | Item::Unhold { .. } => Lane::Chat,
+        }
+    }
+
+    fn sends_alarm(&self) -> bool {
+        matches!(self, Item::Attention { .. } | Item::Notice(_))
+    }
+}
+
 /// 탭 하나의 직전 hook (FR-TGB-51·55). 알람이 울릴 때 종류와 내용을 정한다.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct TabState {
@@ -266,6 +286,9 @@ pub struct Bridge {
     pair: Pairing,
     tx: mpsc::Sender<Item>,
     pub(crate) rx: Mutex<Option<mpsc::Receiver<Item>>>,
+    chat_tx: mpsc::Sender<Item>,
+    pub(crate) chat_rx: Mutex<Option<mpsc::Receiver<Item>>>,
+    gate: Gate,
     pub(crate) sleep: Mutex<SleepFn>,
     pub(crate) state: Mutex<State>,
     /// 방과 토픽의 짝 (FR-TGT-4).
@@ -286,6 +309,7 @@ impl Bridge {
     /// 브리지를 만든다. base 가 비면 Bot API 주소다.
     pub fn new(st: Arc<Store>, host: Arc<dyn Host>, base: &str, now: NowFn) -> Arc<Bridge> {
         let (tx, rx) = mpsc::channel(QUEUE_SIZE);
+        let (chat_tx, chat_rx) = mpsc::channel(QUEUE_SIZE);
         let st_path = st.path();
         let sleep: SleepFn = Arc::new(|d| Box::pin(tokio::time::sleep(d)));
         Arc::new(Bridge {
@@ -296,6 +320,9 @@ impl Bridge {
             now,
             tx,
             rx: Mutex::new(Some(rx)),
+            chat_tx,
+            chat_rx: Mutex::new(Some(chat_rx)),
+            gate: Gate::new(),
             sleep: Mutex::new(sleep),
             state: Mutex::new(State::default()),
             topics: TopicMap::open(&topics_path(&st_path)),
@@ -348,24 +375,54 @@ impl Bridge {
     }
 
     fn push(&self, it: Item) {
-        if self.tx.try_send(it).is_err() {
+        let alarm = it.sends_alarm();
+        let tx = match it.lane() {
+            Lane::Alarm => &self.tx,
+            Lane::Chat => &self.chat_tx,
+        };
+        if alarm {
+            self.gate.add_alarm();
+        }
+        if tx.try_send(it).is_err() {
+            if alarm {
+                self.gate.end_alarm();
+            }
             warnf!(None, "telegram: 사건 큐가 가득 찼다 — 하나를 버린다");
         }
     }
 
     /// 작업자와 polling 을 돌린다. cancel 이 끝나면 돌아온다. 두 번째 호출은 곧바로 돌아온다.
     pub async fn run(self: Arc<Self>, cancel: CancellationToken) {
-        let Some(mut rx) = self.rx.lock().unwrap_or_else(|p| p.into_inner()).take() else {
+        let rx = self.rx.lock().unwrap_or_else(|p| p.into_inner()).take();
+        let chat_rx = self
+            .chat_rx
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .take();
+        let (Some(rx), Some(chat_rx)) = (rx, chat_rx) else {
             return;
         };
         tokio::spawn(Arc::clone(&self).poll_loop(cancel.clone()));
+        let alarms = async {
+            self.work(rx, &cancel).await;
+            self.gate.forget_alarms();
+        };
+        tokio::join!(alarms, self.work(chat_rx, &cancel));
+    }
+
+    async fn work(&self, mut rx: mpsc::Receiver<Item>, cancel: &CancellationToken) {
         loop {
-            tokio::select! {
+            let it = tokio::select! {
                 _ = cancel.cancelled() => return,
-                it = rx.recv() => match it {
-                    Some(it) => self.process(it).await,
-                    None => return,
-                },
+                it = rx.recv() => it,
+            };
+            let Some(it) = it else {
+                return;
+            };
+            let alarm = it.sends_alarm();
+            self.process(it).await;
+            if alarm {
+                self.gate.end_alarm();
             }
         }
     }
@@ -394,7 +451,7 @@ impl Bridge {
             Item::Clear(t) => self.clear_buttons(&c, &t).await,
             Item::Notice(text) => {
                 let p = json!({"chat_id": c.user_id, "text": text});
-                if let Err(e) = self.call(&c, "sendMessage", &p).await {
+                if let Err(e) = self.call_in(&c, Lane::Alarm, "sendMessage", &p).await {
                     infof!(None, "telegram: 글을 보내지 못했다: {e}");
                 }
             }
@@ -421,7 +478,12 @@ impl Bridge {
 
     async fn call(&self, c: &Config, method: &str, p: &Value) -> Result<(), Error> {
         let cl = self.client(c);
-        with_deadline(method, CALL_TIMEOUT, cl.call_discard(method, Some(p))).await
+        self.heed_limit(with_deadline(method, CALL_TIMEOUT, cl.call_discard(method, Some(p))).await)
+    }
+
+    async fn call_in(&self, c: &Config, lane: Lane, method: &str, p: &Value) -> Result<(), Error> {
+        self.enter(c, lane).await?;
+        self.call(c, method, p).await
     }
 
     async fn poll_loop(self: Arc<Self>, cancel: CancellationToken) {
@@ -607,7 +669,7 @@ impl Bridge {
         if self.silent(c, tool_id) {
             p.insert("disable_notification".into(), json!(true));
         }
-        let sent = match self.send_alarm(c, p).await {
+        let sent = match self.send_alarm(c, Lane::Alarm, p).await {
             Ok(s) => s,
             Err(e) => {
                 infof!(None, "telegram: 알림을 보내지 못했다: {e}");
@@ -626,23 +688,34 @@ impl Bridge {
         }
     }
 
-    async fn send_once(&self, c: &Config, p: &Map<String, Value>) -> Result<Sent, Error> {
+    async fn send_once(
+        &self,
+        c: &Config,
+        lane: Lane,
+        p: &Map<String, Value>,
+    ) -> Result<Sent, Error> {
+        self.enter(c, lane).await?;
         let cl = self.client(c);
         let p = Value::Object(p.clone());
-        with_deadline(
+        let res = with_deadline(
             "sendMessage",
             CALL_TIMEOUT,
             cl.call::<Option<Sent>>("sendMessage", Some(&p)),
         )
-        .await
-        .map(Option::unwrap_or_default)
+        .await;
+        self.heed_limit(res).map(Option::unwrap_or_default)
     }
 
     /// 알림을 보내고, 실패하면 한 번 다시 보낸다 (FR-ATF-76 · AT-TG-3). 429 면 retry_after 를
     /// ALARM_RETRY_AFTER_MAX 까지 지켜 기다리고, HTML 해석 오류(400)면 parse_mode 를 빼고
     /// 보낸다. 그 밖의 실패는 BACKOFF_FIRST 뒤에 같은 것을 다시 보낸다. 잠금은 쥐지 않는다.
-    async fn send_alarm(&self, c: &Config, mut p: Map<String, Value>) -> Result<Sent, Error> {
-        let err = match self.send_once(c, &p).await {
+    async fn send_alarm(
+        &self,
+        c: &Config,
+        lane: Lane,
+        mut p: Map<String, Value>,
+    ) -> Result<Sent, Error> {
+        let err = match self.send_once(c, lane, &p).await {
             Ok(s) => return Ok(s),
             // 토픽이 없어졌다 — 같은 것을 다시 보내도 같다. 부른 쪽이 토픽을 다시 만든다 (FR-TGT-11).
             Err(e) if mirror::topic_missing(&e) => return Err(e),
@@ -650,10 +723,7 @@ impl Bridge {
         };
         let sleep = Arc::clone(&self.sleep.lock().unwrap_or_else(|x| x.into_inner()));
         match err.api() {
-            Some(a) if a.code == HTTP_TOO_MANY => {
-                let d = Duration::from_secs(a.retry_after.max(0) as u64).min(ALARM_RETRY_AFTER_MAX);
-                sleep(d).await;
-            }
+            Some(a) if a.code == HTTP_TOO_MANY => {}
             Some(a) if a.code == HTTP_BAD_REQUEST && a.description.contains(PARSE_ERROR_TEXT) => {
                 // parse_mode 만 빼면 태그가 글자로 보인다 — 평문은 태그를 걷고 이스케이프를 푼다.
                 p.remove("parse_mode");
@@ -664,11 +734,14 @@ impl Bridge {
             }
             _ => sleep(BACKOFF_FIRST).await,
         }
-        self.send_once(c, &p).await
+        self.send_once(c, lane, &p).await
     }
 
     /// 그 탭의 남은 `[읽음]` 을 모두 걷는다 (FR-TGB-58b). 잠금 밖에서 상한 있는 병렬로 보낸다.
     pub(crate) async fn clear_buttons(&self, c: &Config, tool_id: &str) {
+        if self.enter(c, Lane::Alarm).await.is_err() {
+            return;
+        }
         let ids = self.lock().buttons.remove(tool_id).unwrap_or_default();
         let failed: Vec<AtomicBool> = ids.iter().map(|_| AtomicBool::new(false)).collect();
         let none = CancellationToken::new();

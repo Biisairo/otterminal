@@ -5,11 +5,10 @@ use otter_shared_chatimage as ci;
 use otter_shared_otterlog::infof;
 use serde_json::{Value, json};
 
+use super::gate::Lane;
 use super::inbox::Outgoing;
 use super::post::units;
-use super::{
-    ALARM_RETRY_AFTER_MAX, Bridge, CALL_TIMEOUT, ChatImage, ChatPost, HTTP_TOO_MANY, Item,
-};
+use super::{Bridge, CALL_TIMEOUT, ChatImage, ChatPost, HTTP_TOO_MANY, Item};
 use crate::client::{Error, FilePart, Message, TgFile, with_deadline};
 use crate::config::Config;
 use crate::render::chat_md_html;
@@ -89,20 +88,27 @@ impl Bridge {
         fields: &[(&str, String)],
         files: &[FilePart],
     ) -> Result<Value, Error> {
+        let res = self.form_once(c, method, fields, files).await;
+        match &res {
+            Err(e) if e.api().is_some_and(|a| a.code == HTTP_TOO_MANY) => {
+                self.form_once(c, method, fields, files).await
+            }
+            _ => res,
+        }
+    }
+
+    async fn form_once(
+        &self,
+        c: &Config,
+        method: &str,
+        fields: &[(&str, String)],
+        files: &[FilePart],
+    ) -> Result<Value, Error> {
+        self.enter(c, Lane::Chat).await?;
         let cl = self.client(c);
-        let res = with_deadline(method, UPLOAD_TIMEOUT, cl.call_form(method, fields, files)).await;
-        let wait = match &res {
-            Err(e) => e.api().filter(|a| a.code == HTTP_TOO_MANY).map(|a| {
-                Duration::from_secs(a.retry_after.max(0) as u64).min(ALARM_RETRY_AFTER_MAX)
-            }),
-            Ok(_) => None,
-        };
-        let Some(d) = wait else {
-            return res;
-        };
-        let sleep = Arc::clone(&self.sleep.lock().unwrap_or_else(|x| x.into_inner()));
-        sleep(d).await;
-        with_deadline(method, UPLOAD_TIMEOUT, cl.call_form(method, fields, files)).await
+        self.heed_limit(
+            with_deadline(method, UPLOAD_TIMEOUT, cl.call_form(method, fields, files)).await,
+        )
     }
 
     pub(crate) async fn fetch_images(&self, list: &[ChatImage]) -> (Vec<(String, Vec<u8>)>, usize) {
@@ -288,7 +294,7 @@ impl Bridge {
                 first
             };
             if first {
-                let tx = self.tx.clone();
+                let tx = self.chat_tx.clone();
                 let sleep = Arc::clone(&self.sleep.lock().unwrap_or_else(|x| x.into_inner()));
                 let gid = m.media_group_id.clone();
                 tokio::spawn(async move {
