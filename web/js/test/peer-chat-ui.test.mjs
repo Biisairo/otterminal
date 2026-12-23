@@ -23,7 +23,6 @@ function loadUI() {
     expose: ['ACTIVITY_SECTIONS', 'ChatStore', 'chatRoomTitle', 'chatShortId'],
     globals: {
       App: class {},
-      runsSplit: () => ({ open: [], ended: [] }),
       Screens: SCREENS_LOADED,
       PrefStore: { local },
       STORE_KEYS: { activityTab: 'activityTab' },
@@ -48,7 +47,6 @@ function rig(ctx) {
   app.agents._agWindowItems = () => [{ t: 'group', attn: 0 }, { t: 'card', toolId: 'a' }];
   app.agents.list._actBgRows = () => [{ t: 'row', id: 'b1' }, { t: 'row', id: 'b2' }];
   app.agents.list._actRunsRows = () => [];
-  app.runsPanel = () => ({});
   app.agents._agFolded = () => new Set();
   app._limits = [];
   app.renders = 0;
@@ -69,15 +67,13 @@ test('FR-PCH-80: 탭 줄 하나와 고른 탭의 항목만 그린다', () => {
   assert.equal(items[0].t, 'tabs');
   assert.equal(items[0].cur, 'agents');
   // CHAT_WINDOW_SRS FR-CW-40 으로 개정: 이전 — 작업 패널 탭은 넷(…·chats)이었다 / 지금 — 셋이고 채팅은 메인 패널의 `채팅` 탭이다 / 이유 — 사용자 결정 D-7.
-  assert.deepEqual(plain(items[0].tabs.map((x) => x.key)), ['agents', 'bg', 'runs']);
+  assert.deepEqual(plain(items[0].tabs.map((x) => x.key)), ['agents', 'bg']);
   assert.deepEqual(plain(items.slice(1).map((i) => i.t)), ['group', 'card']);
   app.agents.list._actTabSelect('bg');
   items = app.agents.list._actItems();
   assert.equal(items[0].cur, 'bg');
   assert.deepEqual(plain(items.slice(1).map((i) => i.id)), ['b1', 'b2']);
   assert.equal(ctx._local.get('activityTab'), 'bg');
-  app.agents.list._actTabSelect('runs');
-  assert.deepEqual(plain(app.agents.list._actItems().slice(1).map((i) => i.t)), ['secempty']);
 });
 
 test('FR-PCH-80: 저장 값이 모르는 탭이면 첫 탭이다. 모르는 탭으로는 바꾸지 않는다', () => {
@@ -90,18 +86,18 @@ test('FR-PCH-80: 저장 값이 모르는 탭이면 첫 탭이다. 모르는 탭�
   assert.equal(app.renders, 0);
 });
 
-test('FR-PCH-81: Agents 는 알람 점, Background·Runs 는 개수다. 안 읽은 수는 지금 있는 방의 합이다', () => {
+test('FR-PCH-81: Agents 는 알람 점, Background 는 개수다. 안 읽은 수는 지금 있는 방의 합이다', () => {
   const ctx = loadUI();
   const app = rig(ctx);
   app._chat = { me: { id: 'me' }, rooms: [{ id: 'r1', joined: true }, { id: 'r2', joined: true }] };
   // CHAT_WINDOW_SRS FR-CW-40 으로 개정: 이전 — 작업 패널 탭은 넷(…·chats)이었다 / 지금 — 셋이고 채팅은 메인 패널의 `채팅` 탭이다 / 이유 — 사용자 결정 D-7.
   // 안 읽은 수는 메인 패널 `채팅` 탭의 배지가 쓴다 (FR-CW-20).
-  assert.deepEqual(tabsOf(app.agents.list._actItems()), [['agents', 0, false], ['bg', 2, false], ['runs', 0, false]]);
+  assert.deepEqual(tabsOf(app.agents.list._actItems()), [['agents', 0, false], ['bg', 2, false]]);
   app.agents._agWindowItems = () => [{ t: 'group', attn: 1 }];
   app.chat._chatS().add('r1', { id: 'm1' }, false);
   app.chat._chatS().add('r2', { id: 'm2' }, false);
   app.chat._chatS().add('gone', { id: 'm3' }, false);
-  assert.deepEqual(tabsOf(app.agents.list._actItems()), [['agents', 0, true], ['bg', 2, false], ['runs', 0, false]]);
+  assert.deepEqual(tabsOf(app.agents.list._actItems()), [['agents', 0, true], ['bg', 2, false]]);
   assert.equal(app.chat.chatUnreadTotal(), 2);
 });
 
@@ -181,7 +177,7 @@ test('ISSUE_TREE_CHAT FR-TGT-9: 텔레그램에서 쓴 내 글은 읽은 글로 
 test('FR-PCH-83: 같은 방의 채팅 탭은 하나다 — 이미 있으면 그리로 간다', () => {
   const ctx = load([...BASE, ...LAYOUT, ...CHAT], {
     globals: {
-      App: class {}, Screens: SCREENS_LOADED, TAB_TYPE_RUN: 'run', TAB_TYPE_TODO: 'todo', TAB_TYPE_GIT: 'git', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_CHAT: 'chat',
+      App: class {}, Screens: SCREENS_LOADED, TAB_TYPE_TODO: 'todo', TAB_TYPE_GIT: 'git', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_CHAT: 'chat',
       newEntityId: (() => { let n = 0; return () => 'tab' + (++n) })(),
       clampEntityName: (s) => s,
       findTabWhere: (wins, f) => {

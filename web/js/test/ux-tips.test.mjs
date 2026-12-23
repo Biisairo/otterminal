@@ -24,7 +24,7 @@ test('TC-UXC-10a: TIP_* 는 사전을 지나고, 그 키가 ko·en 에 다 있�
   }
   assert.deepEqual(literal, []);
   assert.deepEqual(missing, []);
-  assert.ok(n >= 78, 'TIP 키를 ' + n + '개밖에 읽지 못했다');
+  assert.ok(n >= 72, 'TIP 키를 ' + n + '개밖에 읽지 못했다');
 });
 
 test('TC-UXC-10b: index.html 의 title 은 모두 data-i18n-title 을 갖고, 그 키가 ko·en 에 다 있다 (FR-UXC-34)', () => {

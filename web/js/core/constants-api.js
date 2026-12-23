@@ -79,21 +79,8 @@ const GIT_API=Object.freeze({
 // 원격 동작의 기본 규칙 `/api/git/<kind>` (FR-GIT-262) — 표에 없는 kind 는 이 접두로 선다.
 const GIT_API_PREFIX='/api/git/';
 
-// Run·터미널이 쓰는 종단 (ui/). 도구 생성·파일·편집기·LSP 의 것은 제 상수 파일에 있다.
-const RUNS_API='/api/runs';
+// 터미널이 쓰는 종단 (ui/). 도구 생성·파일·편집기·LSP 의 것은 제 상수 파일에 있다.
 const TODOS_CHANGE_API='/api/todos/change';
 const TODOS_AUTO_API='/api/todos/auto';
-const RUNS_CLOSE_API='/api/runs/close';
-// SERVER_DRIVEN_ACTIONS_SRS R-a: Run·멤버에 실리는 답의 동작 ID (서버 `action.Run*`).
-const RUN_ACTION_CLOSE='run.close';
-const RUN_ACTION_DELETE='run.delete';
-const RUN_ACTION_DETACH='run.member.detach';
-const RUNS_ATTACH_API='/api/runs/attach';
-const RUNS_DETACH_API='/api/runs/detach';
-const RUNS_RECOVER_API='/api/runs/recover'; // RUN_RECOVERY_SRS FR-RRC-20
-const RUNS_ROOM_API='/api/runs/room'; // PERF FR-RRM-4
-// ISSUE_AGENT_TREE_SRS FR-ITD-5: 이슈 트리의 열린 노드.
-const RUNS_TREE_API='/api/runs/tree';
-const RUNS_ISSUE_TREE_API='/api/runs/issue-tree';   // UX_BATCH14_SRS FR-ITV-1
 const CWD_API='/api/cwd';
 const UPLOAD_API='/api/upload';

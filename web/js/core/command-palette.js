@@ -1,5 +1,5 @@
 const PALETTE_PREFIX={'>':'cmd','@':'agent','#':'chat',':':'line','%':'grep'};
-const PALETTE_SECTIONS=['cmd','tab','agent','run','file','setting','chat'];
+const PALETTE_SECTIONS=['cmd','tab','agent','file','setting','chat'];
 const PALETTE_SCOPE_SECTIONS={all:PALETTE_SECTIONS,cmd:['cmd'],agent:['agent'],chat:['chat']};
 const PALETTE_IN_RE=/(^|\s)in:(\S+)/g;
 const PALETTE_LINE_RE=/^(\d+)(?::(\d+))?$/;
@@ -119,7 +119,6 @@ class CommandPalette {
     if(sec==='cmd') return this._cmdItems();
     if(sec==='tab') return this._tabItems();
     if(sec==='agent') return this._agentItems();
-    if(sec==='run') return this._runItems();
     if(sec==='setting') return this._settingItems();
     if(sec==='chat') return this._chatItems();
     return [];
@@ -165,11 +164,6 @@ class CommandPalette {
       out.push({name:tabName(loc.tab,a.fgNames),detail:[loc.win&&loc.win.name,st&&AGENT_STATE_LABEL[st]].filter(Boolean).join(' · '),run:()=>a.attn.jumpToTool(toolId)});
     }
     return out;
-  }
-
-  _runItems(){
-    const rp=this.app.runsPanel();
-    return runsSplit(rp._runsList).open.map(rv=>({name:(rv.objective||'').trim()||runTabName(rv),detail:rv.short||'',alt:rv.id,run:()=>rp._runsOpen(rv)}));
   }
 
   _settingItems(){

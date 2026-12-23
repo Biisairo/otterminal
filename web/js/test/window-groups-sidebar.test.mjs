@@ -16,7 +16,7 @@ function setup(windows, groups, active) {
   const ctx = load([...BASE, 'core/window-order.js', ...LAYOUT], {
     globals: {
       App: function App() {}, TIMERS: { disposeOwner() {} },
-      TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_RUN: 'run', TAB_TYPE_TODO: 'todo', TAB_TYPE_CHAT: 'chat', TAB_TYPE_GIT: 'git',
+      TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_TODO: 'todo', TAB_TYPE_CHAT: 'chat', TAB_TYPE_GIT: 'git',
       t: (k) => k,
       STORE_KEYS: { windowGroupFold: 'fold' },
       PrefStore: { local: { json: (k, d) => (k in stored ? stored[k] : d), setJson: (k, v) => { stored[k] = v } } },

@@ -83,12 +83,6 @@ class WsSyncController extends Controller {
     // FR-M9-10 (D-M9-8): 끊겼던 동안의 변화는 `workspace` 토픽의 재구독이 메운다 — 서버가 빠진
     // 것이 있으면 full 을 다시 준다 (CHANNEL_PROTOCOL §5.1, C2b). 주기 폴링을 더하지 않는다.
 
-    // FR-RVZ-16: Run 이 바뀌었다. 열려 있는 그 Run 의 탭만 /graph 를 다시 부른다 —
-    // 폴링하지 않으며, 열린 Run 탭이 없으면 아무 요청도 나가지 않는다.
-    bus.subscribe('run_changed',a=>this.app.runsPanel()._onRunChanged(a),{owner:'app'});
-    // RUN_VIEW_LIVE_SRS FR-RLV-5: 멤버의 상태 변화는 서버가 `run_changed` 로 알리지 못한다.
-    bus.subscribe('tool_activity',a=>this.app._onRunMemberActivity(a),{owner:'app'});
-
     /**
      * ── 다섯 상태는 **등록부에서 파생된다** (FR-HUB-3) ──
      *

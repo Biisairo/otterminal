@@ -23,14 +23,12 @@ class LayoutGroups extends Controller {
     this.app.wsSave.save();this.app.render();
   }
 
-  /** FR-WGR-30 · FR-WGR-8: 빈 그룹을 만든다. 트리 표지가 같은 그룹은 둘이 될 수 없다. */
-  newGroup(name,tree){
+  /** FR-WGR-30: 빈 그룹을 만든다. */
+  newGroup(name){
     const n=typeof name==='string'?name.trim():'';
     if(!n) return {error:'bad_name'};
     const groups=this.windowGroups();
-    if(tree&&groups.some(g=>g.tree&&g.tree.repo===tree.repo&&g.tree.root===tree.root)) return {error:'tree_exists'};
     const g={id:newEntityId(),name:clampEntityName(n)};
-    if(tree) g.tree={repo:tree.repo,root:tree.root};
     this.app.ws.windowGroups=groups.concat([g]);
     this.app.wsSave.save();this.app.render();
     return {id:g.id};
@@ -259,8 +257,7 @@ class LayoutGroups extends Controller {
   // ── 원격 명령 (REMOTE_ACTIONS) — 회신할 결과를 약속으로 돌려준다 (FR-RCR-6) ──
 
   _remoteNewGroup(a){
-    const tree=a.tree&&a.tree.repo&&a.tree.root?a.tree:null;
-    const r=this.newGroup(a.name,tree);
+    const r=this.newGroup(a.name);
     return Promise.resolve(r.error?{error:r.error}:{newGroups:[r.id]});
   }
   _remoteRenameGroup(a){this.renameGroup(a.group,a.name)}

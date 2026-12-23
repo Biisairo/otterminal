@@ -65,7 +65,7 @@ function ownerFile(path) {
     const src = readFileSync(file, 'utf8');
     const m = src.match(new RegExp('this\\.' + (k.endsWith('()') ? '_' + field.slice(1).replace(/^(lsp|runs)Client$/, '$1') : field)
       + '=new ([A-Z][A-Za-z]+)\\('));
-    const lazy = { lspClient: 'LspClient', runsPanel: 'RunsPanel' }[field];
+    const lazy = { lspClient: 'LspClient' }[field];
     file = classFile(lazy || (m && m[1]));
     assert.ok(file, '주인 클래스를 못 찾았다: ' + path);
   }
@@ -198,7 +198,6 @@ const SECTION_DELEGATES_9A = {
 /** 옮기지 않은 채 같은 이름으로 남는 App 의 이름 (본체가 컨트롤러 밖이다). */
 const LSP_DELEGATES = ['_lspRefresh', '_lspGotoDef', '_lspFindRefs', '_lspRootOfPath', 'lspClickDef', 'lspExtFor', 'lspOfferFor',
   'lspOfferInstall', 'lspOfferPending', 'lspOfferReopen'];
-const RUNS_DELEGATES = ['_runsModalToggle', '_findRunTab', 'runViewEl', '_runDisposeView', '_onRunChanged', '_runPaint'];
 
 function load9a(globals = {}) {
   return load([...BASE, 'core/state-registry.js', 'core/edges-controller.js', 'core/edges-mesh.js', 'core/edges-mesh-view.js', 'core/update-controller.js',
@@ -288,26 +287,16 @@ test('TC-DLG-1(DL-1): 옛 위임자 이름은 App 원형에 없고 소유 클래
   assert.doesNotMatch(read('core/settings-controller.js'), /SETTINGS_SECTION_DELEGATES/);
 });
 
-test('TC-DLG-1(DL-5): LSP·Run 위임자는 App 원형에 없고 지연 생성한 본체가 그 이름을 갖는다', () => {
+test('TC-DLG-1(DL-5): LSP 위임자는 App 원형에 없고 지연 생성한 본체가 그 이름을 갖는다', () => {
   const store = { bool: (_k, d) => d, remove() {}, json: () => null, setJson() {}, setBool() {} };
   const ctx = load([...BASE, 'core/app.js', 'core/lsp-client.js', 'core/lsp-paths.js'], {
     expose: ['App', 'LspClient'],
     globals: { PrefStore: { local: store }, LSP_DIAG_KEY: 'k', STORE_KEYS: {}, TIMERS: { disposeOwner() {} } },
   });
-  const runs = ['ui/runs-panel.js', 'ui/run-view.js', 'ui/run-dashboard.js', 'ui/run-recover.js', 'ui/run-tree.js', 'ui/run-tree-cam.js'].map(read).join('\n');
   for (const n of LSP_DELEGATES) {
     assert.equal(ctx.App.prototype[n], undefined, '위임자가 남았다: ' + n);
     assert.equal(typeof ctx.LspClient.prototype[n], 'function', n);
   }
-  for (const n of RUNS_DELEGATES) {
-    assert.equal(ctx.App.prototype[n], undefined, '위임자가 남았다: ' + n);
-    assert.match(runs, new RegExp('^ {2}(?:async\\s+)?' + n + '\\(', 'm'), 'RunsPanel.' + n);
-  }
-  const app = Object.create(ctx.App.prototype);
-  const seen = [];
-  app._runs = { _runsRefresh: () => { seen.push('refresh'); return 'r' } };
-  assert.equal(app._runsListRestore(), 'r');
-  assert.deepEqual(seen, ['refresh']);
 });
 
 test('TC-FEA-2(9a): 컨트롤러는 덮어쓰기 대상·계약 이름을 this.app 으로 부른다', () => {
@@ -318,7 +307,7 @@ test('TC-FEA-2(9a): 컨트롤러는 덮어쓰기 대상·계약 이름을 this.a
   }
 });
 
-test('TC-FEA-2(9a): 갈아 끼운 _edgesRestore·_restore*·_liveOpen·_liveNotice·runsPanel 을 컨트롤러 경로가 부른다', async () => {
+test('TC-FEA-2(9a): 갈아 끼운 _edgesRestore·_restore*·_liveOpen·_liveNotice 를 컨트롤러 경로가 부른다', async () => {
   const ctx = load9a({ apiGet: async () => ({ ok: true, data: { node: null } }), profileName: '', Toast: { show() {} } });
   const app = new ctx.App();
   app.edges = new ctx.EdgesController(app);
@@ -352,10 +341,6 @@ test('TC-FEA-2(9a): 갈아 끼운 _edgesRestore·_restore*·_liveOpen·_liveNoti
   assert.deepEqual(plain(seen), [['access', 'function']], '수정이 있으면 갈아 끼운 _liveNotice 로 알린다');
 });
 
-test('TC-FEA-2(9a): Run 단축키는 부를 때 runsPanel 을 묻는다 — 갈아 끼운 본체가 닿는다', () => {
-  assert.match(read('core/app.js'), /runsToggle:\(\)=>this\.runsPanel\(\)\._runsModalToggle\(\)/);
-});
-
 test('TC-FEA-3(9a): 옮긴 mixin 파일이 없고 Object.assign(App.prototype 의 수가 준다', () => {
   const issue = ISSUES['9a'];
   for (const f of issue.gone) assert.ok(!existsSync(join(JS_ROOT, f)), '남았다: ' + f);
@@ -377,7 +362,7 @@ test('TC-FEA-3(9a): 옮긴 묶음의 계약 이름이 App 원형에서 함수로
     assertContractOwner(n, ctx.App.prototype);
   }
   const app = load([...BASE, 'core/app.js'], { expose: ['App'], globals: { TIMERS: { disposeOwner() {} } } }).App;
-  for (const n of ['runsPanel', '_onRunChanged', '_lspRootOfPath']) {
+  for (const n of ['_lspRootOfPath']) {
     assert.ok(contract.has(n), '계약에 없다: ' + n);
     assertContractOwner(n, app.prototype);
   }
@@ -550,7 +535,7 @@ const DELEGATES_9C = {
     'reorderAgents', '_pruneAgentOrder', '_agentOrderSync', 'agentsRender', '_agWindowItems', '_agFolded'],
   'agents.sub': ['_onToolSubagentActivity'],
   'agents.list': ['actPanel', '_actTabSelect', 'actPanelOpen', '_actRefresh', '_actBgRows', '_actCellsEl', '_actUsageWinEl',
-    '_actRunsRows'],
+    ],
   mobile: ['applyMobileMode', '_toggleDrawer', 'mobileSideSlots', 'mobileOnSide', 'mobileShowPane', 'mobilePaneCount', 'initMobile',
     'initMobileKeybar', 'mTopPaint', '_mkbRender', '_scheduleFit', '_scheduleMobileFit', '_mobileVvApply', '_kbSuppressAll',
     'mkbRefresh'],
@@ -615,7 +600,7 @@ test('TC-FEA-2(9c): 컨트롤러는 덮어쓰기 대상·계약 이름을 this.a
   }
 });
 
-test('TC-FEA-2(9c): 갈아 끼운 _chatRepaint·_chatViewsPaint·runsPanel·_activityRestore·mobileChromeSync 를 컨트롤러 경로가 부른다', () => {
+test('TC-FEA-2(9c): 갈아 끼운 _chatRepaint·_chatViewsPaint·_activityRestore·mobileChromeSync 를 컨트롤러 경로가 부른다', () => {
   const ctx = load9c();
   const app = new ctx.App();
   app.chat = new ctx.ChatController(app);
@@ -629,14 +614,13 @@ test('TC-FEA-2(9c): 갈아 끼운 _chatRepaint·_chatViewsPaint·runsPanel·_act
   app.chat.views._chatViewsPaint = (room) => log.push('views:' + room);
   app.chat._onChatMessage({ msg: { room: 'r1', call: ['x'] } });
   app.tool.life._bgRefresh = () => log.push('bg');
-  app.runsPanel = () => ({ _runsRefresh: () => log.push('runs') });
   app.agents._activityRestore = () => log.push('activity');
   app.agents.list._actRefresh();
   Object.defineProperty(app, 'isMobile', { value: false });
   app.mobile.drawerSheet = () => ({ close: () => false });
   app.mobile.sheets.mobileChromeSync = () => log.push('chrome');
   app.mobile._toggleDrawer();
-  assert.deepEqual(log, ['chatRepaint', 'views:r1', 'bg', 'runs', 'activity', 'chrome']);
+  assert.deepEqual(log, ['chatRepaint', 'views:r1', 'bg', 'activity', 'chrome']);
 });
 
 test('TC-FEA-3(9c): 옮긴 mixin 파일이 없고 Object.assign(App.prototype 의 수가 준다', () => {
@@ -1217,7 +1201,7 @@ function load9i1(globals = {}) {
     expose: [...CLASSES_9I1, 'Controller', 'Component'],
     globals: {
       App: function App() {}, TIMERS: { disposeOwner() {} }, t: (k) => k, tn: (k) => k,
-      TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_RUN: 'run', TAB_TYPE_TODO: 'todo', TAB_TYPE_CHAT: 'chat', TAB_TYPE_GIT: 'git',
+      TAB_TYPE_TERMINAL: 'terminal', TAB_TYPE_EDITOR: 'editor', TAB_TYPE_TODO: 'todo', TAB_TYPE_CHAT: 'chat', TAB_TYPE_GIT: 'git',
       RETURN_WINDOW_KEY: { plain: 'rp', editor: 're' }, PrefStore: { session: { get: () => null, set() {} } },
       findPane: (layout, id) => (layout && layout.id === id ? layout : null),
       firstPane: (layout) => layout || null, findPath: () => null,
@@ -1261,7 +1245,7 @@ test('TC-FEA-2(9i-1): 컨트롤러는 덮어쓰기 대상·계약 이름을 this
   }
 });
 
-test('TC-FEA-2(9i-1): 갈아 끼운 aw·setFocusState·render·save·slotFocused·paneTabSet·_revealTab 을 컨트롤러 경로가 부른다', () => {
+test('TC-FEA-2(9i-1): 갈아 끼운 aw·setFocusState·render·save·slotFocused·paneTabSet 을 컨트롤러 경로가 부른다', () => {
   const ctx = load9i1();
   const app = controllers(ctx, new ctx.App());
   const log = [];
@@ -1270,7 +1254,6 @@ test('TC-FEA-2(9i-1): 갈아 끼운 aw·setFocusState·render·save·slotFocused
   const w2 = { id: 'w2', layout: { type: 'pane', id: 'p2', tabs: [], activeTab: null } };
   app.ws = { activeWindow: 'w1', windows: [w1, w2] };
   app.focused = 'p1';
-  app.runsPanel = () => ({ _findRunTab: () => ({ win: w1, pane, tab: pane.tabs[0] }) });
   stub(app, {
     'slot.paneTab': (pn) => pn.activeTab, 'layout.winState._activateWindow': (id) => { app.ws.activeWindow = id },
     'slot.ops._slotOnSwitch': () => {}, 'focus.focusClear': () => {}, 'focus.owner._focusWindow': () => {},
@@ -1284,11 +1267,8 @@ test('TC-FEA-2(9i-1): 갈아 끼운 aw·setFocusState·render·save·slotFocused
   app.focus.setFocusState = (id) => log.push('focus:' + id);
   app.render = () => log.push('render');
   app.wsSave.save = () => log.push('save');
-  app.layout.tabAdd._revealTab = (f) => log.push('reveal:' + f.tab.id);
   app.layout.tabOps.switchTab('p1', 't2');
   assert.deepEqual(log.splice(0), ['slot', 'aw', 'tab:t2', 'focus:p1', 'save', 'render']);
-  app.layout.tabAdd.addTab('p1', 'run', { runId: 'r' });
-  assert.deepEqual(log.splice(0), ['aw', 'reveal:t1', 'render', 'save']);
   app.layout.switchWindow('w2');
   assert.deepEqual(log.splice(0), ['aw', 'aw', 'aw', 'focus:p2', 'save', 'render']);
   app.focused = null;

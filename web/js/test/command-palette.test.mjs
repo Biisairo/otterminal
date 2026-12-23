@@ -17,7 +17,7 @@ test('TC-CPL-3a: 앞글자가 범위를 정한다 — 없으면 전부', () => {
 });
 
 test('TC-CPL-3b: 구역 순서는 명령·창/탭·에이전트·파일·설정·채팅방', () => {
-  assert.deepEqual(plain(ctx.PALETTE_SECTIONS), ['cmd', 'tab', 'agent', 'run', 'file', 'setting', 'chat']);
+  assert.deepEqual(plain(ctx.PALETTE_SECTIONS), ['cmd', 'tab', 'agent', 'file', 'setting', 'chat']);
 });
 
 test('TC-CPL-3c: 순서는 앞 일치 먼저, 그 안은 원래 순서, 상한을 넘으면 more', () => {

@@ -18,7 +18,7 @@ const CTLS = {
   // PERF D-25
   'ds-termhist': 'number', 'ds-termsb': 'number',
   // ISSUE_TREE_OPS_SRS FR-ITM-1
-  'ds-mighook': 'check', 'ds-mighookpct': 'number', 'ds-treemig': 'check', 'ds-treemigpct': 'number',
+  'ds-mighook': 'check', 'ds-mighookpct': 'number',
   'ds-wordwrap': 'check', 'ds-minimap': 'check',
 };
 
@@ -34,7 +34,7 @@ function setup() {
       fgTabNames: true, claudeFullscreen: true, confirmLeave: false, attnFavicon: true, editorWordWrap: false, editorMinimap: true,
       tabFixedWidth: false, tabWidthPx: 160, uiFontSize: undefined, chatFontSize: undefined, termFontSize: undefined,
       claudeScrollSpeed: undefined, termHistoryLines: undefined, termScrollback: undefined, migrationHook: undefined, migrationHookCtxPct: undefined,
-      issueTreeMigration: undefined, issueTreeCtxPct: undefined, focusEdgeLevel: 0, attnEdgeLevel: 5,
+      focusEdgeLevel: 0, attnEdgeLevel: 5,
       UFE_LEVEL_MAX: 10, ATTN_EDGE_LEVEL_MAX: 10,
     },
     expose: ['SettingsController', 'DisplaySection', 'TerminalSection', 'CodeSection'],
@@ -62,7 +62,7 @@ test('FEC-26: 컨트롤이 섹션의 행 선언에 한 번씩 있고, 포커스 
   }
   assert.deepEqual(plain(got), CTLS);
   // REFACTOR3_FE_FIX_SRS FR-FFX-7 개정 — 이전: 탭 폭 하나(`ds-tabw`) / 새: 숫자 행 여섯 / 이유: 다섯이 입력 중 방송에 덮였다(실측)
-  assert.deepEqual(plain(guarded.sort()), ['ds-chatfs', 'ds-mighookpct', 'ds-scrollspeed', 'ds-tabw', 'ds-termfs', 'ds-termhist', 'ds-termsb', 'ds-treemigpct', 'ds-uifs']);
+  assert.deepEqual(plain(guarded.sort()), ['ds-chatfs', 'ds-mighookpct', 'ds-scrollspeed', 'ds-tabw', 'ds-termfs', 'ds-termhist', 'ds-termsb', 'ds-uifs']);
 });
 
 test('FEC-26: _paintSettingControls 가 전역 값으로 칠하고, 치는 중인 탭 폭은 덮지 않는다', () => {
@@ -70,7 +70,7 @@ test('FEC-26: _paintSettingControls 가 전역 값으로 칠하고, 치는 중�
   Object.assign(ctx, {
     fgTabNames: true, claudeFullscreen: true, confirmLeave: false, attnFavicon: true, editorWordWrap: true,
     editorMinimap: false, tabFixedWidth: true, tabWidthPx: 180,
-    migrationHook: false, issueTreeMigration: true, uiFontSize: 18,
+    migrationHook: false, uiFontSize: 18,
   });
   ctx.document.activeElement = els['ds-tabw'];
   els['ds-tabw'].value = '99';

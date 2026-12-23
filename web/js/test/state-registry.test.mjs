@@ -81,33 +81,21 @@ test('소프트 리로드: 설정도 같은 스냅샷에 든다 — 재연결은
 });
 
 /**
- * ACTIVITY_RUNS_REFRESH_SRS TC-ARR-6 (FR-ARR-6) — 새로고침하면 패널이 열린 채로 복원되어
- * 「열 때 받기」를 거치지 않는다. 그래서 구독이 열릴 때 곧바로 받아야 첫 주기를 기다리지 않는다.
- */
-test('run.list 는 소프트 리로드에 목록을 다시 받는다 (재연결은 채널 토픽이 맞춘다)', () => {
-  for (const [topic, a] of [['softreload', {}]]) {
-    const { got, fire } = snapshotRig();
-    fire(topic, a);
-    assert.ok('_runsListRestore' in got, `${topic} ${JSON.stringify(a)} 에 Runs 목록을 받지 않았다`);
-  }
-});
-
-/**
  * PERF M1 C3 TC-CH3-9 — 주기 폴링이 없다. 재연결의 재조회는 채널 토픽의 재구독이 맡는다.
  */
-test('TC-CH3-9: 활동·Runs·Run 화면·Background 에 주기가 없고 토픽 상태는 재연결에 다시 받지 않는다', () => {
+test('TC-CH3-9: 활동·Background 에 주기가 없고 토픽 상태는 재연결에 다시 받지 않는다', () => {
   const ctx = load(['core/state-registry.js'], { expose: ['STATE_REGISTRY', 'wireStateRegistry'] });
   const byId = new Map(ctx.STATE_REGISTRY.map((e) => [e.id, e]));
-  for (const id of ['tool.activity', 'run.list', 'run.views', 'tool.background']) {
+  for (const id of ['tool.activity', 'tool.background']) {
     assert.equal(byId.get(id).every, undefined, id + ' 에 주기가 남았다');
   }
-  for (const id of ['tool.attention', 'tool.activity', 'tool.background', 'run.list']) {
+  for (const id of ['tool.attention', 'tool.activity', 'tool.background']) {
     assert.ok(!(byId.get(id).revalidateOn || []).includes('chan:open'), id);
     assert.ok(byId.get(id).topic, id + ' 에 토픽이 없다');
   }
   const jobs = [];
   ctx.wireStateRegistry({ bus: { subscribe() {} }, timers: { every: (j) => jobs.push(j), after() {} } });
-  assert.deepEqual(jobs.map((j) => j.id).filter((id) => ['tool.activity', 'run.list', 'run.views', 'tool.background'].includes(id)), []);
+  assert.deepEqual(jobs.map((j) => j.id).filter((id) => ['tool.activity', 'tool.background'].includes(id)), []);
 });
 
 function topicRig() {
@@ -127,7 +115,6 @@ function topicRig() {
     attn: { _attnRestore: (src) => got.push(['attention', src]) },
     agents: { _activityRestore: (src) => got.push(['activity', src]) },
     tool: { life: { _bgRefresh: (src) => got.push(['background', src]) } },
-    _runsListApply: (list) => got.push(['runs', list]),
   };
   ctx.wireStateRegistry(app);
   const fire = (t, a) => { for (const fn of subs.get(t) || []) fn(a) };
@@ -145,13 +132,12 @@ test('TC-CH3-8: 토픽 항목은 첫 chan:open 에 구독하고 GET 모양 본�
   fire('chan:open', { gen: 2 });
   // delta 맵 토픽(C3)과 full·사건 토픽(C2b)을 모두 한 번씩 구독한다.
   assert.deepEqual([...chanSubs.keys()].sort(), ['activity', 'alert', 'attention', 'background', 'chat', 'claude.accounts',
-    'edges', 'edges.notice', 'focus', 'fs', 'runs', 'settings', 'telegram', 'update', 'workspace']);
+    'edges', 'edges.notice', 'focus', 'fs', 'settings', 'telegram', 'update', 'workspace']);
 
   chanSubs.get('activity')({ kind: 'full', data: { t2: { toolId: 't2', state: 'idle' }, _limits: [{ k: 1 }] } });
   chanSubs.get('activity')({ kind: 'delta', ops: [{ op: 'put', id: 't1', v: { toolId: 't1', state: 'working' } }] });
   chanSubs.get('attention')({ kind: 'full', data: { t1: true } });
   chanSubs.get('background')({ kind: 'full', data: { b1: { toolId: 'b1' } } });
-  chanSubs.get('runs')({ kind: 'full', data: { r1: { id: 'r1' } } });
   assert.equal(got.length, 0, '한 틱 안의 변화를 합치지 않았다');
   flush();
   const by = Object.fromEntries(got.map(([k, v]) => [k, v]));
@@ -161,8 +147,7 @@ test('TC-CH3-8: 토픽 항목은 첫 chan:open 에 구독하고 GET 모양 본�
   assert.equal(act.text, JSON.stringify(act.data));
   assert.deepEqual(plain((await by.attention).data), { toolIds: ['t1'] });
   assert.deepEqual(plain((await by.background).data), { background: [{ toolId: 'b1' }] });
-  assert.deepEqual(plain(by.runs), [{ id: 'r1' }]);
-  assert.equal(got.length, 4, '활동이 두 번 복원됐다');
+  assert.equal(got.length, 3, '활동이 두 번 복원됐다');
 
   chanSubs.get('attention')({ kind: 'delta', ops: [{ op: 'del', id: 't1' }] });
   flush();

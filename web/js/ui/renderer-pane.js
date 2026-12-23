@@ -38,10 +38,6 @@ Object.assign(Renderer.prototype, {
   // 활성 탭의 **본문**을 pane body 에 붙인다. 타입별로 실체가 다르다 — git 은
   // 싱글턴 패널의 view DOM, editor 는 FileEditor 인스턴스, terminal 은 PTY 를 든
   // Tool 의 DOM 이다.
-  //
-  // 분기를 함수로 뽑아 둔 이유는 ORCHESTRATION_V2_SRS FR-RVZ-6 의 네 번째 타입
-  // ('run' — Run 대시보드)이 여기 들어오기 때문이다. 병렬 중 이 파일을 여럿이
-  // 만지지 않도록 자리를 미리 갈라 둔다 (PARALLEL_DELIVERY_PLAN Step 0-4).
   // `slot` 은 지금 그리는 슬롯이다 (`_rSlot`). 도구·편집기 인스턴스는 슬롯마다
   // 서므로 (FR-WSL-20·23), 붙일 실체를 고를 때 그것을 딛는다.
   _mountTabBody(body,at){
@@ -90,10 +86,6 @@ Object.assign(Renderer.prototype, {
       }
       el=editor.el;
       owner=editor;
-    }else if(at.type==='run'){
-      // FR-RVZ-6: 네 번째 타입. 루트 DOM 은 탭마다 캐시된다 (NFR-RVZ-2).
-      el=this.app.runsPanel().runViewEl(at,slot);
-      owner=this.app.runsPanel().runViewOwner(at,slot);
     }else if(at.type===TAB_TYPE_TODO){ owner=this.app.todos.viewOf(at,slot); el=owner.el;
     }else if(at.type===TAB_TYPE_SETTINGS){
       el=this.app.settings.tab.viewEl(slot);

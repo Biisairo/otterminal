@@ -116,14 +116,10 @@ const SETTINGS_ACCESS={
   termScrollback:{get:()=>termScrollback,set(v){termScrollback=clampSetting('termScrollback',v)}},
   cmdAlarmSec:{get:()=>cmdAlarmSec,set(v){cmdAlarmSec=clampSetting('cmdAlarmSec',v)}},
   // AGENT_RENDER_ENV_SRS FR-ARE-8: 얹을 화면이 없다 — 값은 서버가 쓴다.
-  // ISSUE_TREE_OPS_SRS FR-ITM-1·2: 두 쌍은 서로 영향을 주지 않는다. 얹을 화면이 없다.
+  // ISSUE_TREE_OPS_SRS FR-ITM-1·2: 얹을 화면이 없다.
   migrationHook:{get:()=>migrationHook??SETTINGS_BY_KEY.migrationHook.def,set(v){migrationHook=v}},
   migrationHookCtxPct:{get:()=>migrationHookCtxPct,set(v){
     migrationHookCtxPct=clampSetting('migrationHookCtxPct',v);
-  }},
-  issueTreeMigration:{get:()=>issueTreeMigration??SETTINGS_BY_KEY.issueTreeMigration.def,set(v){issueTreeMigration=v}},
-  issueTreeCtxPct:{get:()=>issueTreeCtxPct,set(v){
-    issueTreeCtxPct=clampSetting('issueTreeCtxPct',v);
   }},
   keybar:{get:()=>keybarCfg,set(v){keybarCfg=v;this.settings.apply._keybarApply()}},   // UX_AUDIT_FIX_SRS FR-UXF-93·95: 키바를 곧바로 다시 그린다. 설정 구역은 칠하기(`TerminalSection.paint`)가 맡는다
   claudeScrollSpeed:{get:()=>claudeScrollSpeed,set(v){

@@ -347,13 +347,13 @@ function clean(n,ok){
   if(!n) return null;
   if(n.type==='pane'){
     if(n.tabs) n.tabs=n.tabs.filter(tab=>{
-      // 서버 도구에 매인 탭만 검사한다. editor·git·run 탭은 toolId 가 없어
-      // 그대로 두지 않으면 로드마다 사라진다 (FR-GIT-25, FR-RVZ-9).
+      // 서버 도구에 매인 탭만 검사한다. editor·git 탭은 toolId 가 없어
+      // 그대로 두지 않으면 로드마다 사라진다 (FR-GIT-25).
       //
       // `!t.toolId` 로 일반화하지 않는 이유는 toolId 없는 terminal 탭
       // (저장 중 끊긴 손상 워크스페이스)이 그때 영원히 남기 때문이다 —
       // 클릭해도 아무것도 열리지 않는 그 유령 탭을 버리는 것이 clean() 의 목적이다.
-      if(tab.type===TAB_TYPE_EDITOR||tab.type===TAB_TYPE_RUN||tab.type===TAB_TYPE_GIT||tab.type===TAB_TYPE_CHAT||tab.type===TAB_TYPE_SETTINGS||tab.type===TAB_TYPE_TODO) return true;
+      if(tab.type===TAB_TYPE_EDITOR||tab.type===TAB_TYPE_GIT||tab.type===TAB_TYPE_CHAT||tab.type===TAB_TYPE_SETTINGS||tab.type===TAB_TYPE_TODO) return true;
       return ok.has(tab.toolId);
     });
     if(!n.tabs||!n.tabs.length) return null;
@@ -391,9 +391,9 @@ const NAME_SOURCE_MANUAL='manual';
  */
 function tabNameSource(tab){
   if(!tab) return NAME_SOURCE_AUTO;
-  // FR-TAN-3: editor·run·git 탭의 이름은 콘텐츠에서 파생된다 — 본 묶음의
+  // FR-TAN-3: editor·git 탭의 이름은 콘텐츠에서 파생된다 — 본 묶음의
   // 대상이 아니므로 manual 로 고정한다.
-  if(tab.type===TAB_TYPE_EDITOR||tab.type===TAB_TYPE_RUN||tab.type===TAB_TYPE_GIT||tab.type===TAB_TYPE_CHAT||tab.type===TAB_TYPE_SETTINGS||tab.type===TAB_TYPE_TODO) return NAME_SOURCE_MANUAL;
+  if(tab.type===TAB_TYPE_EDITOR||tab.type===TAB_TYPE_GIT||tab.type===TAB_TYPE_CHAT||tab.type===TAB_TYPE_SETTINGS||tab.type===TAB_TYPE_TODO) return NAME_SOURCE_MANUAL;
   if(tab.nameSource===NAME_SOURCE_MANUAL||tab.nameSource===NAME_SOURCE_AUTO) return tab.nameSource;
   return tab.name===TAB_NAME_DEFAULT?NAME_SOURCE_AUTO:NAME_SOURCE_MANUAL;
 }

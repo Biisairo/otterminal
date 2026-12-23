@@ -184,8 +184,7 @@ const MOVED = [
     rows: [['claudeFullscreen', 'ds-claudefs', 'check'], ['termFontSize', 'ds-termfs', 'number'],
       ['claudeScrollSpeed', 'ds-scrollspeed', 'number'], ['termHistoryLines', 'ds-termhist', 'number'],
       ['termScrollback', 'ds-termsb', 'number'], ['migrationHook', 'ds-mighook', 'check'],
-      ['migrationHookCtxPct', 'ds-mighookpct', 'number'], ['issueTreeMigration', 'ds-treemig', 'check'],
-      ['issueTreeCtxPct', 'ds-treemigpct', 'number']] },
+      ['migrationHookCtxPct', 'ds-mighookpct', 'number']] },
   { cls: 'CodeSection', tab: 'code', gone: ['_initWordWrap', '_initMinimap', '_initLSP'],
     rows: [['editorWordWrap', 'ds-wordwrap', 'check'], ['editorMinimap', 'ds-minimap', 'check']] },
   // 8b — 특이 행은 섹션 메서드다(FR-FES-4). 섹션을 세우던 입구(`initPollingSettings` 등)는 8e 에서 컨트롤러로 갔다(TC-FES-4).
@@ -685,7 +684,7 @@ test('TC-FFX-4: 숫자 행 다섯과 탭 폭 행은 포커스 가드를 갖는�
   }
   const guarded = rows.filter((r) => r.decl.kind === 'number').map((r) => [r.decl.key, !!r.decl.guard]);
   assert.deepEqual(plain(guarded.sort()), [
-    ['chatFontSize', true], ['claudeScrollSpeed', true], ['issueTreeCtxPct', true], ['migrationHookCtxPct', true],
+    ['chatFontSize', true], ['claudeScrollSpeed', true], ['migrationHookCtxPct', true],
     ['tabWidthPx', true], ['termFontSize', true], ['termHistoryLines', true], ['termScrollback', true],
     ['uiFontSize', true]]);
 });

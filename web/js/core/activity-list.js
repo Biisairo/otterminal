@@ -35,7 +35,7 @@
  * 받는다. 패널(`ActivityPanel`)은 이 부품이 든다(`activityPanel`).
  *
  * 로드 순서 계약: `app.js` **뒤**, `agents-controller.js` 뒤. 구역이 부르는 이름들
- * (`_bgRow`·`runsPanel`·`_attnDetail`)은 **호출 시점**에만 있으면 된다.
+ * (`_bgRow`·`_attnDetail`)은 **호출 시점**에만 있으면 된다.
  */
 
 /**
@@ -58,8 +58,6 @@ const ACTIVITY_SECTIONS=[
    badgeWork:true},
   {key:'bg', icon:'layers', title:()=>t('bg.title'), tip:()=>TIP_ACT_BG, empty:()=>t('bg.empty'),
    items:app=>app.agents.list._actBgRows()},
-  {key:'runs', icon:'workflow', title:()=>t('runs.title'), tip:()=>TIP_ACT_RUNS, empty:()=>t('runs.empty'), hint:()=>t('runs.empty_hint'), cmd:()=>RUN_ISSUE_TREE_CMD,
-   items:app=>app.agents.list._actRunsRows(), badge:app=>({n:runsSplit(app.runsPanel()._runsList).open.length})},
   // CHAT_WINDOW_SRS FR-CW-40 (D-7): Chats 구역은 메인 패널의 `채팅` 탭으로 옮겼다. 이전: 넷째 탭 `chats`.
 ];
 
@@ -225,24 +223,13 @@ class ActivityList extends Controller {
     const d=document.createElement('div');
     d.className='ui-empty ag-sec-empty';
     d.appendChild(document.createTextNode(sec.empty()));
-    if(sec.hint){
-      const h=document.createElement('div');
-      h.className='ag-sec-empty-h';
-      const cmd=sec.cmd?sec.cmd():'';
-      const parts=cmd?sec.hint().split(cmd):[sec.hint()];
-      parts.forEach((p,i)=>{
-        if(i){ const c=document.createElement('code'); c.textContent=cmd; h.appendChild(c) }
-        if(p) h.appendChild(document.createTextNode(p));
-      });
-      d.appendChild(h);
-    }
     return d;
   }
 
   /**
    * FR-ACT-3·4: 패널을 열고 그 구역으로 간다.
    *
-   * 기존 진입점 셋(`Ctrl+Shift+O`·`B`·`A`)이 전부 이리로 온다 — 주의 배지는
+   * 기존 진입점 둘(`Ctrl+Shift+B`·`A`)이 전부 이리로 온다 — 주의 배지는
    * 제 팝오버를 가지므로 여기 없다 (FR-ACT-8) —
    * **외운 키를 뺏지 않는다** (NFR-4). 같은 구역을 다시 부르면 패널이 닫힌다:
    * 토글이던 것은 토글로 남는다.
@@ -252,7 +239,6 @@ class ActivityList extends Controller {
   /** 구역의 목록을 다시 받는다. 활동은 자기 등록부가 몰고 온다 (FR-HUB-3). */
   _actRefresh(){
     this.app.tool.life._bgRefresh();
-    this.app.runsPanel()._runsRefresh();
     this.app.agents._activityRestore();
   }
 
@@ -343,20 +329,5 @@ class ActivityList extends Controller {
     track.appendChild(domEl('div','act-usage-fill')).style.width=w.fill+'%';
     if(w.reset) win.appendChild(domEl('div','act-usage-reset',w.reset));
     return win;
-  }
-
-  _actRunsRows(){
-    const rp=this.app.runsPanel();
-    // 목록을 받지 못한 것은 "없다" 가 아니다 — 그 사실이 구역 안에 남는다 (FR-RVZ-4).
-    if(rp._runsErr){
-      const d=document.createElement('div'); d.className='runs-err'; d.textContent=rp._runsErr;
-      return [{t:'row',sec:'runs',id:'err',el:d}];
-    }
-    rp._runsFocusKeep();
-    const {open,ended}=runsSplit(rp._runsList);
-    const rows=list=>list.map(rv=>({t:'row',sec:'runs',id:String(rv.id),el:rp._runsRow(rv)}));
-    if(!ended.length) return rows(open);
-    return (open.length?rows(open):[{t:'secempty',sec:ACTIVITY_SECTIONS.find(s=>s.key==='runs')}])
-      .concat({t:'row',sec:'runs',id:RUNS_ENDED_ID,el:rp._runsEndedEl(ended)},rp._runsEndedOpen()?rows(ended):[]);
   }
 }

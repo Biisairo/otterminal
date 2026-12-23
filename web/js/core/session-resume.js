@@ -2,6 +2,42 @@ const SESSION_API = '/api/tools/session';
 const SESSION_RESUME_API = '/api/tools/session/resume';
 const SESSION_RESUME_ITEM = 'resume-session';
 const SESSION_RESUMING = new Set();
+const RESUME_REASONS = {
+  'ended': 'resume.r_ended',
+  'no-tool': 'resume.r_no_tool',
+  'no-agent': 'resume.r_no_agent',
+  'no-resume': 'resume.r_no_resume',
+  'no-session': 'resume.r_no_session',
+  'bad-session': 'resume.r_bad_session',
+  'unknown': 'resume.r_unknown',
+  'running-here': 'resume.r_running_here',
+  'running-elsewhere': 'resume.r_running_elsewhere',
+  'busy': 'resume.r_busy',
+  'recovering': 'resume.r_recovering',
+  'failed': 'resume.r_failed',
+};
+
+function resumeSummary(results) {
+  const list = results || [];
+  const count = o => list.filter(r => r.outcome === o).length;
+  const reasons = list.filter(r => r.outcome === 'skipped' && r.reason).map(r => r.reason);
+  if (count('failed')) reasons.push('failed');
+  return {
+    resumed: count('resumed'), skipped: count('skipped'), failed: count('failed'),
+    needsForce: list.some(r => r.needsForce), reasons: [...new Set(reasons)],
+  };
+}
+
+function resumeTell(s) {
+  const why = s.reasons.map(k => t(RESUME_REASONS[k] || 'resume.r_other')).join(' · ');
+  Toast.show(t('resume.done', { ok: s.resumed, skip: s.skipped, fail: s.failed }) + (why ? ' — ' + why : ''),
+    s.resumed ? 'ok' : 'err', TOAST_MS);
+}
+
+function resumeAsk(go) {
+  const q = Toast.show(t('resume.q_force'), '', TOAST_ERR_MS, { actions: [{ label: t('resume.force'),
+    title: TIP_RESUME_FORCE, onClick: () => { q.close(); return go() } }] });
+}
 
 function sessionResumeOff(r) {
   if (!r.ok || !r.data) return t('activity.menu_resume_fail');
@@ -14,12 +50,11 @@ async function sessionRun(body) {
   SESSION_RESUMING.add(key);
   const r = await apiPost(SESSION_RESUME_API, body);
   SESSION_RESUMING.delete(key);
-  if (!r.ok || !r.data) { Toast.show(apiErrText(r, t('runs.resume_fail')), 'err', TOAST_ERR_MS); return }
-  if (!r.data.results.length) { Toast.show(t('runs.resume_none'), '', TOAST_MS); return }
-  await Screens.load('run');
-  const s = runRecoverSummary(r.data.results);
-  if (s.needsForce) { runRecoverAsk(() => sessionRun({ id: body.id, force: true })); return }
-  runRecoverTell(s);
+  if (!r.ok || !r.data) { Toast.show(apiErrText(r, t('resume.fail')), 'err', TOAST_ERR_MS); return }
+  if (!r.data.results.length) { Toast.show(t('resume.none'), '', TOAST_MS); return }
+  const s = resumeSummary(r.data.results);
+  if (s.needsForce) { resumeAsk(() => sessionRun({ id: body.id, force: true })); return }
+  resumeTell(s);
 }
 
 async function sessionMenuAdd(menu, toolId) {

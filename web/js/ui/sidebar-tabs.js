@@ -39,11 +39,10 @@ const SB_TAB_KEY='sidebarTab'; // FR-SBT-6: 보는 방식은 클라이언트의 
  */
 function groupRow(app,e){
   const g=e.group,n=e.windows.length;
-  const tree=g.tree?t('sidebar.group_tree',{ref:g.tree.repo+'#'+g.tree.root}):'';
   return {
     name:g.name,
-    title:(n?tn('sidebar.group_title',n,{name:g.name}):t('sidebar.group_empty_title',{name:g.name,move:t('sidebar.menu_move_group')}))+(tree?' · '+tree:''),
-    cls:['si-group',e.folded?'folded':'',g.tree?'si-group-tree':''].filter(Boolean).join(' '),
+    title:(n?tn('sidebar.group_title',n,{name:g.name}):t('sidebar.group_empty_title',{name:g.name,move:t('sidebar.menu_move_group')})),
+    cls:['si-group',e.folded?'folded':''].filter(Boolean).join(' '),
     attn:app.layout.groups.groupHasAttn(e),
     badge:{text:n?String(n):t('sidebar.group_empty'),cls:'si-group-count'},
     removable:true,

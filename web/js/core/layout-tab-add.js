@@ -9,7 +9,6 @@
  * 창 타입 불변식만 하고 나머지는 여기 이름 붙은 메서드가 한다.
  */
 const TAB_OPENERS=Object.freeze({
-  [TAB_TYPE_RUN]:(app,s,pn,rid,o)=>app.layout.tabAdd._addRunTab(s,pn,o),
   [TAB_TYPE_TODO]:(app,s,pn,rid,o)=>app.todos.add(s,pn,o),
   [TAB_TYPE_CHAT]:(app,s,pn,rid,o)=>app.chat._addChatTab(s,pn,o),
   [TAB_TYPE_GIT]:(app,s,pn,rid,o)=>app.layout.tabAdd._addGitTab(s,pn,o),
@@ -87,37 +86,13 @@ class LayoutTabAdd extends Controller {
     if (focus) this.app.focus.setFocusState(pn.id, s);
   }
 
-  // FR-RVZ-6: 네 번째 탭 타입. editor 와 같은 비-PTY 경로다 — 도구를 만들지
-  // 않고 탭 레코드만 넣는다. editor 가 filePath 를 요구하듯 run 은 opts.runId 를
-  // 요구한다. _findRunTab 은 `app.runsPanel()` 의 것이다.
-  _addRunTab(s, pn, opts) {
-    if (!opts.runId) { console.warn('[addTab] run tab requires runId'); return }
-    // FR-RVZ-7: 같은 Run 의 탭이 이미 있으면 새로 만들지 않고 그리로 옮긴다
-    // (editor 의 중복 방지와 같은 규약).
-    const existing = this.app.runsPanel()._findRunTab(opts.runId);
-    if (existing) {
-      this._revealTab(existing);
-      this.app.render();
-      this.app.wsSave.save();
-      return;
-    }
-    // FR-RVZ-8 (개정 UX_RUN_TELEGRAM_SRS FR-URT-12): 이름은 목적의 앞부분이고, 목적이 없으면 `Run <short>` 다. 여기서 한 번만 정한다 — 사용자가
-    // rename 하면 그것이 이기려면 이 값을 나중에 덮어쓰지 않아야 한다.
-    // 짧은 id 는 서버가 보낸 `short` 다 — 없으면 `Run` 만 쓴다 (SERVER_DRIVEN_ACTIONS_SRS K-l).
-    const id = newEntityId();
-    this._pushTab(s, pn, { id, name: clampEntityName(opts.name || runTabName(opts)), type: TAB_TYPE_RUN, runId: opts.runId }, false);
-    this.app.render();
-    this.app.wsSave.save();
-    return { uuid: id };
-  }
-
   /**
-   * REPO_TAB_UNIFY_SRS FR-RTU-30·31: git 뷰 탭. editor·run 과 같은 비-PTY
+   * REPO_TAB_UNIFY_SRS FR-RTU-30·31: git 뷰 탭. editor 와 같은 비-PTY
    * 경로이며 도구를 만들지 않는다.
    *
    * **창에 하나씩만** 연다 — 같은 History 를 두 탭으로 여는 것은 뜻이 없고,
    * 뷰의 DOM 이 패널에 하나뿐이라 둘째 탭은 첫째에서 그것을 떼어 온다.
-   * 중복 방지가 editor·run 과 다른 점은 **창 안에서만** 찾는다는 것이다:
+   * 중복 방지가 editor 와 다른 점은 **창 안에서만** 찾는다는 것이다:
    * 저장소마다 자기 History 가 있어야 한다.
    */
   _addGitTab(s, pn, opts) {

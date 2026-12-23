@@ -40,7 +40,7 @@ body:not(.mobile) #agents-handle{display:block}
    지금 — 둘 다 없다 / 이유 — 채팅은 메인 패널로 옮겨 이 자리에 없고(CHAT_WINDOW_SRS D-7), 사용량은 레일에서 요약만 보인다(아래). */
 #agents-panel[data-rail] :is(.ag-tab-name,
   .ag-sec-empty,.ag-state,.ag-detail,.ag-usage,.ag-sub,
-  .bg-row > :not(.bg-name),.runs-row > :not(.runs-short),.runs-ended){display:none}
+  .bg-row > :not(.bg-name)){display:none}
 /* PEER_CHAT_SRS FR-PCH-82: 레일에서는 탭 넷이 아이콘으로 세로로 선다 — 눕는 머리·탭의 높이·활성 띠는
    패널 템플릿이 정한다 (PANEL_TEMPLATE_SRS FR-PNT-8). */
 #agents-panel[data-rail] .ag-tab-icon{font-size:var(--fs-lg)}
@@ -51,10 +51,10 @@ body:not(.mobile) #agents-handle{display:block}
    새 — 펼친 카드와 같은 상태 점이 이름 위 가운데에 선다 / 이유 — 레일에서 상태를 볼 수 없었다(사용자 결정 D-UB14-2). */
 #agents-panel[data-rail] .ag-line-head{flex-direction:column;align-items:center;gap:var(--sp-1)}
 #agents-panel[data-rail] .ag-line-head > :is(.ag-loc,.ag-win){width:100%}
-#agents-panel[data-rail] :is(.ag-card,.bg-row,.runs-row){padding:var(--sp-3) 3px;display:block}
+#agents-panel[data-rail] :is(.ag-card,.bg-row){padding:var(--sp-3) 3px;display:block}
 /* FR-RAL-2 와 같다: 이름은 두 줄까지, 넘치면 둘째 줄 끝에 `…`. */
 /* RAIL_CHAT_USAGE_SRS FR-RCU-7 (D-RCU-5 개정): 이전 — 1.3 에서도 Windows 한글 글꼴은 셋째 줄 글자 상자가 1px 비쳤다(1.15 는 macOS 에서도) / 새 — 1.4 / 이유 — 두 줄 이름 모두 같은 규칙. */
-#agents-panel[data-rail] :is(.ag-loc,.ag-win,.bg-name,.runs-short){
+#agents-panel[data-rail] :is(.ag-loc,.ag-win,.bg-name){
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
   white-space:normal;overflow-wrap:normal;word-break:keep-all;overflow:hidden;text-overflow:ellipsis;
   font-size:var(--sb-rail-fs);line-height:1.4;text-align:center;
@@ -126,8 +126,6 @@ body:not(.mobile) #agents-handle{display:block}
   content:'';display:block;margin:0 auto var(--sp-4);width:var(--art-panel-w);aspect-ratio:196.75/150.75;
   background:center/contain no-repeat url(assets/brand/otter-face.svg);
 }
-.ag-sec-empty-h{margin-top:var(--sp-2);color:var(--text-hint);font-size:var(--fs-sm);word-break:keep-all;overflow-wrap:normal}
-.ag-sec-empty-h code{font-family:var(--mono);white-space:nowrap}
 /* PEER_CHAT_SRS FR-PCH-83: Chats 탭 — 방 목록과 온라인 목록. 망에서 온 문자열은 글자로만 들어온다. */
 .chat-act{display:flex;padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--border-weak)}
 .chat-sub-h{padding:var(--sp-3) var(--sp-5) var(--sp-2);font-size:var(--fs-sm);font-weight:600;color:var(--text-muted)}

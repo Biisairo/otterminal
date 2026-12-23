@@ -23,9 +23,8 @@ class ShortcutsSection extends SettingsSection {
       // FR-WSL-51: 창 **안**의 분할과 창 **밖**의 슬롯은 다른 것이다 (§7 R-3).
       // 같은 그룹에 두되 라벨이 그 차이를 말한다.
       {label:t('keys.group_split'),keys:['splitH','splitV','slotAdd','slotRemove','slotPrev','slotNext']},
-      // PANEL_SHORTCUTS_SRS FR-PSC-5: 상단 툴바의 진입점 셋. 목록의 차례를
-      // 툴바의 차례(Runs · Background · Agents)와 맞춘다.
-      {label:t('keys.group_panel'),keys:['runsToggle','bgToggle','agentsToggle','sidebarToggle']},
+      // PANEL_SHORTCUTS_SRS FR-PSC-5: 작업 패널의 진입점.
+      {label:t('keys.group_panel'),keys:['bgToggle','agentsToggle','sidebarToggle']},
       {label:t('keys.group_term'),keys:['cmdPrev','cmdNext']},
       {label:t('keys.group_reload'),keys:['softReload']},
       {label:t('keys.group_help'),keys:['shortcutsHelp','commandPalette']},

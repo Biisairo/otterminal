@@ -38,28 +38,28 @@ function setup() {
   const timers = new ctx.TimerHub();
   const bus = new ctx.EventBus({}, timers);
   const channel = new ctx.Channel(bus, timers, { pingMs: () => 1000 });
-  const runEl = fakeEl();
-  const calls = { render: 0, runView: 0 };
+  const viewEl = fakeEl();
+  const calls = { render: 0, view: 0 };
   const app = {
     timers, bus, channel,
     render() { calls.render++ },
-    runsPanel: () => ({ runViewEl() { calls.runView++; return runEl }, runViewOwner() { return null } }),
+    todos: { viewOf() { calls.view++; return { el: viewEl } } },
   };
   ctx.app = app;
-  ctx.Screens.register('tscreen', { tab: (at) => at.type === 'run' });
+  ctx.Screens.register('tscreen', { tab: (at) => at.type === 'todo' });
   const r = new ctx.Renderer(app);
   r._rSlot = 0;
-  return { ctx, r, head, runEl, calls };
+  return { ctx, r, head, viewEl, calls };
 }
 
 const drain = () => new Promise((res) => setImmediate(res));
-const AT = { type: 'run', id: 'tab1' };
+const AT = { type: 'todo', id: 'tab1' };
 
 test('묶음이 아직이면 자리표시를 붙이고 묶음을 싣기 시작한다', () => {
   const { r, head, calls } = setup();
   const body = fakeEl();
   r._mountTabBody(body, AT);
-  assert.equal(calls.runView, 0, '아직 실리지 않은 화면의 본문을 만들지 않는다');
+  assert.equal(calls.view, 0, '아직 실리지 않은 화면의 본문을 만들지 않는다');
   assert.equal(body.children.length, 1);
   const ph = body.children[0];
   assert.ok(ph.classList.contains('ui-empty') && ph.classList.contains('ui-empty-center'), ph.className);
@@ -83,15 +83,15 @@ test('기다리는 동안 다시 그려도 같은 자리표시·같은 태그이
 });
 
 test('실린 뒤 다시 그리기 한 번으로 실제 본문으로 바뀐다', async () => {
-  const { r, head, runEl, calls } = setup();
+  const { r, head, viewEl, calls } = setup();
   const body = fakeEl();
   r._mountTabBody(body, AT);
   head.children[0].onload();
   await drain();
   r._mountTabBody(body, AT);
-  assert.equal(calls.runView, 1);
-  assert.deepEqual(body.children, [runEl]);
-  assert.ok(runEl.classList.contains('vis'));
+  assert.equal(calls.view, 1);
+  assert.deepEqual(body.children, [viewEl]);
+  assert.ok(viewEl.classList.contains('vis'));
 });
 
 test('싣기에 실패하면 render 를 부르지 않고, 다음 그리기가 새 URL 로 다시 싣는다', async () => {

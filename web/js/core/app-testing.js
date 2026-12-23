@@ -77,13 +77,13 @@ const APP_TESTING_NAMES = [
   // 같은 구멍 (FR-FMB-45a).
   'git.surfaces._gitPanelRoot', 'git.sync._onGitChanged',
 
-  // ── 도구·터미널·Run (tool) ──
+  // ── 도구·터미널 (tool) ──
   //
   // 도구는 서버(데몬)가 소유하는 실행 실체다. 전경 이름(`_fg*`)과 복원(`_restore*`)이 그 수명의 두 축이다.
   'tool.search.focusedTerminal', 'tool.life.findToolLocation', 'attn.jumpToTool', 'tool.life._killTool', 'tool.life._toolName',
   'agents._onToolActivity', 'attn._onToolAttention', 'wsSync._onToolForeground', 'wsSync._fgApply', 'wsSync._fgMap', 'fgNames',
   'attn._isToolFocusedActive', 'wsSync._restoreBegin', 'wsSync._restoreLive', 'wsSync._restoreNote',
-  'tool.life._restoreTool', 'wsSync._restoreVoid', '_bg', 'runsPanel', 'runsPanel()._onRunChanged',
+  'tool.life._restoreTool', 'wsSync._restoreVoid', '_bg',
   // 같은 구멍 (FR-FMB-45a).
   'tool._isToolBusy', 'tool._toolsBusy',
 

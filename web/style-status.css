@@ -73,7 +73,7 @@
 .preset-name{color:var(--text-bright);font-size:var(--fs-md);font-weight:500}
 .preset-desc{color:var(--text-hint);font-size:var(--fs-sm);margin-top:var(--sp-1)}
 /* 행 동작의 외형은 `.ui-btn-ghost` 다 (DESIGN_TOKENS_SRS §7.2). 삭제만 hover 에서
-   위험색을 미리 보인다 (`.runs-del` 과 같은 규약). */
+   위험색을 미리 보인다. */
 .preset-del:hover{color:var(--danger-text);background:var(--danger-subtle)}
 /* 로드맵 M7 `UX-23`: 끌 수 있는 것은 **미리** 손 모양이다 — 탭·창 항목·탐색기 행.
    `draggable` 은 JS 가 붙이므로 그 속성이 곧 선택자다. `cursor:grab` 은 이 셋뿐이다. */

@@ -33,7 +33,7 @@ function domEl(tag,cls,text){
   return e;
 }
 
-// FR-FEB-1: SVG 원소 하나. 속성 값은 글자로 적힌다(runSvg·meshSvg 를 모은 것).
+// FR-FEB-1: SVG 원소 하나. 속성 값은 글자로 적힌다.
 function svgEl(tag,attrs){
   const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
   if(attrs) for(const k of Object.keys(attrs)) e.setAttribute(k,String(attrs[k]));

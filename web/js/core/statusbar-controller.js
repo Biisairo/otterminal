@@ -27,16 +27,6 @@ class StatusBarController extends Controller {
      * `Activity` 하나가 됐고, 백그라운드 구역으로 직행하는 길은 `Ctrl+Shift+B`
      * 가 갖는다 (FR-CHR-18 · `PANEL_SHORTCUTS_SRS` FR-PSC-1).
      */
-    /**
-     * FR-CHR-11 (D-6): **깼던 규약을 되돌린다.**
-     *
-     * 종전에는 여기서 Run 목록을 한 번 받았다 — 상태바의 `⚡ n` 이 네 구역의
-     * 합이라 Run 을 세야 했기 때문이고, 그것이 *"Run 을 한 번도 열지 않은
-     * 브라우저는 `RunsPanel` 을 만들지 않는다"* (`gitObs` 규약)를 깼다.
-     *
-     * `⚡` 가 없어져 셀 이유가 사라졌다. 규약이 제자리로 온다 — 목록은 `Runs`
-     * 를 누른 사람에게만 간다.
-     */
     this._initStatusBarReflow();
     // FR-BGK-3/4/10: 인라인 확인·진행·오류는 **데이터**로 산다. 모달은 _bgRefresh
     // 마다 통째로 다시 그려지므로, 요소에 붙인 상태는 다시 그리기가 버린다
@@ -301,19 +291,6 @@ class StatusBarController extends Controller {
     name.textContent=this.app.tool.life._toolName(b.toolId,b.name);
     const cwd=document.createElement('span'); cwd.className='bg-cwd'; cwd.textContent=b.cwd||'';
     row.appendChild(name); row.appendChild(cwd);
-    // FR-BGK-12: Run 소속. 묶음 H 가 오기 전에는 필드가 없고, 그때는 아무것도 붙지 않는다.
-    const run=this._bgRun(b);
-    if(run){
-      const el=document.createElement('span'); el.className='bg-run';
-      // FR-TYP-3: 혼합 문자열은 조각으로 가른다 — `Run` 과 역할명은 사람말이고
-      // short 는 해시다. textContent 로 붙이는 것은 그대로다 (역할명은 사용자
-      // 입력이므로 innerHTML 로 올리지 않는다).
-      el.appendChild(document.createTextNode('Run '));
-      const hash=document.createElement('span'); hash.className='mono'; hash.textContent=run.short;
-      el.appendChild(hash);
-      if(run.role) el.appendChild(document.createTextNode(' · '+run.role));
-      row.appendChild(el);
-    }
     // FR-BGK-10: 오류는 행 안에 남는다. 종료 목표보다 앞에 두어 오른쪽 끝이 흔들리지 않는다.
     if(this._bgError&&this._bgError.toolId===b.toolId){
       const err=document.createElement('span'); err.className='bg-err';
@@ -322,7 +299,7 @@ class StatusBarController extends Controller {
     if(pending){
       // 서버가 SIGTERM 유예(3초)를 기다리므로 응답은 즉답이 아니다. 아무 표시가
       // 없으면 사용자는 눌리지 않았다고 보고 행을 다시 누른다 — 그것이 복귀다.
-      const p=document.createElement('span'); p.className='bg-killing'; p.textContent=t('runs.closing');
+      const p=document.createElement('span'); p.className='bg-killing'; p.textContent=t('bg.closing');
       row.appendChild(p);
     }else if(confirming){
       row.appendChild(this._bgConfirmEl(b));
@@ -343,7 +320,7 @@ class StatusBarController extends Controller {
   // FR-BGK-2: 항상 보인다. hover 게이팅하지 않는다 — 터치 기기에 hover 가 없다.
   _bgKillBtn(b){
     const btn=document.createElement('button');
-    btn.className='ui-btn ui-btn-sm bg-kill'; btn.textContent=t('runs.close');
+    btn.className='ui-btn ui-btn-sm bg-kill'; btn.textContent=t('bg.close');
     btn.title=t('bg.kill_title',{name:this.app.tool.life._toolName(b.toolId,b.name)});
     btn.dataset.toolid=b.toolId;
     btn.addEventListener('click',e=>{e.stopPropagation();this._bgConfirmSet(b.toolId)});
@@ -354,7 +331,7 @@ class StatusBarController extends Controller {
   // 관리를 복잡하게 만든다.
   _bgConfirmEl(b){
     const wrap=document.createElement('span'); wrap.className='bg-confirm';
-    const q=document.createElement('span'); q.className='bg-q'; q.textContent=this._bgKillQuestion(b);
+    const q=document.createElement('span'); q.className='bg-q'; q.textContent=t('bg.q_kill');
     const yes=document.createElement('button'); yes.className='ui-btn ui-btn-sm ui-btn-danger bg-yes'; yes.textContent=t('core.yes');
     yes.title=TIP_BG_KILL_YES;
     const no=document.createElement('button'); no.className='ui-btn ui-btn-sm bg-no'; no.textContent=t('core.no');
@@ -363,24 +340,6 @@ class StatusBarController extends Controller {
     no.addEventListener('click',e=>{e.stopPropagation();this._bgConfirmSet(null)});
     wrap.appendChild(q); wrap.appendChild(yes); wrap.appendChild(no);
     return wrap;
-  }
-
-  // FR-BGK-12 / FR-HLM-9: 헤드리스 멤버는 소속을 알리고 죽인다.
-  //
-  // runId·role 은 /api/tools/background 가 **열린 Run 의 멤버에만** 싣는다
-  // (omitempty — 모르면 키가 없다). 그러니 없는 것이 정상이고, 그때는 "떼어 둔
-  // 내 도구" 다. short 는 서버가 싣는 `runShort` 다 (SERVER_DRIVEN_ACTIONS_SRS K-l).
-  _bgRun(b){
-    if(!b.runId) return null;
-    return {short:b.runShort||'',role:b.role||''};
-  }
-
-  _bgKillQuestion(b){
-    const run=this._bgRun(b);
-    if(!run) return t('bg.q_kill');
-    return run.role
-      ? t('bg.q_kill_member_role',{short:run.short,role:run.role})
-      : t('bg.q_kill_member',{short:run.short});
   }
 
   // FR-BGK-5: 확인은 한 번에 하나다. 다른 행의 종료를 누르면 앞의 확인은 취소된다.
@@ -399,7 +358,7 @@ class StatusBarController extends Controller {
     const r=await apiPost('/api/tools/kill',{toolId});
     const ok=r.ok;
     let msg='';
-    if(!ok) msg=apiErrText(r,t('runs.close_fail'));
+    if(!ok) msg=apiErrText(r,t('bg.close_fail'));
     this._bgPending=null;
     if(!ok) this._bgError={toolId,msg};
     else await this.app.tool.life._bgRefresh();

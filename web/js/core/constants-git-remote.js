@@ -156,9 +156,8 @@ const GIT_WT_DETACHED='detached';
 const GIT_WT_MAIN=t('git.wt_main');
 // 소유 표식 (FR-GIT-240). **사용자 것은 표식이 없다** — 그것이 기본이기 때문이다.
 // 이모지를 쓰지 않는다 (FR-GIT-187·192).
-const GIT_WT_OWN_LABEL={run:t('git.wt_own_label.run'),outside:t('git.wt_own_label.outside')};
+const GIT_WT_OWN_LABEL={outside:t('git.wt_own_label.outside')};
 const GIT_WT_OWN_TITLE={
-  run:t('git.wt_own_title.run'),
   outside:t('git.wt_own_title.outside'),
 };
 // 행 동작 (FR-GIT-244). 제거는 main 이 아닌 행에 붙고(FR-WRA-7), 열기는 활성 리포

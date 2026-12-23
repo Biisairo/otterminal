@@ -51,7 +51,6 @@ function loadFoot(globals = {}) {
     expose: ['ACTIVITY_SECTIONS', 'EscapeStack', 'ClaudeAccountsController'],
     globals: {
       App: class {},
-      runsSplit: () => ({ open: [], ended: [] }),
       ACTIVITY_STATE: { ENDED: 'ended', WORKING: 'working', DONE: 'done', WAITING: 'waiting', IDLE: 'idle' },
       // FR-TIP-2: Activity 탭의 영어 툴팁 (constants-tips.js).
       TIP_USAGE_SUM_OPEN: 'Show usage', TIP_USAGE_SUM_CLOSE: 'Hide usage',
@@ -220,7 +219,7 @@ test('FR-CAC-93: 값이 없으면 statusLine 줄을 그리지 않는다', () => 
 function footApp(ctx) {
   const app = controllers(ctx, new ctx.App());
   app.claude = new ctx.ClaudeAccountsController(app);   // REFACTOR3_FE_APPCTL_SRS 9b
-  app._bg = []; app.runsPanel = () => ({ _runsFocusKeep() {} });
+  app._bg = [];
   app.agents._agWindowItems = () => [];
   app.chat.chatUnreadTotal = () => 0;
   app.agents._agFolded = () => new Set();

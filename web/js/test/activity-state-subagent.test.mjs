@@ -44,7 +44,6 @@ function loadActivity(globals = {}) {
     expose: ['ACTIVITY_SECTIONS', 'ClaudeAccountsController'],
     globals: {
       App: class {},
-      runsSplit: () => ({ open: [], ended: [] }),
       ACTIVITY_STATE: { ENDED: 'ended', WORKING: 'working', DONE: 'done', WAITING: 'waiting', IDLE: 'idle' },
       // REFACTOR3_FE_REST2_SRS FR-FR2-13·14: 시간 이름 (constants.js).
       MS_PER_SEC: 1000, LIMIT_STALE_MS: 10 * 60 * 1000,
@@ -207,7 +206,7 @@ test('FR-ASV-40·43: Usage 는 구역이 아니라 맨 끝의 바닥이고, 한�
   assert.equal(ctx.ACTIVITY_SECTIONS.some((s) => s.key === 'usage'), false);
   const app = controllers(ctx, new ctx.App());
   app.claude = new ctx.ClaudeAccountsController(app);   // REFACTOR3_FE_APPCTL_SRS 9b
-  app._bg = []; app.runsPanel = () => ({ _runsFocusKeep() {} });
+  app._bg = [];
   app.agents._agWindowItems = () => [];
   app.chat.chatUnreadTotal = () => 0;
   app.agents._agFolded = () => new Set();

@@ -6,7 +6,7 @@
  */
 class GitSync extends Controller {
   // Repo 목록 갱신의 본체는 `git-repos-list.js` 의 `GitReposList` 다 (FR-ASE-8).
-  // 여기 남은 넷은 바깥이 부르는 이름이다 — 지연 생성은 `runsPanel` 과 같은 규약이다.
+  // 여기 남은 넷은 바깥이 부르는 이름이다 — 지연 생성은 `lspClient` 와 같은 규약이다.
   _gitReposList(){
     if(!this._reposList) this._reposList=new GitReposList(this.app);
     return this._reposList;

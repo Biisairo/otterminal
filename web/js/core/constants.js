@@ -361,7 +361,6 @@ const TAB_TYPE_GIT='git';
 // FR-OPT-11-7 (FEC-31): 나머지 탭 타입. 워크스페이스에 저장되는 값이라 바꾸지 않는다.
 const TAB_TYPE_TERMINAL='terminal';
 const TAB_TYPE_EDITOR='editor';
-const TAB_TYPE_RUN='run';
 // PEER_CHAT_SRS §3.11: 채팅 방 하나의 탭. 레코드는 `{id, name, type:'chat', roomId}` 다.
 const TAB_TYPE_CHAT='chat';
 const TAB_TYPE_SETTINGS='settings';
@@ -398,21 +397,6 @@ const WINDOW_CLOSE_UNDO_TEXT=t('core.window_close_undo_text');
 const WINDOW_CLOSE_UNDO_LABEL=t('core.act.window_close_undo_label');
 const WINDOW_CLOSE_UNDO_TITLE=t('tip.window_close_undo');
 
-
-// ── Run 목록 (OPTIMIZE_REFACTOR_SRS FR-OPT-4-10) ──
-
-// FEU-8: `run_changed` 가 몰려 와도 목록(`/api/runs`) 재조회는 이 창 안에서 한 번이다.
-// 멤버 메시지 하나마다 이벤트가 오므로 합치지 않으면 이벤트 수만큼 겹쳐 나간다.
-const RUN_LIST_COALESCE_MS=250;
-const RUN_TAB_NAME_MAX=24;
-// FR-RVZ-12: "최근 통신" 의 경계. 서버 시각은 Unix **초**다 (Go 기준선 run/store.go 의 now()).
-//
-// 경계를 닫힌 구간(<=)으로 두는 이유는 브라우저 시계와 서버 시계를 비교하기
-// 때문이다 — 해상도가 1초라 열린 구간이면 경계에서 강조가 깜빡인다.
-const RUN_RECENT_SEC=30;
-// 강조가 꺼질 시각 뒤에 다시 그리는 여유. 경계가 닫힌 구간이라 딱 그 시각에 그리면 아직 강조 중이다.
-const RUN_DECAY_SLACK_MS=50;
-const RUN_ISSUE_TREE_CMD='/otterminal:issue-tree';
 
 // ── 한 화면이 쓰는 주기 (REFACTOR3_FE_REST2_SRS FR-FR2-14) ──
 

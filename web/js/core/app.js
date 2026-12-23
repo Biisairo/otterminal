@@ -396,7 +396,6 @@ class App {
       // FR-PSC-3: 버튼 클릭과 **같은 함수**를 부른다. 여는 길이 둘로 갈리면
       // 한쪽만 고쳐진다.
       bgToggle:()=>this.statusbar._bgPanelOpen(),
-      runsToggle:()=>this.runsPanel()._runsModalToggle(),
       // FR-SBC-7a: 손잡이 드래그와 같은 함수다 (input-binding).
       sidebarToggle:()=>this.layout.tabOps._toggleSidebar(),
       // FR-SRL-9: 다른 앱 단축키와 **같은 길**을 탄다 — 설정에서 바꿀 수 있고,
@@ -462,10 +461,9 @@ class App {
 
   _bind(){ this.inputBinding.bind(); paletteBind(this) }
 
-  // ── 코드 탐색·Run 시각화 (위임) — 본체는 `lsp-client.js`·`lsp-paths.js` 의 `LspClient` 와 `ui/runs-panel.js` 의
-  // `RunsPanel` 이다 (APP_STATE_EXTRACT_SRS FR-ASE-7·묶음 A, REFACTOR3_FE_APPCTL_SRS 9a 에서 옛 `app-lsp.js`·`app-runs.js`).
+  // ── 코드 탐색 (위임) — 본체는 `lsp-client.js`·`lsp-paths.js` 의 `LspClient` 다 (REFACTOR3_FE_APPCTL_SRS 9a 에서 옛 `app-lsp.js`).
 
-  // 코드 탐색을 한 번도 쓰지 않은 브라우저는 만들지 않는다 (`runsPanel` 과 같은 규약). 본체는 cm 묶음이라 실리기 전에는
+  // 코드 탐색을 한 번도 쓰지 않은 브라우저는 만들지 않는다. 본체는 cm 묶음이라 실리기 전에는
   // null 이다 (PERF 3.4.12.7). 편집기·Diff 는 cm 이 선 뒤에만 서므로 그 안의 호출은 늘 본체를 받는다.
   lspClient(){
     if(!this._lsp){
@@ -474,19 +472,4 @@ class App {
     }
     return this._lsp;
   }
-
-  // Run 을 한 번도 열지 않은 브라우저는 만들지 않는다 (`gitObs` 와 같은 규약).
-  runsPanel(){
-    if(!this._runs) this._runs=new RunsPanel(this);
-    return this._runs;
-  }
-
-  // 상태 등록부 `run.list` 의 복원 (ACTIVITY_RUNS_REFRESH_SRS FR-ARR-3).
-  _runsListRestore(){ return this.runsPanel()._runsRefresh() }
-  // 채널 `runs` 토픽의 목록 (PERF M1 C3). Run 을 한 번도 열지 않은 브라우저에는 `RunsPanel` 을
-  // 만들지 않는다 — 열 때 목록을 받는다.
-  _runsListApply(list){ if(this._runs) this._runs._runsApplyList(list) }
-  // 상태 등록부 `run.views` 의 복원 (RUN_VIEW_LIVE_SRS FR-RLV-7).
-  _runViewsRestore(){ if(this._runs) this._runs._runViewsRefresh() }
-  _onRunMemberActivity(args){ if(this._runs) this._runs._onMemberActivity(args) }
 }

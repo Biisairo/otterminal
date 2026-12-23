@@ -50,10 +50,10 @@ function cssOrder() {
   return { boot, all: [...boot, ...lazy] };
 }
 
-test('FEU-24: style-git-views.css 에 Runs·사이드바 탭·백그라운드 규칙이 없다', () => {
+test('FEU-24: style-git-views.css 에 사이드바 탭·백그라운드 규칙이 없다', () => {
   // REFACTOR3_FE_REST5_SRS FR-FR5-1: git 뷰는 두 조각(`style-git-views.css`·`style-git-tabs.css`)이다.
   const bad = rules(['web/style-git-views.css', 'web/style-git-tabs.css'])
-    .filter((r) => /(^|[\s,>+~])(\.runs?-|\.run-view|\.bg-|#sb-tabs|\.sb-tab)/.test(r.sel))
+    .filter((r) => /(^|[\s,>+~])(\.bg-|#sb-tabs|\.sb-tab)/.test(r.sel))
     .map((r) => r.sel);
   assert.deepEqual(bad, [], 'git 과 무관한 선택자가 git 뷰 파일에 남았다');
 });
@@ -61,26 +61,25 @@ test('FEU-24: style-git-views.css 에 Runs·사이드바 탭·백그라운드 �
 test('FEU-24: 옮긴 파일이 코어 조각 바로 뒤에서 읽힌다 — git 뷰 CSS 는 git 묶음으로 갔다 (PERF 3.4.6)', () => {
   const order = cssOrder().boot;
   const at = (n) => order.indexOf(n);
-  assert.ok(at('style-runs.css') > 0, 'style-runs.css 링크가 없다');
+  assert.ok(at('style-bg.css') > 0, 'style-bg.css 링크가 없다');
   assert.ok(at('style-sidebar.css') > 0, 'style-sidebar.css 링크가 없다');
   assert.equal(at('style-git-tabs.css'), -1, 'git 뷰 CSS 는 부팅에 실리지 않는다');
-  assert.equal(at('style-runs.css'), at('style-system.css') + 1, `순서: ${order.join(' → ')}`);
-  assert.equal(at('style-sidebar.css'), at('style-runs.css') + 1, `순서: ${order.join(' → ')}`);
+  assert.equal(at('style-bg.css'), at('style-system.css') + 1, `순서: ${order.join(' → ')}`);
+  assert.equal(at('style-sidebar.css'), at('style-bg.css') + 1, `순서: ${order.join(' → ')}`);
   assert.equal(at('style-editor.css'), at('style-sidebar.css') + 1, `순서: ${order.join(' → ')}`);
-  assert.ok(rules(['web/style-runs.css']).some((r) => r.sel === '.runs-row'), '.runs-row 가 style-runs.css 에 없다');
-  assert.ok(rules(['web/style-runs.css']).some((r) => r.sel === '.bg-row'), '.bg-row 가 style-runs.css 에 없다');
+  assert.ok(rules(['web/style-bg.css']).some((r) => r.sel === '.bg-row'), '.bg-row 가 style-bg.css 에 없다');
   assert.ok(rules(['web/style-sidebar.css']).some((r) => /\.sb-tab\b/.test(r.sel)), '.sb-tab 이 style-sidebar.css 에 없다');
 });
 
-// REFACTOR3_FE_REST4_SRS FU-18 (TC-FR4-2): 백그라운드 행의 바탕 규칙은 `style-runs.css` 한 파일에 있다.
-// 이전: 바탕(`.bg-row`·`.bg-name`·`.bg-cwd`)은 style.css, 종료 단추는 style-runs.css 에 나뉘어 있었다.
-test('TC-FR4-2: 백그라운드 행의 바탕 규칙은 style-runs.css 에만 있다', () => {
+// REFACTOR3_FE_REST4_SRS FU-18 (TC-FR4-2): 백그라운드 행의 바탕 규칙은 `style-bg.css` 한 파일에 있다.
+// 이전: 바탕(`.bg-row`·`.bg-name`·`.bg-cwd`)은 style.css, 종료 단추는 style-bg.css 에 나뉘어 있었다.
+test('TC-FR4-2: 백그라운드 행의 바탕 규칙은 style-bg.css 에만 있다', () => {
   const own = /^(\.bg-row|\.bg-row:hover|\.bg-name|\.bg-cwd)$/;
   // 쉼표는 맨 위 층에서만 가른다 — 레일 규칙의 `:is(.ag-card,.bg-row,…)` 안쪽은 바탕 규칙이 아니다.
   const top = (sel) => { const out = []; let d = 0, cur = ''; for (const c of sel) { if (c === '(') d++; if (c === ')') d--; if (c === ',' && !d) { out.push(cur.trim()); cur = ''; } else cur += c; } out.push(cur.trim()); return out; };
   const where = rules().filter((r) => top(r.sel).some((s) => own.test(s))).map((r) => `${r.file}: ${r.sel}`);
   assert.ok(where.length >= 4, `바탕 규칙을 못 찾았다:\n  ${where.join('\n  ')}`);
-  assert.deepEqual(where.filter((w) => !w.startsWith('web/style-runs.css:')), [], '바탕 규칙이 다른 파일에도 있다');
+  assert.deepEqual(where.filter((w) => !w.startsWith('web/style-bg.css:')), [], '바탕 규칙이 다른 파일에도 있다');
 });
 
 // REFACTOR3_FE_REST4_SRS FU-8 (TC-FR4-4): 레일 상태는 패널 루트의 표식 `data-rail` 하나다.
@@ -126,13 +125,13 @@ test('TC-FR4-5: 레일 숨김 목록의 클래스는 모두 JS·HTML 에 있다'
 // 이전: style.css 한 파일이 2,545줄이었다.
 const CORE_PIECES = ['style.css', 'style-main-panel.css', 'style-workspace.css', 'style-activity.css',
   'style-modal.css', 'style-status.css', 'style-mobile.css', 'style-system.css'];
-test('TC-FR4-7: 코어 조각은 키트(style-kit·style-kit-controls) 뒤·style-runs 앞에 원래 순서로 실리고, 각각 500줄 이하다', () => {
+test('TC-FR4-7: 코어 조각은 키트(style-kit·style-kit-controls) 뒤·style-bg 앞에 원래 순서로 실리고, 각각 500줄 이하다', () => {
   const order = cssOrder().boot;
   const at = order.indexOf('style.css');
   assert.equal(order[at - 1], 'style-kit-controls.css', `순서: ${order.join(' → ')}`);
   assert.deepEqual(order.slice(at, at + CORE_PIECES.length), CORE_PIECES, `순서: ${order.join(' → ')}`);
   // PERF 3.4.6: 그 자리에 있던 style-git*.css 는 git 묶음이다.
-  assert.equal(order[at + CORE_PIECES.length], 'style-runs.css', `순서: ${order.join(' → ')}`);
+  assert.equal(order[at + CORE_PIECES.length], 'style-bg.css', `순서: ${order.join(' → ')}`);
   const long = CORE_PIECES.map((f) => [f, readFileSync(join('web', f), 'utf8').split('\n').length - 1]).filter(([, n]) => n > 500);
   assert.deepEqual(long, [], '500줄을 넘는 코어 조각');
 });

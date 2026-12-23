@@ -162,10 +162,6 @@ js/core/screens.js
 # 터치 스크롤의 껍데기 (UX_BATCH11_SRS FR-MTS, PERF M7 F3·D-79). 본체는 `touch` 묶음이다. TerminalTool 원형에 얹고
 # 로드 시점에 `touch` 를 등록하므로 term-pane.js·screens.js 뒤다.
 js/ui/term-touch-shell.js
-# Run 목록·뷰 레지스트리 — `run` 화면의 껍데기 (PERF 3.4.9). 로드 시점에 화면을 등록하므로 screens.js 뒤다.
-# 탭의 뷰(그리기·구독)는 아래 [run] 묶음이 진다.
-js/ui/runs-panel.js
-js/ui/runs-list.js
 js/ui/todo-tabs.js
 # 탭 본문 주인의 생명주기 (PERF M3 §3.5). `Component` 를 잇고, 렌더러가 세운다.
 js/ui/screen-life.js
@@ -400,23 +396,6 @@ style-git.css
 style-git-commit.css
 style-git-views.css
 style-git-tabs.css
-
-[run]
-# Run 탭의 뷰 (PERF 3.4.9, D-30). `RunsPanel.prototype` 증강이므로 부팅의 runs-panel.js 뒤에서만 실린다 —
-# 렌더러가 Run 탭을 처음 그릴 때(`Screens.forTab`) 또는 `Screens.load('run')` 이 싣는다.
-js/ui/run-view.js
-js/ui/run-view-life.js
-js/ui/run-graph-fit.js
-js/ui/run-dashboard.js
-js/ui/run-timeline.js
-js/ui/run-sections.js
-js/ui/run-tree-cam.js
-js/ui/run-tree.js
-js/ui/run-tree-issues.js
-js/ui/run-tree-list.js
-js/ui/run-tree-touch.js
-js/ui/run-recover.js
-style-run-view.css
 
 [todo]
 js/ui/todo-model.js

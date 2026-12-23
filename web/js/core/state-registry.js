@@ -78,31 +78,6 @@ const STATE_REGISTRY=[
     events:{tool_foreground:'wsSync._onToolForeground'},
   },
   {
-    /**
-     * ACTIVITY_RUNS_REFRESH_SRS FR-ARR-1~3 — 멤버 상태·생존은 서버가 계산한다.
-     *   이전 동작: 패널이 열린 동안 활동 주기로 `/api/runs` 를 다시 받았다
-     *   새  동작: 서버가 바뀔 때 `runs` 토픽으로 민다 (PERF M1 C3) — 주기가 없다
-     *   이유:     유휴 요청을 없앤다 (FR-CON-7·8)
-     */
-    id:'run.list',
-    restore:'_runsListRestore',
-    merge:'latest',
-    topic:'runs',
-    apply:'_runsListApply',
-    body:(m)=>stateTopicValues(m),
-    revalidateOn:['softreload'],
-  },
-  {
-    /**
-     * RUN_VIEW_LIVE_SRS FR-RLV-7 — 신호가 없는 변화(사용률 숫자, 조용한 죽음)를 고치던 안전망
-     * 주기는 없어졌다. 서버가 그 변화마다 `run:<id>` 토픽을 다시 민다 (PERF M1 C3).
-     */
-    id:'run.views',
-    restore:'_runViewsRestore',
-    merge:'latest',
-    // 열린 Run 화면은 저마다 `run:<id>` 토픽을 구독한다 (`runs-panel.js`).
-  },
-  {
     id:'tool.background',
     restore:'tool.life._bgRefresh',
     // **`touched` 가 아니다.** `tools_background_changed` 는 증분을 나르지 않고

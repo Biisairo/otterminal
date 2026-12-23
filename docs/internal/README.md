@@ -247,7 +247,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [AGENT_PROMPT_SUBMIT_SRS.md](./AGENT_PROMPT_SUBMIT_SRS.md) | **외부 글의 프롬프트 제출** (IEEE 29148, `FR-PSM-*`). 텔레그램·채팅의 사용자 말과 다른 에이전트의 메시지를, 세션에 주입한 mod 로 claude 의 메시지 큐에 프롬프트로 넣는다. 사용자 큐와 에이전트 큐를 나눈다. **승인·구현중** |
 | [COMMAND_MARKS_SRS.md](./COMMAND_MARKS_SRS.md) | **명령 표식** (IEEE 29148, `FR-CMK-*`). 셸이 OSC 133 으로 명령의 시작·끝을 알리고, 데몬이 성공·실패·중단·일시정지를 가른다. 명령 단위 이동·출력 복사·완료 알림. **승인·구현중** |
 | [TODO_CORE_SRS.md](./TODO_CORE_SRS.md) | **Todo — Run 의 핵심 도구** (IEEE 29148, `FR-TDO-*`). 에이전트마다 할 일 목록 하나를 두고 사용자도 고친다. 항목은 직접 하거나 맡기고, 여럿을 동시에 진행한다. **승인·구현완료** |
-| [RUN_REMOVAL_SRS.md](./RUN_REMOVAL_SRS.md) | **Run 과 이슈 트리 제거** (IEEE 29148, `FR-RIR-*`). 여러 에이전트 작업을 Todo 의 맡기기 하나로 남긴다. 상태: 승인·구현중 — 남은 것: 구현 전부 |
+| [RUN_REMOVAL_SRS.md](./RUN_REMOVAL_SRS.md) | **Run 과 이슈 트리 제거** (IEEE 29148, `FR-RIR-*`). 여러 에이전트 작업을 Todo 의 맡기기 하나로 남긴다. 상태: 승인·구현중 — 남은 것: 명령 · 서버 · 데몬 · 문서 |
 | [AGENT_SESSION_RESTORE_SRS.md](./AGENT_SESSION_RESTORE_SRS.md) | **에이전트 탭의 세션 복원** (IEEE 29148, `FR-ASR-*`). 데몬이나 PC 가 꺼졌다 켜진 뒤, Run 에 들지 않은 탭의 에이전트도 앞 세션을 이어서 연다. **승인·구현완료** |
 | [TERMINAL_RESUME_SRS.md](./TERMINAL_RESUME_SRS.md) | **재접속은 이어 붙이는 것이지 다시 뿌리는 것이 아니다** (IEEE 29148, `FR-TRS-*`). 접수는 "랜더가 자꾸 깨진다 … 이전 랜더 내용이 그대로 남아있는게 제일 문제다" 였고, 원인 셋이 **같은 자리**에서 나왔다 — WS 가 붙을 때마다 서버가 스크롤백 전량을 되뿌리는데 받는 쪽 xterm 은 그 내용을 이미 갖고 있다(실측: WS 916회에 스냅샷 898회, claude 도구는 **매번 1 MiB 전량**). `since` 오프셋으로 **델타 재개**를 만들고, 재개 불가일 때만 클리어를 앞세운 전량 재생으로 강등한다. FR-TRS-5a 가 재생분에서 지우는 질의 목록이며 그것이 `TERM_REPLY_SEAT_SRS` 와 쌍을 이룬다. **구현 완료** |
 | [TOOL_HISTORY_ISOLATION_SRS.md](./TOOL_HISTORY_ISOLATION_SRS.md) | **도구별 셸 히스토리 — 재기동이 히스토리를 섞지 않는다** (IEEE 29148, `FR-THI-*`). 서버를 내렸다 올리면 모든 터미널의 `↑` 히스토리가 하나로 합쳐졌다 — 모든 도구 셸이 **한 개의 히스토리 파일**을 공유했기 때문이다. **구현 완료** |

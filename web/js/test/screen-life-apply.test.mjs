@@ -61,62 +61,6 @@ test('git: GitPanel 의 wake·sleep 이 폴링을 다시 판정하고 콘솔 구
   assert.deepEqual(log, ['resched:true', 'console:paint', 'resched:false', 'console:stop']);
 });
 
-// ── Run ──────────────────────────────────────────────────────────────────
-
-function runs(live) {
-  const ctx = load(['core/screens.js', 'ui/runs-panel.js', 'ui/run-view.js', 'ui/run-view-life.js'], {
-    globals: { t: (k) => k, panesOf: () => [], TIMERS: { cancel() {} } },
-    expose: ['RunsPanel'],
-  });
-  const unmounted = [];
-  const app = { ws: { windows: [] }, slot: { slotBase: (k) => k }, renderer: { life: { unmount: (o) => unmounted.push(o.key) } } };
-  const p = new ctx.RunsPanel(app);
-  const fetched = [];
-  p._runFetch = (v) => fetched.push(v.key);
-  p._runLiveTabIds = () => new Set(live);
-  return { p, fetched, unmounted };
-}
-
-function runView(key) {
-  let stopped = 0;
-  const v = { key, runId: 'run-' + key, subRun: 'run-' + key, sub: { stop: () => { stopped++ } }, data: {} };
-  return { v, stopped: () => stopped };
-}
-
-test('Run: 잠든 뷰는 토픽 구독을 놓고, 다시 받기를 건너뛰었다가 깰 때 한 번 받는다', () => {
-  const { p, fetched } = runs(['a', 'b']);
-  const a = runView('a'), b = runView('b');
-  p._runViewMap().set('a', a.v); p._runViewMap().set('b', b.v);
-  a.v.decay = { id: 'decay' };
-  p._runSleep(a.v);
-  assert.equal(a.stopped(), 1);
-  assert.equal(a.v.decay, null, '다시 그리기 예약을 걷는다');
-  assert.equal(a.v.sub, null);
-  assert.equal(a.v.subRun, null, '깰 때 다시 구독하도록 표시를 지운다');
-  p._runViewsRefresh();
-  assert.deepEqual(fetched, ['b'], '잠든 뷰는 받지 않는다');
-  p._runWake(a.v);
-  assert.deepEqual(fetched, ['b', 'a'], '밀린 것을 깰 때 한 번 받는다');
-  p._runWake(a.v);
-  assert.deepEqual(fetched, ['b', 'a'], '밀린 것이 없으면 받지 않는다');
-});
-
-test('Run: 탭이 사라진 뷰는 생명주기에서도 놓는다', () => {
-  const { p, unmounted } = runs([]);
-  const a = runView('a');
-  p._runViewMap().set('a', a.v);
-  p._runViewsRefresh();
-  assert.deepEqual(unmounted, ['a']);
-});
-
-test('Run: runViewOwner 는 그 탭·칸의 뷰다', () => {
-  const { p } = runs(['a']);
-  p.app.slot.slotKey = (id, slot) => (slot ? id + '@' + slot : id);
-  const a = runView('a');
-  p._runViewMap().set('a', a.v);
-  assert.equal(p.runViewOwner({ id: 'a' }, 0), a.v);
-});
-
 // ── 채팅 ─────────────────────────────────────────────────────────────────
 
 function chat(live) {

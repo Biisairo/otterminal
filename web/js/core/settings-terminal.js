@@ -5,7 +5,7 @@
  *
  * `Claude Code 를 fullscreen 으로`(AGENT_RENDER_ENV_SRS FR-ARE-3)와 스크롤 속도(FR-ARE-10·11)는 **쓰는 주체가
  * 서버**다 — 도구를 띄울 때 환경에 넣는다. 화면은 값을 들고 저장할 뿐이고, 이미 떠 있는 터미널은 바뀌지 않는다.
- * migration 넷(ISSUE_TREE_OPS_SRS FR-ITM-1·2)도 서버가 훅 판정과 트리 프리앰블에 쓴다. 일반 훅과 issue-tree 는 따로다.
+ * migration 둘(ISSUE_TREE_OPS_SRS FR-ITM-1)도 서버가 훅 판정에 쓴다.
  */
 const KEYBAR_MACRO_ID_PREFIX='m';
 
@@ -24,8 +24,6 @@ class TerminalSection extends SettingsSection {
       {key:'termScrollback',id:'ds-termsb',kind:'number',guard:true},
       {key:'migrationHook',id:'ds-mighook',kind:'check'},
       {key:'migrationHookCtxPct',id:'ds-mighookpct',kind:'number',guard:true},
-      {key:'issueTreeMigration',id:'ds-treemig',kind:'check'},
-      {key:'issueTreeCtxPct',id:'ds-treemigpct',kind:'number',guard:true},
     ]);
     this.fontRow=new FontRow({key:'termFontFamily',id:'ds-termfont',mono:true}).bind(this);
     this.paint();

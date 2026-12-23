@@ -27,9 +27,6 @@ const TIP_DEL_OK=t('tip.del_ok');
 const TIP_DEL_CANCEL=t('tip.del_cancel');
 const TIP_BG_KILL_YES=t('tip.bg_kill_yes');
 const TIP_BG_KILL_NO=t('tip.bg_kill_no');
-const TIP_RUNS_DEL=t('tip.runs_del');
-const TIP_RUNS_YES=t('tip.runs_yes');
-const TIP_RUNS_NO=t('tip.runs_no');
 const TIP_CHAT_CREATE=t('tip.chat_create'); // PEER_CHAT_SRS §3.11
 const TIP_CHAT_CANCEL=t('tip.chat_cancel');
 const TIP_CHAT_CMD_RUN=t('tip.chat_cmd_run'); // PEER_CHAT_SRS §3.12
@@ -37,21 +34,7 @@ const TIP_CHAT_CMD_CANCEL=t('tip.chat_cmd_cancel');
 // FR-TIP-2: Activity 탭 줄. 라벨은 카탈로그 말이고 툴팁은 영어다 (PEER_CHAT_SRS §3.11).
 const TIP_ACT_AGENTS=t('tip.act_agents');
 const TIP_ACT_BG=t('tip.act_bg');
-const TIP_ACT_RUNS=t('tip.act_runs');
-/**
- * `12-func-ui.md FUI-04`: **Run 을 UI 에서 멈출 길이 없었다.**
- *
- * 유일한 출구가 `삭제` 였고 그것은 **기록까지 지운다** — 진행 중인 Run 을
- * 멈추려면 무엇이 있었는지도 함께 잃어야 했다. 서버는 `close`·`detach` 를
- * 이미 노출하고 있었으므로 없던 것은 화면뿐이다.
- */
-const TIP_RUNS_CLOSE=t('tip.runs_close');
-const TIP_RUNS_CLOSE_YES=t('tip.runs_close_yes');
-const TIP_RUNS_DETACH=t('tip.runs_detach');
-const TIP_RUNS_RECOVER_ONE=t('tip.runs_recover_one');
-const TIP_RUNS_RECOVER_ALL=t('tip.runs_recover_all');
-const TIP_RUNS_RECOVER_FORCE=t('tip.runs_recover_force');
-const TIP_RUNS_ROOM_RECREATE=t('tip.runs_room_recreate');
+const TIP_RESUME_FORCE=t('tip.resume_force');
 // FR-TIP-1: 단축키 설정의 두 버튼. 키 조합과 `↺` 가 라벨이라 무엇을 하는지는
 // 툴팁만 말할 수 있다.
 const SHORTCUT_REBIND_TITLE=t('tip.shortcut_rebind');

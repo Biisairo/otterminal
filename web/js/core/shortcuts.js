@@ -75,10 +75,8 @@ const SHORTCUT_DEFAULTS={
   // 모디파이어가 `Alt` 인 것은 `Ctrl+Shift+[`·`]` 가 그쪽 것이기 때문이다.
   slotPrev:'Ctrl+Alt+BracketLeft',
   slotNext:'Ctrl+Alt+BracketRight',
-  // PANEL_SHORTCUTS_SRS FR-PSC-1/2: 상단 툴바의 나머지 두 진입점. `Runs` 가 `O`
-  // 인 이유는 `R` 을 쓸 수 없기 때문이다 — 아래 D-6 과 같은 근거다.
+  // PANEL_SHORTCUTS_SRS FR-PSC-1/2: 백그라운드 도구의 진입점.
   bgToggle:'Ctrl+Shift+KeyB',
-  runsToggle:'Ctrl+Shift+KeyO',
   // SIDEBAR_COLLAPSE_SRS FR-SBC-7a: 사이드바 접기/펼치기. 손잡이 드래그와 **같은
   // 함수**를 부른다 — 마우스가 유일한 길이면 키보드만 쓰는 사람에게는 길이 없다.
   // `E`(Explorer)는 이 목록에서 비어 있던 자리다.
@@ -155,7 +153,6 @@ const SHORTCUT_LABELS={
   slotNext:t('shortcut.slot_next'),
   bgToggle:t('shortcut.bg_toggle'),
   sidebarToggle:t('shortcut.sidebar_toggle'),
-  runsToggle:t('shortcut.runs_toggle'),
   softReload:t('shortcut.soft_reload'),
   edGotoDef:t('shortcut.ed_goto_def'),
   edFindRefs:t('shortcut.ed_find_refs'),

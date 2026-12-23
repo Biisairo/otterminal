@@ -25,20 +25,18 @@ function setup(replies) {
     const r = replies.shift();
     return { ok: r.ok !== false, status: r.status || 200, data: r.json, text: '' };
   };
-  const ctx = load(['core/screens.js', 'ui/runs-panel.js', 'ui/run-recover.js',
-    'core/session-resume.js'], {
+  const ctx = load(['core/session-resume.js'], {
     globals: {
       t: (k, o) => (o ? k + JSON.stringify(o) : k),
-      TOAST_MS: 3000, TOAST_ERR_MS: 8000, TIP_RUNS_RECOVER_FORCE: '',
+      TOAST_MS: 3000, TOAST_ERR_MS: 8000, TIP_RESUME_FORCE: '',
       apiGet: async (url, opts) => { gets.push({ url, ...plain(opts) }); return reply() },
       apiPost: async (url, body) => { posts.push({ url, body: plain(body) }); return reply() },
       apiErrText: (_r, what) => what,
       Menu: { _cur: menu }, TAB_MENU_NO_TOOL: 'no tool',
       Toast: { show: (text, kind, _ms, opts) => { const h = { closed: 0, close() { h.closed++ } }; toasts.push({ text, kind, opts, h }); return h } },
     },
-    expose: ['sessionMenuAdd', 'sessionResumeOff', 'sessionRun', 'Screens', 'Menu'],
+    expose: ['sessionMenuAdd', 'sessionResumeOff', 'sessionRun', 'resumeSummary', 'Menu'],
   });
-  ctx.Screens.load = async () => {};
   return { ctx, posts, toasts, gets, menu };
 }
 
@@ -81,16 +79,16 @@ test('FR-ASR-22: 모두 이어 열기는 수와 까닭을 알리고, 없으면 �
   await ctx.sessionRun({ all: true });
   assert.deepEqual(posts[0], { url: '/api/tools/session/resume', body: { all: true } });
   assert.equal(toasts[0].kind, 'ok');
-  assert.ok(toasts[0].text.includes('"ok":1') && toasts[0].text.includes('runs.recover_r_busy'), toasts[0].text);
+  assert.ok(toasts[0].text.includes('"ok":1') && toasts[0].text.includes('resume.r_busy'), toasts[0].text);
   await ctx.sessionRun({ all: true });
-  assert.equal(toasts[1].text, 'runs.resume_none');
+  assert.equal(toasts[1].text, 'resume.none');
 });
 
 test('FR-ASR-24: 판정할 수 없으면 「계속」 으로 확인을 받고 강제로 다시 부른다', async () => {
   const { ctx, posts, toasts } = setup([
     { json: { results: [{ outcome: 'skipped', reason: 'unknown', needsForce: true }] } }, { json: { results: [{ outcome: 'resumed' }] } }]);
   await ctx.sessionRun({ id: 'T' });
-  assert.equal(toasts[0].text, 'runs.recover_q_force');
+  assert.equal(toasts[0].text, 'resume.q_force');
   await toasts[0].opts.actions[0].onClick();
   assert.equal(toasts[0].h.closed, 1);
   assert.deepEqual(posts[1].body, { id: 'T', force: true });
@@ -102,4 +100,13 @@ test('FR-ASR-22: 겹쳐 누른 요청은 한 번만 가고, 실패는 오류로 
   await Promise.all([ctx.sessionRun({ all: true }), ctx.sessionRun({ all: true })]);
   assert.equal(posts.length, 1);
   assert.equal(toasts[0].kind, 'err');
+});
+
+test('FR-RIR-42: 결과 요약은 넣기 실패를 건너뜀과 따로 세고 사유는 한 번씩만 적는다', () => {
+  const { ctx } = setup([]);
+  assert.deepEqual(plain(ctx.resumeSummary([
+    { outcome: 'resumed' }, { outcome: 'skipped', reason: 'busy' }, { outcome: 'skipped', reason: 'busy' },
+    { outcome: 'skipped', reason: 'unknown', needsForce: true }, { outcome: 'failed', reason: 'paste: boom' },
+  ])), { resumed: 1, skipped: 3, failed: 1, needsForce: true, reasons: ['busy', 'unknown', 'failed'] });
+  assert.deepEqual(plain(ctx.resumeSummary(null)), { resumed: 0, skipped: 0, failed: 0, needsForce: false, reasons: [] });
 });

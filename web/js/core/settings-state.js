@@ -120,8 +120,6 @@ var claudeScrollSpeed;
 // 프리앰블) — 화면은 들고 저장한다. 기본값은 읽는 순간 표에서 온다(SETTINGS_ACCESS).
 var migrationHook;
 var migrationHookCtxPct;
-var issueTreeMigration;
-var issueTreeCtxPct;
 // UX_AUDIT_FIX_SRS FR-UXF-93: 모바일 키바 구성. 값이 없으면 기본 키바다(`keybarResolve`).
 var keybarCfg;
 
