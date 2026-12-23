@@ -1,7 +1,7 @@
 # SRS: Todo — Run 의 핵심 도구 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: 전부. 구현 전이다. 선행은 `AGENT_INTERRUPT_SRS`
+> **남은 것**: 전부. 구현 전이다. 선행은 `AGENT_INTERRUPT_SRS` 와 `AGENT_PROMPT_SUBMIT_SRS`(FR-TDO-20 의 전달 길)
 
 인터뷰와 승인을 마쳤다(2026-12-23).
 
@@ -127,4 +127,4 @@
 
 ## 9. 구현 순서
 
-`AGENT_INTERRUPT_SRS` → 이 문서 → 일반 탭의 세션 복원(SRS 새로 씀) → `COMMAND_MARKS_SRS`.
+`AGENT_INTERRUPT_SRS` → `AGENT_PROMPT_SUBMIT_SRS` → 이 문서 → 일반 탭의 세션 복원(SRS 새로 씀) → `COMMAND_MARKS_SRS`.

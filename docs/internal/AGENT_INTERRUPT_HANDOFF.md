@@ -1,4 +1,4 @@
-# 에이전트 중단 · Todo · 세션 복원 · 명령 표식 — 인계 문서
+# 에이전트 중단 · 프롬프트 제출 · Todo · 세션 복원 · 명령 표식 — 인계 문서
 
 ## 착수 블록 — 이번 세션이 할 일
 
@@ -7,9 +7,10 @@
 | 순서 | 일 | 스펙 | 상태 |
 |:-:|---|---|---|
 | 1 | **에이전트 중단(Esc) 감지** | [`AGENT_INTERRUPT_SRS`](./AGENT_INTERRUPT_SRS.md) | 승인됨. **여기서 시작한다** |
-| 2 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 승인됨 |
-| 3 | 일반 에이전트 탭의 세션 복원 | 없음 | SRS 를 새로 쓴다. 인터뷰부터 |
-| 4 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | 승인됨. 묶음 R 시제품부터 |
+| 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | 2026-12-23 사용자 지시로 더했다. 착수할 때 §10 의 A-1·A-2 를 묻는다 |
+| 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 승인됨 |
+| 4 | 일반 에이전트 탭의 세션 복원 | 없음 | SRS 를 새로 쓴다. 인터뷰부터 |
+| 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | 승인됨. 묶음 R 시제품부터 |
 
 ### 1번의 첫 걸음
 
