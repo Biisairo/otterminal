@@ -189,3 +189,25 @@ fn a_tab_less_shell_must_name_the_tab() {
     assert_eq!(ctl(&env, &["todo", "--at", "u-1"]).0, 0);
     assert_eq!(srv.requests().len(), 1);
 }
+
+#[test]
+fn mcp_reads_other_tabs_but_changes_only_its_own() {
+    let srv = TestServer::fixed(200, LIST);
+    let home = tmp();
+    let env = srv.env(home.path());
+    for (name, args) in [
+        ("todo_add", json!({"title": "t", "tab": "u-9"})),
+        (
+            "todo_edit",
+            json!({"item": "i", "rev": 1, "title": "t", "tab": "u-9"}),
+        ),
+        ("todo_move", json!({"item": "i", "tab": "u-9"})),
+        ("todo_remove", json!({"item": "i", "rev": 1, "tab": "u-9"})),
+    ] {
+        let (text, failed) = mcp(&env, name, args);
+        assert!(failed && text.contains("otterctl todo"), "{name} {text}");
+    }
+    assert!(srv.requests().is_empty(), "다른 탭의 목록을 고쳤다");
+    assert!(!mcp(&env, "todo_list", json!({"tab": "u-9"})).1);
+    assert!(!mcp(&env, "todo_add", json!({"title": "t", "tab": "self-tool"})).1);
+}

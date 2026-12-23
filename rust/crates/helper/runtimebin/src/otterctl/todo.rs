@@ -38,6 +38,11 @@ pub(crate) fn tool_op(name: &str) -> Option<&'static str> {
     })
 }
 
+pub(crate) fn other_tab(a: &Args, me: &str) -> bool {
+    a.get("tab")
+        .is_some_and(|t| !t.is_null() && t.as_str().is_none_or(|t| !t.is_empty() && t != me))
+}
+
 fn missing(op: &str, a: &Args) -> Option<&'static str> {
     let has_text = |k: &str| {
         a.get(k)

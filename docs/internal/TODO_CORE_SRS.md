@@ -85,7 +85,7 @@
 - **FR-TDO-66** 세션을 넘기면(FR-TDO-7) 후임 도구로 옮긴다. 후임에게 이미 항목이 있으면 그 앞에 넣는다. 옮겨 온 항목은 넘긴 탭의 에이전트가 추가한 것으로 후임에게 알린다. 받는 쪽이 모르는 항목이 생기지 않게 한다.
 
 - **FR-TDO-67** 누가 고쳤는지는 연결의 발신 탭(`caller_tool_id`)으로 판정한다. 발신 탭을 알 수 없으면 요청에 `Origin` 이 있을 때만(브라우저 화면) 사용자로 보고, 없으면 거절한다. 모르는 이를 사용자로 적지 않는다. 같은 PC 의 프로세스가 `Origin` 을 꾸며 보내는 것은 막지 않는다(D-PSM-11 과 같은 한계).
-- **FR-TDO-68** 도구는 이미 주입하는 MCP 서버 `chat-mcp` 에 `todo_list` · `todo_add` · `todo_edit` · `todo_move` · `todo_remove` 로 둔다. claude 마다 프로세스가 늘지 않는다. `otterctl todo` 와 같은 요청 함수를 쓴다. claude 자체의 할 일 도구는 shim 이 `--disallowedTools` 로 끈다(FR-TDO-53).
+- **FR-TDO-68** 도구는 이미 주입하는 MCP 서버 `chat-mcp` 에 `todo_list` · `todo_add` · `todo_edit` · `todo_move` · `todo_remove` 로 둔다. claude 마다 프로세스가 늘지 않는다. `otterctl todo` 와 같은 요청 함수를 쓴다. MCP 도구는 권한 확인 없이 돌므로 자기 목록만 고친다. 읽기는 다른 탭도 된다. 다른 탭의 목록은 `otterctl todo --at` 으로 고친다. 그 명령은 에이전트의 명령 실행 권한을 거친다. claude 자체의 할 일 도구는 shim 이 `--disallowedTools` 로 끈다(FR-TDO-53).
 
 ### 결정
 

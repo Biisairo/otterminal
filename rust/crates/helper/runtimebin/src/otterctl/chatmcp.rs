@@ -647,14 +647,13 @@ fn todo_tools() -> Vec<ToolDef> {
         ),
         t(
             "todo_add",
-            "Todo 에 항목을 더한다. 응답은 지금 목록이다. 다른 탭의 목록에 더하면 그 에이전트에게 사용자의 지시와 같은 무게로 전한다.",
+            "Todo 에 항목을 더한다. 응답은 지금 목록이다. 다른 탭의 목록은 otterctl todo --at 으로 고친다.",
             schema(
                 &[
                     ("title", text("제목. 한 줄, 200자까지")),
                     ("memo", text("메모(선택)")),
                     after(),
                     ("before", text("이 항목 앞에 넣는다(선택). 없으면 맨 뒤다")),
-                    tab(),
                 ],
                 &["title"],
             ),
@@ -680,7 +679,6 @@ fn todo_tools() -> Vec<ToolDef> {
                     ("assignee", text("맡은 탭(선택)")),
                     ("result", text("결과(선택)")),
                     after(),
-                    tab(),
                 ],
                 &["item", "rev"],
             ),
@@ -695,7 +693,6 @@ fn todo_tools() -> Vec<ToolDef> {
                         "before",
                         text("이 항목 앞으로 옮긴다(선택). 없으면 맨 뒤다"),
                     ),
-                    tab(),
                 ],
                 &["item"],
             ),
@@ -703,7 +700,7 @@ fn todo_tools() -> Vec<ToolDef> {
         t(
             "todo_remove",
             "항목을 지운다.",
-            schema(&[item(), rev(), tab()], &["item", "rev"]),
+            schema(&[item(), rev()], &["item", "rev"]),
         ),
     ]
 }
@@ -911,6 +908,12 @@ impl ChatMcp {
 
     fn todo_tool(&self, op: &str, args: &RawMessage) -> ToolResult {
         let a = json::unmarshal::<todo::Args>(&args.0).unwrap_or_default();
+        if op != "list" && todo::other_tab(&a, &self.tool) {
+            return tool_error(
+                chatwire::CODE_BAD_REQUEST,
+                "이 도구로는 내 목록만 고친다. 다른 탭의 목록은 otterctl todo --at <uuid> 로 고친다",
+            );
+        }
         let r = (self.todo)(op, &a);
         if let Some(e) = r.err {
             return tool_error(chatwire::CODE_BAD_REQUEST, &e);
