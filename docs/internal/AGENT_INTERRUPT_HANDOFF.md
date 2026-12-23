@@ -46,7 +46,7 @@
 - 동작 변경: 터미널 우클릭 메뉴의 본체를 `uiact` 묶음으로 옮겼다. 첫 우클릭만 묶음을 받은 뒤 뜬다.
 - 부팅 JS 는 213바이트 남았다(ko 1,151,287 / 1,151,500).
 
-5번이 끝나면 남는 것은 사용자의 허락이 필요한 실측뿐이다. 마지막 보고에 하지 않은 것(push · 운영 반영 · 이슈 트리 삭제 · 3번과 4번의 실측 · 텔레그램 실측 · HTTPS 문서 두 곳 · `subagentStatusLine` 안내)을 모두 적는다.
+5번이 끝나면 남는 것은 사용자의 허락이 필요한 실측뿐이다. 마지막 보고에 하지 않은 것(push · 운영 반영 · 이슈 트리 삭제 · 3번과 4번의 실측 · 텔레그램 실측 · `subagentStatusLine` 안내)을 모두 적는다.
 
 #### 마지막 보고에 함께 적을 것 (5번에서 한 일)
 
@@ -155,4 +155,4 @@
 
 ## 사용자에게 물을 것
 
-- 문서 두 곳의 HTTPS 설명이 옛 내용이다: `docs/external/getting-started.md:571`("TLS 는 확정된 비목표"), `README.md:121`(평문 HTTP 만 있는 것처럼 설명). 고칠지 답을 받지 못했다.
+- `subagentStatusLine` 을 mod 로 옮길지(조사 2026-12-24, 코드는 고치지 않았다). `$.agent.list()` 의 `AgentInfo` 가 지금 쓰는 값을 모두 준다: `id` · `type` · `taskStatus` · `model` · `effort` · `contextWindowSize` · `tokenCount` · `startTime` · `description`. 이미 싣는 `runtime/assets/agentmod/hooks/register.ts` 에서 약 5초마다 읽어 `otterctl` 로 보내면 된다. mod 를 모르는 옛 claude 를 어떻게 할지 함께 정한다.
