@@ -129,6 +129,8 @@ IEEE 29148 준수. 작성 2026-09-16.
 필드는 **와이어 호환을 위해 남긴다** — 훅이 이미 실어 보내며, 필드를 빼면 훅과
 서버가 어긋난다. 서버가 그것을 **저장하지 않을 뿐**이다.
 
+> **`AGENT_SESSION_RESTORE_SRS` D-ASR-5 로 개정 예정 (2026-12-23)**: 도구마다 마지막 세션 하나를 저장한다. 구현 전까지는 위 내용이 그대로 맞다.
+
 ### FR-AGR-10 — `toolhub.KindAgent` 가 없다
 
 `hub.go` 의 `KindAgent` 상수와 `manager_create.go` · `tool.go` · `persist.go` ·

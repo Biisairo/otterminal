@@ -145,7 +145,7 @@
 
 | 작업 | 결정 |
 |---|---|
-| 일반 에이전트 탭의 세션 복원 | **한다.** `RUN_RECOVERY_SRS` D-RRC-1 이 뒤로 미룬 일이다. FR-TDO-7 과 이어지며, 별도 SRS 를 아직 쓰지 않았다 |
+| 일반 에이전트 탭의 세션 복원 | **한다.** `RUN_RECOVERY_SRS` D-RRC-1 이 뒤로 미룬 일이다. FR-TDO-7 과 이어진다. `AGENT_SESSION_RESTORE_SRS`, 초안 |
 | 명령 표식 | **한다.** `COMMAND_MARKS_SRS`, 승인됨 |
 | 에이전트 중단(Esc) | **한다.** `AGENT_INTERRUPT_SRS`, 승인됨. 자동 진행(§3.3)이 이것에 기댄다 |
 | 새 worktree 준비 자동화(`.env` 복사, 의존성 설치) | 보류. Todo 의 맡기기가 worktree 를 쓰기로 정해지면 다시 본다 |

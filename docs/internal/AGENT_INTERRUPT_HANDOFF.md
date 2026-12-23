@@ -15,8 +15,8 @@
 |:-:|---|---|---|
 | 1 | 에이전트 중단(Esc) 감지 | [`AGENT_INTERRUPT_SRS`](./AGENT_INTERRUPT_SRS.md) | **구현 끝남**(2026-12-23). 결과는 SRS §5.1. FR-AIN-18 도 Todo 의 자동 진행에서 끝났다. 사용자 결정: 중단 뒤의 메시지는 누가 열었든 다음 턴이 끝나면 건넨다(D-AIN-3) |
 | 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | **구현 끝남**(2026-12-23, C 는 `56accb2d`, F 는 그다음 커밋). 결과는 SRS §5.1. 아래 실측이 남았다 |
-| 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | **구현중**. 아래 표를 본다 |
-| 4 | 일반 에이전트 탭의 세션 복원 | 없음 | SRS 를 새로 쓴다. 인터뷰부터 |
+| 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 코드는 모두 끝남(화면 `1a37b68b`). 진짜 claude 실측만 남았고 사용자의 허락을 기다린다. 아래 표를 본다 |
+| 4 | 일반 에이전트 탭의 세션 복원 | [`AGENT_SESSION_RESTORE_SRS`](./AGENT_SESSION_RESTORE_SRS.md) | **다음 일**. SRS 를 썼다(초안, 2026-12-23). 코드는 아직 없다. Test → Code 로 간다. 시작할 때 문서 상태를 `승인·구현중` 으로 바꾼다 |
 | 5 | 명령 표식(OSC 133) | [`COMMAND_MARKS_SRS`](./COMMAND_MARKS_SRS.md) | 승인됨. 묶음 R 시제품부터 |
 
 ### 이번 세션이 할 일 — 3번 Todo 의 나머지
@@ -30,12 +30,21 @@
 | 자동 진행 | FR-TDO-30~33·70~77, `AGENT_INTERRUPT_SRS` FR-AIN-18 | 끝남(`8a3713c1`). 설계는 SRS §3.7 |
 | 맡기기 | FR-TDO-5·6·40~42·80~87 | 끝남(`628f7f24`). 설계는 SRS §3.8 |
 | 화면(탭) | FR-TDO-4·23·90~96 | 끝남. 설계는 SRS §3.9 |
-| 진짜 claude 실측 | V-TDO-2·4·5, FR-TDO-53, FR-TDO-32 의 횟수(`STILL_MAX`), `todo delegate` 의 처음부터 끝까지 | **다음 일**. 2번의 남은 실측 1번을 함께 잰다 |
+| 진짜 claude 실측 | V-TDO-2·4·5, FR-TDO-53, FR-TDO-32 의 횟수(`STILL_MAX`), `todo delegate` 의 처음부터 끝까지 | 막힘(아래 인용문). 2번의 남은 실측 1번을 함께 잰다 |
+
+> 실측은 2026-12-23 에 시작하지 못했다. 격리 인스턴스의 `tool-home` 에 사용자의 로그인 정보(`~/.claude` · `~/.claude.json` · `~/Library`)를 잇는 명령이 권한 확인을 기다리다 2시간 제한에 걸렸다. 사용자가 이 연결을 허락한 뒤에 한다. 다른 길로 돌아가지 않는다. 그동안 4번을 먼저 한다.
 
 1. `TODO_CORE_SRS` 전체를 읽는다. 구현과 맞춰 두었다. §3.6 이 지금 설계다.
 2. (끝남) 화면. 열린 화면은 토픽 `todo:<도구 id>` 를 구독하고, 저장소의 `on_change` 한 자리가 모든 변경을 알린다.
 3. 격리 인스턴스에서 진짜 claude 로 잰다. 할 일 탭을 함께 열어 `waiting`(`turn`·`stopped`·`unlinked`)이 사실과 맞는지, 맡은 이의 이름과 그 탭으로 가기가 되는지도 본다. `otterctl todo delegate` 는 가짜 서버로만 확인했다. 새 탭 열기 · 기동 · 첫 전달 · 완료 보고 · 탭 닫기 · claude 만 종료 · `/clear` 를 모두 본다. 자동 진행의 상한 `STILL_MAX`(지금 3)도 여기서 정한다.
-4. Spec → Test → Code 로 하고, 끝나면 짧게 보고한 뒤 4번으로 간다.
+4. 실측을 기다리지 않고 4번을 먼저 한다. 4번이 끝나면 5번이다.
+
+### 4번을 시작할 때
+
+- `AGENT_SESSION_RESTORE_SRS` 전체를 읽는다. 조사는 §2 에 있으므로 다시 하지 않아도 된다.
+- 차례: 저장소(새 파일 `agent-sessions.json`, `domain/todo/src/store.rs` 가 본보기) → `runs_context.rs` 의 `api_run_context` 에서 기록(열린 Run 이 없어 일찍 돌아가는 자리보다 앞) → 정리(`runs_close.rs` `reap_tick`) → `closed` 판정(`todos_api.rs` `watch_worker_exit`) → 종단(`runs_recover.rs` `recover_one` 을 다시 쓴다) → `otterctl session` → 탭 메뉴와 팔레트.
+- 탭 메뉴에 항목을 더하면 `e2e/ux-consistency.spec.ts` 의 TC-UXC-8 목록도 고친다.
+- 격리 실측 재료: `/private/tmp/otter-tdo`(`otterminal-tdo` 는 `1a37b68b` 의 빌드, `br.mjs` · `key.mjs` 는 만들지 못했다). 인스턴스는 내렸다. 로그인 정보는 잇지 않았다.
 
 코드: `domain/todo`(저장소 · 변경 합치기 · 전달 글, `delegate.rs` 는 맡긴 두 항목의 이음), `httpapi/src/todos_api.rs`(종단 · 정리 · 붙여넣기), `httpapi/src/inbox.rs`(`take_todo` · `TodoFlight` · `end_turn`), `httpapi/src/todopace.rs`(이어 갈지와 멈출지의 판정, `STILL_MAX`), `runtimebin/src/otterctl/todo.rs`(CLI 와 MCP 가 함께 쓰는 `call`), `otterctl/chatmcp.rs`(`todo_tools`). 화면은 `web/js/ui/todo-tabs.js`(부팅 쪽, 탭 열기) · `todo-view.js` · `todo-form.js` · `todo-model.js`(묶음 `[todo]`), 토픽은 `httpapi/src/state_topics.rs`(`wire_todo_topic`)다.
 
