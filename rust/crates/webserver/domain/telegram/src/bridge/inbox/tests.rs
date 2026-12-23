@@ -744,3 +744,34 @@ async fn edits_elsewhere_are_ignored() {
     r.tg_edit(msg(ME, THREAD, "꺼짐")).await;
     assert!(r.calls().is_empty(), "{:?}", r.methods());
 }
+
+/// UX_RUN_TELEGRAM_SRS FR-URT-44: 방에 닿은 글에는 반응을 단다. 닿지 못한 글에는 달지 않는다.
+#[tokio::test]
+async fn delivered_message_gets_reaction() {
+    let r = ready(true).await;
+    r.tg_msg(msg(ME, THREAD, "안녕")).await;
+    let got: Vec<Value> = r
+        .calls()
+        .into_iter()
+        .filter(|c| c.method == "setMessageReaction")
+        .map(|c| c.body)
+        .collect();
+    assert_eq!(
+        got,
+        [json!({"chat_id": ME, "message_id": 900, "reaction": [{"type": "emoji", "emoji": "👀"}]})]
+    );
+}
+
+/// UX_RUN_TELEGRAM_SRS FR-URT-44: 반응을 달지 못해도 전송은 성공이고 토픽에 답하지 않는다.
+#[tokio::test]
+async fn failed_reaction_stays_silent() {
+    let r = ready(true).await;
+    r.fail(
+        "setMessageReaction",
+        400,
+        r#"{"ok":false,"error_code":400,"description":"Bad Request: REACTION_INVALID"}"#,
+    );
+    r.tg_msg(msg(ME, THREAD, "안녕")).await;
+    assert!(r.methods().iter().any(|m| m == "setMessageReaction"));
+    assert!(r.replies().is_empty());
+}

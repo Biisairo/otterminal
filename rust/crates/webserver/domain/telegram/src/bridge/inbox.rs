@@ -18,6 +18,8 @@ use crate::posts::POSTS_MAX;
 use crate::render::esc;
 use crate::texts::Texts;
 
+const SEEN_EMOJI: &str = "👀";
+
 pub(super) struct Outgoing {
     pub(super) room: String,
     pub(super) text: String,
@@ -288,6 +290,7 @@ impl Bridge {
     pub(super) async fn send_room(&self, c: &Config, m: &Message, out: Outgoing) -> bool {
         let host = Arc::clone(&self.host);
         let (room, msgs) = (out.room.clone(), out.msgs.clone());
+        let react_to = msgs.first().copied();
         let res = tokio::task::spawn_blocking(move || {
             host.chat_send(&out.room, &out.text, &out.call, &out.reply, &out.images)
         })
@@ -300,7 +303,16 @@ impl Bridge {
         for msg in msgs {
             self.posts.remember(&room, msg, &id, "");
         }
+        self.react(c, m.chat.id, react_to).await;
         true
+    }
+
+    async fn react(&self, c: &Config, chat: i64, msg: Option<i64>) {
+        let Some(msg) = msg else { return };
+        let p = json!({"chat_id": chat, "message_id": msg, "reaction": [{"type": "emoji", "emoji": SEEN_EMOJI}]});
+        if let Err(e) = self.call(c, "setMessageReaction", &p).await {
+            infof!(None, "telegram: 반응을 달지 못했다: {e}");
+        }
     }
 
     pub(super) async fn thread_reply(&self, c: &Config, m: &Message, text: &str) {
