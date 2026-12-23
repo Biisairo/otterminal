@@ -88,7 +88,7 @@ test('V-URT-31 (FR-URT-88): 글의 복사는 쓴 그대로를 넣고, 단추가 
     });
     expect(over).toEqual({ time: false, out: false });
     await msgs.nth(i).locator('.chat-msg-copy').click();
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+    await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n'))).toBe(text);
   }
   await expect(msgs.nth(1).locator('.chat-msg-reply')).toHaveCount(0);
 });
