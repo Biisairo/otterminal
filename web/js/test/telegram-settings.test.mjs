@@ -14,6 +14,10 @@ function el() {
   return {
     value: '', textContent: '', hidden: false, checked: false, children: [],
     append(...c) { this.children.push(...c) },
+    after(...c) { this.next = c },
+    setAttribute(k, v) { this[k] = v },
+    removeAttribute(k) { delete this[k] },
+    classList: { toggle() {} },
     addEventListener: (type, fn) => { h[type] = fn },
     fire: (type, e) => h[type](e),
   };
@@ -38,6 +42,8 @@ function setup() {
       document: { getElementById: (id) => dom[id] || null, activeElement: null },
       domEl: (tag, cls, text) => Object.assign(el(), { tag, className: cls, textContent: text || '' }),
       statusRun: async (_el, _msgs, fn) => fn(),
+      UIKit: { button: (o) => Object.assign(el(), { id: '', label: o.label, title: o.title, click: o.onClick }) },
+      ClipboardWriter: { write: async (text) => { calls.push(['COPY', text]); return true } },
       apiGet: async (p) => reply('GET', p),
       apiPut: async (p, b) => reply('PUT', p, b),
       apiPost: async (p, b) => reply('POST', p, b),
@@ -104,6 +110,41 @@ test('등록 코드는 만든 응답에서만 보이고, 등록이 끝나면 거
   assert.equal(dom['tg-pair-code'].value, '');
   assert.equal(dom['tg-account'].textContent, 'tg.paired');
   assert.equal(dom['tg-unpair'].hidden, false);
+});
+
+test('등록 코드 — 봇 열기 링크와 명령 복사가 코드와 함께 서고 함께 걷힌다', async () => {
+  const { app, dom, calls, replies } = setup();
+  const exp = new Date(Date.now() + 600_000).toISOString();
+  const row = dom['tg-pair-box'].next[0];
+  const [open, copy] = row.children;
+  assert.equal(row.hidden, true);
+  app._tg = view({ tokenSet: true, botName: 'good_bot' });
+  replies['POST /api/telegram/pair'] = { ok: true, status: 200, data: { code: '123456', expires: exp } };
+  dom['tg-pair-make'].fire('click');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(row.hidden, false);
+  assert.equal(open.hidden, false);
+  assert.equal(open.href, 'https://t.me/good_bot?start=123456');
+  assert.equal(open.target, '_blank');
+  assert.equal(open.rel, 'noopener noreferrer');
+  await copy.click();
+  assert.deepEqual(calls.at(-1), ['COPY', '/pair 123456']);
+
+  app.settings.section('telegram')._tgApply({ ok: true, data: view({ tokenSet: true, botName: 'good_bot', paired: true }) });
+  assert.equal(row.hidden, true);
+  assert.equal(open.href, undefined, '걷은 뒤에 코드가 링크에 남지 않는다');
+});
+
+test('등록 코드 — 봇 이름을 모르면 봇 열기를 보이지 않는다', async () => {
+  const { app, dom, replies } = setup();
+  const exp = new Date(Date.now() + 600_000).toISOString();
+  app._tg = view({ tokenSet: true });
+  replies['POST /api/telegram/pair'] = { ok: true, status: 200, data: { code: '123456', expires: exp } };
+  dom['tg-pair-make'].fire('click');
+  await new Promise((r) => setImmediate(r));
+  const row = dom['tg-pair-box'].next[0];
+  assert.equal(row.hidden, false);
+  assert.equal(row.children[0].hidden, true);
 });
 
 // ISSUE_TREE_CHAT_SRS FR-TGT-1: 채팅 토픽 켜기. 전제가 없으면 막히고, 바꾸면 PUT /api/telegram/topics 다.

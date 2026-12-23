@@ -83,6 +83,12 @@ I18N.register('ko', {
   'tg.topics_out': '켜면 방 이름 · 목적 · 참가자 표시 이름 · 글 본문이 Telegram 서버로 나갑니다. 회사 자료가 든 채팅은 정보보호팀 승인을 받은 뒤에 켜세요.',
   'tg.read_fail': 'Telegram 설정을 읽지 못했습니다',
   'tg.pair_fail': '등록 코드를 만들지 못했습니다',
+  'tg.pair_open': '봇 열기',
+  'tg.pair_open_title': 'Telegram 에서 봇을 열고 등록 코드를 넘깁니다',
+  'tg.pair_copy': '명령 복사',
+  'tg.pair_copy_title': '등록 명령을 복사합니다',
+  'tg.pair_copied': '복사했습니다',
+  'tg.pair_copy_fail': '복사하지 못했습니다',
 
   // ── keys ──
   'keys.group_ed_edit': '편집기 편집',

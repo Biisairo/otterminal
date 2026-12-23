@@ -634,7 +634,7 @@ I18N.register('en', {
   'html.tg_pair_make_title': 'Create a registration code',
   'html.tg_unpair': 'Remove',
   'html.tg_unpair_title': 'Remove the allowed account',
-  'html.tg_pair_hint': 'A code works once, for 10 minutes. Send it as-is to the bot; the sender becomes the allowed account. There is one allowed account, and messages from anyone else get no answer.',
+  'html.tg_pair_hint': 'A code works once, for 10 minutes. Press [Open bot] and then Start, or send the command as-is to the bot; that account becomes the allowed account. There is one allowed account. Anyone else gets only registration answers, and only while a code is live.',
   'html.tg_sec_notify': 'Notifications',
   'html.tg_silence': 'Quiet time after PC input (min)',
   'html.tg_silence_save_title': 'Save the quiet time',

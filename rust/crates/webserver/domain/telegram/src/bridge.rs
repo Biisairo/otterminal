@@ -132,6 +132,12 @@ const HTTP_TOO_MANY: i64 = 429;
 const CHAT_UNSUPPORTED: &str = "chat unsupported";
 pub(crate) const UNSUPPORTED_BUTTON: &str = "지원하지 않는 버튼입니다.";
 const HTTP_BAD_REQUEST: i64 = 400;
+const PAIR_COMMAND: &str = "/pair";
+const START_COMMAND: &str = "/start";
+const PRIVATE_CHAT: &str = "private";
+pub(crate) const PAIR_WRONG: &str = "코드가 틀렸거나 지났습니다.";
+pub(crate) const START_HINT: &str =
+    "PC 의 설정 ▸ Telegram 에 보이는 /pair 명령을 그대로 보내면 등록됩니다.";
 
 /// 알림 재전송 전의 기다림. 시험은 자지 않는 것으로 바꾼다.
 pub(crate) type SleepFn =
@@ -578,9 +584,11 @@ impl Bridge {
             return;
         };
         let from_id = from.id;
+        let owner = c.user_id != 0 && from_id == c.user_id;
         // 짝맞춤은 등록 전에도 받는다 (FR-TGB-11).
-        if let Some(code) = m.text.trim().strip_prefix("/pair") {
-            if self.pair.redeem(code.trim()) {
+        if let Some(code) = pair_code(&m.text, owner) {
+            let live = self.pair.pending().is_some();
+            if self.pair.redeem(code) {
                 if let Err(e) = self.st.set_user(from_id) {
                     infof!(None, "telegram: 짝맞춤 저장 실패 from={from_id}: {e}");
                     self.reply(
@@ -609,13 +617,18 @@ impl Bridge {
                 return;
             }
             infof!(None, "telegram: 짝맞춤 실패 from={from_id}");
-            if from_id == c.user_id {
-                self.reply(&c, &m, "코드가 틀렸거나 지났습니다.").await;
+            if owner || (live && m.chat.kind == PRIVATE_CHAT) {
+                let text = if code.is_empty() {
+                    START_HINT
+                } else {
+                    PAIR_WRONG
+                };
+                self.reply(&c, &m, text).await;
             }
             return;
         }
         // 허용 계정이 아니면 답하지 않는다. 판정은 보낸 사람이다 (FR-TGB-12·13).
-        if c.user_id == 0 || from_id != c.user_id {
+        if !owner {
             infof!(
                 None,
                 "telegram: 등록되지 않은 사람의 message 를 버렸다 from={from_id}"
@@ -824,6 +837,16 @@ impl Bridge {
             None => false,
         }
     }
+}
+
+fn pair_code(text: &str, owner: bool) -> Option<&str> {
+    let text = text.trim();
+    if let Some(code) = text.strip_prefix(PAIR_COMMAND) {
+        return Some(code.trim());
+    }
+    let (command, code) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+    let code = code.trim();
+    (command == START_COMMAND && !(owner && code.is_empty())).then_some(code)
 }
 
 async fn sleep_ctx(cancel: &CancellationToken, d: Duration) -> bool {

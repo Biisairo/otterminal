@@ -661,7 +661,7 @@ I18N.register('ko', {
   'html.tg_pair_make_title': '허용 계정 등록 코드를 만듭니다',
   'html.tg_unpair': '해제',
   'html.tg_unpair_title': '허용 계정을 지웁니다',
-  'html.tg_pair_hint': '코드는 10분 동안 한 번 씁니다. 봇과의 대화에 그대로 보내면 보낸 계정이 허용 계정이 됩니다. 허용 계정은 하나이고, 다른 사람의 메시지에는 답하지 않습니다.',
+  'html.tg_pair_hint': '코드는 10분 동안 한 번 씁니다. [봇 열기] 로 봇을 열고 시작을 누르거나, 명령을 봇과의 대화에 그대로 보내면 그 계정이 허용 계정이 됩니다. 허용 계정은 하나입니다. 다른 사람에게는 코드가 살아 있는 동안 등록에 관한 답만 합니다.',
   'html.tg_sec_notify': '알림',
   'html.tg_silence': 'PC 입력 뒤 무음 시간(분)',
   'html.tg_silence_save_title': '무음 시간을 저장합니다',

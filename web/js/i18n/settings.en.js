@@ -82,6 +82,12 @@ I18N.register('en', {
   'tg.topics_out': 'When on, room names, purposes, participant display names and message text go to the Telegram servers. Get approval from your security team before you turn it on for chats with company data.',
   'tg.read_fail': 'Could not read Telegram settings',
   'tg.pair_fail': 'Could not create a code',
+  'tg.pair_open': 'Open bot',
+  'tg.pair_open_title': 'Open the bot in Telegram and hand over the code',
+  'tg.pair_copy': 'Copy command',
+  'tg.pair_copy_title': 'Copy the registration command',
+  'tg.pair_copied': 'Copied',
+  'tg.pair_copy_fail': 'Could not copy',
 
   // ── keys ──
   'keys.group_ed_edit': 'Editor editing',

@@ -378,6 +378,101 @@ async fn pair_wrong_code_from_owner_replies() {
 }
 
 #[tokio::test]
+async fn start_with_code_pairs() {
+    let r = rig().await;
+    r.st.set_user(0).unwrap();
+    let (code, _) = r.b.pairing().issue();
+    r.msg(77, &format!("/start {code}")).await;
+    assert_eq!(r.st.config().user_id, 77);
+    let c = last(&r.tg, "sendMessage").unwrap();
+    assert_eq!(c.body["chat_id"], 77);
+    assert_eq!(
+        c.body["text"],
+        "등록했습니다. 이제 이 대화방으로 알림을 보냅니다."
+    );
+}
+
+#[tokio::test]
+async fn stranger_without_live_code_gets_no_answer() {
+    let r = rig().await;
+    for text in ["/start", "/start 123456", "/pair 123456", "/started"] {
+        r.msg(77, text).await;
+    }
+    assert!(
+        methods(&r.tg).is_empty(),
+        "코드가 없는데 모르는 사람에게 답했다"
+    );
+}
+
+#[tokio::test]
+async fn stranger_gets_one_sentence_while_code_lives() {
+    let r = rig().await;
+    r.st.set_user(0).unwrap();
+    r.b.pairing().issue();
+    r.msg(77, "/start").await;
+    let c = last(&r.tg, "sendMessage").expect("빈 /start 에 답하지 않았다");
+    assert_eq!(c.body["chat_id"], 77);
+    assert_eq!(c.body["text"], START_HINT);
+    for (n, text) in ["/pair 1", "/start 1"].into_iter().enumerate() {
+        r.msg(77, text).await;
+        assert_eq!(r.sends(), n + 2, "{text}");
+        let c = last(&r.tg, "sendMessage").unwrap();
+        assert_eq!(c.body["text"], PAIR_WRONG);
+    }
+    r.msg(77, "hello").await;
+    r.msg(77, "/started").await;
+    assert_eq!(r.sends(), 3, "등록과 무관한 글에 답했다");
+}
+
+#[tokio::test]
+async fn stranger_answers_stop_after_five_tries() {
+    let r = rig().await;
+    r.st.set_user(0).unwrap();
+    let (code, _) = r.b.pairing().issue();
+    for _ in 0..crate::pair::PAIR_MAX_FAILS + 2 {
+        r.msg(77, "/start").await;
+    }
+    assert_eq!(r.sends(), crate::pair::PAIR_MAX_FAILS as usize);
+    r.msg(77, &format!("/start {code}")).await;
+    assert_eq!(r.st.config().user_id, 0, "버린 코드로 등록됐다");
+}
+
+#[tokio::test]
+async fn stranger_in_group_gets_no_answer() {
+    let r = rig().await;
+    r.b.pairing().issue();
+    r.b.handle_update(Update {
+        message: Some(Message {
+            from: Some(User {
+                id: 77,
+                ..User::default()
+            }),
+            chat: Chat {
+                id: -100,
+                kind: "group".into(),
+            },
+            text: "/start".into(),
+            ..Message::default()
+        }),
+        ..Update::default()
+    })
+    .await;
+    assert!(methods(&r.tg).is_empty());
+}
+
+#[tokio::test]
+async fn owner_bare_start_keeps_code() {
+    let r = rig().await;
+    let (code, _) = r.b.pairing().issue();
+    for _ in 0..crate::pair::PAIR_MAX_FAILS {
+        r.msg(ME, "/start").await;
+    }
+    let c = last(&r.tg, "sendMessage").unwrap();
+    assert!(c.body["text"].as_str().unwrap().contains("알림만"));
+    assert!(r.b.pairing().redeem(&code), "빈 /start 가 코드를 버렸다");
+}
+
+#[tokio::test]
 async fn pair_save_failure_replies() {
     let r = rig().await;
     r.st.set_user(0).unwrap();

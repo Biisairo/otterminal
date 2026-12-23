@@ -9,6 +9,8 @@
  * 판정(`settings-save-state.js`)이 읽으므로 App 에 남는다(FR-FES-5).
  */
 
+const TG_LINK_BASE='https://t.me/';
+
 class TelegramSection extends SettingsSection {
   constructor(app){ super(app,'telegram') }
 
@@ -40,6 +42,34 @@ class TelegramSection extends SettingsSection {
     box.hidden=!this._tgPair;
     document.getElementById('tg-pair-code').value=this._tgPair?'/pair '+this._tgPair.code:'';
     document.getElementById('tg-pair-remain').textContent=this._tgPair?left:'';
+    this._tgPairActsPaint();
+  }
+
+  _tgPairActsPaint(){
+    if(!this._tgPairActs) return;
+    const bot=this._tgPair&&this.app._tg?this.app._tg.botName:'';
+    this._tgPairActs.hidden=!this._tgPair;
+    this._tgPairOpen.hidden=!bot;
+    if(bot) this._tgPairOpen.href=TG_LINK_BASE+encodeURIComponent(bot)+'?start='+encodeURIComponent(this._tgPair.code);
+    else this._tgPairOpen.removeAttribute('href');
+  }
+
+  _tgPairBuild(){
+    const pairSt=document.getElementById('tg-pair-status');
+    const open=domEl('a','ui-btn',t('tg.pair_open'));
+    open.target='_blank'; open.rel='noopener noreferrer'; open.title=t('tg.pair_open_title');
+    const copy=UIKit.button({label:t('tg.pair_copy'),title:t('tg.pair_copy_title'),onClick:async()=>{
+      const cmd=document.getElementById('tg-pair-code').value;
+      if(!cmd) return;
+      const ok=await ClipboardWriter.write(cmd);
+      pairSt.classList.toggle('err',!ok);
+      pairSt.textContent=ok?t('tg.pair_copied'):t('tg.pair_copy_fail');
+    }});
+    const row=domEl('div','set-row');
+    row.id='tg-pair-acts'; row.hidden=true;
+    row.append(open,copy);
+    document.getElementById('tg-pair-box').after(row);
+    this._tgPairActs=row; this._tgPairOpen=open;
   }
 
   async _tgRead(){
@@ -87,6 +117,7 @@ class TelegramSection extends SettingsSection {
       });
     });
     const pairSt=document.getElementById('tg-pair-status');
+    this._tgPairBuild();
     this.listen(document.getElementById('tg-pair-make'),'click',()=>statusRun(pairSt,{fail:t('tg.pair_fail')},async()=>{
       const r=await apiPost('/api/telegram/pair',{});
       if(r.ok&&r.data){
