@@ -20,11 +20,13 @@ const CHAT_THUMB_QUALITY=0.7;
 
 const CHAT_HISTORY_PAGE=50;
 const CHAT_OLDER_EDGE_PX=48;
+const CHAT_END_PX=4;
 const CHAT_QUOTE_CHARS=80;
 const CHAT_QUOTE_GONE=Object.freeze({gone:true});
 
 const TIP_CHAT_REPLY=t('chat.tip_reply');
 const TIP_CHAT_REPLY_CANCEL=t('chat.tip_reply_cancel');
+const TIP_CHAT_FRESH=t('chat.tip_fresh');
 const TIP_CHAT_ATTACH=t('chat.tip_attach');
 const TIP_CHAT_SEND=t('chat.tip_send');
 const TIP_CHAT_JOIN=t('chat.tip_join');

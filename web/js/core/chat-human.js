@@ -78,6 +78,14 @@ class ChatHuman extends Controller {
     this.app.chat.window._chatOpenTab(room.id);
   }
 
+  _chatRowLast(roomId){
+    const m=this.app.chat._chatS().last(roomId);
+    if(!m) return null;
+    const d=domEl('div','chat-row-sub chat-row-last');
+    d.append(domEl('span','chat-row-last-text',chatSnippet(m.text)||t('chat.reply_image')),domEl('span','chat-row-last-at',chatRowTime(m.at,Date.now())));
+    return d;
+  }
+
   _chatHelper(){ return !!(this.app._chat&&this.app._chat.helper) }
 
   _chatRoomSel(){
@@ -151,7 +159,7 @@ class ChatHuman extends Controller {
 
   _chatKillAsk(ids){
     const me=this.app.chat._chatMe(),meId=me&&me.id;
-    const names=ids.map(id=>{ const r=this.app.chat._chatRoom(id); return '#'+(r?chatRoomTitle(r,meId):chatShortId(id)) });
+    const names=ids.map(id=>{ const r=this.app.chat._chatRoom(id); return r?chatRoomTitle(r,meId):'#'+chatShortId(id) });
     return this._chatCmdAsk('kill',{rooms:ids},chatCmdText('kill',names));
   }
 

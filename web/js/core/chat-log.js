@@ -67,6 +67,10 @@ function chatInitial(label){
   return c?c.toUpperCase():'?';
 }
 
+function chatRowTime(ms,now){
+  return chatDayKey(ms)===chatDayKey(now)?chatClock(ms):new Date(ms||0).toLocaleDateString(I18N.locale,{month:'numeric',day:'numeric'});
+}
+
 /** 앞 글 prev 뒤에 m 을 놓을 때 날짜 구분선(day)과 묶음 머리(head)가 필요한가. */
 function chatMsgPlace(prev,m){
   const day=!prev||chatDayKey(prev.at)!==chatDayKey(m.at);

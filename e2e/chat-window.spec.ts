@@ -93,7 +93,7 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await expect.poll(() => activeType(page)).toBe('chat');
     await expect(page.locator('#area .chat-view').first()).toBeVisible();
   });
-  test('AU-12: 채팅 목록 — 온라인이 비면 빈 문구, 참가자 수 열이 ⋯ 와 상관없이 맞고 UI 글꼴이다. 글 없는 방은 빈 상태 한 줄', async ({ page }) => {
+  test('AU-12: 채팅 목록 — 온라인이 비면 빈 문구, 이름 칸의 폭이 ⋯ 와 상관없이 같고 둘째 줄은 UI 글꼴이다. 글 없는 방은 빈 상태 한 줄', async ({ page }) => {
     await mockChat(page);
     await waitForInit(page);
     await chatTab(page).click();
@@ -102,14 +102,21 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await expect(panel.locator('.chat-none', { hasText: noOnline })).toBeVisible();
     const rows = panel.locator('.chat-room:not(.chat-mine)');
     await expect(rows).toHaveCount(2);
+    await page.evaluate(() => {
+      const c = (window as any).app.chat;
+      for (const room of ['r1', 'r2']) c._chatS().add(room, { id: room + 'm', room, from: 'x-a', fromLabel: 'mac/a', text: 'hi', at: Date.now() }, true);
+      c.window._chatRepaint();
+    });
+    await expect(rows.locator('.chat-row-last')).toHaveCount(2);
     const got = await rows.evaluateAll((els) => els.map((r) => {
-      const sub = r.querySelector('.chat-row-sub') as HTMLElement;
+      const sub = r.querySelector('.chat-row-last') as HTMLElement;
       const name = r.querySelector('.chat-row-name') as HTMLElement;
       return { right: sub.getBoundingClientRect().right, font: getComputedStyle(sub).fontFamily, nameFont: getComputedStyle(name).fontFamily };
     }));
     expect(Math.abs(got[0].right - got[1].right)).toBeLessThan(1);
     for (const g of got) expect(g.font).toBe(g.nameFont);
-    await rows.filter({ hasText: '#ops' }).click();
+    await page.evaluate(() => { (window as any).app.chat._chatS().rooms.delete('r1') });
+    await rows.and(page.locator('[data-room="r1"]')).click();
     await expect(chatTabs(page)).toHaveCount(1);
     const empty = page.locator('#area .chat-log-empty');
     await expect(empty).toBeVisible();

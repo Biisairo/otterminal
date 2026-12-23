@@ -73,6 +73,12 @@ class ChatViews extends Controller {
     const boxOf=this._chatLogTops(v);
     const top=chatResumeTop(v.drawn,this.app.chat._chatS().markOf(v.roomId),i=>boxOf(i)[0]);
     v.log.scrollTop=top===null?v.log.scrollHeight:top;
+    this._chatFresh(v);
+  }
+
+  _chatFresh(v){
+    const me=this.app.chat._chatMe();
+    chatFreshPaint(v,this.app.chat._chatS(),me&&me.id);
   }
 
   /** 렌더러가 생명주기에 넘길 그 탭·칸의 뷰 (`chatViewEl` 뒤에 부른다). */
@@ -121,10 +127,10 @@ class ChatViews extends Controller {
     const main=domEl('div','chat-main');
     v.log=document.createElement('div');
     v.log.className='chat-log ui-scroll';
-    v.log.addEventListener('scroll',()=>{ if(v.log.scrollTop<CHAT_OLDER_EDGE_PX) this._chatOlderView(v) });
+    v.log.addEventListener('scroll',()=>{ this._chatFresh(v); if(v.log.scrollTop<CHAT_OLDER_EDGE_PX) this._chatOlderView(v) });
     v.people=document.createElement('div');
     v.people.className='chat-people ui-scroll';
-    main.append(v.log,v.people);
+    main.append(chatFreshWire(v),v.people);
     const foot=domEl('div','chat-foot');
     v.note=domEl('div','chat-note');
     v.replyBar=domEl('div','chat-reply-bar');
@@ -354,7 +360,7 @@ class ChatViews extends Controller {
     const list=this.app.chat._chatS().list(v.roomId);
     const r=this.app.chat._chatRoom(v.roomId),people=(r&&r.people)||[];
     const same=v.drawn.length<=list.length&&v.drawn.every((m,i)=>m===list[i]);
-    const atEnd=v.log.scrollHeight-v.log.scrollTop-v.log.clientHeight<4;
+    const atEnd=chatAtEnd(v.log),keep=same||atEnd?null:this._chatLogMark(v);
     if(!same){ v.log.replaceChildren(); v.drawn=[]; v.els=[] }
     if(!list.length){ if(!this._chatLogEmpty(v).isConnected) v.log.appendChild(v.logEmpty) }
     else if(v.logEmpty) v.logEmpty.remove();
@@ -367,7 +373,9 @@ class ChatViews extends Controller {
       v.drawn.push(m);
       v.els.push(el);
     }
-    if(atEnd||!same) v.log.scrollTop=v.log.scrollHeight;
+    if(keep) v.log.scrollTop=chatResumeTop(v.drawn,keep,i=>this._chatLogTops(v)(i)[0]);
+    else if(atEnd||!same) v.log.scrollTop=v.log.scrollHeight;
+    this._chatFresh(v);
     if(v.quoteWant.length) this._chatQuoteLoad(v.roomId,v.quoteWant).then(ok=>{ if(ok) this._chatQuoteRefresh(v,meId) });
   }
 

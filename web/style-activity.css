@@ -144,6 +144,11 @@ body:not(.mobile) #agents-handle{display:block}
 .chat-row-icon{flex:none;color:var(--text-muted)}
 .chat-row-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-row-sub{flex:none;font-size:var(--fs-sm);color:var(--text-hint);font-family:var(--mono)}
+.chat-row-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.chat-row-main .chat-row-name{flex:none}
+.chat-row-last{display:flex;gap:var(--sp-3);min-width:0;font-family:inherit}
+.chat-row-last-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-row-last-at{flex:none;font-variant-numeric:tabular-nums}
 .chat-row-n{flex:none}.chat-node{display:flex;align-items:baseline;gap:var(--sp-3);padding:var(--sp-2) var(--sp-5);font-size:var(--fs-sm);font-weight:600;color:var(--text-muted)}
 .chat-node-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-node-low{flex:none;font-weight:400;color:var(--attn-text)}

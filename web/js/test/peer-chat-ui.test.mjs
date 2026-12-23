@@ -268,6 +268,7 @@ test('채팅 저장소: 알람은 안 읽은 수와 따로 꺼지지 않는다 �
 test('FR-CAL-15: 알람이 걸린 방 행에는 attn 이 붙는다', () => {
   const app = alarmRig();
   app.chat._onChatMessage({ msg: { id: 'm1', room: 'r2', text: 'a' } });
+  app.chat.human._chatRowLast = () => null;
   const row = (id) => app.chat._chatRoomRowEl({ id, kind: 'group', name: id, members: 1, joined: false }, 'me').className;
   assert.match(row('r2'), /\battn\b/);
   assert.doesNotMatch(row('r1'), /\battn\b/);

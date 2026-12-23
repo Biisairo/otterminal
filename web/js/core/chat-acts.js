@@ -4,3 +4,22 @@ function chatMsgActs(m,{onReply}){
     onClick:e=>{ e.stopPropagation(); onReply() }}));
   return d;
 }
+
+function chatAtEnd(log){ return log.scrollHeight-log.scrollTop-log.clientHeight<CHAT_END_PX }
+
+function chatFreshWire(v){
+  v.fresh=UIKit.button({icon:'arrow-down',label:t('chat.fresh_n',{n:0}),title:TIP_CHAT_FRESH,kind:'primary',size:'sm',cls:'chat-fresh',
+    onClick:e=>{ e.stopPropagation(); v.log.scrollTop=v.log.scrollHeight }});
+  v.fresh.hidden=true;
+  const box=domEl('div','chat-log-box');
+  box.append(v.log,v.fresh);
+  return box;
+}
+
+function chatFreshPaint(v,store,meId){
+  if(!v.log.clientHeight) return;
+  if(chatAtEnd(v.log)) store.see(v.roomId);
+  const n=store.fresh(v.roomId,meId);
+  v.fresh.hidden=!n;
+  if(n) v.fresh.querySelector('.ui-btn-label').textContent=t('chat.fresh_n',{n});
+}

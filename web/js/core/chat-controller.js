@@ -80,6 +80,7 @@ class ChatController extends Controller {
     const r=await apiPost('/api/chat/history',{room:roomId});
     if(!r.ok){ this._chatHistDone.delete(roomId); return }
     if(!this._chatS().merge(roomId,r.data&&r.data.messages)) return;
+    this.window._chatRepaint();
     this.app.chat.views?._chatViewsPaint(roomId);
   }
 
@@ -138,7 +139,7 @@ class ChatController extends Controller {
 
   // ── 채팅 목록 (FR-PCH-83 → CHAT_WINDOW_SRS FR-CW-21: 메인 패널의 `채팅` 탭) ──
 
-  /** 들어간 방 먼저, 그다음 이름 순이다. */
+  /** 새 글이 온 방 먼저, 글이 없는 방은 이름 순이다 (UX_RUN_TELEGRAM_SRS FR-URT-85). */
   _chatItems(){
     const c=this.app._chat;
     if(!c) return [];
@@ -146,7 +147,7 @@ class ChatController extends Controller {
     const me=this._chatMe(),meId=me&&me.id;
     const out=[{t:'row',sec:'chats',id:'act',el:this._chatActEl()},
       {t:'row',sec:'chats',id:'h-rooms',el:domEl('div','chat-sub-h',t('chat.rooms'))}];
-    const groups=chatListGroups(this._chatRooms(),meId);
+    const groups=chatListGroups(this._chatRooms(),meId,id=>this._chatS().last(id)?.at||0);
     this._chatRoomOrder=groups.open.map(r=>r.id).concat(groups.mine.filter(r=>r.kind==='direct').map(r=>r.id));
     if(!groups.open.length) out.push({t:'row',sec:'chats',id:'no-rooms',el:domEl('div','ui-empty chat-none',t('chat.no_rooms'))});
     for(const r of groups.open) out.push({t:'row',sec:'chats',id:'room:'+r.id,el:this._chatRoomRowEl(r,meId)});
@@ -177,12 +178,14 @@ class ChatController extends Controller {
     const row=domEl('div','chat-row chat-room'+(mine?' chat-mine':'')+(r.joined?' joined':'')+(sel?' sel':'')+(this._chatS().alarmed(r.id)?' attn':''));
     row.dataset.room=r.id;
     const title=chatRoomTitle(r,meId);
-    row.title=title;
+    row.title=title+' · '+t('chat.members',{n:r.members});
     row.appendChild(UIKit.icon(r.kind==='direct'?'message-square':'hash',{cls:'chat-row-icon'}));
-    row.appendChild(domEl('span','chat-row-name',title));
+    const main=domEl('div','chat-row-main'),last=this.human._chatRowLast(r.id);
+    main.appendChild(domEl('span','chat-row-name',chatRoomName(r,meId)));
+    if(last) main.appendChild(last);
+    row.appendChild(main);
     const n=this._chatS().unread(r.id);
     if(n) row.appendChild(domEl('span','chat-row-n ui-badge',String(n)));
-    row.appendChild(domEl('span','chat-row-sub chat-row-count',t('chat.members',{n:r.members})));
     // CHAT_WINDOW_SRS FR-CW-23 (D-22): 들어간 방의 행에는 `⋯` 가 선다 — 나가기가 여기서도 된다.
     if(r.joined) row.appendChild(UIKit.button({icon:'ellipsis',kind:'ghost',size:'sm',cls:'chat-row-more',
       title:TIP_CHAT_ROOM_MORE,onClick:e=>{e.stopPropagation();const b=e.currentTarget.getBoundingClientRect();this.human._chatRoomMenu(r.id,{x:b.left,y:b.bottom})}}));
@@ -270,7 +273,10 @@ class ChatController extends Controller {
     if(reply) body.reply=reply;
     const d=await this._chatPost('send',body,t('chat.err_send'));
     if(!d) return false;
-    if(d.msg&&d.msg.id&&this._chatS().add(roomId,d.msg,true)) this.app.chat.views?._chatViewsPaint(roomId);
+    if(d.msg&&d.msg.id&&this._chatS().add(roomId,d.msg,true)){
+      this.window._chatRepaint();
+      this.app.chat.views?._chatViewsPaint(roomId);
+    }
     return true;
   }
 

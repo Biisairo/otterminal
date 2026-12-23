@@ -56,6 +56,8 @@ class ChatStore{
     return r?r.msgs:[];
   }
 
+  last(roomId){ return this.list(roomId).at(-1)||null }
+
   unread(roomId){
     const r=this.rooms.get(roomId);
     return r?r.unread:0;
@@ -77,6 +79,14 @@ class ChatStore{
     return (r&&r.mark)||null;
   }
 
+  see(roomId){ if(roomId) this._room(roomId).seen=this.last(roomId) }
+
+  fresh(roomId,meId){
+    const r=this.rooms.get(roomId);
+    if(!r||r.seen===undefined) return 0;
+    return r.msgs.slice(r.msgs.indexOf(r.seen)+1).filter(m=>m.from!==meId).length;
+  }
+
   /** 그 방의 탭이 보였다 — 안 읽은 수가 0 이 되고 알람이 꺼진다 (FR-CAL-16). 바뀌었으면 참이다. */
   read(roomId){
     const r=this.rooms.get(roomId);
@@ -95,12 +105,15 @@ function chatRoomTitle(room,meId){
   return other?chatName(other.label,other.id,meId):t('chat.direct');
 }
 
-function chatListGroups(rooms,meId){
+function chatRoomName(room,meId){ return chatRoomTitle(room,meId).replace(/^#/,'') }
+
+function chatListGroups(rooms,meId,lastAt){
   const list=Array.isArray(rooms)?rooms:[];
-  const by=(a,b)=>chatRoomTitle(a,meId).localeCompare(chatRoomTitle(b,meId));
+  const at=r=>lastAt?lastAt(r.id):0;
+  const by=(a,b)=>at(b)-at(a)||chatRoomTitle(a,meId).localeCompare(chatRoomTitle(b,meId));
   return {
     open:list.filter(r=>r.kind!=='direct').sort(by),
-    mine:list.filter(r=>r.joined).sort((a,b)=>(a.kind==='direct'?1:0)-(b.kind==='direct'?1:0)||by(a,b)),
+    mine:list.filter(r=>r.joined).sort(by),
   };
 }
 
