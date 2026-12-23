@@ -21,15 +21,15 @@
 | 저장소 · 전달 · 수명 | FR-TDO-1·3·7·10~12·20~22·24·51·52·60~67 | 끝남(`25124ded`, `8ec82990`) |
 | 도구(MCP · `otterctl todo`) | FR-TDO-2·50·53·68 | 끝남(`8ec82990`, `f7dacb13`) |
 | 자동 진행 | FR-TDO-30~33·70~77, `AGENT_INTERRUPT_SRS` FR-AIN-18 | 끝남(`8a3713c1`). 설계는 SRS §3.7 |
-| 맡기기 | FR-TDO-5·6·40~42 | **다음 일**. 맡은 이를 도구 id 로 푸는 일(SRS §4 의 4번)을 함께 한다 |
-| 화면(탭) | FR-TDO-4·23 | 남음. `TAB_TYPE_RUN` 이 선례다. 목록이 바뀐 것을 화면에 알리는 토픽이 아직 없다 |
-| 진짜 claude 실측 | V-TDO-2·5, FR-TDO-53, FR-TDO-32 의 횟수 | 남음. 2번의 남은 실측 1번을 함께 잰다 |
+| 맡기기 | FR-TDO-5·6·40~42·80~87 | 끝남(`628f7f24`). 설계는 SRS §3.8 |
+| 화면(탭) | FR-TDO-4·23 | **다음 일**. 자동 진행의 켜고 끄기(`auto`)와 맡은 이 · `origin` 도 보인다. `TAB_TYPE_RUN` 이 선례다. 목록이 바뀐 것을 화면에 알리는 토픽이 아직 없다 |
+| 진짜 claude 실측 | V-TDO-2·4·5, FR-TDO-53, FR-TDO-32 의 횟수(`STILL_MAX`), `todo delegate` 의 처음부터 끝까지 | 남음. 2번의 남은 실측 1번을 함께 잰다 |
 
 1. `TODO_CORE_SRS` 전체를 읽는다. 구현과 맞춰 두었다. §3.6 이 지금 설계다.
-2. 맡기기부터 한다. 자동 진행은 맡은 이가 다른 탭인 항목을 세지 않는다(`ops.rs` 의 `can_go_on`).
+2. 화면부터 한다. 목록이 바뀐 것을 알리는 토픽을 만들고, 진행 중 항목을 지우면 "이번 턴이 끝나면 반영됨" 을 보인다(FR-TDO-23).
 3. Spec → Test → Code 로 하고, 끝나면 사용자에게 보고한 뒤 4번으로 간다.
 
-코드: `domain/todo`(저장소 · 변경 합치기 · 전달 글), `httpapi/src/todos_api.rs`(종단 · 정리 · 붙여넣기), `httpapi/src/inbox.rs`(`take_todo` · `TodoFlight` · `end_turn`), `httpapi/src/todopace.rs`(이어 갈지와 멈출지의 판정, `STILL_MAX`), `runtimebin/src/otterctl/todo.rs`(CLI 와 MCP 가 함께 쓰는 `call`), `otterctl/chatmcp.rs`(`todo_tools`).
+코드: `domain/todo`(저장소 · 변경 합치기 · 전달 글, `delegate.rs` 는 맡긴 두 항목의 이음), `httpapi/src/todos_api.rs`(종단 · 정리 · 붙여넣기), `httpapi/src/inbox.rs`(`take_todo` · `TodoFlight` · `end_turn`), `httpapi/src/todopace.rs`(이어 갈지와 멈출지의 판정, `STILL_MAX`), `runtimebin/src/otterctl/todo.rs`(CLI 와 MCP 가 함께 쓰는 `call`), `otterctl/chatmcp.rs`(`todo_tools`).
 
 ### 2번의 남은 실측 (이번 세션의 일이 아니다)
 
