@@ -951,8 +951,8 @@
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "relative",
-  "inset": "auto auto auto auto",
+  "position": "absolute",
+  "inset": "2px 0px auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
@@ -1812,6 +1812,42 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|span.ds-wide.sbx-status": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|fieldset.tg-step": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
+  "minHeight": "0px"
+ },
+ "terminal|div.tg-need[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "terminal|div.tg-kinds": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
   "minHeight": "0px"
  },
  "terminal|input[hidden]": {
@@ -3750,8 +3786,8 @@
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "relative",
-  "inset": "auto auto auto auto",
+  "position": "absolute",
+  "inset": "2px 0px auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
@@ -4611,6 +4647,42 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|span.ds-wide.sbx-status": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|fieldset.tg-step": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
+  "minHeight": "0px"
+ },
+ "git:changes|div.tg-need[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|div.tg-kinds": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
   "minHeight": "0px"
  },
  "git:changes|input[hidden]": {
@@ -6684,8 +6756,8 @@
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "relative",
-  "inset": "auto auto auto auto",
+  "position": "absolute",
+  "inset": "2px 0px auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
@@ -7545,6 +7617,42 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|span.ds-wide.sbx-status": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|fieldset.tg-step": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
+  "minHeight": "0px"
+ },
+ "git:diff|div.tg-need[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|div.tg-kinds": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
   "minHeight": "0px"
  },
  "git:diff|input[hidden]": {
@@ -9449,7 +9557,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:history|div.git-hist-row.head": {
+ "git:history|div.git-hist-row": {
   "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
@@ -9491,7 +9599,7 @@
   "clippedX": false,
   "scrollsY": false
  },
- "git:history|span.git-hist-badge.head.local": {
+ "git:history|span.git-hist-badge.local": {
   "display": "block",
   "overflowX": "hidden",
   "overflowY": "hidden",
@@ -9545,7 +9653,7 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
- "git:history|div.git-hist-row": {
+ "git:history|div.git-hist-row.head": {
   "display": "flex",
   "overflowX": "hidden",
   "overflowY": "hidden",
@@ -9557,7 +9665,7 @@
   "clippedX": false,
   "scrollsY": false
  },
- "git:history|span.git-hist-badge.local": {
+ "git:history|span.git-hist-badge.head.local": {
   "display": "block",
   "overflowX": "hidden",
   "overflowY": "hidden",
@@ -9792,8 +9900,8 @@
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "relative",
-  "inset": "auto auto auto auto",
+  "position": "absolute",
+  "inset": "2px 0px auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
@@ -10653,6 +10761,42 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|span.ds-wide.sbx-status": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|fieldset.tg-step": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
+  "minHeight": "0px"
+ },
+ "git:history|div.tg-need[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:history|div.tg-kinds": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
   "minHeight": "0px"
  },
  "git:history|input[hidden]": {
@@ -12876,8 +13020,8 @@
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "relative",
-  "inset": "auto auto auto auto",
+  "position": "absolute",
+  "inset": "2px 0px auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
@@ -13737,6 +13881,42 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|span.ds-wide.sbx-status": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|fieldset.tg-step": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
+  "minHeight": "0px"
+ },
+ "git:branches|div.tg-need[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:branches|div.tg-kinds": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
   "minHeight": "0px"
  },
  "git:branches|input[hidden]": {
@@ -15717,8 +15897,8 @@
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "relative",
-  "inset": "auto auto auto auto",
+  "position": "absolute",
+  "inset": "2px 0px auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
@@ -16578,6 +16758,42 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|span.ds-wide.sbx-status": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|fieldset.tg-step": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
+  "minHeight": "0px"
+ },
+ "git:stash|div.tg-need[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:stash|div.tg-kinds": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
   "minHeight": "0px"
  },
  "git:stash|input[hidden]": {
@@ -18507,8 +18723,8 @@
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "relative",
-  "inset": "auto auto auto auto",
+  "position": "absolute",
+  "inset": "2px 0px auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
@@ -19368,6 +19584,42 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|span.ds-wide.sbx-status": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|fieldset.tg-step": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
+  "minHeight": "0px"
+ },
+ "git:console|div.tg-need[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|div.tg-kinds": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
   "minHeight": "0px"
  },
  "git:console|input[hidden]": {
@@ -21372,8 +21624,8 @@
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "relative",
-  "inset": "auto auto auto auto",
+  "position": "absolute",
+  "inset": "2px 0px auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
@@ -22233,6 +22485,42 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|span.ds-wide.sbx-status": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|fieldset.tg-step": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
+  "minHeight": "0px"
+ },
+ "git:worktrees|div.tg-need[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:worktrees|div.tg-kinds": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
   "minHeight": "0px"
  },
  "git:worktrees|input[hidden]": {
@@ -24171,8 +24459,8 @@
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "relative",
-  "inset": "auto auto auto auto",
+  "position": "absolute",
+  "inset": "2px 0px auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
@@ -25032,6 +25320,42 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|span.ds-wide.sbx-status": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|fieldset.tg-step": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
+  "minHeight": "0px"
+ },
+ "git:submodules|div.tg-need[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:submodules|div.tg-kinds": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
   "minHeight": "0px"
  },
  "git:submodules|input[hidden]": {
@@ -26136,8 +26460,8 @@
   "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
-  "position": "relative",
-  "inset": "auto auto auto auto",
+  "position": "absolute",
+  "inset": "2px 0px auto auto",
   "flexDirection": "row",
   "minHeight": "0px"
  },
@@ -26997,6 +27321,42 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|span.ds-wide.sbx-status": {
+  "display": "block",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|fieldset.tg-step": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
+  "minHeight": "0px"
+ },
+ "editor|div.tg-need[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|div.tg-kinds": {
+  "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "static",
+  "inset": "auto auto auto auto",
+  "flexDirection": "column",
   "minHeight": "0px"
  },
  "editor|input[hidden]": {
