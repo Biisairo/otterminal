@@ -211,3 +211,97 @@ async fn turned_off_while_waiting_sends_nothing() {
     cancel.cancel();
     run.await.unwrap();
 }
+
+fn lost_notes(r: &Rig) -> Vec<(i64, String)> {
+    sends(r)
+        .iter()
+        .filter(|b| b["text"].as_str().unwrap().contains("올리지 못했습니다"))
+        .map(|b| {
+            (
+                b["message_thread_id"].as_i64().unwrap(),
+                b["text"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn dropped_posts_are_told_once_per_room() {
+    let r = rig().await;
+    r.set_rooms(Some(vec![
+        room("r1", "설계", true),
+        room("r2", "검토", true),
+    ]));
+    r.sync().await;
+    r.reset();
+    for i in 0..QUEUE_SIZE {
+        r.b.on_chat_post(post(&format!("글{i}")));
+    }
+    for _ in 0..3 {
+        r.b.on_chat_post(post("버림"));
+    }
+    r.b.on_chat_post(ChatPost {
+        room: "r2".into(),
+        ..post("버림")
+    });
+    r.fail("sendMessage", 429, TOO_MANY);
+    let held = hold_sleep(&r);
+    let cancel = CancellationToken::new();
+    let run = tokio::spawn(Arc::clone(&r.b).run(cancel.clone()));
+    until("429 를 기다리지 않는다", || {
+        held.sleeping.load(Ordering::SeqCst) == 1
+    })
+    .await;
+    assert!(lost_notes(&r).is_empty());
+    held.release.add_permits(1);
+    until("버린 수를 알리지 않았다", || {
+        lost_notes(&r).len() == 2
+    })
+    .await;
+    let mut got = lost_notes(&r);
+    got.sort();
+    assert_eq!(
+        got,
+        [
+            (
+                THREAD_BASE + 1,
+                "글 3건을 올리지 못했습니다. PC 에서 확인하세요".to_owned()
+            ),
+            (
+                THREAD_BASE + 2,
+                "글 1건을 올리지 못했습니다. PC 에서 확인하세요".to_owned()
+            ),
+        ]
+    );
+    assert_eq!(sends(&r).len(), QUEUE_SIZE + 3);
+    r.b.on_chat_post(post("다음"));
+    until("다음 글을 보내지 않았다", || {
+        sends(&r).len() == QUEUE_SIZE + 4
+    })
+    .await;
+    tokio::time::sleep(QUIET).await;
+    assert_eq!(lost_notes(&r).len(), 2, "되풀이해 알렸다");
+    cancel.cancel();
+    run.await.unwrap();
+}
+
+#[tokio::test]
+async fn failed_lost_note_is_told_later() {
+    let r = ready().await;
+    r.b.lock().lost.insert("r1".into(), 2);
+    r.b.lock().lost.insert("r9".into(), 1);
+    hold_sleep(&r).release.add_permits(10);
+    r.fail("sendMessage", 500, BROKEN);
+    r.fail("sendMessage", 500, BROKEN);
+    let c = r.st.config();
+    r.b.tell_lost(&c).await;
+    assert_eq!(r.b.lock().lost.get("r1"), Some(&2));
+    assert!(
+        !r.b.lock().lost.contains_key("r9"),
+        "토픽이 없는 방을 남겼다"
+    );
+    r.reset();
+    r.b.tell_lost(&c).await;
+    assert_eq!(lost_notes(&r).len(), 1);
+    assert!(r.b.lock().lost.is_empty());
+}

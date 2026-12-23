@@ -60,6 +60,28 @@ impl Bridge {
         self.push(Item::ChatPost(p));
     }
 
+    pub(crate) async fn tell_lost(&self, c: &Config) {
+        let lost = std::mem::take(&mut self.lock().lost);
+        if !c.topics_active() {
+            return;
+        }
+        for (room, n) in lost {
+            let Some(t) = self.topics.get(&room) else {
+                continue;
+            };
+            let mut m = Map::new();
+            m.insert("chat_id".into(), json!(c.user_id));
+            m.insert("message_thread_id".into(), json!(t.thread_id));
+            m.insert("text".into(), Value::String(lost_text(n)));
+            if let Err(e) = self.send_alarm(c, Lane::Chat, m).await {
+                infof!(None, "telegram: 올리지 못한 글의 수를 알리지 못했다: {e}");
+                if !topic_missing(&e) {
+                    *self.lock().lost.entry(room).or_default() += n;
+                }
+            }
+        }
+    }
+
     /// 글을 그 방의 토픽에 올린다. 짝이 없으면 먼저 거울을 맞춘다 — 방이 생기자마자 온 글이다.
     pub(crate) async fn post_chat(&self, c: &Config, p: ChatPost) {
         if !c.topics_active() {
@@ -142,6 +164,10 @@ impl Bridge {
             }
         }
     }
+}
+
+fn lost_text(n: usize) -> String {
+    format!("글 {n}건을 올리지 못했습니다. PC 에서 확인하세요")
 }
 
 /// 사용자의 깨울 글인가 (FR-TGT-8 · FR-CAL-5·7). 내 글은 깨우지 않는다. 방의 알림 단계가 all 이면 모든 글,

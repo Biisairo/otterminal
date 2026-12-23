@@ -275,6 +275,7 @@ pub(crate) struct State {
     pub(crate) menu: menu::Menu,
     pub(crate) albums: HashMap<String, image::Album>,
     pub(crate) pending: HashMap<i64, pending::Pending>,
+    pub(crate) lost: HashMap<String, usize>,
 }
 
 /// Telegram 알림.
@@ -383,9 +384,12 @@ impl Bridge {
         if alarm {
             self.gate.add_alarm();
         }
-        if tx.try_send(it).is_err() {
+        if let Err(e) = tx.try_send(it) {
             if alarm {
                 self.gate.end_alarm();
+            }
+            if let Item::ChatPost(p) = e.into_inner() {
+                *self.lock().lost.entry(p.room).or_default() += 1;
             }
             warnf!(None, "telegram: 사건 큐가 가득 찼다 — 하나를 버린다");
         }
@@ -404,13 +408,13 @@ impl Bridge {
         };
         tokio::spawn(Arc::clone(&self).poll_loop(cancel.clone()));
         let alarms = async {
-            self.work(rx, &cancel).await;
+            self.work(Lane::Alarm, rx, &cancel).await;
             self.gate.forget_alarms();
         };
-        tokio::join!(alarms, self.work(chat_rx, &cancel));
+        tokio::join!(alarms, self.work(Lane::Chat, chat_rx, &cancel));
     }
 
-    async fn work(&self, mut rx: mpsc::Receiver<Item>, cancel: &CancellationToken) {
+    async fn work(&self, lane: Lane, mut rx: mpsc::Receiver<Item>, cancel: &CancellationToken) {
         loop {
             let it = tokio::select! {
                 _ = cancel.cancelled() => return,
@@ -423,6 +427,12 @@ impl Bridge {
             self.process(it).await;
             if alarm {
                 self.gate.end_alarm();
+            }
+            if lane == Lane::Chat
+                && rx.is_empty()
+                && let Some(c) = self.active()
+            {
+                self.tell_lost(&c).await;
             }
         }
     }
