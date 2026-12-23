@@ -73,6 +73,10 @@ fn check_tags(text: &str) {
         "</pre>",
         "<blockquote>",
         "</blockquote>",
+        "<i>",
+        "</i>",
+        "<s>",
+        "</s>",
     ];
     for m in re.find_iter(text) {
         let t = m.as_str();

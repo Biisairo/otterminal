@@ -10,6 +10,10 @@ use serde_json::Value;
 
 use crate::bridge::Location;
 
+mod inline;
+
+use inline::inline_html;
+
 /// 내용 원문의 상한 (FR-TGB-54). UTF-16 단위로 센다 (D-ATF-6).
 pub(crate) const CONTENT_MAX: usize = 3500;
 /// Telegram 글의 상한 — 엔티티를 푼 뒤의 UTF-16 단위 (D-ATF-6).
@@ -360,8 +364,6 @@ static RE_RULE: LazyLock<Regex> = LazyLock::new(|| {
 static RE_TABLE_SP: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[\t\n\x0C\r ]*\|?[\t\n\x0C\r :|-]+\|?[\t\n\x0C\r ]*$").expect("상수 정규식")
 });
-static RE_BOLD: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\*\*([^*\n]+)\*\*").expect("상수 정규식"));
 
 /// Markdown 을 Telegram HTML 로 옮긴다 (FR-TGB-52a). 코드 블록은 줄마다 `<code>` 다 — 접힌 문단 안에 든다.
 pub(crate) fn md_to_html(md: &str) -> String {
@@ -393,7 +395,17 @@ fn md_html(md: &str, pre: bool) -> String {
     let mut fence: Vec<&str> = Vec::new();
     let mut lang = "";
     let (mut in_fence, mut in_table) = (false, false);
+    let mut quote: Vec<String> = Vec::new();
     for line in md.split('\n') {
+        if pre
+            && !in_fence
+            && let Some(rest) = quoted(line)
+        {
+            quote.push(md_line(rest));
+            in_table = false;
+            continue;
+        }
+        close_quote(&mut out, &mut quote);
         if let Some(rest) = line.trim().strip_prefix("```") {
             if in_fence {
                 out.push(fence_html(&fence, lang, pre));
@@ -427,45 +439,41 @@ fn md_html(md: &str, pre: bool) -> String {
     if in_fence {
         out.push(fence_html(&fence, lang, pre));
     }
+    close_quote(&mut out, &mut quote);
     squeeze_blank(&out)
+}
+
+fn quoted(line: &str) -> Option<&str> {
+    let rest = line.trim_start_matches(' ').strip_prefix('>')?;
+    Some(rest.strip_prefix(' ').unwrap_or(rest))
+}
+
+fn close_quote(out: &mut Vec<String>, quote: &mut Vec<String>) {
+    let body = squeeze_blank(quote);
+    quote.clear();
+    if !body.is_empty() {
+        out.push(format!("<blockquote>{body}</blockquote>"));
+    }
 }
 
 fn table_cells(row: &str) -> Vec<String> {
     row.trim_matches('|')
         .split('|')
-        .map(|p| md_inline(p.trim()))
+        .map(|p| inline_html(p.trim()))
         .collect()
 }
 
 fn md_line(line: &str) -> String {
     if let Some(m) = RE_HEADING.captures(line) {
-        return format!("<b>{}</b>", md_inline(&m[1]));
+        return format!("<b>{}</b>", inline_html(&m[1]));
     }
     if let Some(m) = RE_BULLET.captures(line) {
-        return format!("{}• {}", &m[1], md_inline(&m[2]));
+        return format!("{}• {}", &m[1], inline_html(&m[2]));
     }
-    if let Some(rest) = line.trim_start_matches(' ').strip_prefix('>') {
-        return md_inline(rest.strip_prefix(' ').unwrap_or(rest));
+    if let Some(rest) = quoted(line) {
+        return inline_html(rest);
     }
-    md_inline(line)
-}
-
-/// 한 줄 안의 코드와 굵게. 코드 안은 바꾸지 않는다.
-fn md_inline(s: &str) -> String {
-    let parts: Vec<&str> = s.split('`').collect();
-    let mut sb = String::new();
-    for (i, p) in parts.iter().enumerate() {
-        if i % 2 == 1 && i < parts.len() - 1 {
-            sb.push_str("<code>");
-            sb.push_str(&esc(p));
-            sb.push_str("</code>");
-        } else if i % 2 == 1 {
-            sb.push_str(&esc(&format!("`{p}")));
-        } else {
-            sb.push_str(&RE_BOLD.replace_all(&esc(p), "<b>$1</b>"));
-        }
-    }
-    sb
+    inline_html(line)
 }
 
 /// 이어진 빈 줄을 하나로 줄이고 앞뒤 빈 줄을 걷는다.

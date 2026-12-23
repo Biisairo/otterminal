@@ -6,6 +6,11 @@ pub(crate) fn check_tags(text: &str) {
     let allowed = [
         "<b>",
         "</b>",
+        "<i>",
+        "</i>",
+        "<s>",
+        "</s>",
+        "</a>",
         "<code>",
         "</code>",
         "<blockquote expandable>",
@@ -13,7 +18,7 @@ pub(crate) fn check_tags(text: &str) {
     ];
     for m in RE_HTML_TAG.find_iter(text) {
         assert!(
-            allowed.contains(&m.as_str()),
+            allowed.contains(&m.as_str()) || m.as_str().starts_with("<a href=\"http"),
             "허용 목록 밖의 태그 {}: {text}",
             m.as_str()
         );
@@ -81,6 +86,94 @@ fn markdown_to_html() {
         };
         check_tags(&alarm_text(&AlarmKind::new("✅", "완료"), &loc, &got));
     }
+}
+
+#[test]
+fn inline_marks_to_html() {
+    let cases = [
+        ("*기울임* 과 _밑줄_", "<i>기울임</i> 과 <i>밑줄</i>"),
+        ("~~지움~~ 끝", "<s>지움</s> 끝"),
+        ("*강조*는 된다", "<i>강조</i>는 된다"),
+        ("snake_case_name 과 2*3*4", "snake_case_name 과 2*3*4"),
+        ("* 별 * 과 a * b * c", "• 별 * 과 a * b * c"),
+        ("***둘***", "<b><i>둘</i></b>"),
+        ("**굵게 *안* 끝**", "<b>굵게 <i>안</i> 끝</b>"),
+        ("**닫히지 *않음", "**닫히지 *않음"),
+        (
+            "`*코드*` *a `b*c` d*",
+            "<code>*코드*</code> <i>a <code>b*c</code> d</i>",
+        ),
+        (
+            "[문서](https://a.b/c_d_e?x=1&y=\"2\")",
+            "<a href=\"https://a.b/c_d_e?x=1&amp;y=&#34;2&#34;\">문서</a>",
+        ),
+        (
+            "[**굵은** 링크](HTTP://a.b)",
+            "<a href=\"HTTP://a.b\"><b>굵은</b> 링크</a>",
+        ),
+        (
+            "[위키](https://a.b/x_(y)) 끝",
+            "<a href=\"https://a.b/x_(y)\">위키</a> 끝",
+        ),
+        ("[위험](javascript:alert(1))", "[위험](javascript:alert(1))"),
+        ("[앱](tg://user?id=1)", "[앱](tg://user?id=1)"),
+        ("[파일](/etc/passwd) [x]", "[파일](/etc/passwd) [x]"),
+        ("[](https://a.b)", "[](https://a.b)"),
+        ("https://a.b/_x_/*y* 끝", "https://a.b/_x_/*y* 끝"),
+        ("*<b>*", "<i>&lt;b&gt;</i>"),
+    ];
+    for (input, want) in cases {
+        assert_eq!(md_to_html(input), want, "{input}");
+        assert_eq!(chat_md_html(input), want, "{input}");
+        check_nesting(want);
+    }
+}
+
+fn check_nesting(html: &str) {
+    let mut open: Vec<String> = Vec::new();
+    for m in RE_HTML_TAG.find_iter(html) {
+        let t = m.as_str().trim_matches(['<', '>']);
+        match t.strip_prefix('/') {
+            Some(name) => assert_eq!(open.pop().as_deref(), Some(name), "{html}"),
+            None => open.push(t.split(' ').next().unwrap().to_owned()),
+        }
+    }
+    assert!(open.is_empty(), "{html}");
+}
+
+#[test]
+fn marks_never_cross() {
+    let marks = [
+        "*",
+        "**",
+        "_",
+        "~~",
+        "`",
+        "[",
+        "](https://a.b)",
+        "a",
+        " ",
+        "가",
+    ];
+    for seed in 0..20_000_usize {
+        let mut n = seed;
+        let mut s = String::new();
+        for _ in 0..8 {
+            s.push_str(marks[n % marks.len()]);
+            n = n / marks.len() + seed * 7;
+        }
+        check_nesting(&chat_md_html(&s));
+    }
+}
+
+#[test]
+fn chat_quote_is_a_block() {
+    assert_eq!(
+        chat_md_html("앞\n> 하나 *둘*\n> 셋\n뒤\n> 끝"),
+        "앞\n<blockquote>하나 <i>둘</i>\n셋</blockquote>\n뒤\n<blockquote>끝</blockquote>"
+    );
+    assert_eq!(md_to_html("> 하나\n> 둘"), "하나\n둘");
+    assert_eq!(chat_md_html(">"), "");
 }
 
 #[test]
