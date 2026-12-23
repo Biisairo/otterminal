@@ -27,16 +27,16 @@ const link = (on: On, runs: Piece[][]) => {
     return { value: undefined } as never
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  const agents = { now: [] as AgentInfo[], reads: 0, isBroken: false }
+  const agents = { now: [] as AgentInfo[], after: undefined as AgentInfo[] | undefined, reads: 0, isBroken: false }
   on('agent.list', () => {
     agents.reads += 1
     if (agents.isBroken) throw new Error('no list')
     return { value: agents.now } as never
   })
-  on('classic.SubagentStart', () => ({}) as never)
-  on('classic.SubagentStop', () => ({}) as never)
-  on('classic.PostToolUse', () => ({}) as never)
-  on('classic.PostToolUseFailure', () => ({}) as never)
+  on('tool.call', () => {
+    agents.now = agents.after ?? agents.now
+    return { result: 'ok' } as never
+  })
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
   return { opened, sent, agents }
@@ -163,9 +163,9 @@ const TASK = {
   tokenCount: 10,
   startTime: 7,
 }
-const STARTED = { agent_id: 'a1', agent_type: 'Explore' }
-const USED = { tool_name: 'Read', tool_input: {}, tool_response: {}, tool_use_id: 'u1' }
-const ANSWERED = { turnId: 'n1', reason: 'answer', text: '', durationMs: 1 } as never
+const STARTED = { text: '', turnId: 'n1', agentId: 'a1' }
+const READ = { tool: 'Read', input: { file_path: '/w/a' } } as const
+const ANSWERED = { turnId: 'n1', reason: 'answer', text: '', durationMs: 1 }
 
 test('tells the agents as the link opens, even none, and again when it opens again', async ($, on) => {
   const clock = mock.clock(on)
@@ -188,39 +188,54 @@ test('reads the agents only when something happens', async ($, on) => {
   await $.session.start(START)
   await clock.settle()
   const idle = agents.reads
-  await $.classic.PostToolUse(USED)
+  await $.tool.call(READ as never)
   await clock.advance(600_000)
   expect(agents.reads).toBe(idle)
   agents.now = [agent()]
-  await $.classic.SubagentStart(STARTED)
+  await $.turn.start(STARTED)
   await clock.settle()
   expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [TASK] })
   const started = agents.reads
   await clock.advance(600_000)
   expect(agents.reads).toBe(started)
   agents.now = [agent({ tokenCount: 20, effort: 'low' })]
-  await $.classic.PostToolUse({ ...USED, agent_id: 'a1', agent_type: 'Explore' })
+  await $.tool.call({ ...READ, agentId: 'a1' } as never)
   await clock.settle()
   expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [{ ...TASK, tokenCount: 20, effort: 'low' }] })
   const { length } = l.sent
-  await $.classic.PostToolUse({ ...USED, agent_id: 'a1', agent_type: 'Explore' })
+  await $.tool.call({ ...READ, agentId: 'a1' } as never)
   await clock.settle()
   expect(l.sent.length).toBe(length)
 })
 
-test('an agent listed only after its start is told when its turn starts', async ($, on) => {
+test('a tool call tells the agents as it starts and again as it ends', async ($, on) => {
   const clock = mock.clock(on)
   mock.env(on, VARS)
   const l = link(on, [[]])
   const { agents } = l
-  await $.session.start(START)
-  await $.classic.SubagentStart(STARTED)
-  await clock.settle()
-  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [] })
   agents.now = [agent()]
-  await $.turn.start({ text: '', turnId: 'n1', agentId: 'a1' })
+  await $.session.start(START)
   await clock.settle()
-  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [TASK] })
+  agents.now = [agent({ tokenCount: 20 })]
+  agents.after = [agent({ tokenCount: 30 })]
+  await $.tool.call({ ...READ, agentId: 'a1' } as never)
+  await clock.settle()
+  expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [{ ...TASK, tokenCount: 30 }] })
+  expect(agents.reads).toBe(3)
+})
+
+test('hooks no classic event, which the engine keeps from a mod of this tier', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const l = link(on, [[]])
+  const { agents } = l
+  on('classic.SubagentStart', () => ({}) as never)
+  await $.session.start(START)
+  await clock.settle()
+  const { reads } = agents
+  await $.classic.SubagentStart({ agent_id: 'a1', agent_type: 'Explore' })
+  await clock.settle()
+  expect(agents.reads).toBe(reads)
 })
 
 test('an end the list shows late is told a second later, and the row goes after 25 seconds', async ($, on) => {
@@ -231,7 +246,7 @@ test('an end the list shows late is told a second later, and the row goes after 
   agents.now = [agent()]
   await $.session.start(START)
   await clock.settle()
-  await $.classic.SubagentStop({ ...STARTED, stop_hook_active: false, agent_transcript_path: '' })
+  await $.turn.complete({ ...ANSWERED, agentId: 'a1' } as never)
   await clock.settle()
   agents.now = [agent({ taskStatus: 'completed', status: 'completed' })]
   await clock.advance(1_000)
@@ -270,7 +285,7 @@ test('the main turn tells an end nothing else told', async ($, on) => {
   await $.session.start(START)
   await clock.settle()
   agents.now = []
-  await $.turn.complete(ANSWERED)
+  await $.turn.complete(ANSWERED as never)
   await clock.settle()
   expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [] })
 })
@@ -283,14 +298,14 @@ test('a list that cannot be read is told once and read again later', async ($, o
   await $.session.start(START)
   await clock.settle()
   agents.isBroken = true
-  await $.classic.SubagentStart(STARTED)
+  await $.turn.start(STARTED)
   await clock.settle()
-  await $.classic.SubagentStart(STARTED)
+  await $.turn.start(STARTED)
   await clock.settle()
   expect(l.sent.slice(1)).toEqual([{ t: 'error', reason: 'agent list failed' }])
   agents.isBroken = false
   agents.now = [agent()]
-  await $.classic.SubagentStart(STARTED)
+  await $.turn.start(STARTED)
   await clock.settle()
   expect(l.sent.at(-1)).toEqual({ t: 'agents', tasks: [TASK] })
 })
@@ -300,7 +315,7 @@ test('a session nobody sits at reads no agents', async ($, on) => {
   mock.env(on, VARS)
   const { agents } = link(on, [])
   await $.session.start({ ...START, surface: null, isInteractive: false })
-  await $.classic.SubagentStart(STARTED)
+  await $.turn.start(STARTED)
   await clock.settle()
   expect(agents.reads).toBe(0)
 })

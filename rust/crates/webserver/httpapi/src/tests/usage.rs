@@ -188,6 +188,28 @@ async fn activity_subagents_last_as_long_as_the_link() {
 }
 
 #[tokio::test]
+async fn an_agent_off_the_list_takes_its_ended_activity_along() {
+    let env = activity_env(p1_env());
+    let both = r#"{"toolId":"p1","tasks":[{"id":"a1","status":"completed"},{"id":"a2","status":"running"}]}"#;
+    post(&env.srv, "/api/tools/subagents", both).await;
+    for (id, state) in [("a1", "done"), ("a2", "working"), ("hook", "done")] {
+        let body =
+            serde_json::json!({"toolId":"p1","agentId":id,"agentType":"Explore","state":state});
+        post(&env.srv, "/api/tools/activity/set", &body.to_string()).await;
+    }
+    post(
+        &env.srv,
+        "/api/tools/subagents",
+        r#"{"toolId":"p1","tasks":[]}"#,
+    )
+    .await;
+    let got = activity_subagents(&env).await.unwrap();
+    let mut ids: Vec<_> = got.iter().map(|g| g["id"].as_str().unwrap()).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["a2", "hook"]);
+}
+
+#[tokio::test]
 async fn activity_empty_subagents_no_key() {
     let env = activity_env(p1_env());
     assert!(activity_subagents(&env).await.is_none());

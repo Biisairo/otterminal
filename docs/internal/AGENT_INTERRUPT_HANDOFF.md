@@ -15,13 +15,13 @@
 
 - 결과는 `SUBAGENT_USAGE_SRS` §3.2 · §5.1 이다. 주입한 mod 가 `$.agent.list()` 를 읽어 `prompt-link` 의 `agents` 줄로 보낸다. 프록시(`otterctl subagent-statusline`)와 그 설정은 지웠다.
 - **주기적으로 읽지 않는다**(사용자 결정 2026-12-24, D-SAU-9: "폴링은 최대한 안쓰기로 했잖아"). 서브에이전트의 시작 · 도구 실행 · 턴의 시작과 끝에만 읽고, 값이 바뀔 때만 보낸다. 서버는 15초 기한 대신 그 탭의 mod 연결이 있을 때만 목록을 보인다(FR-SAU-12).
-- 실측할 것(TC-SAU-10, B 와 함께): 시작할 때의 경고가 사라지는가, 카드에 서브에이전트 줄이 서는가, 도구를 쓸 때마다 토큰이 바뀌는가, 끝난 줄이 25초 뒤에 빠지는가, 사용자가 등록한 `subagentStatusLine` 이 스스로 도는가, 서버를 다시 띄운 뒤 목록이 돌아오는가.
+- 실측도 끝났다(TC-SAU-10). mod 는 `classic.*` 사건을 받지 못한다. 내장 보안 mod 가 사용자 mod 를 건너뛴다. `claude plugin test` 로는 드러나지 않는다.
 
-### B. 진짜 claude 실측
+### B. 진짜 claude 실측 — 끝남(2026-12-24)
 
-- 방법은 `ISSUE_TREE_CHAT_PROGRESS.md` 의 「격리 실측 방법」 1~6 이다. 바이너리는 다시 빌드한다. 격리 홈은 `/private/tmp` 아래에 둔다.
-- 잴 것: 아래 「진짜 claude 실측」 행(V-TDO-2·4·5, FR-TDO-53, `STILL_MAX`, `todo delegate` 전체), V-ASR-7, 「2번의 남은 실측」 의 1 · 3, A 의 실측. 텔레그램은 사용자의 봇이 필요해 하지 않는다.
-- 끝나면 자기가 띄운 인스턴스를 내리고 링크를 지운다. 결과는 각 SRS 에 적는다.
+- 결과는 `TODO_CORE_SRS` §6.1, `AGENT_SESSION_RESTORE_SRS` §6.1, `AGENT_PROMPT_SUBMIT_SRS` §5.1, `SUBAGENT_USAGE_SRS` §5.1 이다. 인스턴스는 내렸고 로그인 링크는 지웠다.
+- 남은 것: 텔레그램(사용자의 봇), V-CMK-9(세 OS 의 Chrome), push 와 운영 반영, 이슈 트리 삭제.
+- 실측 도구: `/private/tmp/otter-real`(`br.mjs` · `key.mjs`). 지워질 수 있다.
 
 ### C. 작은 것 — 끝남(2026-12-24)
 

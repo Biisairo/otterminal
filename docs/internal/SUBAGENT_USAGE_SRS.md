@@ -1,7 +1,7 @@
 # SRS: 서브에이전트 사용량 — mod 의 보고와 Activity 카드 — IEEE 29148
 
 > **문서 상태**: 승인·구현완료
-> **확인**: Go·JS 단위 시험과 e2e(TC-SAU-1~9)가 통과했다(2026-11-09). TC-SAU-10(새 빌드에서 실제 세션 확인)은 데몬 재시작 뒤 사용자 확인이 남았다
+> **확인**: Go·JS 단위 시험과 e2e(TC-SAU-1~9)가 통과했다(2026-11-09). 개정분은 진짜 claude 로 확인했다(2026-12-24, §5.1)
 > **개정 2026-12-24**: 이전 — flag 설정의 `subagentStatusLine` 에 건 프록시(`otterctl subagent-statusline`)가 값을 보고했다 / 지금 — 주입한 mod 가 `$.agent.list()` 를 읽어 `otterctl prompt-link` 로 보고한다. 프록시와 그 설정은 없다(FR-SAU-5~9·12, D-SAU-5~9) / 이유 — Claude Code 2.1.332 부터 `subagentStatusLine` 이 폐기 예정이라는 경고가 시작할 때 뜨고, 앞으로 동작하지 않는다. 서버와 화면의 요구는 그대로다
 > **입력**: 2026-11-09 대화. 사용자 결정 둘 — ① 서브에이전트의 모델·effort·맥락 사용량을 statusLine 경로로 가져온다 ② Activity 에이전트 카드 안에 서브에이전트마다 한 줄을 그리고, 끝난 것은 Claude Code 가 지울 때까지 흐리게 보인다 (D-SAU-1)
 
@@ -37,7 +37,7 @@ Claude Code 의 화면은 main 세션의 모델·effort·맥락만 보인다. �
 - `AGENT_PROMPT_SUBMIT_SRS.md` FR-PSM-1~8, NFR-PSM-1·5 — mod 의 주입과 연결
 - `AGENT_RECORD_DAEMON_SRS.md` FR-ARD-23 — 보고 소켓을 먼저 쓰는 규칙
 - `ACTIVITY_CARD_USAGE_SRS.md` FR-ACU-* — 카드의 사용량 줄, `cardUsage`, 맥락 등급
-- Claude Code 2.1.357 의 mod 타입 정의 — `AgentInfo`, `$.agent.list`, `classic.SubagentStart`
+- Claude Code 2.1.357 의 mod 타입 정의 — `AgentInfo`, `$.agent.list`, `turn.*`, `tool.call`
 
 ### 1.5 개요 (Overview)
 
@@ -71,7 +71,8 @@ Claude Code 의 화면은 main 세션의 모델·effort·맥락만 보인다. �
 - `$.agent.list()` 는 이 세션의 서브에이전트와 teammate 를 모두 준다. 끝난 것은 Claude Code 가 버릴 때까지 남는다. **버리는 때는 정해져 있지 않다.** `hasRow` 는 끝난 뒤에도 버릴 때까지 참이라 화면에서 사라졌는지 알 수 없다.
 - 원소(`AgentInfo`)와 §2.2 의 입력은 이름만 다르다: `type` = `agentType`, `taskStatus` = `status`. `id` · `description` · `startTime` · `model` · `effort` · `contextWindowSize` · `tokenCount` 는 이름도 같다.
 - `status` 는 `taskStatus` 를 `waiting` · `idle` 로 더 가른 값이다. 지금까지 쓴 값은 `taskStatus` 와 같다.
-- mod 는 `classic.SubagentStart` 로 서브에이전트의 시작을 듣는다. 설정에 훅이 없어도 온다.
+- 서브에이전트의 턴과 도구 실행은 `turn.start` · `turn.complete` · `tool.call` 이 `agentId` 와 함께 알린다.
+- **`classic.*` 사건은 쓰지 못한다.** 진짜 claude 로 재니 내장 보안 mod(`cc-plugin-sec-default`)가 사용자 mod 를 건너뛴다(디버그 로그의 `bypassed by cc-plugin-sec-default`). `claude plugin test` 에는 이 mod 가 없어 시험은 통과했다.
 
 ## 3. 요구 (Requirements)
 
@@ -102,15 +103,15 @@ FR-SAU-5~8 은 2026-12-24 에 바뀌었다. 이전 내용은 프록시의 설정
 - **FR-SAU-5** otterminal 이 claude 세션에 넘기는 flag 설정에 `subagentStatusLine` 을 넣지 않아야 한다(shall not). `otterctl subagent-statusline` 명령은 없다. 사용자가 등록한 `subagentStatusLine` 은 Claude Code 가 직접 실행한다.
 - **FR-SAU-6** mod 는 연결을 여는 세션(FR-PSM-3)에서 아래 일이 있을 때만 목록을 읽어야 한다(shall). 주기적으로 읽지 않는다(shall not).
   - 연결이 열렸을 때. 다시 열릴 때도 같다
-  - 서브에이전트가 시작했을 때(`classic.SubagentStart`)
-  - 서브에이전트의 턴이 시작하거나 끝났을 때, 서브에이전트의 도구 실행이 끝났을 때(`turn.start` · `turn.complete` · `classic.PostToolUse` · `classic.PostToolUseFailure`)
-  - 보고한 목록이 비어 있지 않으면, main 의 같은 사건과 `classic.SubagentStop`
-  - 서브에이전트의 끝(`turn.complete` · `classic.SubagentStop`)에서 1초 뒤 한 번. 끝을 알리는 사건이 목록의 `taskStatus` 보다 먼저 올 수 있다
+  - 서브에이전트의 턴이 시작하거나 끝났을 때(`turn.start` · `turn.complete`)
+  - 서브에이전트의 도구 실행이 시작하거나 끝났을 때(`tool.call`)
+  - 보고한 목록이 비어 있지 않으면, main 의 같은 사건
+  - 서브에이전트의 턴이 끝나고 1초 뒤 한 번. 끝을 알리는 사건이 목록의 `taskStatus` 보다 먼저 올 수 있다
   - 끝난 서브에이전트를 뺄 때(FR-SAU-8)
 
   읽는 동안 온 사건은 한 번으로 합쳐 다시 읽는다.
 - **FR-SAU-7** mod 는 읽은 값이 마지막으로 보낸 값과 다를 때만 연결의 자식에 `{"t":"agents","tasks":[…]}` 한 줄을 보내야 한다(shall). `tasks` 의 원소는 `id` · `agentType` · `status`(`taskStatus` 의 값) · `description` · `model` · `effort` · `contextWindowSize` · `tokenCount` · `startTime` 이다. 연결이 열리면 목록이 비어 있어도 한 번 보낸다. 같은 탭의 앞 claude 가 남긴 목록을 바꾸기 위해서다. 읽기에 실패하면 자식에 오류를 한 번 넘긴다(FR-PSM-8).
-- **FR-SAU-8** 끝난 서브에이전트는 mod 가 끝난 것을 처음 본 때부터 25초 뒤에 빼야 한다(shall). 한 번만 울리는 타이머를 쓴다. 그 전에 다시 돌면 타이머를 거둔다. Claude Code 가 먼저 버리면 다음 읽기에서 빠진다.
+- **FR-SAU-8** 끝난 서브에이전트는 mod 가 끝난 것을 처음 본 때부터 25초 뒤에 빼야 한다(shall). 한 번만 울리는 타이머를 쓴다. 그 전에 다시 돌면 타이머를 거둔다. Claude Code 가 먼저 버리면 다음 읽기에서 빠진다. 서버는 목록에서 빠진 서브에이전트의 끝난 활동(FR-ASV-11)도 함께 지운다. 값이 없는 줄이 그 뒤에 남지 않게 한다.
 - **FR-SAU-9** `otterctl prompt-link` 는 `agents` 줄에서 허용 목록(FR-SAU-2)의 값만 꺼내 `{toolId, tasks}` 를 보고해야 한다(shall). 보고 소켓을 먼저 쓰고, 안 되면 `POST /api/tools/subagents` 로 보낸다(FR-ARD-23). 시한은 둘을 합쳐 `hookBudget`(2초)이다. `tasks` 가 배열이 아니면 보내지 않는다. 글의 제출 결과를 서버에 다시 보내는 동안에도 이 보고는 막히지 않는다.
 
 ### 3.3 서버
@@ -179,10 +180,10 @@ FR-SAU-5~8 은 2026-12-24 에 바뀌었다. 이전 내용은 프록시의 설정
 | TC | 결과 |
 |---|---|
 | TC-SAU-2 · 3 | 단위 시험 통과(`agentadapter` · `runtimebin` `promptlink`). 구현 전에 실패를 확인했다. 없어진 명령이 2 로 끝나는 것은 시험을 두지 않았다. 모르는 명령의 공통 처리다 |
-| TC-SAU-4 | `scripts/test-agent-mod.sh` 16개 통과(새 시험 8개). 새 시험 가운데 6개는 구현 전에 실패를 확인했다. "다시 도는 것"과 "비대화형"은 구현 전에도 통과했다 |
+| TC-SAU-4 | `scripts/test-agent-mod.sh` 17개 통과(새 시험 9개). "다시 도는 것"과 "비대화형" 말고는 구현 전에 실패를 확인했다 |
 | TC-SAU-5 · 6 | 단위 시험 통과(`httpapi`). 연결에 따라 보이고 사라지는 시험은 구현 전에 실패를 확인했다 |
 | TC-SAU-9 | e2e 통과. 목록을 보이려고 시험이 연결을 하나 연다. `ACTIVITY_STATE_SUBAGENT_SRS` TC-ASV-15 도 같다 |
-| TC-SAU-10 | 재지 않았다. 진짜 claude 로 잰다 |
+| TC-SAU-10 | 격리 인스턴스와 진짜 claude 2.1.357(Haiku 5.5)로 통과. 폐기 경고가 없다. 도구마다 토큰이 바뀐다(18,989 → 19,377 → 25,007 → 25,410 → 25,966). 끝난 줄은 25초 뒤에 한 번에 빠진다. 프로젝트 설정에 등록한 `subagentStatusLine` 이 스스로 돌았다. 이 실측이 결함 둘을 찾아 고쳤다: `classic.*` 사건이 오지 않음(§2.3), 값이 빠진 뒤 이름만 남은 줄이 5초쯤 더 보임(FR-SAU-8). 서브에이전트가 도는 동안 서버를 다시 띄우는 것은 재지 않았다 |
 
 ## 6. 비목표 (Non-goals)
 
@@ -197,7 +198,7 @@ FR-SAU-5~8 은 2026-12-24 에 바뀌었다. 이전 내용은 프록시의 설정
 | ID | 위험 | 등급 | 대응 |
 |---|---|---|---|
 | R-1 | mod 를 모르는 옛 claude 나 mod 를 막은 설정에서는 토큰 · 모델이 보이지 않는다 | LOW | 받아들인다(D-SAU-6). 훅이 주는 활동은 그대로 보인다 |
-| R-2 | mods API(`$.agent.list` 와 FR-SAU-6 의 사건)가 바뀐다 | LOW | 읽기에 실패하면 서버 기록에 남긴다(FR-SAU-7). Claude Code 를 올릴 때 TC-SAU-10 을 다시 돈다 |
+| R-2 | mods API(`$.agent.list` 와 FR-SAU-6 의 사건)와 내장 보안 mod 의 규칙가 바뀐다 | LOW | 읽기에 실패하면 서버 기록에 남긴다(FR-SAU-7). Claude Code 를 올릴 때 TC-SAU-10 을 다시 돈다 |
 | R-5 | 갱신 전에 뜬 claude 는 없어진 명령을 5초마다 부른다 | LOW | 명령은 서버에 아무것도 보내지 않고 2 로 끝난다. stdout 이 비어 Claude Code 의 기본 행이 그대로다. 그 세션은 다시 띄울 때까지 값이 보이지 않는다 |
 | R-3 | `tokenCount` 의 뜻이 문서에 정확히 없다 | LOW | 실측으로 맥락 크기와 가깝다(§2.2). 툴팁에 원래 수를 함께 보인다 |
 | R-4 | 서브에이전트가 많으면 카드가 길어진다 | LOW | 끝난 것은 25초 뒤에 빠진다(FR-SAU-8). 32개로 자른다 (FR-SAU-4) |

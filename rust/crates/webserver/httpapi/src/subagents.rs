@@ -107,6 +107,16 @@ impl SubagentActivityStore {
         }
     }
 
+    pub(crate) fn drop_done(&self, tool_id: &str, ids: &HashSet<String>) -> bool {
+        let mut m = lock(&self.m);
+        let Some(acts) = m.get_mut(tool_id) else {
+            return false;
+        };
+        let before = acts.len();
+        acts.retain(|id, v| v.state != activity::DONE || !ids.contains(id));
+        acts.len() != before
+    }
+
     /// 그 도구의 활동을 모두 지운다 — main 이 ended 일 때다 (FR-ASV-12).
     pub(crate) fn drop_tool(&self, tool_id: &str) {
         lock(&self.m).remove(tool_id);
@@ -286,7 +296,19 @@ impl Server {
         // 사용률·서브에이전트는 방송 없이 바뀐다 — 채널 토픽에 직접 알린다 (C3).
         self.mark_state_topics(crate::state_topics::T_ACTIVITY);
         let now = OffsetDateTime::now_utc();
+        let before = self.agents.subagents.get(&body.tool_id).unwrap_or_default();
         self.agents.subagents.put(&body.tool_id, body.tasks.clone());
+        let ids = |tasks: &[Subagent]| -> HashSet<String> {
+            tasks.iter().filter_map(|t| t.id.clone()).collect()
+        };
+        let mut gone = ids(&before);
+        for id in ids(body.tasks.as_deref().unwrap_or_default()) {
+            gone.remove(&id);
+        }
+        if self.agents.sub_acts.drop_done(&body.tool_id, &gone) {
+            let acts = self.agents.sub_acts.by_tool(&body.tool_id);
+            self.put_record(toolipc::RECORD_SUBAGENT_ACTS, &body.tool_id, Some(&acts));
+        }
         let rec = agentrec::SubagentList {
             tasks: body.tasks.clone(),
             observed_at: unix_milli(now),

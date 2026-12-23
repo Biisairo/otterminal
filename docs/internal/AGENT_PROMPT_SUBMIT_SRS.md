@@ -1,7 +1,7 @@
 # SRS: 외부 글의 프롬프트 제출 — 주입한 mod 로 claude 의 메시지 큐에 넣는다 — IEEE 29148
 
 > **문서 상태**: 승인·구현완료
-> **남은 것**: 실측 V-PSM-7, V-PSM-8 의 P-11 · 텔레그램, V-PSM-9 의 mod 폴더 갱신. 모든 묶음을 구현했다(결과는 §5.1). 사용자에게 물을 것은 없다
+> **남은 것**: 실측 V-PSM-7 의 유휴 측정 스크립트, V-PSM-8 의 텔레그램. 모든 묶음을 구현했다(결과는 §5.1). 사용자에게 물을 것은 없다
 
 - 근거: 사용자 요청(2026-12-23 대화). 인용은 §4 에 있다
 - 요구사항 ID 접두어: `FR-PSM-` · `NFR-PSM-` · `D-PSM-` · `V-PSM-`
@@ -186,8 +186,9 @@ V-PSM-8 은 Claude Code 를 올릴 때마다 다시 돈다.
 | V-PSM-1 · 2 · 3 · 4 | 단위·통합 시험 통과(`runtimebin` · `runtime` · `httpapi`, mod 는 `scripts/test-agent-mod.sh` 8개). 구현 전에 실패를 확인했다 |
 | V-PSM-5 | 단위 시험 통과(`httpapi` `chatprompt` 12개, `runtimebin` `chat_mcp_*`, `chatsock` `tests_note`). 구현 전에 실패를 확인했다. 진짜 텔레그램으로는 재지 않았다(V-PSM-8) |
 | V-PSM-6 | 단위 시험 통과(`httpapi` `inbox` · `chatprompt`, `agentadapter`, `runtimebin`). 구현 전에 실패를 확인했다 |
-| V-PSM-8 (일부) | 격리 인스턴스와 진짜 claude 2.1.357(Haiku 5.5): 쉬는 중 · 일하는 중 · 응답 중 Esc · 입력창 초안 보존 · `/clear` 를 확인했다. 에이전트 큐만 보았다. 권한 창 Esc(P-11)와 텔레그램은 남았다 |
-| V-PSM-9 (일부) | 서버와 데몬을 교체해도 같은 연결이 스스로 다시 붙어 글을 받았다. `/exit` 뒤 연결 프로세스가 남지 않았다. 세션이 살아 있을 때의 mod 폴더 갱신은 남았다 |
+| V-PSM-8 (일부) | 격리 인스턴스와 진짜 claude 2.1.357(Haiku 5.5): 쉬는 중 · 일하는 중 · 응답 중 Esc · 입력창 초안 보존 · `/clear` 를 확인했다. 에이전트 큐만 보았다. 2026-12-24 에 이어서 쟀다: 웹 채팅 글에 채팅으로 답이 왔다. Esc 뒤의 채팅 글에는 미뤄졌다는 답장이 한 번 오고 다음 턴 뒤에 답이 왔다. 권한 창 Esc(P-11) 뒤의 글은 미뤄졌다가 다음 턴 뒤에 전해졌다. 텔레그램은 남았다 |
+| V-PSM-9 (일부) | 서버와 데몬을 교체해도 같은 연결이 스스로 다시 붙어 글을 받았다. `/exit` 뒤 연결 프로세스가 남지 않았다. 2026-12-24: 세션이 살아 있을 때 mod 파일을 바꾼 뒤 보낸 글이 한 번만 전해졌다 |
+| V-PSM-7 (일부) | 쉬는 claude 셋에 연결 프로세스는 셋(하나씩)이었고, 서버는 25초 동안 CPU 를 0.01초 썼다. `scripts/perf/scenario.mjs` 로는 재지 않았다 |
 
 - `claude plugin test` 는 shim 을 거치면 거절된다("no options before `plugin`"). 스크립트는 PATH 에서 `agent-shims` 를 뺀다. `make gates` 와 CI 는 이 스크립트를 부르지 않는다.
 - mod 는 `<홈>/bin/otterctl` 을 확장자 없이 부른다. Windows 에서는 재지 않았다.

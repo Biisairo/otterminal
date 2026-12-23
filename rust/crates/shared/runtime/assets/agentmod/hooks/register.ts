@@ -90,7 +90,6 @@ const agentWatch = ($: EngineInterface, send: (message: object) => Promise<void>
   const hasTold = () => told !== undefined && told !== '[]'
 
   return {
-    started: ask,
     opened: () => {
       told = undefined
       ask()
@@ -110,28 +109,13 @@ const agentWatch = ($: EngineInterface, send: (message: object) => Promise<void>
 export const register: Register = on => {
   let agents: ReturnType<typeof agentWatch> | undefined
 
-  on('classic.SubagentStart', (_, e, next) => {
-    agents?.started()
+  on('tool.call', async (_, e, next) => {
+    agents?.moved(e.agentId)
 
-    return next(e)
-  })
+    const done = await next(e)
+    agents?.moved(e.agentId)
 
-  on('classic.SubagentStop', (_, e, next) => {
-    agents?.stopped()
-
-    return next(e)
-  })
-
-  on('classic.PostToolUse', (_, e, next) => {
-    agents?.moved(e.agent_id)
-
-    return next(e)
-  })
-
-  on('classic.PostToolUseFailure', (_, e, next) => {
-    agents?.moved(e.agent_id)
-
-    return next(e)
+    return done
   })
 
   on('turn.start', (_, e, next) => {
