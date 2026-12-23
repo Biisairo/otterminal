@@ -631,3 +631,46 @@ async fn gone_room_forgets_pairs() {
     r.sync().await;
     assert!(r.b.posts.message("r1", "op1").is_none());
 }
+
+impl Rig {
+    async fn tg_edit(&self, m: Message) {
+        self.b
+            .handle_update(Update {
+                edited_message: Some(m),
+                ..Update::default()
+            })
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn edited_message_is_answered_once() {
+    let r = ready(true).await;
+    r.tg_msg(msg(ME, THREAD, "처음")).await;
+    r.tg_edit(msg(ME, THREAD, "고침")).await;
+    r.tg_edit(msg(ME, THREAD, "또 고침")).await;
+    assert_eq!(r.sends().len(), 1, "고친 글을 방에 보냈다");
+    let rep = r.replies();
+    assert_eq!(rep.len(), 1, "{rep:?}");
+    assert_eq!(
+        rep[0]["text"],
+        "고친 내용은 방에 반영되지 않습니다. 새 글로 보내세요"
+    );
+    assert_eq!(rep[0]["message_thread_id"], THREAD);
+    assert_eq!(rep[0]["reply_parameters"]["message_id"], 900);
+    let mut other = msg(ME, THREAD, "다른 글");
+    other.message_id = 901;
+    r.tg_edit(other).await;
+    assert_eq!(r.replies().len(), 2);
+}
+
+#[tokio::test]
+async fn edits_elsewhere_are_ignored() {
+    let r = ready(true).await;
+    r.tg_edit(msg(OTHER, THREAD, "남")).await;
+    r.tg_edit(msg(ME, 0, "일반 대화")).await;
+    r.tg_edit(msg(ME, 9999, "모르는 토픽")).await;
+    r.st.set_chat_topics(false).unwrap();
+    r.tg_edit(msg(ME, THREAD, "꺼짐")).await;
+    assert!(r.calls().is_empty(), "{:?}", r.methods());
+}

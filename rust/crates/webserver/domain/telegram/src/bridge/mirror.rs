@@ -2,6 +2,7 @@
 //! 안내 글을 맞춘다. 짝은 [`TopicMap`] 에 둔다. 단추 데이터는 방 id(64자) 대신 토픽 thread id 를 싣는다 —
 //! callback_data 는 64바이트가 상한이다.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -10,10 +11,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::gate::Lane;
-use super::{Bridge, CALL_TIMEOUT, Item, Sent};
+use super::{Bridge, CALL_TIMEOUT, HTTP_BAD_REQUEST, HTTP_TOO_MANY, Item, Sent};
 use crate::client::{Error, with_deadline};
 use crate::config::Config;
-use crate::render::esc;
+use crate::render::{MESSAGE_MAX, cut_units, esc};
 use crate::topics::Topic;
 
 /// 토픽 이름의 상한(글자). Bot API createForumTopic 의 name 은 1~128자다.
@@ -112,7 +113,8 @@ const TOPIC_MISSING: &[&str] = &[
     "TOPIC_ID_INVALID",
     "TOPIC_DELETED",
 ];
-const HTTP_BAD_REQUEST: i64 = 400;
+const REASON_LIMIT: &str = "Telegram 이 잠시 요청을 막았습니다";
+const REASON_UNREACHED: &str = "Telegram 에 닿지 못했습니다";
 
 /// 토픽이 없어졌다는 오류인가 (FR-TGT-11). 사용자가 토픽을 지웠거나 Telegram 이 치웠다.
 pub(crate) fn topic_missing(e: &Error) -> bool {
@@ -130,6 +132,20 @@ pub(crate) fn pin_keyboard(thread: i64, joined: bool) -> Value {
     };
     json!({"inline_keyboard": [[{"text": text, "callback_data": format!("{prefix}{thread}")},
         {"text": PEOPLE_TEXT, "callback_data": format!("{PEOPLE_PREFIX}{thread}")}]]})
+}
+
+pub(crate) struct TopicFail {
+    name: String,
+    reason: String,
+    told: bool,
+}
+
+fn fail_reason(e: &Error) -> String {
+    match e.api() {
+        Some(a) if a.code == HTTP_TOO_MANY => REASON_LIMIT.to_owned(),
+        Some(a) => a.description.clone(),
+        None => REASON_UNREACHED.to_owned(),
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -172,6 +188,53 @@ impl Bridge {
         for id in self.topics.rooms() {
             if rooms.iter().all(|r| r.id != id) {
                 self.drop_topic(c, &id).await;
+            }
+        }
+        self.lock()
+            .topic_fails
+            .retain(|id, _| rooms.iter().any(|r| r.id == *id));
+        self.tell_topic_fails(c).await;
+    }
+
+    fn topic_failed(&self, r: &ChatRoom, e: &Error) {
+        let reason = fail_reason(e);
+        let mut g = self.lock();
+        if g.topic_fails.get(&r.id).is_none_or(|f| f.reason != reason) {
+            let name = topic_name(&r.name);
+            let fail = TopicFail {
+                name,
+                reason,
+                told: false,
+            };
+            g.topic_fails.insert(r.id.clone(), fail);
+        }
+    }
+
+    async fn tell_topic_fails(&self, c: &Config) {
+        let mut groups: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+        for (id, f) in self.lock().topic_fails.iter().filter(|(_, f)| !f.told) {
+            let names = groups.entry(f.reason.clone()).or_default();
+            names.push((id.clone(), f.name.clone()));
+        }
+        for (reason, rooms) in groups {
+            let names: Vec<&str> = rooms.iter().map(|(_, n)| n.as_str()).collect();
+            let text = cut_units(
+                &format!(
+                    "토픽을 만들지 못했습니다: {}\n이유: {reason}",
+                    names.join(", ")
+                ),
+                MESSAGE_MAX / 2,
+            );
+            let p = json!({"chat_id": c.user_id, "text": text});
+            if let Err(e) = self.call_in(c, Lane::Chat, "sendMessage", &p).await {
+                infof!(None, "telegram: 토픽 실패를 알리지 못했다: {e}");
+                continue;
+            }
+            let mut g = self.lock();
+            for (id, _) in &rooms {
+                if let Some(f) = g.topic_fails.get_mut(id) {
+                    f.told = true;
+                }
             }
         }
     }
@@ -245,9 +308,11 @@ impl Bridge {
             Ok(_) => return,
             Err(e) => {
                 infof!(None, "telegram: 토픽을 만들지 못했다: {e}");
+                self.topic_failed(r, &e);
                 return;
             }
         };
+        self.lock().topic_fails.remove(&r.id);
         let mut t = Topic {
             thread_id: thread,
             name,

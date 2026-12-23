@@ -461,3 +461,44 @@ async fn long_quoted_answer_fits() {
         assert!(units(&plain_text(t)) <= crate::render::MESSAGE_MAX);
     }
 }
+
+const BROKEN: &str = r#"{"ok":false,"error_code":500,"description":"Internal Server Error"}"#;
+const FINE: &str = r#"{"ok":true,"result":{"message_id":7}}"#;
+
+#[tokio::test]
+async fn cut_long_post_is_told() {
+    let r = ready("all").await;
+    *r.b.sleep.lock().unwrap() = std::sync::Arc::new(|_| Box::pin(async {}));
+    let long = "가".repeat(9000);
+    r.fail("sendMessage", 200, FINE);
+    r.fail("sendMessage", 500, BROKEN);
+    r.fail("sendMessage", 500, BROKEN);
+    r.post(post(&long)).await;
+    let got = r.posts();
+    assert_eq!(got.len(), 4);
+    assert_eq!(got[3]["text"], CUT_TEXT);
+    assert_eq!(got[3]["message_thread_id"], THREAD_BASE + 1);
+    r.reset();
+    r.fail("sendMessage", 500, BROKEN);
+    r.fail("sendMessage", 500, BROKEN);
+    r.post(post(&long)).await;
+    assert!(r.posts().iter().all(|b| b["text"] != CUT_TEXT));
+}
+
+#[tokio::test]
+async fn untold_cut_is_told_later() {
+    let r = ready("all").await;
+    *r.b.sleep.lock().unwrap() = std::sync::Arc::new(|_| Box::pin(async {}));
+    r.fail("sendMessage", 200, FINE);
+    for _ in 0..4 {
+        r.fail("sendMessage", 500, BROKEN);
+    }
+    r.post(post(&"가".repeat(9000))).await;
+    r.reset();
+    let c = r.st.config();
+    r.b.tell_lost(&c).await;
+    r.b.tell_lost(&c).await;
+    let got = r.posts();
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0]["text"], CUT_TEXT);
+}

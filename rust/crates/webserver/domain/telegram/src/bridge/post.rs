@@ -28,6 +28,7 @@ const CHUNK_RESERVE: usize = 256;
 pub(crate) const CHUNK_MAX: usize = MESSAGE_MAX - CHUNK_RESERVE;
 const MS_PER_SEC: i64 = 1000;
 pub(crate) const QUOTE_RESERVE: usize = 256;
+pub(crate) const CUT_TEXT: &str = "글이 중간에 끊겼습니다. 나머지는 PC 에서 확인하세요";
 const QUOTE_NAME_MAX: usize = 40;
 const QUOTE_TEXT_MAX: usize = 80;
 const QUOTE_GONE: &str = "원글 없음";
@@ -78,23 +79,45 @@ impl Bridge {
     }
 
     pub(crate) async fn tell_lost(&self, c: &Config) {
-        let lost = std::mem::take(&mut self.lock().lost);
+        let (lost, cuts) = {
+            let mut g = self.lock();
+            (std::mem::take(&mut g.lost), std::mem::take(&mut g.cuts))
+        };
         if !c.topics_active() {
             return;
+        }
+        for room in cuts {
+            self.tell_cut(c, &room).await;
         }
         for (room, n) in lost {
             let Some(t) = self.topics.get(&room) else {
                 continue;
             };
-            let mut m = Map::new();
-            m.insert("chat_id".into(), json!(c.user_id));
-            m.insert("message_thread_id".into(), json!(t.thread_id));
-            m.insert("text".into(), Value::String(lost_text(n)));
-            if let Err(e) = self.send_alarm(c, Lane::Chat, m).await {
+            if let Err(e) = self.tell_topic(c, t.thread_id, &lost_text(n)).await {
                 infof!(None, "telegram: 올리지 못한 글의 수를 알리지 못했다: {e}");
                 if !topic_missing(&e) {
                     *self.lock().lost.entry(room).or_default() += n;
                 }
+            }
+        }
+    }
+
+    async fn tell_topic(&self, c: &Config, thread: i64, text: &str) -> Result<(), Error> {
+        let mut m = Map::new();
+        m.insert("chat_id".into(), json!(c.user_id));
+        m.insert("message_thread_id".into(), json!(thread));
+        m.insert("text".into(), json!(text));
+        self.send_alarm(c, Lane::Chat, m).await.map(|_| ())
+    }
+
+    async fn tell_cut(&self, c: &Config, room: &str) {
+        let Some(t) = self.topics.get(room) else {
+            return;
+        };
+        if let Err(e) = self.tell_topic(c, t.thread_id, CUT_TEXT).await {
+            infof!(None, "telegram: 끊긴 글을 알리지 못했다: {e}");
+            if !topic_missing(&e) {
+                self.lock().cuts.insert(room.to_owned());
             }
         }
     }
@@ -120,6 +143,7 @@ impl Bridge {
         let head = post_head(&view, &p);
         let mut tie = self.tie(&view, &p).await;
         let mut sound = wakes(&view, &p);
+        let mut started = false;
         let mut text = p.text.clone();
         if !p.images.is_empty() {
             let (got, lost) = self.fetch_images(&p.images).await;
@@ -163,6 +187,7 @@ impl Bridge {
                     return;
                 }
                 sound = sound && !sent;
+                started = sent;
             }
         }
         let limit = if p.reply.is_empty() {
@@ -213,6 +238,9 @@ impl Bridge {
                     }
                     Err(e) => {
                         infof!(None, "telegram: 토픽에 글을 올리지 못했다: {e}");
+                        if started || i > 0 {
+                            self.tell_cut(c, &p.room).await;
+                        }
                         return;
                     }
                 }

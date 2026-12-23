@@ -13,6 +13,7 @@ use super::mirror::{
 use super::{Bridge, UNSUPPORTED_BUTTON};
 use crate::client::{CallbackQuery, Message};
 use crate::config::Config;
+use crate::posts::POSTS_MAX;
 use crate::render::esc;
 
 pub(crate) const JOINED_ANSWER: &str = "들어갔습니다";
@@ -22,6 +23,7 @@ pub(crate) const UNSUPPORTED_REPLY: &str = "글과 이미지만 보낼 수 있�
 pub(crate) const TEXT_ONLY_REPLY: &str =
     "첨부는 빠지고 글만 방에 보냈습니다. 글과 이미지만 보낼 수 있습니다.";
 pub(crate) const SEND_FAILED_REPLY: &str = "방에 보내지 못했습니다.";
+const EDITED_REPLY: &str = "고친 내용은 방에 반영되지 않습니다. 새 글로 보내세요";
 const PEOPLE_ME: &str = " (나)";
 const PEOPLE_HUMAN: &str = "사람";
 const PEOPLE_AGENT: &str = "에이전트";
@@ -193,6 +195,30 @@ impl Bridge {
         };
         self.forward(c, m, r, &view.me.id).await;
         true
+    }
+
+    pub(crate) async fn on_edited(&self, c: &Config, m: &Message) {
+        let mine = c.user_id != 0 && m.from.as_ref().is_some_and(|f| f.id == c.user_id);
+        if !mine
+            || !c.topics_active()
+            || m.message_thread_id == 0
+            || self.topics.by_thread(m.message_thread_id).is_none()
+        {
+            return;
+        }
+        {
+            let mut g = self.lock();
+            if g.edited.contains(&m.message_id) {
+                return;
+            }
+            g.edited.push_back(m.message_id);
+            if g.edited.len() > POSTS_MAX {
+                g.edited.pop_front();
+            }
+        }
+        let p = json!({"chat_id": m.chat.id, "message_thread_id": m.message_thread_id,
+            "text": EDITED_REPLY, "reply_parameters": {"message_id": m.message_id}});
+        let _ = self.call(c, "sendMessage", &p).await;
     }
 
     pub(super) async fn forward(&self, c: &Config, m: &Message, r: &ChatRoom, me: &str) -> bool {

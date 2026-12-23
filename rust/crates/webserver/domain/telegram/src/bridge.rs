@@ -2,7 +2,7 @@
 //! 상태 잠금(state)은 tabs·buttons 만 지킨다 — Telegram HTTP 는 잠금 밖에서 부른다
 //! (REFACTOR3_DEFECTS_SRS FR-RD3-40).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -278,6 +278,9 @@ pub(crate) struct State {
     pub(crate) albums: HashMap<String, image::Album>,
     pub(crate) pending: HashMap<i64, pending::Pending>,
     pub(crate) lost: HashMap<String, usize>,
+    pub(crate) cuts: HashSet<String>,
+    pub(crate) topic_fails: BTreeMap<String, mirror::TopicFail>,
+    pub(crate) edited: VecDeque<i64>,
 }
 
 /// Telegram 알림.
@@ -553,6 +556,8 @@ impl Bridge {
         }
         if let Some(m) = u.message {
             self.on_message(c, m).await;
+        } else if let Some(m) = u.edited_message {
+            self.on_edited(&c, &m).await;
         } else if let Some(q) = u.callback_query {
             self.on_callback(&c, q).await;
         }

@@ -1248,7 +1248,7 @@ async fn client_get_updates_body() {
         .unwrap();
     assert_eq!(
         String::from_utf8(got.lock().unwrap().clone()).unwrap(),
-        r#"{"allowed_updates":["message","callback_query"],"offset":7,"timeout":50}"#
+        r#"{"allowed_updates":["message","edited_message","callback_query"],"offset":7,"timeout":50}"#
     );
 }
 

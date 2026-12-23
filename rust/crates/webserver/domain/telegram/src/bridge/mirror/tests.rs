@@ -176,7 +176,7 @@ async fn create_failure_retries_next_sync() {
         r#"{"ok":false,"error_code":429,"description":"Too Many Requests"}"#,
     );
     r.sync().await;
-    assert_eq!(r.methods(), ["createForumTopic"]);
+    assert_eq!(r.methods(), ["createForumTopic", "sendMessage"]);
     assert_eq!(r.map().get("r1"), None);
     r.reset();
     r.sync().await;
@@ -379,4 +379,64 @@ fn pin_keyboard_has_people_button() {
     assert_eq!(row[0]["callback_data"], format!("{LEAVE_PREFIX}7"));
     assert_eq!(row[1]["text"], PEOPLE_TEXT);
     assert_eq!(row[1]["callback_data"], format!("{PEOPLE_PREFIX}7"));
+}
+
+const NOT_FORUM: &str =
+    r#"{"ok":false,"error_code":400,"description":"Bad Request: the chat is not a forum"}"#;
+
+fn notes(r: &Rig) -> Vec<String> {
+    r.calls()
+        .iter()
+        .filter(|c| c.method == "sendMessage" && c.body.get("message_thread_id").is_none())
+        .map(|c| c.body["text"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn topic_failure_is_told_once_per_reason() {
+    let r = rig().await;
+    r.set_rooms(Some(vec![
+        room("r1", "설계", true),
+        room("r2", "검토", true),
+    ]));
+    r.fail("createForumTopic", 400, NOT_FORUM);
+    r.fail("createForumTopic", 400, NOT_FORUM);
+    r.sync().await;
+    let want = "토픽을 만들지 못했습니다: 설계, 검토\n이유: Bad Request: the chat is not a forum";
+    assert_eq!(notes(&r), [want]);
+    r.fail("createForumTopic", 400, NOT_FORUM);
+    r.fail("createForumTopic", 400, NOT_FORUM);
+    r.sync().await;
+    assert_eq!(notes(&r).len(), 1, "같은 이유를 되풀이했다");
+    r.fail(
+        "createForumTopic",
+        403,
+        r#"{"ok":false,"error_code":403,"description":"Forbidden: x"}"#,
+    );
+    r.sync().await;
+    assert_eq!(
+        notes(&r)[1..],
+        ["토픽을 만들지 못했습니다: 설계\n이유: Forbidden: x"]
+    );
+    assert!(r.map().get("r2").is_some());
+    r.sync().await;
+    assert!(r.map().get("r1").is_some());
+    assert_eq!(notes(&r).len(), 2);
+}
+
+#[tokio::test]
+async fn untold_topic_failure_is_told_later() {
+    let r = rig().await;
+    r.set_rooms(Some(vec![room("r1", "설계", true)]));
+    r.fail("createForumTopic", 400, NOT_FORUM);
+    r.fail(
+        "sendMessage",
+        500,
+        r#"{"ok":false,"error_code":500,"description":"x"}"#,
+    );
+    r.sync().await;
+    r.reset();
+    r.fail("createForumTopic", 400, NOT_FORUM);
+    r.sync().await;
+    assert_eq!(notes(&r).len(), 1);
 }

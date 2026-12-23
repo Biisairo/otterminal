@@ -262,7 +262,7 @@ impl Client {
         let p = serde_json::json!({
             "offset": offset,
             "timeout": timeout_sec,
-            "allowed_updates": ["message", "callback_query"],
+            "allowed_updates": ["message", "edited_message", "callback_query"],
         });
         let ups: Option<Vec<Update>> = self.call("getUpdates", Some(&p)).await?;
         Ok(ups.unwrap_or_default())
@@ -435,5 +435,6 @@ pub struct CallbackQuery {
 pub struct Update {
     pub update_id: i64,
     pub message: Option<Message>,
+    pub edited_message: Option<Message>,
     pub callback_query: Option<CallbackQuery>,
 }
