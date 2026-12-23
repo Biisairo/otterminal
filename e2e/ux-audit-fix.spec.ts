@@ -272,7 +272,7 @@ test.describe('2묶음 — 두 모드', () => {
     expect(Math.abs(st.top + st.height / 2 - (dt.top + dt.height / 2))).toBeLessThanOrEqual(2);
     expect(dt.left).toBeGreaterThan(st.left);
     // UX_AUDIT_FIX_SRS FR-UXF-40 로 개정: 이전 /^working · Edit/ / 지금 /^작업 중 · Edit/ / 이유 한국어 화면의 보이는 글자는 한국어다
-    await expect(card.locator('.ag-state')).toHaveText(/^진행 · Edit/);
+    await expect(card.locator('.ag-state')).toHaveText(/^작업 중 · Edit/);
     await expect(card.locator('.ag-dot')).toHaveClass(/working/);
   });
 });
@@ -406,7 +406,7 @@ test.describe('3묶음 — 말 통일', () => {
       body: JSON.stringify({ activities: [act], limits: [] }) }));
     await page.evaluate((a) => (window as any).app.testing.onToolActivity(a), act);
     await page.evaluate(() => (window as any).app.agents.list.actPanelOpen());
-    await expect(page.locator(`#agents-panel .ag-card[data-toolid="${id}"] .ag-state`)).toHaveText('진행 · Edit', { timeout: 10000 });
+    await expect(page.locator(`#agents-panel .ag-card[data-toolid="${id}"] .ag-state`)).toHaveText('작업 중 · Edit', { timeout: 10000 });
 
     await openGit(page, fx('basic'));
     await expect(page.locator('#area .ed-side-tab[data-side="changes"]')).toHaveText('변경');

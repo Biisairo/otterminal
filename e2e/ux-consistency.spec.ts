@@ -45,7 +45,7 @@ test.describe('UX 일관성 묶음', () => {
     const set = (state: string) => page.evaluate(async (a) => (await fetch('/api/tools/activity/set', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a),
     })).status, { toolId: pid, state, tool: '', detail: '' });
-    for (const [state, icon, word] of [['waiting', 'hourglass', '대기'], ['done', 'circle-check', '완료']]) {
+    for (const [state, icon, word] of [['waiting', 'hourglass', '기다림'], ['done', 'circle-check', '완료']]) {
       expect(await set(state)).toBe(200);
       for (const at of [tab, row]) {
         const mark = at.locator(`.state-icon.${state}`);

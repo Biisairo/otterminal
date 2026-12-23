@@ -38,8 +38,8 @@ test('TC-UXC-12b: 창 행은 대기 > 진행 > 완료 순으로 하나를 고른
   assert.equal(app.tool.work.windowState(null), null);
 });
 
-test('TC-UXC-12c: 상태의 한국어 말은 진행·대기·완료·멈춤이다 (FR-UXC-50)', async () => {
+test('TC-UXC-12c: 상태의 한국어 말은 작업 중·기다림·완료·멈춤이다 (FR-UXC-50)', async () => {
   const ko = load(['core/i18n.js', 'i18n/ko.js'], { expose: ['I18N', 't'] });
   ko.I18N.locale = 'ko';
-  assert.deepEqual(['working', 'waiting', 'done', 'idle'].map((s) => ko.t('activity.state_' + s)), ['진행', '대기', '완료', '멈춤']);
+  assert.deepEqual(['working', 'waiting', 'done', 'idle'].map((s) => ko.t('activity.state_' + s)), ['작업 중', '기다림', '완료', '멈춤']);
 });

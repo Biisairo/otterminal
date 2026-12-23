@@ -20,7 +20,7 @@
 
 | 용어 | 정의 |
 |---|---|
-| **기다림** | 에이전트의 활동 상태(`app._activity` 의 `state`)가 `waiting` 인 것. 화면 말은 상태 어휘의 **대기**다(FR-UXC-50). claude 어댑터는 `PermissionRequest` 훅과 `permission_prompt`·`elicitation_dialog`·`elicitation_url_dialog`·`agent_needs_input` 알림에서 이 상태를 보고한다(`agentadapter/src/claude.rs`) |
+| **기다림** | 에이전트의 활동 상태(`app._activity` 의 `state`)가 `waiting` 인 것. 화면 말도 **기다림**이다(FR-UXC-50). claude 어댑터는 `PermissionRequest` 훅과 `permission_prompt`·`elicitation_dialog`·`elicitation_url_dialog`·`agent_needs_input` 알림에서 이 상태를 보고한다(`agentadapter/src/claude.rs`) |
 | **주의 항목** | `app._attn` 의 항목(알림 센터·배지가 세는 것). 사유(`reason`)는 `done`·`waiting`·`idle`·`signaled` 또는 `otterctl notify` 가 준 다른 글자다 |
 
 > 이름이 겹친다: 서버의 `httpapi/src/inbox.rs` 는 **에이전트 메시지 전달 대기열**이고 이 SRS 와 무관하다. 이 SRS 는 새 코드 이름에 `inbox` 를 쓰지 않고 `waiting` 을 쓴다.

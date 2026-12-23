@@ -33,13 +33,13 @@ test.describe('FX-1 작업 중의 툴팁·접근 이름', () => {
     const title0 = (await tab.getAttribute('title'))!;
 
     await reportAct(page, id, 'working');
-    await said('진행');
-    expect((await tab.getAttribute('title'))!.split('\n')[0]).toBe(`${title0.split('\n')[0]} — 진행`);
-    await expect(row).toHaveAttribute('aria-label', new RegExp(`^${reEsc(rowName)}.* — 진행$`));
-    await expect(row).toHaveAttribute('title', new RegExp(' — 진행'));
+    await said('작업 중');
+    expect((await tab.getAttribute('title'))!.split('\n')[0]).toBe(`${title0.split('\n')[0]} — 작업 중`);
+    await expect(row).toHaveAttribute('aria-label', new RegExp(`^${reEsc(rowName)}.* — 작업 중$`));
+    await expect(row).toHaveAttribute('title', new RegExp(' — 작업 중'));
 
     await page.evaluate((t) => (window as any).app.testing.onToolAttention({ toolId: t, reason: 'done' }), id);
-    await said('진행');
+    await said('작업 중');
     await page.evaluate((t) => (window as any).app.testing.attnClear(t), id);
 
     await reportAct(page, id, 'done');

@@ -55,7 +55,7 @@ function fakeEl(title, kids) {
 
 const STATE_SEP = readFileSync(new URL('../core/constants-tips.js', import.meta.url), 'utf8')
   .match(/^const TIP_STATE_SEP='([^']*)';$/m)?.[1];
-const LABEL = { working: '진행', waiting: '대기', done: '완료', idle: '멈춤' };
+const LABEL = { working: '작업 중', waiting: '기다림', done: '완료', idle: '멈춤' };
 
 function labelCtx() {
   return load([...BASE, ...AGENTS, ...TOOL], {
@@ -72,8 +72,8 @@ test('TC-FFX-1: 상태를 주면 첫 줄 끝에 붙고 접근 이름은 보이�
   const ctx = labelCtx();
   const el = fakeEl('claude\nwork@x', [['', true], ['claude', false], ['', true]]);
   ctx.stateLabelSync(el, 'working');
-  assert.equal(el.title, 'claude — 진행\nwork@x');
-  assert.equal(el.getAttribute('aria-label'), 'claude — 진행');
+  assert.equal(el.title, 'claude — 작업 중\nwork@x');
+  assert.equal(el.getAttribute('aria-label'), 'claude — 작업 중');
 });
 
 test('TC-FFX-1: 두 번 불러도 한 번이고, 상태가 바뀌면 말이 바뀌며, 없애면 원래 툴팁으로 돌아간다', () => {
@@ -81,10 +81,10 @@ test('TC-FFX-1: 두 번 불러도 한 번이고, 상태가 바뀌면 말이 바�
   const el = fakeEl('mywin', [['', true], ['mywin', false], [' dev', false]]);
   ctx.stateLabelSync(el, 'working');
   ctx.stateLabelSync(el, 'working');
-  assert.equal(el.title, 'mywin — 진행');
+  assert.equal(el.title, 'mywin — 작업 중');
   ctx.stateLabelSync(el, 'waiting');
-  assert.equal(el.title, 'mywin — 대기');
-  assert.equal(el.getAttribute('aria-label'), 'mywin dev — 대기');
+  assert.equal(el.title, 'mywin — 기다림');
+  assert.equal(el.getAttribute('aria-label'), 'mywin dev — 기다림');
   ctx.stateLabelSync(el, null);
   assert.equal(el.title, 'mywin');
   assert.equal(el.getAttribute('aria-label'), null);
