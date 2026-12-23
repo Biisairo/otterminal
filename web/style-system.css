@@ -73,6 +73,13 @@
 
 /* ── 짝 (PEER_NETWORK_SRS FR-PNW-80) ── */
 .set-row{display:flex;align-items:center;gap:var(--sp-3)}
+.tg-step{display:flex;flex-direction:column;gap:var(--sp-5);min-width:0;margin:0;padding:0;border:0}
+.tg-step>.sbx-status:empty{display:none}
+.tg-step.is-off>:not(.ds-sec,.tg-need){opacity:.5}
+.tg-need{color:var(--attn-text);font-size:var(--fs-sm);line-height:1.5}
+.tg-kinds{display:flex;flex-direction:column;gap:var(--sp-2);padding-left:var(--sp-6)}
+#tg-link.err{color:var(--danger-text)}
+#tg-pair-acts{flex-wrap:wrap}
 .eg-item{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-4);padding:var(--sp-2) 0 var(--sp-2) var(--sp-5);
   border-left:2px solid var(--border)}
 .eg-who{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:var(--fs-md);color:var(--text-bright)}

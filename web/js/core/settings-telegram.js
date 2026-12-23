@@ -10,6 +10,30 @@
  */
 
 const TG_LINK_BASE='https://t.me/';
+const TG_ALARM_KINDS=[
+  ['done',()=>t('tg.kind_done')],
+  ['error',()=>t('tg.kind_error')],
+  ['question',()=>t('tg.kind_question')],
+  ['permission',()=>t('tg.kind_permission')],
+  ['waiting',()=>t('tg.kind_waiting')],
+];
+const TG_LINK_TEXT={
+  connected:()=>t('tg.link_connected'),
+  token_rejected:()=>t('tg.link_token_rejected'),
+  conflict:()=>t('tg.link_conflict'),
+  unreachable:()=>t('tg.link_unreachable'),
+};
+
+function tgNeed(v){
+  if(!v.tokenSet) return t('tg.need_token');
+  return v.enabled?'':t('tg.need_enabled');
+}
+
+function tgLinkText(v){
+  if(!v.tokenSet) return t('tg.link_none');
+  if(!v.enabled) return t('tg.link_off');
+  return (TG_LINK_TEXT[v.link]||(()=>t('tg.link_wait')))();
+}
 
 class TelegramSection extends SettingsSection {
   constructor(app){ super(app,'telegram') }
@@ -28,8 +52,41 @@ class TelegramSection extends SettingsSection {
     document.getElementById('tg-unpair').hidden=!v.paired;
     const sil=document.getElementById('tg-silence');
     if(document.activeElement!==sil) sil.value=String(v.silenceMin??'');
+    this._tgLinkPaint(v);
+    this._tgKindsPaint(v);
+    this._tgStepsPaint(v);
     this._tgPairPaint();
     if(this.app.settings.saveState._saveBtnsPaint) this.app.settings.saveState._saveBtnsPaint(); // UX_AUDIT_FIX_SRS FR-UXF-72: 서버 값이 새 기준이다
+  }
+
+  _tgLinkPaint(v){
+    const link=document.getElementById('tg-link');
+    link.textContent=tgLinkText(v);
+    link.classList.toggle('err',!!v.link&&v.link!=='connected');
+  }
+
+  _tgKindsPaint(v){
+    const off=v.alarmKindsOff||[];
+    for(const {key,sw} of this._tgKinds||[]){ sw.checked=!off.includes(key); sw.disabled=!!v.alarmsOff }
+  }
+
+  _tgStepsPaint(v){
+    const bridge=tgNeed(v);
+    const account=bridge||(v.paired?'':t('tg.need_account'));
+    document.getElementById('tg-enabled').disabled=!v.tokenSet&&!v.enabled;
+    document.getElementById('tg-pair-make').disabled=!!bridge;
+    this._tgStepPaint('account',bridge,v.paired);
+    this._tgStepPaint('notify',account,false);
+    this._tgStepPaint('topics',account,v.chatTopics);
+  }
+
+  _tgStepPaint(id,need,held){
+    const box=document.getElementById('tg-step-'+id), why=document.getElementById('tg-need-'+id);
+    if(!box||!why) return;
+    box.classList.toggle('is-off',!!need);
+    box.disabled=!!need&&!held;
+    why.textContent=need;
+    why.hidden=!need;
   }
 
   _tgPairPaint(){
@@ -100,16 +157,19 @@ class TelegramSection extends SettingsSection {
     const save=document.getElementById('tg-token-save');
     if(!save) return;
     const tokSt=document.getElementById('tg-token-status');
-    this.listen(document.getElementById('tg-enabled'),'change',e=>statusRun(tokSt,
-      {ok:t('core.saved'),fail:t('core.save_fail')},
+    document.getElementById('tg-link-name').textContent=t('tg.link');
+    this._tgNotifyBuild();
+    this.listen(document.getElementById('tg-enabled'),'change',e=>statusRun(
+      document.getElementById('tg-enabled-status'),{ok:t('core.saved'),fail:t('core.save_fail')},
       async()=>this._tgApply(await apiPut('/api/telegram/enabled',{enabled:e.target.checked}))));
-    this.listen(document.getElementById('tg-alarms'),'change',e=>statusRun(tokSt,
-      {ok:t('core.saved'),fail:t('core.save_fail')},
+    this.listen(document.getElementById('tg-alarms'),'change',e=>statusRun(
+      document.getElementById('tg-alarms-status'),{ok:t('core.saved'),fail:t('core.save_fail')},
       async()=>this._tgApply(await apiPut('/api/telegram/alarms',{alarms:e.target.checked}))));
-    this.listen(save,'click',()=>{
+    this.listen(save,'click',async()=>{
       const inp=document.getElementById('tg-token');
       const token=inp.value.trim();
       if(!token) return;
+      if(this.app._tg&&this.app._tg.paired&&!(await this._tgAsk(t('tg.token_ask'),t('tg.token_ask_do')))) return;
       statusRun(tokSt,{pending:t('tg.checking'),ok:t('core.saved'),fail:t('core.save_fail')},async()=>{
         const r=this._tgApply(await apiPut('/api/telegram/token',{token}));
         if(r.ok){ inp.value=''; if(this.app.settings.saveState._saveBtnsPaint) this.app.settings.saveState._saveBtnsPaint() }
@@ -127,9 +187,11 @@ class TelegramSection extends SettingsSection {
       }
       return r;
     }));
-    this.listen(document.getElementById('tg-unpair'),'click',()=>statusRun(pairSt,
-      {ok:t('tg.unpaired'),fail:t('core.save_fail')},
-      async()=>this._tgApply(await apiDel('/api/telegram/pair'))));
+    this.listen(document.getElementById('tg-unpair'),'click',async()=>{
+      if(!(await this._tgAsk(t('tg.unpair_ask'),t('html.tg_unpair')))) return;
+      statusRun(pairSt,{ok:t('tg.unpair_done'),fail:t('core.save_fail')},
+        async()=>this._tgApply(await apiDel('/api/telegram/pair')));
+    });
     this.listen(document.getElementById('tg-silence-save'),'click',()=>statusRun(
       document.getElementById('tg-silence-status'),{ok:t('core.saved'),fail:t('core.save_fail')},
       async()=>this._tgApply(await apiPut('/api/telegram/silence',
@@ -144,13 +206,47 @@ class TelegramSection extends SettingsSection {
     });
   }
 
+  _tgAsk(msg,label){
+    return UIKit.ask({msg,escValue:false,actions:[
+      {label:t('core.cancel'),value:false},
+      {label,kind:'danger',value:true},
+    ]});
+  }
+
+  _tgNotifyBuild(){
+    const box=document.getElementById('tg-kinds');
+    this._tgKinds=TG_ALARM_KINDS.map(([key,label])=>{
+      const sw=domEl('input','ui-switch');
+      sw.type='checkbox'; sw.id='tg-kind-'+key;
+      const row=domEl('label','ds-row');
+      row.append(domEl('span','',label()),sw);
+      box.append(row);
+      this.listen(sw,'change',()=>this._tgKindsSave());
+      return {key,sw};
+    });
+    const test=document.getElementById('tg-test');
+    test.textContent=t('tg.test'); test.title=t('tg.test_title');
+    document.getElementById('tg-test-hint').textContent=t('tg.test_hint');
+    this.listen(test,'click',()=>statusRun(document.getElementById('tg-test-status'),
+      {pending:t('tg.test_sending'),ok:t('tg.test_sent'),fail:t('tg.test_fail')},
+      ()=>apiPost('/api/telegram/test',{})));
+  }
+
+  _tgKindsSave(){
+    const off=this._tgKinds.filter(k=>!k.sw.checked).map(k=>k.key);
+    return statusRun(document.getElementById('tg-kinds-status'),{ok:t('core.saved'),fail:t('core.save_fail')},async()=>{
+      const r=this._tgApply(await apiPut('/api/telegram/alarm-kinds',{off}));
+      if(!r.ok) this._tgPaint();
+      return r;
+    });
+  }
+
   /**
    * ISSUE_TREE_CHAT_SRS FR-TGT-1·2·13: 채팅 토픽 켜기와 안내. 봇의 토픽 모드가 꺼져 있으면 서버가 409 로 답하고, 그 사유를
    * 상태 줄에 보인다. 밖으로 나가는 데이터를 함께 적는다(SRS R-5).
    */
   _tgTopicsBuild(){
-    const panel=document.getElementById('panel-telegram');
-    const box=panel&&panel.querySelector&&panel.querySelector('.display-settings');
+    const box=document.getElementById('tg-step-topics');
     if(!box||document.getElementById('tg-topics')) return;
     const sw=domEl('input','ui-switch');
     sw.type='checkbox'; sw.id='tg-topics';
@@ -158,7 +254,9 @@ class TelegramSection extends SettingsSection {
     row.append(domEl('span','',t('tg.topics')),sw);
     const st=domEl('span','sbx-status');
     st.id='tg-topics-status';
-    box.append(domEl('div','ds-sec',t('tg.sec_topics')),row,st,domEl('div','ds-hint',t('tg.topics_hint')),domEl('div','ds-hint',t('tg.topics_out')));
+    const need=domEl('div','tg-need');
+    need.id='tg-need-topics'; need.hidden=true;
+    box.append(domEl('div','ds-sec',t('tg.sec_topics')),need,row,st,domEl('div','ds-hint',t('tg.topics_hint')),domEl('div','ds-hint',t('tg.topics_out')));
     this.listen(sw,'change',e=>statusRun(st,{ok:t('core.saved'),fail:t('core.save_fail')},
       async()=>{ const r=this._tgApply(await apiPut('/api/telegram/topics',{topics:e.target.checked})); if(!r.ok) this._tgPaint(); return r }));
   }

@@ -831,45 +831,66 @@
       </div>
       <div class="mpanel" id="panel-telegram" hidden>
         <div class="display-settings">
+          <div class="ds-row"><span id="tg-link-name"></span><span id="tg-link" class="sbx-status ds-wide" role="status"></span></div>
           <div class="ds-hint" data-i18n="html.tg_hint"></div>
-          <div class="ds-row">
-            <span data-i18n="html.tg_enabled"></span>
-            <input type="checkbox" class="ui-switch" id="tg-enabled">
-          </div>
-          <div class="ds-row">
-            <span data-i18n="html.tg_alarms"></span>
-            <input type="checkbox" class="ui-switch" id="tg-alarms">
-          </div>
-          <div class="ds-sec" data-i18n="html.tg_sec_bot"></div>
-          <div class="ds-row"><span data-i18n="html.tg_bot"></span><span id="tg-bot" class="sbx-status"></span></div>
-          <div class="set-row">
-            <input type="password" class="sbx-input" id="tg-token" autocomplete="off" spellcheck="false" data-i18n-placeholder="html.tg_token_ph" data-i18n-aria-label="html.tg_token_ph" aria-label="Token from BotFather">
-            <button type="button" class="ds-toggle ui-btn" id="tg-token-save" data-i18n-title="html.tg_token_save_title" title="Check and save the bot token" data-i18n="html.save"></button>
-          </div>
-          <span id="tg-token-status" class="sbx-status"></span>
-          <div class="ds-hint" data-i18n="html.tg_token_hint"></div>
 
-          <div class="ds-sec" data-i18n="html.tg_sec_account"></div>
-          <div class="ds-row"><span data-i18n="html.tg_account"></span><span id="tg-account" class="sbx-status"></span></div>
-          <div class="ds-row">
-            <span id="tg-pair-status" class="sbx-status"></span>
-            <button type="button" class="ds-toggle ui-btn" id="tg-pair-make" data-i18n-title="html.tg_pair_make_title" title="Create a registration code" data-i18n="html.tg_pair_make"></button>
-            <button type="button" class="ds-toggle ui-btn" id="tg-unpair" data-i18n-title="html.tg_unpair_title" title="Remove the allowed account" data-i18n="html.tg_unpair"></button>
-          </div>
-          <div class="set-row" id="tg-pair-box" hidden>
-            <input type="text" class="sbx-input" id="tg-pair-code" readonly>
-            <span id="tg-pair-remain" class="sbx-status"></span>
-          </div>
-          <div class="ds-hint" data-i18n="html.tg_pair_hint"></div>
+          <fieldset class="tg-step" id="tg-step-bot">
+            <div class="ds-sec" data-i18n="html.tg_sec_bot"></div>
+            <div class="ds-row"><span data-i18n="html.tg_bot"></span><span id="tg-bot" class="sbx-status"></span></div>
+            <div class="set-row">
+              <input type="password" class="sbx-input" id="tg-token" autocomplete="off" spellcheck="false" data-i18n-placeholder="html.tg_token_ph" data-i18n-aria-label="html.tg_token_ph" aria-label="Token from BotFather">
+              <button type="button" class="ds-toggle ui-btn" id="tg-token-save" data-i18n-title="html.tg_token_save_title" title="Check and save the bot token" data-i18n="html.save"></button>
+            </div>
+            <span id="tg-token-status" class="sbx-status"></span>
+            <div class="ds-hint" data-i18n="html.tg_token_hint"></div>
+            <div class="ds-row">
+              <span data-i18n="html.tg_enabled"></span>
+              <input type="checkbox" class="ui-switch" id="tg-enabled">
+            </div>
+            <span id="tg-enabled-status" class="sbx-status"></span>
+          </fieldset>
 
-          <div class="ds-sec" data-i18n="html.tg_sec_notify"></div>
-          <div class="ds-row">
-            <span data-i18n="html.tg_silence"></span>
-            <input type="number" class="ds-num" id="tg-silence" min="0" max="1440">
-            <button type="button" class="ds-toggle ui-btn" id="tg-silence-save" data-i18n-title="html.tg_silence_save_title" title="Save the quiet time" data-i18n="html.save"></button>
-          </div>
-          <span id="tg-silence-status" class="sbx-status"></span>
-          <div class="ds-hint" data-i18n="html.tg_silence_hint"></div>
+          <fieldset class="tg-step" id="tg-step-account">
+            <div class="ds-sec" data-i18n="html.tg_sec_account"></div>
+            <div class="tg-need" id="tg-need-account" hidden></div>
+            <div class="ds-row"><span data-i18n="html.tg_account"></span><span id="tg-account" class="sbx-status"></span></div>
+            <div class="ds-row">
+              <span id="tg-pair-status" class="sbx-status"></span>
+              <button type="button" class="ds-toggle ui-btn" id="tg-pair-make" data-i18n-title="html.tg_pair_make_title" title="Create a registration code" data-i18n="html.tg_pair_make"></button>
+              <button type="button" class="ds-toggle ui-btn" id="tg-unpair" data-i18n-title="html.tg_unpair_title" title="Remove the allowed account" data-i18n="html.tg_unpair"></button>
+            </div>
+            <div class="set-row" id="tg-pair-box" hidden>
+              <input type="text" class="sbx-input" id="tg-pair-code" readonly>
+              <span id="tg-pair-remain" class="sbx-status"></span>
+            </div>
+            <div class="ds-hint" data-i18n="html.tg_pair_hint"></div>
+          </fieldset>
+
+          <fieldset class="tg-step" id="tg-step-notify">
+            <div class="ds-sec" data-i18n="html.tg_sec_notify"></div>
+            <div class="tg-need" id="tg-need-notify" hidden></div>
+            <div class="ds-row">
+              <span data-i18n="html.tg_alarms"></span>
+              <input type="checkbox" class="ui-switch" id="tg-alarms">
+            </div>
+            <span id="tg-alarms-status" class="sbx-status"></span>
+            <div class="tg-kinds" id="tg-kinds"></div>
+            <span id="tg-kinds-status" class="sbx-status"></span>
+            <div class="ds-row">
+              <span data-i18n="html.tg_silence"></span>
+              <input type="number" class="ds-num" id="tg-silence" min="0" max="1440">
+              <button type="button" class="ds-toggle ui-btn" id="tg-silence-save" data-i18n-title="html.tg_silence_save_title" title="Save the quiet time" data-i18n="html.save"></button>
+            </div>
+            <span id="tg-silence-status" class="sbx-status"></span>
+            <div class="ds-hint" data-i18n="html.tg_silence_hint"></div>
+            <div class="ds-row">
+              <span id="tg-test-hint"></span>
+              <button type="button" class="ds-toggle ui-btn" id="tg-test"></button>
+            </div>
+            <span id="tg-test-status" class="sbx-status"></span>
+          </fieldset>
+
+          <fieldset class="tg-step" id="tg-step-topics"></fieldset>
         </div>
       </div>
       <div class="mpanel" id="panel-claude" hidden>
