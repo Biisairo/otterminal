@@ -267,11 +267,18 @@ pub(crate) fn run_otterctl_msg(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
             "전달 대기: 받는 claude 가 쉬고 있으면 곧바로, 일하는 중이면 그 턴이 끝난 뒤 깨움 훅이 건넨다\n"
         );
     }
+    if rec.delivery == DELIVERY_HELD {
+        outf!(
+            ctx,
+            "전달 보류: 받는 에이전트의 턴이 중단됐다. 다음 턴이 끝난 뒤 건넨다\n"
+        );
+    }
     0
 }
 
 /// `POST /api/tools/message` 응답의 `delivery` 중 대기열에 들어간 값이다 (FR-AMW-7).
 const DELIVERY_QUEUED: &str = "queued";
+const DELIVERY_HELD: &str = "held";
 
 pub(crate) fn run_otterctl_open_editor(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let parsed = match parse_otterctl_flags(args) {

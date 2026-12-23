@@ -192,7 +192,7 @@ fn command_result_timeout_default() {
 #[test]
 fn payload_bytes() {
     assert_eq!(
-        String::from_utf8(tool_activity_payload("t", "working", "Bash", "<b>")).unwrap(),
+        String::from_utf8(tool_activity_payload("t", "working", "Bash", "<b>", "")).unwrap(),
         r#"{"action":"tool_activity","args":{"detail":"\u003cb\u003e","state":"working","tool":"Bash","toolId":"t"}}"#
     );
     assert_eq!(

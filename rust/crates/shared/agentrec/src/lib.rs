@@ -92,6 +92,12 @@ pub struct ActivityReport {
     pub input_over: bool,
     #[serde(skip_serializing_if = "is_empty")]
     pub transcript: String,
+    #[serde(rename = "promptId", skip_serializing_if = "is_empty")]
+    pub prompt_id: String,
+    #[serde(rename = "interruptSource", skip_serializing_if = "is_empty")]
+    pub interrupt_source: String,
+    #[serde(rename = "interruptReason", skip_serializing_if = "is_empty")]
+    pub interrupt_reason: String,
 }
 
 /// `POST /api/tools/usage` 와 report.usage 의 본문.

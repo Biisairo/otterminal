@@ -656,3 +656,97 @@ async fn terminate_wait_no_process_is_noop() {
         .await;
     assert!(start.elapsed() < Duration::from_secs(1));
 }
+
+fn note<'a>(prompt_id: &'a str, source: &'a str) -> TurnNote<'a> {
+    TurnNote {
+        prompt_id,
+        source,
+        reason: if source.is_empty() { "" } else { "stop" },
+    }
+}
+
+#[test]
+fn interrupt_closes_turn_without_done_alarm() {
+    let (p, log) = attn_pane("i1");
+    p.report_turn(activity::WORKING, "Bash", "ls", true, &note("a", ""));
+    p.report_turn(activity::IDLE, "", "", true, &note("a", "user"));
+    let a = p.activity().unwrap();
+    assert_eq!((a.state.as_str(), a.tool.as_str()), (activity::IDLE, ""));
+    let i = a.interrupt.unwrap();
+    assert!(i.by_user());
+    assert_eq!((i.reason.as_str(), i.prompt_id.as_str()), ("stop", "a"));
+    let t = p.agent_state().turn;
+    assert!(!t.in_progress && !t.turn_ran && !t.waiting_signaled);
+    assert!(log.attn().is_empty(), "{:?}", log.attn());
+}
+
+#[test]
+fn late_hooks_of_interrupted_turn_are_ignored() {
+    for late in [activity::WORKING, activity::WAITING, activity::DONE] {
+        let (p, log) = attn_pane("i2");
+        p.report_turn(activity::WORKING, "Bash", "ls", true, &note("a", ""));
+        p.report_turn(activity::IDLE, "", "", true, &note("a", "user"));
+        p.report_turn(late, "Bash", "ls", true, &note("a", ""));
+        let a = p.activity().unwrap();
+        assert_eq!(a.state, activity::IDLE, "{late}");
+        assert!(a.interrupt.is_some(), "{late}");
+        assert!(log.attn().is_empty(), "{late}");
+    }
+}
+
+#[test]
+fn next_turn_clears_interrupt_and_alarms_done() {
+    let (p, log) = attn_pane("i3");
+    p.report_turn(activity::WORKING, "", "", true, &note("a", ""));
+    p.report_turn(activity::IDLE, "", "", true, &note("a", "user"));
+    p.report_turn(activity::WORKING, "Bash", "", true, &note("b", ""));
+    let a = p.activity().unwrap();
+    assert_eq!(a.state, activity::WORKING);
+    assert!(a.interrupt.is_none());
+
+    p.report_turn(activity::IDLE, "", "", true, &note("b", "user"));
+    p.report_turn(activity::DONE, "", "", true, &note("c", ""));
+    assert_eq!(p.activity().unwrap().state, activity::DONE);
+    assert_eq!(log.attn(), ["i3:done"]);
+
+    p.report_turn(activity::ENDED, "", "", true, &note("d", ""));
+    assert!(p.activity().is_none());
+}
+
+#[test]
+fn report_without_prompt_id_reopens_after_interrupt() {
+    let (p, _) = attn_pane("i4");
+    p.report_turn(activity::IDLE, "", "", true, &note("a", "user"));
+    p.report_activity(activity::WAITING, "Bash", "", true);
+    let a = p.activity().unwrap();
+    assert_eq!(a.state, activity::WAITING);
+    assert!(a.interrupt.is_none());
+}
+
+#[test]
+fn non_user_interrupt_alarms_once() {
+    let (p, log) = attn_pane("i5");
+    p.report_turn(activity::WORKING, "", "", true, &note("a", ""));
+    p.report_turn(activity::IDLE, "", "", true, &note("a", "system"));
+    p.report_turn(activity::IDLE, "", "", true, &note("a", "system"));
+    assert_eq!(log.attn(), ["i5:interrupted"]);
+    assert!(p.attention());
+}
+
+#[test]
+fn interrupt_survives_state_round_trip_and_old_state_reads() {
+    let (p, _) = attn_pane("i6");
+    p.report_turn(activity::IDLE, "", "", true, &note("a", "user"));
+    let b = otter_gocompat::json::marshal(&p.agent_state()).unwrap();
+    let st: AgentState = otter_gocompat::json::unmarshal(&b).unwrap();
+    let q = Tool::new_detached("q", None);
+    q.restore_agent_state(&st);
+    q.report_turn(activity::WORKING, "Bash", "", true, &note("a", ""));
+    assert_eq!(q.activity().unwrap().state, activity::IDLE);
+
+    let old: AgentState = otter_gocompat::json::unmarshal(
+        br#"{"activity":{"state":"working","updatedAt":1},"turn":{"inProgress":true}}"#,
+    )
+    .unwrap();
+    assert!(old.activity.unwrap().interrupt.is_none());
+}

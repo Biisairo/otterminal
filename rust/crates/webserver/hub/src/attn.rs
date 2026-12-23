@@ -9,8 +9,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use otter_shared_activity as activity;
 use otter_shared_toolhub::{
-    ATTN_MAX_CARRY, ActivitySnap, ActivityState, AgentState, AgentTurn, activity_still_working,
-    attention_allow_bell, attention_idle_threshold, detect_attention_signal,
+    ATTN_MAX_CARRY, ActivitySnap, ActivityState, AgentState, AgentTurn, REASON_INTERRUPTED,
+    TurnNote, activity_still_working, attention_allow_bell, attention_idle_threshold,
+    detect_attention_signal, next_activity,
 };
 use otter_shared_toolipc::{ATTN_KIND_ACTIVITY, ATTN_KIND_ATTENTION, ATTN_KIND_CLEAR, AttnEvent};
 
@@ -101,7 +102,12 @@ impl PaneState {
 
 fn same_card(a: Option<&ActivityState>, b: Option<&ActivityState>) -> bool {
     match (a, b) {
-        (Some(a), Some(b)) => a.state == b.state && a.tool == b.tool && a.detail == b.detail,
+        (Some(a), Some(b)) => {
+            a.state == b.state
+                && a.tool == b.tool
+                && a.detail == b.detail
+                && a.interrupt == b.interrupt
+        }
         (None, None) => true,
         _ => false,
     }
@@ -158,9 +164,9 @@ impl AttnTracker {
         self.hub.observe_attention_clear(id);
     }
 
-    fn on_activity(&self, id: &str, state: &str, tool: &str, detail: &str) {
+    fn on_activity(&self, id: &str, state: &str, tool: &str, detail: &str, interrupt: &str) {
         self.hub
-            .broadcast(&tool_activity_payload(id, state, tool, detail));
+            .broadcast(&tool_activity_payload(id, state, tool, detail, interrupt));
     }
 
     fn on_gone(&self, id: &str) {
@@ -404,18 +410,49 @@ impl AttnTracker {
 
     /// 활동 상태를 정한다. 보고가 에이전트 표시를 세우고 `ended` 가 내린다 (FR-ATF-2).
     pub fn set_activity(&self, tool_id: &str, state: &str, tool: &str, detail: &str) {
+        self.apply_activity(tool_id, state, tool, detail, &TurnNote::default());
+    }
+
+    fn apply_activity(
+        &self,
+        tool_id: &str,
+        state: &str,
+        tool: &str,
+        detail: &str,
+        note: &TurnNote<'_>,
+    ) -> Option<bool> {
         let ps = self.state(tool_id);
-        ps.agent_seen.store(state != activity::ENDED, SeqCst);
-        ps.turn.note_activity(state);
-        let next = (state != activity::ENDED).then(|| ActivityState {
-            state: state.to_owned(),
-            tool: tool.to_owned(),
-            detail: detail.to_owned(),
-            updated_at: self.now(),
-        });
-        *lock(&ps.activity) = next;
-        self.on_activity(tool_id, state, tool, detail);
+        let now = self.now();
+        let alarm = {
+            let mut cur = lock(&ps.activity);
+            let step = next_activity(cur.as_ref(), state, tool, detail, note, now)?;
+            ps.agent_seen.store(state != activity::ENDED, SeqCst);
+            *cur = step.activity;
+            ps.turn.note_turn(state, step.unseen_turn, note)
+        };
+        self.on_activity(tool_id, state, tool, detail, note.source);
         self.changed(&ps);
+        Some(alarm)
+    }
+
+    pub fn report_turn(
+        &self,
+        tool_id: &str,
+        state: &str,
+        tool: &str,
+        detail: &str,
+        turn_known: bool,
+        note: &TurnNote<'_>,
+    ) {
+        let Some(interrupted) = self.apply_activity(tool_id, state, tool, detail, note) else {
+            return;
+        };
+        if interrupted {
+            self.signal_attention(tool_id, REASON_INTERRUPTED);
+        }
+        if activity::alarms(state) {
+            self.signal_agent_event(tool_id, state, turn_known);
+        }
     }
 
     pub fn activity(&self, tool_id: &str) -> Option<ActivityState> {
@@ -443,6 +480,7 @@ impl AttnTracker {
                         tool: a.tool,
                         detail: a.detail,
                         updated_at: a.updated_at,
+                        interrupt: a.interrupt.map(|i| i.source).unwrap_or_default(),
                     })
                 })
                 .collect();
@@ -572,8 +610,11 @@ impl AttnTracker {
 
     fn broadcast_card(&self, tool_id: &str, a: Option<&ActivityState>) {
         match a {
-            None => self.on_activity(tool_id, activity::ENDED, "", ""),
-            Some(a) => self.on_activity(tool_id, &a.state, &a.tool, &a.detail),
+            None => self.on_activity(tool_id, activity::ENDED, "", "", ""),
+            Some(a) => {
+                let interrupt = a.interrupt.as_ref().map_or("", |i| i.source.as_str());
+                self.on_activity(tool_id, &a.state, &a.tool, &a.detail, interrupt);
+            }
         }
     }
 

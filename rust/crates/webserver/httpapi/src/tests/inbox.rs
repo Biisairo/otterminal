@@ -235,3 +235,177 @@ async fn wait_unknown_tool() {
     let r = get(&env.srv, &format!("{WAIT}?id=nobody&session=s1&now=1")).await;
     assert_ne!(r.status, 200);
 }
+
+async fn report(env: &Env, state: &str, extra: &str) {
+    let r = post(
+        &env.srv,
+        "/api/tools/activity/set",
+        &format!(r#"{{"toolId":"p1","state":"{state}","agent":"claude"{extra}}}"#),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+}
+
+async fn interrupt(env: &Env, source: &str, prompt: &str) {
+    let extra =
+        format!(r#","promptId":"{prompt}","interruptSource":"{source}","interruptReason":"stop""#);
+    report(env, "idle", &extra).await;
+}
+
+async fn wait_done(env: &Env) -> serde_json::Value {
+    get(
+        &env.srv,
+        "/api/tools/activity/wait?id=p1&for=done&timeoutMs=300",
+    )
+    .await
+    .json()
+}
+
+#[tokio::test]
+async fn user_interrupt_holds_messages_until_next_turn_ends() {
+    let env = env();
+    let w = spawn_wait(&env, "s1");
+    assert!(pending(&w).await);
+    report(&env, "working", r#","promptId":"a""#).await;
+    assert_eq!(send(&env, "하나").await["delivery"], "queued");
+    interrupt(&env, "user", "a").await;
+    assert_eq!(send(&env, "둘").await["delivery"], "held");
+    assert!(pending(&w).await, "멈춘 에이전트를 깨웠다");
+    assert_eq!(state(&env).await, "idle");
+    assert_eq!(wait_done(&env).await["status"], "interrupted");
+
+    report(&env, "working", r#","promptId":"b""#).await;
+    assert!(pending(&w).await);
+    report(&env, "done", r#","promptId":"b""#).await;
+    let got = w.await.unwrap();
+    assert_eq!(got.len(), 2, "{got:?}");
+    assert!(got[0].contains("하나") && got[1].contains("둘"), "{got:?}");
+}
+
+#[tokio::test]
+async fn late_hook_does_not_release_or_reopen() {
+    let env = env();
+    let w = spawn_wait(&env, "s1");
+    assert!(pending(&w).await);
+    report(&env, "working", r#","promptId":"a""#).await;
+    interrupt(&env, "user", "a").await;
+    assert_eq!(send(&env, "하나").await["delivery"], "held");
+    for s in ["working", "waiting", "done"] {
+        report(&env, s, r#","promptId":"a""#).await;
+        assert_eq!(state(&env).await, "idle", "{s}");
+    }
+    assert!(pending(&w).await);
+    report(&env, "done", r#","promptId":"b""#).await;
+    assert_eq!(w.await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn interrupted_woken_turn_keeps_messages_off_the_input() {
+    let env = env();
+    let w = spawn_wait(&env, "s1");
+    assert!(pending(&w).await);
+    send(&env, "하나").await;
+    assert_eq!(w.await.unwrap().len(), 1);
+    report(&env, "working", r#","promptId":"a""#).await;
+    interrupt(&env, "user", "a").await;
+    assert_eq!(state(&env).await, "idle");
+    assert_eq!(send(&env, "둘").await["delivery"], "held");
+    assert!(env.io.pastes.lock().unwrap().is_empty());
+    let next = spawn_wait(&env, "s1");
+    assert!(pending(&next).await, "새 대기가 열려도 미룬다");
+    report(&env, "working", r#","promptId":"b""#).await;
+    report(&env, "done", r#","promptId":"b""#).await;
+    assert_eq!(next.await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn other_interrupt_delivers_when_waiting_and_tells_when_not() {
+    let env = env();
+    let w = spawn_wait(&env, "s1");
+    assert!(pending(&w).await);
+    report(&env, "working", r#","promptId":"a""#).await;
+    send(&env, "하나").await;
+    interrupt(&env, "system", "a").await;
+    assert_eq!(w.await.unwrap().len(), 1);
+
+    report(&env, "working", r#","promptId":"b""#).await;
+    interrupt(&env, "system", "b").await;
+    assert_eq!(send(&env, "둘").await["delivery"], "held");
+    assert_eq!(state(&env).await, "idle");
+    assert!(env.io.pastes.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn interrupt_makes_an_unseen_tab_a_wake_target() {
+    let env = env();
+    interrupt(&env, "user", "a").await;
+    assert_eq!(send(&env, "하나").await["delivery"], "held");
+    assert!(env.io.pastes.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn chat_wake_waits_for_release_after_user_interrupt() {
+    let env = env();
+    assert!(now(&env, "s1").await.is_empty());
+    report(&env, "working", r#","promptId":"a""#).await;
+    interrupt(&env, "user", "a").await;
+    let r = get(&env.srv, &format!("{WAIT}?id=p1&session=s1&now=1")).await;
+    assert_eq!(r.json()["held"], true, "{}", r.body);
+    let srv = env.srv.clone();
+    let w = tokio::spawn(async move {
+        messages(
+            &get(&srv, &format!("{WAIT}?id=p1&session=s1&release=1"))
+                .await
+                .json(),
+        )
+    });
+    assert!(pending(&w).await);
+    report(&env, "working", r#","promptId":"b""#).await;
+    assert!(pending(&w).await);
+    report(&env, "done", r#","promptId":"b""#).await;
+    assert!(w.await.unwrap().is_empty());
+    let r = get(&env.srv, &format!("{WAIT}?id=p1&session=s1&now=1")).await;
+    assert_ne!(r.json()["held"], true, "{}", r.body);
+}
+
+#[tokio::test]
+async fn status_and_wait_tell_interrupt() {
+    let env = env();
+    report(&env, "waiting", r#","promptId":"a""#).await;
+    interrupt(&env, "user", "a").await;
+    let v = get(&env.srv, "/api/tools/activity/get?id=p1").await.json();
+    assert_eq!(v["state"], "idle");
+    assert_eq!(v["interrupt"]["source"], "user");
+    assert_eq!(v["interrupt"]["reason"], "stop");
+    let v = wait_done(&env).await;
+    assert_eq!(
+        (&v["status"], &v["reason"]),
+        (&"interrupted".into(), &"user".into())
+    );
+    let v = get(
+        &env.srv,
+        "/api/tools/activity/wait?id=p1&for=ready&timeoutMs=300",
+    )
+    .await
+    .json();
+    assert_eq!(v["status"], "ready");
+    let last = env.published("tool_activity").pop().unwrap();
+    assert_eq!(last["args"]["interrupt"], "user", "{last}");
+    let v = get(&env.srv, "/api/tools/activity").await.json();
+    assert_eq!(v["activities"][0]["interrupt"], "user", "{v}");
+}
+
+#[tokio::test]
+async fn restored_records_keep_the_hold() {
+    let env = env();
+    let res: otter_shared_toolipc::RecordsResult = serde_json::from_str(
+        r#"{"global":{},"tools":[{"tool":"p1","agent":{"activity":{"state":"idle","updatedAt":1,"interrupt":{"source":"user","reason":"stop","promptId":"a","at":1}}},"records":{}}]}"#,
+    )
+    .unwrap();
+    env.srv.apply_records(&res);
+    let w = spawn_wait(&env, "s1");
+    assert_eq!(send(&env, "하나").await["delivery"], "held");
+    assert!(pending(&w).await);
+    report(&env, "done", r#","promptId":"b""#).await;
+    assert_eq!(w.await.unwrap().len(), 1);
+}

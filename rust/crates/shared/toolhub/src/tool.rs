@@ -20,8 +20,9 @@ use tokio_util::sync::CancellationToken;
 use crate::env::{Getenv, tool_bin_dir, tool_env, tool_start_dir};
 use crate::{
     ATTN_MAX_CARRY, ActivityState, AgentState, AgentTurn, DEFAULT_COLS, DEFAULT_ROWS, EscClass,
-    ExitInfo, ModeObserver, TermModes, ToolHistory, ToolScreen, activity_still_working,
-    classify_esc, detect_attention_signal, detect_cwd_report,
+    ExitInfo, ModeObserver, REASON_INTERRUPTED, TermModes, ToolHistory, ToolScreen, TurnNote,
+    activity_still_working, classify_esc, detect_attention_signal, detect_cwd_report,
+    next_activity,
 };
 
 /// 출력 링버퍼의 크기다(1MB).
@@ -1077,22 +1078,48 @@ impl Tool {
     }
 
     pub fn set_activity(&self, state: &str, tool: &str, detail: &str) {
-        self.agent_seen.store(state != activity::ENDED, SeqCst);
-        self.turn.note_activity(state);
-        *lock(&self.activity) = (state != activity::ENDED).then(|| ActivityState {
-            state: state.to_string(),
-            tool: tool.to_string(),
-            detail: detail.to_string(),
-            updated_at: attn_now(),
-        });
+        self.apply_activity(state, tool, detail, &TurnNote::default());
+    }
+
+    fn apply_activity(
+        &self,
+        state: &str,
+        tool: &str,
+        detail: &str,
+        note: &TurnNote<'_>,
+    ) -> Option<bool> {
+        let alarm = {
+            let mut cur = lock(&self.activity);
+            let step = next_activity(cur.as_ref(), state, tool, detail, note, attn_now())?;
+            self.agent_seen.store(state != activity::ENDED, SeqCst);
+            *cur = step.activity;
+            self.turn.note_turn(state, step.unseen_turn, note)
+        };
         if let Some(f) = &self.hooks.on_activity {
             f(&self.id, state, tool, detail);
         }
+        Some(alarm)
     }
 
     /// main 활동 보고 하나의 반영이다 — 활동, done·waiting 이면 알람 파생 (FR-AEV-10).
     pub fn report_activity(&self, state: &str, tool: &str, detail: &str, turn_known: bool) {
-        self.set_activity(state, tool, detail);
+        self.report_turn(state, tool, detail, turn_known, &TurnNote::default());
+    }
+
+    pub fn report_turn(
+        &self,
+        state: &str,
+        tool: &str,
+        detail: &str,
+        turn_known: bool,
+        note: &TurnNote<'_>,
+    ) {
+        let Some(interrupted) = self.apply_activity(state, tool, detail, note) else {
+            return;
+        };
+        if interrupted {
+            self.signal_attention(REASON_INTERRUPTED);
+        }
         if activity::alarms(state) {
             self.signal_agent_event(state, turn_known);
         }

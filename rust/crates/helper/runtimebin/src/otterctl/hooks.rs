@@ -115,6 +115,12 @@ struct MainActivity<'a> {
     input: Option<&'a RawMessage>,
     #[serde(rename = "inputOver", skip_serializing_if = "is_false")]
     input_over: bool,
+    #[serde(rename = "interruptReason", skip_serializing_if = "str::is_empty")]
+    interrupt_reason: &'a str,
+    #[serde(rename = "interruptSource", skip_serializing_if = "str::is_empty")]
+    interrupt_source: &'a str,
+    #[serde(rename = "promptId", skip_serializing_if = "str::is_empty")]
+    prompt_id: &'a str,
     #[serde(rename = "sessionId", skip_serializing_if = "str::is_empty")]
     session_id: &'a str,
     state: &'a str,
@@ -137,6 +143,9 @@ fn report_main_activity(env: &Env, adapter: &Adapter, rep: &Report, tool_id: &st
         hook: &rep.hook,
         input: (!rep.input.0.is_empty()).then_some(&rep.input),
         input_over: rep.input_over,
+        interrupt_reason: rep.interrupt.as_ref().map_or("", |i| &i.reason),
+        interrupt_source: rep.interrupt.as_ref().map_or("", |i| &i.source),
+        prompt_id: &rep.prompt_id,
         session_id: &rep.session_id,
         state: &rep.state,
         tool: &rep.tool,
@@ -433,7 +442,9 @@ pub(crate) fn run_otterctl_chat_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 
     if msg_on {
         let (tx, base, tool, session) = (tx.clone(), base.clone(), tool.clone(), session.clone());
         std::thread::spawn(move || {
-            let _ = tx.send(Woke::Msg(inbox_wait(&base, &tool, &session, false)));
+            let _ = tx.send(Woke::Msg(
+                inbox_wait(&base, &tool, &session, InboxAsk::Hold).messages,
+            ));
         });
     }
     drop(tx);
@@ -457,14 +468,17 @@ pub(crate) fn run_otterctl_chat_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 
     // FR-AMW-15: 채팅이 먼저 깨우면 그 순간 건넬 메시지도 싣는다. now 요청이 붙잡힌 대기를 밀어내므로,
     // 그 대기가 이미 받은 것과 now 가 받은 것을 모두 모은다.
     if chat.is_some() && msg_pending {
-        let now = inbox_wait(&base, &tool, &session, true);
+        let now = inbox_wait(&base, &tool, &session, InboxAsk::Now);
         while let Ok(w) = rx.recv() {
             if let Woke::Msg(m) = w {
                 msgs.extend(m);
                 break;
             }
         }
-        msgs.extend(now);
+        msgs.extend(now.messages);
+        if now.held {
+            msgs.extend(inbox_wait(&base, &tool, &session, InboxAsk::Release).messages);
+        }
     }
     if chat.is_none() && msgs.is_empty() {
         return 0;
@@ -486,15 +500,25 @@ pub(crate) fn run_otterctl_chat_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 
     REWAKE_EXIT
 }
 
-/// 서버의 에이전트 메시지 대기열을 기다린다 (FR-AMW-12). `now` 면 기다리지 않고, 실패도 빈 목록이다.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum InboxAsk {
+    Hold,
+    Now,
+    Release,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct InboxGot {
+    messages: Vec<String>,
+    held: bool,
+}
+
+/// 서버의 에이전트 메시지 대기열을 기다린다 (FR-AMW-12). `Now` 면 기다리지 않고, 실패도 빈 목록이다.
 /// 기다릴 때 서버가 답하지 못하면(연결 실패·200 이 아닌 답) 물러서며 다시 기다린다 — 다시 뜬 서버는
 /// 대기가 다시 열려야 이 탭을 깨움 대상으로 안다 (FR-AMW-26). 빈 답(새 훅에 밀림)은 빈 목록이다.
-fn inbox_wait(base: &str, tool: &str, session: &str, now: bool) -> Vec<String> {
-    #[derive(Default, Deserialize)]
-    #[serde(default)]
-    struct Got {
-        messages: Vec<String>,
-    }
+fn inbox_wait(base: &str, tool: &str, session: &str, ask: InboxAsk) -> InboxGot {
+    let now = ask == InboxAsk::Now;
     let mut url = format!(
         "{base}{}?id={}&session={}",
         apipath::TOOLS_INBOX_WAIT,
@@ -506,17 +530,19 @@ fn inbox_wait(base: &str, tool: &str, session: &str, now: bool) -> Vec<String> {
     } else {
         Duration::from_secs(agentadapter::CHAT_WAIT_TIMEOUT_SECS)
     };
-    if now {
-        url.push_str("&now=1");
+    match ask {
+        InboxAsk::Now => url.push_str("&now=1"),
+        InboxAsk::Release => url.push_str("&release=1"),
+        InboxAsk::Hold => {}
     }
     let mut gap = INBOX_REWAIT_FIRST;
     loop {
         let r = http_get_within(&url, budget);
         if r.err.is_none() && r.status == 200 {
-            return json::unmarshal::<Got>(&r.body).unwrap_or_default().messages;
+            return json::unmarshal::<InboxGot>(&r.body).unwrap_or_default();
         }
         if now {
-            return Vec::new();
+            return InboxGot::default();
         }
         std::thread::sleep(gap);
         gap = (gap * 2).min(INBOX_REWAIT_MAX);

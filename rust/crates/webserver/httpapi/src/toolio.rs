@@ -13,7 +13,7 @@ use crate::Server;
 use crate::ToolHub;
 use crate::ansi::go_string;
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error};
-use crate::inbox::{Attach, Batch};
+use crate::inbox::{Attach, Batch, Enqueued, WaitMode};
 use crate::req::Req;
 use crate::toolhub::with_req;
 
@@ -114,11 +114,13 @@ impl Server {
         tool_id: &str,
         envelope: &str,
     ) -> Result<&'static str, String> {
-        if self.inbox.enqueue(tool_id, envelope) {
-            return Ok(DELIVERY_QUEUED);
+        match self.inbox.enqueue(tool_id, envelope) {
+            Enqueued::Queued => Ok(DELIVERY_QUEUED),
+            Enqueued::Held => Ok(DELIVERY_HELD),
+            Enqueued::NoTarget => self
+                .deliver_to_tool(tool_id, envelope, true)
+                .map(|()| DELIVERY_PASTED),
         }
-        self.deliver_to_tool(tool_id, envelope, true)
-            .map(|()| DELIVERY_PASTED)
     }
 
     /// GET /api/tools/inbox/wait?id=&session=[&now=1] (FR-AMW-10~13). 깨움 훅이 연다. 건넬 메시지가
@@ -131,10 +133,14 @@ impl Server {
             Ok(id) => id,
             Err(res) => return res,
         };
-        let messages = match self
-            .inbox
-            .attach(&tool_id, &r.q("session"), r.q("now") == "1")
-        {
+        let mode = if r.q("now") == "1" {
+            WaitMode::Now
+        } else if r.q("release") == "1" {
+            WaitMode::Release
+        } else {
+            WaitMode::Hold
+        };
+        let messages = match self.inbox.attach(&tool_id, &r.q("session"), mode) {
             Attach::Ready(b) => b,
             Attach::Wait(n, rx) => {
                 tokio::select! {
@@ -146,7 +152,10 @@ impl Server {
                 }
             }
         };
-        write_json(&InboxResp { messages })
+        write_json(&InboxResp {
+            held: self.inbox.held(&tool_id),
+            messages,
+        })
     }
 
     /// GET /api/tools/output?id=&bytes=&strip=1. `strip=1`(read-screen)은 데몬 화면 상태의 글자,
@@ -349,9 +358,12 @@ struct MessageReq {
 /// `POST /api/tools/message` 의 `delivery` 값이다 (FR-AMW-7).
 pub(crate) const DELIVERY_QUEUED: &str = "queued";
 pub(crate) const DELIVERY_PASTED: &str = "pasted";
+pub(crate) const DELIVERY_HELD: &str = "held";
 
 #[derive(Serialize)]
 struct InboxResp {
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    held: bool,
     messages: Batch,
 }
 

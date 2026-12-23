@@ -11,6 +11,7 @@ use http::StatusCode;
 use otter_shared_activity as activity;
 use otter_shared_httpresp::Response;
 use otter_shared_statusline::Subagent;
+use otter_shared_toolhub::{INTERRUPT_USER, Interrupt, REASON_INTERRUPTED};
 use serde::Serialize;
 
 use crate::Server;
@@ -99,6 +100,8 @@ pub(crate) struct ToolStatus {
     pub(crate) member: Option<ToolMember>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) limits: Vec<LimitEntry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) interrupt: Option<Interrupt>,
 }
 
 /// Go `toolMember`.
@@ -135,6 +138,8 @@ struct WaitResult<'a> {
     subagents: &'a Option<Vec<Subagent>>,
     #[serde(skip_serializing_if = "<[LimitEntry]>::is_empty")]
     limits: &'a [LimitEntry],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    interrupt: &'a Option<Interrupt>,
     status: &'a str,
     #[serde(skip_serializing_if = "str::is_empty")]
     reason: &'a str,
@@ -142,6 +147,15 @@ struct WaitResult<'a> {
     waited_ms: i64,
     #[serde(rename = "timeoutMs")]
     timeout_ms: i64,
+}
+
+fn interrupt_reason(i: &Interrupt) -> &'static str {
+    match i.source.as_str() {
+        INTERRUPT_USER => INTERRUPT_USER,
+        "session" => "session",
+        "system" => "system",
+        _ => "other",
+    }
 }
 
 fn unix_nanos_now() -> i64 {
@@ -170,6 +184,11 @@ pub(crate) fn evaluate_wait(
         activity::IDLE if cond == "ready" => return Some(("ready", "hook")),
         activity::DONE if cond == "ready" => return Some(("ready", "hook")),
         activity::DONE => return Some(("done", "hook")),
+        activity::IDLE => {
+            if let Some(i) = &st.interrupt {
+                return Some((REASON_INTERRUPTED, interrupt_reason(i)));
+            }
+        }
         _ => {}
     }
     // 정적 폴백은 ready 전용이다 — 침묵은 완료의 근거가 아니다.
@@ -277,6 +296,7 @@ impl Server {
             st.tool = a.tool;
             st.detail = a.detail;
             st.updated_at = a.updated_at;
+            st.interrupt = a.interrupt;
         }
         // AGENT_MSG_REWAKE_SRS FR-AMW-17·18: 건넬 메시지가 남은 탭은 턴이 끝나도 쉬지 않은 것이다.
         if matches!(st.state.as_str(), activity::DONE | activity::IDLE) && self.inbox.holds(tool_id)
@@ -412,6 +432,7 @@ impl Server {
             usage: &st.usage,
             subagents: &st.subagents,
             limits: &st.limits,
+            interrupt: &st.interrupt,
             status,
             reason,
             waited_ms: i64::try_from(start.elapsed().as_millis()).unwrap_or(i64::MAX),

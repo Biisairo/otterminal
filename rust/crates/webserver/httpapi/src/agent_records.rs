@@ -104,6 +104,13 @@ impl Server {
         *lock(&self.agents.sub_acts.m) = acts;
         *lock(&self.agents.migration_unknown_told) = told;
         self.agents.rate_limits.replace(limits);
+        for (id, st) in &agents {
+            if let Some(a) = &st.activity
+                && let Some(i) = &a.interrupt
+            {
+                self.inbox.on_activity(id, &a.state, &i.note());
+            }
+        }
         if let Some(t) = &self.deps.attn_tracker {
             t.restore_all(&agents);
         }

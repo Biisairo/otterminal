@@ -224,7 +224,7 @@ impl TabState {
                 self.failure = ev.detail;
             }
             "PostToolUse" | "PostToolUseFailure" | "Stop" | "UserPromptSubmit" | "SessionStart"
-            | "SessionEnd" => self.close(),
+            | "SessionEnd" | "Interrupt" => self.close(),
             _ => {}
         }
     }

@@ -295,6 +295,8 @@ pub(crate) struct ActivityEntry {
     detail: String,
     #[serde(rename = "updatedAt")]
     updated_at: i64,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    interrupt: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     usage: Option<CardUsage>,
     /// 신선한 서브에이전트 목록이 비어 있지 않을 때만 선다 (FR-SAU-13).
@@ -474,6 +476,7 @@ impl Server {
                     tool: a.tool,
                     detail: a.detail,
                     updated_at: a.updated_at,
+                    interrupt: a.interrupt,
                 }
             })
             .collect()

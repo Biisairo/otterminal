@@ -14,7 +14,7 @@ use otter_shared_activity as activity;
 use otter_shared_agentrec as agentrec;
 use otter_shared_httpresp::Response;
 use otter_shared_otterlog::warnf;
-use otter_shared_toolhub::{ActivitySnap, ActivityState, BackgroundEntry};
+use otter_shared_toolhub::{ActivitySnap, ActivityState, BackgroundEntry, TurnNote};
 use otter_shared_toolipc::RpcError;
 use otter_webserver_apierr as apierr;
 use otter_webserver_hub::{self as hub, AttnTracker};
@@ -133,15 +133,13 @@ impl AttentionSvc<'_> {
         tool: &str,
         detail: &str,
         turn_known: bool,
+        note: &TurnNote<'_>,
     ) {
         let Some(t) = self.t else { return };
         if self.tools.is_none() || self.judges() {
             return;
         }
-        t.set_activity(tool_id, state, tool, detail);
-        if activity::alarms(state) {
-            t.signal_agent_event(tool_id, state, turn_known);
-        }
+        t.report_turn(tool_id, state, tool, detail, turn_known, note);
     }
 
     pub(crate) fn activity(&self, tool_id: &str) -> Option<ActivityState> {
@@ -524,6 +522,11 @@ impl Server {
             &req.tool,
             &req.detail,
             agentrec::agent_reports_turn_start(&req.agent),
+            &TurnNote {
+                prompt_id: &req.prompt_id,
+                source: &req.interrupt_source,
+                reason: &req.interrupt_reason,
+            },
         );
         self.telegram_activity(req);
         None
@@ -538,13 +541,14 @@ impl Server {
         tool: &str,
         detail: &str,
         turn_known: bool,
+        note: &TurnNote<'_>,
     ) {
         // AGENT_MSG_REWAKE_SRS FR-AMW-12·17: 턴이 끝나면 대기열을 건넨다.
-        self.inbox.on_activity(tool_id, state);
+        self.inbox.on_activity(tool_id, state, note);
         let tool = agentrec::sanitize(tool, agentrec::TOOL_MAX);
         let detail = agentrec::sanitize(detail, agentrec::DETAIL_MAX);
         self.attention()
-            .report_activity(tool_id, state, &tool, &detail, turn_known);
+            .report_activity(tool_id, state, &tool, &detail, turn_known, note);
         if state == activity::ENDED {
             // ACTIVITY_STATE_SUBAGENT_SRS FR-ASV-12
             self.agents.sub_acts.drop_tool(tool_id);

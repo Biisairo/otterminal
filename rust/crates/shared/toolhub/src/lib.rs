@@ -7,6 +7,7 @@ mod attention;
 mod conn;
 mod env;
 mod hub;
+mod interrupt;
 mod manager;
 mod records;
 mod search;
@@ -27,6 +28,9 @@ pub use conn::{
 pub use hub::{
     BackgroundEntry, DaemonInfo, OutChunk, TermSize, ToolHistory, ToolInfo, ToolScreen,
     ToolSnapshot,
+};
+pub use interrupt::{
+    ActivityStep, INTERRUPT_USER, Interrupt, REASON_INTERRUPTED, TurnNote, next_activity,
 };
 pub use manager::{
     DEFAULT_COLS, DEFAULT_ROWS, ForegroundFn, ForegroundProbeFn, HandoverTool, InvalidatorFn,

@@ -3,6 +3,8 @@ use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use otter_shared_activity as activity;
 use serde::{Deserialize, Serialize};
 
+use crate::TurnNote;
+
 /// 에이전트 훅이 말한 턴의 상태다 (ATTENTION_FIRING_SRS 묶음 N). 데몬의 Tool 과 서버의
 /// 추적기가 이 한 벌을 공유한다 (FR-ATN-14).
 #[derive(Debug, Default)]
@@ -43,6 +45,19 @@ impl AgentTurn {
             }
             _ => {}
         }
+    }
+
+    pub fn note_turn(&self, state: &str, unseen_turn: bool, note: &TurnNote<'_>) -> bool {
+        if note.interrupted() {
+            self.in_progress.store(false, SeqCst);
+            self.waiting_signaled.store(false, SeqCst);
+            return self.turn_ran.swap(false, SeqCst) && !note.by_user();
+        }
+        if unseen_turn {
+            self.note_activity(activity::WORKING);
+        }
+        self.note_activity(state);
+        false
     }
 
     pub fn in_progress(&self) -> bool {

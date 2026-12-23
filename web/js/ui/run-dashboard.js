@@ -210,7 +210,7 @@ Object.assign(RunsPanel.prototype, {
     reconcileList(g, items, {
       key: it => it.id,
       // FR-RPT-2: 보이는 값 전부다. 퍼센트가 글자로 나왔으므로 그것도 여기 든다.
-      sig: it => [it.coord ? 'c' : 'm', it.role, it.agent, it.state, it.headless ? 1 : 0,
+      sig: it => [it.coord ? 'c' : 'm', it.role, it.agent, it.state, it.interrupted ? 1 : 0, it.headless ? 1 : 0,
         it.contextLevel || '', Math.round((it.contextRatio || 0) * 100), at.get(it.id).x, at.get(it.id).y].join(':'),
       build: it => this._runNodeEl(it, at.get(it.id)),
     });
@@ -228,7 +228,7 @@ Object.assign(RunsPanel.prototype, {
 
     const title = svgEl('title');
     title.textContent = m.coord ? t('runs.coordinator')
-      : [m.role, m.agent, runStateLabel(m.state), m.headless ? t('runs.headless') : ''].filter(Boolean).join(' · ');
+      : [m.role, m.agent, runMemberStateLabel(m), m.headless ? t('runs.headless') : ''].filter(Boolean).join(' · ');
     g.appendChild(title);
 
     g.appendChild(svgEl('rect', {
@@ -238,7 +238,7 @@ Object.assign(RunsPanel.prototype, {
     role.textContent = runTreeClip(m.role || (m.coord ? t('runs.coordinator') : t('runs.no_role_paren')), RUN_NODE_ROLE_UNITS);
     g.appendChild(role);
     const sub = svgEl('text', { class: 'run-node-sub', x: cx, y: y + RUN_NODE_SUB_DY, 'text-anchor': 'middle' });
-    sub.textContent = m.coord ? '' : [m.agent, runStateLabel(m.state)].filter(Boolean).join(' · ');
+    sub.textContent = m.coord ? '' : [m.agent, runMemberStateLabel(m)].filter(Boolean).join(' · ');
     g.appendChild(sub);
 
     /**
@@ -278,7 +278,7 @@ Object.assign(RunsPanel.prototype, {
       key: m => m.id,
       // FUI-04: `분리` 버튼의 유무가 서버의 답으로 갈린다 — 근거에 넣지 않으면
       // 부착·분리 뒤 버튼이 따라오지 않는다 (FR-RPT-2).
-      sig: m => [m.role, m.agent, m.state, m.headless ? 1 : 0, m.contextLevel || '',
+      sig: m => [m.role, m.agent, m.state, m.interrupted ? 1 : 0, m.headless ? 1 : 0, m.contextLevel || '',
         Math.round((m.contextRatio || 0) * 100), m.compactCount || 0,
         m.contextTokens || 0, m.contextLimit || 0,
         (m.worktree && m.worktree.branch) || '', m.succeededBy || '',
@@ -297,7 +297,7 @@ Object.assign(RunsPanel.prototype, {
     if (m.coord) card.classList.add('coord');
     card.appendChild(domEl('div', 'run-card-role', '[' + (m.coord ? t('runs.coordinator') : (m.role || t('runs.no_role'))) + ']'));
     if (m.agent) card.appendChild(domEl('div', 'run-card-agent', m.agent));
-    card.appendChild(domEl('div', 'run-card-state', runStateLabel(m.state)));
+    card.appendChild(domEl('div', 'run-card-state', runMemberStateLabel(m)));
     if (m.contextLevel && !lost) {
       const pct = Math.round((m.contextRatio || 0) * 100);
       /**

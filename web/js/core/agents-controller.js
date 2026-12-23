@@ -8,6 +8,11 @@
  * app.js 이후 main.js 이전에 로드된다 (FR-APP-5).
  */
 
+function agentInterruptText(source){
+  if(!source) return '';
+  return source==='user'?t('activity.interrupted_user'):t('activity.interrupted');
+}
+
 /**
  * ACTIVITY_CARD_USAGE_SRS FR-ACU-10~14: 카드의 사용량 줄이 그릴 값. 그릴 것이 없으면
  * null 이다. 등급은 서버가 정해 보낸다 — 여기에는 경계값이 없다 (D-ACU-2).
@@ -38,7 +43,7 @@ class AgentsController extends Controller {
   }
 
   // FR-AAP-15: SSE tool_activity 수신 → 최신 상태로 덮어쓰고 카드 타깃 갱신
-  _onToolActivity({toolId,state,tool,detail}={}){
+  _onToolActivity({toolId,state,tool,detail,interrupt}={}){
     if(!toolId||!state) return;
     this.app.wsSync._restoreNote('activity',toolId);   // FR-RSF-4
     if(state===ACTIVITY_STATE.ENDED){ // 종료 → 카드 제거
@@ -49,7 +54,7 @@ class AgentsController extends Controller {
     // FR-ACU-16: SSE 는 사용량을 싣지 않는다 — 있던 것을 지우면 막대가 깜빡인다.
     // SUBAGENT_USAGE_SRS FR-SAU-25: 서브에이전트 목록도 같다.
     const prev=this.app._activity.get(toolId);
-    this.app._activity.set(toolId,{state,tool:tool||'',detail:detail||'',usage:prev&&prev.usage,subagents:prev&&prev.subagents});
+    this.app._activity.set(toolId,{state,tool:tool||'',detail:detail||'',interrupt:interrupt||'',usage:prev&&prev.usage,subagents:prev&&prev.subagents});
     this.agentsRender();
     this.app.chat?.views?._chatViewsPaint?.(); // ISSUE_TREE_CHAT_SRS FR-CUX-12: 참가자 행의 상태
   }
@@ -75,7 +80,7 @@ class AgentsController extends Controller {
         if(!a||!a.toolId) continue;
         seen.add(a.toolId);
         if(flight.has(a.toolId)) continue;
-        this.app._activity.set(a.toolId,{state:a.state,tool:a.tool||'',detail:a.detail||'',usage:a.usage,subagents:a.subagents}); // FR-ACU-17 · FR-SAU-25
+        this.app._activity.set(a.toolId,{state:a.state,tool:a.tool||'',detail:a.detail||'',interrupt:a.interrupt||'',usage:a.usage,subagents:a.subagents}); // FR-ACU-17 · FR-SAU-25
       }
       for(const id of Array.from(this.app._activity.keys())){
         if(!seen.has(id)&&!flight.has(id)) this.app._activity.delete(id);
@@ -223,7 +228,7 @@ class AgentsController extends Controller {
         const i=it.info||{};
         // `_agCardEl` 이 읽는 값 전부다 (FR-RPT-2).
         // FR-NAM-6: 표시 이름이 근거에 들어간다 — 파생 이름이 바뀌면 카드도 바뀐다.
-        return [it.loc.win.name||'',this.app.tool.life._toolName(it.toolId,it.loc.tab.name),i.state||'',i.tool||'',i.detail||'',
+        return [it.loc.win.name||'',this.app.tool.life._toolName(it.toolId,it.loc.tab.name),i.state||'',i.tool||'',i.detail||'',i.interrupt||'',
                 this.app.attn.attnHas(it.toolId)?1:0,it.toolId===this.app.attn._agFocusedTool()?1:0,
                 agentUsageSig(i.usage),agentSubagentsSig(i.subagents)] // FR-ACU-15 · FR-SAU-24 · FR-ASV-37
           .join('\u0001');
@@ -470,7 +475,7 @@ class AgentsController extends Controller {
     head.append(dot,winDiv,locDiv,this.menu.moreEl(toolId));
     const st=document.createElement('span');st.className='ag-state';
     if(info.state) st.classList.add(info.state); // 상태별 색(.ag-state.working 등)
-    st.textContent=(AGENT_STATE_LABEL[info.state]||info.state)+(info.tool?' · '+info.tool:'');
+    st.textContent=[AGENT_STATE_LABEL[info.state]||info.state,info.tool,agentInterruptText(info.interrupt)].filter(Boolean).join(' · ');
     const what=document.createElement('div');what.className='ag-line ag-line-what';
     what.appendChild(st);
     if(info.detail){const dt=document.createElement('span');dt.className='ag-detail';dt.textContent=info.detail;what.appendChild(dt);}

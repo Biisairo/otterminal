@@ -1490,3 +1490,57 @@ fn statusline_via_socket() {
 fn hook_budget_is_on_the_hot_path() {
     assert!(!HOOK_BUDGET.is_zero() && HOOK_BUDGET <= Duration::from_secs(3));
 }
+
+#[test]
+fn interrupt_hook_reports_record_and_prompt() {
+    let cap = Capture::new("7");
+    let stdin = hook(
+        json!({"hook_event_name":"Interrupt","session_id":"s1","prompt_id":"p9","source":"user","reason":"stop"}),
+    );
+    assert_eq!(cap.activity_hook("claude", &stdin).0, 0);
+    let got = cap.activity_json().remove(0);
+    assert_eq!(got["state"], "idle");
+    assert_eq!(got["promptId"], "p9");
+    assert_eq!(got["interruptSource"], "user");
+    assert_eq!(got["interruptReason"], "stop");
+}
+
+#[test]
+fn chat_wait_holds_chat_until_release() {
+    let home = tempfile::Builder::new()
+        .tempdir_in(otter_shared_testpath::short_tmp())
+        .unwrap();
+    let got = fake_chat_sock(
+        home.path(),
+        Duration::ZERO,
+        "{\"t\":\"wait\",\"total\":1,\"called\":1}\n",
+    );
+    let srv = TestServer::new(|r| {
+        if r.target.contains("now=1") {
+            return (200, br#"{"messages":[],"held":true}"#.to_vec());
+        }
+        if r.target.contains("release=1") {
+            std::thread::sleep(Duration::from_millis(200));
+            return (200, r#"{"messages":["넷"]}"#.as_bytes().to_vec());
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        (200, br#"{"messages":[]}"#.to_vec())
+    });
+    let (rc, _, err) = run_with(
+        &inbox_env(&srv, home.path()),
+        run_otterctl_chat_wait,
+        &[],
+        WAIT_IN,
+    );
+    got.join().unwrap();
+    assert_eq!(rc, 2);
+    assert_eq!(
+        err,
+        "[otterminal chat] 읽지 않은 글 1건(나를 부른 글 1건). chat_read 로 읽고, 나를 부른 글에는 채팅으로 답한다.\n넷\n"
+    );
+    assert!(
+        srv.requests()
+            .iter()
+            .any(|r| r.target.contains("release=1"))
+    );
+}

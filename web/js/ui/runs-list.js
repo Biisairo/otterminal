@@ -8,6 +8,7 @@ const RUN_STATE_LABEL = {
 
 function runLabelOf(table, v) { return Object.hasOwn(table, v || '') ? table[v] : (v || '') }
 function runStateLabel(state) { return runLabelOf(RUN_STATE_LABEL, state) }
+function runMemberStateLabel(m) { return [runStateLabel(m.state), m.interrupted ? t('activity.interrupted') : ''].filter(Boolean).join(' · ') }
 
 const RUNS_ENDED_ID = 'ended';
 const RUN_ROW_COUNTS = [

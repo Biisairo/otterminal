@@ -14,6 +14,8 @@ pub fn valid_activity_state(s: &str) -> bool {
 #[derive(Serialize)]
 struct ToolActivity<'a> {
     detail: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    interrupt: &'a str,
     state: &'a str,
     tool: &'a str,
     #[serde(rename = "toolId")]
@@ -26,11 +28,13 @@ pub(crate) fn tool_activity_payload(
     state: &str,
     tool: &str,
     detail: &str,
+    interrupt: &str,
 ) -> Vec<u8> {
     payload(
         "tool_activity",
         Some(&ToolActivity {
             detail,
+            interrupt,
             state,
             tool,
             tool_id,

@@ -403,7 +403,7 @@ async fn wait_activity_report_wakes_wait() {
     let srv = env.srv.clone();
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_millis(150)).await;
-        srv.report_activity("p1", "idle", "", "", false);
+        srv.report_activity("p1", "idle", "", "", false, &Default::default());
     });
     let start = Instant::now();
     let r = wait(&env, "id=p1&for=ready&timeoutMs=5000").await;

@@ -104,7 +104,7 @@ Activity 패널의 에이전트 카드가 실제 Claude Code 세션과 다른 �
 | C-6 | 실패한 도구 뒤에도 내용이 앞 도구로 남는다 | `PostToolUseFailure` 를 걸지 않았다 | 문서 |
 | C-7 | 압축 중이나 압축 뒤에 상태가 틀린다 | `SessionStart(source=compact)` 를 idle 로 읽는다. 수동 `/compact` 는 PreCompact 로 working 이 된 뒤 끝을 알리는 훅이 없다 | 문서. 실측하지 않았다 (R-2) |
 | C-8 | 백그라운드 서브에이전트의 보고가 사용자 턴으로 읽혀 done 알람이 한 번 더 운다 | 보고 프롬프트가 `<agent-message` 로 시작하는데, 배경 표식 목록에 없다 | §2.2 15.4s |
-| C-9 | Esc 로 중단하면 `working` 에 멈춘다 | 사용자 중단에는 어떤 훅도 오지 않는다 | 문서. 보완하지 않는다 (D-ASV-1) |
+| C-9 | Esc 로 중단하면 `working` 에 멈춘다 | 사용자 중단에는 어떤 훅도 오지 않는다. **뒤집힘(2026-12-23)**: Claude Code 2.1.335 부터 `Interrupt` 훅이 온다 | 문서. ~~보완하지 않는다 (D-ASV-1)~~ `AGENT_INTERRUPT_SRS` 가 다룬다 |
 | C-10 | 끝난 서브에이전트가 하위 카드에 `working` · `SubagentHandback` 으로 남고 지워지지 않는다 | 끝의 `PostToolUse(SubagentHandback)`(working)와 두 번째 `SubagentStop`(done)이 약 30ms 차이로 온다. 둘은 서로 다른 `otterctl activity` 프로세스가 보내므로 서버에 닿는 순서가 바뀔 수 있고, 바뀌면 done 이 working 으로 덮인다. `working` 에는 지우는 기한이 없다 | §2.4 |
 
 ### 2.4 실측 2 (2026-11-11, Claude Code 2.1.322)
@@ -264,7 +264,7 @@ Activity 패널의 에이전트 카드가 실제 Claude Code 세션과 다른 �
 
 | ID | 결정 | 이유 |
 |---|---|---|
-| D-ASV-1 | Esc 중단(C-9)은 보완하지 않는다. 다음 프롬프트가 상태를 바로잡는다 | 사용자가 골랐다. 알려 주는 훅이 없어서 어떤 보완도 추정이 된다 |
+| D-ASV-1 | (**뒤집힘 2026-12-23** — `AGENT_INTERRUPT_SRS` D-AIN-1) Esc 중단(C-9)은 보완하지 않는다. 다음 프롬프트가 상태를 바로잡는다 | 사용자가 골랐다. 알려 주는 훅이 없어서 어떤 보완도 추정이 된다 |
 | D-ASV-2 | Usage 는 statusLine 의 `rate_limits` 로 Claude 계정 한도(5시간·7일)를 보인다 — **직접 조회를 하지 않는다는 근거는 `CLAUDE_ACCOUNTS_SRS` D-CAC-1 로 철회** (2026-11-13) | 사용자가 골랐다. 구독 OAuth 토큰으로 사용량 API 를 직접 부르는 길은 사내 규정(구독 계정을 자동화에 연결 금지)에 걸려 쓰지 않는다 |
 | D-ASV-3 | 서브에이전트는 폴더형과 목록형을 둘 다 만들고, 패널 머리의 버튼으로 고른다. 기본은 폴더형이다 | 사용자가 둘 다 원했다. 보는 방식은 워크스페이스가 아니라 브라우저의 것이다 (FR-AGG-10 과 같은 근거) |
 | D-ASV-4 | statusLine 의 `description` 을 싣는다 (D-SAU-3 을 바꾼다) | 사용자가 서브에이전트의 프롬프트를 보기를 원했다. main 카드는 이미 사용자 프롬프트(자유 글)를 `detail` 로 싣는다. 같은 상한·다듬기를 거친다 |
@@ -306,7 +306,7 @@ Activity 패널의 에이전트 카드가 실제 Claude Code 세션과 다른 �
 
 ## 6. 비목표 (Non-goals)
 
-- Esc 중단의 감지 (D-ASV-1). 중단한 뒤 다음 프롬프트까지 카드는 `working` 이다
+- (**뒤집힘 2026-12-23** — `AGENT_INTERRUPT_SRS` 가 구현했다) Esc 중단의 감지 (D-ASV-1). 중단한 뒤 다음 프롬프트까지 카드는 `working` 이다
 - 권한을 승인한 뒤 도구가 끝날 때까지의 상태. `PostToolUse` 가 올 때까지 `waiting` 으로 남는다 — 승인을 알리는 훅이 없다
 - Claude 외 에이전트(codex 등)의 계정 한도와 서브에이전트
 - ~~구독 OAuth 토큰으로 사용량 API 를 부르는 일 (D-ASV-2)~~ — 철회(2026-11-13). `CLAUDE_ACCOUNTS_SRS` 가 맡는다 (D-CAC-1)

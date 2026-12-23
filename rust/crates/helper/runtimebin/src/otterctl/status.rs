@@ -218,6 +218,14 @@ struct StatusResp {
     usage: Option<Usage>,
     member: Option<MemberState>,
     limits: Option<Vec<StatusLimit>>,
+    interrupt: Option<StatusInterrupt>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct StatusInterrupt {
+    source: String,
+    reason: String,
 }
 
 fn f64_fixed(v: f64, prec: i32) -> String {
@@ -265,9 +273,14 @@ pub(crate) fn run_otterctl_status(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     } else {
         st.live.to_string()
     };
+    let interrupted = st
+        .interrupt
+        .as_ref()
+        .map(|i| format!("  interrupted={}/{}", i.source, i.reason))
+        .unwrap_or_default();
     outf!(
         ctx,
-        "toolId={}  live={live}  state={}{run_state}{}  quietMs={}\n",
+        "toolId={}  live={live}  state={}{run_state}{}{interrupted}  quietMs={}\n",
         st.tool_id,
         st.state,
         optional_fields(&st.tool, &st.detail),
@@ -447,6 +460,14 @@ pub(crate) fn run_otterctl_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
                 rec.state
             );
             5
+        }
+        "interrupted" => {
+            errf!(
+                ctx,
+                "wait: interrupted — 에이전트의 턴이 끝나지 않고 중단됐다(reason={}). 완료가 아니다.\n",
+                rec.reason
+            );
+            6
         }
         "gone" => {
             errf!(ctx, "wait: 대상 도구가 사라졌다 (toolId={})\n", rec.tool_id);

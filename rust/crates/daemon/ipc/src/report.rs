@@ -15,7 +15,7 @@ use otter_shared_agentrec as agentrec;
 use otter_shared_handover as handover;
 use otter_shared_otterlog::warnf;
 use otter_shared_platform::IpcStream;
-use otter_shared_toolhub::{ManagerError, Tool};
+use otter_shared_toolhub::{ManagerError, Tool, TurnNote};
 use otter_shared_toolipc as ipc;
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -322,11 +322,16 @@ fn apply_activity_report(
         set_record_json(p, ipc::RECORD_SUBAGENT_ACTS, &acts);
         return Ok(());
     }
-    p.report_activity(
+    p.report_turn(
         &r.state,
         &agentrec::sanitize(&r.tool, agentrec::TOOL_MAX),
         &agentrec::sanitize(&r.detail, agentrec::DETAIL_MAX),
         agentrec::agent_reports_turn_start(&r.agent),
+        &TurnNote {
+            prompt_id: &r.prompt_id,
+            source: &r.interrupt_source,
+            reason: &r.interrupt_reason,
+        },
     );
     if r.state == activity::ENDED {
         p.set_record(ipc::RECORD_SUBAGENT_ACTS, &[]);

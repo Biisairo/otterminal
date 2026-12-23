@@ -118,3 +118,15 @@ test('TC-ACI-2 카드를 다시 채우면 같은 요소에 새 값이 선다 (FR
   assert.equal(card.classList.contains('attn'), false);
   assert.equal(card.title, undefined, '상태가 없으면 title 도 없다');
 });
+
+test('V-AIN-3 중단된 카드는 상태 글과 툴팁이 중단을 말한다 (FR-AIN-11)', () => {
+  const { app } = setup();
+  const card = el('div');
+  app.agents._agCardFill(card, 't1', { state: 'idle', interrupt: 'user' }, LOC);
+  assert.match(card.title, /activity\.interrupted_user/);
+  assert.match(card.textContent, /activity\.interrupted_user/);
+  app.agents._agCardFill(card, 't1', { state: 'idle', interrupt: 'system' }, LOC);
+  assert.match(card.title, /activity\.interrupted$/);
+  app.agents._agCardFill(card, 't1', { state: 'done' }, LOC);
+  assert.doesNotMatch(card.title, /interrupted/);
+});

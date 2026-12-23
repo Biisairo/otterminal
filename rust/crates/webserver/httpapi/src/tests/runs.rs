@@ -1083,3 +1083,29 @@ fn parse_context_policy_reads_orchestration() {
         ContextPolicy::default_policy()
     );
 }
+
+#[tokio::test]
+async fn member_view_tells_interrupt() {
+    let env = run_env(true, |d| {
+        d.attn_tracker = Some(super::attnenv::real_tracker(0))
+    });
+    let run_id = start(&env, "tool-a").await;
+    let member = add_member(&env, &run_id, "worker", "tab-b").await;
+    let (code, out) = post(
+        &env,
+        "/api/tools/activity/set",
+        r#"{"toolId":"tool-b","state":"idle","agent":"claude","promptId":"a","interruptSource":"user","interruptReason":"stop"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{out}");
+    let (_, out) = get_json(&env, &format!("/api/runs?id={run_id}")).await;
+    let m = out["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == member.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(m["state"], run::READY, "{m}");
+    assert_eq!(m["interrupted"], true, "{m}");
+}

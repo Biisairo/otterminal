@@ -1679,6 +1679,9 @@ fn print_run(ctx: &mut Ctx<'_>, rec: &RunRecord, with_members: bool) {
             "  role={}  state={}  agent={}  toolId={}  tabId={}",
             m.role, m.state, m.agent, m.tool_id, m.tab_id
         );
+        if m.interrupted {
+            line += "  interrupted=true";
+        }
         if m.headless {
             line += "  headless=true";
         }

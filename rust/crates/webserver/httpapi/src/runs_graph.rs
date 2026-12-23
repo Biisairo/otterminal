@@ -71,6 +71,8 @@ pub(crate) struct GraphMember {
     #[serde(skip_serializing_if = "is_false")]
     pub(crate) headless: bool,
     pub(crate) state: String,
+    #[serde(skip_serializing_if = "is_false")]
+    pub(crate) interrupted: bool,
     pub(crate) actions: Actions,
     #[serde(skip_serializing_if = "is_empty")]
     pub(crate) outcome: String,
@@ -265,14 +267,16 @@ impl Server {
         let open = rec.state == run::OPEN;
         rec.members
             .iter()
-            .map(|m| GraphMember {
+            .map(|m| (m, self.graph_member_state(m)))
+            .map(|(m, state)| GraphMember {
                 id: m.id.clone(),
                 role: m.role.clone(),
                 agent: m.agent.clone(),
                 tool_id: m.tool_id.clone(),
                 tab_id: m.tab_id.clone(),
                 headless: m.headless,
-                state: self.graph_member_state(m),
+                interrupted: self.member_interrupted(m, &state),
+                state,
                 actions: member_actions(m),
                 outcome: m.outcome.clone(),
                 summary: m.summary.clone(),

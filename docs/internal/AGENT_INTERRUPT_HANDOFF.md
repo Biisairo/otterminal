@@ -6,7 +6,7 @@
 
 | 순서 | 일 | 스펙 | 상태 |
 |:-:|---|---|---|
-| 1 | **에이전트 중단(Esc) 감지** | [`AGENT_INTERRUPT_SRS`](./AGENT_INTERRUPT_SRS.md) | 승인됨. **여기서 시작한다** |
+| 1 | 에이전트 중단(Esc) 감지 | [`AGENT_INTERRUPT_SRS`](./AGENT_INTERRUPT_SRS.md) | **구현 끝남**(2026-12-23). 결과는 SRS §5.1, 남은 FR-AIN-18 은 Todo 에서 한다. 사용자 결정: 중단 뒤의 메시지는 누가 열었든 다음 턴이 끝나면 건넨다(D-AIN-3) |
 | 2 | 외부 글의 프롬프트 제출(mod) | [`AGENT_PROMPT_SUBMIT_SRS`](./AGENT_PROMPT_SUBMIT_SRS.md) | 승인됨(2026-12-23 사용자 지시로 더했다) |
 | 3 | Todo | [`TODO_CORE_SRS`](./TODO_CORE_SRS.md) | 승인됨 |
 | 4 | 일반 에이전트 탭의 세션 복원 | 없음 | SRS 를 새로 쓴다. 인터뷰부터 |

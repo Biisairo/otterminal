@@ -52,9 +52,9 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `otterctl read-screen [--at <uuid>] [--bytes N]` | 그 도구의 화면을 **데몬이 그린 화면의 글자**로 읽습니다 — TUI 는 지금 보이는 화면, 셸은 화면과 그 위 기록 (기본 16384바이트). 사람이 보는 것과 같은 내용입니다 |
 | `otterctl read-output [--at <uuid>] [--bytes N]` | 같은 자리를 **raw 바이트**로 읽습니다 — ANSI 를 포함합니다 (기본 8192바이트). 색·커서 이동까지 봐야 할 때만 쓰세요 |
 | `otterctl send-input --at <uuid> [--execute] <텍스트>` | 그 도구의 **셸에 입력**을 넣습니다. `--execute` 면 Enter 까지 칩니다. 텍스트 자리에 `-` 를 주거나 생략하면 stdin 을 읽습니다 |
-| `otterctl msg --to <uuid> [--from <uuid>] <메시지>` | 그 도구의 **에이전트에게** 신뢰 엔벨로프로 메시지를 보냅니다. `send-input` 과 다릅니다 — 이쪽은 상대가 에이전트임을 전제하고 봉투를 씌웁니다. `--to <노드>/<uuid>` 는 짝맞춘 다른 노드의 에이전트이며 원격 엔벨로프로 들어갑니다 |
-| `otterctl status [--at <uuid> \| --member <uuid>] [--json]` | 그 도구의 에이전트 상태(`idle`/`working`/`waiting`/`done`). `--member` 는 헤드리스 멤버를 지목한다 (`wait` 와 같다). 계정 한도가 관측됐으면 창마다 `claude 5h 34% (resets in 2h 0m)` 꼴의 줄이 더해진다. 데몬이 잠시 답하지 못해 도구의 생존을 모르면 `live=unknown` 으로 쓴다(`--json` 은 `live:false`, `liveUnknown:true`). 죽었다는 뜻이 아니다 |
-| `otterctl wait [--at <uuid> \| --member <uuid>] --for ready\|done [--timeout-ms N]` | 그 상태가 될 때까지 기다립니다. 서버가 long-poll 로 잡아 주므로 폴링 루프를 짜지 마세요. 도구가 사라졌다고 확인되면 `gone` 으로 1 을 내고 끝납니다. 생존을 모르는 동안에는 `gone` 으로 끝내지 않고 계속 기다립니다 |
+| `otterctl msg --to <uuid> [--from <uuid>] <메시지>` | 그 도구의 **에이전트에게** 신뢰 엔벨로프로 메시지를 보냅니다. `send-input` 과 다릅니다 — 이쪽은 상대가 에이전트임을 전제하고 봉투를 씌웁니다. 상대의 턴이 중단된 상태면 `전달 보류` 를 알리고, 다음 턴이 끝난 뒤 전달합니다. `--to <노드>/<uuid>` 는 짝맞춘 다른 노드의 에이전트이며 원격 엔벨로프로 들어갑니다 |
+| `otterctl status [--at <uuid> \| --member <uuid>] [--json]` | 그 도구의 에이전트 상태(`idle`/`working`/`waiting`/`done`). Esc 등으로 턴이 중단됐으면 `interrupted=<누가>/<이유>` 가 붙는다. `--member` 는 헤드리스 멤버를 지목한다 (`wait` 와 같다). 계정 한도가 관측됐으면 창마다 `claude 5h 34% (resets in 2h 0m)` 꼴의 줄이 더해진다. 데몬이 잠시 답하지 못해 도구의 생존을 모르면 `live=unknown` 으로 쓴다(`--json` 은 `live:false`, `liveUnknown:true`). 죽었다는 뜻이 아니다 |
+| `otterctl wait [--at <uuid> \| --member <uuid>] --for ready\|done [--timeout-ms N]` | 그 상태가 될 때까지 기다립니다. 서버가 long-poll 로 잡아 주므로 폴링 루프를 짜지 마세요. `done` 을 기다리는 중에 턴이 중단되면 `interrupted` 로 6 을 내고 곧바로 끝납니다. 도구가 사라졌다고 확인되면 `gone` 으로 1 을 내고 끝납니다. 생존을 모르는 동안에는 `gone` 으로 끝내지 않고 계속 기다립니다 |
 
 #### 노드 간 통신 — 짝맞춘 다른 otterminal
 

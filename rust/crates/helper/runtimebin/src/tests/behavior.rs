@@ -1093,3 +1093,40 @@ fn notify_goes_to_report_socket_first() {
         "소켓이 받았으면 HTTP 로 보내지 않는다"
     );
 }
+
+#[test]
+fn msg_held_and_wait_status_tell_interrupt() {
+    let home = tempfile::tempdir().unwrap();
+    let held = TestServer::fixed(
+        200,
+        r#"{"delivery":"held","toolId":"x","from":"self-tool","to":"u2","len":5}"#,
+    );
+    let got = ctl(&held.env(home.path()), &["msg", "--to", "u2", "안녕"]);
+    assert_eq!(got.0, 0);
+    assert_eq!(
+        got.1,
+        "에이전트 메시지 전송 완료: from=self-tool → to=u2, 본문 5 자\n\
+         전달 보류: 받는 에이전트의 턴이 중단됐다. 다음 턴이 끝난 뒤 건넨다\n"
+    );
+
+    let srv = TestServer::fixed(
+        200,
+        r#"{"toolId":"x","live":true,"state":"idle","status":"interrupted","reason":"user","quietMs":1,"waitedMs":2,"timeoutMs":3,"interrupt":{"source":"user","reason":"permission_denied","promptId":"a","at":1}}"#,
+    );
+    let env = srv.env(home.path());
+    let got = ctl(&env, &["wait", "--at", "u2", "--for", "done"]);
+    assert_eq!(got.0, 6, "{got:?}");
+    assert_eq!(
+        got.1,
+        "status=interrupted  reason=user  toolId=x  state=idle  waitedMs=2\n"
+    );
+    assert_eq!(
+        got.2,
+        "wait: interrupted — 에이전트의 턴이 끝나지 않고 중단됐다(reason=user). 완료가 아니다.\n"
+    );
+    let got = ctl(&env, &["status", "--at", "u2"]);
+    assert_eq!(
+        got.1.lines().next().unwrap(),
+        "toolId=x  live=true  state=idle  interrupted=user/permission_denied  quietMs=1"
+    );
+}

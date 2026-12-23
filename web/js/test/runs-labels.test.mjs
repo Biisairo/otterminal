@@ -5,7 +5,7 @@ import { load } from './harness.mjs';
 
 const ctx = load(['core/screens.js', 'ui/runs-panel.js', 'ui/runs-list.js', 'ui/run-timeline.js'], {
   globals: { t: (k, p) => (p ? k + JSON.stringify(p) : k), panesOf: () => [], AGENT_STATE_LABEL: { idle: 'activity.state_idle' } },
-  expose: ['runStateLabel', 'runEventLabel', 'runOutcomeLabel'],
+  expose: ['runMemberStateLabel', 'runStateLabel', 'runEventLabel', 'runOutcomeLabel'],
 });
 
 const DOMAIN = readFileSync(new URL('../../../rust/crates/webserver/domain/run/src/lib.rs', import.meta.url), 'utf8');
@@ -35,4 +35,9 @@ test('V-URT-3 (FR-URT-14): 모르는 값은 원문이고 빈 값은 빈 글이�
     assert.equal(f(''), '');
     assert.equal(f(undefined), '');
   }
+});
+
+test('V-AIN-3 (FR-AIN-13): 중단된 멤버는 상태 옆에 중단을 적는다', () => {
+  assert.equal(ctx.runMemberStateLabel({ state: 'ready', interrupted: true }), 'activity.state_idle · activity.interrupted');
+  assert.equal(ctx.runMemberStateLabel({ state: 'ready' }), 'activity.state_idle');
 });

@@ -212,6 +212,7 @@ pub(crate) struct MemberView {
     /// 목록·조회에서만 싣는다 (R-b).
     pub(crate) actions: Option<Actions>,
     pub(crate) recoverable: bool,
+    pub(crate) interrupted: bool,
 }
 
 #[derive(Serialize)]
@@ -223,6 +224,8 @@ struct MemberOuter<'a> {
     actions: Option<&'a Actions>,
     #[serde(skip_serializing_if = "is_false")]
     recoverable: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    interrupted: bool,
 }
 
 impl MemberView {
@@ -239,12 +242,13 @@ impl Serialize for MemberView {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         Embed {
             inner: &self.member,
-            hide: &["state", "preamble", "actions", "recoverable"],
+            hide: &["state", "preamble", "actions", "recoverable", "interrupted"],
             outer: MemberOuter {
                 state: &self.state,
                 preamble: &self.preamble,
                 actions: self.actions.as_ref(),
                 recoverable: self.recoverable,
+                interrupted: self.interrupted,
             },
         }
         .serialize(s)
@@ -467,7 +471,18 @@ impl Server {
 
     pub(crate) fn member_view(&self, m: Member) -> MemberView {
         let state = self.derive_member_state(&m);
-        MemberView::new(m, state)
+        MemberView {
+            interrupted: self.member_interrupted(&m, &state),
+            ..MemberView::new(m, state)
+        }
+    }
+
+    pub(crate) fn member_interrupted(&self, m: &Member, state: &str) -> bool {
+        matches!(state, run::READY | run::WAITING_CHILDREN)
+            && self
+                .attention()
+                .activity(&m.tool_id)
+                .is_some_and(|a| a.interrupt.is_some())
     }
 
     /// Go `viewOf`.
@@ -477,10 +492,9 @@ impl Server {
             .members
             .iter()
             .map(|m| MemberView {
-                state: self.derive_member_state(m),
                 actions: Some(member_actions(m)),
                 recoverable: open && self.recoverable(&crate::runs_recover::member_target(m)),
-                ..MemberView::new(m.clone(), String::new())
+                ..self.member_view(m.clone())
             })
             .collect();
         RunView {

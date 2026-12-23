@@ -1478,3 +1478,17 @@ async fn run_polls_and_stops() {
         .expect("취소 뒤에도 돌았다")
         .unwrap();
 }
+
+#[tokio::test]
+async fn interrupt_closes_permission_record() {
+    let r = rig().await;
+    r.act(Event {
+        tool: "Bash".into(),
+        ..ev(TAB_A, "PermissionRequest")
+    })
+    .await;
+    r.act(ev(TAB_A, "Interrupt")).await;
+    r.attn(TAB_A, "waiting").await;
+    let text = r.sent();
+    assert!(text.contains("<b>입력 대기</b>"), "{text}");
+}

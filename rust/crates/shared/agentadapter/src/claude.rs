@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::install::{InstallSpec, mkdir_all, write_json};
 use crate::{
-    Adapter, BRIDGE_INPUT_MAX, PolicyInjection, PromptInjection, Readiness, Report, Signals,
-    SubReport, Usage,
+    Adapter, BRIDGE_INPUT_MAX, InterruptReport, PolicyInjection, PromptInjection, Readiness,
+    Report, Signals, SubReport, Usage,
 };
 
 pub(crate) const CLAUDE_ID: &str = "claude";
@@ -73,6 +73,8 @@ struct HookEvent {
     agent_type: String,
     session_id: String,
     transcript_path: String,
+    prompt_id: String,
+    reason: String,
 }
 
 fn rep(state: &str) -> Report {
@@ -136,6 +138,17 @@ pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
         },
         "Notification" => Report::default(),
         "Stop" => rep(activity::DONE),
+        "Interrupt" => Report {
+            interrupt: Some(InterruptReport {
+                source: if ev.source.is_empty() {
+                    INTERRUPT_SOURCE_UNKNOWN.to_owned()
+                } else {
+                    ev.source.clone()
+                },
+                reason: ev.reason.clone(),
+            }),
+            ..rep(activity::IDLE)
+        },
         "SessionEnd" => rep(activity::ENDED),
         // C-7: 압축 뒤의 SessionStart 는 턴 한가운데에도 온다.
         "SessionStart" if ev.source != "compact" => Report {
@@ -145,6 +158,7 @@ pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
         "SessionStart" => Report::default(),
         _ => return None,
     };
+    r.prompt_id.clone_from(&ev.prompt_id);
     r.session_id.clone_from(&ev.session_id);
     r.transcript.clone_from(&ev.transcript_path);
     set_bridge_fields(&mut r, &ev);
@@ -165,6 +179,7 @@ fn set_bridge_fields(r: &mut Report, ev: &HookEvent) {
     r.input = ev.tool_input.clone();
 }
 
+const INTERRUPT_SOURCE_UNKNOWN: &str = "other";
 const ASK_TOOL: &str = "AskUserQuestion";
 const HANDBACK_TOOL: &str = "SubagentHandback";
 
@@ -413,17 +428,23 @@ pub(crate) fn write_activity_hooks(s: &InstallSpec) -> io::Result<()> {
     write_json(&s.dir.join(HOOKS_FILE), &settings)
 }
 
-/// 세션 스코프 플러그인의 SessionStart 훅 (FR-INJ-1 · FR-CTX-2). plugin_dir 이 비면 지난다.
+/// 세션 스코프 플러그인의 SessionStart(FR-INJ-1 · FR-CTX-2)·Interrupt(AGENT_INTERRUPT_SRS D-AIN-5) 훅. plugin_dir 이 비면 지난다.
 fn write_plugin_hooks(s: &InstallSpec) -> io::Result<()> {
     if s.plugin_dir.as_os_str().is_empty() {
         return Ok(());
     }
     let hooks_dir = s.plugin_dir.join("hooks");
     mkdir_all(&hooks_dir)?;
-    let settings = json!({"hooks": {"SessionStart": [{
-        "matcher": "",
-        "hooks": [{"type": "command", "command": s.hook_command(&["agent-context", CLAUDE_ID])}],
-    }]}});
+    let entry = |args: &[&str]| {
+        json!([{
+            "matcher": "",
+            "hooks": [{"type": "command", "command": s.hook_command(args)}],
+        }])
+    };
+    let settings = json!({"hooks": {
+        "SessionStart": entry(&["agent-context", CLAUDE_ID]),
+        "Interrupt": entry(&["activity", CLAUDE_ID]),
+    }});
     write_json(&hooks_dir.join("hooks.json"), &settings)
 }
 

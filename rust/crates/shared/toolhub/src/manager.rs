@@ -1029,6 +1029,7 @@ impl ToolManager {
                 tool: a.tool,
                 detail: a.detail,
                 updated_at: a.updated_at,
+                interrupt: a.interrupt.map(|i| i.source).unwrap_or_default(),
             })
             .collect();
         out.sort_by(|a, b| a.tool_id.cmp(&b.tool_id));

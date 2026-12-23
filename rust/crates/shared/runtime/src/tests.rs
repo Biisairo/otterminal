@@ -193,7 +193,12 @@ fn install_modes_and_layout() {
     }
     .hook_command(&["agent-context", "claude"]);
     assert_eq!(hook_commands(&plugin)["SessionStart"], [want]);
-    assert!(!String::from_utf8_lossy(&plugin).contains("activity claude"));
+    let activity: Vec<_> = hook_commands(&plugin)
+        .into_iter()
+        .filter(|(_, cmds)| cmds.iter().any(|c| c.ends_with("activity claude")))
+        .map(|(ev, _)| ev)
+        .collect();
+    assert_eq!(activity, ["Interrupt"]);
 }
 
 #[cfg(unix)]

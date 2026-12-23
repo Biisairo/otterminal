@@ -187,7 +187,7 @@ async fn attention_service_without_tracker() {
     assert!(a.activity_snapshot().is_empty());
     a.signal_attention("x", "r");
     a.attend("x", true);
-    a.report_activity("x", "done", "", "", true);
+    a.report_activity("x", "done", "", "", true, &Default::default());
     a.forget("x");
     assert_eq!(a.clear_all_attention(), 0);
     assert!(a.activity("x").is_none());

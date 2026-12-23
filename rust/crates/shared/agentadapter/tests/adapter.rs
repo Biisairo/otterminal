@@ -888,6 +888,7 @@ fn claude_settings_hooks_statusline_and_ctx() {
     );
     let hooks = hook_commands(&blob);
     assert_eq!(hooks.len(), 14);
+    assert!(hooks.iter().all(|(ev, _)| ev != "Interrupt"));
     let ctx = r#""/opt/otter/bin/otterctl" ctx-hook claude"#;
     // ISSUE_TREE_CHAT_SRS FR-CAL-8 · AGENT_MSG_REWAKE_SRS FR-AMW-23: SessionStart 와 Stop 에 깨움 훅을
     // 따로 건다. 활동 훅에는 asyncRewake 가 없다.
@@ -916,10 +917,16 @@ fn claude_settings_hooks_statusline_and_ctx() {
     let plugin = fs::read(spec.plugin_dir.join("hooks").join("hooks.json")).unwrap();
     assert_eq!(
         hook_commands(&plugin),
-        [(
-            "SessionStart".to_owned(),
-            vec![r#""/opt/otter/bin/otterctl" agent-context claude"#.to_owned()]
-        )]
+        [
+            (
+                "Interrupt".to_owned(),
+                vec![r#""/opt/otter/bin/otterctl" activity claude"#.to_owned()]
+            ),
+            (
+                "SessionStart".to_owned(),
+                vec![r#""/opt/otter/bin/otterctl" agent-context claude"#.to_owned()]
+            )
+        ]
     );
 }
 
@@ -1003,4 +1010,40 @@ fn omp_shim_and_overlay() {
     let o = fs::read_to_string(spec.dir.join(OMP_MEMBER_CONFIG_FILE)).unwrap();
     assert!(o.contains("patterns") && o.contains("otterctl") && o.contains("allow"));
     assert!(!o.contains("approvalMode"));
+}
+
+#[test]
+fn claude_interrupt_hook_is_idle_with_record() {
+    let r = parse(
+        "claude",
+        r#"{"session_id":"s","prompt_id":"p1","hook_event_name":"Interrupt","source":"user","reason":"permission_denied","via":"terminal"}"#,
+    )
+    .unwrap();
+    assert_eq!((r.state.as_str(), r.detail.as_str()), ("idle", ""));
+    assert_eq!(r.prompt_id, "p1");
+    let i = r.interrupt.unwrap();
+    assert_eq!(
+        (i.source.as_str(), i.reason.as_str()),
+        ("user", "permission_denied")
+    );
+
+    let r = parse("claude", r#"{"hook_event_name":"Interrupt"}"#).unwrap();
+    assert_eq!(r.interrupt.unwrap().source, "other");
+}
+
+#[test]
+fn claude_prompt_id_only_on_main_hooks() {
+    let r = parse(
+        "claude",
+        r#"{"prompt_id":"p1","hook_event_name":"PostToolUse","tool_name":"Bash"}"#,
+    )
+    .unwrap();
+    assert_eq!(r.prompt_id, "p1");
+    assert!(r.interrupt.is_none());
+    let r = parse(
+        "claude",
+        r#"{"prompt_id":"p1","agent_id":"a1","agent_type":"Explore","hook_event_name":"PermissionRequest","tool_name":"Bash"}"#,
+    )
+    .unwrap();
+    assert_eq!((r.state.as_str(), r.prompt_id.as_str()), ("waiting", ""));
 }

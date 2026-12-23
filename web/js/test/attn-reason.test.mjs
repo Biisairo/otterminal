@@ -66,9 +66,10 @@ test('TC-AWT-1: 알림 센터의 사유 글자는 사유마다 다르고 기다�
   a._attn.set('i', { reason: 'idle' });
   a._attn.set('s', { reason: 'signaled' });
   a._attn.set('x', { reason: 'e2e' });
+  a._attn.set('z', { reason: 'interrupted' });
   a.attn.center._attnCenterRender();
   assert.deepEqual(reasons(center), [
-    'attn.head_waiting · Bash', 'attn.head_waiting', 'attn.head_done', 'attn.reason_idle', 'attn.head_other', 'attn.head_other',
+    'attn.head_waiting · Bash', 'attn.head_waiting', 'attn.head_done', 'attn.reason_idle', 'attn.head_other', 'attn.head_other', 'attn.head_interrupted',
   ]);
 });
 

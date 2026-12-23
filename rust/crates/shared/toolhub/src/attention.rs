@@ -7,6 +7,8 @@ use otter_shared_activity as activity;
 use otter_shared_otterenv as otterenv;
 use serde::{Deserialize, Serialize};
 
+use crate::Interrupt;
+
 /// 읽기 경계에 걸친 끝나지 않은 OSC 조각의 이월 상한이다. 넘으면 버린다.
 pub const ATTN_MAX_CARRY: usize = 512;
 /// L2 유휴 임계값의 기본이다. 0 은 끄기다 (사용자 결정 `U-24`).
@@ -38,6 +40,8 @@ pub struct ActivityState {
     pub detail: String,
     #[serde(rename = "updatedAt")]
     pub updated_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interrupt: Option<Interrupt>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +56,8 @@ pub struct ActivitySnap {
     pub detail: String,
     #[serde(rename = "updatedAt")]
     pub updated_at: i64,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub interrupt: String,
 }
 
 /// 에이전트가 일한다고 말했고 그 말이 믿을 만큼 최근인가다 (FR-ATF-10·12). now 는 unix-nanos.

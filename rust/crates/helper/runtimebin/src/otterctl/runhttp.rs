@@ -39,6 +39,7 @@ pub(crate) struct RunMember {
     pub summary: String,
     pub worktree: Option<RunWorktree>,
     pub headless: bool,
+    pub interrupted: bool,
     #[serde(rename = "contextRatio")]
     pub context_ratio: f64,
     #[serde(rename = "contextLevel")]

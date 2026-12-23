@@ -75,6 +75,14 @@ pub struct Report {
     /// 사람의 답을 기다리는 훅의 도구 입력 원문. 비면 Go 의 nil 이다 (FR-TGB-81).
     pub input: RawMessage,
     pub input_over: bool,
+    pub prompt_id: String,
+    pub interrupt: Option<InterruptReport>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InterruptReport {
+    pub source: String,
+    pub reason: String,
 }
 
 /// `Report::input` 의 상한이다 (FR-TGB-81).
