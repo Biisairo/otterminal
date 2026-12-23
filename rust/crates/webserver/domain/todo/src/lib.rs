@@ -1,3 +1,4 @@
+mod delegate;
 mod notice;
 mod ops;
 mod store;
@@ -38,6 +39,15 @@ pub struct Item {
     pub assignee: String,
     pub result: String,
     pub after: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Origin {
+    pub tool: String,
+    pub item: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -117,6 +127,8 @@ pub enum Error {
     Cycle,
     ReasonRequired,
     BadTitle,
+    Delegated,
+    Received,
     Write(String),
 }
 
@@ -129,6 +141,8 @@ impl Error {
             Self::Cycle => "dependency_cycle",
             Self::ReasonRequired => "reason_required",
             Self::BadTitle => "bad_title",
+            Self::Delegated => "already_delegated",
+            Self::Received => "delegated_item",
             Self::Write(_) => "write_failed",
         }
     }

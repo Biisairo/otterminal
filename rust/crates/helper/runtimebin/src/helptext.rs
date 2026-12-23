@@ -86,6 +86,7 @@ pub(crate) const OTTERCTL_TODO_HELP: &str = r#"otterctl todo — 에이전트마
   otterctl todo move <id> [--before <id>] [--at <uuid>]     # --before 가 없으면 맨 뒤
   otterctl todo remove <id> --rev <N> [--at <uuid>]
   otterctl todo hand-over --to <uuid>                       # 다음 세션의 탭으로 목록을 옮긴다
+  otterctl todo delegate <id> --rev <N> [--cwd <폴더>]      # 새 탭의 claude 에게 맡긴다
   otterctl todo auto on|off [--at <uuid>]                   # 자동 진행을 켜고 끈다(기본 켬)
 
 --at 이 없으면 이 탭의 목록이다. 출력은 언제나 지금 목록의 JSON 이다. --rev 는 읽은 항목의 rev 다.
@@ -94,6 +95,12 @@ blocked 에는 --reason 이 필요하고, 선행 항목(--after)이 끝나지 �
 다른 탭의 목록을 고치면 그 탭의 에이전트에게 사용자의 지시와 같은 무게로 전한다.
 턴이 끝났을 때 할 수 있는 항목이 남았으면 claude 가 이어서 진행하게 한다. auto off 가 그것을 끈다.
 에이전트는 사용자가 시켰을 때만 auto 를 바꾼다.
+
+delegate 는 새 탭을 열어 claude 를 띄우고, 같은 항목을 그 탭의 Todo 에 넣는다. 맡은 쪽이 그 항목을
+done 이나 blocked 로 바꾸면 결과와 이유가 이 목록으로 돌아오고 이 탭의 에이전트에게 알린다. 폴더는
+부른 자리다. 동시에 같은 파일을 고칠 때만 git worktree 를 만들어 --cwd 로 준다. 병합은 맡긴 쪽이 한다.
+push 와 사용자 브랜치로의 병합은 사용자가 확인한 뒤에만 한다. 막힌 항목은 저절로 다시 맡기지 않는다.
+맡은 항목은 통째로 다시 맡길 수 없다. 나누려면 새 항목을 만들어 맡긴다.
 "#;
 
 /// AGENT_PROMPT_SUBMIT_SRS FR-PSM-41
@@ -190,7 +197,7 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl msg --to <uuid> [--from <uuid>] <메시지>      # 에이전트 대상 (신뢰 엔벨로프)
   otterctl status [--at <uuid> | --member <uuid>] [--json]      # 그 도구의 에이전트 상태
   otterctl wait [--at <uuid> | --member <uuid>] --for ready|done [--timeout-ms N]  # 상태 대기 (서버 long-poll)
-  otterctl todo [list|add|edit|move|remove|hand-over|auto] …   # 에이전트의 할 일 목록 (상세: otterctl todo --help)
+  otterctl todo [list|add|edit|move|remove|hand-over|auto|delegate] …   # 에이전트의 할 일 목록 (상세: otterctl todo --help)
 
 오케스트레이션 실행 기록 — 누가 어느 Run 의 팀원인가:
   otterctl run start --objective <목적> [--projection <p>] [--isolation <i>]

@@ -55,6 +55,7 @@ mod support;
 mod telegram;
 mod term;
 mod tls;
+mod tododelegate;
 mod todogo;
 mod todos;
 mod toolio;

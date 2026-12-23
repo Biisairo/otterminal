@@ -101,7 +101,7 @@ pub(crate) fn mark_moved(t: &mut Todo, from: &str) {
     }
 }
 
-fn record(log: &mut Vec<Change>, new: Change) {
+pub(crate) fn record(log: &mut Vec<Change>, new: Change) {
     let Some(at) = log.iter().position(|c| c.item == new.item) else {
         log.push(new);
         return;
@@ -133,7 +133,7 @@ fn index(t: &Todo, id: &str) -> Result<usize, Error> {
         .ok_or(Error::UnknownItem)
 }
 
-fn fresh(t: &Todo, id: &str, rev: u64) -> Result<usize, Error> {
+pub(crate) fn fresh(t: &Todo, id: &str, rev: u64) -> Result<usize, Error> {
     let at = index(t, id)?;
     if t.items[at].rev == rev {
         Ok(at)
@@ -208,7 +208,7 @@ pub(crate) fn can_go_on(t: &Todo) -> bool {
         })
 }
 
-fn ready(t: &Todo, item: &Item) -> bool {
+pub(crate) fn ready(t: &Todo, item: &Item) -> bool {
     t.items
         .iter()
         .filter(|i| item.after.contains(&i.id))

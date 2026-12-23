@@ -8,7 +8,7 @@ use otter_gocompat::json;
 use otter_shared_otterlog::errorf;
 use serde::{Deserialize, Serialize};
 
-use crate::{By, Error, FILE_NAME, Item, Op, Todo, notice, ops};
+use crate::{By, Error, FILE_NAME, Item, Op, Todo, delegate, notice, ops};
 
 const SCHEMA_VERSION: i64 = 1;
 const FILE_PERM: u32 = 0o600;
@@ -38,6 +38,21 @@ pub struct Store {
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn delegators_in(all: &Todos, worker: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for o in all
+        .get(worker)
+        .into_iter()
+        .flat_map(|t| &t.items)
+        .filter_map(|i| i.origin.as_ref())
+    {
+        if !out.contains(&o.tool) {
+            out.push(o.tool.clone());
+        }
+    }
+    out
 }
 
 impl Store {
@@ -113,8 +128,31 @@ impl Store {
                 tool_id: tool.to_owned(),
                 ..Todo::default()
             });
+            let before = t.items.clone();
             ops::apply(t, by, op, &id)?;
-            Ok(t.clone())
+            let now = t.clone();
+            delegate::report(all, tool, &before);
+            Ok(now)
+        })
+    }
+
+    pub fn delegate(&self, from: &str, item: &str, rev: u64, to: &str) -> Result<(), Error> {
+        let id = otter_shared_uuid::new_string();
+        self.change(|all| delegate::delegate(all, from, item, rev, to, &id))
+    }
+
+    pub fn delegators(&self, worker: &str) -> Vec<String> {
+        delegators_in(&lock(&self.todos), worker)
+    }
+
+    pub fn lose(&self, worker: &str, why: &str) -> Result<Vec<String>, Error> {
+        self.change(|all| {
+            let before = all.clone();
+            delegate::lose(all, worker, why);
+            Ok(delegators_in(all, worker)
+                .into_iter()
+                .filter(|t| before.get(t) != all.get(t))
+                .collect())
         })
     }
 
@@ -187,6 +225,7 @@ impl Store {
             if from == to {
                 return Ok(());
             }
+            delegate::relink(all, from, to);
             let Some(mut old) = all.remove(from) else {
                 return Ok(());
             };
@@ -204,9 +243,12 @@ impl Store {
         })
     }
 
+    pub fn tools(&self) -> Vec<String> {
+        lock(&self.todos).keys().cloned().collect()
+    }
+
     pub fn prune(&self, keep: impl Fn(&str) -> bool) -> Result<(), Error> {
-        let tools: Vec<String> = lock(&self.todos).keys().cloned().collect();
-        let gone: Vec<String> = tools.into_iter().filter(|t| !keep(t)).collect();
+        let gone: Vec<String> = self.tools().into_iter().filter(|t| !keep(t)).collect();
         if gone.is_empty() {
             return Ok(());
         }

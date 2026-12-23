@@ -445,3 +445,78 @@ fn the_switch_survives_a_restart_and_a_hand_over() {
     again.set_auto("tool-2", true).unwrap();
     assert!(again.to_go_on("tool-2").is_some());
 }
+
+fn give(s: &Store, item: &str, to: &str) -> Result<(), Error> {
+    let rev = s
+        .get(T)
+        .and_then(|t| t.items.iter().find(|i| i.id == item).map(|i| i.rev))
+        .unwrap_or_default();
+    s.delegate(T, item, rev, to)
+}
+
+fn finish(s: &Store, tool: &str) {
+    let i = s.get(tool).unwrap().items[0].clone();
+    let op = Op::Edit {
+        id: i.id,
+        rev: i.rev,
+        patch: to(State::Done),
+    };
+    s.apply(tool, &By::Owner, op).unwrap();
+}
+
+#[test]
+fn several_items_are_out_at_once() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    let b = add(&s, &By::Owner, "b", &[]);
+    let c = add(&s, &By::Owner, "c", &[&a]);
+    give(&s, &a, "w1").unwrap();
+    give(&s, &b, "w2").unwrap();
+    assert_eq!(give(&s, &c, "w3"), Err(Error::NotReady));
+    assert!(s.get("w3").is_none());
+    finish(&s, "w1");
+    let states: Vec<State> = s.get(T).unwrap().items.iter().map(|i| i.state).collect();
+    assert_eq!(states, [State::Done, State::Doing, State::Todo]);
+}
+
+#[test]
+fn a_former_workers_report_is_ignored() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    give(&s, &a, "w1").unwrap();
+    assert_eq!(s.lose("w1", "끝났다").unwrap(), [T]);
+    assert_eq!(s.get(T).unwrap().items[0].state, State::Blocked);
+    give(&s, &a, "w2").unwrap();
+    finish(&s, "w1");
+    assert_eq!(s.get(T).unwrap().items[0].state, State::Doing);
+    finish(&s, "w2");
+    assert_eq!(s.get(T).unwrap().items[0].state, State::Done);
+    assert!(s.lose("w2", "끝났다").unwrap().is_empty());
+}
+
+#[test]
+fn an_unfinished_item_the_worker_drops_is_blocked() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    give(&s, &a, "w1").unwrap();
+    let i = s.get("w1").unwrap().items[0].clone();
+    let op = Op::Remove {
+        id: i.id,
+        rev: i.rev,
+    };
+    s.apply("w1", &By::Owner, op).unwrap();
+    assert_eq!(s.get(T).unwrap().items[0].state, State::Blocked);
+}
+
+#[test]
+fn the_link_follows_a_hand_over_on_either_side() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    give(&s, &a, "w1").unwrap();
+    s.hand_over("w1", "w2").unwrap();
+    assert_eq!(s.get(T).unwrap().items[0].assignee, "w2");
+    s.hand_over(T, "tool-2").unwrap();
+    assert_eq!(s.delegators("w2"), ["tool-2"]);
+    finish(&s, "w2");
+    assert_eq!(s.get("tool-2").unwrap().items[0].state, State::Done);
+}

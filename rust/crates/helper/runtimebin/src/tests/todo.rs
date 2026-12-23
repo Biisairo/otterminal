@@ -179,6 +179,99 @@ fn hand_over_moves_from_this_tab() {
     assert_eq!(got[0].json(), json!({"from": "self-tool", "to": "u-2"}));
 }
 
+fn delegating(refuse: bool) -> TestServer {
+    TestServer::new(move |r| {
+        let path = r.target.split('?').next().unwrap_or_default();
+        let body = match path {
+            "/api/todos" => json!({"items": [{"id": "i", "rev": 2, "title": "맡길 일"}]}),
+            "/api/whoami" => json!({"uuid": "tab-1"}),
+            "/api/commands" => {
+                json!({"delivered": 1, "newTabs": [{"uuid": "tab-2", "toolId": "w-1"}]})
+            }
+            "/api/todos/delegate" if refuse => {
+                return (409, br#"{"error":"stale_item"}"#.to_vec());
+            }
+            "/api/tools/activity/wait" => json!({"status": "ready"}),
+            _ => json!({"ok": true}),
+        };
+        (200, body.to_string().into_bytes())
+    })
+}
+
+#[test]
+fn delegate_opens_a_tab_links_the_item_and_starts_claude_there() {
+    let srv = delegating(false);
+    let home = tmp();
+    let env = srv.env(home.path());
+    let dir = home.path().to_str().unwrap();
+    let (code, out, err) = ctl(&env, &["todo", "delegate", "i", "--rev", "2", "--cwd", dir]);
+    assert_eq!(code, 0, "{out} {err}");
+    let got = srv.requests();
+    let at = |p: &str| got.iter().position(|r| r.target.starts_with(p)).unwrap();
+    let cmd = got[at("/api/commands")].json();
+    assert_eq!(cmd["action"], "newTab");
+    assert_eq!(cmd["args"]["location"], "tab-1");
+    let link = at("/api/todos/delegate");
+    assert_eq!(
+        got[link].json(),
+        json!({"id": "self-tool", "from": "self-tool", "item": "i", "rev": 2, "to": "w-1"})
+    );
+    let typed: Vec<String> = got
+        .iter()
+        .filter(|r| r.target == "/api/tools/input")
+        .map(|r| r.json()["text"].as_str().unwrap_or_default().to_owned())
+        .collect();
+    assert!(
+        typed[0].starts_with("cd ") && typed[0].contains(dir),
+        "{typed:?}"
+    );
+    assert_eq!(typed[1], "claude");
+    assert!(at("/api/tools/input") > link, "잇기 전에 띄웠다");
+}
+
+#[test]
+fn a_refused_delegation_closes_the_tab_it_opened() {
+    let srv = delegating(true);
+    let home = tmp();
+    let env = srv.env(home.path());
+    let (code, _, err) = ctl(&env, &["todo", "delegate", "i", "--rev", "2"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("stale_item"), "{err}");
+    let got = srv.requests();
+    assert!(!got.iter().any(|r| r.target == "/api/tools/input"));
+    let last = got.last().unwrap().json();
+    assert_eq!(last["action"], "closeTab");
+    assert_eq!(last["args"]["location"], "tab-2");
+}
+
+#[test]
+fn a_bad_delegation_opens_nothing() {
+    let srv = delegating(false);
+    let home = tmp();
+    let env = srv.env(home.path());
+    for (args, want) in [
+        (&["todo", "delegate", "i"][..], 2),
+        (&["todo", "delegate", "--rev", "2"], 2),
+        (&["todo", "delegate", "none", "--rev", "2"], 1),
+        (
+            &[
+                "todo",
+                "delegate",
+                "i",
+                "--rev",
+                "2",
+                "--cwd",
+                "/no/such/dir",
+            ],
+            2,
+        ),
+        (&["todo", "delegate", "i", "--rev", "2", "--at", "u-9"], 2),
+    ] {
+        assert_eq!(ctl(&env, args).0, want, "{args:?}");
+    }
+    assert!(!srv.requests().iter().any(|r| r.target == "/api/commands"));
+}
+
 #[test]
 fn auto_switches_the_named_or_own_tab() {
     let srv = TestServer::fixed(200, LIST);

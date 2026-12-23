@@ -67,6 +67,7 @@ pub const TODOS: &str = "/api/todos";
 pub const TODOS_CHANGE: &str = "/api/todos/change";
 pub const TODOS_HAND_OVER: &str = "/api/todos/hand-over";
 pub const TODOS_AUTO: &str = "/api/todos/auto";
+pub const TODOS_DELEGATE: &str = "/api/todos/delegate";
 
 // Claude 계정.
 pub const CLAUDE_ACCOUNTS: &str = "/api/claude-accounts";
@@ -144,6 +145,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("TODOS_CHANGE", TODOS_CHANGE),
     ("TODOS_HAND_OVER", TODOS_HAND_OVER),
     ("TODOS_AUTO", TODOS_AUTO),
+    ("TODOS_DELEGATE", TODOS_DELEGATE),
     ("CLAUDE_ACCOUNTS", CLAUDE_ACCOUNTS),
     ("CLAUDE_ACCOUNTS_ADD", CLAUDE_ACCOUNTS_ADD),
     ("CLAUDE_ACCOUNTS_SWITCH", CLAUDE_ACCOUNTS_SWITCH),

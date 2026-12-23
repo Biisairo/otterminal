@@ -359,6 +359,7 @@ Run 이 바뀌면(보고·배정·조율 승계·메시지 기록·닫기·삭�
 | POST | `/api/todos/change` | 항목 하나를 바꾼다. `{id, op, from?}` 에 `op` 마다 값을 더한다: `add`(`title`·`memo`·`after`·`before`), `edit`(`item`·`rev`·`patch`), `move`(`item`·`before`), `remove`(`item`·`rev`). 누가 부르는지 모르면(탭 밖이고 `Origin` 도 없으면) 400 이다. 부른 이가 그 탭의 에이전트가 아니면 변경을 사용자 프롬프트로 전하고, `delivery` 로 `queued`·`held`·`pasted`·`none` 을 답한다. 거절하면 `X-Error-Code` 와 함께 지금 목록을 `todo` 에 싣는다: `stale_item`·`item_not_ready`·`dependency_cycle`(409), `unknown_item`(404), `bad_title`·`reason_required`(400) |
 | POST | `/api/todos/hand-over` | `{from, to}` 한 탭의 목록을 다음 세션의 탭으로 옮긴다. 받는 탭에 이미 항목이 있으면 그 앞에 넣고, 옮긴 항목을 그 탭의 에이전트에게 알린다 |
 | POST | `/api/todos/auto` | `{id, on, from?}` 그 에이전트의 자동 진행을 켜고 끈다(기본 켬). 켜져 있으면 claude 의 턴이 정상으로 끝났을 때 할 수 있는 항목이 남았으면 이어서 진행하게 한다. 이어 간 턴에서 목록이 세 번 이어서 그대로면 멈추고 `todo_stalled` 알람을 낸다. 누가 부르는지 모르면 400 이다 |
+| POST | `/api/todos/delegate` | `{id, item, rev, to, from?}` 자기 목록의 항목 하나를 다른 탭(`to`)에 맡긴다. 맡은 탭의 목록에 같은 항목이 `origin`(`tool`·`item`)과 함께 들어가고, 맡긴 항목은 `doing` 이 된다. 맡은 쪽이 그 항목을 `done`·`blocked` 로 바꾸거나 그 탭이 사라지면 결과가 맡긴 항목으로 돌아온다. 탭을 열거나 에이전트를 띄우지는 않는다. 거절: `already_delegated`·`delegated_item`·`stale_item`·`item_not_ready`(409), `unknown_item`(404), 남의 목록이나 자기 탭이면 400 |
 
 ### Git — 저장소·상태
 

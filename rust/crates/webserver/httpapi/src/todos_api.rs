@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::time::Duration;
 
 use http::StatusCode;
 use otter_gocompat::json;
@@ -20,6 +21,10 @@ const DELIVERY_QUEUED: &str = "queued";
 const DELIVERY_HELD: &str = "held";
 const DELIVERY_PASTED: &str = "pasted";
 const REASON_STALLED: &str = "todo_stalled";
+const TAB_GONE: &str = "맡은 탭이 사라졌다";
+const AGENT_GONE: &str = "맡은 에이전트가 끝났다";
+const EXIT_CHECKS: u32 = 5;
+const EXIT_CHECK_EVERY: Duration = Duration::from_secs(2);
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
@@ -40,6 +45,16 @@ struct ChangeReq {
 #[serde(default)]
 struct HandOverReq {
     from: String,
+    to: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct DelegateReq {
+    id: String,
+    from: String,
+    item: String,
+    rev: u64,
     to: String,
 }
 
@@ -71,7 +86,9 @@ struct Refused {
 fn status_of(e: &Error) -> StatusCode {
     match e {
         Error::UnknownItem => StatusCode::NOT_FOUND,
-        Error::StaleItem | Error::NotReady | Error::Cycle => StatusCode::CONFLICT,
+        Error::StaleItem | Error::NotReady | Error::Cycle | Error::Delegated | Error::Received => {
+            StatusCode::CONFLICT
+        }
         Error::ReasonRequired | Error::BadTitle => StatusCode::BAD_REQUEST,
         Error::Write(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
@@ -135,6 +152,91 @@ impl Server {
         Ok(caller)
     }
 
+    fn todo_refused(&self, tool: &str, e: &Error) -> Response {
+        httpresp::fail_json(
+            status_of(e),
+            e.code(),
+            &Refused {
+                error: e.to_string(),
+                todo: self.todo_view(tool, None),
+            },
+        )
+    }
+
+    pub(crate) async fn api_todo_delegate(&self, r: &mut Req) -> Response {
+        let body: DelegateReq = match decode_json_body(r, 0).await {
+            Ok(b) => b,
+            Err(res) => return res,
+        };
+        let tool = match self.resolve_tool_id(&body.id) {
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        let caller = match self.todo_caller(r, &body.from) {
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        let to = match self.resolve_tool_id(&body.to) {
+            Ok(id) => id,
+            Err(res) => return res,
+        };
+        if to == tool || !(caller.is_empty() || caller == tool) {
+            return write_tool_io_error_code(
+                StatusCode::BAD_REQUEST,
+                apierr::CODE_BAD_REQUEST,
+                "자기 목록의 항목만, 다른 탭에 맡길 수 있다",
+            );
+        }
+        self.run_sync(r, move |s, _| {
+            if let Err(e) = s.todos.delegate(&tool, &body.item, body.rev, &to) {
+                return s.todo_refused(&tool, &e);
+            }
+            write_json(&s.todo_view(&tool, Some(s.push_todo(&to))))
+        })
+        .await
+    }
+
+    pub(crate) fn worker_gone(&self, worker: &str) -> bool {
+        let shown = self.foreground_of(worker);
+        if shown.is_empty() || agentadapter::get(&shown).is_ok() {
+            return false;
+        }
+        self.lose_worker(worker, AGENT_GONE);
+        true
+    }
+
+    fn lose_worker(&self, worker: &str, why: &str) {
+        match self.todos.lose(worker, why) {
+            Ok(told) => {
+                for t in told {
+                    self.push_todo(&t);
+                }
+            }
+            Err(e) => warnf!(
+                None,
+                "[todo] 맡은 쪽이 사라진 것을 적지 못했다 tool={worker}: {e}"
+            ),
+        }
+    }
+
+    pub(crate) fn watch_worker_exit(&self, worker: &str) {
+        if self.todos.delegators(worker).is_empty() {
+            return;
+        }
+        let Some(srv) = self.arc() else {
+            return;
+        };
+        let worker = worker.to_owned();
+        std::thread::spawn(move || {
+            for _ in 0..EXIT_CHECKS {
+                std::thread::sleep(EXIT_CHECK_EVERY);
+                if srv.worker_gone(&worker) {
+                    return;
+                }
+            }
+        });
+    }
+
     pub(crate) async fn api_todo_auto(&self, r: &mut Req) -> Response {
         let body: AutoReq = match decode_json_body(r, 0).await {
             Ok(b) => b,
@@ -187,7 +289,7 @@ impl Server {
     }
 
     pub(crate) async fn api_todo_change(&self, r: &mut Req) -> Response {
-        let body: ChangeReq = match decode_json_body(r, 0).await {
+        let mut body: ChangeReq = match decode_json_body(r, 0).await {
             Ok(b) => b,
             Err(res) => return res,
         };
@@ -199,6 +301,11 @@ impl Server {
             Ok(id) => id,
             Err(res) => return res,
         };
+        if let Some(a) = body.patch.assignee.as_mut().filter(|a| !a.is_empty())
+            && let Ok(id) = self.resolve_tool_id(a)
+        {
+            *a = id;
+        }
         let Some(op) = body.into_op() else {
             return write_tool_io_error_code(
                 StatusCode::BAD_REQUEST,
@@ -218,15 +325,12 @@ impl Server {
     }
 
     fn change_todo(&self, tool: &str, by: &By, op: Op) -> Response {
+        let givers = self.todos.delegators(tool);
         if let Err(e) = self.todos.apply(tool, by, op) {
-            return httpresp::fail_json(
-                status_of(&e),
-                e.code(),
-                &Refused {
-                    error: e.to_string(),
-                    todo: self.todo_view(tool, None),
-                },
-            );
+            return self.todo_refused(tool, &e);
+        }
+        for g in givers {
+            self.push_todo(&g);
         }
         let delivery = if *by == By::Owner {
             DELIVERY_NONE
@@ -245,6 +349,11 @@ impl Server {
             .flat_map(|rec| rec.members)
             .map(|m| m.tool_id)
             .collect();
+        for t in self.todos.tools() {
+            if !live(&t) {
+                self.lose_worker(&t, TAB_GONE);
+            }
+        }
         if let Err(e) = self.todos.prune(|id| members.contains(id) || live(id)) {
             warnf!(None, "[todo] 사라진 탭의 Todo 를 지우지 못했다: {e}");
         }
