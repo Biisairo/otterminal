@@ -628,6 +628,16 @@ fn agent_docs_know_only_todo_delegate() {
 }
 
 #[test]
+fn agent_memory_fits_in_8kb() {
+    let memory = crate::assets::ASSETS
+        .iter()
+        .find(|a| a.path == "agentmemory/CLAUDE.md")
+        .unwrap();
+    let size = memory.data.len();
+    assert!(size <= 8 * 1024, "{size}");
+}
+
+#[test]
 fn daemon_exe_is_fixed_name_in_bin() {
     let bin = Path::new("/h/bin");
     assert_eq!(

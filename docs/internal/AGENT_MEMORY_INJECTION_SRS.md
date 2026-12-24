@@ -77,7 +77,7 @@ otterminal 탭에서 실행한 claude 에 otterminal 이 정한 CLAUDE.md 를 �
 
 | ID | 요구사항 |
 |---|---|
-| NFR-AMI-1 | 주입 메모리는 모든 otterminal claude 세션의 맥락에 들어간다. 본문은 8KB 이하로 유지한다 |
+| NFR-AMI-1 | 주입 메모리는 모든 otterminal claude 세션의 맥락에 들어간다. 본문은 8KB(8,192 바이트) 이하로 유지한다 |
 
 ## 4. 검증 (Verification)
 
@@ -87,7 +87,7 @@ otterminal 탭에서 실행한 claude 에 otterminal 이 정한 CLAUDE.md 를 �
 | TC-AMI-2 | FR-AMI-2·3·9 | shim 의 argv 가 `[real, --append-system-prompt=<CLAUDE.md 내용>, 사용자 인자]` 이고, `--add-dir` 가 없고, 환경 변수를 더하지 않는다 |
 | TC-AMI-3 | FR-AMI-3 | 사용자가 환경 변수를 `0` 으로 두면 shim 이 바꾸지 않는다 |
 | TC-AMI-4 | FR-AMI-4 | CLAUDE.md 가 없거나 비어 있으면 `--append-system-prompt=` 가 없다 |
-| TC-AMI-5 | FR-AMI-6·8, NFR-AMI-1 | 본문의 `otterctl <명령>` 이 모두 도움말에 있고, 훅 전용 명령과 엔벨로프 머리표가 없으며, 8KB 이하다 |
+| TC-AMI-5 | FR-AMI-6·8, NFR-AMI-1 | 본문의 `otterctl <명령>` 이 모두 도움말에 있고, 훅 전용 명령과 엔벨로프 머리표가 없으며, 8KB 이하다. 크기는 `agent_memory_fits_in_8kb` 가 잰다 |
 | TC-AMI-6 | FR-AMI-2 실동작 | 수동: otterminal 탭에서 `claude` 를 띄워 신뢰 확인창이 뜨지 않는지, "otterctl 로 무엇을 할 수 있느냐"는 질문에 주입 메모리 내용으로 답하는지 확인한다 (`/memory` 에는 보이지 않는다) |
 
 ## 5. 비목표 (Non-goals)
@@ -111,6 +111,7 @@ otterminal 탭에서 실행한 claude 에 otterminal 이 정한 CLAUDE.md 를 �
 | `/memory` 목록 | 주입 메모리가 보인다 | 보이지 않는다 | 메모리가 아니라 시스템 프롬프트로 들어간다 |
 | 폴더 접근 권한 | `agent-memory/` 를 읽고 쓸 수 있다 | 주지 않는다 | D-AMI-1 |
 | 본문 (2026-11-19) | `msg` 는 보내는 법과 답장 규칙만 적었다 | `msg` 를 보내기 전(상태별 판단)·본문 쓰는 법·보낸 뒤(`wait` 종료 코드별 대응)·받았을 때·새 에이전트에게 맡기는 순서로 적는다. `status` 상태값의 뜻, `context=` 줄, `close-tab --background`, `rename-tab --auto`, `--at` 생략 시 포커스 칸에 열린다는 점을 더한다 | 에이전트가 메시지를 주고받다 막히는 자리(상대 상태 판단, 시간 초과를 실패로 읽음)를 본문이 답하게 한다. FR-AMI-6·8, NFR-AMI-1(8KB) 안이다 |
+| 본문 (2026-12-24) | 9,577 바이트로 NFR-AMI-1 을 넘었다. 엔벨로프의 신뢰 무게와 답장 규칙, 식별자의 거절 이유, 같은 명령의 되풀이 설명을 담았다 | 8,018 바이트다. SessionStart 훅이 말하는 것(엔벨로프의 신뢰 무게, `from=` 으로 답하기)과 본문 안에서 겹치던 설명을 뺐다. 명령별 쓰임, 먼저 `otterctl` 로 해 보라는 지침, 안전 규칙, Todo 절은 그대로다 | NFR-AMI-1, FR-AMI-8. 크기를 재는 시험이 없어 넘은 것을 몰랐다 |
 
 ## 7. 알려진 부작용
 
