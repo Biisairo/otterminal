@@ -592,6 +592,21 @@ impl Inbox {
         heard
     }
 
+    pub(crate) fn prune(&self, live: impl Fn(&str) -> bool) {
+        let seen: Vec<String> = self.lock().1.keys().cloned().collect();
+        let gone: Vec<String> = seen.into_iter().filter(|id| !live(id)).collect();
+        let mut g = self.lock();
+        for tool in gone {
+            let Some(mut s) = g.1.remove(&tool) else {
+                continue;
+            };
+            s.drop_queue(&tool, "탭 사라짐");
+            if let Some(tx) = s.link.and_then(|l| l.tx) {
+                let _ = tx.send(None);
+            }
+        }
+    }
+
     pub(crate) fn delay(&self, tool: &str) -> Delay {
         let g = self.lock();
         match g.1.get(tool).filter(|s| s.link.is_some()) {
@@ -621,6 +636,23 @@ impl Inbox {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prune_closes_the_link_of_a_gone_tool_only() {
+        let ib = Inbox::default();
+        let Linked::Wait(_, mut gone) = ib.attach_link("a", "l") else {
+            panic!("연결을 닫았다");
+        };
+        let Linked::Wait(_, mut kept) = ib.attach_link("b", "l") else {
+            panic!("연결을 닫았다");
+        };
+        ib.prune(|id| id != "a");
+        assert_eq!(gone.try_recv(), Ok(None));
+        assert_eq!(ib.link_state("a"), (false, 0));
+        assert_eq!(kept.try_recv(), Err(oneshot::error::TryRecvError::Empty));
+        assert_eq!(ib.link_state("b"), (true, 0));
+        assert_eq!(ib.enqueue("a", Queue::Agent, "m"), Enqueued::NoTarget);
+    }
 
     // 모르는 탭의 활동 보고는 그대로 지난다.
     #[test]

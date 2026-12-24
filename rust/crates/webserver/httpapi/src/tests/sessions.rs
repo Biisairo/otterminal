@@ -220,6 +220,8 @@ async fn a_tool_exit_clears_what_the_tool_left() {
         let todo = json!({"id": tool, "from": "tool-c", "op": "add", "title": "일"});
         let (status, out) = send(&env.srv, "/api/todos/change", &todo).await;
         assert_eq!(status, 200, "{out}");
+        env.srv.inbox.mark_claude(tool);
+        assert_eq!(env.srv.deliver_envelope(tool, "글"), Ok("held"));
     }
     let stop = tokio_util::sync::CancellationToken::new();
     env.srv.start_tool_prune(stop.clone());
@@ -235,9 +237,11 @@ async fn a_tool_exit_clears_what_the_tool_left() {
     assert_eq!(kept(&env.srv, "tool-a"), None);
     assert!(env.srv.todos.get("tool-a").is_none());
     assert!(env.srv.agents.usage.get("tool-a").is_none());
+    assert_eq!(env.srv.inbox.link_state("tool-a"), (false, 0));
     assert!(kept(&env.srv, "tool-b").is_some());
     assert!(env.srv.todos.get("tool-b").is_some());
     assert!(env.srv.agents.usage.get("tool-b").is_some());
+    assert_eq!(env.srv.inbox.link_state("tool-b"), (false, 2));
 }
 
 #[tokio::test]

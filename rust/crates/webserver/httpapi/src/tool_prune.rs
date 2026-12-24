@@ -41,6 +41,7 @@ impl Server {
         self.agents.subagents.prune(live);
         self.agents.sub_acts.prune(live);
         self.prune_todos(&live);
+        self.inbox.prune(live);
         self.prune_sessions(&live);
     }
 }
