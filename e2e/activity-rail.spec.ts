@@ -63,11 +63,11 @@ test.describe('FR-ACF Activity 레일', () => {
   // PEER_CHAT_SRS FR-PCH-82 로 개정: 레일의 탭 아이콘은 레일인 채로 탭만 바꾼다.
   test('TC-ACF-2: 레일의 탭 아이콘은 레일인 채로 탭을 바꾸고, 머리의 접기 단추는 레일로 접는다', async ({ page }) => {
     await waitForInit(page);
-    const runs = panel(page).locator('.ag-tab[data-sec="runs"]');
+    const bg = panel(page).locator('.ag-tab[data-sec="bg"]');
     const agents = panel(page).locator('.ag-tab[data-sec="agents"]');
-    await expect(runs).not.toHaveClass(/\bactive\b/);
-    await runs.click();
-    await expect(runs).toHaveClass(/\bactive\b/);
+    await expect(bg).not.toHaveClass(/\bactive\b/);
+    await bg.click();
+    await expect(bg).toHaveClass(/\bactive\b/);
     await expect(panel(page)).not.toHaveClass(/\bopen\b/);
     expect(await width(page)).toBe(await railW(page));
     await agents.click();

@@ -214,7 +214,7 @@ test.describe('킷 컴포넌트 (KIT_COMPONENTS_SRS)', () => {
         const h = document.querySelector(head) as HTMLElement | null;
         if (!h) return null;
         const badge = h.querySelector('.ui-badge');
-        const title = h.querySelector('.ui-modal-title, .runs-head-t, .bg-head-t');
+        const title = h.querySelector('.ui-modal-title, .bg-head-t');
         return { text: (title ? title.textContent : h.textContent) || '', badge: badge ? badge.textContent : null };
       }, m.head);
       expect(s, `${m.name}: 머리글을 찾지 못했다`).not.toBeNull();

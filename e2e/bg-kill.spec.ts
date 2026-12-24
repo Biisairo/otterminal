@@ -279,7 +279,7 @@ test.describe('FR-BGK-1·5·11: 목표가 겹치지 않는다', () => {
   });
 });
 
-test.describe('FR-BGK-2·12: 모바일 배치와 Run 소속', () => {
+test.describe('FR-BGK-2·12: 모바일 배치', () => {
   // V-BGK-12 (배치). 실제 탭 입력은 hasTouch 프로젝트가 필요하므로
   // bg-kill-touch.spec.ts 가 맡는다 — 이 프로젝트는 Desktop Chrome 이다.
   test('TC-BGK-12: 모바일 폭에서 종료 버튼의 히트 영역이 규약을 지킨다', async ({ page, request }) => {
@@ -318,57 +318,5 @@ test.describe('FR-BGK-2·12: 모바일 배치와 Run 소속', () => {
       .poll(async () => (await btn.boundingBox())?.height ?? 0,
         { timeout: 10000, message: '터치 타깃이 너무 낮다' })
       .toBeGreaterThanOrEqual(32);
-  });
-
-  // V-BGK-13. 실데이터 경로다 — Run 을 열고 헤드리스 멤버를 붙이면 그 도구가
-  // ⏻ 목록에 **함께** 나타난다 (FR-HLM-2). 그러면 "떼어 둔 내 도구" 와 "Run 이
-  // 만든 팀원" 이 한 목록에 섞이므로, 어느 쪽인지 말해 주지 않으면 구분할 수 없다.
-  // 그래서 배지가 붙는 행과 붙지 않는 행을 **같은 목록에서** 함께 본다.
-  //
-  // 묶음 R·H 의 종단(POST /api/runs, /api/runs/members)에 의존한다.
-  test('TC-BGK-13: Run 멤버 도구는 소속을 표시하고 확인 문구가 알린다', async ({ page, request }) => {
-    await waitForInit(page);
-    const plain = (await makeBackgroundTools(page, request, 1))[0];
-
-    // isolation 은 기본값(none)이다 — 작업 트리를 만들지 않으므로 git 이 필요 없다.
-    // projection 은 서버가 기본값을 채우지 않는다 — "투영을 정하지 않은 Run 은
-    // 없다" 가 그 타입의 계약이다 (Go 기준선 run.go Projection.Valid). isolation 만 none 으로
-    // 채워진다.
-    const runRes = await request.post('/api/runs', {
-      data: { objective: '묶음 X 검증', projection: 'dedicated-window' },
-    });
-    expect(runRes.status(), 'Run 시작 실패 — 묶음 R 종단에 의존한다').toBe(200);
-    const runId = (await runRes.json()).id as string;
-
-    const memRes = await request.post('/api/runs/members', {
-      data: { runId, role: '비평가', agent: 'claude', headless: true, cwd: '' },
-    });
-    expect(memRes.status(), '헤드리스 멤버 추가 실패 — 묶음 H 종단에 의존한다').toBe(200);
-    const member = await memRes.json();
-    const memberTool = member.toolId as string;
-    expect(memberTool, '헤드리스 멤버에 도구가 없다').toBeTruthy();
-
-    // 서버가 헤드리스 도구를 백그라운드로 등록한다 — 브라우저 목록에 오르길 기다린다.
-    await expect.poll(
-      async () => page.evaluate((tid) =>
-        ((window as any).app.testing.bg || []).some((b: any) => b.toolId === tid), memberTool),
-      { timeout: 10000 },
-    ).toBe(true);
-    await openList(page);
-
-    // 주인 없는 도구에는 아무것도 붙지 않는다 — 계약의 반쪽이다.
-    await expect(row(page, plain).locator('.bg-run')).toHaveCount(0);
-
-    const short = runId.slice(0, 8);
-    await expect(row(page, memberTool).locator('.bg-run')).toHaveText(`Run ${short} · 비평가`);
-
-    // FR-BGK-12: 종료는 여전히 가능하되, 확인 문구가 그 사실을 알린다.
-    await row(page, memberTool).locator('.bg-kill').click();
-    const q = await row(page, memberTool).locator('.bg-q').innerText();
-    expect(q).toContain(`Run ${short}`);
-    expect(q).toContain('비평가');
-
-    // 뒷정리 — 열린 Run 이 남으면 뒤 스펙의 목록에 그 멤버가 섞인다.
-    await request.post('/api/runs/close', { data: { runId, force: true } });
   });
 });

@@ -11,7 +11,7 @@ import { daemonHandover } from './osenv';
  * PERF M6 §3.6 채팅 인계 (FR-CKP-1~6, NFR-CKP-1, D-72~D-74).
  *
  * 같은 홈으로 `start` 를 한 번 더 부르면 데몬이 세션을 유지하며 교체된다(DAEMON_SESSION_KEEP_SRS). 교체 뒤에도
- * 방·참가자·트리 규칙이 그대로고, 쉬던 chat-mcp 는 도구 호출 없이 다시 붙어 유예(60초)가 지나도 같은 참가자로 남는다.
+ * 방·참가자가 그대로고, 쉬던 chat-mcp 는 도구 호출 없이 다시 붙어 유예(60초)가 지나도 같은 참가자로 남는다.
  *
  * **고정 대기의 예외 (`TEST-16`).** 인계 참가자가 유예 뒤에 **지워지지 않음**을 재는 자리의 `waitForTimeout` 하나.
  */
@@ -53,7 +53,7 @@ function chatMcp(env: NodeJS.ProcessEnv, tool: string, session: string): Rpc {
   };
 }
 
-test('H1 (NFR-CKP-1): 데몬 교체 뒤 방·참가자·트리 규칙이 같고, 쉬던 chat-mcp 는 스스로 다시 붙는다', async ({ browser, otterServer }) => {
+test('H1 (NFR-CKP-1): 데몬 교체 뒤 방·참가자가 같고, 쉬던 chat-mcp 는 스스로 다시 붙는다', async ({ browser, otterServer }) => {
   test.skip(!daemonHandover, '이 OS 에는 세션 유지 교체가 없다 (D-DSK-7)');
   test.setTimeout(240_000);
   const port = otterServer.port + PORT_OFFSET;
@@ -71,14 +71,12 @@ test('H1 (NFR-CKP-1): 데몬 교체 뒤 방·참가자·트리 규칙이 같고,
     await waitShellReady(page);
     const tool: string = await page.evaluate(() => (window as any).app.testing.focusedTerminal().id);
 
-    const created = await (await ctx.request.post('/api/chat/create', { headers: JSON_HDR, data: { name: 'tree', purpose: 'handover' } })).json();
+    const created = await (await ctx.request.post('/api/chat/create', { headers: JSON_HDR, data: { name: 'handover', purpose: 'handover' } })).json();
     const room: string = created.room.id;
-    const run = await ctx.request.post('/api/runs', { headers: JSON_HDR,
-      data: { objective: 'handover', projection: 'dedicated-window', tree: 'e2e/handover#' + port, chatRoom: room, toolId: tool } });
-    expect(run.ok(), await run.text()).toBe(true);
-
     const a = chatMcp(env, tool, 'session-a');
     procs.push(a.proc);
+    const entered = await a.call('chat_join', { room });
+    expect(entered.err, JSON.stringify(entered.body)).toBe(false);
     const joined = async (m: Rpc) => {
       const r = await m.call('chat_rooms');
       return !r.err && (r.body.rooms || []).some((x: any) => x.id === room && x.joined);
@@ -102,11 +100,6 @@ test('H1 (NFR-CKP-1): 데몬 교체 뒤 방·참가자·트리 규칙이 같고,
       const r = await ctx.request.get('/api/chat').catch(() => null);
       return r?.ok() ? people() : null;
     }, { timeout: 60_000 }).toEqual(before);
-
-    // 트리 규칙도 넘어왔다 — 교체 뒤 새로 붙은 멤버 세션이 규칙으로 트리 방에 든다 (FR-CKP-6).
-    const b = chatMcp(env, tool, 'session-b');
-    procs.push(b.proc);
-    await expect.poll(() => joined(b), { timeout: 15_000 }).toBe(true);
 
     // a 는 도구를 부르지 않았다. 스스로 다시 붙었으면 유예가 지나도 지워지지 않는다 (FR-CKP-4·5).
     await page.waitForTimeout(GRACE_WATCH_MS);

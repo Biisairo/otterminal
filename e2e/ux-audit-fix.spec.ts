@@ -630,8 +630,6 @@ test.describe('4묶음 — 작업 중 표식', () => {
     await reportAct(page, id, 'working');
     const tabDot = page.locator('#area .pn.focused .pn-tab.active .state-icon.working');
     await expect(tabDot).toHaveCount(1);
-    // PERF 3.4.9: Run 뷰의 CSS(`.run-tree-*`·`.run-card`)는 run 묶음에 있다 — 아래 탐침이 그것을 딛는다.
-    await page.evaluate(() => Screens.load('run'));
     for (const name of ['Tokyo Night', 'GitHub Light']) {
       await page.evaluate(`customTheme=null;applyThemeObj(THEMES[${JSON.stringify(name)}])`);
       const a2 = await rgbVar(page, '--accent2');
@@ -640,18 +638,11 @@ test.describe('4묶음 — 작업 중 표식', () => {
       const got = await page.evaluate(() => {
         const host = document.createElement('div');
         host.innerHTML = '<div id="m-act-btn-probe"><span class="ag-state working">x</span><span class="ag-dot working">x</span>'
-          + '<span class="ag-sub-state working">x</span></div>'
-          + '<div class="run-view"><svg><circle class="run-tree-mini-node state-working" r="2"></circle>'
-          + '<g class="run-tree-node state-working"><rect class="run-tree-box"></rect></g>'
-          + '<g class="run-node state-working"><rect class="run-node-box"></rect></g></svg>'
-          + '<div class="run-card state-working">x</div></div>';
+          + '<span class="ag-sub-state working">x</span></div>';
         document.body.appendChild(host);
         const cs = (sel: string) => getComputedStyle(host.querySelector(sel)!);
         const out = {
           agState: cs('.ag-state').color, agDot: cs('.ag-dot').color, agSub: cs('.ag-sub-state').color,
-          miniFill: cs('.run-tree-mini-node').fill, miniStroke: cs('.run-tree-mini-node').stroke,
-          treeBox: cs('.run-tree-node .run-tree-box').stroke, nodeBox: cs('.run-node .run-node-box').stroke,
-          card: cs('.run-card').borderLeftColor,
         };
         host.remove();
         return out;

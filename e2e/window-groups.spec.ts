@@ -14,7 +14,7 @@ const cmd = (request, action: string, args: Record<string, unknown> = {}) =>
 const ws = (page) => page.evaluate(() => {
   const a = (window as any).app;
   return { windows: a.ws.windows.map((w) => ({ id: w.id, groupId: w.groupId || null, type: w.type || null })),
-    groups: (a.ws.windowGroups || []).map((g) => ({ id: g.id, name: g.name, tree: g.tree || null })) };
+    groups: (a.ws.windowGroups || []).map((g) => ({ id: g.id, name: g.name })) };
 });
 
 const plainIds = async (page) => (await ws(page)).windows.filter((w) => !w.type).map((w) => w.id);
@@ -27,8 +27,8 @@ async function newWindow(request, args: Record<string, unknown> = {}) {
   return { win: j.newWindows[0] as string, tab: j.newTabs[0].uuid as string };
 }
 
-async function newGroup(request, name: string, tree?: { repo: string; root: number }) {
-  const r = await cmd(request, 'newGroup', tree ? { name, tree } : { name });
+async function newGroup(request, name: string) {
+  const r = await cmd(request, 'newGroup', { name });
   const j = await r.json();
   expect(j.newGroups?.[0], JSON.stringify(j)).toBeTruthy();
   return j.newGroups[0] as string;
@@ -63,13 +63,6 @@ test.describe('window 그룹 · 순서 명령 (ISSUE_AGENT_TREE_SRS)', () => {
     // 상한 길이는 그대로 받는다.
     const g = await newGroup(request, 'g'.repeat(max));
     await expect.poll(async () => (await ws(page)).groups.find((x) => x.id === g)?.name.length).toBe(max);
-  });
-
-  test('TC-WGR-4: 같은 트리 표지의 그룹은 둘이 될 수 없다', async ({ request }) => {
-    const tree = { repo: 'o/r', root: 7 };
-    await newGroup(request, 'T', tree);
-    const j = await (await cmd(request, 'newGroup', { name: 'T2', tree })).json();
-    expect(j.error).toBe('tree_exists');
   });
 
   test('TC-WGR-4: 없는 그룹으로 newWindow 는 만들지 않고 오류를 돌려준다', async ({ page, request }) => {
@@ -152,13 +145,12 @@ test.describe('window 그룹 · 순서 명령 (ISSUE_AGENT_TREE_SRS)', () => {
   });
 
   test('TC-WGR-3: 사이드바에 그룹 머리가 서고, 접으면 그 창들이 숨는다', async ({ page, request }) => {
-    const g = await newGroup(request, 'Fold me', { repo: 'o/r', root: 99 });
+    const g = await newGroup(request, 'Fold me');
     const a = await newWindow(request, { group: g });
     await newWindow(request, { group: g });
     const head = page.locator(`#windows .si-group[data-group-id="${g}"]`);
     await expect(head).toBeVisible();
     await expect(head.locator('.sbl-badge')).toHaveText('2');
-    await expect(head).toHaveClass(/si-group-tree/);
     await expect(page.locator(`#windows .si[data-sid="${a.win}"]`)).toHaveClass(/si-in-group/);
     await head.click();
     await expect(head).toHaveClass(/folded/);

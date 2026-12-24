@@ -34,7 +34,7 @@ test('V-URT-32 (FR-URT-90): 레일의 아이콘은 배지가 있든 없든 같�
     }
     return out;
   });
-  expect(got.length).toBeGreaterThanOrEqual(18);
+  expect(got.length).toBeGreaterThanOrEqual(15);
   for (const g of got) expect(g, JSON.stringify(g)).toMatchObject({ moved: 0, center: true, inside: true, corner: true });
 });
 

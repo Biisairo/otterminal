@@ -126,13 +126,13 @@ test.describe('패널 탭의 아이콘과 라벨 (FR-UXF-98·99, D-35)', () => {
     await page.evaluate(() => (window as any).app.agents.list.actPanelOpen());
     await expect(page.locator('#agents-panel')).toHaveClass(/\bopen\b/);
     await page.evaluate(() => document.documentElement.style.setProperty('--ag-w', '480px'));
-    for (const id of ['agents', 'bg', 'runs']) {
+    for (const id of ['agents', 'bg']) {
       await expect(agTab(page, id).locator('.ag-tab-icon')).toBeVisible();
       await expect(agTab(page, id).locator('.ag-tab-name')).toBeVisible();
     }
     expect(await clipped(page, '#agents-head .ag-tab-name')).toBe(0);
     await page.evaluate(() => document.documentElement.style.setProperty('--ag-w', '160px'));
-    for (const id of ['agents', 'bg', 'runs']) {
+    for (const id of ['agents', 'bg']) {
       await expect(agTab(page, id).locator('.ag-tab-icon')).toBeVisible();
       await expect(agTab(page, id).locator('.ag-tab-name')).toBeHidden();
     }

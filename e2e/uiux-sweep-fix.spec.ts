@@ -259,28 +259,6 @@ test.describe('묶음 B — 데스크톱 넘침·잘림', () => {
     expect(r.pad).toBeGreaterThan(0);
   });
 
-  test('V-UXS-15 (FR-UXS-15): Run 목적은 툴팁으로 전체가 보이고 머리에 원시 state= 가 없다', async ({ page }) => {
-    const RUN = 'aaaaaaaa-1111-4111-8111-111111111111';
-    const obj = 'UI/UX 전수 조사 — 데스크톱과 모바일의 모든 화면에서 넘침과 줄바꿈을 찾는다';
-    const t0 = Math.floor(Date.now() / 1000);
-    const graph = { runId: RUN, short: 'a1b2', objective: obj, state: 'open', isolation: 'per-member', createdAt: t0 - 100,
-      coordinatorToolId: 'tool-coord', members: [], edges: [], messages: [], timeline: [] };
-    await page.route('**/api/runs', (route) => route.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify({ runs: [{ id: RUN, short: 'a1b2', objective: obj, state: 'open', isolation: 'per-member', createdAt: t0 - 100, members: [] }] }) }));
-    await page.route('**/api/runs/*/graph', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(graph) }));
-    await waitForInit(page, { mode: 'desktop', viewport: { width: 768, height: 720 } });
-    await page.evaluate(async (rid) => {
-      const app = (window as any).app;
-      const w = app.ws.windows.find((x: any) => x.id === app.ws.activeWindow);
-      const first = (n: any): any => !n ? null : n.type === 'pane' ? n : (n.children || []).map(first).find(Boolean);
-      await app.layout.tabAdd.addTab(first(w.layout).id, 'run', { runId: rid });
-      app.render();
-    }, RUN);
-    const sum = page.locator('.run-view.vis .run-summary');
-    await expect(sum.locator('.run-sum-obj')).toHaveAttribute('title', obj, { timeout: 15000 });
-    expect(await sum.innerText()).not.toMatch(/state=|isolation=/);
-  });
-
   test('V-UXS-16 (FR-UXS-16): Claude 자동 전환의 라벨은 한 줄이다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
     await openSettings(page, 'claude');

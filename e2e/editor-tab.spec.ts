@@ -582,7 +582,6 @@ test.describe('묶음 W — Editor 창 (FR-EDT-40~56)', () => {
       const pane = a.testing.flattenPanes(w.layout)[0];
       const before = a.tools.size;
       await a.layout.tabAdd.addTab(pane.id, 'terminal');
-      await a.layout.tabAdd.addTab(pane.id, 'run', { runId: 'x' });
       return { tabs: a.testing.flattenPanes(a.testing.aw().layout)[0].tabs.length, tools: a.tools.size - before };
     });
     expect(got.tabs).toBe(1);

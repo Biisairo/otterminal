@@ -136,7 +136,7 @@ async function shot(page: Page, name: string, clip?: Box) {
   await page.evaluate(() => document.querySelectorAll('.manual-mark').forEach((e) => e.remove()));
 }
 
-async function openRail(page: Page, sec: 'agents' | 'bg' | 'runs') {
+async function openRail(page: Page, sec: 'agents' | 'bg') {
   await page.locator(`[data-sec="${sec}"]`).first().click();
   await page.waitForTimeout(500);
   const expand = page.getByRole('button', { name: 'Expand the panel' });
@@ -303,14 +303,6 @@ test('06 에이전트 활동', async ({ page }) => {
   await openRail(page, 'agents');
   await page.waitForTimeout(1200);
   await shot(page, '06-agents');
-});
-
-test('06 Run', async ({ page }) => {
-  await boot(page);
-  await post(page, '/api/runs', { objective: '곱셈 기능에 시험 더하기', projection: 'inline', cwd: DEMO });
-  await openRail(page, 'runs');
-  await page.waitForTimeout(1200);
-  await shot(page, '06-runs', { x: 1180, y: 0, width: 260, height: 160 });
 });
 
 test('07 채팅', async ({ page }) => {

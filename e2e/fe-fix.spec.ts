@@ -116,7 +116,7 @@ test.describe('FX-2·3 설정 — 칠하기·가드·열 때 다시 읽기', () 
 
   // 실측(HEAD 3dfb1c17): 다섯 모두 치는 중인 글자가 쓰이는 값(자른 값)으로 바뀌었다. 탭 폭 행(가드)만 남았다.
   for (const [tab, id] of [['display', 'ds-uifs'], ['terminal', 'ds-termfs'], ['terminal', 'ds-scrollspeed'],
-    ['terminal', 'ds-mighookpct'], ['terminal', 'ds-treemigpct']]) {
+    ['terminal', 'ds-mighookpct']]) {
     test(`TC-FFX-6: 입력 중인 숫자 칸(${id})을 다른 클라이언트의 설정 방송이 덮지 않는다`, async ({ page, request }) => {
       await waitForInit(page);
       await openTab(page, tab);

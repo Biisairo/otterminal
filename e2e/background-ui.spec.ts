@@ -187,13 +187,13 @@ test.describe('FR-SBR-8·9 (D-7 개정): 활동 진입점', () => {
   });
 
   /**
-   * FR-CHR-18 · NFR-4: 버튼이 없어졌다고 외운 키를 뺏지 않는다. 셋이 **문
-   * 하나**를 열고, 앞의 둘은 제 탭을 고른다.
+   * FR-CHR-18 · NFR-4: 버튼이 없어졌다고 외운 키를 뺏지 않는다. 둘이 **문
+   * 하나**를 열고, 앞의 하나는 제 탭을 고른다.
    *
    * PEER_CHAT_SRS §4.2: 구역 접기가 없어지고 탭 줄이 됐다. 키의 일은 "제 구역을 편다" 에서
    * "제 탭을 고른다" 로 바뀌었다.
    */
-  test('TC-CHR-18: 단축키 셋이 살아 각자의 탭을 연다', async ({ page }) => {
+  test('TC-CHR-18: 단축키 둘이 살아 같은 패널을 연다', async ({ page }) => {
     await waitForInit(page);
     const active = (sec: string) => page.locator(`#agents-panel .ag-tab[data-sec="${sec}"].active`);
 
@@ -201,16 +201,12 @@ test.describe('FR-SBR-8·9 (D-7 개정): 활동 진입점', () => {
     await expect(page.locator('#agents-panel.open')).toBeVisible();
     await expect(active('bg')).toHaveCount(1);
 
-    await page.keyboard.press('Control+Shift+KeyO');
-    await expect(active('runs')).toHaveCount(1);
-    await expect(active('bg')).toHaveCount(0);
-
     // `Ctrl+Shift+A` 는 탭을 지정하지 않는 **문 그 자체**다 — 토글로 닫힌다.
     await page.keyboard.press('Control+Shift+KeyA');
     await expect(page.locator('#agents-panel.open')).toHaveCount(0);
     await page.keyboard.press('Control+Shift+KeyA');
     await expect(page.locator('#agents-panel.open')).toBeVisible();
-    await expect(active('runs'), '문만 여는 키가 탭을 바꿨다').toHaveCount(1);
+    await expect(active('bg'), '문만 여는 키가 탭을 바꿨다').toHaveCount(1);
   });
 });
 

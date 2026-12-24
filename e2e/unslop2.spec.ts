@@ -153,29 +153,6 @@ test.describe('UNSLOP2 — 레일 배지 (FR-UN2-P7-1, UX_RUN_TELEGRAM_SRS FR-UR
   });
 });
 
-test.describe('UNSLOP2 — Run 빈 상태 (FR-UN2-P2-1)', () => {
-  test('명령은 따로 된 코드 조각이고 꺾이지 않으며 문장은 본문 글꼴이다', async ({ page }) => {
-    await page.route('**/api/runs', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ runs: [] }) }));
-    await waitForInit(page, { mode: 'desktop' });
-    if (!(await page.locator('#agents-panel.open').count())) await page.keyboard.press('Control+Shift+KeyO');
-    await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
-    const h = page.locator('#agents-panel .ag-sec-empty-h');
-    await expect(h).toBeVisible();
-    const got = await h.evaluate((el) => {
-      const c = el.querySelector('code');
-      const r = document.createRange();
-      if (c) r.selectNodeContents(c);
-      return {
-        cmd: c ? c.textContent : null,
-        cmdWrap: c ? getComputedStyle(c).whiteSpace : null,
-        cmdLines: c ? new Set(Array.from(r.getClientRects()).map((q) => Math.round(q.top))).size : 0,
-        mono: getComputedStyle(el).fontFamily === getComputedStyle(c || el).fontFamily,
-      };
-    });
-    expect(got).toEqual({ cmd: '/otterminal:issue-tree', cmdWrap: 'nowrap', cmdLines: 1, mono: false });
-  });
-});
-
 test.describe('UNSLOP2 — Claude 자동 전환 폼 (FR-UN2-C2-1)', () => {
   test('다른 설정과 같은 카드 행이고, 켜고 끄는 상태는 스위치 하나로만 말한다', async ({ page }) => {
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });
@@ -223,10 +200,10 @@ test.describe('UNSLOP2 — 저장 단추 자리 (FR-UN2-C1-1)', () => {
 
 test.describe('UNSLOP2 — 빈 상태 가운데 (FR-UN2-C4-1)', () => {
   test('활동 패널의 빈 상태는 세로 가운데에 선다', async ({ page }) => {
-    await page.route('**/api/runs', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ runs: [] }) }));
+    await stubTopic(page, 'background', {});
     await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 800 } });
-    if (!(await page.locator('#agents-panel.open').count())) await page.keyboard.press('Control+Shift+KeyO');
-    await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
+    if (!(await page.locator('#agents-panel.open').count())) await page.keyboard.press('Control+Shift+KeyB');
+    await page.locator('#agents-panel .ag-tab[data-sec="bg"]').click();
     const e = page.locator('#agents-panel .ag-sec-empty');
     await expect(e).toBeVisible();
     const g = await e.evaluate((el) => {

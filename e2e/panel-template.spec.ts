@@ -140,17 +140,6 @@ test.describe('모바일 — 같은 시트 (FR-PNT-10~14)', () => {
 
 // ── 모바일 Activity — 누른 뒤 유지·닫힘 (FR-PNT-15~17) ──
 
-// 삭제 단추는 서버가 허락한 동작일 때 선다 (SERVER_DRIVEN_ACTIONS_SRS FR-SDA-61).
-const RUN = { id: 'run-pnt-1', short: 'a1b2c3d', objective: 'panel template', state: 'closed', isolation: 'none',
-  createdAt: Math.floor(Date.now() / 1000), members: [], actions: { 'run.delete': { ok: true } } };
-
-async function mockRuns(page: Page) {
-  await page.route('**/api/runs', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ runs: [RUN] }) }));
-  await page.route('**/api/runs/*/graph', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(RUN) }));
-}
-
 /**
  * 지금 탭의 도구를 작업 중인 에이전트로 세운다 — 카드가 하나 그려진다. 패널을 열면 활동 목록을 서버에서 다시 받고
  * 거기 없는 활동은 지운다(FR-RSF-8) — 서버 응답에도 같은 활동을 싣는다.
@@ -182,34 +171,13 @@ test.describe('모바일 Activity — 누른 뒤 (FR-PNT-15~17)', () => {
     await mobile(page);
     await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
     await expect(panel(page)).toHaveClass(/open/);
-    await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
-    await expect(page.locator('#agents-panel .ag-tab[data-sec="runs"]')).toHaveClass(/active/);
+    await page.locator('#agents-panel .ag-tab[data-sec="bg"]').click();
+    await expect(page.locator('#agents-panel .ag-tab[data-sec="bg"]')).toHaveClass(/active/);
     // UX_AUDIT_FIX_SRS FR-UXF-27 로 개정: 이전 .ag-refresh 를 눌렀다 / 지금 단추가 없고 같은 갱신 함수를 부른다
     // / 이유 단추를 없앴다. 남는 계약은 "갱신이 시트를 닫지 않는다" 다.
     await expect(page.locator('#agents-panel .ag-refresh')).toHaveCount(0);
     await page.evaluate(() => (window as any).app.testing.activityRestore());
     await expect(panel(page)).toHaveClass(/open/);
-  });
-
-  test('TC-PNT-11: Runs 행은 닫고, 삭제 확인이 열린 행을 누르면(취소) 유지한다', async ({ page }) => {
-    await mockRuns(page);
-    await mobile(page);
-    await page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="agents"]').click();
-    await page.locator('#agents-panel .ag-tab[data-sec="runs"]').click();
-    const row = page.locator(`#agents-panel .runs-row[data-runid="${RUN.id}"]`);
-    await page.locator('#agents-panel .runs-ended-fold').click();
-    await expect(row).toBeVisible({ timeout: 10000 });
-
-    await row.locator('.runs-more').click();
-    await page.locator('.row-menu [data-id="delete"]').click();
-    await expect(row.locator('.runs-confirm')).toBeVisible();
-    await row.locator('.runs-short').click();
-    await expect(panel(page)).toHaveClass(/open/);
-    await expect(row.locator('.runs-confirm')).toHaveCount(0);
-
-    await row.locator('.runs-short').click();
-    await expect(panel(page)).not.toHaveClass(/open/);
-    await expect(page.locator('#area .pn-tab.active')).toContainText(RUN.objective);
   });
 
   test('TC-PNT-12: 데스크톱에서는 에이전트 카드를 눌러도 패널이 열린 채다', async ({ page }) => {

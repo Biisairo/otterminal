@@ -896,8 +896,6 @@ test.describe('묶음 M — 탭을 다른 창으로 (FR-MOV-*)', () => {
   });
 });
 
-// ── 묶음 D — Runs 모달 삭제 버튼 ──
-
 // UX_BATCH14_SRS FR-SFX-1~7 (TC-UB14-4·5): 에이전트 카드 hover 의 슬롯 흐림과 포커스 없는 슬롯의 옅은 막.
 test.describe('UX_BATCH14 슬롯 흐림·막', () => {
   const blurred = (page) => page.evaluate(() =>

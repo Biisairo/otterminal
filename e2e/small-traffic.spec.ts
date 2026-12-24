@@ -3,7 +3,7 @@ import { Page } from '@playwright/test';
 import { test, expect, waitForInit } from './fixtures';
 
 /**
- * OPTIMIZE_REFACTOR_SRS FR-OPT-4-10 — 소통신 (FEC-3 · FEC-M1 · FEU-8).
+ * OPTIMIZE_REFACTOR_SRS FR-OPT-4-10 — 소통신 (FEC-3 · FEC-M1).
  *
  * **고정 대기의 예외 (`TEST-16`).** 아래의 `waitForTimeout` 은 전부 **나가지 않는
  * 요청**을 잰다 — 일어나지 않는 일에는 기다릴 신호가 없다.
@@ -71,16 +71,4 @@ test('SMT3 (FEC-M1): 포커스 아닌 터미널의 OSC 는 상태바의 위치�
     return app.cwd;
   }, other);
   expect(got, '옆 칸 셸의 cd 가 상태바를 덮었다').toBe('/tmp/otter-smt-mine');
-});
-
-test('SMT4 (FEU-8): run_changed 가 몰려도 목록 재조회는 합친다', async ({ page }) => {
-  await waitForInit(page);
-  const runs = count(page, '/api/runs');
-  await page.evaluate(() => {
-    const bus = (window as any).app.bus;
-    for (let i = 0; i < 10; i++) bus.publish('run_changed', { runId: 'otter-smt-none' });
-  });
-  await expect.poll(() => runs.n, { timeout: 5000 }).toBeGreaterThan(0);
-  await page.waitForTimeout(800);
-  expect(runs.n, '이벤트 수만큼 목록을 받았다').toBe(1);
 });

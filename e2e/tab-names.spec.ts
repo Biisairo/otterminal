@@ -222,14 +222,12 @@ test.describe('전경 프로세스 기반 탭 이름 (묶음 N)', () => {
     const got = await page.evaluate(() => ({
       shell: (window as any).tabNameSource({ type: 'terminal', name: 'Shell' }),
       named: (window as any).tabNameSource({ type: 'terminal', name: '내작업' }),
-      // FR-TAN-3: editor·run 은 이름이 콘텐츠에서 파생되므로 manual 고정이다.
+      // FR-TAN-3: editor 는 이름이 콘텐츠에서 파생되므로 manual 고정이다.
       editor: (window as any).tabNameSource({ type: 'editor', name: 'a.go' }),
-      run: (window as any).tabNameSource({ type: 'run', name: 'Run 1234abcd' }),
     }));
     expect(got.shell).toBe('auto');
     expect(got.named).toBe('manual');
     expect(got.editor).toBe('manual');
-    expect(got.run).toBe('manual');
   });
 
   // V-TAN-12: 설정을 끄면 **즉시** 전 탭이 복귀한다 (FR-TAN-19/20).

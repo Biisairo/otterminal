@@ -104,7 +104,7 @@ const wt = (page: Page) => page.locator('#area .pn-body .git-view.git-worktrees'
 const wtRows = (page: Page) => wt(page).locator('.git-wt-row');
 
 // 새로 만든 임시 디렉터리에 git worktree add 로 "바깥 것"을 직접 만든다 — 관리
-// 영역(user/run root) 밖이므로 소유는 무조건 outside 다. 서버 API 를 쓰지 않는다.
+// 영역(user root) 밖이므로 소유는 무조건 outside 다. 서버 API 를 쓰지 않는다.
 function addOutsideWorktree(repo: string, name: string, ref = 'main') {
   const dir = mkdtempSync(join(TMP, 'otter-wt-outside-'));
   rmTree(dir); // git worktree add 가 직접 만들게 둔다
@@ -112,18 +112,6 @@ function addOutsideWorktree(repo: string, name: string, ref = 'main') {
   // 서버가 rev-parse 로 정규화한 값과 비교해야 하므로 여기서도 realpath 한다
   // (macOS 의 /tmp → /private/tmp, e2e/git-changes.spec.ts:25 의 fx() 와 같은 이유).
   return realPath(dir);
-}
-
-// 실제 Run 오케스트레이션(§3.4, 기존 /api/runs)으로 "Run 것" worktree 를 만든다 —
-// I7 의 새 worktree API 가 아니라, 이미 있고 이미 검증된 격리 경로를 그대로 쓴다.
-async function addRunWorktree(request: APIRequestContext, repo: string) {
-  const started = await request.post('/api/runs', {
-    data: { objective: 'e2e git-worktrees', projection: 'inline', isolation: 'per-run', cwd: repo },
-  });
-  expect(started.ok(), `Run 생성 실패: ${await started.text()}`).toBeTruthy();
-  const run = await started.json();
-  expect(run.worktree?.path, 'Run 이 worktree 를 안 만들었다').toBeTruthy();
-  return run.worktree.path as string;
 }
 
 // 사용자 worktree 하나. 목록 비교(V144)가 아닌 제거·동작 테스트(V149~V151)의
@@ -178,22 +166,14 @@ test.describe('묶음 M — I7 Worktrees 목록 (FR-GIT-240)', () => {
     }
   });
 
-  // 이 테스트가 **V163 의 e2e 절반**이다(조정자 판단, FR-WKT-13 전제). e2e 환경
-  // 자체가 이미 심링크를 지나는 데이터 디렉터리 위에서 돈다 — playwright.config 의
-  // E2E_HOME 이 `/tmp/otterminal-e2e-…` 이고 macOS 는 `/tmp` → `/private/tmp` 심링크다.
-  // 따로 심링크 픽스처를 만들지 않았다: Run 것(runPath, addRunWorktree)의 소유가
-  // `run`(=outside 로 잘못 떨어지지 않음)으로 정확히 나오는 것 자체가 심링크를 지나는
-  // 환경에서 `gitWorktreeOwner`(Go 기준선 handlers_git_worktree.go)의 소유 판정이 옳다는 증거다.
-  test('V146 (FR-GIT-241 개정 · FR-WRA-7 · V163): Run 것·바깥 것에도 제거가 있고 main 엔 없다', async ({ page, request }) => {
+  test('V146 (FR-GIT-241 개정 · FR-WRA-7): 바깥 것에도 제거가 있고 main 엔 없다', async ({ page, request }) => {
     const repo = await wtRepo(request, 'v146');
     addOutsideWorktree(repo, 'v146-outside');
-    const runPath = await addRunWorktree(request, repo);
 
     await waitForInit(page);
     await openWorktrees(page, repo);
 
-    // main + outside + run = 최소 3행.
-    await expect.poll(() => wtRows(page).count(), { timeout: 15000 }).toBeGreaterThanOrEqual(3);
+    await expect.poll(() => wtRows(page).count(), { timeout: 15000 }).toBeGreaterThanOrEqual(2);
 
     const rows = await wtRows(page).evaluateAll((els) => els.map((e) => ({
       path: (e.querySelector('.git-wt-path')?.getAttribute('title')
@@ -203,15 +183,12 @@ test.describe('묶음 M — I7 Worktrees 목록 (FR-GIT-240)', () => {
       hasRemove: !!e.querySelector('.git-wt-act[data-act="remove"]'),
     })));
 
-    const runRow = rows.find((r) => r.own === 'run' || r.path === runPath || runPath.endsWith(r.path));
     // main 도 소유는 outside 다 — main 이 아닌 것을 고른다.
     const outsideRow = rows.find((r) => r.own === 'outside' && !r.main);
-    expect(runRow, `Run 소유 행을 못 찾았다: ${JSON.stringify(rows)}`).toBeTruthy();
     expect(outsideRow, `바깥 소유 행을 못 찾았다: ${JSON.stringify(rows)}`).toBeTruthy();
     const mainRow = rows.find((r) => r.main);
     expect(mainRow, `main 행을 못 찾았다: ${JSON.stringify(rows)}`).toBeTruthy();
     // FR-WRA-7: 소유는 표식일 뿐이다 — main 이 아니면 전부 지울 수 있다.
-    expect(runRow!.hasRemove, 'Run 것에 제거 버튼이 없다').toBe(true);
     expect(outsideRow!.hasRemove, '바깥 것에 제거 버튼이 없다').toBe(true);
     expect(mainRow!.hasRemove, 'main 에 제거 버튼이 있다').toBe(false);
   });
@@ -243,7 +220,7 @@ test.describe('묶음 M — I7 Worktrees 목록 (FR-GIT-240)', () => {
     // FR-WKT-13: $OTTERMINAL_HOME/git-worktrees/<베이스이름>-<해시8자>/<이름>. 절대
     // 경로 전체를 단정하지 않는다 — $OTTERMINAL_HOME 은 이 테스트 프로세스에서 알 수
     // 없다(playwright.config 의 E2E_HOME 은 webServer 프로세스와 다시 계산되어
-    // 어긋난다, e2e/skill-contract.spec.ts:671 의 선례와 같은 이유). 파생 규칙의
+    // 어긋난다). 파생 규칙의
     // **모양**만 검증한다.
     expect(path, `경로가 파생 규칙(.../<repo>-<hash8>/이름)과 다르다: ${path}`)
       // 구분자를 `/` 로 굳히지 않는다 — Windows 에서는 어느 자리도 맞지 않는다

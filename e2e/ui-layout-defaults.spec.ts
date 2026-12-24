@@ -199,27 +199,9 @@ test('V-LAY-1 (FR-LAY-50): 계산값이 기준선과 같다', async ({ page, req
   await matchesBaseline(page, request);
 });
 
-/**
- * RUST_DEFECT_FIX_SRS FR-RDF-6: 같은 워커의 앞 시험이 남긴 열린 Run 이 활동 탭 배지를 켜면
- * 열 화면 모두에 `span.ag-tab-n.ui-tab-badge` 키가 새로 생겨 드리프트 게이트를 넘었다.
- * 그 상태를 일부러 만들고 같은 대조를 돌린다.
- */
-test('V-LAY-1b (FR-RDF-6): 앞 시험이 남긴 Run 이 대조를 흔들지 않는다', async ({ page, request }) => {
-  test.skip(WRITE, '기준선은 V-LAY-1 이 뜬다');
-  test.setTimeout(180000);
-  const r = await request.post('/api/runs', { data: { objective: 'V-LAY-1b', projection: 'inline', isolation: 'none' } });
-  expect(r.status()).toBe(200);
-  const run = await r.json();
-  try {
-    await matchesBaseline(page, request);
-  } finally {
-    await request.delete('/api/runs/' + encodeURIComponent(run.id));
-  }
-});
-
 async function matchesBaseline(page: Page, request: APIRequestContext) {
   await resetToDefaults(request);
-  // QUALITY_FLAKY_SRS FR-FLK-12 · RUST_DEFECT_FIX_SRS FR-RDF-6: 앞 시험이 남긴 한도·활동·백그라운드 도구·Run 이
+  // QUALITY_FLAKY_SRS FR-FLK-12 · RUST_DEFECT_FIX_SRS FR-RDF-6: 앞 시험이 남긴 한도·활동·백그라운드 도구가
   // 기준선에 없는 사용량 바닥과 탭 배지를 세우지 않게 한다.
   await stubEmptyActivityCounts(page);
   await waitForInit(page, { mode: 'desktop', viewport: { width: 1280, height: 720 } });

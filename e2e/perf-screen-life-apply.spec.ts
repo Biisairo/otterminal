@@ -2,13 +2,13 @@ import { execFileSync } from 'child_process';
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
-import { test, expect, waitForInit, openGit, freshDir, rmTree, selectTab, gotoSettled } from './fixtures';
+import { test, expect, waitForInit, openGit, freshDir, rmTree, selectTab } from './fixtures';
 import { tmpPath, realPath } from './osenv';
 
 /**
- * PERF M3 3.5.2 (FR-SPA-3, M3_DESIGN §3.5) — 잠든 git·Run 화면은 구독·타이머가 0 이고, 깨면 서버 상태를 다시 받는다.
+ * PERF M3 3.5.2 (FR-SPA-3, M3_DESIGN §3.5) — 잠든 git 화면은 구독·타이머가 0 이고, 깨면 서버 상태를 다시 받는다.
  *
- *   이전: 다른 탭 뒤에 가려진 git 탭·Run 탭도 관측 구독·`gitconsole:<root>`·`run:<id>` 를 쥐었다
+ *   이전: 다른 탭 뒤에 가려진 git 탭도 관측 구독·`gitconsole:<root>` 를 쥐었다
  *   새:   가려지고 2초 뒤 잠들면 놓고, 다시 보이면 다시 구독해 최신을 받는다
  *   이유: 잠든 화면은 이벤트 구독·타이머·그리기를 하지 않는다
  */
@@ -75,34 +75,4 @@ test('git: 가려진 git 탭의 패널은 2초 뒤 타이머·관측기 구독·
   await expect.poll(() => page.evaluate(() => ((window as any).app.gitPanel.views.statusOf() || {}).oid), { timeout: 15000 })
     .toBe(head);
   expect((await sleepers(page)).filter((s: any) => s.kind === 'GitPanel').length).toBeLessThan(asleep.length);
-});
-
-test('Run: 가려진 Run 탭은 2초 뒤 run:<id> 구독이 0 이고, 다시 보이면 다시 구독한다', async ({ page }) => {
-  await gotoSettled(page);
-  const termTab = await page.evaluate(() => {
-    const app = (window as any).app;
-    const w = app.ws.windows.find((x: any) => x.id === app.ws.activeWindow);
-    return w.layout.tabs[0];
-  });
-  const runId = await page.evaluate(async (tid: string) => {
-    const r = await fetch('/api/runs', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ objective: 'e2e sleep', projection: 'dedicated-window', toolId: tid }),
-    });
-    return (await r.json()).id;
-  }, termTab.toolId);
-  await page.evaluate(async (id: string) => {
-    const app = (window as any).app;
-    await app.layout.tabAdd.addTab(app.focused, 'run', { runId: id, short: String(id).slice(0, 8) });
-  }, runId);
-  await expect(page.locator('.run-view .run-graph')).toBeVisible({ timeout: 10000 });
-  expect(await has(page, 'run:' + runId)).toBe(true);
-
-  await selectTab(page.locator(`#area .pn.focused .pn-tab[data-tab-id="${termTab.id}"]`));
-  await expect.poll(() => has(page, 'run:' + runId), { timeout: 8000 }).toBe(false);
-  expect((await sleepers(page)).map((s: any) => s.kind)).toContain('RunView');
-
-  await selectTab(page.locator('#area .pn.focused .pn-tab:not([data-tab-id="' + termTab.id + '"])'));
-  await expect.poll(() => has(page, 'run:' + runId), { timeout: 8000 }).toBe(true);
-  expect((await sleepers(page)).map((s: any) => s.kind)).not.toContain('RunView');
 });
