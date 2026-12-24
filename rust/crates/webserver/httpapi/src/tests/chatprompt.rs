@@ -374,3 +374,19 @@ async fn message_for_a_tab_without_link_is_told_once_and_kept() {
     assert!(text(&got).contains("하나") && text(&got).contains("둘"));
     assert!(env.io.pastes.lock().unwrap().is_empty());
 }
+
+#[test]
+fn chat_head_is_the_line_the_mod_reads() {
+    let mod_test = include_str!("../../../../shared/runtime/tests/agentmod/register.test.ts");
+    let m = chatwire::Message {
+        room: "r1".into(),
+        id: "m1".into(),
+        ..chatwire::Message::default()
+    };
+    let text = crate::chat_api::user_chat_text(&m);
+    let head = text.lines().next().unwrap();
+    assert!(
+        mod_test.contains(&format!("const HEAD = '{head}'")),
+        "{head}"
+    );
+}

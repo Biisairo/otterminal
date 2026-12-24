@@ -348,7 +348,7 @@ fn chat_tools(st: &chatwire::State, m: &chatwire::Message) -> BTreeSet<String> {
         .collect()
 }
 
-fn user_chat_text(m: &chatwire::Message) -> String {
+pub(crate) fn user_chat_text(m: &chatwire::Message) -> String {
     let mut s = format!(
         "[otterminal 채팅] 사용자가 채팅으로 한 말이다. 답은 chat_send 로 room=\"{}\", reply_to=\"{}\" 을 넣어 보낸다.",
         m.room, m.id

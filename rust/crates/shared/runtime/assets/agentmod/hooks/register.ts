@@ -1,4 +1,4 @@
-import type { AgentInfo, Child, EngineInterface, Register, Timer } from 'claude-code'
+import type { AgentInfo, Child, EngineInterface, Register, Timer, TurnCompleteReason } from 'claude-code'
 
 type Offer = { t: 'offer'; id: string; text: string; asUser?: boolean }
 type FromLink = Offer | { t: 'closed' }
@@ -7,6 +7,12 @@ const RESTART_FIRST_MS = 100
 const RESTART_MAX_MS = 2000
 const ENDED_KEEP_MS = 25_000
 const SETTLE_MS = 1000
+const CHAT_SERVER = 'otterminal'
+const CHAT_SEND = 'chat_send'
+const CHAT_SEND_TOOL = `mcp__${CHAT_SERVER}__${CHAT_SEND}`
+const CHAT_HEAD = /^\[otterminal 채팅\].* room="([^"]+)", reply_to="([^"]+)"/gm
+const UNANSWERED =
+  '[otterminal] 이 탭의 에이전트가 이 글에 답하지 않고 일을 끝냈다. 자세한 것은 그 탭의 터미널에서 본다.'
 const ENDED: readonly AgentInfo['taskStatus'][] = ['completed', 'failed', 'killed']
 
 const parse = (line: string): Promise<FromLink | undefined> =>
@@ -106,27 +112,95 @@ const agentWatch = ($: EngineInterface, send: (message: object) => Promise<void>
   }
 }
 
+const reminderOf = (owed: ReadonlyMap<string, string>) =>
+  [
+    '[otterminal] 사용자가 채팅으로 한 말에 채팅으로 답하지 않고 턴이 끝났다. 채팅을 보는 사용자는 터미널을 보지 않는다. 아래 글마다 chat_send 로 답한다. 터미널에 쓴 글을 옮기지 말고 채팅에 맞게 짧게 새로 쓴다.',
+    ...[...owed].map(([room, id]) => `- room="${room}", reply_to="${id}"`),
+  ].join('\n')
+
+const chatWatch = ($: EngineInterface) => {
+  const owed = new Map<string, string>()
+  let asked: { text: string; rooms: string[] } | undefined
+  let isReminded = false
+
+  const giveUp = (rooms: string[]) => {
+    for (const room of rooms) {
+      const id = owed.get(room)
+      if (id === undefined) continue
+      owed.delete(room)
+      void $.mcp
+        .call(CHAT_SERVER, CHAT_SEND, { room, reply_to: id, text: UNANSWERED, call: ['user'] })
+        .catch(() => undefined)
+    }
+  }
+
+  const remind = () => {
+    const mine = { text: reminderOf(owed), rooms: [...owed.keys()] }
+    asked = mine
+    void $.prompt
+      .submit({ text: mine.text })
+      .then(done => done.drop === undefined)
+      .catch(() => false)
+      .then(isEntered => {
+        if (isEntered || asked !== mine) return
+        asked = undefined
+        giveUp(mine.rooms)
+      })
+  }
+
+  return {
+    started: (text: string) => {
+      for (const [, room, id] of text.matchAll(CHAT_HEAD)) {
+        if (room !== undefined && id !== undefined) owed.set(room, id)
+      }
+      isReminded = asked !== undefined && text.includes(asked.text)
+    },
+    sent: (room: unknown) => {
+      if (typeof room === 'string') owed.delete(room)
+    },
+    ended: (reason: TurnCompleteReason) => {
+      if (reason === 'aborted') {
+        owed.clear()
+        asked = undefined
+        return
+      }
+      if (isReminded && asked !== undefined) {
+        giveUp(asked.rooms)
+        asked = undefined
+      }
+      if (asked !== undefined || owed.size === 0) return
+      if (reason === 'answer') remind()
+      else giveUp([...owed.keys()])
+    },
+  }
+}
+
 export const register: Register = on => {
   let agents: ReturnType<typeof agentWatch> | undefined
+  let chats: ReturnType<typeof chatWatch> | undefined
 
   on('tool.call', async (_, e, next) => {
     agents?.moved(e.agentId)
 
     const done = await next(e)
     agents?.moved(e.agentId)
+    if (e.tool === CHAT_SEND_TOOL && done.deny === undefined && !done.isError) chats?.sent(e.room)
 
     return done
   })
 
   on('turn.start', (_, e, next) => {
     agents?.moved(e.agentId)
+    if (e.agentId === undefined) chats?.started(e.text)
 
     return next(e)
   })
 
   on('turn.complete', (_, e, next) => {
-    if (e.agentId === undefined) agents?.moved()
-    else agents?.stopped()
+    if (e.agentId === undefined) {
+      agents?.moved()
+      chats?.ended(e.reason)
+    } else agents?.stopped()
 
     return next(e)
   })
@@ -195,6 +269,7 @@ export const register: Register = on => {
     }
 
     agents = agentWatch($, send)
+    chats = chatWatch($)
     void keep().catch(() => undefined)
 
     return started

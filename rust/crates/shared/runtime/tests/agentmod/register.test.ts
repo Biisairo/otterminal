@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
 import type { AgentInfo, On } from 'claude-code'
 
 type Piece = { stream: 'stdout'; text: string } | { exit: { code: number | null; signal: null } }
@@ -33,13 +34,19 @@ const link = (on: On, runs: Piece[][]) => {
     if (agents.isBroken) throw new Error('no list')
     return { value: agents.now } as never
   })
+  const tools = { isError: false }
   on('tool.call', () => {
     agents.now = agents.after ?? agents.now
-    return { result: 'ok' } as never
+    return { result: 'ok', ...(tools.isError && { isError: true }) } as never
+  })
+  const posted: unknown[] = []
+  on('mcp.call', (_, e) => {
+    posted.push(e)
+    return { value: { content: [], isError: false } } as never
   })
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
-  return { opened, sent, agents }
+  return { opened, sent, agents, tools, posted }
 }
 
 const agentsIn = (sent: unknown[]) => sent.filter(m => (m as { t: string }).t === 'agents')
@@ -318,4 +325,127 @@ test('a session nobody sits at reads no agents', async ($, on) => {
   await $.turn.start(STARTED)
   await clock.settle()
   expect(agents.reads).toBe(0)
+})
+
+const HEAD = '[otterminal 채팅] 사용자가 채팅으로 한 말이다. 답은 chat_send 로 room="r1", reply_to="m1" 을 넣어 보낸다.'
+const CHAT = `${HEAD}\n빌드 어때?`
+const OTHER = CHAT.replace('r1', 'r2').replace('m1', 'm2')
+const SEND = { tool: 'mcp__otterminal__chat_send', room: 'r1', text: '됐어요' }
+
+const chat = async ($: Engine, on: On) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const asked: string[] = []
+  const engine = { drop: undefined as string | undefined }
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return (engine.drop === undefined ? { text: e.text } : { drop: engine.drop }) as never
+  })
+  const l = link(on, [[]])
+  await $.session.start(START)
+  await clock.settle()
+  let n = 0
+  const turn = async (text: string, during: () => Promise<unknown> = async () => {}, reason = 'answer') => {
+    n += 1
+    await $.turn.start({ text, turnId: `c${n}` })
+    await during()
+    await $.turn.complete({ turnId: `c${n}`, reason, answer: '', isAborted: reason === 'aborted', durationMs: 1 } as never)
+    await clock.settle()
+  }
+  const send = (over: object = {}) => $.tool.call({ ...SEND, ...over } as never)
+
+  return { ...l, asked, engine, turn, send }
+}
+
+const rooms = (posted: unknown[]) => JSON.stringify(posted).match(/"room":"\w+"/g) ?? []
+
+test('a chat turn that answered is left alone', async ($, on) => {
+  const c = await chat($, on)
+  await c.turn(CHAT, () => c.send())
+  await c.turn('터미널에서 한 말')
+  expect(c.asked).toEqual([])
+  expect(c.posted).toEqual([])
+})
+
+test('a chat turn without an answer is asked once, and an answer then settles it', async ($, on) => {
+  const c = await chat($, on)
+  await c.turn(CHAT)
+  expect(c.asked.length).toBe(1)
+  expect(c.asked[0]).toContain('room="r1", reply_to="m1"')
+  expect((c.asked[0] ?? '').startsWith('[otterminal 채팅]')).toBe(false)
+  await c.turn(c.asked[0] ?? '', () => c.send())
+  await c.turn('다음 말')
+  expect(c.asked.length).toBe(1)
+  expect(c.posted).toEqual([])
+})
+
+test('still no answer is told to the room once, as a reply', async ($, on) => {
+  const c = await chat($, on)
+  await c.turn(CHAT)
+  await c.turn(c.asked[0] ?? '')
+  await c.turn('다음 말')
+  expect(c.asked.length).toBe(1)
+  expect(c.posted.length).toBe(1)
+  const told = JSON.stringify(c.posted[0])
+  for (const part of ['otterminal', 'chat_send', '"room":"r1"', '"reply_to":"m1"', '"call":["user"]']) expect(told).toContain(part)
+})
+
+test('a failed send and a send to another room do not count', async ($, on) => {
+  const c = await chat($, on)
+  c.tools.isError = true
+  await c.turn(CHAT, () => c.send())
+  expect(c.asked.length).toBe(1)
+  c.tools.isError = false
+  await c.turn(c.asked[0] ?? '', () => c.send({ room: 'r9' }))
+  expect(rooms(c.posted)).toEqual(['"room":"r1"'])
+})
+
+test('several rooms: only the unanswered one is asked about', async ($, on) => {
+  const c = await chat($, on)
+  await c.turn(`${CHAT}\n\n${OTHER}`, () => c.send())
+  expect(c.asked.length).toBe(1)
+  expect(c.asked[0]).toContain('room="r2", reply_to="m2"')
+  expect(c.asked[0]).not.toContain('room="r1"')
+})
+
+test('a turn the user stopped is neither asked nor told', async ($, on) => {
+  const c = await chat($, on)
+  await c.turn(CHAT, undefined, 'aborted')
+  await c.turn('다음 말')
+  expect(c.asked).toEqual([])
+  expect(c.posted).toEqual([])
+})
+
+test('a turn that broke is told without asking', async ($, on) => {
+  const c = await chat($, on)
+  await c.turn(CHAT, undefined, 'error')
+  await c.turn('다음 말')
+  expect(c.asked).toEqual([])
+  expect(rooms(c.posted)).toEqual(['"room":"r1"'])
+})
+
+test('a reminder that could not enter is told instead', async ($, on) => {
+  const c = await chat($, on)
+  c.engine.drop = 'stopped'
+  await c.turn(CHAT)
+  expect(rooms(c.posted)).toEqual(['"room":"r1"'])
+})
+
+test('a turn that slips in before the reminder decides nothing', async ($, on) => {
+  const c = await chat($, on)
+  await c.turn(CHAT)
+  await c.turn('끼어든 말')
+  expect(c.asked.length).toBe(1)
+  expect(c.posted).toEqual([])
+  await c.turn(c.asked[0] ?? '', () => c.send())
+  expect(c.posted).toEqual([])
+})
+
+test('an agent finishing inside the turn does not end it, and its send counts', async ($, on) => {
+  const c = await chat($, on)
+  await c.turn(CHAT, async () => {
+    await $.turn.complete({ ...ANSWERED, agentId: 'a1' } as never)
+    await c.send({ agentId: 'a1' })
+  })
+  expect(c.asked).toEqual([])
 })
