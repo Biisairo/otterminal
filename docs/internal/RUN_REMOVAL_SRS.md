@@ -1,7 +1,7 @@
 # SRS: Run 과 이슈 트리 제거 — 여러 에이전트 작업은 Todo 하나로 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: §6 의 4~6(채팅 데몬 · 데몬과 옛 데이터 · 문서). 화면(§3.3), 명령·안내(§3.1), 서버(§3.2), 옮기기(§3.5)는 구현했다
+> **남은 것**: §6 의 5~6(데몬과 옛 데이터 · 문서). 화면(§3.3), 명령·안내(§3.1), 서버(§3.2), 채팅 데몬(§3.4), 옮기기(§3.5)는 구현했다
 > **입력**: 2026-12-24 사용자 결정과 `ISSUE_TREE_REMOVAL_HANDOFF.md`
 
 - 요구사항 ID 접두어: `FR-RIR-` · `NFR-RIR-` · `D-RIR-` · `TC-RIR-`
@@ -76,7 +76,7 @@
 
 ### 3.5 옮겨서 살리는 것 (FR-RIR-40~46)
 
-- **FR-RIR-40** 맥락 등급 · 정책 · 창 크기 계산은 Run 과 무관한 자리로 옮기고 결과가 같아야 한다(shall). `settings.json` 의 `orchestration` 정책 값도 그대로 읽는다.
+- **FR-RIR-40** 맥락 등급 · 정책은 Run 과 무관한 자리로 옮기고 결과가 같아야 한다(shall). 창 크기 계산은 부르는 곳이 없어 지운다(D-RIR-7). `settings.json` 의 `orchestration` 정책 값도 그대로 읽는다.
 - **FR-RIR-41** 훅의 세션 식별 보고는 `POST /api/tools/session` 으로 받아야 한다(shall). 바디는 `{toolId, agent, sessionId}` 다. Run 에만 쓰던 전사본 크기와 토큰은 보내지 않는다.
 - **FR-RIR-42** 세션 이어가기의 판정 · 이유 코드 · 재개줄은 Run 멤버가 아닌 탭의 지금 동작과 같아야 한다(shall).
 - **FR-RIR-43** `POST /api/tools/headless` 와 `otterctl detach --run` 은 그대로 동작해야 한다(shall).
@@ -122,6 +122,7 @@
 | D-RIR-4 | worktree 폴더와 브랜치는 자동으로 지우지 않는다 | 커밋하지 않은 작업이 있을 수 있다. 사용자가 Git 화면에서 지울 수 있다 |
 | D-RIR-5 | 옛 경로와 명령에 안내용 별칭을 두지 않는다 | 요구에 없다. 훅과 `otterctl` 은 서버와 함께 갱신된다 |
 | D-RIR-6 | 이름에 이슈 트리가 들어간 SRS 를 통째로 보관하지 않는다. 없어진 절만 폐기로 적는다 | statusLine(FR-SLP) · window 그룹(FR-WGR) · 순서 명령(FR-ORD) · 채팅(FR-CUX · FR-CAL · FR-TGT) · migration 안내(FR-ITM)는 살아 있다 |
+| D-RIR-7 | 모델의 창 크기 계산(`window_for_model` · `widen_window` · 어댑터의 `context_window`)을 지운다 | 사용자 결정(2026-12-24): "필요없거나 사용하지 않는것 지우는거 먼저 진행". Run 의 관측만 쓰던 것이다. 창 크기는 statusLine 이 준다 |
 
 ## 6. 구현 순서
 
@@ -161,3 +162,4 @@
 - 2026-12-24 화면 묶음의 남은 e2e 를 고쳤다. 고친 파일만 돌려 모두 통과했다. 이때 대화 탭을 보던 채 새로고침하면 부팅이 멈추는 옛 결함(`79a4f00c`)을 찾아 따로 고쳤다.
 - 2026-12-24 묶음 2(명령과 안내) 구현. `otterctl run` · `issue` · `--member` · `new-group --tree` · `issue-tree.md` 를 지우고, 훅의 보고를 `POST /api/tools/session` 으로 옮겼다. `who-am-i --json` 의 `member` 는 서버가 싣는 값이라 묶음 3에서 없어진다. 안내문의 「새 에이전트에게 일을 맡길 때」(손으로 탭을 열어 띄우는 절차)도 FR-RIR-6 에 따라 `todo delegate` 로 바꿨다.
 - 2026-12-24 묶음 3(서버) 구현. `domain/run` 과 `issuefile` crate, `/api/runs*`, `runs` · `run:` 토픽, 멤버 필드, `apierr` 의 `RUNS` 표를 지웠다. 맥락 정책은 `domain/contextpolicy`, 세션 이어가기는 `session_recover.rs`, 백그라운드 도구 만들기는 `headless.rs`, 끝난 도구의 기록 정리는 `tool_prune.rs` 로 옮겼다. 정리 루프가 Run 수거 루프 안에 있던 것을 찾아 FR-RIR-46 을 더했다. `window_for_model` · `widen_window` 는 FR-RIR-40 대로 옮겼지만 Run 말고는 부르는 곳이 없었다. 어댑터에서는 Run 만 쓰던 기동줄 · 멤버 인자 · `omp-member.yml` · 종료 명령 · 압축 신호를 지웠다.
+- 2026-12-24 묶음 4(채팅 데몬) 구현. `tree` 연산과 자동 참가를 지웠다. `record` · `adopt` 도 부르는 곳이 없어 함께 지웠다. 앞 판이 넘긴 인계 값의 `trees` 는 오류 없이 무시한다. 이때 창 크기 계산도 지웠다(D-RIR-7).

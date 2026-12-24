@@ -2036,6 +2036,7 @@
 | `D-RIR-4` | worktree 폴더와 브랜치는 자동으로 지우지 않는다 | 커밋하지 않은 작업이 있을 수 있다. 사용자가 Git 화면에서 지울 수 있다 | 채택 |
 | `D-RIR-5` | 옛 경로와 명령에 안내용 별칭을 두지 않는다 | 요구에 없다. 훅과 `otterctl` 은 서버와 함께 갱신된다 | 채택 |
 | `D-RIR-6` | 이름에 이슈 트리가 들어간 SRS 를 통째로 보관하지 않는다. 없어진 절만 폐기로 적는다 | statusLine(FR-SLP) · window 그룹(FR-WGR) · 순서 명령(FR-ORD) · 채팅(FR-CUX · FR-CAL · FR-TGT) · migration 안내(FR-ITM)는 살아 있다 | 채택 |
+| `D-RIR-7` | 모델의 창 크기 계산(`window_for_model` · `widen_window` · 어댑터의 `context_window`)을 지운다 | 사용자 결정(2026-12-24): "필요없거나 사용하지 않는것 지우는거 먼저 진행". Run 의 관측만 쓰던 것이다. 창 크기는 statusLine 이 준다 | 채택 |
 
 ## [`RUN_VIEW_LIVE_SRS`](./RUN_VIEW_LIVE_SRS.md)
 
@@ -2770,4 +2771,4 @@
 
 ---
 
-결정 **1752건** · 문서 **199개**.
+결정 **1753건** · 문서 **199개**.

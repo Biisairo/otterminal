@@ -43,10 +43,6 @@ pub const OP_IMAGE_GET: &str = "image_get";
 pub const OP_STATE: &str = "state";
 pub const OP_HISTORY: &str = "history";
 pub const OP_STATUS: &str = "status";
-/// 트리 방 규칙이다 (ISSUE_TREE_CHAT_SRS FR-ITR-2·3·10). 사람 참가자 연산이며 서버만 부른다.
-pub const OP_TREE: &str = "tree";
-pub const OP_RECORD: &str = "record";
-pub const OP_ADOPT: &str = "adopt";
 pub const OP_NOTE: &str = "note";
 /// 사람 명령이다 (§3.12). 서명한 명령 본문의 종류로 그대로 건네지므로 humancmd 의 이름을 가리킨다.
 pub const OP_KILL: &str = otter_shared_humancmd::OP_KILL;
@@ -307,25 +303,6 @@ pub struct DirectArgs {
 #[serde(default, rename = "chatwire.RoomArgs")]
 pub struct RoomArgs {
     pub room: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename = "chatwire.RoomRecord")]
-pub struct RoomRecord {
-    pub b: RawMessage,
-    pub s: String,
-}
-
-/// tree 의 인자다. tools 는 트리 멤버의 도구 id 이고, 그 세션이 붙으면 방에 넣는다. close 면 규칙을 지우고
-/// 사람 참가자가 나간다.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename = "chatwire.TreeArgs")]
-pub struct TreeArgs {
-    pub room: String,
-    #[serde(skip_serializing_if = "json::is_empty")]
-    pub tools: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "json::is_empty")]
-    pub close: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

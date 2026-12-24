@@ -4236,9 +4236,6 @@ dependencies = [
 [[package]]
 name = "otter-webserver-domain-contextpolicy"
 version = "2.0.9"
-dependencies = [
- "otter-shared-agentadapter",
-]
 
 [[package]]
 name = "otter-webserver-domain-ext"

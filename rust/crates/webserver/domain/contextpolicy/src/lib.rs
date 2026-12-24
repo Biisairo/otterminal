@@ -4,29 +4,8 @@ pub const LEVEL_OK: &str = "ok";
 pub const LEVEL_WARN: &str = "warn";
 pub const LEVEL_CRITICAL: &str = "critical";
 
-/// 정책 기본 창. 관측이 넘으면 넓힌다 (FR-CTX-6).
+/// 정책 기본 창.
 pub const DEFAULT_WINDOW_TOKENS: f64 = 200_000.0;
-
-/// 넓히기가 딛는 사다리.
-const CONTEXT_WINDOWS: &[f64] = &[DEFAULT_WINDOW_TOKENS, 1_000_000.0];
-
-/// 에이전트가 모델 이름으로 말하는 창 크기. 말하지 않으면 `None` (FR-AAC-20).
-pub fn window_for_model(agent: &str, model: &str) -> Option<f64> {
-    let a = otter_shared_agentadapter::get(agent.trim()).ok()?;
-    (a.context_window?)(model)
-}
-
-/// 관측 토큰이 창을 넘으면 사다리의 다음 단계로, 그것도 넘으면 관측값으로 넓힌다.
-pub fn widen_window(limit: f64, tokens: f64) -> f64 {
-    if tokens <= limit {
-        return limit;
-    }
-    CONTEXT_WINDOWS
-        .iter()
-        .copied()
-        .find(|&w| w >= tokens)
-        .unwrap_or(tokens)
-}
 
 /// 바이트에서 토큰을 어림하고 등급을 매기는 정책. 0 이하인 값은 기본값을 쓴다.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]

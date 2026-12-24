@@ -8,6 +8,3 @@ publish = false
 
 [lints]
 workspace = true
-
-[dependencies]
-otter-shared-agentadapter = { path = "../../../shared/agentadapter" }

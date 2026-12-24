@@ -1,7 +1,6 @@
-//! 데몬 교체의 채팅 소켓 인계다 (PERF FR-CKP-3·5·6, D-73·D-74). 사람 참가자, MCP 세션 키 → 참가자,
-//! 트리 방 규칙을 넘긴다. 채팅 핵심의 상태(`chat::Carry`)와 함께 한 값이다.
+//! 데몬 교체의 채팅 소켓 인계다 (PERF FR-CKP-3·5·6, D-73·D-74). 사람 참가자, MCP 세션 키 → 참가자를
+//! 넘긴다. 채팅 핵심의 상태(`chat::Carry`)와 함께 한 값이다.
 
-use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,8 +16,6 @@ pub struct SockCarry {
     /// 사람 참가자 id 다. 비었으면 새로 세운다.
     pub user: String,
     pub sessions: Vec<CarrySession>,
-    /// 트리 방 규칙: 방 id → 멤버 도구 id.
-    pub trees: BTreeMap<String, Vec<String>>,
 }
 
 /// MCP 세션 하나가 쥔 참가자다.
@@ -59,24 +56,11 @@ impl Server {
             }))
             .collect();
         sessions.sort_by(|a, b| a.pid.cmp(&b.pid));
-        let trees = st
-            .trees
-            .iter()
-            .map(|(room, tools)| {
-                let mut t: Vec<String> = tools.iter().cloned().collect();
-                t.sort();
-                (room.clone(), t)
-            })
-            .collect();
         let user = st.user.id.clone();
         drop(st);
         Handover {
             chat: self.o.chat.export(),
-            sock: SockCarry {
-                user,
-                sessions,
-                trees,
-            },
+            sock: SockCarry { user, sessions },
         }
     }
 
@@ -124,10 +108,6 @@ impl Server {
 pub(crate) fn restore_locked(st: &mut State, chat: &chat::Service, c: SockCarry) {
     if let Some(u) = chat.participant(&c.user) {
         st.user = u;
-    }
-    for (room, tools) in c.trees {
-        st.trees
-            .insert(room, tools.into_iter().collect::<HashSet<_>>());
     }
     for s in c.sessions {
         st.handed

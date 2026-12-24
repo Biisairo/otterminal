@@ -132,8 +132,6 @@ pub struct Adapter {
     pub session_pids: Option<SessionPidsFn>,
     /// 디스크에 놓아야 할 것을 쓴다 (FR-AAC-1).
     pub install_assets: Option<fn(&InstallSpec) -> std::io::Result<()>>,
-    /// 모델 이름이 말하는 컨텍스트 창 크기 (FR-AAC-20).
-    pub context_window: Option<fn(&str) -> Option<f64>>,
 }
 
 /// 선언 전부다. id 순으로 둔다.

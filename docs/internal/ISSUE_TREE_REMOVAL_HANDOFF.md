@@ -2,7 +2,9 @@
 
 ## 착수 블록 — 이번 세션이 할 일
 
-`RUN_REMOVAL_SRS.md` 가 요구와 결정의 원본이다. 먼저 읽는다. 그 §6 의 순서에서 **1(화면) · 2(명령과 안내) · 3(서버)은 끝났다. 4(채팅 데몬)부터 이어 간다.** 사용자가 2026-12-24 에 편의성 조사(`ADE_CONVENIENCE_HANDOFF.md`)를 다음 세션의 일로 정했으므로, 그 일 다음에 한다.
+`RUN_REMOVAL_SRS.md` 가 요구와 결정의 원본이다. 먼저 읽는다. 그 §6 의 순서에서 **1(화면) · 2(명령과 안내) · 3(서버) · 4(채팅 데몬)는 끝났다. 5(데몬과 옛 데이터)부터 이어 간다.**
+
+사용자 지시(2026-12-24, 편의성 조사 보고 뒤): "필요없거나 사용하지 않는것 지우는거 먼저 진행". 편의성 조사는 끝났고 삭제가 먼저다. 삭제를 끝내면 채팅 주제(`TERMINAL_CHAT_SWITCH_RESEARCH_2026-12-24.md` §0 의 사용자 결정)와 편의성 안(`ADE_CONVENIENCE_RESEARCH_2026-12-24.md`)을 사용자와 정한다.
 
 사용자가 2026-12-24 에 AskUserQuestion 으로 직접 고른 것:
 
@@ -22,12 +24,9 @@
 - 별도 수정: 활성 탭이 대화 탭인 채로 새로고침하면 첫 `render()` 가 예외로 끝나 단축키와 채널 구독이 서지 않던 결함(`79a4f00c` 부터 있었다)을 고쳤다. 시험은 `screens-chat` 의 TC-LZ9-3 이다.
 - 묶음 2(명령과 안내). 훅은 `POST /api/tools/session` 으로 `{toolId, agent, sessionId}` 만 보낸다. 그래서 Run 멤버의 맥락 관측(`/api/runs/context`)은 이제 아무도 보내지 않는다.
 - 묶음 3(서버). 무엇을 어디로 옮겼는지는 SRS §8 에 있다. 끝난 도구의 기록 정리가 Run 수거 루프 안에 있어 `tool_prune.rs` 로 살렸다(FR-RIR-46).
+- 묶음 4(채팅 데몬)와 창 크기 계산 삭제. `chatsock` 의 `tree` · `record` · `adopt`, `chatwire` 의 그 상수와 인자, `chat` 의 `record` · `adopt`, 어댑터의 `context_window` 를 지웠다.
 
 ## 남은 일
-
-### 라. 묶음 4 — 채팅 데몬
-
-`daemon/chatsock` 의 `tree` · `join_tree_rooms` · `trees`, `chatwire` 의 `OP_TREE` · `TreeArgs`. `OP_RECORD` 와 `OP_ADOPT` 는 서버에서 `runs_tree_room.rs` 만 부르는 것을 봤다. 데몬 안에 다른 쓰는 곳이 없으면 지운다. 앞 판의 인계 상태(`SockCarry`)를 읽을 수 있어야 한다.
 
 ### 마. 묶음 5 — 데몬과 옛 데이터
 
@@ -35,7 +34,7 @@
 
 ### 바. 묶음 6 — 문서와 마무리
 
-- 묶음 3에서 남긴 것: `architecture.md` 는 폴더 표만 고쳤다. 본문의 Run 절(563행부터)과 `apierr` 의 `Runs` 설명이 남았다. `api.md` 는 고쳤다. `domain/worktree` 의 `main_root` · `current_branch` · `git_runner` · `with_lock_wait` 는 crate 밖에서 부르지 않는다. crate 안에서 쓰는지 보고 정한다. `window_for_model` · `widen_window` 는 요구(FR-RIR-40)대로 옮겼지만 부르는 곳이 없다. 지울지 사용자에게 묻는다. 앞 판이 깐 `agent-hooks/omp-member.yml` 은 지우는 코드를 두지 않아 디스크에 남을 수 있다.
+- 묶음 3에서 남긴 것: `architecture.md` 는 폴더 표만 고쳤다. 본문의 Run 절(563행부터)과 `apierr` 의 `Runs` 설명이 남았다. `api.md` 는 고쳤다. `domain/worktree` 의 `main_root` · `current_branch` · `git_runner` · `with_lock_wait` 는 crate 밖에서 부르지 않는다. crate 안에서 쓰는지 보고 정한다. 앞 판이 깐 `agent-hooks/omp-member.yml` 은 지우는 코드를 두지 않아 디스크에 남을 수 있다.
 - 외부 문서: `agent-orchestration.md` · `commands.md` · `api.md` · `getting-started.md`, 설명서 `02-screen.md` · `06-agents.md`(화면 사진 `06-runs` 포함), `README.md`, `CHANGELOG`. `features.md` 와 `shortcuts.md` 는 묶음 1에서 고쳤다.
 - SRS: 문서를 통째로 폐기하지 않는다(D-RIR-6). Run 만 다룬 것(`RUN_*` · `ACTIVITY_RUNS_REFRESH` · `SLOT_RUN_VIEW` · `ORCHESTRATION_V2`)은 살아 있는 요구(식별자 · 맥락 정책 · 헤드리스 도구)가 있는지 보고 상태를 정한다. `TODO_CORE_SRS` 의 제목 · FR-TDO-51 · FR-TDO-61 을 고친다. `ISSUE_TREE_CHAT_PROGRESS.md` 의 「격리 실측 방법」 은 남긴다.
 - `shared/runwait` 은 `ACTIVITY_WAIT_*` 만 남는다. 이름을 바꿀지 정한다.

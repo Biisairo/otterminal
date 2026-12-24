@@ -85,7 +85,7 @@ rust/                    # Cargo 워크스페이스 — crate 하나가 디렉�
           write/         #       변경 — ExecWrite 만 쓴다
           store/         #       TTL + single-flight 캐시
           jobs/          #       원격 작업(fetch/pull/push) 잡 큐
-        contextpolicy/   #     맥락 등급과 정책 — 토큰 어림 · warn/critical 임계 · 모델의 창 크기
+        contextpolicy/   #     맥락 등급과 정책 — 토큰 어림 · warn/critical 임계
         agentsession/    #     탭마다의 마지막 에이전트 세션 — agent-sessions.json + 끝냈는지의 표시
         todo/            #     에이전트마다의 할 일 목록 — todos.json + 아직 전하지 않은 변경
         worktree/        #     사용자 git worktree 생성·정리 + 안전 가드

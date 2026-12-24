@@ -41,7 +41,6 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     resume: Some(|id| vec!["--resume".to_owned(), id.to_owned()]),
     session_pids: Some(session_pids),
     install_assets: Some(install_assets),
-    context_window: Some(context_window),
 };
 
 #[derive(Deserialize, Default)]
@@ -238,26 +237,6 @@ fn tool_detail(tool: &str, input: &RawMessage) -> String {
     }
 }
 
-/// 기본 창이다. 다른 크기인 판만 `MODEL_WINDOWS` 에 적는다 (FR-CTX-5b).
-pub(crate) const WINDOW_DEFAULT: f64 = 1_000_000.0;
-
-/// 기본과 다른 판들 (접두, 창). 비어 있는 것은 "아는 예외가 없다"는 뜻이다.
-const MODEL_WINDOWS: &[(&str, f64)] = &[];
-
-fn context_window(model: &str) -> Option<f64> {
-    context_window_in(MODEL_WINDOWS, model)
-}
-
-/// 이 에이전트는 언제나 답한다 — 기본이 있기 때문이다 (FR-CTX-5).
-fn context_window_in(table: &[(&str, f64)], model: &str) -> Option<f64> {
-    let m = model.trim().to_lowercase();
-    let w = table
-        .iter()
-        .find(|(p, _)| m.starts_with(p))
-        .map_or(WINDOW_DEFAULT, |(_, w)| *w);
-    Some(w)
-}
-
 const SESSIONS_DIR: &str = "sessions";
 
 #[derive(Deserialize, Default)]
@@ -395,23 +374,5 @@ mod tests {
         let dot = format!("{}/new/.", d.path().display());
         mkdir_all(std::path::Path::new(&dot)).unwrap();
         assert!(d.path().join("new").is_dir());
-    }
-
-    #[test]
-    fn context_window_exception_beats_default() {
-        let table = [("claude-tiny", 200_000.0)];
-        assert_eq!(
-            context_window_in(&table, "claude-tiny-20260115"),
-            Some(200_000.0)
-        );
-        assert_eq!(
-            context_window_in(&table, "claude-opus-5"),
-            Some(WINDOW_DEFAULT)
-        );
-    }
-
-    #[test]
-    fn context_window_default_is_one_million() {
-        assert_eq!(context_window(""), Some(1_000_000.0));
     }
 }
