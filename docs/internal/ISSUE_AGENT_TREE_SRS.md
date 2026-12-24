@@ -1,6 +1,7 @@
 # SRS: 이슈 에이전트 트리 — 명령 · statusLine 프록시 · window 그룹 · 순서 명령 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
+> **개정(2026-12-24)**: Run 과 이슈 트리의 절은 폐기다(`RUN_REMOVAL_SRS`). 살아 있는 것은 statusLine 프록시(FR-SLP), window 그룹(FR-WGR), 순서 명령(FR-ORD)이다
 > **개정**: FR-IAT-51~54·60·63·73, FR-ITD-2·6, D-IAT-19 는 `ISSUE_TREE_OPS_SRS.md` 가 대신한다(2026-11-07)
 > **남은 것**: TC-SLP-6(Windows 셸 실측) · FR-WGR-25 키보드 조작의 e2e · TC-IAT-3 시범(rust-wasm 세션이 #62 를 커밋한 뒤). 묶음 O·G·S·T·X·D·U 는 구현·시험 완료
 

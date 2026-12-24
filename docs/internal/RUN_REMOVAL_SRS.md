@@ -1,7 +1,6 @@
 # SRS: Run 과 이슈 트리 제거 — 여러 에이전트 작업은 Todo 하나로 — IEEE 29148
 
-> **문서 상태**: 승인·구현중
-> **남은 것**: §6 의 6(문서). 화면(§3.3), 명령·안내(§3.1), 서버(§3.2), 채팅 데몬(§3.4), 옮기기(§3.5), 옛 데이터(§3.6)는 구현했다
+> **문서 상태**: 승인·구현완료
 > **입력**: 2026-12-24 사용자 결정과 `ISSUE_TREE_REMOVAL_HANDOFF.md`
 
 - 요구사항 ID 접두어: `FR-RIR-` · `NFR-RIR-` · `D-RIR-` · `TC-RIR-`
@@ -164,3 +163,4 @@
 - 2026-12-24 묶음 3(서버) 구현. `domain/run` 과 `issuefile` crate, `/api/runs*`, `runs` · `run:` 토픽, 멤버 필드, `apierr` 의 `RUNS` 표를 지웠다. 맥락 정책은 `domain/contextpolicy`, 세션 이어가기는 `session_recover.rs`, 백그라운드 도구 만들기는 `headless.rs`, 끝난 도구의 기록 정리는 `tool_prune.rs` 로 옮겼다. 정리 루프가 Run 수거 루프 안에 있던 것을 찾아 FR-RIR-46 을 더했다. `window_for_model` · `widen_window` 는 FR-RIR-40 대로 옮겼지만 Run 말고는 부르는 곳이 없었다. 어댑터에서는 Run 만 쓰던 기동줄 · 멤버 인자 · `omp-member.yml` · 종료 명령 · 압축 신호를 지웠다.
 - 2026-12-24 묶음 4(채팅 데몬) 구현. `tree` 연산과 자동 참가를 지웠다. `record` · `adopt` 도 부르는 곳이 없어 함께 지웠다. 앞 판이 넘긴 인계 값의 `trees` 는 오류 없이 무시한다. 이때 창 크기 계산도 지웠다(D-RIR-7).
 - 2026-12-24 묶음 5(데몬과 옛 데이터) 구현. 데몬은 `runs.json` 을 읽지 않는다. `shared/runfile` 과, 그것만 쓰던 도구 관리자의 소유 도구 자리(`set_owned_tools`)를 지웠다. 서버는 시작할 때 `runs.json` 과 세대 셋을 지운다(`cmd/otterminal/src/serve/old_runs.rs`). 백업 · 되돌리기 · GUI 의 목록에서도 뺐다. 임시 홈에 실제 서버를 띄워, 지우지 못하는 파일이 있어도 경고를 남기고 시작함을 확인했다. 묶음 3에서 설정 둘을 지울 때 남은 CLI 정답 자료(`go_cli_golden_home.json`)의 어긋남도 고쳤다.
+- 2026-12-24 묶음 6(문서와 마무리) 구현. 외부 문서 · 설명서 · README · CHANGELOG · architecture 를 고치고, Run 만 다룬 SRS 다섯(`RUN_VIEW_LIVE` · `RUN_INACTIVE_NODE` · `ACTIVITY_RUNS_REFRESH` · `SLOT_RUN_VIEW` · `ISSUE_TREE_CLOSE`)을 폐기로 두었다. 살아 있는 요구가 있는 일곱은 머리에 무엇이 남았는지 적었다. 이때 worktree 도메인에서 Run 만 쓰던 것(`resolve` · `create` · `rollback` · `remove` · `current_branch` · `main_root` · 병합 확인 조건 · 브랜치 이름 파생)도 지웠다. Git 창은 `add_spec` 과 `remove_listed` 를 쓴다. `shared/runwait` 은 활동 대기의 상한만 들고 있으며 이름은 바꾸지 않았다. 앞 판이 깐 `agent-hooks/omp-member.yml` 은 디스크에 남을 수 있고 아무도 읽지 않는다.

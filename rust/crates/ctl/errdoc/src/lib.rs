@@ -27,7 +27,7 @@ pub const HEADER: &str = r#"<!-- 이 파일은 생성물입니다. 직접 고치
 함께 실리는 `X-Request-Id` 는 그 요청 하나의 식별자입니다. 신고할 때 이
 값을 적어 주시면 서버 로그에서 그 요청이 남긴 줄 전부를 찾을 수 있습니다.
 
-## 본문의 모양 — 방언 다섯
+## 본문의 모양 — 방언 넷
 
 본문 형식은 표면마다 다르고 **각각이 공개 계약**이라 통일하지 않습니다.
 코드로 분기하려면 본문이 아니라 헤더를 보세요.
@@ -36,7 +36,6 @@ pub const HEADER: &str = r#"<!-- 이 파일은 생성물입니다. 직접 고치
 |---|---|---|
 | git | `{"error": <코드>, "message": <tail>}` | `/api/git/*` |
 | fs | `{"code": <코드>, "message": <msg>}` | `/api/fs/*` · `/api/editors/*` · 노드 포트의 `/edge/v1/*` · `/api/edges/*` · `/api/telegram/*` |
-| runs | `{"error": <코드>, "detail": <err>}` | `/api/runs/*` |
 | 단문 | `{"error": <문구>}` | `/api/tools/{output,input,message}` · `/api/whoami` |
 | 평문 | `text/plain` 한 줄 | 그 밖의 `/api/*` |
 

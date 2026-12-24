@@ -1,6 +1,7 @@
 # SRS: Run 대시보드의 즉시 갱신 — IEEE 29148
 
-> **문서 상태**: 승인·구현완료
+> **문서 상태**: 폐기
+> **개정(2026-12-24)**: Run 과 이슈 트리를 지웠다(`RUN_REMOVAL_SRS`). 이 문서의 요구는 모두 없어진 기능의 것이다
 > **개정 2026-11-24 (`PERF_OPTIMIZATION_SRS` M1 C3, D-9)**: 활동 주기(`agentsPollMs`, 설정 `agentsPollInterval`)는 없어졌다 — 설정은 `RETIRED_KEYS` 다. 열린 Run 뷰는 저마다 채널의 `run:<id>` full 토픽을 구독하고, 서버가 그 Run 의 그래프가 바뀔 때마다 다시 민다. 그래서 FR-RLV-7·NFR-RLV-1 의 주기 부분·결정 ~~D-RLV-1~~·~~D-RLV-5~~·TC-RLV-6 은 대체됐다. FR-RLV-1~6 은 그대로이고, `tool_activity`·`run_changed` 는 SSE 대신 채널 `cmd` 로 온다
 > **확인**: Go(TC-RLV-1~3)·JS 단위(TC-RLV-4~6)·e2e(TC-RLV-7·8)가 통과했다(2026-11-11). 기존 `TestApiToolMessage_IgnoresTrafficOutsideAnyRun` 은 Run 시작이 신호를 보내게 되어 메시지 전후 차이만 보도록 고쳤다
 > **입력**: 2026-11-11 대화. Run 탭이 새로고침해야 바뀐다는 보고. 사용자 결정 — 서버의 빠진 신호 보강과 열린 Run 탭의 주기 조회를 함께 한다(제시한 3안)

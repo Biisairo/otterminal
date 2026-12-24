@@ -1,4 +1,4 @@
-//! 정리 (FR-WKT-8·12·18, WORKTREE_REMOVE_ALL_SRS FR-WRA-1~3, ISSUE_TREE_CLOSE_SRS FR-ITX-40~49).
+//! 정리 (FR-WKT-8·12·18, WORKTREE_REMOVE_ALL_SRS FR-WRA-1~3).
 
 use std::time::{Duration, Instant};
 
@@ -7,38 +7,32 @@ use otter_gocompat::strconv::quote;
 use otter_webserver_domain_git_core::Ctx;
 use serde::Serialize;
 
-use crate::error::{Error, Kind};
+use crate::error::Error;
 use crate::lock::RepoLock;
 use crate::manager::{Manager, check_abs_path};
 use crate::naming::valid_ref;
 
 /// 잔여물 사유 (FR-WKT-12). 정리하지 못한 자원은 반드시 이 중 하나로 보고된다.
 pub const RESIDUE_DIRTY: &str = "dirty";
-pub const RESIDUE_KEPT: &str = "kept";
 pub const RESIDUE_UNSAFE_PATH: &str = "unsafe-path";
 pub const RESIDUE_REMOVE_FAILED: &str = "remove-failed";
 pub const RESIDUE_BRANCH_RETAINED: &str = "branch-retained";
-pub const RESIDUE_UNMERGED: &str = "unmerged";
 
 /// `git worktree remove` 의 되풀이 규칙이다 (FR-WKT-18). 예산은 되풀이 전체의 상한이다.
 pub(crate) const REMOVE_RETRY_TRIES: usize = 6;
 pub(crate) const REMOVE_RETRY_GAP: Duration = Duration::from_millis(250);
 pub(crate) const REMOVE_RETRY_BUDGET: Duration = Duration::from_secs(3);
 
-/// 정리 대상 하나다. keep 이면 보존만 하고 보고한다.
+/// 정리 대상 하나다.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RemoveSpec {
     pub repo: String,
     pub path: String,
     pub branch: String,
-    pub keep: bool,
-    /// dirty 여도 지운다 — remove_listed 만 읽는다 (FR-WRA-3).
+    /// dirty 여도 지운다 (FR-WRA-3).
     pub force: bool,
     /// 잠금 키 — common-dir 키다.
     pub lock_key: String,
-    /// branch 가 merge_into 의 조상일 때만 지운다 (FR-ITX-41).
-    pub require_merged: bool,
-    pub merge_into: String,
 }
 
 /// 정리 한 건의 결말이다. removed 가 false 면 residue 가 반드시 있다.
@@ -66,26 +60,11 @@ impl RemoveResult {
     }
 }
 
-enum PathCheck {
-    Area,
-    Abs,
-}
-
 impl Manager {
-    /// 정리 규칙 전부다 (FR-WKT-8). dirty 면 지우지 않고, clean 이면 worktree 를 지우고 브랜치는
-    /// -d 로 지운다. 지우지 못한 것은 잔여물로 보고한다. force 는 무시한다.
-    pub async fn remove(&self, ctx: &Ctx, s: &RemoveSpec) -> RemoveResult {
-        let (res, _lock) = match self.prepare_remove(ctx, s, PathCheck::Area, true).await {
-            Ok(v) => v,
-            Err(res) => return res,
-        };
-        self.remove_locked(ctx, s, false, res).await
-    }
-
-    /// remove 와 같되 경로 인가가 영역이 아니라 등록이다 (FR-WRA-1~3) — `git worktree list` 에
+    /// 경로의 인가는 등록이다 (FR-WRA-1~3) — `git worktree list` 에
     /// main 이 아닌 항목으로 있어야 한다. force 면 dirty 판정을 건너뛰고 `--force` 로 지운다.
     pub async fn remove_listed(&self, ctx: &Ctx, s: &RemoveSpec) -> RemoveResult {
-        let (res, _lock) = match self.prepare_remove(ctx, s, PathCheck::Abs, false).await {
+        let (res, _lock) = match self.prepare_remove(ctx, s).await {
             Ok(v) => v,
             Err(res) => return res,
         };
@@ -106,32 +85,22 @@ impl Manager {
         }
     }
 
-    /// remove·remove_listed 의 같은 전처리다 (FR-RDG-60): 경로 인가, 저장소 자신의 거절,
-    /// honor_keep 이면 keep 보존, 그리고 잠금.
+    /// 경로 인가, 저장소 자신의 거절, 그리고 잠금이다 (FR-RDG-60).
     async fn prepare_remove(
         &self,
         ctx: &Ctx,
         s: &RemoveSpec,
-        check: PathCheck,
-        honor_keep: bool,
     ) -> Result<(RemoveResult, RepoLock), RemoveResult> {
         let res = RemoveResult {
             path: s.path.clone(),
             branch: s.branch.clone(),
             ..RemoveResult::default()
         };
-        let checked = match check {
-            PathCheck::Area => self.check_path(&s.path),
-            PathCheck::Abs => check_abs_path(&s.path),
-        };
-        if let Err(e) = checked {
+        if let Err(e) = check_abs_path(&s.path) {
             return Err(res.residue(RESIDUE_UNSAFE_PATH, e.to_string()));
         }
         if !s.repo.is_empty() && filepath::clean(&s.path) == filepath::clean(&s.repo) {
             return Err(res.residue(RESIDUE_UNSAFE_PATH, "저장소 자신은 제거하지 않는다"));
-        }
-        if honor_keep && s.keep {
-            return Err(res.residue(RESIDUE_KEPT, ""));
         }
         match self.lock(ctx, &s.lock_key, &s.repo).await {
             Ok(lock) => Ok((res, lock)),
@@ -151,18 +120,7 @@ impl Manager {
         force: bool,
         mut res: RemoveResult,
     ) -> RemoveResult {
-        // FR-ITX-49: 경로도 브랜치도 없으면 이미 정리됐다.
         let missing = matches!(std::fs::metadata(&s.path), Err(e) if e.kind() == std::io::ErrorKind::NotFound);
-        if missing && !self.branch_exists_of(ctx, s).await {
-            self.prune(ctx, &s.repo).await;
-            res.removed = true;
-            return res;
-        }
-        if s.require_merged
-            && let Some(detail) = self.unmerged_detail(ctx, s).await
-        {
-            return res.residue(RESIDUE_UNMERGED, detail);
-        }
         if missing {
             // 경로가 이미 없다 — 등록만 남았을 수 있으므로 정리하고 성공으로 본다.
             self.prune(ctx, &s.repo).await;
@@ -222,9 +180,7 @@ impl Manager {
         if s.repo.is_empty() || valid_ref(&s.branch).is_err() {
             return;
         }
-        // FR-ITX-42: 병합 대상의 조상임을 이미 확인했으면 -D 로 잃는 것이 없다.
-        let flag = if s.require_merged { "-D" } else { "-d" };
-        if let Err(f) = self.git(ctx, &s.repo, &["branch", flag, &s.branch]).await {
+        if let Err(f) = self.git(ctx, &s.repo, &["branch", "-d", &s.branch]).await {
             let r = format!("refs/heads/{}", s.branch);
             if self
                 .git(ctx, &s.repo, &["rev-parse", "--verify", "--quiet", &r])
@@ -235,10 +191,6 @@ impl Manager {
                 res.detail = f.err.to_string();
             }
         }
-    }
-
-    async fn branch_exists_of(&self, ctx: &Ctx, s: &RemoveSpec) -> bool {
-        self.branch_exists(ctx, &s.repo, &s.branch).await
     }
 
     /// 사람이 잃을 수 있는 것이 있는가 — 추적되지 않는 파일도 포함한다.
@@ -269,47 +221,5 @@ impl Manager {
             Ok(entries) => !entries.iter().any(|e| e.path == path),
             Err(_) => false,
         }
-    }
-
-    /// branch 가 merge_into 의 조상이 아닌 사유다. 조상이면 None 이다 (FR-ITX-41·44).
-    async fn unmerged_detail(&self, ctx: &Ctx, s: &RemoveSpec) -> Option<String> {
-        if s.merge_into.is_empty() {
-            return Some("병합 대상을 모른다".to_owned());
-        }
-        if valid_ref(&s.branch).is_err() || valid_ref(&s.merge_into).is_err() {
-            return Some(format!(
-                "병합을 판정할 수 없는 이름: {} → {}",
-                quote(&s.branch),
-                quote(&s.merge_into)
-            ));
-        }
-        let args = ["merge-base", "--is-ancestor", &s.branch, &s.merge_into];
-        if self.git(ctx, &s.repo, &args).await.is_err() {
-            return Some(format!(
-                "{} 가 {} 에 병합되지 않았다",
-                s.branch, s.merge_into
-            ));
-        }
-        None
-    }
-
-    /// dir 이 속한 저장소의 메인 worktree 경로다 (FR-ITX-47).
-    pub async fn main_root(&self, ctx: &Ctx, dir: &str) -> Result<String, Error> {
-        let entries = self.list(ctx, dir).await?;
-        match entries.into_iter().find(|e| e.main) {
-            Some(e) => Ok(e.path),
-            None => Err(Error::new(
-                Kind::NotRepo,
-                format!("{dir} 의 메인 worktree 가 없다"),
-            )),
-        }
-    }
-
-    /// dir 의 현재 브랜치 이름이다. 분리된 HEAD 이거나 저장소가 아니면 빈 값이다 (FR-ITX-40).
-    pub async fn current_branch(&self, ctx: &Ctx, dir: &str) -> String {
-        self.git(ctx, dir, &["symbolic-ref", "--quiet", "--short", "HEAD"])
-            .await
-            .map(|o| o.trim().to_owned())
-            .unwrap_or_default()
     }
 }

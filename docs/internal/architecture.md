@@ -125,7 +125,7 @@ rust/                    # Cargo 워크스페이스 — crate 하나가 디렉�
       runtime/           #   ②③  — helper symlink 설치 + 셸 훅 embed + agent-hooks 생성
         assets/          #     embed 하는 실제 파일
           shellhooks/    #     bash-hook.sh, zdotdir/.zshrc (실제 파일)
-          agentplugin/   #     세션 스코프 주입 플러그인 (commands/issue-tree, commands/migration)
+          agentplugin/   #     세션 스코프 주입 플러그인 (commands/migration)
       agentrec/          #   ①②③ — 에이전트 보고의 해석·기록 값의 모양·보고 소켓 경로 (AGENT_RECORD_DAEMON_SRS §3.2a)
       agentadapter/      #   ①③  — 에이전트별 선언 테이블 (기동·탐지·주입·훅 파서·종료)
       handover/          #   ③④  — 데몬 교체(세션 유지 재시작)의 와이어 — 교체 요청·사유 코드·인계 판 (DAEMON_SESSION_KEEP_SRS)
@@ -213,7 +213,7 @@ GET/PUT·ping·stats·sandbox 다섯 — 과 `reapSandboxes` 가 있다. 채널�
 **프론트엔드는 번들러가 없다.** 서버가 `web/bundles.txt` 의 순서대로 원본을 이어 붙여 묶음
 `/b/<이름>.js`(파일 사이 `/* ==== <경로> ==== */` 경계, 주석·줄 끝 공백을 걷되 줄 수는 그대로, 줄 단위 소스맵
 `/b/<이름>.js.map`)로 내고, `index.html` 이 vendor → `b/pre.js` → 활성 언어 파일 하나 → `b/boot.js` 를 클래식
-`<script>` 로 싣는다(PERF D-29·D-34·D-42, `httpapi/src/bundles.rs`). 화면 묶음(git·편집기·문서 렌더·Run·채팅·설정)과
+`<script>` 로 싣는다(PERF D-29·D-34·D-42, `httpapi/src/bundles.rs`). 화면 묶음(git·편집기·문서 렌더·할 일·채팅·설정)과
 그 CSS 는 처음 열 때 `Screens.load` 가 싣는다(`core/screens.js`, D-30). 그래서 **로드 순서가 곧 의존성**이다.
 부팅 코드가 화면 묶음의 전역을 읽지 않는 것은 `scripts/check-lazy-boundary.mjs` 가 지킨다. 기반 클래스(`core/base/` 의 `Component`·`View`·`Controller`)가
 맨 앞이고, `app.js` 뒤에 주제별 컨트롤러가, 맨 끝에 `main.js` 가 온다.
@@ -225,7 +225,7 @@ GET/PUT·ping·stats·sandbox 다섯 — 과 `reapSandboxes` 가 있다. 채널�
 App 원형에 위임자를 두지 않는다(`REFACTOR3_FE_DELEG_SRS`, 게이트 `scripts/check-delegates.mjs`). 컨트롤러 안에서
 자기 이름은 `this.X()` 다. 시험·e2e 는 소유 인스턴스의 메서드를 갈아 끼운다. 이름을 문자열로 드는 표(상태 등록부·
 편집기 키·설정창 세우기 순서)와 e2e 계약 `app-testing.js` 는 앱에서 주인까지의 점 경로(`'git.sync._onGitChanged'`)를
-들고 부를 때 푼다. 지연 생성 본체는 `app.lspClient()`·`app.runsPanel()` 로 부른다. 옛 `app-*.js`
+들고 부를 때 푼다. 지연 생성 본체는 `app.lspClient()` 처럼 부른다. 옛 `app-*.js`
 (`Object.assign(App.prototype, …)` 로 원형을 넓히던 mixin)는 남아 있지 않다.
 
 **`GitPanel` 도 부품으로 나뉘었다** (`REFACTOR3_FE_GITPANEL_SRS`). 부품은 `GitPart` 하위이고
@@ -253,18 +253,17 @@ App 원형에 위임자를 두지 않는다(`REFACTOR3_FE_DELEG_SRS`, 게이트 
 
 ## 오류 응답 — 판정은 한 곳, 렌더링은 표면마다
 
-이 서버에는 오류 본문 **방언이 넷** 있고 각각이 브라우저가 소비하는 공개 계약이다:
+이 서버에는 오류 본문 **방언이 셋**과 평문이 있고 각각이 브라우저가 소비하는 공개 계약이다:
 
 | 방언 | 본문 | 쓰는 곳 |
 |---|---|---|
 | git | `{"error": <코드>, "message": <tail>}` | `/api/git/*` |
 | fs | `{"code": <코드>, "message": <msg>}` | `/api/fs/*` · `/api/editors/*` · 노드 포트의 `/edge/v1/*` · `/api/edges/*` |
-| runs | `{"error": <sentinel 문자열>, "detail": <err>}` | `/api/runs/*` |
 | 단문 | `{"error": <msg>}` | `/api/tools/{output,input,message}` · `/api/whoami` |
 | 평문 | `text/plain` 한 줄 | 그 밖의 `/api/*` (`http_err`) |
 
-> **표가 넷을 세는 동안 실물은 다섯이었다** (2026-09-12, M5 `G6-1`).
-> Go 기준선(main)의 `http.Error` 가 쓰던 `text/plain` 이 다섯 번째 방언이고 65곳이 그것을 냈다.
+> **평문은 뒤늦게 셌다** (2026-09-12, M5 `G6-1`).
+> Go 기준선(main)의 `http.Error` 가 쓰던 `text/plain` 을 65곳이 냈다.
 > 지우는 것이 아니라 **세는 것이 먼저다** — 세지 않은 방언은 통일 논의에서도 빠진다.
 
 **통일하지 않는다** — 그것은 리팩터가 아니라 파괴적 변경이다. 대신
@@ -286,18 +285,12 @@ App 원형에 위임자를 두지 않는다(`REFACTOR3_FE_DELEG_SRS`, 게이트 
 `httpreq::decode_json` 하나가 하고 실패 종류만 돌려준다 — 답은 방언이 한다.
 
 ```
-domain sentinel 78개 ──▶ apierr.{Git,Runs,FS}.Lookup ──▶ (status, code)
+domain sentinel ──▶ apierr.{Git,FS}.Lookup ──▶ (status, code)
                                                             │
                      각 표면의 렌더러가 자기 본문 모양으로 싣는다
 ```
 
-**테이블이 표면마다 하나인 이유** 는 같은 sentinel 의 옳은 상태 코드가 표면마다
-다르기 때문이다:
-
-```
-worktree.ErrNotRepo → /api/git/worktrees  404  (지목한 것이 거기 없다)
-                    → /api/runs           400  (호출자가 인자로 준 것이 틀렸다)
-```
+**테이블은 표면마다 하나다.** 같은 sentinel 의 옳은 상태 코드가 표면마다 다를 수 있기 때문이다.
 
 기계(`apierr::Table::lookup`)는 공유하고 정책(테이블)은 표면이 갖는다.
 
@@ -355,7 +348,7 @@ if (!res.ok)   { …사유를 보이고 이미 받은 목록은 지우지 않는
 
 **helper CLI** 는 `rust/crates/helper/runtimebin` 의 multi-call dispatch 로 otterminal 바이너리 자체가 처리하므로, `bin/<name>` 은 실행 파일을 가리키는 symlink (미지원 환경에선 복사) 다. `otterenv::helper_names()` 가 단일 소스:
 
-- `otterctl` — `/api/commands` 로 워크스페이스 action 브로드캐스트 + `list-workspace`/`who-am-i`/`notify`/`activity` + 에이전트 접합면(`read-screen`/`send-input`/`msg`/`status`/`wait`/`run`). 아래 "에이전트 접합면과 Run" 절.
+- `otterctl` — `/api/commands` 로 워크스페이스 action 브로드캐스트 + `list-workspace`/`who-am-i`/`notify`/`activity` + 에이전트 접합면(`read-screen`/`send-input`/`msg`/`status`/`wait`/`todo`). 아래 "에이전트 접합면" 절.
 - `edit` — `POST /api/commands` 로 `openEditorTab` 브로드캐스트 (내장 편집기 탭).
 - `download` — OSC 777 `Download;<abs>` 출력.
 - `detach` — 현재 도구를 백그라운드로 보내고 탭을 닫는다 (`--list` / `--restore <id>`).
@@ -431,7 +424,7 @@ OTTERMINAL_TOOL_ID=<도구 id>  # detach 가 자기 도구를 식별하는 근�
 `safe_resolve` 를 **재사용하지 않는다** — 그쪽은 `..` 접두 문자열로 판정해 `..b`·`...`
 같은 정상 이름을 이탈로 오인한다.
 
-도구의 capability 맵(`web/js/core/helpers.js` 의 `TOOL_CAPABILITIES`)은 `terminal`·`editor`·`git` 셋을 싣고, 탭 타입은 여기에 `run` 을 더해 넷이다. `backgroundCapable` 은 `terminal` 만 참이므로 나머지는 detach 대상이 아니다 (FR-BG-11).
+도구의 capability 맵(`web/js/core/helpers.js` 의 `TOOL_CAPABILITIES`)은 `terminal`·`editor`·`git` 셋을 싣고, 탭 타입에는 `chat`·`settings`·`todo` 가 더 있다. `backgroundCapable` 은 `terminal` 만 참이므로 나머지는 detach 대상이 아니다 (FR-BG-11).
 
 과거의 code-server 통합(Go 기준선(main)의 `internal/server/codeserver.go`, `/cs/<id>/` 리버스 프록시, `CodeServerManager`)은 `8dc0a3f` 에서 이 내장 편집기로 대체되며 제거됐다.
 
@@ -558,7 +551,7 @@ id="sb-panel-…">`) 하나를 두면 끝이다. 아래 넷이 그 배열에서 
 `sbBusy` 가 재진입을 한 번에 끊는다. 순회 키(`Ctrl+Shift+[ ]`)는 새 키를 만들지 않고
 **활성 탭의 `cycle`** 로 디스패치된다 (`layout-tab-ops.js` 의 `_cycleActive`). 목록이 없는 탭(채팅)에서는 아무 일도 하지 않는다.
 
-## 에이전트 접합면과 Run
+## 에이전트 접합면
 
 도구 안에서 도는 에이전트가 워크스페이스를 조회·조작하는 경로다. **액션은 `otterctl`
 서브커맨드, 정책은 세션 스코프로 주입되는 스킬**이며 MCP 는 없다
@@ -572,8 +565,7 @@ id="sb-panel-…">`) 하나를 두면 끝이다. 아래 넷이 그 배열에서 
 | `POST /api/tools/activity/set` | `activity` (훅 브리지) | 에이전트 상태 보고 |
 | `GET /api/tools/activity/get` | `status` | 그 도구의 에이전트 상태 |
 | `GET /api/tools/activity/wait` | `wait --for ready\|done` | 상태 대기 (**서버 long-poll**) |
-| `POST /api/runs`·`/members`·`/report`·`/close`, `GET /api/runs` | `run …` | 실행 기록 |
-| `GET /api/runs/preamble` | `run launch` | 멤버 프리앰블 조회·재조회 |
+| `GET /api/todos`, `POST /api/todos/change`·`/auto` 등 | `todo …` | 에이전트마다의 할 일 목록과 맡기기 (`TODO_CORE_SRS`) |
 
 **준비완료 판정은 화면이 아니라 훅이다.** `otterctl activity` 가 보고한
 `working/waiting/done/idle` 이 1차 근거이고, 훅이 없는 에이전트만 "출력이 3초 정적"
@@ -581,54 +573,23 @@ id="sb-panel-…">`) 하나를 두면 끝이다. 아래 넷이 그 배열에서 
 반환한다 — 시간이 지난다고 풀리지 않기 때문이다. 타임아웃은 실패가 아니라
 체크포인트다 (`RUN_ORCHESTRATION_SRS` 묶음 S).
 
-**Run 은 공간 계층과 직교한 실행 축**이다 (`rust/crates/webserver/domain/run`). `runs.json` 에 영속되며,
-서버 기동마다 발급하는 epoch 로 이전 세대가 열어둔 Run 을 로드 시 `aborted` 로
-확정한다 — 백그라운드 도구가 재기동을 넘지 못하므로 되살릴 실체가 없다. 멤버 상태는
-저장하지 않고 **조회 시점에 파생**한다(도구가 죽었으면 `lost`, 훅 상태가 그대로).
-단 보고를 마친 멤버는 기록이 관측을 이긴다.
-
-보고(`run report`)의 권한은 **발신 도구의 정체**다 — 페이로드에 실린 id 를 아는 것은
-권한이 아니다. PID 부모 체인 해석이 우선이고 `OTTERMINAL_TOOL_ID` 는 daemon 모드
-폴백이다.
-
-`Tab.runId` · `Window.ownerRunId` 표식은 **best-effort** 다. `workspace.json` 의 쓰기
-주체는 브라우저이고 그쪽 409 처리가 머지 없이 재PUT 이므로 동시 편집에 지워질 수
-있다. 소유권의 진실은 `runs.json` 이다.
+**여러 에이전트에게 일을 나누는 길은 할 일(Todo)의 맡기기 하나다** (`otterctl todo delegate`, D-RIR-1).
+목록은 도구 id 를 키로 `todos.json` 에 영속되고(`rust/crates/webserver/domain/todo`), 맡긴 항목과 맡은 항목을
+잇는다. 맡은 쪽 항목의 상태가 곧 보고다. 누가 고쳤는지는 페이로드가 아니라 **발신 도구의 정체**로 판정한다 —
+PID 부모 체인 해석이 우선이고 `OTTERMINAL_TOOL_ID` 는 daemon 모드 폴백이다. 전에 있던 Run 과 이슈 트리는
+`RUN_REMOVAL_SRS` 로 지웠고, 서버는 시작할 때 옛 `runs.json` 을 지운다(`serve/old_runs.rs`).
 
 ### 어댑터 — 에이전트를 아는 한 자리 (`rust/crates/shared/agentadapter`)
 
 에이전트 지식은 전부 여기 있다. 훅 설치(`otterctl activity` 배선)·기동줄·사용량 환산·
 컨텍스트 창·이벤트 선언(`Signals`)이 어댑터의 것이고,
-소비자(`otterctl activity`·`otterctl run`·`runtime/install`·`run/context_window`·
-`handlers_attention`·`handlers_status`)는 에이전트 이름을 모른다 (FR-U-1·2).
+소비자(`otterctl activity`·`otterctl todo`·`runtime/install`·서버의 주의·상태 종단)는 에이전트 이름을 모른다 (FR-U-1·2).
 
 어댑터는 셋이고 한 구조체에 든다 (FR-U-2, P4 판정) — `claude.rs` · `codex.rs` ·
 `omp.rs`. 에이전트 GUI 와 그것이 쓰던 프로토콜 표면(Go 기준선(main)의 `Proto`·`ParseHistory`·`fakeagent`)은
 모두 지워졌다 (`AGENT_GUI_REMOVAL_SRS` §6). 에이전트는 늘 터미널 탭의 셸에서 뜬다.
 
-## 오케스트레이션 다이어그램
-
-아래 넷은 산문이 이미 말한 것을 **그림으로 다시 말하지 않는다** — 글로는 조립해야만
-보이는 것(축의 직교성, 소유 경계, 판단이 갈리는 분기, 타입 간 결속)만 담았다.
-
-### 축 — Run 은 계층의 레벨이 아니다
-
-```mermaid
-flowchart LR
-  subgraph SPACE["공간 계층 — 사람이 보는 것"]
-    W["Window"] --> P["Pane"] --> T["Tab"] --> TL["Tool<br/>PTY + 셸"]
-  end
-  subgraph AXIS["실행 축 — 기록이 아는 것"]
-    R["Run<br/>runs.json"] -- "members" --> M["Member<br/>role · brief · outcome"]
-  end
-  M -- "1 : 1 결속" --> TL
-```
-
-계층으로 만들면 "공간을 차지하지 않고 백그라운드로만 도는 팀"을 표현할 수 없다.
-투영(`dedicated-window` | `background` | `inline`)이 선택인 이유가 이것이다. Member 와
-Tool 의 1:1 결속은 보고 권한의 근거이기도 하다 — 한 도구는 열린 Run 하나에만 속한다.
-
-### 프로세스 경계 — 누가 무엇을 소유하는가
+## 프로세스 경계 — 누가 무엇을 소유하는가
 
 ```mermaid
 flowchart LR
@@ -638,8 +599,8 @@ flowchart LR
   end
   subgraph SRV["웹 서버 — otterminal"]
     API["HTTP · 채널(WS)"]
-    RS["run.Store<br/>runs.json"]
-    WM["worktree.Manager<br/>$OTTERMINAL_HOME/worktrees"]
+    TD["todo.Store<br/>todos.json"]
+    WM["worktree.Manager<br/>$OTTERMINAL_HOME/git-worktrees"]
     AD["agentadapter<br/>선언 테이블"]
     ACT["활동 상태<br/>working·waiting·idle·done"]
   end
@@ -657,8 +618,8 @@ flowchart LR
   PTY --> SH
   SH --> AG
   AG -- "훅: otterctl activity" --> ACT
-  SH -- "otterctl run / status / wait (HTTP)" --> API
-  API --> RS
+  SH -- "otterctl todo / status / wait (HTTP)" --> API
+  API --> TD
   API --> WM
   API --> AD
   ACT --> API
@@ -668,182 +629,6 @@ flowchart LR
 
 에이전트가 서버에 말을 거는 통로는 **도구 셸의 `otterctl` 하나**다. 상태의 원천은 훅이고,
 화면은 진단에만 쓴다.
-
-### 팀 한 바퀴 — 판단이 갈리는 두 분기
-
-```mermaid
-flowchart TD
-  A["otterctl new-window -n"] --> B["otterctl split-h N"]
-  B --> C["otterctl run start"]
-  C --> ISO{"--isolation ?"}
-  ISO -- "none (기본)" --> M["otterctl run member --brief -<br/>서버가 프리앰블 조립"]
-  ISO -- "per-run / per-member" --> G["조정자 cwd 로 저장소·base 확정"]
-  G --> GF{"git 저장소인가"}
-  GF -- "아니다" --> ERR["not_a_git_repo<br/>none 으로 낮추지 않는다"]
-  GF -- "맞다" --> WT["worktree 생성<br/>--no-track · branch.base 기록"]
-  WT --> M
-  M --> CD["격리면: send-input 'cd worktree'"]
-  CD --> L["otterctl run launch | send-input<br/>한 Bash 호출에서 병렬"]
-  L --> WAIT["otterctl wait --for ready"]
-  WAIT --> RC{"rc"}
-  RC -- "5 blocked" --> DIAG["read-screen 으로 진단"]
-  RC -- "4 timeout" --> CKPT["체크포인트 — 죽이지 않는다"]
-  DIAG --> WAIT
-  CKPT --> WAIT
-  RC -- "0 ready" --> K["otterctl msg 로 Kickoff"]
-  K --> WORK["멤버 작업"]
-  WORK --> REP["otterctl run report<br/>1회 · --outcome 필수"]
-  REP --> ST["otterctl run status"]
-  ST --> CL["otterctl run close"]
-  CL --> UN{"미보고 멤버"}
-  UN -- "있다" --> REFUSE["거부 + 목록<br/>--force 로만"]
-  UN -- "없다" --> CLEAN{"작업 트리"}
-  CLEAN -- "clean" --> RM["worktree 제거 · 브랜치 -d"]
-  CLEAN -- "dirty" --> KEEP["보존 + 잔여물 보고"]
-  CLEAN -- "--keep-worktrees" --> KEEPALL["전부 보존 (kept)"]
-  RM --> EXIT["/exit → close-tab"]
-  KEEP --> EXIT
-  KEEPALL --> EXIT
-  EXIT --> DONE["마지막 탭에서 전용 창 자동 소멸"]
-```
-
-기동부터 Kickoff 까지는 **하나의 어시스턴트 턴** 안에서 끝나야 한다. 그리고 `brief` 는
-기동 프롬프트에 실리므로 멤버는 뜨자마자 시작한다 — 팀원 간 협업 지시를 brief 에 담으면
-상대가 아직 없을 때 송신해 데드락이 된다.
-
-### 타입 — 세 패키지가 각자 하나씩만 안다
-
-```mermaid
-classDiagram
-  direction LR
-  class Store {
-    -dir string
-    -epoch string
-    +Load() error
-    +Start(StartOptions) Record
-    +AddMember(runID, MemberSpec) Member
-    +Report(senderToolID, ReportSpec) Member
-    +Close(runID, force) Record
-    +MarkWorktrees(runID, marks) error
-    +MemberByTool(toolID) Member
-  }
-  class Record {
-    +ID string
-    +Short string
-    +Objective string
-    +Projection projection
-    +Isolation isolation
-    +State state
-    +Epoch string
-    +CoordinatorToolID string
-    +WindowID string
-    +Repo string
-    +Base string
-    +WorktreeTargets() List~Worktree~
-  }
-  class Member {
-    +ID string
-    +Role string
-    +Agent string
-    +Brief string
-    +ToolID string
-    +TabID string
-    +State memberState
-    +Outcome outcome
-    +Summary string
-    +Reported() bool
-  }
-  class Worktree {
-    +Path string
-    +Branch string
-    +Base string
-    +Removed bool
-    +Residue string
-    +Detail string
-  }
-  class Manager {
-    -root string
-    -mu Mutex
-    -git Runner
-    +Resolve(cwd, base) Repo
-    +Create(Spec) error
-    +Remove(RemoveSpec) Result
-    +Rollback(Spec)
-    +BranchExists(repo, branch) bool
-    +Path(runSlug, leaf) string
-  }
-  class Result {
-    +Path string
-    +Branch string
-    +Removed bool
-    +Residue string
-    +Detail string
-  }
-  class Adapter {
-    +ID string
-    +DetectCmd string
-    +Launch List~string~
-    +ModelFlag string
-    +PromptInjection promptInjection
-    +ArgvSeparator string
-    +PolicyInjection PolicyInjection
-    +HookParse func
-    +Readiness Readiness
-    +ExitCommand string
-    +LaunchLine(model, prompt) string
-  }
-  class Server {
-    +Runs Store
-    +Worktrees Manager
-    +provisionRun(iso, cwd, base)
-    +provisionMember(rec, role)
-    +cleanupWorktrees(rec, keep) List~Result~
-    +deriveMemberState(m) memberState
-  }
-  Store "1" o-- "*" Record : 영속
-  Record "1" *-- "*" Member : members
-  Record "1" --> "0..1" Worktree : per-run 공유 트리
-  Member "1" --> "0..1" Worktree : per-member 전용 트리
-  Server --> Store : 기록
-  Server --> Manager : 파일시스템
-  Server --> Adapter : 기동·훅 파싱
-  Manager ..> Result : 정리 결과
-  Result ..> Worktree : MarkWorktrees 로 기록에 반영
-```
-
-`Worktree` 가 기록과 파일시스템의 접점이다 — 생성 시 경로·브랜치·base 를 받고, 정리 뒤에는
-`Removed`·`Residue` 가 채워져 `run status` 가 나중에도 잔여물을 말한다.
-
-### 상태 — 무엇이 권위인가
-
-```mermaid
-stateDiagram-v2
-  direction LR
-  [*] --> open : run start
-  open --> closed : run close (미보고 없음 · 또는 --force)
-  open --> aborted : 서버 재기동 · epoch 펜싱
-  closed --> [*]
-  aborted --> [*]
-```
-
-```mermaid
-stateDiagram-v2
-  direction LR
-  [*] --> starting : run member
-  starting --> ready : 훅 idle/done
-  ready --> working : 훅 working
-  working --> waiting : 훅 Notification (권한 대기)
-  waiting --> working : 사람이 응답
-  working --> done : run report --outcome succeeded
-  working --> failed : run report --outcome failed
-  starting --> lost : 도구 사망
-  working --> lost : 도구 사망
-  done --> [*]
-  failed --> [*]
-```
-
-멤버 상태는 대부분 조회 시점에 파생되고, **보고는 기록이 관측을 이긴다** — 보고를 마친
-멤버는 프롬프트로 돌아가 유휴가 되어도 `done` 이다. `waiting` 은 준비완료가 아니다.
 
 ## 에이전트 어댑터 레지스트리 (`rust/crates/shared/agentadapter`)
 
@@ -859,7 +644,7 @@ stateDiagram-v2
 알 수 없는 에이전트 id 는 **명확한 오류**다. 기본 에이전트로 조용히 폴백하지 않는다.
 예외는 `otterctl activity <agent>` 하나 — 에이전트 훅으로 도므로 비0 종료가 사용자의
 도구 호출을 막는다. 그 경로만 stderr 로 말하고 rc=0 을 지키며, 기록에 들어가는
-통로(`run member` · `POST /api/runs/members`)는 rc=2 / 400 으로 거부한다.
+통로는 rc=2 / 400 으로 거부한다.
 
 **검증 대상은 Claude Code 다.** codex 선언은 유지하되 best-effort 이며, 확인하지
 못한 값(모델 플래그·종료 지시·위치 인자 프롬프트)은 추측해 채우지 않고 비워 둔다 —
@@ -876,72 +661,24 @@ stateDiagram-v2
 깨지며, 그것은 옛 team 스킬(지금은 지워졌다)에서 `╭─`·`Thinking...` fingerprint 를 없앤 이유와 같은
 취약성이다.
 
-## 멤버 프리앰블 (`rust/crates/webserver/domain/run/src/preamble.rs`)
+## 사용자 worktree (`rust/crates/webserver/domain/worktree`)
 
-멤버 기동 시 주입하는 역할·프로토콜 지시문이며 **평문**이다. 구조화 페이로드가
-아니라, 실제 실행할 `otterctl` 예제에 Run·Member uuid 를 박아 넣은 텍스트를
-`send-input` 으로 붙여넣는다. 행동 규칙은 **각 예제 바로 위**에 둔다 — LLM 독자는
-예제에 정박하고 뒤따르는 산문은 훑는다.
+Git 창의 Worktrees 탭이 쓴다. 자동으로 만드는 worktree 는 없다. 맡긴 에이전트를 다른 폴더에서 돌리려면 맡기는
+쪽이 worktree 를 만들어 `otterctl todo delegate --cwd` 로 준다(FR-TDO-86).
 
-**조립 주체는 서버다.** 멤버 생성 시점에 Run·Member uuid·조정자·worktree 를 이미
-전부 알고 있어 조정자가 uuid 를 옮겨 적을 일이 없고, 프리앰블에 적힌 규칙은 서버가
-실제로 강제하는 계약(1회 보고·outcome 필수·발신자 정체 권한)의 문장화라 강제 코드와
-같은 패키지에 있어야 갈라지지 않는다. 역할 본문(`--brief`)만 정책이라 스킬이 넣고
-서버가 합성한다.
+생성은 `git worktree add --no-track -b <branch> <path> [<base>]` 다. `--no-track` 이 핵심이다 — base 의
+upstream 을 물려받으면 push 전에 `git status` 가 "behind by N" 을 오보한다. 대신 `push.autoSetupRemote` 를 걸고,
+생성 base 를 `branch.<name>.base` 에 남긴다. 인자의 검증과 argv 는 `Manager::add_spec` 이 내고, 실행은 git 잡이 한다.
 
-`brief` 는 Member 레코드에 영속한다. 프리앰블이 **재조회 가능**해야 하기 때문이다 —
-붙여넣기가 실패했거나 조정자가 컨텍스트를 잃어도 `GET /api/runs/preamble?member=`
-가 같은 텍스트를 다시 만든다.
+제거는 `Manager::remove_listed` 하나다. `git worktree list` 에 main 이 아닌 항목으로 **등록된 경로만** 지운다.
+dirty 면 사용자가 강제할 때만 지우고, 브랜치는 `-d`(병합된 것만)로 지운다. 지우지 못한 것은 **잔여물로
+보고**한다. 앞 판의 Run 이 `$OTTERMINAL_HOME/worktrees/` 에 만든 worktree 도 여기서 지울 수 있다.
 
-CLI(`otterctl run launch`)가 하는 일은 그 평문을 어댑터가 선언한 기동 방식으로 감싸는
-것뿐이다. 프롬프트는 **홑따옴표**로 감싼다 — 큰따옴표 + 역슬래시 이스케이프는
-`"`·`$`·백틱·`\` 를 각각 처리해야 하고 하나만 빠져도 셸이 본문을 전개한다.
-`promptInjection` 이 `argv` 가 아니면 기동줄에 프롬프트를 싣지 않고, 호출자가
-준비완료를 기다렸다 따로 붙여넣는다.
-
-멤버를 띄우는 순서는 **셋이고 건너뛸 수 없다** — `run launch` → `wait --for ready`
-→ Kickoff(`msg`). 2를 건너뛰면 에이전트가 아직 뜨지 않아 첫 지시가 셸에 텍스트로
-찍히고 증발한다. 준비완료는 화면 모양이 아니라 훅 상태로 판정한다.
-
-기동줄은 **손으로 조립하지 않는다.** `otterctl run launch` 가 어댑터 선언을 반영해
-만든다 — 권한 사전 허용(`--allowedTools "Bash(otterctl:*)"`)이 빠지면 멤버가 첫 보고
-명령에서 승인 대기에 걸리고, 인자 구분자(`--`)가 빠지면 가변 인자 플래그가 프리앰블을
-삼켜 빈 프롬프트로 뜬다. 둘 다 실제 팀을 띄워 밟은 결함이며, 스킬이 기동줄을
-직접 쓰지 못하게 `rust/crates/shared/runtime` 의 계약 테스트가 막는다.
-
-## worktree 격리 (`rust/crates/webserver/domain/worktree`)
-
-격리는 **Run 단위 선택**이고 기본은 `none` 이다. "독립 태스크·병렬 실행·편의"는
-격리 사유가 아니다 — 신뢰 채널 협업 토폴로지 일부는 **파일 공유를 전제**하므로
-격리하면 오히려 깨진다. `per-run` 은 Run 전체가 트리 하나를 공유하고 `per-member`
-는 멤버마다 하나다.
-
-생성은 `git worktree add --no-track -b <branch> <path> [<base>]` 다. `--no-track`
-이 핵심이다 — base 의 upstream 을 물려받으면 push 전에 `git status` 가 "behind by
-N" 을 오보한다. 대신 `push.autoSetupRemote` 를 걸고, 생성 base 를
-`branch.<name>.base` 에 남긴다(나중에 "이 브랜치가 무엇에서 갈라졌나"를 물을 유일한
-근거). 저장소와 base 는 **조정자의 cwd** 에서 확정한다 — 서버의 cwd 가 아니므로
-`otterctl run start` 가 실어 보낸다. git 저장소가 아니면 **명확히 실패**하며, 조용히
-`none` 으로 낮추지 않는다.
-
-경로·브랜치는 uuid 에서 파생하고 **재사용하지 않는다** — 에이전트 CLI 는 대화
-이력을 cwd 로 키잉하므로 지워진 경로를 다시 쓰면 새 멤버가 남의 이력을 물려받는다.
-조각은 `short`(앞 8자)가 아니라 `run::path_slug`(앞 8 + 뒤 8)다: uuid v7 의 앞 48비트는
-밀리초 타임스탬프라 **같은 기간에 열린 Run 은 전부 같은 short 를 갖는다.**
-
-정리는 `run close` 가 한다. **clean 한 트리만 지우고 브랜치는 `-d`(머지된 것만)로
-지운다.** dirty 면 지우지 않고 **잔여물로 보고**한다 — 사용자 작업의 조용한 삭제는
-금지다. `-D` 는 생성 실패의 롤백에서만 쓴다(사용자 작업이 없다는 것이 확실한 경우).
-정리 대상은 **Run 레코드에 등록된 것뿐**이며, 같은 루트 아래에 사용자가 만든 트리가
-있어도 건드리지 않는다. 제거 전에 경로가 실제로 `$OTTERMINAL_HOME/worktrees/` 아래인지
-확인하고, 저장소 자신·파일시스템 루트·`..` 이탈은 거부한다. 정리 결과는 레코드에
-영속되므로 `run status` 가 나중에도 잔여물을 말한다.
-
-worktree 조작은 **직렬화**한다. 공용 common-dir 을 건드려 병렬 팬아웃에서 경합한다.
+worktree 조작은 **직렬화**한다. 공용 common-dir 을 건드려 동시에 돌면 경합한다.
 
 ## 에이전트 플러그인 (`rust/crates/shared/runtime/assets/agentplugin`)
 
-> 개정 (2026-11-22, 코드 기준 정정) — 이전: 이 절은 스킬 둘(`team`·`workflow`, `agentplugin/skills`)을 적었다 / 새: 스킬은 `a3f45d86`(`ISSUE_AGENT_TREE_SRS`)에서 지워졌고, 플러그인은 슬래시 명령 둘만 싣는다 / 이유: 문서가 지운 자산을 가리켰다.
+> 개정 (2026-11-22, 코드 기준 정정) — 이전: 이 절은 스킬 둘(`team`·`workflow`, `agentplugin/skills`)을 적었다 / 새: 스킬은 `a3f45d86`(`ISSUE_AGENT_TREE_SRS`)에서 지워졌고, 플러그인은 슬래시 명령만 싣는다 / 이유: 문서가 지운 자산을 가리켰다.
 
 플러그인은 `rust/crates/shared/runtime/src/assets.rs` 가 `include_bytes!` 로 바이너리에 싣고, 에이전트 세션에
 `--plugin-dir` 로 세션 스코프 주입된다. 사용자의 `~/.claude` 를 건드리지 않는다. **정책만 담고
@@ -949,7 +686,6 @@ worktree 조작은 **직렬화**한다. 공용 common-dir 을 건드려 병렬 �
 
 | 명령 | 파일 | 근거 |
 |---|---|---|
-| `/otterminal:issue-tree` | `agentplugin/commands/issue-tree.md` | 이슈 트리를 따라 에이전트를 세운다 — `ISSUE_AGENT_TREE_SRS`·`ISSUE_TREE_OPS_SRS`·`ISSUE_TREE_CLOSE_SRS` |
 | `/otterminal:migration` | `agentplugin/commands/migration.md` | 맥락이 찬 세션의 일을 다음 세션으로 넘긴다 — `M10_SRS` FR-M10-6 |
 
 `commands/` 의 `.md` 는 **전부 슬래시 명령이 된다.** 그래서 그 디렉터리에는 frontmatter 의
@@ -1014,7 +750,7 @@ JSON 키의 사전순이라 종전 map 부호화와 **바이트가 같다** (`to
 | `notify` | WS 의 키 입력·리사이즈를 응답 없는 `input`·`resizenotify` 로 | `write`·`resize` RPC |
 | `busymany` | 도구 N 개의 busy 를 RPC 한 번으로 | busy 를 하나씩 |
 | `snapnotfound` | 없는 도구의 snapshot 을 `CODE_NOT_FOUND` 로 — WS 연결당 RPC 1 | 존재 확인 list 를 먼저 |
-| `shellprobe` | Run 복구의 셸 판정 — 프로세스 표를 한 번 읽어 `idle`·`busy`·`here`·`elsewhere`·`unknown` (RUN_RECOVERY_SRS FR-RRC-10) | 늘 `unknown` |
+| `shellprobe` | 세션 이어가기의 셸 판정 — 프로세스 표를 한 번 읽어 `idle`·`busy`·`here`·`elsewhere`·`unknown` (RUN_RECOVERY_SRS FR-RRC-10) | 늘 `unknown` |
 | `screen` | 화면 상태(PERF M2) — 이 기능 이름 하나로 메서드 여섯을 받는다. `screen`: 데몬 에뮬레이터(`termstate`)가 화면 + 기록 N 행을 ANSI 스냅숏으로 내고, 이어 보낼 출력 오프셋 `end`·크기·대체 화면·첫 기록 줄 번호·cwd 를 함께 준다 (FR-TRM-4, D-18). `screentext`: 화면 상태의 글자 — read-screen (FR-TRM-8, D-22). `history`: 줄 저장소의 기록 구간 `{from, top, lines}` — 위로 받기 (FR-TRM-5). `screenconfig`: 기록 줄 수 `historyLines`(1,000~200,000, D-25). `seat`: 답장 좌석을 쥐고 놓는다 — 연결마다 세고 연결이 끊기면 그 연결이 쥔 것을 놓는다. 쥔 수가 0 이면 데몬이 DA·DSR·커서 위치 질의에 답한다 (D-23). `search`: 줄 저장소 검색 — 번호 `before` 앞의 줄을 새 줄부터 (D-21) | 없음 — 인계 판 2 의 데몬만 쓴다(D-27, PERF 2.9). 서버는 기능 이름을 확인하지 않고 부른다 |
 
 정상 상태에 RPC 가 없으므로, 받되 답하지 않는 데몬은 RPC 시한(FR-14)으로 잡히지 않는다. 서버가

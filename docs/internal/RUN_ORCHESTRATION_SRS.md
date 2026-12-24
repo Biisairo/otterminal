@@ -1,6 +1,7 @@
 # SRS: Run 오케스트레이션 — 실행 기록·상태 계약·에이전트 어댑터·worktree 격리 — IEEE 29148
 
 > **문서 상태**: 승인·구현완료
+> **개정(2026-12-24)**: Run 과 이슈 트리의 절은 폐기다(`RUN_REMOVAL_SRS`). 살아 있는 것은 상태 · 대기 계약(FR-STA), 에이전트 어댑터, worktree 의 안전 규칙(FR-WKT)이다
 
 ## 1. 개요 (Introduction)
 

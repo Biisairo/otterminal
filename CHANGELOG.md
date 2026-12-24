@@ -16,6 +16,12 @@
 - `otterctl wait --for done` 은 상대의 턴이 중단되면 종료 코드 6 으로 곧바로 끝납니다. 이전에는 시간 초과(4)까지 기다리거나 `blocked`(5)로 끝났습니다.
 - **서브에이전트의 모델과 맥락 사용량을 `subagentStatusLine` 대신 주입한 mod 로 읽습니다.** `otterctl subagent-statusline` 은 없어졌습니다. 직접 등록한 `subagentStatusLine` 은 Claude Code 가 그대로 실행합니다. 갱신 전에 띄운 claude 와 mod 를 모르는 옛 claude 에서는 이 값이 보이지 않습니다.
 
+### 지움
+
+- **Run 과 이슈 트리를 지웠습니다.** `otterctl run`·`otterctl issue`·`/otterminal:issue-tree`·`/api/runs*`, 작업 패널의 `Run` 탭과 단축키 `Ctrl+Shift+O`, issue-tree 설정이 없습니다. 여러 에이전트에게 일을 나눌 때는 할 일 맡기기(`otterctl todo delegate`)를 씁니다.
+- **서버가 시작할 때 옛 Run 기록(`runs.json` 과 백업 세대)을 지웁니다. 되돌릴 수 없습니다.** 남기려면 갱신하기 전에 `otterminal backup` 을 하세요. Run 이 만든 worktree 와 브랜치는 그대로 두며 Git 창에서 지울 수 있습니다.
+- 돌고 있던 멤버의 에이전트는 끄지 않습니다. 탭에 있던 것은 보통 탭으로, 탭 없이 돌던 것은 백그라운드 도구로 남습니다.
+
 ### 고침
 
 - 중단한 claude 가 `작업 중` 이나 `기다림` 으로 남던 것을 고쳤습니다. 이제 `멈춤` 으로 보이고 `사용자가 중단함` 을 적습니다. Claude Code 2.1.335 이상에서 동작합니다.

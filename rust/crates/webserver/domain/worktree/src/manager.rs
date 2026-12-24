@@ -1,10 +1,10 @@
-//! Manager — 생성·조회·되돌리기와 안전 가드 (worktree.go).
+//! Manager — 생성 인자·조회와 안전 가드 (worktree.go).
 
 use std::sync::Arc;
 use std::time::Duration;
 
+use otter_gocompat::filepath;
 use otter_gocompat::strconv::quote;
-use otter_gocompat::{filepath, oserr};
 use otter_webserver_domain_git_core::{
     self as core, BoxFut, Ctx, MANAGER_WRITE_TIMEOUT, Service as GitService, unguarded_text_runner,
 };
@@ -13,13 +13,11 @@ use serde::Serialize;
 use crate::error::{Error, Failure, Kind};
 use crate::lock::{RepoLock, lock_repo};
 use crate::naming::{safe_segment, valid_ref};
-use crate::parse::{Entry, normalize_git_path, parse_worktree_list};
+use crate::parse::{Entry, parse_worktree_list};
 
 /// git 한 번의 상한이다 (WORKTREE_ADD_TIMEOUT_MS 기본 180초). 호출자 ctx 의 마감이 더 짧으면
 /// 그것이 이긴다.
 pub(crate) const OP_TIMEOUT: Duration = MANAGER_WRITE_TIMEOUT;
-/// worktree 상위 디렉터리의 권한 (Go `os.MkdirAll(filepath.Dir(s.Path), 0o755)`).
-const PARENT_DIR_PERM: u32 = 0o755;
 
 /// 실행 기록에 남는 사유다 (GIT_EXEC_UNIFY_SRS FR-GXU-1).
 pub const UNGUARDED_REASON: &str = "worktree 도메인 — 화이트리스트가 argv[0] 으로 키잉되어 list 와 add 를 가를 수 없다 (FR-GIT-246)";
@@ -31,7 +29,7 @@ pub type Runner =
 
 /// 이 패키지의 유일한 git 실행이다 (FR-GXU-7). 인가는 이 패키지가 진다 — core 의 화이트리스트를
 /// 지나지 않는다. svc 가 없으면 기록 없이 돈다 (FR-GXU-4).
-pub fn git_runner(svc: Option<Arc<GitService>>) -> Runner {
+fn git_runner(svc: Option<Arc<GitService>>) -> Runner {
     let inner = unguarded_text_runner(svc, OP_TIMEOUT, UNGUARDED_REASON, str::trim);
     Arc::new(move |ctx, dir, args| {
         let fut = inner(ctx, dir, args);
@@ -59,13 +57,6 @@ pub async fn exec_git(ctx: &Ctx, dir: &str, args: &[&str]) -> Result<String, Fai
 
 fn to_owned(args: &[&str]) -> Vec<String> {
     args.iter().map(|s| (*s).to_owned()).collect()
-}
-
-/// 조정자 cwd 에서 확정한 저장소와 base 다.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-pub struct Repo {
-    pub root: String,
-    pub base: String,
 }
 
 /// worktree 하나의 생성 인자다.
@@ -131,7 +122,8 @@ impl Manager {
     }
 
     /// 잠금 대기 상한이다. 기본은 180초다.
-    pub fn with_lock_wait(mut self, d: Duration) -> Self {
+    #[cfg(test)]
+    pub(crate) fn with_lock_wait(mut self, d: Duration) -> Self {
         self.lock_wait = d;
         self
     }
@@ -154,124 +146,13 @@ impl Manager {
         lock_repo(ctx, lock_key_of(key, repo), self.lock_wait).await
     }
 
-    /// worktree 경로를 식별자에서 파생한다 (FR-WKT-3): `<root>/<run.short>/<member.short>`.
-    pub fn path(&self, run_short: &str, leaf: &str) -> String {
+    /// worktree 경로를 이름에서 파생한다 (FR-WKT-3): `<root>/<bucket>/<leaf>`.
+    pub fn path(&self, bucket: &str, leaf: &str) -> String {
         filepath::join(&[
             self.root.clone(),
-            safe_segment(run_short, "run"),
+            safe_segment(bucket, "run"),
             safe_segment(leaf, "member"),
         ])
-    }
-
-    /// 격리 Run 이 설 수 있는지 판정한다 (FR-WKT-5/11). 실패는 명확한 오류다.
-    pub async fn resolve(&self, ctx: &Ctx, cwd: &str, base: &str) -> Result<Repo, Error> {
-        if cwd.trim().is_empty() {
-            return Err(Error::new(Kind::NotRepo, "조정자의 cwd 를 알 수 없다"));
-        }
-        if !filepath::is_abs(cwd) {
-            return Err(Error::new(
-                Kind::NotRepo,
-                format!("cwd 는 절대 경로여야 한다: {}", quote(cwd)),
-            ));
-        }
-        if !base.is_empty() {
-            valid_ref(base)?;
-        }
-        // FR-OPT-7-3: toplevel 과 base 를 한 번에 묻는다. 실패하면 그때만 toplevel 을 다시 묻는다.
-        let rev = format!("{base}^{{commit}}");
-        let argv: Vec<&str> = if base.is_empty() {
-            vec![
-                "rev-parse",
-                "--show-toplevel",
-                "HEAD",
-                "--abbrev-ref",
-                "HEAD",
-            ]
-        } else {
-            vec!["rev-parse", "--show-toplevel", "--verify", "--quiet", &rev]
-        };
-        let out = match self.git(ctx, cwd, &argv).await {
-            Ok(o) => o,
-            Err(f) => {
-                if f.err.is(Kind::GitMissing) {
-                    return Err(f.err);
-                }
-                self.repo_top(ctx, cwd).await?;
-                if !base.is_empty() {
-                    return Err(Error::new(
-                        Kind::UnsafeArgument,
-                        format!("base 를 찾을 수 없다: {}", quote(base)),
-                    ));
-                }
-                return Err(Error::new(
-                    Kind::NotRepo,
-                    format!("HEAD 를 확인할 수 없다 (커밋이 없는 저장소인가): {}", f.err),
-                ));
-            }
-        };
-        let lines: Vec<&str> = out
-            .split('\n')
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .collect();
-        let not_repo = || Error::new(Kind::NotRepo, format!("{cwd} 는 git 저장소가 아니다"));
-        let Some(first) = lines.first() else {
-            return Err(not_repo());
-        };
-        let top = top_of(first);
-        if top.is_empty() {
-            return Err(not_repo());
-        }
-        let mut base = base.to_owned();
-        if base.is_empty() {
-            if lines.len() != 3 {
-                return Err(Error::new(
-                    Kind::NotRepo,
-                    format!(
-                        "HEAD 를 확인할 수 없다: rev-parse 가 {} 줄을 줬다",
-                        lines.len()
-                    ),
-                ));
-            }
-            // FR-WKT-5: 기본 base 는 HEAD 의 이름, 분리 HEAD 면 커밋이다.
-            base = if lines[2] == "HEAD" {
-                lines[1].to_owned()
-            } else {
-                lines[2].to_owned()
-            };
-        }
-        Ok(Repo { root: top, base })
-    }
-
-    async fn repo_top(&self, ctx: &Ctx, cwd: &str) -> Result<String, Error> {
-        let not_repo = || Error::new(Kind::NotRepo, format!("{cwd} 는 git 저장소가 아니다"));
-        match self.git(ctx, cwd, &["rev-parse", "--show-toplevel"]).await {
-            Ok(out) => {
-                let top = top_of(&out);
-                if top.is_empty() {
-                    Err(not_repo())
-                } else {
-                    Ok(top)
-                }
-            }
-            Err(f) if f.err.is(Kind::GitMissing) => Err(f.err),
-            Err(_) => Err(not_repo()),
-        }
-    }
-
-    /// worktree 를 만든다 (FR-WKT-2): `git worktree add --no-track -b <branch> <path> [<base>]`.
-    /// Branch 가 비면 Base 를 그대로 체크아웃한다 (FR-GIT-242).
-    pub async fn create(&self, ctx: &Ctx, s: &Spec) -> Result<(), Error> {
-        let spec = self.add_spec(s)?;
-        let _lock = self.lock(ctx, &s.lock_key, &s.repo).await?;
-        let parent = filepath::dir(&s.path);
-        if let Err(e) = oserr::mkdir_all(&parent, PARENT_DIR_PERM) {
-            return Err(Error::other(oserr::go_error_string(&e)));
-        }
-        let argv: Vec<&str> = spec.argv.iter().map(String::as_str).collect();
-        self.git(ctx, &s.repo, &argv).await.map_err(|f| f.err)?;
-        self.configure(ctx, s).await;
-        Ok(())
     }
 
     /// `git worktree add` 의 검증과 argv 다 — 실행하지 않는다 (REPO_FIX 01 §5.6).
@@ -331,27 +212,6 @@ impl Manager {
             .is_ok()
     }
 
-    /// 생성 실패의 되돌리기 전용이다 (FR-WKT-8). 여기서만 -D 를 쓴다. 잠금을 얻지 못하면
-    /// 되돌리지 않는다.
-    pub async fn rollback(&self, ctx: &Ctx, s: &Spec) {
-        if self.check_path(&s.path).is_err() || s.repo.trim().is_empty() {
-            return;
-        }
-        let Ok(_lock) = self.lock(ctx, &s.lock_key, &s.repo).await else {
-            return;
-        };
-        let _ = self
-            .git(ctx, &s.repo, &["worktree", "remove", "--force", &s.path])
-            .await;
-        let _ = self.git(ctx, &s.repo, &["worktree", "prune"]).await;
-        if valid_ref(&s.branch).is_ok() {
-            let _ = self.git(ctx, &s.repo, &["branch", "-D", &s.branch]).await;
-        }
-        if std::fs::metadata(&s.path).is_ok() {
-            let _ = std::fs::remove_dir_all(&s.path);
-        }
-    }
-
     /// repo 의 worktree 전부다 (FR-GIT-240) — main 도 포함한다. 이 명령을 실행하는 자리는
     /// 여기 하나뿐이다 (FR-GIT-246).
     pub async fn list(&self, ctx: &Ctx, repo: &str) -> Result<Vec<Entry>, Error> {
@@ -402,9 +262,4 @@ pub(crate) fn check_abs_path(p: &str) -> Result<(), Error> {
         return Err(Error::new(Kind::UnsafePath, "파일시스템 루트"));
     }
     Ok(())
-}
-
-/// git 이 준 toplevel 을 OS 형태로 옮긴다 (FR-WTP-3).
-fn top_of(line: &str) -> String {
-    normalize_git_path(line.trim())
 }

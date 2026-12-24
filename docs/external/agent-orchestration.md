@@ -21,36 +21,29 @@ Otterminal 은 도구(터미널 탭) 안에서 도는 에이전트가 워크스�
 ## 명령
 
 otterminal 이 띄운 터미널의 Claude Code 세션에서 슬래시 명령으로 씁니다. 명령은 *"사람이
-부를 때만"* 돕니다 — 둘 다 자동으로 트리거되면 안 되는 일입니다(`M10_SRS` FR-M10-6 ·
-`ISSUE_AGENT_TREE_SRS` D-IAT-1).
+부를 때만"* 돕니다(`M10_SRS` FR-M10-6).
 
 | 명령 | 역할 |
 |------|------|
 | `/otterminal:migration` | 지금 세션의 일을 다음 세션으로 넘긴다 |
-| `/otterminal:issue-tree <이슈>` | 이슈 트리를 따라 에이전트를 세운다 — 진행 중인 경로에만, 사슬은 탭·병렬은 새 window, 트리 하나는 window 그룹 하나 |
 
-> 이전 버전의 `/otterminal:team` · `/otterminal:workflow` 스킬은 지워졌습니다(쓰이지 않았다).
-> 그 스킬이 쓰던 `otterctl run`(Run 기록 · worktree · 대시보드)은 남아 있고 `issue-tree` 가 씁니다.
+### 여러 에이전트에게 일 나누기 — 할 일 맡기기
 
-### `issue-tree` 가 이슈에 닿는 규칙
+에이전트마다 할 일 목록(Todo)이 하나 있습니다. 에이전트는 자기 목록의 항목을 다른 에이전트에게 맡깁니다.
 
-`/otterminal:issue-tree` 는 GitHub 이슈를 읽고 쓰고 닫습니다. 그래서 이슈에 닿기 전에 늘 권한과 설정을 확인합니다.
-읽기·하위 이슈 만들기·코멘트·보드 옮기기·라벨 바꾸기·닫기가 모두 이 규칙을 따릅니다.
+```bash
+otterctl todo add "결제 API 오류 응답 정리"
+otterctl todo delegate <항목 id> --rev <N> [--cwd <폴더>]
+```
 
-- **0. 접근 확인** — 발사대는 그룹·window·Run 을 만들기 **전에** 지금 `gh` 계정, 저장소 권한(`viewerPermission`),
-  토큰 범위, 루트 이슈의 설정을 보여 주고 사용자에게 한 번 확인받습니다. 권한이 `WRITE` 미만이면 아무것도 만들지
-  않고 멈춥니다. 프로젝트 규약이 보드를 쓰는데 토큰에 `project` 범위가 없을 때도 같습니다.
-- **권한** — 노드는 처음 다루는 저장소마다 권한을 봅니다. 쓰기가 권한·인증으로 거절되면 다시 시도하거나 우회하지
-  않습니다. 멈추고 사용자에게 묻습니다.
-- **설정 점검** — 세션 시작·하위 이슈 만들기·하위 열기·닫기 때 어사인·라벨·마일스톤·엮인 프로젝트를 점검합니다.
-  기준은 프로젝트 규약이고, 규약이 없으면 부모 이슈와 같게 둡니다. 정해지는 값은 고치고 그 이슈에 코멘트를
-  남깁니다. 정할 수 없으면 묻습니다.
-- **어사인은 그 일을 하는 사람입니다.** 이 트리가 진행하는 이슈면 지금 계정을, 다른 사람이 할 일이면 그 사람을
-  어사인합니다. 다른 사람만 어사인된 이슈를 가져오면 나를 더할지 묻습니다.
-- **세션 시작 점검** — 노드는 세션을 시작할 때마다(부모가 연 세션도, 승계로 들어온 세션도) 자기 이슈의 상태를
-  확인합니다. 프로젝트 보드의 필수 필드가 비었으면 채웁니다. 보드 이름과 필수 필드는 그 저장소의 지시 문서가 정합니다.
+- 자기 칸에 새 탭이 열리고 claude 가 그 항목을 받아 시작합니다. 권한 확인은 보통 claude 와 같습니다.
+- 맡은 에이전트가 항목을 `완료` 로 바꾸면 결과가, `막힘` 으로 바꾸면 이유가 맡긴 항목에 적히고 맡긴 에이전트에게 전해집니다.
+- 맡은 탭이 닫히거나 에이전트가 끝나면 맡긴 항목은 이유와 함께 `막힘` 이 됩니다. 자동으로 다시 맡기지 않습니다.
+- 동시에 같은 파일을 고칠 일이면 맡기는 쪽이 worktree 를 만들어 `--cwd` 로 줍니다. 자동으로 만들지 않습니다.
 
-이 규칙은 otterminal 이 띄우는 명령 문서에 들어 있습니다. 새 판으로 바꾼 뒤 otterminal 을 다시 시작하면 적용됩니다.
+> 이전 버전의 Run(`otterctl run`)과 이슈 트리(`/otterminal:issue-tree`, `otterctl issue`)는 지워졌습니다.
+> 여러 에이전트 작업은 할 일 맡기기 하나로 합니다. 옛 Run 기록(`runs.json`)은 서버가 시작할 때 지웁니다.
+> Run 이 만든 worktree 와 브랜치는 남으며, Git 창의 Worktrees 탭에서 지울 수 있습니다.
 
 ### 맥락 기준 migration — 고정 문턱이 아니라 판단
 
@@ -67,11 +60,6 @@ otterminal 이 띄운 터미널의 Claude Code 세션에서 슬래시 명령으�
 
 - **일반 세션** — 맥락 훅(`otterctl ctx-hook`)이 이 규칙으로 알립니다. 설정 `migrationHook` 은 **기본 끔**이므로
   설정 ▸ 터미널 에서 켜야 합니다. 기준은 `migrationHookCtxPct`(기본 50)입니다.
-- **issue-tree 노드** — 안전 지점(하위가 끝났을 때, 잎은 한 단계를 커밋한 뒤)에서 같은 규칙으로 판단합니다. 기준은
-  배정의 맥락 기준(`--ctx`, 없으면 `issueTreeCtxPct`)이고, `issueTreeMigration` 은 기본 켬입니다. 맥락 훅은
-  issue-tree 노드를 건너뜁니다.
-- 조율하는 세션(발사대)이 넘길 때는 `/otterminal:migration` 이 `otterctl run coordinate` 로 조율 자리를 넘기고,
-  서버가 루트 노드에 새 주소를 알립니다.
 
 ## 에이전트가 쓰는 `otterctl` 명령
 
@@ -87,16 +75,12 @@ otterminal 이 띄운 터미널의 Claude Code 세션에서 슬래시 명령으�
 | `otterctl msg --to <uuid>` | 다른 **에이전트**에게 신뢰 채널로 메시지 |
 | `otterctl split-h/split-v/new-tab/new-window/close-tab/rename-tab/…` | 레이아웃 조작 |
 | `otterctl open-editor --at <uuid> <파일>` | 편집기 탭 열기 |
-| `otterctl run …` | Run(오케스트레이션) — 시작·멤버·보고·상태·정리. **목록은 [commands.md](./commands.md) 가 갖습니다** |
-
-`otterctl run` 계열을 여기 베끼지 않는 이유는 그것이 낡는 자리이기 때문입니다 —
-`commands.md` 는 `scripts/check-commands-docs.sh` 가 `otterctl` 과 양방향으로 대조하므로
-**그쪽이 진실**이고 이 문서는 가리키기만 합니다.
+| `otterctl todo …` | 할 일 목록 읽기·고치기·맡기기. **옵션은 [commands.md](./commands.md) 가 갖습니다** |
 
 긴 본문은 위치 인자 대신 stdin 으로 넘깁니다 (heredoc 종료자는 줄 맨 앞에):
 
 ```bash
-otterctl msg --to "$MEMBER_UUID" - <<'MSG'
+otterctl msg --to "$AGENT_UUID" - <<'MSG'
 여러 줄
 지시문
 MSG
@@ -136,7 +120,6 @@ bin/
 └── agent-plugin/                       # 에이전트 명령 (--plugin-dir 로 주입)
     ├── .claude-plugin/plugin.json
     ├── commands/migration.md           # 슬래시 명령 (자동 트리거되지 않는다)
-    ├── commands/issue-tree.md
     └── hooks/hooks.json                # SessionStart → otterctl agent-context
 ```
 

@@ -213,9 +213,9 @@ Claude Code·Codex 같은 에이전트를 터미널에서 돌릴 때, **보고 �
 교체합니다(macOS·Linux). 돌고 있는 데몬이 교체를 모르는 옛 판이면 한 번은
 `otterminal start --refresh-daemon` 으로 새로 띄워야 합니다(터미널 세션을 잃습니다).
 
-`otterctl run` 이나 `/otterminal:issue-tree` 로 여러 에이전트를 묶어 돌리면 작업 패널의 `Run`
-탭(`Ctrl+Shift+O`)에서 이슈 트리를 봅니다. `Cmd+휠`(Windows·Linux 는 `Ctrl+휠`)로
-줌하고 끌어서 옮깁니다.
+**에이전트마다 할 일 목록이 있습니다.** 탭이나 에이전트 카드의 메뉴에서 `할 일` 을 고르면 목록이 탭으로
+열립니다. 에이전트와 함께 고치고, 에이전트는 항목을 새 탭의 다른 에이전트에게 맡기고 결과를 돌려받습니다 —
+자세히는 [할 일](docs/external/features.md#할-일-todo).
 
 **휴대폰의 Telegram 으로도 알림을 받을 수 있습니다 (실험 기능).** 설정 → Telegram 에서
 봇 token 을 넣고 `/pair` 로 계정을 등록하면, PC 알람이 울릴 때 휴대폰에도 알림이 갑니다.
@@ -332,7 +332,7 @@ UI 는 **한국어(`ko`)와 영어(`en`)** 로 나오고 기본은 한국어입�
 | 탭 이동 | `Ctrl+Tab` · `Ctrl+Shift+Tab` |
 | 분할 칸 이동 | `Ctrl+Shift+←↑↓→` |
 | 터미널 검색 | `Ctrl+F` (맥은 `Cmd+F`) |
-| 작업 패널 · 그 안의 백그라운드 도구 · Run | `Ctrl+Shift+A` · `Ctrl+Shift+B` · `Ctrl+Shift+O` |
+| 작업 패널 · 그 안의 백그라운드 도구 | `Ctrl+Shift+A` · `Ctrl+Shift+B` |
 | 창 슬롯 더하기 · 빼기 | `Ctrl+Shift+S` · `Ctrl+Shift+X` |
 | 목록 패널 탭 (창 · 저장소 · 채팅) | `Ctrl+Shift+1` · `2` · `3` |
 | 내부 새로고침 | `Ctrl+Shift+K` |

@@ -35,7 +35,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [CODEMIRROR_MIGRATION_SRS.md](./CODEMIRROR_MIGRATION_SRS.md) | **편집기 엔진 교체 — 옛 편집기 엔진에서 CodeMirror 6 으로** (IEEE 29148, `FR-CMR-*`). 상태: 승인·구현완료 |
 | [CHAT_WINDOW_SRS.md](./CHAT_WINDOW_SRS.md) | **채팅 창 — 채팅을 메인 패널의 탭과 자기 창으로 옮긴다** (IEEE 29148, `FR-CW-*`). 상태: 승인·구현중 — 남은 것: V-LAY-1 의 linux·win32 기준선(푸시 뒤 `layout-baseline` 워크플로) |
 | [PERFORMANCE_HARDENING_SRS.md](./PERFORMANCE_HARDENING_SRS.md) | **성능 15건을 재고 고치고, **재는 것을 남긴다**** (IEEE 29148, `FR-PRF-*`). 상태: 승인·구현완료 |
-| [RUN_RECOVERY_SRS.md](./RUN_RECOVERY_SRS.md) | **데몬이 죽은 뒤 Run 복구** (IEEE 29148, `FR-RRC-*`). 상태: 승인·구현중 — 남은 것: 실제 운영에서의 확인(사용자 몫 — 셸 판정을 쓰려면 데몬 교체 `otterminal start` 가 한 번 필요하다, NFR-RRC-3). 묶음 F·A·J·E·W 와 문서는 마쳤다 |
+| [RUN_RECOVERY_SRS.md](./RUN_RECOVERY_SRS.md) | **데몬이 죽은 뒤 Run 복구** (IEEE 29148, `FR-RRC-*`). 셸 판정과 재개줄은 세션 이어가기가 쓴다. Run 의 절은 `RUN_REMOVAL_SRS` 로 폐기했다. 상태: 승인·구현완료 |
 | [UX_BATCH13_SRS.md](./UX_BATCH13_SRS.md) | **Activity 접기 단추 방향 · 편집기 줄 이동** (IEEE 29148, `FR-EGL-*`). 상태: 승인·구현완료 |
 | [UX_BATCH12_SRS.md](./UX_BATCH12_SRS.md) | **UX 묶음 12 — 서브에이전트 목록 고정 · Explorer 다중 선택·단축키·Finder 로 끌어 내려받기 · 포커스 탭 하이라이트 · Run 트리 미니맵 · 실시간 갱신 누락** (IEEE 29148, `FR-RTB-*`). 상태: 승인·구현완료 — 남은 것: 없음 — §0 대장의 R1~R26 이 모두 완료다(R15·R16 은 작업 방식이라 적용 중이다). |
 | [SETTINGS_TAB_ORDER_SRS.md](./SETTINGS_TAB_ORDER_SRS.md) | **설정 탭의 순서와 묶음** (IEEE 29148, `FR-STO-*`). 상태: 승인·구현완료 |
@@ -50,9 +50,9 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [ACTIVITY_CARD_USAGE_SRS.md](./ACTIVITY_CARD_USAGE_SRS.md) | **Activity 에이전트 카드의 사용량 줄** (IEEE 29148, `FR-ACU-*`). 상태: 승인·구현완료 |
 | [TERMINAL_GPU_RENDER_SRS.md](./TERMINAL_GPU_RENDER_SRS.md) | **터미널 GPU 렌더링** (IEEE 29148, `FR-TGR-*`). 상태: 승인·구현완료 |
 | [OWNER_TRANSFER_REPLAY_SRS.md](./OWNER_TRANSFER_REPLAY_SRS.md) | **재생은 되찾는 쪽에서 한 번 — 소유권 이동의 비용** (IEEE 29148, `FR-OTR-*`). 상태: 승인·구현완료 |
-| [ACTIVITY_RUNS_REFRESH_SRS.md](./ACTIVITY_RUNS_REFRESH_SRS.md) | **Activity 패널 Runs 구역의 갱신** (IEEE 29148, `FR-ARR-*`). 상태: 승인·구현완료 |
+| [ACTIVITY_RUNS_REFRESH_SRS.md](./ACTIVITY_RUNS_REFRESH_SRS.md) | **Activity 패널 Runs 구역의 갱신** (IEEE 29148, `FR-ARR-*`). **폐기(2026-12-24) — `RUN_REMOVAL_SRS` 로 기능을 지웠다** |
 | [UX_BATCH11_SRS.md](./UX_BATCH11_SRS.md) | **UX 묶음 11 — 터미널 복사·붙여넣기 · 파일 경로 링크 · 끊긴 동안의 입력 · 주의 맥박 합성 · 모바일 터치 스크롤** (IEEE 29148, `FR-MTS-*`). 상태: 승인·구현완료 |
-| [RUN_VIEW_LIVE_SRS.md](./RUN_VIEW_LIVE_SRS.md) | **Run 대시보드의 즉시 갱신** (IEEE 29148, `FR-RLV-*`). 상태: 승인·구현완료 |
+| [RUN_VIEW_LIVE_SRS.md](./RUN_VIEW_LIVE_SRS.md) | **Run 대시보드의 즉시 갱신** (IEEE 29148, `FR-RLV-*`). **폐기(2026-12-24) — `RUN_REMOVAL_SRS` 로 기능을 지웠다** |
 | [SUBAGENT_USAGE_SRS.md](./SUBAGENT_USAGE_SRS.md) | **서브에이전트 사용량 — mod 의 보고와 Activity 카드** (IEEE 29148, `FR-SAU-*`). 상태: 승인·구현완료 |
 | [EDITOR_LINK_LSP_SRS.md](./EDITOR_LINK_LSP_SRS.md) | **편집기 링크 이동 · Markdown 언어 서버 교체 · 스크롤바 표식 · LSP 대화상자 테마** (IEEE 29148, `FR-ELS-*`). 상태: 승인·구현중 — 남은 것: 수동 검증 V-ELS-11·12 (실서버), e2e 스크린 V-ELS-10 |
 | [WORKTREE_REMOVE_ALL_SRS.md](./WORKTREE_REMOVE_ALL_SRS.md) | **Worktrees 탭 — 모든 worktree 의 제거** (IEEE 29148, `FR-WRA-*`). 상태: 승인·구현완료 |
@@ -89,7 +89,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [REFACTOR3_DEFECTS_SRS.md](./REFACTOR3_DEFECTS_SRS.md) | **리팩토링 3차 P1 — 확인된 결함 아홉** (IEEE 29148, `FR-RD3-*`). `refactor/PROD3.md` §1 에서 코드로 확인된 결함만 고친다: 사용자 정의 테마 값 검증(미리보기 주입), `ReapTargets` 얕은 복사, 같은 표식 저장의 경합, 방언별로 다르던 본문 상한 초과 코드, 텔레그램 브리지가 잠금 안에서 HTTP 를 부르던 것, 겹친 새로 고침의 중복 조회, `otterctl edit` 종료 코드, 채팅 이름의 Cf 정화, 모바일 서랍 아이콘. **승인·구현완료** |
 | [SERVER_DRIVEN_ACTIONS_SRS.md](./SERVER_DRIVEN_ACTIONS_SRS.md) | **서버가 답하는 동작 가능 여부** (IEEE 29148, `FR-SDA-*`). 버튼·메뉴를 켤지, 입력이 맞는지를 화면과 서버가 따로 판단하던 것을 서버 하나로 모은다. 늘 보이는 버튼은 상태 응답에 답을 싣고, 대상 메뉴는 열 때 묻는다. 답과 거절은 같은 판정 함수다. 공유 상수는 서버가 보내고, 보낼 수 없는 것만 게이트가 대조한다. **승인·구현완료** |
 | [TAB_NAME_DELIVERY_SRS.md](./TAB_NAME_DELIVERY_SRS.md) | **탭 이름 전달** (IEEE 29148, `FR-TND-*`). `rename-tab` 직후 다른 화면의 저장이 409 를 일으키면 이름이 조용히 사라졌다(이슈 트리의 사슬 이름 유실). 스킬은 `new-tab --name` 으로 만들 때 이름을 주고, `rename-tab` 은 서버 워크스페이스에서 반영을 확인해 다시 보내며 끝내 안 되면 exit 1 이다. 서버는 `renameTab`·`renameWindow` 의 uuid 를 좌표로 바꾸지 않고 방송한다. **승인·구현중** |
-| [ISSUE_TREE_CLOSE_SRS.md](./ISSUE_TREE_CLOSE_SRS.md) | **issue-tree 종료 — 조율 에이전트 · 종료 요청 · 단계별 준비 · 병합 확인 뒤 정리** (IEEE 29148, `FR-ITX-*`). 발사대가 그룹 밖의 조율 에이전트로 남고, 종료 의사는 노드에서 한 단계씩 조율까지 올라간다. 각 노드가 자기 범위를 정리해 `준비됨` 을 올려야 조율이 Run·window·그룹을 닫는다. 서버는 트리 Run 의 worktree 를 병합 대상에 병합된 뒤에만 지운다. **승인·구현중** |
+| [ISSUE_TREE_CLOSE_SRS.md](./ISSUE_TREE_CLOSE_SRS.md) | **issue-tree 종료 — 조율 에이전트 · 종료 요청 · 단계별 준비 · 병합 확인 뒤 정리** (IEEE 29148, `FR-ITX-*`). 발사대가 그룹 밖의 조율 에이전트로 남고, 종료 의사는 노드에서 한 단계씩 조율까지 올라간다. 각 노드가 자기 범위를 정리해 `준비됨` 을 올려야 조율이 Run·window·그룹을 닫는다. 서버는 트리 Run 의 worktree 를 병합 대상에 병합된 뒤에만 지운다. **폐기(2026-12-24) — `RUN_REMOVAL_SRS` 로 기능을 지웠다** |
 | [ISSUE_AGENT_TREE_SRS.md](./ISSUE_AGENT_TREE_SRS.md) | **이슈 에이전트 트리 — 명령 · statusLine 프록시 · window 그룹 · 순서 명령** (IEEE 29148, `FR-IAT-*`·`FR-SLP-*`·`FR-WGR-*`·`FR-ORD-*`). 이슈마다 에이전트 하나를 두고, 진행 중인 경로에만 otterctl 로 실제 탭·window 를 세우는 명령 `/otterminal:issue-tree`. Run 의 격리 단위는 window, 트리의 격리 단위는 window 그룹이다(D-IAT-15). 맥락 사용률은 Claude Code 가 statusLine 에 주는 공식 값을 프록시로 받아 `otterctl status` 로 낸다(하위 statusLine 명령은 고치지 않는다). 그룹은 일반 기능이고, 탭·window·그룹 순서는 UI 와 otterctl 양쪽에서 바꾼다. **승인·구현중** |
 | [REQUEST_GATE_ORIGIN_PORT_SRS.md](./REQUEST_GATE_ORIGIN_PORT_SRS.md) | **요청 게이트 — `Origin` 의 포트까지 본다** (IEEE 29148, `FR-ROP-*`). `normalizeHost` 가 `Origin` 의 포트를 버려 **같은 기계의 다른 포트**(dev 서버·`http.server`·Jupyter)에서 서빙되는 페이지가 `/ws` 로 로그인 셸을 얻었다(실측 101). `Origin` 의 authority(호스트+포트)가 `Host` 와 같아야 통과한다. 스킴은 비교하지 않고(`tailscale serve`) 기본 포트는 추론하지 않는다. 잔여 R-ROP-1: 포트 없는 `Host` 배치의 같은 이름 기본 포트. `BROWSER_TAB_SRS`(브랜치 `feature/browser-tab` 에 보류) 의 0단계 |
 | [STRUCTURE_CLEANUP_SRS.md](./STRUCTURE_CLEANUP_SRS.md) | **단일 출처를 세워 놓고 안 옮긴 자리를 닫는다** (IEEE 29148, `FR-STR-*`). 묶음 B5 — 감사가 214건을 원인별로 묶었을 때 가장 많았던 **패턴 A**(*"단일 출처를 세우고 호출부 일부만 옮겼다"*)의 잔여다. **§2.2 가 이 문서의 뿌리다** — B3 이 `FR-CMP-63a` 로 *"공용 클립보드 헬퍼가 없다, 사본이 둘이라 세 번째를 만들 수 없다"* 며 넘겼는데, 헬퍼는 **2026-09-15 에 이미 섰고**(`term-clipboard.js` 의 3단, FR-ETR-40) 사본은 **넷**이다; 그 파일의 `_execCopy` 주석이 *"Git 패널의 `_copyFallback` 과 같은 수법"* 이라 **알면서 다섯 번째를 만들었다** — 이 저장소에서 손으로 센 수가 표본이었던 **여덟 번째**이고, 그래서 수는 전부 파싱으로 세고 절마다 세는 방법을 적는다 (FR-STR-2). **묶음 B 가 가장 값이 크다** — `server.json` 에 포트 한 줄을 적으면 `stop` 이 `killPort` 로 **남의 프로세스에 TERM→KILL 을 보낸다**(겨누는 방법이 다섯 벌인데 4계층을 지키는 것이 셋뿐이다); `window.go` 의 주석이 *"대상 주소를 `start` 와 같은 규칙으로 정한다"* 고 적은 불변식을 코드가 안 지킨다. **§2.5 는 파싱이 감사를 정정한 자리다** — 감사가 일곱을 적은 홈 누락이 **여덟**이고, `git-worktrees/` 는 `backup` 이 담지 않는 **사용자 콘텐츠**다. **D-STR-4** 는 그것을 `Backup: false` 로 정한다(worktree 의 `.git` 은 절대 경로라 다른 기계에서 풀면 깨진 것이 복원된다 — 담고 거짓말하는 것보다 낫다). **D-STR-5 는 순서다** — 모듈 크기 DoD(500줄 초과 22 → **26** · 최대 1,336 → **1,586**)를 되돌리기 전에 **게이트를 먼저 세우고 기준선을 지금 값으로 다시 잡는다**: 재는 것이 없는 상태가 수치보다 나쁘고, 9일 만에 되돌아온 것이 그 증거다. **D-STR-6 은 범위를 깎는다** — `reconcileList` 이주는 `README.md` §4.1 이 **측정 방법까지 못박은 성능 항목**이라 측정과 같은 변경이어야 하고, 폴링 경로를 가르는 일은 파싱으로 파생되지 않는다(FR-STR-2 미달) → B6 |
@@ -113,7 +113,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [TAB_WIDTH_SRS.md](./TAB_WIDTH_SRS.md) | **탭 너비 고정** (IEEE 29148, `FR-TBW-*`). 이름 길이에 따라 탭이 넓어졌다 좁아졌다 하면 **같은 탭이 이웃의 이름이 바뀔 때마다 다른 자리로 옮겨 간다.** §1.2 가 VSCode 의 계약(`tabSizing` 의 세 값과 두 폭)을 확인한 것이고, D-1·D-2 가 그것을 그대로 옮기지 않은 근거 — 이 앱은 넘칠 때 스크롤하므로 `shrink` 를 두면 "스크롤과 줄임 중 무엇이 언제 이기는가" 를 사용자가 알아야 한다. D-3 은 하한 40px 을 닫기(`×`) 좌표 실측으로 확정한 자리. §7.1 의 1번은 **디바운스가 확정을 미루면 안 되는 이유** — 폭을 바꾸고 곧바로 새로고침하면 값이 날아갔다. **구현 완료** |
 | [CODE_AUDIT_FIXES_SRS.md](./CODE_AUDIT_FIXES_SRS.md) | **전수검사가 찾아낸 결함의 수정** (IEEE 29148). `go vet`·`staticcheck`·`deadcode`·`go test -race`·핵심 경로 정독이 찾은 것 **전부**를 담고 고칠 순서를 근거와 함께 정한다. 핵심은 원자적 쓰기 — `domain/run/store.go` 가 "부분 쓰기가 살아 있는 파일이 되면 안 된다" 를 지키는 동안 `workspace.json`·`tools.json`·`settings.json` 과 편집기의 저장은 `os.WriteFile` 로 가고 있었다. 저장 순서 역전, HTTP 핸들러의 패닉 복구 누락도 함께. **구현 완료** |
 | [WINDOW_SLOTS_SRS.md](./WINDOW_SLOTS_SRS.md) | **창 슬롯 — 두 창을 한 화면에** (IEEE 29148, `FR-WSL-*`). 접수한 요구는 "window·git·editor 를 동시에 보려고 크롬 창을 두 개 켜고 있다" 였다. 콘텐츠 영역이 `activeWindow` **하나만** 그리던 것을 칸 넷까지로 늘린다. 칸 **사이의 이동에 키를 만들지 않은 것**(D-5)이 결정의 요체 — 분할 칸 이동이 창의 끝에서 넘어간다. **구현 완료** |
-| [SLOT_RUN_VIEW_SRS.md](./SLOT_RUN_VIEW_SRS.md) | **Run 뷰의 슬롯 다중화** (IEEE 29148). 같은 창을 두 칸에 놓고 Run 탭을 활성으로 두면 **한 칸이 빈다** — 싱글턴 패널이 요소 하나를 두 자리에 붙이려 하기 때문이다. `SLOT_VIEW_STATE_SRS` 가 탐색기에 대해 세운 규약을 Run 뷰에 적용한다. **구현 완료** |
+| [SLOT_RUN_VIEW_SRS.md](./SLOT_RUN_VIEW_SRS.md) | **Run 뷰의 슬롯 다중화** (IEEE 29148). 같은 창을 두 칸에 놓고 Run 탭을 활성으로 두면 **한 칸이 빈다** — 싱글턴 패널이 요소 하나를 두 자리에 붙이려 하기 때문이다. `SLOT_VIEW_STATE_SRS` 가 탐색기에 대해 세운 규약을 Run 뷰에 적용한다. **폐기(2026-12-24) — `RUN_REMOVAL_SRS` 로 기능을 지웠다** |
 | [SLOT_TITLE_BOUNDARY_SRS.md](./SLOT_TITLE_BOUNDARY_SRS.md) | **슬롯 제목과 경계** (IEEE 29148, `FR-STB-*`). 어느 칸이 무엇을 보고 있는지(windows·git·editor)와 창 이름을 합쳐 보이고, 한 칸이 어디까지인지를 경계로 말한다. FR-STB-3 이 **창 타입의 보이는 이름을 사이드바 탭 서술자 하나에서** 가져오는 근거 — 제목이 부르는 이름과 탭이 부르는 이름이 갈리면 둘을 잇는 일이 사용자 몫이 된다. **구현 완료** |
 | [TOOL_LIST_UNKNOWN_SRS.md](./TOOL_LIST_UNKNOWN_SRS.md) | **도구 목록을 모르는 순간과 재연결 폭주** (IEEE 29148, `FR-TLU-*`). `RECONNECT_STORM_SRS` 가 닫은 것은 **없는 도구**를 향한 재접속이었고, 남은 것은 그 반대다 — 살아 있는 도구를 클라이언트가 죽은 것으로 읽는 창. 요체는 **빈 목록을 사실로 받지 않는 것**(FR-TLU-5·6): 서버가 "모른다" 고 말할 수 있게 하고, 모르는 스냅숏으로는 도구도 pane 도 창도 지우지 않는다. **구현 완료** |
 | [RELOAD_CONTINUITY_SRS.md](./RELOAD_CONTINUITY_SRS.md) | **새로고침의 연속성 — 자동 갱신과 잃지 않을 기억** (IEEE 29148). 새 판이 뜨면 배너를 띄우고 사용자를 기다리던 것을 **즉시 새로고침**으로 바꾸고, 그때 "이 페이지를 나가시겠습니까?" 를 묻지 않는다 — 물으면 자동이 아니게 된다. 함께 새로고침이 사이드바 선택 같은 화면 상태를 잃던 것을 고친다. **구현 완료** |
@@ -232,7 +232,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [SCHEDULER_REARM_SRS.md](./SCHEDULER_REARM_SRS.md) | **돌지 않은 회차도 마감을 다시 건다 — 스케줄러의 공회전 교정** (IEEE 29148, `FR-SRA-*`). `TimerHub` 는 **가장 이른 마감 하나만 예약하는 단일 타이머**이고(FR-SCH-3), 그 설계가 성립하려면 모든 job 의 `nextAt` 이 늘 **미래**여야 한다 — 과거의 마감이 하나라도 남으면 루프가 공회전한다. **구현 완료** |
 | [SETTINGS_CONTROLS_SRS.md](./SETTINGS_CONTROLS_SRS.md) | **설정 컨트롤의 공통 언어** (IEEE 29148, `FR-SCT-*`). 설정 패널의 입력 수단을 **한 벌의 시각 언어**(`.ds-switch`·`.ds-range`)로 모은다 — 새로 들어오는 값이 기존 항목과 따로 놀지 않게 하고, 이미 어긋나 있던 항목(슬롯 방향)을 그 언어로 되돌린다. **구현 완료** |
 | [SIDEBAR_COLLAPSE_SRS.md](./SIDEBAR_COLLAPSE_SRS.md) | **좌측 사이드바 접기** (IEEE 29148, `FR-SBC-*`). 사이드바를 좁히는 유일한 손잡이가 `#sb-handle` 드래그뿐이었고 **100px 아래로 내려가지 않았다.** **구현 완료** |
-| [RUN_INACTIVE_NODE_SRS.md](./RUN_INACTIVE_NODE_SRS.md) | **Run 의 비활성 노드** (IEEE 29148, `FR-RIN-*`). 끝난·잃은 멤버의 노드와 카드가 활성과 같아 누르면 오류가 났다. 끝난 노드는 작게, 잃은 노드는 눈에 띄게, 둘 다 누를 수 없다. **구현 완료** |
+| [RUN_INACTIVE_NODE_SRS.md](./RUN_INACTIVE_NODE_SRS.md) | **Run 의 비활성 노드** (IEEE 29148, `FR-RIN-*`). 끝난·잃은 멤버의 노드와 카드가 활성과 같아 누르면 오류가 났다. 끝난 노드는 작게, 잃은 노드는 눈에 띄게, 둘 다 누를 수 없다. **폐기(2026-12-24) — `RUN_REMOVAL_SRS` 로 기능을 지웠다** |
 | [PANEL_LAYOUT_SRS.md](./PANEL_LAYOUT_SRS.md) | **패널 레이아웃** (IEEE 29148, `FR-PLY-*`). 패널 배치 값의 저장 범위가 값마다 달랐다. 모두 탭별로 두고, 저장한 레이아웃(폭은 비율)으로 새 탭을 연다. **구현 완료** |
 | [PANEL_DOCK_SRS.md](./PANEL_DOCK_SRS.md) | **패널 좌우 도킹** (IEEE 29148, `FR-PDK-*`). 사이드바·Activity·Repo 사이드가 한쪽에 고정돼 있었다. 끌어서 좌우·순서를 바꾼다. **구현 완료** |
 | [PEER_NETWORK_SRS.md](./PEER_NETWORK_SRS.md) | **노드 간 통신** (IEEE 29148, `FR-PNW-*`). 다른 PC의 otterminal과 짝맞춰 에이전트 목록·메시지·원격 기동을 프로토콜 명령으로 주고받는다. **승인·구현완료** |
@@ -246,8 +246,8 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [AGENT_INTERRUPT_SRS.md](./AGENT_INTERRUPT_SRS.md) | **에이전트 턴의 중단** (IEEE 29148, `FR-AIN-*`). Esc 로 멈춘 턴에는 `Stop` 이 오지 않아 상태·메시지 전달·`wait`·Run 이 모두 일하는 중으로 본다. claude 의 `Interrupt` 훅으로 고친다. **승인·구현중** |
 | [AGENT_PROMPT_SUBMIT_SRS.md](./AGENT_PROMPT_SUBMIT_SRS.md) | **외부 글의 프롬프트 제출** (IEEE 29148, `FR-PSM-*`). 텔레그램·채팅의 사용자 말과 다른 에이전트의 메시지를, 세션에 주입한 mod 로 claude 의 메시지 큐에 프롬프트로 넣는다. 사용자 큐와 에이전트 큐를 나눈다. **승인·구현중** |
 | [COMMAND_MARKS_SRS.md](./COMMAND_MARKS_SRS.md) | **명령 표식** (IEEE 29148, `FR-CMK-*`). 셸이 OSC 133 으로 명령의 시작·끝을 알리고, 데몬이 성공·실패·중단·일시정지를 가른다. 명령 단위 이동·출력 복사·완료 알림. **승인·구현중** |
-| [TODO_CORE_SRS.md](./TODO_CORE_SRS.md) | **Todo — Run 의 핵심 도구** (IEEE 29148, `FR-TDO-*`). 에이전트마다 할 일 목록 하나를 두고 사용자도 고친다. 항목은 직접 하거나 맡기고, 여럿을 동시에 진행한다. **승인·구현완료** |
-| [RUN_REMOVAL_SRS.md](./RUN_REMOVAL_SRS.md) | **Run 과 이슈 트리 제거** (IEEE 29148, `FR-RIR-*`). 여러 에이전트 작업을 Todo 의 맡기기 하나로 남긴다. 상태: 승인·구현중 — 남은 것: 명령 · 서버 · 데몬 · 문서 |
+| [TODO_CORE_SRS.md](./TODO_CORE_SRS.md) | **Todo — 에이전트마다의 할 일 목록** (IEEE 29148, `FR-TDO-*`). 에이전트마다 할 일 목록 하나를 두고 사용자도 고친다. 항목은 직접 하거나 맡기고, 여럿을 동시에 진행한다. **승인·구현완료** |
+| [RUN_REMOVAL_SRS.md](./RUN_REMOVAL_SRS.md) | **Run 과 이슈 트리 제거** (IEEE 29148, `FR-RIR-*`). 여러 에이전트 작업을 Todo 의 맡기기 하나로 남긴다. **승인·구현완료** |
 | [AGENT_SESSION_RESTORE_SRS.md](./AGENT_SESSION_RESTORE_SRS.md) | **에이전트 탭의 세션 복원** (IEEE 29148, `FR-ASR-*`). 데몬이나 PC 가 꺼졌다 켜진 뒤, Run 에 들지 않은 탭의 에이전트도 앞 세션을 이어서 연다. **승인·구현완료** |
 | [TERMINAL_RESUME_SRS.md](./TERMINAL_RESUME_SRS.md) | **재접속은 이어 붙이는 것이지 다시 뿌리는 것이 아니다** (IEEE 29148, `FR-TRS-*`). 접수는 "랜더가 자꾸 깨진다 … 이전 랜더 내용이 그대로 남아있는게 제일 문제다" 였고, 원인 셋이 **같은 자리**에서 나왔다 — WS 가 붙을 때마다 서버가 스크롤백 전량을 되뿌리는데 받는 쪽 xterm 은 그 내용을 이미 갖고 있다(실측: WS 916회에 스냅샷 898회, claude 도구는 **매번 1 MiB 전량**). `since` 오프셋으로 **델타 재개**를 만들고, 재개 불가일 때만 클리어를 앞세운 전량 재생으로 강등한다. FR-TRS-5a 가 재생분에서 지우는 질의 목록이며 그것이 `TERM_REPLY_SEAT_SRS` 와 쌍을 이룬다. **구현 완료** |
 | [TOOL_HISTORY_ISOLATION_SRS.md](./TOOL_HISTORY_ISOLATION_SRS.md) | **도구별 셸 히스토리 — 재기동이 히스토리를 섞지 않는다** (IEEE 29148, `FR-THI-*`). 서버를 내렸다 올리면 모든 터미널의 `↑` 히스토리가 하나로 합쳐졌다 — 모든 도구 셸이 **한 개의 히스토리 파일**을 공유했기 때문이다. **구현 완료** |
@@ -280,7 +280,6 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 
 ```
 공간 축:  Client ▶ Window ─ Pane ─ Tab ─ Tool
-실행 축:  Run ─ Member ──1:1──▶ Tool        (공간 축과 직교한다 — RUN_ORCHESTRATION_SRS)
 ```
 
 | 용어 | 뜻 |
@@ -290,7 +289,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | **Pane** | Window 안에서 나뉜 공간. 탭 목록 보유 |
 | **Tab** | 도구를 담는 공간 |
 | **Tool** | 탭에 탑재되는 실체 (`terminal` \| `editor`) |
-| **Run** | 오케스트레이션 실행 인스턴스. 기록은 `runs.json`(주인은 웹서버 프로세스) |
+| **Run** | 옛 문서의 말이다. 여러 에이전트의 실행 기록이었고 `RUN_REMOVAL_SRS` 로 없어졌다 |
 
 **화면의 패널 이름** (`PANEL_TERMS_SRS`, 2026-11-22). 지난 SRS 와 보관 문서는 당시 이름을 그대로 쓴다.
 
@@ -298,7 +297,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 |---|---|---|
 | 사이드 패널 (두 패널을 함께) | 양쪽 패널 | `.ui-panel`, 테마 색 `sidebarBg`·`--sidebar-bg` |
 | 목록 패널 (창·저장소·채팅) | 사이드바 · 메인 패널 | `#sidebar` |
-| 작업 패널 (에이전트·백그라운드 도구·Run·사용량) | Activity 패널 · 에이전트 패널 | `#agents-panel` |
+| 작업 패널 (에이전트·백그라운드 도구·사용량) | Activity 패널 · 에이전트 패널 | `#agents-panel` |
 
 `paned`·`paned.sock`·`paned.pid` 는 **데몬 프로세스의 이름**이며 개명 대상이 아니다.
 `internal/ctl/migrate` 안의 `panes.json`·`region`·`paneId` 는 **구 어휘가 입력**이라
@@ -486,10 +485,10 @@ GUI 와 프로토콜 표면을 전제로 쓴 문서다. 그 코드는 모두 지
 
 | 항목 | 상태 |
 |------|------|
-| `승인·구현중` SRS 의 남은 일 | 사용자의 실서버 확인이 남았다 — [DAEMON_SESSION_KEEP_SRS.md](./DAEMON_SESSION_KEEP_SRS.md)(운영 데몬의 첫 교체) · [HOT_REBIND_SRS.md](./HOT_REBIND_SRS.md)(포트·expose 리바인드) · [RUN_RECOVERY_SRS.md](./RUN_RECOVERY_SRS.md)(데몬이 죽은 뒤 Run 복구) · [EDITOR_LINK_LSP_SRS.md](./EDITOR_LINK_LSP_SRS.md)(V-ELS-10~12). [CHAT_WINDOW_SRS.md](./CHAT_WINDOW_SRS.md) 는 linux·win32 레이아웃 기준선이 남았다(푸시 뒤 `layout-baseline` 워크플로). 각 문서 머리의 「남은 것」 이 원본이다 |
+| `승인·구현중` SRS 의 남은 일 | 사용자의 실서버 확인이 남았다 — [DAEMON_SESSION_KEEP_SRS.md](./DAEMON_SESSION_KEEP_SRS.md)(운영 데몬의 첫 교체) · [HOT_REBIND_SRS.md](./HOT_REBIND_SRS.md)(포트·expose 리바인드) · [EDITOR_LINK_LSP_SRS.md](./EDITOR_LINK_LSP_SRS.md)(V-ELS-10~12). [CHAT_WINDOW_SRS.md](./CHAT_WINDOW_SRS.md) 는 linux·win32 레이아웃 기준선이 남았다(푸시 뒤 `layout-baseline` 워크플로). 각 문서 머리의 「남은 것」 이 원본이다 |
 | 문서에 정했지만 구현하지 않은 UX | [UX_REMAINING_2026-11-20.md](./UX_REMAINING_2026-11-20.md) |
 | Linux·Windows 실행 확인 | 푸시 뒤 CI 가 확인한다. 이번 판에서 Windows 에 닿는 변경: LSP 의 Job Object 묶음(`ATTIC_FIX_SRS` D-ATF-13) |
-| AI 오케스트레이터 (`RUN_ORCHESTRATION_SRS`) | 완료. FR-STA-4 준비완료 사다리 2단계(화면 패턴)만 스펙에 남기고 구현을 보류했다 |
+| 상태 · 대기 계약 (`RUN_ORCHESTRATION_SRS`) | 완료. Run 은 지웠다(`RUN_REMOVAL_SRS`). FR-STA-4 준비완료 사다리 2단계(화면 패턴)만 스펙에 남기고 구현을 보류했다 |
 | 워크스페이스 동시 편집 | 409 충돌은 [WORKSPACE_SAVE_CONFLICT_SRS.md](./WORKSPACE_SAVE_CONFLICT_SRS.md) 가 닫았다 — 남의 변경을 지우지 않고, 이번 저장을 포기한 뒤 원격을 채택한다 |
 | `~/.otterminal/panels.json` | v1 시절 도구 기록. 읽는 코드가 없다. 지울지 정하지 않았다 |
 | `CLIENT_ATTACH_SRS` — Client↔Window attach 서버 등록, visibility 파생 | 미착수 (`ENTITY_MODEL_RESTRUCTURE_SRS` §7 의 후속) |

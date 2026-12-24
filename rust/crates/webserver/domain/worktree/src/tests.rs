@@ -82,9 +82,17 @@ fn spec(m: &Manager, repo: &str, leaf: &str, branch: &str, base: &str) -> Spec {
     }
 }
 
+async fn create(m: &Manager, sp: &Spec) {
+    let add = m.add_spec(sp).unwrap();
+    std::fs::create_dir_all(filepath::dir(&sp.path)).unwrap();
+    let argv: Vec<&str> = add.argv.iter().map(String::as_str).collect();
+    exec_git(&ctx(), &sp.repo, &argv).await.unwrap();
+    m.configure(&ctx(), sp).await;
+}
+
 async fn create_tree(m: &Manager, repo: &str, leaf: &str, branch: &str, base: &str) -> Spec {
     let sp = spec(m, repo, leaf, branch, base);
-    m.create(&ctx(), &sp).await.expect("Create");
+    create(m, &sp).await;
     sp
 }
 
@@ -159,130 +167,6 @@ async fn is_dirty_ignores_stderr_on_success() {
     let e = temp_manager();
     let m = e.m.clone().with_service(Arc::new(svc));
     assert!(!m.is_dirty(&ctx(), &abs_repo()).await.unwrap());
-}
-
-fn counting(m: &Manager, n: Arc<AtomicUsize>) -> Manager {
-    let inner = git_runner(None);
-    m.clone().with_runner(Arc::new(move |c, d, a| {
-        n.fetch_add(1, Ordering::SeqCst);
-        inner(c, d, a)
-    }))
-}
-
-#[tokio::test]
-async fn resolve_one_rev_parse() {
-    let Some(r) = gittest::repo() else { return };
-    let repo = s(r.path());
-    let e = temp_manager();
-    let n = Arc::new(AtomicUsize::new(0));
-    let m = counting(&e.m, n.clone());
-
-    let got = m.resolve(&ctx(), &repo, "").await.unwrap();
-    assert_eq!(
-        (got.root.as_str(), got.base.as_str()),
-        (repo.as_str(), "main")
-    );
-    assert_eq!(n.swap(0, Ordering::SeqCst), 1);
-
-    git(&repo, &["checkout", "-q", "--detach"]);
-    let sha = git(&repo, &["rev-parse", "HEAD"]);
-    let got = m.resolve(&ctx(), &repo, "").await.unwrap();
-    assert_eq!(got.base, sha);
-    assert_eq!(n.swap(0, Ordering::SeqCst), 1);
-
-    let got = m.resolve(&ctx(), &repo, "main").await.unwrap();
-    assert_eq!(
-        (got.root.as_str(), got.base.as_str()),
-        (repo.as_str(), "main")
-    );
-    assert_eq!(n.swap(0, Ordering::SeqCst), 1);
-}
-
-#[tokio::test]
-async fn resolve_failure_kinds_preserved() {
-    let Some(r) = gittest::repo() else { return };
-    let repo = s(r.path());
-    let e = temp_manager();
-    let m = &e.m;
-    let (_t, not_repo) = real_tmp();
-    assert!(
-        m.resolve(&ctx(), &not_repo, "")
-            .await
-            .unwrap_err()
-            .is(Kind::NotRepo)
-    );
-    let unborn = gittest::init().unwrap();
-    assert!(
-        m.resolve(&ctx(), &s(unborn.path()), "")
-            .await
-            .unwrap_err()
-            .is(Kind::NotRepo)
-    );
-    let err = m.resolve(&ctx(), &repo, "nope").await.unwrap_err();
-    assert!(err.is(Kind::UnsafeArgument));
-    assert_eq!(
-        err.to_string(),
-        "unsafe_argument: base 를 찾을 수 없다: \"nope\""
-    );
-    assert!(
-        m.resolve(&ctx(), &not_repo, "main")
-            .await
-            .unwrap_err()
-            .is(Kind::NotRepo)
-    );
-    let sub = filepath::join(&[repo.clone(), "sub".to_owned()]);
-    std::fs::create_dir(&sub).unwrap();
-    assert_eq!(m.resolve(&ctx(), &sub, "").await.unwrap().root, repo);
-}
-
-#[tokio::test]
-async fn resolve_non_repo_fails() {
-    let Some(r) = temp_repo() else { return };
-    let repo = s(r.path());
-    let e = temp_manager();
-    let m = &e.m;
-    let (_t, plain) = real_tmp();
-    let err = m.resolve(&ctx(), &plain, "").await.unwrap_err();
-    assert!(err.is(Kind::NotRepo));
-    assert_eq!(
-        err.to_string(),
-        format!("not_a_git_repo: {plain} 는 git 저장소가 아니다")
-    );
-    let err = m.resolve(&ctx(), "", "").await.unwrap_err();
-    assert_eq!(
-        err.to_string(),
-        "not_a_git_repo: 조정자의 cwd 를 알 수 없다"
-    );
-    let err = m.resolve(&ctx(), "rel", "").await.unwrap_err();
-    assert_eq!(
-        err.to_string(),
-        "not_a_git_repo: cwd 는 절대 경로여야 한다: \"rel\""
-    );
-    let got = m.resolve(&ctx(), &repo, "").await.unwrap();
-    assert_eq!(
-        (got.root.as_str(), got.base.as_str()),
-        (repo.as_str(), "main")
-    );
-    assert!(
-        m.resolve(&ctx(), &repo, "-x")
-            .await
-            .unwrap_err()
-            .is(Kind::UnsafeArgument)
-    );
-    assert!(m.resolve(&ctx(), &repo, "없는브랜치").await.is_err());
-}
-
-#[tokio::test]
-async fn resolve_tolerant_of_blank_lines() {
-    for out in [
-        format!("{}\n\nabc123\nmain", abs_repo()),
-        format!("{}\r\nabc123\r\n\r\nmain", abs_repo()),
-    ] {
-        let e = temp_manager();
-        let m = e.m.clone().with_runner(runner(move |_, _| Ok(out.clone())));
-        let got = m.resolve(&ctx(), &abs_repo(), "").await.unwrap();
-        assert_eq!((got.root, got.base.as_str()), (abs_repo(), "main"));
-    }
 }
 
 #[test]
@@ -382,30 +266,6 @@ async fn lock_repo_key_is_normalized() {
 }
 
 #[tokio::test]
-async fn create_lock_key_is_common_dir() {
-    let (_t, key) = lock_key();
-    let _held = lock_repo(&ctx(), &key, Duration::from_secs(1))
-        .await
-        .unwrap();
-    let adds = Arc::new(AtomicUsize::new(0));
-    let a2 = adds.clone();
-    let e = temp_manager();
-    let m =
-        e.m.clone()
-            .with_lock_wait(Duration::from_millis(30))
-            .with_runner(runner(move |_, args| {
-                if args.len() > 1 && args[0] == "worktree" && args[1] == "add" {
-                    a2.fetch_add(1, Ordering::SeqCst);
-                }
-                Ok(String::new())
-            }));
-    let mut sp = spec(&m, &abs_repo(), "a", "otter/r/a", "main");
-    sp.lock_key = key;
-    assert!(m.create(&ctx(), &sp).await.unwrap_err().is(Kind::RepoBusy));
-    assert_eq!(adds.load(Ordering::SeqCst), 0);
-}
-
-#[tokio::test]
 async fn remove_lock_wait_deadline_carries_err() {
     let (_r, root) = real_tmp();
     let wt = filepath::join(&[root.clone(), "worktrees".to_owned()]);
@@ -424,7 +284,7 @@ async fn remove_lock_wait_deadline_carries_err() {
     let c = ctx().with_timeout(Duration::from_millis(30));
     let mut sp = rm(&abs_repo(), &path);
     sp.lock_key = key;
-    let res = m.remove(&c, &sp).await;
+    let res = m.remove_listed(&c, &sp).await;
     assert!(!res.removed);
     assert!(
         res.err
@@ -539,57 +399,33 @@ async fn create_no_track_and_records_base() {
 }
 
 #[test]
-fn path_and_branch_derive_from_identifiers() {
+fn path_derives_from_names() {
     let e = temp_manager();
     let a = e.m.path("run1111", "mem1111");
     assert_ne!(a, e.m.path("run2222", "mem1111"));
     assert!(a.starts_with(e.m.root()));
-    assert_eq!(
-        branch("run1111", "작가", "mem1111"),
-        "otter/run1111/mem1111"
-    );
-    assert_eq!(
-        branch("run1111", "Writer 2", "mem1111"),
-        "otter/run1111/Writer-2"
-    );
-    assert!(!branch("run1111", "--force", "mem1111").contains("/-"));
-    assert_eq!(branch("", "", ""), "otter/run/member");
     assert_eq!(
         e.m.path("", "-"),
         filepath::join(&[e.m.root(), "run", "member"])
     );
     let long = "a".repeat(39) + "-b";
     assert_eq!(
-        branch("r", &long, ""),
-        format!("otter/r/{}", "a".repeat(39))
+        e.m.path("r", &long),
+        filepath::join(&[e.m.root(), "r", &"a".repeat(39)])
     );
 }
 
-#[tokio::test]
-async fn create_rejects_dash_leading_arguments() {
-    let Some(r) = temp_repo() else { return };
-    let repo = s(r.path());
+#[test]
+fn add_spec_rejects_dash_leading_arguments() {
     let e = temp_manager();
     let m = &e.m;
-    let good = m.path("run1234", "mem5678");
     for (b, base) in [("-x", "main"), ("otter/a/b", "-x"), ("", "")] {
-        let sp = spec(m, &repo, "mem5678", b, base);
-        assert!(
-            m.create(&ctx(), &sp)
-                .await
-                .unwrap_err()
-                .is(Kind::UnsafeArgument)
-        );
+        let sp = spec(m, &abs_repo(), "mem5678", b, base);
+        assert!(m.add_spec(&sp).unwrap_err().is(Kind::UnsafeArgument));
     }
-    let mut esc = spec(m, &repo, "x", "otter/a/b", "main");
+    let mut esc = spec(m, &abs_repo(), "x", "otter/a/b", "main");
     esc.path = filepath::join(&[m.root(), "..", "elsewhere"]);
-    assert!(
-        m.create(&ctx(), &esc)
-            .await
-            .unwrap_err()
-            .is(Kind::UnsafePath)
-    );
-    assert!(!exists(&good));
+    assert!(m.add_spec(&esc).unwrap_err().is(Kind::UnsafePath));
 }
 
 #[tokio::test]
@@ -600,7 +436,7 @@ async fn remove_clean_removes_worktree_and_merged_branch() {
     let sp = create_tree(&e.m, &repo, "mem5678", "otter/run1234/writer", "main").await;
     let mut rs = rm(&repo, &sp.path);
     rs.branch = sp.branch.clone();
-    let res = e.m.remove(&ctx(), &rs).await;
+    let res = e.m.remove_listed(&ctx(), &rs).await;
     assert!(res.removed && res.residue.is_empty(), "{res:?}");
     assert!(!exists(&sp.path));
     assert_eq!(git(&repo, &["branch", "--list", &sp.branch]), "");
@@ -616,14 +452,10 @@ async fn remove_dirty_is_preserved_and_reported() {
     std::fs::write(&work, "지우면 안 된다\n").unwrap();
     let mut rs = rm(&repo, &sp.path);
     rs.branch = sp.branch.clone();
-    let res = e.m.remove(&ctx(), &rs).await;
+    let res = e.m.remove_listed(&ctx(), &rs).await;
     assert!(!res.removed && res.residue == RESIDUE_DIRTY, "{res:?}");
     assert!(exists(&work));
     assert_ne!(git(&repo, &["branch", "--list", &sp.branch]), "");
-    // Remove 는 force 와 무관하게 dirty 를 보존한다.
-    rs.force = true;
-    let res = e.m.remove(&ctx(), &rs).await;
-    assert_eq!(res.residue, RESIDUE_DIRTY);
 }
 
 #[tokio::test]
@@ -635,47 +467,11 @@ async fn remove_unmerged_branch_is_residue() {
     commit_in(&sp.path, "새파일.txt");
     let mut rs = rm(&repo, &sp.path);
     rs.branch = sp.branch.clone();
-    let res = e.m.remove(&ctx(), &rs).await;
+    let res = e.m.remove_listed(&ctx(), &rs).await;
     assert!(res.removed, "{res:?}");
     assert_eq!(res.residue, RESIDUE_BRANCH_RETAINED);
     assert!(!res.detail.is_empty());
     assert_ne!(git(&repo, &["branch", "--list", &sp.branch]), "");
-}
-
-#[tokio::test]
-async fn remove_rejects_risky_paths() {
-    let Some(r) = temp_repo() else { return };
-    let repo = s(r.path());
-    let e = temp_manager();
-    let m = &e.m;
-    let (_o, outside) = real_tmp();
-    let user_area = filepath::join(&[
-        filepath::dir(m.root()),
-        "git-worktrees".into(),
-        "repo".into(),
-        "feature".into(),
-    ]);
-    let escape = format!("{0}{1}..{1}..{1}etc", m.root(), filepath::SEPARATOR);
-    for p in [
-        repo.as_str(),
-        "/",
-        "",
-        "worktrees/run/mem",
-        &escape,
-        m.root(),
-        &outside,
-        &user_area,
-    ] {
-        let mut rs = rm(&repo, p);
-        rs.branch = "otter/a/b".into();
-        let res = m.remove(&ctx(), &rs).await;
-        assert!(
-            !res.removed && res.residue == RESIDUE_UNSAFE_PATH,
-            "{p}: {res:?}"
-        );
-    }
-    assert!(exists(&filepath::join(&[repo, "README.md".to_owned()])));
-    assert!(exists(&outside));
 }
 
 #[cfg(unix)]
@@ -697,7 +493,7 @@ async fn new_resolves_symlinked_root() {
     assert!(!m.gone(&ctx(), &repo, &sp.path).await);
     let mut rs = rm(&repo, &sp.path);
     rs.branch = sp.branch.clone();
-    let res = m.remove(&ctx(), &rs).await;
+    let res = m.remove_listed(&ctx(), &rs).await;
     assert!(res.removed && res.residue.is_empty(), "{res:?}");
     assert!(m.gone(&ctx(), &repo, &sp.path).await);
 }
@@ -732,8 +528,8 @@ async fn operations_are_serialized() {
         let m = m.clone();
         hs.push(tokio::spawn(async move {
             let leaf = format!("mem{}", (b'a' + i) as char);
-            let sp = spec(&m, &abs_repo(), &leaf, "otter/run1234/r", "main");
-            let _ = m.create(&ctx(), &sp).await;
+            let sp = rm(&abs_repo(), &m.path("run1234", &leaf));
+            m.remove_listed(&ctx(), &sp).await;
         }));
     }
     for h in hs {
@@ -752,15 +548,16 @@ async fn operations_serialize_across_managers_and_spellings() {
     let m2 = Manager::new(&rb).with_runner(r);
     let sep = filepath::SEPARATOR;
     let repo2 = format!("{}{sep}", abs_repo());
-    let s1 = spec(&m1, &abs_repo(), "a", "otter/run1234/a", "main");
-    let s2 = spec(&m2, &abs_repo(), "b", "otter/run1234/b", "main");
-    let mut s3 = spec(&m1, &abs_repo(), "c", "otter/run1234/c", "main");
-    s3.repo = repo2;
+    let s1 = rm(&abs_repo(), &m1.path("run1234", "a"));
+    let s2 = rm(&abs_repo(), &m2.path("run1234", "b"));
+    let s3 = rm(&repo2, &m1.path("run1234", "c"));
     let c = ctx();
-    let (x, y, z) = tokio::join!(m1.create(&c, &s1), m2.create(&c, &s2), m1.create(&c, &s3));
-    x.unwrap();
-    y.unwrap();
-    z.unwrap();
+    let (x, y, z) = tokio::join!(
+        m1.remove_listed(&c, &s1),
+        m2.remove_listed(&c, &s2),
+        m1.remove_listed(&c, &s3)
+    );
+    assert!(x.err.is_none() && y.err.is_none() && z.err.is_none());
     assert_eq!(max.load(Ordering::SeqCst), 1);
 }
 
@@ -819,7 +616,7 @@ async fn create_checks_out_existing_ref_without_new_branch() {
         base: "other".into(),
         ..Spec::default()
     };
-    e.m.create(&ctx(), &sp).await.unwrap();
+    create(&e.m, &sp).await;
     assert_eq!(git(&path, &["rev-parse", "--abbrev-ref", "HEAD"]), "other");
     assert_eq!(git(&repo, &["branch", "--list", "otter/*"]), "");
 }
@@ -861,17 +658,20 @@ async fn remove_retry_stops_when_context_is_cancelled() {
     std::fs::create_dir_all(&path).unwrap();
     let removes = Arc::new(AtomicUsize::new(0));
     let c = ctx().with_cancel();
-    let (r2, c2) = (removes.clone(), c.clone());
+    let (r2, c2, p2) = (removes.clone(), c.clone(), path.clone());
     let m = Manager::new(&wt).with_runner(runner(move |_, args| {
         if args.len() >= 2 && args[0] == "worktree" && args[1] == "remove" {
             r2.fetch_add(1, Ordering::SeqCst);
             c2.cancel();
             return Err(fail("locked"));
         }
+        if args.len() >= 2 && args[1] == "list" {
+            return Ok(format!("worktree /main\n\nworktree {p2}"));
+        }
         Ok(String::new())
     }));
     let start = Instant::now();
-    let res = m.remove(&c, &rm(&repo, &path)).await;
+    let res = m.remove_listed(&c, &rm(&repo, &path)).await;
     assert!(
         !res.removed && res.residue == RESIDUE_REMOVE_FAILED,
         "{res:?}"
@@ -899,11 +699,11 @@ async fn remove_retry_gives_up_after_tries() {
             return Err(fail("busy"));
         }
         if args.len() >= 2 && args[1] == "list" {
-            return Ok(format!("worktree {p2}"));
+            return Ok(format!("worktree /main\n\nworktree {p2}"));
         }
         Ok(String::new())
     }));
-    let res = m.remove(&ctx(), &rm(&abs_repo(), &path)).await;
+    let res = m.remove_listed(&ctx(), &rm(&abs_repo(), &path)).await;
     assert_eq!(
         (res.residue.as_str(), res.detail.as_str()),
         (RESIDUE_REMOVE_FAILED, "busy")
@@ -948,7 +748,7 @@ fn check_path_dot_dot_is_a_segment_not_a_substring() {
     }
 }
 
-// ---- remove_listed / merged / prepare ----
+// ---- remove_listed ----
 
 #[tokio::test]
 async fn remove_listed_removes_registered_outside_root() {
@@ -1036,120 +836,11 @@ async fn remove_listed_locked_is_reported_as_failure() {
     assert!(exists(&p));
 }
 
-fn merged(repo: &str, sp: &Spec, into: &str) -> RemoveSpec {
-    RemoveSpec {
-        repo: repo.to_owned(),
-        path: sp.path.clone(),
-        branch: sp.branch.clone(),
-        merge_into: into.to_owned(),
-        require_merged: true,
-        ..RemoveSpec::default()
-    }
-}
-
 #[tokio::test]
-async fn remove_require_merged_cases() {
-    let Some(r) = temp_repo() else { return };
-    let repo = s(r.path());
-    let e = temp_manager();
-    let m = &e.m;
-
-    let parent = create_tree(m, &repo, "parent", "otter/run1234/parent", "main").await;
-    let child = create_tree(
-        m,
-        &repo,
-        "child",
-        "otter/run1234/child",
-        "otter/run1234/parent",
-    )
-    .await;
-    commit_in(&child.path, "가지.txt");
-    git(&parent.path, &["merge", "--ff-only", &child.branch]);
-    let res = m
-        .remove(&ctx(), &merged(&repo, &child, &parent.branch))
-        .await;
-    assert!(res.removed && res.residue.is_empty(), "{res:?}");
-    assert_eq!(git(&repo, &["branch", "--list", &child.branch]), "");
-
-    let sp = create_tree(m, &repo, "mem5678", "otter/run1234/writer", "main").await;
-    let res = m.remove(&ctx(), &merged(&repo, &sp, "")).await;
-    assert_eq!(
-        (res.residue.as_str(), res.detail.as_str()),
-        (RESIDUE_UNMERGED, "병합 대상을 모른다")
-    );
-    let res = m.remove(&ctx(), &merged(&repo, &sp, "없는-브랜치")).await;
-    assert_eq!(res.residue, RESIDUE_UNMERGED);
-    commit_in(&sp.path, "새파일.txt");
-    let res = m.remove(&ctx(), &merged(&repo, &sp, "main")).await;
-    assert_eq!(
-        (res.residue.as_str(), res.detail.as_str()),
-        (
-            RESIDUE_UNMERGED,
-            "otter/run1234/writer 가 main 에 병합되지 않았다"
-        )
-    );
-    assert!(exists(&sp.path));
-    assert_ne!(git(&repo, &["branch", "--list", &sp.branch]), "");
-    let res = m.remove(&ctx(), &merged(&repo, &sp, "-x")).await;
-    assert_eq!(
-        res.detail,
-        "병합을 판정할 수 없는 이름: \"otter/run1234/writer\" → \"-x\""
-    );
-
-    let d = create_tree(m, &repo, "dirty", "otter/run1234/dirty", "main").await;
-    std::fs::write(
-        filepath::join(&[d.path.clone(), "작업물.txt".into()]),
-        "a\n",
-    )
-    .unwrap();
-    let res = m.remove(&ctx(), &merged(&repo, &d, "main")).await;
-    assert!(!res.removed && res.residue == RESIDUE_DIRTY, "{res:?}");
-
-    let g = create_tree(m, &repo, "gone", "otter/run1234/gone", "main").await;
-    git(&repo, &["worktree", "remove", "--force", &g.path]);
-    git(&repo, &["branch", "-D", &g.branch]);
-    let res = m.remove(&ctx(), &merged(&repo, &g, "main")).await;
-    assert!(res.removed && res.residue.is_empty(), "{res:?}");
-
-    let h = create_tree(m, &repo, "half", "otter/run1234/half", "main").await;
-    commit_in(&h.path, "남은커밋.txt");
-    git(&repo, &["worktree", "remove", "--force", &h.path]);
-    let res = m.remove(&ctx(), &merged(&repo, &h, "main")).await;
-    assert!(!res.removed && res.residue == RESIDUE_UNMERGED, "{res:?}");
-    assert_ne!(git(&repo, &["branch", "--list", &h.branch]), "");
-}
-
-#[tokio::test]
-async fn current_branch_and_main_root() {
-    let Some(r) = temp_repo() else { return };
-    let repo = s(r.path());
-    let e = temp_manager();
-    let m = &e.m;
-    assert_eq!(m.current_branch(&ctx(), &repo).await, "main");
-    let want = m.resolve(&ctx(), &repo, "").await.unwrap();
-    let sp = create_tree(m, &repo, "mem5678", "otter/run1234/writer", "main").await;
-    for dir in [&repo, &sp.path] {
-        assert_eq!(m.main_root(&ctx(), dir).await.unwrap(), want.root);
-    }
-    let (_t, plain) = real_tmp();
-    assert!(m.main_root(&ctx(), &plain).await.is_err());
-    git(&repo, &["checkout", "--detach", "HEAD"]);
-    assert_eq!(m.current_branch(&ctx(), &repo).await, "");
-}
-
-#[tokio::test]
-async fn prepare_remove_cases() {
+async fn remove_listed_rejects_the_repo_itself() {
     let e = temp_manager();
     let m = e.m.clone().with_runner(ok_runner());
     let repo = abs_repo();
-    let inside = filepath::join(&[m.root(), "w"]);
-    let res = m
-        .remove(
-            &ctx(),
-            &rm(&repo, &format!("{repo}{}", filepath::SEPARATOR)),
-        )
-        .await;
-    assert_eq!(res.residue, RESIDUE_UNSAFE_PATH);
     let res = m
         .remove_listed(
             &ctx(),
@@ -1160,14 +851,28 @@ async fn prepare_remove_cases() {
         (res.residue.as_str(), res.detail.as_str()),
         (RESIDUE_UNSAFE_PATH, "저장소 자신은 제거하지 않는다")
     );
-    let mut keep = rm(&repo, &inside);
-    keep.keep = true;
-    let res = m.remove(&ctx(), &keep).await;
-    assert!(res.residue == RESIDUE_KEPT && res.detail.is_empty() && res.path == inside);
-    // remove_listed 는 keep 을 보지 않는다 — 등록 확인으로 넘어간다.
-    let res = m.remove_listed(&ctx(), &keep).await;
-    assert_eq!(res.residue, RESIDUE_UNSAFE_PATH);
-    assert!(res.detail.starts_with("등록된 worktree 가 아니다"));
+}
+
+#[tokio::test]
+async fn a_tree_missing_on_disk_loses_its_record_and_merged_branch() {
+    let Some(r) = temp_repo() else { return };
+    let repo = s(r.path());
+    let e = temp_manager();
+    for (leaf, commits) in [("gone", false), ("half", true)] {
+        let sp = create_tree(&e.m, &repo, leaf, leaf, "main").await;
+        if commits {
+            commit_in(&sp.path, "남은커밋.txt");
+        }
+        std::fs::remove_dir_all(&sp.path).unwrap();
+        let mut rs = rm(&repo, &sp.path);
+        rs.branch = sp.branch.clone();
+        let res = e.m.remove_listed(&ctx(), &rs).await;
+        assert!(res.removed, "{res:?}");
+        let left = if commits { RESIDUE_BRANCH_RETAINED } else { "" };
+        assert_eq!(res.residue, left);
+        assert!(e.m.gone(&ctx(), &repo, &sp.path).await);
+        assert_eq!(git(&repo, &["branch", "--list", leaf]).is_empty(), !commits);
+    }
 }
 
 #[tokio::test]
@@ -1215,18 +920,4 @@ fn result_json_shape() {
         otter_gocompat::json::marshal(&sp).unwrap(),
         br#"{"repo":"r","path":"","branch":"","base":""}"#
     );
-}
-
-// FR-RDF-9: 상위 디렉터리를 만들 수 없으면 Go os.MkdirAll 처럼 막힌 그 칸의 경로로 오류를 낸다.
-#[tokio::test]
-async fn create_mkdir_error_matches_go() {
-    let (_t, root) = real_tmp();
-    let file = filepath::join(&[root.clone(), "worktrees".to_owned()]);
-    std::fs::write(&file, "x").unwrap();
-    let (_k, key) = lock_key();
-    let m = Manager::new(&file).with_runner(ok_runner());
-    let mut sp = spec(&m, &abs_repo(), "a", "otter/r/a", "main");
-    sp.lock_key = key;
-    let e = m.create(&ctx(), &sp).await.unwrap_err();
-    assert_eq!(e.to_string(), format!("mkdir {file}: not a directory"));
 }

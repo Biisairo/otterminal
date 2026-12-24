@@ -416,7 +416,6 @@ impl GitServer {
             branch,
             lock_key: keys.common.clone(),
             force: req.force,
-            ..RemoveSpec::default()
         };
         let mut res = RemoveResult::default();
         let out = &mut res;

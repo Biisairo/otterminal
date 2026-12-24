@@ -9,7 +9,6 @@ use crate::error::{Error, Kind};
 
 const SLUG_MAX: usize = 40;
 const BUCKET_HASH_LEN: usize = 8;
-const BRANCH_PREFIX: &str = "otter/";
 const REF_FORBIDDEN: &str = "~^:?*[\\\"'`$;|&<>";
 
 /// 사용자 worktree 영역의 저장소별 버킷 이름이다 (FR-WKT-13, V159):
@@ -22,19 +21,6 @@ pub fn repo_bucket(root: &str) -> String {
         safe_segment(&filepath::base(&clean), "repo"),
         &sum[..BUCKET_HASH_LEN]
     )
-}
-
-/// 브랜치 이름을 파생한다 (FR-WKT-3): `otter/<run.short>/<role>`. role 을 ASCII 로 환원할 수
-/// 없으면 fallback, 그것도 없으면 `member` 다.
-pub fn branch(run_short: &str, role: &str, fallback: &str) -> String {
-    let mut name = slug(role);
-    if name.is_empty() {
-        name = slug(fallback);
-    }
-    if name.is_empty() {
-        name = "member".to_owned();
-    }
-    format!("{BRANCH_PREFIX}{}/{name}", safe_segment(run_short, "run"))
 }
 
 pub(crate) fn safe_segment(s: &str, fallback: &str) -> String {
