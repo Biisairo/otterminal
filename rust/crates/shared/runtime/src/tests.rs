@@ -623,6 +623,7 @@ fn agent_docs_know_only_todo_delegate() {
         }
     }
     assert!(memory.contains("otterctl todo delegate"));
+    assert!(memory.contains("`todo_*` 도구"));
     assert!(migration.contains("otterctl todo hand-over --to <새 탭 toolId>"));
 }
 

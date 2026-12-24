@@ -72,6 +72,12 @@ otterctl send-input --at "$NEW" --execute "cd /abs/project && npm run dev"
 otterctl read-screen --at "$NEW" --bytes 4000
 ```
 
+## 할 일 목록(Todo)
+
+- 여러 단계로 된 일은 시작하기 전에 `todo_*` 도구(없으면 `otterctl todo`)로 적는다. 다른 할 일 도구나 파일에 따로 적지 않는다.
+- 시작하면 `doing`, 끝나면 `done` 으로 고친다. 사용자의 답이나 다른 일을 기다리면 이유와 함께 `blocked` 로 둔다. 사용자는 작업 패널의 `할 일` 에서 이것을 본다.
+- 한 번에 끝나는 짧은 일은 적지 않는다.
+
 ## 여러 에이전트로 일하기
 
 - 일을 나눠 맡길 때는 할 일을 Todo 항목으로 적고 `otterctl todo delegate <id> --rev <N>` 로 맡긴다. 새 탭을 열어 claude 를 띄우고 지시를 건네는 일까지 이 명령이 한다. 맡은 쪽의 결과와 막힌 이유는 그 항목으로 돌아온다. 자세한 것은 `otterctl todo --help` 로 본다.
