@@ -62,7 +62,7 @@ struct Link {
     tx: Option<oneshot::Sender<Option<Offer>>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub(crate) struct ChatRef {
     pub(crate) room: String,
     pub(crate) id: String,

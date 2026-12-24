@@ -201,6 +201,19 @@ fn broken_line_is_skipped_and_error_is_reported() {
 }
 
 #[test]
+fn unanswered_chat_is_passed_on() {
+    let mut l = start(|_, _| hold());
+    writeln!(l.stdin, r#"{{"t":"unanswered","room":"r1","id":"m1"}}"#).unwrap();
+    until("답 없는 글을 넘기지 않았다", || {
+        !results(&l.srv).is_empty()
+    });
+    let got = results(&l.srv);
+    assert_eq!(got[0]["unanswered"], json!({"room": "r1", "id": "m1"}));
+    drop(l.stdin);
+    assert_eq!(l.run.join().unwrap(), 0);
+}
+
+#[test]
 fn reports_agents_with_allowed_fields_only() {
     let mut l = start(|_, _| hold());
     writeln!(l.stdin, r#"{{"t":"agents","tasks":"x"}}"#).unwrap();

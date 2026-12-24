@@ -15,7 +15,7 @@ use crate::Server;
 use crate::ToolHub;
 use crate::ansi::go_string;
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error};
-use crate::inbox::{Enqueued, Linked, Queue};
+use crate::inbox::{ChatRef, Enqueued, Linked, Queue};
 use crate::req::Req;
 use crate::toolhub::with_req;
 
@@ -195,6 +195,10 @@ impl Server {
             Ok(id) => id,
             Err(res) => return res,
         };
+        if let Some(chat) = body.unanswered {
+            self.tell_unanswered(&tool_id, chat);
+            return write_json(&PromptResultResp { ok: true });
+        }
         let clean = |s: &str| agentrec::sanitize(s, agentrec::DETAIL_MAX);
         if !body.error.is_empty() {
             infof!(
@@ -482,6 +486,7 @@ struct PromptResultReq {
     result: String,
     reason: String,
     error: String,
+    unanswered: Option<ChatRef>,
 }
 
 #[derive(Serialize)]

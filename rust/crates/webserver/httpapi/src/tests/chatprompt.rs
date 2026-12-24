@@ -390,3 +390,27 @@ fn chat_head_is_the_line_the_mod_reads() {
         "{head}"
     );
 }
+
+#[tokio::test]
+async fn unanswered_chat_is_told_as_a_reply_and_changes_nothing() {
+    let (env, room) = env(Room::default());
+    let a = open(&env, "p1").await;
+    done(&env).await;
+    let body = json!({"id": "p1", "link": "a", "unanswered": {"room": "g1", "id": "m1"}});
+    let r = post(&env.srv, "/api/tools/prompt/result", &body.to_string()).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    settle().await;
+    let notes = room.notes();
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert_eq!(
+        (&notes[0]["tool"], &notes[0]["room"], &notes[0]["reply"]),
+        (&json!("p1"), &json!("g1"), &json!("m1"))
+    );
+    assert!(notes[0]["text"].as_str().unwrap().contains("답하지 않고"));
+    say(
+        &env,
+        json!({"room": "g1", "text": "다음", "call": ["n1-a1"]}),
+    )
+    .await;
+    assert!(text(&offered(a).await).contains("다음"));
+}

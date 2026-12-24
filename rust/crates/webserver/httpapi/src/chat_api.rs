@@ -100,6 +100,7 @@ const NANOS_PER_MS: i128 = 1_000_000;
 const KIND_AGENT: &str = "agent";
 const UNLINKED_TEXT: &str = "[otterminal] 이 탭의 claude 와 연결되어 있지 않아 이 글을 아직 전하지 못했다. 연결되면 이어서 전한다. 계속 받지 못하면 그 탭에서 claude 를 다시 띄운다.";
 const DEFERRED_TEXT: &str = "[otterminal] 이 탭은 사용자가 멈춰 두어 이 글을 아직 받지 못했다. 그 탭에서 한 번 입력하면 그 턴이 끝난 뒤에 이어서 받는다.";
+const UNANSWERED_TEXT: &str = "[otterminal] 이 탭의 에이전트가 이 글에 답하지 않고 일을 끝냈다. 자세한 것은 그 탭의 터미널에서 본다.";
 
 #[derive(Serialize)]
 struct ChatMsgArgs<'a> {
@@ -286,7 +287,29 @@ impl Server {
     }
 
     pub(crate) fn tell_deferred(&self, tool: &str, late: Vec<Late>) {
-        if late.is_empty() {
+        self.post_notes(
+            tool,
+            late.into_iter()
+                .map(|l| {
+                    (
+                        l.chat,
+                        if l.linked {
+                            DEFERRED_TEXT
+                        } else {
+                            UNLINKED_TEXT
+                        },
+                    )
+                })
+                .collect(),
+        );
+    }
+
+    pub(crate) fn tell_unanswered(&self, tool: &str, chat: ChatRef) {
+        self.post_notes(tool, vec![(chat, UNANSWERED_TEXT)]);
+    }
+
+    fn post_notes(&self, tool: &str, notes: Vec<(ChatRef, &'static str)>) {
+        if notes.is_empty() {
             return;
         }
         let Some(d) = self.deps.chat_daemon.clone() else {
@@ -294,12 +317,12 @@ impl Server {
         };
         let tool = tool.to_owned();
         std::thread::spawn(move || {
-            for Late { chat: c, linked } in late {
+            for (c, text) in notes {
                 let args = chatwire::NoteArgs {
                     tool: tool.clone(),
                     room: c.room,
                     reply: c.id,
-                    text: if linked { DEFERRED_TEXT } else { UNLINKED_TEXT }.to_owned(),
+                    text: text.to_owned(),
                 };
                 let Ok(raw) = json::marshal(&args) else {
                     continue;
@@ -310,7 +333,7 @@ impl Server {
                 });
                 let failed = res.map_or_else(Some, |r| r.error.map(|e| e.code));
                 if let Some(e) = failed {
-                    warnf!(None, "chat: 미뤄진 글을 알리지 못했다 tool={tool}: {e}");
+                    warnf!(None, "chat: 안내를 올리지 못했다 tool={tool}: {e}");
                 }
             }
         });

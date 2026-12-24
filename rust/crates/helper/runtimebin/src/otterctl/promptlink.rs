@@ -55,6 +55,10 @@ enum FromMod {
     Error {
         reason: String,
     },
+    Unanswered {
+        room: String,
+        id: String,
+    },
     Agents,
 }
 
@@ -137,6 +141,9 @@ fn read_mod(env: &Env, inp: impl Read, tool: &str, link: &str, results: &Sender<
                 json!({"id": tool, "link": link, "offer": id, "result": result, "reason": reason})
             }
             Ok(FromMod::Error { reason }) => json!({"id": tool, "link": link, "error": reason}),
+            Ok(FromMod::Unanswered { room, id }) => {
+                json!({"id": tool, "link": link, "unanswered": {"room": room, "id": id}})
+            }
             Ok(FromMod::Agents) => {
                 report_agents(env, tool, line.as_bytes());
                 continue;

@@ -39,14 +39,9 @@ const link = (on: On, runs: Piece[][]) => {
     agents.now = agents.after ?? agents.now
     return { result: 'ok', ...(tools.isError && { isError: true }) } as never
   })
-  const posted: unknown[] = []
-  on('mcp.call', (_, e) => {
-    posted.push(e)
-    return { value: { content: [], isError: false } } as never
-  })
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
-  return { opened, sent, agents, tools, posted }
+  return { opened, sent, agents, tools }
 }
 
 const agentsIn = (sent: unknown[]) => sent.filter(m => (m as { t: string }).t === 'agents')
@@ -354,7 +349,7 @@ const chat = async ($: Engine, on: On) => {
   }
   const send = (over: object = {}) => $.tool.call({ ...SEND, ...over } as never)
 
-  return { ...l, asked, engine, turn, send }
+  return { ...l, asked, engine, turn, send, posted: () => l.sent.filter(m => (m as { t: string }).t === 'unanswered') }
 }
 
 const rooms = (posted: unknown[]) => JSON.stringify(posted).match(/"room":"\w+"/g) ?? []
@@ -364,7 +359,7 @@ test('a chat turn that answered is left alone', async ($, on) => {
   await c.turn(CHAT, () => c.send())
   await c.turn('터미널에서 한 말')
   expect(c.asked).toEqual([])
-  expect(c.posted).toEqual([])
+  expect(c.posted()).toEqual([])
 })
 
 test('a chat turn without an answer is asked once, and an answer then settles it', async ($, on) => {
@@ -376,7 +371,7 @@ test('a chat turn without an answer is asked once, and an answer then settles it
   await c.turn(c.asked[0] ?? '', () => c.send())
   await c.turn('다음 말')
   expect(c.asked.length).toBe(1)
-  expect(c.posted).toEqual([])
+  expect(c.posted()).toEqual([])
 })
 
 test('still no answer is told to the room once, as a reply', async ($, on) => {
@@ -385,9 +380,8 @@ test('still no answer is told to the room once, as a reply', async ($, on) => {
   await c.turn(c.asked[0] ?? '')
   await c.turn('다음 말')
   expect(c.asked.length).toBe(1)
-  expect(c.posted.length).toBe(1)
-  const told = JSON.stringify(c.posted[0])
-  for (const part of ['otterminal', 'chat_send', '"room":"r1"', '"reply_to":"m1"', '"call":["user"]']) expect(told).toContain(part)
+  expect(c.posted().length).toBe(1)
+  expect(c.posted()).toEqual([{ t: 'unanswered', room: 'r1', id: 'm1' }])
 })
 
 test('a failed send and a send to another room do not count', async ($, on) => {
@@ -397,7 +391,7 @@ test('a failed send and a send to another room do not count', async ($, on) => {
   expect(c.asked.length).toBe(1)
   c.tools.isError = false
   await c.turn(c.asked[0] ?? '', () => c.send({ room: 'r9' }))
-  expect(rooms(c.posted)).toEqual(['"room":"r1"'])
+  expect(rooms(c.posted())).toEqual(['"room":"r1"'])
 })
 
 test('several rooms: only the unanswered one is asked about', async ($, on) => {
@@ -413,7 +407,7 @@ test('a turn the user stopped is neither asked nor told', async ($, on) => {
   await c.turn(CHAT, undefined, 'aborted')
   await c.turn('다음 말')
   expect(c.asked).toEqual([])
-  expect(c.posted).toEqual([])
+  expect(c.posted()).toEqual([])
 })
 
 test('a turn that broke is told without asking', async ($, on) => {
@@ -421,14 +415,14 @@ test('a turn that broke is told without asking', async ($, on) => {
   await c.turn(CHAT, undefined, 'error')
   await c.turn('다음 말')
   expect(c.asked).toEqual([])
-  expect(rooms(c.posted)).toEqual(['"room":"r1"'])
+  expect(rooms(c.posted())).toEqual(['"room":"r1"'])
 })
 
 test('a reminder that could not enter is told instead', async ($, on) => {
   const c = await chat($, on)
   c.engine.drop = 'stopped'
   await c.turn(CHAT)
-  expect(rooms(c.posted)).toEqual(['"room":"r1"'])
+  expect(rooms(c.posted())).toEqual(['"room":"r1"'])
 })
 
 test('a turn that slips in before the reminder decides nothing', async ($, on) => {
@@ -436,9 +430,9 @@ test('a turn that slips in before the reminder decides nothing', async ($, on) =
   await c.turn(CHAT)
   await c.turn('끼어든 말')
   expect(c.asked.length).toBe(1)
-  expect(c.posted).toEqual([])
+  expect(c.posted()).toEqual([])
   await c.turn(c.asked[0] ?? '', () => c.send())
-  expect(c.posted).toEqual([])
+  expect(c.posted()).toEqual([])
 })
 
 test('an agent finishing inside the turn does not end it, and its send counts', async ($, on) => {

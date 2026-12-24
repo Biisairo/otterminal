@@ -7,12 +7,8 @@ const RESTART_FIRST_MS = 100
 const RESTART_MAX_MS = 2000
 const ENDED_KEEP_MS = 25_000
 const SETTLE_MS = 1000
-const CHAT_SERVER = 'otterminal'
-const CHAT_SEND = 'chat_send'
-const CHAT_SEND_TOOL = `mcp__${CHAT_SERVER}__${CHAT_SEND}`
+const CHAT_SEND_TOOL = 'mcp__otterminal__chat_send'
 const CHAT_HEAD = /^\[otterminal 채팅\].* room="([^"]+)", reply_to="([^"]+)"/gm
-const UNANSWERED =
-  '[otterminal] 이 탭의 에이전트가 이 글에 답하지 않고 일을 끝냈다. 자세한 것은 그 탭의 터미널에서 본다.'
 const ENDED: readonly AgentInfo['taskStatus'][] = ['completed', 'failed', 'killed']
 
 const parse = (line: string): Promise<FromLink | undefined> =>
@@ -118,7 +114,7 @@ const reminderOf = (owed: ReadonlyMap<string, string>) =>
     ...[...owed].map(([room, id]) => `- room="${room}", reply_to="${id}"`),
   ].join('\n')
 
-const chatWatch = ($: EngineInterface) => {
+const chatWatch = ($: EngineInterface, send: (message: object) => Promise<void>) => {
   const owed = new Map<string, string>()
   let asked: { text: string; rooms: string[] } | undefined
   let isReminded = false
@@ -128,9 +124,7 @@ const chatWatch = ($: EngineInterface) => {
       const id = owed.get(room)
       if (id === undefined) continue
       owed.delete(room)
-      void $.mcp
-        .call(CHAT_SERVER, CHAT_SEND, { room, reply_to: id, text: UNANSWERED, call: ['user'] })
-        .catch(() => undefined)
+      void send({ t: 'unanswered', room, id })
     }
   }
 
@@ -269,7 +263,7 @@ export const register: Register = on => {
     }
 
     agents = agentWatch($, send)
-    chats = chatWatch($)
+    chats = chatWatch($, send)
     void keep().catch(() => undefined)
 
     return started
