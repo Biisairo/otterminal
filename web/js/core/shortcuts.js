@@ -52,6 +52,7 @@ function displayKey(s,mac=IS_MAC){
   const mods=mac?KEY_MOD_MAC:KEY_MOD_OTHER;
   return [...p.map(m=>mods[m]||m),key].join(mac?'':'+');
 }
+function keyLabel(s){return displayKey(s)||t('keys.none')}
 
 // ── Shortcut state ──
 
@@ -132,6 +133,7 @@ const SHORTCUT_DEFAULTS={
   tabReopen:'Ctrl+Shift+KeyU',
   shortcutsHelp:'Ctrl+Shift+Slash',
   commandPalette:'Mod+Shift+KeyP',
+  attnNext:'',
   cmdPrev:'Ctrl+Shift+PageUp',cmdNext:'Ctrl+Shift+PageDown',
 };
 const SHORTCUT_LABELS={
@@ -146,7 +148,7 @@ const SHORTCUT_LABELS={
   newWindow:t('shortcut.new_window'),newTab:t('shortcut.new_tab'),
   closeWindow:t('shortcut.close_window'),closeTab:t('shortcut.close_tab'),
   tabReopen:t('shortcut.tab_reopen'),
-  agentsToggle:t('shortcut.agents_toggle'),
+  agentsToggle:t('shortcut.agents_toggle'),attnNext:t('shortcut.attn_next'),
   slotAdd:t('shortcut.slot_add'),
   slotRemove:t('shortcut.slot_remove'),
   slotPrev:t('shortcut.slot_prev'),

@@ -182,7 +182,7 @@ codex 에는 그 이벤트가 **없다** — codex 의 표준 notify 는 `agent-
 
 | 어댑터 | 싣는 값 |
 |---|---|
-| claude | `Notification` 의 `message` — 권한 요청이면 무엇을 요청하는지가 여기 있다. `Stop` 은 페이로드에 내용이 없다(전사본을 읽는 것은 비목표) |
+| claude | `Notification` 의 `message` — 권한 요청이면 무엇을 요청하는지가 여기 있다. `Stop` 은 `last_assistant_message` 를 싣는다(`ATTENTION_NEXT_REPLY_SRS` FR-ANR-10). 이전: 비어 있음 / 이유: 훅 입력에 그 값이 있다. 전사본을 읽는 것은 여전히 비목표다 |
 | codex | `agent-turn-complete` 의 `last-assistant-message` — codex 가 내는 유일한 이벤트이자 그 페이로드의 유일한 내용이다 |
 | omp | shim 의 `detail` — **이미 파싱해 두고 버리던 값**이다 |
 

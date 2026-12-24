@@ -328,6 +328,8 @@ class App {
   // 데스크톱 알림은 기본 ON(권한 허용 시 동작) — '0' 으로 명시 비활성만 끈다 (FR-PAN-13a)
   get attnDesktop(){return PrefStore.local.bool(STORE_KEYS.attnDesktop,true)}
   set attnDesktop(v){PrefStore.local.setBool(STORE_KEYS.attnDesktop,v)}
+  get attnDetail(){return PrefStore.local.bool(STORE_KEYS.attnDetail,true)}
+  set attnDetail(v){PrefStore.local.setBool(STORE_KEYS.attnDetail,v)}
   /**
    * 알림음 (`TLS-1`, PRODUCTION_ROADMAP §M5).
    *
@@ -386,6 +388,7 @@ class App {
       closeWindow:()=>this.layout.tabOps.closeWindowActive(),closeTab:()=>this.layout.tabOps.closeTabFocused(),
       // FR-PSC-3 · FR-CHR-15 (D-7): 버튼과 **같은 함수**다.
       agentsToggle:()=>this.agents.list.actPanelOpen(),
+      attnNext:()=>this.attn.next.go(),
       // FR-WSL-51·74: 버튼과 **같은 함수**를 부른다. 여는 길이 둘로 갈리면
       // 한쪽만 고쳐진다.
       slotAdd:()=>this.slot.ops.slotAdd(),

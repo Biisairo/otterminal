@@ -24,7 +24,7 @@ class ShortcutsSection extends SettingsSection {
       // 같은 그룹에 두되 라벨이 그 차이를 말한다.
       {label:t('keys.group_split'),keys:['splitH','splitV','slotAdd','slotRemove','slotPrev','slotNext']},
       // PANEL_SHORTCUTS_SRS FR-PSC-5: 작업 패널의 진입점.
-      {label:t('keys.group_panel'),keys:['bgToggle','agentsToggle','sidebarToggle']},
+      {label:t('keys.group_panel'),keys:['bgToggle','agentsToggle','sidebarToggle','attnNext']},
       {label:t('keys.group_term'),keys:['cmdPrev','cmdNext']},
       {label:t('keys.group_reload'),keys:['softReload']},
       {label:t('keys.group_help'),keys:['shortcutsHelp','commandPalette']},
@@ -48,7 +48,7 @@ class ShortcutsSection extends SettingsSection {
         const row=document.createElement('div');row.className='sc-row';
         const label=document.createElement('span');label.textContent=SHORTCUT_LABELS[k];
         const btn=document.createElement('button');btn.className='ui-key sc-key';btn.dataset.action=k;
-        btn.textContent=displayKey(shortcuts[k]||'');
+        btn.textContent=keyLabel(shortcuts[k]);
         // FR-TIP-1: 키 조합이 라벨이므로 **누르면 무슨 일이 나는지**는 라벨에 없다.
         btn.title=SHORTCUT_REBIND_TITLE;
         // Click → record mode
@@ -61,7 +61,7 @@ class ShortcutsSection extends SettingsSection {
         rst.disabled=(shortcuts[k]||'')===(SHORTCUT_DEFAULTS[k]||'');
         rst.addEventListener('click',()=>{
           shortcuts[k]=SHORTCUT_DEFAULTS[k];this.app.settings.apply.saveSettings();
-          btn.textContent=displayKey(shortcuts[k]);rst.disabled=true;I18N.applyShortcuts(document);
+          btn.textContent=keyLabel(shortcuts[k]);rst.disabled=true;I18N.applyShortcuts(document);
         });
         row.appendChild(label);
         const btns=document.createElement('div');btns.className='sc-btns';
@@ -75,7 +75,7 @@ class ShortcutsSection extends SettingsSection {
   _cancelRecording(){
     if(!this.app.recording)return;
     const btn=document.querySelector('.sc-key.recording');
-    if(btn){btn.classList.remove('recording');btn.textContent=displayKey(shortcuts[btn.dataset.action]||'')}
+    if(btn){btn.classList.remove('recording');btn.textContent=keyLabel(shortcuts[btn.dataset.action])}
     this.app.recording=null;
   }
 }

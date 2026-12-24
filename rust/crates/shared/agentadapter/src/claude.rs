@@ -61,6 +61,7 @@ struct HookEvent {
     transcript_path: String,
     prompt_id: String,
     reason: String,
+    last_assistant_message: String,
 }
 
 fn rep(state: &str) -> Report {
@@ -122,7 +123,14 @@ pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
             ..rep(activity::WAITING)
         },
         "Notification" => Report::default(),
-        "Stop" => rep(activity::DONE),
+        "Stop" => Report {
+            detail: ev
+                .last_assistant_message
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" "),
+            ..rep(activity::DONE)
+        },
         "Interrupt" => Report {
             interrupt: Some(InterruptReport {
                 source: if ev.source.is_empty() {

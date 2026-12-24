@@ -569,6 +569,17 @@ fn alarm_carries_detail() {
         ("waiting", "Claude needs your permission to use Bash")
     );
     let r = parse(
+        "claude",
+        r#"{"hook_event_name":"Stop","last_assistant_message":"고쳤습니다.\n\n- 시험  통과\n"}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        (r.state.as_str(), r.detail.as_str()),
+        ("done", "고쳤습니다. - 시험 통과")
+    );
+    let r = parse("claude", r#"{"hook_event_name":"StopFailure","error":"rate_limit","last_assistant_message":"API Error"}"#).unwrap();
+    assert_eq!(r.detail, "rate_limit");
+    let r = parse(
         "codex",
         r#"{"type":"agent-turn-complete","last-assistant-message":"빌드를 고쳤다"}"#,
     )

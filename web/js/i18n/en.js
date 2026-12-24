@@ -19,6 +19,7 @@ I18N.register('en', {
   'attn.head_waiting': 'Waiting for input',
   'attn.insecure_note': 'Over plain HTTP the browser blocks desktop notifications. Turning on the toggle here will not deliver any.\nInstead, sound is on by default in this environment and the badge in the tab title keeps showing how many tools are waiting.',
   'attn.no_active_agents': 'No active agents — agents you start in a terminal gather here',
+  'attn.none': 'No notifications',
 
   // ── bg ──
   'bg.title': 'Background tools',
@@ -349,6 +350,7 @@ I18N.register('en', {
   'git.job_fix_label.fetch_rebase': 'Fetch and rebase (git pull --rebase)',
   'git.job_fix_label.force_with_lease': 'Force push (--force-with-lease)',
 
+  'keys.none': 'None',
   'shortcut.focus_back': 'Go back to previous place',
   'shortcut.focus_forward': 'Go forward',
   'git.no_repo_hint': 'Select a repo',
@@ -532,6 +534,8 @@ I18N.register('en', {
   'html.theme_ui_sidebar': 'Side panels',
   'html.theme_ui_text': 'Text',
   'html.notify_hint': 'Desktop notifications need browser permission. Visual highlights and the tab-title badge always work.',
+  'html.notify_detail': 'Show content in desktop notifications',
+  'html.notify_detail_hint': 'Includes the agent\'s last reply or request. When off, only the window and tab names are shown. Applies to this device only.',
 
   // UPDATE_NOTICE_SRS FR-UPD-9·15
   'html.update_check': 'Update notices',
@@ -845,6 +849,7 @@ I18N.register('en', {
 
   // ── shortcut ──
   'shortcut.agents_toggle': 'Work panel',
+  'shortcut.attn_next': 'Go to next notification',
   'shortcut.bg_toggle': 'Background tools',
   'shortcut.close_tab': 'Close tab',
   'shortcut.tab_reopen': 'Reopen closed tab',

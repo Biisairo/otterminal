@@ -214,6 +214,7 @@ js/core/attn-favicon.js
 js/core/attn-controller.js
 # 주의 센터 팝오버 (FR-ACT-8). `AttnController` 의 부품이다 (REFACTOR3_FE_APPCTL_SRS 9b).
 js/core/attn-center.js
+js/core/attn-next.js
 # 한 컴퓨터에서 한 번 (ATTENTION_FIRING_SRS 묶음 D). `AttnController` 의 부품이다.
 js/core/attn-claim.js
 js/core/agents-controller.js

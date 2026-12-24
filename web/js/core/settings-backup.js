@@ -18,6 +18,7 @@
 // 않는다 (FR-SPT-3) — 화면 크기에 딸린 치수와 리포별 자리는 옮기면 뜻을 잃는다.
 const BACKUP_KEYS=[
   {store:'local',   key:'attnDesktop'},      // Notifications ▸ 데스크톱 알림
+  {store:'local',   key:'attnDetail'},
   {store:'local',   key:'attnSound'},        // Notifications ▸ 사운드
   // POLL_INTERVAL_SETTINGS_SRS FR-PIS-18: `agentsPollMs` 가 여기서 빠졌다 — 값이
   // 서버 설정으로 옮겼고(D-3), 이 표는 localStorage·sessionStorage 만 담는다.

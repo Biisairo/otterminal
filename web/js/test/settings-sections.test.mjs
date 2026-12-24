@@ -430,9 +430,10 @@ test('8b: PollingSection 은 표에서 행을 한 번 만들고, 고르면 값·
 
 test('8b: NotifySection 은 데스크톱·소리 토글과 판 확인을 배선하고 TLS 안내를 그 사이에 부른다', () => {
   const dt = elem('attn-desktop'), sd = elem('attn-sound'), up = elem('ds-update-check');
-  const { ctx } = setup({}, { 'attn-desktop': dt, 'attn-sound': sd, 'ds-update-check': up });
+  const body = elem('attn-detail');
+  const { ctx } = setup({}, { 'attn-desktop': dt, 'attn-sound': sd, 'ds-update-check': up, 'attn-detail': body });
   const log = [];
-  const app = { ...fakeApp(log), attnDesktop: true, attnSound: false };
+  const app = { ...fakeApp(log), attnDesktop: true, attnSound: false, attnDetail: true };
   const s = new ctx.NotifySection(app);
   s.init();
   assert.equal(dt.checked, true);
@@ -445,6 +446,10 @@ test('8b: NotifySection 은 데스크톱·소리 토글과 판 확인을 배선�
   dt.checked = false;
   dt.fire('change');
   assert.equal(app.attnDesktop, false);
+  assert.equal(body.checked, true);
+  body.checked = false;
+  body.fire('change');
+  assert.equal(app.attnDetail, false);
   assert.equal(up.listeners.change.length, 1);
 });
 

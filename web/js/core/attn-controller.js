@@ -12,6 +12,7 @@ class AttnController extends Controller {
     this._attnNotifs={}; // toolId → Notification (재팝업 위해 직전 알림 보관)
     this.center=new AttnCenter(app);
     this.claim=new AttnClaim(app);
+    this.next=new AttnNext(app);
     this.pulse=null;   // PERF 5.3: 맥박 — 지연 묶음 `attnpulse` 이고 첫 알림 때 선다(D-66)
   }
 
@@ -399,7 +400,7 @@ class AttnController extends Controller {
     // 조용히 갱신만 되어 재팝업이 안 되므로, close→재생성으로 매번 확실히 다시 띄운다.
     this._attnNotifs=this._attnNotifs||{};
     this._attnCloseNotif(toolId);
-    const detail=this._attnDetail(toolId);
+    const detail=this.app.attnDetail?this._attnDetail(toolId):'';
     const body=[detail,where||('pane '+toolId)].filter(Boolean).join('\n');
     ErrorLog.quiet('notify',()=>{const n=this._attnNotifs[toolId]=new Notification(head,{body});n.onclick=()=>{window.focus();this.jumpToTool(toolId);n.close()}});
   }

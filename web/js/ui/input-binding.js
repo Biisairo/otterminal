@@ -260,14 +260,14 @@ class InputBinding {
       if(this.app.recording){e.preventDefault();e.stopImmediatePropagation();
         if(e.code==='Escape'){
           const btn=document.querySelector('.sc-key.recording');
-          if(btn){btn.classList.remove('recording');btn.textContent=displayKey(shortcuts[btn.dataset.action]||'')}
+          if(btn){btn.classList.remove('recording');btn.textContent=keyLabel(shortcuts[btn.dataset.action])}
           this.app.recording=null;return;
         }
         if(MOD_CODES.has(e.code))return;
         shortcuts[this.app.recording]=fmtShortcut(e);
         const btn=document.querySelector(`.sc-key[data-action="${this.app.recording}"]`);
         this.app.recording=null;
-        if(btn){btn.classList.remove('recording');btn.textContent=displayKey(shortcuts[btn.dataset.action]||'')}
+        if(btn){btn.classList.remove('recording');btn.textContent=keyLabel(shortcuts[btn.dataset.action])}
         const rst=btn&&document.querySelector(`.sc-reset[data-action="${btn.dataset.action}"]`);
         if(rst) rst.disabled=(shortcuts[btn.dataset.action]||'')===(SHORTCUT_DEFAULTS[btn.dataset.action]||'');
         I18N.applyShortcuts(document);   // FR-B-7: 툴팁이 새 표기를 따라온다

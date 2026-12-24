@@ -90,7 +90,7 @@ const ISSUES = {
     mixins: 47,
   },
   '9b': {
-    ctl: ['core/attn-controller.js', 'core/attn-center.js', 'core/attn-center-view.js', 'core/attn-claim.js', 'core/claude-accounts-controller.js',
+    ctl: ['core/attn-controller.js', 'core/attn-center.js', 'core/attn-center-view.js', 'core/attn-claim.js', 'core/attn-next.js', 'core/claude-accounts-controller.js',
       'core/claude-maps.js', 'core/statusbar-controller.js', 'core/statusbar-enc.js'],
     gone: ['core/app-attn.js', 'core/app-attn-center.js', 'core/app-attn-claim.js', 'core/app-claude-accounts.js',
       'core/app-claude-accounts-map.js', 'core/app-statusbar.js', 'core/app-statusbar-enc.js'],
@@ -370,7 +370,7 @@ test('TC-FEA-3(9a): 옮긴 묶음의 계약 이름이 App 원형에서 함수로
 
 // ── 9b: 알림(attn) · Claude 계정 · 상태바 ──────────────────────────────────────────────
 
-const CLASSES_9B = ['AttnController', 'AttnCenter', 'AttnClaim', 'ClaudeAccountsController', 'ClaudeMaps', 'StatusBarController',
+const CLASSES_9B = ['AttnController', 'AttnCenter', 'AttnClaim', 'AttnNext', 'ClaudeAccountsController', 'ClaudeMaps', 'StatusBarController',
   'StatusBarEnc'];
 
 const DELEGATES_9B = {
@@ -385,7 +385,7 @@ const DELEGATES_9B = {
 };
 
 function load9b(globals = {}) {
-  return load([...BASE, 'core/state-registry.js', 'core/attn-controller.js', 'core/attn-center.js', 'core/attn-claim.js', 'core/constants-attnpulse.js', 'core/attn-pulse.js',
+  return load([...BASE, 'core/state-registry.js', 'core/attn-controller.js', 'core/attn-center.js', 'core/attn-claim.js', 'core/attn-next.js', 'core/constants-attnpulse.js', 'core/attn-pulse.js',
     'core/claude-accounts-controller.js', 'core/claude-maps.js', 'core/statusbar-controller.js', 'core/statusbar-enc.js'], {
     expose: [...CLASSES_9B, 'AttnPulse', 'Controller', 'Component'],
     globals: {
@@ -408,6 +408,7 @@ test('TC-FEA-1(9b): 컨트롤러와 부품은 Controller·Component 하위이고
   const attn = new ctx.AttnController(app);
   assert.ok(attn.center instanceof ctx.AttnCenter);
   assert.ok(attn.claim instanceof ctx.AttnClaim);
+  assert.ok(attn.next instanceof ctx.AttnNext);
   assert.equal(attn.pulse, null, '맥박은 지연 묶음이다 — 생성자가 세우지 않는다 (PERF 5.3)');
   assert.ok(new ctx.ClaudeAccountsController(app).maps instanceof ctx.ClaudeMaps);
   assert.ok(new ctx.StatusBarController(app).enc instanceof ctx.StatusBarEnc);

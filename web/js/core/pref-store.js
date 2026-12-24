@@ -41,6 +41,7 @@ const STORE_KEYS=Object.freeze({
   // local — 기기의 취향
   attnSound:'attnSound',
   attnDesktop:'attnDesktop',
+  attnDetail:'attnDetail',
   termGpu:'termGpu',
   agentsGroupFold:'agentsGroupFold',
   activityTab:'activityTab', // PEER_CHAT_SRS FR-PCH-80: Activity 패널의 고른 탭

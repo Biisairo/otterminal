@@ -38,7 +38,7 @@ function rig() {
       document: { getElementById: (id) => (id === 'attn-center' ? center : null), createElement: el },
       escHtml: (s) => s, t: (k, o) => (o && o.t ? k + ' ' + o.t : k), tn: (_k, n) => String(n), tabName: (tab) => tab.name, ATTN_DETAIL_VIEW_MAX: 200,
       MS_PER_SEC: 1000, TIP_ATTN_CLEAR_ALL: '', TIP_ATTN_DISMISS: '', UIKit: { button: () => el('button') },
-      AttnClaim: function AttnClaim() {},
+      AttnClaim: function AttnClaim() {}, AttnNext: function AttnNext() {},
       ErrorLog: { quiet: (_k, fn) => fn() },
       Notification: Object.assign(function Notification(title, opts) { notes.push({ title, body: opts.body }); this.close = () => {} }, { permission: 'granted' }),
       window: { focus() {} },
@@ -48,6 +48,7 @@ function rig() {
   a._attn = new Map();
   a._activity = new Map();
   a.attnDesktop = true;
+  a.attnDetail = true;
   a.tool = { life: { _toolName: (id) => id, findToolLocation: () => ({ win: { name: 'w' }, tab: { name: 't' } }) } };
   a.attn = new ctx.AttnController(a);
   return { a, center, notes };

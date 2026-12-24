@@ -39,6 +39,7 @@
 | 닫은 탭 다시 열기 | `Ctrl+Shift+U` |
 | 백그라운드 도구 | `Ctrl+Shift+B` |
 | 작업 패널 | `Ctrl+Shift+A` |
+| 다음 알림으로 | 없음 (설정에서 정합니다) |
 | 창 슬롯 더하기 | `Ctrl+Shift+S` |
 | 창 슬롯 빼기 | `Ctrl+Shift+X` |
 | 이전 슬롯 | `Ctrl+Alt+[` |

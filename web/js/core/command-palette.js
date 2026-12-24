@@ -156,7 +156,9 @@ class CommandPalette {
 
   _agentItems(){
     const a=this.app,out=[];
-    for(const toolId of a.agents._agentOrderSync()){
+    const known=a.agents._agentOrderSync();
+    const called=a.attn.next.order().filter(id=>known.includes(id));
+    for(const toolId of new Set([...called,...known])){
       const loc=a.tool.life.findToolLocation(toolId);
       if(!loc) continue;
       const info=a._activity&&a._activity.get(toolId);

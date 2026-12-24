@@ -50,6 +50,7 @@ I18N.register('ko', {
   'attn.head_waiting': '입력 대기 중',
   'attn.insecure_note': '평문 HTTP 접속에서는 브라우저가 데스크톱 알림을 막습니다. 이 화면의 토글을 켜도 알림은 오지 않습니다.\n대신 이 환경에서는 사운드가 기본으로 켜지고, 탭 제목의 배지가 대기 중인 도구 수를 계속 보여 줍니다.',
   'attn.no_active_agents': '활동 중인 에이전트 없음 — 터미널에서 에이전트를 띄우면 여기 모입니다',
+  'attn.none': '알림이 없습니다',
 
   // ── bg ──
   'bg.title': '백그라운드 도구',
@@ -379,6 +380,7 @@ I18N.register('ko', {
   'git.job_fix_label.fetch_rebase': '가져와 rebase (git pull --rebase)',
   'git.job_fix_label.force_with_lease': '강제로 밀어 올리기 (--force-with-lease)',
 
+  'keys.none': '없음',
   'shortcut.focus_back': '보던 자리로 뒤로',
   'shortcut.focus_forward': '보던 자리로 앞으로',
   'git.no_repo_hint': '리포를 선택하세요',
@@ -562,6 +564,8 @@ I18N.register('ko', {
   'html.theme_ui_sidebar': '사이드 패널',
   'html.theme_ui_text': '글자',
   'html.notify_hint': '데스크톱 알림은 브라우저 권한 허용이 필요합니다. 시각 강조와 탭 제목 배지는 항상 동작합니다.',
+  'html.notify_detail': '데스크톱 알림에 내용 보이기',
+  'html.notify_detail_hint': '에이전트의 마지막 답이나 요청 내용을 함께 보입니다. 끄면 창과 탭 이름만 보입니다. 이 기기에만 적용됩니다.',
 
   // UPDATE_NOTICE_SRS FR-UPD-9·15
   'html.update_check': '업데이트 알림',
@@ -874,6 +878,7 @@ I18N.register('ko', {
 
   // ── shortcut ──
   'shortcut.agents_toggle': '작업 패널',
+  'shortcut.attn_next': '다음 알림으로',
   'shortcut.bg_toggle': '백그라운드 도구',
   'shortcut.close_tab': '탭 닫기',
   'shortcut.tab_reopen': '닫은 탭 다시 열기',
