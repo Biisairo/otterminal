@@ -288,17 +288,15 @@ fn quiet_status(state: &str) -> ToolStatus {
 }
 
 #[test]
-fn evaluate_wait_quiescence_not_used_for_hook_based_agents() {
-    let st = quiet_status("unknown");
-    assert_eq!(evaluate_wait("ready", &st, false), None);
+fn evaluate_wait_settles_ready_when_quiet() {
     assert_eq!(
-        evaluate_wait("ready", &st, true),
+        evaluate_wait("ready", &quiet_status("unknown")),
         Some(("ready", "quiescence"))
     );
 }
 
 #[test]
-fn evaluate_wait_hook_still_wins_with_fallback_off() {
+fn evaluate_wait_hook_state_wins() {
     for (state, cond, want) in [
         ("idle", "ready", "ready"),
         ("done", "ready", "ready"),
@@ -307,7 +305,7 @@ fn evaluate_wait_hook_still_wins_with_fallback_off() {
         ("waiting", "done", "blocked"),
     ] {
         assert_eq!(
-            evaluate_wait(cond, &quiet_status(state), false).map(|v| v.0),
+            evaluate_wait(cond, &quiet_status(state)).map(|v| v.0),
             Some(want)
         );
     }
@@ -315,25 +313,14 @@ fn evaluate_wait_hook_still_wins_with_fallback_off() {
 
 #[test]
 fn evaluate_wait_quiescence_never_settles_done() {
-    assert_eq!(evaluate_wait("done", &quiet_status("unknown"), true), None);
+    assert_eq!(evaluate_wait("done", &quiet_status("unknown")), None);
 }
 
 #[test]
 fn evaluate_wait_gone_settles_regardless() {
     let mut st = quiet_status("unknown");
     st.live = false;
-    for allow in [true, false] {
-        assert_eq!(
-            evaluate_wait("ready", &st, allow).map(|v| v.0),
-            Some("gone")
-        );
-    }
-}
-
-#[test]
-fn quiescence_allowed_without_runs() {
-    let env = status_env();
-    assert!(env.srv.quiescence_allowed("anything"));
+    assert_eq!(evaluate_wait("ready", &st).map(|v| v.0), Some("gone"));
 }
 
 // ── 동시 대기 상한 (FR-STA-9) ──

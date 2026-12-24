@@ -39,33 +39,6 @@ pub const TOOLS_MIGRATION_ADVICE: &str = "/api/tools/migration-advice";
 pub const TOOLS_SESSION: &str = "/api/tools/session";
 pub const TOOLS_SESSION_RESUME: &str = "/api/tools/session/resume";
 
-// Run.
-pub const RUNS: &str = "/api/runs";
-/// `RUNS_PREFIX` 는 `/api/runs/{id}…` 의 앞부분이다.
-pub const RUNS_PREFIX: &str = "/api/runs/";
-pub const RUNS_MEMBERS: &str = "/api/runs/members";
-pub const RUNS_REPORT: &str = "/api/runs/report";
-pub const RUNS_CLOSE: &str = "/api/runs/close";
-pub const RUNS_BRANCH_CLOSE: &str = "/api/runs/branch/close";
-pub const RUNS_PREAMBLE: &str = "/api/runs/preamble";
-pub const RUNS_TEAM: &str = "/api/runs/team";
-pub const RUNS_ATTACH: &str = "/api/runs/attach";
-pub const RUNS_DETACH: &str = "/api/runs/detach";
-pub const RUNS_SUCCEED: &str = "/api/runs/succeed";
-pub const RUNS_HANDOFF: &str = "/api/runs/handoff";
-pub const RUNS_ASSIGN: &str = "/api/runs/assign";
-pub const RUNS_COORDINATE: &str = "/api/runs/coordinate";
-pub const RUNS_RECOVER: &str = "/api/runs/recover";
-/// 트리 Run 의 방 확인·되살리기 (PERF FR-RRM-4).
-pub const RUNS_ROOM: &str = "/api/runs/room";
-pub const RUNS_TREE: &str = "/api/runs/tree";
-/// 부르는 도구의 Run 이 가진 이슈 트리의 보관 방식과 원본 폴더 (ISSUE_TREE_CHAT_SRS FR-LIS-7).
-pub const RUNS_ISSUES: &str = "/api/runs/issues";
-/// `RUNS_CONTEXT` 는 컨텍스트 관측의 수신 종단이다 (ORCHESTRATION_V2_SRS 묶음 C).
-/// 활동 보고(`TOOLS_ACTIVITY_SET`)와 **별도 종단**인 이유는 둘의 실패가 서로를 막으면
-/// 안 되기 때문이다 (NFR-CBG-2).
-pub const RUNS_CONTEXT: &str = "/api/runs/context";
-
 pub const TODOS: &str = "/api/todos";
 pub const TODOS_CHANGE: &str = "/api/todos/change";
 pub const TODOS_HAND_OVER: &str = "/api/todos/hand-over";
@@ -126,24 +99,6 @@ pub const ALL: &[(&str, &str)] = &[
     ("TOOLS_USAGE", TOOLS_USAGE),
     ("TOOLS_SUBAGENTS", TOOLS_SUBAGENTS),
     ("TOOLS_MIGRATION_ADVICE", TOOLS_MIGRATION_ADVICE),
-    ("RUNS", RUNS),
-    ("RUNS_PREFIX", RUNS_PREFIX),
-    ("RUNS_MEMBERS", RUNS_MEMBERS),
-    ("RUNS_REPORT", RUNS_REPORT),
-    ("RUNS_CLOSE", RUNS_CLOSE),
-    ("RUNS_PREAMBLE", RUNS_PREAMBLE),
-    ("RUNS_TEAM", RUNS_TEAM),
-    ("RUNS_ATTACH", RUNS_ATTACH),
-    ("RUNS_DETACH", RUNS_DETACH),
-    ("RUNS_SUCCEED", RUNS_SUCCEED),
-    ("RUNS_HANDOFF", RUNS_HANDOFF),
-    ("RUNS_ASSIGN", RUNS_ASSIGN),
-    ("RUNS_COORDINATE", RUNS_COORDINATE),
-    ("RUNS_RECOVER", RUNS_RECOVER),
-    ("RUNS_ROOM", RUNS_ROOM),
-    ("RUNS_TREE", RUNS_TREE),
-    ("RUNS_ISSUES", RUNS_ISSUES),
-    ("RUNS_CONTEXT", RUNS_CONTEXT),
     ("TODOS", TODOS),
     ("TODOS_CHANGE", TODOS_CHANGE),
     ("TODOS_HAND_OVER", TODOS_HAND_OVER),

@@ -8,25 +8,15 @@ use otter_shared_platform::write_file_if_changed;
 use serde::Deserialize;
 
 use crate::install::InstallSpec;
-use crate::{Adapter, PolicyInjection, PromptInjection, Readiness, Report, Signals};
+use crate::{Adapter, PolicyInjection, Report, Signals};
 
-/// 멤버의 `otterctl` 사전 허용을 담은 오버레이의 파일명.
-pub const OMP_MEMBER_CONFIG_FILE: &str = "omp-member.yml";
 /// 활동 보고 훅의 파일명. `omp --hook <이 파일>` 로 붙는다.
 pub const OMP_SHIM_FILE: &str = "omp-activity.mjs";
-
-/// `HOOKS_DIR_TOKEN + "/" + OMP_MEMBER_CONFIG_FILE`. 선언은 슬래시, 조립은 OS 표기다 (FR-OMP-22a).
-const MEMBER_CONFIG_ARG: &str = "{{otterHooks}}/omp-member.yml";
 
 pub(crate) static ADAPTER: Adapter = Adapter {
     id: "omp",
     detect_cmd: "omp",
     launch: &["omp"],
-    model_flag: "--model",
-    prompt_injection: PromptInjection::Argv,
-    // FR-OMP-3: 없는 함정에 장치를 두지 않는다.
-    argv_separator: "",
-    member_args: &["--config", MEMBER_CONFIG_ARG],
     policy_injection: PolicyInjection {
         flags: &["--hook", "--plugin-dir"],
         session_scoped: true,
@@ -40,17 +30,11 @@ pub(crate) static ADAPTER: Adapter = Adapter {
         waiting: false,
         done: true,
         ended: true,
-        compaction: true,
         tool_detail: true,
         session: true,
     },
-    readiness: Readiness {
-        hooks: true,
-        screen_patterns: &[],
-    },
     activity_from_notify: false,
     status_line_reporter: false,
-    exit_command: "/exit",
     // `omp --resume=<value>` (FR-RRC-2).
     resume: Some(|id| vec![format!("--resume={id}")]),
     session_pids: None,
@@ -96,7 +80,6 @@ pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
         },
         "compaction" => Report {
             state: state(activity::WORKING),
-            compacted: true,
             ..Report::default()
         },
         "agent_end" => Report {
@@ -115,31 +98,14 @@ pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
     Some(r)
 }
 
-/// 활동 shim 과 멤버 오버레이를 쓴다 (FR-OMP-10·20). 디렉터리는 호출자가 만들어 둔다.
+/// 활동 shim 을 쓴다 (FR-OMP-10). 디렉터리는 호출자가 만들어 둔다.
 fn install_assets(s: &InstallSpec) -> io::Result<()> {
     write_file_if_changed(
         &s.dir.join(OMP_SHIM_FILE),
         shim_source(&s.otterctl).as_bytes(),
         0o644,
-    )?;
-    write_file_if_changed(
-        &s.dir.join(OMP_MEMBER_CONFIG_FILE),
-        MEMBER_OVERLAY.as_bytes(),
-        0o644,
     )
 }
-
-/// `otterctl` 만 사전 허용하는 오버레이 (FR-OMP-20·23). 승인 모드는 건드리지 않는다.
-const MEMBER_OVERLAY: &str = r#"# otterminal: Run 멤버가 보고·질문을 할 수 있게 otterctl 만 사전 허용한다.
-# 이 파일은 --config 로 **그 실행에만** 얹힌다 (OMP_AGENT_SUPPORT_SRS FR-OMP-20).
-# 승인 모드 자체는 건드리지 않는다 (FR-OMP-23).
-bash:
-  patterns:
-    - match: "otterctl *"
-      approval: allow
-    - match: "otterctl"
-      approval: allow
-"#;
 
 const SHIM_HEAD: &str = r#"// otterminal 활동 보고 훅 (OMP_AGENT_SUPPORT_SRS 묶음 B).
 // 설치가 만든 파일이다 — 손으로 고치면 다음 기동에서 덮인다.
@@ -223,15 +189,6 @@ fn js_string(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::HOOKS_DIR_TOKEN;
-
-    #[test]
-    fn member_config_arg_is_token_and_file() {
-        assert_eq!(
-            MEMBER_CONFIG_ARG,
-            format!("{HOOKS_DIR_TOKEN}/{OMP_MEMBER_CONFIG_FILE}")
-        );
-    }
 
     #[test]
     fn js_string_escapes_backslash_and_quote() {

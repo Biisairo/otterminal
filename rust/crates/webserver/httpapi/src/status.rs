@@ -95,9 +95,6 @@ pub(crate) struct ToolStatus {
     pub(crate) usage: Option<ToolUsage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) subagents: Option<Vec<Subagent>>,
-    /// 이 도구가 Run 멤버면 그 멤버와 계산한 상태다 (FR-ITC-5).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) member: Option<ToolMember>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) limits: Vec<LimitEntry>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -106,13 +103,6 @@ pub(crate) struct ToolStatus {
     pub(crate) linked: bool,
     #[serde(skip_serializing_if = "otter_gocompat::json::is_empty")]
     pub(crate) queued: usize,
-}
-
-/// Go `toolMember`.
-#[derive(Clone, Debug, Default, Serialize)]
-pub(crate) struct ToolMember {
-    pub(crate) id: String,
-    pub(crate) state: String,
 }
 
 /// Go `waitResult`: 대기의 결말이다. `timeout` 은 실패가 아니라 체크포인트다 (FR-STA-6).
@@ -170,11 +160,7 @@ fn unix_nanos_now() -> i64 {
 
 /// Go `evaluateWait`: 준비 사다리(FR-STA-4)와 막힘 규칙(FR-STA-5). 아직 기다려야 하면 `None` 이다.
 /// 사다리의 2단계(어댑터의 화면 패턴)는 Go 처럼 비어 있다.
-pub(crate) fn evaluate_wait(
-    cond: &str,
-    st: &ToolStatus,
-    allow_quiescence: bool,
-) -> Option<(&'static str, &'static str)> {
+pub(crate) fn evaluate_wait(cond: &str, st: &ToolStatus) -> Option<(&'static str, &'static str)> {
     // §3.4a: 생존을 모르면 끝내지 않는다.
     if st.live_unknown {
         return None;
@@ -196,11 +182,7 @@ pub(crate) fn evaluate_wait(
         _ => {}
     }
     // 정적 폴백은 ready 전용이다 — 침묵은 완료의 근거가 아니다.
-    if allow_quiescence
-        && cond == "ready"
-        && st.state == ACTIVITY_STATE_UNKNOWN
-        && st.quiet_ms >= READY_QUIET_MS
-    {
+    if cond == "ready" && st.state == ACTIVITY_STATE_UNKNOWN && st.quiet_ms >= READY_QUIET_MS {
         return Some(("ready", "quiescence"));
     }
     None
@@ -215,18 +197,9 @@ fn note_last_output(st: &mut ToolStatus, last: i64) {
 }
 
 /// Go `nextWaitEval`: 알림 없이 판정이 바뀔 수 있는 가장 이른 시각이다.
-fn next_wait_eval(
-    cond: &str,
-    st: &ToolStatus,
-    allow_quiescence: bool,
-    live_checked_at: Instant,
-) -> Instant {
+fn next_wait_eval(cond: &str, st: &ToolStatus, live_checked_at: Instant) -> Instant {
     let mut next = live_checked_at + WAIT_LIVENESS_INTERVAL;
-    if allow_quiescence
-        && cond == "ready"
-        && st.state == ACTIVITY_STATE_UNKNOWN
-        && st.last_output_at > 0
-    {
+    if cond == "ready" && st.state == ACTIVITY_STATE_UNKNOWN && st.last_output_at > 0 {
         let quiet_at = st.last_output_at.saturating_add(READY_QUIET_MS * 1_000_000);
         let left = quiet_at.saturating_sub(unix_nanos_now());
         let quiet = Instant::now() + Duration::from_nanos(u64::try_from(left).unwrap_or(0));
@@ -314,19 +287,6 @@ impl Server {
         st
     }
 
-    /// Go `quiescenceAllowed`: 훅으로 준비완료를 말하는 에이전트에는 정적 폴백을 쓰지 않는다.
-    /// 어떤 에이전트가 도는지는 Run 멤버 기록이 안다. 멤버가 아닌 도구는 폴백을 허용한다
-    /// (NFR-RUN-1).
-    pub(crate) fn quiescence_allowed(&self, tool_id: &str) -> bool {
-        let Some(m) = self.runs().and_then(|st| st.member_by_tool(tool_id)) else {
-            return true;
-        };
-        match otter_shared_agentadapter::get(&m.agent) {
-            Ok(ad) => !ad.readiness.hooks,
-            Err(_) => true,
-        }
-    }
-
     /// GET /api/tools/activity/get?id= (FR-STA-1).
     pub(crate) async fn api_tool_status(&self, r: &mut Req) -> Response {
         if let Err(res) = self.tool_io_ready() {
@@ -339,10 +299,6 @@ impl Server {
         let res = off_thread(move || -> Result<ToolStatus, Response> {
             let tool_id = srv.resolve_tool_id(&id)?;
             let mut st = srv.tool_status_at(&tool_id, srv.tool_liveness(&tool_id));
-            if let Some(m) = srv.runs().and_then(|r| r.member_by_tool(&tool_id)) {
-                let state = srv.derive_member_state(&m);
-                st.member = Some(ToolMember { id: m.id, state });
-            }
             st.limits = srv.agents.rate_limits.view(time::OffsetDateTime::now_utc());
             Ok(st)
         })
@@ -398,14 +354,10 @@ impl Server {
         let id = r.q("id");
         let resolved = {
             let srv = srv.clone();
-            off_thread(move || {
-                srv.resolve_tool_id(&id)
-                    .map(|t| (srv.quiescence_allowed(&t), t))
-            })
-            .await
+            off_thread(move || srv.resolve_tool_id(&id)).await
         };
-        let (allow_quiescence, tool_id) = match resolved {
-            Some(Ok(v)) => v,
+        let tool_id = match resolved {
+            Some(Ok(id)) => id,
             Some(Err(res)) => return res,
             None => return write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "server gone"),
         };
@@ -415,7 +367,6 @@ impl Server {
             &r.ctx,
             Arc::from(tool_id.as_str()),
             cond == "ready",
-            allow_quiescence,
             start + Duration::from_millis(timeout_ms as u64),
         )
         .await;
@@ -453,7 +404,6 @@ async fn wait_loop(
     cancel: &tokio_util::sync::CancellationToken,
     tool_id: Arc<str>,
     ready: bool,
-    allow_quiescence: bool,
     deadline: Instant,
 ) -> Option<(ToolStatus, &'static str, &'static str)> {
     let cond: &'static str = if ready { "ready" } else { "done" };
@@ -482,8 +432,8 @@ async fn wait_loop(
                 live = lv;
                 live_checked_at = now;
             }
-            let verdict = evaluate_wait(cond, &st, allow_quiescence);
-            let next = next_wait_eval(cond, &st, allow_quiescence, live_checked_at);
+            let verdict = evaluate_wait(cond, &st);
+            let next = next_wait_eval(cond, &st, live_checked_at);
             (st, verdict, next)
         };
         if let Some((status, reason)) = verdict {

@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use otter_shared_statusline::{Model, Subagent, Usage};
-use otter_webserver_domain_run::{ContextPolicy, LEVEL_CRITICAL, LEVEL_OK, LEVEL_WARN};
+use otter_webserver_domain_contextpolicy::{ContextPolicy, LEVEL_CRITICAL, LEVEL_OK, LEVEL_WARN};
 
 use super::attnenv::*;
 use super::fakes::FakeSettings;
@@ -361,4 +361,30 @@ fn card_usage_of_fallbacks() {
     );
     assert!(card_usage_of(None, Some(&ToolUsage::default()), p).is_none());
     assert!(card_usage_of(None, None, p).is_none());
+}
+
+#[test]
+fn parse_context_policy_reads_orchestration() {
+    use crate::settings::parse_context_policy;
+    let p = parse_context_policy(
+        br#"{"orchestration":{"contextBytesPerToken":4,"contextLimitTokens":1000,"contextWarnRatio":0.5,"contextCriticalRatio":0.9}}"#,
+    );
+    assert_eq!(
+        p,
+        ContextPolicy {
+            bytes_per_token: 4.0,
+            limit_tokens: 1000.0,
+            warn_ratio: 0.5,
+            critical_ratio: 0.9
+        }
+    );
+    assert_eq!(parse_context_policy(b"{}"), ContextPolicy::default());
+    assert_eq!(
+        parse_context_policy(br#"{"orchestration":{"contextWarnRatio":"x"}}"#),
+        ContextPolicy::default_policy()
+    );
+    assert_eq!(
+        parse_context_policy(b"not json"),
+        ContextPolicy::default_policy()
+    );
 }

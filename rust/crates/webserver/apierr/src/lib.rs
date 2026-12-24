@@ -59,27 +59,6 @@ impl Table {
     }
 }
 
-const fn run(code: &'static str) -> Sentinel {
-    Sentinel::Run(code)
-}
-
-pub const RUN_UNKNOWN_RUN: &str = "unknown_run";
-pub const RUN_RUN_CLOSED: &str = "run_closed";
-pub const RUN_RUN_OPEN: &str = "run_open";
-pub const RUN_SENDER_NOT_MEMBER: &str = "sender_not_member";
-pub const RUN_UNKNOWN_MEMBER: &str = "unknown_member";
-pub const RUN_RUN_MEMBER_MISMATCH: &str = "run_member_mismatch";
-pub const RUN_ALREADY_REPORTED: &str = "member_already_reported";
-pub const RUN_TOOL_ALREADY_MEMBER: &str = "tool_already_member";
-pub const RUN_TREE_OPEN: &str = "tree_open";
-pub const RUN_TREE_NOT_OPEN: &str = "tree_not_open";
-pub const RUN_NODE_TAKEN: &str = "node_taken";
-pub const RUN_MEMBER_ATTACHED: &str = "member_attached";
-pub const RUN_MEMBER_NOT_ATTACHED: &str = "member_not_attached";
-pub const RUN_UNREPORTED_MEMBERS: &str = "unreported_members";
-pub const RUN_INVALID_ARGUMENT: &str = "invalid_argument";
-pub const RUN_NOT_RUN_PARTICIPANT: &str = "not_run_participant";
-
 /// Go `apierr.Git`.
 pub static GIT: Table = Table(&[
     rule(
@@ -303,50 +282,6 @@ pub static GIT: Table = Table(&[
         Sentinel::Core(core::Kind::Canceled),
         STATUS_CLIENT_CLOSED,
         CODE_CANCELED,
-    ),
-]);
-
-/// Go `apierr.Runs`.
-pub static RUNS: Table = Table(&[
-    rule(run(RUN_UNKNOWN_RUN), 404, RUN_UNKNOWN_RUN),
-    rule(run(RUN_SENDER_NOT_MEMBER), 403, RUN_SENDER_NOT_MEMBER),
-    rule(run(RUN_UNKNOWN_MEMBER), 404, RUN_UNKNOWN_MEMBER),
-    rule(run(RUN_RUN_MEMBER_MISMATCH), 403, RUN_RUN_MEMBER_MISMATCH),
-    rule(run(RUN_RUN_CLOSED), 409, RUN_RUN_CLOSED),
-    rule(run(RUN_RUN_OPEN), 409, RUN_RUN_OPEN),
-    rule(run(RUN_ALREADY_REPORTED), 409, RUN_ALREADY_REPORTED),
-    rule(run(RUN_TOOL_ALREADY_MEMBER), 409, RUN_TOOL_ALREADY_MEMBER),
-    rule(run(RUN_TREE_OPEN), 409, RUN_TREE_OPEN),
-    rule(run(RUN_TREE_NOT_OPEN), 409, RUN_TREE_NOT_OPEN),
-    rule(run(RUN_NODE_TAKEN), 409, RUN_NODE_TAKEN),
-    rule(run(RUN_MEMBER_ATTACHED), 409, RUN_MEMBER_ATTACHED),
-    rule(run(RUN_MEMBER_NOT_ATTACHED), 409, RUN_MEMBER_NOT_ATTACHED),
-    rule(run(RUN_UNREPORTED_MEMBERS), 409, RUN_UNREPORTED_MEMBERS),
-    rule(run(RUN_INVALID_ARGUMENT), 400, RUN_INVALID_ARGUMENT),
-    rule(
-        Sentinel::Worktree(worktree::Kind::NotRepo),
-        400,
-        "not_a_git_repo",
-    ),
-    rule(
-        Sentinel::Worktree(worktree::Kind::GitMissing),
-        400,
-        "git_missing",
-    ),
-    rule(
-        Sentinel::Worktree(worktree::Kind::UnsafeArgument),
-        400,
-        "unsafe_argument",
-    ),
-    rule(
-        Sentinel::Worktree(worktree::Kind::UnsafePath),
-        400,
-        "unsafe_path",
-    ),
-    rule(
-        Sentinel::Worktree(worktree::Kind::RepoBusy),
-        409,
-        CODE_REPO_BUSY,
     ),
 ]);
 

@@ -16,34 +16,29 @@ use crate::httperr::write_json;
 use crate::req::Req;
 use crate::usage::lock;
 
-/// 설정 넷이다 (FR-ITM-1). 일반 훅과 issue-tree 는 서로 영향을 주지 않는다 (FR-ITM-2).
+/// 일반 훅의 설정이다 (FR-ITM-1).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MigrationConf {
     pub hook_on: bool,
     pub hook_pct: i64,
-    pub tree_on: bool,
-    pub tree_pct: i64,
 }
 
 const MIGRATION_HOOK_KEY: &str = "migrationHook";
 const MIGRATION_HOOK_PCT_KEY: &str = "migrationHookCtxPct";
-const ISSUE_TREE_ON_KEY: &str = "issueTreeMigration";
-const ISSUE_TREE_PCT_KEY: &str = "issueTreeCtxPct";
 
 const MIGRATION_HOOK_FALLBACK: bool = false;
-const ISSUE_TREE_ON_FALLBACK: bool = true;
-/// 표를 읽지 못했을 때의 기준이다 (Go `issueTreeCtxDefault`).
+/// 표를 읽지 못했을 때의 기준이다.
 const MIGRATION_PCT_FALLBACK: i64 = 50;
 
-/// 서술자 표의 넷이다. 기본값·범위를 여기 적지 않는다 — 표가 단일 원천이다 (FR-CFG-10).
+/// 서술자 표의 값이다. 기본값·범위를 여기 적지 않는다 — 표가 단일 원천이다 (FR-CFG-10).
 static MIGRATION_SPECS: LazyLock<HashMap<String, Spec>> = LazyLock::new(|| {
     settingsschema::load()
         .map(|specs| settingsschema::by_key(&specs))
         .unwrap_or_default()
 });
 
-/// Go `parseMigrationConf`: blob 에서 넷을 읽는다. 비었거나 타입·범위 밖이면 표의 기본값이다
-/// (FR-ITM-4). 표를 읽지 못하면 일반 훅은 끔, issue-tree 는 켬, 기준은 50 이다.
+/// Go `parseMigrationConf`: blob 에서 설정을 읽는다. 비었거나 타입·범위 밖이면 표의 기본값이다
+/// (FR-ITM-4). 표를 읽지 못하면 훅은 끔, 기준은 50 이다.
 pub fn parse_migration_conf(blob: &[u8]) -> MigrationConf {
     let m: Option<serde_json::Map<String, Value>> = json::unmarshal(blob).ok().flatten();
     let specs = &*MIGRATION_SPECS;
@@ -55,8 +50,6 @@ pub fn parse_migration_conf(blob: &[u8]) -> MigrationConf {
             MIGRATION_HOOK_FALLBACK,
         ),
         hook_pct: setting_int(m.as_ref(), spec(MIGRATION_HOOK_PCT_KEY)),
-        tree_on: setting_bool(m.as_ref(), spec(ISSUE_TREE_ON_KEY), ISSUE_TREE_ON_FALLBACK),
-        tree_pct: setting_int(m.as_ref(), spec(ISSUE_TREE_PCT_KEY)),
     }
 }
 
@@ -147,20 +140,12 @@ impl Server {
         write_json(&out)
     }
 
-    /// 트리 노드(Run 멤버의 assign)는 자기 절차를 따른다 (D-ITO-5).
     fn migration_verdict(
         &self,
         id: &str,
         conf: MigrationConf,
         used: &mut Option<f64>,
     ) -> &'static str {
-        if self
-            .runs()
-            .and_then(|st| st.member_by_tool(id))
-            .is_some_and(|m| m.assign.is_some())
-        {
-            return ADVICE_SKIP;
-        }
         if !conf.hook_on {
             return ADVICE_SKIP;
         }

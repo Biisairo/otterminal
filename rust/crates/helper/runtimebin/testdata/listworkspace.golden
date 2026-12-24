@@ -27,12 +27,12 @@
   stderr=""
 ["list-groups"]
   code=0
-  stdout=uuid=g1  name="이슈"  index=2  windows=2  tree=o/r#32
+  stdout=uuid=g1  name="이슈"  index=2  windows=2
 uuid=g0  name="빈 그룹"  index=0  windows=0
 
   stderr=""
 ["list-groups" "--json"]
   code=0
-  stdout=[{"uuid":"g1","name":"이슈","tree":{"repo":"o/r","root":32},"index":2,"windows":2},{"uuid":"g0","name":"빈 그룹","index":0,"windows":0}]
+  stdout=[{"uuid":"g1","name":"이슈","index":2,"windows":2},{"uuid":"g0","name":"빈 그룹","index":0,"windows":0}]
 
   stderr=""

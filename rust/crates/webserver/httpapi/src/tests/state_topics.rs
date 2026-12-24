@@ -9,8 +9,8 @@ use serde_json::Value;
 
 use super::attnenv::tracked;
 use super::fakes::FakeStats;
-use super::golden_554::{RunEnv, run_env};
 use super::support::*;
+use super::toolenv::tool_env;
 use crate::channel::{Out, Outbox};
 use crate::{Deps, Server};
 
@@ -140,7 +140,7 @@ async fn attention_set_and_clear_put_and_del() {
 /// TC-CH3-5
 #[tokio::test]
 async fn background_change_puts_changed_rows() {
-    let env = run_env(false, |_| {});
+    let env = tool_env(|_| {});
     env.hub.bg.lock().unwrap().push(bg("t1", "/a"));
     let out = sub(&env.srv, "background").await;
     let f = drain(&env.srv, &out);
@@ -166,90 +166,6 @@ fn bg(id: &str, cwd: &str) -> BackgroundEntry {
         cwd: cwd.into(),
         since: 1,
     }
-}
-
-async fn start_run(env: &RunEnv) -> String {
-    let r = call(
-        &env.srv,
-        "POST",
-        "/api/runs",
-        &[("Content-Type", "application/json")],
-        r#"{"objective":"o","projection":"dedicated-window","windowId":"win-1","toolId":"tool-a"}"#,
-        LOCAL,
-    )
-    .await;
-    assert_eq!(r.status, 200, "{}", r.body);
-    let v: Value = serde_json::from_str(&r.body).unwrap();
-    v["id"].as_str().unwrap().to_owned()
-}
-
-/// 받은 프레임을 브라우저처럼 맵에 얹는다.
-fn apply(model: &mut serde_json::Map<String, Value>, frames: &[Value]) {
-    for f in frames {
-        if f["t"] == "full" {
-            *model = f["data"].as_object().cloned().unwrap_or_default();
-        }
-        for op in f["ops"].as_array().into_iter().flatten() {
-            let id = op["id"].as_str().unwrap_or_default().to_owned();
-            if op["op"] == "put" {
-                model.insert(id, op["v"].clone());
-            } else {
-                model.remove(&id);
-            }
-        }
-    }
-}
-
-/// TC-CH3-6
-#[tokio::test]
-async fn run_change_updates_runs_and_run_graph() {
-    let env = run_env(true, |_| {});
-    let id = start_run(&env).await;
-    let runs = sub(&env.srv, "runs").await;
-    let mut model = serde_json::Map::new();
-    apply(&mut model, &drain(&env.srv, &runs));
-    assert!(model.contains_key(&id), "{model:?}");
-    let graph = sub(&env.srv, &format!("run:{id}")).await;
-    let g = drain(&env.srv, &graph);
-    assert_eq!(g[0]["t"], "full");
-    assert_eq!(g[0]["data"]["runId"], id.as_str(), "{g:?}");
-
-    let r = call(
-        &env.srv,
-        "POST",
-        "/api/runs/close",
-        &[("Content-Type", "application/json")],
-        &format!(r#"{{"runId":"{id}"}}"#),
-        LOCAL,
-    )
-    .await;
-    assert_eq!(r.status, 200, "{}", r.body);
-    tokio::time::sleep(SETTLE).await;
-    apply(&mut model, &drain(&env.srv, &runs));
-    assert!(
-        model.get(&id).is_none_or(|v| v["state"] != "open"),
-        "닫힌 Run 이 열린 채로 남았다: {model:?}"
-    );
-    // 닫힌 Run 은 저장소에서 물러난다 — 그래프는 null(사라짐) 또는 닫힌 상태다.
-    let g = drain(&env.srv, &graph);
-    let last = g
-        .iter()
-        .rev()
-        .find(|f| f["t"] == "full")
-        .expect("그래프가 다시 오지 않았다");
-    assert!(
-        last["data"].is_null() || last["data"]["state"] != "open",
-        "{last}"
-    );
-
-    let out = Outbox::new();
-    assert!(
-        env.srv
-            .topics
-            .subscribe(2, &out, "run:nope", None, None)
-            .await
-            .is_err()
-    );
 }
 
 /// TC-CH3-7
@@ -373,48 +289,4 @@ async fn api_stats_measures_without_sampler() {
     );
     assert_eq!(fs.cached.load(Ordering::SeqCst), 0);
     assert!(!fs.active.load(Ordering::SeqCst));
-}
-
-/// MOBILE_RECONNECT_SRS TC-MRC-8: `runs` 토픽의 멤버는 목록이 읽는 필드만 싣고, GET 은 그대로다.
-#[tokio::test]
-async fn runs_topic_members_carry_list_fields_only() {
-    let env = run_env(true, |_| {});
-    let id = start_run(&env).await;
-    let big = "b".repeat(10_000);
-    let r = call(
-        &env.srv,
-        "POST",
-        "/api/runs/members",
-        &[("Content-Type", "application/json")],
-        &format!(r#"{{"runId":"{id}","role":"r","agent":"claude","id":"tab-b","brief":"{big}"}}"#),
-        LOCAL,
-    )
-    .await;
-    assert_eq!(r.status, 200, "{}", r.body);
-    let runs = sub(&env.srv, "runs").await;
-    tokio::time::sleep(SETTLE).await;
-    let mut model = serde_json::Map::new();
-    apply(&mut model, &drain(&env.srv, &runs));
-    let members = model[&id]["members"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
-    assert!(!members.is_empty(), "{model:?}");
-    let keep = [
-        "id",
-        "toolId",
-        "state",
-        "headless",
-        "contextLevel",
-        "createdAt",
-        "reportedAt",
-        "contextAt",
-    ];
-    for m in &members {
-        for k in m.as_object().unwrap().keys() {
-            assert!(keep.contains(&k.as_str()), "목록에 없는 필드 {k}");
-        }
-    }
-    let g = call(&env.srv, "GET", "/api/runs", &[], "", LOCAL).await;
-    assert!(g.body.contains(&big), "GET 이 brief 를 잃었다");
 }

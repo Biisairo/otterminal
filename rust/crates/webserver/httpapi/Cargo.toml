@@ -46,7 +46,6 @@ otter-shared-edgerelay = { path = "../../shared/edgerelay" }
 otter-shared-editorlimit = { path = "../../shared/editorlimit" }
 otter-shared-httpreq = { path = "../../shared/httpreq" }
 otter-shared-httpresp = { path = "../../shared/httpresp" }
-otter-shared-issuefile = { path = "../../shared/issuefile" }
 otter-shared-mimeprobe = { path = "../../shared/mimeprobe" }
 otter-shared-platform = { path = "../../shared/platform" }
 otter-shared-pollwait = { path = "../../shared/pollwait" }
@@ -66,12 +65,12 @@ otter-web-assets = { path = "../../web" }
 otter-webserver-action = { path = "../action" }
 otter-webserver-apierr = { path = "../apierr" }
 otter-webserver-domain-claudeacct = { path = "../domain/claudeacct" }
+otter-webserver-domain-contextpolicy = { path = "../domain/contextpolicy" }
 otter-webserver-domain-ext = { path = "../domain/ext" }
 otter-webserver-domain-git-core = { path = "../domain/git/core" }
 otter-webserver-domain-git-jobs = { path = "../domain/git/jobs" }
 otter-webserver-domain-git-store = { path = "../domain/git/store" }
 otter-webserver-domain-lsp = { path = "../domain/lsp" }
-otter-webserver-domain-run = { path = "../domain/run" }
 otter-webserver-domain-agentsession = { path = "../domain/agentsession" }
 otter-webserver-domain-todo = { path = "../domain/todo" }
 otter-webserver-domain-submodule = { path = "../domain/submodule" }

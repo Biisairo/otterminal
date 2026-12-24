@@ -50,6 +50,7 @@ mod gitwire;
 mod go_embed;
 mod handlers_diag;
 mod handlers_fs_ignored;
+mod headless;
 mod health;
 mod httperr;
 mod inbox;
@@ -71,23 +72,11 @@ mod req;
 mod reqgate;
 mod routes;
 mod run;
-mod runs;
-mod runs_assign;
-mod runs_branch;
-mod runs_close;
-mod runs_context;
-mod runs_graph;
-mod runs_headless;
-mod runs_issue_tree;
-mod runs_marks;
-mod runs_recover;
-mod runs_tree;
-mod runs_tree_room;
-mod runs_worktree;
 mod sandbox_api;
 mod screen_config;
 mod serve;
 mod serve_content;
+mod session_recover;
 mod sessions_api;
 mod settings;
 mod settings_etag;
@@ -101,12 +90,14 @@ mod telegram_image;
 mod tls;
 mod todopace;
 mod todos_api;
+mod tool_prune;
 mod toolhub;
 mod toolio;
 mod tools_api;
 mod update_api;
 mod usage;
 mod whoami;
+mod workspace_edit;
 mod workspace_revert;
 mod ws;
 
@@ -173,12 +164,10 @@ pub struct Deps {
     pub git: Option<Arc<dyn GitHandler>>,
     /// 모든 git 조회가 지나는 지점이다 (Go `Deps.Git`). 없으면 /api/git/* 이 503 이다 (FR-GIT-60).
     pub git_store: Option<Arc<otter_webserver_domain_git_store::Store>>,
-    /// 저장소 배타 상태다 — 쓰기·잡·Run 격리가 같은 것을 봐야 한다 (REPO_FIX 01 §5.4).
+    /// 저장소 배타 상태다 — 쓰기·잡이 같은 것을 봐야 한다 (REPO_FIX 01 §5.4).
     pub git_exclusion: Option<otter_webserver_domain_git_jobs::Exclusion>,
     /// 사용자 worktree 영역의 관리자다 (FR-WKT-13). 없으면 Worktrees 탭이 503 이다.
     pub user_worktrees: Option<Arc<dyn otter_webserver_domain_worktree::Service>>,
-    /// Run 격리 영역의 관리자다 (Go `Deps.Worktrees`). gitapi 는 root 경로만 쓴다 (FR-GIT-240).
-    pub worktrees: Option<Arc<dyn otter_webserver_domain_worktree::Service>>,
     /// workspace.json 저장소다 (Go `Deps.Work`). Editor 목록(`Server::entries`)도 읽고 쓴다.
     pub work: Option<Arc<dyn WorkspaceStore>>,
     pub updates: Option<Arc<dyn UpdateService>>,
@@ -215,9 +204,6 @@ pub struct Deps {
     pub on_git_changed: Option<otter_webserver_hub::RepoHook>,
     /// git 감시자가 저장소의 첫 표명을 기준선으로 삼을 때 불린다 (CODEMIRROR_MIGRATION_SRS §11.6 W).
     pub on_git_baseline: Option<otter_webserver_hub::RepoHook>,
-    /// runs.json 저장소다 (Go `Deps.Runs`, RUN_ORCHESTRATION_SRS 묶음 R). 없으면 /api/runs* 가 503
-    /// 이고 그 밖의 동작에는 영향이 없다 (NFR-RUN-1).
-    pub runs: Option<Arc<otter_webserver_domain_run::Store>>,
 }
 
 /// 연결 진단의 계수다 (Go `connStats` 중 이 하위 이슈가 쓰는 것).
@@ -250,15 +236,12 @@ pub struct Server {
     pub(crate) screens: channel::ScreenFlights,
     /// 채널 토픽의 상태·순번·구독 (`perf/CHANNEL_PROTOCOL.md` §11.1).
     pub(crate) topics: channel::TopicHub,
-    /// delta 토픽·Run 그래프·지표의 계산 (`perf/CHANNEL_PROTOCOL.md` §10.4).
+    /// delta 토픽·지표의 계산 (`perf/CHANNEL_PROTOCOL.md` §10.4).
     pub(crate) state_topics: state_topics::StateTopics,
     /// full·사건 토픽의 마지막 본문 (`perf/CHANNEL_PROTOCOL.md` §10.3 C2b).
     pub(crate) full_topics: full_topics::FullTopics,
     /// `PUT /api/sandbox/config` 의 지문 검사와 저장을 한 덩이로 묶는다 (FR-LIV-2).
     pub(crate) sandbox_put: tokio::sync::Mutex<()>,
-    pub(crate) tree_rooms: runs_tree_room::TreeRooms,
-    /// 트리의 이슈 원천 조회 — 트리마다의 마지막 GitHub 결과와 gh 호출 자리 (UX_BATCH14_SRS FR-ITV-1·4).
-    pub(crate) issue_trees: runs_issue_tree::IssueTrees,
     me: Weak<Server>,
     pub(crate) started: Instant,
     /// workspace.json 최상위의 두 목록(git.pinned[]·editors.list[])이다 (EDITOR_TAB_SRS
@@ -287,8 +270,8 @@ pub struct Server {
     pub(crate) git_watch: Option<Arc<otter_webserver_hub::GitWatcher>>,
     /// 정적 자산 `/` 의 처리기와 자산의 판이다. 정적 자산이 없는 구성이면 없다.
     pub(crate) statics: Option<static_assets::StaticHandler>,
-    /// Run 표면의 서버 쪽 보조 상태다 — 복구·통지 (Go `runAux`).
-    pub(crate) run_aux: runs_recover::RunAux,
+    pub(crate) recover: session_recover::RecoverAux,
+    pub(crate) tool_prune: tool_prune::ToolPrune,
     /// 이 기기의 `이름#번호` 기억이다 (Go `handle`).
     pub(crate) handle: edge_api::HandleCache,
     /// 노드 포트를 다시 맞추라는 신호다 (Go `edgeKick`).
@@ -404,8 +387,6 @@ impl Server {
             state_topics: state_topics::StateTopics::default(),
             full_topics: full_topics::FullTopics::default(),
             sandbox_put: tokio::sync::Mutex::new(()),
-            tree_rooms: runs_tree_room::TreeRooms::default(),
-            issue_trees: runs_issue_tree::IssueTrees::default(),
             me,
             started: Instant::now(),
             entries,
@@ -424,7 +405,8 @@ impl Server {
             rebind: rebind::RebindState::default(),
             git_watch,
             statics,
-            run_aux: runs_recover::RunAux::default(),
+            recover: session_recover::RecoverAux::default(),
+            tool_prune: tool_prune::ToolPrune::default(),
             handle: edge_api::HandleCache::default(),
             edge_kick: edge_api::EdgeKick::default(),
             lsp_ws_read_limit: lsp_api::LSP_WS_READ_LIMIT,

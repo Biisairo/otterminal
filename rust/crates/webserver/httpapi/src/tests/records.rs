@@ -256,37 +256,29 @@ async fn apply_report_ignores_bad() {
 
 #[test]
 fn migration_settings_defaults_and_clamp() {
-    let c = |hook_on, hook_pct, tree_on, tree_pct| MigrationConf {
-        hook_on,
-        hook_pct,
-        tree_on,
-        tree_pct,
-    };
+    let c = |hook_on, hook_pct| MigrationConf { hook_on, hook_pct };
     for (blob, want) in [
-        ("", c(false, 50, true, 50)),
+        ("", c(false, 50)),
         (
             r#"{"migrationHook":true,"migrationHookCtxPct":70}"#,
-            c(true, 70, true, 50),
+            c(true, 70),
         ),
         (
-            r#"{"issueTreeMigration":false,"issueTreeCtxPct":30}"#,
-            c(false, 50, false, 30),
+            r#"{"migrationHook":true,"issueTreeMigration":"x","issueTreeCtxPct":101}"#,
+            c(true, 50),
         ),
-        (
-            r#"{"migrationHookCtxPct":0,"issueTreeCtxPct":101}"#,
-            c(false, 50, true, 50),
-        ),
+        (r#"{"migrationHookCtxPct":0}"#, c(false, 50)),
         (
             r#"{"migrationHookCtxPct":"x","migrationHook":"y"}"#,
-            c(false, 50, true, 50),
+            c(false, 50),
         ),
-        ("not json", c(false, 50, true, 50)),
+        ("not json", c(false, 50)),
     ] {
         assert_eq!(parse_migration_conf(blob.as_bytes()), want, "{blob}");
     }
 }
 
-/// Go `TestMigrationAdvice_Verdicts` 중 Run 이 없는 부분 (트리 멤버의 skip 은 5.5.4 가 옮긴다).
+/// Go `TestMigrationAdvice_Verdicts`.
 #[tokio::test]
 async fn migration_advice_verdicts() {
     let st = Arc::new(FakeSettings::default());

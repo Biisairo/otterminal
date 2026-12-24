@@ -3,14 +3,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use otter_shared_toolhub::ShellState;
-use otter_webserver_domain_run::{self as run, ContextObservation, ContextPolicy};
 use serde_json::{Value, json};
 
 use super::attnenv::{Env, tracked_tweaked};
-use super::golden_554::{RunEnv, run_env, run_env_with};
 use super::support::*;
+use super::toolenv::{ToolEnv, tool_env, tool_env_with};
 use crate::Server;
-use crate::runs_recover::*;
+use crate::session_recover::*;
 
 const SESSION: &str = "/api/tools/session";
 const RESUME: &str = "/api/tools/session/resume";
@@ -21,22 +20,22 @@ type Shells = Arc<Mutex<HashMap<&'static str, ShellState>>>;
 
 fn probe(srv: &mut Server, shells: &Shells) {
     let s = Arc::clone(shells);
-    srv.run_aux.recover_probe = Some(Box::new(move |id, _| {
+    srv.recover.probe = Some(Box::new(move |id, _| {
         s.lock()
             .unwrap()
             .get(id)
             .copied()
             .unwrap_or(ShellState::Idle)
     }));
-    srv.run_aux.recover_dirs = Some(Box::new(Vec::new));
+    srv.recover.dirs = Some(Box::new(Vec::new));
 }
 
-fn runs_with(shells: &[(&'static str, ShellState)]) -> RunEnv {
+fn with_shells(shells: &[(&'static str, ShellState)]) -> ToolEnv {
     let shells: Shells = Arc::new(Mutex::new(shells.iter().copied().collect()));
-    seated(run_env_with(true, |_| {}, |srv| probe(srv, &shells)))
+    seated(tool_env_with(|_| {}, |srv| probe(srv, &shells)))
 }
 
-fn seated(env: RunEnv) -> RunEnv {
+fn seated(env: ToolEnv) -> ToolEnv {
     std::fs::create_dir_all(env._dir.path().join("data")).unwrap();
     env
 }
@@ -71,7 +70,7 @@ fn kept(srv: &Server, tool: &str) -> Option<(String, bool)> {
     srv.sessions.get(tool).map(|s| (s.session_id, s.closed))
 }
 
-fn pasted(env: &RunEnv) -> HashMap<String, String> {
+fn pasted(env: &ToolEnv) -> HashMap<String, String> {
     env.io
         .pastes
         .lock()
@@ -98,22 +97,15 @@ fn told(v: &Value) -> Vec<(&str, &str, &str)> {
 
 #[tokio::test]
 async fn a_reported_session_is_kept() {
-    let env = seated(run_env(true, |_| {}));
+    let env = seated(tool_env(|_| {}));
     let (status, out) = began(&env.srv, "tool-a", S1).await;
     assert_eq!((status, out), (200, json!({"ok": true})));
     assert_eq!(kept(&env.srv, "tool-a"), Some((S1.to_owned(), false)));
 }
 
 #[tokio::test]
-async fn a_session_is_kept_even_without_a_run_store() {
-    let env = seated(run_env(false, |_| {}));
-    assert_eq!(began(&env.srv, "tool-a", S1).await.0, 200);
-    assert_eq!(kept(&env.srv, "tool-a"), Some((S1.to_owned(), false)));
-}
-
-#[tokio::test]
 async fn a_disk_that_refuses_is_not_the_hooks_problem() {
-    let env = run_env(true, |_| {});
+    let env = tool_env(|_| {});
     let (status, out) = began(&env.srv, "tool-a", S1).await;
     assert_eq!((status, out), (200, json!({"ok": true})));
     assert_eq!(kept(&env.srv, "tool-a"), None);
@@ -121,7 +113,7 @@ async fn a_disk_that_refuses_is_not_the_hooks_problem() {
 
 #[tokio::test]
 async fn a_report_that_names_no_session_or_agent_is_not_kept() {
-    let env = seated(run_env(true, |_| {}));
+    let env = seated(tool_env(|_| {}));
     for body in [
         json!({"toolId": "tool-a"}),
         json!({"toolId": "tool-a", "sessionId": S1}),
@@ -210,7 +202,7 @@ async fn the_end_report_starts_the_check() {
 
 #[tokio::test]
 async fn a_gone_tools_session_goes() {
-    let env = seated(run_env(true, |_| {}));
+    let env = seated(tool_env(|_| {}));
     began(&env.srv, "tool-a", S1).await;
     began(&env.srv, "tool-b", S2).await;
     off(&env.srv, |s| s.prune_sessions(&|id| id == "tool-b")).await;
@@ -218,9 +210,39 @@ async fn a_gone_tools_session_goes() {
     assert!(kept(&env.srv, "tool-b").is_some());
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tool_exit_clears_what_the_tool_left() {
+    let env = seated(tool_env(|_| {}));
+    for tool in ["tool-a", "tool-b"] {
+        began(&env.srv, tool, S1).await;
+        let usage = json!({"toolId": tool, "usage": {"sessionId": S1}});
+        assert_eq!(send(&env.srv, "/api/tools/usage", &usage).await.0, 200);
+        let todo = json!({"id": tool, "from": "tool-c", "op": "add", "title": "일"});
+        let (status, out) = send(&env.srv, "/api/todos/change", &todo).await;
+        assert_eq!(status, 200, "{out}");
+    }
+    let stop = tokio_util::sync::CancellationToken::new();
+    env.srv.start_tool_prune(stop.clone());
+    env.io.set_has("tool-a", false);
+    env.srv.kick_tool_prune();
+    for _ in 0..200 {
+        if kept(&env.srv, "tool-a").is_none() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    stop.cancel();
+    assert_eq!(kept(&env.srv, "tool-a"), None);
+    assert!(env.srv.todos.get("tool-a").is_none());
+    assert!(env.srv.agents.usage.get("tool-a").is_none());
+    assert!(kept(&env.srv, "tool-b").is_some());
+    assert!(env.srv.todos.get("tool-b").is_some());
+    assert!(env.srv.agents.usage.get("tool-b").is_some());
+}
+
 #[tokio::test]
 async fn one_tab_resumes_its_last_session_once() {
-    let env = runs_with(&[]);
+    let env = with_shells(&[]);
     began(&env.srv, "tool-a", S1).await;
     off(&env.srv, |s| s.sessions.close("tool-a", S1))
         .await
@@ -246,7 +268,7 @@ async fn a_tab_is_not_touched_when_it_is_not_an_empty_shell() {
         (ShellState::Elsewhere, REASON_RUNNING_ELSEWHERE),
         (ShellState::Busy, REASON_BUSY),
     ] {
-        let env = runs_with(&[("tool-a", shell)]);
+        let env = with_shells(&[("tool-a", shell)]);
         began(&env.srv, "tool-a", S1).await;
         let (_, out) = send(&env.srv, RESUME, &json!({"id": "tool-a", "force": true})).await;
         assert_eq!(told(&out), [("tool-a", "skipped", why)]);
@@ -256,7 +278,7 @@ async fn a_tab_is_not_touched_when_it_is_not_an_empty_shell() {
 
 #[tokio::test]
 async fn an_unknown_shell_needs_force() {
-    let env = runs_with(&[("tool-a", ShellState::Unknown)]);
+    let env = with_shells(&[("tool-a", ShellState::Unknown)]);
     began(&env.srv, "tool-a", S1).await;
     let (_, out) = send(&env.srv, RESUME, &json!({"id": "tool-a"})).await;
     assert_eq!(told(&out), [("tool-a", "skipped", REASON_UNKNOWN)]);
@@ -267,7 +289,7 @@ async fn an_unknown_shell_needs_force() {
 
 #[tokio::test]
 async fn resume_refuses_what_it_cannot_read() {
-    let env = runs_with(&[]);
+    let env = with_shells(&[]);
     for body in [
         json!({}),
         json!({"id": "tool-a", "all": true}),
@@ -283,7 +305,7 @@ async fn resume_refuses_what_it_cannot_read() {
 
 #[tokio::test]
 async fn resuming_all_takes_only_the_cut_sessions() {
-    let env = runs_with(&[("tool-c", ShellState::Unknown)]);
+    let env = with_shells(&[("tool-c", ShellState::Unknown)]);
     for (tool, id) in [("tool-a", S1), ("tool-b", S2), ("tool-c", "c-s")] {
         began(&env.srv, tool, id).await;
     }
@@ -303,66 +325,8 @@ async fn resuming_all_takes_only_the_cut_sessions() {
 }
 
 #[tokio::test]
-async fn a_run_member_resumes_with_its_run_arguments() {
-    let env = runs_with(&[]);
-    let st = env.store.clone().unwrap();
-    let rec = st
-        .start(run::StartOptions {
-            objective: "o".into(),
-            projection: run::INLINE.into(),
-            isolation: run::ISOLATION_NONE.into(),
-            coordinator_tool_id: "tool-a".into(),
-            ..run::StartOptions::default()
-        })
-        .unwrap();
-    for tool in ["tool-b", "tool-c", "tool-e"] {
-        st.add_member(
-            &rec.id,
-            run::MemberSpec {
-                role: tool.into(),
-                agent: "claude".into(),
-                tool_id: tool.into(),
-                ..run::MemberSpec::default()
-            },
-        )
-        .unwrap();
-    }
-    for (tool, id) in [("tool-a", "a-s"), ("tool-b", "b-s"), ("tool-e", "e-s")] {
-        began(&env.srv, tool, id).await;
-    }
-    off(&env.srv, |s| s.sessions.note("tool-c", "claude", "c-s"))
-        .await
-        .unwrap();
-    let obs = ContextObservation {
-        session_id: "b-run".into(),
-        ..ContextObservation::default()
-    };
-    st.observe_context("tool-b", &obs, ContextPolicy::default_policy());
-    let done = st.member_by_tool("tool-e").unwrap().id;
-    let body = json!({"runId": rec.id, "memberId": done, "toolId": "tool-e",
-        "outcome": "succeeded", "summary": "끝"});
-    let (status, out) = send(&env.srv, "/api/runs/report", &body).await;
-    assert_eq!(status, 200, "{out}");
-    env.io.pastes.lock().unwrap().clear();
-    for tool in ["tool-a", "tool-b", "tool-c", "tool-e"] {
-        let (_, out) = send(&env.srv, RESUME, &json!({"id": tool})).await;
-        assert_eq!(told(&out), [(tool, "resumed", "")]);
-    }
-    let p = pasted(&env);
-    for (tool, id, member) in [
-        ("tool-a", "a-s", false),
-        ("tool-b", "b-run", true),
-        ("tool-c", "c-s", true),
-        ("tool-e", "e-s", false),
-    ] {
-        assert!(p[tool].contains(id), "{tool} {}", p[tool]);
-        assert_eq!(p[tool].contains("allowedTools"), member, "{tool}");
-    }
-}
-
-#[tokio::test]
 async fn the_menu_learns_what_it_can_resume_but_not_the_id() {
-    let env = runs_with(&[]);
+    let env = with_shells(&[]);
     let ask = |id: &'static str| {
         let srv = Arc::clone(&env.srv);
         async move { get(&srv, &format!("/api/tools/session?id={id}")).await }
@@ -380,4 +344,169 @@ async fn the_menu_learns_what_it_can_resume_but_not_the_id() {
         json!({"toolId": "tool-a", "agent": "claude", "resumable": true, "closed": true})
     );
     assert_eq!(ask("none").await.status, 404);
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_is_pruned_without_an_event() {
+    let env = seated(tool_env(|_| {}));
+    let stop = tokio_util::sync::CancellationToken::new();
+    env.srv.start_tool_prune(stop.clone());
+    tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+    let runs = env
+        .srv
+        .tool_prune
+        .runs
+        .load(std::sync::atomic::Ordering::Relaxed);
+    stop.cancel();
+    assert_eq!(runs, 0);
+}
+
+#[tokio::test]
+async fn the_shell_check_learns_the_pids_of_the_session() {
+    let registry = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(registry.path().join("sessions")).unwrap();
+    std::fs::write(
+        registry.path().join("sessions/4242.json"),
+        json!({"pid": 4242, "sessionId": S1}).to_string(),
+    )
+    .unwrap();
+    let asked: Arc<Mutex<Option<Vec<i64>>>> = Arc::default();
+    let (seen, dir) = (Arc::clone(&asked), registry.path().to_path_buf());
+    let env = seated(tool_env_with(
+        |_| {},
+        move |srv| {
+            srv.recover.probe = Some(Box::new(move |_, pids| {
+                *seen.lock().unwrap() = pids.map(<[i64]>::to_vec);
+                ShellState::Idle
+            }));
+            srv.recover.dirs = Some(Box::new(move || vec![dir.clone()]));
+        },
+    ));
+    began(&env.srv, "tool-a", S1).await;
+    let (_, out) = send(&env.srv, RESUME, &json!({"id": "tool-a"})).await;
+    assert_eq!(told(&out), [("tool-a", "resumed", "")]);
+    assert_eq!(*asked.lock().unwrap(), Some(vec![4242]));
+}
+
+#[test]
+fn recover_static_table() {
+    let ok = RecoverTarget {
+        tool_id: "T".into(),
+        agent: "claude".into(),
+        session_id: "S".into(),
+    };
+    let with = |f: &dyn Fn(&mut RecoverTarget)| {
+        let mut c = ok.clone();
+        f(&mut c);
+        c
+    };
+    let cases: Vec<(&str, RecoverTarget, bool, &str)> = vec![
+        (
+            "도구 id 없음",
+            with(&|c| {
+                c.tool_id.clear();
+                c.agent.clear()
+            }),
+            true,
+            REASON_NO_TOOL,
+        ),
+        ("도구 죽음", ok.clone(), false, REASON_NO_TOOL),
+        (
+            "에이전트 모름",
+            with(&|c| {
+                c.agent.clear();
+                c.session_id.clear()
+            }),
+            true,
+            REASON_NO_AGENT,
+        ),
+        (
+            "등록부에 없는 에이전트",
+            with(&|c| c.agent = "없는것".into()),
+            true,
+            REASON_NO_RESUME,
+        ),
+        (
+            "재개 미확인(codex)",
+            with(&|c| {
+                c.agent = "codex".into();
+                c.session_id.clear()
+            }),
+            true,
+            REASON_NO_RESUME,
+        ),
+        (
+            "세션 없음",
+            with(&|c| c.session_id.clear()),
+            true,
+            REASON_NO_SESSION,
+        ),
+        (
+            "세션 형식",
+            with(&|c| c.session_id = "a;b".into()),
+            true,
+            REASON_BAD_SESSION,
+        ),
+        ("통과", ok.clone(), true, ""),
+    ];
+    for (name, t, live, want) in cases {
+        let got = recover_static(&t, live).err().unwrap_or("");
+        assert_eq!(got, want, "{name}");
+    }
+}
+
+#[test]
+fn recover_dynamic_table() {
+    use ShellState::*;
+    let cases = [
+        ("등록부 모름", false, Idle, false, REASON_UNKNOWN, true),
+        ("셸 모름", true, Unknown, false, REASON_UNKNOWN, true),
+        (
+            "이 셸에서 돈다",
+            true,
+            Here,
+            false,
+            REASON_RUNNING_HERE,
+            false,
+        ),
+        (
+            "다른 곳에서 돈다",
+            true,
+            Elsewhere,
+            false,
+            REASON_RUNNING_ELSEWHERE,
+            false,
+        ),
+        ("셸 점유", true, Busy, false, REASON_BUSY, false),
+        ("빈 셸", true, Idle, false, "", false),
+        ("강제 + 셸 모름", true, Unknown, true, "", false),
+        ("강제 + 등록부 모름 + 빈 셸", false, Idle, true, "", false),
+        (
+            "강제여도 점유는 건너뜀",
+            false,
+            Busy,
+            true,
+            REASON_BUSY,
+            false,
+        ),
+        (
+            "강제여도 이 셸에서 돌면 건너뜀",
+            true,
+            Here,
+            true,
+            REASON_RUNNING_HERE,
+            false,
+        ),
+        (
+            "강제여도 다른 곳에서 돌면 건너뜀",
+            true,
+            Elsewhere,
+            true,
+            REASON_RUNNING_ELSEWHERE,
+            false,
+        ),
+    ];
+    for (name, reg, shell, force, want, nf) in cases {
+        assert_eq!(recover_dynamic(reg, shell, force), (want, nf), "{name}");
+    }
 }

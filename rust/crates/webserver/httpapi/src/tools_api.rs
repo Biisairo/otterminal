@@ -14,7 +14,9 @@ use otter_webserver_domain_sysstat::Snapshot;
 use serde::{Deserialize, Serialize};
 
 use crate::Server;
-use crate::httperr::{BodyRead, fail, http_err, read_body_err, read_body_http, write_json};
+use crate::httperr::{
+    BodyRead, fail, http_err, read_body_err, read_body_http, write_json, write_tool_io_error,
+};
 use crate::req::Req;
 use crate::toolhub::ToolError;
 
@@ -38,6 +40,20 @@ where
         Ok(v) => Some(v),
         Err(e) if e.is_panic() => std::panic::resume_unwind(e.into_panic()),
         Err(_) => None,
+    }
+}
+
+impl Server {
+    /// 처리기의 동기 몸을 블로킹 스레드에서 돌린다.
+    pub(crate) async fn run_sync(
+        &self,
+        f: impl FnOnce(&Server) -> Response + Send + 'static,
+    ) -> Response {
+        let gone = || write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "server gone");
+        let Some(srv) = self.arc() else {
+            return gone();
+        };
+        off_thread(move || f(&srv)).await.unwrap_or_else(gone)
     }
 }
 

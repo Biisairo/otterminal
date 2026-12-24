@@ -157,7 +157,6 @@ fn install_modes_and_layout() {
         ("zdotdir/.zshrc", 0o644),
         ("agent-hooks/claude.json", 0o644),
         ("agent-hooks/omp-activity.mjs", 0o644),
-        ("agent-hooks/omp-member.yml", 0o644),
         ("agent-plugin/.claude-plugin/plugin.json", 0o644),
         ("agent-plugin/commands/migration.md", 0o644),
         ("agent-plugin/hooks/hooks.json", 0o644),
@@ -473,7 +472,7 @@ fn both_hook_roots_unpack() {
 }
 
 #[test]
-fn omp_assets_and_member_line_point_at_install() {
+fn omp_shim_points_at_install() {
     let (_r, bin, _) = installed();
     let hooks = otter_shared_otterenv::agent_hooks_dir_in(&bin);
     let shim = fs::read_to_string(hooks.join(agentadapter::OMP_SHIM_FILE)).unwrap();
@@ -485,13 +484,6 @@ fn omp_assets_and_member_line_point_at_install() {
     );
     assert!(shim.contains(&format!("const OTTERCTL = {js};")));
     assert!(shim.contains(r#""activity", "omp""#));
-    let omp = agentadapter::get("omp").unwrap();
-    let line = omp
-        .launch_line(&hooks.to_string_lossy(), "", "프리앰블")
-        .unwrap();
-    let cfg = hooks.join(agentadapter::OMP_MEMBER_CONFIG_FILE);
-    assert!(cfg.is_file());
-    assert!(line.contains(&*cfg.to_string_lossy()), "{line}");
 }
 
 #[cfg(unix)]

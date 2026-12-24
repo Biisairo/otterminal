@@ -9,7 +9,7 @@
 pub enum Matcher {
     /// 경로가 정확히 같다.
     Exact(&'static str),
-    /// 접두사 아래 전부다 (`/api/runs/<id>`).
+    /// 접두사 아래 전부다 (`/api/items/<id>`).
     Under(&'static str),
     /// 접두사 아래이면서 꼬리로 끝난다 (`/api/tools/<id>/busy`).
     UnderWith(&'static str, &'static str),
@@ -100,7 +100,7 @@ mod tests {
         vec![
             get("/api/state", "state"),
             post("/api/tools", "tools-create"),
-            when(METHOD_DELETE, Matcher::Under("/api/runs/"), "run-delete"),
+            when(METHOD_DELETE, Matcher::Under("/api/items/"), "item-delete"),
             when(
                 METHOD_POST,
                 Matcher::UnderWith("/api/tools/", "/busy"),
@@ -138,9 +138,12 @@ mod tests {
     #[test]
     fn under_and_under_with() {
         let t = table();
-        assert_eq!(dispatch(&t, "DELETE", "/api/runs/r1"), Some(&"run-delete"));
-        assert_eq!(dispatch(&t, "DELETE", "/api/runs/"), Some(&"run-delete"));
-        assert_eq!(dispatch(&t, "DELETE", "/api/runs"), None);
+        assert_eq!(
+            dispatch(&t, "DELETE", "/api/items/r1"),
+            Some(&"item-delete")
+        );
+        assert_eq!(dispatch(&t, "DELETE", "/api/items/"), Some(&"item-delete"));
+        assert_eq!(dispatch(&t, "DELETE", "/api/items"), None);
         assert_eq!(
             dispatch(&t, "POST", "/api/tools/t1/busy"),
             Some(&"tool-busy")

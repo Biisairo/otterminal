@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use otter_gocompat::json::is_empty;
 use otter_gocompat::time::GoTime;
-use otter_webserver_domain_run::{LEVEL_CRITICAL, LEVEL_WARN};
+use otter_webserver_domain_contextpolicy::{LEVEL_CRITICAL, LEVEL_WARN};
 use serde::Serialize;
 
 use crate::engine::Row;

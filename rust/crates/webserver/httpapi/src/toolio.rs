@@ -337,7 +337,6 @@ impl Server {
             Ok(d) => d,
             Err(e) => return write_tool_io_error(StatusCode::INTERNAL_SERVER_ERROR, &e),
         };
-        self.record_run_message(&from_tool_id, &tool_id, body.message.len());
         infof!(
             None,
             "[toolio] message from={sender}(input={}) to={tool_id}(input={}) msgLen={} delivery={delivery}",

@@ -84,7 +84,6 @@ fn wt_server_with(excl: bool, edit: impl FnOnce(&mut GitServer, &Path)) -> Optio
             StoreOptions::default(),
         )),
         user_worktrees: Some(Arc::new(mgr)),
-        run_worktree_root: run_root.clone(),
         ..GitServer::default()
     };
     if excl {
@@ -223,7 +222,7 @@ async fn owner_classifies_by_path() {
         (user.clone(), "outside"),
         (run.clone(), "outside"),
         (under(&user, &["app-abc12345", "feature"]), "user"),
-        (under(&run, &["run1", "mem1"]), "run"),
+        (under(&run, &["run1", "mem1"]), "outside"),
         (other, "outside"),
         (under(&format!("{user}-decoy"), &["x"]), "outside"),
     ];

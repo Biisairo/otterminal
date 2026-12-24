@@ -11,8 +11,7 @@ use serde_json::{Value, json};
 
 use crate::install::{InstallSpec, mkdir_all, write_json};
 use crate::{
-    Adapter, BRIDGE_INPUT_MAX, InterruptReport, PolicyInjection, PromptInjection, Readiness,
-    Report, Signals, SubReport,
+    Adapter, BRIDGE_INPUT_MAX, InterruptReport, PolicyInjection, Report, Signals, SubReport,
 };
 
 pub const CLAUDE_ID: &str = "claude";
@@ -21,11 +20,6 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     id: CLAUDE_ID,
     detect_cmd: "claude",
     launch: &["claude"],
-    model_flag: "--model",
-    prompt_injection: PromptInjection::Argv,
-    argv_separator: "--",
-    // 멤버가 보고·질문을 할 수 있게 otterctl 만 사전 허용한다.
-    member_args: &["--allowedTools", "Bash(otterctl:*)"],
     policy_injection: PolicyInjection {
         flags: &["--settings", "--plugin-dir"],
         session_scoped: true,
@@ -38,17 +32,11 @@ pub(crate) static ADAPTER: Adapter = Adapter {
         waiting: true,
         done: true,
         ended: true,
-        compaction: true,
         tool_detail: true,
         session: true,
     },
-    readiness: Readiness {
-        hooks: true,
-        screen_patterns: &[],
-    },
     activity_from_notify: false,
     status_line_reporter: true,
-    exit_command: "/exit",
     // `claude --resume <session-id>` (FR-RRC-2).
     resume: Some(|id| vec!["--resume".to_owned(), id.to_owned()]),
     session_pids: Some(session_pids),
@@ -123,7 +111,6 @@ pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
             ..rep(activity::DONE)
         },
         "PreCompact" => Report {
-            compacted: true,
             ..rep(activity::WORKING)
         },
         "UserPromptSubmit" => Report {

@@ -14,7 +14,7 @@ use otter_shared_httpresp::Response;
 use otter_shared_statusline as statusline;
 use otter_shared_toolipc as toolipc;
 use otter_webserver_apierr as apierr;
-use otter_webserver_domain_run::ContextPolicy;
+use otter_webserver_domain_contextpolicy::ContextPolicy;
 use serde::Serialize;
 use time::OffsetDateTime;
 
@@ -27,7 +27,6 @@ use crate::subagents::{CardSubagent, SubagentActivityStore, SubagentStore, card_
 pub(crate) type ToolUsage = agentrec::Usage;
 
 const CONTEXT_SOURCE_STATUS_LINE: &str = "statusline";
-const CONTEXT_SOURCE_TRANSCRIPT: &str = "transcript";
 
 /// resetsAt 이 이보다 크면 밀리초로 본다 (R-4).
 const RESETS_AT_MILLIS_FLOOR: f64 = 1e12;
@@ -77,8 +76,7 @@ impl UsageStore {
         lock(&self.m).get(tool_id).cloned()
     }
 
-    /// live 가 거짓인 도구의 사용량을 지우고 지운 수를 돌려준다. Run 수거 루프가 부른다.
-    #[allow(dead_code)]
+    /// live 가 거짓인 도구의 사용량을 지우고 지운 수를 돌려준다.
     pub(crate) fn prune(&self, live: impl Fn(&str) -> bool) -> usize {
         let mut m = lock(&self.m);
         let before = m.len();
@@ -359,7 +357,7 @@ impl Server {
     /// Go `applyUsageReport`: 사용량 보고 하나다. HTTP 와 데몬의 report push 가 함께 지난다.
     pub(crate) fn apply_usage_report(&self, body: &agentrec::UsageReport) {
         // 사용률·서브에이전트는 방송 없이 바뀐다 — 채널 토픽에 직접 알린다 (C3).
-        self.mark_state_topics(crate::state_topics::T_ACTIVITY | crate::state_topics::T_RUNS);
+        self.mark_state_topics(crate::state_topics::T_ACTIVITY);
         let tool_id = &body.tool_id;
         let now = OffsetDateTime::now_utc();
         let u = ToolUsage {
@@ -383,17 +381,15 @@ impl Server {
             let recs = self.agents.rate_limits.records();
             self.put_record(toolipc::RECORD_LIMITS, "", Some(&recs));
         }
-        self.observe_usage_context(tool_id, &u);
     }
 
-    /// Go `toolUsageView`: 상태 응답에 얹을 `context`·`usage` 다. statusLine 값이 없으면 Run 기록의
-    /// transcript 값으로 `context` 만 채운다 (FR-SLP-11).
+    /// Go `toolUsageView`: 상태 응답에 얹을 `context`·`usage` 다.
     pub(crate) fn tool_usage_view(
         &self,
         tool_id: &str,
     ) -> (Option<ToolContext>, Option<ToolUsage>) {
         let Some(u) = self.agents.usage.get(tool_id) else {
-            return (self.transcript_context(tool_id), None);
+            return (None, None);
         };
         let mut c = ToolContext {
             source: CONTEXT_SOURCE_STATUS_LINE.to_owned(),
@@ -410,45 +406,6 @@ impl Server {
             c.tokens = t;
         }
         (Some(c), Some(u))
-    }
-
-    /// Go `toolUsageView` 의 Run 기록 갈래.
-    fn transcript_context(&self, tool_id: &str) -> Option<ToolContext> {
-        let m = self.runs()?.member_by_tool(tool_id)?;
-        if m.context.context_tokens <= 0 {
-            return None;
-        }
-        Some(ToolContext {
-            used_pct: Some(m.context.context_ratio * 100.0),
-            window_tokens: m.context.context_limit,
-            tokens: m.context.context_tokens as f64,
-            source: CONTEXT_SOURCE_TRANSCRIPT.to_owned(),
-            observed_at: m.context.context_at,
-        })
-    }
-
-    /// Go `observeUsageContext`: Run 의 맥락 기록에도 공식 값을 넣는다 (FR-SLP-11·22).
-    fn observe_usage_context(&self, tool_id: &str, u: &ToolUsage) {
-        let Some(tokens) = u.context_tokens() else {
-            return;
-        };
-        let mut obs = otter_webserver_domain_run::ContextObservation {
-            tokens: tokens as i64,
-            has_tokens: true,
-            ..Default::default()
-        };
-        if let Some(w) = u
-            .usage
-            .context_window
-            .as_ref()
-            .and_then(|c| c.window_tokens)
-        {
-            obs.window = w;
-        }
-        if let Some(sid) = &u.usage.session_id {
-            obs.session_id = sid.clone();
-        }
-        self.observe_run_context(tool_id, obs);
     }
 
     pub(crate) fn activity_entries(&self) -> Vec<ActivityEntry> {

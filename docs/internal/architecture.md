@@ -85,10 +85,10 @@ rust/                    # Cargo 워크스페이스 — crate 하나가 디렉�
           write/         #       변경 — ExecWrite 만 쓴다
           store/         #       TTL + single-flight 캐시
           jobs/          #       원격 작업(fetch/pull/push) 잡 큐
-        run/             #     Run 레코드 — runs.json + 투영/격리 타입 + 멤버 프리앰블
+        contextpolicy/   #     맥락 등급과 정책 — 토큰 어림 · warn/critical 임계 · 모델의 창 크기
         agentsession/    #     탭마다의 마지막 에이전트 세션 — agent-sessions.json + 끝냈는지의 표시
         todo/            #     에이전트마다의 할 일 목록 — todos.json + 아직 전하지 않은 변경
-        worktree/        #     Run 격리의 git worktree 생성·정리 + 안전 가드
+        worktree/        #     사용자 git worktree 생성·정리 + 안전 가드
         sysstat/         #     상태바 지표를 커널에서 직접 읽는다 (OS 모듈 격리)
         submodule/       #     서브모듈 목록·조작 — 허용 목록의 판정 단위라 별도 패키지
         wsentry/         #     workspace.json 최상위 두 목록 (git.pinned[]·editors.list[])
@@ -129,10 +129,9 @@ rust/                    # Cargo 워크스페이스 — crate 하나가 디렉�
       agentrec/          #   ①②③ — 에이전트 보고의 해석·기록 값의 모양·보고 소켓 경로 (AGENT_RECORD_DAEMON_SRS §3.2a)
       agentadapter/      #   ①③  — 에이전트별 선언 테이블 (기동·탐지·주입·훅 파서·종료)
       handover/          #   ③④  — 데몬 교체(세션 유지 재시작)의 와이어 — 교체 요청·사유 코드·인계 판 (DAEMON_SESSION_KEEP_SRS)
-      issuefile/         #   ①③  — 로컬 이슈 파일 한 벌: 형식·상태 전이·ready·잠금과 원자적 쓰기 (otterctl issue 와 서버 이슈 트리, ISSUE_TREE_CHAT_SRS FR-LIS-3~8)
-      runfile/           #   ②③  — runs.json 읽기만 (헤드리스 도구 id). 스키마의 주인은 domain/run
+      runfile/           #   ②③  — runs.json 읽기만 (헤드리스 도구 id). 데몬만 읽는다
       statusline/        #   ①③  — statusLine 입력의 허용 목록 한 벌 (otterctl statusline 이 채우고 서버가 같은 타입으로 받는다)
-      runwait/           #   ①③  — Run 종단이 요청을 붙잡는 상한 (서버와 otterctl 이 같은 수를 읽는다, M8 D-A-1·24)
+      runwait/           #   ①③  — 활동 대기 종단이 요청을 붙잡는 상한 (서버와 otterctl 이 같은 수를 읽는다, M8 D-A-1·24)
       pollwait/          #   ①③④ — "조건이 설 때까지 묻는" 대기 한 벌 (요청 경로·데몬 소켓·start/stop, M8 D-A-15)
       cadence/           #   ②③④ — 남는 주기 등록부: 깨어나는 간격 상수와 그 이유 한 벌 (PERF M4 설계 §3)
       sandbox/           #   ②③  — Window 하나의 컨테이너 생명주기 + 그 안의 실행 명세

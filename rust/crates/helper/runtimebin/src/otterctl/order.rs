@@ -256,16 +256,13 @@ pub(crate) fn run_otterctl_list_groups(ctx: &mut Ctx<'_>, args: &[String]) -> i3
         return 0;
     }
     for r in &rows {
-        let mut line = format!(
+        let line = format!(
             "uuid={}  name={}  index={}  windows={}",
             r.uuid,
             strconv::quote(&r.name),
             r.index,
             r.windows
         );
-        if let Some(t) = &r.tree {
-            line += &format!("  tree={}#{}", t.repo, t.root);
-        }
         outf!(ctx, "{line}\n");
     }
     0

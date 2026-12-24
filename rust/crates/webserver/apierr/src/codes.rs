@@ -177,8 +177,6 @@ pub const CODE_TELEGRAM_NO_TOKEN: &str = "telegram_no_token";
 pub const CODE_TELEGRAM_TOPICS_NEED_BRIDGE: &str = "telegram_topics_need_bridge";
 pub const CODE_TELEGRAM_TOPICS_MODE_OFF: &str = "telegram_topics_mode_off";
 pub const CODE_TELEGRAM_SEND_FAILED: &str = "telegram_send_failed";
-pub const CODE_RUN_CLOSED: &str = "run_closed";
-pub const CODE_MEMBER_NOT_ATTACHED: &str = "member_not_attached";
 
 pub(crate) const GIT_CODES: &[&str] = &[
     CODE_NOT_REPO,

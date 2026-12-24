@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::time::Duration;
 
 use http::StatusCode;
@@ -211,7 +210,7 @@ impl Server {
                 "자기 목록의 항목만, 다른 탭에 맡길 수 있다",
             );
         }
-        self.run_sync(r, move |s, _| {
+        self.run_sync(move |s| {
             if let Err(e) = s.todos.delegate(&tool, &body.item, body.rev, &to) {
                 return s.todo_refused(&tool, &e);
             }
@@ -288,7 +287,7 @@ impl Server {
                 "on 이 필요하다",
             );
         };
-        self.run_sync(r, move |s, _| {
+        self.run_sync(move |s| {
             if let Err(e) = s.todos.set_auto(&tool, on) {
                 return write_tool_io_error_code(status_of(&e), e.code(), &e.to_string());
             }
@@ -352,8 +351,7 @@ impl Server {
         } else {
             By::Agent(caller)
         };
-        self.run_sync(r, move |s, _| s.change_todo(&tool, &by, op))
-            .await
+        self.run_sync(move |s| s.change_todo(&tool, &by, op)).await
     }
 
     fn change_todo(&self, tool: &str, by: &By, op: Op) -> Response {
@@ -372,24 +370,13 @@ impl Server {
         write_json(&self.todo_view(tool, Some(delivery)))
     }
 
-    pub(crate) fn run_member_tools(&self) -> HashSet<String> {
-        self.runs()
-            .map(|st| st.list())
-            .unwrap_or_default()
-            .into_iter()
-            .flat_map(|rec| rec.members)
-            .map(|m| m.tool_id)
-            .collect()
-    }
-
     pub(crate) fn prune_todos(&self, live: &dyn Fn(&str) -> bool) {
-        let members = self.run_member_tools();
         for t in self.todos.tools() {
             if !live(&t) {
                 self.lose_worker(&t, TAB_GONE);
             }
         }
-        if let Err(e) = self.todos.prune(|id| members.contains(id) || live(id)) {
+        if let Err(e) = self.todos.prune(live) {
             warnf!(None, "[todo] 사라진 탭의 Todo 를 지우지 못했다: {e}");
         }
     }
@@ -423,7 +410,7 @@ impl Server {
             Ok(id) => id,
             Err(res) => return res,
         };
-        self.run_sync(r, move |s, _| {
+        self.run_sync(move |s| {
             if s.hand_over_todo(&from, &to) {
                 write_json(&s.todo_view(&to, Some(s.push_todo(&to))))
             } else {

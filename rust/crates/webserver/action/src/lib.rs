@@ -89,9 +89,6 @@ pub const FS_DELETE: &str = "fs.delete";
 pub const FS_NAME: &str = "fs.name";
 pub const EDITOR_ADD: &str = "editor.add";
 pub const ENTITY_NAME: &str = "entity.name";
-pub const RUN_CLOSE: &str = "run.close";
-pub const RUN_DELETE: &str = "run.delete";
-pub const RUN_MEMBER_DETACH: &str = "run.member.detach";
 pub const SANDBOX_RUNTIME_START: &str = "sandbox.runtime.start";
 pub const TERM_UPLOAD: &str = "term.upload";
 pub const ACCESS_SAVE: &str = "access.save";
@@ -323,9 +320,6 @@ pub fn catalog() -> BTreeMap<&'static str, Vec<&'static str>> {
             ],
         ),
         (ENTITY_NAME, vec![apierr::CODE_NAME_TOO_LONG]),
-        (RUN_CLOSE, vec![apierr::CODE_RUN_CLOSED]),
-        (RUN_DELETE, vec![]),
-        (RUN_MEMBER_DETACH, vec![apierr::CODE_MEMBER_NOT_ATTACHED]),
         (
             EDITOR_ADD,
             vec![

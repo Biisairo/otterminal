@@ -13,7 +13,6 @@ use otter_webserver_domain_git_core::{Ctx, Service as GitService};
 use otter_webserver_domain_git_jobs::Exclusion;
 use otter_webserver_domain_git_store::{Store, StoreOptions};
 use otter_webserver_domain_lsp::{self as lsp, RepoWatch};
-use otter_webserver_domain_run as run;
 use otter_webserver_domain_sysstat::{self as sysstat, Sampler};
 use otter_webserver_domain_worktree::Manager as WorktreeManager;
 use otter_webserver_domain_wsentry::RepoRootFn;
@@ -101,22 +100,16 @@ pub(crate) fn new_tool_adapters(
 /// git 실행의 단일 지점과 그것을 받는 것들이다.
 pub(crate) struct GitDeps {
     pub(crate) store: Arc<Store>,
-    pub(crate) worktrees: Arc<WorktreeManager>,
     pub(crate) user_worktrees: Arc<WorktreeManager>,
 }
 
 /// git 실행의 단일 지점(FR-GIT-1)을 **worktree 보다 먼저** 만든다 — worktree 가 이것을 받아야
-/// 실행 환경과 기록을 함께 쓴다 (GIT_EXEC_UNIFY_SRS FR-GXU-10). Run 격리(worktrees)와 사용자
-/// worktree(git-worktrees)는 root 만 형제인 별개의 관리자다 (FR-WKT-13).
+/// 실행 환경과 기록을 함께 쓴다 (GIT_EXEC_UNIFY_SRS FR-GXU-10).
 pub(crate) fn new_git_deps(cfg: &Config, git_ctx: Ctx) -> GitDeps {
     let svc = Arc::new(GitService::new());
     let dir = data_dir(cfg);
     GitDeps {
         store: Store::new(svc.clone(), StoreOptions::default().root(git_ctx)),
-        worktrees: Arc::new(
-            WorktreeManager::new(&filepath::join(&[dir.as_str(), otterenv::WORKTREES_DIR]))
-                .with_service(svc.clone()),
-        ),
         user_worktrees: Arc::new(
             WorktreeManager::new(&filepath::join(&[
                 dir.as_str(),
@@ -125,13 +118,6 @@ pub(crate) fn new_git_deps(cfg: &Config, git_ctx: Ctx) -> GitDeps {
             .with_service(svc),
         ),
     }
-}
-
-/// Run 레코드 저장소다 (RUN_ORCHESTRATION_SRS 묶음 R). 파일이 없거나 손상돼도 부팅을 막지 않는다.
-pub(crate) fn new_run_store(cfg: &Config) -> Arc<run::Store> {
-    let st = run::Store::new(cfg.data_dir.clone());
-    st.load();
-    Arc::new(st)
 }
 
 /// 편집기 코드 탐색의 언어 서버다 (LSP_PLUGIN_SRS). 동봉 선언을 한 번 펴 둘 뿐 서버도 런타임도
@@ -176,7 +162,6 @@ pub(crate) fn build_common_deps(
         Arc::new(FilePersister::new(Path::new(&ws_path))),
     )?);
     let (pa, resolver) = new_tool_adapters(Arc::new(hub.clone()));
-    let runs = new_run_store(cfg);
     let git = new_git_deps(cfg, git_ctx);
     // 상태바 지표 샘플러. `stats:*` 구독이 있는 동안만 돈다 (SYSTEM_STATS_SRS FR-STAT-8·11, PERF D-61).
     let sampler = Arc::new(Sampler::new(
@@ -214,8 +199,6 @@ pub(crate) fn build_common_deps(
         tool_io: Some(Arc::new(pa)),
         work_index: Some(Arc::new(adapters::Workspace { ws: ws.clone() })),
         stats: Some(Arc::new(Stats(sampler))),
-        runs: Some(runs),
-        worktrees: Some(git.worktrees),
         user_worktrees: Some(git.user_worktrees),
         git_service: Some(git.store.service().clone()),
         repo_root: Some(repo_root_fn(&git.store)),

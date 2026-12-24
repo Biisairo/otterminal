@@ -1,42 +1,6 @@
-//! Run 표식(`tab.runId`·`window.ownerRunId`)의 트리 조작 (FR-EM-17, M8 D-A-13).
-
 use serde_json::{Map, Value};
 
 type Obj = Map<String, Value>;
-
-/// 디코딩된 workspace 트리를 제자리에서 바꾼다. 서버가 모르는 필드가 살아남도록 일반
-/// 맵을 걷는다. 바뀐 것이 있으면 true 다.
-pub fn apply_run_marks(
-    tree: &mut Obj,
-    tabs: &std::collections::HashSet<String>,
-    window_id: &str,
-    mark_window: bool,
-    run_id: &str,
-) -> bool {
-    let Some(Value::Array(wins)) = tree.get_mut("windows") else {
-        return false;
-    };
-    let mut changed = false;
-    for wv in wins {
-        let Value::Object(win) = wv else { continue };
-        let is_target = str_of(win, "id") == window_id;
-        if mark_window {
-            if is_target {
-                changed = set_or_clear(win, "ownerRunId", run_id) || changed;
-            }
-        } else if run_id.is_empty() && !window_id.is_empty() && is_target {
-            changed = set_or_clear(win, "ownerRunId", "") || changed;
-        }
-        let mut mark =
-            |tab: &mut Obj| tabs.contains(str_of(tab, "id")) && set_or_clear(tab, "runId", run_id);
-        if let Some(layout) = win.get_mut("layout")
-            && change_tabs(layout, &mut mark)
-        {
-            changed = true;
-        }
-    }
-    changed
-}
 
 pub fn retarget_todo_tabs(tree: &mut Obj, from: &str, to: &str) -> bool {
     let Some(Value::Array(wins)) = tree.get_mut("windows") else {

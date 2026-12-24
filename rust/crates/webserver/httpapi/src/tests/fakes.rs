@@ -442,7 +442,7 @@ impl SettingsStore for FakeSettings {
     fn fg_tab_names(&self) -> bool {
         crate::settings::parse_fg_tab_names(&self.get())
     }
-    fn context_policy(&self) -> otter_webserver_domain_run::ContextPolicy {
+    fn context_policy(&self) -> otter_webserver_domain_contextpolicy::ContextPolicy {
         crate::settings::parse_context_policy(&self.get())
     }
     fn migration(&self) -> crate::MigrationConf {

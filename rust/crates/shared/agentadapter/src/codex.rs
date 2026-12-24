@@ -4,16 +4,12 @@ use otter_gocompat::json;
 use otter_shared_activity as activity;
 use serde::Deserialize;
 
-use crate::{Adapter, PolicyInjection, PromptInjection, Readiness, Report, Signals};
+use crate::{Adapter, PolicyInjection, Report, Signals};
 
 pub(crate) static ADAPTER: Adapter = Adapter {
     id: "codex",
     detect_cmd: "codex",
     launch: &["codex"],
-    model_flag: "--model",
-    prompt_injection: PromptInjection::Argv,
-    argv_separator: "",
-    member_args: &[],
     policy_injection: PolicyInjection {
         flags: &["-c"],
         session_scoped: true,
@@ -27,17 +23,11 @@ pub(crate) static ADAPTER: Adapter = Adapter {
         waiting: false,
         done: true,
         ended: false,
-        compaction: false,
         tool_detail: false,
         session: false,
     },
-    readiness: Readiness {
-        hooks: false,
-        screen_patterns: &[],
-    },
     activity_from_notify: true,
     status_line_reporter: false,
-    exit_command: "",
     resume: None,
     session_pids: None,
     install_assets: None,

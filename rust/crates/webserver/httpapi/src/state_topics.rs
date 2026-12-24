@@ -1,5 +1,4 @@
-//! 채널의 상태 토픽 — delta 토픽(`attention`·`activity`·`background`·`runs`), Run 그래프
-//! (`run:<id>`), 지표(`stats:<ms>`) (`docs/internal/perf/CHANNEL_PROTOCOL.md` §10.4 C3).
+//! 채널의 상태 토픽 — delta 토픽(`attention`·`activity`·`background`), 지표(`stats:<ms>`) (`docs/internal/perf/CHANNEL_PROTOCOL.md` §10.4 C3).
 //!
 //! 계기(관련 방송·보고)가 오면 토픽의 맵을 다시 계산해 지난번과 비교하고 다른 id 만 낸다.
 
@@ -15,7 +14,6 @@ use tokio_util::sync::CancellationToken;
 
 use crate::Server;
 use crate::channel::{DeltaOp, Seed};
-use crate::tools_api::off_thread;
 
 /// 계기를 합치는 창이다.
 pub(crate) const STATE_TOPIC_DEBOUNCE: Duration = Duration::from_millis(100);
@@ -24,29 +22,17 @@ pub(crate) const STATS_MIN: Duration = Duration::from_secs(1);
 /// `activity` 맵에서 리밋 목록이 사는 예약 id 다.
 pub(crate) const LIMITS_ID: &str = "_limits";
 const TODO_PREFIX: &str = "todo:";
-const RUN_LIST_MEMBER_KEYS: [&str; 8] = [
-    "id",
-    "toolId",
-    "state",
-    "headless",
-    "contextLevel",
-    "createdAt",
-    "reportedAt",
-    "contextAt",
-];
 
 pub(crate) const T_ATTENTION: u8 = 1;
 pub(crate) const T_ACTIVITY: u8 = 1 << 1;
 pub(crate) const T_BACKGROUND: u8 = 1 << 2;
-pub(crate) const T_RUNS: u8 = 1 << 3;
-pub(crate) const T_TODO: u8 = 1 << 4;
-pub(crate) const T_ALL: u8 = T_ATTENTION | T_ACTIVITY | T_BACKGROUND | T_RUNS | T_TODO;
+pub(crate) const T_TODO: u8 = 1 << 3;
+pub(crate) const T_ALL: u8 = T_ATTENTION | T_ACTIVITY | T_BACKGROUND | T_TODO;
 
-const MAP_TOPICS: [(u8, &str); 4] = [
+const MAP_TOPICS: [(u8, &str); 3] = [
     (T_ATTENTION, "attention"),
     (T_ACTIVITY, "activity"),
     (T_BACKGROUND, "background"),
-    (T_RUNS, "runs"),
 ];
 
 type Map = BTreeMap<String, Value>;
@@ -71,7 +57,6 @@ pub(crate) struct StateTopics {
     dirty: Mutex<Dirty>,
     /// 토픽마다 마지막으로 낸 상태. seed 와 계산이 한 줄로 선다.
     last: tokio::sync::Mutex<HashMap<String, Value>>,
-    runs_open: Mutex<HashSet<String>>,
     todos_open: Mutex<HashSet<String>>,
     stats: Mutex<StatsLoop>,
 }
@@ -92,12 +77,11 @@ pub(crate) fn to_value<T: Serialize>(v: &T) -> Value {
 fn flags_of(action: &str) -> u8 {
     match action {
         "tool_attention" | "tool_attention_clear" => T_ATTENTION,
-        "tool_activity" | "tool_subagent_activity" => T_ACTIVITY | T_RUNS | T_TODO,
+        "tool_activity" | "tool_subagent_activity" => T_ACTIVITY | T_TODO,
         "tools_background_changed" => T_BACKGROUND,
         // `working` 항목은 PTY 가 바쁠 때만 보인다(`activity_snapshot` 의 busy 판정). 바쁨이
-        // 바뀌는 사건은 전경 이름의 변화다 — 활동·Run 도 다시 계산한다.
-        "tool_foreground" => T_BACKGROUND | T_ACTIVITY | T_RUNS,
-        "run_changed" => T_RUNS | T_BACKGROUND,
+        // 바뀌는 사건은 전경 이름의 변화다 — 활동도 다시 계산한다.
+        "tool_foreground" => T_BACKGROUND | T_ACTIVITY,
         "workspace_changed" => T_ALL,
         _ => 0,
     }
@@ -127,15 +111,6 @@ fn diff(old: Option<&Map>, new: &Map) -> Vec<DeltaOp> {
     ops
 }
 
-fn run_list_entry(mut v: Value) -> Value {
-    if let Some(ms) = v.get_mut("members").and_then(Value::as_array_mut) {
-        for m in ms.iter_mut().filter_map(Value::as_object_mut) {
-            m.retain(|k, _| RUN_LIST_MEMBER_KEYS.contains(&k.as_str()));
-        }
-    }
-    v
-}
-
 fn as_map(v: Option<&Value>) -> Option<Map> {
     v.and_then(Value::as_object)
         .map(|o| o.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
@@ -158,28 +133,6 @@ impl Server {
                 }) as BoxFuture<'static, Option<Seed>>
             });
         }
-        let w = Arc::downgrade(self);
-        self.topics.register_seed("run:", move |topic| {
-            let w = w.clone();
-            Box::pin(async move {
-                let s = w.upgrade()?;
-                let mut last = s.state_topics.last.lock().await;
-                let g = s.run_graph(topic.strip_prefix("run:")?).await?;
-                last.insert(topic, g.clone());
-                Some(Seed::Full(g))
-            }) as BoxFuture<'static, Option<Seed>>
-        });
-        let w = Arc::downgrade(self);
-        self.topics.on_demand("run:", move |topic, active| {
-            if let Some(s) = w.upgrade() {
-                let mut open = lock(&s.state_topics.runs_open);
-                if active {
-                    open.insert(topic.to_owned());
-                } else {
-                    open.remove(topic);
-                }
-            }
-        });
         self.wire_todo_topic();
         let w = Arc::downgrade(self);
         self.topics.register_seed("stats:", move |topic| {
@@ -320,21 +273,6 @@ impl Server {
                 }
             }
         }
-        if flags & T_RUNS == 0 {
-            return;
-        }
-        let open: Vec<String> = lock(&self.state_topics.runs_open).iter().cloned().collect();
-        for topic in open {
-            let Some(id) = topic.strip_prefix("run:") else {
-                continue;
-            };
-            // 저장소에서 물러난 Run 은 null 로 알린다 — 화면은 그것을 "사라짐" 으로 그린다.
-            let g = self.run_graph(id).await.unwrap_or(Value::Null);
-            if last.get(&topic) != Some(&g) {
-                self.topics.publish_full(&topic, g.clone());
-                last.insert(topic, g);
-            }
-        }
     }
 
     async fn topic_map(&self, name: &str) -> Option<Map> {
@@ -367,28 +305,8 @@ impl Server {
                 .map(to_value)
                 .filter_map(|v| Some((v["toolId"].as_str()?.to_owned(), v)))
                 .collect(),
-            "runs" => {
-                let st = self.runs()?.clone();
-                let me = self.arc()?;
-                off_thread(move || {
-                    st.list()
-                        .iter()
-                        .map(|rec| (rec.id.clone(), run_list_entry(to_value(&me.view_of(rec)))))
-                        .collect::<Map>()
-                })
-                .await?
-            }
             _ => return None,
         })
-    }
-
-    async fn run_graph(&self, id: &str) -> Option<Value> {
-        let st = self.runs()?.clone();
-        let me = self.arc()?;
-        let id = id.to_owned();
-        off_thread(move || st.get(&id).map(|rec| to_value(&me.graph_of(&rec))))
-            .await
-            .flatten()
     }
 
     fn stats_demand(&self, topic: &str, active: bool) {
@@ -454,7 +372,7 @@ mod tests {
     #[test]
     fn foreground_change_refreshes_activity() {
         assert_ne!(flags_of("tool_foreground") & T_ACTIVITY, 0);
-        assert_ne!(flags_of("tool_foreground") & T_RUNS, 0);
+        assert_eq!(flags_of("run_changed"), 0);
         assert_eq!(flags_of("focus"), 0);
     }
 }

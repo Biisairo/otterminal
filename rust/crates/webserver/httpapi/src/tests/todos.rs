@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use otter_webserver_domain_run as run;
 use serde_json::{Value, json};
 
 use super::attnenv::*;
@@ -263,28 +262,8 @@ async fn refusals_carry_the_code_and_the_current_list() {
 }
 
 #[tokio::test]
-async fn a_dead_tools_todo_goes_but_a_run_members_stays() {
-    let dir = tempfile::tempdir().unwrap();
-    let runs = std::sync::Arc::new(run::Store::new(dir.path()));
-    let rec = runs
-        .start(run::StartOptions {
-            objective: "o".into(),
-            projection: run::INLINE.into(),
-            isolation: run::ISOLATION_NONE.into(),
-            ..run::StartOptions::default()
-        })
-        .unwrap();
-    runs.add_member(
-        &rec.id,
-        run::MemberSpec {
-            role: "r".into(),
-            agent: "claude".into(),
-            tool_id: "p2".into(),
-            ..run::MemberSpec::default()
-        },
-    )
-    .unwrap();
-    let env = tracked_with(&["p1", "p2", "p3"], |d| d.runs = Some(runs));
+async fn a_dead_tools_todo_goes() {
+    let env = tracked(&["p1", "p2", "p3"]);
     for id in ["p1", "p2", "p3"] {
         let (status, v) = change(&env, json!({"id": id, "op": "add", "title": "일"})).await;
         assert_eq!(status, 200, "{v}");
@@ -294,7 +273,7 @@ async fn a_dead_tools_todo_goes_but_a_run_members_stays() {
         .await
         .unwrap();
     assert!(env.srv.todos.get("p1").is_none(), "사라진 탭의 것이 남았다");
-    assert!(env.srv.todos.get("p2").is_some(), "Run 멤버의 것을 지웠다");
+    assert!(env.srv.todos.get("p2").is_none(), "사라진 탭의 것이 남았다");
     assert!(env.srv.todos.get("p3").is_some(), "산 탭의 것을 지웠다");
 }
 

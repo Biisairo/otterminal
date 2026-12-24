@@ -1,5 +1,5 @@
 [package]
-name = "otter-shared-issuefile"
+name = "otter-webserver-domain-contextpolicy"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,8 +10,4 @@ publish = false
 workspace = true
 
 [dependencies]
-otter-shared-platform = { path = "../platform" }
-serde_json = { workspace = true }
-
-[dev-dependencies]
-tempfile = { workspace = true }
+otter-shared-agentadapter = { path = "../../../shared/agentadapter" }

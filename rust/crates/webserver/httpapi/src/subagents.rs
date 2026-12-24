@@ -15,7 +15,7 @@ use otter_shared_httpresp::Response;
 use otter_shared_statusline::Subagent;
 use otter_shared_toolipc as toolipc;
 use otter_webserver_apierr as apierr;
-use otter_webserver_domain_run::ContextPolicy;
+use otter_webserver_domain_contextpolicy::ContextPolicy;
 use serde::Serialize;
 use time::OffsetDateTime;
 

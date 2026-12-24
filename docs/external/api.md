@@ -200,12 +200,12 @@
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/api/tools/activity/get` | 도구 하나의 현재 활동 상태. statusLine 관측이 있으면 `context`(사용률·창·토큰·출처)와 `usage`(모델·판·비용·맥락 상세·한도 등)를 싣는다. 15초 안에 받은 서브에이전트 목록이 있으면 `subagents`(종류·상태·모델·effort·토큰·창 크기·시작 시각·작업 설명)를 싣는다. 계정 한도가 있으면 `limits`(형식은 `/api/tools/activity` 와 같다)를 싣는다. 주입한 mod 의 연결이 있으면 `linked:true` 를, 건네지 않은 글이 있으면 그 수를 `queued` 로 싣는다. `live` 는 도구가 살아 있는가다. 데몬 모드에서 데몬이 잠시 답하지 못하면 생존을 모르므로 `live:false` 와 함께 `liveUnknown:true` 를 싣는다. 이때 도구가 죽었다고 보지 마세요 |
-| GET | `/api/tools/migration-advice` | 맥락 훅이 묻는 migration 제안 판정 `?id=<toolId>` → `{verdict, ctxPct, judgePct, capPct, usedPct?}`. `ctxPct` 는 기준(`migrationHookCtxPct`), `judgePct` 는 판단을 시작하는 값(기준의 80%), `capPct` 는 판단 없이 넘기는 값(85)이다. `verdict` 는 `skip`(꺼짐이거나 issue-tree 노드)·`unknown`(사용률 모름, 도구마다 한 번)·`ok`·`advise`(`judgePct` 이상)·`must`(`capPct` 이상)다 |
+| GET | `/api/tools/migration-advice` | 맥락 훅이 묻는 migration 제안 판정 `?id=<toolId>` → `{verdict, ctxPct, judgePct, capPct, usedPct?}`. `ctxPct` 는 기준(`migrationHookCtxPct`), `judgePct` 는 판단을 시작하는 값(기준의 80%), `capPct` 는 판단 없이 넘기는 값(85)이다. `verdict` 는 `skip`(꺼짐)·`unknown`(사용률 모름, 도구마다 한 번)·`ok`·`advise`(`judgePct` 이상)·`must`(`capPct` 이상)다 |
 | POST | `/api/tools/usage` | `otterctl statusline` 이 보내는 도구별 사용량 `{toolId, usage}`. 허용 목록 밖의 필드는 저장하지 않는다(경로·본문 없음) |
 | POST | `/api/tools/subagents` | `otterctl prompt-link` 가 보내는 도구별 서브에이전트 목록 `{toolId, tasks}`. 보고마다 목록을 통째로 바꾼다. 허용 목록 밖의 필드(`label`·경로)는 저장하지 않는다. 작업 설명(`description`)은 저장한다. 그 탭의 mod 연결(`prompt-link`)이 있을 때만 활동 응답에 싣는다 |
 | GET | `/api/tools/session` | `?id=<탭 uuid 또는 toolId>` 그 탭에서 마지막으로 연 에이전트 세션. 응답은 `{toolId, agent, resumable, closed}` 다. `resumable` 은 이어 열 기록이 있는지, `closed` 는 사용자가 끝낸 세션인지다. 세션 id 는 싣지 않는다 |
 | POST | `/api/tools/session` | 에이전트 훅이 그 탭에서 도는 세션을 알린다. 본문은 `{toolId, agent, sessionId}` 이고 응답은 `{ok}` 다. 모르는 에이전트나 형식이 틀린 세션 id 는 적지 않는다. 도구를 알 수 없으면 400 이다 |
-| POST | `/api/tools/session/resume` | 빈 셸이 된 탭에서 마지막 세션을 이어 연다(`otterctl session resume`). 본문은 `{id, force?}` 또는 `{all: true}` 다. `all` 은 끝낸 세션을 빼고 차례로 연다. 응답은 `{results:[{toolId, agent, outcome, reason?, needsForce?}]}` 이고 `outcome`·`reason`·강제의 규칙은 `/api/runs/recover` 와 같다. 열린 Run 의 멤버면 그 멤버의 인자로 연다. `id` 와 `all` 을 함께 주거나 둘 다 없거나, `all` 에 `force` 를 주면 400 이다 |
+| POST | `/api/tools/session/resume` | 빈 셸이 된 탭에서 마지막 세션을 이어 연다(`otterctl session resume`). 본문은 `{id, force?}` 또는 `{all: true}` 다. `all` 은 끝낸 세션을 빼고 차례로 연다. 응답은 `{results:[{toolId, agent, outcome, reason?, needsForce?}]}` 이다. `outcome` 은 `resumed`·`skipped`·`failed` 이다. 세션이 이미 돌거나(`running-here`·`running-elsewhere`) 셸에서 다른 프로그램이 돌면(`busy`) 강제여도 넣지 않는다. 셸의 상태를 모르면(`unknown`) `needsForce` 를 싣고, `force` 를 줄 때만 넣는다. `id` 와 `all` 을 함께 주거나 둘 다 없거나, `all` 에 `force` 를 주면 400 이다 |
 | GET | `/api/tools/inbox/wait` | 예전 깨움 훅의 자리다. 곧바로 `{ "messages": [] }` 로 답한다. 갱신 전에 뜬 세션의 훅이 되풀이해 묻지 않고 끝나게 한 판만 남긴다 |
 | GET | `/api/tools/prompt/wait?id=&link=` | 주입한 mod 의 연결(`otterctl prompt-link`)이 그 탭에 건넬 글을 **기다린다** (long-poll). 탭의 턴이 닫혀 있을 때 `{ offer: { id, text, asUser } }` 로 답한다. 앞 글의 결과가 오기 전에는 다음 글을 건네지 않는다. 다른 `link` 가 오면 앞의 연결은 `{ closed: true }` 로 끝나고 다시 이을 수 없다 |
 | POST | `/api/tools/chat/unread` | 채팅 MCP(`otterctl chat-mcp`)가 그 탭의 읽지 않은 글 수를 보고한다. 본문 `{ id, total, called }`. 서버는 마지막 값 하나만 들고 있다가 탭의 턴이 닫혀 있을 때 에이전트 큐로 건넨다. `total` 이 0 이면 지운다 |
@@ -327,34 +327,6 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | POST | `/api/claude-accounts/launch` | `{toolId?, cwd}` — `resolve` 와 같이 정하고, 계정이 있으면 그 프로필(`configDir`, `CLAUDE_CONFIG_DIR` 로 씀)을 맞춘 뒤 돌려줍니다. 탭의 `claude` shim 이 실행할 때마다 부릅니다. 프로필은 계정 자격증명, 기본 `.claude.json` 에서 계정 항목만 뺀 설정, `~/.claude` 의 공유 항목(설정·스킬·명령·플러그인·프로젝트 기록 등) 링크로 맞춥니다. `cwd` 가 절대 경로가 아니면 400 `claude_account_invalid`, 프로필을 맞추지 못하면 500 이고 shim 은 claude 를 실행하지 않습니다 |
 | GET | `/api/claude-accounts/unclaimed` | `{entries:[{name, at, fingerprint}]}` — 주인을 확정하지 못해 보관한 자격증명 목록, 최신 먼저. 내용(토큰)은 싣지 않습니다. `name` 은 `<unix 초>-<지문 12자리>.json` 입니다 |
 | POST | `/api/claude-accounts/unclaimed/remove` | `{name}` — 보관한 자격증명 하나를 지우고 남은 목록을 돌려줍니다. 이름이 형식에 맞지 않으면 400 `claude_account_invalid`, 이미 없으면 그대로 성공입니다 |
-
-### Run (오케스트레이션)
-
-| 메서드 | 경로 | 설명 |
-|---|---|---|
-| GET | `/api/runs` | Run 목록·상세 (`?id=`). 열린 Run 에는 `liveness` 가 실린다. 값은 `open`(살아 있다)·`gone`(데몬이 답했는데 도구가 없다)·`unknown`(데몬이 답하지 못해 모른다)이다. 열림은 저장하지 않고 조회할 때마다 계산한다. 닫힌 Run 에는 싣지 않는다 |
-| POST | `/api/runs` | Run 을 연다 (`otterctl run start`) |
-| DELETE | `/api/runs/<id>` | Run 기록을 지운다. close 와 달리 미보고 검사를 하지 않는다. 다른 쓰기 요청처럼 `Content-Type: application/json` 이 있어야 한다. 응답은 `{id, short, state, worktrees, residue}` 이고 `residue` 는 지우지 못한 worktree 수다 |
-| GET | `/api/runs/<id>/graph` | Run 하나의 팀 구조 — 누가 누구를 조정하는가. 보고한 멤버에는 보고 요약 `summary` 가 실린다. 보고하기 전에는 키가 없다 |
-| GET | `/api/runs/tree` | `?ref=<owner/repo#N>` 또는 로컬 트리 `<별칭>:<ID>` 이슈 트리의 열린 Run 과 노드(역할 · 상태 · 부모 · 잎). `&run=<runId>` 가 그 트리의 끝난 Run 이면 그 Run 의 기록에 남은 멤버만 낸다. 로컬 트리면 `storage:"local"` 과 원본 이슈 폴더 `issueDir` 를 싣는다 |
-| GET | `/api/runs/issue-tree` | `?ref=<트리>[&refresh=1]` 트리의 이슈 원천(GitHub 하위 이슈 또는 로컬 이슈 폴더)의 이슈 목록 — `key`·`num`·`title`·`state`·`parent`·`url`(GitHub)·`path`(로컬), 깊이 우선 차례. GitHub 은 서버가 `gh` 로 읽고 마지막 결과를 두었다가 `refresh=1` 일 때만 다시 읽는다. 실패하면 `error`(`gh_unavailable`·`gh_failed`·`issue_dir_unreadable`)와 `message`. 열린 Run 이 없는 트리는 404 |
-| GET | `/api/runs/issues` | `?toolId=` 부르는 도구가 멤버이거나 조율하는 열린 Run 의 트리 · 보관 방식(`storage`: `local`·`github`) · 로컬이면 원본 이슈 폴더(`issueDir`). `otterctl issue` 가 폴더를 찾는다 |
-| POST | `/api/runs/members` | Run 에 팀원을 등록한다 |
-| GET | `/api/runs/preamble` | 그 팀원의 기동 프리앰블 |
-| GET | `/api/runs/team` | 같은 Run 의 다른 팀원들 |
-| POST | `/api/runs/context` | 세션에 상시 주입할 컨텍스트 |
-| POST | `/api/runs/attach` · `/api/runs/detach` | 도구를 Run 에 붙이고 뗀다 |
-| POST | `/api/runs/handoff` | 팀원 자리를 넘긴다 |
-| POST | `/api/runs/assign` | 이슈 트리 노드의 배정을 고친다 |
-| POST | `/api/runs/branch/close` | 이슈 트리의 가지 멤버 하나를 정리한다(`{"memberId"}`). 그 가지 worktree 를 쓰는 멤버가 모두 보고했고 가지 브랜치가 부모 브랜치에 병합됐을 때만 worktree·브랜치를 지우고 탭·window 를 닫는다. 병합되지 않았으면 `worktree.removed:false` 와 잔여 사유(`unmerged`·`dirty`)를 답하고 아무것도 닫지 않는다. 보고하지 않은 멤버가 있으면 `unreported_members`(409), 가지 멤버가 아니면 `invalid_argument`(400) |
-| POST | `/api/runs/coordinate` | 부르는 도구가 조율하는 열린 Run 을 다른 도구로 넘긴다(조율 migration). 트리 Run 이면 루트 노드에 알린다 |
-| POST | `/api/runs/report` | 팀원이 자기 몫의 결과를 보고한다 |
-| POST | `/api/runs/recover` | 데몬이 죽은 뒤 빈 셸이 된 조정자·팀원의 에이전트를 기록된 세션 id 로 재개한다(`otterctl run recover`). 본문은 `{runId, memberId?, coordinator?, force?}` 다. 둘 다 없으면 Run 전체이고, `force` 는 대상 하나일 때만 받는다. 응답은 `{runId, results:[{target, memberId?, toolId, agent, outcome, reason?, needsForce?}]}` 다. `outcome` 은 `resumed`·`skipped`·`failed` 이다. 세션이 이미 돌거나(`running-here`·`running-elsewhere`) 셸에서 다른 프로그램이 돌면(`busy`) 강제여도 넣지 않는다. 재개줄을 넣은 도구는 15초 동안 `recovering` 으로 건너뛴다. 판정하지 못하면 `unknown` 이고, 대상 하나 복구면 `needsForce:true` 를 함께 낸다. Run 목록의 팀원에는 `recoverable`, Run 에는 `coordinatorRecoverable` 이 실린다 |
-| POST | `/api/runs/room` | 트리 Run 의 방을 확인하고, 데몬에 없으면 같은 이름·목적으로 새로 만든다(`otterctl run room --recreate`). 본문은 `{runId}` 다. 새로 만들면 그 트리의 열린 Run 들의 `chatRoom` 을 새 방으로 바꾸고, 트리 규칙을 새 방에 세우고, 조정자·팀원 도구에 옛 방·새 방을 엔벨로프로 알린다. 응답은 `{chatRoom, recreated, restored}` 다 — 방이 살아 있으면 둘 다 `false` 다. Run 에 둔 방 생성 기록(`chatRoomRecord`)으로 같은 id 의 방을 되세웠으면 `restored:true` 이고, Run 의 방은 바뀌지 않고 알림도 없다. 기록이 없거나 되세우기가 거절되면 새 방을 만들고 `recreated:true` 다. 트리 방이 없는 Run 은 400, 닫힌 Run 은 409(`run_closed`), 방 만들기를 데몬이 거절하면 502 다. 서버는 데몬에 다시 붙을 때와 Run 이 바뀔 때도 같은 일을 스스로 한다. 실패하면 Run 응답·`/graph` 에 `roomError` 가 실린다 |
-| POST | `/api/runs/succeed` | Run 을 성공으로 닫는다 |
-| POST | `/api/runs/close` | Run 을 닫는다. 응답의 `closedTabs[].closed` 는 **방송 결과**다 — 구독 중인 브라우저가 없으면 `false`(`delivered:0`)이고 그 탭의 Run 표식은 지워진다. 탭 닫기와 worktree 정리는 요청 연결과 무관하게 끝까지 한다. 호출자가 먼저 연결을 끊어도 정리는 계속되므로, 결과는 `GET /api/runs?id=` 로 본다. worktree 의 경로와 브랜치가 모두 없으면 정리된 것으로 본다 |
-
-Run 이 바뀌면(보고·배정·조율 승계·메시지 기록·닫기·삭제·복구로 재개) 채널 `cmd` 로 `run_changed` 를 방송한다. `args.runId` 가 그 Run 이고, 트리 Run 이면 `args.tree` 에 트리 표지가 실린다.
 
 ### Todo (`TODO_CORE_SRS`)
 
@@ -538,7 +510,6 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 | `tool_attention_clear` | 주의 상태 해제 |
 | `tool_activity` | 도구의 활동 상태 갱신 |
 | `tool_subagent_activity` | 서브에이전트의 활동 갱신 `{toolId, agentId, agentType, state, tool, detail}` |
-| `run_changed` | Run 기록이 바뀌었다. `args.runId`, 트리 Run 이면 `args.tree`. 대시보드는 이 신호로 다시 받는다 |
 | `sandbox_changed` | 샌드박스 정의가 저장됐다 — 본문은 없고 `GET /api/sandbox/config` 로 다시 받으라는 신호 |
 | `chat_message` | 이 노드의 사람에게 채팅 글이 왔거나, 이 노드의 사람이 글을 보냈다(어느 화면·텔레그램에서 보냈든). `args.msg` 는 `{id, room, roomKind, roomName, roomPurpose, from, fromLabel, fromKind, node, text, at, call?, called?, images?, reply?}` 다. 같은 글은 같은 `id` 다. 서버는 남기지 않는다 |
 | `server_moving` | 서버가 포트를 옮겼다. `args.port` 는 새 포트다. 화면은 `localStorage` 를 `POST /api/server/carry` 로 맡긴 뒤 같은 호스트 이름의 새 포트로 `?carry=<token>` 을 붙여 이동한다 |
@@ -568,7 +539,7 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 | `alert` | event | `claude_account_alert` | 위 「Claude 다중 계정」의 알림 본문 |
 | `fs` | event | `fs_changed` | `PUT /api/fs/watch` 로 등록한 디렉터리의 직속 항목이 바뀌었다. `changes` 는 `[{path, type}]` 이고 `type` 은 `added`·`updated`·`deleted` 다. `path` 는 등록한 철자 그대로다. 75ms 동안 모아 같은 경로끼리 합친 값이다. 서버가 이벤트를 놓쳤으면 `{overflow: true}` 가 한 번 온다 — 그때 브라우저는 감시하던 디렉터리를 한 번 다시 읽어 맞춘다 |
 
-그 밖의 토픽(`attention`·`activity`·`foreground`·`background`·`runs`·`run:<id>`·`todo:<toolId>`·`stats:<ms>`·`update`·`telegram`·`git:<repo>`·`git.jobs`·`gitjob:<id>`·`gitconsole:<root>`)과 각 본문은 `docs/internal/perf/CHANNEL_PROTOCOL.md` §5.2 에 있다. 이 토픽들이 있으므로 브라우저는 상태를 알려고 주기적으로 GET 하지 않는다.
+그 밖의 토픽(`attention`·`activity`·`foreground`·`background`·`todo:<toolId>`·`stats:<ms>`·`update`·`telegram`·`git:<repo>`·`git.jobs`·`gitjob:<id>`·`gitconsole:<root>`)과 각 본문은 `docs/internal/perf/CHANNEL_PROTOCOL.md` §5.2 에 있다. 이 토픽들이 있으므로 브라우저는 상태를 알려고 주기적으로 GET 하지 않는다.
 
 ## OSC 777 커스텀 이스케이프
 

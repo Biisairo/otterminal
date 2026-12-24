@@ -3,7 +3,6 @@ const SESSION_RESUME_API = '/api/tools/session/resume';
 const SESSION_RESUME_ITEM = 'resume-session';
 const SESSION_RESUMING = new Set();
 const RESUME_REASONS = {
-  'ended': 'resume.r_ended',
   'no-tool': 'resume.r_no_tool',
   'no-agent': 'resume.r_no_agent',
   'no-resume': 'resume.r_no_resume',

@@ -98,11 +98,6 @@ pub(crate) fn new_git_server(
     ));
     g.submodules = submodule_manager(deps.git_store.as_ref());
     g.user_worktrees = deps.user_worktrees.clone();
-    g.run_worktree_root = deps
-        .worktrees
-        .as_ref()
-        .map(|w| w.root().to_owned())
-        .unwrap_or_default();
     g
 }
 

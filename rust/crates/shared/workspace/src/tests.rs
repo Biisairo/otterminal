@@ -1205,40 +1205,6 @@ fn uuid_index_uses_go_simple_lowercase() {
     assert_eq!(m.resolve("id").unwrap(), "2");
 }
 
-// ── Run 표식 (M8 D-A-13) ──
-
-#[test]
-fn apply_run_marks_cases() {
-    let blob = br#"{"windows":[{"id":"w1","extra":1,"layout":{"type":"split","children":[
-	  {"type":"pane","id":"p1","tabs":[{"id":"t1","toolId":"x","foo":"bar"},{"id":"t2"}]},
-	  {"type":"pane","id":"p2","tabs":[{"id":"t3","runId":"old"}]}]}},
-	  {"id":"w2","layout":{"type":"pane","id":"p3","tabs":[{"id":"t4"}]}}]}"#;
-    let mut tree: serde_json::Map<String, serde_json::Value> = json::unmarshal(blob).unwrap();
-    let tabs: HashSet<String> = ["t1", "t3"].map(String::from).into();
-    assert!(apply_run_marks(&mut tree, &tabs, "w1", true, "run-1"));
-    let out = String::from_utf8(json::marshal(&tree).unwrap()).unwrap();
-    for want in [
-        r#"{"foo":"bar","id":"t1","runId":"run-1","toolId":"x"}"#,
-        r#"{"id":"t3","runId":"run-1"}"#,
-        r#""ownerRunId":"run-1""#,
-        r#""extra":1"#,
-        r#"{"id":"t2"}"#,
-        r#"{"id":"t4"}"#,
-    ] {
-        assert!(out.contains(want), "{want} 가 없다:\n{out}");
-    }
-    assert!(!apply_run_marks(&mut tree, &tabs, "w1", true, "run-1"));
-    assert!(apply_run_marks(&mut tree, &tabs, "w1", false, ""));
-    let out = String::from_utf8(json::marshal(&tree).unwrap()).unwrap();
-    assert!(
-        !out.contains("runId") && !out.contains("ownerRunId"),
-        "{out}"
-    );
-    let mut broken: serde_json::Map<String, serde_json::Value> =
-        json::unmarshal(br#"{"windows":"x"}"#).unwrap();
-    assert!(!apply_run_marks(&mut broken, &tabs, "w1", true, "r"));
-}
-
 #[test]
 fn todo_tabs_follow_the_successor() {
     let blob = br#"{"windows":[{"id":"w1","layout":{"type":"split","children":[
@@ -1256,21 +1222,6 @@ fn todo_tabs_follow_the_successor() {
     }
     assert!(!retarget_todo_tabs(&mut tree, "a", "c"));
     assert!(!retarget_todo_tabs(&mut tree, "", "c"));
-}
-
-// Go `id, _ := m["id"].(string)`: id 가 없으면 "" 로 비교한다.
-#[test]
-fn apply_run_marks_missing_ids_compare_as_empty() {
-    let mut tree: serde_json::Map<String, serde_json::Value> =
-        json::unmarshal(br#"{"windows":[{"layout":{"type":"pane","tabs":[{"name":"n"}]}}]}"#)
-            .unwrap();
-    let tabs: HashSet<String> = [String::new()].into();
-    assert!(apply_run_marks(&mut tree, &tabs, "", true, "r"));
-    let out = String::from_utf8(json::marshal(&tree).unwrap()).unwrap();
-    assert_eq!(
-        out,
-        r#"{"windows":[{"layout":{"tabs":[{"name":"n","runId":"r"}],"type":"pane"},"ownerRunId":"r"}]}"#
-    );
 }
 
 // ── Go json 디코딩 의미 (go1.27.2 실측값) ──
@@ -1300,14 +1251,6 @@ fn decode_errors_match_go() {
             "json: cannot unmarshal number into WsState.windows.0.layout.tabs.0 of type workspace.WsTab",
         ),
         (
-            r#"{"windowGroups":[{"tree":{"root":1.5}}]}"#,
-            "json: cannot unmarshal number 1.5 into Go struct field WsState.windowGroups.0.tree.root of type int",
-        ),
-        (
-            r#"{"windowGroups":[{"tree":"x"}]}"#,
-            "json: cannot unmarshal string into Go struct field WsState.windowGroups.0.tree of type workspace.WsGroupTree",
-        ),
-        (
             r#"{"schemaVersion":2.0}"#,
             "json: cannot unmarshal number 2.0 into Go struct field WsState.schemaVersion of type int",
         ),
@@ -1318,6 +1261,17 @@ fn decode_errors_match_go() {
     ] {
         assert_eq!(decode_err(blob), want, "{blob}");
     }
+}
+
+#[test]
+fn old_run_marks_are_ignored() {
+    let st = decode_state(
+        br#"{"schemaVersion":2,"windows":[{"id":"w","ownerRunId":7,"layout":{"type":"pane","id":"p","tabs":[{"id":"t","runId":["x"]}]}}],"windowGroups":[{"id":"g","name":"n","tree":"x"}]}"#,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(st.windows[0].id, "w");
+    assert_eq!(st.window_groups[0].name, "n");
 }
 
 // slice 타입 이름도 Go 와 같다 (go_type!).

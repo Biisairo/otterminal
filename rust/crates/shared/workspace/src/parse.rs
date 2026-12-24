@@ -42,9 +42,6 @@ pub struct WsTab {
     pub name: String,
     #[serde(rename = "toolId")]
     pub tool_id: String,
-    /// 이 탭의 도구를 소유한 Run (FR-EM-17). 비어 있으면 어느 Run 에도 속하지 않는다.
-    #[serde(rename = "runId")]
-    pub run_id: String,
     /// otterctl 의 표시 이름 규칙이 읽는다 (CONVENIENCE_SRS FR-TAN-1/3). 서버는 읽지 않는다.
     #[serde(rename = "type")]
     pub kind: String,
@@ -60,9 +57,6 @@ pub struct WsWindow {
     pub layout: Option<WsLayout>,
     #[serde(rename = "focusedPane")]
     pub focused_pane: String,
-    /// 이 Window 를 전용으로 만든 Run. 비어 있으면 사용자 소유다 (FR-EM-17).
-    #[serde(rename = "ownerRunId")]
-    pub owner_run_id: String,
     /// 샌드박스 프로파일 이름. 비어 있으면 일반 Window 다 (SANDBOX_WINDOW_SRS FR-SBX-18/19).
     pub sandbox: String,
     /// 있으면(git·editor) 그룹·순서 목록 밖이다 (ISSUE_AGENT_TREE_SRS FR-WGR-7).
@@ -78,15 +72,6 @@ pub struct WsWindow {
 pub struct WsGroup {
     pub id: String,
     pub name: String,
-    pub tree: Option<WsGroupTree>,
-}
-
-/// 이슈 트리의 격리 단위 표지다 (FR-WGR-8).
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default, rename = "workspace.WsGroupTree")]
-pub struct WsGroupTree {
-    pub repo: String,
-    pub root: i64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

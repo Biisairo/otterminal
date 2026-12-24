@@ -2,7 +2,7 @@
 
 ## 착수 블록 — 이번 세션이 할 일
 
-`RUN_REMOVAL_SRS.md` 가 요구와 결정의 원본이다. 먼저 읽는다. 그 §6 의 순서에서 **1(화면)과 2(명령과 안내)는 끝났다. 3(서버)부터 이어 간다.**
+`RUN_REMOVAL_SRS.md` 가 요구와 결정의 원본이다. 먼저 읽는다. 그 §6 의 순서에서 **1(화면) · 2(명령과 안내) · 3(서버)은 끝났다. 4(채팅 데몬)부터 이어 간다.** 사용자가 2026-12-24 에 편의성 조사(`ADE_CONVENIENCE_HANDOFF.md`)를 다음 세션의 일로 정했으므로, 그 일 다음에 한다.
 
 사용자가 2026-12-24 에 AskUserQuestion 으로 직접 고른 것:
 
@@ -21,31 +21,9 @@
 - 화면 묶음의 남은 e2e 를 고쳤고 모두 통과했다. `screens-run-chat` 은 `screens-chat` 이 됐다.
 - 별도 수정: 활성 탭이 대화 탭인 채로 새로고침하면 첫 `render()` 가 예외로 끝나 단축키와 채널 구독이 서지 않던 결함(`79a4f00c` 부터 있었다)을 고쳤다. 시험은 `screens-chat` 의 TC-LZ9-3 이다.
 - 묶음 2(명령과 안내). 훅은 `POST /api/tools/session` 으로 `{toolId, agent, sessionId}` 만 보낸다. 그래서 Run 멤버의 맥락 관측(`/api/runs/context`)은 이제 아무도 보내지 않는다.
+- 묶음 3(서버). 무엇을 어디로 옮겼는지는 SRS §8 에 있다. 끝난 도구의 기록 정리가 Run 수거 루프 안에 있어 `tool_prune.rs` 로 살렸다(FR-RIR-46).
 
 ## 남은 일
-
-### 다. 묶음 3 — 서버 (`webserver/httpapi`, `domain/run`, `apierr`, `gitapi`)
-
-먼저 옮기고 나서 지운다. `domain/run` 과 `runs*.rs` 안에 살려야 할 것이 있다.
-
-| 살릴 것 | 지금 자리 | 쓰는 곳 |
-|---|---|---|
-| `ContextPolicy` · `LEVEL_*` · `window_for_model` · `widen_window` | `domain/run/src/context.rs` | `usage.rs` · `subagents.rs` · `settings.rs` · `deps.rs` · `domain/claudeacct/src/view.rs` |
-| `run_sync` · `Rt` · `block` · `extra1` · `RunFail` | `runs.rs` | `todos_api.rs` · `sessions_api.rs` (`RunFail` 은 Run 밖에서 쓰는지 다시 본다) |
-| `RecoverTarget` · `recover_static` · `recover_dynamic` · `recover_one` · `shell_state` · `agent_config_dirs` · `RunAux` 의 probe · dirs · holds | `runs_recover.rs` | `sessions_api.rs`. `resume_line` 의 셋째 인자는 `!t.coord` 이고 보통 탭은 `coord: true`, 곧 `false` 다. 그 값을 지킨다 |
-| `tab_id_of_tool` · `retarget_todo_tabs` · `edit_workspace` | `runs_marks.rs` | `todos_api.rs` |
-| `api_tools_headless` · `create_headless_tool` | `runs_headless.rs` | `otterctl detach --run` |
-
-걷어 낼 접점: `status.rs`(`quiescence_allowed` 는 멤버가 없으면 늘 참이다 · 상태의 `member`) · `whoami.rs` · `attention.rs`(백그라운드 행, `reconcile_member_tab`) · `toolio.rs`(340 `record_run_message`) · `usage.rs`(`transcript_context` · `observe_usage_context`) · `migration_advice.rs`(트리 설정, `ADVICE_SKIP` 갈래) · `state_topics.rs`(`runs` · `run:<id>`) · `chat_api.rs`(324) · `todos_api.rs` 와 `sessions_api.rs` 의 `run_member_tools` 예외 · `cmd/otterminal/src/serve`(저장소 · 수거 · `sync_tree_rooms`) · `apipath` 의 `RUNS_*` · `apierr` 의 분류와 목록 · `web` 의 `why.run_*` 문구 · `gitapi/src/worktree.rs` 의 `OWNER_RUN` 과 Run 용 worktree 관리자 · `shared/workspace` 의 `runmarks.rs`(Todo 탭 함수는 살린다) · `run_id` · `owner_run_id` · `WsGroupTree` · `scripts/check-server-driven.sh`(44).
-
-묶음 2에서 넘어온 것:
-
-- `/api/whoami` 와 도구 상태 응답의 `member`. `otterctl who-am-i --json` 은 서버 본문을 그대로 낸다.
-- `otterctl list-groups` 의 `tree`(`runtimebin/otterctl/rows.rs` 193 · 222, `order.rs`, `listworkspace.golden`). `shared/workspace` 의 `WsGroupTree` 와 함께 지운다. 서버의 `tree_exists` 와 웹 문구 `err.tree_exists` 도 함께 본다.
-- `shared/agentadapter` 의 `Report.compacted` 와 omp 의 `omp-member.yml`(Run 멤버 기동줄용)은 이제 쓰는 곳이 Run 뿐이다. `tests/adapter.rs` 와 `shared/runtime/src/tests.rs` 의 `omp_assets_and_member_line_point_at_install` 을 함께 본다.
-- `shared/issuefile` crate 는 `httpapi`(`runs_issue_tree.rs`)와 `domain/run` 의 시험이 아직 쓴다. 여기서 crate 를 지우고 `architecture.md` 표를 고친다.
-- `shared/runwait` 의 `PREAMBLE_WAIT` · `EXIT_SETTLE` 은 서버만 쓴다.
-- `httpapi/src/tests/sessions.rs` 의 Run 멤버 시험.
 
 ### 라. 묶음 4 — 채팅 데몬
 
@@ -57,6 +35,7 @@
 
 ### 바. 묶음 6 — 문서와 마무리
 
+- 묶음 3에서 남긴 것: `architecture.md` 는 폴더 표만 고쳤다. 본문의 Run 절(563행부터)과 `apierr` 의 `Runs` 설명이 남았다. `api.md` 는 고쳤다. `domain/worktree` 의 `main_root` · `current_branch` · `git_runner` · `with_lock_wait` 는 crate 밖에서 부르지 않는다. crate 안에서 쓰는지 보고 정한다. `window_for_model` · `widen_window` 는 요구(FR-RIR-40)대로 옮겼지만 부르는 곳이 없다. 지울지 사용자에게 묻는다. 앞 판이 깐 `agent-hooks/omp-member.yml` 은 지우는 코드를 두지 않아 디스크에 남을 수 있다.
 - 외부 문서: `agent-orchestration.md` · `commands.md` · `api.md` · `getting-started.md`, 설명서 `02-screen.md` · `06-agents.md`(화면 사진 `06-runs` 포함), `README.md`, `CHANGELOG`. `features.md` 와 `shortcuts.md` 는 묶음 1에서 고쳤다.
 - SRS: 문서를 통째로 폐기하지 않는다(D-RIR-6). Run 만 다룬 것(`RUN_*` · `ACTIVITY_RUNS_REFRESH` · `SLOT_RUN_VIEW` · `ORCHESTRATION_V2`)은 살아 있는 요구(식별자 · 맥락 정책 · 헤드리스 도구)가 있는지 보고 상태를 정한다. `TODO_CORE_SRS` 의 제목 · FR-TDO-51 · FR-TDO-61 을 고친다. `ISSUE_TREE_CHAT_PROGRESS.md` 의 「격리 실측 방법」 은 남긴다.
 - `shared/runwait` 은 `ACTIVITY_WAIT_*` 만 남는다. 이름을 바꿀지 정한다.
@@ -71,7 +50,7 @@
 - 이 PC 의 `runs.json` 은 비어 있고, 백업 셋에 이슈 트리 Run 이 1건씩 있다. `~/.otterminal/worktrees` 의 폴더 13개는 모두 비어 있다. 읽기만 했다.
 - 앞 인계 문서 `AGENT_INTERRUPT_HANDOFF.md` 의 「값을 치르고 안 것」 과 「변하지 않는 규약」 이 그대로 유효하다. 먼저 읽는다.
 - 폴링은 쓰지 않는다(사용자 지적, 2026-12-24).
-- 도구 셸의 PATH 앞에 `~/.rustup/toolchains/1.96.0-aarch64-apple-darwin/bin` 을 넣는다. 전체 Rust 시험은 약 7분, `make gates` 는 1~6분이다.
+- 도구 셸의 PATH 앞에 `~/.rustup/toolchains/1.96.0-aarch64-apple-darwin/bin` 을 넣는다. 전체 Rust 시험은 약 7분, `make gates` 는 1~6분이다. 공용 crate 를 지운 뒤에는 OS 별로 다시 컴파일해 20분을 넘었다.
 - 지금 도는 운영 인스턴스는 옛 판이라 `otterctl todo` 가 없다. migration 의 8b 는 실패해도 된다.
 
 - `testdata/*.golden` 은 이름을 바꾸기 전의 이름으로 적혀 있고, 시험이 읽을 때 지금 이름으로 바꾼다. 시험 출력으로 통째로 덮어쓰지 말고 바뀐 블록만 고친다.

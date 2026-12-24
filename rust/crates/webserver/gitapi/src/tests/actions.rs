@@ -363,7 +363,6 @@ async fn worktree_create_input_answer() {
     ));
     let mut s = real_server(Service::new());
     s.user_worktrees = Some(mgr.clone());
-    s.run_worktree_root = home_path.join("worktrees").to_string_lossy().into_owned();
     let s = Arc::new(s);
     otter_shared_gittest::run(r.path(), &["branch", "other"]);
     otter_shared_gittest::run(r.path(), &["branch", "taken"]);

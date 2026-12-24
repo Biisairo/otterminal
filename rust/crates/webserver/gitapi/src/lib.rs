@@ -86,8 +86,6 @@ pub struct GitServer {
     pub user_worktrees: Option<Arc<dyn WorktreeService>>,
     /// 서브모듈 조작의 관리자다 (UX_BATCH5_SRS FR-SUB-1~5). 없으면 Submodules 탭이 503 이다.
     pub submodules: Option<Arc<SubmoduleManager>>,
-    /// Run 격리 영역의 root 경로다 — worktree 소유 판정에만 쓴다 (FR-GIT-240).
-    pub run_worktree_root: String,
     /// 원격 작업의 시작·끝을 알린다 — `git.jobs` 토픽 발행 (CHANNEL_PROTOCOL C4).
     pub on_jobs_changed: Option<Arc<dyn Fn() + Send + Sync>>,
     diffs: OnceLock<Arc<Service>>,

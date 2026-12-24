@@ -26,8 +26,6 @@ pub enum Sentinel {
     Write(write::WriteKind),
     Jobs(jobs::JobsKind),
     Worktree(worktree::Kind),
-    /// run 의 사유 코드 (Go `run.ErrX.Error()`).
-    Run(&'static str),
     /// Go `fs.ErrNotExist`·`fs.ErrExist`·`fs.ErrPermission`.
     Fs(io::ErrorKind),
     Wsentry(WsentryKind),
@@ -44,7 +42,6 @@ impl fmt::Display for Sentinel {
             Sentinel::Write(k) => f.write_str(k.as_str()),
             Sentinel::Jobs(k) => f.write_str(k.as_str()),
             Sentinel::Worktree(k) => f.write_str(k.as_str()),
-            Sentinel::Run(c) => f.write_str(c),
             Sentinel::Fs(io::ErrorKind::NotFound) => f.write_str("file does not exist"),
             Sentinel::Fs(io::ErrorKind::AlreadyExists) => f.write_str("file already exists"),
             Sentinel::Fs(io::ErrorKind::PermissionDenied) => f.write_str("permission denied"),
@@ -111,12 +108,6 @@ impl Classify for worktree::Error {
             Sentinel::Core(k) => self.is_core(*k),
             _ => false,
         }
-    }
-}
-
-impl Classify for otter_webserver_domain_run::Error {
-    fn is(&self, s: &Sentinel) -> bool {
-        matches!(s, Sentinel::Run(c) if self.code() == *c)
     }
 }
 

@@ -1,7 +1,7 @@
 # SRS: Run 과 이슈 트리 제거 — 여러 에이전트 작업은 Todo 하나로 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: §6 의 3~6(서버 · 채팅 데몬 · 데몬과 옛 데이터 · 문서). 화면(§3.3)과 명령·안내(§3.1), 세션 보고(FR-RIR-41)는 구현했다
+> **남은 것**: §6 의 4~6(채팅 데몬 · 데몬과 옛 데이터 · 문서). 화면(§3.3), 명령·안내(§3.1), 서버(§3.2), 옮기기(§3.5)는 구현했다
 > **입력**: 2026-12-24 사용자 결정과 `ISSUE_TREE_REMOVAL_HANDOFF.md`
 
 - 요구사항 ID 접두어: `FR-RIR-` · `NFR-RIR-` · `D-RIR-` · `TC-RIR-`
@@ -74,7 +74,7 @@
 
 - **FR-RIR-30** 채팅 데몬에 트리 방 규칙(`tree` 연산과 도구별 자동 참가)이 없어야 한다(shall). 이미 있는 방은 보통 방으로 남는다. `record` · `adopt` 는 다른 쓰는 곳이 없을 때만 지운다.
 
-### 3.5 옮겨서 살리는 것 (FR-RIR-40~45)
+### 3.5 옮겨서 살리는 것 (FR-RIR-40~46)
 
 - **FR-RIR-40** 맥락 등급 · 정책 · 창 크기 계산은 Run 과 무관한 자리로 옮기고 결과가 같아야 한다(shall). `settings.json` 의 `orchestration` 정책 값도 그대로 읽는다.
 - **FR-RIR-41** 훅의 세션 식별 보고는 `POST /api/tools/session` 으로 받아야 한다(shall). 바디는 `{toolId, agent, sessionId}` 다. Run 에만 쓰던 전사본 크기와 토큰은 보내지 않는다.
@@ -82,6 +82,7 @@
 - **FR-RIR-43** `POST /api/tools/headless` 와 `otterctl detach --run` 은 그대로 동작해야 한다(shall).
 - **FR-RIR-44** 탭이 사라진 도구의 Todo 와 세션 기록은 예외 없이 지워야 한다(shall). Run 멤버라서 남기던 예외가 없다(`TODO_CORE_SRS` FR-TDO-51·61 개정).
 - **FR-RIR-45** `otterctl wait` 의 기본 상한 5분과 최대 30분은 그대로여야 한다(shall).
+- **FR-RIR-46** 도구가 끝나거나 데몬에 다시 붙으면, 서버는 끝난 도구가 남긴 사용량 · 서브에이전트 · Todo · 세션 기록을 치워야 한다(shall). 전에는 Run 수거 루프가 함께 하던 일이다. 주기로 돌지 않는다.
 
 ### 3.6 옛 데이터 (FR-RIR-50~54)
 
@@ -107,6 +108,8 @@
 | GitHub 하위 이슈와 로컬 이슈를 Run 화면에 그렸다 | 그리지 않는다 | 이슈 트리가 없다 |
 | 맥락이 차면 `run succeed` 로 멤버 자리를 넘겼다 | migration 의 보통 절차로 넘긴다. Todo 는 옮긴다(D-TDO-11) | 사용자 결정 "세션 이전시는 이동" |
 | Run 멤버의 Todo 는 탭을 닫아도 남았다 | 다른 탭과 같이 지운다 | Run 이 없다 |
+| `otterctl status` 의 `context` 를 Run 기록의 전사본 값으로도 채웠다(`source: transcript`) | statusLine 값만 쓴다. 값이 없으면 `context` 가 없다 | 그 값은 Run 멤버에게만 있었다 |
+| `otterctl wait --for ready` 가 훅으로 말하는 에이전트의 Run 멤버에게는 조용함을 준비로 보지 않았다 | 모든 탭이 보통 탭과 같다. 조용하면 준비로 본다 | 멤버 기록이 없다 |
 | 헤드리스 멤버를 데몬 재시작 때 되살렸다 | 되살리지 않는다 | 소유하던 Run 이 없다 |
 
 ## 5. 결정
@@ -144,7 +147,7 @@
 | TC-RIR-5 | FR-RIR-14 | `gitapi` 시험: 옛 Run worktree 의 소유가 `outside` 이고 지우기 답이 허용이다 |
 | TC-RIR-6 | FR-RIR-20~23 | `web/js/test` 와 고른 e2e: Run 탭이 든 작업 영역 읽기(활성 탭 · 탭 하나뿐인 칸 포함), 백그라운드 종료, 세션 이어가기 |
 | TC-RIR-7 | FR-RIR-30 | `chatsock` 시험: `tree` 연산은 모르는 연산이고, 있던 방의 글과 참가자는 그대로다 |
-| TC-RIR-8 | FR-RIR-40~45 | 맥락 등급 · 이어가기 · `note_session` · Todo 정리 · `detach --run` · 대기 상한의 기존 시험이 옮긴 뒤에도 통과한다. 닫힌 도구의 Todo 가 예외 없이 지워진다 |
+| TC-RIR-8 | FR-RIR-40~46 | 맥락 등급 · 이어가기 · `note_session` · Todo 정리 · `detach --run` · 대기 상한의 기존 시험이 옮긴 뒤에도 통과한다. 닫힌 도구의 Todo 가 예외 없이 지워진다 |
 | TC-RIR-9 | FR-RIR-50~52 | 임시 홈: 본 파일과 세대 셋이 지워짐 · 없음 · 비슷한 이름과 폴더와 링크 대상은 남음 · 지우기 실패에도 시작 계속 |
 | TC-RIR-10 | FR-RIR-53·54 | 임시 홈의 `worktrees/` 가 그대로다. `runs.json` 없이 데몬이 뜨고 돌던 도구가 산다 |
 | TC-RIR-11 | NFR-RIR-1~3 | 문자열 검색으로 남은 참조 0(기록 문서 제외), `node scripts/check-boot-bytes.mjs`, `make gates`, 전체 Rust · 프론트 시험 |
@@ -157,3 +160,4 @@
 - 2026-12-24 묶음 1(화면) 구현. Run 만 재던 e2e 아홉 파일을 지웠다. 다른 e2e 안의 Run 부분은 남았다(`ISSUE_TREE_REMOVAL_HANDOFF.md`). 부팅 JS 는 ko 1,151,287 → 1,126,778 바이트다. e2e 는 돌리지 않았다.
 - 2026-12-24 화면 묶음의 남은 e2e 를 고쳤다. 고친 파일만 돌려 모두 통과했다. 이때 대화 탭을 보던 채 새로고침하면 부팅이 멈추는 옛 결함(`79a4f00c`)을 찾아 따로 고쳤다.
 - 2026-12-24 묶음 2(명령과 안내) 구현. `otterctl run` · `issue` · `--member` · `new-group --tree` · `issue-tree.md` 를 지우고, 훅의 보고를 `POST /api/tools/session` 으로 옮겼다. `who-am-i --json` 의 `member` 는 서버가 싣는 값이라 묶음 3에서 없어진다. 안내문의 「새 에이전트에게 일을 맡길 때」(손으로 탭을 열어 띄우는 절차)도 FR-RIR-6 에 따라 `todo delegate` 로 바꿨다.
+- 2026-12-24 묶음 3(서버) 구현. `domain/run` 과 `issuefile` crate, `/api/runs*`, `runs` · `run:` 토픽, 멤버 필드, `apierr` 의 `RUNS` 표를 지웠다. 맥락 정책은 `domain/contextpolicy`, 세션 이어가기는 `session_recover.rs`, 백그라운드 도구 만들기는 `headless.rs`, 끝난 도구의 기록 정리는 `tool_prune.rs` 로 옮겼다. 정리 루프가 Run 수거 루프 안에 있던 것을 찾아 FR-RIR-46 을 더했다. `window_for_model` · `widen_window` 는 FR-RIR-40 대로 옮겼지만 Run 말고는 부르는 곳이 없었다. 어댑터에서는 Run 만 쓰던 기동줄 · 멤버 인자 · `omp-member.yml` · 종료 명령 · 압축 신호를 지웠다.

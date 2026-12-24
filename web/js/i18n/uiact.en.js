@@ -22,7 +22,6 @@ I18N.register('en', {
   'resume.q_force': 'Cannot tell whether an agent is running in this shell. Continue if you checked the screen.',
   'resume.r_bad_session': 'malformed session id',
   'resume.r_busy': 'another program is running in the shell',
-  'resume.r_ended': 'already ended',
   'resume.r_no_agent': 'agent unknown',
   'resume.r_no_resume': 'agent has no resume method',
   'resume.r_no_session': 'no session id',

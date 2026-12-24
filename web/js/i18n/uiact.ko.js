@@ -23,7 +23,6 @@ I18N.register('ko', {
   'resume.q_force': '이 셸에 에이전트가 없는지 확인할 수 없습니다. 화면을 확인했으면 계속하세요.',
   'resume.r_bad_session': '세션 id 형식이 맞지 않음',
   'resume.r_busy': '셸에서 다른 프로그램이 도는 중',
-  'resume.r_ended': '이미 끝남',
   'resume.r_no_agent': '에이전트를 모름',
   'resume.r_no_resume': '재개 방법이 없는 에이전트',
   'resume.r_no_session': '세션 id 가 없음',

@@ -43,7 +43,7 @@ fn catalog_may_give() {
         "no.such.action",
         apierr::CODE_NOTHING_TO_STASH
     ));
-    assert_eq!(c.len(), 51);
+    assert_eq!(c.len(), 48);
     assert_eq!(
         c[FS_DELETE],
         vec![
@@ -56,13 +56,11 @@ fn catalog_may_give() {
             apierr::CODE_TOO_MANY_ENTRIES,
         ]
     );
-    assert!(c[RUN_DELETE].is_empty());
 }
 
 #[test]
 fn catalog_reasons_are_wire_codes() {
-    let mut known = apierr::all_codes();
-    known.extend(apierr::RUNS.codes());
+    let known = apierr::all_codes();
     for (id, whys) in catalog() {
         for w in whys {
             assert!(

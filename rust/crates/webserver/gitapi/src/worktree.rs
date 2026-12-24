@@ -29,7 +29,6 @@ use crate::reply::{ERR_UNAVAILABLE, Obj, WErr, git_error, git_fail, git_json, ob
 use crate::req::Req;
 
 const OWNER_USER: &str = "user";
-const OWNER_RUN: &str = "run";
 const OWNER_OUTSIDE: &str = "outside";
 const PARENT_DIR_PERM: u32 = 0o755;
 const CONFLICT: u16 = 409;
@@ -43,11 +42,9 @@ pub(crate) fn git_worktrees_unavailable() -> Response {
 }
 
 /// worktree 가 누구의 영역에 있는가다 (FR-GIT-240).
-fn worktree_owner(path: &str, user_root: &str, run_root: &str) -> &'static str {
+fn worktree_owner(path: &str, user_root: &str) -> &'static str {
     if under_root(path, user_root) {
         OWNER_USER
-    } else if under_root(path, run_root) {
-        OWNER_RUN
     } else {
         OWNER_OUTSIDE
     }
@@ -221,7 +218,7 @@ impl GitServer {
                 let a =
                     worktree_remove_answer(&x, &keys.common, |id| self.git_job_kind(id), &e.path);
                 WorktreeEntry {
-                    owner: worktree_owner(&e.path, &user_root, &self.run_worktree_root),
+                    owner: worktree_owner(&e.path, &user_root),
                     path: e.path,
                     branch: e.branch,
                     detached: e.detached,

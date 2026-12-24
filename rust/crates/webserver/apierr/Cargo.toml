@@ -17,7 +17,6 @@ otter-webserver-domain-git-core = { path = "../domain/git/core" }
 otter-webserver-domain-git-jobs = { path = "../domain/git/jobs" }
 otter-webserver-domain-git-query = { path = "../domain/git/query" }
 otter-webserver-domain-git-write = { path = "../domain/git/write" }
-otter-webserver-domain-run = { path = "../domain/run" }
 otter-webserver-domain-sysstat = { path = "../domain/sysstat" }
 otter-webserver-domain-worktree = { path = "../domain/worktree" }
 otter-webserver-domain-wsentry = { path = "../domain/wsentry" }

@@ -243,8 +243,8 @@ const GIT_CASES: &[(Sentinel, u16, &str)] = &[
     (Sentinel::Core(core::Kind::RefName), 400, CODE_REF_NAME),
 ];
 
-fn tables() -> [(&'static str, Table); 3] {
-    [("Git", GIT), ("Runs", RUNS), ("FS", FS)]
+fn tables() -> [(&'static str, Table); 2] {
+    [("Git", GIT), ("FS", FS)]
 }
 
 #[test]
@@ -285,55 +285,6 @@ fn git_table_is_surface_independent() {
     for c in &codes {
         assert!(all_codes().contains(c), "{c} 가 코드 목록에 없다");
     }
-}
-
-#[test]
-fn runs_table_matches_pre_refactor_behavior() {
-    use otter_webserver_domain_run::Error as R;
-    let runs: Vec<(R, u16)> = vec![
-        (R::UnknownRun, 404),
-        (R::SenderNotMember, 403),
-        (R::UnknownMember, 404),
-        (R::RunMemberMismatch, 403),
-        (R::RunClosed, 409),
-        (R::RunOpen, 409),
-        (R::AlreadyReported, 409),
-        (R::ToolAlreadyMember, 409),
-        (R::TreeOpen { run_id: "r".into() }, 409),
-        (R::TreeNotOpen, 409),
-        (
-            R::NodeTaken {
-                member_id: "m".into(),
-            },
-            409,
-        ),
-        (R::MemberAttached, 409),
-        (R::MemberNotAttached, 409),
-        (R::UnreportedMembers, 409),
-        (R::InvalidArgument("세부".into()), 400),
-    ];
-    for (e, status) in &runs {
-        assert_eq!(RUNS.lookup(e), Some((*status, e.code())), "{e:?}");
-    }
-    for (k, status) in [
-        (worktree::Kind::NotRepo, 400),
-        (worktree::Kind::GitMissing, 400),
-        (worktree::Kind::UnsafeArgument, 400),
-        (worktree::Kind::UnsafePath, 400),
-    ] {
-        let e = worktree::Error::new(k, "세부");
-        assert_eq!(RUNS.lookup(&e), Some((status, k.as_str())));
-    }
-    let e = worktree::Error::new(worktree::Kind::RepoBusy, "세부");
-    assert_eq!(RUNS.lookup(&e), Some((409, CODE_REPO_BUSY)));
-    assert_eq!(runs.len() + 5, RUNS.rules().len());
-}
-
-#[test]
-fn worktree_status_differs_per_surface() {
-    let e = worktree::Error::new(worktree::Kind::NotRepo, "x");
-    assert_eq!(GIT.lookup(&e).map(|r| r.0), Some(404));
-    assert_eq!(RUNS.lookup(&e).map(|r| r.0), Some(400));
 }
 
 #[test]

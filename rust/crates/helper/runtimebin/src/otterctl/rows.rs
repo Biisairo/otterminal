@@ -178,19 +178,11 @@ pub(crate) fn window_positions(windows: &[WsWindow]) -> HashMap<String, WinPos> 
     out
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
-pub(crate) struct GroupTree {
-    pub repo: String,
-    pub root: i64,
-}
-
 /// `otterctl list-groups` 의 한 줄이다. index 0 은 빈 그룹(최상위 목록 끝)이다.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub(crate) struct GroupRow {
     pub uuid: String,
     pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tree: Option<GroupTree>,
     pub index: i64,
     pub windows: i64,
 }
@@ -219,10 +211,6 @@ pub(crate) fn build_group_rows(ws: Option<&WsState>) -> Option<Vec<GroupRow>> {
         let r = GroupRow {
             uuid: g.id.clone(),
             name: g.name.clone(),
-            tree: g.tree.as_ref().map(|t| GroupTree {
-                repo: t.repo.clone(),
-                root: t.root,
-            }),
             index: top.get(g.id.as_str()).copied().unwrap_or(0),
             windows: count.get(g.id.as_str()).copied().unwrap_or(0),
         };

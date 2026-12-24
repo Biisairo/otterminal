@@ -4,14 +4,12 @@ use otter_shared_httpresp::Response;
 use otter_shared_otterlog::{infof, warnf};
 use otter_shared_toolhub::ShellState;
 use otter_webserver_apierr as apierr;
-use otter_webserver_domain_agentsession::Session;
-use otter_webserver_domain_run::{self as run, Record};
 use serde::{Deserialize, Serialize};
 
 use crate::Server;
 use crate::httperr::{decode_json_body, http_err, write_json, write_tool_io_error_code};
 use crate::req::Req;
-use crate::runs_recover::{RECOVER_RESUMED, RecoverTarget, coord_target, member_target};
+use crate::session_recover::{RecoverResult, RecoverTarget};
 
 #[derive(Clone)]
 pub(crate) struct Seen {
@@ -36,20 +34,8 @@ struct ResumeReq {
 }
 
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ResumeResult {
-    tool_id: String,
-    agent: String,
-    outcome: &'static str,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    reason: String,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    needs_force: bool,
-}
-
-#[derive(Serialize)]
 struct ResumeResp {
-    results: Vec<ResumeResult>,
+    results: Vec<RecoverResult>,
 }
 
 #[derive(Serialize)]
@@ -59,27 +45,6 @@ struct SessionView {
     agent: String,
     resumable: bool,
     closed: bool,
-}
-
-fn plain_target(tool: &str, last: &Session) -> RecoverTarget {
-    RecoverTarget {
-        coord: true,
-        tool_id: tool.to_owned(),
-        agent: last.agent.clone(),
-        session_id: last.session_id.clone(),
-        ..RecoverTarget::default()
-    }
-}
-
-fn run_target_in(rec: &Record, tool: &str) -> Option<RecoverTarget> {
-    if rec.coordinator_tool_id == tool {
-        return Some(coord_target(rec));
-    }
-    rec.members
-        .iter()
-        .rfind(|m| m.tool_id == tool)
-        .map(member_target)
-        .filter(|t| !t.ended)
 }
 
 impl Server {
@@ -130,29 +95,18 @@ impl Server {
     }
 
     pub(crate) fn prune_sessions(&self, live: &dyn Fn(&str) -> bool) {
-        let members = self.run_member_tools();
-        if let Err(e) = self.sessions.prune(|id| members.contains(id) || live(id)) {
+        if let Err(e) = self.sessions.prune(live) {
             warnf!(None, "[session] 사라진 탭의 세션을 지우지 못했다: {e}");
         }
     }
 
-    fn session_target(&self, tool: &str) -> (RecoverTarget, Option<Record>) {
+    fn session_target(&self, tool: &str) -> RecoverTarget {
         let last = self.sessions.get(tool).unwrap_or_default();
-        let found = self
-            .runs()
-            .map(|st| st.list())
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|rec| rec.state == run::OPEN)
-            .find_map(|rec| run_target_in(&rec, tool).map(|t| (t, rec)));
-        let Some((mut t, rec)) = found else {
-            return (plain_target(tool, &last), None);
-        };
-        if t.session_id.is_empty() {
-            t.session_id = last.session_id;
-            t.agent = last.agent;
+        RecoverTarget {
+            tool_id: tool.to_owned(),
+            agent: last.agent,
+            session_id: last.session_id,
         }
-        (t, Some(rec))
     }
 
     fn resume_session(
@@ -161,8 +115,8 @@ impl Server {
         dirs: &[std::path::PathBuf],
         force: bool,
         single: bool,
-    ) -> ResumeResult {
-        let (target, rec) = self.session_target(tool);
+    ) -> RecoverResult {
+        let target = self.session_target(tool);
         let res = self.recover_one(&target, dirs, force, single);
         infof!(
             None,
@@ -170,18 +124,7 @@ impl Server {
             res.outcome,
             res.reason
         );
-        if res.outcome == RECOVER_RESUMED
-            && let Some(rec) = rec
-        {
-            self.broadcast_run_changed(&rec);
-        }
-        ResumeResult {
-            tool_id: res.tool_id,
-            agent: res.agent,
-            outcome: res.outcome,
-            reason: res.reason,
-            needs_force: res.needs_force,
-        }
+        res
     }
 
     pub(crate) async fn api_tool_session(&self, r: &mut Req) -> Response {
@@ -189,8 +132,8 @@ impl Server {
             Ok(id) => id,
             Err(res) => return res,
         };
-        self.run_sync(r, move |s, _| {
-            let (target, _) = s.session_target(&tool);
+        self.run_sync(move |s| {
+            let target = s.session_target(&tool);
             write_json(&SessionView {
                 resumable: s.recoverable(&target),
                 closed: s.sessions.get(&tool).is_some_and(|l| l.closed),
@@ -214,7 +157,7 @@ impl Server {
                 apierr::CODE_MISSING_ARG,
             );
         }
-        self.run_sync(r, move |s, _| {
+        self.run_sync(move |s| {
             s.note_session(&tool, &body.agent, &body.session_id);
             write_json(&serde_json::json!({"ok": true}))
         })
@@ -246,7 +189,7 @@ impl Server {
                 Err(res) => return res,
             }
         };
-        self.run_sync(r, move |s, _| {
+        self.run_sync(move |s| {
             let dirs = s.agent_config_dirs();
             write_json(&ResumeResp {
                 results: tools

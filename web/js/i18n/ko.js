@@ -985,8 +985,6 @@ I18N.register('ko', {
   'why.name_reserved': '. 이나 .. 은 이름으로 쓸 수 없습니다',
   'why.not_a_directory': '폴더가 아닙니다',
   'why.name_too_long': '이름은 {max}자까지입니다',
-  'why.run_closed': '이미 끝난 Run 입니다',
-  'why.member_not_attached': '탭에 붙어 있지 않은 멤버입니다',
   'why.runtime_missing': '컨테이너 런타임(docker)이 설치되어 있지 않습니다',
   'why.runtime_start_manual': '이 운영체제에서는 런타임을 직접 시작해야 합니다',
   'why.already_utf8': '이미 BOM 없는 UTF-8 입니다',

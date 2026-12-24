@@ -23,28 +23,16 @@ impl Adapter {
         self.resume.is_some()
     }
 
-    /// 빈 셸에 타이핑할 재개 명령줄이다 (FR-RRC-3). member 면 member_args 를 붙인다.
-    pub fn resume_line(
-        &self,
-        hooks_dir: &str,
-        session_id: &str,
-        member: bool,
-    ) -> Result<String, Error> {
-        self.resume_line_in(
-            otter_shared_platform::current().shell,
-            hooks_dir,
-            session_id,
-            member,
-        )
+    /// 빈 셸에 타이핑할 재개 명령줄이다 (FR-RRC-3).
+    pub fn resume_line(&self, session_id: &str) -> Result<String, Error> {
+        self.resume_line_in(otter_shared_platform::current().shell, session_id)
     }
 
     /// [`Adapter::resume_line`] 과 같되 인용할 셸을 받는다.
     pub fn resume_line_in(
         &self,
         sh: &dyn ShellProvider,
-        hooks_dir: &str,
         session_id: &str,
-        member: bool,
     ) -> Result<String, Error> {
         let Some(resume) = self.resume else {
             return Err(Error::NoResume {
@@ -56,9 +44,6 @@ impl Adapter {
         }
         let mut parts: Vec<String> = self.launch.iter().map(|s| (*s).to_owned()).collect();
         parts.extend(resume(session_id).iter().map(|a| sh.quote(a)));
-        if member {
-            parts.extend(self.member_args_in(sh, hooks_dir)?);
-        }
         Ok(parts.join(" "))
     }
 }

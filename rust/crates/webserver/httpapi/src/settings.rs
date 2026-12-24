@@ -11,7 +11,7 @@ use http::{HeaderValue, StatusCode, header};
 use otter_shared_httpresp::{self as httpresp, Response};
 use otter_shared_otterlog::infof;
 use otter_webserver_apierr as apierr;
-use otter_webserver_domain_run::ContextPolicy;
+use otter_webserver_domain_contextpolicy::ContextPolicy;
 use serde::Deserialize;
 
 use crate::Server;

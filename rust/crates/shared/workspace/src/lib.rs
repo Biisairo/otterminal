@@ -6,15 +6,14 @@ mod gocase;
 mod parse;
 mod recover;
 mod resolve;
-mod runmarks;
+mod todotabs;
 
 pub use parse::{
-    LAYOUT_TYPE_PANE, LAYOUT_TYPE_SPLIT, SCHEMA_VERSION, TabEntry, WindowInfo, WsGroup,
-    WsGroupTree, WsLayout, WsState, WsTab, WsWindow, collect_panes, decode_state,
-    referenced_tool_ids, short_code,
+    LAYOUT_TYPE_PANE, LAYOUT_TYPE_SPLIT, SCHEMA_VERSION, TabEntry, WindowInfo, WsGroup, WsLayout,
+    WsState, WsTab, WsWindow, collect_panes, decode_state, referenced_tool_ids, short_code,
 };
 pub use recover::{FilePersister, LOAD_EMPTY, LOAD_RESTORED, PERSIST_FAILED, Recoverable};
-pub use runmarks::{apply_run_marks, retarget_todo_tabs};
+pub use todotabs::retarget_todo_tabs;
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;

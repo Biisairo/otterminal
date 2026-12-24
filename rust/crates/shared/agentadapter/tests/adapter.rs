@@ -1,7 +1,7 @@
 //! Go `internal/shared/agentadapter` 테스트의 관측 동작 부분.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
@@ -9,10 +9,6 @@ use otter_gocompat::json;
 use otter_shared_agentadapter::*;
 use otter_shared_platform::{ShellProvider, ShellSpec};
 use serde_json::Value;
-
-fn host_quote(s: &str) -> String {
-    otter_shared_platform::current().shell.quote(s)
-}
 
 fn parse(id: &str, payload: &str) -> Option<Report> {
     (get(id).unwrap().hook_parse)(payload.as_bytes())
@@ -63,12 +59,7 @@ fn get_known_agents_and_ids() {
         assert!(!ad.detect_cmd.is_empty() && !ad.launch.is_empty());
         assert!(ad.policy_injection.session_scoped, "{id}");
         assert!(!ad.policy_injection.flags.is_empty(), "{id}");
-        assert!(ad.readiness.screen_patterns.is_empty(), "{id}");
-        // V-AEV-8
-        assert_eq!(ad.readiness.hooks, ad.signals.idle, "{id}");
     }
-    assert!(get("claude").unwrap().readiness.hooks);
-    assert!(!get("codex").unwrap().readiness.hooks);
 }
 
 #[test]
@@ -135,133 +126,9 @@ fn hook_parse_reached_through_the_registry() {
 }
 
 #[test]
-fn launch_line_argv_quoting_survives_metacharacters() {
-    let claude = get("claude").unwrap();
-    let prompt = "요약: it's \"quoted\" $HOME `date`\n둘째 줄";
-    let line = claude.launch_line("", "sonnet", prompt).unwrap();
-    let want = format!(
-        "claude --model {} {} {} -- {}",
-        host_quote("sonnet"),
-        host_quote("--allowedTools"),
-        host_quote("Bash(otterctl:*)"),
-        host_quote(prompt)
-    );
-    assert_eq!(line, want);
-    assert!(!line.contains(" it's "));
-}
-
-#[test]
-fn launch_line_delegates_quoting_to_the_shell() {
-    let claude = get("claude").unwrap();
-    let sh = RecordingShell::default();
-    let line = claude
-        .launch_line_in(&sh, "", "sonnet", "it's a prompt")
-        .unwrap();
-    assert_eq!(
-        *sh.seen.lock().unwrap(),
-        [
-            "sonnet",
-            "--allowedTools",
-            "Bash(otterctl:*)",
-            "it's a prompt"
-        ]
-    );
-    assert_eq!(
-        line,
-        "claude --model «sonnet» «--allowedTools» «Bash(otterctl:*)» -- «it's a prompt»"
-    );
-    for model in ["claude-opus-5[1m]", "a b; rm -rf x", "it's"] {
-        let line = claude
-            .launch_line_in(&RecordingShell::default(), "", model, "x")
-            .unwrap();
-        assert!(line.contains(&format!("--model «{model}» ")), "{line}");
-        let host = claude.launch_line("", model, "x").unwrap();
-        assert!(
-            host.contains(&format!("--model {} ", host_quote(model))),
-            "{host}"
-        );
-    }
-}
-
-#[test]
-fn launch_line_omits_model_when_unknown() {
-    let claude = get("claude").unwrap();
-    assert!(
-        !claude
-            .launch_line("", "", "안녕")
-            .unwrap()
-            .contains("--model")
-    );
-    let unknown = Adapter {
-        id: "x",
-        launch: &["x"],
-        model_flag: "",
-        member_args: &[],
-        argv_separator: "",
-        ..*claude
-    };
-    assert_eq!(
-        unknown
-            .launch_line_in(&RecordingShell::default(), "", "o3", "안녕")
-            .unwrap(),
-        "x «안녕»"
-    );
-    let stdin = Adapter {
-        prompt_injection: PromptInjection::StdinAfterStart,
-        ..unknown
-    };
-    assert_eq!(stdin.launch_line("", "", "비밀 프롬프트").unwrap(), "x");
-}
-
-#[test]
-fn codex_terminal_surface_is_measured() {
-    let codex = get("codex").unwrap();
-    assert_eq!(codex.prompt_injection, PromptInjection::Argv);
-    assert_eq!(
-        codex.launch_line("", "o3", "안녕").unwrap(),
-        format!("codex --model {} {}", host_quote("o3"), host_quote("안녕"))
-    );
-}
-
-#[test]
-fn omp_member_config_is_resolved_and_token_required() {
-    let omp = get("omp").unwrap();
-    let hooks = std::env::temp_dir()
-        .join("otter")
-        .join("bin")
-        .join("agent-hooks");
-    let hooks = hooks.to_str().unwrap();
-    let line = omp.launch_line(hooks, "opus", "프리앰블 본문").unwrap();
-    let cfg = Path::new(hooks).join(OMP_MEMBER_CONFIG_FILE);
-    assert_eq!(
-        line,
-        format!(
-            "omp --model {} {} {} {}",
-            host_quote("opus"),
-            host_quote("--config"),
-            host_quote(cfg.to_str().unwrap()),
-            host_quote("프리앰블 본문")
-        )
-    );
-    let err = omp.launch_line("", "opus", "안녕").unwrap_err();
-    assert_eq!(
-        err.to_string(),
-        r#"omp: "{{otterHooks}}/omp-member.yml" 의 자리를 채울 경로가 없다"#
-    );
-    for id in ["claude", "codex"] {
-        assert!(get(id).unwrap().launch_line("", "haiku", "안녕").is_ok());
-    }
-}
-
-#[test]
 fn omp_confirmed_values() {
     let omp = get("omp").unwrap();
-    assert_eq!(
-        (omp.detect_cmd, omp.launch, omp.model_flag),
-        ("omp", &["omp"][..], "--model")
-    );
-    assert_eq!(omp.argv_separator, "");
-    assert_eq!(omp.exit_command, "/exit");
+    assert_eq!((omp.detect_cmd, omp.launch), ("omp", &["omp"][..]));
     assert_eq!(omp.policy_injection.flags, ["--hook", "--plugin-dir"]);
 }
 
@@ -270,30 +137,18 @@ fn resume_lines() {
     let sh = RecordingShell::default();
     let claude = get("claude").unwrap();
     assert_eq!(
-        claude.resume_line_in(&sh, "", "abc-123", true).unwrap(),
-        "claude «--resume» «abc-123» «--allowedTools» «Bash(otterctl:*)»"
-    );
-    assert_eq!(
-        claude.resume_line_in(&sh, "", "abc-123", false).unwrap(),
+        claude.resume_line_in(&sh, "abc-123").unwrap(),
         "claude «--resume» «abc-123»"
     );
+    assert_eq!(*sh.seen.lock().unwrap(), ["--resume", "abc-123"]);
     let omp = get("omp").unwrap();
-    let hooks = PathBuf::from("h").join("agent-hooks");
-    let hooks = hooks.to_str().unwrap();
-    assert_eq!(
-        omp.resume_line_in(&sh, hooks, "s1", true).unwrap(),
-        format!(
-            "omp «--resume=s1» «--config» «{}»",
-            Path::new(hooks).join(OMP_MEMBER_CONFIG_FILE).display()
-        )
-    );
-    assert!(omp.resume_line_in(&sh, "", "s1", true).is_err());
+    assert_eq!(omp.resume_line_in(&sh, "s1").unwrap(), "omp «--resume=s1»");
     let codex = get("codex").unwrap();
     assert!(!codex.can_resume());
-    let err = codex.resume_line_in(&sh, "", "s1", true).unwrap_err();
+    let err = codex.resume_line_in(&sh, "s1").unwrap_err();
     assert_eq!(err.to_string(), "no_resume: codex");
     assert_eq!(
-        claude.resume_line_in(&sh, "", "a;b", true).unwrap_err(),
+        claude.resume_line_in(&sh, "a;b").unwrap_err(),
         Error::BadSession
     );
 }
@@ -694,7 +549,6 @@ fn context_signals() {
         (r.transcript.as_str(), r.session_id.as_str()),
         ("/tmp/t.jsonl", "s-1")
     );
-    assert!(!r.compacted);
     let r = parse("claude", r#"{"hook_event_name":"Stop"}"#).unwrap();
     assert!(r.transcript.is_empty() && r.session_id.is_empty());
     let r = parse(
@@ -702,11 +556,9 @@ fn context_signals() {
         r#"{"hook_event_name":"PreCompact","transcript_path":"/t"}"#,
     )
     .unwrap();
-    assert!(r.compacted && r.state == "working");
+    assert_eq!(r.state, "working");
     let r = parse("codex", r#"{"type":"agent-turn-complete"}"#).unwrap();
-    assert!(
-        r.transcript.is_empty() && r.session_id.is_empty() && !r.compacted && r.detail.is_empty()
-    );
+    assert!(r.transcript.is_empty() && r.session_id.is_empty() && r.detail.is_empty());
 }
 
 #[test]
@@ -732,33 +584,27 @@ fn alarm_carries_detail() {
 #[test]
 fn omp_hook_table() {
     let cases = [
-        (r#"{"event":"session_start"}"#, "idle", "", false),
-        (r#"{"event":"agent_start"}"#, "working", "", false),
-        (r#"{"event":"turn_start"}"#, "working", "", false),
-        (r#"{"event":"turn_end"}"#, "working", "", false),
+        (r#"{"event":"session_start"}"#, "idle", ""),
+        (r#"{"event":"agent_start"}"#, "working", ""),
+        (r#"{"event":"turn_start"}"#, "working", ""),
+        (r#"{"event":"turn_end"}"#, "working", ""),
         (
             r#"{"event":"tool_call","tool":"bash","detail":"ls -al"}"#,
             "working",
             "bash",
-            false,
         ),
         (
             r#"{"event":"tool_result","tool":"read"}"#,
             "working",
             "read",
-            false,
         ),
-        (r#"{"event":"compaction"}"#, "working", "", true),
-        (r#"{"event":"agent_end"}"#, "done", "", false),
-        (r#"{"event":"session_shutdown"}"#, "ended", "", false),
+        (r#"{"event":"compaction"}"#, "working", ""),
+        (r#"{"event":"agent_end"}"#, "done", ""),
+        (r#"{"event":"session_shutdown"}"#, "ended", ""),
     ];
-    for (p, state, tool, compact) in cases {
+    for (p, state, tool) in cases {
         let r = parse("omp", p).unwrap();
-        assert_eq!(
-            (r.state.as_str(), r.tool.as_str(), r.compacted),
-            (state, tool, compact),
-            "{p}"
-        );
+        assert_eq!((r.state.as_str(), r.tool.as_str()), (state, tool), "{p}");
     }
     for p in [
         r#"{"event":"ttsr_triggered"}"#,
@@ -835,7 +681,6 @@ fn signals_match_hook_parse() {
                 "ended" => got.ended = true,
                 s => panic!("{id}: 어휘 밖의 상태 {s}"),
             }
-            got.compaction |= r.compacted;
             got.tool_detail |= !r.tool.is_empty() || !r.detail.is_empty();
         }
         got.session = get(id).unwrap().signals.session;
@@ -956,7 +801,7 @@ fn install_assets_keeps_unchanged_files() {
             }
         }
     }
-    assert_eq!(files.len(), 4);
+    assert_eq!(files.len(), 3);
     install();
     for p in files {
         assert_eq!(
@@ -969,7 +814,7 @@ fn install_assets_keeps_unchanged_files() {
 }
 
 #[test]
-fn omp_shim_and_overlay() {
+fn omp_shim() {
     let root = tempfile::tempdir().unwrap();
     let spec = install_claude(root.path(), r#"/x y/"q"\otterctl"#);
     (get("omp").unwrap().install_assets.unwrap())(&spec).unwrap();
@@ -991,9 +836,6 @@ fn omp_shim_and_overlay() {
     ] {
         assert!(s.contains(&format!("event: \"{ev}\"")), "{ev}");
     }
-    let o = fs::read_to_string(spec.dir.join(OMP_MEMBER_CONFIG_FILE)).unwrap();
-    assert!(o.contains("patterns") && o.contains("otterctl") && o.contains("allow"));
-    assert!(!o.contains("approvalMode"));
 }
 
 #[test]
