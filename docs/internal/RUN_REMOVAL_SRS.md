@@ -1,7 +1,7 @@
 # SRS: Run 과 이슈 트리 제거 — 여러 에이전트 작업은 Todo 하나로 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: §6 의 5~6(데몬과 옛 데이터 · 문서). 화면(§3.3), 명령·안내(§3.1), 서버(§3.2), 채팅 데몬(§3.4), 옮기기(§3.5)는 구현했다
+> **남은 것**: §6 의 6(문서). 화면(§3.3), 명령·안내(§3.1), 서버(§3.2), 채팅 데몬(§3.4), 옮기기(§3.5), 옛 데이터(§3.6)는 구현했다
 > **입력**: 2026-12-24 사용자 결정과 `ISSUE_TREE_REMOVAL_HANDOFF.md`
 
 - 요구사항 ID 접두어: `FR-RIR-` · `NFR-RIR-` · `D-RIR-` · `TC-RIR-`
@@ -163,3 +163,4 @@
 - 2026-12-24 묶음 2(명령과 안내) 구현. `otterctl run` · `issue` · `--member` · `new-group --tree` · `issue-tree.md` 를 지우고, 훅의 보고를 `POST /api/tools/session` 으로 옮겼다. `who-am-i --json` 의 `member` 는 서버가 싣는 값이라 묶음 3에서 없어진다. 안내문의 「새 에이전트에게 일을 맡길 때」(손으로 탭을 열어 띄우는 절차)도 FR-RIR-6 에 따라 `todo delegate` 로 바꿨다.
 - 2026-12-24 묶음 3(서버) 구현. `domain/run` 과 `issuefile` crate, `/api/runs*`, `runs` · `run:` 토픽, 멤버 필드, `apierr` 의 `RUNS` 표를 지웠다. 맥락 정책은 `domain/contextpolicy`, 세션 이어가기는 `session_recover.rs`, 백그라운드 도구 만들기는 `headless.rs`, 끝난 도구의 기록 정리는 `tool_prune.rs` 로 옮겼다. 정리 루프가 Run 수거 루프 안에 있던 것을 찾아 FR-RIR-46 을 더했다. `window_for_model` · `widen_window` 는 FR-RIR-40 대로 옮겼지만 Run 말고는 부르는 곳이 없었다. 어댑터에서는 Run 만 쓰던 기동줄 · 멤버 인자 · `omp-member.yml` · 종료 명령 · 압축 신호를 지웠다.
 - 2026-12-24 묶음 4(채팅 데몬) 구현. `tree` 연산과 자동 참가를 지웠다. `record` · `adopt` 도 부르는 곳이 없어 함께 지웠다. 앞 판이 넘긴 인계 값의 `trees` 는 오류 없이 무시한다. 이때 창 크기 계산도 지웠다(D-RIR-7).
+- 2026-12-24 묶음 5(데몬과 옛 데이터) 구현. 데몬은 `runs.json` 을 읽지 않는다. `shared/runfile` 과, 그것만 쓰던 도구 관리자의 소유 도구 자리(`set_owned_tools`)를 지웠다. 서버는 시작할 때 `runs.json` 과 세대 셋을 지운다(`cmd/otterminal/src/serve/old_runs.rs`). 백업 · 되돌리기 · GUI 의 목록에서도 뺐다. 임시 홈에 실제 서버를 띄워, 지우지 못하는 파일이 있어도 경고를 남기고 시작함을 확인했다. 묶음 3에서 설정 둘을 지울 때 남은 CLI 정답 자료(`go_cli_golden_home.json`)의 어긋남도 고쳤다.

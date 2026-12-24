@@ -90,7 +90,6 @@ fn rollback_targets() {
             "workspace.json",
             "settings.json",
             "access.json",
-            "runs.json",
             "tools.json"
         ]
     );

@@ -35,8 +35,8 @@ pub use interrupt::{
 };
 pub use manager::{
     DEFAULT_COLS, DEFAULT_ROWS, ForegroundFn, ForegroundProbeFn, HandoverTool, InvalidatorFn,
-    MAX_TERMINAL_DIM, ManagerError, OwnedFn, PASTE_SUBMIT_DELAY, Placement, PlacerFn, StartFn,
-    StartReq, TOOL_CAP, ToolManager, ToolState, parse_size, wrap_paste,
+    MAX_TERMINAL_DIM, ManagerError, PASTE_SUBMIT_DELAY, Placement, PlacerFn, StartFn, StartReq,
+    TOOL_CAP, ToolManager, ToolState, parse_size, wrap_paste,
 };
 pub use otter_shared_termstate::{HISTORY_CAP, Mark, MarkOutput, MarkState, Spot};
 pub use records::{AgentState, ExitInfo};

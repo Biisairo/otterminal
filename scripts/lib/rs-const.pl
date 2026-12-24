@@ -2,7 +2,7 @@
 #
 #   printf '<파일>\t<토큰>\n' … | perl scripts/lib/rs-const.pl [crates 뿌리]
 #
-# 토큰은 `"리터럴"`, `NAME`, `경로::NAME`(`otterenv::X`·`otter_shared_runfile::FILE_NAME`·
+# 토큰은 `"리터럴"`, `NAME`, `경로::NAME`(`otterenv::X`·`otter_shared_serverconf::FILE_NAME`·
 # `crate::X`·`self::X`·`super::X`) 이다. 앞의 `&` 는 무시한다.
 # 출력: 입력 한 줄마다 "<파일>\t=<값>" 또는 풀지 못하면 "<파일>\t?<토큰>".
 #

@@ -219,7 +219,7 @@ otterminal 의 출처와 구별되지 않습니다. 가르려면 브라우저의
 
 **`start` 는 기동할 때 홈의 권한을 `0700` 으로 맞춥니다.** 이미 있던 디렉터리(옛 판이
 만든 홈, 직접 만들어 `--home` 으로 준 자리)도 같습니다. 권한을 바꾸면 그 사실을 한 줄로
-알립니다. 홈 안의 `settings.json`·`access.json`·`workspace.json`·`runs.json`·`daemon.log`
+알립니다. 홈 안의 `settings.json`·`access.json`·`workspace.json`·`daemon.log`
 는 `0644` 로 만들어지므로 홈의 `0700` 이 이 파일들을 지킵니다.
 
 v2.0.7 이하는 **이미 있던 홈의 권한을 바꾸지 않았습니다.** 그 판에서 홈이 `0755` 였다면

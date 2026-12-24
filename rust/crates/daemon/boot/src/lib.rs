@@ -103,11 +103,6 @@ fn serve(home: &str, version: &str, daemon_build: &str, handover_fd: i64) {
     if let Some(pl) = otter_shared_sandboxplace::wire(home, version, "") {
         pm.set_placer(pl.placer_fn());
     }
-    // FR-HLM-3: 헤드리스 멤버의 도구는 Run 이 소유한다.
-    let owned_home = home_path.clone();
-    pm.set_owned_tools(Arc::new(move || {
-        otter_shared_runfile::headless_tool_ids(&owned_home)
-    }));
 
     let platform = otter_shared_platform::current();
     let sock_path = platform.ipc.endpoint(&home_path);
@@ -232,22 +227,9 @@ fn read_handover(fd: i64) -> Option<swap::State> {
 /// 일반 기동의 복원이다 — tools.json 에서 탭이 가리키는 도구를 빈 셸로 되살린다.
 fn restore_from_file(home: &Path, pm: &ToolManager) {
     let mut refs = referenced_tools(&home.join(otterenv::WORKSPACE_FILE));
-    let headless = otter_shared_runfile::headless_tool_ids(home);
-    refs.extend(headless.iter().cloned());
     // 되찾은 셸(FR-DSK-27)은 이미 있다. 같은 id 로 빈 셸을 만들면 그 도구를 덮는다.
     refs.retain(|id| pm.get(id).is_none());
     pm.load_all(&refs);
-    // 백그라운드 등록은 tools.json 에 없다. 되돌리지 않으면 닿을 수 없는 도구가 된다 (FR-BGR-5).
-    for id in &headless {
-        pm.set_background(id, true);
-    }
-    if !headless.is_empty() {
-        infof!(
-            None,
-            "헤드리스 도구 {}개를 백그라운드로 복원",
-            headless.len()
-        );
-    }
 }
 
 /// 두 소켓을 연다. 인계 상태가 있으면 넘겨받은 리스너를 쓰고, 못 쓰면 새로 연다 (FR-DSK-24).

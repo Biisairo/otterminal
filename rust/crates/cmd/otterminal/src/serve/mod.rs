@@ -5,6 +5,7 @@ mod adapters;
 mod attention;
 mod compose;
 mod lsp_watch;
+mod old_runs;
 mod records;
 mod signals;
 
@@ -407,6 +408,7 @@ impl App {
         let Some(srv) = self.srv.clone() else {
             return Ok(());
         };
+        old_runs::remove(Path::new(&self.home));
         // 신호가 오면 HTTP 종료보다 먼저 데몬 연결을 닫는다 — 데몬이 새 서버의 연결을 곧바로 받는다.
         if let Some(c) = self.client.clone() {
             let ctx = ctx.clone();

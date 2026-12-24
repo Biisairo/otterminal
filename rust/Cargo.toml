@@ -49,7 +49,6 @@ members = [
     "crates/shared/platform",
     "crates/shared/pollwait",
     "crates/shared/release",
-    "crates/shared/runfile",
     "crates/shared/runtime",
     "crates/shared/runwait",
     "crates/shared/sandbox",

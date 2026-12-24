@@ -3313,7 +3313,6 @@ dependencies = [
  "otter-shared-platform",
  "otter-shared-pollwait",
  "otter-shared-release",
- "otter-shared-runfile",
  "otter-shared-runtime",
  "otter-shared-serverconf",
  "otter-shared-settingsschema",
@@ -3429,7 +3428,6 @@ dependencies = [
  "otter-shared-otterenv",
  "otter-shared-otterlog",
  "otter-shared-platform",
- "otter-shared-runfile",
  "otter-shared-runtime",
  "otter-shared-sandboxplace",
  "otter-shared-testpath",
@@ -3953,15 +3951,6 @@ dependencies = [
  "sha2 0.11.1",
  "tempfile",
  "tokio",
-]
-
-[[package]]
-name = "otter-shared-runfile"
-version = "2.0.9"
-dependencies = [
- "otter-gocompat",
- "serde",
- "tempfile",
 ]
 
 [[package]]

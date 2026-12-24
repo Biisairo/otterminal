@@ -491,7 +491,6 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `settings.json` | 테마(메인색 포함)·단축키·상태바·레이아웃 프리셋·모바일 키바 | ✅ |
 | `access.json` | 접속 허용 목록 | ✅ |
 | `lsp-paths.json` | 언어 서버 실행 파일 경로 (설정 ▸ 코드) | ✅ |
-| `runs.json` | Run(오케스트레이션) 기록 | ✅ |
 | `todos.json` | 에이전트마다의 할 일 목록 | ✅ |
 | `agent-sessions.json` | 탭마다의 마지막 에이전트 세션 (이어 열기) | ✅ |
 | `tools.json` | 도구의 이름·작업 폴더 | ✅ |
@@ -510,7 +509,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `bin/` | 런타임 헬퍼 | ❌ 기동마다 다시 채웁니다 |
 | `ext/` | 편집기 플러그인·언어 서버 | ❌ 다시 받을 수 있습니다 |
 | `cache/` | 컨테이너용 리눅스 헬퍼 | ❌ |
-| `worktrees/` | Run 격리 worktree | ❌ |
+| `worktrees/` | 앞 판의 Run 이 만든 worktree | ❌ |
 | `tool-history/` | 도구 셸의 히스토리 | ❌ |
 | `tool-home/` | `--isolated` 기동에서 도구 셸이 쓰는 홈 | ❌ |
 | `paned.sock` · `paned.pid` · `paned.build` | 데몬 IPC 와 코드 지문 | ❌ |

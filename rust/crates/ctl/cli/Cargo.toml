@@ -20,7 +20,6 @@ otter-shared-handover = { path = "../../shared/handover" }
 otter-shared-platform = { path = "../../shared/platform" }
 otter-shared-pollwait = { path = "../../shared/pollwait" }
 otter-shared-release = { path = "../../shared/release" }
-otter-shared-runfile = { path = "../../shared/runfile" }
 otter-shared-runtime = { path = "../../shared/runtime" }
 otter-shared-serverconf = { path = "../../shared/serverconf" }
 otter-shared-settingsschema = { path = "../../shared/settingsschema" }

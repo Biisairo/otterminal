@@ -161,7 +161,6 @@ pub struct StartReq<'a> {
 pub type StartFn = Arc<dyn Fn(StartReq<'_>) -> io::Result<Arc<Tool>> + Send + Sync>;
 pub type PlacerFn = Arc<dyn Fn(&Placement) -> io::Result<ProcSpec> + Send + Sync>;
 pub type InvalidatorFn = Arc<dyn Fn(&str) + Send + Sync>;
-pub type OwnedFn = Arc<dyn Fn() -> HashSet<String> + Send + Sync>;
 pub type ForegroundFn = Arc<dyn Fn(&str, &str) + Send + Sync>;
 /// 전경 이름 조회(도구 id 들 → id 별 이름)를 갈아 끼우는 자리다.
 pub type ForegroundProbeFn = Arc<dyn Fn(&[String]) -> HashMap<String, String> + Send + Sync>;
@@ -172,7 +171,6 @@ struct State {
     sealed: bool,
     start: StartFn,
     invalidator: Option<InvalidatorFn>,
-    owned: Option<OwnedFn>,
     placer: Option<PlacerFn>,
     idle_threshold: i64,
     allow_bell: bool,
@@ -285,7 +283,6 @@ impl ToolManager {
                     sealed: false,
                     start,
                     invalidator,
-                    owned: None,
                     placer: None,
                     idle_threshold: i64::try_from(attention_idle_threshold().as_nanos())
                         .unwrap_or(i64::MAX),
@@ -692,7 +689,7 @@ impl ToolManager {
         }
     }
 
-    /// tools.json 을 쓴다. 바뀐 것이 없으면 쓰지 않는다. 샌드박스 도구와 남의 백그라운드 도구는 빼고 id 순이다.
+    /// tools.json 을 쓴다. 바뀐 것이 없으면 쓰지 않는다. 샌드박스 도구와 백그라운드 도구는 빼고 id 순이다.
     pub fn save_all(&self) {
         let path = self.data_path(otterenv::TOOLS_FILE);
         if path.is_empty() || !self.inner.mutated.load(SeqCst) {
@@ -700,7 +697,6 @@ impl ToolManager {
         }
         let _g = lock(&self.inner.save_file);
         let snap = self.snapshot();
-        let owned = self.owned_tools();
         let pids: Vec<i32> = snap
             .iter()
             .map(|p| p.cmd_process_pid())
@@ -709,10 +705,7 @@ impl ToolManager {
         let cwds = self.inner.info.cwds(&pids);
         let mut states: Vec<ToolState> = snap
             .iter()
-            .filter(|p| {
-                !self.is_background(&p.id) || owned.as_ref().is_some_and(|o| o.contains(&p.id))
-            })
-            .filter(|p| !p.sandboxed())
+            .filter(|p| !self.is_background(&p.id) && !p.sandboxed())
             .map(|p| ToolState {
                 id: p.id.clone(),
                 name: p.name.clone(),
@@ -786,15 +779,6 @@ impl ToolManager {
         }
         self.mark_mutated();
         infof!(None, "tools restored count={restored}");
-    }
-
-    pub fn set_owned_tools(&self, f: OwnedFn) {
-        self.wr().owned = Some(f);
-    }
-
-    fn owned_tools(&self) -> Option<HashSet<String>> {
-        let f = self.rd().owned.clone();
-        f.map(|f| f())
     }
 
     pub fn set_invalidator(&self, f: Option<InvalidatorFn>) {

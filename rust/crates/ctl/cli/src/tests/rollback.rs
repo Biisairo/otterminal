@@ -166,7 +166,7 @@ fn rejects_arbitrary_file() {
     assert_eq!(code, 1);
     assert_eq!(
         err,
-        "되돌릴 수 있는 대상이 아닙니다: \"../../etc/passwd\" (가능: [workspace.json settings.json access.json runs.json tools.json])\n"
+        "되돌릴 수 있는 대상이 아닙니다: \"../../etc/passwd\" (가능: [workspace.json settings.json access.json tools.json])\n"
     );
 }
 
@@ -191,7 +191,6 @@ fn targets_from_layout() {
             "workspace.json",
             "settings.json",
             "access.json",
-            "runs.json",
             "tools.json"
         ]
     );

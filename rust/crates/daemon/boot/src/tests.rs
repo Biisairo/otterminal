@@ -9,7 +9,7 @@ use otter_shared_otterenv as otterenv;
 use otter_shared_toolhub::ToolManager;
 
 use crate::edge::{HELPER_DROP, HelperWatch};
-use crate::{referenced_tools, start_edge};
+use crate::{referenced_tools, restore_from_file, start_edge};
 
 // PEER_CHAT_SRS §3.12a R-7: 키는 얻으면 바로 싣고, 비우는 것은 연속 3번 실패한 뒤다.
 #[test]
@@ -50,6 +50,28 @@ fn referenced_tools_reads_workspace() {
     std::fs::write(&p, ws).unwrap();
     let want: HashSet<String> = ["tool-a", "tool-b"].map(String::from).into();
     assert_eq!(referenced_tools(&p), want);
+}
+
+#[test]
+fn a_tool_only_an_old_run_names_does_not_come_back() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("runs.json"),
+        r#"{"schemaVersion":1,"runs":[{"id":"r1","state":"open","members":[{"id":"m1","toolId":"t-old","headless":true}]}]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        home.path().join(otterenv::TOOLS_FILE),
+        r#"[{"id":"t-old","name":"a","cwd":"/"}]"#,
+    )
+    .unwrap();
+    let pm = ToolManager::new(&home.path().to_string_lossy(), None);
+    pm.stop_saving();
+    restore_from_file(home.path(), &pm);
+    let back = pm.get("t-old").is_some();
+    let _ = pm.delete("t-old");
+    assert!(!back);
+    assert!(pm.background_list().is_empty());
 }
 
 // PEER_DAEMON_SRS FR-PDM-20~22: 데몬이 노드를 세운다 — 신원을 만들고, 켜진 설정이면 노드 소켓을

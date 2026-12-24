@@ -85,11 +85,6 @@ pub fn home_layout() -> Vec<HomeEntry> {
             "언어 서버 실행 파일 경로 표 (설정 ▸ Code)",
             false,
         ),
-        state(
-            otter_shared_runfile::FILE_NAME,
-            "Run(오케스트레이션) 기록",
-            true,
-        ),
         state(otterenv::TODOS_FILE, "에이전트마다의 할 일 목록", false),
         state(
             otterenv::AGENT_SESSIONS_FILE,
@@ -173,7 +168,7 @@ pub fn home_layout() -> Vec<HomeEntry> {
         regen(
             otterenv::WORKTREES_DIR,
             true,
-            "Run 격리 worktree (정리는 Run 레코드가 정한다)",
+            "앞 판의 Run 이 만든 worktree",
         ),
         regen(
             otterenv::EXT_DIR,

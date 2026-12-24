@@ -30,7 +30,6 @@ otter-shared-edgenode = { path = "../../shared/edgenode" }
 otter-shared-edgerelay = { path = "../../shared/edgerelay" }
 otter-shared-humancmd = { path = "../../shared/humancmd" }
 otter-shared-platform = { path = "../../shared/platform" }
-otter-shared-runfile = { path = "../../shared/runfile" }
 otter-shared-runtime = { path = "../../shared/runtime" }
 otter-shared-sandboxplace = { path = "../../shared/sandboxplace" }
 otter-shared-toolhub = { path = "../../shared/toolhub" }

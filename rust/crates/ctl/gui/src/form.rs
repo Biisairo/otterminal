@@ -131,16 +131,14 @@ pub enum RollbackFile {
     Workspace,
     Settings,
     Access,
-    Runs,
     Tools,
 }
 
 impl RollbackFile {
-    pub const ALL: [RollbackFile; 5] = [
+    pub const ALL: [RollbackFile; 4] = [
         RollbackFile::Workspace,
         RollbackFile::Settings,
         RollbackFile::Access,
-        RollbackFile::Runs,
         RollbackFile::Tools,
     ];
 
@@ -149,7 +147,6 @@ impl RollbackFile {
             RollbackFile::Workspace => "workspace.json",
             RollbackFile::Settings => "settings.json",
             RollbackFile::Access => "access.json",
-            RollbackFile::Runs => "runs.json",
             RollbackFile::Tools => "tools.json",
         }
     }

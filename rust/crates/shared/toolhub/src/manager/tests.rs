@@ -12,6 +12,7 @@ pub(super) struct FakeInfo {
     children: HashMap<i32, bool>,
     parents: Option<HashMap<i32, i32>>,
     names: HashMap<i32, String>,
+    on_cwds: Option<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl FakeInfo {
@@ -35,6 +36,9 @@ impl ProcInfo for FakeInfo {
     }
     fn cwds(&self, pids: &[i32]) -> HashMap<i32, String> {
         self.cwds_calls.fetch_add(1, SeqCst);
+        if let Some(f) = &self.on_cwds {
+            f();
+        }
         pids.iter().map(|p| (*p, "/many".to_string())).collect()
     }
     fn names(&self, pids: &[i32]) -> HashMap<i32, String> {
@@ -318,13 +322,6 @@ fn save_all_writes_tools_json_like_go() {
         std::fs::read_to_string(&path).unwrap(),
         r#"[{"id":"a","name":"a","cwd":"/many","pid":1001},{"id":"b","name":"b","cwd":"/many","pid":1002}]"#
     );
-    m.set_owned_tools(Arc::new(|| ["bg".to_string()].into_iter().collect()));
-    m.save_all();
-    assert!(
-        std::fs::read_to_string(&path)
-            .unwrap()
-            .contains(r#""id":"bg""#)
-    );
 }
 
 #[test]
@@ -354,12 +351,6 @@ fn save_all_empty_and_no_data_dir() {
 
 #[test]
 fn save_all_is_serialized_and_runs_every_call() {
-    let m = ToolManager::with_proc_info(
-        tmp().path().to_str().unwrap(),
-        None,
-        leak(FakeInfo::default()),
-    );
-    m.mark_mutated();
     let in_flight = Arc::new(AtomicI32::new(0));
     let peak = Arc::new(AtomicI32::new(0));
     let calls = Arc::new(AtomicI32::new(0));
@@ -368,14 +359,18 @@ fn save_all_is_serialized_and_runs_every_call() {
         Arc::clone(&peak),
         Arc::clone(&calls),
     );
-    m.set_owned_tools(Arc::new(move || {
-        c.fetch_add(1, SeqCst);
-        let n = f.fetch_add(1, SeqCst) + 1;
-        p.fetch_max(n, SeqCst);
-        thread::sleep(Duration::from_millis(5));
-        f.fetch_sub(1, SeqCst);
-        HashSet::new()
-    }));
+    let info = leak(FakeInfo {
+        on_cwds: Some(Box::new(move || {
+            c.fetch_add(1, SeqCst);
+            let n = f.fetch_add(1, SeqCst) + 1;
+            p.fetch_max(n, SeqCst);
+            thread::sleep(Duration::from_millis(5));
+            f.fetch_sub(1, SeqCst);
+        })),
+        ..FakeInfo::default()
+    });
+    let m = ToolManager::with_proc_info(tmp().path().to_str().unwrap(), None, info);
+    m.mark_mutated();
     let hs: Vec<_> = (0..8)
         .map(|_| {
             let m = m.clone();
@@ -391,24 +386,22 @@ fn save_all_is_serialized_and_runs_every_call() {
 
 #[test]
 fn save_async_coalesces_and_stops() {
-    let m = ToolManager::with_proc_info(
-        tmp().path().to_str().unwrap(),
-        None,
-        leak(FakeInfo::default()),
-    );
-    m.mark_mutated();
     let calls = Arc::new(AtomicI32::new(0));
     let (tx, rx) = std::sync::mpsc::channel::<()>();
     let (rel_tx, rel_rx) = std::sync::mpsc::channel::<()>();
-    let rel_rx = Arc::new(StdMutex::new(rel_rx));
+    let rel_rx = StdMutex::new(rel_rx);
     let c = Arc::clone(&calls);
-    m.set_owned_tools(Arc::new(move || {
-        if c.fetch_add(1, SeqCst) == 0 {
-            tx.send(()).unwrap();
-            rel_rx.lock().unwrap().recv().unwrap();
-        }
-        HashSet::new()
-    }));
+    let info = leak(FakeInfo {
+        on_cwds: Some(Box::new(move || {
+            if c.fetch_add(1, SeqCst) == 0 {
+                tx.send(()).unwrap();
+                rel_rx.lock().unwrap().recv().unwrap();
+            }
+        })),
+        ..FakeInfo::default()
+    });
+    let m = ToolManager::with_proc_info(tmp().path().to_str().unwrap(), None, info);
+    m.mark_mutated();
     m.save_async();
     rx.recv().unwrap();
     for _ in 0..10 {
