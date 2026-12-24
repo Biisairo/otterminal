@@ -176,7 +176,7 @@ A-1 과 A-2 를 먼저 하면 "누가 끝났나 → 무슨 말을 했나 → 거
 
 ## 10. 출처 (2026-12-24 확인)
 
-- Orca: <https://raw.githubusercontent.com/stablyai/orca/main/README.md>, <https://orca.dev/docs/terminal>, <https://orca.dev/docs/model/quick-open>, <https://orca.dev/docs/agents/session-history>, <https://orca.dev/docs/agents/native-chat>, <https://orca.dev/docs/agents/hibernation>, <https://orca.dev/docs/activity>, <https://orca.dev/docs/mobile>, <https://orca.dev/docs/editing/monaco>, <https://orca.dev/docs/editing/viewers>, <https://orca.dev/docs/editing/file-explorer>
+- Orca: <https://raw.githubusercontent.com/stablyai/orca/main/README.md>, <https://orca.dev/docs/terminal>, <https://orca.dev/docs/model/quick-open>, <https://orca.dev/docs/agents/session-history>, <https://orca.dev/docs/agents/native-chat>, <https://orca.dev/docs/agents/hibernation>, <https://orca.dev/docs/activity>, <https://orca.dev/docs/mobile>, <https://orca.dev/docs/editing/viewers>, <https://orca.dev/docs/editing/file-explorer>
 - T3 Code: <https://github.com/pingdotgg/t3code>, 문서 `docs/user/composer.md` · `terminal.md` · `remote-access.md`
 - cmux: <https://raw.githubusercontent.com/manaflow-ai/cmux/main/README.md>
 - Conductor: <https://www.conductor.build/changelog.md>

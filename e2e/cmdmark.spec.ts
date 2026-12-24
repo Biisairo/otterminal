@@ -57,7 +57,7 @@ test.describe('명령 표식 (COMMAND_MARKS_SRS V-CMK-7)', () => {
     await expect.poll(() => focused(page, `p => [...(p.marks.items || [])].filter(i => i.mark && i.mark.state === 'done').length`)).toBe(4);
     await focused(page, `p => { p.sleep(); p.wake() }`);
     const lines = `p => [...p.marks.items].sort((a, b) => a.at.line - b.at.line).map(i => p.term.buffer.active.getLine(i.at.line)?.translateToString(true)).join('|')`;
-    await expect.poll(() => focused(page, lines)).toMatch(/echo first.*\|.*seq 1 200.*\|.*% printf tail.*\|.*% echo last/);
+    await expect.poll(() => focused(page, lines)).toMatch(/echo first.*\|.*seq 1 200.*\|.*[%$] printf tail.*\|.*[%$] echo last/);
     const top = `p => p.term.buffer.active.getLine(p.term.buffer.active.viewportY).translateToString(true)`;
     for (let i = 0; i < 3; i++) await page.keyboard.press('Control+Shift+PageUp');
     await expect.poll(() => focused(page, top)).toContain('seq 1 200');
