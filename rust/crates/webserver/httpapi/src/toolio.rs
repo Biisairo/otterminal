@@ -169,6 +169,7 @@ impl Server {
         tokio::select! {
             _ = r.ctx.cancelled() => {
                 self.inbox.detach_link(&tool_id, n);
+                self.watch_agent(&tool_id);
                 self.mark_state_topics(crate::state_topics::T_ACTIVITY);
                 write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "canceled")
             }

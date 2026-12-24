@@ -49,6 +49,8 @@
 //! | `GIT_WATCH_ROUND_EVERY` | 1초 | `webserver/hub` git 감시 회차(감시 대상이 있을 때만) | S1, 4.9 |
 //! | `GIT_WATCH_FALLBACK_EVERY` | 4초 | `webserver/hub` 파일 감시 실패·넘침 뒤 워크트리 status 간격 | S1 Q4·Q5, 4.9 |
 //! | `GIT_WATCH_BACKOFF_MAX` | 30초 | `webserver/hub` 관측 실패 뒤 건너뛰기 상한 | S1, 4.9 |
+//! | `AGENT_CHECK_MIN` | 2초 | `webserver/httpapi` 에이전트가 없어졌는지 확인하는 간격의 처음 | FR-TDO-143 |
+//! | `AGENT_CHECK_MAX` | 30초 | `webserver/httpapi` 에이전트가 없어졌는지 확인하는 간격의 끝 | FR-TDO-143 |
 //! | `CHAT_HANDOVER_GRACE` | 60초 | `daemon/chatsock` 교체 뒤 다시 붙지 않은 인계 참가자를 지우기까지 | PERF 6.2, D-74 |
 //!
 //! 4.11 이 사건 기반으로 바꿔 지운 주기: Run 수거 15초(S7 — 도구 종료·Run 닫기·데몬 재접속 때만),
@@ -107,6 +109,11 @@ pub const GIT_WATCH_FALLBACK_EVERY: Duration = Duration::from_secs(4);
 /// 일시적 관측 실패 뒤 건너뛰는 시간의 상한이다 (min(2^(n-1), 30)s). 실패한 저장소를 매 회차 다시
 /// 묻지 않게 한다.
 pub const GIT_WATCH_BACKOFF_MAX: Duration = Duration::from_secs(30);
+/// 에이전트가 없어졌는지 확인하는 간격의 처음이다 (FR-TDO-143). 세션이 끝났거나 연결이 끊긴 탭에서만
+/// 돌고, 있음이나 없음이 확정되면 멈춘다.
+pub const AGENT_CHECK_MIN: Duration = Duration::from_secs(2);
+/// 에이전트가 없어졌는지 확인하는 간격의 끝이다 (FR-TDO-143). 모름이 이어지면 두 배씩 여기까지 는다.
+pub const AGENT_CHECK_MAX: Duration = Duration::from_secs(30);
 /// 데몬 교체로 넘겨받은 채팅 참가자를 기다리는 시간이다 (PERF FR-CKP-5, D-74). 교체 뒤 한 번만 깨어나
 /// 그때까지 같은 세션 키로 다시 붙지 않은 참가자를 지운다. chat-mcp 는 끊기면 곧바로 다시 붙는다.
 pub const CHAT_HANDOVER_GRACE: Duration = Duration::from_secs(60);

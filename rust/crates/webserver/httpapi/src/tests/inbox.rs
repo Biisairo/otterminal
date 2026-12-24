@@ -344,15 +344,17 @@ async fn claude_seen_only_as_foreground_is_not_pasted() {
 }
 
 #[tokio::test]
-async fn session_end_drops_messages_and_frees_the_tab() {
+async fn session_end_keeps_messages_for_the_next_session() {
     let env = env();
     activity(&env, "working").await;
     assert_eq!(send(&env, "하나").await["delivery"], "held");
     activity(&env, "ended").await;
-    assert_eq!(send(&env, "둘").await["delivery"], "pasted");
+    assert_eq!(send(&env, "둘").await["delivery"], "held");
     let w = spawn_wait(&env);
-    assert!(pending(&w).await, "버린 메시지를 건넸다");
-    w.abort();
+    assert!(pending(&w).await, "끝난 세션에 건넸다");
+    activity(&env, "idle").await;
+    assert_eq!(w.await.unwrap().len(), 2);
+    assert_eq!(pastes(&env), 0);
 }
 
 #[tokio::test]

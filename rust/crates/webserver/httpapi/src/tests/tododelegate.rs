@@ -99,26 +99,6 @@ async fn a_vanished_worker_blocks_the_item() {
 }
 
 #[tokio::test]
-async fn an_agent_that_left_its_tab_blocks_but_a_cleared_one_does_not() {
-    let env = delegated().await;
-    let gone = |env: &Env| {
-        let srv = env.srv.clone();
-        async move {
-            tokio::task::spawn_blocking(move || srv.worker_gone("p2"))
-                .await
-                .unwrap()
-        }
-    };
-    assert!(!gone(&env).await, "모르는 것을 끝났다고 했다");
-    env.io.set_foreground("p2", "claude");
-    assert!(!gone(&env).await);
-    assert_eq!(mine(&env).await["state"], "doing");
-    env.io.set_foreground("p2", "zsh");
-    assert!(gone(&env).await);
-    assert_eq!(mine(&env).await["state"], "blocked");
-}
-
-#[tokio::test]
 async fn delegation_is_refused_when_it_would_be_unclear() {
     let env = delegated().await;
     let busy = mine(&env).await;

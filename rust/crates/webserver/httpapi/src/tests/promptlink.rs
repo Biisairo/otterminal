@@ -239,17 +239,16 @@ async fn lost_link_requeues_unless_the_turn_started() {
 }
 
 #[tokio::test]
-async fn new_session_drops_messages_but_keeps_link() {
+async fn new_session_keeps_messages_and_link() {
     let env = env();
     let w = open(&env, "a").await;
     activity(&env, "working").await;
     send(&env, "옛 글").await;
     activity(&env, "ended").await;
-    activity(&env, "idle").await;
     assert!(pending(&w).await);
-    assert_eq!(send(&env, "새 글").await, "queued");
+    activity(&env, "idle").await;
     let got = w.await.unwrap();
-    assert!(text(&got).contains("새 글") && !text(&got).contains("옛 글"));
+    assert!(text(&got).contains("옛 글"));
 }
 
 #[tokio::test]

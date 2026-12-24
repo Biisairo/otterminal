@@ -26,7 +26,7 @@ const WAIT_STOPPED: &str = "stopped";
 const WAIT_UNLINKED: &str = "unlinked";
 const REASON_STALLED: &str = "todo_stalled";
 const TAB_GONE: &str = "맡은 탭이 사라졌다";
-const AGENT_GONE: &str = "맡은 에이전트가 끝났다";
+pub(crate) const AGENT_GONE: &str = "맡은 에이전트가 끝났다";
 const EXIT_CHECKS: u32 = 5;
 const EXIT_CHECK_EVERY: Duration = Duration::from_secs(2);
 
@@ -224,34 +224,22 @@ impl Server {
         !shown.is_empty() && agentadapter::get(&shown).is_err()
     }
 
-    pub(crate) fn worker_gone(&self, worker: &str) -> bool {
-        if !self.agent_left(worker) {
-            return false;
-        }
-        self.lose_worker(worker, AGENT_GONE);
-        true
-    }
-
-    fn lose_worker(&self, worker: &str, why: &str) {
+    pub(crate) fn lose_worker(&self, worker: &str, why: &str) -> bool {
         match self.todos.lose(worker, why) {
             Ok(told) => {
                 for t in told {
                     self.push_todo(&t);
                 }
+                true
             }
-            Err(e) => warnf!(
-                None,
-                "[todo] 맡은 쪽이 사라진 것을 적지 못했다 tool={worker}: {e}"
-            ),
+            Err(e) => {
+                warnf!(
+                    None,
+                    "[todo] 맡은 쪽이 사라진 것을 적지 못했다 tool={worker}: {e}"
+                );
+                false
+            }
         }
-    }
-
-    pub(crate) fn watch_worker_exit(&self, worker: &str) {
-        if self.todos.delegators(worker).is_empty() {
-            return;
-        }
-        let worker = worker.to_owned();
-        self.check_exit(move |s| s.worker_gone(&worker));
     }
 
     pub(crate) fn check_exit(&self, gone: impl Fn(&Server) -> bool + Send + 'static) {

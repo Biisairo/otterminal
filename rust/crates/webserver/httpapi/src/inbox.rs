@@ -502,9 +502,6 @@ impl Inbox {
             return;
         }
         s.lose_link();
-        if s.ended {
-            g.1.remove(tool);
-        }
     }
 
     #[must_use]
@@ -569,38 +566,50 @@ impl Inbox {
                 }
             }
             activity::ENDED => {
-                if let Some(mut s) = g.1.remove(tool) {
-                    s.close_flight();
-                    s.drop_queue(tool, "세션 끝");
-                    if s.link.is_some() {
-                        g.1.insert(
-                            tool.to_owned(),
-                            Slot {
-                                claude: true,
-                                link: s.link,
-                                retired: s.retired,
-                                offers: s.offers,
-                                ended: true,
-                                ..Slot::default()
-                            },
-                        );
-                    }
-                }
+                let s = g.1.entry(tool.to_owned()).or_default();
+                s.close_flight();
+                *s = Slot {
+                    claude: s.claude,
+                    queue: std::mem::take(&mut s.queue),
+                    user: std::mem::take(&mut s.user),
+                    unread: s.unread,
+                    todo: s.todo,
+                    told_rooms: std::mem::take(&mut s.told_rooms),
+                    link: s.link.take(),
+                    retired: std::mem::take(&mut s.retired),
+                    offers: s.offers,
+                    ended: true,
+                    ..Slot::default()
+                };
             }
             _ => {}
         }
         heard
     }
 
-    pub(crate) fn prune(&self, live: impl Fn(&str) -> bool) {
-        let seen: Vec<String> = self.lock().1.keys().cloned().collect();
-        let gone: Vec<String> = seen.into_iter().filter(|id| !live(id)).collect();
+    pub(crate) fn tools(&self) -> Vec<String> {
+        self.lock().1.keys().cloned().collect()
+    }
+
+    pub(crate) fn listening(&self, tool: &str) -> bool {
+        let g = self.lock();
+        let link = g.1.get(tool).and_then(|s| s.link.as_ref());
+        link.and_then(|l| l.tx.as_ref())
+            .is_some_and(|tx| !tx.is_closed())
+    }
+
+    pub(crate) fn session_ended(&self, tool: &str) -> bool {
+        self.lock().1.get(tool).is_some_and(|s| s.ended)
+    }
+
+    pub(crate) fn prune(&self, live: impl Fn(&str) -> bool, why: &str) {
+        let gone: Vec<String> = self.tools().into_iter().filter(|id| !live(id)).collect();
         let mut g = self.lock();
         for tool in gone {
             let Some(mut s) = g.1.remove(&tool) else {
                 continue;
             };
-            s.drop_queue(&tool, "탭 사라짐");
+            s.drop_queue(&tool, why);
             if let Some(tx) = s.link.and_then(|l| l.tx) {
                 let _ = tx.send(None);
             }
@@ -646,7 +655,7 @@ mod tests {
         let Linked::Wait(_, mut kept) = ib.attach_link("b", "l") else {
             panic!("연결을 닫았다");
         };
-        ib.prune(|id| id != "a");
+        ib.prune(|id| id != "a", "시험");
         assert_eq!(gone.try_recv(), Ok(None));
         assert_eq!(ib.link_state("a"), (false, 0));
         assert_eq!(kept.try_recv(), Err(oneshot::error::TryRecvError::Empty));

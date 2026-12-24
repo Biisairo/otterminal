@@ -399,6 +399,7 @@ impl App {
             s.sync_screen_config();
             sync_records(&*c, &w, &*s);
             s.kick_tool_prune();
+            s.watch_known_agents();
         })));
     }
 

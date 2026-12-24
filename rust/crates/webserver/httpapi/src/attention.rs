@@ -524,7 +524,7 @@ impl Server {
             self.tell_stalled_todo(tool_id);
         }
         if state == activity::ENDED {
-            self.watch_worker_exit(tool_id);
+            self.watch_agent(tool_id);
             self.watch_session_exit(tool_id);
             // ACTIVITY_STATE_SUBAGENT_SRS FR-ASV-12
             self.agents.sub_acts.drop_tool(tool_id);

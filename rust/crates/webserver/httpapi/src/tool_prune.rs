@@ -15,6 +15,7 @@ impl Server {
         let Some(srv) = self.arc() else {
             return;
         };
+        srv.watch_known_agents();
         tokio::spawn(async move {
             loop {
                 tokio::select! {
@@ -41,7 +42,7 @@ impl Server {
         self.agents.subagents.prune(live);
         self.agents.sub_acts.prune(live);
         self.prune_todos(&live);
-        self.inbox.prune(live);
+        self.inbox.prune(live, "탭 사라짐");
         self.prune_sessions(&live);
     }
 }

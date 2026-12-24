@@ -125,9 +125,8 @@
 - **FR-AMW-3** 깨움 대상이 아니면 지금처럼 넣고 제출한다(§2.1). 이전 동작과 같다(D-AMW-3).
 - **FR-AMW-4** 대기열에 넣는 순간 그 탭에 훅 대기가 열려 있으면 곧바로 비운다(FR-AMW-12).
 - **FR-AMW-5** 다음 경우에 그 탭의 대기열을 버린다(D-AMW-4).
-  1. 그 탭의 claude 세션이 끝났다(`SessionEnd` 활동 보고 또는 `ended`).
-  2. 그 탭에 다른 세션이 등록됐다.
-  3. (탭이 닫히면 claude 가 끝나며 1 이 된다. 보고 없이 사라진 탭의 대기열은 서버가 다시 뜰 때 사라진다 — 구현 결정 I-4.)
+  1. 그 탭의 claude 가 없는 것이 확정됐다(`AGENT_PROMPT_SUBMIT_SRS` FR-PSM-25). 이전: `ended` 보고가 오거나 다른 세션이 등록되면 버림 / 이유: `/clear` 도 `ended` 를 보고하지만 claude 는 살아 있다(D-TDO-17).
+  2. 탭이 사라졌다(FR-PSM-25).
 - **FR-AMW-6** 버릴 때 서버 기록에 탭 id 와 버린 수를 남긴다(`infof`). 본문은 남기지 않는다.
 - **FR-AMW-7** `POST /api/tools/message` 응답에 `delivery` 를 더한다. 값은 `queued`(대기열에 넣음) 또는 `pasted`(넣고 제출함)다. 다른 필드는 그대로다.
 - **FR-AMW-8** `otterctl msg` 는 `delivery` 가 `queued` 이면 기존 완료 줄 다음에 한 줄을 더 쓴다: `전달 대기: 받는 claude 가 쉬고 있으면 곧바로, 일하는 중이면 그 턴이 끝난 뒤 깨움 훅이 건넨다`. `pasted` 이면 출력은 이전과 같다.

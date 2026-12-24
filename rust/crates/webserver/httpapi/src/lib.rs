@@ -10,6 +10,7 @@
 mod access;
 mod access_api;
 mod access_denied;
+mod agent_gone;
 mod agent_records;
 mod agent_render_env;
 mod ansi;
@@ -272,6 +273,7 @@ pub struct Server {
     pub(crate) statics: Option<static_assets::StaticHandler>,
     pub(crate) recover: session_recover::RecoverAux,
     pub(crate) tool_prune: tool_prune::ToolPrune,
+    pub(crate) agent_watch: agent_gone::AgentWatch,
     /// 이 기기의 `이름#번호` 기억이다 (Go `handle`).
     pub(crate) handle: edge_api::HandleCache,
     /// 노드 포트를 다시 맞추라는 신호다 (Go `edgeKick`).
@@ -407,6 +409,7 @@ impl Server {
             statics,
             recover: session_recover::RecoverAux::default(),
             tool_prune: tool_prune::ToolPrune::default(),
+            agent_watch: agent_gone::AgentWatch::default(),
             handle: edge_api::HandleCache::default(),
             edge_kick: edge_api::EdgeKick::default(),
             lsp_ws_read_limit: lsp_api::LSP_WS_READ_LIMIT,
