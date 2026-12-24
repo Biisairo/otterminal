@@ -88,6 +88,7 @@ mod subagents;
 mod telegram_api;
 mod telegram_image;
 mod tls;
+mod todonudge;
 mod todopace;
 mod todos_api;
 mod tool_prune;

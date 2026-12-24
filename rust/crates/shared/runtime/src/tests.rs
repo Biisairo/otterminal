@@ -628,6 +628,24 @@ fn agent_docs_know_only_todo_delegate() {
 }
 
 #[test]
+fn agent_docs_lead_to_todo() {
+    let read = |path: &str| {
+        let asset = crate::assets::ASSETS.iter().find(|a| a.path == path);
+        std::str::from_utf8(asset.unwrap().data).unwrap()
+    };
+    let part = |doc: &'static str, from: &str, to: &str| {
+        let rest = doc.split_once(from).unwrap().1;
+        rest.split_once(to).unwrap().0
+    };
+    let memory = read("agentmemory/CLAUDE.md");
+    assert!(part(memory, "## 먼저 할 일", "\n## ").contains("todo_add"));
+    assert!(part(memory, "## 이럴 때 이렇게 쓴다", "\n## ").contains("todo_add"));
+    let migration = read("agentplugin/commands/migration.md");
+    assert!(part(migration, "### 2. ", "### 3. ").contains("otterctl todo add"));
+    assert!(part(migration, "### 7. ", "### 8. ").contains("새로 적지"));
+}
+
+#[test]
 fn agent_memory_fits_in_8kb() {
     let memory = crate::assets::ASSETS
         .iter()

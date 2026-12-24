@@ -258,6 +258,7 @@ pub(crate) fn run_otterctl_agent_context(ctx: &mut Ctx<'_>, args: &[String]) -> 
 struct CtxHookIn {
     hook_event_name: String,
     session_id: String,
+    agent_id: String,
 }
 
 /// 서버의 맥락 판정이다 (`GET /api/tools/migration-advice`).
@@ -273,6 +274,8 @@ pub(crate) struct CtxAdvice {
     pub judge_pct: f64,
     #[serde(rename = "capPct")]
     pub cap_pct: i64,
+    #[serde(rename = "todoNudge")]
+    pub todo_nudge: u32,
 }
 
 pub(crate) fn run_otterctl_ctx_hook(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
@@ -289,12 +292,21 @@ pub(crate) fn run_otterctl_ctx_hook(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let env = ctx.env;
     let home = env.get(otterenv::ENV_HOME);
     // FR-PCH-60: 안 읽은 글 수도 같은 훅이 싣는다. 두 질의를 함께 보낸다.
-    let (advice, unread) = std::thread::scope(|s| {
+    let event = if input.agent_id.is_empty() {
+        input.hook_event_name.as_str()
+    } else {
+        ""
+    };
+    let (advice, nudge, unread) = std::thread::scope(|s| {
         let unread = s.spawn(|| chat_unread_text(&home, &input.session_id));
-        let advice = ctx_advice_text(&fetch_ctx_advice(env, &tool));
-        (advice, unread.join().unwrap_or_default())
+        let advice = fetch_ctx_advice(env, &tool, event);
+        (
+            ctx_advice_text(&advice),
+            todo_nudge_text(advice.todo_nudge),
+            unread.join().unwrap_or_default(),
+        )
     });
-    let lines: Vec<String> = [advice, unread]
+    let lines: Vec<String> = [advice, nudge, unread]
         .into_iter()
         .filter(|t| !t.is_empty())
         .collect();
@@ -313,16 +325,26 @@ pub(crate) fn run_otterctl_chat_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 
     0
 }
 
-fn fetch_ctx_advice(env: &Env, tool: &str) -> CtxAdvice {
-    let r = http_get_within(
-        &format!(
-            "{}{}?id={}",
-            base_url(env),
-            apipath::TOOLS_MIGRATION_ADVICE,
-            query_escape(tool)
-        ),
-        HOOK_BUDGET,
+fn todo_nudge_text(used: u32) -> String {
+    if used == 0 {
+        return String::new();
+    }
+    format!(
+        "[otterminal] 이번 턴에 도구를 {used}번 썼는데 할 일 목록(Todo)에 남은 항목이 없다. 할 일이 둘 이상이면 지금 `todo_add` 도구(없으면 `otterctl todo add`)로 모두 적고, 하고 있는 것을 doing 으로 고친 뒤 이어서 한다. 할 일이 하나뿐이면 적지 않고 그대로 한다."
+    )
+}
+
+fn fetch_ctx_advice(env: &Env, tool: &str, event: &str) -> CtxAdvice {
+    let mut url = format!(
+        "{}{}?id={}",
+        base_url(env),
+        apipath::TOOLS_MIGRATION_ADVICE,
+        query_escape(tool)
     );
+    if !event.is_empty() {
+        url += &format!("&event={}", query_escape(event));
+    }
+    let r = http_get_within(&url, HOOK_BUDGET);
     if r.err.is_some() || r.status != 200 {
         return CtxAdvice::default();
     }

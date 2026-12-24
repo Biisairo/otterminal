@@ -44,7 +44,7 @@
 
 ## 변하지 않는 규약
 
-- 도구 셸의 PATH 앞에 `~/.rustup/toolchains/1.96.0-aarch64-apple-darwin/bin` 을 넣고 `cargo` 로 부른다.
+- 도구 셸의 PATH 앞에 `~/.local/share/cargo-gc/bin`, 그다음에 `~/.rustup/toolchains/1.96.0-aarch64-apple-darwin/bin` 을 넣고 `cargo` 로 부른다. `cargo-gc` 가 뒤에 있으면 오래된 `target` 산출물이 지워지지 않는다(2026-12-24, 332GiB 가 쌓여 디스크가 찼다).
 - 전체 Rust 시험은 `rust/` 에서 `./scripts/hermetic.sh cargo test --workspace` 다(약 7분).
 - SRS 의 결정을 고치면 `cargo run -q --manifest-path rust/Cargo.toml -p otter-scripts-gen-decisions` 로 색인을 다시 만든다.
 - `AGENT_INTERRUPT_HANDOFF.md` 의 「변하지 않는 규약」 이 그대로 유효하다: Spec → Test → Code, 새 주석 없음, AI 서명 없음, 커밋 전 `make gates`.
