@@ -1,4 +1,4 @@
-const TODO_KEEP_FOCUS = ['.todo-state', '.todo-title', '.todo-more'];
+const TODO_KEEP_FOCUS = ['.todo-check', '.todo-title', '.todo-more'];
 
 class TodoView extends View {
   constructor(app, toolId) {
@@ -9,6 +9,8 @@ class TodoView extends View {
     this.data = undefined;
     this.err = '';
     this.draft = null;
+    this.doneOpen = false;
+    this.drag = null;
     this.el = this.build();
     this.awake(a => a.sub('todo:' + toolId, m => this._onTopic(m)));
     this.render();
@@ -26,6 +28,7 @@ class TodoView extends View {
     this.auto = auto.appendChild(domEl('input', 'ui-switch todo-auto-on'));
     this.auto.type = 'checkbox';
     this.listen(this.auto, 'change', () => this._send(TODOS_AUTO_API, { on: this.auto.checked }));
+    this.bar = top.appendChild(todoBar());
     this.wait = top.appendChild(domEl('div', 'todo-wait'));
     this.wait.setAttribute('role', 'status');
     this.fail = top.appendChild(domEl('div', 'todo-err'));
@@ -33,6 +36,7 @@ class TodoView extends View {
     this.note = root.appendChild(domEl('div', 'todo-note'));
     this.list = root.appendChild(domEl('div', 'todo-list'));
     this.list.setAttribute('role', 'list');
+    this._bindDrag();
     this.addForm = root.appendChild(domEl('form', 'todo-add'));
     this.addTitle = this.addForm.appendChild(todoText('', TODO_TITLE_MAX));
     this.addTitle.classList.add('todo-add-title');
@@ -41,6 +45,8 @@ class TodoView extends View {
     const add = this.addForm.appendChild(UIKit.button({ label: t('todo.add'), size: 'sm', cls: 'todo-add-go' }));
     add.type = 'submit';
     this.listen(this.addForm, 'submit', e => { e.preventDefault(); this._add() });
+    this.doneList = root.appendChild(domEl('div', 'todo-list todo-done-list'));
+    this.doneList.setAttribute('role', 'list');
     return root;
   }
 
@@ -95,7 +101,7 @@ class TodoView extends View {
     const note = d === undefined ? t('core.screen_loading') : d === null ? t('todo.gone') : d.items.length || this.draft ? '' : t('todo.empty');
     this.note.textContent = note;
     this.note.hidden = !note;
-    for (const el of [this.list, this.addForm, this.auto.parentNode, this.count]) el.hidden = !d;
+    for (const el of [this.list, this.doneList, this.bar, this.addForm, this.auto.parentNode, this.count]) el.hidden = !d;
     const name = this._name(this.toolId);
     this.owner.querySelector('.ui-btn-label').textContent = name || t('todo.no_tab');
     this.owner.disabled = !name;
@@ -106,36 +112,116 @@ class TodoView extends View {
     this.fail.hidden = !this.err;
     if (!d) return;
     this.count.textContent = t('todo.count', { done: todoDone(d.items), n: d.items.length });
+    todoBarSet(this.bar, todoDone(d.items), d.items.filter(i => i.state === 'doing').length, d.items.length);
     this.auto.checked = d.auto;
     this._renderList();
   }
 
+  _groups() {
+    const d = this.draft;
+    return todoGrouped(this._items().map(i => (d && d.id === i.id ? { ...i, state: d.base.state } : i)), this.toolId);
+  }
+
   _renderList() {
+    if (this.drag) { this.drag.late = true; return }
     const refocus = this._focusKeep();
-    const items = this._items();
-    const rows = items.map(item => ({ item, form: !!this.draft && this.draft.id === item.id }));
-    if (this.draft && !this._item(this.draft.id)) rows.push({ item: { id: this.draft.id, result: '' }, form: true });
-    reconcileList(this.list, rows, {
-      key: r => (r.form ? 'form:' : 'row:') + r.item.id,
-      sig: r => (r.form ? '' : JSON.stringify([r.item, this._people(r.item), this._waitsFor(r.item)])),
-      build: r => (r.form ? this._formEl(r.item) : this._rowEl(r.item)),
-    });
+    const open = [], done = [];
+    for (const g of this._groups()) {
+      const out = g.key === 'done' ? done : open;
+      out.push({ head: g.key, n: g.items.length });
+      const rows = g.items.map(i => ({ item: this._item(i.id), form: !!this.draft && this.draft.id === i.id }));
+      if (g.key !== 'done' || this.doneOpen) out.push(...rows);
+      else out.push(...rows.filter(r => r.form));
+    }
+    if (this.draft && !this._item(this.draft.id)) open.push({ item: { id: this.draft.id, result: '' }, form: true });
+    const opts = {
+      key: r => (r.head ? 'head:' + r.head : (r.form ? 'form:' : 'row:') + r.item.id),
+      sig: r => (r.head ? JSON.stringify([r.n, this.doneOpen]) : r.form ? '' : JSON.stringify([r.item, this._people(r.item), this._waitsFor(r.item)])),
+      build: r => (r.head ? this._headEl(r.head, r.n) : r.form ? this._formEl(r.item) : this._rowEl(r.item)),
+    };
+    reconcileList(this.list, open, opts);
+    reconcileList(this.doneList, done, opts);
     refocus();
+  }
+
+  _headEl(key, n) {
+    const head = domEl('div', 'todo-group group-' + key);
+    head.setAttribute('role', 'listitem');
+    if (key === 'done') {
+      const b = head.appendChild(UIKit.button({ icon: this.doneOpen ? 'chevron-down' : 'chevron-right', label: TODO_GROUP_LABELS.done(), kind: 'ghost', size: 'sm',
+        cls: 'todo-done-fold', onClick: () => { this.doneOpen = !this.doneOpen; this.render(); this._foldFocus() } }));
+      b.setAttribute('aria-expanded', String(this.doneOpen));
+    } else head.appendChild(domEl('span', 'todo-group-name', TODO_GROUP_LABELS[key]()));
+    head.appendChild(domEl('span', 'todo-group-n', String(n)));
+    return head;
+  }
+
+  _foldFocus() {
+    const b = this.doneList.querySelector('.todo-done-fold');
+    if (b) b.focus();
+  }
+
+  _groupItems(id) {
+    const g = this._groups().find(x => x.items.some(i => i.id === id));
+    return g ? g.items : [];
+  }
+
+  _dropAt(e) {
+    const row = e.target.closest('.todo-row');
+    if (!this.drag || !row || !this.drag.ids.includes(row.dataset.item)) return null;
+    const box = row.getBoundingClientRect();
+    return { row, above: e.clientY < box.top + box.height / 2 };
+  }
+
+  _dropMark(at) {
+    for (const el of this.list.querySelectorAll('.drag-above,.drag-below')) el.classList.remove('drag-above', 'drag-below');
+    if (at) at.row.classList.add(at.above ? 'drag-above' : 'drag-below');
+  }
+
+  _bindDrag() {
+    this.listen(this.list, 'dragstart', e => {
+      const row = e.target.closest('.todo-row');
+      if (!row) return;
+      this.drag = { id: row.dataset.item, ids: this._groupItems(row.dataset.item).map(i => i.id), late: false };
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', row.querySelector('.todo-title').textContent);
+    });
+    this.listen(this.list, 'dragover', e => {
+      const at = this._dropAt(e);
+      if (at) e.preventDefault();
+      this._dropMark(at);
+    });
+    this.listen(this.list, 'drop', e => {
+      const at = this._dropAt(e);
+      if (!at) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const id = this.drag.id;
+      const before = todoDrop(this._items(), this._groupItems(id), id, at.row.dataset.item, at.above);
+      if (before !== undefined) this._change({ op: 'move', item: id, before });
+    });
+    this.listen(this.list, 'dragend', () => {
+      const late = this.drag && this.drag.late;
+      this.drag = null;
+      this._dropMark(null);
+      if (late) this.render();
+    });
   }
 
   _focusKeep() {
     const cur = document.activeElement;
-    const row = cur && this.list.contains(cur) ? cur.closest('.todo-row') : null;
+    const row = cur && this.el.contains(cur) ? cur.closest('.todo-row') : null;
     const sel = row && TODO_KEEP_FOCUS.find(s => cur.matches(s));
     if (!sel) return () => {};
     return () => {
-      if (!cur.isConnected) this._focus(row.dataset.item, sel);
+      if (!cur.isConnected && !this._focus(row.dataset.item, sel)) this._foldFocus();
     };
   }
 
   _focus(id, sel) {
-    const el = this.list.querySelector('[data-item="' + CSS.escape(id) + '"] ' + sel);
+    const el = this.el.querySelector('[data-item="' + CSS.escape(id) + '"] ' + sel);
     if (el) el.focus();
+    return !!el;
   }
 
   _people(item) {
@@ -153,8 +239,12 @@ class TodoView extends View {
     const row = domEl('div', 'todo-row state-' + item.state);
     row.dataset.item = item.id;
     row.setAttribute('role', 'listitem');
-    row.appendChild(UIKit.button({ icon: TODO_STATE_ICONS[item.state], label: TODO_STATE_LABELS[item.state](), kind: 'ghost', size: 'sm', cls: 'todo-state',
-      title: t('todo.state_change'), onClick: e => this._stateMenu(item, e.currentTarget) }));
+    const waits = this._waitsFor(item);
+    const done = item.state === 'done';
+    if (waits.length) row.classList.add('waits');
+    row.draggable = !done && !this.app.isMobile;
+    row.appendChild(domEl('span', 'todo-grip')).setAttribute('aria-hidden', 'true');
+    row.appendChild(this._checkEl(item, waits));
     const main = row.appendChild(domEl('div', 'todo-main'));
     const title = main.appendChild(domEl('button', 'todo-title', item.title));
     title.type = 'button';
@@ -162,7 +252,6 @@ class TodoView extends View {
     if (item.reason) main.appendChild(domEl('div', 'todo-reason', item.reason));
     if (item.result) main.appendChild(domEl('div', 'todo-result', item.result));
     if (item.memo) main.appendChild(domEl('div', 'todo-memo', item.memo));
-    const waits = this._waitsFor(item);
     if (waits.length) main.appendChild(domEl('div', 'todo-sub', t('todo.waits_for', { names: waits.join(', ') })));
     for (const p of this._people(item)) {
       if (p.name) main.appendChild(UIKit.button({ label: p.text(p.name), kind: 'ghost', size: 'sm', cls: 'todo-who', onClick: () => this._go(p.tool) }));
@@ -178,32 +267,42 @@ class TodoView extends View {
     UIKit.menu(items, { at: { x: b.left, y: b.bottom }, cls: 'row-menu' });
   }
 
-  _stateMenu(item, el) {
-    const ready = todoReady(this._items(), item);
-    this._menu(TODO_STATES.map(s => ({
-      id: s, label: TODO_STATE_LABELS[s](), icon: TODO_STATE_ICONS[s], cur: s === item.state,
-      disabled: !ready && (s === 'doing' || s === 'done') ? t('todo.err_not_ready') : false,
-      onClick: () => this._setState(item, s),
-    })), el);
+  _checkEl(item, waits) {
+    const done = item.state === 'done';
+    const label = done ? t('todo.reopen') : waits.length ? t('todo.err_not_ready') : t('todo.complete');
+    const b = UIKit.button({ icon: done ? TODO_STATE_ICONS.done : undefined, title: label, kind: 'ghost', size: 'sm', cls: 'todo-check',
+      onClick: () => { if (done || !waits.length) this._setState(item, done ? 'todo' : 'done') } });
+    if (!done) b.appendChild(domEl('span', 'todo-ring'));
+    if (!done && waits.length) b.setAttribute('aria-disabled', 'true');
+    b.setAttribute('aria-label', label + ': ' + item.title);
+    return b;
   }
 
   _setState(item, state) {
     if (state === item.state) return;
     if (state !== 'blocked') { this._change({ op: 'edit', item: item.id, rev: item.rev, patch: { state } }); return }
     if (!this._edit(item)) return;
-    const el = this.list.querySelector('.todo-f-state');
+    const el = this.el.querySelector('.todo-f-state');
     el.value = state;
     el.dispatchEvent(new Event('change'));
   }
 
   _moreMenu(item, el) {
-    const items = this._items();
-    const up = todoBefore(items, item.id, -1), down = todoBefore(items, item.id, 1);
+    const items = this._items(), group = this._groupItems(item.id);
+    const up = todoStep(items, group, item.id, -1), down = todoStep(items, group, item.id, 1);
+    const ready = todoReady(items, item);
+    const states = TODO_STATES.filter(s => s !== item.state).map(s => ({
+      id: s, label: t('todo.set_state', { state: TODO_STATE_LABELS[s]() }), icon: TODO_STATE_ICONS[s],
+      disabled: !ready && (s === 'doing' || s === 'done') ? t('todo.err_not_ready') : false,
+      onClick: () => this._setState(item, s),
+    }));
     const move = before => this._change({ op: 'move', item: item.id, before });
     this._menu([
       { id: 'edit', label: t('todo.edit'), icon: 'pencil', onClick: () => this._edit(item) },
       { id: 'up', label: t('todo.up'), icon: 'arrow-up', disabled: up === undefined, onClick: () => move(up) },
       { id: 'down', label: t('todo.down'), icon: 'arrow-down', disabled: down === undefined, onClick: () => move(down) },
+      { sep: true },
+      ...states,
       { sep: true },
       { id: 'remove', label: t('todo.remove'), icon: 'trash-2', danger: true, onClick: () => this._remove(item) },
     ], el);
@@ -227,7 +326,7 @@ class TodoView extends View {
     this.err = '';
     this.draft = todoDraft(item);
     this.render();
-    const el = this.list.querySelector('.todo-f-title');
+    const el = this.el.querySelector('.todo-f-title');
     if (el) el.focus();
     return true;
   }

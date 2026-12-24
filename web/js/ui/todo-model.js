@@ -1,5 +1,13 @@
 const TODO_FIELDS = ['title', 'memo', 'state', 'reason', 'after'];
 const TODO_STATES = ['todo', 'doing', 'blocked', 'done'];
+const TODO_GROUPS = ['ask', 'lost', 'doing', 'next', 'done'];
+const TODO_GROUP_LABELS = {
+  ask: () => t('todo.group_ask'),
+  lost: () => t('todo.group_lost'),
+  doing: () => t('todo.state_doing'),
+  next: () => t('todo.group_next'),
+  done: () => t('todo.state_done'),
+};
 const TODO_STATE_ICONS = { todo: 'circle-dashed', doing: 'loader-circle', blocked: 'triangle-alert', done: 'circle-check' };
 const TODO_STATE_LABELS = {
   todo: () => t('todo.state_todo'),
@@ -36,12 +44,32 @@ function todoPatch(draft) {
   return Object.fromEntries(changed.map(k => [k, draft.now[k]]));
 }
 
-function todoBefore(items, id, dir) {
-  const at = items.findIndex(i => i.id === id);
-  const to = at + dir;
-  if (at < 0 || to < 0 || to >= items.length) return undefined;
-  if (dir < 0) return items[to].id;
-  return to + 1 < items.length ? items[to + 1].id : null;
+function todoGroupOf(item, self) {
+  if (item.state === 'blocked') return item.assignee && item.assignee !== self ? 'lost' : 'ask';
+  return item.state === 'todo' ? 'next' : item.state;
+}
+
+function todoGrouped(items, self) {
+  return TODO_GROUPS.map(key => ({ key, items: items.filter(i => todoGroupOf(i, self) === key) })).filter(g => g.items.length);
+}
+
+function todoDrop(items, group, id, target, above) {
+  const was = group.findIndex(i => i.id === id);
+  const rest = group.filter(i => i.id !== id);
+  const near = rest.findIndex(i => i.id === target);
+  if (was < 0 || near < 0) return undefined;
+  const at = above ? near : near + 1;
+  if (at === was) return undefined;
+  if (at < rest.length) return rest[at].id;
+  const all = items.filter(i => i.id !== id);
+  const next = all[all.findIndex(i => i.id === target) + 1];
+  return next ? next.id : null;
+}
+
+function todoStep(items, group, id, dir) {
+  const at = group.findIndex(i => i.id === id);
+  const to = group[at + dir];
+  return at < 0 || !to ? undefined : todoDrop(items, group, id, to.id, dir < 0);
 }
 
 function todoReady(items, item) {
@@ -50,4 +78,21 @@ function todoReady(items, item) {
 
 function todoDone(items) {
   return items.filter(i => i.state === 'done').length;
+}
+
+function todoBar() {
+  const bar = domEl('div', 'todo-bar');
+  bar.setAttribute('role', 'progressbar');
+  bar.append(domEl('i', 'todo-bar-done'), domEl('i', 'todo-bar-doing'));
+  return bar;
+}
+
+function todoBarSet(bar, done, doing, n) {
+  bar.hidden = !n;
+  if (!n) return;
+  bar.setAttribute('aria-valuemax', String(n));
+  bar.setAttribute('aria-valuenow', String(done));
+  bar.setAttribute('aria-label', t('todo.count', { done, n }));
+  bar.firstChild.style.width = (done / n) * 100 + '%';
+  bar.lastChild.style.width = (doing / n) * 100 + '%';
 }

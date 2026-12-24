@@ -6,7 +6,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 
 const m = load(['ui/todo-model.js'], {
   globals: { t: (k) => k },
-  expose: ['todoPatch', 'todoDraft', 'todoBefore', 'todoReady', 'todoDone', 'todoErr'],
+  expose: ['todoPatch', 'todoDraft', 'todoGrouped', 'todoDrop', 'todoStep', 'todoReady', 'todoDone', 'todoErr'],
 });
 
 const item = (id, more = {}) => ({ id, rev: 1, title: id, memo: '', state: 'todo', reason: '', assignee: '', result: '', after: [], ...more });
@@ -30,14 +30,36 @@ test('FR-TDO-94: 막힘을 고르면 이유도 함께 보낸다', () => {
   assert.deepEqual(plain(m.todoPatch(e)), { state: 'blocked', reason: '이유' });
 });
 
-test('FR-TDO-93: 위아래로 옮길 자리를 앞에 설 항목으로 말한다', () => {
-  const items = [item('a'), item('b'), item('c')];
-  assert.equal(m.todoBefore(items, 'a', -1), undefined);
-  assert.equal(m.todoBefore(items, 'b', -1), 'a');
-  assert.equal(m.todoBefore(items, 'a', 1), 'c');
-  assert.equal(m.todoBefore(items, 'b', 1), null);
-  assert.equal(m.todoBefore(items, 'c', 1), undefined);
-  assert.equal(m.todoBefore(items, 'x', 1), undefined);
+const shape = (items, self = 'me') => m.todoGrouped(items, self).map((g) => [g.key, g.items.map((i) => i.id)]);
+
+test('FR-TDO-100: 답이 필요한 것부터 묶고, 빈 묶음은 없고, 안의 순서는 저장된 순서다', () => {
+  const items = [item('d', { state: 'done' }), item('n1'), item('g', { state: 'doing', assignee: 'you' }), item('b', { state: 'blocked' }),
+    item('l', { state: 'blocked', assignee: 'you' }), item('n2'), item('m', { state: 'blocked', assignee: 'me' })];
+  assert.deepEqual(plain(shape(items)), [['ask', ['b', 'm']], ['lost', ['l']], ['doing', ['g']], ['next', ['n1', 'n2']], ['done', ['d']]]);
+  assert.deepEqual(plain(shape([])), []);
+});
+
+test('FR-TDO-104: 놓을 자리를 앞에 설 항목으로 말하고, 자리가 같으면 말하지 않는다', () => {
+  const all = [item('a'), item('x', { state: 'done' }), item('b'), item('c'), item('y', { state: 'done' })];
+  const g = all.filter((i) => i.state === 'todo');
+  assert.equal(m.todoDrop(all, g, 'c', 'a', true), 'a');
+  assert.equal(m.todoDrop(all, g, 'a', 'b', false), 'c');
+  assert.equal(m.todoDrop(all, g, 'a', 'c', false), 'y');
+  assert.equal(m.todoDrop(all.slice(0, 4), g, 'a', 'c', false), null);
+  assert.equal(m.todoDrop(all, g, 'a', 'b', true), undefined);
+  assert.equal(m.todoDrop(all, g, 'b', 'a', false), undefined);
+  assert.equal(m.todoDrop(all, g, 'a', 'a', true), undefined);
+  assert.equal(m.todoDrop(all, g, 'a', 'x', true), undefined);
+});
+
+test('FR-TDO-105: 위아래로도 같은 묶음 안에서 옮긴다', () => {
+  const all = [item('a'), item('x', { state: 'done' }), item('b')];
+  const g = [all[0], all[2]];
+  assert.equal(m.todoStep(all, g, 'b', -1), 'a');
+  assert.equal(m.todoStep(all, g, 'a', 1), null);
+  assert.equal(m.todoStep(all, g, 'a', -1), undefined);
+  assert.equal(m.todoStep(all, g, 'b', 1), undefined);
+  assert.equal(m.todoStep(all, g, 'none', 1), undefined);
 });
 
 test('FR-TDO-11: 선행 항목이 끝나야 시작할 수 있다', () => {
