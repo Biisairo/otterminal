@@ -227,7 +227,7 @@ Object.assign(Renderer.prototype, {
         cur:tabEl.classList.contains('active'),
         onClick:()=>{app.focusHandoff=true;tabEl.click()},
       }));
-      UIKit.menu(items,{at:{x:r.right,y:r.bottom},align:'right',cls:'tab-menu'});
+      UIKit.menu(items,{at:{x:r.right,y:r.bottom},align:'right',cls:'tab-menu',anchor:b});
     });
     return b;
   },

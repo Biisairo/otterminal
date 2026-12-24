@@ -62,6 +62,11 @@ test('AU-02: 활성 탭이 줄 밖이면 줄이 그 탭으로 가고, 넘치면 
   await more.click();
   const items = page.locator('.ui-menu.tab-menu [role="menuitem"]');
   await expect(items).toHaveCount(30);
+  await page.evaluate(() => document.querySelector('#area .pn.focused .pn-tabs-scroll')!.dispatchEvent(new Event('scroll')));
+  await expect(items).toHaveCount(30);
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+  await expect(items).toHaveCount(0);
+  await more.click();
   await items.first().click();
   await expect(tabs.first()).toHaveClass(/\bactive\b/);
   await expect.poll(() => inView(0)).toBe(true);
