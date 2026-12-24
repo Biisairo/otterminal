@@ -24,6 +24,7 @@ pub struct Env {
     pub(crate) rename_interval: Option<Duration>,
     pub(crate) shim_exec: Option<ShimExec>,
     pub(crate) shim_budget: Option<Duration>,
+    pub(crate) roll: Option<u32>,
 }
 
 impl Env {
@@ -57,6 +58,10 @@ impl Env {
                 .map(|v| v.to_string_lossy().into_owned())
                 .unwrap_or_default(),
         }
+    }
+
+    pub(crate) fn roll_pct(&self) -> u32 {
+        self.roll.unwrap_or_else(|| rand::random_range(0..100))
     }
 
     /// Go `os.Environ()` — `키=값` 목록이다.

@@ -16,7 +16,6 @@ use crate::httperr::{decode_json_body, write_json, write_tool_io_error_code};
 use crate::inbox::{Delay, Enqueued};
 use crate::req::Req;
 use crate::state_topics::to_value;
-use crate::usage::lock;
 
 const DELIVERY_NONE: &str = "none";
 const DELIVERY_QUEUED: &str = "queued";
@@ -380,7 +379,6 @@ impl Server {
         if let Err(e) = self.todos.prune(live) {
             warnf!(None, "[todo] 사라진 탭의 Todo 를 지우지 못했다: {e}");
         }
-        lock(&self.agents.todo_nudge).retain(|t, _| live(t));
     }
 
     pub(crate) fn hand_over_todo(&self, from: &str, to: &str) -> bool {

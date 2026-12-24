@@ -3587,6 +3587,7 @@ dependencies = [
  "otter-shared-termtext",
  "otter-shared-testpath",
  "otter-shared-workspace",
+ "rand 0.10.4",
  "regex",
  "reqwest",
  "rustls",

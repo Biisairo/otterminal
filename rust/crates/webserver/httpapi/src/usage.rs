@@ -22,7 +22,6 @@ use crate::Server;
 use crate::httperr::{decode_json_body, http_err, write_json};
 use crate::req::Req;
 use crate::subagents::{CardSubagent, SubagentActivityStore, SubagentStore, card_subagents_of};
-use crate::todonudge::Nudge;
 
 /// 도구 하나의 statusLine 사용량 관측이다 (Go `toolUsage`).
 pub(crate) type ToolUsage = agentrec::Usage;
@@ -61,7 +60,6 @@ pub(crate) struct AgentStores {
     pub(crate) rate_limits: RateLimitStore,
     /// 「맥락 사용률을 모른다」 를 이미 알린 도구다 (FR-ITM-13).
     pub(crate) migration_unknown_told: Mutex<HashSet<String>>,
-    pub(crate) todo_nudge: Mutex<HashMap<String, Nudge>>,
 }
 
 #[derive(Default)]

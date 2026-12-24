@@ -8,7 +8,6 @@ use otter_gocompat::json;
 use otter_shared_httpresp::Response;
 use otter_shared_settingsschema::{self as settingsschema, Spec};
 use otter_shared_toolipc as toolipc;
-use otter_webserver_domain_todo::State;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -112,8 +111,6 @@ struct Advice {
     ctx_pct: i64,
     #[serde(rename = "judgePct")]
     judge_pct: f64,
-    #[serde(rename = "todoNudge", skip_serializing_if = "Option::is_none")]
-    todo_nudge: Option<u32>,
     #[serde(rename = "usedPct", skip_serializing_if = "Option::is_none")]
     used_pct: Option<f64>,
     verdict: &'static str,
@@ -128,7 +125,7 @@ impl Server {
         }
     }
 
-    /// GET /api/tools/migration-advice?id=<toolId>&event=<훅 이벤트> (FR-ITM-10·11, FR-TDO-135).
+    /// GET /api/tools/migration-advice?id=<toolId> (FR-ITM-10·11).
     pub(crate) async fn api_migration_advice(&self, r: &mut Req) -> Response {
         let id = r.q("id").trim().to_owned();
         let conf = self.migration_conf();
@@ -136,26 +133,11 @@ impl Server {
             cap_pct: MIGRATION_CAP_PCT,
             ctx_pct: conf.hook_pct,
             judge_pct: judge_pct(conf.hook_pct),
-            todo_nudge: self.todo_nudge(&id, &r.q("event")),
             used_pct: None,
             verdict: ADVICE_OK,
         };
         out.verdict = self.migration_verdict(&id, conf, &mut out.used_pct);
         write_json(&out)
-    }
-
-    fn todo_nudge(&self, id: &str, event: &str) -> Option<u32> {
-        if id.is_empty() || event.is_empty() {
-            return None;
-        }
-        let has_left = self
-            .todos
-            .get(id)
-            .is_some_and(|t| t.items.iter().any(|i| i.state != State::Done));
-        lock(&self.agents.todo_nudge)
-            .entry(id.to_owned())
-            .or_default()
-            .heard(event, has_left)
     }
 
     fn migration_verdict(

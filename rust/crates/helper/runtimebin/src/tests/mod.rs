@@ -208,6 +208,7 @@ pub(crate) fn env_at(home: &Path, port: u16) -> Env {
     otter_shared_serverconf::write_addr(home, &format!("127.0.0.1:{port}")).unwrap();
     let mut env = Env::with_vars([(otter_shared_otterenv::ENV_TOOL_ID, "self-tool")]);
     env.fallback_home = Some(home.to_path_buf());
+    env.roll = Some(99);
     env.open_local = Some(|out, u| {
         let _ = writeln!(out, "OPEN {u}");
         Ok(())

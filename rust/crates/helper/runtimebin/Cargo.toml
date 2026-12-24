@@ -25,6 +25,7 @@ otter-shared-statusline = { path = "../../shared/statusline" }
 otter-shared-termtext = { path = "../../shared/termtext" }
 otter-shared-workspace = { path = "../../shared/workspace" }
 otter-gocompat = { path = "../../gocompat", features = ["reqwest"] }
+rand = { workspace = true }
 regex = { workspace = true }
 reqwest = { workspace = true }
 rustls = { workspace = true }

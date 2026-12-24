@@ -133,7 +133,7 @@ stdin 의 훅 JSON 에서 이벤트 이름을 읽고, 서버에 이 도구의 �
 (GET /api/tools/migration-advice). 설정 migrationHook(기본 끔)이 켜져 있으면 additionalContext 로
 알린다. 맥락 사용률이 기준 migrationHookCtxPct(기본 50)의 80% 이상이면 다음 일의 크기를 보고
 /otterminal:migration 시점을 판단하라고 알리고, 85% 이상이면 판단 없이 지금 넘기라고 알린다.
-한 턴에 도구를 10번 쓰는 동안 할 일 목록에 남은 항목이 없으면 Todo 에 적으라고 한 번 알린다.
+도구를 쓸 때마다 8% 의 확률로 할 일 목록을 보고, 남은 항목이 없으면 할 일을 적으라고 알린다.
 데몬 모드에서는 노드 망 채팅의 읽지 않은 글 수도 함께 알린다(세션 id 로 데몬에 묻는다).
 "#;
 

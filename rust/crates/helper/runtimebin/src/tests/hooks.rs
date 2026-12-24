@@ -391,7 +391,77 @@ fn agent_context_no_identity_is_silent() {
 
 // ---- ctx-hook ----
 
-fn ctx_hook_asked(verdict: &str, stdin: &str) -> (String, i32, String) {
+fn nudge_run(roll: u32, todos: &str, stdin: &str) -> (String, Vec<String>) {
+    let home = tempfile::tempdir().unwrap();
+    let todos = todos.as_bytes().to_vec();
+    let srv = TestServer::new(move |r| {
+        if r.target.starts_with("/api/todos") {
+            (200, todos.clone())
+        } else {
+            (200, br#"{"verdict":"skip"}"#.to_vec())
+        }
+    });
+    let mut env = srv.env(home.path());
+    env.set(otterenv::ENV_TOOL_ID, "tool-1");
+    env.roll = Some(roll);
+    let (rc, out, _) = run_with(&env, run_otterctl_ctx_hook, &["claude"], stdin.as_bytes());
+    assert_eq!(rc, 0);
+    let asked = srv
+        .requests()
+        .iter()
+        .map(|r| r.target.clone())
+        .filter(|t| t.starts_with("/api/todos"))
+        .collect();
+    (out, asked)
+}
+
+const TOOL_USED: &str = r#"{"hook_event_name":"PostToolUse"}"#;
+
+#[test]
+fn todo_nudge_speaks_when_rolled_and_list_is_empty() {
+    for todos in [r#"{"items":[]}"#, r#"{"items":[{"state":"done"}]}"#] {
+        let (out, asked) = nudge_run(7, todos, TOOL_USED);
+        assert_eq!(asked, ["/api/todos?id=tool-1"]);
+        for want in ["todo_add", "otterctl todo add", "하나뿐이면", "PostToolUse"] {
+            assert!(out.contains(want), "{want}: {out}");
+        }
+    }
+}
+
+#[test]
+fn todo_nudge_asks_nothing_when_not_rolled() {
+    assert_eq!(
+        nudge_run(8, r#"{"items":[]}"#, TOOL_USED),
+        (String::new(), Vec::new())
+    );
+}
+
+#[test]
+fn todo_nudge_is_for_main_agent_tools_only() {
+    for stdin in [
+        r#"{"hook_event_name":"UserPromptSubmit"}"#,
+        r#"{"hook_event_name":"PostToolUse","agent_id":"a922"}"#,
+    ] {
+        assert_eq!(
+            nudge_run(0, r#"{"items":[]}"#, stdin),
+            (String::new(), Vec::new())
+        );
+    }
+}
+
+#[test]
+fn todo_nudge_is_quiet_with_items_left_or_unreadable_list() {
+    for todos in [
+        r#"{"items":[{"state":"done"},{"state":"blocked"}]}"#,
+        r#"{"items":[{"state":"todo"}]}"#,
+        r#"{"error":"x"}"#,
+        "not json",
+    ] {
+        assert_eq!(nudge_run(0, todos, TOOL_USED).0, "", "{todos}");
+    }
+}
+
+fn ctx_hook_run(verdict: &str, stdin: &str) -> (String, i32) {
     let home = tempfile::tempdir().unwrap();
     let v = verdict.as_bytes().to_vec();
     let srv = TestServer::new(move |_| (200, v.clone()));
@@ -400,52 +470,8 @@ fn ctx_hook_asked(verdict: &str, stdin: &str) -> (String, i32, String) {
     let (rc, out, _) = run_with(&env, run_otterctl_ctx_hook, &["claude"], stdin.as_bytes());
     let reqs = srv.requests();
     assert_eq!(reqs.len(), 1);
-    (out, rc, reqs[0].target.clone())
-}
-
-fn ctx_hook_run(verdict: &str, stdin: &str) -> (String, i32) {
-    let (out, rc, target) = ctx_hook_asked(verdict, stdin);
-    assert!(
-        target.starts_with("/api/tools/migration-advice?id=tool-1&event="),
-        "{target}"
-    );
+    assert_eq!(reqs[0].target, "/api/tools/migration-advice?id=tool-1");
     (out, rc)
-}
-
-#[test]
-fn ctx_hook_tells_event_of_main_agent_only() {
-    let asked = |stdin: &str| ctx_hook_asked(r#"{"verdict":"skip"}"#, stdin).2;
-    assert_eq!(
-        asked(r#"{"hook_event_name":"PostToolUse"}"#),
-        "/api/tools/migration-advice?id=tool-1&event=PostToolUse"
-    );
-    assert_eq!(
-        asked(r#"{"hook_event_name":"PostToolUse","agent_id":"a922"}"#),
-        "/api/tools/migration-advice?id=tool-1"
-    );
-}
-
-#[test]
-fn ctx_hook_carries_todo_nudge() {
-    let event = r#"{"hook_event_name":"PostToolUse"}"#;
-    let (out, rc) = ctx_hook_run(r#"{"verdict":"skip","todoNudge":10}"#, event);
-    assert_eq!(rc, 0);
-    let got: Value = serde_json::from_str(&out).unwrap();
-    let text = got["hookSpecificOutput"]["additionalContext"]
-        .as_str()
-        .unwrap();
-    for want in ["도구를 10번", "todo_add", "otterctl todo add", "하나뿐이면"] {
-        assert!(text.contains(want), "{want}: {text}");
-    }
-    let both = r#"{"verdict":"unknown","todoNudge":10}"#;
-    assert!(
-        ctx_hook_run(both, event)
-            .0
-            .contains("이 알림은 한 번만 나온다.\\n[otterminal]")
-    );
-    for quiet in [r#"{"verdict":"skip","todoNudge":0}"#, "not json"] {
-        assert_eq!(ctx_hook_run(quiet, event), (String::new(), 0));
-    }
 }
 
 #[test]
