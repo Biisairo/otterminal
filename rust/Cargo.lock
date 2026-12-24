@@ -3299,7 +3299,7 @@ dependencies = [
 
 [[package]]
 name = "otter-ctl-cli"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-ctl-migrate",
  "otter-ctl-privhelper",
@@ -3332,7 +3332,7 @@ dependencies = [
 
 [[package]]
 name = "otter-ctl-decidx"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "regex",
@@ -3341,14 +3341,14 @@ dependencies = [
 
 [[package]]
 name = "otter-ctl-errdoc"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-webserver-apierr",
 ]
 
 [[package]]
 name = "otter-ctl-gui"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "eframe",
  "egui_extras",
@@ -3371,7 +3371,7 @@ dependencies = [
 
 [[package]]
 name = "otter-ctl-migrate"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-otterenv",
@@ -3384,7 +3384,7 @@ dependencies = [
 
 [[package]]
 name = "otter-ctl-privhelper"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "base64 0.23.1",
  "data-encoding",
@@ -3408,7 +3408,7 @@ dependencies = [
 
 [[package]]
 name = "otter-daemon-boot"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "libc",
  "nix",
@@ -3442,7 +3442,7 @@ dependencies = [
 
 [[package]]
 name = "otter-daemon-chat"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek 3.0.0",
@@ -3468,7 +3468,7 @@ dependencies = [
 
 [[package]]
 name = "otter-daemon-chatlog"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "hex",
  "otter-shared-chatimage",
@@ -3481,7 +3481,7 @@ dependencies = [
 
 [[package]]
 name = "otter-daemon-chatsock"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek 3.0.0",
@@ -3505,7 +3505,7 @@ dependencies = [
 
 [[package]]
 name = "otter-daemon-ipc"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-activity",
@@ -3532,7 +3532,7 @@ dependencies = [
 
 [[package]]
 name = "otter-daemon-swap"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "nix",
  "otter-daemon-ipc",
@@ -3551,7 +3551,7 @@ dependencies = [
 
 [[package]]
 name = "otter-gocompat"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "base64 0.23.1",
  "hyper",
@@ -3569,7 +3569,7 @@ dependencies = [
 
 [[package]]
 name = "otter-helper-runtimebin"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "base64 0.23.1",
  "otter-gocompat",
@@ -3598,14 +3598,14 @@ dependencies = [
 
 [[package]]
 name = "otter-helper-toolline"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
 ]
 
 [[package]]
 name = "otter-scripts-check-action-reasons"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-webserver-action",
@@ -3613,7 +3613,7 @@ dependencies = [
 
 [[package]]
 name = "otter-scripts-check-shared-constants"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-webserver-domain-git-jobs",
@@ -3622,7 +3622,7 @@ dependencies = [
 
 [[package]]
 name = "otter-scripts-gen-decisions"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-ctl-decidx",
  "otter-gocompat",
@@ -3630,7 +3630,7 @@ dependencies = [
 
 [[package]]
 name = "otter-scripts-gen-errors"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-ctl-errdoc",
  "otter-gocompat",
@@ -3638,11 +3638,11 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-activity"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-agentadapter"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-activity",
@@ -3655,7 +3655,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-agentrec"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-activity",
@@ -3668,15 +3668,15 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-apipath"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-cadence"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-chatimage"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "hex",
  "otter-gocompat",
@@ -3686,7 +3686,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-chatwire"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-chatimage",
@@ -3697,11 +3697,11 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-diagtail"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-edge"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -3733,7 +3733,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-edgemesh"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
@@ -3761,7 +3761,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-edgenode"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "hex",
  "http",
@@ -3787,7 +3787,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-edgerelay"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "http",
  "otter-gocompat",
@@ -3803,11 +3803,11 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-editorlimit"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-fanout"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "futures-util",
  "tokio",
@@ -3816,7 +3816,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-gittest"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-shared-platform",
  "otter-shared-testpath",
@@ -3824,7 +3824,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-handover"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-agentrec",
@@ -3835,7 +3835,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-httpreq"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -3850,7 +3850,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-httpresp"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "bytes",
  "http",
@@ -3863,7 +3863,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-humancmd"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek 3.0.0",
@@ -3877,7 +3877,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-linestore"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "flate2",
  "libc",
@@ -3887,19 +3887,19 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-listorder"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-mimeprobe"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-otterenv"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-otterlog"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "base64 0.23.1",
  "otter-gocompat",
@@ -3909,11 +3909,11 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-outbuf"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-platform"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "libc",
  "otter-gocompat",
@@ -3928,7 +3928,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-pollwait"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "tokio",
  "tokio-util",
@@ -3936,7 +3936,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-release"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "bytes",
  "http",
@@ -3955,7 +3955,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-runtime"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-agentadapter",
@@ -3967,11 +3967,11 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-runwait"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-sandbox"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-diagtail",
@@ -3988,7 +3988,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-sandboxplace"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-otterenv",
@@ -4002,7 +4002,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-serverconf"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-otterenv",
@@ -4015,7 +4015,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-settingsschema"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-web-assets",
@@ -4026,7 +4026,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-statusline"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "regex",
@@ -4036,11 +4036,11 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-termlimit"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-termstate"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "alacritty_terminal",
  "otter-shared-linestore",
@@ -4051,11 +4051,11 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-termtext"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-shared-testpath"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-otterenv",
@@ -4064,14 +4064,14 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-textenc"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "encoding_rs",
 ]
 
 [[package]]
 name = "otter-shared-toolhub"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "bytes",
  "nix",
@@ -4096,7 +4096,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-toolipc"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-chatwire",
@@ -4107,7 +4107,7 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-updatecheck"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-cadence",
@@ -4124,14 +4124,14 @@ dependencies = [
 
 [[package]]
 name = "otter-shared-uuid"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "rand 0.10.4",
 ]
 
 [[package]]
 name = "otter-shared-workspace"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-otterlog",
@@ -4146,14 +4146,14 @@ dependencies = [
 
 [[package]]
 name = "otter-web-assets"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "rust-embed",
 ]
 
 [[package]]
 name = "otter-webserver-action"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-webserver-apierr",
@@ -4164,7 +4164,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-apierr"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-shared-edge",
  "otter-shared-httpreq",
@@ -4180,7 +4180,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-agentsession"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-agentadapter",
@@ -4193,7 +4193,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-claudeacct"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -4224,11 +4224,11 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-contextpolicy"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-webserver-domain-ext"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "flate2",
  "futures-util",
@@ -4251,7 +4251,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-git-core"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-platform",
@@ -4266,7 +4266,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-git-jobs"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-gittest",
@@ -4285,7 +4285,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-git-query"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "hex",
  "otter-gocompat",
@@ -4304,7 +4304,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-git-store"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-platform",
@@ -4317,7 +4317,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-git-write"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-gittest",
@@ -4333,7 +4333,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-lsp"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-cadence",
@@ -4349,7 +4349,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-submodule"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-diagtail",
@@ -4362,7 +4362,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-sysstat"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "libc",
  "nix",
@@ -4373,7 +4373,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-telegram"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "http-body-util",
  "hyper",
@@ -4400,7 +4400,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-todo"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-otterenv",
@@ -4413,7 +4413,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-worktree"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "hex",
  "otter-gocompat",
@@ -4428,7 +4428,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-domain-wsentry"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-listorder",
@@ -4442,7 +4442,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-envelope"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-otterlog",
@@ -4451,7 +4451,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-fswatch"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "icu_normalizer",
  "libc",
@@ -4464,7 +4464,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-gitapi"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "bytes",
  "hex",
@@ -4505,7 +4505,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-httpapi"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -4590,11 +4590,11 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-httproute"
-version = "2.0.9"
+version = "2.1.0"
 
 [[package]]
 name = "otter-webserver-hub"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "futures-util",
  "otter-gocompat",
@@ -4619,7 +4619,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-recordsync"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-gocompat",
  "otter-shared-otterlog",
@@ -4631,7 +4631,7 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-seam-adapters"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-shared-platform",
  "otter-shared-pollwait",
@@ -4643,14 +4643,14 @@ dependencies = [
 
 [[package]]
 name = "otter-webserver-seam-toolaccess"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "otter-shared-pollwait",
 ]
 
 [[package]]
 name = "otter-webserver-toolclient"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "bytes",
  "otter-gocompat",
@@ -4669,7 +4669,7 @@ dependencies = [
 
 [[package]]
 name = "otterminal"
-version = "2.0.9"
+version = "2.1.0"
 dependencies = [
  "embed-resource",
  "futures-util",
