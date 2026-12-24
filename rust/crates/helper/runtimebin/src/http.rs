@@ -239,12 +239,6 @@ pub(crate) fn http_get(url: &str) -> HttpOut {
     http_get_within(url, Duration::ZERO)
 }
 
-/// 서버의 요청 게이트는 상태를 바꾸는 메서드에 JSON Content-Type 을 요구한다 — DELETE 도 그렇다.
-#[allow(dead_code)]
-pub(crate) fn http_delete(url: &str) -> HttpOut {
-    http_do("DELETE", url, None, true, Duration::ZERO)
-}
-
 // ── 응답 → 종료 코드 ──────────────────────────────────
 
 pub(crate) type OnErr<'r> = Box<dyn FnMut(&mut Ctx<'_>, &str) -> i32 + 'r>;
@@ -342,14 +336,6 @@ pub(crate) struct Refusal {
     pub detail: Option<RawMessage>,
     pub code: Option<RawMessage>,
     pub message: Option<RawMessage>,
-    pub unreported: Option<RawMessage>,
-    #[serde(rename = "runId")]
-    pub run_id: Option<RawMessage>,
-    pub stale: Option<RawMessage>,
-    #[serde(rename = "memberId")]
-    pub member_id: Option<RawMessage>,
-    pub state: Option<RawMessage>,
-    pub hint: Option<RawMessage>,
 }
 
 /// 본문이 JSON 객체(또는 null)일 때만 `Some` 이다.

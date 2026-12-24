@@ -1,5 +1,5 @@
 //! Go 골든(`testdata/*.golden`)을 같은 입력으로 다시 만들어 비교한다. 6.3.2·6.3.3 이 옮길
-//! 명령(run·edge·account)의 블록은 아직 건너뛴다.
+//! 명령(edge·account)의 블록은 아직 건너뛴다.
 
 use std::fmt::Write as _;
 
@@ -105,10 +105,6 @@ fn parse_cases() -> Vec<(&'static str, Vec<&'static str>)> {
                 &["-l=t1"],
                 &["-l="],
                 &["--at=a=b"],
-                &["--member"],
-                &["--member", "m1"],
-                &["--member=m1"],
-                &["--at", "t1", "--member", "m1"],
                 &["--at", "--json"],
                 &["--for"],
                 &["--for", "ready", "--at", "t"],
@@ -132,54 +128,6 @@ fn parse_cases() -> Vec<(&'static str, Vec<&'static str>)> {
             ],
         );
     }
-    add("run", common);
-    add(
-        "run",
-        &[
-            &["--run"],
-            &[
-                "--run",
-                "r1",
-                "--member",
-                "m",
-                "--force",
-                "--headless",
-                "--keep-worktrees",
-                "--keep-tools",
-                "--json",
-                "--text",
-            ],
-            &["--run=r1", "--role=x", "-l=t", "--timeout-ms=5"],
-            &["--run="],
-            &["-l"],
-            &["--force=1"],
-            &["--at", "--brief"],
-            &["--brief", "-"],
-            &["--bogus=1"],
-            &[
-                "--objective",
-                "o",
-                "--projection",
-                "p",
-                "--isolation",
-                "i",
-                "--window",
-                "w",
-                "--outcome",
-                "o",
-                "--summary",
-                "s",
-                "--files",
-                "f",
-                "--base",
-                "b",
-                "--agent",
-                "a",
-                "--model",
-                "m",
-            ],
-        ],
-    );
     add("otterctl", common);
     add(
         "otterctl",
@@ -306,8 +254,7 @@ fn render_parse(env: &Env, parser: &str, args: &[&str]) -> String {
                     .s("target", &f.target)
                     .s("cond", &f.cond)
                     .i("timeoutMS", f.timeout_ms)
-                    .b("jsonOut", f.json_out)
-                    .s("member", &f.member);
+                    .b("jsonOut", f.json_out);
                 code_res(c, fs.done())
             }
             "otterctl" => {
@@ -348,48 +295,6 @@ fn render_parse(env: &Env, parser: &str, args: &[&str]) -> String {
                     .l("positional", &f.positional);
                 code_res(c, fs.done())
             }
-            "run" => {
-                let (f, c) = crate::otterctl::run::parse_run_flags(&mut ctx, "sub", &owned);
-                let mut fs = Fields::new()
-                    .s("run", &f.run)
-                    .s("member", &f.member)
-                    .s("role", &f.role)
-                    .s("agent", &f.agent)
-                    .s("brief", &f.brief)
-                    .s("model", &f.model)
-                    .s("at", &f.at)
-                    .s("objective", &f.objective)
-                    .s("projection", &f.projection)
-                    .s("isolation", &f.isolation)
-                    .s("window", &f.window)
-                    .s("outcome", &f.outcome)
-                    .s("summary", &f.summary)
-                    .s("files", &f.files)
-                    .s("base", &f.base)
-                    .b("force", f.force)
-                    .b("keepTrees", f.keep_trees)
-                    .b("keepTools", f.keep_tools)
-                    .b("textOut", f.text_out)
-                    .b("jsonOut", f.json_out)
-                    .b("headless", f.headless)
-                    .s("timeoutMs", &f.timeout_ms)
-                    .s("tree", &f.tree)
-                    .b("branch", f.branch)
-                    .s("ref", &f.ref_)
-                    .s("issue", &f.issue)
-                    .s("title", &f.title)
-                    .s("parent", &f.parent)
-                    .s("goal", &f.goal)
-                    .s("ctx", &f.ctx)
-                    .b("parallel", f.parallel)
-                    .b("noCommit", f.no_commit)
-                    .b("self", f.self_)
-                    .s("to", &f.to)
-                    .b("coord", f.coord);
-                let m: Vec<String> = f.given.iter().map(|k| format!("{k}:true")).collect();
-                fs.0.push(format!("given:map[{}]", m.join(" ")));
-                code_res(c, fs.done())
-            }
             _ => {
                 let (f, c) = parse_detach_flags(&mut ctx, &owned);
                 let fs = Fields::new()
@@ -425,7 +330,6 @@ fn argparse_golden() {
     for (p, args) in parse_cases() {
         got.push_str(&render_parse(&env, p, &args));
     }
-    // 6.3.2 의 `run` 파서 블록은 아직 없다.
     let want: String = blocks(&read_testdata("argparse.golden"))
         .into_iter()
         .collect();
@@ -444,7 +348,6 @@ fn httpresult_golden() {
         &["send", "focus"],
         &["send", "focus", r#"{"location":"1"}"#],
         &["focus", "1"],
-        &["run", "status", "--run", "r1"],
     ];
     let bodies: &[(u16, &str)] = &[
         (500, r#"{"error":"boom"}"#),
@@ -542,8 +445,6 @@ fn httpexit_cmds(file: String) -> Vec<GoldenCmd> {
             dmc(&["wait", "--at", "t", "--timeout-ms", "10"]),
             None,
         ),
-        ("run tree", dmc(&["run", "tree", "--ref", "o/r#32"]), None),
-        ("run close", dmc(&["run", "close", "--run", "r1"]), None),
     ]
 }
 

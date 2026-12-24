@@ -12,12 +12,6 @@ use crate::helptext::OTTERCTL_WHO_AM_I_HELP;
 use crate::http::{api_result, base_url, http_get, self_tool_id};
 
 #[derive(Default, Deserialize)]
-#[serde(default)]
-struct Member {
-    id: String,
-}
-
-#[derive(Default, Deserialize)]
 #[serde(default, rename = "runtimebin.whoAmIResp")]
 struct WhoAmIResp {
     #[serde(rename = "toolId")]
@@ -38,7 +32,6 @@ struct WhoAmIResp {
     #[serde(rename = "paneUuid")]
     pane_uuid: String,
     focused: bool,
-    member: Option<Member>,
 }
 
 pub(crate) fn otterctl_who_am_i(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
@@ -97,11 +90,7 @@ pub(crate) fn otterctl_who_am_i(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         pane_uuid: rec.pane_uuid,
         ..Default::default()
     };
-    let mut out = line.render().trim_end_matches('\n').to_owned();
-    if let Some(m) = rec.member.filter(|m| !m.id.is_empty()) {
-        out += &format!("  member={}", m.id);
-    }
-    outf!(ctx, "{out}\n");
+    outf!(ctx, "{}\n", line.render().trim_end_matches('\n'));
     0
 }
 

@@ -108,7 +108,7 @@ fn install_matches_go() {
         write(&b.join("agent-shims/.helpers"), "claude\n옛shim\n", 0o644);
         write(&b.join("agent-plugin/skills/gone/SKILL.md"), "옛", 0o755);
         write(
-            &b.join("agent-plugin/commands/issue-tree.md"),
+            &b.join("agent-plugin/commands/migration.md"),
             "stale",
             0o600,
         );

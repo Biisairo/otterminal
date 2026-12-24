@@ -65,8 +65,7 @@ pub(crate) const OTTERCTL_ACCOUNT_HELP: &str = r#"otterctl account — Claude �
 pub(crate) const OTTERCTL_AGENT_CONTEXT_HELP: &str = r#"otterctl agent-context [<agent>]
   otterminal 세션에 상시 주입되는 컨텍스트를 에이전트의 세션 시작 훅 형식(JSON)으로
   JSON 으로 출력한다. agent-plugin/hooks/hooks.json 이 호출한다.
-  stdin 의 세션 신원(session_id)과 전사본 경로(transcript_path)를 서버에 알린다
-  (M9_SRS FR-M9-37 · FR-M9-41). 전사본의 내용은 보내지 않는다.
+  stdin 의 세션 신원(session_id)을 서버에 알린다 (M9_SRS FR-M9-37).
   훅으로 돌기 때문에 어떤 실패에서도 0 으로 종료한다.
 "#;
 
@@ -134,7 +133,6 @@ stdin 의 훅 JSON 에서 이벤트 이름을 읽고, 서버에 이 도구의 �
 (GET /api/tools/migration-advice). 설정 migrationHook(기본 끔)이 켜져 있으면 additionalContext 로
 알린다. 맥락 사용률이 기준 migrationHookCtxPct(기본 50)의 80% 이상이면 다음 일의 크기를 보고
 /otterminal:migration 시점을 판단하라고 알리고, 85% 이상이면 판단 없이 지금 넘기라고 알린다.
-issue-tree 노드는 건너뛴다 — 그 노드는 issue-tree 설정과 절차를 따른다.
 데몬 모드에서는 노드 망 채팅의 읽지 않은 글 수도 함께 알린다(세션 id 로 데몬에 묻는다).
 "#;
 
@@ -184,7 +182,7 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl rename-tab --at <uuid> <이름>      # 탭 표시 이름 변경 (역할명 부여 등)
   otterctl rename-tab --at <uuid> --auto      # 탭 이름을 자동(전경 프로세스)으로 되돌린다
   otterctl rename-window --at <uuid> <이름>  # 그 도구가 속한 창 이름 변경
-  otterctl new-group --name <이름> [--tree <owner/repo#N>]   # window 그룹 (rename-group · delete-group · list-groups)
+  otterctl new-group --name <이름>       # window 그룹 (rename-group · delete-group · list-groups)
   otterctl move-tab|move-window|move-group --at <uuid> (--index N | --prev | --next | --before <uuid> | --after <uuid>) [--to <uuid>]
                                          # 순서 바꾸기. move-window 는 --ungroup 도 받는다
                                          # new-window --group <그룹> · new-tab --after <탭> | --index N
@@ -206,18 +204,10 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl read-output [--at <uuid>] [--bytes N]   # raw 바이트, ANSI 포함 (기본 8192)
   otterctl send-input --at <uuid> [--execute] <텍스트>   # 쉘 대상. - 또는 생략 시 stdin
   otterctl msg --to <uuid> [--from <uuid>] <메시지>      # 에이전트 대상 (신뢰 엔벨로프)
-  otterctl status [--at <uuid> | --member <uuid>] [--json]      # 그 도구의 에이전트 상태
-  otterctl wait [--at <uuid> | --member <uuid>] --for ready|done [--timeout-ms N]  # 상태 대기 (서버 long-poll)
+  otterctl status [--at <uuid>] [--json]      # 그 도구의 에이전트 상태
+  otterctl wait [--at <uuid>] --for ready|done [--timeout-ms N]  # 상태 대기 (서버 long-poll)
   otterctl todo [list|add|edit|move|remove|hand-over|auto|delegate] …   # 에이전트의 할 일 목록 (상세: otterctl todo --help)
   otterctl session resume (--at <uuid> | --all) [--force] [--json]   # 끊긴 에이전트 세션을 빈 셸에서 이어 연다
-
-오케스트레이션 실행 기록 — 누가 어느 Run 의 팀원인가:
-  otterctl run start --objective <목적> [--projection <p>] [--isolation <i>]
-  otterctl run member --run <uuid> --role <이름> --agent <id> --at <탭 uuid> [--brief -]
-  otterctl run launch --member <uuid> [--model <m>]   # 기동줄(프리앰블 포함)을 낸다
-  otterctl run report --outcome succeeded|failed --summary <3문장>
-  otterctl run status [--run <uuid>] / otterctl run list / otterctl run close --run <uuid>
-  otterctl run delete --run <uuid> / otterctl run graph --run <uuid>
 
 노드 간 통신 — 간선을 맺은 다른 otterminal (상세: otterctl edge --help):
   otterctl edges [--json]                       # 노드 포트 상태·간선
@@ -230,7 +220,7 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   만들어지지 않았다. 생성 명령이 결과를 받지 못해도(timedOut) exit 1 이다.
   응답의 execClientId 는 결과를 보내지 않은 지정 실행자(브라우저 신원)다.
 
-  이슈 트리를 따라 여러 에이전트를 세우는 절차는 /otterminal:issue-tree 명령에 있다.
+  일을 나눠 여러 에이전트에게 맡길 때는 otterctl todo delegate 를 쓴다.
   각 서브커맨드의 상세는 otterctl <서브커맨드> --help 로 본다.
 
 위치 식별자 — uuid 만 허용:
@@ -242,7 +232,7 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   경로별로 받는 값이 조금 다르다:
     레이아웃 (new-tab/split-*/focus/close-*/rename-*/open-editor)
       탭 uuid 만. 좌표·라벨·toolId 는 거부.
-    접합면 (read-screen/read-output/send-input/msg/status/wait/run member)
+    접합면 (read-screen/read-output/send-input/msg/status/wait)
       탭 uuid 또는 살아있는 toolId. 좌표·라벨은 거부.
 
   list-workspace 의 "label=" 컬럼은 화면을 읽기 위한 표시 전용이다 — 입력 식별자가
@@ -297,7 +287,7 @@ pub(crate) const OTTERCTL_NOTIFY_HELP: &str = r#"otterctl notify [label]
 pub(crate) const OTTERCTL_ORDER_HELP: &str = r#"otterctl — window 그룹과 순서 (ISSUE_AGENT_TREE_SRS)
 
 그룹:
-  otterctl new-group --name <이름> [--tree <owner/repo#N>]   # 빈 그룹을 만들고 uuid 를 낸다
+  otterctl new-group --name <이름>                           # 빈 그룹을 만들고 uuid 를 낸다
   otterctl rename-group --at <그룹> <이름>
   otterctl delete-group --at <그룹>                          # window 는 닫지 않고 풀어 둔다
   otterctl list-groups [--json]                              # 빈 그룹까지 (index 0 = 빈 그룹)
@@ -320,130 +310,13 @@ pub(crate) const OTTERCTL_ORDER_HELP: &str = r#"otterctl — window 그룹과 �
 uuid 만 받는다 — 좌표·라벨(W1.P1.T1)은 거부한다.
 "#;
 
-/// `otterctlRunHelp` (otterctl_run.go)
-pub(crate) const OTTERCTL_RUN_HELP: &str = r#"otterctl run — 오케스트레이션 실행(Run) 기록
-
-사용법:
-  otterctl run start  --objective <목적> [--projection <p>] [--isolation <i>] [--base <ref>] [--window <uuid>]
-  otterctl run member --run <uuid> --role <이름> --agent <id> (--at <탭 uuid> | --headless)
-                   [--brief <할 일>|-]
-  otterctl run launch --member <uuid> [--model <m>] [--text] [--json]
-  otterctl run report --outcome succeeded|failed --summary <3문장> [--files a,b] [--run <uuid>] [--member <uuid>]
-  otterctl run status [--run <uuid>]
-  otterctl run close  --run <uuid> [--force] [--keep-worktrees] [--keep-tools]
-  otterctl run close-branch --member <uuid>   # 병합된 가지 멤버의 worktree·브랜치·탭·window 를 정리한다
-  otterctl run delete --run <uuid>
-  otterctl run graph  --run <uuid> [--json]
-  otterctl run tree   --ref <owner/repo#N> [--json]   # 이슈 트리의 열린 노드 (ISSUE_AGENT_TREE_SRS)
-  otterctl run list
-  otterctl run attach --member <uuid> [--at <탭 uuid>]
-  otterctl run detach --member <uuid>
-  otterctl run team
-  otterctl run succeed --member <uuid> (--at <탭 uuid> | --headless) [--model <m>] [--timeout-ms N]
-  otterctl run succeed --self --at <탭 uuid> --summary <본문>|-     # 자기 승계 (migration)
-  otterctl run handoff [--member <uuid>] --summary <본문>|-
-  otterctl run assign --member <uuid> [--title <제목>] [--goal <번호들>] [--parallel] [--ctx N] [--no-commit]
-  otterctl run coordinate --to <toolId>   # 이 세션이 조율하는 열린 Run 을 넘긴다 (조율 migration)
-  otterctl run recover --run <uuid> [--member <uuid> | --coordinator] [--force] [--json]
-                 # 데몬이 죽은 뒤 빈 셸에서 에이전트를 세션 id 로 재개한다 (RUN_RECOVERY_SRS)
-  otterctl run room --run <uuid> --recreate [--json]
-                 # 트리 방이 데몬에 없으면 같은 이름·목적으로 되살리고 멤버에게 새 방을 알린다
-
-  --projection   dedicated-window(기본) | background | inline
-                 전용 창이 기본이다 — 사용자 작업 공간을 침범하지 않는다.
-  --isolation    none(기본) | per-run | per-member | per-branch
-                 격리는 명시적 선택이다. 병렬·편의는 격리 사유가 아니다.
-                 per-run 은 Run 전체가 트리 하나를 공유하고, per-member 는
-                 멤버마다 하나다. per-branch 는 이슈 트리(--tree) 전용이다 —
-                 가지 멤버(--branch)만 부모 브랜치에서 갈라진 자기 트리를 갖고,
-                 나머지 멤버는 부모 멤버의 트리를 잇는다. 격리 Run 은 **이 셸의 cwd 가 git 저장소일 때만**
-                 시작된다 — 아니면 none 으로 낮추지 않고 그 자리에서 실패한다.
-  --tree         이슈 트리 표지(owner/repo#N). 같은 트리의 열린 루트 Run 이 있으면 거절된다
-                 (tree_open — 멈춘 트리면 정리 방법을 알린다).
-  --branch       run member 에서 --issue · --parent 와 함께. 그 멤버는 같은 Run 의 병렬 가지다.
-                 per-branch Run 이어야 한다. 가지가 끝나 부모가 병합하면 run close-branch 로 정리한다.
-                 트리 Run 의 멤버는 같은 트리 안에서 역할 이름(사슬 이름)이 겹치면 거절된다(node_taken).
-  --issue        트리 Run 멤버의 배정(ISSUE_TREE_OPS_SRS). 트리 Run 의 멤버는 필수다.
-                 함께 받는 것: --title · --parent <부모 member uuid> · --goal <남은 번호들> ·
-                 --parallel(병렬 가지) · --branch(자기 worktree) · --ctx <퍼센트>(맥락 기준) · --no-commit.
-                 배정은 프리앰블의 [ISSUE-TREE 배정] 블록에 실리고 승계로 물려받는다.
-                 run assign 이 고친다 — 그 멤버 자신이나 부모 멤버만 고칠 수 있다.
-  --base         worktree 가 갈라져 나올 ref. 기본은 이 셸 cwd 의 HEAD 다.
-  --headless     탭을 점유하지 않는 멤버. --at 과 배타이며 **정확히 하나**여야 한다.
-                 서버가 도구를 만들어 백그라운드(⏻)에 올린다. cwd 는 서버가
-                 정한다 — 격리 Run 이면 그 멤버의 worktree, 아니면 이 셸의 cwd.
-                 관측·제어는 탭 부착 멤버와 동등하다: toolId 로 read-screen·msg·
-                 status 가 그대로 되고, 대기는 wait --member 를 쓴다.
-  --keep-tools   close 가 헤드리스 멤버의 도구를 종료하지 않는다. 남긴 것은
-                 이후 run status 의 고아 목록에 계속 나온다.
-  --brief        이 멤버가 할 일의 본문. 프리앰블에 실리고 기록에 남는다.
-                 값이 - 이면 stdin 에서 읽는다. 여러 줄이면 heredoc 을 써라.
-  --model        기동할 모델. 그 에이전트의 모델 플래그가 확인된 경우에만 붙는다 —
-                 없으면 생략하고 stderr 로 알린다.
-  --text         기동줄 대신 프리앰블 본문만 낸다.
-  --json         서버 응답을 그대로 낸다 (launch 는 조립 결과를 낸다).
-
-멤버를 띄우는 순서는 셋이다 — 지키지 않으면 첫 지시가 유실된다:
-
-  1) otterctl run launch --member <uuid> | otterctl send-input --at <탭 uuid> --execute -
-  2) otterctl wait --at <탭 uuid> --for ready          # 준비완료 확인 (FR-PRE-8)
-  3) otterctl msg --to <탭 uuid> ...                   # Kickoff
-
-2 를 건너뛰고 3 을 보내면 에이전트가 아직 뜨지 않아 셸에 텍스트가 찍히고 증발한다.
-화면 모양으로 준비완료를 판정하지 마라 — wait 가 훅 상태를 근거로 판정한다.
-
-프롬프트를 기동줄에 싣지 못하는 에이전트(--json 의 promptInjection=stdin-after-start)는
-launch 가 stderr 로 그 사실을 알린다. 그때는 2 뒤에 한 단계가 더 있다:
-  2b) otterctl run launch --member <uuid> --text | otterctl send-input --at <탭 uuid> --execute -
-등록된 에이전트 셋(claude·codex·omp)은 모두 argv 로 받으므로 이 분기를 타지 않는다.
-
-보고(report)의 권한은 **발신 도구의 정체**다. --run/--member 는 대조용이며
-생략이 정상이다 — 남의 id 를 알아도 남의 몫을 보고할 수 없다.
-
-close 는 미보고 멤버가 있으면 거부하고 목록을 낸다. --force 로만 넘어간다.
-이미 끝난 Run(closed·aborted)에 --force 를 주면 **정리 전용**으로 동작한다 — 남은
-worktree 만 거두고 state·중단 사유는 그대로 둔다. 서버 재기동으로 aborted 된 Run 의
-트리는 이 경로로 지운다.
-
-격리 Run 의 정리 규칙: 작업 트리가 clean 이면 worktree 를 지우고 브랜치는 머지된
-경우에만 지운다. **dirty 면 지우지 않고 잔여물로 보고한다** — 사용자 작업을 조용히
-삭제하지 않는다. 전부 남기려면 --keep-worktrees. 정리하지 못한 것은 close 출력과
-이후의 run status 양쪽에 남는다.
-컨텍스트가 찬 멤버는 **승계**한다 (succeed). 같은 역할·brief·작업 트리를 새 멤버에게
-그대로 물려주며, 격리 Run 이어도 worktree 를 새로 만들지 않는다 — 진행 중인 작업이
-거기 있다. 승계는 이전 멤버에게 인수인계 요약을 청하고 기다렸다가(상한 --timeout-ms)
-새 멤버를 만들며, 무응답이면 요약 없이 진행하고 그 사실을 프리앰블에 적는다.
-이전 멤버는 succeeded 가 되고 close 의 미보고 검사에서 면제되지만, 그 **도구는 살아
-있다** — 인수인계를 다 읽었으면 /exit → close-tab 으로 조정자가 정리한다.
-
-succeed --self 는 **자기 승계**다 — 넘기는 세션이 스스로 부른다(/otterminal:migration 의 멤버 갈래).
-인수인계를 청하지도 기다리지도 않고 --summary 를 그대로 싣는다. 이슈 트리 멤버이면 서버가
-부모와 자식에게 새 toolId 를 알린다. 옛 멤버는 succeeded 가 되고, 옛 세션은 자기 탭을 닫는다.
-
-handoff 는 승계당하는 멤버가 자기 요약을 남기는 명령이다. 권한은 발신 도구의
-정체이며 --member 는 대조용이라 생략이 정상이다 — 남의 몫을 대신 남길 수 없다.
-
-status 의 ctx= 는 전부 **추정**이다 (~ 표기). transcript 크기에서 환산한 값이고,
-신호를 주지 않는 에이전트는 ctx=— (unknown) 으로 남는다. 모른다와 괜찮다는 다르다.
-
-close 는 도구를 닫지 않는다 — 정리 대상을 돌려주므로, 조정자가 에이전트를
-종료(예: /exit)시킨 뒤 otterctl close-tab --at <탭 uuid> 로 마무리한다. 실행 중인
-도구의 탭을 서버가 바로 닫으면 브라우저가 확인창을 띄워 무인 정리가 막힌다.
-
-delete 는 close 와 다르다 — 미보고 검사 없이 **레코드를 지운다** (표식 해제 → 헤드리스
-도구 종료 → worktree 정리 → 삭제). 웹 UI 의 삭제와 같은 뜻이며, 잔여물이 있으면 보고한다.
-graph 는 멤버·메시지 간선·타임라인을 낸다 — 대시보드가 그리는 그것이다.
-"#;
-
 /// `otterctlStatusHelp` (otterctl_status.go)
 pub(crate) const OTTERCTL_STATUS_HELP: &str = r#"otterctl status — 도구에서 도는 에이전트의 현재 상태
 
 사용법:
-  otterctl status (--at <uuid> | --member <uuid>) [--json]
+  otterctl status [--at <uuid>] [--json]
 
   --at <uuid>, -l <uuid>   대상 도구. 생략 시 현재 셸이 속한 도구.
-  --member <uuid>          Run 멤버로 지목한다. 헤드리스 멤버는 탭 uuid 가 없으므로
-                           이것이 유일한 지목 수단이다. --at 과 배타 (wait 와 같다).
   --json                   서버 응답 JSON 을 그대로 낸다.
 
 state 는 에이전트 훅이 보고한 값이다:
@@ -460,22 +333,16 @@ quietMs 는 마지막 출력 이후 경과(ms)이며 -1 은 출력을 관측한 
 context 와 usage(모델·판·비용·맥락 상세·한도·effort 등)를 싣는다. 경로는 싣지 않는다.
 usage 가 있으면 셋째 줄에 model=  effort=  cost=$  rate=<창>:<%> 가 나온다.
 
-다른 에이전트는 --at <toolId|탭 uuid> 나 --member <member uuid> 로 지목한다.
-그 도구가 Run 멤버이면 첫 줄에 run_state=<Run 쪽 상태> 가 붙고(--json 은 member{id,state}),
-하위 노드를 띄우고 쉬는 이슈 트리 노드는 waiting-children 이다. state 는 훅 상태 그대로다.
+다른 에이전트는 --at <toolId|탭 uuid> 로 지목한다.
 "#;
 
 /// `otterctlWaitHelp` (otterctl_status.go)
 pub(crate) const OTTERCTL_WAIT_HELP: &str = r#"otterctl wait — 도구가 조건을 만족할 때까지 기다린다
 
 사용법:
-  otterctl wait (--at <uuid> | --member <uuid>) --for ready|done [--timeout-ms N] [--json]
+  otterctl wait [--at <uuid>] --for ready|done [--timeout-ms N] [--json]
 
   --at <uuid>, -l <uuid>   대상 도구. 생략 시 현재 셸이 속한 도구.
-  --member <uuid>          Run 멤버로 지목한다. 헤드리스 멤버는 탭 uuid 가 없으므로
-                           이것이 유일한 지목 수단이다. --at 과 배타.
-                           판정 근거는 --at 과 같다(훅 상태) — 화면 스크래핑에
-                           의존하지 않으므로 헤드리스에서도 그대로 성립한다.
   --for ready              지시를 받을 수 있는 상태가 될 때까지
   --for done               한 턴을 마쳤다고 보고할 때까지
   --timeout-ms N           기본 300000(5분), 상한 1800000(30분)
@@ -576,9 +443,6 @@ pub(crate) const OTTERCTL_WHO_AM_I_HELP: &str = r#"otterctl who-am-i — 현재 
   otterctl who-am-i          # 표준 KEY=VALUE 한 줄 (label/uuid/short/...)
   otterctl who-am-i --json   # /api/whoami 의 JSON 그대로 (compact 한 줄)
 
-열린 Run 의 멤버이면 글자 출력 끝에 member=<uuid> 가, --json 에 member{id,runId,role,tree?} 가
-붙는다. /otterminal:migration 은 이 값으로 승계 갈래(run succeed --self)를 고른다.
-
 같은 워크스페이스 내 다른 Claude/otterctl 호출에 자신을 식별할 때 uuid 컬럼을 사용한다.
 "#;
 
@@ -598,25 +462,4 @@ pub(crate) const OPEN_URL_HELP: &str = r#"open-url — URL 을 보고 있는 기
 워크스페이스를 원격 기기에서 보고 있으면 그 기기에 확인 팝업이 뜨고, 확인하면
 그쪽 브라우저에서 열린다. 서버와 같은 컴퓨터에서 보고 있으면 바로 열린다.
 OTTERMINAL_URL_OPEN=local|viewer 로 그 판정을 강제할 수 있다.
-"#;
-
-/// `otterctl issue --help` (ISSUE_TREE_CHAT_SRS FR-LIS-6).
-pub(crate) const OTTERCTL_ISSUE_HELP: &str = r#"otterctl issue — 로컬 이슈 폴더 (파일 하나가 이슈 하나)
-
-사용법:
-  otterctl issue init <폴더>                              # 폴더와 README.md(형식·상태 흐름)를 만든다
-  otterctl issue resolve <폴더>#<ID>                      # 로컬(local 폴더 ID 트리이름)인지 GitHub 인지 판정한다
-  otterctl issue tree [상태…] --dir <폴더>                # 트리를 찍는다(시작할 수 있는 todo 는 ready 로 보인다)
-  otterctl issue show <ID> --dir <폴더>                   # 이슈 하나
-  otterctl issue new <ID> <제목> [--deps a,b] --dir <폴더> # 하위 이슈 파일을 만든다(부모가 있어야 한다)
-  otterctl issue set <ID> [--status s] [--owner o] [--branch b] [--reason r] --dir <폴더>
-                                                          # blocked 는 --reason 이 있어야 한다
-  otterctl issue log <ID> ["<글>"] --dir <폴더>           # 글(없으면 stdin)을 진행 기록에 덧붙인다
-
---dir 을 빼면 부르는 탭의 Run 이 기록한 원본 폴더를 쓴다. 로컬 트리는
-  otterctl run start --objective <목적> --tree <별칭>:<ID> --issue-dir <폴더> [--mode tree|coord]
-로 연다. --mode coord 는 조정자가 일꾼을 띄우는 실행 방식이다(기본 tree).
-
-상태 흐름: todo → ready → in-progress → review → done, →blocked(이유), blocked → ready|in-progress, in-progress → split
-종료 코드: 0 성공 · 1 거절(형식·전이·없는 이슈) · 2 사용법
 "#;

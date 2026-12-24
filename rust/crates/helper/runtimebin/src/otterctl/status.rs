@@ -7,10 +7,9 @@ use otter_gocompat::{json, strconv};
 use otter_shared_apipath as apipath;
 use serde::Deserialize;
 
-use super::runhttp::run_get_within;
 use super::whoami::encode_query;
 use crate::argparse::ArgSpec;
-use crate::budgets::{CLIENT_SLACK, PREAMBLE_BUDGET, WAIT_DEFAULT_BUDGET};
+use crate::budgets::{CLIENT_SLACK, WAIT_DEFAULT_BUDGET};
 use crate::ctx::{Ctx, errf, outf};
 use crate::helptext::{OTTERCTL_STATUS_HELP, OTTERCTL_WAIT_HELP};
 use crate::http::{api_result, base_url, http_get_within, self_tool_id};
@@ -22,8 +21,6 @@ pub(crate) struct StatusFlags {
     pub cond: String,
     pub timeout_ms: i64,
     pub json_out: bool,
-    /// 멤버 uuid (FR-HLM-11). target 과 배타이며, 해석은 뒤에서 한다.
-    pub member: String,
 }
 
 pub(crate) fn parse_status_flags(
@@ -40,9 +37,9 @@ pub(crate) fn parse_status_flags(
             OTTERCTL_STATUS_HELP
         },
         vals: if want_cond {
-            &["--at", "-l", "--member", "--for", "--timeout-ms"]
+            &["--at", "-l", "--for", "--timeout-ms"]
         } else {
-            &["--at", "-l", "--member"]
+            &["--at", "-l"]
         },
         bools: &["--json"],
         ..Default::default()
@@ -51,7 +48,6 @@ pub(crate) fn parse_status_flags(
         let v = v.unwrap_or_default();
         match k {
             "--at" | "-l" => f.target = v.to_owned(),
-            "--member" => f.member = v.to_owned(),
             "--for" => f.cond = v.to_owned(),
             "--timeout-ms" => match parse_int64(v) {
                 Some(n) if n > 0 => f.timeout_ms = n,
@@ -72,25 +68,15 @@ pub(crate) fn parse_status_flags(
         );
         return (f, Some(2));
     }
-    // --at 과 --member 는 같은 질문에 대한 두 답이다 — 조용히 하나를 고르지 않는다.
-    if !f.member.is_empty() && !f.target.is_empty() {
+    if f.target.is_empty() {
+        f.target = self_tool_id(ctx.env);
+    }
+    if f.target.is_empty() {
         errf!(
             ctx,
-            "{cmd}: --at 과 --member 는 함께 쓸 수 없다 — 하나만 지정하라\n"
+            "{cmd}: 대상 도구를 알 수 없다 — --at <uuid> 를 지정하라\n"
         );
         return (f, Some(2));
-    }
-    if f.member.is_empty() {
-        if f.target.is_empty() {
-            f.target = self_tool_id(ctx.env);
-        }
-        if f.target.is_empty() {
-            errf!(
-                ctx,
-                "{cmd}: 대상 도구를 알 수 없다 — --at <uuid> 를 지정하라\n"
-            );
-            return (f, Some(2));
-        }
     }
     (f, None)
 }
@@ -98,40 +84,6 @@ pub(crate) fn parse_status_flags(
 /// Go `strconv.ParseInt(s, 10, 64)`.
 fn parse_int64(s: &str) -> Option<i64> {
     crate::argparse::atoi(s)
-}
-
-/// 멤버 uuid 를 그 도구 id 로 바꾼다. 도구 없는 멤버는 기다릴 대상이 없다.
-pub(crate) fn member_tool_id(ctx: &mut Ctx<'_>, member_id: &str) -> Result<String, i32> {
-    let q = encode_query(&[("member", member_id)]);
-    // 이 종단은 늦은 인수인계를 기다려 준다 (FR-RUN-4) — 그 상한만큼의 예산이다.
-    let raw = run_get_within(
-        ctx,
-        &format!("{}?{q}", apipath::RUNS_PREAMBLE),
-        PREAMBLE_BUDGET,
-    )?;
-    #[derive(Default, Deserialize)]
-    #[serde(default)]
-    struct Got {
-        #[serde(rename = "toolId")]
-        tool_id: String,
-        role: String,
-    }
-    let got = match json::unmarshal::<Got>(&raw) {
-        Ok(g) => g,
-        Err(e) => {
-            errf!(ctx, "otterctl: invalid member response: {e}\n");
-            return Err(1);
-        }
-    };
-    if got.tool_id.is_empty() {
-        errf!(
-            ctx,
-            "otterctl: 멤버 {member_id} (role={}) 에 도구가 없다\n",
-            got.role
-        );
-        return Err(1);
-    }
-    Ok(got.tool_id)
 }
 
 #[derive(Default, Deserialize)]
@@ -197,12 +149,6 @@ struct StatusLimit {
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct MemberState {
-    state: String,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
 struct StatusResp {
     #[serde(rename = "toolId")]
     tool_id: String,
@@ -216,7 +162,6 @@ struct StatusResp {
     quiet_ms: i64,
     context: Option<StatusContext>,
     usage: Option<Usage>,
-    member: Option<MemberState>,
     limits: Option<Vec<StatusLimit>>,
     interrupt: Option<StatusInterrupt>,
 }
@@ -233,15 +178,9 @@ fn f64_fixed(v: f64, prec: i32) -> String {
 }
 
 pub(crate) fn run_otterctl_status(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
-    let (mut f, stop) = parse_status_flags(ctx, "status", args, false);
+    let (f, stop) = parse_status_flags(ctx, "status", args, false);
     if let Some(code) = stop {
         return code;
-    }
-    if !f.member.is_empty() {
-        match member_tool_id(ctx, &f.member) {
-            Ok(t) => f.target = t,
-            Err(code) => return code,
-        }
     }
     let q = encode_query(&[("id", &f.target)]);
     let url = format!("{}{}?{q}", base_url(ctx.env), apipath::TOOLS_ACTIVITY_GET);
@@ -264,10 +203,6 @@ pub(crate) fn run_otterctl_status(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
             return 1;
         }
     };
-    let run_state = match &st.member {
-        Some(m) if !m.state.is_empty() => format!("  run_state={}", m.state),
-        _ => String::new(),
-    };
     let live = if st.live_unknown {
         "unknown".to_owned()
     } else {
@@ -280,7 +215,7 @@ pub(crate) fn run_otterctl_status(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         .unwrap_or_default();
     outf!(
         ctx,
-        "toolId={}  live={live}  state={}{run_state}{}{interrupted}  quietMs={}\n",
+        "toolId={}  live={live}  state={}{}{interrupted}  quietMs={}\n",
         st.tool_id,
         st.state,
         optional_fields(&st.tool, &st.detail),
@@ -373,16 +308,9 @@ fn usage_line(u: Option<&Usage>) -> String {
 }
 
 pub(crate) fn run_otterctl_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
-    let (mut f, stop) = parse_status_flags(ctx, "wait", args, true);
+    let (f, stop) = parse_status_flags(ctx, "wait", args, true);
     if let Some(code) = stop {
         return code;
-    }
-    // FR-HLM-11: 멤버 uuid 를 toolId 로 바꿔 두면 그 뒤는 --at 과 같은 경로다.
-    if !f.member.is_empty() {
-        match member_tool_id(ctx, &f.member) {
-            Ok(t) => f.target = t,
-            Err(code) => return code,
-        }
     }
     let timeout = f.timeout_ms.to_string();
     let mut q = vec![("id", f.target.as_str()), ("for", f.cond.as_str())];

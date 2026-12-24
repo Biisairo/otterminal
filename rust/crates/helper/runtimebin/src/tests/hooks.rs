@@ -18,8 +18,8 @@ use super::{TestServer, run_with};
 use crate::budgets::HOOK_BUDGET;
 use crate::ctx::{Ctx, Env};
 use crate::otterctl::hooks::{
-    USAGE_TAIL_MAX, run_otterctl_activity, run_otterctl_agent_context, run_otterctl_chat_wait,
-    run_otterctl_ctx_hook, transcript_size, transcript_usage,
+    run_otterctl_activity, run_otterctl_agent_context, run_otterctl_chat_wait,
+    run_otterctl_ctx_hook,
 };
 use crate::otterctl::notify::report_notify_activity;
 use crate::otterctl::statusline::{
@@ -29,7 +29,7 @@ use crate::otterctl::statusline::{
 
 const CANARY: &str = "CANARY-SECRET-DO-NOT-TRANSMIT";
 
-/// activity 와 컨텍스트 관측 두 종단을 함께 받는 가짜 서버다 (Go `startCapture`).
+/// activity 와 세션 보고 두 종단을 함께 받는 가짜 서버다 (Go `startCapture`).
 struct Capture {
     srv: TestServer,
     env: Env,
@@ -52,7 +52,7 @@ impl Capture {
         let (mut act, mut ctx) = (Vec::new(), Vec::new());
         for r in self.srv.requests() {
             let b = String::from_utf8_lossy(&r.body).into_owned();
-            if r.path() == apipath::RUNS_CONTEXT {
+            if r.path() == apipath::TOOLS_SESSION {
                 ctx.push(b);
             } else {
                 act.push(b);
@@ -63,16 +63,16 @@ impl Capture {
     fn activity(&self) -> Vec<String> {
         self.split().0
     }
-    fn context(&self) -> Vec<String> {
+    fn sessions(&self) -> Vec<String> {
         self.split().1
     }
     fn all(&self) -> String {
         let (a, c) = self.split();
         [a, c].concat().join("\n")
     }
-    fn last_context(&self) -> Value {
-        let c = self.context();
-        serde_json::from_str(c.last().expect("컨텍스트 관측이 전송되지 않았다")).unwrap()
+    fn last_session(&self) -> Value {
+        let c = self.sessions();
+        serde_json::from_str(c.last().expect("세션 보고가 전송되지 않았다")).unwrap()
     }
     fn activity_json(&self) -> Vec<Value> {
         self.activity()
@@ -93,18 +93,6 @@ fn write_transcript(dir: &Path, body: &str) -> String {
     let p = dir.join("transcript.jsonl");
     std::fs::write(&p, body).unwrap();
     p.to_string_lossy().into_owned()
-}
-
-fn assistant_line(model: &str, i: i64, w: i64, r: i64, o: i64, body: &str) -> String {
-    format!(
-        r#"{{"type":"assistant","message":{{"model":{},"content":[{{"type":"text","text":{}}}],"usage":{{"input_tokens":{i},"cache_creation_input_tokens":{w},"cache_read_input_tokens":{r},"output_tokens":{o}}}}}}}"#,
-        Value::from(model),
-        Value::from(body)
-    )
-}
-
-fn claude() -> &'static otter_shared_agentadapter::Adapter {
-    otter_shared_agentadapter::get("claude").unwrap()
 }
 
 // ---- activity ----
@@ -221,111 +209,43 @@ fn activity_report_omits_empty_bridge_fields() {
     }
 }
 
+/// RUN_REMOVAL_SRS FR-RIR-41
 #[test]
-fn report_context_sends_measured_tokens_and_model() {
+fn hook_reports_only_the_session_identity() {
     let dir = tempfile::tempdir().unwrap();
-    let path = write_transcript(
-        dir.path(),
-        &format!(
-            "{{\"type\":\"user\",\"message\":{{\"content\":\"{CANARY}\"}}}}\n{}\n",
-            assistant_line("claude-opus-5[1m]", 2, 100, 400000, 50, CANARY)
-        ),
-    );
-    let cap = Capture::new("tool-1");
-    let stdin = hook(
-        json!({"hook_event_name": "PostToolUse", "tool_name": "Bash",
-        "session_id": "s-1", "transcript_path": path}),
-    );
-    assert_eq!(cap.activity_hook("claude", &stdin).0, 0);
-    assert!(!cap.all().contains(CANARY), "{}", cap.all());
-    let got = cap.last_context();
-    assert_eq!(got["tokens"], json!(400102));
-    assert_eq!(got["model"], json!("claude-opus-5[1m]"));
-}
-
-#[test]
-fn report_context_never_sends_transcript_content() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = write_transcript(
-        dir.path(),
-        &format!(
-            "{{\"role\":\"user\",\"text\":\"{CANARY}\"}}\n{{\"role\":\"assistant\",\"text\":\"{CANARY} again\"}}\n"
-        ),
-    );
+    let path = write_transcript(dir.path(), &format!("{{\"text\":\"{CANARY}\"}}\n"));
     let cap = Capture::new("tool-1");
     let stdin = hook(json!({"hook_event_name": "PreToolUse", "tool_name": "Bash",
         "tool_input": {"command": "ls"}, "session_id": "s-1", "transcript_path": path}));
     assert_eq!(cap.activity_hook("claude", &stdin).0, 0);
-    let all = cap.all();
-    assert!(!all.contains(CANARY), "{all}");
-    assert!(all.contains(r#""transcriptPath":"#), "{all}");
-    let got = cap.last_context();
-    assert_eq!(got["toolId"], json!("tool-1"));
-    let size = std::fs::metadata(&path).unwrap().len();
-    assert_eq!(got["bytes"], json!(size));
-    assert_eq!(got["sessionId"], json!("s-1"));
-    assert!(
-        got.get("tokens").is_none() && got.get("model").is_none(),
-        "{got}"
+    assert!(!cap.all().contains(CANARY), "{}", cap.all());
+    assert_eq!(cap.sessions().len(), 1);
+    assert_eq!(
+        cap.last_session(),
+        json!({"toolId": "tool-1", "agent": "claude", "sessionId": "s-1"})
     );
-    assert!(got.get("compacted").is_none(), "{got}");
 }
 
 #[test]
-fn report_context_pre_compact_travels_without_transcript() {
-    let cap = Capture::new("tool-1");
-    cap.activity_hook("claude", r#"{"hook_event_name":"PreCompact"}"#);
-    let got = cap.last_context();
-    assert_eq!(got["compacted"], json!(true));
-    assert!(got.get("bytes").is_none(), "{got}");
-}
-
-#[test]
-fn report_context_silent_when_there_is_no_signal() {
+fn hook_without_a_session_reports_no_identity() {
     let cap = Capture::new("tool-1");
     cap.activity_hook("claude", r#"{"hook_event_name":"Stop"}"#);
+    cap.activity_hook("claude", r#"{"hook_event_name":"PreCompact"}"#);
     cap.activity_hook("codex", r#"{"type":"agent-turn-complete"}"#);
-    let (a, c) = cap.split();
-    assert_eq!((a.len(), c.len()), (2, 0));
+    assert!(cap.sessions().is_empty(), "{:?}", cap.sessions());
 }
 
 #[test]
-fn report_context_stat_failure_does_not_break_activity() {
-    let dir = tempfile::tempdir().unwrap();
-    let missing = dir.path().join("없는파일.jsonl");
-    let cap = Capture::new("tool-1");
-    let stdin = hook(json!({"hook_event_name": "PreToolUse", "tool_name": "Bash",
-        "transcript_path": missing.to_str().unwrap()}));
-    assert_eq!(cap.activity_hook("claude", &stdin).0, 0);
-    assert_eq!(cap.activity().len(), 1);
-    assert!(cap.last_context().get("bytes").is_none());
-}
-
-#[test]
-fn transcript_size_stats_only() {
-    let dir = tempfile::tempdir().unwrap();
-    let body = "{\"a\":1}\n{\"b\":2}\n";
-    let p = write_transcript(dir.path(), body);
-    assert_eq!(transcript_size(&p), Some(body.len() as u64));
-    assert_eq!(transcript_size(""), None);
-    assert_eq!(transcript_size(dir.path().to_str().unwrap()), None);
-    assert_eq!(
-        transcript_size(dir.path().join("없다").to_str().unwrap()),
-        None
-    );
-}
-
-#[test]
-fn report_context_session_start_carries_identity_without_transcript() {
+fn session_start_carries_identity_in_both_reports() {
     let cap = Capture::new("tool-1");
     cap.activity_hook(
         "claude",
         r#"{"hook_event_name":"SessionStart","session_id":"sess-abc","source":"startup"}"#,
     );
-    let got = cap.last_context();
-    assert_eq!(got["sessionId"], json!("sess-abc"));
-    assert_eq!(got["agent"], json!("claude"));
-    assert!(got.get("transcriptPath").is_none() && got.get("bytes").is_none());
+    assert_eq!(
+        cap.last_session(),
+        json!({"toolId": "tool-1", "agent": "claude", "sessionId": "sess-abc"})
+    );
     let m = cap.activity_json();
     let last = m.last().expect("활동 보고가 전송되지 않았다");
     assert_eq!(last["sessionId"], json!("sess-abc"));
@@ -344,87 +264,6 @@ fn activity_body_omits_empty_session() {
             .is_none()
     );
 }
-
-// ---- 전사본 사용량 ----
-
-fn write_lines(dir: &Path, lines: &[String]) -> String {
-    write_transcript(dir, &(lines.join("\n") + "\n"))
-}
-
-#[test]
-fn transcript_usage_sums_input_side() {
-    let d = tempfile::tempdir().unwrap();
-    let p = write_lines(
-        d.path(),
-        &[assistant_line(
-            "claude-opus-5",
-            2,
-            1570,
-            200613,
-            840,
-            "본문",
-        )],
-    );
-    let u = transcript_usage(claude(), &p).unwrap();
-    assert_eq!(u.tokens, 2 + 1570 + 200613);
-    assert_eq!(u.model, "claude-opus-5");
-}
-
-#[test]
-fn transcript_usage_picks_last_line() {
-    let d = tempfile::tempdir().unwrap();
-    let p = write_lines(
-        d.path(),
-        &[
-            assistant_line("claude-opus-5", 1, 0, 1000, 5, "예전"),
-            r#"{"type":"user","message":{"content":"사용자 줄에는 usage 가 없다"}}"#.to_owned(),
-            assistant_line("claude-opus-5[1m]", 1, 0, 480000, 7, "지금"),
-        ],
-    );
-    let u = transcript_usage(claude(), &p).unwrap();
-    assert_eq!(u.tokens, 1 + 480000);
-    assert_eq!(u.model, "claude-opus-5[1m]");
-}
-
-#[test]
-fn transcript_usage_unknown_when_absent() {
-    let d = tempfile::tempdir().unwrap();
-    let p = write_lines(
-        d.path(),
-        &[r#"{"type":"user","message":{"content":"안녕"}}"#.to_owned()],
-    );
-    assert!(transcript_usage(claude(), &p).is_none());
-    assert!(transcript_usage(claude(), "").is_none());
-    assert!(transcript_usage(claude(), d.path().join("없다.jsonl").to_str().unwrap()).is_none());
-}
-
-#[test]
-fn transcript_usage_reads_only_tail() {
-    let d = tempfile::tempdir().unwrap();
-    let pad = "x".repeat(USAGE_TAIL_MAX as usize);
-    let p = write_lines(
-        d.path(),
-        &[
-            assistant_line("claude-opus-5", 9, 9, 9, 9, &pad),
-            assistant_line("claude-opus-5", 1, 2, 3, 4, "끝"),
-        ],
-    );
-    assert!(std::fs::metadata(&p).unwrap().len() > USAGE_TAIL_MAX);
-    assert_eq!(transcript_usage(claude(), &p).unwrap().tokens, 1 + 2 + 3);
-}
-
-#[test]
-fn transcript_usage_carries_no_content() {
-    let d = tempfile::tempdir().unwrap();
-    let p = write_lines(
-        d.path(),
-        &[assistant_line("claude-opus-5", 1, 2, 3, 4, CANARY)],
-    );
-    let u = transcript_usage(claude(), &p).unwrap();
-    assert!(!u.model.contains(CANARY));
-}
-
-// ---- 서브에이전트 활동 ----
 
 #[test]
 fn subagent_tool_hook_sends_one_sub_report() {
@@ -521,13 +360,10 @@ fn agent_context_output_matches_go_bytes() {
 }
 
 #[test]
-fn agent_context_session_start_carries_identity() {
-    let cap = Capture::new("tool-ctx");
+fn agent_context_session_start_carries_identity_only() {
     let dir = tempfile::tempdir().unwrap();
-    let tp = write_transcript(
-        dir.path(),
-        "{\"type\":\"user\",\"message\":{\"content\":\"x\"}}\n",
-    );
+    let tp = write_transcript(dir.path(), &format!("{{\"text\":\"{CANARY}\"}}\n"));
+    let cap = Capture::new("tool-ctx");
     let (code, out) = agent_context(
         &cap,
         &hook(
@@ -537,34 +373,11 @@ fn agent_context_session_start_carries_identity() {
     );
     assert_eq!(code, 0);
     assert!(out.contains("additionalContext"), "{out}");
-    let got = cap.context();
-    assert_eq!(got.len(), 1, "{got:?}");
-    for want in [
-        r#""sessionId":"s-start""#,
-        r#""toolId":"tool-ctx""#,
-        r#""agent":"claude""#,
-        r#""transcriptPath":"#,
-    ] {
-        assert!(got[0].contains(want), "{want}: {}", got[0]);
-    }
-    assert!(!got[0].contains(r#""/tmp""#), "{}", got[0]);
-}
-
-#[test]
-fn agent_context_sends_path_not_content() {
-    let dir = tempfile::tempdir().unwrap();
-    let tp = write_transcript(
-        dir.path(),
-        &format!("{{\"type\":\"user\",\"message\":{{\"content\":\"{CANARY}\"}}}}\n"),
+    assert_eq!(cap.sessions().len(), 1);
+    assert_eq!(
+        cap.last_session(),
+        json!({"toolId": "tool-ctx", "agent": "claude", "sessionId": "s-start"})
     );
-    let cap = Capture::new("tool-ctx");
-    agent_context(
-        &cap,
-        &hook(
-            json!({"hook_event_name": "SessionStart", "session_id": "s-start", "transcript_path": tp}),
-        ),
-    );
-    assert_eq!(cap.last_context()["transcriptPath"], json!(tp));
     assert!(!cap.all().contains(CANARY));
 }
 
@@ -572,7 +385,7 @@ fn agent_context_sends_path_not_content() {
 fn agent_context_no_identity_is_silent() {
     let cap = Capture::new("tool-ctx");
     let (_, out) = agent_context(&cap, r#"{"hook_event_name":"SessionStart"}"#);
-    assert!(cap.context().is_empty());
+    assert!(cap.sessions().is_empty());
     assert!(out.contains("additionalContext"), "{out}");
 }
 
@@ -1062,7 +875,7 @@ fn post_report_socket_hangs_stays_within_budget() {
 }
 
 #[test]
-fn activity_via_socket_keeps_context_on_http() {
+fn activity_via_socket_keeps_session_on_http() {
     let srv = TestServer::fixed(200, r#"{"ok":true}"#);
     let sock = start_report_sock(Some("{\"ok\":true}\n"));
     let env = sock.env(&srv, "t1");
@@ -1077,7 +890,7 @@ fn activity_via_socket_keeps_context_on_http() {
     assert_eq!(got.len(), 1);
     assert_eq!(got[0].method, agentrec::METHOD_ACTIVITY);
     let paths: Vec<String> = srv.requests().iter().map(|r| r.path().to_owned()).collect();
-    assert_eq!(paths, [apipath::RUNS_CONTEXT]);
+    assert_eq!(paths, [apipath::TOOLS_SESSION]);
 }
 
 #[test]

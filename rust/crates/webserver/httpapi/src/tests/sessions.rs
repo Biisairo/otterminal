@@ -12,7 +12,7 @@ use super::support::*;
 use crate::Server;
 use crate::runs_recover::*;
 
-const CONTEXT: &str = "/api/runs/context";
+const SESSION: &str = "/api/tools/session";
 const RESUME: &str = "/api/tools/session/resume";
 const S1: &str = "11111111-1111-4111-8111-111111111111";
 const S2: &str = "22222222-2222-4222-8222-222222222222";
@@ -56,7 +56,7 @@ async fn send(srv: &Arc<Server>, target: &str, body: &Value) -> (u16, Value) {
 
 async fn began(srv: &Arc<Server>, tool: &str, id: &str) -> (u16, Value) {
     let body = json!({"toolId": tool, "sessionId": id, "agent": "claude"});
-    send(srv, CONTEXT, &body).await
+    send(srv, SESSION, &body).await
 }
 
 async fn off<T: Send + 'static>(
@@ -97,17 +97,17 @@ fn told(v: &Value) -> Vec<(&str, &str, &str)> {
 }
 
 #[tokio::test]
-async fn a_session_outside_any_run_is_kept_and_the_answer_is_the_same() {
+async fn a_reported_session_is_kept() {
     let env = seated(run_env(true, |_| {}));
     let (status, out) = began(&env.srv, "tool-a", S1).await;
-    assert_eq!((status, out), (200, json!({"observed": false})));
+    assert_eq!((status, out), (200, json!({"ok": true})));
     assert_eq!(kept(&env.srv, "tool-a"), Some((S1.to_owned(), false)));
 }
 
 #[tokio::test]
 async fn a_session_is_kept_even_without_a_run_store() {
     let env = seated(run_env(false, |_| {}));
-    assert_eq!(began(&env.srv, "tool-a", S1).await.0, 503);
+    assert_eq!(began(&env.srv, "tool-a", S1).await.0, 200);
     assert_eq!(kept(&env.srv, "tool-a"), Some((S1.to_owned(), false)));
 }
 
@@ -115,7 +115,7 @@ async fn a_session_is_kept_even_without_a_run_store() {
 async fn a_disk_that_refuses_is_not_the_hooks_problem() {
     let env = run_env(true, |_| {});
     let (status, out) = began(&env.srv, "tool-a", S1).await;
-    assert_eq!((status, out), (200, json!({"observed": false})));
+    assert_eq!((status, out), (200, json!({"ok": true})));
     assert_eq!(kept(&env.srv, "tool-a"), None);
 }
 
@@ -123,13 +123,14 @@ async fn a_disk_that_refuses_is_not_the_hooks_problem() {
 async fn a_report_that_names_no_session_or_agent_is_not_kept() {
     let env = seated(run_env(true, |_| {}));
     for body in [
-        json!({"toolId": "tool-a", "bytes": 5}),
+        json!({"toolId": "tool-a"}),
         json!({"toolId": "tool-a", "sessionId": S1}),
         json!({"toolId": "tool-a", "sessionId": "x; ls", "agent": "claude"}),
-        json!({"sessionId": S1, "agent": "claude"}),
     ] {
-        assert_eq!(send(&env.srv, CONTEXT, &body).await.0, 200, "{body}");
+        assert_eq!(send(&env.srv, SESSION, &body).await.0, 200, "{body}");
     }
+    let body = json!({"sessionId": S1, "agent": "claude"});
+    assert_eq!(send(&env.srv, SESSION, &body).await.0, 400);
     assert_eq!(env.srv.sessions.all(), []);
 }
 

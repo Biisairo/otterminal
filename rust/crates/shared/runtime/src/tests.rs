@@ -159,7 +159,6 @@ fn install_modes_and_layout() {
         ("agent-hooks/omp-activity.mjs", 0o644),
         ("agent-hooks/omp-member.yml", 0o644),
         ("agent-plugin/.claude-plugin/plugin.json", 0o644),
-        ("agent-plugin/commands/issue-tree.md", 0o644),
         ("agent-plugin/commands/migration.md", 0o644),
         ("agent-plugin/hooks/hooks.json", 0o644),
         ("agent-memory/CLAUDE.md", 0o644),
@@ -216,8 +215,9 @@ fn umask() -> u32 {
 fn install_overwrites_and_prunes_plugin_tree() {
     let (_r, bin, exe) = installed();
     let plugin = agent_plugin_dir(&bin);
-    fs::write(plugin.join("commands/issue-tree.md"), "stale").unwrap();
+    fs::write(plugin.join("commands/migration.md"), "stale").unwrap();
     let stale = [
+        "commands/issue-tree.md",
         "skills/team/scripts/build_prompt.py",
         "skills/team/references/prompt.md",
         "skills/gone/SKILL.md",
@@ -231,13 +231,14 @@ fn install_overwrites_and_prunes_plugin_tree() {
     fs::write(agent_memory_dir(&bin).join("extra.md"), "x").unwrap();
     install_with(&bin, &exe).unwrap();
     assert_ne!(
-        fs::read(plugin.join("commands/issue-tree.md")).unwrap(),
+        fs::read(plugin.join("commands/migration.md")).unwrap(),
         b"stale"
     );
     assert!(!plugin.join("skills").exists());
+    assert!(!plugin.join("commands/issue-tree.md").exists());
     assert!(!agent_memory_dir(&bin).join("extra.md").exists());
     for rel in [
-        "commands/issue-tree.md",
+        "commands/migration.md",
         ".claude-plugin/plugin.json",
         "hooks/hooks.json",
     ] {
@@ -598,105 +599,39 @@ fn reaps_legacy_control_helper() {
     assert!(helper_path(&bin, "otterctl").exists());
 }
 
-/// ISSUE_TREE_CHAT_SRS FR-LIS-1·2·9~15·18 (TC-ITH-17 의 문장 확인): 명령 문서가 네 조합과 로컬·coord 절차를 싣는다.
-/// 프리앰블(`domain/run`)이 가리키는 절 이름(「로컬 이슈」·「일꾼 규칙」)도 여기 있어야 한다.
+/// RUN_REMOVAL_SRS TC-RIR-2 (FR-RIR-4~6)
 #[test]
-fn issue_tree_doc_covers_local_and_coord() {
-    let doc = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/agentplugin/commands/issue-tree.md"),
-    )
-    .unwrap();
-    let hint = doc
-        .lines()
-        .find(|l| l.starts_with("argument-hint:"))
-        .unwrap();
-    for w in ["<폴더>#<ID>", "--mode tree|coord"] {
-        assert!(hint.contains(w), "argument-hint: {w}");
+fn agent_docs_know_only_todo_delegate() {
+    assert!(
+        crate::assets::ASSETS
+            .iter()
+            .all(|a| !a.path.contains("issue-tree"))
+    );
+    let read = |rel: &str| {
+        fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("assets")
+                .join(rel),
+        )
+        .unwrap()
+    };
+    let memory = read("agentmemory/CLAUDE.md");
+    let migration = read("agentplugin/commands/migration.md");
+    for doc in [&memory, &migration] {
+        for gone in [
+            "issue-tree",
+            "이슈 트리",
+            "otterctl run",
+            "otterctl issue",
+            "member",
+            "멤버",
+            "Run",
+        ] {
+            assert!(!doc.contains(gone), "{gone}");
+        }
     }
-    for w in [
-        "## 보관 방식과 실행 방식",
-        "otterctl issue resolve",
-        "github + tree",
-        "github + coord",
-        "local + tree",
-        "local + coord",
-        "## 로컬 이슈",
-        "otterctl issue show",
-        "otterctl issue tree",
-        "otterctl issue new",
-        "otterctl issue log",
-        "--status blocked --reason",
-        "--issue-dir",
-        "<별칭>:<ID>",
-        "## 조정자 절차",
-        "--mode coord",
-        "git worktree add",
-        "<별칭>/<ID>",
-        "--no-ff",
-        "rust/target/debug/incremental",
-        "df -h",
-        "blockedBy",
-        "## 일꾼 규칙",
-        "상태는 원본 폴더만",
-        "시험을 먼저",
-        "문서와 코드가 다르면",
-        "--status split",
-        "다른 에이전트를 띄우지 않는다",
-        "커밋이 막히면",
-    ] {
-        assert!(doc.contains(w), "issue-tree.md 에 없음: {w}");
-    }
-}
-
-/// ISSUE_TREE_CHAT_SRS FR-ITR-1·4~10 (TC-ITH-17 의 문장 확인): 트리 방에서 상대를 call 로 불러 주고받는다.
-/// CHAT_COLLAB_SRS FR-CCB-42 (D-CLS-21): 주고받은 글을 응답에 옮기지 않는다.
-#[test]
-fn issue_tree_doc_covers_tree_room() {
-    let doc = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/agentplugin/commands/issue-tree.md"),
-    )
-    .unwrap();
-    for w in [
-        "## 트리 방",
-        "chat_create",
-        "--chat-room",
-        "chat_send",
-        r#"call=["user"]"#,
-        "결정: <내용> (터미널에서|채팅에서)",
-        "터미널 응답에 옮겨 적지 않는다",
-        "아무것도 하지 않고 턴을 끝낸다",
-        "chat_leave",
-        "promptFile",
-    ] {
-        assert!(doc.contains(w), "issue-tree.md 에 없음: {w}");
-    }
-    for w in ["보냄 →", "받음 ←", "응답에도"] {
-        assert!(!doc.contains(w), "issue-tree.md 에 옛 문장이 남았다: {w}");
-    }
-}
-
-#[test]
-fn issue_tree_doc_one_run_with_branch_members() {
-    let doc = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/agentplugin/commands/issue-tree.md"),
-    )
-    .unwrap();
-    for w in [
-        "--isolation per-branch",
-        "--parallel --branch",
-        "otterctl run close-branch --member",
-        "cd '<run member 가 낸 worktree>'",
-    ] {
-        assert!(doc.contains(w), "issue-tree.md 에 없음: {w}");
-    }
-    for w in [
-        "#<루트> --branch",
-        "가지 Run 부터",
-        "| 새 Run (아래) |",
-        "--isolation per-run",
-    ] {
-        assert!(!doc.contains(w), "issue-tree.md 에 옛 문장이 남았다: {w}");
-    }
+    assert!(memory.contains("otterctl todo delegate"));
+    assert!(migration.contains("otterctl todo hand-over --to <새 탭 toolId>"));
 }
 
 #[test]

@@ -34,10 +34,6 @@
   code=1
   stdout=""
   stderr="{\"error\":\"boom\"}\n"
-500 "{\"error\":\"boom\"}" ["run" "status" "--run" "r1"]
-  code=1
-  stdout=""
-  stderr="dmctl run: boom (500)\n"
 502 "raw body" ["who-am-i"]
   code=1
   stdout=""
@@ -74,10 +70,6 @@
   code=1
   stdout=""
   stderr="raw body\n"
-502 "raw body" ["run" "status" "--run" "r1"]
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs?id=r1 returned status 502: raw body\n"
 400 "" ["who-am-i"]
   code=1
   stdout=""
@@ -114,10 +106,6 @@
   code=1
   stdout=""
   stderr="\n"
-400 "" ["run" "status" "--run" "r1"]
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs?id=r1 returned status 400: \n"
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" ["who-am-i"]
   code=1
   stdout=""
@@ -154,10 +142,6 @@
   code=1
   stdout=""
   stderr="{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}\n"
-409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" ["run" "status" "--run" "r1"]
-  code=1
-  stdout=""
-  stderr="dmctl run: conflict (409)\n  d\n"
 200 "{\"delivered\":0}" ["who-am-i"]
   code=0
   stdout="  label=  toolId=  shellPid=0  window=\"\"  tab=\"\"\n"
@@ -194,10 +178,6 @@
   code=1
   stdout="{\"delivered\":0}\n"
   stderr="dmctl: 구독 중인 브라우저가 없습니다 — 페이지를 새로고침하세요\n"
-200 "{\"delivered\":0}" ["run" "status" "--run" "r1"]
-  code=0
-  stdout="run=  short=  state=  projection=  isolation=  members=0  objective=\n"
-  stderr=""
 200 "{\"delivered\":1,\"timedOut\":true}" ["who-am-i"]
   code=0
   stdout="  label=  toolId=  shellPid=0  window=\"\"  tab=\"\"\n"
@@ -234,7 +214,3 @@
   code=1
   stdout="{\"delivered\":1,\"timedOut\":true}\n"
   stderr="dmctl: 브라우저가 결과를 답하지 않았습니다 — 만들어지지 않았을 수 있습니다. list-workspace 로 확인하세요\n"
-200 "{\"delivered\":1,\"timedOut\":true}" ["run" "status" "--run" "r1"]
-  code=0
-  stdout="run=  short=  state=  projection=  isolation=  members=0  objective=\n"
-  stderr=""

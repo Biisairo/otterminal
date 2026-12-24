@@ -32,7 +32,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `otterctl tool-up` / `tool-down` / `tool-left` / `tool-right` | 방향키식 분할 칸 포커스 이동 (action 은 `paneUp`/`paneDown`/`paneLeft`/`paneRight`) |
 | `otterctl rename-tab --at <uuid> <이름>` | 탭 표시 이름 변경 (예: 팀 도구에 역할명). 포커스 무영향. `--name <이름>` 플래그도 동등 |
 | `otterctl rename-window --at <uuid> <이름>` | 그 탭이 **속한 창**의 이름 변경. 포커스 무영향 |
-| `otterctl new-group --name <이름> [--tree <owner/repo#N>]` | 빈 window 그룹을 만들고 그룹 uuid 를 낸다(`newGroups`). `--tree` 는 이슈 트리 표지 — 같은 표지의 그룹은 하나뿐이다 |
+| `otterctl new-group --name <이름>` | 빈 window 그룹을 만들고 그룹 uuid 를 낸다(`newGroups`). |
 | `otterctl rename-group --at <그룹> <이름>` | 그룹 이름 바꾸기 |
 | `otterctl delete-group --at <그룹>` | 그룹 지우기. window 는 닫지 않고 그룹 밖으로 풀어 둔다 |
 | `otterctl list-groups [--json]` | 빈 그룹까지 포함한 그룹 목록. `index` 는 최상위 목록 안 자리(빈 그룹은 0), `windows` 는 window 수 |
@@ -53,8 +53,8 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `otterctl read-output [--at <uuid>] [--bytes N]` | 같은 자리를 **raw 바이트**로 읽습니다 — ANSI 를 포함합니다 (기본 8192바이트). 색·커서 이동까지 봐야 할 때만 쓰세요 |
 | `otterctl send-input --at <uuid> [--execute] <텍스트>` | 그 도구의 **셸에 입력**을 넣습니다. `--execute` 면 Enter 까지 칩니다. 텍스트 자리에 `-` 를 주거나 생략하면 stdin 을 읽습니다 |
 | `otterctl msg --to <uuid> [--from <uuid>] <메시지>` | 그 도구의 **에이전트에게** 신뢰 엔벨로프로 메시지를 보냅니다. `send-input` 과 다릅니다 — 이쪽은 상대가 에이전트임을 전제하고 봉투를 씌웁니다. 상대의 턴이 중단된 상태면 `전달 보류` 를 알리고, 다음 턴이 끝난 뒤 전달합니다. `--to <노드>/<uuid>` 는 짝맞춘 다른 노드의 에이전트이며 원격 엔벨로프로 들어갑니다 |
-| `otterctl status [--at <uuid> \| --member <uuid>] [--json]` | 그 도구의 에이전트 상태(`idle`/`working`/`waiting`/`done`). Esc 등으로 턴이 중단됐으면 `interrupted=<누가>/<이유>` 가 붙는다. `--member` 는 헤드리스 멤버를 지목한다 (`wait` 와 같다). 계정 한도가 관측됐으면 창마다 `claude 5h 34% (resets in 2h 0m)` 꼴의 줄이 더해진다. 데몬이 잠시 답하지 못해 도구의 생존을 모르면 `live=unknown` 으로 쓴다(`--json` 은 `live:false`, `liveUnknown:true`). 죽었다는 뜻이 아니다 |
-| `otterctl wait [--at <uuid> \| --member <uuid>] --for ready\|done [--timeout-ms N]` | 그 상태가 될 때까지 기다립니다. 서버가 long-poll 로 잡아 주므로 폴링 루프를 짜지 마세요. `done` 을 기다리는 중에 턴이 중단되면 `interrupted` 로 6 을 내고 곧바로 끝납니다. 도구가 사라졌다고 확인되면 `gone` 으로 1 을 내고 끝납니다. 생존을 모르는 동안에는 `gone` 으로 끝내지 않고 계속 기다립니다 |
+| `otterctl status [--at <uuid>] [--json]` | 그 도구의 에이전트 상태(`idle`/`working`/`waiting`/`done`). Esc 등으로 턴이 중단됐으면 `interrupted=<누가>/<이유>` 가 붙는다. 계정 한도가 관측됐으면 창마다 `claude 5h 34% (resets in 2h 0m)` 꼴의 줄이 더해진다. 데몬이 잠시 답하지 못해 도구의 생존을 모르면 `live=unknown` 으로 쓴다(`--json` 은 `live:false`, `liveUnknown:true`). 죽었다는 뜻이 아니다 |
+| `otterctl wait [--at <uuid>] --for ready\|done [--timeout-ms N]` | 그 상태가 될 때까지 기다립니다. 서버가 long-poll 로 잡아 주므로 폴링 루프를 짜지 마세요. `done` 을 기다리는 중에 턴이 중단되면 `interrupted` 로 6 을 내고 곧바로 끝납니다. 도구가 사라졌다고 확인되면 `gone` 으로 1 을 내고 끝납니다. 생존을 모르는 동안에는 `gone` 으로 끝내지 않고 계속 기다립니다 |
 | `otterctl session resume (--at <uuid> \| --all) [--force] [--json]` | 데몬이나 PC 가 꺼졌다 켜져 **빈 셸이 된 탭**에서 마지막 에이전트 세션을 이어 엽니다(claude·omp). `--all` 은 끊긴 세션을 모두 열고, 사용자가 끝낸 세션은 건너뜁니다. 대상마다 `resumed`·`skipped <사유>`·`failed <사유>` 한 줄을 냅니다. 세션이 이미 돌거나 셸에서 다른 프로그램이 돌면 `--force` 여도 건너뜁니다. 셸을 판정하지 못하면(`unknown`) 화면을 확인한 뒤 `--at` 과 `--force` 로 하나씩 엽니다. 이어 연 것이 있으면 종료 코드 0, 없으면 1, 요청 오류는 2 입니다 |
 | `otterctl todo [list\|add\|edit\|move\|remove\|hand-over\|auto\|delegate] …` | 에이전트마다 하나인 **할 일 목록**(Todo)을 읽고 고칩니다. `--at` 이 없으면 이 탭의 목록이고, 출력은 언제나 지금 목록의 JSON 입니다. `edit`·`remove` 에는 읽은 항목의 `--rev` 가 필요합니다. 그사이 다른 이가 고쳤으면 `stale_item` 과 지금 목록을 내고 1 로 끝납니다. 다른 탭의 목록을 고치면 그 탭의 에이전트에게 사용자의 지시와 같은 무게로 전하고, 누가 고쳤는지 함께 알립니다. `hand-over --to <uuid>` 는 목록을 다음 세션의 탭으로 옮깁니다. `claude` 의 턴이 정상으로 끝났을 때 할 수 있는 항목이 남아 있으면 이어서 진행하게 합니다. `auto off` 가 이 자동 진행을 끄고 `auto on` 이 다시 켭니다. 이어 간 턴에서 목록이 세 번 이어서 그대로면 스스로 멈추고 알람을 냅니다. `delegate <id> --rev <N> [--cwd <폴더>]` 는 자기 칸에 새 탭을 열어 `claude` 를 띄우고 그 항목을 맡깁니다. 맡은 쪽이 끝내거나 막히거나 사라지면 결과가 이 목록으로 돌아옵니다. `claude` 는 읽기와 고치기를 MCP 도구 `todo_*` 로도 합니다. `auto`·`delegate`·`hand-over` 는 이 명령에만 있습니다 |
 
@@ -89,27 +89,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `otterctl open-editor --at <uuid> [--name <이름>] <파일 절대경로>` | 그 분할 칸에 **편집기 탭**을 엽니다. 경로는 절대 경로여야 합니다 |
 | `otterctl open-url <url>` | **보고 있는 기기의 브라우저**로 엽니다. 서버가 도는 기계가 아닙니다 — 원격에서 쓰는 것이 이 제품의 기본 형태이기 때문입니다. 판정을 강제하려면 `OTTERMINAL_URL_OPEN=local\|viewer` |
 
-#### 오케스트레이션 실행 기록 — 누가 어느 Run 의 팀원인가
-
-| 명령 | 설명 |
-|------|------|
-| `otterctl run start --objective <목적> [--projection <p>] [--isolation <i>]` | Run 을 연다 |
-| `otterctl run member --run <uuid> --role <이름> --agent <id> --at <탭 uuid> [--brief -]` | 그 Run 에 팀원을 등록한다 |
-| `otterctl run launch --member <uuid> [--model <m>]` | 그 팀원의 **기동줄**(프리앰블 포함)을 낸다 |
-| `otterctl run report --outcome succeeded\|failed --summary <3문장>` | 자기 몫의 결과를 보고한다 |
-| `otterctl run status [--run <uuid>] [--json]` · `otterctl run list` | 조회. `--json` 이면 열린 Run 에 생존(`liveness`)이 실린다 — `open`(살아 있다)·`gone`(데몬이 답했는데 도구가 없다)·`unknown`(데몬이 답하지 못해 모른다) |
-| `otterctl issue init <폴더>` · `otterctl issue tree [상태…] --dir <폴더>` · `show`·`new`·`set`·`log` | 로컬 이슈 폴더(파일 하나가 이슈 하나)를 만들고 고친다. 상태 전이를 검사하고 잠금·원자적 쓰기로 고친다. 상세는 `otterctl issue --help` |
-| `otterctl run close --run <uuid> [--force] [--keep-worktrees] [--keep-tools]` | Run 을 닫고 탭과 worktree 를 정리한다. 서버는 otterctl 의 연결과 무관하게 정리를 끝까지 한다. otterctl 은 5분 20초까지 기다리고, 넘기면 `otterctl run status --run <id>` 로 결과를 보라고 알린다. worktree 의 경로와 브랜치가 모두 없으면 정리된 것으로 본다 |
-| `otterctl run close-branch --member <uuid>` | 이슈 트리의 가지 멤버(`run member --branch`) 하나를 정리한다. 부모가 그 가지 브랜치를 병합한 뒤 부른다. 서버가 병합을 확인하면 그 가지의 worktree·브랜치·탭·window 를 지운다. 병합되지 않았거나 dirty 면 아무것도 지우지 않고 사유를 내며 종료 코드 1 이다 |
-| `otterctl run delete --run <uuid>` | 레코드를 지운다 — close 와 달리 미보고 검사 없이 (웹 UI 의 삭제와 같다). 잔여물은 보고한다 |
-| `otterctl run coordinate --to <toolId>` | 이 세션이 조율하는 열린 Run 을 그 도구로 넘긴다(조율 migration). 넘긴 Run 이 없으면 `(조율하는 열린 Run 없음)` 을 낸다 |
-| `otterctl run recover --run <uuid> [--member <uuid> \| --coordinator] [--force] [--json]` | 데몬이 죽은 뒤 빈 셸이 된 조정자·팀원의 에이전트를 기록된 세션 id 로 재개한다(claude·omp). 대상마다 `resumed`·`skipped <사유>` 한 줄을 낸다. 세션이 이미 돌거나 셸에서 다른 프로그램이 돌면 건너뛴다. 셸을 판정하지 못하면(`unknown`) 건너뛰고, 화면을 확인한 뒤 `--member`·`--coordinator` 와 `--force` 로 하나씩 재개한다. 방금 재개한 도구는 15초 동안 `recovering` 으로 건너뛴다. 재개한 대상이 있으면 종료 코드 0, 없으면 1, 요청 오류(서버의 거절 포함)는 2 다. 웹의 Run 대시보드에도 같은 「복구」 버튼이 있다 |
-| `otterctl run room --run <uuid> --recreate [--json]` | 트리 Run 의 방이 데몬에 없으면 같은 이름·목적으로 다시 만들고, 그 트리의 Run 들이 새 방을 쓰게 하고, 조정자·팀원에게 새 방 id 를 알린다. 방이 살아 있으면 새로 만들지 않고 그렇다고 답한다. 성공하면 종료 코드 0, 요청 오류(서버의 거절 포함)는 2 다. 서버는 데몬에 다시 붙을 때 이 일을 스스로 하고, 실패하면 웹의 Run 화면에 경고와 「방 다시 만들기」 버튼이 선다 |
-| `otterctl run graph --run <uuid> [--json]` | 멤버·메시지 간선·타임라인 — 대시보드가 그리는 그것 |
-| `otterctl run tree --ref <owner/repo#N> [--json]` | 이슈 트리의 열린 노드를 사슬 순서로 — 대시보드의 「이슈 트리」 가 그리는 그것. `run start --tree <ref>` 로 연 Run 이 대상이다. 트리 하나는 Run 하나이고, 병렬 가지는 그 Run 의 가지 멤버다 |
-
-각 서브커맨드의 상세는 `otterctl run <서브커맨드> --help` 로 봅니다.
-이슈 트리를 따라 여러 에이전트를 세우는 절차는 `/otterminal:issue-tree` 명령에 있습니다.
+일을 나눠 여러 에이전트에게 맡길 때는 `otterctl todo delegate` 를 씁니다.
 
 #### 표준 라인 포맷 (list-workspace / who-am-i 공통)
 

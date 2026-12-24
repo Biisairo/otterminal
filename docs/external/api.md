@@ -204,6 +204,7 @@
 | POST | `/api/tools/usage` | `otterctl statusline` 이 보내는 도구별 사용량 `{toolId, usage}`. 허용 목록 밖의 필드는 저장하지 않는다(경로·본문 없음) |
 | POST | `/api/tools/subagents` | `otterctl prompt-link` 가 보내는 도구별 서브에이전트 목록 `{toolId, tasks}`. 보고마다 목록을 통째로 바꾼다. 허용 목록 밖의 필드(`label`·경로)는 저장하지 않는다. 작업 설명(`description`)은 저장한다. 그 탭의 mod 연결(`prompt-link`)이 있을 때만 활동 응답에 싣는다 |
 | GET | `/api/tools/session` | `?id=<탭 uuid 또는 toolId>` 그 탭에서 마지막으로 연 에이전트 세션. 응답은 `{toolId, agent, resumable, closed}` 다. `resumable` 은 이어 열 기록이 있는지, `closed` 는 사용자가 끝낸 세션인지다. 세션 id 는 싣지 않는다 |
+| POST | `/api/tools/session` | 에이전트 훅이 그 탭에서 도는 세션을 알린다. 본문은 `{toolId, agent, sessionId}` 이고 응답은 `{ok}` 다. 모르는 에이전트나 형식이 틀린 세션 id 는 적지 않는다. 도구를 알 수 없으면 400 이다 |
 | POST | `/api/tools/session/resume` | 빈 셸이 된 탭에서 마지막 세션을 이어 연다(`otterctl session resume`). 본문은 `{id, force?}` 또는 `{all: true}` 다. `all` 은 끝낸 세션을 빼고 차례로 연다. 응답은 `{results:[{toolId, agent, outcome, reason?, needsForce?}]}` 이고 `outcome`·`reason`·강제의 규칙은 `/api/runs/recover` 와 같다. 열린 Run 의 멤버면 그 멤버의 인자로 연다. `id` 와 `all` 을 함께 주거나 둘 다 없거나, `all` 에 `force` 를 주면 400 이다 |
 | GET | `/api/tools/inbox/wait` | 예전 깨움 훅의 자리다. 곧바로 `{ "messages": [] }` 로 답한다. 갱신 전에 뜬 세션의 훅이 되풀이해 묻지 않고 끝나게 한 판만 남긴다 |
 | GET | `/api/tools/prompt/wait?id=&link=` | 주입한 mod 의 연결(`otterctl prompt-link`)이 그 탭에 건넬 글을 **기다린다** (long-poll). 탭의 턴이 닫혀 있을 때 `{ offer: { id, text, asUser } }` 로 답한다. 앞 글의 결과가 오기 전에는 다음 글을 건네지 않는다. 다른 `link` 가 오면 앞의 연결은 `{ closed: true }` 로 끝나고 다시 이을 수 없다 |

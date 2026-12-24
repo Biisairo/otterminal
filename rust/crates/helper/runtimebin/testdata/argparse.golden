@@ -68,11 +68,11 @@ status []
   stderr=""
 status ["-h"]
   code=0 proceed=false f={}
-  stdout="<1622 bytes, sum 6c5ad04f>"
+  stdout="<1142 bytes, sum 45d1bc24>"
   stderr=""
 status ["--help"]
   code=0 proceed=false f={}
-  stdout="<1622 bytes, sum 6c5ad04f>"
+  stdout="<1142 bytes, sum 45d1bc24>"
   stderr=""
 status ["--json"]
   code=0 proceed=true f={target:self-tool jsonOut:true}
@@ -80,7 +80,7 @@ status ["--json"]
   stderr=""
 status ["--json" "-h" "--bogus"]
   code=0 proceed=false f={jsonOut:true}
-  stdout="<1622 bytes, sum 6c5ad04f>"
+  stdout="<1142 bytes, sum 45d1bc24>"
   stderr=""
 status ["--bogus" "-h"]
   code=2 proceed=false f={}
@@ -138,22 +138,6 @@ status ["--at=a=b"]
   code=0 proceed=true f={target:a=b}
   stdout=""
   stderr=""
-status ["--member"]
-  code=2 proceed=false f={}
-  stdout=""
-  stderr="status: flag --member requires value\n"
-status ["--member" "m1"]
-  code=0 proceed=true f={member:m1}
-  stdout=""
-  stderr=""
-status ["--member=m1"]
-  code=0 proceed=true f={member:m1}
-  stdout=""
-  stderr=""
-status ["--at" "t1" "--member" "m1"]
-  code=2 proceed=false f={target:t1 member:m1}
-  stdout=""
-  stderr="status: --at 과 --member 는 함께 쓸 수 없다 — 하나만 지정하라\n"
 status ["--at" "--json"]
   code=0 proceed=true f={target:--json}
   stdout=""
@@ -208,11 +192,11 @@ wait []
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
 wait ["-h"]
   code=0 proceed=false f={}
-  stdout="<1583 bytes, sum b6a141b0>"
+  stdout="<1178 bytes, sum 459a2621>"
   stderr=""
 wait ["--help"]
   code=0 proceed=false f={}
-  stdout="<1583 bytes, sum b6a141b0>"
+  stdout="<1178 bytes, sum 459a2621>"
   stderr=""
 wait ["--json"]
   code=2 proceed=false f={jsonOut:true}
@@ -220,7 +204,7 @@ wait ["--json"]
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
 wait ["--json" "-h" "--bogus"]
   code=0 proceed=false f={jsonOut:true}
-  stdout="<1583 bytes, sum b6a141b0>"
+  stdout="<1178 bytes, sum 459a2621>"
   stderr=""
 wait ["--bogus" "-h"]
   code=2 proceed=false f={}
@@ -278,22 +262,6 @@ wait ["--at=a=b"]
   code=2 proceed=false f={target:a=b}
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-wait ["--member"]
-  code=2 proceed=false f={}
-  stdout=""
-  stderr="wait: flag --member requires value\n"
-wait ["--member" "m1"]
-  code=2 proceed=false f={member:m1}
-  stdout=""
-  stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-wait ["--member=m1"]
-  code=2 proceed=false f={member:m1}
-  stdout=""
-  stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-wait ["--at" "t1" "--member" "m1"]
-  code=2 proceed=false f={target:t1 member:m1}
-  stdout=""
-  stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
 wait ["--at" "--json"]
   code=2 proceed=false f={target:--json}
   stdout=""
@@ -340,90 +308,6 @@ wait ["--timeout-ms=100" "--for" "ready" "--at" "t"]
   stderr=""
 wait ["--timeout-ms" "100" "--for" "done" "--at" "t" "--json"]
   code=0 proceed=true f={target:t cond:done timeoutMS:100 jsonOut:true}
-  stdout=""
-  stderr=""
-run []
-  code=0 proceed=true f={given:map[]}
-  stdout=""
-  stderr=""
-run ["-h"]
-  code=0 proceed=false f={given:map[]}
-  stdout="<9100 bytes, sum 4598c0fe>"
-  stderr=""
-run ["--help"]
-  code=0 proceed=false f={given:map[]}
-  stdout="<9100 bytes, sum 4598c0fe>"
-  stderr=""
-run ["--json"]
-  code=0 proceed=true f={jsonOut:true given:map[]}
-  stdout=""
-  stderr=""
-run ["--json" "-h" "--bogus"]
-  code=0 proceed=false f={jsonOut:true given:map[]}
-  stdout="<9100 bytes, sum 4598c0fe>"
-  stderr=""
-run ["--bogus" "-h"]
-  code=2 proceed=false f={given:map[]}
-  stdout=""
-  stderr="run sub: unknown argument: --bogus\n"
-run ["--json=1"]
-  code=2 proceed=false f={given:map[]}
-  stdout=""
-  stderr="run sub: unknown argument: --json=1\n"
-run ["="]
-  code=2 proceed=false f={given:map[]}
-  stdout=""
-  stderr="run sub: unknown argument: =\n"
-run ["-"]
-  code=2 proceed=false f={given:map[]}
-  stdout=""
-  stderr="run sub: unknown argument: -\n"
-run ["x"]
-  code=2 proceed=false f={given:map[]}
-  stdout=""
-  stderr="run sub: unknown argument: x\n"
-run ["--"]
-  code=2 proceed=false f={given:map[]}
-  stdout=""
-  stderr="run sub: unknown argument: --\n"
-run ["--run"]
-  code=2 proceed=false f={given:map[]}
-  stdout=""
-  stderr="run sub: flag --run requires value\n"
-run ["--run" "r1" "--member" "m" "--force" "--headless" "--keep-worktrees" "--keep-tools" "--json" "--text"]
-  code=0 proceed=true f={run:r1 member:m force:true keepTrees:true keepTools:true textOut:true jsonOut:true headless:true given:map[--member:true --run:true]}
-  stdout=""
-  stderr=""
-run ["--run=r1" "--role=x" "-l=t" "--timeout-ms=5"]
-  code=0 proceed=true f={run:r1 role:x at:t timeoutMs:5 given:map[--role:true --run:true --timeout-ms:true -l:true]}
-  stdout=""
-  stderr=""
-run ["--run="]
-  code=0 proceed=true f={given:map[--run:true]}
-  stdout=""
-  stderr=""
-run ["-l"]
-  code=2 proceed=false f={given:map[]}
-  stdout=""
-  stderr="run sub: flag -l requires value\n"
-run ["--force=1"]
-  code=2 proceed=false f={given:map[]}
-  stdout=""
-  stderr="run sub: unknown argument: --force=1\n"
-run ["--at" "--brief"]
-  code=0 proceed=true f={at:--brief given:map[--at:true]}
-  stdout=""
-  stderr=""
-run ["--brief" "-"]
-  code=0 proceed=true f={brief:- given:map[--brief:true]}
-  stdout=""
-  stderr=""
-run ["--bogus=1"]
-  code=2 proceed=false f={given:map[]}
-  stdout=""
-  stderr="run sub: unknown argument: --bogus=1\n"
-run ["--objective" "o" "--projection" "p" "--isolation" "i" "--window" "w" "--outcome" "o" "--summary" "s" "--files" "f" "--base" "b" "--agent" "a" "--model" "m"]
-  code=0 proceed=true f={agent:a model:m objective:o projection:p isolation:i window:w outcome:o summary:s files:f base:b given:map[--agent:true --base:true --files:true --isolation:true --model:true --objective:true --outcome:true --projection:true --summary:true --window:true]}
   stdout=""
   stderr=""
 dmctl []

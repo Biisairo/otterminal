@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::install::{InstallSpec, mkdir_all, write_json};
 use crate::{
     Adapter, BRIDGE_INPUT_MAX, InterruptReport, PolicyInjection, PromptInjection, Readiness,
-    Report, Signals, SubReport, Usage,
+    Report, Signals, SubReport,
 };
 
 pub const CLAUDE_ID: &str = "claude";
@@ -53,7 +53,6 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     resume: Some(|id| vec!["--resume".to_owned(), id.to_owned()]),
     session_pids: Some(session_pids),
     install_assets: Some(install_assets),
-    parse_usage: Some(parse_usage),
     context_window: Some(context_window),
 };
 
@@ -272,45 +271,6 @@ fn context_window_in(table: &[(&str, f64)], model: &str) -> Option<f64> {
     Some(w)
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct UsageLine {
-    message: UsageMessage,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct UsageMessage {
-    model: String,
-    usage: Option<UsageTokens>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct UsageTokens {
-    input_tokens: i64,
-    cache_creation_input_tokens: i64,
-    cache_read_input_tokens: i64,
-}
-
-/// 전사본 JSONL 한 줄의 입력 컨텍스트 = input + cache_creation + cache_read (FR-AAC-10).
-fn parse_usage(line: &str) -> Option<Usage> {
-    let line = line.trim();
-    if line.is_empty() || !line.contains(r#""usage""#) {
-        return None;
-    }
-    let rec: UsageLine = json::unmarshal(line.as_bytes()).ok()?;
-    let u = rec.message.usage?;
-    let total = u
-        .input_tokens
-        .wrapping_add(u.cache_creation_input_tokens)
-        .wrapping_add(u.cache_read_input_tokens);
-    (total > 0).then_some(Usage {
-        tokens: total,
-        model: rec.message.model,
-    })
-}
-
 const SESSIONS_DIR: &str = "sessions";
 
 #[derive(Deserialize, Default)]
@@ -466,23 +426,5 @@ mod tests {
     #[test]
     fn context_window_default_is_one_million() {
         assert_eq!(context_window(""), Some(1_000_000.0));
-    }
-
-    #[test]
-    fn parse_usage_sums_input_context() {
-        let line = r#"{"message":{"model":"m","usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":9}}}"#;
-        assert_eq!(
-            parse_usage(line),
-            Some(Usage {
-                tokens: 6,
-                model: "m".into()
-            })
-        );
-        assert_eq!(parse_usage(r#"{"type":"user","message":{}}"#), None);
-        assert_eq!(parse_usage(r#"{"message":{"usage":{}}}"#), None);
-        assert_eq!(
-            parse_usage(r#"{"message":{"usage":{"input_tokens":1.5}}}"#),
-            None
-        );
     }
 }

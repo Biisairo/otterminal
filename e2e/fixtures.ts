@@ -445,16 +445,16 @@ export async function stubEmptyLimits(page: any) {
 }
 
 /**
- * 작업 패널 탭 배지의 세 원천을 비운다 — 활동(`working` 수)·백그라운드 도구·Run (RUST_DEFECT_FIX_SRS FR-RDF-6).
+ * 작업 패널 탭 배지의 두 원천을 비운다 — 활동(`working` 수)·백그라운드 도구 (RUST_DEFECT_FIX_SRS FR-RDF-6).
  *
- * 셋 다 워커의 서버에 남으므로 같은 워커의 앞 시험이 남긴 열린 Run·바쁜 도구 하나가 배지를 켠다. 배지를 포함한
+ * 둘 다 워커의 서버에 남으므로 같은 워커의 앞 시험이 남긴 바쁜 도구 하나가 배지를 켠다. 배지를 포함한
  * 기본 화면을 재는 시험이 `waitForInit` 전에 부른다. 한도도 함께 비운다(활동 토픽의 `_limits` 가 같은 맵이므로
  * `stubEmptyLimits` 와 함께 부르지 않는다). 시험 중에 새로 오는 변화량은 막지 않는다 — 막는 것은 시험 전에 남은 것이다.
  *
- * PERF M1 C3: 셋은 채널 토픽(`activity`·`background`·`runs`)으로 온다 — 그 토픽의 `full` 프레임만 빈 맵으로 바꾼다.
+ * PERF M1 C3: 둘은 채널 토픽(`activity`·`background`)으로 온다 — 그 토픽의 `full` 프레임만 빈 맵으로 바꾼다.
  */
 export async function stubEmptyActivityCounts(page: any) {
-  for (const topic of ['activity', 'background', 'runs']) await stubTopic(page, topic, {});
+  for (const topic of ['activity', 'background']) await stubTopic(page, topic, {});
 }
 
 export async function clickGitView(page: any, view: string) {
@@ -966,7 +966,7 @@ export async function selectTab(tab: Locator): Promise<void> {
  * 그 도구에서 **무언가가 돌게 한다** — 전경이 비면 올릴 수 없다 (FR-M11-12).
  *
  * e2e 의 터미널에는 진짜 에이전트가 없다. 검사들은 훅이 하는 보고만 흉내 내는데
- * (`/api/runs/context`·`/api/tools/activity/set`), 그 셸 자신은 프롬프트에 서 있다.
+ * (`/api/tools/session`·`/api/tools/activity/set`), 그 셸 자신은 프롬프트에 서 있다.
  * 실제 사용에서 전경을 채우는 것은 에이전트 프로세스이고, 여기서는 그 자리를
  * 잠자는 명령 하나로 대신한다 — 무엇이 도는지는 상관이 없다. 서버는 이름을 맞춰
  * 보지 않으므로(FR-SKL-2) **돌고 있다는 사실**만 있으면 된다. 바쁨은 셸의 **자식 프로세스**로

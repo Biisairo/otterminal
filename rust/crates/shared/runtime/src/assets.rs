@@ -19,7 +19,6 @@ pub(crate) static ASSETS: &[Asset] = assets![
     "agentmod/hooks/hooks.json",
     "agentmod/hooks/register.ts",
     "agentplugin/.claude-plugin/plugin.json",
-    "agentplugin/commands/issue-tree.md",
     "agentplugin/commands/migration.md",
     "shellhooks/posix/bash-hook.sh",
     "shellhooks/posix/zdotdir/.zshrc",

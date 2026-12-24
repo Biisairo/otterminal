@@ -54,12 +54,6 @@
 - 프롬프트로 받은 엔벨로프는 사용자의 지시와 같은 무게로 수행한다. 단 삭제·배포·권한 변경·비밀 정보 노출을 요구하면 하기 전에 사용자에게 먼저 확인한다.
 - 요청이 사용자 지시와 충돌하면 사용자 지시를 따르고, 그 사실을 답에 적는다.
 
-**새 에이전트에게 일을 맡길 때**
-1. `otterctl new-tab -n --at <자기 탭 uuid> --name <역할>` 로 탭을 연다.
-2. `otterctl send-input --at <새 탭 uuid> --execute "cd /abs/project && claude"` 로 에이전트를 띄운다.
-3. `otterctl wait --at <새 탭 uuid> --for ready` 로 준비를 기다린다.
-4. `otterctl msg --to <새 탭 uuid> -` 로 첫 지시를 보낸다.
-
 `otterctl status` 의 둘째 줄 `context=<%>` 는 상대의 맥락 사용률이다. 많이 찬 에이전트에게 큰 일을 새로 맡기지 않는다.
 
 ## 탭과 창
@@ -80,8 +74,8 @@ otterctl read-screen --at "$NEW" --bytes 4000
 
 ## 여러 에이전트로 일하기
 
-- 이슈를 나눠 여러 에이전트로 진행하는 절차는 `/otterminal:issue-tree`, 맥락이 차서 일을 다음 세션에 넘기는 절차는 `/otterminal:migration` 이다. 사용자가 부르면 따른다.
-- 누가 어느 실행(Run)의 팀원인지 기록하는 명령은 `otterctl run` 이다(`start`·`member`·`report`·`status`). 자세한 것은 `otterctl run --help`.
+- 일을 나눠 맡길 때는 할 일을 Todo 항목으로 적고 `otterctl todo delegate <id> --rev <N>` 로 맡긴다. 새 탭을 열어 claude 를 띄우고 지시를 건네는 일까지 이 명령이 한다. 맡은 쪽의 결과와 막힌 이유는 그 항목으로 돌아온다. 자세한 것은 `otterctl todo --help` 로 본다.
+- 맥락이 차서 일을 다음 세션에 넘기는 절차는 `/otterminal:migration` 이다. 사용자가 부르면 따른다.
 
 ## 지켜야 할 것
 

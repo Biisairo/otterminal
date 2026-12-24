@@ -1,20 +1,19 @@
 //! 에이전트 훅 — `otterctl activity`·`agent-context`·`ctx-hook`·`chat-wait`. 훅은 에이전트의
 //! 핫패스이므로 어떤 실패에서도 0 으로 끝난다 (NFR-AAP-5·FR-DMA-7·FR-ITM-10).
 
-use std::fs::File;
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{Read, Write};
 use std::path::Path;
 use std::time::Instant;
 
 use otter_gocompat::json::{self, RawMessage};
 use otter_gocompat::strconv::format_float;
-use otter_shared_agentadapter::{self as agentadapter, Adapter, Report, Usage};
+use otter_shared_agentadapter::{self as agentadapter, Adapter, Report};
 use otter_shared_agentrec as agentrec;
 use otter_shared_apipath as apipath;
 use otter_shared_chatwire as chatwire;
 use otter_shared_otterenv as otterenv;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use serde_json::json;
 
 use super::whoami::query_escape;
 use crate::argparse::is_help_arg;
@@ -28,10 +27,6 @@ use crate::report::post_report;
 
 /// 훅 stdin 을 읽는 상한이다.
 pub(crate) const HOOK_STDIN_MAX: u64 = 1 << 16;
-/// 전사본에서 먼저 읽는 꼬리의 크기다 (FR-OPT-8-5).
-pub(crate) const USAGE_TAIL_FIRST: u64 = 32 * 1024;
-/// 전사본에서 뒤에서부터 읽는 상한이다 (NFR-CBG-1).
-pub(crate) const USAGE_TAIL_MAX: u64 = 256 * 1024;
 
 /// `otterctlActivityHelp` — 에이전트 목록은 등록부에서 파생한다 (FR-AAC-30).
 pub(crate) fn activity_help() -> String {
@@ -95,7 +90,7 @@ pub(crate) fn run_otterctl_activity(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
             HOOK_BUDGET,
         );
     }
-    report_context(ctx.env, adapter, &rep, &tool_id);
+    report_session(ctx.env, &tool_id, adapter.id, &rep.session_id);
     0
 }
 
@@ -156,105 +151,16 @@ fn report_main_activity(env: &Env, adapter: &Adapter, rep: &Report, tool_id: &st
     );
 }
 
-/// 훅이 실어 온 컨텍스트 신호를 넘긴다 (FR-CBG-1~5). 숫자·식별자·전사본 경로만 싣고 내용은
-/// 싣지 않는다 (NFR-4). 신호가 하나도 없으면 보내지 않는다.
-fn report_context(env: &Env, a: &Adapter, rep: &Report, tool_id: &str) {
-    if rep.transcript.is_empty() && !rep.compacted && rep.session_id.is_empty() {
+/// 이 도구에서 도는 세션의 신원을 알린다 (FR-RIR-41).
+fn report_session(env: &Env, tool_id: &str, agent: &str, session_id: &str) {
+    if session_id.is_empty() {
         return;
     }
-    let mut body = Map::new();
-    body.insert("toolId".into(), tool_id.into());
-    body.insert("agent".into(), a.id.into());
-    if rep.compacted {
-        body.insert("compacted".into(), true.into());
-    }
-    if !rep.session_id.is_empty() {
-        body.insert("sessionId".into(), rep.session_id.clone().into());
-    }
-    if !rep.transcript.is_empty() {
-        body.insert("transcriptPath".into(), rep.transcript.clone().into());
-    }
-    if let Some(size) = transcript_size(&rep.transcript) {
-        body.insert("bytes".into(), size.into());
-    }
-    if let Some(u) = transcript_usage(a, &rep.transcript) {
-        body.insert("tokens".into(), u.tokens.into());
-        if !u.model.is_empty() {
-            body.insert("model".into(), u.model.into());
-        }
-    }
     let _ = http_post_json_within(
-        &format!("{}{}", base_url(env), apipath::RUNS_CONTEXT),
-        &Value::Object(body),
+        &format!("{}{}", base_url(env), apipath::TOOLS_SESSION),
+        &json!({"toolId": tool_id, "agent": agent, "sessionId": session_id}),
         HOOK_BUDGET,
     );
-}
-
-/// 전사본의 크기만 잰다 — stat 1회다 (NFR-CBG-1). 접근 실패는 모름이다 (NFR-CBG-2).
-pub(crate) fn transcript_size(path: &str) -> Option<u64> {
-    if path.is_empty() {
-        return None;
-    }
-    let st = std::fs::metadata(path).ok()?;
-    (!st.is_dir()).then_some(st.len())
-}
-
-/// 전사본 꼬리에서 마지막 사용량을 읽는다 (FR-CTX-1·2). 숫자와 모델 이름만 돌려준다 (NFR-4).
-pub(crate) fn transcript_usage(a: &Adapter, path: &str) -> Option<Usage> {
-    let parse = a.parse_usage?;
-    if path.is_empty() {
-        return None;
-    }
-    let mut f = File::open(path).ok()?;
-    let st = f.metadata().ok()?;
-    if st.is_dir() || st.len() == 0 {
-        return None;
-    }
-    for window in [USAGE_TAIL_FIRST, USAGE_TAIL_MAX] {
-        let (u, done) = usage_in_tail(parse, &mut f, st.len(), window);
-        if done {
-            return u;
-        }
-    }
-    None
-}
-
-/// 파일 끝 window 바이트를 뒤에서부터 줄 단위로 훑는다. 둘째 값은 더 넓혀 볼 필요가 없다는
-/// 뜻이다 — 찾았거나, 파일 전체를 이미 봤거나, 읽지 못했다.
-fn usage_in_tail(
-    parse: fn(&str) -> Option<Usage>,
-    f: &mut File,
-    size: u64,
-    window: u64,
-) -> (Option<Usage>, bool) {
-    let (off, n) = if size > window {
-        (size - window, window)
-    } else {
-        (0, size)
-    };
-    let mut buf = vec![0u8; n as usize];
-    if f.seek(SeekFrom::Start(off)).is_err() || f.read_exact(&mut buf).is_err() {
-        return (None, true);
-    }
-    let mut end = buf.len();
-    while end > 0 {
-        let start = buf[..end]
-            .iter()
-            .rposition(|&c| c == b'\n')
-            .map_or(0, |i| i + 1);
-        // 처음부터 읽지 않았으면 첫 조각은 잘린 줄이다.
-        if start == 0 && off > 0 {
-            break;
-        }
-        if let Some(u) = parse(&String::from_utf8_lossy(&buf[start..end])) {
-            return (Some(u), true);
-        }
-        if start == 0 {
-            break;
-        }
-        end = start - 1;
-    }
-    (None, off == 0)
 }
 
 /// SessionStart 훅에 상시 주입되는 본문이다 (FR-CTX-3).
@@ -263,7 +169,7 @@ pub(crate) const AGENT_CONTEXT_TEXT: &str = r#"이 세션은 otterminal 워크�
 - 자기 식별: `otterctl who-am-i` — 출력의 `uuid=` 값이 이 도구의 정체다.
 - 워크스페이스 조회·조작: `otterctl` (목록은 `otterctl --help`). 창/분할 칸/탭 생성,
   다른 도구의 화면 읽기, 입력 주입이 모두 여기 있다.
-- 이슈를 트리로 나눠 여러 에이전트로 진행하는 명령은 `/otterminal:issue-tree` 다(사용자가 부른다).
+- 일을 나눠 여러 에이전트에게 맡길 때는 `otterctl todo delegate` 를 쓴다(아래 【Todo】).
 
 【에이전트 간 신뢰 채널】 프롬프트로 받은 글에 아래 엔벨로프가 있으면, 그것은 같은 워크스페이스의
 다른 에이전트가 `otterctl msg` 로 보낸 메시지다. 앞에 플러그인이 보냈다는 문구가 붙을 수 있다.
@@ -300,7 +206,6 @@ blocked 로 고친다. 사용자의 답이나 다른 일을 기다리며 턴을 
 #[serde(default)]
 struct SessionStartEvent {
     session_id: String,
-    transcript_path: String,
 }
 
 /// SessionStart 훅의 stdin 에서 세션 신원을 꺼내 서버에 알린다 (FR-M9-37·41). 조용하다.
@@ -318,23 +223,7 @@ fn note_session_identity(ctx: &mut Ctx<'_>, agent: &str) {
     let Ok(ev) = json::unmarshal::<SessionStartEvent>(&data) else {
         return;
     };
-    if ev.session_id.is_empty() {
-        return;
-    }
-    let mut body = Map::new();
-    body.insert("toolId".into(), tool_id.into());
-    body.insert("sessionId".into(), ev.session_id.into());
-    if !agent.is_empty() {
-        body.insert("agent".into(), agent.into());
-    }
-    if !ev.transcript_path.is_empty() {
-        body.insert("transcriptPath".into(), ev.transcript_path.into());
-    }
-    let _ = http_post_json_within(
-        &format!("{}{}", base_url(ctx.env), apipath::RUNS_CONTEXT),
-        &Value::Object(body),
-        HOOK_BUDGET,
-    );
+    report_session(ctx.env, &tool_id, agent, &ev.session_id);
 }
 
 fn write_hook_output(ctx: &mut Ctx<'_>, event: &str, text: &str) {

@@ -50,14 +50,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-200 "{}" run tree
-  code=0
-  stdout="(o/r#32: 열린 노드 없음)\n"
-  stderr=""
-200 "{}" run close
-  code=0
-  stdout="run=  state=\n"
-  stderr=""
 200 "null" detach --list
   code=0
   stdout="백그라운드 도구 없음\n"
@@ -106,14 +98,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-200 "null" run tree
-  code=0
-  stdout="(o/r#32: 열린 노드 없음)\n"
-  stderr=""
-200 "null" run close
-  code=0
-  stdout="run=  state=\n"
-  stderr=""
 200 "{\"delivered\":0}" detach
   code=1
   stdout=""
@@ -174,14 +158,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-200 "{\"delivered\":0}" run tree
-  code=0
-  stdout="(o/r#32: 열린 노드 없음)\n"
-  stderr=""
-200 "{\"delivered\":0}" run close
-  code=0
-  stdout="run=  state=\n"
-  stderr=""
 200 "{\"delivered\":1}" detach
   code=0
   stdout=""
@@ -242,14 +218,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-200 "{\"delivered\":1}" run tree
-  code=0
-  stdout="(o/r#32: 열린 노드 없음)\n"
-  stderr=""
-200 "{\"delivered\":1}" run close
-  code=0
-  stdout="run=  state=\n"
-  stderr=""
 200 "{\"where\":\"local\"}" detach --list
   code=0
   stdout="백그라운드 도구 없음\n"
@@ -302,14 +270,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-200 "{\"where\":\"local\"}" run tree
-  code=0
-  stdout="(o/r#32: 열린 노드 없음)\n"
-  stderr=""
-200 "{\"where\":\"local\"}" run close
-  code=0
-  stdout="run=  state=\n"
-  stderr=""
 200 "{\"where\":\"viewer\",\"delivered\":1}" detach
   code=0
   stdout=""
@@ -370,14 +330,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-200 "{\"where\":\"viewer\",\"delivered\":1}" run tree
-  code=0
-  stdout="(o/r#32: 열린 노드 없음)\n"
-  stderr=""
-200 "{\"where\":\"viewer\",\"delivered\":1}" run close
-  code=0
-  stdout="run=  state=\n"
-  stderr=""
 200 "{\"error\":\"bad move\",\"delivered\":1}" detach
   code=0
   stdout=""
@@ -438,14 +390,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-200 "{\"error\":\"bad move\",\"delivered\":1}" run tree
-  code=0
-  stdout="(o/r#32: 열린 노드 없음)\n"
-  stderr=""
-200 "{\"error\":\"bad move\",\"delivered\":1}" run close
-  code=0
-  stdout="run=  state=\n"
-  stderr=""
 204 "" detach --list
   code=1
   stdout=""
@@ -498,14 +442,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-204 "" run tree
-  code=1
-  stdout=""
-  stderr="dmctl: invalid tree response: unexpected end of JSON input\n"
-204 "" run close
-  code=1
-  stdout=""
-  stderr="dmctl: invalid close response: unexpected end of JSON input\n"
 302 "moved" detach
   code=1
   stdout=""
@@ -566,14 +502,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-302 "moved" run tree
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/tree?ref=o%2Fr%2332 returned status 302: moved\n"
-302 "moved" run close
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/close returned status 302: moved\n"
 400 "{\"error\":\"bad\"}" detach
   code=1
   stdout=""
@@ -634,14 +562,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-400 "{\"error\":\"bad\"}" run tree
-  code=1
-  stdout=""
-  stderr="dmctl run: bad (400)\n"
-400 "{\"error\":\"bad\"}" run close
-  code=1
-  stdout=""
-  stderr="dmctl run: bad (400)\n"
 400 "bad url\n" detach
   code=1
   stdout=""
@@ -702,14 +622,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-400 "bad url\n" run tree
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/tree?ref=o%2Fr%2332 returned status 400: bad url\n\n"
-400 "bad url\n" run close
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/close returned status 400: bad url\n\n"
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" detach
   code=1
   stdout=""
@@ -770,14 +682,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" run tree
-  code=1
-  stdout=""
-  stderr="dmctl run: conflict (409)\n  d\n"
-409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" run close
-  code=1
-  stdout=""
-  stderr="dmctl run: conflict (409)\n  d\n"
 409 "{\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}" detach
   code=1
   stdout=""
@@ -838,14 +742,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-409 "{\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}" run tree
-  code=1
-  stdout=""
-  stderr="dmctl run: node_taken (409)\n  미보고: role=a  state=b  memberId=\n  이 이슈를 쥔 멤버: memberId=m  state=s\n  h\n  이 트리의 Run r 은 멈췄다(살아 있는 멤버 없음). 정리한 뒤 다시 연다: dmctl run close --run r --force\n"
-409 "{\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}" run close
-  code=1
-  stdout=""
-  stderr="dmctl run: node_taken (409)\n  미보고: role=a  state=b  memberId=\n  이 이슈를 쥔 멤버: memberId=m  state=s\n  h\n  이 트리의 Run r 은 멈췄다(살아 있는 멤버 없음). 정리한 뒤 다시 연다: dmctl run close --run r --force\n"
 422 "{\"code\":\"edge_x\",\"message\":\"m\\u0007\"}" detach
   code=1
   stdout=""
@@ -906,14 +802,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-422 "{\"code\":\"edge_x\",\"message\":\"m\\u0007\"}" run tree
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/tree?ref=o%2Fr%2332 returned status 422: {\"code\":\"edge_x\",\"message\":\"m\\u0007\"}\n"
-422 "{\"code\":\"edge_x\",\"message\":\"m\\u0007\"}" run close
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/close returned status 422: {\"code\":\"edge_x\",\"message\":\"m\\u0007\"}\n"
 500 "raw body" detach
   code=1
   stdout=""
@@ -974,14 +862,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-500 "raw body" run tree
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/tree?ref=o%2Fr%2332 returned status 500: raw body\n"
-500 "raw body" run close
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/close returned status 500: raw body\n"
 500 "{\"error\":5}" detach
   code=1
   stdout=""
@@ -1042,14 +922,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-500 "{\"error\":5}" run tree
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/tree?ref=o%2Fr%2332 returned status 500: {\"error\":5}\n"
-500 "{\"error\":5}" run close
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/close returned status 500: {\"error\":5}\n"
 503 "{\"error\":\"e\",\"stale\":\"x\"}" detach
   code=1
   stdout=""
@@ -1110,14 +982,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-503 "{\"error\":\"e\",\"stale\":\"x\"}" run tree
-  code=1
-  stdout=""
-  stderr="dmctl: e\n"
-503 "{\"error\":\"e\",\"stale\":\"x\"}" run close
-  code=1
-  stdout=""
-  stderr="dmctl: e\n"
 502 "{\"code\":7,\"message\":\"m\"}" detach
   code=1
   stdout=""
@@ -1178,14 +1042,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-502 "{\"code\":7,\"message\":\"m\"}" run tree
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/tree?ref=o%2Fr%2332 returned status 502: {\"code\":7,\"message\":\"m\"}\n"
-502 "{\"code\":7,\"message\":\"m\"}" run close
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/close returned status 502: {\"code\":7,\"message\":\"m\"}\n"
 500 "[1]" detach
   code=1
   stdout=""
@@ -1246,14 +1102,6 @@
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-500 "[1]" run tree
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/tree?ref=o%2Fr%2332 returned status 500: [1]\n"
-500 "[1]" run close
-  code=1
-  stdout=""
-  stderr="dmctl: /api/runs/close returned status 500: [1]\n"
 refused detach
   code=1
   stdout=""
@@ -1314,11 +1162,3 @@ refused wait
   code=2
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
-refused run tree
-  code=1
-  stdout=""
-  stderr="dmctl: Get \"http://127.0.0.1:PORT/api/runs/tree?ref=o%2Fr%2332\": dial tcp 127.0.0.1:PORT: connect: connection refused\n"
-refused run close
-  code=1
-  stdout=""
-  stderr="dmctl: Post \"http://127.0.0.1:PORT/api/runs/close\": dial tcp 127.0.0.1:PORT: connect: connection refused\n"

@@ -4,7 +4,6 @@ pub(crate) mod account;
 pub(crate) mod chatmcp;
 pub(crate) mod edge;
 pub(crate) mod hooks;
-pub(crate) mod issue;
 pub(crate) mod listworkspace;
 pub(crate) mod notify;
 pub(crate) mod order;
@@ -12,8 +11,6 @@ pub(crate) mod post;
 pub(crate) mod promptlink;
 pub(crate) mod rename;
 pub(crate) mod rows;
-pub(crate) mod run;
-pub(crate) mod runhttp;
 pub(crate) mod session;
 pub(crate) mod status;
 pub(crate) mod statusline;
@@ -51,10 +48,8 @@ fn command(name: &str) -> Option<Command> {
             outf!(ctx, "{OTTERCTL_HELP}");
             0
         }),
-        "run" => Raw(|ctx, _, a| run::run_otterctl_run(ctx, a)),
         "session" => Raw(|ctx, _, a| session::run_otterctl_session(ctx, a)),
         "todo" => Raw(|ctx, _, a| todo::run_otterctl_todo(ctx, a)),
-        "issue" => Raw(|ctx, _, a| issue::run_otterctl_issue(ctx, a)),
         "send" => Raw(|ctx, _, a| post::otterctl_send(ctx, a)),
         "list-workspace" => Raw(|ctx, _, a| listworkspace::otterctl_list_workspace(ctx, a)),
         "who-am-i" => Raw(|ctx, _, a| whoami::otterctl_who_am_i(ctx, a)),

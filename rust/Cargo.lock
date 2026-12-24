@@ -3581,7 +3581,6 @@ dependencies = [
  "otter-shared-apipath",
  "otter-shared-chatimage",
  "otter-shared-chatwire",
- "otter-shared-issuefile",
  "otter-shared-otterenv",
  "otter-shared-platform",
  "otter-shared-runwait",

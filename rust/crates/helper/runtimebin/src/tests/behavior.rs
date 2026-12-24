@@ -159,7 +159,7 @@ fn helper_scenarios_match_go() {
         );
         checked += 1;
     }
-    assert_eq!(checked, 53);
+    assert_eq!(checked, 47);
 }
 
 /// `CWD` 뒤에 이어지는 경로의 구분자를 `/` 로 맞춘다 — 골든은 POSIX 에서 기록했다.
@@ -617,8 +617,8 @@ fn order_commands() {
             json!({"action":"moveGroup","args":{"group":"g-1","prev":true}}),
         ),
         (
-            &["new-group", "--name", "이슈", "--tree", "o/r#32"],
-            json!({"action":"newGroup","args":{"name":"이슈","tree":{"repo":"o/r","root":32}}}),
+            &["new-group", "--name", "이슈"],
+            json!({"action":"newGroup","args":{"name":"이슈"}}),
         ),
         (
             &["rename-group", "--at", "g-1", "새", "이름"],
@@ -668,13 +668,10 @@ fn order_commands() {
             "move-tab: --index 는 정수다: x\n",
         ),
         (
-            &["new-group", "--name", "n", "--tree", "bad"],
-            "new-group: --tree 는 owner/repo#N 꼴이다: bad\n",
+            &["new-group", "--name", "n", "--tree", "o/r#1"],
+            "new-group: unknown argument: --tree\n",
         ),
-        (
-            &["new-group"],
-            "usage: otterctl new-group --name <이름> [--tree <owner/repo#N>]\n",
-        ),
+        (&["new-group"], "usage: otterctl new-group --name <이름>\n"),
     ] {
         let got = ctl(&env, args);
         assert_eq!((got.0, got.2.as_str()), (2, err), "{args:?}");
@@ -808,14 +805,13 @@ fn status_text_lines() {
 "context":{"usedPct":57.25,"windowTokens":200000,"tokens":114000.5,"source":"statusline"},
 "usage":{"model":{"id":"claude-x","displayName":"Opus"},"effort":"high","cost":{"totalCostUsd":1.235},
 "rateLimits":{"seven_day":{"usedPct":40},"five_hour":{"usedPct":12.5},"x":{}}},
-"member":{"id":"m1","state":"waiting-children"},
 "limits":[{"agent":"claude","windows":[{"name":"five_hour","usedPct":34,"resetsInSec":7200},
 {"name":"seven_day","usedPct":21.4,"resetsInSec":368000},{"name":"opus_week","usedPct":5},{"name":"none"}]}]}"#,
     );
     let (code, out, err) = ctl(&srv.env(home.path()), &["status", "--at", "t1"]);
     assert_eq!((code, err.as_str()), (0, ""));
     let mut want = String::new();
-    want += "toolId=t1  live=true  state=idle  run_state=waiting-children  tool=Bash  detail=go test  quietMs=5\n";
+    want += "toolId=t1  live=true  state=idle  tool=Bash  detail=go test  quietMs=5\n";
     want += "context=57.2%  tokens=114000/200000  source=statusline\n";
     want += "model=Opus  effort=high  cost=$1.24  rate=five_hour:12%,seven_day:40%\n";
     want +=
@@ -887,31 +883,58 @@ fn wait_exit_codes_and_one_request() {
             (Some("done".into()), Some("50".into()))
         );
     }
-    // --member 는 preamble 로 도구 id 를 구한 뒤 같은 경로다.
-    let srv = TestServer::new(|r| match r.path() {
-        "/api/runs/preamble" => (200, br#"{"toolId":"tm","role":"dev"}"#.to_vec()),
-        _ => (
-            200,
-            br#"{"toolId":"tm","status":"ready","reason":"turn","state":"idle","waitedMs":0}"#
-                .to_vec(),
-        ),
-    });
-    let got = ctl(
-        &srv.env(home.path()),
-        &["wait", "--member", "m1", "--for", "ready"],
-    );
-    assert_eq!(
-        got.1,
-        "status=ready  reason=turn  toolId=tm  state=idle  waitedMs=0\n"
-    );
-    assert_eq!(srv.requests()[0].query("member").as_deref(), Some("m1"));
-    assert_eq!(srv.requests()[1].query("id").as_deref(), Some("tm"));
-    let srv = TestServer::fixed(200, r#"{"role":"dev"}"#);
-    let got = ctl(&srv.env(home.path()), &["status", "--member", "m1"]);
-    assert_eq!(
-        (got.0, got.2.as_str()),
-        (1, "otterctl: 멤버 m1 (role=dev) 에 도구가 없다\n")
-    );
+}
+
+/// RUN_REMOVAL_SRS TC-RIR-1 (FR-RIR-1~3)
+#[test]
+fn run_and_issue_are_unknown_commands() {
+    let home = tmp();
+    let srv = TestServer::fixed(200, "{}");
+    let env = srv.env(home.path());
+    for cmd in ["run", "issue"] {
+        let known = ctl(&env, &["bogus"]);
+        let got = ctl(&env, &[cmd]);
+        assert_eq!(got.0, 2);
+        assert_eq!(got.2, known.2.replacen("bogus", cmd, 1));
+    }
+    for cmd in ["status", "wait"] {
+        let got = ctl(&env, &[cmd, "--member", "m1"]);
+        assert_eq!(
+            (got.0, got.2),
+            (2, format!("{cmd}: unknown argument: --member\n"))
+        );
+    }
+    assert!(srv.requests().is_empty());
+}
+
+#[test]
+fn help_offers_only_todo_delegate_for_many_agents() {
+    use crate::helptext as h;
+    for text in [
+        h::OTTERCTL_HELP,
+        h::OTTERCTL_ORDER_HELP,
+        h::OTTERCTL_STATUS_HELP,
+        h::OTTERCTL_WAIT_HELP,
+        h::OTTERCTL_WHO_AM_I_HELP,
+        h::OTTERCTL_CTX_HOOK_HELP,
+        crate::otterctl::hooks::AGENT_CONTEXT_TEXT,
+    ] {
+        for gone in [
+            "otterctl run",
+            "otterctl issue",
+            "issue-tree",
+            "이슈 트리",
+            "--member",
+            "member=",
+            "--tree",
+            "Run",
+        ] {
+            assert!(!text.contains(gone), "{gone}: {text}");
+        }
+    }
+    for text in [h::OTTERCTL_HELP, crate::otterctl::hooks::AGENT_CONTEXT_TEXT] {
+        assert!(text.contains("otterctl todo delegate"), "{text}");
+    }
 }
 
 // ── who-am-i · toolio · notify ────────────────────────
@@ -919,14 +942,14 @@ fn wait_exit_codes_and_one_request() {
 #[test]
 fn who_am_i_text_and_json() {
     let home = tmp();
-    let body = r#"{"toolId":"p1","shellPid":12,"label":"W1.P1.T1","uuid":"u-1","short":"u-1","sizeCols":80,"sizeRows":24,"window":"w","tab":"t","windowUuid":"wu","paneUuid":"pu","focused":true,"member":{"id":"m9","runId":"r"}}"#;
+    let body = r#"{"toolId":"p1","shellPid":12,"label":"W1.P1.T1","uuid":"u-1","short":"u-1","sizeCols":80,"sizeRows":24,"window":"w","tab":"t","windowUuid":"wu","paneUuid":"pu","focused":true}"#;
     let srv = TestServer::fixed(200, &format!("{body}\n"));
     let env = srv.env(home.path());
     let (code, out, _) = ctl(&env, &["who-am-i"]);
     assert_eq!(code, 0);
     assert_eq!(
         out,
-        "▶ label=W1.P1.T1  uuid=u-1  short=u-1  toolId=p1  shellPid=12  size=80x24  window=\"w\"  tab=\"t\"  window_uuid=wu  pane_uuid=pu  member=m9\n"
+        "▶ label=W1.P1.T1  uuid=u-1  short=u-1  toolId=p1  shellPid=12  size=80x24  window=\"w\"  tab=\"t\"  window_uuid=wu  pane_uuid=pu\n"
     );
     assert_eq!(srv.requests()[0].target, "/api/whoami?toolId=self-tool");
     assert_eq!(ctl(&env, &["who-am-i", "--json"]).1, format!("{body}\n"));

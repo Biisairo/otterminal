@@ -11,7 +11,7 @@ async function firstTool(page: Page): Promise<string> {
 
 async function began(request: APIRequestContext, toolId: string) {
   const data = { toolId, sessionId: '11111111-1111-4111-8111-111111111111', agent: 'claude' };
-  const r = await request.post('/api/runs/context', { headers: JSON_HDR, data });
+  const r = await request.post('/api/tools/session', { headers: JSON_HDR, data });
   expect(r.ok()).toBe(true);
 }
 

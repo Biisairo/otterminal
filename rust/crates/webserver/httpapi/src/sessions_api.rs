@@ -9,7 +9,7 @@ use otter_webserver_domain_run::{self as run, Record};
 use serde::{Deserialize, Serialize};
 
 use crate::Server;
-use crate::httperr::{decode_json_body, write_json, write_tool_io_error_code};
+use crate::httperr::{decode_json_body, http_err, write_json, write_tool_io_error_code};
 use crate::req::Req;
 use crate::runs_recover::{RECOVER_RESUMED, RecoverTarget, coord_target, member_target};
 
@@ -17,6 +17,14 @@ use crate::runs_recover::{RECOVER_RESUMED, RecoverTarget, coord_target, member_t
 pub(crate) struct Seen {
     session_id: String,
     shell_pid: i64,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct SessionReport {
+    tool_id: String,
+    agent: String,
+    session_id: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -189,6 +197,26 @@ impl Server {
                 agent: target.agent,
                 tool_id: tool,
             })
+        })
+        .await
+    }
+
+    pub(crate) async fn api_tool_session_report(&self, r: &mut Req) -> Response {
+        let body: SessionReport = match decode_json_body(r, 0).await {
+            Ok(b) => b,
+            Err(res) => return res,
+        };
+        let tool = self.caller_tool_id(r, &body.tool_id);
+        if tool.is_empty() {
+            return http_err(
+                "toolId required",
+                StatusCode::BAD_REQUEST,
+                apierr::CODE_MISSING_ARG,
+            );
+        }
+        self.run_sync(r, move |s, _| {
+            s.note_session(&tool, &body.agent, &body.session_id);
+            write_json(&serde_json::json!({"ok": true}))
         })
         .await
     }

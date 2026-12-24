@@ -21,10 +21,6 @@ static COORD_LIKE: LazyLock<Regex> = LazyLock::new(|| {
         .expect("정규식 상수")
 });
 
-static REPO_ISSUE_REF: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^([0-9A-Za-z_.-]+/[0-9A-Za-z_.-]+)#([0-9]+)$").expect("정규식 상수")
-});
-
 const ERR_NOT_UUID: &str =
     "uuid 만 받는다 — 좌표·라벨은 거부한다 (list-workspace 의 uuid 컬럼 값을 쓴다)";
 
@@ -180,11 +176,11 @@ fn otterctl_post_result(ctx: &mut Ctx<'_>, action: &str, args: Value) -> i32 {
 }
 
 pub(crate) fn run_otterctl_group(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -> i32 {
-    let (mut at, mut name, mut tree) = (String::new(), String::new(), String::new());
+    let (mut at, mut name) = (String::new(), String::new());
     let mut positional = Vec::new();
     let spec = ArgSpec {
         help: OTTERCTL_ORDER_HELP,
-        vals: &["--at", "-l", "--name", "--tree"],
+        vals: &["--at", "-l", "--name"],
         rest: true,
         ..Default::default()
     };
@@ -192,8 +188,7 @@ pub(crate) fn run_otterctl_group(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) 
         let v = v.unwrap_or_default();
         match k {
             "--at" | "-l" => at = set_uuid(v)?,
-            "--name" => name = v.to_owned(),
-            _ => tree = v.to_owned(),
+            _ => name = v.to_owned(),
         }
         Ok(())
     });
@@ -206,23 +201,10 @@ pub(crate) fn run_otterctl_group(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) 
     match cmd {
         "new-group" => {
             if name.trim().is_empty() {
-                errf!(
-                    ctx,
-                    "usage: otterctl new-group --name <이름> [--tree <owner/repo#N>]\n"
-                );
+                errf!(ctx, "usage: otterctl new-group --name <이름>\n");
                 return 2;
             }
-            let mut payload = Map::new();
-            payload.insert("name".into(), Value::from(name));
-            if !tree.is_empty() {
-                let Some(m) = REPO_ISSUE_REF.captures(&tree) else {
-                    errf!(ctx, "new-group: --tree 는 owner/repo#N 꼴이다: {tree}\n");
-                    return 2;
-                };
-                let root = atoi(&m[2]).unwrap_or(0);
-                payload.insert("tree".into(), json!({"repo": &m[1], "root": root}));
-            }
-            otterctl_post_result(ctx, "newGroup", Value::Object(payload))
+            otterctl_post_result(ctx, "newGroup", json!({"name": name}))
         }
         "rename-group" => {
             if at.is_empty() || name.trim().is_empty() {
@@ -287,8 +269,4 @@ pub(crate) fn run_otterctl_list_groups(ctx: &mut Ctx<'_>, args: &[String]) -> i3
         outf!(ctx, "{line}\n");
     }
     0
-}
-
-pub(crate) fn repo_issue_ref_matches(s: &str) -> bool {
-    REPO_ISSUE_REF.is_match(s)
 }

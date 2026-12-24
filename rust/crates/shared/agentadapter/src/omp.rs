@@ -55,7 +55,6 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     resume: Some(|id| vec![format!("--resume={id}")]),
     session_pids: None,
     install_assets: Some(install_assets),
-    parse_usage: None,
     context_window: None,
 };
 

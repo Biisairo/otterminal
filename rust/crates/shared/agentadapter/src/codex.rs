@@ -41,7 +41,6 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     resume: None,
     session_pids: None,
     install_assets: None,
-    parse_usage: None,
     context_window: None,
 };
 

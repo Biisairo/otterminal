@@ -147,13 +147,6 @@ pub struct Readiness {
     pub screen_patterns: &'static [&'static str],
 }
 
-/// 전사본 한 줄이 말하는 사용량이다 (FR-AAC-12). 숫자와 모델 이름뿐이다.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Usage {
-    pub tokens: i64,
-    pub model: String,
-}
-
 /// 훅 stdin JSON 을 활동 보고로 바꾼다. 받지 않는 입력이면 `None` (FR-ADP-2).
 pub type HookParseFn = fn(&[u8]) -> Option<Report>;
 /// 세션 등록부에서 그 세션의 pid 들. 등록부를 읽지 못하면 `None` — "모른다" (FR-RRC-5).
@@ -187,8 +180,6 @@ pub struct Adapter {
     pub session_pids: Option<SessionPidsFn>,
     /// 디스크에 놓아야 할 것을 쓴다 (FR-AAC-1).
     pub install_assets: Option<fn(&InstallSpec) -> std::io::Result<()>>,
-    /// 전사본 한 줄에서 사용량을 뽑는다 (FR-AAC-10).
-    pub parse_usage: Option<fn(&str) -> Option<Usage>>,
     /// 모델 이름이 말하는 컨텍스트 창 크기 (FR-AAC-20).
     pub context_window: Option<fn(&str) -> Option<f64>>,
 }

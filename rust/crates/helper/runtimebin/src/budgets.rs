@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use otter_shared_runwait::{ACTIVITY_WAIT_DEFAULT, EXIT_SETTLE, PREAMBLE_WAIT};
+use otter_shared_runwait::ACTIVITY_WAIT_DEFAULT;
 
 /// 예산을 따로 주지 않은 요청의 상한이다.
 pub(crate) const HTTP_DEFAULT_BUDGET: Duration = Duration::from_secs(10);
@@ -15,10 +15,6 @@ pub(crate) const SL_REPORT_BUDGET: Duration = Duration::from_millis(100);
 
 /// 서버 상한 위에 클라이언트가 얹는 여유다 (FR-OPT-10-2).
 pub(crate) const CLIENT_SLACK: Duration = Duration::from_secs(10);
-pub(crate) const PREAMBLE_BUDGET: Duration = PREAMBLE_WAIT.saturating_add(CLIENT_SLACK);
-/// /exit 대기 뒤의 헤드리스 종료 유예·worktree 정리 (ISSUE_TREE_CLOSE_SRS FR-ITX-51).
-pub(crate) const CLOSE_CLIENT_ROOM: Duration = Duration::from_secs(5 * 60);
-pub(crate) const CLOSE_BUDGET: Duration = EXIT_SETTLE.saturating_add(CLOSE_CLIENT_ROOM);
 /// `wait` 의 기본 예산 — 서버 기본 대기 + 여유.
 pub(crate) const WAIT_DEFAULT_BUDGET: Duration = ACTIVITY_WAIT_DEFAULT.saturating_add(CLIENT_SLACK);
 
