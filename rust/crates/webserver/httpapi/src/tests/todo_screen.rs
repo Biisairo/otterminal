@@ -99,3 +99,41 @@ async fn an_open_tab_follows_the_todo_to_the_next_session() {
     assert_eq!(tabs[0]["todoOf"], "p2");
     assert_eq!(tabs[1]["todoOf"], "p3");
 }
+
+#[tokio::test]
+async fn the_overview_follows_every_agents_change() {
+    let env = env();
+    let out = sub(&env.srv, "todos").await;
+    let first = last(&drain(&env.srv, &out)).expect("처음 상태가 오지 않았다");
+    assert_eq!(first, json!({"todos": []}));
+    for tool in ["p1", "p2"] {
+        let (status, _) = change(
+            &env,
+            json!({"id": tool, "from": tool, "op": "add", "title": "일"}),
+        )
+        .await;
+        assert_eq!(status, 200);
+    }
+    tokio::time::sleep(SETTLE).await;
+    let v = last(&drain(&env.srv, &out)).expect("변경이 오지 않았다");
+    assert_eq!(v["todos"][0]["toolId"], "p1");
+    assert_eq!(v["todos"][1]["total"], 1);
+}
+
+#[tokio::test]
+async fn a_screen_opened_again_shows_what_changed_while_it_was_closed() {
+    let env = env();
+    for topic in [TOPIC, "todos"] {
+        let out = sub(&env.srv, topic).await;
+        drain(&env.srv, &out);
+        env.srv.topics.unsubscribe(1, topic);
+    }
+    add(&env, "p1", "닫은 사이의 일").await;
+    tokio::time::sleep(SETTLE).await;
+    let one = sub(&env.srv, TOPIC).await;
+    let v = last(&drain(&env.srv, &one)).expect("목록이 오지 않았다");
+    assert_eq!(v["items"][0]["title"], "닫은 사이의 일");
+    let all = sub(&env.srv, "todos").await;
+    let v = last(&drain(&env.srv, &all)).expect("모아 보기가 오지 않았다");
+    assert_eq!(v["todos"][0]["total"], 1);
+}

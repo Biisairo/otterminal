@@ -94,12 +94,16 @@ class Channel {
   sub(topic, fn, opts){
     let e=this._topics.get(topic);
     if(!e){
-      e={subs:new Set(), seq:null, epoch:null, waiting:false};
+      e={subs:new Set(), seq:null, epoch:null, waiting:false, keep:false, full:null};
       this._topics.set(topic,e);
       if(this._ready) this._subFrame(topic,e);
     }
     const rec={fn, owner:(opts&&opts.owner)||null};
     e.subs.add(rec);
+    if(opts&&opts.keep){
+      e.keep=true;
+      if(e.full) fn(e.full);
+    }
     return {topic, stop:()=>this._unsub(topic,rec)};
   }
 
@@ -194,6 +198,7 @@ class Channel {
       if(!this._accept(m.topic,e,m)) return;
       msg=m.t==='delta'?{kind:'delta',ops:m.ops,seq:m.seq}:{kind:m.t,data:m.data,seq:m.seq};
     }
+    if(e.keep) e.full=msg.kind==='full'?msg:null;
     for(const r of Array.from(e.subs)){
       try{ r.fn(msg) }catch(err){ console.error('[chan]',m.topic,err) }
     }

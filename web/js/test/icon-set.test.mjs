@@ -71,6 +71,7 @@ const MEANINGS = [
   { id: 'current', symbols: ['check'], uses: [['js/core/constants-git-refs.js', /GIT_BR_CURRENT_MARK='check'/], ['js/git/git-diff-pane.js', /icon:on\?'check'/]] },
   { id: 'agents', symbols: ['bot'], face: true, uses: [['js/core/activity-list.js', /icon:'bot'/], ['js/core/mobile-nav.js', /\[M_TAB_AGENTS,t\('mobile\.tab_agents'\),'bot'\]/]] },
   { id: 'bg', symbols: ['layers'], face: true, uses: [['js/core/activity-list.js', /icon:'layers'/]] },
+  { id: 'todo', symbols: ['list-checks'], uses: [['js/core/activity-list.js', /icon:'list-checks'/]] },
   { id: 'subagent', symbols: ['corner-down-right'], uses: [['js/core/agents-sub.js', /'corner-down-right'/]] },
   { id: 'working', symbols: ['loader-circle'], uses: [['js/core/constants.js', /WORKING\]:'loader-circle'/]] },
   { id: 'done', symbols: ['circle-check'], uses: [['js/core/constants.js', /DONE\]:'circle-check'/]] },

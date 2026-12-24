@@ -624,3 +624,64 @@ fn both_sides_of_delegated_work_are_timed() {
     s.lose("worker", "사라졌다").unwrap();
     assert_eq!(times(&s, T), [(6_000, 4_000)]);
 }
+
+fn block(s: &Store, tool: &str, id: &str, why: &str) {
+    let rev = s
+        .get(tool)
+        .and_then(|t| t.items.iter().find(|i| i.id == id).map(|i| i.rev))
+        .unwrap();
+    let mut patch = to(State::Blocked);
+    patch.reason = Some(why.to_owned());
+    let op = Op::Edit {
+        id: id.to_owned(),
+        rev,
+        patch,
+    };
+    s.apply(tool, &By::Owner, op).unwrap();
+}
+
+#[test]
+fn the_overview_gathers_every_agent_that_has_items() {
+    let (_d, s) = store();
+    s.set_auto("empty", false).unwrap();
+    assert!(s.overview().is_empty());
+    let a = add(&s, &By::Owner, "a", &[]);
+    let b = add(&s, &By::Owner, "b", &[]);
+    let c = add(&s, &By::Owner, "c", &[]);
+    edit(&s, &By::Owner, &a, to(State::Done)).unwrap();
+    edit(&s, &By::Owner, &b, to(State::Doing)).unwrap();
+    block(&s, T, &c, "답을 기다림");
+    s.apply("tool-2", &By::Owner, add_op("d", &[])).unwrap();
+    let all = s.overview();
+    let ids: Vec<&str> = all.iter().map(|o| o.tool_id.as_str()).collect();
+    assert_eq!(ids, [T, "tool-2"]);
+    let o = &all[0];
+    assert_eq!((o.done, o.total, o.stopped), (1, 3, 0));
+    assert_eq!(o.doing[0].title, "b");
+    assert_eq!(
+        (o.asks[0].title.as_str(), o.asks[0].reason.as_str()),
+        ("c", "답을 기다림")
+    );
+    assert!(o.asks[0].since > 0);
+}
+
+#[test]
+fn delegated_work_that_waits_is_asked_once_on_the_workers_side() {
+    let (_d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    s.delegate(T, &a, 1, "worker").unwrap();
+    let given = s.get("worker").unwrap().items[0].id.clone();
+    block(&s, "worker", &given, "답을 기다림");
+    let asks = |s: &Store| -> Vec<(String, usize, usize)> {
+        let all = s.overview();
+        all.iter()
+            .map(|o| (o.tool_id.clone(), o.asks.len(), o.stopped))
+            .collect()
+    };
+    assert_eq!(
+        asks(&s),
+        [(T.to_owned(), 0, 0), ("worker".to_owned(), 1, 0)]
+    );
+    s.prune(|t| t == T).unwrap();
+    assert_eq!(asks(&s), [(T.to_owned(), 0, 1)]);
+}

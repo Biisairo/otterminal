@@ -1,5 +1,3 @@
-const TODO_MINUTE_MS = 60000;
-const TODO_TICK_MS = 15000;
 const TODO_FIELDS = ['title', 'memo', 'state', 'reason', 'after'];
 const TODO_STATES = ['todo', 'doing', 'blocked', 'done'];
 const TODO_GROUPS = ['ask', 'lost', 'doing', 'next', 'done'];
@@ -131,4 +129,14 @@ function todoBarSet(bar, done, doing, n) {
   bar.setAttribute('aria-label', t('todo.count', { done, n }));
   bar.firstChild.style.width = (done / n) * 100 + '%';
   bar.lastChild.style.width = (doing / n) * 100 + '%';
+}
+
+function todoAsks(all) {
+  const out = all.flatMap(a => a.asks.map(item => ({ tool: a.toolId, item })));
+  return out.sort((a, b) => (a.item.since || Infinity) - (b.item.since || Infinity) || 0);
+}
+
+function todoAgents(all) {
+  const over = a => a.done === a.total;
+  return [...all.filter(a => !over(a)), ...all.filter(over)];
 }

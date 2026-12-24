@@ -365,6 +365,9 @@ const TAB_TYPE_EDITOR='editor';
 const TAB_TYPE_CHAT='chat';
 const TAB_TYPE_SETTINGS='settings';
 const TAB_TYPE_TODO='todo';
+const TODO_ALL='all';
+const TODO_MINUTE_MS=60000;
+const TODO_TICK_MS=15000;
 const TODO_TITLE_MAX=200;
 
 

@@ -34,6 +34,7 @@ const TIP_CHAT_CMD_CANCEL=t('tip.chat_cmd_cancel');
 // FR-TIP-2: Activity 탭 줄. 라벨은 카탈로그 말이고 툴팁은 영어다 (PEER_CHAT_SRS §3.11).
 const TIP_ACT_AGENTS=t('tip.act_agents');
 const TIP_ACT_BG=t('tip.act_bg');
+const TIP_ACT_TODO=t('tip.act_todo');
 const TIP_RESUME_FORCE=t('tip.resume_force');
 // FR-TIP-1: 단축키 설정의 두 버튼. 키 조합과 `↺` 가 라벨이라 무엇을 하는지는
 // 툴팁만 말할 수 있다.

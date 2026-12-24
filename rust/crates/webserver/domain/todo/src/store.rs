@@ -9,7 +9,9 @@ use otter_gocompat::json;
 use otter_shared_otterlog::errorf;
 use serde::{Deserialize, Serialize};
 
-use crate::{By, Error, FILE_NAME, Item, Op, State, Todo, delegate, notice, ops};
+use crate::{
+    By, Error, FILE_NAME, Item, Op, Overview, State, Todo, delegate, notice, ops, overview,
+};
 
 const SCHEMA_VERSION: i64 = 1;
 const FILE_PERM: u32 = 0o600;
@@ -296,6 +298,10 @@ impl Store {
             all.insert(to.to_owned(), old);
             Ok(())
         })
+    }
+
+    pub fn overview(&self) -> Vec<Overview> {
+        overview::of(&lock(&self.todos))
     }
 
     pub fn tools(&self) -> Vec<String> {

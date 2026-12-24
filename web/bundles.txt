@@ -401,6 +401,7 @@ style-git-tabs.css
 js/ui/todo-model.js
 js/ui/todo-form.js
 js/ui/todo-view.js
+js/ui/todo-all.js
 style-todo-view.css
 
 [chat]

@@ -57,7 +57,7 @@ function loadFoot(globals = {}) {
       TIP_LIMIT_STATUSLINE: 'Rate limits reported by the Claude Code statusLine',
       // REFACTOR3_FE_REST2_SRS FR-FR2-13·14: 시간 이름 (constants.js).
       MS_PER_SEC: 1000, LIMIT_STALE_MS: 10 * 60 * 1000,
-      TIP_ACT_AGENTS: 'Show running agents', TIP_ACT_BG: 'Show background tools', TIP_ACT_RUNS: 'Show runs', TIP_ACT_CHATS: 'Show chat rooms',
+      TIP_ACT_AGENTS: 'Show running agents', TIP_ACT_BG: 'Show background tools', TIP_ACT_TODO: 'Show to-dos', TIP_ACT_CHATS: 'Show chat rooms',
       AGENT_STATE_ICON: { working: '●', done: '✓', waiting: '…', idle: '○' },
       PrefStore: { local },
       TIMERS: { frame: () => ({}), disposeOwner() {} },

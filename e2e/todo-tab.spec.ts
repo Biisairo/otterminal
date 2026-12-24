@@ -161,3 +161,67 @@ test('V-TDO-9 (FR-TDO-114): 진행 중과 완료에 시간이 보인다', async 
   await page.locator('.todo-done-fold').click();
   await expect(row(page, '재는 일').locator('.todo-time')).toHaveText('1분 안 걸림');
 });
+
+async function openOverview(page: Page) {
+  if (!(await page.locator('#agents-panel.open').count())) await page.evaluate(() => (window as any).app.agents.setAgentsPanelOpen(true));
+  await page.locator('.ag-tab[data-sec="todo"]').click();
+  await expect(page.locator('#agents-body .todo-all')).toBeVisible();
+}
+
+test('V-TDO-10 (FR-TDO-120~125·127): 패널에서 모아 보고, 하나로 들어가 고치고, 둘 다 탭으로 꺼낸다', async ({ page, request }) => {
+  await waitForInit(page);
+  const tool = await firstTool(page);
+  await openOverview(page);
+  const panel = page.locator('#agents-body .todo-all');
+  await expect(panel.locator('.todo-note')).toBeVisible();
+
+  const [a] = await change(request, tool, { op: 'add', title: '물을 일' });
+  await change(request, tool, { op: 'edit', item: a.id, rev: a.rev, patch: { state: 'blocked', reason: '답을 기다림' } });
+  const b = (await change(request, tool, { op: 'add', title: '하는 일' }))[1];
+  await change(request, tool, { op: 'edit', item: b.id, rev: b.rev, patch: { state: 'doing' } });
+  await expect(panel.locator('.todo-ask')).toHaveCount(1);
+  await expect(panel.locator('.todo-ask .todo-reason')).toHaveText('답을 기다림');
+  await expect(panel.locator('.todo-card-title')).toHaveText('하는 일');
+  await expect(page.locator('.ag-tab[data-sec="todo"] .ag-tab-n')).toHaveText('1');
+
+  await panel.locator('.todo-card').click();
+  await expect(panel.locator('.todo-row')).toHaveCount(2);
+  await panel.locator('.todo-row', { hasText: '물을 일' }).locator('.todo-check').click();
+  await expect(panel.locator('.todo-view .todo-count')).toContainText('1/2');
+  await panel.locator('.todo-all-pop').click();
+  await expect(page.locator('#area .todo-view.vis .todo-row')).toHaveCount(1);
+
+  await panel.locator('.todo-all-back').click();
+  await expect(panel.locator('.todo-ask')).toHaveCount(0);
+  await panel.locator('.todo-all-pop').click();
+  const tab = page.locator('#area .todo-all.vis');
+  await expect(tab.locator('.todo-card')).toHaveCount(1);
+  await expect(tab.locator('.todo-all-pop')).toBeHidden();
+  await panel.locator('.todo-card').click();
+  await expect(panel.locator('.todo-row')).toHaveCount(1);
+  await tab.locator('.todo-card').click();
+  await expect(tab.locator('.todo-row')).toHaveCount(1);
+  await tab.locator('.todo-all-pop').click();
+  await expect(page.locator('#area .todo-view.vis .todo-row')).toHaveCount(1);
+  await expect(page.locator('#area .pn-tab')).toHaveCount(3);
+});
+
+test('V-TDO-10 (FR-TDO-127): 모아 보기 탭은 새로고침해도 남고, 모바일에서 넘치지 않는다', async ({ page, request }) => {
+  await page.context().addInitScript(() => { sessionStorage.setItem('displayMode', 'mobile') });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/');
+  await page.waitForSelector('body.mobile');
+  await waitSettled(page);
+  const tool = await firstTool(page);
+  await change(request, tool, { op: 'add', title: '휴대전화에서 보는 조금 긴 제목의 할 일' });
+  await page.evaluate(() => (window as any).app.todos.openAll());
+  const tab = page.locator('#area .todo-all.vis');
+  await expect(tab.locator('.todo-card')).toHaveCount(1);
+  await page.evaluate(() => (window as any).app.wsSave.save());
+  await page.reload();
+  await expect(tab.locator('.todo-card')).toHaveCount(1);
+  await tab.locator('.todo-card').click();
+  await expect(tab.locator('.todo-row')).toHaveCount(1);
+  const box = await tab.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+  expect(box[0]).toBeLessThanOrEqual(box[1]);
+});

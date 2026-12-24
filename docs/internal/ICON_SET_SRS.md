@@ -144,6 +144,7 @@ UI 아이콘 스프라이트(`web/index.html` `#ui-sprite`)를 다시 짠다. �
 | 에이전트(Agents) | Activity 구역 머리·모바일 아래 탭 | `bot` | ○ | 같음 |
 | 백그라운드(Background) | Activity 구역 머리 | `layers` | ○ | `terminal-bg` |
 | 실행(Runs) | Activity 구역 머리 | `workflow` | | 같음 |
+| 할 일(Todo) | Activity 구역 머리(`TODO_CORE_SRS` FR-TDO-120) | `list-checks` | | 없음 |
 | 하위 에이전트 | 하위 줄의 꺾인 화살표 | `corner-down-right` | | 같음 |
 | 작업 중 | 에이전트 상태 | `loader-circle` | | `dot`(채움) |
 | 끝남 | 에이전트 상태 | `circle-check` | | `check` |

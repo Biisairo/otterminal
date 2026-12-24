@@ -22,6 +22,7 @@ pub(crate) const STATS_MIN: Duration = Duration::from_secs(1);
 /// `activity` 맵에서 리밋 목록이 사는 예약 id 다.
 pub(crate) const LIMITS_ID: &str = "_limits";
 const TODO_PREFIX: &str = "todo:";
+const TODOS_TOPIC: &str = "todos";
 
 pub(crate) const T_ATTENTION: u8 = 1;
 pub(crate) const T_ACTIVITY: u8 = 1 << 1;
@@ -165,34 +166,49 @@ impl Server {
     }
 
     fn wire_todo_topic(self: &Arc<Self>) {
-        let w = Arc::downgrade(self);
-        self.topics.register_seed(TODO_PREFIX, move |topic| {
-            let w = w.clone();
-            Box::pin(async move {
-                let s = w.upgrade()?;
-                let mut last = s.state_topics.last.lock().await;
-                let v = s.todo_screen(topic.strip_prefix(TODO_PREFIX)?);
-                last.insert(topic, v.clone());
-                Some(Seed::Full(v))
-            }) as BoxFuture<'static, Option<Seed>>
-        });
-        let w = Arc::downgrade(self);
-        self.topics.on_demand(TODO_PREFIX, move |topic, active| {
-            if let Some(s) = w.upgrade() {
-                let mut open = lock(&s.state_topics.todos_open);
-                if active {
-                    open.insert(topic.to_owned());
-                } else {
-                    open.remove(topic);
+        for prefix in [TODO_PREFIX, TODOS_TOPIC] {
+            let w = Arc::downgrade(self);
+            self.topics.register_seed(prefix, move |topic| {
+                let w = w.clone();
+                Box::pin(async move {
+                    let s = w.upgrade()?;
+                    let mut last = s.state_topics.last.lock().await;
+                    let v = s.todo_topic(&topic)?;
+                    last.insert(topic, v.clone());
+                    Some(Seed::Full(v))
+                }) as BoxFuture<'static, Option<Seed>>
+            });
+            let w = Arc::downgrade(self);
+            self.topics.on_demand(prefix, move |topic, active| {
+                if let Some(s) = w.upgrade() {
+                    let mut open = lock(&s.state_topics.todos_open);
+                    if active {
+                        open.insert(topic.to_owned());
+                    } else {
+                        open.remove(topic);
+                    }
+                    drop(open);
+                    if active {
+                        s.mark_state_topics(T_TODO);
+                    } else {
+                        s.topics.stale_if_idle(topic);
+                    }
                 }
-            }
-        });
+            });
+        }
         let w = Arc::downgrade(self);
         self.todos.on_change(move || {
             if let Some(s) = w.upgrade() {
                 s.mark_state_topics(T_TODO);
             }
         });
+    }
+
+    fn todo_topic(&self, topic: &str) -> Option<Value> {
+        if topic == TODOS_TOPIC {
+            return Some(serde_json::json!({ "todos": to_value(&self.todos.overview()) }));
+        }
+        topic.strip_prefix(TODO_PREFIX).map(|t| self.todo_screen(t))
     }
 
     fn on_broadcast(&self, payload: &[u8]) {
@@ -263,10 +279,9 @@ impl Server {
                 .cloned()
                 .collect();
             for topic in open {
-                let Some(tool) = topic.strip_prefix(TODO_PREFIX) else {
+                let Some(v) = self.todo_topic(&topic) else {
                     continue;
                 };
-                let v = self.todo_screen(tool);
                 if last.get(&topic) != Some(&v) {
                     self.topics.publish_full(&topic, v.clone());
                     last.insert(topic, v);

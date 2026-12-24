@@ -2,6 +2,8 @@ class TodoTabs extends Controller {
   constructor(app) {
     super(app);
     this.views = new Map();
+    this.all = null;
+    this.panel = null;
   }
 
   open(toolId) {
@@ -11,6 +13,20 @@ class TodoTabs extends Controller {
     const pane = loc ? loc.pane : win && firstPane(win.layout);
     if (!pane) return;
     this.add(win, pane, { todoOf: toolId });
+    this.leaveSheet();
+  }
+
+  openAll() {
+    const app = this.app, plain = app.git.plainWindows(), now = app.tool.life.aw();
+    const win = plain.find(w => now && w.id === now.id) || app.git.gitBackTarget();
+    const pane = win && (findPane(win.layout, win.id === app.ws.activeWindow ? app.focused : win.focusedPane) || firstPane(win.layout));
+    if (!pane) return;
+    this.add(win, pane, { todoOf: TODO_ALL });
+    this.leaveSheet();
+  }
+
+  leaveSheet() {
+    const app = this.app;
     if (app.mobile.nav.actSheetLeave) app.mobile.nav.actSheetLeave();
     const panel = document.getElementById('agents-panel');
     if (panel && app.agents.agentsPanelOpen() && getComputedStyle(panel).position === 'fixed') app.agents.setAgentsPanelOpen(false);
@@ -25,11 +41,12 @@ class TodoTabs extends Controller {
     if (!opts.todoOf) { console.warn('[addTab] todo tab requires todoOf'); return }
     let found = findTabWhere(app.ws.windows, tab => tab.type === TAB_TYPE_TODO && tab.todoOf === opts.todoOf);
     if (!found) {
-      const name = clampEntityName(opts.name || t('core.todo_tab', { name: app.tool.life._toolName(opts.todoOf) }));
+      const name = clampEntityName(opts.name || (opts.todoOf === TODO_ALL ? t('core.todo_all_tab') : t('core.todo_tab', { name: app.tool.life._toolName(opts.todoOf) })));
       const tab = { id: newEntityId(), name, type: TAB_TYPE_TODO, todoOf: opts.todoOf };
       pane.tabs.push(tab);
       found = { win, pane, tab };
     }
+    app.slot.ops._slotOnSwitch(found.win.id);
     app.layout.tabAdd._revealTab(found);
     app.render();
     app.wsSave.save();
@@ -43,9 +60,39 @@ class TodoTabs extends Controller {
     const old = this.views.get(key);
     if (old && old.toolId === tab.todoOf) return old;
     if (old) this.drop(key);
-    const v = new TodoView(this.app, tab.todoOf);
+    const v = tab.todoOf === TODO_ALL ? new TodoAllView(this.app) : new TodoView(this.app, tab.todoOf);
     this.views.set(key, v);
     return v;
+  }
+
+  _allRestore(src) {
+    if (!src) return Promise.resolve();
+    return Promise.resolve(src).then(r => {
+      if (!r.ok || !r.data || !Array.isArray(r.data.todos)) return;
+      this.all = r.data.todos;
+      for (const v of [this.panel, ...this.views.values()]) if (v && v.toolId === TODO_ALL) v.render();
+      this.app.agents.agentsRender();
+    });
+  }
+
+  askCount() {
+    return (this.all || []).reduce((n, a) => n + a.asks.length, 0);
+  }
+
+  panelEl() {
+    if (!Screens.ready('todo')) {
+      Screens.load('todo').then(() => this.app.agents.agentsRender(), () => {});
+      return domEl('div', 'ui-empty ag-sec-empty', t('core.screen_loading'));
+    }
+    if (!this.panel) this.panel = new TodoAllView(this.app, true);
+    this.panel.wake();
+    return this.panel.el;
+  }
+
+  panelSync(shown) {
+    const v = this.panel;
+    if (!v || v.live === shown) return;
+    if (shown) v.wake(); else v.sleep();
   }
 
   drop(key) {

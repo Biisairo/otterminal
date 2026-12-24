@@ -58,6 +58,8 @@ const ACTIVITY_SECTIONS=[
    badgeWork:true},
   {key:'bg', icon:'layers', title:()=>t('bg.title'), tip:()=>TIP_ACT_BG, empty:()=>t('bg.empty'),
    items:app=>app.agents.list._actBgRows()},
+  {key:'todo', icon:'list-checks', title:()=>t('activity.menu_todo'), tip:()=>TIP_ACT_TODO, empty:()=>'',
+   items:()=>[{t:'todo'}], badge:app=>({n:app.todos?app.todos.askCount():0})},
   // CHAT_WINDOW_SRS FR-CW-40 (D-7): Chats 구역은 메인 패널의 `채팅` 탭으로 옮겼다. 이전: 넷째 탭 `chats`.
 ];
 

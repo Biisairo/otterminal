@@ -176,6 +176,7 @@ const STATE_REGISTRY=[
     topic:'edges',
     revalidateOn:['softreload'],
   },
+  {id:'todo.all', restore:'todos._allRestore', merge:'latest', topic:'todos', revalidateOn:[]},
   /** CHANNEL_PROTOCOL C2b — 간선을 맺거나 지운 알림(토스트). 상태는 위 `edges` 토픽이 준다. */
   {id:'edges.notice', topic:'edges.notice', event:'edges._onEdgesNotice'},
   {

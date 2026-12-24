@@ -5,8 +5,8 @@ import { load } from './harness.mjs';
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 const m = load(['ui/todo-model.js'], {
-  globals: { t: (k, v) => (v ? k + JSON.stringify(v) : k) },
-  expose: ['todoTime', 'todoPatch', 'todoDraft', 'todoGrouped', 'todoDrop', 'todoStep', 'todoReady', 'todoDone', 'todoErr'],
+  globals: { TODO_MINUTE_MS: 60000, t: (k, v) => (v ? k + JSON.stringify(v) : k) },
+  expose: ['todoAsks', 'todoAgents', 'todoTime', 'todoPatch', 'todoDraft', 'todoGrouped', 'todoDrop', 'todoStep', 'todoReady', 'todoDone', 'todoErr'],
 });
 
 const item = (id, more = {}) => ({ id, rev: 1, title: id, memo: '', state: 'todo', reason: '', assignee: '', result: '', after: [], ...more });
@@ -90,13 +90,15 @@ function tabs(windows) {
         for (const win of ws) for (const tab of win.layout.tabs) if (f(tab)) return { win, pane: win.layout, tab };
         return null;
       },
+      TODO_ALL: 'all', findPane: (l, id) => (l.id === id ? l : null), firstPane: (l) => l,
+      TodoAllView: class { constructor() { this.toolId = 'all' } wake() { this.on = true } sleep() { this.on = false } render() {} dispose() {} },
       TodoView: class { constructor(app, toolId) { this.toolId = toolId; } dispose() { dropped.push(this.toolId) } },
     },
     expose: ['TodoTabs'],
   });
   const seen = [];
   const app = {
-    ws: { windows }, slot: { slotKey: (id, s) => (s ? id + '@' + s : id), slotBase: (k) => k.split('@')[0] },
+    ws: { windows, activeWindow: windows[0].id }, focused: 'p', slot: { ops: { _slotOnSwitch() {} }, slotKey: (id, s) => (s ? id + '@' + s : id), slotBase: (k) => k.split('@')[0] },
     renderer: { life: { unmount() {} } }, tool: { life: { _toolName: () => 'claude' } },
     layout: { tabAdd: { _revealTab: (f) => seen.push(f.tab.id) } }, render() {}, wsSave: { save() {} },
   };
@@ -143,4 +145,41 @@ test('FR-TDO-114: 상태마다 흐른 시간을 말하고, 모르는 시각은 �
   assert.equal(say({ state: 'done', since: now, spent: 5 }), 'todo.time_done_short');
   for (const s of ['todo', 'doing', 'blocked', 'done']) assert.equal(say({ state: s }), '');
   assert.equal(say({ state: 'todo', since: now - MIN }), '');
+});
+
+const agent = (toolId, more = {}) => ({ toolId, done: 0, total: 1, stopped: 0, asks: [], doing: [], ...more });
+
+test('FR-TDO-121: 답이 필요한 일은 오래 기다린 것부터이고, 시각을 모르는 것은 끝이다', () => {
+  const all = [agent('a', { asks: [{ id: '1', since: 30 }, { id: '2', since: 0 }] }), agent('b', { asks: [{ id: '3', since: 10 }] })];
+  assert.deepEqual(plain(m.todoAsks(all).map((x) => [x.tool, x.item.id])), [['b', '3'], ['a', '1'], ['a', '2']]);
+});
+
+test('FR-TDO-122: 모두 끝난 에이전트는 맨 아래다', () => {
+  const all = [agent('a', { done: 1 }), agent('b'), agent('c')];
+  assert.deepEqual(plain(m.todoAgents(all).map((x) => x.toolId)), ['b', 'c', 'a']);
+});
+
+test('FR-TDO-127: 모아 보기 탭은 하나만 두고 보던 칸에 연다', () => {
+  const pane = { id: 'p', tabs: [] };
+  const win = { id: 'w', layout: pane };
+  const { c } = tabs([win]);
+  c.app.tool.life.aw = () => win;
+  c.app.git = { plainWindows: () => [win], gitBackTarget: () => win };
+  c.app.mobile = { nav: {} };
+  c.leaveSheet = () => {};
+  c.openAll();
+  c.openAll();
+  assert.deepEqual(plain(pane.tabs), [{ id: 'new', name: 'core.todo_all_tab', type: 'todo', todoOf: 'all' }]);
+  assert.equal(c.viewOf(pane.tabs[0], 0).toolId, 'all');
+});
+
+test('FR-TDO-125·126: 레일의 수는 답이 필요한 일이고, 실패한 응답은 앞의 값을 지우지 않는다', async () => {
+  const { c } = tabs([{ id: 'w', layout: { id: 'p', tabs: [] } }]);
+  c.app.agents = { agentsRender() {} };
+  assert.equal(c.askCount(), 0);
+  await c._allRestore(Promise.resolve({ ok: true, data: { todos: [agent('a', { asks: [{}, {}] }), agent('b', { asks: [{}] })] } }));
+  assert.equal(c.askCount(), 3);
+  await c._allRestore(Promise.resolve({ ok: false, data: null }));
+  await c._allRestore();
+  assert.equal(c.askCount(), 3);
 });

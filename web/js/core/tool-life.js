@@ -178,6 +178,11 @@ class ToolLife extends Controller {
     return toolDisplayName(toolId,this.app.fgNames,loc&&loc.tab,fallback);
   }
 
+  liveToolName(toolId){
+    const bg=(this.app._bg||[]).find(b=>b.toolId===toolId);
+    return bg||this.findToolLocation(toolId)?this._toolName(toolId,bg&&bg.name):'';
+  }
+
   // toolId 를 가진 tab 의 위치 (FR-PAN-16)
   findToolLocation(toolId){
     return toolId?findTabWhere(this.app.ws.windows,tab=>tab.toolId===toolId):null;

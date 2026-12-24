@@ -102,6 +102,7 @@
 | `background` | delta | `tools_background_changed` + `/api/tools/background` 5초 | Run 표지·cwd 를 바뀔 때 다시 계산한다 |
 | `runs` | delta | `run_changed` + `/api/runs` 5초 | 멤버 생존은 도구 종료 사건에서 다시 계산한다 |
 | `run:<id>` | full | 열린 Run 화면의 `/graph` 5초 | Run 탭이 열린 동안만 구독한다 |
+| `todos` | full | 없음(`TODO_CORE_SRS` FR-TDO-126) | `{todos:[…]}` — 항목이 있는 에이전트마다 `toolId`·`done`·`total`·`stopped`·`asks`·`doing` 이다 |
 | `todo:<toolId>` | full | 없음(`TODO_CORE_SRS` FR-TDO-92) | 할 일 탭이 보이는 동안만 구독한다. 도구가 사라지면 `null` 이다 |
 | `focus` | full | `window_focus` | |
 | `stats:<ms>` | full | `/api/stats` 3초 | 서버가 구독자가 있을 때만 잰다. 주기는 토픽 이름의 `<ms>` 중 가장 짧은 것, 하한 1초(§10.4) |

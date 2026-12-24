@@ -121,7 +121,7 @@ class Awake extends Component {
   }
 
   /** 채널 토픽 구독(`Channel.sub`). 잠들 때 놓이고, 마지막 구독자가 빠지면 서버에 `unsub` 이 간다. */
-  sub(topic,fn){ return this._topics().sub(topic,fn,{owner:this}) }
+  sub(topic,fn,opts){ return this._topics().sub(topic,fn,{...opts,owner:this}) }
 
   dispose(){
     this.sleep();

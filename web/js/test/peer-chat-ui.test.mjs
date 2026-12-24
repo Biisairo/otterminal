@@ -27,7 +27,7 @@ function loadUI() {
       PrefStore: { local },
       STORE_KEYS: { activityTab: 'activityTab' },
       // FR-TIP-2: Activity 탭의 영어 툴팁 (constants-tips.js).
-      TIP_ACT_AGENTS: 'Show running agents', TIP_ACT_BG: 'Show background tools', TIP_ACT_RUNS: 'Show runs', TIP_ACT_CHATS: 'Show chat rooms',
+      TIP_ACT_AGENTS: 'Show running agents', TIP_ACT_BG: 'Show background tools', TIP_ACT_TODO: 'Show to-dos', TIP_ACT_CHATS: 'Show chat rooms',
       TAB_TYPE_CHAT: 'chat',
       TIMERS: { defer: (fn) => fn() },
       UIKit: { icon: () => ({}), button: () => ({}) },
@@ -67,7 +67,7 @@ test('FR-PCH-80: 탭 줄 하나와 고른 탭의 항목만 그린다', () => {
   assert.equal(items[0].t, 'tabs');
   assert.equal(items[0].cur, 'agents');
   // CHAT_WINDOW_SRS FR-CW-40 으로 개정: 이전 — 작업 패널 탭은 넷(…·chats)이었다 / 지금 — 셋이고 채팅은 메인 패널의 `채팅` 탭이다 / 이유 — 사용자 결정 D-7.
-  assert.deepEqual(plain(items[0].tabs.map((x) => x.key)), ['agents', 'bg']);
+  assert.deepEqual(plain(items[0].tabs.map((x) => x.key)), ['agents', 'bg', 'todo']);
   assert.deepEqual(plain(items.slice(1).map((i) => i.t)), ['group', 'card']);
   app.agents.list._actTabSelect('bg');
   items = app.agents.list._actItems();
@@ -92,12 +92,12 @@ test('FR-PCH-81: Agents 는 알람 점, Background 는 개수다. 안 읽은 수
   app._chat = { me: { id: 'me' }, rooms: [{ id: 'r1', joined: true }, { id: 'r2', joined: true }] };
   // CHAT_WINDOW_SRS FR-CW-40 으로 개정: 이전 — 작업 패널 탭은 넷(…·chats)이었다 / 지금 — 셋이고 채팅은 메인 패널의 `채팅` 탭이다 / 이유 — 사용자 결정 D-7.
   // 안 읽은 수는 메인 패널 `채팅` 탭의 배지가 쓴다 (FR-CW-20).
-  assert.deepEqual(tabsOf(app.agents.list._actItems()), [['agents', 0, false], ['bg', 2, false]]);
+  assert.deepEqual(tabsOf(app.agents.list._actItems()), [['agents', 0, false], ['bg', 2, false], ['todo', 0, false]]);
   app.agents._agWindowItems = () => [{ t: 'group', attn: 1 }];
   app.chat._chatS().add('r1', { id: 'm1' }, false);
   app.chat._chatS().add('r2', { id: 'm2' }, false);
   app.chat._chatS().add('gone', { id: 'm3' }, false);
-  assert.deepEqual(tabsOf(app.agents.list._actItems()), [['agents', 0, true], ['bg', 2, false]]);
+  assert.deepEqual(tabsOf(app.agents.list._actItems()), [['agents', 0, true], ['bg', 2, false], ['todo', 0, false]]);
   assert.equal(app.chat.chatUnreadTotal(), 2);
 });
 

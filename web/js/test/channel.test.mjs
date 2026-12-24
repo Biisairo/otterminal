@@ -248,6 +248,23 @@ test('sub: 첫 구독자만 서버 sub 를, 마지막 해지만 unsub 를 보낸
   assert.equal(subs(ws).length, 2, '두 번 해지가 unsub 를 두 번 보냈다');
 });
 
+test('sub: keep 으로 붙은 늦은 구독자는 마지막 full 을 곧바로 받고, 그 뒤가 full 이 아니면 받지 않는다 (FR-TDO-92)', () => {
+  const { c, ws } = ready();
+  const got = [];
+  const late = () => c.sub('todo:a', (m) => got.push(plain(m)), { keep: true });
+  c.sub('todo:a', () => {}, { keep: true });
+  late().stop();
+  assert.deepEqual(got, []);
+  recv(ws, { t: 'full', topic: 'todo:a', seq: 1, data: 1 });
+  recv(ws, { t: 'full', topic: 'todo:a', seq: 2, data: 2 });
+  late().stop();
+  assert.deepEqual(got, [{ kind: 'full', data: 2, seq: 2 }]);
+  c.sub('todo:a', () => got.push('plain')).stop();
+  recv(ws, { t: 'reset', topic: 'todo:a' });
+  late().stop();
+  assert.equal(got.length, 1);
+});
+
 test('sub: full·delta·event·reset 을 구독자 모두에게 전한다', () => {
   const { c, ws } = ready();
   const got = [], got2 = [];

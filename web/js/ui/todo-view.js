@@ -12,7 +12,7 @@ class TodoView extends View {
     this.doneOpen = false;
     this.drag = null;
     this.el = this.build();
-    this.awake(a => a.sub('todo:' + toolId, m => this._onTopic(m)));
+    this.awake(a => a.sub('todo:' + toolId, m => this._onTopic(m), { keep: true }));
     this.awake(a => a.every(TODO_TICK_MS, () => todoTimeTick(this.el)));
     this.render();
   }

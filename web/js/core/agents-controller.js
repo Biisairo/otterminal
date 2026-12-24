@@ -201,6 +201,7 @@ class AgentsController extends Controller {
   agentsRender(){
     if(this.app.mobile.nav.mobileActSync) this.app.mobile.nav.mobileActSync();   // MOBILE_UX_OVERHAUL_SRS FR-MUX-75 — 닫힌 패널은 아래에서 물러선다
     if(this.app.tool?.work._workSync) this.app.tool.work._workSync();   // UX_AUDIT_FIX_SRS FR-UXF-64 — 탭·창 행의 작업 중 표식도 닫힌 패널과 무관하다
+    if(this.app.todos) this.app.todos.panelSync(this.agentsPanelOpen()&&this.list._actTab()==='todo');
     const panel=document.getElementById('agents-panel');
     const body=document.getElementById('agents-body'),footHost=document.getElementById('agents-foot');
     const headHost=document.getElementById('agents-head');
@@ -222,6 +223,7 @@ class AgentsController extends Controller {
         // 구역의 행은 **그려질 마크업 전부**가 근거다 (FR-RPT-2) — 그 행이 무엇을
         // 보이는지 이 파일은 모르고, 알 필요도 없다.
         if(it.t==='row') return it.el.outerHTML;
+        if(it.t==='todo') return Screens.ready('todo')?'1':'0';
         if(it.t==='foot') return JSON.stringify(it.view); // ACTIVITY_STATE_SUBAGENT_SRS FR-ASV-40
         if(it.t==='head') return (this.agentsPanelOpen()?'open':'rail')+':'+this._agCollapseIcon(); // FR-ACF-5 · UX_BATCH13_SRS FR-ACB-5
         if(it.t!=='card') return '1';
@@ -238,6 +240,7 @@ class AgentsController extends Controller {
         :it.t==='tabs'?this.list._actTabsEl()
         :it.t==='secempty'?this.list._actSecEmptyEl(it.sec)
         :it.t==='row'?it.el
+        :it.t==='todo'?this.app.todos.panelEl()
         :it.t==='foot'?this.list._actUsageFootEl(it.view)
         :this._agCardEl(panel,it.toolId,it.info,it.loc),
       update:(el,it)=>{

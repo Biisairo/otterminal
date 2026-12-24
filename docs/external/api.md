@@ -539,7 +539,7 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 | `alert` | event | `claude_account_alert` | 위 「Claude 다중 계정」의 알림 본문 |
 | `fs` | event | `fs_changed` | `PUT /api/fs/watch` 로 등록한 디렉터리의 직속 항목이 바뀌었다. `changes` 는 `[{path, type}]` 이고 `type` 은 `added`·`updated`·`deleted` 다. `path` 는 등록한 철자 그대로다. 75ms 동안 모아 같은 경로끼리 합친 값이다. 서버가 이벤트를 놓쳤으면 `{overflow: true}` 가 한 번 온다 — 그때 브라우저는 감시하던 디렉터리를 한 번 다시 읽어 맞춘다 |
 
-그 밖의 토픽(`attention`·`activity`·`foreground`·`background`·`todo:<toolId>`·`stats:<ms>`·`update`·`telegram`·`git:<repo>`·`git.jobs`·`gitjob:<id>`·`gitconsole:<root>`)과 각 본문은 `docs/internal/perf/CHANNEL_PROTOCOL.md` §5.2 에 있다. 이 토픽들이 있으므로 브라우저는 상태를 알려고 주기적으로 GET 하지 않는다.
+그 밖의 토픽(`attention`·`activity`·`foreground`·`background`·`todos`·`todo:<toolId>`·`stats:<ms>`·`update`·`telegram`·`git:<repo>`·`git.jobs`·`gitjob:<id>`·`gitconsole:<root>`)과 각 본문은 `docs/internal/perf/CHANNEL_PROTOCOL.md` §5.2 에 있다. 이 토픽들이 있으므로 브라우저는 상태를 알려고 주기적으로 GET 하지 않는다.
 
 ## OSC 777 커스텀 이스케이프
 
