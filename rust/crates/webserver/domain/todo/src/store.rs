@@ -3,18 +3,20 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use otter_gocompat::json;
 use otter_shared_otterlog::errorf;
 use serde::{Deserialize, Serialize};
 
-use crate::{By, Error, FILE_NAME, Item, Op, Todo, delegate, notice, ops};
+use crate::{By, Error, FILE_NAME, Item, Op, State, Todo, delegate, notice, ops};
 
 const SCHEMA_VERSION: i64 = 1;
 const FILE_PERM: u32 = 0o600;
 
 type Writer = Box<dyn Fn(&Path, &[u8], u32) -> io::Result<()> + Send + Sync>;
 type Watcher = Box<dyn Fn() + Send + Sync>;
+type Clock = Box<dyn Fn() -> u64 + Send + Sync>;
 type Todos = BTreeMap<String, Todo>;
 
 #[derive(Serialize)]
@@ -36,10 +38,37 @@ pub struct Store {
     writing: Mutex<()>,
     todos: Mutex<Todos>,
     watcher: OnceLock<Watcher>,
+    now: Clock,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|d| u64::try_from(d.as_millis()).ok())
+        .unwrap_or_default()
+}
+
+fn stamp(old: &Todos, new: &mut Todos, now: u64) {
+    let was: BTreeMap<&str, &Item> = old
+        .values()
+        .flat_map(|t| &t.items)
+        .map(|i| (i.id.as_str(), i))
+        .collect();
+    for i in new.values_mut().flat_map(|t| &mut t.items) {
+        match was.get(i.id.as_str()) {
+            Some(w) if w.state == i.state => continue,
+            Some(w) if w.state == State::Doing && w.since > 0 => {
+                i.spent += now.saturating_sub(w.since);
+            }
+            _ => {}
+        }
+        i.since = now;
+    }
 }
 
 fn delegators_in(all: &Todos, worker: &str) -> Vec<String> {
@@ -65,6 +94,7 @@ impl Store {
             writing: Mutex::new(()),
             todos: Mutex::new(Todos::new()),
             watcher: OnceLock::new(),
+            now: Box::new(now_ms),
         }
     }
 
@@ -83,6 +113,12 @@ impl Store {
         f: impl Fn(&Path, &[u8], u32) -> io::Result<()> + Send + Sync + 'static,
     ) -> Self {
         self.write = Box::new(f);
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_clock(mut self, f: impl Fn() -> u64 + Send + Sync + 'static) -> Self {
+        self.now = Box::new(f);
         self
     }
 
@@ -118,8 +154,12 @@ impl Store {
         let _w = lock(&self.writing);
         let mut next = lock(&self.todos).clone();
         let out = f(&mut next)?;
-        if *lock(&self.todos) == next {
-            return Ok(out);
+        {
+            let cur = lock(&self.todos);
+            if *cur == next {
+                return Ok(out);
+            }
+            stamp(&cur, &mut next, (self.now)());
         }
         let blob = json::marshal(&FileOut {
             schema_version: SCHEMA_VERSION,

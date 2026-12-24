@@ -5,8 +5,8 @@ import { load } from './harness.mjs';
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 const m = load(['ui/todo-model.js'], {
-  globals: { t: (k) => k },
-  expose: ['todoPatch', 'todoDraft', 'todoGrouped', 'todoDrop', 'todoStep', 'todoReady', 'todoDone', 'todoErr'],
+  globals: { t: (k, v) => (v ? k + JSON.stringify(v) : k) },
+  expose: ['todoTime', 'todoPatch', 'todoDraft', 'todoGrouped', 'todoDrop', 'todoStep', 'todoReady', 'todoDone', 'todoErr'],
 });
 
 const item = (id, more = {}) => ({ id, rev: 1, title: id, memo: '', state: 'todo', reason: '', assignee: '', result: '', after: [], ...more });
@@ -130,4 +130,17 @@ test('FR-TDO-96: 탭의 대상이 후임으로 바뀌면 화면을 새로 세우
   pane.tabs = [other];
   c.viewOf(other, 0);
   assert.deepEqual([...c.views.keys()], ['u']);
+});
+
+test('FR-TDO-114: 상태마다 흐른 시간을 말하고, 모르는 시각은 말하지 않는다', () => {
+  const MIN = 60000, now = 5000 * MIN;
+  const say = (more) => m.todoTime(item('a', more), now);
+  assert.equal(say({ state: 'doing', since: now - 12 * MIN }), 'todo.time_doing{"span":"todo.span_min{\\"m\\":12}"}');
+  assert.equal(say({ state: 'blocked', since: now - 65 * MIN }), 'todo.time_blocked{"span":"todo.span_hour{\\"h\\":1,\\"m\\":5}"}');
+  assert.equal(say({ state: 'done', since: now, spent: 1500 * MIN }), 'todo.time_done{"span":"todo.span_day{\\"d\\":1,\\"h\\":1}"}');
+  assert.equal(say({ state: 'doing', since: now - 1 }), 'todo.time_now');
+  assert.equal(say({ state: 'blocked', since: now + 9 * MIN }), 'todo.time_now');
+  assert.equal(say({ state: 'done', since: now, spent: 5 }), 'todo.time_done_short');
+  for (const s of ['todo', 'doing', 'blocked', 'done']) assert.equal(say({ state: s }), '');
+  assert.equal(say({ state: 'todo', since: now - MIN }), '');
 });

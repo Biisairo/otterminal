@@ -13,6 +13,7 @@ class TodoView extends View {
     this.drag = null;
     this.el = this.build();
     this.awake(a => a.sub('todo:' + toolId, m => this._onTopic(m)));
+    this.awake(a => a.every(TODO_TICK_MS, () => todoTimeTick(this.el)));
     this.render();
   }
 
@@ -141,6 +142,7 @@ class TodoView extends View {
     };
     reconcileList(this.list, open, opts);
     reconcileList(this.doneList, done, opts);
+    todoTimeTick(this.el);
     refocus();
   }
 
@@ -257,6 +259,7 @@ class TodoView extends View {
       if (p.name) main.appendChild(UIKit.button({ label: p.text(p.name), kind: 'ghost', size: 'sm', cls: 'todo-who', onClick: () => this._go(p.tool) }));
       else main.appendChild(domEl('div', 'todo-sub', p.text(t('todo.no_tab'))));
     }
+    row.appendChild(todoTimeEl(item));
     row.appendChild(UIKit.button({ icon: 'ellipsis', title: t('sidebar.menu_more'), kind: 'ghost', size: 'sm', cls: 'todo-more',
       onClick: e => this._moreMenu(item, e.currentTarget) }));
     return row;

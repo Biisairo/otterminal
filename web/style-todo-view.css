@@ -43,6 +43,9 @@
 .todo-view .todo-reason{color:var(--attn-text)}
 .todo-view :is(.todo-memo,.todo-sub){color:var(--text-muted)}
 .todo-view :is(.todo-memo,.todo-result){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.todo-view .todo-time{flex:0 0 auto;padding-top:var(--sp-2);color:var(--text-muted);font-size:var(--fs-sm);white-space:nowrap}
+.todo-view .state-doing .todo-time{color:var(--accent-text)}
+.todo-view .state-blocked .todo-time{color:var(--attn-text)}
 .todo-view .todo-more{flex:0 0 auto}
 .todo-view .todo-form{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-5) var(--sp-6);border-bottom:1px solid var(--border);background:var(--sidebar-bg)}
 .todo-view .todo-field{display:flex;flex-direction:column;gap:var(--sp-2)}

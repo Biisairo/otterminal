@@ -1,7 +1,7 @@
 use std::fs;
 use std::io;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 use tempfile::TempDir;
 
@@ -537,4 +537,90 @@ fn a_watcher_hears_real_changes_only() {
     s.take_notice(T).unwrap();
     s.settle_notice(T, true).unwrap();
     assert_eq!(heard.load(Ordering::SeqCst), 3);
+}
+
+fn clocked(d: &TempDir) -> (Store, Arc<AtomicU64>) {
+    let now = Arc::new(AtomicU64::new(1_000));
+    let c = now.clone();
+    let s = Store::new(d.path()).with_clock(move || c.load(Ordering::SeqCst));
+    (s, now)
+}
+
+fn times(s: &Store, tool: &str) -> Vec<(u64, u64)> {
+    let t = s.get(tool).unwrap();
+    t.items.iter().map(|i| (i.since, i.spent)).collect()
+}
+
+#[test]
+fn only_working_time_is_added_up() {
+    let d = tempfile::tempdir().unwrap();
+    let (s, now) = clocked(&d);
+    let a = add(&s, &By::Owner, "a", &[]);
+    assert_eq!(times(&s, T), [(1_000, 0)]);
+    let steps = [
+        (2_000, State::Doing, (2_000, 0)),
+        (5_000, State::Blocked, (5_000, 3_000)),
+        (9_000, State::Doing, (9_000, 3_000)),
+        (10_000, State::Done, (10_000, 4_000)),
+        (20_000, State::Todo, (20_000, 4_000)),
+    ];
+    for (at, state, want) in steps {
+        now.store(at, Ordering::SeqCst);
+        let mut p = to(state);
+        p.reason = Some("이유".to_owned());
+        edit(&s, &By::Owner, &a, p).unwrap();
+        assert_eq!(times(&s, T), [want], "{state:?}");
+    }
+}
+
+#[test]
+fn an_edit_that_keeps_the_state_keeps_the_times() {
+    let d = tempfile::tempdir().unwrap();
+    let (s, now) = clocked(&d);
+    let a = add(&s, &By::Owner, "a", &[]);
+    edit(&s, &By::Owner, &a, to(State::Doing)).unwrap();
+    now.store(9_000, Ordering::SeqCst);
+    edit(&s, &By::Owner, &a, titled("b")).unwrap();
+    s.hand_over(T, "next").unwrap();
+    assert_eq!(times(&s, "next"), [(1_000, 0)]);
+}
+
+#[test]
+fn a_clock_that_goes_back_adds_nothing() {
+    let d = tempfile::tempdir().unwrap();
+    let (s, now) = clocked(&d);
+    let a = add(&s, &By::Owner, "a", &[]);
+    edit(&s, &By::Owner, &a, to(State::Doing)).unwrap();
+    now.store(500, Ordering::SeqCst);
+    edit(&s, &By::Owner, &a, to(State::Done)).unwrap();
+    assert_eq!(times(&s, T), [(500, 0)]);
+}
+
+#[test]
+fn an_item_saved_without_times_is_read_and_timed_from_its_next_state() {
+    let d = tempfile::tempdir().unwrap();
+    let old = r#"{"schemaVersion":1,"todos":[{"toolId":"tool-1","items":[{"id":"a","rev":3,"title":"옛 일","state":"doing"}]}]}"#;
+    fs::write(d.path().join(FILE_NAME), old).unwrap();
+    let (s, now) = clocked(&d);
+    s.load();
+    assert_eq!(times(&s, T), [(0, 0)]);
+    now.store(7_000, Ordering::SeqCst);
+    edit(&s, &By::Owner, "a", to(State::Done)).unwrap();
+    assert_eq!(times(&s, T), [(7_000, 0)]);
+    let (again, _) = clocked(&d);
+    again.load();
+    assert_eq!(times(&again, T), [(7_000, 0)]);
+}
+
+#[test]
+fn both_sides_of_delegated_work_are_timed() {
+    let d = tempfile::tempdir().unwrap();
+    let (s, now) = clocked(&d);
+    let a = add(&s, &By::Owner, "a", &[]);
+    now.store(2_000, Ordering::SeqCst);
+    s.delegate(T, &a, 1, "worker").unwrap();
+    assert_eq!(times(&s, T), [(2_000, 0)]);
+    now.store(6_000, Ordering::SeqCst);
+    s.lose("worker", "사라졌다").unwrap();
+    assert_eq!(times(&s, T), [(6_000, 4_000)]);
 }

@@ -148,3 +148,16 @@ test('V-TDO-8 (FR-TDO-100·103): 답이 필요한 일이 맨 위이고, 먼저 �
   await page.locator('.todo-row', { has: page.getByRole('button', { name: '앞 일', exact: true }) }).locator('.todo-check').click();
   await expect(row(page, '뒤 일').locator('.todo-check')).not.toHaveAttribute('aria-disabled', 'true');
 });
+
+test('V-TDO-9 (FR-TDO-114): 진행 중과 완료에 시간이 보인다', async ({ page, request }) => {
+  await waitForInit(page);
+  const tool = await firstTool(page);
+  const [a] = await change(request, tool, { op: 'add', title: '재는 일' });
+  const [b] = await change(request, tool, { op: 'edit', item: a.id, rev: a.rev, patch: { state: 'doing' } });
+  expect(b.since).toBeGreaterThan(0);
+  await openTodo(page);
+  await expect(row(page, '재는 일').locator('.todo-time')).toHaveText('방금');
+  await row(page, '재는 일').locator('.todo-check').click();
+  await page.locator('.todo-done-fold').click();
+  await expect(row(page, '재는 일').locator('.todo-time')).toHaveText('1분 안 걸림');
+});

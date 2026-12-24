@@ -39,8 +39,17 @@ pub struct Item {
     pub assignee: String,
     pub result: String,
     pub after: Vec<String>,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub since: u64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub spent: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

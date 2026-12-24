@@ -1,3 +1,5 @@
+const TODO_MINUTE_MS = 60000;
+const TODO_TICK_MS = 15000;
 const TODO_FIELDS = ['title', 'memo', 'state', 'reason', 'after'];
 const TODO_STATES = ['todo', 'doing', 'blocked', 'done'];
 const TODO_GROUPS = ['ask', 'lost', 'doing', 'next', 'done'];
@@ -78,6 +80,40 @@ function todoReady(items, item) {
 
 function todoDone(items) {
   return items.filter(i => i.state === 'done').length;
+}
+
+function todoSpan(ms) {
+  const m = Math.floor(ms / TODO_MINUTE_MS), h = Math.floor(m / 60);
+  if (m < 1) return '';
+  if (h < 1) return t('todo.span_min', { m });
+  return h < 24 ? t('todo.span_hour', { h, m: m % 60 }) : t('todo.span_day', { d: Math.floor(h / 24), h: h % 24 });
+}
+
+function todoTime(item, now) {
+  if (item.state === 'done') {
+    if (!item.spent) return '';
+    const span = todoSpan(item.spent);
+    return span ? t('todo.time_done', { span }) : t('todo.time_done_short');
+  }
+  if (!item.since || item.state === 'todo') return '';
+  const span = todoSpan(now - item.since);
+  if (!span) return t('todo.time_now');
+  return item.state === 'doing' ? t('todo.time_doing', { span }) : t('todo.time_blocked', { span });
+}
+
+function todoTimeEl(item) {
+  const el = domEl('span', 'todo-time', todoTime(item, Date.now()));
+  Object.assign(el.dataset, { state: item.state, since: item.since || 0, spent: item.spent || 0 });
+  return el;
+}
+
+function todoTimeTick(root) {
+  const now = Date.now();
+  for (const el of root.querySelectorAll('.todo-time')) {
+    const d = el.dataset;
+    const text = todoTime({ state: d.state, since: Number(d.since), spent: Number(d.spent) }, now);
+    if (el.textContent !== text) el.textContent = text;
+  }
 }
 
 function todoBar() {
