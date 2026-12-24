@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, waitSettled, closeSettings } from './fixtures';
+import { test, expect, waitForInit, waitSettled, waitShellReady, closeSettings } from './fixtures';
 
 /**
  * TAB_WIDTH_SRS — 탭 너비 고정 (FR-TBW-1~11).
@@ -226,6 +226,26 @@ test.describe('탭 줄 — 끌 수 있음이 보이고 넘침이 보인다 (UX-2
 
 // CONTEXT_MENU_UNIFY_SRS — TC-CMU-3 (M7 `FUI-08`).
 test.describe('탭 컨텍스트 메뉴 (FR-CMU-8)', () => {
+  test('FR-CMU-3: 터미널의 출력은 열린 메뉴를 닫지 않고, 터미널 밖의 스크롤은 닫는다', async ({ page }) => {
+    test.skip(process.platform === 'win32', 'seq 는 Windows 셸에 없다');
+    await waitForInit(page);
+    await waitShellReady(page);
+    await page.click('#area .pn.focused .xterm-screen');
+    await page.keyboard.type('sleep 1; seq 1 300');
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => {
+      (window as any).__scrolled = 0;
+      window.addEventListener('scroll', (e) => { if ((e.target as Element).closest?.('.xterm-viewport')) (window as any).__scrolled++ }, true);
+    });
+    await page.locator(TAB).last().click({ button: 'right' });
+    const m = page.locator('.ui-menu.tab-menu');
+    await expect(m).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as any).__scrolled)).toBeGreaterThan(0);
+    await expect(m).toBeVisible();
+    await page.evaluate(() => document.querySelector('#area .pn-tabs-scroll')!.dispatchEvent(new Event('scroll')));
+    await expect(m).toHaveCount(0);
+  });
+
   test('TC-CMU-3: 우클릭이 셋을 보이고 이름 변경이 입력을 연다', async ({ page }) => {
     await waitForInit(page);
     await makeTabs(page);
@@ -236,7 +256,7 @@ test.describe('탭 컨텍스트 메뉴 (FR-CMU-8)', () => {
     // UX_AUDIT_FIX_SRS FR-UXF-84 로 개정: 이전 항목 전체 글자 / 지금 라벨(`span` 중 키캡이 아닌 것) / 이유 항목 끝에 단축키 키캡이 선다.
     // UX_CONSISTENCY_SRS FR-UXC-20 으로 개정: 이전 넷 / 지금 분할·옮기기·백그라운드·경로 복사·여러 탭 닫기까지 / 이유 이미 있는 동작을 메뉴로 드러낸다.
     await expect(m.locator('.ui-menu-item > span:not(.ui-menu-key)')).toHaveText(['새 탭', '이름 변경', '오른쪽으로 분할', '아래로 분할',
-      '다른 창으로 옮기기…', '백그라운드로 보내기', '경로 복사', 'Claude 계정…', '탭 닫기', '다른 탭 닫기', '오른쪽 탭 모두 닫기']);
+      '다른 창으로 옮기기…', '백그라운드로 보내기', '경로 복사', '할 일', '이전 세션 이어 열기', 'Claude 계정…', '탭 닫기', '다른 탭 닫기', '오른쪽 탭 모두 닫기']);
     await m.locator('.ui-menu-item[data-id="rename"]').click();
     await expect(page.locator(TABS + ' .rename-input')).toHaveCount(1);
   });

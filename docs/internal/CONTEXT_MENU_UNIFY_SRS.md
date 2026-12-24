@@ -53,7 +53,7 @@ DOM·CSS 를 따로 그린다. 그리고 셋에는 메뉴가 아예 없다 — �
 |---|---|---|
 | FR-CMU-1 | `UIKit.menu` 항목의 `disabled` 는 **불리언 또는 문자열**이다. 문자열이면 비활성이고 그것이 `title` 이다 — 왜 못 누르는지 보이지 않으면 사용자는 고장으로 읽는다 (FUI-26). | 필수 |
 | FR-CMU-2 | `UIKit.menu` 가 열리면 ↑↓ 가 활성 가능한 항목 사이를 돌고(`.active`, 비활성 건너뜀, 끝에서 감김), Enter 가 그 항목을 실행하고, Home/End 가 처음·끝이다. 처음에는 아무 항목도 활성이 아니다 — 첫 ↓ 가 첫 항목이다 (`GitMenu` N2 의 계약 그대로). | 필수 |
-| FR-CMU-3 | 스크롤·리사이즈에도 닫힌다 — 좌표에 매인 팝오버는 그 좌표가 무효해지면 남아 있을 이유가 없다. | 필수 |
+| FR-CMU-3 | 스크롤·리사이즈에도 닫힌다 — 좌표에 매인 팝오버는 그 좌표가 무효해지면 남아 있을 이유가 없다. 터미널 안의 스크롤은 예외다(2026-12-24). 이전: 터미널에 출력이 나오면 닫혔다 / 지금: 닫히지 않는다 / 이유: 메뉴의 자리는 그대로인데, 출력이 이어지는 동안 메뉴를 쓸 수 없었다. | 필수 |
 | FR-CMU-4 | 메뉴는 `role="menu"`, 항목은 `role="menuitem"`, 비활성은 `aria-disabled="true"` 다. 키 이동의 활성 항목이 포커스를 갖는다 — 스크린리더가 그것을 읽는다. | 필수 |
 | FR-CMU-5 | `opts.cls`·`opts.itemCls`·`opts.sepCls` 로 옛 이름을 **함께** 붙일 수 있다 (D-5 병기). `GitMenu` 는 `git-menu`·`git-menu-item`·`git-menu-sep` 을 붙여 e2e 가 짚는 이름을 지킨다. `.cur`·`.disabled`·`.active` 도 그대로다. | 필수 |
 | FR-CMU-6 | `GitMenu.openList` 는 항목 표를 키트 항목으로 옮기고 **`UIKit.menu` 를 부른다.** 확인 게이트 `_pick` 과 `primary`/`runPrimary` 는 그대로다. `GitMenu.close` 는 `UIKit.closeMenu` 다. 자기 DOM·키 리스너·`_cur` 는 사라진다. | 필수 |

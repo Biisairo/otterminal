@@ -129,6 +129,7 @@ class Menu extends View {
     };
     const off=e=>{
       if(e.type==='mousedown'){ if(!m.contains(e.target)) Menu.close(); return }
+      if(e.type==='scroll'&&e.target&&e.target.closest&&e.target.closest('.xterm')) return;
       if(e.type!=='keydown'){ Menu.close(); return }
       const list=live(); if(!list.length) return;
       const cur=list.indexOf(m.querySelector('.ui-menu-item.active'));
