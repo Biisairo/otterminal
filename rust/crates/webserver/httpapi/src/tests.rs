@@ -52,6 +52,7 @@ mod subagent_activity;
 mod support;
 mod telegram;
 mod term;
+mod termattach;
 mod tls;
 mod todo_screen;
 mod tododelegate;

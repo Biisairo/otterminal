@@ -43,7 +43,7 @@ fn catalog_may_give() {
         "no.such.action",
         apierr::CODE_NOTHING_TO_STASH
     ));
-    assert_eq!(c.len(), 48);
+    assert_eq!(c.len(), 49);
     assert_eq!(
         c[FS_DELETE],
         vec![

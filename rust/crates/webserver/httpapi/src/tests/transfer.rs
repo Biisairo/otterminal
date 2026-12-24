@@ -270,7 +270,7 @@ async fn cwd_source() {
     let r = get(&e.srv, "/api/cwd?tool=p1").await;
     assert_eq!(
         r.text(),
-        "{\"actions\":{\"term.upload\":{\"ok\":true}},\"cwd\":\"/tmp/tool-cwd\",\"source\":\"tool\"}\n"
+        "{\"actions\":{\"term.attach\":{\"ok\":false,\"why\":\"upload_no_agent\"},\"term.upload\":{\"ok\":true}},\"cwd\":\"/tmp/tool-cwd\",\"source\":\"tool\"}\n"
     );
     let r = get(&e.srv, "/api/cwd?tool=unknown").await;
     let out = r.json();

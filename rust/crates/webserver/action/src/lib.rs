@@ -91,6 +91,7 @@ pub const EDITOR_ADD: &str = "editor.add";
 pub const ENTITY_NAME: &str = "entity.name";
 pub const SANDBOX_RUNTIME_START: &str = "sandbox.runtime.start";
 pub const TERM_UPLOAD: &str = "term.upload";
+pub const TERM_ATTACH: &str = "term.attach";
 pub const ACCESS_SAVE: &str = "access.save";
 pub const FILE_CONVERT_UTF8: &str = "file.convert_utf8";
 
@@ -338,6 +339,7 @@ pub fn catalog() -> BTreeMap<&'static str, Vec<&'static str>> {
             ],
         ),
         (TERM_UPLOAD, vec![apierr::CODE_UPLOAD_NO_TOOL_CWD]),
+        (TERM_ATTACH, vec![apierr::CODE_UPLOAD_NO_AGENT]),
         (ACCESS_SAVE, vec![apierr::CODE_LOCKS_YOU_OUT]),
         (
             FILE_CONVERT_UTF8,

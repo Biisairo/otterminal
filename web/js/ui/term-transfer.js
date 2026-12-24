@@ -67,7 +67,18 @@ class TermTransfer {
     });
   }
 
+  _wirePaste(){
+    this.pane.box.addEventListener('paste',e=>{
+      const d=e.clipboardData;
+      const files=d?[...d.files||[]]:[];
+      if(!files.length||d.getData('text/plain')) return;
+      e.preventDefault();e.stopPropagation();
+      this._pasteFiles(files);
+    },true);
+  }
+
   _downloadFile(...a){ return Screens.call('uiact',this,'_downloadFile',a) }
   _uploadFiles(...a){ return Screens.call('uiact',this,'_uploadFiles',a) }
+  _pasteFiles(...a){ return Screens.call('uiact',this,'_pasteFiles',a) }
   _fmtSize(...a){ return Screens.call('uiact',this,'_fmtSize',a) }
 }

@@ -16,16 +16,42 @@ Object.assign(TermTransfer.prototype,{
   },
   _uploadFiles(files){
     if(!files||!files.length)return;
+    const wrap=this._pasteWrap();
     // FR-FTR-11: 이 도구의 폴더가 아닌 곳에 떨어뜨리지 않는다. 그 판정은 서버의 답이다
     // (SERVER_DRIVEN_ACTIONS_SRS X-c) — 화면은 cwd 를 들지 않고 `tool` 로 보낸다.
-    apiGet(CWD_API,{query:{tool:this.pane.id}}).then(res=>{
-      const a=res.ok&&res.data&&res.data.actions?res.data.actions['term.upload']:null;
-      if(!a||!a.ok){this.pane._toast(TERM_UPLOAD_NO_CWD,'err',TOAST_ERR_MS);return}
+    this._uploadAnswers().then(acts=>{
+      if(acts['term.attach']?.ok) return this._attachFiles(files,wrap);
+      if(!acts['term.upload']?.ok){this.pane._toast(TERM_UPLOAD_NO_CWD,'err',TOAST_ERR_MS);return}
+      return this._sendFiles(files,{});
+    }).catch(()=>this.pane._toast(TERM_UPLOAD_NO_CWD,'err',TOAST_ERR_MS));
+  },
+  _pasteFiles(files){
+    const wrap=this._pasteWrap();
+    return this._uploadAnswers().catch(()=>({})).then(acts=>{
+      if(acts['term.attach']?.ok) return this._attachFiles(files,wrap);
+      if(this.pane.term) this.pane.term.paste('');
+    });
+  },
+  _uploadAnswers(){
+    return apiGet(CWD_API,{query:{tool:this.pane.id}}).then(res=>(res.ok&&res.data&&res.data.actions)||{});
+  },
+  _pasteWrap(){
+    return this.pane.term?.modes?.bracketedPasteMode?TERM_PASTE_WRAP:['',''];
+  },
+  async _attachFiles(files,[open,close]){
+    const done=await this._sendFiles(files,{attach:Date.now().toString(36)});
+    const paths=[...new Set(done.map(d=>d.insert).filter(Boolean))];
+    if(!paths.length||this.pane._destroyed) return;
+    this.pane._userInput(open+paths.join(' ')+' '+close);
+  },
+  _sendFiles(files,query){
+    return new Promise(finish=>{
+      const done=[];
       let i=0;
       const uploadNext=()=>{
         // FR-FTR-10: 끝나도 셸에 엔터를 보내지 않는다 — 그 순간 돌고 있는 것이
         // 셸이 아니면 그 프로그램이 엔터를 받는다.
-        if(i>=files.length) return;
+        if(i>=files.length){ finish(done); return }
         // FR-TFD-12: `{file, relPath}` 도 받는다. `relPath` 가 있으면 서버가 그
         // 아래 폴더를 만든다 — `file` 보다 **먼저** 실어야 한다. 서버가 스트림으로
         // 파싱하므로 순서가 계약이다 (`file-tree-xfer.js` 의 근거와 같다).
@@ -41,9 +67,10 @@ Object.assign(TermTransfer.prototype,{
         // 보이면 어느 것이 끝났는지 알 수 없다.
         const label=rel||f.name;
         const toast=this.pane._toast(TERM_UPLOAD_BUSY.replace('%s',label),'',0);
-        apiPost(UPLOAD_API,fd,{query:{tool:this.pane.id}})
+        apiPost(UPLOAD_API,fd,{query:{tool:this.pane.id,...query}})
           .then(r=>(r.ok&&r.data)?r.data:Promise.reject(r))
           .then(d=>{
+            done.push(d);
             // FR-TFD-13: 폴더 맥락과 **실제 저장된 이름**을 함께 보인다. 서버는
             // 충돌 시 개명하므로(`c (1).txt`) 그 사실이 보여야 하고, 그렇다고
             // 마지막 조각만 보이면 어느 폴더의 것인지 알 수 없다.
@@ -56,7 +83,7 @@ Object.assign(TermTransfer.prototype,{
           });
       };
       uploadNext();
-    }).catch(()=>this.pane._toast(TERM_UPLOAD_NO_CWD,'err',TOAST_ERR_MS));
+    });
   },
   _fmtSize(b){
     if(b<1024)return b+'B';

@@ -203,7 +203,7 @@ attachment; filename="<ASCII 폴백>"; filename*=UTF-8''<퍼센트 인코딩>
 **FR-FTR-10.** 업로드가 끝난 뒤 셸에 엔터를 보내지 않는다. 완료는 터미널에 쓰는
 줄로만 알린다.
 
-**FR-FTR-11.** 터미널 업로드는 `/api/cwd` 의 `source` 가 `tool` 일 때만 진행한다.
+**FR-FTR-11.** (개정 2026-12-25: 에이전트가 도는 탭은 `TERM_ATTACH_SRS` 를 따른다) 터미널 업로드는 `/api/cwd` 의 `source` 가 `tool` 일 때만 진행한다.
 `server` 면 업로드하지 않고 사유를 터미널에 쓴다 — 보고 있지 않은 폴더에 파일을
 떨어뜨리지 않는다.
 

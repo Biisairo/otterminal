@@ -29,15 +29,18 @@ use crate::req::Req;
 /// `/api/cwd` 의 `source` 두 값.
 pub(crate) const CWD_SOURCE_TOOL: &str = "tool";
 pub(crate) const CWD_SOURCE_SERVER: &str = "server";
+pub(crate) const UPLOAD_FILE_PERM: u32 = 0o644;
 
 /// 업로드가 놓일 자리를 정한다 — 터미널은 자동 개명하고 탐색기는 거부한다 (FR-FTR-16, D-3).
 pub(crate) type Pick<'a> = &'a (dyn Fn(&str, &str, &Form) -> Result<String, FsError> + Sync);
 
 #[derive(Serialize)]
-struct UploadResp {
-    name: String,
-    path: String,
-    size: u64,
+pub(crate) struct UploadResp {
+    pub(crate) name: String,
+    pub(crate) path: String,
+    pub(crate) size: u64,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) insert: String,
 }
 
 #[derive(Serialize)]
@@ -55,6 +58,7 @@ impl Server {
         r: &Req,
         dir: &str,
         pick: Pick<'_>,
+        perm: u32,
         fail: Fail,
     ) -> Result<(String, u64), Response> {
         // 상한은 폼을 읽는 동안 선다 — 넘는 본문을 디스크에 떨어뜨리기 전에 멈춘다 (FR-FTR-5).
@@ -90,7 +94,7 @@ impl Server {
             pick(dir, &name, &form).map_err(|e| fail.fail(fs_status(e.code), e.code, &e.msg))?;
         let data = form.file.data;
         let p = out_path.clone();
-        let res = tokio::task::spawn_blocking(move || place(&p, data, fail)).await;
+        let res = tokio::task::spawn_blocking(move || place(&p, data, perm, fail)).await;
         match res {
             Ok(Ok(n)) => Ok((out_path, n)),
             Ok(Err(res)) => Err(res),
@@ -103,6 +107,10 @@ impl Server {
         let mut dir = r.q("dir");
         // X-c: `tool` 이 있으면 그 순간의 도구 cwd 로 받는다 — `dir` 은 보지 않는다.
         let tool_id = r.q("tool");
+        let batch = r.q("attach");
+        if !batch.is_empty() {
+            return self.upload_attached(r, &tool_id, &batch).await;
+        }
         if !tool_id.is_empty() {
             let (cwd, source) = self.tool_cwd(&tool_id).await;
             let a = term_upload_answer(&cwd, source);
@@ -131,11 +139,15 @@ impl Server {
                 &filepath::base(&target),
             ))
         };
-        match self.upload_into(r, &safe_dir, &pick, Fail::Text).await {
+        match self
+            .upload_into(r, &safe_dir, &pick, UPLOAD_FILE_PERM, Fail::Text)
+            .await
+        {
             Ok((out, size)) => write_json(&UploadResp {
                 name: filepath::base(&out),
                 path: out,
                 size,
+                insert: String::new(),
             }),
             Err(res) => res,
         }
@@ -168,10 +180,12 @@ impl Server {
 
     /// GET /api/cwd[?tool=…] — 근거와 드롭 업로드의 답을 함께 싣는다 (FR-FTR-7, X-c).
     pub(crate) async fn api_cwd(&self, r: &mut Req) -> Response {
-        let (cwd, source) = self.tool_cwd(&r.q("tool")).await;
+        let tool = r.q("tool");
+        let (cwd, source) = self.tool_cwd(&tool).await;
         let answer = term_upload_answer(&cwd, source);
+        let attach = self.attach_answer_of(&tool).await;
         write_json(&CwdResp {
-            actions: BTreeMap::from([(action::TERM_UPLOAD, answer)]),
+            actions: BTreeMap::from([(action::TERM_UPLOAD, answer), (action::TERM_ATTACH, attach)]),
             cwd,
             source,
         })
@@ -195,7 +209,7 @@ impl Server {
     }
 }
 
-fn status_of(s: u16) -> StatusCode {
+pub(crate) fn status_of(s: u16) -> StatusCode {
     StatusCode::from_u16(s).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
 }
 
@@ -227,14 +241,16 @@ fn getwd() -> String {
 }
 
 /// 받은 파일을 이름을 원자적으로 잡아(O_EXCL) 놓는다.
-fn place(out_path: &str, data: Spool, fail: Fail) -> Result<u64, Response> {
+fn place(out_path: &str, data: Spool, perm: u32, fail: Fail) -> Result<u64, Response> {
     let mut opts = std::fs::OpenOptions::new();
     opts.write(true).create_new(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        opts.mode(0o644);
+        opts.mode(perm);
     }
+    #[cfg(not(unix))]
+    let _ = perm;
     let mut out = match opts.open(out_path) {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {

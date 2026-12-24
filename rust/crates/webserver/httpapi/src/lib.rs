@@ -88,6 +88,7 @@ mod status;
 mod subagents;
 mod telegram_api;
 mod telegram_image;
+mod term_attach;
 mod tls;
 mod todopace;
 mod todos_api;
@@ -274,6 +275,7 @@ pub struct Server {
     pub(crate) recover: session_recover::RecoverAux,
     pub(crate) tool_prune: tool_prune::ToolPrune,
     pub(crate) agent_watch: agent_gone::AgentWatch,
+    pub(crate) attach: term_attach::TermAttach,
     /// 이 기기의 `이름#번호` 기억이다 (Go `handle`).
     pub(crate) handle: edge_api::HandleCache,
     /// 노드 포트를 다시 맞추라는 신호다 (Go `edgeKick`).
@@ -373,6 +375,7 @@ impl Server {
         let sessions = otter_webserver_domain_agentsession::Store::new(cfg.data_dir.clone());
         sessions.load();
         let me_fs = me.clone();
+        let attach = term_attach::TermAttach::new(&term_attach::temp_base(), &cfg.data_dir);
         let tg = telegram_api::init_telegram(&cfg, me.clone());
         let ca = claude_accounts::init_claude_accounts(&cfg, &deps.claude, me.clone());
         let srv = Server {
@@ -410,6 +413,7 @@ impl Server {
             recover: session_recover::RecoverAux::default(),
             tool_prune: tool_prune::ToolPrune::default(),
             agent_watch: agent_gone::AgentWatch::default(),
+            attach,
             handle: edge_api::HandleCache::default(),
             edge_kick: edge_api::EdgeKick::default(),
             lsp_ws_read_limit: lsp_api::LSP_WS_READ_LIMIT,

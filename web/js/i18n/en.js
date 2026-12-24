@@ -967,6 +967,7 @@ I18N.register('en', {
   'why.already_utf8': 'Already UTF-8 without BOM',
   'why.encoding_undecodable': 'This file cannot be decoded with its encoding',
   'why.locks_you_out': 'Saving would block your current address ({you})',
+  'why.upload_no_agent': 'No agent is running in this tab',
   'why.upload_no_tool_cwd': 'Not uploaded: this terminal\'s working folder is unknown',
   'why.loading': 'Checking…',
   'why.no_head': 'There is no commit to reset to',

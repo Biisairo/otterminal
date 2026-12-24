@@ -53,7 +53,7 @@ const PARTS = {
   sizer: ['_followsPty', '_applyPtySize', '_onSize', 'doFit', 'applyFontSize', 'ptySize', '_refreshForWidth'],
   heldBar: ['_heldMaybeShow', '_heldBanner', '_heldHide', '_heldSend', '_heldDiscard'],
   output: ['_handleOutput', '_oscCarryAt', '_doFlush', '_onCwd'],
-  xfer: ['_wireDnd', '_downloadFile', '_uploadFiles', '_fmtSize'],
+  xfer: ['_wireDnd', '_wirePaste', '_downloadFile', '_uploadFiles', '_pasteFiles', '_fmtSize'],
 };
 
 const calls = (p, name) => {

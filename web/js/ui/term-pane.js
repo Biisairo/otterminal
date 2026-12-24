@@ -51,7 +51,7 @@ class TerminalTool {
     // FR-B-6 (UX-11): 드롭 안내는 DOM 텍스트다. `.dragover` 일 때만 CSS 가 보인다.
     const drop=document.createElement('div'); drop.className='tp-drop-hint'; drop.textContent=DROP_FILES_HINT;
     this.el.appendChild(drop);
-    this.xfer._wireDnd();
+    this.xfer._wireDnd(); this.xfer._wirePaste();
     this._wireContextMenu();
   }
   _wireContextMenu(){

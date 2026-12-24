@@ -245,6 +245,7 @@ const TERM_MOUSE_RE=/^(?:\x1b\[<\d+;(?:-?\d+|NaN);(?:-?\d+|NaN)[Mm])+$/;
 const OSC_CARRY_MAX=4096;
 const OSC_CARRY_MS=50;
 const TERM_UPLOAD_NO_CWD=t('core.term_upload_no_cwd');
+const TERM_PASTE_WRAP=['\x1b[200~','\x1b[201~'];
 
 // ── 전송 알림 (TERM_XFER_NOTICE_SRS §3) ──
 

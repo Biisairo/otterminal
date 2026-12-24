@@ -85,6 +85,9 @@ otter-webserver-hub = { path = "../hub" }
 otter-webserver-seam-toolaccess = { path = "../seam/toolaccess" }
 otter-webserver-envelope = { path = "../envelope" }
 
+[target.'cfg(unix)'.dependencies]
+nix = { workspace = true }
+
 [dev-dependencies]
 otter-shared-gittest = { path = "../../shared/gittest" }
 otter-shared-termlimit = { path = "../../shared/termlimit" }

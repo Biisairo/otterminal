@@ -996,6 +996,7 @@ I18N.register('ko', {
   'why.already_utf8': '이미 BOM 없는 UTF-8 입니다',
   'why.encoding_undecodable': '이 인코딩으로 읽을 수 없는 파일입니다',
   'why.locks_you_out': '저장하면 지금 접속한 주소({you})가 막힙니다',
+  'why.upload_no_agent': '이 탭에서 에이전트가 돌고 있지 않습니다',
   'why.upload_no_tool_cwd': '이 터미널의 작업 폴더를 알 수 없어 올리지 않았습니다',
   'why.loading': '확인하는 중…',
   'why.no_head': '커밋이 없어 HEAD 로 되돌릴 수 없습니다',

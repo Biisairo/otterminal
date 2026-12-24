@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use crate::Server;
 use crate::files::Fail;
-use crate::files_transfer::serve_download;
+use crate::files_transfer::{UPLOAD_FILE_PERM, serve_download};
 use crate::fs::{
     FS_ERR_BAD_REQUEST, FS_ERR_NOT_FOUND, FsError, fs_fail_err, fs_from_io, fs_resolve_err,
     fs_resolve_existing, fs_under_root,
@@ -61,7 +61,10 @@ impl Server {
             }
             fs_upload_target(&root, d, &form.value("relPath"), n)
         };
-        match self.upload_into(r, &dir, &pick, Fail::Json).await {
+        match self
+            .upload_into(r, &dir, &pick, UPLOAD_FILE_PERM, Fail::Json)
+            .await
+        {
             Ok((out, size)) => write_json(&UploadResp {
                 name: filepath::base(&out),
                 ok: true,

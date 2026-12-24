@@ -97,6 +97,7 @@ pub const CODE_STREAM_UNSUPPORT: &str = "streaming_unsupported";
 pub const CODE_RUNTIME_MISSING: &str = "runtime_missing";
 pub const CODE_RUNTIME_START_MANUAL: &str = "runtime_start_manual";
 pub const CODE_UPLOAD_NO_TOOL_CWD: &str = "upload_no_tool_cwd";
+pub const CODE_UPLOAD_NO_AGENT: &str = "upload_no_agent";
 pub const CODE_WORK_UNREADY: &str = "workspace_unavailable";
 pub const CODE_STALE_REV: &str = "stale_revision";
 pub const CODE_IF_MATCH_REQUIRED: &str = "if_match_required";
@@ -278,6 +279,7 @@ pub(crate) const CORE_CODES: &[&str] = &[
     CODE_RUNTIME_MISSING,
     CODE_RUNTIME_START_MANUAL,
     CODE_UPLOAD_NO_TOOL_CWD,
+    CODE_UPLOAD_NO_AGENT,
     CODE_WORK_UNREADY,
     CODE_STALE_REV,
     CODE_IF_MATCH_REQUIRED,
@@ -1568,6 +1570,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "판 확인 계층을 쓸 수 없는 서버입니다.",
             recover: "이 서버는 자동 판 확인 없이 돕니다. 직접 확인하려면 otterminal update --check 를 쓰세요.",
+        },
+    ),
+    (
+        "upload_no_agent",
+        Doc {
+            meaning: "그 탭에서 에이전트가 돌고 있지 않아 첨부를 받지 않습니다.",
+            recover: "GET /api/cwd?tool= 의 actions[\"term.attach\"] 로 미리 확인하거나, attach 를 빼고 도구의 폴더에 올리세요.",
         },
     ),
     (

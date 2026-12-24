@@ -4517,6 +4517,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "nix",
  "otter-gocompat",
  "otter-shared-activity",
  "otter-shared-agentadapter",
