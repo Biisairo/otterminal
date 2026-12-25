@@ -259,6 +259,7 @@ struct CtxHookIn {
     hook_event_name: String,
     session_id: String,
     agent_id: String,
+    tool_name: String,
 }
 
 #[derive(Default, Deserialize)]
@@ -270,12 +271,19 @@ struct TodoLeft {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct TodoState {
+    id: String,
+    title: String,
     state: String,
+    assignee: String,
 }
 
 const TODO_NUDGE_PCT: u32 = 8;
 const TODO_NUDGE_EVENT: &str = "PostToolUse";
 const TODO_DONE: &str = "done";
+const TODO_BLOCKED: &str = "blocked";
+const PROMPT_EVENT: &str = "UserPromptSubmit";
+const ASK_TOOL: &str = "AskUserQuestion";
+const TODO_ANSWER_TEXT: &str = "[otterminal] 네 Todo 에 막힌 항목이 있다. 지금 받은 글이 그 항목이 기다리던 답이면, 일을 시작하기 전에 그 항목을 doing 으로 고친다. 더 할 일이 없으면 done 으로 고친다. 답이 아니면 그대로 둔다.";
 const TODO_NUDGE_TEXT: &str = "[otterminal] 할 일 목록(Todo)에 남은 항목이 없다. 할 일이 둘 이상이면 지금 `todo_add` 도구(없으면 `otterctl todo add`)로 모두 적고, 하고 있는 것을 doing 으로 고친 뒤 이어서 한다. 할 일이 하나뿐이면 적지 않고 그대로 한다.";
 
 /// 서버의 맥락 판정이다 (`GET /api/tools/migration-advice`).
@@ -310,13 +318,18 @@ pub(crate) fn run_otterctl_ctx_hook(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let rolled = input.hook_event_name == TODO_NUDGE_EVENT
         && input.agent_id.is_empty()
         && env.roll_pct() < TODO_NUDGE_PCT;
+    let answered = input.agent_id.is_empty()
+        && (input.hook_event_name == PROMPT_EVENT
+            || input.hook_event_name == TODO_NUDGE_EVENT && input.tool_name == ASK_TOOL);
     let (advice, nudge, unread) = std::thread::scope(|s| {
-        let nudge = s.spawn(|| rolled && todo_is_empty(env, &tool));
+        let nudge = s.spawn(|| todo_text(env, &tool, rolled, answered));
         let unread = s.spawn(|| chat_unread_text(&home, &input.session_id));
         let advice = ctx_advice_text(&fetch_ctx_advice(env, &tool));
-        let nudge = nudge.join().unwrap_or_default();
-        let nudge = if nudge { TODO_NUDGE_TEXT } else { "" }.to_owned();
-        (advice, nudge, unread.join().unwrap_or_default())
+        (
+            advice,
+            nudge.join().unwrap_or_default(),
+            unread.join().unwrap_or_default(),
+        )
     });
     let lines: Vec<String> = [advice, nudge, unread]
         .into_iter()
@@ -337,7 +350,29 @@ pub(crate) fn run_otterctl_chat_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 
     0
 }
 
-fn todo_is_empty(env: &Env, tool: &str) -> bool {
+fn todo_text(env: &Env, tool: &str, rolled: bool, answered: bool) -> String {
+    if !rolled && !answered {
+        return String::new();
+    }
+    let Some(items) = todo_items(env, tool) else {
+        return String::new();
+    };
+    if rolled && items.iter().all(|i| i.state == TODO_DONE) {
+        return TODO_NUDGE_TEXT.to_owned();
+    }
+    let waiting: Vec<String> = items
+        .iter()
+        .filter(|i| answered && i.state == TODO_BLOCKED)
+        .filter(|i| i.assignee.is_empty() || i.assignee == tool)
+        .map(|i| format!("- {} (id={})", i.title, i.id))
+        .collect();
+    if waiting.is_empty() {
+        return String::new();
+    }
+    format!("{TODO_ANSWER_TEXT}\n{}", waiting.join("\n"))
+}
+
+fn todo_items(env: &Env, tool: &str) -> Option<Vec<TodoState>> {
     let url = format!(
         "{}{}?id={}",
         base_url(env),
@@ -346,12 +381,11 @@ fn todo_is_empty(env: &Env, tool: &str) -> bool {
     );
     let r = http_get_within(&url, HOOK_BUDGET);
     if r.err.is_some() || r.status != 200 {
-        return false;
+        return None;
     }
     json::unmarshal::<TodoLeft>(&r.body)
         .ok()
         .and_then(|t| t.items)
-        .is_some_and(|items| items.iter().all(|i| i.state == TODO_DONE))
 }
 
 fn fetch_ctx_advice(env: &Env, tool: &str) -> CtxAdvice {

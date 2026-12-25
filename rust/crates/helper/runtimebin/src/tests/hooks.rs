@@ -438,14 +438,60 @@ fn todo_nudge_asks_nothing_when_not_rolled() {
 
 #[test]
 fn todo_nudge_is_for_main_agent_tools_only() {
+    assert_eq!(nudge_run(0, r#"{"items":[]}"#, PROMPTED).0, "");
+    assert_eq!(
+        nudge_run(
+            0,
+            r#"{"items":[]}"#,
+            r#"{"hook_event_name":"PostToolUse","agent_id":"a922"}"#
+        ),
+        (String::new(), Vec::new())
+    );
+}
+
+const PROMPTED: &str = r#"{"hook_event_name":"UserPromptSubmit"}"#;
+const ANSWERED: &str = r#"{"hook_event_name":"PostToolUse","tool_name":"AskUserQuestion"}"#;
+const WAITING: &str = r#"{"items":[
+    {"id":"i1","title":"push 허락","state":"blocked","assignee":""},
+    {"id":"i2","title":"내가 맡은 일","state":"blocked","assignee":"tool-1"},
+    {"id":"i3","title":"맡긴 일","state":"blocked","assignee":"tool-2"},
+    {"id":"i4","title":"하는 일","state":"doing","assignee":""}]}"#;
+
+#[test]
+fn blocked_todos_are_named_when_an_answer_may_have_come() {
+    for stdin in [PROMPTED, ANSWERED] {
+        let (out, asked) = nudge_run(99, WAITING, stdin);
+        assert_eq!(asked, ["/api/todos?id=tool-1"], "{stdin}");
+        for want in [
+            "push 허락 (id=i1)",
+            "내가 맡은 일 (id=i2)",
+            "doing",
+            "그대로",
+        ] {
+            assert!(out.contains(want), "{want}: {out}");
+        }
+        for no in ["i3", "i4"] {
+            assert!(!out.contains(no), "{no}: {out}");
+        }
+    }
+}
+
+#[test]
+fn blocked_todos_are_quiet_without_an_answer() {
     for stdin in [
-        r#"{"hook_event_name":"UserPromptSubmit"}"#,
-        r#"{"hook_event_name":"PostToolUse","agent_id":"a922"}"#,
+        TOOL_USED,
+        r#"{"hook_event_name":"UserPromptSubmit","agent_id":"a922"}"#,
+        r#"{"hook_event_name":"PostToolUse","tool_name":"AskUserQuestion","agent_id":"a922"}"#,
     ] {
-        assert_eq!(
-            nudge_run(0, r#"{"items":[]}"#, stdin),
-            (String::new(), Vec::new())
-        );
+        assert_eq!(nudge_run(99, WAITING, stdin), (String::new(), Vec::new()));
+    }
+    for todos in [
+        r#"{"items":[{"id":"i1","title":"t","state":"doing"}]}"#,
+        r#"{"items":[]}"#,
+        r#"{"error":"x"}"#,
+        "not json",
+    ] {
+        assert_eq!(nudge_run(99, todos, PROMPTED).0, "", "{todos}");
     }
 }
 
@@ -469,8 +515,11 @@ fn ctx_hook_run(verdict: &str, stdin: &str) -> (String, i32) {
     env.set(otterenv::ENV_TOOL_ID, "tool-1");
     let (rc, out, _) = run_with(&env, run_otterctl_ctx_hook, &["claude"], stdin.as_bytes());
     let reqs = srv.requests();
-    assert_eq!(reqs.len(), 1);
-    assert_eq!(reqs[0].target, "/api/tools/migration-advice?id=tool-1");
+    let asked = reqs
+        .iter()
+        .filter(|r| r.target == "/api/tools/migration-advice?id=tool-1")
+        .count();
+    assert_eq!(asked, 1);
     (out, rc)
 }
 
