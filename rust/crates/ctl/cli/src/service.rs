@@ -261,6 +261,10 @@ pub(crate) fn systemd_unit(exe: &str, home: &str, log_level: &str) -> String {
 Description=otterminal — 브라우저에서 쓰는 터미널 워크스페이스
 After=network-online.target
 Wants=network-online.target
+# 죽고 되살아나기를 반복하면 멎는다 — 되살릴수록 나빠지는 상태가 있고
+# (포트 점유·디스크 가득), 그때 무한 재시작은 로그만 채웁니다.
+StartLimitIntervalSec=120
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -271,10 +275,7 @@ Environment={el}={log_level}
 # 사용자가 직접 내린 경우뿐이고 그때는 systemctl 로 내리기 때문입니다.
 Restart=always
 RestartSec=3
-# 죽고 되살아나기를 반복하면 멎는다 — 되살릴수록 나빠지는 상태가 있고
-# (포트 점유·디스크 가득), 그때 무한 재시작은 로그만 채웁니다.
-StartLimitIntervalSec=120
-StartLimitBurst=5
+KillMode=process
 
 [Install]
 WantedBy=default.target

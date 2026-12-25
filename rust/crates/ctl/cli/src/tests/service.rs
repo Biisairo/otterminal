@@ -81,6 +81,34 @@ fn linux_unit() {
     assert!(stdout.contains("systemctl --user"));
 }
 
+fn unit_section(unit: &str, name: &str) -> Vec<String> {
+    unit.lines()
+        .skip_while(|l| *l != name)
+        .skip(1)
+        .take_while(|l| !l.starts_with('['))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn unit_keeps_daemon_when_server_ends() {
+    let s = systemd_unit(EXE, "/h", "info");
+    assert!(
+        unit_section(&s, "[Service]").contains(&"KillMode=process".to_owned()),
+        "{s}"
+    );
+}
+
+#[test]
+fn unit_puts_start_limit_in_unit_section() {
+    let s = systemd_unit(EXE, "/h", "info");
+    let (unit, service) = (unit_section(&s, "[Unit]"), unit_section(&s, "[Service]"));
+    for want in ["StartLimitIntervalSec=120", "StartLimitBurst=5"] {
+        assert!(unit.contains(&want.to_owned()), "{want}:\n{s}");
+    }
+    assert!(!service.iter().any(|l| l.starts_with("StartLimit")), "{s}");
+}
+
 #[test]
 fn wsl_uses_systemd() {
     assert!(write_to(OsKind::Wsl).0.contains("[Service]"));
