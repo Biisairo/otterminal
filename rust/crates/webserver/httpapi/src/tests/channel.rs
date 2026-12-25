@@ -166,6 +166,23 @@ async fn slots_hold_focus_lease_for_channel_lifetime() {
     wait_live(&e.srv, 0).await;
 }
 
+#[tokio::test]
+async fn claim_before_hello_is_announced_when_the_slot_attaches() {
+    let e = env().await;
+    let mut c = dial(e.port).await;
+    hello(&mut c, &[]).await;
+    assert!(!e.srv.focus.claim("slotA", "W1"));
+    assert!(e.srv.focus.snapshot().is_empty());
+    let mut w = dial(e.port).await;
+    hello(&mut w, &[]).await;
+    send(&mut w, json!({"t":"sub","topic":"focus"})).await;
+    let first = next_json(&mut w).await.unwrap();
+    assert_eq!(first["data"], json!({"owners":{}}), "{first}");
+    hello(&mut c, &["slotA"]).await;
+    let v = next_json(&mut w).await.unwrap();
+    assert_eq!(v["data"], json!({"owners":{"W1":"slotA"}}), "{v}");
+}
+
 /// TC-CH1-5
 #[tokio::test]
 async fn ping_gets_pong_with_same_n() {

@@ -98,6 +98,27 @@ test.describe('묶음 E — 크로스 기기 창 포커스 소유권', () => {
     await A.ctx.close();
   });
 
+  test('TC-TSO-10: 떠난 화면의 늦은 주장은 새로 연 화면을 보기 화면으로 만들지 않는다 (FR-TSO-8)', async ({ browser, request }) => {
+    const A = await newClient(browser);
+    const idA = await clientIdOf(A.page);
+    const w1 = await activeWindowOf(A.page);
+    await claim(A.page);
+    await expect.poll(async () => (await owners(request))[w1], { timeout: 10000 }).toBe(idA);
+    await A.ctx.close();
+    await expect.poll(async () => (await owners(request))[w1], { timeout: 10000 }).toBeUndefined();
+
+    const late = await request.post('/api/focus/claim', {
+      headers: { 'Content-Type': 'application/json' }, data: { clientId: idA, windowId: w1 },
+    });
+    expect(late.ok()).toBeTruthy();
+
+    const B = await newClient(browser);
+    const idB = await clientIdOf(B.page);
+    await expect.poll(async () => (await owners(request))[w1], { timeout: 10000 }).toBe(idB);
+    await expect(B.page.locator('#area .pn.pn-dimmed')).toHaveCount(0);
+    await B.ctx.close();
+  });
+
   test('TC-XDF-5: 컨텍스트 종료 시 즉시 해제 (FR-XDF-9)', async ({ browser, request }) => {
     const A = await newClient(browser);
     const B = await newClient(browser);

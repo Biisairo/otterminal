@@ -12,6 +12,7 @@ use crate::lock;
 struct Focus {
     /// windowId → clientId
     owners: HashMap<String, String>,
+    pending: HashMap<String, String>,
     /// clientId → 가장 새 SSE 구독의 epoch (FR-XDF-10).
     live: HashMap<String, u64>,
     epoch: u64,
@@ -23,6 +24,24 @@ struct Focus {
 }
 
 impl Focus {
+    fn own(&mut self, client_id: &str, window_id: &str) -> bool {
+        let before = self.owners.len();
+        self.owners
+            .retain(|wid, owner| wid == window_id || owner != client_id);
+        let mut changed = self.owners.len() != before;
+        if self.owners.get(window_id).map(String::as_str) != Some(client_id) {
+            self.owners
+                .insert(window_id.to_owned(), client_id.to_owned());
+            changed = true;
+        }
+        // 변화가 있을 때만 최신성을 갱신한다 (FR-XDF-14).
+        if changed {
+            self.claim_seq += 1;
+            self.claimed.insert(client_id.to_owned(), self.claim_seq);
+        }
+        changed
+    }
+
     fn executor(&self) -> String {
         let mut best: Option<(&String, u64)> = None;
         for cid in self.live.keys() {
@@ -64,21 +83,29 @@ impl FocusRegistry {
             return false;
         }
         let mut f = lock(&self.mu);
-        let before = f.owners.len();
-        f.owners
-            .retain(|wid, owner| wid == window_id || owner != client_id);
-        let mut changed = f.owners.len() != before;
-        if f.owners.get(window_id).map(String::as_str) != Some(client_id) {
-            f.owners.insert(window_id.to_owned(), client_id.to_owned());
-            changed = true;
+        f.pending
+            .retain(|wid, owner| wid != window_id && owner != client_id);
+        if f.live.contains_key(client_id) {
+            return f.own(client_id, window_id);
         }
-        // 변화가 있을 때만 최신성을 갱신한다 (FR-XDF-14).
-        if changed {
-            f.claim_seq += 1;
-            let seq = f.claim_seq;
-            f.claimed.insert(client_id.to_owned(), seq);
+        f.pending.insert(window_id.to_owned(), client_id.to_owned());
+        false
+    }
+
+    pub fn settle(&self, client_id: &str) -> bool {
+        let mut f = lock(&self.mu);
+        if !f.live.contains_key(client_id) {
+            return false;
         }
-        changed
+        let waiting = f
+            .pending
+            .iter()
+            .find(|(_, owner)| *owner == client_id)
+            .map(|(wid, _)| wid.clone());
+        waiting.is_some_and(|wid| {
+            f.pending.remove(&wid);
+            f.own(client_id, &wid)
+        })
     }
 
     /// 생성 명령을 수행할 클라이언트 하나다 (FR-SXE-4). 살아 있는 구독 중 가장 최근에

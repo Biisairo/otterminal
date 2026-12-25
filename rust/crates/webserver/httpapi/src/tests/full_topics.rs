@@ -215,6 +215,7 @@ async fn refresh_from_plain_thread_publishes() {
     let e = env().await;
     let mut c = dial(e.port).await;
     sub_full(&mut c, "focus").await;
+    e.srv.focus.attach("cliT");
     let s = e.srv.clone();
     std::thread::spawn(move || {
         s.focus.claim("cliT", "WT");
@@ -232,6 +233,7 @@ async fn focus_claim_publishes_owners() {
     let e = env().await;
     let mut c = dial(e.port).await;
     sub_full(&mut c, "focus").await;
+    e.srv.focus.attach("cliA");
     e.srv.focus.claim("cliA", "W1");
     e.srv.broadcast_focus_owners();
     let v = next_of(&mut c, "focus", WAIT).await.expect("full 이 없다");

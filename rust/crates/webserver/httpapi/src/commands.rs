@@ -265,6 +265,9 @@ impl Server {
         let mut undo: Vec<Box<dyn FnOnce() + Send>> = Vec::new();
         if !cid.is_empty() {
             let ep = self.focus.attach_from(cid, remote);
+            if self.focus.settle(cid) {
+                self.broadcast_focus_owners();
+            }
             let me = Arc::clone(self);
             let cid = cid.to_owned();
             undo.push(Box::new(move || {

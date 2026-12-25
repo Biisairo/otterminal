@@ -7,6 +7,8 @@ use crate::*;
 #[test]
 fn focus_claim_and_detach() {
     let f = FocusRegistry::new();
+    f.attach("c1");
+    f.attach("c2");
     assert!(!f.claim("", "w1") && !f.claim("c1", ""));
     assert!(f.claim("c1", "w1"));
     assert!(!f.claim("c1", "w1"), "같은 주장은 바뀐 것이 없다");
@@ -23,6 +25,53 @@ fn focus_claim_and_detach() {
     assert!(f.detach("c2", ep2));
     assert!(f.snapshot().is_empty());
     assert!(!f.detach("c2", 0));
+}
+
+#[test]
+fn late_claim_of_departed_client_owns_nothing() {
+    let f = FocusRegistry::new();
+    let ep = f.attach("gone");
+    assert!(f.claim("gone", "w1"));
+    assert!(f.detach("gone", ep));
+    assert!(!f.claim("gone", "w1"));
+    assert!(f.snapshot().is_empty());
+    f.attach("here");
+    assert!(f.claim("here", "w1"));
+    assert!(!f.claim("gone", "w1"));
+    assert_eq!(f.snapshot().get("w1").map(String::as_str), Some("here"));
+}
+
+#[test]
+fn early_claim_is_settled_on_attach() {
+    let f = FocusRegistry::new();
+    assert!(!f.claim("slot", "w1"));
+    assert!(!f.claim("slot", "w2"));
+    assert!(!f.settle("slot"), "붙기 전에는 서지 않는다");
+    f.attach("slot");
+    assert!(f.settle("slot"));
+    assert_eq!(f.snapshot().len(), 1);
+    assert_eq!(f.snapshot().get("w2").map(String::as_str), Some("slot"));
+    assert!(!f.settle("slot"));
+}
+
+#[test]
+fn newer_claim_beats_an_early_one() {
+    let f = FocusRegistry::new();
+    f.attach("here");
+    assert!(!f.claim("slot", "w1"));
+    assert!(f.claim("here", "w1"));
+    f.attach("slot");
+    assert!(!f.settle("slot"));
+    assert_eq!(f.snapshot().get("w1").map(String::as_str), Some("here"));
+
+    assert!(f.claim("slot", "w2"));
+    let ep = f.attach("slot");
+    f.detach("slot", ep);
+    assert!(!f.claim("slot", "w3"));
+    f.attach("slot");
+    assert!(f.claim("slot", "w4"));
+    assert!(!f.settle("slot"), "나중 주장이 앞의 것을 지운다");
+    assert_eq!(f.snapshot().get("w4").map(String::as_str), Some("slot"));
 }
 
 #[test]
