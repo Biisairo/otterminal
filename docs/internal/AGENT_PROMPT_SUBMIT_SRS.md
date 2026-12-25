@@ -212,6 +212,7 @@ V-PSM-8 은 Claude Code 를 올릴 때마다 다시 돈다.
 | V-PSM-9 (일부) | 서버와 데몬을 교체해도 같은 연결이 스스로 다시 붙어 글을 받았다. `/exit` 뒤 연결 프로세스가 남지 않았다. 2026-12-24: 세션이 살아 있을 때 mod 파일을 바꾼 뒤 보낸 글이 한 번만 전해졌다 |
 | V-PSM-7 (일부) | 쉬는 claude 셋에 연결 프로세스는 셋(하나씩)이었고, 서버는 25초 동안 CPU 를 0.01초 썼다. `scripts/perf/scenario.mjs` 로는 재지 않았다 |
 | V-PSM-10 | mod 시험 27개와 머리 줄 시험 통과. 구현 전에 실패를 확인했다. 진짜 claude 2.1.357(Haiku 5.5, 격리 인스턴스)로 쟀다: 답함, 되알림 뒤 답함, 끝까지 답하지 않음(안내가 한 번 오르고 다음 글에 답함). 첫 구현은 안내를 `$.mcp.call` 로 올려 탭이 `working` 에 갇혔고 D-PSM-15 로 고쳤다 |
+| V-PSM-11 | 단위 시험 통과(`httpapi` `promptlink` · `inbox`, `runtimebin` `promptlink`, mod 38개). 구현 전에 실패를 확인했다. 진짜 claude 2.1.357(2026-12-25, 격리 인스턴스, `POST /api/tools/message`)로 쟀다. Haiku 5.5 와 Opus: 도구가 도는 중에 온 글을 같은 턴에 받아 수행하고 `otterctl msg` 로 답했다. 글만 쓰는 턴에 온 글은 `missed` 로 돌아와 턴이 끝난 뒤 전해졌다. 도구 실행 중 Esc 뒤에는 넣지 않았고 다음 턴 뒤에 전했다. 권한 창 Esc(Haiku, manual mode) 뒤에 새 턴이 열리지 않았고 다음 턴 뒤에 전했다. 도구를 여럿 부른 응답의 권한 창(§7)은 재지 않았다 |
 
 - `claude plugin test` 는 shim 을 거치면 거절된다("no options before `plugin`"). 스크립트는 PATH 에서 `agent-shims` 를 뺀다. `make gates` 와 CI 는 이 스크립트를 부르지 않는다.
 - mod 는 `<홈>/bin/otterctl` 을 확장자 없이 부른다. Windows 에서는 재지 않았다.
