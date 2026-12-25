@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use otter_gocompat::json::{self, RawMessage};
-use otter_shared_edgemesh::{Frame, sign_frame};
+use otter_shared_edgemesh::{Frame, Upper, sign_frame};
 
 use crate::frame::{
     FRAME_LOG_HAVE, FRAME_LOG_NONE, FRAME_LOG_OPS, FRAME_LOG_WANT, LogHave, LogNone, LogOps,
@@ -223,6 +223,24 @@ fn hole_request_lost_two_hops_away_is_repeated() {
         f.relink(&b);
         join_fake(&a, &mut f, &b, &room).await;
         eventually("다시 이어진 뒤 요청한다", || wants_hole(&f)).await;
+    });
+}
+
+#[test]
+fn repeated_topology_changes_keep_pending_bounded() {
+    rt().block_on(async {
+        let a = new_test_node("a");
+        let pa = a.register("a/x", KIND_AGENT);
+        let room = a.create(&pa.id, "r", "").unwrap().id;
+        let mut f = new_fake_peer(&a);
+        join_fake(&a, &mut f, &a, &room).await;
+        until_online_part(&a, &f.pid("fp1")).await;
+        write_with_hole(&mut f, &room).await;
+        eventually("빈 자리를 요청한다", || wants_hole(&f)).await;
+        for _ in 0..20 {
+            Upper::changed(&*a.svc);
+        }
+        assert!(a.lock().logs.pending_wants() <= 2);
     });
 }
 

@@ -61,6 +61,7 @@ impl Logs {
     }
 
     fn expire_wants(&mut self) {
+        self.pending.retain(|_, a| !a.stale);
         for a in self.pending.values_mut() {
             a.stale |= matches!(a.ask, Ask::Want(_));
         }
@@ -81,6 +82,16 @@ impl Logs {
             self.routes
                 .insert(rid.to_string(), (prev.to_string(), Instant::now()));
         }
+    }
+}
+
+#[cfg(test)]
+impl Logs {
+    pub(crate) fn pending_wants(&self) -> usize {
+        self.pending
+            .values()
+            .filter(|a| matches!(a.ask, Ask::Want(_)))
+            .count()
     }
 }
 
