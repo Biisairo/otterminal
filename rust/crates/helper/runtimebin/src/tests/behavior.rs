@@ -1064,7 +1064,7 @@ fn toolio_requests_and_output() {
     assert_eq!(
         got.1,
         "에이전트 메시지 전송 완료: from=self-tool → to=u2, 본문 5 자\n\
-         전달 대기: 받는 claude 가 쉬고 있으면 곧바로, 일하는 중이면 그 턴이 끝난 뒤 받는다\n"
+         전달 대기: 받는 claude 가 쉬고 있으면 곧바로, 일하는 중이면 도는 도구가 끝난 뒤 받는다\n"
     );
     let got = ctl(&env, &["msg", "hi"]);
     assert_eq!(

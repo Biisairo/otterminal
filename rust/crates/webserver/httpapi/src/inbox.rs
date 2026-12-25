@@ -1,7 +1,8 @@
 //! 탭으로 가는 글의 두 큐다 (AGENT_PROMPT_SUBMIT_SRS 묶음 Q·I·C·F).
 //!
 //! claude 에게 가는 글은 입력창에 넣지 않고 여기에 둔다. 주입한 mod 의 연결(`otterctl prompt-link`)이
-//! `GET /api/tools/prompt/wait` 로 열어 둔 대기에, 그 탭의 턴이 닫혀 있을 때만 건넨다. 연결이 없으면
+//! `GET /api/tools/prompt/wait` 로 열어 둔 대기에, 그 탭의 턴이 닫혀 있을 때 건넨다. 다른 에이전트의 메시지는 턴 도중에도 건넨다
+//! (FR-PSM-19). 연결이 없으면
 //! 남겨 둔다. 메모리에만 둔다 (NFR-PSM-3).
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -48,6 +49,14 @@ pub(crate) struct Offer {
     pub(crate) id: String,
     pub(crate) text: String,
     pub(crate) as_user: bool,
+    pub(crate) mid: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    Entered,
+    Missed,
+    Dropped,
 }
 
 #[derive(Debug)]
@@ -126,6 +135,7 @@ struct Flight {
     unread: Option<Unread>,
     go_on: bool,
     started: bool,
+    mid: bool,
 }
 
 impl Flight {
@@ -148,7 +158,7 @@ const BETWEEN: &str = "\n\n";
 #[derive(Default)]
 struct Slot {
     claude: bool,
-    /// 활동 보고로 본 턴이 열려 있다(`working`·`waiting`). 열려 있으면 건네지 않는다 (FR-AMW-12).
+    /// 활동 보고로 본 턴이 열려 있다(`working`·`waiting`). 열려 있으면 에이전트의 메시지만 건넨다 (FR-PSM-13·19).
     turn_open: bool,
     /// 메시지를 건넸고, 깨어난 턴이 아직 `working` 을 보고하지 않았다 (FR-AMW-18).
     woken: bool,
@@ -164,6 +174,7 @@ struct Slot {
     flight: Option<Flight>,
     offers: u64,
     refused: bool,
+    until_end: bool,
     ended: bool,
     stopped: Stopped,
     stopped_prompt: String,
@@ -176,6 +187,16 @@ impl Slot {
             && !self.refused
             && self.flight.is_none()
             && self.stopped != Stopped::ByUser
+    }
+
+    fn may_enter_turn(&self) -> bool {
+        self.turn_open
+            && !self.ended
+            && !self.refused
+            && !self.until_end
+            && self.flight.is_none()
+            && self.stopped != Stopped::ByUser
+            && !self.queue.is_empty()
     }
 
     fn is_empty(&self) -> bool {
@@ -216,6 +237,9 @@ impl Slot {
         if let Some(t) = f.todo {
             t.settle(true);
         }
+        if f.mid && !self.turn_open && self.stopped == Stopped::No {
+            self.woken = true;
+        }
     }
 
     fn waits_for_turn(&self) -> bool {
@@ -244,6 +268,10 @@ impl Slot {
         self.todo = todos.is_some_and(|t| t.untold(tool));
         self.go_on = self.go_on && todos.is_some_and(|t| t.to_go_on(tool).is_some());
         let listening = self.link.as_ref().is_some_and(|l| l.tx.is_some());
+        if listening && self.may_enter_turn() {
+            self.hand_mid(tool);
+            return;
+        }
         if !listening || !self.may_deliver() || (self.is_empty() && !self.go_on) {
             return;
         }
@@ -269,6 +297,7 @@ impl Slot {
             unread: None,
             go_on,
             started: false,
+            mid: false,
         };
         self.go_on = false;
         let from = if f.user.is_empty() && f.todo.is_none() {
@@ -296,9 +325,43 @@ impl Slot {
             id: f.id.clone(),
             text: f.text(),
             as_user: from == Queue::User,
+            mid: false,
         }));
         self.flight = Some(f);
         self.woken = true;
+        if sent.is_err() {
+            self.link = None;
+            self.put_back();
+        }
+    }
+
+    fn hand_mid(&mut self, tool: &str) {
+        let Some(tx) = self.link.as_mut().and_then(|l| l.tx.take()) else {
+            return;
+        };
+        self.offers += 1;
+        let f = Flight {
+            todo: None,
+            id: self.offers.to_string(),
+            user: Vec::new(),
+            agent: std::mem::take(&mut self.queue).into(),
+            unread: None,
+            go_on: false,
+            started: false,
+            mid: true,
+        };
+        infof!(
+            None,
+            "[inbox] 턴 도중에 건넨다 tool={tool} n={}",
+            f.agent.len()
+        );
+        let sent = tx.send(Some(Offer {
+            id: f.id.clone(),
+            text: f.text(),
+            as_user: false,
+            mid: true,
+        }));
+        self.flight = Some(f);
         if sent.is_err() {
             self.link = None;
             self.put_back();
@@ -314,6 +377,9 @@ impl Slot {
         }
         for m in f.agent.into_iter().rev() {
             self.queue.push_front(m);
+        }
+        if f.mid {
+            return;
         }
         self.unread = self.unread.or(f.unread);
         self.go_on |= f.go_on;
@@ -342,6 +408,7 @@ impl Slot {
         self.turn_open = false;
         self.stopped = Stopped::No;
         self.refused = false;
+        self.until_end = false;
         let next = if may_go_on {
             self.pace.turn_ended(todos.and_then(|t| t.to_go_on(tool)))
         } else {
@@ -360,6 +427,7 @@ impl Slot {
         self.go_on = false;
         self.pace.open(Opened::Other);
         self.stopped = if note.by_user() {
+            self.until_end = true;
             Stopped::ByUser
         } else {
             Stopped::Other
@@ -505,7 +573,7 @@ impl Inbox {
     }
 
     #[must_use]
-    pub(crate) fn settle(&self, tool: &str, offer: &str, entered: bool) -> Vec<Late> {
+    pub(crate) fn settle(&self, tool: &str, offer: &str, outcome: Outcome) -> Vec<Late> {
         let mut g = self.lock();
         let Some(s) = g.1.get_mut(tool) else {
             return Vec::new();
@@ -513,11 +581,16 @@ impl Inbox {
         if s.flight.as_ref().is_none_or(|f| f.id != offer) {
             return Vec::new();
         }
-        if entered {
-            s.entered();
-        } else {
-            s.put_back();
-            s.refused = true;
+        match outcome {
+            Outcome::Entered => s.entered(),
+            Outcome::Missed => {
+                s.put_back();
+                s.until_end |= s.turn_open;
+            }
+            Outcome::Dropped => {
+                s.put_back();
+                s.refused = true;
+            }
         }
         s.hand(tool, self.todos.as_ref());
         s.deferred()
@@ -547,11 +620,11 @@ impl Inbox {
             return heard;
         }
         if matches!(state, activity::WORKING | activity::WAITING) {
-            // 연결이 열리기 전의 턴도 기억한다 — 열린 턴에는 건네지 않는다. 깨어난 턴이 시작됐다.
+            // 연결이 열리기 전의 턴도 기억한다 — 열린 턴에는 에이전트의 메시지만 건넨다. 깨어난 턴이 시작됐다.
             let s = g.1.entry(tool.to_owned()).or_default();
             s.turn_open = true;
             s.ended = false;
-            if let Some(f) = s.flight.as_mut() {
+            if let Some(f) = s.flight.as_mut().filter(|f| !f.mid) {
                 f.started = true;
             }
             s.woken = false;
@@ -637,7 +710,9 @@ impl Inbox {
     /// 있으므로 보고를 바꾸지 않고 보이는 곳에서 덧씌운다.
     pub(crate) fn holds(&self, tool: &str) -> bool {
         self.lock().1.get(tool).is_some_and(|s| {
-            s.woken || (s.link.is_some() && !s.waits_for_turn() && (!s.is_empty() || s.go_on))
+            s.woken
+                || (s.stopped == Stopped::No && s.flight.as_ref().is_some_and(|f| f.mid))
+                || (s.link.is_some() && !s.waits_for_turn() && (!s.is_empty() || s.go_on))
         })
     }
 }

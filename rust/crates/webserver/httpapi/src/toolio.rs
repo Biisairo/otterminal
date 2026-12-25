@@ -15,7 +15,7 @@ use crate::Server;
 use crate::ToolHub;
 use crate::ansi::go_string;
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error};
-use crate::inbox::{ChatRef, Enqueued, Linked, Queue};
+use crate::inbox::{ChatRef, Enqueued, Linked, Outcome, Queue};
 use crate::req::Req;
 use crate::toolhub::with_req;
 
@@ -176,7 +176,7 @@ impl Server {
             got = rx => match got {
                 Ok(Some(o)) => write_json(&PromptWaitResp {
                     closed: false,
-                    offer: Some(OfferResp { as_user: o.as_user, id: o.id, text: o.text }),
+                    offer: Some(OfferResp { as_user: o.as_user, id: o.id, mid: o.mid, text: o.text }),
                 }),
                 Ok(None) => write_json(&PromptWaitResp::closed()),
                 Err(_) => write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "replaced"),
@@ -215,9 +215,12 @@ impl Server {
             clean(&body.result),
             clean(&body.reason)
         );
-        let late = self
-            .inbox
-            .settle(&tool_id, &body.offer, body.result == RESULT_ENTERED);
+        let outcome = match body.result.as_str() {
+            RESULT_ENTERED => Outcome::Entered,
+            RESULT_MISSED => Outcome::Missed,
+            _ => Outcome::Dropped,
+        };
+        let late = self.inbox.settle(&tool_id, &body.offer, outcome);
         self.tell_deferred(&tool_id, late);
         write_json(&PromptResultResp { ok: true })
     }
@@ -445,6 +448,7 @@ struct InboxResp {
 }
 
 const RESULT_ENTERED: &str = "entered";
+const RESULT_MISSED: &str = "missed";
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
@@ -459,6 +463,8 @@ struct OfferResp {
     #[serde(rename = "asUser")]
     as_user: bool,
     id: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    mid: bool,
     text: String,
 }
 

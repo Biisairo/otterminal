@@ -1,6 +1,6 @@
 import type { AgentInfo, Child, EngineInterface, Register, Timer, TurnCompleteReason } from 'claude-code'
 
-type Offer = { t: 'offer'; id: string; text: string; asUser?: boolean }
+type Offer = { t: 'offer'; id: string; text: string; asUser?: boolean; mid?: boolean }
 type FromLink = Offer | { t: 'closed' }
 
 const RESTART_FIRST_MS = 100
@@ -178,14 +178,61 @@ const chatWatch = ($: EngineInterface, send: (message: object) => Promise<void>)
   }
 }
 
+const turnDoor = (submit: (offer: Offer) => Promise<void>, giveBack: (id: string) => Promise<void>) => {
+  const held: Offer[] = []
+  let running = 0
+  let isOpen = false
+  let hasFailed = false
+  let wake = () => {}
+
+  return {
+    serve: async () => {
+      for (;;) {
+        await new Promise<void>(done => {
+          wake = done
+        })
+        for (const offer of held.splice(0)) void submit(offer)
+      }
+    },
+    offered: (offer: Offer) => {
+      if (isOpen) held.push(offer)
+      else void giveBack(offer.id)
+    },
+    started: () => {
+      isOpen = true
+      running = 0
+    },
+    ended: () => {
+      isOpen = false
+      for (const { id } of held.splice(0)) void giveBack(id)
+    },
+    calling: () => {
+      if (running === 0) hasFailed = false
+      running += 1
+    },
+    called: (isOk: boolean) => {
+      running = Math.max(0, running - 1)
+      if (!isOk) hasFailed = true
+      if (isOpen && running === 0 && !hasFailed) wake()
+    },
+    lost: () => {
+      held.length = 0
+    },
+  }
+}
+
 export const register: Register = on => {
   let agents: ReturnType<typeof agentWatch> | undefined
+  let door: ReturnType<typeof turnDoor> | undefined
   let chats: ReturnType<typeof chatWatch> | undefined
 
   on('tool.call', async (_, e, next) => {
+    const own = e.agentId === undefined ? door : undefined
     agents?.moved(e.agentId)
+    own?.calling()
 
     const done = await next(e)
+    own?.called(done.deny === undefined && !done.isError)
     agents?.moved(e.agentId)
     if (e.tool === CHAT_SEND_TOOL && done.deny === undefined && !done.isError) chats?.sent(e.room)
 
@@ -194,7 +241,10 @@ export const register: Register = on => {
 
   on('turn.start', (_, e, next) => {
     agents?.moved(e.agentId)
-    if (e.agentId === undefined) chats?.started(e.text)
+    if (e.agentId === undefined) {
+      door?.started()
+      chats?.started(e.text)
+    }
 
     return next(e)
   })
@@ -202,6 +252,7 @@ export const register: Register = on => {
   on('turn.complete', (_, e, next) => {
     if (e.agentId === undefined) {
       agents?.moved()
+      door?.ended()
       chats?.ended(e.reason)
     } else agents?.stopped()
 
@@ -222,19 +273,22 @@ export const register: Register = on => {
       await $.process.send({ token, text: `${JSON.stringify(message)}\n` }).catch(() => undefined)
     }
 
+    const submit = async ({ id, text, asUser, mid }: Offer) => {
+      if (asUser) chats?.offered(text)
+      const outcome = await $.prompt.submit(asUser ? { text, asUser: true } : mid ? { text, wait: false } : { text }).then(
+        done => (done.drop === undefined ? { result: 'entered' } : { result: 'dropped', reason: done.drop }),
+        error => ({ result: 'dropped', reason: String(error) }),
+      )
+
+      await send({ t: 'result', id, ...outcome })
+    }
+
+    const own = turnDoor(submit, id => send({ t: 'result', id, result: 'missed' }))
+
     const serve = async (): Promise<boolean> => {
       const opened = await $.process.open({ argv: [`${home}/bin/otterctl`, 'prompt-link'] })
       token = opened.token
       agents?.opened()
-      const submit = async ({ id, text, asUser }: Offer) => {
-        if (asUser) chats?.offered(text)
-        const outcome = await $.prompt.submit(asUser ? { text, asUser: true } : { text }).then(
-          done => (done.drop === undefined ? { result: 'entered' } : { result: 'dropped', reason: done.drop }),
-          error => ({ result: 'dropped', reason: String(error) }),
-        )
-
-        await send({ t: 'result', id, ...outcome })
-      }
 
       let rest = ''
       let isClosed = false
@@ -251,7 +305,8 @@ export const register: Register = on => {
         for (const line of lines) {
           const message = await parse(line)
 
-          if (message?.t === 'offer') void submit(message)
+          if (message?.t === 'offer' && message.mid) own.offered(message)
+          else if (message?.t === 'offer') void submit(message)
           else if (message?.t === 'closed') isClosed = true
           else await send({ t: 'error', reason: 'broken line' })
         }
@@ -264,7 +319,10 @@ export const register: Register = on => {
       for (;;) {
         const openedAt = await $.clock.now()
 
-        if (await serve().catch(() => false)) return
+        const isClosed = await serve().catch(() => false)
+        own.lost()
+
+        if (isClosed) return
         if ((await $.clock.now()) - openedAt > RESTART_MAX_MS) gap = RESTART_FIRST_MS
 
         await $.clock.sleep(gap)
@@ -274,6 +332,8 @@ export const register: Register = on => {
 
     agents = agentWatch($, send)
     chats = chatWatch($, send)
+    door = own
+    void own.serve().catch(() => undefined)
     void keep().catch(() => undefined)
 
     return started

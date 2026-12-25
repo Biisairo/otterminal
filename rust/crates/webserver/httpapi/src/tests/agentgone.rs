@@ -242,7 +242,11 @@ async fn a_killed_claude_is_noticed_by_its_lost_link() {
     let t = tabs();
     t.busy_with_work().await;
     let srv = Arc::clone(&t.env.srv);
-    let link = tokio::spawn(async move { get(&srv, "/api/tools/prompt/wait?id=p1&link=a").await });
+    let link = tokio::spawn(async move {
+        loop {
+            get(&srv, "/api/tools/prompt/wait?id=p1&link=a").await;
+        }
+    });
     tokio::time::sleep(Duration::from_millis(60)).await;
     t.shell("p1", ShellState::Idle);
     link.abort();

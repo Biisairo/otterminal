@@ -414,7 +414,8 @@ pub(crate) const OTTERCTL_MSG_HELP: &str = r#"otterctl msg — 같은 워크스�
 
 메시지는 [OTTERMINAL-AGENT-MSG from=<uuid> to=<uuid> ts=...] ... [/OTTERMINAL-AGENT-MSG]
 엔벨로프로 감싸진다. 수신 도구가 claude 면 입력창을 건드리지 않고 프롬프트로 받는다 —
-쉬고 있으면 곧바로, 일하는 중이면 그 턴이 끝난 뒤다. 사용자가 멈췄거나 연결되지 않은
+쉬고 있으면 곧바로, 일하는 중이면 도는 도구가 끝난 뒤 같은 턴에 받는다. 도구를 더 쓰지
+않으면 그 턴이 끝난 뒤다. 사용자가 멈췄거나 연결되지 않은
 claude 의 글은 남겨 두고 "전달 보류" 로 알린다. 그 밖의
 에이전트(codex 등)는 수신 도구의 입력에 들어가고 자동 제출된다. 헤더의 from/to 는
 **uuid 뿐**이며, 답장할 때 --to 에 넣을 값이 곧 헤더의 from 값이다 (FR-IDU-9).

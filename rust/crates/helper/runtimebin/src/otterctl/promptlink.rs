@@ -27,6 +27,8 @@ struct Offer {
     text: String,
     #[serde(rename = "asUser")]
     as_user: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    mid: bool,
 }
 
 #[derive(Default, Deserialize)]

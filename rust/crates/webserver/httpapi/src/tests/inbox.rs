@@ -89,24 +89,17 @@ async fn message_queued_and_handed_to_waiting_hook() {
     );
 }
 
-// FR-AMW-12·13·17 · D-AMW-5: 일하는 중에는 건네지 않고, 턴이 끝나면 온 순서대로 한 번에 건넨다.
-// 그때 상태는 done 이 아니라 working 이다.
 #[tokio::test]
-async fn working_holds_until_turn_ends() {
+async fn working_tool_takes_the_message_in_its_turn() {
     let env = env();
     activity(&env, "working").await;
     let w = spawn_wait(&env);
     assert!(pending(&w).await);
     assert_eq!(send(&env, "하나").await["delivery"], "queued");
-    assert_eq!(send(&env, "둘").await["delivery"], "queued");
-    assert!(pending(&w).await, "일하는 중에 건넸다");
-    activity(&env, "done").await;
     let got = w.await.unwrap();
-    assert_eq!(got.len(), 2, "{got:?}");
-    assert!(got[0].contains("하나") && got[1].contains("둘"), "{got:?}");
-    assert_eq!(state(&env).await, "working", "D-AMW-5");
-    // 깨어난 턴이 끝나면 그때 done 이다.
-    activity(&env, "working").await;
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert!(got[0].contains("하나"), "{got:?}");
+    assert_eq!(state(&env).await, "working");
     activity(&env, "done").await;
     assert_eq!(state(&env).await, "done");
 }
@@ -117,10 +110,10 @@ async fn working_holds_until_turn_ends() {
 async fn status_holds_working_even_if_tracker_says_done() {
     let env = env();
     activity(&env, "working").await;
+    activity(&env, "done").await;
     let w = spawn_wait(&env);
     assert!(pending(&w).await);
     assert_eq!(send(&env, "하나").await["delivery"], "queued");
-    activity(&env, "done").await;
     assert_eq!(w.await.unwrap().len(), 1);
     // 데몬의 판정이 거울에 그대로 들어온 꼴이다.
     env.tr.set_activity("p1", "done", "", "");
@@ -172,8 +165,8 @@ async fn user_interrupt_holds_messages_until_next_turn_ends() {
     let w = spawn_wait(&env);
     assert!(pending(&w).await);
     report(&env, "working", r#","promptId":"a""#).await;
-    assert_eq!(send(&env, "하나").await["delivery"], "queued");
     interrupt(&env, "user", "a").await;
+    assert_eq!(send(&env, "하나").await["delivery"], "held");
     assert_eq!(send(&env, "둘").await["delivery"], "held");
     assert!(pending(&w).await, "멈춘 에이전트를 깨웠다");
     assert_eq!(state(&env).await, "idle");
@@ -229,7 +222,9 @@ async fn other_interrupt_delivers_when_waiting_and_tells_when_not() {
     let w = spawn_wait(&env);
     assert!(pending(&w).await);
     report(&env, "working", r#","promptId":"a""#).await;
-    send(&env, "하나").await;
+    env.srv
+        .inbox
+        .enqueue("p1", crate::inbox::Queue::User, "하나");
     interrupt(&env, "system", "a").await;
     assert_eq!(w.await.unwrap().len(), 1);
 

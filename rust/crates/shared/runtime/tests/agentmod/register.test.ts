@@ -14,6 +14,12 @@ const link = (on: On, runs: Piece[][]) => {
   const opened: (readonly string[])[] = []
   const sent: unknown[] = []
   let pieces: Piece[] = []
+  let waiting: ((v: { value: Piece }) => void) | undefined
+  const push = (piece: Piece) => {
+    if (waiting === undefined) pieces.push(piece)
+    else waiting({ value: piece })
+    waiting = undefined
+  }
   on('process.open', (_, e) => {
     opened.push(e.argv)
     pieces = [...(runs[opened.length - 1] ?? [])]
@@ -21,7 +27,7 @@ const link = (on: On, runs: Piece[][]) => {
   })
   on('process.read', () => {
     const piece = pieces.shift()
-    return (piece ? { value: piece } : new Promise(() => {})) as never
+    return (piece ? { value: piece } : new Promise(done => { waiting = done })) as never
   })
   on('process.send', (_, e) => {
     sent.push(JSON.parse(e.text))
@@ -34,14 +40,17 @@ const link = (on: On, runs: Piece[][]) => {
     if (agents.isBroken) throw new Error('no list')
     return { value: agents.now } as never
   })
-  const tools = { isError: false }
-  on('tool.call', () => {
+  const tools = { isError: false, isDenied: false, gate: undefined as Promise<void> | undefined }
+  on('tool.call', async () => {
+    const { isError, isDenied, gate } = tools
+    await gate
     agents.now = agents.after ?? agents.now
-    return { result: 'ok', ...(tools.isError && { isError: true }) } as never
+    if (isDenied) return { deny: 'no' } as never
+    return { result: 'ok', ...(isError && { isError: true }) } as never
   })
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
-  return { opened, sent, agents, tools }
+  return { opened, sent, agents, tools, push }
 }
 
 const agentsIn = (sent: unknown[]) => sent.filter(m => (m as { t: string }).t === 'agents')
@@ -475,4 +484,137 @@ test('an agent finishing inside the turn does not end it, and its send counts', 
     await c.send({ agentId: 'a1' })
   })
   expect(c.asked).toEqual([])
+})
+
+const ownTurn = async ($: Engine, on: On, runs: Piece[][] = [[]]) => {
+  const clock = mock.clock(on)
+  mock.env(on, VARS)
+  const submitted: unknown[] = []
+  on('prompt.submit', (_, e) => {
+    submitted.push([e.text, e.wait])
+    return { text: e.text }
+  })
+  const l = link(on, runs)
+  await $.session.start(START)
+  await clock.settle()
+  const offer = async (id = '1', text = 'a') => {
+    l.push(line({ t: 'offer', id, text, asUser: false, mid: true }))
+    await clock.settle()
+  }
+  const call = async (over: object = {}) => {
+    await $.tool.call({ ...READ, ...over } as never)
+    await clock.settle()
+  }
+  const begin = () => $.turn.start({ text: 'x', turnId: 'm1' })
+  const end = async () => {
+    await $.turn.complete({ turnId: 'm1', reason: 'answer', answer: '', isAborted: false, durationMs: 1 } as never)
+    await clock.settle()
+  }
+
+  return { ...l, clock, submitted, offer, call, begin, end, told: () => promptsIn(l.sent) }
+}
+
+const ENTERED = { t: 'result', id: '1', result: 'entered' }
+const MISSED = { t: 'result', id: '1', result: 'missed' }
+
+test('a mid-turn message enters the turn once the running tool ends', async ($, on) => {
+  const m = await ownTurn($, on)
+  await m.begin()
+  let open = () => {}
+  m.tools.gate = new Promise(done => { open = done })
+  const running = m.call()
+  await m.offer()
+  await m.offer('2', 'b')
+  expect(m.submitted).toEqual([])
+  expect(m.told()).toEqual([])
+  open()
+  await running
+  expect(m.submitted).toEqual([['a', false], ['b', false]])
+  expect(m.told()).toEqual([ENTERED, { ...ENTERED, id: '2' }])
+  await m.end()
+  expect(m.told().length).toBe(2)
+})
+
+test('a mid-turn message waits for the last of the tools that overlap', async ($, on) => {
+  const m = await ownTurn($, on)
+  await m.begin()
+  let open = () => {}
+  m.tools.gate = new Promise(done => { open = done })
+  const slow = m.call()
+  await m.clock.settle()
+  m.tools.gate = undefined
+  await m.offer()
+  await m.call()
+  expect(m.submitted).toEqual([])
+  open()
+  await slow
+  expect(m.submitted).toEqual([['a', false]])
+})
+
+test('a tool that failed or was denied lets no message in, the next one does', async ($, on) => {
+  const m = await ownTurn($, on)
+  await m.begin()
+  await m.offer()
+  m.tools.isError = true
+  await m.call()
+  m.tools.isError = false
+  m.tools.isDenied = true
+  await m.call()
+  expect(m.submitted).toEqual([])
+  m.tools.isDenied = false
+  await m.call()
+  expect(m.submitted).toEqual([['a', false]])
+})
+
+test('a denied tool holds the message though another ends after it', async ($, on) => {
+  const m = await ownTurn($, on)
+  await m.begin()
+  await m.offer()
+  let open = () => {}
+  m.tools.gate = new Promise(done => { open = done })
+  const slow = m.call()
+  await m.clock.settle()
+  m.tools.gate = undefined
+  m.tools.isError = true
+  await m.call()
+  open()
+  await slow
+  expect(m.submitted).toEqual([])
+  await m.end()
+  expect(m.told()).toEqual([MISSED])
+})
+
+test('a tool of an agent lets no message into the main turn', async ($, on) => {
+  const m = await ownTurn($, on)
+  await m.begin()
+  await m.offer()
+  await m.call({ agentId: 'a1' })
+  expect(m.submitted).toEqual([])
+})
+
+test('a message the turn had no room for goes back as missed', async ($, on) => {
+  const m = await ownTurn($, on)
+  await m.begin()
+  await m.offer()
+  await m.end()
+  expect(m.told()).toEqual([MISSED])
+  await m.offer('2')
+  expect(m.told()).toEqual([MISSED, { ...MISSED, id: '2' }])
+  await m.begin()
+  await m.call()
+  expect(m.submitted).toEqual([])
+})
+
+test('a lost link takes the messages it held with it', async ($, on) => {
+  const m = await ownTurn($, on, [[], []])
+  await m.begin()
+  await m.offer()
+  m.push(EXIT)
+  await m.clock.settle()
+  await m.clock.advance(100)
+  expect(m.opened.length).toBe(2)
+  await m.call()
+  await m.end()
+  expect(m.submitted).toEqual([])
+  expect(m.told()).toEqual([])
 })

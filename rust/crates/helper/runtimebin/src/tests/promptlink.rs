@@ -156,6 +156,29 @@ fn relays_offer_and_posts_result() {
 }
 
 #[test]
+fn relays_a_mid_turn_offer_and_its_missed_result() {
+    let mut l = start(|_, n| {
+        if n == 0 {
+            (
+                200,
+                br#"{"offer":{"id":"o1","text":"a","asUser":false,"mid":true}}"#.to_vec(),
+            )
+        } else {
+            hold()
+        }
+    });
+    until("글을 넘기지 않았다", || !l.out.lines().is_empty());
+    assert_eq!(l.out.lines()[0]["mid"], true);
+    writeln!(l.stdin, r#"{{"t":"result","id":"o1","result":"missed"}}"#).unwrap();
+    until("결과를 보내지 않았다", || {
+        !results(&l.srv).is_empty()
+    });
+    assert_eq!(results(&l.srv)[0]["result"], "missed");
+    drop(l.stdin);
+    assert_eq!(l.run.join().unwrap(), 0);
+}
+
+#[test]
 fn reconnects_after_server_failure() {
     let l = start(|_, n| match n {
         0 | 1 => (503, b"{}".to_vec()),
