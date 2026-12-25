@@ -540,7 +540,7 @@ async fn engine_tick_reads_accounts_once() {
 #[tokio::test]
 async fn engine_tick_stagger_honors_cancel() {
     let (e, mut eng, api) = three_accounts().await;
-    eng.stagger = Duration::from_millis(300);
+    eng.stagger = Duration::from_secs(30);
     e.advance(24 * 3600);
     let ctx = CancellationToken::new();
     ctx.cancel();
