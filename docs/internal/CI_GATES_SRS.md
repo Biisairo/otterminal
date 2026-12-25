@@ -170,6 +170,21 @@ scripts/check-cross.sh      ┘
 `workerCount()` 2~4 · `fullyParallel: false`(이건 맞다) · `retries: 1` 과 다르다.
 샤드 수 실험은 근거와 함께 M6 으로 넘긴다.
 
+## 5.1 cargo 캐시의 크기 (2026-12-25)
+
+**실측 (main 의 `verify` 7회).** `gates` 캐시가 13.6~21.0GB, `test` 캐시가 Windows 6.0GB · Linux 6.7GB 였다. 저장소의 캐시 한도는 기본 10GB 라, `gates` 하나가 나머지를 밀어낸다. 그래서 캐시가 없는 회차가 잦았다. 캐시가 맞아도 workspace crate 189개는 늘 다시 컴파일됐다. Windows 는 컴파일이 약 15분에서 11분으로 줄지만, 받기에 약 3분, 저장에 7~19분을 썼다.
+
+- **FR-CIC-1** 캐시를 쓰는 job 은 증분 컴파일을 끄고(`CARGO_INCREMENTAL=0`) dev 의 디버그 정보를 줄 번호만 남긴다(`line-tables-only`). 자리는 `.github/actions/rust` 하나다.
+- **FR-CIC-2** `verify` 의 `test` 와 `gates` 는 끝나기 전에 `scripts/ci-prune-target.sh` 로 workspace crate 의 산출물과 증분 폴더를 지운다. 외부 crate 의 산출물은 남긴다.
+- **FR-CIC-3** 태그에서 도는 job 은 캐시를 받기만 하고 저장하지 않는다. 태그의 캐시는 다른 브랜치와 태그가 쓰지 못하고 한도만 채운다(v2.1.1 의 macOS 캐시 4.7GB).
+
+| | 이전 | 새 | 이유 |
+|---|---|---|---|
+| 캐시에 드는 것 | `rust/target` 전체 | 외부 crate 의 산출물 | workspace 산출물은 다시 쓰이지 않는다 |
+| 태그의 캐시 | 저장한다 | 저장하지 않는다 | 다른 실행이 쓰지 못한다 |
+
+**로컬 확인 (macOS arm64, 빌드 · clippy · 시험 컴파일 뒤).** `target` 13.9GB → 정리 뒤 1.9GB(zstd 558MB). 빈 상태에서의 시간 132초 → 94초. 정리한 뒤의 빌드에서 다시 컴파일된 외부 crate 는 0개다. CI 에서의 효과는 push 한 뒤 `Cache Size` 와 단계별 시간으로 잰다.
+
 ## 6. git 쓰기 계열이 CI 에서 한 번은 돈다
 
 `fetch`·`pull`·`push` 가 CI 에서 한 번도 돌지 않는다(`09` 비목표 5).

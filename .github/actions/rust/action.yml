@@ -30,8 +30,26 @@ runs:
         for t in $TARGETS; do rustup target add "$t"; done
         rustc -vV
 
-    - if: ${{ inputs.cache == 'true' }}
+    - name: 캐시할 산출물 줄이기
+      if: ${{ inputs.cache == 'true' }}
+      shell: bash
+      run: |
+        echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+        echo "CARGO_PROFILE_DEV_DEBUG=line-tables-only" >> "$GITHUB_ENV"
+
+    - if: ${{ inputs.cache == 'true' && github.ref_type != 'tag' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry/index/
+          ~/.cargo/registry/cache/
+          ~/.cargo/git/db/
+          rust/target/
+        key: rust-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-key }}-${{ hashFiles('rust/Cargo.lock', 'rust/rust-toolchain.toml') }}
+        restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-key }}-
+
+    - if: ${{ inputs.cache == 'true' && github.ref_type == 'tag' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.cargo/registry/index/
