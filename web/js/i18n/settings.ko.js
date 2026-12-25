@@ -104,7 +104,7 @@ I18N.register('ko', {
   'srv.why_build_dir': '빌드 폴더(target)의 실행 파일은 바꾸지 않습니다. 직접 빌드하세요.',
   'srv.why_no_asset': '이 운영체제와 아키텍처에 맞는 릴리스 파일이 없습니다.',
   'srv.why_not_writable': '설치 폴더에 쓸 권한이 없습니다. 데스크톱 앱에서 업데이트하세요.',
-  'srv.why_appimage_unknown': 'AppImage 파일의 자리를 알 수 없습니다. AppImage 로 서버를 다시 띄우세요.',
+  'srv.why_appimage_unknown': 'AppImage 파일의 자리를 알 수 없습니다. AppImage 로 서버를 다시 띄우세요. 서비스로 돌면 AppImage 로 otterminal service install 을 다시 하세요.',
   'srv.why_kills_daemon': '이 서비스 정의로는 다시 시작할 때 열린 터미널이 모두 사라집니다. otterminal service install 로 정의를 다시 만들어 넣으세요.',
   'srv.why_supervisor_unknown': '서비스의 설정을 읽지 못해 터미널이 유지되는지 알 수 없습니다. 서버가 도는 컴퓨터에서 직접 다시 시작하세요.',
   'tg.sec_topics': '④ 채팅 토픽',

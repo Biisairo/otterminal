@@ -103,7 +103,7 @@ I18N.register('en', {
   'srv.why_build_dir': 'Files in the build folder (target) are not replaced. Build it yourself.',
   'srv.why_no_asset': 'There is no release file for this OS and architecture.',
   'srv.why_not_writable': 'No permission to write to the install folder. Update from the desktop app.',
-  'srv.why_appimage_unknown': 'The AppImage file cannot be found. Start the server from the AppImage again.',
+  'srv.why_appimage_unknown': 'The AppImage file cannot be found. Start the server from the AppImage again. If it runs as a service, run otterminal service install from the AppImage again.',
   'srv.why_kills_daemon': 'With this service definition, a restart ends every open terminal. Recreate the definition with otterminal service install.',
   'srv.why_supervisor_unknown': 'The service settings could not be read, so terminals may not survive. Restart it on the computer that runs the server.',
   'tg.sec_topics': '④ Chat topics',

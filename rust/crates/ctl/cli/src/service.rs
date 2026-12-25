@@ -9,6 +9,7 @@ use otter_gocompat::filepath;
 use otter_gocompat::oserr::{go_error_string, mkdir_all, path_error};
 use otter_shared_otterenv as otterenv;
 use otter_shared_platform::OsKind;
+use otter_shared_release::install::{APPIMAGE_ENV, Form, Refusal, installed};
 use otter_shared_serverconf as serverconf;
 
 use crate::backup::flag_value;
@@ -87,6 +88,13 @@ pub(crate) fn run_service_in(
     } else {
         o.exe.clone()
     };
+    let (exe, pinned) = service_exe(kind, &exe, env);
+    if pinned {
+        let _ = writeln!(
+            stderr,
+            "⚠ 정의가 이 판의 복사본을 가리킵니다: {exe}\n  업데이트한 뒤에는 새 AppImage 로 otterminal service install 을 다시 하세요."
+        );
+    }
     let getenv = |k: &str| env.get(k);
     let log = default_log_file(&home);
     let conf = serverconf::resolve(&serverconf::Inputs {
@@ -140,6 +148,28 @@ pub(crate) fn run_service_in(
     0
 }
 
+fn service_exe(kind: OsKind, exe: &str, env: &Env<'_>) -> (String, bool) {
+    let image = env.get(APPIMAGE_ENV);
+    let image = Some(Path::new(&image)).filter(|p| p.is_file());
+    let copy = Path::new(exe);
+    match installed(kind, copy, image) {
+        Ok(found) if found.form == Form::AppImage && unpacked_image(env) => (exe.to_owned(), true),
+        Ok(found) => (
+            found.launch_path(copy).to_string_lossy().into_owned(),
+            false,
+        ),
+        Err(Refusal::AppImageUnknown) => (exe.to_owned(), true),
+        Err(Refusal::BuildDir) => (exe.to_owned(), false),
+    }
+}
+
+fn unpacked_image(env: &Env<'_>) -> bool {
+    !env.get(ENV_EXTRACT_AND_RUN).is_empty()
+        || Path::new(&env.get(ENV_APPDIR))
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with(UNPACKED_PREFIX))
+}
+
 fn write_file(path: &str, data: &[u8]) -> std::io::Result<()> {
     let mut opts = std::fs::OpenOptions::new();
     opts.create(true).write(true).truncate(true);
@@ -152,6 +182,9 @@ fn write_file(path: &str, data: &[u8]) -> std::io::Result<()> {
 const SERVICE_LABEL: &str = "com.otterminal.server";
 /// `--out` 상위 디렉터리의 권한 (Go `os.MkdirAll(filepath.Dir(o.Out), 0o755)`).
 const OUT_DIR_PERM: u32 = 0o755;
+const ENV_APPDIR: &str = "APPDIR";
+const ENV_EXTRACT_AND_RUN: &str = "APPIMAGE_EXTRACT_AND_RUN";
+const UNPACKED_PREFIX: &str = "appimage_extracted_";
 
 /// `darwin_hint`·`linux_hint` 가 안내하는 설치 자리다.
 pub(crate) fn installed_service_files(env: &Env<'_>) -> Vec<String> {
@@ -249,6 +282,7 @@ pub(crate) fn launchd_plist(exe: &str, home: &str, log_level: &str, log_file: &s
 /// Linux·WSL 의 정의다. user unit 이다 — 이 제품은 사용자의 홈과 세션에 매여 있다.
 pub(crate) fn systemd_unit(exe: &str, home: &str, log_level: &str) -> String {
     let (eh, el) = (otterenv::ENV_HOME, otterenv::ENV_LOG_LEVEL);
+    let exe = unit_exec(exe);
     format!(
         r#"# otterminal 웹서버 감독 (M5 SEC-23).
 # "otterminal service install" 이 만들었습니다. 경로·환경변수를 고쳤으면
@@ -281,6 +315,15 @@ KillMode=process
 WantedBy=default.target
 "#
     )
+}
+
+pub(crate) fn unit_exec(exe: &str) -> String {
+    let exe = exe.replace('%', "%%");
+    if exe.contains(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '\\')) {
+        format!("\"{}\"", exe.replace('\\', "\\\\").replace('"', "\\\""))
+    } else {
+        exe
+    }
 }
 
 fn darwin_hint(out: &str) -> String {

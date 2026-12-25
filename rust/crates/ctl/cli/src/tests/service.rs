@@ -4,19 +4,23 @@ use otter_shared_platform::OsKind;
 
 use super::{Vars, args, temp_home, with_env};
 use crate::parse_service;
-use crate::service::{launchd_plist, run_service_in, service_bind_env_warning, systemd_unit};
+use crate::service::{
+    launchd_plist, run_service_in, service_bind_env_warning, systemd_unit, unit_exec,
+};
 
 const EXE: &str = "/opt/otterminal/otterminal";
 
 fn run(kind: OsKind, exe: &str, a: &[&str], home: &Path) -> (i32, String, String) {
+    run_vars(kind, exe, a, &Vars::home(home))
+}
+
+fn run_vars(kind: OsKind, exe: &str, a: &[&str], vars: &Vars) -> (i32, String, String) {
     let mut o = parse_service(&args(a)).unwrap();
     o.os_kind = Some(kind);
     o.exe = exe.to_owned();
     let mut out = Vec::new();
     let mut err = Vec::new();
-    let code = with_env(&Vars::home(home), |env| {
-        run_service_in(&o, env, &mut out, &mut err)
-    });
+    let code = with_env(vars, |env| run_service_in(&o, env, &mut out, &mut err));
     (
         code,
         String::from_utf8(out).unwrap(),
@@ -107,6 +111,94 @@ fn unit_puts_start_limit_in_unit_section() {
         assert!(unit.contains(&want.to_owned()), "{want}:\n{s}");
     }
     assert!(!service.iter().any(|l| l.starts_with("StartLimit")), "{s}");
+}
+
+const IMAGE_COPY: &str = "/home/u/.local/share/otterminal/app/v2.0.0/otterminal";
+
+fn install_from_image(kind: OsKind, exe: &str, extra: &[(&str, &str)]) -> (String, String) {
+    let (_d, home) = temp_home();
+    let mut vars = Vars::home(&home);
+    for (k, v) in extra {
+        vars.set(k, v);
+    }
+    let (code, stdout, err) = run_vars(kind, exe, &["install"], &vars);
+    assert_eq!(code, 0, "{err}");
+    let exec = stdout
+        .lines()
+        .find_map(|l| l.strip_prefix("ExecStart="))
+        .unwrap()
+        .to_owned();
+    (exec, err)
+}
+
+#[test]
+fn appimage_service_runs_the_image_file() {
+    let d = tempfile::tempdir().unwrap();
+    let img = d.path().join("Otterminal.AppImage");
+    std::fs::write(&img, "x").unwrap();
+    let img = img.to_str().unwrap();
+    for kind in [OsKind::Linux, OsKind::Wsl] {
+        let (exec, err) = install_from_image(
+            kind,
+            IMAGE_COPY,
+            &[("APPIMAGE", img), ("APPDIR", "/tmp/.mount_OtterAbc")],
+        );
+        assert_eq!(exec, format!("{} start --foreground", unit_exec(img)));
+        assert_eq!(err, "");
+    }
+}
+
+#[test]
+fn appimage_service_keeps_the_copy_and_warns() {
+    let d = tempfile::tempdir().unwrap();
+    let img = d.path().join("Otterminal.AppImage");
+    std::fs::write(&img, "x").unwrap();
+    let (img, gone) = (img.to_str().unwrap(), d.path().join("none"));
+    let cases: [&[(&str, &str)]; 4] = [
+        &[],
+        &[("APPIMAGE", gone.to_str().unwrap())],
+        &[("APPIMAGE", img), ("APPIMAGE_EXTRACT_AND_RUN", "1")],
+        &[
+            ("APPIMAGE", img),
+            ("APPDIR", "/tmp/appimage_extracted_0a1b"),
+        ],
+    ];
+    for extra in cases {
+        let (exec, err) = install_from_image(OsKind::Linux, IMAGE_COPY, extra);
+        assert_eq!(
+            exec,
+            format!("{IMAGE_COPY} start --foreground"),
+            "{extra:?}"
+        );
+        assert!(
+            err.contains(IMAGE_COPY) && err.contains("service install"),
+            "{extra:?}: {err}"
+        );
+    }
+}
+
+#[test]
+fn standalone_service_ignores_appimage_env() {
+    let d = tempfile::tempdir().unwrap();
+    let img = d.path().join("Other.AppImage");
+    std::fs::write(&img, "x").unwrap();
+    let (exec, err) =
+        install_from_image(OsKind::Linux, EXE, &[("APPIMAGE", img.to_str().unwrap())]);
+    assert_eq!(exec, format!("{EXE} start --foreground"));
+    assert_eq!(err, "");
+}
+
+#[test]
+fn unit_exec_quotes_only_when_needed() {
+    for (path, want) in [
+        (EXE, EXE),
+        ("/a/O (1).AppImage", "\"/a/O (1).AppImage\""),
+        ("/a/50%/o", "/a/50%%/o"),
+        ("/a\"b\\c/o", "\"/a\\\"b\\\\c/o\""),
+        ("/a'b/o", "\"/a'b/o\""),
+    ] {
+        assert_eq!(unit_exec(path), want);
+    }
 }
 
 #[test]

@@ -91,6 +91,12 @@
 - **FR-SSO-52** 서버의 단위가 `KillMode=process` 가 아니면 `서버 다시 시작` 단추를 끄고, 터미널이 사라진다는 이유와 `otterminal service install` 로 정의를 다시 만들라는 안내를 보여야 한다(shall). 요청이 와도 서버는 끝나지 않고 거절한다. 단위 안에 있는데 설정을 읽지 못해도 같다
 - **FR-SSO-53** 설치 뒤 다시 시작하기 전에 데몬이 죽으면, 서버는 홈에 놓인 데몬 실행 파일로 되살려야 한다(shall). Linux 에서는 바뀐 실행 파일의 자리를 더 읽을 수 없다
 
+### 3.8 AppImage 의 서비스 정의
+
+- **FR-SSO-54** AppImage 로 돌면서 `otterminal service install` 을 하면 정의는 판마다 다른 복사본이 아니라 `$APPIMAGE` 파일을 실행해야 한다(shall). 그래서 AppImage 를 바꾸고 서버를 다시 시작하면 새 판이 뜬다
+- **FR-SSO-55** 다음 두 경우에는 정의가 복사본을 실행하고, 업데이트한 뒤 정의를 다시 만들어야 한다는 경고를 stderr 에 내야 한다(shall): `$APPIMAGE` 가 없거나 그 파일이 없다 · AppImage 가 FUSE 없이 풀려서 돈다(`APPIMAGE_EXTRACT_AND_RUN` 이 있거나 `$APPDIR` 의 이름이 `appimage_extracted_` 로 시작한다)
+- **FR-SSO-56** systemd 정의의 실행 파일 경로에 공백 · 따옴표 · `\` · `%` 가 있어도 그 파일을 실행해야 한다(shall). 이런 글자가 없으면 정의의 모양은 바뀌지 않는다
+
 ## 4. 설계 결정
 
 | # | 결정 | 이유 |
@@ -101,6 +107,7 @@
 | D-SSO-4 | 서버는 권한 상승 창을 띄우지 않는다 | 누른 사람이 그 컴퓨터 앞에 없을 수 있다 |
 | D-SSO-5 | 접속이 허용된 모든 기기에서 설치와 다시 시작을 할 수 있다 | 사용자 결정(2026-12-25, Q-1 의 권장안). 그 기기는 이미 터미널로 같은 일을 할 수 있고, 주소가 바뀌지 않는다 |
 | D-SSO-6 | systemd 정의에 `KillMode=process` 를 넣는다. 이미 설치된 옛 정의에서는 다시 시작을 끈다 | 사용자 결정(2026-12-25). R-2 의 실측에서 옛 정의는 서버가 끝날 때마다 데몬과 셸을 모두 끝냈다 |
+| D-SSO-7 | 서비스 정의는 `$APPIMAGE` 를 직접 실행한다. 풀려서 도는 AppImage 는 복사본을 그대로 쓴다 | 마운트해 도는 런타임은 자기 자리에서 `AppRun` 을 실행하므로 감독자의 주 프로세스가 곧 서버다. 풀어 도는 런타임은 서버를 자식으로 띄우고 기다린다. `KillMode=process` 아래에서는 감독자가 그 부모만 끝내 서버가 남는다 |
 
 ## 5. 검증 (Verification)
 
@@ -115,6 +122,7 @@
 | TC-SSO-7 | FR-SSO-40 | `httpapi` 단위: 게이트를 지난 요청은 루프백이 아니어도 받고, 지나지 못한 요청은 거절한다 |
 | TC-SSO-9 | FR-SSO-50·51 | `ctl/cli` 단위: 정의의 섹션마다 키를 확인한다. Linux 실측은 R-2 에 적었다 |
 | TC-SSO-10 | FR-SSO-52 | 단위: `KillMode` 의 값마다 켜짐과 꺼짐, 거절 |
+| TC-SSO-11 | FR-SSO-54~56 | `ctl/cli` 단위: AppImage · 자리를 모름 · 풀려서 돎의 `ExecStart` 와 경고, 경로의 글자. Linux 실측은 R-4 에 적는다 |
 | TC-SSO-8 | 전체 | 손 확인: 다음 릴리스 때 OS 마다 한 번(사람이 한다) |
 
 ## 6. 비목표 (Non-goals)
@@ -127,7 +135,7 @@
 |---|---|---|---|
 | R-1 | 다시 시작한 서버가 뜨지 않으면 원격의 사용자는 고칠 수 없다 | HIGH | 대리를 띄우지 못하면 옛 서버를 내리지 않는다. 확인 창에 적는다 |
 | R-2 | systemd 의 기본값(`KillMode=control-group`)은 서버가 끝날 때 같은 단위에서 띄운 데몬도 끝낼 수 있다. 그러면 터미널이 사라진다. **사실이다**(2026-12-25 실측, 아래) | HIGH | FR-SSO-50 · 52, D-SSO-6 |
-| R-4 | AppImage 로 돌면서 `service install` 을 하면 정의가 옛 판의 복사본을 가리킨다. 감독자 아래의 다시 시작은 그 복사본을 다시 띄운다. 이번 작업에서 고치지 않았다 | MEDIUM | 사용자에게 알린다 |
+| R-4 | AppImage 로 돌면서 `service install` 을 하면 정의가 옛 판의 복사본을 가리킨다. 감독자 아래의 다시 시작은 그 복사본을 다시 띄운다. **고쳤다**(2026-12-25). 이미 만든 정의는 AppImage 로 `service install` 을 다시 해야 바뀐다 | MEDIUM | FR-SSO-54~56, D-SSO-7 |
 | R-3 | 설치 코드를 옮기다 GUI 의 동작이 바뀐다 | MEDIUM | TC-SSO-4 |
 
 **R-2 의 실측** (2026-12-25, Debian 13 · systemd 257 · user unit, 릴리스 v2.1.1 의 arm64 실행 파일, 일회용 컨테이너)
@@ -139,6 +147,17 @@
 | `systemctl --user restart` | 데몬이 바뀌고 셸이 사라짐 | 데몬과 셸이 그대로 |
 
 늘 실패하는 단위를 45초 돌리면 한도를 `[Service]` 에 둔 것은 13번 다시 시작하고도 계속했다(간격이 기본값 10초였다). `[Unit]` 에 둔 것은 5번 뒤 멎었다.
+
+**R-4 의 실측** (2026-12-25, Debian 13 · systemd user unit · FUSE, 새 코드의 arm64 실행 파일로 만든 AppImage 두 판, 일회용 컨테이너. 파일 이름은 `Otterminal (1).AppImage`)
+
+| 한 일 | 결과 |
+|---|---|
+| AppImage 로 `service install` | `ExecStart="…/Otterminal (1).AppImage" start --foreground` |
+| 서비스 시작 | 감독자의 주 프로세스가 서버이고, 그 판의 복사본이 돈다 |
+| AppImage 를 바꾸고 `systemctl --user restart` | 새 판의 복사본이 돈다. 셸은 그대로다 |
+| AppImage 를 바꾸고 설정의 다시 시작(`POST /api/server/restart`) | 같다 |
+| 서버를 `kill -9` | 되살아난다. 셸은 그대로다 |
+| `APPIMAGE_EXTRACT_AND_RUN=1` 로 `service install` | 복사본을 가리키고 경고를 낸다 |
 
 ## 8. 다른 문서의 개정 (적용함)
 
