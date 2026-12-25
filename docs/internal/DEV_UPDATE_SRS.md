@@ -8,6 +8,8 @@
 > **사용자 결정(2026-12-03)**: ① 수동만 허용한다. 서버의 자동 "새 판 있음" 배지는 개발 빌드에서 계속 끈다. ② CLI 도 받아서 교체한다(`D-UPD-5` 를 개정한다)
 > **개정 대상**: `GUI_SELF_UPDATE_SRS`(D-GUP-1·FR-GUP-3·FR-GUP-4), `UPDATE_NOTICE_SRS`(D-UPD-5), `otterminal update` 도움말. §8 에 적는다
 
+> **개정 2026-12-25 (`SETTINGS_SERVER_OPS_SRS` D-SSO-3)**: 판별 · 받기 · 교체는 `rust/crates/shared/release/src/install.rs` 로 옮겼다. 웹 화면의 설정에서도 설치할 수 있다
+
 ## 1. 개요 (Introduction)
 
 ### 1.1 목적 (Purpose)

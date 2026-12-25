@@ -115,6 +115,11 @@ pub const CODE_LOCKS_YOU_OUT: &str = "locks_you_out";
 pub const CODE_UNKNOWN_ACTION: &str = "unknown_action";
 pub const CODE_CORRUPT_ASSET: &str = "corrupt_asset";
 pub const CODE_UPDATE_UNREADY: &str = "update_unavailable";
+pub const CODE_UPDATE_BUSY: &str = "update_busy";
+pub const CODE_UPDATE_REFUSED: &str = "update_refused";
+pub const CODE_RESTART_BUSY: &str = "restart_busy";
+pub const CODE_RESTART_FAILED: &str = "restart_failed";
+pub const CODE_RESTART_REFUSED: &str = "restart_refused";
 pub const CODE_BIND_PORT_INVALID: &str = "bind_port_invalid";
 pub const CODE_BIND_PORT_IN_USE: &str = "bind_port_in_use";
 pub const CODE_BIND_REBIND_FAILED: &str = "bind_rebind_failed";
@@ -297,6 +302,11 @@ pub(crate) const CORE_CODES: &[&str] = &[
     CODE_UNKNOWN_ACTION,
     CODE_CORRUPT_ASSET,
     CODE_UPDATE_UNREADY,
+    CODE_UPDATE_BUSY,
+    CODE_UPDATE_REFUSED,
+    CODE_RESTART_BUSY,
+    CODE_RESTART_FAILED,
+    CODE_RESTART_REFUSED,
 ];
 pub(crate) const CHAT_CODES: &[&str] = &[
     CODE_CHAT_BAD_REQUEST,
@@ -1328,6 +1338,27 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         },
     ),
     (
+        "restart_busy",
+        Doc {
+            meaning: "서버를 다시 시작하고 있습니다.",
+            recover: "새 서버에 이어질 때까지 기다리세요.",
+        },
+    ),
+    (
+        "restart_failed",
+        Doc {
+            meaning: "새 서버를 띄울 준비가 되지 않아 다시 시작하지 않았습니다. 지금 서버는 그대로입니다.",
+            recover: "본문의 사유를 확인하세요. 실행 파일을 옮겼거나 지웠으면 되돌리세요.",
+        },
+    ),
+    (
+        "restart_refused",
+        Doc {
+            meaning: "이 서버를 다시 시작하면 열린 터미널이 사라집니다. 그래서 다시 시작하지 않았습니다.",
+            recover: "`otterminal service install` 로 서비스 정의를 다시 만들어 넣으세요.",
+        },
+    ),
+    (
         "root_commit",
         Doc {
             meaning: "첫 커밋이라 뺄 수 없습니다 — 부모가 없습니다.",
@@ -1563,6 +1594,20 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "추적되지 않는 파일만 있어 그대로는 치워 둘 것이 없습니다.",
             recover: "`includeUntracked` 를 켜고 다시 보내세요. 본문의 args.count 가 그 파일 수입니다.",
+        },
+    ),
+    (
+        "update_busy",
+        Doc {
+            meaning: "업데이트를 설치하고 있습니다.",
+            recover: "설치가 끝난 뒤 다시 시도하세요.",
+        },
+    ),
+    (
+        "update_refused",
+        Doc {
+            meaning: "이 설치 형태는 서버가 바꿀 수 없습니다. 본문이 사유입니다.",
+            recover: "설정의 안내를 따르세요. 쓰기 권한이 없으면 데스크톱 앱에서 업데이트하세요.",
         },
     ),
     (

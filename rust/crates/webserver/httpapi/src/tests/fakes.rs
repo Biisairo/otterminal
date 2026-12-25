@@ -602,6 +602,7 @@ impl CommandBroker for FakeBroker {
 #[derive(Default)]
 pub(crate) struct FakeUpdates {
     pub(crate) triggers: AtomicUsize,
+    pub(crate) checks: AtomicUsize,
     pub(crate) sets: AtomicUsize,
     pub(crate) snap: Mutex<otter_shared_updatecheck::Snapshot>,
     pub(crate) set_err: Option<String>,
@@ -610,6 +611,9 @@ pub(crate) struct FakeUpdates {
 impl UpdateService for FakeUpdates {
     fn trigger(&self) {
         self.triggers.fetch_add(1, Ordering::SeqCst);
+    }
+    fn check_now(&self) {
+        self.checks.fetch_add(1, Ordering::SeqCst);
     }
     fn snapshot(&self) -> otter_shared_updatecheck::Snapshot {
         self.snap.lock().unwrap().clone()

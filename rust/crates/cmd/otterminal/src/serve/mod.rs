@@ -6,6 +6,7 @@ mod attention;
 mod compose;
 mod lsp_watch;
 mod old_runs;
+mod ops;
 mod records;
 mod signals;
 
@@ -36,6 +37,7 @@ use crate::daemon::{DaemonUnavailable, dial_or_start_daemon};
 use adapters::{Daemon, Records, Updates};
 use attention::{sync_attn_config, wire_daemon_attention};
 use compose::{BuiltDeps, build_deps_with_hub};
+use ops::{Ops, StopCell, this_host};
 use records::{new_record_writer, new_report_queue, sync_records};
 
 /// 종료가 git 잡·쓰기를 기다리는 상한이다 (REPO_FIX 01 §8) — 취소된 git 은 신호 시퀀스(2·KillGrace)
@@ -91,6 +93,7 @@ pub(crate) struct App {
     records: Option<Arc<Writer>>,
     /// 서버보다 먼저 거는 push 콜백이 서버를 찾는 자리다. 서버가 서면 채운다.
     late_srv: Arc<OnceLock<Weak<Server>>>,
+    stop: StopCell,
 }
 
 /// `start --foreground` 의 실체다 (FR-FG-1). 배경 모드는 자기 자신을 이 형태로 재실행한다.
@@ -291,6 +294,12 @@ pub(crate) fn build_app(
     });
     a.bd.deps.updates = Some(Arc::new(Updates(updates.clone())));
     a.updates = Some(updates);
+    match otter_shared_runtime::current_exe() {
+        Ok(exe) => {
+            a.bd.deps.ops = Some(Arc::new(Ops::new(home, this_host(&exe), a.stop.clone())));
+        }
+        Err(e) => warnf!(None, "실행 파일의 자리를 알 수 없습니다: {e}"),
+    }
 
     let srv = Server::new(cfg, a.bd.deps.clone());
     let _ = srv_cell.set(Arc::downgrade(&srv));
@@ -409,6 +418,7 @@ impl App {
         let Some(srv) = self.srv.clone() else {
             return Ok(());
         };
+        let _ = self.stop.set(ctx.clone());
         old_runs::remove(Path::new(&self.home));
         // 신호가 오면 HTTP 종료보다 먼저 데몬 연결을 닫는다 — 데몬이 새 서버의 연결을 곧바로 받는다.
         if let Some(c) = self.client.clone() {

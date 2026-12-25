@@ -4690,6 +4690,7 @@ dependencies = [
  "otter-shared-otterlog",
  "otter-shared-platform",
  "otter-shared-pollwait",
+ "otter-shared-release",
  "otter-shared-runtime",
  "otter-shared-sandbox",
  "otter-shared-sandboxplace",

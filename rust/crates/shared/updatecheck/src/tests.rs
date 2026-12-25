@@ -559,3 +559,123 @@ async fn failure_is_logged_with_go_error_text() {
     let want = format!("msg={}", otter_gocompat::strconv::quote(&want));
     assert!(text.contains(&want), "{text}");
 }
+
+#[tokio::test]
+async fn check_now_goes_out_once_while_toggle_is_off() {
+    let p = new_probe("v1.2.0", true).await;
+    let mut f = new_checker(&p, Options::default());
+    assert!(f.c.check_now());
+    assert!(f.c.snapshot().checking);
+    f.wait_settle().await;
+    let s = f.c.snapshot();
+    assert_eq!(
+        (s.latest.as_str(), s.newer, s.checking),
+        ("v1.2.0", true, false)
+    );
+    assert!(!s.enabled);
+    assert_eq!(p.count(), 1);
+    f.c.trigger();
+    f.quiet().await;
+    assert_eq!(p.count(), 1);
+}
+
+#[tokio::test]
+async fn check_now_is_blocked_by_env() {
+    let p = new_probe("v1.2.0", true).await;
+    let mut f = new_checker(
+        &p,
+        Options {
+            enabled: true,
+            getenv: Some(Arc::new(|k| {
+                if k == otter_shared_otterenv::ENV_NO_CHECK {
+                    "1".into()
+                } else {
+                    String::new()
+                }
+            })),
+            ..Options::default()
+        },
+    );
+    assert!(!f.c.check_now());
+    f.quiet().await;
+    assert_eq!(p.count(), 0);
+    let s = f.c.snapshot();
+    assert!(s.blocked && !s.checking);
+}
+
+#[tokio::test]
+async fn check_now_joins_a_running_check() {
+    let p = new_probe("v1.2.0", false).await;
+    let mut f = new_checker(
+        &p,
+        Options {
+            enabled: true,
+            ..Options::default()
+        },
+    );
+    f.c.trigger();
+    assert!(!f.c.snapshot().checking);
+    assert!(f.c.check_now());
+    assert!(f.c.check_now());
+    assert!(f.c.snapshot().checking);
+    p.open.send_replace(true);
+    f.wait_settle().await;
+    f.quiet().await;
+    assert_eq!(p.count(), 1);
+    assert!(!f.c.snapshot().checking);
+}
+
+#[tokio::test]
+async fn check_now_keeps_its_answer_when_toggled_off_midway() {
+    let p = new_probe("v1.2.0", false).await;
+    let mut f = new_checker(
+        &p,
+        Options {
+            enabled: true,
+            ..Options::default()
+        },
+    );
+    f.c.check_now();
+    f.c.set_enabled(false).unwrap();
+    p.open.send_replace(true);
+    f.wait_settle().await;
+    assert_eq!(f.c.snapshot().latest, "v1.2.0");
+}
+
+#[tokio::test]
+async fn check_now_casts_at_start_and_end_even_when_nothing_changed() {
+    let p = new_probe("v1.0.0", true).await;
+    let casts = Arc::new(AtomicUsize::new(0));
+    let n = casts.clone();
+    let mut f = new_checker(
+        &p,
+        Options {
+            broadcast: Some(Arc::new(move || {
+                n.fetch_add(1, Ordering::SeqCst);
+            })),
+            ..Options::default()
+        },
+    );
+    f.c.check_now();
+    f.wait_settle().await;
+    f.c.check_now();
+    f.wait_settle().await;
+    assert_eq!(casts.load(Ordering::SeqCst), 4);
+}
+
+#[tokio::test]
+async fn failed_check_says_why_and_success_clears_it() {
+    let p = new_probe("v1.2.0", true).await;
+    p.fail.store(true, Ordering::SeqCst);
+    let mut f = new_checker(&p, Options::default());
+    f.c.check_now();
+    f.wait_settle().await;
+    let s = f.c.snapshot();
+    assert!(s.failed);
+    assert_eq!(s.error, "응답 500");
+    p.fail.store(false, Ordering::SeqCst);
+    f.c.check_now();
+    f.wait_settle().await;
+    let s = f.c.snapshot();
+    assert!(!s.failed && s.error.is_empty());
+}

@@ -5,12 +5,12 @@
 use http::StatusCode;
 use otter_gocompat::json;
 use otter_shared_httpresp::Response;
-use otter_webserver_apierr as apierr;
 use serde::Deserialize;
 
 use crate::Server;
-use crate::httperr::{fail, fail_read, http_err, write_json};
+use crate::httperr::{fail, fail_read};
 use crate::req::Req;
+use crate::server_ops::unavailable;
 use crate::tools_api::off_thread;
 
 #[derive(Deserialize, Default)]
@@ -19,21 +19,10 @@ struct UpdateToggle {
     enabled: Option<bool>,
 }
 
-fn unavailable() -> Response {
-    http_err(
-        "update check unavailable",
-        StatusCode::SERVICE_UNAVAILABLE,
-        apierr::CODE_UPDATE_UNREADY,
-    )
-}
-
 impl Server {
     /// GET /api/update — 마지막 확인 결과다 (FR-UPD-7).
     pub(crate) async fn api_update_get(&self, _r: &mut Req) -> Response {
-        match &self.deps.updates {
-            Some(u) => write_json(&u.snapshot()),
-            None => unavailable(),
-        }
+        self.update_answer().await
     }
 
     /// PUT /api/update — 토글이다 (FR-UPD-13·14).
@@ -59,7 +48,7 @@ impl Server {
         match off_thread(move || u2.set_enabled(on)).await {
             Some(Ok(())) => {
                 self.update_changed();
-                write_json(&u.snapshot())
+                self.update_answer().await
             }
             Some(Err(e)) => fail(
                 StatusCode::INTERNAL_SERVER_ERROR,

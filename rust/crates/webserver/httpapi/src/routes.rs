@@ -103,6 +103,9 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         // UPDATE_NOTICE_SRS FR-UPD-7·13 — 배지가 읽는 캐시와 토글 (D-UPD-2: 설정 blob 이 아니다).
         get("/api/update", h!(api_update_get)),
         put("/api/update", h!(api_update_put)),
+        post("/api/update/check", h!(api_update_check)),
+        post("/api/update/install", h!(api_update_install)),
+        post("/api/server/restart", h!(api_server_restart)),
         // ACCESS_ALLOWLIST_SRS FR-ACL-19·20. 게이트 **뒤**에 있다 (FR-ACL-21).
         get("/api/access", h!(api_access_get)),
         put("/api/access", h!(api_access_put)),

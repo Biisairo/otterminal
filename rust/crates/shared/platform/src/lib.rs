@@ -54,7 +54,7 @@ pub use nofile::{NofileRaise, raise_nofile_limit, restore_nofile_on_exec};
 pub use oskind::{OsKind, build_target};
 pub use paths::Paths;
 pub use process::{Group, Process, ShutdownSignal, exit_status_text, hide_console};
-pub use procinfo::{ProcInfo, command_lines};
+pub use procinfo::{ProcInfo, command_lines, own_cgroup};
 pub use pty::{ProcSpec, Pty, Terminal};
 pub use secrets::{Secrets, SecretsError};
 pub use shell::lookpath::{

@@ -77,6 +77,7 @@ mod sandbox_api;
 mod screen_config;
 mod serve;
 mod serve_content;
+mod server_ops;
 mod session_recover;
 mod sessions_api;
 mod settings;
@@ -117,7 +118,9 @@ pub use agent_records::RecordSink;
 pub use attention::{AttentionDaemon, DaemonCallError};
 pub use chat_api::ChatDaemon;
 pub use claude_accounts::ClaudeHooks;
-pub use deps::{SandboxReaper, SettingsStore, StatsSnapshotter, UpdateService, WorkspaceStore};
+pub use deps::{
+    SandboxReaper, ServerOps, SettingsStore, StatsSnapshotter, UpdateService, WorkspaceStore,
+};
 pub use diag_snapshot::DIAG_SNAPSHOT_EVERY;
 pub use edge_api::EdgeDaemon;
 pub use lspsvc::LspService;
@@ -173,6 +176,7 @@ pub struct Deps {
     /// workspace.json 저장소다 (Go `Deps.Work`). Editor 목록(`Server::entries`)도 읽고 쓴다.
     pub work: Option<Arc<dyn WorkspaceStore>>,
     pub updates: Option<Arc<dyn UpdateService>>,
+    pub ops: Option<Arc<dyn ServerOps>>,
     pub settings: Option<Arc<dyn SettingsStore>>,
     /// 샌드박스 창의 대응 컨테이너 회수자다. 없으면 컨테이너 기능이 꺼진다.
     pub sandbox: Option<Arc<dyn SandboxReaper>>,
@@ -282,6 +286,7 @@ pub struct Server {
     pub(crate) edge_kick: edge_api::EdgeKick,
     /// `/api/lsp/ws` 의 메시지 상한이다 (FR-CMR-104). 시험만이 낮춘다.
     pub(crate) lsp_ws_read_limit: usize,
+    pub(crate) ops: server_ops::OpsState,
     /// Telegram 알림 이음매다 (Go `tg`). data_dir 이 없으면 없다.
     pub(crate) tg: Option<telegram_api::TelegramWire>,
     /// Claude 다중 계정이다 (Go `ca`, CLAUDE_ACCOUNTS_SRS). data_dir 이 없으면 없다.
@@ -417,6 +422,7 @@ impl Server {
             handle: edge_api::HandleCache::default(),
             edge_kick: edge_api::EdgeKick::default(),
             lsp_ws_read_limit: lsp_api::LSP_WS_READ_LIMIT,
+            ops: server_ops::OpsState::default(),
             tg,
             ca,
         };

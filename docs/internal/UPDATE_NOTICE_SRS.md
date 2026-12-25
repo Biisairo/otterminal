@@ -9,6 +9,8 @@
 
 ---
 
+> **개정 2026-12-25 (`SETTINGS_SERVER_OPS_SRS`)**: 사람이 거는 확인이 하나 더 있다. `POST /api/update/check`(설정의 `업데이트 확인`)는 토글이 꺼져 있어도 한 번 나간다. `OTTERMINAL_NO_UPDATE_CHECK=1` 이면 나가지 않는다. D-UPD-5 도 개정한다 — 설정에서 사람이 누르면 서버가 받아서 바꾼다. `GET /api/update` 가 나가지 않는다는 FR-UPD-8 은 그대로다
+
 ## 1. 개요 (Introduction)
 
 ### 1.1 목적 (Purpose)

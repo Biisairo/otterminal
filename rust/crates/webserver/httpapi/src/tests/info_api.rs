@@ -330,6 +330,7 @@ async fn update_get_returns_snapshot() {
         link: "https://example/rel".to_owned(),
         checked_at: "2026-09-16T00:00:00Z".to_owned(),
         failed: false,
+        ..Snapshot::default()
     });
     let (_d, s) = srv(Deps {
         updates: Some(f),

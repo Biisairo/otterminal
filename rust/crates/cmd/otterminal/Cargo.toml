@@ -29,6 +29,7 @@ otter-shared-otterlog = { path = "../../shared/otterlog" }
 otter-shared-handover = { path = "../../shared/handover" }
 otter-shared-platform = { path = "../../shared/platform" }
 otter-shared-pollwait = { path = "../../shared/pollwait" }
+otter-shared-release = { path = "../../shared/release" }
 otter-shared-runtime = { path = "../../shared/runtime" }
 otter-shared-sandbox = { path = "../../shared/sandbox" }
 otter-shared-sandboxplace = { path = "../../shared/sandboxplace" }

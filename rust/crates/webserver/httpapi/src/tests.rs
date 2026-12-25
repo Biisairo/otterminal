@@ -43,6 +43,7 @@ mod render_env;
 mod revert;
 mod run_removed;
 mod sandbox_api;
+mod server_ops;
 mod sessions;
 mod settings;
 mod state_topics;

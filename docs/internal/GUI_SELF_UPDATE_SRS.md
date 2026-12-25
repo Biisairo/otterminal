@@ -23,7 +23,7 @@
 - **SHA256SUMS**: 같은 릴리스의 체크섬 파일
 - **옛 판**: 바꾸기 전 앱 파일. 교체하는 동안만 같은 폴더에 `<이름>.old` 로 두고, 교체가 끝나면 지운다(2026-12-03 개정)
 
-**개정 (2026-12-25, `SETTINGS_SERVER_OPS_SRS` D-SSO-3)**: 설치본 판별 · 애셋 이름 · 받기 · 검증 · 풀기 · 교체는 `rust/crates/shared/release/src/install.rs` 에 있고 GUI · CLI 가 함께 쓴다. GUI 에는 권한 상승과 화면 상태만 남는다. 동작은 바뀌지 않았다.
+**개정 (2026-12-25, `SETTINGS_SERVER_OPS_SRS` D-SSO-3)**: 설치본 판별 · 애셋 이름 · 받기 · 검증 · 풀기 · 교체는 `rust/crates/shared/release/src/install.rs` 에 있고 GUI · CLI · 서버(웹 화면의 설정)가 함께 쓴다. GUI 에는 권한 상승과 화면 상태만 남는다. 동작은 바뀌지 않았다.
 
 ### 1.4 사용자 결정 (2026-12-02)
 

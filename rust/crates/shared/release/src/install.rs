@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use otter_shared_platform::OsKind;
+use otter_shared_platform::{OsKind, command_path};
 
 use crate::artifact::{
     DOWNLOAD_LIMIT, DOWNLOAD_SUFFIX, SUMS_LIMIT, SUMS_NAME, allowed_url, staged_path, swap, verify,
@@ -183,7 +183,7 @@ fn place(got: &Path, dst: &Path) -> Result<PathBuf, String> {
 fn unzip(zip: &Path, dir: &Path) -> Result<(), String> {
     discard(dir);
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let out = Command::new(DITTO)
+    let out = Command::new(command_path(DITTO)?)
         .arg("-x")
         .arg("-k")
         .arg(zip)

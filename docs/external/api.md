@@ -17,8 +17,10 @@
 | PUT | `/api/workspace` | workspace 저장. `If-Match: <rev>` 로 낙관적 동시성 제어. stale 시 409 + 최신 `ETag` 반환 |
 | GET | `/api/settings` | 설정 조회 |
 | PUT | `/api/settings?clientId=` | 설정 저장 (`settings.json` 즉시 영속화). `clientId`(선택)는 방송 `settings_changed` 의 `args.origin` 으로 돌아간다 — 보낸 창이 자기 방송의 재조회를 건너뛰는 근거. 생략하면 `origin` 이 없다. 본문이 JSON 이 아니면 `400` · `invalid_json`. `customTheme` 이 있으면 `ui`·`terminal` 의 값은 모두 `#rrggbb`·`#rrggbbaa` 색이고 `mode` 는 `dark`·`light` 여야 한다 — 어기면 `400` · `bad_request` 로 거절하고 저장하지 않는다(본문 문구가 어긴 키 경로를 말한다) |
-| GET | `/api/update` | 마지막 판 확인 결과 — `{ enabled, current, latest, newer, link, checkedAt, failed }`. **밖으로 나가지 않습니다** (캐시만 읽음) |
+| GET | `/api/update` | 마지막 판 확인 결과 — `{ enabled, current, latest, newer, link, checkedAt, failed, error?, checking?, blocked?, install, restart }`. `install` 은 `{ ok, reason?, busy?, installed?, error? }`, `restart` 는 `{ ok, reason?, busy?, error?, log }` 입니다. **밖으로 나가지 않습니다** (캐시만 읽음) |
 | PUT | `/api/update` | 자동 판 확인 토글 — `{ enabled: bool }`. `server.json` 의 `updateCheck` 에 남습니다 (설정 블롭이 아닙니다) |
+| POST | `/api/update/check` | 자동 확인 토글과 상관없이 최신 릴리스를 한 번 확인합니다. `GET /api/update` 와 같은 모양으로 곧바로 답하고, 결과는 `update` 토픽으로 옵니다. `OTTERMINAL_NO_UPDATE_CHECK=1` 이면 나가지 않고 `blocked` 가 참입니다 |
+| POST | `/api/update/install` | 최신 릴리스를 받아 검증하고 지금 설치본과 바꿉니다 — 202. 본문의 판·주소·경로는 읽지 않습니다. 서버는 다시 시작하지 않습니다. 바꿀 수 없는 설치 형태면 409 `update_refused`, 이미 설치하고 있으면 409 `update_busy` 입니다 |
 | GET | `/api/stats` | `{ hostname, cpu, memUsed, memTotal, diskPct, sysUptime, srvUptime }`. 이 기계에서 읽지 못한 값의 키는 싣지 않습니다(예: 사용량은 못 읽고 총량만 읽으면 `memTotal` 만). 진행 중 git 작업은 실리지 않습니다 — 브라우저는 채널의 `git.jobs` 토픽으로 받습니다 |
 | GET | `/api/ping` | `"ok"` (레이턴시 측정용) |
 | GET | `/api/snapshot?parts=` | 구독이 열릴 때의 복원 조각을 한 번에 — `parts` 는 `attention`·`activity`·`background`·`settings`·`update`·`focus`·`edges` 의 쉼표 목록. 각 조각은 그 종단(`/api/tools/attention`·`/api/tools/activity`·`/api/tools/background`·`/api/settings`·`/api/update`·`/api/focus`·`/api/edges`)의 본문 그대로이고, 200 이 아닌 조각과 모르는 이름은 싣지 않습니다 |
@@ -284,6 +286,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 |---|---|---|
 | GET | `/api/server/bind` | `{host, port, expose, url, local, source:{host, port}}`. 지금 리슨하는 바인드와, `server.json` 값의 출처(`file`·`default`)입니다. `local` 은 이 요청이 루프백에서 왔는지입니다 — 바꾸기는 루프백에서만 됩니다 |
 | POST | `/api/server/bind` | `{port?: number, expose?: bool}` → `{host, port, expose, url, warning?}`. 빠진 값은 지금 값입니다. **루프백 출발지만** 받습니다(아니면 403 `bind_local_only`). 포트가 바뀌면 새 포트로 리슨하고 채널 `cmd` 로 `server_moving` 을 보낸 뒤, 옛 포트는 30초 동안 남겨 그리로 온 `GET /` 를 새 포트로 307 보냅니다. expose 만 바뀌면 같은 포트를 닫고 새 호스트로 다시 엽니다 — 실패하면 옛 호스트로 돌아가 409 `bind_rebind_failed`. 범위(1024~65535) 밖은 400 `bind_port_invalid`, 쓰이는 포트는 409 `bind_port_in_use`, 진행 중이면 409 `bind_busy`, 파일을 쓰지 못하면 500 `save_failed` 입니다. expose 를 켜면 `warning` 이 실립니다. expose 를 끄면 같은 망에서 맺은 연결을 바로 끊고, 노출된 옛 리스너는 유예 없이 닫습니다 |
+| POST | `/api/server/restart` | 응답을 보낸 뒤 웹 서버만 새 프로세스로 바꿉니다 — 202. 데몬과 열린 터미널은 그대로입니다. 다시 시작하면 터미널이 사라지는 서비스 정의면 409 `restart_refused`, 실행 파일이 없으면 500 `restart_failed` 입니다. 접속이 허용된 모든 기기가 부를 수 있습니다 |
 | POST | `/api/server/carry` | 이사하는 화면의 `localStorage` 를 맡깁니다. 본문은 JSON(1 MiB 까지) → `{token}`. 토큰은 한 번만, 60초 안에만 쓰입니다. 한 번에 16개까지이고 넘치면 503 `busy` |
 | GET | `/api/server/carry/<token>` | 맡긴 JSON 을 그대로 돌려주고 지웁니다. 없거나 지났으면 404 `not_found` |
 

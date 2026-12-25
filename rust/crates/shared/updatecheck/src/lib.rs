@@ -28,6 +28,12 @@ pub struct Snapshot {
     #[serde(rename = "checkedAt", skip_serializing_if = "String::is_empty")]
     pub checked_at: String,
     pub failed: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub error: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub checking: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub blocked: bool,
 }
 
 pub type Getenv = Arc<dyn Fn(&str) -> String + Send + Sync>;
@@ -71,6 +77,7 @@ struct State {
     enabled: bool,
     snap: Snapshot,
     inflight: bool,
+    asked: bool,
     stopped: bool,
     /// 타이머 세대. disarm 마다 올라가, 깨어난 낡은 타이머가 스스로 물러난다.
     timer_gen: u64,
@@ -92,6 +99,7 @@ impl Checker {
         let snap = Snapshot {
             enabled: enabled && !killed,
             current: opt.current.clone(),
+            blocked: killed,
             ..Snapshot::default()
         };
         Self {
@@ -129,11 +137,34 @@ impl Checker {
         self.spawn(async move { me.run().await });
     }
 
+    pub fn check_now(&self) -> bool {
+        let start = {
+            let mut st = self.inner.lock();
+            if st.stopped || self.inner.killed {
+                return false;
+            }
+            if st.asked {
+                return true;
+            }
+            st.asked = true;
+            !std::mem::replace(&mut st.inflight, true)
+        };
+        if let Some(cast) = &self.inner.opt.broadcast {
+            cast();
+        }
+        if start {
+            let me = self.clone();
+            self.spawn(async move { me.run().await });
+        }
+        true
+    }
+
     /// 캐시를 읽는다. 네트워크도 디스크도 만지지 않는다 (NFR-UPD-3).
     pub fn snapshot(&self) -> Snapshot {
         let st = self.inner.lock();
         let mut s = st.snap.clone();
         s.enabled = self.inner.effective(&st);
+        s.checking = st.asked;
         s
     }
 
@@ -224,9 +255,10 @@ impl Checker {
 
         let (changed, cast, settle) = {
             let mut st = self.inner.lock();
-            let mut changed = false;
+            let asked = std::mem::take(&mut st.asked);
+            let mut changed = asked;
             // 날아간 사이에 꺼졌으면 돌아온 답은 버린다 (§1.2).
-            if self.inner.effective(&st) && !st.stopped {
+            if (asked || self.inner.effective(&st)) && !st.stopped {
                 let mut next = st.snap.clone();
                 next.current = self.inner.opt.current.clone();
                 match res {
@@ -234,10 +266,12 @@ impl Checker {
                         // 실패는 캐시를 바꾸지 않는다 (FR-UPD-2e). 조용히 로그에만 남긴다 (FR-UPD-4).
                         next.failed = true;
                         otter_shared_otterlog::warnf!(None, "판 확인 실패: {e}");
+                        next.error = e.to_string();
                     }
                     Ok((tag, link)) => {
                         let current = &self.inner.opt.current;
                         next.failed = false;
+                        next.error = String::new();
                         next.newer = otter_shared_release::comparable(current)
                             && otter_shared_release::newer(&tag, current);
                         next.latest = tag;
@@ -246,7 +280,7 @@ impl Checker {
                             otter_gocompat::time::format_rfc3339(time::OffsetDateTime::now_utc());
                     }
                 }
-                changed = notable(&st.snap) != notable(&next);
+                changed |= notable(&st.snap) != notable(&next);
                 st.snap = next;
             }
             st.inflight = false;

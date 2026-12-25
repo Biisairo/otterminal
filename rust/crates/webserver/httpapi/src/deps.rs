@@ -21,10 +21,20 @@ pub trait WorkspaceStore: otter_webserver_domain_wsentry::WorkspaceStore {
 pub trait UpdateService: Send + Sync {
     /// 확인을 한 번 깨운다(블로킹일 수 있다).
     fn trigger(&self);
+    fn check_now(&self);
     /// 캐시를 읽는다. 나가지 않는다 (FR-UPD-8).
     fn snapshot(&self) -> otter_shared_updatecheck::Snapshot;
     /// 토글을 바꾸고 server.json 에 적는다 (FR-UPD-13).
     fn set_enabled(&self, on: bool) -> Result<(), Box<dyn std::error::Error + Send + Sync>>;
+}
+
+pub trait ServerOps: Send + Sync {
+    fn install_refusal(&self) -> Option<&'static str>;
+    fn install(&self) -> Result<String, String>;
+    fn restart_refusal(&self) -> Option<&'static str>;
+    fn restart_log(&self) -> String;
+    fn restart_ready(&self) -> Result<(), String>;
+    fn restart(&self) -> Result<(), String>;
 }
 
 /// Go `SettingsStore`: 설정 blob 저장소다. 서버는 blob 을 해석하지 않고 그대로 저장·응답한다.

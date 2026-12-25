@@ -170,6 +170,9 @@
 | `repo_missing` | 등록된 저장소가 디스크에 없습니다. | 옮기거나 지웠다면 목록에서 빼세요. |
 | `reset_mode_invalid` | reset 모드가 셋(soft·mixed·hard) 중 하나가 아닙니다. | 모드를 확인하세요. |
 | `resolve_partial` | 일부 경로의 충돌 해결이 실패했습니다. | 실패한 경로와 사유를 확인한 뒤 다시 시도하세요. |
+| `restart_busy` | 서버를 다시 시작하고 있습니다. | 새 서버에 이어질 때까지 기다리세요. |
+| `restart_failed` | 새 서버를 띄울 준비가 되지 않아 다시 시작하지 않았습니다. 지금 서버는 그대로입니다. | 본문의 사유를 확인하세요. 실행 파일을 옮겼거나 지웠으면 되돌리세요. |
+| `restart_refused` | 이 서버를 다시 시작하면 열린 터미널이 사라집니다. 그래서 다시 시작하지 않았습니다. | `otterminal service install` 로 서비스 정의를 다시 만들어 넣으세요. |
 | `root_commit` | 첫 커밋이라 뺄 수 없습니다 — 부모가 없습니다. | 다른 커밋을 고르세요. |
 | `runtime_missing` | 컨테이너 런타임(docker)이 설치되어 있지 않습니다. | GET /api/sandbox/runtime 의 installCommand 로 설치한 뒤 otterminal 을 다시 시작하세요. |
 | `runtime_start_manual` | 이 OS 에서는 서버가 런타임을 시작하지 않습니다. | GET /api/sandbox/runtime 의 startCommand 를 자기 셸에서 실행하세요. |
@@ -204,6 +207,8 @@
 | `unknown_action` | 모르는 명령입니다. | commands.md 의 목록을 확인하세요. 판이 뒤진 서버일 수도 있습니다. |
 | `unsafe_ignore_path` | 그 경로는 .gitignore 에 넣을 수 없습니다. | 저장소 안의 상대 경로를 쓰세요. |
 | `untracked_only` | 추적되지 않는 파일만 있어 그대로는 치워 둘 것이 없습니다. | `includeUntracked` 를 켜고 다시 보내세요. 본문의 args.count 가 그 파일 수입니다. |
+| `update_busy` | 업데이트를 설치하고 있습니다. | 설치가 끝난 뒤 다시 시도하세요. |
+| `update_refused` | 이 설치 형태는 서버가 바꿀 수 없습니다. 본문이 사유입니다. | 설정의 안내를 따르세요. 쓰기 권한이 없으면 데스크톱 앱에서 업데이트하세요. |
 | `update_unavailable` | 판 확인 계층을 쓸 수 없는 서버입니다. | 이 서버는 자동 판 확인 없이 돕니다. 직접 확인하려면 otterminal update --check 를 쓰세요. |
 | `upload_no_agent` | 그 탭에서 에이전트가 돌고 있지 않아 첨부를 받지 않습니다. | GET /api/cwd?tool= 의 actions["term.attach"] 로 미리 확인하거나, attach 를 빼고 도구의 폴더에 올리세요. |
 | `upload_no_tool_cwd` | 그 도구의 작업 디렉터리를 모릅니다 — 서버의 cwd 로 대신하지 않습니다. | GET /api/cwd?tool= 의 actions["term.upload"] 로 미리 확인하거나, dir 로 폴더를 직접 주세요. |
@@ -211,4 +216,4 @@
 | `workspace_unavailable` | 워크스페이스 계층이 아직 서지 않았습니다. | 잠시 뒤 다시 시도하세요. |
 | `worktree_exists` | 그 자리에 이미 worktree 가 있습니다. | 다른 경로를 고르거나 기존 것을 여세요. |
 
-총 **178개**.
+총 **183개**.

@@ -49,6 +49,10 @@ pub(crate) fn current() -> &'static dyn ProcInfo {
     }
 }
 
+pub fn own_cgroup() -> String {
+    std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default()
+}
+
 /// 실행 중인 프로세스의 명령줄 목록 (CLAUDE_ACCOUNTS_SRS FR-CAC-75). 읽지 못하면 오류다 —
 /// 호출자는 "모름" 으로 다룬다. Windows 는 읽지 않고 빈 목록이다.
 pub fn command_lines() -> io::Result<Vec<String>> {

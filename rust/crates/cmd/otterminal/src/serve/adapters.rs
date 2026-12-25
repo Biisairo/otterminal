@@ -264,6 +264,9 @@ impl UpdateService for Updates {
     fn trigger(&self) {
         self.0.trigger()
     }
+    fn check_now(&self) {
+        self.0.check_now();
+    }
     fn snapshot(&self) -> otter_shared_updatecheck::Snapshot {
         self.0.snapshot()
     }

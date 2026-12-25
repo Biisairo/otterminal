@@ -86,3 +86,17 @@ fn daemon_command_fails_when_not_placed() {
     let r = daemon_command(home.to_str().unwrap(), "", &root.path().join("nope"));
     assert!(r.is_err());
 }
+
+#[test]
+fn replaced_server_binary_still_starts_the_placed_daemon() {
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path().to_str().unwrap();
+    let me = home.path().join("server");
+    std::fs::write(&me, b"image").unwrap();
+    let first = daemon_command(h, "", &me).unwrap();
+    std::fs::remove_file(&me).unwrap();
+    let again = daemon_command(h, "", &me).unwrap();
+    assert_eq!(again.get_program(), first.get_program());
+    std::fs::remove_file(first.get_program()).unwrap();
+    assert!(daemon_command(h, "", &me).is_err());
+}

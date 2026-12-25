@@ -147,7 +147,13 @@ pub(crate) fn daemon_env(home: &str, tool_home: &str) -> Vec<(String, String)> {
 
 pub(crate) fn daemon_command(home: &str, tool_home: &str, self_exe: &Path) -> io::Result<Command> {
     let bin = otter_gocompat::filepath::join(&[home, otterenv::BIN_DIR]);
-    let exe = otter_shared_runtime::install_daemon_exe(Path::new(&bin), self_exe)?;
+    let bin = Path::new(&bin);
+    let placed = otter_shared_runtime::daemon_exe(bin);
+    let exe = if self_exe.is_file() || !placed.is_file() {
+        otter_shared_runtime::install_daemon_exe(bin, self_exe)?
+    } else {
+        placed
+    };
     let mut cmd = Command::new(exe);
     cmd.arg(DAEMON_SUBCOMMAND).envs(daemon_env(home, tool_home));
     Ok(cmd)

@@ -22,6 +22,7 @@ mod open;
 mod options;
 mod proc;
 mod redact;
+mod relaunch;
 mod report;
 mod rollback;
 mod service;
@@ -30,6 +31,7 @@ mod shellwait;
 mod staleness;
 mod start;
 mod stop;
+mod supervisor;
 mod uninstall;
 mod update;
 mod update_notice;
@@ -62,11 +64,13 @@ pub use options::{
     StopOpts, Target, VerifyOpts, WindowOpts, default_log_file, parse_doctor, parse_gui,
     parse_health, parse_migrate, parse_start, parse_stop, parse_verify, parse_window,
 };
+pub use relaunch::{relaunch, relaunch_ready, restart_log};
 pub use rollback::{RollbackOpts, parse_rollback, run_rollback};
 pub use service::{ServiceOpts, parse_service, run_service};
 pub use staleness::{DAEMON_BUILD, DaemonState};
 pub use start::run_start;
 pub use stop::run_stop;
+pub use supervisor::{Supervision, supervision};
 pub use uninstall::{UninstallOpts, parse_uninstall, run_uninstall};
 pub use update::{UpdateOpts, parse_update, run_update};
 pub use verify::run_verify;

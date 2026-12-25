@@ -168,7 +168,7 @@ fn app_zip(dir: &Path) -> PathBuf {
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::write(bin.join("otterminal"), b"new").unwrap();
     let zip = dir.join("a.zip");
-    let st = std::process::Command::new("ditto")
+    let st = std::process::Command::new(command_path(DITTO).unwrap())
         .args(["-c", "-k", "--keepParent"])
         .arg(&app)
         .arg(&zip)
