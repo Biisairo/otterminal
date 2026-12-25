@@ -192,13 +192,14 @@ async fn shell_probe_real_shell() {
     let mut c = raw(&d.sock);
     let (id, shell) = create_shell(&mut c);
     let mut n = 10;
-    let mut wait_state = |c: &mut Raw, want: &str, pids: &str| {
+    let mut wait_state = |c: &mut Raw, want: &str, pids: &dyn Fn() -> String| {
         let deadline = Instant::now() + Duration::from_secs(10);
         let mut got = String::new();
         while Instant::now() < deadline {
             n += 1;
             c.send(&format!(
-                r#"{{"id":{n},"method":"shellprobe","params":{{"id":"{id}","pids":{pids}}}}}"#
+                r#"{{"id":{n},"method":"shellprobe","params":{{"id":"{id}","pids":{}}}}}"#,
+                pids()
             ));
             got = c.recv_id(n);
             if got == format!(r#"{{"id":{n},"result":{{"state":"{want}"}}}}"#) {
@@ -208,7 +209,8 @@ async fn shell_probe_real_shell() {
         }
         panic!("셸 판정 = {got}, want {want}");
     };
-    wait_state(&mut c, "idle", "[]");
+    let none = || "[]".to_string();
+    wait_state(&mut c, "idle", &none);
     // 셸의 자식 프로세스로 30초 도는 명령이다. PowerShell 의 sleep 은 자식을 띄우지 않는 cmdlet 이다.
     let child_cmd = if otter_shared_testpath::posix_shell() {
         "c2xlZXAgMzAN" // sleep 30\r
@@ -219,20 +221,23 @@ async fn shell_probe_real_shell() {
         r#"{{"id":2,"method":"write","params":{{"id":"{id}","data":"{child_cmd}"}}}}"#
     ));
     c.recv_id(2);
-    wait_state(&mut c, "busy", "[]");
-    let parents = otter_shared_platform::current()
-        .info
-        .parents()
-        .expect("프로세스 표를 읽지 못했다");
+    wait_state(&mut c, "busy", &none);
     let shell = i32::try_from(shell).unwrap();
-    let child = parents
-        .iter()
-        .find(|&(_, &pp)| pp == shell)
-        .map(|(&p, _)| p)
-        .expect("셸의 자식을 찾지 못했다");
-    wait_state(&mut c, "here", &format!("[{child}]"));
-    wait_state(&mut c, "elsewhere", &format!("[{}]", std::process::id()));
-    wait_state(&mut c, "busy", &format!("[{}]", 1 << 30));
+    let children = || {
+        let parents = otter_shared_platform::current()
+            .info
+            .parents()
+            .expect("프로세스 표를 읽지 못했다");
+        let pids: Vec<i32> = parents
+            .iter()
+            .filter(|&(_, &pp)| pp == shell)
+            .map(|(&p, _)| p)
+            .collect();
+        format!("{pids:?}")
+    };
+    wait_state(&mut c, "here", &children);
+    wait_state(&mut c, "elsewhere", &|| format!("[{}]", std::process::id()));
+    wait_state(&mut c, "busy", &|| format!("[{}]", 1 << 30));
     kill_shell(&mut c, &id);
 }
 
