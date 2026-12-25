@@ -176,12 +176,23 @@ scripts/check-cross.sh      ┘
 
 - **FR-CIC-1** 캐시를 쓰는 job 은 증분 컴파일을 끄고(`CARGO_INCREMENTAL=0`) dev 의 디버그 정보를 줄 번호만 남긴다(`line-tables-only`). 자리는 `.github/actions/rust` 하나다.
 - **FR-CIC-2** `verify` 의 `test` 와 `gates` 는 끝나기 전에 `scripts/ci-prune-target.sh` 로 workspace crate 의 산출물과 증분 폴더를 지운다. 외부 crate 의 산출물은 남긴다.
+- **FR-CIC-2a** `ci-prune-target.sh` 는 `rustc --print target-list` 에 있는 이름의 폴더만 대상으로 다룬다. `target/llvm-cov-target` 은 대상이 아니다.
 - **FR-CIC-3** 태그에서 도는 job 은 캐시를 받기만 하고 저장하지 않는다. 태그의 캐시는 다른 브랜치와 태그가 쓰지 못하고 한도만 채운다(v2.1.1 의 macOS 캐시 4.7GB).
 
 | | 이전 | 새 | 이유 |
 |---|---|---|---|
 | 캐시에 드는 것 | `rust/target` 전체 | 외부 crate 의 산출물 | workspace 산출물은 다시 쓰이지 않는다 |
 | 태그의 캐시 | 저장한다 | 저장하지 않는다 | 다른 실행이 쓰지 못한다 |
+
+**바꾼 뒤의 실측** (`verify` 51714873337, 캐시가 없는 첫 실행)
+
+| job | 정리 전 → 뒤 | 저장된 캐시 | 저장 시간 | job 전체 |
+|---|---|---|---|---|
+| Windows `test` | 5,473MB → 1,897MB | 552MB (이전 6.0GB) | 12초 (이전 7분 15초) | 14분 29초 |
+| Linux `test` | 6,898MB → 2,629MB | 773MB (이전 6.7GB) | 8초 | 13분 25초 |
+| `gates` | 실패 | 저장하지 못함 | — | 26분 47초 |
+
+`gates` 는 정리 단계가 `llvm-cov-target` 폴더를 대상 이름으로 넘겨 실패했다. FR-CIC-2a 로 고쳤다. `gates` 의 캐시 크기와 캐시를 받았을 때의 시간은 다음 실행에서 잰다.
 
 **로컬 확인 (macOS arm64, 빌드 · clippy · 시험 컴파일 뒤).** `target` 13.9GB → 정리 뒤 1.9GB(zstd 558MB). 빈 상태에서의 시간 132초 → 94초. 정리한 뒤의 빌드에서 다시 컴파일된 외부 crate 는 0개다. CI 에서의 효과는 push 한 뒤 `Cache Size` 와 단계별 시간으로 잰다.
 

@@ -4,6 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root/rust"
 target="${CARGO_TARGET_DIR:-target}"
+targets=$(rustc --print target-list)
 
 before=$(du -sk "$target" | cut -f1)
 for dir in "$target" "$target/llvm-cov-target"; do
@@ -12,7 +13,9 @@ for dir in "$target" "$target/llvm-cov-target"; do
     cargo clean --quiet --workspace --profile "$profile" --target-dir "$dir"
     for triple in "$dir"/*-*-*/; do
       [[ -d "$triple/debug" || -d "$triple/release" ]] || continue
-      cargo clean --quiet --workspace --profile "$profile" --target-dir "$dir" --target "$(basename "$triple")"
+      name=$(basename "$triple")
+      grep -qxF "$name" <<<"$targets" || continue
+      cargo clean --quiet --workspace --profile "$profile" --target-dir "$dir" --target "$name"
     done
   done
 done
