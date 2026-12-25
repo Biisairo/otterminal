@@ -6,10 +6,11 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use otter_shared_release::artifact::{
-    DOWNLOAD_LIMIT, SUMS_LIMIT, SUMS_NAME, allowed_url, dir_writable, staged_path, swap, verify,
+use otter_shared_platform::OsKind;
+use otter_shared_release::artifact::dir_writable;
+use otter_shared_release::install::{
+    self, APPIMAGE_ENV, Form, Installed, app_bundle, in_build_dir,
 };
 use otter_shared_release::{self as release, Release};
 
@@ -27,23 +28,6 @@ const HOST_OS: &str = if cfg!(target_os = "macos") {
 } else {
     OS_LINUX
 };
-const ARCH_X64: &str = "x86_64";
-const ARCH_ARM: &str = "aarch64";
-const MAC_ASSET: &str = "Otterminal-darwin-universal.app.zip";
-const LINUX_X64_ASSET: &str = "otterminal-linux-amd64";
-const LINUX_ARM_ASSET: &str = "otterminal-linux-arm64";
-const WINDOWS_ASSET: &str = "Otterminal-windows-amd64.exe";
-const TARGET_DIRS: [&str; 2] = ["/target/", "\\target\\"];
-const MAC_EXE_DIR: &str = "MacOS";
-const MAC_CONTENTS: &str = "Contents";
-const APP_EXT: &str = "app";
-const APP_BINARY: &str = "otterminal";
-const APPIMAGE_ENV: &str = "APPIMAGE";
-const DITTO: &str = "ditto";
-const SCRATCH_PREFIX: &str = "otterminal-update-";
-const EXTRACT_DIR: &str = "extract";
-#[cfg(unix)]
-const EXEC_MODE: u32 = 0o755;
 
 /// `otterminal update` 의 옵션이다. 공통 옵션을 받지 않는다.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -108,12 +92,20 @@ pub(crate) fn wants_install(cur: &str, latest: &str) -> bool {
     !release::comparable(cur) || release::newer(latest, cur)
 }
 
+fn os_kind(os: &str) -> Option<OsKind> {
+    match os {
+        OS_MAC => Some(OsKind::Darwin),
+        OS_LINUX => Some(OsKind::Linux),
+        OS_WINDOWS => Some(OsKind::Windows),
+        _ => None,
+    }
+}
+
 pub(crate) fn cli_target(os: &str, exe: &Path, appimage: bool) -> Result<PathBuf, Refusal> {
-    let text = exe.to_string_lossy();
-    if TARGET_DIRS.iter().any(|d| text.contains(d)) {
+    if in_build_dir(exe) {
         return Err(Refusal::BuildDir);
     }
-    if os == OS_MAC && in_app_bundle(exe) {
+    if os == OS_MAC && app_bundle(exe).is_some() {
         return Err(Refusal::AppBundle);
     }
     if os == OS_LINUX && appimage {
@@ -122,60 +114,8 @@ pub(crate) fn cli_target(os: &str, exe: &Path, appimage: bool) -> Result<PathBuf
     Ok(exe.to_path_buf())
 }
 
-fn in_app_bundle(exe: &Path) -> bool {
-    let macos = exe.parent();
-    let contents = macos.and_then(Path::parent);
-    let app = contents.and_then(Path::parent);
-    macos
-        .and_then(Path::file_name)
-        .is_some_and(|n| n == MAC_EXE_DIR)
-        && contents
-            .and_then(Path::file_name)
-            .is_some_and(|n| n == MAC_CONTENTS)
-        && app.and_then(Path::extension).is_some_and(|x| x == APP_EXT)
-}
-
 pub(crate) fn cli_asset(os: &str, arch: &str) -> Option<&'static str> {
-    match (os, arch) {
-        (OS_MAC, _) => Some(MAC_ASSET),
-        (OS_LINUX, ARCH_X64) => Some(LINUX_X64_ASSET),
-        (OS_LINUX, ARCH_ARM) => Some(LINUX_ARM_ASSET),
-        (OS_WINDOWS, ARCH_X64) => Some(WINDOWS_ASSET),
-        _ => None,
-    }
-}
-
-pub(crate) fn extract_zip(zip: &Path, dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let out = Command::new(DITTO)
-        .arg("-x")
-        .arg("-k")
-        .arg(zip)
-        .arg(dir)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).into_owned())
-    }
-}
-
-pub(crate) fn app_binary(dir: &Path) -> Result<PathBuf, String> {
-    let apps: Vec<PathBuf> = fs::read_dir(dir)
-        .map_err(|e| e.to_string())?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == APP_EXT))
-        .collect();
-    let [app] = apps.as_slice() else {
-        return Err("zip 에 .app 이 하나가 아닙니다".to_owned());
-    };
-    let bin = app.join(MAC_CONTENTS).join(MAC_EXE_DIR).join(APP_BINARY);
-    if bin.is_file() {
-        Ok(bin)
-    } else {
-        Err(format!("{} 이 없습니다", bin.display()))
-    }
+    install::asset_name(os_kind(os)?, arch, Form::Standalone)
 }
 
 /// 판을 인자로 받는다 — 검사가 `dev` 갈래까지 밟기 위해서다.
@@ -277,8 +217,9 @@ fn run_install(
 fn install(rel: &Release, host: &Host) -> Result<PathBuf, String> {
     let target =
         cli_target(&host.os, &host.exe, host.appimage).map_err(|r| r.message().to_owned())?;
-    let asset = cli_asset(&host.os, &host.arch)
-        .ok_or_else(|| format!("{}/{} 용 릴리스 파일이 없습니다", host.os, host.arch))?;
+    let missing = || format!("{}/{} 용 릴리스 파일이 없습니다", host.os, host.arch);
+    let os = os_kind(&host.os).ok_or_else(missing)?;
+    let asset = cli_asset(&host.os, &host.arch).ok_or_else(missing)?;
     let parent = target.parent().ok_or("실행 파일의 폴더를 알 수 없습니다")?;
     if !dir_writable(parent) {
         return Err(format!(
@@ -286,56 +227,10 @@ fn install(rel: &Release, host: &Host) -> Result<PathBuf, String> {
             parent.display()
         ));
     }
-    let file = rel
-        .asset(asset)
-        .filter(|a| allowed_url(&a.url, &rel.tag, asset))
-        .ok_or_else(|| format!("릴리스에 {asset} 가 없습니다"))?;
-    let sums = rel
-        .asset(SUMS_NAME)
-        .filter(|a| allowed_url(&a.url, &rel.tag, SUMS_NAME))
-        .ok_or_else(|| format!("릴리스에 {SUMS_NAME} 가 없습니다"))?;
-    let scratch = tempfile::Builder::new()
-        .prefix(SCRATCH_PREFIX)
-        .tempdir()
-        .map_err(|e| e.to_string())?;
-    let sums_path = scratch.path().join(SUMS_NAME);
-    fetch(&sums.url, &sums_path, SUMS_LIMIT)?;
-    let sums_text = fs::read_to_string(&sums_path).map_err(|e| e.to_string())?;
-    let staged = staged_path(&target);
-    let got = if host.os == OS_MAC {
-        scratch.path().join(asset)
-    } else {
-        staged.clone()
+    let found = Installed {
+        form: Form::Standalone,
+        path: target,
     };
-    fetch(&file.url, &got, DOWNLOAD_LIMIT)?;
-    verify(&got, &sums_text, asset)?;
-    if host.os == OS_MAC {
-        let dir = scratch.path().join(EXTRACT_DIR);
-        extract_zip(&got, &dir)?;
-        let bin = app_binary(&dir)?;
-        fs::copy(&bin, &staged).map_err(|e| e.to_string())?;
-    }
-    let placed = set_exec(&staged).and_then(|()| swap(&target, &staged).map_err(|e| e.to_string()));
-    if placed.is_err() {
-        let _ = fs::remove_file(&staged);
-    }
-    placed.map(|()| target)
-}
-
-fn fetch(url: &str, dst: &Path, limit: u64) -> Result<(), String> {
-    block_on(release::download(url, dst, limit))
-        .map_err(|e| e.to_string())?
-        .map(|_| ())
-        .map_err(|e| e.to_string())
-}
-
-#[cfg(unix)]
-fn set_exec(p: &Path) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(p, fs::Permissions::from_mode(EXEC_MODE)).map_err(|e| e.to_string())
-}
-
-#[cfg(not(unix))]
-fn set_exec(_p: &Path) -> Result<(), String> {
-    Ok(())
+    block_on(install::replace(os, &found, asset, rel)).map_err(|e| e.to_string())??;
+    Ok(found.path)
 }

@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use otter_shared_platform::POSIX_SH;
 use otter_shared_release::artifact::old_path;
+use otter_shared_release::install::{self, Form, installed};
 use otter_shared_release::{Release, comparable, newer};
 
 use crate::elevate::{Elevation, elevate};
@@ -9,17 +10,7 @@ use crate::entry::Os;
 use crate::quote::quote_one;
 
 const KILL_ON: &str = "1";
-const MAC_ASSET: &str = "Otterminal-darwin-universal.app.zip";
-const LINUX_X64_ASSET: &str = "Otterminal-linux-x86_64.AppImage";
-const LINUX_ARM_ASSET: &str = "Otterminal-linux-aarch64.AppImage";
-const WINDOWS_ASSET: &str = "Otterminal-windows-amd64.exe";
-const ARCH_X64: &str = "x86_64";
-const ARCH_ARM: &str = "aarch64";
-const MAC_EXE_DIR: &str = "MacOS";
-const MAC_CONTENTS: &str = "Contents";
-const MAC_APP_EXT: &str = "app";
 const WINDOWS_EXE_EXT: &str = ".exe";
-const TARGET_DIRS: [&str; 2] = ["/target/", "\\target\\"];
 const POWERSHELL: &str = "powershell.exe";
 
 pub fn auto_check(update_check: bool, kill: &str) -> bool {
@@ -27,37 +18,29 @@ pub fn auto_check(update_check: bool, kill: &str) -> bool {
 }
 
 pub fn app_target(os: Os, exe: &Path, appimage: Option<&Path>) -> Option<PathBuf> {
-    let text = exe.to_string_lossy();
-    if TARGET_DIRS.iter().any(|d| text.contains(d)) {
-        return None;
-    }
-    match os {
-        Os::MacOs => {
-            let macos = exe.parent()?;
-            let contents = macos.parent()?;
-            let app = contents.parent()?;
-            let ok = macos.file_name()? == MAC_EXE_DIR
-                && contents.file_name()? == MAC_CONTENTS
-                && app.extension()? == MAC_APP_EXT;
-            ok.then(|| app.to_path_buf())
-        }
-        Os::Linux => appimage.map(Path::to_path_buf),
-        Os::Windows => text
+    let found = installed(os.into(), exe, appimage).ok()?;
+    let ours = match (os, found.form) {
+        (Os::Windows, _) => exe
+            .to_string_lossy()
             .to_ascii_lowercase()
-            .ends_with(WINDOWS_EXE_EXT)
-            .then(|| exe.to_path_buf()),
+            .ends_with(WINDOWS_EXE_EXT),
+        (_, form) => form == app_form(os),
+    };
+    ours.then_some(found.path)
+}
+
+pub fn app_form(os: Os) -> Form {
+    match os {
+        Os::MacOs => Form::AppBundle,
+        Os::Linux => Form::AppImage,
+        Os::Windows => Form::Standalone,
     }
 }
 
 pub fn asset_name(os: Os, arch: &str) -> Option<&'static str> {
-    match (os, arch) {
-        (Os::MacOs, _) => Some(MAC_ASSET),
-        (Os::Linux, ARCH_X64) => Some(LINUX_X64_ASSET),
-        (Os::Linux, ARCH_ARM) => Some(LINUX_ARM_ASSET),
-        (Os::Windows, ARCH_X64) => Some(WINDOWS_ASSET),
-        _ => None,
-    }
+    install::asset_name(os.into(), arch, app_form(os))
 }
+
 fn ps_quote(p: &Path) -> String {
     format!("'{}'", p.to_string_lossy().replace('\'', "''"))
 }

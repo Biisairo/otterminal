@@ -243,32 +243,3 @@ fn install_refuses_unwritable_dir_and_keeps_file() {
     assert_eq!(std::fs::read(&exe).unwrap(), b"old");
     assert_eq!(hits.load(Ordering::SeqCst), 1);
 }
-
-#[cfg(target_os = "macos")]
-#[test]
-fn app_zip_yields_its_binary() {
-    use crate::update::{app_binary, extract_zip};
-    let d = tempfile::tempdir().unwrap();
-    let app = d.path().join("src").join("Otterminal.app");
-    let bin = app.join("Contents").join("MacOS");
-    std::fs::create_dir_all(&bin).unwrap();
-    std::fs::write(bin.join("otterminal"), b"new").unwrap();
-    let zip = d.path().join("a.zip");
-    let st = std::process::Command::new("ditto")
-        .args(["-c", "-k", "--keepParent"])
-        .arg(&app)
-        .arg(&zip)
-        .status()
-        .unwrap();
-    assert!(st.success());
-    let out = d.path().join("out");
-    extract_zip(&zip, &out).unwrap();
-    let got = app_binary(&out).unwrap();
-    assert_eq!(std::fs::read(got).unwrap(), b"new");
-    let empty = d.path().join("empty");
-    std::fs::create_dir_all(&empty).unwrap();
-    assert!(app_binary(&empty).is_err());
-    std::fs::create_dir_all(empty.join("A.app")).unwrap();
-    std::fs::create_dir_all(empty.join("B.app")).unwrap();
-    assert!(app_binary(&empty).is_err());
-}

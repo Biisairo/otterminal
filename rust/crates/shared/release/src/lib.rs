@@ -11,6 +11,7 @@ use otter_gocompat::neturl_err::{self, UrlError};
 use serde::Deserialize;
 
 pub mod artifact;
+pub mod install;
 
 /// 릴리스가 사는 저장소다. 릴리스를 발행하는 곳과 같아야 한다.
 pub const REPO: &str = "Biisairo/otterminal";

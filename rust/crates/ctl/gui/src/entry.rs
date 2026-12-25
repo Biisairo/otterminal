@@ -1,5 +1,7 @@
 //! GUI 를 띄울 수 있는가 (GUI_APP_SRS FR-GUI-10~12).
 
+use otter_shared_platform::OsKind;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Os {
     Linux,
@@ -15,6 +17,16 @@ impl Os {
             Os::Windows
         } else {
             Os::Linux
+        }
+    }
+}
+
+impl From<Os> for OsKind {
+    fn from(os: Os) -> OsKind {
+        match os {
+            Os::Linux => OsKind::Linux,
+            Os::MacOs => OsKind::Darwin,
+            Os::Windows => OsKind::Windows,
         }
     }
 }
