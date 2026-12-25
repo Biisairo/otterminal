@@ -31,6 +31,7 @@ struct Asked {
     node: String,
     ask: Ask,
     deliver: bool,
+    stale: bool,
     at: Instant,
 }
 
@@ -52,10 +53,17 @@ impl Logs {
     fn wanting(&self, room: &str, author: &str) -> bool {
         let now = Instant::now();
         self.pending.values().any(|a| {
-            a.room == room
+            !a.stale
+                && a.room == room
                 && a.ask == Ask::Want(author.to_string())
                 && now.duration_since(a.at) < LOG_TTL
         })
+    }
+
+    fn expire_wants(&mut self) {
+        for a in self.pending.values_mut() {
+            a.stale |= matches!(a.ask, Ask::Want(_));
+        }
     }
 
     fn add(&mut self, rid: &str, a: Asked) -> bool {
@@ -165,6 +173,7 @@ impl Service {
                     node: node.to_string(),
                     ask: Ask::Have,
                     deliver,
+                    stale: false,
                     at: Instant::now(),
                 },
             )
@@ -235,10 +244,24 @@ impl Service {
             node: node.clone(),
             ask: Ask::Want(author.to_string()),
             deliver: true,
+            stale: false,
             at: Instant::now(),
         };
         if st.logs.add(&rid, asked) {
             self.send_to_locked(&node, &fr);
+        }
+    }
+
+    pub(crate) fn reask_holes_locked(&self, st: &mut State) {
+        st.logs.expire_wants();
+        let mut found: Vec<(String, String)> = st
+            .replicas
+            .iter()
+            .flat_map(|(room, r)| r.holes().into_iter().map(|(a, _, _)| (room.clone(), a)))
+            .collect();
+        found.dedup();
+        for (room, author) in found {
+            self.ask_holes_locked(st, &room, &author);
         }
     }
 

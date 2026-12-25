@@ -140,6 +140,92 @@ fn hole_is_requested_and_filled() {
     });
 }
 
+async fn join_fake(a: &TestNode, f: &mut FakePeer, via: &TestNode, room: &str) {
+    let part = part(f.pid("fp1"), "f/x", &[room.to_string()]);
+    f.state(vec![part], vec![a.record_of(room)], Some(&[via.fp()]))
+        .await;
+}
+
+async fn write_with_hole(f: &mut FakePeer, room: &str) {
+    let from = f.pid("fp1");
+    let m0 = f.op(room, &from, "0");
+    f.op(room, &from, "1");
+    let m2 = f.op(room, &from, "2");
+    f.write(&m0).await;
+    f.write(&m2).await;
+}
+
+fn wants_hole(f: &FakePeer) -> bool {
+    frames_of::<LogWant>(f, FRAME_LOG_WANT)
+        .iter()
+        .any(|w| (w.from, w.to) == (1, 1))
+}
+
+#[test]
+fn hole_seen_before_link_opens_is_requested() {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let (open, gate) = std::sync::mpsc::channel::<()>();
+        tokio::task::spawn_blocking(move || gate.recv());
+        let a = new_test_node("a");
+        let pa = a.register("a/x", KIND_AGENT);
+        let room = a.create(&pa.id, "r", "").unwrap().id;
+        let mut f = new_fake_peer(&a);
+        join_fake(&a, &mut f, &a, &room).await;
+        write_with_hole(&mut f, &room).await;
+        eventually("열리기 전에 글을 받는다", || {
+            a.deliveries(&pa.id).len() == 2
+        })
+        .await;
+        assert!(!a.node_online(&f.fp()) && !wants_hole(&f));
+        drop(open);
+        eventually("열린 뒤 빈 자리를 요청한다", || wants_hole(&f)).await;
+    });
+}
+
+#[test]
+fn hole_request_lost_with_link_is_repeated() {
+    rt().block_on(async {
+        let a = new_test_node("a");
+        let pa = a.register("a/x", KIND_AGENT);
+        let room = a.create(&pa.id, "r", "").unwrap().id;
+        let mut f = new_fake_peer(&a);
+        join_fake(&a, &mut f, &a, &room).await;
+        until_online_part(&a, &f.pid("fp1")).await;
+        write_with_hole(&mut f, &room).await;
+        eventually("빈 자리를 요청한다", || wants_hole(&f)).await;
+        f.kill.cancel();
+        eventually("끊긴다", || !a.node_online(&f.fp())).await;
+        f.relink(&a);
+        join_fake(&a, &mut f, &a, &room).await;
+        eventually("다시 이어진 뒤 요청한다", || wants_hole(&f)).await;
+    });
+}
+
+#[test]
+fn hole_request_lost_two_hops_away_is_repeated() {
+    rt().block_on(async {
+        let (a, b) = (new_test_node("a"), new_test_node("b"));
+        let _k = link(&a, &b);
+        let pa = a.register("a/x", KIND_AGENT);
+        let room = a.create(&pa.id, "r", "").unwrap().id;
+        let mut f = new_fake_peer(&b);
+        join_fake(&a, &mut f, &b, &room).await;
+        until_online_part(&a, &f.pid("fp1")).await;
+        write_with_hole(&mut f, &room).await;
+        eventually("빈 자리를 요청한다", || wants_hole(&f)).await;
+        f.kill.cancel();
+        eventually("끊긴다", || !a.node_online(&f.fp())).await;
+        f.relink(&b);
+        join_fake(&a, &mut f, &b, &room).await;
+        eventually("다시 이어진 뒤 요청한다", || wants_hole(&f)).await;
+    });
+}
+
 #[test]
 fn catchup_crosses_two_hops() {
     rt().block_on(async {

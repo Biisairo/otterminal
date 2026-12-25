@@ -51,6 +51,7 @@ impl Upper for Service {
         let mut st = self.lock();
         if !st.closed {
             self.changed_locked(&mut st);
+            self.reask_holes_locked(&mut st);
         }
     }
 }

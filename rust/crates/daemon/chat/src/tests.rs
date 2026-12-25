@@ -258,8 +258,13 @@ impl Drop for FakePeer {
     }
 }
 
-pub(crate) fn new_fake_peer(target: &TestNode) -> FakePeer {
-    let (id, dir) = new_identity();
+type Plug = (
+    tokio::io::WriteHalf<DuplexStream>,
+    CancellationToken,
+    Arc<Mutex<Vec<Frame>>>,
+);
+
+fn plug(target: &TestNode, fp: &str) -> Plug {
     let (p1, p2, kill) = pipe();
     let (mut rd, wr) = tokio::io::split(p2);
     let got = Arc::new(Mutex::new(Vec::new()));
@@ -279,9 +284,13 @@ pub(crate) fn new_fake_peer(target: &TestNode) -> FakePeer {
             }
         }
     });
-    target
-        .mesh
-        .attach(&id.fingerprint, Conn::new(Box::new(p1)), false);
+    target.mesh.attach(fp, Conn::new(Box::new(p1)), false);
+    (wr, kill, got)
+}
+
+pub(crate) fn new_fake_peer(target: &TestNode) -> FakePeer {
+    let (id, dir) = new_identity();
+    let (wr, kill, got) = plug(target, &id.fingerprint);
     FakePeer {
         id,
         wr,
@@ -297,6 +306,10 @@ pub(crate) fn new_fake_peer(target: &TestNode) -> FakePeer {
 impl FakePeer {
     pub fn fp(&self) -> String {
         self.id.fingerprint.clone()
+    }
+
+    pub fn relink(&mut self, target: &TestNode) {
+        (self.wr, self.kill, self.got) = plug(target, &self.id.fingerprint);
     }
 
     /// 이 가짜 노드에 묶인 참가자 id 다.
