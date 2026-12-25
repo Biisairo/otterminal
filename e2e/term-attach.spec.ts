@@ -6,6 +6,7 @@ import { APIRequestContext, Page } from '@playwright/test';
 import { test, expect, rmTree, waitForInit, waitShellReady } from './fixtures';
 import { TMP, isWin } from './osenv';
 
+const isMac = process.platform === 'darwin';
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 let dir = '';
 const made = new Set<string>();
@@ -14,7 +15,7 @@ test.skip(isWin, '전경 이름을 흉내 낼 프로그램을 유닉스에서만
 
 test.beforeAll(() => {
   dir = fs.mkdtempSync(path.join(TMP, 'otter-attach-'));
-  fs.copyFileSync(process.execPath, path.join(dir, 'claude'), fs.constants.COPYFILE_FICLONE);
+  fs.copyFileSync(isMac ? process.execPath : '/bin/cat', path.join(dir, 'claude'), fs.constants.COPYFILE_FICLONE);
   fs.chmodSync(path.join(dir, 'claude'), 0o755);
 });
 test.afterAll(() => {
@@ -35,7 +36,7 @@ async function openAgent(page: Page, request: APIRequestContext) {
   await waitShellReady(page);
   const id = await toolId(page);
   await page.click('#area .pn.focused .xterm-screen');
-  await page.keyboard.type("printf '\\033[?2004h'; " + path.join(dir, 'claude') + " -e 'process.stdin.resume()'");
+  await page.keyboard.type("printf '\\033[?2004h'; " + path.join(dir, 'claude') + (isMac ? " -e 'process.stdin.resume()'" : ''));
   await page.keyboard.press('Enter');
   await expect.poll(() => canAttach(request, id), { timeout: 20000 }).toBe(true);
   await page.evaluate(() => {
