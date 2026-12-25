@@ -45,8 +45,7 @@ fn text(p: &Path) -> String {
 }
 
 fn set_age(p: &Path, age: Duration) {
-    let f = std::fs::File::open(p).unwrap();
-    f.set_modified(SystemTime::now() - age).unwrap();
+    otter_shared_testpath::set_mtime(p, SystemTime::now() - age).unwrap();
 }
 
 #[tokio::test]
