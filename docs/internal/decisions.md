@@ -2162,6 +2162,15 @@
 | `D-5` | `sessionStorage` 값도 담는다. |  | 채택 |
 | `D-6` | 없는 키는 채우지 않고, 복원할 때는 지운다. |  | 채택 |
 
+## [`SETTINGS_SERVER_OPS_SRS`](./SETTINGS_SERVER_OPS_SRS.md)
+
+| ID | 결정 | 근거 | 상태 |
+|---|---|---|---|
+| `D-SSO-1` | 새 갈래를 만들지 않고 `Server` 갈래에 둔다. 알림 갈래의 자동 확인 토글은 그대로 둔다 | 판과 다시 시작은 서버의 일이다 | 채택 |
+| `D-SSO-2` | API 는 `POST /api/update/check` · `POST /api/update/install` · `POST /api/server/restart` 다 | 읽기(`GET /api/update`)는 밖으로 나가지 않는다는 FR-UPD-8 을 지킨다 | 채택 |
+| `D-SSO-3` | GUI 의 설치본 판별과 준비 함수를 `shared/release` 로 옮겨 GUI · CLI · 서버가 함께 쓴다 | 규칙을 한 벌만 둔다. 서버는 GUI crate 에 의존할 수 없다(FR-GUI-8) | 채택 |
+| `D-SSO-4` | 서버는 권한 상승 창을 띄우지 않는다 | 누른 사람이 그 컴퓨터 앞에 없을 수 있다 | 채택 |
+
 ## [`SIDEBAR_COLLAPSE_SRS`](./SIDEBAR_COLLAPSE_SRS.md)
 
 | ID | 결정 | 근거 | 상태 |
@@ -2801,4 +2810,4 @@
 
 ---
 
-결정 **1773건** · 문서 **201개**.
+결정 **1777건** · 문서 **202개**.
