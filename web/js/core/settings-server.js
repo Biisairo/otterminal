@@ -12,6 +12,24 @@
 /** server.json 값의 출처(`GET /api/server/bind` 의 source) → 문구 키. */
 const SRV_SOURCE_KEY={file:'srv.src_file',default:'srv.src_default'};
 
+const SRV_INSTALL_WHY={build_dir:'srv.why_build_dir',no_asset:'srv.why_no_asset',not_writable:'srv.why_not_writable',
+  appimage_unknown:'srv.why_appimage_unknown'};
+const SRV_RESTART_WHY={kills_daemon:'srv.why_kills_daemon',supervisor_unknown:'srv.why_supervisor_unknown'};
+const SRV_DEV_VERSION='dev';
+
+function srvUpdateState(u){
+  const i=u.install||{};
+  if(i.busy) return {text:t('srv.upd_installing')};
+  if(i.error) return {text:t('srv.upd_install_fail',{error:i.error}),bad:true};
+  if(i.installed) return {text:t('srv.upd_installed',{version:i.installed})};
+  if(u.checking) return {text:t('srv.upd_checking')};
+  if(u.blocked) return {text:t('srv.upd_blocked')};
+  if(u.failed) return {text:t('srv.upd_check_fail',{error:u.error||''}),bad:true};
+  if(!u.latest) return {text:''};
+  if(u.current===SRV_DEV_VERSION) return {text:t('srv.upd_dev',{version:u.latest})};
+  return {text:t(u.newer?'srv.upd_newer':'srv.upd_latest',{version:u.latest})};
+}
+
 class ServerSection extends SettingsSection {
   constructor(app){ super(app,'server') }
 
@@ -53,11 +71,7 @@ class ServerSection extends SettingsSection {
     const body=this._srvChanges();
     if(!v||!v.local||!body) return;
     const msg=t(body.port!=null?'srv.confirm_move':'srv.confirm_expose',{port:body.port??v.port});
-    const ok=await UIKit.ask({msg,escValue:false,actions:[
-      {label:t('srv.apply'),kind:'danger',cls:'confirm-ok',tip:t('srv.apply_tip'),value:true,default:true},
-      {label:t('core.cancel'),cls:'confirm-cancel',tip:t('srv.cancel_tip'),value:false},
-    ]});
-    if(!ok) return;
+    if(!await this._srvConfirm(msg,t('srv.apply'),t('srv.apply_tip'))) return;
     const st=document.getElementById('srv-status');
     await statusRun(st,{pending:t('srv.applying'),ok:t('core.saved'),fail:t('srv.apply_fail')},async()=>{
       const r=await apiPost('/api/server/bind',body);
@@ -70,13 +84,93 @@ class ServerSection extends SettingsSection {
     if(this._srv&&this._srv.warning) st.textContent=this._srv.warning;
   }
 
-  init(){
-    const btn=document.getElementById('srv-apply');
-    if(!btn) return;
-    this.listen(btn,'click',()=>this._srvApply());
+  _updPaint(){
+    const u=this.app._update;
+    const $=(id)=>document.getElementById(id);
+    if(!$('srv-version')) return;
+    $('srv-version-row').hidden=!u;
+    $('srv-upd-row').hidden=!u;
+    $('srv-restart-row').hidden=!(u&&u.restart);
+    this._srvWhy('srv-upd-why',SRV_INSTALL_WHY,u&&u.install);
+    this._srvWhy('srv-restart-why',SRV_RESTART_WHY,u&&u.restart);
+    if(!u) return;
+    const i=u.install, busy=!!((i&&i.busy)||(u.restart&&u.restart.busy));
+    $('srv-version').textContent=u.current===SRV_DEV_VERSION?t('srv.version_dev'):u.current;
+    this._srvSay('srv-upd-state',srvUpdateState(u));
+    $('srv-upd-check').disabled=busy||!!u.checking||!!u.blocked;
+    const wanted=!!u.latest&&(u.newer||u.current===SRV_DEV_VERSION)&&(i&&i.installed)!==u.latest;
+    $('srv-upd-install').hidden=!i||!wanted;
+    $('srv-upd-install').textContent=t('srv.upd_install',{version:u.latest||''});
+    $('srv-upd-again').hidden=!i;
+    for(const id of ['srv-upd-install','srv-upd-again']) $(id).disabled=busy||!(i&&i.ok);
+    if(u.restart) this._restartPaint(u.restart,busy);
   }
 
-  onTab(){ return this._loadServerPanel() }
+  _srvSay(id,{text,bad}){
+    const el=document.getElementById(id);
+    el.textContent=text;
+    el.classList.toggle('err',!!bad);
+  }
+
+  _srvWhy(id,table,can){
+    const el=document.getElementById(id);
+    const key=can&&!can.ok?table[can.reason]:null;
+    el.hidden=!key;
+    el.textContent=key?t(key):'';
+  }
+
+  _restartPaint(r,busy){
+    document.getElementById('srv-restart').disabled=busy||!r.ok;
+    if(r.busy){
+      this._srvSay('srv-restart-state',{text:t('srv.restarting')});
+      this._restartTimer??=this.app.timers.after(SRV_RESTART_WAIT_MS,()=>{
+        this._srvSay('srv-restart-state',{text:t('srv.restart_late',{log:r.log}),bad:true});
+      });
+      return;
+    }
+    const waited=this._restartTimer!=null;
+    if(waited){ TIMERS.cancel(this._restartTimer); this._restartTimer=null }
+    if(r.error) this._srvSay('srv-restart-state',{text:t('srv.restart_fail',{error:r.error,log:r.log}),bad:true});
+    else if(waited) this._srvSay('srv-restart-state',{text:t('srv.restarted')});
+  }
+
+  _updCheck(){
+    return statusRun(document.getElementById('srv-upd-state'),{pending:t('srv.upd_checking'),fail:t('srv.upd_ask_fail')},
+      ()=>apiPost('/api/update/check',{}));
+  }
+
+  async _updInstall(msg,label){
+    if(!await this._srvConfirm(msg,label,t('srv.upd_install_tip'))) return;
+    await statusRun(document.getElementById('srv-upd-state'),{pending:t('srv.upd_installing'),fail:t('srv.upd_ask_fail')},
+      ()=>apiPost('/api/update/install',{}));
+  }
+
+  async _srvRestart(){
+    if(!await this._srvConfirm(t('srv.confirm_restart'),t('srv.restart'),t('srv.restart_tip'))) return;
+    await statusRun(document.getElementById('srv-restart-state'),{pending:t('srv.restarting'),fail:t('srv.restart_ask_fail')},
+      ()=>apiPost('/api/server/restart',{}));
+  }
+
+  _srvConfirm(msg,label,tip){
+    return UIKit.ask({msg,escValue:false,actions:[
+      {label,kind:'danger',cls:'confirm-ok',tip,value:true,default:true},
+      {label:t('core.cancel'),cls:'confirm-cancel',tip:t('srv.cancel_tip'),value:false},
+    ]});
+  }
+
+  init(){
+    const on=(id,fn)=>{ const el=document.getElementById(id); if(el) this.listen(el,'click',fn) };
+    on('srv-apply',()=>this._srvApply());
+    on('srv-upd-check',()=>this._updCheck());
+    on('srv-upd-install',()=>{
+      const version=(this.app._update&&this.app._update.latest)||'';
+      return this._updInstall(t('srv.confirm_install',{version}),t('srv.upd_install',{version}));
+    });
+    on('srv-upd-again',()=>this._updInstall(t('srv.confirm_again'),t('srv.upd_again')));
+    on('srv-restart',()=>this._srvRestart());
+  }
+
+  onTab(){ this._updPaint(); return this._loadServerPanel() }
 
   /** REFACTOR3_FE_FIX_SRS FR-FFX-10: 포트·노출을 바꾸고 적용하지 않았다 — 저장 단추가 없는 패널이라 판정이 여기 있다. */
   dirty(){ return !!this._srvChanges() }

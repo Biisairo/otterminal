@@ -56,6 +56,7 @@ class UpdateController extends Controller {
       el.title=t('update.badge_title',{version:u.latest});
       if(u.link) el.href=u.link; else el.removeAttribute('href');
     }
+    this.app.settings?.section('server')?._updPaint();
     this.app.mobile.nav.mobileActSync();
   }
   // FR-UPD-15: 설정 페이지의 체크박스는 `NotifySection` 이 배선한다 (REFACTOR3_FE_SETTINGS_SRS 8b).

@@ -411,6 +411,7 @@ const TG_PAIR_TICK_MS=2000;
 const EDGE_REMAIN_TICK_MS=1000;
 /** 검색창이 열린 채 대상이 바뀌면 이만큼 뒤에 첫 결과로 다시 찾는다 (`tool-search.js`). */
 const SEARCH_FIRST_DELAY_MS=50;
+const SRV_RESTART_WAIT_MS=30000;
 
 
 // ── 내부 새로고침 (SOFT_RELOAD_SRS 묶음 C · FR-SRL-8~11) ──

@@ -721,6 +721,19 @@
       <!-- FR-SPT-14·15: 무엇이 실리고 무엇이 실리지 않는지를 함께 적는다. -->
       <div class="mpanel" id="panel-server" hidden>
         <div class="display-settings">
+          <div class="ds-row" id="srv-version-row"><span data-i18n="html.srv_version"></span><span id="srv-version" class="sbx-status"></span></div>
+          <div class="ds-row" id="srv-upd-row">
+            <span id="srv-upd-state" class="sbx-status" role="status"></span>
+            <button type="button" class="ds-toggle ui-btn" id="srv-upd-check" data-i18n-title="html.srv_upd_check_title" title="Check the latest release now" data-i18n="html.srv_upd_check"></button>
+            <button type="button" class="ds-toggle ui-btn" id="srv-upd-install" data-i18n-title="html.srv_upd_install_title" title="Download the new version and replace this one" hidden></button>
+            <button type="button" class="ds-toggle ui-btn" id="srv-upd-again" data-i18n-title="html.srv_upd_again_title" title="Download the latest release again and replace this one" data-i18n="html.srv_upd_again"></button>
+          </div>
+          <div class="ds-hint" id="srv-upd-why" hidden></div>
+          <div class="ds-row" id="srv-restart-row">
+            <span id="srv-restart-state" class="sbx-status" role="status"></span>
+            <button type="button" class="ds-toggle ui-btn" id="srv-restart" data-i18n-title="html.srv_restart_title" title="Restart the web server and keep the terminals" data-i18n="html.srv_restart"></button>
+          </div>
+          <div class="ds-hint" id="srv-restart-why" hidden></div>
           <div class="ds-hint" data-i18n="html.srv_hint"></div>
           <div class="ds-row"><span data-i18n="html.srv_now"></span><span id="srv-now" class="sbx-status"></span></div>
           <div class="ds-row"><span data-i18n="html.srv_source"></span><span id="srv-source" class="sbx-status"></span></div>
