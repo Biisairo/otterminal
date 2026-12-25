@@ -8,8 +8,13 @@ const RESTART_MAX_MS = 2000
 const ENDED_KEEP_MS = 25_000
 const SETTLE_MS = 1000
 const CHAT_SEND_TOOL = 'mcp__otterminal__chat_send'
-const CHAT_HEAD = /^\[otterminal 채팅\].* room="([^"]+)", reply_to="([^"]+)"/gm
+const CHAT_HEAD = /^\[otterminal 채팅\].* room="([\w-]{1,128})", reply_to="([\w-]{1,128})"/gm
 const ENDED: readonly AgentInfo['taskStatus'][] = ['completed', 'failed', 'killed']
+
+const chatsIn = (text: string) =>
+  [...text.matchAll(CHAT_HEAD)].flatMap(([, room, id]) =>
+    room === undefined || id === undefined ? [] : [{ room, id, key: `${room} ${id}` }],
+  )
 
 const parse = (line: string): Promise<FromLink | undefined> =>
   Promise.resolve(line)
@@ -115,6 +120,7 @@ const reminderOf = (owed: ReadonlyMap<string, string>) =>
   ].join('\n')
 
 const chatWatch = ($: EngineInterface, send: (message: object) => Promise<void>) => {
+  const offered = new Set<string>()
   const owed = new Map<string, string>()
   let asked: { text: string; rooms: string[] } | undefined
   let isReminded = false
@@ -143,9 +149,12 @@ const chatWatch = ($: EngineInterface, send: (message: object) => Promise<void>)
   }
 
   return {
+    offered: (text: string) => {
+      for (const { key } of chatsIn(text)) offered.add(key)
+    },
     started: (text: string) => {
-      for (const [, room, id] of text.matchAll(CHAT_HEAD)) {
-        if (room !== undefined && id !== undefined) owed.set(room, id)
+      for (const { room, id, key } of chatsIn(text)) {
+        if (offered.delete(key)) owed.set(room, id)
       }
       isReminded = asked !== undefined && text.includes(asked.text)
     },
@@ -218,6 +227,7 @@ export const register: Register = on => {
       token = opened.token
       agents?.opened()
       const submit = async ({ id, text, asUser }: Offer) => {
+        if (asUser) chats?.offered(text)
         const outcome = await $.prompt.submit(asUser ? { text, asUser: true } : { text }).then(
           done => (done.drop === undefined ? { result: 'entered' } : { result: 'dropped', reason: done.drop }),
           error => ({ result: 'dropped', reason: String(error) }),
