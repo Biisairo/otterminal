@@ -903,6 +903,29 @@ test('TC-CH2B-6: workspace 토픽 본문은 GET 없이 적용한다', async () =
   assert.deepEqual(gets, [], 'GET 을 냈다');
 });
 
+test('저장이 끝나 메아리로 버린 토픽 본문은 다음 새로고침에 쓰지 않는다', async () => {
+  for (const reloadDuringSave of [false, true]) {
+    const gets = [], later = [];
+    const ctx = load9f({ apiGet: (p) => { gets.push(p); return Promise.resolve({ ok: false }) } });
+    const app = controllers(ctx, new ctx.App());
+    app.wsSync._fgApply = () => {};
+    app.wsSync._applyRemoteWorkspace = () => {};
+    app.bus = { beginSnapshot: () => new Set(), isLive: () => true, endSnapshot() {}, noteTouched() {} };
+    app.timers = { defer: (fn) => later.push(fn) };
+    app.wsETag = '4';
+    app._saveInflight = true;
+    await app.wsSync._onWorkspaceTopic(Promise.resolve({ ok: true, status: 200, headers: { get: (k) => (k === 'ETag' ? '5' : null) },
+      data: { tools: [], workspace: { windows: [{ id: 'w5' }] } } }));
+    if (reloadDuringSave) await app.wsSync._onWorkspaceChanged();
+    app._saveInflight = false;
+    app.wsETag = '5';
+    app.wsSave._saveFlushDeferred();
+    if (reloadDuringSave) await later[0]();
+    else await app.wsSync._onWorkspaceChanged();
+    assert.deepEqual(gets, ['/api/state'], String(reloadDuringSave));
+  }
+});
+
 test('TC-FEA-2(9f): 컨트롤러는 덮어쓰기 대상·계약 이름을 this.app 으로 부른다', () => {
   const force = new Set([...overridden(), ...contractNames()]);
   for (const f of ISSUES['9f'].ctl) {

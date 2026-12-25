@@ -260,6 +260,7 @@ class WsSaveController extends Controller {
     this.app._wsApplyPending=false;
     this.app._wsDeferRev=undefined;
     const seenRev=this.app.wsETag?parseInt(this.app.wsETag,10):-1;
+    if(!(deferred>seenRev)||deferred===Infinity) this.app._wsTopicSrc=null;
     if(deferred!==undefined&&!(deferred<=seenRev)){
       this.app.timers.defer(()=>this.app.wsSync._onWorkspaceChanged(deferred===Infinity?undefined:deferred),{owner:'app',label:'ws-deferred'});
     }
