@@ -29,6 +29,14 @@ pub enum State {
     Done,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Wait {
+    #[default]
+    User,
+    Other,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Item {
@@ -38,6 +46,8 @@ pub struct Item {
     pub memo: String,
     pub state: State,
     pub reason: String,
+    #[serde(skip_serializing_if = "is_user")]
+    pub wait: Wait,
     pub assignee: String,
     pub result: String,
     pub after: Vec<String>,
@@ -47,6 +57,11 @@ pub struct Item {
     pub spent: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_user(w: &Wait) -> bool {
+    *w == Wait::User
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)]
@@ -103,6 +118,7 @@ pub struct Patch {
     pub memo: Option<String>,
     pub state: Option<State>,
     pub reason: Option<String>,
+    pub wait: Option<Wait>,
     pub assignee: Option<String>,
     pub result: Option<String>,
     pub after: Option<Vec<String>>,

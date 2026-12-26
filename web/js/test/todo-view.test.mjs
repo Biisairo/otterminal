@@ -39,6 +39,19 @@ test('FR-TDO-100: 답이 필요한 것부터 묶고, 빈 묶음은 없고, 안�
   assert.deepEqual(plain(shape([])), []);
 });
 
+test('FR-TDO-107: 다른 일을 기다리는 막힘은 답이 필요한 것과 따로 묶는다', () => {
+  const items = [item('n'), item('c', { state: 'blocked', wait: 'other' }), item('q', { state: 'blocked' }), item('u', { state: 'blocked', wait: 'user' }),
+    item('l', { state: 'blocked', wait: 'other', assignee: 'you' }), item('g', { state: 'doing' })];
+  assert.deepEqual(plain(shape(items)), [['ask', ['q', 'u']], ['lost', ['l']], ['doing', ['g']], ['wait', ['c']], ['next', ['n']]]);
+});
+
+test('FR-TDO-108: 기다리는 것을 바꾸면 그 값만 보내고, 바꾸지 않으면 보내지 않는다', () => {
+  const d = m.todoDraft(item('a', { state: 'blocked', reason: 'CI' }));
+  assert.deepEqual(plain(m.todoPatch(d)), {});
+  d.now.wait = 'other';
+  assert.deepEqual(plain(m.todoPatch(d)), { wait: 'other' });
+});
+
 test('FR-TDO-104: 놓을 자리를 앞에 설 항목으로 말하고, 자리가 같으면 말하지 않는다', () => {
   const all = [item('a'), item('x', { state: 'done' }), item('b'), item('c'), item('y', { state: 'done' })];
   const g = all.filter((i) => i.state === 'todo');

@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 use tempfile::TempDir;
 
-use crate::{By, ChangeKind, Error, FILE_NAME, Op, Patch, State, Store, TITLE_MAX, Todo};
+use crate::{By, ChangeKind, Error, FILE_NAME, Op, Patch, State, Store, TITLE_MAX, Todo, Wait};
 
 const T: &str = "tool-1";
 
@@ -167,6 +167,50 @@ fn blocked_needs_a_reason_and_loses_it_when_it_moves_on() {
     assert_eq!(t.items[0].reason, "답을 기다림");
     let t = edit(&s, &By::Owner, &a, to(State::Doing)).unwrap();
     assert_eq!(t.items[0].reason, "");
+}
+
+#[test]
+fn blocked_says_what_it_waits_for() {
+    let (d, s) = store();
+    let a = add(&s, &By::Owner, "a", &[]);
+    let waits = |t: &Todo| t.items[0].wait;
+    block(&s, T, &a, "답을 기다림");
+    assert_eq!(waits(&s.get(T).unwrap()), Wait::User);
+    assert_eq!(s.overview()[0].asks.len(), 1);
+
+    let other = Patch {
+        wait: Some(Wait::Other),
+        reason: Some("CI 를 기다림".to_owned()),
+        ..Patch::default()
+    };
+    assert_eq!(
+        waits(&edit(&s, &By::Owner, &a, other).unwrap()),
+        Wait::Other
+    );
+    assert!(s.overview()[0].asks.is_empty());
+    let t = edit(&s, &By::Owner, &a, titled("새 이름")).unwrap();
+    assert_eq!(waits(&t), Wait::Other);
+
+    let again = Store::new(d.path());
+    again.load();
+    assert_eq!(waits(&again.get(T).unwrap()), Wait::Other);
+
+    let t = edit(&s, &By::Owner, &a, to(State::Doing)).unwrap();
+    assert_eq!(waits(&t), Wait::User);
+    block(&s, T, &a, "다시 물음");
+    assert_eq!(s.overview()[0].asks.len(), 1);
+    assert!(
+        !fs::read_to_string(d.path().join(FILE_NAME))
+            .unwrap()
+            .contains("\"wait\"")
+    );
+}
+
+#[test]
+fn an_unknown_wait_is_refused() {
+    assert!(otter_gocompat::json::unmarshal::<Patch>(br#"{"wait":"nobody"}"#).is_err());
+    let p: Patch = otter_gocompat::json::unmarshal(br#"{"wait":"other"}"#).unwrap();
+    assert_eq!(p.wait, Some(Wait::Other));
 }
 
 #[test]

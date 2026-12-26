@@ -13,6 +13,13 @@ function todoText(value, max) {
   return el;
 }
 
+function todoSelect(cls, labels, value) {
+  const el = domEl('select', 'ui-select ' + cls);
+  for (const [key, label] of Object.entries(labels)) el.appendChild(domEl('option', '', label())).value = key;
+  el.value = value;
+  return el;
+}
+
 function todoAfterBox(draft, items) {
   const box = domEl('fieldset', 'todo-after');
   box.appendChild(domEl('legend', 'todo-field-label', t('todo.after')));
@@ -40,23 +47,21 @@ function todoForm(draft, item, items, onSave, onCancel) {
   memo.rows = 4;
   memo.value = now.memo;
   memo.addEventListener('input', () => { now.memo = memo.value });
-  const state = domEl('select', 'ui-select todo-f-state');
-  for (const s of TODO_STATES) {
-    const o = state.appendChild(domEl('option', '', TODO_STATE_LABELS[s]()));
-    o.value = s;
-  }
-  state.value = now.state;
+  const state = todoSelect('todo-f-state', TODO_STATE_LABELS, now.state);
+  const wait = todoSelect('todo-f-wait', TODO_WAIT_LABELS, now.wait);
+  wait.addEventListener('change', () => { now.wait = wait.value });
   const reason = todoText(now.reason);
   reason.classList.add('todo-f-reason');
   reason.addEventListener('input', () => { now.reason = reason.value });
   const why = todoField(t('todo.reason'), reason);
-  why.hidden = now.state !== 'blocked';
+  const waits = todoField(t('todo.wait_for'), wait);
+  why.hidden = waits.hidden = now.state !== 'blocked';
   state.addEventListener('change', () => {
     now.state = state.value;
-    why.hidden = now.state !== 'blocked';
+    why.hidden = waits.hidden = now.state !== 'blocked';
     if (!why.hidden) reason.focus();
   });
-  form.append(todoField(t('todo.title'), title), todoField(t('todo.memo'), memo), todoField(t('todo.state'), state), why);
+  form.append(todoField(t('todo.title'), title), todoField(t('todo.memo'), memo), todoField(t('todo.state'), state), why, waits);
   if (items.length > 1) form.appendChild(todoAfterBox(draft, items));
   if (item.result) {
     const box = form.appendChild(domEl('div', 'todo-field'));

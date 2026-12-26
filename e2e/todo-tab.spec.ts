@@ -96,6 +96,13 @@ test('V-TDO-7 (FR-TDO-10·77): 막힘은 이유를 받고, 자동 진행을 끈�
   await page.locator('.todo-f-reason').fill('답을 기다림');
   await page.locator('.todo-save').click();
   await expect(row(page, '막힐 일').locator('.todo-reason')).toHaveText('답을 기다림');
+  await expect(page.locator('.todo-group').first()).toHaveClass(/group-ask/);
+
+  await row(page, '막힐 일').locator('.todo-title').click();
+  await page.locator('.todo-f-wait').selectOption('other');
+  await page.locator('.todo-save').click();
+  await expect(page.locator('.todo-group').first()).toHaveClass(/group-wait/);
+  await expect(page.locator('.group-ask')).toHaveCount(0);
 
   await page.locator('.todo-auto-on').click();
   await expect(async () => {

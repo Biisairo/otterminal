@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use crate::{Item, State, Todo};
+use crate::{Item, State, Todo, Wait};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Brief {
@@ -58,7 +58,11 @@ pub(crate) fn of(all: &BTreeMap<String, Todo>) -> Vec<Overview> {
                     .into_iter()
                     .filter(|i| !asked_by_worker(all, &t.tool_id, i))
                     .count(),
-                asks: asks.into_iter().map(brief).collect(),
+                asks: asks
+                    .into_iter()
+                    .filter(|i| i.wait == Wait::User)
+                    .map(brief)
+                    .collect(),
                 doing: state(State::Doing).map(brief).collect(),
             }
         })

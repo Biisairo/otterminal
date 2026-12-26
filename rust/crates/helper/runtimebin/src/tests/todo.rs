@@ -71,6 +71,11 @@ fn mcp_and_cli_ask_and_answer_the_same() {
             json!({"item": "i", "rev": 3, "state": "blocked", "reason": "답을 기다림"}),
         ),
         (
+            &["todo", "edit", "i", "--rev", "3", "--wait", "other"],
+            "todo_edit",
+            json!({"item": "i", "rev": 3, "wait": "other"}),
+        ),
+        (
             &["todo", "edit", "i", "--rev=3", "--after="],
             "todo_edit",
             json!({"item": "i", "rev": 3, "after": []}),

@@ -660,7 +660,7 @@ fn todo_tools() -> Vec<ToolDef> {
         ),
         t(
             "todo_edit",
-            "항목을 고친다. 준 값만 바뀐다. 시작할 때 doing, 끝나면 done, 막히면 reason 과 함께 blocked 로 둔다. 여러 항목이 함께 doing 일 수 있다.",
+            "항목을 고친다. 준 값만 바뀐다. 시작할 때 doing, 끝나면 done, 막히면 reason 과 함께 blocked 로 둔다. 사용자의 답이 아닌 것(CI, 다른 에이전트)을 기다리면 wait 를 other 로 적는다. 여러 항목이 함께 doing 일 수 있다.",
             schema(
                 &[
                     item(),
@@ -676,6 +676,14 @@ fn todo_tools() -> Vec<ToolDef> {
                         }),
                     ),
                     ("reason", text("막힌 이유. blocked 에 필요하다")),
+                    (
+                        "wait",
+                        json!({
+                            "type": "string",
+                            "enum": ["user", "other"],
+                            "description": "blocked 가 기다리는 것(선택). 사용자의 답이나 확인이면 user(기본), 그 밖이면 other",
+                        }),
+                    ),
                     ("assignee", text("맡은 탭(선택)")),
                     ("result", text("결과(선택)")),
                     after(),

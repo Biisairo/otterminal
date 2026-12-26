@@ -1,4 +1,6 @@
-use crate::{BY_USER, By, Change, ChangeKind, Error, Item, Op, Patch, State, TITLE_MAX, Todo};
+use crate::{
+    BY_USER, By, Change, ChangeKind, Error, Item, Op, Patch, State, TITLE_MAX, Todo, Wait,
+};
 
 const LINE_SEPARATORS: [char; 2] = ['\u{2028}', '\u{2029}'];
 
@@ -189,10 +191,12 @@ fn patched(t: &Todo, at: usize, p: Patch) -> Result<Item, Error> {
     i.memo = p.memo.unwrap_or(i.memo);
     i.state = p.state.unwrap_or(i.state);
     i.reason = p.reason.unwrap_or(i.reason);
+    i.wait = p.wait.unwrap_or(i.wait);
     i.assignee = p.assignee.unwrap_or(i.assignee);
     i.result = p.result.unwrap_or(i.result);
     if i.state != State::Blocked {
         i.reason.clear();
+        i.wait = Wait::User;
     } else if i.reason.trim().is_empty() {
         return Err(Error::ReasonRequired);
     }

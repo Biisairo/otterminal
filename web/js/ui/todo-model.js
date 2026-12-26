@@ -1,10 +1,12 @@
-const TODO_FIELDS = ['title', 'memo', 'state', 'reason', 'after'];
+const TODO_FIELDS = ['title', 'memo', 'state', 'reason', 'wait', 'after'];
 const TODO_STATES = ['todo', 'doing', 'blocked', 'done'];
-const TODO_GROUPS = ['ask', 'lost', 'doing', 'next', 'done'];
+const TODO_GROUPS = ['ask', 'lost', 'doing', 'wait', 'next', 'done'];
+const TODO_WAIT_LABELS = { user: () => t('todo.wait_user'), other: () => t('todo.wait_other') };
 const TODO_GROUP_LABELS = {
   ask: () => t('todo.group_ask'),
   lost: () => t('todo.group_lost'),
   doing: () => t('todo.state_doing'),
+  wait: () => t('todo.group_wait'),
   next: () => t('todo.group_next'),
   done: () => t('todo.state_done'),
 };
@@ -35,7 +37,8 @@ function todoErr(r) {
 }
 
 function todoDraft(item) {
-  const pick = () => Object.fromEntries(TODO_FIELDS.map(k => [k, k === 'after' ? [...item.after] : item[k]]));
+  const from = { ...item, wait: item.wait || 'user' };
+  const pick = () => Object.fromEntries(TODO_FIELDS.map(k => [k, k === 'after' ? [...from.after] : from[k]]));
   return { id: item.id, rev: item.rev, base: pick(), now: pick() };
 }
 
@@ -45,7 +48,7 @@ function todoPatch(draft) {
 }
 
 function todoGroupOf(item, self) {
-  if (item.state === 'blocked') return item.assignee && item.assignee !== self ? 'lost' : 'ask';
+  if (item.state === 'blocked') return item.assignee && item.assignee !== self ? 'lost' : item.wait === 'other' ? 'wait' : 'ask';
   return item.state === 'todo' ? 'next' : item.state;
 }
 

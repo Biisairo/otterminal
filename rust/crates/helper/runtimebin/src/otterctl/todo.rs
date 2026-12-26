@@ -27,6 +27,7 @@ const VALS: &[&str] = &[
     "--memo",
     "--state",
     "--reason",
+    "--wait",
     "--assignee",
     "--result",
     "--after",
@@ -34,7 +35,7 @@ const VALS: &[&str] = &[
     "--cwd",
 ];
 const PATCH: &[&str] = &[
-    "title", "memo", "state", "reason", "assignee", "result", "after",
+    "title", "memo", "state", "reason", "wait", "assignee", "result", "after",
 ];
 
 pub(crate) type Args = Map<String, Value>;

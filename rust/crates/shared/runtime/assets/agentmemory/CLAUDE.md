@@ -71,7 +71,7 @@ otterctl send-input --at "$NEW" --execute "cd /abs/project && npm run dev"
 ## 할 일 목록(Todo)
 
 - `todo_*` 도구만 쓴다. 다른 할 일 도구나 파일에 따로 적지 않는다.
-- 시작하면 `doing`, 끝나면 `done` 으로 고친다. 사용자의 답이나 다른 일을 기다리면 이유와 함께 `blocked` 로 둔다.- 답만 하거나 한 번에 끝나는 일은 적지 않는다.
+- 시작하면 `doing`, 끝나면 `done`, 기다리면 이유와 함께 `blocked` 로 둔다. 사용자의 답이 아니면 `wait` 는 `other` 다.- 답만 하거나 한 번에 끝나는 일은 적지 않는다.
 
 ## 여러 에이전트로 일하기
 

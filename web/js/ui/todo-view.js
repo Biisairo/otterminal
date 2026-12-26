@@ -120,7 +120,7 @@ class TodoView extends View {
 
   _groups() {
     const d = this.draft;
-    return todoGrouped(this._items().map(i => (d && d.id === i.id ? { ...i, state: d.base.state } : i)), this.toolId);
+    return todoGrouped(this._items().map(i => (d && d.id === i.id ? { ...i, state: d.base.state, wait: d.base.wait } : i)), this.toolId);
   }
 
   _renderList() {

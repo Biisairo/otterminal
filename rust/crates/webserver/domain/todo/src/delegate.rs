@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::{Change, ChangeKind, Error, Item, Origin, State, Todo, ops};
+use crate::{Change, ChangeKind, Error, Item, Origin, State, Todo, Wait, ops};
 
 const DROPPED: &str = "맡은 탭의 목록에서 지워졌다";
 
@@ -50,6 +50,7 @@ pub(crate) fn delegate(
         to.clone_into(&mut i.assignee);
         i.state = State::Doing;
         i.reason.clear();
+        i.wait = Wait::User;
         i.result.clear();
         i.rev += 1;
     }
@@ -120,6 +121,7 @@ fn put(all: &mut Todos, worker: &str, to: &Origin, state: State, reason: &str, r
         State::Todo => State::Doing,
         s => s,
     };
+    next.wait = Wait::User;
     reason.clone_into(&mut next.reason);
     result.clone_into(&mut next.result);
     if next == *i {

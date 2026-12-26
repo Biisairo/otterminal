@@ -194,7 +194,7 @@ room 과 reply_to 로 `chat_send` 를 불러 채팅으로 한다.
 【Todo】 이 탭의 할 일 목록은 otterminal 의 Todo 하나다. 다른 할 일 도구를 쓰지 않는다. 여러 단계로 된
 일은 `todo_*` 도구(없으면 `otterctl todo`)로 적는다. 시작할 때 doing, 끝나면 done, 막히면 이유와 함께
 blocked 로 고친다. 사용자의 답이나 다른 일을 기다리며 턴을 끝낼 때도 그 항목을 이유와 함께 blocked 로
-둔다. 사용자가 화면에서 함께 보고 고친다. `[otterminal todo]` 줄로 시작하는 글은 둘 중 하나다. 목록이
+두고, 사용자의 답이 아닌 것을 기다리면 wait 를 other 로 적는다. 사용자가 화면에서 함께 보고 고친다. `[otterminal todo]` 줄로 시작하는 글은 둘 중 하나다. 목록이
 바뀌었다는 글이면 사용자나 다른 에이전트가 바꾼 것이므로 사용자의 지시와 같은 무게로 다룬다. 항목이 남아
 있다는 글이면 다음 항목을 이어서 진행한다. 자동 진행은 사용자가 시켰을 때만 끄고 켠다.
 항목은 `otterctl todo delegate` 로 새 탭의 에이전트에게 맡길 수 있다. `origin` 이 있는 항목은 다른 에이전트가
@@ -281,7 +281,7 @@ const TODO_DONE: &str = "done";
 const TODO_BLOCKED: &str = "blocked";
 const PROMPT_EVENT: &str = "UserPromptSubmit";
 const ASK_TOOL: &str = "AskUserQuestion";
-const TODO_ANSWER_TEXT: &str = "[otterminal] 네 Todo 에 막힌 항목이 있다. 지금 목록을 읽지 않았으면 Todo 도구로 읽는다. 지금 받은 글이 막힌 항목이 기다리던 답이면, 일을 시작하기 전에 그 항목을 doing 으로 고친다. 더 할 일이 없으면 done 으로 고친다. 답이 아니면 그대로 둔다.";
+const TODO_ANSWER_TEXT: &str = "[otterminal] 네 Todo 에 막힌 항목이 있다. 지금 목록을 읽지 않았으면 Todo 도구로 읽는다. 지금 받은 글이 막힌 항목이 기다리던 답이면, 일을 시작하기 전에 그 항목을 doing 으로 고친다. 더 할 일이 없으면 done 으로 고치고, 이제 CI 같은 다른 일을 기다려야 하면 wait 를 other 로 고친다. 답이 아니면 그대로 둔다.";
 const TODO_NUDGE_TEXT: &str = "[otterminal] 할 일 목록(Todo)에 남은 항목이 없다. 지금 하는 일의 단계가 둘 이상이면(조사 · 스펙 · 테스트 · 구현 · 검증도 저마다 한 단계다) 다음 도구를 쓰기 전에 `todo_add` 도구(없으면 `otterctl todo add`)로 남은 단계를 모두 적고, 하고 있는 것을 doing 으로 고친 뒤 이어서 한다. 질문에 답만 하거나 한 번에 끝나는 일이면 적지 않는다.";
 const TODO_PROMPT_TEXT: &str = "[otterminal] 할 일 목록(Todo)이 비어 있다. 받은 일의 단계가 둘 이상이면(조사 · 스펙 · 테스트 · 구현 · 검증도 저마다 한 단계다) 시작하기 전에 `todo_add` 도구(없으면 `otterctl todo add`)로 모두 적고, 하나씩 doing 과 done 으로 고치며 한다. 질문에 답만 하거나 한 번에 끝나는 일이면 적지 않는다.";
 
