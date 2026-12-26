@@ -271,8 +271,6 @@ struct TodoLeft {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct TodoState {
-    id: String,
-    title: String,
     state: String,
     assignee: String,
 }
@@ -283,10 +281,9 @@ const TODO_DONE: &str = "done";
 const TODO_BLOCKED: &str = "blocked";
 const PROMPT_EVENT: &str = "UserPromptSubmit";
 const ASK_TOOL: &str = "AskUserQuestion";
-const TODO_ANSWER_TEXT: &str = "[otterminal] 네 Todo 에 막힌 항목이 있다. 지금 받은 글이 그 항목이 기다리던 답이면, 일을 시작하기 전에 그 항목을 doing 으로 고친다. 더 할 일이 없으면 done 으로 고친다. 답이 아니면 그대로 둔다.";
+const TODO_ANSWER_TEXT: &str = "[otterminal] 네 Todo 에 막힌 항목이 있다. 지금 목록을 읽지 않았으면 Todo 도구로 읽는다. 지금 받은 글이 막힌 항목이 기다리던 답이면, 일을 시작하기 전에 그 항목을 doing 으로 고친다. 더 할 일이 없으면 done 으로 고친다. 답이 아니면 그대로 둔다.";
 const TODO_NUDGE_TEXT: &str = "[otterminal] 할 일 목록(Todo)에 남은 항목이 없다. 지금 하는 일의 단계가 둘 이상이면(조사 · 스펙 · 테스트 · 구현 · 검증도 저마다 한 단계다) 다음 도구를 쓰기 전에 `todo_add` 도구(없으면 `otterctl todo add`)로 남은 단계를 모두 적고, 하고 있는 것을 doing 으로 고친 뒤 이어서 한다. 질문에 답만 하거나 한 번에 끝나는 일이면 적지 않는다.";
 const TODO_PROMPT_TEXT: &str = "[otterminal] 할 일 목록(Todo)이 비어 있다. 받은 일의 단계가 둘 이상이면(조사 · 스펙 · 테스트 · 구현 · 검증도 저마다 한 단계다) 시작하기 전에 `todo_add` 도구(없으면 `otterctl todo add`)로 모두 적고, 하나씩 doing 과 done 으로 고치며 한다. 질문에 답만 하거나 한 번에 끝나는 일이면 적지 않는다.";
-const TODO_ANSWER_MAX: usize = 5;
 
 /// 서버의 맥락 판정이다 (`GET /api/tools/migration-advice`).
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -369,22 +366,15 @@ fn todo_text(env: &Env, tool: &str, rolled: bool, prompted: bool, answered: bool
         };
         return text.to_owned();
     }
-    let waiting: Vec<String> = items
-        .iter()
-        .filter(|i| answered && i.state == TODO_BLOCKED)
-        .filter(|i| i.assignee.is_empty() || i.assignee == tool)
-        .map(|i| format!("- {} (id={})", i.title, i.id))
-        .collect();
-    if waiting.is_empty() {
-        return String::new();
+    let waiting = answered
+        && items
+            .iter()
+            .any(|i| i.state == TODO_BLOCKED && (i.assignee.is_empty() || i.assignee == tool));
+    if waiting {
+        TODO_ANSWER_TEXT.to_owned()
+    } else {
+        String::new()
     }
-    let rest = waiting.len().saturating_sub(TODO_ANSWER_MAX);
-    let lines: Vec<String> = waiting
-        .into_iter()
-        .take(TODO_ANSWER_MAX)
-        .chain((rest > 0).then(|| format!("- 그 밖에 {rest}건")))
-        .collect();
-    format!("{TODO_ANSWER_TEXT}\n{}", lines.join("\n"))
 }
 
 fn todo_items(env: &Env, tool: &str) -> Option<Vec<TodoState>> {

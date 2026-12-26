@@ -489,19 +489,12 @@ fn a_prompt_is_quiet_with_items_left_a_subagent_or_no_answer() {
 }
 
 #[test]
-fn many_blocked_todos_are_named_up_to_a_limit() {
-    for (n, rest) in [(5, None), (6, Some("1건")), (20, Some("15건"))] {
-        let items: Vec<String> = (0..n)
-            .map(|i| format!(r#"{{"id":"i{i}","title":"t","state":"blocked"}}"#))
-            .collect();
-        let todos = format!(r#"{{"items":[{}]}}"#, items.join(","));
-        let (out, _) = nudge_run(99, &todos, PROMPTED);
-        assert_eq!(out.matches("(id=").count(), 5, "{out}");
-        assert_eq!(out.contains("그 밖에"), rest.is_some(), "{out}");
-        if let Some(rest) = rest {
-            assert!(out.contains(rest), "{out}");
-        }
-    }
+fn the_blocked_notice_is_the_same_for_one_and_many() {
+    let told = |n: usize| {
+        let items = vec![r#"{"id":"i1","title":"t","state":"blocked"}"#; n].join(",");
+        nudge_run(99, &format!(r#"{{"items":[{items}]}}"#), PROMPTED).0
+    };
+    assert_eq!(told(1), told(20));
 }
 
 const PROMPTED: &str = r#"{"hook_event_name":"UserPromptSubmit"}"#;
@@ -513,19 +506,14 @@ const WAITING: &str = r#"{"items":[
     {"id":"i4","title":"하는 일","state":"doing","assignee":""}]}"#;
 
 #[test]
-fn blocked_todos_are_named_when_an_answer_may_have_come() {
+fn blocked_todos_are_told_when_an_answer_may_have_come() {
     for stdin in [PROMPTED, ANSWERED] {
         let (out, asked) = nudge_run(99, WAITING, stdin);
         assert_eq!(asked, ["/api/todos?id=tool-1"], "{stdin}");
-        for want in [
-            "push 허락 (id=i1)",
-            "내가 맡은 일 (id=i2)",
-            "doing",
-            "그대로",
-        ] {
+        for want in ["막힌 항목", "Todo 도구로", "doing", "그대로"] {
             assert!(out.contains(want), "{want}: {out}");
         }
-        for no in ["i3", "i4"] {
+        for no in ["push 허락", "내가 맡은 일", "(id="] {
             assert!(!out.contains(no), "{no}: {out}");
         }
     }
@@ -542,6 +530,7 @@ fn blocked_todos_are_quiet_without_an_answer() {
     }
     for todos in [
         r#"{"items":[{"id":"i1","title":"t","state":"doing"}]}"#,
+        r#"{"items":[{"id":"i3","title":"t","state":"blocked","assignee":"tool-2"}]}"#,
         r#"{"error":"x"}"#,
         "not json",
     ] {
