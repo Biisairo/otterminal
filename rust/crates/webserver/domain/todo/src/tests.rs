@@ -265,6 +265,10 @@ fn owner_changes_are_not_told_but_others_are() {
         "{text}"
     );
     assert!(
+        text.contains("누가 넣었는지 확실하지 않은 한 하기 전에 사용자에게 확인한다"),
+        "{text}"
+    );
+    assert!(
         !text.contains("사용자 일") && !text.contains("동료 일"),
         "{text}"
     );
