@@ -1,7 +1,7 @@
 # SRS: pane 팝업 — 나눈 칸 하나를 별도 창으로 연다 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: 전부. 사용자 승인 2026-12-26. 착수 문서는 `PANE_POPUP_HANDOFF.md` 다
+> **남은 것**: TC-PPU-17(macOS 의 Chrome, Safari, Otterminal.app 수동 확인). TC-PPU-1~15 는 `e2e/popout-pane.spec.ts`·`web/js/test/popout-link.test.mjs`·`web/js/test/focus-size-owner.test.mjs` 에 있다. 사용자 승인 2026-12-26
 
 ## 1. 개요 (Introduction)
 

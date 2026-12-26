@@ -438,7 +438,10 @@ test.describe('pane 팝업 — 편집·알람·원격 명령', () => {
     const click = page.locator(BACK).click();
     await (await asked).dismiss();
     await click;
-    await page.waitForTimeout(1500);
+    await page.evaluate(() => new Promise((done) => {
+      let n = 0;
+      window.addEventListener('message', (e) => { if (e.data?.t === 'hello' && ++n === 2) done(null) });
+    }));
     expect(p.isClosed()).toBe(false);
     await expect(page.locator(OUT)).toHaveCount(1);
     await p.evaluate(() => [...(window as any).app.fileEditors.values()].find((e: any) => e._dirty).save());
