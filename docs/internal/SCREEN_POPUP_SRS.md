@@ -1,7 +1,7 @@
 # SRS: 화면 팝업 — 저장소와 채팅을 별도 창으로 연다 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: TC-SPU-22(macOS 의 Chrome, Safari, Otterminal.app 수동 확인). TC-SPU-1~20 은 `e2e/popout.spec.ts`·`e2e/popout-chat.spec.ts`·`web/js/test/popout-link.test.mjs` 에 있다. 사용자 승인 2026-12-26
+> **남은 것**: TC-SPU-22 의 Safari 확인. Chrome 과 Otterminal.app 의 창(Chrome `--app`)은 2026-12-26 에 실제 창 순서로 확인했다. WebKit 26.4(Playwright)에서는 열기와 닫기가 되고, 앞으로 가져오기는 되지 않았다. TC-SPU-1~20 은 `e2e/popout.spec.ts`·`e2e/popout-chat.spec.ts`·`web/js/test/popout-link.test.mjs` 에 있다. 사용자 승인 2026-12-26
 
 ## 1. 개요 (Introduction)
 
