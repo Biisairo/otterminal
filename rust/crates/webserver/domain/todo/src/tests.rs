@@ -260,15 +260,14 @@ fn owner_changes_are_not_told_but_others_are() {
     add(&s, &By::User, "사용자 일", &[]);
     add(&s, &By::Agent("tool-9".to_owned()), "동료 일", &[]);
     let text = s.take_notice(T).unwrap().unwrap();
-    let line = |t: &str| {
-        text.lines()
-            .find(|l| l.contains(t))
-            .unwrap_or_default()
-            .to_owned()
-    };
-    assert!(line("사용자 일").contains("사용자가"), "{text}");
-    assert!(line("동료 일").contains("tool-9"), "{text}");
-    assert!(!line("동료 일").contains("사용자가"), "{text}");
+    assert!(
+        text.ends_with("\n바꾼 이: 사용자, 에이전트(tool-9)"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("사용자 일") && !text.contains("동료 일"),
+        "{text}"
+    );
     assert!(!text.starts_with('/'));
 }
 
@@ -286,8 +285,7 @@ fn changes_before_delivery_become_one() {
     assert_eq!(kinds(&s), [ChangeKind::Edited]);
     remove(&s, &By::User, &a);
     assert_eq!(kinds(&s), [ChangeKind::Removed]);
-    let text = s.take_notice(T).unwrap().unwrap();
-    assert!(text.contains("a3"), "{text}");
+    assert!(s.take_notice(T).unwrap().is_some());
 }
 
 #[test]
@@ -299,7 +297,7 @@ fn a_dropped_notice_comes_back_merged() {
     assert_eq!(s.take_notice(T), Ok(None));
     s.settle_notice(T, false).unwrap();
     assert_eq!(kinds(&s), [ChangeKind::Added]);
-    assert!(s.take_notice(T).unwrap().unwrap().contains("n2"));
+    assert!(s.take_notice(T).unwrap().is_some());
 }
 
 #[test]
@@ -387,54 +385,25 @@ fn a_successor_gets_the_todo_before_its_own_items() {
     let got: Vec<_> = t.items.iter().map(|i| i.title.as_str()).collect();
     assert_eq!(got, ["옛 일", "새 일"]);
     let text = s.take_notice("tool-2").unwrap().unwrap();
-    assert!(
-        text.contains("에이전트(tool-1)가 할 일 목록을 넘겼다"),
-        "{text}"
-    );
+    assert!(text.ends_with("\n바꾼 이: 에이전트(tool-1)"), "{text}");
     assert!(!text.contains("새 일"), "{text}");
     s.hand_over("none", "tool-2").unwrap();
     assert!(s.get("tool-2").is_some());
 }
 
-fn change_lines(text: &str) -> Vec<&str> {
-    text.lines().filter(|l| l.starts_with("- ")).collect()
-}
-
 #[test]
-fn a_long_list_is_handed_over_in_one_line() {
+fn a_long_list_is_handed_over_without_its_items() {
     let (d, s) = store();
     for n in 0..30 {
-        let id = add(&s, &By::Owner, &format!("일 {n}"), &[]);
-        if n < 27 {
-            edit(&s, &By::Owner, &id, to(State::Done)).unwrap();
-        }
+        add(&s, &By::Owner, &format!("일 {n}"), &[]);
     }
     s.hand_over(T, "tool-2").unwrap();
     s.hand_over("tool-2", "tool-3").unwrap();
     let again = Store::new(d.path());
     again.load();
     let text = again.take_notice("tool-3").unwrap().unwrap();
-    let lines = change_lines(&text);
-    assert_eq!(lines.len(), 1, "{text}");
-    assert!(lines[0].contains("할 일 3"), "{text}");
-    assert!(lines[0].contains("완료 27"), "{text}");
-    assert!(!text.contains("일 0"), "{text}");
-}
-
-#[test]
-fn an_edit_after_a_hand_over_is_still_named() {
-    let (_d, s) = store();
-    let id = add(&s, &By::Owner, "옛 일", &[]);
-    s.hand_over(T, "tool-2").unwrap();
-    let op = Op::Edit {
-        id,
-        rev: 1,
-        patch: titled("고친 일"),
-    };
-    s.apply("tool-2", &By::User, op).unwrap();
-    let text = s.take_notice("tool-2").unwrap().unwrap();
-    assert_eq!(change_lines(&text).len(), 2, "{text}");
-    assert!(text.contains("사용자가 수정: 고친 일"), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
+    assert!(!text.contains("(id="), "{text}");
 }
 
 #[test]
@@ -446,19 +415,16 @@ fn an_empty_todo_is_handed_over_quietly() {
 }
 
 #[test]
-fn a_notice_names_a_few_changes_and_counts_the_rest() {
-    for (n, lines, rest) in [(8, 8, None), (9, 9, Some("1건")), (30, 9, Some("22건"))] {
+fn a_notice_is_the_same_for_one_change_and_many() {
+    let told = |n: usize| {
         let (_d, s) = store();
         for i in 0..n {
             add(&s, &By::User, &format!("일 {i}"), &[]);
         }
-        let text = s.take_notice(T).unwrap().unwrap();
-        let got = change_lines(&text);
-        assert_eq!(got.len(), lines, "{text}");
-        if let Some(rest) = rest {
-            assert!(got[lines - 1].contains(rest), "{text}");
-        }
-    }
+        s.take_notice(T).unwrap().unwrap()
+    };
+    assert_eq!(told(1), told(30));
+    assert!(told(1).ends_with("\n바꾼 이: 사용자"), "{}", told(1));
 }
 
 #[test]

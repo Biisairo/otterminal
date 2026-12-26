@@ -87,7 +87,7 @@ async fn a_user_edit_reaches_an_idle_claude_as_the_user() {
     assert_eq!(v["items"][0]["title"], "로그인 고치기");
     let o = offer(&env).await.expect("건네지 않았다");
     assert_eq!(o["asUser"], true);
-    assert!(text(&o).contains("사용자가 추가: 로그인 고치기"), "{o}");
+    assert!(text(&o).contains("바꾼 이: 사용자"), "{o}");
     settle(&env, &o, "entered").await;
     assert_eq!(list(&env).await["undelivered"], false);
     report(&env, "working", "").await;
@@ -103,11 +103,8 @@ async fn another_agents_edit_weighs_the_same_but_names_the_agent() {
     add(&env, "p2", "동료가 맡긴 일").await;
     let o = offer(&env).await.expect("건네지 않았다");
     assert_eq!(o["asUser"], true);
-    assert!(
-        text(&o).contains("에이전트(p2)가 추가: 동료가 맡긴 일"),
-        "{o}"
-    );
-    assert!(!text(&o).contains("사용자가 추가"), "{o}");
+    assert!(text(&o).contains("바꾼 이: 에이전트(p2)"), "{o}");
+    assert!(!text(&o).contains("바꾼 이: 사용자"), "{o}");
 }
 
 #[tokio::test]
@@ -135,8 +132,8 @@ async fn edits_during_a_turn_arrive_once_when_it_ends() {
     assert_eq!(list(&env).await["items"][0]["title"], "나중");
     report(&env, "done", "").await;
     let o = offer(&env).await.expect("건네지 않았다");
-    assert_eq!(text(&o).matches("- 사용자가").count(), 1, "{o}");
-    assert!(text(&o).contains("추가: 나중"), "{o}");
+    assert_eq!(text(&o).matches("바꾼 이: 사용자").count(), 1, "{o}");
+    assert!(!text(&o).contains("나중"), "{o}");
 }
 
 #[tokio::test]
@@ -195,7 +192,10 @@ async fn todo_goes_before_agent_messages() {
     add(&env, "", "일").await;
     report(&env, "done", "").await;
     let o = offer(&env).await.expect("건네지 않았다");
-    assert!(text(&o).contains("일") && !text(&o).contains("안부"), "{o}");
+    assert!(
+        text(&o).contains("바꾼 이: 사용자") && !text(&o).contains("안부"),
+        "{o}"
+    );
     settle(&env, &o, "entered").await;
     report(&env, "working", "").await;
     report(&env, "done", "").await;
@@ -214,10 +214,7 @@ async fn codex_gets_the_edit_in_its_input_and_a_shell_does_not() {
     assert_eq!(add(&env, "", "둘").await["delivery"], "pasted");
     let got = env.io.pastes.lock().unwrap().clone();
     assert_eq!(got.len(), 1);
-    assert!(
-        got[0].1.contains("하나") && got[0].1.contains("둘"),
-        "{got:?}"
-    );
+    assert!(got[0].1.contains("바꾼 이: 사용자"), "{got:?}");
     assert_eq!(list(&env).await["undelivered"], false);
 }
 

@@ -60,10 +60,7 @@ async fn the_worker_gets_the_item_and_its_result_comes_back() {
         (&json!("done"), &json!("속내\n결과"))
     );
     let o = offer(&env).await.expect("맡긴 쪽을 깨우지 않았다");
-    assert!(
-        text(&o).contains("에이전트(p2)가 맡은 일 완료: 맡길 일"),
-        "{o}"
-    );
+    assert!(text(&o).contains("바꾼 이: 에이전트(p2)"), "{o}");
     assert!(!text(&o).contains("속내"), "{o}");
 }
 
@@ -77,7 +74,7 @@ async fn a_blocked_worker_blocks_the_item_and_resuming_is_quiet() {
         (&json!("blocked"), &json!("권한이 없다"))
     );
     let o = offer(&env).await.expect("깨우지 않았다");
-    assert!(text(&o).contains("맡은 일 막힘"), "{o}");
+    assert!(text(&o).contains("바꾼 이: 에이전트(p2)"), "{o}");
     settle(&env, &o, "entered").await;
     worker_edits(&env, json!({"state": "doing"})).await;
     let i = mine(&env).await;
