@@ -180,9 +180,17 @@ Object.assign(Renderer.prototype, {
     }
   },
 
+  _rPaneOut(n,slot){
+    const el=this._keep('out:'+slot+':'+n.id,()=>domEl('div','pn-out'));
+    if(Screens.ready('popout')) this.app.popout.paintOut(el,n);
+    else this._place(el,[this._screenHold('popout','out-wait:'+slot+':'+n.id)]);
+    return el;
+  },
+
   _buildPane(n,path){
     const app=this.app;
     const slot=this._rSlot||0;
+    if(app.popout?.paneOut(n.id)) return this._rPaneOut(n,slot);
     // FR-PDR-2: 같은 pane 이 같은 칸에 다시 오면 그 요소를 그대로 쓴다. 같은 창이
     // 두 칸에 설 때 pane id 가 같으므로(FR-WSL-14) 칸이 키에 함께 든다.
     const key='pane:'+slot+':'+n.id;
@@ -278,13 +286,14 @@ Object.assign(Renderer.prototype, {
      */
     this._place(tail,closed?[]:[this._keep(key+'/add',()=>this._makeTabAdd())]);
     const actKids=[this._keep(key+'/more',()=>this._makeTabMore())];
-    if(!app.editor.isEditorWin(aw)) for(const dir of ['horizontal','vertical']){
+    if(!app.editor.isEditorWin(aw)&&!app.popout?.selfPane()) for(const dir of ['horizontal','vertical']){
       const b=this._keep(key+'/split-'+dir,()=>this._makeSplitBtn(dir));
       b.disabled=closed;
       actKids.push(b);
     }
     // FR-CHR-10 (D-6): **`⋯` 는 없다.** 담고 있던 둘(칸 `±` · `Runs`)이 전역
     // 동작이라 상단바로 갔다 — 이 줄이 드는 것은 이 pane 에 관여하는 것뿐이다.
+    if(app.popout?.canPop()) actKids.push(this._keep(key+'/popout',()=>this._makePopoutBtn()));
     this._place(acts,actKids);
     // `Tab` 에 닿는 탭은 하나다 — 포커스가 줄 안에 있으면 그 탭, 아니면 활성 탭.
     const ae=document.activeElement;

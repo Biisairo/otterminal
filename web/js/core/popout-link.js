@@ -6,14 +6,15 @@ const popoutBool=v=>typeof v==='boolean';
 const popoutOpt=ok=>v=>v===undefined||ok(v);
 
 const POPOUT_SHAPES=Object.freeze({
-  hello:{search:v=>popoutStr(v)&&!!popoutTargetOf(v),rooms:v=>Array.isArray(v)&&v.every(popoutStr)},
+  hello:{search:v=>popoutStr(v)&&!!popoutTargetOf(v),rooms:v=>Array.isArray(v)&&v.every(popoutStr),tool:popoutOpt(popoutStr)},
   bye:{},
-  ack:{},
+  ack:{ids:popoutOpt(v=>Array.isArray(v)&&v.every(popoutStr))},
   file:{path:popoutStr,line:popoutOpt(popoutNum),col:popoutOpt(popoutNum),name:popoutOpt(popoutStr),
     anchor:popoutOpt(popoutStr),preview:popoutOpt(popoutBool)},
   room:{id:popoutStr},
   tab:{id:popoutStr},
   tool:{id:popoutStr},
+  own:{id:popoutStr},
   window:{root:popoutOpt(popoutStr),id:popoutOpt(popoutStr),chat:popoutOpt(popoutBool)},
   terminal:{cwd:popoutStr},
   settings:{tab:popoutOpt(popoutStr)},
@@ -39,12 +40,12 @@ function popoutAccept(e,origin,from){
 
 function popoutKey(target){
   if(!target) return '';
+  if(target.kind===POPOUT_PANE) return POPOUT_PANE+':'+target.pane;
   return target.kind===POPOUT_REPO?POPOUT_REPO+':'+target.root:target.kind;
 }
 
 function popoutUrl(base,target){
-  const root=target.root?'&root='+encodeURIComponent(target.root):'';
-  return base+'?popout='+target.kind+root;
+  return base+'?popout='+target.kind+['root','win','pane'].map(k=>target[k]?'&'+k+'='+encodeURIComponent(target[k]):'').join('');
 }
 
 function popoutKeyAt(win){

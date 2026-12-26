@@ -102,6 +102,7 @@ class LayoutTabAdd extends Controller {
     if (!def) { console.warn('[addTab] git tab requires a known gitView'); return }
     const existing = this.findGitViewTab(s, view);
     if (existing) {
+      if (this.app.popout?.paneOut(existing.pane.id) && this.app.popout.handTab(existing)) return { uuid: existing.tab.id };
       this.app.slot.paneTabSet(existing.pane, existing.tab.id);
       this.app.focus.setFocusState(existing.pane.id, s);
       this.app.render();

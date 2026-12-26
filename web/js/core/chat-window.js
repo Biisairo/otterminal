@@ -26,7 +26,7 @@ class ChatWindow extends Controller {
 
   /** FR-CW-12: 탭을 놓을 칸 — 포커스 칸, 없으면 첫 칸, 칸이 없으면 새 칸이다. */
   _chatPaneOf(w){
-    const f=w.focusedPane&&findPane(w.layout,w.focusedPane);
+    const f=(w.layout&&this.app.popout?.paneFor(w.layout,w.focusedPane))||(w.focusedPane&&findPane(w.layout,w.focusedPane));
     if(f) return f;
     const first=w.layout&&firstPane(w.layout);
     if(first) return first;

@@ -34,9 +34,17 @@ test('FR-SPU-10: 주소에서 대상을 읽고, 빈칸과 한글이 든 경로�
   assert.deepEqual(plain(c.popoutTargetOf(new URL(c.popoutUrl(ORIGIN + '/', { kind: 'chat' })).search)), { kind: 'chat' });
 });
 
+test('FR-PPU-10: pane 의 주소가 창과 pane 을 담고 오간다', () => {
+  const { c } = ctx();
+  const target = { kind: 'pane', win: 'w 1', pane: 'p&1' };
+  assert.deepEqual(plain(c.popoutTargetOf(new URL(c.popoutUrl(ORIGIN + '/', target)).search)), target);
+  assert.equal(c.popoutKey(target), 'pane:p&1');
+});
+
 test('FR-SPU-10: 팝업이 아닌 주소와 틀린 대상은 팝업이 아니다', () => {
   const { c } = ctx();
-  for (const s of ['', '?', '?popout=', '?popout=term', '?popout=repo', '?popout=repo&root=', '?root=/a'])
+  for (const s of ['', '?', '?popout=', '?popout=term', '?popout=repo', '?popout=repo&root=', '?root=/a',
+    '?popout=pane', '?popout=pane&win=w', '?popout=pane&pane=p', '?popout=pane&win=&pane=p'])
     assert.equal(c.popoutTargetOf(s), null, s);
 });
 
@@ -67,9 +75,9 @@ test('TC-SPU-13: 형식이 틀린 메시지를 버린다', () => {
   const bad = [null, undefined, 'hello', 7, [], {}, { t: 'bye' }, { app: 'other', t: 'bye' }, msg('nope'), msg('constructor'),
     msg('hello'), msg('hello', { search: 3, rooms: [] }), msg('hello', { search: '?popout=chat', rooms: 'r1' }),
     msg('hello', { search: '?popout=chat', rooms: [1] }), msg('hello', { search: '?popout=nope', rooms: [] }),
-    msg('file', { path: '' }), msg('file', { path: 3 }), msg('file', { path: '/a', line: 'x' }), msg('file', { path: '/a', line: -1 }),
+    msg('hello', { search: '?popout=chat', rooms: [], tool: 3 }), msg('file', { path: '' }), msg('file', { path: 3 }), msg('file', { path: '/a', line: 'x' }), msg('file', { path: '/a', line: -1 }),
     msg('file', { path: '/a', preview: 'yes' }), msg('room'), msg('window', { root: 1 }), msg('window', {}), msg('terminal', { cwd: '' }), msg('tab'),
-    msg('tool', { id: {} }), msg('ack', { n: 'x' })];
+    msg('tool', { id: {} }), msg('ack', { n: 'x' }), msg('ack', { ids: 'c1' }), msg('ack', { ids: [1] }), msg('own')];
   for (const d of bad) assert.equal(accept(c, d), null, JSON.stringify(d));
 });
 
@@ -79,6 +87,8 @@ test('FR-SPU-32·33: 바른 요청은 정한 필드만 남겨 받는다', () => 
     { t: 'file', path: '/a/b.md', line: 3, col: 2, preview: false });
   assert.deepEqual(accept(c, msg('hello', { search: '?popout=chat', rooms: ['r1'] })), { t: 'hello', search: '?popout=chat', rooms: ['r1'] });
   assert.deepEqual(accept(c, msg('window', { root: '/a' })), { t: 'window', root: '/a' });
+  assert.deepEqual(accept(c, msg('ack', { ids: ['c1', 'c2'] })), { t: 'ack', ids: ['c1', 'c2'] });
+  assert.deepEqual(accept(c, msg('own', { id: 'w1' })), { t: 'own', id: 'w1' });
   assert.deepEqual(accept(c, msg('window', { id: 'w1', n: 4 })), { t: 'window', id: 'w1', n: 4 });
 });
 

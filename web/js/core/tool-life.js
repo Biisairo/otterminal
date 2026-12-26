@@ -140,6 +140,9 @@ class ToolLife extends Controller {
   // 두 칸만 돌아, `SLOT_MAX` 가 4 로 자란 뒤 슬롯 2·3 의 인스턴스가 살아남았다.
   _killToolInstances(pid){
     this.app.toolIds.delete(pid); this.app._toolsBoot.delete(pid);
+    this._dropInstances(pid);
+  }
+  _dropInstances(pid){
     for(const k of this.app.slot.slotKeysOf(pid)){
       const p=this.app.tools.get(k);
       if(p){ErrorLog.quiet('destroy',()=>p.destroy()); this.app.tools.delete(k)}

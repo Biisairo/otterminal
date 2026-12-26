@@ -1,11 +1,14 @@
 const POPOUT_REPO='repo';
 const POPOUT_CHAT='chat';
+const POPOUT_PANE='pane';
 const POPOUT_DROP_KEYS=['slots','sidebarCollapsed'];
 
 function popoutTargetOf(search){
   const q=new URLSearchParams(search||'');
   const kind=q.get('popout');
   if(kind===POPOUT_CHAT) return {kind};
+  const win=q.get('win'),pane=q.get('pane');
+  if(kind===POPOUT_PANE) return win&&pane?{kind,win,pane}:null;
   const root=q.get('root');
   return kind===POPOUT_REPO&&root?{kind,root}:null;
 }

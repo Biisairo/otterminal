@@ -193,6 +193,7 @@ class LayoutTabOps extends Controller {
     const s=(slot==null)?this.app.tool.life.aw():(this.app.slot.slotWindow(i)||this.app.tool.life.aw());
     if(!s) return;
     const pn=findPane(s.layout,rid); if(!pn) return;
+    if(this.app.popout?.paneOut(rid)&&this.app.popout.handTab({win:s,pane:pn,tab:{id:tid}})) return;
     if(this.app.slot.paneTab(pn,i)===tid && this.app.focused===rid){this.app.focus.setFocusState(rid, s); return}
     this.app.slot.paneTabSet(pn,tid,i); this.app.focus.setFocusState(rid, s);
     this.app.wsSave.save(); this.app.render();
@@ -219,7 +220,7 @@ class LayoutTabOps extends Controller {
     // 단축키와 버튼은 이 자리에서 무시된다.
     if(this.app.editor.isEditorWin(s)||this.app.git.isChatWin(s)) return; // CHAT_WINDOW_SRS FR-CW-11: 채팅 창도 같다
     const tgtPaneId=opts.targetPane||(tgtWindowId===this.app.ws.activeWindow?this.app.focused:null);
-    if(!s||!tgtPaneId) return;
+    if(!s||!tgtPaneId||this.app.popout?.paneOut(tgtPaneId)) return;
     let count=parseInt(opts.count,10); if(!Number.isFinite(count)||count<2) count=2;
     const keepFocus=!!opts.keepFocus;
     // SPLIT_KEEPFOCUS_FIX_SRS FR-SKF-1: keepFocus 면 호출 직전 사용자 포커스를 저장해 사후 복원.
@@ -334,7 +335,7 @@ class LayoutTabOps extends Controller {
       if(dir==='down'&&!isH)ti=ci+1; if(dir==='up'&&!isH)ti=ci-1;
       if(ti>=0&&ti<parent.children.length){
         const target=firstPane(parent.children[ti]);
-        if(target){this.app.focus.setFocusState(target.id, s);this.app.wsSave.save();this.app.render();return}
+        if(target&&!this.app.popout?.paneOut(target.id)){this.app.focus.setFocusState(target.id, s);this.app.wsSave.save();this.app.render();return}
       }
     }
     return this.app.slot.ops.slotNavigate(dir);

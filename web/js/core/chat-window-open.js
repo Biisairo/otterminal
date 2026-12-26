@@ -34,7 +34,9 @@ Object.assign(ChatWindow.prototype,{
       // 창을 먼저 바꾼다 — `switchWindow` 는 떠나는 창의 포커스 칸을 지금 `focused` 로 적는다.
       if(this.app.ws.activeWindow!==w.id) this.app.layout.switchWindow(w.id);
       const pn=this._chatPaneOf(w);
-      this.app.layout.tabAdd._pushTab(w,pn,{id:newEntityId(),name:clampEntityName(r?chatRoomTitle(r,me&&me.id):'Chat'),type:TAB_TYPE_CHAT,roomId:id},true);
+      const tab={id:newEntityId(),name:clampEntityName(r?chatRoomTitle(r,me&&me.id):'Chat'),type:TAB_TYPE_CHAT,roomId:id};
+      this.app.layout.tabAdd._pushTab(w,pn,tab,true);
+      if(this.app.popout?.paneOut(pn.id)) this.app.popout.handTab({win:w,pane:pn,tab});
     }
     this.app.render();
     this.app.wsSave.save();

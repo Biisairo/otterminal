@@ -32,7 +32,8 @@ class FocusOwner extends Controller {
   // FR-WSL-12: `slot` 을 생략하면 포커스 슬롯이다 — 단일 슬롯 모드의 호출부 여덟
   // 자리가 한 글자도 바뀌지 않아야 한다.
   _focusWindow(windowId,slot,take){
-    if(!windowId||this.app.popout?.self) return;
+    if(!windowId) return;
+    if(this.app.popout?.self){ if(take) this.app.popout.takeOwn(windowId); return }
     const si=(slot==null)?this.app.slot.slotFocused():slot;
     const cid=this.app.slot._slotIdentity(si);
     const held=this.app._windowFocusOwner[windowId];
@@ -170,12 +171,15 @@ class FocusOwner extends Controller {
   // toolId 가 같으므로, 슬롯을 묻지 않으면 두 인스턴스가 모두 허가를 받아 서로
   // 다른 크기를 PTY 에 보낸다 — 크기는 하나뿐이다.
   resizeCheck(toolId,slot){
-    if(!this.app.windowFocused) return false;
+    if(!this.app.windowFocused&&!this.app.popout?.selfPane()) return false;
     const sid=this._toolWindowId(toolId);
     if(!sid) return true; // pane not in any window yet → allow
-    const owner=this.app._windowFocusOwner[sid];
+    return this._maySize(sid,slot||0);
+  }
+  _maySize(windowId,slot){
+    const owner=this.app._windowFocusOwner[windowId];
     if(!owner) return !!this.app._ownersKnown;
-    return owner===this.app.slot._slotIdentity(slot||0);
+    return owner===this.app.slot._slotIdentity(slot)||!!this.app.popout?.fromMain(owner);
   }
 
   // applyFocusOverlay syncs the DOM: panes whose window is owned by
@@ -190,7 +194,7 @@ class FocusOwner extends Controller {
    * 때문이다.
    */
   applyFocusOverlay(){
-    if(this.app.popout?.self) return false;
+    if(this.app.popout?.self&&!this.app.popout.selfPane()) return false;
     let freed=false;
     for(const pn of document.querySelectorAll('.pn')){
       const slotEl=pn.closest?pn.closest('.slot'):null;
@@ -201,7 +205,7 @@ class FocusOwner extends Controller {
         const sid=this._toolWindowId(tabEl.dataset.toolid);
         if(!sid) continue;
         const owner=this.app._windowFocusOwner[sid];
-        if(owner&&owner!==mine){dim=true;break}
+        if(owner&&owner!==mine&&!this.app.popout?.fromMain(owner)){dim=true;break}
       }
       if(pn.classList.contains('pn-dimmed')&&!dim) freed=true;
       pn.classList.toggle('pn-dimmed',dim);
@@ -236,8 +240,7 @@ class FocusOwner extends Controller {
     if(!windowId) return;
     const si=(slot==null)?this.app.slot.slotFocused():slot;
     // Don't send resize if another slot/client owns this window.
-    const owner=this.app._windowFocusOwner[windowId];
-    if(owner?owner!==this.app.slot._slotIdentity(si):!this.app._ownersKnown) return;
+    if(!this._maySize(windowId,si)) return;
     const s=this.app.ws.windows.find(x=>x.id===windowId);
     if(!s||!s.layout) return;
     const toolIds=new Set();

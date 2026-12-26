@@ -49,6 +49,7 @@ Object.assign(Renderer.prototype, {
       const at={x:e.clientX,y:e.clientY};
       UIKit.menu(this._tabMenuItems(c,at,el.querySelector('.pn-tab-label')),{at,cls:'tab-menu'});
       const menu=Menu._cur;
+      Screens.load('popout').catch(()=>{});
       await Screens.load('uiact');
       sessionMenuAdd(menu,c.tab.toolId);
     });
@@ -80,6 +81,7 @@ Object.assign(Renderer.prototype, {
     const dests=app.git.plainWindows().filter(w=>w.id!==win.id&&w.layout);
     const count=panesOf(win.layout).reduce((n,p)=>n+(p.tabs||[]).length,0);
     const noMove=kind||tab.type===TAB_TYPE_GIT?TAB_MENU_MOVE_KIND:count<=1?TAB_MENU_MOVE_LAST:dests.length?false:TAB_MENU_MOVE_NONE;
+    const fixed=!!app.popout?.selfPane();
     const split=dir=>ops.split(dir,{targetWindow:win.id,targetPane:pid});
     const closeAll=async list=>{for(const x of list) await ops.closeTab(pid,x.id,win.id,{slot:c.slot})};
     // CLAUDE_ACCOUNTS_SRS FR-CAC-85: 계정 기능이 없는 서버면 항목이 없다.
@@ -88,11 +90,12 @@ Object.assign(Renderer.prototype, {
       {id:'new',label:TAB_MENU_NEW,key:'newTab',disabled:kind?TAB_MENU_NEW_NO:false,onClick:()=>app.layout.tabAdd.addTab(pid,'terminal')},
       {id:'rename',label:TAB_MENU_RENAME,disabled:tab.type===TAB_TYPE_GIT?TAB_MENU_RENAME_GIT_NO:false,
         onClick:()=>{if(tab.preview) app.repoWin.preview.pinPreviewTab(tab); if(label) app.layout.renameTab(tab,label)}},
-      {sep:true},
+      ...(fixed?[]:[{sep:true},
       {id:'split-h',label:TAB_MENU_SPLIT_H,key:'splitH',disabled:noSplit,onClick:()=>split('horizontal')},
       {id:'split-v',label:TAB_MENU_SPLIT_V,key:'splitV',disabled:noSplit,onClick:()=>split('vertical')},
       {id:'move',label:TAB_MENU_MOVE,disabled:noMove,onClick:()=>UIKit.menu(dests.map(w=>({id:'win:'+w.id,label:w.name,
-        onClick:()=>app.layout.dnd.moveTabToWindow(pid,tab.id,w.id)})),{at,cls:'tab-menu'})},
+        onClick:()=>app.layout.dnd.moveTabToWindow(pid,tab.id,w.id)})),{at,cls:'tab-menu'})}]),
+      ...(app.popout?.canPop()?[{id:'popout',label:t('popout.tab'),onClick:()=>app.popout.openTab(pid,tab.id)}]:[]),
       {sep:true},
       {id:'background',label:t('activity.menu_background'),disabled:noBg,onClick:()=>ops.closeTab(pid,tab.id,win.id,{keepTool:true,slot:c.slot})},
       {id:'copy-path',label:t('sidebar.menu_copy_path'),disabled:noTool,onClick:()=>app.agents.menu.copyCwd(tab.toolId)},
@@ -212,6 +215,17 @@ Object.assign(Renderer.prototype, {
     return b;
   },
 
+  _makePopoutBtn(){
+    const b=UIKit.button({icon:'square-arrow-out-up-right',iconSize:'sm',kind:'ghost',cls:'pn-act pn-popout',title:t('popout.open')});
+    b.dataset.i18nTitle='popout.open';
+    b.addEventListener('click',e=>{
+      e.stopPropagation();
+      const node=b.closest('.pn')?._ctx?.node;
+      if(node) this.app.popout.openPane(node.id);
+    });
+    return b;
+  },
+
   _makeTabMore(){
     const app=this.app;
     const b=UIKit.button({icon:'chevron-down',iconSize:'sm',label:'0',title:TAB_MORE_TITLE,kind:'ghost',cls:'pn-tab-more'});
@@ -293,7 +307,7 @@ Object.assign(Renderer.prototype, {
   _wireBodyDrop(body,tabs,node){
     const app=this.app;
     body.addEventListener('dragover',e=>{
-      if(!app.drag||app.drag.type!=='tab')return;
+      if(!app.drag||app.drag.type!=='tab'||app.popout?.selfPane())return;
       e.preventDefault(); e.stopPropagation();
       this._clearTabMarks(tabs);
       app.layout.dnd.showBodyDropIndicator(body,app.layout.dnd.getDragZone(body,e));

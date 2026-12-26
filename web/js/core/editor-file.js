@@ -34,6 +34,7 @@ class EditorFile extends Controller {
     if(this.app.popout?.handFile(w,filePath,opts)) return null;
     const rid=(open&&open.win===w)?open.pane.id:this.app.editor.pane.edEnsurePane(w);
     if(!rid) return null;
+    if(this.app.popout?.paneOut(rid)&&this.app.popout.handFile(w,filePath,opts,rid)) return null;
     // FR-EXR-59: 미리보기가 **아닌** 열기는 명시적인 손짓이다 — 편집기가 포커스를
     // 갖는다 (FR-EXR-58 의 예외). 미리보기는 훑어보는 손짓이므로 탐색기가 쥔
     // 포커스를 그대로 둔다. 표명은 render 후 재포커스가 소비한다 (renderer.js).

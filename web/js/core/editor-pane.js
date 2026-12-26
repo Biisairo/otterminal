@@ -239,7 +239,8 @@ class EditorPane extends Controller {
   edEnsurePane(w){
     if(!w) return null;
     if(w.layout){
-      const rid=(w.focusedPane&&findPane(w.layout,w.focusedPane))?w.focusedPane:firstPane(w.layout)?.id;
+      const rid=(this.app.popout?.paneFor(w.layout,w.focusedPane)
+        ||(w.focusedPane&&findPane(w.layout,w.focusedPane))||firstPane(w.layout))?.id;
       if(rid) return rid;
     }
     // FR-EDT-55: pane 이 없는 창이었다. 지금 하나 만든다.

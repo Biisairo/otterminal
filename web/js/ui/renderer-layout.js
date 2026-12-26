@@ -171,7 +171,7 @@ Object.assign(Renderer.prototype, {
       this._refocus();
       // After fit, panes have correct dimensions. Re-send sizes for the
       // active window if this window owns it and has OS focus.
-      if(app.windowFocused){
+      if(app.windowFocused||app.popout?.selfPane()){
         app.focus.owner.resendWindowSizes(app.ws.activeWindow);
       }
     },{owner:this,label:'render-frame'});
@@ -318,7 +318,8 @@ Object.assign(Renderer.prototype, {
     this._rWin=s;
     // FR-EDT-46: Editor 창은 좌우 둘로 나뉜다 — 좌측 탐색기는 분할 트리 **밖**의
     // 고정 영역이므로 트리가 붙을 자리를 우측으로 바꾼다. 골격은 재사용한다.
-    const ed=app.editor.isEditorWin(s)?this._rEditorWin(s):null;
+    const only=app.popout?.selfPane();
+    const ed=!only&&app.editor.isEditorWin(s)?this._rEditorWin(s):null;
     if(ed) this._placeLayout(host,[ed.root]);
     const h=ed?ed.main:host;
     // FR-EDT-55: pane 이 하나도 없는 창이 있다. 그리기를 건너뛴다 — 죽은 편집기
@@ -332,8 +333,9 @@ Object.assign(Renderer.prototype, {
     // 포커스 보정은 **포커스 슬롯에서만** 한다. 비포커스 슬롯의 창을 그린다고
     // 해서 `app.focused`(포커스 슬롯의 pane)를 옮기면 안 된다.
     const isFocusedSlot=this._rSlot===app.slot.slotFocused();
-    if(isFocusedSlot&&!findPane(s.layout,app.focused)){
-      app.focus.setFocusState(firstPane(s.layout)?.id||null,s);
+    if(isFocusedSlot&&(!findPane(s.layout,app.focused)||app.popout?.paneOut(app.focused))){
+      const to=(app.popout?app.popout.paneFor(s.layout):firstPane(s.layout))?.id||null;
+      if(to!==app.focused) app.focus.setFocusState(to,s);
     }
     let dom;
     if(app.isMobile){
@@ -355,7 +357,7 @@ Object.assign(Renderer.prototype, {
         if(target){app.focus.setFocusState(target.id,s);dom=this._buildPane(target,'m')}
       }
     }else{
-      dom=this._buildNode(s.layout,'0');
+      dom=this._buildNode(only?findPane(s.layout,only):s.layout,'0');
     }
     if(h) this._placeLayout(h,dom?[dom]:[]);
   },
@@ -400,7 +402,7 @@ Object.assign(Renderer.prototype, {
   },
 
   _rPopoutGone(){
-    if(!this._popoutGoneEl) this._popoutGoneEl=domEl('div','ui-empty ui-empty-center popout-gone',t('popout.gone'));
+    if(!this._popoutGoneEl) this._popoutGoneEl=domEl('div','ui-empty ui-empty-center popout-gone',this.app.popout.gone());
     return this._popoutGoneEl;
   },
   _rEditorWin(s){

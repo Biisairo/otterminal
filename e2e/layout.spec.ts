@@ -564,15 +564,15 @@ test.describe('탭줄의 고정 구 (FR-CHR-2)', () => {
  *
  * 이 자리에 남는 물음은 하나다 — **탭줄이 드는 것이 이 pane 의 것뿐인가.**
  */
-test('V-CHR-10: 탭줄이 드는 것은 새 탭과 분할뿐이다 — 전역은 상단바로 갔다',
+test('V-CHR-10: 탭줄이 드는 것은 새 탭·분할·팝업뿐이다 — 전역은 상단바로 갔다',
   async ({ page }) => {
     await waitForInit(page);
     const acts = page.locator('#area .pn.focused :is(.pn-tabs-tail, .pn-acts) > button:not([hidden])');
-    await expect(acts).toHaveCount(3);
+    await expect(acts).toHaveCount(4);
     expect(await acts.evaluateAll((els) => els.map((e) => {
       const c = (e as HTMLElement).classList;
-      return c.contains('pn-tab-add') ? 'add' : c.contains('pn-split') ? 'split' : 'other';
-    }))).toEqual(['add', 'split', 'split']);
+      return c.contains('pn-tab-add') ? 'add' : c.contains('pn-split') ? 'split' : c.contains('pn-popout') ? 'popout' : 'other';
+    }))).toEqual(['add', 'split', 'split', 'popout']);
     // `⋯` 는 DOM 에 없다 — 감춘 것이 아니라 만들지 않는다.
     await expect(page.locator('.pn-menu')).toHaveCount(0);
     // 그리고 그 둘은 상단바에 서 있다. **(D-7 개정)** `Runs` 는 더 이상 버튼이

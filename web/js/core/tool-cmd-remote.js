@@ -163,7 +163,7 @@ Object.assign(ToolCmd.prototype, {
     if(args.location){
       const tgt=this._resolveLocation(args.location);
       if(!tgt) return;
-      if(opts.keepFocus){
+      if(opts.keepFocus||this.app.popout?.paneOut(tgt.paneId)){
         opts.windowId=tgt.windowId;
         rid=tgt.paneId;
       }else{
@@ -176,6 +176,7 @@ Object.assign(ToolCmd.prototype, {
     if(!rid) return;
     // ISSUE_AGENT_TREE_SRS FR-ORD-11: 만든 뒤 그 칸 안에서 자리를 잡는다.
     return this.app.layout.tabAdd.addTab(rid,TAB_TYPE_TERMINAL,opts).then((tab)=>{
+      if(tab&&!args.keepFocus&&this.app.popout?.paneOut(rid)) this.app.popout.handTab(this._findTabById(tab.uuid));
       if(tab&&(args.after||args.index!==undefined)) this.app.layout.groups.moveTabTo(tab.uuid,args.after?{after:args.after}:{index:args.index});
       return tab&&{newTabs:[tab]};
     })

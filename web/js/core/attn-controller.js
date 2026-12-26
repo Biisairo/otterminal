@@ -82,7 +82,7 @@ class AttnController extends Controller {
   _onToolAttention({toolId,reason,seq}={}){
     if(!toolId) return;
     this.app.wsSync._restoreNote('attn',toolId);   // FR-RSF-4
-    this.app._attn.set(toolId,{reason});
+    if(!this.app.popout?.watching(toolId)) this.app._attn.set(toolId,{reason});
     this._attnRefresh();
     // FR-ATD-2: 표식은 모든 창에. 배너·소리는 한 컴퓨터에서 한 번 (attn-claim.js).
     this.claim._attnAnnounce(reason,toolId,seq);
@@ -257,6 +257,7 @@ class AttnController extends Controller {
     const loc=this.app.tool.life.findToolLocation(toolId);
     if(!loc){this._attnLand(toolId);return}
     this._attnClear(toolId);
+    if(this.app.popout?.handTab(loc)) return;
     this.app.layout.winState._activateWindow(loc.win.id);
     /**
      * UX_BATCH6_SRS FR-RUN-1: **포커스 칸이 그 창을 받는다.**

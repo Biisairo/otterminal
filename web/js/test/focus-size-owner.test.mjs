@@ -78,3 +78,16 @@ test('blur 로 소유권을 놓는 동사가 없다 (FR-XDF-9 — 비는 계기�
   const { a } = app();
   assert.equal(typeof a._focusReleaseAll, 'undefined', '반납이 남아 있다 — 주인 없는 창이 다시 생긴다');
 });
+
+const asPane = (a, ids) => { a.popout = { self: { kind: 'pane' }, selfPane: () => 'P', fromMain: (o) => ids.includes(o) } };
+
+test('TC-PPU-12: pane 팝업은 주인이 자기 메인이거나 없을 때 크기를 정한다 (FR-PPU-41)', () => {
+  for (const [owners, want] of [[{ W1: 'main' }, true], [{}, true], [{ W1: 'other' }, false]]) {
+    const { a } = app({ focused: false, owners });
+    asPane(a, ['main']);
+    assert.equal(a.focus.owner.resizeCheck('t1', 0), want, JSON.stringify(owners));
+  }
+  const { a } = app({ focused: true, owners: {}, known: false });
+  asPane(a, ['main']);
+  assert.equal(a.focus.owner.resizeCheck('t1', 0), false);
+});

@@ -98,7 +98,8 @@ body.mobile .ui-panel[data-sheet="left"]{transform:translateX(-100%)}
 body.mobile .ui-panel[data-sheet="right"]{transform:translateX(100%)}
 body.mobile .ui-panel[data-sheet].open{transform:none;visibility:visible}
 html[data-popout] :is(#topbar,#status-bar,#agents-panel,#agents-handle,#sb-head,#sb-bottom){display:none!important}
-html[data-popout="repo"] :is(#sidebar,#sb-handle){display:none!important}
+html:is([data-popout="repo"],[data-popout="pane"]) :is(#sidebar,#sb-handle){display:none!important}
+.pn-out{position:absolute;inset:0;background:var(--sidebar-bg)}
 .popout-mark{display:inline-flex;flex-shrink:0;color:var(--text-hint)}
 #sidebar[data-rail] .popout-mark{display:none}
 /* FR-PNT-5·6: 모바일의 머리는 모바일 상단바와 같은 터치 하한이다. */

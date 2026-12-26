@@ -570,6 +570,9 @@ js/core/constants-palette.js
 js/core/command-palette.js
 style-palette.css
 
+[popout]
+js/core/popout-acts.js
+
 [cmdmark]
 # 명령 표식의 표시 · 이동 · 출력 복사 (COMMAND_MARKS_SRS FR-CMK-28~35). 명령이 시작되거나 표식이 있는 스냅숏이 오면 싣는다.
 js/core/constants-cmdmark.js
