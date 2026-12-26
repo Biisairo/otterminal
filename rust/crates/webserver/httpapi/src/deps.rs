@@ -56,7 +56,7 @@ pub trait SettingsStore: Send + Sync {
 /// Go `SandboxReaper`: 샌드박스 창의 접합면이다. httpapi 는 컨테이너 런타임을 알지 않는다.
 pub trait SandboxReaper: Send + Sync {
     /// 살아 있지 않은 Window 의 대응 컨테이너를 치운다.
-    fn reap(&self, live: &[String]);
+    fn reap(&self, live: &dyn Fn() -> Option<Vec<String>>);
     /// 화면이 고를 수 있는 프로파일들이다 (FR-SBX-25).
     fn profiles(&self) -> Vec<otter_shared_sandbox::ProfileInfo>;
     /// 설정창이 정의 파일을 다루는 자리다 (FR-SBX-43).

@@ -57,6 +57,16 @@ async fn req(
     call(s, method, target, &h, body, LOCAL).await
 }
 
+async fn eventually(f: impl Fn() -> bool) -> bool {
+    for _ in 0..1000 {
+        if f() {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    false
+}
+
 // ── busy ──
 
 #[tokio::test]
@@ -589,6 +599,7 @@ async fn workspace_put_reaps_with_live_windows() {
         ..Deps::default()
     });
     assert_eq!(put_ws(&s, OK_WS, "0").await.status, 200);
+    assert!(eventually(|| !reaper.calls.lock().unwrap().is_empty()).await);
     assert_eq!(
         *reaper.calls.lock().unwrap(),
         vec![vec!["w-live".to_owned()]]
@@ -605,7 +616,40 @@ async fn workspace_put_unreadable_workspace_skips_reap() {
         ..Deps::default()
     });
     assert_eq!(put_ws(&s, OK_WS, "0").await.status, 200);
+    assert!(eventually(|| reaper.entered.load(Ordering::SeqCst) == 1).await);
     assert!(reaper.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn workspace_put_does_not_wait_for_reap_and_coalesces() {
+    let w = Arc::new(FakeWork {
+        windows: Some(Vec::new()),
+        ..FakeWork::default()
+    });
+    let reaper = Arc::new(FakeReaper::default());
+    reaper.hold.store(true, Ordering::SeqCst);
+    let (_d, s) = srv(Deps {
+        work: Some(w),
+        sandbox: Some(reaper.clone()),
+        ..Deps::default()
+    });
+    let puts = tokio::time::timeout(Duration::from_secs(5), async {
+        let mut got = Vec::new();
+        for (body, rev) in [(OK_WS, "0"), ("{}", "1"), (OK_WS, "2")] {
+            got.push(put_ws(&s, body, rev).await.status);
+        }
+        got
+    })
+    .await;
+    let started = eventually(|| reaper.entered.load(Ordering::SeqCst) == 1).await;
+    reaper.hold.store(false, Ordering::SeqCst);
+    assert_eq!(puts.ok(), Some(vec![200, 200, 200]));
+    assert!(started);
+    assert!(eventually(|| reaper.calls.lock().unwrap().len() == 2).await);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(reaper.entered.load(Ordering::SeqCst), 2);
+    assert_eq!(put_ws(&s, "{}", "3").await.status, 200);
+    assert!(eventually(|| reaper.calls.lock().unwrap().len() == 3).await);
 }
 
 // ── stats ──

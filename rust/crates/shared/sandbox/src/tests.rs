@@ -312,7 +312,7 @@ fn remove_reap_and_stop() {
         }
     });
     mgr(&f)
-        .reap_orphans(&HashSet::from(["w-live".to_string()]))
+        .reap_orphans(&|| Some(HashSet::from(["w-live".to_string()])))
         .unwrap();
     let removed: Vec<String> = f
         .calls()
@@ -354,11 +354,53 @@ fn remove_reap_and_stop() {
     );
     assert_eq!(
         mgr(&f)
-            .reap_orphans(&HashSet::new())
+            .reap_orphans(&|| Some(HashSet::new()))
             .unwrap_err()
             .to_string(),
         "샌드박스 컨테이너를 조회하지 못했습니다: exit status 1"
     );
+}
+
+#[test]
+fn reap_reads_live_windows_after_listing() {
+    let f = FakeDocker::with(|a| {
+        if a[0] == "ps" {
+            RunOutput::ok("otterminal-sbx-new w-new\n")
+        } else {
+            RunOutput::default()
+        }
+    });
+    mgr(&f)
+        .reap_orphans(&|| {
+            assert!(f.saw("ps"));
+            Some(HashSet::from(["w-new".to_string()]))
+        })
+        .unwrap();
+    assert!(!f.saw("rm"));
+
+    mgr(&f).reap_orphans(&|| None).unwrap();
+    assert!(!f.saw("rm"));
+
+    let f = FakeDocker::with(|_| RunOutput::fail("", "signal: killed"));
+    assert!(mgr(&f).reap_orphans(&|| Some(HashSet::new())).is_err());
+    assert!(!f.saw("rm"));
+}
+
+#[test]
+fn cleanup_commands_have_deadlines() {
+    use std::time::Duration;
+    for (sub, want) in [
+        ("ps", Some(Duration::from_secs(10))),
+        ("rm", Some(Duration::from_secs(30))),
+        ("stop", Some(Duration::from_secs(30))),
+        ("run", None),
+        ("cp", None),
+        ("start", None),
+        ("inspect", None),
+    ] {
+        assert_eq!(cli_timeout(&[sub.to_string()]), want, "{sub}");
+    }
+    assert_eq!(cli_timeout(&[]), None);
 }
 
 #[test]

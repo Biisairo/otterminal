@@ -1,6 +1,7 @@
 //! 샌드박스 종단 (Go `handlers_api.go` 의 sandbox 부분, SANDBOX_SRS·UX_BATCH5_SRS).
 
 use std::collections::BTreeMap;
+use std::sync::Mutex;
 
 use http::StatusCode;
 use otter_shared_httpresp::Response;
@@ -137,21 +138,63 @@ fn sandbox_unready() -> Response {
     )
 }
 
+#[derive(Default)]
+enum ReapState {
+    #[default]
+    Idle,
+    Running,
+    Again,
+}
+
+#[derive(Default)]
+pub(crate) struct ReapFlight(Mutex<ReapState>);
+
+impl ReapFlight {
+    fn begin(&self) -> bool {
+        let mut st = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let idle = matches!(*st, ReapState::Idle);
+        *st = if idle {
+            ReapState::Running
+        } else {
+            ReapState::Again
+        };
+        idle
+    }
+
+    fn again(&self) -> bool {
+        let mut st = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let again = matches!(*st, ReapState::Again);
+        *st = if again {
+            ReapState::Running
+        } else {
+            ReapState::Idle
+        };
+        again
+    }
+}
+
 impl Server {
     /// Go `reapSandboxes`: 살아 있는 Window 목록으로 대응 컨테이너를 회수한다. workspace 를
     /// 읽지 못하면 아무것도 하지 않는다 (FR-SBX-9).
-    pub(crate) async fn reap_sandboxes(&self) {
+    pub(crate) fn reap_sandboxes(&self) {
         let (Some(sb), Some(work)) = (self.deps.sandbox.clone(), self.deps.work.clone()) else {
             return;
         };
-        let _ = off_thread(move || {
-            let Some(ws) = work.windows() else {
-                return;
-            };
-            let live: Vec<String> = ws.into_iter().map(|w| w.uuid).collect();
-            sb.reap(&live);
-        })
-        .await;
+        let flight = self.sandbox_reap.clone();
+        if !flight.begin() {
+            return;
+        }
+        tokio::task::spawn_blocking(move || {
+            loop {
+                sb.reap(&|| {
+                    work.windows()
+                        .map(|ws| ws.into_iter().map(|w| w.uuid).collect())
+                });
+                if !flight.again() {
+                    break;
+                }
+            }
+        });
     }
 
     /// GET /api/sandbox/profiles (FR-SBX-25). 런타임이 없으면 빈 목록이다 (NFR-SBX-3).

@@ -497,7 +497,7 @@ impl Server {
             None => return fail(StatusCode::INTERNAL_SERVER_ERROR, "save cancelled", None),
         };
         // FR-SBX-8/9: Window 가 사라지면 대응 컨테이너도 사라져야 한다.
-        self.reap_sandboxes().await;
+        self.reap_sandboxes();
         // FR-OPT-5-1: 같은 바이트면 rev 가 그대로다 — 다른 브라우저에 재조회를 시키지 않는다.
         let rev_s = rev.to_string();
         if rev_s != if_match {

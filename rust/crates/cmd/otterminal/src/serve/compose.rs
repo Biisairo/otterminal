@@ -80,9 +80,11 @@ pub(crate) fn attach_sandbox(bd: &mut BuiltDeps, pl: Option<Arc<Placer>>) {
         return;
     };
     bd.deps.sandbox = Some(Arc::new(Sandbox(pl.clone())));
-    let live = live_window_uuids(bd.ws_mgr.as_deref().and_then(known_windows));
-    pl.reap(live.as_deref());
-    bd.sandbox = Some(pl);
+    let ws = bd.ws_mgr.clone();
+    bd.sandbox = Some(pl.clone());
+    std::thread::spawn(move || {
+        pl.reap(&|| live_window_uuids(ws.as_deref().and_then(known_windows)));
+    });
 }
 
 /// toolaccess 어댑터 둘을 만든다. 둘 다 허브(ToolClient)를 쓴다.

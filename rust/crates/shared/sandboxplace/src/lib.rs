@@ -150,12 +150,9 @@ impl Placer {
         Arc::new(move |pl: &Placement| p.place(pl).map_err(|e| io::Error::other(e.to_string())))
     }
 
-    /// 살아 있는 창이 아닌 컨테이너를 회수한다. live 가 `None` 이면(작업 공간을 모른다) 아무것도 하지 않는다.
-    pub fn reap(&self, live: Option<&[String]>) {
-        let Some(live) = live else {
-            return;
-        };
-        let set: HashSet<String> = live.iter().cloned().collect();
+    /// 살아 있는 창이 아닌 컨테이너를 회수한다. live 가 `None` 이면(작업 공간을 모른다) 아무것도 지우지 않는다.
+    pub fn reap(&self, live: &dyn Fn() -> Option<Vec<String>>) {
+        let set = || live().map(|l| l.into_iter().collect::<HashSet<String>>());
         if let Err(e) = self.mgr.reap_orphans(&set) {
             errorf!(None, "[sandbox] 고아 컨테이너 회수 실패: {e}");
         }

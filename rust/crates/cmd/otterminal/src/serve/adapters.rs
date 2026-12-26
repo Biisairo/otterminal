@@ -279,8 +279,8 @@ impl UpdateService for Updates {
 pub(crate) struct Sandbox(pub(crate) Arc<Placer>);
 
 impl SandboxReaper for Sandbox {
-    fn reap(&self, live: &[String]) {
-        self.0.reap(Some(live))
+    fn reap(&self, live: &dyn Fn() -> Option<Vec<String>>) {
+        self.0.reap(live)
     }
     fn profiles(&self) -> Vec<sandbox::ProfileInfo> {
         self.0.profiles()

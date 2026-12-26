@@ -454,6 +454,8 @@ impl SettingsStore for FakeSettings {
 #[derive(Default)]
 pub(crate) struct FakeReaper {
     pub(crate) calls: Mutex<Vec<Vec<String>>>,
+    pub(crate) entered: AtomicUsize,
+    pub(crate) hold: AtomicBool,
     pub(crate) profiles: Vec<ProfileInfo>,
     pub(crate) cfg: Option<sandbox::Config>,
     pub(crate) cfg_err: Option<sandbox::Error>,
@@ -462,8 +464,14 @@ pub(crate) struct FakeReaper {
 }
 
 impl SandboxReaper for FakeReaper {
-    fn reap(&self, live: &[String]) {
-        self.calls.lock().unwrap().push(live.to_vec());
+    fn reap(&self, live: &dyn Fn() -> Option<Vec<String>>) {
+        self.entered.fetch_add(1, Ordering::SeqCst);
+        while self.hold.load(Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        if let Some(live) = live() {
+            self.calls.lock().unwrap().push(live);
+        }
     }
     fn profiles(&self) -> Vec<ProfileInfo> {
         self.profiles.clone()

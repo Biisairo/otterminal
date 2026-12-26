@@ -21,9 +21,6 @@ impl FakeDocker {
             .map(|c| c.join(" "))
             .unwrap_or_default()
     }
-    fn count(&self) -> usize {
-        self.calls.lock().unwrap().len()
-    }
 }
 
 fn mgr(f: &Arc<FakeDocker>, home: &str) -> Manager {
@@ -247,9 +244,9 @@ fn empty_workdir_mounts_nothing_and_work_override() {
 fn reap_rules() {
     let f = Arc::new(FakeDocker::default());
     let p = placer_at(&f, dev_profiles(), helper(true, None), "/h");
-    p.reap(None);
-    assert_eq!(f.count(), 0);
-    p.reap(Some(&["w-live".to_string()]));
+    p.reap(&|| None);
+    assert!(f.joined("rm").is_empty());
+    p.reap(&|| Some(vec!["w-live".to_string()]));
     assert!(f.joined("ps").contains("label=otterminal.home=/h"));
 }
 

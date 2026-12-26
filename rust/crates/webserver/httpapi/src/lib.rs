@@ -248,6 +248,7 @@ pub struct Server {
     pub(crate) full_topics: full_topics::FullTopics,
     /// `PUT /api/sandbox/config` 의 지문 검사와 저장을 한 덩이로 묶는다 (FR-LIV-2).
     pub(crate) sandbox_put: tokio::sync::Mutex<()>,
+    pub(crate) sandbox_reap: Arc<sandbox_api::ReapFlight>,
     me: Weak<Server>,
     pub(crate) started: Instant,
     /// workspace.json 최상위의 두 목록(git.pinned[]·editors.list[])이다 (EDITOR_TAB_SRS
@@ -397,6 +398,7 @@ impl Server {
             state_topics: state_topics::StateTopics::default(),
             full_topics: full_topics::FullTopics::default(),
             sandbox_put: tokio::sync::Mutex::new(()),
+            sandbox_reap: Arc::default(),
             me,
             started: Instant::now(),
             entries,

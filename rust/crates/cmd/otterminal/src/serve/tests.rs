@@ -166,6 +166,42 @@ fn attach_sandbox_none_is_noop() {
     assert!(bd.sandbox.is_none());
 }
 
+#[test]
+fn attach_sandbox_does_not_wait_for_a_stuck_runtime() {
+    use otter_shared_sandbox as sandbox;
+    let called = Arc::new(AtomicBool::new(false));
+    let hold = Arc::new(AtomicBool::new(true));
+    let finished = Arc::new(AtomicBool::new(false));
+    let (c, h, f) = (called.clone(), hold.clone(), finished.clone());
+    let run: sandbox::RunFn = Arc::new(move |_: &[String]| {
+        c.store(true, Ordering::SeqCst);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while h.load(Ordering::SeqCst) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        f.store(true, Ordering::SeqCst);
+        sandbox::RunOutput::default()
+    });
+    let pl = otter_shared_sandboxplace::Placer::new(
+        sandbox::Manager::new(run, "/h"),
+        "/usr/bin/docker",
+        HashMap::new(),
+        sandbox::default_helper_deps("/h", "v1.0.0"),
+        "",
+        "/h",
+    );
+    let mut bd = BuiltDeps::default();
+    attach_sandbox(&mut bd, Some(Arc::new(pl)));
+    assert!(!finished.load(Ordering::SeqCst));
+    assert!(bd.sandbox.is_some() && bd.deps.sandbox.is_some());
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !called.load(Ordering::SeqCst) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    hold.store(false, Ordering::SeqCst);
+    assert!(called.load(Ordering::SeqCst));
+}
+
 // FR-SBX-9: 해석할 수 없는 workspace 는 "판단 근거 없음"(None)이고, 창이 없는 workspace 는 빈 목록이다.
 #[test]
 fn live_window_uuids_keeps_unknown_apart_from_empty() {

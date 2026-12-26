@@ -14,6 +14,7 @@ mod runtime;
 use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
 use otter_shared_otterenv as otterenv;
 use otter_shared_platform::ProcSpec;
@@ -56,6 +57,8 @@ pub const LIMIT_CPUS: &str = "2";
 pub const LIMIT_MEMORY: &str = "2g";
 pub const LIMIT_PIDS: &str = "512";
 const KEEP_ALIVE: [&str; 2] = ["sleep", "infinity"];
+const LIST_TIMEOUT: Duration = Duration::from_secs(10);
+const CLEANUP_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// 샌드박스의 실패다. 문구는 Go 의 오류와 같다.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -298,7 +301,7 @@ impl Manager {
     }
 
     /// 이 인스턴스의 컨테이너 중 live 에 없는 창의 것을 지운다.
-    pub fn reap_orphans(&self, live: &HashSet<String>) -> Result<(), Error> {
+    pub fn reap_orphans(&self, live: &dyn Fn() -> Option<HashSet<String>>) -> Result<(), Error> {
         let r = self.run(&[
             s("ps"),
             s("-a"),
@@ -312,6 +315,9 @@ impl Manager {
                 "샌드박스 컨테이너를 조회하지 못했습니다: {e}"
             )));
         }
+        let Some(live) = live() else {
+            return Ok(());
+        };
         for line in r.out.split('\n') {
             let Some((name, window)) = line.trim().split_once(' ') else {
                 continue;
@@ -386,7 +392,15 @@ fn look_path_in(name: &str, path_env: &str) -> Result<String, String> {
 /// docker CLI 를 실행하는 [`RunFn`] 이다.
 pub fn cli_runner(docker_path: &str) -> RunFn {
     let path = docker_path.to_string();
-    Arc::new(move |args: &[String]| combined_output(&path, args, None))
+    Arc::new(move |args: &[String]| combined_output(&path, args, cli_timeout(args)))
+}
+
+fn cli_timeout(args: &[String]) -> Option<Duration> {
+    match args.first().map(String::as_str) {
+        Some("ps") => Some(LIST_TIMEOUT),
+        Some("rm" | "stop") => Some(CLEANUP_TIMEOUT),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
