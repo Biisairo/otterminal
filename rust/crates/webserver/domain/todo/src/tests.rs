@@ -265,7 +265,7 @@ fn owner_changes_are_not_told_but_others_are() {
         "{text}"
     );
     assert!(
-        text.contains("누가 넣었는지 확실하지 않은 한 하기 전에 사용자에게 확인한다"),
+        text.contains("사용자가 직접 넣은 것이 확실하지 않으면 하기 전에 사용자에게 확인한다"),
         "{text}"
     );
     assert!(
