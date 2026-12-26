@@ -49,6 +49,7 @@ class AttnClaim extends Controller {
 
   /** key 가 없으면 청구 없이 낸다. */
   async _attnClaimFire(key,banner){
+    if(this.app.popout?.muted()) return;
     const kinds=[];
     if(this._attnCanBanner()) kinds.push('banner');
     if(this._attnCanSound()) kinds.push('sound');

@@ -155,7 +155,7 @@ class SettingsApply extends Controller {
    */
   _applyPageTitle(){
     const n=this.app._attn?this.app._attn.size:0;
-    document.title=(n?'('+n+') ':'')+effectiveTitle();
+    document.title=this.app.popout?.self?this.app.popout.title(effectiveTitle()):(n?'('+n+') ':'')+effectiveTitle();
     applyAttnFavicon(document, attnFaviconHref(this.app._attn, attnFavicon));
   }
 

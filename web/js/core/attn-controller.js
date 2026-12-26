@@ -253,6 +253,7 @@ class AttnController extends Controller {
    * 어디에도 없으면 해제. **클릭이 아무 일도 하지 않는 경우는 없다.**
    */
   jumpToTool(toolId){
+    if(this.app.popout?.handTool(toolId)) return;
     const loc=this.app.tool.life.findToolLocation(toolId);
     if(!loc){this._attnLand(toolId);return}
     this._attnClear(toolId);

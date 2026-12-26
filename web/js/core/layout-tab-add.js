@@ -72,6 +72,7 @@ class LayoutTabAdd extends Controller {
 
   // FR-RVZ-7 · FR-EDT-101: 이미 열린 탭으로 옮긴다 — 창을 바꾸고 그 탭을 보이며 칸을 잡는다.
   _revealTab(found) {
+    if (this.app.popout?.handTab(found)) return;
     this.app.layout.winState._activateWindow(found.win.id, { rememberFocus: true });
     this.app.slot.paneTabSet(found.pane, found.tab.id);
     this.app.focus.setFocusState(found.pane.id, found.win);

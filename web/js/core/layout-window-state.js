@@ -56,6 +56,7 @@ class LayoutWindowState extends Controller {
    * 않은 사용자가 편집기 화면에 떨어진다. 모델만 고친다.
    */
   _fallbackActiveWindow(ws){
+    if(this.app.popout?.self){ ws.activeWindow=this.app.popout.selfWindow(ws.windows)?.id||null; return }
     if(ws.windows.find(s=>s.id===ws.activeWindow)) return;
     ws.activeWindow=(ws.windows.find(s=>!this.app.editor.isEditorWin(s)&&!this.app.git.isChatWin(s))||ws.windows[0])?.id||null;
   }
@@ -84,6 +85,7 @@ class LayoutWindowState extends Controller {
    * 떠나는 창의 포커스 pane 을 적는다 — 돌아왔을 때 그 자리로 간다.
    */
   _activateWindow(id,{rememberFocus=false}={}){
+    if(this.app.popout?.self) id=this.app.popout.selfWindow()?.id||null;
     if(rememberFocus&&this.app.ws.activeWindow!==id){
       const cur=this.app.tool.life.aw(); if(cur) cur.focusedPane=this.app.focused;
     }

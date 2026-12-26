@@ -164,8 +164,10 @@ class EditorSection extends Controller {
     this.app.wsSave.save();
     // 보고 있던 Editor 창이 사라졌으면 남는 자리로 옮긴다. 옮기지 않으면
     // activeWindow 가 없는 창을 가리켜 콘텐츠 영역이 빈다.
-    if(!this.app.ws.windows.some(s=>s.id===this.app.ws.activeWindow)){
-      const back=this.app.editor.open.edActivateTarget()||this.app.git.gitBackTarget();
+    if(this.app.popout?.self) this.app.layout.winState._activateWindow(null);
+    else if(!this.app.ws.windows.some(s=>s.id===this.app.ws.activeWindow)){
+      const next=this.app.editor.open.edActivateTarget();
+      const back=(this.app.popout?.holds(next)?null:next)||this.app.git.gitBackTarget();
       if(back){this.app.layout.switchWindow(back.id);return}
     }
     this.app.render();

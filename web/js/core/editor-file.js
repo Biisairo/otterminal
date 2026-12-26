@@ -31,6 +31,7 @@ class EditorFile extends Controller {
     const w=(open&&this.app.editor.isEditorWin(open.win))?open.win
       :(this.app.editor.pane._edLinkedWindow(anchor)||this.app.editor.edWindowFor(this.app.editor._edHome()));
     if(!w) return null;
+    if(this.app.popout?.handFile(w,filePath,opts)) return null;
     const rid=(open&&open.win===w)?open.pane.id:this.app.editor.pane.edEnsurePane(w);
     if(!rid) return null;
     // FR-EXR-59: 미리보기가 **아닌** 열기는 명시적인 손짓이다 — 편집기가 포커스를

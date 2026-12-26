@@ -25,6 +25,7 @@ Object.assign(ChatWindow.prototype,{
 
   /** FR-CW-12: 방 하나 = 탭 하나. 있으면 그 탭으로, 없으면 채팅 창에 연다. 채팅 창이 활성이 된다. */
   _chatOpenTab(id){
+    if(this.app.popout?.handRoom(id)) return;
     const r=this.app.chat._chatRoom(id),me=this.app.chat._chatMe();
     const w=this.chatWindowEnsure();
     const found=findTabWhere([w],tab=>tab.type===TAB_TYPE_CHAT&&tab.roomId===id);

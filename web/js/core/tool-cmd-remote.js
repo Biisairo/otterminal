@@ -89,6 +89,7 @@ Object.assign(ToolCmd.prototype, {
 
   // 시선 이동·지목 없는 닫기의 공통 경로. `-n` 이면 명령 뒤에 시선을 되돌린다 (FR-M11-11).
   _remoteViaAction(action,args){
+    if(this.app.popout?.holdsAt(args.location)) return;
     const back=this._viewMark(args,!!args.keepFocus);
     if(args.location) this._focusLocation(args.location);
     Promise.resolve(this.app.executeAction(action)).then(()=>this._viewRestore(back));
@@ -158,6 +159,7 @@ Object.assign(ToolCmd.prototype, {
   _remoteNewTab(args){
     const opts={name:args.name,keepFocus:!!args.keepFocus};
     let rid=null;
+    if(this.app.popout?.holdsAt(args.location)) return;
     if(args.location){
       const tgt=this._resolveLocation(args.location);
       if(!tgt) return;
@@ -349,6 +351,7 @@ Object.assign(ToolCmd.prototype, {
     if(!at){console.warn('[cmd] focus: 형식 오류',loc);return}
     const r=this._locationAt(at);
     if(!r){console.warn('[cmd] focus: 자리 없음',loc);return}
+    if(this.app.popout?.handTab(r)) return;
     this.app.layout.winState._activateWindow(r.win.id,{rememberFocus:true});
     this.app.slot.paneTabSet(r.pane,r.tab.id);
     this.app.focus.setFocusState(r.pane.id, r.win);

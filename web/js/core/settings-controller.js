@@ -169,6 +169,7 @@ class SettingsController extends Controller {
   }
 
   async _openSettings(tab){
+    if(this.app.popout?.handSettings(tab)) return;
     await this.ready();
     const app=this.app;
     if(app.isMobile&&app.drawerOpen) app.mobile._toggleDrawer(false);

@@ -158,6 +158,7 @@ window.addEventListener('resize',()=>{
 // 두면 한쪽만 고쳐진다. 전역을 그때그때 읽으므로 설정을 바꾼 뒤 다시 적재할
 // 필요가 없다 (FR-LVC-10).
 window.addEventListener('beforeunload',e=>{
+  if(app.popout.self){ if(!window.__otterReloading&&app.editor.sync.edAnyDirty()) e.preventDefault(); return }
   if(!confirmLeave) return;
   if(window.__otterReloading) return;
   if(app.toolIds.size>0||app.editor.sync.edAnyDirty()) e.preventDefault();   // FR-OPT-4-11: 그려지지 않은 도구도 센다

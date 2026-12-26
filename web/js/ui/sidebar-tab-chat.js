@@ -15,6 +15,6 @@ const SB_CHAT_TAB={
   attn:app=>!!app.chat.chatAlarmAny?.(),
   // FR-CW-22: 탭을 고르면 콘텐츠가 채팅 창으로 바뀐다 (FR-SBT-22). FR-CW-50: 모바일은 바꾸지 않는다 —
   // 창이 바뀌면 서랍이 닫혀 방 목록이 사라진다. 모바일은 방을 누를 때 채팅 창으로 간다.
-  onActivate:app=>{if(!app.isMobile&&app.chat.window.chatWindowOpen)app.chat.window.chatWindowOpen()},
+  onActivate:app=>{if(!app.isMobile&&!app.popout?.holdTab(CHAT_TAB_ID,app.chat.window.chatWindow())&&app.chat.window.chatWindowOpen)app.chat.window.chatWindowOpen()},
   onEnter:app=>{if(app.chat.window.chatPanelRender)app.chat.window.chatPanelRender()},
 };

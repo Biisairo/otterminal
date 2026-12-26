@@ -162,6 +162,7 @@ class EditorDocRender extends Controller {
     // `_findEditorTab` 은 소스 탭만 찾는다 (FR-DRV-10).
     const ex = this.app.layout.tabAdd._findEditorTab(view.filePath);
     if (ex) {
+      if (this.app.popout?.handTab(ex)) return;
       this.app.layout.winState._activateWindow(ex.win.id);
       this.app.slot.paneTabSet(ex.pane, ex.tab.id);
       this.app.focus.setFocusState(ex.pane.id, ex.win);

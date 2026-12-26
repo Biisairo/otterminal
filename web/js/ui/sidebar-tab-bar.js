@@ -7,7 +7,7 @@
  */
 class SidebarTabBar extends TabBar {
   constructor(app){
-    super({rootId:'sb-tabs',persistKey:SB_TAB_KEY});
+    super({rootId:'sb-tabs',persistKey:app.popout?.self?null:SB_TAB_KEY});
     this.app=app;
   }
 
@@ -45,6 +45,12 @@ class SidebarTabBar extends TabBar {
    * SLOT_TITLE_BOUNDARY_SRS FR-STB-3: 창 타입의 **보이는 이름**. 라벨의 출처는 서술자 하나다 (D-5).
    * `visible` 을 거치지 않는다 — 라벨은 그 탭이 지금 보이는지와 무관하다.
    */
+  paintTab(b,d){
+    if(d.id!==CHAT_TAB_ID||!this.app.popout) return;
+    const on=this.app.popout.holds(this.app.chat.window.chatWindow()),m=b.querySelector('.popout-mark');
+    if(on&&!m) b.appendChild(popoutMarkEl());
+    else if(!on&&m) m.remove();
+  }
   labelForWindow(w){
     const a=this.app;
     // FR-RTU-1: Git 창과 Repo 창이 같은 탭에 속한다. 옛 Git 창은 마이그레이션 전까지 남는다(FR-RTU-70).
@@ -104,6 +110,7 @@ class SidebarTabBar extends TabBar {
     // FR-EDT-8 + FR-RTU-1: Repo 창(과 남은 옛 Git 창)이 활성이면 탭도 `repo` 로 따라온다.
     if(a.git.isGitWin(w)||a.editor.isEditorWin(w)){this.select(REPO_TAB_ID,{silent:true});return}
     if(a.git.isChatWin(w)){this.select(CHAT_TAB_ID,{silent:true});return} // CHAT_WINDOW_SRS FR-CW-22
+    if(a.popout?.keepsTab(a.sbTab,moved)) return;
     if(a.sbTab===CHAT_TAB_ID){this.select('windows',{silent:true});return}
     if(a.sbTab===REPO_TAB_ID&&(a.editor.edWindows().length||a.git.gitWindow())) this.select('windows',{silent:true});
   }

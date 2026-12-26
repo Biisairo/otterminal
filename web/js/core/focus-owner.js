@@ -32,7 +32,7 @@ class FocusOwner extends Controller {
   // FR-WSL-12: `slot` 을 생략하면 포커스 슬롯이다 — 단일 슬롯 모드의 호출부 여덟
   // 자리가 한 글자도 바뀌지 않아야 한다.
   _focusWindow(windowId,slot,take){
-    if(!windowId) return;
+    if(!windowId||this.app.popout?.self) return;
     const si=(slot==null)?this.app.slot.slotFocused():slot;
     const cid=this.app.slot._slotIdentity(si);
     const held=this.app._windowFocusOwner[windowId];
@@ -190,6 +190,7 @@ class FocusOwner extends Controller {
    * 때문이다.
    */
   applyFocusOverlay(){
+    if(this.app.popout?.self) return false;
     let freed=false;
     for(const pn of document.querySelectorAll('.pn')){
       const slotEl=pn.closest?pn.closest('.slot'):null;

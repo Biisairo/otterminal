@@ -178,7 +178,7 @@ const SB_TAB_DEFS=[
     // FR-RTU-6: 헤더 배지는 두지 않는다 — 근거 없는 숫자를 남기지 않는다는
     // FR-GOB-13 의 판단이 그대로다. 개수는 행마다 붙는다.
     // FR-EDT-7: 탭을 고르면 콘텐츠 창까지 바뀐다.
-    onActivate:app=>{const w=app.editor.open.edActivateTarget();if(w)app.layout.switchWindow(w.id)},
+    onActivate:app=>{const w=app.editor.open.edActivateTarget();if(w&&!app.popout?.holdTab(REPO_TAB_ID,w))app.layout.switchWindow(w.id)},
     // FR-GOB-9: 들어간 순간 등록된 리포 전부를 관측한다. 다음 폴링(3초)을
     // 기다리면 사용자는 낡은 배지를 먼저 본다.
     //
@@ -238,6 +238,7 @@ const SB_TAB_DEFS=[
           title:why?e.path+' — '+why:e.path,
           active:!!w&&w.id===app.ws.activeWindow,
           cls,
+          popped:!!app.popout?.holds(w),
           /**
            * 배지는 서버의 마지막 관측값이다. 0 을 보일 이유는 없다 (FR-GIT-14).
            *
@@ -272,6 +273,7 @@ const SB_TAB_DEFS=[
           onRemove:pinned?null:(app=>app.editor.section.edRemove(e.path)),
           menu:(app,m)=>[
             {id:'open',label:t('sidebar.menu_open'),onClick:m.open},
+            ...(app.popout?.canOpen(w)?[{id:'popout',label:t('popout.open'),onClick:()=>app.popout.openWindow(app.editor.edWindowFor(e.path))}]:[]),
             {id:'copy-path',label:t('sidebar.menu_copy_path'),onClick:()=>ClipboardWriter.copyWithToast(e.path)},
             {sep:true},
             {id:'remove',label:t('sidebar.menu_remove_repo'),danger:true,

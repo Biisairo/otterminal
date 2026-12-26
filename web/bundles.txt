@@ -173,6 +173,8 @@ js/ui/renderer-chrome.js
 js/ui/renderer-layout.js
 js/ui/renderer-pane.js
 js/ui/renderer-pane-wire.js
+js/core/popout-link.js
+js/core/popout-controller.js
 js/core/app.js
 # 원격 커맨드 — 도구 묶음의 부품 `ToolCmd` 의 껍데기 (REFACTOR3_FE_APPCTL_SRS 9j, 옛 `app-cmd.js`). 본체는 [remote] 다(PERF 3.4.12.5).
 # 로드 시점에 `remote` 를 등록하므로 screens.js 뒤다.

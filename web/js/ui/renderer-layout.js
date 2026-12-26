@@ -326,7 +326,7 @@ Object.assign(Renderer.prototype, {
     if(!s||!s.layout){
       // 옛 트리가 남아 있으면 거둔다. Editor 창은 `_rEditorWin` 이 안내문을 놓았다.
       // CHAT_WINDOW_SRS FR-CW-4: 칸 없는 채팅 창은 빈 상태 한 줄이다.
-      if(!ed) this._placeLayout(host,app.git.isChatWin(s)?[this._rChatEmpty()]:[]);
+      if(!ed) this._placeLayout(host,app.git.isChatWin(s)?[this._rChatEmpty()]:!s&&app.popout?.gone()?[this._rPopoutGone()]:[]);
       return;
     }
     // 포커스 보정은 **포커스 슬롯에서만** 한다. 비포커스 슬롯의 창을 그린다고
@@ -399,6 +399,10 @@ Object.assign(Renderer.prototype, {
     return this._chatEmptyEl;
   },
 
+  _rPopoutGone(){
+    if(!this._popoutGoneEl) this._popoutGoneEl=domEl('div','ui-empty ui-empty-center popout-gone',t('popout.gone'));
+    return this._popoutGoneEl;
+  },
   _rEditorWin(s){
     const app=this.app, slot=this._rSlot||0;
     // FR-PDR-1: 골격은 창(과 칸)마다 하나다. 이것이 남아 있어야 `.ed-area` 안의

@@ -135,6 +135,7 @@ const APP_TESTING_NAMES = [
   'renderer.life.sleepers',
   // PERF M3 §3.4 (D-30): 화면 묶음을 싣는다 — 화면을 열기 전에 그 전역을 부르는 스펙이 먼저 기다린다.
   'loadScreen',
+  'popout.popoutLinked', 'popout.popoutCount',
 ];
 
 /**

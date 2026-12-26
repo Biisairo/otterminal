@@ -60,7 +60,8 @@ class App {
     this._edOff=false;  // /api/editors 가 실패하면 탭 자체를 숨긴다 (FR-EDT-120)
     this._lastEditorWindow=null; // Editor 탭이 돌아갈 창 (FR-EDT-7)
     // 사이드바 탭 (GIT_SIDEBAR_TABS_SRS §3.9.2). 활성 탭은 클라이언트의 것이다 (D-1).
-    this.sbTab=SidebarTabs.restore();
+    this.popout=new PopoutController(this);
+    this.sbTab=this.popout.self?(this.popout.self.kind===POPOUT_CHAT?CHAT_TAB_ID:REPO_TAB_ID):SidebarTabs.restore();
     this.sbBusy=false; // FR-SBT-14 ↔ 22 의 재진입 가드
     // 주제별 조정자 (REFACTOR3_FE_APPCTL_SRS FR-FEA-1). 생성자에서 선다 — 부팅의 `_settingsApply`(`main.js`)는
     // 설정창(`initModal`)보다 먼저 올 수 있고(순서 무관, QUALITY_FIX_SRS FR-QFX-9), 간선·판 확인의 복원은 구독이 열리자마자 온다.
@@ -109,6 +110,7 @@ class App {
   }
   /** 모바일이어야 하는가 — 표시 모드·폭·높이·포인터로 정한다. 실제 모드(`isMobile`)는 모바일 본체가 선 뒤에 이것을 따른다. */
   get wantsMobile(){
+    if(this.popout.self) return false;
     const m=this.displayMode;
     if(m==='mobile') return true;
     if(m==='desktop') return false;
@@ -172,7 +174,7 @@ class App {
       // FR-SFD-22: 여기서 세우는 창은 **화면을 위한 것**이다. 이 판이 디스크로
       // 나가면 사용자의 창·탭이 그것으로 덮인다 (`FE-2`, P0).
       this._bootFailed=true;
-      if(!this.ws.windows.length) await this.layout._mkWindow();
+      if(!this.popout.self&&!this.ws.windows.length) await this.layout._mkWindow();
     }
     this._initRestoreSession();
     // FR-WSL-2·7: 슬롯 복원은 activeWindow 복원 **뒤**다 — 포커스 슬롯의 창이
@@ -194,6 +196,7 @@ class App {
     this.wsSync.reload._initSoftReload();
     // FR-WSL-50: 슬롯 토글 버튼. 다른 `_init*` 과 같은 자리다 (방향 설정은 `DisplaySection`).
     this.slot.ops._initSlots();
+    this.popout.start();
   }
 
   // 부팅의 워크스페이스 채택 — 서버 스냅숏을 받아 정규화하고, 창이 없으면 세운다.
@@ -243,7 +246,7 @@ class App {
     // 가두지 않는다 (FR-CLS-2 와 같은 근거). **재조정보다 먼저** 한다: 창
     // 목록의 순서가 곧 사이드바의 순서이고, 사용자가 만든 적 없는 Editor 창이
     // 그 앞자리를 차지할 이유가 없다.
-    if(!this.git.plainWindows().length) await this.layout._mkWindow();
+    if(!this.popout.self&&!this.git.plainWindows().length) await this.layout._mkWindow();
     // FR-EDT-42·43: 재조정이 도는 첫 번째 자리. 워크스페이스가 비어 있어도
     // root 에디터 창은 있어야 한다 (FR-EDT-13).
     if(this.editor.sync._edReconcile()||sideWidthMoved) this.wsSave.save();
@@ -252,6 +255,7 @@ class App {
   // Restore per-window activeWindow from sessionStorage (survives refresh).
   // Only apply if the window still exists in the loaded workspace.
   _initRestoreSession(){
+    if(this.popout.self) this.layout.winState._activateWindow(null);
     const saved=PrefStore.session.get(STORE_KEYS.activeWindow);
     if(saved && this.ws.windows.some(s=>s.id===saved)){
       this.layout.winState._activateWindow(saved);
@@ -367,11 +371,12 @@ class App {
    * 키 입력마다 클로저 30여 개짜리 맵을 새로 만들었다.
    */
   executeAction(action){
+    if(this.popout.blocks(action)) return undefined;
     const map=this._actionMap||(this._actionMap=this._buildActionMap());
     return Object.hasOwn(map,action)?map[action]():undefined;
   }
 
-  hasAction(action){ return Object.hasOwn(this._actionMap||(this._actionMap=this._buildActionMap()),action) }
+  hasAction(action){ return !this.popout.blocks(action)&&Object.hasOwn(this._actionMap||(this._actionMap=this._buildActionMap()),action) }
 
   _buildActionMap(){
     const map={
@@ -459,7 +464,10 @@ class App {
   // FR-SVS-61: 미뤄 둔 그리기가 있으면 이 그리기가 그것을 대신한다 — 지연은
   // "클릭을 삼키지 않기" 위한 것이지 그리기를 빼먹기 위한 것이 아니다.
   // EDITOR_LIVE_RELOAD_SRS FR-ELR-66: 창·탭·사이드가 바뀌면 감시 집합도 바뀐다.
-  render(){ this._slotRenderPending=false; this.renderer.render(); this.agents.agentsRender(); this.editor.watch.edWatchSync(); this.focus.hl.focusHighlightSync(); this.focus.hl.attnFocusSync() }
+  render(){
+    this._slotRenderPending=false; this.renderer.render(); this.agents.agentsRender(); this.editor.watch.edWatchSync();
+    this.focus.hl.focusHighlightSync(); this.focus.hl.attnFocusSync(); this.popout.rendered();
+  }
 
 
   _bind(){ this.inputBinding.bind(); paletteBind(this) }

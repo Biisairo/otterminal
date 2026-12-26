@@ -373,7 +373,7 @@ class LayoutTabOps extends Controller {
    * 상태가 그대로면 아무것도 하지 않는다: 레일의 활성 탭 클릭(FR-SBC-18)이 이미
    * 펼쳐진 사이드바에 재적합을 걸 이유가 없다. 하는 일은 `SidebarPanel` 이 맡는다 (REFACTOR3_FE_BASE_SRS FR-FEB-24).
    */
-  setSidebarCollapsed(on){ this.sbPanel().setOpen(!on) }
+  setSidebarCollapsed(on){ if(this.app.popout?.self) return; this.sbPanel().setOpen(!on) }
 
   /** 메인 패널 (FR-FEB-24). 처음 부를 때 만든다 — 탭 줄(`SidebarTabBar`)을 든다. */
   sbPanel(){ return this.sidebarPanel||(this.sidebarPanel=new SidebarPanel(this.app)) }

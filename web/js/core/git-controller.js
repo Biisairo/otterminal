@@ -215,7 +215,7 @@ class GitController extends Controller {
    * 쓴다 — Git 창에는 열지 않는다 (FR-GIT-179).
    */
   async gitOpenTerminal(cwd){
-    if(!cwd) return;
+    if(!cwd||this.app.popout?.handTerminal(cwd)) return;
     const w=await this._gitPlainTarget(); if(!w) return;
     const rid=this._gitPaneOf(w);
     if(rid) await this.app.layout.tabAdd.addTab(rid,TAB_TYPE_TERMINAL,{cwd,windowId:w.id,name:pathBase(cwd)});

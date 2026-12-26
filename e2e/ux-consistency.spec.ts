@@ -241,7 +241,7 @@ test.describe('행 메뉴 (FR-UXC-10~17)', () => {
     await expect(fixed).toBeVisible({ timeout: 15000 });
     await fixed.click({ button: 'right' });
     await expect(page.locator(ROW_MENU)).toBeVisible();
-    expect(await menuIds(page)).toEqual(['open', 'copy-path', 'remove']);
+    expect(await menuIds(page)).toEqual(['open', 'popout', 'copy-path', 'remove']);
     const rm = menuItem(page, 'remove');
     await expect(rm).toHaveClass(/disabled/);
     await expect(rm).toHaveAttribute('title', /.+/);

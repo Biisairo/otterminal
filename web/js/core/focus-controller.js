@@ -163,6 +163,7 @@ class FocusController extends Controller {
       // UX_BATCH12_SRS FR-RTR-7: 닫힌 탭의 자리면 닫은 탭 목록으로 다시 열고 그리로 간다.
       if(!this._navAlive(p)) p=this.app.layout.reopen.tabReopenAt(p)||p;
       if(this.app.ws.activeWindow!==p.win) this.app.layout.switchWindow(p.win);
+      if(this.app.ws.activeWindow!==p.win) return;
       if(p.tab) this.app.layout.tabOps.switchTab(p.pane,p.tab);
       else this.setFocusState(p.pane);
       // FR-RTR-8·9: 커서를 실은 자리(점프)면 그 커서로 간다. 없으면 커서를 움직이지 않는다.

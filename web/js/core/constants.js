@@ -458,3 +458,6 @@ const TAB_MENU_CLOSE_RIGHT_NONE=t('core.tab_menu_close_right_none');
 // 로드맵 M7 `FUI-25`: 삭제의 인라인 확인 문구와 로드 실패 알림.
 const PRESET_DEL_Q=t('core.preset_del_q');
 const PRESET_LOAD_FAIL=t('core.preset_load_fail');
+const POPOUT_BEAT_MS=1000;
+const POPOUT_ACK_MS=2000;
+const POPOUT_RAISE_CHECK_MS=300;

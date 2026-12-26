@@ -399,6 +399,7 @@ class LayoutController extends Controller {
       if(this.app.isMobile && this.app.drawerOpen) this.app.mobile._toggleDrawer(false);
       return;
     }
+    if(this.app.popout?.handWindow(sid)) return;
     const cur=this.app.tool.life.aw();if(cur)cur.focusedPane=this.app.focused;
     // FR-GIT-185: Open File 이 돌아갈 창을 기억한다 — 규칙이 하나여야 "어디에
     // 열렸는지 모르겠다"가 없다 (O15).

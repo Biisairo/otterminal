@@ -38,6 +38,7 @@ class ToolCmd extends Controller {
    * 명령이 더 위험하고, 결과를 기다리던 호출자는 서버의 timeout 이 끝낸다(DC-RCR-3).
    */
   _execRemote(action, args){
+    if(this.app.popout?.skipsRemote(action)) return;
     if(!this._remoteQ&&this._execRemoteNow){ this._execRemoteNow(action,args); return }
     if(this._remoteQ){ this._remoteQ.push([action,args]); return }
     this._remoteQ=[[action,args]];

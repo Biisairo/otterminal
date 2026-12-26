@@ -224,7 +224,7 @@ class SidebarList extends ListView {
     return [r.name || '', r.title || '', r.cls || '', r.dotCls || '',
       r.active ? 1 : 0, r.attn ? 1 : 0, r.state || '', r.removable ? 1 : 0,
       b ? ((b.icon || '') + b.text + '' + (b.cls || '') + '' + (b.title || '')) : '',
-      c ? (c.text + '\x02' + c.color) : '',
+      c ? (c.text + '\x02' + c.color) : '', ...(r.popped ? ['popped'] : []),
     ].join('');
   }
 
@@ -262,6 +262,7 @@ class SidebarList extends ListView {
 
     // CLAUDE_ACCOUNTS_SRS FR-CAC-96: 계정 칩.
     if (r.chip) el.appendChild(claudeAcctChipEl(r.chip));
+    if (r.popped) el.appendChild(popoutMarkEl());
 
     if (r.badge) {
       const g = document.createElement('span');
