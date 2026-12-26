@@ -88,20 +88,26 @@ pub(crate) fn restore_sent(t: &mut Todo) {
 }
 
 pub(crate) fn mark_moved(t: &mut Todo, from: &str) {
-    for i in &t.items {
-        record(
-            &mut t.pending,
-            Change {
-                item: i.id.clone(),
-                kind: ChangeKind::Added,
-                title: i.title.clone(),
-                by: vec![from.to_owned()],
-            },
-        );
+    if t.items.is_empty() {
+        return;
     }
+    t.pending.retain(|c| c.kind != ChangeKind::HandedOver);
+    t.pending.insert(
+        0,
+        Change {
+            item: String::new(),
+            kind: ChangeKind::HandedOver,
+            title: String::new(),
+            by: vec![from.to_owned()],
+        },
+    );
 }
 
 pub(crate) fn record(log: &mut Vec<Change>, new: Change) {
+    if new.kind == ChangeKind::HandedOver {
+        log.push(new);
+        return;
+    }
     let Some(at) = log.iter().position(|c| c.item == new.item) else {
         log.push(new);
         return;

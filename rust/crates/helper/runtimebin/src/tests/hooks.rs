@@ -422,7 +422,12 @@ fn todo_nudge_speaks_when_rolled_and_list_is_empty() {
     for todos in [r#"{"items":[]}"#, r#"{"items":[{"state":"done"}]}"#] {
         let (out, asked) = nudge_run(7, todos, TOOL_USED);
         assert_eq!(asked, ["/api/todos?id=tool-1"]);
-        for want in ["todo_add", "otterctl todo add", "하나뿐이면", "PostToolUse"] {
+        for want in [
+            "todo_add",
+            "otterctl todo add",
+            "단계가 둘 이상",
+            "PostToolUse",
+        ] {
             assert!(out.contains(want), "{want}: {out}");
         }
     }
@@ -438,7 +443,6 @@ fn todo_nudge_asks_nothing_when_not_rolled() {
 
 #[test]
 fn todo_nudge_is_for_main_agent_tools_only() {
-    assert_eq!(nudge_run(0, r#"{"items":[]}"#, PROMPTED).0, "");
     assert_eq!(
         nudge_run(
             0,
@@ -447,6 +451,57 @@ fn todo_nudge_is_for_main_agent_tools_only() {
         ),
         (String::new(), Vec::new())
     );
+}
+
+#[test]
+fn a_prompt_with_an_empty_list_always_asks_to_write_first() {
+    for todos in [r#"{"items":[]}"#, r#"{"items":[{"state":"done"}]}"#] {
+        let (out, asked) = nudge_run(99, todos, PROMPTED);
+        assert_eq!(asked, ["/api/todos?id=tool-1"]);
+        for want in [
+            "todo_add",
+            "otterctl todo add",
+            "단계가 둘 이상",
+            "시작하기 전에",
+            "UserPromptSubmit",
+        ] {
+            assert!(out.contains(want), "{want}: {out}");
+        }
+    }
+}
+
+#[test]
+fn a_prompt_is_quiet_with_items_left_a_subagent_or_no_answer() {
+    for todos in [
+        r#"{"items":[{"id":"i1","title":"t","state":"doing"}]}"#,
+        r#"{"items":[{"id":"i1","title":"t","state":"todo"}]}"#,
+        r#"{"error":"x"}"#,
+        "not json",
+    ] {
+        assert_eq!(nudge_run(0, todos, PROMPTED).0, "", "{todos}");
+    }
+    let sub = r#"{"hook_event_name":"UserPromptSubmit","agent_id":"a922"}"#;
+    assert_eq!(
+        nudge_run(0, r#"{"items":[]}"#, sub),
+        (String::new(), Vec::new())
+    );
+    assert_eq!(nudge_run(99, r#"{"items":[]}"#, ANSWERED).0, "");
+}
+
+#[test]
+fn many_blocked_todos_are_named_up_to_a_limit() {
+    for (n, rest) in [(5, None), (6, Some("1건")), (20, Some("15건"))] {
+        let items: Vec<String> = (0..n)
+            .map(|i| format!(r#"{{"id":"i{i}","title":"t","state":"blocked"}}"#))
+            .collect();
+        let todos = format!(r#"{{"items":[{}]}}"#, items.join(","));
+        let (out, _) = nudge_run(99, &todos, PROMPTED);
+        assert_eq!(out.matches("(id=").count(), 5, "{out}");
+        assert_eq!(out.contains("그 밖에"), rest.is_some(), "{out}");
+        if let Some(rest) = rest {
+            assert!(out.contains(rest), "{out}");
+        }
+    }
 }
 
 const PROMPTED: &str = r#"{"hook_event_name":"UserPromptSubmit"}"#;
@@ -487,7 +542,6 @@ fn blocked_todos_are_quiet_without_an_answer() {
     }
     for todos in [
         r#"{"items":[{"id":"i1","title":"t","state":"doing"}]}"#,
-        r#"{"items":[]}"#,
         r#"{"error":"x"}"#,
         "not json",
     ] {

@@ -284,7 +284,9 @@ const TODO_BLOCKED: &str = "blocked";
 const PROMPT_EVENT: &str = "UserPromptSubmit";
 const ASK_TOOL: &str = "AskUserQuestion";
 const TODO_ANSWER_TEXT: &str = "[otterminal] 네 Todo 에 막힌 항목이 있다. 지금 받은 글이 그 항목이 기다리던 답이면, 일을 시작하기 전에 그 항목을 doing 으로 고친다. 더 할 일이 없으면 done 으로 고친다. 답이 아니면 그대로 둔다.";
-const TODO_NUDGE_TEXT: &str = "[otterminal] 할 일 목록(Todo)에 남은 항목이 없다. 할 일이 둘 이상이면 지금 `todo_add` 도구(없으면 `otterctl todo add`)로 모두 적고, 하고 있는 것을 doing 으로 고친 뒤 이어서 한다. 할 일이 하나뿐이면 적지 않고 그대로 한다.";
+const TODO_NUDGE_TEXT: &str = "[otterminal] 할 일 목록(Todo)에 남은 항목이 없다. 지금 하는 일의 단계가 둘 이상이면(조사 · 스펙 · 테스트 · 구현 · 검증도 저마다 한 단계다) 다음 도구를 쓰기 전에 `todo_add` 도구(없으면 `otterctl todo add`)로 남은 단계를 모두 적고, 하고 있는 것을 doing 으로 고친 뒤 이어서 한다. 질문에 답만 하거나 한 번에 끝나는 일이면 적지 않는다.";
+const TODO_PROMPT_TEXT: &str = "[otterminal] 할 일 목록(Todo)이 비어 있다. 받은 일의 단계가 둘 이상이면(조사 · 스펙 · 테스트 · 구현 · 검증도 저마다 한 단계다) 시작하기 전에 `todo_add` 도구(없으면 `otterctl todo add`)로 모두 적고, 하나씩 doing 과 done 으로 고치며 한다. 질문에 답만 하거나 한 번에 끝나는 일이면 적지 않는다.";
+const TODO_ANSWER_MAX: usize = 5;
 
 /// 서버의 맥락 판정이다 (`GET /api/tools/migration-advice`).
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -318,11 +320,13 @@ pub(crate) fn run_otterctl_ctx_hook(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let rolled = input.hook_event_name == TODO_NUDGE_EVENT
         && input.agent_id.is_empty()
         && env.roll_pct() < TODO_NUDGE_PCT;
-    let answered = input.agent_id.is_empty()
-        && (input.hook_event_name == PROMPT_EVENT
-            || input.hook_event_name == TODO_NUDGE_EVENT && input.tool_name == ASK_TOOL);
+    let prompted = input.agent_id.is_empty() && input.hook_event_name == PROMPT_EVENT;
+    let answered = prompted
+        || input.agent_id.is_empty()
+            && input.hook_event_name == TODO_NUDGE_EVENT
+            && input.tool_name == ASK_TOOL;
     let (advice, nudge, unread) = std::thread::scope(|s| {
-        let nudge = s.spawn(|| todo_text(env, &tool, rolled, answered));
+        let nudge = s.spawn(|| todo_text(env, &tool, rolled, prompted, answered));
         let unread = s.spawn(|| chat_unread_text(&home, &input.session_id));
         let advice = ctx_advice_text(&fetch_ctx_advice(env, &tool));
         (
@@ -350,15 +354,20 @@ pub(crate) fn run_otterctl_chat_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 
     0
 }
 
-fn todo_text(env: &Env, tool: &str, rolled: bool, answered: bool) -> String {
+fn todo_text(env: &Env, tool: &str, rolled: bool, prompted: bool, answered: bool) -> String {
     if !rolled && !answered {
         return String::new();
     }
     let Some(items) = todo_items(env, tool) else {
         return String::new();
     };
-    if rolled && items.iter().all(|i| i.state == TODO_DONE) {
-        return TODO_NUDGE_TEXT.to_owned();
+    if items.iter().all(|i| i.state == TODO_DONE) {
+        let text = match (prompted, rolled) {
+            (true, _) => TODO_PROMPT_TEXT,
+            (false, true) => TODO_NUDGE_TEXT,
+            (false, false) => "",
+        };
+        return text.to_owned();
     }
     let waiting: Vec<String> = items
         .iter()
@@ -369,7 +378,13 @@ fn todo_text(env: &Env, tool: &str, rolled: bool, answered: bool) -> String {
     if waiting.is_empty() {
         return String::new();
     }
-    format!("{TODO_ANSWER_TEXT}\n{}", waiting.join("\n"))
+    let rest = waiting.len().saturating_sub(TODO_ANSWER_MAX);
+    let lines: Vec<String> = waiting
+        .into_iter()
+        .take(TODO_ANSWER_MAX)
+        .chain((rest > 0).then(|| format!("- 그 밖에 {rest}건")))
+        .collect();
+    format!("{TODO_ANSWER_TEXT}\n{}", lines.join("\n"))
 }
 
 fn todo_items(env: &Env, tool: &str) -> Option<Vec<TodoState>> {

@@ -68,6 +68,7 @@ pub enum ChangeKind {
     Edited,
     Moved,
     Removed,
+    HandedOver,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

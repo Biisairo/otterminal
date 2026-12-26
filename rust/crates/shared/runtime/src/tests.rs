@@ -639,6 +639,8 @@ fn agent_docs_lead_to_todo() {
     };
     let memory = read("agentmemory/CLAUDE.md");
     assert!(part(memory, "## 먼저 할 일", "\n## ").contains("todo_add"));
+    assert!(part(memory, "## 먼저 할 일", "\n## ").contains("단계가 둘 이상"));
+    assert!(part(memory, "## 이럴 때 이렇게 쓴다", "\n## ").contains("승인"));
     assert!(part(memory, "## 이럴 때 이렇게 쓴다", "\n## ").contains("todo_add"));
     let migration = read("agentplugin/commands/migration.md");
     assert!(part(migration, "### 2. ", "### 3. ").contains("otterctl todo add"));
