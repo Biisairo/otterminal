@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
 import { CONSTANTS, load, fakeClock, TERM_PANE } from './harness.mjs';
+
+const VIEW = 'ui/term-history-view.js';
 
 /**
  * PERF M2 §2.7 위로 스크롤 받기 (FR-TRM-5, D-20) — `TermHistory`.
@@ -55,8 +60,8 @@ function fakeView() {
   };
 }
 
-function pane(rows) {
-  const ctx = load(['core/i18n.js', 'i18n/ko.js', ...CONSTANTS, 'core/settings-schema.js', 'core/settings-state.js', 'core/timer-hub.js', 'ui/clipboard.js', 'ui/term-clipboard.js', ...TERM_PANE], {
+function pane(rows, parts = TERM_PANE) {
+  const ctx = load(['core/i18n.js', 'i18n/ko.js', 'i18n/uiact.ko.js', ...CONSTANTS, 'core/settings-schema.js', 'core/settings-state.js', 'core/timer-hub.js', 'ui/clipboard.js', 'ui/term-clipboard.js', ...parts], {
     clock: fakeClock(),
     globals: { location: { protocol: 'http:', host: 'h' } },
     expose: ['TerminalTool', 'Screens', 'OP', 'TERM_MUX', 'SEQ_FLAG_FULL', 'SEQ_FLAG_SNAP', 'TERM_HISTORY_CHUNK'],
@@ -73,6 +78,23 @@ function pane(rows) {
   ch.hello();
   p.wake();
   return { ctx, p, ch, views };
+}
+
+function unloaded(rows) {
+  const o = pane(rows, TERM_PANE.filter((f) => f !== VIEW));
+  const src = readFileSync(new URL('../' + VIEW, import.meta.url), 'utf8');
+  const loads = [];
+  o.ctx.Screens._ready.delete('uiact');
+  o.ctx.Screens.load = (name) => new Promise((res, rej) => { loads.push({ name, res, rej }) });
+  const tick = () => new Promise((r) => { setImmediate(r) });
+  const land = () => {
+    new vm.Script(src).runInContext(o.ctx);
+    o.p.history._makeView = () => { const v = fakeView(); o.views.push(v); return v };
+    for (const l of loads) l.res();
+    return tick();
+  };
+  const fail = () => { for (const l of loads.splice(0)) l.rej(new Error('offline')); return tick() };
+  return { ...o, loads, land, fail };
 }
 
 function snapSeq(ctx, firstLine) {
@@ -279,4 +301,77 @@ test('FR-UQF-24: 끝난 터미널은 덮개를 걷지 않고 잠들지도 않는
   p._onWsReady();
   p.sleep();
   assert.deepEqual([hides, resets], [0, 0]);
+});
+
+test('묶음이 실리기 전의 휠은 사라지지 않는다 — 실린 뒤 한 번 묻고 연다', async () => {
+  const { ctx, p, ch, views, loads, land } = unloaded(rows('L100', '$ '));
+  p._onOp(snapSeq(ctx, 100));
+  p.history.onUp();
+  p.history.onUp();
+  assert.deepEqual([...new Set(loads.map((l) => l.name))], ['uiact']);
+  assert.equal(asks(ch).length, 0);
+  await land();
+  assert.deepEqual(asks(ch).map((m) => m.before), [101]);
+  answer(ch, p, { from: 98, top: 0, lines: ['L98', 'L99', 'L100'] });
+  assert.equal(views.length, 1);
+});
+
+test('묶음이 실리기 전의 Shift+PageUp 도 실린 뒤 연다', async () => {
+  const { ctx, p, ch, land } = unloaded(rows('L100', '$ '));
+  p._onOp(snapSeq(ctx, 100));
+  assert.equal(p.history.onKey({ type: 'keydown', key: 'PageUp', shiftKey: true }), false);
+  p.history.onKey({ type: 'keydown', key: 'Shift' });
+  await land();
+  assert.deepEqual(asks(ch).map((m) => m.before), [101]);
+});
+
+test('묶음이 실리기 전에 고른 검색 결과는 그 줄로 열고, 겹친 휠이 가로채지 않는다', async () => {
+  for (const wheelFirst of [true, false]) {
+    const { ctx, p, ch, land } = unloaded(rows('L100', '$ '));
+    p._onOp(snapSeq(ctx, 100));
+    if (wheelFirst) p.history.onUp();
+    p.openHistoryAt(40);
+    if (!wheelFirst) p.history.onUp();
+    await land();
+    assert.deepEqual(asks(ch).map((m) => m.before), [42]);
+  }
+});
+
+test('묶음을 기다리는 동안 입력하거나 잠들거나 칸이 닫히면 열지 않는다', async () => {
+  for (const stop of [(p) => p.history.onKey({ type: 'keydown', key: 'e' }), (p) => p.sleep(), (p) => { p.term = null }]) {
+    const { ctx, p, ch, land } = unloaded(rows('L100', '$ '));
+    p._onOp(snapSeq(ctx, 100));
+    p.history.onUp();
+    stop(p);
+    const opens = ch.sent.length;
+    await land();
+    assert.equal(asks(ch).length, 0);
+    assert.equal(ch.sent.length, opens);
+    assert.equal(p.history.want, -1);
+  }
+});
+
+test('묶음을 받지 못하면 다음 손짓이 다시 싣는다', async () => {
+  const { ctx, p, ch, loads, land, fail } = unloaded(rows('L100', '$ '));
+  p._onOp(snapSeq(ctx, 100));
+  p.history.onUp();
+  await fail();
+  assert.equal(loads.length, 0);
+  p.history.onUp();
+  assert.equal(loads.length, 1);
+  await land();
+  assert.equal(asks(ch).length, 1);
+});
+
+test('묶음 없이도 번호 세기·잠들기·키는 돈다', () => {
+  const { ctx, p, loads } = unloaded(rows('L9', '$ '));
+  p._onOp(snapSeq(ctx, 9));
+  p.history.track();
+  assert.equal(p.history.topNo(), 9);
+  assert.equal(p.history.onKey({ type: 'keydown', key: 'Escape' }), false);
+  p.sleep();
+  p.wake();
+  p._onOp(snapSeq(ctx, 11));
+  assert.equal(p.history.topNo(), 11);
+  assert.equal(loads.length, 0);
 });

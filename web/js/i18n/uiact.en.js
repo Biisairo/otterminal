@@ -16,6 +16,7 @@ I18N.register('en', {
   'core.term_menu_paste_no': 'This browser cannot read the clipboard — use Ctrl/Cmd+V',
   'core.term_menu_select_all': 'Select all',
   'core.term_upload_what': 'Upload',
+  'term.history_banner': 'Viewing earlier history · Esc or scroll to the bottom to return',
   'term.menu_clear': 'Clear screen',
   'term.clear_busy': 'Cannot clear now — quit the full-screen program and try again',
   'term.clear_fail': 'Could not clear the screen — check the connection. After an update, restart the daemon',

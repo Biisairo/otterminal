@@ -263,7 +263,7 @@ class CmdMarks {
   move(d){
     const {term,history}=this.pane;
     if(!term||term.buffer.active.type!=='normal') return;
-    history._close(false);
+    if(history.view) history._close(false);
     const all=[...this.items].filter(it=>it.mark).sort((a,b)=>a.at.line-b.at.line);
     if(!all.length){ Toast.show(t('cmdmark.none'),'',TOAST_MS); return }
     const from=this._here();

@@ -17,6 +17,7 @@ I18N.register('ko', {
   'core.term_menu_paste_no': '이 브라우저에서는 클립보드를 읽을 수 없습니다 — Ctrl/Cmd+V 를 쓰세요',
   'core.term_menu_select_all': '모두 선택',
   'core.term_upload_what': '업로드',
+  'term.history_banner': '이전 기록 보는 중 · Esc 또는 맨 아래로 내리면 돌아갑니다',
   'term.menu_clear': '화면 지우기',
   'term.clear_busy': '지금은 지울 수 없습니다 — 전체 화면 프로그램을 끝낸 뒤 다시 하세요',
   'term.clear_fail': '화면을 지우지 못했습니다 — 연결을 확인하세요. 업데이트한 뒤라면 데몬을 다시 시작하세요',

@@ -135,6 +135,26 @@ test.describe('기록 보기', () => {
     expect(await historyOpen(page)).toBe(true);
   });
 
+  test('묶음이 늦게 와도 처음 올린 휠은 사라지지 않는다', async ({ page, request }) => {
+    let release = () => {};
+    const gate = new Promise<void>((r) => { release = r });
+    let asked = 0;
+    await page.route('**/b/uiact.js*', async (route) => { asked++; await gate; await route.continue() });
+    await start(page);
+    await run(page, request, FILL);
+    await over(page);
+    await expect.poll(async () => {
+      await page.mouse.wheel(0, -20000);
+      return pane(page, 'p => p.term.buffer.active.viewportY');
+    }, { timeout: 20000 }).toBe(0);
+    await page.mouse.wheel(0, -200);
+    await expect.poll(() => pane(page, 'p => !!p.history.gest')).toBe(true);
+    expect(asked).toBe(1);
+    expect(await historyOpen(page)).toBe(false);
+    release();
+    await expect.poll(() => historyOpen(page), { timeout: 10000 }).toBe(true);
+  });
+
   async function dragView(page: Page) {
     const b = (await page.locator('.tp-hist .xterm-screen').boundingBox())!;
     await page.mouse.move(b.x + 2, b.y + 40);

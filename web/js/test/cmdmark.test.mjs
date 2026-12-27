@@ -225,6 +225,7 @@ test('화면이 움직이지 않아도 이동은 다음 표식으로 간다 (FR-
   answers.push(answer(mark(0, 'done', { start: { line: 0, col: 0 } }), mark(1, 'done', { start: { line: 1, col: 0 } })));
   p.history.base(0, true);
   await settle();
+  p.history._close = undefined;
   p.marks.move(-1);
   assert.equal(p.marks.cur.mark.id, 1);
   p.marks.move(-1);
