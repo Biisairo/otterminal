@@ -131,9 +131,15 @@ test.describe('UI 개정 — 컨트롤 치수 (FR-GIT-195~199)', () => {
 
     // 토큰이 실제로 그 값이다.
     const tok = await page.evaluate(() => {
-      const cs = getComputedStyle(document.documentElement);
-      return ['--git-hit', '--git-btn-h', '--git-row-min']
-        .map((n) => parseFloat(cs.getPropertyValue(n)));
+      const probe = document.createElement('div');
+      probe.style.position = 'absolute';
+      document.body.appendChild(probe);
+      const got = ['--git-hit', '--git-btn-h', '--git-row-min'].map((n) => {
+        probe.style.height = `var(${n})`;
+        return probe.getBoundingClientRect().height;
+      });
+      probe.remove();
+      return got;
     });
     expect(tok).toEqual([si, si, si]);
 

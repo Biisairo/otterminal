@@ -33,6 +33,7 @@
 | git-work | 30건 완료 | `a5bfce4f` |
 | chat-popup | 25건 완료 | `bfa017a1` |
 | settings | 31건 완료. 합친 뒤 드러난 분할 단추의 영어 이름도 고쳤다(FR-UQF-234) | `ddbf7b17`, `e5b1828c` |
+| mobile (2차) | 19건 완료(207 은 agents 몫) | `0a20ab885` |
 | 부팅 JS 줄이기 | Claude 계정 화면을 지연 묶음 `cacct` 로 옮겼다. ko 1,160,120 → 1,140,647 B | `3951bafc` |
 
 병합본에서 잰 것:
@@ -50,7 +51,9 @@
 | 단위 | settings 를 합친 뒤 | 2,395건 중 2,394 통과 · 0 실패 · 1 건너뜀 |
 | settings 가 바꾼 Rust crate 9개의 시험 | settings 를 합친 뒤 | 1,550 통과 · 0 실패 |
 | e2e — settings 와 크기 토큰에 걸리는 65개 스펙 | `ddbf7b17` | 655 통과 · 3 실패 · 1 흔들림 · 3 건너뜀. 네 건은 고친 뒤 그 스펙을 다시 돌려 통과했다 |
-| 부팅 JS | settings 를 합친 뒤 | ko 1,140,693 B · en 1,130,570 B |
+| 단위 | mobile 을 합친 뒤 | 2,399건 중 2,398 통과 · 0 실패 · 1 건너뜀 |
+| e2e — 모바일·터치·Git 기록·커밋·설정 55개 스펙 | mobile 을 합친 뒤 | 570 통과 · 0 실패 |
+| 부팅 JS | mobile 을 합친 뒤 | ko 1,141,005 B |
 
 e2e 전량과 `check-cross` 는 아직 한 번도 돌리지 않았다.
 
@@ -72,6 +75,9 @@ e2e 전량과 `check-cross` 는 아직 한 번도 돌리지 않았다.
 - mac 의 터미널 찾기는 `Cmd+F` 만이다. `Ctrl+F` 는 셸로 간다
 - 충돌 행의 `Ours`·`Theirs` 가 `…` 메뉴로 갔다
 - 채팅 초안을 메인과 팝업이 함께 쓴다(FR-SPU-43 을 고쳤다)
+- 숫자 설정은 Enter 를 누르거나 칸을 떠날 때 적용된다. F1~F12 가 아닌 단축키에는 Ctrl·Alt·Meta 가 있어야 한다
+- 720px 보다 좁은 모바일 Diff 에는 `나란히`·`통합` 단추가 없다(FR-UQF-222). 앞선 결정 D-2·D-29("남긴다")와 다르다. D-UQF-4 에 따라 요구사항 쪽을 따랐다
+- 터치 태블릿의 데스크톱 화면에 키바와 큰 단추가 선다(FR-UQF-216). 실기기에서는 재지 못했다
 
 ## 3. 병합하는 법
 
@@ -109,6 +115,14 @@ e2e 전량과 `check-cross` 는 아직 한 번도 돌리지 않았다.
 - 지시문에 더할 것: 부팅 JS 여유는 약 10.8 KB(ko 1,140,693 B)이고 다섯이 나눠 쓴다. **주석을 새로 쓰지 말라는 규칙을 어기면 돌려보낸다.**
 - 맡기는 법: `git worktree add -b fix/uxqa-<영역>` → `cp -cR ~/personal/otterminal/node_modules <worktree>/node_modules` → `otterctl todo add` → `otterctl todo delegate <id> --rev <N> --cwd <worktree>`. 새 탭은 신뢰 확인 없이 바로 시작했다.
 - 에이전트는 맥락이 차면 스스로 다음 세션에 넘긴다. 탭 uuid 가 바뀌므로 메시지를 보내기 전에 Todo 항목의 assignee 로 다시 찾는다.
+
+**mobile 을 합치고 남은 확인**
+
+- editor 를 합친 뒤: 뒤로 가기로 시트를 닫을 때 떠날지 묻지 않는지 본다(FR-UQF-213 과 48).
+- agents 를 합친 뒤: `features.md`·`docs/manual/09-mobile.md` 의 에이전트 시트 설명이 FR-UQF-207 의 화면과 맞는지 본다. 모양이 바뀌었으면 `BIN=<바이너리> scripts/shots/manual.sh -g "09 휴대폰"` 으로 그림을 다시 찍는다. `features.md` 의 작업 패널 탭 수(둘 → 셋)도 고친다.
+- 6절의 재실행에서 본다: 데스크톱 돋보기가 채팅·변경 화면에서 터미널 찾기로 가는지, 끊김 덮개(`.tp-overlay`)가 모바일 시트 위에 보이는지.
+
+settings 를 합친 뒤 `git-ui-metrics` V103 과 `editor-ops` W2 가 낡아 실패했다. 통합 쪽에서 고쳤다. 다른 영역의 보고에 이 둘이 실패로 나오면 이미 고친 것이다.
 
 ## 6. 검증
 
