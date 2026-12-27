@@ -32,7 +32,7 @@
 | FR-UQF-43 | F-terminal-28 | S4 | 백그라운드 작업 완료 알림 뒤의 명령 표식이 엉뚱한 줄에 선다 | 명령이 시작될 때(C) 프롬프트 줄을 다시 찾는다 | e2e `uxqa-terminal`, 단위 `cmdmark`, Rust `termstate` marks_tests·`toolhub` shell_marks | 완료 |
 | FR-UQF-44 | F-terminal-29 | S4 | 창을 키운 뒤 탭을 숨겼다 보면 아래가 비어 있다 | 키울 때 기록에서 행을 채우게 맞춘다 | e2e `uxqa-terminal`, Rust `termstate` compact_tests·`linestore` | 완료 |
 | FR-UQF-45 | F-terminal-30 | S4 | 1MiB 를 넘는 OSC 52 복사가 조용히 버려진다 | 너무 커서 복사하지 못했다고 알린다 | e2e `uxqa-terminal` | 완료 |
-| FR-UQF-46 | F-terminal-31 | S4 | 가족 이모지와 변형 선택자 이모지의 폭이 어긋난다 | unicode-graphemes 애드온을 검토한다. 셸·데몬의 폭 계산과 함께 맞춰야 한다 | — | 보류: alacritty 와 zsh 는 글자마다 폭을 센다(가족 이모지는 8칸). 브라우저만 unicode-graphemes 로 바꾸면 커서 자리가 데몬·셸과 어긋난다. 셋을 함께 바꾸는 결정이 먼저다 |
+| FR-UQF-46 | F-terminal-31 | S4 | 가족 이모지와 변형 선택자 이모지의 폭이 어긋난다 | unicode-graphemes 애드온을 검토한다. 셸·데몬의 폭 계산과 함께 맞춰야 한다 | — | 하지 않음(D-UQF-7): alacritty 와 zsh 는 글자마다 폭을 센다(가족 이모지는 8칸). 브라우저만 unicode-graphemes 로 바꾸면 커서 자리가 데몬·셸과 어긋난다. 셋을 함께 바꾸지 않기로 했다 |
 
 ## 동작 변경 기록
 
