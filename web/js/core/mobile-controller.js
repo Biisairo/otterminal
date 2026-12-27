@@ -207,8 +207,7 @@ class MobileController extends MobileShell {
     for(const k of keybarResolve(keybarCfg)) if(this.app.isMobile||!k.act) bar.appendChild(this._mkbButton(k));
   }
 
-  // FR-MTI-15~17: sticky 수식은 TerminalTool 한 곳에서 읽는다 — 키바 경로와
-  // 키보드 경로가 서로 다른 수식을 쓰면 어느 쪽도 신뢰할 수 없다.
+  // FR-MTI-15~17: sticky 수식의 소비는 TerminalTool 한 곳에서 한다. 커서 키만 소비 전의 수식을 읽어 순서열에 싣는다.
   _mkbSend(k){
     const p=this.app.tool.search.focusedTerminal();
     if(!p) return;

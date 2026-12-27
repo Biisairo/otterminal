@@ -5,9 +5,9 @@
  * 함수(keybar.js)는 라이브러리 묶음 `keybar` 다(설정 ▸ Terminal 도 쓴다). App 은 처음에 이 껍데기를 `mobile` 로 든다.
  * 껍데기는 렌더러·상태 바·main 이 부르는 이름에 **데스크톱의 답**을 낸다.
  *
- * 모바일이어야 하면(`app.wantsMobile`) 묶음을 싣고 `app.mobile` 을 본체로 바꾼다. 계기는 셋이다 — 부팅(`app.init` 이 첫 렌더
+ * 모바일이어야 하거나(`app.wantsMobile`) 키바가 설 태블릿이면(`touchKeys`) 묶음을 싣고 `app.mobile` 을 본체로 바꾼다. 계기는 셋이다 — 부팅(`app.init` 이 첫 렌더
  * 앞에서 기다린다), resize, 렌더(설정의 표시 모드 바꿈). 본체가 서기 전에는 `app.isMobile` 이 거짓이다 — 화면 전체가 한 판으로
- * 데스크톱에 남았다가 본체가 서면 함께 모바일이 된다.
+ * 데스크톱에 남았다가 본체가 서면 함께 모바일이 된다. 태블릿은 본체가 서도 데스크톱이다.
  *
  * 본체는 이 클래스를 잇는다. 모드와 무관한 `_scheduleFit`·`mobilePaneCount`·`mobileOnSide` 는 여기 한 벌이다.
  */
@@ -27,12 +27,12 @@ class MobileShell extends Controller {
   /** 본체가 섰는가. */
   get loaded(){ return false }
 
-  /** 모바일이어야 하면 본체를 싣는다. 실패는 기록만 하고 데스크톱에 남는다 — 등록부가 실패를 기억하지 않으므로 다음 계기가 다시 시도한다. */
   get touchKeys(){
     const a=this.app;
     return !a.wantsMobile&&!a.popout?.self&&a.displayMode==='auto'&&!!window.matchMedia?.('(pointer:coarse)').matches;
   }
 
+  /** 모바일이거나 키바가 설 태블릿(`touchKeys`)이면 본체를 싣는다. 실패는 기록만 하고 데스크톱에 남는다 — 등록부가 실패를 기억하지 않으므로 다음 계기가 다시 시도한다. */
   loadIfWanted(){
     if(this.loaded||!(this.app.wantsMobile||this.touchKeys)) return Promise.resolve();
     return this._load().catch(e=>ErrorLog.push('mobile',(e&&e.message)||e));
