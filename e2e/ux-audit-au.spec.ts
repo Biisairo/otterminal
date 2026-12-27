@@ -523,21 +523,32 @@ test('AU-09: 팔레트 — 빈 입력은 도움말 줄, > 는 명령 전부, 넘
   expect(await more.evaluate((e) => e.classList.contains('cpl-row'))).toBe(false);
 });
 
-test('AU-14: 1100px 미만에서 작업 패널은 작업 영역을 밀지 않고 덮어 연다 — 넓으면 종전대로 나란히', async ({ page }) => {
+test('AU-14 (FR-UXC-60 개정): 좁은 창에서도 작업 패널은 작업 영역을 밀고, 손잡이로 폭을 바꾼다', async ({ page }) => {
   const areaW = () => page.evaluate(() => document.getElementById('area')!.getBoundingClientRect().width);
   const toggle = () => page.evaluate(() => (window as any).app.testing.agentsToggle());
-  await page.setViewportSize({ width: 900, height: 640 });
-  await waitForInit(page, { mode: 'desktop' });
   const ag = page.locator('#agents-panel');
-  if (await ag.evaluate((e) => e.classList.contains('open'))) await toggle();
-  await expect(ag).not.toHaveClass(/\bopen\b/);
-  const before = await areaW();
-  await toggle();
-  await expect(ag).toHaveClass(/\bopen\b/);
-  await expect.poll(areaW).toBeGreaterThanOrEqual(before - 0.5);
-  const r = await ag.evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width } });
-  expect(r.r).toBeLessThanOrEqual(900.5);
-  expect(r.w).toBeGreaterThan(200);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(async () => (await areaW()) + r.w).toBeLessThanOrEqual(1440 - 100);
+  const box = () => ag.evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width } });
+  await page.setViewportSize({ width: 1080, height: 1500 });
+  await waitForInit(page, { mode: 'desktop' });
+  for (const width of [1080, 900]) {
+    await page.setViewportSize({ width, height: 1500 });
+    if (await ag.evaluate((e) => e.classList.contains('open'))) await toggle();
+    await expect(ag).not.toHaveClass(/\bopen\b/);
+    const before = await areaW(), rail = (await box()).w;
+    await toggle();
+    await expect(ag).toHaveClass(/\bopen\b/);
+    const open = await box();
+    expect(open.r).toBeLessThanOrEqual(width + 0.5);
+    await expect.poll(async () => Math.abs(before - (await areaW()) - (open.w - rail))).toBeLessThan(2);
+    const areaR = await page.evaluate(() => document.getElementById('area')!.getBoundingClientRect().right);
+    expect(areaR).toBeLessThanOrEqual(open.l + 1);
+    const h = (await page.locator('#agents-handle').boundingBox())!;
+    const y = 700;
+    await page.mouse.move(h.x + h.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(h.x - 60, y, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await box()).w - open.w).toBeGreaterThan(40);
+    await page.evaluate((w) => document.documentElement.style.setProperty('--ag-w', w + 'px'), open.w);
+  }
 });
