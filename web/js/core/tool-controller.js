@@ -455,7 +455,7 @@ class ToolController extends Controller {
    * 마크업을 문자열로 잇지 않는 것도 같은 이유다 (`scripts/check-html.sh`).
    * `msg` 는 도구 이름을 담고, 도구 이름은 터미널이 정한다.
    */
-  _confirmClose(msg, opts = {}){
+  async _confirmClose(msg, opts = {}){
     // 순서는 종전 그대로다 — 백그라운드·저장이 앞, 닫기·취소가 뒤.
     const actions=[];
     if(opts.bgBtn) actions.push({label:opts.bgLabel||t('core.to_background'),kind:'primary',cls:'confirm-bg',tip:TIP_CLOSE_BG,value:'background'});
@@ -477,6 +477,12 @@ class ToolController extends Controller {
     // FR-KIT-24·25: 머리가 없는 상자라 이름은 본문(`.confirm-msg`)이 준다.
     // FR-PDA-2: `Enter` 는 가로채지 않는다 — 포커스된 버튼을 누르는 브라우저
     // 기본 동작이 곧 이 규약이다 (POPUP_DEFAULT_ACTION_SRS D-1). `Esc`·바깥 클릭은 취소다.
-    return UIKit.ask({msg,actions,escValue:false});
+    const body=opts.tools&&await this._closeBody(msg,opts.tools).catch(()=>null);
+    return UIKit.ask({msg,body,labelledBy:body,actions,escValue:false});
+  }
+
+  async _closeBody(msg,toolIds){
+    await Screens.load('uiact');
+    return closeDetailBody(this.app,msg,toolIds);
   }
 }

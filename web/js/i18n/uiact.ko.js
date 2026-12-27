@@ -5,6 +5,9 @@
  * 키의 소속과 ko·en 일치는 `scripts/check-i18n.mjs` 가 지킨다.
  */
 I18N.register('ko', {
+  'close.todo_left': '남은 할 일 {n}개',
+  'close.more': '외 {n}개',
+  'close.loss': '닫으면 실행 중인 {n}개가 끝납니다. 백그라운드로 보내면 계속 돕니다.',
   // ── attn ──
   'attn.clear_all': '모두 제거',
   'attn.reason_idle': '작업 멈춤',

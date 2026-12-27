@@ -42,7 +42,7 @@ test('FR-UN2-C3-1: :root 의 --on-accent 는 기본 테마의 파생값이다', 
 });
 
 test('FR-UN2-C3-1: 대화상자의 주 단추는 강조색으로 채우고 글자는 --on-accent 다', () => {
-  const r = rule('.ui-modal-foot .ui-btn-primary:not(:disabled)');
+  const r = rule('.ui-modal-foot .ui-btn-primary:not(:disabled):not(.confirm-bg)');
   assert.match(r, /background:var\(--accent\)/);
   assert.match(r, /border-color:var\(--accent\)/);
   assert.match(r, /color:var\(--on-accent\)/);

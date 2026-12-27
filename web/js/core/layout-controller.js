@@ -270,7 +270,7 @@ class LayoutController extends Controller {
     const asked=busy.length>0;
     if(asked&&!opts.force){
       const r=await this.app.tool._confirmClose(t('core.q_close_window'),
-        {bgBtn:true,bgLabel:t('core.bg_running_only')});
+        {bgBtn:true,bgLabel:t('core.bg_running_only'),tools:busy});
       if(!r) return null;
       if(r==='background') for(const pid of busy) keep.add(pid);
     }else if(asked&&opts.keepTool){
