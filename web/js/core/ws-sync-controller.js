@@ -13,6 +13,7 @@ class WsSyncController extends Controller {
   constructor(app){
     super(app);
     this.reload=new SoftReload(app);
+    this.autoNames=new Map();
   }
 
   /**
@@ -406,6 +407,7 @@ class WsSyncController extends Controller {
     // FR-OPL-14: 판정의 목록은 위에서 스냅샷으로 갈아 끼운 것이다(FR-EDT-20·43).
     const edWant=new Set(this.app.editor.edOn()?this.app.editor.edRoots():[]);
     if(!mergeUnseenLayout(this.app.ws.windows,sv.windows,seenBefore,this.app.editor.edOn()?(r=>edWant.has(r)):null)) return false;
+    dedupeAutoNames(sv.windows,seenBefore.windows,this.autoNames);
     // FR-OPL-9 (= FR-WSC-13): 화면에만 남기면 다음 새로고침에서 사라진다.
     // 되얹은 창이 활성 창 폴백보다 뒤에 왔다 — 폴백이 고른 창이 그 창이어야
     // 했을 수 있으므로 다시 본다. `_viewRestore` 의 활성 창 복원이 있으나 그것은

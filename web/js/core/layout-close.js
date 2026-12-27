@@ -22,6 +22,8 @@ Object.assign(LayoutTabOps.prototype,{
 });
 
 Object.assign(LayoutController.prototype,{
+  _nameCutToast(n){ Toast.show(t('core.name_cut',{n}),'',TOAST_ERR_MS) },
+
   _goneToast({win,index,seats}){
     const {life}=this.app.tool;
     const pids=allPids(win.layout);

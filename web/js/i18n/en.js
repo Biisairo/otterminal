@@ -90,6 +90,7 @@ I18N.register('en', {
   'activity.menu_no_tab': 'This tool has no tab',
   'core.ok': 'OK',
   'core.owned_elsewhere_hint': 'Other screen\'s size · Use mine',
+  'core.owned_other_slot_hint': 'Other slot\'s size · Use mine',
   'core.open_window_fail': 'Could not open a window',
   'core.open_tab_fail': 'Could not open a tab',
   'core.preset_del_q': 'Delete? This cannot be undone.',
@@ -170,6 +171,8 @@ I18N.register('en', {
   'core.ver_held_go': 'Refresh now',
   'core.ver_held_msg': 'A new version is available. The refresh was held because there are unsaved edits.',
   'core.window_close_undo_text': 'Window closed — %s',
+  'core.window_tabs_closed.one': 'Closed {n} tab — {name}',
+  'core.window_tabs_closed.other': 'Closed {n} tabs — {name}',
   'core.yes': 'Yes',
   'core.act.window_close_undo_label': 'Undo',
 

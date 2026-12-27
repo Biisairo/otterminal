@@ -363,3 +363,322 @@ test.describe('목록 패널의 단추 (FR-UQF-11·12)', () => {
     }
   });
 });
+
+const nameInput = (page: Page) => page.locator('#windows .rename-input');
+const groupNames = (page: Page) => page.evaluate(() =>
+  ((window as any).app.ws.windowGroups || []).map((g: any) => g.name) as string[]);
+const groupOf = (page: Page, sid: string) => page.evaluate((id) =>
+  ((window as any).app.ws.windows.find((w: any) => w.id === id)?.groupId ?? null) as string | null, sid);
+const makeGroup = (page: Page, name: string, wins: string[] = []) => page.evaluate(([n, ids]) => {
+  const g = (window as any).app.layout.groups;
+  const { id } = g.newGroup(n);
+  for (const w of ids as string[]) g.moveWindowTo(w, { to: id });
+  return id as string;
+}, [name, wins] as const);
+const head = (page: Page, gid: string) => page.locator(`#windows [data-group-id="${gid}"]`);
+const paint = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => {
+  const s = getComputedStyle(el);
+  return [s.backgroundColor, s.color, s.fontWeight, s.boxShadow].join('|');
+});
+
+test.describe('겹친 자동 이름 (FR-UQF-13)', () => {
+  test('FR-UQF-13: 두 브라우저가 동시에 새 창을 만들어도 이름이 겹치지 않는다', async ({ page, browser, otterServer }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const other = await browser.newContext({ baseURL: otterServer.baseURL });
+    const b = await other.newPage();
+    await waitForInit(b);
+    const names = (p: Page) => p.evaluate(() => (window as any).app.testing.plainWindows().map((w: any) => w.name).sort() as string[]);
+    const before = (await names(page)).length;
+    const both: Array<() => void> = [];
+    for (const p of [page, b]) {
+      let first = true;
+      await p.route('**/api/workspace', async (r) => {
+        if (r.request().method() === 'PUT' && first) {
+          first = false;
+          await new Promise<void>((go) => { both.push(go); if (both.length === 2) both.forEach((f) => f()) });
+        }
+        await r.continue();
+      });
+    }
+    await Promise.all([page, b].map((p) => p.keyboard.press('Control+Shift+N')));
+    await expect.poll(async () => (await names(page)).length, { timeout: 10000 }).toBe(before + 2);
+    await expect.poll(async () => new Set(await names(page)).size, { timeout: 10000 }).toBe(before + 2);
+    await expect.poll(() => names(b), { timeout: 10000 }).toEqual(await names(page));
+    await other.close();
+  });
+});
+
+test.describe('그룹 (FR-UQF-14·16)', () => {
+  test('FR-UQF-14: 그룹 이름을 더블클릭하면 접힘이 그대로이고 이름 입력만 열린다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const sid = await addWindow(page);
+    const gid = await makeGroup(page, 'dbl', [sid]);
+    const h = head(page, gid);
+    for (const folded of [false, true]) {
+      if (folded) await h.click();
+      await expect(h).toHaveClass(folded ? /folded/ : /^(?!.*folded)/);
+      await h.locator('.sbl-name').dblclick();
+      await expect(nameInput(page)).toBeFocused();
+      await expect(h).toHaveClass(folded ? /folded/ : /^(?!.*folded)/);
+      await page.keyboard.press('Escape');
+      await expect(nameInput(page)).toHaveCount(0);
+      await expect(h).toHaveClass(folded ? /folded/ : /^(?!.*folded)/);
+    }
+  });
+
+  test('FR-UQF-14: F2 와 메뉴의 이름 바꾸기는 접힘을 건드리지 않는다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const gid = await makeGroup(page, 'f2', [await addWindow(page)]);
+    const h = head(page, gid);
+    await h.focus();
+    await page.keyboard.press('F2');
+    await expect(nameInput(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(h).not.toHaveClass(/folded/);
+    await h.click({ button: 'right' });
+    await page.locator('.row-menu [data-id="rename"]').click();
+    await expect(nameInput(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(h).not.toHaveClass(/folded/);
+  });
+
+  test('FR-UQF-16: 그룹 단추 뒤 Esc 는 그룹을 남기지 않고, Enter 는 남긴다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const before = await groupNames(page);
+    await page.locator('#add-group').click();
+    await expect(nameInput(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(nameInput(page)).toHaveCount(0);
+    expect(await groupNames(page)).toEqual(before);
+    await page.locator('#add-group').click();
+    await expect(nameInput(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(nameInput(page)).toHaveCount(0);
+    expect((await groupNames(page)).length).toBe(before.length + 1);
+  });
+
+  test('FR-UQF-16: 메뉴의 새 그룹은 이름을 묻고, 확정하면 창을 옮기고 Esc 면 원래 그룹에 둔다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const sid = await addWindow(page);
+    const from = await makeGroup(page, 'from', [sid]);
+    const viaMenu = async () => {
+      await row(page, sid).click({ button: 'right' });
+      await page.locator('.row-menu [data-id="move-group"]').click();
+      await page.locator('.row-menu [data-id="new-group"]').click();
+      await expect(nameInput(page)).toBeFocused();
+    };
+    await viaMenu();
+    await page.keyboard.press('Escape');
+    await expect(nameInput(page)).toHaveCount(0);
+    expect(await groupOf(page, sid)).toBe(from);
+    expect(await groupNames(page)).toEqual(['from']);
+
+    await viaMenu();
+    await page.keyboard.type('to');
+    await page.keyboard.press('Enter');
+    await expect(nameInput(page)).toHaveCount(0);
+    expect(await groupNames(page)).toEqual(['from', 'to']);
+    await expect.poll(() => groupOf(page, sid)).not.toBe(from);
+    expect(await groupOf(page, sid)).not.toBeNull();
+  });
+
+  test('FR-UQF-16: 그룹으로 옮기기 메뉴에서 지금 그룹이 다르게 보인다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const sid = await addWindow(page);
+    const here = await makeGroup(page, 'here', [sid]);
+    const there = await makeGroup(page, 'there');
+    await row(page, sid).click({ button: 'right' });
+    await page.locator('.row-menu [data-id="move-group"]').click();
+    await expect(page.locator('.row-menu .cur')).toHaveCount(1);
+    await page.mouse.move(0, 0);
+    expect(await paint(page, `.row-menu [data-id="group:${here}"]`)).not.toBe(await paint(page, `.row-menu [data-id="group:${there}"]`));
+  });
+
+  test('FR-UQF-16: 접힌 그룹이 활성 창을 품으면 머리에 표시하고, 다른 창으로 가면 지운다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const [first] = await plainIds(page);
+    const sid = await addWindow(page);
+    const gid = await makeGroup(page, 'act', [sid]);
+    const idle = await makeGroup(page, 'idle');
+    await head(page, gid).click();
+    await expect(head(page, gid)).toHaveClass(/folded/);
+    await expect(head(page, gid)).toHaveClass(/has-active/);
+    await page.mouse.move(600, 300);
+    await expect.poll(() => paint(page, `#windows [data-group-id="${gid}"]`)).not.toBe(await paint(page, `#windows [data-group-id="${idle}"]`));
+    await row(page, first).click();
+    await expect(head(page, gid)).not.toHaveClass(/has-active/);
+  });
+
+  test('FR-UQF-16: 상한을 넘는 이름은 잘렸다고 알리고, 상한까지는 알리지 않는다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const [sid] = await plainIds(page);
+    const cut = page.locator('.toast', { hasText: '64자' });
+    const windowTo = async (name: string) => {
+      await row(page, sid).locator('.si-name').dblclick();
+      await nameInput(page).fill(name);
+      await page.keyboard.press('Enter');
+      await expect(nameInput(page)).toHaveCount(0);
+    };
+    await windowTo('가'.repeat(64));
+    await waitSettled(page);
+    expect(await cut.count()).toBe(0);
+    await windowTo('나'.repeat(65));
+    await expect(cut).toHaveCount(1);
+    await cut.click();
+    await expect(cut).toHaveCount(0);
+    await page.locator('#area .pn-tab.active .pn-tab-label').dblclick();
+    await page.locator('#area .rename-input').fill('다'.repeat(300));
+    await page.keyboard.press('Enter');
+    await expect(cut).toHaveCount(1);
+  });
+});
+
+test.describe('같은 창 두 칸 (FR-UQF-15)', () => {
+  test('FR-UQF-15: 칸을 더하면 포커스된 새 칸이 크기를 갖고, 옛 칸의 칩은 다른 칸이라고 말한다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    await page.locator('#slot-add').click();
+    const pn = (i: number) => page.locator(`#area .slot[data-slot="${i}"] .pn`).first();
+    await expect(page.locator('#area .slot.slot-focused')).toHaveAttribute('data-slot', '1');
+    await expect(pn(0)).toHaveClass(/pn-dimmed/);
+    await expect(pn(1)).not.toHaveClass(/pn-dimmed/);
+    await expect(pn(0).locator('.pn-dim-take')).toHaveText('다른 칸 크기 · 내 크기로');
+    await pn(0).locator('.pn-dim-take').click();
+    await expect(pn(0)).not.toHaveClass(/pn-dimmed/);
+    await expect(pn(1)).toHaveClass(/pn-dimmed/);
+    await expect(pn(1).locator('.pn-dim-take')).toHaveText('다른 칸 크기 · 내 크기로');
+  });
+});
+
+test.describe('말과 표시 (FR-UQF-17)', () => {
+  test('FR-UQF-17: 창 메뉴와 탭 메뉴의 이름 바꾸기가 같은 말이다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const [sid] = await plainIds(page);
+    await row(page, sid).click({ button: 'right' });
+    const said = await page.locator('.row-menu [data-id="rename"]').textContent();
+    await page.keyboard.press('Escape');
+    await page.locator('#area .pn-tab.active').click({ button: 'right' });
+    await expect(page.locator('.tab-menu [data-id="rename"]')).toHaveText(said!);
+  });
+
+  test('FR-UQF-17: 백그라운드의 긴 경로는 앞이 줄고 폴더 이름이 보이며, 전체 경로는 툴팁이 말한다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const tool = (await firstTool(page, await addWindow(page)))!;
+    const deep = ['uqf17', 'a'.repeat(60), 'b'.repeat(60), 'last-dir'].join('/');
+    await page.keyboard.type(`mkdir -p ~/${deep} && cd ~/${deep} && echo in-$((8+9))`);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#area .pn.focused .xterm-rows')).toContainText('in-17');
+    await page.locator('#area .pn-tab.active').click({ button: 'right' });
+    await page.locator('.tab-menu [data-id="background"]').click();
+    await page.keyboard.press('Control+Shift+KeyB');
+    const cwd = page.locator(`#agents-panel .bg-row[data-toolid="${tool}"] .bg-cwd`);
+    await expect(cwd).toContainText('last-dir');
+    await expect(cwd).toHaveAttribute('title', new RegExp('^/.*/' + deep + '$'));
+    const seen = await cwd.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode() as Text;
+      const at = (from: number, to: number) => {
+        const r = document.createRange();
+        r.setStart(text, from); r.setEnd(text, to);
+        return r.getBoundingClientRect();
+      };
+      const end = text.data.trimEnd().length;
+      const last = at(end - 'last-dir'.length, end), first = at(0, 1), second = at(1, 2);
+      return { last: last.left >= box.left && last.right <= box.right + 1, head: first.left >= box.left, order: first.left < second.left };
+    });
+    expect(seen).toEqual({ last: true, head: false, order: true });
+  });
+
+  test('FR-UQF-17: 메모장은 닫아도 창을 닫았다고 하지 않고, 열린 탭이 있을 때만 되돌리기를 준다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    const memo = async () => {
+      await page.keyboard.press('Control+Shift+Digit2');
+      await page.locator('.ed-notes').click();
+      await expect(page.locator('.ed-notes')).toHaveClass(/active/);
+    };
+    await memo();
+    const memoId = await activeWindow(page);
+    await page.keyboard.press('Control+Shift+D');
+    await expect.poll(() => activeWindow(page)).not.toBe(memoId);
+    expect(await page.locator(TOAST).count()).toBe(0);
+
+    await memo();
+    await page.evaluate(async () => {
+      const a = (window as any).app;
+      const path = a.testing.edNotes() + '/uqf17.md';
+      await fetch('/api/file', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, content: 'x' }) });
+      await a.testing.edOpenFile(path, { pin: true });
+    });
+    await expect(page.locator('#area .pn-tab')).toHaveCount(1);
+    await page.keyboard.press('Control+Shift+D');
+    await expect(page.locator(TOAST)).toHaveText(/탭 1개를 닫았습니다/);
+    await expect(page.locator(TOAST)).not.toContainText('창을 닫았습니다');
+    await memo();
+    await expect(page.locator('#area .pn-tab')).toHaveCount(0);
+    await page.locator(`${TOAST} .toast-act`).click();
+    await expect(page.locator('#area .pn-tab')).toHaveCount(1);
+    await expect(page.locator('.ed-notes')).toHaveClass(/active/);
+    expect(await page.evaluate(() => {
+      const a = (window as any).app;
+      return a.testing.edWindows().filter((w: any) => a.testing.edRootOf(w) === a.testing.edNotes()).length;
+    })).toBe(1);
+  });
+});
+
+test.describe('미리보기와 탭 목록 (FR-UQF-18)', () => {
+  test('FR-UQF-18: 놓을 자리 미리보기가 실제로 나뉘는 자리와 같다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    await page.keyboard.press('Control+Shift+T');
+    await expect(page.locator('#area .pn-tab')).toHaveCount(2);
+    await waitSettled(page);
+    const tab = page.locator('#area .pn-tab').first();
+    const id = (await tab.getAttribute('data-tab-id'))!;
+    const from = (await tab.boundingBox())!;
+    const body = (await page.locator('#area .pn-body').first().boundingBox())!;
+    const to = { x: body.x + body.width * 0.9, y: body.y + body.height / 2 };
+    await page.mouse.move(from.x + 12, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 18, from.y + from.height / 2 + 4, { steps: 2 });
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.move(to.x + 1, to.y);
+    const ind = page.locator('#area .pn-drop-indicator');
+    await expect(ind).toHaveAttribute('data-zone', 'right');
+    const shown = (await ind.boundingBox())!;
+    await page.mouse.up();
+    await expect(page.locator('#area .pn')).toHaveCount(2);
+    const got = (await page.locator('#area .pn', { has: page.locator(`[data-tab-id="${id}"]`) }).boundingBox())!;
+    expect(Math.abs(shown.x - got.x)).toBeLessThan(8);
+    expect(Math.abs(shown.width - got.width)).toBeLessThan(8);
+  });
+
+  test('FR-UQF-18: 탭 목록에서 지금 탭이 다르게 보이고, 이름이 같은 탭은 경로와 차례로 구별된다', async ({ page }) => {
+    await page.setViewportSize({ width: 760, height: 600 });
+    await waitForInit(page, { clearLocalStorage: true });
+    const tabs = page.locator('#area .pn-tab');
+    for (let i = 2; i <= 9; i++) {
+      await page.keyboard.press('Control+Shift+T');
+      await expect(tabs).toHaveCount(i);
+    }
+    await waitSettled(page);
+    await page.keyboard.type('mkdir -p ~/uqf18-dir && cd ~/uqf18-dir && echo at-$((6+7))');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#area .pn.focused .xterm-rows')).toContainText('at-13');
+    await page.evaluate(() => {
+      const a = (window as any).app;
+      for (const t of a.ws.windows.find((w: any) => w.id === a.ws.activeWindow).layout.tabs) { t.name = '~'; t.nameSource = 'manual' }
+      a.render();
+    });
+    await page.locator('#area .pn.focused .pn-tab-more').click();
+    const items = page.locator('.ui-menu.tab-menu [role="menuitem"]');
+    await expect(items).toHaveCount(9);
+    await expect(page.locator('.tab-menu .cur')).toHaveCount(1);
+    await expect(items.last()).toHaveClass(/cur/);
+    await expect(items.last()).toContainText('uqf18-dir');
+    await page.mouse.move(0, 0);
+    expect(await paint(page, '.tab-menu .cur')).not.toBe(await paint(page, '.tab-menu .ui-menu-item:not(.cur)'));
+    await expect.poll(async () => new Set(await items.allTextContents()).size).toBe(9);
+    const box = await page.locator('.ui-menu.tab-menu').boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(760);
+    await items.first().click();
+    await expect(tabs.first()).toHaveClass(/active/);
+  });
+});

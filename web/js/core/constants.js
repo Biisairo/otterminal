@@ -46,6 +46,7 @@ const THEME_VARS_KEY='otter.themeVars';
 const SLOT_EMPTY_HINT=t('core.slot_empty_hint');
 const DROP_FILES_HINT=t('core.drop_files_hint');
 const OWNED_ELSEWHERE_HINT=t('core.owned_elsewhere_hint');
+const OWNED_OTHER_SLOT_HINT=t('core.owned_other_slot_hint');
 // SYSTEM_THEME_FOLLOW_SRS FR-STF-5: 선주입이 두 맵 중 하나를 고를지의 스위치.
 const THEME_FOLLOW_KEY='otter.themeFollow';
 const THEME_COLOR_LAST_KEY='otter.themeColorLast';

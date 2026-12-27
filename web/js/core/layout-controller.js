@@ -92,7 +92,7 @@ class LayoutController extends Controller {
       // 거부돼 동작이 비어 있었고, 여기에 뜻을 준다.
       if(!v){ this._tabToAuto(tab); this.app.wsSave.save() }
       // FUI-18: 만들 때와 **같은 상한**이다. 여기가 그 상한의 우회로였다.
-      else if(v!==old){ tab.name=clampEntityName(v); this._tabToManual(tab); this.app.wsSave.save() }
+      else if(v!==old){ tab.name=this.clampTold(v); this._tabToManual(tab); this.app.wsSave.save() }
       this.app.render();
     };
     input.addEventListener('blur', done, {once:true});
@@ -101,6 +101,14 @@ class LayoutController extends Controller {
       if(e.key==='Escape'){input.value=old;input.blur()}
     });
   }
+
+  clampTold(v){
+    const name=clampEntityName(v);
+    if(name.length<v.length) this._nameCutToast(name.length);
+    return name;
+  }
+
+  _nameCutToast(...a){ return Screens.call('uiact',this,'_nameCutToast',a) }
 
   /**
    * FR-CLS-1: 창을 닫은 뒤 갈 일반 창. `removedIdx` 는 방금 지운 자리이며 그
@@ -147,7 +155,10 @@ class LayoutController extends Controller {
     const wid=newEntityId();
     const p=await this.app.tool.life._newTool(cwd, cwd?null:refTool, {id:wid,sandbox,sandboxWork:sandbox?work:''});
     const r=newEntityId(),tabId=newEntityId();
-    const name=clampEntityName(typeof opts.name==='string'&&opts.name?opts.name:await this._defaultWindowName(cwd,p.id));
+    const given=typeof opts.name==='string'?opts.name:'';
+    const base=given||await this._defaultWindowBase(cwd,p.id);
+    const name=clampEntityName(given||uniqueWindowName(base,this.app.ws.windows.map(w=>w.name)));
+    if(!given) this.app.wsSync.autoNames.set(wid,{base,name});
     const s={
       id:wid,name,
       // `opts.name` 은 **창** 이름이다 — 안의 탭은 이름을 받은 적이 없으므로
@@ -188,14 +199,13 @@ class LayoutController extends Controller {
     return {win:s.id, pane:r, tab:{uuid:tabId, toolId:p.id}};
   }
 
-  async _defaultWindowName(cwd,toolId){
+  async _defaultWindowBase(cwd,toolId){
     let dir=cwd;
     if(!dir){
       const r=await apiGet('/api/cwd',{query:{tool:toolId}});
       dir=(r.data&&r.data.cwd)||'';
     }
-    const home=this.app.editor._edHome();
-    return uniqueWindowName(windowBaseName(dir,home),this.app.ws.windows.map(w=>w.name));
+    return windowBaseName(dir,this.app.editor._edHome());
   }
 
   async addWindow(opts){await this._mkWindow(opts||{});this.app.render()}
@@ -222,7 +232,8 @@ class LayoutController extends Controller {
     if(!ans) return;
     this._delWinTools(pids,ans.asked,ans.keep);
     this.app.ws.windows.splice(i,1);
-    if(!ans.asked&&(s.layout||this.app.git.isKindWin(s))) this._winUndoArm(s,i,pids);
+    if(!ans.asked&&countTabs(s.layout)) this._winUndoArm(s,i,pids);
+    if(this.app.editor.isEditorWin(s)) this.app.editor.sync._edReconcile();
     // FR-WSL-6: 실제로 지워진 뒤에 슬롯을 정리한다 — 위의 확인 대화에서
     // 취소되면 여기 도달하지 않는다.
     this.app.slot.ops._slotOnWindowGone(sid);
@@ -352,9 +363,12 @@ class LayoutController extends Controller {
    * 만료가 해야 할 일(죽이기)은 토스트가 모른다.
    */
   _winUndoArm(win,index,pids){
-    const h=Toast.show(WINDOW_CLOSE_UNDO_TEXT.replace('%s',win.name||''),'',WINDOW_CLOSE_UNDO_MS,{
+    const stays=this.app.git.isKindWin(win);
+    const text=stays?tn('core.window_tabs_closed',countTabs(win.layout),{name:win.name||''})
+      :WINDOW_CLOSE_UNDO_TEXT.replace('%s',win.name||'');
+    const h=Toast.show(text,'',WINDOW_CLOSE_UNDO_MS,{
       id:'win-undo', cls:'win-undo-toast',
-      actions:[{label:WINDOW_CLOSE_UNDO_LABEL,title:WINDOW_CLOSE_UNDO_TITLE,
+      actions:[{label:WINDOW_CLOSE_UNDO_LABEL,title:stays?'':WINDOW_CLOSE_UNDO_TITLE,
                 onClick:()=>this._winUndoRun()}],
     });
     const timer=this.app.timers.after(WINDOW_CLOSE_UNDO_MS,()=>this._winUndoFinal(),
@@ -402,8 +416,18 @@ class LayoutController extends Controller {
 
   _goneToast(...a){ return Screens.call('uiact',this,'_goneToast',a) }
 
+  _absorbTwin(win){
+    const ed=this.app.editor;
+    const twin=ed.isEditorWin(win)?ed.edWindowFor(ed.edRootOf(win)):null;
+    if(!twin) return;
+    firstPane(win.layout).tabs.push(...panesOf(twin.layout).flatMap(p=>p.tabs||[]));
+    this.app.ws.windows.splice(this.app.ws.windows.indexOf(twin),1);
+    this.app.slot.ops._slotOnWindowGone(twin.id);
+  }
+
   _winRestore(u){
     if(this.app.ws.windows.some(w=>w.id===u.win.id)){ this.switchWindow(u.win.id); return }
+    this._absorbTwin(u.win);
     const at=Math.min(u.index,this.app.ws.windows.length);
     this.app.ws.windows.splice(at,0,u.win);
     // FR-WGR-13: 되돌린 창은 원래 그룹으로 간다 — 그 사이 그룹이 지워졌으면 풀린다.

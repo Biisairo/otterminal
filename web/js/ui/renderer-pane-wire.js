@@ -79,7 +79,7 @@ Object.assign(Renderer.prototype, {
     const noTool=tab.toolId?false:TAB_MENU_NO_TOOL;
     const noBg=noTool||(toolBackgroundCapable(tab.type)?false:t('activity.menu_background_no'));
     const dests=app.git.plainWindows().filter(w=>w.id!==win.id&&w.layout);
-    const count=panesOf(win.layout).reduce((n,p)=>n+(p.tabs||[]).length,0);
+    const count=countTabs(win.layout);
     const noMove=kind||tab.type===TAB_TYPE_GIT?TAB_MENU_MOVE_KIND:count<=1?TAB_MENU_MOVE_LAST:dests.length?false:TAB_MENU_MOVE_NONE;
     const fixed=!!app.popout?.selfPane();
     const split=dir=>ops.split(dir,{targetWindow:win.id,targetPane:pid});
@@ -230,18 +230,22 @@ Object.assign(Renderer.prototype, {
     const app=this.app;
     const b=UIKit.button({icon:'chevron-down',iconSize:'sm',label:'0',title:TAB_MORE_TITLE,kind:'ghost',cls:'pn-tab-more'});
     b.hidden=true;
-    b.addEventListener('click',e=>{
+    b.addEventListener('click',async e=>{
       e.stopPropagation();
       const pn=b.closest('.pn');
       if(!(pn&&pn._ctx&&pn._ctx.node)) return;
       const r=b.getBoundingClientRect();
-      const items=[...pn.querySelectorAll('.pn-tablist .pn-tab')].map(tabEl=>({
+      const tabs=[...pn.querySelectorAll('.pn-tablist .pn-tab')];
+      const items=tabs.map(tabEl=>({
         id:'tab:'+tabEl.dataset.tabId,
         label:tabEl.querySelector('.pn-tab-label').textContent,
         cur:tabEl.classList.contains('active'),
         onClick:()=>{app.focusHandoff=true;tabEl.click()},
       }));
       UIKit.menu(items,{at:{x:r.right,y:r.bottom},align:'right',cls:'tab-menu',anchor:b});
+      const menu=Menu._cur;
+      await Screens.load('uiact');
+      tabMoreFill(app,menu,tabs.map(tabEl=>tabEl.dataset.toolid));
     });
     return b;
   },

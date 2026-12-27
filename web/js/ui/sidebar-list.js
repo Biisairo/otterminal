@@ -315,6 +315,7 @@ class SidebarList extends ListView {
       //   이전: 떨어진 요소에 편집칸을 붙여 그룹 이름을 고칠 수 없었다
       name.addEventListener('dblclick', e => {
         e.stopPropagation();
+        if (r.undoOpen) r.undoOpen(app);
         const live = name.isConnected ? name : this._liveName(el.dataset[RPT_KEY]);
         if (live) r.onRename(app, live);
       });

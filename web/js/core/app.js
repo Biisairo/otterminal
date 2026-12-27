@@ -430,24 +430,27 @@ class App {
     return map;
   }
 
-  rename(obj, el){
+  rename(obj, el, {commit, cancel} = {}){
     const old = obj.name;
+    let esc = false;
     const input = document.createElement('input');
     input.type = 'text'; input.value = old; input.className = 'rename-input';
     el.replaceWith(input); input.focus(); input.select();
     const done = () => {
       const v = input.value.trim();
       // FUI-18: 창 이름도 만들 때와 같은 상한을 지난다.
-      if(v && v !== old) { obj.name = clampEntityName(v); this.wsSave.save(); }
+      if(v && v !== old) { obj.name = this.layout.clampTold(v); this.wsSave.save(); }
       // 이름 요소를 되돌린다. 이름이 그대로면 행의 서명도 그대로라 다시 그리기가 행을
       // 새로 만들지 않는다 — 되돌리지 않으면 편집칸이 남는다.
       input.replaceWith(el);
+      const after = esc ? cancel : commit;
+      if(after) after();
       this.render();
     };
     input.addEventListener('blur', done, {once:true});
     input.addEventListener('keydown', e => {
       if(e.key==='Enter'){e.preventDefault();input.blur()}
-      if(e.key==='Escape'){input.value=old;input.blur()}
+      if(e.key==='Escape'){esc=true;input.value=old;input.blur()}
     });
   }
 

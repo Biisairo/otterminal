@@ -8,6 +8,7 @@ I18N.register('en', {
   'attn.clear_all': 'Clear all',
   'attn.reason_idle': 'Stalled',
   'attn.title': 'Attention alerts {n}',
+  'core.name_cut': 'The name was too long and was cut to {n} characters',
   'core.window_closed_elsewhere': 'Another screen closed the window — {name}',
   'core.q_close_tabs.one': 'Closing {total} tabs. A process is running in {n} of them: {names}',
   'core.q_close_tabs.other': 'Closing {total} tabs. Processes are running in {n} of them: {names}',
