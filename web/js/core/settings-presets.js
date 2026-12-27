@@ -37,7 +37,7 @@ class PresetsSection extends SettingsSection {
     // Strip layout to just structure (remove toolIds, keep tab counts)
     const strip=n=>{
       if(!n)return null;
-      if(n.type==='pane')return{type:'pane',tabCount:n.tabs?n.tabs.length:1};
+      if(n.type==='pane')return{type:'pane',tabCount:Math.max(1,(n.tabs||[]).filter(x=>x.type===TAB_TYPE_TERMINAL).length)};
       if(n.type==='split')return{type:'split',direction:n.direction,children:n.children.map(strip),sizes:n.sizes?[...n.sizes]:null};
       return null;
     };

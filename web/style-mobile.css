@@ -340,10 +340,10 @@ body.mobile #modal[data-mview="detail"] .modal-section{
   border:2px solid var(--accent);border-radius:var(--radius-sm);z-index:var(--z-raised);
   transition:opacity var(--dur-fast);
 }
-.pn-drop-indicator[data-zone="left"]  {top:0;left:0;width:33%;height:100%}
-.pn-drop-indicator[data-zone="right"] {top:0;right:0;width:33%;height:100%;left:auto}
-.pn-drop-indicator[data-zone="top"]   {top:0;left:0;width:100%;height:33%}
-.pn-drop-indicator[data-zone="bottom"]{bottom:0;left:0;width:100%;height:33%;top:auto}
+.pn-drop-indicator[data-zone="left"]  {top:0;left:0;width:50%;height:100%}
+.pn-drop-indicator[data-zone="right"] {top:0;right:0;width:50%;height:100%;left:auto}
+.pn-drop-indicator[data-zone="top"]   {top:0;left:0;width:100%;height:50%}
+.pn-drop-indicator[data-zone="bottom"]{bottom:0;left:0;width:100%;height:50%;top:auto}
 .pn-drop-indicator[data-zone="center"]{top:5%;left:5%;width:90%;height:90%;opacity:.1;border-style:dashed}
 
 /* UIUX_SWEEP_SRS FR-UXS-21: 모바일은 미리보기를 목록 아래 화면 폭으로 세운다 — 옆에 끼우면 150px 안팎으로 줄어 잘렸다. */

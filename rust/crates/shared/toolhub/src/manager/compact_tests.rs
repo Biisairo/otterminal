@@ -46,6 +46,55 @@ async fn pass(d: Duration) {
     }
 }
 
+type Sent = Arc<std::sync::Mutex<Vec<(Vec<u8>, i64)>>>;
+
+fn recorded(p: &Arc<Tool>) -> Sent {
+    let sent = Sent::default();
+    let s = Arc::clone(&sent);
+    p.wire_relay_once(|_| {
+        let push = move |_: &str, b: &[u8], end: i64| s.lock().unwrap().push((b.to_vec(), end));
+        (Some(Arc::new(push)), None)
+    });
+    sent
+}
+
+#[test]
+fn clear_reaches_viewers_but_not_the_program() {
+    let (p, written) = super::tests::written_tool("a");
+    p.handle_chunk(&numbered(0, 3_000));
+    p.handle_chunk(b"$ ls");
+    let sent = recorded(&p);
+    let before = p.last_output_at();
+    assert_eq!(p.clear_screen(), Some(true));
+    assert_eq!(p.screen_text(0).unwrap(), "$ ls\n");
+    assert_eq!(p.history(u64::MAX, 10).unwrap().lines.len(), 0);
+    let got = sent.lock().unwrap().clone();
+    assert_eq!(got.len(), 1);
+    assert!(got[0].0.ends_with(b"\x1b[3J"));
+    assert_eq!(got[0].1, p.screen(0).unwrap().end);
+    assert!(written.lock().unwrap().is_empty());
+    assert_eq!(p.last_output_at(), before);
+
+    p.handle_chunk(b"\x1b[?1049hvim");
+    assert_eq!(p.clear_screen(), Some(false));
+    assert_eq!(p.screen_text(0).unwrap().trim(), "vim");
+}
+
+#[test]
+fn clear_and_output_reach_viewers_in_order() {
+    let (p, _) = super::tests::written_tool("a");
+    let sent = recorded(&p);
+    std::thread::scope(|s| {
+        s.spawn(|| (0..500).for_each(|i| p.handle_chunk(&numbered(i, 1))));
+        s.spawn(|| (0..500).for_each(|_| assert_eq!(p.clear_screen(), Some(true))));
+    });
+    let got = sent.lock().unwrap();
+    assert!(
+        got.windows(2)
+            .all(|w| w[0].1 + w[1].0.len() as i64 == w[1].1)
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn compacts_once_after_idle_and_then_sleeps() {
     let (m, t, cancel) = compacting(&["a"]);

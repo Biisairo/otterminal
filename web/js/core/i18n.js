@@ -65,6 +65,7 @@ const I18N={
    * 정적 문구 채움 (FR-B-2). `data-i18n` 은 텍스트, `data-i18n-html` 은 마크업을
    * 품은 안내문(`<b>`·`<code>` — 카탈로그는 개발자가 적은 정적 데이터다),
    * `data-i18n-title` · `data-i18n-placeholder` · `data-i18n-aria-label` 은 그 속성이다.
+   * `aria-label` 을 적어 둔 요소는 툴팁의 글자가 곧 접근 이름이다 (FR-UQF-234).
    * `data-i18n-shortcut="<action>"` 이 있으면 `{key}` 에 단축키 표기가 든다
    * (FR-B-7) — 표기는 `opts.shortcut(action)` 이 주고, 없으면 전역
    * `shortcuts`·`displayKey` 를 본다 (shortcuts.js 가 뒤에 선다). 그 둘이 아직
@@ -79,7 +80,7 @@ const I18N={
       const params=d.i18nShortcut?{key:sc(d.i18nShortcut)}:null;
       if(d.i18n) el.textContent=t(d.i18n,params);
       if(d.i18nHtml) el.innerHTML=t(d.i18nHtml,params);
-      if(d.i18nTitle) el.setAttribute('title',t(d.i18nTitle,params));
+      if(d.i18nTitle) I18N.title(el,t(d.i18nTitle,params));
       if(d.i18nPlaceholder) el.setAttribute('placeholder',t(d.i18nPlaceholder,params));
       if(d.i18nAriaLabel) el.setAttribute('aria-label',t(d.i18nAriaLabel,params));
     }
@@ -91,9 +92,14 @@ const I18N={
     for(const el of els){
       const d=el.dataset, params={key:I18N._shortcutLabel(d.i18nShortcut)};
       if(d.i18n) el.textContent=t(d.i18n,params);
-      if(d.i18nTitle) el.setAttribute('title',t(d.i18nTitle,params));
+      if(d.i18nTitle) I18N.title(el,t(d.i18nTitle,params));
       if(d.i18nAriaLabel) el.setAttribute('aria-label',t(d.i18nAriaLabel,params));
     }
+  },
+
+  title(el,v){
+    el.setAttribute('title',v);
+    if(el.hasAttribute('aria-label')) el.setAttribute('aria-label',v);
   },
 
   _hasShortcuts(){return typeof shortcuts==='object'&&typeof displayKey==='function'},

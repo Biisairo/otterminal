@@ -5,14 +5,18 @@
  * 키의 소속과 ko·en 일치는 `scripts/check-i18n.mjs` 가 지킨다.
  */
 I18N.register('ko', {
-  'palette.title': '명령 팔레트',
-  'palette.placeholder': '찾기',
   'palette.help': '> 명령 · @ 에이전트 · # 채팅방 · : 줄 · % 내용 (in:*.ts)',
   'palette.win': '창',
   'palette.win_repo': '저장소',
   'palette.win_chat': '채팅',
   'palette.more': '더 있습니다 — 더 좁혀 찾으세요',
-  'palette.more_n': '{n}개 더 — 더 좁혀 찾거나 앞글자로 한 구역만 보세요',
+  'palette.more_n': '{n}개 더 — 더 좁혀 찾으세요',
+  'palette.more_prefix': '{n}개 더 — 더 좁혀 찾거나 {prefix} 기호로 시작해 이 구역만 보세요',
+  'palette.count': '결과 {n}개',
+  'palette.searching': '찾는 중…',
+  'palette.grep_hint': '찾을 말을 입력하세요 (예: %TODO in:*.ts)',
+  'palette.no_agent': '에이전트가 없습니다',
+  'palette.no_chat': '들어가 있는 채팅방이 없습니다',
   'palette.no_editor': '열린 편집기가 없습니다',
   'palette.line_hint': '줄 번호를 입력하세요 (예: 12 또는 12:4)',
   'palette.line_go': '{n} 줄로 가기',

@@ -82,6 +82,7 @@ const SHORTCUT_DEFAULTS={
   // 함수**를 부른다 — 마우스가 유일한 길이면 키보드만 쓰는 사람에게는 길이 없다.
   // `E`(Explorer)는 이 목록에서 비어 있던 자리다.
   sidebarToggle:'Ctrl+Shift+KeyE',
+  panelFocus:'Ctrl+Shift+KeyL',
   // SOFT_RELOAD_SRS FR-SRL-9: `R` 계열은 브라우저가 가져가므로 쓸 수 없다 (D-6).
   softReload:'Ctrl+Shift+KeyK',
   // EDITOR_GIT_UX_SRS FR-EKB-5: Editor 창의 검색 셋. 종전에는 키가 코드에 박혀
@@ -134,7 +135,7 @@ const SHORTCUT_DEFAULTS={
   shortcutsHelp:'Ctrl+Shift+Slash',
   commandPalette:'Mod+Shift+KeyP',
   attnNext:'',
-  cmdPrev:'Ctrl+Shift+PageUp',cmdNext:'Ctrl+Shift+PageDown',
+  cmdPrev:'Ctrl+Shift+PageUp',cmdNext:'Ctrl+Shift+PageDown',termClear:'',
 };
 const SHORTCUT_LABELS={
   // GIT_SIDEBAR_TABS_SRS FR-SBT-31·33: 이 키는 **활성 사이드바 탭의 목록**을 순회한다
@@ -155,6 +156,7 @@ const SHORTCUT_LABELS={
   slotNext:t('shortcut.slot_next'),
   bgToggle:t('shortcut.bg_toggle'),
   sidebarToggle:t('shortcut.sidebar_toggle'),
+  panelFocus:t('shortcut.panel_focus'),
   softReload:t('shortcut.soft_reload'),
   edGotoDef:t('shortcut.ed_goto_def'),
   edFindRefs:t('shortcut.ed_find_refs'),
@@ -166,7 +168,7 @@ const SHORTCUT_LABELS={
   edSaveAll:t('shortcut.ed_save_all'),
   shortcutsHelp:t('shortcut.shortcuts_help'),
   commandPalette:t('shortcut.command_palette'),
-  cmdPrev:t('shortcut.cmd_prev'),cmdNext:t('shortcut.cmd_next'),
+  cmdPrev:t('shortcut.cmd_prev'),cmdNext:t('shortcut.cmd_next'),termClear:t('shortcut.term_clear'),
   // `DOC-3` (M5): 기본값은 있는데 **라벨이 없었다.** 라벨이 없으면 Settings ▸
   // Shortcuts 의 목록에 뜨지 않고, 뜨지 않으면 사용자가 바꿀 수 없다 — 바꿀 수
   // 있다고 적힌 문서가 그 순간 거짓이 된다.

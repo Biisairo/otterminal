@@ -175,6 +175,12 @@ impl Server {
                 }
             }
         }
+        if fp.ends_with('/')
+            && let Ok(dir) = filepath::eval_symlinks(&filepath::clean(&fp))
+            && std::fs::metadata(&dir).is_ok_and(|st| st.is_dir())
+        {
+            return self.download_folder(&dir).await;
+        }
         serve_download(&fp, Fail::Text).await
     }
 
@@ -258,6 +264,13 @@ fn place(out_path: &str, data: Spool, perm: u32, fail: Fail) -> Result<u64, Resp
                 StatusCode::CONFLICT,
                 FS_ERR_EXISTS,
                 "대상에 같은 이름이 이미 있다",
+            ));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+            return Err(fail.fail(
+                StatusCode::FORBIDDEN,
+                FS_ERR_PERMISSION,
+                "cannot create file",
             ));
         }
         Err(_) => {

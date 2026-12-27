@@ -55,6 +55,7 @@ pub const METHOD_SHELL_PROBE: &str = "shellprobe";
 pub const METHOD_LAST_OUTPUT: &str = "lastoutput";
 pub const METHOD_MARKS: &str = "marks";
 pub const METHOD_MARK_OUTPUT: &str = "markoutput";
+pub const METHOD_CLEAR: &str = "clear";
 
 pub const EVENT_OUTPUT: &str = "output";
 pub const EVENT_FOREGROUND: &str = "fg";
@@ -410,6 +411,12 @@ pub struct MarkOutputParams {
 pub struct MarkOutputResult {
     pub cut: bool,
     pub text: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "toolipc.ClearResult")]
+pub struct ClearResult {
+    pub cleared: bool,
 }
 
 /// shellprobe 다 (FR-RRC-10). pids 는 세션 등록부가 그 세션을 기록한 pid 들이다.

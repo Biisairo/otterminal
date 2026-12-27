@@ -29,6 +29,7 @@ class ToolSearch extends Controller {
     if(!this._searchOpen())return;
     this.app.timers.after(SEARCH_FIRST_DELAY_MS,()=>this.doSearch('next'),{owner:'app',label:'search-first'});
   }
+  followTerminal(){}
   focusedTerminal(){
     if(!this.app.focused)return null;
     const s=this.app.tool.life.aw();if(!s)return null;

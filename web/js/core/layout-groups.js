@@ -68,10 +68,7 @@ class LayoutGroups extends Controller {
     const cur=w&&w.groupId;
     const gs=this.windowGroups();
     return gs.map(g=>({id:'group:'+g.id,label:g.name,cur:g.id===cur,onClick:()=>this.moveWindowTo(id,{to:g.id})}))
-      .concat(gs.length?[{sep:true}]:[],[{id:'new-group',label:t('sidebar.menu_new_group'),onClick:()=>{
-        const r=this.newGroup(t('sidebar.group_default'));
-        if(!r.error) this.moveWindowTo(id,{to:r.id});
-      }}]);
+      .concat(gs.length?[{sep:true}]:[],[{id:'new-group',label:t('sidebar.menu_new_group'),onClick:()=>this.addGroupInteractive(g=>this.moveWindowTo(id,{to:g}))}]);
   }
 
   moveGroupTo(id,spec){
@@ -243,13 +240,15 @@ class LayoutGroups extends Controller {
     return mates[before?0:mates.length-1].id===id?g:null;
   }
 
-  /** `+ 그룹` 버튼: 빈 그룹을 만들고 바로 이름을 고치게 한다 (FR-WGR-23). */
-  addGroupInteractive(){
+  /** `+ 그룹` 버튼과 창 메뉴의 `새 그룹`: 빈 그룹을 만들고 바로 이름을 고치게 한다 (FR-WGR-23). */
+  addGroupInteractive(then){
     const r=this.newGroup(t('sidebar.group_default'));
     if(r.error) return;
     const el=document.querySelector('[data-group-id="'+r.id+'"] .sbl-name');
     const g=this.windowGroups().find(x=>x.id===r.id);
-    if(el&&g) this.app.rename(g,el);
+    const commit=()=>{ if(then) then(r.id) };
+    if(el&&g) this.app.rename(g,el,{commit,cancel:()=>this.deleteGroup(r.id)});
+    else commit();
   }
 
   groupHasAttn(entry){return entry.windows.some(w=>this.app.attn.windowHasAttn(w))}

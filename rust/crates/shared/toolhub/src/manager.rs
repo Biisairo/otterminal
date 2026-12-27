@@ -859,6 +859,10 @@ impl ToolManager {
         self.get(id)?.mark_output(mark)
     }
 
+    pub fn clear_tool(&self, id: &str) -> Option<bool> {
+        self.get(id)?.clear_screen()
+    }
+
     /// 줄 저장소의 기록 구간이다 (PERF FR-TRM-5). 없는 도구·터미널 없는 도구는 `None`.
     pub fn history_tool(&self, id: &str, before: u64, count: usize) -> Option<ToolHistory> {
         self.get(id)?.history(before, count)

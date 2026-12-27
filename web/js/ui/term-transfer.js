@@ -71,7 +71,13 @@ class TermTransfer {
     this.pane.box.addEventListener('paste',e=>{
       const d=e.clipboardData;
       const files=d?[...d.files||[]]:[];
-      if(!files.length||d.getData('text/plain')) return;
+      const text=d?d.getData('text/plain'):'';
+      if(text&&text.search(TERM_PASTE_DROP_RE)>=0){
+        e.preventDefault();e.stopPropagation();
+        this.pane.pasteText(text);
+        return;
+      }
+      if(!files.length||text) return;
       e.preventDefault();e.stopPropagation();
       this._pasteFiles(files);
     },true);

@@ -120,14 +120,15 @@ class LayoutWindowState extends Controller {
     // Create new window with preset layout
     await this.app.layout._mkWindow();
     const s=this.app.tool.life.aw();if(!s)return;
+    const spare=allPids(s.layout);
     // Build layout from preset, creating panes as needed
     const build=async(tpl)=>{
       if(!tpl)return null;
       if(tpl.type==='pane'){
         const tabs=[];
         for(let i=0;i<tpl.tabCount;i++){
-          const p=await this.app.tool.life._newTool();
-          tabs.push({id:newEntityId(),name:TAB_NAME_DEFAULT,type:TAB_TYPE_TERMINAL,toolId:p.id});
+          const toolId=spare.pop()||(await this.app.tool.life._newTool()).id;
+          tabs.push({id:newEntityId(),name:TAB_NAME_DEFAULT,type:TAB_TYPE_TERMINAL,toolId});
         }
         const rid=newEntityId();
         return{type:'pane',id:rid,tabs,activeTab:tabs[0].id};

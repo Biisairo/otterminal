@@ -44,7 +44,7 @@ function host(over = {}) {
     },
     git: { isKindWin: (s) => o.kind.includes(s.id) },
     render() { log.push('render') },
-    editor: { sync: { _edWinDirty(s) { log.push('_edWinDirty:' + s.id); return o.dirty }, async _edWinSaveDirty(s) { log.push('_edWinSaveDirty:' + s.id); return o.saveOk } } }, tool: { async _confirmClose(msg, opt) {
+    editor: { isEditorWin: (s) => s.type === 'editor', sync: { _edReconcile() { log.push('_edReconcile') }, _edWinDirty(s) { log.push('_edWinDirty:' + s.id); return o.dirty }, async _edWinSaveDirty(s) { log.push('_edWinSaveDirty:' + s.id); return o.saveOk } } }, tool: { async _confirmClose(msg, opt) {
       log.push('_confirmClose:' + msg + ':' + Object.keys(opt).sort().join(','));
       return msg === 'dirty?' ? o.dirtyAns : o.procAns;
     }, async _toolsBusy(pids) {
@@ -111,7 +111,7 @@ test('TC-FR3-31: force 면 편집 확인을 묻지 않는다', async () => {
 test('TC-FR3-31: 프로세스 확인 — 취소면 도구도 창도 그대로다', async () => {
   const { h, ctl } = setup({ busy: ['a2'], procAns: null });
   await ctl.delWindow('A');
-  assert.deepEqual(h.log, ['_edWinDirty:A', '_toolsBusy:a1,a2', '_confirmClose:core.q_close_window:bgBtn,bgLabel']);
+  assert.deepEqual(h.log, ['_edWinDirty:A', '_toolsBusy:a1,a2', '_confirmClose:core.q_close_window:bgBtn,bgLabel,tools']);
   assert.equal(h.ws.windows.length, 3);
 });
 
@@ -167,4 +167,39 @@ test('TC-FR3-33: 포커스 칸이 없으면 첫 칸, 레이아웃이 없으면 �
   h.ws.windows[1].layout = null;
   await ctl.delWindow('A');
   assert.ok(h.log.includes('focusClear'));
+});
+
+test('FR-UQF-2: 끝 창을 닫고 남은 일반 창이 맨 앞뿐이면 그 창으로 간다', async () => {
+  const { h, ctl } = setup({ kind: ['K1', 'K2', 'K3'] });
+  h.ws.windows = [h.ws.windows[0], ...['K1', 'K2', 'K3'].map((id) => ({ id, layout: null })), h.ws.windows[1]];
+  await ctl.delWindow('B');
+  assert.equal(h.ws.activeWindow, 'A');
+  assert.ok(!h.log.includes('_mkWindow'));
+});
+
+test('FR-UQF-1: 되돌릴 레이아웃이 없는 일반 창은 되돌리기를 열지 않는다', async () => {
+  const { h, ctl } = setup();
+  h.ws.windows[1].layout = null;
+  await ctl.delWindow('B');
+  assert.ok(!h.log.some((x) => x.startsWith('_winUndoArm')));
+});
+
+test('FR-UQF-17: 행이 남는 창은 열린 탭이 있을 때만 되돌리기를 연다', async () => {
+  const { h, ctl } = setup({ kind: ['B'] });
+  h.ws.windows[1].layout = null;
+  await ctl.delWindow('B');
+  assert.ok(!h.log.some((x) => x.startsWith('_winUndoArm')));
+  const open = setup({ kind: ['B'] });
+  await open.ctl.delWindow('B');
+  assert.ok(open.h.log.some((x) => x.startsWith('_winUndoArm:B')));
+});
+
+test('FR-UQF-17: 저장소·메모장 창을 닫으면 곧바로 재조정해 행이 가리킬 창을 다시 세우고, 일반 창은 하지 않는다', async () => {
+  const { h, ctl } = setup({ kind: ['B'] });
+  h.ws.windows[1].type = 'editor';
+  await ctl.delWindow('B');
+  assert.ok(h.log.indexOf('_edReconcile') >= 0 && h.log.indexOf('_edReconcile') < h.log.indexOf('render'));
+  const plain = setup();
+  await plain.ctl.delWindow('B');
+  assert.ok(!plain.h.log.includes('_edReconcile'));
 });

@@ -16,7 +16,7 @@ function setup({ interval = 3000 } = {}) {
   let latency = 12;
   const ctx = load([...BASE, 'core/statusbar-controller.js', 'core/statusbar-enc.js'], {
     expose: ['StatusBarController'],
-    globals: { App: class {}, apiGet: (p) => { gets.push(p); return new Promise(() => {}) } },
+    globals: { App: class {}, document: { hidden: false, getElementById: () => ({}) }, apiGet: (p) => { gets.push(p); return new Promise(() => {}) } },
   });
   ctx.statsInterval = interval;
   const app = {

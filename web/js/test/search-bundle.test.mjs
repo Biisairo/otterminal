@@ -34,7 +34,7 @@ test('search 묶음은 vendor addon-search 와 찾기 줄 본문이고, 페이�
 
 function setup({ ready = false, fail = false } = {}) {
   const bar = { hidden: true };
-  const el = (id) => (id === 'search-bar' ? bar : { focus() {}, value: '', textContent: '', hidden: true });
+  const el = (id) => (id === 'search-bar' ? bar : { focus() {}, select() {}, value: '', textContent: '', hidden: true });
   const loads = [];
   const done = new Set(ready ? ['search'] : []);
   const Screens = {

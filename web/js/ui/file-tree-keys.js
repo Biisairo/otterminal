@@ -31,6 +31,11 @@ class FileTreeKeys {
     // 된다 — 그 자리가 루트라는 뜻이다 (FR-EXR-5).
     const pick=p&&p!==this.tree.root?p:'';
     const take=()=>{e.preventDefault();e.stopPropagation()};
+    if(UIKit.isMenuKey(e)){
+      take();
+      UIKit.menuAt([...this.tree.list.querySelectorAll('.ed-row')].find(r=>pick&&r.dataset.path===pick)||this.tree.list);
+      return;
+    }
     if(e.metaKey||e.ctrlKey){
       if(e.altKey||e.shiftKey) return;
       // UX_BATCH12 FR-EXK-2·6: 복사·잘라내기는 선택 전체다. 루트만 고르면 대상이 없다.

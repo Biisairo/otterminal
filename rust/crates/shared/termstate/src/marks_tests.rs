@@ -446,6 +446,100 @@ fn prompt_redraw_keeps_its_mark() {
     assert_eq!(spots(&s), [at(0, 0)]);
 }
 
+fn started_at(typed: &str) -> Option<Spot> {
+    let mut s = Screen::new(40, 10, CAP);
+    s.feed(format!("old\r\n{}{typed}{}", osc("A;aid=1"), osc("C;aid=1")).as_bytes());
+    last(&s).start
+}
+
+#[test]
+fn prompt_redrawn_after_job_notice_moves_the_start() {
+    let notice = "[1]  + done       sleep 1\r\n";
+    assert_eq!(
+        started_at(&format!("% \r\n{notice}% echo hi\r\n")),
+        at(3, 0)
+    );
+    assert_eq!(
+        started_at(&format!("% ec\r\n{notice}% echo hi\r\n")),
+        at(3, 0)
+    );
+    assert_eq!(
+        started_at(&format!("% \r\n{notice}% \r\n{notice}% echo hi\r\n")),
+        at(5, 0)
+    );
+    let right = "% ec                             12:00\r\n";
+    assert_eq!(
+        started_at(&format!(
+            "{right}{notice}% echo hi                        12:01\r\n"
+        )),
+        at(3, 0)
+    );
+}
+
+#[test]
+fn start_stays_when_the_prompt_was_not_redrawn() {
+    assert_eq!(started_at("% echo hi\r\n"), at(1, 0));
+    assert_eq!(started_at("% cat <<E\r\n% x\r\nE\r\n"), at(1, 0));
+    assert_eq!(started_at("\r\n% ls\r\nx\r\n"), at(1, 0));
+}
+
+#[test]
+fn redrawn_prompt_is_looked_for_within_a_limit() {
+    let far = |n: usize| {
+        let mut s = Screen::new(40, 10, CAP);
+        s.feed(format!("{}% \r\n", osc("A;aid=1")).as_bytes());
+        s.feed("bg\r\n".repeat(n).as_bytes());
+        s.feed(format!("% ls\r\n{}", osc("C;aid=1")).as_bytes());
+        last(&s).start.unwrap().line
+    };
+    let max = usize::try_from(crate::emu::REDRAW_LINES_MAX).unwrap();
+    assert_eq!(far(max - 2), max as u64 - 1);
+    assert_eq!(far(max - 1), 0);
+}
+
+#[test]
+fn prompt_is_used_once_even_when_nesting_is_full() {
+    let mut marks = crate::marks::Marks::default();
+    for n in 0..crate::marks::DEPTH_MAX {
+        marks.signal(&format!("C;aid=x{n}"), None, 0);
+    }
+    marks.signal("A;aid=1", at(0, 0), 0);
+    assert_eq!(marks.prompt_of_start("C;aid=1"), at(0, 0));
+    marks.signal("C;aid=1", at(9, 0), 0);
+    assert_eq!(marks.prompt_of_start("C;aid=1"), None);
+}
+
+#[test]
+fn history_clear_counts_the_output_before_it() {
+    let out: String = (0..30).map(|i| format!("o{i}\r\n")).collect();
+    let done = format!(
+        "{}$ a\r\n{}{}",
+        osc("A;aid=1"),
+        osc("C;aid=1"),
+        osc("D;0;aid=1")
+    );
+    let next = format!("{}$ b\r\n{}", osc("A;aid=1"), osc("C;aid=1"));
+    for whole in [true, false] {
+        let mut s = Screen::new(40, 10, CAP);
+        s.feed(done.as_bytes());
+        s.feed(next.as_bytes());
+        if whole {
+            s.feed(format!("{out}\x1b[3J").as_bytes());
+        } else {
+            s.feed(out.as_bytes());
+            s.feed(b"\x1b[3J");
+        }
+        assert_eq!(spots(&s), [None], "{whole}");
+    }
+}
+
+#[test]
+fn prompt_of_another_shell_is_not_moved() {
+    let mut s = Screen::new(40, 10, CAP);
+    s.feed(b"\x1b]133;A;aid=1\x07% \r\nnotice\r\n% ls\r\n\x1b]133;C;aid=2\x07");
+    assert_eq!(last(&s).start, at(3, 0));
+}
+
 #[test]
 fn output_left_after_start_is_dropped() {
     let mut s = Screen::with_keep(40, 10, Some(0), 300);

@@ -21,12 +21,13 @@ function pane({ actions = YES, fail = [], bracketed = true } = {}) {
       CWD_API: '/api/cwd',
       UPLOAD_API: '/api/upload',
       FormData: FD,
+      apiErrText: (r) => 'why ' + r.status,
       apiGet: () => (actions ? Promise.resolve({ ok: true, data: { actions } }) : Promise.reject(new Error('down'))),
       apiPost: (_u, fd, opts) => {
         const name = fd.parts.find((x) => x[0] === 'file')[1].name;
         const rel = (fd.parts.find((x) => x[0] === 'relPath') || [])[1] || name;
         posts.push({ name, query: opts.query });
-        if (fail.includes(name)) return Promise.resolve({ ok: false });
+        if (fail.includes(name)) return Promise.resolve({ ok: false, status: 507 });
         return Promise.resolve({ ok: true, data: { name, size: 1, insert: '/tmp/b/' + rel.split('/')[0] } });
       },
     },
@@ -37,10 +38,11 @@ function pane({ actions = YES, fail = [], bracketed = true } = {}) {
   const typed = [];
   const pasted = [];
   const toasts = [];
+  const whys = [];
   p._userInput = (s) => { typed.push(s) };
   p.term = { modes: { bracketedPasteMode: bracketed }, paste: (s) => { pasted.push(s) } };
-  p._toast = (_t, kind) => { toasts.push(kind); return { update: (_text, k) => { toasts.push(k) } } };
-  return { ctx, p, posts, typed, pasted, toasts };
+  p._toast = (_t, kind) => { toasts.push(kind); return { update: (_text, k) => { toasts.push(k); if (k === 'err') whys.push(_text) } } };
+  return { ctx, p, posts, typed, pasted, toasts, whys };
 }
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)) };
@@ -78,6 +80,12 @@ test('V-TMA-6: 글이 있거나 파일이 없으면 xterm 에 맡긴다', async 
     await settle();
     assert.equal(posts.length + typed.length, 0);
   }
+});
+
+test('FR-UQF-23: 제어 문자가 든 글은 걸러서 붙인다', async () => {
+  const { p, pasted } = pane();
+  assert.deepEqual(paste(p, { text: 'a\x1b[201~\nb\x9b1~' }), { stopped: true, prevented: true });
+  assert.deepEqual(pasted, ['a[201~\nb1~']);
 });
 
 test('V-TMA-6: 에이전트가 없거나 답을 받지 못하면 붙여넣기는 xterm 의 것이다', async () => {
@@ -127,6 +135,7 @@ test('V-TMA-6: 올리지 못한 파일은 빼고, 모두 실패하면 넣지 않
   none.p.xfer._uploadFiles([{ name: 'a.png' }]);
   await settle();
   assert.deepEqual(none.typed, []);
+  assert.match(none.whys[0], /a\.png.* — why 507$/, 'FR-UQF-29');
 });
 
 test('V-TMA-6: bracketed paste 는 올리기를 시작한 때의 모드를 따른다', async () => {

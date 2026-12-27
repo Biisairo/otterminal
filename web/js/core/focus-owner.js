@@ -37,7 +37,8 @@ class FocusOwner extends Controller {
     const si=(slot==null)?this.app.slot.slotFocused():slot;
     const cid=this.app.slot._slotIdentity(si);
     const held=this.app._windowFocusOwner[windowId];
-    if(!take&&(!this.app._ownersKnown||(held&&held!==cid))){ this.applyFocusOverlay(); return }
+    const elsewhere=held&&held!==cid&&!(si===this.app.slot.slotFocused()&&this.app.slot._slotOwns(held));
+    if(!take&&(!this.app._ownersKnown||elsewhere)){ this.applyFocusOverlay(); return }
     let changed=false;
     // Release other windows this SLOT owns (one slot → one window).
     for(const sid of Object.keys(this.app._windowFocusOwner)){
@@ -200,15 +201,17 @@ class FocusOwner extends Controller {
       const slotEl=pn.closest?pn.closest('.slot'):null;
       const slot=slotEl?(parseInt(slotEl.dataset.slot,10)||0):0;
       const mine=this.app.slot._slotIdentity(slot);
-      let dim=false;
+      let dim=false,here=false;
       for(const tabEl of pn.querySelectorAll('.pn-tab[data-toolid]')){
         const sid=this._toolWindowId(tabEl.dataset.toolid);
         if(!sid) continue;
         const owner=this.app._windowFocusOwner[sid];
-        if(owner&&owner!==mine&&!this.app.popout?.fromMain(owner)){dim=true;break}
+        if(owner&&owner!==mine&&!this.app.popout?.fromMain(owner)){dim=true;here=this.app.slot._slotOwns(owner);break}
       }
       if(pn.classList.contains('pn-dimmed')&&!dim) freed=true;
       pn.classList.toggle('pn-dimmed',dim);
+      const hint=dim&&pn.querySelector('.pn-dim-take .ui-btn-label');
+      if(hint) hint.textContent=here?OWNED_OTHER_SLOT_HINT:OWNED_ELSEWHERE_HINT;
     }
     return freed;
   }

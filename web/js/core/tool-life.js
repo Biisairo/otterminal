@@ -119,7 +119,7 @@ class ToolLife extends Controller {
       // FR-SBX-20: 샌드박스 기동 실패의 사유는 사용자에게 닿아야 한다 — 런타임
       // 미설치·데몬 미실행·이미지 없음이 모두 여기로 온다. 뭉개면 "창이 안 열린다"
       // 만 남는다.
-      throw new Error(r.text.trim()||'create pane failed');
+      throw new Error(r.text.trim()||(r.status?t('core.err_status',{what:t('core.no_reason'),status:r.status}):t('core.conn_lost')));
     }
     const {id,name}=r.data;
     return this.app.mkTool(id,name);

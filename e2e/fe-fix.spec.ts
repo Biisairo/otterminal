@@ -73,7 +73,7 @@ test.describe('FX-1 작업 중의 툴팁·접근 이름', () => {
     await expect(agTab).toHaveAttribute('aria-label', await work(1));
     await reportAct(page, pid1, 'idle');
     await expect(agTab).toHaveAttribute('title', tip0);
-    await expect(agTab).not.toHaveAttribute('aria-label');
+    await expect(agTab).not.toHaveAttribute('aria-label', /작업 중/);
   });
 });
 

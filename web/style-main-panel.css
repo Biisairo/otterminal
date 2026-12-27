@@ -74,6 +74,11 @@ body:not(.mobile) #sidebar:not([data-rail]) #windows .si:is(:hover,:focus-visibl
   border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--text-muted)}
 .sbl-item.si-group.folded .sbl-dot{border-top:4px solid transparent;border-bottom:4px solid transparent;
   border-left:5px solid var(--text-muted);border-right:0}
+.sbl-item.si-group.has-active{color:var(--text-bright);box-shadow:inset 2px 0 0 var(--accent)}
+:is(.tab-menu,.row-menu) .ui-menu-item.cur:not(:hover,.active){background:var(--accent-active);color:var(--text-bright)}
+.tab-more-n{flex:none;min-width:2ch;text-align:right;color:var(--text-hint)}
+.tab-more-path{flex:0 1 auto;min-width:0;max-width:260px;margin-left:auto;padding-left:var(--sp-5);color:var(--text-hint);font-family:var(--mono);font-size:var(--fs-sm);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
 .sbl-badge.si-group-count{background:transparent;color:var(--text-hint);flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sbl-item.si-group .sbl-name{flex:1 1 auto}
 .sbl-item.si-in-group{--sb-indent:22px;padding-left:var(--sb-indent);position:relative}
@@ -196,6 +201,13 @@ body.mobile #sb-panel-windows #add-sandbox-window{margin:-8px -8px -8px auto}
 /* 줄이 좁으면(기본 폭 200px 의 패널) `샌드박스` 는 아이콘만 남긴다 — 그 라벨이 `새 창` 을 `새` 로 잘랐다. 이름은 툴팁이 말한다. */
 #sb-panel-windows .sb-actions{container-type:inline-size}
 @container (max-width:259px){#add-sandbox-window .ui-btn-label{display:none}}
+@container (max-width:279px){.sb-actions:has(#add-preset:not([style*="none"]))>button>.ui-btn-label{display:none}}
+@container (max-width:159px){
+  .sb-actions>button>.ui-btn-label{display:none}
+  #sb-panel-windows #add-window,#sb-panel-windows #add-preset,#sb-panel-windows #add-group{padding-left:var(--sp-2);padding-right:var(--sp-2);gap:var(--sp-2);justify-content:center}
+  #sb-panel-windows #add-sandbox-window{padding:0 var(--sp-1);margin-right:calc(var(--sp-2) * -1)}
+}
+#add-sandbox-window[aria-busy]{opacity:.4;cursor:progress}
 #add-preset{color:var(--text-hint);opacity:.7}
 #add-preset:hover{opacity:1}
 

@@ -74,6 +74,7 @@ pub(crate) struct FakeHub {
     pub(crate) searches: Mutex<Vec<otter_shared_toolipc::SearchParams>>,
     pub(crate) search_hits: Mutex<Vec<otter_shared_toolipc::SearchHit>>,
     pub(crate) inputs: Mutex<Vec<(String, Vec<u8>)>>,
+    pub(crate) cleared: Mutex<Option<Result<bool, ToolError>>>,
     pub(crate) resizes: Mutex<Vec<(String, u16, u16)>>,
     /// 데몬이 hello 에서 말한 판 (Go `infoHub`).
     pub(crate) daemon: DaemonInfo,
@@ -155,6 +156,9 @@ impl ToolHub for FakeHub {
             text: format!("출력{mark}"),
             cut: false,
         })
+    }
+    fn clear_tool(&self, _: &str) -> Result<bool, ToolError> {
+        self.cleared.lock().unwrap().clone().unwrap()
     }
     fn history_tool(&self, id: &str, before: u64, count: usize) -> Result<ToolHistory, ToolError> {
         if !self.has(id) {

@@ -37,6 +37,7 @@ class TabBar extends View {
   tabSel(id){ return '[data-panel="'+id+'"]' }
   badgeFor(){ return badgeOf(0) }
   paintTab(){}
+  nameOf(d,bd){ return bd.shown&&bd.text?d.label+' '+bd.text:d.label }
   paintPane(){}
   scrollRoot(){ return null }
   onLeave(){}
@@ -106,7 +107,10 @@ class TabBar extends View {
     if(!this.root()) return;
     for(const d of this.defs()){
       const b=this.tabEl(d.id);
-      if(b) this.paintBadge(b,b.querySelector('.ui-tab-badge'),this.badgeFor(d));
+      if(!b) continue;
+      const bd=this.badgeFor(d);
+      this.paintBadge(b,b.querySelector('.ui-tab-badge'),bd);
+      b.setAttribute('aria-label',this.nameOf(d,bd));
     }
     this.fit();
   }

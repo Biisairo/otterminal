@@ -937,6 +937,7 @@ test('TC-FEA-2(9f): 컨트롤러는 덮어쓰기 대상·계약 이름을 this.a
 test('TC-FEA-2(9f): 갈아 끼운 _onWorkspaceChanged·gitReposRefresh·render·softReload·_fgMap·_restore* 를 컨트롤러 경로가 부른다', async () => {
   let click = null;
   const ctx = load9f({
+    I18N: { title() {} },
     document: {
       getElementById: (id) => (id === 'reload-btn' ? { classList: { toggle() {} }, addEventListener: (t, fn) => { click = fn } } : null),
       querySelector: () => null,

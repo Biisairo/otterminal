@@ -186,14 +186,14 @@ impl Marks {
     }
 
     fn open(&mut self, aid: Option<String>, n: Option<u64>, out: Option<Spot>, now: i64) {
-        let depth = self.list.iter().filter(|m| m.is_open()).count();
-        if depth >= DEPTH_MAX {
-            return;
-        }
         let start = match self.prompt.take() {
             Some((by, at)) if by == aid => at,
             _ => out,
         };
+        let depth = self.list.iter().filter(|m| m.is_open()).count();
+        if depth >= DEPTH_MAX {
+            return;
+        }
         if self.list.len() >= MARKS_MAX
             && let Some(i) = self.list.iter().position(|m| !m.is_open())
         {
@@ -305,6 +305,12 @@ impl Marks {
         if let Some((_, at)) = &mut self.prompt {
             *at = at.map(|p| p.min(to));
         }
+    }
+
+    pub(crate) fn prompt_of_start(&self, body: &str) -> Option<Spot> {
+        let p = parse(body).filter(|p| p.signal == Signal::Start)?;
+        let (aid, at) = self.prompt.as_ref()?;
+        at.filter(|_| *aid == p.aid)
     }
 
     pub(crate) fn redraw_prompt_at(&mut self, to: Spot) {

@@ -27,3 +27,5 @@ js/core/editor-open.js EditorOpen.edDirtyDiff
 js/core/settings-tab.js SettingsTab.viewEl
 js/ui/todo-tabs.js TodoTabs.viewOf
 js/ui/todo-tabs.js TodoTabs.panelEl
+# 명령 팔레트의 껍데기 (FR-UQF-237). 묶음을 기다리는 동안 빈 입력칸을 먼저 띄우고, 실린 뒤에 본체를 만든다.
+js/core/palette-entry.js paletteOpen

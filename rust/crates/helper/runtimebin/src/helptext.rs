@@ -456,6 +456,11 @@ pub(crate) const EDIT_HELP: &str = r#"사용법:
   edit -h, --help    이 도움말
 "#;
 
+pub(crate) const DOWNLOAD_HELP: &str = r#"사용법:
+  download <path>        파일을 브라우저로 내려받기 (폴더는 zip)
+  download -h, --help    이 도움말
+"#;
+
 /// `openURLHelp` (openurl.go)
 pub(crate) const OPEN_URL_HELP: &str = r#"open-url — URL 을 보고 있는 기기의 브라우저로 연다
 

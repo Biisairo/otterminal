@@ -40,7 +40,8 @@ app.tool._sbxRuntime();
 document.getElementById('add-window').addEventListener('click',async(e)=>{
   // 안쪽 박스를 눌렀으면 샌드박스 창이다. 바깥은 종전대로 일반 창.
   let sandbox='',workdir='',work='',copies=false;
-  if(e.target.closest('#add-sandbox-window')){
+  const sbxBtn=e.target.closest('#add-sandbox-window');
+  if(sbxBtn){
     /**
      * UX_BATCH5_SRS FR-SRT-5: **런타임 상태를 먼저 묻는다.**
      *
@@ -54,13 +55,12 @@ document.getElementById('add-window').addEventListener('click',async(e)=>{
      * 조회에 실패하면 `null` 이고 그때는 갈래를 가르지 않는다 — 서버에 닿지 못하는
      * 것은 런타임의 문제가 아니다.
      */
-    const rt=await app.tool._sbxRuntime();
-    if(rt&&!rt.ready){
-      // 기동이 끝나 ok 가 됐을 때만 참이다 — 그때는 하려던 일을 그대로 잇는다
-      // (FR-SRT-7). 사용자가 버튼을 다시 누르게 하지 않는다.
-      const go=await app.tool._sbxRuntimeModal(rt);
-      if(!go) return;
-    }
+    // 기동이 끝나 ok 가 됐을 때만 참이다 — 그때는 하려던 일을 그대로 잇는다
+    // (FR-SRT-7). 사용자가 버튼을 다시 누르게 하지 않는다.
+    if(sbxBtn.ariaBusy==='true') return;
+    sbxBtn.ariaBusy='true';
+    const go=await app.tool._sbxReady().finally(()=>{sbxBtn.ariaBusy=null});
+    if(!go) return;
     let list=[];
     const pr=await apiGet('/api/sandbox/profiles');
     if(pr.ok&&Array.isArray(pr.data)) list=pr.data;

@@ -20,6 +20,7 @@ function rig(owners) {
   a._ownersKnown = true;
   a.clientId = 'me';
   a.slot._slotIdentity = (i) => (i ? 'me#' + i : 'me');
+  a.slot._slotOwns = (id) => id === 'me' || id === 'me#1';
   a.slot.slotFocused = () => 0;
   a.slot.slotKey = (id, si) => id + '@' + si;
   a.ws = {
@@ -83,6 +84,27 @@ test('TC-TSO-5: 주장할 때 이 칸이 쥔 다른 창은 놓는다 (FR-TSO-7)'
   a.focus.owner.takeWindow('W2');
   assert.equal(a._windowFocusOwner.W2, 'me');
   assert.equal(a._windowFocusOwner.W1, undefined);
+});
+
+test('FR-UQF-15: 이 화면의 다른 칸이 쥔 창은 포커스 칸이 활성화만으로 가져온다', () => {
+  const { a, posts } = rig({ W1: 'me#1' });
+  a.focus.owner._focusWindow('W1');
+  assert.equal(a._windowFocusOwner.W1, 'me');
+  assert.equal(JSON.stringify(posts), JSON.stringify([{ clientId: 'me', windowId: 'W1' }]));
+});
+
+test('FR-UQF-15: 포커스가 없는 칸은 다른 칸이 쥔 창을 빼앗지 않는다', () => {
+  const { a, posts } = rig({ W1: 'me' });
+  a.focus.owner._focusWindow('W1', 1);
+  assert.equal(a._windowFocusOwner.W1, 'me');
+  assert.equal(posts.length, 0);
+});
+
+test('FR-UQF-15: 칩은 이 화면의 다른 칸과 다른 화면을 가려 말한다', () => {
+  const ko = readFileSync(join(WEB, 'i18n/ko.js'), 'utf8');
+  const en = readFileSync(join(WEB, 'i18n/en.js'), 'utf8');
+  assert.ok(ko.includes("'core.owned_other_slot_hint': '다른 칸 크기 · 내 크기로'"));
+  assert.ok(en.includes("'core.owned_other_slot_hint': 'Other slot\\'s size · Use mine'"));
 });
 
 test('TC-TSO-8: 칩 문구가 ko·en 사전에 있다 (FR-TSO-14)', () => {
