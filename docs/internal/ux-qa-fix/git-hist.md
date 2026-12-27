@@ -15,12 +15,12 @@
 | FR-UQF-106 | F-git-hist-08 | S3 | 리비전 검색 결과 줄을 눌러도 그 커밋으로 가지 못한다 | 이동할 때 검색 거르기를 풀고 _commits 에서 찾는다. 멀면 그 커밋부터 log 를 받는다 | `git-uxqa-hist.spec.ts` UQF-106 2건 | 완료 |
 | FR-UQF-107 | F-git-hist-09 | S3 | 같은 리비전을 다시 검색하면 결과 줄이 빈 띠로 나온다 | 비울 때 dataset.sig 도 지운다 | `git-uxqa-hist.spec.ts` UQF-107 | 완료 |
 | FR-UQF-108 | F-git-hist-10 | S3 | 기존 브랜치로 워크트리를 만들면 제거 단추가 새로고침 전까지 꺼져 있다 | sigParts 에 제거 가능 여부를 넣고 작업이 끝나면 목록을 다시 받는다 | `git-uxqa-hist.spec.ts` UQF-108 | 완료 |
-| FR-UQF-109 | F-git-hist-11 | S3 | 강제 push 확인창의 "원격의 현재 커밋" 명령이 낡은 값을 준다 | git ls-remote 로 실제 원격 해시를 읽어 보이고 덮이는 커밋 수를 센다 | | 대기 |
-| FR-UQF-110 | F-git-hist-12 | S3 | 되돌릴 수 없는 동작의 확인창이 잃을 것을 세지 않고 위험 표시도 없다 | 두 동작을 파괴적 목록에 넣고 대상 칸에 잃을 파일 목록과 수를 보인다 | | 대기 |
-| FR-UQF-111 | F-git-hist-13 | S3 | 확인창의 "복구 수단" 칸에 복구가 아닌 내용이 들어간다 | "실행할 명령" 과 "복구 수단" 을 나누고, 명령이 없으면 칸과 단추를 숨긴다 | | 대기 |
+| FR-UQF-109 | F-git-hist-11 | S3 | 강제 push 확인창의 "원격의 현재 커밋" 명령이 낡은 값을 준다 | git ls-remote 로 실제 원격 해시를 읽어 보이고 덮이는 커밋 수를 센다 | `gitapi/src/tests/uqf_hist.rs` push_head_* 2건 · `core/src/tests/guard.rs` ls_remote_* · `git-uxqa-hist.spec.ts` UQF-109 3건 | 완료 |
+| FR-UQF-110 | F-git-hist-12 | S3 | 되돌릴 수 없는 동작의 확인창이 잃을 것을 세지 않고 위험 표시도 없다 | 두 동작을 파괴적 목록에 넣고 대상 칸에 잃을 파일 목록과 수를 보인다 | `core/src/tests/misc.rs` destructive_actions_* · `git-uxqa-hist.spec.ts` UQF-110 3건 | 완료 |
+| FR-UQF-111 | F-git-hist-13 | S3 | 확인창의 "복구 수단" 칸에 복구가 아닌 내용이 들어간다 | "실행할 명령" 과 "복구 수단" 을 나누고, 명령이 없으면 칸과 단추를 숨긴다 | `git-uxqa-hist.spec.ts` UQF-111 3건 | 완료 |
 | FR-UQF-112 | F-git-hist-14 | S3 | 외부 워크트리에 "여기서 지울 수 없습니다" 라고 쓰였지만 지워진다 | 툴팁에서 "여기서 지울 수 없습니다" 를 뺀다 | `git-uxqa-hist.spec.ts` UQF-112 | 완료 |
-| FR-UQF-113 | F-git-hist-15 | S3 | 워크트리 제거가 무시된 파일(.env)을 다시 묻지 않고 지운다 | 무시된 파일 수를 확인창에 보인다 | | 대기 |
-| FR-UQF-114 | F-git-hist-16 | S3 | Skip 이 확인 없이 커밋을 버린다 | 빠질 커밋의 제목과 되살릴 명령을 보이고 한 번 묻는다 | | 대기 |
+| FR-UQF-113 | F-git-hist-15 | S3 | 워크트리 제거가 무시된 파일(.env)을 다시 묻지 않고 지운다 | 무시된 파일 수를 확인창에 보인다 | `gitapi/src/tests/worktree.rs` loss_* 2건 · `git-uxqa-hist.spec.ts` UQF-113 2건 | 완료 |
+| FR-UQF-114 | F-git-hist-16 | S3 | Skip 이 확인 없이 커밋을 버린다 | 빠질 커밋의 제목과 되살릴 명령을 보이고 한 번 묻는다 | `git-uxqa-hist.spec.ts` UQF-114 · `git-uxqa-work.spec.ts` UQF-93 | 완료 |
 | FR-UQF-115 | F-git-hist-17 | S3 | 끝난 충돌의 안내가 남아 "충돌이 남았습니다" 라고 한다 | unmerged 가 0 이 되면 충돌 안내를 걷는다 | | 대기 |
 | FR-UQF-116 | F-git-hist-18 | S3 | 충돌·실패 때 같은 git 오류가 두세 번 되풀이되어 충돌 파일이 화면 밖으로 밀린다 | 실패하면 로그를 접고 원문은 한 번만 보인다. 충돌 그룹을 위로 올린다 | | 대기 |
 | FR-UQF-117 | F-git-hist-19 | S3 | 원격 경로가 틀렸을 때 "자격증명이 필요합니다" 라고 한다 | "could not read username/password" 로 좁힌다 | `gitapi/src/tests/uqf_hist.rs` missing_remote_path_* · `jobs/src/tests/classify.rs` · `git-uxqa-hist.spec.ts` UQF-117 | 완료 |
@@ -53,3 +53,8 @@
 | FR-UQF-120 | 서브모듈·워크트리 실행이 읽기로 기록됐다 | 하위 명령이 `status`·`summary`·`list` 가 아니면 쓰기로 기록한다 | 쓰기 허용 목록은 넓히지 않는다 — 기록의 분류만 바꾼다 |
 | FR-UQF-126 | 실패가 종료 코드만 말했다 | git 의 stderr 를 함께 보인다 | 막은 파일의 이름이 거기 있다 |
 | (보안 점검) | 원격 제거의 되살릴 명령이 이름과 URL 을 그대로 이었다 | 화면과 서버 힌트 모두 셸 인용을 한다 | 저장소 설정의 URL 에 셸 문법이 있으면 붙여 넣을 때 실행된다 |
+| FR-UQF-109 | 강제 push 확인창이 `rev-parse origin/main` 을 주었다. 로컬에 적힌 값이라 원격이 앞서 있으면 틀렸다 | `GET /api/git/push/head` 가 `git ls-remote` 로 원격의 지금 커밋을 읽는다(시한 10초). 덮이는 커밋 수와 원격을 되돌리는 명령을 보인다. 가져온 적 없는 커밋이면 셀 수 없다고 말하고 먼저 가져올 명령을 함께 준다. 읽지 못하면 그 사실을 말하고 실행은 막지 않는다 | 읽기 허용 목록에 `ls-remote` 를 더하되, 이름 있는 원격과 `refs/heads/` 하나만 받는다. 주소를 받으면 `ext::` 로 명령을 실행할 수 있다 |
+| FR-UQF-110 | 강제 checkout 과 워크트리 강제 제거가 보통 창이었다. 대상 칸에는 옮겨 갈 이름이 나왔다 | 둘을 파괴적 목록에 넣었다(`checkout_force`·`worktree_remove_force`). 강제 checkout 과 `reset --hard` 의 대상 칸은 버려질 추적 파일이고, 옮겨 갈 이름은 제목에 있다. `reset --hard` 는 빠질 커밋 수도 말한다 | 추적되지 않는 파일은 강제 checkout 뒤에도 남으므로 세지 않는다. 같은 이름이 있으면 덮인다는 것은 글로 말한다 |
+| FR-UQF-111 | 지금 실행할 명령도 `복구 수단` 이라 했다 | Abort·워크트리 제거·서브모듈 Update·Sync·콘솔 다시 실행은 `실행할 명령` 이라 한다 | 복구 명령으로 믿고 붙여 넣으면 같은 삭제를 되풀이한다 |
+| FR-UQF-113 | 무시된 파일이 있어도 말없이 지웠다 | `GET /api/git/worktrees/loss` 가 저장하지 않은 변경과 무시된 파일을 준다. 첫 확인창은 무시된 파일을, 강제 확인창은 둘 다 보인다. 통째로 무시한 폴더는 한 줄이다 | 세는 동안 창은 먼저 뜨고 실행만 막힌다. 세지 못하면 그 사실을 말하고 막지 않는다 |
+| FR-UQF-114 | Skip 이 묻지 않고 커밋을 뺐다 | 빠질 커밋의 해시·제목과 다시 넣는 명령을 보이고 한 번 묻는다 | 다시 넣을 수 있으므로 파괴적 확인(빨간 창)은 아니다. 서버의 `confirm` 요구는 Abort 에만 둔다 |

@@ -353,27 +353,41 @@ class GitWrite extends GitPart {
    * 출구 하나를 실행한다 (FR-GIT-252).
    *
    * **중단만 파괴적 확인이다** — 그 작업 중 해결한 내용이 사라지고 되살릴 값이 없다.
-   * 계속·건너뛰기는 되돌릴 것이 없다. 서버도 같은 것을 요구한다(confirm) —
-   * 클라이언트만 막으면 API 직접 호출이 우회한다.
+   * 서버도 같은 것을 요구한다(confirm) — 클라이언트만 막으면 API 직접 호출이 우회한다.
    */
   runOperation(action){
     const op=(this.p.views.statusOf()||{}).operation||{};
     const kind=op.kind||''; if(!kind) return;
     const commit=this.p.views._commit();
     if(kind===GIT_OP_MERGE&&action===GIT_OP_CONTINUE&&commit.hasMessage()) return commit.concludeMerge();
-    if(action!==GIT_OP_ABORT) return this._runOp(kind,action,false);
-    return GitDialog.confirm({
-      action:GIT_ACT_OP_ABORT,title:GIT_OP_ABORT_TITLE,
-      targets:[GIT_OP_LABEL[kind]||kind],
-      hint:{note:GIT_OP_ABORT_NOTE,command:'git '+kind+' --abort'},
-      stages:2,
-      run:async()=>{
-        const res=await this._runOp(kind,action,true);
-        if(res.ok) return {ok:true};
-        return {ok:false,reason:this.writeReason(res),
-          stderrTail:(res.data&&res.data.message)||''};
-      },
+    if(action===GIT_OP_CONTINUE) return this._runOp(kind,action,false);
+    const run=async()=>{
+      const res=await this._runOp(kind,action,action===GIT_OP_ABORT);
+      if(res.ok) return {ok:true};
+      return {ok:false,reason:this.writeReason(res),
+        stderrTail:(res.data&&res.data.message)||''};
+    };
+    const targets=[GIT_OP_LABEL[kind]||kind];
+    if(action===GIT_OP_SKIP) return GitDialog.confirm({
+      action:'operation_skip',title:t('git.op_skip_title'),targets,
+      hint:{note:t('git.op_skip_note')},stages:1,run,
+      load:()=>this._skipLoss(kind),
     });
+    return GitDialog.confirm({
+      action:GIT_ACT_OP_ABORT,title:GIT_OP_ABORT_TITLE,targets,
+      hint:{note:GIT_OP_ABORT_NOTE,exec:true,command:'git '+kind+' --abort'},
+      stages:2,run,
+    });
+  }
+
+  async _skipLoss(kind){
+    const oid=GIT_OP_HEAD[kind];
+    const res=oid?await gitFetch(GIT_API.commit,{repo:this.p.repo,oid}):null;
+    if(!res||!res.ok) return null;
+    const c=res.data;
+    return {targets:[c.abbrev+' '+c.subject],
+      hint:{note:t('git.op_skip_note')+' '+t('git.op_skip_restore'),
+        command:'git '+(kind===GIT_OP_REVERT?'revert ':'cherry-pick ')+c.oid}};
   }
 
   async _runOp(kind,action,confirm){

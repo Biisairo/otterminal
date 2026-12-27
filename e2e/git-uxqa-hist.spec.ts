@@ -1,4 +1,4 @@
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
@@ -409,4 +409,182 @@ test('UQF-126: 서브모듈 Update 를 막은 파일을 말한다', async ({ pag
   await confirmBox(page).locator('.gc-go').click();
   await expect(sub.locator('.git-sub-note')).toContainText('f.txt', { timeout: 20000 });
   expect(text(inner, 'f.txt')).toBe('dirty\n');
+});
+
+const hint = (page: Page) => confirmBox(page).locator('.gc-hint');
+const targets = (page: Page) => confirmBox(page).locator('.gc-target');
+
+function outsideWorktree(tag: string) {
+  const repo = repoOnly(tag);
+  commit(repo, '.gitignore', '.env\n');
+  const wt = join(tmpDir(tag + 'w'), 'ext');
+  git(repo, 'worktree', 'add', '-q', '-b', 'ext', wt);
+  return { repo, wt };
+}
+
+async function removeWorktree(page: Page) {
+  await view(page, 'worktrees').locator('.git-wt-row:not(.main) .git-wt-act[data-act="remove"]').click({ timeout: 20000 });
+}
+
+test.describe('FR-UQF-110·111·113 — 확인창이 잃을 것을 말한다', () => {
+  test('UQF-110: 강제 checkout 은 사라질 파일을 세고 위험하다고 표시한다', async ({ page }) => {
+    const repo = repoOnly('110a');
+    commit(repo, 'g.txt', 'g\n');
+    git(repo, 'branch', 'dev');
+    put(repo, 'f.txt', 'edited\n');
+    put(repo, 'g.txt', 'staged\n');
+    git(repo, 'add', 'g.txt');
+    put(repo, 'new.txt', 'new\n');
+    await open(page, repo, 'branches');
+    await expect(side(page).locator('.git-file')).toHaveCount(3, { timeout: 20000 });
+    await page.evaluate(() => { void (window as any).GitBranches.checkout((window as any).app.gitPanel, 'dev') });
+    await choice(page).locator('.gch-opt[data-opt="force"]').click();
+    await expect(confirmBox(page)).not.toHaveClass(/soft/);
+    await expect(targets(page)).toHaveText(['f.txt', 'g.txt']);
+    await expect(confirmBox(page).locator('.gc-head')).toContainText('dev');
+    await expect(hint(page)).toContainText('추적되지 않는 파일');
+    await confirmBox(page).locator('.gc-go').click();
+    await expect.poll(() => git(repo, 'branch', '--show-current').trim(), { timeout: 20000 }).toBe('dev');
+    expect(text(repo, 'f.txt')).toBe('base\n');
+    expect(existsSync(join(repo, 'new.txt'))).toBe(true);
+  });
+
+  test('UQF-110: reset --hard 는 사라질 파일과 빠질 커밋 수를 보인다', async ({ page }) => {
+    const repo = repoOnly('110b');
+    commit(repo, 'g.txt', 'g\n');
+    const oid = git(repo, 'rev-parse', 'HEAD~1').trim();
+    put(repo, 'f.txt', 'edited\n');
+    await open(page, repo, 'history');
+    await expect(side(page).locator('.git-file')).toHaveCount(1, { timeout: 20000 });
+    await page.evaluate((o) => { void (window as any).GitCommitOps.reset((window as any).app.gitPanel, { oid: o, subject: 'init' }) }, oid);
+    await page.locator('#git-reset input[value="hard"]').check();
+    await page.locator('#git-reset .gco-go').click();
+    await expect(targets(page)).toHaveText(['f.txt']);
+    await expect(confirmBox(page).locator('.gc-head')).toContainText('init');
+    await expect(hint(page)).toContainText('커밋 1개');
+    await confirmBox(page).locator('.gc-cancel').click();
+    expect(text(repo, 'f.txt')).toBe('edited\n');
+  });
+
+  test('UQF-113·110·111: 워크트리 제거는 무시된 파일과 저장하지 않은 변경을 보인다', async ({ page }) => {
+    const { repo, wt } = outsideWorktree('113a');
+    put(wt, '.env', 'SECRET=1\n');
+    put(wt, 'f.txt', 'edited\n');
+    put(wt, 'new.txt', 'new\n');
+    await open(page, repo, 'worktrees');
+    await removeWorktree(page);
+    await expect(targets(page).filter({ hasText: '.env' })).toHaveCount(1, { timeout: 10000 });
+    await expect(hint(page).locator('.gc-hint-label')).toHaveText('실행할 명령');
+    await expect(hint(page).locator('.gc-hint-cmd')).toContainText('git worktree remove');
+    await confirmBox(page).locator('.gc-go').click();
+    await expect(confirmBox(page)).toHaveAttribute('data-action', 'worktree_remove_force', { timeout: 20000 });
+    await expect(confirmBox(page)).not.toHaveClass(/soft/);
+    for (const n of ['f.txt', 'new.txt', '.env']) await expect(targets(page).filter({ hasText: n })).toHaveCount(1);
+    await confirmBox(page).locator('.gc-go').click();
+    await expect.poll(() => existsSync(wt), { timeout: 20000 }).toBe(false);
+  });
+
+  test('UQF-113: 무시된 파일이 없으면 폴더만 보인다', async ({ page }) => {
+    const { repo, wt } = outsideWorktree('113b');
+    await open(page, repo, 'worktrees');
+    await removeWorktree(page);
+    await expect(confirmBox(page).locator('.gc-go')).toBeEnabled({ timeout: 10000 });
+    await expect(targets(page)).toHaveText([wt]);
+    await expect(confirmBox(page).locator('.gc-target-sect')).toHaveCount(0);
+  });
+
+  test('UQF-111: 되돌리는 명령이 있는 확인창은 그대로 복구 수단이라 한다', async ({ page }) => {
+    const repo = repoOnly('111');
+    git(repo, 'tag', 'v1');
+    await open(page, repo, 'history');
+    await page.evaluate(() => {
+      const w = window as any;
+      const it = w.GIT_MENUS.tag.find((x: any) => x.id === 'delete');
+      void w.GitMenu._pick(it, { kind: 'tag', short: 'v1', name: 'refs/tags/v1', oid: 'x' });
+    });
+    await expect(hint(page).locator('.gc-hint-label')).toHaveText('복구 수단');
+  });
+});
+
+test.describe('FR-UQF-114 — 진행 중 작업의 Skip·Abort', () => {
+  function stoppedRebase(tag: string) {
+    const repo = repoOnly(tag);
+    git(repo, 'checkout', '-q', '-b', 'feat');
+    commit(repo, 'f.txt', 'mine\n', 'my work');
+    const mine = git(repo, 'rev-parse', 'HEAD').trim();
+    git(repo, 'checkout', '-q', 'main');
+    commit(repo, 'f.txt', 'theirs\n', 'their work');
+    git(repo, 'checkout', '-q', 'feat');
+    spawnSync('git', ['-C', repo, 'rebase', 'main']);
+    return { repo, mine };
+  }
+  const act = (page: Page, a: string) => side(page).locator('.git-op-act[data-act="' + a + '"]');
+
+  test('UQF-114: 빠질 커밋과 되살릴 명령을 보이고 묻는다', async ({ page }) => {
+    const { repo, mine } = stoppedRebase('114a');
+    await open(page, repo);
+    await act(page, 'skip').click({ timeout: 20000 });
+    await expect(targets(page)).toContainText(['my work']);
+    await expect(hint(page).locator('.gc-hint-label')).toHaveText('복구 수단');
+    const cmd = (await hint(page).locator('.gc-hint-cmd').textContent()) || '';
+    expect(cmd).toBe('git cherry-pick ' + mine);
+    await confirmBox(page).locator('.gc-cancel').click();
+    expect(existsSync(join(repo, '.git', 'rebase-merge'))).toBe(true);
+    await act(page, 'skip').click();
+    await confirmBox(page).locator('.gc-go').click();
+    await expect.poll(() => existsSync(join(repo, '.git', 'rebase-merge')), { timeout: 20000 }).toBe(false);
+    expect(git(repo, 'log', '-1', '--pretty=%s').trim()).toBe('their work');
+  });
+
+  test('UQF-111: Abort 의 명령은 실행할 명령이다', async ({ page }) => {
+    const { repo } = stoppedRebase('114b');
+    await open(page, repo);
+    await act(page, 'abort').click({ timeout: 20000 });
+    await expect(hint(page).locator('.gc-hint-label')).toHaveText('실행할 명령');
+    await expect(hint(page).locator('.gc-hint-cmd')).toHaveText('git rebase --abort');
+  });
+});
+
+test.describe('FR-UQF-109 — 강제 push 의 확인창', () => {
+  async function force(page: Page) {
+    await remoteBtn(page, 'push');
+    await job(page).locator('.git-job-opt[data-fix="force_with_lease"]').click({ timeout: 20000 });
+  }
+
+  test('UQF-109: 가져온 적 없는 원격 커밋의 실제 해시를 보인다', async ({ page }) => {
+    const { repo, bare } = diverged('109a');
+    const real = git(bare, 'rev-parse', 'main').trim();
+    await open(page, repo);
+    await force(page);
+    await expect(hint(page).locator('.gc-hint-cmd')).toContainText(real, { timeout: 20000 });
+    await expect(hint(page).locator('.gc-hint-cmd')).toContainText('fetch origin');
+    await expect(hint(page).locator('.gc-hint-note')).toContainText('가져온 적이 없');
+  });
+
+  test('UQF-109: 아는 커밋이면 덮이는 수를 세고, 명령이 원격을 되살린다', async ({ page }) => {
+    const { repo, bare } = diverged('109b');
+    git(repo, 'fetch', '-q', 'origin');
+    const real = git(bare, 'rev-parse', 'main').trim();
+    await open(page, repo);
+    await force(page);
+    await expect(hint(page).locator('.gc-hint-note')).toContainText('커밋 1개', { timeout: 20000 });
+    const cmd = (await hint(page).locator('.gc-hint-cmd').textContent()) || '';
+    await confirmBox(page).locator('.gc-go').click();
+    const mine = git(repo, 'rev-parse', 'HEAD').trim();
+    await expect.poll(() => git(bare, 'rev-parse', 'main').trim(), { timeout: 20000 }).toBe(mine);
+    execFileSync('sh', ['-c', cmd], { cwd: repo, stdio: 'pipe' });
+    expect(git(bare, 'rev-parse', 'main').trim()).toBe(real);
+  });
+
+  test('UQF-109: 원격을 읽지 못하면 그 사실을 말하고 막지 않는다', async ({ page }) => {
+    const { repo } = diverged('109c');
+    await open(page, repo);
+    await remoteBtn(page, 'push');
+    const opt = job(page).locator('.git-job-opt[data-fix="force_with_lease"]');
+    await expect(opt).toBeVisible({ timeout: 20000 });
+    git(repo, 'remote', 'set-url', 'origin', join(tmpDir('109x'), 'none.git'));
+    await opt.click();
+    await expect(hint(page).locator('.gc-hint-note')).toContainText('읽지 못했습니다', { timeout: 20000 });
+    await expect(confirmBox(page).locator('.gc-go')).toBeEnabled();
+  });
 });

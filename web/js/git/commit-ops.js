@@ -93,22 +93,22 @@ class GitCommitOps {
       run:v=>{
         const mode=v.mode||'';
         if(mode!==GIT_CO_RESET_MODE_HARD) return GitCommitOps._reset(panel,c,mode);
-        GitCommitOps._reset(panel,c,mode);
+        GitCommitOps._reset(panel,c,mode,n);
         return {ok:true};
       },
     });
   }
 
-  static _reset(panel,c,mode){
+  static _reset(panel,c,mode,n){
     const body={oid:c.oid,mode};
     if(mode!==GIT_CO_RESET_MODE_HARD)
       return GitCommitOps._send(panel,GIT_API.reset,body);
     // `reset_hard` 는 서버의 파괴적 목록에 있는 이름이다 — 단계 수를 여기서
     // 정하지 않는다 (FR-GIT-89·90).
     return GitDialog.confirm({
-      action:GIT_ACT_RESET_HARD,title:GIT_CO_RESET_HARD_TITLE,
-      targets:[GitCommitOps.label(c)],
-      hint:{note:GIT_CO_RESET_HARD_NOTE,command:GitCommitOps._restoreCmd(panel)},
+      action:GIT_ACT_RESET_HARD,title:GIT_CO_RESET_HARD_TITLE+' — '+GitCommitOps.label(c),
+      targets:gitTrackedChanges(panel.views.statusOf()),
+      hint:{note:(n?tn('git.co_reset_hard_commits',n)+' ':'')+GIT_CO_RESET_HARD_NOTE,command:GitCommitOps._restoreCmd(panel)},
       run:()=>GitCommitOps._send(panel,GIT_API.reset,
         Object.assign({},body,{confirm:true})),
     });

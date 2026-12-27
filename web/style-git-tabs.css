@@ -34,6 +34,7 @@
 .gc-actions{flex:0 0 auto;display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-5) var(--sp-6);
   border-top:1px solid var(--border)}
 .gc-progress{flex:1;color:var(--text-muted)}
+.gc-go[aria-disabled=true]{opacity:.45;cursor:not-allowed}
 /* 취소·실행의 외형은 키트 등급이다 (§7.3). FR-GIT-97: 기본 선택지는 취소다 —
    취소가 `primary`, 실행은 파괴적이면 `danger`, 1단계 확인(soft, FR-GIT-72·87)이면
    `primary` 로 JS(`_paint`)가 고른다. */

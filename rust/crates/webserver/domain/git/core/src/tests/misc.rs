@@ -48,6 +48,8 @@ fn destructive_actions_cover_fr89() {
         ACTION_CLEAN_UNTRACKED,
         ACTION_OPERATION_ABORT,
         ACTION_INDEX_LOCK_REMOVE,
+        ACTION_CHECKOUT_FORCE,
+        ACTION_WORKTREE_REMOVE_FORCE,
     ];
     assert_eq!(DESTRUCTIVE_ACTIONS, want);
 }

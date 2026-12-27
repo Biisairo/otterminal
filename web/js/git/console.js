@@ -263,7 +263,7 @@ class GitConsole extends GitView {
     return GitDialog.confirm({
       action:GIT_ACT_REPLAY,title:GIT_CON_REPLAY_TITLE,
       targets:['git '+(rec.argv||[]).join(' ')],
-      hint:{note:GIT_CON_REPLAY_NOTE,
+      hint:{note:GIT_CON_REPLAY_NOTE,exec:true,
         command:'git -C '+gitShQuote(rec.cwd||'')+' '+(rec.argv||[]).join(' ')},
       stages:rec.destructive?2:1,
       run:async()=>{

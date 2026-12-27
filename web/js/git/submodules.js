@@ -153,7 +153,7 @@ class GitSubmodules extends GitListTab {
     if(path) argv.push('--',gitShQuote(path));
     return GitDialog.confirm({
       action:GIT_SUB_UPDATE_ACTION,title:GIT_SUB_UPDATE_TITLE,targets:[target],
-      hint:{note:GIT_SUB_UPDATE_NOTE,command:argv.join(' ')},
+      hint:{note:GIT_SUB_UPDATE_NOTE,exec:true,command:argv.join(' ')},
       stages:2,
       run:()=>this._runJob(GIT_API.submodulesUpdate,
         {repo,path,init,recursive:false,confirm:true},GIT_SUB_UPDATED+target,GIT_SUB_UPDATE_FAIL),
@@ -172,7 +172,7 @@ class GitSubmodules extends GitListTab {
     if(path) argv.push('--',gitShQuote(path));
     return GitDialog.confirm({
       action:GIT_SUB_SYNC_ACTION,title:GIT_SUB_SYNC_TITLE,targets:[target],
-      hint:{note:GIT_SUB_SYNC_NOTE,command:argv.join(' ')},
+      hint:{note:GIT_SUB_SYNC_NOTE,exec:true,command:argv.join(' ')},
       stages:1,
       run:()=>this._run(GIT_API.submodulesSync,
         {repo,path,confirm:true},GIT_SUB_SYNCED+target,GIT_SUB_SYNC_FAIL),

@@ -22,6 +22,7 @@ mod job_feed;
 mod judge;
 mod lock;
 mod lock_remove;
+mod loss;
 mod operation;
 mod patch;
 mod pins;

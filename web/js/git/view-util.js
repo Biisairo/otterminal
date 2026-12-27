@@ -87,6 +87,11 @@ function gitShQuote(p){
   return "'"+s.replace(/'/g,"'\\''")+"'";
 }
 
+function gitTrackedChanges(s){
+  const all=[...(s&&s.staged||[]),...(s&&s.changes||[]),...(s&&s.conflicts||[])];
+  return [...new Set(all.map(e=>e.path))].sort();
+}
+
 /**
  * 바이트 수를 사람이 읽는 한 조각으로 만든다. 나누는 단위는 상태바·전송량 표시와
  * 같은 1024 계열이다 — 같은 화면 안에서 두 계산법이 섞이면 값이 어긋나 보인다.

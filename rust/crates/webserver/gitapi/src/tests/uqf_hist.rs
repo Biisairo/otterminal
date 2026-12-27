@@ -342,3 +342,49 @@ async fn missing_remote_path_is_not_an_auth_failure() {
         assert_eq!(jb.error_code, "remote_not_found", "{path}: {jb:?}");
     }
 }
+
+async fn push_head(g: &BranchRepo, extra: &str) -> (u16, Value) {
+    let path = format!("/api/git/push/head?repo={}{extra}", qe(&g.repo));
+    jreq(&g.s, "GET", &path, "").await
+}
+
+#[tokio::test]
+async fn push_head_reads_the_real_remote_commit() {
+    let Some(g) = diverged() else { return };
+    let dir = Path::new(&g.repo);
+    for extra in ["", "&remote=origin&branch=main"] {
+        let (code, out) = push_head(&g, extra).await;
+        assert_eq!(code, 200, "{extra}: {out}");
+        assert_eq!(out["oid"], json!(oid(&g.bare, "main")), "{extra}: {out}");
+        assert_eq!(
+            (&out["remote"], &out["branch"], &out["lost"]),
+            (&json!("origin"), &json!("main"), &json!(1)),
+            "{extra}"
+        );
+    }
+    let tip = gt_git(
+        &g.bare,
+        &["commit-tree", "-p", "main", "-m", "unseen", "main^{tree}"],
+    );
+    gt_git(&g.bare, &["update-ref", "refs/heads/main", tip.trim()]);
+    let (_, out) = push_head(&g, "").await;
+    assert_eq!(out["oid"], json!(tip.trim()), "{out}");
+    assert_eq!(
+        out["lost"],
+        Value::Null,
+        "가져온 적 없는 커밋을 셌다: {out}"
+    );
+    assert_ne!(oid(dir, "refs/remotes/origin/main"), tip.trim());
+}
+
+#[tokio::test]
+async fn push_head_without_remote_branch_or_remote() {
+    let Some(g) = fixture() else { return };
+    let (code, out) = push_head(&g, "&remote=origin&branch=lone").await;
+    assert_eq!(code, 200, "{out}");
+    assert_eq!((&out["oid"], &out["lost"]), (&json!(""), &json!(0)));
+    let (code, _) = push_head(&g, "&remote=nope&branch=main").await;
+    assert_ne!(code, 200, "없는 원격을 읽었다");
+    let (code, _) = push_head(&g, "&remote=ext%3A%3Aid&branch=main").await;
+    assert_eq!(code, 400);
+}

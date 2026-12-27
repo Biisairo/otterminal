@@ -62,6 +62,7 @@ pub(crate) static ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         post("/api/git/fetch", h!(api_git_fetch)),
         post("/api/git/pull", h!(api_git_pull)),
         post("/api/git/push", h!(api_git_push)),
+        get("/api/git/push/head", h!(api_git_push_head)),
         post("/api/git/job/cancel", h!(api_git_job_cancel)),
         get("/api/git/jobs", h!(need_git api_git_jobs)),
         // 묶음 E — 원격 목록 (FR-GIT-269).
@@ -128,6 +129,7 @@ pub(crate) static ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         post("/api/git/submodules/update", h!(api_git_submodule_update)),
         post("/api/git/submodules/sync", h!(api_git_submodule_sync)),
         get("/api/git/worktrees", h!(api_git_worktrees)),
+        get("/api/git/worktrees/loss", h!(api_git_worktree_loss)),
         post("/api/git/worktrees/create", h!(api_git_worktree_create)),
         post("/api/git/worktrees/remove", h!(api_git_worktree_remove)),
         // REPO_FIX 01 §7.2: 남은 index.lock 을 사용자 확인 뒤 지운다. 자동 삭제는 없다.

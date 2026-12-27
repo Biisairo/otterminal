@@ -183,19 +183,37 @@ class GitWorktrees extends GitListTab {
     this._dirty=false;
     const done=await GitDialog.confirm({
       action:'worktree_remove',title:GIT_WT_REMOVE_TITLE,targets:[e.path],
-      hint:{note:GIT_WT_REMOVE_NOTE,command:'git worktree remove '+gitShQuote(e.path)},
+      hint:this._removeHint(e,false,''),
       stages:2,
+      load:()=>this._loss(e,false),
       run:()=>this._runRemove(e,false),
     });
     if(!done||!this._dirty) return done;
     // FR-WRA-8: 저장하지 않은 변경을 잃는 것은 "지운다" 와 다른 동의다 — 첫 창이
     // 닫힌 뒤 따로 묻는다.
     return GitDialog.confirm({
-      action:'worktree_remove',title:GIT_WT_FORCE_TITLE,targets:[e.path],
-      hint:{note:GIT_WT_FORCE_NOTE,command:'git worktree remove --force '+gitShQuote(e.path)},
+      action:'worktree_remove_force',title:GIT_WT_FORCE_TITLE,targets:[e.path],
+      hint:this._removeHint(e,true,''),
       stages:2,
+      load:()=>this._loss(e,true),
       run:()=>this._runRemove(e,true),
     });
+  }
+
+  _removeHint(e,force,warn){
+    return {note:warn+(force?GIT_WT_FORCE_NOTE:GIT_WT_REMOVE_NOTE),exec:true,
+      command:'git worktree remove '+(force?'--force ':'')+gitShQuote(e.path)};
+  }
+
+  async _loss(e,force){
+    const res=await gitFetch(GIT_API.worktreesLoss,{repo:this.panel.repo,path:e.path});
+    if(!res.ok) return {hint:this._removeHint(e,force,t('git.wt_loss_fail')+' ')};
+    const {changed,ignored}=res.data;
+    const sections=[{label:t('git.wt_sect_dir'),paths:[e.path]},
+      {label:t('git.wt_sect_changed'),paths:force?changed:[]},
+      {label:t('git.wt_sect_ignored'),paths:ignored}];
+    return {sections,targets:sections.flatMap(s=>s.paths),
+      hint:this._removeHint(e,force,ignored.length?t('git.wt_ignored_note')+' ':'')};
   }
 
   async _runRemove(e,force){

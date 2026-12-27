@@ -408,6 +408,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | GET | `/api/git/remotes` | 원격 목록 |
 | POST | `/api/git/remote/add` · `/api/git/remote/remove` | 원격을 더하고 뺀다 |
 | POST | `/api/git/fetch` · `/api/git/pull` · `/api/git/push` | 받고 당기고 민다 |
+| GET | `/api/git/push/head` | 밀 대상의 원격 브랜치가 지금 가리키는 커밋을 원격에 직접 묻는다(`oid`). `lost` 는 밀면 덮이는 커밋 수이고, 가져온 적이 없어 셀 수 없으면 `null` 이다. `remote`·`branch` 를 빼면 지금 브랜치의 upstream 이다 |
 | GET | `/api/git/jobs` | 도는 작업 목록 — 저장소당 index·common 두 칸이라 최대 둘, 각 작업의 `slots` 가 어느 칸인지 말한다. 작업이 시작하고 끝날 때 같은 목록 `{jobs:[…]}` 을 채널의 `git.jobs` 토픽으로 민다 |
 | POST | `/api/git/job/cancel` | 작업을 취소한다. 작업의 출력 줄과 끝은 채널의 `gitjob:<id>` 토픽으로 온다 — `{kind:"line", line}` 들과 마지막 `{kind:"done", job}` |
 | POST | `/api/git/lock/remove` | 쓰기가 `index_locked` 로 막힌 뒤 남은 `index.lock` 을 지운다 — `confirm:true` 와 확인한 `mtimeUnixMs` 가 필요하다. 서버가 스스로 지우지는 않는다 |
@@ -424,6 +425,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | POST | `/api/git/stash/drop` | 버린다 |
 | GET | `/api/git/worktrees` | worktree 목록. 행마다 `actions["git.worktree.remove"]` 에 지금 지울 수 있는지(`{ok, why}`)가 실린다 |
 | POST | `/api/git/worktrees/create` · `/api/git/worktrees/remove` | 만들고 지운다 |
+| GET | `/api/git/worktrees/loss` | 그 worktree(`path`)를 지우면 사라지는 것. `changed` 는 저장하지 않은 변경, `ignored` 는 git 이 무시하는 파일이다(통째로 무시한 폴더는 한 줄) |
 | GET | `/api/git/submodules` | 서브모듈 목록 |
 | POST | `/api/git/submodules/sync` | `.gitmodules` 의 URL 을 설정으로 옮긴다 (동기, `{ok}`) |
 | POST | `/api/git/submodules/update` | 등록된 커밋으로 옮긴다 — **작업**이다: `{job}` 을 돌려주고 진행·취소는 아래 작업 종단 (fetch 와 같다) |

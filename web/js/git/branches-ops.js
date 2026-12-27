@@ -64,12 +64,12 @@ Object.assign(GitBranches, {
     return GitBranches.checkout(panel,'',{track:short||''});
   },
 
-  // 강제는 워킹 트리의 변경을 버린다. 서버의 파괴적 목록에 없는 이름이므로 확인
-  // 단계를 **명시적으로 2** 로 요구한다 (계약 §1.1).
+  // 강제는 워킹 트리의 변경을 버린다.
   _force(panel,opts){
     return GitDialog.confirm({
-      action:GIT_ACT_CHECKOUT_FORCE,title:GIT_FORCE_TITLE,
-      targets:[opts.create||opts.ref||opts.track||''],
+      action:GIT_ACT_CHECKOUT_FORCE,
+      title:GIT_FORCE_TITLE+' — '+(opts.create||opts.ref||opts.track||''),
+      targets:gitTrackedChanges(panel.views.statusOf()),
       hint:{note:GIT_FORCE_NOTE,command:'git stash push -u'},
       stages:2,
       run:async()=>{
