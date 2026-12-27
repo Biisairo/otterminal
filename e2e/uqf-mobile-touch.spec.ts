@@ -3,8 +3,9 @@ import { join } from 'path';
 
 import { Page } from '@playwright/test';
 
+import { VIEW as CHAT, openChat, enterRoom, room, post } from './chat-room-fx';
 import {
-  test, expect, waitForInit, gitFixture, cleanGitFixture, makeCopyFx, waitShellReady,
+  test, expect, waitForInit, gitFixture, cleanGitFixture, makeCopyFx, waitShellReady, nextFrames, clickGitView,
 } from './fixtures';
 import { tmpPath } from './osenv';
 
@@ -288,4 +289,340 @@ test('연결 점의 이름은 화면 언어를 따른다', async ({ page }) => {
   const want = await page.evaluate(() => (window as any).eval("t('statusbar.connected')"));
   expect(want).not.toBe('Connected');
   await expect(dot).toHaveAttribute('aria-label', want);
+});
+
+const bar = (page: Page, tab: string) => page.locator('#m-bottom-bar .m-bb-btn[data-m-tab="' + tab + '"]');
+
+async function openRepo(page: Page, tag: string, side = 'explorer') {
+  const repo = copyFx('basic', tag);
+  await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
+  await page.locator('#m-repo-seg [data-seg="' + side + '"]').tap();
+  return repo;
+}
+
+test.describe('FR-UQF-210: 탐색기 행 길게 누르기', () => {
+  test('메뉴가 열린 채 남고 파일은 열리지 않는다', async ({ page }) => {
+    await mobile(page);
+    await openRepo(page, 'hold');
+    const row = page.locator('.ed-tree .ed-row', { hasText: 'tracked.txt' }).first();
+    const r = (await row.boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const at = { x: r.x + 40, y: r.y + r.height / 2 };
+    await page.evaluate(() => {
+      (window as any).__clicks = 0;
+      document.addEventListener('click', () => { (window as any).__clicks++ }, true);
+    });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await expect(page.locator('.ui-menu')).toBeVisible();
+    await expect(row).toHaveClass(/sel/);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    // TEST-16: 일어나지 않는 클릭을 잰다.
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => (window as any).__clicks)).toBe(0);
+    await expect(page.locator('.ui-menu')).toBeVisible();
+    await expect(page.locator('#area .cm-content')).toHaveCount(0);
+  });
+
+  test('짧게 누르면 전처럼 파일이 열린다', async ({ page }) => {
+    await mobile(page);
+    await openRepo(page, 'tap');
+    await page.locator('.ed-tree .ed-row', { hasText: 'tracked.txt' }).first().tap();
+    await expect(page.locator('#area .cm-content').first()).toBeVisible({ timeout: 15000 });
+  });
+});
+
+test.describe('FR-UQF-211: 채팅의 맨 아래', () => {
+  const LOG = CHAT + ' .chat-log';
+  const gap = (page: Page) => page.locator(LOG).evaluate((e) => Math.round(e.scrollHeight - e.scrollTop - e.clientHeight));
+  const openLong = async (page: Page) => {
+    const old = Array.from({ length: 60 }, (_, i) => post('m' + i, '지난 글 ' + i, { at: Date.now() - (60 - i) * 1000 }));
+    await openChat(page, { mobile: true, rooms: [room('r1', 'ops')], history: { r1: old } });
+    await enterRoom(page);
+    await expect(page.locator(LOG + ' .chat-msg')).toHaveCount(60);
+    await expect.poll(() => gap(page)).toBeLessThan(4);
+  };
+
+  test('화면이 줄어도 맨 아래를 지키고, 되돌려도 그렇다', async ({ page }) => {
+    await openLong(page);
+    await page.setViewportSize({ width: 390, height: 480 });
+    await expect.poll(() => page.locator(LOG).evaluate((e) => e.clientHeight)).toBeLessThan(450);
+    await expect.poll(() => gap(page)).toBeLessThan(4);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => gap(page)).toBeLessThan(4);
+  });
+
+  test('위쪽을 읽고 있으면 읽던 자리가 남는다', async ({ page }) => {
+    await openLong(page);
+    const h = await page.locator(LOG).evaluate((e) => new Promise<number>((done) => {
+      e.addEventListener('scroll', () => done(e.clientHeight), { once: true });
+      e.scrollTop = 300;
+    }));
+    await page.setViewportSize({ width: 390, height: 480 });
+    await expect.poll(() => page.locator(LOG).evaluate((e) => e.clientHeight)).toBeLessThan(h);
+    await nextFrames(page, 3);
+    expect(await page.locator(LOG).evaluate((e) => Math.round(e.scrollTop))).toBe(300);
+  });
+});
+
+test('FR-UQF-212: 찾을 수 없는 화면에는 돋보기가 없다', async ({ page }) => {
+  await mobile(page);
+  const find = page.locator('#m-search-btn');
+  await expect(find).toBeVisible();
+  await openRepo(page, 'find');
+  await expect(find).toBeHidden();
+  await page.locator('.ed-tree .ed-row', { hasText: 'tracked.txt' }).first().tap();
+  await expect(find).toBeVisible();
+  await page.locator('#m-repo-seg [data-seg="changes"]').tap();
+  await expect(find).toBeHidden();
+  await page.evaluate(() => {
+    const a = (window as any).app;
+    a.layout.switchWindow(a.testing.plainWindows()[0].id);
+  });
+  await expect(find).toBeVisible();
+});
+
+test('FR-UQF-212: 채팅방에는 돋보기가 없다', async ({ page }) => {
+  await openChat(page, { mobile: true, rooms: [room('r1', 'ops')] });
+  await enterRoom(page);
+  await expect(page.locator('#m-search-btn')).toBeHidden();
+});
+
+test.describe('FR-UQF-213: 뒤로 가기', () => {
+  const alive = (page: Page) => page.evaluate(() => (window as any).__alive === 1);
+  const start = async (page: Page) => {
+    await mobile(page);
+    await page.evaluate(() => { (window as any).__alive = 1 });
+  };
+
+  for (const tab of ['windows', 'agents']) {
+    test(tab + ' 시트를 닫고 앱에 남는다', async ({ page }) => {
+      await start(page);
+      await bar(page, tab).tap();
+      await expect(page.locator('body')).toHaveClass(/m-sheet/);
+      await page.evaluate(() => history.back());
+      await expect(page.locator('body')).not.toHaveClass(/m-sheet/);
+      expect(await alive(page)).toBe(true);
+    });
+  }
+
+  test('시트를 오간 뒤에도 한 번에 닫힌다', async ({ page }) => {
+    await start(page);
+    for (const tab of ['windows', 'agents', 'chat']) await bar(page, tab).tap();
+    await page.evaluate(() => history.back());
+    await expect(page.locator('body')).not.toHaveClass(/m-sheet/);
+    expect(await alive(page)).toBe(true);
+  });
+
+  test('설정 상세에서는 목록으로 간다', async ({ page }) => {
+    await start(page);
+    await bar(page, 'windows').tap();
+    await page.locator('#settings-btn').tap();
+    const modal = page.locator('#area #modal');
+    await expect(modal).toBeVisible();
+    await expect(modal).toHaveAttribute('data-mview', 'list');
+    await modal.locator('.mtab[data-tab="display"]').tap();
+    await expect(modal).toHaveAttribute('data-mview', 'detail');
+    await page.evaluate(() => history.back());
+    await expect(modal).toHaveAttribute('data-mview', 'list');
+    expect(await alive(page)).toBe(true);
+  });
+
+  test('손으로 닫은 뒤의 뒤로 가기는 앱을 떠난다', async ({ page }) => {
+    await start(page);
+    const before = await page.evaluate(() => history.length);
+    await bar(page, 'windows').tap();
+    await bar(page, 'windows').tap();
+    await bar(page, 'windows').tap();
+    await bar(page, 'windows').tap();
+    await expect(page.locator('body')).not.toHaveClass(/m-sheet/);
+    expect(await page.evaluate(() => history.length)).toBe(before + 1);
+    await page.evaluate(() => history.back());
+    await expect.poll(() => page.url()).toBe('about:blank');
+  });
+
+  test('데스크톱은 기록을 쌓지 않는다', async ({ page }) => {
+    await waitForInit(page, { viewport: { width: 1280, height: 720 } });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const before = await page.evaluate(() => history.length);
+    await page.evaluate(() => (window as any).app.testing.openSettings('display'));
+    await expect(page.locator('#area #modal')).toBeVisible();
+    expect(await page.evaluate(() => history.length)).toBe(before);
+  });
+});
+
+test('FR-UQF-214: 보류 배너는 시트 아래에 있다', async ({ page }) => {
+  await mobile(page);
+  await waitShellReady(page);
+  await page.evaluate(() => {
+    const p = (window as any).app.testing.focusedTerminal();
+    p.ws.close();
+    p.term.input('held', true);
+  });
+  const held = page.locator('#area .tp-held');
+  await expect(held).toBeVisible({ timeout: 15000 });
+  const r = (await held.boundingBox())!;
+  const topIs = (sel: string) => page.evaluate(([x, y, s]) =>
+    !!document.elementFromPoint(x as number, y as number)?.closest(s as string), [r.x + r.width / 2, r.y + 10, sel]);
+  expect(await topIs('.tp-held')).toBe(true);
+  for (const tab of ['windows', 'repo', 'agents']) {
+    await bar(page, tab).tap();
+    await expect.poll(() => topIs('.ui-panel')).toBe(true);
+  }
+});
+
+test('FR-UQF-215: 커밋 메시지 칸은 16px 이상·44px 이고 단축키를 말하지 않는다', async ({ page }) => {
+  await mobile(page);
+  await openRepo(page, 'commit', 'changes');
+  const msg = page.locator('.git-commit-msg');
+  await expect(msg).toBeVisible({ timeout: 15000 });
+  const m = await msg.evaluate((e) => ({ fs: parseFloat(getComputedStyle(e).fontSize), lh: parseFloat(getComputedStyle(e).lineHeight), h: e.getBoundingClientRect().height }));
+  expect(m.fs).toBeGreaterThanOrEqual(16);
+  expect(m.lh).toBeGreaterThan(m.fs);
+  expect(m.h).toBeGreaterThanOrEqual(44);
+  await expect(msg).not.toHaveAttribute('placeholder', /Enter/);
+  await expect(msg).toHaveAttribute('placeholder', /.+/);
+});
+
+test.describe('FR-UQF-216: 데스크톱 화면의 터치 태블릿', () => {
+  const tablet = async (page: Page, mode = 'auto') => {
+    await page.context().addInitScript((m: string) => { sessionStorage.setItem('displayMode', m) }, mode);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto('/');
+    await waitShellReady(page);
+    await expect(page.locator('body')).not.toHaveClass(/\bmobile\b/);
+  };
+
+  test('키바가 서고 Ctrl 이 듣고, 누르는 자리가 44px 이다', async ({ page }) => {
+    await tablet(page);
+    await expect(page.locator('#mobile-keybar')).toBeVisible();
+    await expect(key(page, 'Toggle keyboard')).toHaveCount(0);
+    await captureSends(page);
+    await key(page, 'Escape').tap();
+    await key(page, 'Control (modifier)').tap();
+    await page.keyboard.insertText('c');
+    await expect.poll(() => sent(page)).toBe('\x1b\x03');
+    const small = await page.evaluate(() => {
+      const out: string[] = [];
+      for (const e of document.querySelectorAll('#area .pn-tab,#area .pn-tab-add,#area .pn-act,#windows .sbl-item,#topbar button,#mobile-keybar .mkb-btn')) {
+        const r = e.getBoundingClientRect();
+        if (r.height && r.height < 44) out.push(e.className + ' ' + r.height);
+      }
+      for (const e of document.querySelectorAll('#area .pn-tab-add,#area .pn-act')) {
+        const r = e.getBoundingClientRect();
+        if (r.width && r.width < 44) out.push(e.className + ' w' + r.width);
+      }
+      return out;
+    });
+    expect(small).toEqual([]);
+    const over = await page.evaluate(() => {
+      const k = document.getElementById('mobile-keybar')!.getBoundingClientRect();
+      const s = document.querySelector('#area .pn.focused')!.getBoundingClientRect();
+      return { pane: s.bottom <= k.top + 1, screen: k.bottom <= innerHeight + 1, wide: document.documentElement.scrollWidth <= innerWidth };
+    });
+    expect(over).toEqual({ pane: true, screen: true, wide: true });
+  });
+
+  test('터미널이 아닌 화면에서는 키바가 없다', async ({ page }) => {
+    await tablet(page);
+    const repo = copyFx('basic', 'tablet');
+    await page.evaluate((r: string) => (window as any).app.git.openGitWindow(r), repo);
+    await expect(page.locator('#mobile-keybar')).toBeHidden();
+  });
+
+  test('표시 모드를 데스크톱으로 고정하면 전과 같다', async ({ page }) => {
+    await tablet(page, 'desktop');
+    await expect(page.locator('#mobile-keybar')).toBeHidden();
+    expect(await page.locator('#area .pn-tabs').first().evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(40);
+  });
+});
+
+test('FR-UQF-220: 창이 많아도 새 창이 보이고 아래 단추가 남는다', async ({ page }) => {
+  await mobile(page);
+  await page.evaluate(async () => {
+    const a = (window as any).app;
+    for (let i = 0; i < 16; i++) await a.layout.addWindow();
+  });
+  await bar(page, 'windows').tap();
+  await expect(page.locator('body')).toHaveClass(/m-sheet/);
+  const top = (await page.locator('#m-bottom-bar').boundingBox())!.y;
+  await expect.poll(async () => { const r = (await page.locator('#settings-btn').boundingBox())!; return r.y > 0 && r.y + r.height <= top + 1 }).toBe(true);
+  const before = await page.evaluate(() => (window as any).app.ws.activeWindow);
+  await page.locator('#add-window').tap();
+  await expect(page.locator('body')).not.toHaveClass(/m-sheet/);
+  expect(await page.evaluate(() => (window as any).app.ws.activeWindow)).not.toBe(before);
+  await expect(page.locator('#area .pn.focused .xterm-screen')).toBeVisible();
+});
+
+test.describe('FR-UQF-221: 44px', () => {
+  test('편집기 찾기의 옵션은 44px 이고 이동·닫기는 첫 줄에 있다', async ({ page }) => {
+    await mobile(page);
+    await openRepo(page, 'find-size');
+    await page.locator('.ed-tree .ed-row', { hasText: 'tracked.txt' }).first().tap();
+    await expect(page.locator('#area .cm-content').first()).toBeVisible({ timeout: 15000 });
+    await page.locator('#m-search-btn').tap();
+    const f = page.locator('.fe-find.vis');
+    await expect(f).toBeVisible();
+    const m = await f.evaluate((p) => {
+      const r = (s: string) => p.querySelector(s)!.getBoundingClientRect();
+      const q = r('.fe-find-q');
+      return {
+        opts: [...p.querySelectorAll('.fe-find-opt')].map((e) => e.getBoundingClientRect()).every((b) => b.width >= 44 && b.height >= 44),
+        first: ['.fe-find-prev', '.fe-find-next', '.fe-find-close'].every((s) => Math.abs(r(s).top + r(s).height / 2 - q.top - q.height / 2) < 4),
+        inside: p.getBoundingClientRect().right <= innerWidth,
+      };
+    });
+    expect(m).toEqual({ opts: true, first: true, inside: true });
+  });
+
+  test('기록 행은 44px 이고 갈래 칸은 접혀 있다가 옵션에서 편다', async ({ page }) => {
+    await mobile(page);
+    await openRepo(page, 'hist', 'changes');
+    await clickGitView(page, 'history');
+    const row = page.locator('.git-hist-row').first();
+    await expect(row).toBeVisible({ timeout: 15000 });
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const refs = page.locator('.git-hist-main .git-refs');
+    await expect(refs).toBeHidden();
+    await page.locator('.git-hist-opts').tap();
+    await page.locator('.git-hist-refs-on').tap();
+    await expect(refs).toBeVisible();
+  });
+});
+
+test('FR-UQF-222: 좁은 화면의 Diff 에는 방식 단추가 없고, 넓으면 있다', async ({ page }) => {
+  await mobile(page);
+  await openRepo(page, 'diff', 'changes');
+  await page.locator('.git-file').first().tap();
+  await expect(page.locator('.git-diff-body').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.git-diff-mode')).toBeHidden();
+  await page.setViewportSize({ width: 839, height: 412 });
+  await expect(page.locator('.git-diff-mode')).toBeVisible();
+});
+
+test('FR-UQF-223: 모바일 탭 메뉴에는 분할이 없다', async ({ page }) => {
+  await mobile(page);
+  await page.locator('#area .pn-tab').first().dispatchEvent('contextmenu', { clientX: 60, clientY: 60 });
+  await expect(page.locator('.tab-menu [data-id="rename"]')).toBeVisible();
+  await expect(page.locator('.tab-menu [data-id^="split-"]')).toHaveCount(0);
+});
+
+test.describe('FR-UQF-224: 좁은 저장소 창의 파일 이름', () => {
+  for (const width of [320, 280]) {
+    test(width + 'px 에서도 지금 파일 이름이 보인다', async ({ page }) => {
+      await mobile(page, { width, height: 640 });
+      await openRepo(page, 'narrow-' + width);
+      await page.locator('.ed-tree .ed-row', { hasText: 'tracked.txt' }).first().tap();
+      const label = page.locator('#area .pn-tab.active .pn-tab-label');
+      await expect(label).toBeVisible({ timeout: 15000 });
+      const m = await label.evaluate((e) => {
+        const r = e.getBoundingClientRect(), y = r.top + r.height / 2;
+        const hit = (x: number) => !!document.elementFromPoint(x, y)?.closest('.pn-tab.active');
+        const strip = e.closest('.pn-tabs')!, cs = getComputedStyle(strip);
+        const room = strip.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        return { whole: hit(r.left + 2) && hit(r.right - 2), room: room >= 160, wide: document.documentElement.scrollWidth <= innerWidth };
+      });
+      expect(m).toEqual({ whole: true, room: true, wide: true });
+      await expect(page.locator('#m-repo-seg')).toBeVisible();
+    });
+  }
 });

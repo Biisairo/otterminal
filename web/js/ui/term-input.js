@@ -170,7 +170,7 @@ Object.assign(TerminalTool.prototype, {
   _applyStickyMods(s){
     // 보고는 여기 오지 않는다 — `_onTermData` 가 앞에서 갈랐다.
     const A=window.app;
-    if(!(A && A.isMobile && A.modKbd)) return s;
+    if(!(A && A.modKbd)) return s;
     const mk=A.modKbd;
     if(!mk.ctrl && !mk.alt) return s;
     let out=s;

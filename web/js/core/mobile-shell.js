@@ -28,8 +28,13 @@ class MobileShell extends Controller {
   get loaded(){ return false }
 
   /** 모바일이어야 하면 본체를 싣는다. 실패는 기록만 하고 데스크톱에 남는다 — 등록부가 실패를 기억하지 않으므로 다음 계기가 다시 시도한다. */
+  get touchKeys(){
+    const a=this.app;
+    return !a.wantsMobile&&!a.popout?.self&&a.displayMode==='auto'&&!!window.matchMedia?.('(pointer:coarse)').matches;
+  }
+
   loadIfWanted(){
-    if(this.loaded||!this.app.wantsMobile) return Promise.resolve();
+    if(this.loaded||!(this.app.wantsMobile||this.touchKeys)) return Promise.resolve();
     return this._load().catch(e=>ErrorLog.push('mobile',(e&&e.message)||e));
   }
 

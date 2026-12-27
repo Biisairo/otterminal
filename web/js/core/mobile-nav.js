@@ -162,6 +162,7 @@ class MobileNav extends Controller {
    */
   mobileRepoSegSync(){
     this.mSaveSync();
+    document.getElementById('m-search-btn').hidden=this.app.isMobile&&!this._mCanFind();
     const on=this.app.mobile.mobileSideSlots()>0;
     const seg=document.getElementById('m-repo-seg')||(on?this._mRepoSegEl():null);
     if(!seg) return;
@@ -180,6 +181,13 @@ class MobileNav extends Controller {
       }else b.hidden=!allowed.has(k);
       b.setAttribute('aria-pressed',String(k===cur));
     }
+  }
+
+  _mCanFind(){
+    const a=this.app,w=a.tool.life.aw();
+    if(!w||a.mobile.mobileOnSide()) return false;
+    const pn=findPane(w.layout,a.focused),id=pn&&a.slot.paneTab(pn),tab=pn&&pn.tabs.find(x=>x.id===id);
+    return !!tab&&(tab.type===TAB_TYPE_TERMINAL||tab.type===TAB_TYPE_EDITOR||tab.gitView==='diff');
   }
 
   _mDirtyView(){

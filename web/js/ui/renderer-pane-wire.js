@@ -75,7 +75,7 @@ Object.assign(Renderer.prototype, {
     const win=app.ws.windows.find(w=>w&&w.layout&&findPane(w.layout,pid))||app.tool.life.aw();
     const kind=app.git.isKindWin(win);
     const tabs=c.pane.tabs, others=tabs.filter(x=>x!==tab), right=tabs.slice(tabs.indexOf(tab)+1);
-    const noSplit=kind?TAB_MENU_SPLIT_NO:(app.isMobile?TAB_MENU_SPLIT_MOBILE:false);
+    const noSplit=kind?TAB_MENU_SPLIT_NO:false;
     const noTool=tab.toolId?false:TAB_MENU_NO_TOOL;
     const noBg=noTool||(toolBackgroundCapable(tab.type)?false:t('activity.menu_background_no'));
     const dests=app.git.plainWindows().filter(w=>w.id!==win.id&&w.layout);
@@ -91,8 +91,8 @@ Object.assign(Renderer.prototype, {
       {id:'rename',label:TAB_MENU_RENAME,disabled:tab.type===TAB_TYPE_GIT?TAB_MENU_RENAME_GIT_NO:false,
         onClick:()=>{if(tab.preview) app.repoWin.preview.pinPreviewTab(tab); if(label) app.layout.renameTab(tab,label)}},
       ...(fixed?[]:[{sep:true},
-      {id:'split-h',label:TAB_MENU_SPLIT_H,key:'splitH',disabled:noSplit,onClick:()=>split('horizontal')},
-      {id:'split-v',label:TAB_MENU_SPLIT_V,key:'splitV',disabled:noSplit,onClick:()=>split('vertical')},
+      ...(app.isMobile?[]:[{id:'split-h',label:TAB_MENU_SPLIT_H,key:'splitH',disabled:noSplit,onClick:()=>split('horizontal')},
+      {id:'split-v',label:TAB_MENU_SPLIT_V,key:'splitV',disabled:noSplit,onClick:()=>split('vertical')}]),
       {id:'move',label:TAB_MENU_MOVE,disabled:noMove,onClick:()=>UIKit.menu(dests.map(w=>({id:'win:'+w.id,label:w.name,
         onClick:()=>app.layout.dnd.moveTabToWindow(pid,tab.id,w.id)})),{at,cls:'tab-menu'})}]),
       ...(app.popout?.canPop()?[{id:'popout',label:t('popout.tab'),onClick:()=>app.popout.openTab(pid,tab.id)}]:[]),

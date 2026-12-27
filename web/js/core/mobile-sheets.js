@@ -7,6 +7,8 @@
  * `MobileSheets` 는 `MobileController` 의 부품이다(`mobile.sheets`, REFACTOR3_FE_APPCTL_SRS 9c).
  * mobile 묶음에서 mobile-controller.js 뒤에 실린다 (PERF 3.4.12.8).
  */
+const M_BACK_KEY='otterBack';
+
 class MobileSheets extends Controller {
   /**
    * MOBILE_UX_OVERHAUL_SRS FR-MUX-2·3·13: 하단 크롬(키바·상태바)이 설 자리를 정한다.
@@ -20,15 +22,16 @@ class MobileSheets extends Controller {
    */
   mobileChromeSync(){
     const b=document.body;
-    const mob=this.app.isMobile;
+    const mob=this.app.isMobile, keys=mob||this.app.mobile.touchKeys;
     if(mob) this.app.mobile._revealActiveTab(false);
     const ag=document.getElementById('agents-panel');
     const sheet=mob&&(!!this.app.drawerOpen||!!(ag&&ag.classList.contains('open')));
-    const noKb=mob&&(sheet||!this.app.tool.search.focusedTerminal());
+    const noKb=keys&&(sheet||!this.app.tool.search.focusedTerminal());
     const changed=b.classList.contains('m-no-kb')!==noKb;
     b.classList.toggle('m-sheet',sheet);
     b.classList.toggle('m-no-kb',noKb);
     this.app.mobile.nav.mBarSync();
+    this.backSync();
     if(!changed) return;
     // 키보드가 올라와 있으면 그 보정(padding-bottom)이 키바 높이를 품고 있다 — 다시 잰다.
     this.app._mKbH=null;
@@ -37,6 +40,29 @@ class MobileSheets extends Controller {
 
   _initMobileSheets(){
     this._initLongPress();
+    this._backDepth=(history.state&&history.state[M_BACK_KEY])||0;
+    window.addEventListener('popstate',e=>this._onBack((e.state&&e.state[M_BACK_KEY])||0));
+  }
+
+  _backLevels(){
+    const esc=this._settingsDetailEsc;
+    return (document.body.classList.contains('m-sheet')?1:0)+(esc&&esc.active()?1:0);
+  }
+
+  backSync(){
+    const want=this._backLevels();
+    while(this._backDepth<want) history.pushState({[M_BACK_KEY]:++this._backDepth},'');
+  }
+
+  _onBack(depth){
+    const back=depth<this._backDepth;
+    this._backDepth=depth;
+    if(!back) return;
+    const top=this.app.isMobile?EscapeStack.top():null;
+    if(!top){ history.go(-depth-1); return }
+    EscapeStack.remove(top);
+    top.close();
+    this.backSync();
   }
 
   /**
@@ -93,6 +119,7 @@ class MobileSheets extends Controller {
     if(view==='detail'&&this.app.isMobile&&body) body.scrollTop=0;
     const esc=this._settingsDetailEsc;
     if(esc){ if(view==='detail'&&this.app.isMobile) EscapeStack.push(esc); else EscapeStack.remove(esc) }   // FR-FEE-6
+    this.backSync();
   }
 
   /**
@@ -105,8 +132,25 @@ class MobileSheets extends Controller {
    * 뒤따르는 click(행 열기 등)을 내지 않는다.
    */
   _initLongPress(){
-    let timer=null,start=null,fired=false;
+    let timer=null,start=null,fired=false,held=null;
     const cancel=()=>{if(timer){TIMERS.cancel(timer);timer=null}};
+    const move=e=>{
+      if(!timer||!start) return;
+      const p=e.touches[0];
+      if(p&&(Math.abs(p.clientX-start.x)>MKB_TAP_SLOP_PX||Math.abs(p.clientY-start.y)>MKB_TAP_SLOP_PX)) cancel();
+    };
+    const end=e=>{
+      cancel();
+      if(fired&&e.cancelable) e.preventDefault();
+    };
+    const on={touchmove:move,touchcancel:cancel,touchend:end};
+    const follow=el=>{
+      for(const [type,fn] of Object.entries(on)){
+        if(held) held.removeEventListener(type,fn);
+        el.addEventListener(type,fn,{passive:type==='touchmove'});
+      }
+      held=el;
+    };
     document.addEventListener('touchstart',e=>{
       cancel();fired=false;start=null;
       if(!this.app.isMobile||e.touches.length!==1) return;
@@ -114,21 +158,15 @@ class MobileSheets extends Controller {
       if(!(tg instanceof Element)||tg.closest(MOBILE_LONG_PRESS_SKIP)) return;
       const p=e.touches[0];
       start={x:p.clientX,y:p.clientY};
+      follow(tg);
       timer=TIMERS.after(MOBILE_LONG_PRESS_MS,()=>{
         timer=null;fired=true;
         tg.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:start.x,clientY:start.y}));
       },{owner:'mobile',label:'long-press'});
     },{passive:true,capture:true});
-    document.addEventListener('touchmove',e=>{
-      if(!timer||!start) return;
-      const p=e.touches[0];
-      if(p&&(Math.abs(p.clientX-start.x)>MKB_TAP_SLOP_PX||Math.abs(p.clientY-start.y)>MKB_TAP_SLOP_PX)) cancel();
-    },{passive:true,capture:true});
+    document.addEventListener('touchmove',move,{passive:true,capture:true});
     document.addEventListener('touchcancel',cancel,{capture:true});
-    document.addEventListener('touchend',e=>{
-      cancel();
-      if(fired&&e.cancelable) e.preventDefault();
-    },{capture:true});
+    document.addEventListener('touchend',end,{capture:true});
     document.addEventListener('contextmenu',e=>{
       if(!e.isTrusted) return;
       if(fired){e.preventDefault();e.stopPropagation();return}

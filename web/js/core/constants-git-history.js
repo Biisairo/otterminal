@@ -12,7 +12,7 @@
 // 측정 비용이 스크롤을 먹는다. 값은 목록의 CSS 변수로 실려 CSS 와 JS 가 같은
 // 숫자를 딛는다.
 const GIT_HIST_ROW_H=30;   // = --git-row-min (FR-GIT-226). CSS 와 어긋나면 가상 스크롤이 틀어진다
-const GIT_HIST_ROW_H_MOBILE=34; // 손가락으로 짚을 수 있는 높이
+const GIT_HIST_ROW_H_MOBILE=44; // 손가락으로 짚을 수 있는 높이
 const GIT_HIST_OVERSCAN=6;      // 화면 위·아래로 더 그리는 여유 행
 // 인라인 상세(FR-GIT-135)의 높이. **펼침은 한 번에 하나만** 허용하므로 오프셋
 // 계산은 행 하나의 예외만 알면 된다 — 여러 개를 허용하면 가변 높이 문제가

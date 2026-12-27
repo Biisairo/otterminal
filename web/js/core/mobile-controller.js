@@ -21,8 +21,10 @@ class MobileController extends MobileShell {
     const mob=this.app.isMobile;
     const was=document.body.classList.contains('mobile');
     document.body.classList.toggle('mobile', mob);
+    document.body.classList.toggle('touch-ui', this.touchKeys);
     this.app.layout.tabOps.sbPanel().railSync(); this.app.agents.list.actPanel().railSync();   // REFACTOR3_FE_REST4_SRS FR-FR4-4
     if(was!==mob){
+      this._mkbRender();
       this.app.agents.agentsRender();   // UX_BATCH13_SRS FR-ACB-5
       if(this.app.settings.apply._edApplyWordWrap) this.app.settings.apply._edApplyWordWrap();   // MOBILE_UX_OVERHAUL_SRS FR-MUX-43
       // REFACTOR3_FE_BASE_SRS FR-FEB-26: 모바일 진입·이탈은 두 탭 줄을 같은 길로 다시 잰다. 이전: 작업 패널은 닫혀 있으면 재지 않았다.
@@ -202,7 +204,7 @@ class MobileController extends MobileShell {
     const bar=document.getElementById('mobile-keybar');
     if(!bar) return;
     bar.innerHTML='';
-    for(const k of keybarResolve(keybarCfg)) bar.appendChild(this._mkbButton(k));
+    for(const k of keybarResolve(keybarCfg)) if(this.app.isMobile||!k.act) bar.appendChild(this._mkbButton(k));
   }
 
   // FR-MTI-15~17: sticky 수식은 TerminalTool 한 곳에서 읽는다 — 키바 경로와
@@ -394,7 +396,7 @@ class MobileController extends MobileShell {
       const v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-kb-h'));
       return isFinite(v)?v:38;
     };
-    if(!this.app.isMobile){
+    if(!this.app.isMobile&&!this.touchKeys){
       document.body.classList.remove('keyboard-up');
       document.body.style.paddingTop='';
       document.body.style.paddingBottom='';
