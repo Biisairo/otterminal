@@ -189,6 +189,31 @@ async function atHelperCall(page: Page, request: APIRequestContext) {
 }
 
 test.describe('코드 탐색 — 정의 (FR-CMR-93)', () => {
+  test('UQF-66: 정의가 없는 자리의 F12 는 찾지 못했다고 말하고 자리를 지킨다', async ({ page, request }) => {
+    await atHelperCall(page, request);
+    for (const [line, col] of [[2, 1], [5, 2]] as const) {
+      await putCursor(page, line, col);
+      await page.keyboard.press('F12');
+      await expect(note(page)).toHaveText('정의를 찾지 못했습니다', { timeout: 10000 });
+      expect(await cursor(page)).toEqual({ line, col });
+      await expect(page.locator('.file-editor:visible .cm-dialog')).toHaveCount(0);
+      await expect(note(page)).toHaveCount(0, { timeout: 15000 });
+    }
+    await putCursor(page, 6, 8);
+    await page.keyboard.press('F12');
+    await waitEditorAt(page, P('pkg/deep/helper.go'));
+    await expect(note(page)).toHaveCount(0);
+  });
+
+  test('UQF-68: 언어 서버의 준비 알림은 띠로 남지 않는다', async ({ page, request }) => {
+    const tap = await lspTap(page);
+    await enter(page, request);
+    await openFile(page, 'main.go');
+    await ready(tap, 'main.go');
+    await expect.poll(() => tap.frames.some((f) => f.dir === 'down' && f.method === 'window/showMessage'), { timeout: 60000 }).toBe(true);
+    await expect(page.locator('.cm-lsp-message')).toHaveCount(0);
+  });
+
   // V-LSP-13 · FR-LSP-26 / FR-EKB-6
   test('정의가 다른 파일이면 탭으로 열리고 그 줄로 가며 탐색기에서 보인다', async ({ page, request }) => {
     const tap = await atHelperCall(page, request);
@@ -547,7 +572,7 @@ test.describe('코드 탐색 — 설치 제안 (M5)', () => {
     await openFile(page, 'main.go');
 
     await expect(offer(page)).toBeVisible({ timeout: 10000 });
-    await expect(offer(page)).toContainText('gopls');
+    await expect(offer(page)).toContainText('Go 언어 서버를 설치하면');
     await expect(offer(page).locator('.fe-offer-go')).toBeVisible();
   });
 
@@ -618,7 +643,7 @@ test.describe('코드 탐색 — 설치 제안 (M5)', () => {
     await expect(mark).toHaveAttribute('title', /gopls/);
     await mark.click();
     await expect(offer(page)).toBeVisible({ timeout: 10000 });
-    await expect(offer(page)).toContainText('gopls');
+    await expect(offer(page)).toContainText('Go 언어 서버를 설치하면');
 
     // 그 언어가 아닌 파일에서는 표식이 없다.
     await openFile(page, 'notes.txt');
@@ -629,11 +654,11 @@ test.describe('코드 탐색 — 설치 제안 (M5)', () => {
   // 대신 설정으로 가는 길이 보인다.
   test('받을 수 없으면 그 이유가 이름으로 보인다', async ({ page, request }) => {
     await enter(page, request);
-    await stubStatus(page, [{ ...GOPLS_MISSING, canInstall: false }]);
+    await stubStatus(page, [{ ...GOPLS_MISSING, canInstall: false, missing: { kind: 'tool', name: 'go' } }]);
     await openFile(page, 'main.go');
 
     await expect(offer(page)).toBeVisible({ timeout: 10000 });
-    await expect(offer(page)).toContainText('go');
+    await expect(offer(page)).toContainText('go 를 먼저 설치하세요');
     await expect(offer(page).locator('.fe-offer-go')).toHaveCount(0);
     await expect(offer(page).locator('.fe-offer-set')).toBeVisible();
   });

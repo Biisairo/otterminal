@@ -1329,10 +1329,10 @@ const minimapClass = /*@__PURE__*/ViewPlugin.fromClass(class {
         const lines = view.state.field(LinesState);
         const own = this.ownLayout();
         // [otterminal] perf 3.7: 칸 수를 아직 다 세지 않았다 — 지난 그림을 두고, 다 세면 다시 그린다.
-        if (!own) {
+        const height = view.scrollDOM.clientHeight * Scale.PixelMultiplier;
+        if (!own || !height || !this.getWidth()) {
             return { skip: true };
         }
-        const height = view.scrollDOM.clientHeight * Scale.PixelMultiplier;
         const k = height / Math.max(1, own.denom);
         const boxOf = (i) => ({ y: own.top(i) * k, h: own.height(i) * k });
         // FR-ELS-60·53: 줄 위치는 자체 배치에서 얻는다 — CM 의 높이표(줄바꿈이 켜지면 추정이 섞인다)를 쓰지 않으므로 스크롤로

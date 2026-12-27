@@ -170,7 +170,7 @@ class EditorSync extends Controller {
     // 멈춘다. **조용히 저장하지 않는 이유는 NFR-WBR-4** — 버리려던 내용이 디스크에
     // 남는다. 그래서 미룬다: 저장하거나 되돌리면 다음 재조정이 거둔다 (FR-WBR-42).
     const held=[];
-    for(const s of drop) if(this._edWinDirty(s)) held.push(s);
+    for(const s of drop) if(this._edWinDirty(s)&&this.app.editor.edRootOf(s)!==this._edDropRoot) held.push(s);
     for(const s of held) drop.delete(s);
     for(let i=ws.length-1;i>=0;i--) if(drop.has(ws[i])){ws.splice(i,1);n++}
     // FR-WBR-41: 목록과 창이 어긋난 채 남으므로 그 이유가 화면에 없으면 "지웠는데

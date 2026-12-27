@@ -194,7 +194,7 @@ I18N.register('en', {
 
   // ── docrender ──
   'docrender.btn': 'Preview',
-  'docrender.btn_title': 'Open the rendered view in the next slot',
+  'docrender.btn_title': 'Open the rendered view',
 
   // ── editor ──
   'editor.add_fail': 'Could not add the repository',
@@ -273,8 +273,8 @@ I18N.register('en', {
   'editor.lsp_installing': 'Installing…',
   'editor.lsp_missing': 'missing',
   'editor.lsp_not_isolated': 'Not isolated',
-  'editor.lsp_offer_blocked': '%s cannot be installed right now.',
-  'editor.lsp_offer_body': 'Installing %s enables go-to-definition, find-references, hover and diagnostics for this file.',
+  'editor.lsp_offer_blocked': 'The %s language server cannot be installed right now.',
+  'editor.lsp_offer_body': 'Installing the %s language server enables go-to-definition, find-references, hover and diagnostics for this file.',
   'editor.lsp_offer_dismiss': 'Later',
   'editor.lsp_offer_install': 'Install',
   'editor.lsp_offer_settings': 'Show in Settings',

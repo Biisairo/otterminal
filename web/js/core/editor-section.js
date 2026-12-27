@@ -118,7 +118,14 @@ class EditorSection extends Controller {
   // 사라진 디렉터리의 행도 지울 수 있어야 한다.
   async edRemove(path){
     if(!path) return false;
-    return this.edMutate('/remove',{path});
+    const sync=this.app.editor.sync,win=this.app.editor.edWindowFor(path);
+    if(!sync._edWinDirty(win)) return this.edMutate('/remove',{path});
+    const r=await this.app.tool._confirmClose(CLOSE_DIRTY_MSG,{saveBtn:true});
+    if(!r||(r==='save'&&!await sync._edWinSaveDirty(win))) return false;
+    sync._edDropRoot=r==='save'?null:path;
+    const ok=await this.edMutate('/remove',{path});
+    sync._edDropRoot=null;
+    return ok;
   }
 
   // FR-EDT-27: 재정렬은 전체 배열이 아니라 (src, target, before) 델타다 — 그

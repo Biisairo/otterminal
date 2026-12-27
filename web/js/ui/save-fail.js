@@ -13,6 +13,10 @@ function saveFailText(r,what){
   return what+' — '+(SAVE_FAIL_WHY[code]||apiErrText(r,what));
 }
 
+function saveEolText(eol){
+  return t('editor.eol_unified',{eol:eol==='\r\n'?'CRLF':'LF'});
+}
+
 function saveReadOnlyAsk(filePath){
   const body=document.createElement('div');
   const nm=document.createElement('div');

@@ -142,8 +142,8 @@ body.mobile .ui-menu-item{min-height:var(--touch-min);padding:0 var(--sp-6);font
    hover 에서 뜬다. 글자에 `opacity` 를 걸지 않는다 (배운 것 32) — 파생 토큰이다. */
 .ui-menu-item.disabled{color:var(--text-hint);cursor:not-allowed}
 .ui-menu-item.disabled:hover{background:transparent;color:var(--text-hint)}
-.ui-menu-item.danger{color:var(--danger-text)}
-.ui-menu-item.danger:hover{background:var(--danger-subtle);color:var(--danger-text)}
+.ui-menu-item.danger:not(.disabled){color:var(--danger-text)}
+.ui-menu-item.danger:not(.disabled):hover{background:var(--danger-subtle);color:var(--danger-text)}
 /* UX_AUDIT_FIX_SRS FR-UXF-84: 항목 끝의 단축키 표기. 누르는 것이 아니라 읽는 것이라 `.ui-key` 상자가 아니다. */
 .ui-menu-key{margin-left:auto;padding-left:var(--sp-7);font-size:var(--fs-sm);color:var(--text-hint)}
 .ui-menu-sep{height:1px;margin:var(--sp-2) var(--sp-3);background:var(--border)}

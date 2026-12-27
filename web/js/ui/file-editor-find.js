@@ -224,7 +224,7 @@ const ED_FIND_MIXIN = {
         + '<button type="button" class="ui-btn ui-btn-icon ui-btn-ghost ui-btn-sm fe-goto-close"'
         + ' title="' + ED_FIND_CLOSE_TITLE + '" aria-label="' + ED_FIND_CLOSE_TITLE + '">' + UIKit.iconHTML('x') + '</button>';
       const q = g.querySelector('.fe-goto-q');
-      q.addEventListener('input', () => g.classList.remove('bad'));
+      q.addEventListener('input', () => this._gotoBad(false));
       q.addEventListener('keydown', (e) => {
         e.stopPropagation();   // FR-EGL-9
         if (e.key === 'Escape') { e.preventDefault(); this.gotoClose(); return }
@@ -237,7 +237,7 @@ const ED_FIND_MIXIN = {
     const g = this._goto, q = g.querySelector('.fe-goto-q');
     q.placeholder = t('editor.goto_placeholder', { n: eng.lineCount() });
     q.value = '';
-    g.classList.remove('bad');
+    this._gotoBad(false);
     this.el.appendChild(g);
     g.classList.add('vis');
     q.focus();
@@ -258,9 +258,15 @@ const ED_FIND_MIXIN = {
     const g = this._goto;
     if (!eng || !g) return;
     const r = edGotoParse(g.querySelector('.fe-goto-q').value, eng.lineCount());
-    if (!r) { g.classList.add('bad'); return }
+    if (!r) { this._gotoBad(true); return }
     g.classList.remove('vis');
     eng.goto(r.line, r.col);
+  },
+
+  _gotoBad(on) {
+    this._goto.classList.toggle('bad', on);
+    this._goto.querySelector('.fe-goto-q').setAttribute('aria-invalid', String(on));
+    if (on && this.note) this.note(t('editor.goto_bad'));
   },
 
   findClose() {

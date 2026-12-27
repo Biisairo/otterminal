@@ -180,6 +180,10 @@ impl Service {
             Some(e) => e.install(ctx, pack_id).await,
             None => ext::Outcome {
                 reason: "플러그인 계층이 배선되지 않았습니다".to_owned(),
+                failure: Some(ext::Missing {
+                    kind: ext::FAIL_UNAVAILABLE.to_owned(),
+                    ..ext::Missing::default()
+                }),
                 ..ext::Outcome::default()
             },
         }

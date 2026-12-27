@@ -62,9 +62,10 @@ class FileEditorNotice {
     el.dataset.id = st.id;
     // 받을 수 없을 때의 사유는 서버가 종류와 이름으로 보내고(`missing`, FR-EXT-29), 문장은
     // 설정 화면과 같은 `lspMissingText` 가 화면의 언어로 고른다.
+    const lang = edCmLangName(this.ed.filePath) || st.id;
     const body = st.canInstall
-      ? josa(LSP_OFFER_BODY.replace('%s', st.id))
-      : josa((lspMissingText(st.missing) || LSP_OFFER_BLOCKED).replace('%s', st.id));
+      ? LSP_OFFER_BODY.replace('%s', lang)
+      : lspMissingText(st.missing) || LSP_OFFER_BLOCKED.replace('%s', lang);
     // 마크업에 잇는 것은 **이름 붙인 값**이다 — 속성 접근이 마크업 안에 그대로
     // 들어가면 `check-html.sh` 가 그것을 값으로 보고 막는다 (FE-16·17 의 규칙).
     const actBtn = st.canInstall
@@ -103,7 +104,12 @@ class FileEditorNotice {
         go.textContent = LSP_INSTALLING;
         // 조달의 단위는 **팩**이다 (FR-EXT-5·31) — 서버 id 로 부르면 다섯을 내는
         // 팩에서 아무것도 받지 못한다.
-        if (window.app) window.app.lspClient().lspOfferInstall(st.pack || st.id, this.ed);
+        if (window.app) {
+          window.app.lspClient().lspOfferInstall(st.pack || st.id, this.ed).then(() => {
+            go.disabled = false;
+            go.textContent = LSP_OFFER_INSTALL;
+          });
+        }
       });
     }
     const set = el.querySelector('.fe-offer-set');

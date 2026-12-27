@@ -16,13 +16,22 @@ use crate::env::{CACHE_GO_BUILD, isolated_env, isolated_env_with_path};
 use crate::fetch::{BoxFuture, Fetch, HttpFetch, Opts, fetch_archive_with};
 use crate::goos;
 use crate::locate::{
-    LookPath, cache_dir, host_look_path, managed_exe_found, plugin_dir, runtime_dir, runtime_exe,
-    runtime_ready_in,
+    LookPath, MISSING_RUNTIME, MISSING_TARGET, MISSING_TOOL, Missing, cache_dir, host_look_path,
+    managed_exe_found, plugin_dir, runtime_dir, runtime_exe, runtime_ready_in,
 };
 use crate::manifest::{
     KIND_RUNTIME, KIND_SERVER, Manifest, SOURCE_ARCHIVE, SOURCE_NPM, SOURCE_TOOLCHAIN,
     current_target,
 };
+
+pub const FAIL_BUSY: &str = "busy";
+pub const FAIL_DOWNLOAD: &str = "download";
+pub const FAIL_BUILD: &str = "build";
+pub const FAIL_TIMEOUT: &str = "timeout";
+pub const FAIL_INCOMPLETE: &str = "incomplete";
+pub const FAIL_FOLDER: &str = "folder";
+pub const FAIL_DECLARATION: &str = "declaration";
+pub const FAIL_UNAVAILABLE: &str = "unavailable";
 
 /// 조달 하나의 시간 상한 (FR-EXT-18).
 pub const INSTALL_TIMEOUT: Duration = Duration::from_secs(10 * 60);
@@ -185,6 +194,8 @@ pub struct Outcome {
     /// 사람의 말로 적은 사유.
     #[serde(skip_serializing_if = "is_empty")]
     pub reason: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failure: Option<Missing>,
     /// 도구가 낸 출력의 끝쪽 — 실제 원인이 거기 있다.
     #[serde(skip_serializing_if = "is_empty")]
     pub detail: String,
@@ -193,9 +204,13 @@ pub struct Outcome {
     pub exe: String,
 }
 
-pub(crate) fn fail(reason: String) -> Outcome {
+pub(crate) fn fail(kind: &str, name: &str, reason: String) -> Outcome {
     Outcome {
         reason,
+        failure: Some(Missing {
+            kind: kind.to_owned(),
+            name: name.to_owned(),
+        }),
         ..Outcome::default()
     }
 }
@@ -236,10 +251,18 @@ impl Installer {
     /// 팩 하나를 조달한다. 단위가 팩인 것은 조달물이 하나이기 때문이다 (FR-EXT-5).
     pub async fn install(&self, ctx: &Ctx, m: &Manifest, runtimes: &[Manifest]) -> Outcome {
         if self.root.is_empty() {
-            return fail("격리 칸이 정해지지 않았습니다".to_owned());
+            return fail(
+                FAIL_UNAVAILABLE,
+                "",
+                "격리 칸이 정해지지 않았습니다".to_owned(),
+            );
         }
         if m.kind != KIND_SERVER {
-            return fail(format!("{} 는 서버를 내는 팩이 아닙니다", m.id));
+            return fail(
+                FAIL_DECLARATION,
+                &m.id,
+                format!("{} 는 서버를 내는 팩이 아닙니다", m.id),
+            );
         }
         let to = if self.timeout.is_zero() {
             INSTALL_TIMEOUT
@@ -261,10 +284,11 @@ impl Installer {
             SOURCE_ARCHIVE => {
                 let target = current_target();
                 let Some(t) = m.source.targets.get(&target) else {
-                    return fail(format!(
-                        "{}: 이 플랫폼({target})의 조달처가 선언에 없습니다",
-                        m.id
-                    ));
+                    return fail(
+                        MISSING_TARGET,
+                        &target,
+                        format!("{}: 이 플랫폼({target})의 조달처가 선언에 없습니다", m.id),
+                    );
                 };
                 if let Err(e) = fetch_archive_with(
                     &cctx,
@@ -277,9 +301,8 @@ impl Installer {
                 .await
                 {
                     return Outcome {
-                        reason: format!("{} 를 받지 못했습니다", m.id),
                         detail: e.to_string(),
-                        ..Outcome::default()
+                        ..fail(FAIL_DOWNLOAD, &m.id, format!("{} 를 받지 못했습니다", m.id))
                     };
                 }
             }
@@ -298,23 +321,30 @@ impl Installer {
                 }
             }
             other => {
-                return fail(format!(
-                    "{}: 모르는 조달 방법입니다: {}",
-                    m.id,
-                    otter_gocompat::strconv::quote(other)
-                ));
+                return fail(
+                    FAIL_DECLARATION,
+                    &m.id,
+                    format!(
+                        "{}: 모르는 조달 방법입니다: {}",
+                        m.id,
+                        otter_gocompat::strconv::quote(other)
+                    ),
+                );
             }
         }
 
         if cctx.err() == Some(crate::ctx::CtxError::DeadlineExceeded) {
             return Outcome {
-                reason: format!(
-                    "{} 조달이 {} 안에 끝나지 않아 중단했습니다",
-                    m.id,
-                    format_std_duration(to)
-                ),
                 detail,
-                ..Outcome::default()
+                ..fail(
+                    FAIL_TIMEOUT,
+                    &m.id,
+                    format!(
+                        "{} 조달이 {} 안에 끝나지 않아 중단했습니다",
+                        m.id,
+                        format_std_duration(to)
+                    ),
+                )
             };
         }
 
@@ -324,9 +354,12 @@ impl Installer {
             let p = managed_exe_found(&self.root, m, s);
             if p.is_empty() {
                 return Outcome {
-                    reason: format!("{} 는 끝났는데 {} 가 놓이지 않았습니다", m.id, s.exe),
                     detail,
-                    ..Outcome::default()
+                    ..fail(
+                        FAIL_INCOMPLETE,
+                        &s.exe,
+                        format!("{} 는 끝났는데 {} 가 놓이지 않았습니다", m.id, s.exe),
+                    )
                 };
             }
             if first.is_empty() {
@@ -362,12 +395,18 @@ impl Installer {
             .iter()
             .find(|c| c.id == id && c.kind == KIND_RUNTIME)
         else {
-            return fail(format!("{id} 가 없고 받는 방법도 선언돼 있지 않습니다"));
+            return fail(
+                MISSING_RUNTIME,
+                id,
+                format!("{id} 가 없고 받는 방법도 선언돼 있지 않습니다"),
+            );
         };
         let Some(t) = rt.source.targets.get(&target) else {
-            return fail(format!(
-                "{id}: 이 플랫폼({target})의 조달처가 선언에 없습니다"
-            ));
+            return fail(
+                MISSING_TARGET,
+                &target,
+                format!("{id}: 이 플랫폼({target})의 조달처가 선언에 없습니다"),
+            );
         };
         if let Err(e) = fetch_archive_with(
             ctx,
@@ -380,9 +419,8 @@ impl Installer {
         .await
         {
             return Outcome {
-                reason: format!("{id} 를 받지 못했습니다"),
                 detail: e.to_string(),
-                ..Outcome::default()
+                ..fail(FAIL_DOWNLOAD, id, format!("{id} 를 받지 못했습니다"))
             };
         }
         ok()
@@ -397,15 +435,19 @@ impl Installer {
     ) -> (Outcome, String) {
         let (name, pre, prepend) = match self.npm_command(runtimes) {
             Some(c) => c,
-            None => return (fail("npm 을 찾지 못했습니다".to_owned()), String::new()),
+            None => {
+                return (
+                    fail(MISSING_TOOL, "npm", "npm 을 찾지 못했습니다".to_owned()),
+                    String::new(),
+                );
+            }
         };
         let dir = plugin_dir(&self.root, &m.id);
         if let Err(e) = goos::mkdir_all(&dir, 0o755) {
             return (
                 Outcome {
-                    reason: "팩의 자리를 만들지 못했습니다".to_owned(),
                     detail: crate::error::Error::from(e).to_string(),
-                    ..Outcome::default()
+                    ..fail(FAIL_FOLDER, "", "팩의 자리를 만들지 못했습니다".to_owned())
                 },
                 String::new(),
             );
@@ -422,9 +464,8 @@ impl Installer {
         if r.err.is_some() {
             return (
                 Outcome {
-                    reason: format!("{} 를 받지 못했습니다", m.id),
                     detail: detail.clone(),
-                    ..Outcome::default()
+                    ..fail(FAIL_DOWNLOAD, &m.id, format!("{} 를 받지 못했습니다", m.id))
                 },
                 detail,
             );
@@ -455,10 +496,14 @@ impl Installer {
         let tool = &m.source.tool;
         if (self.look_path)(tool).is_none() {
             return (
-                fail(format!(
-                    "{tool} 가 이 기계에 없어 {} 를 받을 수 없습니다 — {tool} 를 먼저 설치하세요",
-                    m.id
-                )),
+                fail(
+                    MISSING_TOOL,
+                    tool,
+                    format!(
+                        "{tool} 가 이 기계에 없어 {} 를 받을 수 없습니다 — {tool} 를 먼저 설치하세요",
+                        m.id
+                    ),
+                ),
                 String::new(),
             );
         }
@@ -466,9 +511,8 @@ impl Installer {
         if let Err(e) = goos::mkdir_all(&dir, 0o755) {
             return (
                 Outcome {
-                    reason: "팩의 자리를 만들지 못했습니다".to_owned(),
                     detail: crate::error::Error::from(e).to_string(),
-                    ..Outcome::default()
+                    ..fail(FAIL_FOLDER, "", "팩의 자리를 만들지 못했습니다".to_owned())
                 },
                 String::new(),
             );
@@ -481,9 +525,12 @@ impl Installer {
         if r.err.is_some() {
             return (
                 Outcome {
-                    reason: format!("{tool} 가 {} 를 만들지 못했습니다", m.id),
                     detail: detail.clone(),
-                    ..Outcome::default()
+                    ..fail(
+                        FAIL_BUILD,
+                        tool,
+                        format!("{tool} 가 {} 를 만들지 못했습니다", m.id),
+                    )
                 },
                 detail,
             );

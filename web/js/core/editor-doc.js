@@ -259,6 +259,7 @@ class EditorDoc extends Controller {
         if(r.data&&r.data.actions) d.actions=r.data.actions;
         d.savedDoc=sentDoc;
         this.edDocDirtySync(d);
+        if(d.buf.eolMixed){d.buf.eolMixed=false;if(ui)ui._noteEol(d.buf.eol)}
       }
       // 파일 저장은 즉시 신호다 (FR-GIT-18) — 작업 트리가 방금 바뀌었다.
       this.app.git.gitSignal('write');

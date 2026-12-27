@@ -223,7 +223,7 @@ I18N.register('ko', {
 
   // ── docrender ──
   'docrender.btn': '미리보기',
-  'docrender.btn_title': '옆 칸에 렌더된 모습 열기',
+  'docrender.btn_title': '렌더된 모습 열기',
 
   // ── editor ──
   'editor.add_fail': '저장소를 추가하지 못했습니다',
@@ -302,8 +302,8 @@ I18N.register('ko', {
   'editor.lsp_installing': '받는 중…',
   'editor.lsp_missing': '없음',
   'editor.lsp_not_isolated': '격리 안 됨',
-  'editor.lsp_offer_blocked': '%s {을를} 지금 받을 수 없습니다.',
-  'editor.lsp_offer_body': '%s {을를} 설치하면 이 파일에서 정의 이동·참조 찾기·호버·진단이 동작합니다.',
+  'editor.lsp_offer_blocked': '%s 언어 서버를 지금 받을 수 없습니다.',
+  'editor.lsp_offer_body': '%s 언어 서버를 설치하면 이 파일에서 정의 이동·참조 찾기·호버·진단이 동작합니다.',
   'editor.lsp_offer_dismiss': '나중에',
   'editor.lsp_offer_install': '받기',
   'editor.lsp_offer_settings': '설정에서 보기',

@@ -235,7 +235,8 @@ body.mobile :is(.fe-find-q,.fe-find-r,.fe-goto-q){flex:1 1 120px;width:auto;min-
 .fe-note.fe-note-act.vis{pointer-events:auto}
 .fe-note-btn{margin-left:var(--sp-4)}
 /* 찾기 패널이 열려 있으면 그 아래로 내려 앉는다 — 같은 자리를 다투지 않는다. */
-.fe-find.vis ~ .fe-note,.fe-goto.vis ~ .fe-note{top:38px}
+.fe-find.vis ~ .fe-note,.fe-goto.vis ~ .fe-note{top:calc(var(--fe-offer-h,0px) + 38px)}
+body.mobile .fe-goto.vis ~ .fe-note{top:calc(var(--fe-offer-h,0px) + var(--touch-min) + var(--sp-7))}
 
 /* CODEMIRROR_MIGRATION_SRS FR-CMR-12b: 선택 안 공백 표시는 흐리고 테마를 탄다. CodeMirror 기본은 고정색
    (`#aaa` 점 · `#888` 화살표)이다. 화살표는 같은 모양을 마스크로 두고 색은 배경이 준다 — 그림 안에 색을 적지 않는다. */

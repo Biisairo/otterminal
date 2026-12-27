@@ -397,6 +397,7 @@ class FileEditor {
   _write(content, stamp, doc) { return this.saver.write(content, stamp, doc) }
   _confirmConflict() { return this.saver.confirmConflict() }
   _confirmReadOnly() { return saveReadOnlyAsk(this.filePath) }
+  _noteEol(eol) { this.note(saveEolText(eol)) }
 
   /**
    * 디스크의 내용을 다시 읽어 화면에 반영한다 (FR-EXC-1). REPO_FIX 03 E-7.1: 일은

@@ -10,7 +10,7 @@ use crate::builtin::deploy;
 use crate::ctx::Ctx;
 use crate::error::Error;
 use crate::fetch::{Fetch, HttpFetch};
-use crate::install::{Exec, HostExec, Installer, Outcome, fail};
+use crate::install::{Exec, FAIL_BUSY, FAIL_DECLARATION, HostExec, Installer, Outcome, fail};
 use crate::load::{load, packs, runtimes, server_for_ext};
 use crate::locate::{
     Locator, LookPath, MISSING_RUNTIME, MISSING_TARGET, MISSING_TOOL, Status, host_look_path,
@@ -178,12 +178,20 @@ impl Service {
     pub async fn install(&self, ctx: &Ctx, pack_id: &str) -> Outcome {
         let (ms, _) = self.manifests();
         let Some(m) = packs(&ms).into_iter().find(|c| c.id == pack_id) else {
-            return fail(format!("{} 는 아는 플러그인이 아닙니다", quote(pack_id)));
+            return fail(
+                FAIL_DECLARATION,
+                pack_id,
+                format!("{} 는 아는 플러그인이 아닙니다", quote(pack_id)),
+            );
         };
         let _guard = {
             let mut set = self.installing.lock().unwrap_or_else(|e| e.into_inner());
             if !set.insert(pack_id.to_owned()) {
-                return fail(format!("{pack_id} 를 이미 받고 있습니다"));
+                return fail(
+                    FAIL_BUSY,
+                    pack_id,
+                    format!("{pack_id} 를 이미 받고 있습니다"),
+                );
             }
             InstallingGuard {
                 set: &self.installing,

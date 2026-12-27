@@ -99,6 +99,7 @@ Object.assign(GitDiffView.prototype, {
       _confirmReadOnly(){ return saveReadOnlyAsk(dv.filePath) },
       _noteUnmappable(u,d){ me._docUnmappable(u,d) },
       _noteSaveFailed(r){ me._docSaveFailed(r) },
+      _noteEol(eol){ me._setNote(saveEolText(eol)) },
     };
     return dv;
   },
