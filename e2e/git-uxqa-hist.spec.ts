@@ -159,6 +159,14 @@ test.describe('FR-UQF-100 — 원격 제거의 확인창', () => {
     await expect(confirmBox(page).locator('.gc-hint-note')).toContainText('***');
     await expect(confirmBox(page)).not.toContainText('sesame');
   });
+
+  test('UQF-100: 되살릴 명령은 주소의 셸 문법을 실행하지 않는다', async ({ page }) => {
+    const repo = repoOnly('100c');
+    git(repo, 'remote', 'add', 'odd', 'https://example.invalid/$(id);x');
+    await open(page, repo, 'branches');
+    await view(page, 'branches').locator('.git-rm-row[data-remote="odd"] .git-rm-del').click({ timeout: 20000 });
+    await expect(confirmBox(page).locator('.gc-hint-cmd')).toContainText("remote add odd 'https://example.invalid/$(id);x'");
+  });
 });
 
 test.describe('FR-UQF-101 — 로컬과 원격 삭제', () => {
@@ -256,4 +264,149 @@ test.describe('FR-UQF-103 — 시작하지 못한 Pop', () => {
     await expect(note).toContainText('충돌');
     await expect(note).not.toContainText('drop');
   });
+});
+
+test.describe('FR-UQF-105·120 — 콘솔의 기록', () => {
+  test('UQF-105: 밀려난 뒤에는 실행한 적이 없다고 하지 않는다', async ({ page }) => {
+    const repo = repoOnly('105');
+    const other = repoOnly('105o');
+    await open(page, repo, 'console');
+    const note = view(page, 'console').locator('.git-con-note');
+    await expect(note).toBeVisible({ timeout: 20000 });
+    await page.evaluate(async (r: string) => {
+      const one = () => fetch('/api/git/log?limit=1&repo=' + encodeURIComponent(r)).then((x) => x.text());
+      for (let i = 0; i < 65; i++) await Promise.all(Array.from({ length: 8 }, one));
+    }, other);
+    await page.evaluate(() => (window as any).app.gitPanel._consoleView.reload());
+    await expect(note).toContainText('오래된 기록은 지워', { timeout: 20000 });
+    await expect(note).not.toContainText('아직');
+  });
+
+  test('UQF-120: 서브모듈 Sync 가 기본 목록에 나온다', async ({ page }) => {
+    const { repo } = withSubmodule('120');
+    await open(page, repo, 'submodules');
+    await view(page, 'submodules').locator('.git-sub-row .git-sub-act[data-act="sync"]').click({ timeout: 20000 });
+    await confirmBox(page).locator('.gc-go').click();
+    await expect(page.locator('#git-confirm')).toHaveCount(0, { timeout: 20000 });
+    await clickGitView(page, 'console');
+    await expect(view(page, 'console')).toContainText('submodule sync', { timeout: 20000 });
+  });
+});
+
+function withSubmodule(tag: string) {
+  const child = repoOnly(tag + 'c');
+  const repo = repoOnly(tag);
+  git(repo, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', child, 'sub');
+  git(repo, 'commit', '-qam', 'sub');
+  const inner = join(repo, 'sub');
+  setUser(inner);
+  return { repo, inner };
+}
+
+function manyCommits(tag: string, n: number) {
+  const dir = repoOnly(tag);
+  const lines: string[] = [];
+  for (let i = 1; i <= n; i++) {
+    const msg = 'commit ' + i;
+    lines.push('commit refs/heads/main', 'committer F <f@example.invalid> ' + (1700000000 + i * 60) + ' +0000',
+      'data ' + msg.length, msg);
+    if (i === 1) lines.push('from refs/heads/main^0');
+  }
+  execFileSync('git', ['-C', dir, 'fast-import', '--quiet'], { input: lines.join('\n') + '\n' });
+  git(dir, 'reset', '-q', '--hard');
+  return dir;
+}
+
+test.describe('FR-UQF-106·107 — 리비전 검색', () => {
+  const hist = (page: Page) => view(page, 'history');
+  const rev = (page: Page) => hist(page).locator('.git-hist-rev');
+  const find = (page: Page, q: string) => hist(page).locator('.git-hist-search').fill(q);
+
+  test('UQF-106: 불러온 범위의 태그로 간다', async ({ page }) => {
+    const repo = manyCommits('106a', 120);
+    git(repo, 'tag', 'v2.0', 'main~60');
+    await open(page, repo, 'history');
+    await expect(hist(page).locator('.git-hist-loaded')).not.toHaveAttribute('data-n', '0', { timeout: 20000 });
+    await find(page, 'v2.0');
+    await expect(rev(page)).toContainText('commit 60', { timeout: 15000 });
+    await rev(page).click();
+    await expect(hist(page).locator('.git-hist-list')).toContainText('commit 60', { timeout: 15000 });
+    await expect(hist(page).locator('.git-hist-list')).toContainText('commit 61');
+    await expect(hist(page).locator('.git-hist-note')).not.toHaveClass(/vis/);
+  });
+
+  test('UQF-106: 먼 커밋은 그 커밋부터 보이고 전체로 돌아올 수 있다', async ({ page }) => {
+    const repo = manyCommits('106b', 4000);
+    const oid = git(repo, 'rev-parse', 'main~3500').trim();
+    await open(page, repo, 'history');
+    await expect(hist(page).locator('.git-hist-loaded')).not.toHaveAttribute('data-n', '0', { timeout: 20000 });
+    await find(page, oid);
+    await expect(rev(page)).toContainText('commit 500', { timeout: 15000 });
+    await rev(page).click();
+    await expect(hist(page).locator('.git-hist-list')).toContainText('commit 500', { timeout: 60000 });
+    const note = hist(page).locator('.git-hist-note');
+    await expect(note).toContainText('이 커밋부터');
+    await note.locator('.git-hist-retry').click();
+    await expect(hist(page).locator('.git-hist-list')).toContainText('commit 4000', { timeout: 20000 });
+    await expect(note).not.toHaveClass(/vis/);
+  });
+
+  test('UQF-107: 같은 리비전을 다시 찾아도 결과 줄이 그대로 나온다', async ({ page }) => {
+    const repo = repoOnly('107');
+    git(repo, 'tag', 'v1');
+    await open(page, repo, 'history');
+    for (let i = 0; i < 2; i++) {
+      await find(page, 'v1');
+      await expect(rev(page)).toContainText('init', { timeout: 15000 });
+      await find(page, '');
+      await expect(rev(page)).not.toHaveClass(/vis/, { timeout: 15000 });
+    }
+  });
+});
+
+test.describe('FR-UQF-108·112 — 워크트리 행', () => {
+  test('UQF-108: 기존 브랜치로 만든 워크트리를 바로 지울 수 있다', async ({ page }) => {
+    const repo = repoOnly('108');
+    git(repo, 'branch', 'dev');
+    await open(page, repo, 'worktrees');
+    const wt = view(page, 'worktrees');
+    await wt.locator('.git-wt-add').click({ timeout: 20000 });
+    await page.locator('.gwc-name').fill('w108');
+    await page.locator('.gwc-ref').fill('dev');
+    await expect(page.locator('.gwc-go')).toBeEnabled({ timeout: 15000 });
+    await page.locator('.gwc-go').click();
+    await expect(wt.locator('.git-wt-row')).toHaveCount(2, { timeout: 20000 });
+    await expect(wt.locator('.git-wt-act[data-act="remove"]')).toBeEnabled({ timeout: 10000 });
+    dirs.push(git(repo, 'worktree', 'list', '--porcelain').match(/worktree (.*w108.*)/)![1]);
+  });
+
+  test('UQF-112: 외부 워크트리를 지울 수 없다고 하지 않는다', async ({ page }) => {
+    const repo = repoOnly('112');
+    git(repo, 'worktree', 'add', '-q', '-b', 'ext', join(tmpDir('112w'), 'ext'));
+    await open(page, repo, 'worktrees');
+    const own = view(page, 'worktrees').locator('.git-wt-own[data-own="outside"]:not(:empty)');
+    await expect(own).toHaveAttribute('title', /otterminal 밖/, { timeout: 20000 });
+    await expect(own).not.toHaveAttribute('title', /지울 수 없/);
+  });
+});
+
+test('UQF-117: 원격 경로가 틀리면 자격증명이 아니라 주소를 말한다', async ({ page }) => {
+  const { repo } = pair('117');
+  git(repo, 'remote', 'set-url', 'origin', join(tmpDir('117x'), 'none.git'));
+  await open(page, repo);
+  await remoteBtn(page, 'pull');
+  await expect(job(page).locator('.git-job-reason')).toContainText('원격 저장소를 찾지 못했습니다', { timeout: 20000 });
+  await expect(job(page).locator('.git-job-auth')).toBeHidden();
+});
+
+test('UQF-126: 서브모듈 Update 를 막은 파일을 말한다', async ({ page }) => {
+  const { repo, inner } = withSubmodule('126');
+  commit(inner, 'f.txt', 'inner\n');
+  put(inner, 'f.txt', 'dirty\n');
+  await open(page, repo, 'submodules');
+  const sub = view(page, 'submodules');
+  await sub.locator('.git-sub-row .git-sub-act[data-act="update"]').click({ timeout: 20000 });
+  await confirmBox(page).locator('.gc-go').click();
+  await expect(sub.locator('.git-sub-note')).toContainText('f.txt', { timeout: 20000 });
+  expect(text(inner, 'f.txt')).toBe('dirty\n');
 });

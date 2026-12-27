@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::commit::{argv, spec};
 use crate::error::{Error, WriteKind, exec_write};
+use crate::patch::sh_arg;
 
 pub(crate) const PROGRESS_FLAG: &str = "--progress";
 
@@ -290,7 +291,7 @@ pub async fn remote_remove(
     exec_write(s, ctx, repo, spec(av, false)).await
 }
 
-fn remote_remove_hint(repo: &str, r: &query::Remote) -> Hint {
+pub(crate) fn remote_remove_hint(repo: &str, r: &query::Remote) -> Hint {
     let mut note =
         "원격 설정과 refs/remotes, 그 원격을 따르던 브랜치의 upstream 을 지운다 — 위 명령과 fetch 로 refs/remotes 가 되살아나고, upstream 은 다시 설정해야 한다."
             .to_owned();
@@ -302,7 +303,7 @@ fn remote_remove_hint(repo: &str, r: &query::Remote) -> Hint {
         action: REMOTE_REMOVE_ACTION.to_owned(),
         targets: Some(vec![r.name.clone()]),
         values: Some(vec![r.url.clone()]),
-        command: format!("git remote add {} {}", r.name, r.url),
+        command: format!("git remote add {} {}", sh_arg(&r.name), sh_arg(&r.url)),
         note,
         ..Hint::default()
     }

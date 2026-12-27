@@ -10,29 +10,29 @@
 | FR-UQF-101 | F-git-hist-03 | S2 | 로컬과 원격 삭제가 합쳐지지 않은 커밋을 경고 없이 지운다 | 지우기 전에 HEAD·기본 브랜치에 없는 커밋 수를 세어 확인창에 보인다 | `gitapi/src/tests/uqf_hist.rs` delete_both_* 3건 · `git-uxqa-hist.spec.ts` UQF-101 | 완료 |
 | FR-UQF-102 | F-git-hist-04 | S2 | Stash 미리보기가 추적되지 않는 파일을 빠뜨려 "변경 파일이 없습니다" 라고 한다 | 셋째 부모의 파일도 함께 읽어 새 파일로 표시한다 | `gitapi/src/tests/uqf_hist.rs` stash_preview_lists_untracked_files · `git-uxqa-hist.spec.ts` UQF-102 | 완료 |
 | FR-UQF-103 | F-git-hist-05 | S2 | Pop 이 시작도 못 했는데 "충돌을 해소한 뒤 drop 하면 된다" 고 안내한다 | unmerged 파일이 있을 때만 충돌 문구를 쓰고, 아니면 git 의 사유와 파일 이름을 보인다. drop 안내를 뺀다 | `gitapi/src/tests/uqf_hist.rs` stash_pop_* 3건 · `git-uxqa-hist.spec.ts` UQF-103 3건 | 완료 |
-| FR-UQF-104 | F-git-hist-06 | S3 | 기본 정렬(date)의 그래프가 rebase 한 브랜치의 관계를 틀리게 그린다 | date 에 --date-order 를 붙인다 | | 대기 |
-| FR-UQF-105 | F-git-hist-07 | S3 | 콘솔의 실행 기록이 배경 조회에 밀려 1분 안에 사라지고 "아직 실행한 명령이 없습니다" 라고 한다 | 쓰기 기록의 상한을 따로 둔다. 밀려난 뒤에는 "오래된 기록은 지워졌습니다" 라고 한다 | | 대기 |
-| FR-UQF-106 | F-git-hist-08 | S3 | 리비전 검색 결과 줄을 눌러도 그 커밋으로 가지 못한다 | 이동할 때 검색 거르기를 풀고 _commits 에서 찾는다. 멀면 그 커밋부터 log 를 받는다 | | 대기 |
-| FR-UQF-107 | F-git-hist-09 | S3 | 같은 리비전을 다시 검색하면 결과 줄이 빈 띠로 나온다 | 비울 때 dataset.sig 도 지운다 | | 대기 |
-| FR-UQF-108 | F-git-hist-10 | S3 | 기존 브랜치로 워크트리를 만들면 제거 단추가 새로고침 전까지 꺼져 있다 | sigParts 에 제거 가능 여부를 넣고 작업이 끝나면 목록을 다시 받는다 | | 대기 |
+| FR-UQF-104 | F-git-hist-06 | S3 | 기본 정렬(date)의 그래프가 rebase 한 브랜치의 관계를 틀리게 그린다 | date 에 --date-order 를 붙인다 | `gitapi/src/tests/uqf_hist.rs` date_order_* · `query/src/tests/hunk_log.rs` log_argv | 완료 |
+| FR-UQF-105 | F-git-hist-07 | S3 | 콘솔의 실행 기록이 배경 조회에 밀려 1분 안에 사라지고 "아직 실행한 명령이 없습니다" 라고 한다 | 쓰기 기록의 상한을 따로 둔다. 밀려난 뒤에는 "오래된 기록은 지워졌습니다" 라고 한다 | `git-uxqa-hist.spec.ts` UQF-105 | 완료 |
+| FR-UQF-106 | F-git-hist-08 | S3 | 리비전 검색 결과 줄을 눌러도 그 커밋으로 가지 못한다 | 이동할 때 검색 거르기를 풀고 _commits 에서 찾는다. 멀면 그 커밋부터 log 를 받는다 | `git-uxqa-hist.spec.ts` UQF-106 2건 | 완료 |
+| FR-UQF-107 | F-git-hist-09 | S3 | 같은 리비전을 다시 검색하면 결과 줄이 빈 띠로 나온다 | 비울 때 dataset.sig 도 지운다 | `git-uxqa-hist.spec.ts` UQF-107 | 완료 |
+| FR-UQF-108 | F-git-hist-10 | S3 | 기존 브랜치로 워크트리를 만들면 제거 단추가 새로고침 전까지 꺼져 있다 | sigParts 에 제거 가능 여부를 넣고 작업이 끝나면 목록을 다시 받는다 | `git-uxqa-hist.spec.ts` UQF-108 | 완료 |
 | FR-UQF-109 | F-git-hist-11 | S3 | 강제 push 확인창의 "원격의 현재 커밋" 명령이 낡은 값을 준다 | git ls-remote 로 실제 원격 해시를 읽어 보이고 덮이는 커밋 수를 센다 | | 대기 |
 | FR-UQF-110 | F-git-hist-12 | S3 | 되돌릴 수 없는 동작의 확인창이 잃을 것을 세지 않고 위험 표시도 없다 | 두 동작을 파괴적 목록에 넣고 대상 칸에 잃을 파일 목록과 수를 보인다 | | 대기 |
 | FR-UQF-111 | F-git-hist-13 | S3 | 확인창의 "복구 수단" 칸에 복구가 아닌 내용이 들어간다 | "실행할 명령" 과 "복구 수단" 을 나누고, 명령이 없으면 칸과 단추를 숨긴다 | | 대기 |
-| FR-UQF-112 | F-git-hist-14 | S3 | 외부 워크트리에 "여기서 지울 수 없습니다" 라고 쓰였지만 지워진다 | 툴팁에서 "여기서 지울 수 없습니다" 를 뺀다 | | 대기 |
+| FR-UQF-112 | F-git-hist-14 | S3 | 외부 워크트리에 "여기서 지울 수 없습니다" 라고 쓰였지만 지워진다 | 툴팁에서 "여기서 지울 수 없습니다" 를 뺀다 | `git-uxqa-hist.spec.ts` UQF-112 | 완료 |
 | FR-UQF-113 | F-git-hist-15 | S3 | 워크트리 제거가 무시된 파일(.env)을 다시 묻지 않고 지운다 | 무시된 파일 수를 확인창에 보인다 | | 대기 |
 | FR-UQF-114 | F-git-hist-16 | S3 | Skip 이 확인 없이 커밋을 버린다 | 빠질 커밋의 제목과 되살릴 명령을 보이고 한 번 묻는다 | | 대기 |
 | FR-UQF-115 | F-git-hist-17 | S3 | 끝난 충돌의 안내가 남아 "충돌이 남았습니다" 라고 한다 | unmerged 가 0 이 되면 충돌 안내를 걷는다 | | 대기 |
 | FR-UQF-116 | F-git-hist-18 | S3 | 충돌·실패 때 같은 git 오류가 두세 번 되풀이되어 충돌 파일이 화면 밖으로 밀린다 | 실패하면 로그를 접고 원문은 한 번만 보인다. 충돌 그룹을 위로 올린다 | | 대기 |
-| FR-UQF-117 | F-git-hist-19 | S3 | 원격 경로가 틀렸을 때 "자격증명이 필요합니다" 라고 한다 | "could not read username/password" 로 좁힌다 | | 대기 |
+| FR-UQF-117 | F-git-hist-19 | S3 | 원격 경로가 틀렸을 때 "자격증명이 필요합니다" 라고 한다 | "could not read username/password" 로 좁힌다 | `gitapi/src/tests/uqf_hist.rs` missing_remote_path_* · `jobs/src/tests/classify.rs` · `git-uxqa-hist.spec.ts` UQF-117 | 완료 |
 | FR-UQF-118 | F-git-hist-20 | S3 | 앞섬과 뒤처짐이 함께 있으면 Push 옵션 단추가 잘리고 사이드가 옆으로 밀린다 | 좁으면 줄을 넘기거나 … 를 하나로 합친다 | | 대기 |
 | FR-UQF-119 | F-git-hist-21 | S3 | 서브모듈 목록이 안쪽 커밋을 따라오지 않는다 | 관측이 바뀌면 서브모듈 목록도 다시 받는다 | | 대기 |
-| FR-UQF-120 | F-git-hist-22 | S3 | 서브모듈·워크트리 실행이 콘솔의 기본 목록에 나오지 않는다 | 두 동사를 하위 명령과 함께 쓰기로 분류한다 | | 대기 |
+| FR-UQF-120 | F-git-hist-22 | S3 | 서브모듈·워크트리 실행이 콘솔의 기본 목록에 나오지 않는다 | 두 동사를 하위 명령과 함께 쓰기로 분류한다 | `core/src/tests/write.rs` is_write_command_* · `git-uxqa-hist.spec.ts` UQF-120 | 완료 |
 | FR-UQF-121 | F-git-hist-23 | S3 | 변경을 가진 채 브랜치를 옮길 수 없고, Stash 하고 옮긴 뒤 알려 주지 않는다 | "변경을 가지고 옮기기" 를 더하고, 성공 뒤 "stash 에 넣었습니다 — 꺼내기" 를 띄운다 | | 대기 |
 | FR-UQF-122 | F-git-hist-24 | S3 | 날짜 필터가 잘못된 값을 말없이 받아 0개로 보인다 | 날짜 입력을 쓰거나 예시를 보이고, 빈 결과에 걸린 필터와 지우기를 보인다 | | 대기 |
 | FR-UQF-123 | F-git-hist-25 | S3 | 원격이 없는데 Fetch 가 "완료" 라고 한다 | 원격이 0개면 단추를 끄고 이유와 추가 단추를 준다 | | 대기 |
 | FR-UQF-124 | F-git-hist-26 | S3 | 두 커밋 비교에 파일 경로를 손으로 쳐야 하고, 결과 머리는 "커밋 ↔ 부모" 다 | 바뀐 파일 목록에서 고르게 하고 축 이름을 "두 커밋 비교" 로 한다 | | 대기 |
 | FR-UQF-125 | F-git-hist-27 | S3 | 커밋 목록을 키보드로 다룰 수 없다 | 목록에 초점과 ↑↓·Enter 를 준다 | | 대기 |
-| FR-UQF-126 | F-git-hist-29 | S3 | 서브모듈 Update 실패가 "exit 1 로 끝났다" 만 보인다 | git 의 stderr 를 함께 보인다 | | 대기 |
+| FR-UQF-126 | F-git-hist-29 | S3 | 서브모듈 Update 실패가 "exit 1 로 끝났다" 만 보인다 | git 의 stderr 를 함께 보인다 | `git-uxqa-hist.spec.ts` UQF-126 | 완료 |
 | FR-UQF-127 | F-git-hist-28 | S4 | 문구와 표시를 다듬을 곳 | 항목별로 고친다 | | 대기 |
 
 ## 동작 변경 기록
@@ -44,3 +44,12 @@
 | FR-UQF-101 | 원격에 올린 브랜치는 합쳐지지 않았어도 양쪽 삭제가 묻지 않고 지웠다 | `delete-both` 가 두 브랜치에만 있는 커밋을 세어, 있으면 409 `branch_not_merged` 와 `lost` 를 준다. 화면은 그 수를 말하고 기존 미머지 선택창으로 다시 묻는다 | `git branch -d` 는 upstream 에 합쳐졌으면 허용하는데, 그 upstream 도 함께 지운다. 확인을 거치지 않은 요청도 막히도록 서버가 센다 |
 | FR-UQF-102 | Stash 미리보기에 추적되지 않던 파일이 없었다 | 셋째 부모의 파일을 `A` 와 `untracked` 로 함께 싣고, 누르면 그 내용이 열린다 | `git stash show --include-untracked` 는 git 2.32 부터라 쓰지 않았다 |
 | FR-UQF-103 | stash 가 남으면 언제나 충돌이라 하고 drop 을 권했다 | 충돌이 새로 생겼을 때만 충돌이라 한다. 아니면 막은 파일의 이름(`stashBlocked`)과 일부만 돌아왔는지를 말한다. drop 안내는 없다 | 적용되지 않은 작업을 지우게 만들지 않는다 |
+| FR-UQF-104 | 기본 정렬이 인자 없는 `git log` 라 시각이 같은 커밋에서 부모가 자식 위에 왔다 | `--date-order` 를 붙인다. 자식이 언제나 부모보다 위다 | 그래프가 그 순서를 전제한다 |
+| FR-UQF-105 | 기록이 상한에 밀려난 뒤에도 "아직 실행한 명령이 없습니다" 라고 했다 | 밀려난 적이 있으면 오래된 기록이 지워졌다고 말한다. features.md 도 500건까지라고 적는다 | 상한은 FR-GIT-218 의 설계이고, 독립 검증이 문구를 결함으로 봤다. 쓰기 기록의 상한은 새로 두지 않았다 |
+| FR-UQF-106 | 검색으로 거른 목록에서 찾아 불러온 커밋도 못 찾는다고 했다. 먼 커밋은 2,300개에서 포기했다 | 누르면 검색을 비우고 그 커밋으로 간다. 끝내 멀면 필터를 풀고 그 커밋부터 보이며 `전체 기록 보기` 로 돌아온다 | 있다고 보인 커밋에는 늘 닿는다 |
+| FR-UQF-107 | 같은 리비전을 다시 찾으면 빈 띠였다 | 결과 줄이 다시 나온다 | 비울 때 서명을 남겨 두었다 |
+| FR-UQF-108 | 작업 칸이 잡힌 때 그린 제거 단추가 새로고침까지 꺼져 있었다 | 행의 서명이 서버의 답을 읽고, 작업 칸이 비면 목록을 다시 받는다 | 답이 바뀌면 행도 바뀐다 |
+| FR-UQF-117 | `Could not read from remote repository` 를 인증 실패로 읽었다 | 그 문장은 인증 판정에서 뺀다. 저장소가 아니라는 답이면 `errorCode` 가 `remote_not_found` 이고 주소를 확인하라고 말한다 | ssh 키 실패는 `Permission denied (publickey)` 로 그대로 알아본다. 낱말로 좁히는 안은 git 표면에 자격증명 낱말을 두지 않는 게이트(FR-GIT-104)와 부딪친다 |
+| FR-UQF-120 | 서브모듈·워크트리 실행이 읽기로 기록됐다 | 하위 명령이 `status`·`summary`·`list` 가 아니면 쓰기로 기록한다 | 쓰기 허용 목록은 넓히지 않는다 — 기록의 분류만 바꾼다 |
+| FR-UQF-126 | 실패가 종료 코드만 말했다 | git 의 stderr 를 함께 보인다 | 막은 파일의 이름이 거기 있다 |
+| (보안 점검) | 원격 제거의 되살릴 명령이 이름과 URL 을 그대로 이었다 | 화면과 서버 힌트 모두 셸 인용을 한다 | 저장소 설정의 URL 에 셸 문법이 있으면 붙여 넣을 때 실행된다 |

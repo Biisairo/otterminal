@@ -328,6 +328,16 @@ fn patch_hint(repo: &str, path: &str) -> Hint {
     }
 }
 
+const SH_PLAIN: &str = "._/@=+:,-";
+
+pub(crate) fn sh_arg(p: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || SH_PLAIN.contains(c);
+    if !p.is_empty() && p.chars().all(plain) {
+        return p.to_owned();
+    }
+    patch_sh_quote(p)
+}
+
 fn patch_sh_quote(p: &str) -> String {
     format!("'{}'", p.replace('\'', r"'\''"))
 }

@@ -33,6 +33,7 @@ class GitWorktrees extends GitListTab {
     const add=this.el&&this.el.querySelector('.git-wt-add');
     if(!add) return;
     const s=actionState(this.panel.views.actionOf(GIT_ACTION.worktreeCreate),false);
+    if(s.enabled&&add.disabled&&this._list.length) this._load();
     add.disabled=!s.enabled;
     add.title=s.enabled?GIT_WT_ADD_TITLE:GIT_REMOTE_WHY_BUSY;
   }
@@ -41,7 +42,8 @@ class GitWorktrees extends GitListTab {
 
   sigParts(e){
     return [e.path,e.branch||'',e.detached?1:0,e.owner||'',e.main?1:0,
-      this._canOpen(e)?1:0,this._isPinned(e.path)?1:0];
+      this._canOpen(e)?1:0,this._isPinned(e.path)?1:0,
+      JSON.stringify(e.actions||{})];
   }
 
   // 활성 리포 행에는 열기를 붙이지 않는다 — 이미 그것이다 (FR-GIT-180 의 근거).

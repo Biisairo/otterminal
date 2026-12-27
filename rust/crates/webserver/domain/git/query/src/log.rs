@@ -104,7 +104,7 @@ pub(crate) fn log_args(q: &LogQuery) -> Result<Vec<String>, Error> {
         LOG_DECORATE.into(),
     ];
     match q.order.as_str() {
-        "" | LOG_ORDER_DATE => {}
+        "" | LOG_ORDER_DATE => args.push("--date-order".into()),
         LOG_ORDER_AUTHOR_DATE => args.push("--author-date-order".into()),
         LOG_ORDER_TOPO => args.push("--topo-order".into()),
         o => return Err(Error::new(QueryKind::LogOrder, quote(o))),

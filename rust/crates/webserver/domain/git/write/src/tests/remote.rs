@@ -615,3 +615,20 @@ async fn branch_push_and_remote_branch_reject_refspec_syntax() {
         assert!(e.is_core(Kind::RefName), "{e}");
     }
 }
+
+#[test]
+fn remote_remove_hint_quotes_shell_syntax() {
+    let hint = |url: &str| {
+        let r = otter_webserver_domain_git_query::Remote {
+            name: "origin".into(),
+            url: url.into(),
+            ..Default::default()
+        };
+        crate::remote::remote_remove_hint(&abs_repo(), &r).command
+    };
+    assert_eq!(hint("/tmp/a.git"), "git remote add origin /tmp/a.git");
+    assert_eq!(
+        hint("https://x/$(id);b'c"),
+        r"git remote add origin 'https://x/$(id);b'\''c'"
+    );
+}

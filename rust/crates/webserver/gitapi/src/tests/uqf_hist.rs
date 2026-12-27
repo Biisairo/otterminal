@@ -293,3 +293,52 @@ async fn delete_both_passes_when_default_branch_has_the_commits() {
     assert_eq!(code, 200, "{out}");
     assert!(job_succeeded(&job_done(&g.s, &out).await));
 }
+
+#[tokio::test]
+async fn date_order_keeps_children_above_parents() {
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    let now = "2026-01-01T00:00:00Z";
+    let at = |args: &[&str]| {
+        otter_shared_gittest::run_env(
+            dir,
+            args,
+            [("GIT_AUTHOR_DATE", now), ("GIT_COMMITTER_DATE", now)],
+        );
+    };
+    at(&["checkout", "-q", "-b", "stack1"]);
+    at(&["commit", "-q", "--allow-empty", "-m", "s1"]);
+    at(&["checkout", "-q", "-b", "stack2"]);
+    at(&["commit", "-q", "--allow-empty", "-m", "s2"]);
+    at(&["commit", "-q", "--allow-empty", "-m", "s3"]);
+    for order in ["", "&order=date"] {
+        let path = format!("/api/git/log?repo={}{order}", qe(&g.repo));
+        let (code, out) = jreq(&g.s, "GET", &path, "").await;
+        assert_eq!(code, 200, "{out}");
+        let names: Vec<&str> = out["commits"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c["subject"].as_str())
+            .filter(|s| s.starts_with('s'))
+            .collect();
+        assert_eq!(names, ["s3", "s2", "s1"], "{order:?}");
+    }
+}
+
+#[tokio::test]
+async fn missing_remote_path_is_not_an_auth_failure() {
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    gt_git(
+        dir,
+        &["remote", "set-url", "origin", "/nonexistent/otter.git"],
+    );
+    for path in ["/api/git/pull", "/api/git/push", "/api/git/fetch"] {
+        let (_, out) = post(&g, path, "").await;
+        let jb = job_done(&g.s, &out).await;
+        assert!(!job_succeeded(&jb), "{path}: {jb:?}");
+        assert!(!jb.auth_required, "{path}: {jb:?}");
+        assert_eq!(jb.error_code, "remote_not_found", "{path}: {jb:?}");
+    }
+}

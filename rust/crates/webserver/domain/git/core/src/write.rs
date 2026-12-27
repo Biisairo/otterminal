@@ -39,6 +39,8 @@ pub(crate) const WRITE_COMMANDS: &[&str] = &[
     "init",
 ];
 
+const UNGUARDED_WRITE_COMMANDS: &[&str] = &["submodule", "worktree"];
+
 pub(crate) fn is_write_verb(c: &str) -> bool {
     WRITE_COMMANDS.contains(&c)
 }
@@ -59,13 +61,15 @@ fn read_only_subcommands(verb: &str) -> Option<&'static [&'static str]> {
         "branch" => Some(&["--list", "-l", "--show-current"]),
         "tag" => Some(&["-l", "--list"]),
         "remote" => Some(&["-v", "--verbose", "show"]),
+        "submodule" => Some(&["status", "summary"]),
+        "worktree" => Some(&["list"]),
         _ => None,
     }
 }
 
 /// 인자 없는 형태가 읽기인 동사다.
 fn bare_is_read(verb: &str) -> bool {
-    matches!(verb, "branch" | "remote" | "tag")
+    matches!(verb, "branch" | "remote" | "tag" | "submodule" | "worktree")
 }
 
 /// argv 가 저장소를 바꾸는 실행인지 답한다 (FR-GIT-218). 판정은 (동사, 하위명령) 쌍이다.
@@ -73,7 +77,7 @@ pub fn is_write_command<S: AsRef<str>>(argv: &[S]) -> bool {
     let Some(verb) = argv.first().map(AsRef::as_ref) else {
         return false;
     };
-    if !is_write_verb(verb) {
+    if !is_write_verb(verb) && !UNGUARDED_WRITE_COMMANDS.contains(&verb) {
         return false;
     }
     if argv.len() == 1 {

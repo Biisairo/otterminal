@@ -266,7 +266,7 @@ class GitSubmodules extends GitListTab {
     const o=gitJobOutcome(jb);
     this._note=o==='ok'?{kind:'done',msg:this._jobOk}
       :o==='unknown'?{kind:'fail',msg:GIT_JOB_UNKNOWN_NOTE}
-      :{kind:'fail',msg:o==='canceled'?GIT_SUB_UPDATE_CANCELED:(this._jobFail+((jb&&jb.err)?' — '+jb.err:''))};
+      :{kind:'fail',msg:o==='canceled'?GIT_SUB_UPDATE_CANCELED:(this._jobFail+(jb&&(jb.stderrTail||jb.err)?' — '+(jb.stderrTail||jb.err):''))};
     // 상태가 바뀌었다 — 목록과 Changes 를 함께 새로 받는다 (서버의 완료 훅이 관측
     // 캐시를 이미 버렸다).
     this._load();

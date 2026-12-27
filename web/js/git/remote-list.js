@@ -112,7 +112,7 @@ class GitRemoteList extends GitView {
       targets:[r.name],stages:1,
       hint:{note:t('git.rm_remove_note',{name:r.name,n:tracking.length})
           +((r.url||'').includes(GIT_RM_MASK)?'. '+t('git.rm_remove_masked'):''),
-        command:[at+'remote add '+r.name+' '+(r.url||''),at+'fetch '+r.name,
+        command:[at+'remote add '+gitShQuote(r.name)+' '+gitShQuote(r.url||''),at+'fetch '+gitShQuote(r.name),
           ...tracking.map(x=>at+'branch --set-upstream-to='+gitShQuote(x.upstream)+' '+gitShQuote(x.short))].join('\n')},
     });
     if(!ok) return;

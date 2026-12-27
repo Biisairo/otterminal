@@ -149,7 +149,7 @@ class GitRemoteView {
     const failed=!!(this.r._err||(o==='fail'&&!this.r._conflict)||o==='canceled');
     const fail=box.querySelector('.git-job-fail');
     fail.classList.toggle('vis',failed);
-    fail.querySelector('.git-job-reason').textContent=this.r._err||d.err||'';
+    fail.querySelector('.git-job-reason').textContent=this.r._err||(d.errorCode==='remote_not_found'?t('git.job_remote_not_found'):d.err)||'';
     const tail=fail.querySelector('.git-job-tail');
     tail.textContent=d.stderrTail||'';
     tail.hidden=!!this.r._lines.length&&!this._logCollapsed();
