@@ -14,6 +14,7 @@ const DEMO_IP = '192.168.0.10';
 const DEMO = '/tmp/otter-demo/notes-app';
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
+const TAB_ROW = { width: 900, height: 600 };
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -139,8 +140,10 @@ async function shot(page: Page, name: string, clip?: Box) {
 async function openRail(page: Page, sec: 'agents' | 'bg') {
   await page.locator(`[data-sec="${sec}"]`).first().click();
   await page.waitForTimeout(500);
-  const expand = page.getByRole('button', { name: 'Expand the panel' });
+  const [expandTip, collapseTip] = await page.evaluate(() => ['tip.panel_expand', 'tip.panel_collapse'].map((k) => (window as any).t(k)));
+  const expand = page.getByRole('button', { name: expandTip });
   if (await expand.isVisible()) await expand.click();
+  await expect(page.getByRole('button', { name: collapseTip }).last()).toBeVisible();
   await page.waitForTimeout(900);
 }
 
@@ -164,8 +167,8 @@ async function post(page: Page, url: string, data: object) {
 
 async function openSettings(page: Page, tab: string) {
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
-  await page.locator('#modal-overlay').getByRole('tab', { name: tab, exact: true }).click();
+  await expect(page.locator('#area #modal')).toBeVisible();
+  await page.locator('#area #modal').getByRole('tab', { name: tab, exact: true }).click();
   await page.waitForTimeout(700);
 }
 
@@ -206,14 +209,17 @@ test('02 목록 패널', async ({ page }) => {
 });
 
 test('03 탭과 분할', async ({ page }) => {
+  await page.setViewportSize(TAB_ROW);
   await boot(page);
   await type(page, `cd ${DEMO} && clear && ls`);
   await mark(page, [
     { sel: '#area .pn.focused .pn-tab-add', n: 1 },
     { sel: page.locator('#area .pn.focused .pn-split').nth(0), n: 2 },
     { sel: page.locator('#area .pn.focused .pn-split').nth(1), n: 3 },
+    { sel: page.locator('#area .pn.focused .pn-acts button').last(), n: 4 },
   ]);
-  await shot(page, '03-tab-buttons', { x: 1040, y: 0, width: 400, height: 120 });
+  await shot(page, '03-tab-buttons', { x: 200, y: 0, width: TAB_ROW.width - 200, height: 120 });
+  await page.setViewportSize(DESKTOP);
   await remote(page, 'splitV');
   await type(page, `cd ${DEMO} && clear && git log --oneline --graph --all`);
   await shot(page, '03-split');

@@ -8,6 +8,8 @@ HOME_DIR=$DEMO/home
 USER_HOME=$DEMO/user
 BIN="${BIN:-./otterminal}"
 export BIN
+PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '/\.otterminal/' | paste -sd: -)"
+export PATH
 
 usage() {
   cat <<'USAGE'
