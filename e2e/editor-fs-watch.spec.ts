@@ -124,7 +124,8 @@ test('V-ELR-29: dirty 인 문서는 밖에서 바뀌어도 편집본 그대로�
   writeFileSync(join(root, 'probe.txt'), 'y');
   await expect.poll(() => valueOf(page, 'probe.txt'), { timeout: 3000 }).toBe('y');
   expect(await valueOf(page, 'b.txt')).toBe('mine\n');
-  expect(reads.some((u) => decodeURIComponent(u).includes('b.txt'))).toBe(false);
+  expect(await dirtyOf(page, 'b.txt')).toBe(true);
+  expect(reads.filter((u) => decodeURIComponent(u).includes('b.txt'))).toHaveLength(1);
 });
 
 test('V-ELR-30: 주기 폴링 없이도 탐색기의 추가·삭제가 2초 안에 보인다', async ({ page, request }) => {
