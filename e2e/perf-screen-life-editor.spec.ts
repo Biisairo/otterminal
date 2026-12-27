@@ -42,7 +42,6 @@ const ed = (page: Page, name: string, fn: string) => page.evaluate(([n, f]: stri
   if (f === 'dirty') return !!v._dirty;
   if (f === 'asleep') return !!v.asleep;
   if (f === 'id') return v.id;
-  if (f === 'undo') return (window as any).CM.undo(v._view);
   return null;
 }, [name, fn]);
 
@@ -120,6 +119,10 @@ test('잠든 dirty 편집기는 깨도 바깥 변경으로 덮이지 않고, 저
     expect(readFileSync(join(root, 'c.txt'), 'utf8')).toBe('theirs\n');
     expect(await ed(page, 'c.txt', 'text')).toBe('mine\n');
 
-    expect(await ed(page, 'c.txt', 'undo')).toBe(true);
-    expect(await ed(page, 'c.txt', 'text'), '잠들었다 깬 편집기의 실행 취소 기록이 사라졌다').toBe('before\n');
+    const undone = await page.evaluate(() => {
+      const v: any = [...(window as any).app.fileEditors.values()].find((e: any) => e.name === 'c.txt');
+      return { ok: (window as any).CM.undo(v._view), text: edT.text(v) };
+    });
+    expect(undone, '잠들었다 깬 편집기의 실행 취소 기록이 사라졌다').toEqual({ ok: true, text: 'before\n' });
+    await expect.poll(() => ed(page, 'c.txt', 'text'), { timeout: 15000 }).toBe('theirs\n');
   });

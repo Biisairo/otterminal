@@ -207,14 +207,14 @@ test.describe('기록 보기', () => {
     await start(page);
     await run(page, request, FILL);
     await openHistory(page);
+    const before = Number(await pane(page, 'p => p.term.rows'));
     await page.setViewportSize({ width: 900, height: 520 });
+    await expect.poll(() => pane(page, 'p => p.term.rows')).toBeLessThan(before);
     await expect.poll(() => pane(page, 'p => p.history.view.cols === p.term.cols && p.history.view.rows === p.term.rows')).toBe(true);
-    const over = await page.evaluate(() => {
+    await expect.poll(() => page.evaluate(() => {
       const box = document.querySelector('.tp-hist')!.getBoundingClientRect(), s = document.querySelector('.tp-hist .xterm-screen')!.getBoundingClientRect();
-      return { x: s.right - box.right, y: s.bottom - box.bottom };
-    });
-    expect(over.x).toBeLessThanOrEqual(0);
-    expect(over.y).toBeLessThanOrEqual(0);
+      return Math.max(s.right - box.right, s.bottom - box.bottom);
+    })).toBeLessThanOrEqual(0);
   });
 });
 
