@@ -14,6 +14,6 @@ class AttnNext extends Controller {
   go(){
     const id=this.order()[0];
     if(id) this.app.attn.jumpToTool(id);
-    else this.app.tool._notify(t('attn.none'));
+    else Toast.show(t('attn.none'));
   }
 }

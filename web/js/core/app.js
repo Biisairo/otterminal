@@ -422,6 +422,7 @@ class App {
       edGotoLine:()=>this.editor.search._edGotoLine(),
       edQuickOpen:()=>this.editor.search._edQuickOpen(),
       edGrep:()=>this.editor.search._edSearchOpen(),
+      edSaveAll:()=>this.editor.sync._edSaveAll(),
     };
     // FR-SBT-21·26: 직행 키는 서술자 배열에서 파생한다 — 탭이 늘어도 이 맵을
     // 손으로 늘리지 않는다.

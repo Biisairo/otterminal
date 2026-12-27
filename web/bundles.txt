@@ -568,7 +568,6 @@ js/ui/term-touch.js
 [palette]
 js/core/constants-palette.js
 js/core/command-palette.js
-style-palette.css
 
 [popout]
 js/core/popout-acts.js
