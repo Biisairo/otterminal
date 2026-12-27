@@ -11,6 +11,8 @@ use otter_webserver_domain_git_query::{self as query, Error, Signature, Status};
 use serde::Serialize;
 use tokio::sync::Notify;
 
+use crate::mark::worktree_stamp;
+
 /// O3. status 폴링 주기(1s)보다 짧다.
 pub const DEFAULT_STATUS_TTL: Duration = Duration::from_millis(200);
 pub const DEFAULT_REPO_ROOT_TTL: Duration = Duration::from_secs(2);
@@ -23,6 +25,8 @@ pub struct Observation {
     pub signature: Signature,
     #[serde(rename = "observedAtUnixMs")]
     pub observed_at_unix_ms: i64,
+    #[serde(skip)]
+    pub worktree: u64,
 }
 
 pub type Clock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
@@ -436,6 +440,7 @@ impl Store {
         let signature = self.read_signature(repo, &git_dir, &common)?;
         status.operation = query::detect_operation(&git_dir);
         Ok(Observation {
+            worktree: worktree_stamp(repo, &status),
             status,
             signature,
             observed_at_unix_ms: unix_ms((self.now)()),
