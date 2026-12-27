@@ -231,7 +231,6 @@ fn new_tracked(xy: &str, sub: &str, path: &str) -> FileEntry {
 }
 
 impl FileEntry {
-    /// 서브모듈의 커밋이나 안쪽이 기록과 다른가 (sub 필드 판정).
     pub fn submodule_changed(&self) -> bool {
         let s = self.sub.as_bytes();
         self.submodule_inner_only() || (s.len() > 1 && s[1] == STATUS_SUB_COMMIT)

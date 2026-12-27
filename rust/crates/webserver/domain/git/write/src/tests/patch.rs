@@ -474,8 +474,6 @@ async fn patch_large_file_stages_hunk() {
     );
 }
 
-/// `old` 을 커밋하고 `new` 로 고친 뒤, `picks` 의 줄만 골라 op 을 적용한다.
-/// 돌려주는 것은 op 이 고친 쪽(index 또는 워킹 트리)의 내용이다.
 async fn picked(op: &str, old: &str, new: &str, picks: &[&str]) -> Option<Result<String, Error>> {
     let fx = temp_repo()?;
     let (s, ctx) = (Service::new(), bg());

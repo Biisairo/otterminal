@@ -90,7 +90,8 @@ const GIT_DIFF_LOAD_FAIL=t('git.diff_load_fail');
 const GIT_DIFF_GONE_NOTE=t('git.diff_gone_note');
 const GIT_DIFF_STAGED_NOTE=t('git.diff_staged_note');
 const GIT_DIFF_STAGED_GO=t('git.act.diff_staged_go');
-const GIT_DIFF_STAGED_GO_TITLE=t('tip.git_diff_staged_go');// FR-GIT-46·47·48: 본문을 못 주는 쪽은 안내만으로 끝나지 않는다 — 서버가 실은
+const GIT_DIFF_STAGED_GO_TITLE=t('tip.git_diff_staged_go');
+// FR-GIT-46·47·48: 본문을 못 주는 쪽은 안내만으로 끝나지 않는다 — 서버가 실은
 // 메타(oid·크기)를 안내 아래 줄로 보인다. 서버가 준 값만 쓴다.
 const GIT_META_SIZED=new Set(['binary','too_large']);
 const GIT_LFS_KIND='lfs';

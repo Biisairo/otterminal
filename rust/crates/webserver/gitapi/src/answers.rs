@@ -128,8 +128,6 @@ pub(crate) fn stage_answer<S: AsRef<str>>(st: &Status, paths: &[S]) -> Answer {
     }
 }
 
-/// 경로들을 되돌릴 수 있는가다 (FR-UQF-83). `git checkout` 은 서브모듈의 작업 트리를 바꾸지
-/// 않으므로, 고른 것이 모두 바뀐 서브모듈이면 409.
 pub(crate) fn discard_answer<S: AsRef<str>>(st: &Status, paths: &[S]) -> Answer {
     if paths.is_empty() {
         return allow();
@@ -310,7 +308,6 @@ where
     F: FnOnce() -> Fut,
     Fut: std::future::Future<Output = bool>,
 {
-    // 충돌을 모두 푼 머지는 커밋으로 끝낸다 (FR-UQF-73). git 은 머지 중의 amend 를 받지 않는다.
     let merge_ready = st.conflicts.is_empty() && !amend;
     let (merging, blocks): (Vec<_>, Vec<_>) = pf
         .blocks

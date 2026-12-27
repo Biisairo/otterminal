@@ -293,7 +293,6 @@ async fn observed_lru_cap() {
     assert!(repos[1..].iter().all(|r| st.observed(r).is_some()));
 }
 
-// FR-UQF-95: 핀이 상한보다 많아도 핀한 저장소의 관측을 밀어내지 않는다.
 #[tokio::test]
 async fn observed_cap_follows_pins() {
     let g = FakeGit::new();

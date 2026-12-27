@@ -1,6 +1,3 @@
-/**
- * GitCommit — 커밋을 막는 사유와 해소법(FR-GIT-88), 커밋 옵션 상자의 여닫기(FR-GIT-79 · FR-UQF-86).
- */
 Object.assign(GitCommit.prototype, {
   // 차단 사유는 **무엇이 왜 막혔고 어떻게 푸는지**를 함께 보인다 (FR-GIT-88).
   // Fix 는 복사할 수 있다 — 옮겨 적게 하지 않는다.

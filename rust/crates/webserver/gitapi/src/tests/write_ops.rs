@@ -808,7 +808,6 @@ async fn stage_rejects_submodule_inner_only() {
     );
 }
 
-// FR-UQF-83: 바뀐 서브모듈은 되돌릴 수 없다. 다른 경로가 섞이면 실행한다.
 #[tokio::test]
 async fn discard_rejects_changed_submodules() {
     let f = WriteFake::new();
@@ -842,7 +841,6 @@ fn merging(f: &WriteFake) {
     std::fs::write(p, format!("{}\n", "c".repeat(40))).unwrap();
 }
 
-// FR-UQF-73: 충돌이 없는 머지는 쓴 메시지로 커밋된다. 스테이지된 차이가 없어도 된다.
 #[tokio::test]
 async fn commit_concludes_resolved_merge() {
     for status in [write_status("a.txt", "M."), clean_status()] {
@@ -885,7 +883,6 @@ async fn commit_blocked_while_merge_unresolved_or_amending() {
     }
 }
 
-// FR-UQF-78: 첫 커밋에는 HEAD@{1} 이 없다.
 #[tokio::test]
 async fn undo_first_commit_removes_head() {
     let f = WriteFake::new();

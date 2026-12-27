@@ -28,7 +28,6 @@ pub struct CommitOpts {
     pub sign_off: bool,
     pub no_verify: bool,
     pub all: bool,
-    /// 메시지에 `commit.template` 의 안내 주석이 남아 있다. 그때만 주석 줄을 지운다 (FR-UQF-72).
     pub template_comments: bool,
 }
 
@@ -68,7 +67,6 @@ pub async fn undo_last(s: &Service, ctx: &Ctx, repo: &str, first: bool) -> Resul
     exec_write(s, ctx, repo, spec(args, false)).await
 }
 
-/// 메시지에 template 의 주석 줄이 하나라도 남아 있는가다.
 pub fn has_template_comments(msg: &str, template: &str, comment_prefix: &str) -> bool {
     if comment_prefix.is_empty() {
         return false;

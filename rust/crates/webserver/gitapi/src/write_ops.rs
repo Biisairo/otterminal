@@ -276,7 +276,6 @@ impl GitServer {
         let undo = Arc::clone(&self.undo);
         let svc = Arc::clone(git.service());
         let first = before.initial;
-        // 머지 커밋을 되돌리면 MERGE_HEAD 가 돌아오지 않아 다음 커밋이 부모를 잃는다.
         let finish = (before.operation.kind != query::OP_MERGE).then(
             || -> otter_webserver_domain_git_jobs::Finisher {
                 Box::new(move |ctx: Ctx, jb: Job| {
@@ -369,7 +368,6 @@ async fn issue_undo(
     jb
 }
 
-/// 메시지의 주석 줄을 git 이 지우게 할 것인가다 (FR-UQF-72).
 pub(crate) async fn git_strips_comments(
     svc: &Service,
     ctx: &Ctx,
@@ -418,7 +416,6 @@ struct UndoTicket {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum UndoVerdict {
     Consumed {
-        /// 저장소의 첫 커밋이다 — 돌아갈 커밋이 없다.
         first: bool,
     },
     /// 없거나·만료됐거나·다른 토큰.

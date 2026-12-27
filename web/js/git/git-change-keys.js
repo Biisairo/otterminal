@@ -1,7 +1,3 @@
-/**
- * GitChangeKeys — Git 패널 Changes 목록의 키보드 (FR-UQF-85). 목록은 Tab 한 자리이고 ↑↓ 로 행을 옮긴다.
- * 행의 단추는 → 로 들어가고 ← 로 나온다. 다시 그린 행에 포커스를 돌려놓는 일도 여기 있다.
- */
 class GitChangeKeys extends GitPart {
   wire(files){
     files.addEventListener('keydown',e=>this._onKey(e));

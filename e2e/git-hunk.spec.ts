@@ -445,7 +445,6 @@ test.describe('묶음 S — 편집기 선택으로 고르는 줄 범위', () => 
     expect(worktreeOf(repo)).toContain('TWELVE');
   });
 
-  // FR-UQF-69: 이어진 새 줄 넷에서 하나만 골라 되돌린다.
   test('UQF-69: 이어진 새 줄에서 고른 줄만 되돌리고 확인창이 그 줄을 말한다', async ({ page }) => {
     const repo = hunkRepo('uqf69');
     hunkFile(repo, 'f.txt', { 10: 'line10\nAAA\nBBB\nCCC\nDDD' });
@@ -463,7 +462,6 @@ test.describe('묶음 S — 편집기 선택으로 고르는 줄 범위', () => 
     await expect.poll(() => worktreeOf(repo), { timeout: 10000 }).toBe(before.replace('BBB\n', ''));
   });
 
-  // FR-UQF-70: 교체 넷 가운데 둘만 스테이지한다. index 에는 순서가 지켜진 채 둘만 들어간다.
   test('UQF-70: 이어진 교체에서 고른 줄만 스테이지한다', async ({ page }) => {
     const repo = hunkRepo('uqf70');
     hunkFile(repo, 'f.txt', { 10: 'TEN', 11: 'ELEVEN', 12: 'TWELVE', 13: 'THIRTEEN' });
@@ -478,7 +476,6 @@ test.describe('묶음 S — 편집기 선택으로 고르는 줄 범위', () => 
       .toContain('line9\nline10\nELEVEN\nTWELVE\nline13\nline14\n');
   });
 
-  // FR-UQF-98: 변경이 하나뿐인 파일을 되돌리면 접을 변경이 없다. 파일 전체가 보여야 한다.
   test('UQF-98: 하나뿐인 변경을 되돌려도 오른쪽에 파일이 보인다', async ({ page }) => {
     const repo = hunkRepo('uqf98');
     hunkFile(repo, 'f.txt', { 10: 'TEN' });

@@ -181,7 +181,6 @@ impl Store {
         })
     }
 
-    /// 핀한 저장소의 수만큼 상한을 넓힌다 (FR-UQF-95).
     pub fn reserve_pins(&self, n: usize) {
         self.pins.store(n, Ordering::Relaxed);
     }

@@ -1,4 +1,4 @@
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
@@ -47,7 +47,7 @@ function conflictedMerge(tag: string) {
   git(dir, 'checkout', '-q', 'main');
   put(dir, 'f.txt', 'main\n');
   git(dir, 'commit', '-qam', 'main');
-  try { git(dir, 'merge', 'side') } catch { /* 의도한 충돌 */ }
+  spawnSync('git', ['-C', dir, 'merge', 'side']);
   return dir;
 }
 
@@ -339,7 +339,7 @@ test('UQF-93: 리베이스 Skip 뒤 다음 충돌은 단계와 남은 수로 말
   put(repo, 'f.txt', 'main\n');
   git(repo, 'commit', '-qam', 'main');
   git(repo, 'checkout', '-q', 'feat');
-  try { git(repo, 'rebase', 'main') } catch { /* 의도한 충돌 */ }
+  spawnSync('git', ['-C', repo, 'rebase', 'main']);
   await open(page, repo);
   await opAct(page, 'skip').click({ timeout: 15000 });
   await expect(note(page)).toContainText('(2/3)', { timeout: 20000 });

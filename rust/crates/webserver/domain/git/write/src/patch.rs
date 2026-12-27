@@ -25,7 +25,6 @@ pub struct PatchOpts {
     /// 1-based 줄 범위. 둘 다 0 이면 hunk 전체.
     pub from: i64,
     pub to: i64,
-    /// 고른 줄의 1-based 번호. 비어 있지 않으면 `from`·`to` 대신 쓴다 (FR-UQF-69).
     pub lines: Vec<i64>,
     /// 클라이언트가 본 관측 식별자 (FR-GIT-72).
     pub diff_id: String,
@@ -156,7 +155,6 @@ fn patch_text(
     b
 }
 
-/// hunk 본문의 줄 하나. `\ No newline` 표식은 앞 줄의 `no_newline` 이 된다.
 #[derive(Clone)]
 struct PatchRow<'a> {
     mark: u8,
@@ -165,10 +163,6 @@ struct PatchRow<'a> {
     picked: bool,
 }
 
-/// 고른 줄만 담은 패치 (FR-UQF-69·70).
-///
-/// 변경 블록 안의 `-`·`+` 를 차례로 짝지어 섞는다. 고르지 않은 줄이 문맥으로 남을 때 원래
-/// 순서를 지키기 위해서다.
 fn build_picked_patch(
     fd: &query::FileDiff,
     h: &query::Hunk,
@@ -240,7 +234,6 @@ fn patch_rows<'a>(h: &'a query::Hunk, lines: &[i64]) -> Result<Vec<PatchRow<'a>>
     Ok(rows)
 }
 
-/// 줄바꿈 없는 끝줄 뒤에 다른 줄이 오면 그 쪽에서는 줄바꿈을 붙인다.
 fn render_rows(rows: &[PatchRow]) -> (Vec<String>, i64, i64) {
     let last_old = rows.iter().rposition(|r| r.mark != query::HUNK_ADD_MARK);
     let last_new = rows.iter().rposition(|r| r.mark != query::HUNK_DEL_MARK);
