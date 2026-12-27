@@ -22,8 +22,9 @@ function el(tag) {
   return e;
 }
 
-function setup(binds) {
+function setup(binds, { mobile = false } = {}) {
   const body = el('body');
+  body.classList = { contains: (c) => mobile && c === 'mobile' };
   const document = {
     createElement: el, body, activeElement: null,
     addEventListener() {}, removeEventListener() {},
@@ -34,6 +35,7 @@ function setup(binds) {
       document, innerWidth: 1000, innerHeight: 1000,
       addEventListener() {}, removeEventListener() {},
       TIMERS: { defer() {}, disposeOwner() {} },
+      domEl: (tag, cls, text) => Object.assign(el(tag), { className: cls, textContent: text }),
       shortcuts: binds,
       displayKey: (s) => s.replace(/Key/g, '').replace(/Ctrl/g, '⌃').replace(/Shift/g, '⇧'),
     },
@@ -66,4 +68,27 @@ test('key 가 없는 항목은 그대로다', () => {
   const { UIKit } = setup({ closeTab: 'Ctrl+Shift+KeyD' });
   const m = UIKit.menu([{ id: 'x', label: 'X', onClick() {} }]);
   assert.equal(keyOf(item(m, 'x')), undefined);
+});
+
+test('FR-UQF-223: 모바일이면 키캡이 없고, 꺼진 항목의 까닭이 라벨 안의 글로 선다', () => {
+  const items = [{ id: 'a', label: 'A', key: 'closeTab', disabled: '까닭' }, { id: 'b', label: 'B', disabled: true }, { id: 'c', label: 'C', onClick() {} }];
+  const whyOf = (d) => d.children[0].children.find((c) => c.className === 'ui-menu-why');
+  const m = setup({ closeTab: 'Ctrl+KeyD' }, { mobile: true }).UIKit.menu(items);
+  assert.equal(keyOf(item(m, 'a')), undefined);
+  assert.equal(whyOf(item(m, 'a')).textContent, '까닭');
+  assert.equal(item(m, 'a').title, '까닭');
+  assert.equal(whyOf(item(m, 'b')), undefined);
+  assert.equal(whyOf(item(m, 'c')), undefined);
+  const desk = setup({ closeTab: 'Ctrl+KeyD' }).UIKit.menu(items);
+  assert.ok(keyOf(item(desk, 'a')));
+  assert.equal(whyOf(item(desk, 'a')), undefined);
+});
+
+test('지금 항목만 aria-current 와 체크 아이콘을 갖고, 제 아이콘이 있으면 그것을 쓴다', () => {
+  const { UIKit } = setup({});
+  const names = [];
+  UIKit.icon = (name) => { names.push(name); return Object.assign(el('svg'), { className: 'ui-icon' }) };
+  const m = UIKit.menu([{ id: 'a', label: 'A', cur: false }, { id: 'b', label: 'B', cur: true }, { id: 'c', label: 'C', cur: true, icon: 'bot' }]);
+  assert.deepEqual(['a', 'b', 'c'].map((id) => item(m, id).getAttribute('aria-current')), [null, 'true', 'true']);
+  assert.deepEqual(names, ['check', 'bot']);
 });

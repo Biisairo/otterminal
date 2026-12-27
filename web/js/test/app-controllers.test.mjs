@@ -535,12 +535,12 @@ const DELEGATES_9C = {
   agents: ['_onToolActivity', '_activityRestore', 'agentsToggle', 'setAgentsPanelOpen', 'agentsPanelOpen', '_agentsPanelShown',
     'reorderAgents', '_pruneAgentOrder', '_agentOrderSync', 'agentsRender', '_agWindowItems', '_agFolded'],
   'agents.sub': ['_onToolSubagentActivity'],
-  'agents.list': ['actPanel', '_actTabSelect', 'actPanelOpen', '_actRefresh', '_actBgRows', '_actCellsEl', '_actUsageWinEl',
+  'agents.list': ['actPanel', '_actTabSelect', 'actPanelOpen', '_actRefresh', '_actBgRows', '_actCellsEl',
     ],
   mobile: ['applyMobileMode', '_toggleDrawer', 'mobileSideSlots', 'mobileOnSide', 'mobileShowPane', 'mobilePaneCount', 'initMobile',
     'initMobileKeybar', 'mTopPaint', '_mkbRender', '_scheduleFit', '_scheduleMobileFit', '_mobileVvApply', '_kbSuppressAll',
     'mkbRefresh'],
-  'mobile.nav': ['actSheetLeave', 'mobileActSync', 'mBarSync', 'mobileRepoSegSync'],
+  'mobile.nav': ['actSheetLeave', 'mobileActSync', 'mBarSync', 'mobileRepoSegSync', 'mAttnRows'],
   'mobile.sheets': ['mobileChromeSync', '_settingsMobileOnOpen'],
 };
 

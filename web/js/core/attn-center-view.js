@@ -20,7 +20,27 @@ Object.assign(AttnCenter.prototype,{
     const center=document.getElementById('attn-center');
     if(!center) return;
     if(center.classList.contains('open')) this._attnCenterClose();
-    else{this._positionAttnCenter();center.classList.add('open');this._attnCenterRender()}
+    else{
+      const badge=document.getElementById('attn-badge'),esc={close:()=>this._attnCenterClose()};
+      this._positionAttnCenter();
+      center.classList.add('open');
+      this._attnCenterRender();
+      badge.setAttribute('aria-expanded','true');
+      EscapeStack.push(esc);
+      this._off=()=>{
+        EscapeStack.remove(esc);
+        badge.setAttribute('aria-expanded','false');
+        if(!center.contains(document.activeElement)) return;
+        const term=this.app._attn.size?null:this.app.tool.search.focusedTerminal();
+        if(term) term.focus(); else badge.focus();
+      };
+      this._attnCenterFocus();
+    }
+  },
+
+  _attnCenterFocus(){
+    const first=document.querySelector('#attn-center .attn-go');
+    if(first) first.focus();
   },
 
   /**
@@ -33,21 +53,28 @@ Object.assign(AttnCenter.prototype,{
   _attnCenterRender(){
     const center=document.getElementById('attn-center');
     if(!center) return;
-    if(!this.app._attn.size){center.replaceChildren();this._attnCenterClose();return}
+    if(!this.app._attn.size){this._attnCenterClose();center.replaceChildren();return}
+    reconcileList(center,this._attnCenterItems(),{
+      key:it=>it.head?'head':'item:'+it.toolId,
+      // 행이 읽는 값 전부다 (FR-RPT-2).
+      sig:it=>it.head?rptKey(it.title,it.clear):rptKey(it.name,it.win,it.reason,it.detail),
+      build:it=>this._attnCenterEl(it),
+    });
+  },
+
+  _attnCenterEl(it){ return it.head?this._attnCenterHeadEl(it):this._attnCenterItemEl(it) },
+
+  _attnCenterItems(){
     const items=[{head:true,title:t('attn.title',{n:this.app._attn.size}),clear:t('attn.clear_all')}];
     for(const [toolId,info] of this.app._attn){
       // FR-NAM-6: 알림도 파생 이름을 쓴다 — 화면의 탭과 다른 이름을 부르면
       // 사용자가 어느 도구인지 못 찾는다.
-      items.push({toolId,name:this.app.tool.life._toolName(toolId,toolId),
+      const loc=this.app.tool.life.findToolLocation(toolId);
+      items.push({toolId,win:(loc&&loc.win.name)||'',name:this.app.tool.life._toolName(toolId,toolId),
         reason:info&&info.reason==='idle'?t('attn.reason_idle'):this._attnHead(info&&info.reason,toolId),
-        detail:this.app.attn._attnDetail(toolId)});
+        detail:this.app.attn._attnDetail(toolId,info&&info.reason)});
     }
-    reconcileList(center,items,{
-      key:it=>it.head?'head':'item:'+it.toolId,
-      // 행이 읽는 값 전부다 (FR-RPT-2).
-      sig:it=>it.head?rptKey(it.title,it.clear):rptKey(it.name,it.reason,it.detail),
-      build:it=>it.head?this._attnCenterHeadEl(it):this._attnCenterItemEl(it),
-    });
+    return items;
   },
 
   _attnCenterHeadEl(it){
@@ -63,10 +90,18 @@ Object.assign(AttnCenter.prototype,{
     const toolId=it.toolId;
     const item=document.createElement('div');
     item.className='attn-item';
+    const go=document.createElement('button');
+    go.type='button';go.className='ui-btn ui-btn-ghost attn-go';
+    go.title=[it.name,it.win,it.reason,it.detail].filter(Boolean).join(' · ');
     const nameSpan=document.createElement('span');nameSpan.className='attn-name';nameSpan.textContent=it.name;nameSpan.title=it.name;
     const reasonSpan=document.createElement('span');reasonSpan.className='attn-reason';reasonSpan.textContent=it.reason;
-    item.appendChild(nameSpan);
-    item.appendChild(reasonSpan);
+    go.appendChild(nameSpan);
+    if(it.win){
+      const w=document.createElement('span');
+      w.className='attn-win';w.textContent=w.title=it.win;
+      go.appendChild(w);
+    }
+    go.appendChild(reasonSpan);
     // FR-AEV-15: 무엇에 대한 알람인지. 내용이 없는 에이전트도 있으므로(그 쪽은
     // 페이로드가 비어 온다) 있을 때만 붙인다 — 빈 줄이 자리를 먹지 않는다.
     if(it.detail){
@@ -74,16 +109,17 @@ Object.assign(AttnCenter.prototype,{
       d.className='attn-detail';
       d.textContent=it.detail;
       d.title=it.detail;
-      item.appendChild(d);
+      go.appendChild(d);
     }
-    item.addEventListener('click',()=>{this.app.attn.jumpToTool(toolId);this._attnCenterClose()});
+    go.addEventListener('click',()=>{this.app.attn.jumpToTool(toolId);this._attnCenterClose();this.app.mobile.nav.actSheetLeave()});
+    item.appendChild(go);
     // 로드맵 M7 `FUI-22`: **하나만** 뗀다. 항목 클릭은 이동이고 "모두 제거" 는
     // 전부다 — 보고 넘기려는 알림 하나를 위해 그 둘 중 하나를 고르게 하지 않는다.
     // 서버에도 알린다(`_attnClear`) — 다른 브라우저의 배지도 함께 내려간다.
     // 다시 그리기는 `_attnClear` → `_attnRefresh` 가 한다(센터가 열려 있으면) — 여기서
     // 한 번 더 그리지 않는다 (FR-OPT-11-7 · FEC-32).
     const x=UIKit.button({icon:'check-check',title:TIP_ATTN_DISMISS,kind:'ghost',size:'sm',cls:'attn-x'});
-    x.addEventListener('click',e=>{e.stopPropagation();this.app.attn._attnClear(toolId,false)});
+    x.addEventListener('click',e=>{e.stopPropagation();this.app.attn._attnClear(toolId,false);this._attnCenterFocus()});
     item.appendChild(x);
     return item;
   },

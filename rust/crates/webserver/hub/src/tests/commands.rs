@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
-use otter_shared_toolhub::ToolInfo;
+use otter_shared_toolhub::{ActivityState, ToolInfo};
 
 use super::FakeBroker;
 use crate::payloads::*;
@@ -218,9 +218,20 @@ fn command_result_timeout_default() {
 // 본문 바이트는 Go `sse.Payload(map[string]any)` 와 같다.
 #[test]
 fn payload_bytes() {
+    let mut card = ActivityState {
+        state: "working".into(),
+        tool: "Bash".into(),
+        detail: "<b>".into(),
+        ..Default::default()
+    };
     assert_eq!(
-        String::from_utf8(tool_activity_payload("t", "working", "Bash", "<b>", "")).unwrap(),
+        String::from_utf8(tool_activity_payload("t", &card)).unwrap(),
         r#"{"action":"tool_activity","args":{"detail":"\u003cb\u003e","state":"working","tool":"Bash","toolId":"t"}}"#
+    );
+    card.failed = true;
+    assert_eq!(
+        String::from_utf8(tool_activity_payload("t", &card)).unwrap(),
+        r#"{"action":"tool_activity","args":{"detail":"\u003cb\u003e","failed":true,"state":"working","tool":"Bash","toolId":"t"}}"#
     );
     assert_eq!(
         tool_attention_clear_payload("t"),

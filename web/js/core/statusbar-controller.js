@@ -288,13 +288,22 @@ class StatusBarController extends Controller {
     if(!confirming&&!pending) row.title=t('bg.row_title');
     // .pn-tab[data-toolid] 과 같은 관행 — 어느 도구의 행인지 DOM 으로 식별한다.
     row.dataset.toolid=b.toolId;
-    // FR-NAM-5: 백그라운드 도구에는 탭이 없다 — 파생 이름이 그 도구를 부르는
-    // 유일한 이름이다. 서버가 준 name 은 fallback 으로만 쓴다.
+    // FR-NAM-5: 백그라운드 도구에는 탭이 없다 — 붙인 이름이 남아 있으면 그것이고(FR-UQF-167), 없으면
+    // 파생 이름이다. 서버가 준 name 은 fallback 으로만 쓴다.
     const name=document.createElement('span'); name.className='bg-name';
     name.textContent=this.app.tool.life._toolName(b.toolId,b.name);
     const cwd=document.createElement('span'); cwd.className='bg-cwd'; cwd.title=b.cwd||'';
     const path=document.createElement('bdi'); path.textContent=b.cwd||''; cwd.appendChild(path);
-    row.appendChild(name); row.appendChild(cwd);
+    const info=this.app._activity.get(b.toolId), state=agentStateOf(info), win=this.app.ws.bgNames?.[b.toolId]?.win;
+    if(state){
+      const dot=domEl('span','bg-state ag-dot '+state);
+      dot.title=agentStateText(state,info.tool);
+      dot.setAttribute('role','img'); dot.setAttribute('aria-label',dot.title);
+      dot.appendChild(agentStateIcon(state)); row.appendChild(dot);
+    }
+    row.appendChild(name);
+    if(win) row.appendChild(domEl('span','bg-win',win)).title=win;
+    row.appendChild(cwd);
     // FR-BGK-10: 오류는 행 안에 남는다. 종료 목표보다 앞에 두어 오른쪽 끝이 흔들리지 않는다.
     if(this._bgError&&this._bgError.toolId===b.toolId){
       const err=document.createElement('span'); err.className='bg-err';

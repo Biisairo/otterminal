@@ -1494,6 +1494,20 @@ async fn interrupt_closes_permission_record() {
 }
 
 #[test]
+fn failed_turn_alarm_is_an_error() {
+    let (kind, _) = classify("turn_failed", None, &KO);
+    assert_eq!(kind.kind, Kind::Error);
+    let ts = TabState {
+        failed: true,
+        failure: "rate_limit".to_owned(),
+        ..Default::default()
+    };
+    let (kind, body) = classify("turn_failed", Some(&ts), &KO);
+    assert_eq!(kind.kind, Kind::Error);
+    assert!(matches!(body, Body::Plain(s) if s == "rate_limit"));
+}
+
+#[test]
 fn finished_command_says_result_and_time() {
     let text = |reason: &str, tx: &'static Texts| {
         let (kind, body) = classify(reason, None, tx);

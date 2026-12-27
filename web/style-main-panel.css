@@ -76,7 +76,6 @@ body:not(.mobile) #sidebar:not([data-rail]) #windows .si:is(:hover,:focus-visibl
 .sbl-item.si-group.folded .sbl-dot{border-top:4px solid transparent;border-bottom:4px solid transparent;
   border-left:5px solid var(--text-muted);border-right:0}
 .sbl-item.si-group.has-active{color:var(--text-bright);box-shadow:inset 2px 0 0 var(--accent)}
-:is(.tab-menu,.row-menu) .ui-menu-item.cur:not(:hover,.active){background:var(--accent-active);color:var(--text-bright)}
 .tab-more-n{flex:none;min-width:2ch;text-align:right;color:var(--text-hint)}
 .tab-more-path{flex:0 1 auto;min-width:0;max-width:260px;margin-left:auto;padding-left:var(--sp-5);color:var(--text-hint);font-family:var(--mono);font-size:var(--fs-sm);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
@@ -300,6 +299,7 @@ html[data-sb-side="right"] #sb-handle::before{left:calc(var(--ui-resize-hit) * -
 #sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.working) .sbl-dot{background:var(--accent2)}
 #sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.waiting) .sbl-dot{background:var(--attn-text)}
 #sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.done) .sbl-dot{background:var(--text-bright)}
+#sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.failed) .sbl-dot{background:var(--danger-text)}
 /* RAIL_CHAT_USAGE_SRS FR-RCU-1·2 (D-RCU-1): 채팅 탭도 창 목록과 같은 말씨다 — 방은 아이콘과 두 줄 이름, 사람은 두 줄 이름.
    이전: 이 레일에 채팅 규칙이 없어 구역 제목·빈 안내가 한 글자씩 세로로 꺾이고 온라인 이름이 잘렸다
          (규칙은 채팅이 떠난 `#agents-panel[data-rail]` 에 남아 있었다 — CHAT_WINDOW_SRS D-7) /

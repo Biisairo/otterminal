@@ -46,7 +46,7 @@ function makeDoc() {
     return e;
   };
   const center = el('center');
-  const doc = { getElementById: (id) => (id === 'attn-center' ? center : null), createElement: el };
+  const doc = { getElementById: (id) => (id === 'attn-center' ? center : null), createElement: el, querySelector: () => null };
   return { center, doc, el, stats };
 }
 
@@ -56,12 +56,12 @@ function setup() {
     expose: ['AttnCenter'],
     globals: {
       App: function App() {}, TIMERS: { disposeOwner() {} }, document: d.doc, escHtml: (s) => s, t: (k, p) => k + (p ? JSON.stringify(p) : ''),
-      TIP_ATTN_CLEAR_ALL: '', TIP_ATTN_DISMISS: '', UIKit: { button: () => d.el('button') },
+      ATTN_TURN_FAILED: 'turn_failed', TIP_ATTN_CLEAR_ALL: '', TIP_ATTN_DISMISS: '', UIKit: { button: () => d.el('button') },
     },
   });
   const a = new ctx.App();
   a._attn = new Map();
-  a.tool = { life: { _toolName: (id) => id } };
+  a.tool = { life: { _toolName: (id) => id, findToolLocation: () => null } };
   a._details = {};
   // REFACTOR3_FE_APPCTL_SRS 9b: 센터는 `AttnController` 의 부품 `AttnCenter` 다. 시험은 종전처럼 앱에서 부른다.
   const c = new ctx.AttnCenter(a);
@@ -130,7 +130,7 @@ test('한 행의 내용이 바뀌면 그 행만 다시 만든다', () => {
   const now = rows(center);
   assert.equal(now[0], r1);
   assert.equal(now[2], r3);
-  assert.equal(now[1].children.find((c) => c.className === 'attn-detail').textContent, 'Bash: ls');
+  assert.equal(now[1].children[0].children.find((c) => c.className === 'attn-detail').textContent, 'Bash: ls');
 });
 
 test('마지막 알림이 떨어지면 비우고 닫는다', () => {

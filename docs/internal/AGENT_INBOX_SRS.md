@@ -53,11 +53,13 @@
 
 **동작 변경 기록 (FR-AWT-1)** — 이전: 알림 센터 사유가 멈춤이 아니면 모두 `알림 신호` / 새: 끝남·대기(도구)·주의 필요로 나뉜다 / 이유: UX-16 — 끝남인지 입력 대기인지 모른다.
 
+> **UX_QA_FIX_SRS FR-UQF-172 로 개정 (2026-12-27)**: 이전 — `attn.head_waiting` 의 한국어는 `입력 대기 중` 이었다. / 지금 — 카드와 같은 `기다림` 이다. / 이유 — 같은 상태를 화면과 설명서가 세 이름으로 불렀다.
+
 ## 4. 검증 (Verification)
 
 | ID | 대상 | 방법 |
 |---|---|---|
-| TC-AWT-1 | FR-AWT-1·4 | e2e: 사유 `waiting`(도구 `Bash`)·`done`·`signaled` 주의 항목이 센터에서 `입력 대기 중 · Bash`·`작업 완료`·`주의가 필요합니다` 로 보인다. `알림 신호` 는 어디에도 없다 |
+| TC-AWT-1 | FR-AWT-1·4 | e2e: 사유 `waiting`(도구 `Bash`)·`done`·`signaled` 주의 항목이 센터에서 `기다림 · Bash`·`작업 완료`·`주의가 필요합니다` 로 보인다. `알림 신호` 는 어디에도 없다 |
 | TC-AWT-2 | FR-AWT-2 | unit: 새 키가 ko·en 사전에 있고 `attn.reason_signal` 은 없다 (TC-UXC-10 류) |
 | TC-AWT-3 | FR-AWT-3 | unit: 데스크톱 알림 제목 조립(`Notification` 대역) |
 | TC-AWT-9 | 회귀 | `make gates`, 단위 전체, e2e 전체 |

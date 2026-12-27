@@ -31,9 +31,11 @@ class LayoutTabOps extends Controller {
     // REPO_FIX 03 E-4: 칸 1 이상의 인스턴스도 함께 거둔다.
     if(isEditor) this.app.slot.editorsDrop(tab.id);
     const toolId=tab.toolId;
+    if(opts.keepTool) this.app.tool.life._bgNote(toolId);
     const closingIdx=pn.tabs.findIndex(x=>x.id===tid);
     const wasShown=this.app.slot.paneTab(pn,opts.slot)===tid;
     pn.tabs=pn.tabs.filter(x=>x.id!==tid);
+    if(tab.type===TAB_TYPE_TODO) this.app.todos._prune();
     // FR-RTU-62: 마지막 git 뷰 탭이 닫히면 그 창의 git 표면이 사라진다 —
     // 사이드가 Explorer 면 관측을 쓰는 화면이 없으므로 폴링도 멎어야 한다.
     if(gitTab) this.app.git.surfaces._gitRescheduleAll();

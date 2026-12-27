@@ -7,7 +7,7 @@ const ACTIVITY_STATE = { WORKING: 'working', WAITING: 'waiting', DONE: 'done', I
 
 function setup(acts) {
   const ctx = load([...BASE, ...AGENTS, ...TOOL], {
-    globals: { App: function App() {}, TIMERS: { disposeOwner() {} }, t: (k) => k, ACTIVITY_STATE },
+    globals: { App: function App() {}, TIMERS: { disposeOwner() {} }, t: (k) => k, ACTIVITY_STATE, AGENT_STATE_FAILED: 'failed' },
   });
   const app = controllers(ctx, new ctx.App());
   app._activity = new Map(Object.entries(acts).map(([id, state]) => [id, { state }]));
@@ -18,6 +18,16 @@ function setup(acts) {
 }
 
 const win = (...ids) => ({ layout: { type: 'pane', tabs: ids.map((toolId) => ({ toolId })) } });
+
+test('FR-UQF-159: 오류로 끝난 턴은 완료가 아니라 실패 표식이고, 창은 실패를 작업 중보다 먼저 보인다', () => {
+  const app = setup({ a: 'done', b: 'working', c: 'waiting' });
+  app._activity.get('a').failed = true;
+  assert.equal(app.tool.work.tabState('a'), 'failed');
+  assert.equal(app.tool.work.windowState(win('a', 'b')), 'failed');
+  assert.equal(app.tool.work.windowState(win('a', 'b', 'c')), 'waiting');
+  app._activity.set('a', { state: 'working', failed: true });
+  assert.equal(app.tool.work.tabState('a'), 'working');
+});
 
 test('TC-UXC-12a: 탭의 상태는 진행·대기·완료만 표식을 갖고 멈춤·없음은 null 이다 (FR-UXC-52)', () => {
   const app = setup({ a: 'working', b: 'waiting', c: 'done', d: 'idle' });

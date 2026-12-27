@@ -103,6 +103,7 @@ const DYNAMIC_PREFIXES = [
   { prefix: 'core.sandbox_work_title.', why: "constants.js 가 서버 프로파일의 작업 방식으로 `'core.sandbox_work_title.' + work` 를 조립한다 (SERVER_DRIVEN_ACTIONS_SRS K-i)" },
   { prefix: 'core.sbx_rt_title.', why: "tool-controller.js(옛 app-tool.js) 가 런타임 응답의 state 로 제목 키를 조립한다 (SERVER_DRIVEN_ACTIONS_SRS K-i)" },
   { prefix: 'core.sbx_rt_msg.', why: "tool-controller.js(옛 app-tool.js) 가 런타임 응답의 state 로 문장 키를 조립한다 (SERVER_DRIVEN_ACTIONS_SRS K-i)" },
+  { prefix: 'activity.fail.', why: "agent-text.js 가 StopFailure 의 오류 코드로 `'activity.fail.' + code` 를 조립한다 (UX_QA_FIX_SRS FR-UQF-159)" },
   { prefix: 'usage.win.', why: "activity-list.js(옛 app-activity.js) 가 서버 한도의 창 이름으로 `'usage.win.' + name` 을 조립한다 (ACTIVITY_STATE_SUBAGENT_SRS FR-ASV-41)" },
   { prefix: 'usage.dur.', why: "activity-list.js(옛 app-activity.js) 가 남은 시간의 단위(d·h·m)로 `'usage.dur.' + unit` 을 조립한다 (ACTIVITY_STATE_SUBAGENT_SRS FR-ASV-41)" },
   { prefix: 'usage.sl.', why: "activity-list.js(옛 app-activity.js) 가 statusLine 창 이름으로 `'usage.sl.' + name` 을 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-93)" },

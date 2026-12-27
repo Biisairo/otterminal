@@ -30,7 +30,8 @@ class MobileNav extends Controller {
     if(id===this.mTabNow()) this.actSheetLeave();
     else if(id===M_TAB_AGENTS){
       if(a.drawerOpen) a.mobile._toggleDrawer(false);
-      if(!a.agents.agentsPanelOpen()) a.agents.list.actPanelOpen();
+      if(!a.agents.agentsPanelOpen()) a.agents.list.actPanelOpen(a._attn.size?'agents':undefined);
+      if(a._attn.size) document.getElementById('agents-body').scrollTop=0;
     }else{
       if(a.agents.agentsPanelOpen()) a.agents.setAgentsPanelOpen(false);
       SidebarTabs.setTab(a,id,{silent:true});
@@ -70,14 +71,24 @@ class MobileNav extends Controller {
 
   _mWorkSync(bar){
     const b=bar.querySelector('.m-bb-btn[data-m-tab="'+M_TAB_AGENTS+'"]');
-    const n=this.app.tool.work.workingToolIds().size;
+    const n=this.app.tool.work.workingToolIds().size,alarms=this.app._attn.size,shown=n>0&&!alarms;
     const num=b.querySelector('.m-bb-n');
-    num.hidden=!(n>0);
-    num.textContent=n>0?String(n):'';
-    b.querySelector('.m-bb-dot').hidden=!(n>0);
-    const label=t('mobile.tab_agents')+(n>0?t('tip.working_count',{n}):'');
+    num.hidden=!shown;
+    num.textContent=shown?String(n):'';
+    b.querySelector('.m-bb-dot').hidden=!shown;
+    const label=t('mobile.tab_agents')+(alarms?' — '+tn('attn.alarm_count',alarms):'')+(n>0?t('tip.working_count',{n}):'');
     b.title=label;
     b.setAttribute('aria-label',label);
+  }
+
+  mAttnRows(){
+    const a=this.app,center=a.attn.center;
+    if(!a._attn.size) return [];
+    if(!Screens.ready('uiact')){
+      Screens.load('uiact').then(()=>a.agents.agentsRender(),e=>ErrorLog.push('mobile',(e&&e.message)||e));
+      return [];
+    }
+    return center._attnCenterItems().map(it=>({t:'row',sec:'attn',id:it.toolId||'head',el:center._attnCenterEl(it)}));
   }
 
   _mTabs(){ return [M_TAB_WINDOWS,REPO_TAB_ID,CHAT_TAB_ID,M_TAB_AGENTS] }

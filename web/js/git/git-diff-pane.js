@@ -110,7 +110,7 @@ class GitDiffPane extends GitPart {
   // FR-UXF-81: 메뉴 항목은 데스크톱 단추와 같은 동작을 부른다. 켜진 것은 체크 표시다.
   _diffMoreMenu(btn){
     const ws=this._ignoreWsPref(), fold=this.p.poll._foldPref(), bl=!!this.p._blameOn, r=btn.getBoundingClientRect();
-    const it=(id,label,on,fn)=>({id,label,cur:on,icon:on?'check':undefined,onClick:fn});
+    const it=(id,label,on,fn)=>({id,label,cur:on,onClick:fn});
     UIKit.menu([
       it('blame',GIT_BLAME_TOGGLE,bl,()=>{this.p._blameOn=!bl; this.p.changes._paint()}),
       ...(this._diff().el.querySelector('.git-img-diff')?[]:[it('ws',GIT_DIFF_WS_LABEL,ws,()=>this._setIgnoreWs(!ws)),

@@ -18,7 +18,7 @@ function tabMoreSpan(cls, text) {
 async function tabMoreFill(app, menu, toolIds) {
   if (Menu._cur !== menu) return;
   const rows = [...menu.el.querySelectorAll('.ui-menu-item')];
-  rows.forEach((row, i) => row.prepend(tabMoreSpan('tab-more-n', String(i + 1))));
+  rows.forEach((row, i) => row.lastElementChild.before(tabMoreSpan('tab-more-n', String(i + 1))));
   menu.render();
   const cwds = await Promise.all(toolIds.map(id => tabMoreCwd(app, id)));
   if (Menu._cur !== menu) return;

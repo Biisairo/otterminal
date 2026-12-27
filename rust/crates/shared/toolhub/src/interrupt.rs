@@ -6,6 +6,7 @@ use crate::ActivityState;
 
 pub const INTERRUPT_USER: &str = "user";
 pub const REASON_INTERRUPTED: &str = "interrupted";
+pub const REASON_TURN_FAILED: &str = "turn_failed";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename = "toolhub.Interrupt")]
@@ -50,6 +51,14 @@ impl TurnNote<'_> {
         self.source == INTERRUPT_USER
     }
 
+    pub fn alarm_reason<'s>(&self, state: &'s str) -> &'s str {
+        if self.failed && state == activity::DONE {
+            REASON_TURN_FAILED
+        } else {
+            state
+        }
+    }
+
     pub fn is_late(&self, state: &str, stopped_prompt: &str) -> bool {
         !self.interrupted()
             && !self.prompt_id.is_empty()
@@ -78,6 +87,13 @@ pub fn next_activity(
     if stopped.is_some_and(|i| note.is_late(state, &i.prompt_id)) {
         return None;
     }
+    let asked = prev.filter(|a| {
+        state == activity::WAITING
+            && tool.is_empty()
+            && a.state == activity::WAITING
+            && !a.tool.is_empty()
+    });
+    let (tool, detail) = asked.map_or((tool, detail), |a| (&a.tool, &a.detail));
     let interrupt = note.interrupted().then(|| Interrupt {
         source: note.source.to_owned(),
         reason: note.reason.to_owned(),
@@ -91,6 +107,7 @@ pub fn next_activity(
             detail: detail.to_owned(),
             updated_at: now,
             interrupt,
+            failed: note.failed,
         }),
         unseen_turn: stopped.is_some() && state == activity::DONE && !note.prompt_id.is_empty(),
     })

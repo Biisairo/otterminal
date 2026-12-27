@@ -12,7 +12,7 @@ function setup({ windows, where, order = [] }) {
     globals: {
       App: class {},
       ACTIVITY_STATE: { ENDED: 'ended', WORKING: 'working', DONE: 'done', WAITING: 'waiting', IDLE: 'idle' },
-      AGENT_STATE_ICON: {}, AGENT_STATE_LABEL: {},
+      AGENT_STATE_FAILED: 'failed', AGENT_STATE_ICON: {}, AGENT_STATE_LABEL: {},
       PrefStore: { local: { json: (_k, d) => d, setJson() {}, remove() {} } },
       STORE_KEYS: { agentsGroupFold: 'f' },
     },
@@ -22,6 +22,7 @@ function setup({ windows, where, order = [] }) {
   app._activity = new Map();
   app.tool.life.findToolLocation = (id) => (where[id] ? { win: { id: where[id] }, tab: { name: id } } : null);
   app.attn.attnHas = () => false;
+  app.mobile.nav.mAttnRows = () => [];
   return app;
 }
 

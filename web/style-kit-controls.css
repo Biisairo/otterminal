@@ -136,6 +136,11 @@ body.mobile .ui-switch{
    화면을 넘지 않고 스스로 구른다. */
 body.mobile .ui-menu{max-height:calc(100dvh - 16px);max-width:calc(100vw - 16px);overflow-y:auto}
 body.mobile .ui-menu-item{min-height:var(--touch-min);padding:0 var(--sp-6);font-size:var(--fs-lg)}
+.ui-menu-item.cur{color:var(--accent-text);font-weight:500}
+.ui-menu:has(>.cur)>.ui-menu-item:not(:has(>.ui-icon))::before{content:'';flex:none;width:var(--ui-icon-sm)}
+.ui-menu-why{display:block;font-size:var(--fs-sm);white-space:normal}
+body.mobile .ui-menu-item:has(.ui-menu-why){padding-block:var(--sp-3)}
+body.mobile .ui-menu-item>span:has(>.ui-menu-why){min-width:0}
 .ui-menu-item:hover,.ui-menu-item.active{background:var(--accent-hover);color:var(--accent-text)}
 .ui-menu-item:focus-visible{outline:1px solid var(--focus-ring);outline-offset:-1px}
 /* FR-CMU-1: 비활성은 **사유를 보여야** 하므로 포인터를 막지 않는다 — `title` 은

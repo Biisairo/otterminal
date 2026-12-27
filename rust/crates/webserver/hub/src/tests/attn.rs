@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use otter_shared_activity as activity;
-use otter_shared_toolhub::{ATTN_WORKING_STALE, ActivityState, AgentState, TurnState};
+use otter_shared_toolhub::{ATTN_WORKING_STALE, ActivityState, AgentState, TurnNote, TurnState};
 use otter_shared_toolipc::{ATTN_KIND_ACTIVITY, ATTN_KIND_ATTENTION, ATTN_KIND_CLEAR, AttnEvent};
 
 use super::FakeBroker;
@@ -107,7 +107,7 @@ fn rearm_lock_does_not_silence_l1() {
     let (tr, fb) = firing(1000);
     tr.attend("agent");
     tr.feed_output("agent", b"\x1b]9;done\x07");
-    assert_eq!(fired(&fb, "agent", "signaled"), 1);
+    assert_eq!(fired(&fb, "agent", "text:done"), 1);
 }
 
 #[test]
@@ -337,16 +337,16 @@ fn agent_osc_does_not_fire_but_plain_does() {
     let (tr, fb) = firing(0);
     tr.set_activity("agent", "working", "", "");
     tr.feed_output("agent", b"\x1b]9;hi\x07");
-    assert_eq!(fired(&fb, "agent", "signaled"), 0);
+    assert_eq!(fired(&fb, "agent", "text:hi"), 0);
     tr.feed_output("plain", b"\x1b]9;hi\x07");
-    assert_eq!(fired(&fb, "plain", "signaled"), 1);
+    assert_eq!(fired(&fb, "plain", "text:hi"), 1);
     tr.set_activity("agent", "ended", "", "");
     tr.feed_output("agent", b"\x1b]9;hi\x07");
-    assert_eq!(fired(&fb, "agent", "signaled"), 1, "ended 뒤 OSC 는 운다");
+    assert_eq!(fired(&fb, "agent", "text:hi"), 1, "ended 뒤 OSC 는 운다");
     // 나뉜 시퀀스는 이월로 잇는다.
     tr.feed_output("split", b"\x1b]9;h");
     tr.feed_output("split", b"i\x07");
-    assert_eq!(fired(&fb, "split", "signaled"), 1);
+    assert_eq!(fired(&fb, "split", "text:hi"), 1);
 }
 
 fn start_turn(tr: &AttnTracker, id: &str) {
@@ -626,4 +626,65 @@ fn mirror_apply_attn_by_kind() {
     ));
     assert_eq!(tr.last_output_at("t1"), 500);
     assert_eq!(count(&fb, r#""reason":"signaled""#), 1);
+}
+
+#[test]
+fn failed_turn_is_broadcast_and_snapshotted_as_failure() {
+    let (tr, fb) = firing(0);
+    tr.set_busy_probe(None);
+    let note = TurnNote {
+        failed: true,
+        ..Default::default()
+    };
+    tr.report_turn("t", "working", "", "", true, &TurnNote::default());
+    tr.report_turn("t", "done", "", "rate_limit", true, &note);
+    assert_eq!(fired(&fb, "t", "turn_failed"), 1);
+    assert_eq!(fired(&fb, "t", "done"), 0);
+    assert_eq!(count(&fb, r#""failed":true"#), 1);
+    assert!(tr.activity_snapshot()[0].failed);
+    tr.report_turn("t", "working", "", "", true, &TurnNote::default());
+    assert!(!tr.activity_snapshot()[0].failed);
+}
+
+#[test]
+fn toolless_waiting_broadcasts_the_kept_request() {
+    let (tr, fb) = firing(0);
+    tr.set_activity("t", "waiting", "Bash", "git push");
+    tr.set_activity("t", "waiting", "", "Claude needs your permission");
+    assert_eq!(count(&fb, r#""detail":"git push""#), 2);
+    assert_eq!(count(&fb, "needs your permission"), 0);
+    assert_eq!(tr.activity("t").unwrap().tool, "Bash");
+}
+
+#[test]
+fn attention_reasons_follow_the_last_signal_and_clear() {
+    let (tr, _) = firing(0);
+    tr.signal_attention("a", "배포가 끝났습니다");
+    tr.signal_attention("a", "둘째");
+    tr.feed_output("b", b"\x1b]9;hi\x07");
+    let mut got = tr.attention_reasons();
+    got.sort();
+    let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    assert_eq!(got, [pair("a", "둘째"), pair("b", "text:hi")]);
+    tr.attend("a");
+    assert_eq!(tr.attention_reasons(), [pair("b", "text:hi")]);
+    tr.clear_all_attention();
+    assert!(tr.attention_reasons().is_empty());
+    assert_eq!(tr.agent_state_of("b").attention_reason, "");
+}
+
+#[test]
+fn old_state_without_reason_reads_as_signaled() {
+    let (tr, _) = firing(0);
+    tr.restore(
+        "t",
+        &AgentState {
+            attention: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        tr.attention_reasons(),
+        [("t".to_owned(), "signaled".to_owned())]
+    );
 }

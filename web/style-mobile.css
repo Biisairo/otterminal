@@ -277,6 +277,12 @@ body.mobile.keyboard-up #m-bottom-bar.mobile-only:not([hidden]){display:none !im
   gap:var(--sp-1);padding:0;border:none;border-radius:0;background:none;color:var(--text-muted);font-size:var(--fs-sm)}
 #m-bottom-bar .m-bb-btn.active{color:var(--accent-text)}
 #m-bottom-bar .m-bb-badge:not([hidden]){position:absolute;top:var(--sp-2);left:calc(50% + var(--sp-3))}
+#m-bottom-bar .m-bb-btn[data-m-tab="agents"] .m-bb-badge{background:var(--attn)}
+body.mobile .attn-item .attn-go{flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);min-height:var(--touch-min)}
+body.mobile .attn-item :is(.attn-name,.attn-reason){flex-shrink:1;min-width:0;max-width:100%}
+body.mobile .attn-item .attn-detail{flex:1 1 100%;margin-left:0;text-align:left}
+body.mobile .ag-more{position:absolute;top:0;right:0;width:var(--touch-min);height:var(--touch-min);opacity:1}
+body.mobile .ag-card .ag-line-head{padding-right:calc(var(--touch-min) - var(--sp-5))}
 #m-bottom-bar .m-bb-work{position:absolute;top:var(--sp-2);right:calc(50% + var(--sp-3));display:flex;align-items:center;gap:var(--sp-1)}
 #m-bottom-bar .m-bb-dot:not([hidden]){display:block;width:6px;height:6px;border-radius:50%;background:var(--accent2)}
 #m-bottom-bar .m-bb-n{font-variant-numeric:tabular-nums;color:var(--text-bright)}
@@ -306,7 +312,7 @@ body.mobile .ed-head{height:auto}
   min-height:var(--touch-min);margin:-8px 0 0;padding:0;border:none;border-radius:0;color:var(--text-muted);font-size:var(--fs-sm);text-align:left}
 .act-usage-sum .cacct-name{font-weight:600}
 .act-usage-sum>.ui-icon{flex-shrink:0;color:var(--text-hint)}
-.act-usage-foot.has-sum:has(>.act-usage-sum[aria-expanded="false"]){padding-bottom:0}
+.act-usage-foot.has-sum:has(>.act-usage-sum:not([aria-expanded="true"])){padding-bottom:0}
 .act-usage-sum[aria-expanded="true"]{margin-bottom:0}
 /* UX_AUDIT_FIX_SRS FR-UXF-73: 데스크톱의 요약 줄은 행 높이다 — 터치 하한은 모바일의 것이다. */
 body:not(.mobile) .act-usage-foot .act-usage-sum{min-height:var(--row)}

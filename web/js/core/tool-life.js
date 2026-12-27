@@ -9,8 +9,22 @@ class ToolLife extends Controller {
   // 호출자의 흐름을 막지 않는다 — 탭 닫기가 알림 실패로 멈추면 더 나쁘다.
   async _setToolBackground(toolId,bg){
     if(!toolId) return false;
+    if(bg) this._bgNote(toolId);
     const r=await apiPost('/api/tools/background/set',{toolId,background:!!bg});
+    if(r.ok&&!bg) delete this.app.ws.bgNames?.[toolId];
     return r.ok;
+  }
+
+  _bgNote(toolId){
+    const loc=this.findToolLocation(toolId); if(!loc) return;
+    const kept={win:loc.win.name||''};
+    if(tabNameSource(loc.tab)===NAME_SOURCE_MANUAL) kept.name=loc.tab.name;
+    (this.app.ws.bgNames??={})[toolId]=kept;
+  }
+
+  _bgPrune(){
+    const {bgNames}=this.app.ws, live=this.app._toolsBoot;
+    if(live.size) for(const id of Object.keys(bgNames||{})) if(!live.has(id)) delete bgNames[id];
   }
 
   /**
@@ -85,13 +99,14 @@ class ToolLife extends Controller {
       Toast.show(BG_RESTORE_NO_PANE,'err');
       return {error:'not_found'};
     }
+    const {name}=this.app.ws.bgNames?.[toolId]||{};
     if(!await this._setToolBackground(toolId,false)){
       Toast.show(BG_RESTORE_FAIL,'err');
       return {error:'not_found'};
     }
     const tabId=newEntityId();
     if(!this.app.tools.has(toolId)) this.app.mkTool(toolId,DEFAULT_TOOL_NAME);
-    pn.tabs.push({id:tabId,name:TAB_NAME_DEFAULT,type:TAB_TYPE_TERMINAL,toolId});
+    pn.tabs.push({id:tabId,name:name||TAB_NAME_DEFAULT,type:TAB_TYPE_TERMINAL,toolId,...(name&&{nameSource:NAME_SOURCE_MANUAL})});
     this.app.slot.paneTabSet(pn,tabId);
     this.app.render();
     this.app.wsSave.save();
@@ -141,6 +156,7 @@ class ToolLife extends Controller {
   // 두 칸만 돌아, `SLOT_MAX` 가 4 로 자란 뒤 슬롯 2·3 의 인스턴스가 살아남았다.
   _killToolInstances(pid){
     this.app.toolIds.delete(pid); this.app._toolsBoot.delete(pid);
+    delete this.app.ws.bgNames?.[pid];
     this._dropInstances(pid);
   }
   _dropInstances(pid){
@@ -179,7 +195,7 @@ class ToolLife extends Controller {
    */
   _toolName(toolId,fallback){
     const loc=this.findToolLocation(toolId);
-    return toolDisplayName(toolId,this.app.fgNames,loc&&loc.tab,fallback);
+    return !loc&&this.app.ws.bgNames?.[toolId]?.name||toolDisplayName(toolId,this.app.fgNames,loc&&loc.tab,fallback);
   }
 
   liveToolName(toolId){

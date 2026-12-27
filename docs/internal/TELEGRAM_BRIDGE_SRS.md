@@ -104,7 +104,7 @@ transcript JSONL 에는 응답 글·도구 호출·도구 결과 말고도 시�
 
   | PC 알람 | 직전 hook | 이모지·종류 | 내용 |
   |---|---|---|---|
-  | `done` | `StopFailure` | ❌ 오류 | `error` 값 |
+  | `turn_failed`(옛 데몬은 `done`) | `StopFailure` | ❌ 오류 | `error` 값 |
   | `done` | 그 밖 | ✅ 완료 | 그 턴의 마지막 응답(FR-TGB-53) |
   | `waiting` | 열린 질문(AskUserQuestion) | ❓ 질문 | 질문마다 머리말·질문·번호 붙인 선택지(설명 포함) |
   | `waiting` | 열린 권한 요청 | 🔐 권한 요청 · `<도구>` | 도구 입력 요약(Bash 는 명령, 파일 도구는 경로, 그 밖은 입력 원문) |

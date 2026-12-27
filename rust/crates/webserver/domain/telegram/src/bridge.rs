@@ -247,8 +247,8 @@ fn classify(reason: &str, ts: Option<&TabState>, tx: &'static Texts) -> (AlarmKi
     let empty = TabState::default();
     let ts = ts.unwrap_or(&empty);
     match reason {
-        "done" => {
-            if ts.failed {
+        "done" | "turn_failed" => {
+            if ts.failed || reason != "done" {
                 return (AlarmKind::new(Kind::Error), Body::Plain(ts.failure.clone()));
             }
             if ts.transcript.is_empty() {

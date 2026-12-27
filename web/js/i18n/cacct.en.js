@@ -1,4 +1,5 @@
 I18N.register('en', {
+  'cacct.title': 'Claude accounts',
   'cacct.smart.menu': 'Switch',
   'cacct.active': 'Active',
   'cacct.auto.off': 'Auto-switch off',
@@ -37,6 +38,7 @@ I18N.register('en', {
   'cacct.age_min': '{n}m ago',
   'cacct.retry_at': 'retry {t}',
   'cacct.st.token_expired': 'Token expired',
+  'cacct.relogin_how': 'Log in to this account with /login in Claude Code, then press Add the logged-in account in Settings ▸ Claude.',
   'cacct.st.relogin_required': 'Log in again',
   'cacct.st.keychain_unavailable': 'Keychain unavailable',
   'cacct.st.no_credentials': 'No credentials',

@@ -56,6 +56,7 @@ impl Server {
         self.agents.sub_acts.prune(live);
         lock(&self.agents.commands).retain(|id, _| live(id));
         self.prune_todos(&live);
+        self.agent_watch.prune_left(live);
         self.inbox.prune(live, "탭 사라짐");
         self.prune_sessions(&live);
         self.attach.drop_dead(live);

@@ -76,6 +76,12 @@ impl AttentionSvc<'_> {
         }
     }
 
+    pub(crate) fn attention_reasons(&self) -> BTreeMap<String, String> {
+        self.t
+            .map(|t| t.attention_reasons().into_iter().collect())
+            .unwrap_or_default()
+    }
+
     pub(crate) fn signal_attention(&self, tool_id: &str, reason: &str) {
         let Some(t) = self.t else { return };
         if self.judges() {
@@ -245,6 +251,8 @@ fn ok() -> Response {
 struct ToolIds {
     #[serde(rename = "toolIds")]
     tool_ids: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    reasons: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -358,6 +366,7 @@ impl Server {
     pub(crate) async fn api_tools_attention(&self, _r: &mut Req) -> Response {
         write_json(&ToolIds {
             tool_ids: self.attention().attention_ids(),
+            reasons: self.attention().attention_reasons(),
         })
     }
 
@@ -495,6 +504,10 @@ impl Server {
                 failed: turn.failed,
             },
         );
+        if req.state == activity::ENDED && !req.gone {
+            self.watch_agent(&req.tool_id);
+            self.watch_session_exit(&req.tool_id);
+        }
         self.telegram_activity(req);
         None
     }
@@ -525,8 +538,6 @@ impl Server {
             self.tell_stalled_todo(tool_id);
         }
         if state == activity::ENDED {
-            self.watch_agent(tool_id);
-            self.watch_session_exit(tool_id);
             // ACTIVITY_STATE_SUBAGENT_SRS FR-ASV-12
             self.agents.sub_acts.drop_tool(tool_id);
             self.put_record::<()>(otter_shared_toolipc::RECORD_SUBAGENT_ACTS, tool_id, None);

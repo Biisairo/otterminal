@@ -40,7 +40,7 @@ body:not(.mobile) #agents-handle{display:block}
    지금 — 둘 다 없다 / 이유 — 채팅은 메인 패널로 옮겨 이 자리에 없고(CHAT_WINDOW_SRS D-7), 사용량은 레일에서 요약만 보인다(아래). */
 #agents-panel[data-rail] :is(.ag-tab-name,
   .ag-sec-empty,.ag-state,.ag-detail,.ag-usage,.ag-sub,
-  .bg-row > :not(.bg-name)){display:none}
+  .bg-row > :not(.bg-name,.bg-state)){display:none}
 /* PEER_CHAT_SRS FR-PCH-82: 레일에서는 탭 넷이 아이콘으로 세로로 선다 — 눕는 머리·탭의 높이·활성 띠는
    패널 템플릿이 정한다 (PANEL_TEMPLATE_SRS FR-PNT-8). */
 #agents-panel[data-rail] .ag-tab-icon{font-size:var(--fs-lg)}
@@ -193,6 +193,7 @@ body.mobile .ag-group{height:var(--touch-min);padding:0 var(--sp-4) 0 var(--sp-2
 :is(.ag-state,.ag-dot).done{color:var(--text-bright)}
 :is(.ag-state,.ag-dot).waiting{color:var(--attn-text)}
 :is(.ag-state,.ag-dot).idle{color:var(--text)}
+:is(.ag-state,.ag-dot).failed{color:var(--danger-text)}
 /* UX_AUDIT_FIX_SRS D-39: detail(명령·경로·지시 글)은 참조 값이라 cyan 이다(FR-SEM-1, 상태바 cwd 와 같은 색).
      이전 동작: `--text-muted` — 아래 줄의 모델·사용량과 같은 색이라 셋이 한 덩어리로 읽혔다 */
 .ag-detail{flex:1 1 auto;min-width:0;font-size:var(--fs-sm);color:var(--term-cyan);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -296,6 +297,7 @@ body.mobile .ag-group{height:var(--touch-min);padding:0 var(--sp-4) 0 var(--sp-2
 .cacct-pop-name{flex:1 1 auto;min-width:0;font-weight:600;color:var(--text-bright);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cacct-pop-title,.cacct-pop-st{margin-top:var(--sp-1);padding-left:var(--sp-6);color:var(--text-hint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cacct-pop-st{color:var(--text-muted)}
+.cacct-relogin{margin-top:var(--sp-2);padding-left:var(--sp-6);color:var(--text)}
 .cacct-pop-sec>.act-usage-win:first-child{margin-top:0}
 .cacct-pop-sec>.act-usage-win+.act-usage-win{margin-top:var(--sp-4)}
 .cacct-dot{flex-shrink:0;width:8px;height:8px;border-radius:50%}
@@ -364,7 +366,7 @@ body.mobile .ag-group{height:var(--touch-min);padding:0 var(--sp-4) 0 var(--sp-2
 .act-usage-sl{display:flex;align-items:center;gap:var(--sp-3);overflow:hidden;padding-top:var(--sp-1);padding-bottom:var(--sp-2);font-size:var(--fs-sm);color:var(--text-muted);min-width:0;white-space:nowrap}
 .act-usage-sl:last-child{padding-bottom:var(--sp-3);margin-bottom:-10px}
 .act-usage-sl .cacct-name{color:var(--text-muted)}
-.act-usage-sl.stale{opacity:.5}
+:is(.act-usage-sl,.act-usage-sum).stale{opacity:.5}
 /* 좁은 패널(바닥 안쪽 폭 300px 미만 ≈ 패널 324px 미만): 이름 줄 아래로 칸 줄을 내리고, 색 바 여백을 줄이고, 머리 줄을 두 줄로 나눈다. 안쪽 폭 150px 미만이면 칸을 한 줄에 하나씩 쌓는다. */
 .act-usage-foot{container-type:inline-size}
 @container (max-width:299px){

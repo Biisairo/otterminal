@@ -108,7 +108,7 @@ export const SETTINGS = ['core/settings-sync.js', 'core/settings-apply.js', 'cor
  * App 컨트롤러 묶음 — `web/bundles.txt` 의 순서다 (REFACTOR3_FE_APPCTL_SRS 9c). `BASE` 뒤에 싣는다. 뿌리가 부품을 생성자에서
  * 만들므로 한 묶음의 파일은 함께 싣는다. 끝에서 App 원형에 위임자를 두므로 `App` 전역이 있어야 한다.
  */
-export const AGENTS = ['core/agents-controller.js', 'core/agents-sub.js', 'core/agents-menu.js', 'core/activity-list.js'];
+export const AGENTS = ['core/agent-text.js', 'core/agents-controller.js', 'core/agents-sub.js', 'core/agents-menu.js', 'core/activity-list.js'];
 /**
  * 화면 묶음이 모두 실린 것으로 보는 등록부 대역 (PERF 3.4.9). 화면을 등록하고 `Screens.ready` 로 본체를 세우는 파일
  * (`chat-controller.js` 등)을 그 본체와 함께 실을 때 `globals.Screens` 로 준다.
@@ -125,7 +125,7 @@ export const FOCUS = ['core/focus-controller.js', 'core/focus-highlight.js', 'co
 export const SLOTS = ['core/slots-controller.js', 'core/slot-ops.js'];
 export const LAYOUT = ['core/layout-controller.js', 'core/layout-tab-add.js', 'core/layout-tab-ops.js', 'core/layout-window-state.js',
   'core/layout-dock.js', 'core/layout-tab-reopen.js', 'core/layout-dnd.js', 'core/layout-dnd-move.js', 'core/layout-groups.js'];
-export const TOOL = ['core/screens.js', 'core/tool-cmd.js', 'core/tool-cmd-remote.js', 'core/tool-controller.js', 'core/tool-life.js', 'core/tool-work.js', 'core/tool-search.js',
+export const TOOL = ['core/agent-text.js', 'core/screens.js', 'core/tool-cmd.js', 'core/tool-cmd-remote.js', 'core/tool-controller.js', 'core/tool-life.js', 'core/tool-work.js', 'core/tool-search.js',
   'core/tool-search-bar.js'];
 export const EDITOR = ['core/screens.js', 'core/editor-controller.js', 'core/editor-sync.js', 'core/editor-open.js', 'core/editor-doc.js',
   'core/editor-pane.js', 'core/editor-watch.js', 'core/editor-file.js', 'core/editor-section.js', 'core/editor-doc-render.js',

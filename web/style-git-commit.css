@@ -375,9 +375,6 @@
 /* FR-GIT-42: 다음 덩어리를 이어 그릴 지점 */
 .git-file-more{padding:var(--sp-2) var(--sp-4);font-size:var(--fs-sm);color:var(--text-hint)}
 
-/* FR-GIT-146: 컨텍스트 메뉴. 골격은 `.ui-menu` 다 (CONTEXT_MENU_UNIFY_SRS FR-CMU-7)
-   — 여기 남는 것은 FR-GIT-282 "지금 서 있는 자리" 하나다. */
-.git-menu-item.cur{color:var(--accent-text);font-weight:500}
 
 /* MOBILE_UX_OVERHAUL_SRS FR-MUX-40: 행 자체가 누르는 대상이다 — 터치 하한을 지킨다.
    UX_AUDIT_FIX_SRS FR-UXF-20·21: 보이는 행도 그 눈금 하나다 — 이전 위아래 5px 여백이 단추(44)에 더해져 54px,

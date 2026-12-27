@@ -136,7 +136,8 @@ class AttnController extends Controller {
       if(!this.app.wsSync._restoreLive('attn',flight)) return;
       if(!j||!Array.isArray(j.toolIds)) return;
       const live=new Set(j.toolIds);
-      for(const pid of live){if(!flight.has(pid)&&!this.app._attn.has(pid)&&!this.app.popout?.watching(pid))this.app._attn.set(pid,{reason:'signaled'})}
+      const reasons=j.reasons||{};
+      for(const pid of live){if(!flight.has(pid)&&!this.app.popout?.watching(pid))this.app._attn.set(pid,{reason:reasons[pid]||'signaled'})}
       for(const pid of Array.from(this.app._attn.keys())){if(!live.has(pid)&&!flight.has(pid))this._attnDrop(pid)}
       this.app.wsSync._restoreEnd('attn',flight);
       this._attnRefresh();
@@ -397,12 +398,12 @@ class AttnController extends Controller {
     if(this.app.attnDesktopBlocked||Notification.permission!=='granted') return;
     const loc=this.app.tool.life.findToolLocation(toolId);
     const where=loc?[loc.win&&loc.win.name,tabName(loc.tab,this.app.fgNames)].filter(Boolean).join(' · '):('pane '+toolId);
-    const head=this.center._attnHead(reason,toolId);
+    const head=this.center._attnHead(reason,toolId,!this.app.attnDetail);
     // 같은 pane 의 이전 알림을 닫고 새로 띄운다 — tag+renotify 는 (특히 macOS 에서)
     // 조용히 갱신만 되어 재팝업이 안 되므로, close→재생성으로 매번 확실히 다시 띄운다.
     this._attnNotifs=this._attnNotifs||{};
     this._attnCloseNotif(toolId);
-    const detail=this.app.attnDetail?this._attnDetail(toolId):'';
+    const detail=this.app.attnDetail?this._attnDetail(toolId,reason):'';
     const body=[detail,where||('pane '+toolId)].filter(Boolean).join('\n');
     ErrorLog.quiet('notify',()=>{const n=this._attnNotifs[toolId]=new Notification(head,{body});n.onclick=()=>{window.focus();this.jumpToTool(toolId);n.close()}});
   }
@@ -419,9 +420,9 @@ class AttnController extends Controller {
    * 안에서 활동을 먼저 갱신한 뒤 알람을 쏘므로(Go 기준선 `handlers_attention.go`), 이 시점의
    * 활동은 그 알람을 낳은 바로 그 보고다. 전송 표면을 늘리지 않는 쪽을 고른다.
    */
-  _attnDetail(toolId){
-    const a=this.app._activity&&this.app._activity.get(toolId);
-    const d=((a&&a.detail)||'').replace(/\s+/g,' ').trim();
+  _attnDetail(toolId,reason){
+    if(!/^(done|waiting|idle|interrupted|todo_stalled|turn_failed)$/.test(reason)) return '';
+    const d=agentDetailText(this.app._activity&&this.app._activity.get(toolId)).replace(/\s+/g,' ').trim();
     return d.length>ATTN_DETAIL_VIEW_MAX?d.slice(0,ATTN_DETAIL_VIEW_MAX)+'…':d;
   }
 
