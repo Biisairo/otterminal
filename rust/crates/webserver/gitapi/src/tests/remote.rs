@@ -305,7 +305,7 @@ async fn git_remote_start_returns_job_immediately() {
             "/api/git/pull",
             repo_body(""),
             "pull",
-            &["pull", "--progress"],
+            &["pull", "--progress", "--no-rebase", "--ff"],
         ),
         (
             "/api/git/pull",

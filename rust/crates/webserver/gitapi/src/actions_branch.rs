@@ -16,7 +16,8 @@ use serde::Deserialize;
 
 use crate::GitServer;
 use crate::answers::{branch_answer, branch_pair, slots_answer, split_remote_ref};
-use crate::reply::{WErr, git_error, git_fail, git_json, obj};
+use crate::branch::branch_delete_options;
+use crate::reply::{WErr, git_err_json, git_error, git_fail, git_json, obj};
 use crate::req::Req;
 
 #[derive(Default, Deserialize)]
@@ -179,6 +180,43 @@ impl GitServer {
             names: Some(vec![local.short.clone()]),
             force: req.force,
         };
+        if !req.force {
+            let refs = [local.name.clone(), format!("refs/remotes/{upstream}")];
+            let lost = match query::commits_only_on(
+                git.service(),
+                &t.ctx(),
+                &t.root,
+                &refs,
+                &remote,
+            )
+            .await
+            {
+                Ok(n) => n,
+                Err(e) => {
+                    t.reject(&e);
+                    return t.finish();
+                }
+            };
+            if lost > 0 {
+                return git_err_json(
+                    StatusCode::CONFLICT,
+                    apierr::CODE_BRANCH_NOT_MERGED,
+                    &obj! {
+                        "error" => apierr::CODE_BRANCH_NOT_MERGED,
+                        "requested" => req.repo,
+                        "repo" => t.root,
+                        "branch" => local.short,
+                        "oid" => local.oid,
+                        "lost" => lost,
+                        "message" => format!(
+                            "{} 와 {upstream} 에만 있는 커밋이 {lost}개다",
+                            local.short
+                        ),
+                        "options" => branch_delete_options(1),
+                    },
+                );
+            }
+        }
         if let Some(res) = self
             .git_branch_delete_blocked(&git, &t.ctx(), &req.repo, &t.root, &before, &opts)
             .await

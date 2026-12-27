@@ -51,6 +51,7 @@ const GIT_OP_ACT_TITLE={
   [GIT_OP_ABORT]:'Abort and go back to the state before this operation',
 };
 const GIT_OP_CONTINUE_OFF='Resolve and stage every conflicted file first';
+const GIT_OP_HEAD={[GIT_OP_REBASE]:'REBASE_HEAD',[GIT_OP_CHERRY]:'CHERRY_PICK_HEAD',[GIT_OP_REVERT]:'REVERT_HEAD'};
 const GIT_ACT_OP_ABORT='operation_abort';
 const GIT_OP_ABORT_TITLE=t('git.op_abort_title');
 const GIT_OP_ABORT_NOTE=t('git.op_abort_note');
@@ -280,7 +281,6 @@ const GIT_RM_ADD_FAIL=t('git.rm_add_fail');
 // 그래서 1단계이며, 그럼에도 되살릴 명령을 보인다 (FR-GIT-92·269).
 const GIT_ACT_REMOTE_REMOVE='remote_remove';
 const GIT_RM_REMOVE_CONFIRM_TITLE=t('git.rm_remove_confirm_title');
-const GIT_RM_REMOVE_NOTE=t('git.rm_remove_note');
 const GIT_RM_REMOVE_FAIL=t('git.rm_remove_fail');
 
 // ── 커밋 동작 (GIT_ACTIONS_SRS §3.4 / FR-GIT-263~267) ──
@@ -413,9 +413,6 @@ const GIT_BR_MERGE_UPTODATE=t('git.br_merge_uptodate');
 const GIT_BR_MERGE_INCOMING=t('git.br_merge_incoming');
 const GIT_BR_MERGE_DIVERGED=t('git.br_merge_diverged');
 const GIT_BR_MERGE_PREVIEW_FAIL=t('git.br_merge_preview_fail');
-// FR-GIT-255: 충돌은 실패가 아니라 **진행 중 상태다** (FR-GIT-251) — pull 이 쓰는
-// 경로 그대로 Changes 탭으로 보내고 충돌 그룹을 펼친다 (FR-GIT-111).
-const GIT_BR_MERGE_CONFLICT_NOTE=t('git.br_merge_conflict_note');
 
 // Rebase (FR-GIT-256). **파괴적이다** — action 이 서버 목록의 키이므로 단계 수를
 // 이쪽에서 정하지 않는다.

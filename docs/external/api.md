@@ -379,7 +379,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | GET | `/api/git/file-head` | HEAD 판의 파일 내용 |
 | GET | `/api/git/blame` | 줄별 마지막 변경자 |
 | GET | `/api/git/log` | 커밋 기록. `?stop=<oid>` 이면 증분이다 — 같은 목록을 계산하되 그 커밋 앞의 머리만 `commits` 에 싣고, 뒷부분은 `tail`(`count`·`digest`=oid 들을 `oid\n` 으로 이은 FNV-1a 32·배지가 있는 커밋의 `refs`)로 요약합니다. 그 커밋이 목록에 없으면 `tail` 없이 전량입니다. `skip` 과 함께 쓰면 400 |
-| GET | `/api/git/commit-range` | 두 지점 사이의 커밋들 |
+| GET | `/api/git/commit-range` | 두 지점 사이의 커밋 수. `files=1` 을 주면 두 지점에서 다른 파일의 목록(`files`)도 싣는다 |
 | POST | `/api/git/uncommitted/reset` · `/api/git/uncommitted/clean` | 미커밋 변경을 되돌리고, 추적되지 않는 파일을 지운다 (clean 은 `confirm:true`·`paths` 필수 — 확인한 목록만 지우며 지금과 다르면 409 `stale_observation`) |
 | POST | `/api/git/ignore` | `.gitignore` 에 더한다 |
 
@@ -411,7 +411,8 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 |---|---|---|
 | GET | `/api/git/remotes` | 원격 목록 |
 | POST | `/api/git/remote/add` · `/api/git/remote/remove` | 원격을 더하고 뺀다 |
-| POST | `/api/git/fetch` · `/api/git/pull` · `/api/git/push` | 받고 당기고 민다 |
+| POST | `/api/git/fetch` · `/api/git/pull` · `/api/git/push` | 받고 당기고 민다. 원격이 하나도 없으면 409 `no_remote` 다 |
+| GET | `/api/git/push/head` | 밀 대상의 원격 브랜치가 지금 가리키는 커밋을 원격에 직접 묻는다(`oid`). `lost` 는 밀면 덮이는 커밋 수이고, 가져온 적이 없어 셀 수 없으면 `null` 이다. `remote`·`branch` 를 빼면 지금 브랜치의 upstream 이다 |
 | GET | `/api/git/jobs` | 도는 작업 목록 — 저장소당 index·common 두 칸이라 최대 둘, 각 작업의 `slots` 가 어느 칸인지 말한다. 작업이 시작하고 끝날 때 같은 목록 `{jobs:[…]}` 을 채널의 `git.jobs` 토픽으로 민다 |
 | POST | `/api/git/job/cancel` | 작업을 취소한다. 작업의 출력 줄과 끝은 채널의 `gitjob:<id>` 토픽으로 온다 — `{kind:"line", line}` 들과 마지막 `{kind:"done", job}` |
 | POST | `/api/git/lock/remove` | 쓰기가 `index_locked` 로 막힌 뒤 남은 `index.lock` 을 지운다 — `confirm:true` 와 확인한 `mtimeUnixMs` 가 필요하다. 서버가 스스로 지우지는 않는다 |
@@ -428,6 +429,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | POST | `/api/git/stash/drop` | 버린다 |
 | GET | `/api/git/worktrees` | worktree 목록. 행마다 `actions["git.worktree.remove"]` 에 지금 지울 수 있는지(`{ok, why}`)가 실린다 |
 | POST | `/api/git/worktrees/create` · `/api/git/worktrees/remove` | 만들고 지운다 |
+| GET | `/api/git/worktrees/loss` | 그 worktree(`path`)를 지우면 사라지는 것. `changed` 는 저장하지 않은 변경, `ignored` 는 git 이 무시하는 파일이다(통째로 무시한 폴더는 한 줄) |
 | GET | `/api/git/submodules` | 서브모듈 목록 |
 | POST | `/api/git/submodules/sync` | `.gitmodules` 의 URL 을 설정으로 옮긴다 (동기, `{ok}`) |
 | POST | `/api/git/submodules/update` | 등록된 커밋으로 옮긴다 — **작업**이다: `{job}` 을 돌려주고 진행·취소는 아래 작업 종단 (fetch 와 같다) |

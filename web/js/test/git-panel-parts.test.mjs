@@ -89,7 +89,7 @@ const PARTS = [
       ['branchPush', [{ short: 'x' }]], ['branchFetchInto', [{ short: 'x' }]],
       ['branchDeleteRemote', [{ short: 'x' }]], ['branchDeleteBoth', [{ short: 'x' }, ['x']]],
       ['branchDeletePair', [{ short: 'x' }]], ['adoptRefs', [[{ short: 'x' }]]],
-      ['fetchRefs', ['/r', { stale: null }]], ['branchNote', ['m']], ['notifyPins', []],
+      ['fetchRefs', ['/r', { stale: null }]], ['notifyPins', []],
       ['createBranchFrom', ['o1']], ['createTag', ['o1']], ['tagDelete', ['v1']], ['tagDeleteRemote', ['v1']],
       ['tagPush', ['v1']], ['tagPushAll', []]] },
   { field: 'viewRoots', cls: 'GitViewRoots', gone: ['git/panel-life.js'], owned: [],

@@ -38,6 +38,9 @@ const CONFIG_FILE: &str = "config";
 const LOGS_REFS_STASH: &str = "logs/refs/stash";
 const REFS_STASH: &str = "refs/stash";
 const WORKTREES_DIR: &str = "worktrees";
+const MODULES_DIR: &str = "modules";
+const LOGS_HEAD: &str = "logs/HEAD";
+const MODULES_WALK_MAX_DIRS: usize = 256;
 
 pub async fn signature_of(s: &Service, ctx: &Ctx, repo: &str) -> Result<Signature, Error> {
     let (git_dir, common_dir) = s.git_dirs(ctx, repo).await?;
@@ -61,7 +64,7 @@ pub fn read_signature(git_dir: &str, common_dir: &str) -> Result<Signature, Erro
         }
     }
     (sig.refs_mtime_ns, sig.refs_shape) = refs_tree(common_dir);
-    sig.extras = extras_of(common_dir) ^ operations_of(git_dir);
+    sig.extras = extras_of(common_dir) ^ operations_of(git_dir) ^ modules_of(git_dir);
     sig.value = [
         sig.head.clone(),
         sig.index_mtime_ns.to_string(),
@@ -103,6 +106,36 @@ fn operations_of(git_dir: &str) -> i64 {
                 .wrapping_add(100 + i as i64);
         }
     }
+    sum
+}
+
+fn modules_of(git_dir: &str) -> i64 {
+    fn walk(dir: &str, left: &mut usize, sum: &mut i64) {
+        for (name, is_dir) in read_dir_sorted(dir).unwrap_or_default() {
+            if !is_dir || *left == 0 {
+                continue;
+            }
+            *left -= 1;
+            let child = filepath::join(&[dir, String::from_utf8_lossy(&name).as_ref()]);
+            let head = filepath::join(&[&child, HEAD_FILE]);
+            if std::fs::metadata(&head).is_err() {
+                walk(&child, left, sum);
+                continue;
+            }
+            let log = filepath::join(&[&child, filepath::from_slash(LOGS_HEAD).as_str()]);
+            let mut h = Fnv64a::new();
+            h.write(child.as_bytes());
+            h.write(format!("{:?}{:?}", stat_mtime_size(&head), stat_mtime_size(&log)).as_bytes());
+            *sum ^= h.0 as i64;
+        }
+    }
+    let mut sum = 0;
+    let mut left = MODULES_WALK_MAX_DIRS;
+    walk(
+        &filepath::join(&[git_dir, MODULES_DIR]),
+        &mut left,
+        &mut sum,
+    );
     sum
 }
 

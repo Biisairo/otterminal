@@ -370,6 +370,7 @@ js/git/history.js
 # history.js **뒤**여야 한다 — 클래스가 먼저 서야 얹을 수 있다.
 js/git/history-refs.js
 js/git/history-rows.js
+js/git/history-keys.js
 js/git/history-detail.js
 js/git/history-load.js
 js/git/branches.js

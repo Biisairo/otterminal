@@ -111,12 +111,12 @@ GR 은 판정의 재료가 셋으로 갈린다. 단계마다 커밋한다: **GR-
 | ID | 설계 |
 |---|---|
 | GR-1a 칸 판정 | `gitapi` 의 `slotsAnswer(x, keys, slots…)` 하나가 판정한다. 칸 중 하나라도 잡이 쥐면 409 `job_busy`. 거절도 이 함수를 부른다: 동기 쓰기의 `indexBusy`, 잡 시작(`launchJob`, 등록 직전 — 원자적 차지는 `Exclusion.claim` 이 그대로 진다), lock 지우기, worktree 만들기 |
-| GR-1b 1층 동작 | `git.fetch`·`git.pull`·`git.push`·`git.branch.push`·`git.branch.fetch`·`git.branch.delete_remote`·`git.tag.push`·`git.tag.delete_remote` 는 `jobs.SlotsOf(<kind>)` 의 칸. `git.write`(index 칸을 쓰는 동기 쓰기·index 잡 시작 전반 — checkout·merge·stage·stash apply 등 메뉴 항목이 이것을 본다)·`git.commit` 은 index. `git.lock.remove` 는 index+common. `git.worktree.create`·`git.submodule.update` 는 common |
+| GR-1b 1층 동작 | `git.fetch`·`git.pull`·`git.push`·`git.branch.push`·`git.branch.fetch`·`git.branch.delete_remote`·`git.tag.push`·`git.tag.delete_remote` 는 `jobs.SlotsOf(<kind>)` 의 칸. `git.write`(index 칸을 쓰는 동기 쓰기·index 잡 시작 전반 — checkout·merge·stage·stash apply 등 메뉴 항목이 이것을 본다)·`git.commit` 은 index. `git.lock.remove` 는 index+common. `git.worktree.create`·`git.submodule.update` 는 common. 원격이 하나도 없으면 `git.fetch`·`git.pull`·`git.push` 는 409 `no_remote` 다(FR-UQF-123) |
 | GR-1c 싣는 자리 | `GET /api/git/status` 의 정상·`unchanged` 응답 둘 다 `actions` 를 싣는다. 잡 상태는 관측 식별자(`mark`) 밖이므로 `unchanged` 에서도 빠지면 안 된다. 칸 상태는 요청마다 읽는다(관측 캐시와 무관) |
 | GR-1d 다시 받기(FR-SDA-22) | 화면은 잡을 붙이거나(`_attach`) 끝내거나(`_finish`) 잡 목록을 받을 때(`adoptJobs`) 그 저장소의 status 를 다시 받는다. `actions` 가 바뀌면 `mark` 가 같아도 머리 버튼·커밋 버튼·열린 탭을 다시 그린다 |
 | GR-1e 화면에서 없애는 것 | `gitJobSlotsOf`·`GIT_JOB_COMMON_KEYS`·`GIT_JOB_INDEX_EXEMPT`·`GitJobs.blocks`(→ `panel.post` 는 미리 막지 않고 서버의 409 를 보인다)·`GitRemote.holds` 의 `_busyKey` 경로·`GitJobs.run` 의 사전 거절. 메뉴 항목의 `busy:` 는 동작 ID 를 받고 `GitMenu._why` 는 그 답을 읽는다. NFR-SDA-3 게이트가 없앤 이름을 지킨다 |
 | GR-1f 진행 중(FR-SDA-7) | 시작 요청이 오가는 동안 꺼지는 것은 누른 그 버튼뿐이다. 다른 버튼은 서버의 다음 답을 따른다 |
-| GR-1g 툴팁 | 원격 버튼의 툴팁은 영어다(FR-TIP-2). 1층 답이 낼 수 있는 사유는 `loading`·`job_busy` 둘이므로 각각 기존 영어 문구(`GIT_REMOTE_WHY_NO_STATUS`·`GIT_REMOTE_WHY_BUSY`)로 보인다 |
+| GR-1g 툴팁 | 원격 버튼의 툴팁은 영어다(FR-TIP-2). 1층 답이 낼 수 있는 사유는 `loading`·`job_busy`·`no_remote` 다. 앞의 둘은 기존 영어 문구(`GIT_REMOTE_WHY_NO_STATUS`·`GIT_REMOTE_WHY_BUSY`)로, `no_remote` 는 `why.no_remote` 로 보인다(FR-UQF-123) |
 | GR-1h worktree 지우기 | 사용자 결정(2026-11-05): 대상마다 답이 다르므로 1층에 싣지 않고 `GET /api/git/worktrees` 의 **행마다** `actions.remove` 로 싣는다(FR-SDA-60 의 Run 과 같은 모양). 판정은 "worktree 잡이 common 칸을 쥠" 과 "대상 worktree 의 index 칸" 이고, 실행 거절도 같은 함수다. Worktrees 탭은 `git_jobs_changed` 에 목록을 다시 받는다 |
 | GR-1i init | 서버에 판정이 없다(잠금 없음 · 저장소가 아닌 자리에서만 보인다). 그래서 답을 싣지 않고, 화면의 미리 막기(`blocks`)를 없애는 것으로 끝난다 |
 | GR-1j 문구 | `why.job_busy` 를 더한다 |

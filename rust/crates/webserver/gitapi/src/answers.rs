@@ -82,6 +82,8 @@ const REPO_FACT_ACTIONS: [(&str, Judge); 3] = [
     (action::GIT_UNCOMMITTED_CLEAN, clean_answer),
 ];
 
+const REMOTE_ACTIONS: [&str; 3] = [action::GIT_FETCH, action::GIT_PULL, action::GIT_PUSH];
+
 /// 생성 대화상자를 열 수 있는가다 (GR-2b).
 fn stash_new_answer(st: &Status) -> Answer {
     stash_create_answer(st, true)
@@ -231,7 +233,20 @@ impl GitServer {
         for (id, judge) in REPO_FACT_ACTIONS {
             out.insert(id.to_owned(), action::first([index.clone(), judge(st)]));
         }
+        if !st.has_upstream {
+            let remote = self.remote_answer(git, ctx, root).await;
+            if !remote.ok {
+                out.extend(REMOTE_ACTIONS.map(|id| (id.to_owned(), remote.clone())));
+            }
+        }
         Ok(out)
+    }
+
+    pub(crate) async fn remote_answer(&self, git: &Arc<Store>, ctx: &Ctx, root: &str) -> Answer {
+        match self.remote_names(git, ctx, root).await {
+            Ok(names) if names.is_empty() => deny(CONFLICT, apierr::CODE_NO_REMOTE, None),
+            _ => allow(),
+        }
     }
 
     /// 저장소 추가의 판정이다 (GV-c · G-B7). 4xx 판정은 답이고 5xx 는 오류다. 참이면 핀할 루트다.

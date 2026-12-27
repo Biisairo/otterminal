@@ -257,6 +257,8 @@ body.mobile .git-diff-more{display:inline-flex;flex-shrink:0}
   padding:0 var(--sp-4);font-size:var(--fs-md);cursor:pointer;overflow:hidden;
 }
 .git-hist-row:hover{background:var(--accent-hover)}
+.git-hist-list:focus-visible,.git-hist-row:focus-visible{outline:1px solid var(--focus-ring);outline-offset:-1px}
+.git-hist-clear{margin-left:var(--sp-4)}
 .git-hist-row.open{background:var(--accent-active)}
 /* jump 로 찾은 행. 스크롤만 하면 어느 줄로 갔는지 알 수 없다 (FR-GIT-131) */
 .git-hist-row.jumped{background:var(--attn-subtle)}
@@ -279,7 +281,7 @@ body.mobile .git-diff-more{display:inline-flex;flex-shrink:0}
 }
 .git-hist-badge.remote{background:transparent;color:var(--text-muted);border:1px solid var(--border)}
 .git-hist-badge.tag{background:var(--attn-subtle);color:var(--attn-text)}
-.git-hist-badge.head{background:var(--accent);color:var(--bg);font-weight:500}
+.git-hist-badge:is(.head,.detached){background:var(--accent);color:var(--bg);font-weight:500}
 .git-hist-author{flex:0 0 auto;width:96px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .git-hist-date{flex:0 0 auto;width:78px;color:var(--text-muted);font-size:var(--fs-sm);text-align:right}
 .git-hist-hash{flex:0 0 auto;width:70px;color:var(--text-hint);font-family:var(--mono);font-size:var(--fs-sm);text-align:right}

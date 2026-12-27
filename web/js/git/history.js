@@ -47,6 +47,7 @@ class GitHistory extends GitView {
     this._loadedSig=null;  // 지금 목록이 받아진 시각의 저장소 signature (FR-GVR-8a)
     this._err=null;
     this._note='';
+    this._from='';
     this._ref=null;        // 선택된 ref. _adopt 가 리포별 저장값으로 채운다
     this._order=GIT_HIST_ORDERS[0].key;
     this._filters={};
@@ -66,6 +67,7 @@ class GitHistory extends GitView {
     this._detailErr=null;
     this._parentIdx=0;
     this._jumped=null;
+    this._cur=null;
     this._dirtyN=0;
     // FR-GIT-233: 마지막으로 그린 HEAD. 바뀌면 표식을 다시 그린다.
     this._headName=null; this._headOid='';
@@ -174,13 +176,14 @@ class GitHistory extends GitView {
     // FR-HBB-4·6: 인자 없이 부르면 startRef 가 빈 값이고 서버가 HEAD 를 쓴다.
     // 커밋·ref 를 시작점으로 삼는 길은 우클릭 메뉴가 그대로 갖는다 (§2.3).
     brb.addEventListener('click',()=>this.panel.views.createBranchFrom());
-    el.querySelector('.git-hist-retry').addEventListener('click',()=>{this._err=null;this._reload()});
+    el.querySelector('.git-hist-retry').addEventListener('click',()=>{this._err=null;this._from='';this._reload()});
     el.querySelector('.git-hist-search').addEventListener('input',ev=>this._search(ev.target.value));
     el.querySelector('.git-hist-search').addEventListener('keydown',ev=>{
       // Enter 는 디바운스를 기다리지 않겠다는 뜻이다 — 손을 멈춘 것과 같다.
       if(ev.key==='Enter'){TIMERS.cancel(this._qT);this._qT=null;this._expand()}
     });
     this._list.addEventListener('scroll',()=>this._onScroll());
+    this._wireKeys(this._list);
     // FR-GIT-125: 컬럼 숨김은 **목록 폭**을 보고 정한다. 미디어 쿼리는 창 폭이라
     // 분할 안에 있는 Git 창에서는 쓸 수 없다.
     if(this._ro) this._ro.disconnect();
@@ -286,7 +289,10 @@ class GitHistory extends GitView {
     const msg=this._err||this._note;
     note.classList.toggle('vis',!!msg);
     note.querySelector('.git-hist-note-msg').textContent=msg||'';
-    note.querySelector('.git-hist-retry').classList.toggle('vis',!!this._err);
+    const again=note.querySelector('.git-hist-retry');
+    again.classList.toggle('vis',!!(this._err||this._from));
+    again.textContent=this._from&&!this._err?t('git.jump_all'):GIT_HIST_APPLY;
+    again.title=again.textContent;
     this._paintRev();
   }
 
@@ -309,7 +315,7 @@ class GitHistory extends GitView {
     const box=this.el&&this.el.querySelector('.git-hist-rev'); if(!box) return;
     const c=this._rev;
     box.classList.toggle('vis',!!c);
-    if(!c){box.innerHTML='';box.onclick=null;return}
+    if(!c){box.innerHTML='';box.onclick=null;delete box.dataset.sig;return}
     const sig=rptKey(c.oid,c.subject||'');
     if(box.dataset.sig===sig) return;
     box.dataset.sig=sig;
@@ -347,7 +353,7 @@ class GitHistory extends GitView {
     const inputs=[];
     for(const f of GIT_HIST_FILTERS){
       const i=document.createElement('input');
-      i.type='text'; i.className='ui-input git-hist-f'; i.dataset.f=f.key;
+      i.type=f.date?'date':'text'; i.className='ui-input git-hist-f'; i.dataset.f=f.key;
       i.value=this._filters[f.key]||'';
       // FR-HSU-12: 드롭다운 안의 `Enter` 는 `Apply` 와 같다 (현행 유지).
       i.addEventListener('keydown',e=>{if(e.key==='Enter')this._applyOpts(inputs)});

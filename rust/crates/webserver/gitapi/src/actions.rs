@@ -35,12 +35,9 @@ const COMMIT_IDS: [&str; 4] = [
 ];
 
 /// Compare with 의 판정이다 (GV-c).
-fn compare_answer(rev: &str, path: &str) -> Answer {
+fn compare_answer(rev: &str) -> Answer {
     if blank(rev) {
         return deny(400, apierr::CODE_EMPTY_REV, None);
-    }
-    if blank(path) {
-        return deny(400, apierr::CODE_EMPTY_PATH, None);
     }
     allow()
 }
@@ -240,7 +237,7 @@ impl GitServer {
                 .remote_add_answer(&git, ctx, root, &get("name"), &get("url"))
                 .await
                 .map_err(WErr::from),
-            action::GIT_COMPARE => Ok(compare_answer(&get("rev"), &get("path"))),
+            action::GIT_COMPARE => Ok(compare_answer(&get("rev"))),
             _ => return None,
         })
     }

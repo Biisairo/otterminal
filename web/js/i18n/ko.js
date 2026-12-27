@@ -886,6 +886,7 @@ I18N.register('ko', {
   'why.merge_commit': '머지 커밋은 뺄 수 없습니다',
   'why.not_local_branch': '로컬 브랜치에서만 할 수 있습니다',
   'why.not_remote_branch': '원격 브랜치에서만 할 수 있습니다',
+  'why.no_remote': '원격이 없습니다 — 먼저 원격을 추가하세요',
   'why.no_upstream': '추적하는 원격 브랜치(upstream)가 없습니다',
   'why.no_tracking_branch': '이 원격을 추적하는 로컬 브랜치가 없습니다',
   'why.many_tracking_branches': '이 원격을 추적하는 로컬 브랜치가 여럿입니다',

@@ -124,6 +124,36 @@ fn classify_outcome_cases() {
             )
         },
         Case {
+            exit: 128,
+            tail: "fatal: could not read Username for 'https://x.invalid': terminal prompts disabled",
+            ..base(
+                "자격증명이 없다",
+                "fetch",
+                Job {
+                    exit_code: 128,
+                    stderr_tail: "fatal: could not read Username for 'https://x.invalid': terminal prompts disabled".into(),
+                    err: "git fetch 가 exit 128 로 끝났다".into(),
+                    auth_required: true,
+                    ..done("fetch")
+                },
+            )
+        },
+        Case {
+            exit: 128,
+            tail: "git@x: Permission denied (publickey).\nfatal: Could not read from remote repository.",
+            ..base(
+                "ssh 키가 없다",
+                "push",
+                Job {
+                    exit_code: 128,
+                    stderr_tail: "git@x: Permission denied (publickey).\nfatal: Could not read from remote repository.".into(),
+                    err: "git push 가 exit 128 로 끝났다".into(),
+                    auth_required: true,
+                    ..done("push")
+                },
+            )
+        },
+        Case {
             exit: 1,
             tail: "! [rejected] main -> main (non-fast-forward)",
             ..base(

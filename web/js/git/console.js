@@ -134,6 +134,7 @@ class GitConsole extends GitView {
       ?d.records.concat(this._recs.filter(r=>r.seq>=d.firstSeq)).slice(0,GIT_CON_LIMIT)
       :d.records;
     this._after=typeof d.lastSeq==='number'?d.lastSeq:0;
+    this._evicted=d.firstSeq>1;
     this._epoch=typeof d.epoch==='string'?d.epoch:'';
     this._root=typeof d.repo==='string'?d.repo:'';
     this._paintList();
@@ -175,7 +176,7 @@ class GitConsole extends GitView {
     const recs=this._visible();
     if(cnt) cnt.textContent=recs.length?String(recs.length):'';
     // 근거는 화면이 읽는 값 전부다 (FR-RPT-2) — 사유·빈 사유의 종류·기록·펼침 상태.
-    const sig=JSON.stringify([this._err||'',this._reads?1:0,this._q,
+    const sig=JSON.stringify([this._err||'',this._reads?1:0,this._q,this._evicted?1:0,
       recs.map(r=>[r.seq,r.argv,r.exitCode,r.err||'',r.durationMs,r.write?1:0,
                    r.destructive?1:0,r.atUnixMs,r.cwd||'',r.stderr||'',
                    this._open.has(r.seq)?1:0])]);
@@ -191,7 +192,7 @@ class GitConsole extends GitView {
     if(!recs.length){
       const d=document.createElement('div'); d.className='ui-notice git-con-note';
       d.textContent=this._q.trim()?GIT_CON_SEARCH_NONE
-        :(this._reads?GIT_CON_EMPTY_READS:GIT_CON_EMPTY);
+        :this._evicted?t('git.con_evicted'):(this._reads?GIT_CON_EMPTY_READS:GIT_CON_EMPTY);
       list.appendChild(d); return;
     }
     const frag=document.createDocumentFragment();
@@ -262,7 +263,7 @@ class GitConsole extends GitView {
     return GitDialog.confirm({
       action:GIT_ACT_REPLAY,title:GIT_CON_REPLAY_TITLE,
       targets:['git '+(rec.argv||[]).join(' ')],
-      hint:{note:GIT_CON_REPLAY_NOTE,
+      hint:{note:GIT_CON_REPLAY_NOTE,exec:true,
         command:'git -C '+gitShQuote(rec.cwd||'')+' '+(rec.argv||[]).join(' ')},
       stages:rec.destructive?2:1,
       run:async()=>{

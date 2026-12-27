@@ -245,8 +245,8 @@ class GitStash extends GitView {
       files=this._files;
     }
     reconcileList(box,files,{
-      key:f=>f.path,
-      sig:f=>[f.status,f.path,f.origPath||'',sel].join(RPT_SEP),
+      key:f=>f.path+(f.untracked?RPT_SEP:''),
+      sig:f=>[f.status,f.path,f.origPath||'',f.untracked?1:0,sel].join(RPT_SEP),
       build:f=>this._fileEl(sel,f),
     });
   }
@@ -264,7 +264,7 @@ class GitStash extends GitView {
     // (`stash@{n}`)로 걸면 목록이 바뀐 뒤 다른 stash 의 diff 가 열린다.
     d.addEventListener('click',()=>this.panel.files.showCommitDiff({
       repo:this._repo,axis:GIT_AXIS.COMMIT,
-      oid:oid,parentOid:oid+'^',revLabel:this._refOf(oid),
+      oid:f.untracked?oid+'^3':oid,parentOid:f.untracked?'':oid+'^',revLabel:this._refOf(oid),
       path:f.path,origPath:f.origPath||'',
     }));
     return d;
@@ -344,12 +344,18 @@ class GitStash extends GitView {
     if(res&&res.ok){
       this._note=null;
     }else if(d.stashKept){
-      this._note={kind:'stash_kept',
-        msg:GIT_STASH_KEPT+(d.stashKeptReason?' — '+d.stashKeptReason:'')};
+      this._note={kind:'stash_kept',msg:this._keptMsg(res,d)};
     }else{
       this._note={kind:(d.error||'fail'),msg:this.panel.write.writeError(res)};
     }
     if(this.el) this.paint();
+  }
+
+  _keptMsg(res,d){
+    if(d.stashConflict) return GIT_STASH_KEPT;
+    const files=Array.isArray(d.stashBlocked)?d.stashBlocked:[];
+    if(!files.length) return t('git.stash_not_popped')+' — '+this.panel.write.writeError(res);
+    return t('git.stash_blocked',{files:files.join(', ')})+(d.partial?'. '+t('git.stash_partial'):'');
   }
 
   // stash 생성 다이얼로그 (FR-GIT-166).

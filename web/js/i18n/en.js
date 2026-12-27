@@ -858,6 +858,7 @@ I18N.register('en', {
   'why.merge_commit': 'A merge commit cannot be dropped',
   'why.not_local_branch': 'Only for local branches',
   'why.not_remote_branch': 'Only for remote branches',
+  'why.no_remote': 'No remote — add one first',
   'why.no_upstream': 'This branch has no upstream',
   'why.no_tracking_branch': 'No local branch tracks this remote',
   'why.many_tracking_branches': 'More than one local branch tracks this remote',

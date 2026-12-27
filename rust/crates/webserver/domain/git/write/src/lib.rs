@@ -32,10 +32,10 @@ pub use ignore::*;
 pub use operation::*;
 pub use patch::*;
 pub use remote::{
-    FetchOpts, PULL_DEFAULT, PULL_FF_ONLY, PULL_NO_FF, PULL_REBASE, PUSH_FORCE, PUSH_LEASE,
-    PUSH_NO_FORCE, PullOpts, PushOpts, PushPlan, REMOTE_REMOVE_ACTION, check_remote_name,
-    check_remote_url, fetch_spec, pull_spec, push_range, push_spec, remote_add, remote_add_args,
-    remote_remove, remote_remove_args,
+    FetchOpts, PULL_DEFAULT, PULL_FF_ONLY, PULL_MERGE, PULL_NO_FF, PULL_REBASE, PUSH_FORCE,
+    PUSH_LEASE, PUSH_NO_FORCE, PullOpts, PushOpts, PushPlan, REMOTE_REMOVE_ACTION,
+    check_remote_name, check_remote_url, fetch_spec, pull_spec, push_range, push_spec, remote_add,
+    remote_add_args, remote_remove, remote_remove_args,
 };
 pub use replay::replay;
 pub use resolve::*;

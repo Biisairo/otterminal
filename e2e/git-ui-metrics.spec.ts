@@ -255,7 +255,7 @@ test.describe('UI 개정 — 버튼 라벨 (FR-GIT-200~202 → FR-UIP-11·12)', 
     expect(labels.length).toBeGreaterThan(5);
     expect(labels.filter(notGeneral), '부록 A 밖의 한글 버튼 라벨이 있다').toEqual([]);
 
-    // dirty checkout 3선택도 버튼이다 (FR-GIT-201). 실제 경로로 띄운다 —
+    // dirty checkout 의 선택지도 버튼이다 (FR-GIT-201). 실제 경로로 띄운다 —
     // 라벨 목록을 테스트가 복제하면 소스가 바뀌어도 초록으로 남는다.
     await page.evaluate(() => {
       const w = window as any;
@@ -264,7 +264,7 @@ test.describe('UI 개정 — 버튼 라벨 (FR-GIT-200~202 → FR-UIP-11·12)', 
     const choiceBox = page.locator('#git-choice .gch-box');
     await expect(choiceBox).toBeVisible({ timeout: 15000 });
     const opts = await choiceBox.locator('.gch-opt').allTextContents();
-    expect(opts.length).toBe(3);
+    expect(opts.length).toBe(4);
     expect(opts.filter((t) => notGeneral(t.trim())), '부록 A 밖의 한글 선택지 버튼이 있다').toEqual([]);
     await page.keyboard.press('Escape');   // 기본은 취소다 (O14) — 아무것도 하지 않는다
   });

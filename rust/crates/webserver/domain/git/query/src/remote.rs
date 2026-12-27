@@ -37,6 +37,27 @@ pub async fn default_remote(s: &Service, ctx: &Ctx, repo: &str) -> Result<String
     }
 }
 
+pub async fn pull_strategy_configured(s: &Service, ctx: &Ctx, repo: &str) -> Result<bool, Error> {
+    let out = s.exec(ctx, repo, &["config", "--null", "--list"]).await?;
+    let text = out.stdout_str();
+    let keys: Vec<&str> = text
+        .split('\0')
+        .filter_map(|e| e.split('\n').next())
+        .collect();
+    if keys.iter().any(|k| *k == "pull.rebase" || *k == "pull.ff") {
+        return Ok(true);
+    }
+    if !keys
+        .iter()
+        .any(|k| k.starts_with("branch.") && k.ends_with(".rebase"))
+    {
+        return Ok(false);
+    }
+    let st = crate::tracked_status_of(s, ctx, repo).await?;
+    let own = format!("branch.{}.rebase", st.branch);
+    Ok(keys.contains(&own.as_str()))
+}
+
 pub(crate) fn parse_remotes(out: &str) -> Vec<Remote> {
     let mut list: Vec<Remote> = Vec::new();
     for line in out.split('\n') {

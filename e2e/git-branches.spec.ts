@@ -257,15 +257,16 @@ test.describe('18단계 — Branches 탭', () => {
 
     await expect(choice(page)).toBeVisible({ timeout: 15000 });
     const opts = choice(page).locator('.gch-opt');
-    await expect(opts).toHaveCount(3);
-    // 취소 / stash 후 진행 / 강제 — **강제가 기본이 아니다** (V55).
+    await expect(opts).toHaveCount(4);
+    // 취소 / 가지고 옮기기 / stash 후 진행 / 강제 — **강제가 기본이 아니다** (V55 · FR-UQF-121).
     await expect(opts.nth(0)).toHaveAttribute('data-opt', 'cancel');
-    await expect(opts.nth(1)).toHaveAttribute('data-opt', 'stash');
-    await expect(opts.nth(2)).toHaveAttribute('data-opt', 'force');
+    await expect(opts.nth(1)).toHaveAttribute('data-opt', 'carry');
+    await expect(opts.nth(2)).toHaveAttribute('data-opt', 'stash');
+    await expect(opts.nth(3)).toHaveAttribute('data-opt', 'force');
     await expect(choice(page).locator('.gch-opt[data-opt="cancel"]')).toBeFocused();
 
     // 강제는 파괴적이므로 GitConfirm 을 거친다 — 걸음은 하나다 (FR-COS-1).
-    await opts.nth(2).click();
+    await opts.nth(3).click();
     await expect(confirm(page)).toBeVisible({ timeout: 15000 });
     await expect(confirm(page)).toHaveAttribute('data-stage', '1');
     // FR-PDA-1 로 개정: 기본 포커스는 **목적 버튼**이다 — 강제 확인에서도
@@ -404,7 +405,7 @@ test.describe('18단계 — Branches 탭', () => {
     expect(other, '다른 로컬 브랜치가 없다').toBeTruthy();
 
     await row(page, other!).dblclick();
-    // 메뉴와 같은 경로로 간다 — dirty 3선택도 이름 충돌도 그대로 걸린다.
+    // 메뉴와 같은 경로로 간다 — dirty 선택도 이름 충돌도 그대로 걸린다.
     await expect.poll(async () =>
       br(page).locator('.git-br-row.current').getAttribute('data-short'),
       { timeout: 20000 }).toBe(other);

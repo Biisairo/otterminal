@@ -88,8 +88,7 @@ class GitDiffPane extends GitPart {
       b.addEventListener('click',()=>this._diffMove(b.dataset.nav==='next'?1:-1));
     }
     const go=el.querySelector('.git-diff-staged-go');
-    go.textContent=GIT_DIFF_STAGED_GO; go.title=GIT_DIFF_STAGED_GO_TITLE;
-    go.addEventListener('click',()=>{const x=this._stagedOf(this.p.selection._diffTarget()); if(x) this._diffGo(x)});
+    go.addEventListener('click',()=>{const x=this._movedOf(this.p.selection._diffTarget()); if(x) this._diffGo(x)});
     const bl=el.querySelector('.git-diff-blame');
     bl.textContent=GIT_BLAME_TOGGLE; bl.title=GIT_BLAME_TOGGLE_TITLE;
     bl.addEventListener('click',()=>{this.p._blameOn=!this.p._blameOn; this.p.changes._paint()});
@@ -146,7 +145,7 @@ class GitDiffPane extends GitPart {
     for(const b of el.querySelectorAll('.git-diff-nav')) b.disabled=!list.length||!!cf;
     const pathEl=el.querySelector('.git-diff-path');
     pathEl.textContent=f?(f.origPath&&f.origPath!==f.path?f.origPath+' \u2192 '+f.path:f.path):'';
-    const axis=f?(GIT_AXIS_LABEL[f.axis]||f.axis||''):'';
+    const axis=f?this._axisName(f):'';
     el.querySelector('.git-diff-axis').textContent=axis;
     // UI_POLISH_SRS FR-UIP-24: 수만으로는 무엇의 위치인지 말하지 않는다.
     const pos=cf?'':t('git.diff_pos',{pos:list.length?(i>=0?(i+1)+'/'+list.length:'\u2013/'+list.length):'0/0'});
@@ -159,10 +158,13 @@ class GitDiffPane extends GitPart {
     const gone=el.querySelector('.git-diff-gone');
     const known=!!(this.p._status&&this.p._status.status);
     const lost=!cf&&known&&!!(f&&i<0);
-    const staged=lost&&!!this._stagedOf(f);
-    gone.textContent=lost?(staged?GIT_DIFF_STAGED_NOTE:GIT_DIFF_GONE_NOTE):'';
+    const moved=lost?this._movedOf(f):null, down=!!moved&&f.group==='staged';
+    gone.textContent=!lost?'':!moved?GIT_DIFF_GONE_NOTE:down?t('git.diff_unstaged_note'):GIT_DIFF_STAGED_NOTE;
     gone.classList.toggle('vis',lost);
-    el.querySelector('.git-diff-staged-go').hidden=!staged;
+    const go=el.querySelector('.git-diff-staged-go');
+    go.hidden=!moved;
+    go.textContent=down?t('git.act.diff_worktree_go'):GIT_DIFF_STAGED_GO;
+    go.title=down?t('tip.git_diff_worktree_go'):GIT_DIFF_STAGED_GO_TITLE;
     if(this._diffLost&&!lost&&this.p._diffView&&this.p._diffView.refused) this.p._diffKey=null;
     this._diffLost=lost;
     // 커밋 축은 어느 두 리비전을 비교하는지 함께 보인다 (FR-GIT-139).
@@ -208,10 +210,12 @@ class GitDiffPane extends GitPart {
     };
     // REPO_FIX 01 §5.3: stash 는 oid 로 열되 사람이 읽는 이름(`stash@{n}`)을
     // 따로 싣는다 — 식별은 oid, 표시는 이름이다.
-    if(f.revLabel) return (GIT_AXIS_LABEL[f.axis]||f.axis)+' \u00b7 '+f.revLabel;
-    return (GIT_AXIS_LABEL[f.axis]||f.axis)+' \u00b7 '+
+    if(f.revLabel) return this._axisName(f)+' \u00b7 '+f.revLabel;
+    return this._axisName(f)+' \u00b7 '+
       (f.parentOid?short(f.parentOid):GIT_DETAIL_ROOT)+GIT_DIFF_REV_RANGE+short(f.oid);
   }
+
+  _axisName(f){return f.pair?t('git.axis.pair'):(GIT_AXIS_LABEL[f.axis]||f.axis||'')}
 
   // FR-GIT-53: ‹ › 가 도는 순서는 Changes 탭의 목록과 같다 — 그룹 순서를 이어
   // 평탄화한 것이다.
@@ -231,8 +235,9 @@ class GitDiffPane extends GitPart {
     return list.findIndex(x=>x.group===f.group&&x.path===f.path);
   }
 
-  _stagedOf(f){
-    return f&&f.group!=='staged'&&this._fileList().find(x=>x.group==='staged'&&(x.path===f.path||x.origPath===f.path))||null;
+  _movedOf(f){
+    return f&&this._fileList().find(x=>(x.group==='staged')!==(f.group==='staged')
+      &&(x.path===f.path||x.origPath===f.path||(f.origPath&&x.path===f.origPath)))||null;
   }
 
   // 대상이 목록에서 사라졌으면 마지막 위치를 경계로 클램프한다 (§3.3).

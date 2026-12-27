@@ -72,6 +72,8 @@ fn stash_kept_fields(kept: &StashPopKept) -> Obj {
         "stashKept" => kept.kept,
         "stashKeptReason" => kept.reason,
         "stashKeptOid" => kept.oid,
+        "stashBlocked" => kept.blocked,
+        "stashConflict" => false,
     }
 }
 
@@ -340,6 +342,10 @@ impl GitWrite<'_> {
             // 목록 조회의 실패로 응답을 버리지 않는다 — 실행 결과가 더 중요하다.
             if let Ok(list) = write::stash_list(git.service(), &ctx, &self.root).await {
                 body.insert("stashes".to_owned(), raw(&list));
+            }
+            if run_err.is_some() && body.contains_key("stashConflict") {
+                let conflicted = before.conflicts.is_empty() && !obs.status.conflicts.is_empty();
+                body.insert("stashConflict".to_owned(), raw(&conflicted));
             }
             let changed = git_status_delta(before, &obs.status);
             if !changed.is_empty() && run_err.is_some() {

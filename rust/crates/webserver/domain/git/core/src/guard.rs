@@ -23,6 +23,7 @@ pub(crate) const READ_COMMANDS: &[&str] = &[
     "merge-base",
     "blame",
     "ls-tree",
+    "ls-remote",
 ];
 
 /// 임의 명령 실행 또는 파일 쓰기로 가는 인자들이다.
@@ -40,6 +41,8 @@ pub const CHECK_REF_FORMAT_BRANCH: &str = "--branch";
 pub const CHECK_REF_FORMAT_NORMALIZE: &str = "--normalize";
 const CHECK_REF_FORMAT_ARGS: usize = 2;
 const CHECK_REF_FORMAT_FLAGS: &[&str] = &[CHECK_REF_FORMAT_BRANCH, CHECK_REF_FORMAT_NORMALIZE];
+
+const LS_REMOTE_REF_PREFIX: &str = "refs/heads/";
 
 /// `git config` 를 읽기로 유지하는 플래그다. 값이 필요한 것은 `=` 형태로만 받는다.
 const CONFIG_READ_FLAGS: &[&str] = &[
@@ -62,6 +65,7 @@ pub(crate) fn guard_args<S: AsRef<str>>(args: &[S]) -> Result<(), Error> {
     match args[0].as_ref() {
         "config" => guard_config_args(rest),
         "check-ref-format" => guard_check_ref_format_args(rest),
+        "ls-remote" => guard_ls_remote_args(rest),
         _ => Ok(()),
     }
 }
@@ -75,6 +79,25 @@ fn guard_check_ref_format_args<S: AsRef<str>>(rest: &[S]) -> Result<(), Error> {
         format!(
             "check-ref-format 은 {} 중 하나와 이름 하나만 받는다: {}",
             plain_list(CHECK_REF_FORMAT_FLAGS),
+            quote_list(rest)
+        ),
+    ))
+}
+
+fn guard_ls_remote_args<S: AsRef<str>>(rest: &[S]) -> Result<(), Error> {
+    if let [remote, branch] = rest {
+        let (remote, branch) = (remote.as_ref(), branch.as_ref());
+        let named = !remote.is_empty()
+            && !remote.starts_with(['-', '.', '/', '~'])
+            && !remote.contains([':', '\\']);
+        if named && branch.starts_with(LS_REMOTE_REF_PREFIX) {
+            return Ok(());
+        }
+    }
+    Err(Error::new(
+        Kind::UnsafeArgument,
+        format!(
+            "ls-remote 는 원격 이름과 {LS_REMOTE_REF_PREFIX} 브랜치 하나만 받는다: {}",
             quote_list(rest)
         ),
     ))

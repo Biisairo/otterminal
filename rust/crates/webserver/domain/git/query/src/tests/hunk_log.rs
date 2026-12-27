@@ -319,10 +319,10 @@ async fn log_argv() {
         q
     };
     let cases: Vec<(LogQuery, String)> = vec![
-        (q(|_| {}), format!("{base} -n 300 --all")),
+        (q(|_| {}), format!("{base} --date-order -n 300 --all")),
         (
             q(|q| q.r#ref = "refs/heads/main".into()),
-            format!("{base} -n 300 refs/heads/main"),
+            format!("{base} --date-order -n 300 refs/heads/main"),
         ),
         (
             q(|q| q.order = LOG_ORDER_AUTHOR_DATE.into()),
@@ -334,14 +334,14 @@ async fn log_argv() {
         ),
         (
             q(|q| q.order = LOG_ORDER_DATE.into()),
-            format!("{base} -n 300 --all"),
+            format!("{base} --date-order -n 300 --all"),
         ),
         (
             q(|q| {
                 q.skip = 300;
                 q.limit = 100
             }),
-            format!("{base} --skip=300 -n 100 --all"),
+            format!("{base} --date-order --skip=300 -n 100 --all"),
         ),
         (
             q(|q| {
@@ -351,23 +351,23 @@ async fn log_argv() {
                 q.grep = "fix me".into()
             }),
             format!(
-                "{base} -n 300 --author=김 --since=2024-01-01 --until=2024-02-01 --grep=fix me --all"
+                "{base} --date-order -n 300 --author=김 --since=2024-01-01 --until=2024-02-01 --grep=fix me --all"
             ),
         ),
         (
             q(|q| q.path = "d ir/한글.txt".into()),
-            format!("{base} -n 300 --all -- d ir/한글.txt"),
+            format!("{base} --date-order -n 300 --all -- d ir/한글.txt"),
         ),
         (
             q(|q| q.reflog = true),
-            format!("{base} -n 300 --reflog --all"),
+            format!("{base} --date-order -n 300 --reflog --all"),
         ),
         (
             q(|q| {
                 q.reflog = true;
                 q.r#ref = "refs/heads/main".into()
             }),
-            format!("{base} -n 300 --reflog refs/heads/main"),
+            format!("{base} --date-order -n 300 --reflog refs/heads/main"),
         ),
     ];
     for (query, want) in cases {

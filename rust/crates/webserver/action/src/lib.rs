@@ -123,9 +123,18 @@ pub fn catalog() -> BTreeMap<&'static str, Vec<&'static str>> {
         ),
         (GIT_STAGE, vec![apierr::CODE_SUBMODULE_INNER_ONLY]),
         (GIT_DISCARD, vec![apierr::CODE_SUBMODULE_NOT_DISCARDABLE]),
-        (GIT_FETCH, vec![apierr::CODE_JOB_BUSY]),
-        (GIT_PULL, vec![apierr::CODE_JOB_BUSY]),
-        (GIT_PUSH, vec![apierr::CODE_JOB_BUSY]),
+        (
+            GIT_FETCH,
+            vec![apierr::CODE_JOB_BUSY, apierr::CODE_NO_REMOTE],
+        ),
+        (
+            GIT_PULL,
+            vec![apierr::CODE_JOB_BUSY, apierr::CODE_NO_REMOTE],
+        ),
+        (
+            GIT_PUSH,
+            vec![apierr::CODE_JOB_BUSY, apierr::CODE_NO_REMOTE],
+        ),
         (GIT_TAG_PUSH, vec![apierr::CODE_JOB_BUSY]),
         (GIT_TAG_DELETE_REMOTE, vec![apierr::CODE_JOB_BUSY]),
         (GIT_WRITE, vec![apierr::CODE_JOB_BUSY]),
@@ -297,10 +306,7 @@ pub fn catalog() -> BTreeMap<&'static str, Vec<&'static str>> {
                 apierr::CODE_REMOTE_EXISTS,
             ],
         ),
-        (
-            GIT_COMPARE,
-            vec![apierr::CODE_EMPTY_REV, apierr::CODE_EMPTY_PATH],
-        ),
+        (GIT_COMPARE, vec![apierr::CODE_EMPTY_REV]),
         (
             GIT_REPO_ADD,
             vec![

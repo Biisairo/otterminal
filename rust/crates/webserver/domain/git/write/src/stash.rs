@@ -24,6 +24,8 @@ const STASH_UNTRACKED_FLAG: &str = "--include-untracked";
 const STASH_KEEP_INDEX_FLAG: &str = "--keep-index";
 const STASH_MESSAGE_FLAG: &str = "--message=";
 const STASH_NAME_STATUS_FLAGS: &str = "--name-status";
+const STASH_UNTRACKED_PARENT: usize = 3;
+const STATUS_ADDED: &str = "A";
 
 static STASH_REF_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^stash@\{(\d+)\}$").unwrap_or_else(|e| unreachable!("고정 정규식: {e}"))
@@ -61,6 +63,42 @@ pub struct StashPopKept {
     pub reason: String,
     #[serde(rename = "stashKeptOid", skip_serializing_if = "String::is_empty")]
     pub oid: String,
+    #[serde(rename = "stashBlocked")]
+    pub blocked: Vec<String>,
+}
+
+const STASH_BLOCK_SUFFIXES: [&str; 2] = [" already exists, no checkout", ": needs merge"];
+
+pub fn stash_blocked_paths(stderr: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut listing = false;
+    for line in stderr.lines() {
+        let named = if listing {
+            line.strip_prefix('\t')
+        } else {
+            None
+        };
+        listing = named.is_some() || (line.starts_with("error: ") && line.ends_with(':'));
+        let path = named.or_else(|| {
+            STASH_BLOCK_SUFFIXES
+                .iter()
+                .find_map(|x| line.strip_suffix(x))
+        });
+        if let Some(p) = path
+            && !out.iter().any(|x| x == p)
+        {
+            out.push(p.to_owned());
+        }
+    }
+    out
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct StashFile {
+    #[serde(flatten)]
+    pub file: query::CommitFile,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub untracked: bool,
 }
 
 fn stash_ref(index: i64) -> String {
@@ -271,7 +309,7 @@ pub async fn stash_pop_checked(
         ctx,
         repo,
         oid,
-        "pop 이 끝나지 않아 git 이 stash({}) 를 남겼다 — 저장한 작업은 사라지지 않았다. 충돌을 해소한 뒤 drop 하면 된다.",
+        "pop 이 끝나지 않아 git 이 stash({}) 를 남겼다 — 저장한 작업은 사라지지 않았다.",
     )
     .await;
     after_kept(res, kept)
@@ -282,7 +320,12 @@ fn after_kept(
     kept: Result<StashPopKept, Error>,
 ) -> (Result<Output, Error>, StashPopKept) {
     match kept {
-        Ok(k) => (res, k),
+        Ok(mut k) => {
+            if let (true, Err(e)) = (k.kept, &res) {
+                k.blocked = stash_blocked_paths(&e.output().stderr);
+            }
+            (res, k)
+        }
         Err(list_err) => {
             let (out, run_err) = match res {
                 Ok(o) => (o, None),
@@ -309,6 +352,7 @@ async fn stash_kept_after(
             kept: true,
             oid: oid.to_owned(),
             reason: reason_fmt.replacen("{}", oid, 1),
+            blocked: Vec::new(),
         });
     }
     Ok(StashPopKept::default())
@@ -369,7 +413,7 @@ pub async fn stash_preview(
     ctx: &Ctx,
     repo: &str,
     oid: &str,
-) -> Result<Vec<query::CommitFile>, Error> {
+) -> Result<Vec<StashFile>, Error> {
     stash_locate(s, ctx, repo, oid).await?;
     let av = argv(&["stash", "show", STASH_NAME_STATUS_FLAGS, "-z", oid]);
     let out = exec_write(s, ctx, repo, spec(av, false)).await?;
@@ -379,7 +423,60 @@ pub async fn stash_preview(
             s.max_output()
         )));
     }
-    Ok(query::parse_name_status_z(&out.stdout_str())?)
+    let mut files: Vec<StashFile> = query::parse_name_status_z(&out.stdout_str())?
+        .into_iter()
+        .map(|file| StashFile {
+            file,
+            untracked: false,
+        })
+        .collect();
+    for path in stash_untracked_paths(s, ctx, repo, oid).await? {
+        match files
+            .iter_mut()
+            .find(|f| f.file.path == path && f.file.status == STATUS_ADDED)
+        {
+            Some(f) => f.untracked = true,
+            None => files.push(StashFile {
+                file: query::CommitFile {
+                    status: STATUS_ADDED.to_owned(),
+                    path,
+                    ..query::CommitFile::default()
+                },
+                untracked: true,
+            }),
+        }
+    }
+    Ok(files)
+}
+
+async fn stash_untracked_paths(
+    s: &Service,
+    ctx: &Ctx,
+    repo: &str,
+    oid: &str,
+) -> Result<Vec<String>, Error> {
+    let out = s
+        .exec(ctx, repo, &["rev-list", "--parents", "-n", "1", oid])
+        .await?;
+    let line = out.stdout_str();
+    let Some(parent) = line.split_whitespace().nth(STASH_UNTRACKED_PARENT) else {
+        return Ok(Vec::new());
+    };
+    let tree = s
+        .exec(ctx, repo, &["ls-tree", "-r", "-z", "--name-only", parent])
+        .await?;
+    if tree.stdout_truncated {
+        return Err(Error::other(format!(
+            "git ls-tree 의 출력이 상한({}B)에서 잘렸다: 변경 파일 목록을 온전히 줄 수 없다",
+            s.max_output()
+        )));
+    }
+    Ok(tree
+        .stdout_str()
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(str::to_owned)
+        .collect())
 }
 
 fn stash_restore_args(sub: &str, target: &str, with_index: bool) -> Vec<String> {

@@ -208,6 +208,7 @@ test.describe('창 목록 (FR-UQF-6·8)', () => {
     await head.click();
     await head.focus();
     await head.click();
+    await expect.poll(() => focusInTerm(page)).toBe(true);
     await page.keyboard.press('Backspace');
     await expect(head).toHaveCount(1);
     await page.locator('#windows .si').first().focus();

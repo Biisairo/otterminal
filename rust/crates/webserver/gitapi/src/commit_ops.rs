@@ -8,7 +8,7 @@ use otter_shared_httpresp::Response;
 use otter_webserver_action::{self as action, Answer, allow, deny};
 use otter_webserver_apierr::{self as apierr, Classify, Sentinel};
 use otter_webserver_domain_git_core::{self as core, Ctx, WriteSpec};
-use otter_webserver_domain_git_query::Status;
+use otter_webserver_domain_git_query::{self as query, Status};
 use otter_webserver_domain_git_write::{self as write, PickOpts, ResetOpts, WriteKind};
 use serde::Deserialize;
 
@@ -286,10 +286,16 @@ impl GitServer {
             Err(e) => return git_error(&e),
             Ok(out) => out.stdout_str().trim().parse().unwrap_or(0),
         };
-        git_json(
-            StatusCode::OK,
-            &obj! {"requested" => requested, "repo" => root, "from" => from, "to" => to, "count" => n},
-        )
+        let mut body = obj! {
+            "requested" => requested, "repo" => root, "from" => from, "to" => to, "count" => n,
+        };
+        if !r.q("files").is_empty() {
+            match query::range_files(svc, &r.ctx, &root, &from, &to).await {
+                Err(e) => return git_error(&e),
+                Ok(files) => body.extend(obj! {"files" => files}),
+            }
+        }
+        git_json(StatusCode::OK, &body)
     }
 
     /// 대상 커밋의 oid·부모를 저장소에 묻는다 (FR-GIT-263). `Err` 는 다 만든 응답이다.

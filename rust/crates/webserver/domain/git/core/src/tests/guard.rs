@@ -61,7 +61,7 @@ fn read_commands_read_only() {
     ] {
         assert!(!is_read_command(c), "{c}");
     }
-    assert_eq!(READ_COMMANDS.len(), 16);
+    assert_eq!(READ_COMMANDS.len(), 17);
     assert_eq!(WRITE_COMMANDS.len(), 24);
 }
 
@@ -329,5 +329,27 @@ fn check_ref_arg_rejects() {
             check_ref_arg("branch", v).unwrap_err().is(Kind::RefName),
             "{v:?}"
         );
+    }
+}
+
+#[test]
+fn ls_remote_takes_a_named_remote_and_one_branch() {
+    assert!(guard_args(&["ls-remote", "origin", "refs/heads/main"]).is_ok());
+    assert!(guard_args(&["ls-remote", "team/origin", "refs/heads/a/b"]).is_ok());
+    let bad: &[&[&str]] = &[
+        &["ls-remote"],
+        &["ls-remote", "origin"],
+        &["ls-remote", "ext::sh -c id", "refs/heads/main"],
+        &["ls-remote", "https://h/x.git", "refs/heads/main"],
+        &["ls-remote", "/tmp/x.git", "refs/heads/main"],
+        &["ls-remote", "../x.git", "refs/heads/main"],
+        &["ls-remote", "", "refs/heads/main"],
+        &["ls-remote", "origin", "refs/tags/v1"],
+        &["ls-remote", "--upload-pack=x", "refs/heads/main"],
+        &["ls-remote", "origin", "refs/heads/main", "refs/heads/dev"],
+    ];
+    for args in bad {
+        let e = guard_args(args).unwrap_err();
+        assert!(e.is(Kind::UnsafeArgument), "{args:?}: {e}");
     }
 }

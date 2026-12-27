@@ -342,6 +342,7 @@ test('UQF-93: 리베이스 Skip 뒤 다음 충돌은 단계와 남은 수로 말
   spawnSync('git', ['-C', repo, 'rebase', 'main']);
   await open(page, repo);
   await opAct(page, 'skip').click({ timeout: 15000 });
+  await confirmBox(page).locator('.gc-go').click();
   await expect(note(page)).toContainText('(2/3)', { timeout: 20000 });
   await expect(note(page)).toContainText('남은 충돌 1개');
   await expect(note(page)).not.toContainText('실패');

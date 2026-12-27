@@ -102,7 +102,7 @@
 body.mobile .git-head-sep{display:none}
 /* FR-UXF-24: 모바일의 접힌 커밋 영역 — `Commit` 단추 하나만 남는다. */
 body.mobile .git-commit.folded :is(.git-commit-msg,.git-commit-amend,.git-commit-gpg,.git-commit-more,.git-commit-why,.git-preflight,.git-commit-resize){display:none}
-.git-head-remote{display:flex;gap:var(--sp-2);flex-shrink:0}
+.git-head-remote{display:flex;flex-wrap:wrap;gap:var(--sp-2);min-width:0}
 /* 머리·목록 줄의 버튼 외형은 키트다 (DESIGN_TOKENS_SRS §7.5) — 아이콘 버튼은
    `.ui-btn-icon.ui-btn-lg`(30px = 옛 `--git-btn-h`) 이고 아이콘은 키트 비율로
    파생한다 (FR-GLY-5). 붙은 쌍의 모서리는 **킷의 `.ui-split`** 이 준다
@@ -197,8 +197,8 @@ body.mobile .git-head-remote{gap:var(--sp-1)}
 .git-job-line{white-space:pre-wrap;word-break:break-all}
 /* FR-GIT-221: 성공으로 끝난 작업은 로그를 접고 바 한 줄만 남긴다. 바를 누르면
    다시 펼쳐진다 — 사라지는 것이 아니라 접히는 것이다. */
-.git-job.log-collapsed .git-job-log{display:none}
-.git-job.log-collapsed .git-job-bar{cursor:pointer}
+.git-job.log-collapsed :is(.git-job-log,.git-job-copy,.git-job-spacer){display:none}
+.git-job.log-collapsed .git-job-bar{cursor:pointer;gap:var(--sp-2)}
 
 /* ── 다이얼로그 공통 골격 (FR-GIT-171~178) ── */
 /* 흡수한 다이얼로그는 자기 클래스 접두를 유지한다 — 아래 규칙 뒤에 오는 그 블록들이

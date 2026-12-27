@@ -62,8 +62,8 @@ const GIT_HIST_ORDERS=[
 // 필터 (FR-GIT-130). 가능한 것을 git 옵션으로 내려보낸다 — 키는 질의 인자 이름이다.
 const GIT_HIST_FILTERS=[
   {key:'author',label:t('git.hist_f_author')},
-  {key:'since', label:t('git.hist_f_since')},
-  {key:'until', label:t('git.hist_f_until')},
+  {key:'since', label:t('git.hist_f_since'),date:'00:00:00'},
+  {key:'until', label:t('git.hist_f_until'),date:'23:59:59'},
   {key:'path',  label:t('git.hist_f_path')},
 ];
 const GIT_HIST_APPLY=t('git.act.hist_apply');
@@ -184,6 +184,6 @@ const GIT_DIFF_REV_ABBREV=8;
 const GIT_DIFF_REV_RANGE='..';
 
 // FR-GIT-144: detached 가 됨을 사전 경고한다. 파괴적이 아니므로 1단계 확인이다 —
-// dirty 면 그 뒤에 묶음 N 의 3선택이 이어진다 (FR-GIT-157, O14).
+// dirty 면 그 뒤에 묶음 N 의 선택이 이어진다 (FR-GIT-157, O14).
 const GIT_CHECKOUT_DETACHED_ACT='checkout_detached';
 const GIT_CHECKOUT_DETACHED_TITLE=t('git.checkout_detached_title');

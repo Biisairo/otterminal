@@ -216,3 +216,24 @@ async fn signature_sees_operation_markers() {
         "rebase-merge 를 보지 않았다"
     );
 }
+
+#[test]
+fn signature_follows_submodule_head() {
+    let dir = temp_dir();
+    let d = dir.path.as_str();
+    write_file(d, "HEAD", "ref: refs/heads/main\n");
+    let value = || read_signature(d, d).unwrap().value;
+    let bare = value();
+    for m in ["modules/sub", "modules/libs/deep"] {
+        std::fs::create_dir_all(format!("{d}/{m}/logs")).unwrap();
+        write_file(d, &format!("{m}/HEAD"), "ref: refs/heads/main\n");
+        let before = value();
+        assert_ne!(before, bare, "{m}: 서브모듈이 생긴 것을 보지 않았다");
+        write_file(d, &format!("{m}/logs/HEAD"), "one\n");
+        let one = value();
+        assert_ne!(one, before, "{m}: 첫 커밋을 보지 않았다");
+        write_file(d, &format!("{m}/logs/HEAD"), "one\ntwo\n");
+        assert_ne!(value(), one, "{m}: 다음 커밋을 보지 않았다");
+        assert_eq!(value(), value(), "{m}");
+    }
+}

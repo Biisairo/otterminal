@@ -109,7 +109,10 @@ impl WriteFake {
             return String::new();
         }
         match key {
-            "--list" => "user.name\ntester\0user.email\nt@example.com\0".to_owned(),
+            "--list" if args.iter().any(|a| a == "--null") => {
+                "user.name\ntester\0user.email\nt@example.com\0".to_owned()
+            }
+            "--list" => "remote.origin.url=/tmp/remote.git\n".to_owned(),
             "user.name" => "tester\n".to_owned(),
             "user.email" => "t@example.com\n".to_owned(),
             _ => String::new(),

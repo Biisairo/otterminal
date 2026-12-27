@@ -13,6 +13,7 @@ use otter_webserver_domain_git_core::{
 use otter_webserver_domain_git_query::{FileEntry, Status};
 use tempfile::TempDir;
 
+use crate::mark::worktree_stamp;
 use crate::store::{Cached, prune_cache};
 use crate::*;
 
@@ -699,6 +700,37 @@ fn mark_deterministic_and_sensitive() {
     ] {
         assert_ne!(one(e), r);
     }
+}
+
+#[test]
+fn worktree_stamp_follows_dirty_files() {
+    let dir = TempDir::new().unwrap();
+    let repo = dir.path().to_string_lossy().into_owned();
+    let entry = |p: &str| FileEntry {
+        path: p.into(),
+        ..FileEntry::default()
+    };
+    let mut st = Status::default();
+    std::fs::write(dir.path().join("a.txt"), "1").unwrap();
+    std::fs::write(dir.path().join("clean.txt"), "1").unwrap();
+    assert_eq!(worktree_stamp(&repo, &st), 0);
+    st.changes = vec![entry("gone.txt")];
+    assert_eq!(worktree_stamp(&repo, &st), 0);
+    st.changes = vec![entry("a.txt")];
+    let first = worktree_stamp(&repo, &st);
+    assert!(first != 0 && first == worktree_stamp(&repo, &st));
+    std::fs::write(dir.path().join("clean.txt"), "22").unwrap();
+    assert_eq!(worktree_stamp(&repo, &st), first);
+    std::fs::write(dir.path().join("a.txt"), "22").unwrap();
+    let second = worktree_stamp(&repo, &st);
+    assert_ne!(second, first);
+    let at = |worktree| {
+        mark(&Observation {
+            worktree,
+            ..Observation::default()
+        })
+    };
+    assert!(at(first) != at(second) && at(0) == GO_MARK_ZERO);
 }
 
 #[test]

@@ -22,7 +22,7 @@ function history(obsSig) {
     globals: {
       GitHistory: function GitHistory() {},
       GIT_API: { log: '/api/git/log' },
-      GIT_HIST_LOAD_FAIL: 'fail',
+      GIT_HIST_LOAD_FAIL: 'fail', GIT_HIST_FILTERS: [],
       GitConfirm: { policy: async () => null },
       gitLogLimit: () => undefined,
     },

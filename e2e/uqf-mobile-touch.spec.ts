@@ -305,7 +305,8 @@ test.describe('FR-UQF-210: 탐색기 행 길게 누르기', () => {
     await mobile(page);
     await openRepo(page, 'hold');
     const row = page.locator('.ed-tree .ed-row', { hasText: 'tracked.txt' }).first();
-    const r = (await row.boundingBox())!;
+    let r = { x: 0, y: 0, width: 0, height: 0 };
+    await expect.poll(async () => { r = (await row.boundingBox()) ?? r; return r.height }, { timeout: 15000 }).toBeGreaterThan(0);
     const cdp = await page.context().newCDPSession(page);
     const at = { x: r.x + 40, y: r.y + r.height / 2 };
     await page.evaluate(() => {
