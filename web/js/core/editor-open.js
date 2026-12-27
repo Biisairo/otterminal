@@ -87,12 +87,12 @@ class EditorOpen extends Controller {
       // 것인 이유는 dirty·내용과 같다 — 두 칸이 같은 파일을 볼 때 한쪽이 저장하면
       // **양쪽의** 표식이 함께 새것이 되어야 다음 저장이 제 발에 걸리지 않는다.
       // REPO_FIX 03 §3A-5·3A-7: `gen` 은 디스크 내용을 문서에 넣을 때마다 +1,
-      // `savedDoc` 은 저장 시점 내용(dirty 판정의 기준, FR-CMR-16), `encoding`·`bom`·
+      // `savedDoc` 은 디스크의 내용(dirty 판정의 기준, FR-CMR-16), `encoding`·`bom`·
       // `decodable` 은 읽기가 준 판별이다. `loading`·`savePromise`·`saveQueued` 는
       // 겹친 로드·저장을 한 번으로 모은다.
       d={buf:null,bufSub:null,dirty:false,stamp:'',dd:null,views:new Set(),
         gen:0,savedDoc:null,encoding:'',bom:false,decodable:true,
-        loading:null,savePromise:null,saveQueued:null,failed:null,ext:false,gone:false,readOnly:false};
+        loading:null,savePromise:null,saveQueued:null,failed:null,ext:false,gone:false,readOnly:false,disk:null,diskTok:null};
       this.app._edDocs.set(filePath,d);
     }
     return d;
@@ -278,9 +278,9 @@ class EditorOpen extends Controller {
       // "없다·볼 수 없다" 이고, 밖에서 지워진 파일의 탭은 표시만 달고 그대로 둔다
       // (FR-EXC-10·10b·10c).
       doc.edDocMark(d,{gone:!has});
-      if(!has||!d.stamp||d.stamp===now) continue;
+      if(!has||!d.stamp||(d.disk?d.disk.headers.get(FILE_STAMP_HEADER):d.stamp)===now) continue;
       // 물은 시점과 답이 온 시점 사이에 사용자가 한 글자 칠 수 있다 (FR-ELR-23).
-      if(d.dirty){doc.edDocMark(d,{ext:true});continue}
+      if(d.dirty){doc.edDocDiskSync(p);continue}
       // REPO_FIX 03 E-7.1: 뷰가 아니라 **문서**의 refresh — 첫 뷰가 무엇이든 소스가
       // 갱신되고 모든 뷰가 알림을 받는다. 시선은 칸마다 지켜진다 (FR-ELR-30).
       this.app.editor.doc.edDocRefresh(p);

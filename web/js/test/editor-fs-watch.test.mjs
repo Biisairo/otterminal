@@ -248,12 +248,12 @@ test('FR-UQF-56·57: 고치는 문서의 변경과 열린 문서의 삭제는 �
   assert.deepEqual(refreshed, []);
 });
 
-test('FR-UQF-56: 이미 표시한 문서의 변경은 다시 묻지 않는다', () => {
+test('D-UQF-6: 이미 표시한 문서가 또 바뀌면 다시 묻는다', () => {
   const { a, timers } = app();
   let asked = 0;
   a.editor.open.edPollDocStamps = () => { asked++ };
   a._edDocs.set('/r/d.txt', doc({ dirty: true, ext: true }));
   a.editor.watch._onFsChanged({ changes: [{ path: '/r/d.txt', type: 'updated' }] });
   timers.flush();
-  assert.equal(asked, 0);
+  assert.equal(asked, 1);
 });

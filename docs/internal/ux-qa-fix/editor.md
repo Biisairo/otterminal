@@ -14,7 +14,7 @@
 | FR-UQF-53 | F-editor-04 | S3 | 파일 안 찾기가 커서 자리를 무시한다 — 늘 문서 처음부터이고, Esc 뒤 커서가 찾은 자리에 없다 | 열 때 커서 뒤의 첫 일치를 현재로 잡고 화면에 보인다. Esc 로 닫을 때 현재 일치를 선택한다 | e2e `editor-uxqa` UQF-53(2건) · `editor-find-panel` | 완료 |
 | FR-UQF-54 | F-editor-05 | S3 | 읽을 수 없는 폴더를 추가하면 이유가 안 보이고 요청이 초당 4번 끝없이 나간다 | 실패하면 다음 상태 변화까지 묻지 않는다. 추가 판정에 읽기 권한을 넣고 `갱신 실패` 에 사유를 붙인다 | e2e `editor-uxqa-state` UQF-54(3건) · Rust `editor_add_refuses_unreadable_folder`·`exec_unreadable_folder_is_denied` | 완료 |
 | FR-UQF-55 | F-editor-06 | S3 | 심볼릭 링크를 탐색기와 Cmd+P 에서 열 수 없고 안내도 없다 | 대상이 파일인 링크는 연다(linkDir 로 가를 수 있다). 폴더 링크·깨진 링크는 이유를 한 줄로 보인다 | e2e `editor-uxqa-state` UQF-55 · Rust `find_files_lists_links_to_files_only`·`fs_list_link_entries` | 완료 |
-| FR-UQF-56 | F-editor-07 | S3 | 고치는 중에 밖에서 바뀐 것을 저장할 때까지 모르고, 충돌 창은 버리기와 덮어쓰기뿐이다 | 결정은 두고, 바뀐 순간 편집기 위에 `밖에서 바뀌었습니다 · 차이 보기` 한 줄을 더한다(기존 Diff 화면을 쓴다) | e2e `editor-uxqa-state` UQF-56(2건) · 단위 `editor-doc-state`·`editor-fs-watch` | 완료 |
+| FR-UQF-56 | F-editor-07 | S3 | 고치는 중에 밖에서 바뀐 것을 저장할 때까지 모르고, 충돌 창은 버리기와 덮어쓰기뿐이다 | 결정은 두고, 바뀐 순간 편집기 위에 `밖에서 바뀌었습니다 · 차이 보기` 한 줄을 더한다(기존 Diff 화면을 쓴다) | e2e `editor-uxqa-state` UQF-56(3건) · 단위 `editor-doc-state`·`editor-fs-watch` | 완료 |
 | FR-UQF-57 | F-editor-08 | S3 | 열린 파일이 밖에서 지워지거나 이름이 바뀌어도 탭에 표시가 없다 | 동작은 두고 탭에 `삭제됨` 표시만 더한다 | e2e `editor-uxqa-state` UQF-57 · 단위 `editor-doc-state` | 완료 |
 | FR-UQF-58 | F-a11y-conn-28 | S4 | 고친 편집기에서 다른 창으로 갈 때 미니맵 콘솔 오류가 난다 | 칸이 숨으면 미니맵 갱신을 멈춘다 | e2e `editor-uxqa-polish` UQF-58 | 완료 |
 | FR-UQF-59 | F-editor-10 | S4 | 파일 찾기·전체 검색 결과를 훑기 어렵다 | 경로·줄로 정렬하고 맞은 글자를 강조한다. 흐린 일치와 최근 파일을 더한다 | e2e `editor-uxqa` UQF-59 · 단위 `search-hits` · Rust `find_files_falls_back_to_scattered_letters`·`ripgrep_matches_are_ordered_by_path_and_line` | 완료 |
@@ -43,7 +43,7 @@
 | FR-UQF-52 | 못 연 까닭이 모두 `Failed to load editor` 였고, 탭을 닫았다 열어야 풀렸다. 읽을 권한이 없는 파일도 404 였다 | 까닭과 `다시 시도` 를 보인다. 없던 파일이 생기면 스스로 연다. 권한 없음은 403 `permission_denied` 다 | 편집기 고장으로 읽혔다 |
 | FR-UQF-54 | 실패하면 곧바로 다시 물었다. 읽을 수 없는 폴더도 추가됐다. git 은 `git_failed` 로만 답했다 | 실패한 물음은 다음 관측이나 입력 뒤에만 다시 한다. 읽을 수 없는 폴더는 추가할 때 막는다. `갱신 실패` 뒤에 까닭을 붙인다 | 요청이 끝없이 나갔고 까닭을 알 수 없었다 |
 | FR-UQF-55 | 링크는 선택만 됐고 이름 찾기에 나오지 않았다 | 파일을 가리키는 링크는 열리고 이름 찾기에 나온다. 폴더·깨진 링크는 까닭을 보인다 | 파일이 고장 난 것으로 보였다 |
-| FR-UQF-56 | 저장할 때까지 밖의 변경을 몰랐다 | 바뀐 순간 띠를 세우고 `차이 보기` 를 준다. 편집을 모두 되돌리면 디스크의 내용을 받는다 | 에이전트와 같은 파일을 고치는 일이 잦다. 충돌 창의 두 버튼은 사용자 결정이라 그대로 뒀다 |
+| FR-UQF-56 | 저장할 때까지 밖의 변경을 몰랐다 | 바뀐 순간 띠를 세우고 `차이 보기` 를 준다. 편집을 모두 되돌려도 디스크와 다르면 수정 상태로 남고, 같아지면 풀린다(D-UQF-6) | 에이전트와 같은 파일을 고치는 일이 잦다. 충돌 창의 두 버튼은 사용자 결정이라 그대로 뒀다 |
 | FR-UQF-57 | 지워진 파일의 탭이 멀쩡해 보였다 | 이름 뒤에 `(삭제됨)` 을 단다. 저장하면 새로 만드는 동작은 그대로다 | 없는 파일을 보는 줄 몰랐다 |
 | FR-UQF-62 | 쓰기 실패가 모두 `write failed` 였다. `edit` 는 폴더와 `:줄` 도 `파일 없음` 이라 했다 | 권한·이름 길이·공간·폴더 없음을 코드로 가르고 다음에 할 일을 말한다. `edit a.txt:12:5` 는 그 줄로 연다 | NFR-UQF-3 |
 | FR-UQF-61 | 후보 목록이 떠 있을 때 Esc 를 누르면 대화상자가 닫혔다 | 첫 Esc 는 목록만 닫고, 다음 Esc 가 대화상자를 닫는다 | 치던 경로를 잃었다 |

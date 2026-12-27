@@ -186,17 +186,40 @@ test.describe('FR-UQF-56·57 — 밖에서 바뀌거나 지워진 파일', () =>
     await expect(externBar(page)).toHaveCount(0);
   });
 
-  test('UQF-56: 되돌려 편집이 없어지면 디스크의 내용을 받는다', async ({ page, request }) => {
+  test('UQF-56: 되돌려도 디스크와 다르면 수정 상태로 남고, 편집을 되살릴 수 있다', async ({ page, request }) => {
     const root = await enter(page, request, 'undo', { 'c.txt': 'base\n' });
     const f = join(root, 'c.txt');
     await openFile(page, f);
     await typeAtStart(page, 'X');
     writeFileSync(f, 'NEWDISK\n');
     await expect(externBar(page)).toBeVisible({ timeout: 15000 });
+    await expect(externBar(page).locator('button')).toHaveCount(1);
     await content(page).click();
     await page.keyboard.press('ControlOrMeta+KeyZ');
-    await expect(content(page)).toContainText('NEWDISK', { timeout: 15000 });
+    await expect(content(page)).toHaveText('base');
+    await expect(tabLabel(page, 'c.txt')).toContainText('●');
+    await expect(externBar(page)).toBeVisible();
+    await page.keyboard.press('Control+KeyY');
+    await expect(content(page)).toHaveText('Xbase');
+    await page.keyboard.press('ControlOrMeta+KeyS');
+    await page.locator('.fe-conflict-cancel').click();
+    expect(readFileSync(f, 'utf8')).toBe('NEWDISK\n');
+  });
+
+  test('UQF-56: 편집한 내용이 디스크와 같아지면 수정 상태가 풀리고 저장이 충돌하지 않는다', async ({ page, request }) => {
+    const root = await enter(page, request, 'same', { 'c.txt': 'base\n' });
+    const f = join(root, 'c.txt');
+    await openFile(page, f);
+    await typeAtStart(page, 'X');
+    writeFileSync(f, 'XYbase\n');
+    await expect(externBar(page)).toBeVisible({ timeout: 15000 });
+    await page.keyboard.type('Y');
+    await expect(tabLabel(page, 'c.txt')).not.toContainText('●');
     await expect(externBar(page)).toHaveCount(0);
+    await page.keyboard.type('Z');
+    await page.keyboard.press('ControlOrMeta+KeyS');
+    await expect.poll(() => readFileSync(f, 'utf8')).toBe('XYZbase\n');
+    await expect(page.locator('.fe-conflict')).toHaveCount(0);
   });
 
   test('UQF-57: 지워지거나 이름이 바뀌면 탭이 말하고, 돌아오면 지운다', async ({ page, request }) => {

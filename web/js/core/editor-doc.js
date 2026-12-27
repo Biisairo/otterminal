@@ -50,6 +50,7 @@ class EditorDoc extends Controller {
     if(!h) return;
     d.stamp=h.get(FILE_STAMP_HEADER)||'';
     d.readOnly=h.get('X-File-Read-Only')==='1';
+    d.disk=null;
     this.edDocMark(d,{ext:false,gone:false});
     const enc=h.get('X-File-Encoding');
     if(enc){
@@ -112,6 +113,22 @@ class EditorDoc extends Controller {
     }).catch(e=>{console.error('[edDoc] refresh error:',e);return false});
   }
 
+  async edDocDiskSync(filePath){
+    const d=this.edDocAt(filePath);
+    if(!d||!d.buf||d.savePromise) return false;
+    const {gen,buf,stamp}=d, tok=d.diskTok={};
+    const r=await this._edDocRead(filePath,d.encoding);
+    if(this.edDocAt(filePath)!==d||d.diskTok!==tok||d.savePromise) return false;
+    if(d.gen!==gen||d.buf!==buf||d.stamp!==stamp) return false;
+    if(r.status===404) this.edDocMark(d,{gone:true});
+    if(!r.ok) return false;
+    d.disk=r;
+    d.savedDoc=EdBuffer.textOf(r.text);
+    this.edDocDirtySync(d);
+    this.edDocMark(d,{ext:!!d.disk});
+    return true;
+  }
+
   // 디스크 내용을 문서에 넣는다. 내용이 같으면 버퍼가 넣지 않는다 — 넣으면 커서와
   // undo 를 버린다(FR-LSP-26b). 칸마다의 시선(커서·스크롤)은 버퍼가 남긴다(FR-ELR-30·31).
   // FR-ELR-36: 저장 기준을 먼저 맞춘다 — 버퍼의 알림이 dirty 를 잴 때 옛 기준이면 잠깐 dirty 가 된다.
@@ -133,17 +150,17 @@ class EditorDoc extends Controller {
   }
 
   /**
-   * §3A-7 (E-6.3) · CODEMIRROR_MIGRATION_SRS FR-CMR-16: dirty = 지금 내용 ≠ 저장 시점 내용.
-   * undo 로 되돌리면 dirty 가 풀린다. 바뀌었으면 그 문서의 모든 뷰 라벨을 고친다.
+   * §3A-7 (E-6.3) · CODEMIRROR_MIGRATION_SRS FR-CMR-16: dirty = 지금 내용 ≠ 디스크의 내용(D-UQF-6).
+   * undo 로 되돌려도 디스크와 다르면 dirty 다. 바뀌었으면 그 문서의 모든 뷰 라벨을 고친다.
    */
   edDocDirtySync(d){
     const now=!!(d.buf&&!d.buf.doc.eq(d.savedDoc));
-    if(now===d.dirty) return;
-    d.dirty=now;
-    for(const v of d.views) if(v&&v._updateTabLabel) v._updateTabLabel();
-    this.app.mobile.nav.mSaveSync();
-    const [v]=d.views;
-    if(!now&&d.ext&&v) this.edDocRefresh(v.filePath);
+    if(now!==d.dirty){
+      d.dirty=now;
+      for(const v of d.views) if(v&&v._updateTabLabel) v._updateTabLabel();
+      this.app.mobile.nav.mSaveSync();
+    }
+    if(!now&&d.disk) this._edDocReplace(d,d.disk);
   }
 
   /**
@@ -255,6 +272,7 @@ class EditorDoc extends Controller {
       // 저장 중 문서가 옮겨지거나 해제됐으면 그 문서에 적용하지 않는다(03 §3A-5).
       if(this.edDocAt(filePath)===d){
         d.stamp=(r.data&&r.data.stamp)||'';
+        d.disk=null;
         this.edDocMark(d,{ext:false,gone:false});
         // X-e: 방금 쓴 바이트의 답이다 — 변환 뒤 메뉴가 낡지 않는다.
         if(r.data&&r.data.actions) d.actions=r.data.actions;

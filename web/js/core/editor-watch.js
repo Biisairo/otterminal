@@ -104,7 +104,7 @@ class EditorWatch extends Controller {
     // PERF 3.5.3: 모든 뷰가 잠든 문서는 깰 때 stamp 로 맞춘다.
     if(!d||this.app.editor.open.edDocAsleep(d)) return;
     if(!d.buf){ if(d.failed) this.app.editor.doc.edDocRetry(d); return }
-    if(d.dirty){ if(!d.ext||d.gone) this._edDocAsk(); return }
+    if(d.dirty){ this._edDocAsk(); return }
     const q=this._edDocReloads||(this._edDocReloads=new Map());
     const n=q.get(p)||0;
     if(n>=EDITOR_DOC_RELOAD_QUEUE) return;
