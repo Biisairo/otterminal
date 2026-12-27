@@ -5,7 +5,7 @@
   display:flex;align-items:center;gap:var(--sp-1);
   padding:var(--sp-1) var(--sp-5);flex-shrink:0;
   background:var(--sidebar-bg);border-top:1px solid var(--border-strong);
-  font-size:var(--fs-sm);color:var(--text-muted);min-height:22px;
+  font-size:var(--fs-sm);color:var(--text-muted);min-height:calc(22px * var(--chrome-scale));
 }
 /* FR-LAY-4: 죽은 규칙이었다 — 이 클래스를 붙이는 자리가 하나도 없다. 지웠다. */
 /* FR-SBR-2: 눌리지 않는다. 폭이 모자라면 줄을 넘길 일이지 글자를 겹칠 일이 아니다.
@@ -19,14 +19,14 @@
 
    점(`.sb-dot`)은 글자가 아니므로 이 정렬에서 빠진다 — 밑선에 맞추면 원이
    글줄 위로 떠오른다. 제 상자의 중심으로 선다. */
-.sb-item{display:flex;align-items:baseline;gap:var(--sp-2);padding:0 var(--sp-3);line-height:16px;
+.sb-item{display:flex;align-items:baseline;gap:var(--sp-2);padding:0 var(--sp-3);line-height:calc(16px * var(--chrome-scale));
   flex-shrink:0;max-width:100%;white-space:nowrap;margin-left:-1px}
 .sb-item+.sb-item{border-left:1px solid var(--border-weak)}
 .sb-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;align-self:center}
 /* UPDATE_NOTICE_SRS FR-UPD-9: 새 판 배지. 지표들 오른쪽 끝에 홀로 선다 —
    `.sb-item` 의 구분선 규약에 끼면 없을 때 빈 칸이 남는다. `hidden` 이 기본이며
    보일 때만 자리를 차지한다. */
-.sb-update{margin-left:auto;flex-shrink:0;padding:0 var(--sp-4);line-height:16px;white-space:nowrap;
+.sb-update{margin-left:auto;flex-shrink:0;padding:0 var(--sp-4);line-height:calc(16px * var(--chrome-scale));white-space:nowrap;
   border-radius:var(--radius-sm);background:var(--term-green);color:var(--sidebar-bg);
   font-weight:600;text-decoration:none;cursor:pointer}
 .sb-update:hover{filter:brightness(1.1)}
@@ -53,7 +53,7 @@
 .sbs-row span{color:var(--text);font-size:var(--fs-md)}
 .sbs-row>span{flex:1 1 auto;min-width:0;line-height:1.5;overflow-wrap:anywhere}
 .sbs-row>:not(span){flex:0 0 auto}
-.sbs-select{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-3);outline:none;font-family:inherit}
+.sbs-select{background-color:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-8) var(--sp-1) var(--sp-3);outline:none;font-family:inherit}
 .sbs-select:focus{border-color:var(--accent)}
 .sbs-select:focus-visible{outline:1px solid var(--focus-ring);outline-offset:1px}
 

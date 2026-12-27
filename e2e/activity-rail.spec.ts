@@ -13,7 +13,14 @@ const panel = (page: Page) => page.locator('#agents-panel');
 const width = (page: Page) =>
   page.evaluate(() => Math.round(document.getElementById('agents-panel')!.getBoundingClientRect().width));
 const railW = (page: Page) =>
-  page.evaluate(() => Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb-rail-w'))));
+  page.evaluate(() => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:absolute;width:var(--sb-rail-w)';
+    document.body.appendChild(el);
+    const w = Math.round(el.getBoundingClientRect().width);
+    el.remove();
+    return w;
+  });
 
 async function setActivity(page: Page, toolId: string, state: string, tool: string, detail: string) {
   return page.evaluate(async (a) => {

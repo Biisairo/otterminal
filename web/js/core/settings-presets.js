@@ -121,6 +121,7 @@ class PresetsSection extends SettingsSection {
       el.firstChild.textContent=t('presets.empty');
       return;
     }
+    el.appendChild(domEl('div','ds-hint',t('presets.rename_hint')));
     layoutPresets.forEach((p,i)=>{
       const item=document.createElement('div');item.className='preset-item';item.dataset.idx=i;
       if(i===defaultPreset)item.style.borderColor='var(--accent)';

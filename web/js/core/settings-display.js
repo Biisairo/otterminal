@@ -108,9 +108,10 @@ class DisplaySection extends SettingsSection {
     if(dsBp){
       dsBp.value=app.mobileBreakpoint;
       this.listen(dsBp,'change',()=>{
-        let v=parseInt(dsBp.value,10);
-        if(!(v>=320&&v<=2000)){v=768;dsBp.value=v}
-        app.mobileBreakpoint=v;
+        const v=parseInt(dsBp.value,10);
+        if(Number.isNaN(v)) PrefStore.session.remove(STORE_KEYS.mobileBreakpoint);
+        else app.mobileBreakpoint=Math.min(Math.max(v,Number(dsBp.min)),Number(dsBp.max));
+        dsBp.value=app.mobileBreakpoint;
         app.render();
       });
     }

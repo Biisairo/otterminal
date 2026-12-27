@@ -936,12 +936,13 @@
         <div class="display-settings">
           <div class="ds-row">
             <span data-i18n="html.bk_export"></span>
-            <button type="button" class="ds-toggle ui-btn" id="bk-export" title="Export settings and workspace to a file" data-i18n-title="html.bk_export_title" data-i18n="html.bk_export_btn"></button>
+            <button type="button" class="ds-toggle ui-btn" id="bk-export" title="Export settings to a file" data-i18n-title="html.bk_export_title" data-i18n="html.bk_export_btn"></button>
           </div>
           <div class="ds-hint" data-i18n="html.bk_export_hint"></div>
+          <div class="ds-hint" id="bk-left-out"></div>
           <div class="ds-row">
             <span data-i18n="html.bk_import"></span>
-            <button type="button" class="ds-toggle ui-btn" id="bk-import" title="Import settings and workspace from a file" data-i18n-title="html.bk_import_title" data-i18n="html.bk_import_btn"></button>
+            <button type="button" class="ds-toggle ui-btn" id="bk-import" title="Import settings from a file" data-i18n-title="html.bk_import_title" data-i18n="html.bk_import_btn"></button>
           </div>
           <div class="ds-hint" data-i18n-html="html.bk_import_hint"></div>
           <input type="file" id="bk-file" accept="application/json,.json" hidden>
@@ -969,7 +970,7 @@
           <div class="ds-sep"></div>
           <div class="ds-row">
             <span data-i18n="html.bk_reset"></span>
-            <button type="button" class="ds-toggle ui-btn bk-danger" id="bk-reset" title="Reset every setting in this window to its default" data-i18n-title="html.bk_reset_title" data-i18n="html.bk_reset_btn"></button>
+            <button type="button" class="ds-toggle ui-btn bk-danger" id="bk-reset" title="Reset the exported settings to their defaults" data-i18n-title="html.bk_reset_title" data-i18n="html.bk_reset_btn"></button>
           </div>
           <div class="ds-hint" data-i18n-html="html.bk_reset_hint"></div>
           <div class="bk-confirm" id="bk-reset-confirm" hidden>

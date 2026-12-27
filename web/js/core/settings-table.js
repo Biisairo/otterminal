@@ -87,8 +87,10 @@ const SETTINGS_ACCESS={
   // FONT_SIZE_SETTING_SRS FR-FSS-3·9: 배율 하나가 CSS 토큰과 편집기 둘 다에 간다.
   // 터미널은 여기 없다 — 그것이 이 스펙의 요점이다 (FR-FSS-17).
   uiFontSize:{get:()=>uiFontSize,set(v){
+    const was=uiFontSizeNow();
     uiFontSize=clampSetting('uiFontSize',v);
     applyUiFontScale();
+    if(was!==uiFontSizeNow()) this.layout?.dock._dockRefit();
     if(this.settings.apply._edApplyFontSize) this.settings.apply._edApplyFontSize();
   }},
   uiFontFamily:{get:()=>uiFontFamily,set(v){

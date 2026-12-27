@@ -184,7 +184,7 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/workspace/revisions` | 되돌릴 수 있는 세대 목록. `{rev, generations:[{gen,bytes,modified}]}` |
+| GET | `/api/workspace/revisions` | 되돌릴 수 있는 세대 목록. `{rev, generations:[{gen,bytes,modified,windows?,tabs?}]}`. `windows`·`tabs` 는 그 판의 창·탭 수이고, 읽지 못한 판에는 없다 |
 | POST | `/api/workspace/revert` | `{gen}` 세대를 현재 판으로 올린다. 직전 판이 세대 사슬의 맨 앞으로 들어가므로 **되돌리기도 되돌릴 수 있다**. 범위 밖이면 400, 그 세대가 없으면 404, 깨졌으면 409 |
 
 ### 파일·탐색

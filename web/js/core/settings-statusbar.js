@@ -32,7 +32,7 @@ class StatusbarSection extends SettingsSection {
     const app=this.app;
     this._sw=new Map();
     for(const[k,v]of Object.entries(STATUS_ITEMS)){
-      const row=document.createElement('div');row.className='sbs-row';row.dataset.item=k;
+      const row=document.createElement('label');row.className='sbs-row';row.dataset.item=k;
       const label=document.createElement('span');label.textContent=v.label;
       // FR-CMP-20·21: 알약은 킷의 것이다. 종전에는 입력을 숨기고(`opacity:0`)
       // 형제 `<span class="slider">` 가 알약을 그렸다 — 그 대역이 있으면 킷의

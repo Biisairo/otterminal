@@ -534,6 +534,23 @@ test('8d: BackupSection — 파일 이름·저장된 키만 담기·봉투 검�
   assert.deepEqual(plain(s._bkParse('{"kind":"otterminal-settings","version":1,"server":{"a":1}}').env.server), { a: 1 });
 });
 
+test('FR-UQF-149: 창 배치 판은 현지·상대 시각과 창·탭 수로 적고, 모르는 것은 그렇게 적는다', () => {
+  const { ctx } = setup({}, {});
+  ctx.t = (k, p) => k + (p ? JSON.stringify(p) : '');
+  Object.assign(ctx, { I18N: { locale: 'ko' }, MS_PER_SEC: 1000 });
+  const s = new ctx.BackupSection(fakeApp([]));
+  const at = Date.parse('2026-01-02T03:04:05Z');
+  assert.equal(s._bkAgo(at, at + 59_000), '지금');
+  assert.equal(s._bkAgo(at, at + 60_000), '1분 전');
+  assert.equal(s._bkAgo(at, at + 2 * 3600_000), '2시간 전');
+  assert.equal(s._bkAgo(at, at + 24 * 3600_000), '어제');
+  assert.equal(s._bkAgo(at + 5000, at), '지금');
+  const known = s._bkRevText({ gen: 1, modified: '2026-01-02T03:04:05Z', windows: 2, tabs: 0 });
+  assert.equal(known.when, new Date(at).toLocaleString('ko'));
+  assert.equal(known.size, 'backup.rev_size{"windows":2,"tabs":0}');
+  assert.deepEqual(plain(s._bkRevText({ gen: 3, modified: '' })), { when: 'backup.gen{"gen":3}', ago: '', size: 'backup.rev_unread' });
+});
+
 // ── TC-FES-4 SettingsController (8e) ─────────────────────────────────────
 
 /**

@@ -22,6 +22,16 @@ function settingsItemGroups(panel){
   return out;
 }
 
+function settingsQueries(q){
+  const out=[q];
+  for(const group of t('settings.search_alias').split('|')){
+    const words=group.split(',');
+    const own=words.filter(w=>q.includes(w)).sort((a,b)=>b.length-a.length)[0];
+    if(own) out.push(...words.filter(w=>w!==own).map(w=>q.replace(own,w)));
+  }
+  return out;
+}
+
 class SettingsSearch {
   constructor(app,view){
     this.app=app;
@@ -56,14 +66,16 @@ class SettingsSearch {
     this._clear();
     if(!q){ this._asked.clear(); this.view.showPanel(this.view.current()); return }
     this.box.dataset.search='1';
+    const qs=settingsQueries(q);
+    const has=text=>qs.some(x=>text.includes(x));
     const ranges=[];
     let hits=0;
     for(const tab of this.view.tabs()){
       const pn=document.getElementById('panel-'+tab.dataset.tab);
       if(!pn) continue;
       const name=(tab.textContent||'').trim();
-      const whole=(name+' '+(tab.title||'')).toLowerCase().includes(q);
-      const hit=whole?[]:settingsItemGroups(pn).filter(g=>g.text.includes(q));
+      const whole=has((name+' '+(tab.title||'')).toLowerCase());
+      const hit=whole?[]:settingsItemGroups(pn).filter(g=>has(g.text));
       pn.hidden=!whole&&!hit.length;
       if(pn.hidden) continue;
       hits++;
@@ -72,7 +84,7 @@ class SettingsSearch {
       pn.classList.toggle('sts-wait',waiting);
       const head=this._head(pn,waiting?t('settings.search_reading',{name}):name);
       if(!whole) this._narrow(pn,hit);
-      for(const el of [head,...hit.flatMap(g=>g.els)]) ranges.push(...this._ranges(el,q));
+      for(const el of [head,...hit.flatMap(g=>g.els)]) for(const x of qs) ranges.push(...this._ranges(el,x));
     }
     this.empty.hidden=!!hits;
     if(window.CSS&&CSS.highlights) CSS.highlights.set(SETTINGS_SEARCH_HL,new Highlight(...ranges));

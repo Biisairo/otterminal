@@ -14,7 +14,7 @@
 
 :root{
   /* FR-PNT-5: 머리 높이 = 상단바 높이(`#topbar` 32px, 아래 경계 포함). 둘의 아래 선이 맞는다. */
-  --panel-head-h:32px;
+  --panel-head-h:calc(32px * var(--chrome-scale));
 }
 
 /* FR-PNT-1·2: 머리는 몸통 스크롤 밖이다. 스크롤 컨테이너 안에 놓인 패널(메인 패널)에서도 움직이지 않게 위에 붙인다. */

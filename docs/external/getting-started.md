@@ -488,7 +488,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | 자리 | 무엇 | 옮겨지나 |
 |---|---|---|
 | `workspace.json` | 창·칸·탭의 배치 | ✅ `backup` 이 담습니다 |
-| `settings.json` | 테마(메인색 포함)·단축키·상태바·레이아웃 프리셋·모바일 키바 | ✅ |
+| `settings.json` | 테마(테마색 포함)·단축키·상태바·레이아웃 프리셋·모바일 키바 | ✅ |
 | `access.json` | 접속 허용 목록 | ✅ |
 | `lsp-paths.json` | 언어 서버 실행 파일 경로 (설정 ▸ 코드) | ✅ |
 | `todos.json` | 에이전트마다의 할 일 목록 | ✅ |
