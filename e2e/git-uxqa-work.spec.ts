@@ -782,6 +782,6 @@ test.describe('FR-UQF-91 — 저장하지 않은 편집이 있는 파일의 되�
     await expect(row(page, 'working', 'f.txt')).toBeVisible({ timeout: 15000 });
     await clickRowAct(page, row(page, 'working', 'f.txt'), 'discard');
     await expect(confirmBox(page)).toBeVisible({ timeout: 10000 });
-    await expect(check(page)).toBeHidden();
+    await expect(check(page)).toHaveCount(0);
   });
 });

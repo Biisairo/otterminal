@@ -3273,7 +3273,7 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
-  "minHeight": "0px"
+  "minHeight": "120px"
  },
  "git:changes|div.git-files.ui-scroll-sm": {
   "display": "block",
@@ -6126,7 +6126,7 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
-  "minHeight": "0px"
+  "minHeight": "120px"
  },
  "git:diff|div.git-files.ui-scroll-sm": {
   "display": "block",
@@ -9114,7 +9114,7 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
-  "minHeight": "0px"
+  "minHeight": "120px"
  },
  "git:history|div.git-files.ui-scroll-sm": {
   "display": "block",
@@ -12276,7 +12276,7 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
-  "minHeight": "0px"
+  "minHeight": "120px"
  },
  "git:branches|div.git-files.ui-scroll-sm": {
   "display": "block",
@@ -15414,7 +15414,7 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
-  "minHeight": "0px"
+  "minHeight": "120px"
  },
  "git:stash|div.git-files.ui-scroll-sm": {
   "display": "block",
@@ -18309,7 +18309,7 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
-  "minHeight": "0px"
+  "minHeight": "120px"
  },
  "git:console|div.git-files.ui-scroll-sm": {
   "display": "block",
@@ -21153,7 +21153,7 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
-  "minHeight": "0px"
+  "minHeight": "120px"
  },
  "git:worktrees|div.git-files.ui-scroll-sm": {
   "display": "block",
@@ -24072,7 +24072,7 @@
   "position": "static",
   "inset": "auto auto auto auto",
   "flexDirection": "row",
-  "minHeight": "0px"
+  "minHeight": "120px"
  },
  "git:submodules|div.git-files.ui-scroll-sm": {
   "display": "block",
