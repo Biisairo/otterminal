@@ -282,6 +282,7 @@ body.mobile #sb-tabs{display:none}
 /* FR-MUX-77: Repo 세그먼트 — 칸 순회 자리에 선다. 지금 자리는 글자색과 밑줄로만 말한다. */
 body.mobile .m-repo-seg.mobile-only:not([hidden]){display:inline-flex !important}
 .m-repo-seg{align-items:stretch;flex:0 0 auto}
+body.mobile #m-save-btn{flex:0 0 auto;min-width:var(--touch-min);padding:0 var(--sp-3)}
 /* 412px 에 창 이름과 세그먼트가 함께 서지 못한다(실측: Editor 칸이 잘렸다). 세그먼트가 서 있으면 창 이름을 감춘다 —
    저장소 이름은 Changes 머리(`.git-head-repo`)와 편집기 탭이 말한다. */
 body.mobile #topbar:has(>.m-repo-seg:not([hidden])) #window-name{display:none}

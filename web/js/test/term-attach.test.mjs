@@ -154,6 +154,7 @@ test('V-TMA-6: 끊긴 탭이면 보류함에 담기고 저절로 나가지 않�
   const { ctx, p } = pane();
   delete p._userInput;
   p.term.hasSelection = () => false;
+  p.term.scrollToBottom = () => {};
   p._sock.everOpen = true;
   p._sock.live = false;
   const sent = [];

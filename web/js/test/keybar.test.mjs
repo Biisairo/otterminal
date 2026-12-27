@@ -9,7 +9,7 @@ import { CONSTANTS, load, plain } from './harness.mjs';
  */
 const ctx = () => load(['core/i18n.js', 'i18n/ko.js', ...CONSTANTS, 'core/keybar.js'], {
   expose: ['MKB_KEYS', 'keybarResolve', 'keybarRows', 'keybarReset', 'keybarMove', 'keybarToggle',
-    'mkbComboBytes', 'mkbComboLabel', 'mkbComboName', 'mkbMacroValid', 'keybarEditMacro'],
+    'mkbComboBytes', 'mkbComboLabel', 'mkbComboName', 'mkbMacroValid', 'keybarEditMacro', 'mkbCursorBytes'],
 });
 
 const DEFAULT_IDS = ['esc', 'tab', 'enter', 'ctrl', 'ctrlc', 'alt', 'up', 'down', 'left', 'right',
@@ -164,4 +164,18 @@ test('TC-UXF-93: 라벨 기본값과 길게 누르면 뜨는 이름', () => {
   assert.equal(c.mkbComboLabel(m('space', { ctrl: true, alt: true, shift: true })), '^⌥⇧Space');
   assert.equal(c.mkbComboName(m('up', { ctrl: true, shift: true })), 'Macro: Ctrl+Shift+Up');
   assert.equal(c.mkbComboName(m('pgdn', { alt: true })), 'Macro: Alt+PageDown');
+});
+
+test('FR-UQF-208·218: 커서 키는 응용 커서 모드와 수식을 따른다', () => {
+  const { mkbCursorBytes: f } = ctx();
+  const none = {}, ctrl = { ctrl: true }, alt = { alt: 'lock' }, both = { ctrl: 'lock', alt: true };
+  assert.equal(f('up', none, false), '\x1b[A');
+  assert.equal(f('up', none, true), '\x1bOA');
+  assert.equal(f('end', none, true), '\x1bOF');
+  assert.equal(f('left', ctrl, true), '\x1b[1;5D');
+  assert.equal(f('home', both, false), '\x1b[1;7H');
+  assert.equal(f('left', alt, false), '\x1bb');
+  assert.equal(f('right', alt, false), '\x1bf');
+  assert.equal(f('up', alt, false), '\x1b[1;3A');
+  for (const id of ['pgup', 'esc', 'slash', undefined]) assert.equal(f(id, ctrl, true), '');
 });

@@ -53,7 +53,7 @@ test.describe('7묶음 — 상태바 줄 없애기 (FR-UXF-90~92)', () => {
     const dot = page.locator('#topbar .m-conn-dot');
     await expect(dot).toBeVisible();
     await expect(dot).toHaveClass(/\bok\b/, { timeout: 15000 });
-    await expect(dot).toHaveAttribute('aria-label', 'Connected');
+    await expect(dot).toHaveAttribute('aria-label', '연결됨');
     // 점은 창 이름 바로 앞이다.
     expect(await page.evaluate(() => document.getElementById('window-name')!.previousElementSibling!.classList.contains('m-conn-dot'))).toBe(true);
     // 상태바 cwd 항목(감춰져도 DOM 에 있다)과 같은 축약이다.

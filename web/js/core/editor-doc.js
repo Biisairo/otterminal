@@ -123,6 +123,7 @@ class EditorDoc extends Controller {
     if(now===d.dirty) return;
     d.dirty=now;
     for(const v of d.views) if(v&&v._updateTabLabel) v._updateTabLabel();
+    this.app.mobile.nav.mSaveSync();
   }
 
   /**

@@ -14,7 +14,7 @@
 class MobileShell extends Controller {
   constructor(app){
     super(app);
-    this.nav={actSheetLeave(){}, mobileActSync(){}, mBarSync(){}, mobileRepoSegSync(){}};
+    this.nav={actSheetLeave(){}, mobileActSync(){}, mBarSync(){}, mobileRepoSegSync(){}, mSaveSync(){}};
     const shell=this;
     this.sheets={
       mobileChromeSync(){},

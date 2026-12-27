@@ -191,7 +191,7 @@ class MobileController extends MobileShell {
     const dot=document.querySelector('#topbar .m-conn-dot');
     if(dot){
       dot.classList.toggle('ok',ok);dot.classList.toggle('err',!ok);
-      dot.title=ok?'Connected':'Disconnected';dot.setAttribute('aria-label',dot.title);
+      dot.title=t(ok?'statusbar.connected':'statusbar.disconnected');dot.setAttribute('aria-label',dot.title);
     }
     const name=document.getElementById('window-name');
     if(name) name.title=this.app.statusbar._shortCwd(this.app.cwd||'~');
@@ -207,11 +207,22 @@ class MobileController extends MobileShell {
 
   // FR-MTI-15~17: sticky 수식은 TerminalTool 한 곳에서 읽는다 — 키바 경로와
   // 키보드 경로가 서로 다른 수식을 쓰면 어느 쪽도 신뢰할 수 없다.
-  _mkbSend(s){
+  _mkbSend(k){
     const p=this.app.tool.search.focusedTerminal();
     if(!p) return;
     if(p.term) ErrorLog.quiet('focus',()=>p.term.focus());
-    p._userInput(p._applyStickyMods(s));
+    const cursor=mkbCursorBytes(k.id,this.app.modKbd,!!(p.term&&p.term.modes.applicationCursorKeysMode));
+    const s=p._applyStickyMods(k.send);
+    this._mkbInput(p,cursor||s);
+  }
+
+  _mkbInput(p,s){
+    if(!p._imeBusy()){ p._userInput(s); return }
+    p._imePush({t:'raw',v:s});
+    if(!p._imeOpen) return;
+    const ta=p._kbTextarea();
+    ta.blur();
+    ta.focus();
   }
 
   _mkbShowTip(text, btn){
@@ -219,7 +230,8 @@ class MobileController extends MobileShell {
     if(!tip){tip=document.createElement('div');tip.id='mkb-tip';document.body.appendChild(tip)}
     tip.textContent=text;
     const r=btn.getBoundingClientRect();
-    tip.style.left=(r.left+r.width/2)+'px';
+    const half=tip.offsetWidth/2+MKB_TIP_EDGE_PX;
+    tip.style.left=Math.max(half,Math.min(window.innerWidth-half,r.left+r.width/2))+'px';
     tip.style.top=(r.top-8)+'px';
   }
 
@@ -255,7 +267,7 @@ class MobileController extends MobileShell {
       if(!p) return;
       if(p.term) ErrorLog.quiet('focus',()=>p.term.focus());
       // UX_BATCH11_SRS FR-TCP-9: 선택이 있으면 `^C` 는 복사다 — 사용자 입력의 한 자리를 지난다.
-      p._userInput(k.raw);
+      this._mkbInput(p,k.raw);
       return;
     }
     if(k.mod){
@@ -267,7 +279,7 @@ class MobileController extends MobileShell {
       else{this.app.modKbd[k.mod]=cur?false:true}
       this.mkbRefresh();
     }else{
-      this._mkbSend(k.send);
+      this._mkbSend(k);
     }
   }
 
