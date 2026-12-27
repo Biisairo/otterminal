@@ -1596,7 +1596,7 @@ fn notify_posts_and_sanitizes() {
     assert_eq!(sanitize_notify_label(&"x".repeat(80)), "x".repeat(64));
     assert_eq!(
         sanitize_notify_label(&format!("{}가", "x".repeat(63))),
-        format!("{}\u{FFFD}", "x".repeat(63))
+        "x".repeat(63)
     );
 }
 

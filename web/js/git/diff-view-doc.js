@@ -34,7 +34,9 @@ Object.assign(GitDiffView.prototype, {
     let dv=this._dv;
     if(!dv||dv.filePath!==abs){
       dv=this._docViewOf(abs);
-      window.app.editor.open.edDoc(abs).views.add(dv);
+      const {open,doc}=window.app.editor, d=open.edDoc(abs), slept=open.edDocAsleep(d);
+      d.views.add(dv);
+      if(slept) await doc.edDocRefresh(abs);
     }
     const buf=await window.app.editor.doc.edDocLoad(abs).catch(e=>{
       console.error('[GitDiffView] doc load failed:',e); return null;

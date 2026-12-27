@@ -69,7 +69,7 @@ pub(crate) fn sanitize_notify_label(s: &str) -> String {
     if s.len() <= 64 {
         return s;
     }
-    go_string_bytes(&s.as_bytes()[..64])
+    s[..s.floor_char_boundary(64)].to_owned()
 }
 
 /// Go 문자열(임의 바이트)을 JSON 으로 낼 때처럼, 잘못된 UTF-8 바이트를 하나씩 U+FFFD 로 바꾼다.

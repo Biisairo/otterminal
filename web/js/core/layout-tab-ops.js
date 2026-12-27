@@ -203,7 +203,11 @@ class LayoutTabOps extends Controller {
     if(!s) return;
     const pn=findPane(s.layout,rid); if(!pn) return;
     if(this.app.popout?.paneOut(rid)&&this.app.popout.handTab({win:s,pane:pn,tab:{id:tid}})) return;
-    if(this.app.slot.paneTab(pn,i)===tid && this.app.focused===rid){this.app.focus.setFocusState(rid, s); return}
+    if(this.app.slot.paneTab(pn,i)===tid && this.app.focused===rid){
+      this.app.focus.setFocusState(rid, s);
+      this.app.renderer._refocus();
+      return;
+    }
     this.app.slot.paneTabSet(pn,tid,i); this.app.focus.setFocusState(rid, s);
     this.app.wsSave.save(); this.app.render();
   }

@@ -337,7 +337,7 @@ class GitFiles extends GitPart {
       // 않는다**(실측). tracked 만일 때 붙여도 경로가 정확한 파일 이름이라
       // 대상이 넓어지지 않는다.
       hint:{
-        note:(items!==picked?t('git.discard_skip_sub',{paths:off.join(', ')})+' ':'')+
+        note:(items.length<picked.length?t('git.discard_skip_sub',{paths:off.join(', ')})+' ':'')+
           (untracked.length?GIT_DISCARD_NOTE_DEL:'')+(long?GIT_DISCARD_NOTE_ALL:GIT_DISCARD_NOTE),
         command:long?GIT_DISCARD_CMD:command,
       },
