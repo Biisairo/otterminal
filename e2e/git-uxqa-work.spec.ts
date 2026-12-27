@@ -1,0 +1,399 @@
+import { execFileSync } from 'child_process';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { join } from 'path';
+
+import { Page } from '@playwright/test';
+
+import { test, expect, waitForInit, openGit as fxOpenGit, openGitTab, rmTree } from './fixtures';
+import { TMP, realPath, cssPath } from './osenv';
+
+const dirs: string[] = [];
+test.afterAll(() => { for (const d of dirs) rmTree(d) });
+
+function git(dir: string, ...args: string[]) {
+  return execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe', encoding: 'utf8' });
+}
+
+function emptyRepo(tag: string) {
+  const dir = realPath(mkdtempSync(join(TMP, 'otter-uqf-' + tag + '-')));
+  dirs.push(dir);
+  git(dir, 'init', '-q', '-b', 'main', '.');
+  git(dir, 'config', 'user.name', 'Fixture');
+  git(dir, 'config', 'user.email', 'fixture@example.invalid');
+  git(dir, 'config', 'commit.gpgsign', 'false');
+  git(dir, 'config', 'protocol.file.allow', 'always');
+  return dir;
+}
+
+function put(dir: string, name: string, body: string) { writeFileSync(join(dir, name), body) }
+
+function commitAll(dir: string, msg: string) {
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-qm', msg);
+}
+
+function repoWith(tag: string, body = 'base\n') {
+  const dir = emptyRepo(tag);
+  put(dir, 'f.txt', body);
+  commitAll(dir, 'init');
+  return dir;
+}
+
+function conflictedMerge(tag: string) {
+  const dir = repoWith(tag);
+  git(dir, 'checkout', '-q', '-b', 'side');
+  put(dir, 'f.txt', 'side\n');
+  git(dir, 'commit', '-qam', 'side');
+  git(dir, 'checkout', '-q', 'main');
+  put(dir, 'f.txt', 'main\n');
+  git(dir, 'commit', '-qam', 'main');
+  try { git(dir, 'merge', 'side') } catch { /* 의도한 충돌 */ }
+  return dir;
+}
+
+const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
+const msg = (page: Page) => changes(page).locator('.git-commit-msg');
+const btn = (page: Page) => changes(page).locator('.git-commit-btn');
+const row = (page: Page, group: string, path: string) =>
+  changes(page).locator(`.git-group[data-group="${group}"] .git-file[data-path="${cssPath(path)}"]`);
+const confirmBox = (page: Page) => page.locator('#git-confirm .gc-box');
+const head = (dir: string) => git(dir, 'log', '-1', '--pretty=%B').trim();
+
+async function open(page: Page, repo: string) {
+  await waitForInit(page);
+  await fxOpenGit(page, repo);
+  await expect(msg(page)).toBeEnabled({ timeout: 15000 });
+}
+
+async function commit(page: Page, text: string) {
+  await msg(page).fill(text);
+  await expect(btn(page)).toBeEnabled({ timeout: 20000 });
+  await btn(page).click();
+}
+
+test.describe('FR-UQF-72 — # 으로 시작하는 줄', () => {
+  for (const [name, text] of [
+    ['제목과 본문', '#44 제목\n\n본문은 남는다\n#45 도 닫는다'],
+    ['한 줄', '#42 버그 수정'],
+  ]) {
+    test(`UQF-72: 쓴 그대로 커밋된다 — ${name}`, async ({ page }) => {
+      const repo = repoWith('72');
+      put(repo, 'f.txt', 'x\n');
+      git(repo, 'add', '-A');
+      await open(page, repo);
+      await commit(page, text);
+      await expect.poll(() => head(repo), { timeout: 15000 }).toBe(text);
+    });
+  }
+});
+
+test.describe('FR-UQF-73 — 해결한 머지의 커밋', () => {
+  for (const how of ['commit', 'continue']) {
+    test(`UQF-73: ${how} 가 쓴 메시지로 머지를 끝낸다`, async ({ page }) => {
+      const repo = conflictedMerge('73' + how);
+      put(repo, 'f.txt', 'both\n');
+      git(repo, 'add', '-A');
+      await open(page, repo);
+      const text = '머지한 까닭을 적는다';
+      if (how === 'commit') await commit(page, text);
+      else {
+        await msg(page).fill(text);
+        await changes(page).locator('.git-op-act[data-act="continue"]').click();
+      }
+      await expect.poll(() => head(repo), { timeout: 15000 }).toBe(text);
+      expect(git(repo, 'log', '-1', '--pretty=%P').trim().split(' ')).toHaveLength(2);
+      await expect(msg(page)).toHaveValue('');
+      await expect(page.locator('.toast-host')).toContainText('커밋했습니다');
+      await expect(page.locator('.git-undo-btn')).toHaveCount(0);
+    });
+  }
+
+  test('UQF-73: 메시지가 없으면 Continue 는 git 의 기본 메시지로 끝낸다', async ({ page }) => {
+    const repo = conflictedMerge('73d');
+    put(repo, 'f.txt', 'both\n');
+    git(repo, 'add', '-A');
+    await open(page, repo);
+    await changes(page).locator('.git-op-act[data-act="continue"]').click();
+    await expect.poll(() => head(repo), { timeout: 15000 }).toContain("Merge branch 'side'");
+  });
+});
+
+test('UQF-78: 저장소의 첫 커밋을 되돌리면 스테이지와 메시지가 돌아온다', async ({ page }) => {
+  const repo = emptyRepo('78');
+  put(repo, 'a.txt', 'a\n');
+  git(repo, 'add', '-A');
+  await open(page, repo);
+  await commit(page, '첫 커밋');
+  await page.locator('.git-undo-btn').click({ timeout: 15000 });
+  await expect(msg(page)).toHaveValue('첫 커밋', { timeout: 10000 });
+  expect(git(repo, 'status', '--porcelain').trim()).toBe('A  a.txt');
+  expect(() => git(repo, 'rev-parse', '--verify', '-q', 'HEAD')).toThrow();
+});
+
+test.describe('FR-UQF-83 — 서브모듈 되돌리기', () => {
+  function parent(tag: string) {
+    const child = repoWith(tag + 'c');
+    const dir = repoWith(tag);
+    git(dir, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', child, 'sub');
+    commitAll(dir, 'sub');
+    appendFileSync(join(dir, 'sub', 'f.txt'), 'more\n');
+    return dir;
+  }
+
+  test('UQF-83: 행의 되돌리기가 꺼지고 이유를 말한다', async ({ page }) => {
+    const repo = parent('83');
+    await open(page, repo);
+    const b = row(page, 'working', 'sub').locator('.git-file-act[data-act="discard"]');
+    await expect(b).toBeDisabled({ timeout: 15000 });
+    await expect(b).toHaveAttribute('title', /submodule/);
+  });
+
+  test('UQF-83: 일괄 되돌리기는 서브모듈을 빼고 그 사실을 말한다', async ({ page }) => {
+    const repo = parent('83b');
+    put(repo, 'f.txt', 'x\n');
+    await open(page, repo);
+    await expect(row(page, 'working', 'sub')).toBeVisible({ timeout: 15000 });
+    await changes(page).locator('.git-group[data-group="working"] .git-group-bulk[data-act="discard"]').click();
+    await expect(confirmBox(page).locator('.gc-target')).toHaveText(['f.txt']);
+    await expect(confirmBox(page).locator('.gc-hint-note')).toContainText('sub');
+    await confirmBox(page).locator('.gc-go').click();
+    await expect.poll(() => readFileSync(join(repo, 'f.txt'), 'utf8'), { timeout: 10000 }).toBe('base\n');
+    expect(readFileSync(join(repo, 'sub', 'f.txt'), 'utf8')).toContain('more');
+  });
+});
+
+test.describe('FR-UQF-71 — 많은 파일의 되돌리기 확인창', () => {
+  async function openDiscard(page: Page, n: number, long: boolean) {
+    const repo = repoWith('71');
+    const sub = long ? 'packages/some-long-directory-name/src/components/feature' : '.';
+    mkdirSync(join(repo, sub), { recursive: true });
+    for (let i = 0; i < n; i++) put(repo, join(sub, `generated-file-name-${i}.txt`), 'x\n');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, repo);
+    await changes(page).locator('.git-group[data-group="working"] .git-group-bulk[data-act="discard"]').click();
+    await expect(confirmBox(page)).toBeVisible({ timeout: 10000 });
+  }
+
+  test('UQF-71: 긴 경로 200개여도 목록과 두 단추가 보이고 명령은 줄어든다', async ({ page }) => {
+    await openDiscard(page, 200, true);
+    for (const c of ['.gc-go', '.gc-cancel', '.gc-actions']) {
+      const b = (await confirmBox(page).locator(c).boundingBox())!;
+      expect(b.y + b.height, c).toBeLessThanOrEqual(900);
+    }
+    expect((await confirmBox(page).locator('.gc-targets').boundingBox())!.height).toBeGreaterThan(150);
+    await expect(confirmBox(page).locator('.gc-hint-cmd')).toHaveText('git stash push -u');
+    await expect(confirmBox(page).locator('.gc-hint-note')).toContainText('고르지 않은 변경까지');
+  });
+
+  test('UQF-71: 적으면 고른 경로를 그대로 적는다', async ({ page }) => {
+    await openDiscard(page, 3, false);
+    await expect(confirmBox(page).locator('.gc-hint-cmd')).toContainText('git stash push -u -- ');
+    await expect(confirmBox(page).locator('.gc-hint-cmd')).toContainText('generated-file-name-2.txt');
+  });
+});
+
+test('UQF-95: 관측이 없는 저장소는 변경 수 대신 – 를 보인다', async ({ page, request }) => {
+  const repo = repoWith('95');
+  put(repo, 'f.txt', 'x\n');
+  const r = await request.post('/api/git/repos/pin', { data: { path: repo } });
+  expect(r.ok()).toBeTruthy();
+  await page.route('**/api/git/repos?*', async (route) => {
+    const u = new URL(route.request().url());
+    u.searchParams.delete('observe');
+    await route.continue({ url: u.toString() });
+  });
+  await waitForInit(page);
+  await openGitTab(page);
+  const badge = page.locator(`#repo-entries .ed-entry[data-git-repo="${cssPath(repo)}"] .git-badge`);
+  await expect(badge).toHaveText('–', { timeout: 15000 });
+  await expect(badge).toHaveAttribute('title', '변경 수를 아직 모릅니다');
+});
+
+const note = (page: Page) => changes(page).locator('.git-partial-note');
+const jobCard = (page: Page) => changes(page).locator('.git-job[data-slot="index"]');
+const opAct = (page: Page, a: string) => changes(page).locator(`.git-op-act[data-act="${a}"]`);
+
+test('UQF-74: 충돌이 남으면 Continue 가 꺼지고 이유를 말하며, 해결하면 켜진다', async ({ page }) => {
+  const repo = conflictedMerge('74');
+  await open(page, repo);
+  await expect(opAct(page, 'continue')).toBeDisabled({ timeout: 15000 });
+  await expect(opAct(page, 'continue')).toHaveAttribute('title', /conflicted/);
+  put(repo, 'f.txt', 'both\n');
+  git(repo, 'add', '-A');
+  await expect(opAct(page, 'continue')).toBeEnabled({ timeout: 20000 });
+});
+
+function hook(repo: string, body: string) {
+  writeFileSync(join(repo, '.git', 'hooks', 'pre-commit'), '#!/bin/sh\n' + body, { mode: 0o755 });
+}
+
+test('UQF-76·77: 커밋 실패는 한 번만 말하고, 다시 커밋해 성공하면 사라진다', async ({ page }) => {
+  const repo = repoWith('76');
+  put(repo, 'f.txt', 'x\n');
+  git(repo, 'add', '-A');
+  hook(repo, 'for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "훅이 막았다 $i" >&2; done\nexit 1\n');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, repo);
+  await commit(page, '막히는 커밋');
+  await expect(jobCard(page)).toContainText('훅이 막았다 12', { timeout: 15000 });
+  await expect(changes(page).locator('.git-commit-why.err')).toBeVisible();
+  await expect(changes(page).locator('.git-commit-why')).not.toContainText('훅이 막았다');
+  await expect(note(page)).toBeHidden();
+  await expect(jobCard(page).getByText('훅이 막았다 12').locator('visible=true')).toHaveCount(1);
+  expect((await changes(page).locator('.git-files').boundingBox())!.height).toBeGreaterThanOrEqual(100);
+  hook(repo, 'exit 0\n');
+  await commit(page, '되는 커밋');
+  await expect.poll(() => head(repo), { timeout: 15000 }).toBe('되는 커밋');
+  await expect(changes(page).locator('.git-commit-why.err')).toHaveCount(0);
+  await expect(note(page)).toBeHidden();
+});
+
+test('UQF-79: amend 를 되돌리면 amend 로 돌아가고 쓰던 초안이 남는다', async ({ page }) => {
+  const repo = repoWith('79');
+  await open(page, repo);
+  await msg(page).fill('내가 쓰던 초안');
+  const amend = changes(page).locator('.git-commit-amend input');
+  await amend.check();
+  await expect(msg(page)).toHaveValue('init', { timeout: 10000 });
+  await commit(page, 'amend 제목');
+  await page.locator('.git-undo-btn').click({ timeout: 15000 });
+  await expect.poll(() => head(repo), { timeout: 10000 }).toBe('init');
+  await expect(amend).toBeChecked();
+  await expect(msg(page)).toHaveValue('amend 제목');
+  await amend.uncheck();
+  await expect(msg(page)).toHaveValue('내가 쓰던 초안');
+});
+
+test('UQF-86: 커밋 옵션 상자는 Esc 와 바깥 누르기로 닫히고 사이드 안에 든다', async ({ page }) => {
+  await open(page, repoWith('86'));
+  const more = changes(page).locator('.git-commit-more');
+  const menu = changes(page).locator('.git-commit-menu');
+  await expect(btn(page)).toBeDisabled();
+  await expect(more).toHaveCSS('opacity', '1');
+  await more.click();
+  await expect(menu).toBeVisible();
+  const [m, s] = [(await menu.boundingBox())!, (await changes(page).boundingBox())!];
+  expect(m.x + m.width).toBeLessThanOrEqual(s.x + s.width);
+  expect(m.x).toBeGreaterThanOrEqual(s.x);
+  await menu.locator('input').first().check();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+  await more.click();
+  await expect(menu).toBeVisible();
+  await changes(page).locator('.git-group[data-group="staged"] .git-group-head').click();
+  await expect(menu).toBeHidden();
+});
+
+test('UQF-87: 추적 중인 파일을 .gitignore 에 넣으면 남는 까닭과 명령을 말한다', async ({ page }) => {
+  const repo = repoWith('87');
+  put(repo, 'f.txt', 'x\n');
+  put(repo, 'new.log', 'x\n');
+  await open(page, repo);
+  const ignore = async (p: string) => {
+    await row(page, 'working', p).click({ button: 'right' });
+    await page.locator('.git-menu').getByText('.gitignore 에 추가').click();
+    await expect.poll(() => readFileSync(join(repo, '.gitignore'), 'utf8'), { timeout: 10000 }).toContain('/' + p);
+  };
+  await ignore('new.log');
+  await expect(row(page, 'working', 'new.log')).toHaveCount(0, { timeout: 10000 });
+  await expect(note(page)).toBeHidden();
+  await ignore('f.txt');
+  await expect(note(page)).toContainText('git rm --cached -- f.txt');
+});
+
+test('UQF-89: 일괄 언스테이지 직후의 확인창은 대상이 바뀌었다고 말하지 않는다', async ({ page }) => {
+  const repo = repoWith('89');
+  put(repo, 'f.txt', 'x\n');
+  git(repo, 'add', '-A');
+  await open(page, repo);
+  await changes(page).locator('.git-group[data-group="staged"] .git-group-bulk').click();
+  await expect(row(page, 'working', 'f.txt')).toBeVisible({ timeout: 10000 });
+  await changes(page).locator('.git-group[data-group="working"] .git-group-bulk[data-act="discard"]').click();
+  await expect(confirmBox(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!(window as any).app.gitPanel._lastSig), { timeout: 15000 }).toBe(true);
+  await expect(page.locator('#git-confirm .gc-changed')).toBeHidden();
+  git(repo, 'add', '-A');
+  await expect(page.locator('#git-confirm .gc-changed')).toBeVisible({ timeout: 15000 });
+});
+
+test('UQF-92: 되돌리기 전에 다른 커밋이 생기면 그 사실을 말한다', async ({ page }) => {
+  const repo = repoWith('92');
+  put(repo, 'f.txt', 'x\n');
+  git(repo, 'add', '-A');
+  await open(page, repo);
+  await commit(page, '화면 커밋');
+  await expect(page.locator('.git-undo-btn')).toBeVisible({ timeout: 15000 });
+  git(repo, 'commit', '-q', '--allow-empty', '-m', '터미널 커밋');
+  await page.locator('.git-undo-btn').click();
+  await expect(changes(page).locator('.git-commit-why')).toHaveText('그 사이 다른 커밋이 생겨 되돌리지 않았습니다', { timeout: 10000 });
+  expect(head(repo)).toBe('터미널 커밋');
+});
+
+test('UQF-93: 리베이스 Skip 뒤 다음 충돌은 단계와 남은 수로 말한다', async ({ page }) => {
+  const repo = repoWith('93');
+  git(repo, 'checkout', '-q', '-b', 'feat');
+  for (const n of ['one', 'two', 'three']) { put(repo, 'f.txt', n + '\n'); git(repo, 'commit', '-qam', n) }
+  git(repo, 'checkout', '-q', 'main');
+  put(repo, 'f.txt', 'main\n');
+  git(repo, 'commit', '-qam', 'main');
+  git(repo, 'checkout', '-q', 'feat');
+  try { git(repo, 'rebase', 'main') } catch { /* 의도한 충돌 */ }
+  await open(page, repo);
+  await opAct(page, 'skip').click({ timeout: 15000 });
+  await expect(note(page)).toContainText('(2/3)', { timeout: 20000 });
+  await expect(note(page)).toContainText('남은 충돌 1개');
+  await expect(note(page)).not.toContainText('실패');
+  await expect(jobCard(page).locator('.git-job-state')).toHaveText('충돌로 멈춤');
+  await expect(jobCard(page).locator('.git-job-fail')).toBeHidden();
+  await expect(row(page, 'conflicts', 'f.txt')).toBeVisible();
+});
+
+test('UQF-94·97: 커밋에 성공하면 카드가 남지 않고 깨끗하다고 말한다', async ({ page }) => {
+  const repo = repoWith('94');
+  const clean = changes(page).locator('.git-clean-note');
+  put(repo, 'f.txt', 'x\n');
+  git(repo, 'add', '-A');
+  await open(page, repo);
+  await expect(row(page, 'staged', 'f.txt')).toBeVisible({ timeout: 10000 });
+  await expect(clean).toBeHidden();
+  await commit(page, '커밋');
+  await expect(page.locator('.git-undo-btn')).toBeVisible({ timeout: 15000 });
+  await expect(jobCard(page)).toBeHidden();
+  await expect(clean).toHaveText('작업 트리가 깨끗합니다');
+});
+
+test('UQF-96: 서명자 칸에 쓴 값이 복사할 명령에 들어간다', async ({ page }) => {
+  const repo = repoWith('96');
+  git(repo, 'config', 'user.name', '');
+  git(repo, 'config', 'user.email', '');
+  put(repo, 'f.txt', 'x\n');
+  git(repo, 'add', '-A');
+  await open(page, repo);
+  await msg(page).fill('m');
+  const block = changes(page).locator('.git-preflight-block[data-code="identity_missing"]');
+  await expect(block.locator('.git-preflight-copy')).toBeDisabled({ timeout: 15000 });
+  await block.locator('input[data-key="user.name"]').fill("O'Neil 김");
+  await block.locator('input[data-key="user.email"]').fill('me@example.invalid');
+  await expect(block.locator('.git-preflight-copy')).toBeEnabled();
+  const cmd = (await block.locator('.git-preflight-cmd').textContent())!;
+  const home = mkdtempSync(join(TMP, 'otter-uqf-home-'));
+  dirs.push(home);
+  const env = { ...process.env, HOME: home, GIT_CONFIG_GLOBAL: join(home, '.gitconfig') };
+  execFileSync('sh', ['-c', cmd], { env });
+  expect(execFileSync('git', ['config', '--global', 'user.name'], { env, encoding: 'utf8' }).trim()).toBe("O'Neil 김");
+  expect(execFileSync('git', ['config', '--global', 'user.email'], { env, encoding: 'utf8' }).trim()).toBe('me@example.invalid');
+});
+
+test('UQF-96: 명령이 없는 확인창에는 복구 수단 칸과 복사 단추가 없다', async ({ page }) => {
+  const dir = realPath(mkdtempSync(join(TMP, 'otter-uqf-init-')));
+  dirs.push(dir);
+  await waitForInit(page);
+  await page.evaluate((r) => (window as any).app.git.openGitWindow(r), dir);
+  await page.locator('.git-init-btn').click({ timeout: 15000 });
+  await expect(confirmBox(page)).toBeVisible();
+  await expect(confirmBox(page).locator('.gc-copy-hint')).toBeHidden();
+  await expect(confirmBox(page).locator('.gc-hint-label')).toBeHidden();
+  await expect(confirmBox(page).locator('.gc-hint-cmd')).toBeHidden();
+});

@@ -81,7 +81,8 @@ class GitRemoteView {
   paintJob(el){
     const box=this._box(el); if(!box) return;
     const cur=this.r._job||this.r._done;
-    const vis=!!(cur||this.r._busy||this.r._err);
+    const quiet=!this.r._job&&this.r._done&&this.r._done.kind===GIT_ACT_COMMIT_JOB&&gitJobOutcome(this.r._done)==='ok';
+    const vis=!!((cur&&!quiet)||this.r._busy||this.r._err);
     box.classList.toggle('vis',vis);
     if(!vis){box.dataset.kind='';return}
     const j=cur||{};
@@ -137,6 +138,7 @@ class GitRemoteView {
     const o=gitJobOutcome(d);
     if(o==='canceled') return GIT_JOB_CANCELED;
     if(o==='unknown') return GIT_JOB_UNKNOWN;
+    if(o==='fail'&&this.r._conflict) return GIT_JOB_CONFLICT;
     return o==='ok'?GIT_JOB_OK:GIT_JOB_FAIL;
   }
 
@@ -144,11 +146,13 @@ class GitRemoteView {
   _paintFail(box){
     const d=this.r._done||{};
     const o=this.r._done?gitJobOutcome(d):'';
-    const failed=!!(this.r._err||o==='fail'||o==='canceled');
+    const failed=!!(this.r._err||(o==='fail'&&!this.r._conflict)||o==='canceled');
     const fail=box.querySelector('.git-job-fail');
     fail.classList.toggle('vis',failed);
     fail.querySelector('.git-job-reason').textContent=this.r._err||d.err||'';
-    fail.querySelector('.git-job-tail').textContent=d.stderrTail||'';
+    const tail=fail.querySelector('.git-job-tail');
+    tail.textContent=d.stderrTail||'';
+    tail.hidden=!!this.r._lines.length&&!this._logCollapsed();
     // §7.2: 지울 lock 이 실제로 있을 때만 버튼이 선다(mtime 이 없으면 이미 없다).
     const lock=d.errorCode==='index_locked'&&d.lock&&d.lock.mtimeUnixMs!=null;
     const lockBtn=fail.querySelector('.git-job-lock');

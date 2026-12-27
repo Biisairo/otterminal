@@ -21,7 +21,7 @@ const ctx = load([...BASE, 'git/git-part.js', 'git/git-changes.js', 'git/git-cha
 test('TC-FR3-39: gitChangesHTML — 커밋 → 머리 → 잡 → 진행 중 작업 → 부분 노트 → 목록 순서다', () => {
   const html = ctx.gitChangesHTML('<HEAD/>', '<BOXES/>');
   const at = (s) => html.indexOf(s);
-  const order = ['class="git-commit"', '<HEAD/>', 'class="git-jobs"><BOXES/></div>', 'class="git-op-bar"',
+  const order = ['class="git-commit"', '<HEAD/>', 'class="git-jobs ui-scroll-sm"><BOXES/></div>', 'class="git-op-bar"',
     'git-partial-note', 'class="git-changes-body"', 'class="git-files ui-scroll-sm"'];
   for (const s of order) assert.ok(at(s) >= 0, s + ' 가 없다');
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), order[i - 1] + ' → ' + order[i]);

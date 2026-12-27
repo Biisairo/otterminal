@@ -50,6 +50,7 @@ const GIT_OP_ACT_TITLE={
   [GIT_OP_SKIP]:'Skip this commit',
   [GIT_OP_ABORT]:'Abort and go back to the state before this operation',
 };
+const GIT_OP_CONTINUE_OFF='Resolve and stage every conflicted file first';
 const GIT_ACT_OP_ABORT='operation_abort';
 const GIT_OP_ABORT_TITLE=t('git.op_abort_title');
 const GIT_OP_ABORT_NOTE=t('git.op_abort_note');

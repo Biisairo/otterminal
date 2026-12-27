@@ -89,6 +89,7 @@ class GitDialog extends GitModalBase {
     if(!d||d.changed||!d._fp0) return;
     const fp=d._fingerprint();
     if(!fp||fp===d._fp0) return;
+    if(d._fp0.startsWith('\n')){d._fp0=fp;return}
     d.changed=true; d._paint();
   }
 

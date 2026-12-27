@@ -20,7 +20,7 @@ function setup(rowActions) {
   const ctx = load(['core/base/component.js', 'ui/repaint.js', 'core/action-answer.js',
     'core/constants-git.js', 'core/constants-git-changes.js', 'git/git-part.js', 'git/git-views.js', 'git/git-change-rows.js'], {
     expose: ['GitChangeRows', 'GitViews', 'GIT_STAGE_WHY_TITLE'],
-    globals: { t: (k, a) => (a ? k + JSON.stringify(a) : k), GIT_ACTION: { stage: 'git.stage' } },
+    globals: { t: (k, a) => (a ? k + JSON.stringify(a) : k), GIT_ACTION: { stage: 'git.stage', discard: 'git.discard' } },
   });
   const panel = { app: {}, _status: { actions: {}, rowActions } };
   panel.views = new ctx.GitViews(panel);
@@ -29,22 +29,22 @@ function setup(rowActions) {
 
 test('TC-FR1-6: 거짓인 행 답이면 Stage 가 꺼지고 툴팁은 영어 문장이다', () => {
   const { ctx, rows } = setup({ sub: { 'git.stage': { ok: false, why: 'submodule_inner_only' } } });
-  const title = rows._stageOff({ path: 'sub', dir: true, sub: 'S..U' });
+  const title = rows._actOff({ path: 'sub', dir: true, sub: 'S..U' }, 'stage');
   assert.equal(title, ctx.GIT_STAGE_WHY_TITLE.submodule_inner_only);
   assert.match(title, /^Nothing here for this repository to stage — commit inside the submodule first$/);
 });
 
 test('TC-FR1-6: 참인 답·답이 없는 행은 켜진다 — 화면은 sub 를 판정하지 않는다', () => {
   const { rows } = setup({ subc: { 'git.stage': { ok: true } } });
-  assert.equal(rows._stageOff({ path: 'subc', dir: true, sub: 'SC.U' }), '');
+  assert.equal(rows._actOff({ path: 'subc', dir: true, sub: 'SC.U' }, 'stage'), '');
   // 서버가 답을 싣지 않은 행은 sub 가 상태 B 여도 켜진다 — 판정은 서버의 것이다
-  assert.equal(rows._stageOff({ path: 'other', dir: true, sub: 'S..U' }), '');
-  assert.equal(setup(undefined).rows._stageOff({ path: 'x.txt' }), '');
+  assert.equal(rows._actOff({ path: 'other', dir: true, sub: 'S..U' }, 'stage'), '');
+  assert.equal(setup(undefined).rows._actOff({ path: 'x.txt' }, 'stage'), '');
 });
 
 test('TC-FR1-6: 표에 없는 사유는 카탈로그 문구다', () => {
   const { rows } = setup({ sub: { 'git.stage': { ok: false, why: 'job_busy' } } });
-  assert.equal(rows._stageOff({ path: 'sub' }), 'why.job_busy');
+  assert.equal(rows._actOff({ path: 'sub' }, 'stage'), 'why.job_busy');
 });
 
 test('TC-FR1-6 (FR-FR1-11): 행의 Stage 판정에 gitSubParts 가 없다', () => {
@@ -55,4 +55,13 @@ test('TC-FR1-6 (FR-FR1-11): 행의 Stage 판정에 gitSubParts 가 없다', () =
   assert.ok(i >= 0 && !/gitSubParts/.test(body), '_rowEl 이 gitSubParts 로 판정한다');
   assert.ok(!/GIT_TIP_SUB_STAGE_OFF/.test(read('core/constants-git-changes.js')));
   assert.match(read('core/constants-git-remote.js'), /stage:'git\.stage'/);
+});
+
+test('FR-UQF-83: 되돌리기도 서버의 행 답으로 꺼지고, 다른 동작은 묻지 않는다', () => {
+  const no = { ok: false, why: 'submodule_not_discardable' };
+  const { ctx, rows } = setup({ sub: { 'git.stage': { ok: true }, 'git.discard': no } });
+  assert.equal(rows._actOff({ path: 'sub' }, 'discard'), ctx.GIT_STAGE_WHY_TITLE.submodule_not_discardable);
+  assert.equal(rows._actOff({ path: 'sub' }, 'stage'), '');
+  assert.equal(rows._actOff({ path: 'sub' }, 'openFile'), '');
+  assert.equal(rows._actOff({ path: 'x.txt' }, 'discard'), '');
 });

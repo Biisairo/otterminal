@@ -361,6 +361,7 @@ js/git/git-confirm.js
 js/git/git-dialog.js
 js/git/commit.js
 js/git/commit-draft.js
+js/git/commit-preflight.js
 js/git/lanes.js
 js/git/menu-items.js
 js/git/menu.js

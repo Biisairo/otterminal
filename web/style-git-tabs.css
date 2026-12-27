@@ -18,11 +18,11 @@
 /* FR-CMG-7: 뜻이 다른 두 무리의 머리. 되돌림과 삭제가 한 목록에 섞이지 않는다 */
 .gc-target-sect{padding:var(--sp-3) 0 var(--sp-1);color:var(--text-muted);font-size:var(--fs-sm);font-weight:600}
 .gc-target-sect:first-child{padding-top:0}
-.gc-hint,.gc-err{flex:0 0 auto;display:none;padding:var(--sp-4) var(--sp-6);border-top:1px solid var(--border)}
+.gc-hint,.gc-err{flex:0 1 auto;min-height:0;overflow-y:auto;display:none;padding:var(--sp-4) var(--sp-6);border-top:1px solid var(--border)}
 .gc-hint.vis,.gc-err.vis{display:block}
 .gc-hint-label{color:var(--text-bright);margin-bottom:var(--sp-2)}
 .gc-hint-note{color:var(--text-muted);margin-bottom:var(--sp-2)}
-.gc-hint-cmd{display:block;padding:var(--sp-3) var(--sp-4);background:var(--sidebar-bg);border-radius:var(--radius-sm);
+.gc-hint-cmd{display:block;max-height:16vh;overflow-y:auto;padding:var(--sp-3) var(--sp-4);background:var(--sidebar-bg);border-radius:var(--radius-sm);
   font-family:var(--mono);word-break:break-all;color:var(--text-bright)}
 .gc-err-reason{color:var(--danger-text);margin-bottom:var(--sp-2)}
 /* stderr tail 은 원문 그대로 보존한다 (FR-GIT-96) */

@@ -61,7 +61,11 @@ class GitFiles extends GitPart {
     this._after(res,[]);
     // 이미 있던 줄은 `skipped` 로 온다 — 그 사실을 보이지 않으면 사용자는 아무 일도
     // 아니었던 것을 성공으로 읽는다 (V200).
-    if(!(d.added||[]).length){this.p._note={msg:GIT_IGNORE_DUP+': '+target.path};this.p.changes._paint()}
+    const dup=!(d.added||[]).length;
+    if(!dup&&target.untracked) return;
+    this.p._note={msg:dup?GIT_IGNORE_DUP+': '+target.path
+      :t('git.ignore_tracked',{path:target.path,cmd:'git rm --cached -- '+gitShQuote(target.path)})};
+    this.p.changes._paint();
   }
 
   // FR-GIT-275: path 필터를 채워 History 탭을 연다. **새 조회를 만들지 않는다** —
@@ -282,7 +286,9 @@ class GitFiles extends GitPart {
   // discard 는 파괴적이다 (FR-GIT-89). 판정은 서버의 목록이 하고(GitConfirm),
   // 확인을 거치며, 실행 요청에는 confirm 을 함께 보낸다 — 서버도 그것을
   // 요구한다.
-  async _discard(items){
+  async _discard(picked){
+    const off=picked.filter(i=>this.p.changeRows._actOff(i,'discard')).map(i=>i.path);
+    const items=off.length<picked.length?picked.filter(i=>!off.includes(i.path)):picked;
     // FR-CMG-4: 갈림은 그룹이 아니라 **항목**이 준다 — 워킹 그룹에는 두 출신이
     // 함께 있고, 되돌림(`checkout`)과 삭제(`clean`)는 같은 명령이 아니다.
     const tracked=items.filter(i=>!i.untracked).map(i=>i.path);
@@ -290,6 +296,8 @@ class GitFiles extends GitPart {
     const targets=tracked.concat(untracked);
     if(!targets.length) return;
     const repo=this.p.repo;
+    const command=GIT_DISCARD_CMD+' -- '+targets.map(gitShQuote).join(' ');
+    const long=command.length>GIT_DISCARD_CMD_MAX;
     await GitDialog.confirm({
       action:GIT_ACT_DISCARD,title:GIT_DISCARD_TITLE,targets,
       // FR-CMG-7: 두 무리를 **나눠** 보인다. 지울 것이 없으면 그 무리를 적지
@@ -306,8 +314,9 @@ class GitFiles extends GitPart {
       // 않는다**(실측). tracked 만일 때 붙여도 경로가 정확한 파일 이름이라
       // 대상이 넓어지지 않는다.
       hint:{
-        note:(untracked.length?GIT_DISCARD_NOTE_DEL:'')+GIT_DISCARD_NOTE,
-        command:'git stash push -u -- '+targets.map(gitShQuote).join(' '),
+        note:(items!==picked?t('git.discard_skip_sub',{paths:off.join(', ')})+' ':'')+
+          (untracked.length?GIT_DISCARD_NOTE_DEL:'')+(long?GIT_DISCARD_NOTE_ALL:GIT_DISCARD_NOTE),
+        command:long?GIT_DISCARD_CMD:command,
       },
       run:async()=>{
         const res=await this.p.write.wqPost(GIT_API.discard,{repo,tracked,untracked,confirm:true});

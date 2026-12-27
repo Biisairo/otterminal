@@ -327,6 +327,7 @@ I18N.register('en', {
   'err.workspace_unavailable': 'The workspace layer is not up yet.',
 
   // ── git ──
+  'git.badge_unknown': 'Changes not observed yet',
   'git.badge_stale': 'Stale (last observed: {at})',
   'git.badge_truncated': 'The list was truncated — this count is a lower bound',
   'git.err_git_missing': 'git was not found',

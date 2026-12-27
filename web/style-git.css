@@ -70,7 +70,8 @@
    스크롤되면 이 요구사항은 실패다. */
 /* FR-LAY-21: 재정의가 기본이 됐다 — 지웠다. */
 .git-head,.git-commit,.git-stale-note,.git-partial-note,.git-op-bar{flex:0 0 auto}
-.git-changes-body{flex:1 1 auto;min-height:0;display:flex}
+.git-changes-body{flex:1 1 auto;min-height:120px;display:flex}
+.git-jobs,.git-partial-note{flex:0 1 auto;min-height:0;overflow-y:auto}
 
 /* FR-GHM-9: 폭이 모자라면 **잘리지 않고 줄바꿈한다**. 모바일 전용이 아니다 —
    분할 칸에 놓인 좁은 Git 창도 같은 문제를 겪는다.
@@ -272,3 +273,18 @@ body.mobile .git-head-remote{gap:var(--sp-1)}
 .git-dialog-box.mobile .git-dialog-actions>.ui-btn,
 .git-dialog-box.mobile .git-dialog-opts>.ui-btn{height:auto;padding:var(--sp-6);font-size:var(--fs-lg)}
 
+/* FR-GIT-88: 무엇이 왜 막혔고 어떻게 푸는지를 함께 보인다 */
+.git-preflight{display:none;margin:0 -8px;padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--border);
+  background:var(--attn-subtle);font-size:var(--fs-sm)}
+.git-preflight.vis{display:block}
+.git-preflight-head{color:var(--attn-text);margin-bottom:var(--sp-2)}
+.git-preflight-block{margin-bottom:var(--sp-2)}
+.git-preflight-reason{color:var(--text-bright);word-break:break-all}
+.git-preflight-id{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2)}
+.git-preflight-input{flex:1 1 120px;min-width:0;font:inherit;padding:var(--sp-1) var(--sp-3);
+  background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm)}
+.git-preflight-fix{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-1);flex-wrap:wrap}
+.git-preflight-fix-label{color:var(--text-muted);flex-shrink:0}
+.git-preflight-cmd{flex:1 1 auto;min-width:0;padding:var(--sp-1) var(--sp-3);border-radius:var(--radius-sm);
+  background:var(--sidebar-bg);color:var(--text-bright);font-family:var(--mono);word-break:break-all}
+.git-preflight-copy:hover{color:var(--text-bright);border-color:var(--accent)}

@@ -279,7 +279,7 @@ class GitChangeRows extends GitPart {
      *   새  동작: 서버의 행 답(`rowActions`)이 끈다. 서버도 같은 함수로 409 거절한다
      *   이유:     판정이 한 벌이다 (SERVER_DRIVEN_ACTIONS_SRS FR-SDA-3·6)
      */
-    const offTitle=a==='stage'?this._stageOff(e):'';
+    const offTitle=this._actOff(e,a);
     const off=!!offTitle;
     if(off) title=offTitle;
     // `ours`·`theirs` 는 어휘이지 아이콘이 아니다 (FR-GLY-8) — 정사각이 아니다.
@@ -387,9 +387,9 @@ class GitChangeRows extends GitPart {
    * 성분이 하나도 없으면(`S...`) 종전 문장 그대로다: 그 행이 왜 목록에 있는지
    * 알지 못하며, 모르는 것에 대해 말하지 않는다 (FR-SDN-7).
    */
-  /** FR-FR1-9: 행의 Stage 가 꺼졌으면 그 사유(영어 툴팁), 켜져 있으면 ''. 답이 없는 행은 켜진다. */
-  _stageOff(e){
-    const a=this.p.views.rowActionOf(e.path,GIT_ACTION.stage);
+  /** FR-FR1-9: 행의 Stage·Discard 가 꺼졌으면 그 사유(영어 툴팁), 켜져 있으면 ''. 답이 없는 행은 켜진다. */
+  _actOff(e,act){
+    const a=(act==='stage'||act==='discard')&&this.p.views.rowActionOf(e.path,GIT_ACTION[act]);
     if(!a) return '';
     const s=actionState(a,false);
     return s.enabled?'':(GIT_STAGE_WHY_TITLE[a.why]||s.why);

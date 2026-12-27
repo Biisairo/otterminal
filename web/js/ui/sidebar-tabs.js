@@ -261,7 +261,7 @@ const SB_TAB_DEFS=[
             cls:stale?'stale':'',
             title:b.outputTruncated?t('git.badge_truncated')
               :(stale?t('git.badge_stale',{at:new Date(b.observedAtUnixMs).toLocaleTimeString()}):''),
-          }:null,
+          }:(pin&&pin.isRepo&&!b?{text:'–',cls:'stale',title:t('git.badge_unknown')}:null),
           // CLAUDE_ACCOUNTS_SRS FR-CAC-96: 저장소 루트에 적용되는 폴더 연결의 계정.
           chip:app.claude.maps.claudeRepoChip?app.claude.maps.claudeRepoChip(e.path):null,
           fixed:pinned,

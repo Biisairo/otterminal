@@ -62,7 +62,7 @@ test.describe('REPO_FIX 01 §6.4 — 잡 표시기', () => {
     }, repo);
     expect(blocked).toBe('job_busy');
 
-    await expect(indexBox(page).locator('.git-job-state')).toHaveText('완료', { timeout: 20000 });
+    await expect(indexBox(page)).toBeHidden({ timeout: 20000 });
     expect(commits(repo)).toBe(before + 1);
     await expect(msg(page)).toHaveValue('');
   });
@@ -84,7 +84,7 @@ test.describe('REPO_FIX 01 §6.4 — 잡 표시기', () => {
     await expect(msg(page)).toHaveValue('job-cancel 커밋');
   });
 
-  test('충돌로 멈춘 merge 는 실패로 끝나고 충돌 안내가 선다', async ({ page }) => {
+  test('충돌로 멈춘 merge 는 충돌로 멈췄다고 말하고 안내가 선다', async ({ page }) => {
     const repo = realPath(copyFx('basic', 'job-conflict'));
     git(repo, 'stash', '-u');
     git(repo, 'checkout', '-q', '-b', 'side');
@@ -101,7 +101,7 @@ test.describe('REPO_FIX 01 §6.4 — 잡 표시기', () => {
       const w = window as any;
       return w.GitBranches._run(w.app.gitPanel, '/api/git/branch/merge', { ref: 'side', mode: '' });
     });
-    await expect(indexBox(page).locator('.git-job-state')).toHaveText('실패', { timeout: 20000 });
+    await expect(indexBox(page).locator('.git-job-state')).toHaveText('충돌로 멈춤', { timeout: 20000 });
     await expect(indexBox(page).locator('.git-job-note')).toContainText('충돌이 남았습니다');
     // 진행 중 노트가 출구(계속·중단)를 준다.
     await expect(changes(page).locator('.git-op-bar')).toHaveClass(/vis/, { timeout: 10000 });

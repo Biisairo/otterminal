@@ -146,7 +146,8 @@ class GitConfirm extends GitModalBase {
    */
   static notify(sig){
     const c=GitConfirm._cur;
-    if(!c||c.changed||!c._sig0||!sig||sig===c._sig0) return;
+    if(!c||c.changed||!sig||sig===c._sig0) return;
+    if(!c._sig0){c._sig0=sig;return}
     c.changed=true; c._paint();
   }
 
@@ -192,13 +193,13 @@ class GitConfirm extends GitModalBase {
         '<div class="gc-changed"></div>'+
         '<div class="gc-count"></div>'+
         '<ul class="gc-targets ui-scroll-sm"></ul>'+
-        '<div class="gc-hint">'+
+        '<div class="gc-hint ui-scroll-sm">'+
           '<div class="gc-hint-label"></div>'+
           '<div class="gc-hint-note"></div>'+
-          '<code class="gc-hint-cmd"></code>'+
+          '<code class="gc-hint-cmd ui-scroll-sm"></code>'+
           '<button type="button" class="ui-btn ui-btn-sm gc-copy gc-copy-hint"></button>'+
         '</div>'+
-        '<div class="gc-err">'+
+        '<div class="gc-err ui-scroll-sm">'+
           '<div class="gc-err-reason"></div>'+
           '<pre class="gc-err-tail ui-scroll"></pre>'+
           '<button type="button" class="ui-btn ui-btn-sm gc-copy gc-copy-err"></button>'+
@@ -297,6 +298,8 @@ class GitConfirm extends GitModalBase {
       (this.hint&&this.hint.note)||(this.hint?'':GIT_CONFIRM_NO_HINT);
     hint.querySelector('.gc-hint-cmd').textContent=(this.hint&&this.hint.command)||'';
     const copyHint=hint.querySelector('.gc-copy-hint');
+    const bare=!!this.hint&&!this.hint.command;
+    for(const c of ['.gc-hint-label','.gc-hint-cmd','.gc-copy-hint']) hint.querySelector(c).hidden=bare||(c!=='.gc-hint-label'&&!this.hint);
     copyHint.textContent=GIT_CONFIRM_COPY; copyHint.title=GIT_CONFIRM_COPY_TITLE;
     this._paintErr(b.querySelector('.gc-copy-err'),false);
     // FR-COS-4: 넘어갈 다음 걸음이 없으므로 버튼은 언제나 실행이다.

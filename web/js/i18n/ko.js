@@ -357,6 +357,7 @@ I18N.register('ko', {
   'err.workspace_unavailable': '워크스페이스 계층이 아직 서지 않았습니다.',
 
   // ── git ──
+  'git.badge_unknown': '변경 수를 아직 모릅니다',
   'git.badge_stale': '최신 아님 (마지막 관측: {at})',
   'git.badge_truncated': '변경이 너무 많아 목록이 잘렸습니다 — 이 수는 최소값입니다',
   'git.err_git_missing': 'git 을 찾을 수 없습니다',

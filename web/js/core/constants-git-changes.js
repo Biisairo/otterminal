@@ -68,6 +68,7 @@ const GIT_AXIS_LABEL={
 };
 // 원격 버튼은 M3 가 살렸다 — 라벨·title·다이얼로그는 아래 원격 작업 절에 있다.
 const GIT_PREVIEW_HINT=t('git.preview_hint');
+const GIT_CLEAN_NOTE=t('git.clean_note');
 const GIT_LOADING_HINT=t('git.loading_hint');
 const GIT_STALE_NOTE=t('git.stale_note');
 // FR-RTU-52: 저장 실패는 그 자리에 남는다 — 알림창은 닫는 순간 사유가 사라진다.
@@ -290,6 +291,9 @@ const GIT_ACT_DISCARD='discard';
 const GIT_DISCARD_TITLE=t('git.discard_title');
 // O8: stash 를 자동 생성하지 않는다 — 안내만 한다.
 const GIT_DISCARD_NOTE=t('git.discard_note');
+const GIT_DISCARD_NOTE_ALL=t('git.discard_note_all');
+const GIT_DISCARD_CMD='git stash push -u';
+const GIT_DISCARD_CMD_MAX=2000;
 // FR-WBR-55: untracked 가 섞이면 되돌리기가 아니라 **삭제**다. 서버의
 // `discardHint` 가 실행 **뒤에** 적는 것과 같은 뜻을, 실행 **전에** 화면이 말한다
 // — 그 hint 는 기록이라 확인창에 닿지 않는다.
@@ -320,11 +324,12 @@ const GIT_TIP_CON_REPLAY=t('tip.git_con_replay');
 const GIT_TIP_RM_REMOVE=t('tip.git_rm_remove');
 const GIT_TIP_JOB_FOLD=t('tip.git_job_fold');
 /**
- * REFACTOR3_FE_REST1_SRS FR-FR1-9 (D-FR1-7): 행의 Stage 가 꺼진 사유 → 툴팁(영어, FR-TIP-2).
+ * REFACTOR3_FE_REST1_SRS FR-FR1-9 (D-FR1-7): 행의 Stage·Discard 가 꺼진 사유 → 툴팁(영어, FR-TIP-2).
  * 판정은 서버의 행 답(`rowActions`)이 한다. 표에 없는 사유는 카탈로그 문구(`why.<code>`)다.
  */
 const GIT_STAGE_WHY_TITLE=Object.freeze({
   submodule_inner_only:'Nothing here for this repository to stage — commit inside the submodule first',
+  submodule_not_discardable:'Submodule changes cannot be discarded here — discard them inside the submodule',
 });
 // `GIT_WRITE_ERR` 는 `constants-git-actions.js` 로 옮겼다 — 그 표를 채우는
 // 세 문장이 전부 그 파일에 있고, 선언과 채움은 같은 파일이어야 한다.
