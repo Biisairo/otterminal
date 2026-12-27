@@ -1129,6 +1129,24 @@ fn window_order_shared_vectors() {
 // ── list-workspace 의 이름 규칙 ─────────────────────────
 
 #[test]
+fn the_full_help_names_every_documented_command() {
+    let doc = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../docs/external/commands.md");
+    let doc = std::fs::read_to_string(doc).unwrap();
+    let names: Vec<&str> = doc
+        .lines()
+        .filter_map(|l| l.strip_prefix("| `otterctl "))
+        .filter_map(|l| l.split([' ', '`']).next())
+        .collect();
+    assert!(names.len() > 30, "{names:?}");
+    let missing: Vec<&&str> = names
+        .iter()
+        .filter(|n| !crate::helptext::OTTERCTL_HELP.contains(**n))
+        .collect();
+    assert!(missing.is_empty(), "{missing:?}");
+}
+
+#[test]
 fn list_workspace_fg_names_one_trip_or_settings() {
     let state = |with_setting: Option<bool>| {
         let mut s = json!({"tools":[{"id":"p1","pid":1,"fgName":"vim"}],

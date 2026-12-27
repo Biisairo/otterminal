@@ -189,14 +189,16 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl move-tab|move-window|move-group --at <uuid> (--index N | --prev | --next | --before <uuid> | --after <uuid>) [--to <uuid>]
                                          # 순서 바꾸기. move-window 는 --ungroup 도 받는다
                                          # new-window --group <그룹> · new-tab --after <탭> | --index N
-  otterctl open-editor --at <uuid> [--name <이름>] <파일 절대경로>
+  otterctl open-editor --at <uuid> [--name <이름>] <파일 경로>
   otterctl open-url <url>   # 보고 있는 기기의 브라우저로 연다
-  otterctl list-workspace [--json]         # 열린 도구 목록 (uuid 포함, ▶=현재 포커스)
+  otterctl list-workspace [--json]         # 열린 도구 목록 (uuid 포함, ▶=사용자가 보고 있는 탭)
   otterctl who-am-i [--json]           # 현재 쉘이 속한 탭의 식별 정보
+  otterctl account <list|add|switch|usage|…>   # Claude 다중 계정 (상세: otterctl account --help)
   otterctl notify [label]              # 현재 도구에 주의 알림 (에이전트 hook 에서 호출)
   otterctl activity <agent>            # 현재 도구의 작업 상태 보고 (stdin hook JSON 파싱)
   otterctl agent-context               # 세션 상시 주입 컨텍스트 (에이전트 hook 에서 호출)
   otterctl ctx-hook <agent>            # 맥락 기준 migration 제안 (에이전트 hook 에서 호출)
+  otterctl statusline                  # Claude Code 의 statusLine 프록시 (Claude Code 가 부른다)
   otterctl chat-mcp                    # 노드 망 채팅 MCP 서버 (claude shim 이 주입)
   otterctl chat-wait                   # 예전 깨움 훅 (아무 일도 하지 않는다)
   otterctl prompt-link                 # 받은 글을 프롬프트로 넘기는 연결 (주입한 mod 가 띄움)
@@ -220,7 +222,8 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl edge notify <이름#번호|지문 앞자리>  # 바뀐 내 이름·포트·주소를 그 간선에 알린다
 
   레이아웃 명령은 구독 중인 브라우저가 없으면(delivered=0) exit 1 이다 — 아무것도
-  만들어지지 않았다. 생성 명령이 결과를 받지 못해도(timedOut) exit 1 이다.
+  만들어지지 않았다. 브라우저가 3초 안에 결과를 답하지 않거나(timedOut), 하지 못한 까닭을
+  답하거나(error), 닫기 전에 확인창을 띄워도(needsConfirm) exit 1 이다.
   응답의 execClientId 는 결과를 보내지 않은 지정 실행자(브라우저 신원)다.
 
   일을 나눠 여러 에이전트에게 맡길 때는 otterctl todo delegate 를 쓴다.

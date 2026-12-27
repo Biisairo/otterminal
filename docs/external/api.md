@@ -138,14 +138,16 @@
 
 #### `/api/commands` 허용 action
 
-20개. 그 외는 400.
+27개. 그 외는 400.
 
 | 분류 | action |
 |------|--------|
-| 생성 | `newWindow`, `newTab`, `splitH`, `splitV`, `openEditorTab` |
+| 생성 | `newWindow`, `newTab`, `splitH`, `splitV`, `newGroup` |
+| 열기 | `openEditorTab`, `openUrl` |
 | 이동 | `focus`, `windowNext`, `windowPrev`, `tabNext`, `tabPrev`, `paneUp`, `paneDown`, `paneLeft`, `paneRight` |
-| 종료 | `closeTab`, `closeWindow` |
-| 이름 | `renameTab`, `renameWindow` |
+| 순서 | `moveTab`, `moveWindow`, `moveGroup` |
+| 종료 | `closeTab`, `closeWindow`, `deleteGroup` |
+| 이름 | `renameTab`, `renameWindow`, `renameGroup` |
 | 백그라운드 | `detachTab`, `restoreTool` |
 
 `args` 스키마 (전부 선택):

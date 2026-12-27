@@ -20,8 +20,8 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 
 | 명령 | 설명 |
 |------|------|
-| `otterctl new-window [--name <이름>] [-n] [--sandbox <프로파일>] [--workdir <경로>]` | 새 창 생성. `--name` 으로 잡 이름 지정, `-n` 이면 백그라운드 생성 (사용자 포커스·화면 무변화 — 목록 패널에만 추가). `--sandbox` 는 그 창의 도구를 컨테이너 안에서 실행 (`scratch` · `dev`), `--workdir` 는 그 창의 작업 폴더 |
-| `otterctl new-tab [--name <이름>] [-n] [--at <uuid>]` | 새 탭. `--at` 은 그 **탭**이 속한 칸을 가리킨다(칸 uuid 는 받지 않는다). **생략하면 포커스 칸**이며 부르는 쪽의 칸이 아니다. `-n` 이면 활성 탭도 포커스도 그대로 둔 채 백그라운드 추가 |
+| `otterctl new-window [--name <이름>] [-n] [--cwd <경로>] [--group <그룹>] [--sandbox <프로파일>] [--workdir <경로>]` | 새 창 생성. `--name` 으로 잡 이름 지정, `-n` 이면 백그라운드 생성 (사용자 포커스·화면 무변화 — 목록 패널에만 추가). `--cwd` 는 첫 도구가 뜰 절대 경로이고 생략하면 홈이다. `--group` 은 그 그룹의 끝에 만든다. `--sandbox` 는 그 창의 도구를 컨테이너 안에서 실행 (`scratch` · `dev`), `--workdir` 는 그 창의 작업 폴더 |
+| `otterctl new-tab [--name <이름>] [-n] [--at <uuid>] [--after <uuid> \| --index N]` | 새 탭. `--at` 은 그 **탭**이 속한 칸을 가리킨다(칸 uuid 는 받지 않는다). **생략하면 포커스 칸**이며 부르는 쪽의 칸이 아니다. `-n` 이면 활성 탭도 포커스도 그대로 둔 채 백그라운드 추가 |
 | `otterctl split-h [N]` | 가로 분할. N 지정 시 N 개로 균등 분할 (기본 2). 나눈 칸이 80px 보다 좁아지면 나누지 않고 rc=1 로 끝난다 |
 | `otterctl split-v [N]` | 세로 분할. 동일 |
 | `otterctl focus <uuid>` | 특정 탭으로 포커스. **uuid 만 허용** (`list-workspace` 의 `uuid=` 컬럼). 좌표/라벨/toolId 는 400 거부 |
@@ -159,7 +159,8 @@ NEW=$(otterctl split-v --at "$UUID" -n | jq -r '.newTabs[0].uuid')  # 새로 생
 - `newTabs` 각 원소는 `{uuid, toolId}` — uuid→toolId 재조회 불필요.
 - 생성 명령은 새 탭이 워크스페이스에 등록된 뒤 답한다 — 받은 `newTabs[].uuid` 를 곧바로 `--at` 에 써도 된다(등록이 2초 안에 오지 않으면 그대로 답한다).
 - `newWindow` 은 `newWindows`/`newPanes`/`newTabs` 각 1개.
-- 구독 브라우저가 없거나(`delivered=0`) 응답이 늦으면 `timedOut: true` + 빈 배열 — 명령 자체는 broadcast 됨. 이 경우 `list-workspace` 로 확인.
+- 구독 브라우저가 없으면 곧바로 `delivered: 0`·`timedOut: false` + 빈 배열로 답한다. 아무것도 만들어지지 않았다.
+- 브라우저의 답이 3초 안에 오지 않으면 `timedOut: true` + 빈 배열이다. 명령은 브라우저에 갔으므로 `list-workspace` 로 확인한다.
 - `timedOut: true` 인 응답에는 `execClientId` 가 붙는다 — 서버가 이 명령의 실행자로 지정한 브라우저 신원이다(실행자가 없으면 빠진다). `otterctl` 은 그 값을 stderr 에 `지정 실행자 = <id>` 로 함께 적는다.
 - **`otterctl` 은 그 둘을 실패로 본다** — `delivered=0` 이면 "구독 중인 브라우저가 없습니다" 와 exit 1, 결과를 기다리는 명령이 `timedOut` 이면 "반영되지 않았을 수 있습니다" 와 exit 1. 본문은 그대로 stdout 에 남는다. 비생성 명령도 `delivered=0` 은 exit 1 이다 (`detach` 와 같은 판정).
 - 만들지 못하면 응답에 `error` 가 실리고 exit 1 이다. 값은 코드(`not_found` · `too_small` · `rejected`)이거나 까닭을 적은 문장이다(문장은 브라우저의 화면 언어를 따른다).
@@ -169,9 +170,9 @@ NEW=$(otterctl split-v --at "$UUID" -n | jq -r '.newTabs[0].uuid')  # 새로 생
 
 ### 허용된 action (서버 화이트리스트)
 
-`newWindow`, `newTab`, `splitH`, `splitV`, `openEditorTab`, `focus`, `closeTab`, `closeWindow`, `windowNext`, `windowPrev`, `tabNext`, `tabPrev`, `paneUp`, `paneDown`, `paneLeft`, `paneRight`, `renameTab`, `renameWindow`, `detachTab`, `restoreTool`, `newGroup`, `renameGroup`, `deleteGroup`, `moveTab`, `moveWindow`, `moveGroup`.
+`newWindow`, `newTab`, `splitH`, `splitV`, `openEditorTab`, `openUrl`, `focus`, `closeTab`, `closeWindow`, `windowNext`, `windowPrev`, `tabNext`, `tabPrev`, `paneUp`, `paneDown`, `paneLeft`, `paneRight`, `renameTab`, `renameWindow`, `detachTab`, `restoreTool`, `newGroup`, `renameGroup`, `deleteGroup`, `moveTab`, `moveWindow`, `moveGroup`.
 
-그 외 action 은 서버가 400 으로 거절. `openEditorTab` 은 `edit`, `detachTab`/`restoreTool` 은 `detach` 가 사용합니다.
+그 외 action 은 서버가 400 으로 거절. `openEditorTab` 은 `edit` 와 `open-editor`, `openUrl` 은 `open-url`, `detachTab`/`restoreTool` 은 `detach` 가 사용합니다.
 
 ## `edit` — 내장 편집기로 파일 열기
 

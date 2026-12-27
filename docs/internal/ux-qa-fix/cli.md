@@ -22,7 +22,7 @@
 | FR-UQF-263 | F-layout-11 (+F-cli-05) | S3 | 샌드박스 창 만들기가 실패할 때 이유를 말하지 않는다 | 만들기 전에 런타임 상태를 확인해 그 사유를 돌려주고, 화면에는 만드는 중 표시를 둔다 | e2e `uxqa-cli`(없는 폴더, 곧바로 실패하는 docker, 멎은 docker), Rust `httpapi` `sandbox_window_is_denied_with_the_reason`, JS `remote-actions` | 완료 |
 | FR-UQF-264 | F-cli-13 | S4 | --help 가 명령마다 다르게 동작한다 | 레이아웃 명령별 짧은 도움말을 두고 그룹·send 도 --help 를 먼저 본다 | Rust `runtimebin` `layout_usage_errors_never_post`(명령 25개의 `--help`·`-h`), `helper_scenarios_match_go` | 완료 |
 | FR-UQF-265 | F-cli-16 | S4 | 오류 문구가 한국어·영어·코드·날것 JSON 으로 섞이고 일부는 틀린 말을 한다 | 오류 렌더러를 하나로 모으고 코드마다 한국어 문장과 다음 행동을 둔다 | e2e `uxqa-cli`(실제 서버의 거절 여섯), Rust `runtimebin` `a_refusal_is_one_line_with_the_reason`·`layout_usage_errors_never_post`·`httpexit_golden`, `httpapi` `input_failures` | 완료 |
-| FR-UQF-266 | F-cli-17 | S4 | commands.md 가 실제와 다른 곳 | 문서와 도움말을 고친다 | | 대기 |
+| FR-UQF-266 | F-cli-17 | S4 | commands.md 가 실제와 다른 곳 | 문서와 도움말을 고친다 | Rust `hub` `documents_list_every_allowed_action`(commands.md·api.md 와 서버의 목록), `runtimebin` `the_full_help_names_every_documented_command`·`helper_scenarios_match_go`. `timedOut` 의 설명은 `CommandHub::broadcast_and_await` 와 견주었다 | 완료(문서) |
 | FR-UQF-267 | F-cli-18 | S4 | 실행 중인 탭의 close-tab·close-window 는 닫히지 않았는데 ok 로 끝난다 | 응답에 needsConfirm 을 싣고 두 플래그를 안내한다 | e2e `uxqa-cli`(탭·창·지목 없는 탭), JS `remote-actions`, Rust `httpapi` `close_reports_that_it_waits_for_an_answer` | 완료 |
 
 ## 동작 변경 기록
@@ -49,3 +49,4 @@
 | FR-UQF-252 | `▶`·`focused` 를 저장된 `activeWindow`·`focusedPane` 으로 정했다. 두 값은 저장하지 않으므로 언제나 비어 있었다 | 브라우저가 보고 있는 탭이 바뀔 때마다 `POST /api/focus/place` 로 알리고 `/api/state` 가 `focusedTab` 으로 싣는다. 브라우저가 여럿이면 마지막으로 포커스를 받은 쪽이고, 연 브라우저가 없으면 `▶` 가 없다. 워크스페이스에는 지금처럼 저장하지 않는다(FR-FR3-4) | 표시를 빼는 안은 JSON 의 키, 출력 형식, 에이전트 안내문의 약속을 함께 없애고 고칠 곳도 적지 않다. 포커스를 받는 자리(`FocusRegistry`)가 이미 있어 거기에 탭을 더했다 |
 | FR-UQF-259 | `detach --list` 가 id·이름(`Shell`)·폴더만 보였다 | `command="…"` 와 `since="…"` 를 더한다. `--run` 으로 만든 도구는 그 명령, 탭에서 보낸 도구는 전경 프로그램의 이름이다. 명령은 데몬의 도구 기록(`command`)에 두어 서버를 다시 띄워도 남고 디스크에는 쓰지 않는다. 이 기록을 모르는 옛 데몬에서는 서버를 다시 띄우면 전경 이름으로 돌아간다 | 같은 이름의 줄에서 되살릴 것을 고를 수 없었다. 전경 이름만으로는 `sleep 101` 과 `sleep 102` 를 가리지 못한다 |
 | FR-UQF-260 | `who-am-i` 의 `shellPid` 가 0 이고 탭 이름이 저장된 이름이었다 | `shellPid` 는 도구 목록의 값, 이름은 목록과 같은 규칙(`workspace::tab_display_name`)이다 | 같은 줄이라고 적힌 두 출력이 달랐다 |
+| FR-UQF-266 | `otterctl --help` 에 `account`·`statusline` 이 없고, 실패로 끝나는 까닭을 `timedOut` 만 적었다 | 두 명령을 적고 `error`·`needsConfirm` 도 적는다. `commands.md` 는 브라우저가 없을 때(`delivered: 0`)와 답이 늦을 때(`timedOut`)를 나눠 적고, `new-window` 의 `--cwd`·`--group`, `new-tab` 의 `--after`·`--index` 를 표에 적는다. `api.md` 의 action 목록은 20개에서 27개로 맞췄다 | 문서대로 판정한 스크립트가 틀렸다. 목록은 시험이 서버의 표와 견주어 다시 어긋나지 않는다 |

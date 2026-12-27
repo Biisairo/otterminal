@@ -136,6 +136,26 @@ fn new_req_id_unique() {
 }
 
 #[test]
+fn documents_list_every_allowed_action() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
+    for (file, from, to) in [
+        ("commands.md", "### 허용된 action", "그 외 action 은"),
+        (
+            "api.md",
+            "#### `/api/commands` 허용 action",
+            "`args` 스키마",
+        ),
+    ] {
+        let doc = std::fs::read_to_string(root.join("docs/external").join(file)).unwrap();
+        let (_, rest) = doc.split_once(from).unwrap();
+        let (list, _) = rest.split_once(to).unwrap();
+        let mut listed: Vec<&str> = list.split('`').skip(1).step_by(2).collect();
+        listed.sort_unstable();
+        assert_eq!(listed, allowed_cmd_action_names(), "{file}");
+    }
+}
+
+#[test]
 fn cmd_actions_derived_predicates() {
     let names = allowed_cmd_action_names();
     let mut sorted = names.clone();
