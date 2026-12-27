@@ -6,6 +6,13 @@
 I18N.register('en', {
   // ── editor ──
   'editor.save_offline': '{what} — the server is disconnected. Your edits stay in this tab. Save again once it reconnects',
+  'editor.save_why_denied': 'You do not have permission to write to the file or its folder. Check the permissions, then save again',
+  'editor.save_why_name': 'The name is too long. Save it under a shorter name',
+  'editor.save_why_space': 'The disk is full. Free some space, then save again',
+  'editor.save_why_folder': 'The folder that held the file is gone. Restore the folder, then save again',
+  'editor.save_why_io': 'Could not write to the disk. Check the disk, then save again',
+  'editor.readonly_msg': 'This file is read-only. Saving anyway changes its contents and keeps its permissions.',
+  'editor.readonly_go': 'Save anyway',
   'editor.goto_placeholder': 'Line[:column] (1–{n})',
   'editor.lsp_need_runtime': '{name} is required',
   'editor.lsp_need_target': 'No build is available for this platform ({name})',

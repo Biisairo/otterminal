@@ -274,10 +274,14 @@ class FileTreePaint {
   // 종류는 **부모의 캐시**가 안다 — 행을 그리는 근거와 같은 값을 쓴다.
   _kindOf(p){
     if(p===this.tree.root) return 'dir';
-    const st=this.tree._kids.get(this._parent(p));
-    const e=st&&st.entries.find(x=>x&&x.name===this._base(p));
+    const e=this._entryOf(p);
     if(!e) return '';
     return e.link?'link':(e.dir?'dir':'file');
+  }
+
+  _entryOf(p){
+    const st=this.tree._kids.get(this._parent(p));
+    return st&&st.entries.find(x=>x&&x.name===this._base(p));
   }
 
   // FR-EDT-81: 만드는 자리. 선택이 폴더면 그 아래, 파일이면 그 부모, 없으면 루트다.

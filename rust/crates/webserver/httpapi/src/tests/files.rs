@@ -76,6 +76,128 @@ async fn file_write_failure_is_500() {
     assert_eq!(r.header("X-Error-Code"), apierr::CODE_IO);
 }
 
+#[cfg(unix)]
+fn set_mode(path: &str, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+#[cfg(unix)]
+fn permissions_apply(dir: &str) -> bool {
+    let probe = format!("{dir}/perm-probe");
+    write(&probe, b"x");
+    set_mode(&probe, 0o000);
+    let denied = std::fs::File::open(&probe).is_err();
+    std::fs::remove_file(&probe).unwrap();
+    denied
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn file_write_read_only_needs_consent() {
+    use std::os::unix::fs::PermissionsExt;
+    let e = file_env();
+    if !permissions_apply(&e.root) {
+        return;
+    }
+    let f = p(&e, "ro.txt");
+    write(&f, b"old");
+    let stamp = read(&e, &f, "&decode=1").await.header("X-File-Stamp");
+    assert_eq!(
+        read(&e, &f, "&decode=1").await.header("X-File-Read-Only"),
+        ""
+    );
+    set_mode(&f, 0o444);
+    let r = read(&e, &f, "&decode=1").await;
+    assert_eq!(
+        (r.status, r.header("X-File-Read-Only").as_str()),
+        (200, "1")
+    );
+    let r = write_req(&e, json!({"path": f, "content": "new", "stamp": stamp})).await;
+    assert_eq!(r.status, 403);
+    assert_eq!(r.header("X-Error-Code"), "file_read_only");
+    assert_eq!(read_file(&f), b"old");
+    let r = write_req(
+        &e,
+        json!({"path": f, "content": "new", "stamp": stamp, "overwriteReadOnly": true}),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.text());
+    assert_eq!(read_file(&f), b"new");
+    assert_eq!(
+        std::fs::metadata(&f).unwrap().permissions().mode() & 0o777,
+        0o444
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn file_write_conflict_is_told_before_read_only() {
+    let e = file_env();
+    if !permissions_apply(&e.root) {
+        return;
+    }
+    let f = p(&e, "ro.txt");
+    write(&f, b"old");
+    set_mode(&f, 0o444);
+    let r = write_req(&e, json!({"path": f, "content": "new", "stamp": "1-1"})).await;
+    assert_eq!(r.header("X-Error-Code"), apierr::CODE_FILE_CHANGED);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn file_write_failure_names_the_cause() {
+    let e = file_env();
+    let long = p(&e, &"n".repeat(300));
+    let r = write_simple(&e, &long, "x").await;
+    assert_eq!(
+        (r.status, r.header("X-Error-Code").as_str()),
+        (400, "file_name_too_long")
+    );
+    if !permissions_apply(&e.root) {
+        return;
+    }
+    let dir = p(&e, "locked");
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = format!("{dir}/a.txt");
+    write(&f, b"old");
+    set_mode(&dir, 0o555);
+    let r = write_simple(&e, &f, "new").await;
+    set_mode(&dir, 0o755);
+    assert_eq!(
+        (r.status, r.header("X-Error-Code").as_str()),
+        (403, apierr::CODE_PERMISSION)
+    );
+    assert_eq!(read_file(&f), b"old");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn file_read_tells_denied_from_missing() {
+    let e = file_env();
+    if !permissions_apply(&e.root) {
+        return;
+    }
+    let f = p(&e, "locked.txt");
+    write(&f, b"x");
+    set_mode(&f, 0o000);
+    let denied = [
+        read(&e, &f, "&decode=1").await,
+        get(&e.srv, &format!("/api/file/probe?path={}", qe(&f))).await,
+    ];
+    for r in denied {
+        assert_eq!(
+            (r.status, r.header("X-Error-Code").as_str()),
+            (403, apierr::CODE_PERMISSION)
+        );
+    }
+    let r = read(&e, &p(&e, "gone.txt"), "&decode=1").await;
+    assert_eq!(
+        (r.status, r.header("X-Error-Code").as_str()),
+        (404, apierr::CODE_NOT_FOUND)
+    );
+}
+
 #[tokio::test]
 async fn file_write_invalid_json_and_unknown_encoding() {
     let e = file_env();

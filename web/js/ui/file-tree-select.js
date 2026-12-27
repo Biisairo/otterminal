@@ -199,14 +199,21 @@ class FileTreeSelect {
     this.tree.painter._clearErr();
     // FR-EMS-2: 평범한 클릭은 집합을 그 하나로 되돌린다 — 기존 동작 그대로다.
     this._selOnly(p);
-    // FR-EDT-60: 링크는 펼치지도 열지도 않는다 — 선택만 바뀐다. 링크된 디렉터리를
-    // 파일로 취급하면 `apiFileRead` 가 not a file 400 을 낸다 (§2.6).
+    // FR-EDT-60: 파일을 가리키는 링크만 연다. 폴더 링크·깨진 링크는 `_openLink` 가 까닭을 말한다.
     if(kind==='dir') this.toggle(p);
     // REPO_TAB_UNIFY_SRS FR-RTU-40·43: 한 번 클릭은 **미리보기**다. 트리를 훑는
     // 일이 탭 20개가 되면 목록을 보는 것 자체가 정리를 부른다 (D-RTU-9).
     // 고정하려면 더블클릭한다 (FR-RTU-42).
     else if(kind==='file') this.tree.app.editor.file.edOpenFile(p,{preview:true});
+    else if(kind==='link') this._openLink(p,{preview:true});
     else this.tree._paintAll();
+  }
+
+  _openLink(p,opts){
+    const e=this.tree.painter._entryOf(p)||{};
+    const why=e.linkBroken?t('editor.link_broken_no'):e.linkDir?t('editor.link_dir_no'):'';
+    if(why) this.tree.painter._fail(p,why);
+    else this.tree.app.editor.file.edOpenFile(p,opts);
   }
 
   // FR-RTU-42(④): 행 더블클릭은 그 파일의 탭을 고정한다. 여는 일은 앞선 클릭이
@@ -240,7 +247,7 @@ class FileTreeSelect {
       if(this.tree.xfer._dropDirAt(e.target)===this.tree.root) this.tree.edits.startCreate(false,this.tree.root);
       return;
     }
-    if(row.dataset.kind!=='file') return;
+    if(row.dataset.kind==='dir') return;
     this.tree.app.editor.pane.edPinTabFor(row.dataset.path);
   }
 }

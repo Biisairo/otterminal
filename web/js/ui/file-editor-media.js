@@ -4,6 +4,12 @@
  * `FileEditor` 의 부품이다 (REFACTOR3_FE_REST5_SRS FR-FR5-21). 서버에 종류를 묻고(`probe`), 이진 파일·상한을 넘는 파일·
  * 그림은 편집기 대신 사유나 그림을 칸에 그린다. 칸의 `_init` 이 부른다.
  */
+const FILE_OPEN_FAIL = t('editor.open_fail');
+const FILE_OPEN_WHY = {
+  not_found: t('editor.open_gone'),
+  permission_denied: t('editor.open_denied'),
+};
+
 class FileEditorMedia {
   constructor(ed) {
     this.ed = ed;
@@ -48,6 +54,16 @@ class FileEditorMedia {
         '<div class="fe-unsup-hint">' + FILE_TOO_LARGE_HINT + '</div>' +
         '<a class="fe-unsup-dl" download href="' + escHtml(href) + '">' + FILE_TOO_LARGE_DOWNLOAD + '</a>' +
       '</div>';
+  }
+
+  showFailed(r) {
+    const code = r && r.headers ? r.headers.get('X-Error-Code') : '';
+    const why = r && r.status === 0 ? t('editor.open_offline') : FILE_OPEN_WHY[code] || apiErrText(r || { status: '-' }, FILE_OPEN_FAIL);
+    this.ed.el.innerHTML = '<div class="fe-error"><div class="fe-error-why"></div><div class="fe-error-path"></div></div>';
+    const box = this.ed.el.firstElementChild;
+    box.querySelector('.fe-error-why').textContent = why;
+    box.querySelector('.fe-error-path').textContent = this.ed.filePath;
+    box.appendChild(UIKit.button({ label: t('editor.open_retry'), size: 'sm', cls: 'fe-error-retry', onClick: () => this.ed.retryLoad() }));
   }
 
   // FR-EVW-3: 열지 않고 사유를 보인다. 편집기를 세우지 않으므로 저장 경로

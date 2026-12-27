@@ -96,6 +96,7 @@ pub(crate) struct WalkFile<'a> {
     /// root 기준의 슬래시 경로.
     pub(crate) rel: &'a str,
     pub(crate) name: &'a str,
+    pub(crate) link: bool,
 }
 
 fn name_string(n: &std::ffi::OsStr) -> String {
@@ -121,7 +122,7 @@ fn sorted_entries(dir: &Path) -> Option<Vec<std::fs::DirEntry>> {
 }
 
 /// Go `fsWalkFiles`: 두 검색 구현이 공유하는 순회다 (FR-DRC-11). 읽을 수 없는 가지는 건너뛰고,
-/// 취소는 즉시 올리고, `FS_SKIP_DIRS` 는 통째로 자르고, 심링크는 따라가지 않는다. 순서는 Go
+/// 취소는 즉시 올리고, `FS_SKIP_DIRS` 는 통째로 자르고, 심링크는 파일을 가리키는 것만 `link` 로 준다. 순서는 Go
 /// `filepath.WalkDir` 처럼 이름의 바이트 순이다. visit 이 false 면 끝낸다.
 pub(crate) fn fs_walk_files(
     ctx: &CancellationToken,
@@ -145,6 +146,7 @@ pub(crate) fn fs_walk_files(
             path: &root_path,
             rel: ".",
             name: &name,
+            link: false,
         });
         return Ok(());
     }
@@ -184,13 +186,15 @@ fn walk_dir(
             }
             continue;
         }
-        if ft.is_symlink() {
+        let link = ft.is_symlink();
+        if link && !std::fs::metadata(&path).is_ok_and(|m| m.is_file()) {
             continue;
         }
         if !visit(WalkFile {
             path: &path,
             rel: &child_rel,
             name: &name,
+            link,
         }) {
             return Ok(false);
         }
@@ -332,7 +336,7 @@ pub(crate) fn grep_with_go_opts(
     let mut matches = Vec::new();
     let mut truncated = false;
     fs_walk_files(ctx, root, &mut |f| {
-        if !qy.file_allowed(f.rel, f.name) {
+        if f.link || !qy.file_allowed(f.rel, f.name) {
             return true;
         }
         let Ok(info) = std::fs::symlink_metadata(f.path) else {

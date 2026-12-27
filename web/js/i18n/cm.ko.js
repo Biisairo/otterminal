@@ -7,6 +7,13 @@
 I18N.register('ko', {
   // ── editor ──
   'editor.save_offline': '{what} — 서버와 연결이 끊겨 있습니다. 고친 내용은 이 탭에 남아 있습니다. 다시 연결되면 저장하세요',
+  'editor.save_why_denied': '파일이나 폴더에 쓸 권한이 없습니다. 권한을 확인한 뒤 다시 저장하세요',
+  'editor.save_why_name': '이름이 너무 깁니다. 더 짧은 이름으로 저장하세요',
+  'editor.save_why_space': '디스크에 남은 공간이 없습니다. 공간을 비운 뒤 다시 저장하세요',
+  'editor.save_why_folder': '파일이 있던 폴더가 없습니다. 폴더를 되살린 뒤 다시 저장하세요',
+  'editor.save_why_io': '디스크에 쓰지 못했습니다. 디스크 상태를 확인한 뒤 다시 저장하세요',
+  'editor.readonly_msg': '읽기 전용 파일입니다. 그래도 저장하면 내용이 바뀌고 권한은 그대로 남습니다.',
+  'editor.readonly_go': '그래도 저장',
   'editor.goto_placeholder': '줄[:열] (1–{n})',
   'editor.lsp_need_runtime': '{name} {이가} 필요합니다',
   'editor.lsp_need_target': '이 플랫폼({name})용 배포본이 없습니다',

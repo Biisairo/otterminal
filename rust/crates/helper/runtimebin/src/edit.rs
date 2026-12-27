@@ -8,6 +8,26 @@ use crate::helptext::EDIT_HELP;
 use crate::http::{base_url, current_port, http_post_json};
 use crate::otterctl::post::{command_rule, otterctl_http_result};
 
+type FileAt<'a> = (&'a str, Option<u32>, Option<u32>);
+
+fn file_at(target: &str) -> Option<FileAt<'_>> {
+    let is_file = |p: &str| std::fs::metadata(p).is_ok_and(|m| !m.is_dir());
+    if is_file(target) {
+        return Some((target, None, None));
+    }
+    let (head, last) = split_number(target.strip_suffix(':').unwrap_or(target))?;
+    if is_file(head) {
+        return Some((head, Some(last), None));
+    }
+    let (path, line) = split_number(head)?;
+    is_file(path).then_some((path, Some(line), Some(last)))
+}
+
+fn split_number(s: &str) -> Option<(&str, u32)> {
+    let (head, n) = s.rsplit_once(':')?;
+    n.parse().ok().filter(|n| *n > 0).map(|n| (head, n))
+}
+
 pub(crate) fn run_edit(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let Some(target) = args.first() else {
         outf!(ctx, "{EDIT_HELP}");
@@ -17,11 +37,16 @@ pub(crate) fn run_edit(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         outf!(ctx, "{EDIT_HELP}");
         return 0;
     }
-    if !std::fs::metadata(target).is_ok_and(|m| !m.is_dir()) {
-        errf!(ctx, "edit: 파일 없음: {target}\n");
+    let Some((path, line, col)) = file_at(target) else {
+        let why = match std::fs::metadata(target) {
+            Ok(_) => "폴더입니다",
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => "읽을 권한이 없습니다",
+            Err(_) => "파일 없음",
+        };
+        errf!(ctx, "edit: {why}: {target}\n");
         return 1;
-    }
-    let abs = match otter_gocompat::filepath::abs(target) {
+    };
+    let abs = match otter_gocompat::filepath::abs(path) {
         Ok(a) => a,
         Err(e) => {
             errf!(
@@ -33,10 +58,14 @@ pub(crate) fn run_edit(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         }
     };
     let name = otter_gocompat::filepath::base(&abs);
-    let body = json!({
-        "action": "openEditorTab",
-        "args": {"name": name, "filePath": abs},
-    });
+    let mut cmd_args = json!({"name": name, "filePath": abs});
+    if let Some(n) = line {
+        cmd_args["line"] = json!(n);
+    }
+    if let Some(n) = col {
+        cmd_args["col"] = json!(n);
+    }
+    let body = json!({"action": "openEditorTab", "args": cmd_args});
     let r = http_post_json(
         &format!("{}{}", base_url(ctx.env), apipath::COMMANDS),
         &body,

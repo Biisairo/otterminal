@@ -276,6 +276,27 @@ async fn exec_repo_missing() {
     }
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn exec_unreadable_folder_is_denied() {
+    use std::os::unix::fs::PermissionsExt;
+    if git_path().is_none() {
+        return;
+    }
+    let base = temp_dir();
+    let locked = otter_gocompat::filepath::join(&[base.path.as_str(), "locked"]);
+    std::fs::create_dir(&locked).unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let open = std::fs::read_dir(&locked).is_ok();
+    let res = Service::new().exec(&bg(), &locked, &["status"]).await;
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if open {
+        return;
+    }
+    let err = res.unwrap_err();
+    assert!(err.is(Kind::Denied), "{err}");
+}
+
 // FR-RMS-5: git 이 실행되어 stderr 로 실패한 것은 소실이 아니다.
 #[tokio::test]
 async fn exec_repo_missing_does_not_swallow_other_failures() {

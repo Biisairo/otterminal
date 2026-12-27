@@ -96,6 +96,7 @@ Object.assign(GitDiffView.prototype, {
       onDocMoved(np){ if(me._dv===dv) me._editTarget=np },
       onDocReadOnly(ro){ if(me._dv===dv) me._bindEdit() },
       _confirmConflict(){ return window.app.editor.doc.edConfirmConflict(pathBase(dv.filePath),dv.filePath) },
+      _confirmReadOnly(){ return saveReadOnlyAsk(dv.filePath) },
       _noteUnmappable(u,d){ me._docUnmappable(u,d) },
       _noteSaveFailed(r){ me._docSaveFailed(r) },
     };

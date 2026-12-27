@@ -211,6 +211,62 @@ async fn fs_list_link_entries() {
         (get("d")["dir"].clone(), get("d")["link"].clone()),
         (true.into(), false.into())
     );
+    std::os::unix::fs::symlink(format!("{root}/gone"), format!("{root}/lb")).unwrap();
+    let (_, out) = list(&e.srv, &root, &root, "").await;
+    let broken: Vec<_> = out["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["linkBroken"] == true)
+        .map(|e| e["name"].clone())
+        .collect();
+    assert_eq!(broken, ["lb"]);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn editor_add_refuses_unreadable_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let e = fs_env();
+    let (_d, root) = temp_dir();
+    let locked = format!("{root}/locked");
+    std::fs::create_dir(&locked).unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let readable = std::fs::read_dir(&locked).is_ok();
+    let body = format!(r#"{{"path":{}}}"#, jq(&locked));
+    let v = post(&e.srv, "/api/editors/validate", &body).await;
+    let a = post(&e.srv, "/api/editors/add", &body).await;
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if readable {
+        return;
+    }
+    assert_eq!(
+        v.json()["actions"]["editor.add"]["why"],
+        "permission_denied"
+    );
+    assert_eq!(
+        (a.status, a.header("X-Error-Code").as_str()),
+        (403, "permission_denied")
+    );
+}
+
+#[tokio::test]
+async fn editor_add_expands_home() {
+    let e = fs_env();
+    std::fs::create_dir_all(format!("{}/proj", e.home)).unwrap();
+    for (path, ok) in [("~/proj", true), ("~", true), ("~nobody/x", false)] {
+        let body = format!(r#"{{"path":{}}}"#, jq(path));
+        let v = post(&e.srv, "/api/editors/validate", &body).await;
+        assert_eq!(v.json()["actions"]["editor.add"]["ok"], ok, "{path}");
+    }
+    let r = post(&e.srv, "/api/editors/add", r#"{"path":"~/proj"}"#).await;
+    assert_eq!(r.status, 200, "{}", r.text());
+    assert!(
+        r.json()["list"]
+            .as_array()
+            .unwrap()
+            .contains(&format!("{}/proj", e.home).into())
+    );
 }
 
 #[tokio::test]

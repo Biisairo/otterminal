@@ -225,3 +225,25 @@ test('이슈 1.14: 보이는 집합이 바뀌면 감시 등록 전에도 git 토
   assert.equal(synced.length, 1, 'git 구독을 맞추지 않았다');
   assert.deepEqual(synced[0], [tree.store]);
 });
+
+test('FR-UQF-56·57: 고치는 문서의 변경과 열린 문서의 삭제는 표식을 한 번 묻는다', () => {
+  const { a, timers, refreshed } = app();
+  let asked = 0;
+  a.editor.open.edPollDocStamps = () => { asked++ };
+  a._edDocs.set('/r/d.txt', doc({ dirty: true }));
+  a._edDocs.set('/r/a.txt', doc());
+  a.editor.watch._onFsChanged({ changes: [{ path: '/r/d.txt', type: 'updated' }, { path: '/r/a.txt', type: 'deleted' }, { path: '/r/other.txt', type: 'deleted' }] });
+  timers.flush();
+  assert.equal(asked, 1);
+  assert.deepEqual(refreshed, []);
+});
+
+test('FR-UQF-56: 이미 표시한 문서의 변경은 다시 묻지 않는다', () => {
+  const { a, timers } = app();
+  let asked = 0;
+  a.editor.open.edPollDocStamps = () => { asked++ };
+  a._edDocs.set('/r/d.txt', doc({ dirty: true, ext: true }));
+  a.editor.watch._onFsChanged({ changes: [{ path: '/r/d.txt', type: 'updated' }] });
+  timers.flush();
+  assert.equal(asked, 0);
+});

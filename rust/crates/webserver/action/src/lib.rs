@@ -100,6 +100,7 @@ const FS_MISSING: &[&str] = &[
     apierr::CODE_NOT_FOUND,
     apierr::CODE_PERMISSION,
     apierr::CODE_IO,
+    apierr::CODE_FILE_NAME_TOO_LONG,
 ];
 const FS_PROTECTED: &[&str] = &[
     apierr::CODE_EDITOR_ROOT_PROTECTED,
@@ -331,6 +332,7 @@ pub fn catalog() -> BTreeMap<&'static str, Vec<&'static str>> {
                 apierr::CODE_NOT_FOUND,
                 apierr::CODE_NOT_A_DIRECTORY,
                 apierr::CODE_FILESYSTEM_ROOT_PROTECTED,
+                apierr::CODE_PERMISSION,
             ],
         ),
         (

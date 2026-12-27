@@ -141,7 +141,7 @@ class EditorFile extends Controller {
    */
   async edFs(url,body){
     const r=await apiPost(url,body);
-    if(r.status===0) return {ok:false,code:'',msg:EDITOR_FS_ERR_UNKNOWN};
+    if(r.status===0) return {ok:false,code:'',msg:apiErrText(r,EDITOR_FS_ERR_UNKNOWN)};
     const d=r.data;
     // 성공 응답의 본문을 함께 넘긴다 — 복사는 **서버가 정한 이름**을 응답으로만
     // 알 수 있다 (FR-WBR-62). 다른 호출자는 `data` 를 보지 않는다.

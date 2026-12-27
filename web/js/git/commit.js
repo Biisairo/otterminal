@@ -298,7 +298,8 @@ class GitCommit extends GitView {
   // 입력이 바뀌었으면 멈춘 뒤에 묻는다 (GR-3c).
   _maybeAsk(){
     const key=this._askKey();
-    if(key===this._askedKey) return;
+    if(key===this._askedKey&&(!this._askFailOn||this._askFailOn===this.panel._status)) return;
+    this._askFailOn=null;
     this._askedKey=key;
     this._asking=true;
     TIMERS.cancel(this._askT);
@@ -316,8 +317,8 @@ class GitCommit extends GitView {
     // 뒤에 물을 것이 걸려 있으면 그 답이 올 때까지 다시 묻는 중이다.
     this._asking=!!this._askT;
     const a=res.ok?res.data.actions[id]:null;
-    // 묻지 못했으면 다음 칠하기가 다시 묻는다.
-    if(!a) this._askedKey=null;
+    // 묻지 못했으면 다음 관측이 온 뒤에 다시 묻는다.
+    this._askFailOn=a?null:this.panel._status||null;
     this._answer=a;
     // GR-3e: preflight 가 막았으면 누르기 전에 해소법을 보인다.
     this._blocks=(a&&a.why==='preflight_blocked'&&a.args&&a.args.blocks)||null;

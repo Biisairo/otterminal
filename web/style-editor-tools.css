@@ -271,6 +271,13 @@ body.mobile :is(.fe-find-q,.fe-find-r,.fe-goto-q){flex:1 1 120px;width:auto;min-
 .fe-offer ~ .fe-find,.fe-offer ~ .fe-goto{top:calc(var(--fe-offer-h,32px) + 6px)}
 .fe-offer ~ .fe-note{top:calc(var(--fe-offer-h,32px) + 6px)}
 
+.fe-error-retry{margin-top:var(--sp-4)}
+.fe-extern-box{width:min(1200px,94vw)}
+.fe-extern-body{display:flex;flex-direction:column;height:70vh}
+.fe-extern-heads{display:flex;gap:var(--sp-4);padding-bottom:var(--sp-2);color:var(--text-muted)}
+.fe-extern-heads>div{flex:1 1 0}
+.fe-extern-view{position:relative;flex:1 1 auto;min-height:0}
+
 /* ── 편집기의 변경 표시 (EDITOR_DIRTY_DIFF_SRS 묶음 M·P) ──
 
    색은 탐색기 트리의 규약 그대로다 (위 `.ed-row.st-*`) — 같은 창의 두 표면이

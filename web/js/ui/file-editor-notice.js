@@ -76,8 +76,7 @@ class FileEditorNotice {
       '<button type="button" class="ui-btn ui-btn-sm fe-offer-no">' + LSP_OFFER_DISMISS + '</button>';
     // 사유는 텍스트 노드로 넣는다 — 서버가 보낸 이름이 그 자리에 닿는다.
     el.querySelector('.fe-offer-msg').textContent = body;
-    this.ed.el.appendChild(el);
-    this.offerEl = el;
+    this._stand(el);
     // 종전에는 여기서 `fe-offered` 표식을 남겨 렌더 진입 손잡이를 아래로 내려
     // 앉혔다. **U-2 로 그 손잡이가 좌하단으로 내려가면서 자리를 다투지 않게 됐다** —
     // 표식이 가리키던 규칙이 사라졌으므로 표식도 함께 걷는다.
@@ -97,12 +96,6 @@ class FileEditorNotice {
      * 폭이 바뀌면 줄 수도 바뀌므로 한 번 재는 것으로는 모자라다. 관측을 띠와 같은
      * 수명으로 두고 `offerClose` 에서 함께 놓는다.
      */
-    this.measure();
-    if (typeof ResizeObserver === 'function') {
-      this.offerRo = new ResizeObserver(() => this.measure());
-      this.offerRo.observe(el);
-    }
-
     const go = el.querySelector('.fe-offer-go');
     if (go) {
       go.addEventListener('click', () => {
@@ -125,6 +118,30 @@ class FileEditorNotice {
     // UX_AUDIT_FIX_SRS FR-UXF-82: 닫는 길은 둘(받기·나중에)이다. "제안함" 기록은 띠가 설 때
     // 이미 남았다(`lspOfferFor`) — 다시 열려면 상태바 표식을 누른다(FR-UXF-83).
     el.querySelector('.fe-offer-no').addEventListener('click', () => this.ed.offerClose());
+  }
+
+  _stand(el) {
+    this.ed.el.appendChild(el);
+    this.offerEl = el;
+    this.measure();
+    if (typeof ResizeObserver === 'function') {
+      this.offerRo = new ResizeObserver(() => this.measure());
+      this.offerRo.observe(el);
+    }
+  }
+
+  extern(on, run) {
+    const cur = !!this.offerEl && this.offerEl.classList.contains('fe-extern');
+    if (on === cur) return;
+    this.close();
+    if (!on) return;
+    const el = document.createElement('div');
+    el.className = 'ui-notice fe-offer fe-extern';
+    const msg = document.createElement('span');
+    msg.className = 'fe-offer-msg';
+    msg.textContent = t('editor.extern_msg');
+    el.append(msg, UIKit.button({ label: t('editor.extern_diff'), size: 'sm', cls: 'fe-extern-go', onClick: run }));
+    this._stand(el);
   }
 
   // FR-LSP-44a: 띠가 지금 먹고 있는 높이. 이 값 하나로 손잡이·찾기 줄·알림 줄이

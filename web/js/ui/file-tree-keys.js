@@ -89,6 +89,7 @@ class FileTreeKeys {
         // 않았을 수 있으므로 `edPinTabFor` 가 아니라 여는 자리를 부른다.
         if(kind==='dir') this.tree.selector.toggle(pick);
         else if(kind==='file') this.tree.app.editor.file.edOpenFile(pick,{preview:false});
+        else if(kind==='link'){this.tree.painter._clearErr();this.tree.selector._openLink(pick,{preview:false})}
         return;
     }
   }

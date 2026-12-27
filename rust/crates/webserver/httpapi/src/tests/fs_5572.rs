@@ -1110,6 +1110,31 @@ fn find_files_opts_glob_free_regex() {
     assert!(Query::new("(", opts(true, false, false, "")).is_err());
 }
 
+#[cfg(unix)]
+#[test]
+fn find_files_lists_links_to_files_only() {
+    use std::os::unix::fs::symlink;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_string_lossy().into_owned();
+    std::fs::write(tmp.path().join("target.txt"), "needle").unwrap();
+    std::fs::create_dir(tmp.path().join("folder")).unwrap();
+    symlink("target.txt", tmp.path().join("lnk-file")).unwrap();
+    symlink("folder", tmp.path().join("lnk-dir")).unwrap();
+    symlink("nowhere", tmp.path().join("lnk-broken")).unwrap();
+    let ctx = CancellationToken::new();
+    let (f, _) = find_files(&ctx, &dir, "lnk", 10).unwrap();
+    assert_eq!(
+        f.into_iter().map(|h| h.path).collect::<Vec<_>>(),
+        ["lnk-file"]
+    );
+    let qy = Query::new("needle", opts(false, false, false, "")).unwrap();
+    let (m, _) = grep_with_go_opts(&ctx, &dir, &qy, 10).unwrap();
+    assert_eq!(
+        m.into_iter().map(|h| h.path).collect::<Vec<_>>(),
+        ["target.txt"]
+    );
+}
+
 #[test]
 fn find_files_falls_back_to_scattered_letters() {
     let tmp = tempfile::tempdir().unwrap();

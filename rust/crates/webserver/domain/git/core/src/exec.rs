@@ -382,6 +382,9 @@ pub(crate) async fn exec_git(
                     Error::new(Kind::RepoMissing, format!("chdir {dir}: {e}")).with_output(out)
                 );
             }
+            if denied(dir) {
+                return Err(Error::new(Kind::Denied, format!("chdir {dir}: {e}")).with_output(out));
+            }
             e.to_string()
         }
     };
@@ -390,6 +393,11 @@ pub(crate) async fn exec_git(
 
 fn not_exist(p: &str) -> bool {
     matches!(std::fs::metadata(p), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+}
+
+fn denied(dir: &str) -> bool {
+    std::fs::metadata(std::path::Path::new(dir).join("."))
+        .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
 }
 
 /// 띄울 준비가 된 git 프로세스. 띄우는 것은 호출자다 — `spawn` 으로 띄워야 그룹·신호

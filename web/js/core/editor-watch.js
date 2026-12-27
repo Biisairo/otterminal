@@ -90,14 +90,21 @@ class EditorWatch extends Controller {
       if(!c||typeof c.path!=='string') continue;
       if(c.type==='updated'||c.type==='added') this._edDocReload(c.path);
       if(c.type==='added'||c.type==='deleted') this._edTreeFsChanged(c.path);
+      if(c.type==='deleted'&&this.app._edDocs&&this.app._edDocs.has(c.path)) this._edDocAsk();
     }
   }
 
-  /** FR-ELR-67: 맞추기(`_edTick`)와 같은 조건(dirty 아님·버퍼 있음)에서 다시 읽는다. */
+  _edDocAsk(){
+    TIMERS.frame(()=>this.app.editor.open.edPollDocStamps(),{owner:this.app,coalesce:'ed-doc-ask',label:'ed-doc-ask'});
+  }
+
+  /** FR-ELR-67: 버퍼가 있고 dirty 가 아니면 다시 읽는다. dirty 면 표식만 묻고(FR-EXC-3a), 못 연 문서는 다시 연다. */
   _edDocReload(p){
     const d=this.app._edDocs&&this.app._edDocs.get(p);
     // PERF 3.5.3: 모든 뷰가 잠든 문서는 깰 때 stamp 로 맞춘다.
-    if(!d||d.dirty||!d.buf||this.app.editor.open.edDocAsleep(d)) return;
+    if(!d||this.app.editor.open.edDocAsleep(d)) return;
+    if(!d.buf){ if(d.failed) this.app.editor.doc.edDocRetry(d); return }
+    if(d.dirty){ if(!d.ext||d.gone) this._edDocAsk(); return }
     const q=this._edDocReloads||(this._edDocReloads=new Map());
     const n=q.get(p)||0;
     if(n>=EDITOR_DOC_RELOAD_QUEUE) return;

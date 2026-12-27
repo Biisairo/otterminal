@@ -452,8 +452,8 @@ pub(crate) const OTTERCTL_WHO_AM_I_HELP: &str = r#"otterctl who-am-i — 현재 
 
 /// `editHelp` (edit.go)
 pub(crate) const EDIT_HELP: &str = r#"사용법:
-  edit <path>        편집기 탭으로 파일 열기
-  edit -h, --help    이 도움말
+  edit <path>[:줄[:칸]]    편집기 탭으로 파일 열기
+  edit -h, --help          이 도움말
 "#;
 
 pub(crate) const DOWNLOAD_HELP: &str = r#"사용법:

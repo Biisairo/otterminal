@@ -90,12 +90,13 @@ impl Server {
             Err(res) => return res,
         };
         // 판정은 답과 같은 함수다 (F-m · D-SDA-6).
-        let a = editor_add_answer(&req.path);
+        let path = self.editor_path(&req.path);
+        let a = editor_add_answer(&path);
         if !a.ok {
             return fs_reject_answer(&a);
         }
         let ctx = Ctx::from_token(r.ctx.clone());
-        match self.entries.editor_add(&ctx, &req.path).await {
+        match self.entries.editor_add(&ctx, &path).await {
             Ok(l) => write_json(&ListsResp {
                 list: l.editors,
                 pinned: l.pinned,
@@ -151,15 +152,37 @@ impl Server {
             Err(res) => return res,
         };
         write_json(&ActionsResp {
-            actions: BTreeMap::from([(action::EDITOR_ADD, editor_add_answer(&req.path))]),
+            actions: BTreeMap::from([(
+                action::EDITOR_ADD,
+                editor_add_answer(&self.editor_path(&req.path)),
+            )]),
         })
+    }
+
+    fn editor_path(&self, raw: &str) -> String {
+        let path = raw.trim();
+        let Some(rest) = path.strip_prefix('~') else {
+            return path.to_owned();
+        };
+        if !rest.is_empty() && !rest.starts_with(['/', std::path::MAIN_SEPARATOR]) {
+            return path.to_owned();
+        }
+        match self.entries.home() {
+            Ok(home) => home + rest,
+            Err(_) => path.to_owned(),
+        }
     }
 }
 
 /// Go `editorAddAnswer`: `check_editor_path` 의 오류를 사유 코드로 옮긴다.
 pub(crate) fn editor_add_answer(path: &str) -> Answer {
     match wsentry::check_editor_path(path) {
-        Ok(_) => action::allow(),
+        Ok(norm) => match std::fs::read_dir(norm) {
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+                fs_deny(apierr::CODE_PERMISSION, None)
+            }
+            _ => action::allow(),
+        },
         Err(WsError::EmptyPath) => fs_deny(apierr::CODE_EMPTY_PATH, None),
         Err(WsError::NotAbsolute) => fs_deny(apierr::CODE_ABS_PATH_NEEDED, None),
         Err(WsError::NotFound) => fs_deny(apierr::CODE_NOT_FOUND, None),
