@@ -27,8 +27,8 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 
 | 문서 | 내용 |
 |------|------|
-| [PANE_POPUP_SRS.md](./PANE_POPUP_SRS.md) | **pane 팝업 — 나눈 칸 하나를 별도 창으로 연다** (IEEE 29148, `FR-PPU-*`). 터미널 칸도 뺀다. 메인에는 빈자리가 남고, 팝업을 닫으면 다시 들어간다. 상태: 승인·구현중 — 남은 것: Safari 수동 확인(TC-PPU-17) |
-| [SCREEN_POPUP_SRS.md](./SCREEN_POPUP_SRS.md) | **화면 팝업 — 저장소와 채팅을 별도 창으로 연다** (IEEE 29148, `FR-SPU-*`). 메인은 터미널에 두고 저장소 하나 또는 채팅 화면을 팝업으로 연다. 상태: 승인·구현중 — 남은 것: Safari 수동 확인(TC-SPU-22) |
+| [PANE_POPUP_SRS.md](./PANE_POPUP_SRS.md) | **pane 팝업 — 나눈 칸 하나를 별도 창으로 연다** (IEEE 29148, `FR-PPU-*`). 터미널 칸도 뺀다. 메인에는 빈자리가 남고, 팝업을 닫으면 다시 들어간다. 상태: 승인·구현완료 (Safari 는 미확인) |
+| [SCREEN_POPUP_SRS.md](./SCREEN_POPUP_SRS.md) | **화면 팝업 — 저장소와 채팅을 별도 창으로 연다** (IEEE 29148, `FR-SPU-*`). 메인은 터미널에 두고 저장소 하나 또는 채팅 화면을 팝업으로 연다. 상태: 승인·구현완료 (Safari 는 미확인) |
 | [PERF_OPTIMIZATION_SRS.md](./PERF_OPTIMIZATION_SRS.md) | **성능 최적화 — 프론트·연결·서버·데몬** (IEEE 29148, `FR-CON-*` 외). M1 에서 브라우저 탭의 연결을 채널(`/channel`) 하나로 합치고 SSE·칸별 `/ws`·상태용 주기 GET 을 지웠다(D-9). 하위 설계는 [perf/CHANNEL_PROTOCOL.md](./perf/CHANNEL_PROTOCOL.md). 상태: 승인·구현중 — 남은 것: M2~M4 |
 | [PANEL_TERMS_SRS.md](./PANEL_TERMS_SRS.md) | **사이드 패널의 이름 — 목록 패널과 작업 패널** (IEEE 29148, `FR-PNT-*`). 두 패널을 함께 「사이드 패널」, 창·저장소·채팅 목록 쪽을 「목록 패널」(전의 사이드바·메인 패널), 에이전트·Run·사용량 쪽을 「작업 패널」(전의 Activity)로 부른다. 상태: 승인·구현완료 |
 | [THEME_SEED_COLOR_SRS.md](./THEME_SEED_COLOR_SRS.md) | **메인색 — 색 하나로 테마 전체를 그 방향으로 계산** (IEEE 29148, `FR-SEED-*`). 상태: 승인·구현완료 |
