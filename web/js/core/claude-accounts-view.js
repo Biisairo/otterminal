@@ -2,15 +2,12 @@
  * Otterminal — Claude 다중 계정의 화면 값 (CLAUDE_ACCOUNTS_SRS FR-CAC-90~92 · FR-CAC-122).
  *
  * Activity 하단 묶음·팝오버·알림 줄이 그리는 값을 셈하는 순수 함수와 상수다. 그리는 일은
- * `ClaudeAccountsController`(`claude-accounts-controller.js`)가 한다 — REFACTOR3_FE_APPCTL_SRS 9b 에서 그 파일이
+ * `ClaudeAccountsController`(`claude-accounts-acts.js`)가 한다 — REFACTOR3_FE_APPCTL_SRS 9b 에서 그 파일이
  * 500줄을 넘지 않도록 갈랐다.
  *
- * 로드 순서 계약: `activity-list.js` 뒤 (`limitBarView`·`limitClock`·`limitCell` 을 부른다), `claude-accounts-controller.js` 앞.
+ * 로드 순서 계약: `activity-list.js` 뒤 (`limitBarView`·`limitClock`·`limitCell` 을 부른다), `claude-maps.js` 뒤 (`CLAUDE_ACCT_COLOR_RE` 를 쓴다).
  */
 
-/** FR-CAC-98: 서버가 주는 색 키. 밖의 값은 첫 색으로 그린다. */
-const CLAUDE_ACCT_COLOR_RE=/^acct-[1-8]$/;
-const CLAUDE_ACCT_COLOR_DEFAULT='acct-1';
 /** FR-CAC-111: 설정의 "기록" 이 띄우는 건수. */
 const CLAUDE_ACCT_HISTORY_LIMIT=50;
 

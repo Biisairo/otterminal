@@ -163,6 +163,14 @@ I18N.register('en', {
   'keys.group_pane': 'Pane',
 
   // ── panel (UIUX_OVERHAUL_SRS FR-ACT-1) ──
+  'cacct.color.acct_1': 'Red',
+  'cacct.color.acct_2': 'Orange',
+  'cacct.color.acct_3': 'Yellow',
+  'cacct.color.acct_4': 'Green',
+  'cacct.color.acct_5': 'Teal',
+  'cacct.color.acct_6': 'Blue',
+  'cacct.color.acct_7': 'Purple',
+  'cacct.color.acct_8': 'Pink',
   'cacct.set.unavailable': 'This server does not provide Claude accounts.',
   'cacct.set.sec_accounts': 'Accounts',
   'cacct.set.add': 'Add the logged-in account',

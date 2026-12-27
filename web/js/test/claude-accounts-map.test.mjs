@@ -21,7 +21,7 @@ function fillEn(k, p) {
 }
 
 function loadMap() {
-  return load([...BASE, 'core/path.js', 'core/claude-accounts-view.js', 'core/claude-maps.js'], {
+  return load([...BASE, 'core/path.js', 'core/claude-maps.js', 'core/claude-accounts-view.js'], {
     expose: ['CLAUDE_ACCT_TINT_TAB', 'CLAUDE_ACCT_TINT_FOLDER'],
     globals: { App: class {}, t: (k, p) => fillEn(k, p), TIMERS: { disposeOwner() {} } },
   });
@@ -189,7 +189,7 @@ test('FR-CAC-36: 전환 응답의 pinnedRunning 이면 안내 문구, 아니면 
 
 function mapApp(routes) {
   const calls = [];
-  const ctx = load([...BASE, 'core/path.js', 'core/claude-accounts-view.js', 'core/claude-maps.js'], {
+  const ctx = load([...BASE, 'core/path.js', 'core/claude-maps.js', 'core/claude-accounts-view.js'], {
     globals: {
       App: class {}, t: (k, p) => fillEn(k, p),
       TIMERS: { defer: (fn) => fn(), disposeOwner() {} },

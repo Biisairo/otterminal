@@ -118,4 +118,5 @@ Screens.register('cm',{needs:['mdlib'],i18n:true});
 // 부팅 껍데기의 자리표시가 처음 불릴 때(`Screens.call`) 싣는다.
 Screens.register('uiact',{i18n:true});
 Screens.register('palette',{i18n:true});
+Screens.register('cacct',{i18n:true});
 Screens.register('cmdmark',{css:true,i18n:true});

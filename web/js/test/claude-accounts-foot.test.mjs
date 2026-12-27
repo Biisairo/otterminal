@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AGENTS, BASE, PANELS, controllers, load, plain } from './harness.mjs';
+import { AGENTS, BASE, PANELS, controllers, load, plain, SCREENS_LOADED } from './harness.mjs';
 
 /**
  * CLAUDE_ACCOUNTS_SRS TC-CAC-21 — Activity 하단(Usage foot)의 계정 묶음과 statusLine 한 줄 (FR-CAC-90~93).
@@ -47,10 +47,11 @@ function memStore() {
 
 function loadFoot(globals = {}) {
   const local = memStore();
-  const ctx = load([...BASE, ...PANELS, 'core/helpers.js', 'core/path.js', ...AGENTS, 'core/claude-accounts-view.js', 'core/claude-accounts-controller.js', 'core/claude-maps.js'], {
+  const ctx = load([...BASE, ...PANELS, 'core/helpers.js', 'core/path.js', ...AGENTS, 'core/claude-accounts-controller.js', 'core/claude-maps.js', 'core/claude-accounts-view.js', 'core/claude-accounts-acts.js'], {
     expose: ['ACTIVITY_SECTIONS', 'EscapeStack', 'ClaudeAccountsController'],
     globals: {
       App: class {},
+      Screens: SCREENS_LOADED,
       ACTIVITY_STATE: { ENDED: 'ended', WORKING: 'working', DONE: 'done', WAITING: 'waiting', IDLE: 'idle' },
       // FR-TIP-2: Activity 탭의 영어 툴팁 (constants-tips.js).
       TIP_USAGE_SUM_OPEN: 'Show usage', TIP_USAGE_SUM_CLOSE: 'Hide usage',
@@ -486,6 +487,41 @@ test('FR-CAC-122: 복원이 계정 목록을 담고, 503(계정 기능 없음)�
   reply = { ok: false, status: 503, data: { code: 'claude_accounts_unavailable' } };
   await app.claude._claudeAcctRestore();
   assert.equal(app._claudeAccts.length, 0);
+});
+
+test('D-UQF-5: 계정 화면의 묶음은 보일 것이 있을 때만 받고, 받은 뒤 바닥을 그린다', async () => {
+  let ready = false, fail = false, data = { accounts: [] };
+  const loads = [];
+  const Screens = {
+    register() {},
+    ready: () => ready,
+    load: (n) => { loads.push(n); if (fail) return Promise.reject(new Error('offline')); ready = true; return Promise.resolve() },
+  };
+  const ctx = loadFoot({ Screens, stateFetch: () => Promise.resolve({ ok: true, status: 200, data }) });
+  const app = footApp(ctx);
+  const rest = restoreApp(ctx);
+  let draws = 0;
+  rest.agents.agentsRender = () => { draws++ };
+  await rest.claude._claudeAcctRestore();
+  assert.deepEqual(loads, [], '계정이 없으면 받지 않는다');
+
+  app._claudeAccts = [ACC_A];
+  assert.equal(app.agents.list._actItems().some((i) => i.t === 'foot'), false, '받기 전에는 바닥이 없다');
+
+  fail = true; data = { accounts: [ACC_A] };
+  await rest.claude._claudeAcctRestore();
+  await Promise.resolve();
+  assert.equal(ready, false, '받지 못했다');
+
+  fail = false; draws = 0;
+  await rest.claude._claudeAcctRestore();
+  await Promise.resolve();
+  assert.deepEqual(loads, ['cacct', 'cacct'], '다음 목록 때 다시 받는다');
+  assert.equal(draws, 2, '받은 뒤 한 번 더 그린다');
+  assert.equal(app.agents.list._actItems().at(-1).view.accounts.length, 1);
+
+  await rest.claude._claudeAcctRestore();
+  assert.equal(loads.length, 2, '실린 뒤에는 다시 받지 않는다');
 });
 
 test('FR-CAC-91·92: 전환·다음 계정·새로 고침은 서버 종단을 부르고, 실패는 알린다', async () => {
