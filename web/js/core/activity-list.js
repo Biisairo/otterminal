@@ -187,11 +187,12 @@ class ActivityList extends Controller {
     }
     const out=[{t:'tabs',cur,tabs}].concat(body);
     // FR-ASV-40·43 · FR-CAC-90: Usage 바닥은 늘 맨 끝이고, 계정도 statusLine 값도 없으면 없다.
-    const accounts=claudeAcctFootViews(this.app._claudeAccts,this.app.claude._claudeAcctFold(),this.app._claudeAcctPopId);
+    const cacct=Screens.ready('cacct');
+    const accounts=cacct?claudeAcctFootViews(this.app._claudeAccts,this.app.claude._claudeAcctFold(),this.app._claudeAcctPopId):[];
     const sl=statusLineView(this.app._limits,Date.now());
-    const acctSl=claudeAcctStatusLines(this.app._claudeAcctOtherSl);   // MOBILE_UX_OVERHAUL_SRS FR-MUX-81
+    const acctSl=cacct?claudeAcctStatusLines(this.app._claudeAcctOtherSl):[];   // MOBILE_UX_OVERHAUL_SRS FR-MUX-81
     if(!accounts.length&&!sl&&!acctSl.length) return out;
-    const view={accounts,next:accounts.length>1,auto:claudeAcctAutoView(this.app._claudeAcctAuto),acctSl,sl};
+    const view={accounts,next:accounts.length>1,auto:cacct?claudeAcctAutoView(this.app._claudeAcctAuto):null,acctSl,sl};
     // UX_AUDIT_FIX_SRS FR-UXF-73 (D-25): 데스크톱도 요약 줄이 먼저다.
     //   이전 동작: 요약 줄은 모바일에만 있었다 (MOBILE_UX_OVERHAUL_SRS FR-MUX-73)
     //   새  동작: 두 모드 모두. 펼침은 기기에 기억한다 (FR-UXF-74)

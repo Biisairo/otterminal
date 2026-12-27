@@ -37,7 +37,7 @@ test('FR-UN2-U2-1 (D-UN2-9): 레일의 두 줄 이름은 단어 경계에서만 
 });
 
 test('FR-UN2-C7-1: 한 줄 빈 상태 문구는 마침표로 끝나지 않는다', () => {
-  const ko = read('web/js/i18n/ko.js'), en = read('web/js/i18n/en.js');
+  const [ko, en] = ['ko', 'en'].map((l) => read(`web/js/i18n/${l}.js`) + read(`web/js/i18n/cacct.${l}.js`));
   for (const k of ['chat.no_rooms', 'chat.empty', 'cacct.hist.empty']) {
     assert.ok(!val(ko, k).endsWith('.'), 'ko ' + k);
     assert.ok(!val(en, k).endsWith('.'), 'en ' + k);

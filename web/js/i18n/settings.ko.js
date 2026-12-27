@@ -164,6 +164,14 @@ I18N.register('ko', {
   'keys.group_pane': '분할 칸',
 
   // ── panel (UIUX_OVERHAUL_SRS FR-ACT-1) ──
+  'cacct.color.acct_1': '빨강',
+  'cacct.color.acct_2': '주황',
+  'cacct.color.acct_3': '노랑',
+  'cacct.color.acct_4': '초록',
+  'cacct.color.acct_5': '청록',
+  'cacct.color.acct_6': '파랑',
+  'cacct.color.acct_7': '보라',
+  'cacct.color.acct_8': '분홍',
   'cacct.set.unavailable': '이 서버는 Claude 계정 기능을 쓰지 않습니다.',
   'cacct.set.sec_accounts': '계정',
   'cacct.set.add': '현재 로그인한 계정 추가',

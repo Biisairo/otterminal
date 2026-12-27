@@ -90,7 +90,7 @@ const ISSUES = {
     mixins: 47,
   },
   '9b': {
-    ctl: ['core/attn-controller.js', 'core/attn-center.js', 'core/attn-center-view.js', 'core/attn-claim.js', 'core/attn-next.js', 'core/claude-accounts-controller.js',
+    ctl: ['core/attn-controller.js', 'core/attn-center.js', 'core/attn-center-view.js', 'core/attn-claim.js', 'core/attn-next.js', 'core/claude-accounts-controller.js', 'core/claude-accounts-acts.js',
       'core/claude-maps.js', 'core/statusbar-controller.js', 'core/statusbar-enc.js'],
     gone: ['core/app-attn.js', 'core/app-attn-center.js', 'core/app-attn-claim.js', 'core/app-claude-accounts.js',
       'core/app-claude-accounts-map.js', 'core/app-statusbar.js', 'core/app-statusbar-enc.js'],
@@ -386,7 +386,7 @@ const DELEGATES_9B = {
 
 function load9b(globals = {}) {
   return load([...BASE, 'core/state-registry.js', 'core/attn-controller.js', 'core/attn-center.js', 'core/attn-claim.js', 'core/attn-next.js', 'core/constants-attnpulse.js', 'core/attn-pulse.js',
-    'core/claude-accounts-controller.js', 'core/claude-maps.js', 'core/statusbar-controller.js', 'core/statusbar-enc.js'], {
+    'core/claude-accounts-controller.js', 'core/claude-accounts-acts.js', 'core/claude-maps.js', 'core/statusbar-controller.js', 'core/statusbar-enc.js'], {
     expose: [...CLASSES_9B, 'AttnPulse', 'Controller', 'Component'],
     globals: {
       App: function App() {}, Screens: SCREENS_LOADED, TIMERS: { disposeOwner() {} }, t: (k) => k, tn: (k) => k,

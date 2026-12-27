@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AGENTS, BASE, PANELS, controllers, load, plain } from './harness.mjs';
+import { AGENTS, BASE, PANELS, controllers, load, plain, SCREENS_LOADED } from './harness.mjs';
 
 /**
  * ACTIVITY_STATE_SUBAGENT_SRS 묶음 V — 서브에이전트 두 보기·사용량 줄 배치·Usage 구역.
@@ -40,10 +40,11 @@ function fillEn(k, p) {
 
 function loadActivity(globals = {}) {
   const local = memStore();
-  const ctx = load([...BASE, ...PANELS, 'core/helpers.js', ...AGENTS, 'core/claude-accounts-view.js', 'core/claude-accounts-controller.js', 'core/claude-maps.js'], {
+  const ctx = load([...BASE, ...PANELS, 'core/helpers.js', ...AGENTS, 'core/claude-accounts-controller.js', 'core/claude-maps.js', 'core/claude-accounts-view.js', 'core/claude-accounts-acts.js'], {
     expose: ['ACTIVITY_SECTIONS', 'ClaudeAccountsController'],
     globals: {
       App: class {},
+      Screens: SCREENS_LOADED,
       ACTIVITY_STATE: { ENDED: 'ended', WORKING: 'working', DONE: 'done', WAITING: 'waiting', IDLE: 'idle' },
       // REFACTOR3_FE_REST2_SRS FR-FR2-13·14: 시간 이름 (constants.js).
       MS_PER_SEC: 1000, LIMIT_STALE_MS: 10 * 60 * 1000,

@@ -109,11 +109,11 @@ const DYNAMIC_PREFIXES = [
   { prefix: 'usage.rail.', why: "activity-list.js 의 `limitCell` 이 창 이름으로 `'usage.rail.' + name` 을 조립한다 — 레일 사용량 칸의 짧은 창 이름 (RAIL_CHAT_USAGE_SRS D-RCU-2 개정)" },
   { prefix: 'cacct.color.', why: "settings-claude-rows.js 가 팔레트 키로 `'cacct.color.' + acct_N` 을 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-94a·98)" },
   { prefix: 'cacct.st.', why: "claude-accounts-view.js(옛 app-claude-accounts.js) 가 서버의 계정 상태로 `'cacct.st.' + status` 를 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-56)" },
-  { prefix: 'cacct.rs.r.', why: "claude-accounts-controller.js(옛 app-claude-accounts.js) 가 서버의 초기화 결과로 `'cacct.rs.r.' + result` 를 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-63)" },
+  { prefix: 'cacct.rs.r.', why: "claude-accounts-acts.js(옛 app-claude-accounts.js) 가 서버의 초기화 결과로 `'cacct.rs.r.' + result` 를 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-63)" },
   { prefix: 'cacct.wd.', why: "claude-accounts-view.js(옛 app-claude-accounts.js) 가 요일 번호(0~6)로 `'cacct.wd.' + day` 를 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-91)" },
   { prefix: 'cacct.auto.', why: "claude-accounts-view.js(옛 app-claude-accounts.js) 가 자동 전환 상태로 `'cacct.auto.' + status` 를 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-76·92)" },
-  { prefix: 'cacct.smart.', why: "claude-accounts-controller.js(옛 app-claude-accounts.js) 가 스마트 전환 전략으로 `'cacct.smart.' + strategy` 를 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-31·92)" },
-  { prefix: 'cacct.reason.', why: "claude-accounts-controller.js(옛 app-claude-accounts.js) 가 `best` 의 머문 이유로 `'cacct.reason.' + reason` 을 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-31a)" },
+  { prefix: 'cacct.smart.', why: "claude-accounts-acts.js(옛 app-claude-accounts.js) 가 스마트 전환 전략으로 `'cacct.smart.' + strategy` 를 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-31·92)" },
+  { prefix: 'cacct.reason.', why: "claude-accounts-acts.js(옛 app-claude-accounts.js) 가 `best` 의 머문 이유로 `'cacct.reason.' + reason` 을 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-31a)" },
   { prefix: 'cacct.trig.', why: "claude-accounts-view.js(옛 app-claude-accounts.js) 가 전환 기록·알림의 trigger 로 `'cacct.trig.' + trigger` 를 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-110)" },
   { prefix: 'cacct.by.', why: "claude-accounts-view.js(옛 app-claude-accounts.js) 가 전환 기록의 by 로 `'cacct.by.' + by` 를 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-110a)" },
   { prefix: 'cacct.alert.', why: "claude-accounts-view.js(옛 app-claude-accounts.js) 가 알림 사건으로 `'cacct.alert.' + kind` 를 조립한다 (CLAUDE_ACCOUNTS_SRS FR-CAC-100a)" },
@@ -121,6 +121,16 @@ const DYNAMIC_PREFIXES = [
 ];
 
 const HOMED_PREFIXES = [
+  { prefix: 'cacct.st.', bundle: 'cacct', why: 'Claude 계정 화면만 조립한다. settings 는 needs 로 cacct 를 먼저 싣는다 (D-UQF-5)' },
+  { prefix: 'cacct.rs.r.', bundle: 'cacct', why: 'Claude 계정 화면만 조립한다. settings 는 needs 로 cacct 를 먼저 싣는다 (D-UQF-5)' },
+  { prefix: 'cacct.wd.', bundle: 'cacct', why: 'Claude 계정 화면만 조립한다. settings 는 needs 로 cacct 를 먼저 싣는다 (D-UQF-5)' },
+  { prefix: 'cacct.auto.', bundle: 'cacct', why: 'Claude 계정 화면만 조립한다. settings 는 needs 로 cacct 를 먼저 싣는다 (D-UQF-5)' },
+  { prefix: 'cacct.smart.', bundle: 'cacct', why: 'Claude 계정 화면만 조립한다. settings 는 needs 로 cacct 를 먼저 싣는다 (D-UQF-5)' },
+  { prefix: 'cacct.reason.', bundle: 'cacct', why: 'Claude 계정 화면만 조립한다. settings 는 needs 로 cacct 를 먼저 싣는다 (D-UQF-5)' },
+  { prefix: 'cacct.trig.', bundle: 'cacct', why: 'Claude 계정 화면만 조립한다. settings 는 needs 로 cacct 를 먼저 싣는다 (D-UQF-5)' },
+  { prefix: 'cacct.by.', bundle: 'cacct', why: 'Claude 계정 화면만 조립한다. settings 는 needs 로 cacct 를 먼저 싣는다 (D-UQF-5)' },
+  { prefix: 'cacct.alert.', bundle: 'cacct', why: 'Claude 계정 화면만 조립한다. settings 는 needs 로 cacct 를 먼저 싣는다 (D-UQF-5)' },
+  { prefix: 'cacct.color.', bundle: 'settings', why: '설정 ▸ Claude 계정의 색 고르기만 조립한다 (D-UQF-5)' },
   { prefix: 'err.chat_', bundle: 'chat', why: '채팅 요청은 채팅 묶음이 실린 화면에서만 보낸다 (FR-UQF-189)' },
   { prefix: 'err.edge_', bundle: 'chat', why: '간선 요청은 채팅과 설정 ▸ 간선에서만 보내고, settings 는 needs 로 chat 을 먼저 싣는다 (FR-UQF-190)' },
 ];
