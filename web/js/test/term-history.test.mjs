@@ -375,3 +375,28 @@ test('묶음 없이도 번호 세기·잠들기·키는 돈다', () => {
   assert.equal(p.history.topNo(), 11);
   assert.equal(loads.length, 0);
 });
+
+test('FR-UQF-28: 데몬의 줄 번호가 어긋나도 글자를 맞춰 보던 줄로 간다', () => {
+  const rs = rows('', '', '', 'L10', 'L11', 'L12', 'L13', 'L14', 'L15', 'L16', 'L17', '$ ');
+  const { ctx, p } = pane(rs);
+  p._onOp(snapSeq(ctx, 0));
+  p.term.buffer.active.viewportY = 4;
+  p.sleep();
+  rs.splice(0, 3);
+  rs.push({ s: 'L18' }, { s: 'L19' });
+  p.wake();
+  p._onOp(snapSeq(ctx, 0));
+  assert.equal(rs[p.term.line].s, 'L11');
+});
+
+test('FR-UQF-28: 보던 줄이 사라졌으면 남은 맨 위로 간다', () => {
+  const rs = rows('L10', 'L11', 'L12', 'L13', '$ ');
+  const { ctx, p } = pane(rs);
+  p._onOp(snapSeq(ctx, 10));
+  p.term.buffer.active.viewportY = 1;
+  p.sleep();
+  rs.splice(0, 5, ...rows('N30', 'N31', 'N32', '$ '));
+  p.wake();
+  p._onOp(snapSeq(ctx, 30));
+  assert.equal(p.term.line, 0);
+});

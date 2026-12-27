@@ -14,6 +14,8 @@ function termHistLineText(buf,row){
   return s.trimEnd();
 }
 
+const TERM_HISTORY_MATCH_ROWS=5;
+
 Object.assign(TermHistory.prototype,{
   /** 실시간 xterm 맨 위에서 더 올렸다. */
   enter(){
@@ -155,7 +157,16 @@ Object.assign(TermHistory.prototype,{
     const b=this._buf(), top=this.topNo();
     let head=row;
     while(head>0&&b.getLine(head)&&b.getLine(head).isWrapped) head--;
-    return {no:top<0?-1:top+termHistStarts(b,0,head),sub:row-head,up:b.baseY-row};
+    return {no:top<0?-1:top+termHistStarts(b,0,head),sub:row-head,up:b.baseY-row,
+      text:Array.from({length:Math.min(TERM_HISTORY_MATCH_ROWS,b.length-row)},(_,i)=>this._row(row+i))};
+  },
+
+  _row(i){ return this._buf().getLine(i)?.translateToString(true).trimEnd() },
+
+  _find(at){
+    const guess=this._rowOf(at), from=Math.max(0,guess), n=this._buf().length;
+    for(let d=0;d<n;d++) for(const row of [from-d,from+d]) if(at.text.every((s,i)=>this._row(row+i)===s)) return row;
+    return guess;
   },
 
   _rowOf(at){
@@ -185,10 +196,10 @@ Object.assign(TermHistory.prototype,{
     this.kept=null;
     if(!k) return;
     if(k.sel&&k.sel.cols===xt.cols){
-      const row=this._rowOf(k.sel.at);
+      const row=this._find(k.sel.at);
       if(row>=0){ xt.select(k.sel.x,row,k.sel.len); if(xt.getSelection()!==k.sel.text) xt.clearSelection() }
     }
-    if(k.view) xt.scrollToLine(Math.max(0,this._rowOf(k.view)));
+    if(k.view) xt.scrollToLine(Math.max(0,this._find(k.view)));
   },
 
   _page(d){
