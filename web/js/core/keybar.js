@@ -49,6 +49,17 @@ function mkbComboBytes(m){
   return pre+ch;
 }
 
+const MKB_WORD_KEY=Object.freeze({left:'ArrowLeft',right:'ArrowRight'});
+const MKB_TIP_EDGE_PX=8;
+
+function mkbCursorBytes(id,mods,app){
+  const end=MKB_COMBO_CSI[id];
+  if(!end) return '';
+  if(!mods.ctrl&&!mods.alt) return '\x1b'+(app?'O':'[')+end;
+  const word=!mods.ctrl&&TERM_KEY_MAP.alt[MKB_WORD_KEY[id]];
+  return word?String.fromCharCode(...TERM_KEY_SEQ[word]):mkbComboBytes({key:id,ctrl:!!mods.ctrl,alt:!!mods.alt});
+}
+
 /** 라벨 기본값: `^`(Ctrl)·`⌥`(Alt)·`⇧`(Shift) 다음에 키 표기 — `^D`·`⌥B`·`^⇧↑`. */
 function mkbComboLabel(m){
   return (m.ctrl?'^':'')+(m.alt?'⌥':'')+(m.shift?'⇧':'')+(MKB_COMBO_KEY_LABEL[m.key]||m.key.toUpperCase());

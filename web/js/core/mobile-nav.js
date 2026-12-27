@@ -5,6 +5,8 @@
  *
  * 로드 순서 계약: mobile 묶음에서 mobile-sheets.js 뒤 (PERF 3.4.12.8).
  */
+const M_SAVE_ID='m-save-btn';
+
 class MobileNav extends Controller {
   actSheetLeave(){
     const a=this.app;
@@ -159,6 +161,8 @@ class MobileNav extends Controller {
    * 감춘다(`_rPaneIndicator`). 그 창에 설 수 없는 사이드 탭은 세그먼트에도 없다.
    */
   mobileRepoSegSync(){
+    this.mSaveSync();
+    document.getElementById('m-search-btn').hidden=this.app.isMobile&&!this._mCanFind();
     const on=this.app.mobile.mobileSideSlots()>0;
     const seg=document.getElementById('m-repo-seg')||(on?this._mRepoSegEl():null);
     if(!seg) return;
@@ -177,6 +181,35 @@ class MobileNav extends Controller {
       }else b.hidden=!allowed.has(k);
       b.setAttribute('aria-pressed',String(k===cur));
     }
+  }
+
+  _mCanFind(){
+    const a=this.app,w=a.tool.life.aw();
+    if(!w||a.mobile.mobileOnSide()) return false;
+    const pn=findPane(w.layout,a.focused),id=pn&&a.slot.paneTab(pn),tab=pn&&pn.tabs.find(x=>x.id===id);
+    return !!tab&&(tab.type===TAB_TYPE_TERMINAL||tab.type===TAB_TYPE_EDITOR||tab.gitView==='diff');
+  }
+
+  _mDirtyView(){
+    const a=this.app,s=a.editor.search;
+    if(!a.isMobile||a.mobile.mobileOnSide()) return null;
+    const ed=s._edActiveEditor();
+    if(ed) return ed._dirty?ed:null;
+    const d=s._edActiveDiff();
+    return d&&d.dirty?d:null;
+  }
+
+  mSaveSync(){
+    const on=!!this._mDirtyView();
+    const btn=document.getElementById(M_SAVE_ID)||(on?this._mSaveEl():null);
+    if(btn) btn.hidden=!on;
+  }
+
+  _mSaveEl(){
+    const btn=UIKit.button({label:t('html.save'),kind:'primary',onClick:()=>{ const v=this._mDirtyView(); if(v) v.save() }});
+    btn.id=M_SAVE_ID;
+    document.getElementById('m-search-btn').before(btn);
+    return btn;
   }
 
   _mRepoSegEl(){

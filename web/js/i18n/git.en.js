@@ -100,6 +100,8 @@ I18N.register('en', {
   'git.co_revert_nocommit': 'Apply to working tree and index only, without committing (--no-commit)',
   'git.co_revert_title': 'Creates a commit that reverts this one',
   'git.commit_gpg': 'Signed commit',
+  'git.hist_refs_show': 'Show branches and tags',
+  'git.commit_placeholder_touch': 'Commit message',
   'git.commit_placeholder': 'Commit message ({key} to commit)',
   'git.commit_running': 'Committing…',
   'git.con_destructive': 'destructive',

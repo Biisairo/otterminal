@@ -337,6 +337,8 @@ body.mobile .git-diff-more{display:inline-flex;flex-shrink:0}
 
 /* 모바일은 refs 를 좁히고 행을 손가락 크기로 키운다 (O11 의 레인 상한과 짝이다) */
 body.mobile .git-refs{width:110px}
+body.mobile .git-hist-main:not(.refs-open) .git-refs{display:none}
+@media (max-width:719px){body.mobile .git-diff-mode{display:none}}
 
 /* ── Git 창의 글자 선택 (FR-GIT-225) ── */
 /* 더블클릭은 낱말을 선택한다 — 그것이 제스처와 겹친다 (FR-GIT-52·222). 사이드바가

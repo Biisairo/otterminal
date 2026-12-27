@@ -208,7 +208,7 @@ class LayoutController extends Controller {
     return windowBaseName(dir,this.app.editor._edHome());
   }
 
-  async addWindow(opts){await this._mkWindow(opts||{});this.app.render()}
+  async addWindow(opts){await this._mkWindow(opts||{});this.app.mobile.nav.actSheetLeave();this.app.render()}
 
   /**
    * M9_SRS FR-M9-4: `opts.force` 는 **이미 물었다**는 뜻이다 (탭 쪽 FR-RUN-6 과

@@ -15,12 +15,21 @@ function chatFreshWire(v){
   v.fresh.hidden=true;
   const box=domEl('div','chat-log-box');
   box.append(v.log,v.fresh);
+  let h=0;
+  v.logRo=new ResizeObserver(()=>{
+    const was=h;
+    h=v.log.clientHeight;
+    if(was&&h&&v.atEnd) v.log.scrollTop=v.log.scrollHeight;
+  });
+  v.logRo.observe(v.log);
+  v.unmount=()=>v.logRo.disconnect();
   return box;
 }
 
 function chatFreshPaint(v,store,meId){
   if(!v.log.clientHeight) return;
-  if(chatAtEnd(v.log)) store.see(v.roomId);
+  v.atEnd=chatAtEnd(v.log);
+  if(v.atEnd) store.see(v.roomId);
   const n=store.fresh(v.roomId,meId);
   v.fresh.hidden=!n;
   if(n) v.fresh.querySelector('.ui-btn-label').textContent=t('chat.fresh_n',{n});

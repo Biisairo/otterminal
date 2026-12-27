@@ -361,6 +361,12 @@ class GitHistory extends GitView {
     const rfRow=UIKit.field({label:GIT_HIST_REFLOG,control:rf});
     rfRow.title=GIT_HIST_REFLOG_TITLE;
     rows.push({el:rfRow});
+    if(this.app.isMobile){
+      const main=this.el.querySelector('.git-hist-main'),rs=document.createElement('input');
+      rs.type='checkbox'; rs.className='git-hist-refs-on'; rs.checked=main.classList.contains('refs-open');
+      rs.addEventListener('change',()=>main.classList.toggle('refs-open',rs.checked));
+      rows.push({el:UIKit.field({label:t('git.hist_refs_show'),control:rs})});
+    }
     const apply=UIKit.button({label:GIT_HIST_APPLY,title:GIT_HIST_APPLY_TITLE,
       kind:'primary',cls:'git-hist-apply',onClick:()=>this._applyOpts(inputs)});
     const wrap=document.createElement('div');

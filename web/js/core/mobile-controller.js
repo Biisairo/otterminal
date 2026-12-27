@@ -21,8 +21,10 @@ class MobileController extends MobileShell {
     const mob=this.app.isMobile;
     const was=document.body.classList.contains('mobile');
     document.body.classList.toggle('mobile', mob);
+    document.body.classList.toggle('touch-ui', this.touchKeys);
     this.app.layout.tabOps.sbPanel().railSync(); this.app.agents.list.actPanel().railSync();   // REFACTOR3_FE_REST4_SRS FR-FR4-4
     if(was!==mob){
+      this._mkbRender();
       this.app.agents.agentsRender();   // UX_BATCH13_SRS FR-ACB-5
       if(this.app.settings.apply._edApplyWordWrap) this.app.settings.apply._edApplyWordWrap();   // MOBILE_UX_OVERHAUL_SRS FR-MUX-43
       // REFACTOR3_FE_BASE_SRS FR-FEB-26: 모바일 진입·이탈은 두 탭 줄을 같은 길로 다시 잰다. 이전: 작업 패널은 닫혀 있으면 재지 않았다.
@@ -191,7 +193,7 @@ class MobileController extends MobileShell {
     const dot=document.querySelector('#topbar .m-conn-dot');
     if(dot){
       dot.classList.toggle('ok',ok);dot.classList.toggle('err',!ok);
-      dot.title=ok?'Connected':'Disconnected';dot.setAttribute('aria-label',dot.title);
+      dot.title=t(ok?'statusbar.connected':'statusbar.disconnected');dot.setAttribute('aria-label',dot.title);
     }
     const name=document.getElementById('window-name');
     if(name) name.title=this.app.statusbar._shortCwd(this.app.cwd||'~');
@@ -202,16 +204,26 @@ class MobileController extends MobileShell {
     const bar=document.getElementById('mobile-keybar');
     if(!bar) return;
     bar.innerHTML='';
-    for(const k of keybarResolve(keybarCfg)) bar.appendChild(this._mkbButton(k));
+    for(const k of keybarResolve(keybarCfg)) if(this.app.isMobile||!k.act) bar.appendChild(this._mkbButton(k));
   }
 
-  // FR-MTI-15~17: sticky 수식은 TerminalTool 한 곳에서 읽는다 — 키바 경로와
-  // 키보드 경로가 서로 다른 수식을 쓰면 어느 쪽도 신뢰할 수 없다.
-  _mkbSend(s){
+  // FR-MTI-15~17: sticky 수식의 소비는 TerminalTool 한 곳에서 한다. 커서 키만 소비 전의 수식을 읽어 순서열에 싣는다.
+  _mkbSend(k){
     const p=this.app.tool.search.focusedTerminal();
     if(!p) return;
     if(p.term) ErrorLog.quiet('focus',()=>p.term.focus());
-    p._userInput(p._applyStickyMods(s));
+    const cursor=mkbCursorBytes(k.id,this.app.modKbd,!!(p.term&&p.term.modes.applicationCursorKeysMode));
+    const s=p._applyStickyMods(k.send);
+    this._mkbInput(p,cursor||s);
+  }
+
+  _mkbInput(p,s){
+    if(!p._imeBusy()){ p._userInput(s); return }
+    p._imePush({t:'raw',v:s});
+    if(!p._imeOpen) return;
+    const ta=p._kbTextarea();
+    ta.blur();
+    ta.focus();
   }
 
   _mkbShowTip(text, btn){
@@ -219,7 +231,8 @@ class MobileController extends MobileShell {
     if(!tip){tip=document.createElement('div');tip.id='mkb-tip';document.body.appendChild(tip)}
     tip.textContent=text;
     const r=btn.getBoundingClientRect();
-    tip.style.left=(r.left+r.width/2)+'px';
+    const half=tip.offsetWidth/2+MKB_TIP_EDGE_PX;
+    tip.style.left=Math.max(half,Math.min(window.innerWidth-half,r.left+r.width/2))+'px';
     tip.style.top=(r.top-8)+'px';
   }
 
@@ -255,7 +268,7 @@ class MobileController extends MobileShell {
       if(!p) return;
       if(p.term) ErrorLog.quiet('focus',()=>p.term.focus());
       // UX_BATCH11_SRS FR-TCP-9: 선택이 있으면 `^C` 는 복사다 — 사용자 입력의 한 자리를 지난다.
-      p._userInput(k.raw);
+      this._mkbInput(p,k.raw);
       return;
     }
     if(k.mod){
@@ -267,7 +280,7 @@ class MobileController extends MobileShell {
       else{this.app.modKbd[k.mod]=cur?false:true}
       this.mkbRefresh();
     }else{
-      this._mkbSend(k.send);
+      this._mkbSend(k);
     }
   }
 
@@ -382,7 +395,7 @@ class MobileController extends MobileShell {
       const v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-kb-h'));
       return isFinite(v)?v:38;
     };
-    if(!this.app.isMobile){
+    if(!this.app.isMobile&&!this.touchKeys){
       document.body.classList.remove('keyboard-up');
       document.body.style.paddingTop='';
       document.body.style.paddingBottom='';

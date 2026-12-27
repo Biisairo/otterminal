@@ -336,7 +336,7 @@ for (const [tab, name] of [['화면', '08-display'], ['테마', '08-theme'], ['�
 test('09 휴대폰 터미널', async ({ browser }) => {
   const page = await phone(browser);
   await type(page, `cd ${DEMO} && clear && ls`);
-  await mark(page, [{ sel: '[aria-label="Toggle keyboard"]', n: 1 }, { sel: '#m-bottom-bar .m-bb-btn[data-m-tab="agents"]', n: 2 }, { sel: '#m-bottom-bar .m-bb-btn[data-m-tab="windows"]', n: 3 }]);
+  await mark(page, [{ sel: '[aria-label="Toggle keyboard"]', n: 1 }, ...['windows', 'repo', 'chat', 'agents'].map((tab, i) => ({ sel: `#m-bottom-bar .m-bb-btn[data-m-tab="${tab}"]`, n: i + 2 }))]);
   await shot(page, '09-phone');
 });
 

@@ -101,6 +101,8 @@ I18N.register('ko', {
   'git.co_revert_nocommit': '커밋하지 않고 워킹 트리·index 에만 적용 (--no-commit)',
   'git.co_revert_title': '이 커밋을 되돌리는 커밋을 만듭니다',
   'git.commit_gpg': '서명 커밋',
+  'git.hist_refs_show': '브랜치·태그 목록 보이기',
+  'git.commit_placeholder_touch': '커밋 메시지',
   'git.commit_placeholder': '커밋 메시지 ({key}{으로로} 커밋)',
   'git.commit_running': '커밋 중…',
   'git.con_destructive': '파괴적',

@@ -64,6 +64,9 @@
    고정 폭(200px)과 오른쪽 기준 자리가 합쳐져 왼쪽 끝이 화면 밖으로 나갔다. `--fs-xl`(기본 18px)은 iOS 확대 기준(16px)을 넘는다. */
 body.mobile :is(.fe-find,.fe-goto){left:6px;right:6px}
 body.mobile .fe-find-line{flex-wrap:wrap}
+body.mobile .fe-find-line:not(.fe-find-rep)::before{content:'';flex-basis:100%;height:0;order:1}
+body.mobile .fe-find-line>:is(.fe-find-opt,.fe-find-count){order:2}
+body.mobile .fe-find-opt{min-width:var(--touch-min);height:var(--touch-min)}
 body.mobile :is(.fe-find-q,.fe-find-r,.fe-goto-q){flex:1 1 120px;width:auto;min-width:0;min-height:var(--touch-min);font-size:var(--fs-xl)}
 /* UX_BATCH13_SRS FR-EGL-4: 줄 이동 패널. 찾기 패널과 같은 자리·같은 껍데기다 (D-5). */
 .fe-goto{

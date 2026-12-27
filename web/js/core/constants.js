@@ -449,7 +449,6 @@ const TAB_MENU_NEW_NO=t('core.tab_menu_new_no');
 const TAB_MENU_SPLIT_H=t('core.tab_menu_split_h');
 const TAB_MENU_SPLIT_V=t('core.tab_menu_split_v');
 const TAB_MENU_SPLIT_NO=t('core.tab_menu_split_no');
-const TAB_MENU_SPLIT_MOBILE=t('core.tab_menu_split_mobile');
 const TAB_MENU_MOVE=t('core.tab_menu_move');
 const TAB_MENU_MOVE_KIND=t('core.tab_menu_move_kind');
 const TAB_MENU_MOVE_LAST=t('core.tab_menu_move_last');

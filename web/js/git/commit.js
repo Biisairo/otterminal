@@ -63,7 +63,8 @@ class GitCommit extends GitView {
       '<div class="git-preflight"></div>'+
       '<div class="git-commit-resize"></div>';
     this._msg=el.querySelector('.git-commit-msg');
-    this._msg.placeholder=GIT_COMMIT_PLACEHOLDER;this._msg.setAttribute('aria-label',GIT_COMMIT_PLACEHOLDER);
+    const hint=this.app.isMobile?t('git.commit_placeholder_touch'):GIT_COMMIT_PLACEHOLDER;
+    this._msg.placeholder=hint;this._msg.setAttribute('aria-label',hint);
     el.querySelector('.git-commit-amend span').textContent=GIT_COMMIT_AMEND;
     el.querySelector('.git-commit-btn').textContent=GIT_COMMIT_BTN;
     const more=el.querySelector('.git-commit-more');

@@ -47,6 +47,7 @@ test('입력하면 다시 깜빡이고, 마지막 입력부터 다시 센다', a
 test('사용자 입력이 깜빡임을 깨운다', async () => {
   const { clock, ctx, p } = setup();
   p._sendText = () => {};
+  p.term.scrollToBottom = () => {};
   p.blink.wake();
   await clock.advance(ctx.TERM_BLINK_IDLE_MS + 1);
   p._userInput('a');
