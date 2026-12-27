@@ -8,6 +8,7 @@ import { isWin, realPath, tmpPath } from './osenv';
 const FIND = 'ControlOrMeta+f';
 const PASTE = 'ControlOrMeta+v';
 const SLEEP_WAIT_MS = 3000;
+const OVERLAY_WAIT_MS = 1000;
 
 test.skip(isWin, 'POSIX 셸의 출력으로 잰다');
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
@@ -24,6 +25,26 @@ const visible = `p => { const b = p.term.buffer.active, out = []; for (let i = 0
 
 const viewLines = `p => { const v = p.history.view; if (!v) return []; const b = v.buffer.active, out = []; for (let i = 0; i < b.length; i++) { const s = b.getLine(i).translateToString(true).trim(); if (s) out.push(s) } return out }`;
 
+const promptAfter = (s: string) => `p => { const b = p.term.buffer.active, l = (b.getLine(b.baseY + b.cursorY)?.translateToString(true) || '').trim(); return !!l && l !== '${s}' }`;
+
+const focusedId = async (page: Page) => String(await pane(page, 'p => p.id'));
+
+async function slept(page: Page, id: string) {
+  await expect.poll(() => page.evaluate((v) => {
+    const a = (window as any).app, p = a.tools.get(a.slot.slotKey(v, 0));
+    return !!p.term && !p._sock.live && !p._sock.want;
+  }, id), { timeout: 10000 }).toBe(true);
+}
+
+async function still(page: Page, fn: string) {
+  let last = '';
+  await expect.poll(async () => {
+    const now = JSON.stringify(await pane(page, fn)), same = now === last;
+    last = now;
+    return same;
+  }).toBe(true);
+}
+
 async function start(page: Page) {
   await waitForInit(page, { clearLocalStorage: true });
   await waitShellReady(page);
@@ -36,8 +57,9 @@ async function run(page: Page, request: any, text: string, done?: string) {
   const tail = done ?? `; printf '%s%s\\n' ${mark.slice(0, 5)} ${mark.slice(5)}`;
   const res = await request.post('/api/tools/input', { headers: JSON_HDR, data: { id, text: text + tail, execute: true } });
   expect(res.ok()).toBe(true);
-  if (done === undefined) await expect.poll(() => pane(page, bufferHas(mark)), { timeout: 20000 }).toBe(true);
-  await page.waitForTimeout(300);
+  if (done !== undefined) return;
+  await expect.poll(() => pane(page, bufferHas(mark)), { timeout: 20000 }).toBe(true);
+  await expect.poll(() => pane(page, promptAfter(mark))).toBe(true);
 }
 
 async function over(page: Page) {
@@ -245,8 +267,9 @@ test.describe('이전 기록에서 찾기', () => {
     await page.keyboard.press(FIND);
     await page.click('#search-regex');
     await page.fill('#search-input', '(');
+    await expect(page.locator('#search-count')).toHaveText('정규식 오류');
+    await page.evaluate(() => { document.getElementById('search-count')!.textContent = '' });
     await page.click('#search-older');
-    await page.waitForTimeout(300);
     await expect(page.locator('#search-count')).toHaveText('정규식 오류');
   });
 });
@@ -274,7 +297,8 @@ test.describe('찾기 줄', () => {
     await expect(page.locator('#search-input')).toHaveValue('seedword77');
     await expect(page.locator('#search-count')).toHaveText(/^\d+\/\d+$/);
     await page.keyboard.press('Escape');
-    await pane(page, 'p => p.term.selectLines(0, 2)');
+    await pane(page, "p => { const b = p.term.buffer.active; for (let i = 0; i < b.length; i++) if (b.getLine(i).translateToString(true) === 'seedword77') p.term.selectLines(i, i + 1) }");
+    expect(String(await pane(page, 'p => p.term.getSelection()')).trim()).toContain('\n');
     await page.keyboard.press(FIND);
     await expect(page.locator('#search-input')).toHaveValue('');
   });
@@ -317,7 +341,9 @@ test.describe('찾기 줄', () => {
 });
 
 test.describe('끝난 셸과 잠든 탭', () => {
-  test('FR-UQF-24 셸이 끝난 안내와 마지막 출력은 탭을 다녀와도 남는다', async ({ page, request }) => {
+  test('FR-UQF-24 셸이 끝난 안내와 마지막 출력은 탭을 다녀와도 남는다', {
+    annotation: { type: 'TEST-16', description: '덮개가 걷히지 않음과 잠들지 않음을 잰다. 기다릴 신호가 없다' },
+  }, async ({ page, request }) => {
     await start(page);
     await addTab(page);
     await goTab(page, 0);
@@ -325,7 +351,7 @@ test.describe('끝난 셸과 잠든 탭', () => {
     await run(page, request, 'exit', '');
     const ov = page.locator('#area .pn.focused .tp.vis .tp-overlay.visible');
     await expect(ov).toBeVisible();
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(OVERLAY_WAIT_MS);
     await expect(ov.locator('.tp-ov-close')).toBeVisible();
     await goTab(page, 1);
     await page.waitForTimeout(SLEEP_WAIT_MS);
@@ -341,11 +367,12 @@ test.describe('끝난 셸과 잠든 탭', () => {
     await run(page, request, "seq -f 'V%04g' 1 500");
     await over(page);
     await page.mouse.wheel(0, -3000);
-    await page.waitForTimeout(300);
+    await expect.poll(async () => ((await pane(page, visible)) as string[]).includes('V0500')).toBe(false);
+    await still(page, visible);
     const before = await pane(page, visible);
-    expect((before as string[]).includes('V0500')).toBe(false);
+    const id = await focusedId(page);
     await goTab(page, 1);
-    await page.waitForTimeout(SLEEP_WAIT_MS);
+    await slept(page, id);
     await goTab(page, 0);
     await expect.poll(() => pane(page, visible)).toEqual(before);
   });
@@ -355,8 +382,9 @@ test.describe('끝난 셸과 잠든 탭', () => {
     await addTab(page);
     await goTab(page, 0);
     await run(page, request, 'seq 1 500');
+    const id = await focusedId(page);
     await goTab(page, 1);
-    await page.waitForTimeout(SLEEP_WAIT_MS);
+    await slept(page, id);
     await goTab(page, 0);
     await expect.poll(() => pane(page, bufferHas('500'))).toBe(true);
     await expect.poll(() => pane(page, 'p => p.term.buffer.active.viewportY === p.term.buffer.active.baseY')).toBe(true);
@@ -367,12 +395,14 @@ test.describe('끝난 셸과 잠든 탭', () => {
     await addTab(page);
     await goTab(page, 0);
     await run(page, request, 'seq 1 300');
+    const id = await focusedId(page);
+    const size = 'p => p._ptyRows === p.term.rows ? p.term.rows : 0';
     await page.setViewportSize({ width: 1280, height: 450 });
-    await page.waitForTimeout(700);
+    await expect.poll(async () => { const n = Number(await pane(page, size)); return n > 0 && n < 25 }).toBe(true);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.waitForTimeout(700);
+    await expect.poll(() => pane(page, size)).toBeGreaterThan(30);
     await goTab(page, 1);
-    await page.waitForTimeout(SLEEP_WAIT_MS);
+    await slept(page, id);
     await goTab(page, 0);
     await expect.poll(() => pane(page, bufferHas('300'))).toBe(true);
     const gap = await pane(page, 'p => { const b = p.term.buffer.active; return p.term.rows - 1 - b.cursorY }');
@@ -448,20 +478,21 @@ test.describe('파일과 링크', () => {
     return dir;
   }
 
-  test('FR-UQF-25 download: 없는 파일·인자 없음은 오류, 폴더는 zip', async ({ page, request }) => {
+  test('FR-UQF-25 download: 없는 파일·인자 없음은 오류, 폴더는 zip', async ({ page, request, otterServer }) => {
+    const download = otterServer.home + '/bin/download';
     await start(page);
     await inDir(page, request, 'uxqa-dl');
-    await run(page, request, 'download nope.txt; echo "rc=$?"');
+    await run(page, request, download + ' nope.txt; echo "rc=$?"');
     expect(await pane(page, bufferHas('rc=1'))).toBe(true);
     expect(await screen(page).innerText()).toContain('nope.txt');
-    await run(page, request, 'download; echo "none=$?"');
+    await run(page, request, download + '; echo "none=$?"');
     expect(await pane(page, bufferHas('none=1'))).toBe(true);
     const zip = page.waitForEvent('download');
-    await run(page, request, 'download fold; echo "zip=$?"');
+    await run(page, request, download + ' fold; echo "zip=$?"');
     expect((await zip).suggestedFilename()).toBe('fold.zip');
     expect(await pane(page, bufferHas('zip=0'))).toBe(true);
     const one = page.waitForEvent('download');
-    await run(page, request, 'download one.txt');
+    await run(page, request, download + ' one.txt');
     expect((await one).suggestedFilename()).toBe('one.txt');
   });
 
@@ -503,9 +534,10 @@ test.describe('파일과 링크', () => {
     expect((await opened).url()).toBe('https://example.com/real');
   });
 
-  test('FR-UQF-41 ~ 로 시작하는 경로도 편집기에서 열린다', async ({ page, request }) => {
+  test('FR-UQF-41 ~ 로 시작하는 경로도 편집기에서 열린다', async ({ page, request, otterServer }) => {
     await start(page);
-    await run(page, request, 'echo tilde > ~/uxqa-tilde.txt; clear; echo "~/uxqa-tilde.txt:1"');
+    writeFileSync(otterServer.home + '/user-home/uxqa-tilde.txt', 'tilde');
+    await run(page, request, 'clear; echo "~/uxqa-tilde.txt:1"');
     const row = await pane(page, "p => { const b = p.term.buffer.active; for (let i = 0; i < b.length; i++) if (b.getLine(i).translateToString(true) === '~/uxqa-tilde.txt:1') return i; return -1 }");
     const links = await page.evaluate((y) => new Promise<string[]>((res) => (window as any).app.testing.focusedTerminal()._fileLinks.provideLinks(y + 1, (l: any[]) => res((l || []).map((x) => x.text)))), row as number);
     expect(links).toEqual(['~/uxqa-tilde.txt:1']);
@@ -534,9 +566,11 @@ test.describe('명령 표식', () => {
     await start(page);
     await run(page, request, 'seq 1 7000', '');
     await expect.poll(() => pane(page, bufferHas('7000')), { timeout: 20000 }).toBe(true);
-    await page.waitForTimeout(800);
-    await page.keyboard.press('Control+Shift+PageUp');
-    await expect.poll(() => pane(page, 'p => p.term.buffer.active.viewportY')).toBe(0);
+    await expect.poll(() => pane(page, promptAfter('7000'))).toBe(true);
+    await expect.poll(async () => {
+      await page.keyboard.press('Control+Shift+PageUp');
+      return pane(page, 'p => p.term.buffer.active.viewportY');
+    }).toBe(0);
     await expect(mark(page).first()).toBeVisible();
     await mark(page).first().click();
     await page.locator('.cmdmark-menu [data-id="copyOutput"]').click();
@@ -548,7 +582,7 @@ test.describe('명령 표식', () => {
     await start(page);
     await run(page, request, 'clear');
     await page.keyboard.type('sleep 1 &\n');
-    await page.waitForTimeout(2500);
+    await expect.poll(() => pane(page, 'p => { const b = p.term.buffer.active; for (let i = 0; i < b.length; i++) if (/^\\[1\\].*done/i.test(b.getLine(i).translateToString(true))) return true; return false }'), { timeout: 10000 }).toBe(true);
     await page.keyboard.type('echo after\n');
     await expect.poll(() => pane(page, bufferHas('after'))).toBe(true);
     await expect.poll(() => page.evaluate(() => {
