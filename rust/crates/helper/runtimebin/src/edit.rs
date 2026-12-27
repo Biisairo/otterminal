@@ -8,6 +8,19 @@ use crate::helptext::EDIT_HELP;
 use crate::http::{base_url, http_exit, http_post_json};
 use crate::otterctl::post::{command_rule, otterctl_delivery};
 
+pub(crate) fn openable(target: &str) -> Result<String, String> {
+    match std::fs::metadata(target) {
+        Ok(m) if m.is_dir() => Err(format!("폴더는 편집기로 열지 않습니다: {target}")),
+        Ok(_) => otter_gocompat::filepath::abs(target).map_err(|e| {
+            format!(
+                "경로 변환 실패: {}",
+                otter_gocompat::oserr::go_error_string(&e)
+            )
+        }),
+        Err(_) => Err(format!("파일 없음: {target}")),
+    }
+}
+
 pub(crate) fn run_edit(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let Some(target) = args.first() else {
         outf!(ctx, "{EDIT_HELP}");
@@ -21,23 +34,10 @@ pub(crate) fn run_edit(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         errf!(ctx, "edit: 파일은 하나만 받습니다\n");
         return 2;
     }
-    let why = match std::fs::metadata(target) {
-        Ok(m) if m.is_dir() => Some("폴더는 편집기로 열지 않습니다"),
-        Ok(_) => None,
-        Err(_) => Some("파일 없음"),
-    };
-    if let Some(why) = why {
-        errf!(ctx, "edit: {why}: {target}\n");
-        return 1;
-    }
-    let abs = match otter_gocompat::filepath::abs(target) {
+    let abs = match openable(target) {
         Ok(a) => a,
-        Err(e) => {
-            errf!(
-                ctx,
-                "edit: 경로 변환 실패: {}\n",
-                otter_gocompat::oserr::go_error_string(&e)
-            );
+        Err(why) => {
+            errf!(ctx, "edit: {why}\n");
             return 1;
         }
     };

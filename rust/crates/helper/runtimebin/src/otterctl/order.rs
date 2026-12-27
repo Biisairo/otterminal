@@ -170,6 +170,7 @@ pub(crate) fn run_otterctl_group(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) 
         help: OTTERCTL_ORDER_HELP,
         vals: &["--at", "-l", "--name"],
         rest: true,
+        rest_help: true,
         ..Default::default()
     };
     let stop = spec.run(ctx, cmd, args, &mut positional, &mut |k, v| {

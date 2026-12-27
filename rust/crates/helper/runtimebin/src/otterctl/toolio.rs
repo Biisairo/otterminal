@@ -7,11 +7,12 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::notify::go_string_bytes;
-use super::parse_otterctl_flags;
+use super::parse_layout_flags;
 use super::post::otterctl_post;
 use super::whoami::encode_query;
 use crate::argparse::{ArgSpec, atoi, is_help_arg};
 use crate::ctx::{Ctx, errf, outf};
+use crate::edit::openable;
 use crate::helptext::{
     OTTERCTL_MSG_HELP, OTTERCTL_OPEN_EDITOR_HELP, OTTERCTL_READ_HELP, OTTERCTL_SEND_INPUT_HELP,
 };
@@ -344,7 +345,7 @@ const DELIVERY_QUEUED: &str = "queued";
 const DELIVERY_HELD: &str = "held";
 
 pub(crate) fn run_otterctl_open_editor(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
-    let parsed = match parse_otterctl_flags(args) {
+    let parsed = match parse_layout_flags("open-editor", args) {
         Ok(p) => p,
         Err(e) => {
             errf!(ctx, "open-editor: {e}\n");
@@ -358,23 +359,24 @@ pub(crate) fn run_otterctl_open_editor(ctx: &mut Ctx<'_>, args: &[String]) -> i3
     if parsed.location.is_empty() || parsed.positional.is_empty() {
         errf!(
             ctx,
-            "usage: otterctl open-editor --at <uuid> [--name <이름>] <파일 절대경로>\n"
+            "usage: otterctl open-editor --at <uuid> [--name <이름>] <파일 경로>\n"
         );
         return 2;
     }
+    let path = match openable(&parsed.positional) {
+        Ok(p) => p,
+        Err(why) => {
+            errf!(ctx, "open-editor: {why}\n");
+            return 1;
+        }
+    };
     let mut cmd_args = parsed.build_args();
-    cmd_args.insert("filePath".into(), Value::from(parsed.positional.as_str()));
     if parsed.name.is_empty() {
-        cmd_args.insert("name".into(), Value::from(base_name(&parsed.positional)));
+        let name = otter_gocompat::filepath::base(&path);
+        cmd_args.insert("name".into(), Value::from(name));
     }
+    cmd_args.insert("filePath".into(), Value::from(path));
     otterctl_post(ctx, "openEditorTab", Value::Object(cmd_args))
-}
-
-fn base_name(p: &str) -> &str {
-    match p.rfind('/') {
-        Some(i) if i + 1 < p.len() => &p[i + 1..],
-        _ => p,
-    }
 }
 
 /// 하위 명령의 본문: 위치 인자를 이은 것, 없거나 `-` 하나면 stdin (FR-DMA-4/5).

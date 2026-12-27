@@ -231,10 +231,6 @@ fn layout_commands_send_expected_payloads() {
             json!({"action":"x","args":{"a":[1,2]}}),
         ),
         (&["send", "y"], json!({"action":"y","args":{}})),
-        (
-            &["open-editor", "--at", "u", "/a/b.txt"],
-            json!({"action":"openEditorTab","args":{"location":"u","filePath":"/a/b.txt","name":"b.txt"}}),
-        ),
     ];
     for (args, want) in cases {
         let before = commands_only(&srv).len();
@@ -312,7 +308,32 @@ fn layout_usage_errors_never_post() {
         (
             &["new-tab", "--force"],
             2,
-            "--force·--background 는 close-tab·close-window 에만 쓴다 (new-tab)\n",
+            "new-tab: --force 는 close-tab·close-window 에만 쓴다\n",
+        ),
+        (
+            &["new-tab", "--cwd", "/tmp"],
+            2,
+            "new-tab: --cwd 는 new-window 에만 쓴다\n",
+        ),
+        (
+            &["split-h", "--name=x"],
+            2,
+            "split-h: --name 는 new-window·new-tab·rename-tab·rename-window·open-editor 에만 쓴다\n",
+        ),
+        (
+            &["focus", "u", "--index", "1"],
+            2,
+            "focus: --index 는 new-tab 에만 쓴다\n",
+        ),
+        (
+            &["open-editor", "--at", "u", "--cwd", "/x", "/a"],
+            2,
+            "open-editor: --cwd 는 new-window 에만 쓴다\n",
+        ),
+        (
+            &["new-window", "--at", "u"],
+            2,
+            "new-window: --at 은 받지 않는다 — 새 창에는 기준 탭이 없다\n",
         ),
         (
             &["rename-tab", "--at", "u"],
@@ -322,7 +343,7 @@ fn layout_usage_errors_never_post() {
         (
             &["rename-window", "--at", "u", "--auto"],
             2,
-            "--auto 는 rename-tab 에만 쓴다 (창 이름에는 출처가 없다)\n",
+            "rename-window: --auto 는 rename-tab 에만 쓴다\n",
         ),
         (
             &["rename-tab", "--at", "u", "--auto", "x"],
@@ -333,7 +354,7 @@ fn layout_usage_errors_never_post() {
         (
             &["open-editor", "--at", "u"],
             2,
-            "usage: otterctl open-editor --at <uuid> [--name <이름>] <파일 절대경로>\n",
+            "usage: otterctl open-editor --at <uuid> [--name <이름>] <파일 경로>\n",
         ),
     ];
     for (args, code, err) in cases {
@@ -347,14 +368,41 @@ fn layout_usage_errors_never_post() {
         "{err}"
     );
     // NFR-ORD-1: 도움말을 청한 레이아웃 명령은 서버에 아무것도 보내지 않는다.
-    for args in [
-        &["close-tab", "--help"][..],
-        &["new-tab", "-h"],
-        &["split-v", "--at", "u", "--help"],
+    for cmd in [
+        "new-window",
+        "new-tab",
+        "split-h",
+        "split-v",
+        "focus",
+        "close-tab",
+        "close-window",
+        "rename-tab",
+        "rename-window",
+        "window-next",
+        "window-prev",
+        "tab-next",
+        "tab-prev",
+        "tool-up",
+        "tool-down",
+        "tool-left",
+        "tool-right",
+        "new-group",
+        "rename-group",
+        "delete-group",
+        "list-groups",
+        "move-tab",
+        "send",
+        "statusline",
+        "open-editor",
     ] {
-        let (code, out, _) = ctl(&env, args);
-        assert_eq!((code, out.as_str()), (0, OTTERCTL_HELP));
+        for args in [[cmd, "--help"], [cmd, "-h"]] {
+            let (code, out, err) = ctl(&env, &args);
+            assert_eq!((code, err.as_str()), (0, ""), "{args:?}");
+            assert!(out.contains(cmd), "{args:?} {out}");
+            assert_ne!(out, OTTERCTL_HELP, "{args:?}");
+        }
     }
+    assert_eq!(ctl(&env, &["bogus", "--help"]).1, OTTERCTL_HELP);
     let (code, out, _) = ctl(&env, &["open-editor", "--help"]);
     assert_eq!(code, 0);
     assert!(out.starts_with("otterctl open-editor — 편집기 탭 열기"));
@@ -794,6 +842,37 @@ fn edit_opens_files_only() {
             "edit: 구독 중인 브라우저가 없습니다 — 페이지를 새로고침하세요\n".to_owned()
         )
     );
+}
+
+#[test]
+fn open_editor_checks_the_file_first() {
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+    let file = dir.path().join("a b.txt");
+    std::fs::write(&file, "x").unwrap();
+    let srv = TestServer::fixed(200, DELIVERED);
+    let env = srv.env(dir.path());
+    let abs = file.to_str().unwrap();
+    let cwd = std::env::current_dir().unwrap();
+    let relative = file.strip_prefix(&cwd).unwrap().to_str().unwrap();
+    for given in [abs, relative] {
+        let (code, _, err) = ctl(&env, &["open-editor", "--at", "u", given]);
+        assert_eq!((code, err.as_str()), (0, ""), "{given}");
+    }
+    let want =
+        json!({"action":"openEditorTab","args":{"location":"u","filePath":abs,"name":"a b.txt"}});
+    assert_eq!(commands_only(&srv), [want.clone(), want]);
+    let folder = dir.path().to_str().unwrap();
+    for (given, why) in [
+        ("/no/such/file.txt", "파일 없음"),
+        (folder, "폴더는 편집기로 열지 않습니다"),
+    ] {
+        let got = ctl(&env, &["open-editor", "--at", "u", given]);
+        assert_eq!(
+            got,
+            (1, String::new(), format!("open-editor: {why}: {given}\n"))
+        );
+    }
+    assert_eq!(commands_only(&srv).len(), 2);
 }
 
 #[test]

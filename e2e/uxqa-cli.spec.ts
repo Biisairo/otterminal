@@ -149,6 +149,41 @@ test('FR-UQF-257·265 거절은 까닭을 한국어 한 줄로 알린다', async
   }
 });
 
+test('FR-UQF-258 받지 않는 플래그를 준 명령은 아무것도 하지 않는다', async ({ page, otterServer }) => {
+  await waitForInit(page);
+  const tabs = () => page.evaluate(() => { const a = (window as any).app; return a.testing.flattenPanes(a.testing.aw().layout).flatMap((p: any) => p.tabs).length });
+  const before = await tabs();
+  const r = await helper('otterctl', otterServer.home, ['new-tab', '--cwd', '/tmp']);
+  expect(r).toEqual({ code: 2, out: '', err: 'new-tab: --cwd 는 new-window 에만 쓴다\n' });
+  expect(await tabs()).toBe(before);
+});
+
+test('FR-UQF-261 없는 파일은 편집기로 열지 않고, 열지 못한 편집기는 까닭을 적는다', async ({ page, otterServer }) => {
+  await waitForInit(page);
+  const { tab } = await focusedTab(page);
+  const gone = otterServer.home + '/gone-261.txt';
+  const r = await helper('otterctl', otterServer.home, ['open-editor', '--at', tab, gone]);
+  expect(r).toEqual({ code: 1, out: '', err: `open-editor: 파일 없음: ${gone}\n` });
+  await expect(page.locator('.fe-error')).toHaveCount(0);
+  await helper('otterctl', otterServer.home, ['send', 'openEditorTab', JSON.stringify({ filePath: gone })]);
+  await expect(page.locator('.fe-error')).toContainText('파일을 열지 못했습니다 — 파일이 없습니다', { timeout: 15_000 });
+  await expect(page.locator('.fe-error-path')).toHaveText(gone);
+});
+
+test('FR-UQF-255 서버에 없는 파일을 받으려 하면 화면이 알린다', async ({ page, request, otterServer }) => {
+  await waitForInit(page);
+  await waitShellReady(page);
+  const { tool } = await focusedTab(page);
+  const osc = (path: string) => request.post('/api/tools/input', { headers: JSON_HDR, data: { id: tool, text: `printf '\\033]777;Download;${path}\\007'`, execute: true } });
+  await osc('/no/such/255.txt');
+  await expect(page.locator('.toast.err, .tp-toast.err').filter({ hasText: '/no/such/255.txt' })).toBeVisible({ timeout: 15_000 });
+  const file = otterServer.home + '/real-255.txt';
+  writeFileSync(file, 'x');
+  const got = page.waitForEvent('download', { timeout: 15_000 });
+  await osc(file);
+  expect((await got).suggestedFilename()).toBe('real-255.txt');
+});
+
 test('FR-UQF-262 칸에 들어가지 않는 수로는 나누지 않는다', async ({ page, otterServer }) => {
   await waitForInit(page);
   await waitShellReady(page);

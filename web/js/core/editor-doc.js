@@ -26,7 +26,7 @@ class EditorDoc extends Controller {
       try{
         await loadCodeMirror();
         const r=await this._edDocRead(filePath,d.encoding);
-        if(!r.ok) throw new Error('HTTP '+r.status);
+        if(!r.ok) throw Object.assign(new Error('HTTP '+r.status),{res:r});
         if(!docTokenValid(tok,this.app._edDocs)) return d.buf||null;
         this._edDocCreate(d,r);
         return d.buf;

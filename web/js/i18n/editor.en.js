@@ -22,6 +22,8 @@ I18N.register('en', {
   'editor.path_copied': 'Path copied',
   'editor.menu_cut': 'Cut',
   'editor.menu_delete': 'Delete',
+  'editor.load_fail': 'Could not open the file',
+  'editor.load_gone': 'The file does not exist',
   'editor.menu_download': 'Download',
   'editor.menu_duplicate': 'Duplicate',
   'editor.menu_new_dir': 'New folder',

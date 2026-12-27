@@ -5,7 +5,9 @@ use otter_shared_apipath as apipath;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::ctx::{Ctx, errf};
+use crate::argparse::is_help_arg;
+use crate::ctx::{Ctx, errf, outf};
+use crate::helptext::OTTERCTL_SEND_HELP;
 use crate::http::{
     ExitRule, HttpOut, api_rule, base_url, below_400, clean, http_exit, http_post_json,
 };
@@ -134,6 +136,10 @@ fn remote_error_text(code: &str) -> String {
 }
 
 pub(crate) fn otterctl_send(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
+    if args.iter().any(|a| is_help_arg(a)) {
+        outf!(ctx, "{OTTERCTL_SEND_HELP}");
+        return 0;
+    }
     let Some(action) = args.first() else {
         errf!(ctx, "usage: otterctl send <action> [json-args]\n");
         return 2;
