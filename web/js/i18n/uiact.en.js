@@ -22,6 +22,7 @@ I18N.register('en', {
   'core.term_menu_paste_denied': 'Clipboard read was denied',
   'core.term_menu_paste_no': 'This browser cannot read the clipboard — use Ctrl/Cmd+V',
   'core.term_menu_select_all': 'Select all',
+  'core.term_download_gone': '✗ %s — no such file on the computer running the server',
   'core.term_upload_what': 'Upload',
   'term.history_banner': 'Viewing earlier history · Esc or scroll to the bottom to return',
   'term.menu_clear': 'Clear screen',

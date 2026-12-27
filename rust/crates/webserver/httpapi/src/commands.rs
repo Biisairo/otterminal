@@ -27,6 +27,8 @@ const UUID_LOCATION_ACTIONS: &[&str] = &["renameTab", "renameWindow"];
 /// uuid 로 자리를 찾는다 — 그런 탭을 닫을 길이 이것뿐이다(Run 종료 뒤 남은 빈 탭).
 const DANGLING_UUID_ACTIONS: &[&str] = &["closeTab"];
 
+const NEW_WINDOW_ACTION: &str = "newWindow";
+
 /// 생성 명령의 결과를 답하기 전에 새 탭 uuid 가 워크스페이스 색인에 들어오기를 기다리는 상한이다.
 /// 브라우저의 저장 충돌 뒤 미룸 상한(`WS_SAVE_BACKOFF_MAX_MS`)과 같다.
 pub(crate) const NEW_TAB_INDEX_WAIT: Duration = Duration::from_secs(2);
@@ -66,6 +68,12 @@ pub(crate) fn translate_location_uuid(
         _ => return Ok((String::new(), String::new())),
     };
     if !ws.is_known_tab_id(&loc) {
+        if otter_shared_uuid::Uuid::parse(&loc).is_ok() {
+            return Err(format!(
+                "그 uuid 의 탭이 없습니다: {} — 이미 닫혔거나 탭의 uuid 가 아닙니다. otterctl list-workspace 로 확인하세요",
+                otter_gocompat::strconv::quote(&loc)
+            ));
+        }
         return Err(format!(
             "location 은 list-workspace 의 uuid 만 허용 (좌표/라벨/toolId 거부): {}",
             otter_gocompat::strconv::quote(&loc)
@@ -107,6 +115,8 @@ struct CommandResp {
     #[serde(rename = "execClientId", skip_serializing_if = "Option::is_none")]
     exec_client_id: Option<String>,
     location: String,
+    #[serde(rename = "needsConfirm", skip_serializing_if = "std::ops::Not::not")]
+    needs_confirm: bool,
     #[serde(rename = "newGroups", skip_serializing_if = "Option::is_none")]
     new_groups: Option<Vec<String>>,
     #[serde(rename = "newPanes", skip_serializing_if = "Option::is_none")]
@@ -155,6 +165,9 @@ impl Server {
             Ok(v) => v,
             Err(e) => return fail(StatusCode::BAD_REQUEST, &e, None),
         };
+        if let Some(denied) = self.sandbox_window_denial(&req).await {
+            return denied;
+        }
         let loc_field = command_loc_field(&orig, &fin);
         req.exec_client_id = String::new();
         if hub::is_single_executor_action(&req.action) {
@@ -181,6 +194,22 @@ impl Server {
         }
         self.dispatch_command(req, &mut resp, &loc_field).await;
         httpresp::json(StatusCode::OK, &resp)
+    }
+
+    async fn sandbox_window_denial(&self, req: &CommandPostReq) -> Option<Response> {
+        #[derive(Default, Deserialize)]
+        #[serde(default)]
+        struct Args {
+            sandbox: String,
+        }
+        if req.action != NEW_WINDOW_ACTION {
+            return None;
+        }
+        let args: Args = otter_gocompat::json::unmarshal(&req.args.as_ref()?.0).ok()?;
+        if args.sandbox.is_empty() {
+            return None;
+        }
+        self.sandbox_denial(args.sandbox).await
     }
 
     async fn dispatch_command(&self, mut req: CommandPostReq, resp: &mut CommandResp, loc: &str) {
@@ -334,6 +363,7 @@ fn put_command_result(resp: &mut CommandResp, res: CmdResult, n: usize, timed_ou
         resp.new_groups = res.new_groups;
     }
     resp.position = res.position;
+    resp.needs_confirm = res.needs_confirm;
     if !res.error.is_empty() {
         resp.error = Some(res.error);
     }

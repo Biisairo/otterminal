@@ -83,11 +83,11 @@ class ToolLife extends Controller {
     if(!pn){
       console.warn('[bg] 복귀할 분할 칸 없음',opts.paneId||this.app.focused);
       Toast.show(BG_RESTORE_NO_PANE,'err');
-      return;
+      return {error:'not_found'};
     }
     if(!await this._setToolBackground(toolId,false)){
       Toast.show(BG_RESTORE_FAIL,'err');
-      return;
+      return {error:'not_found'};
     }
     const tabId=newEntityId();
     if(!this.app.tools.has(toolId)) this.app.mkTool(toolId,DEFAULT_TOOL_NAME);
@@ -96,6 +96,7 @@ class ToolLife extends Controller {
     this.app.render();
     this.app.wsSave.save();
     this._bgRefresh();
+    return {newTabs:[{uuid:tabId,toolId}]};
   }
 
   // win 은 이 도구가 들어갈 창이다. 샌드박스 창이면 도구가 그 창의 대응
@@ -119,7 +120,7 @@ class ToolLife extends Controller {
       // FR-SBX-20: 샌드박스 기동 실패의 사유는 사용자에게 닿아야 한다 — 런타임
       // 미설치·데몬 미실행·이미지 없음이 모두 여기로 온다. 뭉개면 "창이 안 열린다"
       // 만 남는다.
-      throw new Error(r.text.trim()||(r.status?t('core.err_status',{what:t('core.no_reason'),status:r.status}):t('core.conn_lost')));
+      throw new Error(r.status?apiErrText(r,t('core.no_reason')):t('core.conn_lost'));
     }
     const {id,name}=r.data;
     return this.app.mkTool(id,name);

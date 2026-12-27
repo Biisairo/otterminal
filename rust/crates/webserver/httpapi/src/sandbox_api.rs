@@ -99,6 +99,44 @@ fn sandbox_unready() -> Response {
     )
 }
 
+pub(crate) fn sandbox_denial_for(
+    st: &RuntimeStatus,
+    profiles: &[ProfileInfo],
+    want: &str,
+) -> Option<Response> {
+    let deny = |status, msg: &str| Some(fail(status, msg, None));
+    let runtime = |what: &str, label: &str, cmd: &str| {
+        let hint = match cmd {
+            "" => String::new(),
+            cmd => format!(" — {label}: {cmd}"),
+        };
+        deny(
+            StatusCode::SERVICE_UNAVAILABLE,
+            &format!("컨테이너 런타임(docker)이 {what}{hint}"),
+        )
+    };
+    if st.state == RUNTIME_MISSING {
+        return runtime("설치되어 있지 않습니다", "설치", &st.install_command);
+    }
+    if st.state != RUNTIME_OK {
+        return runtime("응답하지 않습니다", "시작", &st.start_command);
+    }
+    if profiles.is_empty() {
+        return Some(sandbox_unready());
+    }
+    if profiles.iter().any(|p| p.name == want) {
+        return None;
+    }
+    let names: Vec<&str> = profiles.iter().map(|p| p.name.as_str()).collect();
+    deny(
+        StatusCode::BAD_REQUEST,
+        &format!(
+            "없는 샌드박스 프로파일입니다: {want} (쓸 수 있는 것: {})",
+            names.join(", ")
+        ),
+    )
+}
+
 #[derive(Default)]
 enum ReapState {
     #[default]
@@ -156,6 +194,16 @@ impl Server {
                 }
             }
         });
+    }
+
+    pub(crate) async fn sandbox_denial(&self, want: String) -> Option<Response> {
+        let sb = self.deps.sandbox.clone();
+        off_thread(move || {
+            let profiles = sb.map(|s| s.profiles()).unwrap_or_default();
+            sandbox_denial_for(&probe_now(), &profiles, &want)
+        })
+        .await
+        .flatten()
     }
 
     /// GET /api/sandbox/profiles (FR-SBX-25). 런타임이 없으면 빈 목록이다 (NFR-SBX-3).

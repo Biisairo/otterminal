@@ -106,6 +106,7 @@ class LayoutTabOps extends Controller {
       if(opts.force) return opts;
       const root=this.app.editor.edRootOf(s);
       if(!this.app.git.surfaces._gitViewDirty(root,tab.gitView,true,tab.id)) return opts;
+      opts.onAsk?.();
       return (async()=>{
         const r=await this.app.tool._confirmClose(closeDirtyMsg(tab),{saveBtn:true});
         if(!r) return null;
@@ -120,6 +121,7 @@ class LayoutTabOps extends Controller {
       // dirty 라는 사실은 삭제 확인창이 이미 밝혔고(FR-EDT-84), 여기서 취소해도
       // 파일은 이미 없다.
       if(!editor || !editor._dirty || opts.force) return opts;
+      opts.onAsk?.();
       return (async()=>{
         const result=await this.app.tool._confirmClose(closeDirtyMsg(tab), { saveBtn: true });
         // EDITOR_EXTERNAL_CHANGE_SRS FR-EXC-13: **저장이 실패하면 닫지 않는다.**
@@ -146,6 +148,7 @@ class LayoutTabOps extends Controller {
     if(!tab.toolId || opts.keepTool || opts.force) return opts;
     return (async()=>{
       if(!await this.app.tool._isToolBusy(tab.toolId)) return opts;
+      opts.onAsk?.();
       const r=await this.app.tool._confirmClose(t('core.q_close_tab'),{bgBtn:toolBackgroundCapable(tab.type),tools:[tab.toolId]});
       if(!r) return null;
       return r==='background'?{...opts,keepTool:true}:opts;
@@ -209,7 +212,7 @@ class LayoutTabOps extends Controller {
   // the new target — before reading focus or layout state.
   split(dir,opts={}){
     const prev=this._splitChain||Promise.resolve();
-    const next=prev.then(()=>this._splitInner(dir,opts)).catch(err=>{console.error('[split] error',err)});
+    const next=prev.then(()=>this._splitInner(dir,opts)).catch(err=>{console.error('[split] error',err);return {error:err.message}});
     this._splitChain=next.finally(()=>{ if(this._splitChain===next) this._splitChain=null; });
     return next;
   }
@@ -281,6 +284,10 @@ class LayoutTabOps extends Controller {
     let px=0;
     for(const el of document.querySelectorAll('#area .pn[data-paneid="'+CSS.escape(rid)+'"]'))
       px=Math.max(px,dir==='horizontal'?el.offsetWidth:el.offsetHeight);
+    if(!px){
+      const area=document.getElementById('area');
+      px=dir==='horizontal'?area.offsetWidth:area.offsetHeight;
+    }
     if(!px||px/count>=PANE_MIN_PX) return true;
     this._splitNo?.close();
     this._splitNo=Toast.show(t('core.split_too_small'),'err');
@@ -362,12 +369,12 @@ class LayoutTabOps extends Controller {
     this.app.focus.owner.takeWindow(this.app.ws.activeWindow);
     this.app.layout.tabAdd.addTab(this.app.focused,TAB_TYPE_TERMINAL).catch(err=>this.app.tool._notify(errText(t('core.open_tab_fail'),err)));
   }
-  closeTabFocused(){
+  closeTabFocused(opts){
     const s=this.app.tool.life.aw();if(!s||!this.app.focused)return;
     const pn=findPane(s.layout,this.app.focused);if(!pn)return;
-    this.closeTab(pn.id,this.app.slot.paneTab(pn));
+    return this.closeTab(pn.id,this.app.slot.paneTab(pn),undefined,opts);
   }
-  closeWindowActive(opts){this.app.layout.delWindow(this.app.ws.activeWindow,opts||{})}
+  closeWindowActive(opts){return this.app.layout.delWindow(this.app.ws.activeWindow,opts||{})}
 
   /**
    * SIDEBAR_COLLAPSE_SRS 묶음 SBC — 사이드바 접기.

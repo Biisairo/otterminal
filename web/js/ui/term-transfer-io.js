@@ -6,7 +6,9 @@
  */
 Object.assign(TermTransfer.prototype,{
 
-  _downloadFile(path){
+  async _downloadFile(path){
+    const r=await apiGet(FILE_PROBE_API,{query:{path}});
+    if(r.status===404){this.pane._toast(t('core.term_download_gone').replace('%s',path),'err',TOAST_ERR_MS);return}
     const a=document.createElement('a');
     a.href=FILE_DOWNLOAD_API+'?path='+encodeURIComponent(path);
     a.download='';document.body.appendChild(a);a.click();a.remove();

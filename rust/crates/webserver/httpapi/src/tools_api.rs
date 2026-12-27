@@ -129,6 +129,8 @@ struct StateResponse {
     workspace: RawMessage,
     #[serde(rename = "fgTabNames", skip_serializing_if = "Option::is_none")]
     fg_tab_names: Option<bool>,
+    #[serde(rename = "focusedTab", skip_serializing_if = "String::is_empty")]
+    focused_tab: String,
 }
 
 #[derive(Serialize)]
@@ -237,6 +239,7 @@ impl Server {
             tools: listed,
             workspace,
             fg_tab_names: self.deps.settings.as_ref().map(|s| s.fg_tab_names()),
+            focused_tab: self.focus.focused_tab(),
         };
         with_header(write_json(&body), "ETag", &rev.to_string())
     }

@@ -21,91 +21,91 @@
 500 "{\"error\":\"boom\"}" ["list-workspace"]
   code=1
   stdout=""
-  stderr="dmctl: /api/state returned status 500: {\"error\":\"boom\"}\n"
+  stderr="dmctl: boom\n"
 500 "{\"error\":\"boom\"}" ["send" "focus"]
   code=1
   stdout=""
-  stderr="{\"error\":\"boom\"}\n"
+  stderr="dmctl: boom\n"
 500 "{\"error\":\"boom\"}" ["send" "focus" "{\"location\":\"1\"}"]
   code=1
   stdout=""
-  stderr="{\"error\":\"boom\"}\n"
+  stderr="dmctl: boom\n"
 500 "{\"error\":\"boom\"}" ["focus" "1"]
   code=1
   stdout=""
-  stderr="{\"error\":\"boom\"}\n"
+  stderr="dmctl: boom\n"
 502 "raw body" ["who-am-i"]
   code=1
   stdout=""
-  stderr="dmctl: /api/whoami returned status 502: raw body\n"
+  stderr="dmctl: raw body\n"
 502 "raw body" ["read-output" "--at" "t"]
   code=1
   stdout=""
-  stderr="dmctl: /api/tools/output returned status 502: raw body\n"
+  stderr="dmctl: raw body\n"
 502 "raw body" ["send-input" "--at" "t" "hi"]
   code=1
   stdout=""
-  stderr="dmctl: /api/tools/input returned status 502: raw body\n"
+  stderr="dmctl: raw body\n"
 502 "raw body" ["msg" "--to" "t" "hi"]
   code=1
   stdout=""
-  stderr="dmctl: /api/tools/message returned status 502: raw body\n"
+  stderr="dmctl: raw body\n"
 502 "raw body" ["status" "--at" "t"]
   code=1
   stdout=""
-  stderr="dmctl: /api/tools/activity/get returned status 502: raw body\n"
+  stderr="dmctl: raw body\n"
 502 "raw body" ["list-workspace"]
   code=1
   stdout=""
-  stderr="dmctl: /api/state returned status 502: raw body\n"
+  stderr="dmctl: raw body\n"
 502 "raw body" ["send" "focus"]
   code=1
   stdout=""
-  stderr="raw body\n"
+  stderr="dmctl: raw body\n"
 502 "raw body" ["send" "focus" "{\"location\":\"1\"}"]
   code=1
   stdout=""
-  stderr="raw body\n"
+  stderr="dmctl: raw body\n"
 502 "raw body" ["focus" "1"]
   code=1
   stdout=""
-  stderr="raw body\n"
+  stderr="dmctl: raw body\n"
 400 "" ["who-am-i"]
   code=1
   stdout=""
-  stderr="dmctl: /api/whoami returned status 400: \n"
+  stderr="dmctl: 서버 오류 400\n"
 400 "" ["read-output" "--at" "t"]
   code=1
   stdout=""
-  stderr="dmctl: /api/tools/output returned status 400: \n"
+  stderr="dmctl: 서버 오류 400\n"
 400 "" ["send-input" "--at" "t" "hi"]
   code=1
   stdout=""
-  stderr="dmctl: /api/tools/input returned status 400: \n"
+  stderr="dmctl: 서버 오류 400\n"
 400 "" ["msg" "--to" "t" "hi"]
   code=1
   stdout=""
-  stderr="dmctl: /api/tools/message returned status 400: \n"
+  stderr="dmctl: 서버 오류 400\n"
 400 "" ["status" "--at" "t"]
   code=1
   stdout=""
-  stderr="dmctl: /api/tools/activity/get returned status 400: \n"
+  stderr="dmctl: 서버 오류 400\n"
 400 "" ["list-workspace"]
   code=1
   stdout=""
-  stderr="dmctl: /api/state returned status 400: \n"
+  stderr="dmctl: 서버 오류 400\n"
 400 "" ["send" "focus"]
   code=1
   stdout=""
-  stderr="\n"
+  stderr="dmctl: 서버 오류 400\n"
 400 "" ["send" "focus" "{\"location\":\"1\"}"]
   code=1
   stdout=""
-  stderr="\n"
+  stderr="dmctl: 서버 오류 400\n"
 400 "" ["focus" "1"]
   code=1
   stdout=""
-  stderr="\n"
+  stderr="dmctl: 서버 오류 400\n"
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" ["who-am-i"]
   code=1
   stdout=""
@@ -129,19 +129,19 @@
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" ["list-workspace"]
   code=1
   stdout=""
-  stderr="dmctl: /api/state returned status 409: {\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}\n"
+  stderr="dmctl: conflict\n"
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" ["send" "focus"]
   code=1
   stdout=""
-  stderr="{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}\n"
+  stderr="dmctl: conflict\n"
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" ["send" "focus" "{\"location\":\"1\"}"]
   code=1
   stdout=""
-  stderr="{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}\n"
+  stderr="dmctl: conflict\n"
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" ["focus" "1"]
   code=1
   stdout=""
-  stderr="{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}\n"
+  stderr="dmctl: conflict\n"
 200 "{\"delivered\":0}" ["who-am-i"]
   code=0
   stdout="  label=  toolId=  shellPid=0  window=\"\"  tab=\"\"\n"
@@ -156,7 +156,7 @@
   stderr=""
 200 "{\"delivered\":0}" ["msg" "--to" "t" "hi"]
   code=0
-  stdout="에이전트 메시지 전송 완료: from= → to=, 본문 0 자\n"
+  stdout="에이전트 메시지 전송 완료: from= → to=, 본문 2 자\n"
   stderr=""
 200 "{\"delivered\":0}" ["status" "--at" "t"]
   code=0
@@ -192,7 +192,7 @@
   stderr=""
 200 "{\"delivered\":1,\"timedOut\":true}" ["msg" "--to" "t" "hi"]
   code=0
-  stdout="에이전트 메시지 전송 완료: from= → to=, 본문 0 자\n"
+  stdout="에이전트 메시지 전송 완료: from= → to=, 본문 2 자\n"
   stderr=""
 200 "{\"delivered\":1,\"timedOut\":true}" ["status" "--at" "t"]
   code=0
@@ -205,12 +205,12 @@
 200 "{\"delivered\":1,\"timedOut\":true}" ["send" "focus"]
   code=1
   stdout="{\"delivered\":1,\"timedOut\":true}\n"
-  stderr="dmctl: 브라우저가 결과를 답하지 않았습니다 — 만들어지지 않았을 수 있습니다. list-workspace 로 확인하세요\n"
+  stderr="dmctl: 브라우저가 결과를 답하지 않았습니다 — 반영되지 않았을 수 있습니다. list-workspace 로 확인하세요\n"
 200 "{\"delivered\":1,\"timedOut\":true}" ["send" "focus" "{\"location\":\"1\"}"]
   code=1
   stdout="{\"delivered\":1,\"timedOut\":true}\n"
-  stderr="dmctl: 브라우저가 결과를 답하지 않았습니다 — 만들어지지 않았을 수 있습니다. list-workspace 로 확인하세요\n"
+  stderr="dmctl: 브라우저가 결과를 답하지 않았습니다 — 반영되지 않았을 수 있습니다. list-workspace 로 확인하세요\n"
 200 "{\"delivered\":1,\"timedOut\":true}" ["focus" "1"]
   code=1
   stdout="{\"delivered\":1,\"timedOut\":true}\n"
-  stderr="dmctl: 브라우저가 결과를 답하지 않았습니다 — 만들어지지 않았을 수 있습니다. list-workspace 로 확인하세요\n"
+  stderr="dmctl: 브라우저가 결과를 답하지 않았습니다 — 반영되지 않았을 수 있습니다. list-workspace 로 확인하세요\n"

@@ -276,7 +276,7 @@ submit 지연을 재구현하지 않는다. `{"toolId":"…","len":<int>,"execut
 - 엔벨로프 헤더의 `from`/`to` 는 **사람 가독성용 라벨로 정규화**한다 (입력이 uuid 여도)
 - `from` 이 비면 `unknown`
 - `ts` 는 `15:04:05`
-- 전송은 `SendPaste(pid, envelope, true)`
+- 전송은 `SendPaste(pid, envelope, true)`. 셸이 전경이면 보내지 않고 409 다 (개정 2026-12-27, FR-UQF-251)
 - 로그 한 줄을 남긴다 (입력값과 정규화 결과를 함께)
 
 반환: `{"toolId":"…","from":"<uuid>","to":"<uuid>","len":<int>}` — 좌표 라벨은

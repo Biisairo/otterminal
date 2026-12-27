@@ -202,7 +202,9 @@ async fn shell_probe_real_shell() {
                 pids()
             ));
             got = c.recv_id(n);
-            if got == format!(r#"{{"id":{n},"result":{{"state":"{want}"}}}}"#) {
+            let result = &serde_json::from_str::<Value>(&got).unwrap()["result"];
+            let prompt = want == "idle" && otter_shared_testpath::posix_shell();
+            if result["state"] == want && result["prompt"].as_bool().unwrap_or(false) == prompt {
                 return;
             }
             std::thread::sleep(Duration::from_millis(20));

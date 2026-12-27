@@ -117,7 +117,7 @@ PTY 와 출력 버퍼는 이미 `otterminald` 데몬이 소유하므로(`main.go
 | `agentsOrder` | 변경 없음 (에이전트 활동 패널 순서. 값은 `toolId` 목록) |
 | (없음) | `schemaVersion: 2` 추가 |
 
-`activeSession` / `focusedRegion` 은 per-window 상태로 영속 대상이 아니다(`app.js:1461` 에서 strip). Go 파서가 읽는 대응 필드는 각각 `activeWindow` / `focusedPane` 로 개명한다.
+`activeSession` / `focusedRegion` 은 per-window 상태로 영속 대상이 아니다(`app.js:1461` 에서 strip). Go 파서가 읽는 대응 필드는 각각 `activeWindow` / `focusedPane` 로 개명한다. (FR-UQF-252 로 개정: 저장되지 않는 값이라 파서가 더는 읽지 않는다. 포커스는 `/api/state` 의 `focusedTab` 이 싣는다.)
 
 **FR-EM-2a** `schemaVersion` 필드를 도입한다. 없거나 `2` 미만이면 로드를 **오류로 중단**하고 마이그레이션 안내를 출력한다. 이 필드 없이는 "구 스키마 파일"과 "빈 workspace"를 구분할 수 없어 NFR-EM-1(조용한 성공 금지)을 만족시킬 수 없다.
 
@@ -217,7 +217,7 @@ PTY 와 출력 버퍼는 이미 `otterminald` 데몬이 소유하므로(`main.go
 
 **FR-BG-5** Window 자체에는 detach 동작을 제공하지 않는다. Window 는 서버에 영속되어 있고 어떤 Client 도 보지 않는 동안에도 안의 도구가 계속 실행되므로, tmux 의 detach 에 해당하는 상태가 이미 기본값이다. 백그라운드 전환이 도구 단위인 이유는 도구만이 탭 생명주기에 묶여 있기 때문이다.
 
-**FR-BG-6** `detach --list` 는 백그라운드 도구 목록을 반환한다. 각 항목은 도구 id, 이름, cwd, 백그라운드 전환 시각을 포함한다.
+**FR-BG-6** `detach --list` 는 백그라운드 도구 목록을 반환한다. 각 항목은 도구 id, 이름, cwd, 돌린 명령(모르면 전경 프로세스 이름), 백그라운드 전환 시각을 포함한다. (FR-UQF-259 로 개정)
 
 **FR-BG-7** `detach --restore <id> [--at <uuid>]` 는 백그라운드 도구를 **지정 Pane**(`--at` 미지정 시 현재 Pane)의 새 탭으로 복귀시킨다. 복귀한 도구는 백그라운드 상태에서 벗어난다. `--at` 의 값은 탭 uuid 이며 복귀는 Pane 단위이므로 탭 성분은 무시된다. 대상 Pane 이 없으면 백그라운드 상태를 해제하지 않는다. (`USER_CHECKLIST_FIXES_SRS` FR-BGR-1..6)
 

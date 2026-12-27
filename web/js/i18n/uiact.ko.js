@@ -22,6 +22,7 @@ I18N.register('ko', {
   'core.term_menu_paste_denied': '클립보드 읽기가 거절됐습니다',
   'core.term_menu_paste_no': '이 브라우저에서는 클립보드를 읽을 수 없습니다 — Ctrl/Cmd+V 를 쓰세요',
   'core.term_menu_select_all': '모두 선택',
+  'core.term_download_gone': '✗ %s — 서버가 도는 컴퓨터에 그 파일이 없습니다',
   'core.term_upload_what': '업로드',
   'term.history_banner': '이전 기록 보는 중 · Esc 또는 맨 아래로 내리면 돌아갑니다',
   'term.menu_clear': '화면 지우기',

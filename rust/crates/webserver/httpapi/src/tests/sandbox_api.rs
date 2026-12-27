@@ -15,7 +15,8 @@ use otter_webserver_hub::{CommandBroker, CommandHub};
 use super::fakes::*;
 use super::support::*;
 use crate::sandbox_api::{
-    SANDBOX_ONLY_DEFAULT_HEADER, sandbox_start_answer, write_sandbox_runtime, write_sandbox_start,
+    SANDBOX_ONLY_DEFAULT_HEADER, sandbox_denial_for, sandbox_start_answer, write_sandbox_runtime,
+    write_sandbox_start,
 };
 use crate::settings_etag::settings_tag;
 use crate::{Deps, Server};
@@ -205,6 +206,53 @@ async fn profiles_report_isolation_grade() {
         (a[0]["isolated"].as_bool(), a[1]["isolated"].as_bool()),
         (Some(true), Some(false))
     );
+}
+
+#[tokio::test]
+async fn sandbox_window_is_denied_with_the_reason() {
+    let st = |state: &str| RuntimeStatus {
+        state: state.into(),
+        install_command: "설치 명령".into(),
+        start_command: "시작 명령".into(),
+        ..RuntimeStatus::default()
+    };
+    let all = [sandbox::scratch().info()];
+    for (state, profiles, want, status, text) in [
+        (
+            RUNTIME_MISSING,
+            &all[..0],
+            "scratch",
+            503,
+            "컨테이너 런타임(docker)이 설치되어 있지 않습니다 — 설치: 설치 명령",
+        ),
+        (
+            RUNTIME_STOPPED,
+            &all[..],
+            "scratch",
+            503,
+            "컨테이너 런타임(docker)이 응답하지 않습니다 — 시작: 시작 명령",
+        ),
+        (
+            RUNTIME_OK,
+            &all[..0],
+            "scratch",
+            503,
+            "샌드박스를 쓸 수 없습니다 — 컨테이너 런타임(docker)을 확인하세요",
+        ),
+        (
+            RUNTIME_OK,
+            &all[..],
+            "nope",
+            400,
+            "없는 샌드박스 프로파일입니다: nope (쓸 수 있는 것: scratch)",
+        ),
+    ] {
+        let r = sandbox_denial_for(&st(state), profiles, want).unwrap();
+        assert_eq!(r.status().as_u16(), status);
+        let body = r.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(String::from_utf8_lossy(&body).trim(), text);
+    }
+    assert!(sandbox_denial_for(&st(RUNTIME_OK), &all, "scratch").is_none());
 }
 
 #[tokio::test]

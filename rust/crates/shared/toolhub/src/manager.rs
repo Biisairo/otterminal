@@ -48,6 +48,7 @@ const SEAL_POLL: Duration = Duration::from_millis(10);
 pub const PASTE_SUBMIT_DELAY: Duration = Duration::from_millis(120);
 const FG_NAME_MAX: usize = 16;
 const FG_SHELL_NAMES: [&str; 5] = ["sh", "bash", "zsh", "fish", "dash"];
+const OTHER_SHELL_NAMES: [&str; 5] = ["ksh", "tcsh", "csh", "nu", "pwsh"];
 const PASTE_BEGIN: &[u8] = b"\x1b[200~";
 const PASTE_END: &[u8] = b"\x1b[201~";
 
@@ -837,6 +838,19 @@ impl ToolManager {
         judge_shell(parents.as_ref(), p.cmd_process_pid(), cands)
     }
 
+    pub fn at_prompt(&self, id: &str) -> Option<bool> {
+        if cfg!(windows) {
+            return None;
+        }
+        let p = self.get(id)?;
+        let pid = p
+            .terminal()?
+            .foreground_pgid()
+            .unwrap_or_else(|| p.cmd_process_pid());
+        let name = process_name(&self.inner.info.names(&[pid]).remove(&pid)?);
+        Some(is_shell_name(&name) || OTHER_SHELL_NAMES.contains(&name.as_str()))
+    }
+
     pub fn snapshot_tool(&self, id: &str) -> ToolSnapshot {
         self.snapshot_tool_since(id, -1)
     }
@@ -958,6 +972,7 @@ impl ToolManager {
                 name: t.name.clone(),
                 cwd: t.cwd_or_server(&cwds),
                 since: *since,
+                ..Default::default()
             })
             .collect();
         out.sort_by_key(|e| e.since);
@@ -1679,17 +1694,25 @@ pub(crate) fn cwd_tab_name(cwd: &str, home: &str) -> String {
 
 /// 전경 프로세스 이름을 다듬는다. 셸이면 "" 다.
 pub(crate) fn derived_name(raw: &str) -> String {
+    let name = process_name(raw);
+    let sep = if cfg!(windows) { "\\" } else { "/" };
+    if name.is_empty() || name == "." || name == sep || is_shell_name(&name) {
+        return String::new();
+    }
+    truncate_chars(&name, FG_NAME_MAX)
+}
+
+fn process_name(raw: &str) -> String {
     let name = raw.trim();
     if name.is_empty() {
         return String::new();
     }
     let base = filepath::base(name);
-    let name = base.strip_prefix('-').unwrap_or(&base);
-    let sep = if cfg!(windows) { "\\" } else { "/" };
-    if name.is_empty() || name == "." || name == sep || FG_SHELL_NAMES.contains(&name) {
-        return String::new();
-    }
-    truncate_chars(name, FG_NAME_MAX)
+    base.strip_prefix('-').unwrap_or(&base).to_owned()
+}
+
+fn is_shell_name(name: &str) -> bool {
+    FG_SHELL_NAMES.contains(&name)
 }
 
 #[cfg(test)]

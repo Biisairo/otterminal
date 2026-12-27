@@ -20,13 +20,13 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 
 | 명령 | 설명 |
 |------|------|
-| `otterctl new-window [--name <이름>] [-n] [--sandbox <프로파일>] [--workdir <경로>]` | 새 창 생성. `--name` 으로 잡 이름 지정, `-n` 이면 백그라운드 생성 (사용자 포커스·화면 무변화 — 목록 패널에만 추가). `--sandbox` 는 그 창의 도구를 컨테이너 안에서 실행 (`scratch` · `dev`), `--workdir` 는 그 창의 작업 폴더 |
-| `otterctl new-tab [--name <이름>] [-n] [--at <uuid>]` | 새 탭. `--at` 은 그 **탭**이 속한 칸을 가리킨다(칸 uuid 는 받지 않는다). **생략하면 포커스 칸**이며 부르는 쪽의 칸이 아니다. `-n` 이면 활성 탭도 포커스도 그대로 둔 채 백그라운드 추가 |
-| `otterctl split-h [N]` | 가로 분할. N 지정 시 N 개로 균등 분할 (기본 2) |
+| `otterctl new-window [--name <이름>] [-n] [--cwd <경로>] [--group <그룹>] [--sandbox <프로파일>] [--workdir <경로>]` | 새 창 생성. `--name` 으로 잡 이름 지정, `-n` 이면 백그라운드 생성 (사용자 포커스·화면 무변화 — 목록 패널에만 추가). `--cwd` 는 첫 도구가 뜰 절대 경로이고 생략하면 홈이다. `--group` 은 그 그룹의 끝에 만든다. `--sandbox` 는 그 창의 도구를 컨테이너 안에서 실행 (`scratch` · `dev`), `--workdir` 는 그 창의 작업 폴더 |
+| `otterctl new-tab [--name <이름>] [-n] [--at <uuid>] [--after <uuid> \| --index N]` | 새 탭. `--at` 은 그 **탭**이 속한 칸을 가리킨다(칸 uuid 는 받지 않는다). **생략하면 포커스 칸**이며 부르는 쪽의 칸이 아니다. `-n` 이면 활성 탭도 포커스도 그대로 둔 채 백그라운드 추가 |
+| `otterctl split-h [N]` | 가로 분할. N 지정 시 N 개로 균등 분할 (기본 2). 나눈 칸이 80px 보다 좁아지면 나누지 않고 rc=1 로 끝난다 |
 | `otterctl split-v [N]` | 세로 분할. 동일 |
 | `otterctl focus <uuid>` | 특정 탭으로 포커스. **uuid 만 허용** (`list-workspace` 의 `uuid=` 컬럼). 좌표/라벨/toolId 는 400 거부 |
-| `otterctl close-tab` | 현재 탭 닫기. 확인창의 답은 `--force` 또는 `--background` 로 미리 준다 |
-| `otterctl close-window` | 현재 창 닫기. 확인창의 답은 `--force` 또는 `--background` 로 미리 준다 |
+| `otterctl close-tab` | 현재 탭 닫기. 실행 중인 프로세스나 저장하지 않은 편집이 있으면 브라우저가 확인창을 띄우고, 명령은 `needsConfirm: true` 와 rc=1 로 끝난다. 확인창의 답은 `--force` 또는 `--background` 로 미리 준다 |
+| `otterctl close-window` | 현재 창 닫기. 확인창은 `close-tab` 과 같다 |
 | `otterctl window-next` / `window-prev` | 창 이동 |
 | `otterctl tab-next` / `tab-prev` | 탭 이동 |
 | `otterctl tool-up` / `tool-down` / `tool-left` / `tool-right` | 방향키식 분할 칸 포커스 이동 (action 은 `paneUp`/`paneDown`/`paneLeft`/`paneRight`) |
@@ -40,7 +40,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `otterctl move-window --at <window> <위치> [--to <그룹> \| --ungroup]` | window 순서 바꾸기. 기준이 그룹 안 window 면 그 그룹에 들어간다. `--ungroup` 은 그룹에서 뺀다 |
 | `otterctl move-group --at <그룹> <위치>` | 그룹을 통째로 옮긴다. 빈 그룹은 옮길 수 없다 |
 | `otterctl statusline` | Claude Code 의 statusLine 프록시. otterminal 이 띄운 claude 세션에서 Claude Code 가 부른다 — 사용량을 서버에 남기고, 원래 등록된 statusLine 명령에 같은 입력을 그대로 넘긴다(그 명령은 고치지 않는다). 직접 부를 일은 없다 |
-| `otterctl list-workspace [--json] [--window <substr>] [--tab <substr>]` | 열린 도구 목록 조회. 표준 KEY=VALUE 라인 (아래 박스). ▶ 표시는 현재 포커스. `--window`/`--tab` 으로 이름 필터 (부분 일치·대소문자 무시, AND, 0건이면 rc=1). `--json` 시 JSON 배열 |
+| `otterctl list-workspace [--json] [--window <substr>] [--tab <substr>]` | 열린 도구 목록 조회. 표준 KEY=VALUE 라인 (아래 박스). ▶ 표시는 사용자가 보고 있는 탭. `--window`/`--tab` 으로 이름 필터 (부분 일치·대소문자 무시, AND, 0건이면 rc=1). `--json` 시 JSON 배열 |
 | `otterctl who-am-i [--json]` | 현재 쉘이 속한 탭의 식별 정보. 같은 표준 라인 한 줄. 스크립트에서 `UUID=$(otterctl who-am-i --json \| jq -r .uuid)` 패턴으로 자기 식별 |
 | `otterctl send <action> [json]` | 원시 action 전송 (확장용) |
 
@@ -52,7 +52,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `otterctl read-screen --last-command [--at <uuid>] [--bytes N]` | 마지막으로 끝난 명령의 결과와 출력만 읽습니다. 첫 줄이 `state`·`code`·`ms`·`cut` 이고 그 아래가 출력입니다. zsh·bash 에서 됩니다 |
 | `otterctl read-output [--at <uuid>] [--bytes N]` | 같은 자리를 **raw 바이트**로 읽습니다 — ANSI 를 포함합니다 (기본 8192바이트). 색·커서 이동까지 봐야 할 때만 쓰세요 |
 | `otterctl send-input --at <uuid> [--execute] <텍스트>` | 그 도구의 **셸에 입력**을 넣습니다. `--execute` 면 Enter 까지 칩니다. 텍스트 자리에 `-` 를 주거나 생략하면 stdin 을 읽습니다 |
-| `otterctl msg --to <uuid> [--from <uuid>] <메시지>` | 그 도구의 **에이전트에게** 신뢰 엔벨로프로 메시지를 보냅니다. `send-input` 과 다릅니다 — 이쪽은 상대가 에이전트임을 전제하고 봉투를 씌웁니다. 상대가 쉬고 있으면 곧바로, 일하는 중이면 도는 도구가 끝난 뒤 같은 턴에 받습니다. 도구를 더 쓰지 않으면 그 턴이 끝난 뒤에 받습니다. 상대의 턴이 중단된 상태면 `전달 보류` 를 알리고, 다음 턴이 끝난 뒤 전달합니다. `--to <노드>/<uuid>` 는 짝맞춘 다른 노드의 에이전트이며 원격 엔벨로프로 들어갑니다 |
+| `otterctl msg --to <uuid> [--from <uuid>] <메시지>` | 그 도구의 **에이전트에게** 신뢰 엔벨로프로 메시지를 보냅니다. `send-input` 과 다릅니다 — 이쪽은 상대가 에이전트임을 전제하고 봉투를 씌웁니다. 에이전트 없이 셸만 있는 탭이면 보내지 않고 rc=1 로 끝납니다. 상대가 쉬고 있으면 곧바로, 일하는 중이면 도는 도구가 끝난 뒤 같은 턴에 받습니다. 도구를 더 쓰지 않으면 그 턴이 끝난 뒤에 받습니다. 상대의 턴이 중단된 상태면 `전달 보류` 를 알리고, 다음 턴이 끝난 뒤 전달합니다. `--to <노드>/<uuid>` 는 짝맞춘 다른 노드의 에이전트이며 원격 엔벨로프로 들어갑니다 |
 | `otterctl status [--at <uuid>] [--json]` | 그 도구의 에이전트 상태(`idle`/`working`/`waiting`/`done`). Esc 등으로 턴이 중단됐으면 `interrupted=<누가>/<이유>` 가 붙는다. 계정 한도가 관측됐으면 창마다 `claude 5h 34% (resets in 2h 0m)` 꼴의 줄이 더해진다. 데몬이 잠시 답하지 못해 도구의 생존을 모르면 `live=unknown` 으로 쓴다(`--json` 은 `live:false`, `liveUnknown:true`). 죽었다는 뜻이 아니다 |
 | `otterctl wait [--at <uuid>] --for ready\|done [--timeout-ms N]` | 그 상태가 될 때까지 기다립니다. 서버가 long-poll 로 잡아 주므로 폴링 루프를 짜지 마세요. `done` 을 기다리는 중에 턴이 중단되면 `interrupted` 로 6 을 내고 곧바로 끝납니다. 도구가 사라졌다고 확인되면 `gone` 으로 1 을 내고 끝납니다. 생존을 모르는 동안에는 `gone` 으로 끝내지 않고 계속 기다립니다 |
 | `otterctl session resume (--at <uuid> \| --all) [--force] [--json]` | 데몬이나 PC 가 꺼졌다 켜져 **빈 셸이 된 탭**에서 마지막 에이전트 세션을 이어 엽니다(claude·omp). `--all` 은 끊긴 세션을 모두 열고, 사용자가 끝낸 세션은 건너뜁니다. 대상마다 `resumed`·`skipped <사유>`·`failed <사유>` 한 줄을 냅니다. 세션이 이미 돌거나 셸에서 다른 프로그램이 돌면 `--force` 여도 건너뜁니다. 셸을 판정하지 못하면(`unknown`) 화면을 확인한 뒤 `--at` 과 `--force` 로 하나씩 엽니다. 이어 연 것이 있으면 종료 코드 0, 없으면 1, 요청 오류는 2 입니다 |
@@ -86,7 +86,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 
 | 명령 | 설명 |
 |------|------|
-| `otterctl open-editor --at <uuid> [--name <이름>] <파일 절대경로>` | 그 분할 칸에 **편집기 탭**을 엽니다. 경로는 절대 경로여야 합니다 |
+| `otterctl open-editor --at <uuid> [--name <이름>] <파일 경로>` | 그 분할 칸에 **편집기 탭**을 엽니다. 상대 경로는 부른 폴더 기준입니다. 없는 파일과 폴더는 열지 않고 rc=1 로 끝납니다 |
 | `otterctl open-url <url>` | **보고 있는 기기의 브라우저**로 엽니다. 서버가 도는 기계가 아닙니다 — 원격에서 쓰는 것이 이 제품의 기본 형태이기 때문입니다. 판정을 강제하려면 `OTTERMINAL_URL_OPEN=local\|viewer` |
 
 일을 나눠 여러 에이전트에게 맡길 때는 `otterctl todo delegate` 를 씁니다.
@@ -98,7 +98,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 ```
 
 - 모든 컬럼 KEY=VALUE, 두 칸 공백 구분. `awk` / `grep` 으로 컬럼 단위 파싱 가능.
-- `▶` = 사용자 브라우저 포커스 일치. 비포커스는 두 칸 공백.
+- `▶` = 사용자가 보고 있는 탭. 브라우저가 여럿이면 마지막으로 포커스를 받은 브라우저의 탭이고, 연 브라우저가 없으면 어느 줄에도 없습니다. 나머지 줄은 두 칸 공백.
 - 빈 값(uuid/short/windowUuid/paneUuid 미지정, size=0x0)은 해당 컬럼 통째 생략.
 - `window` / `tab` 은 Go `%q` 이스케이프.
 - `--json` 의 키는 lowerCamelCase (`toolId`, `shellPid`, `sizeCols`, `sizeRows`, `windowUuid`, `paneUuid`, `focused`).
@@ -113,9 +113,17 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `--no-focus` / `-n` | 실행 전후로 사용자 포커스를 옮기지 않음. `split-h/v` 후 새 분할 칸으로 포커스가 튀지 않음. `close-tab` 등에도 동일 적용 |
 | `-h` / `--help` | 도움말 |
 
+### 오류와 종료 코드
+
+실패하면 까닭을 stderr 에 한국어 한 줄(`명령: 까닭`)로 적습니다. 서버가 사유 코드를 주면 그 뒤에 괄호로 붙입니다(예: `(edge_port_closed: …)`). `todo` 의 `stale_item` 만 다릅니다. 다시 고칠 수 있게 서버의 응답(사유와 지금 목록)을 JSON 그대로 적습니다.
+
+- 인자가 틀리면 서버에 보내지 않고 2 로 끝납니다. 받지 않는 위치 인자(`close-tab <uuid>` 처럼 `--at` 을 빠뜨린 것), 공백뿐인 이름, 1 보다 작은 `--index`, 그 명령이 쓰지 않는 플래그(`new-tab --cwd` 등)도 거절합니다.
+- `-h`·`--help` 는 그 명령의 도움말을 stdout 에 쓰고 0 으로 끝납니다. 서버에는 아무것도 보내지 않습니다.
+- 서버가 꺼져 있으면 접속하려던 주소와 `otterminal start` 를 안내하고 실패로 끝납니다. `open-url` 만 이 컴퓨터의 브라우저로 엽니다.
+
 ### 순서의 위치 지정
 
-`move-*` 는 위치 지정을 **정확히 하나** 받는다: `--index N`(담는 곳 안의 자리, 1부터, 범위 밖은 오류) · `--prev`/`--next`(한 칸, 끝에서는 오류) · `--before <uuid>`/`--after <uuid>`(기준의 바로 앞·뒤). `--to` 는 담는 곳을 바꾸고 위치 없이 쓰면 그 끝, `--index` 와 함께 쓰면 그 안의 자리다. 결과에는 `position: {container, index, count}` 가 실리고, 실패하면 `error`(`out_of_range` · `at_edge` · `not_found` · `bad_spec` · `empty_group`)와 함께 exit 1 이다. 만들 때 자리를 정하려면 `new-window --group <그룹>`, `new-tab --after <탭>` · `--index N` 을 쓴다. `list-workspace` 의 행에는 `group` · `win_pos` · `tab_pos`(JSON 은 `groupUuid` · `windowContainer` · `windowIndex` · `windowCount` · `tabIndex` · `tabCount`)가 실린다.
+`move-*` 는 위치 지정을 **정확히 하나** 받는다: `--index N`(담는 곳 안의 자리, 1부터, 범위 밖은 오류) · `--prev`/`--next`(한 칸, 끝에서는 오류) · `--before <uuid>`/`--after <uuid>`(기준의 바로 앞·뒤). `--to` 는 담는 곳을 바꾸고 위치 없이 쓰면 그 끝, `--index` 와 함께 쓰면 그 안의 자리다. 결과에는 `position: {container, index, count}` 가 실리고, 실패하면 응답에 `error`(`out_of_range` · `at_edge` · `not_found` · `bad_spec` · `empty_group`)가 실리고, `otterctl` 은 그 뜻을 문장으로 stderr 에 적으며 exit 1 이다. 만들 때 자리를 정하려면 `new-window --group <그룹>`, `new-tab --after <탭>` · `--index N` 을 쓴다. `list-workspace` 의 행에는 `group` · `win_pos` · `tab_pos`(JSON 은 `groupUuid` · `windowContainer` · `windowIndex` · `windowCount` · `tabIndex` · `tabCount`)가 실린다.
 
 ### 위치 식별자 — uuid 만 허용
 
@@ -151,16 +159,20 @@ NEW=$(otterctl split-v --at "$UUID" -n | jq -r '.newTabs[0].uuid')  # 새로 생
 - `newTabs` 각 원소는 `{uuid, toolId}` — uuid→toolId 재조회 불필요.
 - 생성 명령은 새 탭이 워크스페이스에 등록된 뒤 답한다 — 받은 `newTabs[].uuid` 를 곧바로 `--at` 에 써도 된다(등록이 2초 안에 오지 않으면 그대로 답한다).
 - `newWindow` 은 `newWindows`/`newPanes`/`newTabs` 각 1개.
-- 구독 브라우저가 없거나(`delivered=0`) 응답이 늦으면 `timedOut: true` + 빈 배열 — 명령 자체는 broadcast 됨. 이 경우 `list-workspace` 로 확인.
+- 구독 브라우저가 없으면 곧바로 `delivered: 0`·`timedOut: false` + 빈 배열로 답한다. 아무것도 만들어지지 않았다.
+- 브라우저의 답이 3초 안에 오지 않으면 `timedOut: true` + 빈 배열이다. 명령은 브라우저에 갔으므로 `list-workspace` 로 확인한다.
 - `timedOut: true` 인 응답에는 `execClientId` 가 붙는다 — 서버가 이 명령의 실행자로 지정한 브라우저 신원이다(실행자가 없으면 빠진다). `otterctl` 은 그 값을 stderr 에 `지정 실행자 = <id>` 로 함께 적는다.
-- **`otterctl` 은 그 둘을 실패로 본다** — `delivered=0` 이면 "구독 중인 브라우저가 없습니다" 와 exit 1, 생성 명령이 `timedOut` 이면 "만들어지지 않았을 수 있습니다" 와 exit 1. 본문은 그대로 stdout 에 남는다. 비생성 명령도 `delivered=0` 은 exit 1 이다 (`detach` 와 같은 판정).
-- 비생성 명령(`focus`/`close*`/`rename*`/`tool-*` 등)은 이 필드들이 없다 (기존 응답 그대로).
+- **`otterctl` 은 그 둘을 실패로 본다** — `delivered=0` 이면 "구독 중인 브라우저가 없습니다" 와 exit 1, 결과를 기다리는 명령이 `timedOut` 이면 "반영되지 않았을 수 있습니다" 와 exit 1. 본문은 그대로 stdout 에 남는다. 비생성 명령도 `delivered=0` 은 exit 1 이다 (`detach` 와 같은 판정).
+- 만들지 못하면 응답에 `error` 가 실리고 exit 1 이다. 값은 코드(`not_found` · `too_small` · `rejected`)이거나 까닭을 적은 문장이다(문장은 브라우저의 화면 언어를 따른다).
+- `new-window --sandbox` 는 만들기 전에 컨테이너 런타임과 프로파일 이름을 확인한다. 쓸 수 없으면 브라우저에 보내지 않고 까닭을 답한다(런타임은 503, 모르는 프로파일은 400).
+- `close*` · `move*` · `rename-group` · `delete-group` · `detach --restore` 도 브라우저의 결과를 기다린다. 대상이 없으면 `error: "not_found"` 와 exit 1 이다.
+- 나머지 명령(`focus`/`rename-tab`/`rename-window`/`tool-*` 등)은 이 필드들이 없다.
 
 ### 허용된 action (서버 화이트리스트)
 
-`newWindow`, `newTab`, `splitH`, `splitV`, `openEditorTab`, `focus`, `closeTab`, `closeWindow`, `windowNext`, `windowPrev`, `tabNext`, `tabPrev`, `paneUp`, `paneDown`, `paneLeft`, `paneRight`, `renameTab`, `renameWindow`, `detachTab`, `restoreTool`, `newGroup`, `renameGroup`, `deleteGroup`, `moveTab`, `moveWindow`, `moveGroup`.
+`newWindow`, `newTab`, `splitH`, `splitV`, `openEditorTab`, `openUrl`, `focus`, `closeTab`, `closeWindow`, `windowNext`, `windowPrev`, `tabNext`, `tabPrev`, `paneUp`, `paneDown`, `paneLeft`, `paneRight`, `renameTab`, `renameWindow`, `detachTab`, `restoreTool`, `newGroup`, `renameGroup`, `deleteGroup`, `moveTab`, `moveWindow`, `moveGroup`.
 
-그 외 action 은 서버가 400 으로 거절. `openEditorTab` 은 `edit`, `detachTab`/`restoreTool` 은 `detach` 가 사용합니다.
+그 외 action 은 서버가 400 으로 거절. `openEditorTab` 은 `edit` 와 `open-editor`, `openUrl` 은 `open-url`, `detachTab`/`restoreTool` 은 `detach` 가 사용합니다.
 
 ## `edit` — 내장 편집기로 파일 열기
 
@@ -173,8 +185,8 @@ edit -h, --help      # 도움말
 
 **어느 창에서 열리는가.** 편집기는 일반 창에 열리지 않습니다. 파일 경로를 자기 루트 아래에 포함하는 **Repo 창**(목록 패널 `저장소` 탭의 행 — 영어 화면에서는 `Repo`)에서 열리며, 그런 창이 둘 이상이면 루트가 가장 깊은 것이 이깁니다. 하나도 없으면 `~` 의 root 에디터에서 열립니다.
 
-- 상대경로는 절대경로로 변환됩니다. 파일이 없거나 디렉터리면 rc=1.
-- 구독 중인 브라우저가 없으면 `delivered=0` — 페이지를 새로고침해야 합니다.
+- 상대경로는 절대경로로 변환됩니다. 파일이 없거나 디렉터리면 rc=1, 파일을 둘 이상 주면 rc=2.
+- 브라우저에 보냈으면 `편집기 탭으로 엽니다: <경로>` 한 줄과 rc=0 입니다. 구독 중인 브라우저가 없으면 그 사실을 알리고 rc=1 입니다. 페이지를 열거나 새로고침한 뒤 다시 합니다.
 
 과거에는 `code-server`(원격 VSCode) 프로세스를 띄우고 `/cs/<id>/` 로 프록시했으나 내장 편집기로 대체되며 제거됐습니다. `edit -l` / `edit -s` 도 함께 사라졌습니다.
 
@@ -186,7 +198,7 @@ edit -h, --help      # 도움말
 detach                   # 현재 탭의 도구를 백그라운드로 (탭은 닫힘)
 detach --run <명령>      # 백그라운드에 새 도구를 만들어 그 명령을 돌린다
 detach --run <명령> --cwd <경로>   # 그 명령을 이 디렉터리에서
-detach --list, -l        # 백그라운드 도구 목록
+detach --list, -l        # 백그라운드 도구 목록 (돌린 명령과 시작 시각)
 detach --restore <id>    # 백그라운드 도구를 현재 분할 칸의 새 탭으로 복귀
                          #   (-r <id>, --restore=<id>, -r=<id> 도 같다)
 detach --restore <id> --at <uuid>   # 지정한 탭이 속한 분할 칸으로 복귀
@@ -195,6 +207,8 @@ detach -h, --help        # 도움말
 
 `--at` 은 `otterctl list-workspace` 의 uuid 를 받습니다. 복귀는 분할 칸 단위이므로 좌표의 탭 성분은 무시됩니다 — 그 탭이 **속한 분할 칸**이 대상입니다 (`newTab`·`splitH` 와 같은 해석). `--at` 없이 쓰면 브라우저가 현재 포커스한 분할 칸으로 복귀합니다. `otterctl` 은 `-l` 을 `--at` 의 단축으로 쓰지만 `detach` 에서 `-l` 은 `--list` 이므로 그 단축은 제공하지 않습니다. `--at` 은 `--restore` 와 함께만 유효합니다.
 
+`--cwd` 의 상대 경로는 명령을 부른 폴더 기준입니다. 폴더가 없으면 돌리지 않고 rc=1 로 끝납니다. `--cwd` 를 빼면 홈에서 돕니다.
+
 `--run` 으로 만든 도구는 **그 명령이 곧 프로세스**입니다. 대화형 셸을 띄우고 그 안에 타이핑하는 것이 아니므로, 명령이 끝나면 도구가 죽고 백그라운드 목록에서 스스로 사라집니다 — 끝난 뒤에도 남아 기다리는 셸이 없습니다.
 
 명령 자체는 그 호스트의 셸에 `-c`(Windows PowerShell 은 `-Command`, cmd.exe 는 `/c`)로 넘어가므로 파이프·리디렉션·`&&` 가 그대로 동작합니다. 끝난 뒤에도 자리를 남기고 싶으면 그것까지 명령에 적습니다 (`npm test; exec $SHELL`).
@@ -202,6 +216,8 @@ detach -h, --help        # 도움말
 종단은 `POST /api/tools/headless` 이며 브라우저를 거치지 않습니다 — 만드는 것이 탭 없는 도구이므로 화면에 자리를 잡을 필요가 없습니다.
 
 동작: `OTTERMINAL_TOOL_ID` 로 자기 도구를 식별해 `POST /api/commands` 로 `detachTab` 을 보냅니다. 전환과 탭 닫기를 **하나의 명령**으로 처리하는 이유는, 두 단계로 나누면 그 사이에 탭이 닫혀 도구가 종료될 수 있기 때문입니다. `--list` 는 `GET /api/tools/background` 를 직접 조회합니다.
+
+`--list` 의 한 줄은 `toolId=<id>  name="<이름>"  cwd=<폴더>  command="<명령>"  since="2026-12-27 14:03:22"` 입니다. `command` 는 `--run` 에 준 명령이고, 탭에서 보낸 도구는 지금 도는 프로그램의 이름입니다. 둘 다 모르면 빠집니다. `since` 는 백그라운드가 된 시각(이 컴퓨터의 시간대)입니다.
 
 - `OTTERMINAL_TOOL_ID` 가 없으면(otterminal 터미널 밖) rc=1.
 - 터미널 도구만 대상입니다. 편집기 탭은 `backgroundCapable=false` 라 브라우저가 무시합니다 (Repo 창에만 존재합니다).
@@ -217,7 +233,7 @@ download <path>
 
 OSC 777 `Download;<abs-path>` 시퀀스를 출력해 브라우저가 `/api/download?path=<abs>` 로 실제 다운로드를 트리거합니다. 상대경로는 절대경로로 바꿉니다. 폴더는 경로 끝에 `/` 를 붙여 보내고, 서버가 `/api/download` 에서 zip 으로 줍니다.
 
-명령은 보내기 전에 경로를 확인합니다. 파일이 없거나 읽을 권한이 없으면 이유를 stderr 에 쓰고 rc=1 로 끝납니다. 인자가 없으면 사용법을 stderr 에 쓰고 rc=1, `-h`·`--help` 는 사용법을 쓰고 rc=0 입니다.
+명령은 보내기 전에 경로를 확인합니다. 명령이 도는 곳에는 있지만 서버가 도는 컴퓨터에는 없는 파일(샌드박스나 ssh 안)이면 화면이 토스트로 알립니다. 파일이 없거나 읽을 권한이 없으면 이유를 stderr 에 쓰고 rc=1 로 끝납니다. 인자가 없으면 사용법을 stderr 에 쓰고 rc=1, `-h`·`--help` 는 사용법을 쓰고 rc=0 입니다.
 
 보이는(깨어 있는) 터미널에서 친 경우에만 내려받습니다 — 숨어서 잠든 터미널에 온 요청은 버립니다.
 

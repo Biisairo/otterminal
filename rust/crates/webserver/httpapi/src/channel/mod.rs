@@ -100,9 +100,13 @@ impl Server {
         mut reader: WsReader,
         remote: &str,
     ) {
-        let first = match tokio::time::timeout(HELLO_WAIT, next_frame(&mut reader)).await {
-            Ok(Some(f)) => f,
-            _ => {
+        let first = tokio::select! {
+            _ = self.closing.cancelled() => None,
+            f = tokio::time::timeout(HELLO_WAIT, next_frame(&mut reader)) => f.ok().flatten(),
+        };
+        let first = match first {
+            Some(f) => f,
+            None => {
                 let _ = writer.close(1000, "").await;
                 return;
             }
@@ -284,6 +288,7 @@ async fn write_loop(
     loop {
         let next = tokio::select! {
             _ = done.cancelled() => return,
+            _ = srv.closing.cancelled() => break,
             o = out.next() => o,
         };
         let msg = match next {

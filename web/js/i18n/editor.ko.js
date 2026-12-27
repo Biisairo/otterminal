@@ -23,6 +23,8 @@ I18N.register('ko', {
   'editor.path_copied': '경로를 복사했습니다',
   'editor.menu_cut': '잘라내기',
   'editor.menu_delete': '삭제',
+  'editor.load_fail': '파일을 열지 못했습니다',
+  'editor.load_gone': '파일이 없습니다',
   'editor.menu_download': '다운로드',
   'editor.menu_duplicate': '복제',
   'editor.menu_new_dir': '새 폴더',

@@ -116,11 +116,12 @@ fn cmd_result_json_shape() {
             index: 2,
             count: 3,
         }),
+        needs_confirm: true,
         error: "e".into(),
     };
     assert_eq!(
         otter_gocompat::json::marshal(&full).unwrap(),
-        br#"{"newWindows":["w"],"newPanes":[],"newTabs":[{"uuid":"u","toolId":"1"}],"newGroups":["g"],"position":{"container":"c","index":2,"count":3},"error":"e"}"#
+        br#"{"newWindows":["w"],"newPanes":[],"newTabs":[{"uuid":"u","toolId":"1"}],"newGroups":["g"],"position":{"container":"c","index":2,"count":3},"needsConfirm":true,"error":"e"}"#
     );
     let back: CmdResult =
         otter_gocompat::json::unmarshal(&otter_gocompat::json::marshal(&full).unwrap()).unwrap();
@@ -132,6 +133,26 @@ fn new_req_id_unique() {
     let ids: HashSet<String> = (0..100).map(|_| new_req_id()).collect();
     assert_eq!(ids.len(), 100);
     assert!(ids.iter().all(|i| i.len() == 36));
+}
+
+#[test]
+fn documents_list_every_allowed_action() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
+    for (file, from, to) in [
+        ("commands.md", "### 허용된 action", "그 외 action 은"),
+        (
+            "api.md",
+            "#### `/api/commands` 허용 action",
+            "`args` 스키마",
+        ),
+    ] {
+        let doc = std::fs::read_to_string(root.join("docs/external").join(file)).unwrap();
+        let (_, rest) = doc.split_once(from).unwrap();
+        let (list, _) = rest.split_once(to).unwrap();
+        let mut listed: Vec<&str> = list.split('`').skip(1).step_by(2).collect();
+        listed.sort_unstable();
+        assert_eq!(listed, allowed_cmd_action_names(), "{file}");
+    }
 }
 
 #[test]
@@ -152,10 +173,19 @@ fn cmd_actions_derived_predicates() {
     for a in ["newWindow", "newTab", "splitH", "splitV", "newGroup"] {
         assert!(is_creating_action(a) && awaits_result(a), "{a}");
     }
-    for a in ["moveTab", "moveWindow", "moveGroup"] {
+    for a in [
+        "moveTab",
+        "moveWindow",
+        "moveGroup",
+        "renameGroup",
+        "deleteGroup",
+        "restoreTool",
+        "closeTab",
+        "closeWindow",
+    ] {
         assert!(!is_creating_action(a) && awaits_result(a), "{a}");
     }
-    for a in ["renameTab", "renameWindow", "renameGroup", "deleteGroup"] {
+    for a in ["renameTab", "renameWindow"] {
         assert!(
             is_allowed_cmd_action(a) && !is_single_executor_action(a),
             "{a}"
@@ -163,8 +193,6 @@ fn cmd_actions_derived_predicates() {
     }
     for a in [
         "focus",
-        "closeTab",
-        "closeWindow",
         "detachTab",
         "windowNext",
         "windowPrev",
@@ -176,7 +204,6 @@ fn cmd_actions_derived_predicates() {
         "paneRight",
         "openUrl",
         "openEditorTab",
-        "restoreTool",
     ] {
         assert!(is_single_executor_action(a) && !awaits_result(a), "{a}");
     }

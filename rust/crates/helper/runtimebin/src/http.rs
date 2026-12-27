@@ -115,10 +115,6 @@ pub(crate) fn base_url(env: &Env) -> String {
     otterenv::base_url(&h, &p)
 }
 
-pub(crate) fn current_port(env: &Env) -> String {
-    server_addr(env).1
-}
-
 /// 이 셸이 속한 도구다. runtimebin 안에서 도구 식별자를 읽는 유일한 자리다.
 pub(crate) fn self_tool_id(env: &Env) -> String {
     env.get(otterenv::ENV_TOOL_ID)
@@ -156,10 +152,18 @@ async fn send(
 ) -> HttpOut {
     // reqwest 의 rustls-no-provider 는 프로세스 공통 암호 공급자를 요구한다. 이미 있으면 그대로 쓴다.
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let failed = |e: reqwest::Error| HttpOut {
-        timeout: e.is_timeout(),
-        refused: conn_refused(&e),
-        ..HttpOut::failed(UrlError::from_reqwest(method, url, &e).to_string())
+    let failed = |e: reqwest::Error| {
+        let refused = conn_refused(&e);
+        let told = if refused {
+            refused_text(url)
+        } else {
+            UrlError::from_reqwest(method, url, &e).to_string()
+        };
+        HttpOut {
+            timeout: e.is_timeout(),
+            refused,
+            ..HttpOut::failed(told)
+        }
     };
     let client = match reqwest::Client::builder()
         .timeout(budget)
@@ -200,6 +204,11 @@ async fn send(
         }
     }
     HttpOut::ok(status, &data)
+}
+
+fn refused_text(url: &str) -> String {
+    let base = url.split('/').take(3).collect::<Vec<_>>().join("/");
+    format!("서버가 돌고 있지 않습니다 ({base}) — otterminal start 로 켜세요")
 }
 
 fn conn_refused(e: &reqwest::Error) -> bool {
@@ -294,37 +303,19 @@ pub(crate) fn refuse_with<'r>(render: impl Fn(&mut dyn Write, u16, &[u8]) + 'r) 
     })
 }
 
-/// `{error}` 방언의 종단이다 (FR-OPT-9-2).
-pub(crate) fn api_rule(path: &str) -> ExitRule<'_> {
+/// 2xx 가 성공이고, 거절은 [`print_refusal`] 한 줄이다 (FR-OPT-9-2).
+pub(crate) fn api_rule(prefix: &str) -> ExitRule<'_> {
     ExitRule {
-        prefix: "otterctl",
+        prefix,
         on_err: None,
         ok: None,
-        refuse: refuse_with(move |w, st, b| print_api_error(w, st, path, b)),
-    }
-}
-
-/// `{code,message}` 방언의 종단이다 (edge·account, FR-PNW-74).
-pub(crate) fn code_rule() -> ExitRule<'static> {
-    ExitRule {
-        prefix: "otterctl",
-        on_err: None,
-        ok: None,
-        refuse: refuse_with(print_code_refusal),
+        refuse: refuse_with(move |w, st, b| print_refusal(w, prefix, st, b)),
     }
 }
 
 /// apiRule 로 결과 하나를 옮긴다.
-pub(crate) fn api_result(ctx: &mut Ctx<'_>, path: &str, r: HttpOut) -> Result<Vec<u8>, i32> {
-    http_exit(ctx, r, api_rule(path))
-}
-
-/// 서버 본문을 그대로 stderr 에 싣는다. 본문이 개행으로 끝나지 않으면 하나 붙인다.
-pub(crate) fn raw_refusal(w: &mut dyn Write, _status: u16, body: &[u8]) {
-    let _ = w.write_all(body);
-    if body.last() != Some(&b'\n') {
-        let _ = w.write_all(b"\n");
-    }
+pub(crate) fn api_result(ctx: &mut Ctx<'_>, r: HttpOut) -> Result<Vec<u8>, i32> {
+    http_exit(ctx, r, api_rule("otterctl"))
 }
 
 /// 서버 거절 본문의 세 방언을 한 번에 읽은 것이다. 필드를 날것으로 두고 렌더러가 자기가
@@ -358,35 +349,92 @@ pub(crate) fn take_field<T: serde::de::DeserializeOwned + Default>(
     }
 }
 
-/// `{error}` 를 풀어 보이고, 아니면 본문을 그대로 싣는다.
-pub(crate) fn print_api_error(w: &mut dyn Write, status: u16, path: &str, body: &[u8]) {
-    if let Some(r) = parse_refusal(body)
-        && let Some(msg) = take_field::<String>(&r.error)
-        && !msg.is_empty()
-    {
-        let _ = writeln!(w, "otterctl: {msg}");
-        return;
-    }
-    let _ = write!(w, "otterctl: {path} returned status {status}: ");
-    let _ = w.write_all(body);
-    let _ = w.write_all(b"\n");
+pub(crate) fn print_refusal(w: &mut dyn Write, prefix: &str, status: u16, raw: &[u8]) {
+    let told = parse_refusal(raw).and_then(|r| {
+        let field = |f| take_field::<String>(f).filter(|s| !s.is_empty());
+        if let Some(e) = field(&r.error) {
+            return Some(match code_text(&e) {
+                Some(t) => format!("{t} ({e})"),
+                None => e,
+            });
+        }
+        match (field(&r.code), field(&r.message)) {
+            (Some(c), Some(m)) => Some(match code_text(&c) {
+                Some(t) => format!("{t} ({c}: {m})"),
+                None => format!("{m} ({c})"),
+            }),
+            (Some(c), None) => Some(match code_text(&c) {
+                Some(t) => format!("{t} ({c})"),
+                None => c,
+            }),
+            (None, m) => m,
+        }
+    });
+    let text = clean(&told.unwrap_or_else(|| plain_text(status, raw)));
+    let _ = writeln!(w, "{prefix}: {text}");
 }
 
-/// `{code,message}` 를 풀어 보인다. 상대 노드의 글자가 실리므로 제어 문자를 지운다.
-pub(crate) fn print_code_refusal(w: &mut dyn Write, status: u16, raw: &[u8]) {
-    if let Some(r) = parse_refusal(raw)
-        && let Some(code) = take_field::<String>(&r.code)
-        && let Some(msg) = take_field::<String>(&r.message)
-        && !code.is_empty()
-    {
-        let _ = writeln!(w, "otterctl: {}: {}", clean(&code), clean(&msg));
-        return;
+fn plain_text(status: u16, raw: &[u8]) -> String {
+    let body = String::from_utf8_lossy(raw);
+    let body = body.trim();
+    if let Some(max) = body.strip_prefix("name_too_long: max ") {
+        return format!("이름이 너무 깁니다 — {max}자까지 쓸 수 있습니다");
     }
-    let _ = writeln!(
-        w,
-        "otterctl: status {status}: {}",
-        otter_shared_termtext::strip_bytes(raw)
-    );
+    if let Some(action) = body.strip_prefix("unknown action: ") {
+        return format!("모르는 action 입니다: {action}");
+    }
+    match body {
+        "" => format!("서버 오류 {status}"),
+        b if b.starts_with(['{', '[']) => format!("서버 오류 {status}: {b}"),
+        b => b.to_owned(),
+    }
+}
+
+fn code_text(code: &str) -> Option<&'static str> {
+    Some(match code {
+        "edge_unavailable" => "이 서버에서 간선을 쓸 수 없습니다 — 노드 인증서를 읽지 못했습니다",
+        "edge_port_closed" => "노드 포트가 닫혀 있습니다 — 설정의 간선에서 노드 포트 열기를 켜세요",
+        "edge_addr_required" => "상대가 접속할 이 기기의 주소가 필요합니다 — --addr 로 주세요",
+        "edge_self" => "이 기기가 만든 초대 코드입니다 — 다른 기기에서 넣으세요",
+        "edge_invite_invalid" => {
+            "초대 코드의 모양이 틀렸습니다 — 코드를 처음부터 끝까지 다시 복사하세요"
+        }
+        "edge_no_invite" => {
+            "상대에 살아 있는 초대가 없습니다 — 만료됐거나 이미 쓰였으니 새 초대를 받으세요"
+        }
+        "edge_token_invalid" => {
+            "초대가 맞지 않습니다 — 상대가 가장 최근에 만든 코드인지 확인하세요"
+        }
+        "edge_fingerprint_mismatch" => {
+            "그 주소의 노드가 초대를 만든 노드와 다릅니다 — 새 초대를 받으세요"
+        }
+        "edge_unreachable" => {
+            "상대 노드에 닿지 못했습니다 — 상대가 켜져 있는지, 노드 포트·주소·방화벽이 맞는지 확인하세요"
+        }
+        "edge_rejected" => {
+            "상대 노드가 받지 않았습니다 — 상대의 Otterminal 을 새 판으로 올린 뒤 다시 하세요"
+        }
+        "edge_not_found" => "그 간선이 없습니다 — otterctl edges 로 확인하세요",
+        "edge_not_edge" => "상대가 간선을 지웠습니다 — 필요하면 새 초대로 다시 맺으세요",
+        "edge_ambiguous" => "지문 앞자리가 간선 둘 이상에 맞습니다 — 더 길게 넣으세요",
+        "edge_rate_limited" => "요청이 너무 잦습니다 — 1분 뒤 다시 하세요",
+        "edge_daemon_restart" => "간선을 쓰려면 데몬을 다시 시작해야 합니다",
+        "edge_addr_unknown" => {
+            "상대의 주소를 모릅니다 — 상대의 노드 포트를 켜거나 설정의 간선에서 주소를 넣으세요"
+        }
+        "edge_peer_outdated" => "상대의 Otterminal 이 옛 판입니다 — 상대를 업데이트하세요",
+        "edge_already_edge" => "이미 간선을 맺은 노드입니다",
+        "unknown_item" => "그런 항목이 없습니다 — otterctl todo 로 id 를 확인하세요",
+        "item_not_ready" => "선행 항목이 끝나지 않아 doing·done 으로 바꿀 수 없습니다",
+        "dependency_cycle" => "선행 항목이 서로를 기다리게 됩니다 — --after 를 확인하세요",
+        "reason_required" => "blocked 에는 --reason 이 필요합니다",
+        "bad_title" => "제목이 비었거나 너무 깁니다",
+        "already_delegated" => "이미 맡긴 항목입니다",
+        "delegated_item" => {
+            "맡은 항목은 통째로 다시 맡길 수 없습니다 — 나누려면 새 항목을 만드세요"
+        }
+        _ => return None,
+    })
 }
 
 pub(crate) fn clean(s: &str) -> String {

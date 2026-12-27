@@ -82,6 +82,7 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         ),
         get("/api/focus", h!(api_focus_get)),
         post("/api/focus/claim", h!(api_focus_claim)),
+        post("/api/focus/place", h!(api_focus_place)),
         get("/api/sandbox/profiles", h!(api_sandbox_profiles)),
         get("/api/sandbox/runtime", h!(api_sandbox_runtime)),
         post("/api/sandbox/runtime/start", h!(api_sandbox_runtime_start)),

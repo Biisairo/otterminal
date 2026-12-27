@@ -264,8 +264,8 @@ T 는 S·G·O 가 모두 선 뒤에 시범 적용한다. S·G·O 는 T 없이도
 | ID | 요구 | 우선 |
 |---|---|---|
 | FR-WGR-30 | `otterctl new-group --name <이름> [--tree <owner/repo#N>] [-n]` — 빈 그룹을 만들고 그룹 uuid 를 돌려준다. `--tree` 는 FR-WGR-8 의 표지다 | 필수 |
-| FR-WGR-31 | `otterctl rename-group --at <그룹> <이름>` | 필수 |
-| FR-WGR-32 | `otterctl delete-group --at <그룹>` — FR-WGR-12 를 따른다 | 필수 |
+| FR-WGR-31 | `otterctl rename-group --at <그룹> <이름>` — 없는 그룹이면 exit 1 이다 (FR-UQF-253) | 필수 |
+| FR-WGR-32 | `otterctl delete-group --at <그룹>` — FR-WGR-12 를 따른다. 없는 그룹이면 exit 1 이다 (FR-UQF-253) | 필수 |
 | FR-WGR-33 | `otterctl new-window --group <그룹>` — 새 window 를 그 그룹의 끝에 만든다 | 필수 |
 | FR-WGR-34 | `otterctl list-workspace` 의 행마다 그룹 uuid·그룹 이름을 싣는다(글자 출력은 `group="…"`). 빈 그룹까지 포함한 그룹 목록은 `otterctl list-groups [--json]` 이 낸다: 그룹 uuid · 이름 · 트리 표지 · 최상위 목록 안 자리 · window 수 | 필수 |
 | FR-WGR-35 | 그룹 uuid 는 uuid 만 받는다. 좌표 라벨이나 이름으로 지목하지 않는다(FR-IDU-*) | 필수 |

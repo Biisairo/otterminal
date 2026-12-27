@@ -92,8 +92,8 @@ document.getElementById('add-window').addEventListener('click',async(e)=>{
   }
   // NFR-SPK-2: 복사는 상한 안에서도 수십 초가 걸릴 수 있다. 그동안 화면이
   // 아무 말도 하지 않으면 사용자는 고장으로 읽는다.
-  const done=(sandbox&&copies&&workdir)
-    ? app.tool._sbxProgress(SANDBOX_COPY_PROGRESS) : null;
+  const done=sandbox
+    ? app.tool._sbxProgress(copies&&workdir?SANDBOX_COPY_PROGRESS:t('sbx.creating')) : null;
   // 샌드박스 창은 실패가 흔하다(런타임 미실행·이미지 없음). 사유를 보이지 않으면
   // "눌러도 아무 일이 없다" 로만 남는다 (FR-SBX-20). 복사 상한을 넘긴 거부도
   // 이 길로 온다 (FR-SPK-14).

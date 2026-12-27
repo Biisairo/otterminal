@@ -86,8 +86,10 @@ class FileEditor {
       this._loading = false;
     } catch (e) {
       console.error('[FileEditor] init error:', e);
+      const what = t('editor.load_fail');
+      const why = !e.res ? e.message : e.res.status === 404 ? t('editor.load_gone') : apiErrText(e.res, what);
       this.el.innerHTML =
-        '<div class="fe-error">Failed to load editor' +
+        '<div class="fe-error">' + escHtml(what + ' — ' + why) +
         '<div class="fe-error-path">' + escHtml(this.filePath) + '</div></div>';
       this._loading = false;
     } finally {

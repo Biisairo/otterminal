@@ -12,9 +12,7 @@ use crate::argparse::atoi;
 use crate::budgets::ACCOUNT_CALL_BUDGET;
 use crate::ctx::{Ctx, errf, outf};
 use crate::helptext::OTTERCTL_ACCOUNT_HELP;
-use crate::http::{
-    base_url, clean, code_rule, http_exit, http_get, http_json_within, self_tool_id,
-};
+use crate::http::{api_result, base_url, clean, http_get, http_json_within, self_tool_id};
 use crate::otterctl::edge::{SubArgs, SubSpec, decode, parse_sub_args};
 
 /// `--json` 출력의 형식 판이다 (FR-CAC-103).
@@ -268,7 +266,7 @@ fn account_api(
         None => http_get(&url),
         Some(b) => http_json_within(method, &url, &b, ACCOUNT_CALL_BUDGET),
     };
-    http_exit(ctx, r, code_rule())
+    api_result(ctx, r)
 }
 
 fn load_accounts(ctx: &mut Ctx<'_>) -> Result<(AccountsOut, Vec<u8>), i32> {

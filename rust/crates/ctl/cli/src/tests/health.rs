@@ -58,7 +58,9 @@ fn no_server_is_failure() {
     let port = dead_port();
     let (code, out, _) = run(d.path(), &port);
     assert_eq!(code, 1);
-    assert!(out.starts_with(&format!("❌ otterminal HTTP :{port} — 응답 없음\n")));
+    assert!(out.starts_with(&format!(
+        "❌ otterminal HTTP :{port} — 응답 없음\n   서버를 켜려면: otterminal start\n"
+    )));
 }
 
 // V-HLI-7: 깨진 헬퍼는 실패이고, 고치는 법을 알린다.

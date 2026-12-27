@@ -105,6 +105,7 @@ pub trait ToolHub: Send + Sync {
     /// `None` 은 데몬이 답하지 못했다는 뜻이다.
     fn busy_many(&self, ids: &[String]) -> Option<HashMap<String, bool>>;
     fn shell_probe(&self, id: &str, pids: Option<&[i64]>) -> ShellState;
+    fn at_prompt(&self, id: &str) -> bool;
     fn delete(&self, id: &str) -> Result<(), ToolError>;
     fn terminate(&self, id: &str, grace: Duration) -> Result<(), ToolError>;
     fn write(&self, id: &str, data: &[u8]) -> Result<(), ToolError>;
@@ -223,6 +224,9 @@ impl ToolHub for ReqHub {
     }
     fn shell_probe(&self, id: &str, pids: Option<&[i64]>) -> ShellState {
         self.hub.shell_probe(id, pids)
+    }
+    fn at_prompt(&self, id: &str) -> bool {
+        self.hub.at_prompt(id)
     }
     fn delete(&self, id: &str) -> Result<(), ToolError> {
         self.rpc("delete", vec![("tool", Value::Str(id.to_owned()))]);

@@ -165,6 +165,7 @@ fn bg(id: &str, cwd: &str) -> BackgroundEntry {
         name: id.into(),
         cwd: cwd.into(),
         since: 1,
+        ..BackgroundEntry::default()
     }
 }
 

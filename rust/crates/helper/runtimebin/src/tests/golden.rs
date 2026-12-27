@@ -448,24 +448,15 @@ fn httpexit_cmds(file: String) -> Vec<GoldenCmd> {
     ]
 }
 
-/// Windows 의 거절 문구(WSAECONNREFUSED)다. 골든은 POSIX 의 `connection refused` 로 기록했다.
-const WINDOWS_REFUSED: &str =
-    "No connection could be made because the target machine actively refused it.";
-
 /// Windows 는 닫힌 포트의 거절까지 약 2초를 다시 시도한다. 시한이 그만큼인 명령(훅 예산)은
 /// 거절 대신 시한 초과로 끝난다. 둘 다 "서버에 닿지 못했다" 이다.
-const CLIENT_TIMEOUT_TAIL: &str =
-    "context deadline exceeded (Client.Timeout exceeded while awaiting headers)";
-const REFUSED_TAIL: &str = "dial tcp 127.0.0.1:PORT: connect: connection refused";
+const REFUSED_TAIL: &str =
+    "서버가 돌고 있지 않습니다 (http://127.0.0.1:PORT) — otterminal start 로 켜세요\n";
 
 fn refused_err(err: &str, port: &str) -> String {
-    let err = err
-        .replace(port, "PORT")
-        .replace(WINDOWS_REFUSED, "connection refused");
-    if cfg!(windows) {
-        err.replace(CLIENT_TIMEOUT_TAIL, REFUSED_TAIL)
-    } else {
-        err
+    match err.split_once(": Post ") {
+        Some((who, _)) if cfg!(windows) => format!("{who}: {REFUSED_TAIL}"),
+        _ => err.replace(port, "PORT"),
     }
 }
 
@@ -474,7 +465,8 @@ fn httpexit_golden() {
     let tmp = tempfile::tempdir().unwrap();
     let file = tmp.path().join("f.txt");
     std::fs::write(&file, "x").unwrap();
-    let cmds = httpexit_cmds(file.to_string_lossy().into_owned());
+    let file = file.to_string_lossy().into_owned();
+    let cmds = httpexit_cmds(file.clone());
     let bodies: &[(u16, &str)] = &[
         (200, "{}"),
         (200, "null"),
@@ -513,7 +505,7 @@ fn httpexit_golden() {
                 got,
                 "{status} {} {name}\n  code={code}\n  stdout={}\n  stderr={}\n",
                 q(body),
-                q(&out),
+                q(&out.replace(&file, "FILE")),
                 q(&err)
             );
         }
@@ -545,6 +537,7 @@ const LIST_WS_GOLDEN_STATE: &str = r#"{
     {"id":"p4","pid":104}
   ],
   "fgTabNames": true,
+  "focusedTab": "t4",
   "workspace": {
     "schemaVersion": 2,
     "activeWindow": "w2",

@@ -1,16 +1,17 @@
 //! `otterctl list-workspace`·`list-groups` 의 행 — 워크스페이스 트리를 도구·그룹 행으로 편다.
 
 use std::collections::{BTreeMap, HashMap};
-use std::io::Write;
 
 use otter_gocompat::json::{self, RawMessage};
 use otter_shared_apipath as apipath;
-use otter_shared_workspace::{self as workspace, WsLayout, WsState, WsTab, WsWindow};
+use otter_shared_workspace::{
+    self as workspace, DEFAULT_TAB_NAME, NAME_SOURCE_MANUAL, WsLayout, WsState, WsTab, WsWindow,
+};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::ctx::{Ctx, errf};
-use crate::http::{ExitRule, OnErr, base_url, http_exit, http_get, refuse_with};
+use crate::http::{ExitRule, api_rule, base_url, http_exit, http_get};
 
 #[derive(Default, Deserialize)]
 #[serde(default, rename = "runtimebin.toolEntry")]
@@ -26,45 +27,8 @@ pub(crate) struct ToolEntry {
     pub fg_name: String,
 }
 
-const DEFAULT_TAB_NAME: &str = "Shell";
-const NAME_SOURCE_AUTO: &str = "auto";
-pub(crate) const NAME_SOURCE_MANUAL: &str = "manual";
 const FG_TAB_NAMES_SETTING: &str = "fgTabNames";
 pub(crate) const WINDOW_CONTAINER_TOP: &str = "top";
-
-/// web/js/core/layout-tree.js 의 같은 이름 함수와 같은 규칙이다 (FR-TAN-1/3/4).
-fn tab_name_source(t: &WsTab) -> &str {
-    match t.kind.as_str() {
-        // FR-TAN-3: 이름이 콘텐츠에서 파생된다.
-        "editor" | "run" | "git" | "settings" => return NAME_SOURCE_MANUAL,
-        _ => {}
-    }
-    if t.name_source == NAME_SOURCE_MANUAL || t.name_source == NAME_SOURCE_AUTO {
-        return &t.name_source;
-    }
-    // FR-TAN-4: 구 워크스페이스에는 필드가 없다. 기본 이름이면 auto 다.
-    if t.name == DEFAULT_TAB_NAME {
-        NAME_SOURCE_AUTO
-    } else {
-        NAME_SOURCE_MANUAL
-    }
-}
-
-/// 화면에 보이는 이름이다 (layout-tree.js 의 tabName). auto 인 탭만 파생 이름을 받는다.
-/// 설정은 파생 이름이 실제로 쓰일 때만 묻는다.
-fn tab_display_name(
-    t: &WsTab,
-    fg: &HashMap<String, String>,
-    enabled: &mut dyn FnMut() -> bool,
-) -> String {
-    if tab_name_source(t) != NAME_SOURCE_AUTO {
-        return t.name.clone();
-    }
-    match fg.get(&t.tool_id) {
-        Some(n) if !n.is_empty() && enabled() => n.clone(),
-        _ => t.name.clone(),
-    }
-}
 
 /// FR-TAN-19 의 설정을 읽는다. 기본은 켬이며, 읽지 못하면 기본으로 간다.
 fn fg_tab_names_enabled(base: &str) -> bool {
@@ -231,16 +195,13 @@ pub(crate) fn build_group_rows(ws: Option<&WsState>) -> Option<Vec<GroupRow>> {
 pub(crate) fn build_list_workspace_rows(
     ws: Option<&WsState>,
     tools: &[ToolEntry],
+    focused_tab: &str,
     enabled: &mut dyn FnMut() -> bool,
 ) -> Option<Vec<ListWorkspaceRow>> {
     let ws = ws?;
     let mut by_tool: HashMap<&str, &ToolEntry> = HashMap::new();
-    let mut fg = HashMap::new();
     for p in tools {
         by_tool.insert(&p.id, p);
-        if !p.fg_name.is_empty() {
-            fg.insert(p.id.clone(), p.fg_name.clone());
-        }
     }
     let pos = window_positions(&ws.windows);
     let mut group_name: HashMap<&str, &str> = HashMap::new();
@@ -254,9 +215,6 @@ pub(crate) fn build_list_workspace_rows(
         workspace::collect_panes(sess.layout.as_ref(), &mut regions);
         for (pi, rg) in regions.iter().enumerate() {
             for (ti, tab) in rg.tabs.iter().enumerate() {
-                let focused = sess.id == ws.active_window
-                    && sess.focused_pane == rg.id
-                    && rg.active_tab == tab.id;
                 let t = by_tool.get(tab.tool_id.as_str());
                 out.push(ListWorkspaceRow {
                     label: format!("W{}.P{}.T{}", si + 1, pi + 1, ti + 1),
@@ -267,10 +225,16 @@ pub(crate) fn build_list_workspace_rows(
                     size_cols: t.map_or(0, |t| t.size_cols),
                     size_rows: t.map_or(0, |t| t.size_rows),
                     window: sess.name.clone(),
-                    tab: tab_display_name(tab, &fg, enabled),
+                    tab: workspace::tab_display_name(
+                        &tab.name,
+                        workspace::tab_name_is_auto(tab),
+                        t.map_or("", |t| &t.fg_name),
+                        &mut *enabled,
+                    )
+                    .to_owned(),
                     window_uuid: sess.id.clone(),
                     pane_uuid: rg.id.clone(),
-                    focused,
+                    focused: !tab.id.is_empty() && tab.id == focused_tab,
                     group_uuid: sess.group_id.clone(),
                     group: group_name
                         .get(sess.group_id.as_str())
@@ -303,25 +267,26 @@ pub fn match_fold(s: &str, substr: &str) -> bool {
 /// 벌의 문구로 내고 1 이다. quiet 이면 아무것도 쓰지 않는다.
 pub(crate) fn fetch_state<T: DeserializeOwned>(ctx: &mut Ctx<'_>, quiet: bool) -> Result<T, i32> {
     let r = http_get(&format!("{}{}", base_url(ctx.env), apipath::STATE));
-    let rule = ExitRule {
-        prefix: "otterctl",
-        on_err: quiet.then(|| -> OnErr<'_> { Box::new(|_, _| 1) }),
-        ok: None,
-        refuse: refuse_with(move |w: &mut dyn Write, st, b: &[u8]| {
-            if quiet {
-                return;
-            }
-            let _ = write!(w, "otterctl: {} returned status {st}: ", apipath::STATE);
-            let _ = w.write_all(b);
-            let _ = w.write_all(b"\n");
-        }),
+    let rule = if quiet {
+        ExitRule {
+            prefix: "",
+            on_err: Some(Box::new(|_, _| 1)),
+            ok: None,
+            refuse: Box::new(|_, _, _| 1),
+        }
+    } else {
+        api_rule("otterctl")
     };
     let body = http_exit(ctx, r, rule)?;
     match json::unmarshal::<T>(&body) {
         Ok(v) => Ok(v),
         Err(e) => {
             if !quiet {
-                errf!(ctx, "otterctl: invalid {} response: {e}\n", apipath::STATE);
+                errf!(
+                    ctx,
+                    "otterctl: {} 응답을 읽지 못했습니다: {e}\n",
+                    apipath::STATE
+                );
             }
             Err(1)
         }
@@ -353,6 +318,8 @@ pub(crate) fn fetch_list_workspace_rows(
         /// 서버가 설정에서 읽어 실어 준 FR-TAN-19 의 값이다. 없으면 옛 서버다.
         #[serde(rename = "fgTabNames")]
         fg_tab_names: Option<bool>,
+        #[serde(rename = "focusedTab")]
+        focused_tab: String,
     }
     let state: State = fetch_state(ctx, false)?;
     let base = base_url(ctx.env);
@@ -361,6 +328,7 @@ pub(crate) fn fetch_list_workspace_rows(
     Ok(build_list_workspace_rows(
         state.workspace.as_ref(),
         &state.tools,
+        &state.focused_tab,
         &mut enabled,
     ))
 }
@@ -379,34 +347,4 @@ pub(crate) fn rename_matches(
         return t.name == DEFAULT_TAB_NAME && t.name_source != NAME_SOURCE_MANUAL;
     }
     t.name == want_name && t.name_source == NAME_SOURCE_MANUAL
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn tab(kind: &str, name: &str) -> WsTab {
-        WsTab {
-            kind: kind.into(),
-            name: name.into(),
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn settings_tab_name_is_manual() {
-        assert_eq!(
-            tab_name_source(&tab("settings", "설정")),
-            NAME_SOURCE_MANUAL
-        );
-        assert_eq!(
-            tab_name_source(&tab("settings", DEFAULT_TAB_NAME)),
-            NAME_SOURCE_MANUAL
-        );
-        let mut never = || -> bool { panic!("manual 이름은 설정을 묻지 않는다") };
-        assert_eq!(
-            tab_display_name(&tab("settings", "설정"), &HashMap::new(), &mut never),
-            "설정"
-        );
-    }
 }

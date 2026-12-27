@@ -15,7 +15,7 @@ use crate::argparse::{ArgSpec, unknown_arg};
 use crate::budgets::EDGE_CALL_BUDGET;
 use crate::ctx::{Ctx, errf, outf};
 use crate::helptext::{OTTERCTL_EDGE_HELP, OTTERCTL_EDGES_HELP};
-use crate::http::{base_url, clean, code_rule, http_exit, http_get, http_json_within};
+use crate::http::{api_result, base_url, clean, http_get, http_json_within};
 
 pub(crate) fn run_otterctl_edges(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let mut as_json = false;
@@ -387,5 +387,5 @@ fn edge_api(
         None => http_get(&url),
         Some(b) => http_json_within(method, &url, &b, EDGE_CALL_BUDGET),
     };
-    http_exit(ctx, r, code_rule())
+    api_result(ctx, r)
 }

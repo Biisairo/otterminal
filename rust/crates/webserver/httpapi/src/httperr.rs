@@ -137,7 +137,15 @@ pub(crate) async fn decode_json_body<T: DeserializeOwned + Send + 'static>(
                 DecodeError::Read(_) => "본문을 읽지 못했다",
                 DecodeError::NotJson(_) => "잘못된 JSON",
             };
-            let msg = httpreq::message(r.rid(), r.method.as_str(), &r.path, msg_prefix, &err);
+            let mut msg = httpreq::message(r.rid(), r.method.as_str(), &r.path, msg_prefix, &err);
+            if matches!(err, DecodeError::Read(ReadError::TooLarge)) {
+                let max = if limit > 0 {
+                    limit
+                } else {
+                    httpreq::DEFAULT_LIMIT
+                };
+                msg.push_str(&format!(" — {max} 바이트까지 받는다"));
+            }
             Err(match &err {
                 DecodeError::Read(e) => mark(
                     e,

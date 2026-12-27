@@ -766,6 +766,7 @@ I18N.register('en', {
 
   // ── sbx ──
   'sbx.checking': 'Checking the container runtime…',
+  'sbx.creating': 'Creating the sandbox window…',
   'sbx.here': 'Current location',
   'sbx.isolated': 'Isolated',
   'sbx.isolated_note': 'Code inside the container cannot manipulate the host.',

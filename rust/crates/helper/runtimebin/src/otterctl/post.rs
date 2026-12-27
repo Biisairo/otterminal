@@ -5,9 +5,11 @@ use otter_shared_apipath as apipath;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::ctx::{Ctx, errf};
+use crate::argparse::is_help_arg;
+use crate::ctx::{Ctx, errf, outf};
+use crate::helptext::OTTERCTL_SEND_HELP;
 use crate::http::{
-    ExitRule, HttpOut, base_url, below_400, http_exit, http_post_json, raw_refusal, refuse_with,
+    ExitRule, HttpOut, api_rule, base_url, below_400, clean, http_exit, http_post_json,
 };
 
 /// `/api/commands` 계열 POST 한 번의 결과를 종료 코드로 옮긴다 (FR-DRC-11). echo 는 성공
@@ -30,13 +32,11 @@ pub(crate) fn otterctl_http_result(
     }
 }
 
-/// 400 미만이 성공이고, 거절은 서버 본문을 그대로 싣는다.
+/// 400 미만이 성공이다.
 pub(crate) fn command_rule(prefix: &str) -> ExitRule<'_> {
     ExitRule {
-        prefix,
-        on_err: None,
         ok: Some(below_400),
-        refuse: refuse_with(raw_refusal),
+        ..api_rule(prefix)
     }
 }
 
@@ -75,6 +75,9 @@ pub(crate) fn otterctl_delivery(ctx: &mut Ctx<'_>, prefix: &str, resp: &[u8]) ->
         timed_out: Option<bool>,
         #[serde(rename = "execClientId")]
         exec_client_id: String,
+        #[serde(rename = "needsConfirm")]
+        needs_confirm: bool,
+        error: String,
     }
     let Ok(got) = json::unmarshal::<Got>(resp) else {
         return 0;
@@ -92,17 +95,51 @@ pub(crate) fn otterctl_delivery(ctx: &mut Ctx<'_>, prefix: &str, resp: &[u8]) ->
     if got.timed_out == Some(true) {
         errf!(
             ctx,
-            "{prefix}: 브라우저가 결과를 답하지 않았습니다 — 만들어지지 않았을 수 있습니다. list-workspace 로 확인하세요\n"
+            "{prefix}: 브라우저가 결과를 답하지 않았습니다 — 반영되지 않았을 수 있습니다. list-workspace 로 확인하세요\n"
         );
         if !got.exec_client_id.is_empty() {
             errf!(ctx, "{prefix}: 지정 실행자 = {}\n", got.exec_client_id);
         }
         return 1;
     }
+    if !got.error.is_empty() {
+        errf!(ctx, "{prefix}: {}\n", remote_error_text(&got.error));
+        return 1;
+    }
+    if got.needs_confirm {
+        errf!(
+            ctx,
+            "{prefix}: 아직 닫히지 않았습니다 — 브라우저가 확인창을 띄웠습니다. 묻지 않고 닫으려면 --force, 실행 중인 것을 백그라운드에 남기려면 --background 를 붙이세요\n"
+        );
+        return 1;
+    }
     0
 }
 
+fn remote_error_text(code: &str) -> String {
+    match code {
+        "not_found" => {
+            "대상을 찾지 못했습니다 — list-workspace·list-groups·detach --list 로 확인하세요"
+        }
+        "at_edge" => "이미 끝자리라 더 옮길 수 없습니다",
+        "out_of_range" => "--index 가 자리의 범위를 벗어났습니다 — 1부터 셉니다",
+        "bad_spec" => "위치 지정이 맞지 않습니다 — otterctl move-tab --help 를 보세요",
+        "bad_name" => "이름이 비어 있습니다",
+        "empty_group" => "빈 그룹은 옮기거나 기준으로 쓸 수 없습니다",
+        "too_small" => "칸이 작아 그만큼 나눌 수 없습니다",
+        "rejected" => {
+            "브라우저가 지금 상태에서는 할 수 없는 일이라 하지 않았습니다 — 편집기·채팅 창이나 따로 띄운 칸이 대상인지 확인하세요"
+        }
+        _ => return clean(code),
+    }
+    .to_owned()
+}
+
 pub(crate) fn otterctl_send(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
+    if args.iter().any(|a| is_help_arg(a)) {
+        outf!(ctx, "{OTTERCTL_SEND_HELP}");
+        return 0;
+    }
     let Some(action) = args.first() else {
         errf!(ctx, "usage: otterctl send <action> [json-args]\n");
         return 2;
@@ -112,7 +149,7 @@ pub(crate) fn otterctl_send(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         match json::unmarshal::<Value>(raw.as_bytes()) {
             Ok(v) => payload = v,
             Err(e) => {
-                errf!(ctx, "otterctl: invalid json args: {e}\n");
+                errf!(ctx, "otterctl send: JSON 인자가 아닙니다: {e}\n");
                 return 2;
             }
         }

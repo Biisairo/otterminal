@@ -10,8 +10,8 @@
 
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
-| GET | `/api/state` | `{ tools, toolsKnown, workspace, fgTabNames? }` 스냅샷. `fgTabNames` 는 설정의 탭 이름 파생 여부(설정 저장소가 있을 때). 응답 헤더 `ETag: <rev>` 포함 |
-| GET | `/api/whoami?toolId=<id>` | 요청자의 도구 식별 정보. `toolId` 생략 시 remoteAddr → PID 부모 체인으로 역추적 |
+| GET | `/api/state` | `{ tools, toolsKnown, workspace, fgTabNames?, focusedTab? }` 스냅샷. `fgTabNames` 는 설정의 탭 이름 파생 여부(설정 저장소가 있을 때). `focusedTab` 은 사용자가 보고 있는 탭의 uuid 이고, 연 브라우저가 없으면 없다. 응답 헤더 `ETag: <rev>` 포함 |
+| GET | `/api/whoami?toolId=<id>` | 요청자의 도구 식별 정보. `toolId` 생략 시 remoteAddr → PID 부모 체인으로 역추적. `shellPid`·`tab`·`focused` 는 `otterctl list-workspace` 의 같은 탭과 같은 값이다 |
 | GET | `/api/meta` | 화면이 부팅 때 받는 서버 상수. `{entityNameMax}` — 창·탭·그룹 이름의 길이 상한(UTF-16 단위). `/api/commands` 의 이름을 싣는 명령(newWindow·newTab·openEditorTab·renameTab·renameWindow·newGroup·renameGroup)은 이보다 길면 400 `name_too_long` 이다 |
 | GET | `/api/workspace` | workspace.json raw (`schemaVersion: 2`). ETag 헤더 포함 |
 | PUT | `/api/workspace` | workspace 저장. `If-Match: <rev>` 로 낙관적 동시성 제어. stale 시 409 + 최신 `ETag` 반환 |
@@ -48,7 +48,7 @@
 | GET | `/api/tools/search?id=&q=&before=&regex=&case=&word=` | 서버가 남긴 터미널 기록(설정 `termHistoryLines`)에서 줄 번호 `before` 앞의 줄을 새 줄부터 찾는다. `before` 는 필수 숫자(아니면 **400**), `regex`·`case`·`word` 는 `1` 이면 켠다. `{ hits }`. 없는 도구는 **404**, 데몬이 찾지 못하면(깨진 정규식 등) **422** |
 | POST | `/api/tools/input` | `{ id, text, execute }` — bracketed paste 로 주입, `execute` 면 자동 엔터 |
 | POST | `/api/tools/clear` | `{ id }` — 터미널의 화면과 기록을 지운다. 커서가 있는 줄은 남는다. 셸이나 프로그램에 입력을 보내지 않으며, 보고 있는 모든 브라우저에 함께 적용된다. 전체 화면 프로그램이 도는 등 지울 수 없으면 **409**, 데몬이 답하지 못하면(옛 데몬 등) **502** |
-| POST | `/api/tools/message` | `{ to, from, message }` — 신뢰 봉투로 감싼다. 받는 탭에서 claude 가 돌면 입력창에 넣지 않고 전달 대기열에 두며, 그 탭의 턴이 끝나면 건넨다(`delivery: "queued"`). 사용자가 턴을 멈췄거나 mod 연결이 없으면 남겨 두고 `delivery: "held"` 로 답한다. 그 밖의 탭은 주입 + 자동 엔터다(`delivery: "pasted"`). `from` 이 비면 `unknown`. 봉투 헤더와 응답의 `from`/`to` 는 **uuid** 뿐. 본문 안의 `[OTTERMINAL-AGENT-MSG` · `[/OTTERMINAL-AGENT-MSG` 는 `[\OTTERMINAL-AGENT-MSG` · `[\/OTTERMINAL-AGENT-MSG` 로 **인용**된다 — 정확한 헤더는 서버가 만든 것 하나뿐이다 |
+| POST | `/api/tools/message` | `{ to, from, message }` — 신뢰 봉투로 감싼다. 받는 탭에서 claude 가 돌면 입력창에 넣지 않고 전달 대기열에 두며, 그 탭의 턴이 끝나면 건넨다(`delivery: "queued"`). 사용자가 턴을 멈췄거나 mod 연결이 없으면 남겨 두고 `delivery: "held"` 로 답한다. 그 밖의 탭은 주입 + 자동 엔터다(`delivery: "pasted"`). 에이전트 없이 셸이 입력을 기다리는 탭이면 넣지 않고 **409** 다. `from` 이 비면 `unknown`. 봉투 헤더와 응답의 `from`/`to` 는 **uuid** 뿐. 본문 안의 `[OTTERMINAL-AGENT-MSG` · `[/OTTERMINAL-AGENT-MSG` 는 `[\OTTERMINAL-AGENT-MSG` · `[\/OTTERMINAL-AGENT-MSG` 로 **인용**된다 — 정확한 헤더는 서버가 만든 것 하나뿐이다 |
 
 `id`/`to`/`from` 은 tab uuid·`toolId` 만 받는다. `W?.P?.T?` 좌표 라벨은 400, 대상이
 없으면 404 `{ "error": … }`.
@@ -69,9 +69,9 @@
 
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
-| GET | `/api/tools/background` | `{ background: [{toolId, name, cwd, since}] }` — 어느 탭에도 매이지 않고 도는 도구 |
+| GET | `/api/tools/background` | `{ background: [{toolId, name, cwd, command?, since}] }` — 어느 탭에도 매이지 않고 도는 도구. `command` 는 `POST /api/tools/headless` 가 받은 명령이고, 그렇게 만들지 않은 도구는 전경 프로세스 이름이다. `since` 는 백그라운드가 된 시각(유닉스 나노초)이다 |
 | POST | `/api/tools/background/set` | 바디 `{toolId, background}`. 도구를 백그라운드로 보내거나 복귀시킨다. 미지 `toolId` 는 404. 목록이 바뀌면 `tools_background_changed` 를 방송한다 |
-| POST | `/api/tools/headless` | 바디 `{cwd, command}`. 탭 없는 도구를 만들어 백그라운드에 등록한다. `command` 가 있으면 **그 명령이 도구의 프로세스**이며 끝나면 도구가 죽는다. 비면 로그인 셸 |
+| POST | `/api/tools/headless` | 바디 `{cwd, command}`. 탭 없는 도구를 만들어 백그라운드에 등록한다. `cwd` 를 주면 있는 폴더의 절대 경로여야 하고, 아니면 **400** `tool_cwd_missing` 이다. `command` 가 있으면 **그 명령이 도구의 프로세스**이며 끝나면 도구가 죽는다. 비면 로그인 셸 |
 
 백그라운드 도구는 데몬 재시작을 넘기지 않는다 — `tools.json` 에는 탭이 참조하는 도구만 기록된다.
 
@@ -84,8 +84,10 @@
 |--------|------|------|
 | GET | `/api/focus` | `{ owners: { "<windowId>": "<clientId>" } }` — 현재 소유권 스냅샷 |
 | POST | `/api/focus/claim` | 바디 `{clientId, windowId}`. 그 클라이언트를 소유자로 만든다. 둘 중 하나라도 비면 400 |
+| POST | `/api/focus/place` | 바디 `{clientId, tabId, active}`. 그 클라이언트가 보고 있는 탭을 알린다. `active` 는 브라우저 창에 OS 포커스가 있는지다. 보는 탭이 없으면 `tabId` 가 비어 있다. `clientId` 가 비면 400 |
 
 - **last-focus-wins**: 기존 소유자는 협상 없이 밀려난다. 한 클라이언트는 동시에 한 Window 만 소유한다
+- **보고 있는 탭**: 연결된 클라이언트 가운데 마지막으로 `active` 를 알린 쪽의 탭이 `/api/state` 의 `focusedTab` 이다. 소유권과 따로 센다
 - **in-memory**: 영속화하지 않는다. 서버 재시작이면 전원 해제다
 - **해제**: 채널 `/channel` 의 `hello.client` 로 그 `clientId` 를 밝힌 연결이 끊기면 그 클라이언트의 소유권을 **즉시** 해제한다. grace period 는 없다. 같은 `clientId` 의 더 새로운 구독이 있으면 옛 구독의 종료는 해제하지 않는다
 - 소유권이 없는 Window 는 모두가 리사이즈할 수 있다
@@ -136,14 +138,16 @@
 
 #### `/api/commands` 허용 action
 
-20개. 그 외는 400.
+27개. 그 외는 400.
 
 | 분류 | action |
 |------|--------|
-| 생성 | `newWindow`, `newTab`, `splitH`, `splitV`, `openEditorTab` |
+| 생성 | `newWindow`, `newTab`, `splitH`, `splitV`, `newGroup` |
+| 열기 | `openEditorTab`, `openUrl` |
 | 이동 | `focus`, `windowNext`, `windowPrev`, `tabNext`, `tabPrev`, `paneUp`, `paneDown`, `paneLeft`, `paneRight` |
-| 종료 | `closeTab`, `closeWindow` |
-| 이름 | `renameTab`, `renameWindow` |
+| 순서 | `moveTab`, `moveWindow`, `moveGroup` |
+| 종료 | `closeTab`, `closeWindow`, `deleteGroup` |
+| 이름 | `renameTab`, `renameWindow`, `renameGroup` |
 | 백그라운드 | `detachTab`, `restoreTool` |
 
 `args` 스키마 (전부 선택):
@@ -153,7 +157,7 @@
   "filePath": "/abs/path", "toolId": "12" }
 ```
 
-`location` 은 **uuid 만 허용**한다 — `otterctl list-workspace` 의 `uuid=` 컬럼 값. 좌표(`W4.P1.T1`)·라벨·`toolId` 는 400 으로 거부된다. 다른 창이 닫히면 좌표가 reflow 되어 엉뚱한 탭을 가리키기 때문이다. 서버가 broadcast 직전에 uuid → 좌표로 변환한다.
+`location` 은 **uuid 만 허용**한다 — `otterctl list-workspace` 의 `uuid=` 컬럼 값. 좌표(`W4.P1.T1`)·라벨·`toolId` 는 400 으로 거부된다. 모양은 uuid 인데 그런 탭이 없으면 400 의 본문이 탭이 없다고 알린다. 다른 창이 닫히면 좌표가 reflow 되어 엉뚱한 탭을 가리키기 때문이다. 서버가 broadcast 직전에 uuid → 좌표로 변환한다.
 
 `detachTab` 은 `location` 이 아니라 `toolId` 를 받는다 — `toolId` 만으로 대상이 완전히 결정되므로 대상 지정 수단이 필요 없다. `restoreTool` 은 `toolId` 에 더해 `location`(선택)을 받는다: 지정하면 그 탭이 **속한 분할 칸**에 복귀하고(탭 성분은 무시), 그 분할 칸이 사라졌으면 복귀하지 않는다(도구는 백그라운드 목록에 남는다). `location` 을 생략하면 브라우저가 현재 포커스한 분할 칸에 복귀하며, 포커스가 해소되지 않으면 활성 창의 첫 분할 칸으로 폴백한다 — 생략 경로는 조용히 무효가 되지 않는다.
 
@@ -504,7 +508,7 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 
 브라우저 탭은 WebSocket `/channel?v=1` 하나를 연다(`docs/internal/perf/CHANNEL_PROTOCOL.md`). 첫 프레임 `{"t":"hello","client":<clientId>,"slots":[…]}` 로 신원을 밝히면, `/api/commands` 로 들어온 action 이 그 채널에 `{"t":"cmd", action, args, reqId?, execClientId?}` 로 온다. 브라우저가 여러 탭으로 열려 있으면 모두 같은 action 을 받는다. `client` 를 밝힌 연결이 끊기면 그 클라이언트의 창 포커스 소유권·감시 임대가 풀린다.
 
-생성 명령의 결과는 같은 채널에 `{"t":"cmd.result", reqId, newWindows?, newPanes?, newTabs?, newGroups?, position?, error?}` 로 돌려준다. 서버는 `newTabs` 의 uuid 가 모두 워크스페이스(`PUT /api/workspace`)에 등록된 뒤 `/api/commands` 에 답한다(상한 2초, 넘으면 그대로 답한다). 결과가 시한 안에 오지 않으면 응답은 `timedOut: true` 이고, 실행자를 지정했던 명령이면 `execClientId`(지정 실행자 신원)를 함께 싣는다.
+결과를 기다리는 명령(생성 · `move*` · `close*` · `renameGroup` · `deleteGroup` · `restoreTool`)의 결과는 같은 채널에 `{"t":"cmd.result", reqId, newWindows?, newPanes?, newTabs?, newGroups?, position?, needsConfirm?, error?}` 로 돌려준다. `needsConfirm` 은 닫기가 확인창을 띄웠고 아직 닫지 않았다는 뜻이다. 서버는 `newTabs` 의 uuid 가 모두 워크스페이스(`PUT /api/workspace`)에 등록된 뒤 `/api/commands` 에 답한다(상한 2초, 넘으면 그대로 답한다). 결과가 시한 안에 오지 않으면 응답은 `timedOut: true` 이고, 실행자를 지정했던 명령이면 `execClientId`(지정 실행자 신원)를 함께 싣는다.
 
 서버가 자체적으로 발행하는 이벤트도 같은 스트림을 쓴다:
 
