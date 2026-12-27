@@ -93,7 +93,7 @@ class TerminalTool {
     this.fit=new FitAddon.FitAddon();
     this.term.loadAddon(this.fit);
     this._loadAddons();
-    this.term.open(this.box);
+    this.term.open(this.box); this.sizer.guardScroll(this.box,this.term);
     for(const f of ['h','l']) this.term.parser.registerCsiHandler({prefix:'?',final:f},ps=>this._onAltMode(ps,f==='h'));
     this.term.parser.registerCsiHandler({final:'J'},ps=>this._onEraseDisplay(ps));
     this._wireKeys();
@@ -370,7 +370,7 @@ class TerminalTool {
     // 백오프는 실패가 이어질 때의 것이다.
     this._sock.reset();
     this._resetDecoderIfNoResume();
-    this._reconnecting=!quiet;
+    if(!quiet) this._reconnecting=true;
     this._lostStop();
     if(!quiet) this._showOverlay(t('term.reconnect'), t('term.soft_reload'));
     this.connect();

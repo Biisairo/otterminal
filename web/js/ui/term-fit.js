@@ -191,4 +191,11 @@ class TermFit {
     if(!this.pane.ws) return false;
     return this.pane.reconnectNow({quiet:true});
   }
+
+  guardScroll(host,term){
+    host.addEventListener('scroll',e=>{
+      const vp=term._core&&term._core.viewport;
+      if(vp&&vp._currentRowHeight===0&&!vp._ignoreNextScrollEvent) e.stopImmediatePropagation();
+    },true);
+  }
 }

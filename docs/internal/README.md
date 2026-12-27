@@ -51,6 +51,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 | [ACTIVITY_STATE_SUBAGENT_SRS.md](./ACTIVITY_STATE_SUBAGENT_SRS.md) | **활동 상태 정확도 · 서브에이전트 활동 · 계정 한도** (IEEE 29148, `FR-ASV-*`). 상태: 승인·구현완료 |
 | [ACTIVITY_CARD_USAGE_SRS.md](./ACTIVITY_CARD_USAGE_SRS.md) | **Activity 에이전트 카드의 사용량 줄** (IEEE 29148, `FR-ACU-*`). 상태: 승인·구현완료 |
 | [TERMINAL_GPU_RENDER_SRS.md](./TERMINAL_GPU_RENDER_SRS.md) | **터미널 GPU 렌더링** (IEEE 29148, `FR-TGR-*`). 상태: 승인·구현완료 |
+| [TERMINAL_BLANK_SRS.md](./TERMINAL_BLANK_SRS.md) | **터미널이 탭 안에서 사라지는 오류** (IEEE 29148, `FR-TBK-*`). 상태: 승인·구현완료 |
 | [OWNER_TRANSFER_REPLAY_SRS.md](./OWNER_TRANSFER_REPLAY_SRS.md) | **재생은 되찾는 쪽에서 한 번 — 소유권 이동의 비용** (IEEE 29148, `FR-OTR-*`). 상태: 승인·구현완료 |
 | [ACTIVITY_RUNS_REFRESH_SRS.md](./ACTIVITY_RUNS_REFRESH_SRS.md) | **Activity 패널 Runs 구역의 갱신** (IEEE 29148, `FR-ARR-*`). **폐기(2026-12-24) — `RUN_REMOVAL_SRS` 로 기능을 지웠다** |
 | [UX_BATCH11_SRS.md](./UX_BATCH11_SRS.md) | **UX 묶음 11 — 터미널 복사·붙여넣기 · 파일 경로 링크 · 끊긴 동안의 입력 · 주의 맥박 합성 · 모바일 터치 스크롤** (IEEE 29148, `FR-MTS-*`). 상태: 승인·구현완료 |
