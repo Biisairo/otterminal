@@ -406,6 +406,13 @@ impl Node {
                 );
             }
         };
+        if ic.fingerprint == self.id.fingerprint {
+            return fail(
+                StatusCode::BAD_REQUEST,
+                edge::CODE_SELF,
+                "이 노드가 만든 초대 코드입니다",
+            );
+        }
         if let Err(e) = self.store.can_add(&ic.fingerprint) {
             return store_fail(&e);
         }

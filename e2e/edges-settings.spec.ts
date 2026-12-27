@@ -20,6 +20,7 @@ const A_NODE_OFFSET = 3200;
 // 아무도 듣지 않는 포트 — 끊기 알림이 곧바로 거부되게 한다 (RUST_DEFECT_FIX_SRS 10.7c). 종전의 127.0.0.2 는
 // 판마다 달랐다: macOS 는 3초 시한까지 매달리고 linux 는 곧바로 거부한다.
 const CLOSED_OFFSET = 3300;
+const MOVED_OFFSET = 50;
 
 /** 그 포트에 붙으면 곧바로 거부되는가. */
 function refused(port: number) {
@@ -250,5 +251,49 @@ test.describe.serial('설정 ▸ Edges', () => {
       expect((await b.put('/api/edges/node', { data: node })).status()).toBe(200);
       await b.dispose();
     }
+  });
+
+  test('FR-UQF-181·185 노드 포트의 상태가 켜기·끄기·번호 바꾸기·실패를 바로 따라가고, 바꾼 포트로 간선이 맺어진다', async ({ page, otterServer }) => {
+    const b = await pwRequest.newContext({ baseURL: otterServer.baseURL });
+    const port = otterServer.port + B_NODE_OFFSET;
+    const node = { enabled: true, port, bind: '127.0.0.1', name: 'node-b', advertise: '127.0.0.1' };
+    const state = page.locator('#eg-port-state');
+    const set = async (on: boolean, n: number) => {
+      await page.locator('#eg-enabled').setChecked(on);
+      await page.locator('#eg-port').fill(String(n));
+      await page.click('#eg-save');
+      await expect(page.locator('#eg-node-status')).toHaveText('저장했습니다');
+    };
+    try {
+      await waitForInit(page);
+      await openEdgesTab(page);
+      for (let i = 0; i < 2; i++) {
+        await set(false, port);
+        await expect(state).toHaveText('꺼짐');
+        await set(true, port);
+        await expect(state).toHaveText('열림 127.0.0.1:' + port);
+      }
+      await set(true, port + MOVED_OFFSET);
+      await expect(state).toHaveText('열림 127.0.0.1:' + (port + MOVED_OFFSET));
+      await a.post('/api/edges/remove', { data: { fp: (await (await b.get('/api/edges')).json()).node.fingerprint } });
+      await aAdds(await makeInvite(page));
+      await expect(page.locator(`#eg-edges .eg-item[data-fp="${aFp}"]`)).toBeVisible();
+      await set(true, otterServer.port);
+      await expect(state).toContainText('열지 못함');
+    } finally {
+      expect((await b.put('/api/edges/node', { data: node })).status()).toBe(200);
+      await b.dispose();
+    }
+  });
+
+  test('FR-UQF-195 내 초대 코드로는 맺을 수 없고 초대는 남는다', async ({ page }) => {
+    await waitForInit(page);
+    await openEdgesTab(page);
+    const code = await makeInvite(page);
+    await page.locator('#eg-add-code').fill(code);
+    await page.click('#eg-add');
+    await expect(page.locator('#eg-add-status')).toHaveText('이 기기가 만든 초대 코드입니다. 다른 기기에서 넣으세요.');
+    await expect(page.locator('#eg-inv-code')).toHaveValue(code);
+    await aAdds(code);
   });
 });

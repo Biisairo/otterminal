@@ -87,6 +87,7 @@ I18N.register('en', {
   'err.edge_unavailable': 'Edges are not available on this server. Its node certificate could not be read.',
   'err.edge_port_closed': 'The node port is closed. Turn on the node port under This node in Edges settings, save, and try again.',
   'err.edge_addr_required': 'Enter the address of this device that the other node will connect to.',
+  'err.edge_self': 'This device made that invite code. Enter it on the other device.',
   'err.edge_invite_invalid': 'The invite code is malformed. Copy the whole code again.',
   'err.edge_no_invite': 'The other node has no active invite. It expired or was already used. Ask for a new one.',
   'err.edge_token_invalid': 'The invite does not match. Check that it is the latest code the other node made.',

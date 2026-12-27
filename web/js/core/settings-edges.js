@@ -210,7 +210,10 @@ class EdgesSection extends SettingsSection {
         // UX_BATCH12 FR-LIV-5: 읽을 때의 지문을 싣는다. 낡았으면 409 이고 저장하지 않는다.
         const r=await apiPut('/api/edges/node',this._egNodeCollect(),this.app.settings.live._liveOpts('edges'));
         if(this.app.settings.live._liveStale('edges',r,()=>this._loadEdgesPanel())) return r;
-        if(r.ok&&r.data){ this.app._edges=r.data; this._egNodePaint(); this._edgesPaint(); this.app.settings.live._liveMark('edges',r,this._egNodeCollect()) }
+        if(r.ok&&r.data){
+          this.app._edges=r.data; this._egNodePaint(); this.app.settings.live._liveMark('edges',r,this._egNodeCollect());
+          await this.app.edges._edgesRestore();
+        }
         return r;
       }));
     const invSt=document.getElementById('eg-inv-status');

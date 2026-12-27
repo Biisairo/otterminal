@@ -207,12 +207,10 @@ async fn edge_get_returns_node_answer() {
     assert!(r["etag"].as_str().is_some_and(|s| !s.is_empty()), "{r}");
     assert_eq!(r["body"]["node"]["name"], "d", "{r}");
     assert_ne!(r["body"]["node"]["listening"], true, "{r}");
-    assert_eq!(
-        c.call(
-            r#"{"id":2,"method":"edgeport","params":{"listening":true,"addr":"0.0.0.0:58147"}}"#
-        ),
-        r#"{"id":2,"result":{}}"#
-    );
+    let open = r#"{"id":2,"method":"edgeport","params":{"listening":true,"addr":"0.0.0.0:58147"}}"#;
+    assert_eq!(c.call(open), r#"{"event":"edges"}"#);
+    assert_eq!(c.recv(), r#"{"id":2,"result":{}}"#);
+    assert_eq!(c.call(open), r#"{"id":2,"result":{}}"#);
     let r = edge_get(&mut c);
     assert_eq!(r["body"]["node"]["listening"], true, "{r}");
     assert_eq!(r["body"]["node"]["addr"], "0.0.0.0:58147", "{r}");

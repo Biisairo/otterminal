@@ -88,6 +88,7 @@ I18N.register('ko', {
   'err.edge_unavailable': '이 서버에서 간선을 쓸 수 없습니다. 노드 인증서를 읽지 못했습니다.',
   'err.edge_port_closed': '노드 포트가 닫혀 있습니다. 위의 이 노드에서 노드 포트 열기를 켜고 저장한 뒤 다시 하세요.',
   'err.edge_addr_required': '상대가 접속할 이 기기의 주소를 넣으세요.',
+  'err.edge_self': '이 기기가 만든 초대 코드입니다. 다른 기기에서 넣으세요.',
   'err.edge_invite_invalid': '초대 코드의 모양이 틀렸습니다. 코드를 처음부터 끝까지 다시 복사하세요.',
   'err.edge_no_invite': '상대에 살아 있는 초대가 없습니다. 만료됐거나 이미 쓰였습니다. 새 초대를 받으세요.',
   'err.edge_token_invalid': '초대가 맞지 않습니다. 상대가 가장 최근에 만든 코드인지 확인하세요.',

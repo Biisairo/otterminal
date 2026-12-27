@@ -283,6 +283,35 @@ async fn listener_apply_same_keeps() {
 }
 
 #[tokio::test]
+async fn listener_with_own_place_ignores_port_change() {
+    let f = fixture();
+    let opens = Arc::new(AtomicI64::new(0));
+    let n = opens.clone();
+    f.ln.use_listen(Box::new(move |_, _| {
+        if n.fetch_add(1, Ordering::SeqCst) > 0 {
+            return Err(std::io::Error::other("busy"));
+        }
+        let l = std::net::TcpListener::bind("127.0.0.1:0")?;
+        l.set_nonblocking(true)?;
+        Ok(Box::new(Arc::new(tokio::net::TcpListener::from_std(l)?)))
+    }));
+    f.ln.apply(&enabled_at(1000));
+    let before = f.ln.status();
+    assert!(before.listening, "{before:?}");
+    let mut cfg = enabled_at(1001);
+    cfg.bind = "0.0.0.0".into();
+    f.ln.apply(&cfg);
+    assert_eq!(f.ln.status(), before);
+    assert_eq!(opens.load(Ordering::SeqCst), 1);
+    cfg.enabled = false;
+    f.ln.apply(&cfg);
+    assert!(!f.ln.status().listening);
+    cfg.enabled = true;
+    f.ln.apply(&cfg);
+    assert_eq!(f.ln.status().err, "busy");
+}
+
+#[tokio::test]
 async fn listener_disable_closes() {
     let f = fixture();
     let mut cfg = enabled_at(free_port());

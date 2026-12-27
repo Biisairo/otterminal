@@ -68,12 +68,19 @@ pub fn start_edge(
         })
     };
     let port_ps = ps.clone();
+    let port_ln = Arc::clone(&ln);
     let notify_ps = ps.clone();
     let opts = edgenode::Options {
         home: home.to_path_buf(),
         hostname,
         dial: Some(edgerelay::dialer(edgerelay::dial_socket_path(home))),
-        port_status: Some(Arc::new(move || port_ps.edge_port())),
+        port_status: Some(Arc::new(move || {
+            let st = port_ps.edge_port();
+            match port_ln.get().map(Listener::status) {
+                Some(own) if st.listening && !own.listening => own,
+                _ => st,
+            }
+        })),
         on_config: Some(on_config),
         notify: Some(Arc::new(move |c: Change| notify_ps.push_edges(&c))),
         mesh: true,
