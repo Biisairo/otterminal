@@ -431,8 +431,6 @@ I18N.register('en', {
   'html.btn_group': 'Group',
   'html.repo_fixed_head': 'Built-in',
   'html.btn_repo_add': 'Add',
-  'html.btn_split_h': 'Split H',
-  'html.btn_split_v': 'Split V',
   'html.cancel': 'Cancel',
   'html.ce_terminal': 'Terminal Colors',
   'html.ce_ui': 'UI Colors',

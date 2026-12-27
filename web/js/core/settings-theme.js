@@ -61,8 +61,8 @@ function themePreviewHtml(){return `
         <div class="pv-topbar">
           <span class="pv-c-text">${t('theme.pv_win_b')}</span>
           <span class="pv-grow"></span>
-          <span class="pv-btn">${t('html.btn_split_h')}</span>
-          <span class="pv-btn pv-btn-on">${t('html.btn_split_v')}</span>
+          <span class="pv-btn">${t('shortcut.split_h')}</span>
+          <span class="pv-btn pv-btn-on">${t('shortcut.split_v')}</span>
         </div>
         <div class="pv-split">
           <div class="pv-split-left">

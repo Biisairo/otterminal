@@ -460,8 +460,6 @@ I18N.register('ko', {
   'html.btn_group': '그룹',
   'html.repo_fixed_head': '기본 항목',
   'html.btn_repo_add': '추가',
-  'html.btn_split_h': 'Split H',
-  'html.btn_split_v': 'Split V',
   'html.cancel': '취소',
   'html.ce_terminal': '터미널 색',
   'html.ce_ui': 'UI 색',
