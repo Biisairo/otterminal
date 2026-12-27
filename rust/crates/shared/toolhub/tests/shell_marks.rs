@@ -177,6 +177,33 @@ fn exit_codes_become_states() {
 }
 
 #[test]
+fn job_notice_moves_the_next_command_to_its_new_prompt() {
+    for sh in shells().iter().filter(|s| is_zsh(s)) {
+        let s = Shell::open(sh, "", "");
+        s.run("sleep 0.6 &");
+        let n = s.prompts();
+        s.keys("tr");
+        s.until("작업 완료 알림이 오지 않았다", |s| {
+            s.text().contains("done") && s.prompts() > n
+        });
+        std::thread::sleep(SETTLE);
+        s.keys("ue\r");
+        s.ready(n + 2);
+        let start = s.last().start.unwrap();
+        let text = s.text();
+        let line = text.lines().nth(start.line as usize).unwrap();
+        assert_eq!(line.trim_end(), format!("{READY} true"), "{text}");
+        assert!(
+            !text
+                .lines()
+                .skip(start.line as usize)
+                .any(|l| l.contains("done")),
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn prompts_without_command_leave_no_mark() {
     each(|sh, s| {
         s.run("");

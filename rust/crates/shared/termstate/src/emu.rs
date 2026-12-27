@@ -3,8 +3,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use alacritty_terminal::event::{Event, EventListener};
-use alacritty_terminal::grid::{Cursor as ACursor, Dimensions, Grid};
+use alacritty_terminal::event::{Event, EventListener, VoidListener};
+use alacritty_terminal::grid::{Cursor as ACursor, Dimensions, Grid, Row as ARow};
 use alacritty_terminal::index::{Column, Line};
 use alacritty_terminal::term::cell::{Cell as ACell, Flags};
 use alacritty_terminal::term::{Config, Term, TermMode};
@@ -12,7 +12,7 @@ use alacritty_terminal::vte::ansi::{
     CharsetIndex, Color as AColor, CursorShape, NamedColor, Processor, StandardCharset, Timeout,
 };
 
-use otter_shared_linestore::{LineStore, split_for_rows};
+use otter_shared_linestore::{Line as StoredLine, LineStore, split_for_rows};
 // 넣기 조각 하나가 기록으로 밀어 올릴 수 있는 행 수다([`split_for_rows`] 상한). 이만큼 넘을 때까지는
 // 걸친 논리 줄이 끝나기를 기다리고, 넘으면 끊어 옮긴다.
 use otter_shared_termlimit::FEED_SLACK as SLACK;
@@ -106,6 +106,8 @@ impl Dimensions for Size {
 const REFLOW_CARRY_ROWS: usize = 1;
 
 const RIS: &[u8] = b"\x1bc";
+
+const RIGHT_PROMPT_GAP: &str = "  ";
 
 /// 도구 하나의 화면 상태다. 에뮬레이터 화면·짧은 기록과, 그 위의 줄 저장소를 함께 든다.
 pub struct Screen {
@@ -269,6 +271,12 @@ impl Screen {
         match stop {
             Stop::Mark(body) => {
                 let spot = (!alt).then(|| self.cursor_spot());
+                if let Some(start) = spot
+                    && let Some(prompt) = self.marks.prompt_of_start(&body)
+                    && let Some(redrawn) = self.redrawn_prompt(prompt, start)
+                {
+                    self.marks.redraw_prompt_at(redrawn);
+                }
                 self.marks.signal(&body, spot, self.now);
             }
             Stop::Reset => self.marks.reset(),
@@ -313,6 +321,18 @@ impl Screen {
         }
         self.term.swap_alt();
         *self.term.grid_mut() = alt;
+    }
+
+    fn redrawn_prompt(&self, prompt: Spot, start: Spot) -> Option<Spot> {
+        let text = self.text_between(prompt, start);
+        let mut lines = (prompt.line..start.line).zip(text.split('\n').map(str::trim_start));
+        let (_, first) = lines.next()?;
+        let head = first.split(RIGHT_PROMPT_GAP).next()?.trim_end();
+        if head.is_empty() {
+            return None;
+        }
+        let (line, _) = lines.filter(|(_, l)| l.starts_with(head)).last()?;
+        Some(Spot { line, col: 0 })
     }
 
     fn cursor_spot(&self) -> Spot {
@@ -419,6 +439,7 @@ impl Screen {
     /// 대체 화면에서는 상한을 올리지 않는다(대체 화면 격자에 기록이 생긴다).
     pub fn resize(&mut self, cols: u16, rows: u16) {
         let size = Size::new(cols, rows);
+        let at_bottom = !self.term.mode().contains(TermMode::ALT_SCREEN) && self.gap_below() == 0;
         if !self.term.mode().contains(TermMode::ALT_SCREEN) {
             let g = self.term.grid_mut();
             let grow = g.columns().div_ceil(size.cols) + REFLOW_CARRY_ROWS;
@@ -429,9 +450,63 @@ impl Screen {
         }
         self.term.resize(size);
         self.scan.resized();
+        if at_bottom {
+            self.fill_from_history();
+        }
         self.compact();
         self.settle_history();
         self.reload_options();
+    }
+
+    fn gap_below(&self) -> usize {
+        let g = self.term.grid();
+        let row = usize::try_from(g.cursor.point.line.0).unwrap_or(0);
+        (g.screen_lines() - 1).saturating_sub(row)
+    }
+
+    fn fill_from_history(&mut self) {
+        let gap = self.gap_below();
+        let hist = self.term.grid().history_size();
+        let older = self.take_newest_rows(gap.saturating_sub(hist));
+        let shift = gap.min(older.len() + hist);
+        if shift == 0 {
+            return;
+        }
+        let g = self.term.grid_mut();
+        let rows = g.screen_lines();
+        let above = older.len() + hist - shift;
+        let kept: Vec<ARow<ACell>> = older
+            .into_iter()
+            .chain((0..hist + rows - shift).map(|i| g[Line(row_index(i, hist))].clone()))
+            .collect();
+        g.update_history(above);
+        if above > hist {
+            g.scroll_up(&(Line(0)..Line(row_index(rows, 0))), above - hist);
+        }
+        for (i, row) in kept.into_iter().enumerate() {
+            g[Line(row_index(i, above))] = row;
+        }
+        g.cursor.point.line += shift;
+        let last = Line(row_index(rows, 1));
+        g.saved_cursor.point.line = (g.saved_cursor.point.line + shift).min(last);
+    }
+
+    fn take_newest_rows(&mut self, want: usize) -> Vec<ARow<ACell>> {
+        let cols = self.term.grid().columns();
+        let count = want.min(self.store.len());
+        let (_, mut lines) = self.store.lines(self.store.end() - count as u64, count);
+        let mut rows = 0;
+        let taken = lines
+            .iter()
+            .rev()
+            .take_while(|l| {
+                let more = rows < want && l.columns().div_ceil(cols) <= SLACK;
+                rows += l.wrap(cols).len();
+                more
+            })
+            .count();
+        self.store.drop_newest(taken);
+        rows_of(&lines.split_off(lines.len() - taken), cols)
     }
 
     /// 지금 화면을 다시 그리는 ANSI 다(화면 + 기록 `history` 줄, 대체 화면이면 가려진 주 화면도).
@@ -624,6 +699,20 @@ impl Screen {
             line_feed_new_line: m.contains(TermMode::LINE_FEED_NEW_LINE),
         }
     }
+}
+
+fn rows_of(lines: &[StoredLine], cols: usize) -> Vec<ARow<ACell>> {
+    if lines.is_empty() {
+        return Vec::new();
+    }
+    let rows = lines.iter().map(|l| l.wrap(cols).len()).sum();
+    let mut term = Term::new(Config::default(), &Size { cols, rows }, VoidListener);
+    let ansi: Vec<String> = lines.iter().map(StoredLine::to_ansi).collect();
+    Processor::<NoSync>::new().advance(&mut term, ansi.join("\r\n").as_bytes());
+    let g = term.grid();
+    (0..rows)
+        .map(|i| g[Line(row_index(i, 0))].clone())
+        .collect()
 }
 
 fn width_of(g: &Grid<ACell>, line: i32, cols: usize) -> usize {

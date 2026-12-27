@@ -88,6 +88,30 @@ fn clear_empties_the_store_and_numbering_continues() {
 }
 
 #[test]
+fn newest_lines_can_be_taken_back() {
+    let n = (BLOCK_LINES * 2 + 3) as u32;
+    let mut s = filled(DEFAULT_CAP, n);
+    s.drop_newest(0);
+    assert_eq!(s.end(), u64::from(n));
+    s.drop_newest(5);
+    assert_eq!((s.first(), s.end()), (0, u64::from(n) - 5));
+    let want: Vec<Line> = (0..n - 5).map(rich_line).collect();
+    assert_eq!(s.lines(0, n as usize).1, want);
+    assert_eq!(s.push(plain("again")), u64::from(n) - 5);
+    assert_eq!(s.lines(s.end() - 1, 1).1, [plain("again")]);
+
+    let mut s = LineStore::import(DEFAULT_CAP, &filled(DEFAULT_CAP, n).export()).unwrap();
+    s.drop_newest(1);
+    assert_eq!(
+        s.lines(0, n as usize).1,
+        (0..n - 1).map(rich_line).collect::<Vec<_>>()
+    );
+    s.drop_newest(usize::MAX);
+    assert_eq!((s.first(), s.end(), s.is_empty()), (0, 0, true));
+    assert_eq!(s.push(plain("x")), 0);
+}
+
+#[test]
 fn default_cap_is_the_history_lines_default() {
     assert_eq!(DEFAULT_CAP, otter_shared_termlimit::HISTORY_LINES_DEFAULT);
     assert_eq!(LineStore::default().cap(), DEFAULT_CAP);

@@ -2,7 +2,7 @@
 //!
 //! 에뮬레이터 기록 상한을 넘은 줄을 받아 둔다. 줄은 감싼 행을 합친 논리 줄([`Line`])이고,
 //! [`BLOCK_LINES`] 줄마다 deflate 한 블록으로 묶는다. 최근 블록 하나는 풀린 채로 둔다.
-//! 줄마다 절대 줄 번호(저장소에 들어온 줄의 누적 수, 0 부터)가 붙는다. 지워도 번호는 이어 간다.
+//! 줄마다 절대 줄 번호(저장소에 들어온 줄의 누적 수, 0 부터)가 붙는다. 지워도 번호는 이어 가고, 화면으로 되돌린 줄([`LineStore::drop_newest`])의 번호는 다시 쓴다.
 
 mod codec;
 mod line;
@@ -81,6 +81,23 @@ impl LineStore {
         }
         self.trim();
         no
+    }
+
+    pub fn drop_newest(&mut self, n: usize) {
+        let end = self.end - n.min(self.len()) as u64;
+        while self.end > end {
+            if self.hot.is_empty() {
+                let Some(b) = self.blocks.pop_back() else {
+                    break;
+                };
+                self.hot = codec::decompress(&b.data).unwrap_or_default();
+                self.end = b.first + self.hot.len() as u64;
+                continue;
+            }
+            self.hot.pop();
+            self.end -= 1;
+        }
+        self.end = end;
     }
 
     /// 상한을 바꾼다(D-25 `termHistoryLines`). 줄이면 넘는 블록을 곧바로 버리고, 올리면 그 뒤로 더 쌓는다.

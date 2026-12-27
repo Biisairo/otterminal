@@ -446,6 +446,50 @@ fn prompt_redraw_keeps_its_mark() {
     assert_eq!(spots(&s), [at(0, 0)]);
 }
 
+fn started_at(typed: &str) -> Option<Spot> {
+    let mut s = Screen::new(40, 10, CAP);
+    s.feed(format!("old\r\n{}{typed}{}", osc("A;aid=1"), osc("C;aid=1")).as_bytes());
+    last(&s).start
+}
+
+#[test]
+fn prompt_redrawn_after_job_notice_moves_the_start() {
+    let notice = "[1]  + done       sleep 1\r\n";
+    assert_eq!(
+        started_at(&format!("% \r\n{notice}% echo hi\r\n")),
+        at(3, 0)
+    );
+    assert_eq!(
+        started_at(&format!("% ec\r\n{notice}% echo hi\r\n")),
+        at(3, 0)
+    );
+    assert_eq!(
+        started_at(&format!("% \r\n{notice}% \r\n{notice}% echo hi\r\n")),
+        at(5, 0)
+    );
+    let right = "% ec                             12:00\r\n";
+    assert_eq!(
+        started_at(&format!(
+            "{right}{notice}% echo hi                        12:01\r\n"
+        )),
+        at(3, 0)
+    );
+}
+
+#[test]
+fn start_stays_when_the_prompt_was_not_redrawn() {
+    assert_eq!(started_at("% echo hi\r\n"), at(1, 0));
+    assert_eq!(started_at("% cat <<E\r\n% x\r\nE\r\n"), at(1, 0));
+    assert_eq!(started_at("\r\n% ls\r\nx\r\n"), at(1, 0));
+}
+
+#[test]
+fn prompt_of_another_shell_is_not_moved() {
+    let mut s = Screen::new(40, 10, CAP);
+    s.feed(b"\x1b]133;A;aid=1\x07% \r\nnotice\r\n% ls\r\n\x1b]133;C;aid=2\x07");
+    assert_eq!(last(&s).start, at(3, 0));
+}
+
 #[test]
 fn output_left_after_start_is_dropped() {
     let mut s = Screen::with_keep(40, 10, Some(0), 300);

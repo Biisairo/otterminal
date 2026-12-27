@@ -307,6 +307,12 @@ impl Marks {
         }
     }
 
+    pub(crate) fn prompt_of_start(&self, body: &str) -> Option<Spot> {
+        let p = parse(body).filter(|p| p.signal == Signal::Start)?;
+        let (aid, at) = self.prompt.as_ref()?;
+        at.filter(|_| *aid == p.aid)
+    }
+
     pub(crate) fn redraw_prompt_at(&mut self, to: Spot) {
         if let Some((_, at)) = &mut self.prompt {
             *at = Some(to);
