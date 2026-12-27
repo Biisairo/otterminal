@@ -146,6 +146,8 @@
 /* 브라우저 기본 스핀 버튼은 앱의 입력칸 모양과 맞지 않아 숨긴다. 키보드 ↑↓ 는 그대로다. */
 .ds-num{appearance:textfield;-moz-appearance:textfield}
 .ds-num::-webkit-inner-spin-button,.ds-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ds-row>.set-note{flex:0 1 auto;color:var(--text-hint);font-size:var(--fs-sm)}
+.ds-row>.set-note:empty{margin-left:calc(-1*var(--sp-6))}
 .ds-num:focus,.ds-text:focus{border-color:var(--accent)}
 .ds-num:focus-visible,.ds-text:focus-visible{outline:1px solid var(--focus-ring);outline-offset:1px}
 .ds-hint{color:var(--text-hint);font-size:var(--fs-sm);line-height:1.5;margin-top:var(--sp-3)}
@@ -306,6 +308,7 @@ body.mobile .ds-range input[type=range]{height:var(--touch-min)}
 .fnt-item{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);padding:var(--sp-2) var(--sp-4);cursor:pointer;
   color:var(--text);font-size:var(--fs-md)}
 .fnt-item:hover,.fnt-item.fnt-sel{background:color-mix(in srgb, var(--text) 10%, transparent)}
+.fnt-item[aria-selected=true] .fnt-name{color:var(--accent-text)}
 .fnt-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fnt-mono{flex:none;font-size:var(--fs-sm);color:var(--accent-text)}
 .fnt-empty{padding:var(--sp-2) var(--sp-4);color:var(--text-hint);font-size:var(--fs-md)}

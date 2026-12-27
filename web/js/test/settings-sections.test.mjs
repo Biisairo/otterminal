@@ -112,7 +112,7 @@ test('TC-FES-2: check 행은 바꾸면 set(this=app) → after → 곧바로 저
   assert.equal(self, app);
 });
 
-test('TC-FES-2: number 행은 input 에 자른 값으로 set → after → 미룬 저장, blur 에 쓰이는 값으로 고치고 곧바로 저장', () => {
+test('TC-FES-2: number 행은 change 에 자른 값으로 set → after → 곧바로 저장하고, 치는 동안에는 아무것도 하지 않는다 (FR-UQF-129·144)', () => {
   const log = [];
   const num = elem('ds-n');
   let cur = 7;
@@ -123,9 +123,34 @@ test('TC-FES-2: number 행은 input 에 자른 값으로 set → after → 미�
   num.value = '99';
   num.fire('input');
   assert.equal(num.value, '99', '입력 중에는 입력란의 글자를 고치지 않는다');
-  num.fire('blur');
+  assert.deepEqual(log, []);
+  num.fire('change');
   assert.equal(num.value, '20');
-  assert.deepEqual(log, ['set:20', 'after', 'soon:ds-n', 'now:ds-n']);
+  assert.deepEqual(log, ['set:20', 'after', 'now:ds-n']);
+  num.value = '3';
+  num.fire('blur');
+  assert.equal(num.value, '20', '확정하지 않은 글자는 쓰이는 값으로 돌아간다');
+  assert.equal(log.length, 3);
+});
+
+test('TC-FES-2: confirm 이 있는 number 행은 거절되면 값도 저장도 바꾸지 않는다 (FR-UQF-129)', async () => {
+  const log = [];
+  const num = elem('ds-n');
+  let cur = 7, answer;
+  const access = { n: { get: () => cur, set(v) { cur = v; log.push('set:' + v) } } };
+  const { ctx } = setup(access, { 'ds-n': num });
+  const s = new ctx.SettingsSection(fakeApp(log), 'x');
+  const confirm = (to, from) => { log.push('ask:' + from + '>' + to); return to < from ? Promise.resolve(answer) : null };
+  new ctx.FormRow({ key: 'n', id: 'ds-n', kind: 'number', confirm }).bind(s);
+  const commit = async (v) => { num.value = v; num.fire('change'); await new Promise((r) => setImmediate(r)) };
+  answer = false;
+  await commit('3');
+  assert.equal(num.value, '7');
+  answer = true;
+  await commit('3');
+  assert.equal(num.value, '3');
+  await commit('9');
+  assert.deepEqual(log, ['ask:7>3', 'ask:7>3', 'set:3', 'now:ds-n', 'ask:3>9', 'set:9', 'now:ds-n']);
 });
 
 test('TC-FES-2: paint 는 get 값(없으면 기본값)을 칠하고, guard 행만 포커스를 쥔 입력란을 건너뛴다', () => {

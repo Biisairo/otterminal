@@ -23,6 +23,7 @@ I18N.register('ko', {
   'acl.self_addrs': '이 서버의 주소: {addrs}',
 
   // ── font ──
+  'font.bad_name': '글꼴 이름에는 따옴표·쉼표·세미콜론·역슬래시·괄호({ } < >)를 쓸 수 없습니다. 글꼴은 바뀌지 않았습니다.',
   'font.list_empty': '맞는 글꼴이 없습니다',
   'font.mono': '고정폭',
 
@@ -63,6 +64,10 @@ I18N.register('ko', {
   'settings.search_reading': '{name} · 읽는 중…',
   'settings.unsaved': '저장하지 않은 수정이 있습니다',
   'settings.notify_denied': '브라우저가 이 주소의 알림을 차단했습니다. 주소창 왼쪽의 사이트 설정에서 알림을 허용한 뒤 다시 켜세요.',
+  'settings.clamped': '{min}~{max} 사이로 맞췄습니다',
+  'settings.history_cut': '서버 기록을 터미널마다 {from}줄에서 {to}줄로 줄입니다. 열린 터미널 모두에서 {to}줄을 넘는 오래된 출력이 지워지고, 되돌릴 수 없습니다.',
+  'settings.history_cut_ok': '줄이기',
+  'settings.history_cut_tip': '넘는 기록을 지우고 줄입니다',
   'settings.modified': '수정됨',
   'settings.reset_default': '기본값으로',
   'html.profile_fp_copied': '복사했습니다',
@@ -173,6 +178,15 @@ I18N.register('ko', {
   'keys.group_split': '분할',
   'keys.group_tab': '탭',
   'keys.group_window': '창',
+  'keys.assign_anyway': '그래도 배정',
+  'keys.assign_tip': '이 키를 이 동작에 배정합니다',
+  'keys.clear': '이 단축키 해제하기',
+  'keys.need_mod': 'F1~F12 가 아닌 키는 Ctrl·Alt·Cmd(Meta) 가운데 하나와 함께 눌러야 합니다. 그만두려면 Esc 를 누르세요.',
+  'keys.overlap': '같은 키를 쓰는 동작: {names}. 하나만 동작합니다.',
+  'keys.replace': '바꾸기',
+  'keys.taken': '{key} {은는} 이미 쓰는 키입니다: {names}. 바꾸면 그 단축키는 해제되고 이 키는 "{action}" 에 배정됩니다.',
+  'keys.warn_browser': '브라우저 탭에서는 브라우저가 이 키를 먼저 가져가 동작하지 않을 수 있습니다.',
+  'keys.warn_term': '터미널 프로그램이 쓰는 키입니다(예: Ctrl+C 는 실행 중단). 배정하면 터미널로 가지 않습니다.',
   'keys.press_key': '키를 누르세요...',
   'keys.group_pane': '분할 칸',
 

@@ -22,6 +22,7 @@ I18N.register('en', {
   'acl.self_addrs': 'Addresses of this server: {addrs}',
 
   // ── font ──
+  'font.bad_name': 'A font name cannot contain quotes, commas, semicolons, backslashes or brackets ({ } < >). The font was not changed.',
   'font.list_empty': 'No matching fonts',
   'font.mono': 'Monospace',
 
@@ -62,6 +63,10 @@ I18N.register('en', {
   'settings.search_reading': '{name} · Reading…',
   'settings.unsaved': 'Has unsaved changes',
   'settings.notify_denied': 'The browser blocks notifications for this address. Allow notifications in the site settings next to the address bar, then turn this on again.',
+  'settings.clamped': 'Adjusted to fit {min}–{max}',
+  'settings.history_cut': 'Lowers the server history of each terminal from {from} to {to} lines. In every open terminal, older output beyond {to} lines is deleted and cannot be restored.',
+  'settings.history_cut_ok': 'Lower',
+  'settings.history_cut_tip': 'Delete the lines beyond the limit and lower it',
   'settings.modified': 'Modified',
   'settings.reset_default': 'Reset to default',
   'html.profile_fp_copied': 'Copied',
@@ -172,6 +177,15 @@ I18N.register('en', {
   'keys.group_split': 'Split',
   'keys.group_tab': 'Tabs',
   'keys.group_window': 'Windows',
+  'keys.assign_anyway': 'Assign anyway',
+  'keys.assign_tip': 'Assign this key to this action',
+  'keys.clear': 'Remove this shortcut',
+  'keys.need_mod': 'Keys other than F1–F12 must be pressed together with Ctrl, Alt or Cmd (Meta). Press Esc to stop.',
+  'keys.overlap': 'Same key as: {names}. Only one of them works.',
+  'keys.replace': 'Replace',
+  'keys.taken': '{key} is already used by: {names}. Replacing removes that shortcut and assigns the key to "{action}".',
+  'keys.warn_browser': 'In a browser tab the browser may take this key first, so it may not work.',
+  'keys.warn_term': 'Terminal programs use this key (for example, Ctrl+C interrupts). Once assigned, it no longer reaches the terminal.',
   'keys.press_key': 'Press a key...',
   'keys.group_pane': 'Pane',
 
