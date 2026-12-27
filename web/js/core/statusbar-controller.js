@@ -46,14 +46,17 @@ class StatusBarController extends Controller {
     const bus=this.app.bus;
     if(bus&&!this._statsWired){
       this._statsWired=true;
-      bus.subscribe('chan:open',()=>{ if(!this._statsSub) this._statsSubscribe() },{owner:'statusbar'});
-      bus.subscribe('chan:lost',()=>{ this.app._latency=null; this.updateStatusBar() },{owner:'statusbar'});
+      bus.subscribe('chan:open',()=>{ this._connBand(false); if(!this._statsSub) this._statsSubscribe() },{owner:'statusbar'});
+      bus.subscribe('chan:lost',()=>{ this._connBand(true); this.app._latency=null; this.updateStatusBar() },{owner:'statusbar'});
       bus.subscribe('chan:pong',a=>{ this.app._latency=a.latency; this.updateStatusBar() },{owner:'statusbar'});
       bus.subscribe('life:hidden',()=>this._statsUnsub(),{owner:'statusbar'});
       bus.subscribe('life:visible',()=>{ if(!this._statsSub) this._statsSubscribe() },{owner:'statusbar'});
     }
     this._statsUnsub();
     this._statsSubscribe();
+  }
+  _connBand(lost){
+    document.getElementById('conn-band').hidden=!lost;
   }
   _statsSubscribe(){
     const ch=this.app.channel;

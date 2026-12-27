@@ -85,6 +85,8 @@
    없는 상자라 안쪽 여백만 자기 것이다 (FR-TOK-43). */
 .confirm-box{padding:20px var(--sp-8);min-width:280px}
 .confirm-msg{color:var(--text-bright);font-size:var(--fs-lg);margin-bottom:var(--sp-7);line-height:1.5}
+.confirm-tools{margin:var(--sp-4) 0;padding-left:var(--sp-6);font-size:var(--fs-md);overflow-wrap:anywhere}
+.confirm-loss{font-size:var(--fs-md);color:var(--text-muted)}
 /* 알림 본문은 런타임이 낸 오류를 그대로 싣는다 — 길고 개행이 있다. 자르면
    원인이 잘리므로 스크롤시킨다. */
 .notify-msg{max-height:40vh;overflow:auto;white-space:pre-wrap;text-align:left}

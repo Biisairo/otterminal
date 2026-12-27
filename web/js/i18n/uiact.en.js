@@ -4,6 +4,9 @@
  * `ko` 조각과 키 집합이 같다(`scripts/check-i18n.mjs`).
  */
 I18N.register('en', {
+  'close.todo_left': '{n} to-dos left',
+  'close.more': 'and {n} more',
+  'close.loss': 'Closing ends {n} running. Send to background to keep them running.',
   // ── attn ──
   'attn.clear_all': 'Clear all',
   'attn.reason_idle': 'Stalled',

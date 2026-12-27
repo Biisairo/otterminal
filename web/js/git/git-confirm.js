@@ -206,8 +206,8 @@ class GitConfirm extends GitModalBase {
         // 실행 버튼이 목록과 분리된 별도 행이다 (FR-GIT-94·177).
         '<div class="gc-actions">'+
           '<span class="gc-progress"></span>'+
-          '<button type="button" class="ui-btn ui-btn-primary gc-cancel"></button>'+
-          '<button type="button" class="ui-btn ui-btn-danger gc-go"></button>'+
+          '<button type="button" class="ui-btn gc-cancel"></button>'+
+          '<button type="button" class="ui-btn ui-btn-danger ui-btn-default gc-go"></button>'+
         '</div>'+
       '</div>';
     document.body.appendChild(ov);

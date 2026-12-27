@@ -16,6 +16,7 @@ function el(dataset) {
   return {
     dataset, textContent: '', attrs,
     setAttribute(k, v) { attrs[k] = v },
+    hasAttribute(k) { return k in attrs },
     getAttribute(k) { return attrs[k] === undefined ? null : attrs[k] },
   };
 }

@@ -174,6 +174,13 @@ class Channel {
     this.connect();
   }
 
+  probe(){
+    if(!this._ready) return;
+    const seen=this._seen;
+    this._ping();
+    this._t.after(CHAN_PROBE_MS,()=>{ if(this._ready&&this._seen===seen) this._lost() },{owner:'channel',label:'chan-probe'});
+  }
+
   // 숨은 동안 건 긴 주기가 보일 때 끝날 수 있다 — 침묵은 건 주기로 잰다.
   _silent(){ return Date.now()-this._seen>Math.max(this._armedMs,this._interval())*2+CHAN_SILENCE_GRACE_MS }
 

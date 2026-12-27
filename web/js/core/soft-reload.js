@@ -116,7 +116,7 @@ class SoftReload extends Controller {
     if(!b) return;
     b.classList.toggle('busy',!!busy);
     b.disabled=!!busy;
-    b.title=busy?RELOAD_BUSY_TITLE:RELOAD_TITLE;
+    I18N.title(b,busy?RELOAD_BUSY_TITLE:RELOAD_TITLE);
   }
 
   /**
@@ -131,7 +131,7 @@ class SoftReload extends Controller {
   _initSoftReload(){
     const b=document.getElementById(RELOAD_BTN_ID);
     if(!b) return;
-    b.title=RELOAD_TITLE;
+    I18N.title(b,RELOAD_TITLE);
     b.addEventListener('click',()=>this.softReload());
   }
 }

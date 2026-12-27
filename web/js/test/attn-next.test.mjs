@@ -8,7 +8,7 @@ function rig() {
   const ctx = load([...BASE, 'core/attn-center.js', 'core/attn-controller.js', 'core/attn-next.js'], {
     expose: ['AttnController'],
     globals: {
-      App: function App() {}, TIMERS: { disposeOwner() {} }, Screens: { register() {}, call() {} },
+      App: function App() {}, TIMERS: { disposeOwner() {} }, Screens: { register() {}, call() {} }, Toast: { show: (m) => toasts.push(m) },
       t: (k) => k, tabName: (tab) => tab.name, ATTN_DETAIL_VIEW_MAX: 200, MS_PER_SEC: 1000,
       AttnClaim: function AttnClaim() {}, ErrorLog: { quiet: (_k, fn) => fn() },
       Notification: Object.assign(function Notification(_title, opts) { notes.push(opts.body); this.close = () => {} }, { permission: 'granted' }),
@@ -20,7 +20,7 @@ function rig() {
   a._activity = new Map();
   a.attnDesktop = true;
   a.attnDetail = true;
-  a.tool = { _notify: (m) => toasts.push(m), life: { findToolLocation: () => ({ win: { name: 'w' }, tab: { name: 't' } }) } };
+  a.tool = { life: { findToolLocation: () => ({ win: { name: 'w' }, tab: { name: 't' } }) } };
   a.attn = new ctx.AttnController(a);
   a.attn._agFocusedTool = () => a.focusedTool || '';
   a.attn.jumpToTool = (id) => { jumps.push(id); a._attn.delete(id) };

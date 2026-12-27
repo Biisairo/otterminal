@@ -111,7 +111,7 @@ test('TC-FR3-31: force 면 편집 확인을 묻지 않는다', async () => {
 test('TC-FR3-31: 프로세스 확인 — 취소면 도구도 창도 그대로다', async () => {
   const { h, ctl } = setup({ busy: ['a2'], procAns: null });
   await ctl.delWindow('A');
-  assert.deepEqual(h.log, ['_edWinDirty:A', '_toolsBusy:a1,a2', '_confirmClose:core.q_close_window:bgBtn,bgLabel']);
+  assert.deepEqual(h.log, ['_edWinDirty:A', '_toolsBusy:a1,a2', '_confirmClose:core.q_close_window:bgBtn,bgLabel,tools']);
   assert.equal(h.ws.windows.length, 3);
 });
 

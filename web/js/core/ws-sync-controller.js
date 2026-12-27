@@ -112,6 +112,9 @@ class WsSyncController extends Controller {
       {pingMs:()=>statsInterval, client:()=>this.app.clientId});
     ch.on('cmd',m=>bus.route(m),{owner:'app'});
     bus.setWake(()=>ch.kick());
+    window.addEventListener('offline',()=>ch.probe());
+    window.addEventListener('online',()=>ch.kick());
+    document.getElementById('conn-retry')?.addEventListener('click',()=>ch.kick());
     ch.connect();
     this.app.git.topics.bind(ch);
     TERM_MUX.attach(ch);

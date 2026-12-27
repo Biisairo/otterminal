@@ -24,7 +24,7 @@ class ShortcutsSection extends SettingsSection {
       // 같은 그룹에 두되 라벨이 그 차이를 말한다.
       {label:t('keys.group_split'),keys:['splitH','splitV','slotAdd','slotRemove','slotPrev','slotNext']},
       // PANEL_SHORTCUTS_SRS FR-PSC-5: 작업 패널의 진입점.
-      {label:t('keys.group_panel'),keys:['bgToggle','agentsToggle','sidebarToggle','attnNext']},
+      {label:t('keys.group_panel'),keys:['bgToggle','agentsToggle','sidebarToggle','panelFocus','attnNext']},
       {label:t('keys.group_term'),keys:['cmdPrev','cmdNext']},
       {label:t('keys.group_reload'),keys:['softReload']},
       {label:t('keys.group_help'),keys:['shortcutsHelp','commandPalette']},

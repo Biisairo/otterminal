@@ -142,7 +142,7 @@ class LayoutTabOps extends Controller {
     if(!tab.toolId || opts.keepTool || opts.force) return opts;
     return (async()=>{
       if(!await this.app.tool._isToolBusy(tab.toolId)) return opts;
-      const r=await this.app.tool._confirmClose(t('core.q_close_tab'),{bgBtn:toolBackgroundCapable(tab.type)});
+      const r=await this.app.tool._confirmClose(t('core.q_close_tab'),{bgBtn:toolBackgroundCapable(tab.type),tools:[tab.toolId]});
       if(!r) return null;
       return r==='background'?{...opts,keepTool:true}:opts;
     })();

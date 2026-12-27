@@ -87,6 +87,7 @@ class KitModal extends Dialog {
       }));
     }
     const defBtn=def||primary||last;
+    if(defBtn) defBtn.classList.add('ui-btn-default');
     // 어느 버튼에 포커스를 주는지는 여기가 정한다(위 FR-PDA-1·11). 주는 방법은 트랩·복귀와 한 벌이다(FR-A11Y-18).
     this._attach({
       labelledBy:s.labelledBy||titleEl,label:s.label||s.title||'',returnTo:s.returnTo,focus:s.focus||defBtn,

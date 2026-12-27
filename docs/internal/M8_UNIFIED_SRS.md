@@ -414,7 +414,7 @@ terminal_slash_commands/messaging_socket_path` · `result.terminal_reason/stop_r
 | 전환 | 설정을 저장하면 `localStorage['otter.locale']` 에 비추고 **페이지를 다시 연다** (D-B-1) |
 | 범위 밖 | CLI 출력(`otterctl`·`otterminal`) · 서버 로그 · `SETTINGS_SCHEMA` 의 `where`(문서 필드, Go 가 같은 바이트를 읽는다) · e2e·단위 테스트의 문자열 |
 | 서버 오류 | 본문은 **바뀌지 않는다**(D-ERR-2). `X-Error-Code` 가 문장의 열쇠이고 문장은 프론트 카탈로그(`err.<code>`)가 든다 (FR-B-8 정정) |
-| 툴팁 | FR-TIP-2(`title` 은 영어)는 **ko 카탈로그의 데이터**로 유지된다 — 규약을 바꾸는 것은 카탈로그 diff 한 번이다 |
+| 툴팁 | FR-TIP-2(`title` 은 영어)는 **ko 카탈로그의 데이터**로 유지된다 — 규약을 바꾸는 것은 카탈로그 diff 한 번이다. 앱 단추의 툴팁은 화면 언어이고(FR-UXC-32) 접근 이름도 같은 값이다(FR-UQF-234) |
 
 **키 규약 (FR-B-2)**
 

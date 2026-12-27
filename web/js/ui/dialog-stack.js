@@ -38,6 +38,10 @@ class DialogStack {
     });
   }
 
+  static active() {
+    return DialogStack.stack.some((d) => d.box.isConnected);
+  }
+
   static onKey(e) {
     if (e.key !== 'Tab') return;
     const st = DialogStack.stack;
