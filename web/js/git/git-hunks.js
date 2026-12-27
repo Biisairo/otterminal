@@ -74,7 +74,7 @@ class GitHunks extends GitPart {
     if(!r.ok||!d||q.repo!==f.repo||q.axis!==f.axis||q.path!==f.path){
       this.p._hunks={err:GIT_HUNK_LOAD_FAIL}; this.p.changes._paint(); return;
     }
-    this.p._hunks={diffId:d.diffId||'',list:d.hunks||[],note:d.note||''};
+    this.p._hunks={diffId:d.diffId||'',list:d.hunks||[],note:d.note||'',mode:d.mode?t('git.diff_mode_note',d.mode):''};
     this.p.changes._paint();
   }
 
@@ -87,6 +87,7 @@ class GitHunks extends GitPart {
     const h=this.p._hunks;
     if(!h) return GIT_HUNK_LOADING;
     if(h.err) return h.err;
+    if(h.mode) return h.mode;
     if(!h.list.length) return h.note||GIT_HUNK_NONE;
     return '';
   }

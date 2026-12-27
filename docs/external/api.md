@@ -365,7 +365,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 |---|---|---|
 | POST | `/api/git/stage` · `/api/git/unstage` | 스테이지에 올리고 내린다. stage 하려는 경로가 모두 서브모듈 안에서만 바뀐 서브모듈이면 담을 것이 없으므로 실행하지 않고 409 `submodule_inner_only` 로 답한다(다른 경로가 섞이면 실행한다) |
 | POST | `/api/git/patch` | **부분 스테이징.** 화면이 본 내용과 디스크가 어긋나면 거절한다 |
-| GET | `/api/git/hunks` | 변경 덩어리 목록 |
+| GET | `/api/git/hunks` | 변경 덩어리 목록. 파일 모드가 바뀌었으면 `mode`(`from`·`to`)가 함께 온다 |
 | POST | `/api/git/discard` | 변경을 버린다 |
 | POST | `/api/git/commit` | 커밋 — **작업**이다: `{job}` 을 돌려주고 oid·undoToken·실행 후 status 는 끝난 작업의 `result` 에 온다 |
 | POST | `/api/git/undo-last` | 마지막 커밋 되돌리기 (창이 지나면 `undo_expired`, 그 사이 HEAD 가 바뀌었으면 `stale_observation` 으로 거절 — 토큰은 남는다) |

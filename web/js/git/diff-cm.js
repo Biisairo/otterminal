@@ -8,6 +8,16 @@
  *   gitDiffCursorHost   git-hunks.js 가 편집기에 닿는 유일한 자리
  */
 
+function gitEolOf(text){
+  const all=(text||'').split('\n').length-1, crlf=(text||'').split('\r\n').length-1;
+  return !all?'':!crlf?'LF':crlf===all?'CRLF':t('git.eol_mixed');
+}
+
+function gitEolNote(a,b){
+  const from=gitEolOf(a), to=gitEolOf(b);
+  return from&&to&&from!==to?t('git.diff_eol_note',{from,to}):'';
+}
+
 // 줄 번호(1-기반) → 그 줄의 시작 offset. 줄 수를 넘으면 문서 끝이다.
 function gitDiffLineStarts(text) {
   const starts = [0];

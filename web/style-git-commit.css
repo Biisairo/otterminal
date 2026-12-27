@@ -312,10 +312,6 @@
 /* UX_AUDIT_FIX_SRS FR-UXF-5: 폐기는 되돌릴 수 없다 — 늘 흐린 위험색이고 앞 단추와 간격을 둔다 (이전: hover 에서만 위험색, 간격 없음). */
 .git-file-acts>[data-act="discard"]{color:var(--danger-text);margin-left:var(--ui-gap)}
 .git-file-acts>[data-act="discard"]:hover{color:var(--danger-text);background:var(--attn-subtle)}
-/* `ours`·`theirs` 는 글자다 (FR-GLY-8) — 정사각에 갇히지 않는다. */
-/* `ours`·`theirs` 는 글자다 (FR-GLY-8) — 정사각에 갇히지 않는다. 겹이 사이드를
-   넘지 않도록 좁은 폭에서는 줄어든다: 읽기 어려워지는 것이 닿지 못하는 것보다 낫다. */
-.git-act-word{padding:0 var(--sp-3);font-size:var(--fs-sm);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* 요구 ③/⑤: 아이콘이 상자를 꽉 채운다. 눈금은 히트 영역에서 파생한다
    (FR-GLY-5) — 자리마다 px 를 적지 않는다. */
 .git-group-bulk>.ui-icon{

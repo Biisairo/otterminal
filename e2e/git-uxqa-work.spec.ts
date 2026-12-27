@@ -1,10 +1,10 @@
 import { execFileSync } from 'child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, openGit as fxOpenGit, openGitTab, rmTree } from './fixtures';
+import { test, expect, waitForInit, openGit as fxOpenGit, openGitTab, openSideMenu, rmTree } from './fixtures';
 import { TMP, realPath, cssPath } from './osenv';
 
 const dirs: string[] = [];
@@ -396,4 +396,158 @@ test('UQF-96: 명령이 없는 확인창에는 복구 수단 칸과 복사 단�
   await expect(confirmBox(page).locator('.gc-copy-hint')).toBeHidden();
   await expect(confirmBox(page).locator('.gc-hint-label')).toBeHidden();
   await expect(confirmBox(page).locator('.gc-hint-cmd')).toBeHidden();
+});
+
+const diffEl = (page: Page, sel: string) => page.locator(`#area .ed-area .git-view.git-diff ${sel}`);
+
+async function openRow(page: Page, group: string, path: string) {
+  await row(page, group, path).click({ timeout: 15000 });
+  await expect(diffEl(page, '.git-diff-path')).toHaveText(path, { timeout: 15000 });
+}
+
+async function bulk(page: Page, group: string, act: string) {
+  const head = changes(page).locator(`.git-group[data-group="${group}"]`);
+  await head.locator(`.git-group-bulk[data-act="${act}"]`).click({ timeout: 15000 });
+}
+
+test.describe('FR-UQF-75 — 충돌 행', () => {
+  test('UQF-75: 기본 폭에서 이름이 보이고 행 가운데를 누르면 Diff 가 열린다', async ({ page }) => {
+    const repo = conflictedMerge('75');
+    await open(page, repo);
+    const r = row(page, 'conflicts', 'f.txt');
+    await expect(r).toBeVisible({ timeout: 15000 });
+    await r.hover();
+    const box = (await r.boundingBox())!;
+    const name = (await r.locator('.git-file-path-name').boundingBox())!;
+    const acts = (await r.locator('.git-file-act').first().boundingBox())!;
+    expect(name.width).toBeGreaterThan(20);
+    expect(name.x + name.width).toBeLessThanOrEqual(acts.x);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(diffEl(page, '.git-diff-path')).toHaveText('f.txt', { timeout: 15000 });
+    await expect(confirmBox(page)).toHaveCount(0);
+  });
+
+  test('UQF-75: Ours·Theirs 는 … 메뉴에 있고 뜻을 말한다', async ({ page }) => {
+    const repo = conflictedMerge('75m');
+    await open(page, repo);
+    await openSideMenu(page, row(page, 'conflicts', 'f.txt'));
+    const item = (id: string) => page.locator(`.git-side-menu .ui-menu-item[data-id="${id}"]`);
+    await expect(item('ours')).toHaveAttribute('title', /ours/);
+    await expect(item('theirs')).toHaveAttribute('title', /theirs/);
+    await item('theirs').click();
+    await confirmBox(page).locator('.gc-go').click();
+    await expect.poll(() => readFileSync(join(repo, 'f.txt'), 'utf8'), { timeout: 15000 }).toBe('side\n');
+  });
+});
+
+test.describe('FR-UQF-80 — 돌아온 경로의 Diff', () => {
+  test('UQF-80: 이름 변경을 스테이지했다 풀면 원본의 Diff 가 다시 보인다', async ({ page }) => {
+    const repo = repoWith('80', Array.from({ length: 20 }, (_, i) => 'line ' + i).join('\n') + '\n');
+    renameSync(join(repo, 'f.txt'), join(repo, 'g.txt'));
+    await open(page, repo);
+    await openRow(page, 'working', 'f.txt');
+    await expect(diffEl(page, '.git-diff-cm')).toBeVisible({ timeout: 15000 });
+    await bulk(page, 'working', 'stage');
+    await expect(row(page, 'staged', 'g.txt')).toBeVisible({ timeout: 15000 });
+    await expect(diffEl(page, '.git-diff-note')).toContainText('파일을 찾을 수 없습니다', { timeout: 15000 });
+    await bulk(page, 'staged', 'unstage');
+    await expect(row(page, 'working', 'f.txt')).toBeVisible({ timeout: 15000 });
+    await expect(diffEl(page, '.git-diff-cm')).toBeVisible({ timeout: 10000 });
+    await expect(diffEl(page, '.git-diff-note')).not.toContainText('파일을 찾을 수 없습니다');
+  });
+
+  test('UQF-80: 거부된 Diff 의 행을 다시 누르면 다시 받는다', async ({ page }) => {
+    const repo = repoWith('80r');
+    writeFileSync(join(repo, 'f.txt'), Buffer.from([0, 1, 2, 0, 3]));
+    await open(page, repo);
+    await openRow(page, 'working', 'f.txt');
+    await expect(diffEl(page, '.git-diff-note')).toContainText('바이너리', { timeout: 15000 });
+    put(repo, 'f.txt', 'y\n');
+    await row(page, 'working', 'f.txt').click();
+    await expect(diffEl(page, '.git-diff-cm')).toBeVisible({ timeout: 10000 });
+  });
+});
+
+test.describe('FR-UQF-81 — 스테이지한 파일의 Diff', () => {
+  test('UQF-81: 스테이지됐다고 말하고 그 Diff 로 간다', async ({ page }) => {
+    const repo = repoWith('81');
+    put(repo, 'f.txt', 'x\n');
+    await open(page, repo);
+    await openRow(page, 'working', 'f.txt');
+    await expect(diffEl(page, '.git-diff-staged-go')).toBeHidden();
+    await bulk(page, 'working', 'stage');
+    await expect(diffEl(page, '.git-diff-gone')).toHaveText('스테이지됐습니다', { timeout: 15000 });
+    const before = await diffEl(page, '.git-diff-axis').textContent();
+    await diffEl(page, '.git-diff-staged-go').click();
+    await expect(diffEl(page, '.git-diff-axis')).not.toHaveText(before!, { timeout: 10000 });
+    await expect(diffEl(page, '.git-diff-gone')).not.toHaveClass(/vis/);
+    await expect(diffEl(page, '.git-diff-path')).toHaveText('f.txt');
+    git(repo, 'commit', '-qm', 'c');
+    await expect(diffEl(page, '.git-diff-gone')).toHaveText('변경이 없습니다 — 커밋됐거나 되돌려졌습니다', { timeout: 15000 });
+    await expect(diffEl(page, '.git-diff-staged-go')).toBeHidden();
+  });
+});
+
+test.describe('FR-UQF-82 — 글이 같은 변경', () => {
+  for (const [name, from, to, text] of [
+    ['CRLF 로', 'a\nb\n', 'a\r\nb\r\n', '줄 끝이 바뀌었습니다 — LF → CRLF'],
+    ['LF 로', 'a\r\nb\r\n', 'a\nb\n', '줄 끝이 바뀌었습니다 — CRLF → LF'],
+    ['섞이게', 'a\nb\n', 'a\r\nb\n', '줄 끝이 바뀌었습니다 — LF → LF·CRLF 섞임'],
+  ]) {
+    test(`UQF-82: 줄 끝이 바뀌면 말한다 — ${name}`, async ({ page }) => {
+      const repo = repoWith('82', from);
+      git(repo, 'config', 'core.autocrlf', 'false');
+      put(repo, 'f.txt', to);
+      await open(page, repo);
+      await openRow(page, 'working', 'f.txt');
+      await expect(diffEl(page, '.git-diff-note')).toContainText(text, { timeout: 15000 });
+    });
+  }
+
+  test('UQF-82: 줄 끝이 그대로면 말하지 않는다', async ({ page }) => {
+    const repo = repoWith('82n', 'a\r\nb\r\n');
+    git(repo, 'config', 'core.autocrlf', 'false');
+    put(repo, 'f.txt', 'a\r\nc\r\n');
+    await open(page, repo);
+    await openRow(page, 'working', 'f.txt');
+    await expect(diffEl(page, '.git-diff-side-mod .cm-changedLine').first()).toBeVisible({ timeout: 15000 });
+    await expect(diffEl(page, '.git-diff-note')).not.toContainText('줄 끝');
+  });
+
+  test('UQF-82: 실행 권한만 바뀌면 모드를 말한다', async ({ page }) => {
+    const repo = repoWith('82x');
+    git(repo, 'config', 'core.fileMode', 'true');
+    chmodSync(join(repo, 'f.txt'), 0o755);
+    await open(page, repo);
+    await openRow(page, 'working', 'f.txt');
+    await expect(diffEl(page, '.git-diff-hunk-note')).toHaveText('파일 모드가 바뀌었습니다 — 100644 → 100755', { timeout: 15000 });
+  });
+});
+
+test.describe('FR-UQF-84 — 충돌 표식', () => {
+  async function resolve(page: Page, path: string) {
+    const r = row(page, 'conflicts', path);
+    await r.hover();
+    await r.locator('.git-file-act[data-act="stage"]').click();
+    await expect(confirmBox(page)).toBeVisible({ timeout: 10000 });
+  }
+
+  test('UQF-84: 표식이 남은 파일은 줄 번호와 함께 경고한다', async ({ page }) => {
+    const repo = conflictedMerge('84');
+    await open(page, repo);
+    await expect(row(page, 'conflicts', 'f.txt')).toBeVisible({ timeout: 15000 });
+    await resolve(page, 'f.txt');
+    await expect(confirmBox(page)).toContainText('충돌 표식이 남아 있습니다');
+    await expect(confirmBox(page).locator('.gc-target')).toHaveText('f.txt — 1, 5번째 줄');
+  });
+
+  test('UQF-84: 표식을 지운 파일은 경고하지 않는다', async ({ page }) => {
+    const repo = conflictedMerge('84c');
+    put(repo, 'f.txt', '제목\n=======\n본문\n');
+    await open(page, repo);
+    await expect(row(page, 'conflicts', 'f.txt')).toBeVisible({ timeout: 15000 });
+    await resolve(page, 'f.txt');
+    await expect(confirmBox(page)).not.toContainText('충돌 표식이 남아 있습니다');
+    await expect(confirmBox(page).locator('.gc-target')).toHaveText('f.txt');
+  });
 });

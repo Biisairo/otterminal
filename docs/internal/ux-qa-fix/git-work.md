@@ -11,16 +11,16 @@
 | FR-UQF-72 | F-git-work-04 | S2 | `#` 으로 시작하는 커밋 메시지 줄이 조용히 사라진다 | 입력칸에서 온 메시지는 `--cleanup=whitespace` 로 보낸다. commit.template 을 쓸 때만 strip 을 쓴다 | `write/src/tests/commit.rs` · `git-uxqa-work.spec.ts` UQF-72 2건 | 완료 |
 | FR-UQF-73 | F-git-work-05 | S3 | 머지 충돌을 다 해결해도 직접 쓴 메시지로 커밋할 수 없고, Continue 는 그 메시지를 버린다 | 충돌이 0 이면 머지의 Commit 을 열거나, Continue 가 입력칸의 메시지를 쓴다. 최소한 문구를 "Continue 를 누르세요" 로 고친다 | `gitapi/src/tests/write_ops.rs` commit_* · `git-uxqa-work.spec.ts` UQF-73 3건 | 완료 |
 | FR-UQF-74 | F-git-work-06 | S3 | 충돌이 남은 채 Continue 를 누르면 오류 글이 사이드를 채워 충돌 파일 목록이 사라진다 | 충돌이 남으면 Continue 를 끄고 툴팁으로 말한다. 목록에 최소 높이를 준다 | `git-uxqa-work.spec.ts` UQF-74 | 완료 |
-| FR-UQF-75 | F-git-work-07 | S3 | 기본 폭에서 충돌 행의 단추가 파일 이름을 덮고, 행 가운데를 누르면 `Theirs` 가 눌린다 | 충돌 행은 두 줄로 두거나 Ours·Theirs 를 `…` 메뉴로 옮긴다 | | 대기 |
+| FR-UQF-75 | F-git-work-07 | S3 | 기본 폭에서 충돌 행의 단추가 파일 이름을 덮고, 행 가운데를 누르면 `Theirs` 가 눌린다 | 충돌 행은 두 줄로 두거나 Ours·Theirs 를 `…` 메뉴로 옮긴다 | `git-parts-pure.test.mjs` _actCols · `git-uxqa-work.spec.ts` UQF-75 2건 · `git-changes.spec.ts` C12~C14 | 완료 |
 | FR-UQF-76 | F-git-work-08 | S3 | 실패 사유가 좁은 사이드 안에서 서너 번 되풀이된다 | 커밋 실패는 커밋 칸 한 자리에 요약하고 전문은 작업 카드에만 둔다 | `git-uxqa-work.spec.ts` UQF-76·77 | 완료 |
 | FR-UQF-77 | F-git-work-09 | S3 | 커밋에 성공해도 앞의 실패 안내가 남는다 | 성공 갈래에서 `_note=null` 로 비운다 | `git-uxqa-work.spec.ts` UQF-76·77 | 완료 |
 | FR-UQF-78 | F-git-work-10 | S3 | 저장소의 첫 커밋은 `되돌리기` 가 늘 실패한다 | 부모가 없으면 `git update-ref -d HEAD` 로 되돌리거나 토큰을 주지 않는다 | `write_ops.rs` undo_first_commit_* · `git-uxqa-work.spec.ts` UQF-78 | 완료 |
 | FR-UQF-79 | F-git-work-11 | S3 | amend 를 되돌리면 쓰던 초안이 amend 메시지로 덮인다 | amend 를 되돌리면 amend 를 다시 켜고 그 슬롯에 넣는다. 초안은 두 슬롯 규칙(F-7.2)대로 둔다 | `git-uxqa-work.spec.ts` UQF-79 | 완료 |
-| FR-UQF-80 | F-git-work-12 | S3 | 이름 변경을 스테이지했다 풀면 원본의 Diff 가 "파일을 찾을 수 없습니다" 에 멈춘다 | 상태에서 그 경로가 돌아오면 `_refused` 를 풀고, 같은 행을 다시 누르면 다시 받는다 | | 대기 |
-| FR-UQF-81 | F-git-work-13 | S3 | 파일을 스테이지하면 열린 Diff 가 "커밋됐거나 되돌려졌습니다" 라고 말한다 | 같은 경로가 스테이지됨 묶음에 있으면 "스테이지됐습니다" 와 그 Diff 로 가는 단추를 보인다 | | 대기 |
-| FR-UQF-82 | F-git-work-14 | S3 | 줄 끝만 바뀐 파일은 Diff 가 아무 말 없이 똑같은 두 판을 보인다 | 줄 끝과 파일 모드가 다르면 머리에 그 사실을 적는다 | | 대기 |
+| FR-UQF-80 | F-git-work-12 | S3 | 이름 변경을 스테이지했다 풀면 원본의 Diff 가 "파일을 찾을 수 없습니다" 에 멈춘다 | 상태에서 그 경로가 돌아오면 `_refused` 를 풀고, 같은 행을 다시 누르면 다시 받는다 | `git-uxqa-work.spec.ts` UQF-80 2건 | 완료 |
+| FR-UQF-81 | F-git-work-13 | S3 | 파일을 스테이지하면 열린 Diff 가 "커밋됐거나 되돌려졌습니다" 라고 말한다 | 같은 경로가 스테이지됨 묶음에 있으면 "스테이지됐습니다" 와 그 Diff 로 가는 단추를 보인다 | `git-uxqa-work.spec.ts` UQF-81 · `diff-no-change.spec.ts` TC-DNC-1 | 완료 |
+| FR-UQF-82 | F-git-work-14 | S3 | 줄 끝만 바뀐 파일은 Diff 가 아무 말 없이 똑같은 두 판을 보인다 | 줄 끝과 파일 모드가 다르면 머리에 그 사실을 적는다 | `query/src/tests/hunk_log.rs` hunks_report_mode_change · `git-parts-pure.test.mjs` gitEolNote · `git-uxqa-work.spec.ts` UQF-82 5건 | 완료 |
 | FR-UQF-83 | F-git-work-15 | S3 | 안쪽만 바뀐 서브모듈을 되돌리면 성공으로 끝나지만 아무 일도 일어나지 않는다 | 되돌리기도 `submodule_inner_only` 로 끄고 서버도 거절한다 | `write_ops.rs` discard_rejects_* · `git-stage-sub.test.mjs` · `git-uxqa-work.spec.ts` UQF-83 2건 | 완료 |
-| FR-UQF-84 | F-git-work-16 | S3 | 충돌 표식이 남은 파일을 경고 없이 해결됨으로 표시한다 | 표식이 있으면 확인창에 줄 번호와 함께 경고한다 | | 대기 |
+| FR-UQF-84 | F-git-work-16 | S3 | 충돌 표식이 남은 파일을 경고 없이 해결됨으로 표시한다 | 표식이 있으면 확인창에 줄 번호와 함께 경고한다 | `git-parts-pure.test.mjs` gitConflictMarkLines · `git-uxqa-work.spec.ts` UQF-84 2건 | 완료 |
 | FR-UQF-85 | F-git-work-17 | S3 | 변경 목록의 행을 키보드로 고르거나 열 수 없다 | 목록을 roving tabindex 로 만들고 ↑↓·Enter·Space 를 준다 | | 대기 |
 | FR-UQF-86 | F-mobile-07 (+F-git-work-20) | S3 | 커밋 옵션 `⋯` 상자가 바깥을 눌러도, Esc 로도 닫히지 않고 다른 대화상자 위에 뜬다 | 킷 메뉴와 같은 바깥 누르기·Esc 닫기를 붙인다 | `git-uxqa-work.spec.ts` UQF-86 | 완료 |
 | FR-UQF-87 | F-git-work-18 | S4 | 추적 중인 파일을 `.gitignore 에 추가` 하면 효과가 없는데 말하지 않는다 | 추적 파일이면 알리고 `git rm --cached` 를 안내하거나 항목을 끈다 | `git-uxqa-work.spec.ts` UQF-87 | 완료 |
@@ -62,3 +62,8 @@
 | FR-UQF-94 | 성공한 커밋의 카드가 닫을 때까지 남았다 | 성공한 커밋의 카드는 보이지 않는다. fetch·pull·push 의 카드는 그대로다 | 커밋에는 토스트가 있지만 원격 작업은 카드가 유일한 결과 표시다 |
 | FR-UQF-96 | 해소 명령의 값이 `"…"` 였고, 명령 없는 확인창에 빈 칸과 복사가 있었다 | 이름·메일 칸의 값으로 명령을 채우고, 채우기 전에는 복사를 끈다. 명령이 없으면 `복구 수단`·명령·복사를 숨긴다 | 그대로 실행하면 이름이 `…` 이 됐다 |
 | FR-UQF-97 | 깨끗한 저장소에 아무 말이 없었다 | 관측이 온 뒤 변경도 진행 중 작업도 없으면 "작업 트리가 깨끗합니다" 를 보인다 | 불러오는 중과 가른다 |
+| FR-UQF-75 | 충돌 행에 Ours·Theirs 글자 단추가 서서 이름을 덮었다 | 두 동작이 `…` 메뉴로 갔다. 단추는 다른 행처럼 아이콘 셋이고 같은 열에 선다 | 두 줄로 두어도 행 가운데가 단추에 닿는다. 메뉴는 덮어쓰기까지 한 번 더 누르게 한다 |
+| FR-UQF-80 | 서버가 거부한 Diff 는 다른 파일을 눌렀다 돌아와야 풀렸다 | 목록에서 사라졌던 경로가 돌아오면 다시 받는다. 같은 행을 다시 눌러도 다시 받는다 | 폴링이 거부된 대상을 되풀이해 묻지 않는 규칙(FR-GLV-6)은 그대로다 |
+| FR-UQF-81 | 스테이지한 파일도 "커밋됐거나 되돌려졌습니다" 라고 했다 | "스테이지됐습니다" 와 `스테이지된 Diff 보기` 단추를 보인다. 커밋·되돌리기의 문구는 그대로다 | 변경이 남아 있는 자리를 말한다 |
+| FR-UQF-82 | 줄 끝만, 또는 실행 권한만 바뀐 파일에 까닭을 말하지 않았다 | Diff 머리에 `줄 끝이 바뀌었습니다 — LF → CRLF`, `파일 모드가 바뀌었습니다 — 100644 → 100755` 를 적는다. `GET /api/git/hunks` 가 `mode`(`from`·`to`)를 준다 | 서버가 읽은 diff 머리말에 모드가 이미 있었지만 응답에 싣지 않았다. 커밋 축은 조각을 받지 않으므로 줄 끝만 말한다 |
+| FR-UQF-84 | 충돌 파일을 해결됨으로 표시할 때 내용을 보지 않았다 | `<<<<<<<`·`>>>>>>>` 줄이 있으면 확인창이 파일마다 줄 번호를 적고 경고한다. 읽지 못한 파일은 확인하지 못했다고 말한다. 실행은 막지 않는다 | `=======` 는 마크다운 제목 밑줄과 겹쳐 세지 않는다 |

@@ -124,7 +124,7 @@ class GitDiffView {
       this.clear(d.body.note||GIT_DIFF_LOAD_FAIL,gitBlobMetaLines(a,b)); return;
     }
     if(mime&&this._imgMode){bail();this.image.draw(target,mime,a,b); return}
-    this._draw(target.path,a.content||'',b.content||'',d.body.note||'',target,dv);
+    this._draw(target.path,a.content||'',b.content||'',[d.body.note,gitEolNote(a.content,b.content)].filter(Boolean).join(GIT_META_SEP),target,dv);
     if(mime) this.image.addToggle(target,mime,a,b);
   }
 

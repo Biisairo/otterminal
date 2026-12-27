@@ -526,6 +526,12 @@ export async function clickRowAct(
   }).toPass({ timeout: 20000 });
 }
 
+export async function openSideMenu(page: any, row: any) {
+  const menu = page.locator('.git-side-menu');
+  await clickRowAct(page, row, 'side', () => expect(menu).toBeVisible({ timeout: 3000 }));
+  return menu;
+}
+
 /**
  * 행에서 컨텍스트 메뉴를 연다.
  *

@@ -48,6 +48,7 @@ class GitDiffPane extends GitPart {
         '<span class="git-diff-axis"></span>'+
         '<span class="git-diff-pos"></span>'+
         '<span class="git-diff-gone"></span>'+
+        '<button class="ui-btn ui-btn-sm git-diff-staged-go" hidden></button>'+
         '<span class="git-diff-rev"></span>'+
         // DIFF_HUNK_BAR_SRS FR-DHB-4·5: 조각 관측의 상태가 서는 한 줄이다 —
         // 받는 중·못 받음·나눌 조각 없음·거부 사유. 하단 패널이 그것을 들고
@@ -86,6 +87,9 @@ class GitDiffPane extends GitPart {
       b.setAttribute('aria-label',b.title);
       b.addEventListener('click',()=>this._diffMove(b.dataset.nav==='next'?1:-1));
     }
+    const go=el.querySelector('.git-diff-staged-go');
+    go.textContent=GIT_DIFF_STAGED_GO; go.title=GIT_DIFF_STAGED_GO_TITLE;
+    go.addEventListener('click',()=>{const x=this._stagedOf(this.p.selection._diffTarget()); if(x) this._diffGo(x)});
     const bl=el.querySelector('.git-diff-blame');
     bl.textContent=GIT_BLAME_TOGGLE; bl.title=GIT_BLAME_TOGGLE_TITLE;
     bl.addEventListener('click',()=>{this.p._blameOn=!this.p._blameOn; this.p.changes._paint()});
@@ -153,8 +157,12 @@ class GitDiffPane extends GitPart {
     const gone=el.querySelector('.git-diff-gone');
     const known=!!(this.p._status&&this.p._status.status);
     const lost=!cf&&known&&!!(f&&i<0);
-    gone.textContent=lost?GIT_DIFF_GONE_NOTE:'';
+    const staged=lost&&!!this._stagedOf(f);
+    gone.textContent=lost?(staged?GIT_DIFF_STAGED_NOTE:GIT_DIFF_GONE_NOTE):'';
     gone.classList.toggle('vis',lost);
+    el.querySelector('.git-diff-staged-go').hidden=!staged;
+    if(this._diffLost&&!lost&&this.p._diffView&&this.p._diffView.refused) this.p._diffKey=null;
+    this._diffLost=lost;
     // 커밋 축은 어느 두 리비전을 비교하는지 함께 보인다 (FR-GIT-139).
     const rev=el.querySelector('.git-diff-rev');
     rev.textContent=cf?this._revLabel(cf):'';
@@ -221,6 +229,10 @@ class GitDiffPane extends GitPart {
     return list.findIndex(x=>x.group===f.group&&x.path===f.path);
   }
 
+  _stagedOf(f){
+    return f&&f.group!=='staged'&&this._fileList().find(x=>x.group==='staged'&&(x.path===f.path||x.origPath===f.path))||null;
+  }
+
   // 대상이 목록에서 사라졌으면 마지막 위치를 경계로 클램프한다 (§3.3).
   _diffMove(delta){
     const list=this._fileList(); if(!list.length) return;
@@ -228,7 +240,10 @@ class GitDiffPane extends GitPart {
     let i=cur<0?this.p._diffPos:cur+delta;
     i=Math.max(0,Math.min(list.length-1,i));
     this.p._diffPos=i;
-    const target=list[i];
+    this._diffGo(list[i]);
+  }
+
+  _diffGo(target){
     // FR-RTB-9: Diff 탭의 ‹ › 는 그 탭이 있는 칸의 미리보기로 연다 (`gitDiffStep`).
     if(this.p.diffTabId){this.app.repoWin.gitDiffStep(this.p,target);return}
     this.p.selection._select(target.group,{path:target.path,origPath:target.origPath,untracked:target.untracked});
@@ -326,6 +341,10 @@ class GitDiffPane extends GitPart {
     const el=this.p._els.get('diff'); if(!el||el.dataset.built!=='1') return;
     this._diffStale=true;
     this._renderDiff(el);
+  }
+
+  diffRetry(){
+    if(this.p._diffView&&this.p._diffView.refused) this.reloadDiff(true);
   }
 
   _diff(){

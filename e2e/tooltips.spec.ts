@@ -1,7 +1,7 @@
 
 import { Page } from '@playwright/test';
 
-import { test, expect, makeCopyFx, waitForInit, GIT_BODY_VIEWS, clickGitView, gitFixture, cleanGitFixture } from './fixtures';
+import { test, expect, makeCopyFx, waitForInit, GIT_BODY_VIEWS, clickGitView, gitFixture, cleanGitFixture, openSideMenu } from './fixtures';
 import { tmpPath } from './osenv';
 
 /**
@@ -213,9 +213,9 @@ test.describe('묶음 C — 모달과 조건부 표면', () => {
      * `ours`/`theirs` 는 진행 중 조작이 무엇이냐에 따라 어느 쪽이 내 것인지가
      * 뒤집힌다 (FR-GIT-224) — 영어로 옮기면서 그 갈림이 죽지 않았는지 본다.
      */
-    await row.first().hover();
-    const ours = row.first().locator('.git-file-act[data-act="ours"]');
-    const theirs = row.first().locator('.git-file-act[data-act="theirs"]');
+    const menu = await openSideMenu(page, row.first());
+    const ours = menu.locator('.ui-menu-item[data-id="ours"]');
+    const theirs = menu.locator('.ui-menu-item[data-id="theirs"]');
     const [to, tt] = [await ours.getAttribute('title'), await theirs.getAttribute('title')];
     expect(to, 'ours 툴팁이 비었다').toBeTruthy();
     expect(tt, 'theirs 툴팁이 비었다').toBeTruthy();

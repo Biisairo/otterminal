@@ -8,6 +8,12 @@
  * 무엇이 보이는지는 git-changes.js·git-change-rows.js, 행을 고르는 일은 git-selection.js,
  * 응답을 어떻게 읽는지는 git-write.js 다.
  */
+function gitConflictMarkLines(text){
+  const out=[];
+  (text||'').split('\n').forEach((l,i)=>{if(GIT_CONFLICT_MARK_RE.test(l)) out.push(i+1)});
+  return out;
+}
+
 class GitFiles extends GitPart {
   // FR-GIT-277: untracked 경로들. Clean 의 대상 목록과 비활성 판정이 같은 값을
   // 딛는다 — 두 벌로 두면 한쪽만 고쳐진다.
@@ -225,9 +231,10 @@ class GitFiles extends GitPart {
     // 알린다. 파괴적이 아니므로 1단계 확인이다.
     const conflicts=items.filter(i=>i.group==='conflicts').map(i=>i.path);
     if(act==='stage'&&conflicts.length){
+      const marks=await this._conflictMarks(conflicts);
       const ok=await GitDialog.confirm({
-        action:GIT_ACT_RESOLVE,title:GIT_RESOLVE_TITLE,targets:conflicts,
-        hint:{note:GIT_RESOLVE_NOTE,command:'git reset -q HEAD -- '+conflicts.map(gitShQuote).join(' ')},
+        action:GIT_ACT_RESOLVE,title:GIT_RESOLVE_TITLE,targets:marks.targets,
+        hint:{note:marks.note+GIT_RESOLVE_NOTE,command:'git reset -q HEAD -- '+conflicts.map(gitShQuote).join(' ')},
         stages:1,
       });
       if(!ok) return;
@@ -236,6 +243,20 @@ class GitFiles extends GitPart {
     // F-4.2: 연타는 버리지 않고 큐로 차례로 보낸다. 버려진 항목(null)은 뒷정리가 없다.
     const res=await this.p.write.wqPost(url,{repo:this.p.repo,paths:this._paths(act,items)});
     if(res) this._after(res,items);
+  }
+
+  async _conflictMarks(paths){
+    const repo=this.p.repo;
+    const found=await Promise.all(paths.map(async path=>{
+      const r=await gitFetch(GIT_API.diffContent,{repo,axis:GIT_GROUP_AXIS.conflicts,path});
+      const m=r.ok&&r.data&&r.data.modified;
+      return m&&GIT_DIFF_DRAWABLE.has(m.kind)?gitConflictMarkLines(m.content):null;
+    }));
+    const targets=paths.map((path,i)=>found[i]&&found[i].length
+      ?t('git.conflict_mark_target',{path,lines:found[i].join(', ')}):path);
+    const unread=paths.filter((path,i)=>!found[i]);
+    return {targets,note:(found.some(x=>x&&x.length)?t('git.conflict_mark_note')+' ':'')+
+      (unread.length?t('git.conflict_mark_unread',{paths:unread.join(', ')})+' ':'')};
   }
 
   /**

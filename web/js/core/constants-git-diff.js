@@ -86,7 +86,9 @@ const GIT_DIFF_LOAD_FAIL=t('git.diff_load_fail');
 // 커밋·discard 로 대상이 목록에서 사라진 경우 (§3.3). 아무 파일이나 임의로
 // 보이지 않고 사실만 알린다.
 const GIT_DIFF_GONE_NOTE=t('git.diff_gone_note');
-// FR-GIT-46·47·48: 본문을 못 주는 쪽은 안내만으로 끝나지 않는다 — 서버가 실은
+const GIT_DIFF_STAGED_NOTE=t('git.diff_staged_note');
+const GIT_DIFF_STAGED_GO=t('git.act.diff_staged_go');
+const GIT_DIFF_STAGED_GO_TITLE=t('tip.git_diff_staged_go');// FR-GIT-46·47·48: 본문을 못 주는 쪽은 안내만으로 끝나지 않는다 — 서버가 실은
 // 메타(oid·크기)를 안내 아래 줄로 보인다. 서버가 준 값만 쓴다.
 const GIT_META_SIZED=new Set(['binary','too_large']);
 const GIT_LFS_KIND='lfs';

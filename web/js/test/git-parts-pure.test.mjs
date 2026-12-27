@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import vm from 'node:vm';
 
 import { BASE, load } from './harness.mjs';
 
@@ -7,7 +8,8 @@ import { BASE, load } from './harness.mjs';
  * REFACTOR3_FE_REST3_SRS FR-FR3-18·19·20 (FU-15·16, TC-FR3-39·40) — Git 패널 부품의 큰 함수에서 뺀 순수 함수.
  * 골격 문자열 · 행 제목 · 행 동작 제목 · status 응답 판정.
  */
-const ctx = load([...BASE, 'git/git-part.js', 'git/git-changes.js', 'git/git-change-rows.js', 'git/git-poll.js'], {
+const ctx = load([...BASE, 'git/git-part.js', 'git/git-changes.js', 'git/git-change-rows.js', 'git/git-poll.js',
+  'git/git-files.js', 'git/diff-cm.js'], {
   globals: {
     TIMERS: { disposeOwner() {} },
     GIT_OP_CONTINUE: 'continue', GIT_OP_SKIP: 'skip', GIT_OP_ABORT: 'abort',
@@ -15,6 +17,9 @@ const ctx = load([...BASE, 'git/git-part.js', 'git/git-changes.js', 'git/git-cha
     GIT_SIDE_TITLE: { '': { ours: 'ours?', theirs: 'theirs?' }, merge: { ours: 'keep mine', theirs: 'take theirs' } },
     GIT_ACT_TITLE: { stage: 'Stage', discard: 'Discard' },
     GIT_ACT_TITLE_UNTRACKED: { discard: 'Delete' },
+    GIT_ACT_COLS: [['openFile'], ['stage', 'unstage'], ['discard', 'side']],
+    GIT_CONFLICT_MARK_RE: /^(?:<{7}|>{7})(?:\s|$)/,
+    t: (k, v) => (v ? k + ' ' + v.from + '>' + v.to : k),
   },
 });
 
@@ -56,4 +61,28 @@ test('TC-FR3-40: gitStatusVerdict — net · error · drop · not_repo · ok', (
   assert.equal(v({ status: 200, ok: true }, { requested: '/r', isRepo: false }, '/r'), 'not_repo');
   assert.equal(v({ status: 200, ok: true }, { requested: '/r', isRepo: true }, '/r'), 'ok');
   assert.equal(v({ status: 200, ok: true }, { requested: '/r' }, '/r'), 'ok');
+});
+
+test('FR-UQF-75: _actCols — 충돌 행도 파일 행과 같은 세 열이다', () => {
+  const cols = (have) => Array.from(vm.runInContext('GitChangeRows', ctx).prototype._actCols(have), (c) => c.act);
+  assert.deepEqual(cols(['openFile', 'stage', 'side']), ['openFile', 'stage', 'side']);
+  assert.deepEqual(cols(['openFile', 'unstage']), ['openFile', 'unstage', null]);
+  assert.deepEqual(cols([]), []);
+});
+
+test('FR-UQF-82: gitEolNote — 줄 끝이 달라진 때만 말한다', () => {
+  const n = ctx.gitEolNote;
+  assert.equal(n('a\nb\n', 'a\r\nb\r\n'), 'git.diff_eol_note LF>CRLF');
+  assert.equal(n('a\nb\n', 'a\r\nb\n'), 'git.diff_eol_note LF>git.eol_mixed');
+  assert.equal(n('a\r\n', 'b\r\nc\r\n'), '');
+  assert.equal(n('a', 'a\r\n'), '', '줄 끝이 없는 쪽은 견줄 것이 없다');
+  assert.equal(n(undefined, 'a\n'), '');
+});
+
+test('FR-UQF-84: gitConflictMarkLines — 충돌 표식 줄의 번호', () => {
+  const n = (s) => Array.from(ctx.gitConflictMarkLines(s));
+  assert.deepEqual(n('a\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> side\n'), [2, 6]);
+  assert.deepEqual(n('<<<<<<<\r\n>>>>>>>\r\n'), [1, 2]);
+  assert.deepEqual(n('제목\n=======\n<<<<<<<<\n <<<<<<< x\n'), []);
+  assert.deepEqual(n(undefined), []);
 });
