@@ -865,7 +865,6 @@ I18N.register('ko', {
   'chat.node_off': '연결 끊김',
   'chat.node_low': '옛 채팅 판',
   'chat.user_me': '나',
-  'chat.members': '참가자 {n}',
   'chat.direct_open': '개인채팅 열기',
   'chat.need_restart': '채팅을 쓰려면 데몬을 다시 시작해야 합니다.',
   'chat.unavailable': '지금은 채팅을 쓸 수 없습니다.',

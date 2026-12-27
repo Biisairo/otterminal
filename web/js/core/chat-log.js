@@ -24,11 +24,10 @@ function chatNotifyLabel(level){
 
 /** 참가자를 노드별로 묶는다 (FR-CUX-12). 내 노드가 먼저, 다른 노드는 이름 차례다. 묶음 안에서는 사람이 먼저다. */
 function chatPeopleGroups(people,meId){
-  const nodeOf=p=>p.node||chatNodeOf(p.id);
   const mine=chatNodeOf(meId);
   const groups=new Map();
   for(const p of people||[]){
-    const k=nodeOf(p);
+    const k=chatNodeOf(p.id);
     if(!groups.has(k)) groups.set(k,{node:k,name:String(p.label||'').split('/')[0],people:[]});
     groups.get(k).people.push(p);
   }

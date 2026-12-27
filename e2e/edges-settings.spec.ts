@@ -129,7 +129,7 @@ test.describe.serial('설정 ▸ Edges', () => {
     await expect(page.locator('#eg-edges .sbx-status')).toHaveCount(1);
   });
 
-  // FR-EPR-4·5·32: 붙여 넣기 한 번으로 간선이 생기고 "맺었습니다" 알림이 남는다.
+  // FR-EPR-4·5·32: 붙여 넣기 한 번으로 간선이 생기고 "맺었습니다" 알림이 뜬다.
   test('초대를 만들고 상대가 붙여 넣으면 바로 간선이 생긴다', async ({ page }) => {
     await waitForInit(page);
     await openEdgesTab(page);
@@ -146,6 +146,18 @@ test.describe.serial('설정 ▸ Edges', () => {
     await expect(peer.locator('.eg-who')).toContainText('127.0.0.1');
     // 코드는 쓰였다 — 살아 있는 초대가 없으니 코드도 거둔다.
     await expect(page.locator('#eg-inv-box')).toBeHidden();
+  });
+
+  test('FR-UQF-202 같은 간선의 알림은 하나만 보이고 저절로 사라진다', async ({ page, otterServer }) => {
+    await waitForInit(page);
+    await pairViaApi(otterServer.baseURL);
+    const toast = page.locator('.toast', { hasText: 'node-a' });
+    await expect(toast).toHaveCount(1);
+    const first = (await toast.elementHandle())!;
+    await pairViaApi(otterServer.baseURL);
+    await expect.poll(() => first.evaluate((el) => el.isConnected)).toBe(false);
+    await expect(toast).toHaveCount(1);
+    await expect(toast).toHaveCount(0, { timeout: 15_000 });
   });
 
   // FR-EPR-20·23: 상대가 끊으면 이쪽에서도 사라지고 알림이 뜬다.

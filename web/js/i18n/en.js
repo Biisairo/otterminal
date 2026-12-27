@@ -836,7 +836,6 @@ I18N.register('en', {
   'chat.node_off': 'Disconnected',
   'chat.node_low': 'old chat version',
   'chat.user_me': 'User',
-  'chat.members': 'Members {n}',
   'chat.direct_open': 'Open direct chat',
   'chat.need_restart': 'Restart the daemon to use chat.',
   'chat.unavailable': 'Chat is unavailable right now.',

@@ -5,7 +5,7 @@ import { Page } from '@playwright/test';
 
 import { test, expect, enterDocRoot, makeDocDirty, openDocFile, plainWindows, rmTree, waitForInit, waitSettled, waitShellReady, JSON_HDR } from './fixtures';
 import { TMP, isWin, realPath } from './osenv';
-import { BTN, activeOf, connected, mockChat, popupFrom, popupReady, popups } from './popout-fx';
+import { BTN, MARK, activeOf, connected, mockChat, popupFrom, popupReady, popups } from './popout-fx';
 import { BACK, OUT, OUT_TAB, POP, RAISE, focusedOf, paneOf, panesIn, popPane, popTab, splitTwo, threeTabs, waitClosed } from './popout-pane-fx';
 
 let BASE = '';
@@ -543,4 +543,25 @@ test('FR-UQF-187: 팝업으로 뺀 터미널에 보던 짧은 출력이 그대�
   await expect.poll(async () => (await seen()).rows, { timeout: 15000 }).toBeLessThan(45);
   await waitSettled(p);
   expect(await seen()).toMatchObject({ base: 0, hit: 8 });
+});
+
+test('FR-UQF-203: 칸이 빠진 창의 행에만 표식이 있고, 다시 넣으면 사라진다', async ({ page }) => {
+  await waitForInit(page);
+  await waitShellReady(page);
+  const at = await activeOf(page);
+  await page.evaluate(() => (window as any).app.layout.addWindow());
+  await expect.poll(async () => (await plainWindows(page)).length).toBe(2);
+  await page.evaluate((id) => (window as any).app.layout.switchWindow(id), at);
+  const [, b] = await splitTwo(page);
+  const mark = (id: string) => page.locator('#windows .si[data-sid="' + id + '"] ' + MARK);
+  const other = (await plainWindows(page)).map((w: any) => w.id).find((id: string) => id !== at)!;
+  await expect(mark(at)).toHaveCount(0);
+  const p = await popPane(page, b.id);
+  await connected(page);
+  await expect(mark(at)).toBeVisible();
+  await expect(mark(at)).toHaveAttribute('aria-label', '팝업에 떠 있습니다');
+  await expect(mark(other)).toHaveCount(0);
+  await page.locator(BACK).click();
+  await waitClosed(p);
+  await expect(mark(at)).toHaveCount(0);
 });

@@ -252,7 +252,8 @@ Object.assign(Renderer.prototype, {
       // CLAUDE_ACCOUNTS_SRS FR-CAC-95: 적용되는 계정의 배경 틴트. 활성·알람 표식은 그 위에 그대로 선다.
       const tint=app.claude.maps.claudeTabTint?app.claude.maps.claudeTabTint(tab):null;
       tabEl.className='pn-tab'+(active?' active':'')+(attn?' attn':'')+(isGit?' git':'')
-        +(tab.preview?' '+REPO_PREVIEW_CLASS:'')+(tint?' cacct-tint':'');
+        +(tab.preview?' '+REPO_PREVIEW_CLASS:'')+(tint?' cacct-tint':'')
+        +(tab.type===TAB_TYPE_CHAT&&app.chat.window?._chatTabGone?.(tab)?' gone':'');
       if(tint) tabEl.style.setProperty('--cacct-tint',claudeAcctTintCss(tint));
       else tabEl.style.removeProperty('--cacct-tint');
       // FR-A11Y-16: 선택은 클래스와 **같은 것**을 말한다 (TC-A11Y-6b).

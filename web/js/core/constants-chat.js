@@ -22,6 +22,7 @@ const CHAT_OLDER_EDGE_PX=48;
 const CHAT_END_PX=4;
 const CHAT_QUOTE_CHARS=80;
 const CHAT_QUOTE_GONE=Object.freeze({gone:true});
+const CHAT_DRAFT_KEY='otter.chat.draft';
 
 const TIP_CHAT_REPLY=t('chat.tip_reply');
 const TIP_CHAT_REPLY_CANCEL=t('chat.tip_reply_cancel');

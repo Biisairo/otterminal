@@ -52,9 +52,16 @@ class ChatHuman extends Controller {
     note.setAttribute('role','alert');
     note.hidden=true;
     body.append(title,UIKit.field({label:t('chat.name'),control:name}),UIKit.field({label:t('chat.purpose'),control:purpose}),note);
-    let finish=()=>{},busy=false;
+    let finish=()=>{},busy=false,warned=false;
+    const twin=()=>this.app.chat._chatRooms().some(r=>r.kind!=='direct'&&chatRoomTitle(r)===chatRoomTitle({name:name.value.trim()}));
     const submit=async()=>{
       if(busy) return;
+      if(!warned&&twin()){
+        warned=true;
+        note.textContent=t('chat.create_twin');
+        note.hidden=false;
+        return;
+      }
       busy=true;
       const r=await apiPost('/api/chat/create',{name:name.value.trim(),purpose:purpose.value.trim()});
       busy=false;
@@ -66,7 +73,7 @@ class ChatHuman extends Controller {
       onOpen:(m,done)=>{
         finish=done;
         const sync=()=>{ m.defBtn.disabled=!name.value.trim() };
-        name.addEventListener('input',sync);
+        name.addEventListener('input',()=>{ sync(); if(warned) note.hidden=true; warned=false });
         for(const el of [name,purpose]) el.addEventListener('keydown',e=>{
           if(e.key!=='Enter'||e.isComposing) return;
           e.preventDefault();
@@ -95,6 +102,10 @@ class ChatHuman extends Controller {
       if(!ok) return;
     }
     await this.app.chat._chatLeave(id);
+  }
+
+  _chatRowTip(r,meId){
+    return chatRoomTitle(r,meId)+' · '+chatRoomMeta(r,meId)+(r.purpose?'\n'+r.purpose:'');
   }
 
   _chatRowLast(roomId){

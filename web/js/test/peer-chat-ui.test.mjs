@@ -19,7 +19,7 @@ function memStore() {
 
 function loadUI() {
   const local = memStore();
-  const ctx = load([...BASE, ...PANELS, 'core/helpers.js', ...AGENTS, ...CHAT, 'core/edges-mesh.js'], {
+  const ctx = load([...BASE, ...PANELS, 'core/helpers.js', ...AGENTS, 'core/chat-log.js', ...CHAT, 'core/edges-mesh.js'], {
     expose: ['ACTIVITY_SECTIONS', 'ChatStore', 'chatRoomTitle', 'chatShortId'],
     globals: {
       App: class {},

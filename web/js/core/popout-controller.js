@@ -85,6 +85,7 @@ class PopoutController extends Controller {
   }
   _paneEntry(id){ return this.self?null:this.book.get(POPOUT_PANE+':'+id) }
   holds(w){ return !!this._entryOf(w) }
+  panesOut(w){ return !!w.layout&&panesOf(w.layout).some(p=>this.paneOut(p.id)) }
   canOpen(w){ return !this.self&&!this.app.isMobile&&!!this._targetOf(w) }
   popoutLinked(){ return this.linked }
   popoutCount(){ return this.book.live().filter(e=>e.seen).length }
@@ -103,7 +104,7 @@ class PopoutController extends Controller {
 
   async openWindow(w){
     if(!this.canOpen(w)) return;
-    if(w.layout&&panesOf(w.layout).some(p=>this.paneOut(p.id))){ Toast.show(t('popout.pane_first'),'err'); return }
+    if(this.panesOut(w)){ Toast.show(t('popout.pane_first'),'err'); return }
     if(await this._open(this._targetOf(w),w)) await this._leave(w);
   }
   async openPane(id){

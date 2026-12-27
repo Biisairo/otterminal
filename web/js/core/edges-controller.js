@@ -66,14 +66,20 @@ class EdgesController extends Controller {
     });
   }
 
+  _edgeSay(p,text,kind){
+    const said=this._said||(this._said=new Map());
+    said.get(p.fp)?.close();
+    said.set(p.fp,Toast.show(text,kind,TOAST_ERR_MS));
+  }
+
   /** CHANNEL_PROTOCOL C2b: `edges.notice` 사건. 상태는 `edges` 토픽이 따로 준다. */
   _onEdgesNotice(a){
     const paired=a&&a.paired, removed=a&&a.removed;
-    if(paired) Toast.show(t('edge.paired_notice',{name:edgeHandle(paired)}),'ok',0);
+    if(paired) this._edgeSay(paired,t('edge.paired_notice',{name:edgeHandle(paired)}),'ok');
     // FR-EPR-23: 상대가 지운 간선만 알린다. 이쪽에서 끊은 것은 끊기 단계에서 이미 보였다.
-    if(removed&&a.byPeer) Toast.show(t('edge.removed_notice',{name:edgeHandle(removed)}),'',0);
+    if(removed&&a.byPeer) this._edgeSay(removed,t('edge.removed_notice',{name:edgeHandle(removed)}),'');
     // EDGE_MESH_SRS FR-EGM-55: 망 이웃이 보낸 간선 초대를 받았다. 맺기·거절은 Edges 에서 한다.
-    if(a&&a.invited) Toast.show(t('edge.invited_notice',{name:edgeHandle(a.invited)}),'',0);
+    if(a&&a.invited) this._edgeSay(a.invited,t('edge.invited_notice',{name:edgeHandle(a.invited)}),'');
   }
 
   /** 망 이웃 n 에게 간선 초대를 보낸다 (FR-EGM-53·56). */

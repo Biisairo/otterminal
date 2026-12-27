@@ -34,6 +34,7 @@ class ChatViews extends Controller {
       m.set(key,v);
     }
     v.roomId=tab.roomId;
+    if(!this._chatViewShown(v)) this._chatDraftLoad(v);
     this._chatViewPaint(v);
     // 탭이 보였다 — 그 방의 안 읽은 수가 0 이 된다. 패널은 그리는 중이 아닐 때 다시 그린다.
     // ISSUE_TREE_CHAT_SRS FR-CAL-16: 알람도 함께 꺼진다 — 방 탭의 표식은 다음 그리기에서 빠진다.
@@ -47,7 +48,7 @@ class ChatViews extends Controller {
    */
   chatViewsKeep(){
     for(const v of this._chatViewMap().values()){
-      if(!v.root.isConnected||!v.root.classList.contains('vis')) continue;
+      if(!this._chatViewShown(v)) continue;
       this.app.chat._chatS().mark(v.roomId,this._chatLogMark(v));
     }
   }
@@ -109,7 +110,7 @@ class ChatViews extends Controller {
     const kind=domEl('span','chat-kind ui-badge');
     const purpose=domEl('div','chat-purpose');
     const meta=domEl('div','chat-head-meta');
-    const v={key,tabId:tab.id,roomId:tab.roomId,root,title,kind,purpose,drawn:[],els:[],peopleSig:'',picks:new Map()};
+    const v={key,tabId:tab.id,roomId:tab.roomId,root,title,kind,purpose,drawn:[],els:[],peopleSig:'',picks:new Map(),reply:null,replyTag:'',draft:'null'};
     v.metaText=domEl('span','chat-meta-text');
     v.notify=UIKit.button({label:chatNotifyLabel(''),icon:'bell',kind:'ghost',size:'sm',cls:'chat-notify',title:TIP_CHAT_NOTIFY,
       onClick:e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();this._chatNotifyMenu(v,{x:r.left,y:r.bottom})}});
@@ -138,7 +139,7 @@ class ChatViews extends Controller {
     v.replyBar=domEl('div','chat-reply-bar');
     v.replyText=domEl('span','chat-reply-text');
     v.replyBar.append(v.replyText,UIKit.button({icon:'x',title:TIP_CHAT_REPLY_CANCEL,kind:'ghost',size:'sm',cls:'chat-reply-cancel',
-      onClick:e=>{e.stopPropagation();this._chatReplySet(v,null)}}));
+      onClick:e=>{e.stopPropagation();this._chatReplyCancel(v)}}));
     v.replyBar.hidden=true;
     v.input=domEl('textarea','chat-input');
     v.input.rows=2;
@@ -147,11 +148,11 @@ class ChatViews extends Controller {
     v.mention=domEl('div','ui-menu chat-mention ui-scroll-sm');
     v.mention.hidden=true;
     v.mention.setAttribute('role','listbox');
-    v.input.addEventListener('input',()=>{ this._chatMentionUpdate(v); this._chatInputFit(v) });
+    v.input.addEventListener('input',()=>{ this._chatMentionUpdate(v); this._chatInputChanged(v) });
     v.input.addEventListener('blur',()=>this._chatMentionClose(v));
     v.foot=foot;
     chatImgWire(v);
-    chatSendWire(v,{onSend:()=>this._chatViewSend(v),onJoin:()=>this._chatViewJoin(v)});
+    chatSendWire(v,{onSend:()=>this._chatViewSend(v),onJoin:()=>this._chatViewJoin(v),onClose:()=>this._chatViewClose(v)});
     const row=domEl('div','chat-input-row');
     row.append(v.input,v.attach,v.send);
     foot.append(v.note,v.replyBar,v.mention,v.chips,row,v.pick);
@@ -162,6 +163,7 @@ class ChatViews extends Controller {
   /** 데스크톱의 Enter 는 보내고 Shift+Enter 는 줄을 바꾼다. 모바일의 Enter 는 줄을 바꾼다. 한글 조합 중의 Enter 는 조합을 끝낼 뿐이다. */
   async _chatViewKey(v,e){
     if(!v.mention.hidden&&!e.isComposing&&this._chatMentionKey(v,e)) return;
+    if(e.key==='Escape'&&v.reply&&!e.isComposing){ e.preventDefault(); e.stopPropagation(); this._chatReplyCancel(v); return }
     if(e.key!=='Enter'||e.shiftKey||e.isComposing||this.app.isMobile) return;
     e.preventDefault();
     await this._chatViewSend(v);
@@ -171,6 +173,15 @@ class ChatViews extends Controller {
     v.join.disabled=true;
     if(await this.app.chat._chatPost('join',{room:v.roomId},t('chat.err_join'))) await this.app.chat._chatRestore();
     v.join.disabled=false;
+  }
+
+  _chatViewClose(v){
+    const at=findTabWhere(this.app.ws.windows,tab=>tab.id===v.tabId);
+    if(at) this.app.layout.tabOps.closeTab(at.pane.id,at.tab.id,at.win.id);
+  }
+
+  _chatInputFocus(roomId){
+    for(const v of this._chatViewMap().values()) if(v.roomId===roomId&&this._chatViewShown(v)){ v.input.focus(); return }
   }
 
   /**
@@ -190,9 +201,13 @@ class ChatViews extends Controller {
   /** FR-CUX-11 · FR-CAL-7: 이 방에서 내(사람 참가자) 알림 단계를 고른다. */
   _chatNotifyMenu(v,at){
     const r=this.app.chat._chatRoom(v.roomId),cur=(r&&r.notify)||CHAT_NOTIFY_CALLED;
-    UIKit.menu([CHAT_NOTIFY_ALL,CHAT_NOTIFY_CALLED,CHAT_NOTIFY_OFF].map(level=>({id:level,label:chatNotifyLabel(level),cur:level===cur,
+    const menu=UIKit.menu([CHAT_NOTIFY_ALL,CHAT_NOTIFY_CALLED,CHAT_NOTIFY_OFF].map(level=>({id:level,label:chatNotifyLabel(level),cur:level===cur,icon:level===cur?'check':undefined,
       onClick:async()=>{ if(level!==cur&&await this.app.chat._chatPost('notify',{room:v.roomId,level},t('chat.err_notify'))) await this.app.chat._chatRestore() }})),
     {at,cls:'chat-menu'});
+    for(const it of menu.querySelectorAll('.ui-menu-item')){
+      it.setAttribute('role','menuitemradio');
+      it.setAttribute('aria-checked',String(it.dataset.id===cur));
+    }
   }
 
   _chatViewMenu(v,at){
@@ -205,6 +220,7 @@ class ChatViews extends Controller {
 
   /** 열린 뷰를 다시 그린다. `roomId` 가 있으면 그 방의 뷰만이다. 닫힌 탭의 뷰는 여기서 거둔다. */
   _chatViewsPaint(roomId){
+    if(!roomId) this.app.chat.window._chatTabsSync();
     const live=this._chatLiveTabIds();
     for(const [key,v] of this._chatViewMap()){
       if(!live.has(v.tabId)){ this.app.renderer.life.unmount(v); this._chatViewMap().delete(key); continue }
@@ -223,9 +239,11 @@ class ChatViews extends Controller {
 
   /** 그 방의 탭이 화면에 붙어 보이는가 (안 읽은 수의 기준, §3.11). */
   _chatRoomShown(roomId){
-    for(const v of this._chatViewMap().values()) if(v.roomId===roomId&&v.root.isConnected&&v.root.classList.contains('vis')) return true;
+    for(const v of this._chatViewMap().values()) if(v.roomId===roomId&&this._chatViewShown(v)) return true;
     return false;
   }
+
+  _chatViewShown(v){ return v.root.isConnected&&v.root.classList.contains('vis') }
 
   _chatViewPaint(v){
     const r=this.app.chat._chatRoom(v.roomId),me=this.app.chat._chatMe(),meId=me&&me.id;
@@ -239,12 +257,15 @@ class ChatViews extends Controller {
       v.metaText.textContent=chatRoomMeta(r,meId);
       v.peopleBtn.querySelector('.ui-btn-label').textContent=t('chat.people_n',{n:(r.people||[]).length});
       v.notify.querySelector('.ui-btn-label').textContent=t('chat.notify_is',{level:chatNotifyLabel(r.notify)});
+    }else{
+      v.metaText.textContent='';
+      v.peopleBtn.querySelector('.ui-btn-label').textContent=t('chat.people');
     }
     v.notify.disabled=!(r&&r.joined);
     v.invitePeer=meshDirectPeer(r,meId,this.app._edges&&this.app._edges.mesh);
     v.invite.hidden=!v.invitePeer;
     // FR-PCH-84·§3.11: 방이 사라졌거나 내가 들어 있지 않으면 입력칸을 막고 그 사실을 보인다.
-    chatSendPaint(v,r,this.app.isMobile);
+    chatSendPaint(v,r,this.app.isMobile,this.app.chat.window._chatTabGone(v));
     this._chatPeoplePaint(v,r,meId);
     this._chatLogPaint(v,meId);
   }

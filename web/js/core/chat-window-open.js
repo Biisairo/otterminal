@@ -43,14 +43,46 @@ Object.assign(ChatWindow.prototype,{
     // PANEL_TEMPLATE_SRS FR-PNT-15 · FR-CW-50: 방을 열었으면 모바일의 시트·서랍을 닫는다.
     if(this.app.mobile.nav.actSheetLeave) this.app.mobile.nav.actSheetLeave();
     if(this.app.isMobile&&this.app.drawerOpen) this.app.mobile._toggleDrawer(false);
+    if(!this.app.isMobile) TIMERS.frame(()=>this.app.chat.views._chatInputFocus(id),{owner:this.app,label:'chat-focus'});
   },
 
   /** FR-CW-31: 나간 방의 탭을 닫는다. */
   _chatCloseRoomTabs(roomId){
+    this.app.chat.views._chatDraftPut(roomId,null);
     const w=this.chatWindow();
     if(!w||!w.layout) return;
     for(const p of panesOf(w.layout).slice())
       for(const tab of (p.tabs||[]).slice())
         if(tab.type===TAB_TYPE_CHAT&&tab.roomId===roomId) this.app.layout.tabOps.closeTab(p.id,tab.id,w.id);
+  },
+
+  _chatTabGone(tab){ return Array.isArray(this.app._chat?.rooms)&&!this.app.chat._chatRoom(tab.roomId) },
+
+  _chatTabsSync(){
+    const w=this.chatWindow(),me=this.app.chat._chatMe(),gone=[];
+    let named=false;
+    for(const p of w&&w.layout?panesOf(w.layout):[]) for(const tab of p.tabs||[]){
+      if(this._chatTabGone(tab)){ gone.push(tab.id); continue }
+      const r=this.app.chat._chatRoom(tab.roomId);
+      if(!r||r.kind!=='direct'||tab.nameSource===NAME_SOURCE_MANUAL||tab.name!==t('chat.direct')) continue;
+      const name=clampEntityName(chatRoomTitle(r,me&&me.id));
+      if(name===tab.name) continue;
+      tab.name=name;
+      named=true;
+    }
+    if(named) this.app.wsSave.save();
+    const sig=gone.join();
+    if(!named&&sig===(this._goneSig||'')) return;
+    this._goneSig=sig;
+    this.app.render();
+  },
+
+  _chatRowsNow(){
+    for(const row of document.querySelectorAll('#chat-list .chat-room')){
+      const now=this.app.chat._chatShown(row.dataset.room);
+      row.classList.toggle('now',now);
+      if(now) row.setAttribute('aria-current','true');
+      else row.removeAttribute('aria-current');
+    }
   },
 });

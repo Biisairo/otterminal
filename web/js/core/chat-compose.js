@@ -18,7 +18,7 @@ Object.assign(ChatViews.prototype,{
     const reply=v.reply,picks=[...v.picks];
     v.input.value='';
     v.picks.clear();
-    this._chatInputFit(v);
+    this._chatInputChanged(v);
     chatImgBusy(v,true);
     const images=files.length?await chatImgUpload(v.roomId,files):[];
     const ok=!!images&&await this.app.chat._chatSend(v.roomId,text,call,images,reply&&reply.id);
@@ -26,11 +26,43 @@ Object.assign(ChatViews.prototype,{
     if(ok){
       for(const it of v.files.filter(x=>files.includes(x.file))) chatChipsDrop(v,it);
       if(v.reply===reply) this._chatReplySet(v,null);
+      this._chatDraftKeep(v);
       return;
     }
     v.input.value=[text,v.input.value].filter(Boolean).join('\n');
     v.picks=new Map([...picks,...v.picks]);
+    this._chatInputChanged(v);
+  },
+
+  _chatInputChanged(v){
     this._chatInputFit(v);
+    this._chatDraftKeep(v);
+  },
+
+  _chatDrafts(){ return PrefStore.local.json(CHAT_DRAFT_KEY,null)||{} },
+
+  _chatDraftPut(roomId,draft){
+    const joined=this.app.chat._chatRooms().filter(r=>r.joined).map(r=>r.id);
+    const out=Object.fromEntries(Object.entries(this._chatDrafts()).filter(([id])=>id!==roomId&&(!joined.length||joined.includes(id))));
+    if(draft) out[roomId]=draft;
+    return PrefStore.local.setJson(CHAT_DRAFT_KEY,out);
+  },
+
+  _chatDraftKeep(v){
+    const m=v.reply,text=v.input.value;
+    const draft=text||m?{text,picks:[...v.picks],reply:m&&{id:m.id,from:m.from,fromLabel:m.fromLabel,text:chatSnippet(m.text)},tag:v.replyTag}:null;
+    const raw=JSON.stringify(draft);
+    if(raw!==v.draft&&this._chatDraftPut(v.roomId,draft)) v.draft=raw;
+  },
+
+  _chatDraftLoad(v){
+    const draft=this._chatDrafts()[v.roomId]||null,raw=JSON.stringify(draft);
+    if(raw===v.draft) return;
+    v.draft=raw;
+    v.input.value=draft?draft.text:'';
+    v.picks=new Map(draft?draft.picks:[]);
+    this._chatReplySet(v,draft&&draft.reply,draft?draft.tag:'');
+    TIMERS.frame(()=>{ if(v.root.isConnected) this._chatInputFit(v) },{owner:this.app,label:'chat-draft'});
   },
 
   /** 열린 `@` 목록의 키. 쓴 키면 참이다. */
@@ -44,8 +76,12 @@ Object.assign(ChatViews.prototype,{
     return true;
   },
 
-  _chatMentionUpdate(v){
+  _chatPicksTrim(v){
     for(const name of v.picks.keys()) if(!v.input.value.includes('@'+name)) v.picks.delete(name);
+  },
+
+  _chatMentionUpdate(v){
+    this._chatPicksTrim(v);
     const q=chatMentionQuery(v.input.value.slice(0,v.input.selectionStart));
     const r=this.app.chat._chatRoom(v.roomId),me=this.app.chat._chatMe();
     v.mItems=q===null?[]:chatMentionMatches((r&&r.people)||[],me&&me.id,q,this._chatNamesOf(r));
@@ -71,24 +107,37 @@ Object.assign(ChatViews.prototype,{
     v.picks.set(m.name,m.id);
     v.input.setSelectionRange(r.caret,r.caret);
     this._chatMentionClose(v);
-    this._chatInputFit(v);
+    this._chatInputChanged(v);
   },
 
   _chatMentionClose(v){ v.mention.hidden=true; v.mItems=[] },
 
   /** FR-CUX-13: 답장 — 그 글의 보낸 이를 입력칸 앞에 `@이름` 으로 붙인다. 보낼 때 `call` 이 된다. */
   _chatReply(v,m){
-    const name=this._chatAuthorName(v,m);
-    this._chatReplySet(v,m);
-    v.input.value=chatReplyText(v.input.value,name);
+    this._chatReplyDrop(v);
+    const name=this._chatAuthorName(v,m),was=v.input.value;
+    v.input.value=chatReplyText(was,name);
+    this._chatReplySet(v,m,v.input.value===was?'':'@'+name+' ');
     v.picks.set(name,m.from);
     v.input.focus();
     v.input.setSelectionRange(v.input.value.length,v.input.value.length);
-    this._chatInputFit(v);
+    this._chatInputChanged(v);
   },
 
-  _chatReplySet(v,m){
+  _chatReplyDrop(v){
+    if(v.replyTag&&v.input.value.startsWith(v.replyTag)) v.input.value=v.input.value.slice(v.replyTag.length);
+    this._chatReplySet(v,null);
+    this._chatPicksTrim(v);
+  },
+
+  _chatReplyCancel(v){
+    this._chatReplyDrop(v);
+    this._chatInputChanged(v);
+  },
+
+  _chatReplySet(v,m,tag){
     v.reply=m||null;
+    v.replyTag=(m&&tag)||'';
     v.replyBar.hidden=!m;
     if(!m) return;
     v.replyText.textContent=t('chat.reply_to',{name:this._chatAuthorName(v,m)})+' — '+(chatSnippet(m.text)||t('chat.reply_image'));

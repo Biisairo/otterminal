@@ -191,8 +191,7 @@ class ChatController extends Controller {
     const sel=this._chatRoomsSel&&this._chatRoomsSel.sel.has(r.id);
     const row=domEl('div','chat-row chat-room'+(mine?' chat-mine':'')+(r.joined?' joined':'')+(sel?' sel':'')+(this._chatS().alarmed(r.id)?' attn':''));
     row.dataset.room=r.id;
-    const title=chatRoomTitle(r,meId);
-    row.title=title+' · '+t('chat.members',{n:r.members});
+    row.title=this.human._chatRowTip(r,meId);
     row.appendChild(UIKit.icon(r.kind==='direct'?'message-square':'hash',{cls:'chat-row-icon'}));
     const main=domEl('div','chat-row-main'),last=this.human._chatRowLast(r.id);
     main.appendChild(domEl('span','chat-row-name',chatRoomName(r,meId)));
