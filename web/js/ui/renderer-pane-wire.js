@@ -197,11 +197,9 @@ Object.assign(Renderer.prototype, {
      * **나중에 서는 pane** 의 버튼은 이름 없이 남는다 (실측: `tooltips` C3·C4·
      * C7·C8·C9·C15 와 `ui-kit-icons` UIK5 가 그렇게 빨개졌다).
      *
-     * 그래서 **이름은 지금 세우고**(단축키가 없는 낱말 키를 쓴다) 툴팁만 표가 온
-     * 뒤에 채워지게 둔다. `applyShortcuts(document)` 가 설정 변경 때 이 요소도
-     * 다시 채운다 (FR-B-7).
+     * 그래서 이름은 `UIKit.button` 이 툴팁과 같은 말로 **지금 세운다**(FR-UQF-234).
+     * `applyShortcuts(document)` 가 설정 변경 때 툴팁과 이름을 함께 다시 채운다 (FR-B-7).
      */
-    b.setAttribute('aria-label',t(h?'html.btn_split_h':'html.btn_split_v'));
     b.dataset.i18nTitle=h?'html.split_h_title':'html.split_v_title';
     b.dataset.i18nShortcut=sk;
     b.addEventListener('click',e=>{
