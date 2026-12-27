@@ -39,7 +39,7 @@ Object.assign(TerminalTool.prototype, {
     this.focus();
   },
 
-  _wireDown(){
+  async _wireDown(){
     const b=UIKit.button({icon:'arrow-down',title:t('term.to_bottom'),cls:'tp-down',onClick:()=>{ this.term.scrollToBottom(); this.focus() }});
     b.hidden=!this._isUp();
     b.addEventListener('mousedown',e=>e.preventDefault());

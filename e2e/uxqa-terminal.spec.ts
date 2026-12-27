@@ -613,3 +613,18 @@ test.describe('명령 표식', () => {
     }), { timeout: 10000 }).toContain('echo after');
   });
 });
+
+test('FR-UQF-28 둘째 터미널에서도 위로 올리고 글자를 고를 때 오류가 나지 않는다', async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await start(page);
+  for (let i = 0; i < 2; i++) {
+    if (i) await addTab(page);
+    await run(page, request, 'seq 1 300');
+    await screen(page).hover();
+    await page.mouse.wheel(0, -600);
+    await expect(screen(page).locator('.tp-down')).toBeVisible();
+    await pane(page, 'p => p.term.selectAll()');
+  }
+  expect(errors).toEqual([]);
+});
