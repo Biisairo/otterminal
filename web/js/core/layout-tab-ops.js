@@ -21,6 +21,10 @@ class LayoutTabOps extends Controller {
     if(ask&&typeof ask.then==='function') ask=await ask;
     if(!ask) return;
     opts=ask;
+    if(tab.toolId&&!opts.keepTool&&!opts.final&&!this.app.popout?.self&&s.layout===pn&&pn.tabs.length===1){
+      await this.app.layout.delWindow(s.id,{...opts,force:true});
+      return;
+    }
     // UX_BATCH12_SRS FR-RTR-2: 닫은 탭 목록에 적는다. 커서·스크롤을 읽으므로 인스턴스를 놓기 전이다.
     this.app.layout.reopen._tabReopenNote(s,pn,tab);
     if(gitTab) this.app.git.surfaces._gitDropView(this.app.editor.edRootOf(s),tab.gitView,tab.id);

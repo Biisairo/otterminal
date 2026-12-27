@@ -223,3 +223,28 @@ test('TC-CH1-13: 칸 i>0 의 신원은 채널의 slots 로 실리고, 칸이 줄
   app.slot._slotCloseAllSubs();
   assert.deepEqual([...app.channel.slots], []);
 });
+
+test('FR-UQF-3: 되돌린 창은 비어 있는 원래 칸으로 가고, 찼으면 포커스 칸에 선다', () => {
+  const { app, ids } = world();
+  const [w1, w2, w3] = slotsWith(app, ids, 3);
+  const { ops } = app.slot;
+  const seats = ops._slotSeats(w1);
+  ops._slotOnWindowGone(w1);
+  assert.equal(app._slots.focused, 1);
+  ops._slotReseat(w1, seats);
+  assert.deepEqual([...app._slots.windows], [w1, w2, w3]);
+  assert.equal(app._slots.focused, 0);
+
+  ops._slotOnWindowGone(w1);
+  app._slots.windows[0] = w3;
+  ops._slotReseat(w1, seats);
+  assert.equal(app._slots.windows[app._slots.focused], w1);
+  assert.equal(app._slots.windows[0], w3);
+});
+
+test('FR-UQF-3: 칸이 하나면 자리를 적지도 되돌리지도 않는다', () => {
+  const { app, ids } = world();
+  assert.equal(app.slot.ops._slotSeats(ids[0]), null);
+  app.slot.ops._slotReseat(ids[0], null);
+  assert.equal(app._slots, null);
+});

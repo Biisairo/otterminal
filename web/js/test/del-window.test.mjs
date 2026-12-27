@@ -168,3 +168,18 @@ test('TC-FR3-33: 포커스 칸이 없으면 첫 칸, 레이아웃이 없으면 �
   await ctl.delWindow('A');
   assert.ok(h.log.includes('focusClear'));
 });
+
+test('FR-UQF-2: 끝 창을 닫고 남은 일반 창이 맨 앞뿐이면 그 창으로 간다', async () => {
+  const { h, ctl } = setup({ kind: ['K1', 'K2', 'K3'] });
+  h.ws.windows = [h.ws.windows[0], ...['K1', 'K2', 'K3'].map((id) => ({ id, layout: null })), h.ws.windows[1]];
+  await ctl.delWindow('B');
+  assert.equal(h.ws.activeWindow, 'A');
+  assert.ok(!h.log.includes('_mkWindow'));
+});
+
+test('FR-UQF-1: 되돌릴 레이아웃이 없는 일반 창은 되돌리기를 열지 않는다', async () => {
+  const { h, ctl } = setup();
+  h.ws.windows[1].layout = null;
+  await ctl.delWindow('B');
+  assert.ok(!h.log.some((x) => x.startsWith('_winUndoArm')));
+});

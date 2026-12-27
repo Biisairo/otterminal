@@ -112,7 +112,7 @@ class LayoutController extends Controller {
     // FR-EDT-45: Editor 창도 대상이 아니다 — 창 하나 닫았을 뿐인데 편집기
     // 화면에 떨어지면 안 된다 (Git 창을 거르는 것과 같은 근거).
     const plain=s=>s&&!this.app.git.isKindWin(s);
-    for(let d=0;d<arr.length;d++){
+    for(let d=0;d<=arr.length;d++){
       const a=arr[removedIdx+d], b=arr[removedIdx-d];
       if(plain(a)) return a;
       if(plain(b)) return b;
@@ -222,7 +222,7 @@ class LayoutController extends Controller {
     if(!ans) return;
     this._delWinTools(pids,ans.asked,ans.keep);
     this.app.ws.windows.splice(i,1);
-    if(!ans.asked) this._winUndoArm(s,i,pids);
+    if(!ans.asked&&(s.layout||this.app.git.isKindWin(s))) this._winUndoArm(s,i,pids);
     // FR-WSL-6: 실제로 지워진 뒤에 슬롯을 정리한다 — 위의 확인 대화에서
     // 취소되면 여기 도달하지 않는다.
     this.app.slot.ops._slotOnWindowGone(sid);
@@ -317,7 +317,8 @@ class LayoutController extends Controller {
       //
       // Git 창 자신을 닫은 경우는 `_gitCloseWindow` 가 이미 복귀 대상으로
       // 옮겨 놓았다 (FR-CLS-3). 그 경로도 여기 규칙과 같은 곳으로 간다.
-      const next=this._nextActiveWindow(i);
+      const held=this.app._slots?this.app.slot.slotWindow(this.app.slot.slotFocused()):null;
+      const next=held||this._nextActiveWindow(i);
       if(!next){
         // FR-CLS-2: 일반 창이 남지 않았다. Git 창만 남기고 사용자를 그 안에
         // 가두지 않는다 — 새 창을 만들고 그리로 간다.
@@ -325,7 +326,11 @@ class LayoutController extends Controller {
         this.app.render(); this.app.wsSave.save();
         return;
       }
-      this.app.layout.winState._activateWindow(next.id);
+      if(held) this.app.slot.ops._slotSyncActive();
+      else{
+        this.app.layout.winState._activateWindow(next.id);
+        if(this.app._slots) this.app.slot.ops._slotOnSwitch(next.id);
+      }
     }
     const a=this.app.tool.life.aw();
     if(a&&a.layout){
@@ -354,7 +359,7 @@ class LayoutController extends Controller {
     });
     const timer=this.app.timers.after(WINDOW_CLOSE_UNDO_MS,()=>this._winUndoFinal(),
       {owner:'app',label:'win-undo'});
-    this._winUndo={win,index,pids,close:h.close,timer};
+    this._winUndo={win,index,pids,close:h.close,timer,seats:this.app.slot.ops._slotSeats(win.id)};
   }
 
   /**
@@ -387,6 +392,7 @@ class LayoutController extends Controller {
     for(const pid of u.pids) this.app.tool.life._setToolBackground(pid,false);
     this.app.tool.life._bgRefresh();
     this.app.layout.winState._activateWindow(u.win.id);
+    this.app.slot.ops._slotReseat(u.win.id,u.seats);
     const next=(u.win.focusedPane&&findPane(u.win.layout,u.win.focusedPane))?u.win.focusedPane:firstPane(u.win.layout)?.id||null;
     this.app.focus.setFocusState(next,u.win);
     this.app.focus.owner._focusWindow(u.win.id);
