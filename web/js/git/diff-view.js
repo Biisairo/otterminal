@@ -280,7 +280,7 @@ class GitDiffView {
       if(c.host) c.host._update(u);
       // FR-DNC-4: 밖에서 바뀐 내용(디스크·다른 탭)이 변경 유무를 바꿨으면 접기를 다시 세운다.
       // 이 칸에서 치는 중에는 세우지 않는다 — 다시 세우면 입력 포커스를 잃는다.
-      if(u.docChanged&&this._fold&&!u.view.hasFocus)
+      if(u.docChanged&&this._fold&&(!u.view.hasFocus||u.transactions.some(tr=>tr.annotation(EdBuffer.FLUSH))))
         TIMERS.frame(()=>this._cmFoldCheck(c),{owner:this,coalesce:'diff-fold',label:'diff-fold'});
       if(u.docChanged||u.geometryChanged||u.heightChanged) u.view.requestMeasure(c.ruler);
     });

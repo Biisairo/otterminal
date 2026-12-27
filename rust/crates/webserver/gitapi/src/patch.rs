@@ -34,6 +34,7 @@ struct PatchReq {
     hunk: i64,
     from: i64,
     to: i64,
+    lines: Vec<i64>,
     #[serde(rename = "diffId")]
     diff_id: String,
     confirm: bool,
@@ -88,6 +89,7 @@ impl GitServer {
             hunk: req.hunk,
             from: req.from,
             to: req.to,
+            lines: req.lines.clone(),
             diff_id: req.diff_id.clone(),
         };
         if !t.stop() {

@@ -233,10 +233,10 @@ const GIT_WQ_DROPPED=t('git.wq_dropped');
 // 커스텀 줄 선택의 조작법을 설명하던 말들이고, 그 조작이 편집기의 텍스트 선택으로
 // 바뀌면서 설명할 것이 없어졌다 (I-2).
 //
-// 아래 둘은 **남는다** (FR-DHB-3): 고른 범위를 화면이 말해야 하는 자리가 하나 남아
+// 아래 둘은 **남는다** (FR-DHB-3): 고른 줄을 화면이 말해야 하는 자리가 하나 남아
 // 있다 — revert 확인 대화의 대상 라벨이다. 무엇을 되돌리는지 밝히지 않는 파괴적
 // 확인은 확인이 아니다.
-const GIT_HUNK_SEL_LABEL=t('git.hunk_sel_label');
+const GIT_HUNK_LINE_NO_LABEL=t('git.hunk_line_no');
 const GIT_HUNK_SEL_SEP='~';
 // UX_BATCH12_SRS FR-HKB-5: 블록 동작의 대상 글 — 그 블록의 새 줄 범위다.
 const GIT_HUNK_BLOCK_LABEL=t('git.hunk_block_label');

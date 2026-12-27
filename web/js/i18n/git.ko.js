@@ -194,7 +194,7 @@ I18N.register('ko', {
   'git.hunk_revert_note.patch_empty': '고른 범위에 바뀐 줄이 없습니다',
   'git.hunk_revert_note.stale_observation': '그 사이 파일이 바뀌었습니다 — 조각을 다시 받아 고르세요',
   'git.hunk_revert_title': '고른 줄을 워킹 트리에서 버립니다',
-  'git.hunk_sel_label': '선택 ',
+  'git.hunk_line_no': '줄 ',
   'git.hunk_block_label': '변경 블록 · 줄 ',
   'git.ignore_dup': '이미 .gitignore 에 있습니다',
   'git.ignore_fail': '.gitignore 에 추가하지 못했습니다',

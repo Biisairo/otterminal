@@ -194,7 +194,7 @@ I18N.register('en', {
   'git.hunk_revert_note.patch_empty': 'No changed lines in the selected range',
   'git.hunk_revert_note.stale_observation': 'The file changed in the meantime — reload the hunks and pick again',
   'git.hunk_revert_title': 'Discards the selected lines from the working tree',
-  'git.hunk_sel_label': 'Selected ',
+  'git.hunk_line_no': 'Line ',
   'git.hunk_block_label': 'Change at line ',
   'git.ignore_dup': 'Already in .gitignore',
   'git.ignore_fail': 'Could not add to .gitignore',

@@ -433,7 +433,7 @@ test.describe('묶음 S — 편집기 선택으로 고르는 줄 범위', () => 
     await expect(confirmBox(page)).toHaveAttribute('data-stage', '1');
     await expect(page.locator('#git-confirm .gc-targets')).toContainText('f.txt');
     // 고른 범위를 밝힌다 — 무엇을 되돌리는지 말하지 않는 확인은 확인이 아니다.
-    await expect(page.locator('#git-confirm .gc-targets')).toContainText('선택 ');
+    await expect(page.locator('#git-confirm .gc-targets')).toContainText('줄 10 · TEN');
     // hint 는 되살릴 수 있는 명령이다 — 안내문만 남기지 않는다 (FR-GIT-92).
     await expect(page.locator('#git-confirm .gc-hint')).toContainText('git stash push');
     await confirmGo(page).click();
@@ -443,6 +443,56 @@ test.describe('묶음 S — 편집기 선택으로 고르는 줄 범위', () => 
     expect(worktreeOf(repo)).not.toContain('TEN');
     // 고르지 않은 범위는 그대로 남는다.
     expect(worktreeOf(repo)).toContain('TWELVE');
+  });
+
+  // FR-UQF-69: 이어진 새 줄 넷에서 하나만 골라 되돌린다.
+  test('UQF-69: 이어진 새 줄에서 고른 줄만 되돌리고 확인창이 그 줄을 말한다', async ({ page }) => {
+    const repo = hunkRepo('uqf69');
+    hunkFile(repo, 'f.txt', { 10: 'line10\nAAA\nBBB\nCCC\nDDD' });
+    const before = worktreeOf(repo);
+    await waitForInit(page);
+    await openGit(page, repo);
+    await openDiff(page, 'working', 'f.txt');
+    await cursorLine(page, 12);
+    await selectLines(page, 12, 12);
+    await expect(act(page, 'revert')).toHaveText('Revert lines');
+    await act(page, 'revert').click();
+    await expect(page.locator('#git-confirm .gc-target')).toHaveText(['f.txt · 줄 12 · BBB']);
+    await confirmGo(page).click();
+    await expect(page.locator('#git-confirm')).toHaveCount(0, { timeout: 10000 });
+    await expect.poll(() => worktreeOf(repo), { timeout: 10000 }).toBe(before.replace('BBB\n', ''));
+  });
+
+  // FR-UQF-70: 교체 넷 가운데 둘만 스테이지한다. index 에는 순서가 지켜진 채 둘만 들어간다.
+  test('UQF-70: 이어진 교체에서 고른 줄만 스테이지한다', async ({ page }) => {
+    const repo = hunkRepo('uqf70');
+    hunkFile(repo, 'f.txt', { 10: 'TEN', 11: 'ELEVEN', 12: 'TWELVE', 13: 'THIRTEEN' });
+    await waitForInit(page);
+    await openGit(page, repo);
+    await openDiff(page, 'working', 'f.txt');
+    await cursorLine(page, 11);
+    await selectLines(page, 11, 12);
+    await expect(act(page, 'stage')).toHaveText('Stage lines');
+    await act(page, 'stage').click();
+    await expect.poll(() => indexOf(repo), { timeout: 10000 })
+      .toContain('line9\nline10\nELEVEN\nTWELVE\nline13\nline14\n');
+  });
+
+  // FR-UQF-98: 변경이 하나뿐인 파일을 되돌리면 접을 변경이 없다. 파일 전체가 보여야 한다.
+  test('UQF-98: 하나뿐인 변경을 되돌려도 오른쪽에 파일이 보인다', async ({ page }) => {
+    const repo = hunkRepo('uqf98');
+    hunkFile(repo, 'f.txt', { 10: 'TEN' });
+    await waitForInit(page);
+    await openGit(page, repo);
+    await openDiff(page, 'working', 'f.txt');
+    await cursorLine(page, 10);
+    await selectLines(page, 10, 10);
+    await act(page, 'revert').click();
+    await confirmGo(page).click();
+    await expect.poll(() => worktreeOf(repo), { timeout: 10000 }).toContain('line10');
+    await expect(diff(page).locator('.git-diff-side-mod .cm-line').filter({ hasText: /^line10$/ }))
+      .toBeVisible({ timeout: 10000 });
+    await expect(diff(page).locator('.git-diff-side-mod .cm-collapsedLines')).toHaveCount(0);
   });
 
   // UX_BATCH12_SRS TC-HKB-1 (FR-HKB-1·2): 10행·15행 변경은 git hunk 하나로 묶인다(U3).
@@ -567,13 +617,13 @@ test.describe('묶음 S — 좌표 사상 (연결)', () => {
         { type: 'mod', line: 2, count: 1, baseStart: 2, baseCount: 1 }),
       (window as any).gitHunkCoordsForChange([h],
         { type: 'add', line: 99, count: 1, baseStart: 99, baseCount: 0 }),
-      (window as any).gitHunkRangeForLines(h, 2, 2),
+      (window as any).gitHunkPickForLines(h, 2, 2),
     ], H);
     expect(r[0]).toEqual({ hunk: 0, from: 2, to: 3, wide: false });
     // 겹치는 덩어리가 없으면 null — 관측이 낡았다는 뜻이다.
     expect(r[1]).toBeNull();
     // Diff 탭 경로(줄 범위)도 같은 좌표를 낸다.
-    expect(r[2]).toEqual([2, 3]);
+    expect(r[2]).toEqual({ lines: [2, 3], rows: [{ line: 2, text: 'TWO' }] });
   });
 });
 
