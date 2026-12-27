@@ -1088,8 +1088,6 @@ I18N.register('ko', {
   'tip.tab_close': '이 탭 닫기',
   'tip.window_close_undo': '창과 그 셸을 되살리기',
   'tip.reload': '페이지 전체를 새로 고치지 않고 앱 다시 불러오기',
-  'tip.shortcut_rebind': '누른 뒤 이 동작에 쓸 키를 누르기',
-  'tip.shortcut_reset': '이 단축키를 기본값으로 되돌리기',
   'tip.lsp_install': '이 언어 서버를 내려받아 설치',
   'tip.lsp_path_save': '이 실행 파일 경로를 서버에 저장',
   'tip.lsp_path_clear': '저장한 경로를 지우고 찾아낸 실행 파일 쓰기',

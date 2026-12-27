@@ -42,7 +42,7 @@ const SETTINGS_ACCESS={
   // 테마는 두 키가 한 쌍이라 얹는 자리가 `_settingsApply` 에 따로 있다 —
   // 사용자 정의가 있으면 그것이 이름을 이긴다. 여기서는 싣기만 한다.
   themeName:{get:()=>customTheme?null:currentThemeName},
-  customTheme:{get:()=>customTheme},
+  customTheme:{get:()=>customTheme||customThemeKept},
   shortcuts:{get:()=>shortcuts,set:v=>{Object.assign(shortcuts,v)}},
   statusBar:{get:()=>statusBar,set:v=>{Object.assign(statusBar,v)}},
   // 주기 다섯은 `POLL_SETTINGS` 가 이미 쥔 길을 그대로 쓴다 (FR-PIS-7).

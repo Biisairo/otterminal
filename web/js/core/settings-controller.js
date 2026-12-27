@@ -49,6 +49,7 @@ class SettingsController extends Controller {
     applyUiFontScale();
     applyChatFontScale();
     this._initThemeFollow();
+    this.apply._settingsSync();
     for(const step of SETTINGS_BOOT) this._step(step);
     document.getElementById('settings-btn').addEventListener('click',()=>this._openSettings().catch(e=>ErrorLog.push('settings',(e&&e.message)||e)));
     return this;

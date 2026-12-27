@@ -16,7 +16,7 @@
 | GET | `/api/workspace` | workspace.json raw (`schemaVersion: 2`). ETag 헤더 포함 |
 | PUT | `/api/workspace` | workspace 저장. `If-Match: <rev>` 로 낙관적 동시성 제어. stale 시 409 + 최신 `ETag` 반환 |
 | GET | `/api/settings` | 설정 조회 |
-| PUT | `/api/settings?clientId=` | 설정 저장 (`settings.json` 즉시 영속화). `clientId`(선택)는 방송 `settings_changed` 의 `args.origin` 으로 돌아간다 — 보낸 창이 자기 방송의 재조회를 건너뛰는 근거. 생략하면 `origin` 이 없다. 본문이 JSON 이 아니면 `400` · `invalid_json`. `customTheme` 이 있으면 `ui`·`terminal` 의 값은 모두 `#rrggbb`·`#rrggbbaa` 색이고 `mode` 는 `dark`·`light` 여야 한다 — 어기면 `400` · `bad_request` 로 거절하고 저장하지 않는다(본문 문구가 어긴 키 경로를 말한다) |
+| PUT | `/api/settings?clientId=&merge=` | 설정 저장 (`settings.json` 즉시 영속화). 본문이 설정 전체를 바꾼다. `merge=1` 이면 본문에 있는 키만 바꾸고 나머지는 그대로 둔다 — 여러 화면이 동시에 서로 다른 설정을 바꿔도 모두 남는다. 이때 본문이 객체가 아니면 `400` · `invalid_json`. `clientId`(선택)는 방송 `settings_changed` 의 `args.origin` 으로 돌아간다 — 보낸 창이 자기 방송의 재조회를 건너뛰는 근거. 생략하면 `origin` 이 없다. 본문이 JSON 이 아니면 `400` · `invalid_json`. `customTheme` 이 있으면 `ui`·`terminal` 의 값은 모두 `#rrggbb`·`#rrggbbaa` 색이고 `mode` 는 `dark`·`light` 여야 한다 — 어기면 `400` · `bad_request` 로 거절하고 저장하지 않는다(본문 문구가 어긴 키 경로를 말한다) |
 | GET | `/api/update` | 마지막 판 확인 결과 — `{ enabled, current, latest, newer, link, checkedAt, failed, error?, checking?, blocked?, install, restart }`. `install` 은 `{ ok, reason?, busy?, installed?, error? }`, `restart` 는 `{ ok, reason?, busy?, error?, log }` 입니다. **밖으로 나가지 않습니다** (캐시만 읽음) |
 | PUT | `/api/update` | 자동 판 확인 토글 — `{ enabled: bool }`. `server.json` 의 `updateCheck` 에 남습니다 (설정 블롭이 아닙니다) |
 | POST | `/api/update/check` | 자동 확인 토글과 상관없이 최신 릴리스를 한 번 확인합니다. `GET /api/update` 와 같은 모양으로 곧바로 답하고, 결과는 `update` 토픽으로 옵니다. `OTTERMINAL_NO_UPDATE_CHECK=1` 이면 나가지 않고 `blocked` 가 참입니다 |

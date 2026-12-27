@@ -65,13 +65,13 @@ class ShortcutsSection extends SettingsSection {
     const btn=document.createElement('button');btn.className='ui-key sc-key';
     btn.dataset.action=k;
     // FR-TIP-1: 키 조합이 라벨이므로 **누르면 무슨 일이 나는지**는 라벨에 없다.
-    btn.title=SHORTCUT_REBIND_TITLE;
+    btn.title=t('tip.shortcut_rebind');
     btn.addEventListener('click',()=>this._record(k));
     btn.addEventListener('blur',()=>this._cancelRecording());
     const clr=UIKit.button({icon:'x',title:t('keys.clear'),kind:'ghost',size:'sm'});
     clr.classList.add('sc-clear');
     clr.addEventListener('click',()=>this._assign(k,''));
-    const rst=UIKit.button({icon:'list-restart',title:SHORTCUT_RESET_TITLE,kind:'ghost',size:'sm'});
+    const rst=UIKit.button({icon:'list-restart',title:t('tip.shortcut_reset'),kind:'ghost',size:'sm'});
     rst.classList.add('sc-reset');rst.dataset.action=k;
     rst.addEventListener('click',()=>this._assign(k,SHORTCUT_DEFAULTS[k]||''));
     const btns=domEl('div','sc-btns');

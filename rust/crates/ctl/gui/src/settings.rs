@@ -60,7 +60,10 @@ pub fn parse_settings(raw: &[u8]) -> UiSettings {
         .get("themeFollowSystem")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    s.custom = m.get("customTheme").filter(|v| v.is_object()).cloned();
+    // 이름이 있으면 사용자 정의는 보관만 한 것이다 (FR-UQF-132).
+    if text("themeName").is_none() {
+        s.custom = m.get("customTheme").filter(|v| v.is_object()).cloned();
+    }
     s
 }
 

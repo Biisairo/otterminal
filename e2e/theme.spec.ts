@@ -213,7 +213,7 @@ test.describe('시스템 다크/라이트 추종 (FR-STF-1~8)', () => {
     const slots = await page.evaluate(() => (window as any).app.testing.themeSlots());
     expect(slots).toEqual({ dark: DARK, light: 'Solarized Light' });
     // 반대 모드의 슬롯은 목록에 표시된다 — 적용 중이 아니어도 고른 것이 보인다.
-    await expect(page.locator('#theme-list .tl-item.slot', { hasText: 'Solarized Light' })).toHaveCount(1);
+    await expect(page.locator('#theme-list .tl-item.tl-slot', { hasText: 'Solarized Light' })).toHaveCount(1);
   });
 
   test('TC-STF-3: 첫 페인트가 시스템 모드의 슬롯으로 선다 — 두 모드 다', async ({ page }) => {

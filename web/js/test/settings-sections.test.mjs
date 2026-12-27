@@ -567,7 +567,7 @@ const SECTION_CLASSES = ['ThemeSection', 'ShortcutsSection', 'DisplaySection', '
 function loadController() {
   return load([...BASE, ...SETTINGS], {
     expose: ['SettingsController', 'SettingsSection', 'Controller', 'settingsBuild', 'Screens', ...SECTION_CLASSES],
-    globals: { App: function App() {}, TIMERS: { disposeOwner() {} } },
+    globals: { App: function App() {}, TIMERS: { disposeOwner() {} }, SETTINGS_SCHEMA: [], SETTINGS_ACCESS: {} },
   });
 }
 

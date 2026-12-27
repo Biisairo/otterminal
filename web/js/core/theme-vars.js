@@ -108,7 +108,8 @@ function sanitizeCustomTheme(theme){
     if(src&&typeof src==='object') for(const [k,v] of Object.entries(src)) if(typeof v==='string'&&THEME_COLOR_RE.test(v)) out[k]=v;
     return out;
   };
-  return {mode:theme.mode==='light'?'light':'dark',ui:pick(theme.ui,base.ui),terminal:pick(theme.terminal,base.terminal)};
+  return {mode:theme.mode==='light'?'light':'dark',ui:pick(theme.ui,base.ui),terminal:pick(theme.terminal,base.terminal),
+    base:typeof theme.base==='string'?theme.base:''};
 }
 const TC_SWATCH_STEP=45;
 
@@ -432,4 +433,4 @@ function applyThemeObj(raw){
   if(Screens.ready('git')) GitHistory.applyTheme();
 }
 
-function getCurrentTheme(){return customTheme||THEMES[currentThemeName]}
+function getCurrentTheme(){return !themeFollowSystem&&customTheme||THEMES[currentThemeName]}

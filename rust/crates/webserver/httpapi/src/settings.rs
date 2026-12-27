@@ -13,6 +13,7 @@ use otter_shared_otterlog::infof;
 use otter_webserver_apierr as apierr;
 use otter_webserver_domain_contextpolicy::ContextPolicy;
 use serde::Deserialize;
+use serde_json::{Map, Value};
 
 use crate::Server;
 use crate::agent_render_env::agent_render_env;
@@ -41,6 +42,7 @@ struct Inner {
 /// Go `settingsStore`: `<dataDir>/settings.json` 에 두는 JSON blob 이다.
 pub(crate) struct FileSettings {
     mu: Mutex<Inner>,
+    writing: Mutex<()>,
     path: PathBuf,
 }
 
@@ -65,6 +67,7 @@ impl FileSettings {
         };
         FileSettings {
             mu: Mutex::new(Inner { raw, parsed: None }),
+            writing: Mutex::new(()),
             path,
         }
     }
@@ -100,8 +103,15 @@ impl SettingsStore for FileSettings {
         g.parsed = None;
     }
 
+    fn merge(&self, patch: Map<String, Value>) {
+        let mut g = self.lock();
+        g.raw = merge_blob(&g.raw, patch);
+        g.parsed = None;
+    }
+
     /// 빈 blob 은 쓰지 않는다. 쓰기는 원자적이다 (FR-CAF-11).
     fn save(&self) -> io::Result<()> {
+        let _writing = self.writing.lock().unwrap_or_else(|p| p.into_inner());
         let data = self.get();
         if data.is_empty() {
             return Ok(());
@@ -131,6 +141,20 @@ impl SettingsStore for FileSettings {
 
     fn migration(&self) -> MigrationConf {
         self.view().migration
+    }
+}
+
+/// 저장된 blob 에 준 키를 얹는다. 저장된 것이 객체가 아니면 준 키만 남는다.
+pub(crate) fn merge_blob(raw: &[u8], patch: Map<String, Value>) -> Vec<u8> {
+    let mut all = parse_object(raw).unwrap_or_default();
+    all.extend(patch);
+    Value::Object(all).to_string().into_bytes()
+}
+
+fn parse_object(raw: &[u8]) -> Option<Map<String, Value>> {
+    match otter_gocompat::json::unmarshal::<Value>(raw) {
+        Ok(Value::Object(m)) => Some(m),
+        _ => None,
     }
 }
 
@@ -202,6 +226,7 @@ impl Server {
 
     /// PUT /api/settings. JSON 이어야 하고(FR-RQG-16), 사용자 정의 테마의 값은 색이어야 한다
     /// (FR-QG-11). 저장 실패는 500 이다 — 사유는 감춘다 (SEC-17).
+    /// `merge=1` 이면 준 키만 바꾼다 (FR-UQF-140).
     pub(crate) async fn api_settings_put(&self, r: &mut Req) -> Response {
         let body = match r.read_body(0).await {
             Ok(b) => b.to_vec(),
@@ -221,10 +246,27 @@ impl Server {
                 apierr::CODE_BAD_REQUEST,
             );
         }
+        let patch = if r.q("merge") == "1" {
+            match parse_object(&body) {
+                Some(m) => Some(m),
+                None => {
+                    return http_err(
+                        "merge body must be a JSON object",
+                        StatusCode::BAD_REQUEST,
+                        apierr::CODE_INVALID_JSON,
+                    );
+                }
+            }
+        } else {
+            None
+        };
         let lang = self.telegram_lang();
         if let Some(s) = self.deps.settings.clone() {
             let saved = crate::tools_api::off_thread(move || {
-                s.set(body);
+                match patch {
+                    Some(p) => s.merge(p),
+                    None => s.set(body),
+                }
                 s.save()
             })
             .await;

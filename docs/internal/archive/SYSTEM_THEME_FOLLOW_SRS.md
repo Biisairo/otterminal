@@ -54,11 +54,11 @@ OS 가 낮에 라이트, 밤에 다크로 바뀌어도 이 앱은 한 테마에 
 |---|---|---|
 | FR-STF-1 | 설정 `themeFollowSystem`(bool, 기본 false) · `themeNameDark`(string, 기본 `Tokyo Night`) · `themeNameLight`(string, 기본 `GitHub Light`) 가 `SETTINGS_SCHEMA`·`SETTINGS_ACCESS` 에 있다 (CONFIG_MANAGEMENT FR-CFG-1·5). | 필수 |
 | FR-STF-2 | 추종이 켜져 있으면 적용되는 테마는 **시스템 모드의 슬롯**이다. 시스템 모드가 바뀌면(`matchMedia` change) 그 자리에서 다시 적용한다 — 새로고침이 필요 없다. | 필수 |
-| FR-STF-3 | 추종이 켜진 채 목록에서 테마를 고르면 그 테마의 `mode` 에 맞는 슬롯이 바뀐다. 지금 시스템 모드와 같은 쪽이면 즉시 적용되고, 다른 쪽이면 저장만 된다 — 화면은 두 슬롯을 **둘 다 표시**한다 (`active` 는 적용 중인 것, `slot` 은 반대 모드의 것). | 필수 |
+| FR-STF-3 | 추종이 켜진 채 목록에서 테마를 고르면 그 테마의 `mode` 에 맞는 슬롯이 바뀐다. 지금 시스템 모드와 같은 쪽이면 즉시 적용되고, 다른 쪽이면 저장만 된다 — 화면은 두 슬롯을 **둘 다 표시**한다 (`active` 는 적용 중인 것, `tl-slot` 은 반대 모드의 것 — 이전 이름 `slot` 은 창 슬롯의 규칙과 부딪쳤다, UX_QA_FIX_SRS FR-UQF-154). | 필수 |
 | FR-STF-4 | 추종이 꺼져 있으면 종전과 같다 — `themeName` 하나. 켜는 순간 현재 테마가 자기 모드의 슬롯에 들어간다(빈 슬롯은 기본값). | 필수 |
 | FR-STF-5 | **첫 페인트에 깜빡임이 없다.** `applyThemeObj` 는 추종이 켜져 있으면 두 슬롯의 맵을 **둘 다** 캐시하고(`dm.themeVars.dark`·`dm.themeVars.light`), 선주입은 `dm.themeFollow==='1'` 이면 `matchMedia` 로 그중 하나를 세운다. 꺼져 있으면 종전 키 하나다. | 필수 |
 | FR-STF-6 | 맵 계산은 적용과 분리된다: `themeVarsOf(t)` 가 순수 계산이고 `applyThemeObj(t)` 가 그것을 세운다. 반대 모드의 맵은 화면에 닿지 않고 계산된다. | 필수 |
-| FR-STF-7 | 사용자 정의 테마가 있는 채 추종을 켜면 사용자 정의는 **적용되지 않고** 남는다. 패널이 그 사실을 한 줄로 말한다 (`.ds-hint`). | 필수 |
+| FR-STF-7 | 사용자 정의 테마가 있는 채 추종을 켜면 사용자 정의는 **적용되지 않고** 남는다. 패널이 그 사실을 한 줄로 말한다 (`.ds-hint`). 추종 중에는 편집 단추를 끄고 이유를 보인다 (UX_QA_FIX_SRS FR-UQF-138). | 필수 |
 | FR-STF-8 | 설정 화면의 스위치는 테마 패널 머리의 `.ds-row` 체크박스 하나다 (`#ds-theme-follow`). 이름은 `.ds-row` 구조에서 파생한다 (`_labelSettingsRows`, G7-1). | 필수 |
 
 ## 4. 설계 결정

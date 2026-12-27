@@ -117,8 +117,10 @@
 .tl-item:last-child{border-bottom:none}
 .tl-item:hover{background:var(--accent-hover)}
 .tl-item.active{background:var(--accent-active)}
+.tl-item[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.ce-reset{align-self:flex-start;margin-bottom:var(--sp-4)}
 /* FR-STF-3: 추종 중 반대 모드의 슬롯 — 적용 중이 아니어도 고른 것이 보인다 */
-.tl-item.slot{box-shadow:inset 2px 0 0 var(--accent)}
+.tl-item.tl-slot{box-shadow:inset 2px 0 0 var(--accent)}
 .tl-section{
   font-size:var(--fs-sm);color:var(--text-muted);
   padding:var(--sp-4) var(--sp-5) var(--sp-2);border-bottom:1px solid var(--border);background:var(--bg);

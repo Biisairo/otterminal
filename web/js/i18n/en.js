@@ -1059,8 +1059,6 @@ I18N.register('en', {
   'tip.tab_close': 'Close this tab',
   'tip.window_close_undo': 'Bring the window and its shells back',
   'tip.reload': 'Reload the app without a full page refresh',
-  'tip.shortcut_rebind': 'Click, then press the keys you want for this action',
-  'tip.shortcut_reset': 'Reset this shortcut to its default',
   'tip.lsp_install': 'Download and install this language server',
   'tip.lsp_path_save': 'Save this executable path on the server',
   'tip.lsp_path_clear': 'Clear the saved path and use the discovered executable',
