@@ -135,6 +135,39 @@ test('싣기에 실패하면 데스크톱에 남고 기록하며, 다음 계기�
   assert.ok(app.mobile instanceof ctx.MobileController);
 });
 
+test('태블릿 키바: 표시 모드가 자동이고 주 포인터가 손가락일 때만 선다 (FR-UQF-216)', () => {
+  const at = ({ coarse = true, displayMode = 'auto', wantsMobile = false, popout } = {}) => {
+    const { ctx, app } = setup();
+    ctx.matchMedia = (q) => ({ matches: q === '(pointer:coarse)' && coarse });
+    Object.assign(app, { displayMode, wantsMobile, popout });
+    return app.mobile.touchKeys;
+  };
+  assert.equal(at(), true);
+  assert.equal(at({ popout: { self: null } }), true, '메인 창이다');
+  assert.equal(at({ coarse: false }), false, '마우스');
+  assert.equal(at({ displayMode: 'desktop' }), false, '데스크톱 고정');
+  assert.equal(at({ wantsMobile: true }), false, '모바일은 자기 키바를 쓴다');
+  assert.equal(at({ popout: { self: 'w1' } }), false, '팝업 창');
+});
+
+test('matchMedia 가 없으면 태블릿 키바도 없다 (FR-UQF-216)', () => {
+  const { ctx, app } = setup();
+  ctx.matchMedia = undefined;
+  app.displayMode = 'auto';
+  assert.equal(app.mobile.touchKeys, false);
+});
+
+test('키바가 설 태블릿이면 본체를 싣고, 마우스 기기면 싣지 않는다 (FR-UQF-216)', async () => {
+  for (const coarse of [true, false]) {
+    const { ctx, app, calls } = setup();
+    ctx.matchMedia = () => ({ matches: coarse });
+    app.displayMode = 'auto';
+    await app.mobile.loadIfWanted();
+    assert.deepEqual(calls.load, coarse ? ['mobile'] : []);
+    assert.equal(app.mobile.loaded, coarse);
+  }
+});
+
 test('본체가 서기 전에는 app.isMobile 이 거짓이다', () => {
   const ctx = load(['core/app.js'], { expose: ['App'], globals: { MOBILE_LANDSCAPE_MAX_H: 0 } });
   const get = Object.getOwnPropertyDescriptor(ctx.App.prototype, 'isMobile').get;

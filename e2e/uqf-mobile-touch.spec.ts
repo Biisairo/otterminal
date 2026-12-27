@@ -522,6 +522,25 @@ test.describe('FR-UQF-216: 데스크톱 화면의 터치 태블릿', () => {
     expect(over).toEqual({ pane: true, screen: true, wide: true });
   });
 
+  test('화면 키보드가 올라오면 키바가 그 위에 서고, 내려가면 바닥으로 돌아온다', async ({ page }) => {
+    await tablet(page);
+    await expect(page.locator('#mobile-keybar')).toBeVisible();
+    const keyboard = (kb: number) => page.evaluate((h: number) => {
+      const vv = window.visualViewport!;
+      Object.defineProperty(vv, 'height', { get: () => innerHeight - h, configurable: true });
+      vv.dispatchEvent(new Event('resize'));
+    }, kb);
+    const gap = () => page.evaluate(() => {
+      const k = document.getElementById('mobile-keybar')!.getBoundingClientRect();
+      const p = document.querySelector('#area .pn.focused')!.getBoundingClientRect();
+      return { below: Math.round(innerHeight - k.bottom), covered: p.bottom > k.top + 1 };
+    });
+    await keyboard(300);
+    await expect.poll(gap).toEqual({ below: 300, covered: false });
+    await keyboard(0);
+    await expect.poll(gap).toEqual({ below: 0, covered: false });
+  });
+
   test('터미널이 아닌 화면에서는 키바가 없다', async ({ page }) => {
     await tablet(page);
     const repo = copyFx('basic', 'tablet');
