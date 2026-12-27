@@ -164,6 +164,10 @@ function panesOf(n){
   return (n.children||[]).flatMap(panesOf);
 }
 
+function countTabs(layout){
+  return panesOf(layout).reduce((n,p)=>n+(p.tabs||[]).length,0);
+}
+
 /**
  * OPTIMIZE_REFACTOR_SRS FR-OPT-11-1 (FEC-21): 창 목록에서 `pred(tab,win,pane)` 가 참인
  * 첫 탭의 자리 `{win,pane,tab}`. 없으면 null. 탭 찾기마다 트리를 손으로 걷던 것을
@@ -445,4 +449,13 @@ function uniqueWindowName(base,names){
   let n=2;
   while(taken.has(base+' '+n)) n++;
   return base+' '+n;
+}
+
+function dedupeAutoNames(windows,seenWins,auto){
+  for(const w of windows){
+    const a=auto.get(w.id);
+    if(!a||seenWins.has(w.id)||w.name!==a.name) continue;
+    const others=windows.filter(x=>x!==w).map(x=>x.name);
+    if(others.includes(w.name)) w.name=a.name=uniqueWindowName(a.base,others);
+  }
 }

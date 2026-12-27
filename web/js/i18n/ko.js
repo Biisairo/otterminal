@@ -120,6 +120,7 @@ I18N.register('ko', {
   'activity.menu_no_tab': '이 도구에는 탭이 없습니다',
   'core.ok': '확인',
   'core.owned_elsewhere_hint': '다른 화면 크기 · 내 크기로',
+  'core.owned_other_slot_hint': '다른 칸 크기 · 내 크기로',
   'core.open_window_fail': '창을 열지 못했습니다',
   'core.open_tab_fail': '탭을 열지 못했습니다',
   'core.preset_del_q': '삭제? 되돌릴 수 없습니다.',
@@ -166,11 +167,12 @@ I18N.register('ko', {
   'core.search_bad_regex': '정규식 오류',
   'core.search_none': '없음',
   'core.settings_save_fail': '설정을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+  'core.split_too_small': '칸이 너무 작아져 더 나눌 수 없습니다',
   'core.slot_empty_hint': '목록 패널에서 창을 고르세요',
   'core.tab_menu_close': '탭 닫기',
   'core.tab_menu_new': '새 탭',
   'core.tab_menu_new_no': '이 창에는 새 탭을 둘 수 없습니다',
-  'core.tab_menu_rename': '이름 변경',
+  'core.tab_menu_rename': '이름 바꾸기',
   'core.tab_menu_rename_git_no': 'git 뷰 탭의 이름은 뷰가 정합니다',
   'core.tab_menu_split_h': '오른쪽으로 분할',
   'core.tab_menu_split_v': '아래로 분할',
@@ -204,6 +206,7 @@ I18N.register('ko', {
   'core.ver_held_go': '지금 새로고침',
   'core.ver_held_msg': '새 판이 있습니다. 저장하지 않은 편집이 있어 새로고침을 미뤘습니다.',
   'core.window_close_undo_text': '창을 닫았습니다 — %s',
+  'core.window_tabs_closed.other': '탭 {n}개를 닫았습니다 — {name}',
   'core.yes': '예',
   'core.act.window_close_undo_label': '되돌리기',
 
@@ -892,6 +895,7 @@ I18N.register('ko', {
 
 
   // ── sbx ──
+  'sbx.checking': '컨테이너 런타임을 확인하는 중…',
   'sbx.here': '지금 위치',
   'sbx.isolated': '격리',
   'sbx.isolated_note': '컨테이너 안 코드가 호스트를 조작할 수 없습니다.',

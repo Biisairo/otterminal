@@ -46,6 +46,7 @@ const THEME_VARS_KEY='otter.themeVars';
 const SLOT_EMPTY_HINT=t('core.slot_empty_hint');
 const DROP_FILES_HINT=t('core.drop_files_hint');
 const OWNED_ELSEWHERE_HINT=t('core.owned_elsewhere_hint');
+const OWNED_OTHER_SLOT_HINT=t('core.owned_other_slot_hint');
 // SYSTEM_THEME_FOLLOW_SRS FR-STF-5: 선주입이 두 맵 중 하나를 고를지의 스위치.
 const THEME_FOLLOW_KEY='otter.themeFollow';
 const THEME_COLOR_LAST_KEY='otter.themeColorLast';
@@ -397,6 +398,8 @@ const closeDirtyMsg=tab=>tab&&tab.name?t('core.close_dirty_file',{name:tab.name}
 // WINDOW_CLOSE_UNDO_SRS FR-WCU-1·2 / NFR-WCU-1: 한가한 창의 닫기는 묻지 않고
 // 되돌린다. 유예는 git Undo 와 같은 5초다. `%s` 는 창 이름.
 const WINDOW_CLOSE_UNDO_MS=5000;
+const PANE_MIN_PX=80;
+const WINDOW_CLOSED_ELSEWHERE_MS=WINDOW_CLOSE_UNDO_MS-1000;
 const WINDOW_CLOSE_UNDO_TEXT=t('core.window_close_undo_text');
 const WINDOW_CLOSE_UNDO_LABEL=t('core.act.window_close_undo_label');
 const WINDOW_CLOSE_UNDO_TITLE=t('tip.window_close_undo');

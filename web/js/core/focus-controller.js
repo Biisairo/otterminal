@@ -68,6 +68,19 @@ class FocusController extends Controller {
    */
   focusClear(){ this.app.focused=null }
 
+  hold(){
+    if(this.held) return;
+    this.held=true;
+    this._holdOff=()=>this.release();
+    document.addEventListener('mousedown',this._holdOff,true);
+  }
+
+  release(){
+    if(!this.held) return;
+    this.held=false;
+    document.removeEventListener('mousedown',this._holdOff,true);
+  }
+
   // ── 보던 자리 오가기 (M9_SRS FR-M9-24 · D-M9-17) ──────────
 
   /**

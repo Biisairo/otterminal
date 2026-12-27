@@ -90,6 +90,7 @@ I18N.register('en', {
   'activity.menu_no_tab': 'This tool has no tab',
   'core.ok': 'OK',
   'core.owned_elsewhere_hint': 'Other screen\'s size · Use mine',
+  'core.owned_other_slot_hint': 'Other slot\'s size · Use mine',
   'core.open_window_fail': 'Could not open a window',
   'core.open_tab_fail': 'Could not open a tab',
   'core.preset_del_q': 'Delete? This cannot be undone.',
@@ -136,6 +137,7 @@ I18N.register('en', {
   'core.search_bad_regex': 'Invalid regular expression',
   'core.search_none': 'None',
   'core.settings_save_fail': 'Could not save settings. Please try again shortly.',
+  'core.split_too_small': 'The pane would be too small to split further',
   'core.slot_empty_hint': 'Pick a window from the list panel',
   'core.tab_menu_close': 'Close tab',
   'core.tab_menu_new': 'New tab',
@@ -174,6 +176,8 @@ I18N.register('en', {
   'core.ver_held_go': 'Refresh now',
   'core.ver_held_msg': 'A new version is available. The refresh was held because there are unsaved edits.',
   'core.window_close_undo_text': 'Window closed — %s',
+  'core.window_tabs_closed.one': 'Closed {n} tab — {name}',
+  'core.window_tabs_closed.other': 'Closed {n} tabs — {name}',
   'core.yes': 'Yes',
   'core.act.window_close_undo_label': 'Undo',
 
@@ -863,6 +867,7 @@ I18N.register('en', {
 
 
   // ── sbx ──
+  'sbx.checking': 'Checking the container runtime…',
   'sbx.here': 'Current location',
   'sbx.isolated': 'Isolated',
   'sbx.isolated_note': 'Code inside the container cannot manipulate the host.',

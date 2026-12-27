@@ -13,6 +13,7 @@ class WsSyncController extends Controller {
   constructor(app){
     super(app);
     this.reload=new SoftReload(app);
+    this.autoNames=new Map();
   }
 
   /**
@@ -302,6 +303,7 @@ class WsSyncController extends Controller {
     let edChanged=this._reconcileIncoming(sv,live);
     const view=this._viewKeep();
     if(this._mergeUnseen(sv,seenBefore)) edChanged=true;
+    const gone=this._viewGone(sv,view.active);
     this.app.ws=sv;
     this._viewRestore(view);
     // FR-RSW-5 · FR-UXB-8: 옛 판의 브라우저가 옮긴 키를 계속 실어 보낼 수 있다.
@@ -317,6 +319,7 @@ class WsSyncController extends Controller {
     // 있으므로 살아남고, 포커스 칸의 시선을 새 워크스페이스에 다시 얹는다.
     this.app.slot._slotTabsToWs();
     if(edChanged) this.app.wsSave.save();
+    if(gone) this.app.layout.closedElsewhere(gone);
     this.app.render();
     if(wsPinsKey(this.app.ws.git)!==pinsBefore) this.app.git.sync.gitReposKick();
   }
@@ -407,12 +410,22 @@ class WsSyncController extends Controller {
     // FR-OPL-14: 판정의 목록은 위에서 스냅샷으로 갈아 끼운 것이다(FR-EDT-20·43).
     const edWant=new Set(this.app.editor.edOn()?this.app.editor.edRoots():[]);
     if(!mergeUnseenLayout(this.app.ws.windows,sv.windows,seenBefore,this.app.editor.edOn()?(r=>edWant.has(r)):null)) return false;
+    dedupeAutoNames(sv.windows,seenBefore.windows,this.autoNames);
     // FR-OPL-9 (= FR-WSC-13): 화면에만 남기면 다음 새로고침에서 사라진다.
     // 되얹은 창이 활성 창 폴백보다 뒤에 왔다 — 폴백이 고른 창이 그 창이어야
     // 했을 수 있으므로 다시 본다. `_viewRestore` 의 활성 창 복원이 있으나 그것은
     // 로컬 활성 창이 살아 있을 때만 돈다.
     this.app.layout.winState._fallbackActiveWindow(sv);
     return true;
+  }
+
+  _viewGone(sv,active){
+    if(this.app.popout?.self||sv.windows.some(w=>w.id===active)) return null;
+    const index=this.app.ws.windows.findIndex(w=>w&&w.id===active);
+    if(index<0) return null;
+    const win=this.app.ws.windows[index];
+    if(this.app.git.isKindWin(win)) return null;
+    return {win,index,seats:this.app.slot.ops._slotSeats(active)};
   }
 
   /** `_viewKeep` 이 집은 시선을 교체된 워크스페이스에 되얹는다. */

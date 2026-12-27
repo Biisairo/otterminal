@@ -42,13 +42,14 @@ function groupRow(app,e){
   return {
     name:g.name,
     title:(n?tn('sidebar.group_title',n,{name:g.name}):t('sidebar.group_empty_title',{name:g.name,move:t('sidebar.menu_move_group')})),
-    cls:['si-group',e.folded?'folded':''].filter(Boolean).join(' '),
+    cls:['si-group',e.folded?'folded':'',e.folded&&e.windows.some(w=>w.id===app.ws.activeWindow)?'has-active':''].filter(Boolean).join(' '),
     attn:app.layout.groups.groupHasAttn(e),
     badge:{text:n?String(n):t('sidebar.group_empty'),cls:'si-group-count'},
     removable:true,
     removeTitle:t('sidebar.group_remove'),
     dataset:{groupId:g.id},
     onOpen:a=>a.layout.groups.wgFoldToggle(g.id),
+    undoOpen:a=>a.layout.groups.wgFoldToggle(g.id),
     onRemove:a=>a.layout.groups.deleteGroup(g.id),
     onRename:(a,el)=>a.rename(g,el),
     menu:(a,m)=>[

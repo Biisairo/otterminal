@@ -203,7 +203,7 @@ class TerminalTool {
   _exitClose(){
     const loc=this._exitSpot();
     if(!loc) return;
-    window.app.layout.tabOps.closeTab(loc.pane.id,loc.tab.id,loc.win.id);
+    window.app.layout.tabOps.closeTab(loc.pane.id,loc.tab.id,loc.win.id,{final:true});
   }
 
   /**

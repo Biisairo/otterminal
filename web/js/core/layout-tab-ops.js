@@ -21,6 +21,10 @@ class LayoutTabOps extends Controller {
     if(ask&&typeof ask.then==='function') ask=await ask;
     if(!ask) return;
     opts=ask;
+    if(tab.toolId&&!opts.force&&!opts.keepTool&&!opts.final&&!this.app.popout?.self&&s.layout===pn&&pn.tabs.length===1){
+      await this.app.layout.delWindow(s.id,{...opts,force:true});
+      return;
+    }
     // UX_BATCH12_SRS FR-RTR-2: 닫은 탭 목록에 적는다. 커서·스크롤을 읽으므로 인스턴스를 놓기 전이다.
     this.app.layout.reopen._tabReopenNote(s,pn,tab);
     if(gitTab) this.app.git.surfaces._gitDropView(this.app.editor.edRootOf(s),tab.gitView,tab.id);
@@ -222,6 +226,7 @@ class LayoutTabOps extends Controller {
     const tgtPaneId=opts.targetPane||(tgtWindowId===this.app.ws.activeWindow?this.app.focused:null);
     if(!s||!tgtPaneId||this.app.popout?.paneOut(tgtPaneId)) return;
     let count=parseInt(opts.count,10); if(!Number.isFinite(count)||count<2) count=2;
+    if(!this.splitFits(tgtPaneId,dir,count)) return {error:'too_small'};
     const keepFocus=!!opts.keepFocus;
     // SPLIT_KEEPFOCUS_FIX_SRS FR-SKF-1: keepFocus 면 호출 직전 사용자 포커스를 저장해 사후 복원.
     const savedWindow = keepFocus ? this.app.ws.activeWindow : null;
@@ -271,6 +276,18 @@ class LayoutTabOps extends Controller {
       tabs: newPanes.map(pn=>({uuid:pn.tabs[0].id, toolId:pn.tabs[0].toolId})),
     };
   }
+
+  splitFits(rid,dir,count=2){
+    let px=0;
+    for(const el of document.querySelectorAll('#area .pn[data-paneid="'+CSS.escape(rid)+'"]'))
+      px=Math.max(px,dir==='horizontal'?el.offsetWidth:el.offsetHeight);
+    if(!px||px/count>=PANE_MIN_PX) return true;
+    this._splitNo?.close();
+    this._splitNo=Toast.show(t('core.split_too_small'),'err');
+    return false;
+  }
+
+  closeTabs(...a){ return Screens.call('uiact',this,'closeTabs',a) }
 
   _paneNewToolRef(sess,rid){
     const pn=findPane(sess.layout,rid);if(!pn)return {};

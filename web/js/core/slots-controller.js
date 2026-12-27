@@ -247,6 +247,8 @@ class SlotsController extends Controller {
     return this._slotIds[i];
   }
 
+  _slotOwns(id){ return id===this.app.clientId||this._slotIds.includes(id) }
+
   // 이 브라우저 창이 쓰는 신원 전부. `resizeCheck`·`applyFocusOverlay` 가
   // "내 것인가" 를 판정할 때 딛는다 (FR-WSL-13).
   _slotIdentities(){

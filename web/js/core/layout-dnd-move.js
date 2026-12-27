@@ -177,6 +177,7 @@ Object.assign(LayoutDnd.prototype,{
     // (`_splitInner`) 쪽이다 (FR-EDT-50).
     const srcRg=findPane(s.layout,srcRid);if(!srcRg)return;
     if(srcRid===targetRid&&srcRg.tabs.length<=1)return;
+    if(!this.app.layout.tabOps.splitFits(targetRid,zone==='left'||zone==='right'?'horizontal':'vertical'))return;
     const ti=srcRg.tabs.findIndex(x=>x.id===tabId);if(ti<0)return;
     // FR-RTU-33: git 뷰 탭도 분할로 떼어낸다 (`moveTabToPane` 과 같은 근거).
     const[tab]=srcRg.tabs.splice(ti,1);

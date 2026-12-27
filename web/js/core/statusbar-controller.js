@@ -292,7 +292,8 @@ class StatusBarController extends Controller {
     // 유일한 이름이다. 서버가 준 name 은 fallback 으로만 쓴다.
     const name=document.createElement('span'); name.className='bg-name';
     name.textContent=this.app.tool.life._toolName(b.toolId,b.name);
-    const cwd=document.createElement('span'); cwd.className='bg-cwd'; cwd.textContent=b.cwd||'';
+    const cwd=document.createElement('span'); cwd.className='bg-cwd'; cwd.title=b.cwd||'';
+    const path=document.createElement('bdi'); path.textContent=b.cwd||''; cwd.appendChild(path);
     row.appendChild(name); row.appendChild(cwd);
     // FR-BGK-10: 오류는 행 안에 남는다. 종료 목표보다 앞에 두어 오른쪽 끝이 흔들리지 않는다.
     if(this._bgError&&this._bgError.toolId===b.toolId){

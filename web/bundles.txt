@@ -554,12 +554,14 @@ js/core/mobile-nav.js
 # 이벤트 안에서 곧바로 답해야 하는 몫(끌기 자리 판정·드롭 판정과 dataTransfer 읽기)과 동기 반환값을 쓰는 부품
 # (닫은 탭 다시 열기·미리보기 탭)은 부팅에 남는다 — 이슈 3.4.12.10 진행 기록.
 js/core/layout-dnd-move.js
+js/core/layout-close.js
 js/core/attn-center-view.js
 js/ui/path-suggest.js
 js/ui/term-transfer-io.js
 js/ui/term-menu.js
 js/core/session-resume.js
 js/core/close-detail.js
+js/core/tab-more.js
 
 [touch]
 # 터치 스크롤·관성 (UX_BATCH11_SRS FR-MTS, PERF M7 F3·D-79). 부팅의 term-touch-shell.js 가 터치 기기에서 칸을 열 때나
