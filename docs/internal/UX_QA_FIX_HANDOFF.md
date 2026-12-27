@@ -1,6 +1,6 @@
 # 착수 문서 — UX·QA 감사 발견 267건의 수정과 ADE·IDE 비교 분석
 
-- 고침: 2026-12-27 21:40, 1차 여섯 영역 중 다섯을 병합한 세션 (그 앞의 판은 `0ee0f281`)
+- 고침: 2026-12-27 22:10, 1차 여섯 영역을 모두 병합하고 2차를 맡긴 세션 (그 앞의 판은 `d695fdfb`)
 - 읽는 사람: 이 일을 잇는 다음 세션. 아래 착수 블록이 지시 전부다
 
 ## 착수 블록
@@ -11,9 +11,9 @@
 
 1. 읽는다: 이 문서 → [`UX_QA_FIX_SRS.md`](./UX_QA_FIX_SRS.md) → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2~4절. 감사 보고서와 영역별 부록은 필요할 때 읽는다.
 2. 상태를 확인한다: `git -C ~/personal/otterminal-uxqa/int status`, `git worktree list`, `otterctl todo list`.
-3. **settings 를 병합한다**(3절). settings 에이전트는 아직 일하고 있다. 끝나면 Todo 로 보고가 온다.
-4. **1차를 마무리한다**(4절). 배치 기준선, 시험하지 않은 갈래.
-5. **2차 다섯 영역**을 맡기고 병합한다(5절).
+3. 1차는 끝났다. 병합하는 법은 3절, 남은 시험 갈래는 4절에 있다.
+4. **2차 다섯 영역**은 맡겼다(5절). 끝나면 Todo 로 보고가 온다.
+5. 보고가 온 영역부터 3절의 순서로 병합한다.
 6. 통합본 전체를 검증하고, 수정하지 않은 에이전트가 감사 절차를 다시 실행한다(6절). 남은 것이 있으면 고치고 되풀이한다. **모두 고친 뒤에만** 7로 간다.
 7. ADE·IDE 의 동작을 조사해 개선 방향을 분석한 문서를 쓴다(7절).
 8. 사용자에게 보고하고 main 병합 여부를 묻는다. **main 병합과 push 는 사용자가 확인하기 전에 하지 않는다.**
@@ -32,6 +32,7 @@
 | terminal | 27건 완료, 1건 보류(FR-UQF-46) | `9eaa0c50` |
 | git-work | 30건 완료 | `a5bfce4f` |
 | chat-popup | 25건 완료 | `bfa017a1` |
+| settings | 31건 완료. 합친 뒤 드러난 분할 단추의 영어 이름도 고쳤다(FR-UQF-234) | `ddbf7b17`, `e5b1828c` |
 | 부팅 JS 줄이기 | Claude 계정 화면을 지연 묶음 `cacct` 로 옮겼다. ko 1,160,120 → 1,140,647 B | `3951bafc` |
 
 병합본에서 잰 것:
@@ -46,6 +47,10 @@
 | e2e — git 62개 스펙 | `d9c8f3b1`(git-work 에이전트) | 639 통과 · 1 실패(배치 기준선, 4절) |
 | e2e — 채팅·팝업·간선 | `bfa017a1` | 185 통과 |
 | e2e — 계정 화면·부팅 묶음 | `3951bafc` | 44 통과 |
+| 단위 | settings 를 합친 뒤 | 2,395건 중 2,394 통과 · 0 실패 · 1 건너뜀 |
+| settings 가 바꾼 Rust crate 9개의 시험 | settings 를 합친 뒤 | 1,550 통과 · 0 실패 |
+| e2e — settings 와 크기 토큰에 걸리는 65개 스펙 | `ddbf7b17` | 655 통과 · 3 실패 · 1 흔들림 · 3 건너뜀. 네 건은 고친 뒤 그 스펙을 다시 돌려 통과했다 |
+| 부팅 JS | settings 를 합친 뒤 | ko 1,140,693 B · en 1,130,570 B |
 
 e2e 전량과 `check-cross` 는 아직 한 번도 돌리지 않았다.
 
@@ -68,29 +73,22 @@ e2e 전량과 `check-cross` 는 아직 한 번도 돌리지 않았다.
 - 충돌 행의 `Ours`·`Theirs` 가 `…` 메뉴로 갔다
 - 채팅 초안을 메인과 팝업이 함께 쓴다(FR-SPU-43 을 고쳤다)
 
-## 3. settings 병합
+## 3. 병합하는 법
 
-| 무엇 | 값 |
-|---|---|
-| 맡은 도구 | `01a2b752-cbe3-7000-8499-eeb8577a37d7` (21:34 에 마지막 게이트를 돌리고 있었다. 세션을 넘기면 바뀐다. Todo 항목의 assignee 가 지금 값이다) |
-| worktree · 브랜치 | `~/personal/otterminal-uxqa/settings` · `fix/uxqa-settings` |
-| 보고 | `~/personal/otterminal-uxqa/reports/settings.md` |
-
-병합할 때 하는 일(앞의 다섯 영역에서 이렇게 했다):
-
-1. 보고와 제품 코드의 diff 를 읽는다. 새로 쓴 주석이 있으면 돌려보낸다(git-work 가 그랬다).
+1. 보고(`reports/<영역>.md`)와 제품 코드의 diff 를 읽는다. 새로 쓴 주석이 있으면 돌려보낸다(git-work 와 settings 가 그랬다).
 2. `git merge --no-ff` 로 합친다. `uiact-bundle.test.mjs`·`bundles.txt`·`features.md`·`shortcuts.md` 는 양쪽을 다 살린다.
-3. settings 는 `settings-claude*.js`·`settings-controller.js`·`settings.{ko,en}.js` 를 고쳤을 수 있다. 통합 쪽은 계정 화면을 `cacct` 묶음으로 옮기며 `settings` 의 needs 에 `cacct` 를 더하고, `cacct.color.*` 문구를 settings 조각으로 옮겼다. 둘 다 살린다.
-4. 생성물을 다시 만든다. `RUSTUP_TOOLCHAIN=1.96.0` 을 줘야 한다(기본 툴체인은 1.95 라 실패한다).
+3. 생성물을 다시 만든다. `RUSTUP_TOOLCHAIN=1.96.0` 을 줘야 한다(기본 툴체인은 1.95 라 실패한다).
    - `cargo run -q --locked --manifest-path rust/Cargo.toml -p otter-scripts-gen-decisions`
    - `… -p otter-scripts-gen-errors`
    - `rust/crates/ctl/errdoc/testdata/errors.md` 는 `docs/external/errors.md` 와 같아야 한다. 두 영역이 코드를 하나씩 더하면 총수가 충돌 없이 틀리게 합쳐진다. 직접 견준다.
-5. 단위·typecheck·eslint·게이트를 돌리고, 그 영역의 e2e 를 합친 바이너리로 돌린다.
-6. 커밋한 뒤 그 탭을 닫고 worktree 의 `rust/target` 을 지운다.
+4. 단위·typecheck·eslint·게이트와 바뀐 crate 의 시험을 돌리고, 그 영역의 e2e 를 합친 바이너리로 돌린다.
+5. 커밋한 뒤 그 탭을 닫고 worktree 의 `rust/target` 을 지운다.
+
+크기 토큰 `--row`·`--sb-rail-w`·`--panel-head-h`·`--m-top-h` 는 계산식이다(FR-UQF-143). 시험이 `getPropertyValue` 로 읽어 숫자로 바꾸면 `NaN` 이 된다. 그려진 크기로 잰다.
 
 ## 4. 1차 마무리
 
-- **배치 기준선 V-LAY-1**(`ui-layout-defaults`): 새 요소 때문에 41곳이 다르다. 40곳은 a11y-conn 의 `#conn-band` 와 terminal 의 `.search-older-list` 탓으로 확인됐다. **나머지 1곳은 원인을 모른다.** 원인을 본 뒤에 기준선을 고친다. 기준선은 OS 마다 있고(`e2e/baseline/ui-layout.*.json`), 이 PC 에서는 darwin 만 잴 수 있다.
+- **배치 기준선 V-LAY-1**: 끝났다. 원인을 모르던 1곳(`git:diff` 의 작은 단추 `minHeight`)도 `#conn-band` 의 단추가 첫 자리를 차지한 탓이었다. 그 띠를 빼고 재면 사라진다. 세 OS 의 기준선을 고쳤고, linux·win32 는 재지 않고 같은 값을 넣었다. 2차가 요소를 더하면 마지막에 한 번 더 갱신한다.
 - **layout 이 시험하지 않은 갈래**: 저장하지 않은 편집기가 섞인 일괄 닫기 · 끌어 놓기 분할의 하한 · `otterctl split` 의 `too_small` 표시 · 칸이 여럿일 때 다른 화면이 닫은 창 · 되돌리기 전에 메모장에서 새 탭을 연 경우(`_absorbTwin`). 6절의 재실행에서 본다.
 - **기존 불안정 시험** `tab-reopen.spec.ts:140`: 새 탭을 만든 직후 닫으면 막 뜨는 셸이 실행 중으로 판정될 때가 있다(16회 중 1회). 이번 변경 탓이 아니다. 고치지 않았다.
 
@@ -104,9 +102,11 @@ e2e 전량과 `check-cross` 는 아직 한 번도 돌리지 않았다.
 | mobile | 20 | 33 | 60500 | 연결 점의 접근 이름이 영어다(`mobile-controller.js`). F-mobile-06 은 자동화 터치에서만 확인됐다 |
 | cli | 19 | 34 | 60600 | F-terminal-11(서버 종료가 docker 를 기다리는 동안 `연결됨` 으로 보인다)이 여기 있다 |
 
-- 지시문은 `~/personal/otterminal-uxqa/briefs/git-work.md` 를 틀로 쓴다. 영역 이름·건수·worktree·idx·포트·"알아 둘 것" 을 바꾼다. 갈라지는 자리는 1차를 모두 합친 커밋이다.
-- 1차의 공통 부품 주인(a11y-conn)은 끝났다. 2차에서는 agents 가 `menu.js` 를 맡고, 다른 공통 부품은 고치지 말고 보고에 적게 한다.
-- 지시문에 더할 것: 부팅 JS 여유는 약 10.8 KB 이고 다섯이 나눠 쓴다. **주석을 새로 쓰지 말라는 규칙을 어기면 돌려보낸다.**
+- 지시문은 `~/personal/otterminal-uxqa/briefs/<영역>.md` 다. 갈라진 자리는 그 안에 있다.
+- 영역을 나눈 것: FR-UQF-207 은 agents 가 170 과 함께 한다. 206 의 떠날 때 확인은 editor 가 48 과 함께 하고 mobile 은 저장 단추만 한다. 223 의 `menu.js` 쪽은 agents 가 한다.
+- settings 가 보고 고치지 않은 둘(언어 서버 경로 표가 지워질 수 있음, 받기 실패 사유가 영어 화면에서도 한국어)은 editor 에 맡겼다.
+- 1차의 공통 부품 주인(a11y-conn)은 끝났다. 2차에서는 agents 가 `menu.js`·`toast.js` 를 맡고, 다른 공통 부품은 고치지 말고 보고에 적게 한다.
+- 지시문에 더할 것: 부팅 JS 여유는 약 10.8 KB(ko 1,140,693 B)이고 다섯이 나눠 쓴다. **주석을 새로 쓰지 말라는 규칙을 어기면 돌려보낸다.**
 - 맡기는 법: `git worktree add -b fix/uxqa-<영역>` → `cp -cR ~/personal/otterminal/node_modules <worktree>/node_modules` → `otterctl todo add` → `otterctl todo delegate <id> --rev <N> --cwd <worktree>`. 새 탭은 신뢰 확인 없이 바로 시작했다.
 - 에이전트는 맥락이 차면 스스로 다음 세션에 넘긴다. 탭 uuid 가 바뀌므로 메시지를 보내기 전에 Todo 항목의 assignee 로 다시 찾는다.
 
@@ -134,7 +134,7 @@ e2e 전량과 `check-cross` 는 아직 한 번도 돌리지 않았다.
 | 격리 실행 하네스 | `/private/tmp/otter-qa/lib/qa.mjs`. `QA_BIN` 으로 바이너리를 준다. 포트는 `61200 + idx*10` 이다 |
 | 발견 JSON, 재현 스크립트의 사본 | `~/personal/otterminal-uxqa/qa-kit/`. `/private/tmp` 가 비워졌으면 `/private/tmp/otter-qa` 로 되돌린다 |
 
-- 병합이 끝난 worktree(a11y-conn·layout·terminal·git-work·chat-popup)는 `rust/target` 만 지우고 남겨 두었다. 1차를 확인한 뒤 치워도 된다.
+- 병합이 끝난 worktree(a11y-conn·layout·terminal·git-work·chat-popup·settings)는 `rust/target` 만 지우고 남겨 두었다. 1차를 확인한 뒤 치워도 된다.
 - main 체크아웃(`~/personal/otterminal`)에는 감사 문서 셋이 추적 안 된 채 남아 있다. 통합 브랜치의 사본과 같은지 비교하고 main 병합 때 치운다.
 
 ## 9. 값을 치르고 배운 것
