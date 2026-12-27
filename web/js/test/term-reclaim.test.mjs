@@ -351,3 +351,19 @@ test('FR-UQF-187: 스냅숏을 받기 전에 끊기면 다시 붙을 때 제 크
   h.p.sizer.doFit();
   assert.deepEqual([h.p.term.cols, h.p.term.rows], [151, 42]);
 });
+
+test('FR-UQF-187: 스냅숏을 받는 동안의 크기는 되찾기로도 PTY 에 보내지 않고 재생도 걸지 않는다', () => {
+  for (const fitted of [false, true]) {
+    const h = pane({ owner: true });
+    if (fitted) h.p.sizer.doFit();
+    const refresh = countRefresh(h.p);
+    let parsed = null;
+    h.p.term.write = (d, cb) => { if (cb) parsed = cb };
+    h.p._onOp(sizeFrame(h.OP, 180, 60));
+    assert.equal(h.p.sizer.ptySize(), null, '스냅숏의 크기를 보냈다');
+    assert.equal(refresh.n, 0, '받는 중인 스냅숏을 버리고 다시 받았다');
+    h.p._onOp(seqFrame(h.OP, SNAP_FULL));
+    parsed();
+    assert.deepEqual({ ...h.p.sizer.ptySize() }, { cols: 151, rows: 42 });
+  }
+});

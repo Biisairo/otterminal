@@ -274,7 +274,9 @@ DOM 조회·할당을 하지 않는다.
 ### 7.2 e2e
 
 - FR-TGR-18 의 네 항목 (`e2e/term-gpu.spec.ts`).
-- V-TGR-5 (`e2e/term-gpu-boot.spec.ts`, FR-TGR-7b): WebGL 을 켠 부팅에서 보이는 칸의 크기는 한 번만 바뀐다.
+- V-TGR-5 (`e2e/term-gpu-boot.spec.ts`, FR-TGR-7b): WebGL 을 켠 부팅에서 PTY 로 가는 크기는 하나이고, 칸은 처음 예측한 크기로 끝난다.
+  개정(2026-12-28, `FR-UQF-187`) — 이전: xterm 의 크기가 바뀐 횟수를 1 로 쟀다 / 새: PTY 로 보낸 크기를 잰다 /
+  이유: 제 화면보다 줄이 많은 스냅숏은 그 크기로 받아 그린 뒤 줄인다. 그동안의 크기는 PTY 로 가지 않는다.
   창 크기 넷에서 예측값이 붙은 뒤의 `proposeDimensions` 와 같다.
 - 기존 e2e 전체가 FR-TGR-17 아래에서 통과.
 

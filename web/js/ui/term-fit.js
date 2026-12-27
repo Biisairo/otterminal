@@ -150,7 +150,7 @@ class TermFit {
    * 걸면 창을 드래그할 때마다 tail 을 통째로 다시 받는다 (D-M10-3).
    */
   ptySize(){
-    if(!this.pane.term) return null;
+    if(!this.pane.term||this.pane._snapFit) return null;
     const had=this.pane.term.cols;
     const vis=!!(this.pane.el&&this.pane.el.classList.contains('vis'));
     if(vis) this.doFit();
