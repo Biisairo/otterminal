@@ -68,7 +68,7 @@ const MEANINGS = [
   { id: 'flatview', symbols: ['list'], uses: [['js/core/constants-git-changes.js', /flat:'list'/]] },
   { id: 'historyopts', symbols: ['sliders-horizontal'], uses: [['js/git/history.js', /UIKit\.icon\('sliders-horizontal'\)/]] },
   { id: 'favorite', symbols: ['star'], uses: [['js/core/constants-git-refs.js', /GIT_BR_FAV_MARK='star'/]] },
-  { id: 'current', symbols: ['check'], uses: [['js/core/constants-git-refs.js', /GIT_BR_CURRENT_MARK='check'/], ['js/git/git-diff-pane.js', /icon:on\?'check'/]] },
+  { id: 'current', symbols: ['check'], uses: [['js/core/constants-git-refs.js', /GIT_BR_CURRENT_MARK='check'/], ['js/ui/menu.js', /it\.cur\?'check'/]] },
   { id: 'agents', symbols: ['bot'], face: true, uses: [['js/core/activity-list.js', /icon:'bot'/], ['js/core/mobile-nav.js', /\[M_TAB_AGENTS,t\('mobile\.tab_agents'\),'bot'\]/]] },
   { id: 'bg', symbols: ['layers'], face: true, uses: [['js/core/activity-list.js', /icon:'layers'/]] },
   { id: 'todo', symbols: ['list-checks'], uses: [['js/core/activity-list.js', /icon:'list-checks'/]] },

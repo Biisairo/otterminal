@@ -201,13 +201,9 @@ class ChatViews extends Controller {
   /** FR-CUX-11 · FR-CAL-7: 이 방에서 내(사람 참가자) 알림 단계를 고른다. */
   _chatNotifyMenu(v,at){
     const r=this.app.chat._chatRoom(v.roomId),cur=(r&&r.notify)||CHAT_NOTIFY_CALLED;
-    const menu=UIKit.menu([CHAT_NOTIFY_ALL,CHAT_NOTIFY_CALLED,CHAT_NOTIFY_OFF].map(level=>({id:level,label:chatNotifyLabel(level),cur:level===cur,icon:level===cur?'check':undefined,
+    UIKit.menu([CHAT_NOTIFY_ALL,CHAT_NOTIFY_CALLED,CHAT_NOTIFY_OFF].map(level=>({id:level,label:chatNotifyLabel(level),cur:level===cur,
       onClick:async()=>{ if(level!==cur&&await this.app.chat._chatPost('notify',{room:v.roomId,level},t('chat.err_notify'))) await this.app.chat._chatRestore() }})),
     {at,cls:'chat-menu'});
-    for(const it of menu.querySelectorAll('.ui-menu-item')){
-      it.setAttribute('role','menuitemradio');
-      it.setAttribute('aria-checked',String(it.dataset.id===cur));
-    }
   }
 
   _chatViewMenu(v,at){

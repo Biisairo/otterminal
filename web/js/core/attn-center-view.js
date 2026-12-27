@@ -54,6 +54,17 @@ Object.assign(AttnCenter.prototype,{
     const center=document.getElementById('attn-center');
     if(!center) return;
     if(!this.app._attn.size){this._attnCenterClose();center.replaceChildren();return}
+    reconcileList(center,this._attnCenterItems(),{
+      key:it=>it.head?'head':'item:'+it.toolId,
+      // 행이 읽는 값 전부다 (FR-RPT-2).
+      sig:it=>it.head?rptKey(it.title,it.clear):rptKey(it.name,it.win,it.reason,it.detail),
+      build:it=>this._attnCenterEl(it),
+    });
+  },
+
+  _attnCenterEl(it){ return it.head?this._attnCenterHeadEl(it):this._attnCenterItemEl(it) },
+
+  _attnCenterItems(){
     const items=[{head:true,title:t('attn.title',{n:this.app._attn.size}),clear:t('attn.clear_all')}];
     for(const [toolId,info] of this.app._attn){
       // FR-NAM-6: 알림도 파생 이름을 쓴다 — 화면의 탭과 다른 이름을 부르면
@@ -63,12 +74,7 @@ Object.assign(AttnCenter.prototype,{
         reason:info&&info.reason==='idle'?t('attn.reason_idle'):this._attnHead(info&&info.reason,toolId),
         detail:this.app.attn._attnDetail(toolId,info&&info.reason)});
     }
-    reconcileList(center,items,{
-      key:it=>it.head?'head':'item:'+it.toolId,
-      // 행이 읽는 값 전부다 (FR-RPT-2).
-      sig:it=>it.head?rptKey(it.title,it.clear):rptKey(it.name,it.win,it.reason,it.detail),
-      build:it=>it.head?this._attnCenterHeadEl(it):this._attnCenterItemEl(it),
-    });
+    return items;
   },
 
   _attnCenterHeadEl(it){
@@ -104,7 +110,7 @@ Object.assign(AttnCenter.prototype,{
       d.title=it.detail;
       go.appendChild(d);
     }
-    go.addEventListener('click',()=>{this.app.attn.jumpToTool(toolId);this._attnCenterClose()});
+    go.addEventListener('click',()=>{this.app.attn.jumpToTool(toolId);this._attnCenterClose();this.app.mobile.nav.actSheetLeave()});
     item.appendChild(go);
     // 로드맵 M7 `FUI-22`: **하나만** 뗀다. 항목 클릭은 이동이고 "모두 제거" 는
     // 전부다 — 보고 넘기려는 알림 하나를 위해 그 둘 중 하나를 고르게 하지 않는다.

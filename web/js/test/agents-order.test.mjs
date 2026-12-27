@@ -22,6 +22,7 @@ function setup({ windows, where, order = [] }) {
   app._activity = new Map();
   app.tool.life.findToolLocation = (id) => (where[id] ? { win: { id: where[id] }, tab: { name: id } } : null);
   app.attn.attnHas = () => false;
+  app.mobile.nav.mAttnRows = () => [];
   return app;
 }
 

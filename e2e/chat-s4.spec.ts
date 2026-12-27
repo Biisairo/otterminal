@@ -218,16 +218,16 @@ test('FR-UQF-201 있는 이름으로 만들면 알리고, 한 번 더 눌러야 
 test('FR-UQF-204 알림 단계 메뉴는 지금 단계에 체크를 보인다', async ({ page }) => {
   const rig = await openChat(page);
   await enterRoom(page);
-  const items = page.locator('.chat-menu').getByRole('menuitemradio');
-  const checked = () => items.evaluateAll((els) => els.map((e) => [e.getAttribute('aria-checked'), !!e.querySelector('svg, .ui-icon')]));
+  const items = page.locator('.chat-menu').getByRole('menuitem');
+  const checked = () => items.evaluateAll((els) => els.map((e) => [e.getAttribute('aria-current'), !!e.querySelector('svg, .ui-icon')]));
   await page.locator(VIEW + ' .chat-notify').click();
   await expect(items).toHaveCount(3);
-  expect(await checked()).toEqual([['false', false], ['true', true], ['false', false]]);
+  expect(await checked()).toEqual([[null, false], ['true', true], [null, false]]);
   const left = await items.evaluateAll((els) => els.map((e) => Math.round(e.querySelector('span:last-of-type')!.getBoundingClientRect().left)));
   expect(new Set(left).size).toBe(1);
   rig.st.rooms[0].notify = 'all';
   await items.first().click();
   await expect(page.locator(VIEW + ' .chat-notify')).toContainText('모든 글');
   await page.locator(VIEW + ' .chat-notify').click();
-  expect(await checked()).toEqual([['true', true], ['false', false], ['false', false]]);
+  expect(await checked()).toEqual([['true', true], [null, false], [null, false]]);
 });

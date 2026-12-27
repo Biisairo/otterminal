@@ -53,7 +53,8 @@ const Toast = {
       if(timer){timer.stop();timer=null}
       if(d>0) timer=TIMERS.after(d,close,{owner:'toast',label:'toast'});
     };
-    el.className=['toast',kind||'',o.cls||''].filter(Boolean).join(' ');
+    const clsOf=k=>['toast',k||'',acts.length?'has-act':'',o.cls||''].filter(Boolean).join(' ');
+    el.className=clsOf(kind);
     if(o.id) el.id=o.id;
 
     // 문구는 **자기 요소**를 갖는다. 버튼이 붙는 알림에서 글자와 버튼이 나란히
@@ -85,7 +86,7 @@ const Toast = {
       close,
       update(msg,k,d){
         if(textEl){textEl.textContent=msg;textEl.title=msg} else el.textContent=msg;
-        el.className=['toast',k||'',o.cls||''].filter(Boolean).join(' ');
+        el.className=clsOf(k);
         arm(d===undefined?TOAST_MS:d);
       },
     };

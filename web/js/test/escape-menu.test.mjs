@@ -140,6 +140,7 @@ function mel(tag) {
 
 function menuSetup() {
   const body = mel('body');
+  body.classList = { contains: () => false };
   const doc = [];
   const win = [];
   const document = {

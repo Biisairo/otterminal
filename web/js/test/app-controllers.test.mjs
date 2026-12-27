@@ -540,7 +540,7 @@ const DELEGATES_9C = {
   mobile: ['applyMobileMode', '_toggleDrawer', 'mobileSideSlots', 'mobileOnSide', 'mobileShowPane', 'mobilePaneCount', 'initMobile',
     'initMobileKeybar', 'mTopPaint', '_mkbRender', '_scheduleFit', '_scheduleMobileFit', '_mobileVvApply', '_kbSuppressAll',
     'mkbRefresh'],
-  'mobile.nav': ['actSheetLeave', 'mobileActSync', 'mBarSync', 'mobileRepoSegSync'],
+  'mobile.nav': ['actSheetLeave', 'mobileActSync', 'mBarSync', 'mobileRepoSegSync', 'mAttnRows'],
   'mobile.sheets': ['mobileChromeSync', '_settingsMobileOnOpen'],
 };
 

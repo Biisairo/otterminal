@@ -3,14 +3,14 @@
  * `UIKit.menu`·`UIKit.closeMenu` 가 이것에 맡긴다 — 두 이름과 `UIKit._menu` 는 기존 호출처를 위한 입구로 남는다.
  *
  * `GitMenu` 가 갖던 것이 여기로 왔다 (FR-CMU-1~4): ↑↓ 이동(비활성 건너뜀, 끝에서 감김) · Enter 실행 · Home/End ·
- * 비활성의 **사유가 `title`** · `cur` · `role=menu`/`menuitem`. 닫힘은 `Esc`·바깥 `mousedown`·스크롤·리사이즈.
+ * 비활성의 **사유가 `title`**(모바일은 둘째 줄의 글로도) · `cur`(체크 표시와 `aria-current`) · `role=menu`/`menuitem`. 닫힘은 `Esc`·바깥 `mousedown`·스크롤·리사이즈.
  * 한 번에 하나만 열린다(`Menu._cur`). 활성 항목이 포커스를 갖고(D-CMU-2) 닫으면 연 자리로 돌아간다.
  *
  * Esc 는 `EscapeStack` 캡처 층 항목이다 — 항목은 메뉴 자신이다. 화살표·Enter·바깥 누름·스크롤·크기 바꾸기는
  * 메뉴 자신의 리스너가 한다(D-FEE-4).
  *
  * items: {id, label, icon, key, onClick, disabled:boolean|string, danger, cur, title}
- *        — `key` 는 단축키 동작 이름이다. 바인딩이 있으면 끝에 키캡이 선다 (UX_AUDIT_FIX_SRS FR-UXF-84)
+ *        — `key` 는 단축키 동작 이름이다. 바인딩이 있으면 끝에 키캡이 선다. 모바일에는 없다 (UX_AUDIT_FIX_SRS FR-UXF-84)
  *        | {sep:true} | {el:<HTMLElement>} | {label, static:true}
  * opts:  {at, align, cls, itemCls, sepCls, flipGap} — `itemCls`·`sepCls` 는 옛
  *        이름을 함께 붙이는 자리다 (D-5, `GitMenu` 의 `.git-menu-item`).
@@ -85,11 +85,15 @@ class Menu extends View {
     d.setAttribute('role','menuitem');
     d.tabIndex=-1;
     if(it.id!=null) d.dataset.id=it.id;
-    if(it.icon) d.appendChild(UIKit.icon(it.icon,{size:'sm'}));
+    const icon=it.icon||(it.cur?'check':'');
+    if(icon) d.appendChild(UIKit.icon(icon,{size:'sm'}));
+    if(it.cur) d.setAttribute('aria-current','true');
     const l=document.createElement('span');
     l.textContent=it.label||'';
     d.appendChild(l);
-    const combo=it.key&&typeof shortcuts==='object'?shortcuts[it.key]:'';
+    const mobile=document.body.classList.contains('mobile');
+    if(why&&mobile) l.appendChild(domEl('span','ui-menu-why',why));
+    const combo=!mobile&&it.key&&typeof shortcuts==='object'?shortcuts[it.key]:'';
     if(combo){
       const k=document.createElement('span');
       k.className='ui-menu-key';

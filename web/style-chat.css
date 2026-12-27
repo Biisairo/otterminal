@@ -12,7 +12,6 @@
 .chat-head-top{display:flex;align-items:baseline;gap:var(--sp-4);min-width:0}
 .chat-head-meta{display:flex;align-items:center;gap:var(--sp-4);font-size:var(--fs-sm);color:var(--text-hint)}
 .chat-notify{flex:none}
-.chat-menu [aria-checked="false"] span{margin-left:calc(var(--ui-icon-sm) + var(--sp-4))}
 .chat-room.now{background:var(--accent-active)}
 .pn-tab.gone .pn-tab-label{opacity:.5}
 .chat-title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-lg);font-weight:600;color:var(--text-bright)}

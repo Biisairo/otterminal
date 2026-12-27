@@ -130,6 +130,7 @@ function stubPanelApp(ctx, subagents) {
   app.agents._agentOrderSync = () => ['t1'];
   app.tool.life.findToolLocation = () => ({ win: { id: 'w1' }, tab: { name: 'tab' } });
   app.attn.attnHas = () => false;
+  app.mobile.nav.mAttnRows = () => [];
   app.agents.agentsRender = () => {};
   return app;
 }

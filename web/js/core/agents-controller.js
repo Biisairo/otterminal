@@ -284,7 +284,7 @@ class AgentsController extends Controller {
       if(!g) byWin.set(loc.win.id,g=[]);
       g.push({t:'card',toolId,info:this.app._activity.get(toolId),loc});
     }
-    const out=[],fold=this._agFolded();
+    const out=this.app.mobile.nav.mAttnRows(),fold=this._agFolded();
     // FR-AGG-2·3: 그룹 순서는 `ws.windows` 의 순서다. 패널이 따로 갖는 순서가
     // 없으므로 창 순서가 바뀌면 그 자리에서 따라간다.
     // UX_AUDIT_FIX_SRS FR-UXF-110 (D-37): 상태로 자리를 옮기지 않는다 — 승인 대기 끌어올리기(FR-UXF-12)는 철회됐다.

@@ -55,7 +55,7 @@ test('껍데기는 데스크톱의 답을 낸다', () => {
   assert.equal(m.mobileShowPane('a', { render: true }), false);
   assert.equal(m.mobilePaneCount(), 2, '칸 수는 모드와 무관하다');
   m.mTopPaint(); m._mkbRender(); m.mkbRefresh(); m._kbSuppressAll(); m._mobileVvApply(); m._toggleDrawer(false);
-  m.nav.actSheetLeave(); m.nav.mobileActSync(); m.nav.mobileRepoSegSync(); m.sheets.mobileChromeSync();
+  m.nav.actSheetLeave(); m.nav.mobileActSync(); m.nav.mobileRepoSegSync(); assert.deepEqual(plain(m.nav.mAttnRows()), []); m.sheets.mobileChromeSync();
   m.applyMobileMode();
   assert.deepEqual(log, ['sbRail', 'actRail'], '렌더는 레일만 맞춘다');
   const modal = { dataset: {} };
