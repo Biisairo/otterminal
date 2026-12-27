@@ -47,6 +47,7 @@ impl Server {
         let mut subs: HashMap<String, Vec<otter_shared_statusline::Subagent>> = HashMap::new();
         let mut acts: HashMap<String, BTreeMap<String, SubagentActivity>> = HashMap::new();
         let mut told: HashSet<String> = HashSet::new();
+        let mut commands: HashMap<String, String> = HashMap::new();
         for tr in tools {
             agents.insert(tr.tool.clone(), tr.agent.clone());
             for (kind, raw) in &tr.records {
@@ -75,6 +76,11 @@ impl Server {
                     toolipc::RECORD_MIGRATION_TOLD => {
                         told.insert(tr.tool.clone());
                     }
+                    toolipc::RECORD_COMMAND => {
+                        if let Some(c) = decode_record::<String>(kind, &tr.tool, raw) {
+                            commands.insert(tr.tool.clone(), c);
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -96,6 +102,7 @@ impl Server {
         *lock(&self.agents.subagents.m) = subs;
         *lock(&self.agents.sub_acts.m) = acts;
         *lock(&self.agents.migration_unknown_told) = told;
+        *lock(&self.agents.commands) = commands;
         self.agents.rate_limits.replace(limits);
         for (id, st) in &agents {
             if let Some(a) = &st.activity

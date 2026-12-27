@@ -1,5 +1,8 @@
 //! `detach` — 현재 도구를 백그라운드로 보내고 탭을 닫는다 (FR-BG-2/6/7, FR-BGR-3, FR-BGP-3).
 
+use std::time::{Duration, UNIX_EPOCH};
+
+use otter_gocompat::time::{format_log_std, local, to_zone};
 use otter_gocompat::{json, strconv};
 use otter_shared_apipath as apipath;
 use otter_shared_otterenv as otterenv;
@@ -205,7 +208,8 @@ fn detach_list(ctx: &mut Ctx<'_>) -> i32 {
         tool_id: String,
         name: String,
         cwd: String,
-        since: i64,
+        command: String,
+        since: u64,
     }
     #[derive(Default, Deserialize)]
     #[serde(default)]
@@ -224,14 +228,25 @@ fn detach_list(ctx: &mut Ctx<'_>) -> i32 {
         return 0;
     }
     for b in &resp.background {
-        let _ = b.since;
         outf!(
             ctx,
-            "  toolId={}  name={}  cwd={}\n",
+            "  toolId={}  name={}  cwd={}",
             b.tool_id,
             strconv::quote(&b.name),
             b.cwd
         );
+        if !b.command.is_empty() {
+            outf!(ctx, "  command={}", strconv::quote(&b.command));
+        }
+        if b.since > 0 {
+            outf!(ctx, "  since={}", strconv::quote(&local_stamp(b.since)));
+        }
+        outf!(ctx, "\n");
     }
     0
+}
+
+fn local_stamp(unix_nanos: u64) -> String {
+    let at = UNIX_EPOCH + Duration::from_nanos(unix_nanos);
+    format_log_std(to_zone(at.into(), local())).replace('/', "-")
 }

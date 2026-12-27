@@ -672,10 +672,19 @@ fn detach_payloads() {
 
     let srv = TestServer::fixed(
         200,
-        r#"{"background":[{"toolId":"b1","name":"빌드 \"1\"","cwd":"/w","since":1}]}"#,
+        r#"{"background":[{"toolId":"b1","name":"빌드 \"1\"","cwd":"/w"},
+            {"toolId":"b2","name":"Shell","cwd":"/w","command":"echo \"a\"\nsleep 1","since":1798000000000000000}]}"#,
     );
     let got = run_with(&srv.env(home.path()), run_detach, &["-l"], b"");
-    assert_eq!(got.1, "  toolId=b1  name=\"빌드 \\\"1\\\"\"  cwd=/w\n");
+    let (plain, full) = got.1.split_once('\n').unwrap();
+    assert_eq!(plain, "  toolId=b1  name=\"빌드 \\\"1\\\"\"  cwd=/w");
+    let since = full
+        .strip_prefix(
+            "  toolId=b2  name=\"Shell\"  cwd=/w  command=\"echo \\\"a\\\"\\nsleep 1\"  since=\"",
+        )
+        .unwrap_or_else(|| panic!("{full}"));
+    assert!(since.starts_with("2026-12-2"), "{since}");
+    assert_eq!(since.len(), "2026-12-23 00:00:00\"\n".len(), "{since}");
     let srv = TestServer::fixed(200, r#"{"background":[]}"#);
     assert_eq!(
         run_with(&srv.env(home.path()), run_detach, &["--list"], b"").1,

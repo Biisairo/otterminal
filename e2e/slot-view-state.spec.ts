@@ -10,8 +10,7 @@ import { TMP, tmpPath, realPath, cssPath } from './osenv';
 //
 // M1 은 묶음 T(칸별 활성 탭)와 F(편집기 회수 결함)다. 칸은 클라이언트의 것이므로
 // (FR-WSL-2) 검증은 DOM 과 sessionStorage 로 하고, 서버를 보는 것은 FR-SVS-14
-// 하나뿐이다 — 포커스 칸의 탭이 워크스페이스에 반영되는지가 `otterctl` 의 활성
-// 판정(SRS §2.4)을 지탱하기 때문이다.
+// 하나뿐이다 — 포커스 칸의 탭은 워크스페이스에도 저장된다.
 
 const slotAdd = (page: Page) => page.evaluate(() => (window as any).app.slot.ops.slotAdd());
 const renderNow = (page: Page) => page.evaluate(() => (window as any).app.render());

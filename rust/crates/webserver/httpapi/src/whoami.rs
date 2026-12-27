@@ -5,6 +5,7 @@
 
 use http::StatusCode;
 use otter_shared_httpresp::{self as httpresp, Response};
+use otter_shared_workspace as workspace;
 use otter_webserver_apierr as apierr;
 use serde::Serialize;
 
@@ -87,19 +88,25 @@ impl Server {
         })
         .await;
         if let Some((size, entry)) = found {
+            let mut fg_name = String::new();
             if let Some(p) = size {
                 resp.size_cols = p.cols;
                 resp.size_rows = p.rows;
+                resp.shell_pid = if p.pid == 0 { resp.shell_pid } else { p.pid };
+                fg_name = p.fg_name;
             }
             if let Some(e) = entry {
+                resp.tab = workspace::tab_display_name(&e.tab_name, e.auto_name, &fg_name, || {
+                    self.deps.settings.as_ref().is_none_or(|s| s.fg_tab_names())
+                })
+                .to_owned();
+                resp.focused = !e.tab_uuid.is_empty() && e.tab_uuid == self.focus.focused_tab();
                 resp.label = e.label;
                 resp.uuid = e.tab_uuid;
                 resp.short = e.short_code;
                 resp.window = e.window_name;
-                resp.tab = e.tab_name;
                 resp.window_uuid = e.window_uuid;
                 resp.pane_uuid = e.pane_uuid;
-                resp.focused = e.is_active;
             }
         }
         httpresp::json(StatusCode::OK, &resp)

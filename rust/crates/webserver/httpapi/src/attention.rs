@@ -26,6 +26,7 @@ use crate::httperr::{BodyRead, http_err, read_body_http, write_json};
 use crate::req::Req;
 use crate::toolhub::ToolHub;
 use crate::tools_api::off_thread;
+use crate::usage::lock;
 
 /// 데몬에 넘긴 호출의 실패다. 데몬이 거절하면 `Rpc` 다.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -558,12 +559,30 @@ impl Server {
 
     /// 배경 도구의 행들이다. GET 과 채널의 `background` 토픽이 함께 쓴다.
     pub(crate) async fn background_rows(&self) -> Vec<BackgroundEntry> {
-        match self.deps.tools.clone() {
-            Some(h) => off_thread(move || h.background_list())
-                .await
-                .unwrap_or_default(),
-            None => Vec::new(),
+        let Some(h) = self.deps.tools.clone() else {
+            return Vec::new();
+        };
+        let (mut rows, tools) = off_thread(move || {
+            let rows = h.background_list();
+            let tools = if rows.is_empty() {
+                Vec::new()
+            } else {
+                h.list()
+            };
+            (rows, tools)
+        })
+        .await
+        .unwrap_or_default();
+        let mut names: HashMap<String, String> =
+            tools.into_iter().map(|t| (t.id, t.fg_name)).collect();
+        let commands = lock(&self.agents.commands);
+        for r in &mut rows {
+            r.command = match commands.get(&r.tool_id) {
+                Some(c) => c.clone(),
+                None => names.remove(&r.tool_id).unwrap_or_default(),
+            };
         }
+        rows
     }
 
     /// POST /api/tools/background/set (FR-BG-2/4/7). 모르는 도구는 404 다.

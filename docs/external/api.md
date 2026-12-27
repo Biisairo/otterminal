@@ -10,8 +10,8 @@
 
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
-| GET | `/api/state` | `{ tools, toolsKnown, workspace, fgTabNames? }` 스냅샷. `fgTabNames` 는 설정의 탭 이름 파생 여부(설정 저장소가 있을 때). 응답 헤더 `ETag: <rev>` 포함 |
-| GET | `/api/whoami?toolId=<id>` | 요청자의 도구 식별 정보. `toolId` 생략 시 remoteAddr → PID 부모 체인으로 역추적 |
+| GET | `/api/state` | `{ tools, toolsKnown, workspace, fgTabNames?, focusedTab? }` 스냅샷. `fgTabNames` 는 설정의 탭 이름 파생 여부(설정 저장소가 있을 때). `focusedTab` 은 사용자가 보고 있는 탭의 uuid 이고, 연 브라우저가 없으면 없다. 응답 헤더 `ETag: <rev>` 포함 |
+| GET | `/api/whoami?toolId=<id>` | 요청자의 도구 식별 정보. `toolId` 생략 시 remoteAddr → PID 부모 체인으로 역추적. `shellPid`·`tab`·`focused` 는 `otterctl list-workspace` 의 같은 탭과 같은 값이다 |
 | GET | `/api/meta` | 화면이 부팅 때 받는 서버 상수. `{entityNameMax}` — 창·탭·그룹 이름의 길이 상한(UTF-16 단위). `/api/commands` 의 이름을 싣는 명령(newWindow·newTab·openEditorTab·renameTab·renameWindow·newGroup·renameGroup)은 이보다 길면 400 `name_too_long` 이다 |
 | GET | `/api/workspace` | workspace.json raw (`schemaVersion: 2`). ETag 헤더 포함 |
 | PUT | `/api/workspace` | workspace 저장. `If-Match: <rev>` 로 낙관적 동시성 제어. stale 시 409 + 최신 `ETag` 반환 |
@@ -69,7 +69,7 @@
 
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
-| GET | `/api/tools/background` | `{ background: [{toolId, name, cwd, since}] }` — 어느 탭에도 매이지 않고 도는 도구 |
+| GET | `/api/tools/background` | `{ background: [{toolId, name, cwd, command?, since}] }` — 어느 탭에도 매이지 않고 도는 도구. `command` 는 `POST /api/tools/headless` 가 받은 명령이고, 그렇게 만들지 않은 도구는 전경 프로세스 이름이다. `since` 는 백그라운드가 된 시각(유닉스 나노초)이다 |
 | POST | `/api/tools/background/set` | 바디 `{toolId, background}`. 도구를 백그라운드로 보내거나 복귀시킨다. 미지 `toolId` 는 404. 목록이 바뀌면 `tools_background_changed` 를 방송한다 |
 | POST | `/api/tools/headless` | 바디 `{cwd, command}`. 탭 없는 도구를 만들어 백그라운드에 등록한다. `cwd` 를 주면 있는 폴더의 절대 경로여야 하고, 아니면 **400** `tool_cwd_missing` 이다. `command` 가 있으면 **그 명령이 도구의 프로세스**이며 끝나면 도구가 죽는다. 비면 로그인 셸 |
 
@@ -84,8 +84,10 @@
 |--------|------|------|
 | GET | `/api/focus` | `{ owners: { "<windowId>": "<clientId>" } }` — 현재 소유권 스냅샷 |
 | POST | `/api/focus/claim` | 바디 `{clientId, windowId}`. 그 클라이언트를 소유자로 만든다. 둘 중 하나라도 비면 400 |
+| POST | `/api/focus/place` | 바디 `{clientId, tabId, active}`. 그 클라이언트가 보고 있는 탭을 알린다. `active` 는 브라우저 창에 OS 포커스가 있는지다. 보는 탭이 없으면 `tabId` 가 비어 있다. `clientId` 가 비면 400 |
 
 - **last-focus-wins**: 기존 소유자는 협상 없이 밀려난다. 한 클라이언트는 동시에 한 Window 만 소유한다
+- **보고 있는 탭**: 연결된 클라이언트 가운데 마지막으로 `active` 를 알린 쪽의 탭이 `/api/state` 의 `focusedTab` 이다. 소유권과 따로 센다
 - **in-memory**: 영속화하지 않는다. 서버 재시작이면 전원 해제다
 - **해제**: 채널 `/channel` 의 `hello.client` 로 그 `clientId` 를 밝힌 연결이 끊기면 그 클라이언트의 소유권을 **즉시** 해제한다. grace period 는 없다. 같은 `clientId` 의 더 새로운 구독이 있으면 옛 구독의 종료는 해제하지 않는다
 - 소유권이 없는 Window 는 모두가 리사이즈할 수 있다

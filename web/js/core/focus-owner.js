@@ -99,6 +99,21 @@ class FocusOwner extends Controller {
     apiPost('/api/focus/claim',{clientId:clientId||this.app.clientId,windowId});
   }
 
+  async reportPlace(again){
+    if(again) this._placeSent='';
+    if(this._placeBusy) return;
+    this._placeBusy=true;
+    await null;
+    for(;;){
+      const p=this.app.focus._navPlace();
+      const place=JSON.stringify({clientId:this.app.clientId,tabId:(p&&p.tab)||'',active:!!this.app.windowFocused});
+      if(place===this._placeSent) break;
+      this._placeSent=place;
+      await apiPost('/api/focus/place',place);
+    }
+    this._placeBusy=false;
+  }
+
   // _focusRestore aligns local state with the server on SSE connect
   // (FR-XDF-11), then RE-CLAIMS if this client holds OS focus (FR-XDF-12).
   //
@@ -162,6 +177,7 @@ class FocusOwner extends Controller {
       // 따로 해제되므로, 하나만 되찾으면 다른 칸이 영영 dim 된 채로 남는다.
       // (FR-UXB-24 가 그 규약을 포커스 복귀에도 세우면서 자리가 하나가 됐다.)
       if(this.app.windowFocused) this._focusReclaim();
+      this.reportPlace(true);
     }).catch(()=>{});
   }
 

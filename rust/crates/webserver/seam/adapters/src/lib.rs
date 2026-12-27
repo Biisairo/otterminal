@@ -151,7 +151,6 @@ impl WorkspaceReader for Workspace {
                 label: e.label,
                 window_name: e.window_name,
                 tab_name: e.tab_name,
-                is_active: e.is_active,
                 window_uuid: e.window_uuid,
                 pane_uuid: e.pane_uuid,
                 tab_uuid: e.tab_uuid,

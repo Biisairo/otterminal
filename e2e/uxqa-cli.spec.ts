@@ -13,9 +13,9 @@ const NO_UUID = '550e8400-e29b-41d4-a716-446655440999';
 
 type CliOut = { code: number | null; out: string; err: string };
 
-function helper(name: string, home: string, args: string[]): Promise<CliOut> {
+function helper(name: string, home: string, args: string[], env: Record<string, string> = {}): Promise<CliOut> {
   return new Promise((resolve, reject) => {
-    const p = spawn(E2E_BIN, args, { argv0: name, env: { ...hermeticEnv(), OTTERMINAL_HOME: home } });
+    const p = spawn(E2E_BIN, args, { argv0: name, env: { ...hermeticEnv(), OTTERMINAL_HOME: home, ...env } });
     let out = '';
     let err = '';
     p.stdout.on('data', (b) => { out += b });
@@ -242,4 +242,54 @@ test('FR-UQF-267 실행 중인 탭을 닫으려 하면 확인이 필요하다고
   expect((await focusedTab(page)).tab).toBe(tab);
   expect(await helper('otterctl', otterServer.home, ['close-tab', '--force'])).toMatchObject({ code: 0, err: '' });
   await expect.poll(() => page.evaluate((id) => JSON.stringify((window as any).app.ws.windows).includes(id), tab)).toBe(false);
+});
+
+test('FR-UQF-252·260 목록과 who-am-i 는 사용자가 보는 탭을 같은 행으로 알린다', async ({ page, otterServer }) => {
+  await waitForInit(page);
+  await waitShellReady(page);
+  const home = otterServer.home;
+  const rows = async () => JSON.parse((await helper('otterctl', home, ['list-workspace', '--json'])).out || '[]') as any[];
+  const marked = async () => (await rows()).filter((r) => r.focused).map((r) => r.uuid);
+  const first = await focusedTab(page);
+  await expect.poll(marked).toEqual([first.tab]);
+  expect((await helper('otterctl', home, ['list-workspace'])).out).toMatch(new RegExp('^▶ .*uuid=' + first.tab, 'm'));
+
+  const made = JSON.parse((await helper('otterctl', home, ['new-tab', '--name', '둘째'])).out).newTabs[0].uuid;
+  await expect.poll(marked).toEqual([made]);
+  await page.locator('#area .pn-tab').first().click();
+  await expect.poll(marked).toEqual([first.tab]);
+  const pane = JSON.parse((await helper('otterctl', home, ['split-h'])).out).newTabs[0].uuid;
+  await expect.poll(marked).toEqual([pane]);
+  await page.locator('#area .pn:not(.focused) .xterm-screen').first().click();
+  await expect.poll(marked).toEqual([first.tab]);
+  await helper('otterctl', home, ['new-window', '--name', '다른 창']);
+  await expect.poll(async () => (await rows()).find((r) => r.focused)?.window).toBe('다른 창');
+  expect((await helper('otterctl', home, ['focus', first.tab])).code).toBe(0);
+  await expect.poll(marked).toEqual([first.tab]);
+
+  await expect.poll(async () => {
+    const who = JSON.parse((await helper('otterctl', home, ['who-am-i', '--json'], { OTTERMINAL_TOOL_ID: first.tool })).out);
+    const row = (await rows()).find((r) => r.uuid === first.tab);
+    return who.shellPid > 0 && ['shellPid', 'tab', 'focused', 'window', 'label'].every((k) => who[k] === row[k]);
+  }).toBe(true);
+
+  await page.close();
+  await expect.poll(marked).toEqual([]);
+});
+
+test('FR-UQF-259 detach --list 는 무엇이 언제부터 도는지 알린다', async ({ page, request, otterServer }) => {
+  await waitForInit(page);
+  await waitShellReady(page);
+  const home = otterServer.home;
+  for (const cmd of ['sleep 101', 'sleep 102; true']) expect((await helper('detach', home, ['--run', cmd])).code).toBe(0);
+  const { tool } = await focusedTab(page);
+  await request.post('/api/tools/input', { headers: JSON_HDR, data: { id: tool, text: 'sleep 103', execute: true } });
+  await expect.poll(async () => (await (await request.get('/api/tools/' + tool + '/busy')).json()).busy, { timeout: 15_000 }).toBe(true);
+  expect((await helper('detach', home, [], { OTTERMINAL_TOOL_ID: tool })).code).toBe(0);
+  const line = async (id: string) => (await helper('detach', home, ['--list'])).out.split('\n').find((l) => l.includes(id)) || '';
+  await expect.poll(() => line('toolId=' + tool)).toContain('command="sleep"');
+  const out = (await helper('detach', home, ['--list'])).out;
+  expect(out).toContain('command="sleep 101"');
+  expect(out).toContain('command="sleep 102; true"');
+  expect(out.trimEnd().split('\n').every((l) => /since="\d{4}-\d\d-\d\d \d\d:\d\d:\d\d"$/.test(l)), out).toBe(true);
 });

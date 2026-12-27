@@ -531,6 +531,17 @@ async fn focus_claim_rejects_bad_body() {
     }
 }
 
+#[tokio::test]
+async fn focus_place_rejects_bad_body() {
+    let (_d, s) = srv(Deps::default());
+    s.focus.attach("a");
+    for body in ["{bad", "{}", r#"{"tabId":"t1","active":true}"#] {
+        let r = post_json(&s, "/api/focus/place", body).await;
+        assert_eq!(r.status, 400, "{body}");
+    }
+    assert_eq!(s.focus.focused_tab(), "");
+}
+
 // ── 생성 명령: 새 탭이 색인에 들어온 뒤 답한다 (4.2) ──
 
 fn creating_broker(uuid: &str) -> Arc<FakeBroker> {

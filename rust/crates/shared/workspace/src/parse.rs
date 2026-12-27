@@ -6,6 +6,7 @@ use otter_gocompat::json;
 use serde::Deserialize;
 
 use crate::Error;
+use crate::names::tab_name_is_auto;
 
 /// 이 코드가 읽고 쓰는 workspace.json 스키마 버전이다.
 pub const SCHEMA_VERSION: i64 = 2;
@@ -27,8 +28,6 @@ pub struct WsLayout {
     pub id: String,
     #[serde(deserialize_with = "json::with_go_type::<GoTabs, _, _>")]
     pub tabs: Vec<WsTab>,
-    #[serde(rename = "activeTab")]
-    pub active_tab: String,
     pub direction: String,
     /// Go `[]*WsLayout` — 원소가 `null` 일 수 있다.
     #[serde(deserialize_with = "json::with_go_type::<GoLayouts, _, _>")]
@@ -42,7 +41,7 @@ pub struct WsTab {
     pub name: String,
     #[serde(rename = "toolId")]
     pub tool_id: String,
-    /// otterctl 의 표시 이름 규칙이 읽는다 (CONVENIENCE_SRS FR-TAN-1/3). 서버는 읽지 않는다.
+    /// otterctl 의 표시 이름 규칙이 읽는다 (CONVENIENCE_SRS FR-TAN-1/3).
     #[serde(rename = "type")]
     pub kind: String,
     #[serde(rename = "nameSource")]
@@ -55,8 +54,6 @@ pub struct WsWindow {
     pub id: String,
     pub name: String,
     pub layout: Option<WsLayout>,
-    #[serde(rename = "focusedPane")]
-    pub focused_pane: String,
     /// 샌드박스 프로파일 이름. 비어 있으면 일반 Window 다 (SANDBOX_WINDOW_SRS FR-SBX-18/19).
     pub sandbox: String,
     /// 있으면(git·editor) 그룹·순서 목록 밖이다 (ISSUE_AGENT_TREE_SRS FR-WGR-7).
@@ -81,8 +78,6 @@ pub struct WsState {
     pub schema_version: i64,
     #[serde(deserialize_with = "json::with_go_type::<GoWindows, _, _>")]
     pub windows: Vec<WsWindow>,
-    #[serde(rename = "activeWindow")]
-    pub active_window: String,
     #[serde(
         rename = "windowGroups",
         deserialize_with = "json::with_go_type::<GoGroups, _, _>"
@@ -104,7 +99,7 @@ pub struct TabEntry {
     pub label: String,
     pub window_name: String,
     pub tab_name: String,
-    pub is_active: bool,
+    pub auto_name: bool,
     pub window_uuid: String,
     pub pane_uuid: String,
     pub tab_uuid: String,
@@ -163,16 +158,13 @@ pub(crate) fn build_index(blob: &[u8]) -> Result<Index, Error> {
         collect_panes(sess.layout.as_ref(), &mut regions);
         for (pi, rg) in regions.iter().enumerate() {
             for (ti, tab) in rg.tabs.iter().enumerate() {
-                let is_active = sess.id == s.active_window
-                    && sess.focused_pane == rg.id
-                    && rg.active_tab == tab.id;
                 let label = format!("W{}.P{}.T{}", si + 1, pi + 1, ti + 1);
                 ix.entries.push(TabEntry {
                     tool_id: tab.tool_id.clone(),
                     label: label.clone(),
                     window_name: sess.name.clone(),
                     tab_name: tab.name.clone(),
-                    is_active,
+                    auto_name: tab_name_is_auto(tab),
                     window_uuid: sess.id.clone(),
                     pane_uuid: rg.id.clone(),
                     tab_uuid: tab.id.clone(),

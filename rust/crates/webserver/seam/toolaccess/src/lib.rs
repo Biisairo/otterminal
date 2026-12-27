@@ -39,7 +39,6 @@ pub struct WorkspaceEntry {
     pub label: String,
     pub window_name: String,
     pub tab_name: String,
-    pub is_active: bool,
     /// 개체 식별자 (UUID_IDENTITY_SRS Phase 1). 스키마 이전의 workspace.json 이면 비어 있다.
     pub window_uuid: String,
     pub pane_uuid: String,

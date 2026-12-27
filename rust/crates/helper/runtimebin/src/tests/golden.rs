@@ -537,6 +537,7 @@ const LIST_WS_GOLDEN_STATE: &str = r#"{
     {"id":"p4","pid":104}
   ],
   "fgTabNames": true,
+  "focusedTab": "t4",
   "workspace": {
     "schemaVersion": 2,
     "activeWindow": "w2",

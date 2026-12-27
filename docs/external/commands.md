@@ -40,7 +40,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `otterctl move-window --at <window> <위치> [--to <그룹> \| --ungroup]` | window 순서 바꾸기. 기준이 그룹 안 window 면 그 그룹에 들어간다. `--ungroup` 은 그룹에서 뺀다 |
 | `otterctl move-group --at <그룹> <위치>` | 그룹을 통째로 옮긴다. 빈 그룹은 옮길 수 없다 |
 | `otterctl statusline` | Claude Code 의 statusLine 프록시. otterminal 이 띄운 claude 세션에서 Claude Code 가 부른다 — 사용량을 서버에 남기고, 원래 등록된 statusLine 명령에 같은 입력을 그대로 넘긴다(그 명령은 고치지 않는다). 직접 부를 일은 없다 |
-| `otterctl list-workspace [--json] [--window <substr>] [--tab <substr>]` | 열린 도구 목록 조회. 표준 KEY=VALUE 라인 (아래 박스). ▶ 표시는 현재 포커스. `--window`/`--tab` 으로 이름 필터 (부분 일치·대소문자 무시, AND, 0건이면 rc=1). `--json` 시 JSON 배열 |
+| `otterctl list-workspace [--json] [--window <substr>] [--tab <substr>]` | 열린 도구 목록 조회. 표준 KEY=VALUE 라인 (아래 박스). ▶ 표시는 사용자가 보고 있는 탭. `--window`/`--tab` 으로 이름 필터 (부분 일치·대소문자 무시, AND, 0건이면 rc=1). `--json` 시 JSON 배열 |
 | `otterctl who-am-i [--json]` | 현재 쉘이 속한 탭의 식별 정보. 같은 표준 라인 한 줄. 스크립트에서 `UUID=$(otterctl who-am-i --json \| jq -r .uuid)` 패턴으로 자기 식별 |
 | `otterctl send <action> [json]` | 원시 action 전송 (확장용) |
 
@@ -98,7 +98,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 ```
 
 - 모든 컬럼 KEY=VALUE, 두 칸 공백 구분. `awk` / `grep` 으로 컬럼 단위 파싱 가능.
-- `▶` = 사용자 브라우저 포커스 일치. 비포커스는 두 칸 공백.
+- `▶` = 사용자가 보고 있는 탭. 브라우저가 여럿이면 마지막으로 포커스를 받은 브라우저의 탭이고, 연 브라우저가 없으면 어느 줄에도 없습니다. 나머지 줄은 두 칸 공백.
 - 빈 값(uuid/short/windowUuid/paneUuid 미지정, size=0x0)은 해당 컬럼 통째 생략.
 - `window` / `tab` 은 Go `%q` 이스케이프.
 - `--json` 의 키는 lowerCamelCase (`toolId`, `shellPid`, `sizeCols`, `sizeRows`, `windowUuid`, `paneUuid`, `focused`).
@@ -197,7 +197,7 @@ edit -h, --help      # 도움말
 detach                   # 현재 탭의 도구를 백그라운드로 (탭은 닫힘)
 detach --run <명령>      # 백그라운드에 새 도구를 만들어 그 명령을 돌린다
 detach --run <명령> --cwd <경로>   # 그 명령을 이 디렉터리에서
-detach --list, -l        # 백그라운드 도구 목록
+detach --list, -l        # 백그라운드 도구 목록 (돌린 명령과 시작 시각)
 detach --restore <id>    # 백그라운드 도구를 현재 분할 칸의 새 탭으로 복귀
                          #   (-r <id>, --restore=<id>, -r=<id> 도 같다)
 detach --restore <id> --at <uuid>   # 지정한 탭이 속한 분할 칸으로 복귀
@@ -215,6 +215,8 @@ detach -h, --help        # 도움말
 종단은 `POST /api/tools/headless` 이며 브라우저를 거치지 않습니다 — 만드는 것이 탭 없는 도구이므로 화면에 자리를 잡을 필요가 없습니다.
 
 동작: `OTTERMINAL_TOOL_ID` 로 자기 도구를 식별해 `POST /api/commands` 로 `detachTab` 을 보냅니다. 전환과 탭 닫기를 **하나의 명령**으로 처리하는 이유는, 두 단계로 나누면 그 사이에 탭이 닫혀 도구가 종료될 수 있기 때문입니다. `--list` 는 `GET /api/tools/background` 를 직접 조회합니다.
+
+`--list` 의 한 줄은 `toolId=<id>  name="<이름>"  cwd=<폴더>  command="<명령>"  since="2026-12-27 14:03:22"` 입니다. `command` 는 `--run` 에 준 명령이고, 탭에서 보낸 도구는 지금 도는 프로그램의 이름입니다. 둘 다 모르면 빠집니다. `since` 는 백그라운드가 된 시각(이 컴퓨터의 시간대)입니다.
 
 - `OTTERMINAL_TOOL_ID` 가 없으면(otterminal 터미널 밖) rc=1.
 - 터미널 도구만 대상입니다. 편집기 탭은 `backgroundCapable=false` 라 브라우저가 무시합니다 (Repo 창에만 존재합니다).

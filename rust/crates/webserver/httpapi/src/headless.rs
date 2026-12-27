@@ -4,6 +4,7 @@ use http::StatusCode;
 use otter_shared_httpresp::Response;
 use otter_shared_otterlog::infof;
 use otter_shared_toolhub::{DEFAULT_COLS, DEFAULT_ROWS, Placement};
+use otter_shared_toolipc::RECORD_COMMAND;
 use otter_webserver_apierr as apierr;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -13,6 +14,7 @@ use crate::go_embed::{Obj, raw};
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error, write_tool_io_error_code};
 use crate::req::Req;
 use crate::tools_api::off_thread;
+use crate::usage::lock;
 
 /// 헤드리스 도구의 화면 크기다 — 그리는 쪽이 없으므로 기본값을 쓴다.
 const HEADLESS_COLS: u16 = DEFAULT_COLS;
@@ -85,6 +87,10 @@ impl Server {
         let tool = hub
             .create(cwd, HEADLESS_COLS, HEADLESS_ROWS, &place)
             .map_err(|e| e.to_string())?;
+        if !command.is_empty() {
+            lock(&self.agents.commands).insert(tool.id.clone(), command.to_owned());
+            self.put_record(RECORD_COMMAND, &tool.id, Some(command));
+        }
         hub.set_background(&tool.id, true);
         infof!(
             None,

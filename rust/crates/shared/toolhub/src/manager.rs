@@ -972,6 +972,7 @@ impl ToolManager {
                 name: t.name.clone(),
                 cwd: t.cwd_or_server(&cwds),
                 since: *since,
+                ..Default::default()
             })
             .collect();
         out.sort_by_key(|e| e.since);

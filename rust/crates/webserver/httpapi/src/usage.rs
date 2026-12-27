@@ -60,6 +60,7 @@ pub(crate) struct AgentStores {
     pub(crate) rate_limits: RateLimitStore,
     /// 「맥락 사용률을 모른다」 를 이미 알린 도구다 (FR-ITM-13).
     pub(crate) migration_unknown_told: Mutex<HashSet<String>>,
+    pub(crate) commands: Mutex<HashMap<String, String>>,
 }
 
 #[derive(Default)]

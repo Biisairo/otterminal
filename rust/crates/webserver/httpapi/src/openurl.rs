@@ -159,4 +159,32 @@ impl Server {
         m.insert("ok", true);
         httpresp::json(StatusCode::OK, &m)
     }
+
+    pub(crate) async fn api_focus_place(&self, r: &mut Req) -> Response {
+        #[derive(Deserialize, Default)]
+        #[serde(default)]
+        struct Body {
+            #[serde(rename = "clientId")]
+            client_id: String,
+            #[serde(rename = "tabId")]
+            tab_id: String,
+            active: bool,
+        }
+        let body = match crate::httperr::read_body_http::<Body>(r).await {
+            crate::httperr::BodyRead::Answered(res) => return res,
+            crate::httperr::BodyRead::Ok(b) => Some(b),
+            crate::httperr::BodyRead::NotJson => None,
+        };
+        let Some(b) = body.filter(|b| !b.client_id.is_empty()) else {
+            return http_err(
+                "clientId 필요",
+                StatusCode::BAD_REQUEST,
+                apierr::CODE_MISSING_ARG,
+            );
+        };
+        self.focus.set_place(&b.client_id, &b.tab_id, b.active);
+        let mut m = BTreeMap::new();
+        m.insert("ok", true);
+        httpresp::json(StatusCode::OK, &m)
+    }
 }

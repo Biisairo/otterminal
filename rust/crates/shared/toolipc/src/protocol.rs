@@ -517,6 +517,7 @@ pub const RECORD_USAGE: &str = "usage";
 pub const RECORD_SUBAGENTS: &str = "subagents";
 pub const RECORD_SUBAGENT_ACTS: &str = "subagentActs";
 pub const RECORD_MIGRATION_TOLD: &str = "migrationTold";
+pub const RECORD_COMMAND: &str = "command";
 /// 도구가 없는 전역 기록이다.
 pub const RECORD_LIMITS: &str = "limits";
 
@@ -528,7 +529,8 @@ pub fn record_is_global(kind: &str) -> Option<bool> {
         | RECORD_USAGE
         | RECORD_SUBAGENTS
         | RECORD_SUBAGENT_ACTS
-        | RECORD_MIGRATION_TOLD => Some(false),
+        | RECORD_MIGRATION_TOLD
+        | RECORD_COMMAND => Some(false),
         _ => None,
     }
 }

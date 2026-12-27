@@ -21,6 +21,14 @@ struct Focus {
     claim_seq: u64,
     /// clientId → 가장 새 구독의 원격 주소 (FR-VUO-1). 모르면 없다.
     addrs: HashMap<String, String>,
+    places: HashMap<String, Place>,
+    place_seq: u64,
+}
+
+#[derive(Default)]
+struct Place {
+    tab_id: String,
+    seq: u64,
 }
 
 impl Focus {
@@ -125,6 +133,29 @@ impl FocusRegistry {
         (cid, addr)
     }
 
+    pub fn set_place(&self, client_id: &str, tab_id: &str, active: bool) {
+        let mut f = lock(&self.mu);
+        if active {
+            f.place_seq += 1;
+        }
+        let latest = f.place_seq;
+        let place = f.places.entry(client_id.to_owned()).or_default();
+        tab_id.clone_into(&mut place.tab_id);
+        if active {
+            place.seq = latest;
+        }
+    }
+
+    pub fn focused_tab(&self) -> String {
+        let f = lock(&self.mu);
+        f.live
+            .iter()
+            .filter_map(|(cid, epoch)| f.places.get(cid).map(|p| (p.seq, epoch, &p.tab_id)))
+            .max()
+            .map(|(_, _, tab_id)| tab_id.clone())
+            .unwrap_or_default()
+    }
+
     /// 지금 붙어 있는 구독 수다 (FR-VUO-19).
     pub fn live_count(&self) -> usize {
         lock(&self.mu).live.len()
@@ -164,6 +195,7 @@ impl FocusRegistry {
         f.live.remove(client_id);
         f.claimed.remove(client_id);
         f.addrs.remove(client_id);
+        f.places.remove(client_id);
         let before = f.owners.len();
         f.owners.retain(|_, owner| owner != client_id);
         f.owners.len() != before
