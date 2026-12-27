@@ -604,6 +604,36 @@ fn download_reports_why_it_cannot_send() {
 
 #[cfg(unix)]
 #[test]
+fn download_never_writes_control_characters_of_a_name() {
+    let env = Env::with_vars([("X", "y")]);
+    let dir = tmp();
+    for (name, shown) in [
+        ("a\x07b", "a\\u{7}b"),
+        ("a\x1b]0;x\x07", "a\\u{1b}]0;x\\u{7}"),
+        ("a\nb", "a\\nb"),
+        ("a\u{9d}b", "a\\u{9d}b"),
+    ] {
+        let path = dir.path().join(name);
+        let line = |why: &str| {
+            let to = dir.path().join(shown);
+            (
+                1,
+                String::new(),
+                format!("download: {why}: {}\n", to.display()),
+            )
+        };
+        let arg = path.to_str().unwrap();
+        assert_eq!(run_with(&env, run_download, &[arg], b""), line("파일 없음"));
+        std::fs::write(&path, "x").unwrap();
+        assert_eq!(
+            run_with(&env, run_download, &[arg], b""),
+            line("이름에 제어 문자가 있어 보낼 수 없습니다")
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
 fn download_reports_unreadable_and_special_files() {
     use std::os::unix::fs::PermissionsExt;
     let env = Env::with_vars([("X", "y")]);
