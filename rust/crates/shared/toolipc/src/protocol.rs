@@ -432,8 +432,8 @@ pub struct ShellProbeParams {
 #[serde(default, rename = "toolipc.ShellProbeResult")]
 pub struct ShellProbeResult {
     pub state: String,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub prompt: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<bool>,
 }
 
 /// busymany 다 (FR-OPT-2-4). 없는 도구는 false 다.

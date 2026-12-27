@@ -273,23 +273,31 @@ fn busy_many_and_shell_probe() {
     assert_eq!(m.shell_probe("없음", &[]), ShellState::Unknown);
 }
 
+#[cfg(unix)]
 #[test]
 fn prompt_needs_a_shell_in_the_foreground() {
-    let info = leak(FakeInfo {
-        children: [(1002, true)].into_iter().collect(),
-        ..FakeInfo::named(&[(1001, "-bash"), (1002, "/bin/zsh"), (1003, "codex")])
-    });
+    let info = leak(FakeInfo::named(&[
+        (1001, "-bash"),
+        (1002, "/bin/ksh"),
+        (1003, "codex"),
+        (1500, "bash"),
+        (1600, "omp"),
+    ]));
     let m = batch_manager(info, 4);
-    assert!(m.at_prompt("a"), "로그인 셸");
-    assert!(m.at_prompt("b"), "배경 작업이 있는 셸");
-    assert!(!m.at_prompt("c"), "도구의 프로세스가 에이전트다");
-    assert!(!m.at_prompt("d"), "이름을 모른다");
-    assert!(!m.at_prompt("없음"));
+    assert_eq!(m.at_prompt("a"), Some(true), "로그인 셸");
+    assert_eq!(m.at_prompt("b"), Some(true));
+    assert_eq!(
+        m.at_prompt("c"),
+        Some(false),
+        "도구의 프로세스가 에이전트다"
+    );
+    assert_eq!(m.at_prompt("d"), None, "이름을 모른다");
+    assert_eq!(m.at_prompt("없음"), None);
     let fg = Arc::new(StdMutex::new(Some(1500)));
     m.adopt(fg_tool("a", 1001, &fg));
-    assert!(!m.at_prompt("a"), "다른 프로그램이 전경이다");
-    *fg.lock().unwrap() = None;
-    assert!(m.at_prompt("a"));
+    assert_eq!(m.at_prompt("a"), Some(true), "셸 안에서 띄운 셸");
+    *fg.lock().unwrap() = Some(1600);
+    assert_eq!(m.at_prompt("a"), Some(false), "다른 프로그램이 전경이다");
 }
 
 #[test]

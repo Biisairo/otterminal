@@ -462,7 +462,13 @@ fn at_prompt_reads_the_probe() {
         ),
         (
             json!([FEATURE_SHELL_PROBE]),
-            json!({"state": "idle"}),
+            json!({"state": "idle", "prompt": false}),
+            false,
+        ),
+        (json!([FEATURE_SHELL_PROBE]), json!({"state": "idle"}), true),
+        (
+            json!([FEATURE_SHELL_PROBE]),
+            json!({"state": "busy"}),
             false,
         ),
         (Value::Null, json!({"state": "idle", "prompt": true}), false),

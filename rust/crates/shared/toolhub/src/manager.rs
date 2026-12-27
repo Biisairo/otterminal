@@ -48,6 +48,7 @@ const SEAL_POLL: Duration = Duration::from_millis(10);
 pub const PASTE_SUBMIT_DELAY: Duration = Duration::from_millis(120);
 const FG_NAME_MAX: usize = 16;
 const FG_SHELL_NAMES: [&str; 5] = ["sh", "bash", "zsh", "fish", "dash"];
+const OTHER_SHELL_NAMES: [&str; 5] = ["ksh", "tcsh", "csh", "nu", "pwsh"];
 const PASTE_BEGIN: &[u8] = b"\x1b[200~";
 const PASTE_END: &[u8] = b"\x1b[201~";
 
@@ -837,19 +838,17 @@ impl ToolManager {
         judge_shell(parents.as_ref(), p.cmd_process_pid(), cands)
     }
 
-    pub fn at_prompt(&self, id: &str) -> bool {
-        let Some(p) = self.get(id) else {
-            return false;
-        };
-        let pid = p.cmd_process_pid();
-        if pid <= 0 || p.terminal().is_none_or(|t| t.foreground_pgid().is_some()) {
-            return false;
+    pub fn at_prompt(&self, id: &str) -> Option<bool> {
+        if cfg!(windows) {
+            return None;
         }
-        self.inner
-            .info
-            .names(&[pid])
-            .get(&pid)
-            .is_some_and(|n| is_shell_name(&process_name(n)))
+        let p = self.get(id)?;
+        let pid = p
+            .terminal()?
+            .foreground_pgid()
+            .unwrap_or_else(|| p.cmd_process_pid());
+        let name = process_name(&self.inner.info.names(&[pid]).remove(&pid)?);
+        Some(is_shell_name(&name) || OTHER_SHELL_NAMES.contains(&name.as_str()))
     }
 
     pub fn snapshot_tool(&self, id: &str) -> ToolSnapshot {

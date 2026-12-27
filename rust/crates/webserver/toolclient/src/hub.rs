@@ -344,7 +344,10 @@ impl ToolClient {
     }
 
     pub fn at_prompt(&self, id: &str) -> bool {
-        self.probe_shell(id, None).is_some_and(|r| r.prompt)
+        self.probe_shell(id, None).is_some_and(|r| {
+            r.prompt
+                .unwrap_or_else(|| ShellState::parse(&r.state) == ShellState::Idle)
+        })
     }
 
     fn probe_shell(&self, id: &str, pids: Option<&[i64]>) -> Option<ShellProbeResult> {
