@@ -34,6 +34,8 @@ struct CmdResultBody {
     #[serde(rename = "newGroups")]
     new_groups: Option<Vec<String>>,
     position: Option<CmdPosition>,
+    #[serde(rename = "needsConfirm")]
+    needs_confirm: bool,
     error: String,
 }
 
@@ -87,7 +89,7 @@ impl Server {
         }
     }
 
-    /// `cmd.result` — 그 `reqId` 를 기다리는 생성 명령에 넘긴다.
+    /// `cmd.result` — 그 `reqId` 를 기다리는 명령에 넘긴다.
     pub(super) fn channel_cmd_result(&self, v: Value) {
         let Ok(b) = serde_json::from_value::<CmdResultBody>(v) else {
             return;
@@ -104,6 +106,7 @@ impl Server {
                     new_tabs: b.new_tabs,
                     new_groups: b.new_groups,
                     position: b.position,
+                    needs_confirm: b.needs_confirm,
                     error: b.error,
                 },
             );

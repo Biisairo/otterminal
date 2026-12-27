@@ -370,11 +370,11 @@ class App {
    * 앱 action 을 실행한다. 표는 처음 부를 때 한 번 세운다 (FR-OPT-11-7 · FEC-36) — 종전에는
    * 키 입력마다 클로저 30여 개짜리 맵을 새로 만들었다.
    */
-  executeAction(action){
+  executeAction(action,opts){
     if(this.popout.blocks(action)) return undefined;
     this.focus.release();
     const map=this._actionMap||(this._actionMap=this._buildActionMap());
-    return Object.hasOwn(map,action)?map[action]():undefined;
+    return Object.hasOwn(map,action)?map[action](opts):undefined;
   }
 
   hasAction(action){ return !this.popout.blocks(action)&&Object.hasOwn(this._actionMap||(this._actionMap=this._buildActionMap()),action) }
@@ -391,7 +391,7 @@ class App {
       splitH:()=>this.layout.tabOps.split('horizontal'),splitV:()=>this.layout.tabOps.split('vertical'),
       newWindow:()=>this.layout.addWindow().catch(err=>this.tool._notify(errText(t('core.open_window_fail'),err))),
       newTab:()=>this.layout.tabOps.addTabFocused(),
-      closeWindow:()=>this.layout.tabOps.closeWindowActive(),closeTab:()=>this.layout.tabOps.closeTabFocused(),
+      closeWindow:o=>this.layout.tabOps.closeWindowActive(o),closeTab:o=>this.layout.tabOps.closeTabFocused(o),
       // FR-PSC-3 · FR-CHR-15 (D-7): 버튼과 **같은 함수**다.
       agentsToggle:()=>this.agents.list.actPanelOpen(),
       attnNext:()=>this.attn.next.go(),

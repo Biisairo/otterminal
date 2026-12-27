@@ -22,11 +22,11 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 |------|------|
 | `otterctl new-window [--name <이름>] [-n] [--sandbox <프로파일>] [--workdir <경로>]` | 새 창 생성. `--name` 으로 잡 이름 지정, `-n` 이면 백그라운드 생성 (사용자 포커스·화면 무변화 — 목록 패널에만 추가). `--sandbox` 는 그 창의 도구를 컨테이너 안에서 실행 (`scratch` · `dev`), `--workdir` 는 그 창의 작업 폴더 |
 | `otterctl new-tab [--name <이름>] [-n] [--at <uuid>]` | 새 탭. `--at` 은 그 **탭**이 속한 칸을 가리킨다(칸 uuid 는 받지 않는다). **생략하면 포커스 칸**이며 부르는 쪽의 칸이 아니다. `-n` 이면 활성 탭도 포커스도 그대로 둔 채 백그라운드 추가 |
-| `otterctl split-h [N]` | 가로 분할. N 지정 시 N 개로 균등 분할 (기본 2) |
+| `otterctl split-h [N]` | 가로 분할. N 지정 시 N 개로 균등 분할 (기본 2). 나눈 칸이 80px 보다 좁아지면 나누지 않고 rc=1 로 끝난다 |
 | `otterctl split-v [N]` | 세로 분할. 동일 |
 | `otterctl focus <uuid>` | 특정 탭으로 포커스. **uuid 만 허용** (`list-workspace` 의 `uuid=` 컬럼). 좌표/라벨/toolId 는 400 거부 |
-| `otterctl close-tab` | 현재 탭 닫기. 확인창의 답은 `--force` 또는 `--background` 로 미리 준다 |
-| `otterctl close-window` | 현재 창 닫기. 확인창의 답은 `--force` 또는 `--background` 로 미리 준다 |
+| `otterctl close-tab` | 현재 탭 닫기. 실행 중인 프로세스나 저장하지 않은 편집이 있으면 브라우저가 확인창을 띄우고, 명령은 `needsConfirm: true` 와 rc=1 로 끝난다. 확인창의 답은 `--force` 또는 `--background` 로 미리 준다 |
+| `otterctl close-window` | 현재 창 닫기. 확인창은 `close-tab` 과 같다 |
 | `otterctl window-next` / `window-prev` | 창 이동 |
 | `otterctl tab-next` / `tab-prev` | 탭 이동 |
 | `otterctl tool-up` / `tool-down` / `tool-left` / `tool-right` | 방향키식 분할 칸 포커스 이동 (action 은 `paneUp`/`paneDown`/`paneLeft`/`paneRight`) |
@@ -115,7 +115,7 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 
 ### 순서의 위치 지정
 
-`move-*` 는 위치 지정을 **정확히 하나** 받는다: `--index N`(담는 곳 안의 자리, 1부터, 범위 밖은 오류) · `--prev`/`--next`(한 칸, 끝에서는 오류) · `--before <uuid>`/`--after <uuid>`(기준의 바로 앞·뒤). `--to` 는 담는 곳을 바꾸고 위치 없이 쓰면 그 끝, `--index` 와 함께 쓰면 그 안의 자리다. 결과에는 `position: {container, index, count}` 가 실리고, 실패하면 `error`(`out_of_range` · `at_edge` · `not_found` · `bad_spec` · `empty_group`)와 함께 exit 1 이다. 만들 때 자리를 정하려면 `new-window --group <그룹>`, `new-tab --after <탭>` · `--index N` 을 쓴다. `list-workspace` 의 행에는 `group` · `win_pos` · `tab_pos`(JSON 은 `groupUuid` · `windowContainer` · `windowIndex` · `windowCount` · `tabIndex` · `tabCount`)가 실린다.
+`move-*` 는 위치 지정을 **정확히 하나** 받는다: `--index N`(담는 곳 안의 자리, 1부터, 범위 밖은 오류) · `--prev`/`--next`(한 칸, 끝에서는 오류) · `--before <uuid>`/`--after <uuid>`(기준의 바로 앞·뒤). `--to` 는 담는 곳을 바꾸고 위치 없이 쓰면 그 끝, `--index` 와 함께 쓰면 그 안의 자리다. 결과에는 `position: {container, index, count}` 가 실리고, 실패하면 응답에 `error`(`out_of_range` · `at_edge` · `not_found` · `bad_spec` · `empty_group`)가 실리고, `otterctl` 은 그 뜻을 문장으로 stderr 에 적으며 exit 1 이다. 만들 때 자리를 정하려면 `new-window --group <그룹>`, `new-tab --after <탭>` · `--index N` 을 쓴다. `list-workspace` 의 행에는 `group` · `win_pos` · `tab_pos`(JSON 은 `groupUuid` · `windowContainer` · `windowIndex` · `windowCount` · `tabIndex` · `tabCount`)가 실린다.
 
 ### 위치 식별자 — uuid 만 허용
 
@@ -153,8 +153,11 @@ NEW=$(otterctl split-v --at "$UUID" -n | jq -r '.newTabs[0].uuid')  # 새로 생
 - `newWindow` 은 `newWindows`/`newPanes`/`newTabs` 각 1개.
 - 구독 브라우저가 없거나(`delivered=0`) 응답이 늦으면 `timedOut: true` + 빈 배열 — 명령 자체는 broadcast 됨. 이 경우 `list-workspace` 로 확인.
 - `timedOut: true` 인 응답에는 `execClientId` 가 붙는다 — 서버가 이 명령의 실행자로 지정한 브라우저 신원이다(실행자가 없으면 빠진다). `otterctl` 은 그 값을 stderr 에 `지정 실행자 = <id>` 로 함께 적는다.
-- **`otterctl` 은 그 둘을 실패로 본다** — `delivered=0` 이면 "구독 중인 브라우저가 없습니다" 와 exit 1, 생성 명령이 `timedOut` 이면 "만들어지지 않았을 수 있습니다" 와 exit 1. 본문은 그대로 stdout 에 남는다. 비생성 명령도 `delivered=0` 은 exit 1 이다 (`detach` 와 같은 판정).
-- 비생성 명령(`focus`/`close*`/`rename*`/`tool-*` 등)은 이 필드들이 없다 (기존 응답 그대로).
+- **`otterctl` 은 그 둘을 실패로 본다** — `delivered=0` 이면 "구독 중인 브라우저가 없습니다" 와 exit 1, 결과를 기다리는 명령이 `timedOut` 이면 "반영되지 않았을 수 있습니다" 와 exit 1. 본문은 그대로 stdout 에 남는다. 비생성 명령도 `delivered=0` 은 exit 1 이다 (`detach` 와 같은 판정).
+- 만들지 못하면 응답에 `error` 가 실리고 exit 1 이다. 값은 코드(`not_found` · `too_small` · `rejected`)이거나 까닭을 적은 문장이다(문장은 브라우저의 화면 언어를 따른다).
+- `new-window --sandbox` 는 만들기 전에 컨테이너 런타임과 프로파일 이름을 확인한다. 쓸 수 없으면 브라우저에 보내지 않고 까닭을 답한다(런타임은 503, 모르는 프로파일은 400).
+- `close*` · `move*` · `rename-group` · `delete-group` · `detach --restore` 도 브라우저의 결과를 기다린다. 대상이 없으면 `error: "not_found"` 와 exit 1 이다.
+- 나머지 명령(`focus`/`rename-tab`/`rename-window`/`tool-*` 등)은 이 필드들이 없다.
 
 ### 허용된 action (서버 화이트리스트)
 

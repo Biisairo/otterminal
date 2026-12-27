@@ -106,6 +106,8 @@ pub struct CmdResult {
     pub new_groups: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub position: Option<CmdPosition>,
+    #[serde(rename = "needsConfirm", skip_serializing_if = "std::ops::Not::not")]
+    pub needs_confirm: bool,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub error: String,
 }
@@ -137,9 +139,9 @@ const fn spec(creating: bool, single: bool, awaits: bool) -> CmdSpec {
 /// POST /api/commands 가 받는 action 전부다 (FR-OPT-9-5, FR-M11-10, FR-SXE-1, FR-VUO-16, FR-ORD-6).
 /// 이름순이다.
 const CMD_ACTIONS: &[(&str, CmdSpec)] = &[
-    ("closeTab", spec(false, true, false)),
-    ("closeWindow", spec(false, true, false)),
-    ("deleteGroup", spec(false, false, false)),
+    ("closeTab", spec(false, true, true)),
+    ("closeWindow", spec(false, true, true)),
+    ("deleteGroup", spec(false, true, true)),
     ("detachTab", spec(false, true, false)),
     ("focus", spec(false, true, false)),
     ("moveGroup", spec(false, true, true)),
@@ -154,10 +156,10 @@ const CMD_ACTIONS: &[(&str, CmdSpec)] = &[
     ("paneLeft", spec(false, true, false)),
     ("paneRight", spec(false, true, false)),
     ("paneUp", spec(false, true, false)),
-    ("renameGroup", spec(false, false, false)),
+    ("renameGroup", spec(false, true, true)),
     ("renameTab", spec(false, false, false)),
     ("renameWindow", spec(false, false, false)),
-    ("restoreTool", spec(false, true, false)),
+    ("restoreTool", spec(false, true, true)),
     ("splitH", spec(true, true, false)),
     ("splitV", spec(true, true, false)),
     ("tabNext", spec(false, true, false)),

@@ -1,5 +1,6 @@
 import { ChildProcess, spawn } from 'child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'fs';
+import type { Page } from '@playwright/test';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import { delimiter } from 'path';
 
 import { E2E_BIN, E2E_HOME, E2E_HOST } from '../playwright.config';
@@ -8,6 +9,28 @@ import { test, expect, hermeticEnv, pingUntilUp, waitForInit, waitShellReady, JS
 
 const SLOW_DOCKER_SEC = 12;
 const RESTART_PORT_OFFSET = 60;
+const NO_UUID = '550e8400-e29b-41d4-a716-446655440999';
+
+type CliOut = { code: number | null; out: string; err: string };
+
+function helper(name: string, home: string, args: string[]): Promise<CliOut> {
+  return new Promise((resolve, reject) => {
+    const p = spawn(E2E_BIN, args, { argv0: name, env: { ...hermeticEnv(), OTTERMINAL_HOME: home } });
+    let out = '';
+    let err = '';
+    p.stdout.on('data', (b) => { out += b });
+    p.stderr.on('data', (b) => { err += b });
+    p.on('error', reject);
+    p.on('close', (code) => resolve({ code, out, err }));
+  });
+}
+
+const focusedTab = (page: Page) => page.evaluate(() => {
+  const a = (window as any).app;
+  const pn = a.testing.flattenPanes(a.testing.aw().layout).find((x: any) => x.id === a.focused);
+  return { tab: a.slot.paneTab(pn), tool: a.testing.focusedTerminal().id };
+});
+const paneCount = (page: Page) => page.evaluate(() => { const a = (window as any).app; return a.testing.flattenPanes(a.testing.aw().layout).length });
 
 test.skip(process.platform === 'win32', 'POSIX 셸과 신호를 쓴다');
 
@@ -72,4 +95,83 @@ test('FR-UQF-251 셸만 있는 탭에 온 메시지는 실행되지 않는다', 
   await request.post('/api/tools/input', { headers: JSON_HDR, data: { id, text: 'echo after_$((250+1))', execute: true } });
   await expect(page.locator('#area .pn.focused .xterm-rows')).toContainText('after_251', { timeout: 15_000 });
   expect(existsSync(ran)).toBe(false);
+});
+
+test('FR-UQF-253 없는 대상을 준 명령은 실패로 끝난다', async ({ page, otterServer }) => {
+  await waitForInit(page);
+  for (const [name, args] of [
+    ['otterctl', ['new-window', '--group', NO_UUID]],
+    ['otterctl', ['rename-group', '--at', NO_UUID, 'x']],
+    ['otterctl', ['delete-group', '--at', NO_UUID]],
+    ['detach', ['--restore', 'no-such-tool']],
+  ] as [string, string[]][]) {
+    const r = await helper(name, otterServer.home, args);
+    expect(r.code, args.join(' ') + r.err).toBe(1);
+    expect(r.err).toContain('대상을 찾지 못했습니다');
+  }
+  const made = await helper('otterctl', otterServer.home, ['new-group', '--name', '묶음']);
+  const id = JSON.parse(made.out).newGroups[0];
+  for (const args of [['rename-group', '--at', id, '새 이름'], ['delete-group', '--at', id]]) {
+    expect(await helper('otterctl', otterServer.home, args), args.join(' ')).toMatchObject({ code: 0, err: '' });
+  }
+});
+
+test('FR-UQF-262 칸에 들어가지 않는 수로는 나누지 않는다', async ({ page, otterServer }) => {
+  await waitForInit(page);
+  await waitShellReady(page);
+  const shown = await focusedTab(page);
+  const made = await helper('otterctl', otterServer.home, ['new-window', '-n']);
+  const hidden = JSON.parse(made.out).newTabs[0].uuid;
+  for (const at of [shown.tab, hidden]) {
+    const r = await helper('otterctl', otterServer.home, ['split-h', '99', '-n', '--at', at]);
+    expect(r.code, r.err).toBe(1);
+    expect(r.err).toContain('나눌 수 없습니다');
+  }
+  expect(await paneCount(page)).toBe(1);
+  expect((await helper('otterctl', otterServer.home, ['split-h', '2', '--at', shown.tab])).code).toBe(0);
+  expect(await paneCount(page)).toBe(2);
+});
+
+test('FR-UQF-263 창을 만들지 못한 까닭을 CLI 가 알린다', async ({ page, otterServer }) => {
+  const docker = otterServer.home + '/fake-bin/docker';
+  await waitForInit(page);
+  const windows = () => page.evaluate(() => (window as any).app.testing.plainWindows().length);
+  const before = await windows();
+  const gone = await helper('otterctl', otterServer.home, ['new-window', '--cwd', '/no/such/dir']);
+  expect(gone.code).toBe(1);
+  expect(gone.err).toContain('작업 디렉터리가 없거나');
+  await expect(page.locator('.toast.err').filter({ hasText: '작업 디렉터리가 없거나' })).toBeVisible();
+  await expect(page.locator('.notify-msg')).toHaveCount(0);
+  try {
+    for (const body of ['exit 1', 'exec sleep 20']) {
+      writeFileSync(docker, '#!/bin/sh\n' + body + '\n', { mode: 0o755 });
+      const at = Date.now();
+      const r = await helper('otterctl', otterServer.home, ['new-window', '--sandbox', 'scratch']);
+      expect(r.code).toBe(1);
+      expect(r.err).toContain('컨테이너 런타임(docker)이 응답하지 않습니다');
+      expect(Date.now() - at).toBeLessThan(8000);
+    }
+  } finally {
+    rmSync(docker, { force: true });
+  }
+  expect(await windows()).toBe(before);
+});
+
+test('FR-UQF-267 실행 중인 탭을 닫으려 하면 확인이 필요하다고 알린다', async ({ page, request, otterServer }) => {
+  await waitForInit(page);
+  await waitShellReady(page);
+  const { tab, tool } = await focusedTab(page);
+  await request.post('/api/tools/input', { headers: JSON_HDR, data: { id: tool, text: 'sleep 300', execute: true } });
+  await expect.poll(async () => (await (await request.get('/api/tools/' + tool + '/busy')).json()).busy, { timeout: 15_000 }).toBe(true);
+  for (const args of [['close-tab', '--at', tab], ['close-window', '--at', tab], ['close-tab']]) {
+    const r = await helper('otterctl', otterServer.home, args);
+    expect(r.code, args.join(' ')).toBe(1);
+    expect(r.err).toContain('--background');
+    expect(JSON.parse(r.out).needsConfirm).toBe(true);
+    await page.locator('.confirm-cancel').click();
+    await expect(page.locator('.confirm-cancel')).toHaveCount(0);
+  }
+  expect((await focusedTab(page)).tab).toBe(tab);
+  expect(await helper('otterctl', otterServer.home, ['close-tab', '--force'])).toMatchObject({ code: 0, err: '' });
+  await expect.poll(() => page.evaluate((id) => JSON.stringify((window as any).app.ws.windows).includes(id), tab)).toBe(false);
 });

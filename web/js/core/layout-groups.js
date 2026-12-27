@@ -253,14 +253,14 @@ class LayoutGroups extends Controller {
 
   groupHasAttn(entry){return entry.windows.some(w=>this.app.attn.windowHasAttn(w))}
 
-  // ── 원격 명령 (REMOTE_ACTIONS) — 회신할 결과를 약속으로 돌려준다 (FR-RCR-6) ──
+  // ── 원격 명령 (REMOTE_ACTIONS) — 회신할 결과를 돌려준다 (FR-RCR-6) ──
 
   _remoteNewGroup(a){
     const r=this.newGroup(a.name);
     return Promise.resolve(r.error?{error:r.error}:{newGroups:[r.id]});
   }
-  _remoteRenameGroup(a){this.renameGroup(a.group,a.name)}
-  _remoteDeleteGroup(a){this.deleteGroup(a.group)}
+  _remoteRenameGroup(a){return this.renameGroup(a.group,a.name)}
+  _remoteDeleteGroup(a){return this.deleteGroup(a.group)}
   _remoteMoveWindow(a){return Promise.resolve(this.moveWindowTo(a.window,_orderSpec(a)))}
   _remoteMoveGroup(a){return Promise.resolve(this.moveGroupTo(a.group,_orderSpec(a)))}
   _remoteMoveTab(a){return Promise.resolve(this.moveTabTo(a.tab,_orderSpec(a)))}

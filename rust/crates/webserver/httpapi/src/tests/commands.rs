@@ -150,6 +150,23 @@ async fn move_returns_position_or_error_and_group_id() {
     assert_eq!(v["newGroups"], serde_json::json!(["g1"]));
 }
 
+#[tokio::test]
+async fn close_reports_that_it_waits_for_an_answer() {
+    for (needs_confirm, want) in [(true, Some(true)), (false, None)] {
+        let fb = Arc::new(FakeBroker {
+            await_delivered: 1,
+            await_result: CmdResult {
+                needs_confirm,
+                ..CmdResult::default()
+            },
+            ..FakeBroker::default()
+        });
+        let (_d, s) = srv(with_cmds(fb));
+        let v = post_cmd(&s, r#"{"action":"closeTab"}"#).await.json();
+        assert_eq!(v.get("needsConfirm").and_then(Value::as_bool), want, "{v}");
+    }
+}
+
 // ── 위치 uuid ──
 
 const UUID: &str = "550e8400-e29b-41d4-a716-446655440003";

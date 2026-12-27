@@ -116,11 +116,12 @@ fn cmd_result_json_shape() {
             index: 2,
             count: 3,
         }),
+        needs_confirm: true,
         error: "e".into(),
     };
     assert_eq!(
         otter_gocompat::json::marshal(&full).unwrap(),
-        br#"{"newWindows":["w"],"newPanes":[],"newTabs":[{"uuid":"u","toolId":"1"}],"newGroups":["g"],"position":{"container":"c","index":2,"count":3},"error":"e"}"#
+        br#"{"newWindows":["w"],"newPanes":[],"newTabs":[{"uuid":"u","toolId":"1"}],"newGroups":["g"],"position":{"container":"c","index":2,"count":3},"needsConfirm":true,"error":"e"}"#
     );
     let back: CmdResult =
         otter_gocompat::json::unmarshal(&otter_gocompat::json::marshal(&full).unwrap()).unwrap();
@@ -152,10 +153,19 @@ fn cmd_actions_derived_predicates() {
     for a in ["newWindow", "newTab", "splitH", "splitV", "newGroup"] {
         assert!(is_creating_action(a) && awaits_result(a), "{a}");
     }
-    for a in ["moveTab", "moveWindow", "moveGroup"] {
+    for a in [
+        "moveTab",
+        "moveWindow",
+        "moveGroup",
+        "renameGroup",
+        "deleteGroup",
+        "restoreTool",
+        "closeTab",
+        "closeWindow",
+    ] {
         assert!(!is_creating_action(a) && awaits_result(a), "{a}");
     }
-    for a in ["renameTab", "renameWindow", "renameGroup", "deleteGroup"] {
+    for a in ["renameTab", "renameWindow"] {
         assert!(
             is_allowed_cmd_action(a) && !is_single_executor_action(a),
             "{a}"
@@ -163,8 +173,6 @@ fn cmd_actions_derived_predicates() {
     }
     for a in [
         "focus",
-        "closeTab",
-        "closeWindow",
         "detachTab",
         "windowNext",
         "windowPrev",
@@ -176,7 +184,6 @@ fn cmd_actions_derived_predicates() {
         "paneRight",
         "openUrl",
         "openEditorTab",
-        "restoreTool",
     ] {
         assert!(is_single_executor_action(a) && !awaits_result(a), "{a}");
     }

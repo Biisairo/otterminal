@@ -886,7 +886,8 @@ ko 와 **키 집합이 같다**는 검사가 덮는다. CSS `content` 만 라틴
 — 그것은 되살림(`Restore`)의 길이며, tools.json 에 적힌 cwd 가 사라진 도구를 되살릴 때 홈으로
 떨어지는 것이 맞다. `cwdTool` 로 물려받은 cwd 도 같은 검사를 지난다.
   이전 동작: `otterctl new-window --cwd /없는/경로` → 새 창이 홈에서 뜨고 exit 0
-  새  동작: 도구 생성이 400, 브라우저가 echo 하지 않아 `timedOut` → D-A-2 로 exit 1
+  새  동작: 도구 생성이 400, 브라우저가 그 까닭을 `error` 로 echo → exit 1 (FR-UQF-263 개정. 이전에는
+            echo 하지 않아 `timedOut` 이었다)
   이유:     `manager.go` 의 주석("조용히 걸러 내면 왜 안 붙었는지 알 수 없다")이 이미 이 뜻이다
 
 **D-A-8 — 붙여넣기 본문의 종료 마커와 엔벨로프 구분자는 서버가 치환한다.** (P6, FBE-18)
@@ -1009,8 +1010,9 @@ Default`(5분)·`ActivityWaitMax`(30분)을 서버(`/api/tools/activity/wait`)�
 
 **D-A-25 — 창·탭 생성 실패는 화면에 말한다.** (P7, P6 유산) 원격 명령 `newWindow`·`newTab` 과
 사이드바의 창 추가가 `_newTool` 의 거부(400 `tool_cwd_missing`·샌드박스 실패)를 `_notify` 로 보인다
-(`t('window.create_fail')`·`t('tab.create_fail')`). echo 는 내지 않는다 — `otterctl` 은 D-A-2 의 `timedOut`
-으로 exit 1 을 이미 받고, 빈 echo 는 "만들어졌다" 로 읽힌다. `_newAgentTool` 의 `opts.resume` 은
+(`t('window.create_fail')`·`t('tab.create_fail')`). **개정 (2026-12-27, FR-UQF-263):** 원격 명령은
+`_notify` 대신 토스트로 알리고, 같은 까닭을 `error` 로 echo 한다 — `timedOut` 만으로는 부른 쪽이 이유를 알 수
+없었고, 실패마다 모달이 쌓였다. `_newAgentTool` 의 `opts.resume` 은
 지운다(재개는 `/api/agent/resume`, D-C-11).
 
 **D-A-26 — 남기는 것과 그 사유.** (P7) ① GO-44 `Git *store.Store`: gitapi 가 `Service()` 를 72곳에서

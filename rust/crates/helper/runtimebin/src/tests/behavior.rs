@@ -331,12 +331,27 @@ fn delivery_fields_decide_exit_code() {
         (
             r#"{"delivered":2,"timedOut":true}"#,
             1,
-            "otterctl: 브라우저가 결과를 답하지 않았습니다 — 만들어지지 않았을 수 있습니다. list-workspace 로 확인하세요\n",
+            "otterctl: 브라우저가 결과를 답하지 않았습니다 — 반영되지 않았을 수 있습니다. list-workspace 로 확인하세요\n",
         ),
         (
             r#"{"delivered":1,"execClientId":"c1","timedOut":true}"#,
             1,
-            "otterctl: 브라우저가 결과를 답하지 않았습니다 — 만들어지지 않았을 수 있습니다. list-workspace 로 확인하세요\notterctl: 지정 실행자 = c1\n",
+            "otterctl: 브라우저가 결과를 답하지 않았습니다 — 반영되지 않았을 수 있습니다. list-workspace 로 확인하세요\notterctl: 지정 실행자 = c1\n",
+        ),
+        (
+            r#"{"delivered":1,"error":"too_small"}"#,
+            1,
+            "otterctl: 칸이 작아 그만큼 나눌 수 없습니다\n",
+        ),
+        (
+            r#"{"delivered":1,"error":"폴더가 없습니다: /x"}"#,
+            1,
+            "otterctl: 폴더가 없습니다: /x\n",
+        ),
+        (
+            r#"{"delivered":1,"needsConfirm":true}"#,
+            1,
+            "otterctl: 아직 닫히지 않았습니다 — 브라우저가 확인창을 띄웠습니다. 묻지 않고 닫으려면 --force, 실행 중인 것을 백그라운드에 남기려면 --background 를 붙이세요\n",
         ),
         (r#"{"delivered":1}"#, 0, ""),
         (r#"{"ok":true}"#, 0, ""),
@@ -805,9 +820,37 @@ fn order_commands() {
         &srv.env(home.path()),
         &["move-tab", "--at", "t", "--index", "9"],
     );
+    assert_eq!((got.0, got.2.as_str()), (1, "otterctl: 범위 밖\n"));
+    let srv = TestServer::fixed(200, r#"{"delivered":1,"error":"not_found"}"#);
+    let env = srv.env(home.path());
+    for args in [
+        &["rename-group", "--at", "g-1", "x"][..],
+        &["delete-group", "--at", "g-1"],
+        &["new-window", "--group", "g-1"],
+        &["split-h", "9"],
+    ] {
+        let got = ctl(&env, args);
+        assert_eq!(
+            (got.0, got.2.as_str()),
+            (
+                1,
+                "otterctl: 대상을 찾지 못했습니다 — list-workspace·list-groups·detach --list 로 확인하세요\n"
+            ),
+            "{args:?}"
+        );
+    }
+    let got = run_with(
+        &env,
+        crate::detach::run_detach,
+        &["--restore", "no-such-tool"],
+        b"",
+    );
     assert_eq!(
         (got.0, got.2.as_str()),
-        (1, "otterctl: moveTab 실패: 범위 밖\n")
+        (
+            1,
+            "detach: 대상을 찾지 못했습니다 — list-workspace·list-groups·detach --list 로 확인하세요\n"
+        )
     );
 }
 

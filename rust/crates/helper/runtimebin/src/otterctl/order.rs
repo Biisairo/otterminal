@@ -3,13 +3,12 @@
 
 use std::sync::LazyLock;
 
-use otter_gocompat::json::{self, Encoder};
+use otter_gocompat::json::Encoder;
 use otter_gocompat::strconv;
 use regex::Regex;
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::post::{otterctl_post, otterctl_post_capture};
+use super::post::otterctl_post;
 use super::rows::{WINDOW_CONTAINER_TOP, build_group_rows, fetch_workspace_tree};
 use crate::argparse::{ArgSpec, atoi};
 use crate::ctx::{Ctx, errf, outf};
@@ -152,27 +151,7 @@ pub(crate) fn run_otterctl_move(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -
         }
     };
     payload.insert(key.into(), Value::from(f.at.as_str()));
-    otterctl_post_result(ctx, action, Value::Object(payload))
-}
-
-/// 결과를 돌려받는 명령의 전송이다 — 회신의 `error` 를 exit 1 로 옮긴다 (FR-ORD-6).
-fn otterctl_post_result(ctx: &mut Ctx<'_>, action: &str, args: Value) -> i32 {
-    let (code, resp) = otterctl_post_capture(ctx, action, args, true);
-    if code != 0 {
-        return code;
-    }
-    #[derive(Default, Deserialize)]
-    #[serde(default)]
-    struct Got {
-        error: String,
-    }
-    if let Ok(got) = json::unmarshal::<Got>(&resp)
-        && !got.error.is_empty()
-    {
-        errf!(ctx, "otterctl: {action} 실패: {}\n", got.error);
-        return 1;
-    }
-    0
+    otterctl_post(ctx, action, Value::Object(payload))
 }
 
 pub(crate) fn run_otterctl_group(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -> i32 {
@@ -204,7 +183,7 @@ pub(crate) fn run_otterctl_group(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) 
                 errf!(ctx, "usage: otterctl new-group --name <이름>\n");
                 return 2;
             }
-            otterctl_post_result(ctx, "newGroup", json!({"name": name}))
+            otterctl_post(ctx, "newGroup", json!({"name": name}))
         }
         "rename-group" => {
             if at.is_empty() || name.trim().is_empty() {

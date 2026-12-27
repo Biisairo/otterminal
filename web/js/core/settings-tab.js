@@ -116,6 +116,7 @@ class SettingsTab extends Controller {
 
   closeAsk(opts){
     if(opts.force||!SETTINGS_SAVE_BTNS.some(d=>d.dirty(this.app))) return opts;
+    opts.onAsk?.();
     return this.app.tool._confirmClose(t('settings.close_dirty')).then(r=>r?opts:null);
   }
 

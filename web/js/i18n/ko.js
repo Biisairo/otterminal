@@ -795,6 +795,7 @@ I18N.register('ko', {
 
   // ── sbx ──
   'sbx.checking': '컨테이너 런타임을 확인하는 중…',
+  'sbx.creating': '샌드박스 창을 만드는 중…',
   'sbx.here': '지금 위치',
   'sbx.isolated': '격리',
   'sbx.isolated_note': '컨테이너 안 코드가 호스트를 조작할 수 없습니다.',

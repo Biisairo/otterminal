@@ -331,13 +331,13 @@
   stdout=""
   stderr="wait: --for 는 ready 또는 done 이어야 한다: \"\"\n"
 200 "{\"error\":\"bad move\",\"delivered\":1}" detach
-  code=0
+  code=1
   stdout=""
-  stderr=""
+  stderr="detach: bad move\n"
 200 "{\"error\":\"bad move\",\"delivered\":1}" detach --restore
-  code=0
+  code=1
   stdout=""
-  stderr=""
+  stderr="detach: bad move\n"
 200 "{\"error\":\"bad move\",\"delivered\":1}" detach --list
   code=0
   stdout="백그라운드 도구 없음\n"
@@ -373,7 +373,7 @@
 200 "{\"error\":\"bad move\",\"delivered\":1}" move-tab
   code=1
   stdout="{\"error\":\"bad move\",\"delivered\":1}\n"
-  stderr="dmctl: moveTab 실패: bad move\n"
+  stderr="dmctl: bad move\n"
 200 "{\"error\":\"bad move\",\"delivered\":1}" notify
   code=0
   stdout=""

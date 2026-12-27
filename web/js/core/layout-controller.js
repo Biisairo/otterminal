@@ -256,6 +256,7 @@ class LayoutController extends Controller {
    */
   async _delWinDirtyOk(s,opts){
     if(!(this.app.editor.sync._edWinDirty&&this.app.editor.sync._edWinDirty(s)&&!opts.force)) return true;
+    opts.onAsk?.();
     const r=await this.app.tool._confirmClose(CLOSE_DIRTY_MSG,{saveBtn:true});
     if(!r) return false;
     // FR-EXC-13a: 하나라도 저장하지 못했으면 창을 닫지 않는다 — 탭 하나의
@@ -280,6 +281,7 @@ class LayoutController extends Controller {
     // "백그라운드" 이므로 busy 인 도구를 살린다 — 확인창의 `background` 와 같은 집합이다.
     const asked=busy.length>0;
     if(asked&&!opts.force){
+      opts.onAsk?.();
       const r=await this.app.tool._confirmClose(t('core.q_close_window'),
         {bgBtn:true,bgLabel:t('core.bg_running_only'),tools:busy});
       if(!r) return null;
