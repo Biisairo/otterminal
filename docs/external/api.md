@@ -407,7 +407,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 |---|---|---|
 | GET | `/api/git/remotes` | 원격 목록 |
 | POST | `/api/git/remote/add` · `/api/git/remote/remove` | 원격을 더하고 뺀다 |
-| POST | `/api/git/fetch` · `/api/git/pull` · `/api/git/push` | 받고 당기고 민다 |
+| POST | `/api/git/fetch` · `/api/git/pull` · `/api/git/push` | 받고 당기고 민다. 원격이 하나도 없으면 409 `no_remote` 다 |
 | GET | `/api/git/push/head` | 밀 대상의 원격 브랜치가 지금 가리키는 커밋을 원격에 직접 묻는다(`oid`). `lost` 는 밀면 덮이는 커밋 수이고, 가져온 적이 없어 셀 수 없으면 `null` 이다. `remote`·`branch` 를 빼면 지금 브랜치의 upstream 이다 |
 | GET | `/api/git/jobs` | 도는 작업 목록 — 저장소당 index·common 두 칸이라 최대 둘, 각 작업의 `slots` 가 어느 칸인지 말한다. 작업이 시작하고 끝날 때 같은 목록 `{jobs:[…]}` 을 채널의 `git.jobs` 토픽으로 민다 |
 | POST | `/api/git/job/cancel` | 작업을 취소한다. 작업의 출력 줄과 끝은 채널의 `gitjob:<id>` 토픽으로 온다 — `{kind:"line", line}` 들과 마지막 `{kind:"done", job}` |

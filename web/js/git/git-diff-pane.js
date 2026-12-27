@@ -88,8 +88,7 @@ class GitDiffPane extends GitPart {
       b.addEventListener('click',()=>this._diffMove(b.dataset.nav==='next'?1:-1));
     }
     const go=el.querySelector('.git-diff-staged-go');
-    go.textContent=GIT_DIFF_STAGED_GO; go.title=GIT_DIFF_STAGED_GO_TITLE;
-    go.addEventListener('click',()=>{const x=this._stagedOf(this.p.selection._diffTarget()); if(x) this._diffGo(x)});
+    go.addEventListener('click',()=>{const x=this._movedOf(this.p.selection._diffTarget()); if(x) this._diffGo(x)});
     const bl=el.querySelector('.git-diff-blame');
     bl.textContent=GIT_BLAME_TOGGLE; bl.title=GIT_BLAME_TOGGLE_TITLE;
     bl.addEventListener('click',()=>{this.p._blameOn=!this.p._blameOn; this.p.changes._paint()});
@@ -159,10 +158,13 @@ class GitDiffPane extends GitPart {
     const gone=el.querySelector('.git-diff-gone');
     const known=!!(this.p._status&&this.p._status.status);
     const lost=!cf&&known&&!!(f&&i<0);
-    const staged=lost&&!!this._stagedOf(f);
-    gone.textContent=lost?(staged?GIT_DIFF_STAGED_NOTE:GIT_DIFF_GONE_NOTE):'';
+    const moved=lost?this._movedOf(f):null, down=!!moved&&f.group==='staged';
+    gone.textContent=!lost?'':!moved?GIT_DIFF_GONE_NOTE:down?t('git.diff_unstaged_note'):GIT_DIFF_STAGED_NOTE;
     gone.classList.toggle('vis',lost);
-    el.querySelector('.git-diff-staged-go').hidden=!staged;
+    const go=el.querySelector('.git-diff-staged-go');
+    go.hidden=!moved;
+    go.textContent=down?t('git.act.diff_worktree_go'):GIT_DIFF_STAGED_GO;
+    go.title=down?t('tip.git_diff_worktree_go'):GIT_DIFF_STAGED_GO_TITLE;
     if(this._diffLost&&!lost&&this.p._diffView&&this.p._diffView.refused) this.p._diffKey=null;
     this._diffLost=lost;
     // 커밋 축은 어느 두 리비전을 비교하는지 함께 보인다 (FR-GIT-139).
@@ -233,8 +235,9 @@ class GitDiffPane extends GitPart {
     return list.findIndex(x=>x.group===f.group&&x.path===f.path);
   }
 
-  _stagedOf(f){
-    return f&&f.group!=='staged'&&this._fileList().find(x=>x.group==='staged'&&(x.path===f.path||x.origPath===f.path))||null;
+  _movedOf(f){
+    return f&&this._fileList().find(x=>(x.group==='staged')!==(f.group==='staged')
+      &&(x.path===f.path||x.origPath===f.path||(f.origPath&&x.path===f.origPath)))||null;
   }
 
   // 대상이 목록에서 사라졌으면 마지막 위치를 경계로 클램프한다 (§3.3).

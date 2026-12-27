@@ -71,7 +71,7 @@ impl GitServer {
     pub(crate) async fn api_git_fetch(&self, r: &mut Req) -> Response {
         let (mut t, req) = self.begin_write::<FetchReq>(r).await;
         t.resolve(&req.repo).await;
-        if t.stop() {
+        if t.stop() || self.reject_without_remote(&mut t).await {
             return t.finish();
         }
         let spec = write::fetch_spec(&FetchOpts {
@@ -82,11 +82,19 @@ impl GitServer {
         t.finish()
     }
 
+    async fn reject_without_remote(&self, t: &mut GitWrite<'_>) -> bool {
+        let answer = self.remote_answer(&t.git(), &t.ctx(), &t.root).await;
+        if !answer.ok {
+            t.reject_answer(&answer, None);
+        }
+        !answer.ok
+    }
+
     /// POST /api/git/pull — 합치는 방식을 정해 두지 않았으면 merge 다 (FR-GIT-99 · FR-UQF-99).
     pub(crate) async fn api_git_pull(&self, r: &mut Req) -> Response {
         let (mut t, req) = self.begin_write::<PullReq>(r).await;
         t.resolve(&req.repo).await;
-        if t.stop() {
+        if t.stop() || self.reject_without_remote(&mut t).await {
             return t.finish();
         }
         let mut mode = req.mode;

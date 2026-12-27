@@ -219,6 +219,8 @@
 | Push to remote | 원격에 Push |
 | Push all tags | 모든 태그 Push |
 | Stash and continue | Stash 하고 계속 |
+| Carry changes over | 변경을 가지고 옮기기 |
+| Restore (stash) | 꺼내기 |
 | Force (discard changes) | 강제 (변경 버림) |
 | Checkout existing branch | 기존 브랜치로 Checkout |
 | Create with another name | 다른 이름으로 만들기 |

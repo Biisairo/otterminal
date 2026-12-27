@@ -281,7 +281,7 @@ body.mobile .git-diff-more{display:inline-flex;flex-shrink:0}
 }
 .git-hist-badge.remote{background:transparent;color:var(--text-muted);border:1px solid var(--border)}
 .git-hist-badge.tag{background:var(--attn-subtle);color:var(--attn-text)}
-.git-hist-badge.head{background:var(--accent);color:var(--bg);font-weight:500}
+.git-hist-badge:is(.head,.detached){background:var(--accent);color:var(--bg);font-weight:500}
 .git-hist-author{flex:0 0 auto;width:96px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .git-hist-date{flex:0 0 auto;width:78px;color:var(--text-muted);font-size:var(--fs-sm);text-align:right}
 .git-hist-hash{flex:0 0 auto;width:70px;color:var(--text-hint);font-family:var(--mono);font-size:var(--fs-sm);text-align:right}

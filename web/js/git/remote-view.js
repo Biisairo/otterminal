@@ -76,6 +76,16 @@ class GitRemoteView {
       b.disabled=!this.r.router.state(b.dataset.remote).enabled;
       b.title=this.r.router.why(b.dataset.remote)||GIT_REMOTE_MORE_TITLE;
     }
+    this._paintNoRemote(head.querySelector('.git-head-remote'));
+  }
+
+  _paintNoRemote(box){
+    if(!box) return;
+    const none=(this.panel.views.actionOf(GIT_ACTION.fetch)||{}).why===GIT_WHY_NO_REMOTE;
+    const add=box.querySelector('.git-remote-none');
+    if(add&&!none) add.remove();
+    if(!add&&none) box.appendChild(UIKit.button({label:GIT_RM_ADD,title:GIT_RM_ADD_TITLE,size:'lg',cls:'git-remote-none',
+      onClick:()=>((this.panel._branchesView||{})._remotesView||new GitRemoteList(this.panel)).add()}));
   }
 
   paintJob(el){

@@ -443,7 +443,7 @@ async fn shutdown_sync_write_cut_is_503() {
     assert!(out.get("partial").is_none());
     assert_eq!(
         out["message"],
-        "server_shutdown: 서버 종료로 중단했다 — 일부가 적용됐을 수 있다"
+        "서버 종료로 중단했다 — 일부가 적용됐을 수 있다"
     );
     assert_eq!(e.g.count("status") - before, 1, "종료 뒤 재조회했다");
 }

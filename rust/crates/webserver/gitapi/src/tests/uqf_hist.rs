@@ -435,3 +435,85 @@ async fn commit_range_lists_changed_files() {
     assert_eq!(ask("HEAD", "&files=1").await["files"], json!([]));
     assert!(ask(&from, "").await.get("files").is_none());
 }
+
+async fn status_why(g: &BranchRepo, id: &str) -> Value {
+    let path = format!("/api/git/status?repo={}", qe(&g.repo));
+    let (code, out) = jreq(&g.s, "GET", &path, "").await;
+    assert_eq!(code, 200, "{out}");
+    out["actions"][id]["why"].clone()
+}
+
+#[tokio::test]
+async fn remote_actions_need_a_remote() {
+    let Some(g) = fixture() else { return };
+    let kinds = ["fetch", "pull", "push"];
+    for kind in kinds {
+        assert_ne!(
+            status_why(&g, &format!("git.{kind}")).await,
+            json!(apierr::CODE_NO_REMOTE)
+        );
+    }
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    gt_git(dir, &["checkout", "-q", "-b", "alone"]);
+    assert_eq!(status_why(&g, "git.fetch").await, Value::Null);
+    let Some(g) = fixture() else { return };
+    gt_git(Path::new(&g.repo), &["remote", "remove", "origin"]);
+    for kind in kinds {
+        assert_eq!(
+            status_why(&g, &format!("git.{kind}")).await,
+            json!(apierr::CODE_NO_REMOTE),
+            "{kind}"
+        );
+        let (code, out) = post(&g, &format!("/api/git/{kind}"), "").await;
+        assert_eq!(
+            (code, &out["error"]),
+            (409, &json!(apierr::CODE_NO_REMOTE)),
+            "{kind}: {out}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn messages_do_not_start_with_the_code() {
+    let Some(g) = fixture() else { return };
+    let path = format!(
+        "/api/git/branch/validate?repo={}&name=bad%20name",
+        qe(&g.repo)
+    );
+    let (_, out) = jreq(&g.s, "GET", &path, "").await;
+    let reason = out["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("bad name") && !reason.contains("ref_name_invalid"),
+        "{reason}"
+    );
+    let (code, out) = post(&g, "/api/git/branch", r#","name":"bad name""#).await;
+    assert_eq!(
+        (code, &out["error"]),
+        (400, &json!("ref_name_invalid")),
+        "{out}"
+    );
+    assert!(
+        !out["message"]
+            .as_str()
+            .unwrap()
+            .contains("ref_name_invalid"),
+        "{out}"
+    );
+}
+
+#[test]
+fn only_the_leading_codes_are_dropped() {
+    for (msg, want) in [
+        (
+            "push_target_invalid: ref_name_invalid: branch 는",
+            "branch 는",
+        ),
+        ("fatal: no_remote: x", "fatal: no_remote: x"),
+        ("error: f.txt", "error: f.txt"),
+        ("git_canceled", "git_canceled"),
+        ("my_file: x", "my_file: x"),
+    ] {
+        assert_eq!(crate::reply::git_tail(msg), want);
+    }
+}

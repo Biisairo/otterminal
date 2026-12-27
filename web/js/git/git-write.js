@@ -105,6 +105,28 @@ class GitWrite extends GitPart {
     this.afterStashWrite(res);
   }
 
+  stashTold(res,oid){
+    const repo=this.p.repo;
+    const tell=r=>{
+      if(!r||!r.ok){
+        Toast.show(GIT_STASH_KEPT_NOTE.replace('%s',GIT_STASH_BEFORE_MSG),'err',TOAST_ERR_MS);
+        if(this.p._stashView) this.p._stashView.reload();
+        return;
+      }
+      const h=Toast.show(t('git.stash_moved'),'',TOAST_ERR_MS,{cls:'git-undo-toast',
+        actions:oid?[{label:t('git.act.stash_take'),title:t('tip.git_stash_take'),
+          onClick:()=>{h.close(); this._stashTake(repo,oid)}}]:[]});
+    };
+    if(res&&res.started&&res.done) res.done.then(tell); else tell(res);
+  }
+
+  async _stashTake(repo,oid){
+    const res=await this.post(GIT_API.stashPop,{repo,oid});
+    if(repo!==this.p.repo) return;
+    this.afterStashWrite(res);
+    if(!res.ok) this.p.selection.openView('stash');
+  }
+
   // drop 은 파괴적이다 (FR-GIT-89·168). 파괴적 확인과 recovery hint 는 GitMenu 가
   // 이미 거쳤으므로 여기서는 `confirm` 을 실어 보낸다 — 서버도 그것을 요구한다.
   async stashDrop(oid){

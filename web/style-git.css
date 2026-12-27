@@ -197,8 +197,8 @@ body.mobile .git-head-remote{gap:var(--sp-1)}
 .git-job-line{white-space:pre-wrap;word-break:break-all}
 /* FR-GIT-221: 성공으로 끝난 작업은 로그를 접고 바 한 줄만 남긴다. 바를 누르면
    다시 펼쳐진다 — 사라지는 것이 아니라 접히는 것이다. */
-.git-job.log-collapsed .git-job-log{display:none}
-.git-job.log-collapsed .git-job-bar{cursor:pointer}
+.git-job.log-collapsed :is(.git-job-log,.git-job-copy,.git-job-spacer){display:none}
+.git-job.log-collapsed .git-job-bar{cursor:pointer;gap:var(--sp-2)}
 
 /* ── 다이얼로그 공통 골격 (FR-GIT-171~178) ── */
 /* 흡수한 다이얼로그는 자기 클래스 접두를 유지한다 — 아래 규칙 뒤에 오는 그 블록들이

@@ -98,7 +98,7 @@ class GitBranchCreate {
     const settle=r=>{
       if(r.ok) this.panel.write.afterRefWrite(r.data); else this.panel.write.applyWriteFail(r);
     };
-    const res=this.track
+    const res=this.sent=this.track
       ? await this.panel.write.postJob(GIT_API.checkout,
           {repo:this.repo,ref:'',create:name,track:this.track},settle)
       : await this.panel.write.postJob(GIT_API.branch,{
@@ -123,8 +123,8 @@ class GitBranchCreate {
  * 이름 변경 다이얼로그 (FR-GIT-253).
  *
  * 이름 검사는 생성 다이얼로그의 것을 **그대로 물려받는다** — 규칙 검사·중복 확인이
- * 두 벌이면 한쪽만 고쳐진다 (FR-GIT-159). 처음 값이 현재 이름이므로 그대로 두면
- * `exists` 로 실행이 막힌다: 바꾸지 않은 이름으로의 변경은 변경이 아니다.
+ * 두 벌이면 한쪽만 고쳐진다 (FR-GIT-159). 지금 이름 그대로면 실행이 막힌다: 바꾸지 않은
+ * 이름으로의 변경은 변경이 아니다.
  */
 class GitBranchRename extends GitBranchCreate {
   constructor(panel,from){
@@ -143,6 +143,13 @@ class GitBranchRename extends GitBranchCreate {
       validate:(v,d,key)=>this._onName(v,d,key),
       run:v=>this._run(v),
     });
+  }
+
+  _onName(v,d,key){
+    if((v.name||'').trim()!==this.from) return super._onName(v,d,key);
+    this._seq++;
+    TIMERS.cancel(this._t);
+    return this._set(GIT_DIALOG_WHY_EMPTY,t('git.br_rename_same'));
   }
 
   async _run(v){

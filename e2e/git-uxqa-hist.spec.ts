@@ -765,3 +765,273 @@ test.describe('FR-UQF-122·124·125 — 기록의 필터·비교·키보드', ()
     await expect(page.locator(':focus .git-hist-subject')).toHaveText('commit 24');
   });
 });
+
+test.describe('FR-UQF-121 — 변경을 가진 채 브랜치를 옮긴다', () => {
+  const toast = (page: Page) => page.locator('.toast').filter({ hasText: 'stash' });
+
+  async function dirty(page: Page, tag: string, other: string) {
+    const repo = repoOnly(tag);
+    git(repo, 'checkout', '-q', '-b', 'dev');
+    commit(repo, other, 'dev\n');
+    git(repo, 'checkout', '-q', 'main');
+    put(repo, 'f.txt', 'edited\n');
+    await open(page, repo, 'branches');
+    await expect(side(page).locator('.git-file')).toHaveCount(1, { timeout: 20000 });
+    await page.evaluate(() => { void (window as any).GitBranches.checkout((window as any).app.gitPanel, 'dev') });
+    await expect(choice(page)).toBeVisible({ timeout: 15000 });
+    return repo;
+  }
+  const at = (repo: string) => git(repo, 'branch', '--show-current').trim();
+  const opt = (page: Page, id: string) => choice(page).locator(`.gch-opt[data-opt="${id}"]`);
+
+  test('UQF-121: 겹치지 않는 변경은 가지고 옮긴다', async ({ page }) => {
+    const repo = await dirty(page, '121a', 'g.txt');
+    await expect(opt(page, 'cancel')).toBeFocused();
+    await opt(page, 'carry').click();
+    await expect.poll(() => at(repo), { timeout: 20000 }).toBe('dev');
+    expect(text(repo, 'f.txt')).toBe('edited\n');
+    expect(git(repo, 'stash', 'list')).toBe('');
+  });
+
+  test('UQF-121: 덮일 변경이면 옮기지 않고 막은 파일을 말한다', async ({ page }) => {
+    const repo = await dirty(page, '121b', 'f.txt');
+    await opt(page, 'carry').click();
+    await expect(job(page).locator('.git-job-fail')).toContainText('f.txt', { timeout: 20000 });
+    expect(at(repo)).toBe('main');
+    expect(text(repo, 'f.txt')).toBe('edited\n');
+  });
+
+  test('UQF-121: stash 에 넣고 옮겼다고 말하고 그 자리에서 꺼낸다', async ({ page }) => {
+    const repo = await dirty(page, '121c', 'g.txt');
+    await opt(page, 'stash').click();
+    await expect(toast(page)).toBeVisible({ timeout: 20000 });
+    expect(at(repo)).toBe('dev');
+    expect(text(repo, 'f.txt')).toBe('base\n');
+    await toast(page).getByRole('button', { name: '꺼내기' }).click();
+    await expect.poll(() => text(repo, 'f.txt'), { timeout: 20000 }).toBe('edited\n');
+    await expect.poll(() => git(repo, 'stash', 'list'), { timeout: 20000 }).toBe('');
+    await expect(toast(page)).toHaveCount(0);
+  });
+
+  test('UQF-121: 꺼내다 부딪치면 stash 가 남았다고 말한다', async ({ page }) => {
+    const repo = await dirty(page, '121d', 'f.txt');
+    await opt(page, 'stash').click();
+    await toast(page).getByRole('button', { name: '꺼내기' }).click({ timeout: 20000 });
+    await expect(view(page, 'stash').locator('.git-stash-note')).toContainText('stash 를 남겨 두었습니다', { timeout: 20000 });
+    expect(git(repo, 'stash', 'list')).not.toBe('');
+  });
+
+  test('UQF-121: 이름이 겹쳐 기존 브랜치로 옮겨도 옮겼다고 말한다', async ({ page }) => {
+    const { repo } = pair('121e');
+    git(repo, 'branch', 'dev');
+    git(repo, 'push', '-q', 'origin', 'dev');
+    put(repo, 'f.txt', 'edited\n');
+    await open(page, repo, 'branches');
+    await expect(side(page).locator('.git-file')).toHaveCount(1, { timeout: 20000 });
+    await page.evaluate(() => { void (window as any).GitBranches.checkoutRemote((window as any).app.gitPanel, 'origin/dev') });
+    await opt(page, 'stash').click({ timeout: 15000 });
+    await expect(opt(page, 'checkout_existing')).toBeVisible({ timeout: 20000 });
+    await expect(opt(page, 'checkout_existing')).not.toHaveClass(/danger/);
+    await opt(page, 'checkout_existing').click();
+    await expect.poll(() => at(repo), { timeout: 20000 }).toBe('dev');
+    await expect(toast(page)).toContainText('옮겼습니다', { timeout: 20000 });
+  });
+});
+
+test.describe('FR-UQF-123 — 원격이 없는 저장소', () => {
+  const none = (page: Page) => side(page).locator('.git-remote-none');
+  const btn = (page: Page, kind: string) => side(page).locator(`.git-remote-btn[data-remote="${kind}"]`);
+
+  test('UQF-123: 원격 단추가 꺼지고, 이유를 말하고, 거기서 원격을 더한다', async ({ page }) => {
+    const repo = repoOnly('123a');
+    const bare = join(tmpDir('123ar'), 'origin.git');
+    git(repo, 'init', '-q', '--bare', '-b', 'main', bare);
+    await open(page, repo);
+    await expect(none(page)).toBeVisible({ timeout: 20000 });
+    for (const kind of ['fetch', 'pull', 'push']) {
+      await expect(btn(page, kind)).toBeDisabled();
+      await expect(btn(page, kind)).toHaveAttribute('title', /원격이 없습니다/);
+    }
+    await none(page).click();
+    const box = page.locator('#git-remote-add .gra-box');
+    await box.locator('.gra-name').fill('origin');
+    await box.locator('.gra-url').fill(bare);
+    await box.locator('.gra-go').click({ timeout: 15000 });
+    await expect(btn(page, 'fetch')).toBeEnabled({ timeout: 20000 });
+    await expect(none(page)).toHaveCount(0);
+    expect(git(repo, 'remote').trim()).toBe('origin');
+  });
+
+  test('UQF-123: 터미널에서 원격을 더하고 지우면 단추가 따라온다', async ({ page }) => {
+    const repo = repoOnly('123b');
+    await open(page, repo);
+    await expect(none(page)).toBeVisible({ timeout: 20000 });
+    git(repo, 'remote', 'add', 'up', '/nowhere');
+    await expect(btn(page, 'fetch')).toBeEnabled({ timeout: 20000 });
+    await expect(none(page)).toHaveCount(0);
+    git(repo, 'remote', 'remove', 'up');
+    await expect(btn(page, 'fetch')).toBeDisabled({ timeout: 20000 });
+  });
+
+  test('UQF-123: 원격이 있으면 추가 단추가 없다', async ({ page }) => {
+    const { repo } = pair('123c');
+    await open(page, repo);
+    await expect(btn(page, 'fetch')).toBeEnabled({ timeout: 20000 });
+    await expect(none(page)).toHaveCount(0);
+  });
+});
+
+test.describe('FR-UQF-127 — 문구와 표시', () => {
+  const create = (page: Page) => page.locator('#git-br-create');
+  const openCreate = (page: Page) => page.evaluate(() => { void (window as any).GitBranches.create((window as any).app.gitPanel) });
+
+  test('UQF-127: 사유에 내부 코드가 없고, 빈 이름이면 단추가 이유를 말한다', async ({ page }) => {
+    await open(page, repoOnly('127a'), 'branches');
+    await openCreate(page);
+    await expect(create(page).locator('.gbc-go')).toBeDisabled();
+    await expect(create(page).locator('.gbc-go')).toHaveAttribute('title', '이름을 입력하세요');
+    await create(page).locator('.gbc-name').fill('bad name');
+    await expect(create(page).locator('.gbc-why')).toContainText('이름 규칙', { timeout: 15000 });
+    await expect(create(page).locator('.gbc-why')).not.toContainText('ref_name_invalid');
+  });
+
+  test('UQF-127: 비어 있는 upstream 칸도 단추가 이유를 말한다', async ({ page }) => {
+    await open(page, pair('127u').repo, 'branches');
+    await page.evaluate(() => {
+      const w = window as any;
+      void new w.GitBranchUpstream(w.app.gitPanel, { short: 'main' })._show();
+    });
+    await expect(page.locator('#git-br-upstream .gbu-go')).toHaveAttribute('title', '대상 ref 를 적으세요', { timeout: 15000 });
+    await expect(page.locator('#git-br-upstream .gbu-go')).toBeDisabled();
+  });
+
+  test('UQF-127: 이름 바꾸기는 열자마자 겹친다고 하지 않는다', async ({ page }) => {
+    const repo = repoOnly('127b');
+    git(repo, 'branch', 'dev');
+    await open(page, repo, 'branches');
+    await page.evaluate(() => { (window as any).GitBranches.rename((window as any).app.gitPanel, { short: 'dev' }) });
+    const box = page.locator('#git-br-rename');
+    await expect(box.locator('.gbr-go')).toHaveAttribute('title', /지금 이름/, { timeout: 15000 });
+    await expect(box.locator('.gbr-go')).toBeDisabled();
+    await expect(box.locator('.gbr-why')).toBeHidden();
+    await box.locator('.gbr-name').fill('main');
+    await expect(box.locator('.gbr-why')).toContainText('같은 이름이 이미 있습니다', { timeout: 15000 });
+    await box.locator('.gbr-name').fill('dev2');
+    await expect(box.locator('.gbr-go')).toBeEnabled({ timeout: 15000 });
+  });
+
+  test('UQF-127: 자기 동작 직후에 연 창은 대상이 바뀌었다고 하지 않는다', async ({ page }) => {
+    const repo = repoOnly('127c');
+    await open(page, repo, 'branches');
+    await openCreate(page);
+    await create(page).locator('.gbc-name').fill('dev');
+    await create(page).locator('.gbc-go').click({ timeout: 15000 });
+    await expect(create(page)).toHaveCount(0, { timeout: 15000 });
+    await openCreate(page);
+    await expect.poll(() => page.evaluate(() => !!(window as any).app.gitPanel._lastSig), { timeout: 15000 }).toBe(true);
+    await expect(create(page).locator('.git-dialog-changed')).toBeHidden();
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'outside');
+    await expect(create(page).locator('.git-dialog-changed')).toBeVisible({ timeout: 15000 });
+  });
+
+  test('UQF-127: 만들었다는 안내는 경고색이 아니다', async ({ page }) => {
+    const repo = repoOnly('127d');
+    await open(page, repo, 'worktrees');
+    await view(page, 'worktrees').locator('.git-wt-add').click({ timeout: 20000 });
+    const box = page.locator('.git-dialog').filter({ has: page.locator('input[data-key="ref"]') });
+    await box.locator('input[data-key="name"]').fill('wt1');
+    await box.locator('input[data-key="ref"]').fill('main');
+    await box.locator('input[data-key="newBranch"]').check();
+    await box.locator('.git-dialog-go').click({ timeout: 15000 });
+    const note = view(page, 'worktrees').locator('.git-wt-note');
+    await expect(note).toContainText('만들었습니다', { timeout: 20000 });
+    await expect(note).not.toHaveClass(/ui-notice-attn/);
+  });
+
+  test('UQF-127: 성공으로 끝난 작업 칸은 한 줄이다', async ({ page }) => {
+    await open(page, pair('127e').repo);
+    await remoteBtn(page, 'fetch');
+    await expect(job(page).locator('.git-job-close')).toBeVisible({ timeout: 20000 });
+    await expect(job(page)).toHaveClass(/log-collapsed/);
+    const [bar, fold] = [(await job(page).boundingBox())!, (await job(page).locator('.git-job-fold').boundingBox())!];
+    expect(bar.height).toBeLessThan(fold.height * 1.6);
+    await job(page).locator('.git-job-fold').click();
+    await expect(job(page).locator('.git-job-copy')).toBeVisible();
+  });
+
+  test('UQF-127: 커밋이 없는 저장소의 브랜치 뷰는 이름 탓을 하지 않는다', async ({ page }) => {
+    const repo = tmpDir('127f');
+    git(repo, 'init', '-q', '-b', 'main', '.');
+    await open(page, repo, 'branches');
+    await expect(view(page, 'branches').locator('.git-br-empty')).toContainText('첫 커밋', { timeout: 20000 });
+    await view(page, 'branches').locator('input').first().fill('zzz');
+    await expect(view(page, 'branches').locator('.git-br-empty')).toContainText('첫 커밋');
+  });
+
+  test('UQF-127: detached HEAD 의 커밋에 HEAD 표식이 있다', async ({ page }) => {
+    const repo = repoOnly('127g');
+    commit(repo, 'g.txt', 'g\n');
+    git(repo, 'checkout', '-q', '--detach', 'HEAD~1');
+    await open(page, repo, 'history');
+    const mark = view(page, 'history').locator('.git-hist-row .git-hist-badge.detached');
+    await expect(mark).toHaveText('HEAD', { timeout: 20000 });
+    await expect(view(page, 'history').locator('.git-hist-row').filter({ has: page.locator('.git-hist-badge.detached') })).toContainText('init');
+    git(repo, 'checkout', '-q', 'main');
+    await expect(mark).toHaveCount(0, { timeout: 20000 });
+  });
+});
+
+test.describe('열어 둔 Diff 가 바깥의 변화를 따라간다', () => {
+  const diff = (page: Page, sel: string) => page.locator(`#area .ed-area .git-view.git-diff ${sel}`);
+  const svg = (w: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="100"><rect width="${w}" height="100" fill="red"/></svg>\n`;
+
+  async function openRow(page: Page, group: string, name: string) {
+    await side(page).locator(`.git-group[data-group="${group}"] .git-file[data-path="${name}"]`).click({ timeout: 20000 });
+    await expect(diff(page, '.git-diff-path')).toHaveText(name, { timeout: 15000 });
+  }
+
+  test('UQF-81: 언스테이지하면 작업 트리에 있다고 말하고 그 Diff 로 간다', async ({ page }) => {
+    const repo = repoOnly('81u');
+    put(repo, 'f.txt', 'x\n');
+    git(repo, 'add', '-A');
+    await open(page, repo);
+    await openRow(page, 'staged', 'f.txt');
+    const axis = (await diff(page, '.git-diff-axis').textContent())!;
+    await side(page).locator('.git-group[data-group="staged"] .git-group-bulk').click();
+    await expect(diff(page, '.git-diff-gone')).toContainText('작업 트리에 남아 있습니다', { timeout: 15000 });
+    await diff(page, '.git-diff-staged-go').click();
+    await expect(diff(page, '.git-diff-axis')).not.toHaveText(axis, { timeout: 15000 });
+    await expect(diff(page, '.git-diff-gone')).not.toHaveClass(/vis/);
+    git(repo, 'add', '-A');
+    await expect(diff(page, '.git-diff-staged-go')).toHaveText('스테이지된 Diff 보기', { timeout: 15000 });
+    await diff(page, '.git-diff-staged-go').click();
+    await expect(diff(page, '.git-diff-axis')).toHaveText(axis, { timeout: 15000 });
+    git(repo, 'commit', '-qm', 'c');
+    await expect(diff(page, '.git-diff-gone')).toHaveText('변경이 없습니다 — 커밋됐거나 되돌려졌습니다', { timeout: 15000 });
+  });
+
+  test('이미 바뀐 그림이 또 바뀌어도 따라간다', async ({ page }) => {
+    const repo = repoOnly('imgagain');
+    commit(repo, 'p.svg', svg(300));
+    put(repo, 'p.svg', svg(200));
+    await open(page, repo);
+    await openRow(page, 'working', 'p.svg');
+    await diff(page, '.git-diff-note-act').click({ timeout: 15000 });
+    const now = diff(page, '.git-img-pane[data-side="modified"] .git-img-meta');
+    await expect(now).toContainText('200×100', { timeout: 15000 });
+    put(repo, 'p.svg', svg(240));
+    await expect(now).toContainText('240×100', { timeout: 20000 });
+    put(repo, 'p.svg', svg(260));
+    await expect(now).toContainText('260×100', { timeout: 20000 });
+  });
+
+  test('이미 바뀐 글 파일이 또 바뀌어도 따라간다', async ({ page }) => {
+    const repo = repoOnly('txtagain');
+    put(repo, 'f.txt', 'first\n');
+    await open(page, repo);
+    await openRow(page, 'working', 'f.txt');
+    await expect(diff(page, '.git-diff-body')).toContainText('first', { timeout: 15000 });
+    put(repo, 'f.txt', 'second\n');
+    await expect(diff(page, '.git-diff-body')).toContainText('second', { timeout: 20000 });
+  });
+});

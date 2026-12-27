@@ -59,6 +59,7 @@ function gitPaintNote(el, prefix, note){
   const box=el&&el.querySelector('.'+prefix+'-note');
   if(!box) return;
   box.classList.toggle('vis',!!note);
+  box.classList.toggle('ui-notice-attn',!note||note.kind!==GIT_NOTE_CREATED);
   box.dataset.kind=(note&&note.kind)||'';
   const msg=box.querySelector('.'+prefix+'-note-msg');
   if(msg) msg.textContent=(note&&note.msg)||'';

@@ -28,6 +28,7 @@ Object.assign(GitBranches, {
       title:GIT_DIRTY_TITLE,body:GIT_DIRTY_NOTE,
       choices:GIT_DIRTY_OPTS,def:GIT_DIRTY_OPT_CANCEL,
     });
+    if(pick===GIT_DIRTY_OPT_CARRY) return GitBranches._send(panel,opts);
     if(pick===GIT_DIRTY_OPT_FORCE) return GitBranches._force(panel,opts);
     // 취소와 모르는 값은 아무것도 하지 않는다 — 기본은 항상 안전한 쪽이다 (O14).
     if(pick!==GIT_DIRTY_OPT_STASH) return;
@@ -38,23 +39,8 @@ Object.assign(GitBranches, {
     panel.write.afterStashWrite(res);
     if(!res.ok) return;
     const co=await GitBranches._send(panel,opts);
-    GitBranches._stashKept(panel,co);
+    panel.write.stashTold(co,((res.data.stashes||[])[0]||{}).oid);
     return co;
-  },
-
-  /**
-   * REPO_FIX 05 F-9.1: stash 는 이겼는데 checkout 이 실행 전 거부되거나 잡이 실패·취소·결과
-   * 미상으로 끝났다 — 변경은 stash 목록 맨 위에 남아 있다. 그 사실을 조작한 자리에(어느
-   * 탭이든 닿는 Toast) 말하고 stash 목록을 다시 받는다. 잡 결과 문구 자체는 01 의 UI 다.
-   *   이전 동작: 변경이 stash 로 옮겨 간 채 아무 말이 없어, 작업 트리가 비어 보였다(#38)
-   */
-  _stashKept(panel,res){
-    const tell=()=>{
-      Toast.show(GIT_STASH_KEPT_NOTE.replace('%s',GIT_STASH_BEFORE_MSG),'err',TOAST_ERR_MS);
-      if(panel._stashView) panel._stashView.reload();
-    };
-    if(!res||!res.ok){tell();return}
-    if(res.started&&res.done) res.done.then(r=>{if(!r||!r.ok) tell()});
   },
 
   // 원격 ref 는 같은 이름의 로컬을 만들며 추적을 설정한다 (FR-GIT-156) —
@@ -87,10 +73,8 @@ Object.assign(GitBranches, {
     if(res.ok) return res;
     // 로컬 이름 충돌은 실패가 아니라 **선택**이다 (FR-GIT-156).
     const d=res.data||{};
-    if(res.code===409&&d.error==='branch_exists'){
-      await GitBranches._conflict(panel,opts,d);
-      return res;
-    }
+    if(res.code===409&&d.error==='branch_exists')
+      return (await GitBranches._conflict(panel,opts,d))||res;
     panel.write.applyWriteFail(res);
     return res;
   },
@@ -112,8 +96,7 @@ Object.assign(GitBranches, {
    */
   async _conflict(panel,opts,d){
     const ids=Array.isArray(d.options)?d.options:[];
-    const options=ids.map(id=>({id,label:GIT_BR_CONFLICT_LABEL[id]||id,
-      danger:id==='checkout_existing'}));
+    const options=ids.map(id=>({id,label:GIT_BR_CONFLICT_LABEL[id]||id}));
     const pick=await GitDialog.open({
       id:'git-choice',ns:'gch',action:'branch_exists',
       title:GIT_BR_CONFLICT_TITLE,body:d.message||'',
@@ -121,9 +104,12 @@ Object.assign(GitBranches, {
     });
     if(pick==='checkout_existing')
       return GitBranches._send(panel,{repo:opts.repo,ref:d.branch||''});
-    if(pick==='create_other_name')
-      return GitBranches.create(panel,
+    if(pick==='create_other_name'){
+      const dlg=new GitBranchCreate(panel,
         {name:(d.branch||'')+GIT_BR_RENAME_SUFFIX,track:d.track||opts.track||''});
+      await dlg._show();
+      return dlg.sent;
+    }
   },
 
   // 브랜치 생성 다이얼로그 (FR-GIT-158·159).

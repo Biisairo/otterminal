@@ -128,11 +128,12 @@ class GitJobs {
     return actionState(this.panel.views.actionOf(GIT_JOB_ACTION[key]),pending);
   }
 
-  // 버튼의 영어 툴팁 (FR-TIP-2 · GR-1g). 1층 답의 사유는 loading·job_busy 둘뿐이다.
+  // 버튼의 영어 툴팁 (FR-TIP-2 · GR-1g). 1층 답의 사유는 loading·job_busy·no_remote 다.
   why(key){
     const s=this.state(key);
     if(s.enabled) return '';
     const a=this.panel.views.actionOf(GIT_JOB_ACTION[key]);
+    if(a&&a.why===GIT_WHY_NO_REMOTE) return s.why;
     return a?GIT_REMOTE_WHY_BUSY:GIT_REMOTE_WHY_NO_STATUS;
   }
 

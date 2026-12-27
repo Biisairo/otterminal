@@ -65,6 +65,7 @@ const GIT_REMOTE_MORE='ellipsis';
 const GIT_REMOTE_MORE_TITLE=t('tip.git_remote_more');
 // FR-TIP-2: 이 둘은 **툴팁 전용**이다 — 꺼진 버튼의 사유를 title 로만 알린다
 // (FR-GIT-101). 화면에 글자로 서는 자리가 없으므로 영어로 옮긴다.
+const GIT_WHY_NO_REMOTE='no_remote';
 const GIT_REMOTE_WHY_NO_STATUS='Repository status has not been read yet';
 // FR-GIT-101: 진행 중에는 같은 리포의 다른 원격 버튼도 막는다. 사유 없이 꺼진
 // 버튼은 사용자가 해소할 수 없다.
@@ -252,6 +253,7 @@ const GIT_WT_NAME_PH=t('git.wt_name_ph');
 const GIT_WT_REF_PH=t('git.wt_ref_ph');
 const GIT_WT_OPT_NEWBRANCH=t('git.wt_opt_newbranch');
 const GIT_WT_CREATED=t('git.wt_created');
+const GIT_NOTE_CREATED='created';
 const GIT_WT_PINNED=t('git.wt_pinned');
 const GIT_WT_PIN_FAIL=t('git.wt_pin_fail');
 const GIT_WT_UNPINNED=t('git.wt_unpinned');

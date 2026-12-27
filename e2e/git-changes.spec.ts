@@ -44,12 +44,12 @@ declare const GIT_FILE_ROW_CHUNK: number;
 
 test.describe('묶음 E — Changes 탭', () => {
   test('C1 (V22): 헤더에 리포명·브랜치와 살아 있는 원격 버튼이 나온다', async ({ page }) => {
-    const repo = fx('basic');
+    const repo = fx('with-remote');
     await waitForInit(page);
     await openGit(page, repo);
 
     const head = changes(page).locator('.git-head');
-    await expect(head.locator('.git-head-repo')).toHaveText('basic', { timeout: 10000 });
+    await expect(head.locator('.git-head-repo')).toHaveText('with-remote', { timeout: 10000 });
     await expect(head.locator('.git-head-repo')).toHaveAttribute('title', repo);
     await expect(head.locator('.git-head-branch')).toHaveText('main', { timeout: 10000 });
 

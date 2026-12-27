@@ -244,6 +244,12 @@ Object.assign(GitHistory.prototype, {
     if(row&&row.compressed) g.title=GIT_HIST_COMPRESSED;
     const m=document.createElement('span'); m.className='git-hist-msg';
     // FR-GIT-126: 배지는 종류를 구분하고, HEAD 표식은 따로 붙는다.
+    const st=this.panel.views.statusOf();
+    if(st&&st.detached&&this._commitIsHead(c)){
+      const at=document.createElement('span');
+      at.className='git-hist-badge detached'; at.textContent=t('git.head_mark');
+      m.appendChild(at);
+    }
     for(const r of c.refs||[]) m.appendChild(this._badgeEl(r));
     const s=document.createElement('span'); s.className='git-hist-subject';
     s.textContent=c.subject; s.title=c.subject;

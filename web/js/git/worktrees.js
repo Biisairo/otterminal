@@ -293,7 +293,7 @@ class GitWorktreeCreate {
     });
     const d=(res&&res.data)||{};
     if(res.ok){
-      this.view._note={kind:'created',msg:GIT_WT_CREATED+(d.path||'')};
+      this.view._note={kind:GIT_NOTE_CREATED,msg:GIT_WT_CREATED+(d.path||'')};
       this.view._load();
       return {ok:true};
     }
