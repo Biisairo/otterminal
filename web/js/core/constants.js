@@ -175,6 +175,7 @@ const WS_HEALTHY_MS=3000;
 const CHAN_PING_HIDDEN_MS=30000;
 const CHAN_SILENCE_GRACE_MS=5000;
 const CHAN_CONNECT_GRACE_MS=5000;
+const CHAN_PROBE_MS=1000;
 const CHAN_RETRY_MIN_MS=500;
 const CHAN_RETRY_MAX_MS=10000;
 // PERF M3 D-36 (FR-SPA-3): 탭 본문이 보이지 않게 된 뒤 잠들기까지. 그 안에 다시 보이면 잠들지 않는다. D-16 의 터미널 지연과 같은 값이다.

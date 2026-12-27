@@ -258,7 +258,7 @@ test.describe('UNSLOP2 — 모바일 검색 막대 (FR-UN2-U4-1)', () => {
         ph: i.placeholder,
       };
     });
-    expect(g).toEqual({ half: true, icon: true, label: 'none', name: 'Search older history', ph: '검색' });
+    expect(g).toEqual({ half: true, icon: true, label: 'none', name: await page.evaluate(() => (window as any).t('html.search_older_title')), ph: '검색' });
   });
 });
 
@@ -315,7 +315,7 @@ test.describe('UNSLOP2 — 칸 수 조절 이름 (FR-UN2-P5-1)', () => {
     await waitForInit(page, { mode: 'desktop' });
     const ctl = page.locator('.slot-ctl');
     await expect(ctl).toHaveAttribute('role', 'group');
-    await expect(ctl).toHaveAttribute('aria-label', 'Window slots');
+    await expect(ctl).toHaveAttribute('aria-label', '칸');
     await expect(ctl.locator('.slot-ctl-name')).toHaveText('칸');
     await expect(ctl.locator('.slot-ctl-label')).toHaveText('1');
   });

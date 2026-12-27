@@ -164,13 +164,9 @@ class SidebarList extends ListView {
       });
     }
 
-    if (r.menu || r.onRename) el.addEventListener('keydown', e => {
+    if (r.onRename) el.addEventListener('keydown', e => {
       if (e.target !== el) return;
-      if (r.menu && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
-        e.preventDefault(); e.stopPropagation();
-        const b = el.getBoundingClientRect();
-        this._openMenu(el, r, { x: b.left, y: b.bottom });
-      } else if (r.onRename && e.key === 'F2') {
+      if (e.key === 'F2') {
         e.preventDefault(); e.stopPropagation();
         this._rename(el, r);
       }

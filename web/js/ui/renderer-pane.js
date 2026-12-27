@@ -354,6 +354,12 @@ Object.assign(Renderer.prototype, {
         tabEl.click();
       },
       remove:tabEl=>{const x=tabEl.querySelector('.pn-tab-x');if(x)x.click()},
+      rename:tabEl=>{
+        const tab=tabEl._ctx&&tabEl._ctx.tab, label=tabEl.querySelector('.pn-tab-label');
+        if(!tab||!label||tab.type===TAB_TYPE_GIT) return;
+        if(tab.preview) app.repoWin.preview.pinPreviewTab(tab);
+        app.layout.renameTab(tab,label);
+      },
     });
     this._wireTabScroll(el,scroll,tail,node);
     this._wireTabsDrop(tabs,node,slotOf);

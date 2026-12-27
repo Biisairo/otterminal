@@ -347,6 +347,17 @@ const SidebarTabs={
   setTab(app,id,opts){ this.bar(app).select(id,opts) },
   syncToWindow(app){ this.bar(app).syncToWindow() },
   jumpTo(app,n){ this.bar(app).jump(n) },
+  focusPanel(app){
+    const p=SidebarTabBar.panelOf(app.sbTab);
+    const rows=p?[...p.querySelectorAll('.sbl-item[tabindex="0"]')].filter(r=>r.getClientRects().length):[];
+    const to=rows[0]||this.bar(app).tabEl(app.sbTab);
+    if(to) to.focus();
+  },
+  focusToggle(app){
+    if(!document.getElementById('sidebar').contains(document.activeElement)){ this.focusPanel(app); return }
+    app.focusHandoff=true;
+    app.render();
+  },
   paint(app){ this.bar(app).paint() },
   build(app,d){ return this.bar(app).buildTab(d) },
   updateBadges(app){ this.bar(app).paintBadges() },

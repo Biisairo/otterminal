@@ -75,6 +75,7 @@ class GitChangeRows extends GitPart {
     const collapsed=this.p._collapsed.has(g.key)||!entries.length;
     box.classList.toggle('collapsed',collapsed);
     UIKit.caret(box.querySelector('.git-group-caret'),!collapsed);
+    box.querySelector('.git-group-head').setAttribute('aria-label',g.name+' '+cnt.textContent);
     const rows=box.querySelector('.git-group-rows');
     if(collapsed){rows.innerHTML=''; return}
     const limit=this.p._shown.get(g.key)||GIT_FILE_ROW_CHUNK;
@@ -91,6 +92,20 @@ class GitChangeRows extends GitPart {
       sig:it=>this._itemSig(it),
       build:it=>this._itemEl(it),
     });
+  }
+
+  _navRows(files){
+    return [...files.querySelectorAll('.git-group-head,.git-dir,.git-file')].filter(r=>r.getClientRects().length);
+  }
+
+  _navKey(row){ return [row.closest('.git-group').dataset.group,row.dataset.dir||'',row.dataset.path||''].join(RPT_SEP) }
+
+  _navRove(files,held){
+    const rows=this._navRows(files), at=k=>rows.find(r=>this._navKey(r)===k);
+    const now=document.activeElement, back=held!=null&&(!now||now===document.body)?at(held):null;
+    if(back) back.focus();
+    const cur=back||(rows.includes(now)?now:null)||rows.find(r=>r.classList.contains('cur'))||rows.find(r=>r.classList.contains('git-file'));
+    UIKit.rove(rows,cur);
   }
 
   // 행의 **보이는 값 전부**다 (FR-RPT-2). 하나라도 빠지면 그 값의 변화가 화면에
@@ -172,6 +187,7 @@ class GitChangeRows extends GitPart {
     const d=document.createElement('div');
     d.className='git-dir'+(it.collapsed?' collapsed':'');
     d.dataset.dir=it.path;
+    d.setAttribute('role','group'); d.setAttribute('aria-label',it.label); d.tabIndex=-1;
     this._indent(d,it.depth);
     d.innerHTML='<span class="git-dir-caret"></span><span class="git-dir-name"></span>'+
       '<span class="git-file-acts"></span>';
@@ -254,6 +270,7 @@ class GitChangeRows extends GitPart {
     // 사용자가 할 수 있는 일이 다르다.
     if(e.dir) d.classList.add('dir-entry');
     d.title=gitRowTitle(e,partial,e.dir?this._dirTitle(e):'');
+    d.setAttribute('role','group'); d.setAttribute('aria-label',ch+' '+d.title); d.tabIndex=-1;
     d.appendChild(st); d.appendChild(p);
     // 행 인라인 동작 (FR-GIT-64·65·89). 그룹이 할 수 있는 것만 붙인다.
     const acts=document.createElement('span'); acts.className='git-file-acts';

@@ -424,3 +424,42 @@ test('AU-01: 준비된 연결이 어떤 길로 끊기든 지연을 비우고 cha
     assert.equal(pub.filter(([t]) => t === 'chan:lost').length, 1, how + ': chan:lost 가 한 번이 아니다');
   }
 });
+
+const probed = () => {
+  const r = chan();
+  r.c.connect();
+  open(r.opened[0]);
+  recv(r.opened[0], { t: 'hello', epoch: 'e' });
+  r.lost = () => r.pub.filter(([t]) => t === 'chan:lost').length;
+  return r;
+};
+
+test('FR-UQF-245: 오프라인 확인에 답이 없으면 1초 뒤 끊긴 것으로 알리고 다시 붙는다', async () => {
+  const { c, clock, lost, opened, ctx } = probed();
+  c.probe();
+  await clock.advance(900);
+  assert.equal(lost(), 0);
+  await clock.advance(200);
+  assert.equal(lost(), 1);
+  await clock.advance(ctx.CHAN_RETRY_MIN_MS + 1);
+  assert.equal(opened.length, 2);
+});
+
+test('FR-UQF-245: 같은 PC 의 서버처럼 답이 오면 끊지 않는다', async () => {
+  const { c, clock, lost, opened } = probed();
+  await clock.advance(5);
+  c.probe();
+  await clock.advance(50);
+  recv(opened[0], { t: 'pong', n: sent(opened[0]).at(-1).n });
+  await clock.advance(1500);
+  assert.equal(lost(), 0);
+  assert.equal(opened.length, 1);
+});
+
+test('FR-UQF-245: 이미 끊겨 있으면 다시 알리지 않는다', async () => {
+  const { c, clock, lost, opened } = probed();
+  drop(opened[0]);
+  c.probe();
+  await clock.advance(300);
+  assert.equal(lost(), 1);
+});

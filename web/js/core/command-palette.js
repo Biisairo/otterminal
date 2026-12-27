@@ -40,7 +40,7 @@ class CommandPalette {
   _wire({box,q,list}){
     q.type='text'; q.spellcheck=false; q.autocomplete='off';
     list.id=PALETTE_LIST_ID;
-    this.live=domEl('div','cpl-live');
+    this.live=domEl('div','sr-only');
     for(const [node,attrs] of [
       [q,{role:'combobox','aria-expanded':'true','aria-controls':PALETTE_LIST_ID,'aria-autocomplete':'list'}],
       [list,{role:'listbox','aria-label':t('palette.title')}],

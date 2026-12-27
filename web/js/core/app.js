@@ -406,11 +406,12 @@ class App {
       bgToggle:()=>this.statusbar._bgPanelOpen(),
       // FR-SBC-7a: 손잡이 드래그와 같은 함수다 (input-binding).
       sidebarToggle:()=>this.layout.tabOps._toggleSidebar(),
+      panelFocus:()=>SidebarTabs.focusToggle(this),
       // FR-SRL-9: 다른 앱 단축키와 **같은 길**을 탄다 — 설정에서 바꿀 수 있고,
       // 터미널보다 앞서는 우선순위도 그 체계가 준다 (shortcuts.md).
       softReload:()=>this.wsSync.reload.softReload(),
       // UX-22: 설정 버튼과 **같은 길**로 열고 Shortcuts 탭으로 간다.
-      shortcutsHelp:()=>this.settings._openSettings('shortcuts'),
+      shortcutsHelp:()=>this.settings._openSettings('shortcuts').then(()=>TIMERS.frame(()=>document.getElementById('modal-search')?.focus(),{label:'settings-focus'})),
       commandPalette:()=>paletteOpen(this),
       cmdPrev:()=>this.tool.search.focusedTerminal()?.marksOn(-1),cmdNext:()=>this.tool.search.focusedTerminal()?.marksOn(1),
       toggleSearch:()=>this.tool.search.toggleSearch(),
@@ -458,7 +459,10 @@ class App {
   _sbSetTab(id){ SidebarTabs.setTab(this,id) }
   sbSyncTabToWindow(){ SidebarTabs.syncToWindow(this) }
   _sbUpdateBadges(){ SidebarTabs.updateBadges(this) }
-  _sbJumpTo(n){ SidebarTabs.jumpTo(this,n) }
+  _sbJumpTo(n){
+    SidebarTabs.jumpTo(this,n);
+    TIMERS.frame(()=>{ if(document.activeElement===document.body&&!this.layout.tabOps.sidebarCollapsed()) SidebarTabs.focusPanel(this) },{label:'sb-jump-focus'});
+  }
 
   // ── Render (위임) ──
 

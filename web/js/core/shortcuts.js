@@ -82,6 +82,7 @@ const SHORTCUT_DEFAULTS={
   // 함수**를 부른다 — 마우스가 유일한 길이면 키보드만 쓰는 사람에게는 길이 없다.
   // `E`(Explorer)는 이 목록에서 비어 있던 자리다.
   sidebarToggle:'Ctrl+Shift+KeyE',
+  panelFocus:'Ctrl+Shift+KeyL',
   // SOFT_RELOAD_SRS FR-SRL-9: `R` 계열은 브라우저가 가져가므로 쓸 수 없다 (D-6).
   softReload:'Ctrl+Shift+KeyK',
   // EDITOR_GIT_UX_SRS FR-EKB-5: Editor 창의 검색 셋. 종전에는 키가 코드에 박혀
@@ -155,6 +156,7 @@ const SHORTCUT_LABELS={
   slotNext:t('shortcut.slot_next'),
   bgToggle:t('shortcut.bg_toggle'),
   sidebarToggle:t('shortcut.sidebar_toggle'),
+  panelFocus:t('shortcut.panel_focus'),
   softReload:t('shortcut.soft_reload'),
   edGotoDef:t('shortcut.ed_goto_def'),
   edFindRefs:t('shortcut.ed_find_refs'),

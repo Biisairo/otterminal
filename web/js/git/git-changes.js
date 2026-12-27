@@ -238,6 +238,7 @@ class GitChanges extends GitPart {
     this._wireChangesBar(el);
     const files=el.querySelector('.git-files');
     for(const g of GIT_GROUPS) files.appendChild(this._groupEl(g));
+    UIKit.roving(files,{items:()=>this.p.changeRows._navRows(files),activate:row=>row.click()});
     for(const b of el.querySelectorAll('.git-files-mode')){
       // FR-GCC-8 / NFR-3: 아이콘만 남으므로 툴팁이 유일한 설명이다.
       b.appendChild(UIKit.icon(GIT_FILES_MODE_ICON[b.dataset.mode]));
@@ -272,7 +273,7 @@ class GitChanges extends GitPart {
   // 그룹 하나 — 머리(접기·이름·수·일괄 단추)와 행 자리.
   _groupEl(g){
     const d=document.createElement('div'); d.className='git-group'; d.dataset.group=g.key;
-    d.innerHTML='<div class="git-group-head"><span class="git-group-caret"></span>'+
+    d.innerHTML='<div class="git-group-head" role="group" tabindex="-1"><span class="git-group-caret"></span>'+
       '<span class="git-group-name"></span><span class="git-group-count ui-count"></span>'+
       '<span class="git-group-spacer"></span></div>'+
       '<div class="git-group-rows"></div>';
@@ -302,6 +303,8 @@ class GitChanges extends GitPart {
   }
 
   _paintChanges(el){
+    const files=el.querySelector('.git-files'), at=document.activeElement;
+    const held=files.contains(at)&&at.matches('.git-group-head,.git-dir,.git-file')?this.p.changeRows._navKey(at):null;
     const s=this.p._status&&this.p._status.status;
     this._paintHeadIn(el);
     // FR-GRF-9: 낡음 배너는 뷰 공통이다 — 여기서는 이 뷰의 것만 칠한다.
@@ -309,6 +312,7 @@ class GitChanges extends GitPart {
     this.p.write._paintOp(el,s);
     // FR-CMG-2: 워킹 그룹은 서버의 두 배열을 합친 것이다 — 판정은 한 자리다.
     for(const g of GIT_GROUPS) this.p.changeRows._paintGroup(el,g,gitGroupEntries(s,g.key));
+    this.p.changeRows._navRove(files,held);
     this._paintMode(el);
     this.p.write._paintNote(el);
     this.p.views._commit().paint(s||null);
