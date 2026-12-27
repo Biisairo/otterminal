@@ -32,7 +32,7 @@ class AttnCenter extends Controller {
     if(off) off();
   }
 
-  _attnHead(reason,toolId){
+  _attnHead(reason,toolId,hideText){
     if(reason==='done') return t('attn.head_done');
     if(reason===ATTN_TURN_FAILED) return AGENT_STATE_LABEL[AGENT_STATE_FAILED];
     if(reason==='idle') return t('attn.head_idle');
@@ -43,7 +43,7 @@ class AttnCenter extends Controller {
       const s=Math.floor(c[2]/MS_PER_SEC), m=Math.floor(s/60);
       return t(c[1]==='done'?'attn.head_cmd_done':'attn.head_cmd_failed',{t:(m?tn('core.dur_min',m)+' ':'')+tn('core.dur_sec',s%60)});
     }
-    if(reason!=='waiting') return /^(|signaled|attention|undefined|cmd_\w+:.*)$/.test(String(reason))?t('attn.head_other'):reason.replace(/^text:/,'');
+    if(reason!=='waiting') return hideText||/^(|signaled|attention|undefined|cmd_\w+:.*)$/.test(String(reason))?t('attn.head_other'):reason.replace(/^text:/,'');
     const a=this.app._activity&&this.app._activity.get(toolId);
     const tool=(a&&a.tool)||'';
     return tool?t('attn.head_waiting')+' · '+tool:t('attn.head_waiting');

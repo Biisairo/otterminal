@@ -134,6 +134,16 @@ test('FR-UQF-164: 라벨과 터미널 알림의 글을 보이고, 활동과 무�
   assert.deepEqual(notes[0], { title: '배포가 끝났습니다', body: 'w · t' });
 });
 
+test('FR-UQF-164: 내용 보이기를 끄면 데스크톱 알림의 제목에 라벨과 터미널 글을 싣지 않는다', () => {
+  const { a, center, notes } = rig();
+  a.attnDetail = false;
+  for (const r of ['배포가 끝났습니다', 'text:secret', 'turn_failed']) a.attn._attnDesktopNotify(r, 'l');
+  assert.deepEqual(notes.map((n) => n.title), ['attn.head_other', 'attn.head_other', 'activity.state_failed']);
+  a._attn.set('l', { reason: 'text:secret' });
+  a.attn.center._attnCenterRender();
+  assert.deepEqual(reasons(center), ['secret']);
+});
+
 test('FR-UQF-166: 알림은 창 이름을 함께 보인다', () => {
   const { a, center } = rig();
   const win = { a: '프런트', b: '서버' };
