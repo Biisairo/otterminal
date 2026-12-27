@@ -114,7 +114,7 @@ export const AGENTS = ['core/agents-controller.js', 'core/agents-sub.js', 'core/
  * (`chat-controller.js` 등)을 그 본체와 함께 실을 때 `globals.Screens` 로 준다.
  */
 export const SCREENS_LOADED = Object.freeze({ register() {}, ready: () => true, load: () => Promise.resolve() });
-export const CHAT = ['core/chat-store.js', 'core/chat-controller.js', 'core/chat-views.js', 'core/chat-human.js', 'core/chat-window.js', 'core/chat-window-open.js'];
+export const CHAT = ['core/chat-store.js', 'core/chat-seen.js', 'core/chat-controller.js', 'core/chat-names.js', 'core/chat-views.js', 'core/chat-compose.js', 'core/chat-human.js', 'core/chat-window.js', 'core/chat-window-open.js'];
 // 부팅의 껍데기(mobile-shell.js)와 mobile 묶음의 본체 (PERF 3.4.12.8). 본체가 껍데기를 잇고 서랍이 Panel 을 이으므로 `PANELS` 뒤에 싣는다.
 // `core/screens.js` 가 앞이다 — 껍데기가 로드 시점에 묶음을 등록한다.
 export const MOBILE = ['core/screens.js', 'core/mobile-shell.js', 'ui/drawer-sheet.js', 'core/mobile-controller.js', 'core/mobile-sheets.js', 'core/mobile-nav.js'];

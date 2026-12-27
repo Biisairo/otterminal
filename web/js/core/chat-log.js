@@ -79,13 +79,14 @@ function chatMsgPlace(prev,m){
 }
 
 /** 글이 부른 상대의 표시. 나를 부른 글은 `@나` 가 먼저이고, 다른 상대는 방의 표시 이름이다. */
-function chatCallTags(m,meId,people){
+function chatCallTags(m,meId,people,names,list){
   const tags=m.called?['@'+t('chat.me')]:[];
   for(const id of m.call||[]){
     if(id===meId) continue;
     if(id===CHAT_CALL_USER){ if(!m.called) tags.push('@'+t('chat.human')); continue }
     const p=(people||[]).find(x=>x.id===id);
-    tags.push('@'+(p?chatName(p.label,id,meId):chatShortId(id)));
+    const said=p?null:(list||[]).findLast(x=>x.from===id&&x.fromLabel);
+    tags.push('@'+(names?.get(id)||chatName((p&&p.label)||(said&&said.fromLabel),id,meId)));
   }
   return tags;
 }

@@ -130,3 +130,32 @@ fn carry_drops_tampered_ops() {
     let s2 = Service::new(o);
     assert!(s2.history(&a.id, &room.id).unwrap().is_empty());
 }
+
+#[test]
+fn carry_keeps_names_of_gone_authors() {
+    let (id, _dir) = new_identity();
+    let s1 = Service::new(Options::new(id.clone()));
+    let a = s1.register("n/a", KIND_AGENT);
+    let u = s1.register("n/User", KIND_USER);
+    let room = s1.create(&a.id, "tree", "").unwrap();
+    s1.join(&u.id, &room.id).unwrap();
+    s1.send(&a.id, &room.id, "before").unwrap();
+    s1.unregister(&a.id);
+    let carry = round_trip(&s1.export());
+    s1.close();
+
+    let mut o = Options::new(id);
+    o.carry = Some(carry);
+    let s2 = Service::new(o);
+    let h = s2.history(&u.id, &room.id).unwrap();
+    assert_eq!(h[0].from_label, "n/a");
+    assert_eq!(h[0].from_kind, KIND_AGENT);
+}
+
+#[test]
+fn carry_without_names_still_opens() {
+    let old: Carry =
+        json::unmarshal(br#"{"epoch":1,"seq":2,"parts":[],"rooms":[],"replicas":[]}"#).unwrap();
+    assert_eq!((old.epoch, old.seq), (1, 2));
+    assert!(old.names.is_empty());
+}

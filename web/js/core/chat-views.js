@@ -37,6 +37,7 @@ class ChatViews extends Controller {
     this._chatViewPaint(v);
     // 탭이 보였다 — 그 방의 안 읽은 수가 0 이 된다. 패널은 그리는 중이 아닐 때 다시 그린다.
     // ISSUE_TREE_CHAT_SRS FR-CAL-16: 알람도 함께 꺼진다 — 방 탭의 표식은 다음 그리기에서 빠진다.
+    this.app.chat.seen?.mark(v.roomId);
     if(this.app.chat._chatS().read(v.roomId)) TIMERS.defer(()=>{if(this.app.chat.window._chatRepaint)this.app.chat.window._chatRepaint();this.app.render?.()},{owner:this.app,label:'chat-read'});
     return v.root;
   }
@@ -108,7 +109,7 @@ class ChatViews extends Controller {
     const kind=domEl('span','chat-kind ui-badge');
     const purpose=domEl('div','chat-purpose');
     const meta=domEl('div','chat-head-meta');
-    const v={key,tabId:tab.id,roomId:tab.roomId,root,title,kind,purpose,drawn:[],els:[],peopleSig:''};
+    const v={key,tabId:tab.id,roomId:tab.roomId,root,title,kind,purpose,drawn:[],els:[],peopleSig:'',picks:new Map()};
     v.metaText=domEl('span','chat-meta-text');
     v.notify=UIKit.button({label:chatNotifyLabel(''),icon:'bell',kind:'ghost',size:'sm',cls:'chat-notify',title:TIP_CHAT_NOTIFY,
       onClick:e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();this._chatNotifyMenu(v,{x:r.left,y:r.bottom})}});
@@ -172,19 +173,6 @@ class ChatViews extends Controller {
     v.join.disabled=false;
   }
 
-  async _chatViewSend(v){
-    if(v.busy) return;
-    const text=v.input.value,files=v.files.map(x=>x.file);
-    if(!text.trim()&&!files.length) return;
-    const r=this.app.chat._chatRoom(v.roomId),me=this.app.chat._chatMe();
-    const call=chatCallsIn(text,(r&&r.people)||[],me&&me.id);
-    chatImgBusy(v,true);
-    const images=files.length?await chatImgUpload(v.roomId,files):[];
-    const ok=!!images&&await this.app.chat._chatSend(v.roomId,text,call,images,v.reply&&v.reply.id);
-    chatImgBusy(v,false);
-    if(ok){ v.input.value=''; chatChipsClear(v); this._chatReplySet(v,null); this._chatInputFit(v) }
-  }
-
   /**
    * FR-CTU-60~63: 입력칸 높이를 내용에 맞춘다. 위 한계는 탭 높이의 반이고, 넘으면 안에서 스크롤한다.
    * 대화칸이 맨 아래였으면 맨 아래를 지킨다.
@@ -197,57 +185,6 @@ class ChatViews extends Controller {
     const h=chatInputHeight(inp.scrollHeight+border,parseFloat(getComputedStyle(inp).minHeight)||0,v.root.clientHeight);
     inp.style.height=h+'px';
     if(atEnd) log.scrollTop=log.scrollHeight;
-  }
-
-  /** 열린 `@` 목록의 키. 쓴 키면 참이다. */
-  _chatMentionKey(v,e){
-    const n=v.mItems.length;
-    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ v.mIdx=(v.mIdx+(e.key==='ArrowDown'?1:n-1))%n; this._chatMentionPaint(v) }
-    else if(e.key==='Enter'||e.key==='Tab') this._chatMentionPick(v,v.mItems[v.mIdx]);
-    else if(e.key==='Escape') this._chatMentionClose(v);
-    else return false;
-    e.preventDefault(); e.stopPropagation();
-    return true;
-  }
-
-  _chatMentionUpdate(v){
-    const q=chatMentionQuery(v.input.value.slice(0,v.input.selectionStart));
-    const r=this.app.chat._chatRoom(v.roomId),me=this.app.chat._chatMe();
-    v.mItems=q===null?[]:chatMentionMatches((r&&r.people)||[],me&&me.id,q);
-    v.mIdx=0;
-    if(!v.mItems.length){ this._chatMentionClose(v); return }
-    this._chatMentionPaint(v);
-  }
-
-  _chatMentionPaint(v){
-    v.mention.replaceChildren(...v.mItems.map((m,i)=>{
-      const d=domEl('div','ui-menu-item'+(i===v.mIdx?' active':''),m.name);
-      d.setAttribute('role','option');
-      // 입력칸의 포커스를 잃지 않게 누름에서 고른다.
-      d.addEventListener('mousedown',e=>{ e.preventDefault(); this._chatMentionPick(v,m) });
-      return d;
-    }));
-    v.mention.hidden=false;
-  }
-
-  _chatMentionPick(v,m){
-    const r=chatMentionPick(v.input.value,v.input.selectionStart,m.name);
-    v.input.value=r.text;
-    v.input.setSelectionRange(r.caret,r.caret);
-    this._chatMentionClose(v);
-    this._chatInputFit(v);
-  }
-
-  _chatMentionClose(v){ v.mention.hidden=true; v.mItems=[] }
-
-  /** FR-CUX-13: 답장 — 그 글의 보낸 이를 입력칸 앞에 `@이름` 으로 붙인다. 보낼 때 `call` 이 된다. */
-  _chatReply(v,m){
-    const me=this.app.chat._chatMe();
-    this._chatReplySet(v,m);
-    v.input.value=chatReplyText(v.input.value,chatName(m.fromLabel,m.from,me&&me.id));
-    v.input.focus();
-    v.input.setSelectionRange(v.input.value.length,v.input.value.length);
-    this._chatInputFit(v);
   }
 
   /** FR-CUX-11 · FR-CAL-7: 이 방에서 내(사람 참가자) 알림 단계를 고른다. */
@@ -318,8 +255,8 @@ class ChatViews extends Controller {
     const people=groups.flatMap(g=>g.people);
     v.order=people.map(p=>p.id);
     const sel=v.sel||new Set();
-    const subs=people.map(p=>chatPersonSub(p,meId,act));
-    const sig=chatPeopleSig(people,subs,sel);
+    const subs=people.map(p=>chatPersonSub(p,meId,act)),names=this._chatNamesOf(r);
+    const sig=chatPeopleSig(people,subs.concat(...names.values()),sel);
     if(sig===v.peopleSig) return;
     v.peopleSig=sig;
     const head=domEl('div','chat-sub-h',t('chat.people'));
@@ -327,7 +264,7 @@ class ChatViews extends Controller {
     const els=[head];
     for(const g of groups){
       if(groups.length>1) els.push(domEl('div','chat-people-node',g.name));
-      for(const p of g.people) els.push(this._chatPersonRow(v,p,meId,subs[people.indexOf(p)],sel));
+      for(const p of g.people) els.push(this._chatPersonRow(v,p,meId,subs[people.indexOf(p)],sel,names));
     }
     chatKeepFocus(v.people,'pid',()=>v.people.replaceChildren(...els));
   }
@@ -339,8 +276,8 @@ class ChatViews extends Controller {
     if(open) EscapeStack.push(v.peopleEsc); else EscapeStack.remove(v.peopleEsc);
   }
 
-  _chatPersonRow(v,p,meId,sub,sel){
-    const name=chatName(p.label,p.id,meId);
+  _chatPersonRow(v,p,meId,sub,sel,names){
+    const name=chatNameIn(names,p,meId);
     const row=domEl('div','chat-person'+(p.online?'':' off')+(p.kind==='user'?' human':'')+(sel.has(p.id)?' sel':''));
     row.title=p.label+' · '+chatShortId(p.id);
     row.dataset.pid=p.id;
@@ -362,7 +299,7 @@ class ChatViews extends Controller {
   /** 그린 글 뒤에 새 글만 붙인다. 앞이 잘렸으면(방별 상한) 다시 그린다. */
   _chatLogPaint(v,meId){
     const list=this.app.chat._chatS().list(v.roomId);
-    const r=this.app.chat._chatRoom(v.roomId),people=(r&&r.people)||[];
+    const r=this.app.chat._chatRoom(v.roomId),people=(r&&r.people)||[],names=this._chatNamesOf(r);
     const same=v.drawn.length<=list.length&&v.drawn.every((m,i)=>m===list[i]);
     const atEnd=chatAtEnd(v.log),keep=same||atEnd?null:this._chatLogMark(v);
     if(!same){ v.log.replaceChildren(); v.drawn=[]; v.els=[] }
@@ -372,7 +309,7 @@ class ChatViews extends Controller {
     for(let i=v.drawn.length;i<list.length;i++){
       const m=list[i],place=chatMsgPlace(v.drawn[i-1]||null,m);
       if(place.day) v.log.appendChild(domEl('div','chat-day',chatDayLabel(m.at)));
-      const el=this._chatMsgEl(v,m,meId,place,people);
+      const el=this._chatMsgEl(v,m,meId,place,people,names);
       v.log.appendChild(el);
       v.drawn.push(m);
       v.els.push(el);
@@ -387,7 +324,7 @@ class ChatViews extends Controller {
     return v.logEmpty||(v.logEmpty=domEl('div','ui-empty chat-log-empty',t('chat.log_empty')));
   }
 
-  _chatMsgEl(v,m,meId,place,people){
+  _chatMsgEl(v,m,meId,place,people,names){
     const mine=m.from&&m.from===meId,human=m.fromKind==='user';
     const d=domEl('div','chat-msg'+(mine?' mine':'')+(human?' human':'')+(place.head?' head':'')+(m.called?' called':''));
     if(place.head){
@@ -402,7 +339,7 @@ class ChatViews extends Controller {
       d.append(who);
     }
     if(m.reply) d.append(this._chatQuoteEl(v,m.reply,meId));
-    const tags=chatCallTags(m,meId,people);
+    const tags=chatCallTags(m,meId,people,names,this.app.chat._chatS().list(v.roomId));
     if(tags.length) d.append(domEl('div','chat-msg-call',tags.join(' ')));
     const imgs=m.images&&m.images.length?m.images:null;
     if(imgs) d.append(chatImgGrid(imgs));
@@ -414,14 +351,6 @@ class ChatViews extends Controller {
     }
     d.append(chatMsgActs(m,mine?null:()=>this._chatReply(v,m)));
     return d;
-  }
-
-  _chatReplySet(v,m){
-    v.reply=m||null;
-    v.replyBar.hidden=!m;
-    if(!m) return;
-    const me=this.app.chat._chatMe();
-    v.replyText.textContent=t('chat.reply_to',{name:chatName(m.fromLabel,m.from,me&&me.id)})+' — '+(chatSnippet(m.text)||t('chat.reply_image'));
   }
 
   _chatQuotes(roomId){

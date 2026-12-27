@@ -2,21 +2,7 @@ import { Page } from '@playwright/test';
 
 import { test, expect, waitForInit, JSON_HDR } from './fixtures';
 import { VIEW } from './chat-room-fx';
-
-const ROW = '#sb-panel-chat .chat-room:not(.chat-mine)';
-
-async function realRoom(page: Page, request: any, name: string): Promise<string> {
-  const made = await request.post('/api/chat/create', { headers: JSON_HDR, data: { name, purpose: '' } });
-  expect(made.status(), await made.text()).toBe(200);
-  const id = (await made.json()).room.id as string;
-  await waitForInit(page);
-  await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
-  await page.locator(`${ROW}[data-room="${id}"]`).click();
-  await expect(page.locator(VIEW + ' .chat-input')).toBeVisible();
-  return id;
-}
-
-const leave = (request: any, room: string) => request.post('/api/chat/leave', { headers: JSON_HDR, data: { room } });
+import { joinAgent, leave, realRoom, say, terminalWindow, ROW } from './chat-real-fx';
 
 async function pick(page: Page, sizes: [number, number][]) {
   await page.evaluate(async ({ sel, sizes }) => {
@@ -99,6 +85,33 @@ test('FR-UQF-189 너무 긴 글과 너무 잦은 글은 까닭을 문장으로 �
     await expect(toast).not.toContainText('rate_limited');
     await expect(input).toHaveValue('한 번 더');
   } finally {
+    await leave(request, id);
+  }
+});
+
+test('FR-UQF-184 연결이 끝난 에이전트의 지난 글은 새로고침 뒤에도 그 이름이다', async ({ page, request, otterServer }) => {
+  const id = await realRoom(page, request, 'real-gone');
+  await terminalWindow(page);
+  const agent = await joinAgent(page, otterServer.home, id);
+  try {
+    await say(agent, id, '남길 글');
+    await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
+    await page.locator(`${ROW}[data-room="${id}"]`).click();
+    const name = page.locator(VIEW + ' .chat-msg .chat-msg-name');
+    await expect(name).toHaveCount(1);
+    const label = await name.textContent();
+    const people = page.locator(VIEW + ' .chat-people .chat-person');
+    await expect(people).toHaveCount(2);
+    agent.proc.kill('SIGTERM');
+    await expect(people).toHaveCount(1);
+    await terminalWindow(page);
+    await waitForInit(page);
+    await page.locator('#sb-tabs .sb-tab[data-panel="chat"]').click();
+    await page.locator(`${ROW}[data-room="${id}"]`).click();
+    await expect(name).toHaveText(label!);
+    await expect(page.locator(VIEW + ' .chat-msg .chat-msg-kind')).toHaveText('에이전트');
+  } finally {
+    agent.proc.kill('SIGTERM');
     await leave(request, id);
   }
 });

@@ -192,6 +192,7 @@ const STATE_REGISTRY=[
     events:{chat_message:'chat._onChatMessage'},
     revalidateOn:['softreload'],
   },
+  {id:'chat.history', restore:'chat._chatResume', revalidateOn:['chan:open','softreload']},
   {
     /**
      * CLAUDE_ACCOUNTS_SRS FR-CAC-122 — Claude 계정과 그 사용량. 사용량 조회 결과도 계정 변화로
