@@ -144,7 +144,6 @@ impl SettingsStore for FileSettings {
     }
 }
 
-/// 저장된 blob 에 준 키를 얹는다. 저장된 것이 객체가 아니면 준 키만 남는다.
 pub(crate) fn merge_blob(raw: &[u8], patch: Map<String, Value>) -> Vec<u8> {
     let mut all = parse_object(raw).unwrap_or_default();
     all.extend(patch);

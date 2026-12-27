@@ -136,7 +136,6 @@ async fn settings_put_rejects_bad_theme() {
     assert_eq!(put(&s, "/api/settings", ok).await.status, 200);
 }
 
-// FR-UQF-140: merge=1 은 준 키만 바꾼다. 없으면 통째 교체다.
 #[tokio::test]
 async fn settings_put_merge_keeps_other_keys() {
     let d = tempfile::tempdir().unwrap();
@@ -170,7 +169,6 @@ async fn settings_put_merge_keeps_other_keys() {
     assert_eq!(read(), r#"{"z":1}"#);
 }
 
-// FR-UQF-140: 동시에 다른 키를 바꿔도 모두 남고, 파일도 마지막 값이다.
 #[test]
 fn concurrent_merges_keep_every_key() {
     const WRITERS: usize = 16;

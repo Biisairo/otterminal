@@ -41,7 +41,6 @@ pub trait ServerOps: Send + Sync {
 pub trait SettingsStore: Send + Sync {
     fn get(&self) -> Vec<u8>;
     fn set(&self, blob: Vec<u8>);
-    /// 준 키만 바꾼다. 읽고 합치고 쓰기가 한 잠금 안이다 (FR-UQF-140).
     fn merge(&self, patch: serde_json::Map<String, serde_json::Value>);
     /// **실패를 돌려준다** (M3 DoD) — PUT 이 쓰기 실패에 500 을 답한다.
     fn save(&self) -> std::io::Result<()>;
