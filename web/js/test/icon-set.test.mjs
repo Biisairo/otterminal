@@ -32,7 +32,7 @@ const MEANINGS = [
     ['js/core/panel-dock.js', /if\(mobile\) return 'x'/]] },
   { id: 'more', symbols: ['ellipsis'], uses: [['js/core/chat-controller.js', /icon:'ellipsis'/], ['js/core/chat-views.js', /icon:'ellipsis'/],
     ['js/git/git-diff-pane.js', /UIKit\.icon\('ellipsis'\)/], ['js/core/constants-git-commit.js', /GIT_COMMIT_MORE='ellipsis'/],
-    ['js/core/constants-git-remote.js', /GIT_REMOTE_MORE='ellipsis'/], ['js/core/activity-list.js', /UIKit\.icon\('ellipsis'/]] },
+    ['js/core/constants-git-remote.js', /GIT_REMOTE_MORE='ellipsis'/], ['js/core/claude-accounts-acts.js', /UIKit\.icon\('ellipsis'/]] },
   { id: 'disclose', symbols: ['chevron-down', 'chevron-right'], uses: [['js/core/agents-controller.js', /folded\?'chevron-right':'chevron-down'/],
     ['js/ui/file-editor-find.js', /on \? 'chevron-down' : 'chevron-right'/], ['js/ui/ui-kit.js', /open \? 'chevron-down' : 'chevron-right'/],
     ['js/core/activity-list.js', /v\.open\?'chevron-down':'chevron-right'/]] },

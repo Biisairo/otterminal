@@ -722,7 +722,6 @@ I18N.register('en', {
   'usage.sl.seven_day': '7d',
   'usage.rail.five_hour': '5h',
   'usage.rail.seven_day': '7d',
-  'cacct.title': 'Claude accounts',
   'cacct.hist.open': 'History',
   'cacct.hist.deleted': 'Deleted account',
   'cacct.login_expires': 'Login expires {d}',

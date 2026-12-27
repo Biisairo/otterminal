@@ -57,7 +57,7 @@ test('FR-UQF-163: 권한 요청의 명령은 뒤에 온 일반 안내로 덮이�
   await report(request, id, { state: 'waiting', hook: 'PermissionRequest', tool: 'Bash', detail: 'git push origin main' });
   await report(request, id, { state: 'waiting', hook: 'Notification', detail: 'Claude needs your permission to use Bash' });
   await page.locator('#attn-badge').click();
-  await expect(page.locator(item + ' .attn-reason')).toHaveText('입력 대기 중 · Bash');
+  await expect(page.locator(item + ' .attn-reason')).toHaveText('기다림 · Bash');
   await expect(page.locator(item + ' .attn-detail')).toHaveText('git push origin main');
 });
 

@@ -405,12 +405,13 @@ async function noteServerAtFailure(title: string) {
 }
 
 const TOPIC_STUBS = new WeakMap<any, Map<string, (server: any) => unknown>>();
+const NO_LIMITS = new WeakSet<any>();
 
 /**
  * CHANNEL_PROTOCOL C2b: full 토픽은 채널로 와서 `page.route` 가 닿지 않는다. 채널을 실제 서버에 잇되 그 토픽의
  * `full` 프레임 `data` 만 바꾼다 — 화면은 실제 토픽 경로(프레임 → 등록부 → 그리기)를 지난다. `data` 가 함수면
  * 프레임마다 서버가 보낸 `data` 를 넘겨 불러 지금 값을 싣는다(서버 값을 고쳐 쓸 수 있다). 200 이 아닌 결과는
- * 서버처럼 `{ $http: 상태, body }` 로 준다. 변화량(`delta`)은 바꾸지 않는다 — 시험 중의 변화는 그대로 온다.
+ * 서버처럼 `{ $http: 상태, body }` 로 준다. 변화량(`delta`)은 한도를 비운 페이지의 `_limits` 만 뺀다 — 시험 중의 다른 변화는 그대로 온다.
  * 페이지를 열기 전에 부른다. 한 페이지에서 여러 토픽을 바꿀 수 있다.
  */
 export async function stubTopic(page: any, topic: string, data: unknown) {
@@ -425,6 +426,9 @@ export async function stubTopic(page: any, topic: string, data: unknown) {
     server.onMessage((m: any) => {
       if (typeof m !== 'string') return ws.send(m);
       const f = JSON.parse(m);
+      if (f.t === 'delta' && f.topic === 'activity' && NO_LIMITS.has(page)) {
+        return ws.send(JSON.stringify({ ...f, ops: f.ops.filter((o: any) => o.id !== '_limits') }));
+      }
       const stub = f.t === 'full' ? stubs.get(f.topic) : undefined;
       ws.send(stub ? JSON.stringify({ ...f, data: stub(f.data) }) : m);
     });
@@ -442,6 +446,15 @@ export async function stubTopic(page: any, topic: string, data: unknown) {
 export async function stubEmptyLimits(page: any) {
   // PERF M1 C3: 한도는 `activity` 토픽 맵의 예약 id `_limits` 로 온다.
   await stubTopic(page, 'activity', (d: any) => ({ ...d, _limits: [] }));
+  await dropLiveLimits(page);
+}
+
+async function dropLiveLimits(page: any) {
+  NO_LIMITS.add(page);
+  await page.route('**/api/tools/activity', async (route: any) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), limits: [] } });
+  });
 }
 
 /**
@@ -449,12 +462,13 @@ export async function stubEmptyLimits(page: any) {
  *
  * 둘 다 워커의 서버에 남으므로 같은 워커의 앞 시험이 남긴 바쁜 도구 하나가 배지를 켠다. 배지를 포함한
  * 기본 화면을 재는 시험이 `waitForInit` 전에 부른다. 한도도 함께 비운다(활동 토픽의 `_limits` 가 같은 맵이므로
- * `stubEmptyLimits` 와 함께 부르지 않는다). 시험 중에 새로 오는 변화량은 막지 않는다 — 막는 것은 시험 전에 남은 것이다.
+ * `stubEmptyLimits` 와 함께 부르지 않는다). 시험 중에 새로 오는 변화량은 한도만 막는다 — 나머지에서 막는 것은 시험 전에 남은 것이다.
  *
  * PERF M1 C3: 둘은 채널 토픽(`activity`·`background`)으로 온다 — 그 토픽의 `full` 프레임만 빈 맵으로 바꾼다.
  */
 export async function stubEmptyActivityCounts(page: any) {
   for (const topic of ['activity', 'background']) await stubTopic(page, topic, {});
+  await dropLiveLimits(page);
 }
 
 export async function clickGitView(page: any, view: string) {

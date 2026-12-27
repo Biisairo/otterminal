@@ -307,7 +307,7 @@ body.mobile .ed-head{height:auto}
   min-height:var(--touch-min);margin:-8px 0 0;padding:0;border:none;border-radius:0;color:var(--text-muted);font-size:var(--fs-sm);text-align:left}
 .act-usage-sum .cacct-name{font-weight:600}
 .act-usage-sum>.ui-icon{flex-shrink:0;color:var(--text-hint)}
-.act-usage-foot.has-sum:has(>.act-usage-sum[aria-expanded="false"]){padding-bottom:0}
+.act-usage-foot.has-sum:has(>.act-usage-sum:not([aria-expanded="true"])){padding-bottom:0}
 .act-usage-sum[aria-expanded="true"]{margin-bottom:0}
 /* UX_AUDIT_FIX_SRS FR-UXF-73: 데스크톱의 요약 줄은 행 높이다 — 터치 하한은 모바일의 것이다. */
 body:not(.mobile) .act-usage-foot .act-usage-sum{min-height:var(--row)}

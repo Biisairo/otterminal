@@ -144,6 +144,30 @@ Object.assign(ClaudeAccountsController.prototype,{
     pop.style.visibility='';
   },
 
+  _claudeAcctFootFill(foot,view){
+    const head=foot.appendChild(domEl('div','act-usage-head'));
+    head.appendChild(domEl('span','act-usage-name',t('cacct.title')));
+    head.appendChild(domEl('span','cacct-auto'+(view.auto.on?' on':''),view.auto.text));
+    // UX_AUDIT_FIX_SRS FR-UXF-100: 메뉴를 여는 꺾쇠는 라벨 뒤의 아이콘이다(이전 카탈로그 글자 `▾`).
+    if(view.next) head.appendChild(UIKit.button({label:t('cacct.smart.menu'),kind:'ghost',size:'sm',cls:'cacct-smart',
+      onClick:e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();this._claudeAcctSmartMenu({x:r.left,y:r.bottom})}}))
+      .appendChild(UIKit.icon('ellipsis',{size:'sm'}));
+    for(const a of view.accounts) foot.appendChild(this._claudeAcctEl(a));
+  },
+
+  /** FR-ASV-41: 창 블록 — 이름과 사용률 / 막대 / 남은 시간. */
+  _claudeAcctWinEl(parent,w){
+    const win=parent.appendChild(domEl('div','act-usage-win'+(w.level==='warn'||w.level==='critical'?' lv-'+w.level:'')));
+    win.title=w.title;
+    const top=win.appendChild(domEl('div','act-usage-top'));
+    top.appendChild(domEl('span','act-usage-label',w.label));
+    top.appendChild(domEl('span','act-usage-used',w.used));
+    const track=win.appendChild(domEl('div','act-usage-track'));
+    track.appendChild(domEl('div','act-usage-fill')).style.width=w.fill+'%';
+    if(w.reset) win.appendChild(domEl('div','act-usage-reset',w.reset));
+    return win;
+  },
+
   /** FR-CAC-91: 계정 묶음 — 색 바(모양 바꾸기) / 머리(색 점·이름·활성·상태·n분 전) / 넓으면 막대, 좁으면 머리에 작은 막대 / 오버레이. 색 바 밖을 누르면 오버레이. */
   _claudeAcctEl(v){
     const box=document.createElement('div');
@@ -162,7 +186,7 @@ Object.assign(ClaudeAccountsController.prototype,{
     if(v.status) who.appendChild(domEl('span','cacct-st',v.status)).title=v.status;
     if(v.age) who.appendChild(domEl('span','cacct-age',v.age));
     if(!v.wide) this.app.agents.list._actCellsEl(head,v.mini);
-    if(v.wide) for(const b of v.bars) this.app.agents.list._actUsageWinEl(box,b);
+    if(v.wide) for(const b of v.bars) this._claudeAcctWinEl(box,b);
     const m=v.more;
     if(!m) return box;
     const more=box.appendChild(document.createElement('div'));
@@ -177,9 +201,11 @@ Object.assign(ClaudeAccountsController.prototype,{
     if(v.active) top.appendChild(domEl('span','cacct-active',t('cacct.active')));
     if(v.title&&v.title!==v.name) ph.appendChild(domEl('div','cacct-pop-title',v.title));
     if(m.status) ph.appendChild(domEl('div','cacct-pop-st',m.status));
-    const usage=more.appendChild(domEl('div','cacct-pop-sec'));
-    for(const b of v.bars) this.app.agents.list._actUsageWinEl(usage,b);
-    for(const b of m.scoped) this.app.agents.list._actUsageWinEl(usage,b);
+    if(m.relogin) ph.appendChild(domEl('div','cacct-relogin',m.relogin));
+    const usage=domEl('div','cacct-pop-sec');
+    for(const b of v.bars) this._claudeAcctWinEl(usage,b);
+    for(const b of m.scoped) this._claudeAcctWinEl(usage,b);
+    if(v.bars.length||m.scoped.length||m.pace) more.appendChild(usage);
     if(m.pace) usage.appendChild(domEl('div','cacct-pace'+(m.pace.warn?' warn':''),m.pace.text));
     if(m.spend||m.login){
       const info=more.appendChild(domEl('div','cacct-pop-sec'));
@@ -203,7 +229,7 @@ Object.assign(ClaudeAccountsController.prototype,{
     const acts=more.appendChild(domEl('div','cacct-acts'));
     acts.appendChild(UIKit.button({label:t('cacct.refresh'),kind:'ghost',size:'sm',cls:'cacct-refresh',
       onClick:e=>{e.stopPropagation();this._claudeAcctRefresh(v.id)}}));
-    if(m.canSwitch) acts.appendChild(UIKit.button({label:t('cacct.switch'),kind:'primary',size:'sm',cls:'cacct-switch',
+    if(m.canSwitch) acts.appendChild(UIKit.button({label:t('cacct.switch'),kind:m.relogin?'ghost':'primary',size:'sm',cls:'cacct-switch',
       onClick:e=>{e.stopPropagation();this.app._claudeAcctPopId=null;this._claudeAcctSwitch(v.id)}}));
     return box;
   },

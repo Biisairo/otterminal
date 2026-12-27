@@ -14,6 +14,7 @@ const EN = {
   'usage.sl.label': 'statusLine', 'usage.sl.five_hour': 'Session', 'usage.sl.seven_day': 'Week', 'usage.rail.five_hour': '5h', 'usage.rail.seven_day': '7d',
   'cacct.title': 'Claude accounts', 'cacct.active': 'Active', 'cacct.next': 'Next account',
   'cacct.age_min': '{n}m ago', 'cacct.retry_at': 'retry {t}',
+  'cacct.relogin_how': 'Log in with /login',
   'cacct.st.relogin_required': 'Log in again', 'cacct.st.rate_limited': 'Rate limited',
   'cacct.pace_expected': 'Expected {n}%', 'cacct.pace_runout': 'runs out before reset at this pace ({t})',
   'cacct.pace_lasts': 'lasts until reset', 'cacct.spend': 'Extra usage {used} / {limit}',
@@ -116,7 +117,7 @@ test('FR-CAC-91: 오버레이가 닫힌 묶음은 머리와 5시간·주간 막�
   assert.deepEqual(v.bars.map((b) => b.label), ['Current session', 'Current week']);
   assert.deepEqual(v.bars[0], { id: 'a:five_hour', label: 'Current session', used: '34% used', fill: 34.4, level: '',
     reset: 'Resets in 2h 10m · ' + fillEn('cacct.wd.' + new Date((NOW + 7800) * 1000).getDay()) + ' ' + clock((NOW + 7800) * 1000),
-    title: 'Current session · 34% used · resets at ' + clock((NOW + 7800) * 1000) }, '남은 시간 · 초기화 시각(오늘이 아니면 요일)');
+    title: 'Current session · 34% used · ' + v.bars[0].reset }, '남은 시간 · 초기화 시각(오늘이 아니면 요일)');
   assert.equal(v.bars[1].level, 'warn');
   assert.equal(v.more, null);
 });
@@ -262,6 +263,47 @@ test('FR-CAC-90: 계정이 없으면 statusLine 줄만, 있으면 계정 묶음 
   foot = app.agents.list._actItems().at(-1);
   assert.equal(foot.view.sl, null);
   assert.equal(foot.view.next, false, '전환할 다른 계정이 없으면 다음 계정 버튼이 없다');
+});
+
+test('FR-UQF-174: 계정이 없고 줄이 하나면 누를 수 없는 요약 한 줄이고, 오래됨은 그 줄이 말한다', () => {
+  const ctx = loadFoot();
+  const app = footApp(ctx);
+  const draw = () => app.agents.list._actUsageFootEl(app.agents.list._actItems().at(-1).view);
+  app._limits = SL;
+  let foot = draw();
+  assert.equal(foot.children.length, 1);
+  assert.equal(foot.children[0].className, 'act-usage-sum');
+  assert.match(foot.children[0].title, /statusLine/);
+  app._limits = [{ ...SL[0], observedAt: ctx.Date.now() - 11 * 60_000 }];
+  foot = draw();
+  assert.equal(foot.children[0].className, 'act-usage-sum stale');
+  assert.match(foot.children[0].title, /as of \d\d:\d\d$/);
+  app._claudeAcctOtherSl = [{ name: 'x***@', windows: { fiveHour: { pct: 34, level: '' } }, observedAt: NOW, ageSeconds: 10, stale: false }];
+  foot = draw();
+  assert.ok(foot.children[0].className.split(' ').includes('ui-btn'), '줄이 둘이면 펼치는 단추다');
+  assert.equal(foot.children.filter((c) => c.className.split(' ')[0] === 'act-usage-sl').length, 2);
+});
+
+test('FR-UQF-175: 막대의 툴팁은 이름·사용률·보이는 줄이고, 초기화를 모르면 그 자리가 없다', () => {
+  const { claudeAcctView } = loadFoot();
+  const v = plain(claudeAcctView(ACC_A, true, true));
+  assert.equal(v.bars[1].title, 'Current week · 72% used · ' + v.bars[1].reset);
+  assert.match(v.bars[1].reset, /^Resets in 4d 6h · .+ \d\d:\d\d$/);
+  assert.equal(v.more.scoped[0].title, 'Opus · 95% used');
+});
+
+test('FR-UQF-176: 로그인해야 하는 계정만 안내를 갖고, 제한 초기화를 조회하라고 하지 않는다', () => {
+  const { claudeAcctView } = loadFoot();
+  const more = (status) => plain(claudeAcctView({ ...ACC_B, usage: { status } }, true)).more;
+  for (const s of ['relogin_required', 'no_credentials']) {
+    assert.equal(more(s).relogin, 'Log in with /login', s);
+    assert.equal(more(s).resetsUnknown, false, s);
+    assert.equal(more(s).canSwitch, true, s);
+  }
+  for (const s of ['ok', 'keychain_unavailable', 'rate_limited', undefined]) {
+    assert.equal(more(s).relogin, '', String(s));
+    assert.equal(more(s).resetsUnknown, true, String(s));
+  }
 });
 
 test('FR-CAC-91: 모양 기본값은 활성 계정만 넓게이고, 바꾼 모양은 계정별로 기억한다', () => {

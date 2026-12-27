@@ -297,6 +297,7 @@ body.mobile .ag-group{height:var(--touch-min);padding:0 var(--sp-4) 0 var(--sp-2
 .cacct-pop-name{flex:1 1 auto;min-width:0;font-weight:600;color:var(--text-bright);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cacct-pop-title,.cacct-pop-st{margin-top:var(--sp-1);padding-left:var(--sp-6);color:var(--text-hint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cacct-pop-st{color:var(--text-muted)}
+.cacct-relogin{margin-top:var(--sp-2);padding-left:var(--sp-6);color:var(--text)}
 .cacct-pop-sec>.act-usage-win:first-child{margin-top:0}
 .cacct-pop-sec>.act-usage-win+.act-usage-win{margin-top:var(--sp-4)}
 .cacct-dot{flex-shrink:0;width:8px;height:8px;border-radius:50%}
@@ -365,7 +366,7 @@ body.mobile .ag-group{height:var(--touch-min);padding:0 var(--sp-4) 0 var(--sp-2
 .act-usage-sl{display:flex;align-items:center;gap:var(--sp-3);overflow:hidden;padding-top:var(--sp-1);padding-bottom:var(--sp-2);font-size:var(--fs-sm);color:var(--text-muted);min-width:0;white-space:nowrap}
 .act-usage-sl:last-child{padding-bottom:var(--sp-3);margin-bottom:-10px}
 .act-usage-sl .cacct-name{color:var(--text-muted)}
-.act-usage-sl.stale{opacity:.5}
+:is(.act-usage-sl,.act-usage-sum).stale{opacity:.5}
 /* 좁은 패널(바닥 안쪽 폭 300px 미만 ≈ 패널 324px 미만): 이름 줄 아래로 칸 줄을 내리고, 색 바 여백을 줄이고, 머리 줄을 두 줄로 나눈다. 안쪽 폭 150px 미만이면 칸을 한 줄에 하나씩 쌓는다. */
 .act-usage-foot{container-type:inline-size}
 @container (max-width:299px){

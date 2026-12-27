@@ -1,4 +1,5 @@
 I18N.register('ko', {
+  'cacct.title': 'Claude 계정',
   'cacct.smart.menu': '전환',
   'cacct.active': '사용 중',
   'cacct.auto.off': '자동 전환 꺼짐',
@@ -37,6 +38,7 @@ I18N.register('ko', {
   'cacct.age_min': '{n}분 전',
   'cacct.retry_at': '{t}에 다시 시도',
   'cacct.st.token_expired': '토큰 만료',
+  'cacct.relogin_how': 'Claude Code 에서 /login 으로 이 계정에 로그인한 뒤, 설정 ▸ Claude 에서 현재 로그인한 계정 추가를 누르세요.',
   'cacct.st.relogin_required': '다시 로그인 필요',
   'cacct.st.keychain_unavailable': '키체인을 열 수 없음',
   'cacct.st.no_credentials': '자격증명 없음',
