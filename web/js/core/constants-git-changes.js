@@ -279,6 +279,11 @@ const GIT_SIDE_TITLE={
   '':{ours:'Take the ours side (during a rebase this is the branch replayed onto)',
       theirs:'Take the theirs side (during a rebase this is your commits)'},
 };
+const GIT_SIDE_NOTE={
+  merge:{ours:t('git.side_note.merge_ours'),theirs:t('git.side_note.merge_theirs')},
+  rebase:{ours:t('git.side_note.rebase_ours'),theirs:t('git.side_note.rebase_theirs')},
+  '':{ours:t('git.side_note.any_ours'),theirs:t('git.side_note.any_theirs')},
+};
 // preflight 의 코드값 → 조작 이름.
 const GIT_OP_BY_BLOCK={merge_in_progress:'merge',rebase_in_progress:'rebase',
   cherry_pick_in_progress:'rebase',revert_in_progress:'rebase',

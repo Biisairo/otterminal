@@ -49,6 +49,8 @@ const GIT_IMG_MODE_OVER='over';
 const GIT_IMG_MODE_LABEL={side:t('git.img_mode_side'),over:t('git.img_mode_over')};
 const GIT_IMG_SIDE_LABEL={original:t('git.img_before'),modified:t('git.img_after')};
 const GIT_IMG_ABSENT=t('git.img_absent');
+const GIT_IMG_ALPHA=50;
+const GIT_IMG_ALPHA_TITLE=t('tip.git_img_alpha');
 const GIT_IMG_FAIL=t('git.img_fail');
 // SVG 는 이미지이면서 문서다 — 텍스트 diff 와 그림 보기를 둘 다 갖는다 (D-M9-12).
 const GIT_IMG_AS_TEXT=t('git.img_as_text');

@@ -283,12 +283,12 @@ class GitFiles extends GitPart {
     const paths=items.filter(i=>i.group==='conflicts').map(i=>i.path);
     if(!paths.length) return;
     const repo=this.p.repo;
-    const label=(GIT_SIDE_TITLE[this._op()]||GIT_SIDE_TITLE[''])[side];
+    const label=(GIT_SIDE_NOTE[this._op()]||GIT_SIDE_NOTE[''])[side];
     await GitDialog.confirm({
       action:GIT_ACT_RESOLVE_SIDE,
       title:GIT_RESOLVE_SIDE_TITLE,
       targets:paths,
-      hint:{note:label+'. '+GIT_RESOLVE_SIDE_NOTE,
+      hint:{note:label+' '+GIT_RESOLVE_SIDE_NOTE,
         command:'git checkout -m -- '+paths.map(gitShQuote).join(' ')},
       run:async()=>{
         const res=await this.p.write.post(GIT_API.resolve,{repo,side,paths,confirm:true});
@@ -319,8 +319,10 @@ class GitFiles extends GitPart {
     const repo=this.p.repo;
     const command=GIT_DISCARD_CMD+' -- '+targets.map(gitShQuote).join(' ');
     const long=command.length>GIT_DISCARD_CMD_MAX;
+    const edited=items.filter(i=>(this.app.editor.doc.edDocAt(this.p.poll.absPath(i))||{}).dirty);
     await GitDialog.confirm({
       action:GIT_ACT_DISCARD,title:GIT_DISCARD_TITLE,targets,
+      check:edited.length?t('git.discard_edits',{paths:edited.map(i=>i.path).join(', ')}):'',
       // FR-CMG-7: 두 무리를 **나눠** 보인다. 지울 것이 없으면 그 무리를 적지
       // 않는다 — 빈 무리는 정보가 아니다.
       sections:[
@@ -339,15 +341,24 @@ class GitFiles extends GitPart {
           (untracked.length?GIT_DISCARD_NOTE_DEL:'')+(long?GIT_DISCARD_NOTE_ALL:GIT_DISCARD_NOTE),
         command:long?GIT_DISCARD_CMD:command,
       },
-      run:async()=>{
+      run:async(checked)=>{
         const res=await this.p.write.wqPost(GIT_API.discard,{repo,tracked,untracked,confirm:true});
         if(!res) return {ok:false,reason:GIT_WQ_DROPPED,stderrTail:''};
+        if(res.ok&&checked) for(const i of edited) await this._dropEdits(this.p.poll.absPath(i));
         this._after(res,items);
         if(res.ok) return {ok:true};
         // 사유와 stderr tail 은 다이얼로그 안에서 보인다 (FR-GIT-96·175).
         return {ok:false,reason:this.p.write.writeReason(res),stderrTail:(res.data&&res.data.message)||''};
       },
     });
+  }
+
+  async _dropEdits(path){
+    const doc=this.app.editor.doc, d=doc.edDocAt(path);
+    if(!d||!d.buf) return;
+    d.buf.replace(d.buf.text(d.savedDoc));
+    doc.edDocDirtySync(d);
+    await doc.edDocRefresh(path);
   }
 
   // 쓰기 응답 하나의 처리. 성공이면 안내를 지우고 처리한 대상을 선택에서 뺀다.

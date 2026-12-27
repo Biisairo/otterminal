@@ -114,13 +114,15 @@ class GitDiffPane extends GitPart {
     const it=(id,label,on,fn)=>({id,label,cur:on,icon:on?'check':undefined,onClick:fn});
     UIKit.menu([
       it('blame',GIT_BLAME_TOGGLE,bl,()=>{this.p._blameOn=!bl; this.p.changes._paint()}),
-      it('ws',GIT_DIFF_WS_LABEL,ws,()=>this._setIgnoreWs(!ws)),
-      it('fold',GIT_DIFF_FOLD_LABEL,fold,()=>this.p.poll._setFold(!fold)),
+      ...(this._diff().el.querySelector('.git-img-diff')?[]:[it('ws',GIT_DIFF_WS_LABEL,ws,()=>this._setIgnoreWs(!ws)),
+        it('fold',GIT_DIFF_FOLD_LABEL,fold,()=>this.p.poll._setFold(!fold))]),
     ],{at:{x:r.right,y:r.bottom},align:'right',flipGap:r.height,cls:'git-diff-more-menu'});
   }
 
   _paintMode(el){
     if(!el) return;
+    const img=!!el.querySelector('.git-img-diff');
+    for(const c of ['.git-diff-mode','.git-diff-ws','.git-diff-fold']) el.querySelector(c).hidden=img;
     const side=this._sideBySidePref();
     const narrow=side&&this._diffKind==='unified';
     for(const b of el.querySelectorAll('.git-diff-mode>button')){

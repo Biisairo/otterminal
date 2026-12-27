@@ -340,6 +340,7 @@ js/git/git-part.js
 js/git/panel.js
 js/git/git-changes.js
 js/git/git-change-rows.js
+js/git/git-change-keys.js
 js/git/git-views.js
 js/git/git-view-roots.js
 js/git/git-write.js

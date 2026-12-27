@@ -4,7 +4,7 @@ import { join } from 'path';
 
 import { Page } from '@playwright/test';
 
-import { test, expect, waitForInit, openGit as fxOpenGit, openGitTab, openSideMenu, rmTree } from './fixtures';
+import { test, expect, waitForInit, openGit as fxOpenGit, openGitTab, openRowMenu, openSideMenu, clickRowAct, rmTree } from './fixtures';
 import { TMP, realPath, cssPath } from './osenv';
 
 const dirs: string[] = [];
@@ -549,5 +549,238 @@ test.describe('FR-UQF-84 — 충돌 표식', () => {
     await resolve(page, 'f.txt');
     await expect(confirmBox(page)).not.toContainText('충돌 표식이 남아 있습니다');
     await expect(confirmBox(page).locator('.gc-target')).toHaveText('f.txt');
+  });
+});
+
+test.describe('FR-UQF-85 — 변경 목록의 키보드', () => {
+  async function three(page: Page, tag: string) {
+    const repo = repoWith(tag);
+    for (const n of ['a.txt', 'b.txt', 'c.txt']) put(repo, n, 'base\n');
+    commitAll(repo, 'files');
+    for (const n of ['a.txt', 'b.txt', 'c.txt']) put(repo, n, 'x\n');
+    await open(page, repo);
+    await expect(row(page, 'working', 'c.txt')).toBeVisible({ timeout: 15000 });
+    await changes(page).locator('.git-group[data-group="working"] .git-group-bulk[data-act="discard"]').focus();
+    await page.keyboard.press('Tab');
+    return repo;
+  }
+
+  test('UQF-85: Tab 으로 들어가 화살표로 옮기고 Enter 로 연다', async ({ page }) => {
+    await three(page, '85');
+    await expect(row(page, 'working', 'a.txt')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(row(page, 'working', 'b.txt')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(diffEl(page, '.git-diff-path')).toHaveText('b.txt', { timeout: 15000 });
+    await expect(row(page, 'working', 'b.txt')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+    await expect(row(page, 'working', 'c.txt')).toHaveClass(/\bsel\b/);
+    await expect(row(page, 'working', 'b.txt')).toHaveClass(/\bsel\b/);
+    await expect(row(page, 'working', 'c.txt')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(row(page, 'working', 'c.txt')).not.toHaveClass(/\bsel\b/);
+  });
+
+  test('UQF-85: 목록은 Tab 한 자리이고 단추에는 → 로 들어간다', async ({ page }) => {
+    const repo = await three(page, '85b');
+    await page.keyboard.press('Tab');
+    await expect(changes(page).locator('.git-group-rows :focus')).toHaveCount(0);
+    await page.keyboard.press('Shift+Tab');
+    const a = row(page, 'working', 'a.txt');
+    await expect(a).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(a.locator('.git-file-act[data-act="stage"]')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(a).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(row(page, 'staged', 'a.txt')).toBeVisible({ timeout: 15000 });
+    expect(git(repo, 'diff', '--cached', '--name-only').trim()).toBe('a.txt');
+    await expect(changes(page).locator('.git-group-rows .git-file:focus')).toHaveCount(1);
+  });
+
+  test('UQF-85: 관측이 행을 다시 그려도 포커스가 남는다', async ({ page }) => {
+    const repo = await three(page, '85p');
+    await page.keyboard.press('ArrowDown');
+    const b = row(page, 'working', 'b.txt');
+    await expect(b).toBeFocused();
+    git(repo, 'add', 'b.txt');
+    put(repo, 'b.txt', 'y\n');
+    await expect(b).toHaveClass(/\bpartial\b/, { timeout: 15000 });
+    await expect(b).toBeFocused();
+  });
+
+  test('UQF-85: 폴더는 → 로 펴고 ← 로 접는다', async ({ page }) => {
+    const repo = repoWith('85t');
+    mkdirSync(join(repo, 'dir'));
+    for (const n of ['dir/a.txt', 'dir/b.txt']) put(repo, n, 'base\n');
+    commitAll(repo, 'files');
+    for (const n of ['dir/a.txt', 'dir/b.txt']) put(repo, n, 'x\n');
+    await open(page, repo);
+    await changes(page).locator('.git-files-mode[data-mode="tree"]').click();
+    const d = changes(page).locator('.git-dir[data-dir="dir"]');
+    await expect(d).toBeVisible({ timeout: 15000 });
+    await changes(page).locator('.git-group[data-group="working"] .git-group-bulk[data-act="discard"]').focus();
+    await page.keyboard.press('Tab');
+    await expect(d).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(row(page, 'working', 'dir/a.txt')).toHaveCount(0);
+    await expect(d).toBeFocused();
+    await expect(d).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('ArrowRight');
+    await expect(row(page, 'working', 'dir/a.txt')).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await expect(row(page, 'working', 'dir/a.txt')).toBeFocused();
+  });
+});
+
+test.describe('FR-UQF-88 — 그림 겹쳐 보기', () => {
+  const svg = (w: number, h: number, c: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${c}"/></svg>\n`;
+
+  async function over(page: Page, tag: string) {
+    const repo = repoWith(tag);
+    put(repo, 'p.svg', svg(300, 200, 'red'));
+    commitAll(repo, 'pic');
+    put(repo, 'p.svg', svg(200, 100, 'blue'));
+    put(repo, 'f.txt', 'x\n');
+    await open(page, repo);
+    await openRow(page, 'working', 'p.svg');
+    await expect(diffEl(page, '.git-diff-mode')).toBeVisible();
+    await diffEl(page, '.git-diff-note-act').click({ timeout: 15000 });
+    await diffEl(page, '.git-img-mode[data-mode="over"]').click();
+    await expect(diffEl(page, '.git-img-diff.mode-over')).toBeVisible();
+    return repo;
+  }
+  const cap = (page: Page, side: string) => diffEl(page, `.git-img-cap[data-side="${side}"]`);
+  const img = (page: Page, side: string) => diffEl(page, `.git-img-pane[data-side="${side}"] .git-img`);
+
+  test('UQF-88: 두 이름과 크기가 한 줄에 서고 그림은 왼쪽 위로 맞는다', async ({ page }) => {
+    await over(page, '88');
+    await expect(cap(page, 'original')).toContainText('이전');
+    await expect(cap(page, 'original')).toContainText('300×200');
+    await expect(cap(page, 'modified')).toContainText('현재');
+    await expect(cap(page, 'modified')).toContainText('200×100');
+    const [c1, c2] = [(await cap(page, 'original').boundingBox())!, (await cap(page, 'modified').boundingBox())!];
+    expect(c1.x + c1.width).toBeLessThanOrEqual(c2.x);
+    const [a, b] = [(await img(page, 'original').boundingBox())!, (await img(page, 'modified').boundingBox())!];
+    expect(Math.abs(a.x - b.x)).toBeLessThan(1);
+    expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+    expect(a.y).toBeGreaterThanOrEqual(c1.y + c1.height);
+    expect(a.width / b.width).toBeCloseTo(1.5, 1);
+  });
+
+  test('UQF-88: 투명도를 바꾸고, 다시 받아도 그 값이 남는다', async ({ page }) => {
+    const repo = await over(page, '88r');
+    const range = diffEl(page, '.git-img-alpha');
+    const alpha = () => diffEl(page, '.git-img-pane[data-side="modified"]').evaluate((el) => Number(getComputedStyle(el).opacity));
+    expect(await alpha()).toBeCloseTo(0.5, 2);
+    await range.focus();
+    await page.keyboard.press('End');
+    await expect.poll(alpha).toBe(1);
+    await page.keyboard.press('Home');
+    await expect.poll(alpha).toBe(0);
+    put(repo, 'p.svg', svg(240, 100, 'blue'));
+    put(repo, 'new.txt', 'x\n');
+    await expect(cap(page, 'modified')).toContainText('240×100', { timeout: 15000 });
+    expect(await alpha()).toBe(0);
+    await expect(range).toBeFocused();
+    await expect(diffEl(page, '.git-diff-note')).toBeHidden();
+  });
+
+  test('UQF-88: 그림일 때 글 보기 단추를 숨기고, 글로 돌아오면 보인다', async ({ page }) => {
+    await over(page, '88h');
+    for (const c of ['.git-diff-mode', '.git-diff-ws', '.git-diff-fold']) await expect(diffEl(page, c)).toBeHidden();
+    await expect(diffEl(page, '.git-diff-blame')).toBeVisible();
+    await diffEl(page, '.git-img-as-text').click();
+    for (const c of ['.git-diff-mode', '.git-diff-ws', '.git-diff-fold']) await expect(diffEl(page, c)).toBeVisible();
+  });
+});
+
+test.describe('FR-UQF-90 — 섞인 영어', () => {
+  test('UQF-90: 접힌 줄을 한국어로 말한다', async ({ page }) => {
+    const lines = (e = '') => Array.from({ length: 40 }, (_, i) => (i === 20 && e) || 'row ' + i).join('\n') + '\n';
+    const repo = repoWith('90', lines());
+    put(repo, 'f.txt', lines('바뀜'));
+    await open(page, repo);
+    await openRow(page, 'working', 'f.txt');
+    await diffEl(page, '.git-diff-fold input').check();
+    await expect(diffEl(page, '.cm-collapsedLines').first()).toHaveText(/^변경 없는 줄 \d+개$/, { timeout: 15000 });
+  });
+
+  test('UQF-90: 한쪽으로 덮는 확인창은 어느 쪽인지 한국어로 말한다', async ({ page }) => {
+    const repo = conflictedMerge('90s');
+    await open(page, repo);
+    const menu = await openSideMenu(page, row(page, 'conflicts', 'f.txt'));
+    await menu.locator('.ui-menu-item[data-id="ours"]').click();
+    await expect(confirmBox(page)).toContainText('현재 브랜치(ours)의 내용으로 덮습니다');
+    await expect(confirmBox(page)).not.toContainText('Take');
+  });
+
+  test('UQF-90: 새 파일의 Blame 은 까닭을 말하고 다시 시도를 두지 않는다', async ({ page }) => {
+    const repo = repoWith('90b');
+    put(repo, 'q.txt', 'x\n');
+    await open(page, repo);
+    await expect(row(page, 'working', 'q.txt')).toBeVisible({ timeout: 15000 });
+    const menu = await openRowMenu(page, row(page, 'working', 'q.txt'));
+    await menu.locator('.ui-menu-item[data-id="blame"]').click();
+    const n = diffEl(page, '.git-blame-note');
+    await expect(n).toHaveText('아직 커밋한 적이 없는 파일이라 blame 을 볼 수 없습니다', { timeout: 15000 });
+    await expect(diffEl(page, '.git-blame-retry')).toHaveCount(0);
+  });
+});
+
+test.describe('FR-UQF-91 — 저장하지 않은 편집이 있는 파일의 되돌리기', () => {
+  const state = (page: Page, path: string) => page.evaluate((p) => {
+    const d = (window as any).app.editor.doc.edDocAt(p);
+    return { dirty: d.dirty, text: d.buf.text(d.buf.doc) };
+  }, path);
+
+  async function edited(page: Page, tag: string) {
+    const repo = repoWith(tag);
+    put(repo, 'f.txt', 'disk\n');
+    await open(page, repo);
+    await openRow(page, 'working', 'f.txt');
+    await diffEl(page, '.git-diff-side-mod .cm-content').click({ timeout: 15000 });
+    await page.keyboard.type('EDIT');
+    await expect.poll(async () => (await state(page, join(repo, 'f.txt'))).dirty).toBe(true);
+    await clickRowAct(page, row(page, 'working', 'f.txt'), 'discard');
+    await expect(confirmBox(page)).toBeVisible({ timeout: 10000 });
+    return repo;
+  }
+  const check = (page: Page) => confirmBox(page).locator('.gc-check');
+
+  test('UQF-91: 고르면 편집도 버리고 디스크의 내용이 된다', async ({ page }) => {
+    const repo = await edited(page, '91');
+    await expect(check(page)).toContainText('저장하지 않은 편집도 버립니다');
+    await expect(check(page).locator('input')).not.toBeChecked();
+    await check(page).locator('input').check();
+    await confirmBox(page).locator('.gc-go').click();
+    await expect.poll(() => state(page, join(repo, 'f.txt')), { timeout: 15000 }).toEqual({ dirty: false, text: 'base\n' });
+    expect(readFileSync(join(repo, 'f.txt'), 'utf8')).toBe('base\n');
+  });
+
+  test('UQF-91: 고르지 않으면 편집이 남는다', async ({ page }) => {
+    const repo = await edited(page, '91k');
+    await confirmBox(page).locator('.gc-go').click();
+    await expect.poll(() => readFileSync(join(repo, 'f.txt'), 'utf8'), { timeout: 15000 }).toBe('base\n');
+    await expect(confirmBox(page)).toHaveCount(0);
+    const s = await state(page, join(repo, 'f.txt'));
+    expect(s.dirty).toBe(true);
+    expect(s.text).toContain('EDIT');
+  });
+
+  test('UQF-91: 저장하지 않은 편집이 없으면 묻지 않는다', async ({ page }) => {
+    const repo = repoWith('91n');
+    put(repo, 'f.txt', 'disk\n');
+    await open(page, repo);
+    await expect(row(page, 'working', 'f.txt')).toBeVisible({ timeout: 15000 });
+    await clickRowAct(page, row(page, 'working', 'f.txt'), 'discard');
+    await expect(confirmBox(page)).toBeVisible({ timeout: 10000 });
+    await expect(check(page)).toBeHidden();
   });
 });

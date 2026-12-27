@@ -87,7 +87,7 @@ export const GITVIEW = ['git/git-view.js'];
  * (`git-part.js`)이 `panel.js` 앞이고, 부품 파일은 옛 mixin 자리에 선다.
  */
 export const GITPANEL = ['git/git-part.js', 'git/panel.js', 'git/git-changes.js',
-  'git/git-change-rows.js', 'git/git-views.js', 'git/git-view-roots.js', 'git/git-write.js', 'git/git-files.js', 'git/git-selection.js',
+  'git/git-change-rows.js', 'git/git-change-keys.js', 'git/git-views.js', 'git/git-view-roots.js', 'git/git-write.js', 'git/git-files.js', 'git/git-selection.js',
   'git/git-diff-pane.js', 'git/git-blame.js', 'git/git-hunks.js', 'git/git-poll.js', 'git/git-view-reload.js'];
 
 /**

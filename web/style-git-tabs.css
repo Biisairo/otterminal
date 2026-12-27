@@ -20,6 +20,7 @@
 .gc-target-sect:first-child{padding-top:0}
 .gc-hint,.gc-err{flex:0 1 auto;min-height:0;overflow-y:auto;display:none;padding:var(--sp-4) var(--sp-6);border-top:1px solid var(--border)}
 .gc-hint.vis,.gc-err.vis{display:block}
+.gc-check{flex:0 0 auto;display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-4) var(--sp-6);border-top:1px solid var(--border)}
 .gc-hint-label{color:var(--text-bright);margin-bottom:var(--sp-2)}
 .gc-hint-note{color:var(--text-muted);margin-bottom:var(--sp-2)}
 .gc-hint-cmd{display:block;max-height:16vh;overflow-y:auto;padding:var(--sp-3) var(--sp-4);background:var(--sidebar-bg);border-radius:var(--radius-sm);

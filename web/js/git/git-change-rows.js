@@ -202,6 +202,7 @@ class GitChangeRows extends GitPart {
         kind:'ghost',size:'lg',cls:'git-file-act',dataset:{act:c.act},
         onClick:ev=>{ev.stopPropagation();this.p.files._dirBulk(it.group,it.path,c.act)}}));
     }
+    this.p.changeKeys.dress(d,{label:it.label,depth:it.depth,expanded:!it.collapsed});
     d.addEventListener('click',()=>{
       if(this.p._dirCollapsed.has(key)) this.p._dirCollapsed.delete(key);
       else this.p._dirCollapsed.add(key);
@@ -260,6 +261,7 @@ class GitChangeRows extends GitPart {
       acts.appendChild(this._rowActBtn(group,e,c.act));
     }
     d.appendChild(acts);
+    this.p.changeKeys.dress(d,{label:ch+' '+d.title,depth,selected:d.classList.contains('sel')});
     this._rowWire(d,group,e);
     return d;
   }

@@ -1,6 +1,6 @@
 /**
  * GitBlame — Git 패널의 Blame 부품 (FR-GIT-276 · F-5.2 · REFACTOR3_FE_GITPANEL_SRS 7a). 조회 결과 넷
- * (`_blameKey`·`_blameData`·`_blameErr`·`_blameAll`)을 소유한다. 켜짐(`_blameOn`)은 diff 와 hunk 도 보므로 패널에 있다.
+ * (`_blameKey`·`_blameData`·`_blameErr`·`_blameAll`)과 없는 경로의 표식(`_blameGone`)을 소유한다. 켜짐(`_blameOn`)은 diff 와 hunk 도 보므로 패널에 있다.
  */
 class GitBlame extends GitPart {
   // ── Blame (FR-GIT-276) ──
@@ -50,8 +50,10 @@ class GitBlame extends GitPart {
     // 있다 (FR-GIT-54).
     const q=(d&&d.requested)||{};
     if(!r.ok||!d||q.path!==target.path||q.rev!==target.rev){
-      // 거부 사유는 **누른 자리**에 보인다 — 서버가 준 문구가 있으면 그것을 쓴다.
-      this._blameErr=(d&&d.message)||GIT_BLAME_FAIL;
+      // 거부 사유는 **누른 자리**에 보인다 — 아는 코드는 카탈로그의 문구, 모르면 서버가 준 문구다.
+      this._blameGone=!!d&&d.error===GIT_BLAME_NO_PATH;
+      this._blameErr=this._blameGone?t(target.rev?'git.blame_err.not_in_commit':'git.blame_err.never_committed')
+        :r.status===GIT_BLAME_TOO_LARGE?t('git.blame_err.truncated'):(d&&d.message)||GIT_BLAME_FAIL;
       this.p.changes._paint(); return;
     }
     this._blameData={lines:d.lines||[],commits:d.commits||{}};
@@ -85,7 +87,7 @@ class GitBlame extends GitPart {
     const msg=this._blameErr||(!d?GIT_BLAME_LOADING:(all?'':GIT_BLAME_EMPTY));
     note.textContent=msg; note.classList.toggle('vis',!!msg||cut);
     // F-5.2: 조회 실패는 다시 시도할 수 있다 — 사유 옆에 길을 둔다.
-    if(this._blameErr){
+    if(this._blameErr&&!this._blameGone){
       note.appendChild(UIKit.button({label:GIT_BLAME_RETRY,size:'sm',cls:'git-blame-retry',
         onClick:()=>{this._blameKey=null;this.p.changes._paint()}}));
     }

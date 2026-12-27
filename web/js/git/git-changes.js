@@ -251,6 +251,7 @@ class GitChanges extends GitPart {
     this.p.views._remote().bind(el);
     // FR-GIT-42: 목록 끝이 보일 때마다 다음 덩어리를 이어 그린다 — 관측기는 행 부품이 든다.
     this.p.changeRows._watchMore(files);
+    this.p.changeKeys.wire(files);
     el.dataset.built='1';
   }
 
@@ -309,7 +310,9 @@ class GitChanges extends GitPart {
     this.p.viewRoots._paintStaleIn(el);
     this.p.write._paintOp(el,s);
     // FR-CMG-2: 워킹 그룹은 서버의 두 배열을 합친 것이다 — 판정은 한 자리다.
+    const refocus=this.p.changeKeys.hold(el.querySelector('.git-files'));
     for(const g of GIT_GROUPS) this.p.changeRows._paintGroup(el,g,gitGroupEntries(s,g.key));
+    refocus();
     const clean=el.querySelector('.git-clean-note');
     clean.textContent=GIT_CLEAN_NOTE;
     clean.hidden=!s||!!(s.operation&&s.operation.kind)||GIT_GROUPS.some(g=>gitGroupEntries(s,g.key).length);

@@ -21,13 +21,13 @@
 | FR-UQF-82 | F-git-work-14 | S3 | 줄 끝만 바뀐 파일은 Diff 가 아무 말 없이 똑같은 두 판을 보인다 | 줄 끝과 파일 모드가 다르면 머리에 그 사실을 적는다 | `query/src/tests/hunk_log.rs` hunks_report_mode_change · `git-parts-pure.test.mjs` gitEolNote · `git-uxqa-work.spec.ts` UQF-82 5건 | 완료 |
 | FR-UQF-83 | F-git-work-15 | S3 | 안쪽만 바뀐 서브모듈을 되돌리면 성공으로 끝나지만 아무 일도 일어나지 않는다 | 되돌리기도 `submodule_inner_only` 로 끄고 서버도 거절한다 | `write_ops.rs` discard_rejects_* · `git-stage-sub.test.mjs` · `git-uxqa-work.spec.ts` UQF-83 2건 | 완료 |
 | FR-UQF-84 | F-git-work-16 | S3 | 충돌 표식이 남은 파일을 경고 없이 해결됨으로 표시한다 | 표식이 있으면 확인창에 줄 번호와 함께 경고한다 | `git-parts-pure.test.mjs` gitConflictMarkLines · `git-uxqa-work.spec.ts` UQF-84 2건 | 완료 |
-| FR-UQF-85 | F-git-work-17 | S3 | 변경 목록의 행을 키보드로 고르거나 열 수 없다 | 목록을 roving tabindex 로 만들고 ↑↓·Enter·Space 를 준다 | | 대기 |
+| FR-UQF-85 | F-git-work-17 | S3 | 변경 목록의 행을 키보드로 고르거나 열 수 없다 | 목록을 roving tabindex 로 만들고 ↑↓·Enter·Space 를 준다 | `git-panel-parts.test.mjs` changeKeys · `git-uxqa-work.spec.ts` UQF-85 4건 | 완료 |
 | FR-UQF-86 | F-mobile-07 (+F-git-work-20) | S3 | 커밋 옵션 `⋯` 상자가 바깥을 눌러도, Esc 로도 닫히지 않고 다른 대화상자 위에 뜬다 | 킷 메뉴와 같은 바깥 누르기·Esc 닫기를 붙인다 | `git-uxqa-work.spec.ts` UQF-86 | 완료 |
 | FR-UQF-87 | F-git-work-18 | S4 | 추적 중인 파일을 `.gitignore 에 추가` 하면 효과가 없는데 말하지 않는다 | 추적 파일이면 알리고 `git rm --cached` 를 안내하거나 항목을 끈다 | `git-uxqa-work.spec.ts` UQF-87 | 완료 |
-| FR-UQF-88 | F-git-work-19 | S4 | 그림 `겹쳐` 보기는 두 판의 글자가 겹치고 어느 쪽인지 말하지 않는다 | 두 이름과 크기를 위 한 줄에 모으고 왼쪽 위로 맞춘다. 투명도 손잡이를 준다. 그림일 때 글 보기 단추를 숨긴다 | | 대기 |
+| FR-UQF-88 | F-git-work-19 | S4 | 그림 `겹쳐` 보기는 두 판의 글자가 겹치고 어느 쪽인지 말하지 않는다 | 두 이름과 크기를 위 한 줄에 모으고 왼쪽 위로 맞춘다. 투명도 손잡이를 준다. 그림일 때 글 보기 단추를 숨긴다 | `git-uxqa-work.spec.ts` UQF-88 3건 · `git-diff.spec.ts` V-M9-20 | 완료 |
 | FR-UQF-89 | F-git-work-21 | S4 | 직접 언스테이지한 직후의 되돌리기 확인창에 "대상이 변경되었습니다" 가 잘못 뜬다 | 쓰기 응답 뒤 처음 온 signature 는 기준으로 삼는다 | `git-uxqa-work.spec.ts` UQF-89 | 완료 |
-| FR-UQF-90 | F-git-work-22 | S4 | 한국어 화면에 영어와 내부 코드가 섞인다 | CodeMirror phrases 와 사유 문구를 카탈로그에 넣는다 | | 대기 |
-| FR-UQF-91 | F-git-work-23 | S4 | 저장하지 않은 편집이 있는 파일을 되돌리면 서로 어긋난 안내가 함께 선다 | 확인창에 "저장하지 않은 편집도 버립니다" 선택을 넣는다 | | 대기 |
+| FR-UQF-90 | F-git-work-22 | S4 | 한국어 화면에 영어와 내부 코드가 섞인다 | CodeMirror phrases 와 사유 문구를 카탈로그에 넣는다 | `git-uxqa-work.spec.ts` UQF-90 3건 | 완료 |
+| FR-UQF-91 | F-git-work-23 | S4 | 저장하지 않은 편집이 있는 파일을 되돌리면 서로 어긋난 안내가 함께 선다 | 확인창에 "저장하지 않은 편집도 버립니다" 선택을 넣는다 | `git-uxqa-work.spec.ts` UQF-91 3건 | 완료 |
 | FR-UQF-92 | F-git-work-24 | S4 | 되돌리기가 거절될 때 엉뚱한 문구가 나온다 | undo 전용 문구를 둔다 | `git-uxqa-work.spec.ts` UQF-92 | 완료 |
 | FR-UQF-93 | F-git-work-25 | S4 | 리베이스 Skip 뒤 다음 충돌로 넘어가면 실패처럼 보인다 | 진행 중 상태가 이어지면 단계와 남은 충돌 수로 말한다 | `git-uxqa-work.spec.ts` UQF-93 | 완료 |
 | FR-UQF-94 | F-git-work-26 | S4 | 성공한 커밋의 작업 카드가 닫을 때까지 남는다 | 성공하면 토스트와 함께 접는다 | `git-uxqa-work.spec.ts` UQF-94·97 | 완료 |
@@ -67,3 +67,7 @@
 | FR-UQF-81 | 스테이지한 파일도 "커밋됐거나 되돌려졌습니다" 라고 했다 | "스테이지됐습니다" 와 `스테이지된 Diff 보기` 단추를 보인다. 커밋·되돌리기의 문구는 그대로다 | 변경이 남아 있는 자리를 말한다 |
 | FR-UQF-82 | 줄 끝만, 또는 실행 권한만 바뀐 파일에 까닭을 말하지 않았다 | Diff 머리에 `줄 끝이 바뀌었습니다 — LF → CRLF`, `파일 모드가 바뀌었습니다 — 100644 → 100755` 를 적는다. `GET /api/git/hunks` 가 `mode`(`from`·`to`)를 준다 | 서버가 읽은 diff 머리말에 모드가 이미 있었지만 응답에 싣지 않았다. 커밋 축은 조각을 받지 않으므로 줄 끝만 말한다 |
 | FR-UQF-84 | 충돌 파일을 해결됨으로 표시할 때 내용을 보지 않았다 | `<<<<<<<`·`>>>>>>>` 줄이 있으면 확인창이 파일마다 줄 번호를 적고 경고한다. 읽지 못한 파일은 확인하지 못했다고 말한다. 실행은 막지 않는다 | `=======` 는 마크다운 제목 밑줄과 겹쳐 세지 않는다 |
+| FR-UQF-85 | 변경 목록의 행에 키보드로 닿을 수 없고, 행마다 단추 셋이 Tab 자리였다 | 목록이 Tab 한 자리다. ↑↓·Home·End 로 옮기고 Enter 로 열며 Space 로 고르기에 더하고 뺀다. 행의 단추는 → 로 들어가고 ← 로 나온다. 폴더는 → 로 펴고 ← 로 접는다. 다시 그린 행에 포커스를 돌려놓고, 행이 사라지면 그 자리의 다음 행으로 간다 | 파일이 많아도 Tab 이 늘지 않는다. 역할은 탐색기와 같은 `tree`·`treeitem` 이다. 그룹 머리의 접기는 그대로 마우스로만 한다 |
+| FR-UQF-88 | 겹쳐 보기에서 두 판의 글자가 겹치고 가운데 정렬이라 어긋났다. 글 보기 단추가 그림에도 켜져 있었다 | 두 이름과 크기가 위 한 줄에 서고, 그림은 왼쪽 위로 맞으며 같은 배율로 줄어든다. 현재 판의 불투명도를 손잡이로 바꾼다. 그림일 때 나란히·통합·공백 무시·접기를 숨긴다. 다시 받아도 그림 자리를 새로 만들지 않는다 | 새로 만들면 손잡이를 끄는 중에 끊긴다 |
+| FR-UQF-90 | 접힌 줄·한쪽으로 덮는 확인창·새 파일의 Blame 에 영어와 내부 코드가 보였다 | 모두 카탈로그의 문장이다. 경로가 없는 Blame 에는 `다시 시도` 를 두지 않는다 | 다시 해도 답이 같다. 메뉴의 툴팁은 영어로 남는다(FR-TIP-2) |
+| FR-UQF-91 | 저장하지 않은 편집이 있어도 디스크만 되돌리고 묻지 않았다 | 확인창에 `저장하지 않은 편집도 버립니다` 확인란이 선다. 켜면 열린 문서도 디스크의 내용이 되고, 끄면 편집이 남는다. 기본은 끔이다 | 확인란의 기본은 안전한 쪽이라는 규약(FR-GIT-97·173)을 따른다. 저장하지 않은 편집은 되살릴 값이 없다 |

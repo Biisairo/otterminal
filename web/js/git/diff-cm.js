@@ -8,6 +8,10 @@
  *   gitDiffCursorHost   git-hunks.js 가 편집기에 닿는 유일한 자리
  */
 
+function gitDiffPhrases(){
+  return CM.EditorState.phrases.of({'$ unchanged lines':t('git.diff_unchanged')});
+}
+
 function gitEolOf(text){
   const all=(text||'').split('\n').length-1, crlf=(text||'').split('\r\n').length-1;
   return !all?'':!crlf?'LF':crlf===all?'CRLF':t('git.eol_mixed');
