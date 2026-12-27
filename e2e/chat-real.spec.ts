@@ -115,3 +115,21 @@ test('FR-UQF-184 연결이 끝난 에이전트의 지난 글은 새로고침 뒤
     await leave(request, id);
   }
 });
+
+test('FR-UQF-191 노드 이름을 바꾸면 채팅의 사람 이름도 바로 바뀐다', async ({ page, request }) => {
+  const id = await realRoom(page, request, 'real-rename');
+  const put = async (name: string) => {
+    const now = await request.get('/api/profile');
+    const r = await request.put('/api/profile', { headers: { ...JSON_HDR, 'If-Match': now.headers().etag }, data: { name } });
+    expect(r.status(), await r.text()).toBe(200);
+    return (await now.json()).name as string;
+  };
+  const me = page.locator(VIEW + ' .chat-people .chat-person.human');
+  const before = await put('감마');
+  try {
+    await expect(me).toHaveAttribute('title', /^감마\/User · /);
+  } finally {
+    await put(before);
+    await leave(request, id);
+  }
+});

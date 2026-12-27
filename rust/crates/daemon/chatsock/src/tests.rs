@@ -995,3 +995,32 @@ fn removed_tree_ops_are_unknown_and_leave_the_room_alone() {
         .collect();
     assert_eq!(people, [ha.id]);
 }
+
+#[test]
+fn node_rename_reaches_every_local_label() {
+    let name = Arc::new(Mutex::new("mac".to_string()));
+    let n = name.clone();
+    let h = new_harness(|o| o.name = Some(Arc::new(move || n.lock().unwrap().clone())));
+    let me = h.srv.start_user();
+    let (_a, hello) = h.agent("sa", "ta", "build/api");
+    let labels = || {
+        let mut v: Vec<String> = h
+            .svc
+            .online()
+            .participants
+            .iter()
+            .map(|p| p.label.clone())
+            .collect();
+        v.sort();
+        v
+    };
+    assert_eq!(labels(), ["mac/User", "mac/build/api"]);
+    h.srv.renamed();
+    assert_eq!(labels(), ["mac/User", "mac/build/api"]);
+    *name.lock().unwrap() = "감마".into();
+    h.srv.renamed();
+    assert_eq!(labels(), ["감마/User", "감마/build/api"]);
+    assert_eq!(h.srv.start_user().id, me.id, "참가자를 새로 만들었다");
+    assert_eq!(h.srv.start_user().label, "감마/User");
+    assert!(!hello.id.is_empty());
+}

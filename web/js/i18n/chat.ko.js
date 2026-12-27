@@ -11,6 +11,8 @@ I18N.register('ko', {
   'chat.window_name': '채팅',
   'chat.group': '단체채팅',
   'chat.leave': '방에서 나가기',
+  'chat.leave_last': '{name} 에서 나가면 방과 대화가 지워집니다. 남은 참가자가 없습니다. 지운 대화는 되돌릴 수 없습니다.',
+  'chat.leave_far': '{name} 에서 나가면 이 기기에서 지난 글이 지워집니다. 방은 다른 노드의 참가자 {n}명에게 남습니다.',
   'chat.input_ph': 'Enter 로 보내고 Shift+Enter 로 줄을 바꿉니다',
   'chat.input_ph_mobile': '글을 쓰고 보내기를 누릅니다',
   'chat.send': '보내기',

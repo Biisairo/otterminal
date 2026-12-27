@@ -61,9 +61,13 @@ pub fn start_edge(
     let ln: Arc<OnceLock<Listener>> = Arc::new(OnceLock::new());
     let on_config = {
         let ln = Arc::clone(&ln);
+        let slot = Arc::clone(slot);
         Arc::new(move |c: &Config| {
             if let Some(l) = ln.get() {
                 l.apply(c);
+            }
+            if let Some(cs) = slot.get() {
+                cs.renamed();
             }
         })
     };

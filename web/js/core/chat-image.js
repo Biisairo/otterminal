@@ -102,12 +102,6 @@ function chatChipsDrop(v,it){
   chatChipsPaint(v);
 }
 
-function chatChipsClear(v){
-  for(const it of v.files) URL.revokeObjectURL(it.url);
-  v.files=[];
-  chatChipsPaint(v);
-}
-
 function chatImgBusy(v,on){
   v.busy=on;
   v.foot.classList.toggle('busy',on);

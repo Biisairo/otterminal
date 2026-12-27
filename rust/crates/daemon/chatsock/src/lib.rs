@@ -543,18 +543,42 @@ impl Server {
     pub fn start_user(&self) -> Participant {
         let mut st = self.lock();
         if st.user.id.is_empty() {
-            let name = self
-                .o
-                .name
-                .as_ref()
-                .map(|f| clean(&f()))
-                .unwrap_or_default();
+            let name = self.node_name();
             st.user = self.o.chat.register(
                 termtext::cut(&format!("{name}/{USER_TAB}"), MAX_LABEL),
                 chat::KIND_USER,
             );
         }
         st.user.clone()
+    }
+
+    pub fn renamed(&self) {
+        let name = self.node_name();
+        let mut st = self.lock();
+        let Some(old) = st.user.label.strip_suffix(&format!("/{USER_TAB}")) else {
+            return;
+        };
+        if old == name {
+            return;
+        }
+        let old = format!("{old}/");
+        let relabel = |label: &str| {
+            let tab = label.strip_prefix(&old)?;
+            Some(termtext::cut(&format!("{name}/{tab}"), MAX_LABEL).to_string())
+        };
+        if let Some(label) = relabel(&st.user.label) {
+            st.user.label = label;
+        }
+        drop(st);
+        self.o.chat.relabel(relabel);
+    }
+
+    fn node_name(&self) -> String {
+        self.o
+            .name
+            .as_ref()
+            .map(|f| clean(&f()))
+            .unwrap_or_default()
     }
 
     /// 사람 화면의 연산 하나다 (§3.11). op 는 채팅 소켓의 call 과 같고, state 를 더한다.
@@ -760,12 +784,7 @@ impl Server {
         if is_user_tab(&tab) {
             tab = format!("tab-{tab}");
         }
-        let name = self
-            .o
-            .name
-            .as_ref()
-            .map(|f| clean(&f()))
-            .unwrap_or_default();
+        let name = self.node_name();
         termtext::cut(&format!("{name}/{tab}"), MAX_LABEL).to_string()
     }
 

@@ -326,6 +326,9 @@ impl Node {
             Ok(c) => c,
             Err(r) => return r,
         };
+        if let Some(f) = &self.opts.on_config {
+            f(&cfg);
+        }
         self.changed(Change::default());
         let mut r = ok(&self.profile());
         r.etag = tag(cfg);

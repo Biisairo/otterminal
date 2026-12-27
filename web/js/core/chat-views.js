@@ -197,7 +197,7 @@ class ChatViews extends Controller {
 
   _chatViewMenu(v,at){
     const r=this.app.chat._chatRoom(v.roomId);
-    const items=[{id:'leave',icon:'log-out',label:t('chat.leave'),disabled:!(r&&r.joined),onClick:()=>this.app.chat._chatLeave(v.roomId)}];
+    const items=[{id:'leave',icon:'log-out',label:t('chat.leave'),disabled:!(r&&r.joined),onClick:()=>this.app.chat.human._chatLeaveAsk(v.roomId)}];
     // FR-PCH-86: 도우미가 있을 때만 강제 삭제를 보인다.
     if(r&&this.app.chat.human._chatHelper()) items.push({sep:true},{id:'kill',icon:'trash-2',label:t('chat.kill'),danger:true,onClick:()=>this.app.chat.human._chatKillAsk([v.roomId])});
     UIKit.menu(items,{at,cls:'chat-menu'});

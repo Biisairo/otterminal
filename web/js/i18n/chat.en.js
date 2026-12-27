@@ -10,6 +10,8 @@ I18N.register('en', {
   'chat.window_name': 'Chat',
   'chat.group': 'Group chat',
   'chat.leave': 'Leave room',
+  'chat.leave_last': 'Leaving {name} deletes the room and its messages. Nobody else is in it. This cannot be undone.',
+  'chat.leave_far': 'Leaving {name} deletes its past messages on this device. The room stays for {n} participant(s) on other nodes.',
   'chat.input_ph': 'Enter sends, Shift+Enter adds a line',
   'chat.input_ph_mobile': 'Write a message and tap Send',
   'chat.send': 'Send',

@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::service::State;
+use crate::service::{Service, State};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -13,6 +13,22 @@ pub struct CarryName {
 }
 
 pub(crate) type Names = HashMap<String, (String, String)>;
+
+impl Service {
+    pub fn relabel(&self, f: impl Fn(&str) -> Option<String>) {
+        let mut st = self.lock();
+        let mut hit = false;
+        for p in st.parts.values_mut() {
+            if let Some(label) = f(&p.p.label) {
+                p.p.label = label;
+                hit = true;
+            }
+        }
+        if hit {
+            self.changed_locked(&mut st);
+        }
+    }
+}
 
 impl State {
     fn live_name(&self, node: &str, pid: &str) -> Option<(String, String)> {

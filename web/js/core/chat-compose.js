@@ -15,11 +15,22 @@ Object.assign(ChatViews.prototype,{
     if(!text.trim()&&!files.length) return;
     const r=this.app.chat._chatRoom(v.roomId),me=this.app.chat._chatMe();
     const call=chatCallsIn(text,(r&&r.people)||[],me&&me.id,this._chatNamesOf(r),v.picks);
+    const reply=v.reply,picks=[...v.picks];
+    v.input.value='';
+    v.picks.clear();
+    this._chatInputFit(v);
     chatImgBusy(v,true);
     const images=files.length?await chatImgUpload(v.roomId,files):[];
-    const ok=!!images&&await this.app.chat._chatSend(v.roomId,text,call,images,v.reply&&v.reply.id);
+    const ok=!!images&&await this.app.chat._chatSend(v.roomId,text,call,images,reply&&reply.id);
     chatImgBusy(v,false);
-    if(ok){ v.input.value=''; v.picks.clear(); chatChipsClear(v); this._chatReplySet(v,null); this._chatInputFit(v) }
+    if(ok){
+      for(const it of v.files.filter(x=>files.includes(x.file))) chatChipsDrop(v,it);
+      if(v.reply===reply) this._chatReplySet(v,null);
+      return;
+    }
+    v.input.value=[text,v.input.value].filter(Boolean).join('\n');
+    v.picks=new Map([...picks,...v.picks]);
+    this._chatInputFit(v);
   },
 
   /** 열린 `@` 목록의 키. 쓴 키면 참이다. */

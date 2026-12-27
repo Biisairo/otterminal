@@ -79,6 +79,7 @@ test.describe('채팅 창 (CHAT_WINDOW_SRS)', () => {
     await row.hover();
     await row.locator('.chat-row-more').click();
     await page.locator('.chat-menu .ui-menu-item[data-id="leave"]').click();
+    await page.locator('.confirm-ok').click();
     await expect(chatTabs(page)).toHaveCount(0);
     await expect(page.locator('#sb-panel-chat .chat-room:not(.chat-mine)[data-room="r1"].joined')).toHaveCount(0);
   });

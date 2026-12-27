@@ -500,3 +500,47 @@ test.describe('pane 팝업 — 편집·알람·원격 명령', () => {
     await expect(page.locator(OUT)).toHaveCount(1);
   });
 });
+
+test('FR-UQF-186: 팝업을 연 메인이 닫혀도 치는 동안 알리지 않고, 내 크기로 단추만 한 번 알린다', async ({ page, context }) => {
+  await waitForInit(page);
+  await waitShellReady(page);
+  const p = await popPane(page, (await panesIn(page))[0].id);
+  await page.close();
+  const next = await context.newPage();
+  await waitForInit(next);
+  await next.locator('#area').click();
+  await expect(p.locator('.pn-dim-take')).toBeVisible({ timeout: 15000 });
+  await p.evaluate(() => {
+    const w = window as any;
+    w.__errs = 0;
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if ((n as Element).matches?.('.toast.err')) w.__errs++ })
+      .observe(document.body, { childList: true, subtree: true });
+  });
+  const errs = () => p.evaluate(() => (window as any).__errs);
+  await p.locator('#area .pn.focused .xterm-helper-textarea').focus();
+  await p.keyboard.type('echo hello');
+  await p.keyboard.press('Enter');
+  await expect(p.locator(popTerm)).toContainText('hello');
+  await waitSettled(p);
+  expect(await errs()).toBe(0);
+  await p.locator('.pn-dim-take').click();
+  await p.locator('.pn-dim-take').click();
+  await expect.poll(errs).toBe(1);
+});
+
+test('FR-UQF-187: 팝업으로 뺀 터미널에 보던 짧은 출력이 그대로 보인다', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1100 });
+  await waitForInit(page);
+  await waitShellReady(page);
+  await typeLine(page, 'for i in 1 2 3 4 5 6 7 8; do echo row-$i-end; done');
+  await expect(page.locator(popTerm)).toContainText('row-8-end');
+  const p = await popPane(page, (await panesIn(page))[0].id);
+  const seen = () => p.evaluate(() => {
+    const t = (window as any).app.testing.focusedTerminal().term, b = t.buffer.active;
+    const rows = Array.from({ length: t.rows }, (_, i) => b.getLine(b.viewportY + i)?.translateToString(true) || '');
+    return { rows: t.rows, base: b.baseY, hit: rows.filter((x: string) => /^row-\d-end$/.test(x)).length };
+  });
+  await expect.poll(async () => (await seen()).rows, { timeout: 15000 }).toBeLessThan(45);
+  await waitSettled(p);
+  expect(await seen()).toMatchObject({ base: 0, hit: 8 });
+});

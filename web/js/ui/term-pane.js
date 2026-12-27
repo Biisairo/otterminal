@@ -99,7 +99,7 @@ class TerminalTool {
     this.box.addEventListener('wheel',e=>{ if(e.deltaY<0) this.history.onUp() },{capture:true,passive:true});
     this.term.onResize(({cols,rows})=>{
       // Only the OS-focused window that owns the pane's window may send resize.
-      if(!window.app||!window.app.focus.owner.resizeCheck(this.id,this._slot)) return;
+      if(this._snapFit||!window.app||!window.app.focus.owner.resizeCheck(this.id,this._slot)) return;
       this._sendResize(cols,rows);
     });
     // FR-MTI-1: 모바일 소프트 키보드 입력을 xterm 의 CompositionHelper 경로에서
@@ -230,7 +230,7 @@ class TerminalTool {
     this._sock.markHealthy();
     // FR-TRS-7: 새 소켓이다. 좌표 통보를 받기 전까지는 세지 않는다 — 그 전에 오는
     // OpOutput 은 재생분이고, 그것을 더하면 좌표가 재생 길이만큼 앞질러 간다.
-    this._seqLive=false;
+    this._seqLive=false; this._snapFit=false;
     if(this.term && window.app && window.app.focus.owner.resizeCheck(this.id)){
       this._sendResize(this.term.cols,this.term.rows);
     }
@@ -256,6 +256,7 @@ class TerminalTool {
     const flag=p[8];
     this._srvAlt=!!(flag&SEQ_FLAG_ALT); if(flag&SEQ_FLAG_FULL) this._widthDebt=false;   // FR-OTR-3·9
     if(flag&SEQ_FLAG_SNAP&&p.length>=17){ this._firstLine=dv.getUint32(9,false)*4294967296+dv.getUint32(13,false); this.history.base(this._firstLine,flag&SEQ_FLAG_MARKS) }   // PERF FR-TRM-5
+    if(this._snapFit) this.term.write('',()=>{ this._snapFit=false; this.sizer.doFit() });
     if(flag&SEQ_FLAG_SNAP&&p.length>17){
       const cwd=dec.decode(p.subarray(17));
       if(cwd!==this._cwd) this.output._onCwd(cwd);
