@@ -96,7 +96,7 @@
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
 | POST | `/api/upload?dir=<path>` | multipart 업로드 (`file` 필드, 선택 `relPath`). 중복 파일은 `(1)`, `(2)` suffix. `relPath` 가 있으면 `dir` **아래로** 구조를 세운다(중간 디렉터리는 만들되 `dir` 자신은 만들지 않는다) — 터미널에 폴더를 끌어다 놓는 길이다. 개명은 **마지막 조각에만** 걸린다. `{ name, size, path }` 반환. 본문 상한 512MiB(초과 413), `dir` 은 실재하는 디렉터리여야 한다(아니면 400). `?tool=<id>` 를 주면 `dir` 대신 그 순간의 도구 cwd 로 받고, 도구의 cwd 를 모르면 409 `upload_no_tool_cwd` 로 거절한다. `?tool=<id>&attach=<묶음>` 은 에이전트에 보여 줄 첨부다 — cwd 가 아니라 서버의 임시 폴더에 받고, 입력창에 넣을 글 `insert` 를 함께 준다. `<묶음>` 은 영문자·숫자 1~32자이고 한 번에 놓은 파일들이 같은 값을 쓴다. 에이전트가 없으면 409 `upload_no_agent` 다. 탭이 사라지거나 7일이 지나면 지운다 |
-| GET | `/api/download?path=<path>` | 파일 다운로드. 이름은 `filename` + `filename*`(RFC 5987) 두 벌로 나간다. 디렉터리는 400 |
+| GET | `/api/download?path=<path>` | 파일 다운로드. 이름은 `filename` + `filename*`(RFC 5987) 두 벌로 나간다. 디렉터리는 400. 단 경로가 `/` 로 끝나는 디렉터리는 `/api/fs/download-dir` 과 같은 상한의 zip 이다(터미널의 `download <폴더>`) |
 | GET | `/api/file/read?path=<abs>` | 편집기 탭이 파일을 읽는 경로. 절대경로만 허용 — **경로 경계는 없다**(아래). 32 MiB 를 넘으면 413 `too_large`. `decode=1` 이면 헤더 `X-File-Actions` 에 문서의 동작 답(JSON `{"file.convert_utf8":{ok,why}}`)이 실린다 |
 | POST | `/api/file/write` | 바디 `{path, content}`. 편집기 탭의 저장. 저장할 파일이 32 MiB 를 넘으면 413 `too_large`(쓰지 않는다), 본문이 192 MiB + 64 KiB 를 넘으면 413 `body_too_large`. `convertFrom`(문서를 연 인코딩)을 실으면 UTF-8 변환이다 — 디스크 바이트를 그 인코딩으로 해독하지 못하면 422 `encoding_undecodable`, 이미 BOM 없는 UTF-8 이면 409 `already_utf8` 로 거절하고 쓰지 않는다. 200 응답은 `{ok, stamp, actions}` 다 |
 | POST | `/api/file/stamps` | 열어 둔 파일들이 바뀌었는지만 값싸게 묻는다. 본문 `{paths:[<abs>…]}` → `{stamps:{<abs>: "<문자열>"}}`. 값은 `/api/file/read` 가 헤더 `X-File-Stamp` 로 주는 것과 **같은 표식**이며 **해석하지 않고 같은지만 본다.** 읽을 수 없거나 없거나 디렉터리인 경로는 오류가 아니라 응답에서 **빠진다.** `paths` 는 512개까지 |

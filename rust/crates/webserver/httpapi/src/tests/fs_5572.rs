@@ -744,6 +744,38 @@ async fn download_dir_preserves_tree() {
 }
 
 #[tokio::test]
+async fn terminal_download_of_a_folder_is_a_zip_anywhere() {
+    let (_d, root) = zip_tree();
+    let (_o, other) = temp_dir();
+    let e = zip_env(&other, |_| {});
+    let at = |p: String| format!("/api/download?path={}", qe(&p));
+    let r = get(&e.srv, &at(format!("{root}/box/"))).await;
+    assert_eq!(r.status, 200, "{}", r.text());
+    assert_eq!(r.header("Content-Type"), "application/zip");
+    assert!(
+        r.header("Content-Disposition")
+            .contains("filename=\"box.zip\"")
+    );
+    assert_eq!(content(&r.body, "box/sub/deep/c.txt"), "ccc\n");
+    assert_eq!(
+        get(&e.srv, &at(format!("{root}/box"))).await.status,
+        400,
+        "끝의 / 가 없으면 파일 요청이다"
+    );
+    assert_eq!(get(&e.srv, &at(format!("{root}/nope/"))).await.status, 404);
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(format!("{root}/box"), format!("{root}/link")).unwrap();
+        let r = get(&e.srv, &at(format!("{root}/link/"))).await;
+        assert_eq!(content(&r.body, "box/sub/deep/c.txt"), "ccc\n");
+    }
+    let e = zip_env(&other, |s| s.fs.zip.max_entries = 2);
+    let r = get(&e.srv, &at(format!("{root}/box/"))).await;
+    assert_eq!(r.status, 400);
+    assert_eq!(r.header("Content-Disposition"), "");
+}
+
+#[tokio::test]
 async fn download_dir_disposition_two_forms() {
     let (_d, root) = zip_tree();
     let dir = format!("{root}/한글 폴더");

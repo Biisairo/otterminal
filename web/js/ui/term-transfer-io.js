@@ -8,8 +8,7 @@ Object.assign(TermTransfer.prototype,{
 
   _downloadFile(path){
     const a=document.createElement('a');
-    const p=encodeURIComponent(path), dir=path.endsWith('/');
-    a.href=dir?FS_DOWNLOAD_DIR_API+'?root='+p+'&path='+p:FILE_DOWNLOAD_API+'?path='+p;
+    a.href=FILE_DOWNLOAD_API+'?path='+encodeURIComponent(path);
     a.download='';document.body.appendChild(a);a.click();a.remove();
     // 앵커 클릭은 끝나는 시점을 알려 주지 않는다 — 진행 문구를 잠시 보이고
     // 스스로 사라진다 (FR-TXN-8).
@@ -87,8 +86,8 @@ Object.assign(TermTransfer.prototype,{
     });
   },
   _uploadWhy(r){
-    const d=r&&r.data;
-    return d&&d.code?edFsReason(d):apiErrText(r,t('core.term_upload_what'));
+    const code=r?.data?.code||r?.headers?.get?.('X-Error-Code');
+    return code&&(EDITOR_FS_ERR_MSG[code]||I18N.has('why.'+code))?edFsReason({...r.data,code}):apiErrText(r,t('core.term_upload_what'));
   },
   _fmtSize(b){
     if(b<1024)return b+'B';

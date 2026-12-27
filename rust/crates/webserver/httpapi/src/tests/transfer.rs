@@ -136,6 +136,30 @@ async fn upload_missing_dir() {
     assert_eq!(r.status, 400);
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn upload_into_read_only_dir_says_permission() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_d, root) = temp_dir();
+    let e = transfer_env(&root);
+    let chmod = |mode| {
+        std::fs::set_permissions(&root, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    chmod(0o555);
+    let r = upload(
+        &e.srv,
+        &format!("/api/upload?dir={}", qe(&root)),
+        "a.txt",
+        b"a",
+        &[],
+    )
+    .await;
+    chmod(0o755);
+    assert_eq!(r.status, 403, "{}", r.text());
+    assert_eq!(r.header("X-Error-Code"), apierr::CODE_PERMISSION);
+    assert!(!exists(format!("{root}/a.txt")));
+}
+
 #[tokio::test]
 async fn upload_ok_and_unique_path_kept() {
     let (_d, root) = temp_dir();

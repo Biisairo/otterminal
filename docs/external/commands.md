@@ -215,7 +215,7 @@ detach -h, --help        # 도움말
 download <path>
 ```
 
-OSC 777 `Download;<abs-path>` 시퀀스를 출력해 브라우저가 `/api/download?path=<abs>` 로 실제 다운로드를 트리거합니다. 상대경로는 절대경로로 바꿉니다. 폴더는 경로 끝에 `/` 를 붙여 보내고, 브라우저가 `/api/fs/download-dir` 에서 zip 으로 받습니다.
+OSC 777 `Download;<abs-path>` 시퀀스를 출력해 브라우저가 `/api/download?path=<abs>` 로 실제 다운로드를 트리거합니다. 상대경로는 절대경로로 바꿉니다. 폴더는 경로 끝에 `/` 를 붙여 보내고, 서버가 `/api/download` 에서 zip 으로 줍니다.
 
 명령은 보내기 전에 경로를 확인합니다. 파일이 없거나 읽을 권한이 없으면 이유를 stderr 에 쓰고 rc=1 로 끝납니다. 인자가 없으면 사용법을 stderr 에 쓰고 rc=1, `-h`·`--help` 는 사용법을 쓰고 rc=0 입니다.
 

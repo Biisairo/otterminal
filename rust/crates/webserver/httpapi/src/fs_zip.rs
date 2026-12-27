@@ -730,11 +730,21 @@ impl Server {
         if !st.is_dir() {
             return fs_fail(FS_ERR_BAD_REQUEST, "디렉터리가 아니다");
         }
-        let roots = match self.zip_check(vec![target.clone()]).await {
-            Ok(v) => v,
-            Err(res) => return res,
+        self.zip_dir(slot, &target).await
+    }
+
+    pub(crate) async fn download_folder(&self, dir: &str) -> Response {
+        let Some(slot) = self.fs.zip.acquire() else {
+            return fs_fail(FS_ERR_BUSY, BUSY_MSG);
         };
-        zip_response(slot, &zip_download_name(&target), roots)
+        self.zip_dir(slot, dir).await
+    }
+
+    async fn zip_dir(&self, slot: Slot, dir: &str) -> Response {
+        match self.zip_check(vec![dir.to_owned()]).await {
+            Ok(roots) => zip_response(slot, &zip_download_name(dir), roots),
+            Err(res) => res,
+        }
     }
 
     /// GET /api/fs/download-many — 여러 경로를 zip 하나로 준다 (FR-EXD-3·4·7).
