@@ -172,9 +172,9 @@ Object.assign(GitBranches, {
     const d=(res&&res.data)||{};
     const st=d.status;
     if(!st) return false;
-    if(!((st.operation&&st.operation.kind)||(st.conflicts||[]).length)) return false;
+    if(!d.job||!(st.conflicts||[]).length) return false;
+    panel._note=null;
     panel.write.adopt(d);
-    panel.views.branchNote(GIT_BR_MERGE_CONFLICT_NOTE);
     panel.views.expandGroup('conflicts');
     panel.selection.openView('changes');
     return true;
@@ -451,8 +451,7 @@ Object.assign(GitBranches, {
   /**
    * FR-BMU-15b·15d: 실패를 **사유와 함께**, 그리고 **닿는 자리**에 말한다.
    *
-   * `panel.branchNote` 는 쓰지 않는다 — 그것이 그리는 `.git-partial-note` 는
-   * Changes 화면의 것이고, `delete-both` 를 누른 사람은 Branches 탭에 있다
+   * `.git-partial-note` 는 쓰지 않는다 — 그것은 Changes 화면의 것이고, `delete-both` 를 누른 사람은 Branches 탭에 있다
    * (실측). 파괴적 작업이 반쪽만 끝난 사실은 어느 탭에 있든 닿아야 한다.
    *
    * 사유는 `stderrTail` 의 **첫 `error:` 줄**이다. 마지막 줄은 대개

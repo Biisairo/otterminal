@@ -413,9 +413,6 @@ const GIT_BR_MERGE_UPTODATE=t('git.br_merge_uptodate');
 const GIT_BR_MERGE_INCOMING=t('git.br_merge_incoming');
 const GIT_BR_MERGE_DIVERGED=t('git.br_merge_diverged');
 const GIT_BR_MERGE_PREVIEW_FAIL=t('git.br_merge_preview_fail');
-// FR-GIT-255: 충돌은 실패가 아니라 **진행 중 상태다** (FR-GIT-251) — pull 이 쓰는
-// 경로 그대로 Changes 탭으로 보내고 충돌 그룹을 펼친다 (FR-GIT-111).
-const GIT_BR_MERGE_CONFLICT_NOTE=t('git.br_merge_conflict_note');
 
 // Rebase (FR-GIT-256). **파괴적이다** — action 이 서버 목록의 키이므로 단계 수를
 // 이쪽에서 정하지 않는다.

@@ -103,7 +103,8 @@ class GitRemoteView {
     const note=box.querySelector('.git-job-note');
     // F-9.4: 결과 미상은 성공도 실패도 아니다 — 중립 문구로 상태를 확인하라고 말한다.
     const unknown=!this.r._job&&!!this.r._done&&gitJobOutcome(this.r._done)==='unknown';
-    const msg=this.r._conflict?GIT_JOB_CONFLICT_NOTE:(unknown?GIT_JOB_UNKNOWN_NOTE:'');
+    const told=this.panel._note&&this.panel._note.conflict;
+    const msg=this.r._conflict?(told?'':GIT_JOB_CONFLICT_NOTE):(unknown?GIT_JOB_UNKNOWN_NOTE:'');
     note.textContent=msg;
     note.classList.toggle('vis',!!msg);
     const collapsed=this._logCollapsed();
@@ -115,9 +116,9 @@ class GitRemoteView {
   }
 
   /**
-   * FR-GIT-221: 성공으로 끝난 작업만 접는다.
+   * FR-GIT-221 · FR-UQF-116: 성공으로 끝났거나 충돌로 멈춘 작업은 접는다.
    *
-   * 진행 중이면 접지 않는다 — 출력이 진행 상황이다 (FR-GIT-103). 실패·취소·충돌도
+   * 진행 중이면 접지 않는다 — 출력이 진행 상황이다 (FR-GIT-103). 실패·취소도
    * 접지 않는다 — 사유·stderr tail·후속 선택지가 사용자가 그 화면을 보는 이유다.
    * 사용자가 바를 눌렀으면 그 뜻이 결과보다 앞선다.
    */
@@ -125,8 +126,8 @@ class GitRemoteView {
     if(this.r._logOpen!=null) return !this.r._logOpen;
     if(this.r._job||this.r._busy) return false;
     const d=this.r._done;
-    if(!d||this.r._err||this.r._conflict) return false;
-    return gitJobOutcome(d)==='ok';
+    if(!d||this.r._err) return false;
+    return this.r._conflict||gitJobOutcome(d)==='ok';
   }
 
   _state(){

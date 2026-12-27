@@ -25,9 +25,9 @@ class GitWrite extends GitPart {
    */
   afterCommitOp(res){
     if(res&&res.ok){this.p._note=null; this.adopt(res.data)}
-    // 실패도 status 를 싣고 온다 — `applyWriteFail` 이 그것을 반영하므로 충돌로
+    // 실패도 status 를 싣고 온다 — 두 갈래 모두 그것을 반영하므로 충돌로
     // 멈춘 cherry-pick 의 진행 중 상태가 Changes 탭에 그대로 나타난다.
-    else this.applyWriteFail(res||{});
+    else if(!GitBranches._conflicted(this.p,res)) this.applyWriteFail(res||{});
     if(this.p._historyView) this.p._historyView.reload();
     if(this.p._branchesView) this.p._branchesView.reload();
   }
@@ -49,6 +49,7 @@ class GitWrite extends GitPart {
    * 그 자리였다 (접수한 말 그대로다).
    */
   afterRefWrite(d){
+    this.p._note=null;
     this.adopt(d);
     // FR-OPT-4-9: 두 뷰가 refs 를 하나로 받는다.
     this.p.viewReload._inRefsRound(()=>{
@@ -159,7 +160,7 @@ class GitWrite extends GitPart {
     // REPO_FIX 01 §7.2: index.lock 에 막혔으면 그 lock 을 안내에 싣는다 — 버튼은
     // 이 응답에서만 선다. 파일이 이미 없으면(mtime 없음) 지울 것이 없다.
     const lock=(d.error==='index_locked'&&d.lock)?d.lock:null;
-    const msg=this.writeError(res)+(lock&&lock.mtimeUnixMs==null?' — '+GIT_LOCK_GONE:'');
+    const msg=(d.job?this.writeReason(res):this.writeError(res))+(lock&&lock.mtimeUnixMs==null?' — '+GIT_LOCK_GONE:'');
     this.p._note={msg,partial:!!d.partial,changed:d.changed||[],
       lock:(lock&&lock.mtimeUnixMs!=null)?lock:null,lockRepo:this.p.repo};
     if(d.status) this.adopt(d); else this.p.changes._paint();
@@ -396,7 +397,7 @@ class GitWrite extends GitPart {
       if(r.ok){this.p._note=null; this.adopt(r.data)}
       else if(op.kind&&n){
         const at=op.total>0?' ('+GIT_OP_AT.replace('%n',String(op.at||0)).replace('%t',String(op.total))+')':'';
-        this.p._note={msg:t('git.op_next_conflict',{at,n})}; this.adopt(r.data);
+        this.p._note={msg:t('git.op_next_conflict',{at,n}),conflict:true}; this.adopt(r.data);
       }else this.applyWriteFail(r);
     };
     const res=await this.postJob(GIT_API.operation,

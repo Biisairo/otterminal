@@ -1,7 +1,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use http_body_util::BodyExt;
 use otter_webserver_apierr as apierr;
+use otter_webserver_domain_git_core as core;
 use serde_json::{Value, json};
 
 use super::actions::{BranchRepo, gt_branch_repo, gt_git, jreq};
@@ -9,6 +11,7 @@ use super::harness::{q, qe};
 use super::wfake::job_done;
 use crate::GitServer;
 use crate::job::job_succeeded;
+use crate::reply::git_error;
 
 fn put(dir: &Path, name: &str, body: &str) {
     std::fs::write(dir.join(name), body).unwrap();
@@ -387,4 +390,15 @@ async fn push_head_without_remote_branch_or_remote() {
     assert_ne!(code, 200, "없는 원격을 읽었다");
     let (code, _) = push_head(&g, "&remote=ext%3A%3Aid&branch=main").await;
     assert_eq!(code, 400);
+}
+
+#[tokio::test]
+async fn git_errors_hide_the_userinfo_of_a_remote() {
+    let err = core::Error::new(
+        core::Kind::UnsafeArgument,
+        "fatal: unable to access 'https://u:sekrit@h/x.git/'",
+    );
+    let bytes = git_error(&err).into_body().collect().await.unwrap();
+    let body = String::from_utf8_lossy(&bytes.to_bytes()).into_owned();
+    assert!(!body.contains("sekrit") && body.contains("***@h"), "{body}");
 }

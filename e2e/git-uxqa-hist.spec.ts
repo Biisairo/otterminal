@@ -588,3 +588,81 @@ test.describe('FR-UQF-109 — 강제 push 의 확인창', () => {
     await expect(confirmBox(page).locator('.gc-go')).toBeEnabled();
   });
 });
+
+test.describe('FR-UQF-115·116 — 충돌의 안내', () => {
+  function clashing(tag: string) {
+    const repo = repoOnly(tag);
+    git(repo, 'checkout', '-q', '-b', 'feat');
+    commit(repo, 'f.txt', 'mine\n', 'my work');
+    git(repo, 'checkout', '-q', 'main');
+    commit(repo, 'f.txt', 'theirs\n', 'their work');
+    return repo;
+  }
+  const notes = (page: Page) => side(page).locator('.git-job-note.vis, .git-partial-note.vis').filter({ visible: true });
+  const conflictRow = (page: Page) => side(page).locator('.git-group[data-group="conflicts"] .git-file');
+  async function merge(page: Page) {
+    await page.evaluate(() => { void (window as any).GitBranches._run((window as any).app.gitPanel, '/api/git/branch/merge', { ref: 'feat', mode: '' }) });
+    await expect(conflictRow(page)).toHaveCount(1, { timeout: 20000 });
+  }
+
+  test('UQF-115: 터미널에서 병합을 그만두면 안내와 작업 칸이 걷힌다', async ({ page }) => {
+    const repo = clashing('115a');
+    await open(page, repo);
+    await merge(page);
+    await expect(notes(page)).toHaveCount(1);
+    await expect(notes(page)).toContainText('Continue');
+    git(repo, 'merge', '--abort');
+    await expect(conflictRow(page)).toHaveCount(0, { timeout: 20000 });
+    await expect(notes(page)).toHaveCount(0);
+    await expect(job(page)).toHaveCount(0);
+  });
+
+  test('UQF-115: 충돌을 모두 스테이지하면 남았다고 하지 않는다', async ({ page }) => {
+    const repo = clashing('115b');
+    await open(page, repo);
+    await merge(page);
+    put(repo, 'f.txt', 'both\n');
+    git(repo, 'add', 'f.txt');
+    await expect(conflictRow(page)).toHaveCount(0, { timeout: 20000 });
+    await expect(notes(page)).toHaveCount(0);
+    await expect(side(page).locator('.git-op-act[data-act="continue"]')).toBeEnabled();
+  });
+
+  test('UQF-116: 체리픽 충돌은 원문을 되풀이하지 않고 충돌 파일을 화면에 둔다', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    const repo = clashing('116');
+    const oid = git(repo, 'rev-parse', 'feat').trim();
+    await open(page, repo);
+    await page.evaluate((o) => { void (window as any).GitCommitOps._send((window as any).app.gitPanel, '/api/git/cherry-pick', { oid: o }) }, oid);
+    await expect(conflictRow(page)).toHaveCount(1, { timeout: 20000 });
+    await expect(notes(page)).toHaveCount(1);
+    await expect(side(page).getByText(/could not apply/).filter({ visible: true })).toHaveCount(0);
+    await expect(conflictRow(page)).toBeInViewport({ ratio: 1 });
+    await job(page).locator('.git-job-fold').click();
+    await expect(job(page).locator('.git-job-log')).toContainText('could not apply');
+  });
+});
+
+test('UQF-118: 앞섬과 뒤처짐이 함께 있어도 원격 단추가 사이드 안에 있다', async ({ page }) => {
+  const { repo } = diverged('118');
+  git(repo, 'fetch', '-q', 'origin');
+  await open(page, repo);
+  await expect(side(page).locator('.git-remote-n')).toHaveCount(2, { timeout: 20000 });
+  const over = await side(page).evaluate((s) => {
+    const right = s.getBoundingClientRect().right;
+    return [...s.querySelectorAll('.git-head-remote button')].filter((b) => b.getBoundingClientRect().right > right).length;
+  });
+  expect(over).toBe(0);
+  expect(await side(page).evaluate((s) => s.scrollWidth - s.clientWidth)).toBe(0);
+});
+
+test('UQF-119: 서브모듈 목록이 안쪽 커밋을 번번이 따라온다', async ({ page }) => {
+  const { repo, inner } = withSubmodule('119');
+  await open(page, repo, 'submodules');
+  const row = view(page, 'submodules').locator('.git-sub-row');
+  await expect(row).toHaveCount(1, { timeout: 20000 });
+  for (const n of ['one', 'two']) {
+    commit(inner, 'f.txt', n + '\n');
+    await expect(row).toContainText(git(inner, 'rev-parse', 'HEAD').trim().slice(0, 7), { timeout: 20000 });
+  }
+});

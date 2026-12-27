@@ -337,7 +337,7 @@ class GitRemote {
     // §6.3: 충돌로 멈춘 잡은 실패로 끝나되 쓰기 이후 status 가 진행 중 작업을
     // 말한다 — "충돌 — 해결 후 계속" 이고 출구는 Changes 의 진행 중 노트다.
     const rs=jb.result&&jb.result.status;
-    if((jb.exitCode||jb.err)&&rs&&rs.operation&&rs.operation.kind){
+    if((jb.exitCode||jb.err)&&rs&&(rs.conflicts||[]).length){
       this._conflict=true;
       this.panel.views.expandGroup('conflicts');
     }
@@ -393,7 +393,8 @@ class GitRemote {
 
   // 관측이 하나 올 때마다 `GitPanel._applyStatus` 가 부른다 (FR-RPT-8). 화면을
   // 그리는지와 무관하게 판정이 돌아야 한다.
-  notifyStatus(){
+  notifyStatus(settled){
+    if(this._conflict&&settled) this.dismiss();
     if(this._pending) this._checkConflict();
   }
 

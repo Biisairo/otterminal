@@ -211,10 +211,6 @@ class GitViews extends GitPart {
       (o.stale&&o.stale())?{ok:false,data:null,stale:true,status:res.status}:res);
   }
 
-  // FR-GIT-255: 머지·리베이스의 충돌은 실패가 아니라 진행 중 상태다 — 사유를
-  // Changes 탭 머리에 남기고 화면을 그리로 보낸다 (FR-GIT-111 과 같은 경로).
-  branchNote(msg){this.p._note={msg,partial:false,changed:[]};this.p.changes._paint()}
-
   // FR-GIT-249: 핀 목록이 바뀌었을 수 있다. 그것을 읽는 목록에만 넘긴다 — 판정을
   // 다시 그리기에 업지 않기 위한 통지 경로다 (FR-RPT-8, GitDialog.notify 와 같은 규약).
   notifyPins(){

@@ -213,7 +213,15 @@ class GitJobs {
   bind(el){this._el=el;this._each(v=>v.view.bind(el))}
   paint(el){this._el=el;this._each(v=>v.paint(el))}
   detachRepo(){this._owned.clear(); this._each(v=>v.detachRepo())}
-  notifyStatus(){this._each(v=>v.notifyStatus())}
+  notifyStatus(){
+    const s=this.panel.views.statusOf();
+    const settled=!!s&&!(s.conflicts||[]).length;
+    if(settled&&this.panel._note&&this.panel._note.conflict){
+      this.panel._note=null;
+      this.panel.changes._paint();
+    }
+    this._each(v=>v.notifyStatus(settled));
+  }
 }
 
 window.GitJobs=GitJobs;
