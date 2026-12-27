@@ -26,6 +26,7 @@ use crate::httperr::{BodyRead, http_err, read_body_http, write_json};
 use crate::req::Req;
 use crate::toolhub::ToolHub;
 use crate::tools_api::off_thread;
+use crate::usage::lock;
 
 /// 데몬에 넘긴 호출의 실패다. 데몬이 거절하면 `Rpc` 다.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +74,12 @@ impl AttentionSvc<'_> {
             Some(t) => Some(t.attention_ids()).filter(|v| !v.is_empty()),
             None => Some(Vec::new()),
         }
+    }
+
+    pub(crate) fn attention_reasons(&self) -> BTreeMap<String, String> {
+        self.t
+            .map(|t| t.attention_reasons().into_iter().collect())
+            .unwrap_or_default()
     }
 
     pub(crate) fn signal_attention(&self, tool_id: &str, reason: &str) {
@@ -244,6 +251,8 @@ fn ok() -> Response {
 struct ToolIds {
     #[serde(rename = "toolIds")]
     tool_ids: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    reasons: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -357,6 +366,7 @@ impl Server {
     pub(crate) async fn api_tools_attention(&self, _r: &mut Req) -> Response {
         write_json(&ToolIds {
             tool_ids: self.attention().attention_ids(),
+            reasons: self.attention().attention_reasons(),
         })
     }
 
@@ -494,6 +504,10 @@ impl Server {
                 failed: turn.failed,
             },
         );
+        if req.state == activity::ENDED && !req.gone {
+            self.watch_agent(&req.tool_id);
+            self.watch_session_exit(&req.tool_id);
+        }
         self.telegram_activity(req);
         None
     }
@@ -524,8 +538,6 @@ impl Server {
             self.tell_stalled_todo(tool_id);
         }
         if state == activity::ENDED {
-            self.watch_agent(tool_id);
-            self.watch_session_exit(tool_id);
             // ACTIVITY_STATE_SUBAGENT_SRS FR-ASV-12
             self.agents.sub_acts.drop_tool(tool_id);
             self.put_record::<()>(otter_shared_toolipc::RECORD_SUBAGENT_ACTS, tool_id, None);
@@ -558,12 +570,28 @@ impl Server {
 
     /// 배경 도구의 행들이다. GET 과 채널의 `background` 토픽이 함께 쓴다.
     pub(crate) async fn background_rows(&self) -> Vec<BackgroundEntry> {
-        match self.deps.tools.clone() {
-            Some(h) => off_thread(move || h.background_list())
-                .await
-                .unwrap_or_default(),
-            None => Vec::new(),
-        }
+        let Some(h) = self.deps.tools.clone() else {
+            return Vec::new();
+        };
+        let commands = lock(&self.agents.commands).clone();
+        off_thread(move || {
+            let mut rows = h.background_list();
+            let mut names: HashMap<String, String> = if rows.is_empty() {
+                HashMap::new()
+            } else {
+                h.list().into_iter().map(|t| (t.id, t.fg_name)).collect()
+            };
+            for r in &mut rows {
+                r.command = match commands.get(&r.tool_id) {
+                    Some(c) => c.clone(),
+                    None if h.at_prompt(&r.tool_id) => String::new(),
+                    None => names.remove(&r.tool_id).unwrap_or_default(),
+                };
+            }
+            rows
+        })
+        .await
+        .unwrap_or_default()
     }
 
     /// POST /api/tools/background/set (FR-BG-2/4/7). 모르는 도구는 404 다.

@@ -36,10 +36,6 @@ const TIP_ACT_AGENTS=t('tip.act_agents');
 const TIP_ACT_BG=t('tip.act_bg');
 const TIP_ACT_TODO=t('tip.act_todo');
 const TIP_RESUME_FORCE=t('tip.resume_force');
-// FR-TIP-1: 단축키 설정의 두 버튼. 키 조합과 `↺` 가 라벨이라 무엇을 하는지는
-// 툴팁만 말할 수 있다.
-const SHORTCUT_REBIND_TITLE=t('tip.shortcut_rebind');
-const SHORTCUT_RESET_TITLE=t('tip.shortcut_reset');
 // FR-TIP-4 (OPTIMIZE_REFACTOR_SRS FR-OPT-14-3): 요소를 만드는 자리에 적혀 있던 것들.
 const TIP_BACKUP_REVERT=t('tip.backup_revert');
 const TIP_ATTN_CLEAR_ALL=t('tip.attn_clear_all');

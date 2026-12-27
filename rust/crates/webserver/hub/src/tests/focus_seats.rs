@@ -146,3 +146,34 @@ async fn reply_seats_succession() {
     s.leave("t", &da).await;
     assert_eq!(crate::lock(&b.got).len(), n + 1);
 }
+
+#[test]
+fn focused_tab_is_the_place_of_the_browser_used_last() {
+    let f = FocusRegistry::new();
+    assert_eq!(f.focused_tab(), "");
+    f.set_place("a", "t1", true);
+    assert_eq!(f.focused_tab(), "", "구독이 없는 화면은 세지 않는다");
+    let a = f.attach("a");
+    assert_eq!(f.focused_tab(), "t1");
+    let b = f.attach("b");
+    f.set_place("b", "t2", false);
+    assert_eq!(f.focused_tab(), "t1", "포커스 없는 화면이 앞선다");
+    f.set_place("b", "t3", true);
+    assert_eq!(f.focused_tab(), "t3");
+    f.set_place("a", "t4", false);
+    assert_eq!(f.focused_tab(), "t3");
+    f.detach("b", b);
+    assert_eq!(
+        f.focused_tab(),
+        "t4",
+        "포커스를 잃은 뒤에 옮긴 자리도 따라간다"
+    );
+    f.set_place("a", "", true);
+    assert_eq!(f.focused_tab(), "");
+    f.set_place("a", "t5", true);
+    let again = f.attach("a");
+    f.detach("a", a);
+    assert_eq!(f.focused_tab(), "t5", "옛 구독의 종료가 자리를 지웠다");
+    f.detach("a", again);
+    assert_eq!(f.focused_tab(), "");
+}

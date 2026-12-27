@@ -273,3 +273,119 @@ fn resize_in_alt_screen_leaves_alt_without_history() {
     s.feed(b"\x1b[?1049l");
     assert!(s.history_len() > 0);
 }
+
+fn screen_texts(s: &Screen) -> Vec<String> {
+    (0..i32::from(s.size().1))
+        .map(|l| {
+            let row = s.row(l).unwrap();
+            let text: String = row
+                .cells
+                .iter()
+                .filter(|c| c.width != 0)
+                .map(|c| c.text.as_str())
+                .collect();
+            text.trim_end().to_string()
+        })
+        .collect()
+}
+
+fn all_lines(s: &Screen) -> String {
+    s.text(0)
+}
+
+#[test]
+fn growing_after_compact_fills_from_the_store() {
+    let mut s = Screen::new(20, 10, 1_000);
+    for i in 0..50 {
+        s.feed(format!("L{i:02}\r\n").as_bytes());
+    }
+    s.feed(b"$ ");
+    s.compact();
+    assert_eq!(s.history_len(), 0);
+    let before = all_lines(&s);
+    s.resize(20, 16);
+    let mut want: Vec<String> = (35..50).map(|i| format!("L{i}")).collect();
+    want.push("$".into());
+    assert_eq!(screen_texts(&s), want);
+    assert_eq!((s.cursor().row, s.cursor().col), (15, 2));
+    assert_eq!(s.store().end(), 35);
+    assert_eq!(all_lines(&s), before);
+    s.feed(b"ls\r\n");
+    assert_eq!(all_lines(&s), before.trim_end().to_string() + " ls\n");
+}
+
+#[test]
+fn growing_past_the_store_leaves_blank_rows_below() {
+    let mut s = Screen::new(20, 4, 1_000);
+    s.feed(b"a\r\nb\r\nc\r\nd\r\ne\r\nf");
+    s.compact();
+    s.resize(20, 9);
+    assert_eq!(screen_texts(&s), ["a", "b", "c", "d", "e", "f", "", "", ""]);
+    assert_eq!(s.cursor().row, 5);
+    assert!(s.store().is_empty());
+}
+
+#[test]
+fn growing_keeps_the_rows_when_the_cursor_is_not_at_the_bottom() {
+    let mut s = Screen::new(20, 4, 1_000);
+    s.feed(b"a\r\nb\r\nc\r\nd\r\ne\r\nf\x1b[2;1H");
+    s.compact();
+    s.resize(20, 6);
+    assert_eq!(screen_texts(&s), ["c", "d", "e", "f", "", ""]);
+    assert_eq!(s.cursor().row, 1);
+}
+
+#[test]
+fn part_of_a_wrapped_line_comes_back() {
+    let mut s = Screen::new(10, 3, 1_000);
+    s.feed(format!("{}\r\nx\r\ny\r\nz", "0123456789".repeat(4)).as_bytes());
+    s.compact();
+    s.resize(10, 5);
+    assert_eq!(
+        screen_texts(&s),
+        ["0123456789", "0123456789", "x", "y", "z"]
+    );
+    assert_eq!(s.history_len(), 2);
+    assert!(s.store().is_empty());
+    assert!(s.row(-1).unwrap().wrapped);
+}
+
+#[test]
+fn compact_does_not_change_what_a_resize_shows() {
+    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+    let mut next = |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    for round in 0..300 {
+        let (cols, rows) = (8 + next(30) as u16, 3 + next(12) as u16);
+        let mut out = String::new();
+        for i in 0..next(60) {
+            out.push_str(&format!("\x1b[3{}m{i}\x1b[0m", i % 8));
+            out.push_str(&"가a".repeat(next(20) as usize));
+            out.push_str("\r\n");
+        }
+        out.push_str("$ ");
+        let mut a = Screen::new(cols, rows, 1_000);
+        let mut b = Screen::new(cols, rows, 1_000);
+        a.feed(out.as_bytes());
+        b.feed(out.as_bytes());
+        b.compact();
+        let (c, r) = (cols + next(20) as u16, rows + next(20) as u16);
+        a.resize(c, r);
+        b.resize(c, r);
+        let why = format!("round {round} {cols}x{rows} -> {c}x{r}");
+        assert_eq!(screen_texts(&a), screen_texts(&b), "{why}");
+        assert_eq!(a.cursor(), b.cursor(), "{why}");
+        assert_eq!(all_lines(&a), all_lines(&b), "{why}");
+        for l in 0..i32::from(r) {
+            assert_eq!(
+                a.row(l).unwrap().wrapped,
+                b.row(l).unwrap().wrapped,
+                "{why} row {l}"
+            );
+        }
+    }
+}

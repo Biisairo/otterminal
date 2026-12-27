@@ -166,14 +166,17 @@ impl Server {
         };
         match off_thread(move || lsp.set_paths(req.paths)).await {
             Some(Ok(paths)) => write_json(&PathsBody { paths }),
-            Some(Err(e @ PathsError::NotAbsolute(_))) => write_tool_io_error_code(
-                StatusCode::BAD_REQUEST,
-                apierr::CODE_ABS_PATH_NEEDED,
-                &e.to_string(),
-            ),
             Some(Err(e)) => {
-                errorf!(None, "[lsp] 경로 표 저장 실패: {e}");
-                save_failed()
+                let code = match e {
+                    PathsError::NotAbsolute(_) => apierr::CODE_ABS_PATH_NEEDED,
+                    PathsError::NotFound(_) => apierr::CODE_NOT_FOUND,
+                    PathsError::NotExecutable(_) => apierr::CODE_PERMISSION,
+                    PathsError::Save(_) => {
+                        errorf!(None, "[lsp] 경로 표 저장 실패: {e}");
+                        return save_failed();
+                    }
+                };
+                write_tool_io_error_code(StatusCode::BAD_REQUEST, code, &e.to_string())
             }
             None => save_failed(),
         }

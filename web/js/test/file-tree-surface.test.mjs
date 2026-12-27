@@ -44,7 +44,7 @@ const PARTS = {
 };
 
 function surface(files) {
-  const ctx = load([...BASE, ...files], { expose: ['FileTree', 'FileTreeStore'] });
+  const ctx = load([...BASE, ...files], { expose: ['FileTree', 'FileTreeStore'], globals: { UIKit: { isMenuKey: () => false } } });
   const kind = (d) => (d.get || d.set ? (d.get ? 'get' : '') + (d.set ? 'set' : '') : typeof d.value);
   const P = ctx.FileTree.prototype;
   return {

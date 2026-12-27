@@ -372,7 +372,6 @@ fn save_rev_increment() {
     assert_eq!(m.labels()["10"], "W1.P1.T1");
     let entries = m.entries();
     assert_eq!(entries.len(), 3);
-    assert_eq!(entries.iter().filter(|e| e.is_active).count(), 1);
 }
 
 #[test]
@@ -816,14 +815,6 @@ fn build_index_empty() {
 }
 
 #[test]
-fn build_index_active() {
-    let data = r#"{"activeWindow":"s1","schemaVersion": 2, "windows":[{"id":"s1","name":"x","focusedPane":"r1","layout":{"type":"pane","id":"r1","activeTab":"t1","tabs":[{"id":"t1","name":"a","toolId":"1"}]}}]}"#;
-    let ix = parse::build_index(data.as_bytes()).unwrap();
-    assert_eq!(ix.entries.len(), 1);
-    assert!(ix.entries[0].is_active);
-}
-
-#[test]
 fn build_index_populates_uuid_fields() {
     let data = r#"{
 		"activeWindow":"550e8400-e29b-41d4-a716-446655440001",
@@ -851,7 +842,7 @@ fn build_index_populates_uuid_fields() {
             label: "W1.P1.T1".into(),
             window_name: "Main".into(),
             tab_name: "Shell".into(),
-            is_active: true,
+            auto_name: true,
             window_uuid: "550e8400-e29b-41d4-a716-446655440001".into(),
             pane_uuid: "550e8400-e29b-41d4-a716-446655440002".into(),
             tab_uuid: "550e8400-e29b-41d4-a716-446655440003".into(),
@@ -899,14 +890,6 @@ fn labels_use_w_prefix_and_old_s_label_is_rejected() {
     assert_eq!(l["12"], "W1.P2.T1");
     assert_eq!(m.resolve("W1.P2.T1").unwrap(), "12");
     assert!(m.resolve("S1.P2.T1").is_err());
-}
-
-#[test]
-fn build_index_reads_focused_pane_and_active_window() {
-    let m = mgr(live3(), MemPersister::with(SAMPLE_V2));
-    let active: Vec<_> = m.entries().into_iter().filter(|e| e.is_active).collect();
-    assert_eq!(active.len(), 1);
-    assert_eq!(active[0].tool_id, "10");
 }
 
 // type:"region" 은 더 이상 탭 보유자로 인식되지 않는다. "pane" 은 브라우저 값이다.
@@ -1017,7 +1000,7 @@ fn resolve_by_label() {
     }
     assert_eq!(
         m.resolve("W9.P9.T9").unwrap_err().to_string(),
-        "id 해석 실패: W9.P9.T9 (list_workspace 로 확인)"
+        "id 해석 실패: W9.P9.T9 (otterctl list-workspace 로 확인)"
     );
 }
 
@@ -1068,24 +1051,28 @@ fn resolve_strict_non_label_failures_unchanged() {
         (U_TOOL_ID, format!("toolId={U_TOOL_ID} 존재하지 않음")),
         (
             "550e8400-e29b-41d4-a716-4466554400ff",
-            "id 해석 실패: 550e8400-e29b-41d4-a716-4466554400ff (list_workspace 로 확인)".into(),
+            "id 해석 실패: 550e8400-e29b-41d4-a716-4466554400ff (otterctl list-workspace 로 확인)"
+                .into(),
         ),
-        ("nope", "id 해석 실패: nope (list_workspace 로 확인)".into()),
+        (
+            "nope",
+            "id 해석 실패: nope (otterctl list-workspace 로 확인)".into(),
+        ),
         (
             "4.1.1",
-            "id 해석 실패: 4.1.1 (list_workspace 로 확인)".into(),
+            "id 해석 실패: 4.1.1 (otterctl list-workspace 로 확인)".into(),
         ),
         (
             "W1.P1",
-            "id 해석 실패: W1.P1 (list_workspace 로 확인)".into(),
+            "id 해석 실패: W1.P1 (otterctl list-workspace 로 확인)".into(),
         ),
         (
             "W1.P1.T1x",
-            "id 해석 실패: W1.P1.T1x (list_workspace 로 확인)".into(),
+            "id 해석 실패: W1.P1.T1x (otterctl list-workspace 로 확인)".into(),
         ),
         (
             "W١.P1.T1",
-            "id 해석 실패: W١.P1.T1 (list_workspace 로 확인)".into(),
+            "id 해석 실패: W١.P1.T1 (otterctl list-workspace 로 확인)".into(),
         ),
     ] {
         let e = m.resolve_strict(input).unwrap_err();
@@ -1137,7 +1124,7 @@ fn coordinate_of_cases() {
         m.coordinate_of("ffffffff-ffff-7fff-bfff-ffffffffffff")
             .unwrap_err()
             .to_string(),
-        "id 해석 실패: ffffffff-ffff-7fff-bfff-ffffffffffff (list_workspace 로 확인)"
+        "id 해석 실패: ffffffff-ffff-7fff-bfff-ffffffffffff (otterctl list-workspace 로 확인)"
     );
     let m = manager_with_blob(&[], &blob_with_tool(LEGACY_ID));
     assert_eq!(

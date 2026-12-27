@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AGENTS, BASE, PANELS, controllers, load, plain } from './harness.mjs';
+import { AGENTS, BASE, PANELS, controllers, load, plain, SCREENS_LOADED } from './harness.mjs';
 
 /**
  * ACTIVITY_STATE_SUBAGENT_SRS 묶음 V — 서브에이전트 두 보기·사용량 줄 배치·Usage 구역.
@@ -40,16 +40,17 @@ function fillEn(k, p) {
 
 function loadActivity(globals = {}) {
   const local = memStore();
-  const ctx = load([...BASE, ...PANELS, 'core/helpers.js', ...AGENTS, 'core/claude-accounts-view.js', 'core/claude-accounts-controller.js', 'core/claude-maps.js'], {
+  const ctx = load([...BASE, ...PANELS, 'core/helpers.js', ...AGENTS, 'core/claude-accounts-controller.js', 'core/claude-maps.js', 'core/claude-accounts-view.js', 'core/claude-accounts-acts.js'], {
     expose: ['ACTIVITY_SECTIONS', 'ClaudeAccountsController'],
     globals: {
       App: class {},
+      Screens: SCREENS_LOADED,
       ACTIVITY_STATE: { ENDED: 'ended', WORKING: 'working', DONE: 'done', WAITING: 'waiting', IDLE: 'idle' },
       // REFACTOR3_FE_REST2_SRS FR-FR2-13·14: 시간 이름 (constants.js).
       MS_PER_SEC: 1000, LIMIT_STALE_MS: 10 * 60 * 1000,
       // FR-TIP-2: Activity 탭의 영어 툴팁 (constants-tips.js).
       TIP_ACT_AGENTS: 'Show running agents', TIP_ACT_BG: 'Show background tools', TIP_ACT_TODO: 'Show to-dos', TIP_ACT_CHATS: 'Show chat rooms',
-      AGENT_STATE_ICON: { working: 'dot', done: 'check', waiting: 'more-horizontal', idle: 'circle' },
+      AGENT_STATE_FAILED: 'failed', AGENT_STATE_ICON: { working: 'dot', done: 'check', waiting: 'more-horizontal', idle: 'circle' },
       AGENT_STATE_LABEL: { working: '작업 중' },
       PrefStore: { local },
       STORE_KEYS: { agentsGroupFold: 'agentsGroupFold', agentsSubView: 'agentsSubView' },
@@ -129,6 +130,7 @@ function stubPanelApp(ctx, subagents) {
   app.agents._agentOrderSync = () => ['t1'];
   app.tool.life.findToolLocation = () => ({ win: { id: 'w1' }, tab: { name: 'tab' } });
   app.attn.attnHas = () => false;
+  app.mobile.nav.mAttnRows = () => [];
   app.agents.agentsRender = () => {};
   return app;
 }

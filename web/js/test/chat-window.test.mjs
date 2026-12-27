@@ -14,7 +14,7 @@ import { CONSTANTS, BASE, CHAT, GIT, HELPERS, LAYOUT, SCREENS_LOADED, controller
  */
 function world() {
   const ctx = load([...BASE, 'core/pref-store.js', 'core/i18n.js', 'i18n/ko.js', ...CONSTANTS, 'core/server-meta.js', ...HELPERS, ...CHAT, ...LAYOUT, ...GIT], {
-    globals: { App: function App() {}, Screens: SCREENS_LOADED, ErrorLog: { push() {} }, crypto: { randomUUID: (() => { let n = 0; return () => 'id' + (++n) })() } },
+    globals: { App: function App() {}, Screens: SCREENS_LOADED, TIMERS: { frame() {} }, ErrorLog: { push() {} }, crypto: { randomUUID: (() => { let n = 0; return () => 'id' + (++n) })() } },
   });
   const a = controllers(ctx, new ctx.App());
   a.editor.isEditorWin = (s) => !!(s && s.type === 'editor');

@@ -15,7 +15,7 @@ import { load, plain } from './harness.mjs';
  * 유일한 검사였다. 여기가 그 자리를 대신하고, e2e 에는 연결 확인 1건만 남았다.
  */
 const ctx = load(['core/hunk-coords.js']);
-const { gitHunkScan, gitHunkRangeForChange, gitHunkRangeForLines,
+const { gitHunkScan, gitHunkRangeForChange, gitHunkPickForLines,
   gitHunkCoordsForChange, gitHunkAt, gitHunkBlockAt, gitHunkSpanAt } = ctx;
 
 /** `git diff` 본문 한 벌. 문맥 1 · 삭제 1 · 추가 2 · 문맥 1. */
@@ -68,31 +68,6 @@ test('rangeForChange: `\\ No newline` 은 앞 줄을 골랐을 때만 따라온�
     '앞 줄을 골랐는데 표식이 빠졌다 — 없는 줄에 대한 표식이 남는다');
 });
 
-test('rangeForLines: 수정 짝은 함께 간다 (FR-DHB-33)', () => {
-  // 새 줄 11 하나만 골랐다. 그 짝인 삭제 줄(본문 2)이 함께 와야 한다 — 사용자가
-  // 고른 것은 "이 줄을 이렇게 바꾼다" 이지 "이 줄을 더한다" 가 아니다.
-  assert.deepEqual(plain(gitHunkRangeForLines(HUNK, 11, 11)), [2, 4]);
-});
-
-test('rangeForLines: 문맥 줄이 블록을 가른다', () => {
-  const h = {
-    newStart: 1, oldStart: 1,
-    lines: ['+a', ' ctx', '+b'],   // 새 1 / 문맥 2 / 새 3
-  };
-  assert.deepEqual(plain(gitHunkRangeForLines(h, 1, 1)), [1, 1]);
-  assert.deepEqual(plain(gitHunkRangeForLines(h, 3, 3)), [3, 3]);
-  assert.deepEqual(plain(gitHunkRangeForLines(h, 1, 3)), [1, 3], '두 블록에 걸치면 사이의 문맥도 범위다');
-});
-
-test('rangeForLines: 삭제만 있는 블록은 새 쪽 선택으로 닿을 수 없다 (FR-DHB-35)', () => {
-  const h = { newStart: 5, oldStart: 5, lines: [' ctx', '-gone', ' ctx2'] };
-  assert.equal(gitHunkRangeForLines(h, 5, 6), null);
-});
-
-test('rangeForLines: 거꾸로 고른 범위도 같게 읽는다', () => {
-  assert.deepEqual(plain(gitHunkRangeForLines(HUNK, 12, 11)), plain(gitHunkRangeForLines(HUNK, 11, 12)));
-});
-
 // base one..eight 의 2번·7번 줄을 고친 덩어리. git 은 U3 문맥으로 이것을 하나로 만든다
 // — "한 조각 안의 두 변경" 을 재는 자리다 (옛 `git-hunk.spec.ts` 묶음 S 의 같은 자료).
 const PAIR = {
@@ -100,17 +75,37 @@ const PAIR = {
   lines: [' one', '-two', '+TWO', ' three', ' four', ' five', ' six', '-seven', '+SEVEN', ' eight'],
 };
 
-test('rangeForLines: 한 조각 안의 두 변경 — 짝이 함께 가고, 문맥만 고르면 null', () => {
-  assert.deepEqual(plain(gitHunkRangeForLines(PAIR, 2, 2)), [2, 3]);
-  assert.deepEqual(plain(gitHunkRangeForLines(PAIR, 7, 7)), [8, 9]);
-  assert.deepEqual(plain(gitHunkRangeForLines(PAIR, 2, 7)), [2, 9]);
-  assert.equal(gitHunkRangeForLines(PAIR, 4, 6), null, '문맥만 골랐는데 사상이 섰다');
+const picks = (h, s, e) => plain(gitHunkPickForLines(h, s, e))?.lines ?? null;
+
+test('pickForLines: 이어진 새 줄 넷에서 고른 하나만 나간다 (FR-UQF-69)', () => {
+  const h = { oldStart: 10, newStart: 10, lines: [' a', '+AAA', '+BBB', '+CCC', '+DDD', ' z'] };
+  assert.deepEqual(plain(gitHunkPickForLines(h, 12, 12)), { lines: [3], rows: [{ line: 12, text: 'BBB' }] });
+  assert.deepEqual(picks(h, 12, 13), [3, 4]);
+  assert.deepEqual(picks(h, 1, 99), [2, 3, 4, 5]);
 });
 
-test('rangeForLines: `\\ No newline` 표식은 앞 줄과 함께 간다', () => {
+test('pickForLines: 교체는 차례로 짝지은 옛 줄만 함께 간다 (FR-UQF-70)', () => {
+  const h = { oldStart: 1, newStart: 1, lines: ['-a', '-b', '-c', '+A', '+B', '+C', '+D'] };
+  assert.deepEqual(picks(h, 2, 2), [2, 5]);
+  assert.deepEqual(picks(h, 4, 4), [7], '짝이 없는 새 줄은 혼자 간다');
+});
+
+test('pickForLines: 블록의 새 줄을 모두 고르면 짝 없는 옛 줄도 간다', () => {
+  const h = { oldStart: 1, newStart: 1, lines: ['-a', '-b', '+A', ' z'] };
+  assert.deepEqual(picks(h, 1, 1), [1, 2, 3]);
+});
+
+test('pickForLines: 거꾸로 고른 범위도 같고, 바뀐 줄이 없으면 null 이다', () => {
+  assert.deepEqual(picks(HUNK, 12, 11), [2, 3, 4]);
+  assert.equal(picks(PAIR, 4, 6), null);
+  assert.equal(picks({ newStart: 5, oldStart: 5, lines: [' ctx', '-gone', ' ctx2'] }, 5, 6), null, '삭제뿐인 블록 (FR-DHB-35)');
+  assert.deepEqual(picks(PAIR, 2, 7), [2, 3, 8, 9]);
+});
+
+test('pickForLines: `\\ No newline` 표식은 줄로 세지 않는다', () => {
   const h = { index: 0, oldStart: 1, oldLines: 2, newStart: 1, newLines: 2,
     lines: [' a', '-b', '\\ No newline at end of file', '+B', '\\ No newline at end of file'] };
-  assert.deepEqual(plain(gitHunkRangeForLines(h, 2, 2)), [2, 5]);
+  assert.deepEqual(picks(h, 2, 2), [2, 4]);
 });
 
 test('coordsForChange: 좁히지 못하면 wide — 덩어리 전체를 가리킨다', () => {

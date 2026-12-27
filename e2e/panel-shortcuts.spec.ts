@@ -19,7 +19,7 @@ test.describe('진입점 단축키', () => {
       // `const` 선언이라 window 의 속성이 아니다 — 전역 어휘 환경에서 이름으로 닿는다.
       const d = SHORTCUT_DEFAULTS as Record<string, string>;
       const byKey: Record<string, string[]> = {};
-      for (const [action, key] of Object.entries(d)) (byKey[key] ||= []).push(action);
+      for (const [action, key] of Object.entries(d)) if (key) (byKey[key] ||= []).push(action);
       return {
         dupes: Object.entries(byKey).filter(([, a]) => a.length > 1),
         bg: d.bgToggle,

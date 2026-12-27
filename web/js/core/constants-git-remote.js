@@ -29,7 +29,7 @@ const GIT_ACTION=Object.freeze({
   tagPush:'git.tag.push',tagDeleteRemote:'git.tag.delete_remote',
   write:'git.write',commit:'git.commit',lockRemove:'git.lock.remove',
   worktreeCreate:'git.worktree.create',worktreeRemove:'git.worktree.remove',
-  submoduleUpdate:'git.submodule.update',stashCreate:'git.stash.create',stage:'git.stage',
+  submoduleUpdate:'git.submodule.update',stashCreate:'git.stash.create',stage:'git.stage',discard:'git.discard',
   stashNew:'git.stash.new',uncommittedReset:'git.uncommitted.reset',uncommittedClean:'git.uncommitted.clean',
   commitCherryPick:'git.commit.cherry_pick',commitRevert:'git.commit.revert',
   commitReset:'git.commit.reset',commitDrop:'git.commit.drop',
@@ -65,6 +65,7 @@ const GIT_REMOTE_MORE='ellipsis';
 const GIT_REMOTE_MORE_TITLE=t('tip.git_remote_more');
 // FR-TIP-2: 이 둘은 **툴팁 전용**이다 — 꺼진 버튼의 사유를 title 로만 알린다
 // (FR-GIT-101). 화면에 글자로 서는 자리가 없으므로 영어로 옮긴다.
+const GIT_WHY_NO_REMOTE='no_remote';
 const GIT_REMOTE_WHY_NO_STATUS='Repository status has not been read yet';
 // FR-GIT-101: 진행 중에는 같은 리포의 다른 원격 버튼도 막는다. 사유 없이 꺼진
 // 버튼은 사용자가 해소할 수 없다.
@@ -78,6 +79,8 @@ function gitJobLineCap(){const p=GitConfirm.cached();return p?p.jobLineCap:0}
 const GIT_JOB_RUNNING=t('git.job_running');
 const GIT_JOB_OK=t('git.job_ok');
 const GIT_JOB_FAIL=t('git.job_fail');
+const GIT_JOB_CONFLICT=t('git.job_conflict');
+const GIT_ACT_COMMIT_JOB='commit';
 // REPO_FIX 05 F-9.4: 끝났지만 결과를 모른다(보관 기간이 지났다).
 const GIT_JOB_UNKNOWN=t('git.job_unknown');
 const GIT_JOB_UNKNOWN_NOTE=t('git.job_unknown_note');
@@ -102,6 +105,7 @@ const GIT_JOB_AUTH_COPY=t('git.act.job_auth_copy');
 // FR-GIT-105: 선택지는 **서버가 준 순서 그대로** 그린다. 순서가 곧 우선순위이고
 // force 는 마지막이며 강조하지 않는다.
 const GIT_JOB_REJECT_NOTE=t('git.job_reject_note');
+const GIT_JOB_DIVERGED_NOTE=t('git.job_diverged_note');
 // K-f: 선택지의 목록·순서·할 일은 서버가 준다(잡의 `fixes`). 라벨은 id 로 고르고, 문구가
 // 없으면 id 그대로 보인다.
 function gitJobFixLabel(id){
@@ -132,7 +136,7 @@ const GIT_REMOTE_DIALOGS={
   ]},
   pull:{title:t('git.remote_dialogs.pull.title'),run:'Pull',fields:[
     {key:'mode',type:'radio',label:t('git.remote_dialogs.pull.mode'),opts:[
-      {v:'',label:t('git.remote_dialogs.pull.mode_default')},
+      {v:'merge',label:'merge (--no-rebase)'},
       {v:'rebase',label:'rebase (--rebase)'},
       {v:'ff-only',label:t('git.remote_dialogs.pull.mode_ff_only')},
       {v:'no-ff',label:t('git.remote_dialogs.pull.mode_no_ff')},
@@ -249,6 +253,7 @@ const GIT_WT_NAME_PH=t('git.wt_name_ph');
 const GIT_WT_REF_PH=t('git.wt_ref_ph');
 const GIT_WT_OPT_NEWBRANCH=t('git.wt_opt_newbranch');
 const GIT_WT_CREATED=t('git.wt_created');
+const GIT_NOTE_CREATED='created';
 const GIT_WT_PINNED=t('git.wt_pinned');
 const GIT_WT_PIN_FAIL=t('git.wt_pin_fail');
 const GIT_WT_UNPINNED=t('git.wt_unpinned');

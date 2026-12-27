@@ -1,5 +1,6 @@
 //! 커밋과 커밋 하나를 대상으로 하는 동작 (FR-GIT-77·82·263~266).
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use otter_gocompat::strconv::quote;
@@ -10,7 +11,8 @@ use crate::error::{Error, WriteKind, exec, exec_write};
 
 /// 메시지는 stdin 이다 (FR-GIT-77).
 const COMMIT_FILE_STDIN: &str = "--file=-";
-const COMMIT_CLEANUP: &str = "--cleanup=strip";
+const CLEANUP_WHITESPACE: &str = "--cleanup=whitespace";
+const CLEANUP_STRIP: &str = "--cleanup=strip";
 
 /// 커밋을 되돌릴 수 있는 창이다 (FR-GIT-83, O7).
 pub const UNDO_TTL: Duration = Duration::from_secs(5);
@@ -26,11 +28,17 @@ pub struct CommitOpts {
     pub sign_off: bool,
     pub no_verify: bool,
     pub all: bool,
+    pub template_comments: bool,
 }
 
-/// `git commit --file=- --cleanup=strip [--amend] [--signoff] [--no-verify] [-a]`
+/// `git commit --file=- --cleanup=<whitespace|strip> [--amend] [--signoff] [--no-verify] [-a]`
 pub fn commit_spec(o: &CommitOpts) -> WriteSpec {
-    let mut argv = argv(&["commit", COMMIT_FILE_STDIN, COMMIT_CLEANUP]);
+    let cleanup = if o.template_comments {
+        CLEANUP_STRIP
+    } else {
+        CLEANUP_WHITESPACE
+    };
+    let mut argv = argv(&["commit", COMMIT_FILE_STDIN, cleanup]);
     for (on, flag) in [
         (o.amend, "--amend"),
         (o.sign_off, "--signoff"),
@@ -48,18 +56,29 @@ pub fn commit_spec(o: &CommitOpts) -> WriteSpec {
     }
 }
 
-/// `git reset --soft HEAD@{1}` (FR-GIT-82).
-pub async fn undo_last(s: &Service, ctx: &Ctx, repo: &str) -> Result<Output, Error> {
-    exec_write(
-        s,
-        ctx,
-        repo,
-        spec(argv(&["reset", "--soft", UNDO_REV]), false),
-    )
-    .await
+/// `git reset --soft HEAD@{1}` (FR-GIT-82). 저장소의 첫 커밋이면 돌아갈 커밋이 없어 HEAD 를
+/// 지운다. 어느 쪽이든 index 는 그대로다.
+pub async fn undo_last(s: &Service, ctx: &Ctx, repo: &str, first: bool) -> Result<Output, Error> {
+    let args = if first {
+        argv(&["update-ref", "-d", "HEAD"])
+    } else {
+        argv(&["reset", "--soft", UNDO_REV])
+    };
+    exec_write(s, ctx, repo, spec(args, false)).await
 }
 
-/// git 의 `--cleanup=strip` 과 같은 정규화다 (REPO_FIX 01 §7.7).
+pub fn has_template_comments(msg: &str, template: &str, comment_prefix: &str) -> bool {
+    if comment_prefix.is_empty() {
+        return false;
+    }
+    let guide: HashSet<&str> = template
+        .lines()
+        .filter(|l| l.starts_with(comment_prefix))
+        .collect();
+    msg.lines().any(|l| guide.contains(l))
+}
+
+/// git 의 `--cleanup=strip` 과 같은 정규화다 (REPO_FIX 01 §7.7). 접두가 비면 `whitespace` 와 같다.
 pub fn normalize_commit_message(msg: &str, comment_prefix: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
     let mut blank = false;

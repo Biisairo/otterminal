@@ -28,7 +28,23 @@ Object.assign(LspClient.prototype, {
   // 패널이 열릴 때마다 읽는다 — 방송 없음, 상태는 관측이다 (FR-LSP-47).
   async _lspPathsLoad(){
     const r=await apiGet(LSP_PATHS_API);
-    this._lspPathMap=(r.ok&&r.data&&r.data.paths)||{};
+    this._lspPathMap=(r.ok&&r.data&&r.data.paths)||null;
+    return !!this._lspPathMap;
+  },
+
+  _lspPathState(s,value){
+    if(!this._lspPathMap) return {text:t('editor.lsp_path_load_fail'),bad:true};
+    if(!value) return {text:'',bad:false};
+    const why={'not-found':t('editor.lsp_path_gone'),'not-executable':t('editor.lsp_path_noexec')}[s.configProblem];
+    if(why) return {text:t('editor.lsp_path_unused',{why}),bad:true};
+    return {text:s.origin==='config'?t('editor.lsp_path_used'):'',bad:false};
+  },
+
+  _lspPathRefusal(r){
+    const code=r.headers&&r.headers.get('X-Error-Code');
+    if(code==='not_found') return t('editor.lsp_path_gone');
+    if(code==='permission_denied') return t('editor.lsp_path_noexec');
+    return apiErrText(r,t('editor.lsp_path_save_fail'));
   },
 
   // 팩 한 줄 아래의 서버별 경로 칸. 키는 `팩/서버` 다.
@@ -36,11 +52,15 @@ Object.assign(LspClient.prototype, {
     const map=this._lspPathMap||{};
     return '<div class="lsp-paths">'+srvs.map(s=>{
       const key=(s.pack||pack)+'/'+s.id;
+      const st=this._lspPathState(s,map[key]);
+      const stId='lsp-ps-'+key;
       return '<div class="lsp-pathrow" data-key="'+escHtml(key)+'">'+
         '<span class="lsp-pathid">'+escHtml(s.id)+'</span>'+
-        '<input class="ui-input lsp-pathin" spellcheck="false" placeholder="'+escHtml(LSP_PATH_PH)+'" aria-label="'+escHtml(s.id+' '+LSP_PATH_PH)+'" value="'+escHtml(map[key]||'')+'">'+
+        '<input class="ui-input lsp-pathin" spellcheck="false" placeholder="'+escHtml(LSP_PATH_PH)+'" aria-label="'+escHtml(s.id+' '+LSP_PATH_PH)+'"'+
+          ' aria-describedby="'+escHtml(stId)+'" value="'+escHtml(map[key]||'')+'">'+
         '<button class="ui-btn ui-btn-sm lsp-pathsave" title="'+escHtml(LSP_PATH_SAVE_TITLE)+'">'+escHtml(LSP_PATH_SAVE)+'</button>'+
         '<button class="ui-btn ui-btn-sm lsp-pathclear" title="'+escHtml(LSP_PATH_CLEAR_TITLE)+'">'+escHtml(LSP_PATH_CLEAR)+'</button>'+
+        '<span class="lsp-pathstate'+(st.bad?' ds-warn':'')+'" id="'+escHtml(stId)+'" role="status">'+escHtml(st.text)+'</span>'+
       '</div>';
     }).join('')+'</div>';
   },
@@ -53,20 +73,24 @@ Object.assign(LspClient.prototype, {
     }
   },
 
-  // 표 전체를 보낸다(PUT 은 전체 교체). 성공하면 상태를 다시 읽어 "어디서 찾았는지"
-  // 를 갱신하고, 실패하면 서버 사유를 그 행의 안내 자리에 둔다.
+  // 표 전체를 보낸다(PUT 은 전체 교체). 그래서 보내기 전에 표를 다시 읽고, 읽지 못하면 보내지 않는다. 성공하면 상태를 다시 읽어 "어디서 찾았는지"
+  // 를 갱신하고, 거절되면 그 칸을 표시하고 까닭을 칸 아래에 둔다.
   async _lspPathPut(row,value){
     const key=row.dataset.key;
-    const next=Object.assign({},this._lspPathMap||{});
+    if(!await this._lspPathsLoad()){ this._lspPathBad(row,t('editor.lsp_path_load_fail')); return }
+    const next=Object.assign({},this._lspPathMap);
     if(value) next[key]=value; else delete next[key];
     const r=await apiPut(LSP_PATHS_API,{paths:next});
-    const msg=row.closest('.lsp-row')&&row.closest('.lsp-row').querySelector('.lsp-msg');
-    if(!r.ok){
-      if(msg) msg.textContent=(r.data&&r.data.error)||LSP_STATUS_FAIL;
-      return;
-    }
+    if(!r.ok){ this._lspPathBad(row,this._lspPathRefusal(r)); return }
     this._lspPathMap=(r.data&&r.data.paths)||next;
     this._lspStatusInvalidate();
     await this._lspRefresh();
+  },
+
+  _lspPathBad(row,why){
+    const st=row.querySelector('.lsp-pathstate');
+    st.textContent=why;
+    st.classList.add('ds-warn');
+    settingsBad(row.querySelector('.lsp-pathin'),true);
   },
 });

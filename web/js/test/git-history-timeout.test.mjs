@@ -35,7 +35,7 @@ function history(fetch) {
       GitHistory: function GitHistory() {},
       GIT_API: { log: '/api/git/log' },
       GIT_STATUS_FETCH_TIMEOUT_MS: TIMEOUT_MS,
-      GIT_HIST_LOAD_FAIL: 'fail',
+      GIT_HIST_LOAD_FAIL: 'fail', GIT_HIST_FILTERS: [],
       GitConfirm: { policy: async () => null },
       gitLogLimit: () => undefined,
     },

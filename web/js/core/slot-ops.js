@@ -283,6 +283,22 @@ class SlotOps extends Controller {
     this.app.slot._slotsPersist();
   }
 
+  _slotSeats(sid){
+    if(!this.app._slots) return null;
+    const {windows,focused}=this.app._slots;
+    return {at:windows.flatMap((id,i)=>id===sid?[i]:[]),focused};
+  }
+
+  _slotReseat(sid,seats){
+    if(!this.app._slots) return;
+    const {windows}=this.app._slots;
+    const free=((seats&&seats.at)||[]).filter(i=>i<windows.length&&!windows[i]);
+    if(!free.length){ this._slotOnSwitch(sid); return }
+    for(const i of free){ windows[i]=sid; this.app.slot._slotTabsSeed(i) }
+    this.app._slots.focused=free.includes(seats.focused)?seats.focused:free[0];
+    this.app.slot._slotsPersist();
+  }
+
   // ── 경계 넘침 (FR-WSL-40~46) ──
 
   // `paneNavigate` 가 창 안에서 갈 pane 을 찾지 못했을 때 부른다. 넘어갈 곳이

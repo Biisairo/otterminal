@@ -90,7 +90,7 @@ const ISSUES = {
     mixins: 47,
   },
   '9b': {
-    ctl: ['core/attn-controller.js', 'core/attn-center.js', 'core/attn-center-view.js', 'core/attn-claim.js', 'core/attn-next.js', 'core/claude-accounts-controller.js',
+    ctl: ['core/attn-controller.js', 'core/attn-center.js', 'core/attn-center-view.js', 'core/attn-claim.js', 'core/attn-next.js', 'core/claude-accounts-controller.js', 'core/claude-accounts-acts.js',
       'core/claude-maps.js', 'core/statusbar-controller.js', 'core/statusbar-enc.js'],
     gone: ['core/app-attn.js', 'core/app-attn-center.js', 'core/app-attn-claim.js', 'core/app-claude-accounts.js',
       'core/app-claude-accounts-map.js', 'core/app-statusbar.js', 'core/app-statusbar-enc.js'],
@@ -386,7 +386,7 @@ const DELEGATES_9B = {
 
 function load9b(globals = {}) {
   return load([...BASE, 'core/state-registry.js', 'core/attn-controller.js', 'core/attn-center.js', 'core/attn-claim.js', 'core/attn-next.js', 'core/constants-attnpulse.js', 'core/attn-pulse.js',
-    'core/claude-accounts-controller.js', 'core/claude-maps.js', 'core/statusbar-controller.js', 'core/statusbar-enc.js'], {
+    'core/claude-accounts-controller.js', 'core/claude-accounts-acts.js', 'core/claude-maps.js', 'core/statusbar-controller.js', 'core/statusbar-enc.js'], {
     expose: [...CLASSES_9B, 'AttnPulse', 'Controller', 'Component'],
     globals: {
       App: function App() {}, Screens: SCREENS_LOADED, TIMERS: { disposeOwner() {} }, t: (k) => k, tn: (k) => k,
@@ -529,18 +529,18 @@ const CLASSES_9C = ['ChatController', 'ChatWindow', 'ChatHuman', 'ChatViews', 'A
   'MobileController', 'MobileNav', 'MobileSheets'];
 
 const DELEGATES_9C = {
-  chat: ['_chatRestore', '_onChatChanged', '_onChatMessage', 'chatUnreadTotal', '_chatItems', '_addChatTab'],
+  chat: ['_chatRestore', '_chatResume', '_onChatChanged', '_onChatMessage', 'chatUnreadTotal', '_chatItems', '_addChatTab'],
   'chat.window': ['chatWindowOpen', '_chatNormalize', '_chatRepaint', 'chatPanelRender'],
   'chat.views': ['chatViewEl', '_chatViewsPaint'],
   agents: ['_onToolActivity', '_activityRestore', 'agentsToggle', 'setAgentsPanelOpen', 'agentsPanelOpen', '_agentsPanelShown',
     'reorderAgents', '_pruneAgentOrder', '_agentOrderSync', 'agentsRender', '_agWindowItems', '_agFolded'],
   'agents.sub': ['_onToolSubagentActivity'],
-  'agents.list': ['actPanel', '_actTabSelect', 'actPanelOpen', '_actRefresh', '_actBgRows', '_actCellsEl', '_actUsageWinEl',
+  'agents.list': ['actPanel', '_actTabSelect', 'actPanelOpen', '_actRefresh', '_actBgRows', '_actCellsEl',
     ],
   mobile: ['applyMobileMode', '_toggleDrawer', 'mobileSideSlots', 'mobileOnSide', 'mobileShowPane', 'mobilePaneCount', 'initMobile',
     'initMobileKeybar', 'mTopPaint', '_mkbRender', '_scheduleFit', '_scheduleMobileFit', '_mobileVvApply', '_kbSuppressAll',
     'mkbRefresh'],
-  'mobile.nav': ['actSheetLeave', 'mobileActSync', 'mBarSync', 'mobileRepoSegSync'],
+  'mobile.nav': ['actSheetLeave', 'mobileActSync', 'mBarSync', 'mobileRepoSegSync', 'mAttnRows'],
   'mobile.sheets': ['mobileChromeSync', '_settingsMobileOnOpen'],
 };
 
@@ -937,6 +937,7 @@ test('TC-FEA-2(9f): 컨트롤러는 덮어쓰기 대상·계약 이름을 this.a
 test('TC-FEA-2(9f): 갈아 끼운 _onWorkspaceChanged·gitReposRefresh·render·softReload·_fgMap·_restore* 를 컨트롤러 경로가 부른다', async () => {
   let click = null;
   const ctx = load9f({
+    I18N: { title() {} },
     document: {
       getElementById: (id) => (id === 'reload-btn' ? { classList: { toggle() {} }, addEventListener: (t, fn) => { click = fn } } : null),
       querySelector: () => null,
@@ -1797,7 +1798,7 @@ test('TC-FEA-1(9k-2): 묶음 하나만 닿는 필드는 부품이 든다 — 클
   assert.deepEqual(plain(app.editor.file.edClipGet()), { root: '/r', paths: ['/r/a'], move: true });
   assert.equal(app.editor.file._edClip, app.editor.file.edClipGet());
   assert.equal('_edClip' in app, false);
-  assert.match(read('core/editor-search.js'), /this\._edPanelEl=p;/);
+  assert.match(read('core/editor-search-panel.js'), /this\._edPanelEl=p;/);
   assert.match(read('core/editor-file.js'), /this\.app\.editor\.open\._edReveal/);
   assert.match(read('core/editor-file.js'), /this\.app\.editor\.edFocusHandoff\(\)/);
 });

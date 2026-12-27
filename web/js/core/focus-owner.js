@@ -37,7 +37,8 @@ class FocusOwner extends Controller {
     const si=(slot==null)?this.app.slot.slotFocused():slot;
     const cid=this.app.slot._slotIdentity(si);
     const held=this.app._windowFocusOwner[windowId];
-    if(!take&&(!this.app._ownersKnown||(held&&held!==cid))){ this.applyFocusOverlay(); return }
+    const elsewhere=held&&held!==cid&&!(si===this.app.slot.slotFocused()&&this.app.slot._slotOwns(held));
+    if(!take&&(!this.app._ownersKnown||elsewhere)){ this.applyFocusOverlay(); return }
     let changed=false;
     // Release other windows this SLOT owns (one slot → one window).
     for(const sid of Object.keys(this.app._windowFocusOwner)){
@@ -96,6 +97,21 @@ class FocusOwner extends Controller {
   // client — this POST is fire-and-forget.
   _focusClaim(windowId,clientId){
     apiPost('/api/focus/claim',{clientId:clientId||this.app.clientId,windowId});
+  }
+
+  async reportPlace(again){
+    if(again) this._placeSent='';
+    if(this._placeBusy) return;
+    this._placeBusy=true;
+    await null;
+    for(;;){
+      const p=this.app.focus._navPlace();
+      const place=JSON.stringify({clientId:this.app.clientId,tabId:(p&&p.tab)||'',active:!!this.app.windowFocused});
+      if(place===this._placeSent) break;
+      this._placeSent=place;
+      await apiPost('/api/focus/place',place);
+    }
+    this._placeBusy=false;
   }
 
   // _focusRestore aligns local state with the server on SSE connect
@@ -161,6 +177,7 @@ class FocusOwner extends Controller {
       // 따로 해제되므로, 하나만 되찾으면 다른 칸이 영영 dim 된 채로 남는다.
       // (FR-UXB-24 가 그 규약을 포커스 복귀에도 세우면서 자리가 하나가 됐다.)
       if(this.app.windowFocused) this._focusReclaim();
+      this.reportPlace(true);
     }).catch(()=>{});
   }
 
@@ -200,15 +217,17 @@ class FocusOwner extends Controller {
       const slotEl=pn.closest?pn.closest('.slot'):null;
       const slot=slotEl?(parseInt(slotEl.dataset.slot,10)||0):0;
       const mine=this.app.slot._slotIdentity(slot);
-      let dim=false;
+      let dim=false,here=false;
       for(const tabEl of pn.querySelectorAll('.pn-tab[data-toolid]')){
         const sid=this._toolWindowId(tabEl.dataset.toolid);
         if(!sid) continue;
         const owner=this.app._windowFocusOwner[sid];
-        if(owner&&owner!==mine&&!this.app.popout?.fromMain(owner)){dim=true;break}
+        if(owner&&owner!==mine&&!this.app.popout?.fromMain(owner)){dim=true;here=this.app.slot._slotOwns(owner);break}
       }
       if(pn.classList.contains('pn-dimmed')&&!dim) freed=true;
       pn.classList.toggle('pn-dimmed',dim);
+      const hint=dim&&pn.querySelector('.pn-dim-take .ui-btn-label');
+      if(hint) hint.textContent=here?OWNED_OTHER_SLOT_HINT:OWNED_ELSEWHERE_HINT;
     }
     return freed;
   }

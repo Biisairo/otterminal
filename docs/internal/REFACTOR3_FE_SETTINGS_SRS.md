@@ -32,7 +32,7 @@
 ### 1.3 범위 밖
 
 - 설정 블롭의 저장 파이프라인(`settings-sync.js` `saveSettings`·`_saveSettingsSoon`·`_saveSettingsNow`·`_settingsApply`·`_settingsBody`·키 집합 검사). `FormRow` 는 값의 읽기·쓰기를 `SETTINGS_ACCESS` 에 맡긴다.
-- 단축키 녹화(`ui/input-binding.js` 250행). 녹화는 입력 바인딩의 일이다.
+- 단축키 녹화(`ui/input-binding.js` 250행). 녹화는 입력 바인딩의 일이다. **개정(UX_QA_FIX_SRS FR-UQF-130·133·134)**: 입력 바인딩은 녹화 중인 키를 가로채 넘기기만 하고, 판정과 저장은 `ShortcutsSection.recordKey` 가 한다.
 - 모바일 설정 두 화면(`_settingsView`·상세 Esc 항목)과 검색(`_bindSettingsSearch`). `SettingsController` 가 부르되 섹션은 모바일·검색을 모른다.
 - 분석에서 드러난 결함(§6 「찾은 것」). 이 문서는 보이는 동작을 바꾸지 않는다.
 
@@ -51,7 +51,7 @@
 | ID | 요구 |
 |---|---|
 | FR-FES-1 | `SettingsSection extends View`: 생성자 `(app, tab)`, `adopt(#panel-<tab>)`. 훅: `init()`(한 번, 리스너는 `listen`·`own`), `onOpen()`(설정을 열 때), `onTab()`(그 탭을 고를 때), `paint()`(칠하기 한 자리). 섹션이 소유한 타이머·구독은 섹션이 주인이다(`after`·`every`·`on`) |
-| FR-FES-2 | `FormRow`: 선언 `{key, id, kind:'check'|'number'|'range'|'select', after?, commit?, zeroLabel?, preview?}`. `bind(section)` 이 리스너를 걸고, 읽기·쓰기는 `SETTINGS_ACCESS[key]` 의 get/set 을 쓰며, clamp 는 `clampSetting(key, v)` 한 자리다. `commit` 은 지금 행의 저장 방식(`check`: 즉시, `number`: 입력 중 `_saveSettingsSoon`·blur 에 clamp 표시와 `_saveSettingsNow`)을 기본으로 한다. `paint()` 는 지금 행의 칠하기와 같은 일을 한다(포커스 가드를 새로 더하지 않는다, INV-S2) |
+| FR-FES-2 | `FormRow`: 선언 `{key, id, kind:'check'|'number'|'range'|'select', after?, commit?, zeroLabel?, preview?}`. `bind(section)` 이 리스너를 걸고, 읽기·쓰기는 `SETTINGS_ACCESS[key]` 의 get/set 을 쓰며, clamp 는 `clampSetting(key, v)` 한 자리다. `commit` 은 지금 행의 저장 방식(`check`: 즉시, `number`: `change` 에 clamp 표시와 `_saveSettingsNow` — UX_QA_FIX_SRS FR-UQF-129·144 개정, 이전: 입력 중 `_saveSettingsSoon`)을 기본으로 한다. `confirm` 이 있으면 값을 바꾸기 전에 묻는다. `paint()` 는 지금 행의 칠하기와 같은 일을 한다(포커스 가드를 새로 더하지 않는다, INV-S2) |
 | FR-FES-3 | 8a 의 섹션은 행을 선언 배열로 갖고, 행마다 다른 뒤처리(편집기·탭 폭·fg 이름 다시 칠하기 등)는 `after` 로 준다. 지금 `_init*` 함수 가운데 행 하나만 배선하던 것은 지운다. 같은 적용 본문이 두 번 적힌 곳은 한 번으로 한다 |
 | FR-FES-4 | 8b·8d 의 특이 행(범위 슬라이더·statusbar 동적 목록·폴링 select·theme·shortcuts·keybar·presets·locale·backup)은 섹션 메서드로 옮기고, `FormRow` 로 억지로 맞추지 않는다 |
 | FR-FES-5 | 8c 의 서버 자원 섹션은 App 필드였던 패널 상태를 섹션 필드로 옮긴다. 설정 밖이 읽는 필드(`_edges` 등)는 옮기지 않는다. 섹션이 500줄을 넘으면(claude) 먼저 부품 클래스로 나눈다 |

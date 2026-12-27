@@ -1,6 +1,6 @@
 //! 주입 trait 의 가짜 (Go `fakes_test.go`·`sandbox_handlers_test.go`·`handlers_stats_test.go`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
@@ -34,6 +34,7 @@ pub(crate) struct FakeHub {
     pub(crate) bg: Mutex<Vec<BackgroundEntry>>,
     pub(crate) busy: Mutex<HashMap<String, bool>>,
     pub(crate) cwds: Mutex<HashMap<String, String>>,
+    pub(crate) prompts: Mutex<HashSet<String>>,
     /// 마지막 Create 의 인자 (cwd, cols, rows, place).
     pub(crate) last: Mutex<Option<(String, u16, u16, Placement)>>,
     pub(crate) created: AtomicUsize,
@@ -74,6 +75,7 @@ pub(crate) struct FakeHub {
     pub(crate) searches: Mutex<Vec<otter_shared_toolipc::SearchParams>>,
     pub(crate) search_hits: Mutex<Vec<otter_shared_toolipc::SearchHit>>,
     pub(crate) inputs: Mutex<Vec<(String, Vec<u8>)>>,
+    pub(crate) cleared: Mutex<Option<Result<bool, ToolError>>>,
     pub(crate) resizes: Mutex<Vec<(String, u16, u16)>>,
     /// 데몬이 hello 에서 말한 판 (Go `infoHub`).
     pub(crate) daemon: DaemonInfo,
@@ -155,6 +157,9 @@ impl ToolHub for FakeHub {
             text: format!("출력{mark}"),
             cut: false,
         })
+    }
+    fn clear_tool(&self, _: &str) -> Result<bool, ToolError> {
+        self.cleared.lock().unwrap().clone().unwrap()
     }
     fn history_tool(&self, id: &str, before: u64, count: usize) -> Result<ToolHistory, ToolError> {
         if !self.has(id) {
@@ -281,6 +286,9 @@ impl ToolHub for FakeHub {
     }
     fn shell_probe(&self, _: &str, _: Option<&[i64]>) -> ShellState {
         ShellState::Idle
+    }
+    fn at_prompt(&self, id: &str) -> bool {
+        self.prompts.lock().unwrap().contains(id)
     }
     fn delete(&self, id: &str) -> Result<(), ToolError> {
         self.deleted.lock().unwrap().push(id.to_owned());
@@ -428,6 +436,10 @@ impl SettingsStore for FakeSettings {
     }
     fn set(&self, blob: Vec<u8>) {
         *self.blob.lock().unwrap() = blob;
+    }
+    fn merge(&self, patch: serde_json::Map<String, serde_json::Value>) {
+        let mut b = self.blob.lock().unwrap();
+        *b = crate::settings::merge_blob(&b, patch);
     }
     fn save(&self) -> std::io::Result<()> {
         self.saves.fetch_add(1, Ordering::SeqCst);

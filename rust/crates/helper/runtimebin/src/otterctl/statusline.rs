@@ -15,8 +15,10 @@ use otter_shared_statusline::{self as statusline, Usage};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
+use crate::argparse::is_help_arg;
 use crate::budgets::SL_REPORT_BUDGET;
-use crate::ctx::{Ctx, Env};
+use crate::ctx::{Ctx, Env, outf};
+use crate::helptext::OTTERCTL_STATUSLINE_HELP;
 use crate::report::post_report;
 
 /// otterminal 자신의 statusLine 명령이다 — 하위 명령으로 고르면 재귀다.
@@ -141,7 +143,11 @@ fn read_all(ctx: &mut Ctx<'_>) -> Vec<u8> {
     raw
 }
 
-pub(crate) fn run_otterctl_statusline(ctx: &mut Ctx<'_>, _args: &[String]) -> i32 {
+pub(crate) fn run_otterctl_statusline(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
+    if args.iter().any(|a| is_help_arg(a)) {
+        outf!(ctx, "{OTTERCTL_STATUSLINE_HELP}");
+        return 0;
+    }
     let raw = read_all(ctx);
     let env = SlEnv::from(ctx.env);
     if !env.tool_id.is_empty()

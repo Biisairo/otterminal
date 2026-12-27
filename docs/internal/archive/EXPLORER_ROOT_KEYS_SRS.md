@@ -291,8 +291,11 @@ explorer 와 같다. 개정은 `M9_SRS` **FR-M9-23** 이 소유하고 근거는 
 | `Mod+V` | 붙여넣는다 | `doPasteInto(this._targetDir())` |
 | `F2` | 이름을 고친다 | `startRename(sel)` |
 | `ArrowDown` · `ArrowUp` | 선택을 **보이는 순서**로 옮긴다 | — |
-| `ArrowRight` | 닫힌 폴더를 펼친다 | `toggle(sel)` |
-| `ArrowLeft` | 열린 폴더를 접는다 | `toggle(sel)` |
+| `ArrowRight` | 닫힌 폴더를 펼친다. 열린 폴더면 첫 자식으로 간다 (2026-12-27, `FR-UQF-65`) | `toggle(sel)` · `_selChild` |
+| `ArrowLeft` | 열린 폴더를 접는다. 그 밖이면 부모로 간다 (2026-12-27, `FR-UQF-65`) | `toggle(sel)` · `_selParent` |
+| `Home` · `End` | 첫 행·마지막 행을 고른다 (2026-12-27, `FR-UQF-65`) | `_selEdge` |
+| 글자 | 그 글자로 시작하는 다음 행을 고른다 (2026-12-27, `FR-UQF-65`) | `_selByLetter` |
+| `Shift+ArrowDown` · `Shift+ArrowUp` | 앵커부터 범위를 넓히거나 좁힌다 (2026-12-27, `FR-UQF-65`) | `_selExtend` |
 | `Enter` | 파일이면 고정해 열고, 폴더면 토글한다 | `edPinTabFor` / `toggle` |
 
 `Backspace` 를 함께 받는 것은 macOS 의 삭제 관용이 그것이기 때문이다.

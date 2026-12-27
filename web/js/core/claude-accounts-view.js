@@ -2,15 +2,12 @@
  * Otterminal — Claude 다중 계정의 화면 값 (CLAUDE_ACCOUNTS_SRS FR-CAC-90~92 · FR-CAC-122).
  *
  * Activity 하단 묶음·팝오버·알림 줄이 그리는 값을 셈하는 순수 함수와 상수다. 그리는 일은
- * `ClaudeAccountsController`(`claude-accounts-controller.js`)가 한다 — REFACTOR3_FE_APPCTL_SRS 9b 에서 그 파일이
+ * `ClaudeAccountsController`(`claude-accounts-acts.js`)가 한다 — REFACTOR3_FE_APPCTL_SRS 9b 에서 그 파일이
  * 500줄을 넘지 않도록 갈랐다.
  *
- * 로드 순서 계약: `activity-list.js` 뒤 (`limitBarView`·`limitClock`·`limitCell` 을 부른다), `claude-accounts-controller.js` 앞.
+ * 로드 순서 계약: `activity-list.js` 뒤 (`limitResetText`·`limitClock`·`limitCell` 을 부른다), `claude-maps.js` 뒤 (`CLAUDE_ACCT_COLOR_RE` 를 쓴다).
  */
 
-/** FR-CAC-98: 서버가 주는 색 키. 밖의 값은 첫 색으로 그린다. */
-const CLAUDE_ACCT_COLOR_RE=/^acct-[1-8]$/;
-const CLAUDE_ACCT_COLOR_DEFAULT='acct-1';
 /** FR-CAC-111: 설정의 "기록" 이 띄우는 건수. */
 const CLAUDE_ACCT_HISTORY_LIMIT=50;
 
@@ -45,10 +42,13 @@ function claudeAcctResetClock(resetsAt){
   return new Date(ms).toDateString()===new Date(Date.now()).toDateString()?limitClock(ms):claudeAcctDay(ms);
 }
 
+/** FR-ASV-41: 창 블록 하나의 값. 남은 시간과 등급은 서버가 셈한 값만 쓴다 (D-ASV-10). */
 function claudeAcctBar(id,label,w){
-  const b=limitBarView(id,label,w.pct,w.resetsAt,w.resetsInSec,w.level);
-  if(b.reset&&w.resetsAt>0) b.reset+=' · '+claudeAcctResetClock(w.resetsAt);
-  return b;
+  const used=t('usage.used',{n:Math.round(w.pct)});
+  let reset=typeof w.resetsInSec==='number'?limitResetText(w.resetsInSec):'';
+  if(reset&&w.resetsAt>0) reset+=' · '+claudeAcctResetClock(w.resetsAt);
+  return {id,label,used,fill:Math.min(100,Math.max(0,w.pct)),level:w.level||'',reset,
+    title:[label,used,reset].filter(Boolean).join(' · ')};
 }
 
 /** FR-CAC-62: 확인 대화상자의 내용 — 채우는 창, 남은 횟수, 기한, 주간 한도 차감 여부. */
@@ -108,15 +108,17 @@ function claudeAcctView(a,pop,wide){
   let more=null;
   if(pop){
     const sp=w.spend;
+    const relogin=CLAUDE_ACCT_LOGIN_STATES.includes(u.status);
     more={
       status,
+      relogin:relogin?t('cacct.relogin_how'):'',
       scoped:(Array.isArray(w.scoped)?w.scoped:[]).map(s=>claudeAcctBar(a.id+':scoped:'+s.name,s.name,s)),
       pace:claudeAcctPace(u.pace&&u.pace.sevenDay),
       spend:sp?t('cacct.spend',{used:claudeAcctMoney(sp.used,sp.currency),limit:claudeAcctMoney(sp.limit,sp.currency)}):'',
       login:u.loginExpiresAt>0?{text:t('cacct.login_expires',{d:claudeAcctDate(u.loginExpiresAt*MS_PER_SEC)}),warn:!!u.loginExpiringSoon}:null,
       resets:claudeAcctResets(u.resets),
       resetsAge:u.resets&&u.resets.fetchedAt>0?t('cacct.age_min',{n:Math.max(1,Math.floor((Date.now()/MS_PER_SEC-u.resets.fetchedAt)/60))}):'',
-      resetsUnknown:!u.resets,
+      resetsUnknown:!u.resets&&!relogin,
       canSwitch:!a.active,
     };
   }
@@ -136,8 +138,9 @@ function claudeAcctView(a,pop,wide){
   };
 }
 
+const CLAUDE_ACCT_LOGIN_STATES=['relogin_required','no_credentials'];
 /** D-CAC-34: 카드 머리에 보이는 상태 — 사용자가 손써야 하는 것만. 나머지는 저절로 다시 시도한다. */
-const CLAUDE_ACCT_ACTION_STATES=['relogin_required','keychain_unavailable','no_credentials'];
+const CLAUDE_ACCT_ACTION_STATES=[...CLAUDE_ACCT_LOGIN_STATES,'keychain_unavailable'];
 
 /** FR-CAC-91: 오버레이와 패널·화면 가장자리 사이의 틈(px). */
 const CLAUDE_ACCT_POP_GAP=6;

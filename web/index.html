@@ -39,6 +39,7 @@
   <link rel="stylesheet" href="style-sidebar.css?v=__ASSETV__">
   <link rel="stylesheet" href="style-editor.css?v=__ASSETV__">
   <link rel="stylesheet" href="style-editor-tools.css?v=__ASSETV__">
+  <link rel="stylesheet" href="style-palette.css?v=__ASSETV__">
   <!-- PANEL_TEMPLATE_SRS: 패널 템플릿은 마지막에 읽힌다 — 패널마다의 규칙 위에 템플릿이 선다. -->
   <link rel="stylesheet" href="style-panel.css?v=__ASSETV__">
   <!-- SIDEBAR_COLLAPSE_SRS FR-SBC-5 / D-2: 폭과 접힘을 **같은 걸음**에서 읽는다.
@@ -93,7 +94,7 @@
   <symbol id="i-bookmark" viewBox="0 0 24 24"><path class="t" d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
-  <symbol id="i-command" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0 3-3"/></symbol>
+  <symbol id="i-command" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></symbol>
   <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
   <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
@@ -176,7 +177,7 @@
   <div id="drawer-backdrop"></div>
   <!-- PANEL_TEMPLATE_SRS FR-PNT-1·2·20: 패널 템플릿 — 머리(`ui-panel-head` = 탭 줄 + 끝 단추) · 몸통 · 바닥.
        Activity(`#agents-panel`)와 같은 골격이다. 모바일 시트는 `data-sheet` 쪽에서 들어온다. -->
-  <div id="sidebar" class="ui-scroll ui-panel" data-sheet="left">
+  <div id="sidebar" class="ui-scroll ui-panel" data-sheet="left" role="navigation" data-i18n-aria-label="html.list_panel" aria-label="List panel">
     <!-- REFACTOR3_FE_REST4_SRS FR-FR4-5 (D-FR4-6): 레일 표식 `data-rail` 을 첫 페인트 전에 세운다. 머리 스크립트가
          접힘(`html.sb-collapsed`)을 붙일 때 이 요소는 아직 없다. 이 시점에 `body.mobile` 은 없으므로 접힘이 곧 레일이다.
          이후는 `Panel.railSync` 한 자리가 맡는다. -->
@@ -240,7 +241,7 @@
        키로도 같은 일을 한다 (`sidebarToggle`, 기본 Ctrl+Shift+E). -->
   <div id="sb-handle" class="ui-resize-handle" title="Drag to resize — drag all the way in to collapse" data-i18n-title="html.sb_handle_title"></div>
   <div id="content">
-    <div id="topbar">
+    <div id="topbar" role="banner"><h1 class="sr-only" lang="en">Otterminal</h1>
       <!-- UX_AUDIT_FIX_SRS FR-UXF-91 (D-30): 모바일 연결 점. 칠하기는 mobile-controller.js `mTopPaint` 다 — 모바일 본체(`mobile` 묶음)가 선 뒤에만이다(PERF 3.4.12.8). -->
       <span class="m-conn-dot mobile-only" role="img" title="Disconnected" data-i18n-title="html.m_conn_dot_title" aria-label="Disconnected"></span>
       <span id="window-name"></span>
@@ -256,7 +257,7 @@
         <button class="mtbtn ui-btn ui-btn-icon ui-btn-ghost" id="m-pane-next" title="Focus the next pane" data-i18n-title="html.m_pane_next_title" aria-label="Focus the next pane"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
       </span>
       <span class="spacer"></span>
-      <button class="tbtn ui-btn" id="attn-badge" title="Tools waiting for your attention" data-i18n-title="html.attn_badge_title" aria-label="Tools waiting for your attention" style="display:none"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell"/></svg><span class="attn-count">0</span></button>
+      <button class="tbtn ui-btn" id="attn-badge" aria-haspopup="true" aria-expanded="false" title="Tools waiting for your attention" data-i18n-title="html.attn_badge_title" aria-label="Tools waiting for your attention" style="display:none"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell"/></svg><span class="attn-count">0</span></button>
       <!-- UIUX_OVERHAUL_SRS FR-CHR-10 (D-6): **분할은 여기 없다.** 그것은 이
            pane 을 쪼개므로 pane 탭줄의 고정 구에 산다 (FR-CHR-2). 상단바가 드는
            것은 **전역**에 관여하는 것뿐이다 — 슬롯 `±` 가 이 줄에 남는 이유도
@@ -279,20 +280,21 @@
         <button class="tbtn ui-btn ui-btn-icon ui-btn-sm nav-btn" id="nav-forward" data-i18n-title="html.nav_forward_title" data-i18n-shortcut="focusForward" aria-label="Go forward"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
       </span>
       <!-- UX_AUDIT_FIX_SRS FR-UXF-76 (D-26): 가운데는 지금 칸 수다. 이전: 글자 `칸`(en `Slot`). 칠하기는 renderer-chrome.js 다. -->
-      <span class="slot-ctl desktop-only" role="group" aria-label="Window slots">
+      <span class="slot-ctl desktop-only" role="group" data-i18n-aria-label="html.slot_ctl_name" aria-label="Window slots">
         <span class="slot-ctl-name" data-i18n="html.slot_ctl_name">Slots</span>
         <button class="tbtn ui-btn ui-btn-icon ui-btn-sm" id="slot-remove" data-i18n-title="html.slot_remove_title" data-i18n-shortcut="slotRemove" aria-label="Remove a window slot"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"/></svg></button>
         <span class="slot-ctl-label"></span>
         <button class="tbtn ui-btn ui-btn-icon ui-btn-sm" id="slot-add" data-i18n-title="html.slot_add_title" data-i18n-shortcut="slotAdd" aria-label="Add a window slot"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></button>
       </span>
     </div>
-    <div id="area"></div>
-    <div id="search-bar" class="search-bar" hidden>
+    <div id="conn-band" role="alert" hidden><span data-i18n="term.disconnected">Disconnected</span><button id="conn-retry" class="ui-btn ui-btn-sm" data-i18n="term.reconnect_now">Reconnect now</button></div>
+    <div id="area" role="main"></div>
+    <div id="search-bar" class="search-bar" role="search" hidden>
       <span class="search-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg></span>
       <!-- `UX-10`: placeholder 는 이름이 아니다 — 글자를 치는 순간 사라지고,
            스크린리더가 이름으로 읽는다는 보장도 없다. 같은 일을 하는
            `#m-search-btn` 과 **같은 이름**을 준다. -->
-      <input id="search-input" type="text" data-i18n-placeholder="html.search_placeholder" aria-label="Search in this terminal">
+      <input id="search-input" type="text" data-i18n-placeholder="html.search_placeholder" data-i18n-aria-label="html.search_placeholder" aria-label="Search in this terminal">
       <button id="search-prev" class="ui-btn ui-btn-icon ui-btn-sm" title="Previous match (Shift+Enter)" data-i18n-title="html.search_prev_title" aria-label="Previous match"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-up"/></svg></button>
       <button id="search-next" class="ui-btn ui-btn-icon ui-btn-sm" title="Next match (Enter)" data-i18n-title="html.search_next_title" aria-label="Next match"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-down"/></svg></button>
       <button id="search-case" class="ui-btn ui-btn-sm" title="Match case" data-i18n-title="html.search_case_title" data-i18n="html.search_case">Aa</button>
@@ -308,7 +310,7 @@
       <div id="search-older-list" class="search-older-list ui-scroll-sm" hidden></div>
       <button id="search-close" class="ui-btn ui-btn-icon ui-btn-sm ui-btn-ghost" title="Close (Esc)" data-i18n-title="html.search_close_title" aria-label="Close"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <div id="status-bar" class="status-bar">
+    <div id="status-bar" class="status-bar" role="contentinfo">
       <span id="sb-items"></span>
       <!-- UPDATE_NOTICE_SRS FR-UPD-9: 새 판이 있을 때만 보인다. 최신이거나
            확인에 실패했거나 꺼져 있으면 아무것도 보이지 않는다.
@@ -321,7 +323,7 @@
   <!-- PANEL_TEMPLATE_SRS FR-PNT-1~4: 메인 패널과 같은 골격. 머리(탭 줄 + 새로고침·접기)는 몸통 스크롤 밖이다.
        `ag-head` 는 끌어서 좌우 자리를 바꾸는 손잡이다 (PANEL_DOCK_SRS FR-PDK-30).
        `data-rail`: 첫 페인트의 레일 표식이다 — 처음에는 닫혀 있고 `body.mobile` 이 없다 (REFACTOR3_FE_REST4_SRS FR-FR4-5). -->
-  <div id="agents-panel" class="ui-panel" data-sheet="right" data-rail><div id="agents-head" class="ui-panel-head ag-head" draggable="true"></div><div id="agents-body" class="ui-scroll"></div><div id="agents-foot"></div></div>
+  <div id="agents-panel" class="ui-panel" data-sheet="right" role="complementary" data-i18n-aria-label="shortcut.agents_toggle" aria-label="Activity panel" data-rail><div id="agents-head" class="ui-panel-head ag-head" draggable="true"></div><div id="agents-body" class="ui-scroll"></div><div id="agents-foot"></div></div>
   <div id="mobile-keybar" class="mobile-only"></div>
 </div>
 
@@ -339,7 +341,7 @@
     </div>
     <!-- UX_AUDIT_FIX_SRS FR-UXF-40: 탭 이름은 카탈로그 말이다. 제품 이름(Telegram·Claude)만 영어다. -->
     <!-- UI_POLISH_SRS FR-UIP-23: 탭 이름과 그 탭의 항목 라벨로 탭 목록을 거른다. -->
-    <input type="search" class="ui-input modal-search" id="modal-search" data-i18n-placeholder="html.settings_search" placeholder="Search settings" aria-label="Search settings">
+    <input type="search" class="ui-input modal-search" id="modal-search" data-i18n-placeholder="html.settings_search" placeholder="Search settings" data-i18n-aria-label="html.settings_search" aria-label="Search settings">
     <div class="modal-tabs ui-scroll-sm">
       <!-- SETTINGS_TAB_ORDER_SRS FR-STO-1·5: 성격별 묶음. 묶음 이름은 데스크톱 세로 목록에서만 보이고
            접근성 트리 밖이다 — tablist 의 자식은 tab 뿐이다. -->
@@ -391,9 +393,9 @@
             </span>
           </div>
           <div class="tc-sliders" id="theme-color-sliders">
-            <label class="tc-axis"><span data-i18n="html.theme_color_h"></span><input type="range" class="tc-range" data-axis="h" min="0" max="360" step="1" aria-label="Hue"><output class="tc-val"></output></label>
-            <label class="tc-axis"><span data-i18n="html.theme_color_s"></span><input type="range" class="tc-range" data-axis="s" min="0" max="1" step="0.01" aria-label="Saturation"><output class="tc-val"></output></label>
-            <label class="tc-axis"><span data-i18n="html.theme_color_v"></span><input type="range" class="tc-range" data-axis="v" min="0" max="1" step="0.01" aria-label="Value"><output class="tc-val"></output></label>
+            <label class="tc-axis"><span data-i18n="html.theme_color_h"></span><input type="range" class="tc-range" data-axis="h" min="0" max="360" step="1" data-i18n-aria-label="html.theme_color_h" aria-label="Hue"><output class="tc-val"></output></label>
+            <label class="tc-axis"><span data-i18n="html.theme_color_s"></span><input type="range" class="tc-range" data-axis="s" min="0" max="1" step="0.01" data-i18n-aria-label="html.theme_color_s" aria-label="Saturation"><output class="tc-val"></output></label>
+            <label class="tc-axis"><span data-i18n="html.theme_color_v"></span><input type="range" class="tc-range" data-axis="v" min="0" max="1" step="0.01" data-i18n-aria-label="html.theme_color_v" aria-label="Value"><output class="tc-val"></output></label>
           </div>
         </div>
         <!-- SYSTEM_THEME_FOLLOW_SRS FR-STF-8: 추종 스위치. 이름은 `.ds-row` 구조에서 파생한다. -->
@@ -549,21 +551,21 @@
           <div class="ds-row">
             <span data-i18n="html.focus_edge"></span>
             <span class="ds-range">
-              <input type="range" id="ds-focusedge" min="0" max="10" step="1" title="How strong the edge indicator is — 0 turns it off" data-i18n-title="html.ds_focusedge_title">
+              <input type="range" id="ds-focusedge" min="0" max="10" step="1" title="How strong the edge indicator is — 0 turns it off" data-i18n-title="html.ds_focusedge_title" data-i18n-aria-label="html.focus_edge" aria-label="Mark unfocused windows">
               <b id="ds-focusedge-val"></b>
             </span>
           </div>
+          <div class="ds-hint" data-i18n="html.focus_edge_hint"></div>
           <!-- ALERT_MOBILE_CONTEXT_SRS FR-AED-8·11: 포커스 표시와 **같은 손잡이 하나**다 —
                0 이 곧 끔이고 기본은 5 (FR-UFE-10 의 D-4a 를 그대로 잇는다). -->
           <div class="ds-row">
             <span data-i18n="html.attn_edge"></span>
             <span class="ds-range">
-              <input type="range" id="ds-attnedge" min="0" max="10" step="1" title="How strong the alert edge pulse is — 0 turns it off" data-i18n-title="html.ds_attnedge_title">
+              <input type="range" id="ds-attnedge" min="0" max="10" step="1" title="How strong the alert edge pulse is — 0 turns it off" data-i18n-title="html.ds_attnedge_title" data-i18n-aria-label="html.attn_edge" aria-label="Attention edge pulse">
               <b id="ds-attnedge-val"></b>
             </span>
           </div>
           <div class="ds-hint" data-i18n="html.attn_edge_hint"></div>
-          <div class="ds-hint" data-i18n="html.focus_edge_hint"></div>
           <!-- OTTERMINAL_RENAME_SRS FR-FAV-1~3 -->
           <div class="ds-row">
             <span data-i18n="html.attn_favicon"></span>
@@ -686,6 +688,7 @@
             <input type="checkbox" class="ui-switch" id="attn-desktop">
           </div>
           <div class="ds-hint" data-i18n="html.notify_hint"></div>
+          <div class="ds-hint ds-warn" id="attn-denied" role="status" hidden></div>
           <div class="ds-row">
             <span data-i18n="html.notify_detail"></span>
             <input type="checkbox" class="ui-switch" id="attn-detail">
@@ -935,12 +938,13 @@
         <div class="display-settings">
           <div class="ds-row">
             <span data-i18n="html.bk_export"></span>
-            <button type="button" class="ds-toggle ui-btn" id="bk-export" title="Export settings and workspace to a file" data-i18n-title="html.bk_export_title" data-i18n="html.bk_export_btn"></button>
+            <button type="button" class="ds-toggle ui-btn" id="bk-export" title="Export settings to a file" data-i18n-title="html.bk_export_title" data-i18n="html.bk_export_btn"></button>
           </div>
           <div class="ds-hint" data-i18n="html.bk_export_hint"></div>
+          <div class="ds-hint" id="bk-left-out"></div>
           <div class="ds-row">
             <span data-i18n="html.bk_import"></span>
-            <button type="button" class="ds-toggle ui-btn" id="bk-import" title="Import settings and workspace from a file" data-i18n-title="html.bk_import_title" data-i18n="html.bk_import_btn"></button>
+            <button type="button" class="ds-toggle ui-btn" id="bk-import" title="Import settings from a file" data-i18n-title="html.bk_import_title" data-i18n="html.bk_import_btn"></button>
           </div>
           <div class="ds-hint" data-i18n-html="html.bk_import_hint"></div>
           <input type="file" id="bk-file" accept="application/json,.json" hidden>
@@ -968,7 +972,7 @@
           <div class="ds-sep"></div>
           <div class="ds-row">
             <span data-i18n="html.bk_reset"></span>
-            <button type="button" class="ds-toggle ui-btn bk-danger" id="bk-reset" title="Reset every setting in this window to its default" data-i18n-title="html.bk_reset_title" data-i18n="html.bk_reset_btn"></button>
+            <button type="button" class="ds-toggle ui-btn bk-danger" id="bk-reset" title="Reset the exported settings to their defaults" data-i18n-title="html.bk_reset_title" data-i18n="html.bk_reset_btn"></button>
           </div>
           <div class="ds-hint" data-i18n-html="html.bk_reset_hint"></div>
           <div class="bk-confirm" id="bk-reset-confirm" hidden>

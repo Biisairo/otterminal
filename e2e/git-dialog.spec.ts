@@ -113,7 +113,8 @@ async function hasSkeleton(page: Page, id: string) {
 
 test.describe('20단계 — 다이얼로그 공통 규약', () => {
   test('D1 (V59 / FR-GIT-171): 흡수한 다이얼로그가 같은 골격을 쓴다', async ({ page }) => {
-    const repo = copyFx('basic', 'd1');
+    const repo = copyFx('with-remote', 'd1');
+    writeFileSync(join(repo, 'dirty.txt'), 'x\n');
     await waitForInit(page);
     await openGit(page, repo);
 

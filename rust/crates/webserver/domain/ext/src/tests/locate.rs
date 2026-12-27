@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 use crate::locate::{
-    MISSING_NOT_FETCHED, MISSING_RUNTIME, MISSING_TOOL, ORIGIN_CONFIG, ORIGIN_MANAGED, ORIGIN_PATH,
-    managed_exe, plugin_dir, runtime_dir,
+    CONFIG_NOT_EXECUTABLE, CONFIG_NOT_FOUND, MISSING_NOT_FETCHED, MISSING_RUNTIME, MISSING_TOOL,
+    ORIGIN_CONFIG, ORIGIN_MANAGED, ORIGIN_PATH, managed_exe, plugin_dir, runtime_dir,
 };
 use crate::manifest::{MANIFEST_NAME, Server, current_target};
 use crate::service::Service;
@@ -235,6 +235,38 @@ fn locate_overrides_keyed_by_pack_server() {
         !l.locate(&b, &b.servers[0]).found,
         "다른 팩의 같은 서버 id 에 경로가 번졌다"
     );
+}
+
+#[test]
+fn locate_tells_why_a_configured_path_is_not_used() {
+    let (_d, root) = tmp();
+    let m = must_parse(GO_PACK);
+    let see = |p: &str| {
+        test_locator(
+            &root,
+            &[("gopls", "/p/gopls")],
+            &[("gopls/gopls", p)],
+            vec![],
+        )
+        .locate(&m, &m.servers[0])
+    };
+    let st = see(&filepath::join(&[root.as_str(), "gone"]));
+    assert_eq!(
+        (st.config_problem.as_str(), st.origin.as_str()),
+        (CONFIG_NOT_FOUND, ORIGIN_PATH)
+    );
+    let plain = filepath::join(&[root.as_str(), "plain.txt"]);
+    std::fs::write(&plain, "x").unwrap();
+    let st = see(&plain);
+    assert_eq!(
+        (st.config_problem.as_str(), st.exe.as_str()),
+        (CONFIG_NOT_EXECUTABLE, "/p/gopls")
+    );
+    let good = filepath::join(&[root.as_str(), &format!("mine{}", exe_suffix())]);
+    must_exec(&good);
+    let st = see(&good);
+    assert!(st.config_problem.is_empty() && st.origin == ORIGIN_CONFIG);
+    assert!(see("").config_problem.is_empty());
 }
 
 #[test]

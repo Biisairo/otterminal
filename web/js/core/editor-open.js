@@ -87,12 +87,12 @@ class EditorOpen extends Controller {
       // 것인 이유는 dirty·내용과 같다 — 두 칸이 같은 파일을 볼 때 한쪽이 저장하면
       // **양쪽의** 표식이 함께 새것이 되어야 다음 저장이 제 발에 걸리지 않는다.
       // REPO_FIX 03 §3A-5·3A-7: `gen` 은 디스크 내용을 문서에 넣을 때마다 +1,
-      // `savedDoc` 은 저장 시점 내용(dirty 판정의 기준, FR-CMR-16), `encoding`·`bom`·
+      // `savedDoc` 은 디스크의 내용(dirty 판정의 기준, FR-CMR-16), `encoding`·`bom`·
       // `decodable` 은 읽기가 준 판별이다. `loading`·`savePromise`·`saveQueued` 는
       // 겹친 로드·저장을 한 번으로 모은다.
       d={buf:null,bufSub:null,dirty:false,stamp:'',dd:null,views:new Set(),
         gen:0,savedDoc:null,encoding:'',bom:false,decodable:true,
-        loading:null,savePromise:null,saveQueued:null};
+        loading:null,savePromise:null,saveQueued:null,failed:null,ext:false,gone:false,readOnly:false,disk:null,diskTok:null};
       this.app._edDocs.set(filePath,d);
     }
     return d;
@@ -119,6 +119,11 @@ class EditorOpen extends Controller {
       return this.app.git.surfaces._gitViewDirty(this.app.editor.edRootOf(win),tab.gitView,false,tab.id);
     }
     return false;
+  }
+
+  tabGone(tab){
+    const d=tab&&tab.type===TAB_TYPE_EDITOR&&this.app._edDocs&&this.app._edDocs.get(tab.filePath);
+    return d&&d.gone?t('editor.tab_gone'):'';
   }
 
   // FR-SVS-55: 그 파일을 보는 칸이 하나도 남지 않으면 문서를 거둔다. 칸이 줄어도
@@ -199,10 +204,9 @@ class EditorOpen extends Controller {
   /**
    * FR-ELR-11~13·20: 지금 물어야 할 파일들.
    *
-   * 거르는 셋에는 각각 이유가 있다.
+   * 거르는 둘에는 각각 이유가 있다.
    *
-   *   `dirty`   물어도 할 일이 없다 (FR-EXC-3 — 편집본은 놔둔다)
-   *   `!buf`    넣을 자리가 없다 (로딩 중·이진·이미지·상한 초과)
+   *   `!buf`    넣을 자리가 없다 (로딩 중·이진·이미지·상한 초과). 못 연 문서(`failed`)는 묻는다
    *   `!stamp`  견줄 기준이 없다. 표식을 주지 않는 옛 서버에서 열린 문서다
    */
   _edLiveDocs(){
@@ -210,7 +214,7 @@ class EditorOpen extends Controller {
     const seen=this._edVisibleDocPaths();
     const out=[];
     for(const [path,d] of this.app._edDocs){
-      if(!d||d.dirty||!d.buf||!d.stamp) continue;
+      if(!d||(d.buf?!d.stamp:!d.failed)) continue;
       if(!seen.has(path)) continue;
       out.push(path);
     }
@@ -239,6 +243,7 @@ class EditorOpen extends Controller {
 
   // 물을 파일이 있으면 그 목록을 내고 busy 를 쥔다. 없으면 null.
   _edDocStampsBegin(){
+    if(this._edStampsBusy) this._edStampsAgain=true;
     if(this._edStampsOff||this._edStampsBusy) return null;
     const paths=this._edLiveDocs();
     if(!paths.length) return null;
@@ -248,6 +253,7 @@ class EditorOpen extends Controller {
 
   _edDocStampsEnd(paths,r){
     this._edStampsBusy=false;
+    if(this._edStampsAgain){this._edStampsAgain=false;this.edPollDocStamps()}
     // FR-ELR-15: 전송 실패는 판정이 아니다 — 다음 회차에 다시 묻는다.
     if(r.status===0) return;
     // 4xx 는 "이 서버로는 물을 수 없다" 는 답이다. 종단이 아예 없는 옛 서버도
@@ -260,14 +266,21 @@ class EditorOpen extends Controller {
     const st=r.data&&r.data.paths;
     if(!st||typeof st!=='object') return;
     for(const p of paths){
-      const now=st[p];
-      // FR-ELR-22: 응답에서 **빠진** 경로는 재읽기를 촉발하지 않는다. 빠짐은
-      // "없다·볼 수 없다" 이고, 밖에서 지워진 파일의 탭은 그대로 둔다
-      // (FR-EXC-10·10b).
-      if(typeof now!=='string') continue;
+      const now=st[p], has=typeof now==='string';
       const d=this.app._edDocs&&this.app._edDocs.get(p);
+      if(!d||d.savePromise) continue;
+      const doc=this.app.editor.doc;
+      if(!d.buf){
+        if(has&&d.failed&&(d.failed.status===404||d.failed.status===0)) doc.edDocRetry(d);
+        continue;
+      }
+      // FR-ELR-22: 응답에서 **빠진** 경로는 재읽기를 촉발하지 않는다. 빠짐은
+      // "없다·볼 수 없다" 이고, 밖에서 지워진 파일의 탭은 표시만 달고 그대로 둔다
+      // (FR-EXC-10·10b·10c).
+      doc.edDocMark(d,{gone:!has});
+      if(!has||!d.stamp||(d.disk?d.disk.headers.get(FILE_STAMP_HEADER):d.stamp)===now) continue;
       // 물은 시점과 답이 온 시점 사이에 사용자가 한 글자 칠 수 있다 (FR-ELR-23).
-      if(!d||d.dirty||!d.stamp||d.stamp===now) continue;
+      if(d.dirty){doc.edDocDiskSync(p);continue}
       // REPO_FIX 03 E-7.1: 뷰가 아니라 **문서**의 refresh — 첫 뷰가 무엇이든 소스가
       // 갱신되고 모든 뷰가 알림을 받는다. 시선은 칸마다 지켜진다 (FR-ELR-30).
       this.app.editor.doc.edDocRefresh(p);

@@ -3,11 +3,13 @@
 //! workspace.json 의 영속화(latest-wins 비동기 저장, 개정 번호, 세대 복구)와 식별자 해석이다.
 
 mod gocase;
+mod names;
 mod parse;
 mod recover;
 mod resolve;
 mod todotabs;
 
+pub use names::{DEFAULT_TAB_NAME, NAME_SOURCE_MANUAL, tab_display_name, tab_name_is_auto};
 pub use parse::{
     LAYOUT_TYPE_PANE, LAYOUT_TYPE_SPLIT, SCHEMA_VERSION, TabEntry, WindowInfo, WsGroup, WsLayout,
     WsState, WsTab, WsWindow, collect_panes, decode_state, referenced_tool_ids, short_code,

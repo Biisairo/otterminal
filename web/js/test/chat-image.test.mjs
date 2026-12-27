@@ -37,13 +37,15 @@ test('FR-CIM-34 원본 주소는 원 노드와 id 를 쿼리로 싣는다', () =
   assert.equal(ctx().chatImgSrc({ node: 'AB CD', id: 'ff00' }), '/api/chat/image?node=AB+CD&id=ff00');
 });
 
-test('FR-CIM-34 미리보기는 8 KiB 이하의 이미지 data URL 만 쓴다', () => {
+test('FR-CIM-34 미리보기는 512바이트 이하의 이미지 data URL 만 쓴다', () => {
   const c = ctx();
   assert.equal(c.chatImgThumbOk('data:image/webp;base64,AAAA'), true);
   assert.equal(c.chatImgThumbOk('data:image/png;base64,AAAA'), true);
   assert.equal(c.chatImgThumbOk('data:text/html;base64,AAAA'), false);
   assert.equal(c.chatImgThumbOk('data:image/svg+xml;base64,AAAA'), false);
   assert.equal(c.chatImgThumbOk('javascript:alert(1)'), false);
-  assert.equal(c.chatImgThumbOk('data:image/webp;base64,' + 'A'.repeat(8192)), false);
+  const url = (n) => 'data:image/png;base64,'.padEnd(n, 'A');
+  assert.equal(c.chatImgThumbOk(url(512)), true);
+  assert.equal(c.chatImgThumbOk(url(513)), false);
   assert.equal(c.chatImgThumbOk(undefined), false);
 });

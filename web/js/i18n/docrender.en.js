@@ -6,6 +6,7 @@
 I18N.register('en', {
   // ── docrender ──
   'docrender.fail': 'Could not render the document',
+  'docrender.gone': 'The file does not exist. It was deleted or renamed. It opens by itself when it comes back',
   'docrender.html_note': 'Preview — scripts in this document do not run',
   'docrender.loading': 'Rendering…',
   'docrender.no_lib': 'Could not load the renderer',

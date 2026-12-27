@@ -12,7 +12,7 @@ use otter_shared_updatecheck::Snapshot;
 use otter_shared_workspace::TabEntry;
 use otter_webserver_seam_toolaccess::{ClientToolResolver, Error as SeamError};
 
-use super::fakes::{FakeHub, FakeUpdates, FakeWork};
+use super::fakes::{FakeHub, FakeSettings, FakeUpdates, FakeWork};
 use super::support::*;
 use crate::req::Req;
 use crate::{Deps, Server};
@@ -177,7 +177,7 @@ async fn whoami_happy_path() {
             label: "W1.P1.T1".to_owned(),
             window_name: "Main".to_owned(),
             tab_name: "Shell".to_owned(),
-            is_active: true,
+            auto_name: true,
             window_uuid: "su1".to_owned(),
             pane_uuid: "ru1".to_owned(),
             tab_uuid: "tu1".to_owned(),
@@ -186,6 +186,8 @@ async fn whoami_happy_path() {
         who_am_i: Some(who.clone()),
         ..Deps::default()
     });
+    s.focus.attach("me");
+    s.focus.set_place("me", "tu1", true);
     let r = get(&s, "/api/whoami").await;
     assert_eq!(r.status, 200, "{}", r.body);
     // Go `map[string]any` 는 키의 바이트 순이다.
@@ -213,7 +215,7 @@ async fn whoami_resolve_fails() {
     assert_eq!(r.status, 404);
     assert_eq!(
         r.json()["error"],
-        "clientPID=999 가 어느 tool 에도 속하지 않음"
+        "clientPID=999 가 어느 tool 에도 속하지 않음 — otterminal 터미널 탭 안에서 부르세요"
     );
 }
 
@@ -273,6 +275,52 @@ async fn whoami_tool_id_query() {
     let r = get(&s, "/api/whoami?toolId=nope").await;
     assert_eq!(r.status, 404);
     assert_eq!(r.body, "{\"error\":\"tool not found: nope\"}\n");
+}
+
+#[tokio::test]
+async fn whoami_matches_the_list_row() {
+    let row = |tool: &str, tab: &str, name: &str, auto_name: bool| TabEntry {
+        tool_id: tool.to_owned(),
+        tab_uuid: tab.to_owned(),
+        tab_name: name.to_owned(),
+        auto_name,
+        ..TabEntry::default()
+    };
+    let hub = FakeHub::default();
+    for id in ["p1", "p2"] {
+        hub.tools.lock().unwrap().push(ToolInfo {
+            id: id.to_owned(),
+            pid: 77,
+            fg_name: "vim".to_owned(),
+            ..ToolInfo::default()
+        });
+    }
+    let settings = Arc::new(FakeSettings::default());
+    let (_d, s) = srv(Deps {
+        tools: Some(Arc::new(hub)),
+        work: Some(work_with(vec![
+            row("p1", "tu1", "Shell", true),
+            row("p2", "tu2", "내작업", false),
+        ])),
+        settings: Some(settings.clone()),
+        ..Deps::default()
+    });
+    s.focus.attach("me");
+    let place = r#"{"clientId":"me","tabId":"tu2","active":true}"#;
+    assert_eq!(post_json(&s, "/api/focus/place", place).await.status, 200);
+    let who = async |id: &str| {
+        let v = get(&s, &format!("/api/whoami?toolId={id}")).await.json();
+        (
+            v["shellPid"].as_i64().unwrap(),
+            v["tab"].as_str().unwrap().to_owned(),
+            v["focused"].as_bool().unwrap(),
+        )
+    };
+    assert_eq!(who("p1").await, (77, "vim".to_owned(), false));
+    assert_eq!(who("p2").await, (77, "내작업".to_owned(), true));
+    assert_eq!(get(&s, "/api/state").await.json()["focusedTab"], "tu2");
+    *settings.blob.lock().unwrap() = br#"{"fgTabNames":false}"#.to_vec();
+    assert_eq!(who("p1").await.1, "Shell");
 }
 
 #[test]

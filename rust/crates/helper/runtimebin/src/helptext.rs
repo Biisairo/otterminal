@@ -189,14 +189,16 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl move-tab|move-window|move-group --at <uuid> (--index N | --prev | --next | --before <uuid> | --after <uuid>) [--to <uuid>]
                                          # 순서 바꾸기. move-window 는 --ungroup 도 받는다
                                          # new-window --group <그룹> · new-tab --after <탭> | --index N
-  otterctl open-editor --at <uuid> [--name <이름>] <파일 절대경로>
+  otterctl open-editor --at <uuid> [--name <이름>] <파일 경로>
   otterctl open-url <url>   # 보고 있는 기기의 브라우저로 연다
-  otterctl list-workspace [--json]         # 열린 도구 목록 (uuid 포함, ▶=현재 포커스)
+  otterctl list-workspace [--json]         # 열린 도구 목록 (uuid 포함, ▶=사용자가 보고 있는 탭)
   otterctl who-am-i [--json]           # 현재 쉘이 속한 탭의 식별 정보
+  otterctl account <list|add|switch|usage|…>   # Claude 다중 계정 (상세: otterctl account --help)
   otterctl notify [label]              # 현재 도구에 주의 알림 (에이전트 hook 에서 호출)
   otterctl activity <agent>            # 현재 도구의 작업 상태 보고 (stdin hook JSON 파싱)
   otterctl agent-context               # 세션 상시 주입 컨텍스트 (에이전트 hook 에서 호출)
   otterctl ctx-hook <agent>            # 맥락 기준 migration 제안 (에이전트 hook 에서 호출)
+  otterctl statusline                  # Claude Code 의 statusLine 프록시 (Claude Code 가 부른다)
   otterctl chat-mcp                    # 노드 망 채팅 MCP 서버 (claude shim 이 주입)
   otterctl chat-wait                   # 예전 깨움 훅 (아무 일도 하지 않는다)
   otterctl prompt-link                 # 받은 글을 프롬프트로 넘기는 연결 (주입한 mod 가 띄움)
@@ -220,7 +222,8 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl edge notify <이름#번호|지문 앞자리>  # 바뀐 내 이름·포트·주소를 그 간선에 알린다
 
   레이아웃 명령은 구독 중인 브라우저가 없으면(delivered=0) exit 1 이다 — 아무것도
-  만들어지지 않았다. 생성 명령이 결과를 받지 못해도(timedOut) exit 1 이다.
+  만들어지지 않았다. 브라우저가 3초 안에 결과를 답하지 않거나(timedOut), 하지 못한 까닭을
+  답하거나(error), 닫기 전에 확인창을 띄워도(needsConfirm) exit 1 이다.
   응답의 execClientId 는 결과를 보내지 않은 지정 실행자(브라우저 신원)다.
 
   일을 나눠 여러 에이전트에게 맡길 때는 otterctl todo delegate 를 쓴다.
@@ -263,6 +266,114 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   샌드박스 컨테이너 안(OTTERMINAL_HOST=host.docker.internal)에서는
   /run/otterminal/server.addr, 없으면 OTTERMINAL_PORT 를 쓴다.
 "#;
+
+const NEW_WINDOW_HELP: &str = r#"otterctl new-window — 새 창 만들기
+
+사용법:
+  otterctl new-window [--name <이름>] [-n] [--cwd <경로>] [--group <그룹 uuid>]
+  otterctl new-window --sandbox <프로파일> [--workdir <경로>] [--name <이름>] [-n] [--group <그룹 uuid>]
+
+  --name <이름>         창 이름 (최대 64자).
+  --no-focus, -n        사용자의 포커스를 옮기지 않는다.
+  --cwd <경로>          첫 도구가 뜰 절대 경로. 생략하면 홈이다.
+  --group <그룹 uuid>   그 그룹의 끝에 만든다 (list-groups 의 uuid).
+  --sandbox <프로파일>  그 창의 도구를 컨테이너 안에서 돌린다 (scratch · dev).
+  --workdir <경로>      샌드박스 창의 작업 폴더. 컨테이너 안 /work 에 붙는다.
+
+새 창·칸·탭의 uuid 를 JSON 으로 낸다 (newWindows · newPanes · newTabs).
+"#;
+
+const NEW_TAB_HELP: &str = r#"otterctl new-tab — 새 탭 만들기
+
+사용법:
+  otterctl new-tab [--name <이름>] [-n] [--at <탭 uuid>] [--after <탭 uuid> | --index N]
+
+  --name <이름>     탭 이름 (최대 64자).
+  --no-focus, -n    사용자의 포커스를 옮기지 않는다.
+  --at <탭 uuid>    그 탭이 속한 칸에 연다. 생략하면 부르는 쪽이 아니라 포커스 칸이다.
+  --after <탭 uuid> 그 탭의 바로 뒤에 둔다.
+  --index N         칸 안의 자리 (1부터).
+
+폴더를 골라 열려면 new-window --cwd 를 쓴다. 새 탭의 uuid 를 JSON 으로 낸다 (newTabs).
+"#;
+
+const SPLIT_HELP: &str = r#"otterctl split-h / split-v — 칸 나누기 (가로 / 세로)
+
+사용법:
+  otterctl split-h [N] [--at <탭 uuid>] [-n]
+  otterctl split-v [N] [--at <탭 uuid>] [-n]
+
+  N                 나눌 칸 수 (2 이상, 기본 2). 칸에 들어가지 않는 수는 거절한다.
+  --at <탭 uuid>    그 탭이 속한 칸을 나눈다. 생략하면 포커스 칸이다.
+  --no-focus, -n    사용자의 포커스를 옮기지 않는다.
+
+새 칸·탭의 uuid 를 JSON 으로 낸다 (newPanes · newTabs).
+"#;
+
+const FOCUS_HELP: &str = r#"otterctl focus — 그 탭으로 포커스 옮기기
+
+사용법:
+  otterctl focus <탭 uuid>
+"#;
+
+const CLOSE_HELP: &str = r#"otterctl close-tab / close-window — 탭 / 창 닫기
+
+사용법:
+  otterctl close-tab [--at <탭 uuid>] [--force | --background] [-n]
+  otterctl close-window [--at <탭 uuid>] [--force | --background] [-n]
+
+  --at <탭 uuid>    그 탭(또는 그 탭이 속한 창). 생략하면 포커스 탭과 그 창이다.
+  --force           실행 중이어도 묻지 않고 닫는다.
+  --background      도구를 백그라운드에 남기고 탭만 지운다.
+  --no-focus, -n    사용자의 포커스를 옮기지 않는다.
+
+실행 중인 것이 있는데 답을 주지 않으면 브라우저가 확인창을 띄우고 1 로 끝난다.
+"#;
+
+const RENAME_HELP: &str = r#"otterctl rename-tab / rename-window — 이름 바꾸기
+
+사용법:
+  otterctl rename-tab --at <탭 uuid> <이름>
+  otterctl rename-tab --at <탭 uuid> --auto     # 자동 이름(전경 프로세스)으로 되돌린다
+  otterctl rename-window --at <탭 uuid> <이름>  # 그 탭이 속한 창
+
+이름은 최대 64자이고 --name <이름> 으로도 줄 수 있다. 포커스는 옮기지 않는다.
+"#;
+
+const STEP_HELP: &str = r#"otterctl window-next / window-prev · tab-next / tab-prev · tool-up / tool-down / tool-left / tool-right
+— 이웃한 창 · 탭 · 칸으로 포커스 옮기기
+
+사용법:
+  otterctl <명령> [--at <탭 uuid>]
+
+  --at <탭 uuid>    그 탭에서 시작한다. 생략하면 지금 포커스에서 시작한다.
+"#;
+
+pub(crate) const OTTERCTL_SEND_HELP: &str = r#"otterctl send — action 을 그대로 보내기
+
+사용법:
+  otterctl send <action> [json-args]
+
+  예: otterctl send splitH '{"count":2}'
+"#;
+
+pub(crate) const OTTERCTL_STATUSLINE_HELP: &str = r#"otterctl statusline — Claude Code 의 statusLine 프록시
+
+stdin 의 JSON 에서 사용량을 읽어 서버에 남기고, 원래 등록된 statusLine 명령에 같은 입력을 넘긴다.
+사람이 직접 실행하는 명령이 아니다.
+"#;
+
+pub(crate) fn layout_help(cmd: &str) -> &'static str {
+    match cmd {
+        "new-window" => NEW_WINDOW_HELP,
+        "new-tab" => NEW_TAB_HELP,
+        "split-h" | "split-v" => SPLIT_HELP,
+        "focus" => FOCUS_HELP,
+        "close-tab" | "close-window" => CLOSE_HELP,
+        "rename-tab" | "rename-window" => RENAME_HELP,
+        _ => STEP_HELP,
+    }
+}
 
 /// `otterctlListWorkspaceHelp` (otterctl_listworkspace.go)
 pub(crate) const OTTERCTL_LIST_WORKSPACE_HELP: &str = r#"otterctl list-workspace — 열린 도구 목록 조회
@@ -434,8 +545,9 @@ claude 의 글은 남겨 두고 "전달 보류" 로 알린다. 그 밖의
 pub(crate) const OTTERCTL_OPEN_EDITOR_HELP: &str = r#"otterctl open-editor — 편집기 탭 열기
 
 사용법:
-  otterctl open-editor --at <uuid> [--name <이름>] <파일 절대경로>
+  otterctl open-editor --at <uuid> [--name <이름>] <파일 경로>
 
+  <파일 경로>  상대 경로는 부른 폴더 기준이다. 없는 파일과 폴더는 열지 않는다.
   --at <uuid>   편집기 탭을 추가할 대상 분할 칸 (필수).
   --name <이름> 탭 표시 이름. 생략 시 파일명.
 "#;
@@ -452,8 +564,13 @@ pub(crate) const OTTERCTL_WHO_AM_I_HELP: &str = r#"otterctl who-am-i — 현재 
 
 /// `editHelp` (edit.go)
 pub(crate) const EDIT_HELP: &str = r#"사용법:
-  edit <path>        편집기 탭으로 파일 열기
-  edit -h, --help    이 도움말
+  edit <path>[:줄[:칸]]    편집기 탭으로 파일 열기
+  edit -h, --help          이 도움말
+"#;
+
+pub(crate) const DOWNLOAD_HELP: &str = r#"사용법:
+  download <path>        파일을 브라우저로 내려받기 (폴더는 zip)
+  download -h, --help    이 도움말
 "#;
 
 /// `openURLHelp` (openurl.go)

@@ -87,6 +87,7 @@ impl Placer {
     /// 검증한 뒤 정규화해 저장하고 곧바로 반영한다. 쓰기 실패는 `SaveFailed` 다.
     pub fn save_config(&self, blob: &[u8]) -> Result<(), Error> {
         let cfg = sandbox::parse_config(blob, &user_home)?;
+        cfg.check_ports()?;
         let out = cfg.encode().map_err(|e| Error::Msg(e.to_string()))?;
         if let Err(e) =
             otter_shared_platform::write_state_file(Path::new(&self.config_path()), &out, 0o644)

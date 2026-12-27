@@ -100,7 +100,13 @@ pub(crate) fn git_error<E: Classify + fmt::Display + ?Sized>(err: &E) -> Respons
 
 /// 뒤쪽을 남긴다 — git 의 실패 이유는 stderr 끝에 있다 (FR-DRC-9).
 pub(crate) fn git_tail(msg: &str) -> String {
-    otter_shared_diagtail::cut_str(msg, MESSAGE_MAX)
+    let mut text = msg;
+    while let Some((code, rest)) = text.split_once(": ")
+        && apierr::INVENTORY.iter().any(|s| s.to_string() == code)
+    {
+        text = rest;
+    }
+    otter_shared_diagtail::cut_str(&core::sanitize_remote(text), MESSAGE_MAX)
 }
 
 /// 이 표면이 다루는 도메인 오류다. 쓰기 실패 응답이 오류의 모양(부분 적용·이름 충돌)을 읽는다.

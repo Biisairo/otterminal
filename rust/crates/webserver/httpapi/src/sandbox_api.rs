@@ -6,8 +6,7 @@ use std::sync::Mutex;
 use http::StatusCode;
 use otter_shared_httpresp::Response;
 use otter_shared_sandbox::{
-    self as sandbox, DevConfig, ExecFn, Mount, ProfileInfo, RUNTIME_MISSING, RUNTIME_OK,
-    RuntimeStatus,
+    self as sandbox, ExecFn, ProfileInfo, RUNTIME_MISSING, RUNTIME_OK, RuntimeStatus,
 };
 use otter_webserver_action::{self as action, Answer};
 use otter_webserver_apierr as apierr;
@@ -24,44 +23,6 @@ pub(crate) const SANDBOX_ONLY_DEFAULT_HEADER: &str = "X-Sandbox-Only-Default";
 
 const SANDBOX_UNREADY_MSG: &str =
     "샌드박스를 쓸 수 없습니다 — 컨테이너 런타임(docker)을 확인하세요";
-
-/// Go `sandbox.Mount` 의 JSON — 태그가 없어 필드 이름 그대로다.
-#[derive(Serialize)]
-struct MountJson<'a> {
-    #[serde(rename = "Host")]
-    host: &'a str,
-    #[serde(rename = "Container")]
-    container: &'a str,
-    #[serde(rename = "ReadOnly")]
-    read_only: bool,
-    #[serde(rename = "Scratch")]
-    scratch: bool,
-}
-
-/// Go `sandbox.Config` 의 JSON (`mounts,omitempty`·`dev,omitempty`).
-#[derive(Serialize)]
-pub(crate) struct ConfigJson<'a> {
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    mounts: Vec<MountJson<'a>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    dev: Option<&'a DevConfig>,
-}
-
-pub(crate) fn config_json(c: &sandbox::Config) -> ConfigJson<'_> {
-    ConfigJson {
-        mounts: c.mounts.iter().map(mount_json).collect(),
-        dev: c.dev.as_ref(),
-    }
-}
-
-fn mount_json(m: &Mount) -> MountJson<'_> {
-    MountJson {
-        host: &m.host,
-        container: &m.container,
-        read_only: m.read_only,
-        scratch: m.scratch,
-    }
-}
 
 /// 상태 응답 — `RuntimeStatus` 의 필드에 시작의 답과 뜻을 얹는다 (K-i).
 #[derive(Serialize)]
@@ -138,6 +99,44 @@ fn sandbox_unready() -> Response {
     )
 }
 
+pub(crate) fn sandbox_denial_for(
+    st: &RuntimeStatus,
+    profiles: &[ProfileInfo],
+    want: &str,
+) -> Option<Response> {
+    let deny = |status, msg: &str| Some(fail(status, msg, None));
+    let runtime = |what: &str, label: &str, cmd: &str| {
+        let hint = match cmd {
+            "" => String::new(),
+            cmd => format!(" — {label}: {cmd}"),
+        };
+        deny(
+            StatusCode::SERVICE_UNAVAILABLE,
+            &format!("컨테이너 런타임(docker)이 {what}{hint}"),
+        )
+    };
+    if st.state == RUNTIME_MISSING {
+        return runtime("설치되어 있지 않습니다", "설치", &st.install_command);
+    }
+    if st.state != RUNTIME_OK {
+        return runtime("응답하지 않습니다", "시작", &st.start_command);
+    }
+    if profiles.is_empty() {
+        return Some(sandbox_unready());
+    }
+    if profiles.iter().any(|p| p.name == want) {
+        return None;
+    }
+    let names: Vec<&str> = profiles.iter().map(|p| p.name.as_str()).collect();
+    deny(
+        StatusCode::BAD_REQUEST,
+        &format!(
+            "없는 샌드박스 프로파일입니다: {want} (쓸 수 있는 것: {})",
+            names.join(", ")
+        ),
+    )
+}
+
 #[derive(Default)]
 enum ReapState {
     #[default]
@@ -197,6 +196,16 @@ impl Server {
         });
     }
 
+    pub(crate) async fn sandbox_denial(&self, want: String) -> Option<Response> {
+        let sb = self.deps.sandbox.clone();
+        off_thread(move || {
+            let profiles = sb.map(|s| s.profiles()).unwrap_or_default();
+            sandbox_denial_for(&probe_now(), &profiles, &want)
+        })
+        .await
+        .flatten()
+    }
+
     /// GET /api/sandbox/profiles (FR-SBX-25). 런타임이 없으면 빈 목록이다 (NFR-SBX-3).
     pub(crate) async fn api_sandbox_profiles(&self, _r: &mut Req) -> Response {
         let list: Vec<ProfileInfo> = match self.deps.sandbox.clone() {
@@ -231,7 +240,7 @@ impl Server {
         };
         match off_thread(move || sb.config()).await {
             Some(Ok(cfg)) => {
-                let j = config_json(&cfg);
+                let j = cfg.wire();
                 with_header(write_json(&j), "ETag", &settings_tag(&j))
             }
             Some(Err(e)) => fail(
@@ -299,7 +308,7 @@ impl Server {
             return String::new();
         };
         match off_thread(move || sb.config()).await {
-            Some(Ok(cfg)) => settings_tag(&config_json(&cfg)),
+            Some(Ok(cfg)) => settings_tag(&cfg.wire()),
             _ => String::new(),
         }
     }

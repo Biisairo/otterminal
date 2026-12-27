@@ -25,9 +25,9 @@ class GitWrite extends GitPart {
    */
   afterCommitOp(res){
     if(res&&res.ok){this.p._note=null; this.adopt(res.data)}
-    // 실패도 status 를 싣고 온다 — `applyWriteFail` 이 그것을 반영하므로 충돌로
+    // 실패도 status 를 싣고 온다 — 두 갈래 모두 그것을 반영하므로 충돌로
     // 멈춘 cherry-pick 의 진행 중 상태가 Changes 탭에 그대로 나타난다.
-    else this.applyWriteFail(res||{});
+    else if(!GitBranches._conflicted(this.p,res)) this.applyWriteFail(res||{});
     if(this.p._historyView) this.p._historyView.reload();
     if(this.p._branchesView) this.p._branchesView.reload();
   }
@@ -49,6 +49,7 @@ class GitWrite extends GitPart {
    * 그 자리였다 (접수한 말 그대로다).
    */
   afterRefWrite(d){
+    this.p._note=null;
     this.adopt(d);
     // FR-OPT-4-9: 두 뷰가 refs 를 하나로 받는다.
     this.p.viewReload._inRefsRound(()=>{
@@ -102,6 +103,28 @@ class GitWrite extends GitPart {
   async stashPop(oid){
     const res=await this.post(GIT_API.stashPop,{repo:this.p.repo,oid});
     this.afterStashWrite(res);
+  }
+
+  stashTold(res,oid){
+    const repo=this.p.repo;
+    const tell=r=>{
+      if(!r||!r.ok){
+        Toast.show(GIT_STASH_KEPT_NOTE.replace('%s',GIT_STASH_BEFORE_MSG),'err',TOAST_ERR_MS);
+        if(this.p._stashView) this.p._stashView.reload();
+        return;
+      }
+      const h=Toast.show(t('git.stash_moved'),'',TOAST_ERR_MS,{cls:'git-undo-toast',
+        actions:oid?[{label:t('git.act.stash_take'),title:t('tip.git_stash_take'),
+          onClick:()=>{h.close(); this._stashTake(repo,oid)}}]:[]});
+    };
+    if(res&&res.started&&res.done) res.done.then(tell); else tell(res);
+  }
+
+  async _stashTake(repo,oid){
+    const res=await this.post(GIT_API.stashPop,{repo,oid});
+    if(repo!==this.p.repo) return;
+    this.afterStashWrite(res);
+    if(!res.ok) this.p.selection.openView('stash');
   }
 
   // drop 은 파괴적이다 (FR-GIT-89·168). 파괴적 확인과 recovery hint 는 GitMenu 가
@@ -159,7 +182,7 @@ class GitWrite extends GitPart {
     // REPO_FIX 01 §7.2: index.lock 에 막혔으면 그 lock 을 안내에 싣는다 — 버튼은
     // 이 응답에서만 선다. 파일이 이미 없으면(mtime 없음) 지울 것이 없다.
     const lock=(d.error==='index_locked'&&d.lock)?d.lock:null;
-    const msg=this.writeError(res)+(lock&&lock.mtimeUnixMs==null?' — '+GIT_LOCK_GONE:'');
+    const msg=(d.job?this.writeReason(res):this.writeError(res))+(lock&&lock.mtimeUnixMs==null?' — '+GIT_LOCK_GONE:'');
     this.p._note={msg,partial:!!d.partial,changed:d.changed||[],
       lock:(lock&&lock.mtimeUnixMs!=null)?lock:null,lockRepo:this.p.repo};
     if(d.status) this.adopt(d); else this.p.changes._paint();
@@ -284,8 +307,8 @@ class GitWrite extends GitPart {
   // 응답에 실린 **실행 후** status 로 화면을 즉시 갱신한다 (FR-GIT-71) — 폴링
   // 주기를 기다리지 않는다.
   //
-  // signature 는 쓰기 응답에 없으므로 _lastSig 를 그대로 둔다. 다음 signature
-  // 폴링이 차이를 보고 한 번 더 재조회하는 것은 해롭지 않다.
+  // signature 는 쓰기 응답에 없으므로 _lastSig 를 비운다. 쓰기 뒤 처음 온 값이 확인창의
+  // 기준이 된다 (FR-UQF-89).
   adopt(d){
     if(!d||d.requested!==this.p.repo) return;
     // 쓰기는 적용됐고 서버의 재조회만 실패했다 — 실을 status 가 없으니 새로고침으로
@@ -296,6 +319,7 @@ class GitWrite extends GitPart {
     this.p._status=Object.assign({},this.p._status||{},
       {requested:d.requested,repo:d.repo,status:d.status,mark:''});
     this.p._errMsg=null; this.p._staleNote=false;
+    this.p._lastSig=null;
     // 사용자가 부른 쓰기의 응답이다 — 화면은 반드시 바뀐다 (FR-RPT-5). 쓰기 응답에는
     // 관측 식별자(mark)가 없으므로 근거를 비운다 — 다음 관측이 새 mark 로 선다 (F-6.1).
     this.p._obsSig=null;
@@ -329,6 +353,9 @@ class GitWrite extends GitPart {
     // 숨김의 어휘는 `[hidden]` 이다 (FR-LAY-30) — 옛 `.vis` 규칙은 이름에 매여 있었다.
     for(const b of box.querySelectorAll('.git-op-act'))
       b.hidden=acts.indexOf(b.dataset.act)<0;
+    const go=box.querySelector('.git-op-act[data-act="'+GIT_OP_CONTINUE+'"]');
+    go.disabled=!!(s.conflicts||[]).length;
+    go.title=go.disabled?GIT_OP_CONTINUE_OFF:GIT_OP_ACT_TITLE[GIT_OP_CONTINUE];
   }
 
   // 정책은 한 번만 받아 들고 있는다. 받으면 그때 다시 그린다 — 판정을 그리기에
@@ -349,31 +376,51 @@ class GitWrite extends GitPart {
    * 출구 하나를 실행한다 (FR-GIT-252).
    *
    * **중단만 파괴적 확인이다** — 그 작업 중 해결한 내용이 사라지고 되살릴 값이 없다.
-   * 계속·건너뛰기는 되돌릴 것이 없다. 서버도 같은 것을 요구한다(confirm) —
-   * 클라이언트만 막으면 API 직접 호출이 우회한다.
+   * 서버도 같은 것을 요구한다(confirm) — 클라이언트만 막으면 API 직접 호출이 우회한다.
    */
   runOperation(action){
     const op=(this.p.views.statusOf()||{}).operation||{};
     const kind=op.kind||''; if(!kind) return;
-    if(action!==GIT_OP_ABORT) return this._runOp(kind,action,false);
-    return GitDialog.confirm({
-      action:GIT_ACT_OP_ABORT,title:GIT_OP_ABORT_TITLE,
-      targets:[GIT_OP_LABEL[kind]||kind],
-      hint:{note:GIT_OP_ABORT_NOTE,command:'git '+kind+' --abort'},
-      stages:2,
-      run:async()=>{
-        const res=await this._runOp(kind,action,true);
-        if(res.ok) return {ok:true};
-        return {ok:false,reason:this.writeReason(res),
-          stderrTail:(res.data&&res.data.message)||''};
-      },
+    const commit=this.p.views._commit();
+    if(kind===GIT_OP_MERGE&&action===GIT_OP_CONTINUE&&commit.hasMessage()) return commit.concludeMerge();
+    if(action===GIT_OP_CONTINUE) return this._runOp(kind,action,false);
+    const run=async()=>{
+      const res=await this._runOp(kind,action,action===GIT_OP_ABORT);
+      if(res.ok) return {ok:true};
+      return {ok:false,reason:this.writeReason(res),
+        stderrTail:(res.data&&res.data.message)||''};
+    };
+    const targets=[GIT_OP_LABEL[kind]||kind];
+    if(action===GIT_OP_SKIP) return GitDialog.confirm({
+      action:'operation_skip',title:t('git.op_skip_title'),targets,
+      hint:{note:t('git.op_skip_note')},stages:1,run,
+      load:()=>this._skipLoss(kind),
     });
+    return GitDialog.confirm({
+      action:GIT_ACT_OP_ABORT,title:GIT_OP_ABORT_TITLE,targets,
+      hint:{note:GIT_OP_ABORT_NOTE,exec:true,command:'git '+kind+' --abort'},
+      stages:2,run,
+    });
+  }
+
+  async _skipLoss(kind){
+    const oid=GIT_OP_HEAD[kind];
+    const res=oid?await gitFetch(GIT_API.commit,{repo:this.p.repo,oid}):null;
+    if(!res||!res.ok) return null;
+    const c=res.data;
+    return {targets:[c.abbrev+' '+c.subject],
+      hint:{note:t('git.op_skip_note')+' '+t('git.op_skip_restore'),
+        command:'git '+(kind===GIT_OP_REVERT?'revert ':'cherry-pick ')+c.oid}};
   }
 
   async _runOp(kind,action,confirm){
     const after=r=>{
+      const s=(r.data||{}).status||{}, op=s.operation||{}, n=(s.conflicts||[]).length;
       if(r.ok){this.p._note=null; this.adopt(r.data)}
-      else this.applyWriteFail(r);
+      else if(op.kind&&n){
+        const at=op.total>0?' ('+GIT_OP_AT.replace('%n',String(op.at||0)).replace('%t',String(op.total))+')':'';
+        this.p._note={msg:t('git.op_next_conflict',{at,n}),conflict:true}; this.adopt(r.data);
+      }else this.applyWriteFail(r);
     };
     const res=await this.postJob(GIT_API.operation,
       {repo:this.p.repo,kind,action,confirm:!!confirm},after);

@@ -436,6 +436,7 @@ async fn apply_edge_port(d: &Arc<dyn EdgeDaemon>, port: &edgerelay::Port) {
         listening: st.listening,
         addr: st.addr,
         error: st.err,
+        code: st.code,
     };
     let tell = d.clone();
     if let Some(Err(e)) = off_thread(move || tell.edge_port(p)).await {

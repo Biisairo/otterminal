@@ -192,6 +192,13 @@ fn is_write_command_verb_and_subcommand() {
         (&["commit"], true),
         (&["status"], false),
         (&["worktree", "list"], false),
+        (&["worktree", "add", "p", "b"], true),
+        (&["worktree", "remove", "p"], true),
+        (&["worktree"], false),
+        (&["submodule", "status"], false),
+        (&["submodule"], false),
+        (&["submodule", "sync", "--", "sub"], true),
+        (&["submodule", "update", "--init"], true),
         (&[], false),
     ];
     for (argv, want) in cases {

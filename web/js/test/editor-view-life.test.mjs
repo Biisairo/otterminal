@@ -187,6 +187,7 @@ test('파괴되면 생명주기에서 빠진다 (편집기·렌더 뷰)', () => 
   const fe = editor(ctx);
   fe.peek = { drop() {} };
   fe.notice.release = () => {};
+  fe.extern = { close() {} };
   fe._viewReadyResolve = () => {};
   fe._view = null;
   fe.destroy();

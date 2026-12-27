@@ -5,7 +5,8 @@
  * 조각 `web/js/i18n/<묶음>.<로케일>.js` 로 가고, `Screens.load` 가 그 묶음 JS 앞에 싣는다(`i18n:true` 등록).
  *
  * 키가 "쓰이는 곳" 은 `check-i18n` 의 미사용 판정과 같은 근거다 — 키와 같은 문자열 리터럴이 든 파일의 묶음,
- * index.html(`'html'`). 동적 접두로 조립하는 키는 어디서 쓰일지 알 수 없으므로 부팅에 남는다.
+ * index.html(`'html'`). 동적 접두로 조립하는 키는 어디서 쓰일지 알 수 없으므로 부팅에 남는다. 쓰는 묶음이 정해진
+ * 접두(`homed`)만 그 묶음의 조각에 둔다.
  *
  *   partFile(name)        `git.ko.js` → { bundle, locale }. 조각이 아니면 null
  *   i18nFlagged(js)       `Screens.register(…, {i18n:true})` 의 묶음 이름들
@@ -37,11 +38,12 @@ const pluralOne = (k, set) => k.endsWith('.one') && set.has(k.slice(0, -4) + '.o
  * @param {Map<string,{ko:string[]|null, en:string[]|null}>} input.parts 묶음 → 조각 키
  * @param {(key:string)=>Set<string>} input.places 키가 쓰이는 곳(묶음 이름·'html')
  * @param {(key:string)=>boolean} input.dynamic 동적 접두로 조립되는 키인가
+ * @param {(key:string)=>string|null} [input.homed] 동적 키 가운데 자리가 정해진 것의 묶음 이름
  * @param {Set<string>} input.bundles bundles.txt 의 묶음 이름
  * @param {Set<string>} input.flagged `i18n:true` 로 등록한 묶음
  * @param {Set<string>} input.unfragmented 조각 없이 키를 부팅에 두는 묶음(사유는 호출자가 진다)
  */
-export function partProblems({ base, parts, places, dynamic, bundles, flagged, unfragmented }) {
+export function partProblems({ base, parts, places, dynamic, homed = () => null, bundles, flagged, unfragmented }) {
   const out = [];
   const seen = new Map();
   for (const l of PART_LOCALES) for (const k of base[l]) seen.set(l + ':' + k, 'boot');
@@ -64,13 +66,16 @@ export function partProblems({ base, parts, places, dynamic, bundles, flagged, u
     }
     for (const k of p.ko) {
       const at = [...places(baseKey(k))];
-      if (dynamic(k)) out.push(`web/js/i18n/${b}.ko.js: 동적 접두로 조립되는 키는 부팅 카탈로그에 둔다: ${k}`);
+      if (homed(k)) {
+        if (homed(k) !== b) out.push(`web/js/i18n/${b}.ko.js: [${homed(k)}] 조각에 두는 키다: ${k}`);
+      } else if (dynamic(k)) out.push(`web/js/i18n/${b}.ko.js: 동적 접두로 조립되는 키는 부팅 카탈로그에 둔다: ${k}`);
       else if (at.length !== 1 || at[0] !== b) out.push(`web/js/i18n/${b}.ko.js: [${b}] 밖에서도 쓰이는 키다(${at.join(', ') || '쓰는 곳 없음'}): ${k}`);
     }
   }
   for (const b of flagged) if (!parts.has(b)) out.push(`[${b}]: i18n:true 로 등록했는데 조각 web/js/i18n/${b}.<locale>.js 가 없다`);
 
   for (const k of base.ko) {
+    if (homed(k)) out.push(`web/js/i18n/ko.js: [${homed(k)}] 조각에 두는 키다: ${k}`);
     if (dynamic(k)) continue;
     const at = [...places(baseKey(k))];
     if (at.length === 1 && bundles.has(at[0]) && !BOOT_PLACES.has(at[0]) && !unfragmented.has(at[0])) {

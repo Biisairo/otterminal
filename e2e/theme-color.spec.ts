@@ -108,7 +108,7 @@ test.describe('테마색', () => {
     await page.locator('#theme-color-row input.ui-switch').check();
     await expect(hint).toBeVisible();
     const bgInput = page.locator('#ce-ui .ce-item').first().locator('input[type="color"]');
-    const orig: string = await page.evaluate('customTheme.ui.bg');
+    const orig: string = await page.evaluate('getCurrentTheme().ui.bg');
     await expect(bgInput).toHaveValue(orig);
     await page.locator('#theme-color-row .tc-reset').click();
     await slide(page, 'v', 0.6, true);

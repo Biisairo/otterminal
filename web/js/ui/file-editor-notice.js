@@ -60,11 +60,12 @@ class FileEditorNotice {
     const el = document.createElement('div');
     el.className = 'ui-notice fe-offer';
     el.dataset.id = st.id;
-    // 받을 수 없을 때의 사유는 **서버가 사람의 말로 적어 보낸다** (FR-EXT-29) —
-    // 화면이 다시 쓰면 서버가 아는 사유와 사용자가 읽는 문장이 갈린다.
+    // 받을 수 없을 때의 사유는 서버가 종류와 이름으로 보내고(`missing`, FR-EXT-29), 문장은
+    // 설정 화면과 같은 `lspMissingText` 가 화면의 언어로 고른다.
+    const lang = edCmLangName(this.ed.filePath) || st.id;
     const body = st.canInstall
-      ? josa(LSP_OFFER_BODY.replace('%s', st.id))
-      : josa((st.note || LSP_OFFER_BLOCKED).replace('%s', st.id));
+      ? LSP_OFFER_BODY.replace('%s', lang)
+      : lspMissingText(st.missing) || LSP_OFFER_BLOCKED.replace('%s', lang);
     // 마크업에 잇는 것은 **이름 붙인 값**이다 — 속성 접근이 마크업 안에 그대로
     // 들어가면 `check-html.sh` 가 그것을 값으로 보고 막는다 (FE-16·17 의 규칙).
     const actBtn = st.canInstall
@@ -76,8 +77,7 @@ class FileEditorNotice {
       '<button type="button" class="ui-btn ui-btn-sm fe-offer-no">' + LSP_OFFER_DISMISS + '</button>';
     // 사유는 텍스트 노드로 넣는다 — 서버가 보낸 이름이 그 자리에 닿는다.
     el.querySelector('.fe-offer-msg').textContent = body;
-    this.ed.el.appendChild(el);
-    this.offerEl = el;
+    this._stand(el);
     // 종전에는 여기서 `fe-offered` 표식을 남겨 렌더 진입 손잡이를 아래로 내려
     // 앉혔다. **U-2 로 그 손잡이가 좌하단으로 내려가면서 자리를 다투지 않게 됐다** —
     // 표식이 가리키던 규칙이 사라졌으므로 표식도 함께 걷는다.
@@ -97,12 +97,6 @@ class FileEditorNotice {
      * 폭이 바뀌면 줄 수도 바뀌므로 한 번 재는 것으로는 모자라다. 관측을 띠와 같은
      * 수명으로 두고 `offerClose` 에서 함께 놓는다.
      */
-    this.measure();
-    if (typeof ResizeObserver === 'function') {
-      this.offerRo = new ResizeObserver(() => this.measure());
-      this.offerRo.observe(el);
-    }
-
     const go = el.querySelector('.fe-offer-go');
     if (go) {
       go.addEventListener('click', () => {
@@ -110,7 +104,12 @@ class FileEditorNotice {
         go.textContent = LSP_INSTALLING;
         // 조달의 단위는 **팩**이다 (FR-EXT-5·31) — 서버 id 로 부르면 다섯을 내는
         // 팩에서 아무것도 받지 못한다.
-        if (window.app) window.app.lspClient().lspOfferInstall(st.pack || st.id, this.ed);
+        if (window.app) {
+          window.app.lspClient().lspOfferInstall(st.pack || st.id, this.ed).then(() => {
+            go.disabled = false;
+            go.textContent = LSP_OFFER_INSTALL;
+          });
+        }
       });
     }
     const set = el.querySelector('.fe-offer-set');
@@ -125,6 +124,30 @@ class FileEditorNotice {
     // UX_AUDIT_FIX_SRS FR-UXF-82: 닫는 길은 둘(받기·나중에)이다. "제안함" 기록은 띠가 설 때
     // 이미 남았다(`lspOfferFor`) — 다시 열려면 상태바 표식을 누른다(FR-UXF-83).
     el.querySelector('.fe-offer-no').addEventListener('click', () => this.ed.offerClose());
+  }
+
+  _stand(el) {
+    this.ed.el.appendChild(el);
+    this.offerEl = el;
+    this.measure();
+    if (typeof ResizeObserver === 'function') {
+      this.offerRo = new ResizeObserver(() => this.measure());
+      this.offerRo.observe(el);
+    }
+  }
+
+  extern(on, run) {
+    const cur = !!this.offerEl && this.offerEl.classList.contains('fe-extern');
+    if (on === cur) return;
+    this.close();
+    if (!on) return;
+    const el = document.createElement('div');
+    el.className = 'ui-notice fe-offer fe-extern';
+    const msg = document.createElement('span');
+    msg.className = 'fe-offer-msg';
+    msg.textContent = t('editor.extern_msg');
+    el.append(msg, UIKit.button({ label: t('editor.extern_diff'), size: 'sm', cls: 'fe-extern-go', onClick: run }));
+    this._stand(el);
   }
 
   // FR-LSP-44a: 띠가 지금 먹고 있는 높이. 이 값 하나로 손잡이·찾기 줄·알림 줄이

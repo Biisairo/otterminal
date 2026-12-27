@@ -241,7 +241,7 @@ test.describe('17단계 — 컨텍스트 메뉴 프레임워크', () => {
     expect(git(repo, 'rev-parse', 'HEAD')).toBe(head);
   });
 
-  test('N8 (V66 / FR-GIT-144·157, O14): dirty 면 3선택을 거치고 기본은 취소다', async ({ page }) => {
+  test('N8 (V66 / FR-GIT-144·157, O14): dirty 면 선택을 거치고 기본은 취소다', async ({ page }) => {
     const repo = copyFx('with-remote', 'n8');
     writeFileSync(join(repo, 'f.txt'), 'dirty\n');
     await waitForInit(page);
@@ -261,13 +261,14 @@ test.describe('17단계 — 컨텍스트 메뉴 프레임워크', () => {
     await expect(confirmBox(page)).toHaveClass(/soft/);
     await confirmBox(page).locator('.gc-go').click();
 
-    // 그 다음이 묶음 N 의 3선택이다 — Branches 탭과 같은 흐름이다 (FR-GIT-157).
+    // 그 다음이 묶음 N 의 선택이다 — Branches 탭과 같은 흐름이다 (FR-GIT-157).
     await expect(choice(page)).toBeVisible({ timeout: 15000 });
     const opts = choice(page).locator('.gch-opt');
-    await expect(opts).toHaveCount(3);
+    await expect(opts).toHaveCount(4);
     await expect(opts.nth(0)).toHaveAttribute('data-opt', 'cancel');
-    await expect(opts.nth(1)).toHaveAttribute('data-opt', 'stash');
-    await expect(opts.nth(2)).toHaveAttribute('data-opt', 'force');
+    await expect(opts.nth(1)).toHaveAttribute('data-opt', 'carry');
+    await expect(opts.nth(2)).toHaveAttribute('data-opt', 'stash');
+    await expect(opts.nth(3)).toHaveAttribute('data-opt', 'force');
     // 기본은 취소다 (FR-GIT-97, O14) — 강제가 기본이 아니다.
     await expect(choice(page).locator('.gch-opt[data-opt="cancel"]')).toBeFocused();
 

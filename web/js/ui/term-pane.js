@@ -62,6 +62,10 @@ class TerminalTool {
     });
   }
   _openMenu(at){ return Screens.call('uiact',this,'_openMenu',[at]) }
+  _openLink(uri){ return Screens.call('uiact',this,'_openLink',[uri]) }
+  clearScreen(){ return Screens.call('uiact',this,'clearScreen',[]) }
+  _wireDown(){ return Screens.call('uiact',this,'_wireDown',[]) }
+  _isUp(){ const v=this.term.buffer.active; return v.viewportY<v.baseY }
   _onMark(s){
     this.marks.push([s,this._srvAlt?null:this.term.registerMarker(0)]);
     if(s[0]==='C') this.marksOn().catch(()=>{});
@@ -97,9 +101,12 @@ class TerminalTool {
     this.term.onWriteParsed(()=>this.history.track());
     // PERF FR-TRM-5: 맨 위에서 더 올리면 기록 보기를 연다. 잡기 단계라 xterm 이 굴리기 전의 자리를 본다.
     this.box.addEventListener('wheel',e=>{ if(e.deltaY<0) this.history.onUp() },{capture:true,passive:true});
+    const act=()=>{ if(this._isUp()||this.term.hasSelection()){ subs.forEach(s=>s.dispose()); this._wireDown().catch(()=>{}) } };
+    const subs=[this.term.onRender(act),this.term.onSelectionChange(act)];
     this.term.onResize(({cols,rows})=>{
+      if(this.history.view) this.history.fit();
       // Only the OS-focused window that owns the pane's window may send resize.
-      if(!window.app||!window.app.focus.owner.resizeCheck(this.id,this._slot)) return;
+      if(this._snapFit||!window.app||!window.app.focus.owner.resizeCheck(this.id,this._slot)) return;
       this._sendResize(cols,rows);
     });
     // FR-MTI-1: 모바일 소프트 키보드 입력을 xterm 의 CompositionHelper 경로에서
@@ -116,8 +123,7 @@ class TerminalTool {
     if(ta) ta.addEventListener('focus',()=>this.blink.wake());
     this.blink.wake();
     this._initTouchScroll();
-    // UX_BATCH11_SRS FR-TCP-2·4: Cmd+C 는 xterm 이 스스로 복사한다 — 알림만 같게 단다.
-    this.box.addEventListener('copy',()=>{ if(this.term&&this.term.hasSelection()) Toast.show(t('term.copied'),'ok',TOAST_MS) });
+    this.box.addEventListener('copy',e=>this._onCopyEvent(e),true);
     // TERMINAL_GPU_RENDER_SRS FR-TGR-7b: 붙일 예정인 칸은 첫 크기부터 WebGL 로 설 크기다 — PTY 리사이즈가 한 번이다.
     try{ if(!(this._gpuFit&&this._gpuFit())) this.fit.fit() }catch{}
     for(const d of this._buf) try{this.term.write(d)}catch{}
@@ -134,6 +140,7 @@ class TerminalTool {
    */
   _loadAddons(){
     const steps=[
+      ()=>{this.term.options.linkHandler={activate:(_e,uri)=>this._openLink(uri)}},
       ()=>this.term.loadAddon(new WebLinksAddon.WebLinksAddon((_e,uri)=>{window.open(uri,'_blank')})),
       // BARE_DOMAIN_LINK_SRS FR-BDL-4: 스킴 없는 도메인. cwd 의 파일 이름은 빠진다.
       ()=>{this._bareLinks=bareLinkProvider(this.term,()=>this._cwd||'');this.term.registerLinkProvider(this._bareLinks)},
@@ -203,7 +210,7 @@ class TerminalTool {
   _exitClose(){
     const loc=this._exitSpot();
     if(!loc) return;
-    window.app.layout.tabOps.closeTab(loc.pane.id,loc.tab.id,loc.win.id);
+    window.app.layout.tabOps.closeTab(loc.pane.id,loc.tab.id,loc.win.id,{final:true});
   }
 
   /**
@@ -230,7 +237,7 @@ class TerminalTool {
     this._sock.markHealthy();
     // FR-TRS-7: 새 소켓이다. 좌표 통보를 받기 전까지는 세지 않는다 — 그 전에 오는
     // OpOutput 은 재생분이고, 그것을 더하면 좌표가 재생 길이만큼 앞질러 간다.
-    this._seqLive=false;
+    this._seqLive=false; this._snapFit=false;
     if(this.term && window.app && window.app.focus.owner.resizeCheck(this.id)){
       this._sendResize(this.term.cols,this.term.rows);
     }
@@ -256,6 +263,7 @@ class TerminalTool {
     const flag=p[8];
     this._srvAlt=!!(flag&SEQ_FLAG_ALT); if(flag&SEQ_FLAG_FULL) this._widthDebt=false;   // FR-OTR-3·9
     if(flag&SEQ_FLAG_SNAP&&p.length>=17){ this._firstLine=dv.getUint32(9,false)*4294967296+dv.getUint32(13,false); this.history.base(this._firstLine,flag&SEQ_FLAG_MARKS) }   // PERF FR-TRM-5
+    if(this._snapFit) this.term.write('',()=>{ this._snapFit=false; this.sizer.doFit() });
     if(flag&SEQ_FLAG_SNAP&&p.length>17){
       const cwd=dec.decode(p.subarray(17));
       if(cwd!==this._cwd) this.output._onCwd(cwd);
@@ -280,7 +288,8 @@ class TerminalTool {
    * 비운다 — 인스턴스·애드온·크기 상태는 둔다. 좌표도 버려 다음 붙음이 스냅숏을 받게 한다.
    */
   sleep(){
-    if(this._destroyed) return;
+    if(this._destroyed||this._exited) return;
+    this.history.hold?.();
     this._sock.pause();
     if(this._carryTimer){TIMERS.cancel(this._carryTimer);this._carryTimer=null}
     this._seq=-1; this._seqLive=false;
@@ -306,6 +315,7 @@ class TerminalTool {
     else this.heldBar._heldMaybeShow();
   }
   _onWsReady(){
+    if(this._exited) return;
     this._lostStop();
     this._hideOverlay(); this.el.style.opacity='1'; this._reconnecting=false;
     if(this.term) this.term.scrollToBottom();
@@ -391,7 +401,7 @@ class TerminalTool {
   // FR-ESF-1~5: 스크롤백을 지운(ED3) 뒤에는 바닥을 따른다.
   _onEraseDisplay(ps){
     if(ps[0]===3&&!this._ed3Follow&&this.term.buffer.active.type!=='alternate'){
-      const d=this.term.onWriteParsed(()=>{d.dispose();this._ed3Follow=false;if(this.term)this.term.scrollToBottom()});
+      const d=this.term.onWriteParsed(()=>{d.dispose();this._ed3Follow=false;this.marks.wiped?.();if(this.term)this.term.scrollToBottom()});
       this._ed3Follow=true;
     }
     return false;

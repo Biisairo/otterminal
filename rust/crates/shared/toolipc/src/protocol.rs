@@ -55,6 +55,7 @@ pub const METHOD_SHELL_PROBE: &str = "shellprobe";
 pub const METHOD_LAST_OUTPUT: &str = "lastoutput";
 pub const METHOD_MARKS: &str = "marks";
 pub const METHOD_MARK_OUTPUT: &str = "markoutput";
+pub const METHOD_CLEAR: &str = "clear";
 
 pub const EVENT_OUTPUT: &str = "output";
 pub const EVENT_FOREGROUND: &str = "fg";
@@ -412,6 +413,12 @@ pub struct MarkOutputResult {
     pub text: String,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename = "toolipc.ClearResult")]
+pub struct ClearResult {
+    pub cleared: bool,
+}
+
 /// shellprobe 다 (FR-RRC-10). pids 는 세션 등록부가 그 세션을 기록한 pid 들이다.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename = "toolipc.ShellProbeParams")]
@@ -425,6 +432,8 @@ pub struct ShellProbeParams {
 #[serde(default, rename = "toolipc.ShellProbeResult")]
 pub struct ShellProbeResult {
     pub state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<bool>,
 }
 
 /// busymany 다 (FR-OPT-2-4). 없는 도구는 false 다.
@@ -508,6 +517,7 @@ pub const RECORD_USAGE: &str = "usage";
 pub const RECORD_SUBAGENTS: &str = "subagents";
 pub const RECORD_SUBAGENT_ACTS: &str = "subagentActs";
 pub const RECORD_MIGRATION_TOLD: &str = "migrationTold";
+pub const RECORD_COMMAND: &str = "command";
 /// 도구가 없는 전역 기록이다.
 pub const RECORD_LIMITS: &str = "limits";
 
@@ -519,7 +529,8 @@ pub fn record_is_global(kind: &str) -> Option<bool> {
         | RECORD_USAGE
         | RECORD_SUBAGENTS
         | RECORD_SUBAGENT_ACTS
-        | RECORD_MIGRATION_TOLD => Some(false),
+        | RECORD_MIGRATION_TOLD
+        | RECORD_COMMAND => Some(false),
         _ => None,
     }
 }

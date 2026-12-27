@@ -792,7 +792,7 @@ test.describe('묶음 N — 좁은 폭에서도 누를 자리가 남는다', () 
       }
     });
 
-  test('N2 (V-RTU-96): 버튼 넷인 conflicts 행도 기본 폭에서 전부 닿는다',
+  test('N2 (V-RTU-96): conflicts 행의 버튼 셋도 기본 폭에서 전부 닿는다',
     async ({ page, request }) => {
       await enter(page, request, CONFLICT);
       await sideTab(page, 'changes').click();
@@ -803,7 +803,7 @@ test.describe('묶음 N — 좁은 폭에서도 누를 자리가 남는다', () 
         await setSideWidth(page, w);
         const m = await measure(page, row, '.git-file-path', '.git-file-act');
         expect(m.textW, `${w}px 에서 이름이 눌렸다`).toBeGreaterThanOrEqual(60);
-        expect(m.acts.length, `${w}px 에서 버튼이 사라졌다`).toBe(4);
+        expect(m.acts.length, `${w}px 에서 버튼이 사라졌다`).toBe(3);
         for (const b of m.acts)
           expect(b.inside, `${w}px 에서 ${b.act} 가 사이드를 넘었다`).toBeTruthy();
       }

@@ -84,10 +84,14 @@ test.describe('5묶음 — 사용량 바닥 (FR-UXF-73~75)', () => {
     const sum = foot.locator('.act-usage-sum');
     await expect(sum).toHaveAttribute('aria-expanded', 'true', { timeout: 10000 });
     await expect(foot.locator('.cacct')).toHaveCount(2);
-    const h = await sum.evaluate((e) => ({
-      h: e.getBoundingClientRect().height,
-      row: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row')),
-    }));
+    const h = await sum.evaluate((e) => {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:absolute;height:var(--row)';
+      document.body.appendChild(probe);
+      const row = probe.getBoundingClientRect().height;
+      probe.remove();
+      return { h: e.getBoundingClientRect().height, row };
+    });
     expect(Math.abs(h.h - h.row)).toBeLessThan(1);
 
     await sum.click();

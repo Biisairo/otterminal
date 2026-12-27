@@ -16,6 +16,8 @@ pub const HUNK_NO_NEWLINE: u8 = b'\\';
 
 const HUNK_HEAD_MARK: &str = "@@";
 const HUNK_BINARY_MARK: &str = "Binary files";
+const OLD_MODE_MARK: &str = "old mode ";
+const NEW_MODE_MARK: &str = "new mode ";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Hunk {
@@ -33,6 +35,12 @@ pub struct Hunk {
     pub lines: Vec<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ModeChange {
+    pub from: String,
+    pub to: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct FileDiff {
     pub repo: String,
@@ -42,6 +50,8 @@ pub struct FileDiff {
     pub diff_id: String,
     #[serde(skip)]
     pub preamble: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode: Option<ModeChange>,
     #[serde(serialize_with = "nil_if_empty")]
     pub hunks: Vec<Hunk>,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -98,6 +108,7 @@ pub async fn hunks_of(
         ..FileDiff::default()
     };
     (fd.preamble, fd.hunks) = parse_hunks(&body);
+    fd.mode = mode_change(&fd.preamble);
     if fd.hunks.is_empty() {
         fd.note = hunk_empty_note(&body);
     }
@@ -112,6 +123,19 @@ fn hunk_diff_id(axis: &str, rel: &str, body: &[u8]) -> String {
     h.update([0]);
     h.update(body);
     hex::encode(h.finalize())
+}
+
+fn mode_change(preamble: &[String]) -> Option<ModeChange> {
+    let after = |mark: &str| {
+        preamble
+            .iter()
+            .find_map(|l| l.strip_prefix(mark))
+            .map(str::to_owned)
+    };
+    Some(ModeChange {
+        from: after(OLD_MODE_MARK)?,
+        to: after(NEW_MODE_MARK)?,
+    })
 }
 
 fn hunk_empty_note(body: &str) -> String {

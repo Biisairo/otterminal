@@ -79,7 +79,7 @@ class Tooltip {
     document.body.appendChild(tip);
     Tooltip._el=el;Tooltip._tip=tip;Tooltip._title=el.getAttribute('title');
     el.removeAttribute('title');
-    Tooltip._aria=!el.hasAttribute('aria-label')&&!el.hasAttribute('aria-labelledby')&&!(el.textContent||'').trim();
+    Tooltip._aria=!el.hasAttribute('aria-label')&&!el.hasAttribute('aria-labelledby')&&!((el.innerText===undefined?el.textContent:el.innerText)||'').trim();
     if(Tooltip._aria) el.setAttribute('aria-label',Tooltip._title);
     Tooltip._place(el,tip);
   }

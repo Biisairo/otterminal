@@ -18,13 +18,13 @@ const copyFx = makeCopyFx(FIXTURES);
 
 const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 
-test('TC-UIP-1: 터미널 본문은 위아래 4px, 좌우 8px 의 안쪽 여백을 갖는다', async ({ page }) => {
+test('TC-UIP-1: 터미널 본문은 위아래 4px, 오른쪽 8px, 왼쪽 16px 의 안쪽 여백을 갖는다', async ({ page }) => {
   await waitForInit(page);
   const pad = await page.evaluate(() => {
     const cs = getComputedStyle(document.querySelector('#area .pn.focused .tp.vis')!);
     return [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft];
   });
-  expect(pad).toEqual(['4px', '8px', '4px', '8px']);
+  expect(pad).toEqual(['4px', '8px', '4px', '16px']);
 });
 
 test('TC-UIP-2: 저장된 폭이 없으면 사이드바는 200px 이다', async ({ page }) => {

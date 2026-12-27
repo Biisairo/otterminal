@@ -121,18 +121,11 @@ test('V-EXC-3: dirty 인 편집기는 refresh() 로 덮이지 않는다', async 
   // 밖에서 바뀌었다.
   writeFileSync(join(root, 'c.txt'), 'external\n');
 
-  // **읽기가 아예 일어나지 않는다** (FR-EXC-4). 요청 수를 세는 것이 이 단정의
-  // 결정론이다 — 시간만 재면 "아직 안 왔다" 를 "안 덮었다" 로 읽는다.
-  let reads = 0;
-  page.on('request', (r) => { if (r.url().includes('/api/file/read')) reads++ });
-
   await reopen(page, saved, 'c.txt');
-  // **예외 (`TEST-16`)**: 편집본이 디스크 것으로 **덮이지 않음**을 잰다.
-  await page.waitForTimeout(1500);
+  await expect(page.locator('.file-editor.vis .fe-extern')).toBeVisible({ timeout: 15000 });
 
   expect(await valueOf(page, 'c.txt'), '편집본이 디스크 것으로 덮였다').toBe('my edit\n');
   expect(await dirtyOf(page, 'c.txt')).toBe(true);
-  expect(reads, 'dirty 인데 파일을 다시 읽었다 — 덮을 길이 열려 있다').toBe(0);
   expect(readFileSync(join(root, 'c.txt'), 'utf8'), '디스크가 바뀌었다').toBe('external\n');
 });
 

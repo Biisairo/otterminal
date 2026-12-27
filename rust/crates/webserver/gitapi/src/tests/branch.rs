@@ -1172,11 +1172,11 @@ async fn api_git_name_validate_bodies_byte_compatible() {
         ),
         (
             "bad name",
-            r#"{"exists":false,"ok":false,"reason":"ref_name_invalid: \"bad name\" 는 git 의 브랜치 이름 규칙을 어긴다","repo":R,"requested":{"name":"bad name","repo":R}}"#,
+            r#"{"exists":false,"ok":false,"reason":"\"bad name\" 는 git 의 브랜치 이름 규칙을 어긴다","repo":R,"requested":{"name":"bad name","repo":R}}"#,
         ),
         (
             "-lead",
-            r#"{"exists":false,"ok":false,"reason":"ref_name_invalid: name 는 - 로 시작할 수 없다: \"-lead\"","repo":R,"requested":{"name":"-lead","repo":R}}"#,
+            r#"{"exists":false,"ok":false,"reason":"name 는 - 로 시작할 수 없다: \"-lead\"","repo":R,"requested":{"name":"-lead","repo":R}}"#,
         ),
         (
             "taken",

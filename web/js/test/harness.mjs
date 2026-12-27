@@ -45,7 +45,7 @@ export const CONSTANTS = ['core/constants.js', 'core/constants-term.js', 'core/c
  */
 export const TERM_PANE = ['core/base/component.js', 'core/base/controller.js', 'ui/term-channel.js', 'ui/term-pane.js',
   'ui/term-transfer.js', 'ui/term-transfer-io.js', 'ui/term-held.js', 'ui/term-output.js', 'ui/term-fit.js', 'ui/term-blink.js', 'ui/term-input.js', 'ui/term-clip.js',
-  'core/screens.js', 'ui/term-touch-shell.js', 'ui/term-touch.js', 'ui/term-history.js'];
+  'core/screens.js', 'ui/term-touch-shell.js', 'ui/term-touch.js', 'ui/term-history.js', 'ui/term-history-view.js'];
 
 /**
  * 프론트 기반 클래스 — `web/bundles.txt` 의 순서다 (REFACTOR3_FE_BASE_SRS FR-FEB-16). `extends` 는 로드 시점에
@@ -87,7 +87,7 @@ export const GITVIEW = ['git/git-view.js'];
  * (`git-part.js`)이 `panel.js` 앞이고, 부품 파일은 옛 mixin 자리에 선다.
  */
 export const GITPANEL = ['git/git-part.js', 'git/panel.js', 'git/git-changes.js',
-  'git/git-change-rows.js', 'git/git-views.js', 'git/git-view-roots.js', 'git/git-write.js', 'git/git-files.js', 'git/git-selection.js',
+  'git/git-change-rows.js', 'git/git-change-keys.js', 'git/git-views.js', 'git/git-view-roots.js', 'git/git-write.js', 'git/git-files.js', 'git/git-selection.js',
   'git/git-diff-pane.js', 'git/git-blame.js', 'git/git-hunks.js', 'git/git-poll.js', 'git/git-view-reload.js'];
 
 /**
@@ -96,7 +96,7 @@ export const GITPANEL = ['git/git-part.js', 'git/panel.js', 'git/git-changes.js'
  * 9a)도 싣는다 — 이 셋은 끝에서 App 원형에 위임자를 두므로 `App` 전역이 있어야 한다. 값의 표(`settings-table.js`)는
  * 싣지 않는다 — 시험이 `SETTINGS_ACCESS` 를 준다.
  */
-export const SETTINGS = ['core/settings-apply.js', 'core/settings-section.js', 'core/settings-row.js', 'core/settings-font.js', 'core/settings-display.js',
+export const SETTINGS = ['core/settings-sync.js', 'core/settings-apply.js', 'core/settings-section.js', 'core/settings-row.js', 'core/settings-font.js', 'core/settings-display.js',
   'core/settings-terminal.js', 'core/settings-code.js', 'core/settings-polling.js', 'core/settings-statusbar.js',
   'core/settings-notify.js', 'core/settings-theme.js', 'core/settings-shortcuts.js', 'core/settings-live.js',
   'core/settings-save-state.js', 'core/settings-sandbox.js',
@@ -108,13 +108,13 @@ export const SETTINGS = ['core/settings-apply.js', 'core/settings-section.js', '
  * App 컨트롤러 묶음 — `web/bundles.txt` 의 순서다 (REFACTOR3_FE_APPCTL_SRS 9c). `BASE` 뒤에 싣는다. 뿌리가 부품을 생성자에서
  * 만들므로 한 묶음의 파일은 함께 싣는다. 끝에서 App 원형에 위임자를 두므로 `App` 전역이 있어야 한다.
  */
-export const AGENTS = ['core/agents-controller.js', 'core/agents-sub.js', 'core/agents-menu.js', 'core/activity-list.js'];
+export const AGENTS = ['core/agent-text.js', 'core/agents-controller.js', 'core/agents-sub.js', 'core/agents-menu.js', 'core/activity-list.js'];
 /**
  * 화면 묶음이 모두 실린 것으로 보는 등록부 대역 (PERF 3.4.9). 화면을 등록하고 `Screens.ready` 로 본체를 세우는 파일
  * (`chat-controller.js` 등)을 그 본체와 함께 실을 때 `globals.Screens` 로 준다.
  */
 export const SCREENS_LOADED = Object.freeze({ register() {}, ready: () => true, load: () => Promise.resolve() });
-export const CHAT = ['core/chat-store.js', 'core/chat-controller.js', 'core/chat-views.js', 'core/chat-human.js', 'core/chat-window.js', 'core/chat-window-open.js'];
+export const CHAT = ['core/chat-store.js', 'core/chat-seen.js', 'core/chat-controller.js', 'core/chat-names.js', 'core/chat-views.js', 'core/chat-compose.js', 'core/chat-human.js', 'core/chat-window.js', 'core/chat-window-open.js'];
 // 부팅의 껍데기(mobile-shell.js)와 mobile 묶음의 본체 (PERF 3.4.12.8). 본체가 껍데기를 잇고 서랍이 Panel 을 이으므로 `PANELS` 뒤에 싣는다.
 // `core/screens.js` 가 앞이다 — 껍데기가 로드 시점에 묶음을 등록한다.
 export const MOBILE = ['core/screens.js', 'core/mobile-shell.js', 'ui/drawer-sheet.js', 'core/mobile-controller.js', 'core/mobile-sheets.js', 'core/mobile-nav.js'];
@@ -125,7 +125,7 @@ export const FOCUS = ['core/focus-controller.js', 'core/focus-highlight.js', 'co
 export const SLOTS = ['core/slots-controller.js', 'core/slot-ops.js'];
 export const LAYOUT = ['core/layout-controller.js', 'core/layout-tab-add.js', 'core/layout-tab-ops.js', 'core/layout-window-state.js',
   'core/layout-dock.js', 'core/layout-tab-reopen.js', 'core/layout-dnd.js', 'core/layout-dnd-move.js', 'core/layout-groups.js'];
-export const TOOL = ['core/screens.js', 'core/tool-cmd.js', 'core/tool-cmd-remote.js', 'core/tool-controller.js', 'core/tool-life.js', 'core/tool-work.js', 'core/tool-search.js',
+export const TOOL = ['core/agent-text.js', 'core/screens.js', 'core/tool-cmd.js', 'core/tool-cmd-remote.js', 'core/tool-controller.js', 'core/tool-life.js', 'core/tool-work.js', 'core/tool-search.js',
   'core/tool-search-bar.js'];
 export const EDITOR = ['core/screens.js', 'core/editor-controller.js', 'core/editor-sync.js', 'core/editor-open.js', 'core/editor-doc.js',
   'core/editor-pane.js', 'core/editor-watch.js', 'core/editor-file.js', 'core/editor-section.js', 'core/editor-doc-render.js',

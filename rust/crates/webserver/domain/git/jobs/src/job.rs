@@ -40,9 +40,12 @@ pub const REMOTE_REJECT_OPTIONS: [&str; 3] =
 pub const ERROR_SERVER_SHUTDOWN: &str = "server_shutdown";
 pub const ERROR_INDEX_LOCKED: &str = "index_locked";
 pub const ERROR_TIMEOUT: &str = "git_timeout";
+pub const ERROR_REMOTE_NOT_FOUND: &str = "remote_not_found";
 
 const LINE_TRIM_FACTOR: usize = 2;
+const PULL_KIND: &str = "pull";
 
+const REMOTE_UNREADABLE: &str = "could not read from remote repository";
 const AUTH_PATTERNS: [&str; 6] = [
     "could not read ",
     "authentication failed",
@@ -50,6 +53,14 @@ const AUTH_PATTERNS: [&str; 6] = [
     "terminal prompts disabled",
     "no such identity",
     "host key verification failed",
+];
+const REMOTE_NOT_FOUND_PATTERNS: [&str; 2] = [
+    "does not appear to be a git repository",
+    "repository not found",
+];
+const DIVERGED_PATTERNS: [&str; 2] = [
+    "need to specify how to reconcile divergent branches",
+    "not possible to fast-forward",
 ];
 const REJECT_PATTERNS: [&str; 4] = [
     "non-fast-forward",
@@ -78,7 +89,7 @@ pub fn remote_reject_fixes() -> Vec<Fix> {
     };
     vec![
         fix(FIX_FETCH_REBASE, "pull", "mode", write::PULL_REBASE, ""),
-        fix(FIX_FETCH_MERGE, "pull", "mode", write::PULL_DEFAULT, ""),
+        fix(FIX_FETCH_MERGE, "pull", "mode", write::PULL_MERGE, ""),
         fix(
             FIX_FORCE_WITH_LEASE,
             "push",
@@ -110,6 +121,8 @@ pub struct Job {
     pub auth_required: bool,
     /// non-fast-forward 거부 (FR-GIT-105).
     pub rejected: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub diverged: bool,
     #[serde(skip_serializing_if = "otter_gocompat::json::is_empty")]
     pub options: Option<Vec<String>>,
     #[serde(skip_serializing_if = "otter_gocompat::json::is_empty")]
@@ -119,7 +132,7 @@ pub struct Job {
     #[serde(skip_serializing_if = "otter_gocompat::json::is_empty")]
     pub slots: Option<Vec<String>>,
     pub indicator: bool,
-    /// server_shutdown | index_locked | git_timeout.
+    /// server_shutdown | index_locked | git_timeout | remote_not_found.
     #[serde(rename = "errorCode", skip_serializing_if = "String::is_empty")]
     pub error_code: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -772,8 +785,14 @@ pub fn classify_outcome(
         f.err = format!("git {} 가 exit {exit} 로 끝났다", f.kind);
     }
     if !canceled && !shutdown && remote {
-        f.auth_required = matches_any(tail, &AUTH_PATTERNS);
+        f.auth_required = matches_any(
+            &tail.to_lowercase().replace(REMOTE_UNREADABLE, ""),
+            &AUTH_PATTERNS,
+        );
         f.rejected = matches_any(tail, &REJECT_PATTERNS);
+        if f.error_code.is_empty() && exit != 0 && matches_any(tail, &REMOTE_NOT_FOUND_PATTERNS) {
+            f.error_code = ERROR_REMOTE_NOT_FOUND.to_owned();
+        }
         if f.rejected {
             f.options = Some(
                 REMOTE_REJECT_OPTIONS
@@ -782,6 +801,14 @@ pub fn classify_outcome(
                     .collect(),
             );
             f.fixes = Some(remote_reject_fixes());
+        } else if f.kind == PULL_KIND && exit != 0 && matches_any(tail, &DIVERGED_PATTERNS) {
+            f.diverged = true;
+            f.fixes = Some(
+                remote_reject_fixes()
+                    .into_iter()
+                    .filter(|x| x.kind == PULL_KIND)
+                    .collect(),
+            );
         }
     }
     f

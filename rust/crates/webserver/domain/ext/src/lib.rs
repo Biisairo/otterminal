@@ -22,15 +22,15 @@ pub use env::{isolated_env, isolated_env_with_path, managed_bin_dir};
 pub use error::{Error, Sentinel};
 pub use fetch::{BoxFuture, EXTRACT_RATIO, Fetch, HttpFetch, MAX_ARCHIVE_BYTES, fetch_archive};
 pub use install::{
-    Exec, ExecResult, HostExec, INSTALL_TIMEOUT, INSTALL_WAIT_DELAY, Installer, OUTPUT_TAIL,
-    Outcome,
+    Exec, ExecResult, FAIL_UNAVAILABLE, HostExec, INSTALL_TIMEOUT, INSTALL_WAIT_DELAY, Installer,
+    OUTPUT_TAIL, Outcome,
 };
 pub use load::{load, packs, runtimes, server_for_ext};
 pub use locate::{
-    DIR_NAME, Locator, LookPath, MISSING_NOT_FETCHED, MISSING_RUNTIME, MISSING_TARGET,
-    MISSING_TOOL, Missing, ORIGIN_CONFIG, ORIGIN_MANAGED, ORIGIN_PATH, Status, cache_dir,
-    host_look_path, managed_exe, managed_exe_found, plugin_dir, plugins_dir, root_in, runtime_dir,
-    runtime_exe, runtimes_dir,
+    CONFIG_NOT_EXECUTABLE, CONFIG_NOT_FOUND, DIR_NAME, Locator, LookPath, MISSING_NOT_FETCHED,
+    MISSING_RUNTIME, MISSING_TARGET, MISSING_TOOL, Missing, ORIGIN_CONFIG, ORIGIN_MANAGED,
+    ORIGIN_PATH, Status, cache_dir, config_problem, host_look_path, managed_exe, managed_exe_found,
+    plugin_dir, plugins_dir, root_in, runtime_dir, runtime_exe, runtimes_dir,
 };
 pub use manifest::{
     KIND_RUNTIME, KIND_SERVER, MANIFEST_NAME, Manifest, SOURCE_ARCHIVE, SOURCE_NPM,

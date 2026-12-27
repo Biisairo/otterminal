@@ -73,7 +73,7 @@ test.describe('FX-1 작업 중의 툴팁·접근 이름', () => {
     await expect(agTab).toHaveAttribute('aria-label', await work(1));
     await reportAct(page, pid1, 'idle');
     await expect(agTab).toHaveAttribute('title', tip0);
-    await expect(agTab).not.toHaveAttribute('aria-label');
+    await expect(agTab).not.toHaveAttribute('aria-label', /작업 중/);
   });
 });
 
@@ -123,9 +123,7 @@ test.describe('FX-2·3 설정 — 칠하기·가드·열 때 다시 읽기', () 
       const inp = page.locator('#' + id);
       await inp.click();
       await inp.press('ControlOrMeta+a');
-      const put = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/settings' && r.request().method() === 'PUT');
       await inp.pressSequentially('9999');
-      await put;
       const want = await flipStatus(request, 'hostname');
       await expect.poll(() => page.evaluate('statusBar.hostname'), { timeout: 10000 }).toBe(want);
       await expect(inp).toBeFocused();

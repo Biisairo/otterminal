@@ -167,6 +167,7 @@ body.mobile .ed-row{height:var(--touch-min)}
 /* FR-EDT-63: 조회 실패는 그 폴더 행에만 남는다 — 트리는 그대로 산다. */
 .ed-row.ed-err .ed-name{color:var(--danger-text);text-decoration:line-through}
 .ed-tree-err,.ed-tree-empty,.ed-more{font-size:var(--fs-sm);color:var(--text-hint);padding-top:var(--sp-1);padding-bottom:var(--sp-1)}
+.ed-root-gone{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-3);padding:var(--sp-3);font-size:var(--fs-sm);color:var(--text-muted)}
 
 /* FR-ETR-7: 무시된 항목은 흐려진다 (VS Code 의 표시와 같다). 폴더도 함께 —
    `node_modules` 가 그 예다.
@@ -242,7 +243,7 @@ body.mobile .ed-row{height:var(--touch-min)}
 /* REPO_FIX 04 §3A-2: 일시 오류로 갱신하지 못한 폴더 — 목록은 이전 것이다. */
 .ed-stale-mark{flex:0 0 auto;color:var(--attn-text)}   /* UX_AUDIT_FIX_SRS FR-UXF-100: 이전 `.ed-name::after{content:" ⚠"}` */
 /* §3A-5 (T-7.4): 다시 그려져도 드래그 원본이 보인다. */
-.ed-row.ed-dragging{opacity:.55}
+.ed-row.ed-dragging,.ed-row.ed-cut{opacity:.55}
 /* FR-EDT-83: 삭제 확인창은 `_confirmClose` 의 껍데기를 그대로 쓴다 — 줄만 여럿이다. */
 .ed-confirm-line+.ed-confirm-line{margin-top:var(--sp-3)}
 

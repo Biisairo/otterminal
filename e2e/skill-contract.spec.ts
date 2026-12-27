@@ -205,8 +205,10 @@ test.describe('에이전트 접합면의 PTY 왕복 (라이브)', () => {
   // 엔벨로프는 서버가 조립한다 (FR-API-3). 수신 도구 화면에 그 형태로 도달하는지가
   // 팀 협업 전체의 전제다.
   test('msg 가 엔벨로프로 감싸 수신 도구에 도달한다', async ({ request }) => {
-    const { uuid } = await firstTab(request);
+    const { uuid, toolId } = await firstTab(request);
     const marker = 'ENVELOPE_BODY_' + Date.now();
+    await request.post('/api/tools/input', { data: { id: uuid, text: 'cat', execute: true } });
+    await expect.poll(async () => (await (await request.get(`/api/tools/${toolId}/busy`)).json()).busy, { timeout: 15000 }).toBe(true);
 
     const r = await request.post('/api/tools/message', {
       data: { to: uuid, from: uuid, message: marker },

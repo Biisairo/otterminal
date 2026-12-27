@@ -63,7 +63,8 @@ class GitCommit extends GitView {
       '<div class="git-preflight"></div>'+
       '<div class="git-commit-resize"></div>';
     this._msg=el.querySelector('.git-commit-msg');
-    this._msg.placeholder=GIT_COMMIT_PLACEHOLDER;this._msg.setAttribute('aria-label',GIT_COMMIT_PLACEHOLDER);
+    const hint=this.app.isMobile?t('git.commit_placeholder_touch'):GIT_COMMIT_PLACEHOLDER;
+    this._msg.placeholder=hint;this._msg.setAttribute('aria-label',hint);
     el.querySelector('.git-commit-amend span').textContent=GIT_COMMIT_AMEND;
     el.querySelector('.git-commit-btn').textContent=GIT_COMMIT_BTN;
     const more=el.querySelector('.git-commit-more');
@@ -92,15 +93,15 @@ class GitCommit extends GitView {
       if(this._folded()){this._unfold=true;this._paint();this._msg.focus();return}
       this._commit();
     });
-    el.querySelector('.git-commit-more').addEventListener('click',()=>{
-      this._menuOpen=!this._menuOpen; this._paint();
-    });
+    el.querySelector('.git-commit-more').addEventListener('click',()=>this._menuToggle());
     this._bindResize(el.querySelector('.git-commit-resize'));
   }
 
   // 리포가 없어 `.git-commit` 자체가 사라진 경우. 인스턴스는 살아 있다 — 리포는
   // 다시 선택될 수 있다.
   unmount(){
+    this._menuClose();
+    TIMERS.cancel(this._askT); this._askT=null; this._askedKey=null;
     this._msg=null;
     super.unmount();
     this._undoHide();
@@ -298,7 +299,8 @@ class GitCommit extends GitView {
   // 입력이 바뀌었으면 멈춘 뒤에 묻는다 (GR-3c).
   _maybeAsk(){
     const key=this._askKey();
-    if(key===this._askedKey) return;
+    if(key===this._askedKey&&(!this._askFailOn||this._askFailOn===this.panel._status)) return;
+    this._askFailOn=null;
     this._askedKey=key;
     this._asking=true;
     TIMERS.cancel(this._askT);
@@ -316,47 +318,25 @@ class GitCommit extends GitView {
     // 뒤에 물을 것이 걸려 있으면 그 답이 올 때까지 다시 묻는 중이다.
     this._asking=!!this._askT;
     const a=res.ok?res.data.actions[id]:null;
-    // 묻지 못했으면 다음 칠하기가 다시 묻는다.
-    if(!a) this._askedKey=null;
+    // 묻지 못했으면 다음 관측이 온 뒤에 다시 묻는다.
+    this._askFailOn=a?null:this.panel._status||null;
     this._answer=a;
     // GR-3e: preflight 가 막았으면 누르기 전에 해소법을 보인다.
     this._blocks=(a&&a.why==='preflight_blocked'&&a.args&&a.args.blocks)||null;
     this._paint();
   }
 
-  // 차단 사유는 **무엇이 왜 막혔고 어떻게 푸는지**를 함께 보인다 (FR-GIT-88).
-  // Fix 는 복사할 수 있다 — 옮겨 적게 하지 않는다.
-  _paintBlocks(){
-    const box=this.el.querySelector('.git-preflight');
-    const blocks=this._blocks||[];
-    box.classList.toggle('vis',!!blocks.length);
-    const sig=blocks.map(b=>b&&b.code).join(',');
-    if(box.dataset.sig===sig) return;
-    box.dataset.sig=sig;
-    box.innerHTML='';
-    if(!blocks.length) return;
-    const h=document.createElement('div');
-    h.className='git-preflight-head'; h.textContent=GIT_PREFLIGHT_TITLE;
-    box.appendChild(h);
-    for(const b of blocks){
-      const d=document.createElement('div');
-      d.className='git-preflight-block'; d.dataset.code=(b&&b.code)||'';
-      const r=document.createElement('div');
-      r.className='git-preflight-reason'; r.textContent=(b&&b.reason)||'';
-      const f=document.createElement('div'); f.className='git-preflight-fix';
-      const lab=document.createElement('span');
-      lab.className='git-preflight-fix-label'; lab.textContent=GIT_PREFLIGHT_FIX;
-      const code=document.createElement('code');
-      code.className='git-preflight-cmd'; code.textContent=(b&&b.fix)||'';
-      const cp=UIKit.button({label:GIT_PREFLIGHT_COPY,title:GIT_TIP_PREFLIGHT_COPY,size:'sm',
-        cls:'git-preflight-copy',onClick:()=>this.panel.poll.copyText((b&&b.fix)||'')});
-      f.appendChild(lab); f.appendChild(code); f.appendChild(cp);
-      d.appendChild(r); d.appendChild(f);
-      box.appendChild(d);
-    }
-  }
-
   // ── 커밋 (FR-GIT-77·79·80·87·88) ──
+
+  hasMessage(){ return !this._amend&&!!this._msg&&!!this._msg.value.trim() }
+
+  async concludeMerge(){
+    if(this._asking||!this._answer){
+      TIMERS.cancel(this._askT); this._askT=null;
+      await this._ask();
+    }
+    return this._commit();
+  }
 
   async _commit(){
     if(this._busy) return;
@@ -405,10 +385,12 @@ class GitCommit extends GitView {
       this._paint(); return;
     }
     if(!res.ok){
-      this._err=this.panel.write.writeError(res);
-      this.panel.write.applyWriteFail(res);
+      this._err=d.job?this.panel.write.writeReason(res)+GIT_COMMIT_FAIL_SEE_JOB:this.panel.write.writeError(res);
+      this.panel._note=null;
+      if(d.status) this.panel.write.adopt(d); else this.panel.changes._paint();
       this._paint(); return;
     }
+    this.panel._note=null;
     // FR-GIT-80: 상태를 갱신하고 입력을 비운다(draft 는 위에서 지웠다). amend 커밋이었으면
     // amend 슬롯만 비우고 원 draft 를 보인다 (F-7.2).
     this.panel.write.adopt(d);
@@ -416,8 +398,9 @@ class GitCommit extends GitView {
     this._amend=false; this._amendText=''; this._tmplRepo=repo;
     // 옵션을 기억하지 않는다 (FR-GIT-79) — 다음 커밋이 조용히 훅을 끄지 않는다.
     this._opts={signoff:false,noVerify:false,all:false};
-    this._menuOpen=false;
-    this._undoShow(repo,d.undoToken);
+    this._menuClose();
+    this._undoShow(repo,d.undoToken,amend);
+    if(!d.undoToken) Toast.show(GIT_UNDO_TEXT,'',GIT_UNDO_MS);
     this._paint();
   }
 
@@ -426,8 +409,9 @@ class GitCommit extends GitView {
   adoptJobDone(jb){
     const repo=this._repo;
     if(!repo||this._busy||(jb.repo!==repo&&jb.repo!==((this.panel._status||{}).repo))) return;
-    this._setValue(''); this._draftSet(repo,'');
-    this._undoShow(repo,jb.result&&jb.result.undoToken);
+    const amend=(jb.argv||[]).includes(GIT_AMEND_FLAG);
+    if(!amend){this._setValue(''); this._draftSet(repo,'')}
+    this._undoShow(repo,jb.result&&jb.result.undoToken,amend);
     this._paint();
   }
 
@@ -435,7 +419,7 @@ class GitCommit extends GitView {
 
   // 5초 뒤 진입점이 DOM 에서 사라진다. 서버 토큰도 같은 순간 만료되므로 두 겹으로
   // 막힌다 — 탭을 멈춰 두어도 만료된 undo 는 실행되지 않는다.
-  _undoShow(repo,token){
+  _undoShow(repo,token,amend){
     this._undoHide();
     if(!token) return;
     /**
@@ -456,7 +440,7 @@ class GitCommit extends GitView {
       actions:[{label:GIT_UNDO_LABEL,title:GIT_TIP_UNDO,cls:'git-undo-btn',
                 onClick:()=>this._undoRun()}],
     });
-    this._undo={repo,token,close:h.close};
+    this._undo={repo,token,amend:!!amend,close:h.close};
   }
 
   _undoHide(){
@@ -473,14 +457,18 @@ class GitCommit extends GitView {
     const res=await this.panel.write.post(GIT_API.undoLast,{repo:u.repo,undoToken:u.token});
     const d=res.data||{};
     if(!res.ok){
-      this._err=d.error===GIT_ERR_UNDO_EXPIRED?GIT_UNDO_FAIL:this.panel.write.writeError(res);
+      this._err=GIT_UNDO_ERR[d.error]||this.panel.write.writeError(res);
       this._paint(); return;
     }
     this.panel.write.adopt(d);
     // 메시지를 커밋 직전으로 되돌린다 (FR-GIT-82).
     if(u.repo===this._repo){
+      if(u.amend){
+        this._draftFlush();
+        this._amend=true; this._amendText=d.message||'';
+      }
       this._setValue(d.message||'');
-      this._draftSet(u.repo,this._msg.value);
+      if(!u.amend) this._draftSet(u.repo,this._msg.value);
     }
     this._paint();
   }

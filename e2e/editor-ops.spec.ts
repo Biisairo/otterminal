@@ -782,19 +782,20 @@ test.describe('묶음 W — 편집기 줄바꿈', () => {
       await openCodePanel(page);
       await page.locator('#ds-wordwrap').check();
 
-      // FR-WBR-12: `/api/settings` 블롭에 실린다 — 다른 설정을 건드려도 남는다
-      // (그 함수가 블롭 전체를 갈아치우므로 리터럴에서 빠지면 조용히 사라진다).
+      // FR-WBR-12: `/api/settings` 블롭에 실린다 — 다른 설정을 건드려도 남는다.
       await expect.poll(async () => {
         const r = await request.get('/api/settings');
         return (await r.json()).editorWordWrap;
       }, { timeout: 10000 }).toBe(true);
 
-      await page.evaluate(() => (window as any).app.testing.saveSettings());
+      await page.evaluate(() => {
+        (window as any).tabWidthPx = 161;
+        (window as any).app.testing.saveSettings();
+      });
       await expect.poll(async () => {
-        const r = await request.get('/api/settings');
-        const j = await r.json();
-        return j.editorWordWrap === true && typeof j.tabWidthPx !== 'undefined';
-      }, { timeout: 10000 }).toBe(true);
+        const j = await (await request.get('/api/settings')).json();
+        return [j.editorWordWrap, j.tabWidthPx];
+      }, { timeout: 10000 }).toEqual([true, 161]);
 
       await page.reload();
       await openExplorerSide(page);
@@ -804,6 +805,7 @@ test.describe('묶음 W — 편집기 줄바꿈', () => {
       // 뒷정리 — 이 값은 서버에 살아 다음 스펙까지 따라간다.
       await page.evaluate(() => {
         (window as any).editorWordWrap = false;
+        (window as any).tabWidthPx = 160;
         (window as any).app.testing.saveSettings();
       });
     });

@@ -625,6 +625,58 @@ fn parse_config_round_trip_and_encode_bytes() {
 }
 
 #[test]
+fn wire_uses_the_stored_shape() {
+    let blob = br#"{"mounts":[{"host":"~/.ssh","container":"/root/.ssh","readonly":true},{"host":"/data","container":"/d","scratch":true}],"dev":{"image":"node:22"}}"#;
+    let h = home("/home/u");
+    let cfg = parse_config(blob, &h).unwrap();
+    let wire = otter_gocompat::json::marshal(&cfg.wire()).unwrap();
+    assert_eq!(
+        String::from_utf8(wire.clone()).unwrap(),
+        r#"{"mounts":[{"host":"~/.ssh","container":"/root/.ssh","readonly":true},{"host":"/data","container":"/d","scratch":true}],"dev":{"image":"node:22"}}"#
+    );
+    assert_eq!(parse_config(&wire, &h).unwrap(), cfg);
+}
+
+#[test]
+fn check_ports_accepts_single_and_range_only() {
+    let check = |ports: &str| {
+        let blob = format!(r#"{{"dev":{{"image":"i","ports":{ports}}}}}"#);
+        parse_config(blob.as_bytes(), &home("/h"))
+            .unwrap()
+            .check_ports()
+            .map_err(|e| e.to_string())
+    };
+    for ok in [
+        "[]",
+        "[3000]",
+        r#"["1"]"#,
+        r#"["65535"]"#,
+        r#"["5173-5180"]"#,
+        r#"["80-80"]"#,
+    ] {
+        assert_eq!(check(ok), Ok(()), "{ok}");
+    }
+    for bad in [
+        "abc",
+        "0",
+        "65536",
+        "99999",
+        "5180-5173",
+        "0-10",
+        "1-70000",
+        "1-2-3",
+        "-1",
+        "+80",
+        " 80",
+        "80/tcp",
+        "80:80",
+    ] {
+        let e = check(&format!("[{bad:?}]")).unwrap_err();
+        assert!(e.contains(&format!("{bad:?}")), "{bad}: {e}");
+    }
+}
+
+#[test]
 fn profile_info_grades() {
     assert!(scratch().info().isolated);
     let mut p = scratch();

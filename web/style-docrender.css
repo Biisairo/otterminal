@@ -54,6 +54,8 @@
 }
 .dr-body ul,.dr-body ol{margin:.7em 0;padding-left:1.6em}
 .dr-body li{margin:.25em 0}
+.dr-body .dr-task{list-style:none}
+.dr-body .dr-task input{margin:0 .5em 0 -1.4em;vertical-align:middle}
 .dr-body table{border-collapse:collapse;margin:1em 0;display:block;overflow-x:auto}
 .dr-body th,.dr-body td{border:1px solid var(--border-weak);padding:var(--sp-3) var(--sp-5);text-align:left}
 .dr-body th{background:var(--bg-alt);font-weight:600}

@@ -233,8 +233,8 @@ test.describe('묶음 N — 툴팁과 안내문', () => {
       // 사유는 **영어**로 말한다 (FR-TIP-2) — 버튼의 `title` 이기 때문이다.
       // 말하는 내용은 FR-SDN-13 그대로다.
       await expect(stage).toHaveAttribute('title', /Nothing here for this repository to stage/);
-      // Discard 는 그대로다 — gitlink 를 되돌리는 별개의 동작이다 (FR-SDN-14).
-      await expect(fileRow(page, 'sub').locator('.git-file-act[data-act="discard"]')).toBeEnabled();
+      // Discard 도 꺼진다 — git 은 서브모듈의 작업 트리를 되돌리지 않는다 (FR-UQF-83).
+      await expect(fileRow(page, 'sub').locator('.git-file-act[data-act="discard"]')).toBeDisabled();
     });
 
   // A(커밋만)와 C(둘 다)는 실제로 담기는 것이 있다 (FR-SDN-14). 저장소마다

@@ -97,5 +97,7 @@ pub struct BackgroundEntry {
     pub tool_id: String,
     pub name: String,
     pub cwd: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub command: String,
     pub since: i64,
 }

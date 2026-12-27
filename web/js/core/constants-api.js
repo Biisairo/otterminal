@@ -41,6 +41,7 @@ const GIT_API=Object.freeze({
   preflight:'/api/git/preflight',
   records:'/api/git/records',
   recordsReplay:'/api/git/records/replay',
+  pushHead:'/api/git/push/head',
   refs:'/api/git/refs',
   remoteAdd:'/api/git/remote/add',
   remoteRemove:'/api/git/remote/remove',
@@ -74,6 +75,7 @@ const GIT_API=Object.freeze({
   unstage:'/api/git/unstage',
   worktrees:'/api/git/worktrees',
   worktreesCreate:'/api/git/worktrees/create',
+  worktreesLoss:'/api/git/worktrees/loss',
   worktreesRemove:'/api/git/worktrees/remove',
 });
 // 원격 동작의 기본 규칙 `/api/git/<kind>` (FR-GIT-262) — 표에 없는 kind 는 이 접두로 선다.
@@ -84,3 +86,4 @@ const TODOS_CHANGE_API='/api/todos/change';
 const TODOS_AUTO_API='/api/todos/auto';
 const CWD_API='/api/cwd';
 const UPLOAD_API='/api/upload';
+const TERM_CLEAR_API='/api/tools/clear';

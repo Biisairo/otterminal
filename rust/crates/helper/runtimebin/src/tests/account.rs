@@ -225,7 +225,7 @@ fn errors() {
     let (rc, _, err) = a.run(&["list", "--bogus"]);
     assert_eq!(
         (rc, err.as_str()),
-        (2, "otterctl account list: unknown argument: --bogus\n")
+        (2, "otterctl account list: 모르는 인자: --bogus\n")
     );
     let (rc, _, err) = a.run(&["add", "x"]);
     assert_eq!(
@@ -337,7 +337,7 @@ fn usage_refresh_all_and_failure() {
     assert_eq!(rc, 1);
     assert_eq!(
         err,
-        "otterctl: claude_too_soon: 1분 뒤에 다시 조회할 수 있습니다\n"
+        "otterctl: 1분 뒤에 다시 조회할 수 있습니다 (claude_too_soon)\n"
     );
     assert!(out.contains("c@x.com"));
 }

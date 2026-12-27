@@ -182,6 +182,7 @@ class App {
     // 비운다.
     this.slot._slotsRestore();
     this.agents._pruneAgentOrder();
+    this.tool.life._bgPrune();
     const a=this.tool.life.aw();
     if(a&&a.layout){const saved=a.focusedPane;const f=(saved&&findPane(a.layout,saved))?{id:saved}:firstPane(a.layout);if(f)this.focus.setFocusState(f.id, a)}
     await mobileReady;
@@ -370,10 +371,11 @@ class App {
    * 앱 action 을 실행한다. 표는 처음 부를 때 한 번 세운다 (FR-OPT-11-7 · FEC-36) — 종전에는
    * 키 입력마다 클로저 30여 개짜리 맵을 새로 만들었다.
    */
-  executeAction(action){
+  executeAction(action,opts){
     if(this.popout.blocks(action)) return undefined;
+    this.focus.release();
     const map=this._actionMap||(this._actionMap=this._buildActionMap());
-    return Object.hasOwn(map,action)?map[action]():undefined;
+    return Object.hasOwn(map,action)?map[action](opts):undefined;
   }
 
   hasAction(action){ return !this.popout.blocks(action)&&Object.hasOwn(this._actionMap||(this._actionMap=this._buildActionMap()),action) }
@@ -390,7 +392,7 @@ class App {
       splitH:()=>this.layout.tabOps.split('horizontal'),splitV:()=>this.layout.tabOps.split('vertical'),
       newWindow:()=>this.layout.addWindow().catch(err=>this.tool._notify(errText(t('core.open_window_fail'),err))),
       newTab:()=>this.layout.tabOps.addTabFocused(),
-      closeWindow:()=>this.layout.tabOps.closeWindowActive(),closeTab:()=>this.layout.tabOps.closeTabFocused(),
+      closeWindow:o=>this.layout.tabOps.closeWindowActive(o),closeTab:o=>this.layout.tabOps.closeTabFocused(o),
       // FR-PSC-3 · FR-CHR-15 (D-7): 버튼과 **같은 함수**다.
       agentsToggle:()=>this.agents.list.actPanelOpen(),
       attnNext:()=>this.attn.next.go(),
@@ -406,13 +408,15 @@ class App {
       bgToggle:()=>this.statusbar._bgPanelOpen(),
       // FR-SBC-7a: 손잡이 드래그와 같은 함수다 (input-binding).
       sidebarToggle:()=>this.layout.tabOps._toggleSidebar(),
+      panelFocus:()=>SidebarTabs.focusToggle(this),
       // FR-SRL-9: 다른 앱 단축키와 **같은 길**을 탄다 — 설정에서 바꿀 수 있고,
       // 터미널보다 앞서는 우선순위도 그 체계가 준다 (shortcuts.md).
       softReload:()=>this.wsSync.reload.softReload(),
       // UX-22: 설정 버튼과 **같은 길**로 열고 Shortcuts 탭으로 간다.
-      shortcutsHelp:()=>this.settings._openSettings('shortcuts'),
+      shortcutsHelp:()=>this.settings._openSettings('shortcuts').then(()=>TIMERS.frame(()=>document.getElementById('modal-search')?.focus(),{label:'settings-focus'})),
       commandPalette:()=>paletteOpen(this),
       cmdPrev:()=>this.tool.search.focusedTerminal()?.marksOn(-1),cmdNext:()=>this.tool.search.focusedTerminal()?.marksOn(1),
+      termClear:()=>this.tool.search.focusedTerminal()?.clearScreen(),
       toggleSearch:()=>this.tool.search.toggleSearch(),
       // FR-EKB-5: 키 배선과 **같은 함수**를 부른다. 둘 다 Editor 창이 아니면
       // 스스로 아무 일도 하지 않으므로 여기에 가드를 겹치지 않는다.
@@ -422,6 +426,7 @@ class App {
       edGotoLine:()=>this.editor.search._edGotoLine(),
       edQuickOpen:()=>this.editor.search._edQuickOpen(),
       edGrep:()=>this.editor.search._edSearchOpen(),
+      edSaveAll:()=>this.editor.sync._edSaveAll(),
     };
     // FR-SBT-21·26: 직행 키는 서술자 배열에서 파생한다 — 탭이 늘어도 이 맵을
     // 손으로 늘리지 않는다.
@@ -429,24 +434,27 @@ class App {
     return map;
   }
 
-  rename(obj, el){
+  rename(obj, el, {commit, cancel} = {}){
     const old = obj.name;
+    let esc = false;
     const input = document.createElement('input');
     input.type = 'text'; input.value = old; input.className = 'rename-input';
     el.replaceWith(input); input.focus(); input.select();
     const done = () => {
       const v = input.value.trim();
       // FUI-18: 창 이름도 만들 때와 같은 상한을 지난다.
-      if(v && v !== old) { obj.name = clampEntityName(v); this.wsSave.save(); }
+      if(v && v !== old) { obj.name = this.layout.clampTold(v); this.wsSave.save(); }
       // 이름 요소를 되돌린다. 이름이 그대로면 행의 서명도 그대로라 다시 그리기가 행을
       // 새로 만들지 않는다 — 되돌리지 않으면 편집칸이 남는다.
       input.replaceWith(el);
+      const after = esc ? cancel : commit;
+      if(after) after();
       this.render();
     };
     input.addEventListener('blur', done, {once:true});
     input.addEventListener('keydown', e => {
       if(e.key==='Enter'){e.preventDefault();input.blur()}
-      if(e.key==='Escape'){input.value=old;input.blur()}
+      if(e.key==='Escape'){esc=true;input.value=old;input.blur()}
     });
   }
 
@@ -457,7 +465,10 @@ class App {
   _sbSetTab(id){ SidebarTabs.setTab(this,id) }
   sbSyncTabToWindow(){ SidebarTabs.syncToWindow(this) }
   _sbUpdateBadges(){ SidebarTabs.updateBadges(this) }
-  _sbJumpTo(n){ SidebarTabs.jumpTo(this,n) }
+  _sbJumpTo(n){
+    SidebarTabs.jumpTo(this,n);
+    TIMERS.frame(()=>{ if(document.activeElement===document.body&&!this.layout.tabOps.sidebarCollapsed()) SidebarTabs.focusPanel(this) },{label:'sb-jump-focus'});
+  }
 
   // ── Render (위임) ──
 

@@ -68,10 +68,7 @@ class LayoutGroups extends Controller {
     const cur=w&&w.groupId;
     const gs=this.windowGroups();
     return gs.map(g=>({id:'group:'+g.id,label:g.name,cur:g.id===cur,onClick:()=>this.moveWindowTo(id,{to:g.id})}))
-      .concat(gs.length?[{sep:true}]:[],[{id:'new-group',label:t('sidebar.menu_new_group'),onClick:()=>{
-        const r=this.newGroup(t('sidebar.group_default'));
-        if(!r.error) this.moveWindowTo(id,{to:r.id});
-      }}]);
+      .concat(gs.length?[{sep:true}]:[],[{id:'new-group',label:t('sidebar.menu_new_group'),onClick:()=>this.addGroupInteractive(g=>this.moveWindowTo(id,{to:g}))}]);
   }
 
   moveGroupTo(id,spec){
@@ -243,25 +240,27 @@ class LayoutGroups extends Controller {
     return mates[before?0:mates.length-1].id===id?g:null;
   }
 
-  /** `+ 그룹` 버튼: 빈 그룹을 만들고 바로 이름을 고치게 한다 (FR-WGR-23). */
-  addGroupInteractive(){
+  /** `+ 그룹` 버튼과 창 메뉴의 `새 그룹`: 빈 그룹을 만들고 바로 이름을 고치게 한다 (FR-WGR-23). */
+  addGroupInteractive(then){
     const r=this.newGroup(t('sidebar.group_default'));
     if(r.error) return;
     const el=document.querySelector('[data-group-id="'+r.id+'"] .sbl-name');
     const g=this.windowGroups().find(x=>x.id===r.id);
-    if(el&&g) this.app.rename(g,el);
+    const commit=()=>{ if(then) then(r.id) };
+    if(el&&g) this.app.rename(g,el,{commit,cancel:()=>this.deleteGroup(r.id)});
+    else commit();
   }
 
   groupHasAttn(entry){return entry.windows.some(w=>this.app.attn.windowHasAttn(w))}
 
-  // ── 원격 명령 (REMOTE_ACTIONS) — 회신할 결과를 약속으로 돌려준다 (FR-RCR-6) ──
+  // ── 원격 명령 (REMOTE_ACTIONS) — 회신할 결과를 돌려준다 (FR-RCR-6) ──
 
   _remoteNewGroup(a){
     const r=this.newGroup(a.name);
     return Promise.resolve(r.error?{error:r.error}:{newGroups:[r.id]});
   }
-  _remoteRenameGroup(a){this.renameGroup(a.group,a.name)}
-  _remoteDeleteGroup(a){this.deleteGroup(a.group)}
+  _remoteRenameGroup(a){return this.renameGroup(a.group,a.name)}
+  _remoteDeleteGroup(a){return this.deleteGroup(a.group)}
   _remoteMoveWindow(a){return Promise.resolve(this.moveWindowTo(a.window,_orderSpec(a)))}
   _remoteMoveGroup(a){return Promise.resolve(this.moveGroupTo(a.group,_orderSpec(a)))}
   _remoteMoveTab(a){return Promise.resolve(this.moveTabTo(a.tab,_orderSpec(a)))}

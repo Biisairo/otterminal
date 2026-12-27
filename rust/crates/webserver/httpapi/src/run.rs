@@ -146,6 +146,7 @@ impl Server {
         }
 
         ctx.cancelled().await;
+        self.closing.cancel();
         b.stop(SHUTDOWN_GRACE).await;
         let st = b.lock();
         serverconf::remove_addr(

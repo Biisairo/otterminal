@@ -13,7 +13,7 @@
 .todo-view .todo-row{display:flex;align-items:flex-start;gap:var(--sp-3);padding:var(--sp-3) var(--sp-6) var(--sp-3) var(--sp-3)}
 :is(.todo-view,.todo-all) .todo-bar{display:flex;gap:var(--sp-1);height:4px;margin:0 var(--sp-6) var(--sp-4);border-radius:var(--radius-pill);background:var(--border);overflow:hidden}
 :is(.todo-view,.todo-all) .todo-bar-done{background:var(--accent2)}
-:is(.todo-view,.todo-all) .todo-bar-doing{background:var(--accent)}
+:is(.todo-view,.todo-all) .todo-bar-doing{background:repeating-linear-gradient(-45deg,var(--accent) 0 2px,transparent 2px 5px)}
 :is(.todo-view,.todo-all) .todo-group{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-6) var(--sp-6) var(--sp-2);font-size:var(--fs-sm)}
 :is(.todo-view,.todo-all) .todo-group-name{color:var(--text);font-weight:600}
 :is(.todo-view,.todo-all) .todo-group-n{color:var(--text-muted)}
@@ -57,7 +57,11 @@
 .todo-view .todo-after-row{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) 0;cursor:pointer}
 .todo-view .todo-after-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .todo-view .todo-form-foot{display:flex;gap:var(--sp-3)}
-.todo-view .todo-add{display:flex;gap:var(--sp-3);padding:var(--sp-5) var(--sp-6)}
+.todo-view .todo-left{margin:0 var(--sp-6) var(--sp-6)}
+.todo-view .todo-add{position:sticky;bottom:0;z-index:var(--z-raised);display:flex;flex-wrap:wrap;gap:var(--sp-3);padding:var(--sp-5) var(--sp-6);border-top:1px solid var(--border);background:var(--bg)}
+.in-panel .todo-view .todo-add{background:var(--sidebar-bg)}
+.todo-view .todo-rest{color:var(--text-muted);font-size:var(--fs-sm);white-space:pre-wrap;overflow-wrap:anywhere}
+.todo-view .todo-add-rest{flex:1 1 100%;max-height:6em;overflow:auto}
 .todo-view .todo-add-title{flex:1 1 auto;min-width:0}
 body.mobile .todo-view :is(.ui-btn,.ui-input,.ui-select,.todo-title,.todo-after-row,.todo-auto){min-height:var(--touch-min)}
 .todo-all{position:absolute;inset:0;display:none;overflow:auto;background:var(--bg);color:var(--text);font-size:var(--fs-md)}

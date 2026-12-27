@@ -109,8 +109,8 @@ pub const GIT_WATCH_FALLBACK_EVERY: Duration = Duration::from_secs(4);
 /// 일시적 관측 실패 뒤 건너뛰는 시간의 상한이다 (min(2^(n-1), 30)s). 실패한 저장소를 매 회차 다시
 /// 묻지 않게 한다.
 pub const GIT_WATCH_BACKOFF_MAX: Duration = Duration::from_secs(30);
-/// 에이전트가 없어졌는지 확인하는 간격의 처음이다 (FR-TDO-143). 세션이 끝났거나 연결이 끊긴 탭에서만
-/// 돌고, 있음이나 없음이 확정되면 멈춘다.
+/// 에이전트가 없어졌는지 확인하는 간격의 처음이다 (FR-TDO-143). 에이전트가 끝났을 수 있다는 신호가 온
+/// 탭에서만 돌고, 있음이나 없음이 확정되면 멈춘다.
 pub const AGENT_CHECK_MIN: Duration = Duration::from_secs(2);
 /// 에이전트가 없어졌는지 확인하는 간격의 끝이다 (FR-TDO-143). 모름이 이어지면 두 배씩 여기까지 는다.
 pub const AGENT_CHECK_MAX: Duration = Duration::from_secs(30);

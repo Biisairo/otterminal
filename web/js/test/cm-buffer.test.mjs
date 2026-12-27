@@ -317,3 +317,14 @@ test('V-ELR-13 (FR-ELR-35): 칸 하나가 예외를 내도 다른 칸은 새 내
   assert.ok(errors[0].some((x) => x instanceof Error && x.message === 'boom'), '오류가 기록에 실린다');
   assert.ok(buf.sinks.includes(bad), '실패한 칸을 떼지 않는다 — 수명은 칸의 주인이 정한다');
 });
+
+test('FR-UQF-66: 줄 끝이 섞였는지 읽을 때와 다시 읽을 때 정한다', () => {
+  for (const [text, mixed] of [['a\r\nb\n', true], ['a\rb\n', true], ['a\nb\n', false], ['a\r\nb\r\n', false], ['a', false], ['', false]]) {
+    assert.equal(new EdBuffer(text).eolMixed, mixed, JSON.stringify(text));
+  }
+  const buf = new EdBuffer('a\r\nb\n');
+  buf.replace('a\nb\n');
+  assert.equal(buf.eolMixed, false);
+  buf.replace('a\nc\r\n');
+  assert.equal(buf.eolMixed, true);
+});

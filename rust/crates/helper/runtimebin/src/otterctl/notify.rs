@@ -10,6 +10,7 @@ use otter_shared_otterenv as otterenv;
 use serde_json::json;
 
 use super::post::{command_rule, otterctl_http_result};
+use crate::argparse::unknown_arg;
 use crate::budgets::HOOK_BUDGET;
 use crate::ctx::{Ctx, errf, outf};
 use crate::helptext::OTTERCTL_NOTIFY_HELP;
@@ -23,7 +24,11 @@ pub(crate) fn run_otterctl_notify(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
             outf!(ctx, "{OTTERCTL_NOTIFY_HELP}");
             return 0;
         }
-        if !a.is_empty() && !a.starts_with('-') {
+        if a.starts_with('-') {
+            errf!(ctx, "otterctl notify: {}\n", unknown_arg(a));
+            return 2;
+        }
+        if !a.is_empty() {
             label = a;
             break;
         }
@@ -64,7 +69,7 @@ pub(crate) fn sanitize_notify_label(s: &str) -> String {
     if s.len() <= 64 {
         return s;
     }
-    go_string_bytes(&s.as_bytes()[..64])
+    s[..s.floor_char_boundary(64)].to_owned()
 }
 
 /// Go 문자열(임의 바이트)을 JSON 으로 낼 때처럼, 잘못된 UTF-8 바이트를 하나씩 U+FFFD 로 바꾼다.

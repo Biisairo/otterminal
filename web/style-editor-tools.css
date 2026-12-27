@@ -37,6 +37,8 @@
 }
 .ed-find-row:hover{background:var(--border)}
 .ed-find-row.sel{background:var(--accent-active);color:var(--text-bright)}
+.ed-find-row.sel{box-shadow:inset 3px 0 0 var(--accent)}
+.ed-find-row mark{background:none;color:inherit;font-weight:600;text-decoration:underline}
 .ed-find-name{color:var(--text-bright);flex:0 0 auto}
 .ed-find-path{color:var(--text-muted);flex:0 0 auto;white-space:nowrap}
 .ed-find-text{
@@ -64,6 +66,9 @@
    고정 폭(200px)과 오른쪽 기준 자리가 합쳐져 왼쪽 끝이 화면 밖으로 나갔다. `--fs-xl`(기본 18px)은 iOS 확대 기준(16px)을 넘는다. */
 body.mobile :is(.fe-find,.fe-goto){left:6px;right:6px}
 body.mobile .fe-find-line{flex-wrap:wrap}
+body.mobile .fe-find-line:not(.fe-find-rep)::before{content:'';flex-basis:100%;height:0;order:1}
+body.mobile .fe-find-line>:is(.fe-find-opt,.fe-find-count){order:2}
+body.mobile .fe-find-opt{min-width:var(--touch-min);height:var(--touch-min)}
 body.mobile :is(.fe-find-q,.fe-find-r,.fe-goto-q){flex:1 1 120px;width:auto;min-width:0;min-height:var(--touch-min);font-size:var(--fs-xl)}
 /* UX_BATCH13_SRS FR-EGL-4: 줄 이동 패널. 찾기 패널과 같은 자리·같은 껍데기다 (D-5). */
 .fe-goto{
@@ -211,9 +216,11 @@ body.mobile :is(.fe-find-q,.fe-find-r,.fe-goto-q){flex:1 1 120px;width:auto;min-
 .lsp-msg:empty{display:none}
 /* REPO_FIX 02 §3A-3: 서버별 실행 파일 경로 — 서버가 보관한다. */
 .lsp-paths{grid-column:1 / -1;display:flex;flex-direction:column;gap:var(--sp-2);margin-top:var(--sp-2)}
-.lsp-pathrow{display:flex;align-items:center;gap:var(--sp-3);min-width:0}
+.lsp-pathrow{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-3);min-width:0}
 .lsp-pathid{color:var(--text-muted);font-size:var(--fs-sm);font-family:var(--mono);flex:none}
 .lsp-pathin{flex:1;min-width:0;font-family:var(--mono);font-size:var(--fs-sm)}
+.lsp-pathstate{flex-basis:100%;font-size:var(--fs-sm);color:var(--text-hint)}
+.lsp-pathstate:not(:empty){margin-top:var(--sp-1)}
 
 /* FR-LSP-28 / D-9: 침묵을 가르는 알림 줄. 찾기 패널과 같은 자리 규약이며
    스스로 사라진다 — 닫는 조작을 배워야 하는 알림은 알림이 아니라 창이다. */
@@ -231,7 +238,8 @@ body.mobile :is(.fe-find-q,.fe-find-r,.fe-goto-q){flex:1 1 120px;width:auto;min-
 .fe-note.fe-note-act.vis{pointer-events:auto}
 .fe-note-btn{margin-left:var(--sp-4)}
 /* 찾기 패널이 열려 있으면 그 아래로 내려 앉는다 — 같은 자리를 다투지 않는다. */
-.fe-find.vis ~ .fe-note,.fe-goto.vis ~ .fe-note{top:38px}
+.fe-find.vis ~ .fe-note,.fe-goto.vis ~ .fe-note{top:calc(var(--fe-offer-h,0px) + 38px)}
+body.mobile .fe-goto.vis ~ .fe-note{top:calc(var(--fe-offer-h,0px) + var(--touch-min) + var(--sp-7))}
 
 /* CODEMIRROR_MIGRATION_SRS FR-CMR-12b: 선택 안 공백 표시는 흐리고 테마를 탄다. CodeMirror 기본은 고정색
    (`#aaa` 점 · `#888` 화살표)이다. 화살표는 같은 모양을 마스크로 두고 색은 배경이 준다 — 그림 안에 색을 적지 않는다. */
@@ -266,6 +274,13 @@ body.mobile :is(.fe-find-q,.fe-find-r,.fe-goto-q){flex:1 1 120px;width:auto;min-
    줄일 때의 높이이므로 넓은 화면의 결과는 종전과 같다. */
 .fe-offer ~ .fe-find,.fe-offer ~ .fe-goto{top:calc(var(--fe-offer-h,32px) + 6px)}
 .fe-offer ~ .fe-note{top:calc(var(--fe-offer-h,32px) + 6px)}
+
+.fe-error-retry{margin-top:var(--sp-4)}
+.fe-extern-box{width:min(1200px,94vw)}
+.fe-extern-body{display:flex;flex-direction:column;height:70vh}
+.fe-extern-heads{display:flex;gap:var(--sp-4);padding-bottom:var(--sp-2);color:var(--text-muted)}
+.fe-extern-heads>div{flex:1 1 0}
+.fe-extern-view{position:relative;flex:1 1 auto;min-height:0}
 
 /* ── 편집기의 변경 표시 (EDITOR_DIRTY_DIFF_SRS 묶음 M·P) ──
 

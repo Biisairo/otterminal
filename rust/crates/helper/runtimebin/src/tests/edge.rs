@@ -175,9 +175,9 @@ fn edge_usage_texts() {
     let (_, _, err) = ctl(&env, &["edge", "invite", "--addr"]);
     assert_eq!(err, "otterctl edge invite: --addr 에 값이 없습니다\n");
     let (_, _, err) = ctl(&env, &["edge", "add", "--bogus"]);
-    assert_eq!(err, "otterctl edge add: unknown argument: --bogus\n");
+    assert_eq!(err, "otterctl edge add: 모르는 인자: --bogus\n");
     let (_, _, err) = ctl(&env, &["edges", "--bogus"]);
-    assert_eq!(err, "otterctl edges: unknown argument: --bogus\n");
+    assert_eq!(err, "otterctl edges: 모르는 인자: --bogus\n");
 }
 
 /// 상대가 보낸 주소·이름, 거절 본문도 찍기 전에 제어 문자를 지운다.

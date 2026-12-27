@@ -15,6 +15,8 @@ pub struct AgentState {
     pub agent_seen: bool,
     pub armed: bool,
     pub attention: bool,
+    #[serde(rename = "attentionReason", skip_serializing_if = "json::is_empty")]
+    pub attention_reason: String,
     #[serde(rename = "lastOutputAt")]
     pub last_output_at: i64,
     #[serde(rename = "rearmLocked")]

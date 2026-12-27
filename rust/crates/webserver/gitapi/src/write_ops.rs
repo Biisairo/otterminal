@@ -17,7 +17,7 @@ use otter_webserver_domain_git_write::{self as write, CommitOpts, ResolveResult}
 use serde::Deserialize;
 
 use crate::GitServer;
-use crate::answers::{commit_message_answer, commit_state_answer, stage_answer};
+use crate::answers::{commit_message_answer, commit_state_answer, discard_answer, stage_answer};
 use crate::job::job_succeeded;
 use crate::reply::{GitErr, WErr, obj, raw};
 use crate::req::Req;
@@ -129,8 +129,16 @@ impl GitServer {
         let (mut t, req) = self.begin_write::<DiscardReq>(r).await;
         t.require_confirm(true, req.confirm, CONFIRM_DESTRUCTIVE);
         t.resolve(&req.repo).await;
+        let before = t.snapshot().await;
         if t.stop() {
             return t.finish();
+        }
+        if paths(&req.untracked).is_empty() {
+            let a = discard_answer(&before, paths(&req.tracked));
+            if !a.ok {
+                t.reject_answer(&a, Some(&obj! {"status" => before}));
+                return t.finish();
+            }
         }
         let (git, root) = (t.git(), t.root.clone());
         let (tr, un) = (paths(&req.tracked).to_vec(), paths(&req.untracked).to_vec());
@@ -248,8 +256,9 @@ impl GitServer {
         }
         // REPO_FIX 01 §7.7: amend 면 메시지가 바뀌었을 때 실행한다.
         let ctx = t.ctx();
+        let strip = git_strips_comments(git.service(), &ctx, &root, &req.message, &pf).await;
         let a = commit_state_answer(&before, &pf, req.all, req.amend, || {
-            git_amend_unchanged(git.service(), &ctx, &root, &req.message, req.signoff)
+            git_amend_unchanged(git.service(), &ctx, &root, &req.message, req.signoff, strip)
         })
         .await;
         if !a.ok {
@@ -262,12 +271,19 @@ impl GitServer {
             sign_off: req.signoff,
             no_verify: req.no_verify,
             all: req.all,
+            template_comments: strip,
         });
         let undo = Arc::clone(&self.undo);
         let svc = Arc::clone(git.service());
-        let finish: otter_webserver_domain_git_jobs::Finisher =
-            Box::new(move |ctx: Ctx, jb: Job| Box::pin(issue_undo(svc, undo, root, ctx, jb)));
-        t.start_write_job(spec, before, Some(finish), None).await;
+        let first = before.initial;
+        let finish = (before.operation.kind != query::OP_MERGE).then(
+            || -> otter_webserver_domain_git_jobs::Finisher {
+                Box::new(move |ctx: Ctx, jb: Job| {
+                    Box::pin(issue_undo(svc, undo, root, first, ctx, jb))
+                })
+            },
+        );
+        t.start_write_job(spec, before, finish, None).await;
         t.finish()
     }
 
@@ -290,7 +306,7 @@ impl GitServer {
             }
         };
         // 실행 전에 소비한다 — 한 번의 커밋에 한 번의 undo 다 (D-ATF-2).
-        match self.undo.consume(&root, &req.undo_token, &head) {
+        let first = match self.undo.consume(&root, &req.undo_token, &head) {
             UndoVerdict::Invalid => {
                 t.reject_with(
                     StatusCode::CONFLICT,
@@ -307,10 +323,10 @@ impl GitServer {
                 );
                 return t.finish();
             }
-            UndoVerdict::Consumed => {}
-        }
+            UndoVerdict::Consumed { first } => first,
+        };
         t.apply(|ctx| async move {
-            write::undo_last(git.service(), &ctx, &root)
+            write::undo_last(git.service(), &ctx, &root, first)
                 .await
                 .map(drop)
                 .map_err(WErr::from)
@@ -328,6 +344,7 @@ async fn issue_undo(
     svc: Arc<Service>,
     undo: Arc<UndoStore>,
     root: String,
+    first: bool,
     ctx: Ctx,
     mut jb: Job,
 ) -> Job {
@@ -347,8 +364,22 @@ async fn issue_undo(
             Err(_) => return jb,
         }
     }
-    res.undo_token = undo.issue(&root, &head);
+    res.undo_token = undo.issue(&root, &head, first);
     jb
+}
+
+pub(crate) async fn git_strips_comments(
+    svc: &Service,
+    ctx: &Ctx,
+    root: &str,
+    msg: &str,
+    pf: &query::Preflight,
+) -> bool {
+    if pf.template.is_empty() {
+        return false;
+    }
+    let prefix = write::comment_prefix(svc, ctx, root).await;
+    write::has_template_comments(msg, &pf.template, &prefix)
 }
 
 /// amend 가 메시지도 바꾸지 않는가다. 직전 메시지를 읽지 못하면 바뀐 것으로 본다.
@@ -358,6 +389,7 @@ pub(crate) async fn git_amend_unchanged(
     root: &str,
     msg: &str,
     signoff: bool,
+    strip: bool,
 ) -> bool {
     let Ok(last) = query::last_commit_message(svc, ctx, root).await else {
         return false;
@@ -365,20 +397,27 @@ pub(crate) async fn git_amend_unchanged(
     if signoff && !write::has_signoff(&last) {
         return false;
     }
-    let prefix = write::comment_prefix(svc, ctx, root).await;
-    write::normalize_commit_message(msg, &prefix) == write::normalize_commit_message(&last, &prefix)
+    let prefix = if strip {
+        write::comment_prefix(svc, ctx, root).await
+    } else {
+        String::new()
+    };
+    write::normalize_commit_message(msg, &prefix) == write::normalize_commit_message(&last, "")
 }
 
 /// 방금 만든 커밋 하나에 대한 되돌리기 권한이다.
 struct UndoTicket {
     token: String,
     head: String,
+    first: bool,
     expires: Instant,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum UndoVerdict {
-    Consumed,
+    Consumed {
+        first: bool,
+    },
     /// 없거나·만료됐거나·다른 토큰.
     Invalid,
     /// 토큰은 살아 있지만 HEAD 가 발급 때의 커밋이 아니다 — 소모하지 않는다.
@@ -417,7 +456,7 @@ impl UndoStore {
     }
 
     /// 리포의 티켓을 새것으로 바꾸고 토큰을 준다. 이전 토큰은 이 순간 무효다.
-    pub(crate) fn issue(&self, repo: &str, head: &str) -> String {
+    pub(crate) fn issue(&self, repo: &str, head: &str, first: bool) -> String {
         let mut u = self.lock();
         let now = u.clock();
         u.tickets.retain(|_, t| now < t.expires);
@@ -427,6 +466,7 @@ impl UndoStore {
             UndoTicket {
                 token: token.clone(),
                 head: head.to_owned(),
+                first,
                 expires: now + write::UNDO_TTL,
             },
         );
@@ -447,7 +487,8 @@ impl UndoStore {
         if t.head != head {
             return UndoVerdict::HeadMoved;
         }
+        let first = t.first;
         u.tickets.remove(repo);
-        UndoVerdict::Consumed
+        UndoVerdict::Consumed { first }
     }
 }

@@ -63,6 +63,8 @@ class ChatStore{
     return r?r.unread:0;
   }
 
+  count(roomId,n){ this._room(roomId).unread=n }
+
   /** 그 방에 알람을 건다 (FR-CAL-15). */
   alarm(roomId){ if(roomId) this._room(roomId).alarm=true }
 

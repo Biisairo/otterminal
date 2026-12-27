@@ -6,7 +6,9 @@
  */
 Object.assign(TermTransfer.prototype,{
 
-  _downloadFile(path){
+  async _downloadFile(path){
+    const r=await apiGet(FILE_PROBE_API,{query:{path}});
+    if(r.status===404){this.pane._toast(t('core.term_download_gone').replace('%s',path),'err',TOAST_ERR_MS);return}
     const a=document.createElement('a');
     a.href=FILE_DOWNLOAD_API+'?path='+encodeURIComponent(path);
     a.download='';document.body.appendChild(a);a.click();a.remove();
@@ -77,13 +79,17 @@ Object.assign(TermTransfer.prototype,{
             const at=rel?rel.replace(/[^/]*$/,'')+d.name:d.name;
             if(toast)toast.update(TERM_UPLOAD_OK.replace('%s',at).replace('%z',this._fmtSize(d.size)),'ok');
             uploadNext();
-          }).catch(()=>{
-            if(toast)toast.update(TERM_UPLOAD_FAIL.replace('%s',label),'err',TOAST_ERR_MS);
+          }).catch(r=>{
+            if(toast)toast.update(TERM_UPLOAD_FAIL.replace('%s',label)+' — '+this._uploadWhy(r),'err',TOAST_ERR_MS);
             uploadNext();
           });
       };
       uploadNext();
     });
+  },
+  _uploadWhy(r){
+    const code=r?.data?.code||r?.headers?.get?.('X-Error-Code');
+    return code&&(EDITOR_FS_ERR_MSG[code]||I18N.has('why.'+code))?edFsReason({...r.data,code}):apiErrText(r,t('core.term_upload_what'));
   },
   _fmtSize(b){
     if(b<1024)return b+'B';

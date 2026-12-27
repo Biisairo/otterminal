@@ -5,11 +5,11 @@ import { BASE, load, plain } from './harness.mjs';
 
 function rig() {
   const notes = [], jumps = [], toasts = [];
-  const ctx = load([...BASE, 'core/attn-center.js', 'core/attn-controller.js', 'core/attn-next.js'], {
+  const ctx = load([...BASE, 'core/agent-text.js', 'core/attn-center.js', 'core/attn-controller.js', 'core/attn-next.js'], {
     expose: ['AttnController'],
     globals: {
-      App: function App() {}, TIMERS: { disposeOwner() {} }, Screens: { register() {}, call() {} },
-      t: (k) => k, tabName: (tab) => tab.name, ATTN_DETAIL_VIEW_MAX: 200, MS_PER_SEC: 1000,
+      App: function App() {}, TIMERS: { disposeOwner() {} }, Screens: { register() {}, call() {} }, Toast: { show: (m) => toasts.push(m) },
+      t: (k) => k, tabName: (tab) => tab.name, ATTN_DETAIL_VIEW_MAX: 200, MS_PER_SEC: 1000, ACTIVITY_STATE: { DONE: 'done' }, AGENT_STATE_FAILED: 'failed', ATTN_TURN_FAILED: 'turn_failed', AGENT_STATE_LABEL: {},
       AttnClaim: function AttnClaim() {}, ErrorLog: { quiet: (_k, fn) => fn() },
       Notification: Object.assign(function Notification(_title, opts) { notes.push(opts.body); this.close = () => {} }, { permission: 'granted' }),
       window: { focus() {} },
@@ -20,7 +20,7 @@ function rig() {
   a._activity = new Map();
   a.attnDesktop = true;
   a.attnDetail = true;
-  a.tool = { _notify: (m) => toasts.push(m), life: { findToolLocation: () => ({ win: { name: 'w' }, tab: { name: 't' } }) } };
+  a.tool = { life: { findToolLocation: () => ({ win: { name: 'w' }, tab: { name: 't' } }) } };
   a.attn = new ctx.AttnController(a);
   a.attn._agFocusedTool = () => a.focusedTool || '';
   a.attn.jumpToTool = (id) => { jumps.push(id); a._attn.delete(id) };
@@ -33,6 +33,12 @@ test('V-ANR-1: 입력 대기 → 실패 → 그 밖, 같은 종류는 먼저 선
   put({ d1: 'done', f: 'cmd_failed:1000', w1: 'waiting', d2: 'cmd_done:1000', s: 'todo_stalled', w2: 'waiting' });
   for (let i = 0; i < 6; i++) a.attn.next.go();
   assert.deepEqual(jumps, ['w1', 'w2', 'f', 's', 'd1', 'd2']);
+});
+
+test('FR-UQF-159: 오류로 멈춘 턴은 먼저 온 완료보다 앞이다', () => {
+  const { a, put } = rig();
+  put({ d: 'done', f: 'turn_failed', w: 'waiting' });
+  assert.deepEqual(plain(a.attn.next.order()), ['w', 'f', 'd']);
 });
 
 test('V-ANR-1: 포커스 탭의 알림은 급해도 맨 뒤다', () => {
@@ -62,7 +68,7 @@ test('V-ANR-5: 내용 보이기를 끄면 데스크톱 알림은 자리만 말�
   a.attnDetail = false;
   a.attn._attnDesktopNotify('done', 'd');
   assert.deepEqual(notes, ['고쳤습니다\nw · t', 'w · t']);
-  assert.equal(a.attn._attnDetail('d'), '고쳤습니다');
+  assert.equal(a.attn._attnDetail('d', 'done'), '고쳤습니다');
 });
 
 test('V-ANR-2: 기본 키가 없고 어떤 키에도 걸리지 않으며 없음으로 보인다', () => {
@@ -75,7 +81,7 @@ test('V-ANR-2: 기본 키가 없고 어떤 키에도 걸리지 않으며 없음�
 });
 
 test('V-ANR-3: 팔레트의 에이전트는 알림이 선 것부터 보인다', () => {
-  const ctx = load(['core/search-syntax.js', 'core/command-palette.js'], {
+  const ctx = load(['core/agent-text.js', 'core/search-syntax.js', 'core/command-palette.js'], {
     expose: ['CommandPalette'], globals: { tabName: (tab) => tab.name, AGENT_STATE_LABEL: {} },
   });
   const app = {

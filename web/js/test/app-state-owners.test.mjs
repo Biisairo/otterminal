@@ -18,7 +18,7 @@ const ownNames = (proto) => Object.getOwnPropertyNames(proto).filter((n) => n !=
 
 const LSP_METHODS = ['_lspConn', '_lspConnNote', '_lspConnOf', '_lspDismissed',
   '_lspDisplay', '_lspExtOf', '_lspFindRefs', '_lspGotoDef', '_lspInstall', '_lspInstallOnce', '_lspLinkAt', '_lspPaint',
-  '_lspPathPut', '_lspPathRows', '_lspPathsBind', '_lspPathsLoad',
+  '_lspPathBad', '_lspPathPut', '_lspPathRefusal', '_lspPathRows', '_lspPathState', '_lspPathsBind', '_lspPathsLoad',
   '_lspRefresh', '_lspRootOfPath', '_lspRun', '_lspRunOn', '_lspSetDiag', '_lspStatusCached', '_lspStatusInvalidate',
   'lspClickDef', 'lspDismiss', 'lspExtFor', 'lspOfferFor', 'lspOfferInstall', 'lspOfferPending', 'lspOfferReopen'];
 // UX_AUDIT_FIX_SRS FR-UXF-82·83 로 개정: 이전 껍데기 `lspDismiss`(띠의 `다시 보지 않기`) / 지금 기록은 띠가 설 때
@@ -36,7 +36,7 @@ function loadLsp() {
   });
 }
 
-test('FR-ASE-7: LspClient 가 LSP 메서드 30개를 갖고 App 에는 지연 생성 접근자만 남는다', () => {
+test('FR-ASE-7: LspClient 가 LSP 메서드 33개를 갖고 App 에는 지연 생성 접근자만 남는다', () => {
   const ctx = loadLsp();
   assert.deepEqual(ownNames(ctx.LspClient.prototype), [...LSP_METHODS].sort());
   // REFACTOR3_FE_DELEG_SRS: App 의 껍데기(위임자) 열은 걷었다 — 부르는 쪽이 `app.lspClient().X()` 를 부른다.
@@ -91,20 +91,21 @@ test('FR-ASE-8 · A-6: app 에 갈아 끼운 gitReposRefresh 를 가족 안의 g
 
 // ── FR-ASE-9 · 설정 저장 ──
 
-const SYNC_METHODS = ['saveSettings', '_settingsLocalPending', '_saveSettingsSoon', '_saveSettingsNow', '_settingsAcceptRemote'];
+const SYNC_METHODS = ['_settingsText', 'saveSettings', '_settingsLocalPending', '_saveSettingsSoon', '_saveSettingsNow', '_settingsAcceptRemote'];
 // REFACTOR3_FE_APPCTL_SRS 9a: 지연 생성 `_settingsSync` 는 `SettingsApply`(`settings.apply`) 로 옮겼다.
 const SYNC_SHELLS = ['saveSettings', '_settingsLocalPending', '_saveSettingsSoon', '_saveSettingsNow'];
 
 function loadSync() {
   const puts = [];
+  const state = { x: 0 };
   const ctx = load([...BASE, 'core/state-registry.js', 'core/settings-sync.js', 'core/settings-apply.js'], {
     expose: ['SettingsSync', 'SettingsApply'],
     globals: {
-      App: function App() {}, SETTINGS_SCHEMA: [], SETTINGS_SAVE_FAIL: 'fail', TIMERS: { disposeOwner() {} },
+      App: function App() {}, SETTINGS_SCHEMA: [{ key: 'x' }], SETTINGS_ACCESS: { x: { get: () => state.x } }, SETTINGS_SAVE_FAIL: 'fail', TIMERS: { disposeOwner() {} },
       apiPut: async (path, body) => { puts.push(body); return { ok: true } },
     },
   });
-  return { ctx, puts };
+  return { ctx, puts, state };
 }
 
 test('FR-ASE-9: SettingsSync 가 저장 파이프라인을 갖고 SettingsApply 에는 껍데기 넷과 지연 생성이 남는다', () => {
@@ -119,23 +120,25 @@ test('FR-ASE-9: SettingsSync 가 저장 파이프라인을 갖고 SettingsApply 
 });
 
 test('FR-ASE-9 · A-6: 에코 판정은 app 에 갈아 끼운 _settingsApply 를 부르고 보낸 본문은 얹지 않는다', async () => {
-  const { ctx, puts } = loadSync();
+  const { ctx, puts, state } = loadSync();
   const app = new ctx.App();
   app.settings = { apply: new ctx.SettingsApply(app) };
   app.clientId = 'c';
   const applied = [];
   app.settings.apply._settingsApply = (d) => applied.push(d);
-  await app.settings.apply.saveSettings();
   const sync = app.settings.apply._settingsSync();
+  state.x = 2;
+  await app.settings.apply.saveSettings();
+  assert.deepEqual({ ...puts[0] }, { x: 2 });
   assert.equal(sync.app, app);
-  sync._settingsAcceptRemote({ ok: true, text: puts[0], data: {} });
+  sync._settingsAcceptRemote({ ok: true, data: { x: 2, other: 1 } });
   assert.equal(applied.length, 0, '자기 에코를 얹었다');
-  sync._settingsAcceptRemote({ ok: true, text: '{"x":1}', data: { x: 1 } });
+  sync._settingsAcceptRemote({ ok: true, data: { x: 1 } });
   assert.equal(applied.length, 1);
 });
 
-test('D-OPT-7 · C2b: 비행 중에 온 자기 에코(보낸 본문과 같음)는 놓친 방송이 아니다 — 비행 뒤 GET 이 없다', async () => {
-  const { ctx } = loadSync();
+test('D-OPT-7 · C2b: 비행 중에 온 자기 에코(화면의 값과 같음)는 놓친 방송이 아니다 — 비행 뒤 GET 이 없다', async () => {
+  const { ctx, state } = loadSync();
   const app = new ctx.App();
   app.settings = { apply: new ctx.SettingsApply(app) };
   app.clientId = 'c';
@@ -144,14 +147,16 @@ test('D-OPT-7 · C2b: 비행 중에 온 자기 에코(보낸 본문과 같음)�
   const sync = app.settings.apply._settingsSync();
   let release;
   ctx.apiPut = (path, body) => new Promise((r) => { release = () => r({ ok: true }) });
+  state.x = 2;
   const own = sync.saveSettings();
-  sync._settingsAcceptRemote({ ok: true, text: sync._settingsLastSent, data: {} });
+  sync._settingsAcceptRemote({ ok: true, data: { x: 2 } });
   release();
   await own;
   assert.equal(restores, 0, '자기 에코를 놓친 방송으로 보고 다시 받았다');
 
+  state.x = 3;
   const other = sync.saveSettings();
-  sync._settingsAcceptRemote({ ok: true, text: '{"other":1}', data: { other: 1 } });
+  sync._settingsAcceptRemote({ ok: true, data: { x: 7 } });
   release();
   await other;
   assert.equal(restores, 1, '비행 중의 남의 저장을 다시 보지 않았다');

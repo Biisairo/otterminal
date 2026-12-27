@@ -19,7 +19,7 @@ use std::time::Duration;
 use otter_shared_otterenv as otterenv;
 use otter_shared_platform::ProcSpec;
 
-pub use config::{Config, DevConfig, parse_config};
+pub use config::{Config, ConfigOut, DevConfig, parse_config};
 pub use copy::{COPY_MAX_BYTES, COPY_MAX_FILES, WorkKind, human_bytes, verify_copy_source};
 pub use exec::{RunOutput, combined_output, exit_text};
 pub use helper::{

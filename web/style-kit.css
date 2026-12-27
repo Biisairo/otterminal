@@ -124,10 +124,12 @@ a.ui-btn{text-decoration:none}
 
 .ui-btn-primary{color:var(--accent-text);border-color:var(--accent-border);background:var(--accent-subtle)}
 .ui-btn-primary:hover{background:var(--accent-active);border-color:var(--accent)}
-.ui-modal-foot .ui-btn-primary:not(:disabled){color:var(--on-accent);border-color:var(--accent);background:var(--accent)}
-.ui-modal-foot .ui-btn-primary:not(:disabled):hover{color:var(--on-accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 85%,var(--on-accent))}
+.ui-modal-foot .ui-btn-primary:not(:disabled):not(.confirm-bg){color:var(--on-accent);border-color:var(--accent);background:var(--accent)}
+.ui-modal-foot .ui-btn-primary:not(:disabled):not(.confirm-bg):hover{color:var(--on-accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 85%,var(--on-accent))}
 .ui-btn-danger{color:var(--danger-text);border-color:var(--danger);background:var(--danger-subtle)}
 .ui-btn-danger:hover{background:var(--danger-strong);color:var(--danger-text);border-color:var(--danger)}
+.ui-btn-danger.ui-btn-default:not(:disabled){background:var(--danger-strong)}
+.ui-btn-danger.ui-btn-default:focus{outline:2px solid var(--focus-ring);outline-offset:2px}
 .ui-btn-attn{color:var(--attn-text);border-color:var(--attn-subtle)}
 .ui-btn-attn:hover{background:var(--attn-subtle);color:var(--attn-text);border-color:var(--attn)}
 /* 테두리 없이 사는 버튼 — 행 안의 동작처럼 이웃과 경쟁하지 않아야 하는 자리. */

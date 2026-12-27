@@ -103,6 +103,8 @@ struct NodeView {
     addr: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     error: String,
+    #[serde(rename = "errorCode", skip_serializing_if = "String::is_empty")]
+    error_code: String,
 }
 
 #[derive(Serialize)]
@@ -216,6 +218,7 @@ impl Node {
             listening: st.listening,
             addr: st.addr,
             error: st.err,
+            error_code: st.code,
         };
         let edges = cfg
             .edges
@@ -326,6 +329,9 @@ impl Node {
             Ok(c) => c,
             Err(r) => return r,
         };
+        if let Some(f) = &self.opts.on_config {
+            f(&cfg);
+        }
         self.changed(Change::default());
         let mut r = ok(&self.profile());
         r.etag = tag(cfg);
@@ -406,6 +412,13 @@ impl Node {
                 );
             }
         };
+        if ic.fingerprint == self.id.fingerprint {
+            return fail(
+                StatusCode::BAD_REQUEST,
+                edge::CODE_SELF,
+                "이 노드가 만든 초대 코드입니다",
+            );
+        }
         if let Err(e) = self.store.can_add(&ic.fingerprint) {
             return store_fail(&e);
         }

@@ -307,3 +307,63 @@ test('V-M11-5: 되찾기가 소켓 없이 폭 전환을 만나면 보일 때 다
   h.p.sizer.ptySize();
   assert.equal(h.p._termOpenArgs().since, undefined, 'since 를 달고 붙으면 델타가 와서 옛 폭의 그림이 남는다 (M11-B1)');
 });
+
+function seqFrame(OP, flag) {
+  const d = new Uint8Array(10);
+  d[0] = OP.SEQ;
+  d[9] = flag;
+  return d;
+}
+
+const SNAP_FULL = 1 | 4;
+
+test('FR-UQF-187: 제 화면보다 줄이 많은 스냅숏은 그 크기로 받아 그린 뒤 제 크기로 줄인다', () => {
+  const h = pane({ owner: true });
+  h.p.sizer.doFit();
+  const seen = [];
+  let parsed = null;
+  h.p.term.write = (d, cb) => { seen.push(h.p.term.rows); if (cb) parsed = cb };
+  h.p._onOp(sizeFrame(h.OP, 180, 60));
+  assert.deepEqual([h.p.term.cols, h.p.term.rows], [180, 60]);
+  h.p.sizer.doFit();
+  assert.equal(h.p.term.rows, 60, '스냅숏을 그리기 전에 줄였다');
+  h.p._onOp(seqFrame(h.OP, SNAP_FULL));
+  assert.equal(h.p.term.rows, 60, '그리기가 끝나기 전에 줄였다');
+  parsed();
+  assert.deepEqual([h.p.term.cols, h.p.term.rows], [151, 42]);
+});
+
+test('FR-UQF-187: 줄이 같거나 적은 스냅숏과 이어 받기에는 제 크기를 바꾸지 않는다', () => {
+  const h = pane({ owner: true });
+  h.p.sizer.doFit();
+  h.p._onOp(sizeFrame(h.OP, 180, 42));
+  assert.deepEqual([h.p.term.cols, h.p.term.rows], [151, 42]);
+  h.p._seq = 10;
+  h.p._onOp(sizeFrame(h.OP, 180, 60));
+  assert.deepEqual([h.p.term.cols, h.p.term.rows], [151, 42]);
+});
+
+test('FR-UQF-187: 스냅숏을 받기 전에 끊기면 다시 붙을 때 제 크기로 돌아온다', () => {
+  const h = pane({ owner: true });
+  h.p.sizer.doFit();
+  h.p._onOp(sizeFrame(h.OP, 180, 60));
+  h.p._onWsOpen();
+  h.p.sizer.doFit();
+  assert.deepEqual([h.p.term.cols, h.p.term.rows], [151, 42]);
+});
+
+test('FR-UQF-187: 스냅숏을 받는 동안의 크기는 되찾기로도 PTY 에 보내지 않고 재생도 걸지 않는다', () => {
+  for (const fitted of [false, true]) {
+    const h = pane({ owner: true });
+    if (fitted) h.p.sizer.doFit();
+    const refresh = countRefresh(h.p);
+    let parsed = null;
+    h.p.term.write = (d, cb) => { if (cb) parsed = cb };
+    h.p._onOp(sizeFrame(h.OP, 180, 60));
+    assert.equal(h.p.sizer.ptySize(), null, '스냅숏의 크기를 보냈다');
+    assert.equal(refresh.n, 0, '받는 중인 스냅숏을 버리고 다시 받았다');
+    h.p._onOp(seqFrame(h.OP, SNAP_FULL));
+    parsed();
+    assert.deepEqual({ ...h.p.sizer.ptySize() }, { cols: 151, rows: 42 });
+  }
+});

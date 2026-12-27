@@ -625,7 +625,7 @@ test.describe('Activity subagent views and usage limits', () => {
     // Usage 바닥 — 패널의 마지막 원소이고 패널 아랫변에 붙는다 (FR-ASV-40). statusLine 값은 한 줄이다 (CLAUDE_ACCOUNTS_SRS FR-CAC-93)
     const foot = page.locator('#agents-panel .act-usage-foot');
     await expect(foot).toHaveCount(1);
-    const sl = foot.locator('.act-usage-sl');
+    const sl = foot.locator('.act-usage-sum');
     await expect(sl).toHaveCount(1);
     // D-CAC-37: 좁은 카드와 같은 칸 둘(세션·주간) — 사용률과 가장 큰 단위 하나의 남은 시간, 초기화 문구는 툴팁
     const segs = sl.locator('.cacct-cell');

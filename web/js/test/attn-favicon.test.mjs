@@ -31,6 +31,11 @@ test('FR-FAV-1: 섞이면 가장 급한 것 — waiting > done > 그 밖', () =>
   assert.equal(attnFaviconHref(attn('idle', 'signaled'), true), ATTN_FAVICON.other);
 });
 
+test('FR-UQF-159: 오류로 멈춘 턴은 완료보다 급한 빨강이다', () => {
+  assert.equal(attnFaviconHref(attn('turn_failed'), true), ATTN_FAVICON.waiting);
+  assert.equal(attnFaviconHref(attn('done', 'turn_failed'), true), ATTN_FAVICON.waiting);
+});
+
 test('FR-FAV-1: 주의가 없으면 기본 — 빈 집합·없는 집합', () => {
   assert.equal(attnFaviconHref(new Map(), true), ATTN_FAVICON.base);
   assert.equal(attnFaviconHref(undefined, true), ATTN_FAVICON.base);

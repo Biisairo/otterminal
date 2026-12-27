@@ -844,3 +844,45 @@ async fn worktree_rows_remove_answer_matches_rejection() {
         "실행 = {code} {out}, 답과 같은 코드로 거절돼야 한다"
     );
 }
+
+fn loss_target(repo: &str, path: &str) -> String {
+    format!(
+        "/api/git/worktrees/loss?repo={}&path={}",
+        qe(repo),
+        qe(path)
+    )
+}
+
+#[tokio::test]
+async fn loss_lists_changes_and_ignored_files() {
+    let Some(w) = wt_server() else { return };
+    let path = create_feature(&w).await;
+    let (code, out) = wt_req(&w.s, "GET", &loss_target(&w.repo, &path), "").await;
+    assert_eq!(code, 200, "{out}");
+    assert_eq!((&out["changed"], &out["ignored"]), (&json!([]), &json!([])));
+
+    let dir = Path::new(&path);
+    std::fs::create_dir(dir.join("deps")).unwrap();
+    for (name, body) in [
+        (".gitignore", ".env\ndeps/\n"),
+        (".env", "k=v\n"),
+        ("deps/a", "a"),
+        ("deps/b", "b"),
+        ("new.txt", "n\n"),
+    ] {
+        std::fs::write(dir.join(name), body).unwrap();
+    }
+    let (code, out) = wt_req(&w.s, "GET", &loss_target(&w.repo, &path), "").await;
+    assert_eq!(code, 200, "{out}");
+    assert_eq!(out["changed"], json!([".gitignore", "new.txt"]), "{out}");
+    assert_eq!(out["ignored"], json!([".env", "deps/"]), "{out}");
+}
+
+#[tokio::test]
+async fn loss_rejects_main_and_unknown_path() {
+    let Some(w) = wt_server() else { return };
+    for path in [w.repo.clone(), abs(&["nowhere"])] {
+        let (code, out) = wt_req(&w.s, "GET", &loss_target(&w.repo, &path), "").await;
+        assert_eq!(code, 404, "{path}: {out}");
+    }
+}

@@ -13,6 +13,8 @@ pub const ACTION_COMMIT_DROP: &str = "commit_drop";
 pub const ACTION_CLEAN_UNTRACKED: &str = "clean_untracked";
 pub const ACTION_OPERATION_ABORT: &str = "operation_abort";
 pub const ACTION_INDEX_LOCK_REMOVE: &str = "index_lock_remove";
+pub const ACTION_CHECKOUT_FORCE: &str = "checkout_force";
+pub const ACTION_WORKTREE_REMOVE_FORCE: &str = "worktree_remove_force";
 
 /// 2단계 확인과 recovery hint 를 반드시 거치는 동작이다 (FR-GIT-89). API 로 노출한다.
 pub const DESTRUCTIVE_ACTIONS: &[&str] = &[
@@ -29,4 +31,6 @@ pub const DESTRUCTIVE_ACTIONS: &[&str] = &[
     ACTION_CLEAN_UNTRACKED,
     ACTION_OPERATION_ABORT,
     ACTION_INDEX_LOCK_REMOVE,
+    ACTION_CHECKOUT_FORCE,
+    ACTION_WORKTREE_REMOVE_FORCE,
 ];

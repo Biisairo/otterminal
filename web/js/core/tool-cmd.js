@@ -25,6 +25,7 @@ class ToolCmd extends Controller {
     // ISSUE_AGENT_TREE_SRS FR-WGR-30 · FR-ORD-6: 새 그룹 id, 이동의 최종 위치, 실패 사유.
     if(result.newGroups) body.newGroups=result.newGroups;
     if(result.position) body.position=result.position;
+    if(result.needsConfirm) body.needsConfirm=true;
     if(result.error) body.error=result.error;
     if(this.app.channel) this.app.channel.send(body);
   }

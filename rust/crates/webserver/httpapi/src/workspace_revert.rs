@@ -10,6 +10,7 @@ use otter_gocompat::json;
 use otter_shared_httpresp::{self as httpresp, Response};
 use otter_shared_otterlog::{self as otterlog, Value};
 use otter_shared_platform::STATE_FILE_GENERATIONS;
+use otter_shared_workspace::{collect_panes, decode_state};
 use otter_webserver_apierr as apierr;
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +25,10 @@ struct RevisionEntry {
     generation: i64,
     bytes: i64,
     modified: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    windows: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tabs: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -66,8 +71,18 @@ fn gen_path(base: &std::path::Path, gen_: i64) -> PathBuf {
     PathBuf::from(s)
 }
 
+fn layout_counts(path: &std::path::Path) -> Option<(usize, usize)> {
+    let state = decode_state(&std::fs::read(path).ok()?).ok()??;
+    let mut panes = Vec::new();
+    for w in &state.windows {
+        collect_panes(w.layout.as_ref(), &mut panes);
+    }
+    let tabs = panes.iter().map(|p| p.tabs.len()).sum();
+    Some((state.windows.len(), tabs))
+}
+
 impl Server {
-    /// Go `apiWorkspaceRevisions`: 되돌릴 수 있는 자리를 보인다. 읽히는지까지는 묻지 않는다 —
+    /// Go `apiWorkspaceRevisions`: 되돌릴 수 있는 자리를 보인다. 읽지 못한 세대는 창·탭 수 없이 싣는다 —
     /// 깨진 세대의 거절은 되돌리는 순간에 일어난다.
     pub(crate) async fn api_workspace_revisions(&self, _r: &mut Req) -> Response {
         let mut out = RevisionsBody {
@@ -76,13 +91,17 @@ impl Server {
         };
         let path = self.workspace_path();
         for i in 1..=STATE_FILE_GENERATIONS as i64 {
-            let Ok(st) = std::fs::metadata(gen_path(&path, i)) else {
+            let gen_file = gen_path(&path, i);
+            let Ok(st) = std::fs::metadata(&gen_file) else {
                 continue;
             };
+            let counts = layout_counts(&gen_file);
             out.generations.push(RevisionEntry {
                 generation: i,
                 bytes: i64::try_from(st.len()).unwrap_or(i64::MAX),
                 modified: st.modified().map(utc_seconds).unwrap_or_default(),
+                windows: counts.map(|c| c.0),
+                tabs: counts.map(|c| c.1),
             });
         }
         httpresp::json(StatusCode::OK, &out)

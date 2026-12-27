@@ -224,6 +224,10 @@ fn fetch_spec_cases() {
 fn pull_spec_cases() {
     let cases = [
         (PULL_DEFAULT, Some(sv(&["pull", "--progress"]))),
+        (
+            PULL_MERGE,
+            Some(sv(&["pull", "--progress", "--no-rebase", "--ff"])),
+        ),
         (PULL_REBASE, Some(sv(&["pull", "--progress", "--rebase"]))),
         (PULL_FF_ONLY, Some(sv(&["pull", "--progress", "--ff-only"]))),
         (PULL_NO_FF, Some(sv(&["pull", "--progress", "--no-ff"]))),
@@ -610,4 +614,21 @@ async fn branch_push_and_remote_branch_reject_refspec_syntax() {
             .unwrap_err();
         assert!(e.is_core(Kind::RefName), "{e}");
     }
+}
+
+#[test]
+fn remote_remove_hint_quotes_shell_syntax() {
+    let hint = |url: &str| {
+        let r = otter_webserver_domain_git_query::Remote {
+            name: "origin".into(),
+            url: url.into(),
+            ..Default::default()
+        };
+        crate::remote::remote_remove_hint(&abs_repo(), &r).command
+    };
+    assert_eq!(hint("/tmp/a.git"), "git remote add origin /tmp/a.git");
+    assert_eq!(
+        hint("https://x/$(id);b'c"),
+        r"git remote add origin 'https://x/$(id);b'\''c'"
+    );
 }

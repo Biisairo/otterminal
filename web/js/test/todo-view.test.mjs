@@ -5,8 +5,8 @@ import { load } from './harness.mjs';
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 const m = load(['ui/todo-model.js'], {
-  globals: { TODO_MINUTE_MS: 60000, t: (k, v) => (v ? k + JSON.stringify(v) : k) },
-  expose: ['todoAsks', 'todoAgents', 'todoTime', 'todoPatch', 'todoDraft', 'todoGrouped', 'todoDrop', 'todoStep', 'todoReady', 'todoDone', 'todoErr'],
+  globals: { TODO_MINUTE_MS: 60000, TODO_TITLE_MAX: 200, t: (k, v) => (v ? k + JSON.stringify(v) : k) },
+  expose: ['todoAsks', 'todoAgents', 'todoTime', 'todoPatch', 'todoDraft', 'todoGrouped', 'todoDrop', 'todoStep', 'todoReady', 'todoDone', 'todoErr', 'todoSplit', 'todoJoin', 'todoPlain', 'todoBarSet'],
 });
 
 const item = (id, more = {}) => ({ id, rev: 1, title: id, memo: '', state: 'todo', reason: '', assignee: '', result: '', after: [], ...more });
@@ -195,4 +195,39 @@ test('FR-TDO-125·126: 레일의 수는 답이 필요한 일이고, 실패한 �
   await c._allRestore(Promise.resolve({ ok: false, data: null }));
   await c._allRestore();
   assert.equal(c.askCount(), 3);
+});
+
+test('FR-UQF-178: 여러 줄이면 첫 줄이 제목이고 나머지는 메모이며, 한 줄이면 그대로다', () => {
+  assert.deepEqual(plain(m.todoSplit('  한 줄  ')), { title: '한 줄', memo: '' });
+  assert.deepEqual(plain(m.todoSplit('제목\n')), { title: '제목', memo: '' });
+  assert.deepEqual(plain(m.todoSplit('\n첫 줄\r\n둘째 줄\r\n\r\n셋째 줄\n')), { title: '첫 줄', memo: '둘째 줄\n\n셋째 줄' });
+  assert.deepEqual(plain(m.todoSplit('')), { title: '', memo: '' });
+});
+
+test('FR-UQF-178: 200자를 넘는 제목은 줄이고 온 글을 메모에 넣는다', () => {
+  const fit = '가'.repeat(200), emoji = '😀'.repeat(200);
+  assert.deepEqual(plain(m.todoSplit(fit)), { title: fit, memo: '' });
+  assert.deepEqual(plain(m.todoSplit(emoji)), { title: emoji, memo: '' });
+  const long = fit + '나';
+  const cut = plain(m.todoSplit(long + '\n끝'));
+  assert.equal([...cut.title].length, 200);
+  assert.equal(cut.title, '가'.repeat(199) + '…');
+  assert.equal(cut.memo, long + '\n끝');
+  assert.equal(m.todoJoin(['', '가', '', '나']), '가\n나');
+});
+
+test('FR-UQF-169: 지운 목록은 상태·메모·막힌 이유를 담은 글로 복사한다', () => {
+  const items = [item('a', { state: 'done' }), item('b', { memo: '첫 줄\n둘째 줄' }), item('c', { state: 'blocked', reason: '답' })];
+  assert.equal(m.todoPlain(items), '- [x] a\n- [ ] b\n  첫 줄\n  둘째 줄\n- [ ] c\n  todo.reason: 답');
+  assert.equal(m.todoPlain([]), '');
+});
+
+test('FR-UQF-179: 막대는 완료와 진행 중의 수를 툴팁으로 말하고, 비면 숨는다', () => {
+  const bar = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v }, firstChild: { style: {} }, lastChild: { style: {} } };
+  m.todoBarSet(bar, 0, 1, 4);
+  assert.equal(bar.title, 'todo.bar{"done":0,"doing":1}');
+  assert.equal(bar.attrs['aria-valuetext'], bar.title);
+  assert.deepEqual([bar.firstChild.style.width, bar.lastChild.style.width, bar.hidden], ['0%', '25%', false]);
+  m.todoBarSet(bar, 0, 0, 0);
+  assert.equal(bar.hidden, true);
 });

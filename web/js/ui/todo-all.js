@@ -44,7 +44,7 @@ class TodoAllView extends View {
 
   enter(toolId) {
     if (this.one) this.one.dispose();
-    this.one = new TodoView(this.app, toolId);
+    this.one = new TodoView(this.app, toolId, id => { if (this.disposed) this.app.todos.open(id); else this.enter(id) });
     this.hold.appendChild(this.one.el);
     if (this.live) this.one.wake();
     this.render();

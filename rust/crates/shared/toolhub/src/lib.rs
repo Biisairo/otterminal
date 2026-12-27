@@ -18,9 +18,9 @@ mod tool;
 
 pub use agentturn::{AgentTurn, TurnState};
 pub use attention::{
-    ATTN_MAX_CARRY, ATTN_WORKING_STALE, ActivitySnap, ActivityState, EscClass,
-    activity_still_working, attention_allow_bell, attention_idle_threshold, classify_esc,
-    detect_attention_signal, detect_cwd_report,
+    ATTN_MAX_CARRY, ATTN_WORKING_STALE, ActivitySnap, ActivityState, EscClass, REASON_SIGNALED,
+    activity_still_working, attention_allow_bell, attention_idle_threshold,
+    attention_signal_reason, classify_esc, detect_attention_signal, detect_cwd_report,
 };
 pub use conn::{
     OP_ERROR, OP_EXIT, OP_INPUT, OP_OUTPUT, OP_REPLY_SEAT, OP_RESIZE, OP_SEQ, OP_SIZE, OP_TOOL_ID,
@@ -31,7 +31,8 @@ pub use hub::{
     ToolSnapshot,
 };
 pub use interrupt::{
-    ActivityStep, INTERRUPT_USER, Interrupt, REASON_INTERRUPTED, TurnNote, next_activity,
+    ActivityStep, INTERRUPT_USER, Interrupt, REASON_INTERRUPTED, REASON_TURN_FAILED, TurnNote,
+    next_activity,
 };
 pub use manager::{
     DEFAULT_COLS, DEFAULT_ROWS, ForegroundFn, ForegroundProbeFn, HandoverTool, InvalidatorFn,

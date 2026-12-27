@@ -293,6 +293,7 @@ async fn search_ignore_watch_zip_match_go_golden() {
         assert_eq!(got_body, want_body, "{} {}", c.m, c.target);
     }
 
+    std::fs::remove_file(format!("{root}/box/link.txt")).unwrap();
     let ctx = CancellationToken::new();
     for f in g.fns {
         let got = if f.kind == "grep" {

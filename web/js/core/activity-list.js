@@ -124,19 +124,6 @@ function limitClock(ms){
 }
 
 /**
- * FR-ASV-41: 창 블록 하나의 값. 남은 시간과 등급은 서버가 셈한 값만 쓴다 (D-ASV-10).
- * `resetsAt` 은 unix 초이고 툴팁에만 쓴다.
- */
-function limitBarView(id,label,pct,resetsAt,resetsInSec,level){
-  const n=Math.round(pct);
-  // 툴팁은 영어다 (FR-TIP-2) — 이름은 화면 문구를 그대로 쓰고, 나머지 낱말만 영어로 둔다.
-  const title=[label,n+'% used',typeof resetsAt==='number'&&resetsAt>0?'resets at '+limitClock(resetsAt*MS_PER_SEC):'']
-    .filter(Boolean).join(' · ');
-  return {id,label,used:t('usage.used',{n}),fill:Math.min(100,Math.max(0,pct)),level:level||'',
-    reset:typeof resetsInSec==='number'?limitResetText(resetsInSec):'',title};
-}
-
-/**
  * FR-CAC-93: statusLine 한 줄. 값이 없으면 null 이다. 창마다 짧은 이름과 %, 끝에 세션 창의 초기화.
  * `nowMs` 는 오래된 관측을 가를 때만 쓴다.
  */
@@ -160,8 +147,8 @@ function statusLineView(limits,nowMs){
 function actUsageSumView(accounts,lines,open){
   const a=accounts.find(x=>x.active)||accounts[0];
   if(a) return {name:a.name,color:a.color,cells:a.mini,open};
-  const l=lines[0];
-  return {name:l.name||l.label,color:l.color||'',cells:l.cells,open};
+  const l=lines[0],solo=lines.length===1;
+  return {name:l.name||l.label,color:l.color||'',cells:l.cells,open:open&&!solo,solo,asOf:l.asOf};
 }
 
 class ActivityList extends Controller {
@@ -187,11 +174,12 @@ class ActivityList extends Controller {
     }
     const out=[{t:'tabs',cur,tabs}].concat(body);
     // FR-ASV-40·43 · FR-CAC-90: Usage 바닥은 늘 맨 끝이고, 계정도 statusLine 값도 없으면 없다.
-    const accounts=claudeAcctFootViews(this.app._claudeAccts,this.app.claude._claudeAcctFold(),this.app._claudeAcctPopId);
+    const cacct=Screens.ready('cacct');
+    const accounts=cacct?claudeAcctFootViews(this.app._claudeAccts,this.app.claude._claudeAcctFold(),this.app._claudeAcctPopId):[];
     const sl=statusLineView(this.app._limits,Date.now());
-    const acctSl=claudeAcctStatusLines(this.app._claudeAcctOtherSl);   // MOBILE_UX_OVERHAUL_SRS FR-MUX-81
+    const acctSl=cacct?claudeAcctStatusLines(this.app._claudeAcctOtherSl):[];   // MOBILE_UX_OVERHAUL_SRS FR-MUX-81
     if(!accounts.length&&!sl&&!acctSl.length) return out;
-    const view={accounts,next:accounts.length>1,auto:claudeAcctAutoView(this.app._claudeAcctAuto),acctSl,sl};
+    const view={accounts,next:accounts.length>1,auto:cacct?claudeAcctAutoView(this.app._claudeAcctAuto):null,acctSl,sl};
     // UX_AUDIT_FIX_SRS FR-UXF-73 (D-25): 데스크톱도 요약 줄이 먼저다.
     //   이전 동작: 요약 줄은 모바일에만 있었다 (MOBILE_UX_OVERHAUL_SRS FR-MUX-73)
     //   새  동작: 두 모드 모두. 펼침은 기기에 기억한다 (FR-UXF-74)
@@ -260,16 +248,7 @@ class ActivityList extends Controller {
       foot.appendChild(this._actUsageSumEl(view.sum));
       if(!view.sum.open) return foot;
     }
-    if(view.accounts.length){
-      const head=foot.appendChild(domEl('div','act-usage-head'));
-      head.appendChild(domEl('span','act-usage-name',t('cacct.title')));
-      head.appendChild(domEl('span','cacct-auto'+(view.auto.on?' on':''),view.auto.text));
-      // UX_AUDIT_FIX_SRS FR-UXF-100: 메뉴를 여는 꺾쇠는 라벨 뒤의 아이콘이다(이전 카탈로그 글자 `▾`).
-      if(view.next) head.appendChild(UIKit.button({label:t('cacct.smart.menu'),kind:'ghost',size:'sm',cls:'cacct-smart',
-        onClick:e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();this.app.claude._claudeAcctSmartMenu({x:r.left,y:r.bottom})}}))
-        .appendChild(UIKit.icon('ellipsis',{size:'sm'}));
-      for(const a of view.accounts) foot.appendChild(this.app.claude._claudeAcctEl(a));
-    }
+    if(view.accounts.length) this.app.claude._claudeAcctFootFill(foot,view);
     // FR-CAC-93 · D-CAC-37: statusLine 은 머리 한 줄 아래 좁은 카드와 같은 줄 모양이다. 오래됨은 흐림·툴팁이다.
     // 계정을 모르는 보고는 이름 칸이 빈 마지막 줄이다.
     const lines=(view.acctSl||[]).slice();
@@ -288,16 +267,21 @@ class ActivityList extends Controller {
 
   /** FR-MUX-70~72 · FR-UXF-73·74: 요약 줄 — 색 점 · 이름 · 세션·주간 칸 · 펼침 아이콘. 누르면 펼치고 접고, 기억한다. */
   _actUsageSumEl(v){
-    const b=document.createElement('button');
-    b.type='button';b.className='ui-btn ui-btn-ghost act-usage-sum';
-    b.setAttribute('aria-expanded',String(v.open));
-    b.title=v.open?TIP_USAGE_SUM_CLOSE:TIP_USAGE_SUM_OPEN;
-    b.addEventListener('click',e=>{e.stopPropagation();PrefStore.local.setBool(STORE_KEYS.activityUsageOpen,!v.open);this.app.agents.agentsRender()});
+    const b=document.createElement(v.solo?'div':'button');
+    if(v.solo){
+      b.className='act-usage-sum'+(v.asOf?' stale':'');
+      b.title=TIP_LIMIT_STATUSLINE+(v.asOf?' · '+v.asOf:'');
+    }else{
+      b.type='button';b.className='ui-btn ui-btn-ghost act-usage-sum';
+      b.setAttribute('aria-expanded',String(v.open));
+      b.title=v.open?TIP_USAGE_SUM_CLOSE:TIP_USAGE_SUM_OPEN;
+      b.addEventListener('click',e=>{e.stopPropagation();PrefStore.local.setBool(STORE_KEYS.activityUsageOpen,!v.open);this.app.agents.agentsRender()});
+    }
     const who=b.appendChild(domEl('span','cacct-who'));
     if(v.color) who.appendChild(domEl('span','cacct-dot')).style.background='var(--'+v.color+')';
     who.appendChild(domEl('span','cacct-name',v.name)).title=v.name;
     this._actCellsEl(b,v.cells);
-    b.appendChild(UIKit.icon(v.open?'chevron-down':'chevron-right'));
+    if(!v.solo) b.appendChild(UIKit.icon(v.open?'chevron-down':'chevron-right'));
     return b;
   }
 
@@ -318,18 +302,5 @@ class ActivityList extends Controller {
       fill.style.width=fill.style.height=c.fill+'%';
     }
     return box;
-  }
-
-  /** FR-ASV-41: 창 블록 — 이름과 사용률 / 막대 / 남은 시간. */
-  _actUsageWinEl(parent,w){
-    const win=parent.appendChild(domEl('div','act-usage-win'+(w.level==='warn'||w.level==='critical'?' lv-'+w.level:'')));
-    win.title=w.title;
-    const top=win.appendChild(domEl('div','act-usage-top'));
-    top.appendChild(domEl('span','act-usage-label',w.label));
-    top.appendChild(domEl('span','act-usage-used',w.used));
-    const track=win.appendChild(domEl('div','act-usage-track'));
-    track.appendChild(domEl('div','act-usage-fill')).style.width=w.fill+'%';
-    if(w.reset) win.appendChild(domEl('div','act-usage-reset',w.reset));
-    return win;
   }
 }

@@ -380,7 +380,7 @@ test.describe('문서 렌더 뷰', () => {
 
   // ── M5: 링크 ──
 
-  // V-DRV-13 (FR-DRV-28): 상대 링크는 그 파일을 탭으로 연다.
+  // V-DRV-13 (FR-DRV-28 · FR-UQF-67): 상대 마크다운 링크는 그 문서를 렌더 탭으로 연다.
   test('상대 링크를 누르면 그 문서가 탭으로 열린다', async ({ page }) => {
     await openFile(page, 'links.md');
     await page.locator(RENDER_BTN).click();
@@ -391,7 +391,7 @@ test.describe('문서 렌더 뷰', () => {
       const out: string[] = [];
       for (const w of a.ws.windows)
         for (const pn of (w.layout ? a.testing.flattenPanes(w.layout) : []))
-          for (const t of pn.tabs || []) if (t.filePath && !t.render) out.push(t.filePath);
+          for (const t of pn.tabs || []) if (t.filePath && t.render) out.push(t.filePath);
       return out.some((p: string) => p.endsWith('doc.md'));
     }), { timeout: 15000 }).toBeTruthy();
   });

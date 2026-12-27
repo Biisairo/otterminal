@@ -61,8 +61,8 @@ function themePreviewHtml(){return `
         <div class="pv-topbar">
           <span class="pv-c-text">${t('theme.pv_win_b')}</span>
           <span class="pv-grow"></span>
-          <span class="pv-btn">${t('html.btn_split_h')}</span>
-          <span class="pv-btn pv-btn-on">${t('html.btn_split_v')}</span>
+          <span class="pv-btn">${t('shortcut.split_h')}</span>
+          <span class="pv-btn pv-btn-on">${t('shortcut.split_v')}</span>
         </div>
         <div class="pv-split">
           <div class="pv-split-left">
@@ -104,11 +104,16 @@ function themePreviewHtml(){return `
       </div>
     </div>`}
 
+const CUSTOM_THEME_ITEM='';
+
 class ThemeSection extends SettingsSection {
   constructor(app){ super(app,'theme') }
 
-  /** 설정을 열 때 — 목록·테마색 행·미리보기를 지금 값으로 다시 그린다. */
-  onOpen(){ this._renderThemePanel() }
+  /** 설정을 열 때와 다른 창에서 값이 바뀌었을 때 — 목록·테마색 행·미리보기를 지금 값으로 다시 그린다. */
+  paint(){
+    super.paint();
+    this._renderThemePanel();
+  }
 
   /** e2e 계약 — 슬롯을 읽고 세운다 (APP_TESTING_CONTRACT). */
   themeSlots(){return {dark:themeNameDark,light:themeNameLight}}
@@ -186,12 +191,15 @@ class ThemeSection extends SettingsSection {
   // 테마색 줄 → 추종 스위치 → 목록(Dark·Light 그룹) → 미리보기 순서로 그린다 (REFACTOR3_FE_REST5_SRS FR-FR5-13).
   _renderThemePanel(){
     this._renderThemeColorRow();
-    const list=document.getElementById('theme-list'); list.innerHTML='';
+    const list=document.getElementById('theme-list');
+    const held=list.contains(document.activeElement)?document.activeElement.dataset.theme:undefined;
+    list.innerHTML='';
     this._themeFollowRow();
     const activeName=customTheme&&!themeFollowSystem?null:currentThemeName;
     // FR-STF-3: 반대 모드의 슬롯도 보인다 — 적용 중이 아니어도 고른 것이다.
     const slotName=themeFollowSystem?(systemColorMode()==='dark'?themeNameLight:themeNameDark):null;
     this._themeListPrep(list);
+    if(customThemeKept) list.appendChild(this._customItem());
     const groups={dark:[],light:[]};
     for(const name of Object.keys(THEMES)){
       const theme=THEMES[name];
@@ -200,8 +208,48 @@ class ThemeSection extends SettingsSection {
     this._themeGroup(list,'Dark',groups.dark,activeName,slotName);
     this._themeGroup(list,'Light',groups.light,activeName,slotName);
     const items=[...list.querySelectorAll('.tl-item')];
-    UIKit.rove(items,items.find(i=>i.classList.contains('active')));
+    const back=items.find(i=>i.dataset.theme===held);
+    UIKit.rove(items,back||items.find(i=>i.classList.contains('active')));
+    if(back) back.focus();
+    this._paintEditor();
     this._renderPreview();
+  }
+
+  _customBase(){
+    const base=customThemeKept&&customThemeKept.base;
+    return THEMES[base]?base:currentThemeName;
+  }
+
+  _customItem(){
+    const base=customThemeKept.base;
+    const item=this._themeItem(CUSTOM_THEME_ITEM,base?t('theme.custom_of',{name:base}):t('theme.custom'),customThemeKept,
+      !!customTheme&&!themeFollowSystem,false,()=>this._useCustom());
+    if(themeFollowSystem) item.setAttribute('aria-disabled','true');
+    return item;
+  }
+
+  _useCustom(){
+    if(themeFollowSystem) return;
+    customTheme=customThemeKept;
+    this._themeChosen();
+  }
+
+  _themeChosen(){
+    this.app.settings.apply._applyThemeChoice();
+    this._renderThemePanel();
+    this.app.settings.apply.saveSettings();
+  }
+
+  _pickTheme(name){
+    // FR-STF-3: 추종 중에는 그 테마의 모드에 맞는 슬롯이 바뀐다 — 지금
+    // 시스템 모드와 같은 쪽이면 즉시 적용되고, 아니면 저장만 된다.
+    if(themeFollowSystem){
+      if(THEMES[name].mode==='light') themeNameLight=name; else themeNameDark=name;
+    }else{
+      currentThemeName=name; customTheme=null;
+      this._hideCustomEditor();
+    }
+    this._themeChosen();
   }
 
   // FR-STF-8: 스위치는 목록 위의 `.ds-row` 하나 — 이름은 구조에서 파생한다.
@@ -224,7 +272,7 @@ class ThemeSection extends SettingsSection {
       }
       // FR-STF-7: 사용자 정의가 있는데 추종이 켜져 있으면 그것은 적용되지 않는다.
       const hint=head.nextElementSibling;
-      if(hint&&hint.classList.contains('ds-hint')) hint.hidden=!(themeFollowSystem&&customTheme);
+      if(hint&&hint.classList.contains('ds-hint')) hint.hidden=!(themeFollowSystem&&customThemeKept);
     }
   }
 
@@ -254,18 +302,20 @@ class ThemeSection extends SettingsSection {
     grp.setAttribute('aria-labelledby',hdr.id);
     grp.appendChild(hdr);
     list.appendChild(grp);
-    for(const name of names) grp.appendChild(this._themeItem(name,activeName,slotName));
+    for(const name of names){
+      grp.appendChild(this._themeItem(name,name,THEMES[name],name===activeName,name===slotName,()=>this._pickTheme(name)));
+    }
   }
 
-  _themeItem(name,activeName,slotName){
-    const theme=THEMES[name];
+  _themeItem(key,text,theme,active,slot,pick){
     const item=document.createElement('div');
-    item.className='tl-item'+(name===activeName?' active':'')+(name===slotName?' slot':'');
+    item.className='tl-item'+(active?' active':'')+(slot?' tl-slot':'');
+    item.dataset.theme=key;
     item.setAttribute('role','option');
-    item.setAttribute('aria-selected',name===activeName?'true':'false');
+    item.setAttribute('aria-selected',active?'true':'false');
     item.tabIndex=-1;
     // 색 점과 이름을 **DOM 으로 세운다.** 종전에는 마크업 문자열을 이어
-    // 붙였고, `t.ui[k]` 와 `name` 은 사용자가 만든 테마에서 온다 — 문자열
+    // 붙였고, `t.ui[k]` 와 `text` 는 사용자가 만든 테마에서 온다 — 문자열
     // 조립은 그 값들이 마크업이 되는 길이었다.
     const keys=['bg','accent','text','border','danger'];
     const dots=document.createElement('div');
@@ -278,20 +328,9 @@ class ThemeSection extends SettingsSection {
     }
     const label=document.createElement('span');
     label.className='tl-name';
-    label.textContent=name;
+    label.textContent=text;
     item.appendChild(dots); item.appendChild(label);
-    item.addEventListener('click',()=>{
-      // FR-STF-3: 추종 중에는 그 테마의 모드에 맞는 슬롯이 바뀐다 — 지금
-      // 시스템 모드와 같은 쪽이면 즉시 적용되고, 아니면 저장만 된다.
-      if(themeFollowSystem){
-        if(theme.mode==='light') themeNameLight=name; else themeNameDark=name;
-        this.app.settings.apply._applyThemeChoice(); this._renderThemePanel(); this.app.settings.apply.saveSettings();
-        return;
-      }
-      currentThemeName=name; customTheme=null;
-      applyThemeObj(theme); this._renderThemePanel(); this._hideCustomEditor();
-      this.app.settings.apply.saveSettings();
-    });
+    item.addEventListener('click',pick);
     return item;
   }
 
@@ -312,7 +351,7 @@ class ThemeSection extends SettingsSection {
     // 접근성 트리에서 표현용이 되고, axe 의 대비 규칙도 그림 안을 읽지 않는다.
     const pv=document.getElementById('theme-preview');
     pv.setAttribute('role','img');
-    pv.setAttribute('aria-label',TIP_THEME_PREVIEW+(customTheme?'Custom':currentThemeName));
+    pv.setAttribute('aria-label',TIP_THEME_PREVIEW+(customTheme&&!themeFollowSystem?t('theme.custom'):currentThemeName));
     // REFACTOR3_FE_REST3_SRS FR-FR3-10·11 (FC-12): 색은 변수로만 들어간다 — 마크업에는 값이 들어갈 자리가 없다.
     const vars=themePreviewVars(u,tr,hexToRgba(u.accent,.08));
     for(const [k,v] of Object.entries(vars)) pv.style.setProperty(k,v);
@@ -320,28 +359,79 @@ class ThemeSection extends SettingsSection {
   }
 
   _hideCustomEditor(){
+    this._editNew=false;
     document.getElementById('custom-editor').hidden=true;
     document.getElementById('custom-toggle').classList.remove('active');
   }
 
-  _showCustomEditor(){
-    const base=getCurrentTheme();
-    customTheme=JSON.parse(JSON.stringify(base));
-    // UX_AUDIT_FIX_SRS FR-UXF-127: 이 슬롯 전에 저장한 테마는 accent2 가 없다 — 입력이 지금 쓰는 파생값을 보인다.
-    if(!customTheme.ui.accent2) customTheme.ui.accent2=pickAccent2(customTheme);
+  async _showCustomEditor(){
+    if(themeFollowSystem) return;
+    if(!customTheme&&customThemeKept){
+      const pick=await UIKit.ask({msg:t('theme.edit_kept_q',{name:currentThemeName}),escValue:'',actions:[
+        {label:t('theme.edit_kept'),kind:'primary',cls:'confirm-ok',tip:t('theme.edit_kept_tip'),value:'kept',default:true},
+        {label:t('theme.edit_new'),cls:'theme-edit-new',tip:t('theme.edit_new_tip'),value:'new'},
+        {label:t('core.cancel'),cls:'confirm-cancel',tip:t('srv.cancel_tip'),value:''},
+      ]});
+      if(!pick) return;
+      if(pick==='kept') this._useCustom();
+      else this._editNew=true;
+    }
     document.getElementById('custom-toggle').classList.add('active');
     document.getElementById('custom-editor').hidden=false;
     this._paintThemeColorHint();
-    // UI colors
-    const uiDiv=document.getElementById('ce-ui'); uiDiv.innerHTML='';
-    for(const [key,label] of Object.entries(UI_LABELS)){
-      uiDiv.appendChild(this._colorInput(key,label,'ui'));
+    if(!this._ceInputs) this._buildEditor();
+    this._paintEditor();
+  }
+
+  _buildEditor(){
+    this._ceInputs=[];
+    this._ceReset=UIKit.button({icon:'list-restart',label:t('theme.reset'),title:t('theme.reset_tip'),size:'sm',cls:'ce-reset'});
+    this.listen(this._ceReset,'click',()=>this._resetCustom());
+    document.getElementById('custom-editor').prepend(this._ceReset);
+    for(const [key,label] of Object.entries(UI_LABELS)) document.getElementById('ce-ui').appendChild(this._colorInput(key,label,'ui'));
+    for(const [key,label] of Object.entries(TERM_LABELS)) document.getElementById('ce-terminal').appendChild(this._colorInput(key,label,'terminal'));
+  }
+
+  _paintEditor(){
+    const btn=document.getElementById('custom-toggle');
+    if(!this._ceWhy){
+      this._ceWhy=domEl('div','ds-hint',t('theme.edit_follow'));
+      this._ceWhy.id='custom-why';
+      btn.after(this._ceWhy);
+      btn.setAttribute('aria-describedby',this._ceWhy.id);
     }
-    // Terminal colors
-    const termDiv=document.getElementById('ce-terminal'); termDiv.innerHTML='';
-    for(const [key,label] of Object.entries(TERM_LABELS)){
-      termDiv.appendChild(this._colorInput(key,label,'terminal'));
+    btn.disabled=themeFollowSystem;
+    this._ceWhy.hidden=!themeFollowSystem;
+    if(document.getElementById('custom-editor').hidden) return;
+    if(themeFollowSystem||(!customTheme&&customThemeKept&&!this._editNew)) return this._hideCustomEditor();
+    const theme=getCurrentTheme();
+    this._ceReset.disabled=!customTheme;
+    for(const {inp,key,section} of this._ceInputs){
+      // UX_AUDIT_FIX_SRS FR-UXF-127: 이 슬롯 전에 저장한 테마는 accent2 가 없다 — 입력이 지금 쓰는 파생값을 보인다.
+      const v=theme[section][key]||(key==='accent2'?pickAccent2(theme):'');
+      if(inp!==document.activeElement) inp.value=v.slice(0,7)||'#000000';
     }
+  }
+
+  async _resetCustom(){
+    const name=this._customBase();
+    const ok=await UIKit.ask({msg:t('theme.reset_q',{name}),escValue:false,actions:[
+      {label:t('theme.reset_ok'),kind:'danger',cls:'confirm-ok',tip:t('theme.reset_tip'),value:true,default:true},
+      {label:t('core.cancel'),cls:'confirm-cancel',tip:t('srv.cancel_tip'),value:false},
+    ]});
+    if(!ok) return;
+    currentThemeName=name;
+    customTheme=customThemeKept=null;
+    this._themeChosen();
+    document.getElementById('custom-toggle').focus();
+  }
+
+  _ensureCustom(){
+    if(customTheme) return false;
+    customTheme={...JSON.parse(JSON.stringify(getCurrentTheme())),base:currentThemeName};
+    if(!customTheme.ui.accent2) customTheme.ui.accent2=pickAccent2(customTheme);
+    customThemeKept=customTheme;
+    return true;
   }
 
   /**
@@ -359,16 +449,18 @@ class ThemeSection extends SettingsSection {
     const item=document.createElement('div'); item.className='ce-item';
     const lbl=document.createElement('label'); lbl.textContent=label;
     const inp=document.createElement('input'); inp.type='color';
-    inp.value=(customTheme&&customTheme[section]&&customTheme[section][key])||'#000000';
+    this._ceInputs.push({inp,key,section});
     inp.addEventListener('input',()=>{
-      if(!customTheme||!customTheme[section]) return;
+      const made=this._ensureCustom();
       customTheme[section][key]=inp.value;
       applyThemeObj(customTheme);
-      this._renderPreview();
+      if(made) this._renderThemePanel(); else this._renderPreview();
       this.app.settings.apply._saveSettingsSoon('theme-color');
     });
     inp.addEventListener('change',()=>{
-      if(customTheme) this.app.settings.apply._saveSettingsNow('theme-color');
+      if(!customTheme) return;
+      this._renderThemePanel();
+      this.app.settings.apply._saveSettingsNow('theme-color');
     });
     item.appendChild(lbl); item.appendChild(inp);
     return item;

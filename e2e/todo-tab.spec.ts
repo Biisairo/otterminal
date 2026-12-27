@@ -5,7 +5,8 @@ import { test, expect, waitForInit, waitSettled } from './fixtures';
 const JSON_HDR = { 'Content-Type': 'application/json' };
 
 async function firstTool(page: Page): Promise<string> {
-  return page.evaluate(() => (window as any).app.ws.windows[0].layout.tabs[0].toolId);
+  const tool = await page.waitForFunction(() => (window as any).app.ws.windows[0]?.layout?.tabs?.[0]?.toolId);
+  return tool.jsonValue();
 }
 
 async function change(request: APIRequestContext, id: string, body: Record<string, unknown>) {

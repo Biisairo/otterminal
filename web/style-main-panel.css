@@ -6,7 +6,8 @@
 }
 /* PANEL_TEMPLATE_SRS FR-PNT-10: 폭과 경계는 데스크톱의 것이다 — 모바일에서는 패널 템플릿의 시트가 정한다(style-panel.css). */
 body:not(.mobile) #sidebar{
-  width:var(--sb-w,200px);min-width:var(--sb-w,200px); /* UI_POLISH_SRS FR-UIP-2 */
+  --sb-w-fit:max(var(--sb-w,200px),calc(100px + 160px * (var(--chrome-scale) - 1)));
+  width:var(--sb-w-fit);min-width:var(--sb-w-fit); /* UI_POLISH_SRS FR-UIP-2 */
   border-right:1px solid var(--border-strong);
 }
 /* UX_REVISION_SRS FR-BLP-7: 목록 컨테이너. 탭이 한 번에 하나만 보이므로 목록은
@@ -74,6 +75,10 @@ body:not(.mobile) #sidebar:not([data-rail]) #windows .si:is(:hover,:focus-visibl
   border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--text-muted)}
 .sbl-item.si-group.folded .sbl-dot{border-top:4px solid transparent;border-bottom:4px solid transparent;
   border-left:5px solid var(--text-muted);border-right:0}
+.sbl-item.si-group.has-active{color:var(--text-bright);box-shadow:inset 2px 0 0 var(--accent)}
+.tab-more-n{flex:none;min-width:2ch;text-align:right;color:var(--text-hint)}
+.tab-more-path{flex:0 1 auto;min-width:0;max-width:260px;margin-left:auto;padding-left:var(--sp-5);color:var(--text-hint);font-family:var(--mono);font-size:var(--fs-sm);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
 .sbl-badge.si-group-count{background:transparent;color:var(--text-hint);flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sbl-item.si-group .sbl-name{flex:1 1 auto}
 .sbl-item.si-in-group{--sb-indent:22px;padding-left:var(--sb-indent);position:relative}
@@ -172,7 +177,7 @@ body:not(.mobile) #sidebar:not([data-rail]) #windows .si:is(:hover,:focus-visibl
   position:absolute;right:5px;top:50%;transform:translateY(-50%);
   display:inline-flex;align-items:center;gap:var(--ui-gap);
   padding:1px 5px;border:1px solid var(--border);border-radius:var(--radius-sm);
-  font-size:var(--fs-sm);line-height:14px;color:var(--text-hint);
+  font-size:var(--fs-sm);line-height:calc(14px * var(--chrome-scale));color:var(--text-hint);
 }
 #add-sandbox-window:hover{color:var(--accent-text);border-color:var(--accent);background:var(--accent-hover)}
 #add-sandbox-window[data-unavailable]{opacity:.4}
@@ -196,6 +201,13 @@ body.mobile #sb-panel-windows #add-sandbox-window{margin:-8px -8px -8px auto}
 /* 줄이 좁으면(기본 폭 200px 의 패널) `샌드박스` 는 아이콘만 남긴다 — 그 라벨이 `새 창` 을 `새` 로 잘랐다. 이름은 툴팁이 말한다. */
 #sb-panel-windows .sb-actions{container-type:inline-size}
 @container (max-width:259px){#add-sandbox-window .ui-btn-label{display:none}}
+@container (max-width:279px){.sb-actions:has(#add-preset:not([style*="none"])) .ui-btn-label{display:none}}
+@container (max-width:159px){
+  .sb-actions>button>.ui-btn-label{display:none}
+  #sb-panel-windows #add-window,#sb-panel-windows #add-preset,#sb-panel-windows #add-group{padding-left:var(--sp-2);padding-right:var(--sp-2);gap:var(--sp-2);justify-content:center}
+  #sb-panel-windows #add-sandbox-window{padding:0 var(--sp-1);margin-right:calc(var(--sp-2) * -1)}
+}
+#add-sandbox-window[aria-busy]{opacity:.4;cursor:progress}
 #add-preset{color:var(--text-hint);opacity:.7}
 #add-preset:hover{opacity:1}
 
@@ -287,6 +299,7 @@ html[data-sb-side="right"] #sb-handle::before{left:calc(var(--ui-resize-hit) * -
 #sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.working) .sbl-dot{background:var(--accent2)}
 #sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.waiting) .sbl-dot{background:var(--attn-text)}
 #sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.done) .sbl-dot{background:var(--text-bright)}
+#sidebar[data-rail] .sbl-item:not(.attn):not(.si-group):has(>.state-icon.failed) .sbl-dot{background:var(--danger-text)}
 /* RAIL_CHAT_USAGE_SRS FR-RCU-1·2 (D-RCU-1): 채팅 탭도 창 목록과 같은 말씨다 — 방은 아이콘과 두 줄 이름, 사람은 두 줄 이름.
    이전: 이 레일에 채팅 규칙이 없어 구역 제목·빈 안내가 한 글자씩 세로로 꺾이고 온라인 이름이 잘렸다
          (규칙은 채팅이 떠난 `#agents-panel[data-rail]` 에 남아 있었다 — CHAT_WINDOW_SRS D-7) /

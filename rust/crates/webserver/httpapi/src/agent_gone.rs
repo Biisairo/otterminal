@@ -2,12 +2,18 @@ use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use otter_gocompat::json;
+use otter_shared_activity as activity;
 use otter_shared_agentadapter as agentadapter;
+use otter_shared_agentrec::{ActivityReport, METHOD_ACTIVITY};
 use otter_shared_cadence::{AGENT_CHECK_MAX, AGENT_CHECK_MIN};
 use otter_shared_otterlog::{infof, warnf};
 use otter_shared_toolhub::ShellState;
+use otter_shared_toolipc::CODE_NOT_FOUND;
+use otter_webserver_domain_todo::Item;
 
 use crate::Server;
+use crate::attention::DaemonCallError;
 use crate::todos_api::AGENT_GONE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,6 +26,7 @@ pub(crate) enum Presence {
 #[derive(Default)]
 pub(crate) struct AgentWatch {
     asked_again: Mutex<HashMap<String, bool>>,
+    left: Mutex<HashMap<String, Vec<Item>>>,
 }
 
 impl AgentWatch {
@@ -27,6 +34,22 @@ impl AgentWatch {
         self.asked_again
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn left_lists(&self) -> MutexGuard<'_, HashMap<String, Vec<Item>>> {
+        self.left.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn left(&self, tool: &str) -> Option<Vec<Item>> {
+        self.left_lists().get(tool).cloned()
+    }
+
+    pub(crate) fn forget_left(&self, tool: &str) {
+        self.left_lists().remove(tool);
+    }
+
+    pub(crate) fn prune_left(&self, live: impl Fn(&str) -> bool) {
+        self.left_lists().retain(|tool, _| live(tool));
     }
 
     fn begin(&self, tool: &str) -> bool {
@@ -92,13 +115,46 @@ impl Server {
         match self.agent_presence(tool) {
             Presence::Here => true,
             Presence::Unknown => false,
-            Presence::Gone => self.clear_left_tab(tool),
+            Presence::Gone => self.end_left_card(tool) && self.clear_left_tab(tool),
+        }
+    }
+
+    fn end_left_card(&self, tool: &str) -> bool {
+        if self.attention().activity(tool).is_none() {
+            return true;
+        }
+        let ended = ActivityReport {
+            tool_id: tool.to_owned(),
+            state: activity::ENDED.to_owned(),
+            gone: true,
+            ..ActivityReport::default()
+        };
+        let Some(d) = self.deps.attn_daemon.as_ref().filter(|d| d.judges()) else {
+            self.apply_activity_report(&ended);
+            return true;
+        };
+        let body = json::marshal(&ended).unwrap_or_default();
+        match d.report(METHOD_ACTIVITY, &body) {
+            Ok(()) => true,
+            Err(DaemonCallError::Rpc(e)) if e.code == CODE_NOT_FOUND => true,
+            Err(e) => {
+                warnf!(
+                    None,
+                    "[agent] 에이전트가 없는 탭의 카드를 끝내지 못했다 tool={tool}: {e}"
+                );
+                false
+            }
         }
     }
 
     fn clear_left_tab(&self, tool: &str) -> bool {
         if !self.lose_worker(tool, AGENT_GONE) {
             return false;
+        }
+        if let Some(t) = self.todos.get(tool).filter(|t| !t.items.is_empty()) {
+            self.agent_watch
+                .left_lists()
+                .insert(tool.to_owned(), t.items);
         }
         if let Err(e) = self.todos.prune(|t| t != tool) {
             warnf!(
@@ -141,12 +197,23 @@ impl Server {
         });
     }
 
+    pub(crate) fn watch_left_card(&self, tool: &str) {
+        if self.sessions.get(tool).is_some() && self.attention().activity(tool).is_some() {
+            self.watch_agent(tool);
+        }
+    }
+
     pub fn watch_known_agents(&self) {
         let mut tools: BTreeSet<String> = self.todos.tools().into_iter().collect();
         tools.extend(self.inbox.tools());
-        for tool in tools {
-            if self.sessions.get(&tool).is_some() {
-                self.watch_agent(&tool);
+        for tool in &tools {
+            if self.sessions.get(tool).is_some() {
+                self.watch_agent(tool);
+            }
+        }
+        for s in self.sessions.all() {
+            if !tools.contains(&s.tool_id) {
+                self.watch_left_card(&s.tool_id);
             }
         }
     }

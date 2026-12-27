@@ -18,12 +18,13 @@
 /* FR-CMG-7: 뜻이 다른 두 무리의 머리. 되돌림과 삭제가 한 목록에 섞이지 않는다 */
 .gc-target-sect{padding:var(--sp-3) 0 var(--sp-1);color:var(--text-muted);font-size:var(--fs-sm);font-weight:600}
 .gc-target-sect:first-child{padding-top:0}
-.gc-hint,.gc-err{flex:0 0 auto;display:none;padding:var(--sp-4) var(--sp-6);border-top:1px solid var(--border)}
+.gc-hint,.gc-err{flex:0 1 auto;min-height:0;overflow-y:auto;display:none;padding:var(--sp-4) var(--sp-6);border-top:1px solid var(--border)}
 .gc-hint.vis,.gc-err.vis{display:block}
+.gc-check{flex:0 0 auto;display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-4) var(--sp-6);border-top:1px solid var(--border)}
 .gc-hint-label{color:var(--text-bright);margin-bottom:var(--sp-2)}
 .gc-hint-note{color:var(--text-muted);margin-bottom:var(--sp-2)}
-.gc-hint-cmd{display:block;padding:var(--sp-3) var(--sp-4);background:var(--sidebar-bg);border-radius:var(--radius-sm);
-  font-family:var(--mono);word-break:break-all;color:var(--text-bright)}
+.gc-hint-cmd{display:block;max-height:16vh;overflow-y:auto;padding:var(--sp-3) var(--sp-4);background:var(--sidebar-bg);border-radius:var(--radius-sm);
+  font-family:var(--mono);white-space:pre-wrap;word-break:break-all;color:var(--text-bright)}
 .gc-err-reason{color:var(--danger-text);margin-bottom:var(--sp-2)}
 /* stderr tail 은 원문 그대로 보존한다 (FR-GIT-96) */
 .gc-err-tail{max-height:24vh;overflow:auto;margin:0;padding:var(--sp-3) var(--sp-4);background:var(--sidebar-bg);
@@ -33,6 +34,7 @@
 .gc-actions{flex:0 0 auto;display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-5) var(--sp-6);
   border-top:1px solid var(--border)}
 .gc-progress{flex:1;color:var(--text-muted)}
+.gc-go[aria-disabled=true]{opacity:.45;cursor:not-allowed}
 /* 취소·실행의 외형은 키트 등급이다 (§7.3). FR-GIT-97: 기본 선택지는 취소다 —
    취소가 `primary`, 실행은 파괴적이면 `danger`, 1단계 확인(soft, FR-GIT-72·87)이면
    `primary` 로 JS(`_paint`)가 고른다. */

@@ -32,7 +32,7 @@ Object.assign(Renderer.prototype, {
     // 같은 규칙을 Go 로 다시 쓰는 자리이며(layout-tree.js), 그쪽이 모르는 표시를 그
     // 함수에 넣으면 두 구현이 어긋난다.
     // REPO_FIX 03 §3A-7: ● 는 매 렌더 **파생**이다 — 탭 레코드에 두지 않는다.
-    return (this.app.editor.open.tabDirty(this._rWin,tab)?'● ':'')+(tab.render?DOC_RENDER_TAB_MARK:'')+tabName(tab,this.app.fgNames);
+    return (this.app.editor.open.tabDirty(this._rWin,tab)?'● ':'')+(tab.render?DOC_RENDER_TAB_MARK:'')+tabName(tab,this.app.fgNames)+this.app.editor.open.tabGone(tab);
   },
 
   // 활성 탭의 **본문**을 pane body 에 붙인다. 타입별로 실체가 다르다 — git 은
@@ -252,7 +252,8 @@ Object.assign(Renderer.prototype, {
       // CLAUDE_ACCOUNTS_SRS FR-CAC-95: 적용되는 계정의 배경 틴트. 활성·알람 표식은 그 위에 그대로 선다.
       const tint=app.claude.maps.claudeTabTint?app.claude.maps.claudeTabTint(tab):null;
       tabEl.className='pn-tab'+(active?' active':'')+(attn?' attn':'')+(isGit?' git':'')
-        +(tab.preview?' '+REPO_PREVIEW_CLASS:'')+(tint?' cacct-tint':'');
+        +(tab.preview?' '+REPO_PREVIEW_CLASS:'')+(tint?' cacct-tint':'')
+        +(tab.type===TAB_TYPE_CHAT&&app.chat.window?._chatTabGone?.(tab)?' gone':'');
       if(tint) tabEl.style.setProperty('--cacct-tint',claudeAcctTintCss(tint));
       else tabEl.style.removeProperty('--cacct-tint');
       // FR-A11Y-16: 선택은 클래스와 **같은 것**을 말한다 (TC-A11Y-6b).
@@ -336,7 +337,7 @@ Object.assign(Renderer.prototype, {
     // FR-B-6 (UX-11): 다른 화면이 쥔 칸의 안내. `.pn-dimmed` 일 때만 CSS 가 보인다.
     const dim=document.createElement('div'); dim.className='pn-dim-hint';
     dim.appendChild(UIKit.button({label:OWNED_ELSEWHERE_HINT,kind:'attn',size:'sm',cls:'pn-dim-take',
-      onClick:()=>{const w=app.slot.slotWindow(slotOf());if(w)app.focus.owner.takeWindow(w.id,slotOf())}}));
+      onClick:()=>{const w=app.slot.slotWindow(slotOf());if(!w)return;if(app.popout?.self)app.popout.takeOwn(w.id,true);else app.focus.owner.takeWindow(w.id,slotOf())}}));
     body.appendChild(dim);
     el.appendChild(tabs); el.appendChild(body);
     const node=()=>(el._ctx&&el._ctx.node)||null;
@@ -354,6 +355,12 @@ Object.assign(Renderer.prototype, {
         tabEl.click();
       },
       remove:tabEl=>{const x=tabEl.querySelector('.pn-tab-x');if(x)x.click()},
+      rename:tabEl=>{
+        const tab=tabEl._ctx&&tabEl._ctx.tab, label=tabEl.querySelector('.pn-tab-label');
+        if(!tab||!label||tab.type===TAB_TYPE_GIT) return;
+        if(tab.preview) app.repoWin.preview.pinPreviewTab(tab);
+        app.layout.renameTab(tab,label);
+      },
     });
     this._wireTabScroll(el,scroll,tail,node);
     this._wireTabsDrop(tabs,node,slotOf);

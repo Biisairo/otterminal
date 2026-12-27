@@ -51,10 +51,12 @@ const GIT_BR_CHECKOUT_LOCAL=t('git.act.br_checkout_local');
 // 기본**이다 — 기본은 항상 안전한 쪽이다 (FR-GIT-97). 강제는 파괴적이므로
 // GitConfirm 의 파괴적 확인을 거친다.
 const GIT_DIRTY_OPT_CANCEL='cancel';
+const GIT_DIRTY_OPT_CARRY='carry';
 const GIT_DIRTY_OPT_STASH='stash';
 const GIT_DIRTY_OPT_FORCE='force';
 const GIT_DIRTY_OPTS=[
   {id:GIT_DIRTY_OPT_CANCEL,label:t('core.cancel')},
+  {id:GIT_DIRTY_OPT_CARRY, label:t('git.dirty_opt.carry')},
   {id:GIT_DIRTY_OPT_STASH, label:t('git.dirty_opt.stash')},
   {id:GIT_DIRTY_OPT_FORCE, label:t('git.dirty_opt.force'),danger:true},
 ];
@@ -85,6 +87,7 @@ const GIT_BR_CREATE_CHECKOUT=t('git.br_create_checkout');
 const GIT_BR_CREATE_RUN=t('git.act.br_create_run');
 const GIT_BR_WHY_EMPTY=t('git.br_why_empty');
 const GIT_BR_WHY_EXISTS=t('git.br_why_exists');
+const GIT_BR_WHY_RULE=t('git.br_why_rule');
 const GIT_BR_VALIDATE_FAIL=t('git.br_validate_fail');
 const GIT_BR_VALIDATE_DEBOUNCE_MS=200;
 

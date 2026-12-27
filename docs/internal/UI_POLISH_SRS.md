@@ -79,7 +79,7 @@
 
 ### 3.1 간격·크기
 
-- **FR-UIP-1** 터미널 본문은 칸의 위·아래 4px, 왼쪽·오른쪽 8px 안쪽 여백을 갖는다. 터미널의 열·행 수는 여백을 뺀 영역에서 계산한다.
+- **FR-UIP-1** 터미널 본문은 칸의 위·아래 4px, 오른쪽 8px, 왼쪽 16px 안쪽 여백을 갖는다(왼쪽은 명령 표식의 자리다. UX_QA_FIX_SRS FR-UQF-42 로 8px 에서 넓혔다). 터미널의 열·행 수는 여백을 뺀 영역에서 계산한다.
 - **FR-UIP-2** 사이드바의 기본 폭은 200px 이다. 이 창에 저장된 폭(`sessionStorage.sidebarWidth`)이 있으면 그 값이 이긴다(FR-UXB-6 그대로).
 - **FR-UIP-3** (2026-11-12 개정 · 사용자 결정 "다른 버튼·아이콘과 통일") Git 진입점 버튼과 Changes 패널의 아이콘 버튼(fetch·pull·push, 보기 전환, 그룹·행 동작)의 아이콘은 키트 규칙(FR-UIK-3: 버튼 높이 × `--ui-icon-ratio`)을 따른다. 버튼이 모두 `lg`(30px, FR-GIT-226)이므로 패널 안의 아이콘은 한 크기(20px)다. 처음 판(16px 로 덮어씀)은 FR-UIK-3 과 충돌해 걷었다.
 - **FR-UIP-4** Repo 사이드 Changes 탭의 블록(진입점 줄, 커밋, 브랜치·동기화 머리, 보기 전환 줄, 섹션 머리)의 가로 안쪽 여백은 모두 8px 이다. 섹션 머리 글자에 자간을 벌리지 않는다.
@@ -158,7 +158,7 @@
 
 | TC | 대상 | 방법 |
 |---|---|---|
-| TC-UIP-1 | FR-UIP-1 | e2e: `.tp.vis` 의 계산된 padding 이 `4px 8px` |
+| TC-UIP-1 | FR-UIP-1 | e2e: `.tp.vis` 의 계산된 padding 이 위·아래 4px, 오른쪽 8px, 왼쪽 16px |
 | TC-UIP-2 | FR-UIP-2 | e2e: 저장된 폭이 없을 때 `#sidebar` 폭 200 |
 | TC-UIP-3 | FR-UIP-3·18 | e2e: 진입점 아이콘 16px, 버튼 높이 ≥30; 사이드 폭 넓을 때 이름 보임, 좁을 때 숨김 |
 | TC-UIP-4 | FR-UIP-5 | e2e: 하단 버튼 테두리 색이 투명 |
@@ -219,6 +219,8 @@
 | Push to remote | 원격에 Push |
 | Push all tags | 모든 태그 Push |
 | Stash and continue | Stash 하고 계속 |
+| Carry changes over | 변경을 가지고 옮기기 |
+| Restore (stash) | 꺼내기 |
 | Force (discard changes) | 강제 (변경 버림) |
 | Checkout existing branch | 기존 브랜치로 Checkout |
 | Create with another name | 다른 이름으로 만들기 |

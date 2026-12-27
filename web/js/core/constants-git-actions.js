@@ -50,6 +50,8 @@ const GIT_OP_ACT_TITLE={
   [GIT_OP_SKIP]:'Skip this commit',
   [GIT_OP_ABORT]:'Abort and go back to the state before this operation',
 };
+const GIT_OP_CONTINUE_OFF='Resolve and stage every conflicted file first';
+const GIT_OP_HEAD={[GIT_OP_REBASE]:'REBASE_HEAD',[GIT_OP_CHERRY]:'CHERRY_PICK_HEAD',[GIT_OP_REVERT]:'REVERT_HEAD'};
 const GIT_ACT_OP_ABORT='operation_abort';
 const GIT_OP_ABORT_TITLE=t('git.op_abort_title');
 const GIT_OP_ABORT_NOTE=t('git.op_abort_note');
@@ -154,6 +156,8 @@ const GIT_BLAME_TOGGLE_TITLE=t('tip.git_blame_toggle');
 const GIT_BLAME_LOADING=t('git.blame_loading');
 const GIT_BLAME_FAIL=t('git.blame_fail');
 const GIT_BLAME_RETRY=t('git.blame_retry');
+const GIT_BLAME_NO_PATH='not_found';
+const GIT_BLAME_TOO_LARGE=413;
 // 아직 커밋되지 않은 줄. git 은 author 를 "Not Committed Yet" 으로 답하지만 그것을
 // 사람 이름 자리에 그대로 두면 작성자로 읽힌다.
 const GIT_BLAME_UNCOMMITTED=t('git.blame_uncommitted');
@@ -233,10 +237,10 @@ const GIT_WQ_DROPPED=t('git.wq_dropped');
 // 커스텀 줄 선택의 조작법을 설명하던 말들이고, 그 조작이 편집기의 텍스트 선택으로
 // 바뀌면서 설명할 것이 없어졌다 (I-2).
 //
-// 아래 둘은 **남는다** (FR-DHB-3): 고른 범위를 화면이 말해야 하는 자리가 하나 남아
+// 아래 둘은 **남는다** (FR-DHB-3): 고른 줄을 화면이 말해야 하는 자리가 하나 남아
 // 있다 — revert 확인 대화의 대상 라벨이다. 무엇을 되돌리는지 밝히지 않는 파괴적
 // 확인은 확인이 아니다.
-const GIT_HUNK_SEL_LABEL=t('git.hunk_sel_label');
+const GIT_HUNK_LINE_NO_LABEL=t('git.hunk_line_no');
 const GIT_HUNK_SEL_SEP='~';
 // UX_BATCH12_SRS FR-HKB-5: 블록 동작의 대상 글 — 그 블록의 새 줄 범위다.
 const GIT_HUNK_BLOCK_LABEL=t('git.hunk_block_label');
@@ -277,7 +281,6 @@ const GIT_RM_ADD_FAIL=t('git.rm_add_fail');
 // 그래서 1단계이며, 그럼에도 되살릴 명령을 보인다 (FR-GIT-92·269).
 const GIT_ACT_REMOTE_REMOVE='remote_remove';
 const GIT_RM_REMOVE_CONFIRM_TITLE=t('git.rm_remove_confirm_title');
-const GIT_RM_REMOVE_NOTE=t('git.rm_remove_note');
 const GIT_RM_REMOVE_FAIL=t('git.rm_remove_fail');
 
 // ── 커밋 동작 (GIT_ACTIONS_SRS §3.4 / FR-GIT-263~267) ──
@@ -410,9 +413,6 @@ const GIT_BR_MERGE_UPTODATE=t('git.br_merge_uptodate');
 const GIT_BR_MERGE_INCOMING=t('git.br_merge_incoming');
 const GIT_BR_MERGE_DIVERGED=t('git.br_merge_diverged');
 const GIT_BR_MERGE_PREVIEW_FAIL=t('git.br_merge_preview_fail');
-// FR-GIT-255: 충돌은 실패가 아니라 **진행 중 상태다** (FR-GIT-251) — pull 이 쓰는
-// 경로 그대로 Changes 탭으로 보내고 충돌 그룹을 펼친다 (FR-GIT-111).
-const GIT_BR_MERGE_CONFLICT_NOTE=t('git.br_merge_conflict_note');
 
 // Rebase (FR-GIT-256). **파괴적이다** — action 이 서버 목록의 키이므로 단계 수를
 // 이쪽에서 정하지 않는다.

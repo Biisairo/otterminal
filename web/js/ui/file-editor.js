@@ -39,6 +39,7 @@ class FileEditor {
     this.saver = new FileEditorSave(this);
     this.keys = new FileEditorKeys(this);
     this.peek = new EdDiffPeek(this);
+    this.extern = new FileEditorExtern(this);
 
     // Show loading indicator
     this.el.innerHTML = '<div class="fe-loading">Loading editor…</div>';
@@ -86,15 +87,24 @@ class FileEditor {
       this._loading = false;
     } catch (e) {
       console.error('[FileEditor] init error:', e);
-      this.el.innerHTML =
-        '<div class="fe-error">Failed to load editor' +
-        '<div class="fe-error-path">' + escHtml(this.filePath) + '</div></div>';
       this._loading = false;
+      if (this._destroyed) return;
+      this._failed = true;
+      this.media.showFailed(this._doc && this._doc.failed);
     } finally {
       // 이진·대용량·이미지·파괴로 일찍 끝나도 기다리는 쪽이 풀린다.
       this._viewReadyResolve(this._view);
     }
   }
+
+  retryLoad() {
+    if (!this._failed || this._loading) return;
+    this._failed = false;
+    this._loading = true;
+    this._init();
+  }
+
+  onDocExtern() { this.extern.sync() }
 
   /** 편집기 뷰가 서면 그 뷰, 서지 못하면 null (LSP `Workspace.displayFile` 이 기다린다). */
   whenView() {
@@ -132,6 +142,9 @@ class FileEditor {
       const vs = this._pendingView; this._pendingView = null;
       this.viewApply(vs);
     }
+    this.extern.sync();
+    if (window.app && window.app.statusbar) window.app.statusbar.updateStatusBar();
+    if (document.activeElement === this.el) this._view.focus();
   }
 
   /**
@@ -383,6 +396,8 @@ class FileEditor {
   _noteUnmappable(u, doc) { return this.saver.noteUnmappable(u, doc) }
   _write(content, stamp, doc) { return this.saver.write(content, stamp, doc) }
   _confirmConflict() { return this.saver.confirmConflict() }
+  _confirmReadOnly() { return saveReadOnlyAsk(this.filePath) }
+  _noteEol(eol) { this.note(saveEolText(eol)) }
 
   /**
    * 디스크의 내용을 다시 읽어 화면에 반영한다 (FR-EXC-1). REPO_FIX 03 E-7.1: 일은
@@ -390,6 +405,7 @@ class FileEditor {
    * 있었으면 적용하지 않으며, 모든 뷰에 알린다.
    */
   refresh() {
+    if (this._failed) { this.retryLoad(); return }
     if (this._loading || !this._doc) return;
     app.editor.doc.edDocRefresh(this.filePath);
   }
@@ -400,7 +416,7 @@ class FileEditor {
     // 같은 탭의 DOM 이 칸마다 있다 — 하나만 고치면 나머지 칸의 `● ` 가 낡는다.
     for (const tabEl of document.querySelectorAll(
       '.pn-tab[data-tab-id="' + this.id + '"] .pn-tab-label')) {
-      tabEl.textContent = (this._dirty ? '● ' : '') + this.name;
+      tabEl.textContent = (this._dirty ? '● ' : '') + this.name + (this._doc && this._doc.gone ? t('editor.tab_gone') : '');
     }
   }
   focus() {
@@ -420,6 +436,7 @@ class FileEditor {
     // FR-LSP-44a: 띠의 관측은 띠와 같은 수명이다. 닫히지 않은 채 뷰가 파괴되면
     // `offerClose` 를 지나지 않으므로 여기서도 놓는다.
     this.notice.release();
+    this.extern.close();
     this._destroyed = true;
     if (this._view) {
       // 버퍼는 **편집기의 것이 아니다** — 떼기만 한다. 문서의 수명은 `edDocDrop` 이

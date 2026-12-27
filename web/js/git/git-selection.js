@@ -132,7 +132,11 @@ class GitSelection extends GitPart {
       // UX_BATCH12_SRS FR-RTB-2·3·7: Diff 는 대상을 든 탭이다 — 지금 칸에 미리보기로 연다.
       // 대상이 없으면(진입점 아이콘) 아래 옛 길이 창의 Diff 탭으로 간다.
       const f=view==='diff'&&this._diffTarget();
-      if(f){app.repoWin.gitDiffOpen(this.p.root,f,{preview:true,commit:!!this.p.commitFile});return}
+      if(f){
+        const tab=app.repoWin.gitDiffOpen(this.p.root,f,{preview:true,commit:!!this.p.commitFile});
+        for(const p of this.p.obs.panels) if(tab&&p.diffTabId===tab.uuid) p.diffPane.diffRetry();
+        return;
+      }
       const rid=app.editor.pane.edEnsurePane(w); if(!rid) return;
       app.layout.tabAdd.addTab(rid,TAB_TYPE_GIT,{gitView:view,windowId:w.id});
       // FR-RTU-83: 모바일은 사이드(Changes)에 서서 이 부름을 낸다. 본문의 칸을

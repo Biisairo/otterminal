@@ -262,6 +262,7 @@ pub(crate) struct State {
     pub img: crate::image::Images,
     pub replicas: HashMap<String, Replica>,
     pub logs: crate::catchup::Logs,
+    pub names: crate::names::Names,
     seen: HashSet<String>,
     seen_order: VecDeque<String>,
 }
@@ -284,10 +285,14 @@ impl State {
     }
 
     pub(crate) fn store(&mut self, e: Entry) -> Option<Ingest> {
+        let (node, from) = (e.ext.cert.node.clone(), e.ext.from.clone());
         let rep = self.replicas.get_mut(&e.ext.room)?;
         let got = rep.insert(e).ok();
         rep.trim(ROOM_MAX_OPS, ROOM_MAX_BYTES);
         trim_node(&mut self.replicas, NODE_MAX_BYTES);
+        if got == Some(Ingest::Added) {
+            self.note_name(&node, &from);
+        }
         got
     }
 }
@@ -443,6 +448,7 @@ impl Service {
                 img: crate::image::Images::new(),
                 replicas: HashMap::new(),
                 logs: crate::catchup::Logs::default(),
+                names: crate::names::Names::new(),
                 seen: HashSet::new(),
                 seen_order: VecDeque::new(),
             }),
@@ -793,7 +799,7 @@ impl Service {
 
     pub(crate) fn message_of(&self, st: &State, e: &Entry) -> Message {
         let node = &e.ext.cert.node;
-        let (label, kind) = self.who_locked(st, node, &e.ext.from);
+        let (label, kind) = st.name_of(node, &e.ext.from);
         let r = record_locked(st, &e.ext.room);
         Message {
             id: e.id.clone(),
@@ -812,21 +818,6 @@ impl Service {
             images: e.ext.images.clone(),
             reply: e.ext.reply.clone(),
         }
-    }
-
-    fn who_locked(&self, st: &State, node: &str, pid: &str) -> (String, String) {
-        if node == self.id.fingerprint {
-            return st
-                .parts
-                .get(pid)
-                .map(|p| (p.p.label.clone(), p.p.kind.clone()))
-                .unwrap_or_default();
-        }
-        st.nodes
-            .get(node)
-            .and_then(|r| r.st.parts().iter().rfind(|sp| sp.id == pid))
-            .map(|sp| (sp.label.clone(), sp.kind.clone()))
-            .unwrap_or_default()
     }
 
     pub fn history(&self, pid: &str, room_id: &str) -> Result<Vec<Message>, Error> {
@@ -914,6 +905,7 @@ impl Service {
         }
         prune_left(st);
         let fresh = sync_replicas(st);
+        st.sync_names();
         self.announce_locked(st);
         for room in fresh {
             self.ask_have_locked(st, &room, false);

@@ -75,15 +75,15 @@ Object.assign(Renderer.prototype, {
     const win=app.ws.windows.find(w=>w&&w.layout&&findPane(w.layout,pid))||app.tool.life.aw();
     const kind=app.git.isKindWin(win);
     const tabs=c.pane.tabs, others=tabs.filter(x=>x!==tab), right=tabs.slice(tabs.indexOf(tab)+1);
-    const noSplit=kind?TAB_MENU_SPLIT_NO:(app.isMobile?TAB_MENU_SPLIT_MOBILE:false);
+    const noSplit=kind?TAB_MENU_SPLIT_NO:false;
     const noTool=tab.toolId?false:TAB_MENU_NO_TOOL;
     const noBg=noTool||(toolBackgroundCapable(tab.type)?false:t('activity.menu_background_no'));
     const dests=app.git.plainWindows().filter(w=>w.id!==win.id&&w.layout);
-    const count=panesOf(win.layout).reduce((n,p)=>n+(p.tabs||[]).length,0);
+    const count=countTabs(win.layout);
     const noMove=kind||tab.type===TAB_TYPE_GIT?TAB_MENU_MOVE_KIND:count<=1?TAB_MENU_MOVE_LAST:dests.length?false:TAB_MENU_MOVE_NONE;
     const fixed=!!app.popout?.selfPane();
     const split=dir=>ops.split(dir,{targetWindow:win.id,targetPane:pid});
-    const closeAll=async list=>{for(const x of list) await ops.closeTab(pid,x.id,win.id,{slot:c.slot})};
+    const closeAll=list=>ops.closeTabs(pid,list,win.id,{slot:c.slot});
     // CLAUDE_ACCOUNTS_SRS FR-CAC-85: 계정 기능이 없는 서버면 항목이 없다.
     const acct=app.claude.maps.claudeTabMenuItem?app.claude.maps.claudeTabMenuItem(tab,at):null;
     return [
@@ -91,8 +91,8 @@ Object.assign(Renderer.prototype, {
       {id:'rename',label:TAB_MENU_RENAME,disabled:tab.type===TAB_TYPE_GIT?TAB_MENU_RENAME_GIT_NO:false,
         onClick:()=>{if(tab.preview) app.repoWin.preview.pinPreviewTab(tab); if(label) app.layout.renameTab(tab,label)}},
       ...(fixed?[]:[{sep:true},
-      {id:'split-h',label:TAB_MENU_SPLIT_H,key:'splitH',disabled:noSplit,onClick:()=>split('horizontal')},
-      {id:'split-v',label:TAB_MENU_SPLIT_V,key:'splitV',disabled:noSplit,onClick:()=>split('vertical')},
+      ...(app.isMobile?[]:[{id:'split-h',label:TAB_MENU_SPLIT_H,key:'splitH',disabled:noSplit,onClick:()=>split('horizontal')},
+      {id:'split-v',label:TAB_MENU_SPLIT_V,key:'splitV',disabled:noSplit,onClick:()=>split('vertical')}]),
       {id:'move',label:TAB_MENU_MOVE,disabled:noMove,onClick:()=>UIKit.menu(dests.map(w=>({id:'win:'+w.id,label:w.name,
         onClick:()=>app.layout.dnd.moveTabToWindow(pid,tab.id,w.id)})),{at,cls:'tab-menu'})}]),
       ...(app.popout?.canPop()?[{id:'popout',label:t('popout.tab'),onClick:()=>app.popout.openTab(pid,tab.id)}]:[]),
@@ -197,11 +197,9 @@ Object.assign(Renderer.prototype, {
      * **나중에 서는 pane** 의 버튼은 이름 없이 남는다 (실측: `tooltips` C3·C4·
      * C7·C8·C9·C15 와 `ui-kit-icons` UIK5 가 그렇게 빨개졌다).
      *
-     * 그래서 **이름은 지금 세우고**(단축키가 없는 낱말 키를 쓴다) 툴팁만 표가 온
-     * 뒤에 채워지게 둔다. `applyShortcuts(document)` 가 설정 변경 때 이 요소도
-     * 다시 채운다 (FR-B-7).
+     * 그래서 이름은 `UIKit.button` 이 툴팁과 같은 말로 **지금 세운다**(FR-UQF-234).
+     * `applyShortcuts(document)` 가 설정 변경 때 툴팁과 이름을 함께 다시 채운다 (FR-B-7).
      */
-    b.setAttribute('aria-label',t(h?'html.btn_split_h':'html.btn_split_v'));
     b.dataset.i18nTitle=h?'html.split_h_title':'html.split_v_title';
     b.dataset.i18nShortcut=sk;
     b.addEventListener('click',e=>{
@@ -230,18 +228,22 @@ Object.assign(Renderer.prototype, {
     const app=this.app;
     const b=UIKit.button({icon:'chevron-down',iconSize:'sm',label:'0',title:TAB_MORE_TITLE,kind:'ghost',cls:'pn-tab-more'});
     b.hidden=true;
-    b.addEventListener('click',e=>{
+    b.addEventListener('click',async e=>{
       e.stopPropagation();
       const pn=b.closest('.pn');
       if(!(pn&&pn._ctx&&pn._ctx.node)) return;
       const r=b.getBoundingClientRect();
-      const items=[...pn.querySelectorAll('.pn-tablist .pn-tab')].map(tabEl=>({
+      const tabs=[...pn.querySelectorAll('.pn-tablist .pn-tab')];
+      const items=tabs.map(tabEl=>({
         id:'tab:'+tabEl.dataset.tabId,
         label:tabEl.querySelector('.pn-tab-label').textContent,
         cur:tabEl.classList.contains('active'),
         onClick:()=>{app.focusHandoff=true;tabEl.click()},
       }));
       UIKit.menu(items,{at:{x:r.right,y:r.bottom},align:'right',cls:'tab-menu',anchor:b});
+      const menu=Menu._cur;
+      await Screens.load('uiact');
+      tabMoreFill(app,menu,tabs.map(tabEl=>tabEl.dataset.toolid));
     });
     return b;
   },

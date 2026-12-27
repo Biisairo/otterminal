@@ -26,7 +26,7 @@ async function chatImgThumb(file){
   c.height=Math.max(1,Math.round(bmp.height*k));
   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
   bmp.close();
-  const url=c.toDataURL('image/webp',CHAT_THUMB_QUALITY);
+  const url=c.toDataURL('image/png');
   return chatImgThumbOk(url)?url:'';
 }
 
@@ -99,12 +99,6 @@ function chatChipsPaint(v){
 function chatChipsDrop(v,it){
   URL.revokeObjectURL(it.url);
   v.files=v.files.filter(x=>x!==it);
-  chatChipsPaint(v);
-}
-
-function chatChipsClear(v){
-  for(const it of v.files) URL.revokeObjectURL(it.url);
-  v.files=[];
   chatChipsPaint(v);
 }
 

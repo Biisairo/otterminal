@@ -52,7 +52,7 @@ function app(opts = {}) {
   };
   a.editor.watch = new ctx.EditorWatch(a);
   const polls = [];
-  const store = { kids: new Map([['/r', {}], ['/r/sub', {}]]), stampDirs: () => ['/r', '/r/sub'], pollStamp: () => { polls.push(1) } };
+  const store = { kids: new Map([['/r', {}], ['/r/sub', {}]]), watchDirs: () => ['/r', '/r/sub'], root: '/r', pollStamp: () => { polls.push(1) } };
   const tree = { store, _edit: null };
   a.editor.open._edVisibleTrees = () => [tree];
   a.editor.open._edVisibleDocPaths = () => new Set(['/r/a.txt', '/x/y/b.md']);
@@ -133,6 +133,16 @@ test('FR-ELR-68: 이름을 고치는 중이면 미룬다', () => {
   tree._edit = null;
   timers.flush();
   assert.equal(polls.length, 1, '편집이 끝난 뒤');
+});
+
+test('FR-UQF-64: 루트 자신이 지워지거나 이름이 바뀌면 겹을 다시 묻고, 남의 폴더면 묻지 않는다', () => {
+  const { a, polls, timers } = app();
+  a.editor.watch._onFsChanged({ changes: [{ path: '/other', type: 'deleted' }] });
+  timers.flush();
+  assert.equal(polls.length, 0);
+  a.editor.watch._onFsChanged({ changes: [{ path: '/r', type: 'deleted' }] });
+  timers.flush();
+  assert.equal(polls.length, 1);
 });
 
 test('FR-ELR-65: 등록 집합은 열린 파일의 부모와 탐색기 겹의 합이다', () => {
@@ -224,4 +234,26 @@ test('이슈 1.14: 보이는 집합이 바뀌면 감시 등록 전에도 git 토
   timers.flush();
   assert.equal(synced.length, 1, 'git 구독을 맞추지 않았다');
   assert.deepEqual(synced[0], [tree.store]);
+});
+
+test('FR-UQF-56·57: 고치는 문서의 변경과 열린 문서의 삭제는 표식을 한 번 묻는다', () => {
+  const { a, timers, refreshed } = app();
+  let asked = 0;
+  a.editor.open.edPollDocStamps = () => { asked++ };
+  a._edDocs.set('/r/d.txt', doc({ dirty: true }));
+  a._edDocs.set('/r/a.txt', doc());
+  a.editor.watch._onFsChanged({ changes: [{ path: '/r/d.txt', type: 'updated' }, { path: '/r/a.txt', type: 'deleted' }, { path: '/r/other.txt', type: 'deleted' }] });
+  timers.flush();
+  assert.equal(asked, 1);
+  assert.deepEqual(refreshed, []);
+});
+
+test('D-UQF-6: 이미 표시한 문서가 또 바뀌면 다시 묻는다', () => {
+  const { a, timers } = app();
+  let asked = 0;
+  a.editor.open.edPollDocStamps = () => { asked++ };
+  a._edDocs.set('/r/d.txt', doc({ dirty: true, ext: true }));
+  a.editor.watch._onFsChanged({ changes: [{ path: '/r/d.txt', type: 'updated' }] });
+  timers.flush();
+  assert.equal(asked, 1);
 });

@@ -89,13 +89,12 @@ Object.assign(GitHistory.prototype, {
     const tk=this.ticket();
     const pol=await GitConfirm.policy();
     const sent={
-      repo,ref:this._ref||'',
+      repo,ref:this._from||this._ref||'',
       // 추가 로드의 skip 은 실제로 받은 개수다 — 요청한 limit 으로 세면 상한
       // 클램프가 걸린 페이지에서 목록이 어긋난다 (계약 §2.5).
       skip:more?this._commits.length:0,
       order:this._order,
-      author:this._filters.author||'',since:this._filters.since||'',
-      until:this._filters.until||'',path:this._filters.path||'',
+      ...this._filterArgs(),
       // FR-HSU-5: 저장소 전체 확장은 `--grep` 갈래다 (D-13). 작성자로 전체를
       // 찾는 일은 옵션의 `Author` 가 정확히 한다.
       grep:this._grep,
@@ -186,6 +185,15 @@ Object.assign(GitHistory.prototype, {
       for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0 }
     }
     return (h>>>0).toString(16).padStart(8,'0');
+  },
+
+  _filterArgs(){
+    const out={};
+    for(const f of GIT_HIST_FILTERS){
+      const v=this._filters[f.key]||'';
+      out[f.key]=v&&f.date?v+' '+f.date:v;
+    }
+    return out;
   },
 
   /**
@@ -281,7 +289,7 @@ Object.assign(GitHistory.prototype, {
   // 목록을 처음부터 다시 받는다. 실패해도 이전 목록은 화면에 남는다.
   _reload(){
     this._open=null; this._detail=null; this._detailErr=null;
-    this._jumped=null; this._note=this._markNote()||this._refGone||'';
+    this._jumped=null; this._note=(this._from?t('git.jump_from'):'')||this._markNote()||this._refGone||'';
     return this._load(false);
   },
 
@@ -414,6 +422,8 @@ Object.assign(GitHistory.prototype, {
   async _jumpTo(oid){
     if(!oid||!this._repo) return;
     const tk=this.ticket();
+    await this._clearSearch();
+    if(this.stale(tk)) return;
     this._note=GIT_JUMP_SEARCHING; this._err=null; this._paintBar();
     // 상한을 둔다 — 없는 것을 끝없이 받아 오지 않는다.
     for(let p=0;p<GIT_JUMP_MAX_PAGES;p++){
@@ -422,10 +432,25 @@ Object.assign(GitHistory.prototype, {
       await this._load(true);
       if(this.stale(tk)) return;
     }
+    if(!this._view.some(c=>c.oid===oid)){
+      this._from=oid; this._filters={};
+      await this._reload();
+      if(this.stale(tk)) return;
+    }
     const i=this._view.findIndex(c=>c.oid===oid);
-    if(i<0){this._note=GIT_JUMP_NOT_FOUND;this._paintBar();return}
-    this._note=this._markNote();
+    if(i<0){this._from='';this._note=GIT_JUMP_NOT_FOUND;this._paintBar();return}
+    this._note=this._from?t('git.jump_from'):this._markNote();
     this._goto(oid);
+  },
+
+  async _clearSearch(){
+    if(!this._q&&!this._grep) return;
+    TIMERS.cancel(this._qT); this._qT=null;
+    this._q=''; this._rev=null;
+    this.el.querySelector('.git-hist-search').value='';
+    if(this._grep){this._grep='';await this._reload()}
+    else this._rebuild();
+    this._paintBar(); this._paintFoot(); this._paintRows();
   },
 
   // 목록 안의 커밋으로 스크롤한다. 찾은 행은 잠깐 강조한다 — 스크롤만 하면 어느

@@ -10,7 +10,7 @@ use crate::builtin::deploy;
 use crate::ctx::Ctx;
 use crate::error::Error;
 use crate::fetch::{Fetch, HttpFetch};
-use crate::install::{Exec, HostExec, Installer, Outcome, fail};
+use crate::install::{Exec, FAIL_BUSY, FAIL_DECLARATION, HostExec, Installer, Outcome, fail};
 use crate::load::{load, packs, runtimes, server_for_ext};
 use crate::locate::{
     Locator, LookPath, MISSING_RUNTIME, MISSING_TARGET, MISSING_TOOL, Status, host_look_path,
@@ -178,12 +178,20 @@ impl Service {
     pub async fn install(&self, ctx: &Ctx, pack_id: &str) -> Outcome {
         let (ms, _) = self.manifests();
         let Some(m) = packs(&ms).into_iter().find(|c| c.id == pack_id) else {
-            return fail(format!("{} 는 아는 플러그인이 아닙니다", quote(pack_id)));
+            return fail(
+                FAIL_DECLARATION,
+                pack_id,
+                format!("{} 는 아는 플러그인이 아닙니다", quote(pack_id)),
+            );
         };
         let _guard = {
             let mut set = self.installing.lock().unwrap_or_else(|e| e.into_inner());
             if !set.insert(pack_id.to_owned()) {
-                return fail(format!("{pack_id} 를 이미 받고 있습니다"));
+                return fail(
+                    FAIL_BUSY,
+                    pack_id,
+                    format!("{pack_id} 를 이미 받고 있습니다"),
+                );
             }
             InstallingGuard {
                 set: &self.installing,
@@ -200,7 +208,8 @@ impl Service {
     }
 }
 
-/// 없는 것을 사람의 말로 옮긴다 (FR-EXT-29). 옮기는 자리가 여기 하나인 것이 규칙이다.
+/// 없는 것을 사람의 말로 옮긴다 (FR-EXT-29). 통로를 열지 못한 사유와 API 의 `note` 가 쓴다. 화면은
+/// `missing` 을 받아 자기 언어로 옮긴다 (`lsp-client.js` 의 `lspMissingText`).
 pub fn missing_text(st: &Status) -> String {
     let Some(m) = &st.missing else {
         return String::new();

@@ -233,6 +233,8 @@ pub(crate) struct FsEntry {
     pub(crate) link: bool,
     #[serde(rename = "linkDir")]
     pub(crate) link_dir: bool,
+    #[serde(rename = "linkBroken", skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) link_broken: bool,
 }
 
 /// Go `strings.ToLower`: 글자마다 하나의 글자로 옮긴다.
@@ -272,9 +274,13 @@ pub(crate) fn fs_list_dir(
             dir: ft.is_some_and(|t| t.is_dir()),
             link,
             link_dir: false,
+            link_broken: false,
         };
-        if link && let Ok(st) = std::fs::metadata(de.path()) {
-            e.link_dir = st.is_dir();
+        if link {
+            match std::fs::metadata(de.path()) {
+                Ok(st) => e.link_dir = st.is_dir(),
+                Err(_) => e.link_broken = true,
+            }
         }
         let lower = go_lower(&e.name);
         out.push((raw, lower, e));

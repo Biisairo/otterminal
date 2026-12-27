@@ -30,6 +30,7 @@ pub const CODE_NOTHING_TO_STASH: &str = "nothing_to_stash";
 pub const CODE_UNTRACKED_ONLY: &str = "untracked_only";
 pub const CODE_STASH_KEPT: &str = "stash_kept";
 pub const CODE_SUBMODULE_INNER_ONLY: &str = "submodule_inner_only";
+pub const CODE_SUBMODULE_NOT_DISCARDABLE: &str = "submodule_not_discardable";
 pub const CODE_STASH_MOVED: &str = "stash_moved";
 pub const CODE_STALE_OBSERVATION: &str = "stale_observation";
 pub const CODE_PATCH_EMPTY: &str = "patch_empty";
@@ -82,6 +83,9 @@ pub const CODE_NAME_HAS_SEPARATOR: &str = "name_has_separator";
 pub const CODE_NAME_RESERVED: &str = "name_reserved";
 pub const CODE_NOT_A_DIRECTORY: &str = "not_a_directory";
 pub const CODE_NAME_TOO_LONG: &str = "name_too_long";
+pub const CODE_FILE_READ_ONLY: &str = "file_read_only";
+pub const CODE_FILE_NAME_TOO_LONG: &str = "file_name_too_long";
+pub const CODE_NO_SPACE: &str = "no_space";
 pub const CODE_FORBIDDEN: &str = "forbidden";
 pub const CODE_INTERNAL: &str = "internal_error";
 pub const CODE_CONFLICT: &str = "conflict";
@@ -92,6 +96,7 @@ pub const CODE_BODY_TOO_BIG: &str = "body_too_large";
 pub const CODE_TOOL_NOT_FOUND: &str = "tool_not_found";
 pub const CODE_TOOLS_UNREADY: &str = "tools_unavailable";
 pub const CODE_TOOL_CWD_MISSING: &str = "tool_cwd_missing";
+pub const CODE_SANDBOX_CREATE_FAILED: &str = "sandbox_create_failed";
 pub const CODE_SANDBOX_UNREADY: &str = "sandbox_unavailable";
 pub const CODE_STREAM_UNSUPPORT: &str = "streaming_unsupported";
 pub const CODE_RUNTIME_MISSING: &str = "runtime_missing";
@@ -215,6 +220,7 @@ pub(crate) const GIT_CODES: &[&str] = &[
     CODE_UNTRACKED_ONLY,
     CODE_STASH_KEPT,
     CODE_SUBMODULE_INNER_ONLY,
+    CODE_SUBMODULE_NOT_DISCARDABLE,
     CODE_STALE_OBSERVATION,
     CODE_PATCH_EMPTY,
     CODE_OPERATION_MISMATCH,
@@ -265,6 +271,9 @@ pub(crate) const GIT_CODES: &[&str] = &[
     CODE_NAME_RESERVED,
     CODE_NOT_A_DIRECTORY,
     CODE_NAME_TOO_LONG,
+    CODE_FILE_READ_ONLY,
+    CODE_FILE_NAME_TOO_LONG,
+    CODE_NO_SPACE,
 ];
 pub(crate) const CORE_CODES: &[&str] = &[
     CODE_BAD_REQUEST,
@@ -279,6 +288,7 @@ pub(crate) const CORE_CODES: &[&str] = &[
     CODE_TOOL_NOT_FOUND,
     CODE_TOOLS_UNREADY,
     CODE_TOOL_CWD_MISSING,
+    CODE_SANDBOX_CREATE_FAILED,
     CODE_SANDBOX_UNREADY,
     CODE_STREAM_UNSUPPORT,
     CODE_RUNTIME_MISSING,
@@ -813,6 +823,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         },
     ),
     (
+        "edge_self",
+        Doc {
+            meaning: "이 노드가 만든 초대 코드입니다. 자기 자신과는 간선을 맺을 수 없습니다.",
+            recover: "코드를 상대 노드에서 넣으세요. 초대는 그대로 살아 있습니다.",
+        },
+    ),
+    (
         "edge_token_invalid",
         Doc {
             meaning: "초대 토큰이 맞지 않습니다.",
@@ -908,6 +925,20 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "저장하려는 파일이 그사이 디스크에서 바뀌었습니다.",
             recover: "바뀐 내용을 확인한 뒤 다시 저장하세요. 이 거절이 남의 변경을 덮는 것을 막았습니다.",
+        },
+    ),
+    (
+        "file_name_too_long",
+        Doc {
+            meaning: "파일이나 폴더의 이름이 파일시스템의 상한보다 깁니다.",
+            recover: "이름을 줄이세요. 대부분의 파일시스템은 255바이트까지 받습니다.",
+        },
+    ),
+    (
+        "file_read_only",
+        Doc {
+            meaning: "저장하려는 파일이 읽기 전용입니다.",
+            recover: "그래도 덮어쓰려면 `overwriteReadOnly: true` 로 다시 보내세요. 권한은 그대로 남습니다.",
         },
     ),
     (
@@ -1111,6 +1142,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "원격이 없습니다.",
             recover: "Git ▸ 원격에서 먼저 등록하세요.",
+        },
+    ),
+    (
+        "no_space",
+        Doc {
+            meaning: "디스크에 남은 공간이 없습니다.",
+            recover: "공간을 비운 뒤 다시 시도하세요.",
         },
     ),
     (
@@ -1380,6 +1418,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         },
     ),
     (
+        "sandbox_create_failed",
+        Doc {
+            meaning: "샌드박스 컨테이너를 만들지 못했습니다.",
+            recover: "프로파일의 이미지 이름과 네트워크를 확인하세요. 자세한 까닭은 서버 로그에 있습니다.",
+        },
+    ),
+    (
         "sandbox_unavailable",
         Doc {
             meaning: "샌드박스 런타임을 쓸 수 없습니다.",
@@ -1410,15 +1455,15 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
     (
         "stale_revision",
         Doc {
-            meaning: "들고 있던 판이 서버의 현재 판보다 뒤졌습니다.",
+            meaning: "다른 곳에서 먼저 바뀌어 저장하지 않았습니다. 다시 불러온 뒤 고치세요.",
             recover: "현재 판을 다시 받아 그 위에서 고치세요. 이 거절이 다른 창의 변경을 덮는 것을 막았습니다.",
         },
     ),
     (
         "stash_kept",
         Doc {
-            meaning: "적용은 됐지만 stash 를 지우지 못했습니다 — 충돌이 남았습니다.",
-            recover: "충돌을 해결한 뒤 stash 를 직접 지우세요. 그때까지 내용은 보존됩니다.",
+            meaning: "stash 를 꺼내지 못해 그대로 남겨 두었습니다 — 충돌이 났거나 작업 트리의 변경·파일이 막았습니다.",
+            recover: "충돌이면 해결하세요. 막은 파일이 있으면 커밋하거나 옮긴 뒤 다시 꺼내세요. 내용은 stash 에 보존됩니다.",
         },
     ),
     (
@@ -1440,6 +1485,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "서브모듈 안에서만 바뀌어 이 저장소가 스테이지할 것이 없습니다.",
             recover: "서브모듈 안에서 먼저 커밋한 뒤 다시 스테이지하세요.",
+        },
+    ),
+    (
+        "submodule_not_discardable",
+        Doc {
+            meaning: "서브모듈의 변경은 바깥 저장소에서 되돌릴 수 없습니다.",
+            recover: "서브모듈 안에서 되돌리세요. 기록된 커밋으로 맞추려면 서브모듈 탭에서 업데이트하세요.",
         },
     ),
     (

@@ -59,6 +59,7 @@ function gitPaintNote(el, prefix, note){
   const box=el&&el.querySelector('.'+prefix+'-note');
   if(!box) return;
   box.classList.toggle('vis',!!note);
+  box.classList.toggle('ui-notice-attn',!note||note.kind!==GIT_NOTE_CREATED);
   box.dataset.kind=(note&&note.kind)||'';
   const msg=box.querySelector('.'+prefix+'-note-msg');
   if(msg) msg.textContent=(note&&note.msg)||'';
@@ -85,6 +86,11 @@ function gitShQuote(p){
   const s=String(p==null?'':p);
   if(/^[A-Za-z0-9._\/@=+:,-]+$/.test(s)) return s;
   return "'"+s.replace(/'/g,"'\\''")+"'";
+}
+
+function gitTrackedChanges(s){
+  const all=[...(s&&s.staged||[]),...(s&&s.changes||[]),...(s&&s.conflicts||[])];
+  return [...new Set(all.map(e=>e.path))].sort();
 }
 
 /**

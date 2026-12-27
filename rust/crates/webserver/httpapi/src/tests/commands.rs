@@ -150,6 +150,23 @@ async fn move_returns_position_or_error_and_group_id() {
     assert_eq!(v["newGroups"], serde_json::json!(["g1"]));
 }
 
+#[tokio::test]
+async fn close_reports_that_it_waits_for_an_answer() {
+    for (needs_confirm, want) in [(true, Some(true)), (false, None)] {
+        let fb = Arc::new(FakeBroker {
+            await_delivered: 1,
+            await_result: CmdResult {
+                needs_confirm,
+                ..CmdResult::default()
+            },
+            ..FakeBroker::default()
+        });
+        let (_d, s) = srv(with_cmds(fb));
+        let v = post_cmd(&s, r#"{"action":"closeTab"}"#).await.json();
+        assert_eq!(v.get("needsConfirm").and_then(Value::as_bool), want, "{v}");
+    }
+}
+
 // ── 위치 uuid ──
 
 const UUID: &str = "550e8400-e29b-41d4-a716-446655440003";
@@ -215,6 +232,10 @@ async fn coordinate_or_unknown_location_is_rejected() {
         )
         .await;
         assert_eq!(r.status, 400, "{loc}: {}", r.body);
+        let gone = loc.starts_with("ffffffff");
+        assert_eq!(r.body.contains("탭이 없습니다"), gone, "{loc}: {}", r.body);
+        assert_eq!(r.body.contains("uuid 만 허용"), !gone, "{loc}: {}", r.body);
+        assert!(r.body.contains("list-workspace"), "{loc}: {}", r.body);
     }
     assert!(next_payload(&sub).is_none(), "거절한 입력을 방송했다");
 }
@@ -508,6 +529,17 @@ async fn focus_claim_rejects_bad_body() {
             "{body}"
         );
     }
+}
+
+#[tokio::test]
+async fn focus_place_rejects_bad_body() {
+    let (_d, s) = srv(Deps::default());
+    s.focus.attach("a");
+    for body in ["{bad", "{}", r#"{"tabId":"t1","active":true}"#] {
+        let r = post_json(&s, "/api/focus/place", body).await;
+        assert_eq!(r.status, 400, "{body}");
+    }
+    assert_eq!(s.focus.focused_tab(), "");
 }
 
 // ── 생성 명령: 새 탭이 색인에 들어온 뒤 답한다 (4.2) ──

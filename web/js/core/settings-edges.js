@@ -12,6 +12,18 @@
  * 것이고(REFACTOR3_FE_APPCTL_SRS 9a), 그것이 부르는 `_edgesPaint`·`_egNodePaint`·`_egNodeCollect` 는 `settings.section('edges')` 로 부른다.
  */
 
+function edgePortWhy(code){
+  if(code==='port_in_use') return t('edge.port_in_use');
+  if(code==='permission_denied') return t('edge.port_denied');
+  if(code==='addr_unavailable') return t('edge.port_addr_unavailable');
+  return t('edge.port_error');
+}
+
+function edgeFailLog(r){
+  if(r&&!r.ok&&r.data&&r.data.message) ErrorLog.push('edge',r.data.message);
+  return r;
+}
+
 class EdgesSection extends SettingsSection {
   constructor(app){ super(app,'edges') }
 
@@ -43,7 +55,8 @@ class EdgesSection extends SettingsSection {
     const st=document.getElementById('eg-port-state');
     st.classList.toggle('err',!n.listening&&!!n.error);
     st.textContent=n.listening?t('edge.port_open',{addr:n.addr||''})
-      :n.error?t('edge.port_error',{error:n.error}):t('edge.port_off');
+      :n.error?edgePortWhy(n.errorCode):t('edge.port_off');
+    st.title=n.listening?'':n.error||'';
     document.getElementById('eg-fp').textContent=edgeFp16(n.fingerprint);
     this._egInvitePaint();
     this._egEdgesPaint(v.edges||[]);
@@ -187,6 +200,16 @@ class EdgesSection extends SettingsSection {
     return !!(panel&&!panel.hidden&&this.app.settings.tab.shown()&&this.app._edges&&this.app._edges.invite);
   }
 
+  async _egInviteMake(addr){
+    const r=edgeFailLog(await apiPost('/api/edges/invite',addr?{addr}:{}));
+    if(r.ok&&r.data){
+      this._egInvite={code:r.data.code,expires:r.data.expires};
+      if(this.app._edges) this.app._edges.invite={expires:r.data.expires};
+      this._egInvitePaint();
+    }
+    return r;
+  }
+
   init(){
     const save=document.getElementById('eg-save');
     if(!save) return;
@@ -195,20 +218,23 @@ class EdgesSection extends SettingsSection {
         // UX_BATCH12 FR-LIV-5: 읽을 때의 지문을 싣는다. 낡았으면 409 이고 저장하지 않는다.
         const r=await apiPut('/api/edges/node',this._egNodeCollect(),this.app.settings.live._liveOpts('edges'));
         if(this.app.settings.live._liveStale('edges',r,()=>this._loadEdgesPanel())) return r;
-        if(r.ok&&r.data){ this.app._edges=r.data; this._egNodePaint(); this._edgesPaint(); this.app.settings.live._liveMark('edges',r,this._egNodeCollect()) }
+        if(r.ok&&r.data){
+          this.app._edges=r.data; this._egNodePaint(); this.app.settings.live._liveMark('edges',r,this._egNodeCollect());
+          await this.app.edges._edgesRestore();
+        }
         return r;
       }));
     const invSt=document.getElementById('eg-inv-status');
-    this.listen(document.getElementById('eg-inv-make'),'click',()=>statusRun(invSt,{fail:t('edge.inv_fail')},async()=>{
-      const addr=document.getElementById('eg-inv-addr').value.trim();
-      const r=await apiPost('/api/edges/invite',addr?{addr}:{});
-      if(r.ok&&r.data){
-        this._egInvite={code:r.data.code,expires:r.data.expires};
-        if(this.app._edges) this.app._edges.invite={expires:r.data.expires};
-        this._egInvitePaint();
+    this.listen(document.getElementById('eg-inv-make'),'click',()=>{
+      const box=document.getElementById('eg-inv-addr'),n=(this.app._edges&&this.app._edges.node)||{};
+      if(!box.value.trim()&&n.listening&&!n.advertise){
+        invSt.classList.add('err');
+        invSt.textContent=t('err.edge_addr_required');
+        box.focus();
+        return;
       }
-      return r;
-    }));
+      statusRun(invSt,{fail:t('edge.inv_fail')},()=>this._egInviteMake(box.value.trim()));
+    });
     this.listen(document.getElementById('eg-inv-copy'),'click',async()=>{
       const code=document.getElementById('eg-inv-code').value;
       if(!code) return;
@@ -219,7 +245,7 @@ class EdgesSection extends SettingsSection {
     const addSt=document.getElementById('eg-add-status');
     this.listen(document.getElementById('eg-add'),'click',()=>statusRun(addSt,{fail:t('edge.add_fail')},async()=>{
       const code=document.getElementById('eg-add-code').value.trim();
-      const r=await apiPost('/api/edges/add',{code});
+      const r=edgeFailLog(await apiPost('/api/edges/add',{code}));
       if(!r.ok||!r.data) return r;
       document.getElementById('eg-add-code').value='';
       addSt.textContent=t('edge.add_ok',{name:edgeHandle(r.data)});

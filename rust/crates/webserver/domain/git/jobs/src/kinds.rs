@@ -7,6 +7,7 @@ use crate::error::{Error, JobsKind};
 type ShapeRule = fn(&[String], &str) -> bool;
 
 const CHECKOUT_PATHS_SEP: &str = "--";
+const COMMIT_CLEANUPS: &[&str] = &["--cleanup=whitespace", "--cleanup=strip"];
 const CONTROL_MERGE: &[&str] = &["--continue", "--abort"];
 const CONTROL_SEQ: &[&str] = &["--continue", "--skip", "--abort"];
 
@@ -120,7 +121,11 @@ fn control_or(argv: &[String], controls: &[&str]) -> bool {
 }
 
 fn commit_shape(argv: &[String], stdin: &str) -> bool {
-    if stdin.is_empty() || argv.len() < 3 || argv[1] != "--file=-" || argv[2] != "--cleanup=strip" {
+    if stdin.is_empty()
+        || argv.len() < 3
+        || argv[1] != "--file=-"
+        || !COMMIT_CLEANUPS.contains(&argv[2].as_str())
+    {
         return false;
     }
     flags_only(&argv[3..], &["--amend", "--signoff", "--no-verify", "-a"])

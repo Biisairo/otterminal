@@ -42,13 +42,14 @@ function groupRow(app,e){
   return {
     name:g.name,
     title:(n?tn('sidebar.group_title',n,{name:g.name}):t('sidebar.group_empty_title',{name:g.name,move:t('sidebar.menu_move_group')})),
-    cls:['si-group',e.folded?'folded':''].filter(Boolean).join(' '),
+    cls:['si-group',e.folded?'folded':'',e.folded&&e.windows.some(w=>w.id===app.ws.activeWindow)?'has-active':''].filter(Boolean).join(' '),
     attn:app.layout.groups.groupHasAttn(e),
     badge:{text:n?String(n):t('sidebar.group_empty'),cls:'si-group-count'},
     removable:true,
     removeTitle:t('sidebar.group_remove'),
     dataset:{groupId:g.id},
     onOpen:a=>a.layout.groups.wgFoldToggle(g.id),
+    undoOpen:a=>a.layout.groups.wgFoldToggle(g.id),
     onRemove:a=>a.layout.groups.deleteGroup(g.id),
     onRename:(a,el)=>a.rename(g,el),
     menu:(a,m)=>[
@@ -116,6 +117,7 @@ const SB_TAB_DEFS=[
         // FR-PAN-16: 알람이 있는 창을 사이드바에서 구분 표시.
         attn:app.attn.windowHasAttn(s),
         state:app.tool.work.windowState(s),
+        popped:!!app.popout?.panesOut(s),
         // SANDBOX_WINDOW_SRS: 격리된 창임을 목록에서 구분한다. 어느 창이
         // 샌드박스인지 알 수 없으면 사용자가 격리를 신뢰할 근거가 없다.
         // SANDBOX_PICK_COPY_SRS FR-SPK-21·22: 작업 폴더가 복사본인 창은 그
@@ -261,7 +263,7 @@ const SB_TAB_DEFS=[
             cls:stale?'stale':'',
             title:b.outputTruncated?t('git.badge_truncated')
               :(stale?t('git.badge_stale',{at:new Date(b.observedAtUnixMs).toLocaleTimeString()}):''),
-          }:null,
+          }:(pin&&pin.isRepo&&!b?{text:'–',cls:'stale',title:t('git.badge_unknown')}:null),
           // CLAUDE_ACCOUNTS_SRS FR-CAC-96: 저장소 루트에 적용되는 폴더 연결의 계정.
           chip:app.claude.maps.claudeRepoChip?app.claude.maps.claudeRepoChip(e.path):null,
           fixed:pinned,
@@ -347,6 +349,17 @@ const SidebarTabs={
   setTab(app,id,opts){ this.bar(app).select(id,opts) },
   syncToWindow(app){ this.bar(app).syncToWindow() },
   jumpTo(app,n){ this.bar(app).jump(n) },
+  focusPanel(app){
+    const p=SidebarTabBar.panelOf(app.sbTab);
+    const rows=p?[...p.querySelectorAll('.sbl-item[tabindex="0"]')].filter(r=>r.getClientRects().length):[];
+    const to=rows[0]||this.bar(app).tabEl(app.sbTab);
+    if(to) to.focus();
+  },
+  focusToggle(app){
+    if(!document.getElementById('sidebar').contains(document.activeElement)){ this.focusPanel(app); return }
+    app.focusHandoff=true;
+    app.render();
+  },
   paint(app){ this.bar(app).paint() },
   build(app,d){ return this.bar(app).buildTab(d) },
   updateBadges(app){ this.bar(app).paintBadges() },

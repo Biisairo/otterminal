@@ -46,6 +46,7 @@ const THEME_VARS_KEY='otter.themeVars';
 const SLOT_EMPTY_HINT=t('core.slot_empty_hint');
 const DROP_FILES_HINT=t('core.drop_files_hint');
 const OWNED_ELSEWHERE_HINT=t('core.owned_elsewhere_hint');
+const OWNED_OTHER_SLOT_HINT=t('core.owned_other_slot_hint');
 // SYSTEM_THEME_FOLLOW_SRS FR-STF-5: 선주입이 두 맵 중 하나를 고를지의 스위치.
 const THEME_FOLLOW_KEY='otter.themeFollow';
 const THEME_COLOR_LAST_KEY='otter.themeColorLast';
@@ -137,16 +138,20 @@ const ATTN_DETAIL_VIEW_MAX=140;
 // `internal/shared/activity` 이고, `scripts/check-activity-vocab.sh` 가 두 목록을 대조한다.
 // `ENDED` 는 종료 신호 — 카드를 거둔다.
 const ACTIVITY_STATE=Object.freeze({WORKING:'working',WAITING:'waiting',DONE:'done',IDLE:'idle',ENDED:'ended'});
+const AGENT_STATE_FAILED='failed';
+const ATTN_TURN_FAILED='turn_failed';
 // 상태별 아이콘 — 색(.ag-state.<state>)과 함께 상태를 구분.
 // UX_AUDIT_FIX_SRS FR-UXF-100 (D-36): 스프라이트 이름이다(이전 글자 `● ✓ … ○`).
 // ICON_SET_SRS FR-ICN-8 (D-ICN-16): 넷 다 채우지 않는다 — 이전 `dot`(채움)·`check`·`more-horizontal`·`circle` 은 알림 점·현재 표시·메뉴·체크박스와 겹쳤다.
-const AGENT_STATE_ICON={[ACTIVITY_STATE.WORKING]:'loader-circle',[ACTIVITY_STATE.DONE]:'circle-check',[ACTIVITY_STATE.WAITING]:'hourglass',[ACTIVITY_STATE.IDLE]:'circle-dashed'};
+const AGENT_STATE_ICON={[ACTIVITY_STATE.WORKING]:'loader-circle',[ACTIVITY_STATE.DONE]:'circle-check',[ACTIVITY_STATE.WAITING]:'hourglass',[ACTIVITY_STATE.IDLE]:'circle-dashed',
+  [AGENT_STATE_FAILED]:'triangle-alert'};
 // UX_AUDIT_FIX_SRS FR-UXF-40: 상태의 보이는 글자. 상태값(데이터)은 그대로다.
 const AGENT_STATE_LABEL={
   [ACTIVITY_STATE.WORKING]:t('activity.state_working'),
   [ACTIVITY_STATE.DONE]:t('activity.state_done'),
   [ACTIVITY_STATE.WAITING]:t('activity.state_waiting'),
   [ACTIVITY_STATE.IDLE]:t('activity.state_idle'),
+  [AGENT_STATE_FAILED]:t('activity.state_failed'),
 };
 
 
@@ -175,6 +180,7 @@ const WS_HEALTHY_MS=3000;
 const CHAN_PING_HIDDEN_MS=30000;
 const CHAN_SILENCE_GRACE_MS=5000;
 const CHAN_CONNECT_GRACE_MS=5000;
+const CHAN_PROBE_MS=1000;
 const CHAN_RETRY_MIN_MS=500;
 const CHAN_RETRY_MAX_MS=10000;
 // PERF M3 D-36 (FR-SPA-3): 탭 본문이 보이지 않게 된 뒤 잠들기까지. 그 안에 다시 보이면 잠들지 않는다. D-16 의 터미널 지연과 같은 값이다.
@@ -339,7 +345,7 @@ const IS_MAC=(()=>{
 // (e.g. Ctrl OR Cmd) that the single-binding `shortcuts` table can't express.
 // They are dispatched through the same `executeAction` path as user shortcuts.
 const BUILTIN_HOTKEYS = [
-  { match: e => e.code === 'KeyF' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey, action: 'toggleSearch' },
+  { match: e => e.code === 'KeyF' && (e.metaKey || (e.ctrlKey && !IS_MAC)) && !e.altKey && !e.shiftKey, action: 'toggleSearch' },
 ];
 
 
@@ -396,6 +402,8 @@ const closeDirtyMsg=tab=>tab&&tab.name?t('core.close_dirty_file',{name:tab.name}
 // WINDOW_CLOSE_UNDO_SRS FR-WCU-1·2 / NFR-WCU-1: 한가한 창의 닫기는 묻지 않고
 // 되돌린다. 유예는 git Undo 와 같은 5초다. `%s` 는 창 이름.
 const WINDOW_CLOSE_UNDO_MS=5000;
+const PANE_MIN_PX=80;
+const WINDOW_CLOSED_ELSEWHERE_MS=WINDOW_CLOSE_UNDO_MS-1000;
 const WINDOW_CLOSE_UNDO_TEXT=t('core.window_close_undo_text');
 const WINDOW_CLOSE_UNDO_LABEL=t('core.act.window_close_undo_label');
 const WINDOW_CLOSE_UNDO_TITLE=t('tip.window_close_undo');
@@ -445,7 +453,6 @@ const TAB_MENU_NEW_NO=t('core.tab_menu_new_no');
 const TAB_MENU_SPLIT_H=t('core.tab_menu_split_h');
 const TAB_MENU_SPLIT_V=t('core.tab_menu_split_v');
 const TAB_MENU_SPLIT_NO=t('core.tab_menu_split_no');
-const TAB_MENU_SPLIT_MOBILE=t('core.tab_menu_split_mobile');
 const TAB_MENU_MOVE=t('core.tab_menu_move');
 const TAB_MENU_MOVE_KIND=t('core.tab_menu_move_kind');
 const TAB_MENU_MOVE_LAST=t('core.tab_menu_move_last');

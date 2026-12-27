@@ -24,6 +24,18 @@ function _closeOpts(args){
   return o;
 }
 
+function _closeReply(close){
+  return new Promise((done,fail)=>{
+    const p=close({onAsk:()=>done({needsConfirm:true})});
+    if(p) p.then(()=>done({}),fail); else done();
+  });
+}
+
+function _openFail(key,err){
+  Toast.show(errText(t(key),err),'err');
+  return {error:(err&&err.message)||String(err)};
+}
+
 /**
  * OPTIMIZE_REFACTOR_SRS FR-OPT-11-2 (FEC-23 · IPC-17): 원격 action → 처리기.
  *
@@ -31,7 +43,7 @@ function _closeOpts(args){
  * `remote-actions.test` 가 두 표를 대조한다. 서버가 받는 action 을 더하면 여기에도
  * 처리기를 더해야 검사가 통과한다.
  *
- * 생성 명령의 처리기는 echo 할 결과(`{newWindows,newPanes,newTabs}`)를 약속으로
+ * 서버가 결과를 기다리는 명령의 처리기는 echo 할 결과(`{newWindows,newPanes,newTabs,needsConfirm,error}`)를
  * 돌려준다 (FR-RCR-6). 시선 이동은 앱 단축키와 같은 함수를 부른다(`executeAction`).
  */
 const REMOTE_ACTIONS=Object.freeze({
@@ -73,8 +85,8 @@ Object.assign(ToolCmd.prototype, {
    * 구독자 없는 action 의 처리 (FR-OPT-11-2 · FEC-23 · IPC-17).
    *
    * 처리기는 `REMOTE_ACTIONS` 표에서 찾는다 — 종전의 190줄 if-체인은 `return` 하나를
-   * 빠뜨리면 공통 경로로 떨어졌다(FR-RUN-6b 의 사고가 그 꼴이다). 생성 명령의 처리기는
-   * echo 할 결과를 약속으로 돌려주고, echo 는 여기 한 자리에서 한다 (FR-RCR-6).
+   * 빠뜨리면 공통 경로로 떨어졌다(FR-RUN-6b 의 사고가 그 꼴이다). 처리기는 echo 할 결과를
+   * 돌려주고, echo 는 여기 한 자리에서 한다 (FR-RCR-6). 돌려준 것이 없으면 `rejected` 다.
    * 표에 없는 action 은 종전대로 공통 경로(`executeAction`)로 간다.
    */
   _execRemoteNow(action, args){
@@ -82,9 +94,8 @@ Object.assign(ToolCmd.prototype, {
     const h=Object.hasOwn(REMOTE_ACTIONS,action)?REMOTE_ACTIONS[action]:null;
     if(!h){ this._remoteViaAction(action,args); return }
     const r=h(this.app,args);
-    if(args.reqId&&r&&typeof r.then==='function'){
-      r.then(res=>{ if(res) this._echoResult(args.reqId,res) });
-    }
+    if(args.reqId) Promise.resolve(r).then(res=>this._echoResult(args.reqId,res||{error:'rejected'}),
+      err=>this._echoResult(args.reqId,{error:(err&&err.message)||String(err)}));
   },
 
   // 시선 이동·지목 없는 닫기의 공통 경로. `-n` 이면 명령 뒤에 시선을 되돌린다 (FR-M11-11).
@@ -104,14 +115,14 @@ Object.assign(ToolCmd.prototype, {
   },
 
   _remoteOpenEditorTab(args){
-    const{name,filePath,location}=args;
+    const{name,filePath,location,line,col}=args;
     if(!filePath){console.warn('[cmd] openEditorTab: filePath required');return}
     // FR-EDT-94·96: 편집기 탭은 Editor 창에서만 열린다. 대상은 **그 경로에
     // 연결된 Editor** 이고 없으면 root 에디터다 (FR-EDT-95) — 기준 경로가 파일
     // 자신이므로 anchor 를 따로 주지 않는다. `location` 은 따라가지 않는다:
     // 어느 창에 열지는 루트가 정하지 사용자가 서 있던 자리가 정하지 않는다.
     if(this.app.editor.edOn()){
-      this.app.editor.file.edOpenFile(filePath,{name:name||pathBase(filePath)});
+      this.app.editor.file.edOpenFile(filePath,{name:name||pathBase(filePath),line,col});
       return;
     }
     if(location) this._focusLocation(location);
@@ -147,13 +158,14 @@ Object.assign(ToolCmd.prototype, {
     // FR-WBR-23: `--cwd` 가 오면 그 경로다. `--workdir` 은 샌드박스 창의
     // 컨테이너 안 자리라 다른 인자이며, 둘이 함께 오면 앞의 것이 이긴다.
     // M8 D-A-25: 도구 생성의 거부(없는 `--cwd` 400 · 샌드박스 실패)는 화면에
-    // 말한다. echo 는 내지 않는다 — otterctl 은 `timedOut` 으로 exit 1 을 받는다(D-A-2).
+    // 말하고, 같은 까닭을 `error` 로 돌려준다.
+    const done=args.sandbox?this.app.tool._sbxProgress(t('sbx.creating')):null;
     return this.app.layout._mkWindow({name:args.name,keepFocus:!!args.keepFocus,cwdTool:args.cwdTool,
       sandbox:args.sandbox,cwd:args.cwd||args.workdir}).then((c)=>{
       if(c&&args.group) this.app.layout.groups.moveWindowTo(c.win,{to:args.group});
       this.app.render();
       return c&&{newWindows:[c.win],newPanes:[c.pane],newTabs:[c.tab]};
-    }).catch(err=>{ this.app.tool._notify(errText(t('core.open_window_fail'),err)) });
+    }).catch(err=>_openFail('core.open_window_fail',err)).finally(()=>{ if(done) done() });
   },
 
   _remoteNewTab(args){
@@ -162,7 +174,7 @@ Object.assign(ToolCmd.prototype, {
     if(this.app.popout?.holdsAt(args.location)) return;
     if(args.location){
       const tgt=this._resolveLocation(args.location);
-      if(!tgt) return;
+      if(!tgt) return {error:'not_found'};
       if(opts.keepFocus||this.app.popout?.paneOut(tgt.paneId)){
         opts.windowId=tgt.windowId;
         rid=tgt.paneId;
@@ -180,18 +192,18 @@ Object.assign(ToolCmd.prototype, {
       if(tab&&(args.after||args.index!==undefined)) this.app.layout.groups.moveTabTo(tab.uuid,args.after?{after:args.after}:{index:args.index});
       return tab&&{newTabs:[tab]};
     })
-      .catch(err=>{ this.app.tool._notify(errText(t('core.open_tab_fail'),err)) });
+      .catch(err=>_openFail('core.open_tab_fail',err));
   },
 
   _remoteSplit(dir,args){
     const opts={count:args.count,keepFocus:!!args.keepFocus};
     if(args.location){
       const tgt=this._resolveLocation(args.location);
-      if(!tgt) return;
+      if(!tgt) return {error:'not_found'};
       opts.targetWindow=tgt.windowId;
       opts.targetPane=tgt.paneId;
     }
-    return this.app.layout.tabOps.split(dir,opts).then((c)=>c&&{newPanes:c.panes,newTabs:c.tabs});
+    return this.app.layout.tabOps.split(dir,opts).then((c)=>c&&(c.error?c:{newPanes:c.panes,newTabs:c.tabs}));
   },
 
   // FR-BG-2: detach 명령 — 도구를 백그라운드로 보내고 탭을 닫는다.
@@ -210,10 +222,10 @@ Object.assign(ToolCmd.prototype, {
     const opts={};
     if(args.location){
       const tgt=this._resolveLocation(args.location);
-      if(!tgt){console.warn('[cmd] restoreTool: 대상 없음',args.location);return}
+      if(!tgt){console.warn('[cmd] restoreTool: 대상 없음',args.location);return {error:'not_found'}}
       opts.windowId=tgt.windowId; opts.paneId=tgt.paneId;
     }
-    this.app.tool.life._restoreTool(args.toolId,opts);
+    return this.app.tool.life._restoreTool(args.toolId,opts);
   },
 
   /**
@@ -237,19 +249,19 @@ Object.assign(ToolCmd.prototype, {
      */
     if(args.location){
       const tgt=this._resolveLocation(args.location);
-      if(!tgt){ console.warn('[cmd] closeWindow: 대상 없음',args.location); return }
-      this.app.layout.delWindow(tgt.windowId,_closeOpts(args)||{});
-      return;
+      if(!tgt){ console.warn('[cmd] closeWindow: 대상 없음',args.location); return {error:'not_found'} }
+      return _closeReply(ask=>this.app.layout.delWindow(tgt.windowId,{..._closeOpts(args),...ask}));
     }
-    if(!(args.force||args.keepTool)){ this._remoteViaAction('closeWindow',args); return }
-    this.app.layout.tabOps.closeWindowActive(_closeOpts(args));
+    return _closeReply(ask=>args.force||args.keepTool
+      ?this.app.layout.tabOps.closeWindowActive({..._closeOpts(args),...ask})
+      :this.app.executeAction('closeWindow',ask));
   },
 
   // location 지정 closeTab 은 활성/비활성 창 구분 없이 포커스를 건드리지 않고 직접 close.
   // keepFocus 인자는 호환을 위해 받지만, location 이 있으면 항상 포커스 유지로 취급한다
   // (`keepView` — 사용자가 그 칸에 있지 않으면 포커스 칸이 그대로다).
   _remoteCloseTab(args){
-    if(!args.location){ this._remoteViaAction('closeTab',args); return }
+    if(!args.location) return _closeReply(ask=>this.app.executeAction('closeTab',{..._closeOpts(args),...ask}));
     const tgt=this._resolveLocation(args.location);
     if(tgt && tgt.paneId && tgt.tabId){
       // UX_BATCH6_SRS FR-RUN-6: `force` 는 확인창을 건너뛴다. 서버가 이미
@@ -259,8 +271,7 @@ Object.assign(ToolCmd.prototype, {
       // M9_SRS FR-M9-4: `keepTool` 은 그 답이 "백그라운드로 보내기" 일 때다
       // (`otterctl close-tab --background`). `force` 없이 오지 않는다 — 답을 준
       // 요청이 확인창을 만나면 그 자리에서 멎는다.
-      this.app.layout.tabOps.closeTab(tgt.paneId, tgt.tabId, tgt.windowId, {...(_closeOpts(args)||{}),keepView:true});
-      return;
+      return _closeReply(ask=>this.app.layout.tabOps.closeTab(tgt.paneId, tgt.tabId, tgt.windowId, {..._closeOpts(args),keepView:true,...ask}));
     }
     /**
      * UX_BATCH6_SRS FR-RUN-6b: **자리를 찾지 못하면 아무것도 닫지 않는다.**
@@ -277,6 +288,7 @@ Object.assign(ToolCmd.prototype, {
      * 실패했으면 뒤도 실패한다 — 이 갈래에서 잃을 정상 동작이 없다.
      */
     console.warn('[cmd] closeTab: 대상 없음',args.location);
+    return {error:'not_found'};
   },
 
   /**

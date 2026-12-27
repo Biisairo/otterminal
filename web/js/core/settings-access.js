@@ -63,6 +63,18 @@ class AccessSection extends SettingsSection {
     return out;
   }
 
+  _aclRefusal(r){
+    const m=/^(entries|hosts)\[(\d+)\]: /.exec(r.text||'');
+    if(!m) return r;
+    const rows=[...document.querySelectorAll((m[1]==='entries'?'#acl-list':'#acl-host-list')+' .acl-value')];
+    const el=rows.filter(x=>x.value.trim())[Number(m[2])];
+    if(!el) return r;
+    settingsBad(el,true);
+    const at={n:rows.indexOf(el)+1,value:el.value.trim()};
+    if(m[1]==='entries') return settingsRefuse(t('acl.bad_entry',at));
+    return settingsRefuse(/[*?]/.test(at.value)?t('acl.bad_host_wildcard',at):t('acl.bad_host',at));
+  }
+
   // FR-ACL-36: `PUT` 은 전체 교체다 — 두 목록을 **함께** 보낸다. 한쪽만 보내면
   // 다른 쪽이 지워진다.
   _aclCollect(){
@@ -106,7 +118,6 @@ class AccessSection extends SettingsSection {
   }
 
   async _aclSave(cfg){
-    // 거부 사유가 그대로 온다 — 어느 줄이 잘못됐는지 모르면 고칠 수 없다.
     // 재로드가 상태줄을 비우므로 문구(`ok`)는 그 **뒤에** 쓰인다. 순서가 바뀌면
     // 저장에 성공해도 화면에는 아무 말도 남지 않는다.
     await statusRun(document.getElementById('acl-status'),
@@ -115,7 +126,7 @@ class AccessSection extends SettingsSection {
         const r=await apiPut('/api/access',cfg,this.app.settings.live._liveOpts('access'));
         if(this.app.settings.live._liveStale('access',r,()=>this._loadAccessPanel())) return r;
         if(r.ok){ this.app.settings.live._liveMark('access',r,cfg); await this._loadAccessPanel() }
-        return r;
+        return r.ok?r:this._aclRefusal(r);
       });
   }
 

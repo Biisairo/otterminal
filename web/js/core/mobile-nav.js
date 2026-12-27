@@ -5,6 +5,8 @@
  *
  * 로드 순서 계약: mobile 묶음에서 mobile-sheets.js 뒤 (PERF 3.4.12.8).
  */
+const M_SAVE_ID='m-save-btn';
+
 class MobileNav extends Controller {
   actSheetLeave(){
     const a=this.app;
@@ -28,7 +30,8 @@ class MobileNav extends Controller {
     if(id===this.mTabNow()) this.actSheetLeave();
     else if(id===M_TAB_AGENTS){
       if(a.drawerOpen) a.mobile._toggleDrawer(false);
-      if(!a.agents.agentsPanelOpen()) a.agents.list.actPanelOpen();
+      if(!a.agents.agentsPanelOpen()) a.agents.list.actPanelOpen(a._attn.size?'agents':undefined);
+      if(a._attn.size) document.getElementById('agents-body').scrollTop=0;
     }else{
       if(a.agents.agentsPanelOpen()) a.agents.setAgentsPanelOpen(false);
       SidebarTabs.setTab(a,id,{silent:true});
@@ -68,14 +71,24 @@ class MobileNav extends Controller {
 
   _mWorkSync(bar){
     const b=bar.querySelector('.m-bb-btn[data-m-tab="'+M_TAB_AGENTS+'"]');
-    const n=this.app.tool.work.workingToolIds().size;
+    const n=this.app.tool.work.workingToolIds().size,alarms=this.app._attn.size,shown=n>0&&!alarms;
     const num=b.querySelector('.m-bb-n');
-    num.hidden=!(n>0);
-    num.textContent=n>0?String(n):'';
-    b.querySelector('.m-bb-dot').hidden=!(n>0);
-    const label=t('mobile.tab_agents')+(n>0?t('tip.working_count',{n}):'');
+    num.hidden=!shown;
+    num.textContent=shown?String(n):'';
+    b.querySelector('.m-bb-dot').hidden=!shown;
+    const label=t('mobile.tab_agents')+(alarms?' — '+tn('attn.alarm_count',alarms):'')+(n>0?t('tip.working_count',{n}):'');
     b.title=label;
     b.setAttribute('aria-label',label);
+  }
+
+  mAttnRows(){
+    const a=this.app,center=a.attn.center;
+    if(!a._attn.size) return [];
+    if(!Screens.ready('uiact')){
+      Screens.load('uiact').then(()=>a.agents.agentsRender(),e=>ErrorLog.push('mobile',(e&&e.message)||e));
+      return [];
+    }
+    return center._attnCenterItems().map(it=>({t:'row',sec:'attn',id:it.toolId||'head',el:center._attnCenterEl(it)}));
   }
 
   _mTabs(){ return [M_TAB_WINDOWS,REPO_TAB_ID,CHAT_TAB_ID,M_TAB_AGENTS] }
@@ -159,6 +172,8 @@ class MobileNav extends Controller {
    * 감춘다(`_rPaneIndicator`). 그 창에 설 수 없는 사이드 탭은 세그먼트에도 없다.
    */
   mobileRepoSegSync(){
+    this.mSaveSync();
+    document.getElementById('m-search-btn').hidden=this.app.isMobile&&!this._mCanFind();
     const on=this.app.mobile.mobileSideSlots()>0;
     const seg=document.getElementById('m-repo-seg')||(on?this._mRepoSegEl():null);
     if(!seg) return;
@@ -177,6 +192,35 @@ class MobileNav extends Controller {
       }else b.hidden=!allowed.has(k);
       b.setAttribute('aria-pressed',String(k===cur));
     }
+  }
+
+  _mCanFind(){
+    const a=this.app,w=a.tool.life.aw();
+    if(!w||a.mobile.mobileOnSide()) return false;
+    const pn=findPane(w.layout,a.focused),id=pn&&a.slot.paneTab(pn),tab=pn&&pn.tabs.find(x=>x.id===id);
+    return !!tab&&(tab.type===TAB_TYPE_TERMINAL||tab.type===TAB_TYPE_EDITOR||tab.gitView==='diff');
+  }
+
+  _mDirtyView(){
+    const a=this.app,s=a.editor.search;
+    if(!a.isMobile||a.mobile.mobileOnSide()) return null;
+    const ed=s._edActiveEditor();
+    if(ed) return ed._dirty?ed:null;
+    const d=s._edActiveDiff();
+    return d&&d.dirty?d:null;
+  }
+
+  mSaveSync(){
+    const on=!!this._mDirtyView();
+    const btn=document.getElementById(M_SAVE_ID)||(on?this._mSaveEl():null);
+    if(btn) btn.hidden=!on;
+  }
+
+  _mSaveEl(){
+    const btn=UIKit.button({label:t('html.save'),kind:'primary',onClick:()=>{ const v=this._mDirtyView(); if(v) v.save() }});
+    btn.id=M_SAVE_ID;
+    document.getElementById('m-search-btn').before(btn);
+    return btn;
   }
 
   _mRepoSegEl(){

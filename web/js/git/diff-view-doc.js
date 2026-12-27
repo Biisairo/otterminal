@@ -34,7 +34,9 @@ Object.assign(GitDiffView.prototype, {
     let dv=this._dv;
     if(!dv||dv.filePath!==abs){
       dv=this._docViewOf(abs);
-      window.app.editor.open.edDoc(abs).views.add(dv);
+      const {open,doc}=window.app.editor, d=open.edDoc(abs), slept=open.edDocAsleep(d);
+      d.views.add(dv);
+      if(slept) await doc.edDocRefresh(abs);
     }
     const buf=await window.app.editor.doc.edDocLoad(abs).catch(e=>{
       console.error('[GitDiffView] doc load failed:',e); return null;
@@ -96,8 +98,10 @@ Object.assign(GitDiffView.prototype, {
       onDocMoved(np){ if(me._dv===dv) me._editTarget=np },
       onDocReadOnly(ro){ if(me._dv===dv) me._bindEdit() },
       _confirmConflict(){ return window.app.editor.doc.edConfirmConflict(pathBase(dv.filePath),dv.filePath) },
+      _confirmReadOnly(){ return saveReadOnlyAsk(dv.filePath) },
       _noteUnmappable(u,d){ me._docUnmappable(u,d) },
       _noteSaveFailed(r){ me._docSaveFailed(r) },
+      _noteEol(eol){ me._setNote(saveEolText(eol)) },
     };
     return dv;
   },
@@ -158,9 +162,8 @@ Object.assign(GitDiffView.prototype, {
       [{label:ENC_CONVERT,run:()=>window.app.editor.doc.edDocConvertUtf8(path)}]);
   },
 
-  // 서버가 준 사유의 첫 줄을 싣는다 — 없으면 지어내지 않는다 (FileEditor 와 같은 규약).
+  // 사유의 문장은 편집기 칸과 같은 `saveFailText` 가 고른다.
   _docSaveFailed(r){
-    const why=r?(r.text||'').trim().split('\n')[0].slice(0,200):'';
-    this._setNote(why?GIT_DIFF_SAVE_FAIL+': '+why:GIT_DIFF_SAVE_FAIL);
+    this._setNote(saveFailText(r,GIT_DIFF_SAVE_FAIL));
   },
 });

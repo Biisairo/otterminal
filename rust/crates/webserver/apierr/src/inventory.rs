@@ -20,6 +20,7 @@ pub const INVENTORY: &[Sentinel] = &[
     Sentinel::Core(core::Kind::GitMissing),
     Sentinel::Core(core::Kind::NotRepo),
     Sentinel::Core(core::Kind::RepoMissing),
+    Sentinel::Core(core::Kind::Denied),
     Sentinel::Core(core::Kind::Timeout),
     Sentinel::Core(core::Kind::Canceled),
     Sentinel::Core(core::Kind::UnsafeArgument),

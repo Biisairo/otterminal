@@ -51,12 +51,16 @@ fn outcome_json_matches_go() {
     let o = Outcome {
         ok: true,
         reason: "r".into(),
+        failure: Some(Missing {
+            kind: "download".into(),
+            name: "gopls".into(),
+        }),
         detail: "d".into(),
         exe: "e".into(),
     };
     assert_eq!(
         json(&o),
-        r#"{"ok":true,"reason":"r","detail":"d","exe":"e"}"#
+        r#"{"ok":true,"reason":"r","failure":{"kind":"download","name":"gopls"},"detail":"d","exe":"e"}"#
     );
 }
 

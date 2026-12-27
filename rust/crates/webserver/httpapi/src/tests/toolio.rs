@@ -274,6 +274,13 @@ async fn input_failures() {
             .unwrap()
             .starts_with("잘못된 JSON: ")
     );
+    let big = format!(r#"{{"id":"nope","text":"{}"}}"#, "x".repeat(1 << 20));
+    let r = post_json(&srv, "/api/tools/input", &big).await;
+    assert_eq!(r.status, 413);
+    assert_eq!(
+        r.json()["error"],
+        "본문을 읽지 못했다: 본문이 상한을 넘었다 — 1048576 바이트까지 받는다"
+    );
     assert!(io.pastes.lock().unwrap().is_empty());
 }
 
@@ -412,6 +419,57 @@ fn marks_server(
             ..Deps::default()
         },
     )
+}
+
+fn clear_server(
+    dir: &std::path::Path,
+    answer: Result<bool, crate::toolhub::ToolError>,
+) -> Arc<Server> {
+    let (_, io) = tool_io_server(dir);
+    let hub = super::fakes::FakeHub {
+        cleared: Mutex::new(Some(answer)),
+        ..Default::default()
+    };
+    let wi = Arc::new(FakeWorkIndex {
+        resolve: HashMap::from([("p1", "p1")]),
+        labels: HashMap::from([("W1.P1.T1", "p1")]),
+        sig: otter_shared_pollwait::Signal::default(),
+    });
+    server(
+        dir,
+        Deps {
+            tool_io: Some(io),
+            work_index: Some(wi),
+            tools: Some(Arc::new(hub)),
+            ..Deps::default()
+        },
+    )
+}
+
+#[tokio::test]
+async fn clear_answers_what_the_daemon_did() {
+    use crate::toolhub::ToolError;
+    let d = tempfile::tempdir().unwrap();
+    for (answer, status) in [
+        (Ok(true), 200),
+        (Ok(false), 409),
+        (Err(ToolError::NotFound("p1".into())), 404),
+        (Err(ToolError::Other("unknown method: clear".into())), 502),
+    ] {
+        let srv = clear_server(d.path(), answer.clone());
+        let r = post_json(&srv, "/api/tools/clear", r#"{"id":"p1"}"#).await;
+        assert_eq!(r.status, status, "{answer:?}");
+    }
+    let srv = clear_server(d.path(), Ok(true));
+    for (body, status) in [
+        (r#"{"id":"W1.P1.T1"}"#, 400),
+        (r#"{"id":"nope"}"#, 404),
+        ("{}", 400),
+        ("x", 400),
+    ] {
+        let r = post_json(&srv, "/api/tools/clear", body).await;
+        assert_eq!(r.status, status, "{body}");
+    }
 }
 
 fn mark(id: u64, state: otter_shared_toolhub::MarkState) -> otter_shared_toolhub::Mark {

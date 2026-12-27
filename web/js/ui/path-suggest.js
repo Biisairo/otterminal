@@ -13,13 +13,14 @@ class PathSuggest{
   constructor(input,source){
     this.input=input; this.source=source;
     this.items=[]; this.sel=-1; this._gen=0;
+    this._esc={active:()=>!this.el.hidden&&this.el.isConnected,close:()=>this._hide()};
     const el=this.el=document.createElement('div');
     el.className='path-suggest ui-scroll-sm'; el.setAttribute('role','listbox'); el.hidden=true;
     input.setAttribute('autocomplete','off');
     input.insertAdjacentElement('afterend',el);
     input.addEventListener('input',()=>this.refresh());
     input.addEventListener('focus',()=>this.refresh());
-    input.addEventListener('blur',()=>{this.el.hidden=true});
+    input.addEventListener('blur',()=>this._hide());
     input.addEventListener('keydown',ev=>this._key(ev));
     // 누르는 동안 입력이 포커스를 잃으면 blur 가 목록을 먼저 닫는다.
     el.addEventListener('mousedown',ev=>ev.preventDefault());
@@ -46,7 +47,15 @@ class PathSuggest{
       it.addEventListener('click',()=>this._fill(p));
       el.appendChild(it);
     });
-    el.hidden=!this.items.length||document.activeElement!==this.input;
+    if(!this.items.length||document.activeElement!==this.input){this._hide();return}
+    el.hidden=false;
+    EscapeStack.push(this._esc);
+  }
+
+  _hide(){
+    this._gen++;
+    this.el.hidden=true;
+    EscapeStack.remove(this._esc);
   }
 
   _fill(p){
@@ -65,9 +74,6 @@ class PathSuggest{
     }else if(ev.key==='Tab'&&!ev.shiftKey){
       ev.preventDefault();
       this._fill(this.items[Math.max(0,this.sel)]);
-    }else if(ev.key==='Escape'){
-      ev.preventDefault(); ev.stopPropagation();
-      this.el.hidden=true;
     }
   }
 }

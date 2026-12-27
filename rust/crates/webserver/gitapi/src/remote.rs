@@ -71,7 +71,7 @@ impl GitServer {
     pub(crate) async fn api_git_fetch(&self, r: &mut Req) -> Response {
         let (mut t, req) = self.begin_write::<FetchReq>(r).await;
         t.resolve(&req.repo).await;
-        if t.stop() {
+        if t.stop() || self.reject_without_remote(&mut t).await {
             return t.finish();
         }
         let spec = write::fetch_spec(&FetchOpts {
@@ -82,14 +82,34 @@ impl GitServer {
         t.finish()
     }
 
-    /// POST /api/git/pull — 기본은 `pull --progress` 다 (FR-GIT-99).
+    async fn reject_without_remote(&self, t: &mut GitWrite<'_>) -> bool {
+        let answer = self.remote_answer(&t.git(), &t.ctx(), &t.root).await;
+        if !answer.ok {
+            t.reject_answer(&answer, None);
+        }
+        !answer.ok
+    }
+
+    /// POST /api/git/pull — 합치는 방식을 정해 두지 않았으면 merge 다 (FR-GIT-99 · FR-UQF-99).
     pub(crate) async fn api_git_pull(&self, r: &mut Req) -> Response {
         let (mut t, req) = self.begin_write::<PullReq>(r).await;
         t.resolve(&req.repo).await;
-        if t.stop() {
+        if t.stop() || self.reject_without_remote(&mut t).await {
             return t.finish();
         }
-        match write::pull_spec(&PullOpts { mode: req.mode }) {
+        let mut mode = req.mode;
+        if mode == write::PULL_DEFAULT {
+            let git = t.git();
+            match query::pull_strategy_configured(git.service(), &t.ctx(), &t.root).await {
+                Ok(true) => {}
+                Ok(false) => mode = write::PULL_MERGE.to_owned(),
+                Err(e) => {
+                    t.reject(&e);
+                    return t.finish();
+                }
+            }
+        }
+        match write::pull_spec(&PullOpts { mode }) {
             Ok(spec) => t.start_job("pull", spec, None).await,
             Err(e) => t.reject(&e),
         }

@@ -89,6 +89,7 @@ class GitDialog extends GitModalBase {
     if(!d||d.changed||!d._fp0) return;
     const fp=d._fingerprint();
     if(!fp||fp===d._fp0) return;
+    if(d._fp0.startsWith('\n')){d._fp0=fp;return}
     d.changed=true; d._paint();
   }
 
@@ -322,7 +323,7 @@ class GitDialog extends GitModalBase {
     if(!b.querySelector('.git-dialog-go')) return;
     // 실행 라벨은 다이얼로그마다 다르므로(`Create`·`Push`…) 툴팁도 그 라벨을
     // 딛는다 — 여기서 무엇이 실행되는지는 그 라벨이 유일한 근거다.
-    this._paintActions(this.runLabel,this.runTitle,!!this.whyKind);
+    this._paintActions(this.runLabel,(this.whyKind&&this.why)||this.runTitle,!!this.whyKind);
   }
 
   // 텍스트 필드가 있으면 그것이 첫 입력 자리다 (FR-GIT-173 · FR-PDA-5).

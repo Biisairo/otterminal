@@ -15,7 +15,7 @@
  */
 class EdBuffer {
   constructor(text) {
-    this.eol = EdBuffer._eol(text);
+    this._setEol(text);
     this._doc = EdBuffer.textOf(text);
     this._sinks = new Set();
     this._subs = new Set();
@@ -73,7 +73,7 @@ class EdBuffer {
    */
   replace(text) {
     if (this.disposed) return false;
-    this.eol = EdBuffer._eol(text);
+    this._setEol(text);
     const next = EdBuffer.textOf(text);
     if (next.eq(this._doc)) return true;
     // 위치의 근거가 사라졌다 — 언어 서버가 didChange 뒤 다시 보낸다.
@@ -130,6 +130,11 @@ class EdBuffer {
 
   // 줄 끝(CRLF·CR·LF)은 모두 줄 구분이다. 줄에 `\r` 이 남으면 줄 끝에 친 글자가 그 뒤에 붙는다.
   static textOf(text) { return CM.Text.of(String(text).split(/\r\n?|\n/)) }
+
+  _setEol(text) {
+    this.eol = EdBuffer._eol(text);
+    this.eolMixed = new Set(String(text).match(/\r\n?|\n/g)).size > 1;
+  }
 
   // 섞여 있으면 CRLF 가 절반을 넘을 때 CRLF 다 — 옛 엔진이 모델을 세울 때의 규칙이다.
   static _eol(text) {

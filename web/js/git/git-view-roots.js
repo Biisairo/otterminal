@@ -154,7 +154,7 @@ class GitViewRoots extends GitPart {
     // FR-GRF-12: 소실은 확정된 사실이고 낡음은 그 상위 집합이다 — 겹쳐 보이지 않는다.
     if(this.p._missing) return null;
     if(this.p._errMsg) return {text:this.p._errMsg,loading:false};
-    if(this.p._staleNote) return {text:GIT_STALE_NOTE,loading:false};
+    if(this.p._staleNote) return {text:GIT_STALE_NOTE+(typeof this.p._staleNote==='string'?' — '+this.p._staleNote:''),loading:false};
     // 아직 불러오는 중인 것은 오류가 아니다 — 같은 자리에 다른 색으로 알린다.
     if(!(this.p._status&&this.p._status.status)) return {text:GIT_LOADING_HINT,loading:true};
     return null;

@@ -10,8 +10,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use otter_shared_activity as activity;
 use otter_shared_toolhub::{
     ATTN_MAX_CARRY, ActivitySnap, ActivityState, AgentState, AgentTurn, REASON_INTERRUPTED,
-    TurnNote, activity_still_working, attention_allow_bell, attention_idle_threshold,
-    detect_attention_signal, next_activity,
+    REASON_SIGNALED, TurnNote, activity_still_working, attention_allow_bell,
+    attention_idle_threshold, attention_signal_reason, detect_attention_signal, next_activity,
 };
 use otter_shared_toolipc::{ATTN_KIND_ACTIVITY, ATTN_KIND_ATTENTION, ATTN_KIND_CLEAR, AttnEvent};
 
@@ -47,6 +47,7 @@ struct PaneState {
     last_output_at: AtomicI64,
     armed: AtomicBool,
     attention: AtomicBool,
+    attention_reason: Mutex<String>,
     rearm_locked: AtomicBool,
     agent_seen: AtomicBool,
     turn: AgentTurn,
@@ -62,6 +63,7 @@ impl PaneState {
             last_output_at: AtomicI64::new(0),
             armed: AtomicBool::new(false),
             attention: AtomicBool::new(false),
+            attention_reason: Mutex::new(String::new()),
             rearm_locked: AtomicBool::new(false),
             agent_seen: AtomicBool::new(false),
             turn: AgentTurn::default(),
@@ -81,6 +83,7 @@ impl PaneState {
             agent_seen: self.agent_seen.load(SeqCst),
             armed: self.armed.load(SeqCst),
             attention: self.attention.load(SeqCst),
+            attention_reason: lock(&self.attention_reason).clone(),
             last_output_at: self.last_output_at.load(SeqCst),
             rearm_locked: self.rearm_locked.load(SeqCst),
             turn: self.turn.state(),
@@ -93,10 +96,21 @@ impl PaneState {
         self.agent_seen.store(st.agent_seen, SeqCst);
         self.armed.store(st.armed, SeqCst);
         self.attention.store(st.attention, SeqCst);
+        if !st.attention || !st.attention_reason.is_empty() {
+            lock(&self.attention_reason).clone_from(&st.attention_reason);
+        }
         self.rearm_locked.store(st.rearm_locked, SeqCst);
         self.last_output_at.store(st.last_output_at, SeqCst);
         self.turn.restore(st.turn);
         !same_card(prev.as_ref(), st.activity.as_ref())
+    }
+}
+
+fn reason_or_signaled(reason: &str) -> &str {
+    if reason.is_empty() {
+        REASON_SIGNALED
+    } else {
+        reason
     }
 }
 
@@ -107,6 +121,7 @@ fn same_card(a: Option<&ActivityState>, b: Option<&ActivityState>) -> bool {
                 && a.tool == b.tool
                 && a.detail == b.detail
                 && a.interrupt == b.interrupt
+                && a.failed == b.failed
         }
         (None, None) => true,
         _ => false,
@@ -154,19 +169,16 @@ impl AttnTracker {
 
     // ── 방송 (IPC-20). gone 은 방송하지 않고 관찰자에게만 넘긴다. ──
 
-    fn on_attention(&self, id: &str, reason: &str) {
-        self.hub.broadcast(&tool_attention_payload(id, reason));
-        self.hub.observe_attention(id, reason);
+    fn on_attention(&self, ps: &PaneState, reason: &str) {
+        reason.clone_into(&mut lock(&ps.attention_reason));
+        self.hub.broadcast(&tool_attention_payload(&ps.id, reason));
+        self.hub.observe_attention(&ps.id, reason);
     }
 
-    fn on_attention_clear(&self, id: &str) {
-        self.hub.broadcast(&tool_attention_clear_payload(id));
-        self.hub.observe_attention_clear(id);
-    }
-
-    fn on_activity(&self, id: &str, state: &str, tool: &str, detail: &str, interrupt: &str) {
-        self.hub
-            .broadcast(&tool_activity_payload(id, state, tool, detail, interrupt));
+    fn on_attention_clear(&self, ps: &PaneState) {
+        lock(&ps.attention_reason).clear();
+        self.hub.broadcast(&tool_attention_clear_payload(&ps.id));
+        self.hub.observe_attention_clear(&ps.id);
     }
 
     fn on_gone(&self, id: &str) {
@@ -251,7 +263,7 @@ impl AttnTracker {
                 .compare_exchange(true, false, SeqCst, SeqCst)
                 .is_ok()
         {
-            self.on_attention_clear(tool_id);
+            self.on_attention_clear(&ps);
         }
         self.on_gone(tool_id);
     }
@@ -272,7 +284,7 @@ impl AttnTracker {
         if !ps.rearm_locked.load(SeqCst) {
             ps.armed.store(true, SeqCst);
         }
-        let sig = {
+        let signal = {
             let mut carry = lock(&ps.carry);
             let scan: Vec<u8>;
             let view: &[u8] = match carry.as_deref() {
@@ -285,21 +297,21 @@ impl AttnTracker {
             if view.contains(&0x1b) || view.contains(&0x07) {
                 let (sig, next) = detect_attention_signal(view, ps.allow_bell, ATTN_MAX_CARRY);
                 *carry = next;
-                sig
+                sig.then(|| attention_signal_reason(view))
             } else {
                 *carry = None;
-                false
+                None
             }
         };
         // FR-ATN-22: 에이전트 도구의 알림 시퀀스는 알람이 아니다 (FR-ATN-25).
-        if sig
+        if let Some(reason) = signal
             && !ps.agent_seen.load(SeqCst)
             && ps
                 .attention
                 .compare_exchange(false, true, SeqCst, SeqCst)
                 .is_ok()
         {
-            self.on_attention(tool_id, "signaled");
+            self.on_attention(&ps, &reason);
             self.changed(&ps);
         }
     }
@@ -311,23 +323,22 @@ impl AttnTracker {
             return;
         }
         ps.attention.store(true, SeqCst);
-        let reason = if reason.is_empty() {
-            "signaled"
-        } else {
-            reason
-        };
-        self.on_attention(tool_id, reason);
+        self.on_attention(&ps, reason_or_signaled(reason));
         self.changed(&ps);
     }
 
     /// 활동 이벤트에서 파생한 알람이다 (FR-AEV-10·14).
     pub fn signal_agent_event(&self, tool_id: &str, state: &str, turn_known: bool) {
+        self.signal_turn(tool_id, state, turn_known, state);
+    }
+
+    fn signal_turn(&self, tool_id: &str, state: &str, turn_known: bool, reason: &str) {
         let ps = self.state(tool_id);
         if !ps.turn.allow_activity_signal(state, turn_known) {
             return;
         }
         ps.attention.store(true, SeqCst);
-        self.on_attention(tool_id, state);
+        self.on_attention(&ps, reason);
         self.changed(&ps);
     }
 
@@ -350,7 +361,7 @@ impl AttnTracker {
             .compare_exchange(true, false, SeqCst, SeqCst)
             .is_ok()
         {
-            self.on_attention_clear(tool_id);
+            self.on_attention_clear(&ps);
         }
         self.changed(&ps);
     }
@@ -361,21 +372,31 @@ impl AttnTracker {
     }
 
     /// 주의가 선 도구들이다. 생존 확인이 있으면 죽은 도구를 거른다 (FR-ATL-6). 확인은 락 밖이다.
-    pub fn attention_ids(&self) -> Vec<String> {
-        let (ids, probe) = {
+    pub fn attention_reasons(&self) -> Vec<(String, String)> {
+        let (found, probe) = {
             let g = lock(&self.mu);
-            let ids: Vec<String> = g
+            let found: Vec<(String, String)> = g
                 .tools
                 .iter()
                 .filter(|(_, ps)| ps.attention.load(SeqCst))
-                .map(|(id, _)| id.clone())
+                .map(|(id, ps)| {
+                    let reason = lock(&ps.attention_reason);
+                    (id.clone(), reason_or_signaled(&reason).to_owned())
+                })
                 .collect();
-            (ids, g.live_probe.clone())
+            (found, g.live_probe.clone())
         };
         match probe {
-            Some(p) => ids.into_iter().filter(|id| p(id)).collect(),
-            None => ids,
+            Some(p) => found.into_iter().filter(|(id, _)| p(id)).collect(),
+            None => found,
         }
+    }
+
+    pub fn attention_ids(&self) -> Vec<String> {
+        self.attention_reasons()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect()
     }
 
     /// 모든 도구의 주의를 내린다 (FR-PAN-17). 도구 하나를 주목한 것과 같다 (FR-ATF-13).
@@ -393,14 +414,14 @@ impl AttnTracker {
                     .compare_exchange(true, false, SeqCst, SeqCst)
                     .is_ok()
                 {
-                    cleared.push(ps.id.clone());
+                    cleared.push(ps.clone());
                 }
                 all.push(ps.clone());
             }
             (cleared, all)
         };
-        for id in &cleared {
-            self.on_attention_clear(id);
+        for ps in &cleared {
+            self.on_attention_clear(ps);
         }
         for ps in &all {
             self.changed(ps);
@@ -423,14 +444,17 @@ impl AttnTracker {
     ) -> Option<bool> {
         let ps = self.state(tool_id);
         let now = self.now();
-        let alarm = {
+        let (alarm, shown) = {
             let mut cur = lock(&ps.activity);
             let step = next_activity(cur.as_ref(), state, tool, detail, note, now)?;
             ps.agent_seen.store(state != activity::ENDED, SeqCst);
             *cur = step.activity;
-            ps.turn.note_turn(state, step.unseen_turn, note)
+            (
+                ps.turn.note_turn(state, step.unseen_turn, note),
+                cur.clone(),
+            )
         };
-        self.on_activity(tool_id, state, tool, detail, note.source);
+        self.broadcast_card(tool_id, shown.as_ref());
         self.changed(&ps);
         Some(alarm)
     }
@@ -451,7 +475,7 @@ impl AttnTracker {
             self.signal_attention(tool_id, REASON_INTERRUPTED);
         }
         if activity::alarms(state) {
-            self.signal_agent_event(tool_id, state, turn_known);
+            self.signal_turn(tool_id, state, turn_known, note.alarm_reason(state));
         }
     }
 
@@ -481,6 +505,7 @@ impl AttnTracker {
                         detail: a.detail,
                         updated_at: a.updated_at,
                         interrupt: a.interrupt.map(|i| i.source).unwrap_or_default(),
+                        failed: a.failed,
                     })
                 })
                 .collect();
@@ -562,7 +587,7 @@ impl AttnTracker {
                     .compare_exchange(false, true, SeqCst, SeqCst)
                     .is_ok()
                 {
-                    self.on_attention(&ps.id, "idle");
+                    self.on_attention(ps, "idle");
                 }
             }
         }
@@ -609,13 +634,12 @@ impl AttnTracker {
     }
 
     fn broadcast_card(&self, tool_id: &str, a: Option<&ActivityState>) {
-        match a {
-            None => self.on_activity(tool_id, activity::ENDED, "", "", ""),
-            Some(a) => {
-                let interrupt = a.interrupt.as_ref().map_or("", |i| i.source.as_str());
-                self.on_activity(tool_id, &a.state, &a.tool, &a.detail, interrupt);
-            }
-        }
+        let ended = ActivityState {
+            state: activity::ENDED.to_owned(),
+            ..ActivityState::default()
+        };
+        self.hub
+            .broadcast(&tool_activity_payload(tool_id, a.unwrap_or(&ended)));
     }
 
     /// 데몬 판정의 결과 하나다 (FR-ARD-30). 상태를 되세운 뒤 kind 대로 방송한다.
@@ -629,14 +653,9 @@ impl AttnTracker {
         }
         match ev.kind.as_str() {
             ATTN_KIND_ATTENTION => {
-                let reason = if ev.reason.is_empty() {
-                    "signaled"
-                } else {
-                    &ev.reason
-                };
-                self.on_attention(&ev.tool, reason);
+                self.on_attention(&ps, reason_or_signaled(&ev.reason));
             }
-            ATTN_KIND_CLEAR => self.on_attention_clear(&ev.tool),
+            ATTN_KIND_CLEAR => self.on_attention_clear(&ps),
             ATTN_KIND_ACTIVITY => self.broadcast_card(&ev.tool, ev.agent.activity.as_ref()),
             _ => {}
         }

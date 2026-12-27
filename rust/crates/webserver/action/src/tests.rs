@@ -43,7 +43,7 @@ fn catalog_may_give() {
         "no.such.action",
         apierr::CODE_NOTHING_TO_STASH
     ));
-    assert_eq!(c.len(), 49);
+    assert_eq!(c.len(), 50);
     assert_eq!(
         c[FS_DELETE],
         vec![
@@ -53,6 +53,7 @@ fn catalog_may_give() {
             apierr::CODE_NOT_FOUND,
             apierr::CODE_PERMISSION,
             apierr::CODE_IO,
+            apierr::CODE_FILE_NAME_TOO_LONG,
             apierr::CODE_TOO_MANY_ENTRIES,
         ]
     );

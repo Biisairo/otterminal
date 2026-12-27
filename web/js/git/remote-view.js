@@ -76,12 +76,23 @@ class GitRemoteView {
       b.disabled=!this.r.router.state(b.dataset.remote).enabled;
       b.title=this.r.router.why(b.dataset.remote)||GIT_REMOTE_MORE_TITLE;
     }
+    this._paintNoRemote(head.querySelector('.git-head-remote'));
+  }
+
+  _paintNoRemote(box){
+    if(!box) return;
+    const none=(this.panel.views.actionOf(GIT_ACTION.fetch)||{}).why===GIT_WHY_NO_REMOTE;
+    const add=box.querySelector('.git-remote-none');
+    if(add&&!none) add.remove();
+    if(!add&&none) box.appendChild(UIKit.button({label:GIT_RM_ADD,title:GIT_RM_ADD_TITLE,size:'lg',cls:'git-remote-none',
+      onClick:()=>((this.panel._branchesView||{})._remotesView||new GitRemoteList(this.panel)).add()}));
   }
 
   paintJob(el){
     const box=this._box(el); if(!box) return;
     const cur=this.r._job||this.r._done;
-    const vis=!!(cur||this.r._busy||this.r._err);
+    const quiet=!this.r._job&&this.r._done&&this.r._done.kind===GIT_ACT_COMMIT_JOB&&gitJobOutcome(this.r._done)==='ok';
+    const vis=!!((cur&&!quiet)||this.r._busy||this.r._err);
     box.classList.toggle('vis',vis);
     if(!vis){box.dataset.kind='';return}
     const j=cur||{};
@@ -102,7 +113,8 @@ class GitRemoteView {
     const note=box.querySelector('.git-job-note');
     // F-9.4: 결과 미상은 성공도 실패도 아니다 — 중립 문구로 상태를 확인하라고 말한다.
     const unknown=!this.r._job&&!!this.r._done&&gitJobOutcome(this.r._done)==='unknown';
-    const msg=this.r._conflict?GIT_JOB_CONFLICT_NOTE:(unknown?GIT_JOB_UNKNOWN_NOTE:'');
+    const told=this.panel._note&&this.panel._note.conflict;
+    const msg=this.r._conflict?(told?'':GIT_JOB_CONFLICT_NOTE):(unknown?GIT_JOB_UNKNOWN_NOTE:'');
     note.textContent=msg;
     note.classList.toggle('vis',!!msg);
     const collapsed=this._logCollapsed();
@@ -114,9 +126,9 @@ class GitRemoteView {
   }
 
   /**
-   * FR-GIT-221: 성공으로 끝난 작업만 접는다.
+   * FR-GIT-221 · FR-UQF-116: 성공으로 끝났거나 충돌로 멈춘 작업은 접는다.
    *
-   * 진행 중이면 접지 않는다 — 출력이 진행 상황이다 (FR-GIT-103). 실패·취소·충돌도
+   * 진행 중이면 접지 않는다 — 출력이 진행 상황이다 (FR-GIT-103). 실패·취소도
    * 접지 않는다 — 사유·stderr tail·후속 선택지가 사용자가 그 화면을 보는 이유다.
    * 사용자가 바를 눌렀으면 그 뜻이 결과보다 앞선다.
    */
@@ -124,8 +136,8 @@ class GitRemoteView {
     if(this.r._logOpen!=null) return !this.r._logOpen;
     if(this.r._job||this.r._busy) return false;
     const d=this.r._done;
-    if(!d||this.r._err||this.r._conflict) return false;
-    return gitJobOutcome(d)==='ok';
+    if(!d||this.r._err) return false;
+    return this.r._conflict||gitJobOutcome(d)==='ok';
   }
 
   _state(){
@@ -137,6 +149,7 @@ class GitRemoteView {
     const o=gitJobOutcome(d);
     if(o==='canceled') return GIT_JOB_CANCELED;
     if(o==='unknown') return GIT_JOB_UNKNOWN;
+    if(o==='fail'&&this.r._conflict) return GIT_JOB_CONFLICT;
     return o==='ok'?GIT_JOB_OK:GIT_JOB_FAIL;
   }
 
@@ -144,11 +157,13 @@ class GitRemoteView {
   _paintFail(box){
     const d=this.r._done||{};
     const o=this.r._done?gitJobOutcome(d):'';
-    const failed=!!(this.r._err||o==='fail'||o==='canceled');
+    const failed=!!(this.r._err||(o==='fail'&&!this.r._conflict)||o==='canceled');
     const fail=box.querySelector('.git-job-fail');
     fail.classList.toggle('vis',failed);
-    fail.querySelector('.git-job-reason').textContent=this.r._err||d.err||'';
-    fail.querySelector('.git-job-tail').textContent=d.stderrTail||'';
+    fail.querySelector('.git-job-reason').textContent=this.r._err||(d.errorCode==='remote_not_found'?t('git.job_remote_not_found'):d.err)||'';
+    const tail=fail.querySelector('.git-job-tail');
+    tail.textContent=d.stderrTail||'';
+    tail.hidden=!!this.r._lines.length&&!this._logCollapsed();
     // §7.2: 지울 lock 이 실제로 있을 때만 버튼이 선다(mtime 이 없으면 이미 없다).
     const lock=d.errorCode==='index_locked'&&d.lock&&d.lock.mtimeUnixMs!=null;
     const lockBtn=fail.querySelector('.git-job-lock');
@@ -163,19 +178,19 @@ class GitRemoteView {
     // FR-GIT-105: 서버가 준 순서 그대로다. 다시 그리는 것은 목록이 바뀔 때뿐이다.
     const opts=fail.querySelector('.git-job-opts');
     // K-f: 선택지마다 할 일(`fixes`)이 함께 온다 — 화면은 이름과 견주지 않는다.
-    const list=(d.rejected&&Array.isArray(d.fixes))?d.fixes.filter(f=>f&&f.id&&f.kind):[];
-    const key=list.map(f=>f.id).join(' ');
+    const list=Array.isArray(d.fixes)?d.fixes.filter(f=>f&&f.id&&f.kind):[];
+    const key=(d.diverged?'diverged ':'')+list.map(f=>f.id).join(' ');
     if(opts.dataset.opts===key) return;
     opts.dataset.opts=key;
     opts.innerHTML='';
     opts.classList.toggle('vis',!!list.length);
     if(!list.length) return;
     const n=document.createElement('div');
-    n.className='ui-notice git-job-opts-note'; n.textContent=GIT_JOB_REJECT_NOTE;
+    n.className='ui-notice git-job-opts-note'; n.textContent=d.diverged?GIT_JOB_DIVERGED_NOTE:GIT_JOB_REJECT_NOTE;
     opts.appendChild(n);
     for(const fix of list){
       // 클래스가 하나뿐인 것이 요구사항이다 — force 를 눈에 띄게 만들지 않는다.
-      opts.appendChild(UIKit.button({label:gitJobFixLabel(fix.id),title:GIT_TIP_JOB_FIX,size:'sm',
+      opts.appendChild(UIKit.button({label:gitJobFixLabel(fix.id),title:fix.kind==='pull'?GIT_TIP_JOB_FIX_PULL:GIT_TIP_JOB_FIX,size:'sm',
         cls:'git-job-opt',dataset:{fix:fix.id},onClick:()=>this.r._fix(fix)}));
     }
   }

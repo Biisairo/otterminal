@@ -23,6 +23,7 @@ class SoftReload extends Controller {
   async softReload(){
     // FR-SRL-2: 겹쳐 돌면 낡은 응답이 새 것을 덮는다 (FR-GRR-4 와 같은 근거).
     if(this._softReloading) return false;
+    if(this.app.channel&&!this.app.channel.ready()){ this.app.channel.kick(); return false }
     this._softReloading=true;
     this._softReloadPaint(true);
     // BOOT_SCREEN_REUSE_SRS FR-BTR-7: 다시 세우는 동안의 화면은 조작 대상이
@@ -116,7 +117,7 @@ class SoftReload extends Controller {
     if(!b) return;
     b.classList.toggle('busy',!!busy);
     b.disabled=!!busy;
-    b.title=busy?RELOAD_BUSY_TITLE:RELOAD_TITLE;
+    I18N.title(b,busy?RELOAD_BUSY_TITLE:RELOAD_TITLE);
   }
 
   /**
@@ -131,7 +132,7 @@ class SoftReload extends Controller {
   _initSoftReload(){
     const b=document.getElementById(RELOAD_BTN_ID);
     if(!b) return;
-    b.title=RELOAD_TITLE;
+    I18N.title(b,RELOAD_TITLE);
     b.addEventListener('click',()=>this.softReload());
   }
 }

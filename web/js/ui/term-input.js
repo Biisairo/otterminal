@@ -60,6 +60,8 @@ Object.assign(TerminalTool.prototype, {
   _userInput(s){
     this.blink.wake();   // PERF 5.4
     if(s==='\x03'&&this.term&&this.term.hasSelection()){ this._copySelection(); return }
+    this._flingStop();
+    if(this.term) this.term.scrollToBottom();
     this._sendText(s,true);
   },
 
@@ -107,10 +109,15 @@ Object.assign(TerminalTool.prototype, {
     // .composition-view 가 죽어 조합 중인 글자가 보이지 않고(데스크톱까지),
     // 증분 계산(_dataAlreadySent)도 사라져 확정마다 누적 전체가 다시 나간다.
     ta.addEventListener('compositionstart',()=>{this._imeOpen=true},true);
-    ta.addEventListener('compositionend',()=>this._imeClose(),true);
+    ta.addEventListener('compositionend',e=>{this._imeTail=e.data||'';this._imeClose()},true);
     // FR-IME-5: `compositionend` 가 오지 않는 경로(포커스 상실)에서 보류분이
     // 영영 갇히지 않게 하는 그물이다. 이미 정리됐으면 아무 일도 하지 않는다.
-    ta.addEventListener('blur',()=>{if(this._imeBusy())this._imeClose()},true);
+    ta.addEventListener('blur',()=>{
+      if(!this._imeBusy()) return;
+      if(this._imeTail) this._imeQ=[{t:'raw',v:this._imeTail},...(this._imeQ||[])];
+      this._imeTail='';
+      this._imeClose();
+    },true);
   },
 
   // ── 입력 (MOBILE_TUI_INPUT_SCROLL_SRS §3.1 / §3.5) ──
@@ -163,7 +170,7 @@ Object.assign(TerminalTool.prototype, {
   _applyStickyMods(s){
     // 보고는 여기 오지 않는다 — `_onTermData` 가 앞에서 갈랐다.
     const A=window.app;
-    if(!(A && A.isMobile && A.modKbd)) return s;
+    if(!(A && A.modKbd)) return s;
     const mk=A.modKbd;
     if(!mk.ctrl && !mk.alt) return s;
     let out=s;
@@ -271,12 +278,12 @@ Object.assign(TerminalTool.prototype, {
     // 다음 조합이 이미 열렸으면 아직 흘릴 때가 아니다 — 그 조합이 닫힐 때 다시
     // 이 자리로 온다. 순서는 도착 순 그대로 유지된다.
     if(this._imeOpen) return;
-    this._imeSettling=false;
+    this._imeSettling=false; this._imeTail='';
     const q=this._imeQ; this._imeQ=null;
     if(!q||!q.length) return;
     const ta=this.box&&this.box.querySelector('.xterm-helper-textarea');
     for(const it of q){
-      if(it.t==='text'){ this._userInput(this._applyStickyMods(it.v)); continue }
+      if(it.t!=='key'){ this._userInput(it.t==='raw'?it.v:this._applyStickyMods(it.v)); continue }
       if(!ta) continue;
       const ev=new KeyboardEvent('keydown',it.v);
       // 게이트가 다시 잡지 않게 표식을 단다 — 이 시점에는 조합이 닫혀 있지만,

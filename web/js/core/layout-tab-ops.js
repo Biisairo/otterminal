@@ -21,15 +21,21 @@ class LayoutTabOps extends Controller {
     if(ask&&typeof ask.then==='function') ask=await ask;
     if(!ask) return;
     opts=ask;
+    if(tab.toolId&&!opts.force&&!opts.keepTool&&!opts.final&&!this.app.popout?.self&&s.layout===pn&&pn.tabs.length===1){
+      await this.app.layout.delWindow(s.id,{...opts,force:true});
+      return;
+    }
     // UX_BATCH12_SRS FR-RTR-2: 닫은 탭 목록에 적는다. 커서·스크롤을 읽으므로 인스턴스를 놓기 전이다.
     this.app.layout.reopen._tabReopenNote(s,pn,tab);
     if(gitTab) this.app.git.surfaces._gitDropView(this.app.editor.edRootOf(s),tab.gitView,tab.id);
     // REPO_FIX 03 E-4: 칸 1 이상의 인스턴스도 함께 거둔다.
     if(isEditor) this.app.slot.editorsDrop(tab.id);
     const toolId=tab.toolId;
+    if(opts.keepTool) this.app.tool.life._bgNote(toolId);
     const closingIdx=pn.tabs.findIndex(x=>x.id===tid);
     const wasShown=this.app.slot.paneTab(pn,opts.slot)===tid;
     pn.tabs=pn.tabs.filter(x=>x.id!==tid);
+    if(tab.type===TAB_TYPE_TODO) this.app.todos._prune();
     // FR-RTU-62: 마지막 git 뷰 탭이 닫히면 그 창의 git 표면이 사라진다 —
     // 사이드가 Explorer 면 관측을 쓰는 화면이 없으므로 폴링도 멎어야 한다.
     if(gitTab) this.app.git.surfaces._gitRescheduleAll();
@@ -102,6 +108,7 @@ class LayoutTabOps extends Controller {
       if(opts.force) return opts;
       const root=this.app.editor.edRootOf(s);
       if(!this.app.git.surfaces._gitViewDirty(root,tab.gitView,true,tab.id)) return opts;
+      opts.onAsk?.();
       return (async()=>{
         const r=await this.app.tool._confirmClose(closeDirtyMsg(tab),{saveBtn:true});
         if(!r) return null;
@@ -116,6 +123,7 @@ class LayoutTabOps extends Controller {
       // dirty 라는 사실은 삭제 확인창이 이미 밝혔고(FR-EDT-84), 여기서 취소해도
       // 파일은 이미 없다.
       if(!editor || !editor._dirty || opts.force) return opts;
+      opts.onAsk?.();
       return (async()=>{
         const result=await this.app.tool._confirmClose(closeDirtyMsg(tab), { saveBtn: true });
         // EDITOR_EXTERNAL_CHANGE_SRS FR-EXC-13: **저장이 실패하면 닫지 않는다.**
@@ -142,7 +150,8 @@ class LayoutTabOps extends Controller {
     if(!tab.toolId || opts.keepTool || opts.force) return opts;
     return (async()=>{
       if(!await this.app.tool._isToolBusy(tab.toolId)) return opts;
-      const r=await this.app.tool._confirmClose(t('core.q_close_tab'),{bgBtn:toolBackgroundCapable(tab.type)});
+      opts.onAsk?.();
+      const r=await this.app.tool._confirmClose(t('core.q_close_tab'),{bgBtn:toolBackgroundCapable(tab.type),tools:[tab.toolId]});
       if(!r) return null;
       return r==='background'?{...opts,keepTool:true}:opts;
     })();
@@ -194,7 +203,11 @@ class LayoutTabOps extends Controller {
     if(!s) return;
     const pn=findPane(s.layout,rid); if(!pn) return;
     if(this.app.popout?.paneOut(rid)&&this.app.popout.handTab({win:s,pane:pn,tab:{id:tid}})) return;
-    if(this.app.slot.paneTab(pn,i)===tid && this.app.focused===rid){this.app.focus.setFocusState(rid, s); return}
+    if(this.app.slot.paneTab(pn,i)===tid && this.app.focused===rid){
+      this.app.focus.setFocusState(rid, s);
+      this.app.renderer._refocus();
+      return;
+    }
     this.app.slot.paneTabSet(pn,tid,i); this.app.focus.setFocusState(rid, s);
     this.app.wsSave.save(); this.app.render();
   }
@@ -205,7 +218,7 @@ class LayoutTabOps extends Controller {
   // the new target — before reading focus or layout state.
   split(dir,opts={}){
     const prev=this._splitChain||Promise.resolve();
-    const next=prev.then(()=>this._splitInner(dir,opts)).catch(err=>{console.error('[split] error',err)});
+    const next=prev.then(()=>this._splitInner(dir,opts)).catch(err=>{console.error('[split] error',err);return {error:err.message}});
     this._splitChain=next.finally(()=>{ if(this._splitChain===next) this._splitChain=null; });
     return next;
   }
@@ -222,6 +235,7 @@ class LayoutTabOps extends Controller {
     const tgtPaneId=opts.targetPane||(tgtWindowId===this.app.ws.activeWindow?this.app.focused:null);
     if(!s||!tgtPaneId||this.app.popout?.paneOut(tgtPaneId)) return;
     let count=parseInt(opts.count,10); if(!Number.isFinite(count)||count<2) count=2;
+    if(!this.splitFits(tgtPaneId,dir,count)) return {error:'too_small'};
     const keepFocus=!!opts.keepFocus;
     // SPLIT_KEEPFOCUS_FIX_SRS FR-SKF-1: keepFocus 면 호출 직전 사용자 포커스를 저장해 사후 복원.
     const savedWindow = keepFocus ? this.app.ws.activeWindow : null;
@@ -271,6 +285,22 @@ class LayoutTabOps extends Controller {
       tabs: newPanes.map(pn=>({uuid:pn.tabs[0].id, toolId:pn.tabs[0].toolId})),
     };
   }
+
+  splitFits(rid,dir,count=2){
+    let px=0;
+    for(const el of document.querySelectorAll('#area .pn[data-paneid="'+CSS.escape(rid)+'"]'))
+      px=Math.max(px,dir==='horizontal'?el.offsetWidth:el.offsetHeight);
+    if(!px){
+      const area=document.getElementById('area');
+      px=dir==='horizontal'?area.offsetWidth:area.offsetHeight;
+    }
+    if(!px||px/count>=PANE_MIN_PX) return true;
+    this._splitNo?.close();
+    this._splitNo=Toast.show(t('core.split_too_small'),'err');
+    return false;
+  }
+
+  closeTabs(...a){ return Screens.call('uiact',this,'closeTabs',a) }
 
   _paneNewToolRef(sess,rid){
     const pn=findPane(sess.layout,rid);if(!pn)return {};
@@ -345,12 +375,12 @@ class LayoutTabOps extends Controller {
     this.app.focus.owner.takeWindow(this.app.ws.activeWindow);
     this.app.layout.tabAdd.addTab(this.app.focused,TAB_TYPE_TERMINAL).catch(err=>this.app.tool._notify(errText(t('core.open_tab_fail'),err)));
   }
-  closeTabFocused(){
+  closeTabFocused(opts){
     const s=this.app.tool.life.aw();if(!s||!this.app.focused)return;
     const pn=findPane(s.layout,this.app.focused);if(!pn)return;
-    this.closeTab(pn.id,this.app.slot.paneTab(pn));
+    return this.closeTab(pn.id,this.app.slot.paneTab(pn),undefined,opts);
   }
-  closeWindowActive(opts){this.app.layout.delWindow(this.app.ws.activeWindow,opts||{})}
+  closeWindowActive(opts){return this.app.layout.delWindow(this.app.ws.activeWindow,opts||{})}
 
   /**
    * SIDEBAR_COLLAPSE_SRS 묶음 SBC — 사이드바 접기.

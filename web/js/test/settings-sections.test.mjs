@@ -112,7 +112,7 @@ test('TC-FES-2: check 행은 바꾸면 set(this=app) → after → 곧바로 저
   assert.equal(self, app);
 });
 
-test('TC-FES-2: number 행은 input 에 자른 값으로 set → after → 미룬 저장, blur 에 쓰이는 값으로 고치고 곧바로 저장', () => {
+test('TC-FES-2: number 행은 change 에 자른 값으로 set → after → 곧바로 저장하고, 치는 동안에는 아무것도 하지 않는다 (FR-UQF-129·144)', () => {
   const log = [];
   const num = elem('ds-n');
   let cur = 7;
@@ -123,9 +123,34 @@ test('TC-FES-2: number 행은 input 에 자른 값으로 set → after → 미�
   num.value = '99';
   num.fire('input');
   assert.equal(num.value, '99', '입력 중에는 입력란의 글자를 고치지 않는다');
-  num.fire('blur');
+  assert.deepEqual(log, []);
+  num.fire('change');
   assert.equal(num.value, '20');
-  assert.deepEqual(log, ['set:20', 'after', 'soon:ds-n', 'now:ds-n']);
+  assert.deepEqual(log, ['set:20', 'after', 'now:ds-n']);
+  num.value = '3';
+  num.fire('blur');
+  assert.equal(num.value, '20', '확정하지 않은 글자는 쓰이는 값으로 돌아간다');
+  assert.equal(log.length, 3);
+});
+
+test('TC-FES-2: confirm 이 있는 number 행은 거절되면 값도 저장도 바꾸지 않는다 (FR-UQF-129)', async () => {
+  const log = [];
+  const num = elem('ds-n');
+  let cur = 7, answer;
+  const access = { n: { get: () => cur, set(v) { cur = v; log.push('set:' + v) } } };
+  const { ctx } = setup(access, { 'ds-n': num });
+  const s = new ctx.SettingsSection(fakeApp(log), 'x');
+  const confirm = (to, from) => { log.push('ask:' + from + '>' + to); return to < from ? Promise.resolve(answer) : null };
+  new ctx.FormRow({ key: 'n', id: 'ds-n', kind: 'number', confirm }).bind(s);
+  const commit = async (v) => { num.value = v; num.fire('change'); await new Promise((r) => setImmediate(r)) };
+  answer = false;
+  await commit('3');
+  assert.equal(num.value, '7');
+  answer = true;
+  await commit('3');
+  assert.equal(num.value, '3');
+  await commit('9');
+  assert.deepEqual(log, ['ask:7>3', 'ask:7>3', 'set:3', 'now:ds-n', 'ask:3>9', 'set:9', 'now:ds-n']);
 });
 
 test('TC-FES-2: paint 는 get 값(없으면 기본값)을 칠하고, guard 행만 포커스를 쥔 입력란을 건너뛴다', () => {
@@ -509,6 +534,23 @@ test('8d: BackupSection — 파일 이름·저장된 키만 담기·봉투 검�
   assert.deepEqual(plain(s._bkParse('{"kind":"otterminal-settings","version":1,"server":{"a":1}}').env.server), { a: 1 });
 });
 
+test('FR-UQF-149: 창 배치 판은 현지·상대 시각과 창·탭 수로 적고, 모르는 것은 그렇게 적는다', () => {
+  const { ctx } = setup({}, {});
+  ctx.t = (k, p) => k + (p ? JSON.stringify(p) : '');
+  Object.assign(ctx, { I18N: { locale: 'ko' }, MS_PER_SEC: 1000 });
+  const s = new ctx.BackupSection(fakeApp([]));
+  const at = Date.parse('2026-01-02T03:04:05Z');
+  assert.equal(s._bkAgo(at, at + 59_000), '지금');
+  assert.equal(s._bkAgo(at, at + 60_000), '1분 전');
+  assert.equal(s._bkAgo(at, at + 2 * 3600_000), '2시간 전');
+  assert.equal(s._bkAgo(at, at + 24 * 3600_000), '어제');
+  assert.equal(s._bkAgo(at + 5000, at), '지금');
+  const known = s._bkRevText({ gen: 1, modified: '2026-01-02T03:04:05Z', windows: 2, tabs: 0 });
+  assert.equal(known.when, new Date(at).toLocaleString('ko'));
+  assert.equal(known.size, 'backup.rev_size{"windows":2,"tabs":0}');
+  assert.deepEqual(plain(s._bkRevText({ gen: 3, modified: '' })), { when: 'backup.gen{"gen":3}', ago: '', size: 'backup.rev_unread' });
+});
+
 // ── TC-FES-4 SettingsController (8e) ─────────────────────────────────────
 
 /**
@@ -542,7 +584,7 @@ const SECTION_CLASSES = ['ThemeSection', 'ShortcutsSection', 'DisplaySection', '
 function loadController() {
   return load([...BASE, ...SETTINGS], {
     expose: ['SettingsController', 'SettingsSection', 'Controller', 'settingsBuild', 'Screens', ...SECTION_CLASSES],
-    globals: { App: function App() {}, TIMERS: { disposeOwner() {} } },
+    globals: { App: function App() {}, TIMERS: { disposeOwner() {} }, SETTINGS_SCHEMA: [], SETTINGS_ACCESS: {} },
   });
 }
 
@@ -625,7 +667,7 @@ test('TC-FES-4: 보일 때는 theme → shortcuts → presets → display → �
   c.paint = () => log.push('paint');
   c._labelSettingsRows = () => log.push('label');
   for (const tab of ['code', 'profile', 'claude', 'display', 'presets', 'shortcuts', 'theme', 'sandbox']) {
-    c.start({ tab, init() {}, onOpen: () => log.push(tab), onTab: () => log.push('tab:' + tab) });
+    c.start({ tab, init() {}, onOpen: () => log.push(tab), onTab: () => log.push('tab:' + tab), dirty: () => false });
   }
   c.onWake();
   assert.deepEqual(log, ['theme', 'shortcuts', 'presets', 'display', 'paint', 'label', 'claude', 'profile']);

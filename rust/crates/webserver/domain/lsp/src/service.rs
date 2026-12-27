@@ -66,6 +66,8 @@ impl std::error::Error for OpenError {}
 pub enum PathsError {
     /// 절대경로가 아니다 (Go `ErrPathNotAbsolute`). 값은 그 경로다.
     NotAbsolute(String),
+    NotFound(String),
+    NotExecutable(String),
     /// 저장하지 못했다 (Go `ErrPathsSave`). 값은 원인 문구다.
     Save(String),
 }
@@ -74,6 +76,10 @@ impl fmt::Display for PathsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             PathsError::NotAbsolute(p) => write!(f, "lsp: 절대경로가 아니다: {}", quote(p)),
+            PathsError::NotFound(p) => write!(f, "lsp: 그 파일이 없다: {}", quote(p)),
+            PathsError::NotExecutable(p) => {
+                write!(f, "lsp: 실행할 수 있는 파일이 아니다: {}", quote(p))
+            }
             PathsError::Save(e) => write!(f, "lsp: 경로 표를 저장하지 못했다: {e}"),
         }
     }
@@ -174,6 +180,10 @@ impl Service {
             Some(e) => e.install(ctx, pack_id).await,
             None => ext::Outcome {
                 reason: "플러그인 계층이 배선되지 않았습니다".to_owned(),
+                failure: Some(ext::Missing {
+                    kind: ext::FAIL_UNAVAILABLE.to_owned(),
+                    ..ext::Missing::default()
+                }),
                 ..ext::Outcome::default()
             },
         }
@@ -328,7 +338,8 @@ impl Service {
         self.state.lock().paths.clone()
     }
 
-    /// 경로 표를 바꾼다. 모르는 키와 빈 값은 버리고, 절대경로가 아니면 거절한다. 바뀐 서술자의
+    /// 경로 표를 바꾼다. 모르는 키와 빈 값은 버리고, 절대경로가 아니거나 새로 적은 경로가 실행할 수
+    /// 있는 파일이 아니면 거절한다. 바뀐 서술자의
     /// 세션은 닫는다 — 다음 열기가 새 경로로 뜬다.
     pub fn set_paths(
         &self,
@@ -339,6 +350,8 @@ impl Service {
             .as_ref()
             .map(|e| e.server_ids())
             .unwrap_or_default();
+        let _g = self.paths_mu.lock().unwrap_or_else(|e| e.into_inner());
+        let stored = self.paths();
         let mut clean = BTreeMap::new();
         for (k, v) in next {
             if !known.contains(k) || v.is_empty() {
@@ -347,9 +360,15 @@ impl Service {
             if !filepath::is_abs(v) {
                 return Err(PathsError::NotAbsolute(v.clone()));
             }
+            if stored.get(k) != Some(v) {
+                match ext::config_problem(v) {
+                    Some(ext::CONFIG_NOT_FOUND) => return Err(PathsError::NotFound(v.clone())),
+                    Some(_) => return Err(PathsError::NotExecutable(v.clone())),
+                    None => {}
+                }
+            }
             clean.insert(k.clone(), v.clone());
         }
-        let _g = self.paths_mu.lock().unwrap_or_else(|e| e.into_inner());
         let file = self.state.lock().paths_file.clone();
         if !file.is_empty() {
             let body = PathsFileBody {

@@ -234,7 +234,10 @@ fn msg(m: &str) -> CommitOpts {
 #[test]
 fn commit_spec_message_via_stdin_only() {
     let spec = commit_spec(&msg(COMMIT_FIXTURE_MESSAGE));
-    assert_eq!(spec.argv, sv(&["commit", "--file=-", "--cleanup=strip"]));
+    assert_eq!(
+        spec.argv,
+        sv(&["commit", "--file=-", "--cleanup=whitespace"])
+    );
     for a in &spec.argv {
         assert!(
             !a.contains("제목 줄") && !a.contains("본문"),
@@ -266,7 +269,7 @@ async fn commit_record_keeps_only_stdin_bytes() {
 
 #[test]
 fn commit_opts_flags() {
-    let base = ["commit", "--file=-", "--cleanup=strip"];
+    let base = ["commit", "--file=-", "--cleanup=whitespace"];
     let with = |extra: &[&str]| {
         let mut v = sv(&base);
         v.extend(sv(extra));
@@ -278,6 +281,7 @@ fn commit_opts_flags() {
         sign_off,
         no_verify,
         all,
+        template_comments: false,
     };
     let cases = [
         (o(false, false, false, false), with(&[])),
@@ -301,7 +305,7 @@ fn commit_opts_flags() {
 async fn undo_last_soft_reset_only() {
     let f = WriteFake::default();
     let s = svc_w(&f);
-    undo_last(&s, &bg(), &abs_tmp_repo()).await.unwrap();
+    undo_last(&s, &bg(), &abs_tmp_repo(), false).await.unwrap();
     let argvs = f.argvs();
     assert_eq!(argvs[0], sv(&["reset", "--soft", "HEAD@{1}"]));
     assert!(!argvs[0].iter().any(|a| a == "--hard" || a == "--mixed"));
@@ -316,7 +320,7 @@ async fn undo_last_real_git_keeps_index() {
     let ctx = bg();
     git_run(repo.dir(), &["commit", "--allow-empty", "-m", "second"]);
     let before = query::status_of(&s, &ctx, repo.p()).await.unwrap();
-    undo_last(&s, &ctx, repo.p()).await.unwrap();
+    undo_last(&s, &ctx, repo.p(), false).await.unwrap();
     let after = query::status_of(&s, &ctx, repo.p()).await.unwrap();
     assert_ne!(after.oid, before.oid, "HEAD 가 그대로다");
     assert!(
@@ -341,4 +345,68 @@ async fn commit_real_git_round_trip() {
     assert_eq!(got, COMMIT_FIXTURE_MESSAGE);
     let st = query::status_of(&s, &ctx, repo.p()).await.unwrap();
     assert!(!st.initial && st.staged.is_empty(), "{st:?}");
+}
+
+#[test]
+fn commit_strips_comments_only_for_template() {
+    let o = CommitOpts {
+        template_comments: true,
+        ..msg("m")
+    };
+    assert_eq!(
+        commit_spec(&o).argv,
+        sv(&["commit", "--file=-", "--cleanup=strip"])
+    );
+}
+
+#[test]
+fn keeps_template_comments_cases() {
+    let tpl = "제목\n\n# 이렇게 쓰세요\n";
+    for (name, msg, tpl, prefix, want) in [
+        ("template 없음", "#44 제목", "", "#", false),
+        (
+            "안내가 남아 있다",
+            "제목\n\n# 이렇게 쓰세요",
+            tpl,
+            "#",
+            true,
+        ),
+        ("CRLF", "제목\r\n# 이렇게 쓰세요\r\n", tpl, "#", true),
+        ("안내를 지웠다", "#44 제목", tpl, "#", false),
+        ("다른 접두", "# 이렇게 쓰세요", tpl, ";", false),
+        ("auto", "# 이렇게 쓰세요", tpl, "", false),
+    ] {
+        assert_eq!(has_template_comments(msg, tpl, prefix), want, "{name}");
+    }
+}
+
+#[tokio::test]
+async fn commit_real_git_keeps_hash_lines() {
+    let Some(repo) = temp_repo_no_commit() else {
+        return;
+    };
+    let (s, ctx) = (Service::new(), bg());
+    let text = "#44 제목\n\n본문\n# 배경\n#45 도 닫는다";
+    s.exec_write(&ctx, repo.p(), &commit_spec(&msg(text)))
+        .await
+        .unwrap();
+    let got = query::last_commit_message(&s, &ctx, repo.p())
+        .await
+        .unwrap();
+    assert_eq!(got.trim_end(), text);
+}
+
+#[tokio::test]
+async fn undo_first_commit_real_git_keeps_index() {
+    let Some(repo) = temp_repo_no_commit() else {
+        return;
+    };
+    let (s, ctx) = (Service::new(), bg());
+    std::fs::write(repo.join("a.txt"), "a\n").unwrap();
+    git_run(repo.dir(), &["add", "a.txt"]);
+    git_run(repo.dir(), &["commit", "-m", "first"]);
+    undo_last(&s, &ctx, repo.p(), true).await.unwrap();
+    let st = query::status_of(&s, &ctx, repo.p()).await.unwrap();
+    assert!(st.initial, "{st:?}");
+    assert!(st.staged.iter().any(|e| e.path == "a.txt"), "{st:?}");
 }

@@ -6,12 +6,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 use otter_gocompat::json::RawMessage;
-use otter_shared_toolhub::{ActivityState, AgentState};
+use otter_shared_toolhub::{ActivityState, AgentState, BackgroundEntry};
 use otter_shared_toolipc::{RecordsResult, ToolRecords};
 use time::OffsetDateTime;
 
 use super::attnenv::*;
-use super::fakes::FakeSettings;
+use super::fakes::{FakeHub, FakeSettings};
 use super::support::*;
 use crate::usage::{ToolUsage, lock, unix_milli};
 use crate::{Deps, MigrationConf, RecordSink, parse_migration_conf};
@@ -96,6 +96,43 @@ async fn records_migration_told_goes_to_daemon() {
 }
 
 #[tokio::test]
+async fn the_background_list_tells_what_runs() {
+    let hub = Arc::new(FakeHub::default());
+    hub.seed("p1", "p1");
+    hub.tools.lock().unwrap()[0].fg_name = "vim".into();
+    let sink = Arc::new(FakeRecordSink::default());
+    let (h, s) = (hub.clone(), sink.clone());
+    let env = tracked_with(&["p1"], move |d| {
+        d.tools = Some(h);
+        d.records = Some(s);
+    });
+    hub.seed("p2", "p2");
+    hub.tools.lock().unwrap()[1].fg_name = "proj".into();
+    hub.prompts.lock().unwrap().insert("p2".into());
+    let mut ids = vec!["p1".to_owned(), "p2".to_owned()];
+    for command in ["sleep 101", ""] {
+        let body = serde_json::json!({"command": command}).to_string();
+        let r = post(&env.srv, "/api/tools/headless", &body).await;
+        ids.push(r.json()["toolId"].as_str().unwrap().to_owned());
+    }
+    *hub.bg.lock().unwrap() = ids
+        .iter()
+        .map(|id| BackgroundEntry {
+            tool_id: id.clone(),
+            ..BackgroundEntry::default()
+        })
+        .collect();
+    let v = get(&env.srv, "/api/tools/background").await.json();
+    let shown: Vec<_> = (0..4)
+        .map(|i| v["background"][i]["command"].as_str())
+        .collect();
+    assert_eq!(shown, [Some("vim"), None, Some("sleep 101"), None]);
+    let key = |id: &str| sink.value(&format!("command/{id}"));
+    assert_eq!(key(&ids[2]).as_deref(), Some("\"sleep 101\""));
+    assert_eq!(key(&ids[3]), None);
+}
+
+#[tokio::test]
 async fn records_no_sink_still_mirrors() {
     let env = tracked(&["p1"]);
     post(
@@ -115,6 +152,7 @@ async fn records_apply_snapshot_replaces_mirror() {
     s.agents.usage.put("old", ToolUsage::default());
     s.agents.subagents.put("old", None);
     lock(&s.agents.migration_unknown_told).insert("old".into());
+    lock(&s.agents.commands).insert("old".into(), "x".into());
     env.tr.set_activity("old", "working", "", "");
     let before = env.cmds.published().len();
 
@@ -154,6 +192,7 @@ async fn records_apply_snapshot_replaces_mirror() {
                 ),
                 ("subagentActs".to_owned(), raw(&sub_act)),
                 ("migrationTold".to_owned(), raw("true")),
+                ("command".to_owned(), raw(r#""npm test""#)),
             ]),
         }]),
     };
@@ -169,6 +208,10 @@ async fn records_apply_snapshot_replaces_mirror() {
     );
     let told = lock(&s.agents.migration_unknown_told).clone();
     assert!(!told.contains("old") && told.contains("t1"));
+    assert_eq!(
+        *lock(&s.agents.commands),
+        HashMap::from([("t1".to_owned(), "npm test".to_owned())])
+    );
     let v = serde_json::to_value(s.agents.rate_limits.view(now)).unwrap();
     assert_eq!(v[0]["windows"][0]["name"], "five_hour");
     assert!(env.tr.attention("t1") && env.tr.activity("old").is_none());

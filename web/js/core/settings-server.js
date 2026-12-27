@@ -16,6 +16,7 @@ const SRV_INSTALL_WHY={build_dir:'srv.why_build_dir',no_asset:'srv.why_no_asset'
   appimage_unknown:'srv.why_appimage_unknown'};
 const SRV_RESTART_WHY={kills_daemon:'srv.why_kills_daemon',supervisor_unknown:'srv.why_supervisor_unknown'};
 const SRV_DEV_VERSION='dev';
+const SRV_GO_ACCESS='access';
 
 function srvUpdateState(u){
   const i=u.install||{};
@@ -42,8 +43,17 @@ class ServerSection extends SettingsSection {
     document.getElementById('srv-source').textContent=t('srv.source',{host:srcText(src.host),port:srcText(src.port)});
     document.getElementById('srv-port').value=String(v.port);
     document.getElementById('srv-expose').checked=!!v.expose;
-    document.getElementById('srv-apply').disabled=!v.local;
     document.getElementById('srv-local').hidden=!!v.local;
+    this._srvApplyPaint();
+  }
+
+  _srvApplyPaint(){
+    const v=this._srv, btn=document.getElementById('srv-apply');
+    if(!v||!btn) return;
+    const on=!!v.local&&!!this._srvChanges();
+    btn.disabled=!on;
+    btn.classList.toggle('ui-btn-primary',on);
+    this.app.settings.saveState._saveBtnsPaint();
   }
 
   _loadServerPanel(){
@@ -59,29 +69,56 @@ class ServerSection extends SettingsSection {
     const v=this._srv;
     if(!v) return null;
     const body={};
-    const port=parseInt(document.getElementById('srv-port').value,10);
-    if(String(port)!==String(v.port)) body.port=port;
+    const port=document.getElementById('srv-port').value.trim();
+    if(port!==String(v.port)) body.port=Number(port||NaN);
     const expose=document.getElementById('srv-expose').checked;
     if(expose!==!!v.expose) body.expose=expose;
     return Object.keys(body).length?body:null;
   }
 
+  _srvPortRefused(body){
+    if(!('port' in body)) return false;
+    const el=document.getElementById('srv-port'), min=Number(el.min), max=Number(el.max);
+    const bad=!(Number.isInteger(body.port)&&body.port>=min&&body.port<=max);
+    settingsBad(el,bad);
+    if(bad) statusRun(document.getElementById('srv-status'),{},async()=>settingsRefuse(t('srv.port_bad',{min,max})));
+    return bad;
+  }
+
+  async _srvAsk(body,aclOn){
+    const parts=[];
+    if('port' in body) parts.push(t('srv.confirm_move',{port:body.port}));
+    if(body.expose===false) parts.push(t('srv.confirm_expose_off'));
+    if(!body.expose) return this._srvConfirm(parts.join('\n\n'),t('srv.apply'),t('srv.apply_tip'));
+    parts.push(t(aclOn?'srv.confirm_expose_acl':'srv.confirm_expose_open'));
+    const go=await this._srvConfirm(parts.join('\n\n'),t('srv.apply'),t('srv.apply_tip'),
+      aclOn?[]:[{label:t('srv.open_access'),tip:t('srv.open_access_tip'),value:SRV_GO_ACCESS}]);
+    if(go!==SRV_GO_ACCESS) return go;
+    this.app.settings.view.box.querySelector('.mtab[data-tab="access"]').click();
+    return false;
+  }
+
+  async _srvAclOn(){
+    const r=await apiGet('/api/access');
+    return !!(r.ok&&r.data&&r.data.enabled);
+  }
+
   async _srvApply(){
     const v=this._srv;
     const body=this._srvChanges();
-    if(!v||!v.local||!body) return;
-    const msg=t(body.port!=null?'srv.confirm_move':'srv.confirm_expose',{port:body.port??v.port});
-    if(!await this._srvConfirm(msg,t('srv.apply'),t('srv.apply_tip'))) return;
+    if(!v||!v.local||!body||this._srvPortRefused(body)) return;
+    const aclOn=body.expose?await this._srvAclOn():false;
+    if(!await this._srvAsk(body,aclOn)) return;
     const st=document.getElementById('srv-status');
-    await statusRun(st,{pending:t('srv.applying'),ok:t('core.saved'),fail:t('srv.apply_fail')},async()=>{
+    const done=await statusRun(st,{pending:t('srv.applying'),ok:t('core.saved'),fail:t('srv.apply_fail')},async()=>{
       const r=await apiPost('/api/server/bind',body);
       if(!r.ok||!r.data) return r;
       if(String(r.data.port)!==String(v.port)){ this.app.settings._onServerMoving({port:r.data.port}); return r }
-      this._srv={...v,...r.data};
+      this._srv={...v,warning:'',...r.data};
       this._srvPaint();
       return r;
     });
-    if(this._srv&&this._srv.warning) st.textContent=this._srv.warning;
+    if(done&&this._srv.warning) st.textContent=t(aclOn?'srv.exposed_acl':'srv.exposed_open');
   }
 
   _updPaint(){
@@ -151,9 +188,10 @@ class ServerSection extends SettingsSection {
       ()=>apiPost('/api/server/restart',{}));
   }
 
-  _srvConfirm(msg,label,tip){
+  _srvConfirm(msg,label,tip,more=[]){
     return UIKit.ask({msg,escValue:false,actions:[
       {label,kind:'danger',cls:'confirm-ok',tip,value:true,default:true},
+      ...more,
       {label:t('core.cancel'),cls:'confirm-cancel',tip:t('srv.cancel_tip'),value:false},
     ]});
   }
@@ -161,6 +199,7 @@ class ServerSection extends SettingsSection {
   init(){
     const on=(id,fn)=>{ const el=document.getElementById(id); if(el) this.listen(el,'click',fn) };
     on('srv-apply',()=>this._srvApply());
+    if(this.el) this.listen(this.el,'input',()=>this._srvApplyPaint());
     on('srv-upd-check',()=>this._updCheck());
     on('srv-upd-install',()=>{
       const version=(this.app._update&&this.app._update.latest)||'';

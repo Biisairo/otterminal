@@ -23,6 +23,7 @@ pub(crate) const STATS_MIN: Duration = Duration::from_secs(1);
 pub(crate) const LIMITS_ID: &str = "_limits";
 const TODO_PREFIX: &str = "todo:";
 const TODOS_TOPIC: &str = "todos";
+const FOREGROUND_ACTION: &str = "tool_foreground";
 
 pub(crate) const T_ATTENTION: u8 = 1;
 pub(crate) const T_ACTIVITY: u8 = 1 << 1;
@@ -82,7 +83,7 @@ fn flags_of(action: &str) -> u8 {
         "tools_background_changed" => T_BACKGROUND,
         // `working` 항목은 PTY 가 바쁠 때만 보인다(`activity_snapshot` 의 busy 판정). 바쁨이
         // 바뀌는 사건은 전경 이름의 변화다 — 활동도 다시 계산한다.
-        "tool_foreground" => T_BACKGROUND | T_ACTIVITY,
+        FOREGROUND_ACTION => T_BACKGROUND | T_ACTIVITY,
         "workspace_changed" => T_ALL,
         _ => 0,
     }
@@ -212,13 +213,28 @@ impl Server {
     }
 
     fn on_broadcast(&self, payload: &[u8]) {
+        #[derive(serde::Deserialize, Default)]
+        #[serde(default)]
+        struct Args {
+            #[serde(rename = "toolId")]
+            tool_id: String,
+            name: String,
+        }
         #[derive(serde::Deserialize)]
         struct Action {
             #[serde(default)]
             action: String,
+            #[serde(default)]
+            args: Value,
         }
         if let Ok(a) = serde_json::from_slice::<Action>(payload) {
             self.mark_state_topics(flags_of(&a.action));
+            if a.action == FOREGROUND_ACTION
+                && let Ok(fg) = serde_json::from_value::<Args>(a.args)
+                && otter_shared_agentadapter::get(&fg.name).is_err()
+            {
+                self.watch_left_card(&fg.tool_id);
+            }
         }
     }
 
@@ -294,10 +310,9 @@ impl Server {
         Some(match name {
             "attention" => self
                 .attention()
-                .attention_ids()
-                .unwrap_or_default()
+                .attention_reasons()
                 .into_iter()
-                .map(|id| (id, Value::Bool(true)))
+                .map(|(id, reason)| (id, Value::String(reason)))
                 .collect(),
             "activity" => {
                 let mut m: Map = self

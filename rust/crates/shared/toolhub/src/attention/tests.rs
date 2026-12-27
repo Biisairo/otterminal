@@ -129,3 +129,20 @@ fn still_working() {
     assert!(!activity_still_working(Some(&a), ATTN_WORKING_STALE));
     assert!(!activity_still_working(None, 0));
 }
+
+#[test]
+fn signal_text_reads_each_sequence() {
+    for (seq, want) in [
+        ("\x1b]9;hello\x07", "hello"),
+        ("\x1b]777;notify;제목;본문\x1b\\", "제목 — 본문"),
+        ("\x1b]777;notify;제목\x07", "제목"),
+        ("\x1b]99;i=1:d=0;배포 끝\x07", "배포 끝"),
+        ("앞\x1b]0;title\x07\x1b]9; 둘\t째 \x07", "둘째"),
+        ("\x1b]9;\x07", ""),
+        ("\x07", ""),
+    ] {
+        assert_eq!(attention_signal_text(seq.as_bytes()), want, "{seq:?}");
+    }
+    let long = format!("\x1b]9;{}\x07", "가".repeat(200));
+    assert_eq!(attention_signal_text(long.as_bytes()).chars().count(), 80);
+}

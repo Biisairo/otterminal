@@ -190,8 +190,9 @@ class GitRemote {
     const repo=this.panel.repo||'';
     await GitDialog.confirm({
       action:GIT_ACT_FORCE_PUSH,title:GIT_FORCE_PUSH_TITLE,targets:[target],
-      hint:{note:GIT_FORCE_PUSH_NOTE,
-        command:'git -C '+gitShQuote(repo)+' rev-parse '+(target||'HEAD')},
+      hint:{note:GIT_FORCE_PUSH_NOTE},
+      load:async()=>({hint:this._overwritten(repo,await gitFetch(GIT_API.pushHead,
+        {repo,remote:b.remote||'',branch:b.branch||''}))}),
       run:async()=>{
         // `--force` 는 서버도 confirm 을 요구한다 — 확인을 거쳤음을 함께 보낸다.
         const res=await this.run('push',Object.assign({},b,{force,confirm:true}));
@@ -200,6 +201,17 @@ class GitRemote {
           stderrTail:(res.data&&res.data.message)||''};
       },
     });
+  }
+
+  _overwritten(repo,res){
+    if(!res.ok) return {note:t('git.force_push_unread')+' '+GIT_FORCE_PUSH_NOTE};
+    const {remote,branch,oid,lost}=res.data;
+    if(!oid) return {note:t('git.force_push_absent')};
+    const at='git -C '+gitShQuote(repo)+' ';
+    const back=at+'push --force '+gitShQuote(remote)+' '+gitShQuote(oid+':refs/heads/'+branch);
+    if(lost==null) return {note:t('git.force_push_unknown',{oid:oid.slice(0,GIT_COMMIT_ABBREV)})+' '+GIT_FORCE_PUSH_NOTE,
+      command:at+'fetch '+gitShQuote(remote)+' '+gitShQuote(branch)+'\n'+back};
+    return {note:tn('git.force_push_lost',lost)+' '+t('git.force_push_restore'),command:back};
   }
 
   /**
@@ -325,7 +337,7 @@ class GitRemote {
     // §6.3: 충돌로 멈춘 잡은 실패로 끝나되 쓰기 이후 status 가 진행 중 작업을
     // 말한다 — "충돌 — 해결 후 계속" 이고 출구는 Changes 의 진행 중 노트다.
     const rs=jb.result&&jb.result.status;
-    if((jb.exitCode||jb.err)&&rs&&rs.operation&&rs.operation.kind){
+    if((jb.exitCode||jb.err)&&rs&&(rs.conflicts||[]).length){
       this._conflict=true;
       this.panel.views.expandGroup('conflicts');
     }
@@ -381,7 +393,8 @@ class GitRemote {
 
   // 관측이 하나 올 때마다 `GitPanel._applyStatus` 가 부른다 (FR-RPT-8). 화면을
   // 그리는지와 무관하게 판정이 돌아야 한다.
-  notifyStatus(){
+  notifyStatus(settled){
+    if(this._conflict&&settled) this.dismiss();
     if(this._pending) this._checkConflict();
   }
 

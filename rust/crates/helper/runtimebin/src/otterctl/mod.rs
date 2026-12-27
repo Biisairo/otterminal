@@ -20,11 +20,11 @@ pub(crate) mod whoami;
 
 use serde_json::{Map, Value};
 
-use crate::argparse::{ArgError, ArgSpec, atoi, is_help_arg, unknown_arg};
+use crate::argparse::{ArgError, ArgSpec, atoi, is_help_arg, needs_value, unknown_arg};
 use crate::ctx::{Ctx, errf, outf};
-use crate::helptext::OTTERCTL_HELP;
+use crate::helptext::{OTTERCTL_HELP, layout_help};
 use crate::http::self_tool_id;
-use order::{set_positive_int, set_uuid};
+use order::{set_name, set_positive_int, set_uuid};
 use post::otterctl_post;
 use rename::{RenameWant, otterctl_rename_confirmed};
 
@@ -100,62 +100,64 @@ pub(crate) fn run_otterctl(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         return 0;
     };
     let rest = &args[1..];
-    let c = command(cmd);
-    if let Some(Command::Raw(f)) = c {
-        return f(ctx, cmd, rest);
-    }
     // NFR-ORD-1: 도움말을 청한 레이아웃 명령은 서버에 아무것도 보내지 않는다.
-    if rest.iter().any(|a| is_help_arg(a)) {
-        outf!(ctx, "{OTTERCTL_HELP}");
-        return 0;
-    }
-    let mut parsed = match parse_otterctl_flags(rest) {
-        Ok(p) => p,
-        Err(e) => {
-            errf!(ctx, "{e}\n");
-            return 2;
+    let help = rest.iter().any(|a| is_help_arg(a));
+    let Some(c) = command(cmd) else {
+        if help {
+            outf!(ctx, "{OTTERCTL_HELP}");
+            return 0;
         }
-    };
-    if let Some(Command::Flagged(f)) = c {
-        return f(ctx, cmd, &mut parsed);
-    }
-    // FR-M9-4: 두 플래그는 닫기의 것이다.
-    if parsed.force || parsed.background {
-        errf!(
-            ctx,
-            "--force·--background 는 close-tab·close-window 에만 쓴다 ({cmd})\n"
-        );
-        return 2;
-    }
-    let Some(Command::Action(action)) = c else {
-        errf!(ctx, "unknown command: {cmd}\n");
+        errf!(ctx, "모르는 명령: {cmd}\n");
         errf!(ctx, "{OTTERCTL_HELP}");
         return 2;
     };
+    if let Command::Raw(f) = c {
+        return f(ctx, cmd, rest);
+    }
+    if help {
+        outf!(ctx, "{}", layout_help(cmd));
+        return 0;
+    }
+    let mut parsed = match parse_layout_flags(cmd, rest) {
+        Ok(p) => p,
+        Err(e) => {
+            errf!(ctx, "{cmd}: {e}\n");
+            return 2;
+        }
+    };
+    let action = match c {
+        Command::Flagged(f) => return f(ctx, cmd, &mut parsed),
+        Command::Raw(f) => return f(ctx, cmd, rest),
+        Command::Action(a) => a,
+    };
+    if refuse_positional(ctx, cmd, &parsed) {
+        return 2;
+    }
     // FR-WBR-22: 새 창은 누가 열었든 홈에서 뜬다 — 호출자의 도구를 싣지 않는다.
     let args = parsed.build_args();
     otterctl_post(ctx, action, Value::Object(args))
 }
 
+fn refuse_positional(ctx: &mut Ctx<'_>, cmd: &str, parsed: &OtterctlParsed) -> bool {
+    let extra = !parsed.positional.is_empty();
+    if extra {
+        errf!(ctx, "{cmd}: 받지 않는 인자다: {}\n", parsed.positional);
+    }
+    extra
+}
+
 fn run_otterctl_split(ctx: &mut Ctx<'_>, cmd: &str, parsed: &mut OtterctlParsed) -> i32 {
     let action = if cmd == "split-v" { "splitV" } else { "splitH" };
     if !parsed.positional.is_empty() {
-        let n = match atoi(&parsed.positional) {
-            Some(n) if n >= 0 => n,
-            _ => {
-                errf!(
-                    ctx,
-                    "split count must be a positive integer: {}\n",
-                    parsed.positional
-                );
-                return 2;
-            }
-        };
-        if n < 2 {
-            errf!(ctx, "split count must be >= 2\n");
+        parsed.count = atoi(&parsed.positional).filter(|n| *n >= 2);
+        if parsed.count.is_none() {
+            errf!(
+                ctx,
+                "{cmd}: 나눌 칸 수는 2 이상의 정수다: {}\n",
+                parsed.positional
+            );
             return 2;
         }
-        parsed.count = Some(n);
     }
     otterctl_post(ctx, action, Value::Object(parsed.build_args()))
 }
@@ -168,6 +170,9 @@ fn run_otterctl_close(ctx: &mut Ctx<'_>, cmd: &str, parsed: &mut OtterctlParsed)
             ctx,
             "--force 와 --background 는 함께 쓸 수 없다 (닫기의 답은 하나다)\n"
         );
+        return 2;
+    }
+    if refuse_positional(ctx, cmd, parsed) {
         return 2;
     }
     let mut args = parsed.build_args();
@@ -216,13 +221,6 @@ fn run_otterctl_rename(ctx: &mut Ctx<'_>, cmd: &str, parsed: &mut OtterctlParsed
     }
     // FR-TAN-22: --auto 는 이름의 출처를 되돌린다. 이름과 함께 오면 거부한다.
     if parsed.auto {
-        if cmd != "rename-tab" {
-            errf!(
-                ctx,
-                "--auto 는 rename-tab 에만 쓴다 (창 이름에는 출처가 없다)\n"
-            );
-            return 2;
-        }
         if !parsed.name.is_empty() {
             errf!(ctx, "--auto 와 이름은 함께 쓸 수 없다\n");
             return 2;
@@ -238,7 +236,7 @@ fn run_otterctl_rename(ctx: &mut Ctx<'_>, cmd: &str, parsed: &mut OtterctlParsed
         };
         return otterctl_rename_confirmed(ctx, action, parsed.build_args(), want);
     }
-    if parsed.location.is_empty() || parsed.name.is_empty() {
+    if parsed.location.is_empty() || parsed.name.trim().is_empty() {
         errf!(
             ctx,
             "usage: otterctl {cmd} --at <uuid> <name>  (또는 --name <name>)\n"
@@ -273,6 +271,7 @@ pub(crate) struct OtterctlParsed {
     pub group: String,
     pub after: String,
     pub index: Option<i64>,
+    given: Vec<String>,
 }
 
 impl OtterctlParsed {
@@ -307,6 +306,37 @@ impl OtterctlParsed {
     }
 }
 
+fn flag_owners(flag: &str) -> &'static [&'static str] {
+    match flag {
+        "--cwd" | "--sandbox" | "--workdir" | "--group" => &["new-window"],
+        "--after" | "--index" => &["new-tab"],
+        "--auto" => &["rename-tab"],
+        "--force" | "--background" => &["close-tab", "close-window"],
+        "--name" => &[
+            "new-window",
+            "new-tab",
+            "rename-tab",
+            "rename-window",
+            "open-editor",
+        ],
+        _ => &[],
+    }
+}
+
+pub(crate) fn parse_layout_flags(cmd: &str, args: &[String]) -> Result<OtterctlParsed, String> {
+    let p = parse_otterctl_flags(args)?;
+    for flag in &p.given {
+        let owners = flag_owners(flag);
+        if !owners.is_empty() && !owners.contains(&cmd) {
+            return Err(format!("{flag} 는 {} 에만 쓴다", owners.join("·")));
+        }
+    }
+    if cmd == "new-window" && !p.location.is_empty() {
+        return Err("--at 은 받지 않는다 — 새 창에는 기준 탭이 없다".to_owned());
+    }
+    Ok(p)
+}
+
 pub(crate) fn parse_otterctl_flags(args: &[String]) -> Result<OtterctlParsed, String> {
     let mut p = OtterctlParsed::default();
     let mut positional = Vec::new();
@@ -330,9 +360,10 @@ pub(crate) fn parse_otterctl_flags(args: &[String]) -> Result<OtterctlParsed, St
     };
     let parsed = spec.parse(args, &mut positional, &mut |k, v| {
         let v = v.unwrap_or_default();
+        p.given.push(k.to_owned());
         match k {
             "--at" | "-l" => p.location = v.to_owned(),
-            "--name" => p.name = v.to_owned(),
+            "--name" => p.name = set_name(v)?,
             "--sandbox" => p.sandbox = v.to_owned(),
             "--workdir" => p.workdir = v.to_owned(),
             "--cwd" => p.cwd = v.to_owned(),
@@ -347,8 +378,9 @@ pub(crate) fn parse_otterctl_flags(args: &[String]) -> Result<OtterctlParsed, St
         Ok(())
     });
     match parsed {
-        Err(ArgError::NeedsValue(a)) => return Err(format!("flag {a} requires value")),
-        Err(ArgError::Unknown(a) | ArgError::Invalid(a, _)) => return Err(unknown_arg(&a)),
+        Err(ArgError::NeedsValue(a)) => return Err(needs_value(&a)),
+        Err(ArgError::Unknown(a)) => return Err(unknown_arg(&a)),
+        Err(ArgError::Invalid(_, why)) => return Err(why),
         Ok(_) => {}
     }
     p.positional = positional.join(" ");

@@ -1,7 +1,7 @@
 use super::*;
 use crate::fetch::Fetch;
 use crate::install::{INSTALL_WAIT_DELAY, OUTPUT_TAIL};
-use crate::locate::{cache_dir, is_executable, managed_exe, plugin_dir, runtime_dir};
+use crate::locate::{Missing, cache_dir, is_executable, managed_exe, plugin_dir, runtime_dir};
 use crate::manifest::{Target, current_target};
 use crate::service::Service;
 
@@ -18,6 +18,13 @@ fn installer(root: &str, rec: Recorder, on_path: &[(&str, &str)]) -> (Arc<Record
 
 fn bg() -> Ctx {
     Ctx::background()
+}
+
+fn why(kind: &str, name: &str) -> Option<Missing> {
+    Some(Missing {
+        kind: kind.to_owned(),
+        name: name.to_owned(),
+    })
 }
 
 #[tokio::test]
@@ -56,7 +63,62 @@ async fn toolchain_without_tool() {
         out.reason,
         "go 가 이 기계에 없어 gopls 를 받을 수 없습니다 — go 를 먼저 설치하세요"
     );
+    assert_eq!(out.failure, why("tool", "go"));
     assert!(rec.calls().is_empty(), "도구 없이 무언가를 실행했다");
+}
+
+#[tokio::test]
+async fn failure_names_its_kind() {
+    let (_d, root) = tmp();
+    let broken = || Recorder::with(|_| Some("exit 1".to_owned()));
+    let host = [("node", "/usr/bin/node"), ("npm", "/usr/bin/npm")];
+
+    let (_, i) = installer(&root, broken(), &[("go", "/usr/bin/go")]);
+    let out = i.install(&bg(), &must_parse(GO_PACK), &[]).await;
+    assert_eq!(out.failure, why("build", "go"));
+
+    let npm = must_parse(NPM_PACK);
+    let (_, i) = installer(&root, broken(), &host);
+    let out = i.install(&bg(), &npm, &[]).await;
+    assert_eq!(out.failure, why("download", &npm.id));
+
+    let (_, i) = installer(&root, Recorder::default(), &host[..1]);
+    let out = i.install(&bg(), &npm, &[]).await;
+    assert_eq!(out.failure, why("tool", "npm"));
+
+    let (_, i) = installer(&root, Recorder::default(), &[]);
+    let out = i.install(&bg(), &npm, &[]).await;
+    assert_eq!(out.failure, why("runtime", "node"));
+
+    if !current_target().is_empty() {
+        let mut thing = archive_pack(b"x", 0);
+        let out = i.install(&bg(), &thing, &[]).await;
+        assert_eq!(out.failure, why("download", "thing"));
+        thing.source.targets.clear();
+        let out = i.install(&bg(), &thing, &[]).await;
+        assert_eq!(out.failure, why("target", &current_target()));
+    }
+
+    let mut odd = must_parse(GO_PACK);
+    odd.source.kind = "odd".to_owned();
+    let out = i.install(&bg(), &odd, &[]).await;
+    assert_eq!(out.failure, why("declaration", &odd.id));
+
+    let (_, i) = installer("", Recorder::default(), &[]);
+    let out = i.install(&bg(), &npm, &[]).await;
+    assert_eq!(out.failure, why("unavailable", ""));
+}
+
+#[tokio::test]
+async fn success_has_no_failure() {
+    let (_d, root) = tmp();
+    let m = must_parse(GO_PACK);
+    let (_, i) = installer(
+        &root,
+        placing(managed_exe(&root, &m, &m.servers[0])),
+        &[("go", "/usr/bin/go")],
+    );
+    assert_eq!(i.install(&bg(), &m, &[]).await.failure, None);
 }
 
 #[tokio::test]
@@ -93,6 +155,7 @@ async fn success_requires_the_exe() {
     let out = i.install(&bg(), &must_parse(GO_PACK), &[]).await;
     assert!(!out.ok);
     assert_eq!(out.reason, "gopls 는 끝났는데 gopls 가 놓이지 않았습니다");
+    assert_eq!(out.failure, why("incomplete", "gopls"));
     assert_eq!(out.detail, "완료");
 }
 
@@ -387,6 +450,7 @@ async fn timeout_reason_uses_go_duration() {
         out.reason,
         "gopls 조달이 30ms 안에 끝나지 않아 중단했습니다"
     );
+    assert_eq!(out.failure, why("timeout", "gopls"));
 }
 
 #[tokio::test]
@@ -399,10 +463,9 @@ async fn service_install_rejects_unknown_and_duplicate() {
         Arc::new(failing_fetch("x")),
         Arc::new(Recorder::default()),
     );
-    assert_eq!(
-        svc.install(&bg(), "nope").await.reason,
-        r#""nope" 는 아는 플러그인이 아닙니다"#
-    );
+    let out = svc.install(&bg(), "nope").await;
+    assert_eq!(out.reason, r#""nope" 는 아는 플러그인이 아닙니다"#);
+    assert_eq!(out.failure, why("declaration", "nope"));
     let out = svc.install(&bg(), "gopls").await;
     assert!(out.reason.starts_with("go 가 이 기계에 없어"), "{out:?}");
     let (sts, _) = svc.status(&HashMap::new());

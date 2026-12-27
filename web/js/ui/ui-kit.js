@@ -185,6 +185,7 @@ const UIKit = {
    *   horizontal     탭 줄이면 ←→, 목록이면 ↑↓
    *   activate(el)   Enter/Space. **클릭과 같은 일**이어야 한다 (D-A11Y-12).
    *                  없으면 그 키를 흘린다 — `<button>` 은 스스로 눌린다
+   *   rename(el)     F2. 없으면 무시
    *   remove(el)     Delete/Backspace. `×` 가 하는 일이다 (D-A11Y-10). 없으면 무시
    *   keepTabStops   `tabindex` 를 옮기지 않는다 (D-A11Y-13). 항목이 **각각**
    *                  탭 정지점으로 남아야 하는 자리 — 대화상자의 액션 버튼이다.
@@ -198,6 +199,7 @@ const UIKit = {
     container.classList.add('kb-nav');
     const onKey = (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.target.closest && e.target.closest('button,a[href]') && !spec.items().includes(e.target)) return;
       // 인라인 입력(이름 변경)의 키는 그 입력의 것이다 — `Enter` 가 확정이 아니라
       // 활성화가 되고 `Backspace` 가 글자가 아니라 **행을 지운다** (FR-EXR-55 와
       // 같은 규약; 실측으로 `V-TAN-6` 이 이렇게 빨개졌다).
@@ -205,6 +207,7 @@ const UIKit = {
       const items = spec.items();
       const cur = items.find((it) => it === e.target || it.contains(e.target));
       if (!cur) return;
+      if (UIKit.isMenuKey(e)) { e.preventDefault(); e.stopPropagation(); UIKit.menuAt(cur); return }
       const i = items.indexOf(cur);
       const [prev, next] = spec.horizontal ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
       let to = null;
@@ -221,6 +224,9 @@ const UIKit = {
         case 'Delete': case 'Backspace':
           if (!spec.remove) return;
           e.preventDefault(); spec.remove(cur); return;
+        case 'F2':
+          if (!spec.rename) return;
+          e.preventDefault(); spec.rename(cur); return;
         default: return;
       }
       e.preventDefault();
@@ -229,6 +235,13 @@ const UIKit = {
     container.addEventListener('keydown', onKey);
     // FR-FEB-3: 리스너를 떼는 함수를 돌려준다.
     return () => container.removeEventListener('keydown', onKey);
+  },
+
+  isMenuKey(e) { return e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey) },
+
+  menuAt(el) {
+    const b = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.left, clientY: b.bottom }));
   },
 
   /**

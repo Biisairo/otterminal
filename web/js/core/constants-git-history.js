@@ -12,7 +12,7 @@
 // 측정 비용이 스크롤을 먹는다. 값은 목록의 CSS 변수로 실려 CSS 와 JS 가 같은
 // 숫자를 딛는다.
 const GIT_HIST_ROW_H=30;   // = --git-row-min (FR-GIT-226). CSS 와 어긋나면 가상 스크롤이 틀어진다
-const GIT_HIST_ROW_H_MOBILE=34; // 손가락으로 짚을 수 있는 높이
+const GIT_HIST_ROW_H_MOBILE=44; // 손가락으로 짚을 수 있는 높이
 const GIT_HIST_OVERSCAN=6;      // 화면 위·아래로 더 그리는 여유 행
 // 인라인 상세(FR-GIT-135)의 높이. **펼침은 한 번에 하나만** 허용하므로 오프셋
 // 계산은 행 하나의 예외만 알면 된다 — 여러 개를 허용하면 가변 높이 문제가
@@ -62,8 +62,8 @@ const GIT_HIST_ORDERS=[
 // 필터 (FR-GIT-130). 가능한 것을 git 옵션으로 내려보낸다 — 키는 질의 인자 이름이다.
 const GIT_HIST_FILTERS=[
   {key:'author',label:t('git.hist_f_author')},
-  {key:'since', label:t('git.hist_f_since')},
-  {key:'until', label:t('git.hist_f_until')},
+  {key:'since', label:t('git.hist_f_since'),date:'00:00:00'},
+  {key:'until', label:t('git.hist_f_until'),date:'23:59:59'},
   {key:'path',  label:t('git.hist_f_path')},
 ];
 const GIT_HIST_APPLY=t('git.act.hist_apply');
@@ -184,6 +184,6 @@ const GIT_DIFF_REV_ABBREV=8;
 const GIT_DIFF_REV_RANGE='..';
 
 // FR-GIT-144: detached 가 됨을 사전 경고한다. 파괴적이 아니므로 1단계 확인이다 —
-// dirty 면 그 뒤에 묶음 N 의 3선택이 이어진다 (FR-GIT-157, O14).
+// dirty 면 그 뒤에 묶음 N 의 선택이 이어진다 (FR-GIT-157, O14).
 const GIT_CHECKOUT_DETACHED_ACT='checkout_detached';
 const GIT_CHECKOUT_DETACHED_TITLE=t('git.checkout_detached_title');

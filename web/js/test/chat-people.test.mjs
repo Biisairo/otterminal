@@ -7,7 +7,7 @@ import { load } from './harness.mjs';
  * ISSUE_TREE_CHAT_SRS FR-CUX-11·12 — 방 머리 셋째 줄과 참가자 목록 (TC-ITH-8 단위).
  */
 function ctx() {
-  return load(['core/i18n.js', 'i18n/ko.js', 'i18n/chat.ko.js', 'core/constants.js', 'core/constants-chat.js',
+  return load(['core/i18n.js', 'i18n/ko.js', 'i18n/chat.ko.js', 'core/constants.js', 'core/constants-chat.js', 'core/agent-text.js',
     'core/chat-store.js', 'core/chat-log.js'], {});
 }
 
@@ -26,6 +26,16 @@ test('TC-ITH-8 참가자는 노드별로 묶이고 내 노드가 먼저, 묶음 
   assert.deepEqual([...g.map((x) => x.name)], ['mac', 'linux']);
   assert.deepEqual([...g[0].people.map((p) => p.id)], ['A-me', 'A-a', 'A-b']);
   assert.deepEqual([...g[1].people.map((p) => p.id)], ['B-u', 'B-x']);
+});
+
+test('FR-UQF-199 서버가 노드를 지문 앞 12자로 주어도 내 노드가 먼저다', () => {
+  const c = ctx();
+  const mine = 'f'.repeat(64), far = '0'.repeat(64);
+  const p = (fp, label, kind) => ({ id: fp + '-' + label, label, kind, node: fp.slice(0, 12) });
+  const list = [p(far, 'alpha/User', 'user'), p(far, 'alpha/api', 'agent'), p(mine, 'zeta/api', 'agent'), p(mine, 'zeta/User', 'user')];
+  const g = c.chatPeopleGroups(list, mine + '-zeta/User');
+  assert.deepEqual([...g.map((x) => x.name)], ['zeta', 'alpha']);
+  assert.deepEqual([...g.map((x) => x.people.length)], [2, 2]);
 });
 
 test('TC-ITH-8 행의 부제는 종류 · 상태 · 알림 단계다', () => {

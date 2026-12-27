@@ -20,6 +20,7 @@ const A_NODE_OFFSET = 3200;
 // 아무도 듣지 않는 포트 — 끊기 알림이 곧바로 거부되게 한다 (RUST_DEFECT_FIX_SRS 10.7c). 종전의 127.0.0.2 는
 // 판마다 달랐다: macOS 는 3초 시한까지 매달리고 linux 는 곧바로 거부한다.
 const CLOSED_OFFSET = 3300;
+const MOVED_OFFSET = 50;
 
 /** 그 포트에 붙으면 곧바로 거부되는가. */
 function refused(port: number) {
@@ -128,7 +129,7 @@ test.describe.serial('설정 ▸ Edges', () => {
     await expect(page.locator('#eg-edges .sbx-status')).toHaveCount(1);
   });
 
-  // FR-EPR-4·5·32: 붙여 넣기 한 번으로 간선이 생기고 "맺었습니다" 알림이 남는다.
+  // FR-EPR-4·5·32: 붙여 넣기 한 번으로 간선이 생기고 "맺었습니다" 알림이 뜬다.
   test('초대를 만들고 상대가 붙여 넣으면 바로 간선이 생긴다', async ({ page }) => {
     await waitForInit(page);
     await openEdgesTab(page);
@@ -145,6 +146,18 @@ test.describe.serial('설정 ▸ Edges', () => {
     await expect(peer.locator('.eg-who')).toContainText('127.0.0.1');
     // 코드는 쓰였다 — 살아 있는 초대가 없으니 코드도 거둔다.
     await expect(page.locator('#eg-inv-box')).toBeHidden();
+  });
+
+  test('FR-UQF-202 같은 간선의 알림은 하나만 보이고 저절로 사라진다', async ({ page, otterServer }) => {
+    await waitForInit(page);
+    await pairViaApi(otterServer.baseURL);
+    const toast = page.locator('.toast', { hasText: 'node-a' });
+    await expect(toast).toHaveCount(1);
+    const first = (await toast.elementHandle())!;
+    await pairViaApi(otterServer.baseURL);
+    await expect.poll(() => first.evaluate((el) => el.isConnected)).toBe(false);
+    await expect(toast).toHaveCount(1);
+    await expect(toast).toHaveCount(0, { timeout: 15_000 });
   });
 
   // FR-EPR-20·23: 상대가 끊으면 이쪽에서도 사라지고 알림이 뜬다.
@@ -217,5 +230,83 @@ test.describe.serial('설정 ▸ Edges', () => {
     await expect(page.locator('.toast.ok', { hasText: 'node-a' })).toBeVisible();
     await expect(page.locator(`#eg-edges .eg-item[data-fp="${aFp}"] .eg-notify`)).toBeVisible();
     await expect(page.locator('#eg-invites .sbx-status')).toHaveCount(1);
+  });
+
+  test('FR-UQF-190 초대와 맺기의 실패는 다음에 할 일을 말하고 원문을 내지 않는다', async ({ page, otterServer }) => {
+    const b = await pwRequest.newContext({ baseURL: otterServer.baseURL });
+    const node = { enabled: true, port: otterServer.port + B_NODE_OFFSET, bind: '127.0.0.1', name: 'node-b', advertise: '127.0.0.1' };
+    try {
+      expect((await b.put('/api/edges/node', { data: { ...node, advertise: '' } })).status()).toBe(200);
+      await waitForInit(page);
+      await openEdgesTab(page);
+      await expect(page.locator('#eg-port-state')).toContainText('127.0.0.1');
+      let asked = 0;
+      page.on('request', (r) => { if (r.url().endsWith('/api/edges/invite')) asked++ });
+      await page.click('#eg-inv-make');
+      await expect(page.locator('#eg-inv-status')).toHaveText('상대가 접속할 이 기기의 주소를 넣으세요.');
+      await expect(page.locator('#eg-inv-addr')).toBeFocused();
+      expect(asked).toBe(0);
+      await page.locator('#eg-inv-addr').fill('127.0.0.1');
+      await makeInvite(page);
+
+      const inv = await a.post('/api/edges/invite', { data: {} });
+      const raw = JSON.parse(Buffer.from((await inv.json()).code.slice('dmedge1:'.length), 'base64url').toString());
+      const portKey = Object.keys(raw).find((k) => raw[k] === otterServer.port + A_NODE_OFFSET)!;
+      raw[portKey] = otterServer.port + CLOSED_OFFSET;
+      await page.locator('#eg-add-code').fill('dmedge1:' + Buffer.from(JSON.stringify(raw)).toString('base64url'));
+      await page.click('#eg-add');
+      const st = page.locator('#eg-add-status');
+      await expect(st).toContainText('상대 노드에 닿지 못했습니다');
+      await expect(st).not.toContainText(/https?:|Post|refused|tcp/);
+      expect(await page.evaluate(() => (window as any).__otterminalErrors.items().some((x: any) => x.kind === 'edge'))).toBe(true);
+    } finally {
+      expect((await b.put('/api/edges/node', { data: node })).status()).toBe(200);
+      await b.dispose();
+    }
+  });
+
+  test('FR-UQF-181·185 노드 포트의 상태가 켜기·끄기·번호 바꾸기·실패를 바로 따라가고, 바꾼 포트로 간선이 맺어진다', async ({ page, otterServer }) => {
+    const b = await pwRequest.newContext({ baseURL: otterServer.baseURL });
+    const port = otterServer.port + B_NODE_OFFSET;
+    const node = { enabled: true, port, bind: '127.0.0.1', name: 'node-b', advertise: '127.0.0.1' };
+    const state = page.locator('#eg-port-state');
+    const set = async (on: boolean, n: number) => {
+      await page.locator('#eg-enabled').setChecked(on);
+      await page.locator('#eg-port').fill(String(n));
+      await page.click('#eg-save');
+      await expect(page.locator('#eg-node-status')).toHaveText('저장했습니다');
+    };
+    try {
+      await waitForInit(page);
+      await openEdgesTab(page);
+      for (let i = 0; i < 2; i++) {
+        await set(false, port);
+        await expect(state).toHaveText('꺼짐');
+        await set(true, port);
+        await expect(state).toHaveText('열림 127.0.0.1:' + port);
+      }
+      await set(true, port + MOVED_OFFSET);
+      await expect(state).toHaveText('열림 127.0.0.1:' + (port + MOVED_OFFSET));
+      await a.post('/api/edges/remove', { data: { fp: (await (await b.get('/api/edges')).json()).node.fingerprint } });
+      await aAdds(await makeInvite(page));
+      await expect(page.locator(`#eg-edges .eg-item[data-fp="${aFp}"]`)).toBeVisible();
+      await set(true, otterServer.port);
+      await expect(state).toHaveText('열지 못함 — 다른 프로그램이 이 포트를 쓰고 있습니다');
+      await expect(state).toHaveAttribute('title', /listen tcp/);
+    } finally {
+      expect((await b.put('/api/edges/node', { data: node })).status()).toBe(200);
+      await b.dispose();
+    }
+  });
+
+  test('FR-UQF-195 내 초대 코드로는 맺을 수 없고 초대는 남는다', async ({ page }) => {
+    await waitForInit(page);
+    await openEdgesTab(page);
+    const code = await makeInvite(page);
+    await page.locator('#eg-add-code').fill(code);
+    await page.click('#eg-add');
+    await expect(page.locator('#eg-add-status')).toHaveText('이 기기가 만든 초대 코드입니다. 다른 기기에서 넣으세요.');
+    await expect(page.locator('#eg-inv-code')).toHaveValue(code);
+    await aAdds(code);
   });
 });

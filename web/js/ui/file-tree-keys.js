@@ -31,6 +31,11 @@ class FileTreeKeys {
     // 된다 — 그 자리가 루트라는 뜻이다 (FR-EXR-5).
     const pick=p&&p!==this.tree.root?p:'';
     const take=()=>{e.preventDefault();e.stopPropagation()};
+    if(UIKit.isMenuKey(e)){
+      take();
+      UIKit.menuAt([...this.tree.list.querySelectorAll('.ed-row')].find(r=>pick&&r.dataset.path===pick)||this.tree.list);
+      return;
+    }
     if(e.metaKey||e.ctrlKey){
       if(e.altKey||e.shiftKey) return;
       // UX_BATCH12 FR-EXK-2·6: 복사·잘라내기는 선택 전체다. 루트만 고르면 대상이 없다.
@@ -53,6 +58,9 @@ class FileTreeKeys {
       }
       return;
     }
+    if(e.shiftKey&&!e.altKey&&(e.code==='ArrowDown'||e.code==='ArrowUp')){
+      take(); this.tree.selector._selExtend(e.code==='ArrowDown'?1:-1); return;
+    }
     if(e.altKey||e.shiftKey) return;
     const kind=pick?this.tree.painter._kindOf(pick):'';
     switch(e.code){
@@ -72,11 +80,19 @@ class FileTreeKeys {
       case 'ArrowDown': take(); this.tree.selector._moveSel(1); return;
       case 'ArrowUp': take(); this.tree.selector._moveSel(-1); return;
       case 'ArrowRight':
-        if(kind!=='dir'||this.tree._open.has(pick)) return;
-        take(); this.tree.selector.toggle(pick); return;
+        if(kind!=='dir') return;
+        take();
+        if(this.tree._open.has(pick)) this.tree.selector._selChild(pick);
+        else this.tree.selector.toggle(pick);
+        return;
       case 'ArrowLeft':
-        if(kind!=='dir'||!this.tree._open.has(pick)) return;
-        take(); this.tree.selector.toggle(pick); return;
+        if(!pick) return;
+        take();
+        if(kind==='dir'&&this.tree._open.has(pick)) this.tree.selector.toggle(pick);
+        else this.tree.selector._selParent(pick);
+        return;
+      case 'Home': take(); this.tree.selector._selEdge(false); return;
+      case 'End': take(); this.tree.selector._selEdge(true); return;
       case 'Enter':
         if(!pick) return;
         take();
@@ -84,7 +100,11 @@ class FileTreeKeys {
         // 않았을 수 있으므로 `edPinTabFor` 가 아니라 여는 자리를 부른다.
         if(kind==='dir') this.tree.selector.toggle(pick);
         else if(kind==='file') this.tree.app.editor.file.edOpenFile(pick,{preview:false});
+        else if(kind==='link'){this.tree.painter._clearErr();this.tree.selector._openLink(pick,{preview:false})}
         return;
+      default:
+        if(e.isComposing||e.key.length!==1||e.key===' ') return;
+        if(this.tree.selector._selByLetter(e.key)) take();
     }
   }
 }

@@ -99,8 +99,10 @@ class EditorSection extends Controller {
       ],
       validate:(v,d)=>answer.why(v,d),
       run:async v=>{
-        const ok=await this.edMutate('/add',{path:(v.path||'').trim()});
-        return ok?{ok:true}:{ok:false,reason:EDITOR_ADD_FAIL};
+        const d=await this._edApply('/add',{path:(v.path||'').trim()});
+        if(!d) return {ok:false,reason:EDITOR_ADD_FAIL};
+        this.app.editor.open.edOpenWindow(d.path);
+        return {ok:true};
       },
     });
     const input=document.querySelector('#editor-add-dlg input[data-key="path"]');
@@ -116,7 +118,14 @@ class EditorSection extends Controller {
   // 사라진 디렉터리의 행도 지울 수 있어야 한다.
   async edRemove(path){
     if(!path) return false;
-    return this.edMutate('/remove',{path});
+    const sync=this.app.editor.sync,win=this.app.editor.edWindowFor(path);
+    if(!sync._edWinDirty(win)) return this.edMutate('/remove',{path});
+    const r=await this.app.tool._confirmClose(CLOSE_DIRTY_MSG,{saveBtn:true});
+    if(!r||(r==='save'&&!await sync._edWinSaveDirty(win))) return false;
+    sync._edDropRoot=r==='save'?null:path;
+    const ok=await this.edMutate('/remove',{path});
+    sync._edDropRoot=null;
+    return ok;
   }
 
   // FR-EDT-27: 재정렬은 전체 배열이 아니라 (src, target, before) 델타다 — 그
@@ -136,12 +145,13 @@ class EditorSection extends Controller {
    * 로컬 사본에 반영하고 **그 직후 재조정을 돈다** — 행과 창은 한 상태의 두
    * 표현이므로 목록만 바뀌고 창이 그대로면 화면이 거짓을 말한다.
    */
-  async edMutate(sub,body){
-    if(!this.app.editor.edOn()) return false;
+  async edMutate(sub,body){ return !!await this._edApply(sub,body) }
+
+  async _edApply(sub,body){
+    if(!this.app.editor.edOn()) return null;
     const r=await apiPost(EDITORS_API+sub,body);
-    if(!r.ok) return false;
-    const d=r.data;
-    if(!d) return false;
+    const d=r.ok?r.data:null;
+    if(!d) return null;
     // 응답에는 `home` 이 없다 (FR-EDT-110) — 알고 있는 값을 그대로 쓴다.
     this.app.editor.sync._edPatchList(d.list);
     // FR-EDT-39: 연동으로 핀이 함께 바뀐다. 응답이 실어 준 값을 로컬 사본에도
@@ -149,7 +159,7 @@ class EditorSection extends Controller {
     if(Array.isArray(d.pinned)) this.app.git.sync._gitPinsApply(d.pinned);
     this._edAfterChange();
     if(Array.isArray(d.pinned)&&this.app.git.sync.gitReposRefresh) this.app.git.sync.gitReposRefresh();
-    return true;
+    return d;
   }
 
   async edRefresh(){

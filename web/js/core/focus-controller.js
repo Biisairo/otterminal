@@ -68,6 +68,19 @@ class FocusController extends Controller {
    */
   focusClear(){ this.app.focused=null }
 
+  hold(){
+    if(this.held) return;
+    this.held=true;
+    this._holdOff=()=>this.release();
+    document.addEventListener('mousedown',this._holdOff,true);
+  }
+
+  release(){
+    if(!this.held) return;
+    this.held=false;
+    document.removeEventListener('mousedown',this._holdOff,true);
+  }
+
   // ── 보던 자리 오가기 (M9_SRS FR-M9-24 · D-M9-17) ──────────
 
   /**
@@ -93,6 +106,7 @@ class FocusController extends Controller {
    * 기록을 만들어 앞으로가 영영 서지 않는다.
    */
   _navNote(){
+    this.owner.reportPlace();
     if(this._navMoving) return;
     const p=this._navPlace();
     if(!p||this._navSame(p,this._navCur)) return;
@@ -303,6 +317,7 @@ class FocusController extends Controller {
       // (FR-WSL-10) 포커스 칸 하나만 주장하면 나머지 칸은 dim 인 채로 남는다 —
       // 접수된 "포커스를 다시 가져오지 못한다" 의 절반이 이것이었다.
       this.owner._focusReclaim();
+      this.owner.reportPlace(true);
     });
     // FOCUS_INITIAL_RESTORE_SRS: blur 는 소유권을 놓지 않는다 — 초기 문서(FR-XDF-2·9)
     // 그대로다. 되찾기의 계기는 포커스이고(위), 비는 계기는 구독 끊김뿐이다.

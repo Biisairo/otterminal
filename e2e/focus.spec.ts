@@ -117,7 +117,7 @@ test.describe('Focus movement', () => {
     await page.waitForSelector('.xterm-rows', { timeout: 10000 });
 
     // Open search.
-    await page.keyboard.press('Control+f');
+    await page.keyboard.press('ControlOrMeta+f');
     // 제품은 `[hidden]` **속성**으로 숨긴다 (`tool-search.js` `_searchOpen`).
     // 숨김의 어휘는 하나다 (FR-LAY-30) — 클래스를 재면 영영 맞지 않는다.
     await expect(page.locator('#search-bar')).toBeVisible();

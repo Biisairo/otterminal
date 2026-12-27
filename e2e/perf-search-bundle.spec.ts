@@ -23,7 +23,7 @@ async function typeLine(page: Page, text: string) {
 }
 
 async function find(page: Page, q: string) {
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('ControlOrMeta+f');
   await expect(page.locator('#search-bar')).toBeVisible();
   await page.locator('#search-input').fill(q);
   await page.locator('#search-input').press('Enter');
@@ -42,7 +42,7 @@ test('TC-SRB-1: 부팅은 search 묶음을 받지 않고, Ctrl+F 가 묶음을 �
   await typeLine(page, 'srb1_needle');
 
   // 묶음이 오기 전에는 줄을 열지 않는다 — 열린 줄에서 찾기가 빈손이 되지 않게.
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('ControlOrMeta+f');
   await expect.poll(() => seen.n).toBe(1);
   await expect(page.locator('#search-bar')).toBeHidden();
   release();

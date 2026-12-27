@@ -145,11 +145,11 @@ test('TC-CH3-8: 토픽 항목은 첫 chan:open 에 구독하고 GET 모양 본�
   assert.equal(act.ok, true);
   assert.deepEqual(plain(act.data), { activities: [{ toolId: 't1', state: 'working' }, { toolId: 't2', state: 'idle' }], limits: [{ k: 1 }] });
   assert.equal(act.text, JSON.stringify(act.data));
-  assert.deepEqual(plain((await by.attention).data), { toolIds: ['t1'] });
+  assert.deepEqual(plain((await by.attention).data), { toolIds: ['t1'], reasons: { t1: true } });
   assert.deepEqual(plain((await by.background).data), { background: [{ toolId: 'b1' }] });
   assert.equal(got.length, 3, '활동이 두 번 복원됐다');
 
   chanSubs.get('attention')({ kind: 'delta', ops: [{ op: 'del', id: 't1' }] });
   flush();
-  assert.deepEqual(plain((await got.at(-1)[1]).data), { toolIds: [] });
+  assert.deepEqual(plain((await got.at(-1)[1]).data), { toolIds: [], reasons: {} });
 });

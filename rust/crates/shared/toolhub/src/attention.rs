@@ -15,6 +15,9 @@ pub const ATTN_MAX_CARRY: usize = 512;
 const ATTN_DEFAULT_IDLE_MS: u64 = 0;
 /// 활동 보고 `working` 을 믿어 주는 기한(unix-nanos)이다 (FR-ATF-10·AS-1). 5분.
 pub const ATTN_WORKING_STALE: i64 = 5 * 60 * 1_000_000_000;
+pub const REASON_SIGNALED: &str = "signaled";
+const REASON_TEXT_PREFIX: &str = "text:";
+const SIGNAL_TEXT_MAX: usize = 80;
 
 /// L2 유휴 임계값: `OTTERMINAL_ATTENTION_IDLE_MS` 또는 기본값. 0 은 끄기다.
 pub fn attention_idle_threshold() -> Duration {
@@ -42,6 +45,8 @@ pub struct ActivityState {
     pub updated_at: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interrupt: Option<Interrupt>,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub failed: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +63,8 @@ pub struct ActivitySnap {
     pub updated_at: i64,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub interrupt: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub failed: bool,
 }
 
 /// 에이전트가 일한다고 말했고 그 말이 믿을 만큼 최근인가다 (FR-ATF-10·12). now 는 unix-nanos.
@@ -115,6 +122,50 @@ pub fn detect_attention_signal(
         }
     }
     (false, None)
+}
+
+pub fn attention_signal_reason(b: &[u8]) -> String {
+    let text = attention_signal_text(b);
+    if text.is_empty() {
+        REASON_SIGNALED.to_owned()
+    } else {
+        format!("{REASON_TEXT_PREFIX}{text}")
+    }
+}
+
+fn attention_signal_text(b: &[u8]) -> String {
+    let mut i = 0;
+    while let Some(e) = index_byte(&b[i..], 0x1b).map(|k| i + k) {
+        if b.get(e + 1) != Some(&b']') {
+            i = e + 1;
+            continue;
+        }
+        let Some((end, term_len)) = find_osc_terminator(b, e + 2) else {
+            break;
+        };
+        let body = &b[e + 2..end];
+        if is_attention_osc(body) {
+            return osc_text(&String::from_utf8_lossy(body));
+        }
+        i = end + term_len;
+    }
+    String::new()
+}
+
+fn osc_text(body: &str) -> String {
+    let (id, rest) = body.split_once(';').unwrap_or((body, ""));
+    let text = match id {
+        "9" => rest.to_owned(),
+        "99" => rest.split_once(';').map_or("", |(_, text)| text).to_owned(),
+        _ => rest
+            .splitn(3, ';')
+            .skip(1)
+            .filter(|s| !s.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join(" — "),
+    };
+    let clean: String = text.chars().filter(|c| !c.is_control()).collect();
+    clean.trim().chars().take(SIGNAL_TEXT_MAX).collect()
 }
 
 /// 셸 훅의 cwd 보고(`ESC ] 777 ; Cwd ; <경로>`, BEL 또는 ST)를 읽는다. 마지막 것이 이긴다. 없으면 "".

@@ -95,6 +95,29 @@ test('TC-FR3-3: 편집기가 켜져 있으면 병합의 루트 판정은 지금 
   assert.equal(h.args.merge.want('/gone'), false);
 });
 
+function twins(names, auto, seen = []) {
+  const ctx = syncCtx();
+  const h = host(ctx, { merge: 1 });
+  for (const id of seen) h.seenBefore.windows.add(id);
+  const ctl = new ctx.WsSyncController(h);
+  for (const [id, a] of Object.entries(auto)) ctl.autoNames.set(id, a);
+  const sv = { windows: Object.entries(names).map(([id, name]) => ({ id, name, layout: pane('p-' + id, ['t-' + id]) })), activeWindow: 'R' };
+  ctl._applyRemoteWorkspace(sv, []);
+  return Object.fromEntries(sv.windows.map((w) => [w.id, w.name]));
+}
+
+test('FR-UQF-13: 되얹은 창의 자동 이름이 받은 창과 겹치면 다음 번호로 고친다', () => {
+  assert.deepEqual(twins({ O: '~', R: '~ 2', L: '~ 2' }, { L: { base: '~', name: '~ 2' } }), { O: '~', R: '~ 2', L: '~ 3' });
+  assert.deepEqual(twins({ R: 'proj 2', L: 'proj 2' }, { L: { base: 'proj 2', name: 'proj 2' } }), { R: 'proj 2', L: 'proj 2 2' });
+});
+
+test('FR-UQF-13: 겹치지 않거나, 사용자가 고쳤거나, 원격이 이미 아는 창의 이름은 그대로다', () => {
+  assert.deepEqual(twins({ R: '~ 2', L: '~ 3' }, { L: { base: '~', name: '~ 3' } }), { R: '~ 2', L: '~ 3' });
+  assert.deepEqual(twins({ R: 'mine', L: 'mine' }, { L: { base: '~', name: '~ 2' } }), { R: 'mine', L: 'mine' });
+  assert.deepEqual(twins({ R: 'mine', L: 'mine' }, {}), { R: 'mine', L: 'mine' });
+  assert.deepEqual(twins({ R: '~ 2', L: '~ 2' }, { L: { base: '~', name: '~ 2' } }, ['L']), { R: '~ 2', L: '~ 2' });
+});
+
 test('TC-FR3-4: 도구를 알면 받은 id 를 적고, 없는 도구는 칸 접미를 떼고 견주어 거둔다', () => {
   const destroyed = [];
   const { h } = apply({ attnDrop: true }, (hh) => {

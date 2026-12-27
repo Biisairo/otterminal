@@ -39,7 +39,7 @@ Object.assign(GitBranches.prototype, {
     const n=groups.reduce((a,x)=>a+x.list.length,0);
     // FR-GRF-20: 빈 목록 안내도 **같은 목록의 한 항목**이다. 따로 붙이면 다음
     // 조정이 그것을 "규약을 지키지 않는 자식" 으로 지운다 (repaint.js 의 계약).
-    const empty=n?null:{empty:(this._loading&&!this._refs.length)?GIT_HIST_LOADING:GIT_BR_EMPTY};
+    const empty=n?null:{empty:(this._loading&&!this._refs.length)?GIT_HIST_LOADING:this._refs.length?GIT_BR_EMPTY:t('git.br_none')};
     const items=empty?[...groups,empty]:groups;
     reconcileList(box,items,{
       key:it=>it.empty!==undefined?'__empty':('g:'+it.g.key),
@@ -234,7 +234,7 @@ Object.assign(GitBranches.prototype, {
       });
     }
     // FR-GIT-222: 더블클릭은 그 행의 기본 동작이다. 메뉴와 **같은 경로**로 간다 —
-    // dirty 3선택도 이름 충돌 처리도 그대로 걸린다.
+    // dirty 선택도 이름 충돌 처리도 그대로 걸린다.
     d.addEventListener('dblclick',()=>GitMenu.runPrimary(kind,r));
     return d;
   },

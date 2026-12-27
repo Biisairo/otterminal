@@ -6,10 +6,13 @@
  * `ClaudeMaps` 는 `ClaudeAccountsController` 의 부품이다(`claude.maps`, REFACTOR3_FE_APPCTL_SRS 9b). 연결 표 `_claudeMaps` 는
  * App 에 남는다 — 시험이 갈아 끼운다.
  *
- * 로드 순서 계약: `path.js`·`claude-accounts-view.js` 뒤 (`pathSep`·`pathJoin`·`CLAUDE_ACCT_COLOR_RE` 를 쓴다).
+ * 로드 순서 계약: `path.js` 뒤 (`pathSep`·`pathJoin` 을 쓴다).
  */
 
 /** FR-CAC-95 · D-CAC-9: 탭 지정은 진하게, 폴더 연결은 옅게. */
+/** FR-CAC-98: 서버가 주는 색 키. 밖의 값은 첫 색으로 그린다. */
+const CLAUDE_ACCT_COLOR_RE=/^acct-[1-8]$/;
+const CLAUDE_ACCT_COLOR_DEFAULT='acct-1';
 const CLAUDE_ACCT_TINT_TAB=0.28;
 const CLAUDE_ACCT_TINT_FOLDER=0.14;
 

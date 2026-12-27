@@ -37,6 +37,8 @@ pub struct EdgePortParams {
     pub addr: String,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub error: String,
+    #[serde(rename = "errorCode", skip_serializing_if = "json::is_empty")]
+    pub code: String,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub listening: bool,
 }

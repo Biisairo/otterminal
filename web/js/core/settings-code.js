@@ -24,10 +24,10 @@ class CodeSection extends SettingsSection {
    */
   onTab(){
     // PERF 3.4.12.7: `LspClient`·`lspDiagOn` 은 cm 묶음이다 — 실은 뒤에 읽는다.
-    Screens.load('cm').then(()=>{
-      this.app.lspClient()._lspRefresh();
+    return Screens.load('cm').then(()=>{
       const dcb=document.getElementById('lsp-diag');
       if(dcb) dcb.checked=lspDiagOn;
+      return this.app.lspClient()._lspRefresh();
     });
   }
 

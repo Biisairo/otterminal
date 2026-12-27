@@ -40,7 +40,8 @@ app.tool._sbxRuntime();
 document.getElementById('add-window').addEventListener('click',async(e)=>{
   // 안쪽 박스를 눌렀으면 샌드박스 창이다. 바깥은 종전대로 일반 창.
   let sandbox='',workdir='',work='',copies=false;
-  if(e.target.closest('#add-sandbox-window')){
+  const sbxBtn=e.target.closest('#add-sandbox-window');
+  if(sbxBtn){
     /**
      * UX_BATCH5_SRS FR-SRT-5: **런타임 상태를 먼저 묻는다.**
      *
@@ -54,13 +55,12 @@ document.getElementById('add-window').addEventListener('click',async(e)=>{
      * 조회에 실패하면 `null` 이고 그때는 갈래를 가르지 않는다 — 서버에 닿지 못하는
      * 것은 런타임의 문제가 아니다.
      */
-    const rt=await app.tool._sbxRuntime();
-    if(rt&&!rt.ready){
-      // 기동이 끝나 ok 가 됐을 때만 참이다 — 그때는 하려던 일을 그대로 잇는다
-      // (FR-SRT-7). 사용자가 버튼을 다시 누르게 하지 않는다.
-      const go=await app.tool._sbxRuntimeModal(rt);
-      if(!go) return;
-    }
+    // 기동이 끝나 ok 가 됐을 때만 참이다 — 그때는 하려던 일을 그대로 잇는다
+    // (FR-SRT-7). 사용자가 버튼을 다시 누르게 하지 않는다.
+    if(sbxBtn.ariaBusy==='true') return;
+    sbxBtn.ariaBusy='true';
+    const go=await app.tool._sbxReady().finally(()=>{sbxBtn.ariaBusy=null});
+    if(!go) return;
     let list=[];
     const pr=await apiGet('/api/sandbox/profiles');
     if(pr.ok&&Array.isArray(pr.data)) list=pr.data;
@@ -92,8 +92,8 @@ document.getElementById('add-window').addEventListener('click',async(e)=>{
   }
   // NFR-SPK-2: 복사는 상한 안에서도 수십 초가 걸릴 수 있다. 그동안 화면이
   // 아무 말도 하지 않으면 사용자는 고장으로 읽는다.
-  const done=(sandbox&&copies&&workdir)
-    ? app.tool._sbxProgress(SANDBOX_COPY_PROGRESS) : null;
+  const done=sandbox
+    ? app.tool._sbxProgress(copies&&workdir?SANDBOX_COPY_PROGRESS:t('sbx.creating')) : null;
   // 샌드박스 창은 실패가 흔하다(런타임 미실행·이미지 없음). 사유를 보이지 않으면
   // "눌러도 아무 일이 없다" 로만 남는다 (FR-SBX-20). 복사 상한을 넘긴 거부도
   // 이 길로 온다 (FR-SPK-14).
@@ -131,35 +131,21 @@ window.addEventListener('resize',()=>{
   else{app.mobile._scheduleFit()}
 });
 // 떠나면 터미널 세션과의 연결을 잃는다. 되물을지는 **설정이 정하며 기본은 끔**이다
-// (LEAVE_CONFIRM_TOGGLE_SRS FR-LVC-6·7 / D-1) — 되묻는 편이 안전하지만 그 판단은
-// 사용자마다 다르고, 접수한 요구가 "묻지 않기" 였다.
+// (LEAVE_CONFIRM_TOGGLE_SRS FR-LVC-6 / D-1). 저장하지 않은 편집만은 설정과 무관하게 묻는다 (FR-LVC-7 / D-UQF-2).
 //
-// 세 조건은 각자 다른 것을 말한다:
-//  - `confirmLeave`  — 사용자가 되묻기를 켰는가 (FR-LVC-7)
+// 네 조건은 각자 다른 것을 말한다:
 //  - `__otterReloading` — **앱이 스스로 여는 새로고침은 예외다** (RELOAD_CONTINUITY_SRS
 //    FR-RLC-5a). 이 가드는 사용자의 실수를 막는 장치이고, 새 버전을 받으려 다시
 //    여는 것은 실수가 아니다 — 거기서 물으면 자동 갱신이 자동이 아니게 된다
 //    (사용자가 화면을 보고 있지 않으면 대화만 떠 있고 갱신은 영영 오지 않는다).
-//  - `tools.size`    — 잃을 연결이 하나라도 있는가
 //  - `edAnyDirty()` — 잃을 **편집**이 하나라도 있는가 (UX_BATCH8_SRS FR-CLG-5)
-//
-// 넷째 조건이 늦게 붙은 것은 사유가 하나였기 때문이다:
-//
-//   이전 동작: 도구가 없으면 묻지 않았다. Editor 창만 열어 둔 채 새로고침하면
-//             저장하지 않은 편집이 **묻지도 알리지도 않고** 사라진다
-//   새  동작: dirty 인 편집기가 하나라도 있으면 묻는다
-//   이유:     접수한 "수정된 파일 닫을 때 …" 는 탭과 창만의 일이 아니다. 탭 닫기·
-//             창 닫기가 막는 손실을 브라우저 새로고침이 그대로 낸다
-//
-// **스위치 아래에 선다** (FR-CLG-6). 되묻기를 끈 사용자에게 새 사유로 다시 묻는
-// 것은 그 스위치를 되돌리는 일이다.
+//  - `confirmLeave`  — 사용자가 되묻기를 켰는가 (FR-LVC-8)
+//  - `toolIds.size`  — 잃을 연결이 하나라도 있는가
 //
 // 판정은 이 자리 하나이며 스위치를 읽는 곳을 늘리지 않는다 (FR-LVC-9) — 두 벌로
 // 두면 한쪽만 고쳐진다. 전역을 그때그때 읽으므로 설정을 바꾼 뒤 다시 적재할
 // 필요가 없다 (FR-LVC-10).
 window.addEventListener('beforeunload',e=>{
-  if(app.popout.self){ if(!window.__otterReloading&&app.editor.sync.edAnyDirty()) e.preventDefault(); return }
-  if(!confirmLeave) return;
   if(window.__otterReloading) return;
-  if(app.toolIds.size>0||app.editor.sync.edAnyDirty()) e.preventDefault();   // FR-OPT-4-11: 그려지지 않은 도구도 센다
+  if(app.editor.sync.edAnyDirty()||(confirmLeave&&!app.popout.self&&app.toolIds.size>0)) e.preventDefault();   // FR-OPT-4-11: 그려지지 않은 도구도 센다
 });

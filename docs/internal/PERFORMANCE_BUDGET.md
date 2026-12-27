@@ -95,9 +95,9 @@
 
 | 파일 | 함수 | 대상 | 수 | 계기 | 근거 |
 |---|---|---|---:|---|---|
-| `web/js/core/editor-search.js` | `_edPanel` | `p.querySelector('.ed-find-list')` | 1 | 사용자 | 찾기 패널을 세울 때 한 번 |
-| `web/js/core/editor-search.js` | `_edPanelPaint` | `list` | 1 | 사용자 | 검색어가 비면 목록을 비운다 |
-| `web/js/core/editor-search.js` | `_edPanelQuery` | `p.querySelector('.ed-find-list')` | 1 | 사용자 | 사용자가 친 검색어 |
+| `web/js/core/editor-search-panel.js` | `_edPanel` | `p.querySelector('.ed-find-list')` | 1 | 사용자 | 찾기 패널을 세울 때 한 번 |
+| `web/js/core/editor-search-panel.js` | `_edPanelPaint` | `list` | 1 | 사용자 | 검색어가 비면 목록을 비운다 |
+| `web/js/core/editor-search-panel.js` | `_edPanelQuery` | `p.querySelector('.ed-find-list')` | 1 | 사용자 | 사용자가 친 검색어 |
 | `web/js/core/mobile-controller.js` | `_mkbRender` | `bar` | 1 | 사용자 | 키바 배선(`InputBinding.bind()` 에서 한 번)과 설정 `keybar` 가 바뀔 때 (UX_AUDIT_FIX_SRS FR-UXF-93) |
 | `web/js/core/settings-presets.js` | `_renderPresets` | `el` | 1 | 사용자 | 프리셋 목록을 열 때 |
 | `web/js/core/settings-access.js` | `_loadAccessPanel` | `box` | 1 | 사용자 | 설정 탭 전환 |
@@ -106,10 +106,8 @@
 | `web/js/core/settings-shortcuts.js` | `_renderShortcutList` | `el` | 1 | 사용자 | 설정 탭 전환 |
 | `web/js/core/settings-sandbox.js` | `_loadSandboxPanel` | `box` | 1 | 사용자 | 설정 탭 전환 |
 | `web/js/core/settings-theme.js` | `_renderThemePanel` | `list` | 1 | 사용자 | 설정 탭 전환 |
-| `web/js/core/settings-theme.js` | `_showCustomEditor` | `termDiv` | 1 | 사용자 | 사용자가 연 편집기 |
-| `web/js/core/settings-theme.js` | `_showCustomEditor` | `uiDiv` | 1 | 사용자 | 같은 자리 |
 | `web/js/core/settings-statusbar.js` | `_render` | `el` | 1 | 사용자 | 부팅 때 한 번 — 섹션의 `init` |
-| `web/js/git/commit.js` | `_paintBlocks` | `box` | 1 | 가드 | `box.dataset.sig` — 막힘 코드 목록이 그대로면 그리지 않는다 |
+| `web/js/git/commit-preflight.js` | `_paintBlocks` | `box` | 1 | 가드 | `box.dataset.sig` — 막힘 코드와 해소법이 그대로면 그리지 않는다 |
 | `web/js/git/git-confirm.js` | `_paint` | `ul` | 1 | 사용자 | 사용자가 연 확인창 |
 | `web/js/git/console.js` | `_drawList` | `list` | 1 | 가드 | `paintIfChanged` 안이다 (FR-RPT-1) |
 | `web/js/git/diff-view.js` | `clear` | `this._host` | 1 | 사용자 | 이름이 곧 계기다 — 비우라고 부른다 |

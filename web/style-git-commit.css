@@ -43,6 +43,7 @@
 .git-commit-gpg.vis{display:block}
 /* 메뉴가 이 상자를 기준으로 뜬다 — 붙은 모서리는 `.ui-split` 이 준다 (FR-CMP-70). */
 .git-commit-go{position:relative}
+.git-commit-go.ui-split>.ui-btn:first-child:disabled+.git-commit-more{opacity:1;cursor:pointer}
 .git-commit-more.active{background:var(--accent-active);color:var(--text-bright)}
 /* FR-GIT-79: 조합 명령 20개를 대체하는 옵션 3개. 기억하지 않으므로 항상 꺼진 채 열린다 */
 /* FR-GIT-213 으로 Commit 이 왼쪽에 서므로 메뉴도 **오른쪽으로 펼친다**.
@@ -66,19 +67,6 @@
   background:transparent;
 }
 .git-commit-resize:hover{background:var(--accent-hover)}
-/* FR-GIT-88: 무엇이 왜 막혔고 어떻게 푸는지를 함께 보인다 */
-.git-preflight{display:none;margin:0 -8px;padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--border);
-  background:var(--attn-subtle);font-size:var(--fs-sm)}
-.git-preflight.vis{display:block}
-.git-preflight-head{color:var(--attn-text);margin-bottom:var(--sp-2)}
-.git-preflight-block{margin-bottom:var(--sp-2)}
-.git-preflight-reason{color:var(--text-bright);word-break:break-all}
-.git-preflight-fix{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-1);flex-wrap:wrap}
-.git-preflight-fix-label{color:var(--text-muted);flex-shrink:0}
-.git-preflight-cmd{flex:1 1 auto;min-width:0;padding:var(--sp-1) var(--sp-3);border-radius:var(--radius-sm);
-  background:var(--sidebar-bg);color:var(--text-bright);font-family:var(--mono);word-break:break-all}
-.git-preflight-copy:hover{color:var(--text-bright);border-color:var(--accent)}
-
 /* FR-GIT-81·83 · O7: 5초 뒤 사라진다. 사라진 뒤에는 진입점이 DOM 에 없다 */
 /* `UX-8`: 자리는 이제 `.toast-host` 가 정한다 (오른쪽 아래). 종전에는 여기서
    `position:fixed; left:50%` 로 가운데 아래에 섰고, 전송 알림이 그것과 겹치지
@@ -122,6 +110,7 @@
    경계가 아니다.
    FR-GIT-216: 굵기·색을 행 구분선과 다르게 한다. 같으면 그것이 섹션의 시작인지
    그저 또 하나의 선인지 읽히지 않는다. 값은 `--git-sec-divider` 한 곳에 있다 */
+.git-clean-note{padding:var(--sp-4);font-size:var(--fs-sm);color:var(--text-muted)}
 .git-group+.git-group{border-top:var(--git-sec-divider)}
 /* 비어 있으면 서지 않는 그룹 (충돌). 뒤따르는 그룹이 목록의 **시작**이 되므로
    그 위의 구분선도 함께 걷는다 — 첫 그룹 위에 선이 없다는 규약(FR-GIT-212)이
@@ -298,6 +287,7 @@
  * 이름과 버튼 사이의 경계를 만든다.
  */
 .git-file,.git-dir{position:relative}
+.git-file:focus-visible,.git-dir:focus-visible,.git-group-head:focus-visible{outline:1px solid var(--focus-ring);outline-offset:-1px}
 .git-file .git-file-acts,.git-dir .git-file-acts{
   position:absolute;right:6px;top:0;bottom:0;align-items:center;
   padding-left:var(--sp-6);
@@ -305,7 +295,8 @@
   background:linear-gradient(to right,transparent,var(--sidebar-bg) 14px);
 }
 .git-file:hover .git-file-acts,.git-dir:hover .git-file-acts,
-.git-file.sel .git-file-acts,.git-file .git-file-acts:focus-within{
+.git-file.sel .git-file-acts,.git-file:focus-visible .git-file-acts,.git-dir:focus-visible .git-file-acts,
+.git-file .git-file-acts:focus-within,.git-dir .git-file-acts:focus-within{
   opacity:1;pointer-events:auto;position:static;
 }
 .git-file:hover .git-file-acts,.git-dir:hover .git-file-acts{
@@ -323,10 +314,6 @@
 /* UX_AUDIT_FIX_SRS FR-UXF-5: 폐기는 되돌릴 수 없다 — 늘 흐린 위험색이고 앞 단추와 간격을 둔다 (이전: hover 에서만 위험색, 간격 없음). */
 .git-file-acts>[data-act="discard"]{color:var(--danger-text);margin-left:var(--ui-gap)}
 .git-file-acts>[data-act="discard"]:hover{color:var(--danger-text);background:var(--attn-subtle)}
-/* `ours`·`theirs` 는 글자다 (FR-GLY-8) — 정사각에 갇히지 않는다. */
-/* `ours`·`theirs` 는 글자다 (FR-GLY-8) — 정사각에 갇히지 않는다. 겹이 사이드를
-   넘지 않도록 좁은 폭에서는 줄어든다: 읽기 어려워지는 것이 닿지 못하는 것보다 낫다. */
-.git-act-word{padding:0 var(--sp-3);font-size:var(--fs-sm);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* 요구 ③/⑤: 아이콘이 상자를 꽉 채운다. 눈금은 히트 영역에서 파생한다
    (FR-GLY-5) — 자리마다 px 를 적지 않는다. */
 .git-group-bulk>.ui-icon{
@@ -388,9 +375,6 @@
 /* FR-GIT-42: 다음 덩어리를 이어 그릴 지점 */
 .git-file-more{padding:var(--sp-2) var(--sp-4);font-size:var(--fs-sm);color:var(--text-hint)}
 
-/* FR-GIT-146: 컨텍스트 메뉴. 골격은 `.ui-menu` 다 (CONTEXT_MENU_UNIFY_SRS FR-CMU-7)
-   — 여기 남는 것은 FR-GIT-282 "지금 서 있는 자리" 하나다. */
-.git-menu-item.cur{color:var(--accent-text);font-weight:500}
 
 /* MOBILE_UX_OVERHAUL_SRS FR-MUX-40: 행 자체가 누르는 대상이다 — 터치 하한을 지킨다.
    UX_AUDIT_FIX_SRS FR-UXF-20·21: 보이는 행도 그 눈금 하나다 — 이전 위아래 5px 여백이 단추(44)에 더해져 54px,

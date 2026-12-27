@@ -31,6 +31,11 @@ async fn job_start_kind_table_accepts_shapes() {
         ("commit", &["commit", "--file=-", "--cleanup=strip"], "msg"),
         (
             "commit",
+            &["commit", "--file=-", "--cleanup=whitespace", "--amend"],
+            "msg",
+        ),
+        (
+            "commit",
             &[
                 "commit",
                 "--file=-",
@@ -573,7 +578,7 @@ fn remote_reject_fixes_table() {
     };
     let want = [
         fix(FIX_FETCH_REBASE, "pull", "mode", write::PULL_REBASE, ""),
-        fix(FIX_FETCH_MERGE, "pull", "mode", write::PULL_DEFAULT, ""),
+        fix(FIX_FETCH_MERGE, "pull", "mode", write::PULL_MERGE, ""),
         fix(
             FIX_FORCE_WITH_LEASE,
             "push",

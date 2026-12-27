@@ -127,6 +127,43 @@ async fn first_frame_must_be_hello() {
     assert!(closed(&mut c).await, "hello 없이 연결이 남았다");
 }
 
+#[tokio::test]
+async fn stopping_the_server_closes_open_channels_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let srv = Server::new(
+        Config {
+            data_dir: dir.path().to_path_buf(),
+            ..Config::default()
+        },
+        Deps::default(),
+    );
+    let stop = tokio_util::sync::CancellationToken::new();
+    let (s, t) = (Arc::clone(&srv), stop.clone());
+    let done = tokio::spawn(async move { s.run(t, "127.0.0.1:0").await });
+    let mut port = None;
+    for _ in 0..200 {
+        port = otter_shared_serverconf::read_addr(dir.path()).and_then(|(_, p)| p.parse().ok());
+        if port.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let port = port.expect("서버가 서지 않았다");
+    let mut talking = dial(port).await;
+    hello(&mut talking, &["c1"]).await;
+    let mut silent = dial(port).await;
+    wait_live(&srv, 1).await;
+    stop.cancel();
+    assert!(closed(&mut talking).await, "종료 중에 채널이 남았다");
+    assert!(closed(&mut silent).await, "인사 전의 채널이 남았다");
+    wait_live(&srv, 0).await;
+    tokio::time::timeout(WAIT, done)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+}
+
 /// TC-CH1-3
 #[tokio::test]
 async fn hello_answers_epoch_and_server_info() {

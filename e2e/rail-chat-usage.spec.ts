@@ -18,7 +18,14 @@ import { test, expect, waitForInit, stubEmptyLimits, stubTopic } from './fixture
  * 사용량은 `claude-accounts.spec` 처럼 브라우저에서 `/api/claude-accounts*` 응답을 위조한다 (D-CAC-32).
  */
 const railW = (page: Page) =>
-  page.evaluate(() => Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb-rail-w'))));
+  page.evaluate(() => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:absolute;width:var(--sb-rail-w)';
+    document.body.appendChild(el);
+    const w = Math.round(el.getBoundingClientRect().width);
+    el.remove();
+    return w;
+  });
 
 const NOW = () => Math.floor(Date.now() / 1000);
 const win = (pct: number, inSec: number) =>

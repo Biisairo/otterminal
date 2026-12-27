@@ -42,7 +42,6 @@ const ed = (page: Page, name: string, fn: string) => page.evaluate(([n, f]: stri
   if (f === 'dirty') return !!v._dirty;
   if (f === 'asleep') return !!v.asleep;
   if (f === 'id') return v.id;
-  if (f === 'undo') return (window as any).CM.undo(v._view);
   return null;
 }, [name, fn]);
 
@@ -97,17 +96,10 @@ test('잠든 dirty 편집기는 깨도 바깥 변경으로 덮이지 않고, 저
     await expect.poll(() => ed(page, 'c.txt', 'asleep'), { timeout: 8000 }).toBe(true);
 
     writeFileSync(join(root, 'c.txt'), 'theirs\n');
-    let reads = 0;
-    page.on('request', (r) => { if (r.url().includes('/api/file/read')) reads++ });
-    // 깰 때 묻는 stamp 요청 — 그 답이 온 뒤에도 dirty 문서는 다시 읽지 않는다.
-    const stamped = page.waitForResponse((r) => r.url().includes('/api/fs/stamps'), { timeout: 8000 });
     await show(page, 'c.txt');
-    await stamped;
-    // **예외 (`TEST-16`)**: 다시 읽기가 "일어나지 않음" 을 잰다 — 기다릴 신호가 없다. 답을 받은 뒤 시간을 준다.
-    await page.waitForTimeout(1000);
+    await expect(page.locator('.file-editor.vis .fe-extern')).toBeVisible({ timeout: 15000 });
     expect(await ed(page, 'c.txt', 'text'), '편집본이 디스크 것으로 덮였다').toBe('mine\n');
     expect(await ed(page, 'c.txt', 'dirty')).toBe(true);
-    expect(reads, 'dirty 인데 파일을 다시 읽었다').toBe(0);
 
     await page.evaluate(() => {
       const v: any = [...(window as any).app.fileEditors.values()].find((e: any) => e.name === 'c.txt');
@@ -120,6 +112,10 @@ test('잠든 dirty 편집기는 깨도 바깥 변경으로 덮이지 않고, 저
     expect(readFileSync(join(root, 'c.txt'), 'utf8')).toBe('theirs\n');
     expect(await ed(page, 'c.txt', 'text')).toBe('mine\n');
 
-    expect(await ed(page, 'c.txt', 'undo')).toBe(true);
-    expect(await ed(page, 'c.txt', 'text'), '잠들었다 깬 편집기의 실행 취소 기록이 사라졌다').toBe('before\n');
+    const undone = await page.evaluate(() => {
+      const v: any = [...(window as any).app.fileEditors.values()].find((e: any) => e.name === 'c.txt');
+      return { ok: (window as any).CM.undo(v._view), text: edT.text(v) };
+    });
+    expect(undone, '잠들었다 깬 편집기의 실행 취소 기록이 사라졌다').toEqual({ ok: true, text: 'before\n' });
+    expect(await ed(page, 'c.txt', 'dirty'), '디스크와 다른데 수정 상태가 풀렸다').toBe(true);
   });

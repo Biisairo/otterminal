@@ -26,6 +26,7 @@ mod replay;
 mod stash;
 mod submodule;
 mod tag;
+mod uqf_hist;
 mod wfake;
 mod worktree;
 mod write;

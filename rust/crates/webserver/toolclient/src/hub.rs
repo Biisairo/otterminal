@@ -10,15 +10,15 @@ use otter_shared_toolhub::{
 };
 use otter_shared_toolipc::{
     BackgroundListResult, BusyManyParams, BusyManyResult, BusyResult, CODE_NOT_FOUND,
-    CODE_TOOL_CAP, CreateParams, CreateResult, CwdResult, FEATURE_BUSY_MANY, FEATURE_MARKS,
-    FEATURE_NOTIFY, FEATURE_SHELL_PROBE, HistoryParams, HistoryResult, IdParams, LastOutputParams,
-    LastOutputResult, METHOD_BACKGROUND_LIST, METHOD_BUSY, METHOD_BUSY_MANY, METHOD_CREATE,
-    METHOD_CWD, METHOD_HISTORY, METHOD_INPUT, METHOD_KILL, METHOD_LAST_OUTPUT, METHOD_LIST,
-    METHOD_MARK_OUTPUT, METHOD_MARKS, METHOD_PASTE, METHOD_RESIZE, METHOD_RESIZE_NOTIFY,
-    METHOD_RESTORE, METHOD_SCREEN, METHOD_SCREEN_CONFIG, METHOD_SCREEN_TEXT, METHOD_SEARCH,
-    METHOD_SEAT, METHOD_SET_BACKGROUND, METHOD_SHELL_PROBE, METHOD_SNAPSHOT, METHOD_TERMINATE,
-    METHOD_WRITE, MarkOutputParams, MarkOutputResult, MarksResult, PasteParams, ResizeParams,
-    RestoreParams, ScreenConfigParams, ScreenParams, ScreenResult, ScreenTextParams,
+    CODE_TOOL_CAP, ClearResult, CreateParams, CreateResult, CwdResult, FEATURE_BUSY_MANY,
+    FEATURE_MARKS, FEATURE_NOTIFY, FEATURE_SHELL_PROBE, HistoryParams, HistoryResult, IdParams,
+    LastOutputParams, LastOutputResult, METHOD_BACKGROUND_LIST, METHOD_BUSY, METHOD_BUSY_MANY,
+    METHOD_CLEAR, METHOD_CREATE, METHOD_CWD, METHOD_HISTORY, METHOD_INPUT, METHOD_KILL,
+    METHOD_LAST_OUTPUT, METHOD_LIST, METHOD_MARK_OUTPUT, METHOD_MARKS, METHOD_PASTE, METHOD_RESIZE,
+    METHOD_RESIZE_NOTIFY, METHOD_RESTORE, METHOD_SCREEN, METHOD_SCREEN_CONFIG, METHOD_SCREEN_TEXT,
+    METHOD_SEARCH, METHOD_SEAT, METHOD_SET_BACKGROUND, METHOD_SHELL_PROBE, METHOD_SNAPSHOT,
+    METHOD_TERMINATE, METHOD_WRITE, MarkOutputParams, MarkOutputResult, MarksResult, PasteParams,
+    ResizeParams, RestoreParams, ScreenConfigParams, ScreenParams, ScreenResult, ScreenTextParams,
     ScreenTextResult, SearchHit, SearchParams, SearchResult, SeatParams, SeatResult,
     SetBackgroundParams, SetBackgroundResult, ShellProbeParams, ShellProbeResult, SnapshotParams,
     SnapshotResult, TerminateParams, WriteParams,
@@ -339,17 +339,26 @@ impl ToolClient {
 
     /// shellprobe 한 번이다 (FR-RRC-10). 옛 데몬·오류·모르는 값은 `Unknown` 이다 (NFR-RRC-3).
     pub fn shell_probe(&self, id: &str, pids: Option<&[i64]>) -> ShellState {
+        self.probe_shell(id, pids)
+            .map_or(ShellState::Unknown, |r| ShellState::parse(&r.state))
+    }
+
+    pub fn at_prompt(&self, id: &str) -> bool {
+        self.probe_shell(id, None).is_some_and(|r| {
+            r.prompt
+                .unwrap_or_else(|| ShellState::parse(&r.state) == ShellState::Idle)
+        })
+    }
+
+    fn probe_shell(&self, id: &str, pids: Option<&[i64]>) -> Option<ShellProbeResult> {
         if !self.has_feature(FEATURE_SHELL_PROBE) {
-            return ShellState::Unknown;
+            return None;
         }
         let params = ShellProbeParams {
             id: id.to_owned(),
             pids: pids.map(<[i64]>::to_vec),
         };
-        match self.call::<ShellProbeResult, _>(METHOD_SHELL_PROBE, &params) {
-            Ok(r) => ShellState::parse(&r.state),
-            Err(_) => ShellState::Unknown,
-        }
+        self.call(METHOD_SHELL_PROBE, &params).ok()
     }
 
     /// 도구를 탭에서 떼거나(bg=true) 되돌린다. 도구가 없으면 거짓이다 (FR-BG-2/4/7).
@@ -480,6 +489,13 @@ impl ToolClient {
             text: r.text,
             cut: r.cut,
         })
+    }
+
+    pub fn clear_tool(&self, id: &str) -> Result<bool, Error> {
+        let r: ClearResult = self
+            .call(METHOD_CLEAR, &IdParams { id: id.to_owned() })
+            .map_err(|e| missing(e, id))?;
+        Ok(r.cleared)
     }
 
     /// 줄 저장소 검색 (D-21). "없음" 은 [`Error::ToolNotFound`] 다.

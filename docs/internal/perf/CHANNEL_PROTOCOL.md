@@ -278,7 +278,7 @@ C4 에 남긴 것: Git Console 탭의 기록 주기(`git/console.js`, 탭이 보
 | TC-CH3-1 | 서버 | `activity` 를 구독하면 `full` 의 `data` 가 `{toolId: 활동 항목, "_limits": 리밋 목록}` 이다. 항목은 `GET /api/tools/activity` 의 것과 같다 |
 | TC-CH3-2 | 서버 | 활동 보고 하나는 `activity` 에 그 도구 하나만 `put` 하는 `delta` 를 낸다. 바뀐 것이 없으면 내지 않는다 |
 | TC-CH3-3 | 서버 | 사용률(statusLine) 보고는 방송이 없어도 `activity` 의 그 도구를 다시 계산해 `put` 한다 |
-| TC-CH3-4 | 서버 | 알람 보고·해제는 `attention` 에 `put`·`del` 을 낸다(`id` = toolId, 값 `true`) |
+| TC-CH3-4 | 서버 | 알람 보고·해제는 `attention` 에 `put`·`del` 을 낸다(`id` = toolId, 값은 알림 사유다 — UX_QA_FIX_SRS FR-UQF-162) |
 | TC-CH3-5 | 서버 | `tools_background_changed` 방송 뒤 `background` 는 바뀐 행만 `put`·`del` 한다(행은 `GET /api/tools/background` 의 것) |
 | TC-CH3-6 | 서버 | `run_changed` 방송 뒤 `runs` 는 그 Run 의 보기를 `put` 하고, 구독 중인 `run:<id>` 는 새 그래프를 `full` 로 받는다. 없는 Run 의 `run:<id>` 는 `unknown_topic` 이다 |
 | TC-CH3-7 | 서버 | `stats:<ms>` 를 구독하면 곧바로 `full` 을 받고, 구독하는 동안 그 주기로 `full` 이 온다. 1000 보다 작은 주기는 1000 으로 읽는다. 구독자가 없으면 측정이 멈춘다(순번이 오르지 않는다) |

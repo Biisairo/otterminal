@@ -473,10 +473,9 @@ Git 도 같다. `GitObserver`(`git/observer.js`) 가 **앱에 하나**로 `statu
 채로 남고, 어긋남은 두 칸이 같은 창을 볼 때만 드러난다. 오버라이드가 없는 pane 은
 `pn.activeTab` 을 따르므로 **단일 슬롯 모드의 동작은 이전과 완전히 같다**.
 
-포커스 칸의 시선은 `pn.activeTab` 에도 쓴다 (FR-SVS-14). `otterctl` 의 활성 판정이
-`activeWindow + focusedPane + activeTab` 삼중 조건이므로 (`rust/crates/shared/workspace/src/parse.rs`), 그것이
-"포커스 칸이 보는 것" 으로 유지되어야 한다 — `focusedPane` 이 로컬이면서
-워크스페이스에도 쓰이는 것과 같은 취급이다.
+포커스 칸의 시선은 `pn.activeTab` 에도 쓴다 (FR-SVS-14). `otterctl` 의 `▶` 는 워크스페이스를 읽지
+않는다 — 브라우저가 보고 있는 탭을 `POST /api/focus/place` 로 알리고 (`focus-owner.js` 의 `reportPlace`),
+서버는 마지막으로 포커스를 받은 브라우저의 탭을 `/api/state` 의 `focusedTab` 으로 싣는다 (FR-UQF-252).
 
 세 가지가 이 설계를 지탱한다.
 

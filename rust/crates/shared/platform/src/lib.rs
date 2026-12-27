@@ -35,6 +35,7 @@ mod secrets;
 mod shell;
 mod statefile;
 mod tcp_listen;
+mod writable;
 
 pub use anon_file::anon_file;
 pub use atomic::{
@@ -67,6 +68,7 @@ pub use shell::{
 };
 pub use statefile::{RETAIN_QUARANTINED, STATE_FILE_GENERATIONS, write_state_file};
 pub use tcp_listen::{canonical_addr, listen_tcp};
+pub use writable::is_read_only;
 
 use std::sync::OnceLock;
 

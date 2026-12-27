@@ -52,12 +52,10 @@ class GitConfirm extends GitModalBase {
    * `stages` 는 여전히 호출자가 "이것은 확인이 필요하다"를 말하는 방법이다.
    * `stages:1` 은 파괴적이 **아닌** 동작의 확인 — 충돌 파일의 stage 처럼 되돌릴
    * 수 있지만 뜻을 먼저 알려야 하는 것들 (FR-GIT-72·87). `stages:2` 는 파괴적
-   * 목록에 이름이 없지만 파괴적인 동작 — 강제 checkout 은
-   * `ExecWrite{Destructive:true}` 이지만 `/api/git/policy` 의 목록에는 없다
-   * (계약 §1.1). **몇 걸음으로 물을지는 이 클래스가 정하므로** 두 값 모두 한
-   * 걸음이 되며, 호출부는 한 줄도 바뀌지 않는다 (D-1).
+   * 목록에 이름이 없지만 파괴적인 동작이다. **몇 걸음으로 물을지는 이 클래스가
+   * 정하므로** 두 값 모두 한 걸음이 되며, 호출부는 한 줄도 바뀌지 않는다 (D-1).
    */
-  static async open({action,title,targets,sections,hint,mobile,run,stages}){
+  static async open({action,title,targets,sections,hint,mobile,run,stages,check,load}){
     // 파괴적 확인은 한 번에 하나다 — 겹치면 어느 대상의 확인인지 알 수 없다.
     // REPO_FIX 05 F-9.3: 새 요청은 새 창을 띄우지 않고 열린 창을 앞으로 가져와 포커스한다.
     // 정책을 받는 동안(`_opening`)도 하나다 — 이전: 첫 정책 조회 중 두 번 누르면 확인창이
@@ -77,8 +75,25 @@ class GitConfirm extends GitModalBase {
       const res=await run();
       return !!(res&&res.ok);
     }
-    const c=new GitConfirm({action,title,targets,sections,hint,mobile,run,destructive});
-    return c._show();
+    const c=new GitConfirm({action,title,targets,sections,hint,mobile,run,destructive,check,load});
+    const done=c._show();
+    if(c.loading) c._fill(load);
+    return done;
+  }
+
+  async _fill(load){
+    const got=await load();
+    if(!this.box) return;
+    this.loading=false;
+    this._adopt(got||{});
+    this._paint();
+    if(!this.box.contains(document.activeElement)) this._focus();
+  }
+
+  _adopt(o){
+    if(Array.isArray(o.targets)) this.targets=o.targets;
+    if(Array.isArray(o.sections)) this.sections=o.sections.filter(x=>x&&(x.paths||[]).length);
+    if(o.hint) this.hint=o.hint;
   }
 
   /**
@@ -146,7 +161,8 @@ class GitConfirm extends GitModalBase {
    */
   static notify(sig){
     const c=GitConfirm._cur;
-    if(!c||c.changed||!c._sig0||!sig||sig===c._sig0) return;
+    if(!c||c.changed||!sig||sig===c._sig0) return;
+    if(!c._sig0){c._sig0=sig;return}
     c.changed=true; c._paint();
   }
 
@@ -160,7 +176,7 @@ class GitConfirm extends GitModalBase {
     this._pfx='gc';
     this.action=o.action||'';
     this.title=o.title||GIT_CONFIRM_TITLE;
-    this.targets=Array.isArray(o.targets)?o.targets:[];
+    this.targets=[];
     /**
      * PANEL_SURFACE_SRS FR-CMG-7: 대상을 **뜻이 다른 무리로 나눠** 보인다.
      *
@@ -168,8 +184,11 @@ class GitConfirm extends GitModalBase {
      * 확인창에 머리를 붙이면 읽을 것만 늘어난다. 되돌릴 수 없는 삭제가 되돌림과
      * 같은 목록에 섞이면 사용자에게는 그 차이를 볼 자리가 없다.
      */
-    this.sections=Array.isArray(o.sections)?o.sections.filter(x=>x&&(x.paths||[]).length):[];
-    this.hint=o.hint||null;
+    this.sections=[];
+    this.hint=null;
+    this._adopt(o);
+    this.loading=typeof o.load==='function';
+    this.check=o.check||'';
     this.run=typeof o.run==='function'?o.run:null;
     // 모바일 판정은 호출자가 덮을 수 있다. 기본은 app.isMobile (FR-GIT-94).
     this.mobile=o.mobile===undefined?!!(window.app&&app.isMobile):!!o.mobile;
@@ -192,13 +211,14 @@ class GitConfirm extends GitModalBase {
         '<div class="gc-changed"></div>'+
         '<div class="gc-count"></div>'+
         '<ul class="gc-targets ui-scroll-sm"></ul>'+
-        '<div class="gc-hint">'+
+        '<div class="gc-hint ui-scroll-sm">'+
           '<div class="gc-hint-label"></div>'+
           '<div class="gc-hint-note"></div>'+
-          '<code class="gc-hint-cmd"></code>'+
+          '<code class="gc-hint-cmd ui-scroll-sm"></code>'+
           '<button type="button" class="ui-btn ui-btn-sm gc-copy gc-copy-hint"></button>'+
         '</div>'+
-        '<div class="gc-err">'+
+        '<label class="gc-check"><input type="checkbox"><span></span></label>'+
+        '<div class="gc-err ui-scroll-sm">'+
           '<div class="gc-err-reason"></div>'+
           '<pre class="gc-err-tail ui-scroll"></pre>'+
           '<button type="button" class="ui-btn ui-btn-sm gc-copy gc-copy-err"></button>'+
@@ -206,12 +226,14 @@ class GitConfirm extends GitModalBase {
         // 실행 버튼이 목록과 분리된 별도 행이다 (FR-GIT-94·177).
         '<div class="gc-actions">'+
           '<span class="gc-progress"></span>'+
-          '<button type="button" class="ui-btn ui-btn-primary gc-cancel"></button>'+
-          '<button type="button" class="ui-btn ui-btn-danger gc-go"></button>'+
+          '<button type="button" class="ui-btn gc-cancel"></button>'+
+          '<button type="button" class="ui-btn ui-btn-danger ui-btn-default gc-go"></button>'+
         '</div>'+
       '</div>';
     document.body.appendChild(ov);
     this.ov=ov; this.box=ov.querySelector('.gc-box');
+    const check=this.box.querySelector('.gc-check');
+    if(this.check) check.querySelector('span').textContent=this.check; else check.remove();
     this.box.querySelector('.gc-cancel').addEventListener('click',()=>this._cancel());
     this.box.querySelector('.gc-go').addEventListener('click',()=>this._advance());
     this.box.querySelector('.gc-copy-hint').addEventListener('click',()=>
@@ -292,15 +314,20 @@ class GitConfirm extends GitModalBase {
     // 없을 때 "되돌릴 수 없다"고 말하지 않는다 — 그것은 사실이 아니다.
     const hint=b.querySelector('.gc-hint');
     hint.classList.toggle('vis',this.destructive||!!this.hint);
-    hint.querySelector('.gc-hint-label').textContent=GIT_CONFIRM_HINT_LABEL;
+    hint.querySelector('.gc-hint-label').textContent=
+      this.hint&&this.hint.exec?t('git.confirm_exec_label'):GIT_CONFIRM_HINT_LABEL;
     hint.querySelector('.gc-hint-note').textContent=
       (this.hint&&this.hint.note)||(this.hint?'':GIT_CONFIRM_NO_HINT);
     hint.querySelector('.gc-hint-cmd').textContent=(this.hint&&this.hint.command)||'';
     const copyHint=hint.querySelector('.gc-copy-hint');
+    const bare=!!this.hint&&!this.hint.command;
+    for(const c of ['.gc-hint-label','.gc-hint-cmd','.gc-copy-hint']) hint.querySelector(c).hidden=bare||(c!=='.gc-hint-label'&&!this.hint);
     copyHint.textContent=GIT_CONFIRM_COPY; copyHint.title=GIT_CONFIRM_COPY_TITLE;
     this._paintErr(b.querySelector('.gc-copy-err'),false);
     // FR-COS-4: 넘어갈 다음 걸음이 없으므로 버튼은 언제나 실행이다.
     this._paintActions(GIT_CONFIRM_RUN,GIT_CONFIRM_RUN_TITLE,false);
+    goBtn.setAttribute('aria-disabled',String(this.loading));
+    if(this.loading) b.querySelector('.gc-progress').textContent=t('git.confirm_loading');
   }
 
   /**
@@ -321,9 +348,9 @@ class GitConfirm extends GitModalBase {
   }
 
   async _advance(){
-    if(this.busy) return;
+    if(this.busy||this.loading) return;
     if(!this.run){this._close(true);return}
-    await this._exec(()=>this.run());
+    await this._exec(()=>this.run(!!this.box.querySelector('.gc-check input:checked')));
   }
 
   _cancel(){ this._close(false) }

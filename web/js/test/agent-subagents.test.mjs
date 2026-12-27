@@ -13,7 +13,7 @@ function loadAgents(globals = {}) {
   return load([...BASE, 'core/helpers.js', ...AGENTS], {
     globals: {
       App: class {}, ACTIVITY_STATE: { ENDED: 'ended', WORKING: 'working', DONE: 'done' },
-      AGENT_STATE_ICON: { working: 'dot', done: 'check' }, AGENT_STATE_LABEL: {}, UIKit: { icon: (n) => ({ className: 'ui-icon', icon: n, children: [] }) }, ...globals,
+      AGENT_STATE_FAILED: 'failed', AGENT_STATE_ICON: { working: 'dot', done: 'check' }, AGENT_STATE_LABEL: {}, UIKit: { icon: (n) => ({ className: 'ui-icon', icon: n, children: [] }) }, ...globals,
     },
   });
 }

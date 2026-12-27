@@ -22,8 +22,8 @@ use crate::env::{Getenv, tool_bin_dir, tool_env, tool_start_dir};
 use crate::{
     ATTN_MAX_CARRY, ActivityState, AgentState, AgentTurn, DEFAULT_COLS, DEFAULT_ROWS, EscClass,
     ExitInfo, ModeObserver, REASON_INTERRUPTED, TermModes, ToolHistory, ToolScreen, TurnNote,
-    activity_still_working, classify_esc, detect_attention_signal, detect_cwd_report,
-    next_activity,
+    activity_still_working, attention_signal_reason, classify_esc, detect_attention_signal,
+    detect_cwd_report, next_activity,
 };
 
 /// 출력 링버퍼의 크기다(1MB).
@@ -157,6 +157,7 @@ pub struct Tool {
     last_output_at: AtomicI64,
     attn_armed: AtomicBool,
     attention: AtomicBool,
+    attention_reason: Mutex<String>,
     attn_rearm_locked: AtomicBool,
     agent_seen: AtomicBool,
     turn: AgentTurn,
@@ -172,6 +173,7 @@ pub struct Tool {
     exit_code: AtomicI64,
     modes: AtomicU64,
     read: Mutex<ReadState>,
+    emitting: Mutex<()>,
     frz: Mutex<FreezeState>,
     frz_cv: Condvar,
     reported_cwd: Mutex<String>,
@@ -212,6 +214,7 @@ impl Tool {
             last_output_at: AtomicI64::new(0),
             attn_armed: AtomicBool::new(false),
             attention: AtomicBool::new(false),
+            attention_reason: Mutex::new(String::new()),
             attn_rearm_locked: AtomicBool::new(false),
             agent_seen: AtomicBool::new(false),
             turn: AgentTurn::default(),
@@ -227,6 +230,7 @@ impl Tool {
             exit_code: AtomicI64::new(0),
             modes: AtomicU64::new(0),
             read: Mutex::new(ReadState::default()),
+            emitting: Mutex::new(()),
             frz: Mutex::new(FreezeState::default()),
             frz_cv: Condvar::new(),
             reported_cwd: Mutex::new(String::new()),
@@ -412,11 +416,9 @@ impl Tool {
 
     /// 출력 한 조각의 처리다: 버퍼에 넣고 중계한 뒤 주의·모드를 관측한다.
     pub(crate) fn handle_chunk(&self, chunk: &[u8]) {
-        let r = Arc::clone(&lock(&self.relay));
-        let (end, finished) = self.feed(chunk);
-        if let Some(f) = &r.on_output {
-            f(&self.id, chunk, end);
-        }
+        let turn = lock(&self.emitting);
+        let finished = self.emit(chunk);
+        drop(turn);
         let c = classify_esc(chunk, self.allow_bell.load(SeqCst));
         let mut rs = lock(&self.read);
         self.observe_output_classified(&mut rs, chunk, attn_now(), c);
@@ -425,6 +427,24 @@ impl Tool {
         if let Some(m) = finished {
             self.alarm_command(&m);
         }
+    }
+
+    fn emit(&self, chunk: &[u8]) -> Option<Mark> {
+        let r = Arc::clone(&lock(&self.relay));
+        let (end, finished) = self.feed(chunk);
+        if let Some(f) = &r.on_output {
+            f(&self.id, chunk, end);
+        }
+        finished
+    }
+
+    pub fn clear_screen(&self) -> Option<bool> {
+        let _turn = lock(&self.emitting);
+        let bytes = lock(&self.cmu).screen.as_ref()?.clear_bytes();
+        if let Some(b) = &bytes {
+            self.emit(b);
+        }
+        Some(bytes.is_some())
     }
 
     fn alarm_command(&self, m: &Mark) {
@@ -1004,7 +1024,7 @@ impl Tool {
         *attn_carry = carry.unwrap_or_default();
         // FR-ATN-22: 에이전트 도구의 알림 시퀀스는 알람이 아니다.
         if sig && !self.agent_seen.load(SeqCst) {
-            self.set_attention("signaled");
+            self.set_attention(&attention_signal_reason(scan));
         }
     }
 
@@ -1014,9 +1034,7 @@ impl Tool {
             .compare_exchange(false, true, SeqCst, SeqCst)
             .is_ok()
         {
-            if let Some(f) = &self.hooks.on_attention {
-                f(&self.id, reason);
-            }
+            self.notify_attention(reason);
             return true;
         }
         false
@@ -1028,6 +1046,11 @@ impl Tool {
             return;
         }
         self.attention.store(true, SeqCst);
+        self.notify_attention(reason);
+    }
+
+    fn notify_attention(&self, reason: &str) {
+        reason.clone_into(&mut lock(&self.attention_reason));
         if let Some(f) = &self.hooks.on_attention {
             f(&self.id, reason);
         }
@@ -1035,13 +1058,15 @@ impl Tool {
 
     /// 활동 이벤트에서 파생한 알람이다 (FR-AEV-10).
     pub fn signal_agent_event(&self, state: &str, turn_known: bool) {
+        self.signal_turn(state, turn_known, state);
+    }
+
+    fn signal_turn(&self, state: &str, turn_known: bool, reason: &str) {
         if !self.turn.allow_activity_signal(state, turn_known) {
             return;
         }
         self.attention.store(true, SeqCst);
-        if let Some(f) = &self.hooks.on_attention {
-            f(&self.id, state);
-        }
+        self.notify_attention(reason);
     }
 
     fn clear_attention(&self) -> bool {
@@ -1050,6 +1075,7 @@ impl Tool {
             .compare_exchange(true, false, SeqCst, SeqCst)
             .is_ok()
         {
+            lock(&self.attention_reason).clear();
             if let Some(f) = &self.hooks.on_attention_clear {
                 f(&self.id);
             }
@@ -1187,7 +1213,7 @@ impl Tool {
             self.signal_attention(REASON_INTERRUPTED);
         }
         if activity::alarms(state) {
-            self.signal_agent_event(state, turn_known);
+            self.signal_turn(state, turn_known, note.alarm_reason(state));
         }
     }
 
@@ -1201,6 +1227,7 @@ impl Tool {
             agent_seen: self.agent_seen.load(SeqCst),
             armed: self.attn_armed.load(SeqCst),
             attention: self.attention.load(SeqCst),
+            attention_reason: lock(&self.attention_reason).clone(),
             last_output_at: self.last_output_at.load(SeqCst),
             rearm_locked: self.attn_rearm_locked.load(SeqCst),
             turn: self.turn.state(),
@@ -1213,6 +1240,7 @@ impl Tool {
         self.agent_seen.store(st.agent_seen, SeqCst);
         self.attn_armed.store(st.armed, SeqCst);
         self.attention.store(st.attention, SeqCst);
+        lock(&self.attention_reason).clone_from(&st.attention_reason);
         self.attn_rearm_locked.store(st.rearm_locked, SeqCst);
         self.turn.restore(st.turn);
         if st.armed {

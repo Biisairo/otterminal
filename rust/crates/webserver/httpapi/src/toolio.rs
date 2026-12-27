@@ -17,7 +17,17 @@ use crate::ansi::go_string;
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error};
 use crate::inbox::{ChatRef, Enqueued, Linked, Outcome, Queue};
 use crate::req::Req;
-use crate::toolhub::with_req;
+use crate::toolhub::{ToolError, with_req};
+
+const NO_TERMINAL: &str = "터미널이 없다";
+const CLEAR_BUSY: &str = "전체 화면 프로그램이 화면을 쓰고 있어 지울 수 없다";
+const MSG_BARE_SHELL: &str = "보내지 않았습니다. 그 탭에는 에이전트가 없고 셸만 있어 글이 명령으로 실행될 수 있습니다. 셸에 명령을 넣으려면 otterctl send-input 을 쓰세요";
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum DeliverError {
+    BareShell,
+    Failed(String),
+}
 
 /// 서버가 보낸 봉투의 발신자 이름이다.
 #[allow(dead_code)]
@@ -110,12 +120,12 @@ impl Server {
     }
 
     /// 에이전트 메시지를 보낸다 (AGENT_PROMPT_SUBMIT_SRS FR-PSM-40·42). claude 가 도는 탭이면 큐에 넣고
-    /// `queued`·`held`, 아니면 입력에 넣고 제출해 `pasted` 다.
+    /// `queued`·`held`, 셸만 있으면 거절, 아니면 입력에 넣고 제출해 `pasted` 다.
     pub(crate) fn deliver_envelope(
         &self,
         tool_id: &str,
         envelope: &str,
-    ) -> Result<&'static str, String> {
+    ) -> Result<&'static str, DeliverError> {
         let mut put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
         if put == Enqueued::NoTarget && self.shows_claude(tool_id) {
             self.inbox.mark_claude(tool_id);
@@ -124,10 +134,16 @@ impl Server {
         match put {
             Enqueued::Queued => Ok(DELIVERY_QUEUED),
             Enqueued::Held => Ok(DELIVERY_HELD),
+            Enqueued::NoTarget if self.at_prompt(tool_id) => Err(DeliverError::BareShell),
             Enqueued::NoTarget => self
                 .deliver_to_tool(tool_id, envelope, true)
-                .map(|()| DELIVERY_PASTED),
+                .map(|()| DELIVERY_PASTED)
+                .map_err(DeliverError::Failed),
         }
+    }
+
+    fn at_prompt(&self, tool_id: &str) -> bool {
+        self.tools(None).is_some_and(|h| h.at_prompt(tool_id))
     }
 
     pub(crate) fn shows_claude(&self, tool_id: &str) -> bool {
@@ -319,6 +335,30 @@ impl Server {
         })
     }
 
+    pub(crate) async fn api_tool_clear(&self, r: &mut Req) -> Response {
+        self.clear_tool(r).await.unwrap_or_else(|res| res)
+    }
+
+    async fn clear_tool(&self, r: &mut Req) -> Result<Response, Response> {
+        self.tool_io_ready()?;
+        let body: ClearReq = decode_json_body(r, 0).await?;
+        let tool_id = self.resolve_tool_id(&body.id)?;
+        let Some(hub) = self.tools(Some(r)) else {
+            return Err(write_tool_io_error(StatusCode::NOT_FOUND, NO_TERMINAL));
+        };
+        let done = tokio::task::spawn_blocking(move || hub.clear_tool(&tool_id))
+            .await
+            .unwrap_or_else(|e| Err(ToolError::Other(e.to_string())));
+        match done {
+            Ok(true) => Ok(write_json(&ClearResp { ok: true })),
+            Ok(false) => Err(write_tool_io_error(StatusCode::CONFLICT, CLEAR_BUSY)),
+            Err(ToolError::NotFound(_)) => {
+                Err(write_tool_io_error(StatusCode::NOT_FOUND, NO_TERMINAL))
+            }
+            Err(e) => Err(write_tool_io_error(StatusCode::BAD_GATEWAY, &e.to_string())),
+        }
+    }
+
     /// POST /api/tools/message {to, from, message}: 봉투로 감싸 대상의 입력에 넣고 제출한다.
     pub(crate) async fn api_tool_message(&self, r: &mut Req) -> Response {
         if let Err(res) = self.tool_io_ready() {
@@ -343,7 +383,12 @@ impl Server {
         let envelope = agent_envelope(&sender, &tool_id, &body.message);
         let delivery = match self.deliver_envelope(&tool_id, &envelope) {
             Ok(d) => d,
-            Err(e) => return write_tool_io_error(StatusCode::INTERNAL_SERVER_ERROR, &e),
+            Err(DeliverError::BareShell) => {
+                return write_tool_io_error(StatusCode::CONFLICT, MSG_BARE_SHELL);
+            }
+            Err(DeliverError::Failed(e)) => {
+                return write_tool_io_error(StatusCode::INTERNAL_SERVER_ERROR, &e);
+            }
         };
         infof!(
             None,
@@ -411,6 +456,17 @@ struct OutputBody {
     text: String,
     #[serde(rename = "toolId")]
     tool_id: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct ClearReq {
+    id: String,
+}
+
+#[derive(Serialize)]
+struct ClearResp {
+    ok: bool,
 }
 
 #[derive(Deserialize, Default)]

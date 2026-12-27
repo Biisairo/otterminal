@@ -45,3 +45,5 @@ CODEMIRROR_MIGRATION_SRS FR-CMR-60~63 · §11.3. `scripts/build-codemirror.mjs` 
    - 문서 문자열(`doc.toString()`)은 파서가 있을 때만 만든다.
    - `minimapDrawn` 이 `built`(span 을 만든 줄 수)를 함께 돌려준다. `lineSpans`·`lineColumns` 를 `minimapLineSpans`·
      `minimapLineColumns` 로 내보낸다(단위 시험용).
+8. 칸이 숨어 높이나 폭이 0 이면 그리지 않는다(`layout` 이 `skip` 을 돌려준다). 지난 그림을 두고, 다시 보여 크기가 생기면 그린다.
+   원본은 크기가 0 인 캔버스를 옮기다 `InvalidStateError` 를 냈다 (UX_QA_FIX FR-UQF-58).

@@ -443,6 +443,9 @@ impl ToolHub for FakeHub {
     fn shell_probe(&self, _: &str, _: Option<&[i64]>) -> ShellState {
         ShellState::Idle
     }
+    fn at_prompt(&self, _: &str) -> bool {
+        false
+    }
     fn delete(&self, _: &str) -> Result<(), ToolError> {
         Ok(())
     }

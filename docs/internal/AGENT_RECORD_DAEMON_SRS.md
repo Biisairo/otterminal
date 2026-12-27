@@ -134,7 +134,7 @@
 | kind | 자리 | 값 |
 |---|---|---|
 | `agent` | 데몬 `Tool` 의 필드 그대로 | `toolhub.AgentState` — 활동·`agentSeen`·턴 표시 셋·알람·무장·재무장 잠금·마지막 출력 시각 |
-| `usage`·`subagents`·`subagentActs`·`migrationTold` | 데몬 `Tool` 에 매단 값 | 서버가 정한 JSON. 데몬은 해석하지 않는다 |
+| `usage`·`subagents`·`subagentActs`·`migrationTold`·`command`(FR-UQF-259: `detach --run` 의 명령) | 데몬 `Tool` 에 매단 값 | 서버가 정한 JSON. 데몬은 해석하지 않는다 |
 | `limits` | 데몬 전체에 하나 (`tool` 이 빔) | 에이전트별 한도 전부 |
 
 - 도구별 기록은 `Tool` 에 매단다. 그래서 도구가 죽으면 기록도 함께 사라지고, 지우는 코드가 따로 없다 (FR-ARD-10).

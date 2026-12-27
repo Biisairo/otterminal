@@ -4,6 +4,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::Server;
 use crate::tools_api::off_thread;
+use crate::usage::lock;
 
 #[derive(Default)]
 pub(crate) struct ToolPrune {
@@ -53,7 +54,9 @@ impl Server {
         self.agents.usage.prune(live);
         self.agents.subagents.prune(live);
         self.agents.sub_acts.prune(live);
+        lock(&self.agents.commands).retain(|id, _| live(id));
         self.prune_todos(&live);
+        self.agent_watch.prune_left(live);
         self.inbox.prune(live, "탭 사라짐");
         self.prune_sessions(&live);
         self.attach.drop_dead(live);

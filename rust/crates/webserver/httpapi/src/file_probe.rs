@@ -12,7 +12,7 @@ use otter_webserver_apierr as apierr;
 use serde::Serialize;
 
 use crate::Server;
-use crate::files_rw::{Opened, open_stat, too_large};
+use crate::files_rw::{Opened, cannot_read, open_stat, too_large};
 use crate::httperr::{http_err, write_json};
 use crate::req::Req;
 
@@ -59,14 +59,6 @@ pub(crate) fn is_binary(head: &[u8]) -> bool {
     head.contains(&0)
 }
 
-fn cannot_read() -> Response {
-    http_err(
-        "cannot read file",
-        StatusCode::FORBIDDEN,
-        apierr::CODE_PERMISSION,
-    )
-}
-
 /// Go `openRegularFile`: 절대경로의 일반 파일을 연다 (FR-FAB-11).
 fn open_regular_file(fp: &str) -> Result<(File, Metadata), Response> {
     match open_stat(fp) {
@@ -76,6 +68,7 @@ fn open_regular_file(fp: &str) -> Result<(File, Metadata), Response> {
             StatusCode::NOT_FOUND,
             apierr::CODE_NOT_FOUND,
         )),
+        Opened::Denied => Err(cannot_read()),
         Opened::NotAFile | Opened::StatFailed(_) => Err(http_err(
             "not a file",
             StatusCode::BAD_REQUEST,

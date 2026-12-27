@@ -47,6 +47,7 @@ pub const WHY_LOADING: &str = "loading";
 
 pub const GIT_STASH_CREATE: &str = "git.stash.create";
 pub const GIT_STAGE: &str = "git.stage";
+pub const GIT_DISCARD: &str = "git.discard";
 pub const GIT_FETCH: &str = "git.fetch";
 pub const GIT_PULL: &str = "git.pull";
 pub const GIT_PUSH: &str = "git.push";
@@ -99,6 +100,7 @@ const FS_MISSING: &[&str] = &[
     apierr::CODE_NOT_FOUND,
     apierr::CODE_PERMISSION,
     apierr::CODE_IO,
+    apierr::CODE_FILE_NAME_TOO_LONG,
 ];
 const FS_PROTECTED: &[&str] = &[
     apierr::CODE_EDITOR_ROOT_PROTECTED,
@@ -121,9 +123,19 @@ pub fn catalog() -> BTreeMap<&'static str, Vec<&'static str>> {
             ],
         ),
         (GIT_STAGE, vec![apierr::CODE_SUBMODULE_INNER_ONLY]),
-        (GIT_FETCH, vec![apierr::CODE_JOB_BUSY]),
-        (GIT_PULL, vec![apierr::CODE_JOB_BUSY]),
-        (GIT_PUSH, vec![apierr::CODE_JOB_BUSY]),
+        (GIT_DISCARD, vec![apierr::CODE_SUBMODULE_NOT_DISCARDABLE]),
+        (
+            GIT_FETCH,
+            vec![apierr::CODE_JOB_BUSY, apierr::CODE_NO_REMOTE],
+        ),
+        (
+            GIT_PULL,
+            vec![apierr::CODE_JOB_BUSY, apierr::CODE_NO_REMOTE],
+        ),
+        (
+            GIT_PUSH,
+            vec![apierr::CODE_JOB_BUSY, apierr::CODE_NO_REMOTE],
+        ),
         (GIT_TAG_PUSH, vec![apierr::CODE_JOB_BUSY]),
         (GIT_TAG_DELETE_REMOTE, vec![apierr::CODE_JOB_BUSY]),
         (GIT_WRITE, vec![apierr::CODE_JOB_BUSY]),
@@ -295,10 +307,7 @@ pub fn catalog() -> BTreeMap<&'static str, Vec<&'static str>> {
                 apierr::CODE_REMOTE_EXISTS,
             ],
         ),
-        (
-            GIT_COMPARE,
-            vec![apierr::CODE_EMPTY_REV, apierr::CODE_EMPTY_PATH],
-        ),
+        (GIT_COMPARE, vec![apierr::CODE_EMPTY_REV]),
         (
             GIT_REPO_ADD,
             vec![
@@ -329,6 +338,7 @@ pub fn catalog() -> BTreeMap<&'static str, Vec<&'static str>> {
                 apierr::CODE_NOT_FOUND,
                 apierr::CODE_NOT_A_DIRECTORY,
                 apierr::CODE_FILESYSTEM_ROOT_PROTECTED,
+                apierr::CODE_PERMISSION,
             ],
         ),
         (

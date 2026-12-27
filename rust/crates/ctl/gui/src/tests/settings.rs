@@ -22,7 +22,7 @@ fn parses_known_keys() {
     assert_eq!(s.theme_name, "Cobalt²");
     assert!(s.follow_system);
     assert_eq!(s.name_dark, "Nord");
-    assert_eq!(s.custom, Some(serde_json::json!({"mode":"light"})));
+    assert!(s.custom.is_none(), "이름이 있으면 보관만 한 것이다");
     assert_eq!(s.theme_color, "#ff0000");
     assert_eq!(s.locale, "en");
 }
@@ -43,6 +43,17 @@ fn old_seed_color_is_ignored() {
         parse_settings(br##"{"seedColor":"#ff0000"}"##).theme_color,
         ""
     );
+}
+
+#[test]
+fn custom_theme_applies_without_a_name() {
+    let want = Some(serde_json::json!({"mode":"light"}));
+    for raw in [
+        r#"{"themeName":null,"customTheme":{"mode":"light"}}"#,
+        r#"{"customTheme":{"mode":"light"}}"#,
+    ] {
+        assert_eq!(parse_settings(raw.as_bytes()).custom, want, "{raw}");
+    }
 }
 
 #[test]

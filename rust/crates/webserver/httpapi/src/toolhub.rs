@@ -74,6 +74,9 @@ pub trait ToolHub: Send + Sync {
     fn mark_output_tool(&self, id: &str, _mark: u64) -> Result<MarkOutput, ToolError> {
         Err(ToolError::NotFound(id.to_owned()))
     }
+    fn clear_tool(&self, id: &str) -> Result<bool, ToolError> {
+        Err(ToolError::NotFound(id.to_owned()))
+    }
     /// 줄 저장소 검색 (D-21). 일치는 새 줄부터다.
     fn search_tool(
         &self,
@@ -102,6 +105,7 @@ pub trait ToolHub: Send + Sync {
     /// `None` 은 데몬이 답하지 못했다는 뜻이다.
     fn busy_many(&self, ids: &[String]) -> Option<HashMap<String, bool>>;
     fn shell_probe(&self, id: &str, pids: Option<&[i64]>) -> ShellState;
+    fn at_prompt(&self, id: &str) -> bool;
     fn delete(&self, id: &str) -> Result<(), ToolError>;
     fn terminate(&self, id: &str, grace: Duration) -> Result<(), ToolError>;
     fn write(&self, id: &str, data: &[u8]) -> Result<(), ToolError>;
@@ -162,6 +166,10 @@ impl ToolHub for ReqHub {
     fn mark_output_tool(&self, id: &str, mark: u64) -> Result<MarkOutput, ToolError> {
         self.hub.mark_output_tool(id, mark)
     }
+    fn clear_tool(&self, id: &str) -> Result<bool, ToolError> {
+        self.rpc("clear", vec![("tool", Value::Str(id.to_owned()))]);
+        self.hub.clear_tool(id)
+    }
     fn search_tool(
         &self,
         p: &otter_shared_toolipc::SearchParams,
@@ -216,6 +224,9 @@ impl ToolHub for ReqHub {
     }
     fn shell_probe(&self, id: &str, pids: Option<&[i64]>) -> ShellState {
         self.hub.shell_probe(id, pids)
+    }
+    fn at_prompt(&self, id: &str) -> bool {
+        self.hub.at_prompt(id)
     }
     fn delete(&self, id: &str) -> Result<(), ToolError> {
         self.rpc("delete", vec![("tool", Value::Str(id.to_owned()))]);

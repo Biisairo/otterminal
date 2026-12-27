@@ -454,13 +454,13 @@ async fn tag_name_validate_bodies_byte_compatible() {
         (
             "bad name",
             format!(
-                r#"{{"exists":false,{kinds}"ok":false,"reason":"ref_name_invalid: \"bad name\" 는 git 의 태그 이름 규칙을 어긴다","repo":R,"requested":{{"name":"bad name","repo":R}}}}"#
+                r#"{{"exists":false,{kinds}"ok":false,"reason":"\"bad name\" 는 git 의 태그 이름 규칙을 어긴다","repo":R,"requested":{{"name":"bad name","repo":R}}}}"#
             ),
         ),
         (
             "-x",
             format!(
-                r#"{{"exists":false,{kinds}"ok":false,"reason":"ref_name_invalid: name 는 - 로 시작할 수 없다: \"-x\"","repo":R,"requested":{{"name":"-x","repo":R}}}}"#
+                r#"{{"exists":false,{kinds}"ok":false,"reason":"name 는 - 로 시작할 수 없다: \"-x\"","repo":R,"requested":{{"name":"-x","repo":R}}}}"#
             ),
         ),
     ];

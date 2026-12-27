@@ -84,6 +84,23 @@ pub(crate) fn normalize_ports(
     Ok(out)
 }
 
+fn port_number(s: &str) -> Option<u16> {
+    if !s.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    s.parse().ok().filter(|&n| n > 0)
+}
+
+pub(crate) fn port_valid(s: &str) -> bool {
+    match s.split_once('-') {
+        Some((from, to)) => matches!(
+            (port_number(from), port_number(to)),
+            (Some(a), Some(b)) if a <= b
+        ),
+        None => port_number(s).is_some(),
+    }
+}
+
 /// 화면이 보는 프로파일 하나다.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename = "sandbox.ProfileInfo")]

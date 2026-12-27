@@ -7,6 +7,7 @@ use http::{HeaderValue, StatusCode};
 use otter_gocompat::json::RawMessage;
 use otter_shared_httpreq as httpreq;
 use otter_shared_httpresp::{self as httpresp, Response};
+use otter_shared_otterlog::infof;
 use otter_shared_toolhub::{Placement, ToolInfo, parse_size};
 use otter_shared_workspace::Error as WorkspaceError;
 use otter_webserver_apierr as apierr;
@@ -129,6 +130,8 @@ struct StateResponse {
     workspace: RawMessage,
     #[serde(rename = "fgTabNames", skip_serializing_if = "Option::is_none")]
     fg_tab_names: Option<bool>,
+    #[serde(rename = "focusedTab", skip_serializing_if = "String::is_empty")]
+    focused_tab: String,
 }
 
 #[derive(Serialize)]
@@ -237,6 +240,7 @@ impl Server {
             tools: listed,
             workspace,
             fg_tab_names: self.deps.settings.as_ref().map(|s| s.fg_tab_names()),
+            focused_tab: self.focus.focused_tab(),
         };
         with_header(write_json(&body), "ETag", &rev.to_string())
     }
@@ -271,6 +275,7 @@ impl Server {
                 );
             }
         }
+        let sandboxed = !profile.is_empty();
         // FR-SBX-11·FR-SBM-3·FR-ARE-1.
         let place = Placement {
             window_uuid: q.get_or_empty("window"),
@@ -294,6 +299,14 @@ impl Server {
             // 상한 초과는 429 다 (04-secops P1-4) — 문구에 할 일이 있다.
             Err(ToolError::ToolCap(m)) => fail(StatusCode::TOO_MANY_REQUESTS, &m, None),
             // 그 밖의 실패 문구에는 절대경로가 실린다 — 로그에만 남긴다.
+            Err(e) if sandboxed => {
+                infof!(None, "sandbox create failed: {e}");
+                http_err(
+                    "could not create the sandbox container",
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    apierr::CODE_SANDBOX_CREATE_FAILED,
+                )
+            }
             Err(e) => fail(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "도구를 만들지 못했습니다",

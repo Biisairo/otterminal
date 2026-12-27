@@ -1,5 +1,7 @@
 //! 부분 스테이징 (FR-GIT-67~72): hunk·줄 범위를 패치로 만들어 `git apply` 에 stdin 으로 준다.
 
+use std::collections::HashSet;
+
 use otter_gocompat::strconv::quote;
 use otter_webserver_domain_git_core::{self as core, Ctx, Hint, Output, Service, WriteSpec};
 use otter_webserver_domain_git_query as query;
@@ -23,6 +25,7 @@ pub struct PatchOpts {
     /// 1-based 줄 범위. 둘 다 0 이면 hunk 전체.
     pub from: i64,
     pub to: i64,
+    pub lines: Vec<i64>,
     /// 클라이언트가 본 관측 식별자 (FR-GIT-72).
     pub diff_id: String,
 }
@@ -86,7 +89,12 @@ pub async fn patch(s: &Service, ctx: &Ctx, repo: &str, o: &PatchOpts) -> Result<
             format!("hunk {} 은 {n} 개 중에 없다", o.hunk),
         ));
     };
-    let text = build_patch(&fd, h, o.from, o.to, o.op != PATCH_STAGE)?;
+    let reverse = o.op != PATCH_STAGE;
+    let text = if o.lines.is_empty() {
+        build_patch(&fd, h, o.from, o.to, reverse)?
+    } else {
+        build_picked_patch(&fd, h, &o.lines, reverse)?
+    };
     if destructive {
         s.add_hint(patch_hint(repo, &fd.path));
     }
@@ -121,6 +129,16 @@ fn build_patch(
             "고른 범위에 바뀐 줄이 없다",
         ));
     }
+    Ok(patch_text(fd, h, &body, old_n, new_n))
+}
+
+fn patch_text(
+    fd: &query::FileDiff,
+    h: &query::Hunk,
+    body: &[String],
+    old_n: i64,
+    new_n: i64,
+) -> String {
     let mut b = String::new();
     for l in &fd.preamble {
         b.push_str(l);
@@ -131,10 +149,121 @@ fn build_patch(
         h.old_start, h.new_start
     ));
     for l in body {
-        b.push_str(&l);
+        b.push_str(l);
         b.push('\n');
     }
-    Ok(b)
+    b
+}
+
+#[derive(Clone)]
+struct PatchRow<'a> {
+    mark: u8,
+    text: &'a str,
+    no_newline: Option<&'a str>,
+    picked: bool,
+}
+
+fn build_picked_patch(
+    fd: &query::FileDiff,
+    h: &query::Hunk,
+    lines: &[i64],
+    reverse: bool,
+) -> Result<String, Error> {
+    let rows = patch_rows(h, lines)?;
+    let drop = if reverse {
+        query::HUNK_DEL_MARK
+    } else {
+        query::HUNK_ADD_MARK
+    };
+    let mut out: Vec<PatchRow> = Vec::new();
+    for block in rows.chunk_by(|a, b| {
+        (a.mark == query::HUNK_CONTEXT_MARK) == (b.mark == query::HUNK_CONTEXT_MARK)
+    }) {
+        if block[0].mark == query::HUNK_CONTEXT_MARK {
+            out.extend_from_slice(block);
+            continue;
+        }
+        let (dels, adds): (Vec<_>, Vec<_>) =
+            block.iter().partition(|r| r.mark == query::HUNK_DEL_MARK);
+        for i in 0..dels.len().max(adds.len()) {
+            for r in [dels.get(i), adds.get(i)].into_iter().flatten() {
+                if r.picked {
+                    out.push((*r).clone());
+                } else if r.mark != drop {
+                    out.push(PatchRow {
+                        mark: query::HUNK_CONTEXT_MARK,
+                        ..(*r).clone()
+                    });
+                }
+            }
+        }
+    }
+    let (body, old_n, new_n) = render_rows(&out);
+    Ok(patch_text(fd, h, &body, old_n, new_n))
+}
+
+fn patch_rows<'a>(h: &'a query::Hunk, lines: &[i64]) -> Result<Vec<PatchRow<'a>>, Error> {
+    let mut rows: Vec<PatchRow> = Vec::new();
+    let mut found = 0;
+    let want: HashSet<i64> = lines.iter().copied().collect();
+    for (n, l) in (1_i64..).zip(&h.lines) {
+        let Some(&mark) = l.as_bytes().first() else {
+            continue;
+        };
+        if mark == query::HUNK_NO_NEWLINE {
+            if let Some(r) = rows.last_mut() {
+                r.no_newline = Some(l);
+            }
+            continue;
+        }
+        let picked = mark != query::HUNK_CONTEXT_MARK && want.contains(&n);
+        found += usize::from(picked);
+        rows.push(PatchRow {
+            mark,
+            text: &l[1..],
+            no_newline: None,
+            picked,
+        });
+    }
+    if found != want.len() {
+        return Err(Error::new(
+            WriteKind::PatchRange,
+            "고른 줄이 이 덩어리의 바뀐 줄이 아니다",
+        ));
+    }
+    Ok(rows)
+}
+
+fn render_rows(rows: &[PatchRow]) -> (Vec<String>, i64, i64) {
+    let last_old = rows.iter().rposition(|r| r.mark != query::HUNK_ADD_MARK);
+    let last_new = rows.iter().rposition(|r| r.mark != query::HUNK_DEL_MARK);
+    let (mut body, mut old_n, mut new_n) = (Vec::new(), 0, 0);
+    for (i, r) in rows.iter().enumerate() {
+        let (ends_old, ends_new) = (last_old == Some(i), last_new == Some(i));
+        let split =
+            r.mark == query::HUNK_CONTEXT_MARK && r.no_newline.is_some() && ends_old != ends_new;
+        let sides: &[(u8, bool)] = if split {
+            &[
+                (query::HUNK_DEL_MARK, ends_old),
+                (query::HUNK_ADD_MARK, ends_new),
+            ]
+        } else {
+            &[(
+                r.mark,
+                (ends_old || r.mark == query::HUNK_ADD_MARK)
+                    && (ends_new || r.mark == query::HUNK_DEL_MARK),
+            )]
+        };
+        for &(mark, ends) in sides {
+            body.push(format!("{}{}", char::from(mark), r.text));
+            old_n += i64::from(mark != query::HUNK_ADD_MARK);
+            new_n += i64::from(mark != query::HUNK_DEL_MARK);
+            if let Some(m) = r.no_newline.filter(|_| ends) {
+                body.push(m.to_owned());
+            }
+        }
+    }
+    (body, old_n, new_n)
 }
 
 /// 고른 줄은 그대로, 고르지 않은 쪽은 버리거나(drop) 문맥으로 바꾼다.
@@ -197,6 +326,16 @@ fn patch_hint(repo: &str, path: &str) -> Hint {
         note: "고른 줄의 워킹 트리 내용은 git 에 저장된 적이 없어 되살릴 값이 없다. 버리기 전에 위 명령을 실행하면 stash 로 남는다.".to_owned(),
         ..Hint::default()
     }
+}
+
+const SH_PLAIN: &str = "._/@=+:,-";
+
+pub(crate) fn sh_arg(p: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || SH_PLAIN.contains(c);
+    if !p.is_empty() && p.chars().all(plain) {
+        return p.to_owned();
+    }
+    patch_sh_quote(p)
 }
 
 fn patch_sh_quote(p: &str) -> String {

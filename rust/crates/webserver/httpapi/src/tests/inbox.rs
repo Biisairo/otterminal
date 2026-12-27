@@ -90,6 +90,27 @@ async fn message_queued_and_handed_to_waiting_hook() {
 }
 
 #[tokio::test]
+async fn message_to_a_bare_shell_is_refused() {
+    let hub = std::sync::Arc::new(super::fakes::FakeHub::default());
+    hub.prompts.lock().unwrap().insert("p1".to_owned());
+    let tools = hub.clone();
+    let env = tracked_with(&["p1", "p2"], move |d| d.tools = Some(tools));
+    let msg = |to: &str| format!(r#"{{"to":"{to}","from":"p2","message":"touch ran"}}"#);
+    let r = post(&env.srv, "/api/tools/message", &msg("p1")).await;
+    assert_eq!(r.status, 409, "{}", r.body);
+    let why = r.json()["error"].as_str().unwrap().to_owned();
+    assert!(why.contains("otterctl send-input"), "{why}");
+    assert!(env.io.pastes.lock().unwrap().is_empty(), "셸에 넣었다");
+
+    let r = post(&env.srv, "/api/tools/message", &msg("p2")).await;
+    assert_eq!((r.status, &r.json()["delivery"]), (200, &"pasted".into()));
+
+    activity(&env, "done").await;
+    let r = post(&env.srv, "/api/tools/message", &msg("p1")).await;
+    assert_eq!((r.status, &r.json()["delivery"]), (200, &"held".into()));
+}
+
+#[tokio::test]
 async fn working_tool_takes_the_message_in_its_turn() {
     let env = env();
     activity(&env, "working").await;

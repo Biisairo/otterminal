@@ -179,7 +179,7 @@ fn set_paths_closes_tunnels_of_changed_desc() {
     let (_t, base) = tmp();
     let gotn = svc.open_tunnel(&base, "gopls/gopls").unwrap();
     let ge = next_end(&ends);
-    let p = |n: &str| filepath::join(&[base.as_str(), n]);
+    let p = |n: &str| put_exe(&base, n);
     svc.set_paths(&HashMap::from([(
         "typescript/typescript-language-server".to_owned(),
         p("tsls"),
@@ -252,15 +252,7 @@ fn paths_set_validates_persists_and_status_uses_it() {
         PathsError::NotAbsolute("rel".into()).to_string(),
         r#"lsp: 절대경로가 아니다: "rel""#
     );
-    // Windows 는 PATHEXT 의 확장자가 있어야 실행 파일이다.
-    let exe = format!("my-gopls{}", std::env::consts::EXE_SUFFIX);
-    let abs = filepath::join(&[dir.as_str(), exe.as_str()]);
-    std::fs::write(&abs, "#!/bin/sh\n").unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&abs, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    let abs = put_exe(&dir, "my-gopls");
     assert_eq!(set("gopls/gopls", &abs).unwrap()["gopls/gopls"], abs);
     let raw = std::fs::read_to_string(&file).unwrap();
     let want = format!(
@@ -309,7 +301,7 @@ fn set_paths_drops_unknown_keys() {
     let (_t, dir) = tmp();
     let file = filepath::join(&[dir.as_str(), "lsp-paths.json"]);
     svc.load_paths(&file).unwrap();
-    let abs = filepath::join(&[dir.as_str(), "my-gopls"]);
+    let abs = put_exe(&dir, "my-gopls");
     let got = svc
         .set_paths(&HashMap::from([
             ("gopls/gopls".to_owned(), abs.clone()),
@@ -325,6 +317,46 @@ fn set_paths_drops_unknown_keys() {
 }
 
 #[test]
+fn set_paths_rejects_missing_and_not_executable() {
+    let (_d, svc) = svc_with(None, &[]);
+    let (_t, dir) = tmp();
+    let file = filepath::join(&[dir.as_str(), "lsp-paths.json"]);
+    svc.load_paths(&file).unwrap();
+    let set = |v: &str| svc.set_paths(&HashMap::from([("gopls/gopls".to_owned(), v.to_owned())]));
+    let gone = filepath::join(&[dir.as_str(), "gone"]);
+    assert_eq!(set(&gone).unwrap_err(), PathsError::NotFound(gone));
+    let plain = filepath::join(&[dir.as_str(), "plain.txt"]);
+    std::fs::write(&plain, "x").unwrap();
+    assert_eq!(set(&plain).unwrap_err(), PathsError::NotExecutable(plain));
+    assert_eq!(
+        set(&dir).unwrap_err(),
+        PathsError::NotExecutable(dir.clone())
+    );
+    assert!(svc.paths().is_empty());
+    assert!(!std::path::Path::new(&file).exists());
+}
+
+#[test]
+fn set_paths_keeps_a_stored_path_that_went_away() {
+    let (_d, svc) = svc_with(None, &[]);
+    let (_t, dir) = tmp();
+    let file = filepath::join(&[dir.as_str(), "lsp-paths.json"]);
+    svc.load_paths(&file).unwrap();
+    let old = put_exe(&dir, "old-gopls");
+    let mut table = HashMap::from([("gopls/gopls".to_owned(), old.clone())]);
+    svc.set_paths(&table).unwrap();
+    std::fs::remove_file(&old).unwrap();
+    let ts = "typescript/typescript-language-server".to_owned();
+    table.insert(ts.clone(), put_exe(&dir, "tsls"));
+    assert_eq!(svc.set_paths(&table).unwrap(), table);
+    table.insert(ts, old.clone());
+    assert_eq!(
+        svc.set_paths(&table).unwrap_err(),
+        PathsError::NotFound(old)
+    );
+}
+
+#[test]
 fn set_paths_concurrent_put_persists_same_as_memory() {
     let (_d, svc) = svc_with(None, &[]);
     let (_t, dir) = tmp();
@@ -335,7 +367,7 @@ fn set_paths_concurrent_put_persists_same_as_memory() {
         let hs: Vec<_> = (0..8)
             .map(|i| {
                 let svc = Arc::clone(&svc);
-                let p = filepath::join(&[dir.as_str(), &format!("gopls-{round}-{i}")]);
+                let p = put_exe(&dir, &format!("gopls-{round}-{i}"));
                 thread::spawn(move || {
                     svc.set_paths(&HashMap::from([("gopls/gopls".to_owned(), p)]))
                         .unwrap()
@@ -372,12 +404,9 @@ fn paths_set_does_not_locate() {
         Arc::new(ext::HostExec),
     );
     let svc = Service::new(Some(Arc::new(e)));
-    let abs = if cfg!(windows) {
-        r"C:\opt\gopls"
-    } else {
-        "/opt/gopls"
-    };
-    svc.set_paths(&HashMap::from([("gopls/gopls".to_owned(), abs.to_owned())]))
+    let (_t, bin) = tmp();
+    let abs = put_exe(&bin, "gopls");
+    svc.set_paths(&HashMap::from([("gopls/gopls".to_owned(), abs)]))
         .unwrap();
     assert_eq!(*looks.lock().unwrap(), 0, "경로를 고치는 데 탐색했다");
 }

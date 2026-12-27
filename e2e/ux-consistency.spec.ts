@@ -218,6 +218,8 @@ test.describe('행 메뉴 (FR-UXC-10~17)', () => {
     await row.click({ button: 'right' });
     await menuItem(page, 'move-group').click();
     await menuItem(page, 'new-group').click();
+    await expect(page.locator('#windows .rename-input')).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect.poll(async () => {
       const w = await winOf(page, w2);
       return !!w?.groupId && w.groupId !== g;

@@ -16,8 +16,9 @@
 /* FR-TYP-1: 도구 이름은 전경 프로세스명(`python3`)이고 cwd 는 경로다 —
    둘 다 기계가 준 값이다. FR-SEM-1: 경로는 참조이므로 cyan. */
 .bg-name{color:var(--text-bright);white-space:nowrap;font-family:var(--mono)}
+.bg-win{flex:0 1 auto;min-width:0;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-sm);color:var(--text-muted)}
 .bg-cwd{flex:1 1 100%;min-width:0;color:var(--term-cyan);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;
   font-family:var(--mono);font-size:max(var(--fs-sm),calc(1em * var(--mono-scale)))}
 
 /* --- track: bg-kill (WS-8 · CONVENIENCE_SRS 묶음 X) --- */

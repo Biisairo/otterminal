@@ -57,6 +57,7 @@ pub(crate) fn run_health_in(
         let _ = writeln!(stdout, "✅ otterminal HTTP :{port}");
     } else {
         let _ = writeln!(stdout, "❌ otterminal HTTP :{port} — 응답 없음");
+        let _ = writeln!(stdout, "   서버를 켜려면: otterminal start");
         fail += 1;
     }
 

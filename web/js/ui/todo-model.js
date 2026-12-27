@@ -36,6 +36,25 @@ function todoErr(r) {
   return Object.hasOwn(TODO_ERRS, code || '') ? TODO_ERRS[code]() : '';
 }
 
+function todoJoin(parts) {
+  return parts.filter(Boolean).join('\n');
+}
+
+function todoSplit(text) {
+  const all = text.replace(/\r\n?/g, '\n').trim();
+  const [first, ...rest] = all.split('\n');
+  const title = first.trim(), chars = [...title];
+  if (chars.length > TODO_TITLE_MAX) return { title: chars.slice(0, TODO_TITLE_MAX - 1).join('') + '…', memo: all };
+  return { title, memo: rest.join('\n').trim() };
+}
+
+function todoPlain(items) {
+  return items.map(i => {
+    const sub = todoJoin([i.memo, i.state === 'blocked' && i.reason && t('todo.reason') + ': ' + i.reason]);
+    return '- [' + (i.state === 'done' ? 'x' : ' ') + '] ' + i.title + (sub && '\n' + sub.replace(/^/gm, '  '));
+  }).join('\n');
+}
+
 function todoDraft(item) {
   const from = { ...item, wait: item.wait || 'user' };
   const pick = () => Object.fromEntries(TODO_FIELDS.map(k => [k, k === 'after' ? [...from.after] : from[k]]));
@@ -130,6 +149,8 @@ function todoBarSet(bar, done, doing, n) {
   bar.setAttribute('aria-valuemax', String(n));
   bar.setAttribute('aria-valuenow', String(done));
   bar.setAttribute('aria-label', t('todo.count', { done, n }));
+  bar.title = t('todo.bar', { done, doing });
+  bar.setAttribute('aria-valuetext', bar.title);
   bar.firstChild.style.width = (done / n) * 100 + '%';
   bar.lastChild.style.width = (doing / n) * 100 + '%';
 }

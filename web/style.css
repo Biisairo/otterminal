@@ -55,6 +55,7 @@
 
      `--fs-scale` 은 설정이 정하고 JS 가 얹는다. 기본 1 은 종전과 같은 화면이다. */
   --fs-scale:1;
+  --chrome-scale:max(1,var(--fs-scale));
   --fs-xs:calc(11px * var(--fs-scale));
   --fs-sm:calc(11px * var(--fs-scale));
   --fs-md:calc(12px * var(--fs-scale));
@@ -84,6 +85,7 @@
   --sp-6:12px;
   --sp-7:16px;
   --sp-8:24px;
+  --tab-min-w:72px;
 
   /* DESIGN_TOKENS_SRS FR-TOK-21·22 (`UX-16`): z-index 는 **여섯 층**이다. 착수 시
      실측은 44선언 · 28값 · 1~9999 였고, 의미의 층이 값에서 읽히지 않았다 —
@@ -244,16 +246,16 @@
      같은 이유이고, 30px 은 `--git-row-min` 과 `.sbl-item` 두 벌로 이미 갈려
      있었다 — 단이 이름을 가져야 다음 목록이 숫자를 새로 짓지 않는다. */
   --row-dense:22px;
-  --row:30px;
+  --row:calc(30px * var(--chrome-scale));
   /* 키바의 높이. 버튼 44 + 위아래 여백 4 (E-3: 폭은 면제, 세로는 받는다). */
   --m-kb-h:52px;
-  --m-top-h:48px;
+  --m-top-h:max(48px,calc(var(--ui-btn-h) + 4px));
   --m-bb-h:56px;
   --m-top-w:0px;
   /* SIDEBAR_COLLAPSE_SRS FR-SBC-2: 접힌 사이드바(아이콘 레일)의 폭. 펼침 폭
      (`--sb-w`)은 건드리지 않는다 — 접힘이 그것을 덮으면 펼쳤을 때 돌아갈
      자리가 없다 (FR-SBC-3). */
-  --sb-rail-w:40px;
+  --sb-rail-w:calc(40px * var(--chrome-scale));
   /* PANEL_SURFACE_SRS FR-RAL-2 (개정, 2026-09-08 접수): 레일 목록의 글자 크기.
      **토큰 하나인 것이 요구다** — 레일의 모든 행이 같은 크기여야 하고, 두 목록
      (창·Repo)이 각자 값을 들면 그 순간 갈린다 (사용자 지시). */

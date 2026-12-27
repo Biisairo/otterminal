@@ -95,6 +95,7 @@ Object.assign(GitHistory.prototype, {
     const key=[first,last,items.length,expIdx,rowH,this._ver].join(':');
     if(key===this._winKey) return;
     this._winKey=key;
+    const held=this._holdsFocus();
     this._pal=this._pal||GitHistory.palette();
     const frag=document.createDocumentFragment();
     const maxLanes=Math.max(1,(this._graph&&this._graph.maxLanes)||1);
@@ -108,9 +109,10 @@ Object.assign(GitHistory.prototype, {
     list.insertBefore(frag,this._spBot);
     this._spTop.style.height=offset(first)+'px';
     this._spBot.style.height=Math.max(0,total-offset(last))+'px';
+    if(list.scrollTop!==top) list.scrollTop=top;
     // 목록이 비었으면 사실을 알린다 — 빈 화면은 실패와 구분되지 않는다.
     let empty=this.el.querySelector('.git-hist-empty');
-    const showEmpty=!items.length&&!this._loading&&!this._err;
+    const showEmpty=(this._initial?!items.length:!this._view.length)&&!this._loading&&!this._err;
     if(showEmpty){
       if(!empty){
         empty=document.createElement('div'); empty.className='ui-empty git-hist-empty';
@@ -122,13 +124,15 @@ Object.assign(GitHistory.prototype, {
       // **회차마다 다시 쓴다.** 만들 때만 쓰면 `_initial` 이 오기 전에 그린
       // 회차의 문구가 그대로 남는다 — 첫 그리기가 응답보다 빠른 기계에서만
       // 나므로 darwin 은 늘 초록이었다 (FR-GDT-21, CI windows).
-      empty.textContent=this._initial?GIT_HIST_NO_COMMITS:GIT_HIST_EMPTY;
+      this._paintEmpty(empty);
     }else if(empty) empty.remove();
+    this._rove(held);
   },
 
   _uncEl(){
     const d=document.createElement('div');
     d.className='git-hist-row uncommitted';
+    this._dressRow(d,GIT_HIST_UNCOMMITTED+' '+this._dirtyN);
     const g=document.createElement('span'); g.className='git-hist-graph';
     const m=document.createElement('span'); m.className='git-hist-msg';
     const s=document.createElement('span'); s.className='git-hist-subject';
@@ -233,12 +237,19 @@ Object.assign(GitHistory.prototype, {
     d.className='git-hist-row'+(this._commitIsHead(c)?' head':'')+
       (this._open===c.oid?' open':'')+(this._jumped===c.oid?' jumped':'');
     d.dataset.oid=c.oid;
+    this._dressRow(d,c.subject+' — '+c.authorName);
     const g=document.createElement('span'); g.className='git-hist-graph';
     // 숫자와 팔레트 색만 들어간다 — 커밋 문자열은 이 문자열에 닿지 않는다.
     if(row) g.innerHTML=this._svg(row,maxLanes,rowH);
     if(row&&row.compressed) g.title=GIT_HIST_COMPRESSED;
     const m=document.createElement('span'); m.className='git-hist-msg';
     // FR-GIT-126: 배지는 종류를 구분하고, HEAD 표식은 따로 붙는다.
+    const st=this.panel.views.statusOf();
+    if(st&&st.detached&&this._commitIsHead(c)){
+      const at=document.createElement('span');
+      at.className='git-hist-badge detached'; at.textContent=t('git.head_mark');
+      m.appendChild(at);
+    }
     for(const r of c.refs||[]) m.appendChild(this._badgeEl(r));
     const s=document.createElement('span'); s.className='git-hist-subject';
     s.textContent=c.subject; s.title=c.subject;

@@ -88,6 +88,13 @@ test.describe('접근성 — axe 스모크 (FR-A11Y-11~14)', () => {
     expect(bad).toEqual([]);
   });
 
+  test('FR-UQF-230: 명령 팔레트에 위반이 없다', async ({ page }) => {
+    await waitForInit(page, { clearLocalStorage: true });
+    await page.click('#palette-btn');
+    await expect(page.locator('.cpl.vis .cpl-row').first()).toBeVisible({ timeout: 10000 });
+    expect(await violations(page)).toEqual([]);
+  });
+
   test('TC-A11Y-3: git 확인창에 위반이 없다', async ({ page }) => {
     await waitForInit(page, { clearLocalStorage: true });
     await page.evaluate(async () => {

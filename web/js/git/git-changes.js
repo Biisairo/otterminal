@@ -28,7 +28,7 @@ function gitChangesHTML(head,boxes){
     head+
     // 잡 칸 둘의 화면 (FR-GIT-102·103·105·108, REPO_FIX 01 §6.4). 진행 중이
     // 아니면 접힌다. 골격은 GitJobs 가 한 벌을 칸마다 찍는다.
-    '<div class="git-jobs">'+boxes+'</div>'+
+    '<div class="git-jobs ui-scroll-sm">'+boxes+'</div>'+
     // FR-GIT-252: 진행 중 작업과 **나갈 길**. 상태만 보이고 출구가 없으면
     // 사용자는 GUI 안에 갇힌다.
     '<div class="git-op-bar">'+
@@ -43,7 +43,7 @@ function gitChangesHTML(head,boxes){
     // (`git-view-roots.js` `_paintStaleIn`) — 이 골격에만 있던 탓에 History·
     // Branches·Stash·Console 을 보는 동안에는 실패가 화면에 한 톨도 나타나지
     // 않았다 (`11 GP-4`). 자리는 같다: 머리 바로 아래.
-    '<div class="ui-notice ui-notice-attn git-partial-note">'+
+    '<div class="ui-notice ui-notice-attn git-partial-note ui-scroll-sm">'+
       '<div class="git-partial-msg"></div>'+
       '<ul class="git-partial-list ui-scroll-sm"></ul>'+
       '<button class="ui-btn ui-btn-lg git-lock-remove"></button>'+
@@ -65,6 +65,7 @@ function gitChangesHTML(head,boxes){
      */
     '<div class="git-changes-body">'+
       '<div class="git-files ui-scroll-sm">'+
+        '<div class="git-clean-note" hidden></div>'+
       '</div>'+
     '</div>');
 }
@@ -250,6 +251,7 @@ class GitChanges extends GitPart {
     this.p.views._remote().bind(el);
     // FR-GIT-42: 목록 끝이 보일 때마다 다음 덩어리를 이어 그린다 — 관측기는 행 부품이 든다.
     this.p.changeRows._watchMore(files);
+    this.p.changeKeys.wire(files);
     el.dataset.built='1';
   }
 
@@ -308,7 +310,12 @@ class GitChanges extends GitPart {
     this.p.viewRoots._paintStaleIn(el);
     this.p.write._paintOp(el,s);
     // FR-CMG-2: 워킹 그룹은 서버의 두 배열을 합친 것이다 — 판정은 한 자리다.
+    const refocus=this.p.changeKeys.hold(el.querySelector('.git-files'));
     for(const g of GIT_GROUPS) this.p.changeRows._paintGroup(el,g,gitGroupEntries(s,g.key));
+    refocus();
+    const clean=el.querySelector('.git-clean-note');
+    clean.textContent=GIT_CLEAN_NOTE;
+    clean.hidden=!s||!!(s.operation&&s.operation.kind)||GIT_GROUPS.some(g=>gitGroupEntries(s,g.key).length);
     this._paintMode(el);
     this.p.write._paintNote(el);
     this.p.views._commit().paint(s||null);

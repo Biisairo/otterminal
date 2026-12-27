@@ -199,6 +199,7 @@ fn wire_golden() {
                     name: "S1".into(),
                     cwd: "/".into(),
                     since: 3,
+                    ..BackgroundEntry::default()
                 }]),
             }),
             r#"{"background":[{"toolId":"a","name":"S1","cwd":"/","since":3}]}"#.into(),

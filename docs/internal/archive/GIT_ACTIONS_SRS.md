@@ -318,6 +318,7 @@ merge·rebase·cherry-pick·revert 를 열면 **충돌로 멈춘 중간 상태**
 - **FR-GIT-269** **remote 목록 · add / remove.** Branches 탭에 원격 목록을 두고
   `git remote add|remove` 를 붙인다. remove 는 파괴적이 아니다(설정만 지운다) —
   다만 되살릴 `git remote add <name> <url>` 을 hint 로 남긴다.
+  - **개정 (FR-UQF-100, 2026-12-27)**: remove 는 원격 추적 브랜치와 upstream 설정도 지운다. 확인창이 그 사실과 영향받는 로컬 브랜치 수를 말하고, 되살릴 명령에 `fetch` 와 upstream 재설정을 더한다.
 - ~~**FR-GIT-270** **Sync.**~~ **⊘ 철회** (`GIT_CHANGES_CONTROLS_SRS` FR-GCC-2·4).
   화면의 진입점과 서버의 `POST /api/git/sync`·`GET /api/git/sync` 가 **지워졌다.**
   원문: *"pull 후 push 를 한 번의 진입점으로 묶는다. 두 job 을 순서대로 돌리고

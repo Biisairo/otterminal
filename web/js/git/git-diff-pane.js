@@ -48,6 +48,7 @@ class GitDiffPane extends GitPart {
         '<span class="git-diff-axis"></span>'+
         '<span class="git-diff-pos"></span>'+
         '<span class="git-diff-gone"></span>'+
+        '<button class="ui-btn ui-btn-sm git-diff-staged-go" hidden></button>'+
         '<span class="git-diff-rev"></span>'+
         // DIFF_HUNK_BAR_SRS FR-DHB-4·5: 조각 관측의 상태가 서는 한 줄이다 —
         // 받는 중·못 받음·나눌 조각 없음·거부 사유. 하단 패널이 그것을 들고
@@ -86,6 +87,8 @@ class GitDiffPane extends GitPart {
       b.setAttribute('aria-label',b.title);
       b.addEventListener('click',()=>this._diffMove(b.dataset.nav==='next'?1:-1));
     }
+    const go=el.querySelector('.git-diff-staged-go');
+    go.addEventListener('click',()=>{const x=this._movedOf(this.p.selection._diffTarget()); if(x) this._diffGo(x)});
     const bl=el.querySelector('.git-diff-blame');
     bl.textContent=GIT_BLAME_TOGGLE; bl.title=GIT_BLAME_TOGGLE_TITLE;
     bl.addEventListener('click',()=>{this.p._blameOn=!this.p._blameOn; this.p.changes._paint()});
@@ -107,16 +110,18 @@ class GitDiffPane extends GitPart {
   // FR-UXF-81: 메뉴 항목은 데스크톱 단추와 같은 동작을 부른다. 켜진 것은 체크 표시다.
   _diffMoreMenu(btn){
     const ws=this._ignoreWsPref(), fold=this.p.poll._foldPref(), bl=!!this.p._blameOn, r=btn.getBoundingClientRect();
-    const it=(id,label,on,fn)=>({id,label,cur:on,icon:on?'check':undefined,onClick:fn});
+    const it=(id,label,on,fn)=>({id,label,cur:on,onClick:fn});
     UIKit.menu([
       it('blame',GIT_BLAME_TOGGLE,bl,()=>{this.p._blameOn=!bl; this.p.changes._paint()}),
-      it('ws',GIT_DIFF_WS_LABEL,ws,()=>this._setIgnoreWs(!ws)),
-      it('fold',GIT_DIFF_FOLD_LABEL,fold,()=>this.p.poll._setFold(!fold)),
+      ...(this._diff().el.querySelector('.git-img-diff')?[]:[it('ws',GIT_DIFF_WS_LABEL,ws,()=>this._setIgnoreWs(!ws)),
+        it('fold',GIT_DIFF_FOLD_LABEL,fold,()=>this.p.poll._setFold(!fold))]),
     ],{at:{x:r.right,y:r.bottom},align:'right',flipGap:r.height,cls:'git-diff-more-menu'});
   }
 
   _paintMode(el){
     if(!el) return;
+    const img=!!el.querySelector('.git-img-diff');
+    for(const c of ['.git-diff-mode','.git-diff-ws','.git-diff-fold']) el.querySelector(c).hidden=img;
     const side=this._sideBySidePref();
     const narrow=side&&this._diffKind==='unified';
     for(const b of el.querySelectorAll('.git-diff-mode>button')){
@@ -140,7 +145,7 @@ class GitDiffPane extends GitPart {
     for(const b of el.querySelectorAll('.git-diff-nav')) b.disabled=!list.length||!!cf;
     const pathEl=el.querySelector('.git-diff-path');
     pathEl.textContent=f?(f.origPath&&f.origPath!==f.path?f.origPath+' \u2192 '+f.path:f.path):'';
-    const axis=f?(GIT_AXIS_LABEL[f.axis]||f.axis||''):'';
+    const axis=f?this._axisName(f):'';
     el.querySelector('.git-diff-axis').textContent=axis;
     // UI_POLISH_SRS FR-UIP-24: 수만으로는 무엇의 위치인지 말하지 않는다.
     const pos=cf?'':t('git.diff_pos',{pos:list.length?(i>=0?(i+1)+'/'+list.length:'\u2013/'+list.length):'0/0'});
@@ -153,8 +158,15 @@ class GitDiffPane extends GitPart {
     const gone=el.querySelector('.git-diff-gone');
     const known=!!(this.p._status&&this.p._status.status);
     const lost=!cf&&known&&!!(f&&i<0);
-    gone.textContent=lost?GIT_DIFF_GONE_NOTE:'';
+    const moved=lost?this._movedOf(f):null, down=!!moved&&f.group==='staged';
+    gone.textContent=!lost?'':!moved?GIT_DIFF_GONE_NOTE:down?t('git.diff_unstaged_note'):GIT_DIFF_STAGED_NOTE;
     gone.classList.toggle('vis',lost);
+    const go=el.querySelector('.git-diff-staged-go');
+    go.hidden=!moved;
+    go.textContent=down?t('git.act.diff_worktree_go'):GIT_DIFF_STAGED_GO;
+    go.title=down?t('tip.git_diff_worktree_go'):GIT_DIFF_STAGED_GO_TITLE;
+    if(this._diffLost&&!lost&&this.p._diffView&&this.p._diffView.refused) this.p._diffKey=null;
+    this._diffLost=lost;
     // 커밋 축은 어느 두 리비전을 비교하는지 함께 보인다 (FR-GIT-139).
     const rev=el.querySelector('.git-diff-rev');
     rev.textContent=cf?this._revLabel(cf):'';
@@ -198,10 +210,12 @@ class GitDiffPane extends GitPart {
     };
     // REPO_FIX 01 §5.3: stash 는 oid 로 열되 사람이 읽는 이름(`stash@{n}`)을
     // 따로 싣는다 — 식별은 oid, 표시는 이름이다.
-    if(f.revLabel) return (GIT_AXIS_LABEL[f.axis]||f.axis)+' \u00b7 '+f.revLabel;
-    return (GIT_AXIS_LABEL[f.axis]||f.axis)+' \u00b7 '+
+    if(f.revLabel) return this._axisName(f)+' \u00b7 '+f.revLabel;
+    return this._axisName(f)+' \u00b7 '+
       (f.parentOid?short(f.parentOid):GIT_DETAIL_ROOT)+GIT_DIFF_REV_RANGE+short(f.oid);
   }
+
+  _axisName(f){return f.pair?t('git.axis.pair'):(GIT_AXIS_LABEL[f.axis]||f.axis||'')}
 
   // FR-GIT-53: ‹ › 가 도는 순서는 Changes 탭의 목록과 같다 — 그룹 순서를 이어
   // 평탄화한 것이다.
@@ -221,6 +235,11 @@ class GitDiffPane extends GitPart {
     return list.findIndex(x=>x.group===f.group&&x.path===f.path);
   }
 
+  _movedOf(f){
+    return f&&this._fileList().find(x=>(x.group==='staged')!==(f.group==='staged')
+      &&(x.path===f.path||x.origPath===f.path||(f.origPath&&x.path===f.origPath)))||null;
+  }
+
   // 대상이 목록에서 사라졌으면 마지막 위치를 경계로 클램프한다 (§3.3).
   _diffMove(delta){
     const list=this._fileList(); if(!list.length) return;
@@ -228,7 +247,10 @@ class GitDiffPane extends GitPart {
     let i=cur<0?this.p._diffPos:cur+delta;
     i=Math.max(0,Math.min(list.length-1,i));
     this.p._diffPos=i;
-    const target=list[i];
+    this._diffGo(list[i]);
+  }
+
+  _diffGo(target){
     // FR-RTB-9: Diff 탭의 ‹ › 는 그 탭이 있는 칸의 미리보기로 연다 (`gitDiffStep`).
     if(this.p.diffTabId){this.app.repoWin.gitDiffStep(this.p,target);return}
     this.p.selection._select(target.group,{path:target.path,origPath:target.origPath,untracked:target.untracked});
@@ -326,6 +348,10 @@ class GitDiffPane extends GitPart {
     const el=this.p._els.get('diff'); if(!el||el.dataset.built!=='1') return;
     this._diffStale=true;
     this._renderDiff(el);
+  }
+
+  diffRetry(){
+    if(this.p._diffView&&this.p._diffView.refused) this.reloadDiff(true);
   }
 
   _diff(){

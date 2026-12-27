@@ -129,6 +129,8 @@ class DocRender {
     this._body.appendChild(d);
   }
 
+  retryLoad() { this._schedule(0) }
+
   async _paint() {
     /**
      * **늦게 시작한 그리기가 먼저 끝날 수 있다.**
@@ -144,7 +146,8 @@ class DocRender {
       text = await this._text();
     } catch (e) {
       console.error('[DocRender] read error:', e);
-      if (gen === this._gen) this._note(DOC_RENDER_FAIL);
+      const gone = this._doc && this._doc.failed && this._doc.failed.status === 404;
+      if (gen === this._gen) this._note(gone ? t('docrender.gone') : DOC_RENDER_FAIL);
       return;
     }
     if (gen !== this._gen) return;
@@ -193,6 +196,7 @@ class DocRender {
       ? this._body.scrollTop : (this._keptTop || 0);
     this._body.innerHTML = html;
     docFixHeadings(this._body);
+    docFixTasks(this._body);
     docFixImages(this._body, this.filePath, this.fsRoot);
     this._body.scrollTop = top;
     this._applyWant(true);
@@ -214,7 +218,7 @@ class DocRender {
    * | 대상 | 하는 일 |
    * |---|---|
    * | 문서 안 앵커 (`#제목`) | 이 뷰 안에서 스크롤한다 |
-   * | 저장소 안 상대 링크 (`./other.md`) | **그 파일을 탭으로 연다** |
+   * | 저장소 안 상대 링크 (`./other.md`) | 마크다운이면 **렌더 탭**으로, 그 밖이면 소스 탭으로 연다 (UX_QA_FIX FR-UQF-67) |
    * | 외부 (`https://…`) | 새 창. 정화 훅이 `target`·`rel` 을 이미 달았다 |
    *
    * 외부만 기본 동작에 맡기고 나머지는 막는 이유는, 우리 화면이 통째로 그 문서로
@@ -237,7 +241,9 @@ class DocRender {
     // FR-DRV-26: 루트 밖으로는 가지 않는다. `edOpenFile` 도 거절하지만, 거절이
     // 침묵이면 링크가 죽은 것인지 우리가 막은 것인지 갈리지 않는다.
     if (!docInsideRoot(abs, this.fsRoot)) { this._note(DOC_RENDER_OUTSIDE); return }
-    if (window.app && window.app.editor?.file.edOpenFile) window.app.editor.file.edOpenFile(abs, {});
+    const ed = window.app && window.app.editor;
+    if (ed?.docRender._docRenderKind(abs) === 'markdown') ed.docRender._docRenderOpen(abs);
+    else if (ed?.file.edOpenFile) ed.file.edOpenFile(abs, {});
   }
 
   // 앵커. **이 상자 안에서만 움직인다** — `scrollIntoView` 는 조상 스크롤까지

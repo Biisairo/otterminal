@@ -5,7 +5,7 @@ import { BASE, TOOL, controllers, load } from './harness.mjs';
 
 /**
  * OPTIMIZE_REFACTOR_SRS FR-OPT-11-7 (FEC-33): 검색은 키 입력마다 계산 스타일을 읽지 않는다 —
- * 장식은 테마를 적용할 때 한 번 계산된다(`searchDecor`).
+ * 장식은 테마를 바꾼 뒤 첫 찾기에서 한 번 계산된다(`searchDecor`).
  */
 test('doSearch 세 번에 getComputedStyle 0회 — 테마가 계산해 둔 장식을 쓴다', () => {
   let reads = 0;
@@ -32,11 +32,18 @@ test('doSearch 세 번에 getComputedStyle 0회 — 테마가 계산해 둔 장�
   assert.equal(seen[0].matchBackground, 'mb');
 });
 
-test('searchDecorOf 는 테마 변수에서 종전과 같은 장식을 만든다', () => {
-  const ctx = load(['core/theme-vars.js'], { globals: { hexRgb: () => [0, 0, 0], mixHex: () => '#000000', t: (k) => k } });
-  const d = ctx.searchDecorOf({ '--accent': '#102030', '--accent-border': '#aabbcc', '--danger': '#ff0000' });
-  assert.equal(d.matchBackground, 'rgba(16,32,48,0.4)');
-  assert.equal(d.matchBorder, '#aabbcc');
-  assert.equal(d.activeMatchBackground, 'rgba(255,0,0,0.5)');
-  assert.equal(d.activeMatchBorder, '#ff0000');
+test('FR-UQF-27: 모든 테마에서 일치 배경 위의 글자 대비가 4.5 이상이다', () => {
+  const ctx = load(['core/i18n.js', 'i18n/ko.js', 'core/contrast.js', 'ui/themes.js', 'core/theme-vars.js', ...BASE, 'core/screens.js', 'core/tool-search.js', 'core/tool-search-bar.js'], { globals: { TOPTS: {} }, expose: ['THEMES', 'searchDecorOf', 'contrastRatio'] });
+  let n = 0;
+  for (const [name, th] of Object.entries(ctx.THEMES)) {
+    const term = th.terminal;
+    if (ctx.contrastRatio(term.foreground, term.background) < 5.5) continue;
+    const d = ctx.searchDecorOf({ '--accent': th.ui.accent, '--accent-border': th.ui.accent, '--danger': th.ui.danger }, term);
+    for (const c of [d.matchBackground, d.activeMatchBackground]) {
+      assert.match(c, /^#[0-9a-f]{6}$/i);
+      assert.ok(ctx.contrastRatio(term.foreground, c) >= 4.5, name + ' ' + c);
+    }
+    n++;
+  }
+  assert.ok(n > 0);
 });

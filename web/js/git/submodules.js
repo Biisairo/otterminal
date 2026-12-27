@@ -153,7 +153,7 @@ class GitSubmodules extends GitListTab {
     if(path) argv.push('--',gitShQuote(path));
     return GitDialog.confirm({
       action:GIT_SUB_UPDATE_ACTION,title:GIT_SUB_UPDATE_TITLE,targets:[target],
-      hint:{note:GIT_SUB_UPDATE_NOTE,command:argv.join(' ')},
+      hint:{note:GIT_SUB_UPDATE_NOTE,exec:true,command:argv.join(' ')},
       stages:2,
       run:()=>this._runJob(GIT_API.submodulesUpdate,
         {repo,path,init,recursive:false,confirm:true},GIT_SUB_UPDATED+target,GIT_SUB_UPDATE_FAIL),
@@ -172,7 +172,7 @@ class GitSubmodules extends GitListTab {
     if(path) argv.push('--',gitShQuote(path));
     return GitDialog.confirm({
       action:GIT_SUB_SYNC_ACTION,title:GIT_SUB_SYNC_TITLE,targets:[target],
-      hint:{note:GIT_SUB_SYNC_NOTE,command:argv.join(' ')},
+      hint:{note:GIT_SUB_SYNC_NOTE,exec:true,command:argv.join(' ')},
       stages:1,
       run:()=>this._run(GIT_API.submodulesSync,
         {repo,path,confirm:true},GIT_SUB_SYNCED+target,GIT_SUB_SYNC_FAIL),
@@ -266,7 +266,7 @@ class GitSubmodules extends GitListTab {
     const o=gitJobOutcome(jb);
     this._note=o==='ok'?{kind:'done',msg:this._jobOk}
       :o==='unknown'?{kind:'fail',msg:GIT_JOB_UNKNOWN_NOTE}
-      :{kind:'fail',msg:o==='canceled'?GIT_SUB_UPDATE_CANCELED:(this._jobFail+((jb&&jb.err)?' — '+jb.err:''))};
+      :{kind:'fail',msg:o==='canceled'?GIT_SUB_UPDATE_CANCELED:(this._jobFail+(jb&&(jb.stderrTail||jb.err)?' — '+(jb.stderrTail||jb.err):''))};
     // 상태가 바뀌었다 — 목록과 Changes 를 함께 새로 받는다 (서버의 완료 훅이 관측
     // 캐시를 이미 버렸다).
     this._load();

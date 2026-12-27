@@ -108,6 +108,13 @@ class FileTreeStore {
     return capToServer(out,serverMeta.fsStampMax);
   }
 
+  watchDirs(){
+    return this.stampDirs().filter(d=>{
+      const o=this.obs.get(d);
+      return !o||!(o.state==='gone'||(o.state==='failed'&&o.code===FT_OBS_GONE_CODE));
+    });
+  }
+
   /**
    * OPTIMIZE_REFACTOR_SRS FR-OPT-4-2: 이 루트 하나만 묻는다 (창 활성화·사이드 전환
    * 같은 즉시 계기). 편집기 틱은 루트 전부와 열린 파일을 `edStampTick` 이 한 요청에
@@ -143,7 +150,8 @@ class FileTreeStore {
     const {reload,gone}=ftObsPoll(this.obs,dirs,st,Date.now());
     // T-2.3: 사라진 겹의 옛 목록은 버린다 — 펼침은 남는다. 다시 생기면 새로 읽는다.
     for(const d of gone) this.kids.delete(d);
-    if(gone.length) this.paintAll();
+    if(gone.includes(this.root)) reload.unshift(this.root);
+    else if(gone.length) this.paintAll();
     // 순차로 읽는다 — 병렬이면 응답마다의 paint 가 중간 상태를 깜빡인다.
     for(const d of reload){
       const v=[...this.views].find(x=>d===this.root||x._open.has(d));

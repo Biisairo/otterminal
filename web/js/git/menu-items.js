@@ -46,7 +46,7 @@ const GIT_MENUS={
     {id:'copy-hash',   label:t('git.menu.copy_hash'),run:target=>gitMenuPanel().poll.copyText(target.oid)},
     {id:'copy-subject',label:t('git.menu.copy_subject'),run:target=>gitMenuPanel().poll.copyText(target.subject)},
     {sep:true},
-    // FR-GIT-144: detached 가 됨을 사전 경고하고, dirty 면 묶음 N 의 3선택을
+    // FR-GIT-144: detached 가 됨을 사전 경고하고, dirty 면 묶음 N 의 선택을
     // 거친다 — 태그 메뉴와 같은 경로다. 판정을 두 벌로 만들지 않는다.
     {id:'checkout-detached',busy:GIT_ACTION.write,label:'Checkout (detached)',warn:true,
      action:GIT_CHECKOUT_DETACHED_ACT,title:GIT_CHECKOUT_DETACHED_TITLE,

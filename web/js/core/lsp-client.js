@@ -15,6 +15,27 @@ class LspClient {
   constructor(app){ this.app=app }
 }
 
+function lspMissingText(m){
+  if(!m) return '';
+  if(m.kind==='runtime') return t('editor.lsp_need_runtime',{name:m.name});
+  if(m.kind==='tool') return t('editor.lsp_need_tool',{name:m.name});
+  if(m.kind==='target') return t('editor.lsp_need_target',{name:m.name});
+  return t('editor.lsp_not_fetched');
+}
+
+const LSP_FAIL_TEXT={
+  busy:'editor.lsp_fail_busy',download:'editor.lsp_fail_download',build:'editor.lsp_fail_build',
+  timeout:'editor.lsp_fail_timeout',incomplete:'editor.lsp_fail_incomplete',folder:'editor.lsp_fail_folder',
+  declaration:'editor.lsp_fail_declaration',
+};
+
+function lspFailText(r){
+  const f=r.ok&&r.data&&r.data.failure;
+  if(!f) return r.ok?t('editor.lsp_fail_other'):apiErrText(r,t('editor.lsp_fail_other'));
+  if(LSP_FAIL_TEXT[f.kind]) return t(LSP_FAIL_TEXT[f.kind],{name:f.name});
+  return f.kind==='unavailable'?LSP_UNAVAILABLE:lspMissingText(f);
+}
+
 Object.assign(LspClient.prototype, {
 
   /**
@@ -75,7 +96,8 @@ Object.assign(LspClient.prototype, {
       }else if(found>0){
         state=LSP_PARTIAL+' ('+found+'/'+srvs.length+')';
       }else{
-        state=LSP_MISSING+(head.note?' · '+head.note:'');
+        const why=lspMissingText(head.missing);
+        state=LSP_MISSING+(why?' · '+why:'');
       }
 
       const done=found===srvs.length&&found>0;
@@ -117,22 +139,21 @@ Object.assign(LspClient.prototype, {
    * 편의일 뿐이고, 다른 탭·다른 기기에서 누른 두 번째 설치는 서버가 거절한다.
    */
   async _lspInstall(id){
-    const row=document.querySelector('.lsp-row[data-id="'+id+'"]');
-    const btn=row&&row.querySelector('.lsp-install');
-    const msg=row&&row.querySelector('.lsp-msg');
+    const row=()=>document.querySelector('.lsp-row[data-id="'+id+'"]');
+    const at=row();
+    const btn=at&&at.querySelector('.lsp-install');
     if(btn){btn.disabled=true;btn.textContent=LSP_INSTALLING}
-    if(msg) msg.textContent='';
-    const r=await apiPost(LSP_INSTALL_API,{id});
+    if(at) at.querySelector('.lsp-msg').textContent='';
+    const r=await this._lspInstallOnce(id);
     const d=r.ok?r.data:null;
-    if(msg){
-      if(d&&d.ok) msg.textContent=LSP_INSTALL_OK;
-      // 사유는 서버가 사람의 말로 적어 보낸다 (FR-LSP-11) — 화면이 다시 쓰지 않는다.
-      else msg.textContent=(d&&d.reason)||LSP_STATUS_FAIL;
-      if(d&&d.detail) msg.title=d.detail;
-    }
     // 성공이든 실패든 다시 관측한다 — 화면이 자기 짐작으로 상태를 고치지 않는다.
     this._lspStatusInvalidate();
     await this._lspRefresh();
+    const msg=row()&&row().querySelector('.lsp-msg');
+    if(!msg) return;
+    // 사유의 종류는 서버가 보내고(`failure`) 문장은 화면의 언어로 고른다 (FR-LSP-11).
+    msg.textContent=d&&d.ok?LSP_INSTALL_OK:lspFailText(r);
+    if(d&&d.detail) msg.title=d.detail;
   },
 
   // ── 정의·참조 이동 (CODEMIRROR_MIGRATION_SRS FR-CMR-92·93 · §11.6 L1) ──
@@ -216,6 +237,7 @@ Object.assign(LspClient.prototype, {
       c=new EdLspConn({
         root, desc,
         display:(path)=>this._lspDisplay(path),
+        noDef:()=>{ const v=this.app.editor.search._edActiveEditor(); if(v&&v.note) v.note(t('editor.lsp_def_none')) },
         // 갱신 도중에 불린다 — 그리기는 그 뒤로 미룬다.
         joined:(path)=>queueMicrotask(()=>edLspDiagShow(bufOf(path),lspDiagOn)),
         // FR-CMR-94: hover Markdown 은 DOMPurify 를 지난다.
@@ -358,18 +380,16 @@ Object.assign(LspClient.prototype, {
    * 고쳐진다.
    */
   async lspOfferInstall(id,view){
-    const out=await this._lspInstallOnce(id);
+    const r=await this._lspInstallOnce(id);
+    const ok=!!(r.ok&&r.data&&r.data.ok);
     this._lspStatusInvalidate();
-    if(view&&view.note) view.note(out&&out.ok?LSP_INSTALL_OK:((out&&out.reason)||LSP_STATUS_FAIL),8000);
-    if(out&&out.ok&&view&&view.offerClose) view.offerClose();
+    if(view&&view.note) view.note(ok?LSP_INSTALL_OK:lspFailText(r),8000);
+    if(ok&&view&&view.offerClose) view.offerClose();
   },
 
   // 설정창의 `_lspInstall` 은 그 패널을 다시 칠하는 일까지 한다. 배너에는 칠할
   // 패널이 없으므로 종단만 치는 자리를 따로 둔다 — 둘이 같은 종단을 쓴다.
-  async _lspInstallOnce(id){
-    const r=await apiPost(LSP_INSTALL_API,{id});
-    return r.ok?r.data:null;
-  },
+  _lspInstallOnce(id){ return apiPost(LSP_INSTALL_API,{id}) },
 
   // ── 진단 (CODEMIRROR_MIGRATION_SRS FR-CMR-92 · §11.6 L2) ──
 

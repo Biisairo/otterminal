@@ -159,9 +159,8 @@ class SlotsController extends Controller {
    * FR-SVS-4·14: 칸 `slot` 이 pane `pn` 에서 보는 탭을 정한다.
    *
    * 그 칸의 오버라이드만 바꾼다 — 다른 칸은 움직이지 않는다. 다만 **포커스
-   * 칸**이면 워크스페이스의 `pn.activeTab` 에도 쓴다. `otterctl` 의 활성 판정이
-   * 그것을 딛기 때문이며 (SRS §2.4), `focusedPane` 이 로컬이면서 워크스페이스에도
-   * 쓰이는 것과 같은 취급이다.
+   * 칸**이면 워크스페이스의 `pn.activeTab` 에도 쓴다. 다른 브라우저와 새로고침이
+   * 그 탭으로 열리기 때문이다.
    */
   paneTabSet(pn,tid,slot){
     if(!pn||!tid) return;
@@ -246,6 +245,8 @@ class SlotsController extends Controller {
     if(!this._slotIds[i]) this._slotIds[i]=newUUID();
     return this._slotIds[i];
   }
+
+  _slotOwns(id){ return id===this.app.clientId||this._slotIds.includes(id) }
 
   // 이 브라우저 창이 쓰는 신원 전부. `resizeCheck`·`applyFocusOverlay` 가
   // "내 것인가" 를 판정할 때 딛는다 (FR-WSL-13).

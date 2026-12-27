@@ -33,7 +33,11 @@ pub(crate) enum ArgError {
 pub(crate) type Setter<'s> = dyn FnMut(&str, Option<&str>) -> Result<(), String> + 's;
 
 pub(crate) fn unknown_arg(a: &str) -> String {
-    format!("unknown argument: {a}")
+    format!("모르는 인자: {a}")
+}
+
+pub(crate) fn needs_value(a: &str) -> String {
+    format!("{a} 에 값이 없습니다")
 }
 
 pub(crate) fn is_help_arg(a: &str) -> bool {
@@ -114,7 +118,7 @@ impl ArgSpec<'_> {
             Ok(false) => None,
             Err(e) => {
                 match e {
-                    ArgError::NeedsValue(a) => errf!(ctx, "{prefix}: flag {a} requires value\n"),
+                    ArgError::NeedsValue(a) => errf!(ctx, "{prefix}: {}\n", needs_value(&a)),
                     ArgError::Invalid(_, msg) => errf!(ctx, "{prefix}: {msg}\n"),
                     ArgError::Unknown(a) => errf!(ctx, "{prefix}: {}\n", unknown_arg(&a)),
                 }

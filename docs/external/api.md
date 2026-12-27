@@ -10,13 +10,13 @@
 
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
-| GET | `/api/state` | `{ tools, toolsKnown, workspace, fgTabNames? }` 스냅샷. `fgTabNames` 는 설정의 탭 이름 파생 여부(설정 저장소가 있을 때). 응답 헤더 `ETag: <rev>` 포함 |
-| GET | `/api/whoami?toolId=<id>` | 요청자의 도구 식별 정보. `toolId` 생략 시 remoteAddr → PID 부모 체인으로 역추적 |
+| GET | `/api/state` | `{ tools, toolsKnown, workspace, fgTabNames?, focusedTab? }` 스냅샷. `fgTabNames` 는 설정의 탭 이름 파생 여부(설정 저장소가 있을 때). `focusedTab` 은 사용자가 보고 있는 탭의 uuid 이고, 연 브라우저가 없으면 없다. 응답 헤더 `ETag: <rev>` 포함 |
+| GET | `/api/whoami?toolId=<id>` | 요청자의 도구 식별 정보. `toolId` 생략 시 remoteAddr → PID 부모 체인으로 역추적. `shellPid`·`tab`·`focused` 는 `otterctl list-workspace` 의 같은 탭과 같은 값이다 |
 | GET | `/api/meta` | 화면이 부팅 때 받는 서버 상수. `{entityNameMax}` — 창·탭·그룹 이름의 길이 상한(UTF-16 단위). `/api/commands` 의 이름을 싣는 명령(newWindow·newTab·openEditorTab·renameTab·renameWindow·newGroup·renameGroup)은 이보다 길면 400 `name_too_long` 이다 |
 | GET | `/api/workspace` | workspace.json raw (`schemaVersion: 2`). ETag 헤더 포함 |
 | PUT | `/api/workspace` | workspace 저장. `If-Match: <rev>` 로 낙관적 동시성 제어. stale 시 409 + 최신 `ETag` 반환 |
 | GET | `/api/settings` | 설정 조회 |
-| PUT | `/api/settings?clientId=` | 설정 저장 (`settings.json` 즉시 영속화). `clientId`(선택)는 방송 `settings_changed` 의 `args.origin` 으로 돌아간다 — 보낸 창이 자기 방송의 재조회를 건너뛰는 근거. 생략하면 `origin` 이 없다. 본문이 JSON 이 아니면 `400` · `invalid_json`. `customTheme` 이 있으면 `ui`·`terminal` 의 값은 모두 `#rrggbb`·`#rrggbbaa` 색이고 `mode` 는 `dark`·`light` 여야 한다 — 어기면 `400` · `bad_request` 로 거절하고 저장하지 않는다(본문 문구가 어긴 키 경로를 말한다) |
+| PUT | `/api/settings?clientId=&merge=` | 설정 저장 (`settings.json` 즉시 영속화). 본문이 설정 전체를 바꾼다. `merge=1` 이면 본문에 있는 키만 바꾸고 나머지는 그대로 둔다 — 여러 화면이 동시에 서로 다른 설정을 바꿔도 모두 남는다. 이때 본문이 객체가 아니면 `400` · `invalid_json`. `clientId`(선택)는 방송 `settings_changed` 의 `args.origin` 으로 돌아간다 — 보낸 창이 자기 방송의 재조회를 건너뛰는 근거. 생략하면 `origin` 이 없다. 본문이 JSON 이 아니면 `400` · `invalid_json`. `customTheme` 이 있으면 `ui`·`terminal` 의 값은 모두 `#rrggbb`·`#rrggbbaa` 색이고 `mode` 는 `dark`·`light` 여야 한다 — 어기면 `400` · `bad_request` 로 거절하고 저장하지 않는다(본문 문구가 어긴 키 경로를 말한다) |
 | GET | `/api/update` | 마지막 판 확인 결과 — `{ enabled, current, latest, newer, link, checkedAt, failed, error?, checking?, blocked?, install, restart }`. `install` 은 `{ ok, reason?, busy?, installed?, error? }`, `restart` 는 `{ ok, reason?, busy?, error?, log }` 입니다. **밖으로 나가지 않습니다** (캐시만 읽음) |
 | PUT | `/api/update` | 자동 판 확인 토글 — `{ enabled: bool }`. `server.json` 의 `updateCheck` 에 남습니다 (설정 블롭이 아닙니다) |
 | POST | `/api/update/check` | 자동 확인 토글과 상관없이 최신 릴리스를 한 번 확인합니다. `GET /api/update` 와 같은 모양으로 곧바로 답하고, 결과는 `update` 토픽으로 옵니다. `OTTERMINAL_NO_UPDATE_CHECK=1` 이면 나가지 않고 `blocked` 가 참입니다 |
@@ -47,7 +47,8 @@
 | GET | `/api/tools/marks/output?id=&mark=&bytes=` | 명령 하나의 출력 글자. `mark` 를 빼면 마지막으로 끝난 명령이다. `bytes` 는 끝에서의 바이트 상한이다. `{ mark, text, cut }` 이고 `cut` 은 앞부분이 없다는 뜻이다. 표식이 없으면 **404** |
 | GET | `/api/tools/search?id=&q=&before=&regex=&case=&word=` | 서버가 남긴 터미널 기록(설정 `termHistoryLines`)에서 줄 번호 `before` 앞의 줄을 새 줄부터 찾는다. `before` 는 필수 숫자(아니면 **400**), `regex`·`case`·`word` 는 `1` 이면 켠다. `{ hits }`. 없는 도구는 **404**, 데몬이 찾지 못하면(깨진 정규식 등) **422** |
 | POST | `/api/tools/input` | `{ id, text, execute }` — bracketed paste 로 주입, `execute` 면 자동 엔터 |
-| POST | `/api/tools/message` | `{ to, from, message }` — 신뢰 봉투로 감싼다. 받는 탭에서 claude 가 돌면 입력창에 넣지 않고 전달 대기열에 두며, 그 탭의 턴이 끝나면 건넨다(`delivery: "queued"`). 사용자가 턴을 멈췄거나 mod 연결이 없으면 남겨 두고 `delivery: "held"` 로 답한다. 그 밖의 탭은 주입 + 자동 엔터다(`delivery: "pasted"`). `from` 이 비면 `unknown`. 봉투 헤더와 응답의 `from`/`to` 는 **uuid** 뿐. 본문 안의 `[OTTERMINAL-AGENT-MSG` · `[/OTTERMINAL-AGENT-MSG` 는 `[\OTTERMINAL-AGENT-MSG` · `[\/OTTERMINAL-AGENT-MSG` 로 **인용**된다 — 정확한 헤더는 서버가 만든 것 하나뿐이다 |
+| POST | `/api/tools/clear` | `{ id }` — 터미널의 화면과 기록을 지운다. 커서가 있는 줄은 남는다. 셸이나 프로그램에 입력을 보내지 않으며, 보고 있는 모든 브라우저에 함께 적용된다. 전체 화면 프로그램이 도는 등 지울 수 없으면 **409**, 데몬이 답하지 못하면(옛 데몬 등) **502** |
+| POST | `/api/tools/message` | `{ to, from, message }` — 신뢰 봉투로 감싼다. 받는 탭에서 claude 가 돌면 입력창에 넣지 않고 전달 대기열에 두며, 그 탭의 턴이 끝나면 건넨다(`delivery: "queued"`). 사용자가 턴을 멈췄거나 mod 연결이 없으면 남겨 두고 `delivery: "held"` 로 답한다. 그 밖의 탭은 주입 + 자동 엔터다(`delivery: "pasted"`). 에이전트 없이 셸이 입력을 기다리는 탭이면 넣지 않고 **409** 다. `from` 이 비면 `unknown`. 봉투 헤더와 응답의 `from`/`to` 는 **uuid** 뿐. 본문 안의 `[OTTERMINAL-AGENT-MSG` · `[/OTTERMINAL-AGENT-MSG` 는 `[\OTTERMINAL-AGENT-MSG` · `[\/OTTERMINAL-AGENT-MSG` 로 **인용**된다 — 정확한 헤더는 서버가 만든 것 하나뿐이다 |
 
 `id`/`to`/`from` 은 tab uuid·`toolId` 만 받는다. `W?.P?.T?` 좌표 라벨은 400, 대상이
 없으면 404 `{ "error": … }`.
@@ -68,9 +69,9 @@
 
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
-| GET | `/api/tools/background` | `{ background: [{toolId, name, cwd, since}] }` — 어느 탭에도 매이지 않고 도는 도구 |
+| GET | `/api/tools/background` | `{ background: [{toolId, name, cwd, command?, since}] }` — 어느 탭에도 매이지 않고 도는 도구. `command` 는 `POST /api/tools/headless` 가 받은 명령이고, 그렇게 만들지 않은 도구는 전경 프로세스 이름이다. 셸이 쉬고 있으면 싣지 않는다. `since` 는 백그라운드가 된 시각(유닉스 나노초)이다 |
 | POST | `/api/tools/background/set` | 바디 `{toolId, background}`. 도구를 백그라운드로 보내거나 복귀시킨다. 미지 `toolId` 는 404. 목록이 바뀌면 `tools_background_changed` 를 방송한다 |
-| POST | `/api/tools/headless` | 바디 `{cwd, command}`. 탭 없는 도구를 만들어 백그라운드에 등록한다. `command` 가 있으면 **그 명령이 도구의 프로세스**이며 끝나면 도구가 죽는다. 비면 로그인 셸 |
+| POST | `/api/tools/headless` | 바디 `{cwd, command}`. 탭 없는 도구를 만들어 백그라운드에 등록한다. `cwd` 를 주면 있는 폴더의 절대 경로여야 하고, 아니면 **400** `tool_cwd_missing` 이다. `command` 가 있으면 **그 명령이 도구의 프로세스**이며 끝나면 도구가 죽는다. 비면 로그인 셸 |
 
 백그라운드 도구는 데몬 재시작을 넘기지 않는다 — `tools.json` 에는 탭이 참조하는 도구만 기록된다.
 
@@ -83,8 +84,10 @@
 |--------|------|------|
 | GET | `/api/focus` | `{ owners: { "<windowId>": "<clientId>" } }` — 현재 소유권 스냅샷 |
 | POST | `/api/focus/claim` | 바디 `{clientId, windowId}`. 그 클라이언트를 소유자로 만든다. 둘 중 하나라도 비면 400 |
+| POST | `/api/focus/place` | 바디 `{clientId, tabId, active}`. 그 클라이언트가 보고 있는 탭을 알린다. `active` 는 브라우저 창에 OS 포커스가 있는지다. 보는 탭이 없으면 `tabId` 가 비어 있다. `clientId` 가 비면 400 |
 
 - **last-focus-wins**: 기존 소유자는 협상 없이 밀려난다. 한 클라이언트는 동시에 한 Window 만 소유한다
+- **보고 있는 탭**: 연결된 클라이언트 가운데 마지막으로 `active` 를 알린 쪽의 탭이 `/api/state` 의 `focusedTab` 이다. 소유권과 따로 센다
 - **in-memory**: 영속화하지 않는다. 서버 재시작이면 전원 해제다
 - **해제**: 채널 `/channel` 의 `hello.client` 로 그 `clientId` 를 밝힌 연결이 끊기면 그 클라이언트의 소유권을 **즉시** 해제한다. grace period 는 없다. 같은 `clientId` 의 더 새로운 구독이 있으면 옛 구독의 종료는 해제하지 않는다
 - 소유권이 없는 Window 는 모두가 리사이즈할 수 있다
@@ -95,11 +98,11 @@
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
 | POST | `/api/upload?dir=<path>` | multipart 업로드 (`file` 필드, 선택 `relPath`). 중복 파일은 `(1)`, `(2)` suffix. `relPath` 가 있으면 `dir` **아래로** 구조를 세운다(중간 디렉터리는 만들되 `dir` 자신은 만들지 않는다) — 터미널에 폴더를 끌어다 놓는 길이다. 개명은 **마지막 조각에만** 걸린다. `{ name, size, path }` 반환. 본문 상한 512MiB(초과 413), `dir` 은 실재하는 디렉터리여야 한다(아니면 400). `?tool=<id>` 를 주면 `dir` 대신 그 순간의 도구 cwd 로 받고, 도구의 cwd 를 모르면 409 `upload_no_tool_cwd` 로 거절한다. `?tool=<id>&attach=<묶음>` 은 에이전트에 보여 줄 첨부다 — cwd 가 아니라 서버의 임시 폴더에 받고, 입력창에 넣을 글 `insert` 를 함께 준다. `<묶음>` 은 영문자·숫자 1~32자이고 한 번에 놓은 파일들이 같은 값을 쓴다. 에이전트가 없으면 409 `upload_no_agent` 다. 탭이 사라지거나 7일이 지나면 지운다 |
-| GET | `/api/download?path=<path>` | 파일 다운로드. 이름은 `filename` + `filename*`(RFC 5987) 두 벌로 나간다. 디렉터리는 400 |
-| GET | `/api/file/read?path=<abs>` | 편집기 탭이 파일을 읽는 경로. 절대경로만 허용 — **경로 경계는 없다**(아래). 32 MiB 를 넘으면 413 `too_large`. `decode=1` 이면 헤더 `X-File-Actions` 에 문서의 동작 답(JSON `{"file.convert_utf8":{ok,why}}`)이 실린다 |
-| POST | `/api/file/write` | 바디 `{path, content}`. 편집기 탭의 저장. 저장할 파일이 32 MiB 를 넘으면 413 `too_large`(쓰지 않는다), 본문이 192 MiB + 64 KiB 를 넘으면 413 `body_too_large`. `convertFrom`(문서를 연 인코딩)을 실으면 UTF-8 변환이다 — 디스크 바이트를 그 인코딩으로 해독하지 못하면 422 `encoding_undecodable`, 이미 BOM 없는 UTF-8 이면 409 `already_utf8` 로 거절하고 쓰지 않는다. 200 응답은 `{ok, stamp, actions}` 다 |
+| GET | `/api/download?path=<path>` | 파일 다운로드. 이름은 `filename` + `filename*`(RFC 5987) 두 벌로 나간다. 디렉터리는 400. 단 경로가 `/` 로 끝나는 디렉터리는 `/api/fs/download-dir` 과 같은 상한의 zip 이다(터미널의 `download <폴더>`) |
+| GET | `/api/file/read?path=<abs>` | 편집기 탭이 파일을 읽는 경로. 절대경로만 허용 — **경로 경계는 없다**(아래). 32 MiB 를 넘으면 413 `too_large`. `decode=1` 이면 헤더 `X-File-Actions` 에 문서의 동작 답(JSON `{"file.convert_utf8":{ok,why}}`)이 실리고, 쓸 권한이 없는 파일이면 헤더 `X-File-Read-Only: 1` 이 실린다. 없는 파일은 404 `not_found`, 읽을 권한이 없으면 403 `permission_denied` 다 |
+| POST | `/api/file/write` | 바디 `{path, content}`. 편집기 탭의 저장. 저장할 파일이 32 MiB 를 넘으면 413 `too_large`(쓰지 않는다), 본문이 192 MiB + 64 KiB 를 넘으면 413 `body_too_large`. `convertFrom`(문서를 연 인코딩)을 실으면 UTF-8 변환이다 — 디스크 바이트를 그 인코딩으로 해독하지 못하면 422 `encoding_undecodable`, 이미 BOM 없는 UTF-8 이면 409 `already_utf8` 로 거절하고 쓰지 않는다. 쓸 권한이 없는 파일이면 403 `file_read_only` 로 거절한다 — `overwriteReadOnly: true` 를 실으면 덮어쓰고 권한은 그대로 둔다. 쓰기 실패는 까닭을 가른다: 403 `permission_denied`, 404 `not_found`, 400 `file_name_too_long`, 507 `no_space`, 그 밖은 500 `io_failed`. 200 응답은 `{ok, stamp, actions}` 다 |
 | POST | `/api/file/stamps` | 열어 둔 파일들이 바뀌었는지만 값싸게 묻는다. 본문 `{paths:[<abs>…]}` → `{stamps:{<abs>: "<문자열>"}}`. 값은 `/api/file/read` 가 헤더 `X-File-Stamp` 로 주는 것과 **같은 표식**이며 **해석하지 않고 같은지만 본다.** 읽을 수 없거나 없거나 디렉터리인 경로는 오류가 아니라 응답에서 **빠진다.** `paths` 는 512개까지 |
-| GET | `/api/fs/list?root=<abs>&path=<abs>&offset=<n>` | 탐색기 한 겹 조회. dot 항목 포함, 정렬은 서버가 한다. 응답 `{path, entries:[{name,dir,link,linkDir}], offset, total, truncated, stamp}`. 한 번에 최대 10,000개이며 `truncated` 는 "이 응답 뒤에 더 있다" 는 뜻이다. `offset`(기본 0, 음수·정수 아님은 0)으로 그 다음 쪽을 받아 **이어 붙인다** — 같은 `offset` 이 같은 자리를 가리키는 것은 순서가 서버의 것이기 때문이다. `offset >= total` 은 오류가 아니라 빈 배열이다. `stamp` 는 **이 응답과 같은 관측**의 변경 표식이다 (아래 `/api/fs/stamp` 와 같은 값) |
+| GET | `/api/fs/list?root=<abs>&path=<abs>&offset=<n>` | 탐색기 한 겹 조회. dot 항목 포함, 정렬은 서버가 한다. 응답 `{path, entries:[{name,dir,link,linkDir,linkBroken?}], offset, total, truncated, stamp}`. `linkBroken` 은 대상이 없는 링크에만 실린다. 한 번에 최대 10,000개이며 `truncated` 는 "이 응답 뒤에 더 있다" 는 뜻이다. `offset`(기본 0, 음수·정수 아님은 0)으로 그 다음 쪽을 받아 **이어 붙인다** — 같은 `offset` 이 같은 자리를 가리키는 것은 순서가 서버의 것이기 때문이다. `offset >= total` 은 오류가 아니라 빈 배열이다. `stamp` 는 **이 응답과 같은 관측**의 변경 표식이다 (아래 `/api/fs/stamp` 와 같은 값) |
 | POST | `/api/fs/stamp` | 겹이 바뀌었는지만 값싸게 묻는다. 본문 `{root, dirs:[<abs>…]}` → `{stamps:{<abs>: "<문자열>"}}`. 값은 그 디렉터리의 mtime 이며 **해석하지 않고 같은지만 본다.** 읽을 수 없거나 루트 밖이거나 디렉터리가 아닌 겹은 오류가 아니라 응답에서 **빠진다.** `dirs` 는 512개까지 |
 | POST | `/api/fs/stamps` | 위 `/api/fs/stamp` 와 `/api/file/stamps` 를 **한 요청**으로 묻는다. 본문 `{trees:[{root, dirs:[<abs>…]}…], paths:[<abs>…]}` → `{trees:{<root>: {stamps:{…}} 또는 {code, status}}, paths:{<abs>: "<문자열>"}}`. 값은 두 종단과 같다. 루트마다 판정이 따로다 — 거부된 루트는 그 자리에 옛 종단이 답했을 `code`·`status` 를 싣고, 다른 루트와 파일의 답은 그대로 나간다. `trees` 는 16개, 루트당 `dirs` 는 512개, `paths` 는 512개까지 |
 | PUT | `/api/fs/watch` | 이 클라이언트가 감시할 디렉터리를 **통째로** 바꾼다. 본문 `{clientId, dirs:[<abs>…]}` → `{watching:[<abs>…]}`. **`root` 를 받지 않는다** — 판정은 파일 읽기(`/api/file/read`)와 같다(절대경로). 없는 경로·디렉터리가 아닌 것·감시를 걸 수 없는 것은 오류가 아니라 `watching` 에서 **빠진다.** `clientId` 는 열려 있는 채널의 `hello.client` 여야 하고(아니면 400), 그 채널이 끊기면 등록이 지워진다. 비재귀다 — 디렉터리의 직속 항목만 본다. 변화는 채널의 `fs` 사건 토픽으로 온다(아래 「채널의 상태 토픽」). `dirs` 는 1024개까지 |
@@ -114,7 +117,7 @@
 | POST | `/api/fs/upload?root=<abs>&dir=<abs>` | 탐색기 업로드 (`file` 필드, 선택 `relPath`). `relPath` 가 있으면 `dir` **아래로** 구조를 세운다(중간 디렉터리는 만들되 `dir` 자신은 만들지 않는다). **같은 이름이 있으면 409** — 덮어쓰지도 개명하지도 않는다 |
 | POST | `/api/fs/ignored` | 한 겹에서 무시된 이름. 본문 `{root, dir, names:[…]}` → `{ignored:[…]}`. 저장소가 아니면 404 `not_repo`. 추적 중인 파일은 패턴에 맞아도 무시로 보고하지 않는다 |
 | GET | `/api/editors` | `{home, notes, list}` — root 행의 경로, 메모 루트, 일반 행 목록. `home`·`notes` 는 `list` 에 들어 있지 않다. 메모 루트를 쓸 수 없으면 `notes` 키가 **빠진다** (그때는 메모장 행만 없고 나머지는 그대로 선다) |
-| POST | `/api/editors/add` | 바디 `{path}`. 응답 `{list, pinned}` — git 핀이 함께 바뀔 수 있다. 경로 거절: 400 `empty_path`·`path_must_be_absolute`·`not_a_directory`·`filesystem_root_protected`, 404 `not_found`(`message` 없이 `{code}`) |
+| POST | `/api/editors/add` | 바디 `{path}`. 맨 앞의 `~` 는 서버의 홈이다. 응답 `{list, path, pinned}` — `path` 는 푼 경로이고(이미 있던 경로도 같다), git 핀이 함께 바뀔 수 있다. 경로 거절: 400 `empty_path`·`path_must_be_absolute`·`not_a_directory`·`filesystem_root_protected`, 403 `permission_denied`(읽을 수 없는 폴더), 404 `not_found`(`message` 없이 `{code}`) |
 | POST | `/api/editors/validate` | 편집기 루트 추가 경로의 답. 바디 `{path}` → `{actions:{"editor.add": {ok, why?}}}`. 사유는 위 add 의 거절과 같은 판정이다 |
 | POST | `/api/editors/remove` | 바디 `{path}`. 응답 `{list, pinned}` |
 | POST | `/api/editors/reorder` | 바디 `{src, target, before}` |
@@ -135,14 +138,16 @@
 
 #### `/api/commands` 허용 action
 
-20개. 그 외는 400.
+27개. 그 외는 400.
 
 | 분류 | action |
 |------|--------|
-| 생성 | `newWindow`, `newTab`, `splitH`, `splitV`, `openEditorTab` |
+| 생성 | `newWindow`, `newTab`, `splitH`, `splitV`, `newGroup` |
+| 열기 | `openEditorTab`, `openUrl` |
 | 이동 | `focus`, `windowNext`, `windowPrev`, `tabNext`, `tabPrev`, `paneUp`, `paneDown`, `paneLeft`, `paneRight` |
-| 종료 | `closeTab`, `closeWindow` |
-| 이름 | `renameTab`, `renameWindow` |
+| 순서 | `moveTab`, `moveWindow`, `moveGroup` |
+| 종료 | `closeTab`, `closeWindow`, `deleteGroup` |
+| 이름 | `renameTab`, `renameWindow`, `renameGroup` |
 | 백그라운드 | `detachTab`, `restoreTool` |
 
 `args` 스키마 (전부 선택):
@@ -152,7 +157,7 @@
   "filePath": "/abs/path", "toolId": "12" }
 ```
 
-`location` 은 **uuid 만 허용**한다 — `otterctl list-workspace` 의 `uuid=` 컬럼 값. 좌표(`W4.P1.T1`)·라벨·`toolId` 는 400 으로 거부된다. 다른 창이 닫히면 좌표가 reflow 되어 엉뚱한 탭을 가리키기 때문이다. 서버가 broadcast 직전에 uuid → 좌표로 변환한다.
+`location` 은 **uuid 만 허용**한다 — `otterctl list-workspace` 의 `uuid=` 컬럼 값. 좌표(`W4.P1.T1`)·라벨·`toolId` 는 400 으로 거부된다. 모양은 uuid 인데 그런 탭이 없으면 400 의 본문이 탭이 없다고 알린다. 다른 창이 닫히면 좌표가 reflow 되어 엉뚱한 탭을 가리키기 때문이다. 서버가 broadcast 직전에 uuid → 좌표로 변환한다.
 
 `detachTab` 은 `location` 이 아니라 `toolId` 를 받는다 — `toolId` 만으로 대상이 완전히 결정되므로 대상 지정 수단이 필요 없다. `restoreTool` 은 `toolId` 에 더해 `location`(선택)을 받는다: 지정하면 그 탭이 **속한 분할 칸**에 복귀하고(탭 성분은 무시), 그 분할 칸이 사라졌으면 복귀하지 않는다(도구는 백그라운드 목록에 남는다). `location` 을 생략하면 브라우저가 현재 포커스한 분할 칸에 복귀하며, 포커스가 해소되지 않으면 활성 창의 첫 분할 칸으로 폴백한다 — 생략 경로는 조용히 무효가 되지 않는다.
 
@@ -184,7 +189,7 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/workspace/revisions` | 되돌릴 수 있는 세대 목록. `{rev, generations:[{gen,bytes,modified}]}` |
+| GET | `/api/workspace/revisions` | 되돌릴 수 있는 세대 목록. `{rev, generations:[{gen,bytes,modified,windows?,tabs?}]}`. `windows`·`tabs` 는 그 판의 창·탭 수이고, 읽지 못한 판에는 없다 |
 | POST | `/api/workspace/revert` | `{gen}` 세대를 현재 판으로 올린다. 직전 판이 세대 사슬의 맨 앞으로 들어가므로 **되돌리기도 되돌릴 수 있다**. 범위 밖이면 400, 그 세대가 없으면 404, 깨졌으면 409 |
 
 ### 파일·탐색
@@ -194,7 +199,7 @@
 | GET | `/api/file/probe` | 파일의 성격만 본다 — 크기·텍스트 여부·MIME. 내용을 읽지 않는다 |
 | GET | `/api/file/raw` | 파일 바이트 그대로. 이미지·이진 파일의 자리 |
 | POST | `/api/fs/copy` | 복사·이동 |
-| GET | `/api/fs/find` | 파일 **이름** 검색. `re=1` 정규식 · `case=1` 대소문자 구분 |
+| GET | `/api/fs/find` | 파일 **이름** 검색. 이어진 글자로 맞는 것이 먼저이고, 그 뒤에 글자가 순서대로 띄엄띄엄 든 이름이 온다. `re=1` 정규식 · `case=1` 대소문자 구분 |
 | GET | `/api/fs/grep` | 파일 **내용** 검색 (`rg` 가 있으면 그것을 쓴다). `re=1` · `case=1` · `word=1` 단어 단위 · `glob=` 파일 필터(쉼표 목록, `!` 제외, `.ts` 는 `*.ts`). 잘못된 정규식은 400 |
 
 ### 도구 — 나머지
@@ -219,10 +224,10 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| POST | `/api/lsp/status` | 그 언어의 서버가 설치·기동돼 있는가 |
-| POST | `/api/lsp/install` | 그 언어의 서버를 설치한다 |
+| POST | `/api/lsp/status` | 그 언어의 서버가 설치·기동돼 있는가. 경로 표에 적힌 경로를 쓰지 못하면 그 서버에 `configProblem`(`not-found`·`not-executable`)이 실린다 |
+| POST | `/api/lsp/install` | 그 언어의 서버를 설치한다. 실패도 200 이며 `{ok:false, reason, failure:{kind, name}, detail}` 이다. `kind` 는 `runtime`·`tool`·`target`·`busy`·`download`·`build`·`timeout`·`incomplete`·`folder`·`declaration`·`unavailable` 중 하나다 |
 | GET | `/api/lsp/paths` | 서버가 보관하는 언어 서버 실행 파일 경로 표 `{paths:{"팩/서버":"절대경로"}}` |
-| PUT | `/api/lsp/paths` | 경로 표 전체 교체. 모르는 서버 400 `bad_request`, 상대경로 400 `path_must_be_absolute`, 저장 실패 500 `save_failed`. 바뀐 서버의 통로는 닫힌다(4003) — 브라우저가 다음 쓰임에 새 실행 파일로 다시 연다 |
+| PUT | `/api/lsp/paths` | 경로 표 전체 교체. 모르는 서버와 빈 값은 버린다. 상대경로 400 `path_must_be_absolute`. 새로 적거나 바꾼 경로에 파일이 없으면 400 `not_found`, 실행할 수 없으면 400 `permission_denied`. 저장 실패 500 `save_failed`. 바뀐 서버의 통로는 닫힌다(4003) — 브라우저가 다음 쓰임에 새 실행 파일로 다시 연다 |
 | GET | `/api/lsp/ws` | 언어 서버 통로(WebSocket) `?root=<루트>&server=<팩/서버>`. 메시지는 LSP JSON-RPC 본문(머리 없음)이다. 루트가 Editor 목록에 없거나 `server` 가 없으면 업그레이드 전에 4xx. 닫힘 code: 4001 `limit`(동시 실행 상한) · 4002(기동 실패, reason 은 사유) · 4003 `ended`(프로세스 종료·유휴 정리). 메시지 상한을 넘으면 닫힘 code 없이 연결이 끊긴다(그 뒤로는 쓰기가 막혀 1009 를 보낼 수 없다). 업그레이드는 `permessage-deflate` 를 제안해야 한다 — 아니면 400 |
 
 정의·참조·호버·진단은 브라우저가 통로(`/api/lsp/ws`)로 언어 서버와 직접 주고받는다. 서버는 메시지를 해석하지 않는다 — 파일 저장과 git 변화의 `workspace/didChangeWatchedFiles` 를 끼워 넣을 뿐이다.
@@ -232,7 +237,7 @@
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/api/sandbox/profiles` | 정의된 프로파일 목록. 프로파일마다 `workPicks`(`[{work, copies}]`, 창을 열 때 고를 수 있는 작업 방식 — `copies` 면 안의 변경이 호스트로 돌아오지 않는다. 폴더를 쓰지 않는 프로파일은 빈 배열). 헤더 `X-Sandbox-Only-Default: 1\|0` 은 목록이 기본 프로파일(`scratch`) 하나뿐인가다 |
-| GET | `/api/sandbox/config` | 샌드박스 설정. `ETag`·`If-Match`·409 `stale_rev` 는 `/api/access` 와 같다. `PUT` 이 성공하면 `sandbox_changed` 를 방송한다 |
+| GET | `/api/sandbox/config` | 샌드박스 설정. 모양은 `sandbox.json` 과 같다 — `{mounts?: [{host, container, readonly?, scratch?}], dev?: {image, ports?}}`, 홈 아래 경로는 `~` 로 적는다. `PUT` 의 `ports` 는 1~65535 의 숫자나 `5173-5180` 같은 범위만 받고 아니면 400 이다. `ETag`·`If-Match`·409 `stale_rev` 는 `/api/access` 와 같다. `PUT` 이 성공하면 `sandbox_changed` 를 방송한다 |
 | GET | `/api/sandbox/runtime` | 컨테이너 런타임의 상태 — `ok`·`missing`·`stopped`. 셋은 사용자가 할 일이 다르다. `ready`(데몬에 닿았다)·`installed`(바이너리가 있다)는 그 뜻이다. `actions["sandbox.runtime.start"]` 는 시작할 수 있는지의 답(`{ok, why}`)이다 |
 | POST | `/api/sandbox/runtime/start` | 멎어 있는 런타임을 띄운다. 상태를 다시 조회해 답이 거짓이면 아무것도 실행하지 않고 409 `runtime_missing`·`runtime_start_manual` 로 거절한다 |
 
@@ -244,7 +249,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/edges` | 이 노드(`node`: 설정·지문·번호 `tag`·`listening`·열지 못한 사유 `error`), 간선 목록(`edges[{fp, name, tag, addr, port}]`, `name` 은 상대가 알린 이름이라 겹칠 수 있고, `tag` 는 지문에서 계산한 네 자리 번호이고, 상대의 노드 포트가 닫혀 있었으면 `addr` 이 비고 `port` 가 0 이다), 살아 있는 초대의 만료(`invite`). 간선마다 바뀐 내 정보를 아직 받지 못했는가(`pending`), 간선 연결이 열려 있는가(`linked`), 상대가 간선 연결을 모르는 옛 판인가(`outdated`)를 싣는다. 데몬 모드에서는 망 그림 `mesh {nodes[{fp, name, tag, online, self, edge}], links[[a, b]]}` 과 받은 간선 초대 `invites[{id, from, name, tag, expires}]` 를 싣는다 — 간선 계층이 없으면 `mesh` 는 `null`, `invites` 는 빈 목록이다. 초대 토큰과 받은 초대의 코드는 싣지 않는다. 노드 설정·초대·간선이 바뀌면 `edges_changed` 를 방송한다. 간선을 맺었으면 `args.paired`, 지웠으면 `args.removed` 에 `{fp, name, tag}` 를 싣는다. 상대가 지웠으면 `args.byPeer:true` 를 함께 싣는다. 망 이웃이 보낸 간선 초대를 받았으면 `args.invited` 에 `{fp, name, tag}` 를 싣는다. 망 그림이 바뀌어도 방송한다. 바뀐 것이 없으면(실패한 요청) 방송하지 않는다 |
+| GET | `/api/edges` | 이 노드(`node`: 설정·지문·번호 `tag`·`listening`·열지 못한 사유 `error`·그 종류 `errorCode`: `port_in_use`·`permission_denied`·`addr_unavailable`, 그 밖이면 싣지 않는다), 간선 목록(`edges[{fp, name, tag, addr, port}]`, `name` 은 상대가 알린 이름이라 겹칠 수 있고, `tag` 는 지문에서 계산한 네 자리 번호이고, 상대의 노드 포트가 닫혀 있었으면 `addr` 이 비고 `port` 가 0 이다), 살아 있는 초대의 만료(`invite`). 간선마다 바뀐 내 정보를 아직 받지 못했는가(`pending`), 간선 연결이 열려 있는가(`linked`), 상대가 간선 연결을 모르는 옛 판인가(`outdated`)를 싣는다. 데몬 모드에서는 망 그림 `mesh {nodes[{fp, name, tag, online, self, edge}], links[[a, b]]}` 과 받은 간선 초대 `invites[{id, from, name, tag, expires}]` 를 싣는다 — 간선 계층이 없으면 `mesh` 는 `null`, `invites` 는 빈 목록이다. 초대 토큰과 받은 초대의 코드는 싣지 않는다. 노드 설정·초대·간선이 바뀌면 `edges_changed` 를 방송한다. 간선을 맺었으면 `args.paired`, 지웠으면 `args.removed` 에 `{fp, name, tag}` 를 싣는다. 상대가 지웠으면 `args.byPeer:true` 를 함께 싣는다. 망 이웃이 보낸 간선 초대를 받았으면 `args.invited` 에 `{fp, name, tag}` 를 싣는다. 망 그림이 바뀌어도 방송한다. 바뀐 것이 없으면(실패한 요청) 방송하지 않는다 |
 | PUT | `/api/edges/node` | 노드 설정(`enabled`·`port`·`bind`·`name`·`advertise`)을 바꾸고 노드 포트에 바로 적용한다. `name` 이 비면 지금 이름을 둔다. 간선 목록은 바뀌지 않는다. 틀린 값은 400 `edge_config_invalid`. `GET /api/edges` 의 `ETag`(노드 설정의 지문)를 `If-Match` 로 실으면 낡았을 때 409 `stale_rev` 다 |
 | POST | `/api/edges/invite` | `{addr?}` → `{code, expires}`. 일회용 초대 코드(10분). 주소는 `addr`, 없으면 `advertise`. 노드 포트가 닫혀 있으면 409 `edge_port_closed`, 주소가 없으면 400 `edge_addr_required` |
 | POST | `/api/edges/add` | `{code}` → `{fp, name, tag}`. 상대 노드에 연결해 지문을 대조하고 간선을 맺는다. 승인 단계는 없고, 200 이면 양쪽이 간선이다. 이 노드의 노드 포트가 열려 있을 때만 상대에게 주소를 알린다. 실패는 `edge_fingerprint_mismatch`·`edge_unreachable`·`edge_token_invalid`·`edge_no_invite` 등 |
@@ -365,7 +370,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 |---|---|---|
 | POST | `/api/git/stage` · `/api/git/unstage` | 스테이지에 올리고 내린다. stage 하려는 경로가 모두 서브모듈 안에서만 바뀐 서브모듈이면 담을 것이 없으므로 실행하지 않고 409 `submodule_inner_only` 로 답한다(다른 경로가 섞이면 실행한다) |
 | POST | `/api/git/patch` | **부분 스테이징.** 화면이 본 내용과 디스크가 어긋나면 거절한다 |
-| GET | `/api/git/hunks` | 변경 덩어리 목록 |
+| GET | `/api/git/hunks` | 변경 덩어리 목록. 파일 모드가 바뀌었으면 `mode`(`from`·`to`)가 함께 온다 |
 | POST | `/api/git/discard` | 변경을 버린다 |
 | POST | `/api/git/commit` | 커밋 — **작업**이다: `{job}` 을 돌려주고 oid·undoToken·실행 후 status 는 끝난 작업의 `result` 에 온다 |
 | POST | `/api/git/undo-last` | 마지막 커밋 되돌리기 (창이 지나면 `undo_expired`, 그 사이 HEAD 가 바뀌었으면 `stale_observation` 으로 거절 — 토큰은 남는다) |
@@ -374,7 +379,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | GET | `/api/git/file-head` | HEAD 판의 파일 내용 |
 | GET | `/api/git/blame` | 줄별 마지막 변경자 |
 | GET | `/api/git/log` | 커밋 기록. `?stop=<oid>` 이면 증분이다 — 같은 목록을 계산하되 그 커밋 앞의 머리만 `commits` 에 싣고, 뒷부분은 `tail`(`count`·`digest`=oid 들을 `oid\n` 으로 이은 FNV-1a 32·배지가 있는 커밋의 `refs`)로 요약합니다. 그 커밋이 목록에 없으면 `tail` 없이 전량입니다. `skip` 과 함께 쓰면 400 |
-| GET | `/api/git/commit-range` | 두 지점 사이의 커밋들 |
+| GET | `/api/git/commit-range` | 두 지점 사이의 커밋 수. `files=1` 을 주면 두 지점에서 다른 파일의 목록(`files`)도 싣는다 |
 | POST | `/api/git/uncommitted/reset` · `/api/git/uncommitted/clean` | 미커밋 변경을 되돌리고, 추적되지 않는 파일을 지운다 (clean 은 `confirm:true`·`paths` 필수 — 확인한 목록만 지우며 지금과 다르면 409 `stale_observation`) |
 | POST | `/api/git/ignore` | `.gitignore` 에 더한다 |
 
@@ -406,7 +411,8 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 |---|---|---|
 | GET | `/api/git/remotes` | 원격 목록 |
 | POST | `/api/git/remote/add` · `/api/git/remote/remove` | 원격을 더하고 뺀다 |
-| POST | `/api/git/fetch` · `/api/git/pull` · `/api/git/push` | 받고 당기고 민다 |
+| POST | `/api/git/fetch` · `/api/git/pull` · `/api/git/push` | 받고 당기고 민다. 원격이 하나도 없으면 409 `no_remote` 다 |
+| GET | `/api/git/push/head` | 밀 대상의 원격 브랜치가 지금 가리키는 커밋을 원격에 직접 묻는다(`oid`). `lost` 는 밀면 덮이는 커밋 수이고, 가져온 적이 없어 셀 수 없으면 `null` 이다. `remote`·`branch` 를 빼면 지금 브랜치의 upstream 이다 |
 | GET | `/api/git/jobs` | 도는 작업 목록 — 저장소당 index·common 두 칸이라 최대 둘, 각 작업의 `slots` 가 어느 칸인지 말한다. 작업이 시작하고 끝날 때 같은 목록 `{jobs:[…]}` 을 채널의 `git.jobs` 토픽으로 민다 |
 | POST | `/api/git/job/cancel` | 작업을 취소한다. 작업의 출력 줄과 끝은 채널의 `gitjob:<id>` 토픽으로 온다 — `{kind:"line", line}` 들과 마지막 `{kind:"done", job}` |
 | POST | `/api/git/lock/remove` | 쓰기가 `index_locked` 로 막힌 뒤 남은 `index.lock` 을 지운다 — `confirm:true` 와 확인한 `mtimeUnixMs` 가 필요하다. 서버가 스스로 지우지는 않는다 |
@@ -423,6 +429,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | POST | `/api/git/stash/drop` | 버린다 |
 | GET | `/api/git/worktrees` | worktree 목록. 행마다 `actions["git.worktree.remove"]` 에 지금 지울 수 있는지(`{ok, why}`)가 실린다 |
 | POST | `/api/git/worktrees/create` · `/api/git/worktrees/remove` | 만들고 지운다 |
+| GET | `/api/git/worktrees/loss` | 그 worktree(`path`)를 지우면 사라지는 것. `changed` 는 저장하지 않은 변경, `ignored` 는 git 이 무시하는 파일이다(통째로 무시한 폴더는 한 줄) |
 | GET | `/api/git/submodules` | 서브모듈 목록 |
 | POST | `/api/git/submodules/sync` | `.gitmodules` 의 URL 을 설정으로 옮긴다 (동기, `{ok}`) |
 | POST | `/api/git/submodules/update` | 등록된 커밋으로 옮긴다 — **작업**이다: `{job}` 을 돌려주고 진행·취소는 아래 작업 종단 (fetch 와 같다) |
@@ -503,7 +510,7 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 
 브라우저 탭은 WebSocket `/channel?v=1` 하나를 연다(`docs/internal/perf/CHANNEL_PROTOCOL.md`). 첫 프레임 `{"t":"hello","client":<clientId>,"slots":[…]}` 로 신원을 밝히면, `/api/commands` 로 들어온 action 이 그 채널에 `{"t":"cmd", action, args, reqId?, execClientId?}` 로 온다. 브라우저가 여러 탭으로 열려 있으면 모두 같은 action 을 받는다. `client` 를 밝힌 연결이 끊기면 그 클라이언트의 창 포커스 소유권·감시 임대가 풀린다.
 
-생성 명령의 결과는 같은 채널에 `{"t":"cmd.result", reqId, newWindows?, newPanes?, newTabs?, newGroups?, position?, error?}` 로 돌려준다. 서버는 `newTabs` 의 uuid 가 모두 워크스페이스(`PUT /api/workspace`)에 등록된 뒤 `/api/commands` 에 답한다(상한 2초, 넘으면 그대로 답한다). 결과가 시한 안에 오지 않으면 응답은 `timedOut: true` 이고, 실행자를 지정했던 명령이면 `execClientId`(지정 실행자 신원)를 함께 싣는다.
+결과를 기다리는 명령(생성 · `move*` · `close*` · `renameGroup` · `deleteGroup` · `restoreTool`)의 결과는 같은 채널에 `{"t":"cmd.result", reqId, newWindows?, newPanes?, newTabs?, newGroups?, position?, needsConfirm?, error?}` 로 돌려준다. `needsConfirm` 은 닫기가 확인창을 띄웠고 아직 닫지 않았다는 뜻이다. 서버는 `newTabs` 의 uuid 가 모두 워크스페이스(`PUT /api/workspace`)에 등록된 뒤 `/api/commands` 에 답한다(상한 2초, 넘으면 그대로 답한다). 결과가 시한 안에 오지 않으면 응답은 `timedOut: true` 이고, 실행자를 지정했던 명령이면 `execClientId`(지정 실행자 신원)를 함께 싣는다.
 
 서버가 자체적으로 발행하는 이벤트도 같은 스트림을 쓴다:
 

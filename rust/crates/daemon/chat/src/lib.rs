@@ -11,6 +11,7 @@ mod frame;
 mod human;
 mod image;
 mod limit;
+mod names;
 mod service;
 mod upper;
 mod view;
@@ -21,6 +22,7 @@ pub use error::{
     CODE_RATE_LIMITED, CODE_TOO_LARGE, Error,
 };
 pub use frame::OpBody;
+pub use names::CarryName;
 pub use otter_daemon_chatlog::{PAGE, RECENT};
 pub use service::{CALL_USER, NOTIFY_ALL, NOTIFY_CALLED, NOTIFY_OFF};
 pub use service::{

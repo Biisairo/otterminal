@@ -273,6 +273,33 @@ fn busy_many_and_shell_probe() {
     assert_eq!(m.shell_probe("없음", &[]), ShellState::Unknown);
 }
 
+#[cfg(unix)]
+#[test]
+fn prompt_needs_a_shell_in_the_foreground() {
+    let info = leak(FakeInfo::named(&[
+        (1001, "-bash"),
+        (1002, "/bin/ksh"),
+        (1003, "codex"),
+        (1500, "bash"),
+        (1600, "omp"),
+    ]));
+    let m = batch_manager(info, 4);
+    assert_eq!(m.at_prompt("a"), Some(true), "로그인 셸");
+    assert_eq!(m.at_prompt("b"), Some(true));
+    assert_eq!(
+        m.at_prompt("c"),
+        Some(false),
+        "도구의 프로세스가 에이전트다"
+    );
+    assert_eq!(m.at_prompt("d"), None, "이름을 모른다");
+    assert_eq!(m.at_prompt("없음"), None);
+    let fg = Arc::new(StdMutex::new(Some(1500)));
+    m.adopt(fg_tool("a", 1001, &fg));
+    assert_eq!(m.at_prompt("a"), Some(true), "셸 안에서 띄운 셸");
+    *fg.lock().unwrap() = Some(1600);
+    assert_eq!(m.at_prompt("a"), Some(false), "다른 프로그램이 전경이다");
+}
+
 #[test]
 fn background_list_one_cwds_query_and_order() {
     let info = leak(FakeInfo::default());
