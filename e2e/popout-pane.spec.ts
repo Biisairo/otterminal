@@ -25,6 +25,10 @@ async function ask(p: Page, cmd: string): Promise<string> {
   await expect.poll(() => (existsSync(f) ? readFileSync(f, 'utf8').trim() : ''), { timeout: 15000 }).not.toBe('');
   return readFileSync(f, 'utf8').trim();
 }
+const twoBeats = (page: Page) => page.evaluate(() => new Promise((done) => {
+  let n = 0;
+  window.addEventListener('message', (e) => { if (e.data?.t === 'hello' && ++n === 2) done(null) });
+}));
 const history = (p: Page, id: string) => p.evaluate((t) => {
   const b = (window as any).app.toolAny(t)?.term?.buffer.active;
   return b ? Array.from({ length: b.length }, (_, i) => b.getLine(i)?.translateToString(true) || '').join('\n') : '';
@@ -257,8 +261,8 @@ test.describe('pane 팝업 — 터미널의 크기와 답장', () => {
     const [, b] = await splitTwo(page);
     const id = b.tabs[0].toolId;
     await waitShellReady(page);
-    await typeLine(page, 'echo past-$((40+2))');
-    await expect(page.locator(paneOf(b.id) + ' .xterm-rows')).toContainText('past-42');
+    await typeLine(page, 'for i in 1 2 3 4 5 6 7 8 9; do echo past-$((40+i)); done');
+    await expect(page.locator(paneOf(b.id) + ' .xterm-rows')).toContainText('past-49');
     const p = await popPane(page, b.id);
     await connected(page);
     await expect.poll(() => history(p, id), { timeout: 15000 }).toContain('past-42');
@@ -438,10 +442,7 @@ test.describe('pane 팝업 — 편집·알람·원격 명령', () => {
     const click = page.locator(BACK).click();
     await (await asked).dismiss();
     await click;
-    await page.evaluate(() => new Promise((done) => {
-      let n = 0;
-      window.addEventListener('message', (e) => { if (e.data?.t === 'hello' && ++n === 2) done(null) });
-    }));
+    await twoBeats(page);
     expect(p.isClosed()).toBe(false);
     await expect(page.locator(OUT)).toHaveCount(1);
     await p.evaluate(() => [...(window as any).app.fileEditors.values()].find((e: any) => e._dirty).save());
@@ -463,6 +464,7 @@ test.describe('pane 팝업 — 편집·알람·원격 명령', () => {
     for (const t of [id, a.tabs[0].toolId]) expect((await request.post('/api/tools/attention/set', { headers: JSON_HDR, data: { toolId: t, reason: 'signaled' } })).ok()).toBeTruthy();
     await expect.poll(() => has(p, id)).toBe(true);
     await expect.poll(() => has(page, a.tabs[0].toolId)).toBe(true);
+    await twoBeats(page);
     expect(await has(page, id)).toBe(false);
     await request.post('/api/tools/attention/clear-all', { headers: JSON_HDR });
   });

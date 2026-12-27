@@ -136,7 +136,7 @@ class AttnController extends Controller {
       if(!this.app.wsSync._restoreLive('attn',flight)) return;
       if(!j||!Array.isArray(j.toolIds)) return;
       const live=new Set(j.toolIds);
-      for(const pid of live){if(!flight.has(pid)&&!this.app._attn.has(pid))this.app._attn.set(pid,{reason:'signaled'})}
+      for(const pid of live){if(!flight.has(pid)&&!this.app._attn.has(pid)&&!this.app.popout?.watching(pid))this.app._attn.set(pid,{reason:'signaled'})}
       for(const pid of Array.from(this.app._attn.keys())){if(!live.has(pid)&&!flight.has(pid))this._attnDrop(pid)}
       this.app.wsSync._restoreEnd('attn',flight);
       this._attnRefresh();
