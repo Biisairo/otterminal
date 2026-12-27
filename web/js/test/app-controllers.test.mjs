@@ -1798,7 +1798,7 @@ test('TC-FEA-1(9k-2): 묶음 하나만 닿는 필드는 부품이 든다 — 클
   assert.deepEqual(plain(app.editor.file.edClipGet()), { root: '/r', paths: ['/r/a'], move: true });
   assert.equal(app.editor.file._edClip, app.editor.file.edClipGet());
   assert.equal('_edClip' in app, false);
-  assert.match(read('core/editor-search.js'), /this\._edPanelEl=p;/);
+  assert.match(read('core/editor-search-panel.js'), /this\._edPanelEl=p;/);
   assert.match(read('core/editor-file.js'), /this\.app\.editor\.open\._edReveal/);
   assert.match(read('core/editor-file.js'), /this\.app\.editor\.edFocusHandoff\(\)/);
 });

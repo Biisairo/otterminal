@@ -37,6 +37,8 @@
 }
 .ed-find-row:hover{background:var(--border)}
 .ed-find-row.sel{background:var(--accent-active);color:var(--text-bright)}
+.ed-find-row.sel{box-shadow:inset 3px 0 0 var(--accent)}
+.ed-find-row mark{background:none;color:inherit;font-weight:600;text-decoration:underline}
 .ed-find-name{color:var(--text-bright);flex:0 0 auto}
 .ed-find-path{color:var(--text-muted);flex:0 0 auto;white-space:nowrap}
 .ed-find-text{

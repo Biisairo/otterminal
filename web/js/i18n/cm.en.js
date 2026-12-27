@@ -5,6 +5,7 @@
  */
 I18N.register('en', {
   // ── editor ──
+  'editor.save_offline': '{what} — the server is disconnected. Your edits stay in this tab. Save again once it reconnects',
   'editor.goto_placeholder': 'Line[:column] (1–{n})',
   'editor.lsp_need_runtime': '{name} is required',
   'editor.lsp_need_target': 'No build is available for this platform ({name})',

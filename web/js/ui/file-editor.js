@@ -132,6 +132,7 @@ class FileEditor {
       const vs = this._pendingView; this._pendingView = null;
       this.viewApply(vs);
     }
+    if (document.activeElement === this.el) this._view.focus();
   }
 
   /**

@@ -105,9 +105,7 @@ const ED_FIND_MIXIN = {
         this._findOpts[k] = !this._findOpts[k];
         edFindOptsSave(this._findOpts);
         this._findPaintOpts();
-        // FR-EFP-22: 옵션을 바꾸면 즉시 다시 검색한다. 처음 일치로 돌아가는
-        // 이유는 옵션이 바뀌면 일치의 집합 자체가 달라지기 때문이다.
-        this._findCur = 0;
+        // FR-EFP-22: 옵션을 바꾸면 즉시 다시 검색한다. 보던 자리 뒤의 첫 일치에서 시작한다 (FR-UQF-53).
         this._findRun();
         q.focus();
       });
@@ -188,8 +186,8 @@ const ED_FIND_MIXIN = {
     const sel = eng.selText();
     if (sel != null) {
       q.value = sel;
-      this._findCur = 0;
     }
+    this._findAt = this._findFrom = eng.cursor();
     /**
      * DESIGN_TOKENS_SRS FR-TOK-22 (`UX-16`): **겹치는 순서를 DOM 이 정한다.**
      *
@@ -271,11 +269,13 @@ const ED_FIND_MIXIN = {
     this._findStop();
     p.classList.remove('vis');
     p.classList.remove('bad-re');
+    const eng = this._findEngine();
+    const hit = (this._findHits || [])[this._findCur];
+    if (eng && hit && eng.cursor() === this._findAt) eng.select(hit);
     this._findHits = [];
     this._findCur = 0;
     this._findPaint();  // FR-EFP-18: 하이라이트를 걷는다
     // FR-EFP-10: 사용자가 방금까지 보고 있던 자리로 포커스를 돌린다.
-    const eng = this._findEngine();
     if (eng) eng.focus();
   },
 
@@ -348,11 +348,12 @@ const ED_FIND_MIXIN = {
   _findShow(hits, keep, d) {
     this._findHits = hits;
     const n = hits.length;
-    this._findCur = n ? (keep ? Math.min(this._findCur, n - 1) : this._findCur) : 0;
+    this._findCur = n ? (keep ? Math.min(this._findCur, n - 1) : Math.max(0, hits.findIndex((h) => h.from >= this._findFrom))) : 0;
     if (n && d) {
       this._findCur = ((this._findCur + d) % n + n) % n;
-      this._findEngine().reveal(hits[this._findCur]);
+      this._findFrom = hits[this._findCur].from;
     }
+    if (n && (d || !keep)) this._findEngine().reveal(hits[this._findCur]);
     this._findPaint();
     this._findCount(n ? (this._findCur + 1) + '/' + n : ED_FIND_NONE);
     this._findPaintReplaceEnabled();
@@ -417,6 +418,7 @@ const ED_FIND_MIXIN = {
     if (!hits.length) return;
     const hit = hits[Math.min(this._findCur, hits.length - 1)];
     eng.replace([{ hit, text: this._findReplacement(this._find.querySelector('.fe-find-r').value, hit) }]);
+    this._findAt = eng.cursor();
     this._findRun(true);
   },
 
@@ -437,7 +439,7 @@ const ED_FIND_MIXIN = {
     if (!hits.length) return;
     const raw = this._find.querySelector('.fe-find-r').value;
     eng.replace(hits.map((hit) => ({ hit, text: this._findReplacement(raw, hit) })));
-    this._findCur = 0;
+    this._findAt = eng.cursor();
     this._findRun();
   },
 
@@ -447,6 +449,7 @@ const ED_FIND_MIXIN = {
     const n = (this._findHits || []).length;
     if (!n) return;
     this._findCur = (this._findCur + d + n) % n;
+    this._findFrom = this._findHits[this._findCur].from;
     // FR-EFP-15: 화면 밖이면 그 자리로 스크롤한다. 포커스는 옮기지 않는다 —
     // 사용자는 여전히 질의 칸에서 타이핑하고 있다 (FR-EFP-5).
     const eng = this._findEngine();

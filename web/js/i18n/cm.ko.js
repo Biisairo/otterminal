@@ -6,6 +6,7 @@
  */
 I18N.register('ko', {
   // ── editor ──
+  'editor.save_offline': '{what} — 서버와 연결이 끊겨 있습니다. 고친 내용은 이 탭에 남아 있습니다. 다시 연결되면 저장하세요',
   'editor.goto_placeholder': '줄[:열] (1–{n})',
   'editor.lsp_need_runtime': '{name} {이가} 필요합니다',
   'editor.lsp_need_target': '이 플랫폼({name})용 배포본이 없습니다',

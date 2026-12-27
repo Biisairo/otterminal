@@ -166,6 +166,8 @@ function edFindEngineCm(view) {
       if (!seen) view.dispatch({ effects: CM.EditorView.scrollIntoView(h.from, { y: 'center' }) });
     },
     focus: () => view.focus(),
+    cursor: () => view.state.selection.main.from,
+    select: (h) => view.dispatch({ selection: { anchor: h.from, head: h.to } }),
     lineCount: () => view.state.doc.lines,
     // UX_BATCH13_SRS FR-EGL-6: 열은 그 줄 안으로 접는다 (D-4).
     goto(line, col) {

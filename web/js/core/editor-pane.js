@@ -18,7 +18,10 @@ class EditorPane extends Controller {
   _edStartSync(){
     const bus=this.app.bus;
     bus.subscribe('life:visible',()=>this._edTick(),{owner:'editor'});
-    bus.subscribe('chan:open',a=>{ if(a&&a.gen>1) this._edTick() },{owner:'editor'});
+    bus.subscribe('chan:open',a=>{
+      if(a&&a.gen>1) this._edTick();
+      if((a&&a.gen>1)||!this.app.editors) this.app.editor.sync._edReload();
+    },{owner:'editor'});
   }
 
   /**

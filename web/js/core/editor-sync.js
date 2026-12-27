@@ -7,7 +7,8 @@
  */
 class EditorSync extends Controller {
   /**
-   * FR-EDT-29·120: 목록을 받는다. 실패하면 `_edOff` 로 보고 탭 자체를 숨긴다.
+   * FR-EDT-29·120: 목록을 받는다. 기능이 없는 서버(404·503)면 `_edOff` 로 보고 탭 자체를 숨긴다.
+   * 그 밖의 실패는 알던 목록을 그대로 둔다 (FR-UQF-47).
    *
    * **워크스페이스를 처리하기 전에** 끝나야 한다 (app.js init) — 재조정과
    * 편집기 탭 마이그레이션이 둘 다 `home` 을 알아야 돌 수 있고, 모르면 둘 다
@@ -15,12 +16,22 @@ class EditorSync extends Controller {
    */
   async _edLoad(){
     const res=await apiGet(EDITORS_API);
+    if(!res.ok&&res.status!==404&&res.status!==503) return false;
     const d=res.ok?res.data:null;
     if(!d||typeof d.home!=='string'||!d.home){
       this.app._edOff=true;this.app.editors=null;return false;
     }
     this._edApplyServer(d);
     return true;
+  }
+
+  async _edReload(){
+    const seen=()=>JSON.stringify([this.app._edOff,this.app.editors]);
+    const before=seen();
+    await this._edLoad();
+    if(seen()===before) return;
+    if(this.app.editor.edOn()) this.app.editor.section._edAfterChange();
+    else this.app.renderer._rSbTabs();
   }
 
   /**

@@ -230,26 +230,53 @@ pub(crate) fn find_files_opts(
 ) -> Result<(Vec<FindHit>, bool), Canceled> {
     let needle = go_lower(&filepath::to_slash(&qy.q));
     let mut out = Vec::new();
+    let mut scattered: Vec<(usize, FindHit)> = Vec::new();
     let mut truncated = false;
     fs_walk_files(ctx, root, &mut |f| {
-        let hit = match &qy.re {
-            Some(re) => re.is_match(f.rel.as_bytes()),
-            None => go_lower(f.rel).contains(&needle),
+        let span = match &qy.re {
+            Some(re) => re.is_match(f.rel.as_bytes()).then_some(0),
+            None if go_lower(f.rel).contains(&needle) => Some(0),
+            None if needle.contains('/') => scattered_span(&go_lower(f.rel), &needle),
+            None => scattered_span(&go_lower(f.name), &needle),
         };
-        if !hit || !qy.file_allowed(f.rel, f.name) {
+        let Some(span) = span else {
+            return true;
+        };
+        if !qy.file_allowed(f.rel, f.name) {
+            return true;
+        }
+        let hit = FindHit {
+            path: f.rel.to_owned(),
+            name: f.name.to_owned(),
+        };
+        if span > 0 {
+            scattered.push((span, hit));
             return true;
         }
         if out.len() >= limit {
             truncated = true;
             return false;
         }
-        out.push(FindHit {
-            path: f.rel.to_owned(),
-            name: f.name.to_owned(),
-        });
+        out.push(hit);
         true
     })?;
+    scattered.sort_by_key(|(span, _)| *span);
+    truncated = truncated || out.len() + scattered.len() > limit;
+    let room = limit - out.len();
+    out.extend(scattered.into_iter().take(room).map(|(_, hit)| hit));
     Ok((out, truncated))
+}
+
+fn scattered_span(hay: &str, needle: &str) -> Option<usize> {
+    let mut chars = hay.char_indices();
+    let mut start = None;
+    let mut end = 0;
+    for n in needle.chars() {
+        let (i, c) = chars.by_ref().find(|(_, c)| *c == n)?;
+        start.get_or_insert(i);
+        end = i + c.len_utf8();
+    }
+    start.map(|s| end - s)
 }
 
 /// Go `grepIndexFold`: `strings.Index(strings.ToLower(line), needle)` 와 같은 답이다.
@@ -466,6 +493,12 @@ struct RgEvent {
 /// Go `parseRipgrepJSON`: rg --json 의 줄 단위 이벤트에서 match 만 골라 담는다. 줄 나누기는
 /// `bufio.Scanner`(줄 끝 `\r` 제거, 상한 `RG_JSON_LINE_MAX`)와 같다.
 pub(crate) fn parse_ripgrep_json(out: &[u8], root: &str, limit: usize) -> (Vec<GrepMatch>, bool) {
+    let (mut matches, truncated) = ripgrep_matches(out, root, limit);
+    matches.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
+    (matches, truncated)
+}
+
+fn ripgrep_matches(out: &[u8], root: &str, limit: usize) -> (Vec<GrepMatch>, bool) {
     let mut matches = Vec::new();
     let mut rest = out;
     while !rest.is_empty() {

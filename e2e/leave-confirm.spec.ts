@@ -189,7 +189,7 @@ test.describe('묶음 CLG — 닫기 가드 (FR-CLG-1~6)', () => {
   //
   // 가드가 `preventDefault()` 를 불렀는지로 잰다 — 이 파일의 `guardFires` 와 같은
   // 수단이다 (§4: 실제 대화창은 headless 에서 결정론적이지 않다).
-  test('V-CLG-3: 도구가 없어도 dirty 면 떠남을 막는다 — 스위치 아래에서', async ({ page, request }) => {
+  test('V-CLG-3: 도구가 없어도 dirty 면 떠남을 막는다 — 스위치와 무관하게', async ({ page, request }) => {
     const root = await enterDocRoot(page, request, BASE, 'clg3');
     await openDocFile(page, root);
 
@@ -211,9 +211,9 @@ test.describe('묶음 CLG — 닫기 가드 (FR-CLG-1~6)', () => {
     await makeDocDirty(page);
     expect(await fires(), 'dirty 인데 떠남을 막지 않았다').toBe(true);
 
-    // FR-CLG-6: 스위치 아래에 산다 — 끈 사용자에게 새 사유로 다시 묻지 않는다.
+    // FR-LVC-7 (D-UQF-2): 편집은 스위치가 꺼져 있어도 묻는다.
     await setLeave(false);
-    expect(await fires(), '스위치를 껐는데 막았다').toBe(false);
+    expect(await fires(), '스위치를 껐다고 편집을 묻지 않았다').toBe(true);
 
     await page.evaluate(() => { (window as any).app.toolIds = (window as any).__tools });
   });

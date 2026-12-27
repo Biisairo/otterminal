@@ -39,6 +39,7 @@ class EditorFile extends Controller {
     // 갖는다 (FR-EXR-58 의 예외). 미리보기는 훑어보는 손짓이므로 탐색기가 쥔
     // 포커스를 그대로 둔다. 표명은 render 후 재포커스가 소비한다 (renderer.js).
     if(!preview) this.app.editor.edFocusHandoff();
+    this.edRecent(filePath);
     // addTab 의 editor 분기가 중복 방지와 refresh 를 이미 한다.
     // FR-RTU-40: `preview` 는 그대로 넘긴다 — 미리보기 탭을 만들지 대체할지는
     // addTab 한 자리가 정한다.
@@ -89,6 +90,15 @@ class EditorFile extends Controller {
      */
     if(!tree) (this.app.editor.open._edReveal||(this.app.editor.open._edReveal=new Map())).set(w.id,filePath);
     return w.id;
+  }
+
+  edRecent(add){
+    const saved=PrefStore.local.json(STORE_KEYS.recentFiles,[]);
+    const list=Array.isArray(saved)?saved:[];
+    if(!add) return list;
+    const next=[add,...list.filter(p=>p!==add)].slice(0,ED_RECENT_MAX);
+    PrefStore.local.setJson(STORE_KEYS.recentFiles,next);
+    return next;
   }
 
   // ── 파일 조작의 뒷단 (FR-EDT-79~93) ──

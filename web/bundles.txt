@@ -296,6 +296,7 @@ js/ui/version-watch.js
 # 자리나 되지만, 두 소비자보다 앞이어야 읽는 순서가 곧 의존 순서가 된다.
 js/core/hunk-coords.js
 js/core/git-path.js
+js/ui/save-fail.js
 js/ui/cm-find.js
 js/ui/cm-scrollbar.js
 js/ui/cm-sticky.js
@@ -484,6 +485,8 @@ js/ui/themes-catalog.js
 # 부팅 코드가 읽는 편집기 상수는 boot 에, CodeMirror 공용 층은 [cm] 에 있다 — needs 로 cm 을 먼저 싣는다 (PERF 3.4.12.7).
 # CSS(style-editor*.css)는 Repo 사이드·터미널 복사창 규칙이 섞여 있어 index.html 에 남는다.
 js/core/constants-explorer.js
+js/core/search-hits.js
+js/core/editor-search-panel.js
 js/ui/file-editor.js
 # FileEditor 의 부품 (REFACTOR3_FE_REST5_SRS FR-FR5-21) — 알림·제안 띠 · 편집기 대신 서는 화면 · 문서 없는 저장 · 키 배선.
 js/ui/file-editor-notice.js
