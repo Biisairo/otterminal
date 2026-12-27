@@ -103,6 +103,8 @@ struct NodeView {
     addr: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     error: String,
+    #[serde(rename = "errorCode", skip_serializing_if = "String::is_empty")]
+    error_code: String,
 }
 
 #[derive(Serialize)]
@@ -216,6 +218,7 @@ impl Node {
             listening: st.listening,
             addr: st.addr,
             error: st.err,
+            error_code: st.code,
         };
         let edges = cfg
             .edges

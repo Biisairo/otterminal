@@ -187,6 +187,7 @@ async fn port_lifecycle() {
             otter_shared_testpath::errtext::addr_in_use()
         )
     );
+    assert_eq!(st.code, "port_in_use");
     p.apply(false, "127.0.0.1", port);
     assert!(!p.status().listening);
     p.close();

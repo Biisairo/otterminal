@@ -219,6 +219,11 @@ test('FR-UQF-263 창을 만들지 못한 까닭을 CLI 가 알린다', async ({ 
       expect(r.err).toContain('컨테이너 런타임(docker)이 응답하지 않습니다');
       expect(Date.now() - at).toBeLessThan(8000);
     }
+    writeFileSync(docker, '#!/bin/sh\ncase "$1" in version|info) echo 27.0; exit 0;; esac\necho "docker: no /secret/path" >&2\nexit 1\n', { mode: 0o755 });
+    const failed = await helper('otterctl', otterServer.home, ['new-window', '--sandbox', 'scratch']);
+    expect(failed.code).toBe(1);
+    expect(failed.err).toContain('샌드박스 컨테이너를 만들지 못했습니다');
+    expect(failed.err).not.toContain('/secret/path');
   } finally {
     rmSync(docker, { force: true });
   }
@@ -282,12 +287,19 @@ test('FR-UQF-259 detach --list 는 무엇이 언제부터 도는지 알린다', 
   await waitShellReady(page);
   const home = otterServer.home;
   for (const cmd of ['sleep 101', 'sleep 102; true']) expect((await helper('detach', home, ['--run', cmd])).code).toBe(0);
+  const idle = (await focusedTab(page)).tool;
+  await page.keyboard.press('Control+Shift+T');
+  await expect.poll(async () => (await focusedTab(page)).tool).not.toBe(idle);
+  await waitShellReady(page);
   const { tool } = await focusedTab(page);
   await request.post('/api/tools/input', { headers: JSON_HDR, data: { id: tool, text: 'sleep 103', execute: true } });
   await expect.poll(async () => (await (await request.get('/api/tools/' + tool + '/busy')).json()).busy, { timeout: 15_000 }).toBe(true);
   expect((await helper('detach', home, [], { OTTERMINAL_TOOL_ID: tool })).code).toBe(0);
+  expect((await helper('detach', home, [], { OTTERMINAL_TOOL_ID: idle })).code).toBe(0);
   const line = async (id: string) => (await helper('detach', home, ['--list'])).out.split('\n').find((l) => l.includes(id)) || '';
   await expect.poll(() => line('toolId=' + tool)).toContain('command="sleep"');
+  await expect.poll(() => line('toolId=' + idle)).toContain('toolId=' + idle);
+  expect(await line('toolId=' + idle)).not.toContain('command=');
   const out = (await helper('detach', home, ['--list'])).out;
   expect(out).toContain('command="sleep 101"');
   expect(out).toContain('command="sleep 102; true"');

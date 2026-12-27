@@ -12,6 +12,13 @@
  * 것이고(REFACTOR3_FE_APPCTL_SRS 9a), 그것이 부르는 `_edgesPaint`·`_egNodePaint`·`_egNodeCollect` 는 `settings.section('edges')` 로 부른다.
  */
 
+function edgePortWhy(code){
+  if(code==='port_in_use') return t('edge.port_in_use');
+  if(code==='permission_denied') return t('edge.port_denied');
+  if(code==='addr_unavailable') return t('edge.port_addr_unavailable');
+  return t('edge.port_error');
+}
+
 function edgeFailLog(r){
   if(r&&!r.ok&&r.data&&r.data.message) ErrorLog.push('edge',r.data.message);
   return r;
@@ -48,7 +55,8 @@ class EdgesSection extends SettingsSection {
     const st=document.getElementById('eg-port-state');
     st.classList.toggle('err',!n.listening&&!!n.error);
     st.textContent=n.listening?t('edge.port_open',{addr:n.addr||''})
-      :n.error?t('edge.port_error',{error:n.error}):t('edge.port_off');
+      :n.error?edgePortWhy(n.errorCode):t('edge.port_off');
+    st.title=n.listening?'':n.error||'';
     document.getElementById('eg-fp').textContent=edgeFp16(n.fingerprint);
     this._egInvitePaint();
     this._egEdgesPaint(v.edges||[]);

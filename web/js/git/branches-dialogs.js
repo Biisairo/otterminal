@@ -79,7 +79,7 @@ class GitBranchCreate {
     if(res.stale) return;
     if(!res.ok){this._tell(d,'fail',GIT_BR_VALIDATE_FAIL); return}
     const dt=res.data;
-    if(!dt.ok){this._tell(d,'invalid',dt.reason||GIT_BR_VALIDATE_FAIL);return}
+    if(!dt.ok){this._tell(d,'invalid',GIT_BR_WHY_RULE);return}
     // 이미 있는 이름은 규칙 위반이 아니다 — 사유가 달라야 사용자가 무엇을 할지 안다.
     if(dt.exists){this._tell(d,'exists',GIT_BR_WHY_EXISTS);return}
     this._tell(d,'','');

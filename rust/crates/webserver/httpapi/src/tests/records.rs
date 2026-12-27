@@ -106,7 +106,10 @@ async fn the_background_list_tells_what_runs() {
         d.tools = Some(h);
         d.records = Some(s);
     });
-    let mut ids = vec!["p1".to_owned()];
+    hub.seed("p2", "p2");
+    hub.tools.lock().unwrap()[1].fg_name = "proj".into();
+    hub.prompts.lock().unwrap().insert("p2".into());
+    let mut ids = vec!["p1".to_owned(), "p2".to_owned()];
     for command in ["sleep 101", ""] {
         let body = serde_json::json!({"command": command}).to_string();
         let r = post(&env.srv, "/api/tools/headless", &body).await;
@@ -120,13 +123,13 @@ async fn the_background_list_tells_what_runs() {
         })
         .collect();
     let v = get(&env.srv, "/api/tools/background").await.json();
-    let shown: Vec<_> = (0..3)
+    let shown: Vec<_> = (0..4)
         .map(|i| v["background"][i]["command"].as_str())
         .collect();
-    assert_eq!(shown, [Some("vim"), Some("sleep 101"), None]);
+    assert_eq!(shown, [Some("vim"), None, Some("sleep 101"), None]);
     let key = |id: &str| sink.value(&format!("command/{id}"));
-    assert_eq!(key(&ids[1]).as_deref(), Some("\"sleep 101\""));
-    assert_eq!(key(&ids[2]), None);
+    assert_eq!(key(&ids[2]).as_deref(), Some("\"sleep 101\""));
+    assert_eq!(key(&ids[3]), None);
 }
 
 #[tokio::test]

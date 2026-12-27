@@ -573,27 +573,25 @@ impl Server {
         let Some(h) = self.deps.tools.clone() else {
             return Vec::new();
         };
-        let (mut rows, tools) = off_thread(move || {
-            let rows = h.background_list();
-            let tools = if rows.is_empty() {
-                Vec::new()
+        let commands = lock(&self.agents.commands).clone();
+        off_thread(move || {
+            let mut rows = h.background_list();
+            let mut names: HashMap<String, String> = if rows.is_empty() {
+                HashMap::new()
             } else {
-                h.list()
+                h.list().into_iter().map(|t| (t.id, t.fg_name)).collect()
             };
-            (rows, tools)
+            for r in &mut rows {
+                r.command = match commands.get(&r.tool_id) {
+                    Some(c) => c.clone(),
+                    None if h.at_prompt(&r.tool_id) => String::new(),
+                    None => names.remove(&r.tool_id).unwrap_or_default(),
+                };
+            }
+            rows
         })
         .await
-        .unwrap_or_default();
-        let mut names: HashMap<String, String> =
-            tools.into_iter().map(|t| (t.id, t.fg_name)).collect();
-        let commands = lock(&self.agents.commands);
-        for r in &mut rows {
-            r.command = match commands.get(&r.tool_id) {
-                Some(c) => c.clone(),
-                None => names.remove(&r.tool_id).unwrap_or_default(),
-            };
-        }
-        rows
+        .unwrap_or_default()
     }
 
     /// POST /api/tools/background/set (FR-BG-2/4/7). 모르는 도구는 404 다.

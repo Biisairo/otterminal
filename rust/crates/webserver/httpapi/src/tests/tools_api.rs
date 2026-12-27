@@ -374,6 +374,13 @@ async fn create_failure_hides_cause() {
     let r = post_json(&s, "/api/tools", "").await;
     assert_eq!(r.status, 500);
     assert_eq!(r.body.trim(), "도구를 만들지 못했습니다");
+    let r = post_json(&s, "/api/tools?window=w-1&sandbox=scratch", "").await;
+    assert_eq!(r.status, 500);
+    assert_eq!(
+        r.header(otter_shared_httpresp::CODE_HEADER),
+        "sandbox_create_failed"
+    );
+    assert!(!r.body.contains("/secret/path"), "{}", r.body);
 }
 
 // ── state ──

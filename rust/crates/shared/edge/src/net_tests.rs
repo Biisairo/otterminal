@@ -341,7 +341,11 @@ async fn listener_port_busy_reports_reason() {
     );
     assert_eq!(
         otter_gocompat::json::marshal(&st).unwrap(),
-        format!(r#"{{"listening":false,"error":"{}"}}"#, st.err).into_bytes()
+        format!(
+            r#"{{"listening":false,"error":"{}","errorCode":"port_in_use"}}"#,
+            st.err
+        )
+        .into_bytes()
     );
     f.ln.apply(&enabled_at(free_port()));
     let st = f.ln.status();

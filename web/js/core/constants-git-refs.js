@@ -87,6 +87,7 @@ const GIT_BR_CREATE_CHECKOUT=t('git.br_create_checkout');
 const GIT_BR_CREATE_RUN=t('git.act.br_create_run');
 const GIT_BR_WHY_EMPTY=t('git.br_why_empty');
 const GIT_BR_WHY_EXISTS=t('git.br_why_exists');
+const GIT_BR_WHY_RULE=t('git.br_why_rule');
 const GIT_BR_VALIDATE_FAIL=t('git.br_validate_fail');
 const GIT_BR_VALIDATE_DEBOUNCE_MS=200;
 

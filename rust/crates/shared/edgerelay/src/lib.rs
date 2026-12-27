@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use otter_gocompat::oserr::{go_error_string, syscall_error};
 use otter_shared_edge::{
-    Acceptor, BoxFuture, BoxStream, DIAL_TIMEOUT, Dial, REQUEST_TIMEOUT, Status,
+    Acceptor, BoxFuture, BoxStream, DIAL_TIMEOUT, Dial, REQUEST_TIMEOUT, Status, open_failure,
 };
 use otter_shared_otterlog as otterlog;
 use otter_shared_platform::{IpcListener, IpcStream};
@@ -314,6 +314,7 @@ impl Port {
                 otterlog::info(None, &format!("edge relay port: {msg}"), &[]);
                 st.status = Status {
                     err: msg,
+                    code: open_failure(&e).to_owned(),
                     ..Status::default()
                 };
                 return;
@@ -327,6 +328,7 @@ impl Port {
             listening: true,
             addr: addr.clone(),
             err: String::new(),
+            code: String::new(),
             generation: st.opened,
         };
         tokio::spawn(serve_port(ln, self.node_sock.clone(), rx));

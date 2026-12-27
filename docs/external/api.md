@@ -69,7 +69,7 @@
 
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
-| GET | `/api/tools/background` | `{ background: [{toolId, name, cwd, command?, since}] }` — 어느 탭에도 매이지 않고 도는 도구. `command` 는 `POST /api/tools/headless` 가 받은 명령이고, 그렇게 만들지 않은 도구는 전경 프로세스 이름이다. `since` 는 백그라운드가 된 시각(유닉스 나노초)이다 |
+| GET | `/api/tools/background` | `{ background: [{toolId, name, cwd, command?, since}] }` — 어느 탭에도 매이지 않고 도는 도구. `command` 는 `POST /api/tools/headless` 가 받은 명령이고, 그렇게 만들지 않은 도구는 전경 프로세스 이름이다. 셸이 쉬고 있으면 싣지 않는다. `since` 는 백그라운드가 된 시각(유닉스 나노초)이다 |
 | POST | `/api/tools/background/set` | 바디 `{toolId, background}`. 도구를 백그라운드로 보내거나 복귀시킨다. 미지 `toolId` 는 404. 목록이 바뀌면 `tools_background_changed` 를 방송한다 |
 | POST | `/api/tools/headless` | 바디 `{cwd, command}`. 탭 없는 도구를 만들어 백그라운드에 등록한다. `cwd` 를 주면 있는 폴더의 절대 경로여야 하고, 아니면 **400** `tool_cwd_missing` 이다. `command` 가 있으면 **그 명령이 도구의 프로세스**이며 끝나면 도구가 죽는다. 비면 로그인 셸 |
 
@@ -249,7 +249,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/edges` | 이 노드(`node`: 설정·지문·번호 `tag`·`listening`·열지 못한 사유 `error`), 간선 목록(`edges[{fp, name, tag, addr, port}]`, `name` 은 상대가 알린 이름이라 겹칠 수 있고, `tag` 는 지문에서 계산한 네 자리 번호이고, 상대의 노드 포트가 닫혀 있었으면 `addr` 이 비고 `port` 가 0 이다), 살아 있는 초대의 만료(`invite`). 간선마다 바뀐 내 정보를 아직 받지 못했는가(`pending`), 간선 연결이 열려 있는가(`linked`), 상대가 간선 연결을 모르는 옛 판인가(`outdated`)를 싣는다. 데몬 모드에서는 망 그림 `mesh {nodes[{fp, name, tag, online, self, edge}], links[[a, b]]}` 과 받은 간선 초대 `invites[{id, from, name, tag, expires}]` 를 싣는다 — 간선 계층이 없으면 `mesh` 는 `null`, `invites` 는 빈 목록이다. 초대 토큰과 받은 초대의 코드는 싣지 않는다. 노드 설정·초대·간선이 바뀌면 `edges_changed` 를 방송한다. 간선을 맺었으면 `args.paired`, 지웠으면 `args.removed` 에 `{fp, name, tag}` 를 싣는다. 상대가 지웠으면 `args.byPeer:true` 를 함께 싣는다. 망 이웃이 보낸 간선 초대를 받았으면 `args.invited` 에 `{fp, name, tag}` 를 싣는다. 망 그림이 바뀌어도 방송한다. 바뀐 것이 없으면(실패한 요청) 방송하지 않는다 |
+| GET | `/api/edges` | 이 노드(`node`: 설정·지문·번호 `tag`·`listening`·열지 못한 사유 `error`·그 종류 `errorCode`: `port_in_use`·`permission_denied`·`addr_unavailable`, 그 밖이면 싣지 않는다), 간선 목록(`edges[{fp, name, tag, addr, port}]`, `name` 은 상대가 알린 이름이라 겹칠 수 있고, `tag` 는 지문에서 계산한 네 자리 번호이고, 상대의 노드 포트가 닫혀 있었으면 `addr` 이 비고 `port` 가 0 이다), 살아 있는 초대의 만료(`invite`). 간선마다 바뀐 내 정보를 아직 받지 못했는가(`pending`), 간선 연결이 열려 있는가(`linked`), 상대가 간선 연결을 모르는 옛 판인가(`outdated`)를 싣는다. 데몬 모드에서는 망 그림 `mesh {nodes[{fp, name, tag, online, self, edge}], links[[a, b]]}` 과 받은 간선 초대 `invites[{id, from, name, tag, expires}]` 를 싣는다 — 간선 계층이 없으면 `mesh` 는 `null`, `invites` 는 빈 목록이다. 초대 토큰과 받은 초대의 코드는 싣지 않는다. 노드 설정·초대·간선이 바뀌면 `edges_changed` 를 방송한다. 간선을 맺었으면 `args.paired`, 지웠으면 `args.removed` 에 `{fp, name, tag}` 를 싣는다. 상대가 지웠으면 `args.byPeer:true` 를 함께 싣는다. 망 이웃이 보낸 간선 초대를 받았으면 `args.invited` 에 `{fp, name, tag}` 를 싣는다. 망 그림이 바뀌어도 방송한다. 바뀐 것이 없으면(실패한 요청) 방송하지 않는다 |
 | PUT | `/api/edges/node` | 노드 설정(`enabled`·`port`·`bind`·`name`·`advertise`)을 바꾸고 노드 포트에 바로 적용한다. `name` 이 비면 지금 이름을 둔다. 간선 목록은 바뀌지 않는다. 틀린 값은 400 `edge_config_invalid`. `GET /api/edges` 의 `ETag`(노드 설정의 지문)를 `If-Match` 로 실으면 낡았을 때 409 `stale_rev` 다 |
 | POST | `/api/edges/invite` | `{addr?}` → `{code, expires}`. 일회용 초대 코드(10분). 주소는 `addr`, 없으면 `advertise`. 노드 포트가 닫혀 있으면 409 `edge_port_closed`, 주소가 없으면 400 `edge_addr_required` |
 | POST | `/api/edges/add` | `{code}` → `{fp, name, tag}`. 상대 노드에 연결해 지문을 대조하고 간선을 맺는다. 승인 단계는 없고, 200 이면 양쪽이 간선이다. 이 노드의 노드 포트가 열려 있을 때만 상대에게 주소를 알린다. 실패는 `edge_fingerprint_mismatch`·`edge_unreachable`·`edge_token_invalid`·`edge_no_invite` 등 |

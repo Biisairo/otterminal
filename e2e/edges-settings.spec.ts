@@ -291,7 +291,8 @@ test.describe.serial('설정 ▸ Edges', () => {
       await aAdds(await makeInvite(page));
       await expect(page.locator(`#eg-edges .eg-item[data-fp="${aFp}"]`)).toBeVisible();
       await set(true, otterServer.port);
-      await expect(state).toContainText('열지 못함');
+      await expect(state).toHaveText('열지 못함 — 다른 프로그램이 이 포트를 쓰고 있습니다');
+      await expect(state).toHaveAttribute('title', /listen tcp/);
     } finally {
       expect((await b.put('/api/edges/node', { data: node })).status()).toBe(200);
       await b.dispose();

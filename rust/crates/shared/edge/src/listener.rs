@@ -85,6 +85,8 @@ pub struct Status {
     pub addr: String,
     #[serde(rename = "error", skip_serializing_if = "String::is_empty")]
     pub err: String,
+    #[serde(rename = "errorCode", skip_serializing_if = "String::is_empty")]
+    pub code: String,
     /// 연 횟수다. 같은 값이면 같은 리스너다.
     #[serde(skip)]
     pub generation: u64,
@@ -203,6 +205,7 @@ impl Listener {
                 otterlog::info(None, &format!("edge listener: {msg}"), &[]);
                 st.status = Status {
                     err: msg,
+                    code: open_failure(&e).to_owned(),
                     ..Status::default()
                 };
                 return;
@@ -216,6 +219,7 @@ impl Listener {
             listening: true,
             addr: addr.clone(),
             err: String::new(),
+            code: String::new(),
             generation: st.opened,
         };
         let srv = Serve {
@@ -253,6 +257,15 @@ fn close_locked(st: &mut State) {
         let _ = tx.send(true);
     }
     st.status = Status::default();
+}
+
+pub fn open_failure(e: &io::Error) -> &'static str {
+    match e.kind() {
+        io::ErrorKind::AddrInUse => "port_in_use",
+        io::ErrorKind::PermissionDenied => "permission_denied",
+        io::ErrorKind::AddrNotAvailable => "addr_unavailable",
+        _ => "",
+    }
 }
 
 /// Go `net.Listen("tcp", JoinHostPort(bind, port))` 이다. 오류 문구도 Go 꼴이다.

@@ -112,7 +112,7 @@ Object.assign(GitHistory.prototype, {
     if(list.scrollTop!==top) list.scrollTop=top;
     // 목록이 비었으면 사실을 알린다 — 빈 화면은 실패와 구분되지 않는다.
     let empty=this.el.querySelector('.git-hist-empty');
-    const showEmpty=!items.length&&!this._loading&&!this._err;
+    const showEmpty=(this._initial?!items.length:!this._view.length)&&!this._loading&&!this._err;
     if(showEmpty){
       if(!empty){
         empty=document.createElement('div'); empty.className='ui-empty git-hist-empty';

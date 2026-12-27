@@ -344,7 +344,7 @@ test.describe('목록 패널의 단추 (FR-UQF-11·12)', () => {
 
   test('FR-UQF-12: 단추의 글자는 다 보이거나 아예 없고, 단추끼리 겹치지 않는다', async ({ page }) => {
     await waitForInit(page, { clearLocalStorage: true });
-    for (const preset of [false, true]) for (const width of [130, 160, 200, 260, 340]) {
+    for (const preset of [false, true]) for (const width of [130, 160, 200, 260, 280, 340]) {
       const bad = await page.evaluate(([p, w]) => {
         document.documentElement.style.setProperty('--sb-w', w + 'px');
         document.getElementById('sidebar')!.style.width = w + 'px';
@@ -352,6 +352,8 @@ test.describe('목록 패널의 단추 (FR-UQF-11·12)', () => {
         const out: string[] = [];
         for (const l of document.querySelectorAll<HTMLElement>('#sb-panel-windows .sb-actions .ui-btn-label'))
           if (l.offsetWidth && l.scrollWidth > l.clientWidth) out.push('잘림:' + l.textContent);
+        const shown = (sel: string) => !!document.querySelector<HTMLElement>(sel)!.offsetWidth;
+        if (shown('#add-sandbox-window .ui-btn-label') && !shown('#add-window > .ui-btn-label')) out.push('샌드박스 글자만 보임');
         const at = ['add-window', 'add-preset', 'add-group'].map((id) => document.getElementById(id)!).filter((e) => e.offsetWidth);
         const box = document.getElementById('add-sandbox-window')!.getBoundingClientRect();
         const next = at[1].getBoundingClientRect();

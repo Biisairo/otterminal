@@ -352,6 +352,7 @@ I18N.register('ko', {
   'err.not_an_image': '이미지로 읽을 수 없는 파일입니다.',
   'err.not_found': '지목한 것이 거기 없습니다.',
   'err.path_must_be_absolute': '경로가 절대 경로여야 합니다.',
+  'err.sandbox_create_failed': '샌드박스 컨테이너를 만들지 못했습니다 — 프로파일의 이미지 이름과 네트워크를 확인하세요. 자세한 까닭은 서버 로그에 있습니다.',
   'err.sandbox_unavailable': '샌드박스 런타임을 쓸 수 없습니다 — 컨테이너 런타임(docker)이 설치되어 실행 중인지 확인하세요.',
   'err.save_failed': '저장하지 못했습니다.',
   'err.stale_revision': '다른 곳에서 먼저 바뀌어 저장하지 않았습니다. 다시 불러온 뒤 고치세요.',

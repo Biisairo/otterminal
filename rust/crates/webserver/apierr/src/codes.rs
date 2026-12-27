@@ -96,6 +96,7 @@ pub const CODE_BODY_TOO_BIG: &str = "body_too_large";
 pub const CODE_TOOL_NOT_FOUND: &str = "tool_not_found";
 pub const CODE_TOOLS_UNREADY: &str = "tools_unavailable";
 pub const CODE_TOOL_CWD_MISSING: &str = "tool_cwd_missing";
+pub const CODE_SANDBOX_CREATE_FAILED: &str = "sandbox_create_failed";
 pub const CODE_SANDBOX_UNREADY: &str = "sandbox_unavailable";
 pub const CODE_STREAM_UNSUPPORT: &str = "streaming_unsupported";
 pub const CODE_RUNTIME_MISSING: &str = "runtime_missing";
@@ -287,6 +288,7 @@ pub(crate) const CORE_CODES: &[&str] = &[
     CODE_TOOL_NOT_FOUND,
     CODE_TOOLS_UNREADY,
     CODE_TOOL_CWD_MISSING,
+    CODE_SANDBOX_CREATE_FAILED,
     CODE_SANDBOX_UNREADY,
     CODE_STREAM_UNSUPPORT,
     CODE_RUNTIME_MISSING,
@@ -1413,6 +1415,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "이 OS 에서는 서버가 런타임을 시작하지 않습니다.",
             recover: "GET /api/sandbox/runtime 의 startCommand 를 자기 셸에서 실행하세요.",
+        },
+    ),
+    (
+        "sandbox_create_failed",
+        Doc {
+            meaning: "샌드박스 컨테이너를 만들지 못했습니다.",
+            recover: "프로파일의 이미지 이름과 네트워크를 확인하세요. 자세한 까닭은 서버 로그에 있습니다.",
         },
     ),
     (

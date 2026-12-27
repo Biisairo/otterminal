@@ -451,11 +451,12 @@ impl Inner {
         *lock(&self.edge_call_timeout) = d;
     }
 
-    pub fn set_edge_port(&self, listening: bool, addr: String, err: String) -> bool {
+    pub fn set_edge_port(&self, p: ipc::EdgePortParams) -> bool {
         let next = EdgeStatus {
-            listening,
-            addr,
-            err,
+            listening: p.listening,
+            addr: p.addr,
+            err: p.error,
+            code: p.code,
             ..EdgeStatus::default()
         };
         let old = std::mem::replace(&mut *lock(&self.edge_port), next.clone());

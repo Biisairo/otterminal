@@ -112,7 +112,7 @@ class ChatHuman extends Controller {
     const m=this.app.chat._chatS().last(roomId);
     if(!m) return null;
     const d=domEl('div','chat-row-sub chat-row-last');
-    d.append(domEl('span','chat-row-last-text',chatSnippet(m.text)||t('chat.reply_image')),domEl('span','chat-row-last-at',chatRowTime(m.at,Date.now())));
+    d.append(domEl('span','chat-row-last-text',chatSnippet(agentPlainAnswer(String(m.text||'')))||t('chat.reply_image')),domEl('span','chat-row-last-at',chatRowTime(m.at,Date.now())));
     return d;
   }
 

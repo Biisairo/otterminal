@@ -695,7 +695,7 @@ pub(crate) fn edge_port(c: &Conn, req: &PanedRequest) -> Line {
     match decode::<ipc::EdgePortParams>(req) {
         Ok(p) => {
             if let Some(s) = c.srv.upgrade()
-                && s.set_edge_port(p.listening, p.addr, p.error)
+                && s.set_edge_port(p)
             {
                 PanedServer { inner: s }.push_edges(&Change::default());
             }

@@ -78,6 +78,7 @@ I18N.register('en', {
   'git.br_validate_fail': 'Could not validate the name',
   'git.br_why_empty': 'Enter a name',
   'git.br_why_exists': 'That name already exists — use another',
+  'git.br_why_rule': 'Not usable as a branch name — no .., spaces or ~^:?*[\\, and no leading -',
   'git.checkout_detached_title': 'HEAD leaves the branch (detached)',
   'git.co_cherry_title': 'Applies this commit onto the current branch',
   'git.co_compare_fail': 'Could not verify the revision',

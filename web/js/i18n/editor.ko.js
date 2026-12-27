@@ -28,7 +28,7 @@ I18N.register('ko', {
   'editor.menu_new_dir': '새 폴더',
   'editor.menu_new_file': '새 파일',
   'editor.menu_paste': '붙여넣기',
-  'editor.menu_rename': '이름 변경',
+  'editor.menu_rename': '이름 바꾸기',
   'editor.menu_upload': '업로드',
   'editor.menu_upload_dir': '폴더 업로드',
   'editor.find_placeholder': '파일 이름으로 찾기',

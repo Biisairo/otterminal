@@ -7,6 +7,7 @@ use http::{HeaderValue, StatusCode};
 use otter_gocompat::json::RawMessage;
 use otter_shared_httpreq as httpreq;
 use otter_shared_httpresp::{self as httpresp, Response};
+use otter_shared_otterlog::infof;
 use otter_shared_toolhub::{Placement, ToolInfo, parse_size};
 use otter_shared_workspace::Error as WorkspaceError;
 use otter_webserver_apierr as apierr;
@@ -274,6 +275,7 @@ impl Server {
                 );
             }
         }
+        let sandboxed = !profile.is_empty();
         // FR-SBX-11·FR-SBM-3·FR-ARE-1.
         let place = Placement {
             window_uuid: q.get_or_empty("window"),
@@ -297,6 +299,14 @@ impl Server {
             // 상한 초과는 429 다 (04-secops P1-4) — 문구에 할 일이 있다.
             Err(ToolError::ToolCap(m)) => fail(StatusCode::TOO_MANY_REQUESTS, &m, None),
             // 그 밖의 실패 문구에는 절대경로가 실린다 — 로그에만 남긴다.
+            Err(e) if sandboxed => {
+                infof!(None, "sandbox create failed: {e}");
+                http_err(
+                    "could not create the sandbox container",
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    apierr::CODE_SANDBOX_CREATE_FAILED,
+                )
+            }
             Err(e) => fail(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "도구를 만들지 못했습니다",

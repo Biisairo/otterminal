@@ -422,7 +422,16 @@ class LayoutController extends Controller {
     const ed=this.app.editor;
     const twin=ed.isEditorWin(win)?ed.edWindowFor(ed.edRootOf(win)):null;
     if(!twin) return;
-    firstPane(win.layout).tabs.push(...panesOf(twin.layout).flatMap(p=>p.tabs||[]));
+    const panes=panesOf(win.layout), fresh=[];
+    for(const tab of panesOf(twin.layout).flatMap(p=>p.tabs||[])){
+      const same=x=>x.type===TAB_TYPE_EDITOR&&tab.type===TAB_TYPE_EDITOR&&x.filePath===tab.filePath;
+      const pn=panes.find(p=>(p.tabs||[]).some(same));
+      if(!pn){ fresh.push(tab); continue }
+      const i=pn.tabs.findIndex(same);
+      if(pn.activeTab===pn.tabs[i].id) pn.activeTab=tab.id;
+      pn.tabs[i]=tab;
+    }
+    firstPane(win.layout).tabs.push(...fresh);
     this.app.ws.windows.splice(this.app.ws.windows.indexOf(twin),1);
     this.app.slot.ops._slotOnWindowGone(twin.id);
   }

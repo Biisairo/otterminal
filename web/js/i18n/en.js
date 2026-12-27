@@ -323,6 +323,7 @@ I18N.register('en', {
   'err.not_an_image': 'The file cannot be read as an image.',
   'err.not_found': 'The target is not there.',
   'err.path_must_be_absolute': 'The path must be absolute.',
+  'err.sandbox_create_failed': 'Could not create the sandbox container — check the image name in the profile and the network. The server log has the details.',
   'err.sandbox_unavailable': 'The sandbox runtime is unavailable — check that the container runtime (docker) is installed and running.',
   'err.save_failed': 'Could not save.',
   'err.stale_revision': 'It was changed elsewhere first, so nothing was saved. Reload, then edit again.',

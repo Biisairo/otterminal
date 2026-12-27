@@ -891,7 +891,7 @@ test.describe('FR-UQF-127 — 문구와 표시', () => {
     await expect(create(page).locator('.gbc-go')).toBeDisabled();
     await expect(create(page).locator('.gbc-go')).toHaveAttribute('title', '이름을 입력하세요');
     await create(page).locator('.gbc-name').fill('bad name');
-    await expect(create(page).locator('.gbc-why')).toContainText('이름 규칙', { timeout: 15000 });
+    await expect(create(page).locator('.gbc-why')).toContainText('브랜치 이름으로 쓸 수 없습니다', { timeout: 15000 });
     await expect(create(page).locator('.gbc-why')).not.toContainText('ref_name_invalid');
   });
 

@@ -15,7 +15,7 @@ async function openList(page: Page) {
   return openChat(page, {
     rooms: [room('r1', 'alpha'), room('r2', '#' + LONG, { members: 4 }), room('r3', 'zeta'), room('r4', 'beta', { joined: false })],
     history: {
-      r1: [post('a1', '사흘 전 글', { at: now - 3 * DAY })],
+      r1: [post('a1', '**사흘** 전 `글`', { at: now - 3 * DAY })],
       r2: [post('b1', '먼저 온 글', { room: 'r2', at: now - 2000 }), post('b2', '마지막 글은\n두 줄이고 길어서 한 줄에 다 들어가지 않는다 '.repeat(3), { room: 'r2', at: now - 1000 })],
     },
   });
@@ -28,6 +28,7 @@ test('V-URT-31 (FR-URT-85): 새 글이 온 방이 위로 오고 둘째 줄에 �
   const row = (id: string) => page.locator(`${LIST} .chat-room:not(.chat-mine)[data-room="${id}"]`);
   await expect(row('r2').locator('.chat-row-last-text')).toHaveText(/^마지막 글은 두 줄이고/);
   await expect(row('r2').locator('.chat-row-last-at')).toHaveText(/^\d\d:\d\d$/);
+  await expect(row('r1').locator('.chat-row-last-text')).toHaveText('사흘 전 글');
   await expect(row('r1').locator('.chat-row-last-at')).not.toHaveText(/:/);
   await expect(row('r3').locator('.chat-row-last')).toHaveCount(0);
   const g = await row('r2').evaluate((el) => {
