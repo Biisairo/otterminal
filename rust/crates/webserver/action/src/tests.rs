@@ -53,6 +53,7 @@ fn catalog_may_give() {
             apierr::CODE_NOT_FOUND,
             apierr::CODE_PERMISSION,
             apierr::CODE_IO,
+            apierr::CODE_FILE_NAME_TOO_LONG,
             apierr::CODE_TOO_MANY_ENTRIES,
         ]
     );

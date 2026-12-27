@@ -83,6 +83,9 @@ pub const CODE_NAME_HAS_SEPARATOR: &str = "name_has_separator";
 pub const CODE_NAME_RESERVED: &str = "name_reserved";
 pub const CODE_NOT_A_DIRECTORY: &str = "not_a_directory";
 pub const CODE_NAME_TOO_LONG: &str = "name_too_long";
+pub const CODE_FILE_READ_ONLY: &str = "file_read_only";
+pub const CODE_FILE_NAME_TOO_LONG: &str = "file_name_too_long";
+pub const CODE_NO_SPACE: &str = "no_space";
 pub const CODE_FORBIDDEN: &str = "forbidden";
 pub const CODE_INTERNAL: &str = "internal_error";
 pub const CODE_CONFLICT: &str = "conflict";
@@ -267,6 +270,9 @@ pub(crate) const GIT_CODES: &[&str] = &[
     CODE_NAME_RESERVED,
     CODE_NOT_A_DIRECTORY,
     CODE_NAME_TOO_LONG,
+    CODE_FILE_READ_ONLY,
+    CODE_FILE_NAME_TOO_LONG,
+    CODE_NO_SPACE,
 ];
 pub(crate) const CORE_CODES: &[&str] = &[
     CODE_BAD_REQUEST,
@@ -920,6 +926,20 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         },
     ),
     (
+        "file_name_too_long",
+        Doc {
+            meaning: "파일이나 폴더의 이름이 파일시스템의 상한보다 깁니다.",
+            recover: "이름을 줄이세요. 대부분의 파일시스템은 255바이트까지 받습니다.",
+        },
+    ),
+    (
+        "file_read_only",
+        Doc {
+            meaning: "저장하려는 파일이 읽기 전용입니다.",
+            recover: "그래도 덮어쓰려면 `overwriteReadOnly: true` 로 다시 보내세요. 권한은 그대로 남습니다.",
+        },
+    ),
+    (
         "filesystem_root_protected",
         Doc {
             meaning: "파일시스템 루트는 대상이 될 수 없습니다.",
@@ -1120,6 +1140,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "원격이 없습니다.",
             recover: "Git ▸ 원격에서 먼저 등록하세요.",
+        },
+    ),
+    (
+        "no_space",
+        Doc {
+            meaning: "디스크에 남은 공간이 없습니다.",
+            recover: "공간을 비운 뒤 다시 시도하세요.",
         },
     ),
     (

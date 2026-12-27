@@ -1109,3 +1109,68 @@ fn find_files_opts_glob_free_regex() {
     );
     assert!(Query::new("(", opts(true, false, false, "")).is_err());
 }
+
+#[cfg(unix)]
+#[test]
+fn find_files_lists_links_to_files_only() {
+    use std::os::unix::fs::symlink;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_string_lossy().into_owned();
+    std::fs::write(tmp.path().join("target.txt"), "needle").unwrap();
+    std::fs::create_dir(tmp.path().join("folder")).unwrap();
+    symlink("target.txt", tmp.path().join("lnk-file")).unwrap();
+    symlink("folder", tmp.path().join("lnk-dir")).unwrap();
+    symlink("nowhere", tmp.path().join("lnk-broken")).unwrap();
+    let ctx = CancellationToken::new();
+    let (f, _) = find_files(&ctx, &dir, "lnk", 10).unwrap();
+    assert_eq!(
+        f.into_iter().map(|h| h.path).collect::<Vec<_>>(),
+        ["lnk-file"]
+    );
+    let qy = Query::new("needle", opts(false, false, false, "")).unwrap();
+    let (m, _) = grep_with_go_opts(&ctx, &dir, &qy, 10).unwrap();
+    assert_eq!(
+        m.into_iter().map(|h| h.path).collect::<Vec<_>>(),
+        ["target.txt"]
+    );
+}
+
+#[test]
+fn find_files_falls_back_to_scattered_letters() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_string_lossy().into_owned();
+    for name in ["f-o-o-f-i-l-e.ts", "foo-file.ts", "foofile.ts", "bar.ts"] {
+        std::fs::write(tmp.path().join(name), "x").unwrap();
+    }
+    let ctx = CancellationToken::new();
+    let names = |q: &str, limit: usize| {
+        let (f, t) = find_files(&ctx, &dir, q, limit).unwrap();
+        (f.into_iter().map(|h| h.path).collect::<Vec<_>>(), t)
+    };
+    assert_eq!(
+        names("foofile", 10).0,
+        ["foofile.ts", "foo-file.ts", "f-o-o-f-i-l-e.ts"]
+    );
+    assert_eq!(
+        names("foofile", 2),
+        (
+            vec!["foofile.ts".to_owned(), "foo-file.ts".to_owned()],
+            true
+        )
+    );
+    assert!(names("zzz", 10).0.is_empty());
+    assert!(names("elif", 10).0.is_empty());
+}
+
+#[test]
+fn ripgrep_matches_are_ordered_by_path_and_line() {
+    let ev = |path: &str, line: i64| {
+        format!(
+            r#"{{"type":"match","data":{{"path":{{"text":"/r/{path}"}},"lines":{{"text":"x\n"}},"line_number":{line},"submatches":[{{"start":0}}]}}}}"#
+        )
+    };
+    let out = [ev("m2", 3), ev("m1", 9), ev("m1", 10), ev("a/z", 1)].join("\n");
+    let (got, _) = parse_ripgrep_json(out.as_bytes(), "/r", 10);
+    let at: Vec<_> = got.iter().map(|m| (m.path.as_str(), m.line)).collect();
+    assert_eq!(at, [("a/z", 1), ("m1", 9), ("m1", 10), ("m2", 3)]);
+}

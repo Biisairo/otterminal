@@ -26,7 +26,8 @@ class EditorDoc extends Controller {
       try{
         await loadCodeMirror();
         const r=await this._edDocRead(filePath,d.encoding);
-        if(!r.ok) throw Object.assign(new Error('HTTP '+r.status),{res:r});
+        if(!r.ok){d.failed=r;throw new Error('HTTP '+r.status)}
+        d.failed=null;
         if(!docTokenValid(tok,this.app._edDocs)) return d.buf||null;
         this._edDocCreate(d,r);
         return d.buf;
@@ -48,6 +49,8 @@ class EditorDoc extends Controller {
     const h=r.headers;
     if(!h) return;
     d.stamp=h.get(FILE_STAMP_HEADER)||'';
+    d.readOnly=h.get('X-File-Read-Only')==='1';
+    this.edDocMark(d,{ext:false,gone:false});
     const enc=h.get('X-File-Encoding');
     if(enc){
       d.encoding=enc;
@@ -72,6 +75,19 @@ class EditorDoc extends Controller {
     for(const v of d.views) if(v&&v.onDocBuf) v.onDocBuf(d.buf);
   }
 
+  edDocMark(d,m){
+    const ext=m.ext===undefined?!!d.ext:m.ext, gone=m.gone===undefined?!!d.gone:m.gone;
+    const moved=gone!==!!d.gone;
+    if(ext===!!d.ext&&!moved) return;
+    d.ext=ext; d.gone=gone;
+    for(const v of d.views) if(v&&v.onDocExtern) v.onDocExtern();
+    if(moved) this.app.render();
+  }
+
+  edDocRetry(d){
+    for(const v of [...d.views]) if(v&&v.retryLoad) v.retryLoad();
+  }
+
   /**
    * 문서 단위 refresh — 디스크를 한 번 읽어 모델을 갱신하고 모든 뷰에 알린다
    * (E-7.1). dirty 면 읽지 않는다(FR-EXC-3). 응답이 올 때 그 사이 편집·이동·해제가
@@ -88,7 +104,9 @@ class EditorDoc extends Controller {
     if(!d||!d.buf||d.dirty||d.loading) return Promise.resolve(false);
     const tok=docTokenOf(d,filePath);
     return this._edDocRead(filePath,d.encoding).then(r=>{
-      if(!r.ok||!docTokenValid(tok,this.app._edDocs)) return false;
+      if(!docTokenValid(tok,this.app._edDocs)) return false;
+      if(r.status===404) this.edDocMark(d,{gone:true});
+      if(!r.ok) return false;
       this._edDocReplace(d,r);
       return true;
     }).catch(e=>{console.error('[edDoc] refresh error:',e);return false});
@@ -124,6 +142,8 @@ class EditorDoc extends Controller {
     d.dirty=now;
     for(const v of d.views) if(v&&v._updateTabLabel) v._updateTabLabel();
     this.app.mobile.nav.mSaveSync();
+    const [v]=d.views;
+    if(!now&&d.ext&&v) this.edDocRefresh(v.filePath);
   }
 
   /**
@@ -171,7 +191,7 @@ class EditorDoc extends Controller {
   /**
    * 문서 저장 — 편집기 탭과 git Diff 뷰가 같은 길을 탄다 (REPO_FIX 05 §3A-3 F-2.2).
    * `ui` 는 저장을 부른 뷰다 — 경합 확인·거절 사유를 그 자리에 보인다
-   * (`_confirmConflict`·`_noteUnmappable`·`_noteSaveFailed`).
+   * (`_confirmConflict`·`_confirmReadOnly`·`_noteUnmappable`·`_noteSaveFailed`).
    *
    * REPO_FIX 03 §3A-8 (E-9.3): 저장 진행 중의 저장 요청은 무음으로 버리지 않는다 —
    * 진행 중 저장이 끝나기를 기다린 뒤 그때 dirty 면 한 번 더 저장한다. 대기는 문서
@@ -211,12 +231,18 @@ class EditorDoc extends Controller {
     const content=d.buf.text(sentDoc);
     try{
       const from=o&&o.convertFrom;
-      let r=await this.edDocWrite(filePath,content,d.stamp,d,from);
+      let stamp=d.stamp;
+      let r=await this.edDocWrite(filePath,content,stamp,d,from);
       // FR-EXC-5·7·9: `file_changed_on_disk` 는 우리가 읽은 뒤 디스크가 바뀌었다는 뜻이다.
       // 다른 409(변환의 `already_utf8`)는 경합이 아니다 — 코드로 가른다.
       if(r.status===409&&r.headers&&r.headers.get('X-Error-Code')==='file_changed_on_disk'){
         if(!ui||!await ui._confirmConflict()) return false;
-        r=await this.edDocWrite(filePath,content,'',d,from);
+        stamp='';
+        r=await this.edDocWrite(filePath,content,stamp,d,from);
+      }
+      if(r.status===403&&r.headers&&r.headers.get('X-Error-Code')==='file_read_only'){
+        if(!ui||!await ui._confirmReadOnly()) return false;
+        r=await this.edDocWrite(filePath,content,stamp,d,from,true);
       }
       if(r.status===422&&r.data&&r.data.error==='encoding_unmappable'){
         if(ui) ui._noteUnmappable(r.data,d);
@@ -229,10 +255,12 @@ class EditorDoc extends Controller {
       // 저장 중 문서가 옮겨지거나 해제됐으면 그 문서에 적용하지 않는다(03 §3A-5).
       if(this.edDocAt(filePath)===d){
         d.stamp=(r.data&&r.data.stamp)||'';
+        this.edDocMark(d,{ext:false,gone:false});
         // X-e: 방금 쓴 바이트의 답이다 — 변환 뒤 메뉴가 낡지 않는다.
         if(r.data&&r.data.actions) d.actions=r.data.actions;
         d.savedDoc=sentDoc;
         this.edDocDirtySync(d);
+        if(d.buf.eolMixed){d.buf.eolMixed=false;if(ui)ui._noteEol(d.buf.eol)}
       }
       // 파일 저장은 즉시 신호다 (FR-GIT-18) — 작업 트리가 방금 바뀌었다.
       this.app.git.gitSignal('write');
@@ -249,11 +277,12 @@ class EditorDoc extends Controller {
   // REPO_FIX 03 §3A-2: 문서의 인코딩·BOM 으로 되돌려 쓴다. 판별을 모르면(옛 서버)
   // 싣지 않는다 — 서버가 UTF-8 원문 그대로 쓴다.
   // `convertFrom` 은 UTF-8 변환일 때 문서를 연 인코딩이다(X-e) — 서버가 그것으로 변환을 판정한다.
-  edDocWrite(filePath,content,stamp,d,convertFrom){
+  edDocWrite(filePath,content,stamp,d,convertFrom,overwriteReadOnly){
     const body={path:filePath,content};
     if(stamp) body.stamp=stamp;
     if(d&&d.encoding){body.encoding=d.encoding;body.bom=!!d.bom}
     if(convertFrom) body.convertFrom=convertFrom;
+    if(overwriteReadOnly) body.overwriteReadOnly=true;
     return apiPost('/api/file/write',body);
   }
 

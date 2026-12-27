@@ -141,15 +141,18 @@ function edLspDiagShow(buf, on, only) {
   for (const s of sinks) s.dispatch(CM.setDiagnostics(s.state, list));
 }
 
-/** showMessage 의 `type` 을 라이브러리와 같은 패널 이름으로 (1 error · 2 warning · 3 info). */
-const LSP_MSG_KIND = { 1: 'error', 2: 'warning', 3: 'info' };
+/** 패널로 보이는 showMessage 의 `type` (1 error · 2 warning). */
+const LSP_MSG_KIND = { 1: 'error', 2: 'warning' };
+const LSP_MSG_INFO = 3;
 
 /**
  * FR-CMR-161: `window/showMessage` 를 라이브러리처럼 편집기 위 패널로 보이되, 같은 문구의 패널이 떠 있으면
  * 다시 붙이지 않는다. 라이브러리 기본 처리기는 받을 때마다 패널을 더해 같은 문구가 화면을 덮었다.
+ * info(3)는 준비 알림이라 콘솔에만 남긴다 (UX_QA_FIX FR-UQF-68).
  * `show` 는 시험이 바꿔 끼우는 자리다.
  */
 function edLspShowMessage(client, params, show = CM.showDialog) {
+  if (params.type === LSP_MSG_INFO) console.info('[lsp]', params.message);
   const kind = LSP_MSG_KIND[params.type];
   if (!kind) return true;
   let view = null;
@@ -410,6 +413,16 @@ class EdLspConn {
       // FR-CMR-110·111: 열리지 않은 파일의 변경은 통로가 끼워 넣는다. 서버가 감시를 등록하지 않아도 받는다.
       extensions: [...(o.extensions || []), { clientCapabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: false } } } }],
     });
+    if (o.noDef) this._watchDef(o.noDef);
+  }
+
+  _watchDef(noDef) {
+    const ask = this.client.request.bind(this.client);
+    this.client.request = (method, params) => {
+      const p = ask(method, params);
+      if (method === 'textDocument/definition') p.then((r) => { if (!r || (Array.isArray(r) && !r.length)) noDef() }, () => {});
+      return p;
+    };
   }
 
   /** 열려 있으면 그 초기화를, 닫혀 있으면 새로 연다. 상한·기동 실패 직후에는 열지 않는다. */

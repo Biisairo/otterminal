@@ -62,7 +62,7 @@ class FileTreeEdit {
     if(this.tree._nameWhy){this._showNameWhy();return}
     this._nameReset();
     if(e.mode==='rename'){
-      if(name===e.init){this.cancelEdit();return}
+      if(name===this.tree.painter._base(e.path)){this.cancelEdit();return}
       this.tree._edit=null; this.tree.painter._clearErr();
       this.doRename(e.path,this.tree._join(e.dir,name),name);
       return;
@@ -272,7 +272,11 @@ class FileTreeEdit {
     const r=await this.tree.app.editor.file.edFs(FS_RENAME_API,name?{root:this.tree.root,from,name}:{root:this.tree.root,from,to});
     if(!r.ok){
       if(optim){this._rekey(to,from);this._restore(snap)}
-      this.tree.painter._fail(from,r.msg);
+      if(name){
+        this.tree._edit={mode:'rename',dir:sd,path:from,isDir:this.tree.painter._kindOf(from)==='dir',init:name};
+        this.tree._focusEdit=true;
+        this.tree.painter._fail('input',r.msg);
+      }else this.tree.painter._fail(from,this._moveWhy(r,dd));
       return;
     }
     if(!optim) this.tree.selector._selOnly(to);
@@ -468,9 +472,13 @@ class FileTreeEdit {
       this.tree.app.editor.file.edFs(FS_RENAME_API,{root:this.tree.root,from,to})));
     pairs.forEach(([from,to],i)=>{
       if(res[i].ok) this._retargetOrFail(from,to);
-      else this.tree.painter._fail(from,res[i].msg);
+      else this.tree.painter._fail(from,this._moveWhy(res[i],this.tree.painter._parent(to)));
     });
     await this.tree.xfer._after(dirs);
+  }
+
+  _moveWhy(r,dir){
+    return r.code===FS_ERR_EXISTS?t('editor.move_exists',{dir:this.tree.painter._base(dir)}):r.msg;
   }
 
   // §3A-5 (T-9.1): 문서·탭을 옮기고, 같은 경로의 문서가 이미 열려 있어 옮기지 못한

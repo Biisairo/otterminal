@@ -41,18 +41,16 @@ class FileEditorSave {
    * 저장이 실패했음을 화면에 남긴다 (`FUI-05`).
    *
    * 붉은 테두리는 **무언가 잘못됐다**만 말한다. 사용자가 알아야 하는 것은 **무엇이**
-   * 잘못됐는가이고, 서버는 그것을 본문에 실어 보낸다 — 경계 거부인지 디스크
-   * 오류인지에 따라 할 일이 다르다.
+   * 잘못됐는가이고, 서버는 그것을 코드로 실어 보낸다 — 경계 거부인지 디스크
+   * 오류인지에 따라 할 일이 다르다. 문장은 `saveFailText` 가 고른다 (FR-UQF-62).
    *
-   * `r` 이 없으면(망 실패·예외) 사유를 모른다. 그때 지어내지 않는다.
+   * `r` 이 없으면(예외) 사유를 모른다. 그때 지어내지 않는다.
    */
   noteFailed(r) {
     // 색은 JS 가 들지 않는다 — 클래스만 토글하고 값은 CSS 가 갖는다 (FR-WRD-14).
     this.ed.el.classList.add('fe-save-failed');
     TIMERS.after(FILE_SAVE_FAIL_FLASH_MS, () => { this.ed.el.classList.remove('fe-save-failed'); }, {owner:this.ed,label:'flash'});
-    let why = '';
-    if (r) why = (r.text || '').trim().split('\n')[0].slice(0, 200);
-    this.ed.note(why ? FILE_SAVE_FAIL + ': ' + why : FILE_SAVE_FAIL);
+    this.ed.note(saveFailText(r, FILE_SAVE_FAIL), FE_NOTE_ACTION_MS);
   }
 
   /**

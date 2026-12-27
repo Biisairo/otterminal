@@ -7,6 +7,7 @@
 I18N.register('ko', {
   // ── docrender ──
   'docrender.fail': '문서를 그리지 못했습니다',
+  'docrender.gone': '파일이 없습니다. 지워졌거나 이름이 바뀌었습니다. 다시 생기면 저절로 열립니다',
   'docrender.html_note': '미리보기입니다 — 이 문서의 스크립트는 실행되지 않습니다',
   'docrender.loading': '그리는 중…',
   'docrender.no_lib': '렌더러를 불러오지 못했습니다',

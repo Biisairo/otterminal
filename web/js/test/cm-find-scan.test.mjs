@@ -152,6 +152,8 @@ function setup(text, query, opts = {}) {
     reveal: (h) => log.reveals.push([h.from, h.to]),
     replace: (edits) => { log.replaced = edits.length },
     focus() {},
+    cursor: () => 0,
+    select() {},
   };
   const host = Object.create(c.ED_FIND_MIXIN);
   host._find = fakePanel(query);

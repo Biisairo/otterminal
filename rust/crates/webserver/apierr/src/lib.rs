@@ -272,6 +272,7 @@ pub static GIT: Table = Table(&[
         404,
         CODE_REPO_MISSING,
     ),
+    rule(Sentinel::Core(core::Kind::Denied), 403, CODE_PERMISSION),
     rule(
         Sentinel::Core(core::Kind::GitMissing),
         503,
@@ -293,6 +294,22 @@ pub static FS: Table = Table(&[
         Sentinel::Fs(io::ErrorKind::PermissionDenied),
         403,
         CODE_PERMISSION,
+    ),
+    rule(
+        Sentinel::Fs(io::ErrorKind::ReadOnlyFilesystem),
+        403,
+        CODE_PERMISSION,
+    ),
+    rule(
+        Sentinel::Fs(io::ErrorKind::InvalidFilename),
+        400,
+        CODE_FILE_NAME_TOO_LONG,
+    ),
+    rule(Sentinel::Fs(io::ErrorKind::StorageFull), 507, CODE_NO_SPACE),
+    rule(
+        Sentinel::Fs(io::ErrorKind::QuotaExceeded),
+        507,
+        CODE_NO_SPACE,
     ),
     rule(
         Sentinel::Wsentry(WsentryKind::NotAbsolute),
@@ -332,13 +349,15 @@ pub fn fs_status(code: &str) -> u16 {
         | CODE_EMPTY_NAME
         | CODE_EMPTY_PATH
         | CODE_ABS_PATH_NEEDED
-        | CODE_NOT_A_DIRECTORY => 400,
+        | CODE_NOT_A_DIRECTORY
+        | CODE_FILE_NAME_TOO_LONG => 400,
         CODE_NOT_FOUND => 404,
         CODE_EXISTS => 409,
-        CODE_OUTSIDE_ROOT | CODE_PERMISSION => 403,
+        CODE_OUTSIDE_ROOT | CODE_PERMISSION | CODE_FILE_READ_ONLY => 403,
         CODE_TOO_LARGE | CODE_BODY_TOO_BIG => 413,
         CODE_BUSY => 429,
         CODE_FS_NOT_REPO => 404,
+        CODE_NO_SPACE => 507,
         _ => 500,
     }
 }

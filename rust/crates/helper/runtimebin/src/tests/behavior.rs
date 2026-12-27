@@ -830,6 +830,12 @@ fn edit_opens_files_only() {
             )
         )
     );
+    let gone = dir.path().join("gone.txt");
+    let got = run_with(&env, run_edit, &[gone.to_str().unwrap()], b"");
+    assert_eq!(
+        (got.0, got.2),
+        (1, format!("edit: 파일 없음: {}\n", gone.display()))
+    );
     let got = run_with(&env, run_edit, &[file.to_str().unwrap(), "b"], b"");
     assert_eq!(
         (got.0, got.2.as_str()),
@@ -973,6 +979,48 @@ fn a_stopped_server_tells_how_to_start_it() {
         (0, "OPEN https://x\n".to_owned(), String::new()),
         "open-url 은 이 컴퓨터에서 연다"
     );
+}
+
+#[test]
+fn edit_takes_line_and_column() {
+    let dir = tmp();
+    let file = dir.path().join("a.txt");
+    std::fs::write(&file, "x").unwrap();
+    std::fs::write(dir.path().join("b.txt:7"), "x").unwrap();
+    let srv = TestServer::fixed(200, r#"{"ok":true}"#);
+    let env = srv.env(dir.path());
+    let base = file.to_str().unwrap();
+    let named = dir.path().join("b.txt:7");
+    for arg in [
+        format!("{base}:12"),
+        format!("{base}:12:5"),
+        format!("{base}:12:"),
+        named.to_str().unwrap().to_owned(),
+    ] {
+        assert_eq!(run_with(&env, run_edit, &[&arg], b"").0, 0, "{arg}");
+    }
+    let args: Vec<_> = commands_only(&srv)
+        .iter()
+        .map(|c| {
+            (
+                c["args"]["name"].clone(),
+                c["args"]["line"].clone(),
+                c["args"]["col"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        args,
+        [
+            (json!("a.txt"), json!(12), json!(null)),
+            (json!("a.txt"), json!(12), json!(5)),
+            (json!("a.txt"), json!(12), json!(null)),
+            (json!("b.txt:7"), json!(null), json!(null)),
+        ]
+    );
+    for bad in [format!("{base}:x"), format!("{base}:0")] {
+        assert_eq!(run_with(&env, run_edit, &[&bad], b"").0, 1, "{bad}");
+    }
 }
 
 // ── 순서·그룹 ─────────────────────────────────────────

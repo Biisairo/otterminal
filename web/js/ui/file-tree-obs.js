@@ -12,6 +12,7 @@
  *
  * 순수 함수다 — 상태 Map(폴더 → 상태)을 인자로 받아 고치고, 할 일을 돌려준다.
  */
+const FT_OBS_GONE_CODE = '404';
 
 /**
  * load 의 결말을 옮긴다. ok 면 stamp, 아니면 failed(code).

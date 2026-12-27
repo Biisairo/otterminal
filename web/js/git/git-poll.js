@@ -464,6 +464,6 @@ class GitPoll extends GitPart {
       this._stop(); this.p.obs.paintAll();
       return;
     }
-    this.p._staleNote=true; this.p.obs.paintAll();
+    this.p._staleNote=GIT_WRITE_ERR[code]||(I18N.has('why.'+code)?t('why.'+code):true); this.p.obs.paintAll();
   }
 }

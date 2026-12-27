@@ -54,30 +54,9 @@ const ED_FIND_API='/api/fs/find';
 const ED_GREP_API='/api/fs/grep';
 // 입력마다 부르면 한 글자에 저장소 전체를 훑는 요청이 나간다.
 const ED_SEARCH_DEBOUNCE_MS=150;
-const ED_FIND_PLACEHOLDER=t('editor.find_placeholder');
-const ED_GREP_PLACEHOLDER=t('editor.grep_placeholder');
-const ED_FIND_HINT=t('editor.find_hint');
-const ED_GREP_HINT=t('editor.grep_hint');
-const ED_GREP_GLOB_PLACEHOLDER=t('editor.grep_glob_placeholder');
 const ED_SEARCH_EMPTY=t('editor.search_empty');
 const ED_SEARCH_FAIL=t('editor.search_fail');
-const ED_SEARCH_COUNT_SUFFIX=t('editor.search_count_suffix');
-
-// 패널 네 모드의 안내문. 한 표에 두는 이유는 모드를 더할 때 `_edPanel` 의 조건이
-// 늘지 않게 하기 위해서다 — 종전에는 `mode==='find'?A:B` 라 셋째 모드를 넣을
-// 자리가 없었다.
-const ED_PANEL_PLACEHOLDER={
-  find:ED_FIND_PLACEHOLDER,
-  grep:ED_GREP_PLACEHOLDER,
-  refs:t('editor.panel_placeholder.refs'),
-  defs:t('editor.panel_placeholder.defs'),
-};
-const ED_PANEL_HINT={
-  find:ED_FIND_HINT,
-  grep:ED_GREP_HINT,
-  refs:'',
-  defs:'',
-};
+const ED_RECENT_MAX=100;
 
 // ── 파일 내 찾기 패널 (EDITOR_FIND_PANEL_SRS 묶음 B·C·D) ──
 //
@@ -96,10 +75,6 @@ const ED_FIND_OPT_WORD='ab';
 const ED_FIND_OPT_CASE_TITLE=t('editor.find_opt_case_title');
 const ED_FIND_OPT_REGEX_TITLE=t('editor.find_opt_regex_title');
 const ED_FIND_OPT_WORD_TITLE=t('editor.find_opt_word_title');
-const ED_SRX_OPTS=['case','word','regex'];
-const ED_SRX_OPT_LABEL={case:ED_FIND_OPT_CASE,word:ED_FIND_OPT_WORD,regex:ED_FIND_OPT_REGEX};
-const ED_SRX_OPT_TITLE={case:ED_FIND_OPT_CASE_TITLE,word:ED_FIND_OPT_WORD_TITLE,regex:ED_FIND_OPT_REGEX_TITLE};
-const ED_PANEL_OPTS={find:['case','regex'],grep:['case','word','regex']};
 const ED_FIND_PREV_TITLE=t('editor.find_prev_title');
 const ED_FIND_NEXT_TITLE=t('editor.find_next_title');
 const ED_FIND_CLOSE_TITLE=t('editor.find_close_title');

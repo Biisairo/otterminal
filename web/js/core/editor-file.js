@@ -39,6 +39,7 @@ class EditorFile extends Controller {
     // 갖는다 (FR-EXR-58 의 예외). 미리보기는 훑어보는 손짓이므로 탐색기가 쥔
     // 포커스를 그대로 둔다. 표명은 render 후 재포커스가 소비한다 (renderer.js).
     if(!preview) this.app.editor.edFocusHandoff();
+    this.edRecent(filePath);
     // addTab 의 editor 분기가 중복 방지와 refresh 를 이미 한다.
     // FR-RTU-40: `preview` 는 그대로 넘긴다 — 미리보기 탭을 만들지 대체할지는
     // addTab 한 자리가 정한다.
@@ -91,6 +92,15 @@ class EditorFile extends Controller {
     return w.id;
   }
 
+  edRecent(add){
+    const saved=PrefStore.local.json(STORE_KEYS.recentFiles,[]);
+    const list=Array.isArray(saved)?saved:[];
+    if(!add) return list;
+    const next=[add,...list.filter(p=>p!==add)].slice(0,ED_RECENT_MAX);
+    PrefStore.local.setJson(STORE_KEYS.recentFiles,next);
+    return next;
+  }
+
   // ── 파일 조작의 뒷단 (FR-EDT-79~93) ──
 
   /**
@@ -118,6 +128,7 @@ class EditorFile extends Controller {
   edClipSet(root,paths,move){
     const list=(Array.isArray(paths)?paths:[paths]).filter(Boolean);
     this._edClip=root&&list.length?{root,paths:list,move:!!move}:null;
+    if(this.app.edStores) for(const st of this.app.edStores.values()) st.paintAll();
   }
 
   edClipGet(){return this._edClip||null}
@@ -131,7 +142,7 @@ class EditorFile extends Controller {
    */
   async edFs(url,body){
     const r=await apiPost(url,body);
-    if(r.status===0) return {ok:false,code:'',msg:EDITOR_FS_ERR_UNKNOWN};
+    if(r.status===0) return {ok:false,code:'',msg:apiErrText(r,EDITOR_FS_ERR_UNKNOWN)};
     const d=r.data;
     // 성공 응답의 본문을 함께 넘긴다 — 복사는 **서버가 정한 이름**을 응답으로만
     // 알 수 있다 (FR-WBR-62). 다른 호출자는 `data` 를 보지 않는다.

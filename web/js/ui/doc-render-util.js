@@ -195,6 +195,23 @@ function docFixHeadings(root) {
   }
 }
 
+function docFixTasks(root) {
+  for (const li of root.querySelectorAll('li')) {
+    const host = li.firstElementChild && li.firstElementChild.tagName === 'P' && !(li.firstChild.nodeValue || '').trim() ? li.firstElementChild : li;
+    const txt = host.firstChild;
+    const m = txt && txt.nodeType === Node.TEXT_NODE && /^\s*\[([ xX])\]\s+/.exec(txt.nodeValue);
+    if (!m) continue;
+    txt.nodeValue = txt.nodeValue.slice(m[0].length);
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.disabled = true;
+    box.checked = m[1] !== ' ';
+    box.setAttribute('aria-label', host.textContent.trim());
+    host.prepend(box);
+    li.classList.add('dr-task');
+  }
+}
+
 /**
  * FR-DRV-16: 구분자로 나누되 **따옴표 안은 건드리지 않는다.**
  *

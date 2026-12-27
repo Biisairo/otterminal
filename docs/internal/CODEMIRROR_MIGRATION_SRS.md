@@ -389,13 +389,15 @@ Monaco 도 스크롤바를 직접 그렸다)
 **FR-CMR-93** 정의로 이동은 라이브러리의 `jumpToDefinition`, 참조 찾기는 라이브러리의 `findReferences`
 (그 패널)다. 앱 단축키 `edGotoDef`·`edFindRefs` 가 이 명령을 부른다. 정의가 다른 파일을 가리키면
 `Workspace.displayFile` 이 앱으로 그 파일을 열고, 편집기가 준비된 뒤 그 뷰를 돌려준다. 기존 결과 목록
-(`_lspList`)과 뒤로 가기(`_lspNavBack`·`edNavBack`)는 걷는다. 정의·참조의 결과가 비면 아무것도 표시하지 않는다(라이브러리
-동작). 연결하지 못했으면(상한·기동 실패) 그 사유를 알림 줄에 보인다. (M8 착수 중 결정 6, T 착수 중 결정, 동작 변경 §3.16)
+(`_lspList`)과 뒤로 가기(`_lspNavBack`·`edNavBack`)는 걷는다. 참조의 결과가 비면 아무것도 표시하지 않는다(라이브러리
+동작). 정의의 결과가 비면 알림 줄에 `정의를 찾지 못했습니다` 를 보인다(2026-12-28 개정, FR-UQF-66). 연결하지 못했으면(상한·기동 실패) 그 사유를 알림 줄에 보인다. (M8 착수 중 결정 6, T 착수 중 결정, 동작 변경 §3.16)
 
 **FR-CMR-161** 언어 서버의 `window/showMessage` 는 라이브러리처럼 편집기 위 알림 패널로 보이되, **같은 문구의 패널이
 이미 떠 있으면 다시 붙이지 않는다.** 종래(라이브러리 기본 처리기)는 받을 때마다 패널을 하나씩 더해, rust-analyzer 가
 빌드 스크립트를 다시 돌릴 때마다 보내는 같은 실패 문구가 화면을 덮었다(사용자 보고 2026-11-18). 패널을 닫은 뒤 같은
 문구가 다시 오면 다시 보인다. `type` 4(log)는 종래대로 보이지 않는다.
+2026-12-28 개정(FR-UQF-68): `type` 3(info)도 패널로 보이지 않고 콘솔에만 남긴다. gopls 가 파일을 열 때마다 보내는
+준비 알림이 눌러 닫을 때까지 본문을 밀었다.
 
 **FR-CMR-94** hover Markdown 의 `sanitizeHTML` 은 `purify.js`(DOMPurify)다.
 
@@ -740,7 +742,7 @@ CI (2026-11-03, 브랜치 수동 실행): verify 는 `govulncheck` 만 실패 �
 | `web/js/ui/cm-find.js` | 찾기 일치 계산 `edFindHits(doc, query, opts, max)` — 대소문자·정규식·단어 단위(`ED_FIND_WORD_SEPARATORS`)·캡처 | 순수 함수 |
 | 문서 레지스트리 (`app-editor-doc.js`) | `d.model` → `d.buf`. dirty 는 `!d.buf.doc.eq(d.savedDoc)` (FR-CMR-16). 문서 토큰(`doc-token.js`)은 `version` 을 본다 | |
 | `FileEditor` | `_editor` 필드에 `EditorView` 를 둔다(이름 유지) | |
-| 줄 끝 (`EdBuffer.eol`·`text(doc)`) | CRLF·CR·LF 를 모두 줄 구분으로 나눈다 — 문서 줄에 `\r` 이 없다. 섞여 있으면 CRLF 가 절반을 넘을 때 CRLF 다(Monaco 규칙). 저장은 `buf.text(sentDoc)` 로 그 줄 끝을 되살린다 | 이전(M3 WIP): 줄에 `\r` 이 남아 줄 끝에 친 글자가 `\r` 뒤에 붙었고, 새 줄은 LF 로 섞였다 |
+| 줄 끝 (`EdBuffer.eol`·`text(doc)`) | CRLF·CR·LF 를 모두 줄 구분으로 나눈다 — 문서 줄에 `\r` 이 없다. 섞여 있으면 CRLF 가 절반을 넘을 때 CRLF 다(Monaco 규칙). 저장은 `buf.text(sentDoc)` 로 그 줄 끝을 되살린다. 섞여 있던 문서(`eolMixed`)를 저장하면 어느 줄 끝으로 맞췄는지 한 번 알린다(FR-UQF-66) | 이전(M3 WIP): 줄에 `\r` 이 남아 줄 끝에 친 글자가 `\r` 뒤에 붙었고, 새 줄은 LF 로 섞였다 |
 | 전역 키 게이트 (`input-binding.js` 의 `inText`) | contenteditable 도 글자를 치는 자리다 | Monaco 입력 영역은 textarea 였다. CodeMirror 의 `.cm-content` 가 빠지면 `Mod+Z` 등이 전역 단축키·브라우저 차단 경로로 가 `preventDefault` 되고, CodeMirror 는 막힌 키를 무시한다 |
 
 M3 에서 **아직 옮기지 않는 것** — dirty diff(M5)·미니맵(M5)·ruler(M5)·Diff 뷰의 문서 공유(M6)·sticky(M7)·LSP(M8).

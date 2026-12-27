@@ -166,7 +166,7 @@ test('FR-UQF-261 없는 파일은 편집기로 열지 않고, 열지 못한 편�
   expect(r).toEqual({ code: 1, out: '', err: `open-editor: 파일 없음: ${gone}\n` });
   await expect(page.locator('.fe-error')).toHaveCount(0);
   await helper('otterctl', otterServer.home, ['send', 'openEditorTab', JSON.stringify({ filePath: gone })]);
-  await expect(page.locator('.fe-error')).toContainText('파일을 열지 못했습니다 — 파일이 없습니다', { timeout: 15_000 });
+  await expect(page.locator('.fe-error')).toContainText('파일이 없습니다. 지워졌거나 이름이 바뀌었습니다', { timeout: 15_000 });
   await expect(page.locator('.fe-error-path')).toHaveText(gone);
 });
 

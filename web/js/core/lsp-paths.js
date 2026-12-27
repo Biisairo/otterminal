@@ -28,10 +28,12 @@ Object.assign(LspClient.prototype, {
   // 패널이 열릴 때마다 읽는다 — 방송 없음, 상태는 관측이다 (FR-LSP-47).
   async _lspPathsLoad(){
     const r=await apiGet(LSP_PATHS_API);
-    this._lspPathMap=(r.ok&&r.data&&r.data.paths)||{};
+    this._lspPathMap=(r.ok&&r.data&&r.data.paths)||null;
+    return !!this._lspPathMap;
   },
 
   _lspPathState(s,value){
+    if(!this._lspPathMap) return {text:t('editor.lsp_path_load_fail'),bad:true};
     if(!value) return {text:'',bad:false};
     const why={'not-found':t('editor.lsp_path_gone'),'not-executable':t('editor.lsp_path_noexec')}[s.configProblem];
     if(why) return {text:t('editor.lsp_path_unused',{why}),bad:true};
@@ -71,22 +73,24 @@ Object.assign(LspClient.prototype, {
     }
   },
 
-  // 표 전체를 보낸다(PUT 은 전체 교체). 성공하면 상태를 다시 읽어 "어디서 찾았는지"
+  // 표 전체를 보낸다(PUT 은 전체 교체). 그래서 보내기 전에 표를 다시 읽고, 읽지 못하면 보내지 않는다. 성공하면 상태를 다시 읽어 "어디서 찾았는지"
   // 를 갱신하고, 거절되면 그 칸을 표시하고 까닭을 칸 아래에 둔다.
   async _lspPathPut(row,value){
     const key=row.dataset.key;
-    const next=Object.assign({},this._lspPathMap||{});
+    if(!await this._lspPathsLoad()){ this._lspPathBad(row,t('editor.lsp_path_load_fail')); return }
+    const next=Object.assign({},this._lspPathMap);
     if(value) next[key]=value; else delete next[key];
     const r=await apiPut(LSP_PATHS_API,{paths:next});
-    if(!r.ok){
-      const st=row.querySelector('.lsp-pathstate');
-      st.textContent=this._lspPathRefusal(r);
-      st.classList.add('ds-warn');
-      settingsBad(row.querySelector('.lsp-pathin'),true);
-      return;
-    }
+    if(!r.ok){ this._lspPathBad(row,this._lspPathRefusal(r)); return }
     this._lspPathMap=(r.data&&r.data.paths)||next;
     this._lspStatusInvalidate();
     await this._lspRefresh();
+  },
+
+  _lspPathBad(row,why){
+    const st=row.querySelector('.lsp-pathstate');
+    st.textContent=why;
+    st.classList.add('ds-warn');
+    settingsBad(row.querySelector('.lsp-pathin'),true);
   },
 });

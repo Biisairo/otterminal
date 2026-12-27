@@ -205,7 +205,7 @@ test.describe('묶음 X — 파일 탐색기 (FR-EDT-57~68)', () => {
     expect(c.n).toBe(1);
   });
 
-  test('X4 (V-EDT-42): 링크는 펼쳐지지도 열리지도 않고 linkDir 이 응답에 있다', async ({ page, request }) => {
+  test('X4 (V-EDT-42): 폴더 링크는 펼쳐지지 않고 파일 링크는 열리며 linkDir 이 응답에 있다', async ({ page, request }) => {
     await enterExplorer(page, request, PLAIN);
     const d = await page.evaluate(async (r) => {
       const u = `/api/fs/list?root=${encodeURIComponent(r)}&path=${encodeURIComponent(r)}`;
@@ -221,10 +221,11 @@ test.describe('묶음 X — 파일 탐색기 (FR-EDT-57~68)', () => {
     await row(page, j(PLAIN, 'dlink')).click();
     await expect(row(page, j(PLAIN, 'dlink'))).toHaveClass(/sel/);
     expect(await names(page)).toHaveLength(9);
-    // 파일 링크: 열리지 않는다.
-    await row(page, j(PLAIN, 'flink')).click();
     expect(c.n).toBe(0);
     expect(await editorTabs(page)).toBe(0);
+    await row(page, j(PLAIN, 'flink')).click();
+    await expect.poll(() => editorTabs(page)).toBe(1);
+    expect(c.n).toBe(0);
     // 대조군 — 일반 파일은 열린다 (FR-EDT-60 의 셋째 줄).
     await row(page, j(PLAIN, 'apple.txt')).click();
     await expect.poll(() => editorTabs(page)).toBe(1);

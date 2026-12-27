@@ -15,6 +15,7 @@ pub enum Kind {
     NotRepo,
     /// 작업 디렉터리 자체가 없다 (FR-RMS-1). NotRepo 와 가른다.
     RepoMissing,
+    Denied,
     Timeout,
     /// 호출자가 요청을 거둬들였다 (FR-GIT-217).
     Canceled,
@@ -32,6 +33,7 @@ impl Kind {
             Kind::GitMissing => "git_missing",
             Kind::NotRepo => "not_a_git_repo",
             Kind::RepoMissing => "repo_missing",
+            Kind::Denied => "permission_denied",
             Kind::Timeout => "git_timeout",
             Kind::Canceled => "git_canceled",
             Kind::UnsafeArgument => "unsafe_argument",

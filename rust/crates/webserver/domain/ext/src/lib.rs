@@ -22,8 +22,8 @@ pub use env::{isolated_env, isolated_env_with_path, managed_bin_dir};
 pub use error::{Error, Sentinel};
 pub use fetch::{BoxFuture, EXTRACT_RATIO, Fetch, HttpFetch, MAX_ARCHIVE_BYTES, fetch_archive};
 pub use install::{
-    Exec, ExecResult, HostExec, INSTALL_TIMEOUT, INSTALL_WAIT_DELAY, Installer, OUTPUT_TAIL,
-    Outcome,
+    Exec, ExecResult, FAIL_UNAVAILABLE, HostExec, INSTALL_TIMEOUT, INSTALL_WAIT_DELAY, Installer,
+    OUTPUT_TAIL, Outcome,
 };
 pub use load::{load, packs, runtimes, server_for_ext};
 pub use locate::{

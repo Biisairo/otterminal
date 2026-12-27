@@ -324,6 +324,9 @@ Windows 는 `node_modules/npm/bin/npm-cli.js` 를 node 로 부른다. 이 차이
   드러나야 한다.
 - **FR-EXT-29** 못 찾았을 때 **무엇이 없어서인지**를 이름으로 알린다: 런타임이
   없는가(`node`), 호스트 도구가 없는가(`go`), 조달을 아직 안 했는가.
+  조달에 실패한 까닭도 종류와 이름(`failure: {kind, name}`)으로 보내고 문장은 화면이 고른다(2026-12-28 개정,
+  UX_QA_FIX). `kind` 는 `runtime`·`tool`·`target`·`busy`·`download`·`build`·`timeout`·`incomplete`·`folder`·
+  `declaration`·`unavailable` 이다.
 - **FR-EXT-30** `POST /api/lsp/status` 는 이름을 지킨다. 응답에 팩·런타임·격리
   여부가 더해진다.
 - **FR-EXT-31** `POST /api/lsp/install` 은 이름을 지킨다. 대상이 서술자 id 에서

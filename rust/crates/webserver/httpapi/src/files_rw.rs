@@ -18,11 +18,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::Server;
 use crate::files_stamp::{FILE_STAMP_HEADER, file_stamp, invalid_json, stamp_of_path};
+use crate::fs::{fs_from_io, fs_status};
 use crate::httperr::{http_err, read_body_err, write_json};
 use crate::req::Req;
 
 /// 읽기 응답이 문서의 동작 답을 싣는 헤더다 (SERVER_DRIVEN_ACTIONS_SRS X-e).
 pub(crate) const FILE_ACTIONS_HEADER: &str = "X-File-Actions";
+
+const FILE_READ_ONLY_HEADER: &str = "X-File-Read-Only";
 
 const TEXT_PLAIN: &str = "text/plain; charset=utf-8";
 
@@ -37,6 +40,8 @@ struct FileWriteReq {
     stamp: String,
     #[serde(rename = "convertFrom")]
     convert_from: String,
+    #[serde(rename = "overwriteReadOnly")]
+    overwrite_read_only: bool,
 }
 
 #[derive(Serialize)]
@@ -85,6 +90,7 @@ fn text_response(body: impl Into<Bytes>) -> Response {
 pub(crate) enum Opened {
     File(File, Metadata),
     NotFound,
+    Denied,
     NotAFile,
     StatFailed(std::io::Error),
 }
@@ -92,9 +98,10 @@ pub(crate) enum Opened {
 pub(crate) fn open_stat(fp: &str) -> Opened {
     let f = match File::open(fp) {
         Ok(f) => f,
-        Err(_) => {
+        Err(e) => {
             return match std::fs::metadata(fp) {
                 Ok(m) if m.is_dir() => Opened::NotAFile,
+                _ if e.kind() == std::io::ErrorKind::PermissionDenied => Opened::Denied,
                 _ => Opened::NotFound,
             };
         }
@@ -111,6 +118,14 @@ fn file_not_found() -> Response {
         "file not found",
         StatusCode::NOT_FOUND,
         apierr::CODE_NOT_FOUND,
+    )
+}
+
+pub(crate) fn cannot_read() -> Response {
+    http_err(
+        "cannot read file",
+        StatusCode::FORBIDDEN,
+        apierr::CODE_PERMISSION,
     )
 }
 
@@ -196,6 +211,7 @@ fn file_read(fp: &str, max: i64, decode: bool, want: &str) -> Response {
     let (f, stat) = match open_stat(fp) {
         Opened::File(f, m) => (f, m),
         Opened::NotFound => return file_not_found(),
+        Opened::Denied => return cannot_read(),
         Opened::NotAFile => return not_a_file(),
         Opened::StatFailed(e) => {
             errorf!(
@@ -231,7 +247,11 @@ fn file_read(fp: &str, max: i64, decode: bool, want: &str) -> Response {
                 apierr::CODE_IO,
             );
         }
-        return file_read_decoded(&raw, &stat, want);
+        let mut res = file_read_decoded(&raw, &stat, want);
+        if otter_shared_platform::is_read_only(Path::new(fp)) {
+            set(&mut res, FILE_READ_ONLY_HEADER, bool_flag(true));
+        }
+        return res;
     }
     if let Err(e) = read {
         // 헤더는 이미 나간 것으로 본다(Go 는 복사 중의 실패를 기록만 한다).
@@ -285,6 +305,13 @@ fn admit_file_write(req: &FileWriteReq, target: &str) -> Result<(), Response> {
             apierr::CODE_FILE_CHANGED,
         ));
     }
+    if !req.overwrite_read_only && otter_shared_platform::is_read_only(Path::new(target)) {
+        return Err(http_err(
+            "file is read-only",
+            StatusCode::FORBIDDEN,
+            apierr::CODE_FILE_READ_ONLY,
+        ));
+    }
     // X-e: 변환은 디스크의 바이트로 판정한다. 읽지 못하면 판정하지 않는다.
     if !req.convert_from.is_empty()
         && let Ok(raw) = std::fs::read(target)
@@ -333,19 +360,13 @@ fn commit_file_write(req: &FileWriteReq, target: &str, max: i64) -> (Response, O
     let existed = std::fs::metadata(target).is_ok();
     // 원자적으로 쓴다 (FR-CAF-11). 잘리는 것은 사용자가 쓰던 원본이다.
     if let Err(e) = otter_shared_platform::write_file_atomic(Path::new(target), &data, perm) {
+        let code = fs_from_io(&e).code;
         errorf!(
             None,
             "file write error: {}",
             otter_gocompat::oserr::go_error_string(&e)
         );
-        return (
-            http_err(
-                "write failed",
-                StatusCode::INTERNAL_SERVER_ERROR,
-                apierr::CODE_IO,
-            ),
-            None,
-        );
+        return (http_err("write failed", fs_status(code), code), None);
     }
     // FR-EXC-11: 새 표식을 함께 준다. X-e: 방금 쓴 바이트의 답을 함께 준다.
     let res = write_json(&WriteOk {

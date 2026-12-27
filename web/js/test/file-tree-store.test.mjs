@@ -77,3 +77,21 @@ test('요청 전체가 4xx 면(종단이 없는 옛 서버) 굳힌다', async ()
   assert.equal(store.stampOff, true);
   assert.equal(sent.length, 1);
 });
+
+test('루트가 사라지면 루트를 다시 읽어 까닭을 얻고, 감시에서 뺐다가 돌아오면 넣는다 (FR-UQF-64)', async () => {
+  const { store, reloads, view } = setup([{ '/r': 's', '/r/a': 's' }, {}]);
+  store.kids.set('/r', { entries: [] }); store.kids.set('/r/a', { entries: [] });
+  store.attach(view(['/r/a']));
+  await store.pollStamp();
+  assert.equal(store.watchDirs().join(), '/r,/r/a');
+  await store.pollStamp();
+  assert.equal(reloads.join(), '/r');
+  assert.equal(store.watchDirs().join(), '');
+  store.obs.set('/r', { state: 'failed', code: '404', fails: 1, retryAt: 0 });
+  assert.equal(store.watchDirs().join(), '');
+  assert.ok(store.stampDirs().includes('/r'), '사라진 루트도 다시 묻는다');
+  store.obs.set('/r', { state: 'failed', code: '500', fails: 1, retryAt: 0 });
+  assert.equal(store.watchDirs().join(), '/r');
+  store.obs.set('/r', { state: 'ok', stamp: 's', fails: 0, retryAt: 0 });
+  assert.equal(store.watchDirs().join(), '/r');
+});

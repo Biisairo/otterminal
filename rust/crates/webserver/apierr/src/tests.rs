@@ -229,6 +229,7 @@ const GIT_CASES: &[(Sentinel, u16, &str)] = &[
         404,
         CODE_REPO_MISSING,
     ),
+    (Sentinel::Core(core::Kind::Denied), 403, CODE_PERMISSION),
     (
         Sentinel::Core(core::Kind::GitMissing),
         503,
@@ -303,6 +304,10 @@ fn fs_table_matches_pre_refactor_behavior() {
         (io::ErrorKind::NotFound, CODE_NOT_FOUND),
         (io::ErrorKind::AlreadyExists, CODE_EXISTS),
         (io::ErrorKind::PermissionDenied, CODE_PERMISSION),
+        (io::ErrorKind::ReadOnlyFilesystem, CODE_PERMISSION),
+        (io::ErrorKind::InvalidFilename, "file_name_too_long"),
+        (io::ErrorKind::StorageFull, "no_space"),
+        (io::ErrorKind::QuotaExceeded, "no_space"),
     ] {
         let e = io::Error::from(k);
         assert_eq!(FS.lookup(&e).map(|r| r.1), Some(code));

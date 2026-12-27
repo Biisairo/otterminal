@@ -99,6 +99,7 @@ async function focusBody(page: Page) {
   await page.locator(`.file-editor:visible ${ED_SEL.surface} ${ED_SEL.text}`).first().click();
   await page.waitForFunction(
     (s) => !!document.activeElement?.closest(s), ED_SEL.surface, { timeout: 5000 });
+  await page.evaluate(() => edT.setCursor(edT.of((window as any).app.testing.edActiveEditor()), 1, 1));
 }
 
 // **보이는** 패널을 가리킨다. 탭을 떠난 패널은 `vis` 를 유지한 채 숨은 편집기

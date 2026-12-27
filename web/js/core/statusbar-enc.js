@@ -19,7 +19,7 @@ class StatusBarEnc extends Controller {
   _sbEncLabel(d){
     const base=ENC_LABEL[d.encoding]||d.encoding||ENC_LABEL['utf-8'];
     const withBom=d.encoding==='utf-8'&&d.bom?base+' BOM':base;
-    return d.decodable===false?withBom+' · '+ENC_READONLY:withBom;
+    return d.decodable===false||d.readOnly?withBom+' · '+ENC_READONLY:withBom;
   }
 
   // updateStatusBar 가 부른다. 그릴 것이 없으면 빈 문자열이다.

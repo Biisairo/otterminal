@@ -414,12 +414,19 @@ test('showMessage: 같은 문구의 패널이 떠 있으면 다시 붙이지 않
 test('showMessage: 패널을 닫은 뒤 같은 문구가 오면 다시 보인다', () => {
   const { edLspShowMessage } = ctx;
   const m = msgSetup();
-  const p = { type: 3, message: 'indexing' };
+  const p = { type: 2, message: 'indexing' };
   edLspShowMessage(m.client, p, m.show);
   m.panels[0].open = false;
   edLspShowMessage(m.client, p, m.show);
   assert.equal(m.shown.length, 2);
-  assert.equal(m.shown[1].class, 'cm-lsp-message cm-lsp-message-info');
+  assert.equal(m.shown[1].class, 'cm-lsp-message cm-lsp-message-warning');
+});
+
+test('showMessage: info(type 3)는 패널로 보이지 않는다 (FR-UQF-68)', () => {
+  const { edLspShowMessage } = ctx;
+  const m = msgSetup();
+  assert.equal(edLspShowMessage(m.client, { type: 3, message: 'Finished loading packages.' }, m.show), true);
+  assert.equal(m.shown.length, 0);
 });
 
 test('showMessage: log(type 4)와 뷰가 없는 경우는 보이지 않는다', () => {
@@ -615,4 +622,22 @@ test('닫힌 사유: 4001 은 상한 문구, 4002 는 서버가 준 사유, 그 
   for (const lc of [{ code: 4003, reason: 'ended' }, { code: 1006, reason: '' }, null, undefined]) {
     assert.equal(edLspCloseNote(lc), null, JSON.stringify(lc));
   }
+});
+
+test('FR-UQF-66: 정의 요청의 답이 비었을 때만 알린다', async () => {
+  let none = 0;
+  const { c } = conn({ noDef: () => { none++ } });
+  const watch = async (method, answer) => {
+    c.client.request = () => answer;
+    c._watchDef(() => { none++ });
+    await c.client.request(method, {}).catch(() => {});
+    await Promise.resolve();
+  };
+  await watch('textDocument/definition', Promise.resolve([{ uri: 'file:///a' }]));
+  await watch('textDocument/hover', Promise.resolve(null));
+  await watch('textDocument/definition', Promise.reject(new Error('x')));
+  assert.equal(none, 0);
+  await watch('textDocument/definition', Promise.resolve([]));
+  await watch('textDocument/definition', Promise.resolve(null));
+  assert.equal(none, 2);
 });
