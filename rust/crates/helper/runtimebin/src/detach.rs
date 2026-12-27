@@ -9,10 +9,7 @@ use serde_json::{Map, Value, json};
 use crate::argparse::{ArgError, ArgSpec, unknown_arg};
 use crate::ctx::{Ctx, errf, outf};
 use crate::helptext::DETACH_HELP;
-use crate::http::{
-    ExitRule, HttpOut, base_url, http_exit, http_get, http_post_json, print_refusal, refuse_with,
-    self_tool_id,
-};
+use crate::http::{HttpOut, api_rule, base_url, http_exit, http_get, http_post_json, self_tool_id};
 use crate::otterctl::post::otterctl_delivery;
 
 const DETACH_RESTORE_NEEDS_ID: &str = "--restore 는 도구 id 가 필요합니다 (detach --list 로 확인)";
@@ -144,18 +141,9 @@ fn detach_post(ctx: &mut Ctx<'_>, action: &str, args: Value) -> i32 {
         &format!("{}{}", base_url(ctx.env), apipath::COMMANDS),
         &json!({"action": action, "args": args}),
     );
-    match http_exit(ctx, r, detach_rule()) {
+    match http_exit(ctx, r, api_rule("detach")) {
         Ok(body) => otterctl_delivery(ctx, "detach", &body),
         Err(code) => code,
-    }
-}
-
-fn detach_rule() -> ExitRule<'static> {
-    ExitRule {
-        prefix: "detach",
-        on_err: None,
-        ok: None,
-        refuse: refuse_with(|w, status, body| print_refusal(w, "detach", status, body)),
     }
 }
 
@@ -181,7 +169,7 @@ fn detach_run(ctx: &mut Ctx<'_>, cmdline: &str, cwd: &str) -> i32 {
         &format!("{}{}", base_url(ctx.env), apipath::TOOLS_HEADLESS),
         &Value::Object(body),
     );
-    let raw = match http_exit(ctx, r, detach_rule()) {
+    let raw = match http_exit(ctx, r, api_rule("detach")) {
         Ok(b) => b,
         Err(code) => return code,
     };
@@ -206,7 +194,7 @@ fn detach_list(ctx: &mut Ctx<'_>) -> i32 {
         base_url(ctx.env),
         apipath::TOOLS_BACKGROUND
     ));
-    let body = match http_exit(ctx, r, detach_rule()) {
+    let body = match http_exit(ctx, r, api_rule("detach")) {
         Ok(b) => b,
         Err(code) => return code,
     };

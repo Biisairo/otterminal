@@ -31,7 +31,16 @@ pub(crate) fn set_uuid(v: &str) -> Result<String, String> {
 }
 
 pub(crate) fn set_positive_int(v: &str) -> Result<i64, String> {
-    atoi(v).ok_or_else(|| format!("--index 는 정수다: {v}"))
+    atoi(v)
+        .filter(|n| *n >= 1)
+        .ok_or_else(|| format!("--index 는 1 이상의 정수다: {v}"))
+}
+
+pub(crate) fn set_name(v: &str) -> Result<String, String> {
+    if !v.is_empty() && v.trim().is_empty() {
+        return Err("이름이 비어 있다".to_owned());
+    }
+    Ok(v.to_owned())
 }
 
 #[derive(Default, Debug)]

@@ -101,7 +101,10 @@ fn resume(ctx: &mut Ctx<'_>, f: &Flags) -> i32 {
     let got: Answer = match json::unmarshal(&raw) {
         Ok(v) => v,
         Err(e) => {
-            errf!(ctx, "otterctl: invalid resume response: {e}\n");
+            errf!(
+                ctx,
+                "otterctl: session resume 응답을 읽지 못했습니다: {e}\n"
+            );
             return 1;
         }
     };

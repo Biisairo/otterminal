@@ -147,6 +147,8 @@ fn bad_arguments_never_reach_the_server() {
         &["todo", "add"][..],
         &["todo", "edit", "i", "--title", "t"],
         &["todo", "edit", "i", "--rev", "x"],
+        &["todo", "edit", "i", "--rev", "1", "--state", "nope"],
+        &["todo", "edit", "i", "--rev", "1", "--wait", "nope"],
         &["todo", "remove", "i"],
         &["todo", "remove", "--rev", "1"],
         &["todo", "move"],

@@ -1,7 +1,6 @@
 //! `otterctl list-workspace`·`list-groups` 의 행 — 워크스페이스 트리를 도구·그룹 행으로 편다.
 
 use std::collections::{BTreeMap, HashMap};
-use std::io::Write;
 
 use otter_gocompat::json::{self, RawMessage};
 use otter_shared_apipath as apipath;
@@ -10,7 +9,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::ctx::{Ctx, errf};
-use crate::http::{ExitRule, OnErr, base_url, http_exit, http_get, refuse_with};
+use crate::http::{ExitRule, api_rule, base_url, http_exit, http_get};
 
 #[derive(Default, Deserialize)]
 #[serde(default, rename = "runtimebin.toolEntry")]
@@ -303,25 +302,26 @@ pub fn match_fold(s: &str, substr: &str) -> bool {
 /// 벌의 문구로 내고 1 이다. quiet 이면 아무것도 쓰지 않는다.
 pub(crate) fn fetch_state<T: DeserializeOwned>(ctx: &mut Ctx<'_>, quiet: bool) -> Result<T, i32> {
     let r = http_get(&format!("{}{}", base_url(ctx.env), apipath::STATE));
-    let rule = ExitRule {
-        prefix: "otterctl",
-        on_err: quiet.then(|| -> OnErr<'_> { Box::new(|_, _| 1) }),
-        ok: None,
-        refuse: refuse_with(move |w: &mut dyn Write, st, b: &[u8]| {
-            if quiet {
-                return;
-            }
-            let _ = write!(w, "otterctl: {} returned status {st}: ", apipath::STATE);
-            let _ = w.write_all(b);
-            let _ = w.write_all(b"\n");
-        }),
+    let rule = if quiet {
+        ExitRule {
+            prefix: "",
+            on_err: Some(Box::new(|_, _| 1)),
+            ok: None,
+            refuse: Box::new(|_, _, _| 1),
+        }
+    } else {
+        api_rule("otterctl")
     };
     let body = http_exit(ctx, r, rule)?;
     match json::unmarshal::<T>(&body) {
         Ok(v) => Ok(v),
         Err(e) => {
             if !quiet {
-                errf!(ctx, "otterctl: invalid {} response: {e}\n", apipath::STATE);
+                errf!(
+                    ctx,
+                    "otterctl: {} 응답을 읽지 못했습니다: {e}\n",
+                    apipath::STATE
+                );
             }
             Err(1)
         }

@@ -20,11 +20,11 @@ pub(crate) mod whoami;
 
 use serde_json::{Map, Value};
 
-use crate::argparse::{ArgError, ArgSpec, atoi, is_help_arg, unknown_arg};
+use crate::argparse::{ArgError, ArgSpec, atoi, is_help_arg, needs_value, unknown_arg};
 use crate::ctx::{Ctx, errf, outf};
 use crate::helptext::OTTERCTL_HELP;
 use crate::http::self_tool_id;
-use order::{set_positive_int, set_uuid};
+use order::{set_name, set_positive_int, set_uuid};
 use post::otterctl_post;
 use rename::{RenameWant, otterctl_rename_confirmed};
 
@@ -112,7 +112,7 @@ pub(crate) fn run_otterctl(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let mut parsed = match parse_otterctl_flags(rest) {
         Ok(p) => p,
         Err(e) => {
-            errf!(ctx, "{e}\n");
+            errf!(ctx, "{cmd}: {e}\n");
             return 2;
         }
     };
@@ -128,34 +128,38 @@ pub(crate) fn run_otterctl(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         return 2;
     }
     let Some(Command::Action(action)) = c else {
-        errf!(ctx, "unknown command: {cmd}\n");
+        errf!(ctx, "모르는 명령: {cmd}\n");
         errf!(ctx, "{OTTERCTL_HELP}");
         return 2;
     };
+    if refuse_positional(ctx, cmd, &parsed) {
+        return 2;
+    }
     // FR-WBR-22: 새 창은 누가 열었든 홈에서 뜬다 — 호출자의 도구를 싣지 않는다.
     let args = parsed.build_args();
     otterctl_post(ctx, action, Value::Object(args))
 }
 
+fn refuse_positional(ctx: &mut Ctx<'_>, cmd: &str, parsed: &OtterctlParsed) -> bool {
+    let extra = !parsed.positional.is_empty();
+    if extra {
+        errf!(ctx, "{cmd}: 받지 않는 인자다: {}\n", parsed.positional);
+    }
+    extra
+}
+
 fn run_otterctl_split(ctx: &mut Ctx<'_>, cmd: &str, parsed: &mut OtterctlParsed) -> i32 {
     let action = if cmd == "split-v" { "splitV" } else { "splitH" };
     if !parsed.positional.is_empty() {
-        let n = match atoi(&parsed.positional) {
-            Some(n) if n >= 0 => n,
-            _ => {
-                errf!(
-                    ctx,
-                    "split count must be a positive integer: {}\n",
-                    parsed.positional
-                );
-                return 2;
-            }
-        };
-        if n < 2 {
-            errf!(ctx, "split count must be >= 2\n");
+        parsed.count = atoi(&parsed.positional).filter(|n| *n >= 2);
+        if parsed.count.is_none() {
+            errf!(
+                ctx,
+                "{cmd}: 나눌 칸 수는 2 이상의 정수다: {}\n",
+                parsed.positional
+            );
             return 2;
         }
-        parsed.count = Some(n);
     }
     otterctl_post(ctx, action, Value::Object(parsed.build_args()))
 }
@@ -168,6 +172,9 @@ fn run_otterctl_close(ctx: &mut Ctx<'_>, cmd: &str, parsed: &mut OtterctlParsed)
             ctx,
             "--force 와 --background 는 함께 쓸 수 없다 (닫기의 답은 하나다)\n"
         );
+        return 2;
+    }
+    if refuse_positional(ctx, cmd, parsed) {
         return 2;
     }
     let mut args = parsed.build_args();
@@ -238,7 +245,7 @@ fn run_otterctl_rename(ctx: &mut Ctx<'_>, cmd: &str, parsed: &mut OtterctlParsed
         };
         return otterctl_rename_confirmed(ctx, action, parsed.build_args(), want);
     }
-    if parsed.location.is_empty() || parsed.name.is_empty() {
+    if parsed.location.is_empty() || parsed.name.trim().is_empty() {
         errf!(
             ctx,
             "usage: otterctl {cmd} --at <uuid> <name>  (또는 --name <name>)\n"
@@ -332,7 +339,7 @@ pub(crate) fn parse_otterctl_flags(args: &[String]) -> Result<OtterctlParsed, St
         let v = v.unwrap_or_default();
         match k {
             "--at" | "-l" => p.location = v.to_owned(),
-            "--name" => p.name = v.to_owned(),
+            "--name" => p.name = set_name(v)?,
             "--sandbox" => p.sandbox = v.to_owned(),
             "--workdir" => p.workdir = v.to_owned(),
             "--cwd" => p.cwd = v.to_owned(),
@@ -347,8 +354,9 @@ pub(crate) fn parse_otterctl_flags(args: &[String]) -> Result<OtterctlParsed, St
         Ok(())
     });
     match parsed {
-        Err(ArgError::NeedsValue(a)) => return Err(format!("flag {a} requires value")),
-        Err(ArgError::Unknown(a) | ArgError::Invalid(a, _)) => return Err(unknown_arg(&a)),
+        Err(ArgError::NeedsValue(a)) => return Err(needs_value(&a)),
+        Err(ArgError::Unknown(a)) => return Err(unknown_arg(&a)),
+        Err(ArgError::Invalid(_, why)) => return Err(why),
         Ok(_) => {}
     }
     p.positional = positional.join(" ");

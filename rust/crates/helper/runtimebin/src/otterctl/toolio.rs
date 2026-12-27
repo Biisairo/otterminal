@@ -76,7 +76,7 @@ pub(crate) fn run_otterctl_read(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -
         apipath::TOOLS_OUTPUT,
         encode_query(&q)
     );
-    let body = match api_result(ctx, apipath::TOOLS_OUTPUT, http_get(&url)) {
+    let body = match api_result(ctx, http_get(&url)) {
         Ok(b) => b,
         Err(code) => return code,
     };
@@ -89,7 +89,10 @@ pub(crate) fn run_otterctl_read(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -
     let rec = match json::unmarshal::<Rec>(&body) {
         Ok(r) => r,
         Err(e) => {
-            errf!(ctx, "otterctl: invalid /api/tools/output response: {e}\n");
+            errf!(
+                ctx,
+                "otterctl: /api/tools/output 응답을 읽지 못했습니다: {e}\n"
+            );
             return 1;
         }
     };
@@ -126,14 +129,14 @@ fn read_last_command(ctx: &mut Ctx<'_>, q: &[(&str, &str)]) -> i32 {
     }
     let path = apipath::TOOLS_MARK_OUTPUT;
     let url = format!("{}{path}?{}", base_url(ctx.env), encode_query(q));
-    let body = match api_result(ctx, path, http_get(&url)) {
+    let body = match api_result(ctx, http_get(&url)) {
         Ok(b) => b,
         Err(code) => return code,
     };
     let rec = match json::unmarshal::<Rec>(&body) {
         Ok(r) => r,
         Err(e) => {
-            errf!(ctx, "otterctl: invalid {path} response: {e}\n");
+            errf!(ctx, "otterctl: {path} 응답을 읽지 못했습니다: {e}\n");
             return 1;
         }
     };
@@ -216,7 +219,7 @@ pub(crate) fn run_otterctl_send_input(ctx: &mut Ctx<'_>, args: &[String]) -> i32
         &format!("{}{}", base_url(ctx.env), apipath::TOOLS_INPUT),
         &json!({"id": target, "text": go_string_bytes(&text), "execute": f.execute}),
     );
-    if let Err(code) = api_result(ctx, apipath::TOOLS_INPUT, r) {
+    if let Err(code) = api_result(ctx, r) {
         return code;
     }
     let mode = if f.execute {
@@ -284,11 +287,12 @@ pub(crate) fn run_otterctl_msg(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         Ok(t) => t,
         Err(code) => return code,
     };
+    let message = go_string_bytes(&message);
     let r = http_post_json(
         &format!("{}{}", base_url(ctx.env), apipath::TOOLS_MESSAGE),
-        &json!({"to": f.to, "from": from, "message": go_string_bytes(&message)}),
+        &json!({"to": f.to, "from": from, "message": message}),
     );
-    let body = match api_result(ctx, apipath::TOOLS_MESSAGE, r) {
+    let body = match api_result(ctx, r) {
         Ok(b) => b,
         Err(code) => return code,
     };
@@ -299,13 +303,15 @@ pub(crate) fn run_otterctl_msg(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         tool_id: String,
         from: String,
         to: String,
-        len: i64,
         delivery: String,
     }
     let rec = match json::unmarshal::<Rec>(&body) {
         Ok(r) => r,
         Err(e) => {
-            errf!(ctx, "otterctl: invalid /api/tools/message response: {e}\n");
+            errf!(
+                ctx,
+                "otterctl: /api/tools/message 응답을 읽지 못했습니다: {e}\n"
+            );
             return 1;
         }
     };
@@ -315,7 +321,7 @@ pub(crate) fn run_otterctl_msg(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         "에이전트 메시지 전송 완료: from={} → to={}, 본문 {} 자\n",
         rec.from,
         rec.to,
-        rec.len
+        message.chars().count()
     );
     // AGENT_MSG_REWAKE_SRS FR-AMW-8.
     if rec.delivery == DELIVERY_QUEUED {

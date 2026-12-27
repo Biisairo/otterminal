@@ -68,6 +68,12 @@ pub(crate) fn translate_location_uuid(
         _ => return Ok((String::new(), String::new())),
     };
     if !ws.is_known_tab_id(&loc) {
+        if otter_shared_uuid::Uuid::parse(&loc).is_ok() {
+            return Err(format!(
+                "그 uuid 의 탭이 없습니다: {} — 이미 닫혔거나 탭의 uuid 가 아닙니다. otterctl list-workspace 로 확인하세요",
+                otter_gocompat::strconv::quote(&loc)
+            ));
+        }
         return Err(format!(
             "location 은 list-workspace 의 uuid 만 허용 (좌표/라벨/toolId 거부): {}",
             otter_gocompat::strconv::quote(&loc)

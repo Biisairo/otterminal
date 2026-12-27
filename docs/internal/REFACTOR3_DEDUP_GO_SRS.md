@@ -56,7 +56,7 @@
 | ID | 요구 | 근거 |
 |---|---|---|
 | FR-RDG-20 | HTTP 응답 → 종료 코드 변환은 함수 하나다. 종단별로 다른 것(거절 본문을 어떻게 찍는가)은 인자로 준다. 지금 따로 적힌 아홉 자리(`otterctl.go` `otterctlHTTPResult`·`detach.go`·`edit.go`·`openurl.go`·`otterctl_toolio.go`·`otterctl_run_http.go`·`otterctl_order.go`·`otterctl_status.go`·`otterctl_account.go`)가 그것을 쓴다 | DM-1 |
-| FR-RDG-21 | 거절 본문 렌더러는 공통 파서 하나다. `{error}` · `{error,detail,…}` · `{code,message}` 셋을 읽는다. `printRefusal`(edge 이름)을 account 가 빌려 쓰는 일이 없다 | DM-2 |
+| FR-RDG-21 | 거절 본문 렌더러는 공통 파서 하나다. `{error}` · `{error,detail,…}` · `{code,message}` 셋을 읽는다. `printRefusal`(edge 이름)을 account 가 빌려 쓰는 일이 없다. 개정(FR-UQF-265): 찍는 것도 `print_refusal` 하나다. 예외는 지금 목록을 함께 내는 todo 의 `stale_item` 뿐이다 | DM-2 |
 | FR-RDG-22 | `/api/state` 읽기는 함수 하나다(`fetchWorkspaceTree`·`fetchListWorkspaceRows`·`renameApplied`) | DM-3 |
 | FR-RDG-23 | `list-workspace` 의 워크스페이스 순회와 JSON 모양(`wsTree`·`wsLayout`·`wsTab`·`collectPanes`·`shortCode`)은 `shared/workspace` 의 것을 쓴다(Q4). 출력은 종전과 같다(골든) | DM-4 · R9 의 `shortCode` |
 | FR-RDG-24 | 손으로 인자를 도는 하위 명령은 `argSpec` 으로 옮긴다. 모르는 인자의 문구는 하나다 | DM-5 |
@@ -114,7 +114,7 @@
 | 묶음 | 이전 | 새 | 이유 |
 |---|---|---|---|
 | GA | 파일 검색이 UTF-16(BOM) 파일을 이진으로 보고 건너뛰었다 | 텍스트로 보고 찾는다(바이트 비교) | Q2 — 편집기와 같은 규칙 |
-| GB | 모르는 인자 문구가 넷(`모르는 인자 %q` · `unknown argument: %s` · `모르는 플래그 %s` · `unknown flag: %s`) | 하나(`unknown argument: X`). `argparse.golden` 은 그 줄만 바뀌었다 | DM-5 · TC-RDG-22. *처음 표는 셋으로 적었다 — `unknown flag:` 는 구현 중에 찾았다* |
+| GB | 모르는 인자 문구가 넷(`모르는 인자 %q` · `unknown argument: %s` · `모르는 플래그 %s` · `unknown flag: %s`) | 하나(`unknown argument: X`). `argparse.golden` 은 그 줄만 바뀌었다 | DM-5 · TC-RDG-22. *처음 표는 셋으로 적었다 — `unknown flag:` 는 구현 중에 찾았다.* 개정(FR-UQF-265): 문구는 `모르는 인자: X` 다. 하나라는 규칙은 그대로다 |
 | GB | `list-workspace` 가 pane·split 이 아닌 레이아웃 노드의 자식도 돌았다 | 서버(`shared/workspace.CollectPanes`)와 같이 돌지 않는다 | Q4 로 한 벌이 되었다. 브라우저는 pane·split 만 만들므로(`layout-tree.js`) 실제로 나타나지 않는다 |
 | GB | `rename-tab` 확인이 `/api/state` 200 만 성공으로 봤다 | 2xx | `/api/state` 읽기가 한 벌이 되었다. 서버는 늘 200 이라 실제로 나타나지 않는다 |
 | GB | `detach` 가 응답 본문을 해석하지 못해도 "브라우저 없음" 으로 1 | 해석하지 못하면 `otterctlDelivery` 규칙("모른다" → 0) | DM-F3 — 규칙 두 벌을 하나로 |

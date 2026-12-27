@@ -116,6 +116,39 @@ test('FR-UQF-253 없는 대상을 준 명령은 실패로 끝난다', async ({ p
   }
 });
 
+test('FR-UQF-254 edit 는 열렸는지를 한 줄과 종료 코드로 알린다', async ({ page, otterServer }) => {
+  const file = otterServer.home + '/edit-254.txt';
+  writeFileSync(file, 'hello_254\n');
+  await waitForInit(page);
+  expect(await helper('edit', otterServer.home, [file])).toEqual({ code: 0, out: `편집기 탭으로 엽니다: ${file}\n`, err: '' });
+  await expect(page.locator('#area .pn.focused')).toContainText('hello_254', { timeout: 15_000 });
+  await page.goto('about:blank');
+  await expect.poll(async () => (await helper('edit', otterServer.home, [file])).code, { timeout: 15_000 }).toBe(1);
+  const gone = await helper('edit', otterServer.home, [file]);
+  expect(gone.out).toBe('');
+  expect(gone.err).toContain('구독 중인 브라우저가 없습니다');
+});
+
+test('FR-UQF-257·265 거절은 까닭을 한국어 한 줄로 알린다', async ({ page, otterServer }) => {
+  await waitForInit(page);
+  const made = await helper('otterctl', otterServer.home, ['new-tab']);
+  const tab = JSON.parse(made.out).newTabs[0].uuid;
+  expect((await helper('otterctl', otterServer.home, ['close-tab', '--force', '--at', tab])).code).toBe(0);
+  for (const [args, why] of [
+    [['close-tab', '--force', '--at', tab], '그 uuid 의 탭이 없습니다'],
+    [['focus', 'W1.P1.T1'], 'uuid 만 허용'],
+    [['new-tab', '--name', 'x'.repeat(65)], '64자까지'],
+    [['send', 'noSuchAction'], '모르는 action 입니다: noSuchAction'],
+    [['edge', 'invite'], '노드 포트 열기를 켜세요'],
+    [['read-screen', '--at', NO_UUID], 'otterctl list-workspace'],
+  ] as [string[], string][]) {
+    const r = await helper('otterctl', otterServer.home, args);
+    expect(r.code, args.join(' ')).toBe(1);
+    expect(r.err).toMatch(/^otterctl: [^\n]*\n$/);
+    expect(r.err).toContain(why);
+  }
+});
+
 test('FR-UQF-262 칸에 들어가지 않는 수로는 나누지 않는다', async ({ page, otterServer }) => {
   await waitForInit(page);
   await waitShellReady(page);

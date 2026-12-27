@@ -113,6 +113,13 @@ Otterminal 서버는 기동 시 `$OTTERMINAL_HOME/bin/` 에 헬퍼를 설치하�
 | `--no-focus` / `-n` | 실행 전후로 사용자 포커스를 옮기지 않음. `split-h/v` 후 새 분할 칸으로 포커스가 튀지 않음. `close-tab` 등에도 동일 적용 |
 | `-h` / `--help` | 도움말 |
 
+### 오류와 종료 코드
+
+실패하면 까닭을 stderr 에 한국어 한 줄(`명령: 까닭`)로 적습니다. 서버가 사유 코드를 주면 그 뒤에 괄호로 붙입니다(예: `(edge_port_closed: …)`). `todo` 의 `stale_item` 만 다릅니다. 다시 고칠 수 있게 서버의 응답(사유와 지금 목록)을 JSON 그대로 적습니다.
+
+- 인자가 틀리면 서버에 보내지 않고 2 로 끝납니다. 받지 않는 위치 인자(`close-tab <uuid>` 처럼 `--at` 을 빠뜨린 것), 공백뿐인 이름, 1 보다 작은 `--index` 도 거절합니다.
+- 서버가 꺼져 있으면 접속하려던 주소와 `otterminal start` 를 안내하고 실패로 끝납니다. `open-url` 만 이 컴퓨터의 브라우저로 엽니다.
+
 ### 순서의 위치 지정
 
 `move-*` 는 위치 지정을 **정확히 하나** 받는다: `--index N`(담는 곳 안의 자리, 1부터, 범위 밖은 오류) · `--prev`/`--next`(한 칸, 끝에서는 오류) · `--before <uuid>`/`--after <uuid>`(기준의 바로 앞·뒤). `--to` 는 담는 곳을 바꾸고 위치 없이 쓰면 그 끝, `--index` 와 함께 쓰면 그 안의 자리다. 결과에는 `position: {container, index, count}` 가 실리고, 실패하면 응답에 `error`(`out_of_range` · `at_edge` · `not_found` · `bad_spec` · `empty_group`)가 실리고, `otterctl` 은 그 뜻을 문장으로 stderr 에 적으며 exit 1 이다. 만들 때 자리를 정하려면 `new-window --group <그룹>`, `new-tab --after <탭>` · `--index N` 을 쓴다. `list-workspace` 의 행에는 `group` · `win_pos` · `tab_pos`(JSON 은 `groupUuid` · `windowContainer` · `windowIndex` · `windowCount` · `tabIndex` · `tabCount`)가 실린다.
@@ -176,8 +183,8 @@ edit -h, --help      # 도움말
 
 **어느 창에서 열리는가.** 편집기는 일반 창에 열리지 않습니다. 파일 경로를 자기 루트 아래에 포함하는 **Repo 창**(목록 패널 `저장소` 탭의 행 — 영어 화면에서는 `Repo`)에서 열리며, 그런 창이 둘 이상이면 루트가 가장 깊은 것이 이깁니다. 하나도 없으면 `~` 의 root 에디터에서 열립니다.
 
-- 상대경로는 절대경로로 변환됩니다. 파일이 없거나 디렉터리면 rc=1.
-- 구독 중인 브라우저가 없으면 `delivered=0` — 페이지를 새로고침해야 합니다.
+- 상대경로는 절대경로로 변환됩니다. 파일이 없거나 디렉터리면 rc=1, 파일을 둘 이상 주면 rc=2.
+- 브라우저에 보냈으면 `편집기 탭으로 엽니다: <경로>` 한 줄과 rc=0 입니다. 구독 중인 브라우저가 없으면 그 사실을 알리고 rc=1 입니다. 페이지를 열거나 새로고침한 뒤 다시 합니다.
 
 과거에는 `code-server`(원격 VSCode) 프로세스를 띄우고 `/cs/<id>/` 로 프록시했으나 내장 편집기로 대체되며 제거됐습니다. `edit -l` / `edit -s` 도 함께 사라졌습니다.
 

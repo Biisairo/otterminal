@@ -13,7 +13,9 @@ fn dangling_tab_id(id: &str, pid: &str) -> Error {
 }
 
 fn unresolved_id(id: &str) -> Error {
-    Error::Resolve(format!("id 해석 실패: {id} (list_workspace 로 확인)"))
+    Error::Resolve(format!(
+        "id 해석 실패: {id} (otterctl list-workspace 로 확인)"
+    ))
 }
 
 /// Go `strings.TrimSpace`.

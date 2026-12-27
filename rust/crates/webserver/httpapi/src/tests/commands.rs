@@ -232,6 +232,10 @@ async fn coordinate_or_unknown_location_is_rejected() {
         )
         .await;
         assert_eq!(r.status, 400, "{loc}: {}", r.body);
+        let gone = loc.starts_with("ffffffff");
+        assert_eq!(r.body.contains("탭이 없습니다"), gone, "{loc}: {}", r.body);
+        assert_eq!(r.body.contains("uuid 만 허용"), !gone, "{loc}: {}", r.body);
+        assert!(r.body.contains("list-workspace"), "{loc}: {}", r.body);
     }
     assert!(next_payload(&sub).is_none(), "거절한 입력을 방송했다");
 }

@@ -10,13 +10,16 @@ use crate::argparse::{ArgSpec, is_help_arg};
 use crate::ctx::{Ctx, Env, errf, outf};
 use crate::helptext::OTTERCTL_TODO_HELP;
 use crate::http::{
-    HttpOut, base_url, http_get, http_get_within, http_post_json, raw_refusal, self_tool_id,
+    HttpOut, base_url, http_get, http_get_within, http_post_json, print_refusal, self_tool_id,
 };
 use crate::otterctl::post::otterctl_post_capture;
 use crate::otterctl::status::wait_budget;
 use crate::otterctl::whoami::query_escape;
 
 const STATUS_OK: u16 = 200;
+const STALE_ITEM: &str = "stale_item";
+const STATES: &[&str] = &["todo", "doing", "blocked", "done"];
+const WAITS: &[&str] = &["user", "other"];
 const TAB_NAME_MAX: usize = 30;
 const READY_WAIT_MS: i64 = 60_000;
 const VALS: &[&str] = &[
@@ -159,10 +162,19 @@ pub(crate) fn fetched(ctx: &mut Ctx<'_>, r: HttpOut) -> Result<Vec<u8>, i32> {
         return Err(1);
     }
     if r.status != STATUS_OK {
-        raw_refusal(ctx.err, r.status, &r.body);
+        if is_stale(&r.body) {
+            let _ = ctx.err.write_all(r.body.trim_ascii_end());
+            errf!(ctx, "\n");
+        } else {
+            print_refusal(ctx.err, "otterctl", r.status, &r.body);
+        }
         return Err(1);
     }
     Ok(r.body)
+}
+
+fn is_stale(body: &[u8]) -> bool {
+    json::unmarshal::<Value>(body).is_ok_and(|v| v["error"] == STALE_ITEM)
 }
 
 fn close_opened(ctx: &mut Ctx<'_>, tab: &str) {
@@ -281,6 +293,16 @@ fn delegate(ctx: &mut Ctx<'_>, a: &Args) -> i32 {
     0
 }
 
+fn one_of<'v>(flag: &str, v: &'v str, allowed: &[&str]) -> Result<&'v str, String> {
+    if allowed.contains(&v) {
+        return Ok(v);
+    }
+    Err(format!(
+        "{flag} 는 {} 가운데 하나다: {v}",
+        allowed.join("·")
+    ))
+}
+
 fn set(a: &mut Args, flag: &str, v: &str) -> Result<(), String> {
     let value = match flag {
         "--rev" => json!(
@@ -293,6 +315,8 @@ fn set(a: &mut Args, flag: &str, v: &str) -> Result<(), String> {
                 .filter(|s| !s.is_empty())
                 .collect::<Vec<_>>()
         ),
+        "--state" => json!(one_of(flag, v, STATES)?),
+        "--wait" => json!(one_of(flag, v, WAITS)?),
         _ => json!(v),
     };
     let key = if flag == "--at" {
@@ -368,15 +392,11 @@ pub(crate) fn run_otterctl_todo(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     } else {
         call(ctx.env, op, &a)
     };
-    if let Some(e) = &r.err {
-        errf!(ctx, "otterctl: {e}\n");
-        return 1;
-    }
-    if r.status != STATUS_OK {
-        raw_refusal(ctx.err, r.status, &r.body);
-        return 1;
-    }
-    let _ = ctx.out.write_all(r.body.trim_ascii_end());
+    let body = match fetched(ctx, r) {
+        Ok(b) => b,
+        Err(code) => return code,
+    };
+    let _ = ctx.out.write_all(body.trim_ascii_end());
     outf!(ctx, "\n");
     0
 }

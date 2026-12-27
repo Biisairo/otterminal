@@ -122,7 +122,8 @@ fn server_addr_in_container() {
 // ── 차분 시나리오 (helper-otterctl·helper-otterctl-sub·helper-misc) ─────────
 
 /// testdata/helper_scenarios.jsonl 은 Go 참조 바이너리(go1.27.2)를 hermetic.sh 아래에서 돌려
-/// 기록한 것이다. 현재 폴더는 `CWD` 로 지웠다. `download` 행만 FR-UQF-25 의 새 동작이다.
+/// 기록한 것이다. 현재 폴더는 `CWD` 로 지웠다. `download` 행은 FR-UQF-25, 인자 오류의
+/// 문구는 FR-UQF-265 의 새 동작이다.
 #[test]
 fn helper_scenarios_match_go() {
     let home = tmp();
@@ -252,12 +253,52 @@ fn layout_usage_errors_never_post() {
     let home = tmp();
     let env = srv.env(home.path());
     let cases: &[(&[&str], i32, &str)] = &[
-        (&["split-h", "1"], 2, "split count must be >= 2\n"),
+        (
+            &["split-h", "1"],
+            2,
+            "split-h: 나눌 칸 수는 2 이상의 정수다: 1\n",
+        ),
         (
             &["split-h", "x"],
             2,
-            "split count must be a positive integer: x\n",
+            "split-h: 나눌 칸 수는 2 이상의 정수다: x\n",
         ),
+        (
+            &["new-tab", "--index", "x"],
+            2,
+            "new-tab: --index 는 1 이상의 정수다: x\n",
+        ),
+        (
+            &["new-tab", "--index", "0"],
+            2,
+            "new-tab: --index 는 1 이상의 정수다: 0\n",
+        ),
+        (
+            &["new-tab", "--group", "W1.P1.T1"],
+            2,
+            "new-tab: uuid 만 받는다 — 좌표·라벨은 거부한다 (list-workspace 의 uuid 컬럼 값을 쓴다)\n",
+        ),
+        (
+            &["new-tab", "--name", "  "],
+            2,
+            "new-tab: 이름이 비어 있다\n",
+        ),
+        (
+            &["rename-tab", "--at", "u", "  "],
+            2,
+            "usage: otterctl rename-tab --at <uuid> <name>  (또는 --name <name>)\n",
+        ),
+        (
+            &["window-next", "extra", "args"],
+            2,
+            "window-next: 받지 않는 인자다: extra args\n",
+        ),
+        (
+            &["close-tab", "u-1"],
+            2,
+            "close-tab: 받지 않는 인자다: u-1\n",
+        ),
+        (&["new-tab", "--at"], 2, "new-tab: --at 에 값이 없습니다\n"),
         (
             &["focus"],
             2,
@@ -302,7 +343,7 @@ fn layout_usage_errors_never_post() {
     let (code, _, err) = ctl(&env, &["send", "x", "{bad"]);
     assert_eq!(code, 2);
     assert!(
-        err.starts_with("otterctl: invalid json args: invalid character 'b'"),
+        err.starts_with("otterctl send: JSON 인자가 아닙니다: invalid character 'b'"),
         "{err}"
     );
     // NFR-ORD-1: 도움말을 청한 레이아웃 명령은 서버에 아무것도 보내지 않는다.
@@ -711,9 +752,12 @@ fn edit_opens_files_only() {
     let srv = TestServer::fixed(200, r#"{"ok":true}"#);
     let env = srv.env(dir.path());
     let got = run_with(&env, run_edit, &[file.to_str().unwrap()], b"");
-    assert_eq!((got.0, got.1.as_str()), (0, "{\"ok\":true}\n"));
-    let sent = commands_only(&srv);
     let abs = otter_gocompat::filepath::abs(file.to_str().unwrap()).unwrap();
+    assert_eq!(
+        got,
+        (0, format!("편집기 탭으로 엽니다: {abs}\n"), String::new())
+    );
+    let sent = commands_only(&srv);
     assert_eq!(
         sent[0],
         json!({"action":"openEditorTab","args":{"name":"a.txt","filePath":abs}})
@@ -721,13 +765,125 @@ fn edit_opens_files_only() {
     let got = run_with(&env, run_edit, &[dir.path().to_str().unwrap()], b"");
     assert_eq!(
         (got.0, got.2),
-        (1, format!("edit: 파일 없음: {}\n", dir.path().display()))
+        (
+            1,
+            format!(
+                "edit: 폴더는 편집기로 열지 않습니다: {}\n",
+                dir.path().display()
+            )
+        )
     );
-    let env = env_at(dir.path(), 60999);
-    let got = run_with(&env, run_edit, &[file.to_str().unwrap()], b"");
+    let got = run_with(&env, run_edit, &[file.to_str().unwrap(), "b"], b"");
     assert_eq!(
         (got.0, got.2.as_str()),
-        (1, "edit: 서버 연결 실패 (port=60999)\n")
+        (2, "edit: 파일은 하나만 받습니다\n")
+    );
+    assert_eq!(commands_only(&srv).len(), 1);
+    let srv = TestServer::fixed(200, r#"{"delivered":0,"ok":true}"#);
+    let got = run_with(
+        &srv.env(dir.path()),
+        run_edit,
+        &[file.to_str().unwrap()],
+        b"",
+    );
+    assert_eq!(
+        got,
+        (
+            1,
+            String::new(),
+            "edit: 구독 중인 브라우저가 없습니다 — 페이지를 새로고침하세요\n".to_owned()
+        )
+    );
+}
+
+#[test]
+fn a_refusal_is_one_line_with_the_reason() {
+    let home = tmp();
+    for (status, body, args, want) in [
+        (
+            400,
+            "name_too_long: max 64\n",
+            &["new-tab", "--name", "x"][..],
+            "이름이 너무 깁니다 — 64자까지 쓸 수 있습니다",
+        ),
+        (
+            400,
+            "unknown action: x\n",
+            &["send", "x"],
+            "모르는 action 입니다: x",
+        ),
+        (500, r#"{"error":"boom"}"#, &["focus", "u"], "boom"),
+        (502, "", &["who-am-i"], "서버 오류 502"),
+        (
+            409,
+            r#"{"code":"edge_port_closed","message":"node port is not listening"}"#,
+            &["edge", "invite"],
+            "노드 포트가 닫혀 있습니다 — 설정의 간선에서 노드 포트 열기를 켜세요 (edge_port_closed: node port is not listening)",
+        ),
+        (
+            409,
+            r#"{"code":"claude_too_soon","message":"조금 뒤에"}"#,
+            &["account", "list"],
+            "조금 뒤에 (claude_too_soon)",
+        ),
+        (
+            409,
+            r#"{"error":"item_not_ready","todo":{"items":[]}}"#,
+            &["todo", "edit", "i", "--rev", "1", "--state", "done"],
+            "선행 항목이 끝나지 않아 doing·done 으로 바꿀 수 없습니다 (item_not_ready)",
+        ),
+        (
+            404,
+            r#"{"error":"tool 없음: x"}"#,
+            &["session", "resume", "--at", "x"],
+            "tool 없음: x",
+        ),
+    ] {
+        let srv = TestServer::fixed(status, body);
+        let (code, out, err) = ctl(&srv.env(home.path()), args);
+        assert_ne!(code, 0, "{args:?}");
+        assert_eq!(
+            (out, err),
+            (String::new(), format!("otterctl: {want}\n")),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn a_stopped_server_tells_how_to_start_it() {
+    let home = tmp();
+    let file = home.path().join("a.txt");
+    std::fs::write(&file, "x").unwrap();
+    let port = closed_port();
+    let env = env_at(home.path(), port);
+    let told = |who: &str| {
+        format!(
+            "{who}: 서버가 돌고 있지 않습니다 (http://127.0.0.1:{port}) — otterminal start 로 켜세요\n"
+        )
+    };
+    for args in [
+        &["list-workspace"][..],
+        &["new-tab"],
+        &["read-screen"],
+        &["msg", "--to", "u", "x"],
+        &["todo"],
+        &["edges"],
+        &["session", "resume", "--all"],
+    ] {
+        let (code, _, err) = ctl(&env, args);
+        assert_ne!(code, 0, "{args:?}");
+        assert_eq!(err, told("otterctl"), "{args:?}");
+    }
+    let got = run_with(&env, run_edit, &[file.to_str().unwrap()], b"");
+    assert_eq!((got.0, got.2), (1, told("edit")));
+    let got = run_with(&env, run_detach, &["--list"], b"");
+    assert_eq!((got.0, got.2), (1, told("detach")));
+    let got = run_with(&env, run_open_url, &["https://x"], b"");
+    assert_eq!(
+        got,
+        (0, "OPEN https://x\n".to_owned(), String::new()),
+        "open-url 은 이 컴퓨터에서 연다"
     );
 }
 
@@ -804,11 +960,11 @@ fn order_commands() {
         ),
         (
             &["move-tab", "--at", "t", "--index", "x"],
-            "move-tab: --index 는 정수다: x\n",
+            "move-tab: --index 는 1 이상의 정수다: x\n",
         ),
         (
             &["new-group", "--name", "n", "--tree", "o/r#1"],
-            "new-group: unknown argument: --tree\n",
+            "new-group: 모르는 인자: --tree\n",
         ),
         (&["new-group"], "usage: otterctl new-group --name <이름>\n"),
     ] {
@@ -955,10 +1111,7 @@ fn list_workspace_empty_and_filters() {
     );
     let srv = TestServer::fixed(500, "boom");
     let got = ctl(&srv.env(home.path()), &["list-workspace"]);
-    assert_eq!(
-        (got.0, got.2.as_str()),
-        (1, "otterctl: /api/state returned status 500: boom\n")
-    );
+    assert_eq!((got.0, got.2.as_str()), (1, "otterctl: boom\n"));
 }
 
 // ── status · wait ────────────────────────────────────
@@ -1027,7 +1180,7 @@ fn wait_exit_codes_and_one_request() {
             "wait: blocked — 에이전트가 입력을 기다린다(state=working). 시간이 지나도 풀리지 않으니 개입이 필요하다.\n",
         ),
         ("gone", 1, "wait: 대상 도구가 사라졌다 (toolId=t)\n"),
-        ("odd", 1, "otterctl: unknown wait status: \"odd\"\n"),
+        ("odd", 1, "otterctl: 모르는 wait 상태: \"odd\"\n"),
     ] {
         let body = format!(
             r#"{{"toolId":"t","status":"{status}","state":"working","quietMs":7,"waitedMs":3}}"#
@@ -1068,7 +1221,7 @@ fn run_and_issue_are_unknown_commands() {
         let got = ctl(&env, &[cmd, "--member", "m1"]);
         assert_eq!(
             (got.0, got.2),
-            (2, format!("{cmd}: unknown argument: --member\n"))
+            (2, format!("{cmd}: 모르는 인자: --member\n"))
         );
     }
     assert!(srv.requests().is_empty());
@@ -1216,7 +1369,7 @@ fn toolio_requests_and_output() {
     let got = ctl(&env, &["msg", "--to", "u2", "안녕"]);
     assert_eq!(
         got.1,
-        "에이전트 메시지 전송 완료: from=self-tool → to=u2, 본문 5 자\n"
+        "에이전트 메시지 전송 완료: from=self-tool → to=u2, 본문 2 자\n"
     );
     assert_eq!(
         srv.requests()[0].json(),
@@ -1230,7 +1383,7 @@ fn toolio_requests_and_output() {
     let got = ctl(&queued.env(home.path()), &["msg", "--to", "u2", "안녕"]);
     assert_eq!(
         got.1,
-        "에이전트 메시지 전송 완료: from=self-tool → to=u2, 본문 5 자\n\
+        "에이전트 메시지 전송 완료: from=self-tool → to=u2, 본문 2 자\n\
          전달 대기: 받는 claude 가 쉬고 있으면 곧바로, 일하는 중이면 도는 도구가 끝난 뒤 받는다\n"
     );
     let got = ctl(&env, &["msg", "hi"]);
@@ -1257,6 +1410,15 @@ fn notify_posts_and_sanitizes() {
     );
     assert_eq!(ctl(&env, &["notify"]).0, 0);
     let reqs = srv.requests();
+    assert_eq!(
+        ctl(&env, &["notify", "--bogus"]),
+        (
+            2,
+            String::new(),
+            "otterctl notify: 모르는 인자: --bogus\n".to_owned()
+        )
+    );
+    assert_eq!(srv.requests().len(), reqs.len());
     assert_eq!(
         (reqs[0].path(), reqs[0].json()),
         (
@@ -1327,7 +1489,7 @@ fn msg_held_and_wait_status_tell_interrupt() {
     assert_eq!(got.0, 0);
     assert_eq!(
         got.1,
-        "에이전트 메시지 전송 완료: from=self-tool → to=u2, 본문 5 자\n\
+        "에이전트 메시지 전송 완료: from=self-tool → to=u2, 본문 2 자\n\
          전달 보류: 받는 에이전트가 멈췄거나 연결되지 않았다. 다음 턴이 끝나거나 연결되면 건넨다\n"
     );
 

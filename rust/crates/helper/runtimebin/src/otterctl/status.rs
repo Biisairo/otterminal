@@ -184,11 +184,7 @@ pub(crate) fn run_otterctl_status(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     }
     let q = encode_query(&[("id", &f.target)]);
     let url = format!("{}{}?{q}", base_url(ctx.env), apipath::TOOLS_ACTIVITY_GET);
-    let body = match api_result(
-        ctx,
-        apipath::TOOLS_ACTIVITY_GET,
-        http_get_within(&url, Duration::ZERO),
-    ) {
+    let body = match api_result(ctx, http_get_within(&url, Duration::ZERO)) {
         Ok(b) => b,
         Err(code) => return code,
     };
@@ -199,7 +195,7 @@ pub(crate) fn run_otterctl_status(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let st = match json::unmarshal::<StatusResp>(&body) {
         Ok(s) => s,
         Err(e) => {
-            errf!(ctx, "otterctl: invalid status response: {e}\n");
+            errf!(ctx, "otterctl: status 응답을 읽지 못했습니다: {e}\n");
             return 1;
         }
     };
@@ -325,7 +321,7 @@ pub(crate) fn run_otterctl_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     );
     // 서버가 요청을 붙잡으므로 클라이언트 예산은 서버 상한보다 넉넉해야 한다.
     let r = http_get_within(&url, wait_budget(f.timeout_ms));
-    let body = match api_result(ctx, apipath::TOOLS_ACTIVITY_WAIT, r) {
+    let body = match api_result(ctx, r) {
         Ok(b) => b,
         Err(code) => return code,
     };
@@ -347,7 +343,7 @@ pub(crate) fn run_otterctl_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let rec = match json::unmarshal::<Rec>(&body) {
         Ok(r) => r,
         Err(e) => {
-            errf!(ctx, "otterctl: invalid wait response: {e}\n");
+            errf!(ctx, "otterctl: wait 응답을 읽지 못했습니다: {e}\n");
             return 1;
         }
     };
@@ -402,11 +398,7 @@ pub(crate) fn run_otterctl_wait(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
             1
         }
         s => {
-            errf!(
-                ctx,
-                "otterctl: unknown wait status: {}\n",
-                strconv::quote(s)
-            );
+            errf!(ctx, "otterctl: 모르는 wait 상태: {}\n", strconv::quote(s));
             1
         }
     }

@@ -7,8 +7,7 @@ use serde_json::{Value, json};
 
 use crate::ctx::{Ctx, errf};
 use crate::http::{
-    ExitRule, HttpOut, base_url, below_400, clean, http_exit, http_post_json, raw_refusal,
-    refuse_with,
+    ExitRule, HttpOut, api_rule, base_url, below_400, clean, http_exit, http_post_json,
 };
 
 /// `/api/commands` 계열 POST 한 번의 결과를 종료 코드로 옮긴다 (FR-DRC-11). echo 는 성공
@@ -31,13 +30,11 @@ pub(crate) fn otterctl_http_result(
     }
 }
 
-/// 400 미만이 성공이고, 거절은 서버 본문을 그대로 싣는다.
+/// 400 미만이 성공이다.
 pub(crate) fn command_rule(prefix: &str) -> ExitRule<'_> {
     ExitRule {
-        prefix,
-        on_err: None,
         ok: Some(below_400),
-        refuse: refuse_with(raw_refusal),
+        ..api_rule(prefix)
     }
 }
 
@@ -146,7 +143,7 @@ pub(crate) fn otterctl_send(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         match json::unmarshal::<Value>(raw.as_bytes()) {
             Ok(v) => payload = v,
             Err(e) => {
-                errf!(ctx, "otterctl: invalid json args: {e}\n");
+                errf!(ctx, "otterctl send: JSON 인자가 아닙니다: {e}\n");
                 return 2;
             }
         }

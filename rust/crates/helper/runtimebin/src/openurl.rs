@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::ctx::{Ctx, errf, outf};
 use crate::helptext::OPEN_URL_HELP;
-use crate::http::{ExitRule, base_url, http_exit, http_post_json};
+use crate::http::{ExitRule, base_url, http_exit, http_post_json, print_refusal};
 
 pub(crate) fn run_open_url(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     if args.len() == 1 && (args[0] == "-h" || args[0] == "--help") {
@@ -41,7 +41,7 @@ pub(crate) fn run_open_url(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
                     return open_here(ctx, target);
                 }
                 // 서버가 거절한 URL 은 열어서는 안 되는 것이다 (FR-VUO-18).
-                errf!(ctx, "open-url: {}\n", String::from_utf8_lossy(b).trim());
+                print_refusal(ctx.err, "open-url", s, b);
                 1
             }),
         },

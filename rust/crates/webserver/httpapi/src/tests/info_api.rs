@@ -213,7 +213,7 @@ async fn whoami_resolve_fails() {
     assert_eq!(r.status, 404);
     assert_eq!(
         r.json()["error"],
-        "clientPID=999 가 어느 tool 에도 속하지 않음"
+        "clientPID=999 가 어느 tool 에도 속하지 않음 — otterminal 터미널 탭 안에서 부르세요"
     );
 }
 

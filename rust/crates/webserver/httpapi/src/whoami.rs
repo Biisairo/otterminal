@@ -58,7 +58,12 @@ impl Server {
                 .unwrap_or_else(|| Err("whoami canceled".to_owned()));
             match res {
                 Ok((id, pid)) => (tool_id, shell_pid) = (id, pid),
-                Err(e) => return write_tool_io_error(StatusCode::NOT_FOUND, &e),
+                Err(e) => {
+                    return write_tool_io_error(
+                        StatusCode::NOT_FOUND,
+                        &format!("{e} — otterminal 터미널 탭 안에서 부르세요"),
+                    );
+                }
             }
         } else {
             return http_err(

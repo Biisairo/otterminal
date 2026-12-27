@@ -1017,7 +1017,7 @@ fn resolve_by_label() {
     }
     assert_eq!(
         m.resolve("W9.P9.T9").unwrap_err().to_string(),
-        "id 해석 실패: W9.P9.T9 (list_workspace 로 확인)"
+        "id 해석 실패: W9.P9.T9 (otterctl list-workspace 로 확인)"
     );
 }
 
@@ -1068,24 +1068,28 @@ fn resolve_strict_non_label_failures_unchanged() {
         (U_TOOL_ID, format!("toolId={U_TOOL_ID} 존재하지 않음")),
         (
             "550e8400-e29b-41d4-a716-4466554400ff",
-            "id 해석 실패: 550e8400-e29b-41d4-a716-4466554400ff (list_workspace 로 확인)".into(),
+            "id 해석 실패: 550e8400-e29b-41d4-a716-4466554400ff (otterctl list-workspace 로 확인)"
+                .into(),
         ),
-        ("nope", "id 해석 실패: nope (list_workspace 로 확인)".into()),
+        (
+            "nope",
+            "id 해석 실패: nope (otterctl list-workspace 로 확인)".into(),
+        ),
         (
             "4.1.1",
-            "id 해석 실패: 4.1.1 (list_workspace 로 확인)".into(),
+            "id 해석 실패: 4.1.1 (otterctl list-workspace 로 확인)".into(),
         ),
         (
             "W1.P1",
-            "id 해석 실패: W1.P1 (list_workspace 로 확인)".into(),
+            "id 해석 실패: W1.P1 (otterctl list-workspace 로 확인)".into(),
         ),
         (
             "W1.P1.T1x",
-            "id 해석 실패: W1.P1.T1x (list_workspace 로 확인)".into(),
+            "id 해석 실패: W1.P1.T1x (otterctl list-workspace 로 확인)".into(),
         ),
         (
             "W١.P1.T1",
-            "id 해석 실패: W١.P1.T1 (list_workspace 로 확인)".into(),
+            "id 해석 실패: W١.P1.T1 (otterctl list-workspace 로 확인)".into(),
         ),
     ] {
         let e = m.resolve_strict(input).unwrap_err();
@@ -1137,7 +1141,7 @@ fn coordinate_of_cases() {
         m.coordinate_of("ffffffff-ffff-7fff-bfff-ffffffffffff")
             .unwrap_err()
             .to_string(),
-        "id 해석 실패: ffffffff-ffff-7fff-bfff-ffffffffffff (list_workspace 로 확인)"
+        "id 해석 실패: ffffffff-ffff-7fff-bfff-ffffffffffff (otterctl list-workspace 로 확인)"
     );
     let m = manager_with_blob(&[], &blob_with_tool(LEGACY_ID));
     assert_eq!(

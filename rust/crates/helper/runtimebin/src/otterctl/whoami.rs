@@ -55,7 +55,7 @@ pub(crate) fn otterctl_who_am_i(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
         apipath::WHOAMI,
         query_escape(&self_tool_id(ctx.env))
     );
-    let body = match api_result(ctx, apipath::WHOAMI, http_get(&url)) {
+    let body = match api_result(ctx, http_get(&url)) {
         Ok(b) => b,
         Err(code) => return code,
     };
@@ -71,7 +71,7 @@ pub(crate) fn otterctl_who_am_i(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let rec = match json::unmarshal::<WhoAmIResp>(&body) {
         Ok(r) => r,
         Err(e) => {
-            errf!(ctx, "otterctl: invalid /api/whoami response: {e}\n");
+            errf!(ctx, "otterctl: /api/whoami 응답을 읽지 못했습니다: {e}\n");
             return 1;
         }
     };

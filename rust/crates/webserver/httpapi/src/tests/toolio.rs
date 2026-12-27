@@ -274,6 +274,13 @@ async fn input_failures() {
             .unwrap()
             .starts_with("잘못된 JSON: ")
     );
+    let big = format!(r#"{{"id":"nope","text":"{}"}}"#, "x".repeat(1 << 20));
+    let r = post_json(&srv, "/api/tools/input", &big).await;
+    assert_eq!(r.status, 413);
+    assert_eq!(
+        r.json()["error"],
+        "본문을 읽지 못했다: 본문이 상한을 넘었다 — 1048576 바이트까지 받는다"
+    );
     assert!(io.pastes.lock().unwrap().is_empty());
 }
 
