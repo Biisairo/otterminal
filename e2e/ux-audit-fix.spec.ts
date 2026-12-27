@@ -393,6 +393,7 @@ test.describe('3묶음 — 말 통일', () => {
   test('TC-UXF-41: 한국어 화면의 설정·카드 상태·Repo 사이드·진입점은 한국어이고 툴팁은 영어다', async ({ page }) => {
     await waitForInit(page);
     await page.locator('#settings-btn').click();
+    await expect(page.locator('#area #modal')).toBeVisible();
     await expect(page.locator('#modal .modal-title')).toHaveText('설정');
     await expect(page.locator('#modal .mtab').first()).toHaveText('프로필');
     await expect(page.locator('#modal .mtab[data-tab="telegram"]')).toHaveText('Telegram');
@@ -534,7 +535,7 @@ test.describe('3묶음 — 설정 행 문법', () => {
     await openSettingsTab(page, 'profile', false);
     const raw = (await page.locator('#pf-fp').textContent()) || '';
     expect(raw).toMatch(FP_RE);
-    await expect(page.locator('#pf-fp-copy')).toHaveAttribute('aria-label', 'Copy the fingerprint');
+    await expect(page.locator('#pf-fp-copy')).toHaveAttribute('aria-label', '지문 복사');
     await page.click('#pf-fp-copy');
     await expect(page.locator('#pf-status')).toHaveText('복사했습니다');
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(raw);
