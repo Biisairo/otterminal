@@ -30,6 +30,7 @@ pub const CODE_NOTHING_TO_STASH: &str = "nothing_to_stash";
 pub const CODE_UNTRACKED_ONLY: &str = "untracked_only";
 pub const CODE_STASH_KEPT: &str = "stash_kept";
 pub const CODE_SUBMODULE_INNER_ONLY: &str = "submodule_inner_only";
+pub const CODE_SUBMODULE_NOT_DISCARDABLE: &str = "submodule_not_discardable";
 pub const CODE_STASH_MOVED: &str = "stash_moved";
 pub const CODE_STALE_OBSERVATION: &str = "stale_observation";
 pub const CODE_PATCH_EMPTY: &str = "patch_empty";
@@ -215,6 +216,7 @@ pub(crate) const GIT_CODES: &[&str] = &[
     CODE_UNTRACKED_ONLY,
     CODE_STASH_KEPT,
     CODE_SUBMODULE_INNER_ONLY,
+    CODE_SUBMODULE_NOT_DISCARDABLE,
     CODE_STALE_OBSERVATION,
     CODE_PATCH_EMPTY,
     CODE_OPERATION_MISMATCH,
@@ -1440,6 +1442,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "서브모듈 안에서만 바뀌어 이 저장소가 스테이지할 것이 없습니다.",
             recover: "서브모듈 안에서 먼저 커밋한 뒤 다시 스테이지하세요.",
+        },
+    ),
+    (
+        "submodule_not_discardable",
+        Doc {
+            meaning: "서브모듈의 변경은 바깥 저장소에서 되돌릴 수 없습니다.",
+            recover: "서브모듈 안에서 되돌리세요. 기록된 커밋으로 맞추려면 서브모듈 탭에서 업데이트하세요.",
         },
     ),
     (

@@ -25,7 +25,7 @@ use crate::commit_ops::commit_op_answer;
 use crate::reply::{WErr, git_error, git_fail, git_json, git_unavailable, obj};
 use crate::req::Req;
 use crate::worktree::git_worktrees_unavailable;
-use crate::write_ops::git_amend_unchanged;
+use crate::write_ops::{git_amend_unchanged, git_strips_comments};
 
 const COMMIT_IDS: [&str; 4] = [
     action::GIT_COMMIT_CHERRY_PICK,
@@ -122,8 +122,9 @@ impl GitServer {
                     Ok(pf) => pf,
                     Err(e) => return git_error(&e),
                 };
+                let strip = git_strips_comments(git.service(), &r.ctx, &root, &message, &pf).await;
                 commit_state_answer(&st, &pf, all, amend, || {
-                    git_amend_unchanged(git.service(), &r.ctx, &root, &message, signoff)
+                    git_amend_unchanged(git.service(), &r.ctx, &root, &message, signoff, strip)
                 })
                 .await
             }

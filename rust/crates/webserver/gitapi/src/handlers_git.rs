@@ -36,6 +36,9 @@ impl GitServer {
             return crate::reply::git_unavailable();
         };
         let pins = self.git_pins_read();
+        if let Ok(pins) = &pins {
+            git.reserve_pins(pins.len());
+        }
         if r.q("observe") == "1"
             && let Ok(pins) = &pins
         {

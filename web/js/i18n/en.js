@@ -992,6 +992,7 @@ I18N.register('en', {
   'why.no_head': 'There is no commit to reset to',
   'why.nothing_to_clean': 'No untracked files to clean',
   'why.nothing_to_stash': 'No changes to stash',
+  'why.submodule_not_discardable': 'Submodule changes cannot be discarded here — discard them inside the submodule',
   'why.submodule_inner_only': 'Nothing here for this repository to stage — commit inside the submodule first',
   'why.untracked_only': 'Only untracked files ({count}) — turn on include untracked',
   'tip.notify_ok': 'Dismiss this message',

@@ -352,6 +352,6 @@ async fn harness_commit_job_issues_undo() {
     assert!(!r.undo_token.is_empty() && !r.oid.is_empty());
     assert_eq!(
         f.wrote(),
-        vec![vec!["commit", "--file=-", "--cleanup=strip"]]
+        vec![vec!["commit", "--file=-", "--cleanup=whitespace"]]
     );
 }
