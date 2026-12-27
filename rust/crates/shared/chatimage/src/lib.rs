@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 
 pub const MAX_BYTES: usize = 10 << 20;
 pub const MAX_IMAGES: usize = 4;
-pub const MAX_THUMB: usize = 8 << 10;
+pub const MAX_THUMB: usize = 512;
 pub const CHUNK: usize = 512 << 10;
 pub const ID_LEN: usize = 32;
 

@@ -51,6 +51,19 @@ test('조각 키가 부팅·index.html·동적 조립에서 쓰이면 잡는다'
   }
 });
 
+test('자리를 정한 동적 키는 그 조각에만 둔다', () => {
+  const homed = (k) => (k.startsWith('err.git_') ? 'git' : null);
+  const at = (b) => new Map([['git', { ko: ['git.title', 'git.n.other'], en: ['git.title', 'git.n.other'] }], ['settings', { ko: [], en: [] }]]
+    .map(([n, p]) => [n, n === b ? { ko: [...p.ko, 'err.git_x'], en: [...p.en, 'err.git_x'] } : p]));
+  const flagged = new Set(['git', 'settings']);
+  assert.deepEqual(partProblems(input({ parts: at('git'), homed, flagged })), []);
+  assert.equal(partProblems(input({ parts: at('settings'), homed, flagged })).length, 1);
+  const base = input().base;
+  const p = partProblems(input({ base: { ko: [...base.ko, 'err.git_x'], en: [...base.en, 'err.git_x'] }, homed }));
+  assert.equal(p.length, 1);
+  assert.match(p[0], /err\.git_x/);
+});
+
 test('조각의 ko/en 키 집합이 다르면 잡는다(복수형 .one 은 en 의 것)', () => {
   const p = partProblems(input({ parts: new Map([['git', { ko: ['git.title', 'git.n.other'], en: ['git.n.one', 'git.n.other'] }]]) }));
   assert.equal(p.length, 1);

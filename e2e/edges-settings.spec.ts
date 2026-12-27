@@ -218,4 +218,37 @@ test.describe.serial('설정 ▸ Edges', () => {
     await expect(page.locator(`#eg-edges .eg-item[data-fp="${aFp}"] .eg-notify`)).toBeVisible();
     await expect(page.locator('#eg-invites .sbx-status')).toHaveCount(1);
   });
+
+  test('FR-UQF-190 초대와 맺기의 실패는 다음에 할 일을 말하고 원문을 내지 않는다', async ({ page, otterServer }) => {
+    const b = await pwRequest.newContext({ baseURL: otterServer.baseURL });
+    const node = { enabled: true, port: otterServer.port + B_NODE_OFFSET, bind: '127.0.0.1', name: 'node-b', advertise: '127.0.0.1' };
+    try {
+      expect((await b.put('/api/edges/node', { data: { ...node, advertise: '' } })).status()).toBe(200);
+      await waitForInit(page);
+      await openEdgesTab(page);
+      await expect(page.locator('#eg-port-state')).toContainText('127.0.0.1');
+      let asked = 0;
+      page.on('request', (r) => { if (r.url().endsWith('/api/edges/invite')) asked++ });
+      await page.click('#eg-inv-make');
+      await expect(page.locator('#eg-inv-status')).toHaveText('상대가 접속할 이 기기의 주소를 넣으세요.');
+      await expect(page.locator('#eg-inv-addr')).toBeFocused();
+      expect(asked).toBe(0);
+      await page.locator('#eg-inv-addr').fill('127.0.0.1');
+      await makeInvite(page);
+
+      const inv = await a.post('/api/edges/invite', { data: {} });
+      const raw = JSON.parse(Buffer.from((await inv.json()).code.slice('dmedge1:'.length), 'base64url').toString());
+      const portKey = Object.keys(raw).find((k) => raw[k] === otterServer.port + A_NODE_OFFSET)!;
+      raw[portKey] = otterServer.port + CLOSED_OFFSET;
+      await page.locator('#eg-add-code').fill('dmedge1:' + Buffer.from(JSON.stringify(raw)).toString('base64url'));
+      await page.click('#eg-add');
+      const st = page.locator('#eg-add-status');
+      await expect(st).toContainText('상대 노드에 닿지 못했습니다');
+      await expect(st).not.toContainText(/https?:|Post|refused|tcp/);
+      expect(await page.evaluate(() => (window as any).__otterminalErrors.items().some((x: any) => x.kind === 'edge'))).toBe(true);
+    } finally {
+      expect((await b.put('/api/edges/node', { data: node })).status()).toBe(200);
+      await b.dispose();
+    }
+  });
 });

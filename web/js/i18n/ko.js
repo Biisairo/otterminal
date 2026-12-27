@@ -709,16 +709,6 @@ I18N.register('ko', {
   'err.telegram_topics_need_bridge': 'Telegram 을 켜고 token 과 계정을 먼저 등록하세요.',
   'err.telegram_send_failed': 'Telegram 이 받지 않았습니다. 봇과의 대화에서 시작을 누르세요.',
   'err.telegram_no_token': '먼저 봇 token 을 저장하세요.',
-  'err.chat_image_unsupported': 'PNG·JPEG·WebP·GIF 이미지만 보낼 수 있습니다.',
-  'err.chat_image_too_large': '이미지 하나는 10 MiB 이하여야 합니다.',
-  'err.chat_image_gone': '이미지가 남아 있지 않습니다 — 보낸 노드가 다시 시작했거나 24시간이 지났습니다.',
-  'err.chat_image_bad': '받은 이미지가 원본과 다릅니다.',
-  'err.chat_image_timeout': '이미지를 제때 받지 못했습니다.',
-  'err.chat_name_invalid': '방 이름은 한 줄이고 한글 85자, 영문 256자까지입니다. 보이지 않는 글자(일부 이모지 포함)는 쓸 수 없습니다.',
-  'err.chat_purpose_invalid': '목적은 한 줄이고 한글 170자, 영문 512자까지입니다. 보이지 않는 글자(일부 이모지 포함)는 쓸 수 없습니다.',
-  'err.chat_rooms_full': '방이 너무 많습니다. 쓰지 않는 방에서 나간 뒤 다시 만드세요.',
-  'err.chat_unavailable': '채팅이 아직 준비되지 않았습니다. 잠시 뒤 다시 하세요.',
-  'err.chat_unreachable': '채팅 데몬에 닿지 못했습니다. 잠시 뒤 다시 하세요.',
 
   // ── poll ──
   'poll.stats.hint': '하단 상태바의 CPU·메모리·지연',
