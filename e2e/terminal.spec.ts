@@ -4,7 +4,7 @@ import { TMP } from './osenv';
 test.describe('Terminal features', () => {
   test('search opens and closes', async ({ page }) => {
     await waitForInit(page);
-    await page.keyboard.press('Control+f');
+    await page.keyboard.press('ControlOrMeta+f');
     // 제품은 `[hidden]` **속성**으로 숨긴다 (`tool-search.js` `_searchOpen`).
     // 숨김의 어휘는 하나다 (FR-LAY-30) — 클래스를 재면 영영 맞지 않는다.
     await expect(page.locator('#search-bar')).toBeVisible();
@@ -24,7 +24,7 @@ test.describe('Terminal features', () => {
     await expect(page.locator('#area .pn.focused .xterm-rows')).toContainText('findme_12345', { timeout: 10000 });
 
     // Open search.
-    await page.keyboard.press('Control+f');
+    await page.keyboard.press('ControlOrMeta+f');
     await expect(page.locator('#search-bar')).toBeVisible();
 
     // Type search query.
@@ -56,7 +56,7 @@ test.describe('Terminal features', () => {
     await expect(page.locator('#area .pn.focused .xterm-rows'))
       .toContainText('fui15_alpha', { timeout: 10000 });
 
-    await page.keyboard.press('Control+f');
+    await page.keyboard.press('ControlOrMeta+f');
     await expect(page.locator('#search-bar')).toBeVisible();
     // 토글 셋이 다 있다 — 편집기 찾기 줄과 같은 구성이다.
     await expect(page.locator('#search-case')).toBeVisible();

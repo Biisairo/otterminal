@@ -341,7 +341,7 @@ const IS_MAC=(()=>{
 // (e.g. Ctrl OR Cmd) that the single-binding `shortcuts` table can't express.
 // They are dispatched through the same `executeAction` path as user shortcuts.
 const BUILTIN_HOTKEYS = [
-  { match: e => e.code === 'KeyF' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey, action: 'toggleSearch' },
+  { match: e => e.code === 'KeyF' && (e.metaKey || (e.ctrlKey && !IS_MAC)) && !e.altKey && !e.shiftKey, action: 'toggleSearch' },
 ];
 
 

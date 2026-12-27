@@ -10,7 +10,7 @@ use super::*;
 use crate::detach::run_detach;
 use crate::download::run_download;
 use crate::edit::run_edit;
-use crate::helptext::OTTERCTL_HELP;
+use crate::helptext::{DOWNLOAD_HELP, OTTERCTL_HELP};
 use crate::http::server_addr;
 use crate::openurl::run_open_url;
 use crate::otterctl::notify::sanitize_notify_label;
@@ -122,7 +122,7 @@ fn server_addr_in_container() {
 // ── 차분 시나리오 (helper-otterctl·helper-otterctl-sub·helper-misc) ─────────
 
 /// testdata/helper_scenarios.jsonl 은 Go 참조 바이너리(go1.27.2)를 hermetic.sh 아래에서 돌려
-/// 기록한 것이다. 현재 폴더는 `CWD` 로 지웠다.
+/// 기록한 것이다. 현재 폴더는 `CWD` 로 지웠다. `download` 행만 FR-UQF-25 의 새 동작이다.
 #[test]
 fn helper_scenarios_match_go() {
     let home = tmp();
@@ -557,15 +557,116 @@ fn detach_payloads() {
 }
 
 #[test]
-fn download_and_edit() {
+fn download_sends_checked_path() {
     let env = Env::with_vars([("X", "y")]);
-    let got = run_with(&env, run_download, &[], b"");
-    assert_eq!(got.1, "\x1b]777;Download;\x07");
-    let messy = otter_shared_testpath::abs(&["abs", ".", "x"]);
-    let got = run_with(&env, run_download, &[messy.to_str().unwrap()], b"");
-    let clean = otter_shared_testpath::abs(&["abs", "x"]);
-    assert_eq!(got.1, format!("\x1b]777;Download;{}\x07", clean.display()));
+    let dir = tmp();
+    let file = dir.path().join("a.txt");
+    std::fs::write(&file, "x").unwrap();
+    let fold = dir.path().join("fold");
+    std::fs::create_dir(&fold).unwrap();
+    let sent =
+        |path: &std::path::Path| run_with(&env, run_download, &[path.to_str().unwrap()], b"");
+    let osc = |path: &str| (0, format!("\x1b]777;Download;{path}\x07"), String::new());
 
+    assert_eq!(sent(&file), osc(file.to_str().unwrap()));
+    let messy = dir.path().join("fold").join("..").join("a.txt");
+    assert_eq!(sent(&messy), osc(file.to_str().unwrap()));
+    let want = format!("{}/", fold.display());
+    assert_eq!(sent(&fold), osc(&want));
+    assert_eq!(sent(&fold.join("")), osc(&want));
+}
+
+#[test]
+fn download_reports_why_it_cannot_send() {
+    let env = Env::with_vars([("X", "y")]);
+    let usage = DOWNLOAD_HELP.to_owned();
+    assert_eq!(
+        run_with(&env, run_download, &[], b""),
+        (1, String::new(), usage.clone())
+    );
+    for flag in ["-h", "--help"] {
+        assert_eq!(
+            run_with(&env, run_download, &[flag], b""),
+            (0, usage.clone(), String::new())
+        );
+    }
+    let dir = tmp();
+    let none = dir.path().join("nope.txt");
+    assert_eq!(
+        run_with(&env, run_download, &[none.to_str().unwrap()], b""),
+        (
+            1,
+            String::new(),
+            format!("download: 파일 없음: {}\n", none.display())
+        )
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn download_never_writes_control_characters_of_a_name() {
+    let env = Env::with_vars([("X", "y")]);
+    let dir = tmp();
+    for (name, shown) in [
+        ("a\x07b", "a\\u{7}b"),
+        ("a\x1b]0;x\x07", "a\\u{1b}]0;x\\u{7}"),
+        ("a\nb", "a\\nb"),
+        ("a\u{9d}b", "a\\u{9d}b"),
+    ] {
+        let path = dir.path().join(name);
+        let line = |why: &str| {
+            let to = dir.path().join(shown);
+            (
+                1,
+                String::new(),
+                format!("download: {why}: {}\n", to.display()),
+            )
+        };
+        let arg = path.to_str().unwrap();
+        assert_eq!(run_with(&env, run_download, &[arg], b""), line("파일 없음"));
+        std::fs::write(&path, "x").unwrap();
+        assert_eq!(
+            run_with(&env, run_download, &[arg], b""),
+            line("이름에 제어 문자가 있어 보낼 수 없습니다")
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn download_reports_unreadable_and_special_files() {
+    use std::os::unix::fs::PermissionsExt;
+    let env = Env::with_vars([("X", "y")]);
+    let dir = tmp();
+    let locked = dir.path().join("locked.txt");
+    std::fs::write(&locked, "x").unwrap();
+    let sealed = dir.path().join("sealed");
+    std::fs::create_dir(&sealed).unwrap();
+    for path in [&locked, &sealed] {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let got = run_with(&env, run_download, &[path.to_str().unwrap()], b"");
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(
+            got,
+            (
+                1,
+                String::new(),
+                format!("download: 읽을 권한이 없습니다: {}\n", path.display())
+            )
+        );
+    }
+    assert_eq!(
+        run_with(&env, run_download, &["/dev/null"], b""),
+        (
+            1,
+            String::new(),
+            "download: 파일이나 폴더가 아닙니다: /dev/null\n".to_owned()
+        )
+    );
+}
+
+#[test]
+fn edit_opens_files_only() {
     let dir = tmp();
     let file = dir.path().join("a.txt");
     std::fs::write(&file, "x").unwrap();

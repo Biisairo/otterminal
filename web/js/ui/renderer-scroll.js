@@ -18,7 +18,7 @@ Object.assign(Renderer.prototype, {
    * 있었는가"를 적는다 — 출력이 흐르는 터미널에서는 그것만이 뜻을 잃지 않는다.
    */
   _grabScroll(p){
-    const rec={p,atBottom:true,y:0,alt:false};
+    const rec={p,atBottom:true,y:0,alt:false,asleep:!p._seqLive};
     try{
       const buf=p.term&&p.term.buffer.active;
       if(buf){
@@ -152,7 +152,7 @@ Object.assign(Renderer.prototype, {
          * 두 줄, FR-VSR-22). 바닥 갈래만 빠져 있었고, 그 갈래가 곧 "터미널을
          * 보던 대로 두고 나갔다 오는" 가장 흔한 경우다.
          */
-        p.term.scrollToBottom();
+        if(!rec.asleep) p.term.scrollToBottom();
         this._syncAfterRestore(p,true); return;
       }
       const max=Math.max(0,buf.length-p.term.rows);
@@ -219,7 +219,7 @@ Object.assign(Renderer.prototype, {
   _nudgeScrollArea(p){
     try{
       const buf=p.term.buffer.active;
-      if(buf.type==='alternate'||buf.viewportY<=0) return;
+      if(buf.type==='alternate'||buf.viewportY<=0||buf.viewportY<buf.baseY) return;
       p.term.scrollLines(-1);
       p.term.scrollToBottom();
     }catch{}

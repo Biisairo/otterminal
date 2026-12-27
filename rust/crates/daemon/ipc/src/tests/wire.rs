@@ -242,6 +242,46 @@ async fn shell_probe_real_shell() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn clear_empties_the_screen_and_its_history() {
+    if !otter_shared_testpath::posix_shell() {
+        return;
+    }
+    let d = daemon("b");
+    let mut c = raw(&d.sock);
+    let (id, _) = create_shell(&mut c);
+    let b64 = "cHJpbnRmICdnb25lLSVzXG4nIHRleHQK";
+    c.send(&format!(
+        r#"{{"id":2,"method":"write","params":{{"id":"{id}","data":"{b64}"}}}}"#
+    ));
+    c.recv_id(2);
+    for (n, want) in [(1_000, true), (2_000, false)] {
+        if !want {
+            c.send(&format!(
+                r#"{{"id":3,"method":"clear","params":{{"id":"{id}"}}}}"#
+            ));
+            let r: Value = serde_json::from_str(&c.recv_id(3)).unwrap();
+            assert_eq!(r["result"]["cleared"], true, "{r}");
+        }
+        let deadline = Instant::now() + Duration::from_secs(10);
+        for n in n.. {
+            c.send(&format!(
+                r#"{{"id":{n},"method":"screentext","params":{{"id":"{id}"}}}}"#
+            ));
+            let r: Value = serde_json::from_str(&c.recv_id(n)).unwrap();
+            if r["result"]["text"].as_str().unwrap().contains("gone-text") == want {
+                break;
+            }
+            assert!(Instant::now() < deadline, "{r}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    c.send(r#"{"id":4,"method":"clear","params":{"id":"none"}}"#);
+    let r: Value = serde_json::from_str(&c.recv_id(4)).unwrap();
+    assert_eq!(r["error"]["code"], otter_shared_toolipc::CODE_NOT_FOUND);
+    kill_shell(&mut c, &id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn marks_and_output_are_answered() {
     if !otter_shared_testpath::posix_shell() {
         return;

@@ -313,6 +313,9 @@ impl Conn {
             ipc::METHOD_MARK_OUTPUT => {
                 return self.go_slow(false, move |c| handlers::mark_output(c, &req));
             }
+            ipc::METHOD_CLEAR => {
+                return self.go_slow(false, move |c| handlers::clear(c, &req));
+            }
             ipc::METHOD_SEARCH => {
                 return self.go_slow(false, move |c| handlers::search(c, &req));
             }

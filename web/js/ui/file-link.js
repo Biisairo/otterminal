@@ -31,16 +31,17 @@ function filePathCandidates(text){
   return out;
 }
 
-/** FR-FPL-2: 절대 경로면 그대로, 아니면 cwd 기준. cwd 를 모르면 `''`. `~` 는 펼치지 않는다. */
-function filePathResolve(p,cwd){
+/** FR-FPL-2: 절대 경로면 그대로, 아니면 cwd 기준. cwd 를 모르면 `''`. `~/` 는 `home` 으로 펼친다. */
+function filePathResolve(p,cwd,home){
   if(isAbsPath(p)) return p;
+  if(/^~[\\/]/.test(p)) return home?pathJoin(home,p.slice(2)):'';
   if(!cwd) return '';
   return pathJoin(cwd,p.replace(/^(\.[\\/])+/,''));
 }
 
 /** FR-FPL-3: 있는 파일인 후보만 `{cand, abs}` 로. 한 요청으로 묻는다. */
 async function filePathExisting(cands,cwd){
-  const xs=cands.map(cand=>({cand,abs:filePathResolve(cand.path,cwd)})).filter(x=>x.abs);
+  const xs=cands.map(cand=>({cand,abs:filePathResolve(cand.path,cwd,window.app?.editor?._edHome?.())})).filter(x=>x.abs);
   if(!xs.length) return [];
   const known=await fileStampsKnown(xs.map(x=>x.abs));
   return xs.filter(x=>known.has(x.abs));

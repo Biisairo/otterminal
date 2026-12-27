@@ -161,6 +161,8 @@ pub struct Modes {
 }
 
 #[cfg(test)]
+mod clear_tests;
+#[cfg(test)]
 mod compact_tests;
 #[cfg(test)]
 mod marks_tests;

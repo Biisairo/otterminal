@@ -17,7 +17,10 @@ use crate::ansi::go_string;
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error};
 use crate::inbox::{ChatRef, Enqueued, Linked, Outcome, Queue};
 use crate::req::Req;
-use crate::toolhub::with_req;
+use crate::toolhub::{ToolError, with_req};
+
+const NO_TERMINAL: &str = "터미널이 없다";
+const CLEAR_BUSY: &str = "전체 화면 프로그램이 화면을 쓰고 있어 지울 수 없다";
 
 /// 서버가 보낸 봉투의 발신자 이름이다.
 #[allow(dead_code)]
@@ -319,6 +322,30 @@ impl Server {
         })
     }
 
+    pub(crate) async fn api_tool_clear(&self, r: &mut Req) -> Response {
+        self.clear_tool(r).await.unwrap_or_else(|res| res)
+    }
+
+    async fn clear_tool(&self, r: &mut Req) -> Result<Response, Response> {
+        self.tool_io_ready()?;
+        let body: ClearReq = decode_json_body(r, 0).await?;
+        let tool_id = self.resolve_tool_id(&body.id)?;
+        let Some(hub) = self.tools(Some(r)) else {
+            return Err(write_tool_io_error(StatusCode::NOT_FOUND, NO_TERMINAL));
+        };
+        let done = tokio::task::spawn_blocking(move || hub.clear_tool(&tool_id))
+            .await
+            .unwrap_or_else(|e| Err(ToolError::Other(e.to_string())));
+        match done {
+            Ok(true) => Ok(write_json(&ClearResp { ok: true })),
+            Ok(false) => Err(write_tool_io_error(StatusCode::CONFLICT, CLEAR_BUSY)),
+            Err(ToolError::NotFound(_)) => {
+                Err(write_tool_io_error(StatusCode::NOT_FOUND, NO_TERMINAL))
+            }
+            Err(e) => Err(write_tool_io_error(StatusCode::BAD_GATEWAY, &e.to_string())),
+        }
+    }
+
     /// POST /api/tools/message {to, from, message}: 봉투로 감싸 대상의 입력에 넣고 제출한다.
     pub(crate) async fn api_tool_message(&self, r: &mut Req) -> Response {
         if let Err(res) = self.tool_io_ready() {
@@ -411,6 +438,17 @@ struct OutputBody {
     text: String,
     #[serde(rename = "toolId")]
     tool_id: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct ClearReq {
+    id: String,
+}
+
+#[derive(Serialize)]
+struct ClearResp {
+    ok: bool,
 }
 
 #[derive(Deserialize, Default)]

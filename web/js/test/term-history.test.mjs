@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
 import { CONSTANTS, load, fakeClock, TERM_PANE } from './harness.mjs';
+
+const VIEW = 'ui/term-history-view.js';
 
 /**
  * PERF M2 §2.7 위로 스크롤 받기 (FR-TRM-5, D-20) — `TermHistory`.
@@ -34,29 +39,35 @@ function fakeTerm(rows) {
     cols: 80, rows: 2, buffer: { active: buf }, options: { theme: {} }, scrolled: 0,
     write(_d, cb) { if (cb) cb() },
     registerMarker(off) { return { line: buf.baseY + buf.cursorY + off, onDispose() {}, dispose() {} } },
-    scrollToBottom() { this.scrolled++ }, focus() {}, reset() {}, dispose() {},
+    scrollToBottom() { this.scrolled++ }, focus() {}, reset() {}, dispose() {}, hasSelection: () => false,
+    scrollToLine(y) { this.line = y },
   };
 }
 
 function fakeView() {
-  const b = { length: 0, viewportY: 0, baseY: 0 };
+  const b = { length: 0, viewportY: 0, baseY: 0, cursorY: 0 };
   return {
-    buffer: { active: b }, writes: [],
+    buffer: { active: b }, writes: [], sel: '', cols: 80,
+    hasSelection() { return !!this.sel }, getSelection() { return this.sel },
+    scrollPages(d) { this.paged = (this.paged || 0) + d },
+    registerMarker(off) { return { line: b.baseY + off, dispose() {} } },
+    registerDecoration(o) { this.deco = o; return { onRender() {}, dispose() {} } },
     onScroll(f) { this.sf = f },
     reset() {},
-    write(d, cb) { this.writes.push(d); b.length = d.split('\r\n').length; if (cb) cb() },
+    write(d, cb) { this.writes.push(d); const ls = d.split('\r\n'); b.length = ls.length; b.getLine = (i) => ({ isWrapped: false, translateToString: () => ls[i] }); if (cb) cb() },
     scrollToLine(y) { this.line = y }, scrollToBottom() {},
     dispose() { this.disposed = true },
   };
 }
 
-function pane(rows) {
-  const ctx = load(['core/i18n.js', 'i18n/ko.js', ...CONSTANTS, 'core/settings-schema.js', 'core/settings-state.js', 'core/timer-hub.js', 'ui/clipboard.js', 'ui/term-clipboard.js', ...TERM_PANE], {
+function pane(rows, parts = TERM_PANE) {
+  const ctx = load(['core/i18n.js', 'i18n/ko.js', 'i18n/uiact.ko.js', ...CONSTANTS, 'core/settings-schema.js', 'core/settings-state.js', 'core/timer-hub.js', 'ui/clipboard.js', 'ui/term-clipboard.js', ...parts], {
     clock: fakeClock(),
     globals: { location: { protocol: 'http:', host: 'h' } },
-    expose: ['TerminalTool', 'OP', 'TERM_MUX', 'SEQ_FLAG_FULL', 'SEQ_FLAG_SNAP', 'TERM_HISTORY_CHUNK'],
+    expose: ['TerminalTool', 'Screens', 'OP', 'TERM_MUX', 'SEQ_FLAG_FULL', 'SEQ_FLAG_SNAP', 'TERM_HISTORY_CHUNK'],
   });
   ctx.app = { isMobile: false, focus: { owner: { resizeCheck: () => true } }, renderer: { life: { unmount() {} } } };
+  ctx.Screens._ready.add('uiact');
   const ch = new FakeChannel();
   ctx.TERM_MUX.attach(ch);
   const p = new ctx.TerminalTool('t1', 'tool');
@@ -67,6 +78,23 @@ function pane(rows) {
   ch.hello();
   p.wake();
   return { ctx, p, ch, views };
+}
+
+function unloaded(rows) {
+  const o = pane(rows, TERM_PANE.filter((f) => f !== VIEW));
+  const src = readFileSync(new URL('../' + VIEW, import.meta.url), 'utf8');
+  const loads = [];
+  o.ctx.Screens._ready.delete('uiact');
+  o.ctx.Screens.load = (name) => new Promise((res, rej) => { loads.push({ name, res, rej }) });
+  const tick = () => new Promise((r) => { setImmediate(r) });
+  const land = () => {
+    new vm.Script(src).runInContext(o.ctx);
+    o.p.history._makeView = () => { const v = fakeView(); o.views.push(v); return v };
+    for (const l of loads) l.res();
+    return tick();
+  };
+  const fail = () => { for (const l of loads.splice(0)) l.rej(new Error('offline')); return tick() };
+  return { ...o, loads, land, fail };
 }
 
 function snapSeq(ctx, firstLine) {
@@ -198,4 +226,177 @@ test('openHistoryAt(줄 번호): 그 줄이 가운데쯤 오게, 실시간 맨 �
   p.history.close();
   p.openHistoryAt(99);
   assert.equal(asks(ch)[1].before, 100);
+});
+
+function opened(ctx, p, ch) {
+  p._onOp(snapSeq(ctx, 50));
+  p.history.onUp();
+  answer(ch, p, { from: 40, top: 30, lines: ['L40', 'L41', 'L50'] });
+}
+
+test('FR-UQF-19: 맨 위의 Shift+PageUp 은 다음 구간을 묻고, 그 아래에서는 굴린다', () => {
+  const { ctx, p, ch, views } = pane(rows('L50', '$ '));
+  opened(ctx, p, ch);
+  const up = { type: 'keydown', key: 'PageUp', shiftKey: true };
+  assert.equal(p.history.onKey(up), true);
+  assert.equal(asks(ch)[1].before, 40);
+  answer(ch, p, { from: 30, top: 30, lines: ['L30'] });
+  views[0].buffer.active.viewportY = 1;
+  p.history.onKey(up);
+  assert.equal(views[0].paged, -1);
+  views[0].buffer.active.viewportY = 0;
+  p.history.onKey(up);
+  assert.equal(asks(ch).length, 2, '저장소 맨 위인데 또 물었다');
+});
+
+test('FR-UQF-20: 선택이 있으면 복사 키는 닫지 않고, 없으면 닫는다', () => {
+  const { ctx, p, ch, views } = pane(rows('L50', '$ '));
+  const copied = [];
+  ctx.ClipboardWriter.copyWithToast = (s) => { copied.push(s) };
+  opened(ctx, p, ch);
+  views[0].sel = 'L40\nL41\n\n';
+  for (const m of [{ metaKey: true, ctrlKey: false }, { ctrlKey: true, metaKey: false }]) {
+    assert.equal(p.history.onKey({ type: 'keydown', key: 'c', ...m }), true);
+  }
+  assert.deepEqual(copied, ['L40\nL41', 'L40\nL41']);
+  assert.equal(p.history.isOpen, true);
+  views[0].sel = '';
+  assert.equal(p.history.onKey({ type: 'keydown', key: 'c', ctrlKey: true, metaKey: false }), false);
+  assert.equal(p.history.isOpen, false);
+});
+
+test('FR-UQF-34: 찾은 줄에 강조를 단다', () => {
+  const { ctx, p, ch, views } = pane(rows('L100', '$ '));
+  p._onOp(snapSeq(ctx, 100));
+  p.openHistoryAt(41);
+  answer(ch, p, { from: 40, top: 0, lines: ['a', 'b', 'c'] });
+  assert.equal(views[0].deco.marker.line, 1);
+});
+
+test('FR-UQF-28: 잠들 때 보던 줄 번호를 적고 다음 스냅숏에서 그 줄로 간다', () => {
+  const rs = rows('L10', 'L11', 'L12', 'L13', '$ ');
+  const { ctx, p } = pane(rs);
+  p._onOp(snapSeq(ctx, 10));
+  p.term.buffer.active.viewportY = 1;
+  p.sleep();
+  rs.splice(0, 1);
+  rs.push({ s: 'L14' });
+  p.wake();
+  p._onOp(snapSeq(ctx, 11));
+  assert.equal(p.term.line, 0);
+  p.term.line = undefined;
+  p.term.buffer.active.viewportY = p.term.buffer.active.baseY;
+  p.sleep();
+  p.wake();
+  p._onOp(snapSeq(ctx, 11));
+  assert.equal(p.term.line, undefined, '맨 아래에 있던 화면을 옮겼다');
+});
+
+test('FR-UQF-24: 끝난 터미널은 덮개를 걷지 않고 잠들지도 않는다', () => {
+  const { ctx, p } = pane(rows('L1', '$ '));
+  let hides = 0, resets = 0;
+  p._hideOverlay = () => { hides++ };
+  p.term.reset = () => { resets++ };
+  p._onOp(new Uint8Array([ctx.OP.EXIT]));
+  p._onWsReady();
+  p.sleep();
+  assert.deepEqual([hides, resets], [0, 0]);
+});
+
+test('묶음이 실리기 전의 휠은 사라지지 않는다 — 실린 뒤 한 번 묻고 연다', async () => {
+  const { ctx, p, ch, views, loads, land } = unloaded(rows('L100', '$ '));
+  p._onOp(snapSeq(ctx, 100));
+  p.history.onUp();
+  p.history.onUp();
+  assert.deepEqual([...new Set(loads.map((l) => l.name))], ['uiact']);
+  assert.equal(asks(ch).length, 0);
+  await land();
+  assert.deepEqual(asks(ch).map((m) => m.before), [101]);
+  answer(ch, p, { from: 98, top: 0, lines: ['L98', 'L99', 'L100'] });
+  assert.equal(views.length, 1);
+});
+
+test('묶음이 실리기 전의 Shift+PageUp 도 실린 뒤 연다', async () => {
+  const { ctx, p, ch, land } = unloaded(rows('L100', '$ '));
+  p._onOp(snapSeq(ctx, 100));
+  assert.equal(p.history.onKey({ type: 'keydown', key: 'PageUp', shiftKey: true }), false);
+  p.history.onKey({ type: 'keydown', key: 'Shift' });
+  await land();
+  assert.deepEqual(asks(ch).map((m) => m.before), [101]);
+});
+
+test('묶음이 실리기 전에 고른 검색 결과는 그 줄로 열고, 겹친 휠이 가로채지 않는다', async () => {
+  for (const wheelFirst of [true, false]) {
+    const { ctx, p, ch, land } = unloaded(rows('L100', '$ '));
+    p._onOp(snapSeq(ctx, 100));
+    if (wheelFirst) p.history.onUp();
+    p.openHistoryAt(40);
+    if (!wheelFirst) p.history.onUp();
+    await land();
+    assert.deepEqual(asks(ch).map((m) => m.before), [42]);
+  }
+});
+
+test('묶음을 기다리는 동안 입력하거나 잠들거나 칸이 닫히면 열지 않는다', async () => {
+  for (const stop of [(p) => p.history.onKey({ type: 'keydown', key: 'e' }), (p) => p.sleep(), (p) => { p.term = null }]) {
+    const { ctx, p, ch, land } = unloaded(rows('L100', '$ '));
+    p._onOp(snapSeq(ctx, 100));
+    p.history.onUp();
+    stop(p);
+    const opens = ch.sent.length;
+    await land();
+    assert.equal(asks(ch).length, 0);
+    assert.equal(ch.sent.length, opens);
+    assert.equal(p.history.want, -1);
+  }
+});
+
+test('묶음을 받지 못하면 다음 손짓이 다시 싣는다', async () => {
+  const { ctx, p, ch, loads, land, fail } = unloaded(rows('L100', '$ '));
+  p._onOp(snapSeq(ctx, 100));
+  p.history.onUp();
+  await fail();
+  assert.equal(loads.length, 0);
+  p.history.onUp();
+  assert.equal(loads.length, 1);
+  await land();
+  assert.equal(asks(ch).length, 1);
+});
+
+test('묶음 없이도 번호 세기·잠들기·키는 돈다', () => {
+  const { ctx, p, loads } = unloaded(rows('L9', '$ '));
+  p._onOp(snapSeq(ctx, 9));
+  p.history.track();
+  assert.equal(p.history.topNo(), 9);
+  assert.equal(p.history.onKey({ type: 'keydown', key: 'Escape' }), false);
+  p.sleep();
+  p.wake();
+  p._onOp(snapSeq(ctx, 11));
+  assert.equal(p.history.topNo(), 11);
+  assert.equal(loads.length, 0);
+});
+
+test('FR-UQF-28: 데몬의 줄 번호가 어긋나도 글자를 맞춰 보던 줄로 간다', () => {
+  const rs = rows('', '', '', 'L10', 'L11', 'L12', 'L13', 'L14', 'L15', 'L16', 'L17', '$ ');
+  const { ctx, p } = pane(rs);
+  p._onOp(snapSeq(ctx, 0));
+  p.term.buffer.active.viewportY = 4;
+  p.sleep();
+  rs.splice(0, 3);
+  rs.push({ s: 'L18' }, { s: 'L19' });
+  p.wake();
+  p._onOp(snapSeq(ctx, 0));
+  assert.equal(rs[p.term.line].s, 'L11');
+});
+
+test('FR-UQF-28: 보던 줄이 사라졌으면 남은 맨 위로 간다', () => {
+  const rs = rows('L10', 'L11', 'L12', 'L13', '$ ');
+  const { ctx, p } = pane(rs);
+  p._onOp(snapSeq(ctx, 10));
+  p.term.buffer.active.viewportY = 1;
+  p.sleep();
+  rs.splice(0, 5, ...rows('N30', 'N31', 'N32', '$ '));
+  p.wake();
+  p._onOp(snapSeq(ctx, 30));
+  assert.equal(p.term.line, 0);
 });

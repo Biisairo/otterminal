@@ -80,6 +80,9 @@ impl ToolHub for Hub {
     fn mark_output_tool(&self, id: &str, mark: u64) -> Result<MarkOutput, ToolError> {
         self.0.mark_output_tool(id, mark).map_err(tool_err)
     }
+    fn clear_tool(&self, id: &str) -> Result<bool, ToolError> {
+        self.0.clear_tool(id).map_err(tool_err)
+    }
     fn search_tool(
         &self,
         p: &otter_shared_toolipc::SearchParams,

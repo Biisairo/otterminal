@@ -246,6 +246,8 @@ const OSC_CARRY_MAX=4096;
 const OSC_CARRY_MS=50;
 const TERM_UPLOAD_NO_CWD=t('core.term_upload_no_cwd');
 const TERM_PASTE_WRAP=['\x1b[200~','\x1b[201~'];
+const TERM_PASTE_DROP_RE=/[\x1b\x9b]/g;
+const TERM_COPY_TAIL_RE=/(?:\r?\n[ \t]*)+$/;
 
 // ── 전송 알림 (TERM_XFER_NOTICE_SRS §3) ──
 

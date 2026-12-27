@@ -171,8 +171,14 @@ attachment; filename="<ASCII 폴백>"; filename*=UTF-8''<퍼센트 인코딩>
 **FR-FTR-2.** 대상이 디렉터리면 `400` 으로 거절한다. 헤더를 하나도 쓰기 **전에**
 판정한다 — 나간 헤더는 되돌릴 수 없다 (§2.1).
 
+> (개정 2026-12-27, FR-UQF-25) `/api/download` 의 경로가 `/` 로 끝나고 그 자리가
+> 디렉터리면 zip 을 준다. 상한과 거절은 `/api/fs/download-dir` 과 같다. 터미널의
+> `download <폴더>` 가 이 길을 쓴다. `/api/fs/download-dir` 은 편집기의 루트 목록에 있는
+> 자리만 받으므로 터미널의 폴더에는 쓸 수 없다. 끝의 `/` 가 없으면 종전대로 400 이다.
+
 **FR-FTR-3.** 다운로드 실패 본문에 서버의 경로를 싣지 않는다. 없으면 `not found`,
-읽을 수 없으면 `cannot read file`, 디렉터리면 `not a file` 이다.
+읽을 수 없으면 `cannot read file`, 디렉터리면 `not a file` 이다. 업로드할 자리에 쓸 권한이 없으면 403 과 코드
+`permission_denied` 다(개정 2026-12-27, FR-UQF-29. 이전: 500 과 `io_failed`).
 
 **FR-FTR-4.** 이 규칙 셋은 `/api/download` 와 `/api/fs/download` 가 **같은 함수**로
 만든다. 두 벌이 되면 한쪽만 고쳐진다.

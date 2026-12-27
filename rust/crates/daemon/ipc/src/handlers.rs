@@ -424,6 +424,17 @@ pub(crate) fn marks(c: &Conn, req: &PanedRequest) -> Line {
     }
 }
 
+pub(crate) fn clear(c: &Conn, req: &PanedRequest) -> Line {
+    let p: ipc::IdParams = match decode(req) {
+        Ok(p) => p,
+        Err(l) => return l,
+    };
+    match c.pm.clear_tool(&p.id) {
+        Some(cleared) => ok(req.id, &ipc::ClearResult { cleared }),
+        None => not_found(req),
+    }
+}
+
 pub(crate) fn mark_output(c: &Conn, req: &PanedRequest) -> Line {
     let p: ipc::MarkOutputParams = match decode(req) {
         Ok(p) => p,

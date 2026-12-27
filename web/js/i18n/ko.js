@@ -925,6 +925,7 @@ I18N.register('ko', {
   'shortcut.command_palette': '명령 팔레트 열기',
   'shortcut.cmd_prev': '이전 명령으로',
   'shortcut.cmd_next': '다음 명령으로',
+  'shortcut.term_clear': '터미널 화면 지우기',
   'shortcut.shortcuts_help': '단축키 목록',
   'shortcut.sidebar_tab': '목록 패널 탭: {label}',
   'shortcut.sidebar_toggle': '목록 패널 접기/펼치기',
@@ -970,7 +971,6 @@ I18N.register('ko', {
   'term.reconnecting_for': '재연결 중... · {s}초',
   'term.reconnect_now': '지금 다시 연결',
   // UX_BATCH11_SRS FR-TCP-4·8 · FR-HIN-4·8
-  'term.history_banner': '이전 기록 보는 중 · Esc 또는 맨 아래로 내리면 돌아갑니다',
   'term.copied': '복사됨',
   'term.held_title': '연결이 끊긴 동안 입력한 %d바이트가 보내지 않은 채 남아 있습니다.',
   'term.held_over': '일부는 담지 못했습니다.',

@@ -52,6 +52,7 @@
 | 목록 패널로 포커스 | `Ctrl+Shift+L` |
 | 이전 명령으로 | `Ctrl+Shift+PageUp` |
 | 다음 명령으로 | `Ctrl+Shift+PageDown` |
+| 터미널 화면 지우기 | 없음 (설정에서 정합니다) |
 | 내부 새로고침 | `Ctrl+Shift+K` |
 | 단축키 목록 | `Ctrl+Shift+/` |
 | 명령 팔레트 열기 | `Ctrl+Shift+P` / `Cmd+Shift+P` |
@@ -66,7 +67,7 @@
 | 파일 내에서 검색 (편집기) | `Ctrl+F` / `Cmd+F` |
 | 파일 검색 (편집기) | `Ctrl+P` / `Cmd+P` |
 | 파일 전체에서 검색 (편집기) | `Ctrl+Shift+F` / `Cmd+Shift+F` |
-| 터미널 검색 | `Ctrl+F` / `Cmd+F` (고정) |
+| 터미널 검색 | mac 은 `Cmd+F`, Windows·Linux 는 `Ctrl+F` (고정) |
 
 목록 패널 탭 키(`Ctrl+Shift+1/2/3`)와 작업 패널 키(`Ctrl+Shift+A`·`B`)는 같은 토글입니다. 패널이 펼쳐져 있고 지금 보고 있는 탭의 키면 패널을 접고(레일), 그 밖에는 그 탭으로 가며 접혀 있으면 폅니다. 모바일의 목록 패널(메뉴)는 탭만 바꿉니다.
 
@@ -159,7 +160,7 @@ Repo 창에서는 편집기 검색이, 터미널 창에서는 터미널 검색�
 1. 단축키 녹음 중 → 모든 이벤트 차단
 2. 대화상자·팔레트가 떠 있음 → 앱 단축키를 실행하지 않음
 3. 설정된 앱 단축키 매칭 → 실행 + `stopImmediatePropagation`
-4. `Ctrl+F` → 검색 바 토글
+4. `Cmd+F`(Windows·Linux 는 `Ctrl+F`) → 검색 바 토글. mac 의 `Ctrl+F` 는 터미널로 갑니다
 5. `Ctrl+` 나머지 → 터미널로 전달 (Ctrl+C, Ctrl+R 등). 브라우저 기본 동작만 함께
    막힙니다 (전달은 그대로). 예외 둘:
    터미널에 **선택이 있을 때의 `Ctrl+C` 는 복사**이고(선택이 없으면 `^C`),

@@ -2,7 +2,34 @@
  * 터미널 찾기 줄의 본문 — `ToolSearch.prototype` 증강 (PERF 3.4.12.4, D-43). `search` 묶음이고 vendor addon-search 뒤에 실린다.
  * 껍데기(`tool-search.js`)의 `toggleSearch` 가 이 묶음을 실은 뒤 `_searchAttach`·`_toggleSearch` 를 부른다.
  */
+const TERM_HISTORY_END=Number.MAX_SAFE_INTEGER;
+const SEARCH_DECOR_TINT=.4;
+const SEARCH_DECOR_ACTIVE_TINT=.5;
+const SEARCH_DECOR_STEP=.05;
+const SEARCH_DECOR_CONTRAST=4.5;
+function searchTint(term,color,ratio){
+  let r=ratio;
+  while(r>SEARCH_DECOR_STEP&&contrastRatio(term.foreground,mixHex(term.background,color,r))<SEARCH_DECOR_CONTRAST) r-=SEARCH_DECOR_STEP;
+  return mixHex(term.background,color,r);
+}
+function searchDecorOf(vars,term){
+  const accent=vars['--accent'], danger=vars['--danger'];
+  return {matchBackground:searchTint(term,accent,SEARCH_DECOR_TINT),matchBorder:vars['--accent-border'],
+    activeMatchBackground:searchTint(term,danger,SEARCH_DECOR_ACTIVE_TINT),activeMatchBorder:danger};
+}
+
 Object.assign(ToolSearch.prototype, {
+  followTerminal(){
+    if(!this._searchOpen()) return;
+    const p=this.focusedTerminal();
+    if(p===this._searchOn) return;
+    this._searchOn=p;
+    this.clearAllSearchDecorations();
+    document.getElementById('search-count').textContent='';
+    document.getElementById('search-older-list').hidden=true;
+    this.researchIfOpen();
+  },
+
   _searchAttach(p){
     try{ p.search=new SearchAddon.SearchAddon(); p.term.loadAddon(p.search) }catch{ /* 애드온이 없는 판 — 찾기만 빠진다 */ }
   },
@@ -11,7 +38,11 @@ Object.assign(ToolSearch.prototype, {
     // FR-LAY-3: 숨김은 `[hidden]` 하나다 — 종전 `.hidden` 클래스를 옮겼다.
     if(!bar.hidden){this.closeSearch();return}
     bar.hidden=false;
-    document.getElementById('search-input').focus();
+    const p=this._searchOn=this.focusedTerminal(), input=document.getElementById('search-input');
+    const seed=p&&p._selText?p._selText():'';
+    if(seed.trim()&&!seed.includes('\n')) input.value=seed;
+    input.focus(); input.select();
+    if(input.value) this.doSearch('next');
     for(const pane of this.app.tools.values())if(pane.el.classList.contains('vis'))pane.sizer.doFit();
   },
   closeSearch(){
@@ -67,11 +98,16 @@ Object.assign(ToolSearch.prototype, {
     el.textContent=at?(at+'/'+r.resultCount):String(r.resultCount);
   },
 
-  // 테마를 아직 적용하지 않았으면(부팅 중) 지금의 계산 스타일로 한 번 만든다.
+  // 테마를 바꾼 뒤 첫 찾기에서 지금의 계산 스타일로 한 번 만든다.
   _searchDecorNow(){
     const cs=getComputedStyle(document.documentElement);
     const v=(k)=>cs.getPropertyValue(k).trim();
-    return searchDecorOf({'--accent':v('--accent'),'--accent-border':v('--accent-border'),'--danger':v('--danger')});
+    return searchDecor=searchDecorOf({'--accent':v('--accent'),'--accent-border':v('--accent-border'),'--danger':v('--danger')},TOPTS.theme);
+  },
+
+  _searchBadRegex(q){
+    if(!this._searchOpt('search-regex')) return false;
+    try{ new RegExp(q); return false }catch{ return true }
   },
 
   doSearch(dir){
@@ -84,9 +120,7 @@ Object.assign(ToolSearch.prototype, {
     const regex=this._searchOpt('search-regex');
     // FUI-15: 깨진 정규식은 **그 사실을 말한다.** addon 은 그때도 0건을 내므로
     // "없음" 과 구분되지 않는다 — 사용자는 자기 패턴이 틀렸다는 것을 알아야 한다.
-    if(regex){
-      try{ new RegExp(q) }catch{ count.textContent=SEARCH_BAD_REGEX; return }
-    }
+    if(this._searchBadRegex(q)){ count.textContent=SEARCH_BAD_REGEX; return }
     this._searchBindResults(p);
     const opts={regex,wholeWord:word,caseSensitive:cs,incremental:true,
       decorations:searchDecor||this._searchDecorNow()};
@@ -98,7 +132,7 @@ Object.assign(ToolSearch.prototype, {
   },
 
   /**
-   * PERF D-21: **이전 기록에서 찾기.** 브라우저 버퍼 맨 윗줄 번호(`history.topNo()`, 모르면 마지막 스냅숏의 첫 기록 줄) 앞을 데몬 줄 저장소에서
+   * PERF D-21: **이전 기록에서 찾기.** 브라우저 버퍼 맨 윗줄 번호(`history.topNo()`, 모르면 저장소의 끝) 앞을 데몬 줄 저장소에서
    * 찾기 줄의 선택지 그대로 찾고, 일치를 새 줄부터 목록으로 보인다. 고르면 터미널의 기록 보기에 줄 번호를 넘긴다.
    */
   async searchOlder(){
@@ -108,9 +142,10 @@ Object.assign(ToolSearch.prototype, {
     const list=document.getElementById('search-older-list');
     list.hidden=true;
     if(!p||!q) return;
+    if(this._searchBadRegex(q)){count.textContent=SEARCH_BAD_REGEX;return}
     const top=p.history?p.history.topNo():-1;
-    const before=top>=0?top:p._firstLine;
-    if(!(before>0)){count.textContent=SEARCH_NONE;return}
+    const before=top>=0?top:TERM_HISTORY_END;
+    if(!before){count.textContent=SEARCH_NONE;return}
     const qs=new URLSearchParams({id:p.id,q,before:String(before)});
     for(const [k,id] of [['case','search-case'],['word','search-word'],['regex','search-regex']]) if(this._searchOpt(id)) qs.set(k,'1');
     const r=await apiGet('/api/tools/search?'+qs);
