@@ -202,6 +202,20 @@ async fn pair_nodes(a: &TestNode, b: &TestNode) {
     assert_eq!(add.status, StatusCode::OK, "{add:?}");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn own_invite_is_refused_and_kept() {
+    let (a, b) = (new_test_node("a", false), new_test_node("b", false));
+    let code = invite_code(&a).await;
+    let r = a.op("add", &args(&[("code", &code)])).await;
+    assert!(
+        r.status == StatusCode::BAD_REQUEST && r.code == "edge_self",
+        "{r:?}"
+    );
+    assert!(a.config().edges.is_empty());
+    let r = b.op("add", &args(&[("code", &code)])).await;
+    assert_eq!(r.status, StatusCode::OK, "{r:?}");
+}
+
 async fn close_port(n: &TestNode) {
     let mut cfg = n.config();
     cfg.enabled = false;

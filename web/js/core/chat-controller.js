@@ -32,6 +32,7 @@ class ChatController extends Controller {
     this.window=new ChatWindow(app);
     this._human=null;
     this._views=null;
+    this.seen=null;
   }
 
   /**
@@ -65,7 +66,7 @@ class ChatController extends Controller {
       if(r.ok&&r.data) this.app._chat=r.data;
       else if(r.status) this.app._chat={down:(r.data&&r.data.code)||'chat_unavailable'};
       this.app.wsSync._restoreEnd('chat',flight);
-      for(const room of this._chatRooms()) if(room.joined) this._chatHistory(room.id);
+      this._chatHistories();
       if(this.app.chat.window._chatRepaint) this.app.chat.window._chatRepaint(); // CHAT_WINDOW_SRS FR-CW-21: 목록은 메인 패널이다
       this.app.chat.views?._chatViewsPaint();
     });
@@ -73,16 +74,28 @@ class ChatController extends Controller {
 
   _onChatChanged(){ return this._chatRestore() }
 
-  async _chatHistory(roomId){
-    if(!this._chatHistDone) this._chatHistDone=new Set();
-    if(this._chatHistDone.has(roomId)) return;
-    this._chatHistDone.add(roomId);
-    const r=await apiPost('/api/chat/history',{room:roomId});
-    if(!r.ok){ this._chatHistDone.delete(roomId); return }
-    if(!this._chatS().merge(roomId,r.data&&r.data.messages)) return;
-    this.window._chatRepaint();
-    this.app.chat.views?._chatViewsPaint(roomId);
+  _chatResume(){
+    this._chatHistDone=null;
+    this._chatHistories();
   }
+
+  _chatHistories(){ for(const r of this._chatRooms()) if(r.joined) this._chatHistory(r.id) }
+
+  async _chatHistory(roomId){
+    const done=this._chatHistDone||(this._chatHistDone=new Set());
+    if(done.has(roomId)) return;
+    done.add(roomId);
+    const ok=await this._chatCatchUp(roomId).catch(e=>{ ErrorLog.push('chat',String(e)) });
+    if(!ok) done.delete(roomId);
+  }
+
+  async _chatCatchUp(roomId){
+    await Screens.load('chatseen');
+    if(!this.seen) this.seen=new ChatSeen(this.app);
+    return this.seen.catchUp(roomId);
+  }
+
+  _chatShown(id){ return !!this.views?._chatRoomShown(id)||!!this.app.popout?.roomShown(id) }
 
   /**
    * FR-PCH-85: 사람에게 온 글. 그 방의 탭이 보이지 않으면 안 읽은 수가 는다.
@@ -95,8 +108,9 @@ class ChatController extends Controller {
     // ISSUE_TREE_CHAT_SRS FR-TGT-9: 텔레그램 토픽에서 쓴 내 글도 온다 — 읽은 글로 넣고 알람을 울리지 않는다.
     const me=this._chatMe();
     const mine=!!(me&&me.id&&m.from===me.id);
-    const shown=mine||!!this.views?._chatRoomShown(m.room)||!!this.app.popout?.roomShown(m.room);
+    const open=this._chatShown(m.room),shown=mine||open;
     if(!this._chatS().add(m.room,m,shown)) return;
+    if(open) this.seen?.mark(m.room);
     if(!shown&&this._chatWakes(m)){
       this._chatS().alarm(m.room);
       this.app.attn?.claim?._attnAnnounceChat(m.id,()=>this._chatBanner(m));
@@ -177,8 +191,7 @@ class ChatController extends Controller {
     const sel=this._chatRoomsSel&&this._chatRoomsSel.sel.has(r.id);
     const row=domEl('div','chat-row chat-room'+(mine?' chat-mine':'')+(r.joined?' joined':'')+(sel?' sel':'')+(this._chatS().alarmed(r.id)?' attn':''));
     row.dataset.room=r.id;
-    const title=chatRoomTitle(r,meId);
-    row.title=title+' · '+t('chat.members',{n:r.members});
+    row.title=this.human._chatRowTip(r,meId);
     row.appendChild(UIKit.icon(r.kind==='direct'?'message-square':'hash',{cls:'chat-row-icon'}));
     const main=domEl('div','chat-row-main'),last=this.human._chatRowLast(r.id);
     main.appendChild(domEl('span','chat-row-name',chatRoomName(r,meId)));
@@ -294,4 +307,5 @@ class ChatController extends Controller {
 }
 
 // PERF 3.4.9 (D-30): 채팅 탭의 본문은 `chat` 묶음이 그린다. 렌더러는 묶음이 실릴 때까지 자리표시를 둔다.
+Screens.register('chatseen');
 Screens.register('chat', { css: true, needs: ['mdlib', 'hljs'], i18n: true, tab: (at) => at.type === TAB_TYPE_CHAT });

@@ -85,6 +85,7 @@ class PopoutController extends Controller {
   }
   _paneEntry(id){ return this.self?null:this.book.get(POPOUT_PANE+':'+id) }
   holds(w){ return !!this._entryOf(w) }
+  panesOut(w){ return !!w.layout&&panesOf(w.layout).some(p=>this.paneOut(p.id)) }
   canOpen(w){ return !this.self&&!this.app.isMobile&&!!this._targetOf(w) }
   popoutLinked(){ return this.linked }
   popoutCount(){ return this.book.live().filter(e=>e.seen).length }
@@ -103,7 +104,7 @@ class PopoutController extends Controller {
 
   async openWindow(w){
     if(!this.canOpen(w)) return;
-    if(w.layout&&panesOf(w.layout).some(p=>this.paneOut(p.id))){ Toast.show(t('popout.pane_first'),'err'); return }
+    if(this.panesOut(w)){ Toast.show(t('popout.pane_first'),'err'); return }
     if(await this._open(this._targetOf(w),w)) await this._leave(w);
   }
   async openPane(id){
@@ -163,14 +164,14 @@ class PopoutController extends Controller {
     if(e.ready) this._post(e.win,msg); else e.queue.push(msg);
     return this._raise(e);
   }
-  _ask(msg,quiet){
-    const n=++this._seq,op=window.opener;
-    if(!this._post(op,{...msg,n})){ this._needMain(); return true }
+  _ask(msg,quiet,tell=!quiet){
+    const n=++this._seq,op=window.opener,need=()=>{ if(tell) this._needMain() };
+    if(!this._post(op,{...msg,n})){ need(); return true }
     if(!quiet) op.focus();
-    this._sent.set(n,this.app.timers.after(POPOUT_ACK_MS,()=>{ this._sent.delete(n); this._needMain() },{owner:'popout',label:'popout-ack'}));
+    this._sent.set(n,this.app.timers.after(POPOUT_ACK_MS,()=>{ this._sent.delete(n); need() },{owner:'popout',label:'popout-ack'}));
     return true;
   }
-  _needMain(){ Toast.show(t('popout.need_main'),'err') }
+  _needMain(){ if(!this._need?.el.isConnected) this._need=Toast.show(t('popout.need_main'),'err') }
 
   handWindow(id){
     const w=this.app.ws.windows.find(s=>s&&s.id===id);
@@ -197,10 +198,10 @@ class PopoutController extends Controller {
     return !(at&&at.pane.id===this.self.pane)&&this._ask({t:'tool',id});
   }
   fromMain(owner){ return !!this.selfPane()&&this._mainIds.includes(owner) }
-  takeOwn(id){
+  takeOwn(id,tell){
     const owner=this.app._windowFocusOwner[id];
     if(!this.selfPane()||!owner||this.fromMain(owner)||this._sent.has(this._ownN)) return;
-    this._ask({t:'own',id},true);
+    this._ask({t:'own',id},true,tell);
     this._ownN=this._seq;
   }
   handSettings(tab){ return !!this.self&&this._ask({t:'settings',tab:tab||undefined}) }

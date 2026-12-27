@@ -6,7 +6,7 @@ import { BASE, load } from './harness.mjs';
 /**
  * EDGE_PAIRING_SRS FR-EPR-5·23·32·70·71 — 간선 상태의 화면 쪽 규칙 (TC-EPR-10).
  *
- *   FR-EPR-5  방송의 `paired` 가 오면 "{name}({지문 앞자리})와 맺었습니다" 알림이 남는다.
+ *   FR-EPR-5  방송의 `paired` 가 오면 "{name}({지문 앞자리})와 맺었습니다" 알림을 띄운다.
  *   FR-EPR-23 상대가 지운 `removed`(`byPeer`)가 오면 "{name} 간선이 끊겼습니다" 알림을 띄운다.
  *             이쪽에서 끊은 간선은 알리지 않는다.
  *   FR-EPR-32 간선 줄은 `이름#번호 · 주소:포트` 다 (PROFILE_NAME_SRS FR-PFN-22). 주소를 모르면 `-` 다.
@@ -24,7 +24,7 @@ function setup(extra = {}) {
     expose: ['edgeFp16', 'edgeRemain', 'edgeWho', 'edgeHandle', 'EdgesSection', 'EdgesController', 'SettingsLive'],
     globals: {
       App: function App() {},
-      t: (k, p) => k + (p ? JSON.stringify(p) : ''), MS_PER_SEC: 1000, EDGE_REMAIN_TICK_MS: 1000,
+      t: (k, p) => k + (p ? JSON.stringify(p) : ''), MS_PER_SEC: 1000, TOAST_ERR_MS: 8000, EDGE_REMAIN_TICK_MS: 1000,
       apiGet: async () => next,
       apiPost: async (path, body) => { posts.push([path, body]); return postResult },
       statusRun: async (_el, _opts, fn) => fn(),
@@ -104,12 +104,12 @@ test('승인 대기가 있어도 알림·만료 타이머가 없다', async () =
   assert.equal(after.length, 0);
 });
 
-test('paired 방송은 상대 핸들로 "맺었습니다" 알림을 남긴다 (FR-PFN-22)', async () => {
+test('paired 방송은 상대 핸들로 "맺었습니다" 알림을 띄우고 저절로 닫는다 (FR-PFN-22 · FR-UQF-202)', async () => {
   const { app, shown } = setup();
   await app.edges._onEdgesNotice({ paired: { fp: 'aaaaaaaaaaaaaaaabbbb', name: 'node-a', tag: '0042' } });
   assert.equal(shown.length, 1);
   assert.equal(shown[0].kind, 'ok');
-  assert.equal(shown[0].ms, 0, '맺음 알림은 남아야 한다');
+  assert.equal(shown[0].ms, 8000);
   assert.match(shown[0].text, /^edge\.paired_notice/);
   assert.match(shown[0].text, /"name":"node-a#0042"/);
   await app.edges._onEdgesNotice({});
@@ -125,6 +125,17 @@ test('상대가 지운 removed 방송만 "끊겼습니다" 알림을 띄운다',
   // 이쪽에서 지운 것(어느 탭이든 otterctl 이든)은 알리지 않는다.
   await app.edges._onEdgesNotice({ removed: { fp: 'f2', name: 'node-c' } });
   assert.equal(shown.length, 1, '이쪽에서 지운 간선을 알렸다');
+});
+
+test('FR-UQF-202 같은 간선의 알림은 마지막 것 하나만 남고, 다른 간선의 것은 그대로다', async () => {
+  const { app, shown } = setup();
+  const b = { fp: 'f1', name: 'node-b', tag: '0001' };
+  await app.edges._onEdgesNotice({ invited: b });
+  await app.edges._onEdgesNotice({ paired: { fp: 'f2', name: 'node-c', tag: '0002' } });
+  await app.edges._onEdgesNotice({ paired: b });
+  await app.edges._onEdgesNotice({ removed: b, byPeer: true });
+  assert.deepEqual(shown.map((h) => h.closed), [true, false, true, false]);
+  assert.ok(shown.every((h) => h.ms > 0));
 });
 
 test('끊기는 지문으로 보내고, 상대에게 알리지 못했으면 알린다', async () => {

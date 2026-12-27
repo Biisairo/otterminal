@@ -815,6 +815,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         },
     ),
     (
+        "edge_self",
+        Doc {
+            meaning: "이 노드가 만든 초대 코드입니다. 자기 자신과는 간선을 맺을 수 없습니다.",
+            recover: "코드를 상대 노드에서 넣으세요. 초대는 그대로 살아 있습니다.",
+        },
+    ),
+    (
         "edge_token_invalid",
         Doc {
             meaning: "초대 토큰이 맞지 않습니다.",

@@ -69,7 +69,7 @@ function chat(live) {
     expose: ['ChatViews'],
   });
   const unmounted = [];
-  const app = { renderer: { life: { unmount: (o) => unmounted.push(o.key) } }, slot: { slotKey: (id) => id } };
+  const app = { renderer: { life: { unmount: (o) => unmounted.push(o.key) } }, slot: { slotKey: (id) => id }, chat: { window: { _chatTabsSync() {} } } };
   const views = new ctx.ChatViews(app);
   const painted = [];
   views._chatViewPaint = (v) => painted.push(v.key);

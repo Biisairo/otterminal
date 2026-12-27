@@ -6,6 +6,7 @@ use std::time::Duration;
 use otter_gocompat::json::{self, ErrorKind, RawMessage};
 use otter_shared_agentrec as agentrec;
 use otter_shared_chatwire as chatwire;
+use otter_shared_edgenode::Change;
 use otter_shared_toolhub::{AgentState, ManagerError, Placement};
 use otter_shared_toolipc::{self as ipc, PanedErrObj, PanedError, PanedRequest, PanedResponse};
 use serde::de::DeserializeOwned;
@@ -13,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::conn::Conn;
 use crate::records::apply_record;
+use crate::server::PanedServer;
 
 /// 부호화된 응답 한 줄(끝에 개행).
 pub(crate) type Line = Vec<u8>;
@@ -691,8 +693,10 @@ pub(crate) async fn edge_op(c: &Arc<Conn>, req: &PanedRequest) -> Line {
 pub(crate) fn edge_port(c: &Conn, req: &PanedRequest) -> Line {
     match decode::<ipc::EdgePortParams>(req) {
         Ok(p) => {
-            if let Some(s) = c.srv.upgrade() {
-                s.set_edge_port(p.listening, p.addr, p.error);
+            if let Some(s) = c.srv.upgrade()
+                && s.set_edge_port(p.listening, p.addr, p.error)
+            {
+                PanedServer { inner: s }.push_edges(&Change::default());
             }
             ok_empty(req.id)
         }

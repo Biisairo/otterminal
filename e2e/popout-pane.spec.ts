@@ -5,7 +5,7 @@ import { Page } from '@playwright/test';
 
 import { test, expect, enterDocRoot, makeDocDirty, openDocFile, plainWindows, rmTree, waitForInit, waitSettled, waitShellReady, JSON_HDR } from './fixtures';
 import { TMP, isWin, realPath } from './osenv';
-import { BTN, activeOf, connected, mockChat, popupFrom, popupReady, popups } from './popout-fx';
+import { BTN, MARK, activeOf, connected, mockChat, popupFrom, popupReady, popups } from './popout-fx';
 import { BACK, OUT, OUT_TAB, POP, RAISE, focusedOf, paneOf, panesIn, popPane, popTab, splitTwo, threeTabs, waitClosed } from './popout-pane-fx';
 
 let BASE = '';
@@ -499,4 +499,69 @@ test.describe('pane 팝업 — 편집·알람·원격 명령', () => {
     await expect.poll(() => p.evaluate(() => [...(window as any).app.fileEditors.values()][0].cursorAt()), { timeout: 15000 }).toBeGreaterThan(0);
     await expect(page.locator(OUT)).toHaveCount(1);
   });
+});
+
+test('FR-UQF-186: 팝업을 연 메인이 닫혀도 치는 동안 알리지 않고, 내 크기로 단추만 한 번 알린다', async ({ page, context }) => {
+  await waitForInit(page);
+  await waitShellReady(page);
+  const p = await popPane(page, (await panesIn(page))[0].id);
+  await page.close();
+  const next = await context.newPage();
+  await waitForInit(next);
+  await next.locator('#area').click();
+  await expect(p.locator('.pn-dim-take')).toBeVisible({ timeout: 15000 });
+  await p.evaluate(() => {
+    const w = window as any;
+    w.__errs = 0;
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if ((n as Element).matches?.('.toast.err')) w.__errs++ })
+      .observe(document.body, { childList: true, subtree: true });
+  });
+  const errs = () => p.evaluate(() => (window as any).__errs);
+  await p.locator('#area .pn.focused .xterm-helper-textarea').focus();
+  await p.keyboard.type('echo hello');
+  await p.keyboard.press('Enter');
+  await expect(p.locator(popTerm)).toContainText('hello');
+  await waitSettled(p);
+  expect(await errs()).toBe(0);
+  await p.locator('.pn-dim-take').click();
+  await p.locator('.pn-dim-take').click();
+  await expect.poll(errs).toBe(1);
+});
+
+test('FR-UQF-187: 팝업으로 뺀 터미널에 보던 짧은 출력이 그대로 보인다', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1100 });
+  await waitForInit(page);
+  await waitShellReady(page);
+  await typeLine(page, 'for i in 1 2 3 4 5 6 7 8; do echo row-$i-end; done');
+  await expect(page.locator(popTerm)).toContainText('row-8-end');
+  const p = await popPane(page, (await panesIn(page))[0].id);
+  const seen = () => p.evaluate(() => {
+    const t = (window as any).app.testing.focusedTerminal().term, b = t.buffer.active;
+    const rows = Array.from({ length: t.rows }, (_, i) => b.getLine(b.viewportY + i)?.translateToString(true) || '');
+    return { rows: t.rows, base: b.baseY, hit: rows.filter((x: string) => /^row-\d-end$/.test(x)).length };
+  });
+  await expect.poll(async () => (await seen()).rows, { timeout: 15000 }).toBeLessThan(45);
+  await waitSettled(p);
+  expect(await seen()).toMatchObject({ base: 0, hit: 8 });
+});
+
+test('FR-UQF-203: 칸이 빠진 창의 행에만 표식이 있고, 다시 넣으면 사라진다', async ({ page }) => {
+  await waitForInit(page);
+  await waitShellReady(page);
+  const at = await activeOf(page);
+  await page.evaluate(() => (window as any).app.layout.addWindow());
+  await expect.poll(async () => (await plainWindows(page)).length).toBe(2);
+  await page.evaluate((id) => (window as any).app.layout.switchWindow(id), at);
+  const [, b] = await splitTwo(page);
+  const mark = (id: string) => page.locator('#windows .si[data-sid="' + id + '"] ' + MARK);
+  const other = (await plainWindows(page)).map((w: any) => w.id).find((id: string) => id !== at)!;
+  await expect(mark(at)).toHaveCount(0);
+  const p = await popPane(page, b.id);
+  await connected(page);
+  await expect(mark(at)).toBeVisible();
+  await expect(mark(at)).toHaveAttribute('aria-label', '팝업에 떠 있습니다');
+  await expect(mark(other)).toHaveCount(0);
+  await page.locator(BACK).click();
+  await waitClosed(p);
+  await expect(mark(at)).toHaveCount(0);
 });

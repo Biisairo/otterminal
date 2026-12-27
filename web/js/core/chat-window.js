@@ -83,6 +83,7 @@ class ChatWindow extends Controller {
     const items=this.app.chat._chatItems();
     if(!items.length) items.push({id:'empty',el:domEl('div','ui-empty chat-none',t('chat.empty'))});
     chatKeepFocus(host,RPT_KEY,()=>reconcileList(host,items,{key:it=>it.id,sig:it=>it.el.outerHTML,build:it=>it.el}));
+    this._chatRowsNow();
   }
 
   chatWindowOpen(...a){ return Screens.call('chat',this,'chatWindowOpen',a) }

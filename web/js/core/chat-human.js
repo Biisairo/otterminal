@@ -52,9 +52,16 @@ class ChatHuman extends Controller {
     note.setAttribute('role','alert');
     note.hidden=true;
     body.append(title,UIKit.field({label:t('chat.name'),control:name}),UIKit.field({label:t('chat.purpose'),control:purpose}),note);
-    let finish=()=>{},busy=false;
+    let finish=()=>{},busy=false,warned=false;
+    const twin=()=>this.app.chat._chatRooms().some(r=>r.kind!=='direct'&&chatRoomTitle(r)===chatRoomTitle({name:name.value.trim()}));
     const submit=async()=>{
       if(busy) return;
+      if(!warned&&twin()){
+        warned=true;
+        note.textContent=t('chat.create_twin');
+        note.hidden=false;
+        return;
+      }
       busy=true;
       const r=await apiPost('/api/chat/create',{name:name.value.trim(),purpose:purpose.value.trim()});
       busy=false;
@@ -66,7 +73,12 @@ class ChatHuman extends Controller {
       onOpen:(m,done)=>{
         finish=done;
         const sync=()=>{ m.defBtn.disabled=!name.value.trim() };
-        name.addEventListener('input',sync);
+        name.addEventListener('input',()=>{ sync(); if(warned) note.hidden=true; warned=false });
+        for(const el of [name,purpose]) el.addEventListener('keydown',e=>{
+          if(e.key!=='Enter'||e.isComposing) return;
+          e.preventDefault();
+          if(name.value.trim()) submit();
+        });
         sync();
       },
       actions:[
@@ -76,6 +88,24 @@ class ChatHuman extends Controller {
     if(!room) return;
     await this.app.chat._chatRestore();
     this.app.chat.window._chatOpenTab(room.id);
+  }
+
+  async _chatLeaveAsk(id){
+    const r=this.app.chat._chatRoom(id),me=this.app.chat._chatMe(),meId=me&&me.id;
+    const others=((r&&r.people)||[]).filter(p=>p.id!==meId);
+    if(r&&!others.some(p=>chatNodeOf(p.id)===chatNodeOf(meId))){
+      const name=chatRoomTitle(r,meId);
+      const ok=await UIKit.ask({msg:others.length?t('chat.leave_far',{name,n:others.length}):t('chat.leave_last',{name}),label:t('chat.leave'),escValue:false,actions:[
+        {label:t('chat.leave'),kind:'danger',cls:'confirm-ok',value:true,default:true},
+        {label:t('core.cancel'),cls:'confirm-cancel',value:false},
+      ]});
+      if(!ok) return;
+    }
+    await this.app.chat._chatLeave(id);
+  }
+
+  _chatRowTip(r,meId){
+    return chatRoomTitle(r,meId)+' · '+chatRoomMeta(r,meId)+(r.purpose?'\n'+r.purpose:'');
   }
 
   _chatRowLast(roomId){
@@ -117,7 +147,7 @@ class ChatHuman extends Controller {
    */
   _chatRoomMenu(id,at){
     const r=this.app.chat._chatRoom(id),items=[];
-    if(r&&r.joined) items.push({id:'leave',icon:'log-out',label:t('chat.leave'),onClick:()=>this.app.chat._chatLeave(id)});
+    if(r&&r.joined) items.push({id:'leave',icon:'log-out',label:t('chat.leave'),onClick:()=>this._chatLeaveAsk(id)});
     if(this._chatHelper()){
       const ids=chatCtxTargets(this._chatRoomSel().sel,id,this.app.chat._chatRoomOrder||[id]);
       if(items.length) items.push({sep:true});

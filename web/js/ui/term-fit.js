@@ -69,6 +69,11 @@ class TermFit {
     const cols=dv.getUint16(0,false), rows=dv.getUint16(2,false);
     if(!(cols>0&&rows>0)) return;
     this.pane._ptyCols=cols; this.pane._ptyRows=rows;
+    if(this.pane._seq<0&&!this.pane._seqLive&&this.pane.term&&rows>this.pane.term.rows&&!this._followsPty()){
+      this.pane._snapFit=true;
+      this.pane.term.resize(cols,rows);
+      return;
+    }
     this._applyPtySize();
   }
 
@@ -80,6 +85,7 @@ class TermFit {
    * 소유자의 동작은 종전과 완전히 같다.
    */
   doFit(){
+    if(this.pane._snapFit) return;
     if(this._followsPty()){ this._applyPtySize(); this._viewFit(); return }
     this._viewFit();
     const key=this._fitKey();

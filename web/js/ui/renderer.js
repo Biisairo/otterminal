@@ -125,6 +125,7 @@ class Renderer {
     this._rSbTabs();this._rLists();this._rTopbar();this._rLayout();this._rPaneIndicator();
     this.app.tool.search.followTerminal();
     this.app.settings.tab.afterRender();
+    this.app.chat?.window?._chatRowsNow?.();
     // MOBILE_UX_OVERHAUL_SRS FR-MUX-2: 포커스 칸은 레이아웃이 선 뒤에 확정된다.
     this.app.mobile.sheets.mobileChromeSync();
     // UX_BATCH6_SRS FR-SCR-2: 갈무리해 둔 스크롤을 되돌린다. **여기여야 한다** —

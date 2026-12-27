@@ -14,15 +14,15 @@ const CHAT_NOTIFY_OFF='off';
 const CHAT_IMAGE_MAX=4;
 const CHAT_IMAGE_MIMES=Object.freeze(['image/png','image/jpeg','image/webp','image/gif']);
 const CHAT_IMAGE_PATH='/api/chat/image';
-const CHAT_THUMB_PX=160;
-const CHAT_THUMB_MAX=8<<10;
-const CHAT_THUMB_QUALITY=0.7;
+const CHAT_THUMB_PX=8;
+const CHAT_THUMB_MAX=512;
 
 const CHAT_HISTORY_PAGE=50;
 const CHAT_OLDER_EDGE_PX=48;
 const CHAT_END_PX=4;
 const CHAT_QUOTE_CHARS=80;
 const CHAT_QUOTE_GONE=Object.freeze({gone:true});
+const CHAT_DRAFT_KEY='otter.chat.draft';
 
 const TIP_CHAT_REPLY=t('chat.tip_reply');
 const TIP_CHAT_REPLY_CANCEL=t('chat.tip_reply_cancel');

@@ -120,6 +120,11 @@ const DYNAMIC_PREFIXES = [
   { prefix: 'why.', why: "action-answer.js 가 서버 답의 사유 코드로 `t('why.' + code)` 를 조립한다 (SERVER_DRIVEN_ACTIONS_SRS M-6)" },
 ];
 
+const HOMED_PREFIXES = [
+  { prefix: 'err.chat_', bundle: 'chat', why: '채팅 요청은 채팅 묶음이 실린 화면에서만 보낸다 (FR-UQF-189)' },
+  { prefix: 'err.edge_', bundle: 'chat', why: '간선 요청은 채팅과 설정 ▸ 간선에서만 보내고, settings 는 needs 로 chat 을 먼저 싣는다 (FR-UQF-190)' },
+];
+
 /**
  * 조각 없이 키를 부팅 카탈로그에 두는 지연 묶음 (PERF D-46). 사유 없는 예외는 게이트의 구멍이다.
  */
@@ -395,6 +400,7 @@ for (const p of partProblems({
   parts,
   places: (k) => places.get(k) || new Set(),
   dynamic: isDynamic,
+  homed: (k) => HOMED_PREFIXES.find((h) => k.startsWith(h.prefix))?.bundle || null,
   bundles: new Set(bundles.keys()),
   flagged: i18nFlagged(registry),
   unfragmented: new Set(UNFRAGMENTED.map((u) => u.bundle)),

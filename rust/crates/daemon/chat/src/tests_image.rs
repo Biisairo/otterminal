@@ -35,6 +35,32 @@ fn blocking<T: Send + 'static>(
 }
 
 #[test]
+fn image_with_any_thumb_is_sent() {
+    rt().block_on(async {
+        let a = new_test_node("a");
+        let pa = a.register("a/user", KIND_USER);
+        let room = a.create(&pa.id, "img", "").unwrap();
+        let prefix = "data:image/png;base64,";
+        for len in [0, 300, 511, 512, 513, 819, 5055, 8192, 9000] {
+            let thumb = if len == 0 {
+                String::new()
+            } else {
+                format!("{prefix}{}", "A".repeat(len - prefix.len()))
+            };
+            let r = a
+                .put_image(&pa.id, &room.id, png(4, 3, 64), &thumb)
+                .unwrap();
+            a.send_images(&pa.id, &room.id, "", &[], std::slice::from_ref(&r.id))
+                .unwrap_or_else(|e| panic!("thumb {len}: {e}"));
+            let kept = if len <= ci::MAX_THUMB { len } else { 0 };
+            let last = a.svc.history(&pa.id, &room.id).unwrap().pop().unwrap();
+            assert_eq!(last.images[0].id, r.id);
+            assert_eq!(last.images[0].thumb.len(), kept, "thumb {len}");
+        }
+    });
+}
+
+#[test]
 fn image_crosses_two_hops() {
     rt().block_on(async {
         let (a, b, c) = (new_test_node("a"), new_test_node("b"), new_test_node("c"));

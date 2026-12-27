@@ -19,6 +19,7 @@ pub const CODE_DAEMON_RESTART: &str = "edge_daemon_restart";
 pub const CODE_ADDR_UNKNOWN: &str = "edge_addr_unknown";
 pub const CODE_PEER_OUTDATED: &str = "edge_peer_outdated";
 pub const CODE_ALREADY_EDGE: &str = "edge_already_edge";
+pub const CODE_SELF: &str = "edge_self";
 
 /// 위 코드 전부다 (Go `Codes` 와 같은 순서).
 pub const CODES: &[&str] = &[
@@ -40,4 +41,5 @@ pub const CODES: &[&str] = &[
     CODE_ADDR_UNKNOWN,
     CODE_PEER_OUTDATED,
     CODE_ALREADY_EDGE,
+    CODE_SELF,
 ];

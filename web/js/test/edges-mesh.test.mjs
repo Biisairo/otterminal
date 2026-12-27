@@ -27,6 +27,7 @@ function setup() {
       statusRun: async (_el, _opts, fn) => fn(),
       document: { getElementById: () => null },
       profileName: '',
+      TOAST_ERR_MS: 8000,
       Toast: { show(text, kind, ms) { shown.push({ text, kind, ms }); return {} } },
     },
   });

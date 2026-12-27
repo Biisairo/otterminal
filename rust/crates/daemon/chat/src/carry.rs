@@ -22,6 +22,7 @@ pub struct Carry {
     pub parts: Vec<CarryPart>,
     pub rooms: Vec<CarryRoom>,
     pub replicas: Vec<CarryReplica>,
+    pub names: Vec<crate::CarryName>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,6 +110,7 @@ impl Service {
             parts,
             rooms,
             replicas,
+            names: st.carry_names(),
         }
     }
 }
@@ -169,4 +171,8 @@ pub(crate) fn restore_locked(st: &mut State, id: &Identity, c: Carry) {
             }
         }
     }
+    for n in c.names {
+        st.names.entry(n.id).or_insert((n.label, n.kind));
+    }
+    st.sync_names();
 }

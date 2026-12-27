@@ -50,20 +50,21 @@ test('TC-SPU-14: 메인에서 고른 방이 팝업에 열린다', async ({ page 
   expect(popups(page)).toHaveLength(1);
 });
 
-test('TC-SPU-18: 쓰던 글은 팝업을 열고 닫은 뒤에도 메인에 남는다', async ({ page }) => {
+test('TC-SPU-18: 쓰던 글은 팝업에서 이어 쓰고, 팝업을 닫으면 메인에 남는다 (FR-UQF-197)', async ({ page }) => {
   await openChatPopup(page);
   await enterRoom(page);
   await page.locator(VIEW + ' .chat-input').fill('쓰던 글');
   await waitSettled(page);
   const p = await popupFrom(page, () => page.locator(BTN).click());
   await connected(page);
-  await expect(p.locator(VIEW + ' .chat-input')).toHaveValue('');
+  await expect(p.locator(VIEW + ' .chat-input')).toHaveValue('쓰던 글');
+  await p.locator(VIEW + ' .chat-input').fill('쓰던 글을 팝업에서 이었다');
   await p.close();
   await connected(page, 0);
   await sbTab(page, 'windows').click();
   await sbTab(page, 'chat').click();
   await enterRoom(page);
-  await expect(page.locator(VIEW + ' .chat-input')).toHaveValue('쓰던 글');
+  await expect(page.locator(VIEW + ' .chat-input')).toHaveValue('쓰던 글을 팝업에서 이었다');
 });
 
 test('TC-SPU-19: 팝업에 보이는 방은 메인에서도 읽은 글이고, 보이지 않는 방은 오른다', async ({ page }) => {
