@@ -1,6 +1,6 @@
 # 착수 문서 — UX·QA 감사 발견 267건의 수정과 ADE·IDE 비교 분석
 
-- 고침: 2026-12-27 22:10, 1차 여섯 영역을 모두 병합하고 2차를 맡긴 세션 (그 앞의 판은 `d695fdfb`)
+- 고침: 2026-12-28 00:35, 1차 전부와 2차의 mobile·cli 를 병합한 세션 (그 앞의 판은 `bb92a705`)
 - 읽는 사람: 이 일을 잇는 다음 세션. 아래 착수 블록이 지시 전부다
 
 ## 착수 블록
@@ -12,8 +12,8 @@
 1. 읽는다: 이 문서 → [`UX_QA_FIX_SRS.md`](./UX_QA_FIX_SRS.md) → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2~4절. 감사 보고서와 영역별 부록은 필요할 때 읽는다.
 2. 상태를 확인한다: `git -C ~/personal/otterminal-uxqa/int status`, `git worktree list`, `otterctl todo list`.
 3. 1차는 끝났다. 병합하는 법은 3절, 남은 시험 갈래는 4절에 있다.
-4. **2차 다섯 영역**은 맡겼다(5절). 끝나면 Todo 로 보고가 온다.
-5. 보고가 온 영역부터 3절의 순서로 병합한다.
+4. 2차 다섯 영역 가운데 **mobile·cli 는 병합했다.** git-hist·editor·agents 는 에이전트가 고치는 중이고, 끝나면 Todo 로 보고가 온다(5절).
+5. 보고가 온 영역부터 3절의 순서로 병합한다. 기다리는 동안 할 일은 5절 끝의 "기다리는 동안" 이다.
 6. 통합본 전체를 검증하고, 수정하지 않은 에이전트가 감사 절차를 다시 실행한다(6절). 남은 것이 있으면 고치고 되풀이한다. **모두 고친 뒤에만** 7로 간다.
 7. ADE·IDE 의 동작을 조사해 개선 방향을 분석한 문서를 쓴다(7절).
 8. 사용자에게 보고하고 main 병합 여부를 묻는다. **main 병합과 push 는 사용자가 확인하기 전에 하지 않는다.**
@@ -34,6 +34,7 @@
 | chat-popup | 25건 완료 | `bfa017a1` |
 | settings | 31건 완료. 합친 뒤 드러난 분할 단추의 영어 이름도 고쳤다(FR-UQF-234) | `ddbf7b17`, `e5b1828c` |
 | mobile (2차) | 19건 완료(207 은 agents 몫) | `0a20ab885` |
+| cli (2차) | 19건 완료 | `62e98e24a` |
 | 부팅 JS 줄이기 | Claude 계정 화면을 지연 묶음 `cacct` 로 옮겼다. ko 1,160,120 → 1,140,647 B | `3951bafc` |
 
 병합본에서 잰 것:
@@ -53,7 +54,13 @@
 | e2e — settings 와 크기 토큰에 걸리는 65개 스펙 | `ddbf7b17` | 655 통과 · 3 실패 · 1 흔들림 · 3 건너뜀. 네 건은 고친 뒤 그 스펙을 다시 돌려 통과했다 |
 | 단위 | mobile 을 합친 뒤 | 2,399건 중 2,398 통과 · 0 실패 · 1 건너뜀 |
 | e2e — 모바일·터치·Git 기록·커밋·설정 55개 스펙 | mobile 을 합친 뒤 | 570 통과 · 0 실패 |
-| 부팅 JS | mobile 을 합친 뒤 | ko 1,141,005 B |
+| 단위 | `62e98e24a` | 2,406건 중 2,405 통과 · 0 실패 · 1 건너뜀 |
+| cli 가 바꾼 Rust crate 12개의 시험 | `62e98e24a` | 1,923 통과 · 1 실패 · 3 무시. 실패는 `otter-ctl-cli` 의 `migrate::empty_home_has_nothing` 이고 아래 까닭이다 |
+| e2e — CLI·포커스·슬롯·팝업·터미널 등 47개 스펙 | `62e98e24a` | 503 통과 · 0 실패 · 3 건너뜀 |
+| 게이트(`check-cross` 제외), typecheck, eslint | `62e98e24a` | 통과 |
+| 부팅 JS | `62e98e24a` | ko 1,141,954 B |
+
+`migrate::empty_home_has_nothing` 은 포트 60201 이 비어 있다고 가정한다. git-hist 의 e2e 서버(`E2E_PORT_BASE=60200` 의 둘째 워커)가 그 포트를 쥐고 있어 여섯 번 모두 실패했다(`lsof` 로 확인). git-hist 가 끝난 뒤 `cargo test -p otter-ctl-cli --lib` 로 다시 확인한다. 아직 통과를 보지 못했다.
 
 e2e 전량과 `check-cross` 는 아직 한 번도 돌리지 않았다.
 
@@ -77,6 +84,9 @@ e2e 전량과 `check-cross` 는 아직 한 번도 돌리지 않았다.
 - 채팅 초안을 메인과 팝업이 함께 쓴다(FR-SPU-43 을 고쳤다)
 - 숫자 설정은 Enter 를 누르거나 칸을 떠날 때 적용된다. F1~F12 가 아닌 단축키에는 Ctrl·Alt·Meta 가 있어야 한다
 - 720px 보다 좁은 모바일 Diff 에는 `나란히`·`통합` 단추가 없다(FR-UQF-222). 앞선 결정 D-2·D-29("남긴다")와 다르다. D-UQF-4 에 따라 요구사항 쪽을 따랐다
+- `otterctl` 의 창·탭 명령이 실패하면 1 로 끝난다. 확인창이 뜬 `close-tab`·`close-window` 도 1 이다(전에는 0). 레이아웃 명령은 쓰지 않는 플래그를 거절한다
+- `otterctl msg` 는 셸만 있는 탭에 보내지 않는다.
+- `GET /api/tools/background` 와 `background` 토픽에 `detach --run` 의 명령 원문이 실린다. 디스크와 로그에는 남기지 않는다(FR-UQF-259)
 - 터치 태블릿의 데스크톱 화면에 키바와 큰 단추가 선다(FR-UQF-216). 실기기에서는 재지 못했다
 
 ## 3. 병합하는 법
@@ -116,6 +126,22 @@ e2e 전량과 `check-cross` 는 아직 한 번도 돌리지 않았다.
 - 맡기는 법: `git worktree add -b fix/uxqa-<영역>` → `cp -cR ~/personal/otterminal/node_modules <worktree>/node_modules` → `otterctl todo add` → `otterctl todo delegate <id> --rev <N> --cwd <worktree>`. 새 탭은 신뢰 확인 없이 바로 시작했다.
 - 에이전트는 맥락이 차면 스스로 다음 세션에 넘긴다. 탭 uuid 가 바뀌므로 메시지를 보내기 전에 Todo 항목의 assignee 로 다시 찾는다.
 
+**병합할 때 알아 둘 것**
+
+- diff 는 `git diff` 에 `":(exclude,glob)**/tests/**"` 처럼 glob 을 켜고 시험을 빼야 짧다. `merge-tree --write-tree --name-only` 로 충돌을 먼저 본다.
+- 관련 e2e 를 고를 때 그 영역의 스펙만 고르면 낡은 시험을 놓친다. settings 때 다섯 건이 그랬다. 바꾼 동작(설정 저장, 크기 토큰, 접근 이름)을 읽는 스펙도 넣는다.
+- 통합 worktree 의 e2e 는 `E2E_PORT_BASE=60800` 이다. 10분이 넘으면 백그라운드로 돌린다.
+- editor 는 cli·mobile 과 `editor-doc.js`·`editor.{ko,en}.js`·`file-editor.js` 에서, agents 는 cli 와 `httpapi` 의 `attention.rs`·`agent_records.rs`·`usage.rs` 와, mobile 과 `mobile-nav.js`·`mobile-shell.js`·`style-mobile.css` 에서 부딪칠 수 있다. git-hist 는 mobile 과 `history.js`·`git.{ko,en}.js`·`style-git-views.css` 에서 부딪칠 수 있다.
+- agents 는 `docs/internal/ux-qa-fix/mobile.md` 의 207 행을 고친다. 통합본에서는 그 행만 `대기` 다.
+
+**기다리는 동안**
+
+- `CHANGELOG.md` 의 `[Unreleased]` 초안을 쓴다. 재료는 `reports/*.md` 의 "CHANGELOG 에 넣을 줄" 이다(a11y-conn·layout·terminal·git-work·chat-popup·settings·mobile·cli 여덟이 있다). 앞 판들처럼 `더함`·`바뀜`·`고침` 으로 나누고 `합니다` 체로 사용자가 겪는 일을 적는다. 비슷한 줄은 묶는다. 요구사항 번호는 넣지 않는다.
+
+**cli 가 남긴 의심(재현하지 않음)**
+
+- 서버 종료 순서에서 워크스페이스 저장(`ws.close()`)이 샌드박스 정지 뒤에 있다. 정지가 느리면 새 서버가 뜬 뒤 옛 서버의 저장이 덮을 수 있다. 순서는 D-A-12 의 계약이다. 6절의 재실행에서 재현을 시도하고, 재현되면 사용자에게 묻는다.
+
 **mobile 을 합치고 남은 확인**
 
 - editor 를 합친 뒤: 뒤로 가기로 시트를 닫을 때 떠날지 묻지 않는지 본다(FR-UQF-213 과 48).
@@ -148,7 +174,7 @@ settings 를 합친 뒤 `git-ui-metrics` V103 과 `editor-ops` W2 가 낡아 실
 | 격리 실행 하네스 | `/private/tmp/otter-qa/lib/qa.mjs`. `QA_BIN` 으로 바이너리를 준다. 포트는 `61200 + idx*10` 이다 |
 | 발견 JSON, 재현 스크립트의 사본 | `~/personal/otterminal-uxqa/qa-kit/`. `/private/tmp` 가 비워졌으면 `/private/tmp/otter-qa` 로 되돌린다 |
 
-- 병합이 끝난 worktree(a11y-conn·layout·terminal·git-work·chat-popup·settings)는 `rust/target` 만 지우고 남겨 두었다. 1차를 확인한 뒤 치워도 된다.
+- 병합이 끝난 worktree(a11y-conn·layout·terminal·git-work·chat-popup·settings·mobile·cli)는 `rust/target` 만 지우고 남겨 두었다. 1차를 확인한 뒤 치워도 된다.
 - main 체크아웃(`~/personal/otterminal`)에는 감사 문서 셋이 추적 안 된 채 남아 있다. 통합 브랜치의 사본과 같은지 비교하고 main 병합 때 치운다.
 
 ## 9. 값을 치르고 배운 것
