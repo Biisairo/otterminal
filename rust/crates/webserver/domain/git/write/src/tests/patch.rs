@@ -84,10 +84,11 @@ fn patch_opts_has_no_patch_field() {
         hunk,
         from,
         to,
+        lines,
         diff_id,
     } = PatchOpts::default();
     let _: (String, String, String, String) = (op, axis, path, diff_id);
-    let _: (i64, i64, i64) = (hunk, from, to);
+    let _: (i64, i64, i64, Vec<i64>) = (hunk, from, to, lines);
 }
 
 #[test]
@@ -471,4 +472,120 @@ async fn patch_large_file_stages_hunk() {
         last.write && last.argv().first().is_some_and(|a| a == "apply"),
         "{last:?}"
     );
+}
+
+async fn picked(op: &str, old: &str, new: &str, picks: &[&str]) -> Option<Result<String, Error>> {
+    let fx = temp_repo()?;
+    let (s, ctx) = (Service::new(), bg());
+    std::fs::write(fx.join("p.txt"), old).unwrap();
+    git_run(fx.dir(), &["add", "p.txt"]);
+    git_run(fx.dir(), &["commit", "-m", "p"]);
+    std::fs::write(fx.join("p.txt"), new).unwrap();
+    let axis = if op == PATCH_UNSTAGE {
+        git_run(fx.dir(), &["add", "p.txt"]);
+        query::AXIS_INDEX_HEAD
+    } else {
+        query::AXIS_WORKTREE_INDEX
+    };
+    let fd = query::hunks_of(&s, &ctx, fx.p(), axis, "p.txt")
+        .await
+        .unwrap();
+    let lines = picks
+        .iter()
+        .map(|p| line_index_of(&fd.hunks[0].lines, p))
+        .collect();
+    let o = PatchOpts {
+        lines,
+        ..po(op, axis, "p.txt", 0, &fd.diff_id)
+    };
+    if let Err(e) = patch(&s, &ctx, fx.p(), &o).await {
+        return Some(Err(e));
+    }
+    if op == PATCH_REVERT {
+        return Some(Ok(std::fs::read_to_string(fx.join("p.txt")).unwrap()));
+    }
+    let o = s.exec(&ctx, fx.p(), &["show", ":p.txt"]).await.unwrap();
+    Some(Ok(o.stdout_str().to_string()))
+}
+
+#[tokio::test]
+async fn patch_lines_touch_only_picked_additions() {
+    let (old, new) = ("a\nz\n", "a\nAAA\nBBB\nCCC\nDDD\nz\n");
+    for (op, want) in [
+        (PATCH_REVERT, "a\nAAA\nCCC\nDDD\nz\n"),
+        (PATCH_STAGE, "a\nBBB\nz\n"),
+        (PATCH_UNSTAGE, "a\nAAA\nCCC\nDDD\nz\n"),
+    ] {
+        let Some(got) = picked(op, old, new, &["+BBB"]).await else {
+            return;
+        };
+        assert_eq!(got.unwrap(), want, "{op}");
+    }
+}
+
+#[tokio::test]
+async fn patch_lines_keep_order_of_replaced_pairs() {
+    let (old, new) = ("a\nb\nc\nd\n", "A\nB\nC\nD\n");
+    for (op, picks, want) in [
+        (PATCH_STAGE, ["-a", "+A"], "A\nb\nc\nd\n"),
+        (PATCH_STAGE, ["-c", "+C"], "a\nb\nC\nd\n"),
+        (PATCH_REVERT, ["-a", "+A"], "a\nB\nC\nD\n"),
+        (PATCH_REVERT, ["-c", "+C"], "A\nB\nc\nD\n"),
+    ] {
+        let Some(got) = picked(op, old, new, &picks).await else {
+            return;
+        };
+        assert_eq!(got.unwrap(), want, "{op} {picks:?}");
+    }
+}
+
+#[tokio::test]
+async fn patch_lines_survive_missing_final_newline() {
+    for (op, old, new, picks, want) in [
+        (PATCH_STAGE, "x", "x\ny", vec!["+y"], "x\ny"),
+        (PATCH_STAGE, "b", "B\nC\n", vec!["-b", "+B"], "B\n"),
+        (PATCH_STAGE, "b", "B\nC\n", vec!["+C"], "b\nC\n"),
+        (PATCH_REVERT, "x", "x\ny", vec!["+y"], "x\n"),
+        (
+            PATCH_REVERT,
+            "a\nb",
+            "A\nB\nC\n",
+            vec!["-b", "+B"],
+            "A\nb\nC\n",
+        ),
+        (PATCH_REVERT, "a\nb\n", "A\nB", vec!["-a", "+A"], "a\nB"),
+    ] {
+        let Some(got) = picked(op, old, new, &picks).await else {
+            return;
+        };
+        assert_eq!(got.unwrap(), want, "{op} {old:?} {new:?} {picks:?}");
+    }
+}
+
+#[tokio::test]
+async fn patch_lines_reject_context_and_out_of_range() {
+    let Some(got) = picked(PATCH_REVERT, "a\nz\n", "a\nB\nz\n", &[" a"]).await else {
+        return;
+    };
+    assert!(got.unwrap_err().is(WriteKind::PatchRange));
+    let Some((s, fx)) = patch_repo() else { return };
+    let ctx = bg();
+    patch_file(fx.dir(), "f.txt", 30, &[(10, "TEN")]);
+    let fd = query::hunks_of(&s, &ctx, fx.p(), query::AXIS_WORKTREE_INDEX, "f.txt")
+        .await
+        .unwrap();
+    for bad in [0, -1, 99] {
+        let o = PatchOpts {
+            lines: vec![bad],
+            ..po(
+                PATCH_STAGE,
+                query::AXIS_WORKTREE_INDEX,
+                "f.txt",
+                0,
+                &fd.diff_id,
+            )
+        };
+        let e = patch(&s, &ctx, fx.p(), &o).await.unwrap_err();
+        assert!(e.is(WriteKind::PatchRange), "{bad}: {e}");
+    }
 }

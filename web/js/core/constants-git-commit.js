@@ -57,6 +57,8 @@ const GIT_UNDO_MS=5000;
 const GIT_UNDO_TEXT=t('git.undo_text');
 const GIT_UNDO_LABEL=t('git.act.undo_label');
 const GIT_UNDO_FAIL=t('git.undo_fail');
+const GIT_AMEND_FLAG='--amend';
+const GIT_COMMIT_FAIL_SEE_JOB=t('git.commit_fail_see_job');
 // FR-GIT-88: 무엇이 왜 막혔고 어떻게 푸는지를 함께 보인다. Fix 는 복사 가능하다.
 const GIT_PREFLIGHT_TITLE=t('git.preflight_title');
 const GIT_PREFLIGHT_FIX=t('git.preflight_fix');
@@ -69,6 +71,11 @@ const GIT_DETACHED_NOTE=t('git.detached_note');
 const GIT_WARN_DETACHED='detached_head';
 const GIT_ERR_PREFLIGHT='preflight_blocked';
 const GIT_ERR_UNDO_EXPIRED='undo_expired';
+const GIT_UNDO_ERR={[GIT_ERR_UNDO_EXPIRED]:GIT_UNDO_FAIL,stale_observation:t('git.undo_stale')};
+const GIT_BLOCK_IDENTITY='identity_missing';
+const GIT_IDENTITY_KEYS=['user.name','user.email'];
+const GIT_IDENTITY_BLANK='"…"';
+const GIT_IDENTITY_PH={'user.name':t('git.identity_name'),'user.email':t('git.identity_email')};
 
 // ── 파괴적 동작 확인 (GIT_SRS §3A.3 / FR-GIT-90~97·174~178,
 //    CONFIRM_ONE_STAGE_SRS 묶음 N) ──

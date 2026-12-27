@@ -68,6 +68,40 @@ async fn hunks_parse_boundaries_and_ids() {
 }
 
 #[tokio::test]
+async fn hunks_report_mode_change() {
+    let Some(dir) = hunk_repo() else { return };
+    let s = Service::new();
+    let d = dir.path.as_str();
+    hunk_file(d, "f.txt", 30, &HashMap::from([(5, "FIVE")]));
+    let plain = hunks_of(&s, &bg(), d, AXIS_WORKTREE_INDEX, "f.txt")
+        .await
+        .unwrap();
+    assert_eq!(plain.mode, None);
+
+    hunk_file(d, "f.txt", 30, &HashMap::new());
+    git_run(d, &["update-index", "--chmod=+x", "f.txt"]);
+    let only = hunks_of(&s, &bg(), d, AXIS_INDEX_HEAD, "f.txt")
+        .await
+        .unwrap();
+    assert!(only.hunks.is_empty());
+    assert_eq!(
+        only.mode,
+        Some(ModeChange {
+            from: "100644".into(),
+            to: "100755".into()
+        })
+    );
+
+    hunk_file(d, "f.txt", 30, &HashMap::from([(5, "FIVE")]));
+    git_run(d, &["update-index", "--chmod=+x", "f.txt"]);
+    let both = hunks_of(&s, &bg(), d, AXIS_INDEX_HEAD, "f.txt")
+        .await
+        .unwrap();
+    assert_eq!(both.hunks.len(), 1);
+    assert!(both.mode.is_some());
+}
+
+#[tokio::test]
 async fn hunks_cached_axis_and_rejects() {
     let Some(dir) = hunk_repo() else { return };
     let s = Service::new();

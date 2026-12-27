@@ -1,6 +1,7 @@
 //! status·repo root·gitdir 캐시와 single-flight.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -148,6 +149,7 @@ pub struct Store {
     status_ttl: Duration,
     repo_root_ttl: Duration,
     observed_cap: usize,
+    pins: AtomicUsize,
     pub(crate) mu: Mutex<Inner>,
 }
 
@@ -174,8 +176,17 @@ impl Store {
             status_ttl: opts.status_ttl.unwrap_or(DEFAULT_STATUS_TTL),
             repo_root_ttl: DEFAULT_REPO_ROOT_TTL,
             observed_cap: opts.observed_cap.unwrap_or(DEFAULT_OBSERVED_CAP),
+            pins: AtomicUsize::new(0),
             mu: Mutex::new(Inner::default()),
         })
+    }
+
+    pub fn reserve_pins(&self, n: usize) {
+        self.pins.store(n, Ordering::Relaxed);
+    }
+
+    fn cap(&self) -> usize {
+        self.observed_cap + self.pins.load(Ordering::Relaxed)
     }
 
     pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -325,12 +336,7 @@ impl Store {
                             {
                                 g.root_flights.remove(&cwd);
                                 let now = (me.now)();
-                                prune_cache(
-                                    &mut g.roots,
-                                    me.observed_cap,
-                                    now,
-                                    Some(me.repo_root_ttl),
-                                );
+                                prune_cache(&mut g.roots, me.cap(), now, Some(me.repo_root_ttl));
                                 g.roots.insert(
                                     cwd,
                                     Cached {
@@ -404,7 +410,7 @@ impl Store {
                                 g.dir_flights.remove(&repo);
                                 if let Ok(v) = &res {
                                     let now = (me.now)();
-                                    prune_cache(&mut g.dirs, me.observed_cap, now, None);
+                                    prune_cache(&mut g.dirs, me.cap(), now, None);
                                     g.dirs.insert(
                                         repo,
                                         Cached {
@@ -458,7 +464,7 @@ impl Store {
 
     /// 상한을 넘으면 오래된 것부터 버린다. 비행 중인 상태는 건너뛴다.
     fn evict_locked(&self, g: &mut Inner) {
-        while g.lru.len() > self.observed_cap {
+        while g.lru.len() > self.cap() {
             let Some(i) = g
                 .lru
                 .iter()

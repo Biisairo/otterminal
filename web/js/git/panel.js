@@ -24,6 +24,7 @@
  *   git-write.js      쓰기 한 번의 전과 후 — 후처리 훅 · 결과 해석 · 오퍼레이션 (`this.write`)
  *   git-changes.js    Changes 탭 — 골격 · 칠하기 · 머리 · git init (`this.changes`)
  *   git-change-rows.js Changes 탭의 그룹 · 트리 · 행 (`this.changeRows`)
+ *   git-change-keys.js Changes 목록의 키보드 (`this.changeKeys`)
  *   git-files.js      파일 작업 · 스테이징 · discard (`this.files`)
  *   git-selection.js  선택(→ diff) · 뷰 열기 · 디렉터리 항목의 사유와 진입점 (`this.selection`)
  *   git-views.js      뷰 지연 생성 · 상태 접근 · 브랜치/태그 파사드 (`this.views`)
@@ -90,6 +91,7 @@ class GitPanel {
     this.write=new GitWrite(this);
     this.changes=new GitChanges(this);
     this.changeRows=new GitChangeRows(this);
+    this.changeKeys=new GitChangeKeys(this);
     this.files=new GitFiles(this);
     this.selection=new GitSelection(this);
     this.views=new GitViews(this);
@@ -238,7 +240,7 @@ class GitPanel {
     this.obs.resettle();
     this.blame.dispose(); this.hunks.dispose(); this.diffPane.dispose(); this.poll.dispose(); this.write.dispose();
     this.viewReload.dispose();
-    this.changes.dispose(); this.changeRows.dispose(); this.files.dispose(); this.selection.dispose();
+    this.changes.dispose(); this.changeRows.dispose(); this.changeKeys.dispose(); this.files.dispose(); this.selection.dispose();
     this.views.dispose(); this.viewRoots.dispose();
   }
 

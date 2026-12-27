@@ -340,6 +340,7 @@ js/git/git-part.js
 js/git/panel.js
 js/git/git-changes.js
 js/git/git-change-rows.js
+js/git/git-change-keys.js
 js/git/git-views.js
 js/git/git-view-roots.js
 js/git/git-write.js
@@ -361,6 +362,7 @@ js/git/git-confirm.js
 js/git/git-dialog.js
 js/git/commit.js
 js/git/commit-draft.js
+js/git/commit-preflight.js
 js/git/lanes.js
 js/git/menu-items.js
 js/git/menu.js

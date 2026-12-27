@@ -184,7 +184,7 @@ test.describe('묶음 H — 스테이징 (클라이언트)', () => {
     const box = page.locator('#git-confirm .gc-box');
     await expect(box).toBeVisible({ timeout: 10000 });
     await expect(box.locator('.gc-head')).toHaveText('충돌을 해결됨으로 표시합니다');
-    await expect(box.locator('.gc-target')).toHaveText(['c.txt']);
+    await expect(box.locator('.gc-target')).toHaveText(['c.txt — 1, 5번째 줄']);
     // 파괴적이 아니므로 1단계다 — 바로 실행 버튼이다.
     await expect(box.locator('.gc-go')).toHaveText('실행');
 

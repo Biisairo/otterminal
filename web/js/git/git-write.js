@@ -284,8 +284,8 @@ class GitWrite extends GitPart {
   // 응답에 실린 **실행 후** status 로 화면을 즉시 갱신한다 (FR-GIT-71) — 폴링
   // 주기를 기다리지 않는다.
   //
-  // signature 는 쓰기 응답에 없으므로 _lastSig 를 그대로 둔다. 다음 signature
-  // 폴링이 차이를 보고 한 번 더 재조회하는 것은 해롭지 않다.
+  // signature 는 쓰기 응답에 없으므로 _lastSig 를 비운다. 쓰기 뒤 처음 온 값이 확인창의
+  // 기준이 된다 (FR-UQF-89).
   adopt(d){
     if(!d||d.requested!==this.p.repo) return;
     // 쓰기는 적용됐고 서버의 재조회만 실패했다 — 실을 status 가 없으니 새로고침으로
@@ -296,6 +296,7 @@ class GitWrite extends GitPart {
     this.p._status=Object.assign({},this.p._status||{},
       {requested:d.requested,repo:d.repo,status:d.status,mark:''});
     this.p._errMsg=null; this.p._staleNote=false;
+    this.p._lastSig=null;
     // 사용자가 부른 쓰기의 응답이다 — 화면은 반드시 바뀐다 (FR-RPT-5). 쓰기 응답에는
     // 관측 식별자(mark)가 없으므로 근거를 비운다 — 다음 관측이 새 mark 로 선다 (F-6.1).
     this.p._obsSig=null;
@@ -329,6 +330,9 @@ class GitWrite extends GitPart {
     // 숨김의 어휘는 `[hidden]` 이다 (FR-LAY-30) — 옛 `.vis` 규칙은 이름에 매여 있었다.
     for(const b of box.querySelectorAll('.git-op-act'))
       b.hidden=acts.indexOf(b.dataset.act)<0;
+    const go=box.querySelector('.git-op-act[data-act="'+GIT_OP_CONTINUE+'"]');
+    go.disabled=!!(s.conflicts||[]).length;
+    go.title=go.disabled?GIT_OP_CONTINUE_OFF:GIT_OP_ACT_TITLE[GIT_OP_CONTINUE];
   }
 
   // 정책은 한 번만 받아 들고 있는다. 받으면 그때 다시 그린다 — 판정을 그리기에
@@ -355,6 +359,8 @@ class GitWrite extends GitPart {
   runOperation(action){
     const op=(this.p.views.statusOf()||{}).operation||{};
     const kind=op.kind||''; if(!kind) return;
+    const commit=this.p.views._commit();
+    if(kind===GIT_OP_MERGE&&action===GIT_OP_CONTINUE&&commit.hasMessage()) return commit.concludeMerge();
     if(action!==GIT_OP_ABORT) return this._runOp(kind,action,false);
     return GitDialog.confirm({
       action:GIT_ACT_OP_ABORT,title:GIT_OP_ABORT_TITLE,
@@ -372,8 +378,12 @@ class GitWrite extends GitPart {
 
   async _runOp(kind,action,confirm){
     const after=r=>{
+      const s=(r.data||{}).status||{}, op=s.operation||{}, n=(s.conflicts||[]).length;
       if(r.ok){this.p._note=null; this.adopt(r.data)}
-      else this.applyWriteFail(r);
+      else if(op.kind&&n){
+        const at=op.total>0?' ('+GIT_OP_AT.replace('%n',String(op.at||0)).replace('%t',String(op.total))+')':'';
+        this.p._note={msg:t('git.op_next_conflict',{at,n})}; this.adopt(r.data);
+      }else this.applyWriteFail(r);
     };
     const res=await this.postJob(GIT_API.operation,
       {repo:this.p.repo,kind,action,confirm:!!confirm},after);

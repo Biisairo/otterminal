@@ -128,15 +128,39 @@ pub(crate) fn stage_answer<S: AsRef<str>>(st: &Status, paths: &[S]) -> Answer {
     }
 }
 
+pub(crate) fn discard_answer<S: AsRef<str>>(st: &Status, paths: &[S]) -> Answer {
+    if paths.is_empty() {
+        return allow();
+    }
+    let subs: BTreeSet<&str> = st
+        .changes
+        .iter()
+        .filter(|e| e.dir && e.submodule_changed())
+        .map(|e| e.path.as_str())
+        .collect();
+    let all_subs = paths.iter().all(|p| {
+        let p = p.as_ref();
+        subs.contains(p.strip_suffix('/').unwrap_or(p))
+    });
+    if all_subs {
+        deny(CONFLICT, apierr::CODE_SUBMODULE_NOT_DISCARDABLE, None)
+    } else {
+        allow()
+    }
+}
+
 /// 변경 목록 행의 답이다 (FR-FR1-8). 서브모듈 행에만 싣는다.
 pub(crate) fn row_actions(st: &Status) -> BTreeMap<String, BTreeMap<String, Answer>> {
     let mut out = BTreeMap::new();
     for e in groups(st).iter().flat_map(|g| g.iter()) {
         if e.dir && !e.sub.is_empty() {
-            let a = stage_answer(st, &[e.path.as_str()]);
+            let path = [e.path.as_str()];
             out.insert(
                 e.path.clone(),
-                BTreeMap::from([(action::GIT_STAGE.to_owned(), a)]),
+                BTreeMap::from([
+                    (action::GIT_STAGE.to_owned(), stage_answer(st, &path)),
+                    (action::GIT_DISCARD.to_owned(), discard_answer(st, &path)),
+                ]),
             );
         }
     }
@@ -284,15 +308,20 @@ where
     F: FnOnce() -> Fut,
     Fut: std::future::Future<Output = bool>,
 {
-    if !pf.blocks.is_empty() {
-        let blocks = serde_json::to_value(&pf.blocks).unwrap_or_default();
+    let merge_ready = st.conflicts.is_empty() && !amend;
+    let (merging, blocks): (Vec<_>, Vec<_>) = pf
+        .blocks
+        .iter()
+        .partition(|b| merge_ready && b.code == query::BLOCK_MERGE_IN_PROGRESS);
+    if !blocks.is_empty() {
+        let blocks = serde_json::to_value(&blocks).unwrap_or_default();
         return deny(
             CONFLICT,
             apierr::CODE_PREFLIGHT_BLOCKED,
             args1("blocks", blocks),
         );
     }
-    if st.staged.is_empty() && !all && (!amend || amend_unchanged().await) {
+    if st.staged.is_empty() && !all && merging.is_empty() && (!amend || amend_unchanged().await) {
         return deny(BAD_REQUEST, apierr::CODE_NOTHING_STAGED, None);
     }
     allow()

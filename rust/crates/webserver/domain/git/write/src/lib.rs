@@ -24,7 +24,8 @@ pub use branch::*;
 pub use commit::{
     CommitOpts, PICK_CHERRY, PICK_REVERT, PickOpts, RESET_HARD, RESET_MIXED, RESET_MODES,
     RESET_SOFT, ResetOpts, UNDO_TTL, comment_prefix, commit_spec, drop_args, drop_spec,
-    has_signoff, normalize_commit_message, pick_args, reset, reset_args, undo_last,
+    has_signoff, has_template_comments, normalize_commit_message, pick_args, reset, reset_args,
+    undo_last,
 };
 pub use error::{Batch, Error, WriteKind, denied};
 pub use ignore::*;

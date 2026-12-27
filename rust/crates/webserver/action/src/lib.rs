@@ -47,6 +47,7 @@ pub const WHY_LOADING: &str = "loading";
 
 pub const GIT_STASH_CREATE: &str = "git.stash.create";
 pub const GIT_STAGE: &str = "git.stage";
+pub const GIT_DISCARD: &str = "git.discard";
 pub const GIT_FETCH: &str = "git.fetch";
 pub const GIT_PULL: &str = "git.pull";
 pub const GIT_PUSH: &str = "git.push";
@@ -121,6 +122,7 @@ pub fn catalog() -> BTreeMap<&'static str, Vec<&'static str>> {
             ],
         ),
         (GIT_STAGE, vec![apierr::CODE_SUBMODULE_INNER_ONLY]),
+        (GIT_DISCARD, vec![apierr::CODE_SUBMODULE_NOT_DISCARDABLE]),
         (GIT_FETCH, vec![apierr::CODE_JOB_BUSY]),
         (GIT_PULL, vec![apierr::CODE_JOB_BUSY]),
         (GIT_PUSH, vec![apierr::CODE_JOB_BUSY]),

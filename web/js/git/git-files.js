@@ -8,6 +8,12 @@
  * 무엇이 보이는지는 git-changes.js·git-change-rows.js, 행을 고르는 일은 git-selection.js,
  * 응답을 어떻게 읽는지는 git-write.js 다.
  */
+function gitConflictMarkLines(text){
+  const out=[];
+  (text||'').split('\n').forEach((l,i)=>{if(GIT_CONFLICT_MARK_RE.test(l)) out.push(i+1)});
+  return out;
+}
+
 class GitFiles extends GitPart {
   // FR-GIT-277: untracked 경로들. Clean 의 대상 목록과 비활성 판정이 같은 값을
   // 딛는다 — 두 벌로 두면 한쪽만 고쳐진다.
@@ -61,7 +67,11 @@ class GitFiles extends GitPart {
     this._after(res,[]);
     // 이미 있던 줄은 `skipped` 로 온다 — 그 사실을 보이지 않으면 사용자는 아무 일도
     // 아니었던 것을 성공으로 읽는다 (V200).
-    if(!(d.added||[]).length){this.p._note={msg:GIT_IGNORE_DUP+': '+target.path};this.p.changes._paint()}
+    const dup=!(d.added||[]).length;
+    if(!dup&&target.untracked) return;
+    this.p._note={msg:dup?GIT_IGNORE_DUP+': '+target.path
+      :t('git.ignore_tracked',{path:target.path,cmd:'git rm --cached -- '+gitShQuote(target.path)})};
+    this.p.changes._paint();
   }
 
   // FR-GIT-275: path 필터를 채워 History 탭을 연다. **새 조회를 만들지 않는다** —
@@ -221,9 +231,10 @@ class GitFiles extends GitPart {
     // 알린다. 파괴적이 아니므로 1단계 확인이다.
     const conflicts=items.filter(i=>i.group==='conflicts').map(i=>i.path);
     if(act==='stage'&&conflicts.length){
+      const marks=await this._conflictMarks(conflicts);
       const ok=await GitDialog.confirm({
-        action:GIT_ACT_RESOLVE,title:GIT_RESOLVE_TITLE,targets:conflicts,
-        hint:{note:GIT_RESOLVE_NOTE,command:'git reset -q HEAD -- '+conflicts.map(gitShQuote).join(' ')},
+        action:GIT_ACT_RESOLVE,title:GIT_RESOLVE_TITLE,targets:marks.targets,
+        hint:{note:marks.note+GIT_RESOLVE_NOTE,command:'git reset -q HEAD -- '+conflicts.map(gitShQuote).join(' ')},
         stages:1,
       });
       if(!ok) return;
@@ -232,6 +243,20 @@ class GitFiles extends GitPart {
     // F-4.2: 연타는 버리지 않고 큐로 차례로 보낸다. 버려진 항목(null)은 뒷정리가 없다.
     const res=await this.p.write.wqPost(url,{repo:this.p.repo,paths:this._paths(act,items)});
     if(res) this._after(res,items);
+  }
+
+  async _conflictMarks(paths){
+    const repo=this.p.repo;
+    const found=await Promise.all(paths.map(async path=>{
+      const r=await gitFetch(GIT_API.diffContent,{repo,axis:GIT_GROUP_AXIS.conflicts,path});
+      const m=r.ok&&r.data&&r.data.modified;
+      return m&&GIT_DIFF_DRAWABLE.has(m.kind)?gitConflictMarkLines(m.content):null;
+    }));
+    const targets=paths.map((path,i)=>found[i]&&found[i].length
+      ?t('git.conflict_mark_target',{path,lines:found[i].join(', ')}):path);
+    const unread=paths.filter((path,i)=>!found[i]);
+    return {targets,note:(found.some(x=>x&&x.length)?t('git.conflict_mark_note')+' ':'')+
+      (unread.length?t('git.conflict_mark_unread',{paths:unread.join(', ')})+' ':'')};
   }
 
   /**
@@ -258,12 +283,12 @@ class GitFiles extends GitPart {
     const paths=items.filter(i=>i.group==='conflicts').map(i=>i.path);
     if(!paths.length) return;
     const repo=this.p.repo;
-    const label=(GIT_SIDE_TITLE[this._op()]||GIT_SIDE_TITLE[''])[side];
+    const label=(GIT_SIDE_NOTE[this._op()]||GIT_SIDE_NOTE[''])[side];
     await GitDialog.confirm({
       action:GIT_ACT_RESOLVE_SIDE,
       title:GIT_RESOLVE_SIDE_TITLE,
       targets:paths,
-      hint:{note:label+'. '+GIT_RESOLVE_SIDE_NOTE,
+      hint:{note:label+' '+GIT_RESOLVE_SIDE_NOTE,
         command:'git checkout -m -- '+paths.map(gitShQuote).join(' ')},
       run:async()=>{
         const res=await this.p.write.post(GIT_API.resolve,{repo,side,paths,confirm:true});
@@ -282,7 +307,9 @@ class GitFiles extends GitPart {
   // discard 는 파괴적이다 (FR-GIT-89). 판정은 서버의 목록이 하고(GitConfirm),
   // 확인을 거치며, 실행 요청에는 confirm 을 함께 보낸다 — 서버도 그것을
   // 요구한다.
-  async _discard(items){
+  async _discard(picked){
+    const off=picked.filter(i=>this.p.changeRows._actOff(i,'discard')).map(i=>i.path);
+    const items=off.length<picked.length?picked.filter(i=>!off.includes(i.path)):picked;
     // FR-CMG-4: 갈림은 그룹이 아니라 **항목**이 준다 — 워킹 그룹에는 두 출신이
     // 함께 있고, 되돌림(`checkout`)과 삭제(`clean`)는 같은 명령이 아니다.
     const tracked=items.filter(i=>!i.untracked).map(i=>i.path);
@@ -290,8 +317,12 @@ class GitFiles extends GitPart {
     const targets=tracked.concat(untracked);
     if(!targets.length) return;
     const repo=this.p.repo;
+    const command=GIT_DISCARD_CMD+' -- '+targets.map(gitShQuote).join(' ');
+    const long=command.length>GIT_DISCARD_CMD_MAX;
+    const edited=items.filter(i=>(this.app.editor.doc.edDocAt(this.p.poll.absPath(i))||{}).dirty);
     await GitDialog.confirm({
       action:GIT_ACT_DISCARD,title:GIT_DISCARD_TITLE,targets,
+      check:edited.length?t('git.discard_edits',{paths:edited.map(i=>i.path).join(', ')}):'',
       // FR-CMG-7: 두 무리를 **나눠** 보인다. 지울 것이 없으면 그 무리를 적지
       // 않는다 — 빈 무리는 정보가 아니다.
       sections:[
@@ -306,18 +337,28 @@ class GitFiles extends GitPart {
       // 않는다**(실측). tracked 만일 때 붙여도 경로가 정확한 파일 이름이라
       // 대상이 넓어지지 않는다.
       hint:{
-        note:(untracked.length?GIT_DISCARD_NOTE_DEL:'')+GIT_DISCARD_NOTE,
-        command:'git stash push -u -- '+targets.map(gitShQuote).join(' '),
+        note:(items!==picked?t('git.discard_skip_sub',{paths:off.join(', ')})+' ':'')+
+          (untracked.length?GIT_DISCARD_NOTE_DEL:'')+(long?GIT_DISCARD_NOTE_ALL:GIT_DISCARD_NOTE),
+        command:long?GIT_DISCARD_CMD:command,
       },
-      run:async()=>{
+      run:async(checked)=>{
         const res=await this.p.write.wqPost(GIT_API.discard,{repo,tracked,untracked,confirm:true});
         if(!res) return {ok:false,reason:GIT_WQ_DROPPED,stderrTail:''};
+        if(res.ok&&checked) for(const i of edited) await this._dropEdits(this.p.poll.absPath(i));
         this._after(res,items);
         if(res.ok) return {ok:true};
         // 사유와 stderr tail 은 다이얼로그 안에서 보인다 (FR-GIT-96·175).
         return {ok:false,reason:this.p.write.writeReason(res),stderrTail:(res.data&&res.data.message)||''};
       },
     });
+  }
+
+  async _dropEdits(path){
+    const doc=this.app.editor.doc, d=doc.edDocAt(path);
+    if(!d||!d.buf) return;
+    d.buf.replace(d.buf.text(d.savedDoc));
+    doc.edDocDirtySync(d);
+    await doc.edDocRefresh(path);
   }
 
   // 쓰기 응답 하나의 처리. 성공이면 안내를 지우고 처리한 대상을 선택에서 뺀다.

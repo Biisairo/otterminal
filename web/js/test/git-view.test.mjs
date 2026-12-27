@@ -253,3 +253,25 @@ test('TC-FEV-6 GitListTab 은 GitView 하위이고 행 그리기는 ListView 부
   const wt = { path: '/w', branch: 'b', head: 'h' };
   assert.equal(w.rows.sig(wt), w.sigParts(wt).join(ctx.RPT_SEP));
 });
+
+test('커밋 칸을 떼면 걸어 둔 물음을 거두고, 다시 붙으면 새로 묻는다', () => {
+  let armed = null, asked = 0;
+  const { GitCommit } = setup(['git/commit.js'], ['GitCommit'], {
+    GIT_COMMIT_ASK_DEBOUNCE_MS: 1,
+    TIMERS: { disposeOwner() {}, after: (_ms, fn) => (armed = fn), cancel: (h) => { if (h && h === armed) armed = null } },
+  });
+  const c = Object.create(GitCommit.prototype);
+  Object.assign(c, { panel: { _status: null }, _opts: {}, _amend: false, _repo: '/r', _msg: { value: 'm' }, _askedKey: null, _askT: null });
+  c._menuClose = () => {};
+  c._undoHide = () => {};
+  c._ask = () => { asked++ };
+  c._maybeAsk();
+  assert.ok(armed, '물음이 걸리지 않았다');
+  c.unmount();
+  assert.equal(armed, null, '뗀 뒤에도 물음이 남았다');
+  c._repo = '/r';
+  c._msg = { value: 'm' };
+  c._maybeAsk();
+  assert.ok(armed, '같은 메시지로 다시 붙었을 때 묻지 않는다');
+  assert.equal(asked, 0);
+});

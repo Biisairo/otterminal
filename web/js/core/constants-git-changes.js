@@ -68,6 +68,7 @@ const GIT_AXIS_LABEL={
 };
 // 원격 버튼은 M3 가 살렸다 — 라벨·title·다이얼로그는 아래 원격 작업 절에 있다.
 const GIT_PREVIEW_HINT=t('git.preview_hint');
+const GIT_CLEAN_NOTE=t('git.clean_note');
 const GIT_LOADING_HINT=t('git.loading_hint');
 const GIT_STALE_NOTE=t('git.stale_note');
 // FR-RTU-52: 저장 실패는 그 자리에 남는다 — 알림창은 닫는 순간 사유가 사라진다.
@@ -114,7 +115,7 @@ const GIT_GROUP_BULK={staged:['unstage'],working:['stage','discard']};
 // 늘 끝에 오므로 파괴적인 것이 손에서 가장 멀다.
 const GIT_ROW_ACTS={
   staged:['openFile','unstage'], working:['openFile','stage','discard'],
-  conflicts:['openFile','ours','theirs','stage'],
+  conflicts:['openFile','stage','side'],
 };
 // UX_REVISION_SRS FR-STC-2: 상태문자 → CSS 클래스. 색은 style.css 한 자리에서
 // 정한다 (FR-STC-3). 여기 없는 문자는 `other` 로 떨어져 기존 색을 유지한다.
@@ -150,9 +151,8 @@ const GIT_DIR_ACT_TITLE_GROUP={working:{discard:'Discard everything in this fold
 // 규칙의 문자인지 알 수 없게 된다 (FR-RTU-51 의 "왼쪽이 없다" 가 이 하나다).
 const GIT_ST_ADDED='A';
 /**
- * 아이콘이 **없는** 동작의 글자 라벨. `GIT_ACT_ICON` 이 있는 것은 이 표를 지나지
- * 않는다 (`git-change-rows.js` 의 갈래) — `ours`·`theirs` 는 어휘이지 아이콘이
- * 아니므로 그 둘만 남는다 (FR-GLY-8).
+ * 글자 라벨. `ours`·`theirs` 는 어휘이지 아이콘이 아니다 (FR-GLY-8) — 충돌 행의
+ * `…` 메뉴 항목이 쓴다 (FR-UQF-75).
  *
  * 종전에는 `openFile:'↗' stage:'+' unstage:'−' discard:'↺'` 도 여기 있었다.
  * 아이콘으로 옮긴 뒤 값이 죽었는데 표에 남아, 다음 사람이 그것이 아직 쓰인다고
@@ -160,13 +160,12 @@ const GIT_ST_ADDED='A';
  */
 const GIT_ACT_LABEL={ours:'Ours',theirs:'Theirs'};
 /**
- * UI_KIT_SRS §7.1 / FR-GLY-4: 문자 라벨의 **아이콘 이름**. 여기 없는 동작
- * (`ours`·`theirs`)은 글자로 남는다 — 어휘이지 아이콘이 아니다 (FR-GLY-8).
+ * UI_KIT_SRS §7.1 / FR-GLY-4: 행 단추의 **아이콘 이름**.
  *
  * 크기는 여기서 정하지 않는다. `.ui-icon` 이 버튼 높이에서 파생시킨다 (FR-GLY-5) —
  * 그래서 요구 ⑤("아이콘이 버튼을 꽉 채운다")가 자리마다 다시 적히지 않는다.
  */
-const GIT_ACT_ICON={openFile:'square-arrow-out-up-right',stage:'square-plus',unstage:'square-minus',discard:'undo-2'};
+const GIT_ACT_ICON={openFile:'square-arrow-out-up-right',stage:'square-plus',unstage:'square-minus',discard:'undo-2',side:'ellipsis'};
 /**
  * 행·폴더·그룹 머리가 함께 서는 **열**. 셋이며 순서가 곧 손에서의 거리다 —
  * 읽는 것이 앞, 되돌릴 수 없는 것이 끝이다.
@@ -176,10 +175,10 @@ const GIT_ACT_ICON={openFile:'square-arrow-out-up-right',stage:'square-plus',uns
  * 오른쪽 정렬이 밀린다 — 열을 **문서 하나**로 두고 없는 자리는 자리지킴이 메운다
  * (FR-DBA-3 을 모든 자리로 넓힌 것이다).
  *
- * 한 열에 두 이름이 있는 것은 `stage`/`unstage` 뿐이다 — 같은 자리의 반대 동작이다.
- * 그 밖의 동작(`ours`·`theirs`)은 글자 버튼이라 폭이 다르므로 세 열 **앞**에 선다.
+ * 한 열의 두 이름은 한 행에 함께 서지 않는다 — `stage`/`unstage` 는 반대 동작이고,
+ * `side` 는 폐기가 없는 충돌 행의 것이다 (FR-UQF-75).
  */
-const GIT_ACT_COLS=[['openFile'],['stage','unstage'],['discard']];
+const GIT_ACT_COLS=[['openFile'],['stage','unstage'],['discard','side']];
 /**
  * 그룹 머리·폴더가 쓰는 열. 열기는 그 자리의 동작이 아니므로 빠진다.
  *
@@ -189,8 +188,9 @@ const GIT_ACT_COLS=[['openFile'],['stage','unstage'],['discard']];
  */
 const GIT_BULK_COLS=GIT_ACT_COLS.slice(1);
 // ours·theirs 의 툴팁은 **진행 중인 조작에 따라 달라지므로** 여기 두지 않는다 —
-// 행이 GIT_SIDE_TITLE 에서 그때 고른다 (FR-GIT-224).
-const GIT_ACT_TITLE={openFile:'Open this file',stage:'Stage',unstage:'Unstage',discard:'Discard changes'};
+// 메뉴가 GIT_SIDE_TITLE 에서 그때 고른다 (FR-GIT-224).
+const GIT_ACT_TITLE={openFile:'Open this file',stage:'Stage',unstage:'Unstage',discard:'Discard changes',
+  side:'Take one side (ours or theirs)'};
 // FR-WBR-52 (D-WBR-18): 일괄은 **행 동작과 같은 어휘의 아이콘**이다 — 그래서
 // 라벨 표를 따로 두지 않고 `GIT_ACT_LABEL` 을 그대로 쓴다. "같은 어휘" 를 주석이
 // 아니라 코드가 보장하게 하는 자리다.
@@ -260,6 +260,7 @@ const GIT_DIR_ENTRY_SUBTAB_TITLE=t('git.dir_entry_subtab_title');
 const GIT_ACT_RESOLVE='resolve_mark';
 const GIT_RESOLVE_TITLE=t('git.resolve_title');
 const GIT_RESOLVE_NOTE=t('git.resolve_note');
+const GIT_CONFLICT_MARK_RE=/^(?:<{7}|>{7})(?:\s|$)/;
 // FR-GIT-224: 충돌 파일 하나를 한쪽으로 받아 해결한다. **파괴적이다** — 워킹
 // 트리의 충돌 표식과 손대던 내용이 사라지고 되살릴 값이 없다.
 //
@@ -278,6 +279,11 @@ const GIT_SIDE_TITLE={
   '':{ours:'Take the ours side (during a rebase this is the branch replayed onto)',
       theirs:'Take the theirs side (during a rebase this is your commits)'},
 };
+const GIT_SIDE_NOTE={
+  merge:{ours:t('git.side_note.merge_ours'),theirs:t('git.side_note.merge_theirs')},
+  rebase:{ours:t('git.side_note.rebase_ours'),theirs:t('git.side_note.rebase_theirs')},
+  '':{ours:t('git.side_note.any_ours'),theirs:t('git.side_note.any_theirs')},
+};
 // preflight 의 코드값 → 조작 이름.
 const GIT_OP_BY_BLOCK={merge_in_progress:'merge',rebase_in_progress:'rebase',
   cherry_pick_in_progress:'rebase',revert_in_progress:'rebase',
@@ -290,6 +296,9 @@ const GIT_ACT_DISCARD='discard';
 const GIT_DISCARD_TITLE=t('git.discard_title');
 // O8: stash 를 자동 생성하지 않는다 — 안내만 한다.
 const GIT_DISCARD_NOTE=t('git.discard_note');
+const GIT_DISCARD_NOTE_ALL=t('git.discard_note_all');
+const GIT_DISCARD_CMD='git stash push -u';
+const GIT_DISCARD_CMD_MAX=2000;
 // FR-WBR-55: untracked 가 섞이면 되돌리기가 아니라 **삭제**다. 서버의
 // `discardHint` 가 실행 **뒤에** 적는 것과 같은 뜻을, 실행 **전에** 화면이 말한다
 // — 그 hint 는 기록이라 확인창에 닿지 않는다.
@@ -320,11 +329,12 @@ const GIT_TIP_CON_REPLAY=t('tip.git_con_replay');
 const GIT_TIP_RM_REMOVE=t('tip.git_rm_remove');
 const GIT_TIP_JOB_FOLD=t('tip.git_job_fold');
 /**
- * REFACTOR3_FE_REST1_SRS FR-FR1-9 (D-FR1-7): 행의 Stage 가 꺼진 사유 → 툴팁(영어, FR-TIP-2).
+ * REFACTOR3_FE_REST1_SRS FR-FR1-9 (D-FR1-7): 행의 Stage·Discard 가 꺼진 사유 → 툴팁(영어, FR-TIP-2).
  * 판정은 서버의 행 답(`rowActions`)이 한다. 표에 없는 사유는 카탈로그 문구(`why.<code>`)다.
  */
 const GIT_STAGE_WHY_TITLE=Object.freeze({
   submodule_inner_only:'Nothing here for this repository to stage — commit inside the submodule first',
+  submodule_not_discardable:'Submodule changes cannot be discarded here — discard them inside the submodule',
 });
 // `GIT_WRITE_ERR` 는 `constants-git-actions.js` 로 옮겼다 — 그 표를 채우는
 // 세 문장이 전부 그 파일에 있고, 선언과 채움은 같은 파일이어야 한다.

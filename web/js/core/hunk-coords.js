@@ -5,7 +5,7 @@
  *
  * 화면이 고른 줄을 서버가 아는 좌표 `(hunk 번호, 덩어리 본문 안의 줄 범위)` 로
  * 옮긴다. **패치를 만들지 않는다** — 패치는 서버가 만들고(GIT_ACTIONS_SRS D6)
- * 여기서 나가는 것은 숫자 넷뿐이다.
+ * 여기서 나가는 것은 숫자뿐이다.
  *
  * `core` 에 사는 이유는 부르는 쪽이 둘이기 때문이다 — 편집기의 변경 표시
  * (`ui/file-editor-diff.js`)와 Diff 탭의 hover 툴바(`git/git-hunks.js`). 어느
@@ -70,40 +70,26 @@ function gitHunkRangeForChange(hunk,ch){
   return from?[from,to]:null;
 }
 
-/**
- * 선택된 **새 쪽 줄 범위**만으로 좌표 범위를 낸다 (DIFF_HUNK_BAR_SRS FR-DHB-33).
- *
- * Diff 탭이 부른다 — 편집기의 텍스트 선택은 수정본 쪽 줄 번호만 준다.
- *
- * **수정 짝은 함께 간다.** `+` 줄 하나만 골라 보내면 그 짝인 `-` 가 문맥으로 바뀌어
- * (서버 `patchBody` 의 규약, §2.4) 옛 줄과 새 줄이 **둘 다** 남는다 — 사용자가
- * 고른 것은 "이 줄을 이렇게 바꾼다" 이지 "이 줄을 더한다" 가 아니다. 그래서 연속한
- * `-`/`+` 를 한 **변경 블록**으로 묶고 블록 단위로 넣는다.
- *
- * 삭제만 있는 블록은 새 쪽에 줄이 없어 선택으로 닿을 수 없다 (FR-DHB-35) — 그
- * 블록은 덩어리 전체 동작의 몫이다.
- */
-function gitHunkRangeForLines(hunk,sLine,eLine){
+function gitHunkPickForLines(hunk,sLine,eLine){
   const s=Math.min(sLine,eLine),e=Math.max(sLine,eLine);
-  let from=0,to=0;
-  // 블록 하나: 본문 인덱스 범위와 그 블록이 차지하는 새 줄 범위.
-  let bFrom=0,bTo=0,bLo=0,bHi=0;
+  const lines=[],rows=[];
+  let dels=[],adds=[];
   const flush=()=>{
-    if(bFrom&&bLo&&bLo<=e&&bHi>=s){if(!from) from=bFrom;to=bTo}
-    bFrom=0;bTo=0;bLo=0;bHi=0;
+    const hit=adds.filter(r=>r.newLine>=s&&r.newLine<=e);
+    if(hit.length){
+      const pairs=hit.length===adds.length?dels:hit.map(r=>dels[adds.indexOf(r)]).filter(Boolean);
+      lines.push(...pairs.concat(hit).map(r=>r.i));
+      rows.push(...hit.map(r=>({line:r.newLine,text:hunk.lines[r.i-1].slice(1)})));
+    }
+    dels=[];adds=[];
   };
   for(const r of gitHunkScan(hunk)){
-    if(r.mark===GIT_HUNK_CTX_MARK){flush();continue}
-    if(r.mark===GIT_HUNK_NONL_MARK){if(bFrom) bTo=r.i;continue}
-    if(!bFrom) bFrom=r.i;
-    bTo=r.i;
-    if(r.mark===GIT_HUNK_ADD_MARK){
-      if(!bLo||r.newLine<bLo) bLo=r.newLine;
-      if(r.newLine>bHi) bHi=r.newLine;
-    }
+    if(r.mark===GIT_HUNK_CTX_MARK) flush();
+    else if(r.mark===GIT_HUNK_DEL_MARK) dels.push(r);
+    else if(r.mark===GIT_HUNK_ADD_MARK) adds.push(r);
   }
   flush();
-  return from?[from,to]:null;
+  return lines.length?{lines,rows}:null;
 }
 
 /**

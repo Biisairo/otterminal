@@ -208,6 +208,8 @@ fn submodule_inner_only() {
     assert!(e("S..U").submodule_inner_only());
     assert!(!e("SCM.").submodule_inner_only());
     assert!(!e("S...").submodule_inner_only());
+    assert!(e("S.M.").submodule_changed() && e("SC..").submodule_changed());
+    assert!(!e("S...").submodule_changed() && !e("").submodule_changed());
     assert!(!e("").submodule_inner_only());
 }
 

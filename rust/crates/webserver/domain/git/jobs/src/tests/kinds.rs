@@ -31,6 +31,11 @@ async fn job_start_kind_table_accepts_shapes() {
         ("commit", &["commit", "--file=-", "--cleanup=strip"], "msg"),
         (
             "commit",
+            &["commit", "--file=-", "--cleanup=whitespace", "--amend"],
+            "msg",
+        ),
+        (
+            "commit",
             &[
                 "commit",
                 "--file=-",

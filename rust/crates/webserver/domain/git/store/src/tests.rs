@@ -294,6 +294,25 @@ async fn observed_lru_cap() {
 }
 
 #[tokio::test]
+async fn observed_cap_follows_pins() {
+    let g = FakeGit::new();
+    let st = store(
+        &g,
+        StoreOptions::default()
+            .status_ttl(Duration::ZERO)
+            .clock(fixed(SystemTime::now())),
+    );
+    let repos: Vec<String> = (0..DEFAULT_OBSERVED_CAP + 15)
+        .map(|i| abs(&format!("r{i}")))
+        .collect();
+    st.reserve_pins(repos.len());
+    for r in &repos {
+        st.status(&bg(), r).await.0.unwrap();
+    }
+    assert!(repos.iter().all(|r| st.observed(r).is_some()));
+}
+
+#[tokio::test]
 async fn repo_root_ttl_and_prune() {
     let g = FakeGit::new();
     let base = SystemTime::now();

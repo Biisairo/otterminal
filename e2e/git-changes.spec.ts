@@ -5,7 +5,7 @@ import { join } from 'path';
 import { APIRequestContext, Page } from '@playwright/test';
 
 import {
-  test, expect, makeCopyFx, waitForInit, GIT_VIEW_TABS, openRowMenu, openGit, gitFixture, cleanGitFixture, clickRowAct,
+  test, expect, makeCopyFx, waitForInit, GIT_VIEW_TABS, openRowMenu, openGit, gitFixture, cleanGitFixture, openSideMenu,
   nextFrames,
 } from './fixtures';
 import { tmpPath, realPath, cssPath } from './osenv';
@@ -34,6 +34,10 @@ const copyFx = makeCopyFx(FIXTURES);
 const changes = (page: Page) => page.locator('#area .ed-side .git-view.git-changes');
 const group = (page: Page, key: string) => changes(page).locator(`.git-group[data-group="${key}"]`);
 const rows = (page: Page, key: string) => group(page, key).locator('.git-file');
+async function takeSide(page: Page, row: ReturnType<typeof rows>, side: string) {
+  const menu = await openSideMenu(page, row);
+  await menu.locator(`.ui-menu-item[data-id="${side}"]`).click();
+}
 
 // constants.js 의 전역 상수 — <script> 로 로드되므로 import 대상이 아니다.
 declare const GIT_FILE_ROW_CHUNK: number;
@@ -292,7 +296,7 @@ test.describe('묶음 E — Changes 탭', () => {
     const path = await r.getAttribute('data-path');
     expect(path).toBeTruthy();
 
-    await clickRowAct(page, r, 'ours');
+    await takeSide(page, r, 'ours');
 
     // 파괴적이다 — 확인을 거친다 (FR-GIT-89·95). 걸음은 하나다 (FR-COS-1).
     const box = page.locator('#git-confirm .gc-box');
@@ -323,7 +327,7 @@ test.describe('묶음 E — Changes 탭', () => {
     const r = rows(page, 'conflicts').first();
     await expect(r).toBeVisible({ timeout: 15000 });
     const path = await r.getAttribute('data-path');
-    await clickRowAct(page, r, 'theirs');
+    await takeSide(page, r, 'theirs');
     const box = page.locator('#git-confirm .gc-box');
     await expect(box).toBeVisible({ timeout: 10000 });
     await page.locator('#git-confirm .gc-go').click();
@@ -343,7 +347,7 @@ test.describe('묶음 E — Changes 탭', () => {
     const before = readFileSync(join(repo, path!), 'utf8');
     let resolves = 0;
     page.on('request', (q) => { if (q.url().includes('/api/git/resolve')) resolves++; });
-    await clickRowAct(page, r, 'ours');
+    await takeSide(page, r, 'ours');
     await expect(page.locator('#git-confirm .gc-box')).toBeVisible({ timeout: 10000 });
     await page.locator('#git-confirm .gc-cancel').click();
 

@@ -365,6 +365,7 @@ I18N.register('ko', {
   'err.workspace_unavailable': '워크스페이스 계층이 아직 서지 않았습니다.',
 
   // ── git ──
+  'git.badge_unknown': '변경 수를 아직 모릅니다',
   'git.badge_stale': '최신 아님 (마지막 관측: {at})',
   'git.badge_truncated': '변경이 너무 많아 목록이 잘렸습니다 — 이 수는 최소값입니다',
   'git.err_git_missing': 'git 을 찾을 수 없습니다',
@@ -1032,6 +1033,7 @@ I18N.register('ko', {
   'why.no_head': '커밋이 없어 HEAD 로 되돌릴 수 없습니다',
   'why.nothing_to_clean': '지울 추적되지 않는 파일이 없습니다',
   'why.nothing_to_stash': '저장할 변경이 없습니다',
+  'why.submodule_not_discardable': '서브모듈의 변경은 여기서 되돌릴 수 없습니다 — 서브모듈 안에서 되돌리세요',
   'why.submodule_inner_only': '서브모듈 안에서만 바뀌어 이 저장소가 스테이지할 것이 없습니다 — 서브모듈 안에서 먼저 커밋하세요',
   'why.untracked_only': '추적되지 않는 파일 {count}개뿐입니다 — untracked 포함을 켜세요',
   'tip.notify_ok': '이 메시지 닫기',

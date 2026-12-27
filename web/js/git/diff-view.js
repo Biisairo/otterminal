@@ -76,7 +76,7 @@ class GitDiffView {
      * 그릴 것이 이미 서 있으면 조용히 받는다. 결과는 `_draw` 가 얹고, 실패하면
      * `clear` 가 사유를 그 자리에 남긴다 — 알릴 것이 있을 때만 글자가 바뀐다.
      */
-    if(!this._cm) this._setNote(GIT_LOADING_HINT);
+    if(!this._cm&&!this._host.querySelector('.git-img-diff')) this._setNote(GIT_LOADING_HINT);
     // 편집기 묶음의 로드 실패는 밖으로 던지지 않는다 — Git 창의 나머지가 계속 동작해야
     // 한다 (FR-GIT-55).
     const loaded=await loadCodeMirror().then(()=>true,e=>{
@@ -124,7 +124,7 @@ class GitDiffView {
       this.clear(d.body.note||GIT_DIFF_LOAD_FAIL,gitBlobMetaLines(a,b)); return;
     }
     if(mime&&this._imgMode){bail();this.image.draw(target,mime,a,b); return}
-    this._draw(target.path,a.content||'',b.content||'',d.body.note||'',target,dv);
+    this._draw(target.path,a.content||'',b.content||'',[d.body.note,gitEolNote(a.content,b.content)].filter(Boolean).join(GIT_META_SEP),target,dv);
     if(mime) this.image.addToggle(target,mime,a,b);
   }
 
@@ -280,16 +280,16 @@ class GitDiffView {
       if(c.host) c.host._update(u);
       // FR-DNC-4: 밖에서 바뀐 내용(디스크·다른 탭)이 변경 유무를 바꿨으면 접기를 다시 세운다.
       // 이 칸에서 치는 중에는 세우지 않는다 — 다시 세우면 입력 포커스를 잃는다.
-      if(u.docChanged&&this._fold&&!u.view.hasFocus)
+      if(u.docChanged&&this._fold&&(!u.view.hasFocus||u.transactions.some(tr=>tr.annotation(EdBuffer.FLUSH))))
         TIMERS.frame(()=>this._cmFoldCheck(c),{owner:this,coalesce:'diff-fold',label:'diff-fold'});
       if(u.docChanged||u.geometryChanged||u.heightChanged) u.view.requestMeasure(c.ruler);
     });
     // UX_BATCH12_SRS FR-RTB-10: 디스크의 파일을 고치는 축(문서 버퍼가 있다)의 수정본은 편집기
     // 탭처럼 수정키+클릭이 링크·정의로 간다. 읽기 전용 축과 원본 쪽은 그대로다.
     const links=buf?edCmLinks({lsp:(v,pos)=>window.app.lspClient().lspClickDef(v,pos)}):[];
-    const bExt=[...eb.extensions,links,listen,gitDiffHunkBar().field,
+    const bExt=[...eb.extensions,gitDiffPhrases(),links,listen,gitDiffHunkBar().field,
       CM.EditorView.editorAttributes.of({class:'git-diff-side-mod'})];
-    const aExt=[...ea.extensions,CM.EditorView.editorAttributes.of({class:'git-diff-side-orig'})];
+    const aExt=[...ea.extensions,gitDiffPhrases(),CM.EditorView.editorAttributes.of({class:'git-diff-side-orig'})];
     const wrap=document.createElement('div');
     // FR-GIT-51: 나란히 보기의 표식 (옛 엔진 때 바깥 요소의 `side-by-side` 와 같다).
     wrap.className='git-diff-cm'+(kind==='split'?' side-by-side':'');

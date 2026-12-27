@@ -159,7 +159,7 @@ async fn api_git_commit_job_result_carries_fresh_status_and_undo() {
     );
     assert_eq!(
         f.wrote(),
-        vec![vec!["commit", "--file=-", "--cleanup=strip"]]
+        vec![vec!["commit", "--file=-", "--cleanup=whitespace"]]
     );
 }
 
@@ -400,7 +400,7 @@ async fn api_git_commit_all_without_staged() {
     assert_eq!(code, 200, "{out}");
     assert_eq!(
         f.wrote(),
-        vec![vec!["commit", "--file=-", "--cleanup=strip", "-a"]]
+        vec![vec!["commit", "--file=-", "--cleanup=whitespace", "-a"]]
     );
 }
 
@@ -431,7 +431,7 @@ async fn api_git_commit_message_stays_in_stdin() {
         vec![
             "commit",
             "--file=-",
-            "--cleanup=strip",
+            "--cleanup=whitespace",
             "--signoff",
             "--no-verify"
         ]
@@ -806,6 +806,94 @@ async fn stage_rejects_submodule_inner_only() {
         w.last().is_some_and(|a| a[0] == "add"),
         "add 가 실행되지 않았다: {w:?}"
     );
+}
+
+#[tokio::test]
+async fn discard_rejects_changed_submodules() {
+    let f = WriteFake::new();
+    f.lock().status = sub_status();
+    let e = wserver(&f);
+    for paths in [r#"["sub"]"#, r#"["subc/"]"#, r#"["sub","subc"]"#] {
+        let b = body(&format!(r#","tracked":{paths},"confirm":true"#));
+        let (code, out) = post(&e, "/api/git/discard", &b).await;
+        assert_eq!(
+            (code, out["error"].clone()),
+            (409, json!(apierr::CODE_SUBMODULE_NOT_DISCARDABLE)),
+            "{paths}: {out}"
+        );
+    }
+    assert!(f.wrote().is_empty(), "실행됐다: {:?}", f.wrote());
+    let rows = status_out(&e.s).await["rowActions"].clone();
+    for p in ["sub", "subc"] {
+        assert_eq!(rows[p][action::GIT_DISCARD]["ok"], false, "{p}");
+    }
+    for b in [
+        r#","tracked":["sub","x.txt"],"confirm":true"#,
+        r#","tracked":["sub"],"untracked":["n.txt"],"confirm":true"#,
+    ] {
+        let (code, out) = post(&e, "/api/git/discard", &body(b)).await;
+        assert_eq!(code, 200, "{b}: {out}");
+    }
+}
+
+fn merging(f: &WriteFake) {
+    let p = std::path::Path::new(&f.git_dir()).join("MERGE_HEAD");
+    std::fs::write(p, format!("{}\n", "c".repeat(40))).unwrap();
+}
+
+#[tokio::test]
+async fn commit_concludes_resolved_merge() {
+    for status in [write_status("a.txt", "M."), clean_status()] {
+        let f = WriteFake::new();
+        merging(&f);
+        f.lock().status = status;
+        let e = wserver(&f);
+        let res = req(&e.s, "POST", "/api/git/commit", &body(r#","message":"m""#)).await;
+        assert_eq!(res.code, 200, "{}", res.text());
+        let jb = job_done(&e.s, &res.json()).await;
+        assert_eq!(f.lock().stdins, vec!["m"]);
+        let r = jb.result.unwrap_or_default();
+        assert!(r.undo_token.is_empty(), "머지 커밋에 되돌리기를 주었다");
+    }
+}
+
+#[tokio::test]
+async fn commit_blocked_while_merge_unresolved_or_amending() {
+    let oid = "b".repeat(40);
+    let conflict = format!(
+        "{}u UU N... 100644 100644 100644 100644 {oid} {oid} {oid} c.txt\0",
+        clean_status()
+    );
+    for (name, status, extra) in [
+        ("충돌", conflict, ""),
+        ("amend", write_status("a.txt", "M."), r#","amend":true"#),
+    ] {
+        let f = WriteFake::new();
+        merging(&f);
+        f.lock().status = status;
+        let e = wserver(&f);
+        let b = body(&format!(r#","message":"m"{extra}"#));
+        let (code, out) = post(&e, "/api/git/commit", &b).await;
+        assert_eq!(
+            (code, out["error"].clone()),
+            (409, json!("preflight_blocked")),
+            "{name}: {out}"
+        );
+        assert!(f.wrote().is_empty(), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn undo_first_commit_removes_head() {
+    let f = WriteFake::new();
+    let initial = write_status("a.txt", "A.").replace(&"a".repeat(40), "(initial)");
+    f.lock().status = initial;
+    f.lock().on_write = Some(Arc::new(|st, _| st.status = write_status("a.txt", "M.")));
+    let e = wserver(&f);
+    let b = undo_body(&issue_undo(&e).await);
+    let (code, out) = post(&e, "/api/git/undo-last", &b).await;
+    assert_eq!(code, 200, "{out}");
+    assert_eq!(f.wrote(), vec![vec!["update-ref", "-d", "HEAD"]]);
 }
 
 // ── handlers_git_shutdown_test.go 의 stage 갈래 — REPO_FIX 01 §8

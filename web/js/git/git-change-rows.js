@@ -75,7 +75,7 @@ class GitChangeRows extends GitPart {
     const collapsed=this.p._collapsed.has(g.key)||!entries.length;
     box.classList.toggle('collapsed',collapsed);
     UIKit.caret(box.querySelector('.git-group-caret'),!collapsed);
-    box.querySelector('.git-group-head').setAttribute('aria-label',g.name+' '+cnt.textContent);
+    this.p.changeKeys.dress(box.querySelector('.git-group-head'),g.name+' '+cnt.textContent);
     const rows=box.querySelector('.git-group-rows');
     if(collapsed){rows.innerHTML=''; return}
     const limit=this.p._shown.get(g.key)||GIT_FILE_ROW_CHUNK;
@@ -94,20 +94,6 @@ class GitChangeRows extends GitPart {
     });
   }
 
-  _navRows(files){
-    return [...files.querySelectorAll('.git-group-head,.git-dir,.git-file')].filter(r=>r.getClientRects().length);
-  }
-
-  _navKey(row){ return [row.closest('.git-group').dataset.group,row.dataset.dir||'',row.dataset.path||''].join(RPT_SEP) }
-
-  _navRove(files,held){
-    const rows=this._navRows(files), at=k=>rows.find(r=>this._navKey(r)===k);
-    const now=document.activeElement, back=held!=null&&(!now||now===document.body)?at(held):null;
-    if(back) back.focus();
-    const cur=back||(rows.includes(now)?now:null)||rows.find(r=>r.classList.contains('cur'))||rows.find(r=>r.classList.contains('git-file'));
-    UIKit.rove(rows,cur);
-  }
-
   // 행의 **보이는 값 전부**다 (FR-RPT-2). 하나라도 빠지면 그 값의 변화가 화면에
   // 닿지 않는다 — 좁히지 않는다.
   _itemSig(it){
@@ -122,8 +108,6 @@ class GitChangeRows extends GitPart {
       this.p._sel.has(this.p.selection._selKey(group,e.path))?1:0,
       (this.p.previewFile&&this.p.previewFile.group===group&&this.p.previewFile.path===e.path)?1:0,
       this.p.changes._treeMode()?1:0,
-      // ours·theirs 의 title 이 진행 중인 조작에 따라 뒤집힌다 (FR-GIT-224).
-      this.p.files._op()||'',
     ].join(RPT_SEP);
   }
 
@@ -187,7 +171,6 @@ class GitChangeRows extends GitPart {
     const d=document.createElement('div');
     d.className='git-dir'+(it.collapsed?' collapsed':'');
     d.dataset.dir=it.path;
-    d.setAttribute('role','group'); d.setAttribute('aria-label',it.label); d.tabIndex=-1;
     this._indent(d,it.depth);
     d.innerHTML='<span class="git-dir-caret"></span><span class="git-dir-name"></span>'+
       '<span class="git-file-acts"></span>';
@@ -220,6 +203,7 @@ class GitChangeRows extends GitPart {
         kind:'ghost',size:'lg',cls:'git-file-act',dataset:{act:c.act},
         onClick:ev=>{ev.stopPropagation();this.p.files._dirBulk(it.group,it.path,c.act)}}));
     }
+    this.p.changeKeys.dress(d,it.label);
     d.addEventListener('click',()=>{
       if(this.p._dirCollapsed.has(key)) this.p._dirCollapsed.delete(key);
       else this.p._dirCollapsed.add(key);
@@ -270,7 +254,6 @@ class GitChangeRows extends GitPart {
     // 사용자가 할 수 있는 일이 다르다.
     if(e.dir) d.classList.add('dir-entry');
     d.title=gitRowTitle(e,partial,e.dir?this._dirTitle(e):'');
-    d.setAttribute('role','group'); d.setAttribute('aria-label',ch+' '+d.title); d.tabIndex=-1;
     d.appendChild(st); d.appendChild(p);
     // 행 인라인 동작 (FR-GIT-64·65·89). 그룹이 할 수 있는 것만 붙인다.
     const acts=document.createElement('span'); acts.className='git-file-acts';
@@ -279,14 +262,14 @@ class GitChangeRows extends GitPart {
       acts.appendChild(this._rowActBtn(group,e,c.act));
     }
     d.appendChild(acts);
+    this.p.changeKeys.dress(d,ch+' '+d.title);
     this._rowWire(d,group,e);
     return d;
   }
 
   // 행의 동작 단추 하나. 뜻(제목)은 `gitRowActTitle`, 막힘은 서버의 행 답이다.
   _rowActBtn(group,e,a){
-    // 진행 중인 조작은 뜻이 뒤집히는 둘에서만 묻는다 — 행마다 단추마다 묻지 않는다.
-    let title=gitRowActTitle(a,e,(a==='ours'||a==='theirs')?this.p.files._op():'');
+    let title=gitRowActTitle(a,e,'');
     /**
      * SUBMODULE_DIRTY_NOTICE_SRS FR-SDN-12·13 (D-2a): 담을 몫이 없으면 끈다 — 안쪽만 더러운
      * 서브모듈(상태 B)에서 `git add` 는 index 에 올릴 것이 없다.
@@ -296,15 +279,13 @@ class GitChangeRows extends GitPart {
      *   새  동작: 서버의 행 답(`rowActions`)이 끈다. 서버도 같은 함수로 409 거절한다
      *   이유:     판정이 한 벌이다 (SERVER_DRIVEN_ACTIONS_SRS FR-SDA-3·6)
      */
-    const offTitle=a==='stage'?this._stageOff(e):'';
+    const offTitle=this._actOff(e,a);
     const off=!!offTitle;
     if(off) title=offTitle;
-    // `ours`·`theirs` 는 어휘이지 아이콘이 아니다 (FR-GLY-8) — 정사각이 아니다.
-    const b=UIKit.button(GIT_ACT_ICON[a]
-      ?{icon:GIT_ACT_ICON[a],title,kind:'ghost',size:'lg',cls:'git-file-act',dataset:{act:a},disabled:off}
-      :{label:GIT_ACT_LABEL[a],title,kind:'ghost',size:'lg',cls:'git-file-act git-act-word',dataset:{act:a},disabled:off});
+    const b=UIKit.button({icon:GIT_ACT_ICON[a],title,kind:'ghost',size:'lg',cls:'git-file-act',dataset:{act:a},disabled:off});
     b.addEventListener('click',ev=>{
       ev.stopPropagation();
+      if(a==='side'){this._sideMenu(b,group,e);return}
       // FR-GIT-236: Open File 은 선택을 끌어오지 않는다 — `_rowTargets` 는 쓰기
       // 동작의 규약이고, 그것을 그대로 쓰면 고른 수만큼 편집기 탭이 열린다.
       this.p.files._run(a, a==='openFile'
@@ -312,6 +293,13 @@ class GitChangeRows extends GitPart {
         : this.p.files._rowTargets(a,group,e.path,e.origPath,e.untracked));
     });
     return b;
+  }
+
+  _sideMenu(btn,group,e){
+    const op=this.p.files._op(), r=btn.getBoundingClientRect();
+    UIKit.menu(['ours','theirs'].map(side=>({id:side,label:GIT_ACT_LABEL[side],title:gitRowActTitle(side,e,op),
+      onClick:()=>this.p.files._run(side,this.p.files._rowTargets(side,group,e.path,e.origPath,e.untracked))})),
+    {at:{x:r.right,y:r.bottom},align:'right',flipGap:r.height,cls:'git-side-menu'});
   }
 
   // 행의 손짓 — 클릭(고르고 연다)·더블클릭(고정)·오른쪽 클릭(메뉴).
@@ -404,9 +392,9 @@ class GitChangeRows extends GitPart {
    * 성분이 하나도 없으면(`S...`) 종전 문장 그대로다: 그 행이 왜 목록에 있는지
    * 알지 못하며, 모르는 것에 대해 말하지 않는다 (FR-SDN-7).
    */
-  /** FR-FR1-9: 행의 Stage 가 꺼졌으면 그 사유(영어 툴팁), 켜져 있으면 ''. 답이 없는 행은 켜진다. */
-  _stageOff(e){
-    const a=this.p.views.rowActionOf(e.path,GIT_ACTION.stage);
+  /** FR-FR1-9: 행의 Stage·Discard 가 꺼졌으면 그 사유(영어 툴팁), 켜져 있으면 ''. 답이 없는 행은 켜진다. */
+  _actOff(e,act){
+    const a=(act==='stage'||act==='discard')&&this.p.views.rowActionOf(e.path,GIT_ACTION[act]);
     if(!a) return '';
     const s=actionState(a,false);
     return s.enabled?'':(GIT_STAGE_WHY_TITLE[a.why]||s.why);
@@ -426,21 +414,15 @@ class GitChangeRows extends GitPart {
   /**
    * 동작 목록을 **열**로 편다 (`GIT_ACT_COLS`).
    *
-   * 돌려주는 것은 열 하나마다 `{act}` 또는 `{}`(자리지킴)다. 열에 없는 동작
-   * (`ours`·`theirs`)은 앞에 그대로 실린다 — 글자 버튼이라 폭이 다르고, 뒤에 두면
-   * 오른쪽 세 열이 그 폭만큼 밀린다.
+   * 돌려주는 것은 열 하나마다 `{act}` 또는 `{}`(자리지킴)다.
    *
    * 목록이 비면 빈 배열이다: 정렬할 버튼이 하나도 없으면 맞출 열도 없다
    * (FR-DBA-1 의 conflicts 폴더 행이 그 자리다).
    */
   _actCols(have,cols){
     if(!have||!have.length) return [];
-    const use=cols||GIT_ACT_COLS;
-    const set=new Set(have),out=[];
-    const inCol=new Set([].concat(...use));
-    for(const a of have) if(!inCol.has(a)) out.push({act:a});
-    for(const col of use) out.push({act:col.find(a=>set.has(a))||null});
-    return out;
+    const set=new Set(have);
+    return (cols||GIT_ACT_COLS).map(col=>({act:col.find(a=>set.has(a))||null}));
   }
 
   // 클릭 대상이 아니고 읽히지도 않는다 — 열 하나의 자리만 차지한다.

@@ -74,7 +74,7 @@ class GitHunks extends GitPart {
     if(!r.ok||!d||q.repo!==f.repo||q.axis!==f.axis||q.path!==f.path){
       this.p._hunks={err:GIT_HUNK_LOAD_FAIL}; this.p.changes._paint(); return;
     }
-    this.p._hunks={diffId:d.diffId||'',list:d.hunks||[],note:d.note||''};
+    this.p._hunks={diffId:d.diffId||'',list:d.hunks||[],note:d.note||'',mode:d.mode?t('git.diff_mode_note',d.mode):''};
     this.p.changes._paint();
   }
 
@@ -87,6 +87,7 @@ class GitHunks extends GitPart {
     const h=this.p._hunks;
     if(!h) return GIT_HUNK_LOADING;
     if(h.err) return h.err;
+    if(h.mode) return h.mode;
     if(!h.list.length) return h.note||GIT_HUNK_NONE;
     return '';
   }
@@ -277,7 +278,7 @@ class GitHunks extends GitPart {
       const co=this._hunkBarCoords();
       // 좌표가 조각 전체면(선택이 없거나 바뀐 줄에 걸리지 않았다) 라벨도 조각의
       // 것이다 (FR-DHB-31·34).
-      const lines=!!(co&&co.from&&!co.block);
+      const lines=!!(co&&co.lines);
       const blocked=this._hunkBlocked();
       const sig=[acts.join(','),lines?'l':'h',this.p._writing?'w':'',blocked].join('|');
       if(el.dataset.sig!==sig){
@@ -319,8 +320,8 @@ class GitHunks extends GitPart {
     const s=Math.max(sel.s,hunk.newStart);
     const e=Math.min(sel.e,this._hunkEnd(hunk));
     if(s>e) return whole;
-    const r=gitHunkRangeForLines(hunk,s,e);
-    return r?{hunk:hunk.index,from:r[0],to:r[1]}:whole;
+    const r=gitHunkPickForLines(hunk,s,e);
+    return r?{...whole,lines:r.lines,rows:r.rows}:whole;
   }
 
   /**
@@ -337,7 +338,7 @@ class GitHunks extends GitPart {
     if(this.p._writing){this.p.write.busyNote();return}
     const hunk=(h.list||[]).find(x=>x.index===co.hunk);
     const body={repo:f.repo,axis:f.axis,path:f.path,op,
-      hunk:co.hunk,from:co.from,to:co.to,diffId:h.diffId};
+      hunk:co.hunk,from:co.from,to:co.to,lines:co.lines||[],diffId:h.diffId};
     if(op===GIT_PATCH_REVERT){this._hunkRevert(body,f,hunk,co);return}
     this._afterHunk(await this.p.write.post(GIT_API.patch,body));
   }
@@ -348,17 +349,17 @@ class GitHunks extends GitPart {
    * 실행 요청에 confirm 을 함께 보낸다 — 서버도 그것을 요구한다.
    */
   async _hunkRevert(body,f,hunk,co){
-    // FR-DHB-42: 무엇을 되돌리는지 밝힌다. 줄 범위를 골랐으면 그 범위이고,
+    // FR-DHB-42: 무엇을 되돌리는지 밝힌다. 줄을 골랐으면 그 줄의 번호와 내용이고,
     // 아니면 조각의 머리다.
-    const label=co.block
-      ?(GIT_HUNK_BLOCK_LABEL+co.s+(co.e>co.s?GIT_HUNK_SEL_SEP+co.e:''))
-      :co.from
-      ?(GIT_HUNK_SEL_LABEL+co.from+GIT_HUNK_SEL_SEP+co.to)
-      :((hunk&&hunk.header)||'');
+    const labels=co.rows
+      ?co.rows.map(r=>GIT_HUNK_LINE_NO_LABEL+r.line+GIT_HUNK_TARGET_SEP+r.text)
+      :[co.block
+        ?(GIT_HUNK_BLOCK_LABEL+co.s+(co.e>co.s?GIT_HUNK_SEL_SEP+co.e:''))
+        :((hunk&&hunk.header)||'')];
     await GitDialog.confirm({
       action:GIT_ACT_DISCARD,
       title:GIT_HUNK_REVERT_TITLE,
-      targets:[f.path+GIT_HUNK_TARGET_SEP+label],
+      targets:labels.map(x=>f.path+GIT_HUNK_TARGET_SEP+x),
       // O8 의 선례: stash 를 자동 생성하지 않는다 — 실행할 명령을 보여 준다.
       hint:{note:GIT_HUNK_REVERT_NOTE,command:'git stash push -- '+gitShQuote(f.path)},
       run:async()=>{

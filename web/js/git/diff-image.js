@@ -7,6 +7,7 @@
 class GitDiffImage {
   constructor(view){
     this.v=view;
+    this._rev=0;
   }
 
   /** 한쪽의 바이트를 가리키는 주소. `<img src>` 가 이것을 그대로 건다. */
@@ -30,21 +31,53 @@ class GitDiffImage {
    * 두 판을 가르는 것이 대개 그 둘이다.
    */
   draw(target,mime,a,b){
-    this.v._dropEditor();
-    this.v._setNote('');
     const mode=this.v._imgMode||GIT_IMG_MODE_SIDE;
     this.v._imgMode=mode;
+    this._size={original:a.size,modified:b.size};
+    const key=[this.v._drawKey(target,target.path),mode,a.kind,b.kind].join(RPT_SEP);
+    if(this._wrap&&this._wrap.isConnected&&this._key===key){
+      for(const i of this._wrap.querySelectorAll('.git-img')) i.src=this.blobURL(target,i.parentNode.dataset.side)+'&v='+(++this._rev);
+      return;
+    }
+    this._key=key;
+    this.v._dropEditor();
+    this.v._setNote('');
     this.v._host.textContent='';
-    const wrap=document.createElement('div');
+    const wrap=this._wrap=document.createElement('div');
     wrap.className='git-img-diff mode-'+mode;
     wrap.appendChild(this.bar(target,mime,a,b));
     const body=document.createElement('div');
     body.className='git-img-body ui-scroll';
+    const caps=mode===GIT_IMG_MODE_OVER?this.caps(body):null;
+    if(caps) wrap.appendChild(caps.el);
     for(const side of [GIT_IMG_SIDE_ORIGINAL,GIT_IMG_SIDE_MODIFIED]){
-      body.appendChild(this.pane(target,side,side===GIT_IMG_SIDE_ORIGINAL?a:b));
+      body.appendChild(this.pane(target,side,side===GIT_IMG_SIDE_ORIGINAL?a:b,caps&&caps[side]));
     }
     wrap.appendChild(body);
     this.v._host.appendChild(wrap);
+    if(this.v.onLayout) this.v.onLayout('image');
+  }
+
+  caps(body){
+    const el=document.createElement('div');
+    el.className='git-img-caps';
+    const cap=side=>{const c=document.createElement('div'); c.className='git-img-cap'; c.dataset.side=side; return c};
+    const out={el,original:cap(GIT_IMG_SIDE_ORIGINAL),modified:cap(GIT_IMG_SIDE_MODIFIED)};
+    const range=document.createElement('input');
+    range.type='range'; range.className='git-img-alpha'; range.min='0'; range.max='100';
+    range.value=String(this.v._imgAlpha??GIT_IMG_ALPHA);
+    range.title=GIT_IMG_ALPHA_TITLE; range.setAttribute('aria-label',GIT_IMG_ALPHA_TITLE);
+    const apply=()=>{this.v._imgAlpha=Number(range.value); body.style.setProperty('--git-img-alpha',String(this.v._imgAlpha/100))};
+    range.addEventListener('input',apply);
+    apply();
+    el.append(out.original,range,out.modified);
+    return out;
+  }
+
+  fit(body){
+    const imgs=Array.from(body.querySelectorAll('.git-img')).filter(i=>i.naturalWidth);
+    const max=Math.max(...imgs.map(i=>i.naturalWidth));
+    for(const i of imgs) i.style.width='min('+i.naturalWidth+'px,'+(i.naturalWidth/max*100)+'%)';
   }
 
   bar(target,mime,a,b){
@@ -74,18 +107,18 @@ class GitDiffImage {
     return bar;
   }
 
-  pane(target,side,meta){
+  pane(target,side,meta,cap){
     const pane=document.createElement('div');
     pane.className='git-img-pane git-img-'+side;
     pane.dataset.side=side;
     const head=document.createElement('div');
     head.className='git-img-head'; head.textContent=GIT_IMG_SIDE_LABEL[side];
-    pane.appendChild(head);
+    (cap||pane).appendChild(head);
     if(meta&&meta.kind==='absent'){
       // 추가·삭제다 — 없는 쪽을 빈 그림으로 그리면 "검은 그림" 으로 읽힌다.
       const none=document.createElement('div');
       none.className='git-img-none'; none.textContent=GIT_IMG_ABSENT;
-      pane.appendChild(none);
+      (cap||pane).appendChild(none);
       return pane;
     }
     const img=document.createElement('img');
@@ -95,11 +128,13 @@ class GitDiffImage {
     img.addEventListener('load',()=>{
       // 크기는 **브라우저가 읽은 값**이다 — 서버가 다시 세지 않는다.
       const dim=img.naturalWidth+'\u00d7'+img.naturalHeight;
-      foot.textContent=meta&&meta.size?dim+GIT_META_SEP+gitFmtBytes(meta.size):dim;
+      const size=this._size[side];
+      foot.textContent=size?dim+GIT_META_SEP+gitFmtBytes(size):dim;
+      if(cap) this.fit(pane.parentNode);
     });
     img.addEventListener('error',()=>{ foot.textContent=GIT_IMG_FAIL });
     img.src=this.blobURL(target,side);
-    pane.appendChild(img); pane.appendChild(foot);
+    pane.appendChild(img); (cap||pane).appendChild(foot);
     return pane;
   }
 

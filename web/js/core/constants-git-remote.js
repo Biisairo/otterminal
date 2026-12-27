@@ -29,7 +29,7 @@ const GIT_ACTION=Object.freeze({
   tagPush:'git.tag.push',tagDeleteRemote:'git.tag.delete_remote',
   write:'git.write',commit:'git.commit',lockRemove:'git.lock.remove',
   worktreeCreate:'git.worktree.create',worktreeRemove:'git.worktree.remove',
-  submoduleUpdate:'git.submodule.update',stashCreate:'git.stash.create',stage:'git.stage',
+  submoduleUpdate:'git.submodule.update',stashCreate:'git.stash.create',stage:'git.stage',discard:'git.discard',
   stashNew:'git.stash.new',uncommittedReset:'git.uncommitted.reset',uncommittedClean:'git.uncommitted.clean',
   commitCherryPick:'git.commit.cherry_pick',commitRevert:'git.commit.revert',
   commitReset:'git.commit.reset',commitDrop:'git.commit.drop',
@@ -78,6 +78,8 @@ function gitJobLineCap(){const p=GitConfirm.cached();return p?p.jobLineCap:0}
 const GIT_JOB_RUNNING=t('git.job_running');
 const GIT_JOB_OK=t('git.job_ok');
 const GIT_JOB_FAIL=t('git.job_fail');
+const GIT_JOB_CONFLICT=t('git.job_conflict');
+const GIT_ACT_COMMIT_JOB='commit';
 // REPO_FIX 05 F-9.4: 끝났지만 결과를 모른다(보관 기간이 지났다).
 const GIT_JOB_UNKNOWN=t('git.job_unknown');
 const GIT_JOB_UNKNOWN_NOTE=t('git.job_unknown_note');
