@@ -196,6 +196,13 @@ body.mobile #sb-panel-windows #add-sandbox-window{margin:-8px -8px -8px auto}
 /* 줄이 좁으면(기본 폭 200px 의 패널) `샌드박스` 는 아이콘만 남긴다 — 그 라벨이 `새 창` 을 `새` 로 잘랐다. 이름은 툴팁이 말한다. */
 #sb-panel-windows .sb-actions{container-type:inline-size}
 @container (max-width:259px){#add-sandbox-window .ui-btn-label{display:none}}
+@container (max-width:279px){.sb-actions:has(#add-preset:not([style*="none"]))>button>.ui-btn-label{display:none}}
+@container (max-width:159px){
+  .sb-actions>button>.ui-btn-label{display:none}
+  #sb-panel-windows #add-window,#sb-panel-windows #add-preset,#sb-panel-windows #add-group{padding-left:var(--sp-2);padding-right:var(--sp-2);gap:var(--sp-2);justify-content:center}
+  #sb-panel-windows #add-sandbox-window{padding:0 var(--sp-1);margin-right:calc(var(--sp-2) * -1)}
+}
+#add-sandbox-window[aria-busy]{opacity:.4;cursor:progress}
 #add-preset{color:var(--text-hint);opacity:.7}
 #add-preset:hover{opacity:1}
 

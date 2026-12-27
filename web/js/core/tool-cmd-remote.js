@@ -191,7 +191,7 @@ Object.assign(ToolCmd.prototype, {
       opts.targetWindow=tgt.windowId;
       opts.targetPane=tgt.paneId;
     }
-    return this.app.layout.tabOps.split(dir,opts).then((c)=>c&&{newPanes:c.panes,newTabs:c.tabs});
+    return this.app.layout.tabOps.split(dir,opts).then((c)=>c&&(c.error?c:{newPanes:c.panes,newTabs:c.tabs}));
   },
 
   // FR-BG-2: detach 명령 — 도구를 백그라운드로 보내고 탭을 닫는다.

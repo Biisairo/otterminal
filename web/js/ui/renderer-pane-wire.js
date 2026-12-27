@@ -83,7 +83,7 @@ Object.assign(Renderer.prototype, {
     const noMove=kind||tab.type===TAB_TYPE_GIT?TAB_MENU_MOVE_KIND:count<=1?TAB_MENU_MOVE_LAST:dests.length?false:TAB_MENU_MOVE_NONE;
     const fixed=!!app.popout?.selfPane();
     const split=dir=>ops.split(dir,{targetWindow:win.id,targetPane:pid});
-    const closeAll=async list=>{for(const x of list) await ops.closeTab(pid,x.id,win.id,{slot:c.slot})};
+    const closeAll=list=>ops.closeTabs(pid,list,win.id,{slot:c.slot});
     // CLAUDE_ACCOUNTS_SRS FR-CAC-85: 계정 기능이 없는 서버면 항목이 없다.
     const acct=app.claude.maps.claudeTabMenuItem?app.claude.maps.claudeTabMenuItem(tab,at):null;
     return [

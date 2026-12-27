@@ -112,6 +112,7 @@ class SidebarList extends ListView {
     // SSE 로도 불리므로, 요소를 새로 만들면 끌고 있던 항목이 DOM 에서 빠진다.
     this.reconcile(el, items);
     this._rove(held);
+    this._reveal(el);
   }
 
   // 서술자의 컨테이너 둘(목록·고정)에 걸친 행 전부, 보이는 순서. 키 이동은 이
@@ -130,15 +131,14 @@ class SidebarList extends ListView {
    * 한 번 건다 — 행에 걸면 reconcile 이 행을 다시 만들 때 함께 사라진다.
    *
    * Enter 는 **클릭 그 자체**다. 활성이 아닌 행을 열면 포커스를 넘긴다 — 마우스로
-   * 창을 고르면 터미널이 포커스를 받는 것과 같아야 한다. 이미 활성인 행은
-   * 그리기를 부르지 않으므로 표명하지 않는다.
+   * 창을 고르면 터미널이 포커스를 받는 것과 같아야 한다. 이미 활성인 행도 같다.
    */
   _bindKeys(el) {
     const app = this.app;
     this.bindKeys(el, {
       items: () => this._rows(),
       activate: row => {
-        if (!row.classList.contains('active')) app.focusHandoff = true;
+        app.focusHandoff = true;
         row.click();
       },
       remove: row => { const x = row.querySelector('.sbl-x'); if (x) x.click() },
@@ -215,6 +215,13 @@ class SidebarList extends ListView {
     }
     const cur = rows.includes(ae) ? ae : rows.find(r => r.classList.contains('active'));
     UIKit.rove(rows, cur);
+  }
+
+  _reveal(el) {
+    const row = el.querySelector('.sbl-item.active');
+    if (!row || !el.clientHeight || row.dataset[RPT_KEY] === this._shown) return;
+    this._shown = row.dataset[RPT_KEY];
+    row.scrollIntoView({ block: 'nearest' });
   }
 
   // 행의 **보이는 값 전부**다 (FR-RPT-2). 서술자가 row() 에 담은 것과 1:1 이므로

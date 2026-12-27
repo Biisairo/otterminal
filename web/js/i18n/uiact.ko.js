@@ -9,6 +9,8 @@ I18N.register('ko', {
   'attn.clear_all': '모두 제거',
   'attn.reason_idle': '작업 멈춤',
   'attn.title': '주의 알림 {n}',
+  'core.window_closed_elsewhere': '다른 화면이 창을 닫았습니다 — {name}',
+  'core.q_close_tabs.other': '탭 {total}개를 닫습니다. 그중 {n}개에서 프로세스가 실행 중입니다: {names}',
   'core.term_menu_copy': '복사',
   'core.term_menu_copy_no': '선택한 글자가 없습니다',
   'core.term_menu_find': '찾기',

@@ -119,8 +119,18 @@ class ToolController extends Controller {
   async _sbxRuntime(){
     const r=await apiGet('/api/sandbox/runtime');
     const st=r.ok?r.data:null;
+    this._sbxKnown=st;
     this._sbxButtonPaint(st);
     return st;
+  }
+
+  async _sbxReady(){
+    const known=this._sbxKnown;
+    const fresh=this._sbxRuntime();
+    if(known&&!known.ready) return this._sbxRuntimeModal(known,fresh);
+    const done=this._sbxProgress(t('sbx.checking'));
+    const rt=await fresh.finally(done);
+    return !rt||rt.ready||this._sbxRuntimeModal(rt);
   }
 
   _sbxButtonPaint(st){
@@ -145,7 +155,7 @@ class ToolController extends Controller {
    * FR-SRT-8: 기존 확인창 껍데기를 쓰고, 본문은 `textContent` 로 넣는다 — 여기
    * 오는 문자열은 런타임이 만든 진단이라 마크업으로 해석되면 안 된다.
    */
-  _sbxRuntimeModal(st){
+  _sbxRuntimeModal(st,fresh){
     // 설치됐는가는 서버가 싣는 뜻이다 — 상태 이름과 견주지 않는다 (SERVER_DRIVEN_ACTIONS_SRS K-i).
     const installed=!!st.installed;
     // 시작할 수 있는지는 서버의 답이다 (SERVER_DRIVEN_ACTIONS_SRS X-b).
@@ -221,6 +231,7 @@ class ToolController extends Controller {
         done=fin;
         m.el.dataset.state=st.state;
         start=m.foot.querySelector('.sbx-rt-start');
+        if(fresh) fresh.then(now=>{ if(now&&now.ready) fin(true) });
       }});
   }
 

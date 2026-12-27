@@ -372,6 +372,7 @@ class App {
    */
   executeAction(action){
     if(this.popout.blocks(action)) return undefined;
+    this.focus.release();
     const map=this._actionMap||(this._actionMap=this._buildActionMap());
     return Object.hasOwn(map,action)?map[action]():undefined;
   }

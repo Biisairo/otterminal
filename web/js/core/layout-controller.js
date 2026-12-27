@@ -385,6 +385,25 @@ class LayoutController extends Controller {
     this._winUndo=null;
     if(u.timer) u.timer.stop();
     u.close();
+    this._winRestore(u);
+  }
+
+  closedElsewhere(gone){
+    this.app.focus.hold();
+    const {win}=gone;
+    if(this.app._slots){
+      this.app.slot.ops._slotOnWindowGone(win.id);
+      const held=this.app.slot.slotWindow(this.app.slot.slotFocused());
+      if(held) this.app.slot.ops._slotSyncActive();
+      else this.app.slot.ops._slotOnSwitch(this.app.ws.activeWindow);
+    }
+    return this._goneToast(gone);
+  }
+
+  _goneToast(...a){ return Screens.call('uiact',this,'_goneToast',a) }
+
+  _winRestore(u){
+    if(this.app.ws.windows.some(w=>w.id===u.win.id)){ this.switchWindow(u.win.id); return }
     const at=Math.min(u.index,this.app.ws.windows.length);
     this.app.ws.windows.splice(at,0,u.win);
     // FR-WGR-13: 되돌린 창은 원래 그룹으로 간다 — 그 사이 그룹이 지워졌으면 풀린다.
@@ -403,6 +422,7 @@ class LayoutController extends Controller {
   switchWindow(sid){
     if(this.app.ws.activeWindow===sid){
       if(this.app.isMobile && this.app.drawerOpen) this.app.mobile._toggleDrawer(false);
+      this.app.renderer._refocus();
       return;
     }
     if(this.app.popout?.handWindow(sid)) return;

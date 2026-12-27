@@ -131,6 +131,7 @@ I18N.register('en', {
   'core.search_bad_regex': 'Invalid regular expression',
   'core.search_none': 'None',
   'core.settings_save_fail': 'Could not save settings. Please try again shortly.',
+  'core.split_too_small': 'The pane would be too small to split further',
   'core.slot_empty_hint': 'Pick a window from the list panel',
   'core.tab_menu_close': 'Close tab',
   'core.tab_menu_new': 'New tab',
@@ -857,6 +858,7 @@ I18N.register('en', {
 
 
   // ── sbx ──
+  'sbx.checking': 'Checking the container runtime…',
   'sbx.here': 'Current location',
   'sbx.isolated': 'Isolated',
   'sbx.isolated_note': 'Code inside the container cannot manipulate the host.',

@@ -256,7 +256,7 @@ Object.assign(Renderer.prototype, {
       ||(kb&&(ae.closest('.kb-nav')||!ae.closest('#area'))));
     const overlay=DialogStack.stack.length>0||!!Menu._cur;
     const s=app.tool.life.aw();
-    if(app.focused && !app.isMobile && s?.layout && !held && !overlay){
+    if(app.focused && !app.isMobile && s?.layout && !held && !overlay && !app.focus.held){
       const pn=findPane(s.layout,app.focused);
       if(pn){const tab=pn.tabs.find(x=>x.id===app.slot.paneTab(pn));if(tab){
         // 포커스 슬롯의 인스턴스를 focus 한다 (FR-WSL-20).

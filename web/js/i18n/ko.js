@@ -161,6 +161,7 @@ I18N.register('ko', {
   'core.search_bad_regex': '정규식 오류',
   'core.search_none': '없음',
   'core.settings_save_fail': '설정을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+  'core.split_too_small': '칸이 너무 작아져 더 나눌 수 없습니다',
   'core.slot_empty_hint': '목록 패널에서 창을 고르세요',
   'core.tab_menu_close': '탭 닫기',
   'core.tab_menu_new': '새 탭',
@@ -886,6 +887,7 @@ I18N.register('ko', {
 
 
   // ── sbx ──
+  'sbx.checking': '컨테이너 런타임을 확인하는 중…',
   'sbx.here': '지금 위치',
   'sbx.isolated': '격리',
   'sbx.isolated_note': '컨테이너 안 코드가 호스트를 조작할 수 없습니다.',

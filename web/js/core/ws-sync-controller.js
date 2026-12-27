@@ -299,6 +299,7 @@ class WsSyncController extends Controller {
     let edChanged=this._reconcileIncoming(sv,live);
     const view=this._viewKeep();
     if(this._mergeUnseen(sv,seenBefore)) edChanged=true;
+    const gone=this._viewGone(sv,view.active);
     this.app.ws=sv;
     this._viewRestore(view);
     // FR-RSW-5 · FR-UXB-8: 옛 판의 브라우저가 옮긴 키를 계속 실어 보낼 수 있다.
@@ -314,6 +315,7 @@ class WsSyncController extends Controller {
     // 있으므로 살아남고, 포커스 칸의 시선을 새 워크스페이스에 다시 얹는다.
     this.app.slot._slotTabsToWs();
     if(edChanged) this.app.wsSave.save();
+    if(gone) this.app.layout.closedElsewhere(gone);
     this.app.render();
     if(wsPinsKey(this.app.ws.git)!==pinsBefore) this.app.git.sync.gitReposKick();
   }
@@ -410,6 +412,15 @@ class WsSyncController extends Controller {
     // 로컬 활성 창이 살아 있을 때만 돈다.
     this.app.layout.winState._fallbackActiveWindow(sv);
     return true;
+  }
+
+  _viewGone(sv,active){
+    if(this.app.popout?.self||sv.windows.some(w=>w.id===active)) return null;
+    const index=this.app.ws.windows.findIndex(w=>w&&w.id===active);
+    if(index<0) return null;
+    const win=this.app.ws.windows[index];
+    if(this.app.git.isKindWin(win)) return null;
+    return {win,index,seats:this.app.slot.ops._slotSeats(active)};
   }
 
   /** `_viewKeep` 이 집은 시선을 교체된 워크스페이스에 되얹는다. */
