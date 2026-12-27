@@ -5,7 +5,7 @@ import { CONSTANTS, load, fakeClock, TERM_PANE } from './harness.mjs';
 
 function setup(answer) {
   const posts = [], toasts = [];
-  const ctx = load(['core/i18n.js', 'i18n/ko.js', 'i18n/uiact.ko.js', ...CONSTANTS, 'core/timer-hub.js', 'ui/clipboard.js', 'ui/term-clipboard.js', ...TERM_PANE, 'ui/term-menu.js'], {
+  const ctx = load(['core/i18n.js', 'i18n/ko.js', 'i18n/uiact.ko.js', ...CONSTANTS, 'core/constants-api.js', 'core/timer-hub.js', 'ui/clipboard.js', 'ui/term-clipboard.js', ...TERM_PANE, 'ui/term-menu.js'], {
     clock: fakeClock(),
     globals: {
       apiPost: async (path, body) => { posts.push([path, body]); return answer },

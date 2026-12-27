@@ -5,8 +5,6 @@ const TERM_MENU_FIND=t('core.term_menu_find');
 const TERM_MENU_COPY_NO=t('core.term_menu_copy_no');
 const TERM_MENU_PASTE_NO=t('core.term_menu_paste_no');
 const TERM_MENU_PASTE_DENIED=t('core.term_menu_paste_denied');
-const TERM_CLEAR_API='/api/tools/clear';
-
 Object.assign(TerminalTool.prototype, {
   /**
    * CONTEXT_MENU_UNIFY_SRS FR-CMU-10 (`FUI-17`): 본문의 컨텍스트 메뉴. 복사는

@@ -84,3 +84,4 @@ const TODOS_CHANGE_API='/api/todos/change';
 const TODOS_AUTO_API='/api/todos/auto';
 const CWD_API='/api/cwd';
 const UPLOAD_API='/api/upload';
+const TERM_CLEAR_API='/api/tools/clear';
