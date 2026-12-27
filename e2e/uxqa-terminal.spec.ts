@@ -534,6 +534,24 @@ test.describe('파일과 링크', () => {
     expect((await opened).url()).toBe('https://example.com/real');
   });
 
+  test('FR-UQF-35 조합 중인 글자는 테마의 색에 밑줄이다', async ({ page }) => {
+    await start(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', { text: '한', selectionStart: 1, selectionEnd: 1 });
+    const view = screen(page).locator('.composition-view.active');
+    await expect(view).toHaveText('한');
+    const c = await view.evaluate((el) => {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'background:var(--bg);color:var(--text-bright)';
+      document.body.appendChild(probe);
+      const a = getComputedStyle(el), b = getComputedStyle(probe);
+      return { bg: [a.backgroundColor, b.backgroundColor], fg: [a.color, b.color], line: a.textDecorationLine };
+    });
+    expect(c.bg[0]).toBe(c.bg[1]);
+    expect(c.fg[0]).toBe(c.fg[1]);
+    expect(c.line).toBe('underline');
+  });
+
   test('FR-UQF-41 ~ 로 시작하는 경로도 편집기에서 열린다', async ({ page, request, otterServer }) => {
     await start(page);
     writeFileSync(otterServer.home + '/user-home/uxqa-tilde.txt', 'tilde');
