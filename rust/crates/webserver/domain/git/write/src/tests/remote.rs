@@ -224,6 +224,10 @@ fn fetch_spec_cases() {
 fn pull_spec_cases() {
     let cases = [
         (PULL_DEFAULT, Some(sv(&["pull", "--progress"]))),
+        (
+            PULL_MERGE,
+            Some(sv(&["pull", "--progress", "--no-rebase", "--ff"])),
+        ),
         (PULL_REBASE, Some(sv(&["pull", "--progress", "--rebase"]))),
         (PULL_FF_ONLY, Some(sv(&["pull", "--progress", "--ff-only"]))),
         (PULL_NO_FF, Some(sv(&["pull", "--progress", "--no-ff"]))),

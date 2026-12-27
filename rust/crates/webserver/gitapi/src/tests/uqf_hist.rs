@@ -1,0 +1,295 @@
+use std::path::Path;
+use std::sync::Arc;
+
+use otter_webserver_apierr as apierr;
+use serde_json::{Value, json};
+
+use super::actions::{BranchRepo, gt_branch_repo, gt_git, jreq};
+use super::harness::{q, qe};
+use super::wfake::job_done;
+use crate::GitServer;
+use crate::job::job_succeeded;
+
+fn put(dir: &Path, name: &str, body: &str) {
+    std::fs::write(dir.join(name), body).unwrap();
+}
+
+fn commit(dir: &Path, name: &str, body: &str) {
+    put(dir, name, body);
+    gt_git(dir, &["add", name]);
+    gt_git(dir, &["commit", "-q", "-m", &format!("add {name}")]);
+}
+
+fn oid(dir: &Path, rev: &str) -> String {
+    gt_git(dir, &["rev-parse", rev]).trim().to_owned()
+}
+
+fn fixture() -> Option<BranchRepo> {
+    let g = gt_branch_repo()?;
+    let dir = Path::new(&g.repo);
+    gt_git(dir, &["config", "user.name", "t"]);
+    gt_git(dir, &["config", "user.email", "t@example.invalid"]);
+    Some(g)
+}
+
+fn diverged() -> Option<BranchRepo> {
+    let g = fixture()?;
+    let dir = Path::new(&g.repo);
+    commit(dir, "theirs.txt", "1\n");
+    gt_git(dir, &["push", "-q", "origin", "main"]);
+    gt_git(dir, &["reset", "-q", "--hard", "HEAD~1"]);
+    commit(dir, "ours.txt", "1\n");
+    Some(g)
+}
+
+async fn post(g: &BranchRepo, path: &str, extra: &str) -> (u16, Value) {
+    jreq(
+        &g.s,
+        "POST",
+        path,
+        &format!(r#"{{"repo":{}{extra}}}"#, q(&g.repo)),
+    )
+    .await
+}
+
+fn parents(dir: &Path) -> usize {
+    gt_git(dir, &["log", "-1", "--pretty=%P"])
+        .split_whitespace()
+        .count()
+}
+
+#[tokio::test]
+async fn pull_merges_diverged_branch_without_config() {
+    for extra in ["", r#","mode":"merge""#] {
+        let Some(g) = diverged() else { return };
+        let (code, out) = post(&g, "/api/git/pull", extra).await;
+        assert_eq!(code, 200, "{extra}: {out}");
+        let jb = job_done(&g.s, &out).await;
+        assert!(job_succeeded(&jb), "{extra}: {jb:?}");
+        let dir = Path::new(&g.repo);
+        assert_eq!(parents(dir), 2, "{extra}: 머지 커밋이 아니다");
+        assert!(dir.join("theirs.txt").exists() && dir.join("ours.txt").exists());
+    }
+}
+
+#[tokio::test]
+async fn pull_keeps_configured_rebase() {
+    for (key, val) in [("pull.rebase", "true"), ("branch.main.rebase", "true")] {
+        let Some(g) = diverged() else { return };
+        let dir = Path::new(&g.repo);
+        gt_git(dir, &["config", key, val]);
+        let (_, out) = post(&g, "/api/git/pull", "").await;
+        let jb = job_done(&g.s, &out).await;
+        assert!(job_succeeded(&jb), "{key}: {jb:?}");
+        assert_eq!(parents(dir), 1, "{key}: 설정한 rebase 를 따르지 않았다");
+    }
+    let Some(g) = diverged() else { return };
+    let dir = Path::new(&g.repo);
+    gt_git(dir, &["config", "branch.other.rebase", "true"]);
+    let (_, out) = post(&g, "/api/git/pull", "").await;
+    let jb = job_done(&g.s, &out).await;
+    assert!(job_succeeded(&jb), "{jb:?}");
+    assert_eq!(parents(dir), 2, "다른 브랜치의 설정을 따랐다");
+}
+
+#[tokio::test]
+async fn pull_ff_only_offers_rebase_and_merge() {
+    let Some(g) = diverged() else { return };
+    let dir = Path::new(&g.repo);
+    gt_git(dir, &["config", "pull.ff", "only"]);
+    let (_, out) = post(&g, "/api/git/pull", "").await;
+    let jb = serde_json::to_value(job_done(&g.s, &out).await).unwrap();
+    assert_eq!(jb["diverged"], true, "{jb}");
+    assert_eq!(jb["rejected"], false, "{jb}");
+    let fixes = jb["fixes"].as_array().cloned().unwrap_or_default();
+    let ids: Vec<&str> = fixes.iter().filter_map(|f| f["id"].as_str()).collect();
+    assert_eq!(ids, ["fetch_rebase", "fetch_merge"], "{jb}");
+    let mode = fixes[1]["body"]["mode"].as_str().unwrap_or_default();
+    let (_, out) = post(&g, "/api/git/pull", &format!(r#","mode":{}"#, q(mode))).await;
+    let jb = job_done(&g.s, &out).await;
+    assert!(job_succeeded(&jb), "{jb:?}");
+    assert_eq!(parents(dir), 2);
+}
+
+async fn stashes(s: &Arc<GitServer>, repo: &str) -> Vec<String> {
+    let (_, out) = jreq(s, "GET", &format!("/api/git/stash?repo={}", qe(repo)), "").await;
+    out["stashes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|x| x["oid"].as_str().map(str::to_owned))
+        .collect()
+}
+
+async fn show(g: &BranchRepo, oid: &str) -> Vec<(String, String, bool)> {
+    let path = format!("/api/git/stash/show?repo={}&oid={oid}", qe(&g.repo));
+    let (code, out) = jreq(&g.s, "GET", &path, "").await;
+    assert_eq!(code, 200, "{out}");
+    out["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|f| {
+            (
+                f["status"].as_str().unwrap_or_default().to_owned(),
+                f["path"].as_str().unwrap_or_default().to_owned(),
+                f["untracked"] == true,
+            )
+        })
+        .collect()
+}
+
+fn row(st: &str, path: &str, untracked: bool) -> (String, String, bool) {
+    (st.to_owned(), path.to_owned(), untracked)
+}
+
+#[tokio::test]
+async fn stash_preview_lists_untracked_files() {
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    commit(dir, "f.txt", "1\n");
+    std::fs::create_dir(dir.join("d")).unwrap();
+    put(dir, "d/새 파일.txt", "n\n");
+    gt_git(dir, &["stash", "push", "-q", "-u"]);
+    put(dir, "f.txt", "2\n");
+    put(dir, "new.txt", "n\n");
+    gt_git(dir, &["stash", "push", "-q", "-u"]);
+    put(dir, "f.txt", "3\n");
+    gt_git(dir, &["stash", "push", "-q"]);
+    let ids = stashes(&g.s, &g.repo).await;
+    assert_eq!(show(&g, &ids[0]).await, [row("M", "f.txt", false)]);
+    let mixed = [row("M", "f.txt", false), row("A", "new.txt", true)];
+    assert_eq!(show(&g, &ids[1]).await, mixed);
+    assert_eq!(show(&g, &ids[2]).await, [row("A", "d/새 파일.txt", true)]);
+    gt_git(dir, &["config", "stash.showIncludeUntracked", "true"]);
+    assert_eq!(show(&g, &ids[1]).await, mixed, "같은 파일이 두 번 나왔다");
+}
+
+async fn pop(g: &BranchRepo) -> (u16, Value) {
+    let ids = stashes(&g.s, &g.repo).await;
+    post(
+        g,
+        "/api/git/stash/pop",
+        &format!(r#","oid":{}"#, q(&ids[0])),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn stash_pop_names_what_blocked_it() {
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    commit(dir, "f.txt", "1\n");
+    commit(dir, "g.txt", "1\n");
+    put(dir, "f.txt", "2\n");
+    put(dir, "g.txt", "2\n");
+    gt_git(dir, &["stash", "push", "-q"]);
+    put(dir, "f.txt", "3\n");
+    put(dir, "g.txt", "3\n");
+    let (code, out) = pop(&g).await;
+    assert_eq!(code, 409, "{out}");
+    assert_eq!(out["stashKept"], true, "{out}");
+    assert_eq!(out["stashConflict"], false, "{out}");
+    assert_eq!(out["stashBlocked"], json!(["f.txt", "g.txt"]), "{out}");
+    assert!(!out["stashKeptReason"].as_str().unwrap().contains("drop"));
+    assert_eq!(std::fs::read_to_string(dir.join("f.txt")).unwrap(), "3\n");
+}
+
+#[tokio::test]
+async fn stash_pop_names_existing_untracked_file() {
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    commit(dir, "f.txt", "1\n");
+    put(dir, "f.txt", "2\n");
+    put(dir, "new.txt", "stashed\n");
+    gt_git(dir, &["stash", "push", "-q", "-u"]);
+    put(dir, "new.txt", "mine\n");
+    let (code, out) = pop(&g).await;
+    assert_eq!(code, 409, "{out}");
+    assert_eq!(out["stashConflict"], false, "{out}");
+    assert_eq!(out["stashBlocked"], json!(["new.txt"]), "{out}");
+    assert_eq!(
+        out["partial"], true,
+        "추적 파일만 돌아온 것을 알리지 않는다: {out}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("new.txt")).unwrap(),
+        "mine\n"
+    );
+}
+
+#[tokio::test]
+async fn stash_pop_conflict_is_a_conflict() {
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    commit(dir, "f.txt", "1\n");
+    put(dir, "f.txt", "2\n");
+    gt_git(dir, &["stash", "push", "-q"]);
+    commit(dir, "f.txt", "3\n");
+    let (code, out) = pop(&g).await;
+    assert_eq!(code, 409, "{out}");
+    assert_eq!(out["stashConflict"], true, "{out}");
+    assert_eq!(out["stashBlocked"], json!([]), "{out}");
+    assert_eq!(stashes(&g.s, &g.repo).await.len(), 1);
+}
+
+const BOTH: &str = "/api/git/branch/delete-both";
+const FEAT: &str = r#","ref":"refs/heads/feat","confirm":true"#;
+
+#[tokio::test]
+async fn delete_both_asks_before_losing_commits() {
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    gt_git(dir, &["checkout", "-q", "feat"]);
+    commit(dir, "a.txt", "1\n");
+    gt_git(dir, &["push", "-q", "origin", "feat"]);
+    commit(dir, "b.txt", "1\n");
+    gt_git(dir, &["push", "-q", "origin", "feat"]);
+    gt_git(dir, &["checkout", "-q", "main"]);
+    let tip = oid(dir, "feat");
+    let (code, out) = post(&g, BOTH, FEAT).await;
+    assert_eq!(
+        (code, out["error"].as_str()),
+        (409, Some(apierr::CODE_BRANCH_NOT_MERGED)),
+        "{out}"
+    );
+    assert_eq!(out["lost"], 2, "{out}");
+    assert_eq!(out["branch"], "feat", "{out}");
+    assert_eq!(out["options"], json!(["force_delete", "cancel"]), "{out}");
+    assert_eq!(oid(dir, "feat"), tip);
+    assert_eq!(oid(&g.bare, "feat"), tip);
+    let (code, out) = post(&g, BOTH, &format!(r#"{FEAT},"force":true"#)).await;
+    assert_eq!(code, 200, "{out}");
+    assert!(job_succeeded(&job_done(&g.s, &out).await));
+    assert!(gt_git(&g.bare, &["branch", "--list", "feat"]).is_empty());
+}
+
+#[tokio::test]
+async fn delete_both_counts_commits_only_on_remote() {
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    gt_git(dir, &["checkout", "-q", "feat"]);
+    commit(dir, "a.txt", "1\n");
+    gt_git(dir, &["push", "-q", "origin", "feat"]);
+    gt_git(dir, &["reset", "-q", "--hard", "main"]);
+    gt_git(dir, &["checkout", "-q", "main"]);
+    let (code, out) = post(&g, BOTH, FEAT).await;
+    assert_eq!((code, &out["lost"]), (409, &json!(1)), "{out}");
+}
+
+#[tokio::test]
+async fn delete_both_passes_when_default_branch_has_the_commits() {
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    let base = oid(dir, "main");
+    gt_git(dir, &["checkout", "-q", "feat"]);
+    commit(dir, "a.txt", "1\n");
+    gt_git(dir, &["push", "-q", "origin", "feat"]);
+    gt_git(dir, &["push", "-q", "origin", "feat:main"]);
+    gt_git(dir, &["fetch", "-q", "origin"]);
+    gt_git(dir, &["remote", "set-head", "origin", "main"]);
+    gt_git(dir, &["checkout", "-q", "--detach", &base]);
+    let (code, out) = post(&g, BOTH, FEAT).await;
+    assert_eq!(code, 200, "{out}");
+    assert!(job_succeeded(&job_done(&g.s, &out).await));
+}

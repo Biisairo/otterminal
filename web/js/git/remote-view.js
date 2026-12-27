@@ -167,19 +167,19 @@ class GitRemoteView {
     // FR-GIT-105: 서버가 준 순서 그대로다. 다시 그리는 것은 목록이 바뀔 때뿐이다.
     const opts=fail.querySelector('.git-job-opts');
     // K-f: 선택지마다 할 일(`fixes`)이 함께 온다 — 화면은 이름과 견주지 않는다.
-    const list=(d.rejected&&Array.isArray(d.fixes))?d.fixes.filter(f=>f&&f.id&&f.kind):[];
-    const key=list.map(f=>f.id).join(' ');
+    const list=Array.isArray(d.fixes)?d.fixes.filter(f=>f&&f.id&&f.kind):[];
+    const key=(d.diverged?'diverged ':'')+list.map(f=>f.id).join(' ');
     if(opts.dataset.opts===key) return;
     opts.dataset.opts=key;
     opts.innerHTML='';
     opts.classList.toggle('vis',!!list.length);
     if(!list.length) return;
     const n=document.createElement('div');
-    n.className='ui-notice git-job-opts-note'; n.textContent=GIT_JOB_REJECT_NOTE;
+    n.className='ui-notice git-job-opts-note'; n.textContent=d.diverged?GIT_JOB_DIVERGED_NOTE:GIT_JOB_REJECT_NOTE;
     opts.appendChild(n);
     for(const fix of list){
       // 클래스가 하나뿐인 것이 요구사항이다 — force 를 눈에 띄게 만들지 않는다.
-      opts.appendChild(UIKit.button({label:gitJobFixLabel(fix.id),title:GIT_TIP_JOB_FIX,size:'sm',
+      opts.appendChild(UIKit.button({label:gitJobFixLabel(fix.id),title:fix.kind==='pull'?GIT_TIP_JOB_FIX_PULL:GIT_TIP_JOB_FIX,size:'sm',
         cls:'git-job-opt',dataset:{fix:fix.id},onClick:()=>this.r._fix(fix)}));
     }
   }

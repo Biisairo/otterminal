@@ -5,11 +5,11 @@
 
 | 요구사항 | 발견 | 심각도 | 없애야 할 현상 | 해야 할 동작 | 시험 | 상태 |
 |---|---|---|---|---|---|---|
-| FR-UQF-99 | F-git-hist-01 | S2 | 갈라진 브랜치에서 Pull 과 "가져와 merge" 가 언제나 실패한다 (pull.rebase 미설정 시) | 기본을 merge 로 약속했으면 --no-rebase 를 붙인다. 이 오류를 알아보고 rebase·merge 선택지를 보인다 | | 대기 |
-| FR-UQF-100 | F-git-hist-02 | S2 | 원격 제거 확인창이 "refs/remotes 는 남습니다" 라고 하지만 실제로는 지워진다 | 문구를 사실대로 고치고(원격 추적 브랜치와 upstream 설정도 사라짐), 영향받는 로컬 브랜치 수를 센다. 복구 명령에 fetch 와 upstream 재설정을 더한다 | | 대기 |
-| FR-UQF-101 | F-git-hist-03 | S2 | 로컬과 원격 삭제가 합쳐지지 않은 커밋을 경고 없이 지운다 | 지우기 전에 HEAD·기본 브랜치에 없는 커밋 수를 세어 확인창에 보인다 | | 대기 |
-| FR-UQF-102 | F-git-hist-04 | S2 | Stash 미리보기가 추적되지 않는 파일을 빠뜨려 "변경 파일이 없습니다" 라고 한다 | 셋째 부모의 파일도 함께 읽어 새 파일로 표시한다 | | 대기 |
-| FR-UQF-103 | F-git-hist-05 | S2 | Pop 이 시작도 못 했는데 "충돌을 해소한 뒤 drop 하면 된다" 고 안내한다 | unmerged 파일이 있을 때만 충돌 문구를 쓰고, 아니면 git 의 사유와 파일 이름을 보인다. drop 안내를 뺀다 | | 대기 |
+| FR-UQF-99 | F-git-hist-01 | S2 | 갈라진 브랜치에서 Pull 과 "가져와 merge" 가 언제나 실패한다 (pull.rebase 미설정 시) | 기본을 merge 로 약속했으면 --no-rebase 를 붙인다. 이 오류를 알아보고 rebase·merge 선택지를 보인다 | `gitapi/src/tests/uqf_hist.rs` pull_* 3건 · `git-uxqa-hist.spec.ts` UQF-99 4건 | 완료 |
+| FR-UQF-100 | F-git-hist-02 | S2 | 원격 제거 확인창이 "refs/remotes 는 남습니다" 라고 하지만 실제로는 지워진다 | 문구를 사실대로 고치고(원격 추적 브랜치와 upstream 설정도 사라짐), 영향받는 로컬 브랜치 수를 센다. 복구 명령에 fetch 와 upstream 재설정을 더한다 | `git-uxqa-hist.spec.ts` UQF-100 2건 | 완료 |
+| FR-UQF-101 | F-git-hist-03 | S2 | 로컬과 원격 삭제가 합쳐지지 않은 커밋을 경고 없이 지운다 | 지우기 전에 HEAD·기본 브랜치에 없는 커밋 수를 세어 확인창에 보인다 | `gitapi/src/tests/uqf_hist.rs` delete_both_* 3건 · `git-uxqa-hist.spec.ts` UQF-101 | 완료 |
+| FR-UQF-102 | F-git-hist-04 | S2 | Stash 미리보기가 추적되지 않는 파일을 빠뜨려 "변경 파일이 없습니다" 라고 한다 | 셋째 부모의 파일도 함께 읽어 새 파일로 표시한다 | `gitapi/src/tests/uqf_hist.rs` stash_preview_lists_untracked_files · `git-uxqa-hist.spec.ts` UQF-102 | 완료 |
+| FR-UQF-103 | F-git-hist-05 | S2 | Pop 이 시작도 못 했는데 "충돌을 해소한 뒤 drop 하면 된다" 고 안내한다 | unmerged 파일이 있을 때만 충돌 문구를 쓰고, 아니면 git 의 사유와 파일 이름을 보인다. drop 안내를 뺀다 | `gitapi/src/tests/uqf_hist.rs` stash_pop_* 3건 · `git-uxqa-hist.spec.ts` UQF-103 3건 | 완료 |
 | FR-UQF-104 | F-git-hist-06 | S3 | 기본 정렬(date)의 그래프가 rebase 한 브랜치의 관계를 틀리게 그린다 | date 에 --date-order 를 붙인다 | | 대기 |
 | FR-UQF-105 | F-git-hist-07 | S3 | 콘솔의 실행 기록이 배경 조회에 밀려 1분 안에 사라지고 "아직 실행한 명령이 없습니다" 라고 한다 | 쓰기 기록의 상한을 따로 둔다. 밀려난 뒤에는 "오래된 기록은 지워졌습니다" 라고 한다 | | 대기 |
 | FR-UQF-106 | F-git-hist-08 | S3 | 리비전 검색 결과 줄을 눌러도 그 커밋으로 가지 못한다 | 이동할 때 검색 거르기를 풀고 _commits 에서 찾는다. 멀면 그 커밋부터 log 를 받는다 | | 대기 |
@@ -39,3 +39,8 @@
 
 | 요구사항 | 이전 동작 | 새 동작 | 이유 |
 |---|---|---|---|
+| FR-UQF-99 | Pull 단추·"기본 (merge)"·"가져와 merge" 가 인자 없이 `git pull` 을 돌려, 합치는 방식을 정하지 않은 저장소에서 갈라지면 언제나 실패했다 | Pull 단추는 `pull.rebase`·`pull.ff`·`branch.<현재>.rebase` 가 없을 때만 `--no-rebase --ff` 를 붙인다. 옵션의 첫 선택지 `merge (--no-rebase)` 와 "가져와 merge" 는 설정과 무관하게 merge 다. 갈라져서 멈춘 Pull 은 잡에 `diverged` 를 싣고 rebase·merge 단추를 보인다 | 늘 `--no-rebase` 를 붙이면 rebase 를 설정한 사용자의 Pull 이 말없이 바뀐다. `--ff` 는 `pull.ff=only` 에서도 고른 merge 가 되게 한다 |
+| FR-UQF-100 | 원격을 지우면 refs/remotes 가 남는다고 했다 | 원격 추적 브랜치가 사라지고 로컬 브랜치 몇 개의 upstream 이 풀리는지 말한다. 되살릴 명령은 `remote add`·`fetch`·`branch --set-upstream-to` 순서다. 가린 자격증명은 직접 채우라고 말한다 | `git remote remove` 의 동작에 맞춘다. 여러 명령은 확인창에서 줄을 나눠 보인다 |
+| FR-UQF-101 | 원격에 올린 브랜치는 합쳐지지 않았어도 양쪽 삭제가 묻지 않고 지웠다 | `delete-both` 가 두 브랜치에만 있는 커밋을 세어, 있으면 409 `branch_not_merged` 와 `lost` 를 준다. 화면은 그 수를 말하고 기존 미머지 선택창으로 다시 묻는다 | `git branch -d` 는 upstream 에 합쳐졌으면 허용하는데, 그 upstream 도 함께 지운다. 확인을 거치지 않은 요청도 막히도록 서버가 센다 |
+| FR-UQF-102 | Stash 미리보기에 추적되지 않던 파일이 없었다 | 셋째 부모의 파일을 `A` 와 `untracked` 로 함께 싣고, 누르면 그 내용이 열린다 | `git stash show --include-untracked` 는 git 2.32 부터라 쓰지 않았다 |
+| FR-UQF-103 | stash 가 남으면 언제나 충돌이라 하고 drop 을 권했다 | 충돌이 새로 생겼을 때만 충돌이라 한다. 아니면 막은 파일의 이름(`stashBlocked`)과 일부만 돌아왔는지를 말한다. drop 안내는 없다 | 적용되지 않은 작업을 지우게 만들지 않는다 |

@@ -372,7 +372,10 @@ async fn stash_preview_reuses_name_status_parser() {
     assert_eq!(files.len(), 1, "{files:?}");
     let f = &files[0];
     assert!(
-        f.status == "R" && f.orig_path == "old.txt" && f.path == "new.txt" && f.score != 0,
+        f.file.status == "R"
+            && f.file.orig_path == "old.txt"
+            && f.file.path == "new.txt"
+            && f.file.score != 0,
         "{f:?}"
     );
 }

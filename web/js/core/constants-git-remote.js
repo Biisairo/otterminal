@@ -104,6 +104,7 @@ const GIT_JOB_AUTH_COPY=t('git.act.job_auth_copy');
 // FR-GIT-105: 선택지는 **서버가 준 순서 그대로** 그린다. 순서가 곧 우선순위이고
 // force 는 마지막이며 강조하지 않는다.
 const GIT_JOB_REJECT_NOTE=t('git.job_reject_note');
+const GIT_JOB_DIVERGED_NOTE=t('git.job_diverged_note');
 // K-f: 선택지의 목록·순서·할 일은 서버가 준다(잡의 `fixes`). 라벨은 id 로 고르고, 문구가
 // 없으면 id 그대로 보인다.
 function gitJobFixLabel(id){
@@ -134,7 +135,7 @@ const GIT_REMOTE_DIALOGS={
   ]},
   pull:{title:t('git.remote_dialogs.pull.title'),run:'Pull',fields:[
     {key:'mode',type:'radio',label:t('git.remote_dialogs.pull.mode'),opts:[
-      {v:'',label:t('git.remote_dialogs.pull.mode_default')},
+      {v:'merge',label:'merge (--no-rebase)'},
       {v:'rebase',label:'rebase (--rebase)'},
       {v:'ff-only',label:t('git.remote_dialogs.pull.mode_ff_only')},
       {v:'no-ff',label:t('git.remote_dialogs.pull.mode_no_ff')},

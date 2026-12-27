@@ -273,6 +273,37 @@ pub async fn merge_preview(
     })
 }
 
+pub async fn commits_only_on(
+    s: &Service,
+    ctx: &Ctx,
+    repo: &str,
+    refs: &[String],
+    remote: &str,
+) -> Result<i64, Error> {
+    let default = s
+        .exec(
+            ctx,
+            repo,
+            &[
+                "for-each-ref",
+                "--format=%(symref)",
+                &format!("refs/remotes/{remote}/HEAD"),
+            ],
+        )
+        .await?;
+    let default = default.stdout_str().trim().to_owned();
+    let mut argv = vec!["rev-list".to_owned(), "--count".to_owned()];
+    argv.extend(refs.iter().cloned());
+    argv.extend(["--not".to_owned(), "HEAD".to_owned()]);
+    if !default.is_empty() && !refs.contains(&default) {
+        argv.push(default);
+    }
+    let out = s.exec(ctx, repo, &argv).await?;
+    let text = out.stdout_str();
+    crate::status::atoi(text.trim())
+        .ok_or_else(|| Error::other(format!("rev-list 의 출력이 수가 아니다: {}", quote(&text))))
+}
+
 async fn rev_count(s: &Service, ctx: &Ctx, repo: &str, rng: &str) -> Result<i64, Error> {
     let out = s.exec(ctx, repo, &["rev-list", "--count", rng]).await?;
     let text = out.stdout_str();

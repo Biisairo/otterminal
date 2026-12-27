@@ -245,7 +245,8 @@ Object.assign(GitBranches, {
       danger:id==='force_delete'}));
     const pick=await GitDialog.open({
       id:'git-choice',ns:'gch',action:'branch_not_merged',
-      title:GIT_BR_UNMERGED_TITLE,body:d.message||'',
+      title:GIT_BR_UNMERGED_TITLE,
+      body:d.lost?t('git.br_unmerged_lost',{name:d.branch||'',n:d.lost}):(d.message||''),
       choices:options,def:'cancel',
     });
     if(pick!=='force_delete') return;

@@ -104,11 +104,16 @@ class GitRemoteList extends GitView {
   async remove(r){
     const repo=this.panel.repo;
     if(!repo||!r||!r.name) return;
+    const at='git -C '+gitShQuote(repo)+' ';
+    const tracking=(this.panel.views._knownRefs||[]).filter(x=>x&&x.kind===GIT_REF_KIND_LOCAL
+      &&(x.upstream||'').startsWith(r.name+GIT_BR_PREFIX_SEP));
     const ok=await GitDialog.confirm({
       action:GIT_ACT_REMOTE_REMOVE,title:GIT_RM_REMOVE_CONFIRM_TITLE,
       targets:[r.name],stages:1,
-      hint:{note:GIT_RM_REMOVE_NOTE,
-        command:'git -C '+gitShQuote(repo)+' remote add '+r.name+' '+(r.url||'')},
+      hint:{note:t('git.rm_remove_note',{name:r.name,n:tracking.length})
+          +((r.url||'').includes(GIT_RM_MASK)?'. '+t('git.rm_remove_masked'):''),
+        command:[at+'remote add '+r.name+' '+(r.url||''),at+'fetch '+r.name,
+          ...tracking.map(x=>at+'branch --set-upstream-to='+gitShQuote(x.upstream)+' '+gitShQuote(x.short))].join('\n')},
     });
     if(!ok) return;
     const res=await this.panel.write.post(GIT_API.remoteRemove,{repo,name:r.name});

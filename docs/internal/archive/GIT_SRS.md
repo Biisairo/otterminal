@@ -458,6 +458,7 @@ M2 부터 저장소를 변경한다. **묶음 J(안전 정책)는 묶음 H·I �
 - **FR-GIT-98** Changes 탭 헤더는 Fetch / Pull / Push 버튼을 제공한다.
 - **FR-GIT-99** 버튼은 **기본 동작만** 수행한다. 변형(`--prune`, `--rebase`,
   force 등)은 다이얼로그(묶음 P)로 분리한다.
+  - **개정 (FR-UQF-99, 2026-12-27)**: Pull 은 저장소에 `pull.rebase`·`pull.ff`·`branch.<현재>.rebase` 가 없으면 `--no-rebase --ff` 를 붙여 merge 로 합친다. 설정이 있으면 그것을 따른다.
 - **FR-GIT-100** upstream 이 없는 브랜치에서 Push 는 Publish(`-u` 로 upstream 설정)로
   동작하며, 그 사실을 사용자에게 알린다.
 - **FR-GIT-101** 원격 작업은 실행 중임을 표시하고, 같은 리포에 대해 동시 실행을
@@ -617,6 +618,7 @@ M2 부터 저장소를 변경한다. **묶음 J(안전 정책)는 묶음 H·I �
 - **FR-GIT-164** stash 우클릭 — **Pop**.
 - **FR-GIT-165** Pop 중 충돌이 나면 **stash 를 삭제하지 않고 남기며**, 그 사실을
   사용자에게 명시한다.
+  - **개정 (FR-UQF-103, 2026-12-27)**: 충돌이 아닌데 stash 가 남았으면 충돌이라 하지 않고, 막은 파일의 이름을 보인다. drop 을 권하지 않는다.
 - **FR-GIT-166** Stash 생성 다이얼로그는 메시지, `--include-untracked`,
   `--keep-index` 를 받는다.
 - **FR-GIT-167** 변경이 없으면 stash 생성을 비활성화하고 사유를 표시한다.

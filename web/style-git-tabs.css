@@ -24,7 +24,7 @@
 .gc-hint-label{color:var(--text-bright);margin-bottom:var(--sp-2)}
 .gc-hint-note{color:var(--text-muted);margin-bottom:var(--sp-2)}
 .gc-hint-cmd{display:block;max-height:16vh;overflow-y:auto;padding:var(--sp-3) var(--sp-4);background:var(--sidebar-bg);border-radius:var(--radius-sm);
-  font-family:var(--mono);word-break:break-all;color:var(--text-bright)}
+  font-family:var(--mono);white-space:pre-wrap;word-break:break-all;color:var(--text-bright)}
 .gc-err-reason{color:var(--danger-text);margin-bottom:var(--sp-2)}
 /* stderr tail 은 원문 그대로 보존한다 (FR-GIT-96) */
 .gc-err-tail{max-height:24vh;overflow:auto;margin:0;padding:var(--sp-3) var(--sp-4);background:var(--sidebar-bg);

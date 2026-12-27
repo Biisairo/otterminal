@@ -11,6 +11,7 @@ use crate::error::{Error, WriteKind, exec_write};
 pub(crate) const PROGRESS_FLAG: &str = "--progress";
 
 pub const PULL_DEFAULT: &str = "";
+pub const PULL_MERGE: &str = "merge";
 pub const PULL_REBASE: &str = "rebase";
 pub const PULL_FF_ONLY: &str = "ff-only";
 pub const PULL_NO_FF: &str = "no-ff";
@@ -76,6 +77,7 @@ pub fn pull_spec(o: &PullOpts) -> Result<WriteSpec, Error> {
     let mut av = argv(&["pull", PROGRESS_FLAG]);
     match o.mode.as_str() {
         PULL_DEFAULT => {}
+        PULL_MERGE => av.extend(argv(&["--no-rebase", "--ff"])),
         PULL_REBASE => av.push("--rebase".to_owned()),
         PULL_FF_ONLY => av.push("--ff-only".to_owned()),
         PULL_NO_FF => av.push("--no-ff".to_owned()),
@@ -290,7 +292,7 @@ pub async fn remote_remove(
 
 fn remote_remove_hint(repo: &str, r: &query::Remote) -> Hint {
     let mut note =
-        "원격 설정만 지운다 — 가져온 객체와 refs/remotes 는 위 명령과 fetch 로 되살아난다."
+        "원격 설정과 refs/remotes, 그 원격을 따르던 브랜치의 upstream 을 지운다 — 위 명령과 fetch 로 refs/remotes 가 되살아나고, upstream 은 다시 설정해야 한다."
             .to_owned();
     if r.url.contains("***") {
         note.push_str(" URL 에 자격증명이 박혀 있어 그 자리를 지웠다: 직접 채워 넣어야 한다.");

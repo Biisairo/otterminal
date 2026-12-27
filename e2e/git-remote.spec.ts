@@ -171,7 +171,7 @@ test.describe('13단계 — 원격 작업', () => {
 
     // Pull — fast-forward 로 따라잡는다.
     await btn(page, 'pull').click();
-    await jobArgv(page, 'git pull --progress');
+    await jobArgv(page, 'git pull --progress --no-rebase --ff');
     await jobEnded(page, '완료');
     await expect(btn(page, 'pull').locator('.git-remote-n')).toHaveCount(0, { timeout: 20000 });
     expect(git(repo, 'rev-parse', 'main')).toBe(git(remote, 'rev-parse', 'main'));

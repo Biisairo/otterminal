@@ -280,7 +280,6 @@ const GIT_RM_ADD_FAIL=t('git.rm_add_fail');
 // 그래서 1단계이며, 그럼에도 되살릴 명령을 보인다 (FR-GIT-92·269).
 const GIT_ACT_REMOTE_REMOVE='remote_remove';
 const GIT_RM_REMOVE_CONFIRM_TITLE=t('git.rm_remove_confirm_title');
-const GIT_RM_REMOVE_NOTE=t('git.rm_remove_note');
 const GIT_RM_REMOVE_FAIL=t('git.rm_remove_fail');
 
 // ── 커밋 동작 (GIT_ACTIONS_SRS §3.4 / FR-GIT-263~267) ──

@@ -122,7 +122,7 @@ fn write_spec(argv: Vec<String>) -> WriteSpec {
 }
 
 /// 미머지 거부 뒤의 선택지다. 대상이 여럿이면 `-D` 로 올리는 선택지를 주지 않는다.
-fn branch_delete_options(n: usize) -> Vec<&'static str> {
+pub(crate) fn branch_delete_options(n: usize) -> Vec<&'static str> {
     if n > 1 {
         return vec![write::BRANCH_DELETE_CANCEL];
     }

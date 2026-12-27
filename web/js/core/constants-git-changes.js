@@ -317,6 +317,7 @@ const GIT_TIP_JOB_COPY=t('tip.git_job_copy');
 const GIT_TIP_JOB_CLOSE=t('tip.git_job_close');
 const GIT_TIP_JOB_AUTH_COPY=t('tip.git_job_auth_copy');
 const GIT_TIP_JOB_FIX=t('tip.git_job_fix');
+const GIT_TIP_JOB_FIX_PULL=t('tip.git_job_fix_pull');
 const GIT_TIP_PREFLIGHT_COPY=t('tip.git_preflight_copy');
 const GIT_TIP_UNDO=t('tip.git_undo');
 const GIT_TIP_RETRY=t('tip.git_retry');

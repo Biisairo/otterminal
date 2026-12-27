@@ -578,7 +578,7 @@ fn remote_reject_fixes_table() {
     };
     let want = [
         fix(FIX_FETCH_REBASE, "pull", "mode", write::PULL_REBASE, ""),
-        fix(FIX_FETCH_MERGE, "pull", "mode", write::PULL_DEFAULT, ""),
+        fix(FIX_FETCH_MERGE, "pull", "mode", write::PULL_MERGE, ""),
         fix(
             FIX_FORCE_WITH_LEASE,
             "push",

@@ -59,6 +59,8 @@ const row = (page: Page, short: string) => br(page).locator(`.git-br-row[data-sh
 const menu = (page: Page) => page.locator('.git-menu');
 const item = (page: Page, id: string) => menu(page).locator(`.git-menu-item[data-id="${id}"]`);
 const confirm = (page: Page) => page.locator('#git-confirm .gc-box');
+const forceBoth = (page: Page) =>
+  page.locator('#git-choice .gch-opt[data-opt="force_delete"]').click({ timeout: 15000 });
 const mergeBox = (page: Page) => page.locator('#git-br-merge .gbm-box');
 
 async function waitRefs(page: Page, min = 1) {
@@ -174,6 +176,7 @@ test.describe('묶음 D — 삭제 통합', () => {
     expect(listed).toContain('origin/gone');
 
     await confirm(page).locator('.gc-go').click();
+    await forceBoth(page);
 
     await expect.poll(() => git(repo, 'branch', '--list', 'no-upstream'), { timeout: 30000 }).toBe('');
     await expect.poll(() => git(repo, 'ls-remote', '--heads', 'origin', 'gone'), { timeout: 30000 }).toBe('');
@@ -247,6 +250,7 @@ test.describe('묶음 D — 삭제 통합', () => {
     expect(listed).toContain('no-upstream');
     expect(listed).toContain('origin/paired');
     await confirm(page).locator('.gc-go').click();
+    await forceBoth(page);
 
     await expect.poll(() => git(repo, 'branch', '--list', 'no-upstream'), { timeout: 30000 }).toBe('');
     await expect.poll(() => git(repo, 'ls-remote', '--heads', 'origin', 'paired'), { timeout: 30000 }).toBe('');
@@ -381,6 +385,7 @@ test.describe('묶음 F — 반쪽 실패를 말한다', () => {
     await item(page, 'delete-both').click();
     await expect(confirm(page)).toBeVisible({ timeout: 15000 });
     await confirm(page).locator('.gc-go').click();
+    await forceBoth(page);
 
     // 로컬은 사라진다 (FR-BMU-13: 로컬 먼저).
     await expect.poll(() => git(repo, 'branch', '--list', 'no-upstream'), { timeout: 30000 }).toBe('');
@@ -407,6 +412,7 @@ test.describe('묶음 F — 반쪽 실패를 말한다', () => {
     await item(page, 'delete-both').click();
     await expect(confirm(page)).toBeVisible({ timeout: 15000 });
     await confirm(page).locator('.gc-go').click();
+    await forceBoth(page);
 
     await expect.poll(() => git(repo, 'branch', '--list', 'no-upstream'), { timeout: 30000 }).toBe('');
     await expect.poll(() => git(repo, 'ls-remote', '--heads', 'origin', 'feature/real'), { timeout: 30000 }).toBe('');
