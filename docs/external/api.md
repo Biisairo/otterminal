@@ -16,7 +16,7 @@
 | GET | `/api/workspace` | workspace.json raw (`schemaVersion: 2`). ETag 헤더 포함 |
 | PUT | `/api/workspace` | workspace 저장. `If-Match: <rev>` 로 낙관적 동시성 제어. stale 시 409 + 최신 `ETag` 반환 |
 | GET | `/api/settings` | 설정 조회 |
-| PUT | `/api/settings?clientId=` | 설정 저장 (`settings.json` 즉시 영속화). `clientId`(선택)는 방송 `settings_changed` 의 `args.origin` 으로 돌아간다 — 보낸 창이 자기 방송의 재조회를 건너뛰는 근거. 생략하면 `origin` 이 없다. 본문이 JSON 이 아니면 `400` · `invalid_json`. `customTheme` 이 있으면 `ui`·`terminal` 의 값은 모두 `#rrggbb`·`#rrggbbaa` 색이고 `mode` 는 `dark`·`light` 여야 한다 — 어기면 `400` · `bad_request` 로 거절하고 저장하지 않는다(본문 문구가 어긴 키 경로를 말한다) |
+| PUT | `/api/settings?clientId=&merge=` | 설정 저장 (`settings.json` 즉시 영속화). 본문이 설정 전체를 바꾼다. `merge=1` 이면 본문에 있는 키만 바꾸고 나머지는 그대로 둔다 — 여러 화면이 동시에 서로 다른 설정을 바꿔도 모두 남는다. 이때 본문이 객체가 아니면 `400` · `invalid_json`. `clientId`(선택)는 방송 `settings_changed` 의 `args.origin` 으로 돌아간다 — 보낸 창이 자기 방송의 재조회를 건너뛰는 근거. 생략하면 `origin` 이 없다. 본문이 JSON 이 아니면 `400` · `invalid_json`. `customTheme` 이 있으면 `ui`·`terminal` 의 값은 모두 `#rrggbb`·`#rrggbbaa` 색이고 `mode` 는 `dark`·`light` 여야 한다 — 어기면 `400` · `bad_request` 로 거절하고 저장하지 않는다(본문 문구가 어긴 키 경로를 말한다) |
 | GET | `/api/update` | 마지막 판 확인 결과 — `{ enabled, current, latest, newer, link, checkedAt, failed, error?, checking?, blocked?, install, restart }`. `install` 은 `{ ok, reason?, busy?, installed?, error? }`, `restart` 는 `{ ok, reason?, busy?, error?, log }` 입니다. **밖으로 나가지 않습니다** (캐시만 읽음) |
 | PUT | `/api/update` | 자동 판 확인 토글 — `{ enabled: bool }`. `server.json` 의 `updateCheck` 에 남습니다 (설정 블롭이 아닙니다) |
 | POST | `/api/update/check` | 자동 확인 토글과 상관없이 최신 릴리스를 한 번 확인합니다. `GET /api/update` 와 같은 모양으로 곧바로 답하고, 결과는 `update` 토픽으로 옵니다. `OTTERMINAL_NO_UPDATE_CHECK=1` 이면 나가지 않고 `blocked` 가 참입니다 |
@@ -185,7 +185,7 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/workspace/revisions` | 되돌릴 수 있는 세대 목록. `{rev, generations:[{gen,bytes,modified}]}` |
+| GET | `/api/workspace/revisions` | 되돌릴 수 있는 세대 목록. `{rev, generations:[{gen,bytes,modified,windows?,tabs?}]}`. `windows`·`tabs` 는 그 판의 창·탭 수이고, 읽지 못한 판에는 없다 |
 | POST | `/api/workspace/revert` | `{gen}` 세대를 현재 판으로 올린다. 직전 판이 세대 사슬의 맨 앞으로 들어가므로 **되돌리기도 되돌릴 수 있다**. 범위 밖이면 400, 그 세대가 없으면 404, 깨졌으면 409 |
 
 ### 파일·탐색
@@ -220,10 +220,10 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| POST | `/api/lsp/status` | 그 언어의 서버가 설치·기동돼 있는가 |
+| POST | `/api/lsp/status` | 그 언어의 서버가 설치·기동돼 있는가. 경로 표에 적힌 경로를 쓰지 못하면 그 서버에 `configProblem`(`not-found`·`not-executable`)이 실린다 |
 | POST | `/api/lsp/install` | 그 언어의 서버를 설치한다 |
 | GET | `/api/lsp/paths` | 서버가 보관하는 언어 서버 실행 파일 경로 표 `{paths:{"팩/서버":"절대경로"}}` |
-| PUT | `/api/lsp/paths` | 경로 표 전체 교체. 모르는 서버 400 `bad_request`, 상대경로 400 `path_must_be_absolute`, 저장 실패 500 `save_failed`. 바뀐 서버의 통로는 닫힌다(4003) — 브라우저가 다음 쓰임에 새 실행 파일로 다시 연다 |
+| PUT | `/api/lsp/paths` | 경로 표 전체 교체. 모르는 서버와 빈 값은 버린다. 상대경로 400 `path_must_be_absolute`. 새로 적거나 바꾼 경로에 파일이 없으면 400 `not_found`, 실행할 수 없으면 400 `permission_denied`. 저장 실패 500 `save_failed`. 바뀐 서버의 통로는 닫힌다(4003) — 브라우저가 다음 쓰임에 새 실행 파일로 다시 연다 |
 | GET | `/api/lsp/ws` | 언어 서버 통로(WebSocket) `?root=<루트>&server=<팩/서버>`. 메시지는 LSP JSON-RPC 본문(머리 없음)이다. 루트가 Editor 목록에 없거나 `server` 가 없으면 업그레이드 전에 4xx. 닫힘 code: 4001 `limit`(동시 실행 상한) · 4002(기동 실패, reason 은 사유) · 4003 `ended`(프로세스 종료·유휴 정리). 메시지 상한을 넘으면 닫힘 code 없이 연결이 끊긴다(그 뒤로는 쓰기가 막혀 1009 를 보낼 수 없다). 업그레이드는 `permessage-deflate` 를 제안해야 한다 — 아니면 400 |
 
 정의·참조·호버·진단은 브라우저가 통로(`/api/lsp/ws`)로 언어 서버와 직접 주고받는다. 서버는 메시지를 해석하지 않는다 — 파일 저장과 git 변화의 `workspace/didChangeWatchedFiles` 를 끼워 넣을 뿐이다.
@@ -233,7 +233,7 @@
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/api/sandbox/profiles` | 정의된 프로파일 목록. 프로파일마다 `workPicks`(`[{work, copies}]`, 창을 열 때 고를 수 있는 작업 방식 — `copies` 면 안의 변경이 호스트로 돌아오지 않는다. 폴더를 쓰지 않는 프로파일은 빈 배열). 헤더 `X-Sandbox-Only-Default: 1\|0` 은 목록이 기본 프로파일(`scratch`) 하나뿐인가다 |
-| GET | `/api/sandbox/config` | 샌드박스 설정. `ETag`·`If-Match`·409 `stale_rev` 는 `/api/access` 와 같다. `PUT` 이 성공하면 `sandbox_changed` 를 방송한다 |
+| GET | `/api/sandbox/config` | 샌드박스 설정. 모양은 `sandbox.json` 과 같다 — `{mounts?: [{host, container, readonly?, scratch?}], dev?: {image, ports?}}`, 홈 아래 경로는 `~` 로 적는다. `PUT` 의 `ports` 는 1~65535 의 숫자나 `5173-5180` 같은 범위만 받고 아니면 400 이다. `ETag`·`If-Match`·409 `stale_rev` 는 `/api/access` 와 같다. `PUT` 이 성공하면 `sandbox_changed` 를 방송한다 |
 | GET | `/api/sandbox/runtime` | 컨테이너 런타임의 상태 — `ok`·`missing`·`stopped`. 셋은 사용자가 할 일이 다르다. `ready`(데몬에 닿았다)·`installed`(바이너리가 있다)는 그 뜻이다. `actions["sandbox.runtime.start"]` 는 시작할 수 있는지의 답(`{ok, why}`)이다 |
 | POST | `/api/sandbox/runtime/start` | 멎어 있는 런타임을 띄운다. 상태를 다시 조회해 답이 거짓이면 아무것도 실행하지 않고 409 `runtime_missing`·`runtime_start_manual` 로 거절한다 |
 

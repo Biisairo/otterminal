@@ -73,6 +73,8 @@ class SettingsApply extends Controller {
   }
 
   _settingsApplyNow(saved){
+    const sync=this._settingsSync();
+    sync._settingsRaw=sync._settingsText(saved);
     // FR-FSS-2c: 옛 `uiFontScale`(%) 을 `uiFontSize`(px) 로 옮긴다. 세 계기가
     // 모두 이 함수를 지나므로 자리가 여기 하나다.
     migrateUiFontScale(saved);
@@ -97,10 +99,12 @@ class SettingsApply extends Controller {
       if(v===undefined) continue;
       acc.set.call(this.app,v);
     }
-    // 테마는 두 키가 한 쌍이라 표 밖에 남는다 — **사용자 정의가 이름을 이긴다.**
+    // 테마는 두 키가 한 쌍이라 표 밖에 남는다 — **이름이 비어 있으면 사용자 정의를 쓰고, 있으면 보관만 한다**(FR-UQF-132).
     // 표를 돌며 각자 얹으면 순서에 따라 답이 갈린다.
-    if(saved.customTheme){customTheme=sanitizeCustomTheme(saved.customTheme)}
-    else if(saved.themeName&&THEMES[saved.themeName]){customTheme=null;currentThemeName=saved.themeName}
+    if(saved.customTheme!==undefined) customThemeKept=saved.customTheme?sanitizeCustomTheme(saved.customTheme):null;
+    if(saved.themeName&&THEMES[saved.themeName]){customTheme=null;currentThemeName=saved.themeName}
+    else if(saved.customTheme) customTheme=customThemeKept;
+    sync._settingsBase=sync._settingsText(this._settingsBody());
     // FR-STF-2·7: 추종이 켜져 있으면 슬롯이 이기고, 사용자 정의는 남되 적용되지 않는다.
     this._applyThemeChoice();
     // FR-B-7: 단축키를 품은 툴팁은 설정이 선 뒤에 채운다 — 기본값이어도 한 번은 채워야 한다.

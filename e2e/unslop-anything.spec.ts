@@ -69,9 +69,9 @@ test('US-04: 단축키 되돌리기 단추는 기본값과 다를 때만 누를 
   await page.click('#settings-btn');
   await page.click('#area .mtab[data-tab="shortcuts"]');
   const row = page.locator('#area .sc-row').filter({ has: page.locator('.sc-key[data-action="newTab"]') });
-  const rst = row.locator('.sc-btns .ui-btn');
+  const rst = row.locator('.sc-reset');
   await expect(rst).toBeDisabled();
-  const enabled = await page.locator('#area .sc-btns .ui-btn:not(:disabled)').count();
+  const enabled = await page.locator('#area .sc-reset:not(:disabled)').count();
   expect(enabled).toBe(0);
   await row.locator('.sc-key').click();
   await page.keyboard.press('Control+Shift+Y');

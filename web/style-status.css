@@ -5,7 +5,7 @@
   display:flex;align-items:center;gap:var(--sp-1);
   padding:var(--sp-1) var(--sp-5);flex-shrink:0;
   background:var(--sidebar-bg);border-top:1px solid var(--border-strong);
-  font-size:var(--fs-sm);color:var(--text-muted);min-height:22px;
+  font-size:var(--fs-sm);color:var(--text-muted);min-height:calc(22px * var(--chrome-scale));
 }
 /* FR-LAY-4: 죽은 규칙이었다 — 이 클래스를 붙이는 자리가 하나도 없다. 지웠다. */
 /* FR-SBR-2: 눌리지 않는다. 폭이 모자라면 줄을 넘길 일이지 글자를 겹칠 일이 아니다.
@@ -19,14 +19,14 @@
 
    점(`.sb-dot`)은 글자가 아니므로 이 정렬에서 빠진다 — 밑선에 맞추면 원이
    글줄 위로 떠오른다. 제 상자의 중심으로 선다. */
-.sb-item{display:flex;align-items:baseline;gap:var(--sp-2);padding:0 var(--sp-3);line-height:16px;
+.sb-item{display:flex;align-items:baseline;gap:var(--sp-2);padding:0 var(--sp-3);line-height:calc(16px * var(--chrome-scale));
   flex-shrink:0;max-width:100%;white-space:nowrap;margin-left:-1px}
 .sb-item+.sb-item{border-left:1px solid var(--border-weak)}
 .sb-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;align-self:center}
 /* UPDATE_NOTICE_SRS FR-UPD-9: 새 판 배지. 지표들 오른쪽 끝에 홀로 선다 —
    `.sb-item` 의 구분선 규약에 끼면 없을 때 빈 칸이 남는다. `hidden` 이 기본이며
    보일 때만 자리를 차지한다. */
-.sb-update{margin-left:auto;flex-shrink:0;padding:0 var(--sp-4);line-height:16px;white-space:nowrap;
+.sb-update{margin-left:auto;flex-shrink:0;padding:0 var(--sp-4);line-height:calc(16px * var(--chrome-scale));white-space:nowrap;
   border-radius:var(--radius-sm);background:var(--term-green);color:var(--sidebar-bg);
   font-weight:600;text-decoration:none;cursor:pointer}
 .sb-update:hover{filter:brightness(1.1)}
@@ -53,7 +53,7 @@
 .sbs-row span{color:var(--text);font-size:var(--fs-md)}
 .sbs-row>span{flex:1 1 auto;min-width:0;line-height:1.5;overflow-wrap:anywhere}
 .sbs-row>:not(span){flex:0 0 auto}
-.sbs-select{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-3);outline:none;font-family:inherit}
+.sbs-select{background-color:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-8) var(--sp-1) var(--sp-3);outline:none;font-family:inherit}
 .sbs-select:focus{border-color:var(--accent)}
 .sbs-select:focus-visible{outline:1px solid var(--focus-ring);outline-offset:1px}
 
@@ -148,6 +148,8 @@
 /* 브라우저 기본 스핀 버튼은 앱의 입력칸 모양과 맞지 않아 숨긴다. 키보드 ↑↓ 는 그대로다. */
 .ds-num{appearance:textfield;-moz-appearance:textfield}
 .ds-num::-webkit-inner-spin-button,.ds-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ds-row>.set-note{flex:0 1 auto;color:var(--text-hint);font-size:var(--fs-sm)}
+.ds-row>.set-note:empty{margin-left:calc(-1*var(--sp-6))}
 .ds-num:focus,.ds-text:focus{border-color:var(--accent)}
 .ds-num:focus-visible,.ds-text:focus-visible{outline:1px solid var(--focus-ring);outline-offset:1px}
 .ds-hint{color:var(--text-hint);font-size:var(--fs-sm);line-height:1.5;margin-top:var(--sp-3)}
@@ -301,12 +303,14 @@ body.mobile .ds-range input[type=range]{height:var(--touch-min)}
 .fnt-ctl{display:flex;align-items:center;gap:var(--sp-3);flex:0 1 auto;min-width:0}
 .fnt-input{width:200px}
 .fnt-input.fnt-bad{border-color:var(--danger)}
+#modal input.set-bad{border-color:var(--danger)}
 .fnt-preview{margin-top:var(--sp-2);padding:var(--sp-2) var(--sp-4);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fnt-pop{position:fixed;z-index:var(--z-popover);max-height:240px;overflow-y:auto;padding:var(--sp-2) 0;
   background:var(--sidebar-bg);border:1px solid var(--border);border-radius:var(--radius-sm)}
 .fnt-item{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);padding:var(--sp-2) var(--sp-4);cursor:pointer;
   color:var(--text);font-size:var(--fs-md)}
 .fnt-item:hover,.fnt-item.fnt-sel{background:color-mix(in srgb, var(--text) 10%, transparent)}
+.fnt-item[aria-selected=true] .fnt-name{color:var(--accent-text)}
 .fnt-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fnt-mono{flex:none;font-size:var(--fs-sm);color:var(--accent-text)}
 .fnt-empty{padding:var(--sp-2) var(--sp-4);color:var(--text-hint);font-size:var(--fs-md)}

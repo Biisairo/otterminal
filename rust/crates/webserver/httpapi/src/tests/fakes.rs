@@ -433,6 +433,10 @@ impl SettingsStore for FakeSettings {
     fn set(&self, blob: Vec<u8>) {
         *self.blob.lock().unwrap() = blob;
     }
+    fn merge(&self, patch: serde_json::Map<String, serde_json::Value>) {
+        let mut b = self.blob.lock().unwrap();
+        *b = crate::settings::merge_blob(&b, patch);
+    }
     fn save(&self) -> std::io::Result<()> {
         self.saves.fetch_add(1, Ordering::SeqCst);
         match self.save_err {

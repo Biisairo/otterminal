@@ -148,6 +148,11 @@ class TelegramSection extends SettingsSection {
     return r;
   }
 
+  _tgSwitch(r){
+    if(!r.ok) this._tgPaint();
+    return this._tgApply(r);
+  }
+
   _tgPairShown(){
     const panel=document.getElementById('panel-telegram');
     return !!(this._tgPair&&panel&&!panel.hidden&&this.app.settings.tab.shown());
@@ -161,10 +166,10 @@ class TelegramSection extends SettingsSection {
     this._tgNotifyBuild();
     this.listen(document.getElementById('tg-enabled'),'change',e=>statusRun(
       document.getElementById('tg-enabled-status'),{ok:t('core.saved'),fail:t('core.save_fail')},
-      async()=>this._tgApply(await apiPut('/api/telegram/enabled',{enabled:e.target.checked}))));
+      async()=>this._tgSwitch(await apiPut('/api/telegram/enabled',{enabled:e.target.checked}))));
     this.listen(document.getElementById('tg-alarms'),'change',e=>statusRun(
       document.getElementById('tg-alarms-status'),{ok:t('core.saved'),fail:t('core.save_fail')},
-      async()=>this._tgApply(await apiPut('/api/telegram/alarms',{alarms:e.target.checked}))));
+      async()=>this._tgSwitch(await apiPut('/api/telegram/alarms',{alarms:e.target.checked}))));
     this.listen(save,'click',async()=>{
       const inp=document.getElementById('tg-token');
       const token=inp.value.trim();

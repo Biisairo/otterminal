@@ -4,7 +4,7 @@
 
 /* ── Top bar ── */
 #topbar{
-  height:32px;min-height:32px;display:flex;align-items:center;
+  height:var(--panel-head-h);min-height:var(--panel-head-h);display:flex;align-items:center;
   background:var(--sidebar-bg);border-bottom:1px solid var(--border-strong);padding:0 var(--sp-4);gap:var(--sp-3);
 }
 #window-name{font-size:var(--fs-md);color:var(--text-muted)}
@@ -191,7 +191,7 @@ body.mobile #attn-center{left:8px;right:8px !important;width:auto;min-width:0;ma
    `.pn-tabs-scroll` 이고, 고정 구(`.pn-acts`)는 그 밖에서 오른쪽 끝을 지킨다.
    포커스 표식(`box-shadow`)은 줄 전체의 것이므로 여기 남는다. */
 .pn-tabs{
-  height:28px;min-height:28px;display:flex;align-items:stretch;
+  height:calc(28px * var(--chrome-scale));min-height:calc(28px * var(--chrome-scale));display:flex;align-items:stretch;
   background:var(--sidebar-bg);border-bottom:1px solid var(--border);
   flex-shrink:0;
 }
@@ -218,7 +218,7 @@ body.mobile #attn-center{left:8px;right:8px !important;width:auto;min-width:0;ma
    견줄 이웃 자체가 없다 — 상단바가 pane 페이저를 들고 따로 선다 (FR-CHR-6). */
 body.mobile .pn-split{display:none}
 body.mobile .pn-acts{border-left:none}
-.pn-act{width:24px}
+.pn-act{width:calc(24px * var(--chrome-scale))}
 .pn-act:hover:not(:disabled){color:var(--accent-text)}
 .pn-tab{
   display:flex;align-items:center;padding:0 var(--sp-5);gap:var(--sp-2);
@@ -246,6 +246,11 @@ body.tabfix .pn-tab .pn-tab-label{
 /* 닫기는 줄어들지 않는다 — 폭이 좁아질수록 먼저 사라지면 안 되는 것이 이쪽이다
    (하한 40px 의 근거, D-3). */
 body.tabfix .pn-tab .pn-tab-x{flex:0 0 auto}
+body.tabfix:not(.mobile) .pn-tab{container-type:inline-size}
+@container (max-width:80px){
+  body.tabfix:not(.mobile) .pn-tab:not(:hover):not(:focus-visible)>.pn-tab-x{display:none}
+  body.tabfix:not(.mobile) .pn-tab>.pn-tab-label{text-overflow:clip}
+}
 .pn-tab:focus-visible{outline:1px solid var(--focus-ring);outline-offset:-2px}
 .state-icon{flex:0 0 auto;display:inline-flex;align-items:center}
 .state-icon.working{color:var(--accent2)}
@@ -259,7 +264,7 @@ body:not(.mobile) .pn-tab:is(:hover,:focus-visible)>.state-icon{display:none}
 .pn-tab-x{font-size:var(--fs-sm);color:var(--text-hint);opacity:0;cursor:pointer;margin-left:auto}
 .pn-tab:hover .pn-tab-x{opacity:1}
 .pn-tab-x:hover{color:var(--danger-text)}
-.pn-tab-add{width:24px;font-size:var(--fs-lg)}
+.pn-tab-add{width:calc(24px * var(--chrome-scale));font-size:var(--fs-lg)}
 .pn-tab-add:hover{color:var(--accent-text)}
 
 /* 주의 알림 강조 — 포커스(--accent)·위험(--danger)과 구분되는 테마색 --attn, 굵은 실선+글로우로 가시성 강화 (FR-PAN-10) */

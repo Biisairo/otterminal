@@ -61,6 +61,8 @@ class FontRow {
     this.names=[];
     this.shown=[];
     this.sel=-1;
+    this.filtering=false;
+    this.bad=false;
     this.measure=null;
   }
 
@@ -72,9 +74,11 @@ class FontRow {
     this.btn=document.getElementById(d.id+'-list');
     this.preview=document.getElementById(d.id+'-preview');
     this.missing=document.getElementById(d.id+'-missing');
+    if(this.missing) this.missing.setAttribute('role','status');
     this.std=settingsStdMount(section,this,this.el);
     const el=this.el;
     section.listen(el,'input',()=>{
+      this.filtering=true;
       this._commit();
       if(this.pop) this._renderList();
     });
@@ -85,7 +89,10 @@ class FontRow {
       this.app.settings.apply._saveSettingsNow(d.id);
     });
     section.listen(el,'keydown',e=>this._onKey(e));
-    if(this.btn) section.listen(this.btn,'click',()=>this.toggle());
+    if(this.btn){
+      section.listen(this.btn,'click',()=>this.toggle());
+      section.listen(this.btn,'keydown',e=>this._onKey(e));
+    }
     section.listen(document,'mousedown',e=>{
       if(this.pop&&!this.pop.contains(e.target)&&e.target!==this.btn&&e.target!==el) this.close();
     });
@@ -100,7 +107,10 @@ class FontRow {
 
   paint(){
     if(!this.el) return;
-    if(this.el!==document.activeElement) this.el.value=this.value();
+    if(this.el!==document.activeElement){
+      this.el.value=this.value();
+      this.bad=false;
+    }
     this._paintAux();
     settingsStdPaint(this);
   }
@@ -109,7 +119,8 @@ class FontRow {
     const v=this.el.value;
     const ok=!v.trim()||fontFamilyValid(v);
     this.el.classList.toggle('fnt-bad',!ok);
-    if(!ok) return;
+    this.bad=!ok;
+    if(!ok) return this._paintAux();
     SETTINGS_ACCESS[this.decl.key].set.call(this.app,v);
     this._paintAux();
     settingsStdPaint(this);
@@ -124,7 +135,8 @@ class FontRow {
     if(this.missing){
       const name=this.value();
       if(name&&!this.measure) this.measure=fontMeasurer();
-      this.missing.hidden=!name||fontInstalled(this.measure,name);
+      this.missing.textContent=t(this.bad?'font.bad_name':'html.font_missing');
+      this.missing.hidden=!this.bad&&(!name||fontInstalled(this.measure,name));
     }
   }
 
@@ -132,6 +144,7 @@ class FontRow {
     if(this.pop) return this.close();
     fontLoadList().then(names=>{
       this.names=names;
+      this.filtering=false;
       this._open();
     });
   }
@@ -166,8 +179,9 @@ class FontRow {
 
   _renderList(){
     const pop=this.pop;
-    this.shown=fontFilter(this.names,this.el.value);
-    this.sel=-1;
+    const now=this.value().toLowerCase();
+    this.shown=fontFilter(this.names,this.filtering?this.el.value:'');
+    this.sel=this.filtering?-1:this.shown.findIndex(n=>n.toLowerCase()===now);
     if(!this.shown.length){
       const empty=document.createElement('div');
       empty.className='fnt-empty';
@@ -176,10 +190,12 @@ class FontRow {
       return;
     }
     const fb=this.decl.mono?'monospace':'sans-serif';
-    pop.replaceChildren(...this.shown.map(name=>{
+    pop.replaceChildren(...this.shown.map((name,i)=>{
       const it=document.createElement('div');
       it.className='fnt-item';
       it.setAttribute('role','option');
+      it.setAttribute('aria-selected',String(name.toLowerCase()===now));
+      it.classList.toggle('fnt-sel',i===this.sel);
       it.dataset.name=name;
       const nm=document.createElement('span');
       nm.className='fnt-name';
@@ -194,6 +210,7 @@ class FontRow {
       }
       return it;
     }));
+    if(this.sel>=0) pop.children[this.sel].scrollIntoView({block:'nearest'});
   }
 
   _pick(name){
@@ -213,8 +230,8 @@ class FontRow {
     }else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();
       if(!items.length) return;
-      const step=e.key==='ArrowDown'?1:-1;
-      this.sel=(this.sel+step+items.length)%items.length;
+      const down=e.key==='ArrowDown';
+      this.sel=this.sel<0?(down?0:items.length-1):(this.sel+(down?1:-1)+items.length)%items.length;
       items.forEach((it,i)=>it.classList.toggle('fnt-sel',i===this.sel));
       items[this.sel].scrollIntoView({block:'nearest'});
     }else if(e.key==='Enter'&&this.sel>=0&&items[this.sel]){

@@ -24,6 +24,7 @@ var themeFollowSystem=false;
 var themeNameDark='Tokyo Night';
 var themeNameLight='GitHub Light';
 var customTheme=null; // {ui:{...}, terminal:{...}} or null
+var customThemeKept=null;
 var themeColor='';
 
 // Set TOPTS initial theme now that THEMES is defined

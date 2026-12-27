@@ -17,10 +17,10 @@ class TerminalSection extends SettingsSection {
     this.bindRows([
       {key:'claudeFullscreen',id:'ds-claudefs',kind:'check'},
       // FONT_SIZE_SETTING_SRS FR-FSS-11·12: 터미널만 움직인다.
-      {key:'termFontSize',id:'ds-termfs',kind:'number',guard:true},
+      {key:'termFontSize',id:'ds-termfs',kind:'number',guard:true,after(){ this.fontRow._paintAux() }},
       {key:'claudeScrollSpeed',id:'ds-scrollspeed',kind:'number',guard:true},
       // PERF D-25: 기록 줄 수 둘.
-      {key:'termHistoryLines',id:'ds-termhist',kind:'number',guard:true},
+      {key:'termHistoryLines',id:'ds-termhist',kind:'number',guard:true,confirm(to,from){ return to<from?this._askHistoryCut(from,to):null }},
       {key:'termScrollback',id:'ds-termsb',kind:'number',guard:true},
       {key:'migrationHook',id:'ds-mighook',kind:'check'},
       {key:'migrationHookCtxPct',id:'ds-mighookpct',kind:'number',guard:true},
@@ -39,6 +39,13 @@ class TerminalSection extends SettingsSection {
     super.paint();
     if(this.fontRow) this.fontRow.paint();
     this._keybarPaint();
+  }
+
+  _askHistoryCut(from,to){
+    return UIKit.ask({msg:t('settings.history_cut',{from:from.toLocaleString(),to:to.toLocaleString()}),escValue:false,actions:[
+      {label:t('settings.history_cut_ok'),kind:'danger',cls:'confirm-ok',tip:t('settings.history_cut_tip'),value:true,default:true},
+      {label:t('core.cancel'),cls:'confirm-cancel',tip:t('srv.cancel_tip'),value:false},
+    ]});
   }
 
   /** TERMINAL_GPU_RENDER_SRS FR-TGR-14·15: 기기별 값이다 — 서버 설정 블롭에 싣지 않는다. */

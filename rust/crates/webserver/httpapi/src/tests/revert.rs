@@ -77,6 +77,35 @@ async fn workspace_revisions_list() {
     );
 }
 
+#[tokio::test]
+async fn workspace_revisions_count_windows_and_tabs() {
+    let e = revert_home();
+    let bak = |i: u8, body: &str| {
+        std::fs::write(format!("{}.bak.{i}", e.path().display()), body).unwrap();
+    };
+    bak(
+        1,
+        r#"{"schemaVersion":2,"windows":[
+          {"id":"w1","layout":{"type":"split","children":[
+            {"type":"pane","id":"p1","tabs":[{"id":"a"},{"id":"b"}]},
+            {"type":"pane","id":"p2","tabs":[{"id":"c"}]}]}},
+          {"id":"w2"}]}"#,
+    );
+    bak(2, "{망가짐");
+    bak(3, r#"{"schemaVersion":1,"windows":[]}"#);
+    let v = support::get(&e.srv, "/api/workspace/revisions")
+        .await
+        .json();
+    let gens = v["generations"].as_array().unwrap();
+    assert_eq!(
+        (&gens[0]["windows"], &gens[0]["tabs"]),
+        (&2.into(), &3.into())
+    );
+    for g in &gens[1..] {
+        assert!(g.get("windows").is_none() && g.get("tabs").is_none(), "{g}");
+    }
+}
+
 /// 세대가 없으면 빈 배열이고, 저장소가 없으면 rev 는 0 이다.
 #[tokio::test]
 async fn workspace_revisions_empty() {

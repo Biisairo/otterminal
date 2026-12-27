@@ -5,7 +5,7 @@ use otter_gocompat::strconv::quote;
 use serde::{Deserialize, Serialize};
 
 use crate::mounts::to_mount;
-use crate::profiles::{ProfileFile, normalize_ports};
+use crate::profiles::{ProfileFile, normalize_ports, port_valid};
 use crate::{Error, HomeFn, Mount, PROFILE_DEV, PROFILE_SCRATCH, Profile, WorkKind, scratch};
 
 otter_gocompat::go_type!(RawMapType = "map[string]json.RawMessage");
@@ -83,7 +83,7 @@ pub fn parse_config(blob: &[u8], home: &HomeFn<'_>) -> Result<Config, Error> {
     Ok(cfg)
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct MountOut<'a> {
     host: String,
     container: &'a str,
@@ -93,8 +93,8 @@ struct MountOut<'a> {
     scratch: bool,
 }
 
-#[derive(Serialize)]
-struct ConfigOut<'a> {
+#[derive(Clone, Debug, Serialize)]
+pub struct ConfigOut<'a> {
     #[serde(skip_serializing_if = "json::is_empty")]
     mounts: Vec<MountOut<'a>>,
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -104,7 +104,11 @@ struct ConfigOut<'a> {
 impl Config {
     /// 정규화한 sandbox.json 이다(2칸 들여쓰기). 홈 아래 경로는 `~` 로 줄인다.
     pub fn encode(&self) -> Result<Vec<u8>, json::Error> {
-        let out = ConfigOut {
+        json::marshal_indent(&self.wire(), "", "  ")
+    }
+
+    pub fn wire(&self) -> ConfigOut<'_> {
+        ConfigOut {
             mounts: self
                 .mounts
                 .iter()
@@ -116,8 +120,18 @@ impl Config {
                 })
                 .collect(),
             dev: self.dev.as_ref(),
-        };
-        json::marshal_indent(&out, "", "  ")
+        }
+    }
+
+    pub fn check_ports(&self) -> Result<(), Error> {
+        let ports = self.dev.iter().flat_map(|d| &d.ports);
+        match ports.into_iter().find(|p| !port_valid(p)) {
+            Some(bad) => Err(Error::msg(format!(
+                "포트는 1~65535 의 숫자나 5173-5180 같은 범위여야 합니다: {}",
+                quote(bad)
+            ))),
+            None => Ok(()),
+        }
     }
 
     fn shrink_home(&self, p: &str) -> String {

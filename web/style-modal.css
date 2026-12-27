@@ -66,6 +66,7 @@
 .modal-tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--border);padding:0 var(--sp-5)}
 .mtab{border-bottom:2px solid transparent;font-size:var(--fs-md);flex:0 0 auto}
 .mtab:hover{color:var(--text)}
+.mtab-dirty::before{content:"";display:inline-block;flex:none;width:6px;height:6px;margin-right:var(--sp-3);border-radius:50%;background:var(--accent)}
 .mtab.active{color:var(--accent-text);border-bottom-color:var(--accent)}
 .modal-search{display:block;flex:0 0 auto;margin:var(--sp-4) var(--sp-6);width:auto}
 /* SETTINGS_TAB_ORDER_SRS FR-STO-3: 묶음 이름은 아래 세로 목록에서만 보인다. */
@@ -121,8 +122,10 @@
 .tl-item:last-child{border-bottom:none}
 .tl-item:hover{background:var(--accent-hover)}
 .tl-item.active{background:var(--accent-active)}
+.tl-item[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.ce-reset{align-self:flex-start;margin-bottom:var(--sp-4)}
 /* FR-STF-3: 추종 중 반대 모드의 슬롯 — 적용 중이 아니어도 고른 것이 보인다 */
-.tl-item.slot{box-shadow:inset 2px 0 0 var(--accent)}
+.tl-item.tl-slot{box-shadow:inset 2px 0 0 var(--accent)}
 .tl-section{
   font-size:var(--fs-sm);color:var(--text-muted);
   padding:var(--sp-4) var(--sp-5) var(--sp-2);border-bottom:1px solid var(--border);background:var(--bg);
@@ -251,8 +254,9 @@ body.mobile .tc-now{width:var(--touch-min);height:var(--touch-min)}
 
 /* ── Shortcuts ── */
 .sc-group-title{font-size:var(--fs-sm);font-weight:600;color:var(--text-bright);margin:var(--sp-6) 0 var(--sp-3);padding-bottom:var(--sp-2);border-bottom:1px solid var(--border)}
-.sc-row{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-3) 0;border-bottom:1px solid var(--border-weak)}
+.sc-row{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-4);padding:var(--sp-3) 0;border-bottom:1px solid var(--border-weak)}
 .sc-row>span{color:var(--text);font-size:var(--fs-md);flex:1;min-width:0}
+.sc-note{flex:1 0 100%;color:var(--danger-text);font-size:var(--fs-sm)}
 .sc-btns{display:flex;align-items:center;gap:var(--sp-2);flex-shrink:0}
 .sc-key{cursor:pointer;min-width:80px;transition:border-color var(--dur-base)}
 .sc-key:hover{border-color:var(--accent-border)}
@@ -379,6 +383,7 @@ body.mobile .tp-ov-acts .ui-btn{padding:0 var(--sp-6)}
 /* Hide connection-lost overlay behind the dimmed overlay */
 .pn-dimmed .tp-overlay{display:none !important}
 #modal .sts-miss{display:none}
+#modal .sts-wait :is(.ds-row,.set-row)>:not(:first-child){visibility:hidden}
 .sts-head{display:none}
 #modal[data-search] .sts-head{display:block;margin:var(--sp-6) 0 var(--sp-3);font-size:var(--fs-sm);font-weight:600;color:var(--text-muted)}
 #modal .sts-empty[hidden]{display:none}

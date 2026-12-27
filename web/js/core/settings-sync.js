@@ -10,17 +10,19 @@
  * (`save-pipeline`)가 그 주인의 `_settingsApply` 를 갈아 끼워 재적용 수를 센다 (REFACTOR3_FE_DELEG_SRS).
  */
 class SettingsSync {
-  constructor(app){ this.app=app }
+  constructor(app){
+    this.app=app;
+    this._settingsRaw={};
+    this._settingsBase=this._settingsText(app.settings.apply._settingsBody());
+  }
 }
 
 Object.assign(SettingsSync.prototype, {
   /**
-   * 설정 blob 전체를 서버에 쓴다.
+   * 서버의 값과 달라진 설정만 보내고 서버가 합친다 (UX_QA_FIX_SRS FR-UQF-140) —
+   * 두 창이 동시에 서로 다른 항목을 바꿔도 둘 다 남는다. 달라진 것이 없으면 보내지 않는다.
    *
-   * 블롭 전체를 갈아치우므로 읽어 쓰는 값은 전부 실어야 한다 — 여기서 빠지면
-   * 다른 설정을 건드릴 때 조용히 사라진다.
-   *
-   * **그래서 나열하지 않는다** (CONFIG_MANAGEMENT_SRS FR-CFG-4). 본문은
+   * 견주는 키는 나열하지 않는다 (CONFIG_MANAGEMENT_SRS FR-CFG-4). 본문은
    * 서술자 표에서 파생되므로, 키를 더하고 여기를 잊는 실패 모드가 없어진다.
    * `gitSignatureInterval` 이 표에 없는 것이 곧 싣지 않는다는 뜻이다 (FR-PIS-2).
    *
@@ -30,7 +32,7 @@ Object.assign(SettingsSync.prototype, {
    *
    * OPTIMIZE_REFACTOR_SRS FR-OPT-5-2 (FEC-7): **비행은 하나다.** 비행 중에 부르면
    * 표시만 하고 그 비행의 약속을 돌려받는다 — 비행이 끝나면 최신 본문으로 한 번
-   * 더 나간다. 전체 blob 두 개가 순서가 바뀌어 도착하면 옛 값이 남기 때문이다.
+   * 더 나간다. 같은 키의 두 저장이 순서가 바뀌어 도착하면 옛 값이 남기 때문이다.
    * 약속은 마지막 PUT 의 성패로 풀린다. 던지면 거부되되 비행은 풀린다 (finally).
    */
   saveSettings(){
@@ -41,11 +43,12 @@ Object.assign(SettingsSync.prototype, {
       try{
         while(this._settingsDirty){
           this._settingsDirty=false;
-          const body=JSON.stringify(this.app.settings.apply._settingsBody());
-          // D-OPT-7: 보낸 본문을 **보내기 전에** 적는다 — 방송이 응답보다 먼저 온다.
-          this._settingsLastSent=body;
-          const res=await apiPut('/api/settings?clientId='+encodeURIComponent(this.app.clientId),body);
+          const body=this.app.settings.apply._settingsBody(), now=this._settingsText(body), diff={};
+          for(const k in now) if(now[k]!==this._settingsBase[k]) diff[k]=body[k];
+          if(!Object.keys(diff).length){ await null; continue }
+          const res=await apiPut('/api/settings?merge=1&clientId='+encodeURIComponent(this.app.clientId),diff);
           ok=res.ok;
+          if(ok) for(const k in diff) this._settingsBase[k]=now[k];
           if(!ok&&this.app.tool?._notify) this.app.tool._notify(SETTINGS_SAVE_FAIL);
         }
       }finally{
@@ -60,6 +63,8 @@ Object.assign(SettingsSync.prototype, {
     };
     return (this._settingsChain=run());
   },
+
+  _settingsText(o){ return Object.fromEntries(SETTINGS_SCHEMA.map(s=>[s.key,JSON.stringify(o[s.key])])) },
 
   // D-OPT-7: 로컬 저장이 대기 중인가 — 미룬 입력 · 비행 · 비행 뒤 한 번 더.
   _settingsLocalPending(){
@@ -94,15 +99,16 @@ Object.assign(SettingsSync.prototype, {
   /**
    * OPTIMIZE_REFACTOR_SRS D-OPT-7 (FEC-4 · FEC-M3): **자기 에코는 얹지 않는다.**
    *
-   * 방송은 보낸 쪽에도 온다. 받은 blob 이 마지막으로 보낸 본문과 같으면 이미
-   * 화면의 값이고, 얹으면 테마·단축키를 통째로 다시 적용하며 `customTheme` 을
+   * 방송은 보낸 쪽에도 온다. 받은 blob 의 키마다 값이 지난번에 받은 것과 같거나 지금
+   * 화면의 값과 같으면 얹을 것이 없고, 얹으면 테마·단축키를 통째로 다시 적용하며 `customTheme` 을
    * 새 객체로 갈아 끼운다. 로컬 저장이 대기 중이면 받은 blob 은 곧 우리 것에
    * 덮이므로 얹지 않고, 그 저장이 끝난 뒤 한 번 더 본다 (`saveSettings`).
    * 부르는 자리는 `_settingsRestore` 다.
    */
   _settingsAcceptRemote(r){
-    // 토픽은 본문을 싣는다(CHANNEL_PROTOCOL C2b) — 보낸 본문과 같으면 비행 중에 와도 자기 에코다.
-    const own=r.ok&&r.text===this._settingsLastSent;
+    const got=r.ok&&this._settingsText(r.data), now=got&&this._settingsText(this.app.settings.apply._settingsBody());
+    const own=got&&Object.keys(got).every(k=>got[k]===undefined||got[k]===this._settingsRaw[k]||got[k]===now[k]);
+    if(own) this._settingsRaw=got;
     if(this._settingsLocalPending()){ if(!own) this._settingsEchoMissed=true }
     else if(!own) this.app.settings.apply._settingsApply(r.ok?r.data:null);
   },

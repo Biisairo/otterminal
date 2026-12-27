@@ -275,6 +275,33 @@ fn save_config_validates_and_takes_effect() {
 }
 
 #[test]
+fn save_config_rejects_bad_ports_and_keeps_the_stored_file() {
+    let f = Arc::new(FakeDocker::default());
+    let (p, d) = placer(&f, dev_profiles(), helper(true, None));
+    p.save_config(br#"{"dev":{"image":"i","ports":["3000","5173-5180"]}}"#)
+        .unwrap();
+    let kept = std::fs::read(d.path().join("sandbox.json")).unwrap();
+    for bad in ["abc", "99999", "0", "5180-5173"] {
+        let blob = format!(r#"{{"dev":{{"image":"i","ports":["{bad}"]}}}}"#);
+        let e = p.save_config(blob.as_bytes()).unwrap_err().to_string();
+        assert!(e.contains(bad), "{e}");
+    }
+    assert_eq!(std::fs::read(d.path().join("sandbox.json")).unwrap(), kept);
+}
+
+#[test]
+fn stored_bad_port_can_still_be_read() {
+    let f = Arc::new(FakeDocker::default());
+    let (p, d) = placer(&f, dev_profiles(), helper(true, None));
+    std::fs::write(
+        d.path().join("sandbox.json"),
+        br#"{"dev":{"image":"i","ports":["abc"]}}"#,
+    )
+    .unwrap();
+    assert_eq!(p.config().unwrap().dev.unwrap().ports, ["abc"]);
+}
+
+#[test]
 fn startup_port_order() {
     let d = tempfile::tempdir().unwrap();
     let home = d.path().to_str().unwrap();

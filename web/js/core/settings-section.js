@@ -9,6 +9,17 @@
  * 섹션을 드는 것은 `SettingsController`(`settings-controller.js`)다 — 세우기(`start`)·찾기(`section(tab)`)와
  * 열기·탭 훅의 순서가 그쪽에 있다(FR-FES-6·7).
  */
+function settingsBad(el,on){
+  el.classList.toggle('set-bad',on);
+  if(!on){ el.removeAttribute('aria-invalid'); return }
+  el.setAttribute('aria-invalid','true');
+  el.addEventListener('input',()=>settingsBad(el,false),{once:true});
+}
+
+function settingsRefuse(message){
+  return {ok:false,status:400,data:{message},text:message,headers:null};
+}
+
 class SettingsSection extends View {
   constructor(app,tab){
     super();

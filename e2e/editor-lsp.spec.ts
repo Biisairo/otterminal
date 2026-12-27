@@ -11,12 +11,13 @@
  * 묶는 코드를 부르면 그 코드가 틀렸을 때 검사가 함께 틀린다.
  */
 import { test, expect, waitForInit } from './fixtures';
-import { tmpPath } from './osenv';
+import { writeFileSync } from 'fs';
+import { isWin, tmpPath } from './osenv';
 
 type Server = {
   pack?: string; id: string; langs?: string[]; found: boolean;
   exe?: string; origin?: string; installer?: string; note?: string;
-  canInstall: boolean; installing?: boolean;
+  canInstall: boolean; installing?: boolean; missing?: { kind: string; name?: string };
 };
 
 // 화면은 원시 값을 그대로 보이지 않는다 — 사용자에게 `path` 라고 쓸 이유가 없다.
@@ -128,7 +129,7 @@ test.describe('편집기 코드 탐색 — 언어 서버의 관측 (M1)', () => 
       } else {
         // 받을 수 없으면 버튼이 눌리지 않고, 무엇이 없는지가 적혀 있다.
         await expect(btn).toBeDisabled();
-        await expect(row.locator('.lsp-state')).toContainText(String(pack.servers[0].note));
+        await expect(row.locator('.lsp-state')).toContainText(String(pack.servers[0].missing!.name));
       }
     }
   });
@@ -167,11 +168,11 @@ test.describe('편집기 코드 탐색 — 서버 경로 표 (REPO_FIX 02)', () 
 
     await input.fill('relative/bin');
     await prow.locator('.lsp-pathsave').click();
-    const pack = key!.slice(0, key!.lastIndexOf('/'));
-    await expect(page.locator(`#lsp-list .lsp-row[data-id="${pack}"] .lsp-msg`)).not.toBeEmpty();
+    await expect(prow.locator('.lsp-pathstate')).not.toBeEmpty();
 
     // 절대경로의 모양은 판마다 다르다 — Windows 에서 `/opt/…` 는 절대경로가 아니다(CI 실측).
-    const abs = tmpPath('e2e-fake-server');
+    const abs = tmpPath('e2e-fake-server' + (isWin ? '.exe' : ''));
+    writeFileSync(abs, '#!/bin/sh\n', { mode: 0o755 });
     await input.fill(abs);
     await prow.locator('.lsp-pathsave').click();
     await expect.poll(async () => (await (await request.get('/api/lsp/paths')).json()).paths[key!], { timeout: 10000 })

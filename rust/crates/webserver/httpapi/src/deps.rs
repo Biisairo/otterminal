@@ -41,6 +41,7 @@ pub trait ServerOps: Send + Sync {
 pub trait SettingsStore: Send + Sync {
     fn get(&self) -> Vec<u8>;
     fn set(&self, blob: Vec<u8>);
+    fn merge(&self, patch: serde_json::Map<String, serde_json::Value>);
     /// **실패를 돌려준다** (M3 DoD) — PUT 이 쓰기 실패에 500 을 답한다.
     fn save(&self) -> std::io::Result<()>;
     /// 새 도구에 얹을 환경의 사본이다 (FR-ARE-7).

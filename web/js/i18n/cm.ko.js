@@ -7,4 +7,13 @@
 I18N.register('ko', {
   // ── editor ──
   'editor.goto_placeholder': '줄[:열] (1–{n})',
+  'editor.lsp_need_runtime': '{name} {이가} 필요합니다',
+  'editor.lsp_need_target': '이 플랫폼({name})용 배포본이 없습니다',
+  'editor.lsp_need_tool': '이 PC 에 {name} {이가} 없어 받을 수 없습니다. {name} {을를} 먼저 설치하세요',
+  'editor.lsp_not_fetched': '아직 받지 않았습니다',
+  'editor.lsp_path_gone': '이 경로에 파일이 없습니다',
+  'editor.lsp_path_noexec': '실행할 수 있는 파일이 아닙니다',
+  'editor.lsp_path_save_fail': '경로를 저장하지 못했습니다',
+  'editor.lsp_path_unused': '{why}. 이 경로를 쓰지 않습니다',
+  'editor.lsp_path_used': '이 경로를 씁니다',
 });

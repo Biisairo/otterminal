@@ -20,6 +20,8 @@ const BACKUP_KEYS=[
   {store:'local',   key:'attnDesktop'},      // Notifications ▸ 데스크톱 알림
   {store:'local',   key:'attnDetail'},
   {store:'local',   key:'attnSound'},        // Notifications ▸ 사운드
+  {store:'local',   key:'lspDiagnostics'},
+  {store:'local',   key:'termGpu'},
   // POLL_INTERVAL_SETTINGS_SRS FR-PIS-18: `agentsPollMs` 가 여기서 빠졌다 — 값이
   // 서버 설정으로 옮겼고(D-3), 이 표는 localStorage·sessionStorage 만 담는다.
   // FR-UXB-5: 방향이 창의 것이 되면서 이 행도 탭별 칸으로 옮겼다 (FR-UXB-1).
@@ -29,6 +31,7 @@ const BACKUP_KEYS=[
 ];
 const BACKUP_KIND='otterminal-settings';
 const BACKUP_VERSION=1;
+const AGO_UNITS=[['day',86400],['hour',3600],['minute',60]];
 
 class BackupSection extends SettingsSection {
   constructor(app){ super(app,'backup') }
@@ -204,10 +207,27 @@ class BackupSection extends SettingsSection {
     return true;
   }
 
+  _bkAgo(ms,now=Date.now()){
+    const fmt=new Intl.RelativeTimeFormat(I18N.locale,{numeric:'auto'});
+    const secs=Math.max(0,Math.floor((now-ms)/MS_PER_SEC));
+    const [unit,size]=AGO_UNITS.find(([,n])=>secs>=n)||['second',1];
+    return fmt.format(unit==='second'?0:-Math.floor(secs/size),unit);
+  }
+
+  _bkRevText(g){
+    const ms=Date.parse(g.modified);
+    const known=Number.isInteger(g.windows)&&Number.isInteger(g.tabs);
+    return {
+      when:Number.isNaN(ms)?t('backup.gen',{gen:g.gen}):new Date(ms).toLocaleString(I18N.locale),
+      ago:Number.isNaN(ms)?'':this._bkAgo(ms),
+      size:known?t('backup.rev_size',{windows:g.windows,tabs:g.tabs}):t('backup.rev_unread'),
+    };
+  }
+
   /**
    * M5 `G4-7`: 되돌릴 수 있는 창 배치의 판을 보인다.
    *
-   * **읽히는지까지는 묻지 않는다** — 서버의 목록 종단과 같은 규약이다. 깨진
+   * 읽지 못한 판도 목록에 둔다 — 서버의 목록 종단과 같은 규약이다. 깨진
    * 판의 거절은 되돌리는 순간에 일어난다.
    */
   async _bkRevList(){
@@ -234,16 +254,17 @@ class BackupSection extends SettingsSection {
       const when=document.createElement('span');
       when.className='bk-rev-when';
       // 값은 전부 textContent 로 넣는다 — 보간이 스크립트가 되지 않는다 (FE-16).
-      when.textContent=g.modified||t('backup.gen',{gen:g.gen});
+      const text=this._bkRevText(g);
+      when.textContent=text.when+(text.ago?' · '+text.ago:'');
       const size=document.createElement('span');
       size.className='bk-rev-size';
-      size.textContent=String(g.bytes)+' B';
+      size.textContent=text.size;
       const btn=document.createElement('button');
       btn.type='button';
       btn.className='ds-toggle ui-btn';
       btn.title=TIP_BACKUP_REVERT;
       btn.textContent=t('backup.revert_to');
-      btn.addEventListener('click',()=>this._bkRevert(g.gen));
+      btn.addEventListener('click',()=>this._bkRevert(g));
       row.append(when,size,btn);
       box.appendChild(row);
     }
@@ -252,12 +273,25 @@ class BackupSection extends SettingsSection {
   /**
    * 판 하나로 되돌린다.
    *
-   * 확인을 따로 묻지 않는 이유는 **이 동작이 되돌릴 수 있기** 때문이다 —
-   * 직전 판이 세대 사슬의 맨 앞으로 들어가므로 한 번 더 되돌리면 제자리다.
-   * 되돌릴 수 없는 것(`_bkReset`)에만 확인을 붙인다.
+   * 어느 판인지 보이고 한 번 묻는다. 직전 판이 세대 사슬의 맨 앞으로 들어가므로
+   * 한 번 더 되돌리면 제자리다. 묻는 사이에 저장이 끼면 세대 번호가 밀리므로
+   * 고른 판을 다시 찾아 그 번호로 부른다.
    */
-  async _bkRevert(gen){
-    const r=await apiPost('/api/workspace/revert',{gen});
+  async _bkRevert(g){
+    const text=this._bkRevText(g);
+    const ok=await UIKit.ask({msg:t('backup.revert_q',{when:text.when,size:text.size}),escValue:false,actions:[
+      {label:t('backup.revert_ok'),cls:'confirm-ok',tip:TIP_BACKUP_REVERT,value:true,default:true},
+      {label:t('core.cancel'),cls:'confirm-cancel',tip:t('srv.cancel_tip'),value:false},
+    ]});
+    if(!ok) return;
+    const now=await apiGet('/api/workspace/revisions');
+    const same=now.ok&&now.data.generations.find(x=>x.modified===g.modified&&x.bytes===g.bytes);
+    if(now.ok&&!same){
+      await this._bkRevList();
+      this._bkMsg(t('backup.rev_gone'),'err');
+      return;
+    }
+    const r=now.ok?await apiPost('/api/workspace/revert',{gen:same.gen}):now;
     if(!r.ok){
       this._bkMsg(t('backup.revert_fail',{status:r.status}),'err');
       return;
@@ -270,6 +304,7 @@ class BackupSection extends SettingsSection {
   init(){
     const ex=document.getElementById('bk-export');
     if(!ex) return;
+    document.getElementById('bk-left-out').textContent=t('backup.left_out');
     this.listen(ex,'click',()=>this._bkExport());
     const file=document.getElementById('bk-file');
     this.listen(document.getElementById('bk-import'),'click',()=>file.click());

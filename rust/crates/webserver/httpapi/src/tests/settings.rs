@@ -136,6 +136,60 @@ async fn settings_put_rejects_bad_theme() {
     assert_eq!(put(&s, "/api/settings", ok).await.status, 200);
 }
 
+#[tokio::test]
+async fn settings_put_merge_keeps_other_keys() {
+    let d = tempfile::tempdir().unwrap();
+    let s = server(
+        d.path(),
+        Deps {
+            settings: Some(file_settings(d.path())),
+            ..Deps::default()
+        },
+    );
+    let read = || std::fs::read_to_string(d.path().join("settings.json")).unwrap();
+    let merge = "/api/settings?merge=1&clientId=c";
+    assert_eq!(put(&s, merge, r#"{"a":1,"b":{"x":1}}"#).await.status, 200);
+    assert_eq!(
+        put(&s, merge, r#"{"b":{"y":2},"c":null}"#).await.status,
+        200
+    );
+    assert_eq!(read(), r#"{"a":1,"b":{"y":2},"c":null}"#);
+    for bad in ["[1]", "3", "null"] {
+        let r = put(&s, merge, bad).await;
+        assert_eq!(
+            (r.status, r.header("X-Error-Code").as_str()),
+            (400, "invalid_json"),
+            "{bad}"
+        );
+    }
+    let theme = put(&s, merge, r#"{"customTheme":{"ui":{"bg":"red"}}}"#).await;
+    assert_eq!(theme.status, 400);
+    assert_eq!(read(), r#"{"a":1,"b":{"y":2},"c":null}"#);
+    assert_eq!(put(&s, "/api/settings", r#"{"z":1}"#).await.status, 200);
+    assert_eq!(read(), r#"{"z":1}"#);
+}
+
+#[test]
+fn concurrent_merges_keep_every_key() {
+    const WRITERS: usize = 16;
+    let d = tempfile::tempdir().unwrap();
+    let st = file_settings(d.path());
+    std::thread::scope(|sc| {
+        for i in 0..WRITERS {
+            let st = &st;
+            sc.spawn(move || {
+                let mut m = serde_json::Map::new();
+                m.insert(format!("k{i}"), i.into());
+                st.merge(m);
+                st.save().unwrap();
+            });
+        }
+    });
+    let file: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(d.path().join("settings.json")).unwrap()).unwrap();
+    assert_eq!(file.as_object().unwrap().len(), WRITERS);
+}
+
 // FR-RQG-16: JSON 이 아니면 저장하지 않는다.
 #[tokio::test]
 async fn settings_put_rejects_non_json() {

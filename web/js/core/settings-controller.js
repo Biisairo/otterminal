@@ -49,6 +49,7 @@ class SettingsController extends Controller {
     applyUiFontScale();
     applyChatFontScale();
     this._initThemeFollow();
+    this.apply._settingsSync();
     for(const step of SETTINGS_BOOT) this._step(step);
     document.getElementById('settings-btn').addEventListener('click',()=>this._openSettings().catch(e=>ErrorLog.push('settings',(e&&e.message)||e)));
     return this;
@@ -128,16 +129,20 @@ class SettingsController extends Controller {
 
   /**
    * REFACTOR3_FE_FIX_SRS FR-FFX-9·10: 고른 탭이 서버 패널이면 다시 읽는다 — 닫은 사이 다른 창·기기에서 바뀐 값이 옛 상태로
-   * 남지 않게. 고르지 않은 패널은 탭을 누를 때 읽으므로 묻지 않는다(D-FFX-7). 저장하지 않은 수정이 있으면 지우지 않는다.
+   * 남지 않게. 고르지 않은 패널은 탭을 누를 때 읽으므로 묻지 않는다(D-FFX-7). 저장하지 않은 수정이 있으면 어느 쪽도 지우지 않는다.
    *   이전: 다섯 패널은 탭을 누를 때만 읽었다 — 고른 채 닫았다 다시 열면 닫기 전에 읽은 값이 남았다
    *   새:   열 때 고른 패널을 다시 읽는다
    */
   _rereadOnOpen(){
     const tab=this.view&&this.view.current();
     if(!SETTINGS_REREAD.includes(tab)) return;
-    const s=this.section(tab);
-    if(!s||(s.dirty?s.dirty():settingsPanelDirty(this.app,'panel-'+tab))) return;
+    if(!this.section(tab)||this._unsaved(tab)) return;
     this._reread(tab);
+  }
+
+  _unsaved(tab){
+    const s=this.section(tab);
+    return !!s&&(s.dirty?s.dirty():settingsPanelDirty(this.app,'panel-'+tab));
   }
 
   /**
@@ -159,13 +164,14 @@ class SettingsController extends Controller {
    * 열 때의 다시 읽기와 같은 비행 하나를 지난다(FR-FFX-11).
    */
   onTab(tab){
+    if(this._unsaved(tab)) return undefined;
     if(SETTINGS_REREAD.includes(tab)&&this.section(tab)) return this._reread(tab);
-    this._hook(tab,'onTab');
+    return this._hook(tab,'onTab');
   }
 
   _hook(tab,name){
     const s=this.section(tab);
-    if(s) s[name]();
+    return s?s[name]():undefined;
   }
 
   async _openSettings(tab){

@@ -123,9 +123,7 @@ test.describe('FX-2·3 설정 — 칠하기·가드·열 때 다시 읽기', () 
       const inp = page.locator('#' + id);
       await inp.click();
       await inp.press('ControlOrMeta+a');
-      const put = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/settings' && r.request().method() === 'PUT');
       await inp.pressSequentially('9999');
-      await put;
       const want = await flipStatus(request, 'hostname');
       await expect.poll(() => page.evaluate('statusBar.hostname'), { timeout: 10000 }).toBe(want);
       await expect(inp).toBeFocused();

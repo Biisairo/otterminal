@@ -14,12 +14,12 @@ class DisplaySection extends SettingsSection {
 
   init(){
     this.bindRows([
-      // TAB_WIDTH_SRS FR-TBW-1·2·10. 폭은 입력마다 얹되 저장은 미룬다 — 타이핑 한 글자마다 PUT 을 보내지 않는다.
+      // TAB_WIDTH_SRS FR-TBW-1·2·10.
       {key:'tabFixedWidth',id:'ds-tabfix',kind:'check'},
       {key:'tabWidthPx',id:'ds-tabw',kind:'number',guard:true},
       // FONT_SIZE_SETTING_SRS FR-FSS-1: 배율 하나가 CSS 토큰과 편집기 둘 다에 간다.
       // REFACTOR3_FE_FIX_SRS FR-FFX-7: 탭 폭 행과 같은 포커스 가드.
-      {key:'uiFontSize',id:'ds-uifs',kind:'number',guard:true},
+      {key:'uiFontSize',id:'ds-uifs',kind:'number',guard:true,after(){ this.fontRow._paintAux() }},
       // CHAT_TELEGRAM_UX_SRS FR-CTU-51.
       {key:'chatFontSize',id:'ds-chatfs',kind:'number',guard:true},
       // FR-TAN-19·20: 끄면 **즉시** 전 탭이 기본 이름으로 돌아간다 — 다시 칠하는 것은 set 이 한다.
@@ -108,9 +108,10 @@ class DisplaySection extends SettingsSection {
     if(dsBp){
       dsBp.value=app.mobileBreakpoint;
       this.listen(dsBp,'change',()=>{
-        let v=parseInt(dsBp.value,10);
-        if(!(v>=320&&v<=2000)){v=768;dsBp.value=v}
-        app.mobileBreakpoint=v;
+        const v=parseInt(dsBp.value,10);
+        if(Number.isNaN(v)) PrefStore.session.remove(STORE_KEYS.mobileBreakpoint);
+        else app.mobileBreakpoint=Math.min(Math.max(v,Number(dsBp.min)),Number(dsBp.max));
+        dsBp.value=app.mobileBreakpoint;
         app.render();
       });
     }
@@ -128,9 +129,10 @@ class DisplaySection extends SettingsSection {
     if(!sl) return;
     const app=this.app;
     sl.max=UFE_LEVEL_MAX;
+    this.focusEdgeRow=this._edgeRow('focusEdgeLevel',sl);
     this._paintFocusEdgeRow();
     // FR-UFE-16: 움직이는 대로 화면이 따라야 고른 것을 볼 수 있다. 저장은 멎은
-    // 뒤 한 번이다 — `tabWidthPx` 와 같은 근거(한 번의 드래그가 수십 번의 PUT).
+    // 뒤 한 번이다 — 한 번의 드래그가 수십 번의 PUT 이 되지 않게.
     this.listen(sl,'input',()=>{
       focusEdgeLevel=Number(sl.value);
       this._paintFocusEdgeRow();
@@ -140,7 +142,7 @@ class DisplaySection extends SettingsSection {
       app.settings.apply._saveSettingsSoon('ufe');
     });
     // 손을 떼는 순간이 값이 정해지는 순간이다 — 그때는 기다리지 않고 보낸다.
-    // `tabWidthPx` 가 `blur` 에서 하는 것과 같은 자리다: 디바운스는 드래그 **중**의
+    // `tabWidthPx` 가 `change` 에서 하는 것과 같은 자리다: 디바운스는 드래그 **중**의
     // PUT 폭주를 막으려는 것이지, 정해진 값을 늦추려는 것이 아니다.
     this.listen(sl,'change',()=>app.settings.apply._saveSettingsNow('ufe'));
   }
@@ -158,6 +160,7 @@ class DisplaySection extends SettingsSection {
     if(!sl) return;
     const app=this.app;
     sl.max=ATTN_EDGE_LEVEL_MAX;
+    this.attnEdgeRow=this._edgeRow('attnEdgeLevel',sl);
     this._paintAttnEdgeRow();
     this.listen(sl,'input',()=>{
       attnEdgeLevel=Number(sl.value);
@@ -171,9 +174,21 @@ class DisplaySection extends SettingsSection {
     this.listen(sl,'change',()=>app.settings.apply._saveSettingsNow('ae'));
   }
 
-  _paintFocusEdgeRow(){ this._paintRange('ds-focusedge',focusEdgeLevel,UFE_LEVEL_MAX) }
+  _edgeRow(key,el){
+    const row={decl:{key},app:this.app,el,std:null,value:()=>SETTINGS_ACCESS[key].get.call(this.app)};
+    row.std=settingsStdMount(this,row,el);
+    return row;
+  }
 
-  _paintAttnEdgeRow(){ this._paintRange('ds-attnedge',attnEdgeLevel,ATTN_EDGE_LEVEL_MAX) }
+  _paintFocusEdgeRow(){
+    this._paintRange('ds-focusedge',focusEdgeLevel,UFE_LEVEL_MAX);
+    if(this.focusEdgeRow) settingsStdPaint(this.focusEdgeRow);
+  }
+
+  _paintAttnEdgeRow(){
+    this._paintRange('ds-attnedge',attnEdgeLevel,ATTN_EDGE_LEVEL_MAX);
+    if(this.attnEdgeRow) settingsStdPaint(this.attnEdgeRow);
+  }
 
   // FR-UFE-14·15 / FR-SCT-8 · FR-AED-11: 레인지와 그 값 표시, 채움 비율을 함께 되돌린다.
   // 0 은 숫자가 아니라 상태이므로 `끔` 이라 적는다 (SETTINGS_CONTROLS_SRS D-7).

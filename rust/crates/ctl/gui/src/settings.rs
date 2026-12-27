@@ -60,7 +60,9 @@ pub fn parse_settings(raw: &[u8]) -> UiSettings {
         .get("themeFollowSystem")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    s.custom = m.get("customTheme").filter(|v| v.is_object()).cloned();
+    if text("themeName").is_none() {
+        s.custom = m.get("customTheme").filter(|v| v.is_object()).cloned();
+    }
     s
 }
 

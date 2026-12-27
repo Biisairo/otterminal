@@ -31,7 +31,7 @@ async function saved(page: Page, act: () => Promise<unknown>) {
 async function pickTheme(page: Page, name: string) {
   await openThemeTab(page);
   const item = page.locator('#theme-list .tl-item').filter({ hasText: new RegExp('^' + name + '$') });
-  await saved(page, () => item.click());
+  if ((await item.getAttribute('aria-selected')) !== 'true') await saved(page, () => item.click());
   await closeSettings(page);
 }
 

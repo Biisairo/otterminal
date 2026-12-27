@@ -69,13 +69,13 @@ SSE {"action":"workspace_changed","args":{"rev":4}}
 503 Content-Type=text/plain; charset=utf-8|X-Content-Type-Options=nosniff|X-Error-Code=sandbox_unavailable
 "샌드박스를 쓸 수 없습니다 — 컨테이너 런타임(docker)을 확인하세요\n"
 == GET /api/sandbox/config
-200 Content-Type=application/json|Etag=79df5350b5fbb9a8
-"{\"mounts\":[{\"Host\":\"/h\",\"Container\":\"/c\",\"ReadOnly\":true,\"Scratch\":false}],\"dev\":{\"image\":\"node:22\"}}\n"
+200 Content-Type=application/json|Etag=54109edd7df2ecf8
+"{\"mounts\":[{\"host\":\"/h\",\"container\":\"/c\",\"readonly\":true}],\"dev\":{\"image\":\"node:22\"}}\n"
 == PUT /api/sandbox/config
-409 Content-Type=text/plain; charset=utf-8|Etag=79df5350b5fbb9a8|X-Content-Type-Options=nosniff|X-Error-Code=stale_revision
+409 Content-Type=text/plain; charset=utf-8|Etag=54109edd7df2ecf8|X-Content-Type-Options=nosniff|X-Error-Code=stale_revision
 "stale revision\n"
 == PUT /api/sandbox/config
-204 Etag=79df5350b5fbb9a8
+204 Etag=54109edd7df2ecf8
 ""
 SSE {"action":"sandbox_changed","args":{}}
 == GET /api/stats?jobs=1

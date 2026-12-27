@@ -6,7 +6,8 @@
 }
 /* PANEL_TEMPLATE_SRS FR-PNT-10: 폭과 경계는 데스크톱의 것이다 — 모바일에서는 패널 템플릿의 시트가 정한다(style-panel.css). */
 body:not(.mobile) #sidebar{
-  width:var(--sb-w,200px);min-width:var(--sb-w,200px); /* UI_POLISH_SRS FR-UIP-2 */
+  --sb-w-fit:max(var(--sb-w,200px),calc(100px + 160px * (var(--chrome-scale) - 1)));
+  width:var(--sb-w-fit);min-width:var(--sb-w-fit); /* UI_POLISH_SRS FR-UIP-2 */
   border-right:1px solid var(--border-strong);
 }
 /* UX_REVISION_SRS FR-BLP-7: 목록 컨테이너. 탭이 한 번에 하나만 보이므로 목록은
@@ -177,7 +178,7 @@ body:not(.mobile) #sidebar:not([data-rail]) #windows .si:is(:hover,:focus-visibl
   position:absolute;right:5px;top:50%;transform:translateY(-50%);
   display:inline-flex;align-items:center;gap:var(--ui-gap);
   padding:1px 5px;border:1px solid var(--border);border-radius:var(--radius-sm);
-  font-size:var(--fs-sm);line-height:14px;color:var(--text-hint);
+  font-size:var(--fs-sm);line-height:calc(14px * var(--chrome-scale));color:var(--text-hint);
 }
 #add-sandbox-window:hover{color:var(--accent-text);border-color:var(--accent);background:var(--accent-hover)}
 #add-sandbox-window[data-unavailable]{opacity:.4}

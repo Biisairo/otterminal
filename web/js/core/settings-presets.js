@@ -13,8 +13,16 @@ class PresetsSection extends SettingsSection {
     this._renderPresets();
   }
 
-  /** 설정을 열 때·이 탭을 고를 때 목록을 다시 그린다. */
-  onOpen(){ this._renderPresets() }
+  /** 설정을 열 때와 다른 창에서 바뀌었을 때, 그린 뒤로 바뀐 것이 있으면 다시 그린다. 이름을 고치는 중에는 미룬다. */
+  paint(){
+    super.paint();
+    if(this._renaming||this._drawn===JSON.stringify([layoutPresets,defaultPreset])) return;
+    this._presetConfirm=-1;
+    const list=document.getElementById('preset-list');
+    const at=list?[...list.querySelectorAll('button')].indexOf(document.activeElement):-1;
+    this._renderPresets();
+    if(at>=0) list.querySelectorAll('button')[at]?.focus();
+  }
 
   onTab(){ this._renderPresets() }
 
@@ -65,12 +73,19 @@ class PresetsSection extends SettingsSection {
     inp.style.cssText='background:var(--bg);border:1px solid var(--accent);border-radius:var(--radius-sm);'+
       'padding:2px 6px;color:var(--text);font-size:12px;width:100%;outline:none';
     item.replaceWith(inp);inp.focus();inp.select();
+    const was=JSON.stringify(layoutPresets[idx]);
+    this._renaming=true;
     const save=()=>{
-      layoutPresets[idx].name=inp.value.trim()||layoutPresets[idx].name;
-      this.app.settings.apply.saveSettings();this._renderPresets();
+      if(!this._renaming) return;
+      this._renaming=false;
+      if(JSON.stringify(layoutPresets[idx])===was){
+        layoutPresets[idx].name=inp.value.trim()||layoutPresets[idx].name;
+        this.app.settings.apply.saveSettings();
+      }
+      this._renderPresets();
     };
     inp.addEventListener('blur',save);
-    inp.addEventListener('keydown',e=>{if(e.key==='Enter')save();if(e.key==='Escape'){inp.value=layoutPresets[idx].name;save()}e.stopPropagation()});
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter')save();if(e.key==='Escape'){inp.value='';save()}e.stopPropagation()});
   }
   _describeLayout(layout){
     if(!layout)return'';
@@ -99,12 +114,14 @@ class PresetsSection extends SettingsSection {
     this._presetMsg('');
     const el=document.getElementById('preset-list');if(!el)return;
     el.innerHTML='';
+    this._drawn=JSON.stringify([layoutPresets,defaultPreset]);
     this.app.layout.winState._presetButtonPaint();
     if(!layoutPresets.length){
       el.innerHTML='<div style="color:var(--text-hint);font-size:12px;text-align:center;padding:20px"></div>';
       el.firstChild.textContent=t('presets.empty');
       return;
     }
+    el.appendChild(domEl('div','ds-hint',t('presets.rename_hint')));
     layoutPresets.forEach((p,i)=>{
       const item=document.createElement('div');item.className='preset-item';item.dataset.idx=i;
       if(i===defaultPreset)item.style.borderColor='var(--accent)';

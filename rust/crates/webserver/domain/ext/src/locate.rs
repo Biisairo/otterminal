@@ -75,6 +75,9 @@ pub const MISSING_TARGET: &str = "target";
 /// 아무것도 막지 않는데 아직 받지 않았다.
 pub const MISSING_NOT_FETCHED: &str = "not-fetched";
 
+pub const CONFIG_NOT_FOUND: &str = "not-found";
+pub const CONFIG_NOT_EXECUTABLE: &str = "not-executable";
+
 /// 없는 것을 이름과 함께 말한다 (FR-EXT-29).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Missing {
@@ -110,6 +113,8 @@ pub struct Status {
     pub can_install: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub installing: bool,
+    #[serde(skip_serializing_if = "is_empty")]
+    pub config_problem: String,
 }
 
 /// 실행 파일을 찾는다. PATH 와 파일시스템을 주입받는다.
@@ -167,9 +172,13 @@ impl Locator {
         // ① 키는 팩/서버다 — 서버 id 만으로는 다른 팩의 같은 id 에 번진다.
         if let Some(p) = self.overrides.get(&format!("{}/{}", m.id, s.id))
             && !p.is_empty()
-            && is_executable(p)
         {
-            (st.found, st.exe, st.origin) = (true, p.clone(), ORIGIN_CONFIG.to_owned());
+            match config_problem(p) {
+                Some(why) => st.config_problem = why.to_owned(),
+                None => {
+                    (st.found, st.exe, st.origin) = (true, p.clone(), ORIGIN_CONFIG.to_owned());
+                }
+            }
         }
         if !st.found
             && let Some(p) = (self.look_path)(&s.exe)
@@ -347,6 +356,16 @@ fn archive_exe(root: &str, m: &Manifest, s: &Server, target: &str) -> String {
 }
 
 /// 실행할 수 있는 보통 파일인가. 판정은 platform 이 갖는다 (FR-EXT-41 / FR-LWP-1).
+pub fn config_problem(p: &str) -> Option<&'static str> {
+    if is_executable(p) {
+        None
+    } else if crate::goos::exists(p) {
+        Some(CONFIG_NOT_EXECUTABLE)
+    } else {
+        Some(CONFIG_NOT_FOUND)
+    }
+}
+
 pub(crate) fn is_executable(p: &str) -> bool {
     otter_shared_platform::current()
         .paths
