@@ -140,16 +140,16 @@ class GitCommitOps {
    * `...` 는 merge-base 를 왼쪽으로 잡으므로 `..` 와 뜻이 다르고, 그 해석은
    * 서버가 한다 (`/api/git/commit-range`).
    */
-  static compare(panel,c){
+  static async compare(panel,c){
     const mark=panel.compareMark||null;
-    const cur=panel.selection._diffTarget&&panel.selection._diffTarget();
+    let range=null;
     const lines=[GIT_CO_COMPARE_THIS.replace('%s',GitCommitOps.label(c))];
     if(mark) lines.push(GIT_CO_COMPARE_MARKED.replace('%s',mark.label));
     // 빈 입력은 서버가 판정한다 (SERVER_DRIVEN_ACTIONS_SRS GV-c).
     const answer=new GitInputAnswer({repo:panel.repo,id:GIT_ACTION.compare,
-      params:v=>({rev:(v.rev||'').trim(),path:(v.path||'').trim()}),
+      params:v=>({rev:(v.rev||'').trim()}),
       fail:res=>panel.write.writeReason(res)});
-    return GitDialog.open({
+    const done=await GitDialog.open({
       id:'git-compare',ns:'gco',action:'compare',
       title:GIT_CO_COMPARE_TITLE,runLabel:GIT_CO_COMPARE_RUN,focus:'rev',
       body:lines.join('\n'),
@@ -157,25 +157,45 @@ class GitCommitOps {
         {key:'rev',type:GIT_DIALOG_TEXT,cls:'gco-rev',
          placeholder:GIT_CO_COMPARE_REV_PH,value:(mark&&mark.oid)||''},
         {key:'path',type:GIT_DIALOG_TEXT,cls:'gco-path',
-         placeholder:GIT_CO_COMPARE_PATH_PH,value:(cur&&cur.path)||''},
+         placeholder:GIT_CO_COMPARE_PATH_PH},
       ],
       validate:(v,d)=>answer.why(v,d),
-      run:v=>GitCommitOps._compare(panel,c,(v.rev||'').trim(),(v.path||'').trim()),
+      run:async v=>{
+        const got=await GitCommitOps._range(panel,c,(v.rev||'').trim());
+        if(!got.ok) return got;
+        const path=(v.path||'').trim();
+        range=path?Object.assign(got,{files:[{path}]}):got;
+        return range.files.length?{ok:true}:{ok:false,reason:t('git.co_compare_same')};
+      },
     });
+    if(done) return GitCommitOps._showRange(panel,range);
   }
 
-  static async _compare(panel,c,rev,path){
+  static async _showRange(panel,range){
+    const {files,from,to}=range;
+    let pick='0';
+    if(files.length>1) pick=await GitDialog.open({
+      id:'git-choice',ns:'gch',action:'compare_file',title:t('git.co_compare_pick'),
+      choices:[...files.map((f,i)=>({id:String(i),label:f.status+' '+(f.origPath?f.origPath+' → ':'')+f.path})),
+        {id:'cancel',label:GIT_CONFIRM_CANCEL}],
+      def:'cancel',
+    });
+    const f=files[pick];
+    if(!f) return;
+    panel.files.showCommitDiff({repo:panel.repo,axis:GIT_AXIS.COMMIT,
+      path:f.path,origPath:f.origPath||'',oid:to,parentOid:from,pair:'1'});
+  }
+
+  static async _range(panel,c,rev){
     const r=GitCommitOps.parseRange(rev,c.oid);
     const q=new URLSearchParams({repo:panel.repo,from:r.from,to:r.to});
     if(r.symmetric) q.set('symmetric','1');
+    q.set('files','1');
     const rr=await gitFetch(GIT_API.commitRange,Object.fromEntries(q),
       {echo:{repo:panel.repo}});
     const d=rr.data;
     if(!rr.ok||!d||!d.from||!d.to) return {ok:false,reason:GIT_CO_COMPARE_FAIL};
-    // 이미 있는 축이다 (FR-GIT-138) — 새 조회도 새 축도 만들지 않는다.
-    panel.files.showCommitDiff({repo:panel.repo,axis:GIT_AXIS.COMMIT,
-      path,origPath:'',oid:d.to,parentOid:d.from});
-    return {ok:true};
+    return {ok:true,from:d.from,to:d.to,files:d.files||[]};
   }
 
   /**

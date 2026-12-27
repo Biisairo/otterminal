@@ -22,7 +22,7 @@ class RepoWinController extends Controller {
   _diffTabTarget(f, commit) {
     const out = { group: f.group || '', axis: f.axis || '', path: f.path || '', origPath: f.origPath || '' };
     for (const k of ['untracked', 'dir']) if (f[k]) out[k] = true;
-    for (const k of ['sub', 'oid', 'parentOid', 'revLabel']) if (f[k]) out[k] = f[k];
+    for (const k of ['sub', 'oid', 'parentOid', 'revLabel', 'pair']) if (f[k]) out[k] = f[k];
     if (commit) out.commit = true;
     return out;
   }

@@ -402,3 +402,36 @@ async fn git_errors_hide_the_userinfo_of_a_remote() {
     let body = String::from_utf8_lossy(&bytes.to_bytes()).into_owned();
     assert!(!body.contains("sekrit") && body.contains("***@h"), "{body}");
 }
+
+#[tokio::test]
+async fn commit_range_lists_changed_files() {
+    let Some(g) = fixture() else { return };
+    let dir = Path::new(&g.repo);
+    commit(dir, "a.txt", "a\n");
+    let from = oid(dir, "HEAD");
+    commit(dir, "b.txt", "b\n");
+    gt_git(dir, &["mv", "a.txt", "c.txt"]);
+    gt_git(dir, &["commit", "-q", "-m", "rename"]);
+    let ask = async |from: &str, extra: &str| {
+        let path = format!(
+            "/api/git/commit-range?repo={}&from={from}&to=HEAD{extra}",
+            qe(&g.repo)
+        );
+        jreq(&g.s, "GET", &path, "").await.1
+    };
+    let out = ask(&from, "&files=1").await;
+    let got: Vec<(&str, &str)> = out["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            (
+                f["path"].as_str().unwrap(),
+                f["origPath"].as_str().unwrap_or(""),
+            )
+        })
+        .collect();
+    assert_eq!(got, [("b.txt", ""), ("c.txt", "a.txt")], "{out}");
+    assert_eq!(ask("HEAD", "&files=1").await["files"], json!([]));
+    assert!(ask(&from, "").await.get("files").is_none());
+}

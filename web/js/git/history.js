@@ -67,6 +67,7 @@ class GitHistory extends GitView {
     this._detailErr=null;
     this._parentIdx=0;
     this._jumped=null;
+    this._cur=null;
     this._dirtyN=0;
     // FR-GIT-233: 마지막으로 그린 HEAD. 바뀌면 표식을 다시 그린다.
     this._headName=null; this._headOid='';
@@ -182,6 +183,7 @@ class GitHistory extends GitView {
       if(ev.key==='Enter'){TIMERS.cancel(this._qT);this._qT=null;this._expand()}
     });
     this._list.addEventListener('scroll',()=>this._onScroll());
+    this._wireKeys(this._list);
     // FR-GIT-125: 컬럼 숨김은 **목록 폭**을 보고 정한다. 미디어 쿼리는 창 폭이라
     // 분할 안에 있는 Git 창에서는 쓸 수 없다.
     if(this._ro) this._ro.disconnect();
@@ -351,7 +353,7 @@ class GitHistory extends GitView {
     const inputs=[];
     for(const f of GIT_HIST_FILTERS){
       const i=document.createElement('input');
-      i.type='text'; i.className='ui-input git-hist-f'; i.dataset.f=f.key;
+      i.type=f.date?'date':'text'; i.className='ui-input git-hist-f'; i.dataset.f=f.key;
       i.value=this._filters[f.key]||'';
       // FR-HSU-12: 드롭다운 안의 `Enter` 는 `Apply` 와 같다 (현행 유지).
       i.addEventListener('keydown',e=>{if(e.key==='Enter')this._applyOpts(inputs)});

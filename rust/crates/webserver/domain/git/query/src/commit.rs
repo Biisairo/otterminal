@@ -144,6 +144,26 @@ pub async fn commit_detail_of(
     Ok(d)
 }
 
+pub async fn range_files(
+    s: &Service,
+    ctx: &Ctx,
+    repo: &str,
+    from: &str,
+    to: &str,
+) -> Result<Vec<CommitFile>, Error> {
+    check_rev("from", from)?;
+    check_rev("to", to)?;
+    let args = ["diff-tree", "-r", "-z", "--name-status", "-M", from, to];
+    let out = s.exec(ctx, repo, &args).await.map_err(rev_error)?;
+    if out.stdout_truncated {
+        return Err(Error::other(format!(
+            "git diff-tree 의 출력이 상한({}B)에서 잘렸다: 변경 파일 목록을 온전히 줄 수 없다",
+            s.max_output()
+        )));
+    }
+    parse_name_status_z(&out.stdout_str())
+}
+
 pub(crate) fn commit_files_args(
     oid: &str,
     parents: &[String],

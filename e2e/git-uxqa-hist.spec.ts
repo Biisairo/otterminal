@@ -666,3 +666,102 @@ test('UQF-119: 서브모듈 목록이 안쪽 커밋을 번번이 따라온다', 
     await expect(row).toContainText(git(inner, 'rev-parse', 'HEAD').trim().slice(0, 7), { timeout: 20000 });
   }
 });
+
+test.describe('FR-UQF-122·124·125 — 기록의 필터·비교·키보드', () => {
+  const hist = (page: Page) => view(page, 'history');
+  const rows = (page: Page) => hist(page).locator('.git-hist-row:not(.uncommitted)');
+  const filterBox = (page: Page, key: string) => page.locator('.git-hist-optsmenu .git-hist-f[data-f="' + key + '"]');
+
+  test('UQF-122: 날짜만 받고, 빈 결과는 걸린 필터와 지우기를 보인다', async ({ page }) => {
+    const repo = repoOnly('122a');
+    await open(page, repo, 'history');
+    await expect(rows(page)).toHaveCount(1, { timeout: 20000 });
+    await hist(page).locator('.git-hist-opts').click();
+    await expect(filterBox(page, 'since')).toHaveAttribute('type', 'date');
+    await expect(filterBox(page, 'until')).toHaveAttribute('type', 'date');
+    await filterBox(page, 'until').fill('2001-02-03');
+    await page.locator('.git-hist-apply').click();
+    const empty = hist(page).locator('.git-hist-empty');
+    await expect(empty).toContainText('2001-02-03', { timeout: 15000 });
+    await expect(empty).toContainText('까지');
+    await empty.locator('button').click();
+    await expect(rows(page)).toHaveCount(1, { timeout: 15000 });
+    await expect(hist(page).locator('.git-hist-opts-badge')).toBeHidden();
+  });
+
+  test('UQF-122: 고른 날의 커밋은 처음부터 끝까지 든다', async ({ page }) => {
+    const repo = repoOnly('122b');
+    for (const at of ['00:00:01', '23:59:58'])
+      execFileSync('git', ['-C', repo, 'commit', '-q', '--allow-empty', '-m', 'at ' + at],
+        { env: { ...process.env, GIT_COMMITTER_DATE: '2031-05-06T' + at, GIT_AUTHOR_DATE: '2031-05-06T' + at } });
+    await open(page, repo, 'history');
+    await expect(rows(page)).toHaveCount(3, { timeout: 20000 });
+    await hist(page).locator('.git-hist-opts').click();
+    await filterBox(page, 'since').fill('2031-05-06');
+    await filterBox(page, 'until').fill('2031-05-06');
+    await page.locator('.git-hist-apply').click();
+    await expect(rows(page)).toHaveCount(2, { timeout: 15000 });
+  });
+
+  test('UQF-124: 경로를 비우면 바뀐 파일에서 고르고, 머리는 두 커밋 비교라 한다', async ({ page }) => {
+    const repo = repoOnly('124');
+    commit(repo, 'a.txt', 'a\n');
+    commit(repo, 'b.txt', 'b\n');
+    const [to, , from] = git(repo, 'log', '--pretty=%H').trim().split('\n');
+    await open(page, repo, 'history');
+    await expect(rows(page)).toHaveCount(3, { timeout: 20000 });
+    await page.evaluate(([f, o]) => {
+      const w = window as any, p = w.app.gitPanel;
+      w.GitCommitOps.mark(p, { oid: f, subject: 'init' });
+      void w.GitCommitOps.compare(p, { oid: o, subject: 'add b.txt' });
+    }, [from, to]);
+    const go = page.locator('#git-compare .gco-go');
+    await expect(go).toBeEnabled({ timeout: 10000 });
+    await go.click();
+    await expect(choice(page).locator('.gch-opt')).toContainText(['a.txt', 'b.txt']);
+    await choice(page).getByText('b.txt').click();
+    const diff = page.locator('#area .pn-body .git-view.git-diff.vis, #area .pn-body .git-view.vis:has(.git-diff-axis)').first();
+    await expect(diff.locator('.git-diff-axis')).toHaveText('두 커밋 비교', { timeout: 15000 });
+    await expect(diff).not.toContainText('부모');
+  });
+
+  test('UQF-124: 바뀐 파일이 없으면 그렇다고 한다', async ({ page }) => {
+    const repo = repoOnly('124b');
+    await open(page, repo, 'history');
+    await page.evaluate((o) => { void (window as any).GitCommitOps.compare((window as any).app.gitPanel, { oid: o, subject: 'init' }) }, git(repo, 'rev-parse', 'HEAD').trim());
+    await page.locator('#git-compare .gco-rev').fill('HEAD');
+    await page.locator('#git-compare .gco-go').click({ timeout: 10000 });
+    await expect(page.locator('#git-compare')).toContainText('바뀐 파일이 없습니다', { timeout: 10000 });
+  });
+
+  test('UQF-125: 화살표로 커밋을 훑고 Enter 로 펼친다', async ({ page }) => {
+    const repo = manyCommits('125', 200);
+    await open(page, repo, 'history');
+    await expect(rows(page).first()).toContainText('commit 200', { timeout: 20000 });
+    const at = () => page.evaluate(() => (document.activeElement?.querySelector('.git-hist-subject') as HTMLElement | null)?.innerText || '');
+    await rows(page).first().focus();
+    await page.keyboard.press('ArrowDown');
+    expect(await at()).toBe('commit 199');
+    await page.keyboard.press('Enter');
+    await expect(hist(page).locator('.git-hist-detail')).toContainText('commit 199', { timeout: 15000 });
+    expect(await at()).toBe('commit 199');
+    await page.keyboard.press('Enter');
+    await expect(hist(page).locator('.git-hist-detail')).toHaveCount(0);
+    for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowDown');
+    expect(await at()).toBe('commit 139');
+    await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Home');
+    expect(await at()).toBe('commit 200');
+    await page.keyboard.press('ArrowUp');
+    expect(await at()).toBe('commit 200');
+  });
+
+  test('UQF-125: 누른 커밋에서 화살표가 이어진다', async ({ page }) => {
+    const repo = manyCommits('125b', 30);
+    await open(page, repo, 'history');
+    await rows(page).filter({ hasText: 'commit 25' }).click({ timeout: 20000 });
+    await expect(hist(page).locator('.git-hist-detail')).toContainText('commit 25', { timeout: 15000 });
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator(':focus .git-hist-subject')).toHaveText('commit 24');
+  });
+});

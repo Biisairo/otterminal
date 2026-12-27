@@ -146,7 +146,7 @@ class GitDiffPane extends GitPart {
     for(const b of el.querySelectorAll('.git-diff-nav')) b.disabled=!list.length||!!cf;
     const pathEl=el.querySelector('.git-diff-path');
     pathEl.textContent=f?(f.origPath&&f.origPath!==f.path?f.origPath+' \u2192 '+f.path:f.path):'';
-    const axis=f?(GIT_AXIS_LABEL[f.axis]||f.axis||''):'';
+    const axis=f?this._axisName(f):'';
     el.querySelector('.git-diff-axis').textContent=axis;
     // UI_POLISH_SRS FR-UIP-24: 수만으로는 무엇의 위치인지 말하지 않는다.
     const pos=cf?'':t('git.diff_pos',{pos:list.length?(i>=0?(i+1)+'/'+list.length:'\u2013/'+list.length):'0/0'});
@@ -208,10 +208,12 @@ class GitDiffPane extends GitPart {
     };
     // REPO_FIX 01 §5.3: stash 는 oid 로 열되 사람이 읽는 이름(`stash@{n}`)을
     // 따로 싣는다 — 식별은 oid, 표시는 이름이다.
-    if(f.revLabel) return (GIT_AXIS_LABEL[f.axis]||f.axis)+' \u00b7 '+f.revLabel;
-    return (GIT_AXIS_LABEL[f.axis]||f.axis)+' \u00b7 '+
+    if(f.revLabel) return this._axisName(f)+' \u00b7 '+f.revLabel;
+    return this._axisName(f)+' \u00b7 '+
       (f.parentOid?short(f.parentOid):GIT_DETAIL_ROOT)+GIT_DIFF_REV_RANGE+short(f.oid);
   }
+
+  _axisName(f){return f.pair?t('git.axis.pair'):(GIT_AXIS_LABEL[f.axis]||f.axis||'')}
 
   // FR-GIT-53: ‹ › 가 도는 순서는 Changes 탭의 목록과 같다 — 그룹 순서를 이어
   // 평탄화한 것이다.

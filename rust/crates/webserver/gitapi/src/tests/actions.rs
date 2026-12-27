@@ -472,7 +472,7 @@ async fn compare_input_answer() {
     let Some(g) = gt_branch_repo() else { return };
     for (rev, path, why) in [
         (" ", "a.txt", apierr::CODE_EMPTY_REV),
-        ("main", "", apierr::CODE_EMPTY_PATH),
+        ("main", "", ""),
         ("main..feat", "a.txt", ""),
     ] {
         let (code, ans) = input_answer(

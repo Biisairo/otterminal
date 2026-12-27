@@ -62,8 +62,8 @@ const GIT_HIST_ORDERS=[
 // 필터 (FR-GIT-130). 가능한 것을 git 옵션으로 내려보낸다 — 키는 질의 인자 이름이다.
 const GIT_HIST_FILTERS=[
   {key:'author',label:t('git.hist_f_author')},
-  {key:'since', label:t('git.hist_f_since')},
-  {key:'until', label:t('git.hist_f_until')},
+  {key:'since', label:t('git.hist_f_since'),date:'00:00:00'},
+  {key:'until', label:t('git.hist_f_until'),date:'23:59:59'},
   {key:'path',  label:t('git.hist_f_path')},
 ];
 const GIT_HIST_APPLY=t('git.act.hist_apply');

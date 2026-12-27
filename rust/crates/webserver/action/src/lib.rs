@@ -297,10 +297,7 @@ pub fn catalog() -> BTreeMap<&'static str, Vec<&'static str>> {
                 apierr::CODE_REMOTE_EXISTS,
             ],
         ),
-        (
-            GIT_COMPARE,
-            vec![apierr::CODE_EMPTY_REV, apierr::CODE_EMPTY_PATH],
-        ),
+        (GIT_COMPARE, vec![apierr::CODE_EMPTY_REV]),
         (
             GIT_REPO_ADD,
             vec![

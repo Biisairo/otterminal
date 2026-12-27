@@ -94,8 +94,7 @@ Object.assign(GitHistory.prototype, {
       // 클램프가 걸린 페이지에서 목록이 어긋난다 (계약 §2.5).
       skip:more?this._commits.length:0,
       order:this._order,
-      author:this._filters.author||'',since:this._filters.since||'',
-      until:this._filters.until||'',path:this._filters.path||'',
+      ...this._filterArgs(),
       // FR-HSU-5: 저장소 전체 확장은 `--grep` 갈래다 (D-13). 작성자로 전체를
       // 찾는 일은 옵션의 `Author` 가 정확히 한다.
       grep:this._grep,
@@ -186,6 +185,15 @@ Object.assign(GitHistory.prototype, {
       for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0 }
     }
     return (h>>>0).toString(16).padStart(8,'0');
+  },
+
+  _filterArgs(){
+    const out={};
+    for(const f of GIT_HIST_FILTERS){
+      const v=this._filters[f.key]||'';
+      out[f.key]=v&&f.date?v+' '+f.date:v;
+    }
+    return out;
   },
 
   /**
