@@ -172,6 +172,7 @@ pub struct Tool {
     exit_code: AtomicI64,
     modes: AtomicU64,
     read: Mutex<ReadState>,
+    emitting: Mutex<()>,
     frz: Mutex<FreezeState>,
     frz_cv: Condvar,
     reported_cwd: Mutex<String>,
@@ -227,6 +228,7 @@ impl Tool {
             exit_code: AtomicI64::new(0),
             modes: AtomicU64::new(0),
             read: Mutex::new(ReadState::default()),
+            emitting: Mutex::new(()),
             frz: Mutex::new(FreezeState::default()),
             frz_cv: Condvar::new(),
             reported_cwd: Mutex::new(String::new()),
@@ -412,11 +414,9 @@ impl Tool {
 
     /// 출력 한 조각의 처리다: 버퍼에 넣고 중계한 뒤 주의·모드를 관측한다.
     pub(crate) fn handle_chunk(&self, chunk: &[u8]) {
-        let r = Arc::clone(&lock(&self.relay));
-        let (end, finished) = self.feed(chunk);
-        if let Some(f) = &r.on_output {
-            f(&self.id, chunk, end);
-        }
+        let turn = lock(&self.emitting);
+        let finished = self.emit(chunk);
+        drop(turn);
         let c = classify_esc(chunk, self.allow_bell.load(SeqCst));
         let mut rs = lock(&self.read);
         self.observe_output_classified(&mut rs, chunk, attn_now(), c);
@@ -425,6 +425,24 @@ impl Tool {
         if let Some(m) = finished {
             self.alarm_command(&m);
         }
+    }
+
+    fn emit(&self, chunk: &[u8]) -> Option<Mark> {
+        let r = Arc::clone(&lock(&self.relay));
+        let (end, finished) = self.feed(chunk);
+        if let Some(f) = &r.on_output {
+            f(&self.id, chunk, end);
+        }
+        finished
+    }
+
+    pub fn clear_screen(&self) -> Option<bool> {
+        let _turn = lock(&self.emitting);
+        let bytes = lock(&self.cmu).screen.as_ref()?.clear_bytes();
+        if let Some(b) = &bytes {
+            self.emit(b);
+        }
+        Some(bytes.is_some())
     }
 
     fn alarm_command(&self, m: &Mark) {

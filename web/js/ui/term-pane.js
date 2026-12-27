@@ -63,15 +63,9 @@ class TerminalTool {
   }
   _openMenu(at){ return Screens.call('uiact',this,'_openMenu',[at]) }
   _openLink(uri){ return Screens.call('uiact',this,'_openLink',[uri]) }
-  _wireDown(){
-    const b=UIKit.button({icon:'arrow-down',title:t('term.to_bottom'),cls:'tp-down',onClick:()=>{ this.term.scrollToBottom(); this.focus() }});
-    b.hidden=true;
-    b.addEventListener('mousedown',e=>e.preventDefault());
-    this.el.appendChild(b);
-    const up=()=>{ const v=this.term.buffer.active; return v.viewportY<v.baseY };
-    this.term.onRender(()=>{ if(b.hidden===up()){ b.hidden=!b.hidden; b.classList.remove('new') } });
-    this.term.onWriteParsed(()=>{ if(!b.hidden) b.classList.add('new') });
-  }
+  clearScreen(){ return Screens.call('uiact',this,'clearScreen',[]) }
+  _wireDown(){ return Screens.call('uiact',this,'_wireDown',[]) }
+  _isUp(){ const v=this.term.buffer.active; return v.viewportY<v.baseY }
   _onMark(s){
     this.marks.push([s,this._srvAlt?null:this.term.registerMarker(0)]);
     if(s[0]==='C') this.marksOn().catch(()=>{});
@@ -107,9 +101,10 @@ class TerminalTool {
     this.term.onWriteParsed(()=>this.history.track());
     // PERF FR-TRM-5: 맨 위에서 더 올리면 기록 보기를 연다. 잡기 단계라 xterm 이 굴리기 전의 자리를 본다.
     this.box.addEventListener('wheel',e=>{ if(e.deltaY<0) this.history.onUp() },{capture:true,passive:true});
-    this._wireDown();
+    const act=()=>{ if(this._isUp()||this.term.hasSelection()){ subs.forEach(s=>s.dispose()); this._wireDown().catch(()=>{}) } };
+    const subs=[this.term.onRender(act),this.term.onSelectionChange(act)];
     this.term.onResize(({cols,rows})=>{
-      this.history.fit();
+      if(this.history.view) this.history.fit();
       // Only the OS-focused window that owns the pane's window may send resize.
       if(!window.app||!window.app.focus.owner.resizeCheck(this.id,this._slot)) return;
       this._sendResize(cols,rows);
@@ -293,7 +288,7 @@ class TerminalTool {
    */
   sleep(){
     if(this._destroyed||this._exited) return;
-    this.history.hold();
+    this.history.hold?.();
     this._sock.pause();
     if(this._carryTimer){TIMERS.cancel(this._carryTimer);this._carryTimer=null}
     this._seq=-1; this._seqLive=false;

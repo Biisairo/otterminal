@@ -186,14 +186,14 @@ impl Marks {
     }
 
     fn open(&mut self, aid: Option<String>, n: Option<u64>, out: Option<Spot>, now: i64) {
-        let depth = self.list.iter().filter(|m| m.is_open()).count();
-        if depth >= DEPTH_MAX {
-            return;
-        }
         let start = match self.prompt.take() {
             Some((by, at)) if by == aid => at,
             _ => out,
         };
+        let depth = self.list.iter().filter(|m| m.is_open()).count();
+        if depth >= DEPTH_MAX {
+            return;
+        }
         if self.list.len() >= MARKS_MAX
             && let Some(i) = self.list.iter().position(|m| !m.is_open())
         {

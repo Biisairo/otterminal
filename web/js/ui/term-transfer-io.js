@@ -88,7 +88,7 @@ Object.assign(TermTransfer.prototype,{
   },
   _uploadWhy(r){
     const d=r&&r.data;
-    return d&&d.code?edFsReason(d):apiErrText(r,TERM_UPLOAD_WHAT);
+    return d&&d.code?edFsReason(d):apiErrText(r,t('core.term_upload_what'));
   },
   _fmtSize(b){
     if(b<1024)return b+'B';

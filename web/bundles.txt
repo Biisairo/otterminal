@@ -558,6 +558,7 @@ js/core/attn-center-view.js
 js/ui/path-suggest.js
 js/ui/term-transfer-io.js
 js/ui/term-menu.js
+js/ui/term-history-view.js
 js/core/session-resume.js
 
 [touch]

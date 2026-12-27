@@ -47,6 +47,7 @@
 | GET | `/api/tools/marks/output?id=&mark=&bytes=` | 명령 하나의 출력 글자. `mark` 를 빼면 마지막으로 끝난 명령이다. `bytes` 는 끝에서의 바이트 상한이다. `{ mark, text, cut }` 이고 `cut` 은 앞부분이 없다는 뜻이다. 표식이 없으면 **404** |
 | GET | `/api/tools/search?id=&q=&before=&regex=&case=&word=` | 서버가 남긴 터미널 기록(설정 `termHistoryLines`)에서 줄 번호 `before` 앞의 줄을 새 줄부터 찾는다. `before` 는 필수 숫자(아니면 **400**), `regex`·`case`·`word` 는 `1` 이면 켠다. `{ hits }`. 없는 도구는 **404**, 데몬이 찾지 못하면(깨진 정규식 등) **422** |
 | POST | `/api/tools/input` | `{ id, text, execute }` — bracketed paste 로 주입, `execute` 면 자동 엔터 |
+| POST | `/api/tools/clear` | `{ id }` — 터미널의 화면과 기록을 지운다. 커서가 있는 줄은 남는다. 셸이나 프로그램에 입력을 보내지 않으며, 보고 있는 모든 브라우저에 함께 적용된다. 전체 화면 프로그램이 도는 등 지울 수 없으면 **409**, 데몬이 답하지 못하면(옛 데몬 등) **502** |
 | POST | `/api/tools/message` | `{ to, from, message }` — 신뢰 봉투로 감싼다. 받는 탭에서 claude 가 돌면 입력창에 넣지 않고 전달 대기열에 두며, 그 탭의 턴이 끝나면 건넨다(`delivery: "queued"`). 사용자가 턴을 멈췄거나 mod 연결이 없으면 남겨 두고 `delivery: "held"` 로 답한다. 그 밖의 탭은 주입 + 자동 엔터다(`delivery: "pasted"`). `from` 이 비면 `unknown`. 봉투 헤더와 응답의 `from`/`to` 는 **uuid** 뿐. 본문 안의 `[OTTERMINAL-AGENT-MSG` · `[/OTTERMINAL-AGENT-MSG` 는 `[\OTTERMINAL-AGENT-MSG` · `[\/OTTERMINAL-AGENT-MSG` 로 **인용**된다 — 정확한 헤더는 서버가 만든 것 하나뿐이다 |
 
 `id`/`to`/`from` 은 tab uuid·`toolId` 만 받는다. `W?.P?.T?` 좌표 라벨은 400, 대상이

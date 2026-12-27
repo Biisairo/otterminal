@@ -178,7 +178,6 @@ const SEARCH_BAD_REGEX=t('core.search_bad_regex');
 // PERF FR-TRM-5 (위로 스크롤 받기, `web/js/ui/term-history.js`): 한 번에 받는 줄 수, 기록 보기 xterm 의 행 상한,
 // 표지를 아래로 옮기는 문턱(행), 기록 보기를 닫지 않는 수식 키.
 const TERM_HISTORY_CHUNK=1000;
-const TERM_HISTORY_END=Number.MAX_SAFE_INTEGER;
 const TERM_HISTORY_VIEW_ROWS=200000;
 const TERM_HISTORY_REANCHOR_ROWS=1000;
 const TERM_HISTORY_KEEP_KEYS=new Set(['Shift','Control','Alt','Meta','CapsLock','PageUp','PageDown']);
@@ -259,7 +258,6 @@ const TOAST_ERR_MS=8000;
 const TERM_UPLOAD_BUSY=t('core.term_upload_busy');
 const TERM_UPLOAD_OK=t('core.term_upload_ok');
 const TERM_UPLOAD_FAIL=t('core.term_upload_fail');
-const TERM_UPLOAD_WHAT=t('core.term_upload_what');
 const TERM_DOWNLOAD_BUSY=t('core.term_download_busy');
 
 // ── 터미널의 복사 (EXPLORER_TRANSFER_IGNORE_SRS 묶음 F · FR-ETR-40·41) ──

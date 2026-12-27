@@ -2,7 +2,34 @@
  * 터미널 찾기 줄의 본문 — `ToolSearch.prototype` 증강 (PERF 3.4.12.4, D-43). `search` 묶음이고 vendor addon-search 뒤에 실린다.
  * 껍데기(`tool-search.js`)의 `toggleSearch` 가 이 묶음을 실은 뒤 `_searchAttach`·`_toggleSearch` 를 부른다.
  */
+const TERM_HISTORY_END=Number.MAX_SAFE_INTEGER;
+const SEARCH_DECOR_TINT=.4;
+const SEARCH_DECOR_ACTIVE_TINT=.5;
+const SEARCH_DECOR_STEP=.05;
+const SEARCH_DECOR_CONTRAST=4.5;
+function searchTint(term,color,ratio){
+  let r=ratio;
+  while(r>SEARCH_DECOR_STEP&&contrastRatio(term.foreground,mixHex(term.background,color,r))<SEARCH_DECOR_CONTRAST) r-=SEARCH_DECOR_STEP;
+  return mixHex(term.background,color,r);
+}
+function searchDecorOf(vars,term){
+  const accent=vars['--accent'], danger=vars['--danger'];
+  return {matchBackground:searchTint(term,accent,SEARCH_DECOR_TINT),matchBorder:vars['--accent-border'],
+    activeMatchBackground:searchTint(term,danger,SEARCH_DECOR_ACTIVE_TINT),activeMatchBorder:danger};
+}
+
 Object.assign(ToolSearch.prototype, {
+  followTerminal(){
+    if(!this._searchOpen()) return;
+    const p=this.focusedTerminal();
+    if(p===this._searchOn) return;
+    this._searchOn=p;
+    this.clearAllSearchDecorations();
+    document.getElementById('search-count').textContent='';
+    document.getElementById('search-older-list').hidden=true;
+    this.researchIfOpen();
+  },
+
   _searchAttach(p){
     try{ p.search=new SearchAddon.SearchAddon(); p.term.loadAddon(p.search) }catch{ /* 애드온이 없는 판 — 찾기만 빠진다 */ }
   },
@@ -71,11 +98,11 @@ Object.assign(ToolSearch.prototype, {
     el.textContent=at?(at+'/'+r.resultCount):String(r.resultCount);
   },
 
-  // 테마를 아직 적용하지 않았으면(부팅 중) 지금의 계산 스타일로 한 번 만든다.
+  // 테마를 바꾼 뒤 첫 찾기에서 지금의 계산 스타일로 한 번 만든다.
   _searchDecorNow(){
     const cs=getComputedStyle(document.documentElement);
     const v=(k)=>cs.getPropertyValue(k).trim();
-    return searchDecorOf({'--accent':v('--accent'),'--accent-border':v('--accent-border'),'--danger':v('--danger')},TOPTS.theme);
+    return searchDecor=searchDecorOf({'--accent':v('--accent'),'--accent-border':v('--accent-border'),'--danger':v('--danger')},TOPTS.theme);
   },
 
   _searchBadRegex(q){

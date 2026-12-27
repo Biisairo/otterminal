@@ -395,30 +395,16 @@ function systemColorMode(){
 
 /**
  * FR-OPT-11-7 (FEC-33): 터미널 검색의 일치 장식. 테마가 바뀔 때만 달라지므로
- * `applyThemeObj` 가 한 번 계산해 `searchDecor` 에 둔다 — 종전에는 키 입력마다
+ * `applyThemeObj` 가 `searchDecor` 를 비우고, 그 뒤 첫 찾기가 한 번 계산해 둔다 — 종전에는 키 입력마다
  * `getComputedStyle` 을 세 번 불렀다.
  */
 var searchDecor=null;
-const SEARCH_DECOR_TINT=.4;
-const SEARCH_DECOR_ACTIVE_TINT=.5;
-const SEARCH_DECOR_STEP=.05;
-const SEARCH_DECOR_CONTRAST=4.5;
-function searchTint(term,color,ratio){
-  let r=ratio;
-  while(r>SEARCH_DECOR_STEP&&contrastRatio(term.foreground,mixHex(term.background,color,r))<SEARCH_DECOR_CONTRAST) r-=SEARCH_DECOR_STEP;
-  return mixHex(term.background,color,r);
-}
-function searchDecorOf(vars,term){
-  const accent=vars['--accent'], danger=vars['--danger'];
-  return {matchBackground:searchTint(term,accent,SEARCH_DECOR_TINT),matchBorder:vars['--accent-border'],
-    activeMatchBackground:searchTint(term,danger,SEARCH_DECOR_ACTIVE_TINT),activeMatchBorder:danger};
-}
 
 function applyThemeObj(raw){
   const theme=themeColorTheme(raw,themeColor);
   const ui=theme.ui;
   const vars=themeVarsOf(theme);
-  searchDecor=searchDecorOf(vars,theme.terminal);
+  searchDecor=null;
   const s=document.documentElement.style;
   for(const k in vars) s.setProperty(k,vars[k]);
   // FR-BTS-2: 기록 실패는 다음 부팅의 첫 페인트가 기본값이 된다는 뜻일 뿐이다.

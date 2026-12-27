@@ -109,6 +109,8 @@ const RIS: &[u8] = b"\x1bc";
 
 const RIGHT_PROMPT_GAP: &str = "  ";
 
+pub(crate) const REDRAW_LINES_MAX: u64 = 1_000;
+
 /// 도구 하나의 화면 상태다. 에뮬레이터 화면·짧은 기록과, 그 위의 줄 저장소를 함께 든다.
 pub struct Screen {
     term: Term<Quiet>,
@@ -257,8 +259,13 @@ impl Screen {
         let rows = self.size().1;
         while !bytes.is_empty() {
             let (n, stop) = self.scan.feed(bytes, rows);
-            let top = matches!(stop, Some(Stop::HistoryCleared)).then(|| self.spot_at(0, 0));
-            self.advance(&bytes[..n]);
+            let mut fed = 0;
+            let top = matches!(stop, Some(Stop::HistoryCleared)).then(|| {
+                fed = n - 1;
+                self.advance(&bytes[..fed]);
+                self.spot_at(0, 0)
+            });
+            self.advance(&bytes[fed..n]);
             bytes = &bytes[n..];
             if let Some(stop) = stop {
                 self.on_stop(stop, top);
@@ -324,6 +331,9 @@ impl Screen {
     }
 
     fn redrawn_prompt(&self, prompt: Spot, start: Spot) -> Option<Spot> {
+        if start.line.saturating_sub(prompt.line) > REDRAW_LINES_MAX {
+            return None;
+        }
         let text = self.text_between(prompt, start);
         let mut lines = (prompt.line..start.line).zip(text.split('\n').map(str::trim_start));
         let (_, first) = lines.next()?;
@@ -456,6 +466,29 @@ impl Screen {
         self.compact();
         self.settle_history();
         self.reload_options();
+    }
+
+    pub fn clear_bytes(&self) -> Option<Vec<u8>> {
+        let busy = self.term.mode().contains(TermMode::ALT_SCREEN)
+            || self.scan.region().is_some()
+            || !self.scan.in_ground()
+            || !self.scan.pending().is_empty();
+        if busy {
+            return None;
+        }
+        let g = self.term.grid();
+        let last = Column(g.columns() - 1);
+        let above = (0..g.cursor.point.line.0)
+            .rev()
+            .take_while(|l| g[Line(*l)][last].flags.contains(Flags::WRAPLINE))
+            .count();
+        let up = usize::try_from(g.cursor.point.line.0).unwrap_or(0) - above;
+        let shift = if up > 0 {
+            format!("\x1b[{up}S\x1b[{up}A")
+        } else {
+            String::new()
+        };
+        Some(format!("{shift}\x1b[3J").into_bytes())
     }
 
     fn gap_below(&self) -> usize {

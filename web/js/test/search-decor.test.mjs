@@ -5,7 +5,7 @@ import { BASE, TOOL, controllers, load } from './harness.mjs';
 
 /**
  * OPTIMIZE_REFACTOR_SRS FR-OPT-11-7 (FEC-33): 검색은 키 입력마다 계산 스타일을 읽지 않는다 —
- * 장식은 테마를 적용할 때 한 번 계산된다(`searchDecor`).
+ * 장식은 테마를 바꾼 뒤 첫 찾기에서 한 번 계산된다(`searchDecor`).
  */
 test('doSearch 세 번에 getComputedStyle 0회 — 테마가 계산해 둔 장식을 쓴다', () => {
   let reads = 0;
@@ -33,7 +33,7 @@ test('doSearch 세 번에 getComputedStyle 0회 — 테마가 계산해 둔 장�
 });
 
 test('FR-UQF-27: 모든 테마에서 일치 배경 위의 글자 대비가 4.5 이상이다', () => {
-  const ctx = load(['core/i18n.js', 'i18n/ko.js', 'core/contrast.js', 'ui/themes.js', 'core/theme-vars.js'], { globals: { TOPTS: {} }, expose: ['THEMES', 'searchDecorOf', 'contrastRatio'] });
+  const ctx = load(['core/i18n.js', 'i18n/ko.js', 'core/contrast.js', 'ui/themes.js', 'core/theme-vars.js', ...BASE, 'core/screens.js', 'core/tool-search.js', 'core/tool-search-bar.js'], { globals: { TOPTS: {} }, expose: ['THEMES', 'searchDecorOf', 'contrastRatio'] });
   let n = 0;
   for (const [name, th] of Object.entries(ctx.THEMES)) {
     const term = th.terminal;

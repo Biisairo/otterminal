@@ -18,7 +18,7 @@ const PROTO = [
   '_exitSpot:function', '_flingStop:function', '_flushSendQueue:function', 
   
   '_hideOverlay:function', '_imeBusy:function', '_imeClose:function', '_imeFlush:function',
-  '_imeGate:function', '_imeKeyInit:function', '_imePush:function', '_initTouchScroll:function', '_kbAllow:function',
+  '_imeGate:function', '_imeKeyInit:function', '_imePush:function', '_initTouchScroll:function', '_isUp:function', '_kbAllow:function',
   '_kbApply:function', '_kbSuppress:function', '_kbSuppressed:function', '_kbTextarea:function', '_loadAddons:function',
   '_lostStop:function', '_lostTickArm:function',
   '_mappedKey:function', '_markExited:function', '_onAltMode:function', '_onBeforeInput:function', 
@@ -32,7 +32,7 @@ const PROTO = [
   '_tsStart:function', '_tsTouch:function', '_tsUnfollow:function', '_tsWire:function', '_userInput:function',
   '_wheelKick:function', '_wireContextMenu:function', '_wireDown:function', '_wireIme:function', '_wireKeys:function',
   '_wireNativeSelect:function', '_wsLost:function', '_wsOpened:function', '_wsStopped:function',
-  'connect:function', 'destroy:function', 'focus:function', 'marksOn:function', 'open:function', 'openHistoryAt:function',
+  'clearScreen:function', 'connect:function', 'destroy:function', 'focus:function', 'marksOn:function', 'open:function', 'openHistoryAt:function',
   'pasteText:function', 'reconnectNow:function', 'sleep:function', 'wake:function', 'write:function', 'ws:get',
 ];
 

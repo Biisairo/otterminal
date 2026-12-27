@@ -74,6 +74,9 @@ pub trait ToolHub: Send + Sync {
     fn mark_output_tool(&self, id: &str, _mark: u64) -> Result<MarkOutput, ToolError> {
         Err(ToolError::NotFound(id.to_owned()))
     }
+    fn clear_tool(&self, id: &str) -> Result<bool, ToolError> {
+        Err(ToolError::NotFound(id.to_owned()))
+    }
     /// 줄 저장소 검색 (D-21). 일치는 새 줄부터다.
     fn search_tool(
         &self,
@@ -161,6 +164,10 @@ impl ToolHub for ReqHub {
     }
     fn mark_output_tool(&self, id: &str, mark: u64) -> Result<MarkOutput, ToolError> {
         self.hub.mark_output_tool(id, mark)
+    }
+    fn clear_tool(&self, id: &str) -> Result<bool, ToolError> {
+        self.rpc("clear", vec![("tool", Value::Str(id.to_owned()))]);
+        self.hub.clear_tool(id)
     }
     fn search_tool(
         &self,

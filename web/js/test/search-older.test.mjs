@@ -25,7 +25,7 @@ function setup({ top = 42, q = 'needle', reply = { ok: true, status: 200, data: 
       },
       apiGet: async (path) => { calls.push(path); return reply },
       apiErrText: (r) => 'err ' + r.status,
-      SEARCH_NONE: 'none', SEARCH_BAD_REGEX: 'bad', TERM_HISTORY_END: 999,
+      SEARCH_NONE: 'none', SEARCH_BAD_REGEX: 'bad',
     },
   });
   const a = controllers(ctx, new ctx.App());
@@ -81,7 +81,7 @@ test('기준점은 지금 버퍼 맨 윗줄 번호(topNo) — 출력이 흘러 �
 test('FR-UQF-21: 맨 윗줄 번호를 모르면(topNo -1) 저장소 끝까지 묻는다', async () => {
   const s = setup({ top: -1 });
   await s.a.tool.search.searchOlder();
-  assert.equal(new URL(s.calls[0], 'http://h').searchParams.get('before'), '999');
+  assert.equal(new URL(s.calls[0], 'http://h').searchParams.get('before'), String(Number.MAX_SAFE_INTEGER));
 });
 
 test('FR-UQF-31: 깨진 정규식은 묻지 않고 정규식 오류라고 적는다', async () => {

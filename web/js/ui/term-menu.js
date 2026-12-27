@@ -5,6 +5,7 @@ const TERM_MENU_FIND=t('core.term_menu_find');
 const TERM_MENU_COPY_NO=t('core.term_menu_copy_no');
 const TERM_MENU_PASTE_NO=t('core.term_menu_paste_no');
 const TERM_MENU_PASTE_DENIED=t('core.term_menu_paste_denied');
+const TERM_CLEAR_API='/api/tools/clear';
 
 Object.assign(TerminalTool.prototype, {
   /**
@@ -25,8 +26,28 @@ Object.assign(TerminalTool.prototype, {
       {id:'selectAll',label:TERM_MENU_SELECT_ALL,onClick:()=>view.selectAll()},
       {sep:true},
       {id:'find',label:TERM_MENU_FIND,onClick:()=>{if(window.app&&app.tool?.search.toggleSearch)app.tool.search.toggleSearch()}},
+      {id:'clear',label:t('term.menu_clear'),onClick:()=>this.clearScreen()},
       {id:'newTab',label:TAB_MENU_NEW,onClick:()=>{if(window.app&&app.layout?.tabOps.addTabFocused)app.layout.tabOps.addTabFocused()}},
     ],{at,cls:'term-menu'});
+  },
+
+  osc52TooBig(){ Toast.show(t('term.osc52_too_big'),'err',TOAST_ERR_MS) },
+
+  async clearScreen(){
+    if(!this.term||this._exited) return;
+    const r=await apiPost(TERM_CLEAR_API,{id:this.id});
+    if(!r.ok){ Toast.show(t(r.status===409?'term.clear_busy':'term.clear_fail'),'err',TOAST_ERR_MS); return }
+    if(this.history.view) this.history.close();
+    this.focus();
+  },
+
+  _wireDown(){
+    const b=UIKit.button({icon:'arrow-down',title:t('term.to_bottom'),cls:'tp-down',onClick:()=>{ this.term.scrollToBottom(); this.focus() }});
+    b.hidden=!this._isUp();
+    b.addEventListener('mousedown',e=>e.preventDefault());
+    this.el.appendChild(b);
+    this.term.onRender(()=>{ if(b.hidden===this._isUp()){ b.hidden=!b.hidden; b.classList.remove('new') } });
+    this.term.onWriteParsed(()=>{ if(!b.hidden) b.classList.add('new') });
   },
 
   _openLink(uri){

@@ -47,6 +47,7 @@
 | 목록 패널 접기/펼치기 | `Ctrl+Shift+E` |
 | 이전 명령으로 | `Ctrl+Shift+PageUp` |
 | 다음 명령으로 | `Ctrl+Shift+PageDown` |
+| 터미널 화면 지우기 | 없음 (설정에서 정합니다) |
 | 내부 새로고침 | `Ctrl+Shift+K` |
 | 단축키 목록 | `Ctrl+Shift+/` |
 | 명령 팔레트 열기 | `Ctrl+Shift+P` / `Cmd+Shift+P` |
