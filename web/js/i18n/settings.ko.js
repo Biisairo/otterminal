@@ -6,6 +6,9 @@
  */
 I18N.register('ko', {
   // ── acl ──
+  'acl.bad_entry': '허용 목록 {n}번째 줄을 고치세요: {value} — IP, 대역(192.168.0.0/24), 이름 가운데 하나여야 합니다.',
+  'acl.bad_host': '도메인 {n}번째 줄을 고치세요: {value} — 이름만 적습니다. IP·대역은 아래 허용 목록에 적으세요.',
+  'acl.bad_host_wildcard': '도메인 {n}번째 줄을 고치세요: {value} — * 와 ? 는 쓸 수 없습니다. 이 컴퓨터가 불리는 이름을 그대로 적으세요.',
   'acl.lockout_p1a': '이 목록은 지금 접속 중인 주소 ',
   'acl.lockout_p1b': ' 를 허용하지 않습니다.',
   'acl.lockout_p2a': '저장하면 ',
@@ -57,6 +60,9 @@ I18N.register('ko', {
   'settings.layout_cleared': '지웠습니다',
   'settings.layout_failed': '저장소를 쓸 수 없습니다',
   'settings.search_empty': '맞는 설정이 없습니다',
+  'settings.search_reading': '{name} · 읽는 중…',
+  'settings.unsaved': '저장하지 않은 수정이 있습니다',
+  'settings.notify_denied': '브라우저가 이 주소의 알림을 차단했습니다. 주소창 왼쪽의 사이트 설정에서 알림을 허용한 뒤 다시 켜세요.',
   'settings.modified': '수정됨',
   'settings.reset_default': '기본값으로',
   'html.profile_fp_copied': '복사했습니다',
@@ -71,7 +77,14 @@ I18N.register('ko', {
   'srv.src_default': '기본값',
   'srv.read_fail': '서버 바인드를 읽지 못했습니다',
   'srv.confirm_move': '서버를 포트 {port}{으로로} 옮깁니다. 이 화면은 새 주소로 다시 열리고, 옛 포트는 30초 뒤 닫힙니다.',
-  'srv.confirm_expose': 'expose 를 바꿉니다. 같은 포트를 잠깐 닫았다 다시 엽니다.',
+  'srv.confirm_expose_off': 'expose 를 끕니다. 같은 망에서 맺은 연결을 바로 끊습니다.',
+  'srv.confirm_expose_open': 'expose 를 켭니다. 인증이 없으므로 같은 망의 누구나 이 컴퓨터의 셸을 얻습니다. 지금 허용 목록이 꺼져 있습니다.',
+  'srv.confirm_expose_acl': 'expose 를 켭니다. 인증이 없으므로 허용 목록에 있는 주소는 누구나 이 컴퓨터의 셸을 얻습니다. 지금 허용 목록이 켜져 있습니다.',
+  'srv.open_access': '허용 목록 열기',
+  'srv.open_access_tip': '바꾸지 않고 접근 탭으로 갑니다',
+  'srv.exposed_open': '저장했습니다. 인증이 없습니다 — 같은 망의 누구나 셸을 얻습니다. 접근 탭에서 허용 목록을 켜세요.',
+  'srv.exposed_acl': '저장했습니다. 허용 목록에 있는 주소에서만 들어올 수 있습니다.',
+  'srv.port_bad': '포트는 {min}~{max} 의 정수로 적으세요.',
   'srv.apply': '적용',
   'srv.apply_tip': '바인드를 바꿉니다',
   'srv.cancel_tip': '바꾸지 않고 닫습니다',
@@ -231,6 +244,7 @@ I18N.register('ko', {
   'edge.inv_fail': '초대를 만들지 못했습니다',
   'edge.inv_none': '없음',
   'edge.edges_none': '간선 없음',
+  'edge.port_closed': '노드 포트가 꺼져 있어 초대를 만들 수 없습니다. 노드 포트를 켜고 저장한 뒤 다시 만드세요.',
   'edge.port_error': '열지 못함: {error}',
   'edge.port_label': '포트',
   'edge.port_off': '꺼짐',
@@ -266,6 +280,11 @@ I18N.register('ko', {
 
   // ── sbx ──
   'sbx.config_read_fail': '샌드박스 설정을 읽지 못했습니다',
+  'sbx.image_needed': '포트를 쓰려면 dev 이미지를 먼저 적으세요.',
+  'sbx.port_bad': '포트를 고치세요: {port} — 1~65535 의 숫자나 5173-5180 같은 범위여야 합니다.',
+  'sbx.mount_host_needed': '기본 마운트 {n}번째 줄에 호스트 경로를 적으세요.',
+  'sbx.mount_cont_needed': '기본 마운트 {n}번째 줄에 컨테이너 경로를 적으세요.',
+  'sbx.mount_cont_abs': '기본 마운트 {n}번째 줄의 컨테이너 경로는 / 로 시작해야 합니다.',
   'sbx.mount_ro': '읽기 전용으로 붙입니다',
   'sbx.mount_scratch': '격리 창에도 붙입니다 — 켜면 그 창은 격리 경계가 아니게 됩니다',
   // ── theme ──

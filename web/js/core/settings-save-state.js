@@ -50,6 +50,7 @@ class SettingsSaveState extends Controller {
       b.disabled=!on;
       b.classList.toggle('ui-btn-primary',on);
     }
+    this.app.settings.view?.paintDirty(tab=>this.app.settings._unsaved(tab));
   }
 
   /** FR-UXF-72: 패널 안의 입력·바꿈·클릭 뒤에 다시 판정한다. */

@@ -15,8 +15,7 @@ use otter_webserver_hub::{CommandBroker, CommandHub};
 use super::fakes::*;
 use super::support::*;
 use crate::sandbox_api::{
-    SANDBOX_ONLY_DEFAULT_HEADER, config_json, sandbox_start_answer, write_sandbox_runtime,
-    write_sandbox_start,
+    SANDBOX_ONLY_DEFAULT_HEADER, sandbox_start_answer, write_sandbox_runtime, write_sandbox_start,
 };
 use crate::settings_etag::settings_tag;
 use crate::{Deps, Server};
@@ -288,9 +287,9 @@ async fn config_read_and_write() {
     assert_eq!(g.status, 200);
     assert_eq!(
         g.body.trim(),
-        r#"{"mounts":[{"Host":"/h","Container":"/c","ReadOnly":true,"Scratch":false}],"dev":{"image":"node:22"}}"#
+        r#"{"mounts":[{"host":"/h","container":"/c","readonly":true}],"dev":{"image":"node:22"}}"#
     );
-    let tag = settings_tag(&config_json(&cfg));
+    let tag = settings_tag(&cfg.wire());
     assert_eq!(g.header("ETag"), tag);
 
     // 낡은 지문은 409 다.

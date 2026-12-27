@@ -6,8 +6,7 @@ use std::sync::Mutex;
 use http::StatusCode;
 use otter_shared_httpresp::Response;
 use otter_shared_sandbox::{
-    self as sandbox, DevConfig, ExecFn, Mount, ProfileInfo, RUNTIME_MISSING, RUNTIME_OK,
-    RuntimeStatus,
+    self as sandbox, ExecFn, ProfileInfo, RUNTIME_MISSING, RUNTIME_OK, RuntimeStatus,
 };
 use otter_webserver_action::{self as action, Answer};
 use otter_webserver_apierr as apierr;
@@ -24,44 +23,6 @@ pub(crate) const SANDBOX_ONLY_DEFAULT_HEADER: &str = "X-Sandbox-Only-Default";
 
 const SANDBOX_UNREADY_MSG: &str =
     "샌드박스를 쓸 수 없습니다 — 컨테이너 런타임(docker)을 확인하세요";
-
-/// Go `sandbox.Mount` 의 JSON — 태그가 없어 필드 이름 그대로다.
-#[derive(Serialize)]
-struct MountJson<'a> {
-    #[serde(rename = "Host")]
-    host: &'a str,
-    #[serde(rename = "Container")]
-    container: &'a str,
-    #[serde(rename = "ReadOnly")]
-    read_only: bool,
-    #[serde(rename = "Scratch")]
-    scratch: bool,
-}
-
-/// Go `sandbox.Config` 의 JSON (`mounts,omitempty`·`dev,omitempty`).
-#[derive(Serialize)]
-pub(crate) struct ConfigJson<'a> {
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    mounts: Vec<MountJson<'a>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    dev: Option<&'a DevConfig>,
-}
-
-pub(crate) fn config_json(c: &sandbox::Config) -> ConfigJson<'_> {
-    ConfigJson {
-        mounts: c.mounts.iter().map(mount_json).collect(),
-        dev: c.dev.as_ref(),
-    }
-}
-
-fn mount_json(m: &Mount) -> MountJson<'_> {
-    MountJson {
-        host: &m.host,
-        container: &m.container,
-        read_only: m.read_only,
-        scratch: m.scratch,
-    }
-}
 
 /// 상태 응답 — `RuntimeStatus` 의 필드에 시작의 답과 뜻을 얹는다 (K-i).
 #[derive(Serialize)]
@@ -231,7 +192,7 @@ impl Server {
         };
         match off_thread(move || sb.config()).await {
             Some(Ok(cfg)) => {
-                let j = config_json(&cfg);
+                let j = cfg.wire();
                 with_header(write_json(&j), "ETag", &settings_tag(&j))
             }
             Some(Err(e)) => fail(
@@ -299,7 +260,7 @@ impl Server {
             return String::new();
         };
         match off_thread(move || sb.config()).await {
-            Some(Ok(cfg)) => settings_tag(&config_json(&cfg)),
+            Some(Ok(cfg)) => settings_tag(&cfg.wire()),
             _ => String::new(),
         }
     }

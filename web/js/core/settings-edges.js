@@ -12,6 +12,8 @@
  * 것이고(REFACTOR3_FE_APPCTL_SRS 9a), 그것이 부르는 `_edgesPaint`·`_egNodePaint`·`_egNodeCollect` 는 `settings.section('edges')` 로 부른다.
  */
 
+const EDGE_PORT_CLOSED='edge_port_closed';
+
 class EdgesSection extends SettingsSection {
   constructor(app){ super(app,'edges') }
 
@@ -207,6 +209,7 @@ class EdgesSection extends SettingsSection {
         if(this.app._edges) this.app._edges.invite={expires:r.data.expires};
         this._egInvitePaint();
       }
+      if(!r.ok&&r.headers&&r.headers.get('X-Error-Code')===EDGE_PORT_CLOSED) return settingsRefuse(t('edge.port_closed'));
       return r;
     }));
     this.listen(document.getElementById('eg-inv-copy'),'click',async()=>{

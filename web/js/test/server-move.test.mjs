@@ -88,14 +88,19 @@ test('server_moving: 맡기지 못해도 새 주소로 간다 — 설정만 옛 
 
 function el() {
   const h = {};
+  const attrs = {};
   return {
-    value: '', textContent: '', hidden: false, checked: false, disabled: false,
+    value: '', textContent: '', hidden: false, checked: false, disabled: false, min: '1024', max: '65535', attrs,
+    classList: { toggle() {} },
+    setAttribute: (k, v) => { attrs[k] = v },
+    removeAttribute: (k) => { delete attrs[k] },
     addEventListener: (type, fn) => { h[type] = fn },
     fire: (type, e) => h[type](e),
   };
 }
 
 function setupPanel({ confirm = true } = {}) {
+  const asked = [];
   const ids = ['srv-now', 'srv-source', 'srv-port', 'srv-expose', 'srv-status', 'srv-apply', 'srv-local'];
   const dom = Object.fromEntries(ids.map((id) => [id, el()]));
   const calls = [];
@@ -115,7 +120,7 @@ function setupPanel({ confirm = true } = {}) {
       statusRun: async (_el, msgs, fn) => { const r = await fn(); _el.textContent = r && r.ok ? (msgs.ok || '') : 'FAIL:' + msgs.fail; return !!(r && r.ok) },
       apiGet: async (p) => reply('GET', p),
       apiPost: async (p, b) => reply('POST', p, b),
-      UIKit: { ask: async () => confirm },
+      UIKit: { ask: async (o) => { asked.push(o); return confirm } },
     },
   });
   // REFACTOR3_FE_SETTINGS_SRS 8c: 패널은 `ServerSection` 이다. 이사(`_onServerMoving`)는 설정 창을 열지 않아도 가야 하므로
@@ -123,9 +128,10 @@ function setupPanel({ confirm = true } = {}) {
   const app = new ctx.App();
   app.settings = Object.create(ctx.SettingsController.prototype);
   app.settings._serverMoveTo = (port) => moved.push(port);
+  app.settings.saveState = { _saveBtnsPaint() {} };
   const srv = new ctx.ServerSection(app);
   srv.init();
-  return { srv, settings: app.settings, dom, calls, replies, moved };
+  return { srv, settings: app.settings, dom, calls, replies, moved, asked };
 }
 
 const bindView = (o) => ({ host: '127.0.0.1', port: '58146', expose: false, url: 'http://127.0.0.1:58146', local: true, source: { host: 'default', port: 'file' }, ...o });
@@ -138,6 +144,9 @@ test('Server 구역은 지금 바인드와 출처를 보이고 입력 칸을 채
   assert.match(dom['srv-source'].textContent, /srv\.src_file/);
   assert.equal(dom['srv-port'].value, '58146');
   assert.equal(dom['srv-expose'].checked, false);
+  assert.equal(dom['srv-apply'].disabled, true);
+  dom['srv-port'].value = '9100';
+  srv._srvApplyPaint();
   assert.equal(dom['srv-apply'].disabled, false);
 });
 
@@ -181,6 +190,44 @@ test('적용: 확인에서 물리면 보내지 않는다. 바뀐 것이 없어�
   dom['srv-port'].value = '9100';
   await dom['srv-apply'].fire('click');
   assert.equal(calls.length, n);
+});
+
+test('FR-UQF-135: 비었거나 범위 밖이거나 정수가 아닌 포트는 묻지도 보내지도 않는다', async () => {
+  const { srv, dom, calls, replies, asked } = setupPanel();
+  replies['GET /api/server/bind'] = { ok: true, status: 200, data: bindView() };
+  await srv._loadServerPanel();
+  const n = calls.length;
+  for (const bad of ['', '0', '-1', '1023', '65536', '1500.5']) {
+    dom['srv-port'].value = bad;
+    await dom['srv-apply'].fire('click');
+    assert.equal(dom['srv-port'].attrs['aria-invalid'], 'true', bad);
+  }
+  assert.equal(asked.length, 0);
+  assert.equal(calls.length, n);
+  for (const good of ['1024', '65535']) {
+    dom['srv-port'].value = good;
+    await dom['srv-apply'].fire('click');
+    assert.deepEqual(plain(calls.at(-1)), ['POST', '/api/server/bind', { port: Number(good) }]);
+  }
+});
+
+test('FR-UQF-137: expose 를 켤 때만 위험과 허용 목록 상태를 묻는다', async () => {
+  const { srv, dom, replies, asked } = setupPanel({ confirm: false });
+  replies['GET /api/server/bind'] = { ok: true, status: 200, data: bindView() };
+  await srv._loadServerPanel();
+  dom['srv-expose'].checked = true;
+  await dom['srv-apply'].fire('click');
+  assert.match(asked.at(-1).msg, /confirm_expose_open/);
+  assert.equal(asked.at(-1).actions.length, 3);
+  replies['GET /api/access'] = { ok: true, status: 200, data: { enabled: true } };
+  await dom['srv-apply'].fire('click');
+  assert.match(asked.at(-1).msg, /confirm_expose_acl/);
+  assert.equal(asked.at(-1).actions.length, 2);
+  replies['GET /api/server/bind'] = { ok: true, status: 200, data: bindView({ expose: true }) };
+  await srv._loadServerPanel();
+  dom['srv-expose'].checked = false;
+  await dom['srv-apply'].fire('click');
+  assert.match(asked.at(-1).msg, /confirm_expose_off/);
 });
 
 test('server_moving 은 한 번만 이사한다', () => {

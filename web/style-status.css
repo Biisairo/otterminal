@@ -299,6 +299,7 @@ body.mobile .ds-range input[type=range]{height:var(--touch-min)}
 .fnt-ctl{display:flex;align-items:center;gap:var(--sp-3);flex:0 1 auto;min-width:0}
 .fnt-input{width:200px}
 .fnt-input.fnt-bad{border-color:var(--danger)}
+#modal input.set-bad{border-color:var(--danger)}
 .fnt-preview{margin-top:var(--sp-2);padding:var(--sp-2) var(--sp-4);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fnt-pop{position:fixed;z-index:var(--z-popover);max-height:240px;overflow-y:auto;padding:var(--sp-2) 0;
   background:var(--sidebar-bg);border:1px solid var(--border);border-radius:var(--radius-sm)}

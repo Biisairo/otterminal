@@ -5,6 +5,9 @@
  */
 I18N.register('en', {
   // ── acl ──
+  'acl.bad_entry': 'Fix line {n} of the allowlist: {value} — it must be an IP, a range (192.168.0.0/24) or a host name.',
+  'acl.bad_host': 'Fix line {n} of the host names: {value} — enter a name only. Put IPs and ranges in the allowlist below.',
+  'acl.bad_host_wildcard': 'Fix line {n} of the host names: {value} — * and ? are not allowed. Enter the exact name this computer is called by.',
   'acl.lockout_p1a': 'This list does not allow the address you are connecting from, ',
   'acl.lockout_p1b': '.',
   'acl.lockout_p2a': 'If you save, ',
@@ -56,6 +59,9 @@ I18N.register('en', {
   'settings.layout_cleared': 'Cleared',
   'settings.layout_failed': 'Storage is not available',
   'settings.search_empty': 'No matching settings',
+  'settings.search_reading': '{name} · Reading…',
+  'settings.unsaved': 'Has unsaved changes',
+  'settings.notify_denied': 'The browser blocks notifications for this address. Allow notifications in the site settings next to the address bar, then turn this on again.',
   'settings.modified': 'Modified',
   'settings.reset_default': 'Reset to default',
   'html.profile_fp_copied': 'Copied',
@@ -70,7 +76,14 @@ I18N.register('en', {
   'srv.src_default': 'default',
   'srv.read_fail': 'Could not read the server bind',
   'srv.confirm_move': 'Move the server to port {port}. This page reopens at the new address, and the old port closes after 30 seconds.',
-  'srv.confirm_expose': 'Change expose. The same port closes briefly and reopens.',
+  'srv.confirm_expose_off': 'Turn expose off. Connections from the same network are cut at once.',
+  'srv.confirm_expose_open': 'Turn expose on. There is no authentication, so anyone on the same network gets a shell on this computer. The allowlist is off now.',
+  'srv.confirm_expose_acl': 'Turn expose on. There is no authentication, so anyone at an allowlisted address gets a shell on this computer. The allowlist is on now.',
+  'srv.open_access': 'Open the allowlist',
+  'srv.open_access_tip': 'Go to the Access tab without changing anything',
+  'srv.exposed_open': 'Saved. There is no authentication — anyone on the same network gets a shell. Turn on the allowlist in the Access tab.',
+  'srv.exposed_acl': 'Saved. Only allowlisted addresses can connect.',
+  'srv.port_bad': 'Enter the port as a whole number from {min} to {max}.',
   'srv.apply': 'Apply',
   'srv.apply_tip': 'Change the bind',
   'srv.cancel_tip': 'Close without changing',
@@ -230,6 +243,7 @@ I18N.register('en', {
   'edge.inv_fail': 'Could not create an invite',
   'edge.inv_none': 'None',
   'edge.edges_none': 'No edges',
+  'edge.port_closed': 'The node port is off, so no invite can be made. Turn the node port on, save, then try again.',
   'edge.port_error': 'Could not open: {error}',
   'edge.port_label': 'Port',
   'edge.port_off': 'Off',
@@ -266,6 +280,11 @@ I18N.register('en', {
 
   // ── sbx ──
   'sbx.config_read_fail': 'Could not read the sandbox settings',
+  'sbx.image_needed': 'Enter a dev image first to use ports.',
+  'sbx.port_bad': 'Fix the port: {port} — it must be a number from 1 to 65535 or a range such as 5173-5180.',
+  'sbx.mount_host_needed': 'Enter the host path on mount line {n}.',
+  'sbx.mount_cont_needed': 'Enter the container path on mount line {n}.',
+  'sbx.mount_cont_abs': 'The container path on mount line {n} must start with /.',
   'sbx.mount_ro': 'Attach read-only',
   'sbx.mount_scratch': 'Attach in isolated windows too — when on, that window is no longer an isolation boundary',
   // ── theme ──

@@ -61,6 +61,7 @@
 .modal-tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--border);padding:0 var(--sp-5)}
 .mtab{border-bottom:2px solid transparent;font-size:var(--fs-md);flex:0 0 auto}
 .mtab:hover{color:var(--text)}
+.mtab-dirty::before{content:"";display:inline-block;flex:none;width:6px;height:6px;margin-right:var(--sp-3);border-radius:50%;background:var(--accent)}
 .mtab.active{color:var(--accent-text);border-bottom-color:var(--accent)}
 .modal-search{display:block;flex:0 0 auto;margin:var(--sp-4) var(--sp-6);width:auto}
 /* SETTINGS_TAB_ORDER_SRS FR-STO-3: 묶음 이름은 아래 세로 목록에서만 보인다. */
@@ -374,6 +375,7 @@ body.mobile .tp-ov-acts .ui-btn{padding:0 var(--sp-6)}
 /* Hide connection-lost overlay behind the dimmed overlay */
 .pn-dimmed .tp-overlay{display:none !important}
 #modal .sts-miss{display:none}
+#modal .sts-wait :is(.ds-row,.set-row)>:not(:first-child){visibility:hidden}
 .sts-head{display:none}
 #modal[data-search] .sts-head{display:block;margin:var(--sp-6) 0 var(--sp-3);font-size:var(--fs-sm);font-weight:600;color:var(--text-muted)}
 #modal .sts-empty[hidden]{display:none}

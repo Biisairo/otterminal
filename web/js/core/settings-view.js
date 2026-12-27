@@ -30,6 +30,14 @@ class SettingsView {
     }
   }
 
+  paintDirty(unsaved){
+    for(const tab of this.tabs()){
+      const on=unsaved(tab.dataset.tab);
+      tab.classList.toggle('mtab-dirty',on);
+      if(on) tab.setAttribute('aria-description',t('settings.unsaved')); else tab.removeAttribute('aria-description');
+    }
+  }
+
   current(){
     const tab=this.box.querySelector('.mtab.active');
     return tab?tab.dataset.tab:null;

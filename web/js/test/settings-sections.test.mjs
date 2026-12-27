@@ -625,7 +625,7 @@ test('TC-FES-4: 보일 때는 theme → shortcuts → presets → display → �
   c.paint = () => log.push('paint');
   c._labelSettingsRows = () => log.push('label');
   for (const tab of ['code', 'profile', 'claude', 'display', 'presets', 'shortcuts', 'theme', 'sandbox']) {
-    c.start({ tab, init() {}, onOpen: () => log.push(tab), onTab: () => log.push('tab:' + tab) });
+    c.start({ tab, init() {}, onOpen: () => log.push(tab), onTab: () => log.push('tab:' + tab), dirty: () => false });
   }
   c.onWake();
   assert.deepEqual(log, ['theme', 'shortcuts', 'presets', 'display', 'paint', 'label', 'claude', 'profile']);

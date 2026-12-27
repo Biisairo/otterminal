@@ -318,7 +318,7 @@ I18N.register('en', {
   'err.path_must_be_absolute': 'The path must be absolute.',
   'err.sandbox_unavailable': 'The sandbox runtime is unavailable — check that the container runtime (docker) is installed and running.',
   'err.save_failed': 'Could not save.',
-  'err.stale_revision': 'The revision you hold is behind the server\'s current one.',
+  'err.stale_revision': 'It was changed elsewhere first, so nothing was saved. Reload, then edit again.',
   'err.streaming_unsupported': 'Streaming is not available on this connection.',
   'err.tool_cwd_missing': 'The working directory does not exist or is not a directory — give an absolute path to an existing directory.',
   'err.tool_not_found': 'That tool does not exist — it was closed or belongs to another instance.',

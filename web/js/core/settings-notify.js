@@ -12,12 +12,16 @@ class NotifySection extends SettingsSection {
     const app=this.app;
     const dt=document.getElementById('attn-desktop');
     if(dt){
-      dt.checked=app.attnDesktop;
       this.listen(dt,'change',()=>{
+        if(dt.checked&&this._desktopDenied()){ this._paintDesktop(); return }
         if(dt.checked&&typeof Notification!=='undefined'&&Notification.permission==='default'){
-          Notification.requestPermission().then(p=>{if(p!=='granted'){dt.checked=false;app.attnDesktop=false}});
+          Notification.requestPermission().then(p=>{
+            if(p!=='granted') app.attnDesktop=false;
+            this._paintDesktop();
+          });
         }
         app.attnDesktop=dt.checked;
+        this._paintDesktop();
       });
     }
     // TLS-1: 동작할 수 없는 환경이면 **끄고 사유를 말한다.**
@@ -36,6 +40,27 @@ class NotifySection extends SettingsSection {
     this.bindRows([{key:'cmdAlarmSec',id:'ds-cmdalarm',kind:'number',guard:true}]);
     this.paint();
     this._initUpdateCheck();
+  }
+
+  onTab(){ this._paintDesktop() }
+
+  paint(){
+    super.paint();
+    this._paintDesktop();
+  }
+
+  _desktopDenied(){
+    return !this.app.attnDesktopBlocked&&typeof Notification!=='undefined'&&Notification.permission==='denied';
+  }
+
+  _paintDesktop(){
+    const dt=document.getElementById('attn-desktop'), why=document.getElementById('attn-denied');
+    if(!dt) return;
+    const denied=this._desktopDenied();
+    dt.checked=this.app.attnDesktop&&!denied&&!this.app.attnDesktopBlocked;
+    if(!why) return;
+    why.hidden=!denied;
+    why.textContent=denied?t('settings.notify_denied'):'';
   }
 
   _mountCmdAlarm(sound){

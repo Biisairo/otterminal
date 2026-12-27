@@ -9,6 +9,20 @@
  * REFACTOR3_FE_SETTINGS_SRS 8c: 방송을 받는 `_onSandboxChanged`(옛 `settings-live.js`)도 이 섹션에 있다. App 의
  * 방송 등록부와 저장 단추 판정이 `settings.section('sandbox')` 로 `_onSandboxChanged`·`_sbxCollect` 를 부른다.
  */
+const SBX_PORT_MAX=65535;
+
+function sbxPortNumber(s){
+  const n=/^\d+$/.test(s)?Number(s):0;
+  return n>=1&&n<=SBX_PORT_MAX?n:0;
+}
+
+function sbxPortValid(s){
+  const [from,to,...rest]=s.split('-');
+  if(rest.length) return false;
+  if(to===undefined) return !!sbxPortNumber(from);
+  return !!sbxPortNumber(from)&&!!sbxPortNumber(to)&&sbxPortNumber(from)<=sbxPortNumber(to);
+}
+
 class SandboxSection extends SettingsSection {
   constructor(app){ super(app,'sandbox') }
 
@@ -47,14 +61,31 @@ class SandboxSection extends SettingsSection {
       mounts.push({host,container,readonly:ro.checked,scratch:sc.checked});
     }
     const image=document.getElementById('sbx-image').value.trim();
-    const portsRaw=document.getElementById('sbx-ports').value.trim();
+    const ports=this._sbxPorts();
     const cfg={};
     if(mounts.length) cfg.mounts=mounts;
-    if(image){
-      const ports=portsRaw?portsRaw.split(',').map(s=>s.trim()).filter(Boolean):[];
-      cfg.dev=ports.length?{image,ports}:{image};
-    }
+    if(image||ports.length) cfg.dev=ports.length?{image,ports}:{image};
     return cfg;
+  }
+
+  _sbxPorts(){
+    return document.getElementById('sbx-ports').value.split(',').map(s=>s.trim()).filter(Boolean);
+  }
+
+  _sbxRefusal(){
+    const image=document.getElementById('sbx-image'), portsEl=document.getElementById('sbx-ports');
+    const ports=this._sbxPorts(), bad=ports.find(p=>!sbxPortValid(p));
+    const found=[];
+    const mark=(el,why)=>{ settingsBad(el,!!why); if(why) found.push(why) };
+    mark(image,ports.length&&!image.value.trim()?t('sbx.image_needed'):'');
+    mark(portsEl,bad!==undefined?t('sbx.port_bad',{port:bad}):'');
+    [...document.querySelectorAll('#sbx-mounts .sbx-mount')].forEach((row,i)=>{
+      const host=row.querySelector('.sbx-host'), cont=row.querySelector('.sbx-cont');
+      const h=host.value.trim(), c=cont.value.trim(), n=i+1;
+      mark(host,!h&&c?t('sbx.mount_host_needed',{n}):'');
+      mark(cont,h&&!c?t('sbx.mount_cont_needed',{n}):(c&&!c.startsWith('/')?t('sbx.mount_cont_abs',{n}):''));
+    });
+    return found[0]||'';
   }
 
   async _loadSandboxPanel(){
@@ -86,6 +117,8 @@ class SandboxSection extends SettingsSection {
       await statusRun(document.getElementById('sbx-status'),
         {pending:t('core.saving'),ok:t('core.saved'),fail:t('core.save_fail')},
         async()=>{
+          const refused=this._sbxRefusal();
+          if(refused) return settingsRefuse(refused);
           // UX_BATCH12 FR-LIV-5: 읽을 때의 지문을 싣는다. 낡았으면 409 이고 저장하지 않는다.
           const cfg=this._sbxCollect();
           const r=await apiPut('/api/sandbox/config',cfg,this.app.settings.live._liveOpts('sandbox'));
