@@ -112,6 +112,7 @@ use std::time::Instant;
 use otter_webserver_domain_wsentry as wsentry;
 use otter_webserver_hub::{AttnTracker, CommandBroker, CommandHub, FocusRegistry, ReplySeats};
 use otter_webserver_seam_toolaccess::{ToolReader, WorkspaceReader};
+use tokio_util::sync::CancellationToken;
 
 pub use access::DEFAULT_ACCESS_REFRESH;
 pub use agent_records::RecordSink;
@@ -251,6 +252,7 @@ pub struct Server {
     pub(crate) sandbox_reap: Arc<sandbox_api::ReapFlight>,
     me: Weak<Server>,
     pub(crate) started: Instant,
+    pub(crate) closing: CancellationToken,
     /// workspace.json 최상위의 두 목록(git.pinned[]·editors.list[])이다 (EDITOR_TAB_SRS
     /// FR-EDT-116). `/api/editors/*` 와 `/api/fs/*` 의 루트 가드가 읽는다 (FR-EDT-113).
     pub entries: Arc<wsentry::Store>,
@@ -401,6 +403,7 @@ impl Server {
             sandbox_reap: Arc::default(),
             me,
             started: Instant::now(),
+            closing: CancellationToken::new(),
             entries,
             limits,
             fs: FsState {

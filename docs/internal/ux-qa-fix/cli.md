@@ -6,8 +6,8 @@
 | 요구사항 | 발견 | 심각도 | 없애야 할 현상 | 해야 할 동작 | 시험 | 상태 |
 |---|---|---|---|---|---|---|
 | FR-UQF-249 | F-cli-02 | S2 | detach --run --cwd 가 없는 폴더·상대 경로를 받으면 조용히 홈에서 명령을 돌린다 | headless 종단도 400 으로 거절하고, CLI 가 상대 경로를 절대 경로로 바꾼다 | Rust `httpapi` `a_headless_tool_needs_an_existing_absolute_folder`, `runtimebin` `detach_*`(상대 경로·거절 문구) | 완료 |
-| FR-UQF-250 | F-terminal-11 (+F-a11y-conn-01, F-layout-17) | S2 | 서버를 정상 종료하거나 다시 시작하는 동안 연결됨 으로 보이고 친 글자가 사라진다 | 종료를 시작할 때 채널 WebSocket 을 먼저 닫는다. 컨테이너 정리는 그 뒤에 한다 | | 대기 |
-| FR-UQF-251 | F-cli-01 | S3 | `otterctl msg` 가 에이전트 없는 셸 탭에 가면 본문이 명령으로 실행된다 | 전경 프로세스가 셸이면 거절하고 send-input 을 안내한다 | Rust `httpapi` `message_to_a_bare_shell_is_refused`, `toolhub` `prompt_needs_a_shell_in_the_foreground`, `daemon-ipc` `shell_probe_real_shell`(실제 셸), `toolclient` `at_prompt_reads_the_probe` | 완료 |
+| FR-UQF-250 | F-terminal-11 (+F-a11y-conn-01, F-layout-17) | S2 | 서버를 정상 종료하거나 다시 시작하는 동안 연결됨 으로 보이고 친 글자가 사라진다 | 종료를 시작할 때 채널 WebSocket 을 먼저 닫는다. 컨테이너 정리는 그 뒤에 한다 | e2e `uxqa-cli`(느린 가짜 docker 로 서버를 다시 띄운다), Rust `httpapi` `stopping_the_server_closes_open_channels_at_once` | 완료 |
+| FR-UQF-251 | F-cli-01 | S3 | `otterctl msg` 가 에이전트 없는 셸 탭에 가면 본문이 명령으로 실행된다 | 전경 프로세스가 셸이면 거절하고 send-input 을 안내한다 | e2e `uxqa-cli`(셸 안에서 띄운 bash), Rust `httpapi` `message_to_a_bare_shell_is_refused`, `toolhub` `prompt_needs_a_shell_in_the_foreground`, `daemon-ipc` `shell_probe_real_shell`(실제 셸), `toolclient` `at_prompt_reads_the_probe` | 완료 |
 | FR-UQF-252 | F-cli-03 | S3 | list-workspace·who-am-i 의 현재 포커스(▶, focused)가 언제나 비어 있다 | 포커스를 브라우저 채널로 따로 보고받거나, ▶·focused 를 출력과 문서에서 뺀다 | | 대기 |
 | FR-UQF-253 | F-cli-04 | S3 | 없는 대상을 줘도 성공(exit 0)으로 끝나는 명령이 있다 | 생성·그룹·복귀 명령도 otterctl_post_result 로 보내고 브라우저가 결과를 돌려준다 | | 대기 |
 | FR-UQF-254 | F-cli-06 | S3 | edit 는 열린 브라우저가 없어도 성공으로 끝나고, 사람에게 날것 JSON 을 보인다 | otterctl_delivery 로 판정하고 성공이면 한 줄로 알린다 | | 대기 |
@@ -30,4 +30,5 @@
 | 요구사항 | 이전 동작 | 새 동작 | 이유 |
 |---|---|---|---|
 | FR-UQF-249 | `detach --run --cwd` 가 없는 폴더·상대 경로를 받으면 홈에서 명령을 돌렸다. 거절은 서버 본문의 JSON 이었다 | CLI 가 부른 폴더 기준의 절대 경로로 바꾼다. `POST /api/tools/headless` 는 절대 경로인 폴더가 아니면 400 `tool_cwd_missing` 이고 돌리지 않는다. `--cwd` 가 없으면 지금처럼 홈이다. `detach` 의 거절은 `detach: 까닭` 한 줄이다 | 명령이 엉뚱한 폴더에서 돌았다 |
-| FR-UQF-251 | claude 가 아닌 탭에는 무엇이 돌든 글을 넣고 제출했다 | 셸이 전경이면 넣지 않고 409 로 거절하며 `send-input` 을 안내한다(종료 코드 1). 판정은 데몬이 `shellprobe` 의 `prompt` 로 답한다. 이 값을 모르는 옛 데몬·Windows 와 ssh 안의 셸은 가리지 못해 전과 같다. claude 가 있던 탭은 지금처럼 `전달 보류` 다 | 글이 명령으로 실행됐고 보낸 쪽은 전달된 줄 알았다 |
+| FR-UQF-251 | claude 가 아닌 탭에는 무엇이 돌든 글을 넣고 제출했다 | 셸이 전경이면(셸 안에서 띄운 셸도) 넣지 않고 409 로 거절하며 `send-input` 을 안내한다(종료 코드 1). 판정은 데몬이 `shellprobe` 의 `prompt` 로 답한다. 이 값을 주지 않는 옛 데몬과 Windows 에서는 셸에 자식이 없을 때만 거절한다. ssh·sudo 안의 셸은 가리지 못한다. 아는 에이전트만 받게 하면 이름을 모르는 에이전트로 가는 글까지 막혀 쓰지 않았다(D-PSM-10). claude 가 있던 탭은 지금처럼 `전달 보류` 다 | 글이 명령으로 실행됐고 보낸 쪽은 전달된 줄 알았다 |
+| FR-UQF-250 | 종료 중에도 채널 WebSocket 이 프로세스가 끝날 때까지 열려 있었다. 컨테이너 정리가 느리면 그동안 `연결됨` 이고 친 글이 사라졌다 | 종료 신호를 받으면 채널을 먼저 닫는다. 화면은 곧바로 끊김을 알리고 친 글을 붙잡았다가 다시 붙으면 묻는다. 나머지 종료 순서(D-A-12)는 그대로다 | 서버가 떠나는 것을 화면이 알 수 없었다 |
