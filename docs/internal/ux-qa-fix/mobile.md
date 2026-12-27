@@ -17,7 +17,7 @@
 | FR-UQF-214 | F-mobile-11 | S3 | 보류 입력 배너가 창·저장소 시트 위에 뜬다 | 배너를 칸 안의 층(`--z-raised`)으로 내린다 | `e2e/uqf-mobile-touch.spec.ts` 1건(창·저장소·에이전트 시트) | 완료 |
 | FR-UQF-215 | F-mobile-12 | S3 | 커밋 메시지 칸 글자가 12px 라 iPhone 에서 누를 때 화면이 확대될 수 있다 | 모바일에서 이 칸도 `--fs-xl`·44px 로 하고 자리표시를 바꾼다 | `e2e/uqf-mobile-touch.spec.ts` 1건. iOS 의 확대 자체는 재지 못했다 | 완료 |
 | FR-UQF-216 | F-mobile-13 | S3 | 태블릿 폭에서는 누르는 자리가 24~32px 이고 키바가 없다 | coarse 포인터면 크기와 키바만이라도 켠다 | `e2e/uqf-mobile-touch.spec.ts` 3건(키바·크기, 터미널 밖, 데스크톱 고정) | 완료 |
-| FR-UQF-217 | F-mobile-14 | S3 | 사용 설명과 기능 문서의 모바일 화면이 지금 화면과 다르다 | 문서와 그림을 아래 막대 기준으로 고친다 | | 대기 |
+| FR-UQF-217 | F-mobile-14 | S3 | 사용 설명과 기능 문서의 모바일 화면이 지금 화면과 다르다 | 문서와 그림을 아래 막대 기준으로 고친다 | 화면을 찍어 견주었다(390×844, 태블릿 1024×768). `scripts/check-manual.mjs`. 그림 세 장은 `scripts/shots/manual.sh -g "09 휴대폰"` 으로 다시 찍었다 | 완료(문서) |
 | FR-UQF-218 | F-mobile-15 | S4 | Ctrl 을 켜고 화살표를 누르면 수식 없이 나가고 수식만 꺼진다 | 화살표·Home·End 는 수식 붙은 순서열로 바꾼다 | `e2e/uqf-mobile-touch.spec.ts` 5건(Ctrl·Alt·둘 다·응용 모드·붙잡기), `keybar.test.mjs` | 완료 |
 | FR-UQF-219 | F-mobile-16 | S4 | 키바 이름표가 왼쪽 끝에서 잘린다 | 좌우 8px 안으로 가둔다 | `e2e/uqf-mobile-touch.spec.ts` 1건(왼쪽 끝·오른쪽 끝) | 완료 |
 | FR-UQF-220 | F-mobile-17 | S4 | 창이 많으면 `새 창` 을 눌러도 새 행이 아래 막대 밑에 숨는다 | 만든 행으로 스크롤하거나 시트를 닫고 새 창을 보인다. 하단 단추는 고정한다 | `e2e/uqf-mobile-touch.spec.ts` 1건(창 17개) | 완료 |
