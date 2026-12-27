@@ -48,13 +48,14 @@ class CmdMarks {
     this.items=new Set();
     this.prompts=new Map();
     this.cur=null; this.curY=-1;
-    this.gen=0;
+    this.gen=0; this.cut=null; this.cutTimer=null;
     this._reset();
   }
 
   _reset(){
     this.gen++;
     for(const it of [...this.items]) it.at.dispose();
+    this.wiped();
     this.prompts.clear();
     this.known=new Map();
     this.snap=false; this.off=false; this.busy=false; this.again=false;
@@ -71,7 +72,7 @@ class CmdMarks {
       const start=this.prompts.get(g.aid);
       const known=!!start&&!start.isDisposed;
       this.prompts.delete(g.aid);
-      if(g.n!==null&&at) this._add({aid:g.aid,n:g.n,at:known?start:at,back:!known,mark:null});
+      if(g.n!==null&&at) this._add({aid:g.aid,n:g.n,at:known?start:at,out:known?at:null,back:!known,mark:null});
       this._askSoon();
     }else if(g.kind==='D'&&g.ran) this._askSoon();
   }
@@ -79,7 +80,30 @@ class CmdMarks {
   _add(it){
     it.deco=null;
     this.items.add(it);
-    it.at.onDispose(()=>{ if(it.deco) it.deco.dispose(); this.items.delete(it) });
+    it.at.onDispose(()=>{ if(it.deco) it.deco.dispose(); this.items.delete(it); if(!it.moved) this._lost(it) });
+  }
+
+  _lost(it){
+    if(!this.cut||it.n>=this.cut.n||it.aid!==this.cut.aid) this.cut=it;
+    this.cutTimer||=TIMERS.after(CMDMARK_ASK_MS,()=>{ this.cutTimer=null; this._placeCut() },{owner:this.pane,label:'cmdmark-cut'});
+  }
+
+  wiped(){
+    this.cut=null;
+    if(this.cutTimer){ TIMERS.cancel(this.cutTimer); this.cutTimer=null }
+  }
+
+  _placeCut(){
+    const c=this.cut, {term}=this.pane, b=term&&term.buffer.active;
+    if(!c||!b||b.type!=='normal'||b.baseY===0) return;
+    const m=c.mark||[...this.known.values()].find(k=>k.aid===c.aid&&k.n===c.n);
+    if(!m||[...this.items].some(it=>it.at.line===0)) return;
+    const at=term.registerMarker(-(b.baseY+b.cursorY));
+    if(!at) return;
+    this.cut=null;
+    const it={aid:m.aid,n:m.n,at,back:false,top:true,mark:m};
+    this._add(it);
+    this._draw(it);
   }
 
   _askSoon(){
@@ -109,6 +133,7 @@ class CmdMarks {
     for(const m of r.data.marks) this.known.set(m.id,m);
     this._pair(r.data.marks);
     if(this.snap){ this.snap=false; this._placeWhenMain(r.data.marks) }
+    this._placeCut();
   }
 
   _pair(marks){
@@ -117,19 +142,41 @@ class CmdMarks {
       const m=byKey.get(it.aid+';'+it.n);
       if(!m||(it.mark&&it.mark.id!==m.id)) continue;
       if(it.back) this._stepBack(it,m);
-      else{ it.mark=m; this._draw(it) }
+      else{ if(it.out) this._settle(it,m); it.mark=m; this._draw(it) }
     }
   }
 
   _stepBack(it,m){
     const b=this.pane.term.buffer.active;
     if(b.type!=='normal') return;
-    let row=it.at.line;
+    const row=this._startRow(it.at.line,m);
+    it.moved=true;
     it.at.dispose();
-    if(!m.start||!m.out) return;
+    if(row>=0) this._put(m,row);
+  }
+
+  _startRow(row,m){
+    if(!m.start||!m.out) return -1;
+    const b=this.pane.term.buffer.active;
     let up=m.out.line-m.start.line;
     while(row>0&&(b.getLine(row).isWrapped||up-->0)) row--;
-    if(up<=0) this._put(m,row);
+    return up<=0?row:-1;
+  }
+
+  _settle(it,m){
+    const {term}=this.pane, b=term.buffer.active, out=it.out;
+    if(b.type!=='normal') return;
+    it.out=null;
+    const row=out.isDisposed?-1:this._startRow(out.line,m);
+    out.dispose();
+    if(row<=it.at.line) return;
+    const at=term.registerMarker(row-(b.baseY+b.cursorY));
+    if(!at) return;
+    it.moved=true;
+    it.at.dispose();
+    it.moved=false;
+    it.at=at;
+    this._add(it);
   }
 
   _put(m,row){
@@ -161,7 +208,11 @@ class CmdMarks {
     if(line<0) return;
     const live=new Set([...this.items].map(it=>it.mark&&it.mark.id));
     const at=new Map();
-    for(const m of marks) if(m.start&&!live.has(m.id)) at.set(m.start.line,m);
+    for(const m of marks){
+      if(!m.start||live.has(m.id)) continue;
+      if(m.start.line>=line) at.set(m.start.line,m);
+      else if(m.state===CMDMARK_RUNNING||m.end&&m.end.line>line) this.cut={aid:m.aid,n:m.n,mark:m};
+    }
     for(let row=0;row<b.length&&at.size;row++){
       const l=b.getLine(row);
       if(!l||l.isWrapped) continue;
@@ -183,7 +234,7 @@ class CmdMarks {
     if(!el.dataset.state){
       el.classList.add('cmdmark');
       el.setAttribute('role','button');
-      el.addEventListener('mousedown',e=>e.stopPropagation());
+      el.addEventListener('mousedown',e=>{ e.preventDefault(); e.stopPropagation() });
       el.addEventListener('click',e=>this._menu(it,e));
       el.addEventListener('contextmenu',e=>this._menu(it,e));
     }

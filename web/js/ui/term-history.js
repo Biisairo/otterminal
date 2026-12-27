@@ -45,6 +45,48 @@ class TermHistory {
     this.want=-1;                       // 다시 깨운 뒤 이어서 열 `before`(-1 은 없음)
     this.resynced=false;                // 이번 열기에서 이미 한 번 다시 깨웠다
     this.verify=null;                   // 답의 마지막 줄과 맞춰 볼 맨 윗줄 글자
+    this.kept=null;
+    this.hit=-1; this.hitDeco=null;
+  }
+
+  _at(row){
+    const b=this._buf(), top=this.topNo();
+    let head=row;
+    while(head>0&&b.getLine(head)&&b.getLine(head).isWrapped) head--;
+    return {no:top<0?-1:top+termHistStarts(b,0,head),sub:row-head,up:b.baseY-row};
+  }
+
+  _rowOf(at){
+    const b=this._buf();
+    let no=this.topNo();
+    if(at.no<0||no<0) return Math.max(0,b.baseY-at.up);
+    if(at.no<no) return -1;
+    for(let i=0;i<b.length;i++){
+      const l=b.getLine(i);
+      if(l&&!l.isWrapped&&no++===at.no) return i+at.sub;
+    }
+    return -1;
+  }
+
+  hold(){
+    const xt=this.pane.term, b=this._buf();
+    if(!this.pane._seqLive||!b||b.type!=='normal') return;
+    this.kept=null;
+    const pos=xt.hasSelection()?xt.getSelectionPosition():null;
+    const sel=pos&&{at:this._at(pos.start.y),x:pos.start.x,len:(pos.end.y-pos.start.y)*xt.cols+pos.end.x-pos.start.x,cols:xt.cols,text:xt.getSelection()};
+    const view=b.viewportY<b.baseY?this._at(b.viewportY):null;
+    if(sel||view) this.kept={view,sel};
+  }
+
+  _restore(){
+    const k=this.kept, xt=this.pane.term;
+    this.kept=null;
+    if(!k) return;
+    if(k.sel&&k.sel.cols===xt.cols){
+      const row=this._rowOf(k.sel.at);
+      if(row>=0){ xt.select(k.sel.x,row,k.sel.len); if(xt.getSelection()!==k.sel.text) xt.clearSelection() }
+    }
+    if(k.view) xt.scrollToLine(Math.max(0,this._rowOf(k.view)));
   }
 
   _buf(){ const xt=this.pane.term; return xt&&xt.buffer&&xt.buffer.active }
@@ -61,6 +103,7 @@ class TermHistory {
       const b=this._buf();
       if(!b||b.type!=='normal') return;
       this._mark(0,no);
+      this._restore();
       if(this.want>=0){ const w=this.want; this.want=-1; this._ask(w===Infinity?this.topNo():w,true) }
     });
   }
@@ -116,6 +159,7 @@ class TermHistory {
     let before=no+1+Math.floor(((xt&&xt.rows)||0)/2);
     if(top>no) before=Math.min(before,top);
     this._send(before,TERM_HISTORY_CHUNK,null);
+    this.hit=no;
   }
 
   /**
@@ -168,6 +212,52 @@ class TermHistory {
 
   _more(){ return this.from>this.top }
 
+  _older(){ if(this._more()&&!this.asking) this._ask(this.from,false) }
+
+  _page(d){
+    const v=this.view, b=v.buffer.active;
+    if(d<0&&b.viewportY===0) this._older();
+    else if(d>0&&b.viewportY>=b.baseY) this._close(false);
+    else v.scrollPages(d);
+  }
+
+  fit(){
+    const v=this.view, xt=this.pane.term;
+    if(!v) return;
+    v.options.fontSize=xt.options.fontSize; v.options.fontFamily=xt.options.fontFamily;
+    v.resize(xt.cols,xt.rows);
+    this._markHit();
+  }
+
+  _markHit(){
+    const v=this.view, b=v.buffer.active;
+    if(this.hitDeco){ this.hitDeco.dispose(); this.hitDeco=null }
+    if(this.hit<this.from) return;
+    let no=this.from, row=-1, end=b.length;
+    for(let i=0;i<b.length;i++){
+      const l=b.getLine(i);
+      if(!l||l.isWrapped) continue;
+      if(row>=0){ end=i; break }
+      if(no++===this.hit) row=i;
+    }
+    const mk=row<0?null:v.registerMarker(row-(b.baseY+b.cursorY));
+    if(!mk) return;
+    this.hitDeco=v.registerDecoration({marker:mk,width:v.cols,height:end-row,layer:'top'});
+    if(this.hitDeco) this.hitDeco.onRender(el=>el.classList.add('tp-hist-hit'));
+  }
+
+  _viewKey(e){
+    const v=this.view, c=String(e.key||'').toLowerCase()==='c'||e.code==='KeyC';
+    if(c&&e.ctrlKey!==e.metaKey&&!e.altKey&&!e.shiftKey&&v.hasSelection()){
+      ClipboardWriter.copyWithToast(this.pane._selText());
+      return true;
+    }
+    if(e.key==='Escape'){ this.close(); return true }
+    if(e.shiftKey&&(e.key==='PageUp'||e.key==='PageDown')){ this._page(e.key==='PageUp'?-1:1); return true }
+    if(!TERM_HISTORY_KEEP_KEYS.has(e.key)) this.close();
+    return false;
+  }
+
   _open(){
     const p=this.pane, term=p.term;
     const el=document.createElement('div'); el.className='tp-hist';
@@ -179,12 +269,13 @@ class TermHistory {
     p.el.appendChild(el);
     const v=this._makeView(box);
     this.el=el; this.view=v;
-    v.onScroll(y=>{ if(y===0&&this._more()&&!this.asking) this._ask(this.from,false) });
+    v.onScroll(y=>{ if(y===0) this._older() });
     el.addEventListener('wheel',e=>{
       const b=v.buffer.active;
-      if(e.deltaY>0&&b.viewportY>=b.baseY) this._close(false);
+      if(e.deltaY<0&&b.viewportY===0) this._older();
+      else if(e.deltaY>0&&b.viewportY>=b.baseY) this._close(false);
     },{passive:true});
-    el.addEventListener('keydown',e=>{ if(e.key==='Escape') this.close(); else if(!TERM_HISTORY_KEEP_KEYS.has(e.key)) this._close(true) },true);
+    el.addEventListener('keydown',e=>{ if(this._viewKey(e)){ e.preventDefault(); e.stopPropagation() } },true);
     this._redraw(false);
   }
 
@@ -208,6 +299,7 @@ class TermHistory {
       const nb=v.buffer.active;
       if(keep) v.scrollToLine(y+(nb.length-before));
       else v.scrollToBottom();
+      if(this.view===v) this._markHit();
     });
   }
 
@@ -218,7 +310,7 @@ class TermHistory {
   _close(bottom){
     if(!this.view) return;
     const v=this.view, el=this.el;
-    this.view=null; this.el=null; this.lines=[];
+    this.view=null; this.el=null; this.lines=[]; this.hit=-1; this.hitDeco=null;
     try{v.dispose()}catch{}
     if(el) el.remove();
     const xt=this.pane.term;
@@ -226,7 +318,7 @@ class TermHistory {
   }
 
   /**
-   * 실시간 xterm 에 키가 왔다. Esc 는 닫고 삼킨다(true). 수식 키만 누른 것 말고 다른 키는 기록 보기를 닫고 그대로
+   * 실시간 xterm 에 키가 왔다. Esc 는 닫고 삼킨다(true). 선택의 복사와 Shift+PageUp·PageDown 은 기록 보기가 받는다(true). 수식 키만 누른 것 말고 다른 키는 기록 보기를 닫고 그대로
    * 터미널로 보낸다(false) — 입력은 막히지 않는다. Shift+PageUp 은 맨 위에서 기록 보기를 연다.
    */
   onKey(e){
@@ -237,9 +329,9 @@ class TermHistory {
       else if(!TERM_HISTORY_KEEP_KEYS.has(e.key)){ this.asking=false; this.verify=null; this.want=-1 }
       return false;
     }
-    if(e.key==='Escape'){ this.close(); return true }
-    if(!TERM_HISTORY_KEEP_KEYS.has(e.key)) this.close();
-    return false;
+    if(!this._viewKey(e)) return false;
+    e.preventDefault?.();
+    return true;
   }
 
   /** 잠들거나 다시 깨울 때: 표지를 버리고 기록 보기를 닫는다. 이어서 열 요청(`want`)은 남긴다. */

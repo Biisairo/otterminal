@@ -192,6 +192,7 @@ I18N.register('ko', {
   'core.term_exited_title': '도구 종료됨',
   'core.term_upload_busy': '↑ %s 업로드 중…',
   'core.term_upload_fail': '✗ %s 업로드 실패',
+  'core.term_upload_what': '업로드',
   'core.term_upload_no_cwd': '✗ 이 터미널의 폴더를 알 수 없어 업로드하지 않았습니다',
   'core.term_upload_ok': '✓ %s 업로드 완료 (%z)',
   'core.to_background': '백그라운드로',
@@ -961,6 +962,8 @@ I18N.register('ko', {
   // UX_BATCH11_SRS FR-TCP-4·8 · FR-HIN-4·8
   'term.history_banner': '이전 기록 보는 중 · Esc 또는 맨 아래로 내리면 돌아갑니다',
   'term.copied': '복사됨',
+  'term.to_bottom': '맨 아래로',
+  'term.osc52_too_big': '내용이 너무 커서 복사하지 못했습니다 — 파일로 저장해 내려받으세요',
   'term.held_title': '연결이 끊긴 동안 입력한 %d바이트가 보내지 않은 채 남아 있습니다.',
   'term.held_over': '일부는 담지 못했습니다.',
   'term.held_send': '보내기',

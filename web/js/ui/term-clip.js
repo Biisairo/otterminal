@@ -19,9 +19,23 @@ Object.assign(TerminalTool.prototype, {
 
   /** FR-TCP-1·4: 선택을 복사하고 해제한다. 쓰기 3단의 1·2단이 성공했을 때만 토스트를 띄운다. */
   _copySelection(){
-    const sel=this.term.getSelection();
+    const sel=this._selText();
     this.term.clearSelection();
-    ClipboardWriter.write(sel).then(ok=>{ if(ok) Toast.show(t('term.copied'),'ok',TOAST_MS) });
+    ClipboardWriter.copyWithToast(sel);
+  },
+
+  _selText(){
+    const src=this.history.view||this.term;
+    return src&&src.hasSelection()?src.getSelection().replace(TERM_COPY_TAIL_RE,''):'';
+  },
+
+  pasteText(s){ this.term.paste(s.replace(TERM_PASTE_DROP_RE,'')) },
+
+  _onCopyEvent(e){
+    if(!this.term||!this.term.hasSelection()||!e.clipboardData) return;
+    e.clipboardData.setData('text/plain',this._selText());
+    e.preventDefault(); e.stopPropagation();
+    Toast.show(t('term.copied'),'ok',TOAST_MS);
   },
 
   /**

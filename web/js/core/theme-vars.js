@@ -399,17 +399,26 @@ function systemColorMode(){
  * `getComputedStyle` 을 세 번 불렀다.
  */
 var searchDecor=null;
-function searchDecorOf(vars){
+const SEARCH_DECOR_TINT=.4;
+const SEARCH_DECOR_ACTIVE_TINT=.5;
+const SEARCH_DECOR_STEP=.05;
+const SEARCH_DECOR_CONTRAST=4.5;
+function searchTint(term,color,ratio){
+  let r=ratio;
+  while(r>SEARCH_DECOR_STEP&&contrastRatio(term.foreground,mixHex(term.background,color,r))<SEARCH_DECOR_CONTRAST) r-=SEARCH_DECOR_STEP;
+  return mixHex(term.background,color,r);
+}
+function searchDecorOf(vars,term){
   const accent=vars['--accent'], danger=vars['--danger'];
-  return {matchBackground:hexToRgba(accent,.4),matchBorder:vars['--accent-border'],
-    activeMatchBackground:hexToRgba(danger,.5),activeMatchBorder:danger};
+  return {matchBackground:searchTint(term,accent,SEARCH_DECOR_TINT),matchBorder:vars['--accent-border'],
+    activeMatchBackground:searchTint(term,danger,SEARCH_DECOR_ACTIVE_TINT),activeMatchBorder:danger};
 }
 
 function applyThemeObj(raw){
   const theme=themeColorTheme(raw,themeColor);
   const ui=theme.ui;
   const vars=themeVarsOf(theme);
-  searchDecor=searchDecorOf(vars);
+  searchDecor=searchDecorOf(vars,theme.terminal);
   const s=document.documentElement.style;
   for(const k in vars) s.setProperty(k,vars[k]);
   // FR-BTS-2: 기록 실패는 다음 부팅의 첫 페인트가 기본값이 된다는 뜻일 뿐이다.

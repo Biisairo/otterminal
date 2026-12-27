@@ -29,6 +29,16 @@ class ToolSearch extends Controller {
     if(!this._searchOpen())return;
     this.app.timers.after(SEARCH_FIRST_DELAY_MS,()=>this.doSearch('next'),{owner:'app',label:'search-first'});
   }
+  followTerminal(){
+    if(!this._searchOpen()) return;
+    const p=this.focusedTerminal();
+    if(p===this._searchOn) return;
+    this._searchOn=p;
+    this.clearAllSearchDecorations();
+    document.getElementById('search-count').textContent='';
+    document.getElementById('search-older-list').hidden=true;
+    this.researchIfOpen();
+  }
   focusedTerminal(){
     if(!this.app.focused)return null;
     const s=this.app.tool.life.aw();if(!s)return null;

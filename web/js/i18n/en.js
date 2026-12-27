@@ -162,6 +162,7 @@ I18N.register('en', {
   'core.term_exited_title': 'Tool exited',
   'core.term_upload_busy': '↑ Uploading %s…',
   'core.term_upload_fail': '✗ Upload of %s failed',
+  'core.term_upload_what': 'Upload',
   'core.term_upload_no_cwd': '✗ Could not determine this terminal\'s folder, so nothing was uploaded',
   'core.term_upload_ok': '✓ Uploaded %s (%z)',
   'core.to_background': 'To background',
@@ -932,6 +933,8 @@ I18N.register('en', {
   // UX_BATCH11_SRS FR-TCP-4·8 · FR-HIN-4·8
   'term.history_banner': 'Viewing earlier history · Esc or scroll to the bottom to return',
   'term.copied': 'Copied',
+  'term.to_bottom': 'Scroll to bottom',
+  'term.osc52_too_big': 'Too large to copy — save it to a file and download it',
   'term.held_title': '%d bytes typed while disconnected have not been sent.',
   'term.held_over': 'Some input could not be kept.',
   'term.held_send': 'Send',

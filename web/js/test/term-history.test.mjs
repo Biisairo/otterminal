@@ -34,17 +34,22 @@ function fakeTerm(rows) {
     cols: 80, rows: 2, buffer: { active: buf }, options: { theme: {} }, scrolled: 0,
     write(_d, cb) { if (cb) cb() },
     registerMarker(off) { return { line: buf.baseY + buf.cursorY + off, onDispose() {}, dispose() {} } },
-    scrollToBottom() { this.scrolled++ }, focus() {}, reset() {}, dispose() {},
+    scrollToBottom() { this.scrolled++ }, focus() {}, reset() {}, dispose() {}, hasSelection: () => false,
+    scrollToLine(y) { this.line = y },
   };
 }
 
 function fakeView() {
-  const b = { length: 0, viewportY: 0, baseY: 0 };
+  const b = { length: 0, viewportY: 0, baseY: 0, cursorY: 0 };
   return {
-    buffer: { active: b }, writes: [],
+    buffer: { active: b }, writes: [], sel: '', cols: 80,
+    hasSelection() { return !!this.sel }, getSelection() { return this.sel },
+    scrollPages(d) { this.paged = (this.paged || 0) + d },
+    registerMarker(off) { return { line: b.baseY + off, dispose() {} } },
+    registerDecoration(o) { this.deco = o; return { onRender() {}, dispose() {} } },
     onScroll(f) { this.sf = f },
     reset() {},
-    write(d, cb) { this.writes.push(d); b.length = d.split('\r\n').length; if (cb) cb() },
+    write(d, cb) { this.writes.push(d); const ls = d.split('\r\n'); b.length = ls.length; b.getLine = (i) => ({ isWrapped: false, translateToString: () => ls[i] }); if (cb) cb() },
     scrollToLine(y) { this.line = y }, scrollToBottom() {},
     dispose() { this.disposed = true },
   };
@@ -198,4 +203,79 @@ test('openHistoryAt(줄 번호): 그 줄이 가운데쯤 오게, 실시간 맨 �
   p.history.close();
   p.openHistoryAt(99);
   assert.equal(asks(ch)[1].before, 100);
+});
+
+function opened(ctx, p, ch) {
+  p._onOp(snapSeq(ctx, 50));
+  p.history.onUp();
+  answer(ch, p, { from: 40, top: 30, lines: ['L40', 'L41', 'L50'] });
+}
+
+test('FR-UQF-19: 맨 위의 Shift+PageUp 은 다음 구간을 묻고, 그 아래에서는 굴린다', () => {
+  const { ctx, p, ch, views } = pane(rows('L50', '$ '));
+  opened(ctx, p, ch);
+  const up = { type: 'keydown', key: 'PageUp', shiftKey: true };
+  assert.equal(p.history.onKey(up), true);
+  assert.equal(asks(ch)[1].before, 40);
+  answer(ch, p, { from: 30, top: 30, lines: ['L30'] });
+  views[0].buffer.active.viewportY = 1;
+  p.history.onKey(up);
+  assert.equal(views[0].paged, -1);
+  views[0].buffer.active.viewportY = 0;
+  p.history.onKey(up);
+  assert.equal(asks(ch).length, 2, '저장소 맨 위인데 또 물었다');
+});
+
+test('FR-UQF-20: 선택이 있으면 복사 키는 닫지 않고, 없으면 닫는다', () => {
+  const { ctx, p, ch, views } = pane(rows('L50', '$ '));
+  const copied = [];
+  ctx.ClipboardWriter.copyWithToast = (s) => { copied.push(s) };
+  opened(ctx, p, ch);
+  views[0].sel = 'L40\nL41\n\n';
+  for (const m of [{ metaKey: true, ctrlKey: false }, { ctrlKey: true, metaKey: false }]) {
+    assert.equal(p.history.onKey({ type: 'keydown', key: 'c', ...m }), true);
+  }
+  assert.deepEqual(copied, ['L40\nL41', 'L40\nL41']);
+  assert.equal(p.history.isOpen, true);
+  views[0].sel = '';
+  assert.equal(p.history.onKey({ type: 'keydown', key: 'c', ctrlKey: true, metaKey: false }), false);
+  assert.equal(p.history.isOpen, false);
+});
+
+test('FR-UQF-34: 찾은 줄에 강조를 단다', () => {
+  const { ctx, p, ch, views } = pane(rows('L100', '$ '));
+  p._onOp(snapSeq(ctx, 100));
+  p.openHistoryAt(41);
+  answer(ch, p, { from: 40, top: 0, lines: ['a', 'b', 'c'] });
+  assert.equal(views[0].deco.marker.line, 1);
+});
+
+test('FR-UQF-28: 잠들 때 보던 줄 번호를 적고 다음 스냅숏에서 그 줄로 간다', () => {
+  const rs = rows('L10', 'L11', 'L12', 'L13', '$ ');
+  const { ctx, p } = pane(rs);
+  p._onOp(snapSeq(ctx, 10));
+  p.term.buffer.active.viewportY = 1;
+  p.sleep();
+  rs.splice(0, 1);
+  rs.push({ s: 'L14' });
+  p.wake();
+  p._onOp(snapSeq(ctx, 11));
+  assert.equal(p.term.line, 0);
+  p.term.line = undefined;
+  p.term.buffer.active.viewportY = p.term.buffer.active.baseY;
+  p.sleep();
+  p.wake();
+  p._onOp(snapSeq(ctx, 11));
+  assert.equal(p.term.line, undefined, '맨 아래에 있던 화면을 옮겼다');
+});
+
+test('FR-UQF-24: 끝난 터미널은 덮개를 걷지 않고 잠들지도 않는다', () => {
+  const { ctx, p } = pane(rows('L1', '$ '));
+  let hides = 0, resets = 0;
+  p._hideOverlay = () => { hides++ };
+  p.term.reset = () => { resets++ };
+  p._onOp(new Uint8Array([ctx.OP.EXIT]));
+  p._onWsReady();
+  p.sleep();
+  assert.deepEqual([hides, resets], [0, 0]);
 });

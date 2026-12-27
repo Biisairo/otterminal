@@ -22,18 +22,18 @@ const PROTO = [
   '_kbApply:function', '_kbSuppress:function', '_kbSuppressed:function', '_kbTextarea:function', '_loadAddons:function',
   '_lostStop:function', '_lostTickArm:function',
   '_mappedKey:function', '_markExited:function', '_onAltMode:function', '_onBeforeInput:function', 
-  '_onEraseDisplay:function', '_onMark:function', '_onOp:function', '_onSeq:function', '_onTermData:function',
-  '_onWsOpen:function', '_onWsReady:function', '_openMenu:function', 
+  '_onCopyEvent:function', '_onEraseDisplay:function', '_onMark:function', '_onOp:function', '_onSeq:function', '_onTermData:function',
+  '_onWsOpen:function', '_onWsReady:function', '_openLink:function', '_openMenu:function', 
   '_reconnectByUser:function', '_resetDecoderIfNoResume:function', '_retryDelay:getset', '_rowHeight:function', '_scheduleReconnect:function',
-  '_send:function', '_sendDropCount:get', '_sendKey:function', '_sendQueue:getset', '_sendQueueMax:get',
+  '_selText:function', '_send:function', '_sendDropCount:get', '_sendKey:function', '_sendQueue:getset', '_sendQueueMax:get',
   '_sendResize:function', '_sendText:function', '_sendUserFrame:function', '_showOverlay:function', '_termOpenArgs:function', '_toast:function',
   '_touchScrollBy:function', '_tsAck:function', '_tsEnd:function', '_tsFollow:function', '_tsInflightRoom:function',
   '_tsLines:function', '_tsLprMeasure:function', '_tsMouseMode:function', '_tsMove:function', '_tsOnWrite:function',
   '_tsStart:function', '_tsTouch:function', '_tsUnfollow:function', '_tsWire:function', '_userInput:function',
-  '_wheelKick:function', '_wireContextMenu:function', '_wireIme:function', '_wireKeys:function',
+  '_wheelKick:function', '_wireContextMenu:function', '_wireDown:function', '_wireIme:function', '_wireKeys:function',
   '_wireNativeSelect:function', '_wsLost:function', '_wsOpened:function', '_wsStopped:function',
   'connect:function', 'destroy:function', 'focus:function', 'marksOn:function', 'open:function', 'openHistoryAt:function',
-  'reconnectNow:function', 'sleep:function', 'wake:function', 'write:function', 'ws:get',
+  'pasteText:function', 'reconnectNow:function', 'sleep:function', 'wake:function', 'write:function', 'ws:get',
 ];
 
 function pane(globals = {}) {

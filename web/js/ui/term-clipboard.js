@@ -97,7 +97,7 @@ const TermClipboard={
     // FR-ETR-39 (D-13): `?` 는 **읽기 요청**이다. 응답하지 않는다 — 원격의 셸에
     // 사용자의 클립보드를 넘기는 통로를 열지 않는다.
     if(payload==='?') return;
-    if(payload.length>OSC52_MAX_BYTES) return;
+    if(payload.length>OSC52_MAX_BYTES){ Toast.show(t('term.osc52_too_big'),'err',TOAST_ERR_MS); return }
     const text=TermClipboard._decode(payload);
     if(!text) return;
     // `toolId` 를 넘기는 것이 이 자리의 몫이다 (FR-ETR-44) — 셸이 보낸 복사는

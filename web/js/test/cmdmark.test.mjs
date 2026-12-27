@@ -60,7 +60,7 @@ function setup(rows = [{ s: '$ ' }]) {
   const p = new ctx.TerminalTool('t1', 'tool');
   p.term = fakeTerm(rows);
   const settle = async () => { await tick(); await clock.advance(ctx.CMDMARK_ASK_MS); await tick() };
-  return { ctx, p, loads, asks, answers, settle };
+  return { ctx, p, loads, asks, answers, settle, clock };
 }
 
 const mark = (id, state, o = {}) => ({ id, aid: '7', n: id + 1, depth: 0, state, code: 0, start: null, out: null, end: null, began: 0, ended: 1200, ...o });
@@ -237,4 +237,28 @@ test('툴팁은 상태 · 종료 코드 · 걸린 시간을 말한다 (FR-CMK-31
   assert.equal(ctx.cmdMarkTip(mark(0, 'done', { began: 0, ended: 42 })), '성공 · 종료 코드 0 · 42ms');
   assert.equal(ctx.cmdMarkTip(mark(0, 'running', { code: null, ended: null })), '실행 중');
   assert.equal(ctx.cmdMarkTip(mark(0, 'unknown', { code: null, began: 0, ended: 125000 })), '결과를 알 수 없음 · 2분 5초');
+});
+
+test('FR-UQF-42: 시작 줄이 기록에서 밀려난 명령은 버퍼 맨 윗줄에 선다. 지운 기록의 것은 서지 않는다', async () => {
+  for (const wipe of [false, true]) {
+    const { ctx, p, answers, settle, clock } = setup([{ s: '$ a' }, { s: '1' }, { s: '2' }, { s: '$ ' }]);
+    p._onMark('C;aid=7;n=1');
+    answers.push(answer(mark(0, 'done', { start: { line: 0, col: 0 }, out: { line: 3, col: 0 } })));
+    await settle();
+    [...p.marks.items][0].at.dispose();
+    if (wipe) p.marks.wiped();
+    await clock.advance(ctx.CMDMARK_ASK_MS);
+    assert.deepEqual([...p.marks.items].map((i) => [i.at.line, i.mark.id]), wipe ? [] : [[0, 0]]);
+  }
+});
+
+test('FR-UQF-43: 다시 그린 프롬프트의 명령은 데몬이 답한 시작 줄로 옮긴다', async () => {
+  const rows = [{ s: '$ ' }];
+  const { p, answers, settle } = setup(rows);
+  p._onMark('A;aid=7');
+  rows.push({ s: '[1] done' }, { s: '$ echo after' }, { s: '' });
+  p._onMark('C;aid=7;n=1');
+  answers.push(answer(mark(0, 'done', { start: { line: 2, col: 0 }, out: { line: 3, col: 0 } })));
+  await settle();
+  assert.deepEqual([...p.marks.items].map((i) => [i.at.line, i.mark.id]), [[2, 0]]);
 });
