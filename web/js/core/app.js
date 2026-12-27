@@ -182,6 +182,7 @@ class App {
     // 비운다.
     this.slot._slotsRestore();
     this.agents._pruneAgentOrder();
+    this.tool.life._bgPrune();
     const a=this.tool.life.aw();
     if(a&&a.layout){const saved=a.focusedPane;const f=(saved&&findPane(a.layout,saved))?{id:saved}:firstPane(a.layout);if(f)this.focus.setFocusState(f.id, a)}
     await mobileReady;

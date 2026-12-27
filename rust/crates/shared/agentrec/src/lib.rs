@@ -100,6 +100,8 @@ pub struct ActivityReport {
     pub interrupt_source: String,
     #[serde(rename = "interruptReason", skip_serializing_if = "is_empty")]
     pub interrupt_reason: String,
+    #[serde(skip_serializing_if = "is_empty")]
+    pub gone: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

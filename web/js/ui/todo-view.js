@@ -1,14 +1,19 @@
 const TODO_KEEP_FOCUS = ['.todo-check', '.todo-title', '.todo-more'];
+const TODO_KEPT = new Map();
 
 class TodoView extends View {
-  constructor(app, toolId) {
+  constructor(app, toolId, reopen) {
     super();
     this.app = app;
     this.toolId = toolId;
     this.lifeKind = 'TodoView';
     this.data = undefined;
     this.err = '';
-    this.draft = null;
+    this.reopen = reopen || (id => app.todos.open(id));
+    this.draft = TODO_KEPT.get(toolId) || null;
+    TODO_KEPT.delete(toolId);
+    this.fresh = true;
+    this.addMemo = '';
     this.doneOpen = false;
     this.drag = null;
     this.el = this.build();
@@ -35,16 +40,22 @@ class TodoView extends View {
     this.fail = top.appendChild(domEl('div', 'todo-err'));
     this.fail.setAttribute('role', 'alert');
     this.note = root.appendChild(domEl('div', 'todo-note'));
+    this.left = root.appendChild(UIKit.button({ label: t('todo.left_copy'), size: 'sm', cls: 'todo-left', onClick: () => this._copyLeft() }));
     this.list = root.appendChild(domEl('div', 'todo-list'));
     this.list.setAttribute('role', 'list');
     this._bindDrag();
     this.addForm = root.appendChild(domEl('form', 'todo-add'));
-    this.addTitle = this.addForm.appendChild(todoText('', TODO_TITLE_MAX));
+    this.addTitle = this.addForm.appendChild(todoText(''));
     this.addTitle.classList.add('todo-add-title');
     this.addTitle.placeholder = t('todo.add_hint');
     this.addTitle.setAttribute('aria-label', t('todo.add_hint'));
     const add = this.addForm.appendChild(UIKit.button({ label: t('todo.add'), size: 'sm', cls: 'todo-add-go' }));
     add.type = 'submit';
+    this.addRest = this.addForm.appendChild(domEl('div', 'todo-add-rest todo-rest ui-scroll-sm'));
+    this.addRest.setAttribute('role', 'status');
+    this.listen(this.addTitle, 'input', () => this._addHint());
+    todoOnPaste(this.addTitle, rest => { this.addMemo = todoJoin([rest, this.addMemo]); this._addHint() });
+    this._addHint();
     this.listen(this.addForm, 'submit', e => { e.preventDefault(); this._add() });
     this.doneList = root.appendChild(domEl('div', 'todo-list todo-done-list'));
     this.doneList.setAttribute('role', 'list');
@@ -71,13 +82,31 @@ class TodoView extends View {
     return this._send(TODOS_CHANGE_API, body);
   }
 
+  _addCut() {
+    const cut = todoSplit(this.addTitle.value);
+    return { title: cut.title, memo: todoJoin([cut.memo, this.addMemo]) };
+  }
+
+  _addHint() {
+    if (!this.addTitle.value) this.addMemo = '';
+    const { memo } = this._addCut();
+    this.addRest.textContent = memo && t('todo.rest', { n: TODO_TITLE_MAX }) + '\n' + memo;
+    this.addRest.hidden = !memo;
+  }
+
   async _add() {
-    const title = this.addTitle.value.trim();
-    if (!title || this.adding) return;
+    const cut = this._addCut(), typed = this.addTitle.value;
+    if (!cut.title || this.adding) return;
     this.adding = true;
-    const ok = await this._change({ op: 'add', title });
+    const ok = await this._change({ op: 'add', ...cut });
     this.adding = false;
-    if (ok && this.addTitle.value.trim() === title) this.addTitle.value = '';
+    if (!ok || this.addTitle.value !== typed) return;
+    this.addTitle.value = '';
+    this._addHint();
+  }
+
+  async _copyLeft() {
+    if (await ClipboardWriter.write(todoPlain(this.data.left))) Toast.show(t('todo.left_copied'), 'ok');
   }
 
   _items() {
@@ -99,7 +128,9 @@ class TodoView extends View {
 
   render() {
     const d = this.data;
-    const note = d === undefined ? t('core.screen_loading') : d === null ? t('todo.gone') : d.items.length || this.draft ? '' : t('todo.empty');
+    const left = !!d && !this.draft && !!d.left;
+    const note = d === undefined ? t('core.screen_loading') : d === null ? t('todo.gone') : d.items.length || this.draft ? '' : left ? t('todo.left', { n: d.left.length }) : t('todo.empty');
+    this.left.hidden = !left;
     this.note.textContent = note;
     this.note.hidden = !note;
     for (const el of [this.list, this.doneList, this.bar, this.addForm, this.auto.parentNode, this.count]) el.hidden = !d;
@@ -116,6 +147,14 @@ class TodoView extends View {
     todoBarSet(this.bar, todoDone(d.items), d.items.filter(i => i.state === 'doing').length, d.items.length);
     this.auto.checked = d.auto;
     this._renderList();
+    if (this.fresh) this._firstFocus();
+  }
+
+  _firstFocus() {
+    this.fresh = false;
+    const pane = this.el.closest('.pn');
+    if (this.app.isMobile || !pane || pane.dataset.paneid !== this.app.focused || !this.el.offsetParent || DialogStack.stack.length || Menu._cur) return;
+    (this.el.querySelector('.todo-f-title') || this.addTitle).focus({ preventScroll: true });
   }
 
   _groups() {
@@ -335,7 +374,51 @@ class TodoView extends View {
   }
 
   _formEl(item) {
-    return todoForm(this.draft, item, this._items(), () => this._save(), () => this._close());
+    return todoForm(this.draft, item, this._items(), () => this._save(), () => this._cancel());
+  }
+
+  _cancel() {
+    const draft = this.draft;
+    this._close();
+    this._offerBack(draft);
+  }
+
+  dispose() {
+    const draft = this.disposed ? null : this.draft;
+    super.dispose();
+    if (draft && !draft.saving) this._offerBack(draft);
+  }
+
+  _offerBack(draft) {
+    if (!Object.keys(todoPatch(draft)).length) return;
+    const toast = Toast.show(t('todo.dropped', { title: draft.base.title }), '', WINDOW_CLOSE_UNDO_MS, { id: 'todo-undo',
+      actions: [{ label: WINDOW_CLOSE_UNDO_LABEL, onClick: () => { toast.close(); this._takeBack(draft) } }] });
+  }
+
+  _takeBack(draft) {
+    const { todos } = this.app, tabs = [...todos.views.values()];
+    const at = this.disposed ? tabs.find(v => v._item && (v.toolId === this.toolId || v._item(draft.id))) : this;
+    if (!at) {
+      TODO_KEPT.set(this.toolId, draft);
+      this.reopen(this.toolId);
+      return;
+    }
+    if (tabs.includes(at)) todos.open(at.toolId);
+    at._resume(draft);
+  }
+
+  _resume(draft) {
+    if (this.draft && Object.keys(todoPatch(this.draft)).length) {
+      this.err = t('todo.err_editing');
+      this.render();
+      this._offerBack(draft);
+      return;
+    }
+    this.draft = draft;
+    this.err = '';
+    this.render();
+    const el = this.el.querySelector('.todo-f-title');
+    if (el) el.focus();
   }
 
   _close() {

@@ -503,6 +503,10 @@ impl Server {
                 failed: turn.failed,
             },
         );
+        if req.state == activity::ENDED && !req.gone {
+            self.watch_agent(&req.tool_id);
+            self.watch_session_exit(&req.tool_id);
+        }
         self.telegram_activity(req);
         None
     }
@@ -533,8 +537,6 @@ impl Server {
             self.tell_stalled_todo(tool_id);
         }
         if state == activity::ENDED {
-            self.watch_agent(tool_id);
-            self.watch_session_exit(tool_id);
             // ACTIVITY_STATE_SUBAGENT_SRS FR-ASV-12
             self.agents.sub_acts.drop_tool(tool_id);
             self.put_record::<()>(otter_shared_toolipc::RECORD_SUBAGENT_ACTS, tool_id, None);

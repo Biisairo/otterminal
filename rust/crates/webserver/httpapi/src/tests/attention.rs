@@ -582,6 +582,37 @@ async fn a_stalled_todo_is_told_through_the_judging_daemon() {
 }
 
 #[tokio::test]
+async fn the_judging_daemon_ends_the_card_of_a_gone_agent() {
+    let d = Arc::new(FakeAttnDaemon {
+        judges: true,
+        ..FakeAttnDaemon::default()
+    });
+    let dd = d.clone();
+    let env = tracked_tweaked(
+        &["t1"],
+        move |deps| deps.attn_daemon = Some(dd),
+        |srv| srv.recover.probe = Some(Box::new(|_, _| otter_shared_toolhub::ShellState::Idle)),
+    );
+    let settle = || async {
+        let srv = env.srv.clone();
+        tokio::task::spawn_blocking(move || srv.settle_agent("t1"))
+            .await
+            .unwrap()
+    };
+    assert!(settle().await);
+    assert!(d.reports.lock().unwrap().is_empty(), "카드가 없는데 알렸다");
+    env.tr.set_activity("t1", "waiting", "", "");
+    *d.err.lock().unwrap() = Some(DaemonCallError::Other("끊김".into()));
+    assert!(!settle().await, "알리지 못했는데 마쳤다");
+    *d.err.lock().unwrap() = None;
+    assert!(settle().await);
+    assert_eq!(
+        *d.reports.lock().unwrap(),
+        ["report.activity/t1", "report.activity/t1"]
+    );
+}
+
+#[tokio::test]
 async fn attn_daemon_http_reports_forwarded() {
     let (env, d) = daemon_env(true);
     let before = env.cmds.published().len();

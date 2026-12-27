@@ -28,7 +28,7 @@ const REASON_STALLED: &str = "todo_stalled";
 const TAB_GONE: &str = "맡은 탭이 사라졌다";
 pub(crate) const AGENT_GONE: &str = "맡은 에이전트가 끝났다";
 const EXIT_CHECKS: u32 = 5;
-const EXIT_CHECK_EVERY: Duration = Duration::from_secs(2);
+pub(crate) const EXIT_CHECK_EVERY: Duration = Duration::from_secs(2);
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
@@ -153,7 +153,16 @@ impl Server {
         if self.todos.get(tool).is_none() && self.resolve_tool_id(tool).is_err() {
             return Value::Null;
         }
-        to_value(&self.todo_view(tool, None))
+        let view = self.todo_view(tool, None);
+        let left = self
+            .agent_watch
+            .left(tool)
+            .filter(|_| view.items.is_empty());
+        let mut out = to_value(&view);
+        if let Some(items) = left {
+            out["left"] = to_value(&items);
+        }
+        out
     }
 
     pub(crate) async fn api_todo_get(&self, r: &mut Req) -> Response {
@@ -347,6 +356,7 @@ impl Server {
         if let Err(e) = self.todos.apply(tool, by, op) {
             return self.todo_refused(tool, &e);
         }
+        self.agent_watch.forget_left(tool);
         for g in givers {
             self.push_todo(&g);
         }

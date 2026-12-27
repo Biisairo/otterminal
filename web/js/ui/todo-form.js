@@ -5,12 +5,23 @@ function todoField(label, control) {
   return row;
 }
 
-function todoText(value, max) {
+function todoText(value) {
   const el = domEl('input', 'ui-input');
   el.type = 'text';
   el.value = value;
-  if (max) el.maxLength = max;
   return el;
+}
+
+function todoOnPaste(input, onRest) {
+  input.addEventListener('paste', e => {
+    const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+    const { selectionStart: from, selectionEnd: to, value } = input;
+    const cut = todoSplit(value.slice(0, from) + text + value.slice(to));
+    if (!cut.memo) return;
+    e.preventDefault();
+    input.value = cut.title;
+    onRest(cut.memo);
+  });
 }
 
 function todoSelect(cls, labels, value) {
@@ -40,13 +51,21 @@ function todoAfterBox(draft, items) {
 function todoForm(draft, item, items, onSave, onCancel) {
   const form = domEl('form', 'todo-form');
   const now = draft.now;
-  const title = todoText(now.title, TODO_TITLE_MAX);
+  const title = todoText(now.title);
   title.classList.add('todo-f-title');
   title.addEventListener('input', () => { now.title = title.value });
   const memo = domEl('textarea', 'ui-input todo-f-memo');
   memo.rows = 4;
   memo.value = now.memo;
   memo.addEventListener('input', () => { now.memo = memo.value });
+  const moved = domEl('div', 'todo-rest', t('todo.rest', { n: TODO_TITLE_MAX }));
+  moved.setAttribute('role', 'status');
+  moved.hidden = true;
+  todoOnPaste(title, rest => {
+    now.title = title.value;
+    now.memo = memo.value = todoJoin([rest, memo.value]);
+    moved.hidden = false;
+  });
   const state = todoSelect('todo-f-state', TODO_STATE_LABELS, now.state);
   const wait = todoSelect('todo-f-wait', TODO_WAIT_LABELS, now.wait);
   wait.addEventListener('change', () => { now.wait = wait.value });
@@ -61,7 +80,7 @@ function todoForm(draft, item, items, onSave, onCancel) {
     why.hidden = waits.hidden = now.state !== 'blocked';
     if (!why.hidden) reason.focus();
   });
-  form.append(todoField(t('todo.title'), title), todoField(t('todo.memo'), memo), todoField(t('todo.state'), state), why, waits);
+  form.append(todoField(t('todo.title'), title), moved, todoField(t('todo.memo'), memo), todoField(t('todo.state'), state), why, waits);
   if (items.length > 1) form.appendChild(todoAfterBox(draft, items));
   if (item.result) {
     const box = form.appendChild(domEl('div', 'todo-field'));
