@@ -39,6 +39,17 @@ pub(crate) fn tmp() -> (tempfile::TempDir, String) {
     (d, p)
 }
 
+pub(crate) fn put_exe(dir: &str, name: &str) -> String {
+    let p = filepath::join(&[dir, &format!("{name}{}", std::env::consts::EXE_SUFFIX)]);
+    std::fs::write(&p, "#!/bin/sh\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    p
+}
+
 pub(crate) fn map_look(on_path: &[(&str, &str)]) -> ext::LookPath {
     let m: HashMap<String, String> = on_path
         .iter()

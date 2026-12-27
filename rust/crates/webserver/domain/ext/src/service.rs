@@ -200,7 +200,8 @@ impl Service {
     }
 }
 
-/// 없는 것을 사람의 말로 옮긴다 (FR-EXT-29). 옮기는 자리가 여기 하나인 것이 규칙이다.
+/// 없는 것을 사람의 말로 옮긴다 (FR-EXT-29). 통로를 열지 못한 사유와 API 의 `note` 가 쓴다. 화면은
+/// `missing` 을 받아 자기 언어로 옮긴다 (`lsp-client.js` 의 `lspMissingText`).
 pub fn missing_text(st: &Status) -> String {
     let Some(m) = &st.missing else {
         return String::new();

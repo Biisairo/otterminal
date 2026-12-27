@@ -258,6 +258,18 @@ async fn lsp_paths_put_errors() {
             "path_must_be_absolute",
         ),
         (
+            Some(PathsError::NotFound("/y".into())),
+            r#"{"paths":{"x":"/y"}}"#,
+            400,
+            "not_found",
+        ),
+        (
+            Some(PathsError::NotExecutable("/y".into())),
+            r#"{"paths":{"x":"/y"}}"#,
+            400,
+            "permission_denied",
+        ),
+        (
             Some(PathsError::Save("디스크".into())),
             r#"{"paths":{"x":"y"}}"#,
             500,

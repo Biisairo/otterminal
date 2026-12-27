@@ -15,6 +15,14 @@ class LspClient {
   constructor(app){ this.app=app }
 }
 
+function lspMissingText(m){
+  if(!m) return '';
+  if(m.kind==='runtime') return t('editor.lsp_need_runtime',{name:m.name});
+  if(m.kind==='tool') return t('editor.lsp_need_tool',{name:m.name});
+  if(m.kind==='target') return t('editor.lsp_need_target',{name:m.name});
+  return t('editor.lsp_not_fetched');
+}
+
 Object.assign(LspClient.prototype, {
 
   /**
@@ -75,7 +83,8 @@ Object.assign(LspClient.prototype, {
       }else if(found>0){
         state=LSP_PARTIAL+' ('+found+'/'+srvs.length+')';
       }else{
-        state=LSP_MISSING+(head.note?' · '+head.note:'');
+        const why=lspMissingText(head.missing);
+        state=LSP_MISSING+(why?' · '+why:'');
       }
 
       const done=found===srvs.length&&found>0;

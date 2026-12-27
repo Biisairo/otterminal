@@ -219,10 +219,10 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| POST | `/api/lsp/status` | 그 언어의 서버가 설치·기동돼 있는가 |
+| POST | `/api/lsp/status` | 그 언어의 서버가 설치·기동돼 있는가. 경로 표에 적힌 경로를 쓰지 못하면 그 서버에 `configProblem`(`not-found`·`not-executable`)이 실린다 |
 | POST | `/api/lsp/install` | 그 언어의 서버를 설치한다 |
 | GET | `/api/lsp/paths` | 서버가 보관하는 언어 서버 실행 파일 경로 표 `{paths:{"팩/서버":"절대경로"}}` |
-| PUT | `/api/lsp/paths` | 경로 표 전체 교체. 모르는 서버 400 `bad_request`, 상대경로 400 `path_must_be_absolute`, 저장 실패 500 `save_failed`. 바뀐 서버의 통로는 닫힌다(4003) — 브라우저가 다음 쓰임에 새 실행 파일로 다시 연다 |
+| PUT | `/api/lsp/paths` | 경로 표 전체 교체. 모르는 서버와 빈 값은 버린다. 상대경로 400 `path_must_be_absolute`. 새로 적거나 바꾼 경로에 파일이 없으면 400 `not_found`, 실행할 수 없으면 400 `permission_denied`. 저장 실패 500 `save_failed`. 바뀐 서버의 통로는 닫힌다(4003) — 브라우저가 다음 쓰임에 새 실행 파일로 다시 연다 |
 | GET | `/api/lsp/ws` | 언어 서버 통로(WebSocket) `?root=<루트>&server=<팩/서버>`. 메시지는 LSP JSON-RPC 본문(머리 없음)이다. 루트가 Editor 목록에 없거나 `server` 가 없으면 업그레이드 전에 4xx. 닫힘 code: 4001 `limit`(동시 실행 상한) · 4002(기동 실패, reason 은 사유) · 4003 `ended`(프로세스 종료·유휴 정리). 메시지 상한을 넘으면 닫힘 code 없이 연결이 끊긴다(그 뒤로는 쓰기가 막혀 1009 를 보낼 수 없다). 업그레이드는 `permessage-deflate` 를 제안해야 한다 — 아니면 400 |
 
 정의·참조·호버·진단은 브라우저가 통로(`/api/lsp/ws`)로 언어 서버와 직접 주고받는다. 서버는 메시지를 해석하지 않는다 — 파일 저장과 git 변화의 `workspace/didChangeWatchedFiles` 를 끼워 넣을 뿐이다.

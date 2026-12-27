@@ -18,7 +18,7 @@ const ownNames = (proto) => Object.getOwnPropertyNames(proto).filter((n) => n !=
 
 const LSP_METHODS = ['_lspConn', '_lspConnNote', '_lspConnOf', '_lspDismissed',
   '_lspDisplay', '_lspExtOf', '_lspFindRefs', '_lspGotoDef', '_lspInstall', '_lspInstallOnce', '_lspLinkAt', '_lspPaint',
-  '_lspPathPut', '_lspPathRows', '_lspPathsBind', '_lspPathsLoad',
+  '_lspPathPut', '_lspPathRefusal', '_lspPathRows', '_lspPathState', '_lspPathsBind', '_lspPathsLoad',
   '_lspRefresh', '_lspRootOfPath', '_lspRun', '_lspRunOn', '_lspSetDiag', '_lspStatusCached', '_lspStatusInvalidate',
   'lspClickDef', 'lspDismiss', 'lspExtFor', 'lspOfferFor', 'lspOfferInstall', 'lspOfferPending', 'lspOfferReopen'];
 // UX_AUDIT_FIX_SRS FR-UXF-82·83 로 개정: 이전 껍데기 `lspDismiss`(띠의 `다시 보지 않기`) / 지금 기록은 띠가 설 때
@@ -36,7 +36,7 @@ function loadLsp() {
   });
 }
 
-test('FR-ASE-7: LspClient 가 LSP 메서드 30개를 갖고 App 에는 지연 생성 접근자만 남는다', () => {
+test('FR-ASE-7: LspClient 가 LSP 메서드 32개를 갖고 App 에는 지연 생성 접근자만 남는다', () => {
   const ctx = loadLsp();
   assert.deepEqual(ownNames(ctx.LspClient.prototype), [...LSP_METHODS].sort());
   // REFACTOR3_FE_DELEG_SRS: App 의 껍데기(위임자) 열은 걷었다 — 부르는 쪽이 `app.lspClient().X()` 를 부른다.
