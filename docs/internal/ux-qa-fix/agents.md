@@ -11,7 +11,7 @@
 | FR-UQF-162 | F-agents-04 | S3 | 새로고침하면 알림의 사유가 사라져 모두 `주의가 필요합니다` 가 된다 | 서버가 사유를 함께 들고 스냅샷에 싣는다 | `e2e/uqf-agents-attention.spec.ts` 159·162(새로고침), `attn-reason` 단위, hub `attention_reasons_follow…`, httpapi `attention_snapshot_carries_reasons` | 완료 |
 | FR-UQF-163 | F-agents-05 | S3 | 권한 요청의 명령이 몇 초 뒤 일반 문구로 덮인다 | 이미 waiting 이고 도구·내용이 있으면 permission_prompt 가 그것을 덮지 않게 한다 | `e2e/uqf-agents-attention.spec.ts` 163, toolhub `toolless_waiting_keeps…`, hub `toolless_waiting_broadcasts…` | 완료 |
 | FR-UQF-164 | F-agents-06 | S3 | `otterctl notify` 의 라벨이 화면에 보이지 않는다 | 모르는 사유는 글로 보이고, 활동과 무관한 알림에는 활동 내용을 붙이지 않는다 | `e2e/uqf-agents-attention.spec.ts` 164, `attn-reason` 단위, toolhub `signal_text_reads_each_sequence` | 완료 |
-| FR-UQF-165 | F-agents-07 | S3 | 알림 센터를 키보드로 쓸 수 없고 Esc 로 닫히지 않는다 | 항목을 button 으로 만들고 열 때 첫 항목에 포커스, Esc 로 닫고 배지로 돌아간다 | `e2e/uqf-agents-attention.spec.ts` 165·166 | 완료 |
+| FR-UQF-165 | F-agents-07 | S3 | 알림 센터를 키보드로 쓸 수 없고 Esc 로 닫히지 않는다 | 항목을 button 으로 만들고 열 때 첫 항목에 포커스, Esc 로 닫고 배지로 돌아간다 | `e2e/uqf-agents-attention.spec.ts` 165·166, `e2e/tooltips.spec.ts` C10(항목 단추의 툴팁) | 완료 |
 | FR-UQF-166 | F-agents-08 | S3 | 이름이 같은 탭의 알림을 구별할 수 없다 | 창 이름을 흐린 글자로 함께 보인다 | `e2e/uqf-agents-attention.spec.ts` 165·166, `attn-reason` 단위 | 완료 |
 | FR-UQF-167 | F-agents-09 | S3 | 백그라운드로 보내면 탭 이름을 잃고 에이전트 상태가 보이지 않는다 | 백그라운드 기록에 붙인 이름과 원래 창을 남기고, 행에 에이전트 상태 아이콘을 보인다 | `e2e/uqf-agents-bg.spec.ts` 167, `bg-names` 단위 | 완료 |
 | FR-UQF-168 | F-agents-10 | S3 | 할 일을 고치다가 Esc 나 탭 닫기를 누르면 적은 글이 묻지 않고 사라진다 | 바뀐 것이 있으면 되돌리기 토스트를 보이거나 한 번 묻는다 | `e2e/uqf-agents-todo.spec.ts` 168(탭·작업 패널) | 완료 |

@@ -92,6 +92,7 @@ Object.assign(AttnCenter.prototype,{
     item.className='attn-item';
     const go=document.createElement('button');
     go.type='button';go.className='ui-btn ui-btn-ghost attn-go';
+    go.title=[it.name,it.win,it.reason,it.detail].filter(Boolean).join(' · ');
     const nameSpan=document.createElement('span');nameSpan.className='attn-name';nameSpan.textContent=it.name;nameSpan.title=it.name;
     const reasonSpan=document.createElement('span');reasonSpan.className='attn-reason';reasonSpan.textContent=it.reason;
     go.appendChild(nameSpan);
