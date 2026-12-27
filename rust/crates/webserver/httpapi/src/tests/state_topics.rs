@@ -128,7 +128,20 @@ async fn attention_set_and_clear_put_and_del() {
     let ops = deltas(&drain(&env.srv, &out));
     assert_eq!(
         ops,
-        vec![serde_json::json!({"op":"put","id":"p1","v":true})]
+        vec![serde_json::json!({"op":"put","id":"p1","v":"signaled"})]
+    );
+    let r = post_json(
+        &env.srv,
+        "/api/tools/attention/set",
+        r#"{"toolId":"p1","reason":"배포가 끝났습니다"}"#,
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    tokio::time::sleep(SETTLE).await;
+    let ops = deltas(&drain(&env.srv, &out));
+    assert_eq!(
+        ops,
+        vec![serde_json::json!({"op":"put","id":"p1","v":"배포가 끝났습니다"})]
     );
     let r = post_json(&env.srv, "/api/tools/attention/clear", r#"{"toolId":"p1"}"#).await;
     assert_eq!(r.status, 200, "{}", r.body);

@@ -41,7 +41,8 @@ function chatPersonSub(p,meId,activity){
   const parts=[t(p.kind==='user'?'chat.human':'chat.agent')];
   const local=chatNodeOf(p.id)===chatNodeOf(meId);
   const st=local&&p.kind!=='user'&&p.tool&&activity&&activity.get(p.tool);
-  if(st&&AGENT_STATE_LABEL[st.state]) parts.push(AGENT_STATE_LABEL[st.state]);
+  const state=AGENT_STATE_LABEL[agentStateOf(st)];
+  if(state) parts.push(state);
   if(p.notify) parts.push(t('chat.notify_is',{level:chatNotifyLabel(p.notify)}));
   return parts.join(' · ');
 }

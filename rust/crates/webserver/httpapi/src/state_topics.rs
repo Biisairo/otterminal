@@ -294,10 +294,9 @@ impl Server {
         Some(match name {
             "attention" => self
                 .attention()
-                .attention_ids()
-                .unwrap_or_default()
+                .attention_reasons()
                 .into_iter()
-                .map(|id| (id, Value::Bool(true)))
+                .map(|(id, reason)| (id, Value::String(reason)))
                 .collect(),
             "activity" => {
                 let mut m: Map = self

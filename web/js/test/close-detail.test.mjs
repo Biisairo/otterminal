@@ -3,11 +3,11 @@ import { test } from 'node:test';
 
 import { load, plain } from './harness.mjs';
 
-const lines = (app, ids) => plain(load(['core/close-detail.js'], {
+const lines = (app, ids) => plain(load(['core/agent-text.js', 'core/close-detail.js'], {
   expose: ['closeDetailLines'],
   globals: {
     t: (k, p) => k + ':' + p.n, tabName: (tab) => tab.name, DEFAULT_TOOL_NAME: 'Shell',
-    AGENT_STATE_LABEL: { working: '작업 중', idle: '쉬는 중' },
+    AGENT_STATE_LABEL: { working: '작업 중', idle: '쉬는 중' }, ACTIVITY_STATE: { DONE: 'done' },
   },
 }).closeDetailLines(app, ids));
 const app = (o = {}) => ({

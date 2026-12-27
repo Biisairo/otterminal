@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use otter_shared_toolhub::ToolInfo;
+use otter_shared_toolhub::{ActivityState, ToolInfo};
 use otter_webserver_envelope::payload;
 use serde::Serialize;
 
@@ -14,6 +14,8 @@ pub fn valid_activity_state(s: &str) -> bool {
 #[derive(Serialize)]
 struct ToolActivity<'a> {
     detail: &'a str,
+    #[serde(skip_serializing_if = "is_false")]
+    failed: bool,
     #[serde(skip_serializing_if = "str::is_empty")]
     interrupt: &'a str,
     state: &'a str,
@@ -23,23 +25,22 @@ struct ToolActivity<'a> {
 }
 
 /// `tool_activity` 본문이다.
-pub(crate) fn tool_activity_payload(
-    tool_id: &str,
-    state: &str,
-    tool: &str,
-    detail: &str,
-    interrupt: &str,
-) -> Vec<u8> {
+pub(crate) fn tool_activity_payload(tool_id: &str, a: &ActivityState) -> Vec<u8> {
     payload(
         "tool_activity",
         Some(&ToolActivity {
-            detail,
-            interrupt,
-            state,
-            tool,
+            detail: &a.detail,
+            failed: a.failed,
+            interrupt: a.interrupt.as_ref().map_or("", |i| i.source.as_str()),
+            state: &a.state,
+            tool: &a.tool,
             tool_id,
         }),
     )
+}
+
+fn is_false(v: &bool) -> bool {
+    !v
 }
 
 /// 알람 방송의 번호다 (ATTENTION_FIRING_SRS FR-ATD-1).

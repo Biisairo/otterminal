@@ -8,7 +8,7 @@ function closeDetailLines(app,toolIds){
     const fg=app.fgNames&&app.fgNames.get(id);
     const act=app._activity.get(id);
     const left=todos.get(id)||0;
-    return [name,fg&&fg!==name?fg:'',act?AGENT_STATE_LABEL[act.state]:'',left?t('close.todo_left',{n:left}):''].filter(Boolean).join(' · ');
+    return [name,fg&&fg!==name?fg:'',act?AGENT_STATE_LABEL[agentStateOf(act)]:'',left?t('close.todo_left',{n:left}):''].filter(Boolean).join(' · ');
   });
   const more=toolIds.length-CLOSE_DETAIL_MAX;
   if(more>0) lines.push(t('close.more',{n:more}));

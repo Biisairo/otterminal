@@ -18,7 +18,7 @@ function attnFaviconHref(attn,on){
   let done=false;
   for(const v of attn.values()){
     const r=v&&v.reason;
-    if(r==='waiting') return ATTN_FAVICON.waiting;
+    if(r==='waiting'||r==='turn_failed') return ATTN_FAVICON.waiting;
     if(r==='done') done=true;
   }
   return done?ATTN_FAVICON.done:ATTN_FAVICON.other;

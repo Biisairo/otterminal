@@ -43,7 +43,7 @@ class AgentsController extends Controller {
   }
 
   // FR-AAP-15: SSE tool_activity 수신 → 최신 상태로 덮어쓰고 카드 타깃 갱신
-  _onToolActivity({toolId,state,tool,detail,interrupt}={}){
+  _onToolActivity({toolId,state,tool,detail,interrupt,failed}={}){
     if(!toolId||!state) return;
     this.app.wsSync._restoreNote('activity',toolId);   // FR-RSF-4
     if(state===ACTIVITY_STATE.ENDED){ // 종료 → 카드 제거
@@ -54,7 +54,7 @@ class AgentsController extends Controller {
     // FR-ACU-16: SSE 는 사용량을 싣지 않는다 — 있던 것을 지우면 막대가 깜빡인다.
     // SUBAGENT_USAGE_SRS FR-SAU-25: 서브에이전트 목록도 같다.
     const prev=this.app._activity.get(toolId);
-    this.app._activity.set(toolId,{state,tool:tool||'',detail:detail||'',interrupt:interrupt||'',usage:prev&&prev.usage,subagents:prev&&prev.subagents});
+    this.app._activity.set(toolId,{state,tool:tool||'',detail:detail||'',interrupt:interrupt||'',failed:!!failed,usage:prev&&prev.usage,subagents:prev&&prev.subagents});
     this.agentsRender();
     this.app.chat?.views?._chatViewsPaint?.(); // ISSUE_TREE_CHAT_SRS FR-CUX-12: 참가자 행의 상태
   }
@@ -80,7 +80,7 @@ class AgentsController extends Controller {
         if(!a||!a.toolId) continue;
         seen.add(a.toolId);
         if(flight.has(a.toolId)) continue;
-        this.app._activity.set(a.toolId,{state:a.state,tool:a.tool||'',detail:a.detail||'',interrupt:a.interrupt||'',usage:a.usage,subagents:a.subagents}); // FR-ACU-17 · FR-SAU-25
+        this.app._activity.set(a.toolId,{state:a.state,tool:a.tool||'',detail:a.detail||'',interrupt:a.interrupt||'',failed:!!a.failed,usage:a.usage,subagents:a.subagents}); // FR-ACU-17 · FR-SAU-25
       }
       for(const id of Array.from(this.app._activity.keys())){
         if(!seen.has(id)&&!flight.has(id)) this.app._activity.delete(id);
@@ -230,7 +230,7 @@ class AgentsController extends Controller {
         const i=it.info||{};
         // `_agCardEl` 이 읽는 값 전부다 (FR-RPT-2).
         // FR-NAM-6: 표시 이름이 근거에 들어간다 — 파생 이름이 바뀌면 카드도 바뀐다.
-        return [it.loc.win.name||'',this.app.tool.life._toolName(it.toolId,it.loc.tab.name),i.state||'',i.tool||'',i.detail||'',i.interrupt||'',
+        return [it.loc.win.name||'',this.app.tool.life._toolName(it.toolId,it.loc.tab.name),agentStateOf(i)||'',i.tool||'',i.detail||'',i.interrupt||'',
                 this.app.attn.attnHas(it.toolId)?1:0,it.toolId===this.app.attn._agFocusedTool()?1:0,
                 agentUsageSig(i.usage),agentSubagentsSig(i.subagents)] // FR-ACU-15 · FR-SAU-24 · FR-ASV-37
           .join('\u0001');
@@ -458,6 +458,7 @@ class AgentsController extends Controller {
 
   _agCardFill(card,toolId,info,loc){
     info=info||{};
+    const state=agentStateOf(info),detail=agentDetailText(info);
     card.classList.toggle('attn',this.app.attn.attnHas(toolId));
     card.classList.toggle('focused',toolId===this.app.attn._agFocusedTool());
     // FR-NAM-1·6: 도구 이름은 한 자리에서 온다 — 에이전트 패널이 화면의 탭과
@@ -472,18 +473,18 @@ class AgentsController extends Controller {
      *   이유: 카드의 주인공(어느 탭인가)이 가장 작은 글자였다 (진단 D16·M12)
      */
     const dot=document.createElement('span');dot.className='ag-dot';
-    if(info.state) dot.classList.add(info.state);
-    dot.appendChild(agentStateIcon(info.state));  // UX_AUDIT_FIX_SRS FR-UXF-100
+    if(state) dot.classList.add(state);
+    dot.appendChild(agentStateIcon(state));  // UX_AUDIT_FIX_SRS FR-UXF-100
     const head=document.createElement('div');head.className='ag-line ag-line-head';
     head.append(dot,winDiv,locDiv,this.menu.moreEl(toolId));
     const st=document.createElement('span');st.className='ag-state';
-    if(info.state) st.classList.add(info.state); // 상태별 색(.ag-state.working 등)
-    st.textContent=[AGENT_STATE_LABEL[info.state]||info.state,info.tool,agentInterruptText(info.interrupt)].filter(Boolean).join(' · ');
+    if(state) st.classList.add(state); // 상태별 색(.ag-state.working 등)
+    st.textContent=[AGENT_STATE_LABEL[state]||state,info.tool,agentInterruptText(info.interrupt)].filter(Boolean).join(' · ');
     const what=document.createElement('div');what.className='ag-line ag-line-what';
     what.appendChild(st);
-    if(info.detail){const dt=document.createElement('span');dt.className='ag-detail';dt.textContent=info.detail;what.appendChild(dt);}
+    if(detail){const dt=document.createElement('span');dt.className='ag-detail';dt.textContent=detail;what.appendChild(dt);}
     const kids=[head,what];
-    if(info.state) card.title=st.textContent; // UX_BATCH14_SRS FR-RAS-2: 레일은 상태 글을 감추므로 마우스로 읽는다
+    if(state) card.title=[st.textContent,state===AGENT_STATE_FAILED?detail:''].filter(Boolean).join(' · '); // UX_BATCH14_SRS FR-RAS-2: 레일은 상태 글을 감추므로 마우스로 읽는다
     else card.removeAttribute('title');
     const uv=agentUsageView(info.usage); // FR-ACU-10·11
     if(uv) kids.push(this._agUsageEl(uv));

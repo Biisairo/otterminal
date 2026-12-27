@@ -691,3 +691,40 @@ async fn attn_daemon_old_daemon_unchanged() {
     assert!(d.reports.lock().unwrap().is_empty() && d.attends.lock().unwrap().is_empty());
     assert!(!env.tr.attention("t1") && env.tr.agent_state_of("t1").rearm_locked);
 }
+
+#[tokio::test]
+async fn attention_snapshot_carries_reasons() {
+    let env = tracked(&["1", "2"]);
+    let r = get(&env.srv, "/api/tools/attention").await;
+    assert!(r.json()["reasons"].is_null());
+    env.tr.signal_attention("1", "배포가 끝났습니다");
+    env.tr.set_activity("2", "working", "", "");
+    env.tr.signal_attention("2", "waiting");
+    let r = get(&env.srv, "/api/tools/attention").await;
+    assert_eq!(
+        r.json()["reasons"],
+        serde_json::json!({"1": "배포가 끝났습니다", "2": "waiting"})
+    );
+}
+
+#[tokio::test]
+async fn stop_failure_report_marks_the_card_failed() {
+    let env = tracked(&["t"]);
+    env.tr.set_busy_probe(None);
+    for body in [
+        r#"{"toolId":"t","state":"working","agent":"claude","hook":"UserPromptSubmit"}"#,
+        r#"{"toolId":"t","state":"done","detail":"rate_limit","agent":"claude","hook":"StopFailure"}"#,
+    ] {
+        assert_eq!(
+            post(&env.srv, "/api/tools/activity/set", body).await.status,
+            200
+        );
+    }
+    let r = get(&env.srv, "/api/tools/activity").await;
+    let card = &r.json()["activities"][0];
+    assert_eq!(card["state"], "done");
+    assert_eq!(card["failed"], true);
+    let got = env.published("tool_attention");
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0]["args"]["reason"], "turn_failed");
+}

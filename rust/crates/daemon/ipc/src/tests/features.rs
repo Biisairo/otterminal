@@ -60,7 +60,7 @@ async fn attn_push_only_to_attention_server() {
             &Value::from("attn"),
             &Value::from("t2"),
             &Value::from(ipc::ATTN_KIND_ATTENTION),
-            &Value::from("signaled")
+            &Value::from("text:hi")
         ),
         "{e}"
     );

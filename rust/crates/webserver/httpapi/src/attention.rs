@@ -75,6 +75,12 @@ impl AttentionSvc<'_> {
         }
     }
 
+    pub(crate) fn attention_reasons(&self) -> BTreeMap<String, String> {
+        self.t
+            .map(|t| t.attention_reasons().into_iter().collect())
+            .unwrap_or_default()
+    }
+
     pub(crate) fn signal_attention(&self, tool_id: &str, reason: &str) {
         let Some(t) = self.t else { return };
         if self.judges() {
@@ -244,6 +250,8 @@ fn ok() -> Response {
 struct ToolIds {
     #[serde(rename = "toolIds")]
     tool_ids: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    reasons: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -357,6 +365,7 @@ impl Server {
     pub(crate) async fn api_tools_attention(&self, _r: &mut Req) -> Response {
         write_json(&ToolIds {
             tool_ids: self.attention().attention_ids(),
+            reasons: self.attention().attention_reasons(),
         })
     }
 

@@ -7,7 +7,7 @@ import { load } from './harness.mjs';
  * ISSUE_TREE_CHAT_SRS FR-CUX-11·12 — 방 머리 셋째 줄과 참가자 목록 (TC-ITH-8 단위).
  */
 function ctx() {
-  return load(['core/i18n.js', 'i18n/ko.js', 'i18n/chat.ko.js', 'core/constants.js', 'core/constants-chat.js',
+  return load(['core/i18n.js', 'i18n/ko.js', 'i18n/chat.ko.js', 'core/constants.js', 'core/constants-chat.js', 'core/agent-text.js',
     'core/chat-store.js', 'core/chat-log.js'], {});
 }
 

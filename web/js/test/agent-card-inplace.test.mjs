@@ -45,7 +45,7 @@ function setup() {
       App: class {},
       document: { createElement: el, addEventListener() {}, body: { classList: { contains: () => false } } },
       ACTIVITY_STATE: { ENDED: 'ended', WORKING: 'working', DONE: 'done', WAITING: 'waiting', IDLE: 'idle' },
-      AGENT_STATE_ICON: { working: 'dot', done: 'check', waiting: 'more-horizontal', idle: 'circle' },
+      AGENT_STATE_FAILED: 'failed', AGENT_STATE_ICON: { working: 'dot', done: 'check', waiting: 'more-horizontal', idle: 'circle' },
       AGENT_STATE_LABEL: { working: 'working', done: 'done' },
       UIKit: { iconHTML: (n) => '<i:' + n + '>', icon: () => el('svg') },
       t: (k) => k,

@@ -1,7 +1,7 @@
 use std::sync::Mutex as StdMutex;
 
 use super::*;
-use crate::ATTN_WORKING_STALE;
+use crate::{ATTN_WORKING_STALE, REASON_TURN_FAILED};
 
 #[derive(Default)]
 struct Log {
@@ -182,11 +182,11 @@ fn rearm_lock_does_not_silence_l1() {
     let (p, log) = attn_pane("agent");
     p.attend();
     p.observe_output_at(b"\x1b]9;done\x07", 1);
-    assert_eq!(log.attn(), ["agent:signaled"]);
+    assert_eq!(log.attn(), ["agent:text:done"]);
     p.clear_attention();
     start_turn(&p);
     p.signal_attention("done");
-    assert_eq!(log.attn(), ["agent:signaled", "agent:done"]);
+    assert_eq!(log.attn(), ["agent:text:done", "agent:done"]);
 }
 
 #[test]
@@ -236,6 +236,7 @@ fn kill_cleans_attention() {
 }
 
 const CLAUDE_IDLE_OSC: &str = "\x1b]777;notify;Claude Code;Claude is waiting for your input\x07";
+const CLAUDE_IDLE_REASON: &str = "text:Claude Code — Claude is waiting for your input";
 
 #[test]
 fn agent_osc_rules() {
@@ -248,13 +249,13 @@ fn agent_osc_rules() {
 
     let (p, log) = attn_pane("plain");
     p.observe_output_at(CLAUDE_IDLE_OSC.as_bytes(), 1);
-    assert_eq!(log.attn(), ["plain:signaled"]);
+    assert_eq!(log.attn(), [format!("plain:{CLAUDE_IDLE_REASON}")]);
 
     let (p, log) = attn_pane("agent");
     p.set_activity("working", "", "");
     p.set_activity("ended", "", "");
     p.observe_output_at(CLAUDE_IDLE_OSC.as_bytes(), 1);
-    assert_eq!(log.attn(), ["agent:signaled"]);
+    assert_eq!(log.attn(), [format!("agent:{CLAUDE_IDLE_REASON}")]);
 
     let (p, log) = attn_pane("agent");
     let half = CLAUDE_IDLE_OSC.len() / 2;
@@ -262,7 +263,11 @@ fn agent_osc_rules() {
     p.observe_output_at(&CLAUDE_IDLE_OSC.as_bytes()[..half], 1);
     p.set_activity("ended", "", "");
     p.observe_output_at(&CLAUDE_IDLE_OSC.as_bytes()[half..], 2);
-    assert_eq!(log.attn(), ["agent:signaled"], "이월이 버려졌다");
+    assert_eq!(
+        log.attn(),
+        [format!("agent:{CLAUDE_IDLE_REASON}")],
+        "이월이 버려졌다"
+    );
 }
 
 #[test]
@@ -305,7 +310,7 @@ fn signal_rules() {
     p.signal_attention("codex");
     p.clear_attention();
     p.observe_output_at(b"\x1b]9;done\x07", 1);
-    assert_eq!(log.attn(), ["agent:codex", "agent:signaled"]);
+    assert_eq!(log.attn(), ["agent:codex", "agent:text:done"]);
 }
 
 #[test]
@@ -750,4 +755,65 @@ fn interrupt_survives_state_round_trip_and_old_state_reads() {
     )
     .unwrap();
     assert!(old.activity.unwrap().interrupt.is_none());
+}
+
+#[test]
+fn failed_turn_alarms_as_failure_and_next_turn_clears_it() {
+    let (p, log) = attn_pane("f1");
+    let failed = TurnNote {
+        failed: true,
+        ..note("a", "")
+    };
+    p.report_turn(activity::WORKING, "", "", true, &note("a", ""));
+    p.report_turn(activity::DONE, "", "rate_limit", true, &failed);
+    let a = p.activity().unwrap();
+    assert_eq!((a.state.as_str(), a.failed), (activity::DONE, true));
+    assert_eq!(log.attn(), ["f1:turn_failed"]);
+    assert_eq!(p.agent_state().attention_reason, REASON_TURN_FAILED);
+
+    p.report_turn(activity::DONE, "", "rate_limit", true, &failed);
+    assert_eq!(log.attn().len(), 1, "같은 턴의 실패가 두 번 울었다");
+
+    p.report_turn(activity::WORKING, "", "", true, &note("b", ""));
+    assert!(!p.activity().unwrap().failed);
+    p.report_turn(activity::DONE, "", "", true, &note("b", ""));
+    assert!(!p.activity().unwrap().failed);
+    assert_eq!(log.attn(), ["f1:turn_failed", "f1:done"]);
+}
+
+#[test]
+fn toolless_waiting_keeps_the_permission_request() {
+    let (p, _) = attn_pane("w1");
+    p.report_activity(activity::WAITING, "Bash", "git push origin main", true);
+    p.report_activity(activity::WAITING, "", "Claude needs your permission", true);
+    let a = p.activity().unwrap();
+    assert_eq!(
+        (a.tool.as_str(), a.detail.as_str()),
+        ("Bash", "git push origin main")
+    );
+
+    p.report_activity(activity::WAITING, "Edit", "a.rs", true);
+    assert_eq!(p.activity().unwrap().tool, "Edit");
+
+    p.report_activity(activity::WORKING, "", "", true);
+    p.report_activity(activity::WAITING, "", "question", true);
+    let a = p.activity().unwrap();
+    assert_eq!((a.tool.as_str(), a.detail.as_str()), ("", "question"));
+}
+
+#[test]
+fn attention_reason_survives_state_and_clears_with_attention() {
+    let (p, log) = attn_pane("r1");
+    p.signal_attention("배포가 끝났습니다");
+    let st = p.agent_state();
+    assert_eq!(st.attention_reason, "배포가 끝났습니다");
+    let q = Tool::new_detached("q", None);
+    q.restore_agent_state(&st);
+    assert_eq!(q.agent_state().attention_reason, "배포가 끝났습니다");
+    p.attend();
+    assert_eq!(p.agent_state().attention_reason, "");
+
+    p.observe_output_at(b"\x1b]9;done\x07", 1);
+    assert_eq!(log.attn(), ["r1:배포가 끝났습니다", "r1:text:done"]);
+    assert_eq!(p.agent_state().attention_reason, "text:done");
 }

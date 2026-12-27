@@ -142,7 +142,7 @@ class CommandPalette {
       const loc=a.tool.life.findToolLocation(toolId);
       if(!loc) continue;
       const info=a._activity&&a._activity.get(toolId);
-      const st=info&&info.state;
+      const st=agentStateOf(info);
       out.push({name:tabName(loc.tab,a.fgNames),detail:[loc.win&&loc.win.name,st&&AGENT_STATE_LABEL[st]].filter(Boolean).join(' · '),run:()=>a.attn.jumpToTool(toolId)});
     }
     return out;

@@ -134,7 +134,7 @@
 
   | 순위 | 주의 이유 | 에셋 |
   |---|---|---|
-  | 1 | `waiting` | `otter-14-red` |
+  | 1 | `waiting`, `turn_failed`(오류로 끝난 턴, UX_QA_FIX_SRS FR-UQF-159) | `otter-14-red` |
   | 2 | `done` | `otter-14-green` |
   | 3 | 그 밖의 모든 이유(`idle`, `signaled` 등) | `otter-14-yellow` |
   | — | 주의 없음 | `otter-15` |

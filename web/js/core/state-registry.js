@@ -44,7 +44,7 @@ const STATE_REGISTRY=[
     },
     // PERF M1 C3: 재연결의 재조회는 채널 토픽의 재구독이 맡는다 (CHANNEL_PROTOCOL §10.4).
     topic:'attention',
-    body:(m)=>({toolIds:[...m.keys()].sort()}),
+    body:(m)=>({toolIds:[...m.keys()].sort(),reasons:Object.fromEntries(m)}),
     revalidateOn:['softreload'],
   },
   {

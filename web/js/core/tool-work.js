@@ -9,7 +9,7 @@
  * 것이다(§2.2 SH-4).
  */
 const STATE_ICON_CLASS='state-icon';
-function stateIconOrder(){ return [ACTIVITY_STATE.WAITING,ACTIVITY_STATE.WORKING,ACTIVITY_STATE.DONE] }
+function stateIconOrder(){ return [ACTIVITY_STATE.WAITING,AGENT_STATE_FAILED,ACTIVITY_STATE.WORKING,ACTIVITY_STATE.DONE] }
 
 function stateIconSync(el,state,before){
   const cur=el.querySelector(':scope > .'+STATE_ICON_CLASS);
@@ -54,8 +54,7 @@ class ToolWork extends Controller {
   }
 
   tabState(toolId){
-    const a=toolId&&this.app._activity.get(toolId);
-    const st=a&&a.state;
+    const st=agentStateOf(toolId&&this.app._activity.get(toolId));
     return stateIconOrder().includes(st)?st:null;
   }
 

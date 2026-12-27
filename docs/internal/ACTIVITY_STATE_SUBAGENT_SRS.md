@@ -150,7 +150,7 @@ Activity 패널의 에이전트 카드가 실제 Claude Code 세션과 다른 �
   | `PostCompact` | `trigger` 가 `manual` | idle | | |
   | `PostCompact` | 그 밖 | 무시 | | |
   | `Stop` | | done | | |
-  | `StopFailure` | | done | | `error` 값 (예: `rate_limit`) |
+  | `StopFailure` | | done + `failed` (화면은 `오류로 멈춤`, UX_QA_FIX_SRS FR-UQF-159) | | `error` 값 (예: `rate_limit`) |
   | `SessionStart` | `source` 가 `compact` | 무시 | | |
   | `SessionStart` | 그 밖 | idle | | `source` |
   | `SessionEnd` | | ended | | |

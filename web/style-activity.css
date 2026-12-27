@@ -193,6 +193,7 @@ body.mobile .ag-group{height:var(--touch-min);padding:0 var(--sp-4) 0 var(--sp-2
 :is(.ag-state,.ag-dot).done{color:var(--text-bright)}
 :is(.ag-state,.ag-dot).waiting{color:var(--attn-text)}
 :is(.ag-state,.ag-dot).idle{color:var(--text)}
+:is(.ag-state,.ag-dot).failed{color:var(--danger-text)}
 /* UX_AUDIT_FIX_SRS D-39: detail(명령·경로·지시 글)은 참조 값이라 cyan 이다(FR-SEM-1, 상태바 cwd 와 같은 색).
      이전 동작: `--text-muted` — 아래 줄의 모델·사용량과 같은 색이라 셋이 한 덩어리로 읽혔다 */
 .ag-detail{flex:1 1 auto;min-width:0;font-size:var(--fs-sm);color:var(--term-cyan);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

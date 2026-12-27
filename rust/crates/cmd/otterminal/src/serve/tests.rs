@@ -527,7 +527,7 @@ async fn attention_wire_daemon_judges_server_broadcasts() {
     // 출력의 알림 시퀀스 — 데몬 Tool 이 판정한다.
     p.observe_output(b"\x1b]9;hi\x07");
     r.sse
-        .wait_for(&[r#""action":"tool_attention""#, r#""reason":"signaled""#]);
+        .wait_for(&[r#""action":"tool_attention""#, r#""reason":"text:hi""#]);
     assert!(r.tr.attention("t1"), "거울에 알람이 없다");
 
     // 보기만 한 해제 — 데몬에 보내고 그 결과가 방송된다.
