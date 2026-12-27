@@ -339,17 +339,23 @@ impl ToolClient {
 
     /// shellprobe 한 번이다 (FR-RRC-10). 옛 데몬·오류·모르는 값은 `Unknown` 이다 (NFR-RRC-3).
     pub fn shell_probe(&self, id: &str, pids: Option<&[i64]>) -> ShellState {
+        self.probe_shell(id, pids)
+            .map_or(ShellState::Unknown, |r| ShellState::parse(&r.state))
+    }
+
+    pub fn at_prompt(&self, id: &str) -> bool {
+        self.probe_shell(id, None).is_some_and(|r| r.prompt)
+    }
+
+    fn probe_shell(&self, id: &str, pids: Option<&[i64]>) -> Option<ShellProbeResult> {
         if !self.has_feature(FEATURE_SHELL_PROBE) {
-            return ShellState::Unknown;
+            return None;
         }
         let params = ShellProbeParams {
             id: id.to_owned(),
             pids: pids.map(<[i64]>::to_vec),
         };
-        match self.call::<ShellProbeResult, _>(METHOD_SHELL_PROBE, &params) {
-            Ok(r) => ShellState::parse(&r.state),
-            Err(_) => ShellState::Unknown,
-        }
+        self.call(METHOD_SHELL_PROBE, &params).ok()
     }
 
     /// 도구를 탭에서 떼거나(bg=true) 되돌린다. 도구가 없으면 거짓이다 (FR-BG-2/4/7).

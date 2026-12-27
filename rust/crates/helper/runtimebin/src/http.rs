@@ -389,6 +389,25 @@ pub(crate) fn print_code_refusal(w: &mut dyn Write, status: u16, raw: &[u8]) {
     );
 }
 
+pub(crate) fn print_refusal(w: &mut dyn Write, prefix: &str, status: u16, raw: &[u8]) {
+    let told = parse_refusal(raw).and_then(|r| {
+        let field = |f| take_field::<String>(f).filter(|s| !s.is_empty());
+        field(&r.error).or_else(|| match (field(&r.message), field(&r.code)) {
+            (Some(m), Some(c)) => Some(format!("{m} ({c})")),
+            (m, c) => m.or(c),
+        })
+    });
+    let text = clean(&told.unwrap_or_else(|| {
+        let body = String::from_utf8_lossy(raw).trim().to_owned();
+        match body.as_str() {
+            "" => format!("서버 오류 {status}"),
+            b if b.starts_with(['{', '[']) => format!("서버 오류 {status}: {b}"),
+            _ => body,
+        }
+    }));
+    let _ = writeln!(w, "{prefix}: {text}");
+}
+
 pub(crate) fn clean(s: &str) -> String {
     otter_shared_termtext::strip(s)
 }

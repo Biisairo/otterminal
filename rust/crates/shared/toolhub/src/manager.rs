@@ -837,6 +837,21 @@ impl ToolManager {
         judge_shell(parents.as_ref(), p.cmd_process_pid(), cands)
     }
 
+    pub fn at_prompt(&self, id: &str) -> bool {
+        let Some(p) = self.get(id) else {
+            return false;
+        };
+        let pid = p.cmd_process_pid();
+        if pid <= 0 || p.terminal().is_none_or(|t| t.foreground_pgid().is_some()) {
+            return false;
+        }
+        self.inner
+            .info
+            .names(&[pid])
+            .get(&pid)
+            .is_some_and(|n| is_shell_name(&process_name(n)))
+    }
+
     pub fn snapshot_tool(&self, id: &str) -> ToolSnapshot {
         self.snapshot_tool_since(id, -1)
     }
@@ -1679,17 +1694,25 @@ pub(crate) fn cwd_tab_name(cwd: &str, home: &str) -> String {
 
 /// 전경 프로세스 이름을 다듬는다. 셸이면 "" 다.
 pub(crate) fn derived_name(raw: &str) -> String {
+    let name = process_name(raw);
+    let sep = if cfg!(windows) { "\\" } else { "/" };
+    if name.is_empty() || name == "." || name == sep || is_shell_name(&name) {
+        return String::new();
+    }
+    truncate_chars(&name, FG_NAME_MAX)
+}
+
+fn process_name(raw: &str) -> String {
     let name = raw.trim();
     if name.is_empty() {
         return String::new();
     }
     let base = filepath::base(name);
-    let name = base.strip_prefix('-').unwrap_or(&base);
-    let sep = if cfg!(windows) { "\\" } else { "/" };
-    if name.is_empty() || name == "." || name == sep || FG_SHELL_NAMES.contains(&name) {
-        return String::new();
-    }
-    truncate_chars(name, FG_NAME_MAX)
+    base.strip_prefix('-').unwrap_or(&base).to_owned()
+}
+
+fn is_shell_name(name: &str) -> bool {
+    FG_SHELL_NAMES.contains(&name)
 }
 
 #[cfg(test)]

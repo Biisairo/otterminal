@@ -445,19 +445,19 @@
 302 "moved" detach
   code=1
   stdout=""
-  stderr="detach: 서버 오류 302: moved\n"
+  stderr="detach: moved\n"
 302 "moved" detach --restore
   code=1
   stdout=""
-  stderr="detach: 서버 오류 302: moved\n"
+  stderr="detach: moved\n"
 302 "moved" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 302\n"
+  stderr="detach: moved\n"
 302 "moved" detach --run
   code=1
   stdout=""
-  stderr="detach: 서버 오류 302: moved\n"
+  stderr="detach: moved\n"
 302 "moved" edit
   code=0
   stdout="moved\n"
@@ -505,19 +505,19 @@
 400 "{\"error\":\"bad\"}" detach
   code=1
   stdout=""
-  stderr="detach: 서버 오류 400: {\"error\":\"bad\"}\n"
+  stderr="detach: bad\n"
 400 "{\"error\":\"bad\"}" detach --restore
   code=1
   stdout=""
-  stderr="detach: 서버 오류 400: {\"error\":\"bad\"}\n"
+  stderr="detach: bad\n"
 400 "{\"error\":\"bad\"}" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 400\n"
+  stderr="detach: bad\n"
 400 "{\"error\":\"bad\"}" detach --run
   code=1
   stdout=""
-  stderr="detach: 서버 오류 400: {\"error\":\"bad\"}\n"
+  stderr="detach: bad\n"
 400 "{\"error\":\"bad\"}" edit
   code=1
   stdout=""
@@ -565,19 +565,19 @@
 400 "bad url\n" detach
   code=1
   stdout=""
-  stderr="detach: 서버 오류 400: bad url\n\n"
+  stderr="detach: bad url\n"
 400 "bad url\n" detach --restore
   code=1
   stdout=""
-  stderr="detach: 서버 오류 400: bad url\n\n"
+  stderr="detach: bad url\n"
 400 "bad url\n" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 400\n"
+  stderr="detach: bad url\n"
 400 "bad url\n" detach --run
   code=1
   stdout=""
-  stderr="detach: 서버 오류 400: bad url\n\n"
+  stderr="detach: bad url\n"
 400 "bad url\n" edit
   code=1
   stdout=""
@@ -625,19 +625,19 @@
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" detach
   code=1
   stdout=""
-  stderr="detach: 서버 오류 409: {\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}\n"
+  stderr="detach: conflict\n"
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" detach --restore
   code=1
   stdout=""
-  stderr="detach: 서버 오류 409: {\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}\n"
+  stderr="detach: conflict\n"
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 409\n"
+  stderr="detach: conflict\n"
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" detach --run
   code=1
   stdout=""
-  stderr="detach: 서버 오류 409: {\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}\n"
+  stderr="detach: conflict\n"
 409 "{\"error\":\"conflict\",\"detail\":\"d\",\"code\":\"x\"}" edit
   code=1
   stdout=""
@@ -685,19 +685,19 @@
 409 "{\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}" detach
   code=1
   stdout=""
-  stderr="detach: 서버 오류 409: {\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}\n"
+  stderr="detach: node_taken\n"
 409 "{\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}" detach --restore
   code=1
   stdout=""
-  stderr="detach: 서버 오류 409: {\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}\n"
+  stderr="detach: node_taken\n"
 409 "{\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 409\n"
+  stderr="detach: node_taken\n"
 409 "{\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}" detach --run
   code=1
   stdout=""
-  stderr="detach: 서버 오류 409: {\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}\n"
+  stderr="detach: node_taken\n"
 409 "{\"error\":\"node_taken\",\"memberId\":\"m\",\"state\":\"s\",\"hint\":\"h\",\"runId\":\"r\",\"stale\":true,\"unreported\":[{\"role\":\"a\",\"state\":\"b\",\"memberId\":\"c\"}]}" edit
   code=1
   stdout=""
@@ -745,19 +745,19 @@
 422 "{\"code\":\"edge_x\",\"message\":\"m\\u0007\"}" detach
   code=1
   stdout=""
-  stderr="detach: 서버 오류 422: {\"code\":\"edge_x\",\"message\":\"m\\u0007\"}\n"
+  stderr="detach: m (edge_x)\n"
 422 "{\"code\":\"edge_x\",\"message\":\"m\\u0007\"}" detach --restore
   code=1
   stdout=""
-  stderr="detach: 서버 오류 422: {\"code\":\"edge_x\",\"message\":\"m\\u0007\"}\n"
+  stderr="detach: m (edge_x)\n"
 422 "{\"code\":\"edge_x\",\"message\":\"m\\u0007\"}" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 422\n"
+  stderr="detach: m (edge_x)\n"
 422 "{\"code\":\"edge_x\",\"message\":\"m\\u0007\"}" detach --run
   code=1
   stdout=""
-  stderr="detach: 서버 오류 422: {\"code\":\"edge_x\",\"message\":\"m\\u0007\"}\n"
+  stderr="detach: m (edge_x)\n"
 422 "{\"code\":\"edge_x\",\"message\":\"m\\u0007\"}" edit
   code=1
   stdout=""
@@ -805,19 +805,19 @@
 500 "raw body" detach
   code=1
   stdout=""
-  stderr="detach: 서버 오류 500: raw body\n"
+  stderr="detach: raw body\n"
 500 "raw body" detach --restore
   code=1
   stdout=""
-  stderr="detach: 서버 오류 500: raw body\n"
+  stderr="detach: raw body\n"
 500 "raw body" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 500\n"
+  stderr="detach: raw body\n"
 500 "raw body" detach --run
   code=1
   stdout=""
-  stderr="detach: 서버 오류 500: raw body\n"
+  stderr="detach: raw body\n"
 500 "raw body" edit
   code=1
   stdout=""
@@ -873,7 +873,7 @@
 500 "{\"error\":5}" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 500\n"
+  stderr="detach: 서버 오류 500: {\"error\":5}\n"
 500 "{\"error\":5}" detach --run
   code=1
   stdout=""
@@ -925,19 +925,19 @@
 503 "{\"error\":\"e\",\"stale\":\"x\"}" detach
   code=1
   stdout=""
-  stderr="detach: 서버 오류 503: {\"error\":\"e\",\"stale\":\"x\"}\n"
+  stderr="detach: e\n"
 503 "{\"error\":\"e\",\"stale\":\"x\"}" detach --restore
   code=1
   stdout=""
-  stderr="detach: 서버 오류 503: {\"error\":\"e\",\"stale\":\"x\"}\n"
+  stderr="detach: e\n"
 503 "{\"error\":\"e\",\"stale\":\"x\"}" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 503\n"
+  stderr="detach: e\n"
 503 "{\"error\":\"e\",\"stale\":\"x\"}" detach --run
   code=1
   stdout=""
-  stderr="detach: 서버 오류 503: {\"error\":\"e\",\"stale\":\"x\"}\n"
+  stderr="detach: e\n"
 503 "{\"error\":\"e\",\"stale\":\"x\"}" edit
   code=1
   stdout=""
@@ -985,19 +985,19 @@
 502 "{\"code\":7,\"message\":\"m\"}" detach
   code=1
   stdout=""
-  stderr="detach: 서버 오류 502: {\"code\":7,\"message\":\"m\"}\n"
+  stderr="detach: m\n"
 502 "{\"code\":7,\"message\":\"m\"}" detach --restore
   code=1
   stdout=""
-  stderr="detach: 서버 오류 502: {\"code\":7,\"message\":\"m\"}\n"
+  stderr="detach: m\n"
 502 "{\"code\":7,\"message\":\"m\"}" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 502\n"
+  stderr="detach: m\n"
 502 "{\"code\":7,\"message\":\"m\"}" detach --run
   code=1
   stdout=""
-  stderr="detach: 서버 오류 502: {\"code\":7,\"message\":\"m\"}\n"
+  stderr="detach: m\n"
 502 "{\"code\":7,\"message\":\"m\"}" edit
   code=1
   stdout=""
@@ -1053,7 +1053,7 @@
 500 "[1]" detach --list
   code=1
   stdout=""
-  stderr="detach: 서버 오류 500\n"
+  stderr="detach: 서버 오류 500: [1]\n"
 500 "[1]" detach --run
   code=1
   stdout=""

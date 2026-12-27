@@ -503,7 +503,8 @@ pub(crate) fn shell_probe(c: &Conn, req: &PanedRequest) -> Line {
                 .filter_map(|x| i32::try_from(x).ok())
                 .collect();
             let state = c.pm.shell_probe(&p.id, &pids).as_str().to_owned();
-            ok(req.id, &ipc::ShellProbeResult { state })
+            let prompt = c.pm.at_prompt(&p.id);
+            ok(req.id, &ipc::ShellProbeResult { state, prompt })
         }
         Err(l) => l,
     }

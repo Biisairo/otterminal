@@ -146,6 +146,9 @@ impl ToolHub for Hub {
     fn shell_probe(&self, id: &str, pids: Option<&[i64]>) -> ShellState {
         self.0.shell_probe(id, pids)
     }
+    fn at_prompt(&self, id: &str) -> bool {
+        self.0.at_prompt(id)
+    }
     fn delete(&self, id: &str) -> Result<(), ToolError> {
         self.0.delete(id).map_err(tool_err)
     }

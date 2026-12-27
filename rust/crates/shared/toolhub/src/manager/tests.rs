@@ -274,6 +274,25 @@ fn busy_many_and_shell_probe() {
 }
 
 #[test]
+fn prompt_needs_a_shell_in_the_foreground() {
+    let info = leak(FakeInfo {
+        children: [(1002, true)].into_iter().collect(),
+        ..FakeInfo::named(&[(1001, "-bash"), (1002, "/bin/zsh"), (1003, "codex")])
+    });
+    let m = batch_manager(info, 4);
+    assert!(m.at_prompt("a"), "로그인 셸");
+    assert!(m.at_prompt("b"), "배경 작업이 있는 셸");
+    assert!(!m.at_prompt("c"), "도구의 프로세스가 에이전트다");
+    assert!(!m.at_prompt("d"), "이름을 모른다");
+    assert!(!m.at_prompt("없음"));
+    let fg = Arc::new(StdMutex::new(Some(1500)));
+    m.adopt(fg_tool("a", 1001, &fg));
+    assert!(!m.at_prompt("a"), "다른 프로그램이 전경이다");
+    *fg.lock().unwrap() = None;
+    assert!(m.at_prompt("a"));
+}
+
+#[test]
 fn background_list_one_cwds_query_and_order() {
     let info = leak(FakeInfo::default());
     let m = batch_manager(info, 5);

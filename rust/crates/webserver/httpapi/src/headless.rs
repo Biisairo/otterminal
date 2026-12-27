@@ -4,12 +4,13 @@ use http::StatusCode;
 use otter_shared_httpresp::Response;
 use otter_shared_otterlog::infof;
 use otter_shared_toolhub::{DEFAULT_COLS, DEFAULT_ROWS, Placement};
+use otter_webserver_apierr as apierr;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 use crate::Server;
 use crate::go_embed::{Obj, raw};
-use crate::httperr::{decode_json_body, write_json, write_tool_io_error};
+use crate::httperr::{decode_json_body, write_json, write_tool_io_error, write_tool_io_error_code};
 use crate::req::Req;
 use crate::tools_api::off_thread;
 
@@ -44,6 +45,14 @@ impl Server {
             Ok(b) => b,
             Err(res) => return res,
         };
+        let folder = std::path::Path::new(&body.cwd);
+        if !body.cwd.is_empty() && (folder.is_relative() || !folder.is_dir()) {
+            return write_tool_io_error_code(
+                StatusCode::BAD_REQUEST,
+                apierr::CODE_TOOL_CWD_MISSING,
+                &format!("폴더가 없거나 절대 경로가 아닙니다: {}", body.cwd),
+            );
+        }
         let Some(srv) = self.arc() else {
             return write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "server gone");
         };

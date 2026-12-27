@@ -543,6 +543,29 @@ fn detach_payloads() {
         )
     );
 
+    let here = std::env::current_dir().unwrap();
+    for (given, want) in [("sub/..", here.clone()), ("a/b", here.join("a").join("b"))] {
+        let before = srv.requests().len();
+        let got = run_with(&env, run_detach, &["--run", "x", "--cwd", given], b"");
+        assert_eq!(got.0, 0, "{}", got.2);
+        assert_eq!(
+            srv.requests()[before].json()["cwd"],
+            want.to_str().unwrap(),
+            "{given}"
+        );
+    }
+    let refused = TestServer::fixed(400, r#"{"error":"폴더가 없습니다: /none"}"#);
+    let got = run_with(
+        &refused.env(home.path()),
+        run_detach,
+        &["--run", "x", "--cwd", "/none"],
+        b"",
+    );
+    assert_eq!(
+        (got.0, got.1.as_str(), got.2.as_str()),
+        (1, "", "detach: 폴더가 없습니다: /none\n")
+    );
+
     let srv = TestServer::fixed(
         200,
         r#"{"background":[{"toolId":"b1","name":"빌드 \"1\"","cwd":"/w","since":1}]}"#,

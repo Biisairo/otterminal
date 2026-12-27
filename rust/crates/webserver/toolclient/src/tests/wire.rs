@@ -453,6 +453,29 @@ fn shell_probe_one_rpc() {
 }
 
 #[test]
+fn at_prompt_reads_the_probe() {
+    for (features, result, want) in [
+        (
+            json!([FEATURE_SHELL_PROBE]),
+            json!({"state": "busy", "prompt": true}),
+            true,
+        ),
+        (
+            json!([FEATURE_SHELL_PROBE]),
+            json!({"state": "idle"}),
+            false,
+        ),
+        (Value::Null, json!({"state": "idle", "prompt": true}), false),
+    ] {
+        let (sock, _lines) = raw_fake(
+            json!({"version": PROTOCOL_VERSION, "features": features}),
+            move |req| Some(resp(req.id, result.clone())),
+        );
+        assert_eq!(dial(&sock).at_prompt("a"), want);
+    }
+}
+
+#[test]
 fn shell_probe_legacy() {
     let (_s, pc, lines) = shell_probe_fake(Value::Null, false, "idle");
     assert_eq!(pc.shell_probe("a", None), ShellState::Unknown);

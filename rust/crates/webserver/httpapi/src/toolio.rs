@@ -21,6 +21,13 @@ use crate::toolhub::{ToolError, with_req};
 
 const NO_TERMINAL: &str = "터미널이 없다";
 const CLEAR_BUSY: &str = "전체 화면 프로그램이 화면을 쓰고 있어 지울 수 없다";
+const MSG_BARE_SHELL: &str = "보내지 않았습니다. 그 탭에는 에이전트가 없고 셸만 있어 글이 명령으로 실행될 수 있습니다. 셸에 명령을 넣으려면 otterctl send-input 을 쓰세요";
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum DeliverError {
+    BareShell,
+    Failed(String),
+}
 
 /// 서버가 보낸 봉투의 발신자 이름이다.
 #[allow(dead_code)]
@@ -113,12 +120,12 @@ impl Server {
     }
 
     /// 에이전트 메시지를 보낸다 (AGENT_PROMPT_SUBMIT_SRS FR-PSM-40·42). claude 가 도는 탭이면 큐에 넣고
-    /// `queued`·`held`, 아니면 입력에 넣고 제출해 `pasted` 다.
+    /// `queued`·`held`, 셸만 있으면 거절, 아니면 입력에 넣고 제출해 `pasted` 다.
     pub(crate) fn deliver_envelope(
         &self,
         tool_id: &str,
         envelope: &str,
-    ) -> Result<&'static str, String> {
+    ) -> Result<&'static str, DeliverError> {
         let mut put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
         if put == Enqueued::NoTarget && self.shows_claude(tool_id) {
             self.inbox.mark_claude(tool_id);
@@ -127,10 +134,16 @@ impl Server {
         match put {
             Enqueued::Queued => Ok(DELIVERY_QUEUED),
             Enqueued::Held => Ok(DELIVERY_HELD),
+            Enqueued::NoTarget if self.at_prompt(tool_id) => Err(DeliverError::BareShell),
             Enqueued::NoTarget => self
                 .deliver_to_tool(tool_id, envelope, true)
-                .map(|()| DELIVERY_PASTED),
+                .map(|()| DELIVERY_PASTED)
+                .map_err(DeliverError::Failed),
         }
+    }
+
+    fn at_prompt(&self, tool_id: &str) -> bool {
+        self.tools(None).is_some_and(|h| h.at_prompt(tool_id))
     }
 
     pub(crate) fn shows_claude(&self, tool_id: &str) -> bool {
@@ -370,7 +383,12 @@ impl Server {
         let envelope = agent_envelope(&sender, &tool_id, &body.message);
         let delivery = match self.deliver_envelope(&tool_id, &envelope) {
             Ok(d) => d,
-            Err(e) => return write_tool_io_error(StatusCode::INTERNAL_SERVER_ERROR, &e),
+            Err(DeliverError::BareShell) => {
+                return write_tool_io_error(StatusCode::CONFLICT, MSG_BARE_SHELL);
+            }
+            Err(DeliverError::Failed(e)) => {
+                return write_tool_io_error(StatusCode::INTERNAL_SERVER_ERROR, &e);
+            }
         };
         infof!(
             None,

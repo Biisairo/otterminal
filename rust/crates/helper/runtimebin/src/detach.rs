@@ -1,7 +1,5 @@
 //! `detach` — 현재 도구를 백그라운드로 보내고 탭을 닫는다 (FR-BG-2/6/7, FR-BGR-3, FR-BGP-3).
 
-use std::io::Write;
-
 use otter_gocompat::{json, strconv};
 use otter_shared_apipath as apipath;
 use otter_shared_otterenv as otterenv;
@@ -12,7 +10,8 @@ use crate::argparse::{ArgError, ArgSpec, unknown_arg};
 use crate::ctx::{Ctx, errf, outf};
 use crate::helptext::DETACH_HELP;
 use crate::http::{
-    ExitRule, HttpOut, base_url, http_exit, http_get, http_post_json, refuse_with, self_tool_id,
+    ExitRule, HttpOut, base_url, http_exit, http_get, http_post_json, print_refusal, refuse_with,
+    self_tool_id,
 };
 use crate::otterctl::post::otterctl_delivery;
 
@@ -145,27 +144,18 @@ fn detach_post(ctx: &mut Ctx<'_>, action: &str, args: Value) -> i32 {
         &format!("{}{}", base_url(ctx.env), apipath::COMMANDS),
         &json!({"action": action, "args": args}),
     );
-    match http_exit(ctx, r, detach_rule(true)) {
+    match http_exit(ctx, r, detach_rule()) {
         Ok(body) => otterctl_delivery(ctx, "detach", &body),
         Err(code) => code,
     }
 }
 
-/// detach 의 응답 해석이다. with_body 면 거절 줄에 서버 본문을 싣는다.
-fn detach_rule(with_body: bool) -> ExitRule<'static> {
+fn detach_rule() -> ExitRule<'static> {
     ExitRule {
         prefix: "detach",
         on_err: None,
         ok: None,
-        refuse: refuse_with(move |w: &mut dyn Write, status, body: &[u8]| {
-            if with_body {
-                let _ = write!(w, "detach: 서버 오류 {status}: ");
-                let _ = w.write_all(body);
-                let _ = w.write_all(b"\n");
-                return;
-            }
-            let _ = writeln!(w, "detach: 서버 오류 {status}");
-        }),
+        refuse: refuse_with(|w, status, body| print_refusal(w, "detach", status, body)),
     }
 }
 
@@ -174,13 +164,24 @@ fn detach_run(ctx: &mut Ctx<'_>, cmdline: &str, cwd: &str) -> i32 {
     let mut body = Map::new();
     body.insert("command".into(), Value::from(cmdline));
     if !cwd.is_empty() {
-        body.insert("cwd".into(), Value::from(cwd));
+        let abs = match otter_gocompat::filepath::abs(cwd) {
+            Ok(a) => a,
+            Err(e) => {
+                errf!(
+                    ctx,
+                    "detach: 경로 변환 실패: {}\n",
+                    otter_gocompat::oserr::go_error_string(&e)
+                );
+                return 1;
+            }
+        };
+        body.insert("cwd".into(), Value::from(abs));
     }
     let r: HttpOut = http_post_json(
         &format!("{}{}", base_url(ctx.env), apipath::TOOLS_HEADLESS),
         &Value::Object(body),
     );
-    let raw = match http_exit(ctx, r, detach_rule(true)) {
+    let raw = match http_exit(ctx, r, detach_rule()) {
         Ok(b) => b,
         Err(code) => return code,
     };
@@ -205,7 +206,7 @@ fn detach_list(ctx: &mut Ctx<'_>) -> i32 {
         base_url(ctx.env),
         apipath::TOOLS_BACKGROUND
     ));
-    let body = match http_exit(ctx, r, detach_rule(false)) {
+    let body = match http_exit(ctx, r, detach_rule()) {
         Ok(b) => b,
         Err(code) => return code,
     };

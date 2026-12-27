@@ -1,6 +1,6 @@
 //! 주입 trait 의 가짜 (Go `fakes_test.go`·`sandbox_handlers_test.go`·`handlers_stats_test.go`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
@@ -34,6 +34,7 @@ pub(crate) struct FakeHub {
     pub(crate) bg: Mutex<Vec<BackgroundEntry>>,
     pub(crate) busy: Mutex<HashMap<String, bool>>,
     pub(crate) cwds: Mutex<HashMap<String, String>>,
+    pub(crate) prompts: Mutex<HashSet<String>>,
     /// 마지막 Create 의 인자 (cwd, cols, rows, place).
     pub(crate) last: Mutex<Option<(String, u16, u16, Placement)>>,
     pub(crate) created: AtomicUsize,
@@ -285,6 +286,9 @@ impl ToolHub for FakeHub {
     }
     fn shell_probe(&self, _: &str, _: Option<&[i64]>) -> ShellState {
         ShellState::Idle
+    }
+    fn at_prompt(&self, id: &str) -> bool {
+        self.prompts.lock().unwrap().contains(id)
     }
     fn delete(&self, id: &str) -> Result<(), ToolError> {
         self.deleted.lock().unwrap().push(id.to_owned());
