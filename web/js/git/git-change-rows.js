@@ -75,6 +75,7 @@ class GitChangeRows extends GitPart {
     const collapsed=this.p._collapsed.has(g.key)||!entries.length;
     box.classList.toggle('collapsed',collapsed);
     UIKit.caret(box.querySelector('.git-group-caret'),!collapsed);
+    this.p.changeKeys.dress(box.querySelector('.git-group-head'),g.name+' '+cnt.textContent);
     const rows=box.querySelector('.git-group-rows');
     if(collapsed){rows.innerHTML=''; return}
     const limit=this.p._shown.get(g.key)||GIT_FILE_ROW_CHUNK;
@@ -202,7 +203,7 @@ class GitChangeRows extends GitPart {
         kind:'ghost',size:'lg',cls:'git-file-act',dataset:{act:c.act},
         onClick:ev=>{ev.stopPropagation();this.p.files._dirBulk(it.group,it.path,c.act)}}));
     }
-    this.p.changeKeys.dress(d,{label:it.label,depth:it.depth,expanded:!it.collapsed});
+    this.p.changeKeys.dress(d,it.label);
     d.addEventListener('click',()=>{
       if(this.p._dirCollapsed.has(key)) this.p._dirCollapsed.delete(key);
       else this.p._dirCollapsed.add(key);
@@ -261,7 +262,7 @@ class GitChangeRows extends GitPart {
       acts.appendChild(this._rowActBtn(group,e,c.act));
     }
     d.appendChild(acts);
-    this.p.changeKeys.dress(d,{label:ch+' '+d.title,depth,selected:d.classList.contains('sel')});
+    this.p.changeKeys.dress(d,ch+' '+d.title);
     this._rowWire(d,group,e);
     return d;
   }

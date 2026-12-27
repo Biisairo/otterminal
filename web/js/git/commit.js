@@ -100,6 +100,7 @@ class GitCommit extends GitView {
   // 다시 선택될 수 있다.
   unmount(){
     this._menuClose();
+    TIMERS.cancel(this._askT); this._askT=null; this._askedKey=null;
     this._msg=null;
     super.unmount();
     this._undoHide();

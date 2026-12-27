@@ -600,7 +600,7 @@ test.describe('FR-UQF-85 — 변경 목록의 키보드', () => {
     await page.keyboard.press('Enter');
     await expect(row(page, 'staged', 'a.txt')).toBeVisible({ timeout: 15000 });
     expect(git(repo, 'diff', '--cached', '--name-only').trim()).toBe('a.txt');
-    await expect(changes(page).locator('.git-group-rows .git-file:focus')).toHaveCount(1);
+    await expect(row(page, 'working', 'b.txt')).toBeFocused();
   });
 
   test('UQF-85: 관측이 행을 다시 그려도 포커스가 남는다', async ({ page }) => {
@@ -626,11 +626,12 @@ test.describe('FR-UQF-85 — 변경 목록의 키보드', () => {
     await expect(d).toBeVisible({ timeout: 15000 });
     await changes(page).locator('.git-group[data-group="working"] .git-group-bulk[data-act="discard"]').focus();
     await page.keyboard.press('Tab');
+    await expect(row(page, 'working', 'dir/a.txt')).toBeFocused();
+    await page.keyboard.press('ArrowUp');
     await expect(d).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(row(page, 'working', 'dir/a.txt')).toHaveCount(0);
     await expect(d).toBeFocused();
-    await expect(d).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('ArrowRight');
     await expect(row(page, 'working', 'dir/a.txt')).toBeVisible();
     await page.keyboard.press('ArrowDown');

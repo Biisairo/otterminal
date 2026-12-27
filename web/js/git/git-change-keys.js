@@ -8,52 +8,45 @@ class GitChangeKeys extends GitPart {
     this.own(UIKit.roving(files,{items:()=>this._rows(files),activate:row=>row.click()}));
   }
 
-  dress(row,spec){
+  dress(row,label){
     row.tabIndex=-1;
-    row.setAttribute('role','treeitem');
-    row.setAttribute('aria-level',String((spec.depth||0)+1));
-    row.setAttribute('aria-label',spec.label);
-    if(spec.selected!==undefined) row.setAttribute('aria-selected',String(spec.selected));
-    if(spec.expanded!==undefined) row.setAttribute('aria-expanded',String(spec.expanded));
+    row.setAttribute('role','group');
+    row.setAttribute('aria-label',label);
     for(const b of row.querySelectorAll('.git-file-act')) b.tabIndex=-1;
   }
 
   hold(files){
     const rows=this._rows(files), ae=document.activeElement, at=rows.findIndex(r=>r.contains(ae));
-    const key=at<0?'':this._rowKey(rows[at]), act=at<0?'':ae.dataset.act;
+    const act=at<0?'':ae.dataset.act;
+    const near=at<0?[]:[...rows.slice(at),...rows.slice(0,at).reverse()].map(r=>this._rowKey(r));
     return ()=>{
-      for(const g of files.querySelectorAll('.git-group')) this._dressGroup(g);
       const now=this._rows(files);
       if(!now.length) return;
-      const back=key?now.find(r=>this._rowKey(r)===key):null;
-      if(key&&!files.contains(document.activeElement)){
-        const btn=back&&act?this._acts(back).find(b=>b.dataset.act===act):null;
-        (btn||back||now[Math.min(at,now.length-1)]).focus({preventScroll:true});
+      if(near.length&&!files.contains(document.activeElement)){
+        const byKey=new Map(now.map(r=>[this._rowKey(r),r])), key=near.find(k=>byKey.has(k));
+        const to=byKey.get(key)||now[0];
+        const btn=act&&key===near[0]?this._acts(to).find(b=>b.dataset.act===act):null;
+        (btn||to).focus({preventScroll:true});
       }
-      UIKit.rove(now,now.find(r=>r.contains(document.activeElement))||now.find(r=>r.classList.contains('cur')));
+      UIKit.rove(now,now.find(r=>r.contains(document.activeElement))||now.find(r=>r.classList.contains('cur'))
+        ||now.find(r=>r.classList.contains('git-file')));
     };
   }
 
-  _dressGroup(g){
-    const box=g.querySelector('.git-group-rows');
-    if(!box.children.length){box.removeAttribute('role');return}
-    box.setAttribute('role','tree');
-    box.setAttribute('aria-multiselectable','true');
-    box.setAttribute('aria-label',g.querySelector('.git-group-name').textContent);
+  _rows(files){
+    return Array.from(files.querySelectorAll('.git-group-head,.git-file,.git-dir')).filter(r=>r.getClientRects().length);
   }
 
-  _rows(files){ return Array.from(files.querySelectorAll('.git-file,.git-dir')) }
-
-  _rowKey(row){ return row.closest('.git-group').dataset.group+RPT_SEP+row.dataset[RPT_KEY] }
+  _rowKey(row){ return [row.closest('.git-group').dataset.group,row.dataset.dir||'',row.dataset.path||''].join(RPT_SEP) }
 
   _acts(row){ return Array.from(row.querySelectorAll('.git-file-act:not(:disabled)')) }
 
   _onKey(e){
     if(e.altKey||e.ctrlKey||e.metaKey) return;
+    if(e.target.closest('button')&&(e.key==='Enter'||e.key===' ')){e.stopImmediatePropagation();return}
     const row=e.target.closest('.git-file,.git-dir');
     if(!row) return;
     const acts=this._acts(row), i=acts.indexOf(e.target);
-    if(i>=0&&(e.key==='Enter'||e.key===' ')){e.stopImmediatePropagation();return}
     const dir=row.classList.contains('git-dir'), collapsed=row.classList.contains('collapsed');
     if(e.key==='ArrowRight'){
       if(i<0&&collapsed) row.click(); else (acts[i+1]||e.target).focus();

@@ -287,7 +287,7 @@
  * 이름과 버튼 사이의 경계를 만든다.
  */
 .git-file,.git-dir{position:relative}
-.git-file:focus-visible,.git-dir:focus-visible{outline:1px solid var(--focus-ring);outline-offset:-1px}
+.git-file:focus-visible,.git-dir:focus-visible,.git-group-head:focus-visible{outline:1px solid var(--focus-ring);outline-offset:-1px}
 .git-file .git-file-acts,.git-dir .git-file-acts{
   position:absolute;right:6px;top:0;bottom:0;align-items:center;
   padding-left:var(--sp-6);

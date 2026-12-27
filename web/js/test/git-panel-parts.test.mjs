@@ -65,7 +65,7 @@ const PARTS = [
     delegates: [['_paintGroup', [{ id: 'el' }, { key: 'working' }, []]], ['_actCols', [['stage'], [['stage']]]], ['_actGap', []],
       ['_toggleGroup', ['working']], ['_watchMore', [{ id: 'files' }]], ['revealRow', ['working', 'a.txt']]] },
   { field: 'changeKeys', cls: 'GitChangeKeys', gone: [], owned: [],
-    delegates: [['wire', [{ id: 'files' }]], ['dress', [{ id: 'row' }, { label: 'a' }]], ['hold', [{ id: 'files' }]]] },
+    delegates: [['wire', [{ id: 'files' }]], ['dress', [{ id: 'row' }, 'a']], ['hold', [{ id: 'files' }]]] },
   { field: 'files', cls: 'GitFiles', gone: ['git/panel-files.js'], owned: [],
     delegates: [['untrackedPaths', []], ['uncommittedReset', []], ['uncommittedClean', [['a.txt']]], ['ignorePath', [{ path: 'a.txt' }]],
       ['openFileHistory', [{ path: 'a.txt' }]], ['openFileAtHead', [{ path: 'a.txt' }]], ['dirtyCount', []], ['isDirty', []],
