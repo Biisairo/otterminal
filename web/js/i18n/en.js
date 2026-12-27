@@ -200,7 +200,7 @@ I18N.register('en', {
   'editor.add_fail': 'Could not add the repository',
   'editor.add_here': 'Current terminal: %s',
   'editor.add_no_term': 'Could not get the current terminal\'s path — enter a path yourself',
-  'editor.add_prompt': 'Directory path (absolute)',
+  'editor.add_prompt': 'Directory path (absolute or ~)',
   'editor.add_run': 'Add',
   'editor.add_title': 'Add repository',
   'editor.dd_save_fail': 'Could not save, so nothing was staged',

@@ -229,7 +229,7 @@ I18N.register('ko', {
   'editor.add_fail': '저장소를 추가하지 못했습니다',
   'editor.add_here': '지금 터미널: %s',
   'editor.add_no_term': '지금 터미널의 경로를 얻지 못했습니다 — 경로를 직접 넣으세요',
-  'editor.add_prompt': '디렉터리 경로 (절대경로)',
+  'editor.add_prompt': '디렉터리 경로 (절대 경로 또는 ~)',
   'editor.add_run': '추가',
   'editor.add_title': '저장소 추가',
   'editor.dd_save_fail': '저장하지 못해 스테이지하지 않았습니다',

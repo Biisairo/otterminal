@@ -128,6 +128,7 @@ class EditorFile extends Controller {
   edClipSet(root,paths,move){
     const list=(Array.isArray(paths)?paths:[paths]).filter(Boolean);
     this._edClip=root&&list.length?{root,paths:list,move:!!move}:null;
+    if(this.app.edStores) for(const st of this.app.edStores.values()) st.paintAll();
   }
 
   edClipGet(){return this._edClip||null}

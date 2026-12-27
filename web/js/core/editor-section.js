@@ -99,8 +99,10 @@ class EditorSection extends Controller {
       ],
       validate:(v,d)=>answer.why(v,d),
       run:async v=>{
-        const ok=await this.edMutate('/add',{path:(v.path||'').trim()});
-        return ok?{ok:true}:{ok:false,reason:EDITOR_ADD_FAIL};
+        const d=await this._edApply('/add',{path:(v.path||'').trim()});
+        if(!d) return {ok:false,reason:EDITOR_ADD_FAIL};
+        this.app.editor.open.edOpenWindow(d.path);
+        return {ok:true};
       },
     });
     const input=document.querySelector('#editor-add-dlg input[data-key="path"]');
@@ -136,12 +138,13 @@ class EditorSection extends Controller {
    * 로컬 사본에 반영하고 **그 직후 재조정을 돈다** — 행과 창은 한 상태의 두
    * 표현이므로 목록만 바뀌고 창이 그대로면 화면이 거짓을 말한다.
    */
-  async edMutate(sub,body){
-    if(!this.app.editor.edOn()) return false;
+  async edMutate(sub,body){ return !!await this._edApply(sub,body) }
+
+  async _edApply(sub,body){
+    if(!this.app.editor.edOn()) return null;
     const r=await apiPost(EDITORS_API+sub,body);
-    if(!r.ok) return false;
-    const d=r.data;
-    if(!d) return false;
+    const d=r.ok?r.data:null;
+    if(!d) return null;
     // 응답에는 `home` 이 없다 (FR-EDT-110) — 알고 있는 값을 그대로 쓴다.
     this.app.editor.sync._edPatchList(d.list);
     // FR-EDT-39: 연동으로 핀이 함께 바뀐다. 응답이 실어 준 값을 로컬 사본에도
@@ -149,7 +152,7 @@ class EditorSection extends Controller {
     if(Array.isArray(d.pinned)) this.app.git.sync._gitPinsApply(d.pinned);
     this._edAfterChange();
     if(Array.isArray(d.pinned)&&this.app.git.sync.gitReposRefresh) this.app.git.sync.gitReposRefresh();
-    return true;
+    return d;
   }
 
   async edRefresh(){

@@ -61,6 +61,8 @@ I18N.register('en', {
   'editor.link_broken_no': 'The target of this link does not exist',
   'editor.tree_err': 'Could not read',
   'editor.tree_empty': 'Empty folder',
+  'editor.root_gone': 'This folder is missing. It was deleted or renamed',
+  'editor.move_exists': 'The folder {dir} already has an item with this name',
   'editor.tree_more_busy': '%s / %t — loading…',
   'editor.tree_more_fail': '%s / %t — could not load more. Click to retry',
   'editor.tree_truncated': '%s / %t — show more',

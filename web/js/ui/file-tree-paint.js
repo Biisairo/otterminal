@@ -27,6 +27,7 @@ class FileTreePaint {
   _items(){
     const out=[];
     const ed=this.tree._edit;
+    const cut=this._cutPaths();
     // FR-EDT-92: 실패는 **그 자리**에 붙는다. 붙을 행이 지금 보이지 않으면 뿌리
     // 위에 붙인다 — 어디에도 못 붙어 사라지면 사용자는 조작이 성공한 줄 안다.
     let errPut=false;
@@ -48,6 +49,7 @@ class FileTreePaint {
     const walk=(dir,depth)=>{
       const st=this.tree._kids.get(dir);
       if(!st) return;
+      if(st.err&&dir!==this.tree.root) out.push({t:'err',depth,msg:st.err,k:'e:'+dir,s:rptKey('e',depth,st.err)});
       if(ed&&ed.mode==='create'&&ed.dir===dir){
         out.push(input(depth));
         errAt('input',depth);
@@ -70,6 +72,7 @@ class FileTreePaint {
           stale:!!(sub&&sub.stale),
           // §3A-5 (T-7.4): 다시 그려져도 드롭 강조가 남는다.
           drop:this.tree._dropDir===p,
+          cut:cut.has(p),
           sel:this.tree.selector._selHas(p)||this.tree._sel===p,
           st:this.tree.loader._stOf(p,kind),
           ignored:this.tree.loader._isIgnored(p),
@@ -77,7 +80,7 @@ class FileTreePaint {
         it.k='r:'+p;
         // 근거는 이 행이 읽는 값 **전부**다 — 좁히면 갱신이 조용히 멈춘다 (FR-RPT-2).
         it.s=[kind,depth,it.open?1:0,it.busy?1:0,it.err,it.sel?1:0,it.st,it.linkDir?1:0,
-          it.partial?1:0,it.ignored?1:0,it.stale?1:0,it.drop?1:0,it.chip?it.chip.text+'\x02'+it.chip.color:'']
+          it.partial?1:0,it.ignored?1:0,it.stale?1:0,it.drop?1:0,it.cut?1:0,it.chip?it.chip.text+'\x02'+it.chip.color:'']
           .join(RPT_SEP);
         if(ed&&ed.mode==='rename'&&ed.path===p){
           out.push(input(depth));
@@ -102,6 +105,10 @@ class FileTreePaint {
     };
     // 뿌리에는 행이 없으므로(이름은 머리가 보인다) 뿌리의 실패는 여기 실어 보인다.
     const rs=this.tree._kids.get(this.tree.root);
+    if(rs&&rs.missing){
+      const can=((this.tree.app.editors||{}).list||[]).includes(this.tree.root);
+      return [{t:'gone',can,k:'e:gone',s:rptKey('gone',can?1:0)}];
+    }
     if(rs&&rs.err) out.push({t:'err',depth:0,msg:rs.err,k:'e:root',s:rptKey('e',rs.err)});
     else if(rs&&rs.stale) out.push({t:'err',depth:0,msg:EDITOR_TREE_STALE,k:'e:root',s:rptKey('e','stale')});
     walk(this.tree.root,0);
@@ -116,6 +123,11 @@ class FileTreePaint {
     }
     const rest=err(0); if(rest) out.unshift(rest);
     return out;
+  }
+
+  _cutPaths(){
+    const c=this.tree.app.editor.file.edClipGet();
+    return new Set(c&&c.move&&c.root===this.tree.root?c.paths:[]);
   }
 
   paint(){
@@ -186,6 +198,12 @@ class FileTreePaint {
       d.textContent=EDITOR_TREE_EMPTY;
       return d;
     }
+    if(it.t==='gone'){
+      const d=domEl('div','ed-root-gone',t('editor.root_gone'));
+      if(it.can) d.appendChild(UIKit.button({label:t('sidebar.menu_remove_repo'),size:'sm',
+        onClick:()=>this.tree.app.editor.section.edRemove(this.tree.root)}));
+      return d;
+    }
     if(it.t==='err'){
       const d=document.createElement('div'); d.className='ed-tree-err';
       this._pad(d,it.depth);
@@ -214,7 +232,7 @@ class FileTreePaint {
       // 상태색을 이기지 않게 한다 — 실제로 겹치는 자리는 없지만(무시된 파일은
       // status 에 나오지 않는다) 규칙을 적어 두지 않으면 순서가 뒤집힌다.
       +(it.ignored?' ed-ignored':'')
-      +(it.stale?' ed-stale':'')+(it.drop?' ed-drop':'')
+      +(it.stale?' ed-stale':'')+(it.drop?' ed-drop':'')+(it.cut?' ed-cut':'')
       +(this.tree._drag&&this.tree._drag===it.path?' ed-dragging':'');
     d.dataset.path=it.path; d.dataset.kind=it.kind;
     if(it.st) d.dataset.st=it.st;

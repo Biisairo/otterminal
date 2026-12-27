@@ -49,6 +49,7 @@ const EDITOR_TREE_ST_RANK={U:4,A:3,'?':3,M:2,R:1,C:1};
 // FR-EDT-109 의 조작 종단 셋. **이름 변경과 이동은 같은 연산**이라 종단이 하나다 —
 // 둘을 가르면 "옮기면서 이름도 바꾸는" 경로가 어느 쪽에도 속하지 않는다.
 const FS_CREATE_API='/api/fs/create';
+const FS_ERR_EXISTS='exists';
 const FS_RENAME_API='/api/fs/rename';
 const FS_DELETE_API='/api/fs/delete';
 // 그 답의 동작 ID (서버 `action.FS*` 와 같은 값).

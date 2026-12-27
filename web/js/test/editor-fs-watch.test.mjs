@@ -52,7 +52,7 @@ function app(opts = {}) {
   };
   a.editor.watch = new ctx.EditorWatch(a);
   const polls = [];
-  const store = { kids: new Map([['/r', {}], ['/r/sub', {}]]), stampDirs: () => ['/r', '/r/sub'], pollStamp: () => { polls.push(1) } };
+  const store = { kids: new Map([['/r', {}], ['/r/sub', {}]]), watchDirs: () => ['/r', '/r/sub'], root: '/r', pollStamp: () => { polls.push(1) } };
   const tree = { store, _edit: null };
   a.editor.open._edVisibleTrees = () => [tree];
   a.editor.open._edVisibleDocPaths = () => new Set(['/r/a.txt', '/x/y/b.md']);
@@ -133,6 +133,16 @@ test('FR-ELR-68: 이름을 고치는 중이면 미룬다', () => {
   tree._edit = null;
   timers.flush();
   assert.equal(polls.length, 1, '편집이 끝난 뒤');
+});
+
+test('FR-UQF-64: 루트 자신이 지워지거나 이름이 바뀌면 겹을 다시 묻고, 남의 폴더면 묻지 않는다', () => {
+  const { a, polls, timers } = app();
+  a.editor.watch._onFsChanged({ changes: [{ path: '/other', type: 'deleted' }] });
+  timers.flush();
+  assert.equal(polls.length, 0);
+  a.editor.watch._onFsChanged({ changes: [{ path: '/r', type: 'deleted' }] });
+  timers.flush();
+  assert.equal(polls.length, 1);
 });
 
 test('FR-ELR-65: 등록 집합은 열린 파일의 부모와 탐색기 겹의 합이다', () => {

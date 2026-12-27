@@ -270,6 +270,26 @@ async fn editor_add_expands_home() {
 }
 
 #[tokio::test]
+async fn editor_add_answers_where_it_went() {
+    let e = fs_env();
+    let proj = format!("{}/proj", e.home);
+    std::fs::create_dir_all(&proj).unwrap();
+    for (path, want) in [
+        ("~/proj", &proj),
+        (&format!("{proj}/"), &proj),
+        ("~", &e.home),
+    ] {
+        let body = format!(r#"{{"path":{}}}"#, jq(path));
+        let r = post(&e.srv, "/api/editors/add", &body).await;
+        assert_eq!(r.status, 200, "{}", r.text());
+        assert_eq!(r.json()["path"], want.as_str(), "{path}");
+    }
+    let body = format!(r#"{{"path":{}}}"#, jq(&proj));
+    let r = post(&e.srv, "/api/editors/remove", &body).await;
+    assert!(r.json().get("path").is_none());
+}
+
+#[tokio::test]
 async fn fs_list_truncates_without_failing() {
     let e = super::fsenv::fs_env_with(crate::Deps::default(), |s| s.limits.fs_list = 3);
     let (_d, root) = temp_dir();

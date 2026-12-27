@@ -21,7 +21,7 @@ class EditorWatch extends Controller {
       const st=tree.store;
       if(!st||stores.has(st)) continue;
       stores.add(st);
-      for(const d of st.stampDirs()) set.add(d);
+      for(const d of st.watchDirs()) set.add(d);
     }
     // UX_BATCH14_SRS FR-ITV-5: 대시보드가 보이는 로컬 트리의 이슈 폴더도 본다. Run 묶음이 실리기 전에는 없다.
     const rp=this.app._runs;
@@ -121,13 +121,13 @@ class EditorWatch extends Controller {
     }
   }
 
-  /** FR-ELR-68: 읽힌 겹의 추가·삭제만 본다. 첫 이벤트부터 모아 한 번에 처리한다. */
+  /** FR-ELR-68: 읽힌 겹의 추가·삭제와 루트 자신의 삭제만 본다. 첫 이벤트부터 모아 한 번에 처리한다. */
   _edTreeFsChanged(p){
     const dir=edWatchParent(p);
     const hit=this._edTreeFsHits||(this._edTreeFsHits=new Set());
     for(const tree of this.app.editor.open._edVisibleTrees()){
       const st=tree.store;
-      if(st&&st.kids&&st.kids.has(dir)) hit.add(st);
+      if(st&&st.kids&&(st.kids.has(dir)||st.root===p)) hit.add(st);
     }
     if(hit.size) this._edTreeFsArm();
   }

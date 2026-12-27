@@ -49,6 +49,13 @@ struct ListsResp {
 }
 
 #[derive(Serialize)]
+struct AddResp {
+    list: Vec<String>,
+    path: String,
+    pinned: Vec<String>,
+}
+
+#[derive(Serialize)]
 struct ListResp {
     list: Vec<String>,
 }
@@ -97,8 +104,9 @@ impl Server {
         }
         let ctx = Ctx::from_token(r.ctx.clone());
         match self.entries.editor_add(&ctx, &path).await {
-            Ok(l) => write_json(&ListsResp {
+            Ok(l) => write_json(&AddResp {
                 list: l.editors,
+                path: wsentry::normalize_path(&path),
                 pinned: l.pinned,
             }),
             Err(e) => fs_fail_err(&fs_from_os(&e)),

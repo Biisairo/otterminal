@@ -226,17 +226,58 @@ class FileTreeSelect {
    * 선택이 없거나 루트면 끝에서 들어온다.
    */
   _moveSel(d){
-    const rows=this.tree.painter._items().filter(it=>it.t==='row');
+    const rows=this._rowPaths();
     if(!rows.length) return;
-    const i=rows.findIndex(it=>it.path===this.tree._sel);
-    const n=i<0?(d>0?0:rows.length-1)
-      :Math.min(rows.length-1,Math.max(0,i+d));
+    const i=rows.indexOf(this.tree._sel);
     // FR-EMS-8: 키보드 이동은 집합을 하나로 되돌린다.
-    this._selOnly(rows[n].path);
+    this._selTo(rows[i<0?(d>0?0:rows.length-1):Math.min(rows.length-1,Math.max(0,i+d))]);
+  }
+
+  _rowPaths(){ return this.tree.painter._items().filter(it=>it.t==='row').map(it=>it.path) }
+
+  _selTo(p){
+    this._selOnly(p);
     this.tree._paintAll();
-    // 선택이 화면 밖으로 나가면 옮겨 보인다 — `revealPath` 와 같은 손짓이다.
-    const row=this.tree.list.querySelector('.ed-row.sel');
+    this._showRow(p);
+  }
+
+  _showRow(p){
+    const row=[...this.tree.list.querySelectorAll('.ed-row')].find(r=>r.dataset.path===p);
     if(row&&row.scrollIntoView) row.scrollIntoView({block:'nearest'});
+  }
+
+  _selEdge(last){
+    const rows=this._rowPaths();
+    if(rows.length) this._selTo(rows[last?rows.length-1:0]);
+  }
+
+  _selChild(p){
+    const rows=this._rowPaths(), next=rows[rows.indexOf(p)+1];
+    if(next&&this.tree.painter._parent(next)===p) this._selTo(next);
+  }
+
+  _selParent(p){
+    const up=this.tree.painter._parent(p);
+    if(up!==this.tree.root) this._selTo(up);
+  }
+
+  _selByLetter(ch){
+    const rows=this._rowPaths(), from=rows.indexOf(this.tree._sel)+1, want=ch.toLowerCase();
+    const hit=[...rows.slice(from),...rows.slice(0,from)]
+      .find(p=>this.tree.painter._base(p).toLowerCase().startsWith(want));
+    if(hit) this._selTo(hit);
+    return !!hit;
+  }
+
+  _selExtend(d){
+    const rows=this._rowPaths(), a=rows.indexOf(this.tree._sel);
+    if(a<0){this._moveSel(d);return}
+    const at=rows.flatMap((p,i)=>this._selHas(p)?[i]:[]);
+    const lo=at[0]??a, hi=at[at.length-1]??a;
+    const p=rows[Math.min(rows.length-1,Math.max(0,(a===lo?hi:lo)+d))];
+    this._selRange(p);
+    this.tree._paintAll();
+    this._showRow(p);
   }
 
   _onDbl(e){

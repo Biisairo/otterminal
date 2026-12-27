@@ -74,7 +74,7 @@ class FileTreeLoad {
        */
       const prev=this.tree._kids.get(dir);
       if((r.status===0||r.status>=500)&&prev&&!prev.err) prev.stale=true;
-      else this.tree._kids.set(dir,{entries:[],truncated:false,total:0,err:d&&d.code?edFsReason(d):EDITOR_TREE_ERR});
+      else this.tree._kids.set(dir,{entries:[],truncated:false,total:0,err:d&&d.code?edFsReason(d):EDITOR_TREE_ERR,missing:String(r.status)===FT_OBS_GONE_CODE});
       ftObsLoaded(this.tree.store.obs,dir,false,'',String(r.status),Date.now(),editorGitBackoffMs());
     }else{
       const got=Array.isArray(d.entries)?d.entries:[];

@@ -62,6 +62,8 @@ I18N.register('ko', {
   'editor.link_broken_no': '링크가 가리키는 대상이 없습니다',
   'editor.tree_err': '읽지 못했습니다',
   'editor.tree_empty': '빈 폴더',
+  'editor.root_gone': '폴더가 없습니다. 지워졌거나 이름이 바뀌었습니다',
+  'editor.move_exists': '{dir} 폴더에 같은 이름이 이미 있습니다',
   'editor.tree_more_busy': '%s / %t — 받는 중…',
   'editor.tree_more_fail': '%s / %t — 더 받지 못했습니다. 눌러 다시 시도',
   'editor.tree_truncated': '%s / %t — 더 보기',
