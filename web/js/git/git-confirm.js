@@ -200,7 +200,7 @@ class GitConfirm extends GitModalBase {
           '<code class="gc-hint-cmd ui-scroll-sm"></code>'+
           '<button type="button" class="ui-btn ui-btn-sm gc-copy gc-copy-hint"></button>'+
         '</div>'+
-        (this.check?'<label class="gc-check"><input type="checkbox"><span></span></label>':'')+
+        '<label class="gc-check"><input type="checkbox"><span></span></label>'+
         '<div class="gc-err ui-scroll-sm">'+
           '<div class="gc-err-reason"></div>'+
           '<pre class="gc-err-tail ui-scroll"></pre>'+
@@ -215,7 +215,8 @@ class GitConfirm extends GitModalBase {
       '</div>';
     document.body.appendChild(ov);
     this.ov=ov; this.box=ov.querySelector('.gc-box');
-    if(this.check) this.box.querySelector('.gc-check span').textContent=this.check;
+    const check=this.box.querySelector('.gc-check');
+    if(this.check) check.querySelector('span').textContent=this.check; else check.remove();
     this.box.querySelector('.gc-cancel').addEventListener('click',()=>this._cancel());
     this.box.querySelector('.gc-go').addEventListener('click',()=>this._advance());
     this.box.querySelector('.gc-copy-hint').addEventListener('click',()=>
