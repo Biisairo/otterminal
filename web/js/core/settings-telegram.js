@@ -226,7 +226,7 @@ class TelegramSection extends SettingsSection {
       const row=domEl('label','ds-row');
       row.append(domEl('span','',label()),sw);
       box.append(row);
-      this.listen(sw,'change',()=>this._tgKindsSave());
+      this.listen(sw,'change',()=>this._tgKindSave(key,sw.checked));
       return {key,sw};
     });
     const test=document.getElementById('tg-test');
@@ -237,10 +237,9 @@ class TelegramSection extends SettingsSection {
       ()=>apiPost('/api/telegram/test',{})));
   }
 
-  _tgKindsSave(){
-    const off=this._tgKinds.filter(k=>!k.sw.checked).map(k=>k.key);
+  _tgKindSave(kind,on){
     return statusRun(document.getElementById('tg-kinds-status'),{ok:t('core.saved'),fail:t('core.save_fail')},async()=>{
-      const r=this._tgApply(await apiPut('/api/telegram/alarm-kinds',{off}));
+      const r=this._tgApply(await apiPut('/api/telegram/alarm-kinds',{kind,on}));
       if(!r.ok) this._tgPaint();
       return r;
     });

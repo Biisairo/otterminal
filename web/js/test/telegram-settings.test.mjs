@@ -216,7 +216,7 @@ test('연결 상태 — 이유와 할 일을 보이고 오류만 강조한다', 
   }
 });
 
-test('알림 종류 — 끈 종류만 보내고, 에이전트 알림이 꺼지면 고를 수 없다', async () => {
+test('알림 종류 — 바꾼 종류만 보내고, 에이전트 알림이 꺼지면 고를 수 없다', async () => {
   const { app, dom, calls, replies, statuses } = setup();
   const sec = app.settings.section('telegram');
   const sw = Object.fromEntries(dom['tg-kinds'].children.map((r) => [r.children[1].id, r.children[1]]));
@@ -227,7 +227,7 @@ test('알림 종류 — 끈 종류만 보내고, 에이전트 알림이 꺼지�
   sw['tg-kind-waiting'].checked = false;
   sw['tg-kind-waiting'].fire('change');
   await settle();
-  assert.deepEqual(plain(calls.at(-1)), ['PUT', '/api/telegram/alarm-kinds', { off: ['done', 'waiting'] }]);
+  assert.deepEqual(plain(calls.at(-1)), ['PUT', '/api/telegram/alarm-kinds', { kind: 'waiting', on: false }]);
   assert.equal(statuses.at(-1), 'tg-kinds-status');
   replies['PUT /api/telegram/alarm-kinds'] = { ok: false, status: 500, data: null };
   sw['tg-kind-error'].checked = false;

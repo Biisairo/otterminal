@@ -169,6 +169,7 @@ pub(crate) struct FakeHost {
     pub(crate) create_error: StdMutex<Option<String>>,
     pub(crate) direct_error: StdMutex<Option<String>>,
     pub(crate) attends: StdMutex<Vec<String>>,
+    pub(crate) alarm_changes: StdMutex<usize>,
 }
 
 impl Host for FakeHost {
@@ -187,6 +188,9 @@ impl Host for FakeHost {
     fn attend(&self, tool: &str, typed: bool) {
         let s = if typed { "typed" } else { "seen" };
         self.attends.lock().unwrap().push(format!("{tool}|{s}"));
+    }
+    fn alarms_changed(&self) {
+        *self.alarm_changes.lock().unwrap() += 1;
     }
     fn chat_view(&self) -> Option<ChatView> {
         self.view.lock().unwrap().clone()

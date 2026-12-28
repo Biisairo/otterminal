@@ -37,6 +37,7 @@ mod gate;
 mod held;
 mod image;
 mod inbox;
+mod kinds;
 mod link;
 mod menu;
 mod mirror;
@@ -85,6 +86,7 @@ pub trait Host: Send + Sync {
         Lang::Ko
     }
     fn link_changed(&self) {}
+    fn alarms_changed(&self) {}
     /// 사람 참가자가 보는 채팅 (ISSUE_TREE_CHAT_SRS FR-TGT-3). 읽지 못하면 None 이다. 막힐 수 있어 작업자는
     /// 블로킹 스레드에서 부른다. 아래 채팅 연산도 같다.
     fn chat_view(&self) -> Option<ChatView> {
@@ -714,11 +716,11 @@ impl Bridge {
                 }
                 c.user_id = from_id;
                 self.host.paired();
-                // CHAT_TELEGRAM_UX_SRS FR-CTU-21: 채팅 토픽이 켜져 있으면 메뉴 키보드도 단다.
+                // CHAT_TELEGRAM_UX_SRS FR-CTU-21 · FR-TCN-20: 토픽이 꺼져 있으면 알림 종류 단추만 단다.
                 let kb = if c.topics_active() {
                     menu::menu_keyboard(self.tx())
                 } else {
-                    Value::Null
+                    kinds::kinds_only(self.tx())
                 };
                 self.menu_send(&c, self.tx().paired, kb, false).await;
                 return;
@@ -745,10 +747,13 @@ impl Bridge {
         if self.topic_message(&c, &m).await {
             return;
         }
-        if self.menu_message(&c, &m).await {
+        if self.kinds_message(&c, &m).await || self.menu_message(&c, &m).await {
             return;
         }
-        self.reply(&c, &m, self.tx().alarm_only).await;
+        let tx = self.tx();
+        let p = json!({"chat_id": m.chat.id, "text": tx.alarm_only,
+            "reply_markup": kinds::kinds_only(tx)});
+        let _ = self.call(&c, "sendMessage", &p).await;
     }
 
     /// `[✓ 읽음]` (FR-TGB-58a). 그 밖의 버튼은 로딩으로 멈추지 않게 답만 한다 (FR-TGB-14).
@@ -766,6 +771,7 @@ impl Bridge {
             || self.send_button(c, &q).await
             || self.people_button(c, &q).await
             || self.talk_button(c, &q).await
+            || self.kinds_button(c, &q).await
             || self.menu_button(c, &q).await
         {
             return;

@@ -1267,6 +1267,43 @@ async fn telegram_api_alarm_kinds() {
 }
 
 #[tokio::test]
+async fn telegram_api_one_alarm_kind() {
+    let (base, _, _t) = tg_fake_api().await;
+    let e = tg_api_server(&base);
+    let path = "/api/telegram/alarm-kinds";
+    let kinds = || {
+        let c = e.srv.tg.as_ref().unwrap().st.config();
+        c.alarm_kinds_off
+    };
+    tg_do(&e, "PUT", path, r#"{"off":["waiting"]}"#).await;
+    let r = tg_do(&e, "PUT", path, r#"{"kind":"done","on":false}"#).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(kinds(), ["done", "waiting"]);
+    let r = tg_do(&e, "PUT", path, r#"{"kind":"waiting","on":true}"#).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(kinds(), ["done"]);
+    let r = tg_do(&e, "PUT", path, r#"{"kind":"nope","on":false}"#).await;
+    want_err(&r, 400, "telegram_config_invalid");
+    assert_eq!(kinds(), ["done"]);
+}
+
+#[tokio::test]
+async fn telegram_alarm_change_refreshes_open_settings() {
+    let (base, _, _t) = tg_fake_api().await;
+    let e = tg_api_server(&base);
+    let seen = super::full_topics::tap(&e.srv, "telegram").await;
+    super::full_topics::heard(&seen, 1).await;
+    let st = e.srv.tg.as_ref().unwrap().st.clone();
+    st.set_alarm_kind("done", true).unwrap();
+    TelegramHost(Arc::downgrade(&e.srv)).alarms_changed();
+    let got = super::full_topics::heard(&seen, 1).await;
+    assert!(
+        format!("{got:?}").contains("alarmKindsOff"),
+        "설정 화면으로 가는 값이 바뀌지 않았다"
+    );
+}
+
+#[tokio::test]
 async fn telegram_api_test_alarm() {
     let (base, _, _t) = tg_fake_api().await;
     let e = tg_api_server(&base);

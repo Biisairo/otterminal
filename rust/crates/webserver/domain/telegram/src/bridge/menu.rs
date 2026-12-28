@@ -1,5 +1,5 @@
-//! 일반 대화의 메뉴 (CHAT_TELEGRAM_UX_SRS 묶음 T). 안내 글에 붙은 `방 만들기`·`접속자` 단추, 방 이름·목적 묻기,
-//! 접속자 목록의 개인채팅 단추다. 채팅 토픽이 켜져 있을 때만 있다 (FR-CTU-20). 허용 계정 판정은 부르는 쪽이 한다.
+//! 일반 대화의 메뉴 (CHAT_TELEGRAM_UX_SRS 묶음 T). 안내 글에 붙은 `방 만들기`·`접속자`·`알림 종류` 단추, 방 이름·목적 묻기,
+//! 접속자 목록의 개인채팅 단추다. `알림 종류` 밖은 채팅 토픽이 켜져 있을 때만 있다 (FR-CTU-20 · FR-TCN-20). 허용 계정 판정은 부르는 쪽이 한다.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use time::{Duration as TimeDuration, OffsetDateTime};
 
 use super::Bridge;
+use super::kinds::kinds_key;
 use crate::client::{CallbackQuery, Message};
 use crate::config::Config;
 use crate::render::{PLACE_SEP, esc};
@@ -59,6 +60,10 @@ impl Menu {
         (now - at <= MENU_PENDING_TTL).then_some(step)
     }
 
+    pub(super) fn stop_input(&mut self) {
+        self.pending = None;
+    }
+
     #[cfg(test)]
     pub(crate) fn age_pending(&mut self, by: TimeDuration) {
         if let Some((_, at)) = &mut self.pending {
@@ -71,7 +76,7 @@ impl Menu {
 pub(crate) fn menu_keyboard(tx: &Texts) -> Value {
     json!({"inline_keyboard": [[
         {"text": tx.menu_create, "callback_data": CREATE_DATA},
-        {"text": tx.menu_who, "callback_data": WHO_DATA}]]})
+        {"text": tx.menu_who, "callback_data": WHO_DATA}], [kinds_key(tx)]]})
 }
 
 /// 접속자 목록의 차례: 내 노드의 에이전트, 내 노드의 사람, 다른 노드(이름 차례)다. 다른 노드 안에서는 사람 먼저·이름
@@ -135,7 +140,7 @@ fn skip_keyboard(tx: &Texts) -> Value {
     json!({"inline_keyboard": [[{"text": tx.skip, "callback_data": SKIP_DATA}]]})
 }
 
-fn pressed(text: &str, label: fn(&Texts) -> &'static str) -> bool {
+pub(super) fn pressed(text: &str, label: fn(&Texts) -> &'static str) -> bool {
     [Lang::Ko, Lang::En]
         .iter()
         .any(|l| label(l.texts()) == text)
@@ -289,7 +294,7 @@ impl Bridge {
     }
 
     async fn who(&self, c: &Config) {
-        self.lock().menu.pending = None;
+        self.lock().menu.stop_input();
         let host = Arc::clone(&self.host);
         let read =
             tokio::task::spawn_blocking(move || (host.chat_online(), host.chat_view())).await;

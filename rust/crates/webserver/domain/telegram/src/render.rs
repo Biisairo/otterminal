@@ -171,7 +171,7 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    const CHOICES: [Kind; 5] = [
+    pub(crate) const CHOICES: [Kind; 5] = [
         Kind::Done,
         Kind::Error,
         Kind::Question,
@@ -205,7 +205,7 @@ impl Kind {
         }
     }
 
-    fn label(self, tx: &Texts) -> &'static str {
+    pub(crate) fn label(self, tx: &Texts) -> &'static str {
         match self {
             Kind::Done => tx.kind_done,
             Kind::Error => tx.kind_error,

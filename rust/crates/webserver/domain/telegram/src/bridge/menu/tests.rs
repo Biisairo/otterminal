@@ -34,7 +34,7 @@ fn msg(text: &str) -> Message {
 }
 
 impl Rig {
-    async fn say(&self, text: &str) {
+    pub(in crate::bridge) async fn say(&self, text: &str) {
         self.b
             .handle_update(Update {
                 message: Some(msg(text)),
@@ -42,7 +42,7 @@ impl Rig {
             })
             .await;
     }
-    async fn press(&self, data: &str) {
+    pub(in crate::bridge) async fn press(&self, data: &str) {
         self.b
             .handle_update(Update {
                 callback_query: Some(CallbackQuery {
@@ -65,7 +65,7 @@ impl Rig {
             })
             .await;
     }
-    fn last_send(&self) -> Value {
+    pub(in crate::bridge) fn last_send(&self) -> Value {
         self.calls()
             .into_iter()
             .rev()
@@ -73,7 +73,7 @@ impl Rig {
             .expect("보낸 글이 없다")
             .body
     }
-    fn last_answer(&self) -> String {
+    pub(in crate::bridge) fn last_answer(&self) -> String {
         let c = self.calls();
         let a = c
             .iter()
@@ -117,14 +117,14 @@ fn inline_data(v: &Value) -> Vec<String> {
         .collect()
 }
 
-/// V-CTU-20: 토픽이 꺼져 있으면 지금과 같다.
+/// V-CTU-20: 토픽이 꺼져 있으면 알림 종류 단추만 단다.
 #[tokio::test]
 async fn topics_off_keeps_alarm_only_reply() {
     let r = ready(false).await;
     r.say("안녕").await;
     let s = r.last_send();
     assert_eq!(s["text"], "이 봇은 알림만 보냅니다.");
-    assert!(s.get("reply_markup").is_none(), "{s}");
+    assert_eq!(keyboard_texts(&s), vec![KO.menu_kinds]);
 }
 
 /// V-CTU-21: 토픽이 켜져 있으면 일반 글에 답하는 글에 단추를 붙인다.
@@ -134,7 +134,10 @@ async fn general_message_gets_menu_keyboard() {
     r.say("안녕").await;
     let s = r.last_send();
     assert_eq!(s["text"], KO.menu_text);
-    assert_eq!(keyboard_texts(&s), vec![KO.menu_create, KO.menu_who]);
+    assert_eq!(
+        keyboard_texts(&s),
+        vec![KO.menu_create, KO.menu_who, KO.menu_kinds]
+    );
     assert!(s["reply_markup"].get("keyboard").is_none(), "{s}");
 }
 
@@ -352,7 +355,10 @@ async fn menu_follows_english_and_takes_both_keyboards() {
     *r.host.lang.lock().unwrap() = Lang::En;
     r.set_online(Vec::new());
     r.say("hello").await;
-    assert_eq!(keyboard_texts(&r.last_send()), vec!["New room", "Online"]);
+    assert_eq!(
+        keyboard_texts(&r.last_send()),
+        vec!["New room", "Online", "Notification types"]
+    );
     for create in ["New room", "방 만들기"] {
         r.say(create).await;
         assert_eq!(r.last_send()["text"], "Send a name for the new room.");

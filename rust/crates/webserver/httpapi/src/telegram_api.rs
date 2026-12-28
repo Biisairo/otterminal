@@ -140,6 +140,8 @@ struct TestSent {
 #[serde(default)]
 struct AlarmKindsReq {
     off: Vec<String>,
+    kind: String,
+    on: bool,
 }
 
 #[derive(Serialize)]
@@ -327,7 +329,12 @@ impl Server {
             Ok(v) => v,
             Err(res) => return res,
         };
-        self.telegram_saved(tg, b, tg.st.set_alarm_kinds_off(&req.off))
+        let res = if req.kind.is_empty() {
+            tg.st.set_alarm_kinds_off(&req.off)
+        } else {
+            tg.st.set_alarm_kind(&req.kind, !req.on)
+        };
+        self.telegram_saved(tg, b, res)
     }
 
     pub(crate) async fn api_telegram_test(&self, _r: &mut Req) -> Response {
@@ -551,6 +558,12 @@ impl telegram::Host for TelegramHost {
     }
 
     fn link_changed(&self) {
+        if let Some(s) = self.0.upgrade() {
+            s.refresh_full_topic("telegram");
+        }
+    }
+
+    fn alarms_changed(&self) {
         if let Some(s) = self.0.upgrade() {
             s.refresh_full_topic("telegram");
         }
