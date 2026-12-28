@@ -138,7 +138,7 @@ fn install_helper_symlinks_and_shims() {
     assert_eq!(
         fs::read_to_string(otter_shared_otterenv::agent_shims_dir_in(&bin).join(HELPER_MANIFEST))
             .unwrap(),
-        "claude\n"
+        "claude\ncodex\nomp\npi\n"
     );
     install_with(&bin, &exe).unwrap();
     assert!(inspect_helpers(&bin).problems.is_empty());
@@ -156,7 +156,8 @@ fn install_modes_and_layout() {
         ("bash-hook.sh", 0o755),
         ("zdotdir/.zshrc", 0o644),
         ("agent-hooks/claude.json", 0o644),
-        ("agent-hooks/omp-activity.mjs", 0o644),
+        ("agent-hooks/omp-ext.mjs", 0o644),
+        ("agent-hooks/pi-ext.mjs", 0o644),
         ("agent-plugin/.claude-plugin/plugin.json", 0o644),
         ("agent-plugin/commands/migration.md", 0o644),
         ("agent-plugin/hooks/hooks.json", 0o644),
@@ -369,7 +370,9 @@ fn inspect_finds_dangling_and_missing() {
     fs::write(daemon_exe(bin), "x").unwrap();
     let shims = otter_shared_otterenv::agent_shims_dir_in(bin);
     fs::create_dir_all(&shims).unwrap();
-    fs::write(shims.join("claude"), "x").unwrap();
+    for n in agentadapter::shim_commands() {
+        fs::write(shims.join(n), "x").unwrap();
+    }
     let st = inspect_helpers(bin);
     assert!(st.installed);
     assert_eq!(st.problems.len(), 2, "{st:?}");
@@ -475,7 +478,7 @@ fn both_hook_roots_unpack() {
 fn omp_shim_points_at_install() {
     let (_r, bin, _) = installed();
     let hooks = otter_shared_otterenv::agent_hooks_dir_in(&bin);
-    let shim = fs::read_to_string(hooks.join(agentadapter::OMP_SHIM_FILE)).unwrap();
+    let shim = fs::read_to_string(hooks.join(agentadapter::ext_file("omp"))).unwrap();
     let js = format!(
         "\"{}\"",
         otterctl_path(&bin)
@@ -483,7 +486,7 @@ fn omp_shim_points_at_install() {
             .replace('"', "\\\"")
     );
     assert!(shim.contains(&format!("const OTTERCTL = {js};")));
-    assert!(shim.contains(r#""activity", "omp""#));
+    assert!(shim.contains(r#"const AGENT = "omp";"#));
 }
 
 #[cfg(unix)]

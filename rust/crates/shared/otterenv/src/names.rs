@@ -14,6 +14,7 @@ pub const CONTAINER_HOST: &str = "host.docker.internal";
 pub const CONTAINER_ADDR_DIR: &str = "/run/otterminal";
 /// 에이전트 도구의 실행 파일을 먼저 찾는 디렉터리.
 pub const ENV_AGENT_BIN_DIR: &str = "OTTERMINAL_AGENT_BIN_DIR";
+pub const AGENT_HOMES_DIR: &str = "agent-homes";
 /// 도구 셸로 띄울 프로그램. Windows 에서만 읽는다 (CROSS_PLATFORM_SRS FR-XSH-3).
 pub const ENV_SHELL: &str = "OTTERMINAL_SHELL";
 pub const ENV_LOG_LEVEL: &str = "OTTERMINAL_LOG_LEVEL";

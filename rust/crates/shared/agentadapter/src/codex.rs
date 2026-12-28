@@ -1,36 +1,64 @@
-//! codex 선언. best-effort 다 (FR-ADP-4 / D-D). 표준 notify 는 `agent-turn-complete` 하나뿐이다.
-
 use otter_gocompat::json;
 use otter_shared_activity as activity;
 use serde::Deserialize;
+use serde_json::json;
+use sha2::{Digest, Sha256};
 
-use crate::{Adapter, PolicyInjection, Report, Signals};
+use crate::codex_home::overlay_env;
+use crate::launch::{LaunchCtx, LaunchPlan, Version};
+use crate::{Adapter, PolicyInjection, Report, Signals, claude};
+
+const ID: &str = "codex";
+const HOOKS_SINCE: Version = (0, 149, 0);
+const NO_DAEMON_SINCE: Version = (0, 160, 0);
+const HOOK_TIMEOUT_SEC: u32 = 600;
+const LAST_HOOK_TIMEOUT_SEC: u32 = 3;
+
+#[cfg(windows)]
+const FLAGS_SOURCE: &str = r"C:\<session-flags>\config.toml";
+#[cfg(not(windows))]
+const FLAGS_SOURCE: &str = "/<session-flags>/config.toml";
+
+const HOOKS: &[(&str, &str, u32)] = &[
+    ("SessionStart", "session_start", HOOK_TIMEOUT_SEC),
+    ("SessionEnd", "session_end", LAST_HOOK_TIMEOUT_SEC),
+    ("UserPromptSubmit", "user_prompt_submit", HOOK_TIMEOUT_SEC),
+    ("PreToolUse", "pre_tool_use", HOOK_TIMEOUT_SEC),
+    ("PostToolUse", "post_tool_use", HOOK_TIMEOUT_SEC),
+    ("PermissionRequest", "permission_request", HOOK_TIMEOUT_SEC),
+    ("PreCompact", "pre_compact", HOOK_TIMEOUT_SEC),
+    ("PostCompact", "post_compact", HOOK_TIMEOUT_SEC),
+    ("SubagentStart", "subagent_start", HOOK_TIMEOUT_SEC),
+    ("SubagentStop", "subagent_stop", HOOK_TIMEOUT_SEC),
+    ("Stop", "stop", HOOK_TIMEOUT_SEC),
+    ("Interrupt", "interrupt", LAST_HOOK_TIMEOUT_SEC),
+];
 
 pub(crate) static ADAPTER: Adapter = Adapter {
-    id: "codex",
-    detect_cmd: "codex",
-    launch: &["codex"],
+    id: ID,
+    detect_cmd: ID,
+    launch: &[ID],
     policy_injection: PolicyInjection {
         flags: &["-c"],
         session_scoped: true,
-        shim: false,
+        shim: true,
     },
     hook_parse: parse_hook,
-    // FR-AEV-12: Working=false 가 가장 중요한 한 줄이다.
     signals: Signals {
-        idle: false,
-        working: false,
-        waiting: false,
+        idle: true,
+        working: true,
+        waiting: true,
         done: true,
-        ended: false,
-        tool_detail: false,
-        session: false,
+        ended: true,
+        tool_detail: true,
+        session: true,
     },
     activity_from_notify: true,
     status_line_reporter: false,
-    resume: None,
+    resume: Some(|id| vec!["resume".to_owned(), id.to_owned()]),
     session_pids: None,
     install_assets: None,
+    launch_plan: Some(launch_plan),
 };
 
 #[derive(Deserialize, Default)]
@@ -40,14 +68,176 @@ struct NotifyEvent {
     kind: String,
     #[serde(rename = "last-assistant-message")]
     last_message: String,
+    hook_event_name: String,
 }
 
-/// codex notify → 활동 보고. tool/detail 은 언제나 비어 있다 (FR-AAP-9). detail 은 마지막 메시지다 (FR-AEV-15).
 pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
     let ev: NotifyEvent = json::unmarshal(data).ok()?;
+    if !ev.hook_event_name.is_empty() {
+        return claude::parse_hook(data);
+    }
     (ev.kind == "agent-turn-complete").then(|| Report {
         state: activity::DONE.to_owned(),
         detail: ev.last_message,
         ..Report::default()
     })
+}
+
+const CHAT_COMMANDS: &[&str] = &["resume", "fork"];
+const PLAIN_COMMANDS: &[&str] = &[
+    "agents",
+    "exec",
+    "e",
+    "review",
+    "login",
+    "logout",
+    "mcp",
+    "mcp-server",
+    "plugin",
+    "app-server",
+    "remote-control",
+    "app",
+    "apply",
+    "a",
+    "cloud",
+    "completion",
+    "update",
+    "doctor",
+    "sandbox",
+    "debug",
+    "queue",
+    "archive",
+    "delete",
+    "unarchive",
+    "migrate-rollouts",
+    "migrate-nfs-db",
+    "exec-server",
+    "features",
+    "help",
+];
+const VALUE_FLAGS: &[&str] = &[
+    "-c",
+    "--config",
+    "--enable",
+    "--disable",
+    "--remote",
+    "--remote-auth-token-env",
+    "--env",
+    "-i",
+    "--image",
+    "-m",
+    "--model",
+    "--local-provider",
+    "-p",
+    "--profile",
+    "-s",
+    "--sandbox",
+    "-C",
+    "--cd",
+    "--add-dir",
+    "-a",
+    "--ask-for-approval",
+];
+
+fn opens_chat(c: &LaunchCtx<'_>) -> bool {
+    if c.has_flag(&["-h", "--help", "-V", "--version"]) {
+        return false;
+    }
+    let mut rest = c.args.iter();
+    while let Some(arg) = rest.next() {
+        if arg == "--" {
+            return true;
+        }
+        if VALUE_FLAGS.contains(&arg.as_str()) {
+            rest.next();
+        } else if !arg.starts_with('-') {
+            return CHAT_COMMANDS.contains(&arg.as_str())
+                || !PLAIN_COMMANDS.contains(&arg.as_str());
+        }
+    }
+    true
+}
+
+fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {
+    if !opens_chat(c) {
+        return LaunchPlan::default();
+    }
+    let Some(otterctl) = c.otterctl() else {
+        return LaunchPlan::default();
+    };
+    let Some(version) = (c.version)().filter(|v| *v >= HOOKS_SINCE) else {
+        let notify = json!([otterctl, "notify", ID]);
+        return LaunchPlan {
+            args: vec!["-c".to_owned(), format!("notify={notify}")],
+            ..LaunchPlan::default()
+        };
+    };
+    let mut args = Vec::new();
+    if version >= NO_DAEMON_SINCE && !c.has_flag(&["--no-daemon", "--remote", "--cloud"]) {
+        args.push("--no-daemon".to_owned());
+    }
+    args.extend(hook_args(&format!("\"{otterctl}\" activity {ID}")));
+    LaunchPlan {
+        args,
+        env: overlay_env(c),
+    }
+}
+
+fn hook_args(command: &str) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut trust = Vec::new();
+    let quoted = json!(command);
+    for (event, label, timeout) in HOOKS {
+        args.push("-c".to_owned());
+        args.push(format!(
+            "hooks.{event}=[{{hooks=[{{type=\"command\",command={quoted},timeout={timeout}}}]}}]"
+        ));
+        let key = json!(format!("{FLAGS_SOURCE}:{label}:0:0"));
+        let hash = trusted_hash(label, command, *timeout);
+        trust.push(format!("{key}={{trusted_hash=\"{hash}\"}}"));
+    }
+    args.push("-c".to_owned());
+    args.push(format!("hooks.state={{{}}}", trust.join(",")));
+    args
+}
+
+fn trusted_hash(label: &str, command: &str, timeout: u32) -> String {
+    let identity = json!({
+        "event_name": label,
+        "hooks": [{"async": false, "command": command, "timeout": timeout, "type": "command"}],
+    });
+    let hex: String = Sha256::digest(identity.to_string())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    format!("sha256:{hex}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trusted_hash_matches_codex() {
+        let base = "/private/tmp/otter-agent-parity/scripts/rec.sh";
+        for (label, event, want) in [
+            (
+                "session_start",
+                "SessionStart",
+                "sha256:987fb1295c97ab49082429dd503184d20be425b9a3a5aa4be767504a6f817d0d",
+            ),
+            (
+                "interrupt",
+                "Interrupt",
+                "sha256:cd740326259519b5a61620d22f5db2cbec1b630ea41dc35ad6665649c145354a",
+            ),
+            (
+                "stop",
+                "Stop",
+                "sha256:4c4c3aaddc9afe298dd77402ee37cc90ade18a1cbadb673c7a8abc9d158b31fc",
+            ),
+        ] {
+            assert_eq!(trusted_hash(label, &format!("{base} {event}"), 3), want);
+        }
+    }
 }

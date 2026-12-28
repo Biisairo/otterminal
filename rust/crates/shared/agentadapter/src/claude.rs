@@ -41,6 +41,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     resume: Some(|id| vec!["--resume".to_owned(), id.to_owned()]),
     session_pids: Some(session_pids),
     install_assets: Some(install_assets),
+    launch_plan: None,
 };
 
 #[derive(Deserialize, Default)]

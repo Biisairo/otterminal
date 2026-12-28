@@ -49,16 +49,6 @@ _otter_shim_front() {
 _otter_shim_front
 PROMPT_COMMAND="_otter_shim_front${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
-codex() { command codex -c "notify=[\"${OTTERMINAL_HOME}/bin/otterctl\",\"notify\",\"codex\"]" "$@"; }
-omp() {
-  local h="${OTTERMINAL_HOME}/bin/agent-hooks/omp-activity.mjs"
-  local p="${OTTERMINAL_HOME}/bin/agent-plugin"
-  local -a extra=()
-  [ -f "$h" ] && extra+=(--hook "$h")
-  [ -d "$p" ] && extra+=(--plugin-dir "$p")
-  command omp "${extra[@]}" "$@"
-}
-
 # otterminal: 브라우저를 띄우는 명령을 **보고 있는 기기**로 돌린다
 # (VIEWER_URL_OPEN_SRS FR-VUO-14). http/https URL 하나만 가로채고 나머지는
 # 원래 명령에 그대로 넘긴다 — `open .` 이나 `open a.pdf` 를 삼키면 안 된다.

@@ -327,7 +327,7 @@ fn apply_activity_report(
         &r.state,
         &agentrec::sanitize(&r.tool, agentrec::TOOL_MAX),
         &agentrec::sanitize(&r.detail, agentrec::DETAIL_MAX),
-        agentrec::agent_reports_turn_start(&r.agent),
+        agentrec::agent_reports_turn_start(&r.agent, &r.session_id),
         &TurnNote {
             prompt_id: &turn.prompt_id,
             source: &turn.source,

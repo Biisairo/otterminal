@@ -1,5 +1,5 @@
 ﻿# otterminal 셸 훅 (Windows). POSIX 의 posix/bash-hook.sh · posix/zdotdir/.zshrc 와
-# 같은 일을 한다 — cwd 통지, claude shim 폴더의 PATH 자리, codex·omp 래퍼.
+# 같은 일을 한다 — cwd 통지, 에이전트 shim 폴더의 PATH 자리.
 #
 # 모든 정의에 global: 을 붙인다. 이 파일은 `powershell -NoExit -File` 로 실행되고,
 # 스크립트 스코프에 정의한 것은 스크립트가 끝나는 순간 사라지기 때문이다.
@@ -57,20 +57,8 @@ function global:prompt {
 }
 
 # ── 에이전트 래퍼 ─────────────────────────────────────
-# 에이전트 완료/대기 알림 훅(--settings)과 오케스트레이션 스킬(--plugin-dir)을
-# per-invocation 으로 주입한다. 에이전트의 설정 파일을 영구 수정하지 않으며
-# otterminal 이 띄운 도구 안에서만 적용된다.
-#
-# 실행 파일은 Get-Command -CommandType Application 으로 찾는다. 같은 이름의
-# 함수(이 래퍼 자신)를 다시 부르지 않기 위해서다 — bash 의 `command claude`
-# 에 해당한다. npm 이 설치한 claude.cmd 처럼 .exe 가 아닌 경우도 이렇게 잡힌다.
-function global:__otterminalApp($name) {
-    return Get-Command $name -CommandType Application -ErrorAction SilentlyContinue |
-        Select-Object -First 1
-}
-
-# claude 는 셸 함수 대신 shim 이 맡는다 (CLAUDE_ACCOUNTS_SRS FR-CAC-83, D-CAC-24). shim 이 훅 인자와
-# 탭·폴더의 Claude 계정을 넣고 진짜 claude 를 실행한다. 사용자 프로필이 PATH 를 바꿀 수 있으므로
+# 에이전트 주입은 셸 함수 대신 shim 이 맡는다 (CLAUDE_ACCOUNTS_SRS FR-CAC-83, D-CAC-24). shim 이 주입 인자와
+# 탭·폴더의 Claude 계정을 넣고 진짜 명령을 실행한다. 사용자 프로필이 PATH 를 바꿀 수 있으므로
 # 프로필을 읽은 뒤(이 파일은 프로필 뒤에 돈다) 맨 앞에 넣고, 프롬프트마다 맨 앞이 아니면 다시 옮긴다.
 # -eq·-ne 는 대소문자를 가리지 않는다 — Windows 경로와 같다.
 function global:__otterminalShimFront {
@@ -82,28 +70,3 @@ function global:__otterminalShimFront {
     $env:PATH = (@($d) + $rest) -join ';'
 }
 __otterminalShimFront
-
-function global:codex {
-    $app = __otterminalApp 'codex'
-    if (-not $app) { Write-Error 'codex 를 찾을 수 없습니다'; return }
-    if (-not $env:OTTERMINAL_HOME) { & $app.Source @args; return }
-    $otterctl = Join-Path $env:OTTERMINAL_HOME 'bin\otterctl.exe'
-    # notify 는 JSON 배열이다. 경로의 역슬래시는 JSON 에서 이스케이프해야 한다.
-    $json = ConvertTo-Json -Compress @($otterctl, 'notify', 'codex')
-    & $app.Source -c "notify=$json" @args
-}
-
-# omp 의 훅은 in-process 모듈이므로 파일을 `--hook` 으로 붙인다 — claude 의
-# `--settings` 자리와 같은 뜻이다 (OMP_AGENT_SUPPORT_SRS FR-OMP-14).
-function global:omp {
-    $app = __otterminalApp 'omp'
-    if (-not $app) { Write-Error 'omp 를 찾을 수 없습니다'; return }
-    $extra = @()
-    if ($env:OTTERMINAL_HOME) {
-        $shim = Join-Path $env:OTTERMINAL_HOME 'bin\agent-hooks\omp-activity.mjs'
-        $plugin = Join-Path $env:OTTERMINAL_HOME 'bin\agent-plugin'
-        if (Test-Path $shim) { $extra += @('--hook', $shim) }
-        if (Test-Path $plugin) { $extra += @('--plugin-dir', $plugin) }
-    }
-    & $app.Source @extra @args
-}

@@ -207,10 +207,11 @@ fn usage_context_tokens() {
 
 #[test]
 fn agent_reports_turn_start_reads_declaration() {
-    assert!(agent_reports_turn_start(""));
-    assert!(agent_reports_turn_start("unknown"));
-    assert!(agent_reports_turn_start("claude"));
-    assert!(!agent_reports_turn_start("codex"));
+    assert!(agent_reports_turn_start("", ""));
+    assert!(agent_reports_turn_start("unknown", ""));
+    assert!(agent_reports_turn_start("claude", ""));
+    assert!(!agent_reports_turn_start("codex", ""));
+    assert!(agent_reports_turn_start("codex", "s"));
 }
 
 #[test]

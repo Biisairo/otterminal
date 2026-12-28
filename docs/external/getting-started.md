@@ -510,6 +510,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `ext/` | 편집기 플러그인·언어 서버 | ❌ 다시 받을 수 있습니다 |
 | `cache/` | 컨테이너용 리눅스 헬퍼 | ❌ |
 | `worktrees/` | 앞 판의 Run 이 만든 worktree | ❌ |
+| `agent-homes/` | codex 의 설정 폴더(`~/.codex`)를 링크로 겹친 폴더와 기억해 둔 codex 의 판. 로그인과 대화 기록은 원래 폴더에 남습니다 | ❌ |
 | `tool-history/` | 도구 셸의 히스토리 | ❌ |
 | `tool-home/` | `--isolated` 기동에서 도구 셸이 쓰는 홈 | ❌ |
 | `paned.sock` · `paned.pid` · `paned.build` | 데몬 IPC 와 코드 지문 | ❌ |

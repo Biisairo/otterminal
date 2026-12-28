@@ -5,8 +5,12 @@
 
 mod claude;
 mod codex;
+mod codex_home;
+mod ext;
 mod install;
+mod launch;
 mod omp;
+mod pi;
 mod resume;
 
 use std::fmt;
@@ -16,8 +20,9 @@ use otter_gocompat::json::RawMessage;
 use otter_gocompat::{filepath, strconv};
 
 pub use claude::CLAUDE_ID;
+pub use ext::ext_file;
 pub use install::InstallSpec;
-pub use omp::OMP_SHIM_FILE;
+pub use launch::{LaunchCtx, LaunchPlan, LaunchPlanFn, Version, parse_version};
 pub use resume::valid_session_id;
 
 /// 어댑터 조회·재개줄의 오류. `Display` 는 Go 의 오류 문구와 같다.
@@ -123,7 +128,7 @@ pub struct Adapter {
     pub policy_injection: PolicyInjection,
     pub hook_parse: HookParseFn,
     pub signals: Signals,
-    /// 활동을 `notify` 경로로만 보고한다 (FR-AAC-31).
+    /// 활동을 `notify` 경로로도 보고한다 (FR-AAC-31).
     pub activity_from_notify: bool,
     /// statusLine 프록시가 사용량을 보고한다 (FR-ASV-20).
     pub status_line_reporter: bool,
@@ -132,10 +137,16 @@ pub struct Adapter {
     pub session_pids: Option<SessionPidsFn>,
     /// 디스크에 놓아야 할 것을 쓴다 (FR-AAC-1).
     pub install_assets: Option<fn(&InstallSpec) -> std::io::Result<()>>,
+    pub launch_plan: Option<LaunchPlanFn>,
 }
 
 /// 선언 전부다. id 순으로 둔다.
-static REGISTRY: [&Adapter; 3] = [&claude::ADAPTER, &codex::ADAPTER, &omp::ADAPTER];
+static REGISTRY: [&Adapter; 4] = [
+    &claude::ADAPTER,
+    &codex::ADAPTER,
+    &omp::ADAPTER,
+    &pi::ADAPTER,
+];
 
 /// 에이전트 id 로 어댑터를 찾는다. 알 수 없는 id 는 오류다 — 폴백하지 않는다 (FR-ADP-3).
 pub fn get(id: &str) -> Result<&'static Adapter, Error> {

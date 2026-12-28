@@ -118,7 +118,7 @@ fn activity_unknown_agent_says_so_and_exits_zero() {
     assert_eq!(out, "");
     assert_eq!(
         err,
-        "otterctl activity: unknown_agent: \"nope\" (알려진 것: claude, codex, omp)\n"
+        "otterctl activity: unknown_agent: \"nope\" (알려진 것: claude, codex, omp, pi)\n"
     );
     assert!(cap.srv.requests().is_empty());
 }
@@ -130,7 +130,7 @@ fn activity_help_is_derived_from_registry() {
     assert_eq!(code, 0);
     assert!(out.starts_with("otterctl activity <agent>\n"), "{out}");
     assert!(
-        out.contains("  <agent>: claude | codex | omp. OTTERMINAL_TOOL_ID"),
+        out.contains("  <agent>: claude | codex | omp | pi. OTTERMINAL_TOOL_ID"),
         "{out}"
     );
 }

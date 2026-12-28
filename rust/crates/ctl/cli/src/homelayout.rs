@@ -137,6 +137,11 @@ pub fn home_layout() -> Vec<HomeEntry> {
             true,
             "런타임 헬퍼 (서버가 기동마다 다시 채운다)",
         ),
+        regen(
+            otterenv::AGENT_HOMES_DIR,
+            true,
+            "codex 의 설정 폴더를 링크로 겹친 폴더와 기억해 둔 판",
+        ),
         regen("tool-history", true, "도구 셸의 히스토리 파일"),
         regen(DAEMON_SOCK_FILE, false, "데몬 IPC 소켓"),
         regen(DAEMON_PID_FILE, false, "데몬 pidfile"),

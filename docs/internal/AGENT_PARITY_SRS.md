@@ -1,7 +1,9 @@
 # SRS: 에이전트 동등화 — claude 의 기능을 codex · omp · pi 에서도 쓴다 — IEEE 29148
 
-> **문서 상태**: 승인(2026-12-28). 5절의 확인을 마치고 4.1절의 개정을 승인받았다. 구현 중이다
+> **문서 상태**: 승인·구현중
+> **남은 것**: 3.3~3.10절. 3.1·3.2절(주입과 겹친 폴더)은 구현했다
 
+- 승인: 2026-12-28. 5절의 확인을 마치고 4.1절의 개정도 승인받았다
 - 접수: 2026-12-28 사용자 지시. "현재 claude 만 되어있는 구현들을 codex, omp, pi coding agent에서도 되도록", "추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록"
 - 근거: [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md). 이 문서의 "조사 n절" 은 그 문서의 절이다
 - 나눈 스펙: 다중 계정(등록·지정·한도 조회·전환)은 `AGENT_ACCOUNTS_SRS.md` 로 나눈다(D-AGP-9). 아직 쓰지 않았다
@@ -50,7 +52,7 @@ otterminal 탭에서 codex, omp, pi 를 실행했을 때 claude 와 같은 기�
 - **FR-AGP-4** 사용자의 `~/.codex`, `~/.omp`, `~/.pi` 에 있는 파일의 내용을 otterminal 이 바꾸지 않아야 한다(shall). 에이전트 자신이 쓰는 것은 막지 않는다. FR-AGP-13 의 빈 폴더는 예외다.
 - **FR-AGP-5** codex 의 훅은 `-c` 인자로 넣어야 한다(shall). 이벤트는 `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `PreCompact`, `PostCompact`, `SubagentStart`, `SubagentStop`, `Stop`, `Interrupt` 다.
 - **FR-AGP-6** otterminal 의 훅에 한해 신뢰 해시를 함께 넣어 codex 가 묻지 않게 해야 한다(shall). 사용자의 다른 훅은 codex 가 그대로 묻는다. `--dangerously-bypass-hook-trust` 는 쓰지 않아야 한다(shall not).
-- **FR-AGP-7** codex 0.149.0 이상에만 이 스펙의 방식을 써야 한다(shall). 그 아래이거나 판을 알 수 없으면 지금 방식(`notify` 주입과 붙여넣기)으로 둔다. 훅과 `notify` 를 함께 넣지 않는다. 턴의 끝이 두 번 보고되지 않게 하기 위해서다. 판은 실행 파일의 경로와 수정 시각으로 기억해 실행할 때마다 묻지 않는다.
+- **FR-AGP-7** codex 0.149.0 이상에만 이 스펙의 방식을 써야 한다(shall). 그 아래이거나 판을 알 수 없으면 지금 방식(`notify` 주입과 붙여넣기)으로 둔다. 훅과 `notify` 를 함께 넣지 않는다. 턴의 끝이 두 번 보고되지 않게 하기 위해서다. 판은 실행 파일의 경로, 크기, 수정·변경 시각으로 기억해 실행할 때마다 묻지 않는다.
 - **FR-AGP-8** omp 와 pi 에는 확장 하나를 `-e` 로 넣어야 한다(shall). omp 의 `--hook` 주입은 없앤다. 확장은 두 에이전트와 네 판의 차이(이벤트 이름, `systemPrompt` 의 형)를 안에서 흡수한다.
 - **FR-AGP-9** 로그인, 설정, 도움말처럼 대화를 열지 않는 하위 명령은 주입 때문에 실패하거나 출력이 달라지지 않아야 한다(shall). 그래서 아래에는 주입하지 않는다.
   1. 하위 명령, `--help`, `--version`. codex 의 `resume` 과 `fork` 는 대화를 여므로 주입한다.

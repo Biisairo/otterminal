@@ -431,13 +431,13 @@ fn recover_static_table() {
             REASON_NO_RESUME,
         ),
         (
-            "재개 미확인(codex)",
+            "세션 없음(codex)",
             with(&|c| {
                 c.agent = "codex".into();
                 c.session_id.clear()
             }),
             true,
-            REASON_NO_RESUME,
+            REASON_NO_SESSION,
         ),
         (
             "세션 없음",

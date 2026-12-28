@@ -403,12 +403,14 @@ pub fn sanitize(s: &str, max: usize) -> String {
     out
 }
 
-/// 그 에이전트가 턴의 시작(`working`)을 알릴 수 있는가 (FR-AEV-12). 모르는 id 에는 참이다.
-pub fn agent_reports_turn_start(id: &str) -> bool {
+/// 이 보고를 낸 에이전트가 턴의 시작(`working`)을 알릴 수 있는가 (FR-AEV-12). 모르는 id 에는 참이다.
+pub fn agent_reports_turn_start(id: &str, session_id: &str) -> bool {
     if id.is_empty() {
         return true;
     }
-    otter_shared_agentadapter::get(id).map_or(true, |a| a.signals.working)
+    otter_shared_agentadapter::get(id).map_or(true, |a| {
+        a.signals.working && !(a.activity_from_notify && session_id.is_empty())
+    })
 }
 
 #[cfg(test)]

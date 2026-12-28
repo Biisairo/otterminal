@@ -496,7 +496,7 @@ impl Server {
             &req.state,
             &req.tool,
             &req.detail,
-            agentrec::agent_reports_turn_start(&req.agent),
+            agentrec::agent_reports_turn_start(&req.agent, &req.session_id),
             &TurnNote {
                 prompt_id: &turn.prompt_id,
                 source: &turn.source,

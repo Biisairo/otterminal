@@ -45,14 +45,14 @@ fn get_unknown_agent_is_a_clear_error() {
     assert!(matches!(err, Error::UnknownAgent { .. }));
     assert_eq!(
         err.to_string(),
-        r#"unknown_agent: "gpt-9" (알려진 것: claude, codex, omp)"#
+        r#"unknown_agent: "gpt-9" (알려진 것: claude, codex, omp, pi)"#
     );
     assert!(matches!(get(""), Err(Error::UnknownAgent { .. })));
 }
 
 #[test]
 fn get_known_agents_and_ids() {
-    assert_eq!(ids(), ["claude", "codex", "omp"]);
+    assert_eq!(ids(), ["claude", "codex", "omp", "pi"]);
     for id in ids() {
         let ad = get(id).unwrap();
         assert_eq!(ad.id, id);
@@ -65,7 +65,7 @@ fn get_known_agents_and_ids() {
 #[test]
 fn registry_lookups() {
     assert_eq!(status_line_reporter(), Some("claude"));
-    assert_eq!(shim_commands(), ["claude"]);
+    assert_eq!(shim_commands(), ["claude", "codex", "omp", "pi"]);
     for id in ids() {
         assert_eq!(by_command(get(id).unwrap().detect_cmd).unwrap().id, id);
     }
@@ -122,14 +122,19 @@ fn hook_parse_reached_through_the_registry() {
             .state,
         "done"
     );
-    assert!(parse("codex", r#"{"hook_event_name":"Stop"}"#).is_none());
+    assert_eq!(
+        parse("codex", r#"{"hook_event_name":"Stop"}"#)
+            .unwrap()
+            .state,
+        "done"
+    );
 }
 
 #[test]
 fn omp_confirmed_values() {
     let omp = get("omp").unwrap();
     assert_eq!((omp.detect_cmd, omp.launch), ("omp", &["omp"][..]));
-    assert_eq!(omp.policy_injection.flags, ["--hook", "--plugin-dir"]);
+    assert_eq!(omp.policy_injection.flags, ["-e", "--plugin-dir"]);
 }
 
 #[test]
@@ -144,9 +149,12 @@ fn resume_lines() {
     let omp = get("omp").unwrap();
     assert_eq!(omp.resume_line_in(&sh, "s1").unwrap(), "omp «--resume=s1»");
     let codex = get("codex").unwrap();
-    assert!(!codex.can_resume());
-    let err = codex.resume_line_in(&sh, "s1").unwrap_err();
-    assert_eq!(err.to_string(), "no_resume: codex");
+    assert_eq!(
+        codex.resume_line_in(&sh, "s1").unwrap(),
+        "codex «resume» «s1»"
+    );
+    let pi = get("pi").unwrap();
+    assert_eq!(pi.resume_line_in(&sh, "s1").unwrap(), "pi «--session» «s1»");
     assert_eq!(
         claude.resume_line_in(&sh, "a;b").unwrap_err(),
         Error::BadSession
@@ -673,10 +681,39 @@ fn signals_match_hook_parse() {
                 r#"{"event":"tool_result","tool":"bash"}"#,
                 r#"{"event":"compaction"}"#,
                 r#"{"event":"agent_end"}"#,
+                r#"{"event":"waiting"}"#,
+                r#"{"event":"interrupted"}"#,
                 r#"{"event":"session_shutdown"}"#,
             ],
         ),
-        ("codex", &[r#"{"type":"agent-turn-complete"}"#]),
+        (
+            "pi",
+            &[
+                r#"{"event":"session_start"}"#,
+                r#"{"event":"agent_start"}"#,
+                r#"{"event":"turn_start"}"#,
+                r#"{"event":"turn_end"}"#,
+                r#"{"event":"tool_call","tool":"bash","detail":"ls"}"#,
+                r#"{"event":"tool_result","tool":"bash"}"#,
+                r#"{"event":"compaction"}"#,
+                r#"{"event":"agent_end"}"#,
+                r#"{"event":"waiting"}"#,
+                r#"{"event":"interrupted"}"#,
+                r#"{"event":"session_shutdown"}"#,
+            ],
+        ),
+        (
+            "codex",
+            &[
+                r#"{"type":"agent-turn-complete"}"#,
+                r#"{"hook_event_name":"SessionStart"}"#,
+                r#"{"hook_event_name":"UserPromptSubmit"}"#,
+                r#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}"#,
+                r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash"}"#,
+                r#"{"hook_event_name":"Interrupt"}"#,
+                r#"{"hook_event_name":"SessionEnd"}"#,
+            ],
+        ),
     ];
     assert_eq!(native.len(), ids().len());
     for (id, events) in native {
@@ -825,28 +862,56 @@ fn install_assets_keeps_unchanged_files() {
 }
 
 #[test]
-fn omp_shim() {
+fn extension_files() {
     let root = tempfile::tempdir().unwrap();
     let spec = install_claude(root.path(), r#"/x y/"q"\otterctl"#);
-    (get("omp").unwrap().install_assets.unwrap())(&spec).unwrap();
-    let s = fs::read_to_string(spec.dir.join(OMP_SHIM_FILE)).unwrap();
-    assert!(
-        s.contains(r#"const OTTERCTL = "/x y/\"q\"\\otterctl";"#),
-        "{s}"
-    );
-    for ev in [
-        "session_start",
-        "session_shutdown",
-        "agent_start",
-        "agent_end",
-        "turn_start",
-        "turn_end",
-        "tool_call",
-        "tool_result",
-        "compaction",
-    ] {
-        assert!(s.contains(&format!("event: \"{ev}\"")), "{ev}");
+    fs::write(spec.dir.join("omp-activity.mjs"), "old").unwrap();
+    for id in ["omp", "pi"] {
+        (get(id).unwrap().install_assets.unwrap())(&spec).unwrap();
+        let s = fs::read_to_string(spec.dir.join(ext_file(id))).unwrap();
+        assert!(
+            s.contains(r#"const OTTERCTL = "/x y/\"q\"\\otterctl";"#),
+            "{s}"
+        );
+        assert!(s.contains(&format!("const AGENT = \"{id}\";")), "{s}");
+        assert!(!s.contains("__"), "{s}");
     }
+    assert!(!spec.dir.join("omp-activity.mjs").exists());
+}
+
+#[test]
+fn extension_reports_waiting_and_interrupt() {
+    for id in ["omp", "pi"] {
+        let r = parse(id, r#"{"event":"waiting","tool":"bash","detail":"ls"}"#).unwrap();
+        assert_eq!(
+            (r.state.as_str(), r.tool.as_str(), r.detail.as_str()),
+            ("waiting", "bash", "ls")
+        );
+        let r = parse(id, r#"{"event":"interrupted","sessionId":"s"}"#).unwrap();
+        assert_eq!((r.state.as_str(), r.session_id.as_str()), ("idle", "s"));
+        assert_eq!(r.interrupt.unwrap().source, "other");
+    }
+}
+
+#[test]
+fn codex_hooks_read_like_claude() {
+    let r = parse(
+        "codex",
+        r#"{"session_id":"s","transcript_path":"/t","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        (r.state.as_str(), r.tool.as_str(), r.detail.as_str()),
+        ("working", "Bash", "ls")
+    );
+    assert_eq!((r.session_id.as_str(), r.transcript.as_str()), ("s", "/t"));
+    let r = parse(
+        "codex",
+        r#"{"hook_event_name":"Stop","last_assistant_message":"ok  then"}"#,
+    )
+    .unwrap();
+    assert_eq!((r.state.as_str(), r.detail.as_str()), ("done", "ok then"));
+    assert!(parse("codex", r#"{"hook_event_name":"Nope"}"#).is_none());
 }
 
 #[test]
