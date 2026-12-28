@@ -150,3 +150,40 @@ async fn an_assignee_named_by_tab_is_kept_as_its_tool() {
         assert_eq!(v["items"][0]["assignee"], want);
     }
 }
+
+async fn delegate_as(agent: &str) -> (Env, Value) {
+    let env = env();
+    report(&env, "idle", "").await;
+    let v = add(&env, "p1", "맡길 일").await;
+    let i = &v["items"][0];
+    let r = post(
+        &env.srv,
+        "/api/todos/delegate",
+        &json!({"id": "p1", "from": "p1", "item": i["id"], "rev": i["rev"], "to": "p2", "agent": agent})
+            .to_string(),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let v = r.json();
+    (env, v)
+}
+
+#[tokio::test]
+async fn an_agent_that_starts_with_its_first_prompt_gets_one() {
+    let (env, v) = delegate_as("codex").await;
+    let prompt = v["prompt"].as_str().unwrap();
+    assert!(prompt.starts_with("[otterminal todo]"), "{prompt}");
+    assert!(!prompt.contains("맡길 일") && !prompt.contains(char::is_control));
+    let theirs = list_of(&env, "p2").await;
+    assert_eq!(theirs["items"][0]["title"], "맡길 일");
+    assert_eq!(theirs["undelivered"], false, "같은 일을 두 번 알린다");
+}
+
+#[tokio::test]
+async fn other_agents_are_told_through_their_link() {
+    for agent in ["", "claude", "omp", "pi", "nobody"] {
+        let (env, v) = delegate_as(agent).await;
+        assert!(v.get("prompt").is_none(), "{agent}");
+        assert_eq!(list_of(&env, "p2").await["undelivered"], true, "{agent}");
+    }
+}

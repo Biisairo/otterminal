@@ -14,6 +14,7 @@ use otter_shared_toolhub::ShellState;
 use serde::Serialize;
 
 use crate::Server;
+use crate::agent_gone::Presence;
 use crate::status::Liveness;
 
 pub(crate) const REASON_NO_TOOL: &str = "no-tool";
@@ -168,6 +169,29 @@ impl Server {
         }
     }
 
+    fn session_place(&self, t: &RecoverTarget) -> ShellState {
+        if self.inbox.listening(&t.tool_id) {
+            return ShellState::Here;
+        }
+        let others: Vec<Presence> = self
+            .sessions
+            .all()
+            .into_iter()
+            .filter(|s| {
+                s.tool_id != t.tool_id && s.agent == t.agent && s.session_id == t.session_id
+            })
+            .filter(|s| self.tool_liveness(&s.tool_id) != Liveness::Dead)
+            .map(|s| self.agent_presence(&s.tool_id))
+            .collect();
+        if others.contains(&Presence::Here) {
+            ShellState::Elsewhere
+        } else if others.contains(&Presence::Unknown) {
+            ShellState::Unknown
+        } else {
+            ShellState::Idle
+        }
+    }
+
     pub(crate) fn recover_one(
         &self,
         t: &RecoverTarget,
@@ -194,15 +218,19 @@ impl Server {
             out.reason = REASON_RECOVERING.to_owned();
             return out;
         }
-        let (pids, reg_ok) = match ad.session_pids {
+        let (known, pids, reg_ok) = match ad.session_pids {
             Some(f) => match f(&t.session_id, dirs) {
-                Some(p) => (Some(p), true),
-                None => (None, false),
+                Some(p) => (None, Some(p), true),
+                None => (None, None, false),
             },
-            None => (None, true),
+            None => match self.session_place(t) {
+                ShellState::Idle => (None, None, true),
+                ShellState::Unknown => (None, None, false),
+                found => (Some(found), None, true),
+            },
         };
-        let (why, needs_force) =
-            recover_dynamic(reg_ok, self.shell_state(&t.tool_id, pids.as_deref()), force);
+        let shell = known.unwrap_or_else(|| self.shell_state(&t.tool_id, pids.as_deref()));
+        let (why, needs_force) = recover_dynamic(reg_ok, shell, force);
         if !why.is_empty() {
             self.recover.held.release(&t.tool_id);
             out.reason = why.to_owned();

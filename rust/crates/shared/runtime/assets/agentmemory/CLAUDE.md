@@ -75,7 +75,7 @@ otterctl send-input --at "$NEW" --execute "cd /abs/project && npm run dev"
 
 ## 여러 에이전트로 일하기
 
-- 일을 나눠 맡길 때는 할 일을 Todo 항목으로 적고 `otterctl todo delegate <id> --rev <N>` 로 맡긴다. 새 탭에 claude 를 띄우고 지시를 건네는 일까지 이 명령이 한다. 결과와 막힌 이유는 그 항목으로 돌아온다.
+- 일을 나눠 맡길 때는 할 일을 Todo 항목으로 적고 `otterctl todo delegate <id> --rev <N>` 로 맡긴다. 새 탭에 claude(`--agent <이름>` 으로 바꾼다)를 띄우고 지시를 건네는 일까지 이 명령이 한다. 결과와 막힌 이유는 그 항목으로 돌아온다.
 - 맥락이 차서 일을 다음 세션에 넘기는 절차는 `/otterminal:migration` 이다. 사용자가 부르면 따른다.
 
 ## 지켜야 할 것

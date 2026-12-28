@@ -514,3 +514,78 @@ fn recover_dynamic_table() {
         assert_eq!(recover_dynamic(reg, shell, force), (want, nf), "{name}");
     }
 }
+
+async fn began_as(srv: &Arc<Server>, agent: &str, tool: &str, id: &str) {
+    let body = json!({"toolId": tool, "sessionId": id, "agent": agent});
+    assert_eq!(send(srv, SESSION, &body).await.0, 200);
+}
+
+#[tokio::test]
+async fn each_agent_resumes_in_its_own_way() {
+    for (agent, want) in [
+        ("codex", "codex resume"),
+        ("omp", "omp --resume="),
+        ("pi", "pi --session"),
+    ] {
+        let env = with_shells(&[]);
+        began_as(&env.srv, agent, "tool-a", S1).await;
+        let (_, out) = send(&env.srv, RESUME, &json!({"id": "tool-a"})).await;
+        assert_eq!(told(&out), [("tool-a", "resumed", "")], "{agent}");
+        let line = pasted(&env)["tool-a"].clone();
+        assert!(
+            line.replace('\'', "").starts_with(want) && line.contains(S1),
+            "{line}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_session_open_in_another_tab_is_not_resumed() {
+    for agent in ["codex", "omp", "pi"] {
+        let env = with_shells(&[("tool-b", ShellState::Busy)]);
+        for tool in ["tool-a", "tool-b"] {
+            began_as(&env.srv, agent, tool, S1).await;
+        }
+        let _link = env.srv.inbox.attach_link("tool-b", "l1");
+        let (_, out) = send(&env.srv, RESUME, &json!({"id": "tool-a", "force": true})).await;
+        assert_eq!(
+            told(&out),
+            [("tool-a", "skipped", REASON_RUNNING_ELSEWHERE)],
+            "{agent}"
+        );
+        assert!(pasted(&env).is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_session_that_may_be_open_elsewhere_needs_force() {
+    let env = with_shells(&[("tool-b", ShellState::Unknown)]);
+    for tool in ["tool-a", "tool-b"] {
+        began_as(&env.srv, "codex", tool, S1).await;
+    }
+    let (_, out) = send(&env.srv, RESUME, &json!({"id": "tool-a"})).await;
+    assert_eq!(told(&out), [("tool-a", "skipped", REASON_UNKNOWN)]);
+    assert_eq!(out["results"][0]["needsForce"], true);
+    let (_, out) = send(&env.srv, RESUME, &json!({"id": "tool-a", "force": true})).await;
+    assert_eq!(told(&out), [("tool-a", "resumed", "")]);
+}
+
+#[tokio::test]
+async fn another_session_or_an_empty_tab_does_not_stop_a_resume() {
+    let env = with_shells(&[("tool-b", ShellState::Busy), ("tool-c", ShellState::Idle)]);
+    began_as(&env.srv, "codex", "tool-a", S1).await;
+    began_as(&env.srv, "codex", "tool-b", S2).await;
+    began_as(&env.srv, "codex", "tool-c", S1).await;
+    let _link = env.srv.inbox.attach_link("tool-b", "l1");
+    let (_, out) = send(&env.srv, RESUME, &json!({"id": "tool-a"})).await;
+    assert_eq!(told(&out), [("tool-a", "resumed", "")]);
+}
+
+#[tokio::test]
+async fn an_agent_still_linked_in_the_tab_is_running_here() {
+    let env = with_shells(&[("tool-a", ShellState::Busy)]);
+    began_as(&env.srv, "pi", "tool-a", S1).await;
+    let _link = env.srv.inbox.attach_link("tool-a", "l1");
+    let (_, out) = send(&env.srv, RESUME, &json!({"id": "tool-a"})).await;
+    assert_eq!(told(&out), [("tool-a", "skipped", REASON_RUNNING_HERE)]);
+}

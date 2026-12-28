@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 use otter_gocompat::json;
-use otter_shared_agentadapter::CLAUDE_ID;
+use otter_shared_activity as activity;
+use otter_shared_agentadapter::{self as agentadapter, CLAUDE_ID};
 use otter_shared_apipath as apipath;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -22,6 +23,7 @@ const STATES: &[&str] = &["todo", "doing", "blocked", "done"];
 const WAITS: &[&str] = &["user", "other"];
 const TAB_NAME_MAX: usize = 30;
 const READY_WAIT_MS: i64 = 60_000;
+const PROMPTED_WAIT_MS: i64 = 15_000;
 const VALS: &[&str] = &[
     "--at",
     "--to",
@@ -36,6 +38,7 @@ const VALS: &[&str] = &[
     "--after",
     "--before",
     "--cwd",
+    "--agent",
 ];
 const PATCH: &[&str] = &[
     "title", "memo", "state", "reason", "wait", "assignee", "result", "after",
@@ -143,6 +146,12 @@ fn auto(env: &Env, a: &Args, on: bool) -> HttpOut {
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
+struct Linked {
+    prompt: String,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
 struct Opened {
     #[serde(rename = "newTabs")]
     new_tabs: Vec<Tab>,
@@ -224,6 +233,14 @@ fn delegate(ctx: &mut Ctx<'_>, a: &Args) -> i32 {
         );
         return 2;
     }
+    let named = a.get("agent").and_then(Value::as_str);
+    let agent = match agentadapter::get(named.unwrap_or(CLAUDE_ID)) {
+        Ok(agent) => agent,
+        Err(e) => {
+            errf!(ctx, "todo delegate: {e}\n");
+            return 2;
+        }
+    };
     let me = self_tool_id(ctx.env);
     let item = a.get("item").and_then(Value::as_str).unwrap_or_default();
     let given = a.get("cwd").and_then(Value::as_str).map(PathBuf::from);
@@ -256,7 +273,8 @@ fn delegate(ctx: &mut Ctx<'_>, a: &Args) -> i32 {
         Ok(t) => t,
         Err(code) => return code,
     };
-    let body = json!({"id": me, "from": me, "item": item, "rev": a.get("rev"), "to": tab.tool_id});
+    let body = json!({"id": me, "from": me, "item": item, "rev": a.get("rev"), "to": tab.tool_id,
+        "agent": agent.id});
     let linked = http_post_json(&format!("{base}{}", apipath::TODOS_DELEGATE), &body);
     let linked = match fetched(ctx, linked) {
         Ok(b) => b,
@@ -265,8 +283,15 @@ fn delegate(ctx: &mut Ctx<'_>, a: &Args) -> i32 {
             return code;
         }
     };
-    let quoted = otter_shared_platform::current().shell.quote(dir);
-    for line in [format!("cd {quoted}"), CLAUDE_ID.to_owned()] {
+    let shell = otter_shared_platform::current().shell;
+    let prompt = json::unmarshal::<Linked>(&linked)
+        .unwrap_or_default()
+        .prompt;
+    let mut start = agent.launch.join(" ");
+    if !prompt.is_empty() {
+        start = format!("{start} {}", shell.quote(&prompt));
+    }
+    for line in [format!("cd {}", shell.quote(dir)), start] {
         let typed = json!({"id": tab.tool_id, "text": line, "execute": true});
         let r = http_post_json(&format!("{base}{}", apipath::TOOLS_INPUT), &typed);
         if let Err(code) = fetched(ctx, r) {
@@ -274,17 +299,24 @@ fn delegate(ctx: &mut Ctx<'_>, a: &Args) -> i32 {
             return code;
         }
     }
+    let wait_ms = if prompt.is_empty() {
+        READY_WAIT_MS
+    } else {
+        PROMPTED_WAIT_MS
+    };
     let wait = format!(
-        "{base}{}?id={}&for=ready&timeoutMs={READY_WAIT_MS}",
+        "{base}{}?id={}&for=ready&timeoutMs={wait_ms}",
         apipath::TOOLS_ACTIVITY_WAIT,
         query_escape(&tab.tool_id)
     );
-    let ready = http_get_within(&wait, wait_budget(READY_WAIT_MS));
+    let ready = http_get_within(&wait, wait_budget(wait_ms));
     let status = json::unmarshal::<Value>(&ready.body).unwrap_or_default();
-    if status["status"] != "ready" {
+    let is_busy = !prompt.is_empty() && status["state"] == activity::WORKING;
+    if status["status"] != "ready" && !is_busy {
         errf!(
             ctx,
-            "todo delegate: 맡겼지만 claude 가 아직 준비되지 않았다. 화면을 본다: otterctl read-screen --at {}\n",
+            "todo delegate: 맡겼지만 {} 가 아직 준비되지 않았다. 화면을 본다: otterctl read-screen --at {}\n",
+            agent.id,
             tab.uuid
         );
     }

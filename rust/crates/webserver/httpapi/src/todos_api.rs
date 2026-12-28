@@ -7,7 +7,7 @@ use otter_shared_agentrec as agentrec;
 use otter_shared_httpresp::{self as httpresp, Response};
 use otter_shared_otterlog::warnf;
 use otter_webserver_apierr as apierr;
-use otter_webserver_domain_todo::{By, Error, Item, Op, Patch};
+use otter_webserver_domain_todo::{By, Error, GO_ON, Item, Op, Patch};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -60,6 +60,7 @@ struct DelegateReq {
     item: String,
     rev: u64,
     to: String,
+    agent: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -80,6 +81,8 @@ struct TodoView {
     auto: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     delivery: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    prompt: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -146,6 +149,7 @@ impl Server {
             waiting,
             auto: !t.auto_off,
             delivery,
+            prompt: None,
         }
     }
 
@@ -223,9 +227,31 @@ impl Server {
             if let Err(e) = s.todos.delegate(&tool, &body.item, body.rev, &to) {
                 return s.todo_refused(&tool, &e);
             }
+            let starts_with_prompt =
+                agentadapter::get(&body.agent).is_ok_and(|a| a.queue.is_some());
+            if starts_with_prompt && s.hush_todo(&to) {
+                return write_json(&TodoView {
+                    prompt: Some(GO_ON),
+                    ..s.todo_view(&tool, Some(DELIVERY_QUEUED))
+                });
+            }
             write_json(&s.todo_view(&tool, Some(s.push_todo(&to))))
         })
         .await
+    }
+
+    fn hush_todo(&self, tool: &str) -> bool {
+        let told = self
+            .todos
+            .take_notice(tool)
+            .and_then(|_| self.todos.settle_notice(tool, true));
+        if let Err(e) = &told {
+            warnf!(
+                None,
+                "[todo] 첫 지시로 알린 것을 적지 못했다 tool={tool}: {e}"
+            );
+        }
+        told.is_ok()
     }
 
     pub(crate) fn agent_left(&self, tool: &str) -> bool {

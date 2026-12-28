@@ -188,6 +188,10 @@ fn hand_over_moves_from_this_tab() {
 }
 
 fn delegating(refuse: bool) -> TestServer {
+    delegating_with(refuse, json!({"ok": true}), json!({"status": "ready"}))
+}
+
+fn delegating_with(refuse: bool, linked: Value, waited: Value) -> TestServer {
     TestServer::new(move |r| {
         let path = r.target.split('?').next().unwrap_or_default();
         let body = match path {
@@ -199,7 +203,8 @@ fn delegating(refuse: bool) -> TestServer {
             "/api/todos/delegate" if refuse => {
                 return (409, br#"{"error":"stale_item"}"#.to_vec());
             }
-            "/api/tools/activity/wait" => json!({"status": "ready"}),
+            "/api/todos/delegate" => linked.clone(),
+            "/api/tools/activity/wait" => waited.clone(),
             _ => json!({"ok": true}),
         };
         (200, body.to_string().into_bytes())
@@ -222,7 +227,7 @@ fn delegate_opens_a_tab_links_the_item_and_starts_claude_there() {
     let link = at("/api/todos/delegate");
     assert_eq!(
         got[link].json(),
-        json!({"id": "self-tool", "from": "self-tool", "item": "i", "rev": 2, "to": "w-1"})
+        json!({"id": "self-tool", "from": "self-tool", "item": "i", "rev": 2, "to": "w-1", "agent": "claude"})
     );
     let typed: Vec<String> = got
         .iter()
@@ -235,6 +240,78 @@ fn delegate_opens_a_tab_links_the_item_and_starts_claude_there() {
     );
     assert_eq!(typed[1], "claude");
     assert!(at("/api/tools/input") > link, "잇기 전에 띄웠다");
+}
+
+fn typed_by(srv: &TestServer) -> Vec<String> {
+    srv.requests()
+        .iter()
+        .filter(|r| r.target == "/api/tools/input")
+        .map(|r| r.json()["text"].as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+#[test]
+fn delegate_starts_the_named_agent() {
+    for agent in ["omp", "pi", "claude"] {
+        let srv = delegating(false);
+        let home = tmp();
+        let env = srv.env(home.path());
+        let args = ["todo", "delegate", "i", "--rev", "2", "--agent", agent];
+        assert_eq!(ctl(&env, &args).0, 0, "{agent}");
+        assert_eq!(typed_by(&srv)[1], agent);
+        let got = srv.requests();
+        let link = got.iter().find(|r| r.target == "/api/todos/delegate");
+        assert_eq!(link.unwrap().json()["agent"], agent);
+    }
+}
+
+#[test]
+fn an_agent_that_needs_a_first_prompt_starts_with_it() {
+    let srv = delegating_with(
+        false,
+        json!({"prompt": "it's first"}),
+        json!({"status": "timeout", "state": "working"}),
+    );
+    let home = tmp();
+    let env = srv.env(home.path());
+    let args = ["todo", "delegate", "i", "--rev", "2", "--agent", "codex"];
+    let (code, _, err) = ctl(&env, &args);
+    assert_eq!(
+        (code, err.as_str()),
+        (0, ""),
+        "일하고 있는데 준비되지 않았다고 했다"
+    );
+    let quoted = otter_shared_platform::current().shell.quote("it's first");
+    assert_eq!(typed_by(&srv)[1], format!("codex {quoted}"));
+}
+
+#[test]
+fn delegate_names_the_agent_that_is_not_ready() {
+    let srv = delegating_with(
+        false,
+        json!({}),
+        json!({"status": "timeout", "state": "unknown"}),
+    );
+    let home = tmp();
+    let env = srv.env(home.path());
+    let args = ["todo", "delegate", "i", "--rev", "2", "--agent", "pi"];
+    let (code, _, err) = ctl(&env, &args);
+    assert_eq!(code, 0);
+    assert!(err.contains("pi 가 아직") && err.contains("tab-2"), "{err}");
+}
+
+#[test]
+fn delegate_refuses_an_agent_it_does_not_know() {
+    let srv = delegating(false);
+    let home = tmp();
+    let env = srv.env(home.path());
+    for agent in ["nobody", "codex; id", ""] {
+        let args = ["todo", "delegate", "i", "--rev", "2", "--agent", agent];
+        let (code, _, err) = ctl(&env, &args);
+        assert_eq!(code, 2, "{agent}");
+        assert!(err.contains("claude, codex, omp, pi"), "{err}");
+    }
+    assert!(srv.requests().is_empty());
 }
 
 #[test]
