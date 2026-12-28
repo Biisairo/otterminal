@@ -1,6 +1,6 @@
 # 착수 문서 — claude 에만 있는 기능을 codex · omp · pi 에서도 되게 한다
 
-- 씀: 2026-12-28, 구현 전 확인과 M1~M4 를 마친 뒤 고쳐 썼다
+- 씀: 2026-12-28, 구현 전 확인과 M1~M5 를 마친 뒤 고쳐 썼다
 - 읽는 사람: 이 일을 잇는 다음 세션. 아래 착수 블록이 지시 전부다
 
 ## 착수 블록
@@ -11,8 +11,8 @@
 > 각각을 설치해보고 기능을 뜯어서 가장 동일하게 작동 가능하도록, 추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록 만들어야해.
 
 1. 읽는다: 이 문서 → [`AGENT_PARITY_SRS.md`](./AGENT_PARITY_SRS.md) 전부 → [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md) 4·5·7·9·10·11절 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절.
-2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건, M1(SRS 3.1·3.2절), M2(3.3절, FR-AGP-30), M3(3.4·3.5절), M4(3.6절, codex 의 FR-AGP-47)는 끝났다.
-3. **M5 부터 M8 까지 Todo 의 순서대로 구현한다.** 묶음마다 실패하는 시험 → 구현 → 검증 → 커밋이다. 남은 일과 배운 것은 2.1절에 있다.
+2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건, M1(SRS 3.1·3.2절), M2(3.3절, FR-AGP-30), M3(3.4·3.5절), M4(3.6절, codex 의 FR-AGP-47), M5(3.7절)는 끝났다.
+3. **M6 부터 M8 까지 Todo 의 순서대로 구현한다.** 묶음마다 실패하는 시험 → 구현 → 검증 → 커밋이다. 남은 일과 배운 것은 2.1절에 있다.
 4. **`AGENT_ACCOUNTS_SRS.md` 를 쓴다.** 다중 계정(등록, 탭·폴더별 지정, 한도 조회, 전환, 자동 전환)과 omp 의 한도다. 본보기는 `CLAUDE_ACCOUNTS_SRS`, 사실은 조사 9절, 승인 범위는 D-AGP-4 다. 갈리는 것은 한 번에 하나씩 권장안과 함께 묻는다. 진짜 계정이 필요한 확인은 하기 전에 사용자에게 묻는다. 사용자가 확인하기 전에는 구현하지 않는다.
 5. 본편은 다중 계정의 확인을 기다리지 않아도 된다(D-AGP-9). SRS 8절의 개정 표시도 함께 한다.
 6. 보고하고 main 병합과 push 를 묻는다. 확인 뒤에만 한다. 사용자는 **이 기능을 넣은 뒤 push 하기로 했다.** push 하면 5절의 CI 확인을 한다.
@@ -51,19 +51,21 @@
 
 - M3 의 재료는 `m3/` 와 `oh2/` 에 있다. `m3/harness.js.txt` 의 `runReal(이름)` 은 omp·pi 네 판, `runCodex(이름, 키, 할 일)` 은 shim 을 거친 진짜 codex 를 돌린다. `m3/srv.mjs` 는 연결을 흉내 내는 서버(60911), `oh2/bin/otterminal` 은 M3 의 바이너리다. 가짜 모델 `fake4.mjs` 를 47811 에 먼저 띄운다.
 - M4 의 재료는 `m4/` 에 있다. 진짜 서버를 60920 포트에 격리해 띄우고, 그 탭 안에서 진짜 에이전트를 돌린다. 앞의 것보다 이것을 먼저 쓴다. 띄우는 법과 `runX(이름)` 은 `m4/harness.js.txt` 에 있다. 가짜 모델 `m4/fake5.mjs` 는 글 속의 `CALL <도구> <JSON>` 을 도구 호출로 바꾸고, 채팅 재알림에는 `chat_send` 로 답한다. `m4/bin/otterminal-m4` 는 M4 의 바이너리다. 코드를 고치면 다시 빌드해 바꾼다.
+- M5 의 재료는 `m5/` 에 있다. `m4/` 와 같은 방식이고 에이전트의 실행 파일은 `m4/v` 를 쓴다. 가짜 모델 `m5/fake6.mjs` 는 토큰 65,000 과 codex 의 한도 헤더를 낸다. `m5/harness.js.txt` 의 `runU(이름)` 이 사용률, 한도, 인계 제안을 모은다. 앞의 것보다 이것을 먼저 쓴다.
 - 새로 돌리기 전에 `box.sh` 안의 `curl https://example.com` 이 실패하는지부터 확인한다.
 - codex 는 `cd /private/tmp/otter-agent-parity/work` 를 한 뒤 부른다. 사용자 홈 아래에서 부르면 샌드박스가 현재 폴더 읽기를 막아 실패한다. 이것 때문에 두 번 헛짚었다.
 - 두 시험을 동시에 돌리지 않는다. 가짜 모델의 포트가 하나다.
 
 ### 2.1 구현의 상태
 
-M1~M4 의 코드(앞의 넷은 `rust/crates/shared/agentadapter`):
+M1~M5 의 코드(앞의 다섯은 `rust/crates/shared/agentadapter`):
 
 | 파일 | 하는 일 |
 |---|---|
 | `src/launch.rs` | `LaunchCtx` → `LaunchPlan`(인자, 환경 변수). 어댑터의 `launch_plan` 이 만든다. claude 는 `None` 이고 앞의 길을 쓴다 |
 | `src/codex.rs` · `src/codex_home.rs` | 판 가르기, 훅과 신뢰 해시, 겹친 폴더 |
 | `src/ext.rs` · `assets/agent-ext.mjs` | omp 와 pi 가 함께 쓰는 확장. 시험은 `scripts/test/agent-ext.test.mjs` |
+| `src/codex_usage.rs` | codex 의 대화 기록 끝에서 사용률과 한도를 읽는다. omp·pi 는 `src/ext.rs` 의 `usage` 다. 어댑터의 `usage` 가 고른다 |
 | `src/handoff.rs` | 인계 절차의 문서와 스킬, 주입하는 글을 에이전트에 맞게 고치는 `localize` |
 | `runtimebin/src/shim.rs` · `shim/version.rs` | 계획을 받아 실행한다. 판은 `agent-homes/codex-version` 에 기억한다 |
 | `webserver/httpapi/src/inbox.rs` | 대기열. `by_link` 는 연결로 받는 탭, `queues` 는 codex 처럼 큐로 받는 탭이다. 시험은 `tests/inbox.rs`·`tests/codexqueue.rs` |
@@ -92,6 +94,14 @@ M4 가 정한 동작:
 
 M4 에서 확인하지 않은 것: 스킬을 넣지 못한 codex(`--no-skill`)와 `request_user_input`·`ask` 뒤의 Todo 알림은 단위 시험만 했다. 인계로 codex 를 띄우는 절차는 글만 고쳤고 돌려 보지 않았다. e2e 는 돌리지 않았다.
 
+M5 가 정한 동작은 SRS 3.7절의 끝에, 사실은 조사 11.7절에 있다. 진짜 여섯 판(codex 0.149·0.180, omp 17·19, pi 0.78·1.12)에서 사용률과 인계 제안을, codex 두 판에서 한도를 확인했다. e2e 는 사용량 화면의 다섯 스펙(54건)만 돌렸다.
+
+M5 의 알려진 한계:
+
+- codex 는 첫 프롬프트 전에 훅이 돌지 않는다. 그때까지 상태 응답에는 같은 탭의 앞 에이전트의 사용률이 남는다. 첫 턴이 시작되면 비워진다.
+- 응답에 다른 모델의 한도가 함께 오면 codex 가 계정 한도를 적지 않는다. 그동안 화면은 마지막으로 받은 계정 한도를 보인다. 진짜 계정에서 어느 때 그런지는 확인하지 않았다.
+- 0.149 아래의 codex(`notify` 방식)는 사용률을 보고하지 않는다.
+
 M3 의 알려진 한계(고치지 않았다):
 
 - codex 가 뜨고 MCP 가 연결되기 전의 짧은 동안에 온 메시지는 붙여 넣는다. 그때는 옛 판과 가를 수 없다. MCP 가 뜨지 못하면 첫 턴까지 그렇다.
@@ -101,7 +111,6 @@ M3 의 알려진 한계(고치지 않았다):
 
 남은 것:
 
-- **M5**(SRS 3.7절): omp 와 pi 는 확장의 `getContextUsage`, codex 는 대화 기록의 마지막 `token_count` 줄이다(조사 5절 D7). 사용률이 없으면 `migration-advice` 가 `unknown` 을 내어 인계 제안이 돌지 않는다. 제안의 글은 이미 에이전트에 맞게 나온다.
 - **M6**: codex 와 pi 의 재개 인자는 선언했다. 세션의 pid 조회와 `delegate --agent` 가 남았다.
 - **M8**: e2e(V-AGP-1), 설명서, SRS 8절의 개정 표시.
 
