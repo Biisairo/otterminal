@@ -1,6 +1,7 @@
 import { APIRequestContext, Page } from '@playwright/test';
 
 import { test, expect, waitForInit } from './fixtures';
+import { holdCmd } from './osenv';
 
 const JSON_HDR = { 'Content-Type': 'application/json' };
 const SESSION = '22222222-2222-4222-8222-222222222222';
@@ -83,8 +84,8 @@ test('FR-UQF-169: 에이전트가 끝나 지워진 목록은 까닭을 말하고
   await waitForInit(page);
   const tool = await firstTool(page);
   await page.locator('#area .xterm-helper-textarea').first().focus();
-  await page.keyboard.type('sleep 300\n');
-  await expect.poll(() => page.evaluate((id) => (window as any).app.fgNames.get(id), tool), { timeout: 15000 }).toBe('sleep');
+  await page.keyboard.type(holdCmd(300) + '\n');
+  await expect.poll(async () => (await (await request.get('/api/tools/' + tool + '/busy')).json()).busy, { timeout: 15000 }).toBe(true);
   const said = async (path: string, data: Record<string, unknown>) =>
     expect((await request.post(path, { headers: JSON_HDR, data })).ok()).toBe(true);
   await said('/api/tools/session', { toolId: tool, sessionId: SESSION, agent: 'claude' });

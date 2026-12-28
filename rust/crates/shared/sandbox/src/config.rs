@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
+use otter_gocompat::filepath;
 use otter_gocompat::json::{self, GoTyped, RawMessage};
 use otter_gocompat::strconv::quote;
 use serde::{Deserialize, Serialize};
@@ -29,8 +30,8 @@ pub struct DevConfig {
 /// sandbox.json 을 읽는다. 비었으면 빈 설정이다. scratch 는 재정의할 수 없다.
 pub fn parse_config(blob: &[u8], home: &HomeFn<'_>) -> Result<Config, Error> {
     let mut cfg = Config::default();
-    if let Some(h) = home() {
-        cfg.home = h;
+    if let Some(h) = home().filter(|h| !h.is_empty()) {
+        cfg.home = filepath::clean(&h);
     }
     if String::from_utf8_lossy(blob).trim().is_empty() {
         return Ok(cfg);

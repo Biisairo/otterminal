@@ -1,5 +1,5 @@
 import {
-  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync,
 } from 'fs';
 import { homedir } from 'os';
 import { basename, join } from 'path';
@@ -7,7 +7,7 @@ import { basename, join } from 'path';
 import { Page } from '@playwright/test';
 
 import { test, expect, rmTree, enterExplorer, waitForInit } from './fixtures';
-import { TMP, cssPath, realPath } from './osenv';
+import { TMP, allowAgain, cssPath, denyRead, isWin, realPath } from './osenv';
 
 let BASE = '';
 test.beforeAll(() => { BASE = realPath(mkdtempSync(join(TMP, 'otter-uqf-ex-'))) });
@@ -123,6 +123,7 @@ test.describe('FR-UQF-64 — 사라졌거나 읽을 수 없는 폴더', () => {
   });
 
   test('UQF-64: 이름이 바뀐 루트도 알리고, 돌아온 뒤 새로고침하면 목록이 다시 선다', async ({ page, request }) => {
+    test.skip(isWin, 'Windows 는 감시하는 폴더 자신의 이름이 바뀐 것을 알리지 않는다 (ReadDirectoryChangesW)');
     const root = mkRoot('moved');
     await enterExplorer(page, request, root);
     await expect(row(page, join(root, 'a.txt'))).toBeVisible();
@@ -138,7 +139,7 @@ test.describe('FR-UQF-64 — 사라졌거나 읽을 수 없는 폴더', () => {
   test('UQF-64: 읽을 수 없는 하위 폴더는 펼친 자리에 까닭을 보인다', async ({ page, request }) => {
     const root = mkRoot('locked');
     const dir = join(root, 'sub');
-    chmodSync(dir, 0o000);
+    denyRead(dir);
     try {
       await enterExplorer(page, request, root);
       await row(page, dir).click();
@@ -147,7 +148,7 @@ test.describe('FR-UQF-64 — 사라졌거나 읽을 수 없는 폴더', () => {
       await expect(why).not.toContainText('permission_denied');
       await expect(page.locator('.ed-tree .ed-root-gone')).toHaveCount(0);
     } finally {
-      chmodSync(dir, 0o755);
+      allowAgain(dir);
     }
   });
 });

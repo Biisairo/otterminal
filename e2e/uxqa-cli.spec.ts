@@ -1,6 +1,6 @@
 import { ChildProcess, spawn } from 'child_process';
 import type { Page } from '@playwright/test';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { delimiter } from 'path';
 
 import { E2E_BIN, E2E_HOME, E2E_HOST } from '../playwright.config';
@@ -25,6 +25,28 @@ function helper(name: string, home: string, args: string[], env: Record<string, 
   });
 }
 
+function ownServer(basePort: number, name: string, docker: (home: string) => string) {
+  const port = basePort + RESTART_PORT_OFFSET;
+  const home = E2E_HOME + '/' + name + '-' + basePort;
+  const fakeBin = home + '/fake-bin';
+  mkdirSync(home + '/tool-home', { recursive: true });
+  mkdirSync(home + '/user-home', { recursive: true });
+  mkdirSync(fakeBin, { recursive: true });
+  const setDocker = (body: string) => writeFileSync(fakeBin + '/docker', '#!/bin/sh\n' + body + '\n', { mode: 0o755 });
+  setDocker(docker(home));
+  const start = () => spawn(E2E_BIN, ['start', '--foreground', '--port', String(port)], {
+    env: {
+      ...hermeticEnv(),
+      OTTERMINAL_HOME: home,
+      OTTERMINAL_TOOL_HOME: home + '/tool-home',
+      HOME: home + '/user-home',
+      PATH: fakeBin + delimiter + (process.env.PATH || ''),
+    },
+    stdio: 'ignore',
+  });
+  return { home, url: `http://${E2E_HOST}:${port}`, start, setDocker };
+}
+
 const focusedTab = (page: Page) => page.evaluate(() => {
   const a = (window as any).app;
   const pn = a.testing.flattenPanes(a.testing.aw().layout).find((x: any) => x.id === a.focused);
@@ -36,24 +58,7 @@ test.skip(process.platform === 'win32', 'POSIX 셸과 신호를 쓴다');
 
 test('FR-UQF-250 서버를 다시 띄우면 컨테이너 정리가 느려도 곧바로 끊김을 알리고 친 글을 붙잡는다', async ({ browser, otterServer }) => {
   test.setTimeout(120_000);
-  const port = otterServer.port + RESTART_PORT_OFFSET;
-  const home = E2E_HOME + '/restart-' + otterServer.port;
-  const fakeBin = home + '/fake-bin';
-  mkdirSync(home + '/tool-home', { recursive: true });
-  mkdirSync(home + '/user-home', { recursive: true });
-  mkdirSync(fakeBin, { recursive: true });
-  writeFileSync(fakeBin + '/docker', `#!/bin/sh\ntouch '${home}/docker-called'\nexec sleep ${SLOW_DOCKER_SEC}\n`, { mode: 0o755 });
-  const url = `http://${E2E_HOST}:${port}`;
-  const start = () => spawn(E2E_BIN, ['start', '--foreground', '--port', String(port)], {
-    env: {
-      ...hermeticEnv(),
-      OTTERMINAL_HOME: home,
-      OTTERMINAL_TOOL_HOME: home + '/tool-home',
-      HOME: home + '/user-home',
-      PATH: fakeBin + delimiter + (process.env.PATH || ''),
-    },
-    stdio: 'ignore',
-  });
+  const { home, url, start } = ownServer(otterServer.port, 'restart', (dir) => `touch '${dir}/docker-called'\nexec sleep ${SLOW_DOCKER_SEC}`);
   const running: ChildProcess[] = [start()];
   try {
     await pingUntilUp(url + '/api/ping', 90_000);
@@ -200,34 +205,41 @@ test('FR-UQF-262 칸에 들어가지 않는 수로는 나누지 않는다', asyn
   expect(await paneCount(page)).toBe(2);
 });
 
-test('FR-UQF-263 창을 만들지 못한 까닭을 CLI 가 알린다', async ({ page, otterServer }) => {
-  const docker = otterServer.home + '/fake-bin/docker';
-  await waitForInit(page);
-  const windows = () => page.evaluate(() => (window as any).app.testing.plainWindows().length);
-  const before = await windows();
-  const gone = await helper('otterctl', otterServer.home, ['new-window', '--cwd', '/no/such/dir']);
-  expect(gone.code).toBe(1);
-  expect(gone.err).toContain('작업 디렉터리가 없거나');
-  await expect(page.locator('.toast.err').filter({ hasText: '작업 디렉터리가 없거나' })).toBeVisible();
-  await expect(page.locator('.notify-msg')).toHaveCount(0);
+test('FR-UQF-263 창을 만들지 못한 까닭을 CLI 가 알린다', async ({ browser, otterServer }) => {
+  test.setTimeout(120_000);
+  const { home, url, start, setDocker } = ownServer(otterServer.port, 'sandbox', () => 'exit 1');
+  const server = start();
   try {
+    await pingUntilUp(url + '/api/ping', 90_000);
+    const ctx = await browser.newContext({ baseURL: url });
+    const page = await ctx.newPage();
+    await waitForInit(page);
+    const windows = () => page.evaluate(() => (window as any).app.testing.plainWindows().length);
+    const before = await windows();
+    const gone = await helper('otterctl', home, ['new-window', '--cwd', '/no/such/dir']);
+    expect(gone.code).toBe(1);
+    expect(gone.err).toContain('작업 디렉터리가 없거나');
+    await expect(page.locator('.toast.err').filter({ hasText: '작업 디렉터리가 없거나' })).toBeVisible();
+    await expect(page.locator('.notify-msg')).toHaveCount(0);
     for (const body of ['exit 1', 'exec sleep 20']) {
-      writeFileSync(docker, '#!/bin/sh\n' + body + '\n', { mode: 0o755 });
+      setDocker(body);
       const at = Date.now();
-      const r = await helper('otterctl', otterServer.home, ['new-window', '--sandbox', 'scratch']);
+      const r = await helper('otterctl', home, ['new-window', '--sandbox', 'scratch']);
       expect(r.code).toBe(1);
       expect(r.err).toContain('컨테이너 런타임(docker)이 응답하지 않습니다');
       expect(Date.now() - at).toBeLessThan(8000);
     }
-    writeFileSync(docker, '#!/bin/sh\ncase "$1" in version|info) echo 27.0; exit 0;; esac\necho "docker: no /secret/path" >&2\nexit 1\n', { mode: 0o755 });
-    const failed = await helper('otterctl', otterServer.home, ['new-window', '--sandbox', 'scratch']);
+    setDocker('case "$1" in version|info) echo 27.0; exit 0;; esac\necho "docker: no /secret/path" >&2\nexit 1');
+    const failed = await helper('otterctl', home, ['new-window', '--sandbox', 'scratch']);
     expect(failed.code).toBe(1);
     expect(failed.err).toContain('샌드박스 컨테이너를 만들지 못했습니다');
     expect(failed.err).not.toContain('/secret/path');
+    expect(await windows()).toBe(before);
+    await ctx.close();
   } finally {
-    rmSync(docker, { force: true });
+    stopDaemon(home);
+    server.kill('SIGKILL');
   }
-  expect(await windows()).toBe(before);
 });
 
 test('FR-UQF-267 실행 중인 탭을 닫으려 하면 확인이 필요하다고 알린다', async ({ page, request, otterServer }) => {

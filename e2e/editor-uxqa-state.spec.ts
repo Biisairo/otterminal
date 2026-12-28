@@ -6,7 +6,7 @@ import { join } from 'path';
 import { Page } from '@playwright/test';
 
 import { test, expect, rmTree, addEditorRoot, waitForInit, switchToEditorRoot, openExplorerSide } from './fixtures';
-import { TMP, realPath } from './osenv';
+import { TMP, allowAgain, cssPath, denyRead, denyWrite, realPath } from './osenv';
 
 let BASE = '';
 test.beforeAll(() => { BASE = realPath(mkdtempSync(join(TMP, 'otter-uqf-st-'))) });
@@ -82,12 +82,12 @@ test.describe('FR-UQF-52 — 못 여는 파일', () => {
   test('UQF-52: 권한이 없으면 그렇게 말하고, 다시 시도로 연다', async ({ page, request }) => {
     const root = await enter(page, request, 'denied', { 'locked.txt': 'SECRET\n' });
     const f = join(root, 'locked.txt');
-    chmodSync(f, 0o000);
+    denyRead(f);
     await openPath(page, f);
     await expect(errorBox(page)).toContainText(await text(page, 'editor.open_denied'), { timeout: 30000 });
     await errorBox(page).locator('button').click();
     await expect(errorBox(page)).toContainText(await text(page, 'editor.open_denied'));
-    chmodSync(f, 0o644);
+    allowAgain(f, 0o644);
     if (await errorBox(page).isVisible()) await errorBox(page).locator('button').click({ timeout: 2000 }).catch(() => {});
     await expect(content(page)).toContainText('SECRET', { timeout: 15000 });
   });
@@ -98,9 +98,9 @@ test.describe('FR-UQF-54 — 읽을 수 없는 폴더', () => {
     await enter(page, request, 'addhost', { 'a.txt': 'a\n' });
     const locked = join(BASE, 'addhost', 'locked');
     mkdirSync(locked);
-    chmodSync(locked, 0o000);
+    denyRead(locked);
     const r = await request.post('/api/editors/add', { data: { path: locked } });
-    chmodSync(locked, 0o755);
+    allowAgain(locked);
     expect(r.status()).toBe(403);
     expect((await r.json()).code).toBe('permission_denied');
   });
@@ -126,14 +126,14 @@ test.describe('FR-UQF-54 — 갱신 실패의 까닭', () => {
   test('UQF-54: 읽을 수 없게 된 저장소는 권한이 까닭이라고 말한다', async ({ page, request }) => {
     const root = await enter(page, request, 'shut', { 'a.txt': 'a\n' });
     await request.post('/api/git/init', { data: { path: root } });
-    chmodSync(root, 0o000);
+    denyRead(root);
     try {
       await page.reload();
       await page.locator('.ed-win').first().waitFor({ timeout: 30000 });
       await page.evaluate(() => { const a = (window as any).app; a.editor.pane.edSetSide(a.tool.life.aw(), 'changes') });
       await expect(page.locator('.git-stale-note.vis').first()).toContainText(await text(page, 'why.permission_denied'), { timeout: 20000 });
     } finally {
-      chmodSync(root, 0o755);
+      allowAgain(root);
     }
   });
 });
@@ -146,7 +146,7 @@ test.describe('FR-UQF-55 — 심볼릭 링크', () => {
     symlinkSync('folder', join(root, 'lnk-dir'));
     symlinkSync('nowhere', join(root, 'lnk-broken'));
     await openExplorerSide(page);
-    const row = (n: string) => page.locator(`.ed-row[data-path="${join(root, n)}"]`).first();
+    const row = (n: string) => page.locator(`.ed-row[data-path="${cssPath(join(root, n))}"]`).first();
     await expect(row('lnk-broken')).toBeVisible({ timeout: 15000 });
     await row('lnk-dir').click();
     await expect(page.locator('.ed-op-err')).toContainText(await text(page, 'editor.link_dir_no'));
@@ -250,13 +250,13 @@ test.describe('FR-UQF-62 — 실패의 까닭', () => {
     const f = join(root, 'a.txt');
     await openFile(page, f);
     await typeAtStart(page, 'Z');
-    chmodSync(root, 0o555);
+    denyWrite(root);
     try {
       await page.keyboard.press('ControlOrMeta+KeyS');
       await expect(page.locator('.file-editor.vis .fe-note').first()).toContainText(await text(page, 'editor.save_why_denied'), { timeout: 10000 });
       expect(readFileSync(f, 'utf8')).toBe('a\n');
     } finally {
-      chmodSync(root, 0o755);
+      allowAgain(root);
     }
   });
 

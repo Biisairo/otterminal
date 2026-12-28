@@ -599,10 +599,14 @@ test.describe('명령 표식', () => {
   test('FR-UQF-43 백그라운드 작업 알림 뒤에도 표식은 명령 줄에 선다', async ({ page, request }) => {
     await start(page);
     await run(page, request, 'clear');
-    await page.keyboard.type('sleep 1 &\n');
-    await expect.poll(() => pane(page, 'p => { const b = p.term.buffer.active; for (let i = 0; i < b.length; i++) if (/^\\[1\\].*done/i.test(b.getLine(i).translateToString(true))) return true; return false }'), { timeout: 10000 }).toBe(true);
+    const id = await focusedId(page);
+    const busy = async () => (await (await request.get('/api/tools/' + id + '/busy')).json()).busy;
+    await page.keyboard.type('sleep 2 &\n');
+    await expect.poll(busy).toBe(true);
+    await expect.poll(busy, { timeout: 10000 }).toBe(false);
     await page.keyboard.type('echo after\n');
     await expect.poll(() => pane(page, bufferHas('after'))).toBe(true);
+    await expect.poll(() => pane(page, 'p => { const b = p.term.buffer.active; for (let i = 0; i < b.length; i++) if (/^\\[1\\].*done/i.test(b.getLine(i).translateToString(true))) return true; return false }'), { timeout: 10000 }).toBe(true);
     await expect.poll(() => page.evaluate(() => {
       const p = (window as any).app.testing.focusedTerminal(), b = p.term.buffer.active;
       const s = p.el.querySelector('.xterm-screen').getBoundingClientRect();

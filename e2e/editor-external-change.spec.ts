@@ -21,7 +21,7 @@ import { Page } from '@playwright/test';
 import {
   test, expect, waitForInit, addEditorRoot, switchToEditorRoot, rmTree,
 } from './fixtures';
-import { TMP, realPath } from './osenv';
+import { TMP, appJoin, realPath } from './osenv';
 
 let BASE = '';
 
@@ -42,7 +42,7 @@ async function mkroot(request: any, page: Page, name: string, files: Record<stri
 
 async function openFile(page: Page, saved: string, rel: string) {
   await page.evaluate((p: string) => (window as any).app.testing.edOpenFile(p, { pin: true }),
-    saved + '/' + rel);
+    appJoin(saved, rel));
   await page.waitForFunction((n: string) => {
     const eds = [...(window as any).app.fileEditors.values()];
     return eds.some((e: any) => edT.has(e) && e.name === n);
@@ -53,7 +53,7 @@ async function openFile(page: Page, saved: string, rel: string) {
 // 이미 열린 탭을 찾으면 `editor.refresh()`). 가짜 호출이 아니라 이 길로 잰다.
 async function reopen(page: Page, saved: string, rel: string) {
   await page.evaluate((p: string) => (window as any).app.testing.edOpenFile(p, { pin: true }),
-    saved + '/' + rel);
+    appJoin(saved, rel));
 }
 
 async function valueOf(page: Page, name: string): Promise<string> {

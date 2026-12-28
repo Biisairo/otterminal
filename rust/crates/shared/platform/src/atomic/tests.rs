@@ -42,6 +42,19 @@ fn replaces_existing() {
     assert_eq!(fs::read_to_string(&p).unwrap(), "짧다");
 }
 
+#[test]
+fn replaces_a_read_only_file_and_keeps_it_read_only() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("ro.txt");
+    fs::write(&p, "old").unwrap();
+    chmod(&p, 0o444).unwrap();
+    write_file_atomic(&p, b"new", 0o444).unwrap();
+    assert_eq!(fs::read_to_string(&p).unwrap(), "new");
+    assert_eq!(file_perm(&fs::metadata(&p).unwrap()), 0o444);
+    assert_only(d.path(), &["ro.txt"]);
+    chmod(&p, 0o644).unwrap();
+}
+
 #[cfg(unix)]
 fn can_deny_write_to_dir() -> bool {
     use std::os::unix::fs::PermissionsExt;

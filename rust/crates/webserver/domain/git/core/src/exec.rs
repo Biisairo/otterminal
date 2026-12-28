@@ -396,8 +396,9 @@ fn not_exist(p: &str) -> bool {
 }
 
 fn denied(dir: &str) -> bool {
-    std::fs::metadata(std::path::Path::new(dir).join("."))
-        .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
+    let refused = |e: std::io::Error| e.kind() == std::io::ErrorKind::PermissionDenied;
+    std::fs::metadata(std::path::Path::new(dir).join(".")).is_err_and(refused)
+        || std::fs::read_dir(dir).is_err_and(refused)
 }
 
 /// 띄울 준비가 된 git 프로세스. 띄우는 것은 호출자다 — `spawn` 으로 띄워야 그룹·신호

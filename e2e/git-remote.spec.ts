@@ -1,4 +1,4 @@
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import { mkdtempSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
@@ -24,6 +24,9 @@ test.afterAll(() => {
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync('git', ['-C', repo, ...args]).toString().trim();
+
+const pullIsConfigured = (repo: string) =>
+  spawnSync('git', ['-C', repo, 'config', '--get-regexp', '^(pull\\.(rebase|ff)|branch\\.main\\.rebase)$']).status === 0;
 
 // 저장소와 원격을 한 벌로 복사하고 origin 을 그 복사본으로 돌린다.
 function copyPair(tag: string) {
@@ -171,7 +174,7 @@ test.describe('13단계 — 원격 작업', () => {
 
     // Pull — fast-forward 로 따라잡는다.
     await btn(page, 'pull').click();
-    await jobArgv(page, 'git pull --progress --no-rebase --ff');
+    await jobArgv(page, 'git pull --progress' + (pullIsConfigured(repo) ? '' : ' --no-rebase --ff'));
     await jobEnded(page, '완료');
     await expect(btn(page, 'pull').locator('.git-remote-n')).toHaveCount(0, { timeout: 20000 });
     expect(git(repo, 'rev-parse', 'main')).toBe(git(remote, 'rev-parse', 'main'));

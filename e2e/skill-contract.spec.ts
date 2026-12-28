@@ -1,4 +1,5 @@
 import { test, expect, plainWindows, waitForInit, waitSettled } from './fixtures';
+import { nodeScriptCmd } from './osenv';
 
 // 에이전트 명령(/otterminal:migration)이 실제로 밟는 접합면을 라이브 서버에서
 // 검증한다. 스킬 문서는 명령·인자만 적혀 있어 정적 대조로는 "그 이름이 존재한다"
@@ -207,7 +208,7 @@ test.describe('에이전트 접합면의 PTY 왕복 (라이브)', () => {
   test('msg 가 엔벨로프로 감싸 수신 도구에 도달한다', async ({ request }) => {
     const { uuid, toolId } = await firstTab(request);
     const marker = 'ENVELOPE_BODY_' + Date.now();
-    await request.post('/api/tools/input', { data: { id: uuid, text: 'cat', execute: true } });
+    await request.post('/api/tools/input', { data: { id: uuid, text: nodeScriptCmd('process.stdin.pipe(process.stdout)'), execute: true } });
     await expect.poll(async () => (await (await request.get(`/api/tools/${toolId}/busy`)).json()).busy, { timeout: 15000 }).toBe(true);
 
     const r = await request.post('/api/tools/message', {

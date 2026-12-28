@@ -171,6 +171,7 @@ pub(crate) fn temp_dir() -> (TempDir, PathBuf) {
 fn pin_config(dir: &Path) {
     git_run(dir, &["config", "commit.gpgsign", "false"]);
     git_run(dir, &["config", "tag.gpgsign", "false"]);
+    git_run(dir, &["config", "core.autocrlf", "false"]);
 }
 
 /// Go `tempRepo`: 커밋 하나를 가진 임시 저장소. git 이 없으면 None.

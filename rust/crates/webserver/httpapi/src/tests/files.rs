@@ -66,14 +66,19 @@ async fn file_write_relative_and_empty_path_are_400() {
 }
 
 #[tokio::test]
-async fn file_write_failure_is_500() {
+async fn writing_over_a_folder_answers_the_os_error() {
     let e = file_env();
     let dir = p(&e, "sub");
     std::fs::create_dir_all(&dir).unwrap();
     let r = write_simple(&e, &dir, "x").await;
-    assert_eq!(r.status, 500);
+    let (status, code) = if cfg!(windows) {
+        (403, apierr::CODE_PERMISSION)
+    } else {
+        (500, apierr::CODE_IO)
+    };
+    assert_eq!(r.status, status);
     assert_eq!(r.text(), "write failed\n");
-    assert_eq!(r.header("X-Error-Code"), apierr::CODE_IO);
+    assert_eq!(r.header("X-Error-Code"), code);
 }
 
 #[cfg(unix)]

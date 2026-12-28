@@ -12,6 +12,8 @@ const RENAME_TRIES: u32 = 10;
 const RENAME_BACKOFF: Duration = Duration::from_millis(20);
 const COPY_BUF: usize = 32 * 1024;
 const EXEC_PERM: u32 = 0o755;
+const READ_ONLY_PERM: u32 = 0o444;
+const WRITABLE_PERM: u32 = 0o666;
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -44,6 +46,18 @@ pub(crate) fn replace_file(tmp: &Path, dst: &Path) -> io::Result<()> {
     }
     let e = last.unwrap_or_else(|| io::Error::other("rename"));
     Err(link_err("rename", tmp, dst, e))
+}
+
+fn replace_read_only(tmp: &Path, dst: &Path) -> io::Result<()> {
+    let locked =
+        cfg!(windows) && fs::metadata(dst).is_ok_and(|m| m.is_file() && m.permissions().readonly());
+    if !locked {
+        return replace_file(tmp, dst);
+    }
+    chmod(dst, WRITABLE_PERM)?;
+    replace_file(tmp, dst).inspect_err(|_| {
+        let _ = chmod(dst, READ_ONLY_PERM);
+    })
 }
 
 /// Go `os.Chmod`. Windows 는 0200 비트로 읽기 전용 속성만 바꾼다.
@@ -150,7 +164,7 @@ pub(crate) fn write_file_atomic_with(
     drop(f);
     let done = staged
         .and_then(|()| chmod(&tmp, perm))
-        .and_then(|()| replace_file(&tmp, path));
+        .and_then(|()| replace_read_only(&tmp, path));
     if let Err(e) = done {
         let _ = fs::remove_file(&tmp);
         return Err(e);

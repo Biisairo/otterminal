@@ -4,7 +4,7 @@ import { join } from 'path';
 import { Page } from '@playwright/test';
 
 import { test, expect, enterDocRoot, makeDocDirty, openDocFile, plainWindows, rmTree, waitForInit, waitSettled, waitShellReady, JSON_HDR } from './fixtures';
-import { TMP, isWin, realPath } from './osenv';
+import { TMP, isWin, numberedLinesCmd, realPath } from './osenv';
 import { BTN, MARK, activeOf, connected, mockChat, popupFrom, popupReady, popups } from './popout-fx';
 import { BACK, OUT, OUT_TAB, POP, RAISE, focusedOf, paneOf, panesIn, popPane, popTab, splitTwo, threeTabs, waitClosed } from './popout-pane-fx';
 
@@ -532,7 +532,7 @@ test('FR-UQF-187: 팝업으로 뺀 터미널에 보던 짧은 출력이 그대�
   await page.setViewportSize({ width: 1400, height: 1100 });
   await waitForInit(page);
   await waitShellReady(page);
-  await typeLine(page, 'for i in 1 2 3 4 5 6 7 8; do echo row-$i-end; done');
+  await typeLine(page, numberedLinesCmd('row-', 8, '-end'));
   await expect(page.locator(popTerm)).toContainText('row-8-end');
   const p = await popPane(page, (await panesIn(page))[0].id);
   const seen = () => p.evaluate(() => {
