@@ -440,13 +440,17 @@ pub(crate) fn agent_envelope(from: &str, to_tool_id: &str, body: &str) -> String
 
 /// Go `quoteEnvelope`: 본문 안의 봉투 표지와 서버가 붙이는 머리 줄을 깨뜨려 가짜 봉투와 가짜 보낸 이를 막는다.
 pub(crate) fn quote_envelope(msg: &str) -> String {
+    let shown: String = msg
+        .chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+        .collect();
     [
         "/OTTERMINAL-AGENT-MSG",
         "OTTERMINAL-AGENT-MSG",
         "otterminal",
     ]
     .iter()
-    .fold(msg.to_owned(), |s, mark| {
+    .fold(shown, |s, mark| {
         s.replace(&format!("[{mark}"), &format!("[\\{mark}"))
     })
 }
