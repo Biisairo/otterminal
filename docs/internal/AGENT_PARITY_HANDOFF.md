@@ -66,7 +66,14 @@ M1·M2 의 코드(`rust/crates/shared/agentadapter`):
 
 남은 것:
 
-- **M3**: 연결은 codex 에서는 주입한 `chat-mcp` 가, omp 와 pi 에서는 확장이 맡는다. 첫 프롬프트 전의 codex 는 연결이 없는 것으로 본다(D-AGP-14). omp 17.4 는 `message_start` 뒤에 초안을 되돌린다.
+- **M3**: 코드는 아직 고치지 않았다. 읽고 정한 설계는 아래와 같다. omp·pi 쪽과 codex 쪽으로 나누어 커밋하면 좋다.
+  - 어댑터에 "연결을 쓰는가" 의 선언을 더한다. 이름으로 가르는 자리는 `toolio.rs` `shows_claude`, `attention.rs` 의 `mark_claude` 호출, `todos_api.rs` `paste_todo`, `inbox.rs` 의 `Slot.claude` 다. omp 와 pi 는 전경 프로그램의 이름이 `bun`·`node` 일 수 있으므로 활동 보고로도 표시한다.
+  - 세션 id 가 없는 codex 의 보고(옛 판의 `notify`)로는 표시하지 않는다. 그 판은 지금처럼 붙여 넣는다(D-AGP-13).
+  - omp 와 pi 의 확장은 claude 의 mod(`runtime/assets/agentmod/hooks/register.ts`)처럼 `otterctl prompt-link` 를 띄우고 같은 줄을 주고받는다: `offer`(`mid`, `asUser`)·`closed` 를 받고 `result`(`entered`·`dropped`·`missed`)·`unanswered`·`error` 를 보낸다. 끊기면 간격을 늘리며 다시 띄운다. 화면이 있는 세션에서만 한 번 띄운다.
+  - `mid` 인 글은 들고 있다가 `turn_end` 에서 `steer` 로 넣는다. 턴이 끝나거나 멈추면 `missed` 로 돌려준다. 그러면 서버가 다시 건넨다. 들어간 것은 `message_start` 로 확인한다.
+  - 답하지 않은 채팅의 알림(FR-AGP-47)은 `register.ts` 의 `chatWatch` 가 본보기다.
+  - codex 는 주입한 `chat-mcp` 가 연결을 맡는다. 세션 id 는 훅의 보고에서 얻으므로 서버가 알려 주어야 한다. 첫 프롬프트 전의 codex 는 연결이 없는 것으로 본다(D-AGP-14). MCP 주입 자체는 M4 와 겹치므로 여기서 함께 넣는다.
+  - 중단 뒤 다음 턴까지 두는 것(FR-AGP-32)은 codex 만이다. `Slot.stopped` 의 `ByUser` 와 같은 미룸을 쓸 수 있다.
 - **M4**: 확장의 도구에는 `approval: "read"` 와 `loadMode: "essential"` 을 준다. codex 는 `default_tools_approval_mode="approve"`. omp 의 Todo 는 `--config=<파일>` 로 끈다. 훅에 `additionalContextLimit` 을 넣으면 신뢰 해시의 입력이 달라지므로 codex 가 낸 값으로 다시 맞춘다. 인계 스킬은 `codex_home.rs` 의 `skills` 에 더하고, 이름이 같으면 사용자의 것을 남긴다.
 - **M6**: codex 와 pi 의 재개 인자는 선언했다. 세션의 pid 조회와 `delegate --agent` 가 남았다.
 - **M8**: e2e(V-AGP-1), 설명서, SRS 8절의 개정 표시.
@@ -149,5 +156,5 @@ M1·M2 의 코드(`rust/crates/shared/agentadapter`):
 - 운영 서버(:58146·:58147, `~/.otterminal`)와 그 바이너리를 건드리지 않는다. 읽기 요청도 보내지 않는다. `pkill`·`killall` 을 쓰지 않는다.
 - main 체크아웃에서 운영 이름으로 빌드하지 않는다.
 - push·main 병합·운영 앱 빌드는 사용자 확인 뒤에만 한다.
-- 다른 에이전트를 더 띄우는 것은 허락받지 않았다. 맥락이 차서 다음 세션으로 넘기는 것은 예외다.
+- 사용자는 2026-12-28 에 M3 부터 새 세션으로 진행하라고 했다. 그 밖에 다른 에이전트를 더 띄우는 것은 허락받지 않았다. 맥락이 차서 다음 세션으로 넘기는 것은 예외다.
 - 자동 모드가 막은 명령은 우회하지 않는다.
