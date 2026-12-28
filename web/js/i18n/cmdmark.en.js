@@ -16,5 +16,6 @@ I18N.register('en', {
   'cmdmark.copied_cut': 'Copied the remaining output — the beginning has left the history',
   'cmdmark.copy_empty': 'No output to copy',
   'cmdmark.copy_fail': 'Could not get the output',
+  'cmdmark.pin': 'Go to the start of this command',
   'cmdmark.none': 'No commands to jump to',
 });

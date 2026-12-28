@@ -16,5 +16,6 @@ I18N.register('ko', {
   'cmdmark.copied_cut': '앞부분은 기록에서 지워져 남은 출력만 복사했습니다',
   'cmdmark.copy_empty': '복사할 출력이 없습니다',
   'cmdmark.copy_fail': '출력을 가져오지 못했습니다',
+  'cmdmark.pin': '이 명령의 시작으로 이동',
   'cmdmark.none': '이동할 명령이 없습니다',
 });

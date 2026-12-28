@@ -113,6 +113,7 @@ var uiFontFamily;
 var termHistoryLines;
 var termScrollback;
 var cmdAlarmSec;
+var cmdPin=true;
 // AGENT_RENDER_ENV_SRS FR-ARE-8: 값을 들고 저장할 뿐, 얹을 화면이 없다 —
 // 서버가 도구를 띄울 때 환경변수로 넣는다.
 var claudeScrollSpeed;
