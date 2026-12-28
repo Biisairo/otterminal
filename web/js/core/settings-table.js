@@ -116,6 +116,10 @@ const SETTINGS_ACCESS={
   // PERF D-25: 데몬 기록은 서버가 쓴다. 스크롤백은 터미널이 다음에 깰 때 맞춘다(2.5.1) — 얹을 화면이 없다.
   termHistoryLines:{get:()=>termHistoryLines,set(v){termHistoryLines=clampSetting('termHistoryLines',v)}},
   termScrollback:{get:()=>termScrollback,set(v){termScrollback=clampSetting('termScrollback',v)}},
+  cmdPin:{get:()=>cmdPin,set(v){
+    cmdPin=v;
+    if(this.tools) for(const p of this.tools.values()) p?.marks?.pin?.draw();
+  }},
   cmdAlarmSec:{get:()=>cmdAlarmSec,set(v){cmdAlarmSec=clampSetting('cmdAlarmSec',v)}},
   // AGENT_RENDER_ENV_SRS FR-ARE-8: 얹을 화면이 없다 — 값은 서버가 쓴다.
   // ISSUE_TREE_OPS_SRS FR-ITM-1·2: 얹을 화면이 없다.

@@ -208,7 +208,7 @@ const MOVED = [
       '_initKeybarSettings', '_keybarDraft', '_keybarSet', '_keybarPaint'],
     rows: [['claudeFullscreen', 'ds-claudefs', 'check'], ['termFontSize', 'ds-termfs', 'number'],
       ['claudeScrollSpeed', 'ds-scrollspeed', 'number'], ['termHistoryLines', 'ds-termhist', 'number'],
-      ['termScrollback', 'ds-termsb', 'number'], ['migrationHook', 'ds-mighook', 'check'],
+      ['termScrollback', 'ds-termsb', 'number'], ['cmdPin', 'ds-cmdpin', 'check'], ['migrationHook', 'ds-mighook', 'check'],
       ['migrationHookCtxPct', 'ds-mighookpct', 'number']] },
   { cls: 'CodeSection', tab: 'code', gone: ['_initWordWrap', '_initMinimap', '_initLSP'],
     rows: [['editorWordWrap', 'ds-wordwrap', 'check'], ['editorMinimap', 'ds-minimap', 'check']] },

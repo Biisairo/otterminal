@@ -83,6 +83,7 @@ const POST_GO_SETTINGS: &[&str] = &[
     "termFontFamily",
     "uiFontFamily",
     "cmdAlarmSec",
+    "cmdPin",
 ];
 
 fn without_post_go_settings(out: &str) -> String {

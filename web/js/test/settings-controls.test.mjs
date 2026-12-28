@@ -16,7 +16,7 @@ const CTLS = {
   'ds-chatfs': 'number', 'ds-fgnames': 'check', 'ds-confirmleave': 'check', 'ds-attnfavicon': 'check',
   'ds-claudefs': 'check', 'ds-termfs': 'number', 'ds-scrollspeed': 'number',
   // PERF D-25
-  'ds-termhist': 'number', 'ds-termsb': 'number',
+  'ds-termhist': 'number', 'ds-termsb': 'number', 'ds-cmdpin': 'check',
   // ISSUE_TREE_OPS_SRS FR-ITM-1
   'ds-mighook': 'check', 'ds-mighookpct': 'number',
   'ds-wordwrap': 'check', 'ds-minimap': 'check',
@@ -33,7 +33,7 @@ function setup() {
       // 설정 전역 — 부팅 전의 값이다(`settings-state.js`). 숫자 넷은 블롭이 오기 전까지 비어 있다.
       fgTabNames: true, claudeFullscreen: true, confirmLeave: false, attnFavicon: true, editorWordWrap: false, editorMinimap: true,
       tabFixedWidth: false, tabWidthPx: 160, uiFontSize: undefined, chatFontSize: undefined, termFontSize: undefined,
-      claudeScrollSpeed: undefined, termHistoryLines: undefined, termScrollback: undefined, migrationHook: undefined, migrationHookCtxPct: undefined,
+      claudeScrollSpeed: undefined, termHistoryLines: undefined, termScrollback: undefined, migrationHook: undefined, migrationHookCtxPct: undefined, cmdPin: true,
       focusEdgeLevel: 0, attnEdgeLevel: 5,
       UFE_LEVEL_MAX: 10, ATTN_EDGE_LEVEL_MAX: 10,
     },

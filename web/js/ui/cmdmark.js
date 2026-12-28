@@ -50,6 +50,7 @@ class CmdMarks {
     this.cur=null; this.curY=-1;
     this.gen=0; this.cut=null; this.cutTimer=null;
     this._reset();
+    this.pin=new CmdPin(this);
   }
 
   _reset(){
@@ -65,6 +66,7 @@ class CmdMarks {
   push([s,at]){
     if(s===null){ this._reset(); this.snap=true; this._askSoon(); return }
     const g=cmdMarkParse(s);
+    if(at&&CMDMARK_ENDS.has(g.kind)) this._end(g.aid,at);
     if(g.kind==='A'){
       this.prompts.set(g.aid,at);
       if([...this.known.values()].some(m=>m.aid===g.aid&&m.state===CMDMARK_RUNNING)) this._askSoon();
@@ -72,14 +74,23 @@ class CmdMarks {
       const start=this.prompts.get(g.aid);
       const known=!!start&&!start.isDisposed;
       this.prompts.delete(g.aid);
-      if(g.n!==null&&at) this._add({aid:g.aid,n:g.n,at:known?start:at,out:known?at:null,back:!known,mark:null});
+      if(g.n!==null&&at) this._add({aid:g.aid,n:g.n,at:known?start:at,out:known?at:null,body:at,back:!known,mark:null});
       this._askSoon();
     }else if(g.kind==='D'&&g.ran) this._askSoon();
+  }
+
+  _end(aid,at){
+    const open=[...this.items,...(this.cut?[this.cut]:[])].filter(it=>!it.end);
+    const mine=open.filter(it=>it.aid===aid).map(it=>it.at.line);
+    if(!mine.length) return;
+    const from=Math.max(...mine);
+    for(const it of open) if(it.at.line>=from) it.end=at;
   }
 
   _add(it){
     it.deco=null;
     this.items.add(it);
+    this.pin.note(it);
     it.at.onDispose(()=>{ if(it.deco) it.deco.dispose(); this.items.delete(it); if(!it.moved) this._lost(it) });
   }
 
@@ -93,15 +104,17 @@ class CmdMarks {
     if(this.cutTimer){ TIMERS.cancel(this.cutTimer); this.cutTimer=null }
   }
 
+  knownOf(it){ return [...this.known.values()].find(m=>m.aid===it.aid&&m.n===it.n)||it.mark }
+
   _placeCut(){
     const c=this.cut, {term}=this.pane, b=term&&term.buffer.active;
     if(!c||!b||b.type!=='normal'||b.baseY===0) return;
-    const m=c.mark||[...this.known.values()].find(k=>k.aid===c.aid&&k.n===c.n);
+    const m=this.knownOf(c);
     if(!m||[...this.items].some(it=>it.at.line===0)) return;
     const at=term.registerMarker(-(b.baseY+b.cursorY));
     if(!at) return;
     this.cut=null;
-    const it={aid:m.aid,n:m.n,at,back:false,top:true,mark:m};
+    const it={aid:m.aid,n:m.n,at,end:c.end,back:false,top:true,mark:m};
     this._add(it);
     this._draw(it);
   }
@@ -134,6 +147,7 @@ class CmdMarks {
     this._pair(r.data.marks);
     if(this.snap){ this.snap=false; this._placeWhenMain(r.data.marks) }
     this._placeCut();
+    this.pin.draw();
   }
 
   _pair(marks){
@@ -149,10 +163,10 @@ class CmdMarks {
   _stepBack(it,m){
     const b=this.pane.term.buffer.active;
     if(b.type!=='normal') return;
-    const row=this._startRow(it.at.line,m);
+    const line=it.at.line, row=this._startRow(line,m);
     it.moved=true;
     it.at.dispose();
-    if(row>=0) this._put(m,row);
+    if(row>=0) this._put(m,row,{body:this._mk(line),end:it.end});
   }
 
   _startRow(row,m){
@@ -168,7 +182,6 @@ class CmdMarks {
     if(b.type!=='normal') return;
     it.out=null;
     const row=out.isDisposed?-1:this._startRow(out.line,m);
-    out.dispose();
     if(row<=it.at.line) return;
     const at=term.registerMarker(row-(b.baseY+b.cursorY));
     if(!at) return;
@@ -179,12 +192,17 @@ class CmdMarks {
     this._add(it);
   }
 
-  _put(m,row){
+  _mk(row){
+    const {term}=this.pane, b=term.buffer.active;
+    return term.registerMarker(row-(b.baseY+b.cursorY));
+  }
+
+  _put(m,row,span){
     const {term}=this.pane, b=term.buffer.active;
     for(let k=Math.floor(m.start.col/term.cols);k>0&&b.getLine(row+1)?.isWrapped;k--) row++;
-    const at=term.registerMarker(row-(b.baseY+b.cursorY));
+    const at=this._mk(row);
     if(!at) return;
-    const it={aid:m.aid,n:m.n,at,back:false,mark:m};
+    const it={aid:m.aid,n:m.n,at,back:false,mark:m,...span};
     this._add(it);
     this._draw(it);
   }
@@ -203,24 +221,35 @@ class CmdMarks {
   }
 
   _place(marks){
-    const b=this.pane.term.buffer.active;
-    let line=this.pane.history.topNo();
-    if(line<0) return;
+    const top=this.pane.history.topNo();
+    if(top<0) return;
+    const rows=this._rows(marks,top);
+    const span=m=>({body:this._at(rows,m.out),end:this._at(rows,m.end)});
     const live=new Set([...this.items].map(it=>it.mark&&it.mark.id));
     const at=new Map();
     for(const m of marks){
       if(!m.start||live.has(m.id)) continue;
-      if(m.start.line>=line) at.set(m.start.line,m);
-      else if(m.state===CMDMARK_RUNNING||m.end&&m.end.line>line) this.cut={aid:m.aid,n:m.n,mark:m};
+      if(m.start.line>=top) at.set(m.start.line,m);
+      else if(m.state===CMDMARK_RUNNING||m.end&&m.end.line>top) this.cut={aid:m.aid,n:m.n,mark:m,top:true,...span(m)};
     }
-    for(let row=0;row<b.length&&at.size;row++){
+    for(const [line,m] of at) if(rows.has(line)) this._put(m,rows.get(line),span(m));
+  }
+
+  _rows(marks,top){
+    const b=this.pane.term.buffer.active;
+    const want=new Set(marks.flatMap(m=>[m.start,m.out,m.end]).filter(s=>s&&s.line>=top).map(s=>s.line));
+    const rows=new Map();
+    let line=top;
+    for(let row=0;row<b.length&&rows.size<want.size;row++){
       const l=b.getLine(row);
       if(!l||l.isWrapped) continue;
-      const m=at.get(line);
-      at.delete(line++);
-      if(m) this._put(m,row);
+      if(want.has(line)) rows.set(line,row);
+      line++;
     }
+    return rows;
   }
+
+  _at(rows,spot){ return spot&&rows.has(spot.line)?this._mk(rows.get(spot.line)):undefined }
 
   _draw(it){
     if(it.deco){ if(it.deco.element) this._paint(it,it.deco.element); return }

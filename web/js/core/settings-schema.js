@@ -40,6 +40,7 @@ const SETTINGS_SCHEMA = [
   {"key":"termFontFamily","type":"string","def":"","where":"Terminal ▸ 터미널 글꼴"},
   {"key":"termHistoryLines","type":"int","def":20000,"min":1000,"max":200000,"where":"Terminal ▸ 서버 기록 줄 수"},
   {"key":"termScrollback","type":"int","def":5000,"min":500,"max":50000,"where":"Terminal ▸ 화면 기록 줄 수"},
+  {"key":"cmdPin","type":"bool","def":true,"where":"Terminal ▸ 명령 고정"},
   {"key":"claudeScrollSpeed","type":"int","def":3,"min":1,"max":20,"where":"Terminal ▸ Claude Code 스크롤 속도"},
   {"key":"confirmLeave","type":"bool","def":false,"where":"Display ▸ 떠날 때 확인"},
   {"key":"editorWordWrap","type":"bool","def":false,"where":"Code ▸ 줄 바꿈"},

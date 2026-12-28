@@ -22,6 +22,7 @@ class TerminalSection extends SettingsSection {
       // PERF D-25: 기록 줄 수 둘.
       {key:'termHistoryLines',id:'ds-termhist',kind:'number',guard:true,confirm(to,from){ return to<from?this._askHistoryCut(from,to):null }},
       {key:'termScrollback',id:'ds-termsb',kind:'number',guard:true},
+      {key:'cmdPin',id:'ds-cmdpin',kind:'check'},
       {key:'migrationHook',id:'ds-mighook',kind:'check'},
       {key:'migrationHookCtxPct',id:'ds-mighookpct',kind:'number',guard:true},
     ]);

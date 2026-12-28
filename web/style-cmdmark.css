@@ -8,3 +8,6 @@
 .xterm .cmdmark[data-state="failed"]{color:var(--danger-text)}
 .xterm .cmdmark[data-state="interrupted"],.xterm .cmdmark[data-state="paused"]{color:var(--attn-text)}
 .xterm .cmdmark:hover,.xterm .cmdmark.cur{color:var(--text-bright);background:var(--accent-active)}
+.xterm .cmdpin{position:absolute;top:0;left:0;right:0;z-index:var(--z-raised);border-bottom:1px solid var(--border);cursor:pointer;user-select:none}
+.xterm .cmdpin:hover{box-shadow:inset 0 0 0 100vmax color-mix(in srgb,var(--text) 8%,transparent)}
+.xterm .cmdpin-line{overflow:hidden;white-space:pre;text-overflow:ellipsis}

@@ -246,7 +246,7 @@ fn spec_and_problem_wire() {
 #[test]
 fn load_reads_embedded_table() {
     let specs = load().unwrap();
-    assert_eq!(specs.len(), 34, "서술자 {}개, 기대 34개", specs.len());
+    assert_eq!(specs.len(), 35, "서술자 {}개, 기대 35개", specs.len());
     let by = by_key(&specs);
     for k in [
         "themeName",
@@ -261,6 +261,7 @@ fn load_reads_embedded_table() {
         "termHistoryLines",
         "termScrollback",
         "cmdAlarmSec",
+        "cmdPin",
     ] {
         assert!(by.contains_key(k), "{k} 가 표에 없다");
     }

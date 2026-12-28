@@ -520,6 +520,8 @@ I18N.register('ko', {
   'html.term_history_lines_hint': '터미널마다 서버가 남겨 두는 기록의 줄 수입니다. 1,000~200,000, 기본 20,000. 바꾸면 곧바로 적용되고, 줄이면 넘는 오래된 기록을 버립니다. 크게 잡으면 터미널마다 서버 메모리를 더 씁니다.',
   'html.term_scrollback': '화면 기록 줄 수',
   'html.term_scrollback_hint': '브라우저의 터미널 화면이 들고 있는 스크롤 기록의 줄 수입니다. 500~50,000, 기본 5,000.<span class="ds-hint-note">다음에 터미널이 보일(깨어날) 때부터 적용됩니다.</span>',
+  'html.cmd_pin': '명령 고정',
+  'html.cmd_pin_hint': '긴 출력을 볼 때 그 명령을 터미널 맨 위에 보여 줍니다. 누르면 명령의 시작으로 갑니다. 화면을 직접 그리는 프로그램에서는 보이지 않습니다.',
   'html.claude_scroll_speed_hint': 'Claude Code 안에서 마우스휠을 한 번 굴릴 때 넘어가는 줄 수입니다. 1~20, 기본 3.<span class="ds-hint-note">새로 여는 터미널부터 적용됩니다 — 환경은 프로그램이 시작할 때 정해집니다.</span>',
   'html.fg_names': '프로세스 이름을 탭 이름으로',
   'html.fg_names_hint': '터미널에서 실행 중인 프로그램 이름(vim·claude·ssh…)이 탭 이름이 됩니다. 직접 지정한 이름은 덮이지 않습니다.',
