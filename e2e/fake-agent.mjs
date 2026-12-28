@@ -3,11 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const [dir, agent, ...args] = process.argv.slice(2);
 const CODEX_VERSION = 'codex-cli 0.180.0';
 const QUEUE_POLL_MS = 100;
+const STEP_MS = 100;
+const MORE_STEPS = 150;
 const COMMAND = 'npm test';
 const ANSWER = 'fake answer';
 const TAKES_VALUE = ['-c', '-e', '--model'];
@@ -147,7 +150,12 @@ async function extended() {
     await emit('tool_call', use);
     await gate;
     await emit('tool_result', { ...use, content: [] });
-    await emit('turn_end', { message: { role: 'assistant', stopReason: 'toolUse' }, toolResults: [{}] });
+    const step = () => emit('turn_end', { message: { role: 'assistant', stopReason: 'toolUse' }, toolResults: [{}] });
+    await step();
+    for (let i = 0; i < MORE_STEPS && text.includes('STEPS') && !steered.length; i += 1) {
+      await sleep(STEP_MS);
+      await step();
+    }
     while (steered.length) await enter(steered.shift());
     await emit('agent_end', { messages: [{ role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: ANSWER }] }] });
     await emit('agent_settled');

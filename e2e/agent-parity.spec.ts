@@ -115,15 +115,15 @@ for (const { shell, start } of SHELLS) {
       await expect.poll(() => indexOf(fake.order(), 'end', 'draft-kept')).toBeGreaterThan(0);
       await expect(state).toContainText('완료');
 
-      await type(page, 'HOLD two\n');
+      await type(page, 'HOLD STEPS\n');
       await expect(state).toContainText('작업 중');
       expect(await send('busy-msg')).toBe('queued');
       await addAsUser(page, id, ['first job', 'second job']);
       await type(page, 'go\n');
       await expect.poll(() => indexOf(fake.order(), 'user', 'busy-msg'), { timeout: 20000 }).toBeGreaterThan(0);
-      await expect.poll(() => indexOf(fake.order(), 'end', 'HOLD two')).toBeGreaterThan(0);
+      await expect.poll(() => indexOf(fake.order(), 'end', 'HOLD STEPS')).toBeGreaterThan(0);
       const order = fake.order();
-      expect(indexOf(order, 'user', 'busy-msg') < indexOf(order, 'end', 'HOLD two')).toBe(!isCodex);
+      expect(indexOf(order, 'user', 'busy-msg') < indexOf(order, 'end', 'HOLD STEPS')).toBe(!isCodex);
       expect(fake.texts('user').filter((t) => t.includes('-msg'))).toHaveLength(isCodex ? 3 : 2);
       expect(fake.texts('line').filter((t) => t.includes('-msg'))).toEqual([]);
 
