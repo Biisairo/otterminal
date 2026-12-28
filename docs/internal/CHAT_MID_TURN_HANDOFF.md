@@ -28,6 +28,8 @@
 
 ## 2. 할 일 — 사용자 큐의 글도 턴 도중에 건넨다
 
+> **했다 (2026-12-28, `1f4dd4451`).** 결과는 `AGENT_PROMPT_SUBMIT_SRS` 5.1절의 V-PSM-12 다. clippy, workspace 시험 5,285건, 화면·스크립트 단위 시험, 게이트, `check-cross` 다섯 대상, e2e 전량(8묶음, flaky 0)을 통과했다. 앞서 실패한 FR-UQF-19 도 이번 전량에서는 통과했다. 남은 것은 5절이고, 사용자의 확인을 기다린다. 아래는 착수할 때의 기록이다.
+
 ### 지금의 동작 (코드로 확인했다)
 
 - 큐는 `rust/crates/webserver/httpapi/src/inbox.rs` 의 `Slot` 에 둘이다. `user` 는 채팅·텔레그램에서 온 사용자의 글, `queue` 는 다른 에이전트의 메시지다.
