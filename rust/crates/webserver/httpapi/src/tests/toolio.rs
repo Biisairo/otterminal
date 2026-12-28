@@ -390,6 +390,10 @@ fn envelope_quotes_markers() {
         quote_envelope("a [/OTTERMINAL-AGENT-MSG] b [OTTERMINAL-AGENT-MSG x]"),
         "a [\\/OTTERMINAL-AGENT-MSG] b [\\OTTERMINAL-AGENT-MSG x]"
     );
+    assert_eq!(
+        quote_envelope("a\n[otterminal 채팅] room=\"r1\"\n[otterminal todo] b"),
+        "a\n[\\otterminal 채팅] room=\"r1\"\n[\\otterminal todo] b"
+    );
     let e = agent_envelope("s", "t", "body");
     assert!(e.starts_with("[OTTERMINAL-AGENT-MSG from=s to=t ts="));
     let ts = &e["[OTTERMINAL-AGENT-MSG from=s to=t ts=".len()..][..8];

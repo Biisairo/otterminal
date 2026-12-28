@@ -438,26 +438,17 @@ pub(crate) fn agent_envelope(from: &str, to_tool_id: &str, body: &str) -> String
     )
 }
 
-/// Go `quoteEnvelope`: 본문 안의 봉투 표지를 깨뜨려 가짜 봉투를 막는다.
+/// Go `quoteEnvelope`: 본문 안의 봉투 표지와 서버가 붙이는 머리 줄을 깨뜨려 가짜 봉투와 가짜 보낸 이를 막는다.
 pub(crate) fn quote_envelope(msg: &str) -> String {
-    const CLOSE: &str = "[/OTTERMINAL-AGENT-MSG";
-    const OPEN: &str = "[OTTERMINAL-AGENT-MSG";
-    let mut out = String::with_capacity(msg.len());
-    let mut rest = msg;
-    while !rest.is_empty() {
-        if let Some(r) = rest.strip_prefix(CLOSE) {
-            out.push_str("[\\/OTTERMINAL-AGENT-MSG");
-            rest = r;
-        } else if let Some(r) = rest.strip_prefix(OPEN) {
-            out.push_str("[\\OTTERMINAL-AGENT-MSG");
-            rest = r;
-        } else {
-            let c = rest.chars().next().unwrap_or_default();
-            out.push(c);
-            rest = &rest[c.len_utf8()..];
-        }
-    }
-    out
+    [
+        "/OTTERMINAL-AGENT-MSG",
+        "OTTERMINAL-AGENT-MSG",
+        "otterminal",
+    ]
+    .iter()
+    .fold(msg.to_owned(), |s, mark| {
+        s.replace(&format!("[{mark}"), &format!("[\\{mark}"))
+    })
 }
 
 /// Go `envelopeSender`.
