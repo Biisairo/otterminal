@@ -516,7 +516,7 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 
 | 이벤트 | 의미 |
 |--------|------|
-| `tool_attention` | 도구가 주의를 요구한다 |
+| `tool_attention` | 도구가 주의를 요구한다. `args.kind` 는 알림의 종류(`done` · `error` · `question` · `permission` · `waiting`)이고, 가를 수 없으면 없다 |
 | `tool_attention_clear` | 주의 상태 해제 |
 | `tool_activity` | 도구의 활동 상태 갱신 |
 | `tool_subagent_activity` | 서브에이전트의 활동 갱신 `{toolId, agentId, agentType, state, tool, detail}` |

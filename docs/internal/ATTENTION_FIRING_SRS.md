@@ -514,9 +514,9 @@ B13 은 같은 되풀이의 L2 판이다. §2.2 가 B2 로 지적한 고리("TUI
 
 | ID | 요구사항 |
 |---|---|
-| **FR-ATD-1** | 알람 방송(`tool_attention`)은 **번호**(`seq`)를 싣는다. 서버 프로세스 안에서 방송마다 하나씩 늘어난다. 직접 모드와 데몬 모드가 같은 방송 자리(`hub.toolAttentionPayload`)를 지나므로 둘 다 싣는다 |
+| **FR-ATD-1** | 알람 방송(`tool_attention`)은 **번호**(`seq`)를 싣는다. 서버 프로세스 안에서 방송마다 하나씩 늘어난다. 직접 모드와 데몬 모드가 같은 방송 자리(`hub.toolAttentionPayload`)를 지나므로 둘 다 싣는다<br>개정 2026-12-28(`ALARM_CONTINUE_TOGGLE_SRS` FR-TCN-44): 종류(`kind`)도 싣는다. 가를 수 없는 알람에는 없다. |
 | **FR-ATD-2** | 화면 표식(탭·칸 맥박, 배지, 주의 센터)은 **모든 창**이 그린다. 이 묶음이 거르는 것은 배너와 소리뿐이다 |
-| **FR-ATD-3** | 창은 배너와 소리 **각각**에 대해 자기가 낼 수 있을 때만 맡기를 청한다.<br>배너: 데스크톱 알림이 켜져 있고, 막힌 환경이 아니며, 권한이 `granted` 다.<br>소리: 알림음이 켜져 있고, 그 창에서 사용자 조작이 있었다(`navigator.userActivation.hasBeenActive`, 그 API 가 없으면 참으로 본다). 브라우저는 조작이 없던 창의 소리를 막는다 |
+| **FR-ATD-3** | 창은 배너와 소리 **각각**에 대해 자기가 낼 수 있을 때만 맡기를 청한다.<br>배너: 데스크톱 알림이 켜져 있고, 막힌 환경이 아니며, 권한이 `granted` 다.<br>소리: 알림음이 켜져 있고, 그 창에서 사용자 조작이 있었다(`navigator.userActivation.hasBeenActive`, 그 API 가 없으면 참으로 본다). 브라우저는 조작이 없던 창의 소리를 막는다<br>개정 2026-12-28(`ALARM_CONTINUE_TOGGLE_SRS` FR-TCN-43): 그 브라우저에서 끈 종류의 알람은 청하지도 내지도 않는다. |
 | **FR-ATD-4** | 청구는 `POST /api/tools/attention/claim` `{seq, kinds:["banner"\|"sound",…]}` 이고 응답은 `{granted:[…]}` 다. 서버는 (`seq`, 컴퓨터, 종류)마다 **처음 온 청구 하나만** 승낙한다 |
 | **FR-ATD-5** | 컴퓨터는 청구의 **출발지 주소**로 가른다. loopback 과 이 기계의 인터페이스 주소(`isSelf`)는 모두 하나의 "이 기계" 다 — `localhost`·`127.0.0.1`·`::1`·이 기계의 LAN/Tailscale 주소로 연 창이 한 컴퓨터로 묶인다 |
 | **FR-ATD-6** | 승낙 기록은 `attnClaimTTL` 동안만 산다 (named 상수). 기록은 청구가 올 때 함께 치운다 — 따로 도는 타이머를 두지 않는다 |
