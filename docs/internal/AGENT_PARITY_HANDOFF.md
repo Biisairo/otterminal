@@ -1,6 +1,6 @@
 # 착수 문서 — claude 에만 있는 기능을 codex · omp · pi 에서도 되게 한다
 
-- 씀: 2026-12-28, 조사 1·2를 마치고 인터뷰를 시작한 세션이 고쳐 썼다
+- 씀: 2026-12-28, 인터뷰를 마치고 본편 스펙을 승인받은 세션이 고쳐 썼다
 - 읽는 사람: 이 일을 잇는 다음 세션. 아래 착수 블록이 지시 전부다
 
 ## 착수 블록
@@ -10,18 +10,12 @@
 > 다음 기능구현은 현재 claude 만 되어있는 구현들을 codex, omp, pi coding agent에서도 되도록 하는거야.
 > 각각을 설치해보고 기능을 뜯어서 가장 동일하게 작동 가능하도록, 추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록 만들어야해.
 
-1. 읽는다: 이 문서 → [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md) 전부 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절 → 3절의 스펙.
-2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 조사 1·2는 끝났다. 제품 코드는 고치지 않았다.
-3. **인터뷰를 잇는다.** 질문은 한 번에 하나, 권장안과 함께 `AskUserQuestion` 으로 묻는다. 정한 것은 조사 문서 8절에 있다. 남은 질문은 다섯이다.
-   1. 정보보호팀 승인의 범위: 어느 에이전트의 어떤 계정에, 한도 조회와 자동 전환 가운데 무엇을 허락받았는가 (D-AGP-4)
-   2. codex 의 인계 명령 (D6)
-   3. codex 가 일하는 중의 메시지 전달 방법 (D4)
-   4. 누가 멈췄는지 모르는 중단 (D3)
-   5. pi 의 대기 중 상태 (D2)
-4. IEEE 29148 스펙을 쓴다. 자리는 `docs/internal/AGENT_PARITY_SRS.md` 다. 다중 계정은 크므로 스펙을 나눌지 먼저 판단한다. `OMP_AGENT_SUPPORT_SRS` 6절과 `AGENT_EVENT_ABSTRACTION_SRS` 6절의 비목표를 개정으로 적는다. omp 서브에이전트가 부모를 덮는 결함(조사 문서 6절)의 수정을 넣는다.
-5. 표의 "미확인" 칸 가운데 스펙이 기대는 것은 구현 전에 돌려 확인한다. 다중 계정에서는 codex·omp·pi 의 한도 조회와 omp 의 계정 분리가 그렇다. 진짜 계정이 필요한 확인은 승인 범위 안에서, 사용자에게 먼저 묻고 한다.
-6. 실패하는 시험 → 구현 → 검증.
-7. main 병합과 push 는 사용자 확인 뒤에만 한다. 사용자는 **이 기능을 넣은 뒤 push 하기로 했다.** push 하면 5절의 CI 확인을 한다.
+1. 읽는다: 이 문서 → [`AGENT_PARITY_SRS.md`](./AGENT_PARITY_SRS.md) 전부 → [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md) 4·5·7·9·10절 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절.
+2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 제품 코드는 고치지 않았다.
+3. **SRS 5절의 확인 11건(PV-AGP-1~11)을 한다.** 격리 실행과 가짜 모델로 한다. 결과를 조사 문서에 적는다. 요구와 다르면 구현하지 않고 스펙을 고쳐 사용자에게 묻는다.
+4. **`AGENT_ACCOUNTS_SRS.md` 를 쓴다.** 다중 계정(등록, 탭·폴더별 지정, 한도 조회, 전환, 자동 전환)과 omp 의 한도다. 본보기는 `CLAUDE_ACCOUNTS_SRS`, 사실은 조사 9절, 승인 범위는 D-AGP-4 다. 갈리는 것은 한 번에 하나씩 권장안과 함께 묻는다. 진짜 계정이 필요한 확인은 하기 전에 사용자에게 묻는다. 사용자가 확인하기 전에는 구현하지 않는다.
+5. 본편을 구현한다: 실패하는 시험 → 구현 → 검증(SRS 6절). 다중 계정의 확인을 기다리지 않아도 된다(D-AGP-9). SRS 8절의 개정 표시도 함께 한다.
+6. 보고하고 main 병합과 push 를 묻는다. 확인 뒤에만 한다. 사용자는 **이 기능을 넣은 뒤 push 하기로 했다.** push 하면 5절의 CI 확인을 한다.
 
 ## 1. 요구의 뜻
 
@@ -35,15 +29,30 @@
 
 ## 2. 지금 상태
 
-기능 목록, 에이전트마다 되는 것, 정한 것은 모두 조사 문서에 있다. 여기에 되풀이하지 않는다.
+- 조사와 인터뷰가 끝났다. 정한 것은 SRS 4절(D-AGP-1~12)이다. 다시 묻지 않는다.
+- 본편 SRS 는 승인됐다. 다중 계정의 SRS 는 아직 없다.
+- codex 의 전용 서버와 `turn/steer` 는 되는 것을 확인하고 알렸으나 사용자가 고르지 않았다(D-AGP-6). 다시 권하지 않는다.
 
-시험 재료는 `/private/tmp/otter-agent-parity` 에 있다. `scripts/box.sh` 로 실행하면 외부 네트워크, 사용자 홈, 키체인이 막힌다. 새로 만들면 `curl https://example.com` 이 실패하는지부터 확인한다. 처음에 이것을 확인하지 않고 네트워크가 열린 채로 돌린 적이 있다.
+시험 재료는 `/private/tmp/otter-agent-parity` 에 있다. 임시 폴더라 사라질 수 있다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `scripts/box.sh <홈> <명령>` | 외부 네트워크, 사용자 홈, 키체인을 막고 실행한다. 변수는 `BOX_ENV` 로 준다 |
+| `scripts/fake2.mjs <포트> <기록>` | 가짜 모델. codex 의 설정은 47811 포트를 본다. `RUNTOOL`·`LONG`·`SLOW` 같은 말로 동작을 고른다 |
+| `scripts/tui.py <spec.json>` | 의사 터미널에 키를 넣고 화면을 찍는다 |
+| `scripts/run-ov5.sh`, `out/spec-ov5.json` | 겹친 폴더와 큐를 함께 돌린 예 |
+| `codex-src/codex/codex-rs` | codex 0.180 의 소스 |
+
+- 새로 돌리기 전에 `box.sh` 안의 `curl https://example.com` 이 실패하는지부터 확인한다.
+- codex 는 `cd /private/tmp/otter-agent-parity/work` 를 한 뒤 부른다. 사용자 홈 아래에서 부르면 샌드박스가 현재 폴더 읽기를 막아 실패한다. 이것 때문에 두 번 헛짚었다.
+- 두 시험을 동시에 돌리지 않는다. 가짜 모델의 포트가 하나다.
 
 ## 3. 관련 스펙 (`docs/internal/`)
 
 | 스펙 | 다루는 것 |
 |---|---|
-| `OMP_AGENT_SUPPORT_SRS` | omp 를 더한 방법. pi 를 더할 때의 본보기. **6절이 "codex 를 같은 수준으로 끌어올리는 일" 을 비목표로 두었다. 이번 요구가 그것을 뒤집는다** — 새 스펙에 개정으로 적는다 |
+| `CLAUDE_ACCOUNTS_SRS` | 다중 계정의 본보기. 코드는 `webserver/domain/claudeacct` |
+| `OMP_AGENT_SUPPORT_SRS` | omp 를 더한 방법. pi 를 더할 때의 본보기 |
 | `AGENT_ADAPTER_COMPLETION_SRS` | 에이전트 이름을 어댑터 한 자리에 모으는 규칙. `check-agent-names` 게이트가 지킨다 |
 | `AGENT_EVENT_ABSTRACTION_SRS` | 신호 선언과 알람 |
 | `AGENT_PROMPT_SUBMIT_SRS` · `AGENT_MSG_REWAKE_SRS` | 외부 글을 프롬프트로 넣는 길 |
@@ -81,6 +90,7 @@
 
 ## 6. 값을 치르고 배운 것
 
+- 결정 색인은 저장소 루트에서 `RUSTUP_TOOLCHAIN` 을 `rust/rust-toolchain.toml` 의 판으로 주고 만든다. 주지 않으면 옛 rustc 로 실패한다.
 - 실패를 가를 때는 러너의 조건을 로컬에서 흉내 낸다. bash 는 `SHELL=/bin/bash`, 도는 docker 는 `exit 0` 하는 가짜 `docker` 를 PATH 앞에, Windows 의 줄바꿈은 `GIT_CONFIG_SYSTEM` 에 `autocrlf=true` 를 둔 파일로 재현된다.
 - 서버는 docker 의 경로를 뜰 때 한 번 정한다. 상태 확인만 매번 PATH 를 다시 본다.
 - bash 는 백그라운드 작업의 완료를 다음 프롬프트에서야 알린다. zsh 는 곧바로 알리고 프롬프트를 다시 그린다.
