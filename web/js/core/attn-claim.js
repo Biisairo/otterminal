@@ -38,7 +38,8 @@ class AttnClaim extends Controller {
    * FR-ATD-7: 청구가 실패하면 낸다 — 망 오류·비 2xx·읽을 수 없는 응답 모두. 중복은
    * 침묵보다 낫다 (D-10). FR-ATD-8: 번호가 없으면(옛 서버) 청구 없이 낸다.
    */
-  _attnAnnounce(reason,toolId,seq){
+  async _attnAnnounce(reason,toolId,seq,kind){
+    if(kind&&this.app.attnKindsOff.includes(kind)) return;
     return this._attnClaimFire(seq?{seq}:null,()=>this.app.attn._attnDesktopNotify(reason,toolId)); // FR-PAN-13a
   }
 

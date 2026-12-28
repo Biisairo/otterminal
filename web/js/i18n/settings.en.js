@@ -177,6 +177,7 @@ I18N.register('en', {
   'keys.group_help': 'Help',
   'keys.group_panel': 'Panels',
   'keys.group_reload': 'Reload',
+  'settings.attn_kinds_hint': 'What desktop notifications and sound tell you about. A type you turn off still marks its tab and window and stays in the alert list. This applies to this browser only.',
   'settings.cmd_alarm': 'Command finished alert (seconds)',
   'settings.cmd_alarm_hint': 'Alerts when a command that ran at least this long finishes. 0 turns it off',
   'keys.group_term': 'Terminal',

@@ -10,13 +10,6 @@
  */
 
 const TG_LINK_BASE='https://t.me/';
-const TG_ALARM_KINDS=[
-  ['done',()=>t('tg.kind_done')],
-  ['error',()=>t('tg.kind_error')],
-  ['question',()=>t('tg.kind_question')],
-  ['permission',()=>t('tg.kind_permission')],
-  ['waiting',()=>t('tg.kind_waiting')],
-];
 const TG_LINK_TEXT={
   connected:()=>t('tg.link_connected'),
   token_rejected:()=>t('tg.link_token_rejected'),
@@ -220,15 +213,7 @@ class TelegramSection extends SettingsSection {
 
   _tgNotifyBuild(){
     const box=document.getElementById('tg-kinds');
-    this._tgKinds=TG_ALARM_KINDS.map(([key,label])=>{
-      const sw=domEl('input','ui-switch');
-      sw.type='checkbox'; sw.id='tg-kind-'+key;
-      const row=domEl('label','ds-row');
-      row.append(domEl('span','',label()),sw);
-      box.append(row);
-      this.listen(sw,'change',()=>this._tgKindSave(key,sw.checked));
-      return {key,sw};
-    });
+    this._tgKinds=alarmKindRows(this,box,'tg-kind-',(key,on)=>this._tgKindSave(key,on));
     const test=document.getElementById('tg-test');
     test.textContent=t('tg.test'); test.title=t('tg.test_title');
     document.getElementById('tg-test-hint').textContent=t('tg.test_hint');

@@ -478,6 +478,38 @@ test('8b: NotifySection 은 데스크톱·소리 토글과 판 확인을 배선�
   assert.equal(up.listeners.change.length, 1);
 });
 
+test('알림 종류 스위치는 브라우저에 저장하고, 데스크톱·사운드가 둘 다 꺼지면 누를 수 없다', () => {
+  const dt = elem('attn-desktop'), sd = elem('attn-sound');
+  const box = elem('attn-kinds', { children: [], append(...c) { this.children.push(...c) } });
+  const { ctx } = setup({}, { 'attn-desktop': dt, 'attn-sound': sd, 'attn-kinds': box });
+  ctx.t = (k) => k;
+  ctx.isSecureContext = true;
+  ctx.Notification = { permission: 'granted' };
+  ctx.domEl = (tag, cls, text) => elem('', { tag, className: cls, textContent: text || '', children: [], append(...c) { this.children.push(...c) } });
+  const app = { ...fakeApp([]), attnDesktop: true, attnSound: true, attnDetail: true, attnKindsOff: ['error'] };
+  const s = new ctx.NotifySection(app);
+  s.init();
+  const rows = box.children.map((r) => r.children);
+  assert.deepEqual(rows.map(([label]) => label.textContent), ['tg.kind_done', 'tg.kind_error', 'tg.kind_question', 'tg.kind_permission', 'tg.kind_waiting']);
+  const sw = rows.map((r) => r[1]);
+  assert.deepEqual(sw.map((x) => x.checked), [true, false, true, true, true]);
+  sw[0].checked = false;
+  sw[0].fire('change');
+  sw[1].checked = true;
+  sw[1].fire('change');
+  assert.deepEqual(plain(app.attnKindsOff), ['done']);
+  dt.checked = false;
+  dt.fire('change');
+  assert.ok(sw.every((x) => !x.disabled), '사운드가 켜져 있다');
+  sd.checked = false;
+  sd.fire('change');
+  assert.ok(sw.every((x) => x.disabled));
+  assert.deepEqual(plain(app.attnKindsOff), ['done'], '값을 지웠다');
+  sd.checked = true;
+  sd.fire('change');
+  assert.ok(sw.every((x) => !x.disabled));
+});
+
 // ── 8d 테마·단축키·키바·프리셋·백업 (FR-FES-4) ────────────────────────────
 
 test('8d·D-41: 시스템 모드 구독은 부팅 껍데기(SettingsController)가 걸고 그 주인이다 — 설정 창을 열지 않아도 따라간다', () => {
@@ -520,14 +552,14 @@ test('8d: 프리셋의 원본 창은 App 의 창 목록을 그때 묻는다 — 
 
 test('8d: BackupSection — 파일 이름·저장된 키만 담기·봉투 검사', () => {
   const { ctx } = setup({}, {});
-  const store = { local: { attnSound: '1' }, session: { slotDir: 'h' } };
+  const store = { local: { attnSound: '1', attnKindsOff: '["done"]' }, session: { slotDir: 'h' } };
   ctx.PrefStore = {
     local: { get: (k) => store.local[k] ?? null }, session: { get: (k) => store.session[k] ?? null },
   };
   ctx.t = (k) => k;
   const s = new ctx.BackupSection(fakeApp([]));
   assert.equal(s._bkFileName(new Date(2026, 0, 2, 3, 4, 5)), 'otterminal-settings-20260102-030405.json');
-  assert.deepEqual(plain(s._bkCollect()), { local: { attnSound: '1' }, session: { slotDir: 'h' } });
+  assert.deepEqual(plain(s._bkCollect()), { local: { attnSound: '1', attnKindsOff: '["done"]' }, session: { slotDir: 'h' } });
   assert.equal(s._bkParse('{').err, 'backup.not_json');
   assert.equal(s._bkParse('{"kind":"x","version":1,"server":{}}').err, 'backup.not_ours');
   assert.equal(s._bkParse('{"kind":"otterminal-settings","version":9,"server":{}}').err, 'backup.newer_version');

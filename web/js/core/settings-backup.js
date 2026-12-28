@@ -19,6 +19,7 @@
 const BACKUP_KEYS=[
   {store:'local',   key:'attnDesktop'},      // Notifications ▸ 데스크톱 알림
   {store:'local',   key:'attnDetail'},
+  {store:'local',   key:'attnKindsOff'},
   {store:'local',   key:'attnSound'},        // Notifications ▸ 사운드
   {store:'local',   key:'lspDiagnostics'},
   {store:'local',   key:'termGpu'},

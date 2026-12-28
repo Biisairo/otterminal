@@ -4607,6 +4607,7 @@ dependencies = [
  "futures-util",
  "otter-gocompat",
  "otter-shared-activity",
+ "otter-shared-agentadapter",
  "otter-shared-cadence",
  "otter-shared-fanout",
  "otter-shared-otterenv",

@@ -178,6 +178,7 @@ I18N.register('ko', {
   'keys.group_help': '도움말',
   'keys.group_panel': '패널',
   'keys.group_reload': '새로고침',
+  'settings.attn_kinds_hint': '데스크톱 알림과 사운드로 알릴 종류입니다. 끈 종류도 탭과 창의 표식, 알림 목록에는 보입니다. 이 브라우저에만 적용됩니다.',
   'settings.cmd_alarm': '명령 끝남 알림(초)',
   'settings.cmd_alarm_hint': '이 시간 이상 걸린 명령이 끝나면 알립니다. 0 이면 알리지 않습니다',
   'keys.group_term': '터미널',
