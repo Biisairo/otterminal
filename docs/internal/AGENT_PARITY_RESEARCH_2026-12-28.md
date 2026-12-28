@@ -126,3 +126,9 @@ codex 는 새 훅을 처음 만나면 사용자에게 신뢰할지 묻는다. �
 - omp 는 `before_agent_start` 의 `systemPrompt` 가 배열이고 pi 는 문자열이다.
 - omp 의 플러그인에 `.mcp.json` 을 넣을 때는 claude 의 `agent-plugin` 과 폴더를 나눈다. 같은 폴더면 claude 도 읽는다.
 - 시험 재료는 `/private/tmp/otter-agent-parity/scripts` 에 있다. 가짜 서버 `fake2.mjs`, 의사 터미널 `tui.py`, 공용 확장 `otter-ext.mjs`. 임시 폴더이므로 사라질 수 있다.
+
+## 8. 인터뷰에서 정한 것
+
+| # | 결정 | 날짜 |
+|---|---|---|
+| D-AGP-1 | codex 의 훅 신뢰: **otterminal 의 훅에 한해** 해시를 함께 넣어 묻지 않게 한다. 사용자의 다른 훅은 codex 가 그대로 묻는다. `--dangerously-bypass-hook-trust` 는 쓰지 않는다. 설명서에 밝힌다 | 2026-12-28 |
