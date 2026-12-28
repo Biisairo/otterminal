@@ -1,6 +1,6 @@
 # 착수 문서 — claude 에만 있는 기능을 codex · omp · pi 에서도 되게 한다
 
-- 씀: 2026-12-28, CI 수정과 명령 고정 병합을 마친 세션
+- 씀: 2026-12-28, 조사 1·2를 마치고 인터뷰를 시작한 세션이 고쳐 썼다
 - 읽는 사람: 이 일을 잇는 다음 세션. 아래 착수 블록이 지시 전부다
 
 ## 착수 블록
@@ -10,14 +10,18 @@
 > 다음 기능구현은 현재 claude 만 되어있는 구현들을 codex, omp, pi coding agent에서도 되도록 하는거야.
 > 각각을 설치해보고 기능을 뜯어서 가장 동일하게 작동 가능하도록, 추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록 만들어야해.
 
-1. 읽는다: 이 문서 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 4·5절 → 3절의 스펙 가운데 `OMP_AGENT_SUPPORT_SRS`·`AGENT_ADAPTER_COMPLETION_SRS`·`AGENT_EVENT_ABSTRACTION_SRS`.
-2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`(main `562db4cef` 에서 갈라졌다), `otterctl todo list`.
-3. **조사 1 — claude 전용 기능의 목록을 만든다.** 2절은 출발점이고 전부가 아니다. 코드와 스펙으로 채운다.
-4. **조사 2 — codex · omp · pi 를 격리된 자리에 설치하고 뜯는다.** 기능마다 "실행할 때의 인자·환경 변수·임시 파일" 만으로 넣을 수 있는지 실제로 돌려 확인한다. 문서만 보고 적지 않는다.
-5. 기능 × 에이전트 표를 만든다. 칸마다 "같게 된다 / 다르게 된다(차이) / 안 된다(까닭과 근거)" 를 적는다.
-6. 사용자와 인터뷰하고 IEEE 29148 스펙을 쓴다. 5의 표에서 "다르게 된다" 와 "안 된다" 의 처리는 사용자가 정한다. 질문은 한 번에 하나, 권장 답과 함께 묻는다.
-7. 실패하는 시험 → 구현 → 검증.
-8. main 병합과 push 는 사용자 확인 뒤에만 한다. 사용자는 **이 기능을 넣은 뒤 push 하기로 했다.** push 하면 5절의 CI 확인을 한다.
+1. 읽는다: 이 문서 → [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md) 전부 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절 → 3절의 스펙.
+2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 조사 1·2는 끝났다. 제품 코드는 고치지 않았다.
+3. **인터뷰를 잇는다.** 질문은 한 번에 하나, 권장안과 함께 `AskUserQuestion` 으로 묻는다. 정한 것은 조사 문서 8절에 있다. 남은 질문은 다섯이다.
+   1. 정보보호팀 승인의 범위: 어느 에이전트의 어떤 계정에, 한도 조회와 자동 전환 가운데 무엇을 허락받았는가 (D-AGP-4)
+   2. codex 의 인계 명령 (D6)
+   3. codex 가 일하는 중의 메시지 전달 방법 (D4)
+   4. 누가 멈췄는지 모르는 중단 (D3)
+   5. pi 의 대기 중 상태 (D2)
+4. IEEE 29148 스펙을 쓴다. 자리는 `docs/internal/AGENT_PARITY_SRS.md` 다. 다중 계정은 크므로 스펙을 나눌지 먼저 판단한다. `OMP_AGENT_SUPPORT_SRS` 6절과 `AGENT_EVENT_ABSTRACTION_SRS` 6절의 비목표를 개정으로 적는다. omp 서브에이전트가 부모를 덮는 결함(조사 문서 6절)의 수정을 넣는다.
+5. 표의 "미확인" 칸 가운데 스펙이 기대는 것은 구현 전에 돌려 확인한다. 다중 계정에서는 codex·omp·pi 의 한도 조회와 omp 의 계정 분리가 그렇다. 진짜 계정이 필요한 확인은 승인 범위 안에서, 사용자에게 먼저 묻고 한다.
+6. 실패하는 시험 → 구현 → 검증.
+7. main 병합과 push 는 사용자 확인 뒤에만 한다. 사용자는 **이 기능을 넣은 뒤 push 하기로 했다.** push 하면 5절의 CI 확인을 한다.
 
 ## 1. 요구의 뜻
 
@@ -31,44 +35,9 @@
 
 ## 2. 지금 상태
 
-### 2.1 어댑터 (`rust/crates/shared/agentadapter/src`)
+기능 목록, 에이전트마다 되는 것, 정한 것은 모두 조사 문서에 있다. 여기에 되풀이하지 않는다.
 
-| | claude | codex | omp | pi |
-|---|---|---|---|---|
-| 어댑터 | 있음 | 있음 | 있음 | **없음** |
-| 주입 | PATH shim: `--settings`·`--plugin-dir`·MCP·메모리 | 셸 함수: `-c notify=[…]` 만 | 셸 함수: `--hook`·`--plugin-dir` | 없음 |
-| idle · working | 예 | 아니요 | 예 | – |
-| waiting | 예 | 아니요 | 아니요(승인 게이트가 훅에 오지 않는다고 적혀 있다) | – |
-| done | 예 | 예(`agent-turn-complete`) | 예 | – |
-| ended · 도구 상세 · 세션 id | 예 | 아니요 | 예 | – |
-| statusLine 사용량 | 예 | 아니요 | 아니요 | – |
-| 세션 재개 | `--resume <id>` | 없음 | `--resume=<id>` | – |
-| 세션 pid 조회 | 예 | 아니요 | 아니요 | – |
-
-위 표의 codex·omp 값은 지금 코드의 선언이다. **두 도구의 지금 판에서도 그런지는 확인하지 않았다.** 새 판에 훅이 늘었을 수 있다.
-
-### 2.2 claude 에만 있는 것 — 코드에서 본 것
-
-| 기능 | 자리 |
-|---|---|
-| PATH shim(셸 함수와 달리 사용자의 함수·alias 에 덮이지 않는다) | `rust/crates/helper/runtimebin/src/shim.rs`, `PolicyInjection.shim` |
-| 채팅 MCP 서버 주입, 자기 Todo 도구 끄기 | `shim.rs` `shim_chat_args`·`OWN_TODO_TOOLS` |
-| 메모리(일하는 법) 주입 | `shim.rs` `shim_memory_prompt`, `runtime/assets/agentmemory/CLAUDE.md` |
-| 메시지·채팅·Todo 를 프롬프트로 제출, 일하는 중의 전달, 서브에이전트 관측 | `runtime/assets/agentmod/hooks/register.ts`(claude 의 mod) |
-| 맥락 사용률 알림(`ctx-hook`), 세션 시작 때의 맥락(`agent-context`), 중단 훅 | `agentadapter/src/claude.rs` `install_assets`·`write_plugin_hooks` |
-| `/otterminal:migration` 명령 | `runtime/assets/agentplugin/commands/migration.md` |
-| 메시지 전달에서 claude 만 가려내는 분기 | `webserver/httpapi/src/toolio.rs:150` |
-| Todo 의 소유 판정, `todo delegate` 가 띄우는 명령 | `webserver/httpapi/src/todos_api.rs:447`, `helper/runtimebin/src/otterctl/todo.rs:269` |
-| 활동 보고의 claude 분기 | `webserver/httpapi/src/attention.rs:490` |
-| 사용량 한도 표시 | `web/js/core/activity-list.js:131` |
-| 다중 계정(등록·전환·폴더별 계정) | `webserver/domain/claudeacct`, `web/js/core/settings-claude.js` |
-
-다중 계정은 claude 의 계정 체계에 묶인 기능이다. 범위에 넣을지는 인터뷰에서 묻는다.
-
-### 2.3 이 PC 의 도구
-
-- `omp` 17.4.0 (`~/.bun/bin/omp`), `pi` 0.78.0 (`/opt/homebrew/bin/pi`) 은 이미 있다. `codex` 는 없다.
-- omp 는 pi 의 갈래라고 알려져 있다. 확장 방식이 얼마나 같은지는 확인하지 않았다. 같다면 shim 파일을 함께 쓸 수 있다.
+시험 재료는 `/private/tmp/otter-agent-parity` 에 있다. `scripts/box.sh` 로 실행하면 외부 네트워크, 사용자 홈, 키체인이 막힌다. 새로 만들면 `curl https://example.com` 이 실패하는지부터 확인한다. 처음에 이것을 확인하지 않고 네트워크가 열린 채로 돌린 적이 있다.
 
 ## 3. 관련 스펙 (`docs/internal/`)
 
