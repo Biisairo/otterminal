@@ -100,7 +100,7 @@ test('FR-UQF-169: 에이전트가 끝나 지워진 목록은 까닭을 말하고
   await page.locator('#area .pn-tab').nth(1).click();
   await expect(page.locator(view + ' .todo-note')).toContainText('에이전트가 끝나', { timeout: 20000 });
   await page.locator(view + ' .todo-left').click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('- [ ] 남은 일\n  자세한 지시');
+  await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n'))).toBe('- [ ] 남은 일\n  자세한 지시');
   await page.locator(view + ' .todo-add-title').fill('새 일');
   await page.keyboard.press('Enter');
   await expect(page.locator(view + ' .todo-row')).toHaveCount(1);
