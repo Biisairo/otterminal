@@ -129,14 +129,8 @@ impl Server {
             gone: true,
             ..ActivityReport::default()
         };
-        let Some(d) = self.deps.attn_daemon.as_ref().filter(|d| d.judges()) else {
-            self.apply_activity_report(&ended);
-            return true;
-        };
-        let body = json::marshal(&ended).unwrap_or_default();
-        match d.report(METHOD_ACTIVITY, &body) {
+        match self.submit_report(&ended) {
             Ok(()) => true,
-            Err(DaemonCallError::Rpc(e)) if e.code == CODE_NOT_FOUND => true,
             Err(e) => {
                 warnf!(
                     None,
@@ -144,6 +138,18 @@ impl Server {
                 );
                 false
             }
+        }
+    }
+
+    pub(crate) fn submit_report(&self, report: &ActivityReport) -> Result<(), DaemonCallError> {
+        let Some(d) = self.deps.attn_daemon.as_ref().filter(|d| d.judges()) else {
+            self.apply_activity_report(report);
+            return Ok(());
+        };
+        let body = json::marshal(report).unwrap_or_default();
+        match d.report(METHOD_ACTIVITY, &body) {
+            Err(DaemonCallError::Rpc(e)) if e.code == CODE_NOT_FOUND => Ok(()),
+            sent => sent,
         }
     }
 

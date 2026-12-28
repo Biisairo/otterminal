@@ -24,6 +24,8 @@ pub(crate) const ACCOUNT_CALL_BUDGET: Duration = Duration::from_secs(40);
 pub(crate) const EDGE_CALL_BUDGET: Duration = Duration::from_secs(20);
 /// claude 셈의 실행 준비 API 예산이다.
 pub(crate) const SHIM_BUDGET: Duration = Duration::from_secs(3);
+pub(crate) const SHIM_VERSION_BUDGET: Duration = Duration::from_secs(3);
+pub(crate) const SHIM_VERSION_POLL: Duration = Duration::from_millis(10);
 
 /// 셈이 채팅 소켓이 열려 있는지 보는 시한이다.
 pub(crate) const SHIM_CHAT_DIAL_WAIT: Duration = Duration::from_millis(300);

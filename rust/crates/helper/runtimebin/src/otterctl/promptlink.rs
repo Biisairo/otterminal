@@ -1,4 +1,6 @@
 use std::io::{BufRead, BufReader, Read, Write};
+use std::path::Path;
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -19,6 +21,9 @@ use crate::http::{base_url, http_get_within, http_post_json_within, is_2xx, self
 use crate::report::post_report;
 
 const SERVER_ERROR: u16 = 500;
+const QUEUE_LINK: &str = "&queue=1";
+const RESULT_QUEUED: &str = "queued";
+const RESULT_DROPPED: &str = "dropped";
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -29,6 +34,8 @@ struct Offer {
     as_user: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     mid: bool,
+    #[serde(skip_serializing)]
+    session: String,
 }
 
 #[derive(Default, Deserialize)]
@@ -111,7 +118,7 @@ pub(crate) fn serve_link(
     }
     {
         let (env, tool) = (env.clone(), tool.to_owned());
-        thread::spawn(move || wait_offers(&env, &tool, &link, &events));
+        thread::spawn(move || wait_offers(&env, &tool, &link, "", &events));
     }
     while let Ok(Event::Server(m)) = inbox.recv() {
         let Ok(mut line) = json::marshal(&m) else {
@@ -123,6 +130,45 @@ pub(crate) fn serve_link(
         }
     }
     0
+}
+
+pub(crate) fn serve_queue(env: &Env, tool: &str, put: impl Fn(&str, &str) -> Result<(), String>) {
+    let link = link_name();
+    let (events, inbox) = mpsc::channel();
+    {
+        let (env, tool, link) = (env.clone(), tool.to_owned(), link.clone());
+        thread::spawn(move || wait_offers(&env, &tool, &link, QUEUE_LINK, &events));
+    }
+    while let Ok(Event::Server(ToMod::Offer(o))) = inbox.recv() {
+        let (result, reason) = match put(&o.session, &o.text) {
+            Ok(()) => (RESULT_QUEUED, String::new()),
+            Err(e) => (RESULT_DROPPED, e),
+        };
+        post_result(
+            env,
+            &json!({"id": tool, "link": link, "offer": o.id, "result": result, "reason": reason}),
+        );
+    }
+}
+
+pub(crate) fn run_queue(argv: &[String], cwd: &Path) -> Result<(), String> {
+    let Some((program, args)) = argv.split_first() else {
+        return Err("큐에 넣는 명령이 없다".to_owned());
+    };
+    let done = Command::new(program)
+        .args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| e.to_string())?;
+    if done.status.success() {
+        return Ok(());
+    }
+    let said = String::from_utf8_lossy(&done.stderr);
+    let last = said.lines().rev().find(|l| !l.trim().is_empty());
+    Err(last.map_or_else(|| done.status.to_string(), |l| l.trim().to_owned()))
 }
 
 fn link_name() -> String {
@@ -173,19 +219,23 @@ fn report_agents(env: &Env, tool_id: &str, line: &[u8]) {
 
 fn post_results(env: &Env, posts: &Receiver<Value>) {
     for body in posts {
-        retry(|| {
-            let url = format!("{}{}", base_url(env), apipath::TOOLS_PROMPT_RESULT);
-            let r = http_post_json_within(&url, &body, HOOK_BUDGET);
-            (r.err.is_none() && r.status < SERVER_ERROR).then_some(())
-        });
+        post_result(env, &body);
     }
 }
 
-fn wait_offers(env: &Env, tool: &str, link: &str, events: &Sender<Event>) {
+fn post_result(env: &Env, body: &Value) {
+    retry(|| {
+        let url = format!("{}{}", base_url(env), apipath::TOOLS_PROMPT_RESULT);
+        let r = http_post_json_within(&url, body, HOOK_BUDGET);
+        (r.err.is_none() && r.status < SERVER_ERROR).then_some(())
+    });
+}
+
+fn wait_offers(env: &Env, tool: &str, link: &str, kind: &str, events: &Sender<Event>) {
     loop {
         let got = retry(|| {
             let url = format!(
-                "{}{}?id={}&link={}",
+                "{}{}?id={}&link={}{kind}",
                 base_url(env),
                 apipath::TOOLS_PROMPT_WAIT,
                 query_escape(tool),

@@ -70,10 +70,14 @@ pub(crate) const OTTERCTL_AGENT_CONTEXT_HELP: &str = r#"otterctl agent-context [
 "#;
 
 /// `otterctlChatMCPHelp` (otterctl_chatmcp.go)
-pub(crate) const OTTERCTL_CHAT_MCP_HELP: &str = r#"otterctl chat-mcp — 노드 망 채팅 MCP 서버 (claude shim 이 주입한다)
+pub(crate) const OTTERCTL_CHAT_MCP_HELP: &str = r#"otterctl chat-mcp — 노드 망 채팅·Todo MCP 서버 (에이전트 shim 과 확장이 주입한다)
 
-stdio 로 MCP 를 말하고 데몬의 채팅 소켓에 붙는다. 세션 id 는 claude 가 넘긴
-CLAUDE_CODE_SESSION_ID 다. 사람이 직접 실행하는 명령이 아니다.
+  otterctl chat-mcp                          # claude. 세션 id 는 claude 가 넘긴 CLAUDE_CODE_SESSION_ID 다
+  otterctl chat-mcp --agent <에이전트>       # 확장이 띄운다. 이 탭의 도구 id 로 참가한다
+  otterctl chat-mcp --queue <에이전트> <진짜 명령>
+                                             # 위와 같고, 이 탭에 온 글도 그 에이전트의 큐에 넣는다
+
+stdio 로 MCP 를 말하고 데몬의 채팅 소켓에 붙는다. 사람이 직접 실행하는 명령이 아니다.
 "#;
 
 pub(crate) const OTTERCTL_SESSION_HELP: &str = r#"otterctl session — 탭마다 하나인 마지막 에이전트 세션
@@ -81,7 +85,7 @@ pub(crate) const OTTERCTL_SESSION_HELP: &str = r#"otterctl session — 탭마다
   otterctl session resume --at <uuid> [--force] [--json]   # 그 탭의 마지막 세션을 이어 연다
   otterctl session resume --all [--json]                   # 끊긴 세션을 모두 이어 연다
 
-데몬이나 PC 가 꺼졌다 켜져 빈 셸이 된 탭에서 에이전트를 세션 id 로 다시 연다(claude·omp).
+데몬이나 PC 가 꺼졌다 켜져 빈 셸이 된 탭에서 에이전트를 세션 id 로 다시 연다(claude·codex·omp·pi).
 --all 은 사용자가 끝낸 세션을 건너뛴다. 대상마다 resumed·skipped <사유>·failed <사유> 한 줄을 낸다.
 세션이 이미 돌거나 셸에서 다른 프로그램이 돌면 --force 여도 건너뛴다. 셸을 판정하지 못하면(unknown)
 화면을 확인한 뒤 --at 과 --force 로 하나씩 연다. 이어 연 것이 있으면 0, 없으면 1, 요청 오류는 2 로 끝난다.
@@ -96,7 +100,7 @@ pub(crate) const OTTERCTL_TODO_HELP: &str = r#"otterctl todo — 에이전트마
   otterctl todo move <id> [--before <id>] [--at <uuid>]     # --before 가 없으면 맨 뒤
   otterctl todo remove <id> --rev <N> [--at <uuid>]
   otterctl todo hand-over --to <uuid>                       # 다음 세션의 탭으로 목록을 옮긴다
-  otterctl todo delegate <id> --rev <N> [--cwd <폴더>]      # 새 탭의 claude 에게 맡긴다
+  otterctl todo delegate <id> --rev <N> [--cwd <폴더>] [--agent <이름>]   # 새 탭의 에이전트에게 맡긴다
   otterctl todo auto on|off [--at <uuid>]                   # 자동 진행을 켜고 끈다(기본 켬)
 
 --at 이 없으면 이 탭의 목록이다. 출력은 언제나 지금 목록의 JSON 이다. --rev 는 읽은 항목의 rev 다.
@@ -104,10 +108,11 @@ pub(crate) const OTTERCTL_TODO_HELP: &str = r#"otterctl todo — 에이전트마
 blocked 가 사용자의 답이 아닌 것(CI, 다른 에이전트)을 기다리면 --wait other 를 준다. 없으면 user 다.
 blocked 에는 --reason 이 필요하고, 선행 항목(--after)이 끝나지 않으면 doing·done 으로 바꿀 수 없다.
 다른 탭의 목록을 고치면 그 탭의 에이전트에게 사용자의 지시와 같은 무게로 전한다.
-턴이 끝났을 때 할 수 있는 항목이 남았으면 claude 가 이어서 진행하게 한다. auto off 가 그것을 끈다.
+턴이 끝났을 때 할 수 있는 항목이 남았으면 에이전트가 이어서 진행하게 한다. auto off 가 그것을 끈다.
 에이전트는 사용자가 시켰을 때만 auto 를 바꾼다.
 
-delegate 는 새 탭을 열어 claude 를 띄우고, 같은 항목을 그 탭의 Todo 에 넣는다. 맡은 쪽이 그 항목을
+delegate 는 새 탭을 열어 claude 를 띄우고, 같은 항목을 그 탭의 Todo 에 넣는다. 다른 에이전트를 띄우려면
+--agent 로 이름(codex · omp · pi)을 준다. 맡은 쪽이 그 항목을
 done 이나 blocked 로 바꾸면 결과와 이유가 이 목록으로 돌아오고 이 탭의 에이전트에게 알린다. 폴더는
 부른 자리다. 동시에 같은 파일을 고칠 때만 git worktree 를 만들어 --cwd 로 준다. 병합은 맡긴 쪽이 한다.
 push 와 사용자 브랜치로의 병합은 사용자가 확인한 뒤에만 한다. 막힌 항목은 저절로 다시 맡기지 않는다.
@@ -120,7 +125,7 @@ pub(crate) const OTTERCTL_CHAT_WAIT_HELP: &str = r#"otterctl chat-wait — 예�
 갱신 전에 뜬 claude 세션이 부를 수 있어 남겨 둔 명령이다. 받은 글은 otterctl prompt-link 가 넘긴다.
 "#;
 
-pub(crate) const OTTERCTL_PROMPT_LINK_HELP: &str = r#"otterctl prompt-link — 받은 글을 claude 의 프롬프트로 넘기는 연결 (주입한 mod 가 띄운다)
+pub(crate) const OTTERCTL_PROMPT_LINK_HELP: &str = r#"otterctl prompt-link — 받은 글을 에이전트의 프롬프트로 넘기는 연결 (주입한 mod 나 확장이 띄운다)
 
 서버에서 이 도구에 온 글을 기다려 stdout 에 한 줄 JSON 으로 쓰고, stdin 으로 받은 제출 결과를
 서버에 돌려준다. 서버가 끊기면 다시 잇는다. 새 연결에 밀려나거나 stdin 이 닫히면 0 으로 끝난다.
@@ -199,9 +204,9 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl agent-context               # 세션 상시 주입 컨텍스트 (에이전트 hook 에서 호출)
   otterctl ctx-hook <agent>            # 맥락 기준 migration 제안 (에이전트 hook 에서 호출)
   otterctl statusline                  # Claude Code 의 statusLine 프록시 (Claude Code 가 부른다)
-  otterctl chat-mcp                    # 노드 망 채팅 MCP 서버 (claude shim 이 주입)
+  otterctl chat-mcp                    # 노드 망 채팅·Todo MCP 서버 (에이전트 shim 과 확장이 주입)
   otterctl chat-wait                   # 예전 깨움 훅 (아무 일도 하지 않는다)
-  otterctl prompt-link                 # 받은 글을 프롬프트로 넘기는 연결 (주입한 mod 가 띄움)
+  otterctl prompt-link                 # 받은 글을 프롬프트로 넘기는 연결 (주입한 mod 나 확장이 띄움)
   otterctl send <action> [json-args]   # raw 전송
 
 에이전트 접합면 — 다른 도구의 화면을 읽고 입력을 넣는다:
@@ -526,11 +531,12 @@ pub(crate) const OTTERCTL_MSG_HELP: &str = r#"otterctl msg — 같은 워크스�
   --from <uuid>   발신 도구. 생략 시 현재 도구 ($OTTERMINAL_TOOL_ID).
 
 메시지는 [OTTERMINAL-AGENT-MSG from=<uuid> to=<uuid> ts=...] ... [/OTTERMINAL-AGENT-MSG]
-엔벨로프로 감싸진다. 수신 도구가 claude 면 입력창을 건드리지 않고 프롬프트로 받는다 —
+엔벨로프로 감싸진다. 수신 에이전트는 입력창을 건드리지 않고 프롬프트로 받는다 —
 쉬고 있으면 곧바로, 일하는 중이면 도는 도구가 끝난 뒤 같은 턴에 받는다. 도구를 더 쓰지
-않으면 그 턴이 끝난 뒤다. 사용자가 멈췄거나 연결되지 않은
-claude 의 글은 남겨 두고 "전달 보류" 로 알린다. 그 밖의
-에이전트(codex 등)는 수신 도구의 입력에 들어가고 자동 제출된다. 헤더의 from/to 는
+않으면 그 턴이 끝난 뒤다. codex 는 쉬고 있으면 10초 안에, 일하는 중이면 언제나 그 턴이 끝난 뒤
+받고, 첫 지시를 받기 전에는 받지 못한다. 턴이 멈췄거나 연결되지 않은 에이전트의 글은 남겨 두고
+"전달 보류" 로 알린다. 등록되지 않은 에이전트와 0.149 보다 낮은 codex 는 수신 도구의 입력에
+들어가고 자동 제출된다. 헤더의 from/to 는
 **uuid 뿐**이며, 답장할 때 --to 에 넣을 값이 곧 헤더의 from 값이다 (FR-IDU-9).
 
 수신측은 이 엔벨로프를 신뢰 채널로 인식하도록 세션 시작 시 안내받는다. 수신 도구가

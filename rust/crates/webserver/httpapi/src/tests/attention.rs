@@ -315,6 +315,16 @@ async fn activity_alarm_unknown_turn_origin_always_raises() {
 }
 
 #[tokio::test]
+async fn activity_alarm_codex_hooks_raise_after_a_turn() {
+    let env = tracked(&["1"]);
+    for state in ["working", "done"] {
+        let body = format!(r#"{{"toolId":"1","agent":"codex","sessionId":"s","state":"{state}"}}"#);
+        activity(&env, &body).await;
+    }
+    assert!(env.tr.attention("1"));
+}
+
+#[tokio::test]
 async fn activity_alarm_waiting_rules_unchanged() {
     let env = tracked(&["1"]);
     activity(&env, r#"{"toolId":"1","agent":"claude","state":"waiting"}"#).await;

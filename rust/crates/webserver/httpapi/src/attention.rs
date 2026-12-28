@@ -487,8 +487,14 @@ impl Server {
             self.report_subagent_activity(req);
             return None;
         }
-        if req.agent == agentadapter::CLAUDE_ID && req.state != activity::ENDED {
-            self.inbox.mark_claude(&req.tool_id);
+        self.watch_turn(req);
+        let is_linker =
+            req.state != activity::ENDED && agentadapter::takes_link(&req.agent, &req.session_id);
+        if is_linker {
+            self.inbox.mark_by_link(&req.tool_id);
+        }
+        if is_linker && req.state == activity::WORKING {
+            self.inbox.saw_prompt(&req.tool_id, &req.detail);
         }
         let turn = req.turn_fields();
         self.report_activity(
@@ -496,7 +502,7 @@ impl Server {
             &req.state,
             &req.tool,
             &req.detail,
-            agentrec::agent_reports_turn_start(&req.agent),
+            agentrec::agent_reports_turn_start(&req.agent, &req.session_id),
             &TurnNote {
                 prompt_id: &turn.prompt_id,
                 source: &turn.source,
@@ -504,6 +510,10 @@ impl Server {
                 failed: turn.failed,
             },
         );
+        if is_linker {
+            self.inbox
+                .saw_session(&req.tool_id, &req.session_id, &req.state);
+        }
         if req.state == activity::ENDED && !req.gone {
             self.watch_agent(&req.tool_id);
             self.watch_session_exit(&req.tool_id);
@@ -527,6 +537,9 @@ impl Server {
         let may_go_on = state == activity::DONE && !note.failed && !self.subagents_running(tool_id);
         let heard = self.inbox.on_activity(tool_id, state, note, may_go_on);
         self.tell_deferred(tool_id, heard.late);
+        for chat in heard.unanswered {
+            self.tell_unanswered(tool_id, chat);
+        }
         if matches!(state, activity::DONE | activity::IDLE) {
             self.paste_todo(tool_id);
         }

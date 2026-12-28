@@ -97,7 +97,7 @@ fn online(id: &str, name: &str, node: &str, human: bool) -> ChatOnline {
 }
 
 fn keyboard_texts(v: &Value) -> Vec<String> {
-    v["reply_markup"]["keyboard"]
+    v["reply_markup"]["inline_keyboard"]
         .as_array()
         .into_iter()
         .flatten()
@@ -126,7 +126,7 @@ async fn topics_off_keeps_alarm_only_reply() {
     assert!(s.get("reply_markup").is_none(), "{s}");
 }
 
-/// V-CTU-21: 토픽이 켜져 있으면 일반 글에 늘 보이는 키보드를 단다.
+/// V-CTU-21: 토픽이 켜져 있으면 일반 글에 답하는 글에 단추를 붙인다.
 #[tokio::test]
 async fn general_message_gets_menu_keyboard() {
     let r = ready(true).await;
@@ -134,7 +134,35 @@ async fn general_message_gets_menu_keyboard() {
     let s = r.last_send();
     assert_eq!(s["text"], KO.menu_text);
     assert_eq!(keyboard_texts(&s), vec![KO.menu_create, KO.menu_who]);
-    assert_eq!(s["reply_markup"]["is_persistent"], true);
+    assert!(s["reply_markup"].get("keyboard").is_none(), "{s}");
+}
+
+#[tokio::test]
+async fn menu_buttons_act_like_their_names() {
+    let r = ready(true).await;
+    r.set_online(vec![online(AGENT, "빌드", "mac", false)]);
+    r.say("안녕").await;
+    let data = inline_data(&r.last_send());
+    r.press(&data[0]).await;
+    assert_eq!(r.last_send()["text"], KO.ask_name);
+    assert_eq!(r.last_answer(), KO.menu_create);
+    r.press(&data[1]).await;
+    assert_eq!(
+        r.last_send()["reply_markup"]["inline_keyboard"][0][0]["text"],
+        "빌드"
+    );
+    assert_eq!(r.last_answer(), KO.menu_who);
+    r.say("배포").await;
+    assert_eq!(r.last_send()["text"], KO.menu_text);
+    assert!(r.host.creates.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn menu_buttons_do_nothing_when_topics_are_off() {
+    let r = ready(false).await;
+    r.press("menu:who").await;
+    assert_eq!(r.last_answer(), KO.unsupported_button);
+    assert!(r.calls().iter().all(|c| c.method != "sendMessage"));
 }
 
 /// V-CTU-22: 이름 → 목적 → 만들기. 답하고 맞추기를 넣는다.

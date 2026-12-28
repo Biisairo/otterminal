@@ -7,6 +7,7 @@ use std::path::Path;
 
 use otter_gocompat::filepath;
 use otter_gocompat::json;
+use otter_shared_agentadapter::{LaunchCtx, LaunchPlanFn};
 use otter_shared_chatwire as chatwire;
 use otter_shared_otterenv as otterenv;
 use serde::Deserialize;
@@ -15,7 +16,9 @@ use serde_json::{Map, Value, json};
 use crate::RunFn;
 use crate::budgets::{SHIM_BUDGET, SHIM_CHAT_DIAL_WAIT};
 use crate::ctx::{Ctx, Env, errf};
-use crate::http::{base_url, http_json_within, self_tool_id};
+use crate::http::{base_url, http_json_within, self_tool_id, user_home_dir};
+
+mod version;
 
 pub(crate) const CLAUDE_CONFIG_DIR_ENV: &str = "CLAUDE_CONFIG_DIR";
 /// 주입하는 MCP 서버 이름이다. 도구는 `mcp__otterminal__chat_*` 로 보인다.
@@ -34,7 +37,7 @@ const PATH_FOLD_CASE: bool = true;
 const PATH_FOLD_CASE: bool = false;
 
 /// 등록부가 shim 으로 선언한 명령 이름의 진입점이다. 계정 지정(CLAUDE_CONFIG_DIR)은 Claude Code 의
-/// 규약이다 — shim 을 선언한 에이전트는 claude 하나다.
+/// 규약이다 — 실행 계획(`launch_plan`)을 선언한 에이전트에는 쓰지 않는다.
 ///
 /// `RunFn` 은 함수 포인터라 명령 이름을 붙잡지 못한다. 등록부 순서의 자리마다 진입점을 하나씩
 /// 두고, 자리 번호로 이름을 다시 읽는다 (Go 판은 클로저로 이름을 붙잡았다).
@@ -65,6 +68,10 @@ pub(crate) fn run_agent_shim(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -> i
         errf!(ctx, "{cmd} 를 찾을 수 없습니다\n");
         return 127;
     }
+    let adapter = otter_shared_agentadapter::by_command(cmd);
+    if let Some(plan) = adapter.and_then(|a| a.launch_plan) {
+        return run_planned(ctx, plan, &home, &real, args);
+    }
     let mut argv = vec![real.clone()];
     argv.extend(shim_hook_args(cmd, &home));
     let mut environ = env.environ();
@@ -89,10 +96,40 @@ pub(crate) fn run_agent_shim(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -> i
             environ.push(format!("{CLAUDE_CONFIG_DIR_ENV}={dir}"));
         }
     }
-    match &env.shim_exec {
-        Some(f) => f(&real, &argv, &environ),
-        None => exec_shim(ctx, &real, &argv, &environ),
+    exec_with(ctx, &real, &argv, &environ)
+}
+
+fn exec_with(ctx: &mut Ctx<'_>, real: &str, argv: &[String], environ: &[String]) -> i32 {
+    match &ctx.env.shim_exec {
+        Some(f) => f(real, argv, environ),
+        None => exec_shim(ctx, real, argv, environ),
     }
+}
+
+fn run_planned(
+    ctx: &mut Ctx<'_>,
+    plan: LaunchPlanFn,
+    home: &str,
+    real: &str,
+    args: &[String],
+) -> i32 {
+    let env = ctx.env;
+    let mut argv = vec![real.to_owned()];
+    let mut environ = env.environ();
+    if !home.is_empty() {
+        let planned = plan(&LaunchCtx {
+            home: Path::new(home),
+            real: Path::new(real),
+            user_home: Path::new(&user_home_dir(env)),
+            args,
+            env: &|key| env.get(key),
+            version: &|| version::installed(Path::new(home), Path::new(real)),
+        });
+        argv.extend(planned.args);
+        environ.extend(planned.env.iter().map(|(k, v)| format!("{k}={v}")));
+    }
+    argv.extend(args.iter().cloned());
+    exec_with(ctx, real, &argv, &environ)
 }
 
 fn bin_of(home: &str) -> String {
@@ -170,7 +207,7 @@ fn shim_chat_args(home: &str, tool: &str) -> Vec<String> {
 
 /// 주입 메모리(agent-memory/CLAUDE.md)의 내용이다. 없거나 읽지 못하면 빈 값이다 — 그때는 주입
 /// 없이 claude 를 띄운다 (FR-AMI-4).
-fn shim_memory_prompt(home: &str) -> String {
+pub(crate) fn shim_memory_prompt(home: &str) -> String {
     if home.is_empty() {
         return String::new();
     }

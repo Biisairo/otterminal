@@ -110,6 +110,9 @@ impl Server {
             {
                 let heard = self.inbox.on_activity(id, &a.state, &i.note(), false);
                 self.tell_deferred(id, heard.late);
+                for chat in heard.unanswered {
+                    self.tell_unanswered(id, chat);
+                }
             }
         }
         if let Some(t) = &self.deps.attn_tracker {

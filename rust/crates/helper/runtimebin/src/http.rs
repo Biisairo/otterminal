@@ -102,7 +102,7 @@ pub(crate) fn helper_home(env: &Env) -> String {
 }
 
 /// Go `os.UserHomeDir` — 비어 있으면 실패다.
-fn user_home_dir(env: &Env) -> String {
+pub(crate) fn user_home_dir(env: &Env) -> String {
     if cfg!(windows) {
         env.get("USERPROFILE")
     } else {

@@ -398,6 +398,7 @@ async fn telegram_wire_forwards_main_reports() {
     let input = RawMessage(br#"{"command":"ls"}"#.to_vec());
     let got = e.srv.apply_activity_report(&ActivityReport {
         tool_id: "p1".into(),
+        agent: "codex".into(),
         state: "waiting".into(),
         tool: "Bash".into(),
         detail: "ls".into(),
@@ -414,6 +415,7 @@ async fn telegram_wire_forwards_main_reports() {
         evs,
         vec![telegram::Event {
             tool_id: "p1".into(),
+            agent: "codex".into(),
             hook: "PermissionRequest".into(),
             tool: "Bash".into(),
             detail: "ls".into(),

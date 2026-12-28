@@ -954,6 +954,7 @@ I18N.register('en', {
   'tip.edge_invite_accept': 'Make an edge with this node',
   'tip.edge_invite_reject': 'Discard this invite',
   'tip.limit_statusline': 'Rate limits reported by the Claude Code statusLine',
+  'tip.limit_agent': 'Rate limits reported by {agent}',
   'tip.chat_new_group': 'Create a group chat',
   'tip.chat_room_more': 'More actions for this room',
   'tip.chat_room_actions': 'Room actions',

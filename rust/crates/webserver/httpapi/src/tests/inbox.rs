@@ -359,6 +359,55 @@ async fn claude_seen_only_as_foreground_is_not_pasted() {
     assert_eq!(spawn_wait(&env).await.unwrap().len(), 1);
 }
 
+const EXTENSION_AGENTS: [&str; 2] = ["omp", "pi"];
+
+async fn report_as(env: &Env, agent: &str, state: &str, extra: &str) {
+    let r = post(
+        &env.srv,
+        "/api/tools/activity/set",
+        &format!(r#"{{"toolId":"p1","state":"{state}","agent":"{agent}"{extra}}}"#),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+}
+
+#[tokio::test]
+async fn extension_agents_hold_without_a_link_and_never_touch_the_input() {
+    for agent in EXTENSION_AGENTS {
+        let env = env();
+        env.io.set_foreground("p1", "node");
+        report_as(&env, agent, "idle", "").await;
+        assert_eq!(send(&env, "하나").await["delivery"], "held", "{agent}");
+        report_as(&env, agent, "working", "").await;
+        report_as(&env, agent, "done", "").await;
+        assert_eq!(pastes(&env), 0, "{agent}");
+        assert_eq!(spawn_wait(&env).await.unwrap().len(), 1, "{agent}");
+    }
+}
+
+#[tokio::test]
+async fn extension_agents_seen_only_as_foreground_are_not_pasted() {
+    for agent in EXTENSION_AGENTS {
+        let env = env();
+        env.io.set_foreground("p1", agent);
+        assert_eq!(send(&env, "하나").await["delivery"], "held", "{agent}");
+        assert_eq!(pastes(&env), 0, "{agent}");
+    }
+}
+
+#[tokio::test]
+async fn interrupted_extension_agents_take_the_message_at_once() {
+    for agent in EXTENSION_AGENTS {
+        let env = env();
+        let w = spawn_wait(&env);
+        assert!(pending(&w).await);
+        report_as(&env, agent, "working", "").await;
+        report_as(&env, agent, "idle", r#","interruptSource":"other""#).await;
+        assert_eq!(send(&env, "하나").await["delivery"], "queued", "{agent}");
+        assert_eq!(w.await.unwrap().len(), 1, "{agent}");
+    }
+}
+
 #[tokio::test]
 async fn session_end_keeps_messages_for_the_next_session() {
     let env = env();

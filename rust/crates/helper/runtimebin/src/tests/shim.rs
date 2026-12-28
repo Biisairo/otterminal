@@ -478,6 +478,10 @@ fn claude_shim_no_chat_without_tool() {
 // ---- ctx-hook 의 안 읽은 글 줄 (FR-PCH-60) ----
 
 fn chat_hook_run(verdict: &str, total: i64) -> String {
+    chat_hook_run_as("claude", "s-1", verdict, total)
+}
+
+fn chat_hook_run_as(agent: &str, key: &str, verdict: &str, total: i64) -> String {
     let home = short_dir();
     let ln = listen_at(home.path());
     let asked = thread::spawn(move || {
@@ -499,15 +503,23 @@ fn chat_hook_run(verdict: &str, total: i64) -> String {
     let (rc, out, _) = run_with(
         &env,
         run_otterctl_ctx_hook,
-        &["claude"],
+        &[agent],
         br#"{"hook_event_name":"PostToolUse","session_id":"s-1"}"#,
     );
     assert_eq!(rc, 0);
     assert_eq!(
         asked.join().unwrap(),
-        "{\"t\":\"unread\",\"session\":\"s-1\"}\n"
+        format!("{{\"t\":\"unread\",\"session\":\"{key}\"}}\n")
     );
     out
+}
+
+#[test]
+fn ctx_hook_asks_unread_by_the_key_the_agents_chat_uses() {
+    for agent in ["codex", "omp", "pi"] {
+        let out = chat_hook_run_as(agent, "self-tool", r#"{"verdict":"none"}"#, 1);
+        assert!(out.contains("읽지 않은 글 1건"), "{agent}: {out}");
+    }
 }
 
 #[test]

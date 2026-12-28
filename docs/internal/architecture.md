@@ -129,7 +129,7 @@ rust/                    # Cargo 워크스페이스 — crate 하나가 디렉�
       agentrec/          #   ①②③ — 에이전트 보고의 해석·기록 값의 모양·보고 소켓 경로 (AGENT_RECORD_DAEMON_SRS §3.2a)
       agentadapter/      #   ①③  — 에이전트별 선언 테이블 (기동·탐지·주입·훅 파서·종료)
       handover/          #   ③④  — 데몬 교체(세션 유지 재시작)의 와이어 — 교체 요청·사유 코드·인계 판 (DAEMON_SESSION_KEEP_SRS)
-      statusline/        #   ①③  — statusLine 입력의 허용 목록 한 벌 (otterctl statusline 이 채우고 서버가 같은 타입으로 받는다)
+      statusline/        #   ①③  — statusLine 입력의 허용 목록 한 벌 (otterctl statusline 과 agentadapter 가 채우고 서버가 같은 타입으로 받는다)
       runwait/           #   ①③  — 활동 대기 종단이 요청을 붙잡는 상한 (서버와 otterctl 이 같은 수를 읽는다, M8 D-A-1·24)
       pollwait/          #   ①③④ — "조건이 설 때까지 묻는" 대기 한 벌 (요청 경로·데몬 소켓·start/stop, M8 D-A-15)
       cadence/           #   ②③④ — 남는 주기 등록부: 깨어나는 간격 상수와 그 이유 한 벌 (PERF M4 설계 §3)
@@ -584,8 +584,8 @@ PID 부모 체인 해석이 우선이고 `OTTERMINAL_TOOL_ID` 는 daemon 모드 
 컨텍스트 창·이벤트 선언(`Signals`)이 어댑터의 것이고,
 소비자(`otterctl activity`·`otterctl todo`·`runtime/install`·서버의 주의·상태 종단)는 에이전트 이름을 모른다 (FR-U-1·2).
 
-어댑터는 셋이고 한 구조체에 든다 (FR-U-2, P4 판정) — `claude.rs` · `codex.rs` ·
-`omp.rs`. 에이전트 GUI 와 그것이 쓰던 프로토콜 표면(Go 기준선(main)의 `Proto`·`ParseHistory`·`fakeagent`)은
+어댑터는 넷이고 한 구조체에 든다 (FR-U-2, P4 판정) — `claude.rs` · `codex.rs` ·
+`omp.rs` · `pi.rs`. omp 와 pi 는 확장 하나(`ext.rs`, `assets/agent-ext.mjs`)를 함께 쓴다. 에이전트 GUI 와 그것이 쓰던 프로토콜 표면(Go 기준선(main)의 `Proto`·`ParseHistory`·`fakeagent`)은
 모두 지워졌다 (`AGENT_GUI_REMOVAL_SRS` §6). 에이전트는 늘 터미널 탭의 셸에서 뜬다.
 
 ## 프로세스 경계 — 누가 무엇을 소유하는가
@@ -635,30 +635,38 @@ flowchart LR
 `switch agent` 에 박혀 있었고, 기동 커맨드·정책 주입 방식·종료 지시는 **코드에 아예
 없이 스킬 산문에만** 있었다 — 산문이 코드와 갈라져도 아무도 몰랐다.
 
-필드는 `id` / `detectCmd` / `launch` / `modelFlag` / `promptInjection` /
-`policyInjection` / `hookParse` / `readiness` / `exitCommand` 다. **정책은 담지
-않는다** — "무엇을 왜 어떤 순서로"는 스킬의 몫이고, 레지스트리는 "이 에이전트를
-어떻게 띄우고 어떻게 상태를 읽는가"만 답한다.
+필드는 이렇게 나뉜다.
+
+| 묶음 | 필드 | 답하는 것 |
+|---|---|---|
+| 기동 | `id` · `detect_cmd` · `launch` · `resume` · `session_pids` | 무엇으로 띄우고, 어떻게 이어 열고, 도는 세션을 아는가 |
+| 주입 | `policy_injection` · `install_assets` · `launch_plan` · `handoff` | 디스크에 놓을 파일과 shim 이 붙일 인자·환경 변수 |
+| 관측 | `hook_parse` · `signals` · `usage` · `ask_tool` · `reply_line` · `unreported_end` | 상태, 사용률, 질문, 마지막 응답, 훅 없이 끝난 턴을 어떻게 읽는가 |
+| 전달 | `prompt_link` · `queue` · `chat_by_tool` | 글을 연결로 받는가, 큐로 받는가, 채팅에 무엇으로 참가하는가 |
+
+**정책은 담지 않는다** — "무엇을 왜 어떤 순서로"는 주입하는 메모리와 명령의 몫이고, 레지스트리는 "이
+에이전트를 어떻게 띄우고 어떻게 상태를 읽고 어떻게 글을 건네는가"만 답한다.
 
 알 수 없는 에이전트 id 는 **명확한 오류**다. 기본 에이전트로 조용히 폴백하지 않는다.
 예외는 `otterctl activity <agent>` 하나 — 에이전트 훅으로 도므로 비0 종료가 사용자의
 도구 호출을 막는다. 그 경로만 stderr 로 말하고 rc=0 을 지키며, 기록에 들어가는
 통로는 rc=2 / 400 으로 거부한다.
 
-**검증 대상은 Claude Code 다.** codex 선언은 유지하되 best-effort 이며, 확인하지
-못한 값(모델 플래그·종료 지시·위치 인자 프롬프트)은 추측해 채우지 않고 비워 둔다 —
-틀린 플래그는 기동 자체를 깨뜨려 없는 것보다 나쁘다. codex 의 표준 notify 는
-`agent-turn-complete` 하나뿐이라 준비완료를 훅으로 알 수 없고(`readiness.hooks=false`),
-출력 3초 정적 폴백으로 판정된다.
+> 개정 (2026-12-28, `AGENT_PARITY_SRS`) — 이전: 어댑터는 셋이고 codex 는 best-effort 이며, 주입은 셸 함수가 했다 / 새: 넷이고 모두 claude 와 같은 기능을 목표로 하며, 주입은 shim 이 한다 / 이유: 사용자 지시
 
-정책 주입은 **세션 스코프**다. 실제 주입기는 `rust/crates/shared/runtime` 의 셸 래퍼이고,
-그 래퍼가 레지스트리 선언과 어긋나지 않는지는 `rust/crates/shared/runtime` 의 대조 테스트가
-지킨다 — 이 대조가 없으면 선언은 아무도 읽지 않는 산문으로 되돌아간다.
+| 에이전트 | 주입 | 글을 받는 길 |
+|---|---|---|
+| claude | hooks settings 와 플러그인·mod, MCP | mod 가 띄운 `otterctl prompt-link` |
+| codex 0.149.0 이상 | `-c` 로 훅·신뢰 해시·MCP, 겹친 `CODEX_HOME`(`codex_home.rs`) | 주입한 MCP 서버(`otterctl chat-mcp --queue`)가 `codex queue` 를 부른다 |
+| 그보다 낮은 codex | `-c notify=…` | 입력창에 붙여 넣는다 |
+| omp · pi | `-e` 로 확장 하나(`assets/agent-ext.mjs`) | 확장이 띄운 `otterctl prompt-link` |
 
-`readiness.screenPatterns` 는 준비완료 판정 사다리 2단계의 자리지만 **소비자가
-없다.** 의도적 보류다 — 화면 패턴은 사용자가 하단 스테이터스라인 하나만 붙여도
-깨지며, 그것은 옛 team 스킬(지금은 지워졌다)에서 `╭─`·`Thinking...` fingerprint 를 없앤 이유와 같은
-취약성이다.
+주입은 **세션 스코프**다. 탭의 `PATH` 맨 앞에 있는 shim(`rust/crates/helper/runtimebin/src/shim.rs`)이
+`launch_plan` 이 낸 인자와 환경 변수를 붙이고 진짜 명령을 실행한다. claude 는 `launch_plan` 이 없고 계정
+지정을 함께 다루는 앞의 길을 쓴다. 사용자의 `~/.claude`·`~/.codex`·`~/.omp`·`~/.pi` 는 고치지 않는다.
+
+확인하지 못한 값은 추측해 채우지 않고 비워 둔다. 에이전트가 내지 않는 신호를 화면 글자로 짐작하지도 않는다.
+화면 패턴은 사용자가 하단 스테이터스라인 하나만 붙여도 깨진다.
 
 ## 사용자 worktree (`rust/crates/webserver/domain/worktree`)
 

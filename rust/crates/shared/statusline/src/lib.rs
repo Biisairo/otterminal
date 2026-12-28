@@ -179,6 +179,18 @@ impl CurrentUsage {
 }
 
 impl ContextWindow {
+    pub fn of_tokens(tokens: f64, window: f64) -> Option<Self> {
+        (tokens >= 0.0 && window > 0.0).then(|| Self {
+            window_tokens: Some(window),
+            used_pct: Some((tokens / window * 100.0).min(100.0)),
+            current_usage: Some(CurrentUsage {
+                input_tokens: Some(tokens),
+                ..CurrentUsage::default()
+            }),
+            ..Self::default()
+        })
+    }
+
     fn fill(m: &Obj) -> Option<Self> {
         some_if(Self {
             total_input_tokens: num_at(m, "total_input_tokens"),

@@ -27,6 +27,7 @@ use crate::subagents::{CardSubagent, SubagentActivityStore, SubagentStore, card_
 pub(crate) type ToolUsage = agentrec::Usage;
 
 const CONTEXT_SOURCE_STATUS_LINE: &str = "statusline";
+const CONTEXT_SOURCE_HOOK: &str = "hook";
 
 /// resetsAt 이 이보다 크면 밀리초로 본다 (R-4).
 const RESETS_AT_MILLIS_FLOOR: f64 = 1e12;
@@ -363,10 +364,7 @@ impl Server {
         self.mark_state_topics(crate::state_topics::T_ACTIVITY);
         let tool_id = &body.tool_id;
         let now = OffsetDateTime::now_utc();
-        let u = ToolUsage {
-            usage: body.usage.clone(),
-            observed_at: unix_milli(now),
-        };
+        let u = body.record(unix_milli(now));
         self.agents.usage.put(tool_id, u.clone());
         self.put_record(toolipc::RECORD_USAGE, tool_id, Some(&u));
         // FR-ASV-20: 계정 한도의 임자는 statusLine 을 보고하는 에이전트다. FR-CAC-78: 계정을 실은
@@ -377,9 +375,7 @@ impl Server {
             ca.sl.put(acc, u.usage.rate_limits.as_ref(), now);
             // 계정 목록이 statusLine 의 사용량을 싣는다 — 바뀌었으면 `claude.accounts` 가 낸다 (C2b).
             self.claude_accounts_changed();
-        } else if let (Some(agent), Some(limits)) =
-            (otter_shared_agentadapter::status_line_reporter(), limits)
-        {
+        } else if let (Some(agent), Some(limits)) = (body.limits_owner(), limits) {
             self.agents.rate_limits.put(agent, limits, now);
             let recs = self.agents.rate_limits.records();
             self.put_record(toolipc::RECORD_LIMITS, "", Some(&recs));
@@ -394,8 +390,13 @@ impl Server {
         let Some(u) = self.agents.usage.get(tool_id) else {
             return (None, None);
         };
+        let source = if u.agent.is_empty() {
+            CONTEXT_SOURCE_STATUS_LINE
+        } else {
+            CONTEXT_SOURCE_HOOK
+        };
         let mut c = ToolContext {
-            source: CONTEXT_SOURCE_STATUS_LINE.to_owned(),
+            source: source.to_owned(),
             observed_at: u.observed_at,
             ..ToolContext::default()
         };

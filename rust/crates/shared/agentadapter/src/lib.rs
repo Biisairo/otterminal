@@ -5,19 +5,30 @@
 
 mod claude;
 mod codex;
+mod codex_home;
+mod codex_record;
+mod codex_usage;
+mod ext;
+mod handoff;
 mod install;
+mod launch;
 mod omp;
+mod pi;
 mod resume;
 
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use otter_gocompat::json::RawMessage;
+use otter_gocompat::json::{self, RawMessage};
 use otter_gocompat::{filepath, strconv};
+use otter_shared_statusline::Usage;
+use serde::Deserialize;
 
 pub use claude::CLAUDE_ID;
+pub use ext::ext_file;
+pub use handoff::{Handoff, NO_SKILL_FLAG};
 pub use install::InstallSpec;
-pub use omp::OMP_SHIM_FILE;
+pub use launch::{LaunchCtx, LaunchPlan, LaunchPlanFn, Version, parse_version};
 pub use resume::valid_session_id;
 
 /// 어댑터 조회·재개줄의 오류. `Display` 는 Go 의 오류 문구와 같다.
@@ -114,6 +125,20 @@ pub type HookParseFn = fn(&[u8]) -> Option<Report>;
 /// 세션 등록부에서 그 세션의 pid 들. 등록부를 읽지 못하면 `None` — "모른다" (FR-RRC-5).
 pub type SessionPidsFn = fn(&str, &[PathBuf]) -> Option<Vec<i64>>;
 
+pub type QueueFn = fn(&Path, &str, &str) -> Vec<String>;
+
+pub type UsageFn = fn(&[u8]) -> Option<Usage>;
+
+pub type ReplyLineFn = fn(&[u8]) -> Option<String>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TurnEnd {
+    Failed(String),
+    Interrupted,
+}
+
+pub type TurnEndFn = fn(&Path, &str) -> Option<TurnEnd>;
+
 /// 에이전트 하나의 선언이다 (FR-ADP-1). `Option` 필드의 `None` 은 "하지 않는다"는 선언이다.
 #[derive(Debug, Clone, Copy)]
 pub struct Adapter {
@@ -123,19 +148,33 @@ pub struct Adapter {
     pub policy_injection: PolicyInjection,
     pub hook_parse: HookParseFn,
     pub signals: Signals,
-    /// 활동을 `notify` 경로로만 보고한다 (FR-AAC-31).
+    /// 활동을 `notify` 경로로도 보고한다 (FR-AAC-31).
     pub activity_from_notify: bool,
     /// statusLine 프록시가 사용량을 보고한다 (FR-ASV-20).
     pub status_line_reporter: bool,
+    pub usage: Option<UsageFn>,
     /// 세션 id 로 재개할 때 Launch 뒤에 붙일 인자 (FR-RRC-1).
     pub resume: Option<fn(&str) -> Vec<String>>,
     pub session_pids: Option<SessionPidsFn>,
     /// 디스크에 놓아야 할 것을 쓴다 (FR-AAC-1).
     pub install_assets: Option<fn(&InstallSpec) -> std::io::Result<()>>,
+    pub launch_plan: Option<LaunchPlanFn>,
+    pub prompt_link: bool,
+    pub queue: Option<QueueFn>,
+    pub handoff: Handoff,
+    pub chat_by_tool: bool,
+    pub ask_tool: &'static str,
+    pub reply_line: ReplyLineFn,
+    pub unreported_end: Option<TurnEndFn>,
 }
 
 /// 선언 전부다. id 순으로 둔다.
-static REGISTRY: [&Adapter; 3] = [&claude::ADAPTER, &codex::ADAPTER, &omp::ADAPTER];
+static REGISTRY: [&Adapter; 4] = [
+    &claude::ADAPTER,
+    &codex::ADAPTER,
+    &omp::ADAPTER,
+    &pi::ADAPTER,
+];
 
 /// 에이전트 id 로 어댑터를 찾는다. 알 수 없는 id 는 오류다 — 폴백하지 않는다 (FR-ADP-3).
 pub fn get(id: &str) -> Result<&'static Adapter, Error> {
@@ -176,6 +215,37 @@ pub fn by_command(name: &str) -> Option<&'static Adapter> {
         return None;
     }
     REGISTRY.iter().copied().find(|a| a.detect_cmd == name)
+}
+
+pub fn takes_link(id: &str, session_id: &str) -> bool {
+    get(id).is_ok_and(|a| a.prompt_link && !(a.activity_from_notify && session_id.is_empty()))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Block {
+    #[serde(rename = "type")]
+    kind: String,
+    text: String,
+}
+
+fn spoken(content: &RawMessage, kind: &str) -> Option<String> {
+    let blocks: Vec<Block> = json::unmarshal(&content.0).ok()?;
+    let text: String = blocks
+        .into_iter()
+        .filter(|b| b.kind == kind)
+        .map(|b| b.text)
+        .collect();
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
+fn bridge_input(input: &RawMessage) -> (RawMessage, bool) {
+    if input.0.len() > BRIDGE_INPUT_MAX {
+        (RawMessage::default(), true)
+    } else {
+        (input.clone(), false)
+    }
 }
 
 impl Adapter {

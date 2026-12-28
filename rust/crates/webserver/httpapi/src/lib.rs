@@ -97,6 +97,7 @@ mod tool_prune;
 mod toolhub;
 mod toolio;
 mod tools_api;
+mod turn_watch;
 mod update_api;
 mod usage;
 mod whoami;
@@ -282,6 +283,7 @@ pub struct Server {
     pub(crate) recover: session_recover::RecoverAux,
     pub(crate) tool_prune: tool_prune::ToolPrune,
     pub(crate) agent_watch: agent_gone::AgentWatch,
+    pub(crate) turn_watch: turn_watch::TurnWatch,
     pub(crate) attach: term_attach::TermAttach,
     /// 이 기기의 `이름#번호` 기억이다 (Go `handle`).
     pub(crate) handle: edge_api::HandleCache,
@@ -423,6 +425,7 @@ impl Server {
             recover: session_recover::RecoverAux::default(),
             tool_prune: tool_prune::ToolPrune::default(),
             agent_watch: agent_gone::AgentWatch::default(),
+            turn_watch: turn_watch::TurnWatch::default(),
             attach,
             handle: edge_api::HandleCache::default(),
             edge_kick: edge_api::EdgeKick::default(),

@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 base64 = { workspace = true }
 otter-helper-toolline = { path = "../toolline" }
+otter-shared-activity = { path = "../../shared/activity" }
 otter-shared-agentadapter = { path = "../../shared/agentadapter" }
 otter-shared-agentrec = { path = "../../shared/agentrec" }
 otter-shared-apipath = { path = "../../shared/apipath" }

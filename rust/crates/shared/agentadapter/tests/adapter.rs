@@ -8,7 +8,8 @@ use std::time::{Duration, SystemTime};
 use otter_gocompat::json;
 use otter_shared_agentadapter::*;
 use otter_shared_platform::{ShellProvider, ShellSpec};
-use serde_json::Value;
+use otter_shared_statusline::Usage;
+use serde_json::{Value, json};
 
 fn parse(id: &str, payload: &str) -> Option<Report> {
     (get(id).unwrap().hook_parse)(payload.as_bytes())
@@ -45,14 +46,14 @@ fn get_unknown_agent_is_a_clear_error() {
     assert!(matches!(err, Error::UnknownAgent { .. }));
     assert_eq!(
         err.to_string(),
-        r#"unknown_agent: "gpt-9" (알려진 것: claude, codex, omp)"#
+        r#"unknown_agent: "gpt-9" (알려진 것: claude, codex, omp, pi)"#
     );
     assert!(matches!(get(""), Err(Error::UnknownAgent { .. })));
 }
 
 #[test]
 fn get_known_agents_and_ids() {
-    assert_eq!(ids(), ["claude", "codex", "omp"]);
+    assert_eq!(ids(), ["claude", "codex", "omp", "pi"]);
     for id in ids() {
         let ad = get(id).unwrap();
         assert_eq!(ad.id, id);
@@ -63,9 +64,22 @@ fn get_known_agents_and_ids() {
 }
 
 #[test]
+fn link_takers() {
+    for id in ["claude", "omp", "pi"] {
+        assert!(takes_link(id, ""), "{id}");
+        assert!(takes_link(id, "s"), "{id}");
+    }
+    for id in ["", "zsh", "node"] {
+        assert!(!takes_link(id, "s"), "{id}");
+    }
+    assert!(!takes_link("codex", ""));
+    assert!(takes_link("codex", "s"));
+}
+
+#[test]
 fn registry_lookups() {
     assert_eq!(status_line_reporter(), Some("claude"));
-    assert_eq!(shim_commands(), ["claude"]);
+    assert_eq!(shim_commands(), ["claude", "codex", "omp", "pi"]);
     for id in ids() {
         assert_eq!(by_command(get(id).unwrap().detect_cmd).unwrap().id, id);
     }
@@ -122,14 +136,19 @@ fn hook_parse_reached_through_the_registry() {
             .state,
         "done"
     );
-    assert!(parse("codex", r#"{"hook_event_name":"Stop"}"#).is_none());
+    assert_eq!(
+        parse("codex", r#"{"hook_event_name":"Stop"}"#)
+            .unwrap()
+            .state,
+        "done"
+    );
 }
 
 #[test]
 fn omp_confirmed_values() {
     let omp = get("omp").unwrap();
     assert_eq!((omp.detect_cmd, omp.launch), ("omp", &["omp"][..]));
-    assert_eq!(omp.policy_injection.flags, ["--hook", "--plugin-dir"]);
+    assert_eq!(omp.policy_injection.flags, ["-e", "--config"]);
 }
 
 #[test]
@@ -144,9 +163,12 @@ fn resume_lines() {
     let omp = get("omp").unwrap();
     assert_eq!(omp.resume_line_in(&sh, "s1").unwrap(), "omp «--resume=s1»");
     let codex = get("codex").unwrap();
-    assert!(!codex.can_resume());
-    let err = codex.resume_line_in(&sh, "s1").unwrap_err();
-    assert_eq!(err.to_string(), "no_resume: codex");
+    assert_eq!(
+        codex.resume_line_in(&sh, "s1").unwrap(),
+        "codex «resume» «s1»"
+    );
+    let pi = get("pi").unwrap();
+    assert_eq!(pi.resume_line_in(&sh, "s1").unwrap(), "pi «--session» «s1»");
     assert_eq!(
         claude.resume_line_in(&sh, "a;b").unwrap_err(),
         Error::BadSession
@@ -673,10 +695,39 @@ fn signals_match_hook_parse() {
                 r#"{"event":"tool_result","tool":"bash"}"#,
                 r#"{"event":"compaction"}"#,
                 r#"{"event":"agent_end"}"#,
+                r#"{"event":"waiting"}"#,
+                r#"{"event":"interrupted"}"#,
                 r#"{"event":"session_shutdown"}"#,
             ],
         ),
-        ("codex", &[r#"{"type":"agent-turn-complete"}"#]),
+        (
+            "pi",
+            &[
+                r#"{"event":"session_start"}"#,
+                r#"{"event":"agent_start"}"#,
+                r#"{"event":"turn_start"}"#,
+                r#"{"event":"turn_end"}"#,
+                r#"{"event":"tool_call","tool":"bash","detail":"ls"}"#,
+                r#"{"event":"tool_result","tool":"bash"}"#,
+                r#"{"event":"compaction"}"#,
+                r#"{"event":"agent_end"}"#,
+                r#"{"event":"waiting"}"#,
+                r#"{"event":"interrupted"}"#,
+                r#"{"event":"session_shutdown"}"#,
+            ],
+        ),
+        (
+            "codex",
+            &[
+                r#"{"type":"agent-turn-complete"}"#,
+                r#"{"hook_event_name":"SessionStart"}"#,
+                r#"{"hook_event_name":"UserPromptSubmit"}"#,
+                r#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}"#,
+                r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash"}"#,
+                r#"{"hook_event_name":"Interrupt"}"#,
+                r#"{"hook_event_name":"SessionEnd"}"#,
+            ],
+        ),
     ];
     assert_eq!(native.len(), ids().len());
     for (id, events) in native {
@@ -721,6 +772,7 @@ fn install_claude(root: &Path, otterctl: &str) -> InstallSpec {
         dir: root.join("hooks"),
         plugin_dir: root.join("plugin"),
         otterctl: otterctl.to_owned(),
+        handoff: String::new(),
     };
     fs::create_dir_all(&spec.dir).unwrap();
     (get("claude").unwrap().install_assets.unwrap())(&spec).unwrap();
@@ -812,7 +864,7 @@ fn install_assets_keeps_unchanged_files() {
             }
         }
     }
-    assert_eq!(files.len(), 3);
+    assert_eq!(files.len(), 4);
     install();
     for p in files {
         assert_eq!(
@@ -825,28 +877,328 @@ fn install_assets_keeps_unchanged_files() {
 }
 
 #[test]
-fn omp_shim() {
+fn extension_files() {
     let root = tempfile::tempdir().unwrap();
     let spec = install_claude(root.path(), r#"/x y/"q"\otterctl"#);
-    (get("omp").unwrap().install_assets.unwrap())(&spec).unwrap();
-    let s = fs::read_to_string(spec.dir.join(OMP_SHIM_FILE)).unwrap();
-    assert!(
-        s.contains(r#"const OTTERCTL = "/x y/\"q\"\\otterctl";"#),
-        "{s}"
-    );
-    for ev in [
-        "session_start",
-        "session_shutdown",
-        "agent_start",
-        "agent_end",
-        "turn_start",
-        "turn_end",
-        "tool_call",
-        "tool_result",
-        "compaction",
-    ] {
-        assert!(s.contains(&format!("event: \"{ev}\"")), "{ev}");
+    fs::write(spec.dir.join("omp-activity.mjs"), "old").unwrap();
+    for id in ["omp", "pi"] {
+        (get(id).unwrap().install_assets.unwrap())(&spec).unwrap();
+        let s = fs::read_to_string(spec.dir.join(ext_file(id))).unwrap();
+        assert!(
+            s.contains(r#"const OTTERCTL = "/x y/\"q\"\\otterctl";"#),
+            "{s}"
+        );
+        assert!(s.contains(&format!("const AGENT = \"{id}\";")), "{s}");
+        assert!(
+            !s.contains("__OTTERCTL__") && !s.contains("__AGENT__"),
+            "{s}"
+        );
     }
+    assert!(!spec.dir.join("omp-activity.mjs").exists());
+}
+
+const HANDOFF: &str = "---\ndescription: 넘긴다\nargument-hint: \"[x]\"\n---\n\n# migration\n\n인자: `$ARGUMENTS`. 기본은 `claude` 다.\n";
+
+#[test]
+fn handoff_procedure_is_written_for_each_agent() {
+    let root = tempfile::tempdir().unwrap();
+    let mut spec = install_claude(root.path(), "/x/otterctl");
+    spec.handoff = HANDOFF.to_owned();
+    for id in ["codex", "omp", "pi"] {
+        let a = get(id).unwrap();
+        (a.install_assets.unwrap())(&spec).unwrap();
+        let doc = fs::read_to_string(a.handoff_doc(&spec.dir)).unwrap();
+        assert!(doc.contains(&format!("기본은 `{id}` 다.")), "{doc}");
+        assert!(!doc.contains("argument-hint"), "{doc}");
+    }
+    let skill = fs::read_to_string(get("codex").unwrap().handoff_doc(&spec.dir)).unwrap();
+    assert!(
+        skill.starts_with("---\nname: otterminal:migration\ndescription: 넘긴다\n---\n"),
+        "{skill}"
+    );
+    assert!(!skill.contains("$ARGUMENTS"), "{skill}");
+    let pi = get("pi").unwrap().handoff_doc(&spec.dir);
+    assert!(fs::read_to_string(&pi).unwrap().contains("$ARGUMENTS"));
+    let ext = fs::read_to_string(spec.dir.join(ext_file("pi"))).unwrap();
+    assert!(!ext.contains("__HANDOFF__"));
+    assert_eq!(
+        fs::read_to_string(spec.dir.join("omp-config.yml")).unwrap(),
+        "todo:\n  enabled: false\n"
+    );
+}
+
+#[test]
+fn injected_text_speaks_to_its_agent() {
+    let dir = Path::new("/h/agent-hooks");
+    let text = "절차는 `/otterminal:migration` 이다. AskUserQuestion 대신 채팅에서 묻는다.";
+    let say = |id: &str, has_skill| get(id).unwrap().localize(text, dir, has_skill);
+    assert_eq!(say("claude", true), text);
+    assert!(say("codex", true).contains("`$otterminal:migration`"));
+    let doc = |id: &str| get(id).unwrap().handoff_doc(dir).display().to_string();
+    assert!(say("codex", false).contains(&format!("`{}`", doc("codex"))));
+    assert!(!say("codex", false).contains("otterminal:migration"));
+    for id in ["omp", "pi"] {
+        assert!(say(id, false).contains("/otterminal:migration"));
+        assert!(say(id, false).contains(&doc(id)));
+    }
+    for id in ["codex", "omp", "pi"] {
+        assert!(!say(id, true).contains("AskUserQuestion"), "{id}");
+    }
+}
+
+#[test]
+fn extension_reports_waiting_and_interrupt() {
+    for id in ["omp", "pi"] {
+        let r = parse(id, r#"{"event":"waiting","tool":"bash","detail":"ls"}"#).unwrap();
+        assert_eq!(
+            (r.state.as_str(), r.tool.as_str(), r.detail.as_str()),
+            ("waiting", "bash", "ls")
+        );
+        let r = parse(id, r#"{"event":"interrupted","sessionId":"s"}"#).unwrap();
+        assert_eq!((r.state.as_str(), r.session_id.as_str()), ("idle", "s"));
+        assert_eq!(r.interrupt.unwrap().source, "other");
+    }
+}
+
+#[test]
+fn extension_events_carry_the_bridge_fields() {
+    let hooks = [
+        ("session_start", "idle", "SessionStart"),
+        ("agent_start", "working", "UserPromptSubmit"),
+        ("tool_call", "working", "PreToolUse"),
+        ("tool_result", "working", "PostToolUse"),
+        ("turn_start", "working", "PostToolUse"),
+        ("agent_end", "done", "Stop"),
+        ("agent_failed", "done", "StopFailure"),
+        ("interrupted", "idle", "Interrupt"),
+        ("session_shutdown", "ended", "SessionEnd"),
+        ("question", "waiting", "PreToolUse"),
+        ("waiting", "waiting", "Notification"),
+    ];
+    for id in ["omp", "pi"] {
+        for (event, state, hook) in hooks {
+            let r = parse(id, &json!({ "event": event }).to_string()).unwrap();
+            assert_eq!(
+                (r.state.as_str(), r.hook.as_str()),
+                (state, hook),
+                "{event}"
+            );
+        }
+    }
+    let asked = json!({"event":"waiting","tool":"bash","detail":"ls","input":{"command":"ls"}});
+    let r = parse("omp", &asked.to_string()).unwrap();
+    assert_eq!(r.hook, "PermissionRequest");
+    assert_eq!(r.input.0, br#"{"command":"ls"}"#);
+    let over = json!({"event":"waiting","tool":"bash","inputOver":true});
+    let r = parse("omp", &over.to_string()).unwrap();
+    assert!(r.input_over && r.input.0.is_empty());
+    let big = json!({"event":"waiting","tool":"bash","input":{"command":"가".repeat(BRIDGE_INPUT_MAX / 3)}});
+    let r = parse("omp", &big.to_string()).unwrap();
+    assert!(r.input_over && r.input.0.is_empty());
+}
+
+#[test]
+fn codex_question_waits_for_the_user() {
+    let ask = |extra: &str| {
+        let payload = format!(
+            r#"{{"hook_event_name":"PreToolUse","tool_name":"request_user_input"{extra},"tool_input":{{"questions":[]}}}}"#
+        );
+        parse("codex", &payload).unwrap()
+    };
+    let r = ask("");
+    assert_eq!(
+        (r.state.as_str(), r.hook.as_str()),
+        ("waiting", "PreToolUse")
+    );
+    assert_eq!(r.input.0, br#"{"questions":[]}"#);
+    let r = ask(r#","agent_id":"x","agent_type":"default""#);
+    assert_eq!(r.state, "");
+}
+
+#[test]
+fn codex_approval_of_a_patch_names_the_files_only() {
+    let input = json!({ "command": "*** Begin Patch\n*** Update File: a.rs\n+x\n*** End Patch" });
+    let request = |tool: &str, input: &Value| {
+        let payload =
+            json!({"hook_event_name":"PermissionRequest","tool_name":tool,"tool_input":input});
+        parse("codex", &payload.to_string()).unwrap()
+    };
+    let r = request("apply_patch", &input);
+    assert_eq!((r.state.as_str(), r.detail.as_str()), ("waiting", "a.rs"));
+    assert!(r.input.0.is_empty() && !r.input_over);
+    let r = request("Bash", &json!({"command":"rm x"}));
+    assert_eq!(r.input.0, br#"{"command":"rm x"}"#);
+}
+
+#[test]
+fn reply_lines_are_the_agents_own_words() {
+    let read = |id: &str, line: Value| (get(id).unwrap().reply_line)(line.to_string().as_bytes());
+    let said = |text: &str| Some(text.to_owned());
+    let codex = |role: &str, kind: &str, text: &str| json!({"type":"response_item","payload":{"type":"message","role":role,"content":[{"type":kind,"text":text}]}});
+    assert_eq!(
+        read("codex", codex("assistant", "output_text", " a\n\n**b** ")),
+        said("a\n\n**b**")
+    );
+    assert_eq!(
+        read(
+            "codex",
+            codex(
+                "assistant",
+                "output_text",
+                "끝<oai-mem-citation>x\ny</oai-mem-citation>."
+            )
+        ),
+        said("끝.")
+    );
+    assert_eq!(
+        read(
+            "codex",
+            codex("assistant", "output_text", "끝 <oai-mem-citation>x")
+        ),
+        said("끝")
+    );
+    for line in [
+        codex("user", "input_text", "SECRET"),
+        codex("developer", "input_text", "SECRET"),
+        codex("assistant", "output_text", " "),
+        json!({"type":"response_item","payload":{"type":"reasoning","role":"assistant","content":[{"type":"output_text","text":"SECRET"}]}}),
+        json!({"type":"response_item","payload":{"type":"function_call_output","output":"SECRET"}}),
+        json!({"type":"event_msg","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"SECRET"}]}}),
+    ] {
+        assert_eq!(read("codex", line.clone()), None, "{line}");
+    }
+    for id in ["omp", "pi"] {
+        let message = |role: &str, content: Value| json!({"type":"message","message":{"role":role,"content":content}});
+        let text = json!([{"type":"thinking","thinking":"SECRET"},{"type":"text","text":"앞 "},{"type":"text","text":"뒤\n"},{"type":"toolCall","name":"bash"}]);
+        assert_eq!(read(id, message("assistant", text.clone())), said("앞 뒤"));
+        for line in [
+            message("assistant", json!([])),
+            message("assistant", json!([{"type":"toolCall","name":"bash"}])),
+            message("toolResult", text.clone()),
+            message("user", json!("SECRET")),
+            json!({"type":"custom","message":{"role":"assistant","content":text}}),
+        ] {
+            assert_eq!(read(id, line.clone()), None, "{id} {line}");
+        }
+    }
+    assert_eq!((get("codex").unwrap().reply_line)(b"{"), None);
+}
+
+#[test]
+fn codex_ends_without_a_hook_are_read_from_the_record() {
+    let end = |turn: &str, error: Value| {
+        json!({"type":"event_msg","payload":{"type":"task_complete","turn_id":turn,"error":error}})
+            .to_string()
+    };
+    let abort = |turn: &str, reason: &str| {
+        json!({"type":"event_msg","payload":{"type":"turn_aborted","turn_id":turn,"reason":reason}})
+            .to_string()
+    };
+    let failed = |why: &str| Some(TurnEnd::Failed(why.to_owned()));
+    let end_of = get("codex").unwrap().unreported_end.unwrap();
+    let lines = [
+        end("t1", json!({"message":"앞 턴"})),
+        end(
+            "t2",
+            json!({"message":"한도를 넘었다","codex_error_info":"other"}),
+        ),
+        end("t3", Value::Null),
+        end("t4", json!({"message":""})),
+        abort("t6", "interrupted"),
+        abort("t7", "replaced"),
+        "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_comp".to_owned(),
+    ];
+    let record = Rollout::of(&lines);
+    let path = record.path();
+    assert_eq!(end_of(&path, "t2"), failed("한도를 넘었다"));
+    assert_eq!(end_of(&path, "t1"), failed("앞 턴"));
+    assert_eq!(end_of(&path, "t4"), failed(""));
+    assert_eq!(end_of(&path, "t6"), Some(TurnEnd::Interrupted));
+    assert_eq!(end_of(&path, "t7"), None);
+    assert_eq!(end_of(&path, "t3"), None);
+    assert_eq!(end_of(&path, "t5"), None);
+    assert_eq!(end_of(Path::new("/no/such/rollout"), "t1"), None);
+    for id in ["claude", "omp", "pi"] {
+        assert!(get(id).unwrap().unreported_end.is_none(), "{id}");
+    }
+}
+
+#[test]
+fn codex_patch_shows_the_files() {
+    let hook = |extra: &str, patch: &str| {
+        let input = serde_json::json!({ "command": patch });
+        parse(
+            "codex",
+            &format!(
+                r#"{{"hook_event_name":"PreToolUse","tool_name":"apply_patch","turn_id":"t1"{extra},"tool_input":{input}}}"#
+            ),
+        )
+        .unwrap()
+    };
+    let one =
+        "*** Begin Patch\n*** Update File: src/a b.rs\n@@\n-x\n+*** Add File: no\n*** End Patch";
+    let r = hook("", one);
+    assert_eq!(
+        (r.detail.as_str(), r.prompt_id.as_str()),
+        ("src/a b.rs", "t1")
+    );
+    let many = "*** Begin Patch\n*** Add File: a\n+1\n*** Delete File: b\n*** End Patch";
+    assert_eq!(hook("", many).detail, "a, b");
+    assert_eq!(hook("", "garbage").detail, "");
+    let r = hook(r#","agent_id":"x","agent_type":"default""#, one);
+    assert_eq!((r.state.as_str(), r.prompt_id.as_str()), ("", ""));
+    assert_eq!(r.sub.unwrap().detail, "src/a b.rs");
+}
+
+#[test]
+fn extension_subagents_do_not_touch_the_main_state() {
+    for (status, want) in [
+        ("started", "working"),
+        ("completed", "done"),
+        ("failed", "done"),
+        ("aborted", "done"),
+    ] {
+        let r = parse(
+            "omp",
+            &format!(
+                r#"{{"event":"subagent","agentId":"a1","agentType":"task","status":"{status}","detail":"d"}}"#
+            ),
+        )
+        .unwrap();
+        assert_eq!(r.state, "");
+        let s = r.sub.unwrap();
+        assert_eq!(
+            (
+                s.agent_id.as_str(),
+                s.agent_type.as_str(),
+                s.state.as_str(),
+                s.detail.as_str()
+            ),
+            ("a1", "task", want, "d")
+        );
+    }
+    assert!(parse("omp", r#"{"event":"subagent","status":"started"}"#).is_none());
+}
+
+#[test]
+fn codex_hooks_read_like_claude() {
+    let r = parse(
+        "codex",
+        r#"{"session_id":"s","transcript_path":"/t","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        (r.state.as_str(), r.tool.as_str(), r.detail.as_str()),
+        ("working", "Bash", "ls")
+    );
+    assert_eq!((r.session_id.as_str(), r.transcript.as_str()), ("s", "/t"));
+    let r = parse(
+        "codex",
+        r#"{"hook_event_name":"Stop","last_assistant_message":"ok  then"}"#,
+    )
+    .unwrap();
+    assert_eq!((r.state.as_str(), r.detail.as_str()), ("done", "ok then"));
+    assert!(parse("codex", r#"{"hook_event_name":"Nope"}"#).is_none());
 }
 
 #[test]
@@ -883,4 +1235,224 @@ fn claude_prompt_id_only_on_main_hooks() {
     )
     .unwrap();
     assert_eq!((r.state.as_str(), r.prompt_id.as_str()), ("waiting", ""));
+}
+
+fn usage(id: &str, payload: Value) -> Option<Usage> {
+    (get(id).unwrap().usage.unwrap())(payload.to_string().as_bytes())
+}
+
+fn context(u: &Usage) -> Option<(f64, f64, f64)> {
+    let c = u.context_window.as_ref()?;
+    Some((
+        c.current_usage.as_ref()?.input_tokens?,
+        c.window_tokens?,
+        c.used_pct?,
+    ))
+}
+
+fn count_line(tokens: u64, limits: Value) -> String {
+    json!({"timestamp": "2026-12-28T04:25:10.956Z", "type": "event_msg", "payload": {
+        "type": "token_count",
+        "info": {
+            "total_token_usage": {"total_tokens": 999_999},
+            "last_token_usage": {"input_tokens": tokens - 20, "output_tokens": 20, "total_tokens": tokens},
+            "model_context_window": 200_000
+        },
+        "rate_limits": limits
+    }})
+    .to_string()
+}
+
+fn limits(id: &str, primary: Value, secondary: Value) -> Value {
+    json!({"limit_id": id, "primary": primary, "secondary": secondary, "plan_type": "pro"})
+}
+
+fn span(used: f64, minutes: Value) -> Value {
+    json!({"used_percent": used, "window_minutes": minutes, "resets_at": 1_798_500_000})
+}
+
+struct Rollout {
+    dir: tempfile::TempDir,
+}
+
+impl Rollout {
+    fn of(lines: &[String]) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("rollout.jsonl"), lines.join("\n")).unwrap();
+        Self { dir }
+    }
+
+    fn path(&self) -> std::path::PathBuf {
+        self.dir.path().join("rollout.jsonl")
+    }
+
+    fn usage(&self, event: &str) -> Option<Usage> {
+        usage(
+            "codex",
+            json!({"hook_event_name": event, "session_id": "s",
+                "transcript_path": self.dir.path().join("rollout.jsonl")}),
+        )
+    }
+}
+
+fn windows(u: &Usage) -> Vec<(String, f64)> {
+    u.rate_limits
+        .iter()
+        .flatten()
+        .map(|(name, w)| (name.clone(), w.used_pct.unwrap()))
+        .collect()
+}
+
+#[test]
+fn only_the_status_line_reporter_has_no_usage_of_its_own() {
+    for id in ids() {
+        let ad = get(id).unwrap();
+        assert_eq!(ad.usage.is_none(), ad.status_line_reporter, "{id}");
+    }
+}
+
+#[test]
+fn extension_usage_is_tokens_over_window() {
+    for id in ["omp", "pi"] {
+        let u = usage(
+            id,
+            json!({"event": "tool_result", "usage": {"tokens": 50_000, "contextWindow": 200_000, "percent": 25}}),
+        )
+        .unwrap();
+        assert_eq!(context(&u), Some((50_000.0, 200_000.0, 25.0)), "{id}");
+        assert!(u.rate_limits.is_none(), "{id}");
+    }
+}
+
+#[test]
+fn extension_usage_that_is_unknown_clears_the_old_one() {
+    for blank in [
+        json!({}),
+        json!({"tokens": null, "contextWindow": 200_000, "percent": null}),
+        json!({"tokens": 10, "contextWindow": 0}),
+    ] {
+        let got = usage("omp", json!({"event": "session_start", "usage": blank}));
+        assert_eq!(got, Some(Usage::default()), "{blank}");
+    }
+    assert_eq!(usage("omp", json!({"event": "agent_start"})), None);
+    let broken = (get("pi").unwrap().usage.unwrap())(b"{");
+    assert_eq!(broken, None);
+}
+
+#[test]
+fn codex_usage_reads_the_last_count() {
+    let r = Rollout::of(&[
+        count_line(10_000, Value::Null),
+        count_line(
+            50_000,
+            limits("codex", span(12.5, json!(300)), span(40.0, json!(10_080))),
+        ),
+        json!({"type": "response_item", "payload": {"type": "message", "text": "\"token_count\""}})
+            .to_string(),
+        r#"{"type":"event_msg","payload":{"type":"token_count","info":{"#.to_owned(),
+    ]);
+    let u = r.usage("PostToolUse").unwrap();
+    assert_eq!(context(&u), Some((50_000.0, 200_000.0, 25.0)));
+    assert_eq!(
+        windows(&u),
+        [
+            ("five_hour".to_owned(), 12.5),
+            ("seven_day".to_owned(), 40.0)
+        ]
+    );
+    assert_eq!(
+        u.rate_limits.unwrap()["five_hour"].resets_at,
+        Some(1_798_500_000.0)
+    );
+}
+
+#[test]
+fn codex_limits_are_the_accounts_not_one_models() {
+    let r = Rollout::of(&[
+        count_line(40_000, limits("codex", span(30.0, json!(299)), Value::Null)),
+        count_line(
+            60_000,
+            limits("codex_bengalfox", span(99.0, json!(300)), Value::Null),
+        ),
+    ]);
+    let u = r.usage("Stop").unwrap();
+    assert_eq!(context(&u).unwrap().0, 60_000.0);
+    assert!(u.rate_limits.is_none());
+}
+
+#[test]
+fn codex_windows_are_named_by_their_length() {
+    for (primary, secondary, want) in [
+        (json!(43_200), json!(1_440), ["1d", "30d"]),
+        (json!(60), json!(120), ["1h", "2h"]),
+        (Value::Null, Value::Null, ["five_hour", "seven_day"]),
+    ] {
+        let r = Rollout::of(&[count_line(
+            100,
+            limits("codex", span(1.0, primary), span(2.0, secondary)),
+        )]);
+        let names: Vec<String> = windows(&r.usage("Stop").unwrap())
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(names, want);
+    }
+}
+
+#[test]
+fn codex_without_limits_reports_only_the_context() {
+    for blank in [
+        Value::Null,
+        limits("codex", Value::Null, Value::Null),
+        json!({"limit_id": "codex", "primary": {"used_percent": null}}),
+    ] {
+        let u = Rollout::of(&[count_line(100, blank)])
+            .usage("Stop")
+            .unwrap();
+        assert!(u.context_window.is_some() && u.rate_limits.is_none());
+    }
+}
+
+#[test]
+fn codex_limits_of_an_earlier_turn_are_not_reported_as_new() {
+    let r = Rollout::of(&[count_line(
+        100,
+        limits("codex", span(5.0, json!(300)), Value::Null),
+    )]);
+    for event in ["SessionStart", "UserPromptSubmit"] {
+        let u = r.usage(event).unwrap();
+        assert!(
+            u.context_window.is_some() && u.rate_limits.is_none(),
+            "{event}"
+        );
+    }
+}
+
+#[test]
+fn a_new_codex_session_clears_the_old_usage() {
+    let r = Rollout::of(&[json!({"type": "session_meta", "payload": {}}).to_string()]);
+    assert_eq!(r.usage("SessionStart"), Some(Usage::default()));
+    assert_eq!(r.usage("PostToolUse"), None);
+    let missing = json!({"hook_event_name": "Stop", "transcript_path": "/no/such/rollout"});
+    assert_eq!(usage("codex", missing), None);
+    let null = json!({"hook_event_name": "Stop", "transcript_path": null});
+    assert_eq!(usage("codex", null), None);
+}
+
+#[test]
+fn codex_reads_only_the_end_of_the_record() {
+    let filler = json!({"type": "response_item", "payload": {"text": "가".repeat(200_000)}});
+    let far = Rollout::of(&[count_line(100, Value::Null), filler.to_string()]);
+    assert_eq!(far.usage("PostToolUse"), None);
+    let near = Rollout::of(&[filler.to_string(), count_line(20_000, Value::Null)]);
+    assert_eq!(
+        context(&near.usage("PostToolUse").unwrap()).unwrap().2,
+        10.0
+    );
+}
+
+#[test]
+fn a_full_window_is_not_over_a_hundred() {
+    let r = Rollout::of(&[count_line(260_000, Value::Null)]);
+    assert_eq!(context(&r.usage("Stop").unwrap()).unwrap().2, 100.0);
 }

@@ -11,7 +11,8 @@ use serde_json::{Value, json};
 
 use crate::install::{InstallSpec, mkdir_all, write_json};
 use crate::{
-    Adapter, BRIDGE_INPUT_MAX, InterruptReport, PolicyInjection, Report, Signals, SubReport,
+    Adapter, Block, Handoff, InterruptReport, PolicyInjection, Report, Signals, SubReport,
+    bridge_input,
 };
 
 pub const CLAUDE_ID: &str = "claude";
@@ -37,10 +38,19 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     },
     activity_from_notify: false,
     status_line_reporter: true,
+    usage: None,
     // `claude --resume <session-id>` (FR-RRC-2).
     resume: Some(|id| vec!["--resume".to_owned(), id.to_owned()]),
     session_pids: Some(session_pids),
     install_assets: Some(install_assets),
+    launch_plan: None,
+    prompt_link: true,
+    queue: None,
+    handoff: Handoff::Plugin,
+    chat_by_tool: false,
+    ask_tool: ASK_TOOL,
+    reply_line,
+    unreported_end: None,
 };
 
 #[derive(Deserialize, Default)]
@@ -165,11 +175,38 @@ fn set_bridge_fields(r: &mut Report, ev: &HookEvent) {
     if event != "PermissionRequest" && !(event == "PreToolUse" && ev.tool_name == ASK_TOOL) {
         return;
     }
-    if ev.tool_input.0.len() > BRIDGE_INPUT_MAX {
-        r.input_over = true;
-        return;
+    (r.input, r.input_over) = bridge_input(&ev.tool_input);
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct RecordLine {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(rename = "isSidechain")]
+    is_sidechain: bool,
+    message: RecordMessage,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct RecordMessage {
+    content: RawMessage,
+}
+
+fn reply_line(line: &[u8]) -> Option<String> {
+    let line: RecordLine = json::unmarshal(line).ok()?;
+    if line.kind != "assistant" || line.is_sidechain {
+        return None;
     }
-    r.input = ev.tool_input.clone();
+    let blocks: Vec<Block> = json::unmarshal(&line.message.content.0).ok()?;
+    blocks
+        .iter()
+        .rev()
+        .filter(|b| b.kind == "text")
+        .map(|b| b.text.trim())
+        .find(|text| !text.is_empty())
+        .map(str::to_owned)
 }
 
 const INTERRUPT_SOURCE_UNKNOWN: &str = "other";

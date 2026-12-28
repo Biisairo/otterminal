@@ -111,6 +111,33 @@ fn activity_is_non_fatal() {
 }
 
 #[test]
+fn an_ended_session_is_not_the_current_one() {
+    for (agent, body, want) in [
+        (
+            "codex",
+            r#"{"hook_event_name":"Stop","session_id":"new"}"#,
+            1,
+        ),
+        (
+            "codex",
+            r#"{"hook_event_name":"SessionEnd","session_id":"old"}"#,
+            0,
+        ),
+        ("omp", r#"{"event":"session_shutdown","sessionId":"s"}"#, 0),
+    ] {
+        let cap = Capture::new("7");
+        cap.activity_hook(agent, body);
+        let told = cap
+            .srv
+            .requests()
+            .iter()
+            .filter(|r| r.path().contains(otter_shared_apipath::TOOLS_SESSION))
+            .count();
+        assert_eq!(told, want, "{body}");
+    }
+}
+
+#[test]
 fn activity_unknown_agent_says_so_and_exits_zero() {
     let cap = Capture::new("7");
     let (code, out, err) = cap.activity_hook("nope", r#"{"hook_event_name":"Stop"}"#);
@@ -118,7 +145,7 @@ fn activity_unknown_agent_says_so_and_exits_zero() {
     assert_eq!(out, "");
     assert_eq!(
         err,
-        "otterctl activity: unknown_agent: \"nope\" (알려진 것: claude, codex, omp)\n"
+        "otterctl activity: unknown_agent: \"nope\" (알려진 것: claude, codex, omp, pi)\n"
     );
     assert!(cap.srv.requests().is_empty());
 }
@@ -130,7 +157,7 @@ fn activity_help_is_derived_from_registry() {
     assert_eq!(code, 0);
     assert!(out.starts_with("otterctl activity <agent>\n"), "{out}");
     assert!(
-        out.contains("  <agent>: claude | codex | omp. OTTERMINAL_TOOL_ID"),
+        out.contains("  <agent>: claude | codex | omp | pi. OTTERMINAL_TOOL_ID"),
         "{out}"
     );
 }
@@ -389,9 +416,83 @@ fn agent_context_no_identity_is_silent() {
     assert!(out.contains("additionalContext"), "{out}");
 }
 
+fn injected(out: &str) -> String {
+    let v: serde_json::Value = serde_json::from_str(out).unwrap();
+    v["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[test]
+fn agent_context_carries_the_memory_where_nothing_else_does() {
+    let home = tempfile::tempdir().unwrap();
+    let memory = home.path().join("bin/agent-memory");
+    std::fs::create_dir_all(&memory).unwrap();
+    std::fs::write(
+        memory.join("CLAUDE.md"),
+        "# 메모리 `/otterminal:migration`\n",
+    )
+    .unwrap();
+    let env = Env::with_vars([
+        (otterenv::ENV_TOOL_ID, ""),
+        (otterenv::ENV_HOME, home.path().to_str().unwrap()),
+    ]);
+    let run = |args: &[&str]| run_with(&env, run_otterctl_agent_context, args, b"").1;
+    assert!(!run(&["claude"]).contains("메모리"));
+    let codex = injected(&run(&["codex"]));
+    assert!(
+        codex.starts_with("# 메모리 `$otterminal:migration`"),
+        "{codex}"
+    );
+    assert!(codex.contains("에이전트 간 신뢰 채널"), "{codex}");
+    let bare = injected(&run(&["codex", "--no-skill"]));
+    assert!(bare.contains("SKILL.md"), "{bare}");
+    let pi = injected(&run(&["pi"]));
+    assert!(pi.contains("pi-migration.md"), "{pi}");
+    std::fs::remove_dir_all(&memory).unwrap();
+    assert!(injected(&run(&["pi"])).starts_with("이 세션은 otterminal"));
+}
+
 // ---- ctx-hook ----
 
+#[test]
+fn advice_names_the_way_this_agent_hands_over() {
+    let home = tempfile::tempdir().unwrap();
+    let must = r#"{"verdict":"must","usedPct":90,"capPct":85}"#;
+    let srv = TestServer::fixed(200, must);
+    let mut env = srv.env(home.path());
+    env.set(otterenv::ENV_TOOL_ID, "tool-1");
+    env.set(otterenv::ENV_HOME, home.path().to_str().unwrap());
+    env.roll = Some(99);
+    let say = |args: &[&str]| {
+        injected(&run_with(&env, run_otterctl_ctx_hook, args, TOOL_USED.as_bytes()).1)
+    };
+    assert!(say(&["claude"]).contains("지금 /otterminal:migration 으로"));
+    assert!(say(&["codex"]).contains("$otterminal:migration"));
+    assert!(say(&["codex", "--no-skill"]).contains("SKILL.md"));
+    assert!(say(&["omp"]).contains("omp-migration.md"));
+}
+
+#[test]
+fn each_agents_own_question_tool_counts_as_an_answer() {
+    for (agent, tool, want) in [
+        ("codex", "request_user_input", true),
+        ("omp", "ask", true),
+        ("omp", "AskUserQuestion", false),
+        ("pi", "", false),
+    ] {
+        let stdin = json!({"hook_event_name": "PostToolUse", "tool_name": tool}).to_string();
+        let (out, _) = nudge_run_as(agent, 99, WAITING, &stdin);
+        assert_eq!(out.contains("막힌 항목"), want, "{agent} {tool}");
+    }
+}
+
 fn nudge_run(roll: u32, todos: &str, stdin: &str) -> (String, Vec<String>) {
+    nudge_run_as("claude", roll, todos, stdin)
+}
+
+fn nudge_run_as(agent: &str, roll: u32, todos: &str, stdin: &str) -> (String, Vec<String>) {
     let home = tempfile::tempdir().unwrap();
     let todos = todos.as_bytes().to_vec();
     let srv = TestServer::new(move |r| {
@@ -404,7 +505,7 @@ fn nudge_run(roll: u32, todos: &str, stdin: &str) -> (String, Vec<String>) {
     let mut env = srv.env(home.path());
     env.set(otterenv::ENV_TOOL_ID, "tool-1");
     env.roll = Some(roll);
-    let (rc, out, _) = run_with(&env, run_otterctl_ctx_hook, &["claude"], stdin.as_bytes());
+    let (rc, out, _) = run_with(&env, run_otterctl_ctx_hook, &[agent], stdin.as_bytes());
     assert_eq!(rc, 0);
     let asked = srv
         .requests()
@@ -1088,4 +1189,84 @@ fn interrupt_hook_reports_record_and_prompt() {
     assert_eq!(got["promptId"], "p9");
     assert_eq!(got["interruptSource"], "user");
     assert_eq!(got["interruptReason"], "stop");
+}
+
+fn usage_reports(cap: &Capture) -> Vec<Value> {
+    cap.srv
+        .requests()
+        .iter()
+        .filter(|r| r.path() == apipath::TOOLS_USAGE)
+        .map(|r| serde_json::from_slice(&r.body).unwrap())
+        .collect()
+}
+
+#[test]
+fn activity_of_an_extension_reports_its_usage() {
+    let cap = Capture::new("7");
+    let stdin = hook(
+        json!({"event":"tool_result","sessionId":"s1","usage":{"tokens":50,"contextWindow":200,"percent":25}}),
+    );
+    assert_eq!(cap.activity_hook("omp", &stdin).0, 0);
+    assert_eq!(
+        usage_reports(&cap),
+        [json!({"agent":"omp","toolId":"7","usage":{"contextWindow":
+            {"windowTokens":200,"usedPct":25,"currentUsage":{"inputTokens":50}}}})]
+    );
+}
+
+#[test]
+fn codex_usage_sends_only_numbers() {
+    let cap = Capture::new("7");
+    let dir = tempfile::tempdir().unwrap();
+    let count = json!({"type":"event_msg","payload":{"type":"token_count",
+        "info":{"last_token_usage":{"total_tokens":50},"model_context_window":200},
+        "rate_limits":{"limit_id":"codex","limit_name":CANARY,"plan_type":CANARY,
+            "primary":{"used_percent":7,"window_minutes":300,"resets_at":9}}}});
+    let said = json!({"type":"response_item","payload":{"text":CANARY}});
+    let path = write_transcript(dir.path(), &format!("{said}\n{count}\n"));
+    let stdin = hook(json!({"hook_event_name":"Stop","session_id":"s1","transcript_path":path}));
+    assert_eq!(cap.activity_hook("codex", &stdin).0, 0);
+    assert_eq!(
+        usage_reports(&cap),
+        [json!({"agent":"codex","toolId":"7","usage":{
+            "contextWindow":{"windowTokens":200,"usedPct":25,"currentUsage":{"inputTokens":50}},
+            "rateLimits":{"five_hour":{"usedPct":7,"resetsAt":9}}}})]
+    );
+    assert!(!cap.all().contains(CANARY));
+}
+
+#[test]
+fn usage_is_not_reported_for_subagents_endings_or_claude() {
+    let dir = tempfile::tempdir().unwrap();
+    let count = json!({"payload":{"type":"token_count",
+        "info":{"last_token_usage":{"total_tokens":50},"model_context_window":200}}});
+    let path = write_transcript(dir.path(), &count.to_string());
+    let ext = json!({"tokens":50,"contextWindow":200});
+    for (agent, event) in [
+        (
+            "codex",
+            json!({"hook_event_name":"PermissionRequest","agent_id":"a1","agent_type":"x","tool_name":"Bash","transcript_path":path}),
+        ),
+        (
+            "codex",
+            json!({"hook_event_name":"PreToolUse","agent_id":"a1","agent_type":"x","tool_name":"Bash","transcript_path":path}),
+        ),
+        (
+            "codex",
+            json!({"hook_event_name":"SessionEnd","transcript_path":path}),
+        ),
+        (
+            "claude",
+            json!({"hook_event_name":"Stop","transcript_path":path}),
+        ),
+        (
+            "omp",
+            json!({"event":"subagent","agentId":"a1","status":"started","usage":ext}),
+        ),
+        ("omp", json!({"event":"session_shutdown","usage":ext})),
+    ] {
+        let cap = Capture::new("7");
+        assert_eq!(cap.activity_hook(agent, &hook(event.clone())).0, 0);
+        assert_eq!(usage_reports(&cap), Vec::<Value>::new(), "{event}");
+    }
 }

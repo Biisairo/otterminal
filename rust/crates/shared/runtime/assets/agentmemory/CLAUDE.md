@@ -27,13 +27,13 @@
 
 ## 다른 에이전트와 메시지 주고받기
 
-`otterctl msg --to <uuid> "<본문>"` 은 에이전트가 도는 탭에만 쓴다. 받는 쪽이 claude 면 **프롬프트로 전달**된다. 쉬고 있으면 곧바로, 일하는 중이면 도는 도구가 끝난 뒤 받는다. 그 밖의 에이전트(codex 등)는 입력에 들어가 곧바로 제출된다. `전달 보류` 가 나오면 받는 쪽이 멈췄거나 연결되지 않은 것이다. 글은 남아 있으니 되풀이해 보내지 않는다. `otterctl status --at <uuid> --json` 의 `linked` 로 연결을 확인하고, 연결이 없으면 사용자에게 그 탭의 claude 를 다시 띄워 달라고 한다.
+`otterctl msg --to <uuid> "<본문>"` 은 에이전트가 도는 탭에만 쓴다. 받는 쪽에 **프롬프트로 전달**된다. 쉬고 있으면 곧바로, 일하는 중이면 도는 도구가 끝난 뒤 받는다. codex 는 그 턴이 끝난 뒤 받고, 첫 지시를 받기 전에는 받지 못한다. `전달 보류` 가 나오면 받는 쪽이 멈췄거나 연결되지 않은 것이다. 글은 남아 있으니 되풀이해 보내지 않는다. `otterctl status --at <uuid> --json` 의 `linked` 로 연결을 확인하고, 연결이 없으면 사용자에게 그 탭의 에이전트를 다시 띄워 달라고 한다.
 
 **보내기 전에**
 - 받을 탭을 `otterctl list-workspace` 에서 찾고, `otterctl status --at <uuid>` 로 상태를 본다.
   - `idle`·`done` — 받을 수 있다.
   - `idle` 에 `interrupted=` 가 붙었다 — 턴이 중단됐다. `user` 면 사용자가 멈춘 것이다. 보낸 메시지는 다음 턴이 끝난 뒤에 건네진다. 사용자에게 알린다.
-  - `working` — 일하는 중이다. claude 에게는 지금 보내도 된다. 그 밖의 에이전트에게는 `otterctl wait --at <uuid> --for done` 뒤에 보낸다.
+  - `working` — 일하는 중이다. 지금 보내도 된다.
   - `waiting` — 권한 확인 같은 입력을 기다린다. **준비된 것이 아니다.** 사용자에게 알린다.
   - `unknown` — 상태 보고가 없다(오류는 아니다). `read-screen` 으로 화면을 보고 판단한다.
 
@@ -75,7 +75,7 @@ otterctl send-input --at "$NEW" --execute "cd /abs/project && npm run dev"
 
 ## 여러 에이전트로 일하기
 
-- 일을 나눠 맡길 때는 할 일을 Todo 항목으로 적고 `otterctl todo delegate <id> --rev <N>` 로 맡긴다. 새 탭에 claude 를 띄우고 지시를 건네는 일까지 이 명령이 한다. 결과와 막힌 이유는 그 항목으로 돌아온다.
+- 일을 나눠 맡길 때는 할 일을 Todo 항목으로 적고 `otterctl todo delegate <id> --rev <N>` 로 맡긴다. 새 탭에 claude(`--agent <이름>` 으로 바꾼다)를 띄우고 지시를 건네는 일까지 이 명령이 한다. 결과와 막힌 이유는 그 항목으로 돌아온다.
 - 맥락이 차서 일을 다음 세션에 넘기는 절차는 `/otterminal:migration` 이다. 사용자가 부르면 따른다.
 
 ## 지켜야 할 것

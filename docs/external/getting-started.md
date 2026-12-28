@@ -385,7 +385,7 @@ CI 가 잡습니다 (`scripts/check-env-docs.sh`) — 문서는 조용히 낡으
 | `OTTERMINAL_TOOL_HOME` | 사용자 홈 | 도구 셸이 자기 `HOME` 으로 여길 곳. 비면 사용자 홈입니다. 검사·격리 기동이 도구 셸을 사용자 홈에서 떼어내는 자리입니다 |
 | `OTTERMINAL_HISTFILE` | `<home>/tool-history/…` | 도구 셸이 쓸 히스토리 파일. macOS `/etc/zshrc` 가 `HISTFILE` 을 무조건 덮으므로, 값은 서버가 정하고 zdotdir 의 rc 가 이 변수로 되살립니다 |
 | `OTTERMINAL_SHELL` | (Windows) `pwsh.exe` → `powershell.exe` → `cmd.exe` | **Windows 전용.** 도구 셸로 띄울 프로그램을 강제합니다. macOS·Linux 는 이 값을 읽지 않고 `$SHELL` 을 따릅니다 |
-| `OTTERMINAL_AGENT_BIN_DIR` | (없음) | 어댑터 계약 검사(`-tags agentdrift`)가 에이전트 실행 파일을 **먼저** 찾을 디렉터리. 거기에 에이전트 이름(`claude`·`codex`·`omp`)의 파일이 있으면 그것을, 없으면 `PATH` 를 씁니다 |
+| `OTTERMINAL_AGENT_BIN_DIR` | (없음) | 어댑터 계약 검사(`-tags agentdrift`)가 에이전트 실행 파일을 **먼저** 찾을 디렉터리. 거기에 에이전트 이름(`claude`·`codex`·`omp`·`pi`)의 파일이 있으면 그것을, 없으면 `PATH` 를 씁니다 |
 
 ### 동작 조정
 
@@ -459,8 +459,9 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 - `bin/download` — 파일을 브라우저로 다운로드
 - `bin/detach` — 현재 도구를 백그라운드로 보내고 탭 닫기
 - `bin/bash-hook.sh`, `bin/zdotdir/.zshrc` — 현재 디렉터리 OSC 리포트 훅
-- `bin/agent-hooks/` — claude shim 이 주입하는 hooks settings
+- `bin/agent-hooks/` — shim 이 주입하는 파일. claude 의 hooks settings, omp·pi 의 확장
 - `bin/agent-shims/claude` — 탭에서 `claude` 를 치면 먼저 도는 shim. 훅 인자와, 탭·폴더에 연결한 Claude 계정(`otterctl account pin`·`map`)을 넣고 진짜 claude 를 실행합니다. 셸 훅이 이 폴더를 PATH 맨 앞에 둡니다. 계정 지정을 적용하지 못하면(서버 오류·3초 초과) claude 를 실행하지 않습니다. 서버가 꺼져 있으면 기본 계정으로 실행합니다
+- `bin/agent-shims/codex`·`omp`·`pi` — 같은 방식의 shim. 훅이나 확장을 붙이고 진짜 명령을 실행합니다. 사용자의 설정 파일은 바꾸지 않습니다
 
 각 터미널 도구의 shell 은 서버가 다음을 주입한 환경으로 스폰되므로 PATH 를 수동 설정할 필요가 없습니다.
 
@@ -510,6 +511,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `ext/` | 편집기 플러그인·언어 서버 | ❌ 다시 받을 수 있습니다 |
 | `cache/` | 컨테이너용 리눅스 헬퍼 | ❌ |
 | `worktrees/` | 앞 판의 Run 이 만든 worktree | ❌ |
+| `agent-homes/` | codex 의 설정 폴더(`~/.codex`)를 링크로 겹친 폴더와 기억해 둔 codex 의 판. 로그인과 대화 기록은 원래 폴더에 남습니다 | ❌ |
 | `tool-history/` | 도구 셸의 히스토리 | ❌ |
 | `tool-home/` | `--isolated` 기동에서 도구 셸이 쓰는 홈 | ❌ |
 | `paned.sock` · `paned.pid` · `paned.build` | 데몬 IPC 와 코드 지문 | ❌ |

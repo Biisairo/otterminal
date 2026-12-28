@@ -6,13 +6,14 @@
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::net::Shutdown;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
 
 use otter_gocompat::json::{self, RawMessage};
+use otter_shared_agentadapter as agentadapter;
 use otter_shared_chatwire as chatwire;
 use otter_shared_platform::IpcStream;
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,7 @@ use crate::budgets::{
 use crate::ctx::{Ctx, Env, outf};
 use crate::helptext::OTTERCTL_CHAT_MCP_HELP;
 use crate::http::{HttpOut, base_url, http_get_within, http_post_json_within, self_tool_id};
+use crate::otterctl::promptlink::{run_queue, serve_queue};
 use crate::otterctl::todo;
 use crate::otterctl::whoami::query_escape;
 
@@ -33,6 +35,9 @@ mod image;
 
 /// claude 가 MCP 프로세스에 넘기는 세션 id 다 (D-PCH-37).
 pub(crate) const ENV_CLAUDE_SESSION: &str = "CLAUDE_CODE_SESSION_ID";
+const QUEUE_FLAG: &str = "--queue";
+const AGENT_FLAG: &str = "--agent";
+const CHAT_SEND: &str = "chat_send";
 /// 안 읽은 글함의 상한이다 (D-PCH-27).
 pub(crate) const INBOX_MAX: usize = 200;
 /// 클라이언트가 판을 말하지 않을 때 답하는 MCP 판이다.
@@ -86,6 +91,19 @@ pub(crate) type Dial = Box<dyn Fn() -> Option<ChatLink> + Send + Sync>;
 pub(crate) type TabName = Box<dyn Fn() -> String + Send + Sync>;
 pub(crate) type Report = Box<dyn Fn(i64, i64) -> bool + Send + Sync>;
 pub(crate) type TodoCall = Box<dyn Fn(&str, &todo::Args) -> HttpOut + Send + Sync>;
+pub(crate) type Answered = Box<dyn Fn(&str) + Send + Sync>;
+
+#[derive(Default)]
+pub(crate) struct Host {
+    pub agent: String,
+    pub answered: Option<Answered>,
+}
+
+impl Host {
+    fn words(&self, text: &str) -> String {
+        agentadapter::get(&self.agent).map_or_else(|_| text.to_owned(), |a| a.plain_words(text))
+    }
+}
 
 pub(crate) fn run_otterctl_chat_mcp(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     if args.iter().any(|a| is_help_arg(a)) {
@@ -95,6 +113,24 @@ pub(crate) fn run_otterctl_chat_mcp(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let env = ctx.env.clone();
     let home = env.get(otter_shared_otterenv::ENV_HOME);
     let tool = self_tool_id(&env);
+    let mut host = Host::default();
+    match args {
+        [flag, agent, real] if flag == QUEUE_FLAG => {
+            host.agent.clone_from(agent);
+            if !tool.is_empty() {
+                serve_agent_queue(&env, &tool, agent, real);
+                let (env, tool) = (env.clone(), tool.clone());
+                host.answered = Some(Box::new(move |room| report_answered(&env, &tool, room)));
+            }
+        }
+        [flag, agent] if flag == AGENT_FLAG => host.agent.clone_from(agent),
+        _ => {}
+    }
+    let session = if agentadapter::get(&host.agent).is_ok_and(|a| a.chat_by_tool) {
+        tool.clone()
+    } else {
+        env.get(ENV_CLAUDE_SESSION)
+    };
     let dial: Dial = Box::new(move || {
         if home.is_empty() {
             return None;
@@ -107,16 +143,22 @@ pub(crate) fn run_otterctl_chat_mcp(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let report: Report = Box::new(move |total, called| report_unread(&env2, &tool3, total, called));
     let env3 = ctx.env.clone();
     let todo: TodoCall = Box::new(move |op, a| todo::call(&env3, op, a));
-    let m = ChatMcp::new(
-        ctx.env.get(ENV_CLAUDE_SESSION),
-        tool,
-        dial,
-        tab,
-        report,
-        todo,
-    );
+    let m = ChatMcp::new(host, session, tool, dial, tab, report, todo);
     m.serve(ctx.inp, ctx.out);
     0
+}
+
+fn serve_agent_queue(env: &Env, tool: &str, agent: &str, real: &str) {
+    let Some(queue) = agentadapter::get(agent).ok().and_then(|a| a.queue) else {
+        return;
+    };
+    let (env, tool, real) = (env.clone(), tool.to_owned(), PathBuf::from(real));
+    let home = PathBuf::from(env.get(otter_shared_otterenv::ENV_HOME));
+    thread::spawn(move || {
+        serve_queue(&env, &tool, |session, text| {
+            run_queue(&queue(&real, session, text), &home)
+        });
+    });
 }
 
 fn ipc_link(sock: &Path) -> Option<ChatLink> {
@@ -190,6 +232,16 @@ fn report_unread(env: &Env, tool: &str, total: i64, called: i64) -> bool {
     r.err.is_none() && r.status < SERVER_ERROR
 }
 
+fn report_answered(env: &Env, tool: &str, room: &str) {
+    let url = format!(
+        "{}{}",
+        base_url(env),
+        otter_shared_apipath::TOOLS_PROMPT_RESULT
+    );
+    let body = json!({"id": tool, "answered": room});
+    let _ = http_post_json_within(&url, &body, HOOK_BUDGET);
+}
+
 fn node_of(id: &str) -> &str {
     id.rsplit_once('-').map_or("", |(node, _)| node)
 }
@@ -199,6 +251,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 pub(crate) struct ChatMcp {
+    host: Host,
     session: String,
     tool: String,
     dial: Dial,
@@ -333,7 +386,7 @@ struct Request {
 #[derive(Serialize)]
 struct ToolDef {
     name: &'static str,
-    description: &'static str,
+    description: String,
     #[serde(rename = "inputSchema")]
     input_schema: Value,
 }
@@ -469,9 +522,9 @@ fn text(description: &str) -> Value {
 
 /// 도구 열두 개다 (FR-PCH-51, D-PCH-25, ISSUE_TREE_CHAT_SRS FR-CAL-1·6, CHAT_COLLAB_SRS FR-CCB-23·30).
 fn chat_tools() -> Vec<ToolDef> {
-    let t = |name, description, input_schema| ToolDef {
+    let t = |name, description: &str, input_schema| ToolDef {
         name,
-        description,
+        description: description.to_owned(),
         input_schema,
     };
     vec![
@@ -634,9 +687,9 @@ fn todo_tools() -> Vec<ToolDef> {
         )
     };
     let after = || ("after", strings("먼저 끝나야 하는 항목 id(선택)"));
-    let t = |name, description, input_schema| ToolDef {
+    let t = |name, description: &str, input_schema| ToolDef {
         name,
-        description,
+        description: description.to_owned(),
         input_schema,
     };
     vec![
@@ -763,6 +816,7 @@ fn tool_error(code: &str, msg: &str) -> ToolResult {
 
 impl ChatMcp {
     pub(crate) fn new(
+        host: Host,
         session: String,
         tool: String,
         dial: Dial,
@@ -771,6 +825,7 @@ impl ChatMcp {
         todo: TodoCall,
     ) -> Arc<Self> {
         Arc::new(Self {
+            host,
             session,
             tool,
             dial,
@@ -873,7 +928,7 @@ impl ChatMcp {
                     "protocolVersion": p.protocol_version,
                     "capabilities": {"tools": {}},
                     "serverInfo": {"name": "otterminal-chat", "version": "1"},
-                    "instructions": CHAT_INSTRUCTIONS,
+                    "instructions": self.host.words(CHAT_INSTRUCTIONS),
                 }))
             }
             "ping" => json::marshal(&json!({})),
@@ -883,7 +938,14 @@ impl ChatMcp {
                     tools: Vec<ToolDef>,
                 }
                 json::marshal(&L {
-                    tools: chat_tools().into_iter().chain(todo_tools()).collect(),
+                    tools: chat_tools()
+                        .into_iter()
+                        .chain(todo_tools())
+                        .map(|t| ToolDef {
+                            description: self.host.words(&t.description),
+                            ..t
+                        })
+                        .collect(),
                 })
             }
             "tools/call" => {
@@ -931,7 +993,21 @@ impl ChatMcp {
         out
     }
 
-    fn call_tool(self: &Arc<Self>, name: &str, mut args: RawMessage) -> ToolResult {
+    fn call_tool(self: &Arc<Self>, name: &str, args: RawMessage) -> ToolResult {
+        let answered = self.host.answered.as_ref().filter(|_| name == CHAT_SEND);
+        let room = answered
+            .and_then(|_| json::unmarshal::<SendTool>(&args.0).ok())
+            .map(|a| a.room);
+        let result = self.run_tool(name, args);
+        if let (Some(tell), Some(room)) = (answered, room)
+            && !result.is_error
+        {
+            tell(&room);
+        }
+        result
+    }
+
+    fn run_tool(self: &Arc<Self>, name: &str, mut args: RawMessage) -> ToolResult {
         if let Some(op) = todo::tool_op(name) {
             return self.todo_tool(op, &args);
         }

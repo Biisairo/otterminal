@@ -8,7 +8,7 @@ use otter_shared_apipath as apipath;
 use serde_json::{Value, json};
 
 use super::{Req, TestServer};
-use crate::otterctl::promptlink::serve_link;
+use crate::otterctl::promptlink::{serve_link, serve_queue};
 
 const WITHIN: Duration = Duration::from_secs(5);
 const HELD: Duration = Duration::from_secs(8);
@@ -271,4 +271,69 @@ fn agents_are_reported_while_a_result_is_retried() {
     until("목록이 막혔다", || !agents(&l.srv).is_empty());
     drop(l.stdin);
     assert_eq!(l.run.join().unwrap(), 0);
+}
+
+fn queue_run(put: impl Fn(&str, &str) -> Result<(), String>) -> (Vec<Value>, Vec<String>) {
+    let polls = AtomicUsize::new(0);
+    let srv = TestServer::new(move |r: &Req| {
+        if r.path() == apipath::TOOLS_PROMPT_RESULT {
+            return (200, b"{}".to_vec());
+        }
+        match polls.fetch_add(1, Ordering::SeqCst) {
+            0 => (503, b"{}".to_vec()),
+            1 => (
+                200,
+                br#"{"offer":{"id":"o1","text":"a\nb","session":"s1"}}"#.to_vec(),
+            ),
+            _ => (200, br#"{"closed":true}"#.to_vec()),
+        }
+    });
+    let home = tempfile::tempdir().unwrap();
+    serve_queue(&srv.env(home.path()), "t1", put);
+    (results(&srv), waits(&srv))
+}
+
+#[test]
+fn queue_link_puts_the_text_and_tells_the_result() {
+    let seen = Mutex::new(Vec::new());
+    let (got, waits) = queue_run(|session, text| {
+        seen.lock()
+            .unwrap()
+            .push((session.to_owned(), text.to_owned()));
+        Ok(())
+    });
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [("s1".to_owned(), "a\nb".to_owned())]
+    );
+    assert_eq!(got.len(), 1);
+    assert_eq!(
+        (&got[0]["id"], &got[0]["offer"], &got[0]["result"]),
+        (&json!("t1"), &json!("o1"), &json!("queued"))
+    );
+    assert!(waits.iter().all(|w| w.contains("&queue=1")), "{waits:?}");
+}
+
+#[test]
+fn queue_link_gives_a_refused_text_back() {
+    let (got, _) = queue_run(|_, _| Err("no rollout found".to_owned()));
+    assert_eq!(got[0]["result"], "dropped");
+    assert_eq!(got[0]["reason"], "no rollout found");
+}
+
+#[cfg(unix)]
+#[test]
+fn queue_command_runs_in_the_home_and_tells_why_it_failed() {
+    use crate::otterctl::promptlink::run_queue;
+
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path().canonicalize().unwrap();
+    let sh = |body: &str| ["/bin/sh", "-c", body].map(str::to_owned).to_vec();
+    assert_eq!(run_queue(&sh("pwd > at"), &home), Ok(()));
+    let at = std::fs::read_to_string(home.join("at")).unwrap();
+    assert_eq!(at.trim(), home.to_str().unwrap());
+    let why = run_queue(&sh("echo first >&2; echo last >&2; exit 3"), &home).unwrap_err();
+    assert!(why.contains("last"), "{why}");
+    assert!(run_queue(&["/none/codex".to_owned()], &home).is_err());
+    assert!(run_queue(&[], &home).is_err());
 }

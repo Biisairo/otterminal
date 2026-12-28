@@ -3574,6 +3574,7 @@ dependencies = [
  "base64 0.23.1",
  "otter-gocompat",
  "otter-helper-toolline",
+ "otter-shared-activity",
  "otter-shared-agentadapter",
  "otter-shared-agentrec",
  "otter-shared-apipath",
@@ -3649,8 +3650,10 @@ dependencies = [
  "otter-shared-activity",
  "otter-shared-otterenv",
  "otter-shared-platform",
+ "otter-shared-statusline",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "tempfile",
 ]
 
@@ -4381,6 +4384,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "otter-gocompat",
+ "otter-shared-agentadapter",
  "otter-shared-chatimage",
  "otter-shared-chatwire",
  "otter-shared-fanout",

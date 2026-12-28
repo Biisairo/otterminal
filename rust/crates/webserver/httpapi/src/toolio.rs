@@ -119,7 +119,7 @@ impl Server {
         }
     }
 
-    /// 에이전트 메시지를 보낸다 (AGENT_PROMPT_SUBMIT_SRS FR-PSM-40·42). claude 가 도는 탭이면 큐에 넣고
+    /// 에이전트 메시지를 보낸다 (AGENT_PROMPT_SUBMIT_SRS FR-PSM-40·42). 연결로 글을 받는 에이전트가 도는 탭이면 큐에 넣고
     /// `queued`·`held`, 셸만 있으면 거절, 아니면 입력에 넣고 제출해 `pasted` 다.
     pub(crate) fn deliver_envelope(
         &self,
@@ -127,8 +127,8 @@ impl Server {
         envelope: &str,
     ) -> Result<&'static str, DeliverError> {
         let mut put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
-        if put == Enqueued::NoTarget && self.shows_claude(tool_id) {
-            self.inbox.mark_claude(tool_id);
+        if put == Enqueued::NoTarget && self.shows_link_taker(tool_id) {
+            self.inbox.mark_by_link(tool_id);
             put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
         }
         match put {
@@ -146,8 +146,8 @@ impl Server {
         self.tools(None).is_some_and(|h| h.at_prompt(tool_id))
     }
 
-    pub(crate) fn shows_claude(&self, tool_id: &str) -> bool {
-        self.foreground_of(tool_id) == agentadapter::CLAUDE_ID
+    pub(crate) fn shows_link_taker(&self, tool_id: &str) -> bool {
+        agentadapter::takes_link(&self.foreground_of(tool_id), "")
     }
 
     pub(crate) fn foreground_of(&self, tool_id: &str) -> String {
@@ -177,7 +177,13 @@ impl Server {
         if link.is_empty() {
             return write_tool_io_error(StatusCode::BAD_REQUEST, "link 누락");
         }
-        let (n, rx) = match self.inbox.attach_link(&tool_id, &link) {
+        let attached = if r.q("queue").is_empty() {
+            self.inbox.attach_link(&tool_id, &link)
+        } else {
+            let known = self.queue_session(&tool_id);
+            self.inbox.attach_queue(&tool_id, &link, &known)
+        };
+        let (n, rx) = match attached {
             Linked::Closed => return write_json(&PromptWaitResp::closed()),
             Linked::Wait(n, rx) => (n, rx),
         };
@@ -192,12 +198,21 @@ impl Server {
             got = rx => match got {
                 Ok(Some(o)) => write_json(&PromptWaitResp {
                     closed: false,
-                    offer: Some(OfferResp { as_user: o.as_user, id: o.id, mid: o.mid, text: o.text }),
+                    offer: Some(OfferResp { as_user: o.as_user, id: o.id, mid: o.mid, session: o.session, text: o.text }),
                 }),
                 Ok(None) => write_json(&PromptWaitResp::closed()),
                 Err(_) => write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "replaced"),
             },
         }
+    }
+
+    fn queue_session(&self, tool_id: &str) -> String {
+        self.sessions
+            .get(tool_id)
+            .filter(|s| !s.closed)
+            .filter(|s| agentadapter::get(&s.agent).is_ok_and(|a| a.queue.is_some()))
+            .map(|s| s.session_id)
+            .unwrap_or_default()
     }
 
     pub(crate) async fn api_tool_prompt_result(&self, r: &mut Req) -> Response {
@@ -216,6 +231,10 @@ impl Server {
             self.tell_unanswered(&tool_id, chat);
             return write_json(&PromptResultResp { ok: true });
         }
+        if let Some(room) = body.answered {
+            self.inbox.answered(&tool_id, &room);
+            return write_json(&PromptResultResp { ok: true });
+        }
         let clean = |s: &str| agentrec::sanitize(s, agentrec::DETAIL_MAX);
         if !body.error.is_empty() {
             infof!(
@@ -232,6 +251,7 @@ impl Server {
             clean(&body.reason)
         );
         let outcome = match body.result.as_str() {
+            RESULT_QUEUED => Outcome::Queued,
             RESULT_ENTERED => Outcome::Entered,
             RESULT_MISSED => Outcome::Missed,
             _ => Outcome::Dropped,
@@ -503,6 +523,7 @@ struct InboxResp {
     messages: Vec<String>,
 }
 
+const RESULT_QUEUED: &str = "queued";
 const RESULT_ENTERED: &str = "entered";
 const RESULT_MISSED: &str = "missed";
 
@@ -521,6 +542,8 @@ struct OfferResp {
     id: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     mid: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    session: String,
     text: String,
 }
 
@@ -550,6 +573,7 @@ struct PromptResultReq {
     reason: String,
     error: String,
     unanswered: Option<ChatRef>,
+    answered: Option<String>,
 }
 
 #[derive(Serialize)]
