@@ -1,6 +1,6 @@
 # 착수 문서 — claude 에만 있는 기능을 codex · omp · pi 에서도 되게 한다
 
-- 씀: 2026-12-28, 구현 전 확인과 M1~M7 을 마친 뒤 고쳐 썼다
+- 씀: 2026-12-28, 구현 전 확인과 M1~M8 을 마친 뒤 고쳐 썼다
 - 읽는 사람: 이 일을 잇는 다음 세션. 아래 착수 블록이 지시 전부다
 
 ## 착수 블록
@@ -11,10 +11,10 @@
 > 각각을 설치해보고 기능을 뜯어서 가장 동일하게 작동 가능하도록, 추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록 만들어야해.
 
 1. 읽는다: 이 문서 → [`AGENT_PARITY_SRS.md`](./AGENT_PARITY_SRS.md) 전부 → [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md) 4·5·7·9·10·11절 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절.
-2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건, M1(SRS 3.1·3.2절), M2(3.3절, FR-AGP-30), M3(3.4·3.5절), M4(3.6절, codex 의 FR-AGP-47), M5(3.7절), M6(3.8절), M7(3.9절)은 끝났다.
-3. **M8 을 한다.** e2e, 설명서, SRS 8절의 개정 표시다. 실패하는 시험 → 구현 → 검증 → 커밋이다. 남은 일과 배운 것은 2.1절에 있다.
+2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건, M1(SRS 3.1·3.2절), M2(3.3절, FR-AGP-30), M3(3.4·3.5절), M4(3.6절, codex 의 FR-AGP-47), M5(3.7절), M6(3.8절), M7(3.9절), M8(3.10절, V-AGP-1, 8절의 개정 표시)은 끝났다.
+3. **텔레그램에서 대화를 잇는 일의 답을 확인한다.** 2.2절이다. 사용자가 승인했으면 짧은 SRS 를 쓰고 확인받은 뒤 구현한다. 답이 없으면 4번을 먼저 한다.
 4. **`AGENT_ACCOUNTS_SRS.md` 를 쓴다.** 다중 계정(등록, 탭·폴더별 지정, 한도 조회, 전환, 자동 전환)과 omp 의 한도다. 본보기는 `CLAUDE_ACCOUNTS_SRS`, 사실은 조사 9절, 승인 범위는 D-AGP-4 다. 갈리는 것은 한 번에 하나씩 권장안과 함께 묻는다. 진짜 계정이 필요한 확인은 하기 전에 사용자에게 묻는다. 사용자가 확인하기 전에는 구현하지 않는다.
-5. 본편은 다중 계정의 확인을 기다리지 않아도 된다(D-AGP-9). SRS 8절의 개정 표시도 함께 한다.
+5. 본편은 다중 계정의 확인을 기다리지 않아도 된다(D-AGP-9).
 6. 보고하고 main 병합과 push 를 묻는다. 확인 뒤에만 한다. 사용자는 **이 기능을 넣은 뒤 push 하기로 했다.** push 하면 5절의 CI 확인을 한다.
 
 ## 1. 요구의 뜻
@@ -53,6 +53,7 @@
 - M4 의 재료는 `m4/` 에 있다. 진짜 서버를 60920 포트에 격리해 띄우고, 그 탭 안에서 진짜 에이전트를 돌린다. 앞의 것보다 이것을 먼저 쓴다. 띄우는 법과 `runX(이름)` 은 `m4/harness.js.txt` 에 있다. 가짜 모델 `m4/fake5.mjs` 는 글 속의 `CALL <도구> <JSON>` 을 도구 호출로 바꾸고, 채팅 재알림에는 `chat_send` 로 답한다. `m4/bin/otterminal-m4` 는 M4 의 바이너리다. 코드를 고치면 다시 빌드해 바꾼다.
 - M5 의 재료는 `m5/` 에 있다. `m4/` 와 같은 방식이고 에이전트의 실행 파일은 `m4/v` 를 쓴다. 가짜 모델 `m5/fake6.mjs` 는 토큰 65,000 과 codex 의 한도 헤더를 낸다. `m5/harness.js.txt` 의 `runU(이름)` 이 사용률, 한도, 인계 제안을 모은다. 앞의 것보다 이것을 먼저 쓴다.
 - M7 의 재료는 `m7/` 에 있다. `m5/` 와 같은 방식이다. 가짜 모델 `m7/fake7.mjs` 는 글 속의 `FAILTURN`(모델 오류), `MARKDOWN`, `SHELL <명령>`, `ASKME`(질문 도구)를 알아듣는다. `m7/tg.mjs <포트> <기록>` 은 가짜 Telegram 서버다. 서버가 그것을 보게 하려면 `telegram_api.rs` 의 `cfg.telegram_api` 를 환경 변수로 바꾼 시험 빌드가 필요하다. `m7/bin/otterminal-m7` 이 그 빌드이고, `OTTER_TG_BASE` 로 주소를 준다. 그 수정은 커밋하지 않았다. `m7/full.sh` 는 clippy, 전체 시험, Windows 검사, 스크립트 시험을 차례로 돌린다.
+- M8 의 재료는 `m8/` 에 있다. `bin/otterminal-m8` 은 M8 의 바이너리, `gates.sh` 는 게이트와 타입 검사, `full.sh` 는 clippy·전체 시험·Windows 검사·스크립트 시험, `e2e-full.sh` 는 e2e 전량이다. 긴 실행은 새 탭에서 돌린다. 세션의 백그라운드로 돌린 e2e 는 도중에 끊겼다.
 - 새로 돌리기 전에 `box.sh` 안의 `curl https://example.com` 이 실패하는지부터 확인한다.
 - codex 는 `cd /private/tmp/otter-agent-parity/work` 를 한 뒤 부른다. 사용자 홈 아래에서 부르면 샌드박스가 현재 폴더 읽기를 막아 실패한다. 이것 때문에 두 번 헛짚었다.
 - 두 시험을 동시에 돌리지 않는다. 가짜 모델의 포트가 하나다.
@@ -132,9 +133,22 @@ M3 의 알려진 한계(고치지 않았다):
 - `codex queue --message=<글>` 이 도는 동안(시험에서 약 0.1초) 같은 PC 의 다른 OS 사용자가 `ps` 로 메시지 본문을 볼 수 있다(자동 보안 검토의 지적, MEDIUM). codex 0.180 이 글을 받는 길은 `--message` 뿐이고, `codex queue` 만 쓰는 것은 D-AGP-6 이다. 대안은 짧은 알림만 큐에 넣고 본문은 MCP 도구로 읽게 하는 것이다. 위의 길이 상한과 아래의 Windows 한계도 함께 없어지지만, 본문이 화면에 사용자 글로 보이지 않는다. 바꿀지는 사용자에게 물어 두었다. 답하기 전에는 바꾸지 않는다.
 - Windows 의 npm 설치본은 `codex.cmd` 이고 `.cmd` 에는 줄바꿈이 든 인자를 줄 수 없다. 옆의 `codex.js` 를 `node` 로 부르게 했으나 Windows 에서 돌려 보지 않았다.
 
-남은 것:
+M8 이 한 일(커밋 `c471826c6`):
 
-- **M8**: e2e(V-AGP-1), 설명서(`docs/manual/06-agents.md`, `docs/external/features.md` 의 Telegram 절도 본다), SRS 8절의 개정 표시. `docs/internal/architecture.md` 의 어댑터 절은 어댑터가 셋이고 codex 가 best-effort 라고 적어 실제와 다르다.
+- `e2e/agent-parity.spec.ts` 와 `e2e/fake-agent.mjs`. 가짜 codex·omp·pi 가 shim 이 준 훅, MCP 서버, 확장을 진짜로 돌린다. macOS 는 zsh·bash 를 돌렸다. PowerShell 은 CI 에서 처음 돈다.
+- 시험의 셸은 도구 홈의 `.zshrc`·`.bash_profile` 로 PATH 를 가짜와 시스템 폴더로만 둔다. 이것이 없으면 로그인 셸이 PATH 를 다시 정렬해 PC 에 깔린 진짜 에이전트가 뜬다. 첫 실행에서 진짜 pi 0.73.1 이 세 번 떴다. 격리된 홈이라 로그인 정보가 없었고 세션 파일이 생기지 않았다. 사용자에게 알렸다.
+- 설명서 06장의 표, 바깥 문서, 아키텍처의 어댑터 절, 변경 이력, `otterctl` 도움말, 기존 스펙의 개정 표시.
+- 도움말의 문구를 고치면 `helper/runtimebin/testdata` 의 골든 둘(`helper_scenarios.jsonl`, `argparse.golden`)도 함께 고친다.
+
+확인하지 않은 것: Windows 의 npm 판 codex 는 `codex.cmd` 를 거친다. 주입하는 인자가 길어 cmd.exe 의 명령줄 상한(8,191자)에 가까울 수 있다. 길이는 재지 않았다. CI 의 PowerShell e2e 가 처음 확인한다.
+
+### 2.2 텔레그램에서 대화를 잇기 (사용자 보고 2026-12-28, 답을 기다린다)
+
+- 보고: 터미널로 이야기하다가 밖에 나가면, 텔레그램에서 말을 걸 대상이 없어 시작하지 못한다.
+- 원인: 알림에는 답할 수 없다(`TELEGRAM_BRIDGE_SRS` FR-TGB-14). 토픽은 개인채팅을 먼저 열어야 생긴다. 여는 길은 일반 대화의 `접속자` 뿐이고, 채팅 토픽이 켜져 있어야 보인다(`CHAT_TELEGRAM_UX_SRS` FR-CTU-20·21·25·26). 에이전트를 다시 띄우면 개인채팅과 토픽이 사라진다(D-PCH-16·24).
+- 권장안: 에이전트 알림에 `이어서 대화` 단추를 달아 그 에이전트의 개인채팅 토픽을 연다. `접속자` 목록은 내 PC 의 에이전트를 맨 위에 두고 탭 이름과 상태를 보인다. 권한 요청을 텔레그램에서 허용하는 일은 넣지 않는다.
+- 앞선 조사와 사용자 결정: `TERMINAL_CHAT_SWITCH_RESEARCH_2026-12-24.md` 0·2.1절. 터미널의 글을 채팅에 옮기지 않는다는 결정을 지킨다.
+- 코드: `webserver/domain/telegram/src/bridge/menu.rs`(`who`, `menu_button`), `render.rs`(읽음 단추), `bridge.rs`(`on_callback`).
 
 기존에 있던 실패: `scripts/test/uiact-bundle.test.mjs` 의 `[cmdmark]` 시험이 `cmd-pin.js` 때문에 실패한다. 명령 고정(TM-1)이 묶음만 고치고 시험을 고치지 않았다. main 에도 있으므로 push 하면 CI 가 실패한다. 사용자에게 보고했다.
 
