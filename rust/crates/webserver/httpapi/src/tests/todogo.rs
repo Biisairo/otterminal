@@ -25,7 +25,7 @@ async fn edit(env: &Env, patch: Value) {
 async fn go_on(env: &Env) -> Value {
     let o = offer(env).await.expect("이어 가게 하지 않았다");
     assert!(text(&o).contains(GO_ON), "{o}");
-    assert_eq!(o["asUser"], false);
+    assert!(o["mid"].is_null(), "{o}");
     o
 }
 
@@ -96,7 +96,6 @@ async fn an_edit_goes_alone_and_stands_for_going_on() {
     add(&env, "", "사용자 일").await;
     report(&env, "done", "").await;
     let o = offer(&env).await.expect("건네지 않았다");
-    assert_eq!(o["asUser"], true);
     assert!(!text(&o).contains(GO_ON), "{o}");
     settle(&env, &o, "entered").await;
     turn(&env).await;

@@ -78,7 +78,7 @@ async fn an_unknown_todo_is_an_empty_list() {
 }
 
 #[tokio::test]
-async fn a_user_edit_reaches_an_idle_claude_as_the_user() {
+async fn a_user_edit_reaches_an_idle_claude() {
     let env = env();
     report(&env, "idle", "").await;
     let v = add(&env, "", "로그인 고치기").await;
@@ -86,7 +86,6 @@ async fn a_user_edit_reaches_an_idle_claude_as_the_user() {
     assert_eq!(v["undelivered"], true);
     assert_eq!(v["items"][0]["title"], "로그인 고치기");
     let o = offer(&env).await.expect("건네지 않았다");
-    assert_eq!(o["asUser"], true);
     assert!(text(&o).contains("바꾼 이: 사용자"), "{o}");
     settle(&env, &o, "entered").await;
     assert_eq!(list(&env).await["undelivered"], false);
@@ -102,7 +101,6 @@ async fn another_agents_edit_weighs_the_same_but_names_the_agent() {
     report(&env, "idle", "").await;
     add(&env, "p2", "동료가 맡긴 일").await;
     let o = offer(&env).await.expect("건네지 않았다");
-    assert_eq!(o["asUser"], true);
     assert!(text(&o).contains("바꾼 이: 에이전트(p2)"), "{o}");
     assert!(!text(&o).contains("바꾼 이: 사용자"), "{o}");
 }
@@ -117,7 +115,7 @@ async fn the_owners_own_edit_is_not_sent_back() {
 }
 
 #[tokio::test]
-async fn edits_during_a_turn_arrive_once_when_it_ends() {
+async fn edits_during_a_turn_arrive_once_in_it() {
     let env = env();
     report(&env, "working", "").await;
     let v = add(&env, "", "처음").await;
@@ -128,10 +126,9 @@ async fn edits_during_a_turn_arrive_once_when_it_ends() {
     )
     .await;
     assert_eq!(status, 200, "{v}");
-    assert!(offer(&env).await.is_none(), "일하는 중에 건넸다");
     assert_eq!(list(&env).await["items"][0]["title"], "나중");
-    report(&env, "done", "").await;
     let o = offer(&env).await.expect("건네지 않았다");
+    assert_eq!(o["mid"], true);
     assert_eq!(text(&o).matches("바꾼 이: 사용자").count(), 1, "{o}");
     assert!(!text(&o).contains("나중"), "{o}");
 }
@@ -179,7 +176,7 @@ async fn an_edit_outlives_the_session_and_reaches_the_next_one() {
 }
 
 #[tokio::test]
-async fn todo_goes_before_agent_messages() {
+async fn todo_goes_together_with_agent_messages() {
     let env = env();
     report(&env, "working", "").await;
     let r = post(
@@ -190,18 +187,20 @@ async fn todo_goes_before_agent_messages() {
     .await;
     assert_eq!(r.status, 200, "{}", r.body);
     add(&env, "", "일").await;
-    report(&env, "done", "").await;
     let o = offer(&env).await.expect("건네지 않았다");
+    assert_eq!(o["mid"], true);
     assert!(
-        text(&o).contains("바꾼 이: 사용자") && !text(&o).contains("안부"),
+        text(&o).contains("바꾼 이: 사용자") && text(&o).contains("안부"),
         "{o}"
     );
-    settle(&env, &o, "entered").await;
-    report(&env, "working", "").await;
+    settle(&env, &o, "missed").await;
+    assert_eq!(list(&env).await["undelivered"], true);
+    assert!(offer(&env).await.is_none(), "놓친 턴에 다시 건넸다");
     report(&env, "done", "").await;
-    let o = offer(&env).await.expect("건네지 않았다");
-    assert_eq!(o["asUser"], false);
-    assert!(text(&o).contains("안부"), "{o}");
+    let again = offer(&env).await.expect("건네지 않았다");
+    assert_eq!(text(&again), text(&o));
+    settle(&env, &again, "entered").await;
+    assert_eq!(list(&env).await["undelivered"], false);
 }
 
 #[tokio::test]

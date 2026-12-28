@@ -483,7 +483,7 @@ async function asked(t, agent = 'pi') {
   const x = await load(agent, { linked: true });
   t.after(() => x.emit('session_shutdown'));
   await x.link.open();
-  x.link.offer('1', CHAT, { asUser: true });
+  x.link.offer('1', CHAT, { chats: [{ room: 'r1', id: 'm1' }] });
   await x.link.sentCount(1);
   await x.link.begin();
   await x.link.land(CHAT);
@@ -543,7 +543,7 @@ test('도는 턴에 들어간 채팅도 답이 없으면 한 번 다시 알린�
     t.after(() => x.emit('session_shutdown'));
     await x.link.open();
     await x.link.begin();
-    await enter(x, '1', CHAT, { asUser: true });
+    await enter(x, '1', CHAT, { chats: [{ room: 'r1', id: 'm1' }] });
     await x.link.end();
     await x.link.sentCount(2);
     assert.match(x.link.sent[1][0], /room="r1", reply_to="m1"/);
@@ -555,9 +555,9 @@ test('도는 턴에 들어간 채팅에 답했거나 에이전트의 글이면 �
   t.after(() => x.emit('session_shutdown'));
   await x.link.open();
   await x.link.begin();
-  await enter(x, '1', CHAT, { asUser: true });
+  await enter(x, '1', CHAT, { chats: [{ room: 'r1', id: 'm1' }] });
   await x.emit('tool_result', { toolName: 'mcp__otterminal__chat_send', input: { room: 'r1' }, isError: false });
-  await enter(x, '2', `[OTTERMINAL-AGENT-MSG]\n${CHAT}`, { asUser: false });
+  await enter(x, '2', `[OTTERMINAL-AGENT-MSG]\n${CHAT}`, {});
   await x.link.end();
   await sleep(400);
   assert.equal(x.link.sent.length, 2);
@@ -570,7 +570,7 @@ test('되알림 턴의 도중에 온 같은 방의 새 글은 따로 다시 알�
   const [reminder] = x.link.sent[1];
   await x.link.begin();
   await x.link.land(reminder);
-  await enter(x, '2', CHAT.replace('m1', 'm3'), { asUser: true });
+  await enter(x, '2', CHAT.replace('m1', 'm3'), { chats: [{ room: 'r1', id: 'm3' }] });
   await x.link.end();
   await x.link.sentCount(4);
   assert.match(x.link.sent[3][0], /room="r1", reply_to="m3"/);

@@ -280,8 +280,8 @@ function watchChats(submit, tell) {
   };
 
   return {
-    offered: (text) => {
-      for (const { key } of chatsIn(text)) offered.add(key);
+    offered: (list) => {
+      for (const { room, id } of list) offered.add(`${room} ${id}`);
     },
     landed: (text) => {
       for (const { room, id, key } of chatsIn(text)) {
@@ -481,8 +481,8 @@ export default function (pi) {
 
   const door = openDoor(pi, () => main);
   const link = openLink({
-    onOffer: ({ id, text, asUser, mid }) => {
-      if (asUser) chats.offered(text);
+    onOffer: ({ id, text, chats: owed = [], mid }) => {
+      chats.offered(owed);
       door.put({ text, mid, settle: (result, reason) => link.tell({ t: "result", id, result, reason }) });
     },
     onLost: door.lost,

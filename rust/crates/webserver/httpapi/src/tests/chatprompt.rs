@@ -148,7 +148,7 @@ fn text(v: &Value) -> &str {
 }
 
 #[tokio::test]
-async fn open_message_reaches_every_local_agent_of_the_room_as_user() {
+async fn open_message_reaches_every_local_agent_of_the_room() {
     let (env, _) = env(Room::default());
     let (a, b, other) = (
         open(&env, "p1").await,
@@ -161,7 +161,7 @@ async fn open_message_reaches_every_local_agent_of_the_room_as_user() {
     );
     for w in [a, b] {
         let got = offered(w).await;
-        assert_eq!(got["offer"]["asUser"], true);
+        assert_eq!(got["offer"]["chats"], json!([{"room": "g1", "id": "m1"}]));
         let (head, body) = text(&got).split_once('\n').unwrap();
         assert_eq!(body, "/clear 해 줘");
         assert!(!head.starts_with('/'));
@@ -225,7 +225,7 @@ async fn telegram_topic_message_takes_the_same_way() {
         .unwrap()
         .unwrap();
     let got = offered(a).await;
-    assert_eq!(got["offer"]["asUser"], true);
+    assert_eq!(got["offer"]["chats"][0]["room"], "g1");
     assert!(text(&got).ends_with("토픽 글"));
 }
 
@@ -247,23 +247,19 @@ async fn chat_and_telegram_messages_enter_the_open_turn() {
     let topic = offered(a).await;
     assert!(text(&topic).ends_with("토픽 글"));
     for got in [web, topic] {
-        assert_eq!(got["offer"]["asUser"], true);
+        assert_eq!(got["offer"]["chats"][0]["room"], "g1");
         assert_eq!(got["offer"]["mid"], true);
     }
 }
 
 #[tokio::test]
-async fn unread_count_goes_as_agent_prompt_with_the_latest_numbers() {
+async fn unread_count_goes_with_the_latest_numbers() {
     let (env, _) = env(Room::default());
-    let a = open(&env, "p1").await;
     working(&env).await;
     unread(&env, 1, 0).await;
     unread(&env, 3, 2).await;
-    settle().await;
-    assert!(!a.is_finished());
-    done(&env).await;
-    let got = offered(a).await;
-    assert_eq!(got["offer"]["asUser"], false);
+    let got = offered(open(&env, "p1").await).await;
+    assert!(got["offer"]["chats"].is_null(), "{got}");
     assert_eq!(text(&got).matches("[otterminal chat]").count(), 1);
     assert!(text(&got).contains("3건") && text(&got).contains("2건"));
 }
@@ -271,10 +267,10 @@ async fn unread_count_goes_as_agent_prompt_with_the_latest_numbers() {
 #[tokio::test]
 async fn unread_count_is_dropped_when_everything_was_read() {
     let (env, _) = env(Room::default());
-    let a = open(&env, "p1").await;
     working(&env).await;
     unread(&env, 1, 1).await;
     unread(&env, 0, 0).await;
+    let a = open(&env, "p1").await;
     done(&env).await;
     settle().await;
     assert!(!a.is_finished());
@@ -295,15 +291,17 @@ async fn refused_unread_count_comes_back_after_the_next_turn() {
 }
 
 #[tokio::test]
-async fn user_text_goes_before_the_unread_count() {
+async fn user_text_goes_with_the_unread_count_after_it() {
     let (env, _) = env(Room::default());
-    let a = open(&env, "p1").await;
     working(&env).await;
     unread(&env, 1, 0).await;
     say(&env, json!({"room": "g1", "text": "먼저"})).await;
-    done(&env).await;
-    let got = offered(a).await;
-    assert!(text(&got).ends_with("먼저") && !text(&got).contains("[otterminal chat]"));
+    let got = offered(open(&env, "p1").await).await;
+    let t = text(&got);
+    assert!(
+        t.find("먼저").unwrap() < t.find("[otterminal chat]").unwrap(),
+        "{t}"
+    );
 }
 
 #[tokio::test]

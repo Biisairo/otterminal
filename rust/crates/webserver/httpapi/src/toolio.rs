@@ -15,7 +15,7 @@ use crate::Server;
 use crate::ToolHub;
 use crate::ansi::go_string;
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error};
-use crate::inbox::{ChatRef, Enqueued, Linked, Outcome, Queue};
+use crate::inbox::{ChatRef, Enqueued, Linked, Outcome};
 use crate::req::Req;
 use crate::toolhub::{ToolError, with_req};
 
@@ -126,10 +126,10 @@ impl Server {
         tool_id: &str,
         envelope: &str,
     ) -> Result<&'static str, DeliverError> {
-        let mut put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
+        let mut put = self.inbox.enqueue(tool_id, envelope);
         if put == Enqueued::NoTarget && self.shows_link_taker(tool_id) {
             self.inbox.mark_by_link(tool_id);
-            put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
+            put = self.inbox.enqueue(tool_id, envelope);
         }
         match put {
             Enqueued::Queued => Ok(DELIVERY_QUEUED),
@@ -198,7 +198,7 @@ impl Server {
             got = rx => match got {
                 Ok(Some(o)) => write_json(&PromptWaitResp {
                     closed: false,
-                    offer: Some(OfferResp { as_user: o.as_user, id: o.id, mid: o.mid, session: o.session, text: o.text }),
+                    offer: Some(OfferResp { chats: o.chats, id: o.id, mid: o.mid, session: o.session, text: o.text }),
                 }),
                 Ok(None) => write_json(&PromptWaitResp::closed()),
                 Err(_) => write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "replaced"),
@@ -537,8 +537,8 @@ struct ChatUnreadReq {
 
 #[derive(Serialize)]
 struct OfferResp {
-    #[serde(rename = "asUser")]
-    as_user: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    chats: Vec<ChatRef>,
     id: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     mid: bool,

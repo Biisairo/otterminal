@@ -243,9 +243,7 @@ async fn other_interrupt_delivers_when_waiting_and_tells_when_not() {
     let w = spawn_wait(&env);
     assert!(pending(&w).await);
     report(&env, "working", r#","promptId":"a""#).await;
-    env.srv
-        .inbox
-        .enqueue("p1", crate::inbox::Queue::User, "하나");
+    env.srv.inbox.enqueue("p1", "하나");
     interrupt(&env, "system", "a").await;
     assert_eq!(w.await.unwrap().len(), 1);
 

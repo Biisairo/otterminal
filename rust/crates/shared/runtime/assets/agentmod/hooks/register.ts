@@ -1,6 +1,7 @@
 import type { AgentInfo, Child, EngineInterface, Register, Timer, TurnCompleteReason } from 'claude-code'
 
-type Offer = { t: 'offer'; id: string; text: string; asUser?: boolean; mid?: boolean }
+type ChatRef = { room: string; id: string }
+type Offer = { t: 'offer'; id: string; text: string; chats?: ChatRef[]; mid?: boolean }
 type FromLink = Offer | { t: 'closed' }
 
 const RESTART_FIRST_MS = 100
@@ -143,7 +144,7 @@ const chatWatch = ($: EngineInterface, send: (message: object) => Promise<void>)
     const mine = { text: reminderOf(owed), chats: [...owed] }
     asked = mine
     void $.prompt
-      .submit({ text: mine.text })
+      .submit({ text: mine.text, asUser: true })
       .then(done => done.drop === undefined)
       .catch(() => false)
       .then(isEntered => {
@@ -154,8 +155,8 @@ const chatWatch = ($: EngineInterface, send: (message: object) => Promise<void>)
   }
 
   return {
-    offered: (text: string) => {
-      for (const { key } of chatsIn(text)) offered.add(key)
+    offered: (chats: ChatRef[]) => {
+      for (const { room, id } of chats) offered.add(`${room} ${id}`)
     },
     entered: owe,
     started: (text: string) => {
@@ -277,13 +278,13 @@ export const register: Register = on => {
       await $.process.send({ token, text: `${JSON.stringify(message)}\n` }).catch(() => undefined)
     }
 
-    const submit = async ({ id, text, asUser, mid }: Offer) => {
-      if (asUser) chats?.offered(text)
-      const outcome = await $.prompt.submit({ text, ...(asUser && { asUser }), ...(mid && { wait: false }) }).then(
+    const submit = async ({ id, text, chats: owed = [], mid }: Offer) => {
+      chats?.offered(owed)
+      const outcome = await $.prompt.submit({ text, asUser: true, ...(mid && { wait: false }) }).then(
         done => (done.drop === undefined ? { result: 'entered' } : { result: 'dropped', reason: done.drop }),
         error => ({ result: 'dropped', reason: String(error) }),
       )
-      if (asUser && mid && outcome.result === 'entered') chats?.entered(text)
+      if (mid && outcome.result === 'entered') chats?.entered(text)
 
       await send({ t: 'result', id, ...outcome })
     }
