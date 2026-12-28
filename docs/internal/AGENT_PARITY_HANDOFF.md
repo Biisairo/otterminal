@@ -1,6 +1,6 @@
 # 착수 문서 — claude 에만 있는 기능을 codex · omp · pi 에서도 되게 한다
 
-- 씀: 2026-12-28, 구현 전 확인과 M1~M6 을 마친 뒤 고쳐 썼다
+- 씀: 2026-12-28, 구현 전 확인과 M1~M7 을 마친 뒤 고쳐 썼다
 - 읽는 사람: 이 일을 잇는 다음 세션. 아래 착수 블록이 지시 전부다
 
 ## 착수 블록
@@ -11,8 +11,8 @@
 > 각각을 설치해보고 기능을 뜯어서 가장 동일하게 작동 가능하도록, 추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록 만들어야해.
 
 1. 읽는다: 이 문서 → [`AGENT_PARITY_SRS.md`](./AGENT_PARITY_SRS.md) 전부 → [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md) 4·5·7·9·10·11절 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절.
-2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건, M1(SRS 3.1·3.2절), M2(3.3절, FR-AGP-30), M3(3.4·3.5절), M4(3.6절, codex 의 FR-AGP-47), M5(3.7절), M6(3.8절)은 끝났다.
-3. **M7 과 M8 을 Todo 의 순서대로 구현한다.** 묶음마다 실패하는 시험 → 구현 → 검증 → 커밋이다. 남은 일과 배운 것은 2.1절에 있다.
+2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건, M1(SRS 3.1·3.2절), M2(3.3절, FR-AGP-30), M3(3.4·3.5절), M4(3.6절, codex 의 FR-AGP-47), M5(3.7절), M6(3.8절), M7(3.9절)은 끝났다.
+3. **M8 을 한다.** e2e, 설명서, SRS 8절의 개정 표시다. 실패하는 시험 → 구현 → 검증 → 커밋이다. 남은 일과 배운 것은 2.1절에 있다.
 4. **`AGENT_ACCOUNTS_SRS.md` 를 쓴다.** 다중 계정(등록, 탭·폴더별 지정, 한도 조회, 전환, 자동 전환)과 omp 의 한도다. 본보기는 `CLAUDE_ACCOUNTS_SRS`, 사실은 조사 9절, 승인 범위는 D-AGP-4 다. 갈리는 것은 한 번에 하나씩 권장안과 함께 묻는다. 진짜 계정이 필요한 확인은 하기 전에 사용자에게 묻는다. 사용자가 확인하기 전에는 구현하지 않는다.
 5. 본편은 다중 계정의 확인을 기다리지 않아도 된다(D-AGP-9). SRS 8절의 개정 표시도 함께 한다.
 6. 보고하고 main 병합과 push 를 묻는다. 확인 뒤에만 한다. 사용자는 **이 기능을 넣은 뒤 push 하기로 했다.** push 하면 5절의 CI 확인을 한다.
@@ -52,13 +52,14 @@
 - M3 의 재료는 `m3/` 와 `oh2/` 에 있다. `m3/harness.js.txt` 의 `runReal(이름)` 은 omp·pi 네 판, `runCodex(이름, 키, 할 일)` 은 shim 을 거친 진짜 codex 를 돌린다. `m3/srv.mjs` 는 연결을 흉내 내는 서버(60911), `oh2/bin/otterminal` 은 M3 의 바이너리다. 가짜 모델 `fake4.mjs` 를 47811 에 먼저 띄운다.
 - M4 의 재료는 `m4/` 에 있다. 진짜 서버를 60920 포트에 격리해 띄우고, 그 탭 안에서 진짜 에이전트를 돌린다. 앞의 것보다 이것을 먼저 쓴다. 띄우는 법과 `runX(이름)` 은 `m4/harness.js.txt` 에 있다. 가짜 모델 `m4/fake5.mjs` 는 글 속의 `CALL <도구> <JSON>` 을 도구 호출로 바꾸고, 채팅 재알림에는 `chat_send` 로 답한다. `m4/bin/otterminal-m4` 는 M4 의 바이너리다. 코드를 고치면 다시 빌드해 바꾼다.
 - M5 의 재료는 `m5/` 에 있다. `m4/` 와 같은 방식이고 에이전트의 실행 파일은 `m4/v` 를 쓴다. 가짜 모델 `m5/fake6.mjs` 는 토큰 65,000 과 codex 의 한도 헤더를 낸다. `m5/harness.js.txt` 의 `runU(이름)` 이 사용률, 한도, 인계 제안을 모은다. 앞의 것보다 이것을 먼저 쓴다.
+- M7 의 재료는 `m7/` 에 있다. `m5/` 와 같은 방식이다. 가짜 모델 `m7/fake7.mjs` 는 글 속의 `FAILTURN`(모델 오류), `MARKDOWN`, `SHELL <명령>`, `ASKME`(질문 도구)를 알아듣는다. `m7/tg.mjs <포트> <기록>` 은 가짜 Telegram 서버다. 서버가 그것을 보게 하려면 `telegram_api.rs` 의 `cfg.telegram_api` 를 환경 변수로 바꾼 시험 빌드가 필요하다. `m7/bin/otterminal-m7` 이 그 빌드이고, `OTTER_TG_BASE` 로 주소를 준다. 그 수정은 커밋하지 않았다. `m7/full.sh` 는 clippy, 전체 시험, Windows 검사, 스크립트 시험을 차례로 돌린다.
 - 새로 돌리기 전에 `box.sh` 안의 `curl https://example.com` 이 실패하는지부터 확인한다.
 - codex 는 `cd /private/tmp/otter-agent-parity/work` 를 한 뒤 부른다. 사용자 홈 아래에서 부르면 샌드박스가 현재 폴더 읽기를 막아 실패한다. 이것 때문에 두 번 헛짚었다.
 - 두 시험을 동시에 돌리지 않는다. 가짜 모델의 포트가 하나다.
 
 ### 2.1 구현의 상태
 
-M1~M6 의 코드(앞의 다섯은 `rust/crates/shared/agentadapter`):
+M1~M7 의 코드(앞의 여섯은 `rust/crates/shared/agentadapter`):
 
 | 파일 | 하는 일 |
 |---|---|
@@ -66,10 +67,14 @@ M1~M6 의 코드(앞의 다섯은 `rust/crates/shared/agentadapter`):
 | `src/codex.rs` · `src/codex_home.rs` | 판 가르기, 훅과 신뢰 해시, 겹친 폴더 |
 | `src/ext.rs` · `assets/agent-ext.mjs` | omp 와 pi 가 함께 쓰는 확장. 시험은 `scripts/test/agent-ext.test.mjs` |
 | `src/codex_usage.rs` | codex 의 대화 기록 끝에서 사용률과 한도를 읽는다. omp·pi 는 `src/ext.rs` 의 `usage` 다. 어댑터의 `usage` 가 고른다 |
+| `src/codex_record.rs` | codex 의 대화 기록에서 마지막 응답과, 훅 없이 끝난 턴(오류·중단)을 읽는다 |
 | `src/handoff.rs` | 인계 절차의 문서와 스킬, 주입하는 글을 에이전트에 맞게 고치는 `localize` |
 | `runtimebin/src/shim.rs` · `shim/version.rs` | 계획을 받아 실행한다. 판은 `agent-homes/codex-version` 에 기억한다 |
 | `webserver/httpapi/src/inbox.rs` | 대기열. `by_link` 는 연결로 받는 탭, `queues` 는 codex 처럼 큐로 받는 탭이다. 시험은 `tests/inbox.rs`·`tests/codexqueue.rs` |
 | `helper/runtimebin/src/otterctl/promptlink.rs` · `chatmcp.rs` | `serve_link` 는 claude·omp·pi, `serve_queue` 는 codex 의 연결이다. codex 의 MCP 는 `otterctl chat-mcp --queue codex <진짜 codex>` 로 뜬다 |
+
+| `webserver/httpapi/src/turn_watch.rs` | 도는 codex 턴의 기록을 2초마다 보고, 훅 없이 끝났으면 보고를 대신 만든다. 시험은 `tests/turnwatch.rs` |
+| `webserver/domain/telegram/src/bridge/held.rs` | 알람을 그 알람을 만든 보고가 올 때까지 들고 있는다 |
 
 M3 이 정한 동작(커밋 `edd7e9c5e` omp·pi, `3ac989e8f` codex):
 
@@ -110,6 +115,16 @@ M6 이 정한 동작:
 
 M6 의 알려진 한계: otterminal 탭 밖의 터미널에서 도는 세션은 알 수 없다. codex 는 스스로 막는다(조사 11.3절). omp 와 pi 가 막는지는 확인하지 않았다.
 
+M7 이 정한 동작은 SRS 3.9절의 끝에, 사실은 조사 11.8절에 있다. 진짜 여섯 판에서 완료·오류를, codex 와 omp 네 판에서 승인·질문·중단을 가짜 Telegram 서버로 확인했다. claude 는 진짜로 띄우지 않고 훅 보고를 흉내 내 승인·오류·완료를 확인했다.
+
+M7 에서 확인하지 않은 것과 알려진 한계:
+
+- pi 의 질문 창(`ui_prompt_start`), codex 의 `apply_patch` 승인, omp 의 `write`·`edit` 승인은 단위 시험만 했다. e2e 와 실기기 Telegram 은 돌리지 않았다.
+- codex 가 plan 모드가 아닐 때 `request_user_input` 을 부르면 창이 뜨지 않는데도 질문 알람이 한 번 울린다. 훅으로는 모드를 가를 수 없다.
+- 서버가 턴 도중에 다시 뜨면 그 턴의 다음 훅이 올 때까지 codex 의 실패를 보지 못한다.
+- 0.149 아래의 codex 는 전처럼 내용 없이 알린다.
+- claude 의 동작이 하나 바뀌었다. 승인과 오류의 Telegram 알림에 빠져 있던 내용이 실린다. `TELEGRAM_BRIDGE_SRS` 가 정한 대로다. **사용자에게 보고할 때 꼭 말한다.**
+
 M3 의 알려진 한계(고치지 않았다):
 
 - codex 가 뜨고 MCP 가 연결되기 전의 짧은 동안에 온 메시지는 붙여 넣는다. 그때는 옛 판과 가를 수 없다. MCP 가 뜨지 못하면 첫 턴까지 그렇다.
@@ -119,8 +134,7 @@ M3 의 알려진 한계(고치지 않았다):
 
 남은 것:
 
-- **M7**(SRS 3.9절, TC-AGP-7): 텔레그램. 마지막 응답의 자리는 조사 11.6절에 있다.
-- **M8**: e2e(V-AGP-1), 설명서, SRS 8절의 개정 표시.
+- **M8**: e2e(V-AGP-1), 설명서(`docs/manual/06-agents.md`, `docs/external/features.md` 의 Telegram 절도 본다), SRS 8절의 개정 표시. `docs/internal/architecture.md` 의 어댑터 절은 어댑터가 셋이고 codex 가 best-effort 라고 적어 실제와 다르다.
 
 기존에 있던 실패: `scripts/test/uiact-bundle.test.mjs` 의 `[cmdmark]` 시험이 `cmd-pin.js` 때문에 실패한다. 명령 고정(TM-1)이 묶음만 고치고 시험을 고치지 않았다. main 에도 있으므로 push 하면 CI 가 실패한다. 사용자에게 보고했다.
 
@@ -206,6 +220,6 @@ M3 의 알려진 한계(고치지 않았다):
 - 운영 서버(:58146·:58147, `~/.otterminal`)와 그 바이너리를 건드리지 않는다. 읽기 요청도 보내지 않는다. `pkill`·`killall` 을 쓰지 않는다.
 - main 체크아웃에서 운영 이름으로 빌드하지 않는다.
 - push·main 병합·운영 앱 빌드는 사용자 확인 뒤에만 한다.
-- 사용자는 2026-12-28 에 M3 부터 새 세션으로 진행하라고 했다. M4, M5, M7 은 맥락이 차서 넘겼다. 그 밖에 다른 에이전트를 더 띄우는 것은 허락받지 않았다. 맥락이 차서 다음 세션으로 넘기는 것은 예외다.
+- 사용자는 2026-12-28 에 M3 부터 새 세션으로 진행하라고 했다. M4, M5, M7, M8 은 맥락이 차서 넘겼다. 그 밖에 다른 에이전트를 더 띄우는 것은 허락받지 않았다. 맥락이 차서 다음 세션으로 넘기는 것은 예외다.
 - 자동 모드가 막은 명령은 우회하지 않는다.
 - Serena 는 이 worktree 에서 Rust 언어 서버를 띄우지 못한다. 켜면 `.serena/` 만 생긴다. Rust 는 CLI 로 고치고 컴파일로 확인한다.
