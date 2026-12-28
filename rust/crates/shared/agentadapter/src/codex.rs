@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use crate::codex_home::{HOME_ENV, SQLITE_ENV, has_skill, origin, overlay_env};
 use crate::handoff::NO_SKILL_FLAG;
 use crate::launch::{LaunchCtx, LaunchPlan, Version};
-use crate::{Adapter, Handoff, PolicyInjection, Report, Signals, claude};
+use crate::{Adapter, Handoff, PolicyInjection, Report, Signals, claude, codex_usage};
 
 const ID: &str = "codex";
 const HOOKS_SINCE: Version = (0, 149, 0);
@@ -69,6 +69,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     },
     activity_from_notify: true,
     status_line_reporter: false,
+    usage: Some(codex_usage::usage),
     resume: Some(|id| vec!["resume".to_owned(), id.to_owned()]),
     session_pids: None,
     install_assets: Some(|s| ADAPTER.install_handoff(s)),

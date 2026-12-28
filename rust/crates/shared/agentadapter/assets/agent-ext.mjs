@@ -56,12 +56,14 @@ function report(payload) {
 const flushed = () =>
   Promise.race([sending, new Promise((done) => setTimeout(done, FLUSH_MS).unref())]);
 
+const usageOf = (ctx) => quiet(() => ctx.getContextUsage()) || {};
+
 const foreground = (ctx) => quiet(() => ctx.hasUI, false) !== false;
 
 const ident = (ctx) =>
   quiet(() => {
     const sm = ctx.sessionManager;
-    return { sessionId: sm.getSessionId() || "", transcript: sm.getSessionFile() || "" };
+    return { sessionId: sm.getSessionId() || "", transcript: sm.getSessionFile() || "", usage: usageOf(ctx) };
   }, {});
 
 function detailOf(name, input) {

@@ -79,6 +79,7 @@ const ACTIVITY_SECTIONS=[
 const LIMIT_WINDOW_KEYS=Object.freeze(['five_hour','seven_day','seven_day_opus','seven_day_sonnet']);
 /** FR-CAC-93: statusLine 줄에서 짧은 이름을 갖는 창. */
 const LIMIT_SL_KEYS=Object.freeze(['five_hour','seven_day']);
+const LIMIT_SPAN_NAME=/^\d+[hd]$/;
 
 function limitWindowLabel(name){
   if(LIMIT_WINDOW_KEYS.includes(name)) return t('usage.win.'+name);
@@ -113,7 +114,8 @@ function limitCell(name,pct,resetsInSec,level){
   const n=Math.round(pct);
   const used=t('usage.used',{n});
   const has=typeof resetsInSec==='number';
-  return {label:t('usage.sl.'+name),short:t('usage.rail.'+name),n,pct:n+'%',left:has?limitShortLeft(resetsInSec):'',
+  const known=LIMIT_SL_KEYS.includes(name);
+  return {label:known?t('usage.sl.'+name):name,short:known?t('usage.rail.'+name):name,n,pct:n+'%',left:has?limitShortLeft(resetsInSec):'',
     fill:Math.min(100,Math.max(0,pct)),level:level||'',
     title:[limitWindowLabel(name),used,has?limitResetText(resetsInSec):''].filter(Boolean).join(' · ')};
 }
@@ -129,15 +131,25 @@ function limitClock(ms){
  */
 function statusLineView(limits,nowMs){
   const l=(Array.isArray(limits)?limits:[]).find(x=>x&&x.agent==='claude');
-  if(!l) return null;
-  const ws=Array.isArray(l.windows)?l.windows:[];
-  const cells=LIMIT_SL_KEYS.map(name=>{
-    const w=ws.find(x=>x&&x.name===name);
-    return w?limitCell(name,w.usedPct,w.resetsInSec,w.level):null;
-  });
+  const line=l&&limitLine(l,nowMs);
+  return line?{label:t('usage.sl.label'),...line}:null;
+}
+
+function limitLine(l,nowMs){
+  const ws=(Array.isArray(l.windows)?l.windows:[]).filter(Boolean);
+  const cell=w=>w?limitCell(w.name,w.usedPct,w.resetsInSec,w.level):null;
+  const spans=ws.filter(w=>LIMIT_SPAN_NAME.test(w.name)).map(cell).filter(Boolean);
+  const cells=LIMIT_SL_KEYS.map(name=>cell(ws.find(w=>w.name===name))||spans.shift()||null);
   if(!cells.some(Boolean)) return null;
   const stale=typeof l.observedAt==='number'&&nowMs-l.observedAt>LIMIT_STALE_MS;
-  return {label:t('usage.sl.label'),cells,asOf:stale?t('usage.as_of',{t:limitClock(l.observedAt)}):''};
+  return {cells,asOf:stale?t('usage.as_of',{t:limitClock(l.observedAt)}):''};
+}
+
+function agentLimitLines(limits,nowMs){
+  return (Array.isArray(limits)?limits:[]).filter(l=>l&&l.agent&&l.agent!=='claude').flatMap(l=>{
+    const line=limitLine(l,nowMs);
+    return line?[{name:l.agent,tip:t('tip.limit_agent',{agent:l.agent}),...line}]:[];
+  });
 }
 
 /**
@@ -148,7 +160,7 @@ function actUsageSumView(accounts,lines,open){
   const a=accounts.find(x=>x.active)||accounts[0];
   if(a) return {name:a.name,color:a.color,cells:a.mini,open};
   const l=lines[0],solo=lines.length===1;
-  return {name:l.name||l.label,color:l.color||'',cells:l.cells,open:open&&!solo,solo,asOf:l.asOf};
+  return {name:l.name||l.label,color:l.color||'',cells:l.cells,open:open&&!solo,solo,asOf:l.asOf,tip:l.tip};
 }
 
 class ActivityList extends Controller {
@@ -178,13 +190,14 @@ class ActivityList extends Controller {
     const accounts=cacct?claudeAcctFootViews(this.app._claudeAccts,this.app.claude._claudeAcctFold(),this.app._claudeAcctPopId):[];
     const sl=statusLineView(this.app._limits,Date.now());
     const acctSl=cacct?claudeAcctStatusLines(this.app._claudeAcctOtherSl):[];   // MOBILE_UX_OVERHAUL_SRS FR-MUX-81
-    if(!accounts.length&&!sl&&!acctSl.length) return out;
-    const view={accounts,next:accounts.length>1,auto:cacct?claudeAcctAutoView(this.app._claudeAcctAuto):null,acctSl,sl};
+    const agentSl=agentLimitLines(this.app._limits,Date.now());
+    if(!accounts.length&&!sl&&!acctSl.length&&!agentSl.length) return out;
+    const view={accounts,next:accounts.length>1,auto:cacct?claudeAcctAutoView(this.app._claudeAcctAuto):null,acctSl,sl,agentSl};
     // UX_AUDIT_FIX_SRS FR-UXF-73 (D-25): 데스크톱도 요약 줄이 먼저다.
     //   이전 동작: 요약 줄은 모바일에만 있었다 (MOBILE_UX_OVERHAUL_SRS FR-MUX-73)
     //   새  동작: 두 모드 모두. 펼침은 기기에 기억한다 (FR-UXF-74)
     //   이유:     진단 D17·X8 — 데스크톱 바닥이 늘 약 250px 를 차지했다
-    view.sum=actUsageSumView(accounts,sl?acctSl.concat([sl]):acctSl,this._actUsageOpenNow());
+    view.sum=actUsageSumView(accounts,acctSl.concat(sl||[],agentSl),this._actUsageOpenNow());
     out.push({t:'foot',view});
     return out;
   }
@@ -253,16 +266,19 @@ class ActivityList extends Controller {
     // 계정을 모르는 보고는 이름 칸이 빈 마지막 줄이다.
     const lines=(view.acctSl||[]).slice();
     if(view.sl) lines.push(view.sl);
+    for(const l of view.agentSl||[]) this._actLimitRowEl(foot,l);
     if(lines.length) foot.appendChild(domEl('div','act-usage-sl-h',lines[0].label));
-    for(const l of lines){
-      const row=foot.appendChild(domEl('div','act-usage-sl'+(l.key?' cacct-sl':'')+(l.asOf?' stale':'')));
-      row.title=TIP_LIMIT_STATUSLINE+(l.asOf?' · '+l.asOf:'');
-      const who=row.appendChild(domEl('span','cacct-who'));
-      if(l.color) who.appendChild(domEl('span','cacct-dot')).style.background='var(--'+l.color+')';
-      if(l.name) who.appendChild(domEl('span','cacct-name',l.name));
-      this._actCellsEl(row,l.cells);
-    }
+    for(const l of lines) this._actLimitRowEl(foot,l);
     return foot;
+  }
+
+  _actLimitRowEl(foot,l){
+    const row=foot.appendChild(domEl('div','act-usage-sl'+(l.key?' cacct-sl':'')+(l.asOf?' stale':'')));
+    row.title=(l.tip||TIP_LIMIT_STATUSLINE)+(l.asOf?' · '+l.asOf:'');
+    const who=row.appendChild(domEl('span','cacct-who'));
+    if(l.color) who.appendChild(domEl('span','cacct-dot')).style.background='var(--'+l.color+')';
+    if(l.name) who.appendChild(domEl('span','cacct-name',l.name));
+    this._actCellsEl(row,l.cells);
   }
 
   /** FR-MUX-70~72 · FR-UXF-73·74: 요약 줄 — 색 점 · 이름 · 세션·주간 칸 · 펼침 아이콘. 누르면 펼치고 접고, 기억한다. */
@@ -270,7 +286,7 @@ class ActivityList extends Controller {
     const b=document.createElement(v.solo?'div':'button');
     if(v.solo){
       b.className='act-usage-sum'+(v.asOf?' stale':'');
-      b.title=TIP_LIMIT_STATUSLINE+(v.asOf?' · '+v.asOf:'');
+      b.title=(v.tip||TIP_LIMIT_STATUSLINE)+(v.asOf?' · '+v.asOf:'');
     }else{
       b.type='button';b.className='ui-btn ui-btn-ghost act-usage-sum';
       b.setAttribute('aria-expanded',String(v.open));

@@ -386,3 +386,23 @@ async fn handover_global_records_round_trip() {
     b.import_global(&a.export_global());
     assert_eq!(b.export_global()["limits"].0, br#"{"claude":1}"#);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn report_usage_keeps_limits_by_agent() {
+    let d = daemon("b");
+    d.srv.inner.pm.adopt_detached("t1");
+    for body in [
+        r#"{"toolId":"t1","usage":{"rateLimits":{"five_hour":{"usedPct":30}}}}"#,
+        r#"{"toolId":"t1","agent":"codex","usage":{"rateLimits":{"five_hour":{"usedPct":7}}}}"#,
+        r#"{"toolId":"t1","agent":"nobody","usage":{"rateLimits":{"five_hour":{"usedPct":1}}}}"#,
+    ] {
+        assert_eq!(report(&d.report, agentrec::METHOD_USAGE, body), OK);
+    }
+    let mut c = raw(&d.sock);
+    let out: Value =
+        serde_json::from_str(&c.call(r#"{"id":1,"method":"records","params":{}}"#)).unwrap();
+    let l = out["result"]["global"]["limits"].as_object().unwrap();
+    assert_eq!(l.keys().collect::<Vec<_>>(), ["claude", "codex"]);
+    assert_eq!(l["claude"]["windows"]["five_hour"]["usedPct"], 30);
+    assert_eq!(l["codex"]["windows"]["five_hour"]["usedPct"], 7);
+}

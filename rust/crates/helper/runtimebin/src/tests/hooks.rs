@@ -1190,3 +1190,83 @@ fn interrupt_hook_reports_record_and_prompt() {
     assert_eq!(got["interruptSource"], "user");
     assert_eq!(got["interruptReason"], "stop");
 }
+
+fn usage_reports(cap: &Capture) -> Vec<Value> {
+    cap.srv
+        .requests()
+        .iter()
+        .filter(|r| r.path() == apipath::TOOLS_USAGE)
+        .map(|r| serde_json::from_slice(&r.body).unwrap())
+        .collect()
+}
+
+#[test]
+fn activity_of_an_extension_reports_its_usage() {
+    let cap = Capture::new("7");
+    let stdin = hook(
+        json!({"event":"tool_result","sessionId":"s1","usage":{"tokens":50,"contextWindow":200,"percent":25}}),
+    );
+    assert_eq!(cap.activity_hook("omp", &stdin).0, 0);
+    assert_eq!(
+        usage_reports(&cap),
+        [json!({"agent":"omp","toolId":"7","usage":{"contextWindow":
+            {"windowTokens":200,"usedPct":25,"currentUsage":{"inputTokens":50}}}})]
+    );
+}
+
+#[test]
+fn codex_usage_sends_only_numbers() {
+    let cap = Capture::new("7");
+    let dir = tempfile::tempdir().unwrap();
+    let count = json!({"type":"event_msg","payload":{"type":"token_count",
+        "info":{"last_token_usage":{"total_tokens":50},"model_context_window":200},
+        "rate_limits":{"limit_id":"codex","limit_name":CANARY,"plan_type":CANARY,
+            "primary":{"used_percent":7,"window_minutes":300,"resets_at":9}}}});
+    let said = json!({"type":"response_item","payload":{"text":CANARY}});
+    let path = write_transcript(dir.path(), &format!("{said}\n{count}\n"));
+    let stdin = hook(json!({"hook_event_name":"Stop","session_id":"s1","transcript_path":path}));
+    assert_eq!(cap.activity_hook("codex", &stdin).0, 0);
+    assert_eq!(
+        usage_reports(&cap),
+        [json!({"agent":"codex","toolId":"7","usage":{
+            "contextWindow":{"windowTokens":200,"usedPct":25,"currentUsage":{"inputTokens":50}},
+            "rateLimits":{"five_hour":{"usedPct":7,"resetsAt":9}}}})]
+    );
+    assert!(!cap.all().contains(CANARY));
+}
+
+#[test]
+fn usage_is_not_reported_for_subagents_endings_or_claude() {
+    let dir = tempfile::tempdir().unwrap();
+    let count = json!({"payload":{"type":"token_count",
+        "info":{"last_token_usage":{"total_tokens":50},"model_context_window":200}}});
+    let path = write_transcript(dir.path(), &count.to_string());
+    let ext = json!({"tokens":50,"contextWindow":200});
+    for (agent, event) in [
+        (
+            "codex",
+            json!({"hook_event_name":"PermissionRequest","agent_id":"a1","agent_type":"x","tool_name":"Bash","transcript_path":path}),
+        ),
+        (
+            "codex",
+            json!({"hook_event_name":"PreToolUse","agent_id":"a1","agent_type":"x","tool_name":"Bash","transcript_path":path}),
+        ),
+        (
+            "codex",
+            json!({"hook_event_name":"SessionEnd","transcript_path":path}),
+        ),
+        (
+            "claude",
+            json!({"hook_event_name":"Stop","transcript_path":path}),
+        ),
+        (
+            "omp",
+            json!({"event":"subagent","agentId":"a1","status":"started","usage":ext}),
+        ),
+        ("omp", json!({"event":"session_shutdown","usage":ext})),
+    ] {
+        let cap = Capture::new("7");
+        assert_eq!(cap.activity_hook(agent, &hook(event.clone())).0, 0);
+        assert_eq!(usage_reports(&cap), Vec::<Value>::new(), "{event}");
+    }
+}

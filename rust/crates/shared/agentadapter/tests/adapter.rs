@@ -8,7 +8,8 @@ use std::time::{Duration, SystemTime};
 use otter_gocompat::json;
 use otter_shared_agentadapter::*;
 use otter_shared_platform::{ShellProvider, ShellSpec};
-use serde_json::Value;
+use otter_shared_statusline::Usage;
+use serde_json::{Value, json};
 
 fn parse(id: &str, payload: &str) -> Option<Report> {
     (get(id).unwrap().hook_parse)(payload.as_bytes())
@@ -1071,4 +1072,220 @@ fn claude_prompt_id_only_on_main_hooks() {
     )
     .unwrap();
     assert_eq!((r.state.as_str(), r.prompt_id.as_str()), ("waiting", ""));
+}
+
+fn usage(id: &str, payload: Value) -> Option<Usage> {
+    (get(id).unwrap().usage.unwrap())(payload.to_string().as_bytes())
+}
+
+fn context(u: &Usage) -> Option<(f64, f64, f64)> {
+    let c = u.context_window.as_ref()?;
+    Some((
+        c.current_usage.as_ref()?.input_tokens?,
+        c.window_tokens?,
+        c.used_pct?,
+    ))
+}
+
+fn count_line(tokens: u64, limits: Value) -> String {
+    json!({"timestamp": "2026-12-28T04:25:10.956Z", "type": "event_msg", "payload": {
+        "type": "token_count",
+        "info": {
+            "total_token_usage": {"total_tokens": 999_999},
+            "last_token_usage": {"input_tokens": tokens - 20, "output_tokens": 20, "total_tokens": tokens},
+            "model_context_window": 200_000
+        },
+        "rate_limits": limits
+    }})
+    .to_string()
+}
+
+fn limits(id: &str, primary: Value, secondary: Value) -> Value {
+    json!({"limit_id": id, "primary": primary, "secondary": secondary, "plan_type": "pro"})
+}
+
+fn span(used: f64, minutes: Value) -> Value {
+    json!({"used_percent": used, "window_minutes": minutes, "resets_at": 1_798_500_000})
+}
+
+struct Rollout {
+    dir: tempfile::TempDir,
+}
+
+impl Rollout {
+    fn of(lines: &[String]) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("rollout.jsonl"), lines.join("\n")).unwrap();
+        Self { dir }
+    }
+
+    fn usage(&self, event: &str) -> Option<Usage> {
+        usage(
+            "codex",
+            json!({"hook_event_name": event, "session_id": "s",
+                "transcript_path": self.dir.path().join("rollout.jsonl")}),
+        )
+    }
+}
+
+fn windows(u: &Usage) -> Vec<(String, f64)> {
+    u.rate_limits
+        .iter()
+        .flatten()
+        .map(|(name, w)| (name.clone(), w.used_pct.unwrap()))
+        .collect()
+}
+
+#[test]
+fn only_the_status_line_reporter_has_no_usage_of_its_own() {
+    for id in ids() {
+        let ad = get(id).unwrap();
+        assert_eq!(ad.usage.is_none(), ad.status_line_reporter, "{id}");
+    }
+}
+
+#[test]
+fn extension_usage_is_tokens_over_window() {
+    for id in ["omp", "pi"] {
+        let u = usage(
+            id,
+            json!({"event": "tool_result", "usage": {"tokens": 50_000, "contextWindow": 200_000, "percent": 25}}),
+        )
+        .unwrap();
+        assert_eq!(context(&u), Some((50_000.0, 200_000.0, 25.0)), "{id}");
+        assert!(u.rate_limits.is_none(), "{id}");
+    }
+}
+
+#[test]
+fn extension_usage_that_is_unknown_clears_the_old_one() {
+    for blank in [
+        json!({}),
+        json!({"tokens": null, "contextWindow": 200_000, "percent": null}),
+        json!({"tokens": 10, "contextWindow": 0}),
+    ] {
+        let got = usage("omp", json!({"event": "session_start", "usage": blank}));
+        assert_eq!(got, Some(Usage::default()), "{blank}");
+    }
+    assert_eq!(usage("omp", json!({"event": "agent_start"})), None);
+    let broken = (get("pi").unwrap().usage.unwrap())(b"{");
+    assert_eq!(broken, None);
+}
+
+#[test]
+fn codex_usage_reads_the_last_count() {
+    let r = Rollout::of(&[
+        count_line(10_000, Value::Null),
+        count_line(
+            50_000,
+            limits("codex", span(12.5, json!(300)), span(40.0, json!(10_080))),
+        ),
+        json!({"type": "response_item", "payload": {"type": "message", "text": "\"token_count\""}})
+            .to_string(),
+        r#"{"type":"event_msg","payload":{"type":"token_count","info":{"#.to_owned(),
+    ]);
+    let u = r.usage("PostToolUse").unwrap();
+    assert_eq!(context(&u), Some((50_000.0, 200_000.0, 25.0)));
+    assert_eq!(
+        windows(&u),
+        [
+            ("five_hour".to_owned(), 12.5),
+            ("seven_day".to_owned(), 40.0)
+        ]
+    );
+    assert_eq!(
+        u.rate_limits.unwrap()["five_hour"].resets_at,
+        Some(1_798_500_000.0)
+    );
+}
+
+#[test]
+fn codex_limits_are_the_accounts_not_one_models() {
+    let r = Rollout::of(&[
+        count_line(40_000, limits("codex", span(30.0, json!(299)), Value::Null)),
+        count_line(
+            60_000,
+            limits("codex_bengalfox", span(99.0, json!(300)), Value::Null),
+        ),
+    ]);
+    let u = r.usage("Stop").unwrap();
+    assert_eq!(context(&u).unwrap().0, 60_000.0);
+    assert!(u.rate_limits.is_none());
+}
+
+#[test]
+fn codex_windows_are_named_by_their_length() {
+    for (primary, secondary, want) in [
+        (json!(43_200), json!(1_440), ["1d", "30d"]),
+        (json!(60), json!(120), ["1h", "2h"]),
+        (Value::Null, Value::Null, ["five_hour", "seven_day"]),
+    ] {
+        let r = Rollout::of(&[count_line(
+            100,
+            limits("codex", span(1.0, primary), span(2.0, secondary)),
+        )]);
+        let names: Vec<String> = windows(&r.usage("Stop").unwrap())
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(names, want);
+    }
+}
+
+#[test]
+fn codex_without_limits_reports_only_the_context() {
+    for blank in [
+        Value::Null,
+        limits("codex", Value::Null, Value::Null),
+        json!({"limit_id": "codex", "primary": {"used_percent": null}}),
+    ] {
+        let u = Rollout::of(&[count_line(100, blank)])
+            .usage("Stop")
+            .unwrap();
+        assert!(u.context_window.is_some() && u.rate_limits.is_none());
+    }
+}
+
+#[test]
+fn codex_limits_of_an_earlier_turn_are_not_reported_as_new() {
+    let r = Rollout::of(&[count_line(
+        100,
+        limits("codex", span(5.0, json!(300)), Value::Null),
+    )]);
+    for event in ["SessionStart", "UserPromptSubmit"] {
+        let u = r.usage(event).unwrap();
+        assert!(
+            u.context_window.is_some() && u.rate_limits.is_none(),
+            "{event}"
+        );
+    }
+}
+
+#[test]
+fn a_new_codex_session_clears_the_old_usage() {
+    let r = Rollout::of(&[json!({"type": "session_meta", "payload": {}}).to_string()]);
+    assert_eq!(r.usage("SessionStart"), Some(Usage::default()));
+    assert_eq!(r.usage("PostToolUse"), None);
+    let missing = json!({"hook_event_name": "Stop", "transcript_path": "/no/such/rollout"});
+    assert_eq!(usage("codex", missing), None);
+    let null = json!({"hook_event_name": "Stop", "transcript_path": null});
+    assert_eq!(usage("codex", null), None);
+}
+
+#[test]
+fn codex_reads_only_the_end_of_the_record() {
+    let filler = json!({"type": "response_item", "payload": {"text": "가".repeat(200_000)}});
+    let far = Rollout::of(&[count_line(100, Value::Null), filler.to_string()]);
+    assert_eq!(far.usage("PostToolUse"), None);
+    let near = Rollout::of(&[filler.to_string(), count_line(20_000, Value::Null)]);
+    assert_eq!(
+        context(&near.usage("PostToolUse").unwrap()).unwrap().2,
+        10.0
+    );
+}
+
+#[test]
+fn a_full_window_is_not_over_a_hundred() {
+    let r = Rollout::of(&[count_line(260_000, Value::Null)]);
+    assert_eq!(context(&r.usage("Stop").unwrap()).unwrap().2, 100.0);
 }

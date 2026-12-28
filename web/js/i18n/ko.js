@@ -982,6 +982,7 @@ I18N.register('ko', {
   'tip.edge_invite_accept': '이 노드와 간선 맺기',
   'tip.edge_invite_reject': '이 초대 버리기',
   'tip.limit_statusline': 'Claude Code statusLine 이 알린 사용 한도',
+  'tip.limit_agent': '{agent} 세션이 알린 사용 한도',
   'tip.chat_new_group': '그룹 채팅 만들기',
   'tip.chat_room_more': '이 방의 다른 동작',
   'tip.chat_room_actions': '방 동작',

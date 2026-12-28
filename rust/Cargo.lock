@@ -3650,6 +3650,7 @@ dependencies = [
  "otter-shared-activity",
  "otter-shared-otterenv",
  "otter-shared-platform",
+ "otter-shared-statusline",
  "serde",
  "serde_json",
  "sha2 0.11.1",

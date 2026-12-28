@@ -13,6 +13,7 @@ workspace = true
 otter-shared-activity = { path = "../activity" }
 otter-shared-otterenv = { path = "../otterenv" }
 otter-shared-platform = { path = "../platform" }
+otter-shared-statusline = { path = "../statusline" }
 otter-gocompat = { path = "../../gocompat" }
 serde = { workspace = true }
 serde_json = { workspace = true }

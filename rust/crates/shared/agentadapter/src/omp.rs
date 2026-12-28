@@ -35,6 +35,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     },
     activity_from_notify: false,
     status_line_reporter: false,
+    usage: Some(ext::usage),
     // `omp --resume=<value>` (FR-RRC-2).
     resume: Some(|id| vec![format!("--resume={id}")]),
     session_pids: None,

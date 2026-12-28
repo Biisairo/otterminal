@@ -94,6 +94,9 @@ pub(crate) fn run_otterctl_activity(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     }
     if rep.state != activity::ENDED {
         report_session(ctx.env, &tool_id, adapter.id, &rep.session_id);
+        if !rep.state.is_empty() && rep.sub.is_none() {
+            report_usage(ctx.env, adapter, &data, &tool_id);
+        }
     }
     0
 }
@@ -150,6 +153,25 @@ fn report_main_activity(env: &Env, adapter: &Adapter, rep: &Report, tool_id: &st
         env,
         agentrec::METHOD_ACTIVITY,
         apipath::TOOLS_ACTIVITY_SET,
+        &body,
+        HOOK_BUDGET,
+    );
+}
+
+fn report_usage(env: &Env, adapter: &Adapter, data: &[u8], tool_id: &str) {
+    let Some(usage) = adapter.usage.and_then(|read| read(data)) else {
+        return;
+    };
+    let body = agentrec::UsageReport {
+        tool_id: tool_id.to_owned(),
+        agent: adapter.id.to_owned(),
+        usage,
+        account: None,
+    };
+    let _ = post_report(
+        env,
+        agentrec::METHOD_USAGE,
+        apipath::TOOLS_USAGE,
         &body,
         HOOK_BUDGET,
     );

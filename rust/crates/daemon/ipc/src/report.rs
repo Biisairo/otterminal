@@ -249,16 +249,9 @@ impl Inner {
             agentrec::METHOD_USAGE => {
                 let (r, p) =
                     self.report_tool(body, |r: &agentrec::UsageReport| r.tool_id.clone())?;
-                set_record_json(
-                    &p,
-                    ipc::RECORD_USAGE,
-                    &agentrec::Usage {
-                        usage: r.usage.clone(),
-                        observed_at: unix_milli(now),
-                    },
-                );
+                set_record_json(&p, ipc::RECORD_USAGE, &r.record(unix_milli(now)));
                 let windows = r.usage.rate_limits.clone().unwrap_or_default();
-                if let Some(agent) = otter_shared_agentadapter::status_line_reporter()
+                if let Some(agent) = r.limits_owner()
                     && r.account.is_none()
                     && !windows.is_empty()
                 {

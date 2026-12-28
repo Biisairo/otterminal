@@ -3,6 +3,7 @@ use std::io;
 use otter_gocompat::json;
 use otter_shared_activity as activity;
 use otter_shared_platform::write_file_if_changed;
+use otter_shared_statusline::{ContextWindow, Usage};
 use serde::Deserialize;
 
 use crate::install::InstallSpec;
@@ -54,6 +55,15 @@ struct ExtEvent {
     #[serde(rename = "agentType")]
     agent_type: String,
     status: String,
+    usage: Option<ExtUsage>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct ExtUsage {
+    tokens: Option<f64>,
+    #[serde(rename = "contextWindow")]
+    window: Option<f64>,
 }
 
 pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
@@ -82,6 +92,17 @@ pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
         session_id: ev.session_id,
         transcript: ev.transcript,
         ..Report::default()
+    })
+}
+
+pub(crate) fn usage(data: &[u8]) -> Option<Usage> {
+    let ev: ExtEvent = json::unmarshal(data).ok()?;
+    ev.usage.map(|u| Usage {
+        context_window: u
+            .tokens
+            .zip(u.window)
+            .and_then(|(tokens, window)| ContextWindow::of_tokens(tokens, window)),
+        ..Usage::default()
     })
 }
 

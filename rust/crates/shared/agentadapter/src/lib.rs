@@ -6,6 +6,7 @@
 mod claude;
 mod codex;
 mod codex_home;
+mod codex_usage;
 mod ext;
 mod handoff;
 mod install;
@@ -19,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 use otter_gocompat::json::RawMessage;
 use otter_gocompat::{filepath, strconv};
+use otter_shared_statusline::Usage;
 
 pub use claude::CLAUDE_ID;
 pub use ext::ext_file;
@@ -123,6 +125,8 @@ pub type SessionPidsFn = fn(&str, &[PathBuf]) -> Option<Vec<i64>>;
 
 pub type QueueFn = fn(&Path, &str, &str) -> Vec<String>;
 
+pub type UsageFn = fn(&[u8]) -> Option<Usage>;
+
 /// 에이전트 하나의 선언이다 (FR-ADP-1). `Option` 필드의 `None` 은 "하지 않는다"는 선언이다.
 #[derive(Debug, Clone, Copy)]
 pub struct Adapter {
@@ -136,6 +140,7 @@ pub struct Adapter {
     pub activity_from_notify: bool,
     /// statusLine 프록시가 사용량을 보고한다 (FR-ASV-20).
     pub status_line_reporter: bool,
+    pub usage: Option<UsageFn>,
     /// 세션 id 로 재개할 때 Launch 뒤에 붙일 인자 (FR-RRC-1).
     pub resume: Option<fn(&str) -> Vec<String>>,
     pub session_pids: Option<SessionPidsFn>,

@@ -96,7 +96,7 @@ Windows 와 Linux 에서는 돌리지 않았다. 더 옛날 판도 확인하지 
 | D4 | codex 의 도중 전달은 두 길이 있다. 터미널에 붙여 넣으면 codex 가 "다음 도구 뒤" 에 넣지만 입력 중인 초안과 섞인다. `PostToolUse` 훅의 맥락으로 넣으면 섞이지 않지만 화면에 사용자 글로 보이지 않는다. `codex queue` 는 일하는 중에도 받지만, 지금 턴이 끝난 뒤에 꺼낸다(10절) | 큐 / 훅의 맥락 / 붙여넣기 |
 | D5 | pi 0.78 에는 MCP 가 없다. 확장이 도구를 직접 등록해 `otterctl chat-mcp` 로 잇는 길이 있다(도구 등록은 확인했다) | 네 판 모두 확장의 도구로 통일 / 판마다 다르게 |
 | D6 | codex 의 `/` 명령은 내장된 것뿐이고, 스킬 폴더를 인자로 지정하는 길은 없다. 설정 폴더를 겹쳐 만들면 스킬이 된다(10절) | 겹친 폴더의 스킬 / 훅이 알아보는 `/otterminal/migration` / 말로 시킨다 |
-| D7 | codex 는 사용률을 훅으로 주지 않는다. 대화 기록 파일의 `token_count` 줄에 토큰·창 크기·`rate_limits` 가 있다. 가짜 서버라 한도 값은 비어 있었다 | 훅이 올 때 기록의 끝을 읽는다 / 제외한다 |
+| D7 | codex 는 사용률을 훅으로 주지 않는다. 대화 기록 파일의 `token_count` 줄에 토큰·창 크기·`rate_limits` 가 있다. 가짜 서버라 한도 값은 비어 있었다(뒤에 한도 헤더를 내어 확인했다. 11.7절) | 훅이 올 때 기록의 끝을 읽는다 / 제외한다 |
 
 ### 5.1 정해야 할 보안 문제 — codex 의 훅 신뢰
 
@@ -291,3 +291,11 @@ omp 의 `agent_end` 는 `willContinue` 가 거짓일 때만 끝이다. 배경 �
 
 - codex: `Stop` 훅의 `last_assistant_message`. 기록 파일에는 `task_complete` 줄의 `last_agent_message` 다.
 - omp 와 pi: 기록 파일의 `{"type":"message","message":{"role":"assistant","content":[{"type":"text",…}]}}` 가운데 마지막 것이다. omp 19.8 은 뒤에 `model_usage`·`title_change` 줄이 더 온다. 멈춘 턴은 `content` 가 비어 있다. `agent_end` 의 `messages` 에서도 얻는다.
+
+### 11.7 사용률과 한도 (M5 에서 확인)
+
+- codex 는 응답이 끝날 때마다 `token_count` 줄을 쓴다. 훅을 부르기 전에 기록 파일에 닿는다. 0.149 와 0.180 이 같다.
+- 맥락의 토큰은 `info.last_token_usage.total_tokens`, 창 크기는 `info.model_context_window` 다. `total_token_usage` 는 세션의 누계다.
+- 한도는 응답의 `x-codex-*` 헤더에서 온다. `primary`·`secondary` 마다 `used_percent`, `window_minutes`, `resets_at`(초)이 있다. 창의 길이는 요금제마다 다를 수 있다.
+- 응답에 여러 한도가 함께 오면 codex 는 마지막 것만 적는다. 계정 한도와 다른 모델의 한도를 함께 내면 다른 모델의 것만 남았다.
+- omp 와 pi 네 판의 `getContextUsage()` 는 `{tokens, contextWindow, percent}` 다. pi 는 압축 직후 `tokens` 가 비어 있다(형 선언의 설명). omp 는 첫 프롬프트 전에도 시스템 프롬프트의 크기를 낸다.

@@ -10,6 +10,7 @@ const EN = {
   'usage.win.five_hour': 'Current session', 'usage.win.seven_day': 'Current week',
   'usage.used': '{n}% used', 'usage.resets_in': 'Resets in {t}', 'usage.resets_soon': 'Resets soon',
   'usage.as_of': 'as of {t}', 'usage.dur.d': '{n}d', 'usage.dur.h': '{n}h', 'usage.dur.m': '{n}m',
+  'tip.limit_agent': 'Rate limits reported by {agent}',
   'usage.short.d': '{n}d', 'usage.short.h': '{n}h', 'usage.short.m': '{n}m',
   'usage.sl.label': 'statusLine', 'usage.sl.five_hour': 'Session', 'usage.sl.seven_day': 'Week', 'usage.rail.five_hour': '5h', 'usage.rail.seven_day': '7d',
   'cacct.title': 'Claude accounts', 'cacct.active': 'Active', 'cacct.next': 'Next account',
@@ -216,6 +217,36 @@ test('FR-CAC-93: 값이 없으면 statusLine 줄을 그리지 않는다', () => 
   assert.equal(statusLineView([{ agent: 'claude', observedAt: 0, windows: [{ name: 'five_hour', level: '' }] }], 0), null);
 });
 
+const CODEX = { agent: 'codex', observedAt: Date.now(), windows: [
+  { name: 'five_hour', usedPct: 7, resetsInSec: 7800, level: '' },
+  { name: 'seven_day', usedPct: 91, level: 'critical' },
+] };
+
+test('FR-AGP-61: 다른 에이전트의 한도는 이름과 함께 저마다 한 줄이다', () => {
+  const { agentLimitLines } = loadFoot();
+  const [line, ...rest] = plain(agentLimitLines([...SL, CODEX], CODEX.observedAt));
+  assert.deepEqual(rest, []);
+  assert.equal(line.name, 'codex');
+  assert.equal(line.tip, 'Rate limits reported by codex');
+  assert.deepEqual(line.cells.map((c) => [c.label, c.pct, c.level]), [['Session', '7%', ''], ['Week', '91%', 'critical']]);
+  assert.equal(line.asOf, '');
+  assert.equal(plain(agentLimitLines([CODEX], CODEX.observedAt + 11 * 60_000))[0].asOf, 'as of ' + clock(CODEX.observedAt));
+});
+
+test('FR-AGP-61: 길이가 다른 창은 빈 칸에 제 이름으로 선다', () => {
+  const { agentLimitLines } = loadFoot();
+  const cells = (windows) => plain(agentLimitLines([{ agent: 'codex', observedAt: 0, windows }], 0)).map((l) => l.cells.map((c) => c && [c.label, c.short, c.pct]));
+  assert.deepEqual(cells([{ name: '30d', usedPct: 12 }]), [[['30d', '30d', '12%'], null]]);
+  assert.deepEqual(cells([{ name: '1d', usedPct: 3 }, { name: 'five_hour', usedPct: 4 }]), [[['Session', '5h', '4%'], ['1d', '1d', '3%']]]);
+});
+
+test('FR-AGP-61: 값이 없으면 줄을 그리지 않는다', () => {
+  const { agentLimitLines } = loadFoot();
+  for (const limits of [undefined, [], SL, [null], [{ agent: 'codex' }], [{ agent: 'codex', windows: [{ name: 'five_hour' }] }]]) {
+    assert.deepEqual(plain(agentLimitLines(limits, 0)), []);
+  }
+});
+
 // ── 바닥의 조립 (FR-CAC-90) ──
 
 function footApp(ctx) {
@@ -282,6 +313,21 @@ test('FR-UQF-174: 계정이 없고 줄이 하나면 누를 수 없는 요약 한
   foot = draw();
   assert.ok(foot.children[0].className.split(' ').includes('ui-btn'), '줄이 둘이면 펼치는 단추다');
   assert.equal(foot.children.filter((c) => c.className.split(' ')[0] === 'act-usage-sl').length, 2);
+});
+
+test('FR-AGP-61: 에이전트의 줄은 statusLine 머리 위에 서고, 혼자면 이름을 단 요약 한 줄이다', () => {
+  const app = footApp(loadFoot());
+  const draw = () => app.agents.list._actUsageFootEl(app.agents.list._actItems().at(-1).view);
+  app._limits = [CODEX];
+  let foot = draw();
+  assert.equal(foot.children.length, 1);
+  assert.equal(foot.children[0].className, 'act-usage-sum');
+  assert.equal(foot.children[0].title, 'Rate limits reported by codex');
+  assert.equal(find(foot, 'cacct-name').textContent, 'codex');
+  app._limits = [...SL, CODEX];
+  foot = draw();
+  assert.deepEqual(foot.children.slice(1).map((c) => c.className), ['act-usage-sl', 'act-usage-sl-h', 'act-usage-sl']);
+  assert.equal(find(foot.children[1], 'cacct-name').textContent, 'codex');
 });
 
 test('FR-UQF-175: 막대의 툴팁은 이름·사용률·보이는 줄이고, 초기화를 모르면 그 자리가 없다', () => {

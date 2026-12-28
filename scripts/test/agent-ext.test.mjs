@@ -107,7 +107,7 @@ async function load(agent, { settles = false, linked = false, landMs = 10_000 } 
   const sent = [];
   const tools = new Map();
   const commands = new Map();
-  const screen = { isIdle: true, draft: '', isAborted: false, refuse: undefined };
+  const screen = { isIdle: true, draft: '', isAborted: false, refuse: undefined, usage: () => undefined };
   const pi = {
     events: { on: (name, f) => bus.set(name, f) },
     on: (name, f) => handlers.set(name, [...(handlers.get(name) ?? []), f]),
@@ -124,6 +124,7 @@ async function load(agent, { settles = false, linked = false, landMs = 10_000 } 
     hasUI,
     isIdle: () => screen.isIdle,
     signal: { aborted: screen.isAborted },
+    getContextUsage: () => screen.usage(),
     ui: {
       getEditorText: () => screen.draft,
       setEditorText: (text) => {
@@ -609,4 +610,17 @@ test('인계 명령은 절차를 인자와 함께 지시로 넣는다', { skip }
   x.link.screen.isIdle = false;
   await handler('', x.ctx());
   assert.deepEqual(x.link.sent[1], ['# 인계\n인자: \n', { deliverAs: 'followUp' }]);
+});
+
+test('보고마다 맥락 사용률을 싣고, 모르면 비운다', { skip }, async () => {
+  const x = await load('pi');
+  const usage = { tokens: 50, contextWindow: 200, percent: 25 };
+  await x.emit('session_start');
+  x.link.screen.usage = () => usage;
+  await x.emit('agent_start');
+  x.link.screen.usage = () => {
+    throw new Error('아직 모른다');
+  };
+  await x.emit('tool_result', { toolName: 'bash' });
+  assert.deepEqual((await x.reports(3)).map((r) => r.usage), [{}, usage, {}]);
 });

@@ -25,6 +25,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     },
     activity_from_notify: false,
     status_line_reporter: false,
+    usage: Some(ext::usage),
     resume: Some(|id| vec!["--session".to_owned(), id.to_owned()]),
     session_pids: None,
     install_assets: Some(|s| ext::install(s, &ADAPTER)),

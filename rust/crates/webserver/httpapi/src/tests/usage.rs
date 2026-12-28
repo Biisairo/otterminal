@@ -338,6 +338,7 @@ fn card_usage_of_fallbacks() {
             ..Usage::default()
         },
         observed_at: 0,
+        ..ToolUsage::default()
     };
     let got = card_usage_of(None, Some(&u), p).unwrap();
     assert_eq!(
@@ -387,4 +388,51 @@ fn parse_context_policy_reads_orchestration() {
         parse_context_policy(b"not json"),
         ContextPolicy::default_policy()
     );
+}
+
+const CODEX_USAGE: &str = r#"{"toolId":"p1","agent":"codex","usage":{
+"contextWindow":{"windowTokens":200000,"usedPct":45,"currentUsage":{"inputTokens":90000}},
+"rateLimits":{"five_hour":{"usedPct":7},"seven_day":{"usedPct":91}}}}"#;
+
+#[tokio::test]
+async fn another_agents_limits_stand_beside_the_first() {
+    let env = p1_env();
+    post(&env.srv, "/api/tools/usage", USAGE_BODY).await;
+    post(&env.srv, "/api/tools/usage", CODEX_USAGE).await;
+    let o = get(&env.srv, "/api/tools/activity/get?id=p1").await.json();
+    let l = o["limits"].as_array().unwrap();
+    let agents: Vec<_> = l.iter().map(|x| x["agent"].as_str().unwrap()).collect();
+    assert_eq!(agents, ["claude", "codex"]);
+    assert_eq!(l[0]["windows"][0]["usedPct"], 12.5);
+    assert_eq!(l[1]["windows"][0]["usedPct"], 7);
+    let c = &o["context"];
+    assert_eq!(
+        (&c["usedPct"], &c["tokens"], &c["source"]),
+        (&45.into(), &90000.into(), &"hook".into()),
+        "{c}"
+    );
+}
+
+#[tokio::test]
+async fn an_unknown_agents_limits_are_dropped() {
+    let env = p1_env();
+    let body = CODEX_USAGE.replace("codex", "nobody");
+    assert_eq!(post(&env.srv, "/api/tools/usage", &body).await.status, 200);
+    let o = get(&env.srv, "/api/tools/activity").await.json();
+    assert_eq!(o["limits"], serde_json::json!([]));
+}
+
+#[tokio::test]
+async fn an_empty_report_clears_the_context() {
+    let env = p1_env();
+    post(&env.srv, "/api/tools/usage", CODEX_USAGE).await;
+    post(
+        &env.srv,
+        "/api/tools/usage",
+        r#"{"toolId":"p1","agent":"codex","usage":{}}"#,
+    )
+    .await;
+    let o = get(&env.srv, "/api/tools/activity/get?id=p1").await.json();
+    assert!(o["context"].get("usedPct").is_none(), "{o}");
+    assert_eq!(o["limits"][0]["agent"], "codex");
 }

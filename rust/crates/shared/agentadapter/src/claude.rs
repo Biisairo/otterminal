@@ -38,6 +38,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     },
     activity_from_notify: false,
     status_line_reporter: true,
+    usage: None,
     // `claude --resume <session-id>` (FR-RRC-2).
     resume: Some(|id| vec!["--resume".to_owned(), id.to_owned()]),
     session_pids: Some(session_pids),

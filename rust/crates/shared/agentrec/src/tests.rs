@@ -140,8 +140,8 @@ fn record_shapes_keep_stage1_json() {
     );
     assert_eq!(
         s(json::marshal(&Usage {
-            usage: statusline::Usage::default(),
-            observed_at: 7
+            observed_at: 7,
+            ..Usage::default()
         })
         .unwrap()),
         r#"{"observedAt":7}"#
@@ -152,6 +152,7 @@ fn record_shapes_keep_stage1_json() {
             ..statusline::Usage::default()
         },
         observed_at: 7,
+        ..Usage::default()
     };
     assert_eq!(
         s(json::marshal(&u).unwrap()),
@@ -269,4 +270,33 @@ fn turn_fields_are_sanitized_and_bounded() {
     };
     assert_eq!(r.turn_fields().prompt_id, r.prompt_id);
     assert_eq!(r.turn_fields().reason, r.interrupt_reason);
+}
+
+#[test]
+fn limits_belong_to_the_agent_that_reports_them() {
+    let owner = |agent: &str| {
+        UsageReport {
+            agent: agent.into(),
+            ..Default::default()
+        }
+        .limits_owner()
+    };
+    assert_eq!(owner(""), Some("claude"));
+    assert_eq!(owner("codex"), Some("codex"));
+    assert_eq!(owner("nobody"), None);
+}
+
+#[test]
+fn a_usage_record_keeps_its_agent() {
+    let r: UsageReport =
+        json::unmarshal(br#"{"toolId":"t","agent":"codex","usage":{"effort":"high"}}"#).unwrap();
+    let raw = json::marshal(&r.record(7)).unwrap();
+    assert_eq!(
+        String::from_utf8(raw.clone()).unwrap(),
+        r#"{"effort":"high","agent":"codex","observedAt":7}"#
+    );
+    let back: Usage = json::unmarshal(&raw).unwrap();
+    assert_eq!((back.agent.as_str(), back.observed_at), ("codex", 7));
+    let plain = json::marshal(&UsageReport::default().record(7)).unwrap();
+    assert_eq!(plain, br#"{"observedAt":7}"#);
 }

@@ -134,10 +134,31 @@ impl ActivityReport {
 pub struct UsageReport {
     #[serde(rename = "toolId")]
     pub tool_id: String,
+    #[serde(skip_serializing_if = "is_empty")]
+    pub agent: String,
     pub usage: statusline::Usage,
     /// 그 세션이 로그인한 Claude 계정 (FR-CAC-78). 모르면 없다.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub account: Option<ReportAccount>,
+}
+
+impl UsageReport {
+    pub fn record(&self, observed_at: i64) -> Usage {
+        Usage {
+            usage: self.usage.clone(),
+            agent: self.agent.clone(),
+            observed_at,
+        }
+    }
+
+    pub fn limits_owner(&self) -> Option<&'static str> {
+        if self.agent.is_empty() {
+            return otter_shared_agentadapter::status_line_reporter();
+        }
+        otter_shared_agentadapter::get(&self.agent)
+            .ok()
+            .map(|a| a.id)
+    }
 }
 
 /// statusLine 보고의 계정. 토큰은 없다.
@@ -177,6 +198,7 @@ pub fn notify_reason(r: &str) -> &str {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Usage {
     pub usage: statusline::Usage,
+    pub agent: String,
     pub observed_at: i64,
 }
 
@@ -205,6 +227,8 @@ struct UsageOut<'a> {
     context_window: &'a Option<statusline::ContextWindow>,
     #[serde(skip_serializing_if = "Option::is_none")]
     rate_limits: &'a Option<BTreeMap<String, statusline::RateWindow>>,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    agent: &'a str,
     observed_at: i64,
 }
 
@@ -223,6 +247,7 @@ impl Serialize for Usage {
             cost: &u.cost,
             context_window: &u.context_window,
             rate_limits: &u.rate_limits,
+            agent: &self.agent,
             observed_at: self.observed_at,
         }
         .serialize(s)
@@ -244,6 +269,7 @@ struct UsageIn {
     cost: Option<statusline::Cost>,
     context_window: Option<statusline::ContextWindow>,
     rate_limits: Option<BTreeMap<String, statusline::RateWindow>>,
+    agent: String,
     observed_at: i64,
 }
 
@@ -264,6 +290,7 @@ impl<'de> Deserialize<'de> for Usage {
                 context_window: u.context_window,
                 rate_limits: u.rate_limits,
             },
+            agent: u.agent,
             observed_at: u.observed_at,
         })
     }
