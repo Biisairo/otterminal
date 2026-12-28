@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use otter_gocompat::json::{self, RawMessage};
 use otter_gocompat::strconv::format_float;
+use otter_shared_activity as activity;
 use otter_shared_agentadapter::{self as agentadapter, Adapter, Report};
 use otter_shared_agentrec as agentrec;
 use otter_shared_apipath as apipath;
@@ -90,7 +91,9 @@ pub(crate) fn run_otterctl_activity(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
             HOOK_BUDGET,
         );
     }
-    report_session(ctx.env, &tool_id, adapter.id, &rep.session_id);
+    if rep.state != activity::ENDED {
+        report_session(ctx.env, &tool_id, adapter.id, &rep.session_id);
+    }
     0
 }
 

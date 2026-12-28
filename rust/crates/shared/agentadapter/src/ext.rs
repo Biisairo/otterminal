@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use crate::install::InstallSpec;
 use crate::launch::LaunchCtx;
-use crate::{InterruptReport, Report};
+use crate::{InterruptReport, Report, SubReport};
 
 const SOURCE: &str = include_str!("../assets/agent-ext.mjs");
 const RETIRED_FILE: &str = "omp-activity.mjs";
@@ -44,10 +44,18 @@ struct ExtEvent {
     #[serde(rename = "sessionId")]
     session_id: String,
     transcript: String,
+    #[serde(rename = "agentId")]
+    agent_id: String,
+    #[serde(rename = "agentType")]
+    agent_type: String,
+    status: String,
 }
 
 pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
     let ev: ExtEvent = json::unmarshal(data).ok()?;
+    if ev.event == "subagent" {
+        return subagent(ev);
+    }
     let state = match ev.event.as_str() {
         "session_start" | "interrupted" => activity::IDLE,
         "agent_start" | "turn_start" | "turn_end" | "tool_call" | "tool_result" | "compaction" => {
@@ -66,6 +74,29 @@ pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
         }),
         tool: ev.tool,
         detail: ev.detail,
+        session_id: ev.session_id,
+        transcript: ev.transcript,
+        ..Report::default()
+    })
+}
+
+fn subagent(ev: ExtEvent) -> Option<Report> {
+    if ev.agent_id.is_empty() {
+        return None;
+    }
+    let state = if ev.status == "started" {
+        activity::WORKING
+    } else {
+        activity::DONE
+    };
+    Some(Report {
+        sub: Some(SubReport {
+            agent_id: ev.agent_id,
+            agent_type: ev.agent_type,
+            state: state.to_owned(),
+            detail: ev.detail,
+            ..SubReport::default()
+        }),
         session_id: ev.session_id,
         transcript: ev.transcript,
         ..Report::default()

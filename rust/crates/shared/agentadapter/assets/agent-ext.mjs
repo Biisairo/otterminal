@@ -71,12 +71,15 @@ export default function (pi) {
   let running = false;
   let ended = false;
   let last;
+  let main;
 
   const on = (name, handler) =>
     quiet(() =>
       pi.on(name, async (event, ctx) => {
         quiet(() => {
-          if (foreground(ctx)) handler(event || {}, ctx);
+          if (!foreground(ctx)) return;
+          main = ctx;
+          handler(event || {}, ctx);
         });
         if (name === "session_shutdown") await flushed();
       }),
@@ -94,6 +97,19 @@ export default function (pi) {
 
   const settles = typeof pi.registerMcpServer === "function";
 
+  quiet(() =>
+    pi.events.on("task:subagent:lifecycle", (e) => {
+      if (!main || !e) return;
+      report({
+        event: "subagent",
+        agentId: String(e.id || ""),
+        agentType: String(e.agent || ""),
+        status: String(e.status || ""),
+        detail: String(e.description || ""),
+        ...ident(main),
+      });
+    }),
+  );
   tell("session_start", "session_start");
   tell("session_shutdown", "session_shutdown");
   on("agent_start", (_e, ctx) => {

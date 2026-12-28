@@ -13,6 +13,8 @@ const HOOKS_SINCE: Version = (0, 149, 0);
 const NO_DAEMON_SINCE: Version = (0, 160, 0);
 const HOOK_TIMEOUT_SEC: u32 = 600;
 const LAST_HOOK_TIMEOUT_SEC: u32 = 3;
+const PATCH_TOOL: &str = "apply_patch";
+const PATCH_MARKS: &[&str] = &["*** Add File: ", "*** Update File: ", "*** Delete File: "];
 
 #[cfg(windows)]
 const FLAGS_SOURCE: &str = r"C:\<session-flags>\config.toml";
@@ -69,18 +71,49 @@ struct NotifyEvent {
     #[serde(rename = "last-assistant-message")]
     last_message: String,
     hook_event_name: String,
+    turn_id: String,
+    tool_name: String,
+    tool_input: PatchInput,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PatchInput {
+    command: String,
 }
 
 pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
     let ev: NotifyEvent = json::unmarshal(data).ok()?;
     if !ev.hook_event_name.is_empty() {
-        return claude::parse_hook(data);
+        return claude::parse_hook(data).map(|r| with_codex_fields(r, ev));
     }
     (ev.kind == "agent-turn-complete").then(|| Report {
         state: activity::DONE.to_owned(),
         detail: ev.last_message,
         ..Report::default()
     })
+}
+
+fn with_codex_fields(mut r: Report, ev: NotifyEvent) -> Report {
+    let files = (ev.tool_name == PATCH_TOOL).then(|| patched_files(&ev.tool_input.command));
+    match (&mut r.sub, files) {
+        (Some(sub), Some(files)) => sub.detail = files,
+        (None, Some(files)) => r.detail = files,
+        _ => {}
+    }
+    if r.sub.is_none() {
+        r.prompt_id = ev.turn_id;
+    }
+    r
+}
+
+fn patched_files(patch: &str) -> String {
+    patch
+        .lines()
+        .filter_map(|line| PATCH_MARKS.iter().find_map(|mark| line.strip_prefix(mark)))
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 const CHAT_COMMANDS: &[&str] = &["resume", "fork"];

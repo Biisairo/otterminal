@@ -894,6 +894,63 @@ fn extension_reports_waiting_and_interrupt() {
 }
 
 #[test]
+fn codex_patch_shows_the_files() {
+    let hook = |extra: &str, patch: &str| {
+        let input = serde_json::json!({ "command": patch });
+        parse(
+            "codex",
+            &format!(
+                r#"{{"hook_event_name":"PreToolUse","tool_name":"apply_patch","turn_id":"t1"{extra},"tool_input":{input}}}"#
+            ),
+        )
+        .unwrap()
+    };
+    let one =
+        "*** Begin Patch\n*** Update File: src/a b.rs\n@@\n-x\n+*** Add File: no\n*** End Patch";
+    let r = hook("", one);
+    assert_eq!(
+        (r.detail.as_str(), r.prompt_id.as_str()),
+        ("src/a b.rs", "t1")
+    );
+    let many = "*** Begin Patch\n*** Add File: a\n+1\n*** Delete File: b\n*** End Patch";
+    assert_eq!(hook("", many).detail, "a, b");
+    assert_eq!(hook("", "garbage").detail, "");
+    let r = hook(r#","agent_id":"x","agent_type":"default""#, one);
+    assert_eq!((r.state.as_str(), r.prompt_id.as_str()), ("", ""));
+    assert_eq!(r.sub.unwrap().detail, "src/a b.rs");
+}
+
+#[test]
+fn extension_subagents_do_not_touch_the_main_state() {
+    for (status, want) in [
+        ("started", "working"),
+        ("completed", "done"),
+        ("failed", "done"),
+        ("aborted", "done"),
+    ] {
+        let r = parse(
+            "omp",
+            &format!(
+                r#"{{"event":"subagent","agentId":"a1","agentType":"task","status":"{status}","detail":"d"}}"#
+            ),
+        )
+        .unwrap();
+        assert_eq!(r.state, "");
+        let s = r.sub.unwrap();
+        assert_eq!(
+            (
+                s.agent_id.as_str(),
+                s.agent_type.as_str(),
+                s.state.as_str(),
+                s.detail.as_str()
+            ),
+            ("a1", "task", want, "d")
+        );
+    }
+    assert!(parse("omp", r#"{"event":"subagent","status":"started"}"#).is_none());
+}
+
+#[test]
 fn codex_hooks_read_like_claude() {
     let r = parse(
         "codex",

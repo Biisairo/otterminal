@@ -1,6 +1,6 @@
 # 착수 문서 — claude 에만 있는 기능을 codex · omp · pi 에서도 되게 한다
 
-- 씀: 2026-12-28, 구현 전 확인과 M1 을 마친 세션이 고쳐 썼다
+- 씀: 2026-12-28, 구현 전 확인과 M1·M2 를 마친 세션이 고쳐 썼다
 - 읽는 사람: 이 일을 잇는 다음 세션. 아래 착수 블록이 지시 전부다
 
 ## 착수 블록
@@ -11,8 +11,8 @@
 > 각각을 설치해보고 기능을 뜯어서 가장 동일하게 작동 가능하도록, 추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록 만들어야해.
 
 1. 읽는다: 이 문서 → [`AGENT_PARITY_SRS.md`](./AGENT_PARITY_SRS.md) 전부 → [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md) 4·5·7·9·10·11절 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절.
-2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건과 M1(SRS 3.1·3.2절)은 끝났다.
-3. **M2 부터 M8 까지 Todo 의 순서대로 구현한다.** 묶음마다 실패하는 시험 → 구현 → 검증 → 커밋이다. 남은 일과 배운 것은 2.1절에 있다.
+2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건, M1(SRS 3.1·3.2절), M2(3.3절, FR-AGP-30)는 끝났다.
+3. **M3 부터 M8 까지 Todo 의 순서대로 구현한다.** 묶음마다 실패하는 시험 → 구현 → 검증 → 커밋이다. 남은 일과 배운 것은 2.1절에 있다.
 4. **`AGENT_ACCOUNTS_SRS.md` 를 쓴다.** 다중 계정(등록, 탭·폴더별 지정, 한도 조회, 전환, 자동 전환)과 omp 의 한도다. 본보기는 `CLAUDE_ACCOUNTS_SRS`, 사실은 조사 9절, 승인 범위는 D-AGP-4 다. 갈리는 것은 한 번에 하나씩 권장안과 함께 묻는다. 진짜 계정이 필요한 확인은 하기 전에 사용자에게 묻는다. 사용자가 확인하기 전에는 구현하지 않는다.
 5. 본편은 다중 계정의 확인을 기다리지 않아도 된다(D-AGP-9). SRS 8절의 개정 표시도 함께 한다.
 6. 보고하고 main 병합과 push 를 묻는다. 확인 뒤에만 한다. 사용자는 **이 기능을 넣은 뒤 push 하기로 했다.** push 하면 5절의 CI 확인을 한다.
@@ -55,7 +55,7 @@
 
 ### 2.1 구현의 상태
 
-M1 의 코드(`rust/crates/shared/agentadapter`):
+M1·M2 의 코드(`rust/crates/shared/agentadapter`):
 
 | 파일 | 하는 일 |
 |---|---|
@@ -64,17 +64,16 @@ M1 의 코드(`rust/crates/shared/agentadapter`):
 | `src/ext.rs` · `assets/agent-ext.mjs` | omp 와 pi 가 함께 쓰는 확장. 시험은 `scripts/test/agent-ext.test.mjs` |
 | `runtimebin/src/shim.rs` · `shim/version.rs` | 계획을 받아 실행한다. 판은 `agent-homes/codex-version` 에 기억한다 |
 
-M1 에서 M2 의 일부를 함께 했다: 신호 선언, codex 훅의 해석(claude 와 같은 함수), 승인 대기와 중단, 서브에이전트가 부모를 덮던 결함.
-
 남은 것:
 
-- **M2**: codex `apply_patch` 의 상세(FR-AGP-23). codex 의 `turn_id` 를 `prompt_id` 로 읽기. `/new` 뒤에 늦게 오는 옛 세션의 `SessionEnd` 무시(조사 11.3). omp 의 서브에이전트 활동 보고(`task:subagent:lifecycle`).
 - **M3**: 연결은 codex 에서는 주입한 `chat-mcp` 가, omp 와 pi 에서는 확장이 맡는다. 첫 프롬프트 전의 codex 는 연결이 없는 것으로 본다(D-AGP-14). omp 17.4 는 `message_start` 뒤에 초안을 되돌린다.
 - **M4**: 확장의 도구에는 `approval: "read"` 와 `loadMode: "essential"` 을 준다. codex 는 `default_tools_approval_mode="approve"`. omp 의 Todo 는 `--config=<파일>` 로 끈다. 훅에 `additionalContextLimit` 을 넣으면 신뢰 해시의 입력이 달라지므로 codex 가 낸 값으로 다시 맞춘다. 인계 스킬은 `codex_home.rs` 의 `skills` 에 더하고, 이름이 같으면 사용자의 것을 남긴다.
 - **M6**: codex 와 pi 의 재개 인자는 선언했다. 세션의 pid 조회와 `delegate --agent` 가 남았다.
 - **M8**: e2e(V-AGP-1), 설명서, SRS 8절의 개정 표시.
 
 기존에 있던 실패: `scripts/test/uiact-bundle.test.mjs` 의 `[cmdmark]` 시험이 `cmd-pin.js` 때문에 실패한다. 명령 고정(TM-1)이 묶음만 고치고 시험을 고치지 않았다. main 에도 있으므로 push 하면 CI 가 실패한다. 사용자에게 보고했다.
+
+가끔 실패하는 시험: `edgerelay` 의 `node_listener_rejects_bad_preamble`. 서버가 연결을 먼저 닫으면 macOS 의 `set_read_timeout` 이 `EINVAL` 을 낸다. 전체 실행에서 한 번 실패했고 단독 60회는 모두 통과했다. 고치지 않았다.
 
 ## 3. 관련 스펙 (`docs/internal/`)
 
@@ -120,6 +119,8 @@ M1 에서 M2 의 일부를 함께 했다: 신호 선언, codex 훅의 해석(cla
 ## 6. 값을 치르고 배운 것
 
 - 에이전트가 낸 보고는 한 번에 하나씩 보낸다. 보고마다 프로세스를 따로 띄우면 순서가 바뀌어 끝난 탭이 "일하는 중" 에 멈춘다. 단위 시험으로는 보이지 않았고 진짜 에이전트를 띄워서 찾았다.
+- codex 는 `/new` 뒤에 끝내면 새 세션, 옛 세션의 순서로 `SessionEnd` 를 보낸다. 종료 보고로는 "지금 세션" 을 기록하지 않는다. 기록하면 재개할 세션이 옛 것이 된다. codex 가 오래 쉬는 세션의 `SessionEnd` 를 도중에 보내는지는 확인하지 않았다.
+- omp 의 가짜 모델에서 서브에이전트를 띄우려면 `TASKARGS='{"i":"x","context":"ctx","tasks":[{"task":"CHILDWORK RUNTOOL","name":"Kid"}]}'` 를 준다.
 - 옛 codex 의 `notify` 보고에는 세션 id 가 없다. 그것으로 "턴의 시작을 알리지 못하는 보고" 를 가른다. 가르지 않으면 옛 codex 의 완료 알람이 울리지 않는다.
 - Windows 대상의 clippy 는 시험 코드도 본다. unix 전용 시험만 쓰는 도우미는 그 모듈 안에 둔다.
 - 홈 아래에 폴더를 더하면 `homelayout.rs`, `docs/external/getting-started.md` 의 표, `go_cli_golden.json` 을 함께 고친다.

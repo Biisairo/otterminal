@@ -3574,6 +3574,7 @@ dependencies = [
  "base64 0.23.1",
  "otter-gocompat",
  "otter-helper-toolline",
+ "otter-shared-activity",
  "otter-shared-agentadapter",
  "otter-shared-agentrec",
  "otter-shared-apipath",

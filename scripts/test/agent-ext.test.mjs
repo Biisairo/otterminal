@@ -31,7 +31,9 @@ async function load(agent, { settles = false } = {}) {
       .replace('__AGENT__', JSON.stringify(agent)),
   );
   const handlers = new Map();
+  const bus = new Map();
   const pi = {
+    events: { on: (name, f) => bus.set(name, f) },
     on: (name, f) => handlers.set(name, [...(handlers.get(name) ?? []), f]),
     ...(settles ? { registerMcpServer() {} } : {}),
   };
@@ -54,7 +56,8 @@ async function load(agent, { settles = false } = {}) {
     await new Promise((r) => setTimeout(r, 100));
     return read();
   };
-  return { emit, reports, read, ctx };
+  const signal = (data) => bus.get('task:subagent:lifecycle')(data);
+  return { emit, signal, reports, read, ctx };
 }
 
 const names = (list) => list.map((r) => r.event);
@@ -135,6 +138,25 @@ test('종료는 밀린 보고가 닿을 때까지 기다린다', { skip }, async
   await x.emit('agent_start');
   await x.emit('session_shutdown');
   assert.deepEqual(names(x.read()), ['agent_start', 'session_shutdown']);
+});
+
+test('서브에이전트의 시작과 끝을 부모에서만 한 번 보고한다', { skip }, async () => {
+  const x = await load('omp');
+  x.signal({ id: 'a0', agent: 'task', status: 'started' });
+  await x.emit('session_start', {}, x.ctx(false));
+  x.signal({ id: 'a0', agent: 'task', status: 'started' });
+  await x.emit('session_start');
+  x.signal({ id: 'a1', agent: 'task', status: 'started', description: '찾기' });
+  x.signal({ id: 'a1', agent: 'task', status: 'completed' });
+  x.signal(null);
+  const got = (await x.reports(3)).slice(1);
+  assert.deepEqual(
+    got.map((r) => [r.event, r.agentId, r.agentType, r.status, r.detail, r.sessionId]),
+    [
+      ['subagent', 'a1', 'task', 'started', '찾기', 's1'],
+      ['subagent', 'a1', 'task', 'completed', '', 's1'],
+    ],
+  );
 });
 
 test('깨진 이벤트와 맥락에도 던지지 않는다', { skip }, async () => {

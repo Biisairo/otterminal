@@ -111,6 +111,33 @@ fn activity_is_non_fatal() {
 }
 
 #[test]
+fn an_ended_session_is_not_the_current_one() {
+    for (agent, body, want) in [
+        (
+            "codex",
+            r#"{"hook_event_name":"Stop","session_id":"new"}"#,
+            1,
+        ),
+        (
+            "codex",
+            r#"{"hook_event_name":"SessionEnd","session_id":"old"}"#,
+            0,
+        ),
+        ("omp", r#"{"event":"session_shutdown","sessionId":"s"}"#, 0),
+    ] {
+        let cap = Capture::new("7");
+        cap.activity_hook(agent, body);
+        let told = cap
+            .srv
+            .requests()
+            .iter()
+            .filter(|r| r.path().contains(otter_shared_apipath::TOOLS_SESSION))
+            .count();
+        assert_eq!(told, want, "{body}");
+    }
+}
+
+#[test]
 fn activity_unknown_agent_says_so_and_exits_zero() {
     let cap = Capture::new("7");
     let (code, out, err) = cap.activity_hook("nope", r#"{"hook_event_name":"Stop"}"#);
