@@ -6,13 +6,14 @@
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::net::Shutdown;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
 
 use otter_gocompat::json::{self, RawMessage};
+use otter_shared_agentadapter as agentadapter;
 use otter_shared_chatwire as chatwire;
 use otter_shared_platform::IpcStream;
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,7 @@ use crate::budgets::{
 use crate::ctx::{Ctx, Env, outf};
 use crate::helptext::OTTERCTL_CHAT_MCP_HELP;
 use crate::http::{HttpOut, base_url, http_get_within, http_post_json_within, self_tool_id};
+use crate::otterctl::promptlink::{run_queue, serve_queue};
 use crate::otterctl::todo;
 use crate::otterctl::whoami::query_escape;
 
@@ -33,6 +35,7 @@ mod image;
 
 /// claude 가 MCP 프로세스에 넘기는 세션 id 다 (D-PCH-37).
 pub(crate) const ENV_CLAUDE_SESSION: &str = "CLAUDE_CODE_SESSION_ID";
+const QUEUE_FLAG: &str = "--queue";
 /// 안 읽은 글함의 상한이다 (D-PCH-27).
 pub(crate) const INBOX_MAX: usize = 200;
 /// 클라이언트가 판을 말하지 않을 때 답하는 MCP 판이다.
@@ -95,6 +98,12 @@ pub(crate) fn run_otterctl_chat_mcp(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let env = ctx.env.clone();
     let home = env.get(otter_shared_otterenv::ENV_HOME);
     let tool = self_tool_id(&env);
+    if let [flag, agent, real] = args
+        && flag == QUEUE_FLAG
+        && !tool.is_empty()
+    {
+        serve_agent_queue(&env, &tool, agent, real);
+    }
     let dial: Dial = Box::new(move || {
         if home.is_empty() {
             return None;
@@ -117,6 +126,19 @@ pub(crate) fn run_otterctl_chat_mcp(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     );
     m.serve(ctx.inp, ctx.out);
     0
+}
+
+fn serve_agent_queue(env: &Env, tool: &str, agent: &str, real: &str) {
+    let Some(queue) = agentadapter::get(agent).ok().and_then(|a| a.queue) else {
+        return;
+    };
+    let (env, tool, real) = (env.clone(), tool.to_owned(), PathBuf::from(real));
+    let home = PathBuf::from(env.get(otter_shared_otterenv::ENV_HOME));
+    thread::spawn(move || {
+        serve_queue(&env, &tool, |session, text| {
+            run_queue(&queue(&real, session, text), &home)
+        });
+    });
 }
 
 fn ipc_link(sock: &Path) -> Option<ChatLink> {

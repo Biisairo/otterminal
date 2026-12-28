@@ -30,6 +30,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     install_assets: Some(|s| ext::install(s, ID)),
     launch_plan: Some(launch_plan),
     prompt_link: true,
+    queue: None,
 };
 
 fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {

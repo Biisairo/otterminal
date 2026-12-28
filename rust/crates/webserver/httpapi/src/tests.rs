@@ -8,6 +8,7 @@ mod channel_cmd;
 mod chat_image;
 mod chatprompt;
 mod claude_accounts;
+mod codexqueue;
 mod commands;
 mod diag;
 mod fakes;

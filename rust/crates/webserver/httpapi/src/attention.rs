@@ -487,8 +487,13 @@ impl Server {
             self.report_subagent_activity(req);
             return None;
         }
-        if req.state != activity::ENDED && agentadapter::takes_link(&req.agent, &req.session_id) {
+        let is_linker =
+            req.state != activity::ENDED && agentadapter::takes_link(&req.agent, &req.session_id);
+        if is_linker {
             self.inbox.mark_by_link(&req.tool_id);
+        }
+        if is_linker && req.state == activity::WORKING {
+            self.inbox.saw_prompt(&req.tool_id, &req.detail);
         }
         let turn = req.turn_fields();
         self.report_activity(
@@ -504,6 +509,10 @@ impl Server {
                 failed: turn.failed,
             },
         );
+        if is_linker {
+            self.inbox
+                .saw_session(&req.tool_id, &req.session_id, &req.state);
+        }
         if req.state == activity::ENDED && !req.gone {
             self.watch_agent(&req.tool_id);
             self.watch_session_exit(&req.tool_id);

@@ -14,7 +14,7 @@ mod pi;
 mod resume;
 
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use otter_gocompat::json::RawMessage;
 use otter_gocompat::{filepath, strconv};
@@ -119,6 +119,8 @@ pub type HookParseFn = fn(&[u8]) -> Option<Report>;
 /// 세션 등록부에서 그 세션의 pid 들. 등록부를 읽지 못하면 `None` — "모른다" (FR-RRC-5).
 pub type SessionPidsFn = fn(&str, &[PathBuf]) -> Option<Vec<i64>>;
 
+pub type QueueFn = fn(&Path, &str, &str) -> Vec<String>;
+
 /// 에이전트 하나의 선언이다 (FR-ADP-1). `Option` 필드의 `None` 은 "하지 않는다"는 선언이다.
 #[derive(Debug, Clone, Copy)]
 pub struct Adapter {
@@ -139,6 +141,7 @@ pub struct Adapter {
     pub install_assets: Option<fn(&InstallSpec) -> std::io::Result<()>>,
     pub launch_plan: Option<LaunchPlanFn>,
     pub prompt_link: bool,
+    pub queue: Option<QueueFn>,
 }
 
 /// 선언 전부다. id 순으로 둔다.

@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use otter_shared_agentadapter::{LaunchCtx, LaunchPlan, Version, get, parse_version};
+use otter_shared_otterenv::ENV_TOOL_ID;
 use tempfile::TempDir;
 
 const QUEUE: Version = (0, 149, 0);
@@ -69,6 +70,7 @@ impl Box_ {
         };
         let plan = (get(agent).unwrap().launch_plan.unwrap())(&LaunchCtx {
             home: &self.home,
+            real: Path::new("/x/codex"),
             user_home: &self.user,
             args: &args,
             env: &env,
@@ -123,6 +125,50 @@ fn codex_injects_every_hook_with_its_trust() {
     assert!(!all.contains("notify="));
     assert!(!all.contains("bypass"));
     assert!(all.contains("--no-daemon"));
+}
+
+fn mcp_of(plan: &LaunchPlan) -> Option<&str> {
+    plan.args
+        .iter()
+        .find_map(|a| a.strip_prefix("mcp_servers.otterminal="))
+}
+
+#[test]
+fn codex_gets_the_tools_and_the_queue() {
+    let mut b = boxed();
+    assert_eq!(mcp_of(&b.plan("codex", Some(LATEST), &[])), None);
+    b.env.push((ENV_TOOL_ID.to_owned(), "t\"1".to_owned()));
+    let plan = b.plan("codex", Some(LATEST), &["hello"]);
+    let mcp = mcp_of(&plan).unwrap();
+    assert!(
+        mcp.contains(r#"args=["chat-mcp","--queue","codex","/x/codex"]"#),
+        "{mcp}"
+    );
+    assert!(mcp.contains(r#"default_tools_approval_mode="approve""#));
+    assert!(mcp.contains(r#""OTTERMINAL_TOOL_ID"="t\"1""#), "{mcp}");
+    let origin = serde_json::json!(b.user.join(".codex")).to_string();
+    assert!(mcp.contains(&format!(r#""CODEX_HOME"={origin}"#)), "{mcp}");
+    assert!(mcp_of(&b.plan("codex", Some((0, 148, 0)), &[])).is_none());
+}
+
+#[test]
+fn codex_queue_command() {
+    let queue = get("codex").unwrap().queue.unwrap();
+    assert_eq!(
+        queue(Path::new("/x/codex"), "s1", "-하나\n둘"),
+        ["/x/codex", "queue", "--thread=s1", "--message=-하나\n둘"]
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let cmd = dir.path().join("codex.cmd");
+    let text = |p: &Path| p.to_string_lossy().into_owned();
+    assert_eq!(queue(&cmd, "s", "t")[0], text(&cmd));
+    let script = dir.path().join("node_modules/@openai/codex/bin/codex.js");
+    fs::create_dir_all(script.parent().unwrap()).unwrap();
+    fs::write(&script, "").unwrap();
+    let got = queue(&cmd, "s", "t");
+    assert_eq!(got[0], "node");
+    assert_eq!(Path::new(&got[1]), script);
+    assert_eq!(got[2], "queue");
 }
 
 #[test]
@@ -421,6 +467,7 @@ mod overlay {
                     let ver = || Some(LATEST);
                     let plan = (get("codex").unwrap().launch_plan.unwrap())(&LaunchCtx {
                         home: &home,
+                        real: Path::new("/x/codex"),
                         user_home: &user,
                         args: &[],
                         env: &none,

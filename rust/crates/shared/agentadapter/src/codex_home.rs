@@ -35,6 +35,10 @@ const DIRS: &[&str] = &[
     "tui-thread-reference-capabilities",
 ];
 
+pub(crate) fn origin(c: &LaunchCtx<'_>) -> PathBuf {
+    origin_of(c, &c.home.join(AGENT_HOMES_DIR))
+}
+
 pub(crate) fn overlay_env(c: &LaunchCtx<'_>) -> Vec<(String, String)> {
     let root = c.home.join(AGENT_HOMES_DIR);
     let origin = origin_of(c, &root);

@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use otter_shared_activity as activity;
+use otter_shared_agentrec as agentrec;
 use otter_shared_otterlog::{infof, warnf};
 use otter_shared_toolhub::TurnNote;
 use otter_webserver_domain_todo as todo;
@@ -50,10 +51,12 @@ pub(crate) struct Offer {
     pub(crate) text: String,
     pub(crate) as_user: bool,
     pub(crate) mid: bool,
+    pub(crate) session: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
+    Queued,
     Entered,
     Missed,
     Dropped,
@@ -136,6 +139,9 @@ struct Flight {
     go_on: bool,
     started: bool,
     mid: bool,
+    session: String,
+    is_accepted: bool,
+    turns: u8,
 }
 
 impl Flight {
@@ -153,6 +159,7 @@ impl Flight {
 }
 
 const RETIRED_MAX: usize = 8;
+const ACCEPTED_TURNS_MAX: u8 = 2;
 const BETWEEN: &str = "\n\n";
 
 #[derive(Default)]
@@ -178,15 +185,29 @@ struct Slot {
     ended: bool,
     stopped: Stopped,
     stopped_prompt: String,
+    queues: bool,
+    session: String,
 }
 
 impl Slot {
+    fn is_linked(&self) -> bool {
+        self.link.is_some() && !(self.queues && self.session.is_empty())
+    }
+
+    fn is_halted(&self) -> bool {
+        match self.stopped {
+            Stopped::No => false,
+            Stopped::ByUser => true,
+            Stopped::Other => self.queues,
+        }
+    }
+
     fn may_deliver(&self) -> bool {
         !self.turn_open
             && !self.ended
             && !self.refused
             && self.flight.is_none()
-            && self.stopped != Stopped::ByUser
+            && !self.is_halted()
     }
 
     fn may_enter_turn(&self) -> bool {
@@ -195,7 +216,7 @@ impl Slot {
             && !self.refused
             && !self.until_end
             && self.flight.is_none()
-            && self.stopped != Stopped::ByUser
+            && !self.is_halted()
             && !self.queue.is_empty()
     }
 
@@ -211,8 +232,8 @@ impl Slot {
     }
 
     fn deferred(&mut self) -> Vec<Late> {
-        let linked = self.link.is_some();
-        if linked && !self.refused && self.stopped != Stopped::ByUser {
+        let linked = self.is_linked();
+        if linked && !self.refused && !self.is_halted() {
             return Vec::new();
         }
         let told = &mut self.told_rooms;
@@ -267,7 +288,7 @@ impl Slot {
     fn hand(&mut self, tool: &str, todos: Option<&Arc<todo::Store>>) {
         self.todo = todos.is_some_and(|t| t.untold(tool));
         self.go_on = self.go_on && todos.is_some_and(|t| t.to_go_on(tool).is_some());
-        let listening = self.link.as_ref().is_some_and(|l| l.tx.is_some());
+        let listening = self.is_linked() && self.link.as_ref().is_some_and(|l| l.tx.is_some());
         if listening && self.may_enter_turn() {
             self.hand_mid(tool);
             return;
@@ -298,6 +319,9 @@ impl Slot {
             go_on,
             started: false,
             mid: false,
+            session: self.session.clone(),
+            is_accepted: false,
+            turns: 0,
         };
         self.go_on = false;
         let from = if f.user.is_empty() && f.todo.is_none() {
@@ -326,6 +350,7 @@ impl Slot {
             text: f.text(),
             as_user: from == Queue::User,
             mid: false,
+            session: f.session.clone(),
         }));
         self.flight = Some(f);
         self.woken = true;
@@ -349,6 +374,9 @@ impl Slot {
             go_on: false,
             started: false,
             mid: true,
+            session: self.session.clone(),
+            is_accepted: false,
+            turns: 0,
         };
         infof!(
             None,
@@ -360,6 +388,7 @@ impl Slot {
             text: f.text(),
             as_user: false,
             mid: true,
+            session: f.session.clone(),
         }));
         self.flight = Some(f);
         if sent.is_err() {
@@ -396,7 +425,20 @@ impl Slot {
         self.close_flight();
     }
 
+    fn count_accepted_turn(&mut self) {
+        let Some(f) = self.flight.as_mut().filter(|f| f.is_accepted) else {
+            return;
+        };
+        f.turns += 1;
+        if f.turns >= ACCEPTED_TURNS_MAX {
+            self.entered();
+        }
+    }
+
     fn close_flight(&mut self) {
+        if self.flight.as_ref().is_some_and(|f| f.is_accepted) {
+            return;
+        }
         if self.flight.as_ref().is_some_and(|f| f.started) {
             self.entered();
         } else {
@@ -486,7 +528,7 @@ impl Inbox {
             Queue::Agent => s.queue.push_back(msg.to_owned()),
         }
         s.hand(tool, self.todos.as_ref());
-        if !s.is_empty() && (s.link.is_none() || s.waits_for_turn()) {
+        if !s.is_empty() && (!s.is_linked() || s.waits_for_turn()) {
             Enqueued::Held
         } else {
             Enqueued::Queued
@@ -499,7 +541,7 @@ impl Inbox {
             return Enqueued::NoTarget;
         };
         s.hand(tool, self.todos.as_ref());
-        if s.todo && (s.link.is_none() || s.waits_for_turn()) {
+        if s.todo && (!s.is_linked() || s.waits_for_turn()) {
             Enqueued::Held
         } else {
             Enqueued::Queued
@@ -508,6 +550,45 @@ impl Inbox {
 
     pub(crate) fn mark_by_link(&self, tool: &str) {
         self.lock().1.entry(tool.to_owned()).or_default().by_link = true;
+    }
+
+    pub(crate) fn is_by_link(&self, tool: &str) -> bool {
+        self.lock().1.get(tool).is_some_and(|s| s.by_link)
+    }
+
+    pub(crate) fn saw_prompt(&self, tool: &str, prompt: &str) {
+        let mut g = self.lock();
+        let Some(s) = g.1.get_mut(tool).filter(|s| s.queues) else {
+            return;
+        };
+        let shown = |t: &str| agentrec::sanitize(t, agentrec::DETAIL_MAX);
+        if s.flight
+            .as_ref()
+            .is_some_and(|f| shown(&f.text()) == shown(prompt))
+        {
+            s.entered();
+        }
+    }
+
+    pub(crate) fn saw_session(&self, tool: &str, session: &str, state: &str) {
+        let mut g = self.lock();
+        let Some(s) = g.1.get_mut(tool) else {
+            return;
+        };
+        if s.session == session || (s.queues && state == activity::IDLE) {
+            return;
+        }
+        session.clone_into(&mut s.session);
+        let is_left = s
+            .flight
+            .as_ref()
+            .is_some_and(|f| f.is_accepted && f.session != session);
+        if is_left {
+            s.put_back();
+        }
+        if is_left || s.queues {
+            s.hand(tool, self.todos.as_ref());
+        }
     }
 
     pub(crate) fn enqueue_chat(&self, tool: &str, text: &str, chat: ChatRef) -> Vec<Late> {
@@ -531,6 +612,14 @@ impl Inbox {
     }
 
     pub(crate) fn attach_link(&self, tool: &str, name: &str) -> Linked {
+        self.attach(tool, name, None)
+    }
+
+    pub(crate) fn attach_queue(&self, tool: &str, name: &str, known_session: &str) -> Linked {
+        self.attach(tool, name, Some(known_session))
+    }
+
+    fn attach(&self, tool: &str, name: &str, queue_session: Option<&str>) -> Linked {
         let mut g = self.lock();
         g.0 += 1;
         let n = g.0;
@@ -552,6 +641,10 @@ impl Inbox {
         }
         let (tx, rx) = oneshot::channel();
         s.by_link = true;
+        s.queues = queue_session.is_some();
+        if let Some(known) = queue_session.filter(|_| s.session.is_empty()) {
+            known.clone_into(&mut s.session);
+        }
         s.link = Some(Link {
             name: name.to_owned(),
             n,
@@ -582,6 +675,11 @@ impl Inbox {
             return Vec::new();
         }
         match outcome {
+            Outcome::Queued => {
+                if let Some(f) = s.flight.as_mut() {
+                    f.is_accepted = true;
+                }
+            }
             Outcome::Entered => s.entered(),
             Outcome::Missed => {
                 s.put_back();
@@ -635,6 +733,9 @@ impl Inbox {
             activity::DONE | activity::IDLE => {
                 if let Some(s) = g.1.get_mut(tool) {
                     s.ended = false;
+                    if state == activity::DONE {
+                        s.count_accepted_turn();
+                    }
                     heard.stalled = s.end_turn(tool, self.todos.as_ref(), may_go_on);
                 }
             }
@@ -649,6 +750,8 @@ impl Inbox {
                     todo: s.todo,
                     told_rooms: std::mem::take(&mut s.told_rooms),
                     link: s.link.take(),
+                    flight: s.flight.take(),
+                    queues: s.queues,
                     retired: std::mem::take(&mut s.retired),
                     offers: s.offers,
                     ended: true,
@@ -691,7 +794,7 @@ impl Inbox {
 
     pub(crate) fn delay(&self, tool: &str) -> Delay {
         let g = self.lock();
-        match g.1.get(tool).filter(|s| s.link.is_some()) {
+        match g.1.get(tool).filter(|s| s.is_linked()) {
             None => Delay::Unlinked,
             Some(s) if s.waits_for_turn() => Delay::Stopped,
             Some(_) => Delay::Turn,
@@ -702,7 +805,7 @@ impl Inbox {
         self.lock()
             .1
             .get(tool)
-            .map_or((false, 0), |s| (s.link.is_some(), s.left()))
+            .map_or((false, 0), |s| (s.is_linked(), s.left()))
     }
 
     /// 이 탭에 건넬 메시지가 남았거나, 건넨 메시지의 깨어난 턴이 아직 시작하지 않았다. 그동안 그 탭은
@@ -712,7 +815,7 @@ impl Inbox {
         self.lock().1.get(tool).is_some_and(|s| {
             s.woken
                 || (s.stopped == Stopped::No && s.flight.as_ref().is_some_and(|f| f.mid))
-                || (s.link.is_some() && !s.waits_for_turn() && (!s.is_empty() || s.go_on))
+                || (s.is_linked() && !s.waits_for_turn() && (!s.is_empty() || s.go_on))
         })
     }
 }

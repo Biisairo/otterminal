@@ -6,6 +6,7 @@ pub type Version = (u32, u32, u32);
 
 pub struct LaunchCtx<'a> {
     pub home: &'a Path,
+    pub real: &'a Path,
     pub user_home: &'a Path,
     pub args: &'a [String],
     pub env: &'a dyn Fn(&str) -> String,

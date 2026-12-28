@@ -72,6 +72,7 @@ fn link_takers() {
         assert!(!takes_link(id, "s"), "{id}");
     }
     assert!(!takes_link("codex", ""));
+    assert!(takes_link("codex", "s"));
 }
 
 #[test]
@@ -886,7 +887,10 @@ fn extension_files() {
             "{s}"
         );
         assert!(s.contains(&format!("const AGENT = \"{id}\";")), "{s}");
-        assert!(!s.contains("__OTTERCTL__") && !s.contains("__AGENT__"), "{s}");
+        assert!(
+            !s.contains("__OTTERCTL__") && !s.contains("__AGENT__"),
+            "{s}"
+        );
     }
     assert!(!spec.dir.join("omp-activity.mjs").exists());
 }

@@ -444,7 +444,10 @@ impl Server {
             return false;
         }
         let shown = self.foreground_of(tool);
-        if agentadapter::takes_link(&shown, "") || agentadapter::get(&shown).is_err() {
+        if self.inbox.is_by_link(tool)
+            || agentadapter::takes_link(&shown, "")
+            || agentadapter::get(&shown).is_err()
+        {
             return false;
         }
         let text = match self.todos.take_notice(tool) {

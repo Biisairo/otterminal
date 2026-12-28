@@ -177,7 +177,13 @@ impl Server {
         if link.is_empty() {
             return write_tool_io_error(StatusCode::BAD_REQUEST, "link 누락");
         }
-        let (n, rx) = match self.inbox.attach_link(&tool_id, &link) {
+        let attached = if r.q("queue").is_empty() {
+            self.inbox.attach_link(&tool_id, &link)
+        } else {
+            let known = self.queue_session(&tool_id);
+            self.inbox.attach_queue(&tool_id, &link, &known)
+        };
+        let (n, rx) = match attached {
             Linked::Closed => return write_json(&PromptWaitResp::closed()),
             Linked::Wait(n, rx) => (n, rx),
         };
@@ -192,12 +198,21 @@ impl Server {
             got = rx => match got {
                 Ok(Some(o)) => write_json(&PromptWaitResp {
                     closed: false,
-                    offer: Some(OfferResp { as_user: o.as_user, id: o.id, mid: o.mid, text: o.text }),
+                    offer: Some(OfferResp { as_user: o.as_user, id: o.id, mid: o.mid, session: o.session, text: o.text }),
                 }),
                 Ok(None) => write_json(&PromptWaitResp::closed()),
                 Err(_) => write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "replaced"),
             },
         }
+    }
+
+    fn queue_session(&self, tool_id: &str) -> String {
+        self.sessions
+            .get(tool_id)
+            .filter(|s| !s.closed)
+            .filter(|s| agentadapter::get(&s.agent).is_ok_and(|a| a.queue.is_some()))
+            .map(|s| s.session_id)
+            .unwrap_or_default()
     }
 
     pub(crate) async fn api_tool_prompt_result(&self, r: &mut Req) -> Response {
@@ -232,6 +247,7 @@ impl Server {
             clean(&body.reason)
         );
         let outcome = match body.result.as_str() {
+            RESULT_QUEUED => Outcome::Queued,
             RESULT_ENTERED => Outcome::Entered,
             RESULT_MISSED => Outcome::Missed,
             _ => Outcome::Dropped,
@@ -503,6 +519,7 @@ struct InboxResp {
     messages: Vec<String>,
 }
 
+const RESULT_QUEUED: &str = "queued";
 const RESULT_ENTERED: &str = "entered";
 const RESULT_MISSED: &str = "missed";
 
@@ -521,6 +538,8 @@ struct OfferResp {
     id: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     mid: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    session: String,
     text: String,
 }
 

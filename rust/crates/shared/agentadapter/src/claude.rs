@@ -43,6 +43,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     install_assets: Some(install_assets),
     launch_plan: None,
     prompt_link: true,
+    queue: None,
 };
 
 #[derive(Deserialize, Default)]

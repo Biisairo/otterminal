@@ -119,6 +119,7 @@ fn run_planned(
     if !home.is_empty() {
         let planned = plan(&LaunchCtx {
             home: Path::new(home),
+            real: Path::new(real),
             user_home: Path::new(&user_home_dir(env)),
             args,
             env: &|key| env.get(key),

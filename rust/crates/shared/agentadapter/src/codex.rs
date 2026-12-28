@@ -1,10 +1,13 @@
+use std::path::Path;
+
 use otter_gocompat::json;
 use otter_shared_activity as activity;
+use otter_shared_otterenv::{ENV_HOME, ENV_TOOL_ID};
 use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use crate::codex_home::overlay_env;
+use crate::codex_home::{HOME_ENV, SQLITE_ENV, origin, overlay_env};
 use crate::launch::{LaunchCtx, LaunchPlan, Version};
 use crate::{Adapter, PolicyInjection, Report, Signals, claude};
 
@@ -13,6 +16,9 @@ const HOOKS_SINCE: Version = (0, 149, 0);
 const NO_DAEMON_SINCE: Version = (0, 160, 0);
 const HOOK_TIMEOUT_SEC: u32 = 600;
 const LAST_HOOK_TIMEOUT_SEC: u32 = 3;
+const MCP_KEY: &str = "mcp_servers.otterminal";
+const NPM_WRAPPER: &str = "cmd";
+const NPM_SCRIPT: &str = "node_modules/@openai/codex/bin/codex.js";
 const PATCH_TOOL: &str = "apply_patch";
 const PATCH_MARKS: &[&str] = &["*** Add File: ", "*** Update File: ", "*** Delete File: "];
 
@@ -61,7 +67,8 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     session_pids: None,
     install_assets: None,
     launch_plan: Some(launch_plan),
-    prompt_link: false,
+    prompt_link: true,
+    queue: Some(queue_argv),
 };
 
 #[derive(Deserialize, Default)]
@@ -211,10 +218,57 @@ fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {
         args.push("--no-daemon".to_owned());
     }
     args.extend(hook_args(&format!("\"{otterctl}\" activity {ID}")));
-    LaunchPlan {
-        args,
-        env: overlay_env(c),
+    let env = overlay_env(c);
+    args.extend(mcp_args(c, &otterctl, &env));
+    LaunchPlan { args, env }
+}
+
+fn mcp_args(c: &LaunchCtx<'_>, otterctl: &str, tab_env: &[(String, String)]) -> Vec<String> {
+    let tool = (c.env)(ENV_TOOL_ID);
+    if tool.is_empty() {
+        return Vec::new();
     }
+    let sqlite = tab_env
+        .iter()
+        .find(|(k, _)| k == SQLITE_ENV)
+        .map_or_else(|| (c.env)(SQLITE_ENV), |(_, v)| v.clone());
+    let env = [
+        (ENV_HOME, c.home.to_string_lossy().into_owned()),
+        (ENV_TOOL_ID, tool),
+        (HOME_ENV, origin(c).to_string_lossy().into_owned()),
+        (SQLITE_ENV, sqlite),
+    ]
+    .into_iter()
+    .filter(|(_, v)| !v.is_empty())
+    .map(|(k, v)| format!("{}={}", json!(k), json!(v)))
+    .collect::<Vec<_>>()
+    .join(",");
+    let command = json!(otterctl);
+    let args = json!(["chat-mcp", "--queue", ID, c.real.to_string_lossy()]);
+    vec![
+        "-c".to_owned(),
+        format!(
+            "{MCP_KEY}={{command={command},args={args},env={{{env}}},default_tools_approval_mode=\"approve\"}}"
+        ),
+    ]
+}
+
+fn queue_argv(real: &Path, session: &str, text: &str) -> Vec<String> {
+    let script = real
+        .extension()
+        .filter(|e| e.eq_ignore_ascii_case(NPM_WRAPPER))
+        .and_then(|_| Some(real.parent()?.join(NPM_SCRIPT)))
+        .filter(|s| s.is_file());
+    let mut argv = match script {
+        Some(script) => vec!["node".to_owned(), script.to_string_lossy().into_owned()],
+        None => vec![real.to_string_lossy().into_owned()],
+    };
+    argv.extend([
+        "queue".to_owned(),
+        format!("--thread={session}"),
+        format!("--message={text}"),
+    ]);
+    argv
 }
 
 fn hook_args(command: &str) -> Vec<String> {
