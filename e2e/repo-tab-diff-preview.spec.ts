@@ -75,21 +75,21 @@ test.describe('TC-RTB-3 — Diff 미리보기는 칸에 하나다 (FR-RTB-1·7)'
   test('Changes 두 파일을 차례로 누르면 Diff 미리보기 하나가 대상만 바꾼다', async ({ page, request }) => {
     await enter(page, request);
     await changeRow(page, 'a.txt').click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', true)]);
     await expect(diffPath(page)).toHaveText('a.txt');
     await changeRow(page, 'b.txt').click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('b.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('b.txt', true)]);
     await expect(diffPath(page)).toHaveText('b.txt');
   });
 
   test('첫 Diff 를 고정하고 둘째를 누르면 Diff 탭이 둘이다', async ({ page, request }) => {
     await enter(page, request);
     await changeRow(page, 'a.txt').click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', true)]);
     await mainTabs(page).first().dblclick();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', false)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', false)]);
     await changeRow(page, 'b.txt').click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', false), D('b.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', false), D('b.txt', true)]);
     await expect(diffPath(page)).toHaveText('b.txt');
     // 고정된 a.txt 탭으로 돌아가면 그 탭의 대상이 보인다.
     await mainTabs(page).first().click();
@@ -100,23 +100,23 @@ test.describe('TC-RTB-3 — Diff 미리보기는 칸에 하나다 (FR-RTB-1·7)'
     await enter(page, request);
     await openExplorerSide(page);
     await page.locator(`#area .ed-side .ed-tree .ed-row[data-path="${cssPath(j(REPO, 'a.txt'))}"]`).click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([{ name: 'a.txt', preview: true, kind: 'editor' }]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([{ name: 'a.txt', preview: true, kind: 'editor' }]);
     await page.evaluate(() => { const a = (window as any).app; a.testing.edSetSide(a.testing.aw(), 'changes') });
     await changeRow(page, 'b.txt').click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('b.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('b.txt', true)]);
     // 거꾸로 — Diff 미리보기가 있는 칸에서 Explorer 를 누르면 편집기 미리보기로 바뀐다.
     await openExplorerSide(page);
     await page.locator(`#area .ed-side .ed-tree .ed-row[data-path="${cssPath(j(REPO, 'c.txt'))}"]`).click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([{ name: 'c.txt', preview: true, kind: 'editor' }]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([{ name: 'c.txt', preview: true, kind: 'editor' }]);
   });
 
   test('두 칸이 서로 다른 Diff 를 함께 보인다', async ({ page, request }) => {
     await enter(page, request);
     await changeRow(page, 'a.txt').click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', true)]);
     await mainTabs(page).first().dblclick();
     await changeRow(page, 'b.txt').click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs.length).toBe(2);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs.length).toBe(2);
     // b.txt 미리보기를 오른쪽 칸으로 떼어 낸다.
     await page.evaluate(() => Screens.load('uiact')); // PERF 3.4.12.10: 옮기기 본체는 uiact 묶음이다
     await page.evaluate(() => {
@@ -135,9 +135,9 @@ test.describe('TC-RTB-2 — Changes 행 더블클릭은 Diff 를 고정한다 (F
   test('더블클릭하면 기울임이 풀리고 다음 클릭은 새 미리보기다', async ({ page, request }) => {
     await enter(page, request);
     await changeRow(page, 'a.txt').dblclick();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', false)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', false)]);
     await changeRow(page, 'b.txt').click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', false), D('b.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', false), D('b.txt', true)]);
   });
 });
 
@@ -150,7 +150,7 @@ test.describe('TC-RTB-2 — Diff 미리보기의 수정·저장 고정 (FR-RTB-6
     await expect(mod(page)).toContainText('a.txt changed', { timeout: 10000 });
     await mod(page).click();
     await page.keyboard.type('x');
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', false)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', false)]);
   });
 
   test('⑤ 수정 없이 저장해도 고정된다', async ({ page, request }) => {
@@ -159,7 +159,7 @@ test.describe('TC-RTB-2 — Diff 미리보기의 수정·저장 고정 (FR-RTB-6
     await expect(mod(page)).toContainText('b.txt changed', { timeout: 10000 });
     await mod(page).click();
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+s' : 'Control+s');
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('b.txt', false)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('b.txt', false)]);
   });
 });
 
@@ -171,17 +171,17 @@ test.describe('TC-RTB-6 — Diff 의 ‹ › (FR-RTB-9)', () => {
     await changeRow(page, 'a.txt').click();
     await expect(diffPath(page)).toHaveText('a.txt');
     await next(page).click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('b.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('b.txt', true)]);
     await expect(diffPath(page)).toHaveText('b.txt');
   });
 
   test('고정 Diff 에서 › 는 그 탭을 두고 같은 칸에 미리보기 Diff 로 다음 파일을 연다', async ({ page, request }) => {
     await enter(page, request);
     await changeRow(page, 'a.txt').dblclick();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', false)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', false)]);
     await expect(diffPath(page)).toHaveText('a.txt');
     await next(page).click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', false), D('b.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', false), D('b.txt', true)]);
     await expect(diffPath(page)).toHaveText('b.txt');
   });
 });
@@ -191,12 +191,12 @@ test.describe('TC-RTB-5 — Diff 탭은 새로고침을 넘는다 (FR-RTB-13)', 
     await enter(page, request);
     await changeRow(page, 'a.txt').dblclick();
     await changeRow(page, 'c.txt').click();
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', false), D('c.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', false), D('c.txt', true)]);
 
     await page.evaluate(() => (window as any).app.testing.save());
     await page.reload();
     await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([D('a.txt', false), D('c.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([D('a.txt', false), D('c.txt', true)]);
     await expect(diffPath(page)).toHaveText('c.txt');
     await mainTabs(page).first().click();
     await expect(diffPath(page)).toHaveText('a.txt');
@@ -210,9 +210,9 @@ test.describe('TC-RTB-7 — Changes 의 파일 열기는 한 파일이면 미리
   test('↗ 로 한 파일씩 열면 편집기 미리보기 하나가 대상만 바꾼다', async ({ page, request }) => {
     await enter(page, request);
     await openBtn(page, 'a.txt').click({ force: true });
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([E('a.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([E('a.txt', true)]);
     await openBtn(page, 'b.txt').click({ force: true });
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([E('b.txt', true)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([E('b.txt', true)]);
   });
 
   test('여러 파일을 한꺼번에 열면 고정 탭으로 모두 남는다', async ({ page, request }) => {
@@ -222,6 +222,6 @@ test.describe('TC-RTB-7 — Changes 의 파일 열기는 한 파일이면 미리
       const p = [...a.testing.gitPanels.values()].find((x: any) => x.repo === root);
       p.files._run('openFile', [{ group: 'working', path: 'a.txt' }, { group: 'working', path: 'b.txt' }]);
     }, REPO);
-    await expect.poll(async () => (await panes(page)).list[0].tabs).toEqual([E('a.txt', false), E('b.txt', false)]);
+    await expect.poll(async () => (await panes(page)).list[0]?.tabs).toEqual([E('a.txt', false), E('b.txt', false)]);
   });
 });
