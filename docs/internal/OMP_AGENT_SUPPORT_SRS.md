@@ -181,7 +181,7 @@ claude 의 `Notification` 에 대응하는 이벤트가 없다. 승인 게이트
 | FR-OMP-11 | shim 은 `otterctl` 을 **절대 경로**로 부른다. PATH 앞의 낡은 `otterctl` 은 `activity` 를 모른다 (claude 훅이 같은 이유로 절대 경로를 쓴다) | 필수 |
 | FR-OMP-12 | shim 이 보내는 JSON 은 한 줄이며 필드는 이렇다: `event`(필수) · `tool` · `detail` · `sessionId` · `transcript`. **이 형식의 임자는 우리이고, `parseOmpHook` 과 같은 문서(이 절)를 근거로 한다** | 필수 |
 | FR-OMP-13 | shim 은 **에이전트를 막지 않는다.** `otterctl` 호출은 실패해도 조용히 지나가고(비0 종료·부재 포함) 예외를 훅 바깥으로 던지지 않는다. 관측이 도구 사용을 막으면 그것은 관측이 아니다 (`NFR-AAP-5` 의 정신) | 필수 |
-| FR-OMP-14 | `omp()` 셸 래퍼가 `--hook <shim>` 과 `--plugin-dir <agent-plugin>` 을 **파일·디렉터리가 있을 때만** 붙인다. 두 셸(POSIX·PowerShell) 모두에 둔다 — claude 래퍼와 같은 형태다 | 필수 |
+| FR-OMP-14 | **(개정 2026-12-28, `AGENT_PARITY_SRS` 8절: 셸 래퍼와 `--plugin-dir` 을 없앴다. shim 이 확장을 `-e` 로 주입하고 확장이 인계 명령을 등록한다)** `omp()` 셸 래퍼가 `--hook <shim>` 과 `--plugin-dir <agent-plugin>` 을 **파일·디렉터리가 있을 때만** 붙인다. 두 셸(POSIX·PowerShell) 모두에 둔다 — claude 래퍼와 같은 형태다 | 필수 |
 | FR-OMP-15 | 래퍼는 사용자의 인자를 **그대로 뒤에 붙인다.** `command omp` (POSIX) · `__otterminalApp 'omp'` (PowerShell)로 자기 자신을 다시 부르지 않는다 | 필수 |
 | FR-OMP-16 | 선언의 `PolicyInjection.Flags` 와 **실제 래퍼가 붙이는 플래그**가 어긋나지 않는다. 그것을 재는 대조 테스트를 둔다 (`TC-ADP-4` 와 같은 자리) | 필수 |
 

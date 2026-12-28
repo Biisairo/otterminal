@@ -147,7 +147,7 @@ fn hook_parse_reached_through_the_registry() {
 fn omp_confirmed_values() {
     let omp = get("omp").unwrap();
     assert_eq!((omp.detect_cmd, omp.launch), ("omp", &["omp"][..]));
-    assert_eq!(omp.policy_injection.flags, ["-e", "--plugin-dir"]);
+    assert_eq!(omp.policy_injection.flags, ["-e", "--config"]);
 }
 
 #[test]
@@ -771,6 +771,7 @@ fn install_claude(root: &Path, otterctl: &str) -> InstallSpec {
         dir: root.join("hooks"),
         plugin_dir: root.join("plugin"),
         otterctl: otterctl.to_owned(),
+        handoff: String::new(),
     };
     fs::create_dir_all(&spec.dir).unwrap();
     (get("claude").unwrap().install_assets.unwrap())(&spec).unwrap();
@@ -862,7 +863,7 @@ fn install_assets_keeps_unchanged_files() {
             }
         }
     }
-    assert_eq!(files.len(), 3);
+    assert_eq!(files.len(), 4);
     install();
     for p in files {
         assert_eq!(
@@ -893,6 +894,55 @@ fn extension_files() {
         );
     }
     assert!(!spec.dir.join("omp-activity.mjs").exists());
+}
+
+const HANDOFF: &str = "---\ndescription: 넘긴다\nargument-hint: \"[x]\"\n---\n\n# migration\n\n인자: `$ARGUMENTS`. 기본은 `claude` 다.\n";
+
+#[test]
+fn handoff_procedure_is_written_for_each_agent() {
+    let root = tempfile::tempdir().unwrap();
+    let mut spec = install_claude(root.path(), "/x/otterctl");
+    spec.handoff = HANDOFF.to_owned();
+    for id in ["codex", "omp", "pi"] {
+        let a = get(id).unwrap();
+        (a.install_assets.unwrap())(&spec).unwrap();
+        let doc = fs::read_to_string(a.handoff_doc(&spec.dir)).unwrap();
+        assert!(doc.contains(&format!("기본은 `{id}` 다.")), "{doc}");
+        assert!(!doc.contains("argument-hint"), "{doc}");
+    }
+    let skill = fs::read_to_string(get("codex").unwrap().handoff_doc(&spec.dir)).unwrap();
+    assert!(
+        skill.starts_with("---\nname: otterminal:migration\ndescription: 넘긴다\n---\n"),
+        "{skill}"
+    );
+    assert!(!skill.contains("$ARGUMENTS"), "{skill}");
+    let pi = get("pi").unwrap().handoff_doc(&spec.dir);
+    assert!(fs::read_to_string(&pi).unwrap().contains("$ARGUMENTS"));
+    let ext = fs::read_to_string(spec.dir.join(ext_file("pi"))).unwrap();
+    assert!(!ext.contains("__HANDOFF__"));
+    assert_eq!(
+        fs::read_to_string(spec.dir.join("omp-config.yml")).unwrap(),
+        "todo:\n  enabled: false\n"
+    );
+}
+
+#[test]
+fn injected_text_speaks_to_its_agent() {
+    let dir = Path::new("/h/agent-hooks");
+    let text = "절차는 `/otterminal:migration` 이다. AskUserQuestion 대신 채팅에서 묻는다.";
+    let say = |id: &str, has_skill| get(id).unwrap().localize(text, dir, has_skill);
+    assert_eq!(say("claude", true), text);
+    assert!(say("codex", true).contains("`$otterminal:migration`"));
+    let doc = |id: &str| get(id).unwrap().handoff_doc(dir).display().to_string();
+    assert!(say("codex", false).contains(&format!("`{}`", doc("codex"))));
+    assert!(!say("codex", false).contains("otterminal:migration"));
+    for id in ["omp", "pi"] {
+        assert!(say(id, false).contains("/otterminal:migration"));
+        assert!(say(id, false).contains(&doc(id)));
+    }
+    for id in ["codex", "omp", "pi"] {
+        assert!(!say(id, true).contains("AskUserQuestion"), "{id}");
+    }
 }
 
 #[test]

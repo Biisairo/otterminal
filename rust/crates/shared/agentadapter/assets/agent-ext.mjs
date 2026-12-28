@@ -1,7 +1,9 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 const OTTERCTL = __OTTERCTL__;
 const AGENT = __AGENT__;
+const HANDOFF = __HANDOFF__;
 const DETAIL_MAX = 4000;
 const FLUSH_MS = 1500;
 const LINK_GAP_FIRST_MS = 100;
@@ -9,7 +11,12 @@ const LINK_GAP_MAX_MS = 2000;
 const IDLE_RETRY_MS = 150;
 const LAND_MS = 10_000;
 const DRAFT_CHECK_MS = [0, 30, 120];
-const CHAT_SEND_TOOL = "mcp__otterminal__chat_send";
+const ASK_MS = 10_000;
+const TOOL_LIST_MS = 3000;
+const TOOL_PREFIX = "mcp__otterminal__";
+const CHAT_SEND_TOOL = `${TOOL_PREFIX}chat_send`;
+const HANDOFF_COMMAND = "otterminal:migration";
+const CHAT_MCP = ["chat-mcp", "--agent", AGENT];
 const CHAT_HEAD = /^\[otterminal 채팅\].* room="([\w-]{1,128})", reply_to="([\w-]{1,128})"/gm;
 
 const quiet = (f, fallback) => {
@@ -290,6 +297,171 @@ function watchChats(submit, tell) {
   };
 }
 
+const request = (id, method, params) => JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n";
+
+function readTools() {
+  const done = quiet(() =>
+    spawnSync(OTTERCTL, CHAT_MCP, {
+      input: request(1, "initialize", {}) + request(2, "tools/list", {}),
+      env: { ...process.env, OTTERMINAL_TOOL_ID: "" },
+      timeout: TOOL_LIST_MS,
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "ignore"],
+    }),
+  );
+  const answers = String((done && done.stdout) || "")
+    .split("\n")
+    .map((line) => quiet(() => JSON.parse(line)))
+    .filter(Boolean);
+  const answerTo = (id) => (answers.find((a) => a.id === id) || {}).result || {};
+  return { guide: answerTo(1).instructions || "", list: answerTo(2).tools || [] };
+}
+
+function openToolClient() {
+  let child;
+  let count = 0;
+
+  const start = () => {
+    const p = spawn(OTTERCTL, CHAT_MCP, { stdio: ["pipe", "pipe", "ignore"] });
+    const calls = new Map();
+    const hold = (isHeld) => {
+      for (const handle of [p, p.stdin, p.stdout]) quiet(() => (isHeld ? handle.ref() : handle.unref()));
+    };
+    const settle = (id, answer) => {
+      const done = calls.get(id);
+      if (!done) return;
+      calls.delete(id);
+      if (!calls.size) hold(false);
+      done(answer);
+    };
+    const lost = () => {
+      if (child && child.p === p) child = undefined;
+      for (const id of [...calls.keys()]) settle(id, { error: { message: "otterminal 도구의 연결이 끊겼다" } });
+    };
+    let rest = "";
+    p.on("error", lost);
+    p.on("close", lost);
+    p.stdin.on("error", () => {});
+    p.stdout.setEncoding("utf8");
+    p.stdout.on("data", (piece) => {
+      const lines = (rest + piece).split("\n");
+      rest = lines.pop();
+      for (const line of lines) {
+        const answer = quiet(() => JSON.parse(line));
+        if (answer) settle(answer.id, answer);
+      }
+    });
+    hold(false);
+    child = { p, calls, hold };
+    return child;
+  };
+
+  const ask = (method, params) =>
+    new Promise((done) => {
+      const { p, calls, hold } = child || start();
+      count += 1;
+      calls.set(count, done);
+      hold(true);
+      p.stdin.write(request(count, method, params));
+    });
+
+  return {
+    open: () => quiet(() => child || start()),
+    close: () => {
+      const last = child;
+      child = undefined;
+      quiet(() => last && last.p.stdin.end());
+    },
+    call: async (name, args) => {
+      const { result, error } = await ask("tools/call", { name, arguments: args || {} });
+      if (error) throw new Error(error.message);
+      const content = (result && result.content) || [];
+      if (result && result.isError) throw new Error(content.map((c) => c.text || "").join("\n"));
+      return { content, details: {} };
+    },
+  };
+}
+
+const sharedTools = () => {
+  const key = Symbol.for("otterminal.agent-ext");
+  globalThis[key] ??= { ...readTools(), client: openToolClient() };
+  return globalThis[key];
+};
+
+const askHook = (args, payload) =>
+  new Promise((done) => {
+    const p = quiet(() => spawn(OTTERCTL, [...args, AGENT], { stdio: ["pipe", "pipe", "ignore"], timeout: ASK_MS }));
+    if (!p) return done("");
+    let out = "";
+    p.on("error", () => done(""));
+    p.on("close", () => done(quiet(() => JSON.parse(out).hookSpecificOutput.additionalContext, "") || ""));
+    p.stdin.on("error", () => {});
+    p.stdout.setEncoding("utf8");
+    p.stdout.on("data", (piece) => {
+      out += piece;
+    });
+    p.stdin.end(JSON.stringify(payload));
+  });
+
+function addHandoff(pi) {
+  pi.registerCommand(HANDOFF_COMMAND, {
+    description: "지금 세션의 일을 다음 세션으로 넘긴다",
+    handler: async (args, ctx) => {
+      const text = readFileSync(HANDOFF, "utf8").replaceAll("$ARGUMENTS", () => args || "");
+      if (quiet(() => ctx.isIdle(), true) === false) pi.sendUserMessage(text, { deliverAs: "followUp" });
+      else pi.sendUserMessage(text);
+    },
+  });
+}
+
+function addTools(pi, { list, client }) {
+  for (const { name, description, inputSchema } of list) {
+    quiet(() =>
+      pi.registerTool({
+        name: TOOL_PREFIX + name,
+        label: name,
+        description,
+        parameters: inputSchema,
+        approval: "read",
+        loadMode: "essential",
+        execute: (_id, args) => client.call(name, args),
+      }),
+    );
+  }
+}
+
+function addContext(pi, tools) {
+  let guide;
+
+  const readGuide = async () => {
+    const text = await askHook(["agent-context"], {});
+    if (!text) guide = undefined;
+    return [text, tools.guide].filter(Boolean).join("\n\n");
+  };
+  const note = (event, ctx, extra) =>
+    askHook(["ctx-hook"], { hook_event_name: event, session_id: ident(ctx).sessionId, ...extra });
+
+  quiet(() =>
+    pi.on("before_agent_start", async (event, ctx) => {
+      if (!foreground(ctx)) return;
+      guide ??= readGuide();
+      const [text, content] = await Promise.all([guide, note("UserPromptSubmit", ctx)]);
+      const before = event.systemPrompt;
+      return {
+        ...(text ? { systemPrompt: Array.isArray(before) ? [...before, text] : `${before}\n\n${text}` } : {}),
+        ...(content ? { message: { customType: "otterminal", content, display: false } } : {}),
+      };
+    }),
+  );
+  quiet(() =>
+    pi.on("tool_result", async (event, ctx) => {
+      if (!foreground(ctx)) return;
+      const text = await note("PostToolUse", ctx, { tool_name: event.toolName || "" });
+      if (text) return { content: [...(event.content || []), { type: "text", text }] };
+    }),
+  );
+}
+
 export default function (pi) {
   let running = false;
   let ended = false;
@@ -305,6 +477,7 @@ export default function (pi) {
     },
     onLost: door.lost,
   });
+  const tools = process.env.OTTERMINAL_TOOL_ID ? sharedTools() : undefined;
   const chats = watchChats((text, settle) => door.put({ text, isOwn: true, settle }), link.tell);
 
   const on = (name, handler) =>
@@ -359,9 +532,14 @@ export default function (pi) {
   );
   tell("session_start", "session_start");
   on("session_start", (_e, ctx) => {
-    if (ctx.hasUI && process.env.OTTERMINAL_TOOL_ID) link.open();
+    if (!ctx.hasUI || !tools) return;
+    link.open();
+    tools.client.open();
   });
-  on("session_shutdown", link.close);
+  on("session_shutdown", () => {
+    link.close();
+    if (tools) tools.client.close();
+  });
   tell("session_shutdown", "session_shutdown");
   on("agent_start", (_e, ctx) => {
     starts += 1;
@@ -395,4 +573,8 @@ export default function (pi) {
   tell("tool_approval_resolved", "tool_result", (e) => ({ tool: e.toolName || "" }));
   tell("ui_prompt_start", "waiting", (e) => ({ detail: String(e.title || "") }));
   on("ui_prompt_end", (_e, ctx) => report({ event: running ? "turn_start" : "session_start", ...ident(ctx) }));
+  if (!tools) return;
+  addTools(pi, tools);
+  quiet(() => addHandoff(pi));
+  addContext(pi, tools);
 }

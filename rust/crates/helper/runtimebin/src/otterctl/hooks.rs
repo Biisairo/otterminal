@@ -25,6 +25,7 @@ use crate::helptext::{
 };
 use crate::http::{base_url, http_get_within, http_post_json_within, self_tool_id};
 use crate::report::post_report;
+use crate::shim::shim_memory_prompt;
 
 /// 훅 stdin 을 읽는 상한이다.
 pub(crate) const HOOK_STDIN_MAX: u64 = 1 << 16;
@@ -239,6 +240,54 @@ fn write_hook_output(ctx: &mut Ctx<'_>, event: &str, text: &str) {
     }
 }
 
+struct Listener {
+    adapter: Option<&'static Adapter>,
+    has_skill: bool,
+}
+
+impl Listener {
+    fn of(args: &[String]) -> Self {
+        let agent = args.iter().find(|a| !a.starts_with('-'));
+        Self {
+            adapter: agent.and_then(|a| agentadapter::get(a).ok()),
+            has_skill: !args.iter().any(|a| a == agentadapter::NO_SKILL_FLAG),
+        }
+    }
+
+    fn localize(&self, home: &str, text: &str) -> String {
+        let hooks = otterenv::agent_hooks_dir_in(&Path::new(home).join(otterenv::BIN_DIR));
+        self.adapter.map_or_else(
+            || text.to_owned(),
+            |a| a.localize(text, &hooks, self.has_skill),
+        )
+    }
+
+    fn start_text(&self, home: &str) -> String {
+        let memory = self
+            .adapter
+            .filter(|a| a.launch_plan.is_some())
+            .map(|_| shim_memory_prompt(home))
+            .unwrap_or_default();
+        if memory.is_empty() {
+            return self.localize(home, AGENT_CONTEXT_TEXT);
+        }
+        self.localize(home, &format!("{memory}\n\n{AGENT_CONTEXT_TEXT}"))
+    }
+
+    fn asks_with(&self, tool: &str) -> bool {
+        self.adapter
+            .is_some_and(|a| !tool.is_empty() && a.ask_tool == tool)
+    }
+
+    fn chat_key<'a>(&self, tool: &'a str, session: &'a str) -> &'a str {
+        if self.adapter.is_some_and(|a| a.chat_by_tool) {
+            tool
+        } else {
+            session
+        }
+    }
+}
+
 pub(crate) fn run_otterctl_agent_context(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let mut agent = "";
     for a in args {
@@ -252,7 +301,8 @@ pub(crate) fn run_otterctl_agent_context(ctx: &mut Ctx<'_>, args: &[String]) -> 
     }
     // FR-M9-37: 주입 전에 읽는다 — 출력을 먼저 내면 stdin 이 닫힐 수 있다.
     note_session_identity(ctx, agent);
-    write_hook_output(ctx, "SessionStart", AGENT_CONTEXT_TEXT);
+    let text = Listener::of(args).start_text(&ctx.env.get(otterenv::ENV_HOME));
+    write_hook_output(ctx, "SessionStart", &text);
     0
 }
 
@@ -283,7 +333,6 @@ const TODO_NUDGE_EVENT: &str = "PostToolUse";
 const TODO_DONE: &str = "done";
 const TODO_BLOCKED: &str = "blocked";
 const PROMPT_EVENT: &str = "UserPromptSubmit";
-const ASK_TOOL: &str = "AskUserQuestion";
 const TODO_ANSWER_TEXT: &str = "[otterminal] 네 Todo 에 막힌 항목이 있다. 지금 목록을 읽지 않았으면 Todo 도구로 읽는다. 지금 받은 글이 막힌 항목이 기다리던 답이면, 일을 시작하기 전에 그 항목을 doing 으로 고친다. 더 할 일이 없으면 done 으로 고치고, 이제 CI 같은 다른 일을 기다려야 하면 wait 를 other 로 고친다. 답이 아니면 그대로 둔다.";
 const TODO_NUDGE_TEXT: &str = "[otterminal] 할 일 목록(Todo)에 남은 항목이 없다. 지금 하는 일의 단계가 둘 이상이면(조사 · 스펙 · 테스트 · 구현 · 검증도 저마다 한 단계다) 다음 도구를 쓰기 전에 `todo_add` 도구(없으면 `otterctl todo add`)로 남은 단계를 모두 적고, 하고 있는 것을 doing 으로 고친 뒤 이어서 한다. 질문에 답만 하거나 한 번에 끝나는 일이면 적지 않는다.";
 const TODO_PROMPT_TEXT: &str = "[otterminal] 할 일 목록(Todo)이 비어 있다. 받은 일의 단계가 둘 이상이면(조사 · 스펙 · 테스트 · 구현 · 검증도 저마다 한 단계다) 시작하기 전에 `todo_add` 도구(없으면 `otterctl todo add`)로 모두 적고, 하나씩 doing 과 done 으로 고치며 한다. 질문에 답만 하거나 한 번에 끝나는 일이면 적지 않는다.";
@@ -316,6 +365,7 @@ pub(crate) fn run_otterctl_ctx_hook(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     }
     let env = ctx.env;
     let home = env.get(otterenv::ENV_HOME);
+    let listener = Listener::of(args);
     // FR-PCH-60: 안 읽은 글 수도 같은 훅이 싣는다. 두 질의를 함께 보낸다.
     let rolled = input.hook_event_name == TODO_NUDGE_EVENT
         && input.agent_id.is_empty()
@@ -324,11 +374,13 @@ pub(crate) fn run_otterctl_ctx_hook(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     let answered = prompted
         || input.agent_id.is_empty()
             && input.hook_event_name == TODO_NUDGE_EVENT
-            && input.tool_name == ASK_TOOL;
+            && listener.asks_with(&input.tool_name);
     let (advice, nudge, unread) = std::thread::scope(|s| {
         let nudge = s.spawn(|| todo_text(env, &tool, rolled, prompted, answered));
-        let unread = s.spawn(|| chat_unread_text(&home, &input.session_id));
+        let unread =
+            s.spawn(|| chat_unread_text(&home, listener.chat_key(&tool, &input.session_id)));
         let advice = ctx_advice_text(&fetch_ctx_advice(env, &tool));
+        let advice = listener.localize(&home, &advice);
         (
             advice,
             nudge.join().unwrap_or_default(),

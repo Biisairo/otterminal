@@ -416,9 +416,83 @@ fn agent_context_no_identity_is_silent() {
     assert!(out.contains("additionalContext"), "{out}");
 }
 
+fn injected(out: &str) -> String {
+    let v: serde_json::Value = serde_json::from_str(out).unwrap();
+    v["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[test]
+fn agent_context_carries_the_memory_where_nothing_else_does() {
+    let home = tempfile::tempdir().unwrap();
+    let memory = home.path().join("bin/agent-memory");
+    std::fs::create_dir_all(&memory).unwrap();
+    std::fs::write(
+        memory.join("CLAUDE.md"),
+        "# 메모리 `/otterminal:migration`\n",
+    )
+    .unwrap();
+    let env = Env::with_vars([
+        (otterenv::ENV_TOOL_ID, ""),
+        (otterenv::ENV_HOME, home.path().to_str().unwrap()),
+    ]);
+    let run = |args: &[&str]| run_with(&env, run_otterctl_agent_context, args, b"").1;
+    assert!(!run(&["claude"]).contains("메모리"));
+    let codex = injected(&run(&["codex"]));
+    assert!(
+        codex.starts_with("# 메모리 `$otterminal:migration`"),
+        "{codex}"
+    );
+    assert!(codex.contains("에이전트 간 신뢰 채널"), "{codex}");
+    let bare = injected(&run(&["codex", "--no-skill"]));
+    assert!(bare.contains("SKILL.md"), "{bare}");
+    let pi = injected(&run(&["pi"]));
+    assert!(pi.contains("pi-migration.md"), "{pi}");
+    std::fs::remove_dir_all(&memory).unwrap();
+    assert!(injected(&run(&["pi"])).starts_with("이 세션은 otterminal"));
+}
+
 // ---- ctx-hook ----
 
+#[test]
+fn advice_names_the_way_this_agent_hands_over() {
+    let home = tempfile::tempdir().unwrap();
+    let must = r#"{"verdict":"must","usedPct":90,"capPct":85}"#;
+    let srv = TestServer::fixed(200, must);
+    let mut env = srv.env(home.path());
+    env.set(otterenv::ENV_TOOL_ID, "tool-1");
+    env.set(otterenv::ENV_HOME, home.path().to_str().unwrap());
+    env.roll = Some(99);
+    let say = |args: &[&str]| {
+        injected(&run_with(&env, run_otterctl_ctx_hook, args, TOOL_USED.as_bytes()).1)
+    };
+    assert!(say(&["claude"]).contains("지금 /otterminal:migration 으로"));
+    assert!(say(&["codex"]).contains("$otterminal:migration"));
+    assert!(say(&["codex", "--no-skill"]).contains("SKILL.md"));
+    assert!(say(&["omp"]).contains("omp-migration.md"));
+}
+
+#[test]
+fn each_agents_own_question_tool_counts_as_an_answer() {
+    for (agent, tool, want) in [
+        ("codex", "request_user_input", true),
+        ("omp", "ask", true),
+        ("omp", "AskUserQuestion", false),
+        ("pi", "", false),
+    ] {
+        let stdin = json!({"hook_event_name": "PostToolUse", "tool_name": tool}).to_string();
+        let (out, _) = nudge_run_as(agent, 99, WAITING, &stdin);
+        assert_eq!(out.contains("막힌 항목"), want, "{agent} {tool}");
+    }
+}
+
 fn nudge_run(roll: u32, todos: &str, stdin: &str) -> (String, Vec<String>) {
+    nudge_run_as("claude", roll, todos, stdin)
+}
+
+fn nudge_run_as(agent: &str, roll: u32, todos: &str, stdin: &str) -> (String, Vec<String>) {
     let home = tempfile::tempdir().unwrap();
     let todos = todos.as_bytes().to_vec();
     let srv = TestServer::new(move |r| {
@@ -431,7 +505,7 @@ fn nudge_run(roll: u32, todos: &str, stdin: &str) -> (String, Vec<String>) {
     let mut env = srv.env(home.path());
     env.set(otterenv::ENV_TOOL_ID, "tool-1");
     env.roll = Some(roll);
-    let (rc, out, _) = run_with(&env, run_otterctl_ctx_hook, &["claude"], stdin.as_bytes());
+    let (rc, out, _) = run_with(&env, run_otterctl_ctx_hook, &[agent], stdin.as_bytes());
     assert_eq!(rc, 0);
     let asked = srv
         .requests()

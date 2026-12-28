@@ -536,6 +536,9 @@ impl Server {
         let may_go_on = state == activity::DONE && !note.failed && !self.subagents_running(tool_id);
         let heard = self.inbox.on_activity(tool_id, state, note, may_go_on);
         self.tell_deferred(tool_id, heard.late);
+        for chat in heard.unanswered {
+            self.tell_unanswered(tool_id, chat);
+        }
         if matches!(state, activity::DONE | activity::IDLE) {
             self.paste_todo(tool_id);
         }

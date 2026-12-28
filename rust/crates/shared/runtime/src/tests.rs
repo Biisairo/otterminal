@@ -651,6 +651,20 @@ fn agent_docs_lead_to_todo() {
 }
 
 #[test]
+fn handoff_procedure_reaches_the_agents_without_the_plugin() {
+    let (_r, bin, _) = installed();
+    let hooks = otter_shared_otterenv::agent_hooks_dir_in(&bin);
+    for id in ["codex", "omp", "pi"] {
+        let doc = agentadapter::get(id).unwrap().handoff_doc(&hooks);
+        let text = fs::read_to_string(&doc).unwrap();
+        assert!(!text.contains("`claude`"), "{id}");
+        assert!(text.contains(&format!("**`{id}`**")), "{id}");
+        assert!(text.contains("codex '<문서 절대경로>"), "{id}");
+        assert!(text.contains("otterctl todo hand-over"), "{id}");
+    }
+}
+
+#[test]
 fn agent_memory_fits_in_8kb() {
     let memory = crate::assets::ASSETS
         .iter()

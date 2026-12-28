@@ -207,7 +207,7 @@ fn shim_chat_args(home: &str, tool: &str) -> Vec<String> {
 
 /// 주입 메모리(agent-memory/CLAUDE.md)의 내용이다. 없거나 읽지 못하면 빈 값이다 — 그때는 주입
 /// 없이 claude 를 띄운다 (FR-AMI-4).
-fn shim_memory_prompt(home: &str) -> String {
+pub(crate) fn shim_memory_prompt(home: &str) -> String {
     if home.is_empty() {
         return String::new();
     }

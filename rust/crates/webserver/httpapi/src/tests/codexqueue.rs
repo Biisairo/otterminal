@@ -5,7 +5,8 @@ use tokio::task::JoinHandle;
 
 use super::attnenv::*;
 use super::support::*;
-use crate::inbox::Queue;
+use crate::inbox::{ChatRef, Queue};
+use otter_shared_toolhub::TurnNote;
 
 const WAIT: &str = "/api/tools/prompt/wait";
 const RESULT: &str = "/api/tools/prompt/result";
@@ -222,6 +223,104 @@ async fn unseen_prompt_stops_blocking_after_two_turns() {
         text(&got).contains("둘") && !text(&got).contains("하나"),
         "{got}"
     );
+}
+
+const CHAT: &str = "[otterminal 채팅] 뭐 해?";
+
+async fn chat_entered(env: &Env) -> JoinHandle<Value> {
+    let w = started(env).await;
+    let chat = ChatRef {
+        room: "r1".to_owned(),
+        id: "m1".to_owned(),
+    };
+    let _ = env.srv.inbox.enqueue_chat("p1", CHAT, chat);
+    let offer = w.await.unwrap();
+    assert_eq!(text(&offer), CHAT);
+    let w = open(env).await;
+    result(env, &offer, "queued").await;
+    prompt(env, "s1", CHAT).await;
+    w
+}
+
+fn end(env: &Env) -> Vec<ChatRef> {
+    let note = TurnNote::default();
+    let heard = env.srv.inbox.on_activity("p1", "done", &note, true);
+    heard.unanswered
+}
+
+async fn answer(env: &Env, room: &str) {
+    let body = json!({"id": "p1", "answered": room});
+    let r = post(&env.srv, RESULT, &body.to_string()).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+}
+
+#[tokio::test]
+async fn unanswered_chat_is_reminded_once_and_then_told() {
+    let env = env();
+    let w = chat_entered(&env).await;
+    assert!(end(&env).is_empty());
+    let reminder = w.await.unwrap();
+    assert!(
+        text(&reminder).contains(r#"room="r1", reply_to="m1""#),
+        "{reminder}"
+    );
+    let w = open(&env).await;
+    result(&env, &reminder, "queued").await;
+    prompt(&env, "s1", text(&reminder)).await;
+    let told = end(&env);
+    assert_eq!(told.len(), 1);
+    assert_eq!((told[0].room.as_str(), told[0].id.as_str()), ("r1", "m1"));
+    assert!(end(&env).is_empty());
+    assert!(pending(&w).await, "두 번 알렸다");
+}
+
+#[tokio::test]
+async fn answered_or_stopped_chat_is_not_reminded() {
+    let env1 = env();
+    let w = chat_entered(&env1).await;
+    answer(&env1, "r1").await;
+    assert!(end(&env1).is_empty());
+    assert!(pending(&w).await);
+    let env2 = env();
+    let w = chat_entered(&env2).await;
+    interrupt(&env2, "s1").await;
+    prompt(&env2, "s1", "이어서").await;
+    assert!(end(&env2).is_empty());
+    assert!(pending(&w).await);
+}
+
+#[tokio::test]
+async fn answer_to_another_room_does_not_count() {
+    let env = env();
+    let w = chat_entered(&env).await;
+    answer(&env, "r2").await;
+    assert!(end(&env).is_empty());
+    assert!(text(&w.await.unwrap()).contains("r1"));
+}
+
+#[tokio::test]
+async fn late_answer_takes_the_waiting_reminder_back() {
+    let env = env();
+    let w = chat_entered(&env).await;
+    w.abort();
+    let _ = w.await;
+    assert!(end(&env).is_empty());
+    answer(&env, "r1").await;
+    let w = open(&env).await;
+    assert!(pending(&w).await, "답한 글을 다시 알렸다");
+}
+
+#[tokio::test]
+async fn failed_turn_tells_at_once() {
+    let env = env();
+    let w = chat_entered(&env).await;
+    let note = TurnNote {
+        failed: true,
+        ..TurnNote::default()
+    };
+    let heard = env.srv.inbox.on_activity("p1", "done", &note, false);
+    assert_eq!(heard.unanswered.len(), 1);
+    assert!(pending(&w).await);
 }
 
 #[tokio::test]

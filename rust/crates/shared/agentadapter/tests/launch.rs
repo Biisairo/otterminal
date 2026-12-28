@@ -26,7 +26,11 @@ fn boxed() -> Box_ {
         (home.join("bin"), vec![format!("otterctl{suffix}")]),
         (
             home.join("bin/agent-hooks"),
-            vec!["omp-ext.mjs".to_owned(), "pi-ext.mjs".to_owned()],
+            vec![
+                "omp-ext.mjs".to_owned(),
+                "pi-ext.mjs".to_owned(),
+                "omp-config.yml".to_owned(),
+            ],
         ),
         (home.join("bin/agent-plugin"), vec![]),
         (user.join(".codex"), vec![]),
@@ -121,7 +125,29 @@ fn codex_injects_every_hook_with_its_trust() {
     ] {
         assert!(all.contains(&format!("hooks.{ev}=")), "{ev}\n{all}");
     }
-    assert_eq!(all.matches("trusted_hash=\"sha256:").count(), 12);
+    assert_eq!(all.matches("trusted_hash=\"sha256:").count(), 15);
+    for (event, index, call) in [
+        ("SessionStart", "session_start:0:1", "agent-context codex"),
+        ("PostToolUse", "post_tool_use:0:1", "ctx-hook codex"),
+        (
+            "UserPromptSubmit",
+            "user_prompt_submit:0:1",
+            "ctx-hook codex",
+        ),
+    ] {
+        let hook = plan
+            .args
+            .iter()
+            .find(|a| a.starts_with(&format!("hooks.{event}=")))
+            .unwrap();
+        assert!(hook.contains(call), "{hook}");
+        assert_eq!(
+            hook.contains("additionalContextLimit=0"),
+            event == "SessionStart",
+            "{hook}"
+        );
+        assert!(all.contains(index), "{index}");
+    }
     assert!(!all.contains("notify="));
     assert!(!all.contains("bypass"));
     assert!(all.contains("--no-daemon"));
@@ -149,6 +175,23 @@ fn codex_gets_the_tools_and_the_queue() {
     let origin = serde_json::json!(b.user.join(".codex")).to_string();
     assert!(mcp.contains(&format!(r#""CODEX_HOME"={origin}"#)), "{mcp}");
     assert!(mcp_of(&b.plan("codex", Some((0, 148, 0)), &[])).is_none());
+}
+
+#[test]
+fn own_todo_is_off_only_where_ours_is_there() {
+    let mut b = boxed();
+    let off = "tools.update_plan.enabled=false";
+    let config = format!(
+        "--config={}",
+        b.home.join("bin/agent-hooks/omp-config.yml").display()
+    );
+    assert!(!joined(&b.plan("codex", Some(LATEST), &[])).contains(off));
+    assert!(!b.plan("omp", None, &[]).args.contains(&config));
+    b.env.push((ENV_TOOL_ID.to_owned(), "t1".to_owned()));
+    assert!(joined(&b.plan("codex", Some(LATEST), &[])).contains(off));
+    assert!(b.plan("omp", None, &[]).args.contains(&config));
+    fs::remove_file(b.home.join("bin/agent-hooks/omp-config.yml")).unwrap();
+    assert!(!joined(&b.plan("omp", None, &[])).contains("--config"));
 }
 
 #[test]
@@ -263,8 +306,9 @@ fn extension_agents_get_their_file() {
         fs::remove_file(&file).unwrap();
         assert!(!joined(&b.plan(agent, None, &[])).contains("-e"), "{agent}");
     }
-    assert!(joined(&b.plan("omp", None, &[])).contains("--plugin-dir"));
-    assert!(!joined(&b.plan("pi", None, &[])).contains("--plugin-dir"));
+    for agent in ["omp", "pi"] {
+        assert!(!joined(&b.plan(agent, None, &[])).contains("--plugin-dir"));
+    }
 }
 
 #[test]
@@ -362,6 +406,47 @@ mod overlay {
         }
         assert_eq!(fs::read(o.join("config.toml")).unwrap(), b"model = \"x\"\n");
         assert!(!o.join("auth.json").exists());
+    }
+
+    fn our_skill(b: &Box_) -> PathBuf {
+        let dir = b
+            .home
+            .join("bin/agent-hooks/codex-skills/otterminal-migration");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("SKILL.md"), "ours").unwrap();
+        dir
+    }
+
+    #[test]
+    fn handoff_skill_is_added_and_yields_to_the_users_own() {
+        let b = boxed();
+        let ours = our_skill(&b);
+        let at = b.overlay().join("skills/otterminal-migration");
+        assert_eq!(fs::read_link(&at).unwrap(), ours);
+        assert!(!joined(&b.plan("codex", Some(LATEST), &[])).contains("--no-skill"));
+        let mine = b.codex().join("skills/otterminal-migration");
+        fs::create_dir_all(&mine).unwrap();
+        b.overlay();
+        assert_eq!(fs::read_link(&at).unwrap(), mine);
+        assert!(joined(&b.plan("codex", Some(LATEST), &[])).contains("--no-skill"));
+        fs::remove_dir(&mine).unwrap();
+        b.overlay();
+        assert_eq!(fs::read_link(&at).unwrap(), ours);
+        assert!(!b.codex().join("skills/otterminal-migration").exists());
+    }
+
+    #[test]
+    fn without_an_overlay_the_hooks_know_there_is_no_skill() {
+        let b = boxed();
+        our_skill(&b);
+        fs::write(
+            b.codex().join("config.toml"),
+            "cli_auth_credentials_store = \"keyring\"\n",
+        )
+        .unwrap();
+        let all = joined(&b.plan("codex", Some(LATEST), &[]));
+        assert!(all.contains("agent-context codex --no-skill"), "{all}");
+        assert!(all.contains("ctx-hook codex --no-skill"), "{all}");
     }
 
     #[test]

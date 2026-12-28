@@ -7,6 +7,7 @@ mod claude;
 mod codex;
 mod codex_home;
 mod ext;
+mod handoff;
 mod install;
 mod launch;
 mod omp;
@@ -21,6 +22,7 @@ use otter_gocompat::{filepath, strconv};
 
 pub use claude::CLAUDE_ID;
 pub use ext::ext_file;
+pub use handoff::{Handoff, NO_SKILL_FLAG};
 pub use install::InstallSpec;
 pub use launch::{LaunchCtx, LaunchPlan, LaunchPlanFn, Version, parse_version};
 pub use resume::valid_session_id;
@@ -142,6 +144,9 @@ pub struct Adapter {
     pub launch_plan: Option<LaunchPlanFn>,
     pub prompt_link: bool,
     pub queue: Option<QueueFn>,
+    pub handoff: Handoff,
+    pub chat_by_tool: bool,
+    pub ask_tool: &'static str,
 }
 
 /// 선언 전부다. id 순으로 둔다.

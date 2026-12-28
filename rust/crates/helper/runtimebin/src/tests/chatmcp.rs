@@ -17,7 +17,7 @@ use otter_shared_chatimage as ci;
 use otter_shared_chatwire as chatwire;
 use serde_json::{Value, json};
 
-use crate::otterctl::chatmcp::{ChatLink, ChatMcp, INBOX_MAX};
+use crate::otterctl::chatmcp::{ChatLink, ChatMcp, Host, INBOX_MAX};
 
 struct FakeDaemon {
     c: UnixStream,
@@ -82,6 +82,10 @@ struct Harness {
 
 impl Harness {
     fn new(session: &str) -> Self {
+        Self::hosted(Host::default(), session)
+    }
+
+    fn hosted(host: Host, session: &str) -> Self {
         let (inr, inw) = std::io::pipe().unwrap();
         let (outr, outw) = std::io::pipe().unwrap();
         let (tx, rx) = mpsc::channel::<UnixStream>();
@@ -90,6 +94,7 @@ impl Harness {
         let server_down = Arc::new(AtomicBool::new(false));
         let down = server_down.clone();
         let m = ChatMcp::new(
+            host,
             session.to_owned(),
             "tool-1".to_owned(),
             Box::new(move || rx.lock().unwrap().try_recv().ok().map(link)),
@@ -307,6 +312,56 @@ fn chat_mcp_initialize_and_list() {
         err_code(&h.tool("chat_nope", json!({}))),
         chatwire::CODE_BAD_REQUEST
     );
+}
+
+#[test]
+fn chat_mcp_speaks_without_claude_words_to_others() {
+    let text = |agent: &str| {
+        let host = Host {
+            agent: agent.to_owned(),
+            ..Host::default()
+        };
+        let mut h = Harness::hosted(host, "");
+        h.start();
+        let init = h.rpc("initialize", json!({})).to_string();
+        init + &h.rpc("tools/list", Value::Null).to_string()
+    };
+    for word in ["AskUserQuestion", "Read 로"] {
+        assert!(text("").contains(word) && text("claude").contains(word));
+        for agent in ["codex", "omp", "pi"] {
+            assert!(!text(agent).contains(word), "{agent} {word}");
+        }
+    }
+}
+
+#[test]
+fn chat_mcp_tells_which_room_was_answered() {
+    let (tx, rooms) = mpsc::channel();
+    let host = Host {
+        answered: Some(Box::new(move |room| tx.send(room.to_owned()).unwrap())),
+        ..Host::default()
+    };
+    let mut h = Harness::hosted(host, "s1");
+    let d = h.daemon();
+    h.start();
+    d.next(chatwire::TYPE_HELLO);
+    h.tool_send("chat_send", json!({"room": "r1", "text": "네"}));
+    let call = d.next(chatwire::TYPE_CALL);
+    assert!(rooms.try_recv().is_err());
+    d.send(&reply(call.n, r#"{"ok":true}"#));
+    h.tool_recv();
+    assert_eq!(rooms.try_recv().unwrap(), "r1");
+    h.tool_send("chat_send", json!({"room": "r2", "text": "네"}));
+    let call = d.next(chatwire::TYPE_CALL);
+    d.send(&chatwire::Frame {
+        error: Some(chatwire::Error {
+            code: "x".to_owned(),
+            message: "y".to_owned(),
+        }),
+        ..reply(call.n, "")
+    });
+    assert!(h.tool_recv().1);
+    assert!(rooms.try_recv().is_err());
 }
 
 /// 와이어 바이트: Go 는 map 을 키 순으로 내고, 구조체는 필드 순으로 낸다.

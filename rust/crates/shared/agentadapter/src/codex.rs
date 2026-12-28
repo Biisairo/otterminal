@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use otter_gocompat::json;
@@ -7,9 +8,10 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use crate::codex_home::{HOME_ENV, SQLITE_ENV, origin, overlay_env};
+use crate::codex_home::{HOME_ENV, SQLITE_ENV, has_skill, origin, overlay_env};
+use crate::handoff::NO_SKILL_FLAG;
 use crate::launch::{LaunchCtx, LaunchPlan, Version};
-use crate::{Adapter, PolicyInjection, Report, Signals, claude};
+use crate::{Adapter, Handoff, PolicyInjection, Report, Signals, claude};
 
 const ID: &str = "codex";
 const HOOKS_SINCE: Version = (0, 149, 0);
@@ -17,6 +19,10 @@ const NO_DAEMON_SINCE: Version = (0, 160, 0);
 const HOOK_TIMEOUT_SEC: u32 = 600;
 const LAST_HOOK_TIMEOUT_SEC: u32 = 3;
 const MCP_KEY: &str = "mcp_servers.otterminal";
+const NO_PLAN_TOOL: &str = "tools.update_plan.enabled=false";
+const ACTIVITY: &str = "activity";
+const CONTEXT_EVENT: &str = "SessionStart";
+const NOTE_EVENTS: &[&str] = &["PostToolUse", "UserPromptSubmit"];
 const NPM_WRAPPER: &str = "cmd";
 const NPM_SCRIPT: &str = "node_modules/@openai/codex/bin/codex.js";
 const PATCH_TOOL: &str = "apply_patch";
@@ -65,10 +71,13 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     status_line_reporter: false,
     resume: Some(|id| vec!["resume".to_owned(), id.to_owned()]),
     session_pids: None,
-    install_assets: None,
+    install_assets: Some(|s| ADAPTER.install_handoff(s)),
     launch_plan: Some(launch_plan),
     prompt_link: true,
     queue: Some(queue_argv),
+    handoff: Handoff::Skill,
+    chat_by_tool: true,
+    ask_tool: "request_user_input",
 };
 
 #[derive(Deserialize, Default)]
@@ -217,8 +226,8 @@ fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {
     if version >= NO_DAEMON_SINCE && !c.has_flag(&["--no-daemon", "--remote", "--cloud"]) {
         args.push("--no-daemon".to_owned());
     }
-    args.extend(hook_args(&format!("\"{otterctl}\" activity {ID}")));
     let env = overlay_env(c);
+    args.extend(hook_args(&otterctl, has_skill(c, &env)));
     args.extend(mcp_args(c, &otterctl, &env));
     LaunchPlan { args, env }
 }
@@ -250,6 +259,8 @@ fn mcp_args(c: &LaunchCtx<'_>, otterctl: &str, tab_env: &[(String, String)]) -> 
         format!(
             "{MCP_KEY}={{command={command},args={args},env={{{env}}},default_tools_approval_mode=\"approve\"}}"
         ),
+        "-c".to_owned(),
+        NO_PLAN_TOOL.to_owned(),
     ]
 }
 
@@ -271,34 +282,85 @@ fn queue_argv(real: &Path, session: &str, text: &str) -> Vec<String> {
     argv
 }
 
-fn hook_args(command: &str) -> Vec<String> {
+struct Hook {
+    command: String,
+    timeout: u32,
+    is_whole: bool,
+}
+
+impl Hook {
+    fn entry(&self) -> String {
+        let command = json!(self.command);
+        let whole = if self.is_whole {
+            ",additionalContextLimit=0"
+        } else {
+            ""
+        };
+        format!(
+            "{{type=\"command\",command={command},timeout={}{whole}}}",
+            self.timeout
+        )
+    }
+
+    fn trusted_hash(&self, label: &str) -> String {
+        let mut hook = BTreeMap::from([
+            ("async", json!(false)),
+            ("command", json!(self.command)),
+            ("timeout", json!(self.timeout)),
+            ("type", json!("command")),
+        ]);
+        if self.is_whole {
+            hook.insert("additionalContextLimit", json!(0));
+        }
+        let identity = json!({"event_name": label, "hooks": [hook]});
+        let hex: String = Sha256::digest(identity.to_string())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        format!("sha256:{hex}")
+    }
+}
+
+fn hooks_of(event: &str, timeout: u32, otterctl: &str, has_skill: bool) -> Vec<Hook> {
+    let hook = |call: &str, is_whole| {
+        let flag = if has_skill || call == ACTIVITY {
+            String::new()
+        } else {
+            format!(" {NO_SKILL_FLAG}")
+        };
+        Hook {
+            command: format!("\"{otterctl}\" {call} {ID}{flag}"),
+            timeout,
+            is_whole,
+        }
+    };
+    let mut hooks = vec![hook(ACTIVITY, false)];
+    if event == CONTEXT_EVENT {
+        hooks.push(hook("agent-context", true));
+    }
+    if NOTE_EVENTS.contains(&event) {
+        hooks.push(hook("ctx-hook", false));
+    }
+    hooks
+}
+
+fn hook_args(otterctl: &str, has_skill: bool) -> Vec<String> {
     let mut args = Vec::new();
     let mut trust = Vec::new();
-    let quoted = json!(command);
     for (event, label, timeout) in HOOKS {
+        let hooks = hooks_of(event, *timeout, otterctl, has_skill);
+        let entries: Vec<String> = hooks.iter().map(Hook::entry).collect();
         args.push("-c".to_owned());
-        args.push(format!(
-            "hooks.{event}=[{{hooks=[{{type=\"command\",command={quoted},timeout={timeout}}}]}}]"
-        ));
-        let key = json!(format!("{FLAGS_SOURCE}:{label}:0:0"));
-        let hash = trusted_hash(label, command, *timeout);
-        trust.push(format!("{key}={{trusted_hash=\"{hash}\"}}"));
+        args.push(format!("hooks.{event}=[{{hooks=[{}]}}]", entries.join(",")));
+        for (i, hook) in hooks.iter().enumerate() {
+            let key = json!(format!("{FLAGS_SOURCE}:{label}:0:{i}"));
+            let hash = hook.trusted_hash(label);
+            trust.push(format!("{key}={{trusted_hash=\"{hash}\"}}"));
+        }
     }
     args.push("-c".to_owned());
     args.push(format!("hooks.state={{{}}}", trust.join(",")));
     args
-}
-
-fn trusted_hash(label: &str, command: &str, timeout: u32) -> String {
-    let identity = json!({
-        "event_name": label,
-        "hooks": [{"async": false, "command": command, "timeout": timeout, "type": "command"}],
-    });
-    let hex: String = Sha256::digest(identity.to_string())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    format!("sha256:{hex}")
 }
 
 #[cfg(test)]
@@ -325,7 +387,32 @@ mod tests {
                 "sha256:4c4c3aaddc9afe298dd77402ee37cc90ade18a1cbadb673c7a8abc9d158b31fc",
             ),
         ] {
-            assert_eq!(trusted_hash(label, &format!("{base} {event}"), 3), want);
+            let hook = Hook {
+                command: format!("{base} {event}"),
+                timeout: 3,
+                is_whole: false,
+            };
+            assert_eq!(hook.trusted_hash(label), want);
         }
+    }
+
+    #[test]
+    fn unlimited_context_hash_matches_codex() {
+        let hash = |is_whole| {
+            let hook = Hook {
+                command: "/bin/otterctl x".to_owned(),
+                timeout: 600,
+                is_whole,
+            };
+            hook.trusted_hash("session_start")
+        };
+        assert_eq!(
+            hash(false),
+            "sha256:1cb2845b4d8ec014b0b7def82d471bd1393fe5209e3f8c1b724ec9fbc547baa4"
+        );
+        assert_eq!(
+            hash(true),
+            "sha256:d9ddac8f3313ba2ea1737189db2f822e69367482205c44dd5f8ec74f97e8fc5b"
+        );
     }
 }

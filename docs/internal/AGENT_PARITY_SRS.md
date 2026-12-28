@@ -1,7 +1,7 @@
 # SRS: 에이전트 동등화 — claude 의 기능을 codex · omp · pi 에서도 쓴다 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: 3.6~3.10절과 codex 의 FR-AGP-47. 3.1~3.5절의 나머지는 구현했다. FR-AGP-50 은 codex 의 MCP 주입까지만 했다
+> **남은 것**: 3.7~3.10절. 3.1~3.6절은 구현했다
 
 - 승인: 2026-12-28. 5절의 확인을 마치고 4.1절의 개정도 승인받았다
 - 접수: 2026-12-28 사용자 지시. "현재 claude 만 되어있는 구현들을 codex, omp, pi coding agent에서도 되도록", "추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록"
@@ -239,6 +239,7 @@ otterminal 탭에서 codex, omp, pi 를 실행했을 때 claude 와 같은 기�
 |---|---|---|---|
 | `OMP_AGENT_SUPPORT_SRS` 6절 | codex 를 같은 수준으로 끌어올리는 일은 비목표다 | 이 스펙이 한다 | 사용자 지시(2026-12-28) |
 | `OMP_AGENT_SUPPORT_SRS` 2.4 · 6절, FR-OMP-8, D-5 | 승인 대기는 이벤트가 없어 관측하지 않는다 | 확장의 `tool_approval_requested` 로 관측한다 | 훅 API 에는 없지만 확장 API 에는 있다(조사 6절) |
+| `OMP_AGENT_SUPPORT_SRS` FR-OMP-14 · 30 | `--plugin-dir <agent-plugin>` 으로 claude 의 명령을 얹는다 | 확장이 `/otterminal:migration` 을 등록한다. `--plugin-dir` 은 주지 않는다 | 플러그인의 글은 기본 에이전트가 claude 다(FR-AGP-54). 둘 다 두면 명령이 겹친다. pi 와 방법이 하나가 된다 |
 | `AGENT_EVENT_ABSTRACTION_SRS` 6절 2 · 3 | codex 기동줄을 옮기지 않는다. omp 의 승인 대기를 관측하지 않는다 | 둘 다 한다 | 위와 같다 |
 | `AGENT_PROMPT_SUBMIT_SRS` D-PSM-10, `AGENT_MSG_REWAKE_SRS` D-AMW-3 | codex · omp 는 입력창에 붙여 넣는다 | 붙여 넣지 않는다(FR-AGP-41) | 다른 통로를 찾았다 |
 | `TODO_CORE_SRS` 의 delegate | claude 를 띄운다 | `--agent` 로 고른다. 기본은 claude | FR-AGP-72 |
@@ -253,6 +254,7 @@ otterminal 탭에서 codex, omp, pi 를 실행했을 때 claude 와 같은 기�
 | 훅의 해시 계산이 codex 의 판에 따라 바뀔 수 있다 | MEDIUM | 틀리면 codex 가 신뢰할지 묻는다. 안전한 쪽으로 실패한다 |
 | codex 에게 가는 메시지가 긴 턴이나 중단 때문에 오래 기다린다 | MEDIUM | 받아들인 결정이다(D-AGP-6). `held` 와 설명서로 알린다 |
 | Windows 에서 링크를 만들 권한이 없는 PC 가 많다 | MEDIUM | FR-AGP-14 로 원래 폴더를 쓴다 |
+| `codex queue` 는 글을 인자로만 받는다. 그 명령이 도는 동안 같은 PC 의 다른 OS 사용자가 `ps` 로 본문을 볼 수 있다 | MEDIUM | 짧은 알림만 큐에 넣고 본문은 MCP 도구로 읽게 하는 대안을 사용자에게 물어 두었다. 답이 오기 전에는 D-AGP-6 대로 둔다 |
 | 중단 직후에 메시지가 omp·pi 를 다시 돌릴 수 있다 | LOW | 받아들인 결정이다(D-AGP-7) |
 
 ## 10. 추적

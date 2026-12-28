@@ -11,7 +11,8 @@ use serde_json::{Value, json};
 
 use crate::install::{InstallSpec, mkdir_all, write_json};
 use crate::{
-    Adapter, BRIDGE_INPUT_MAX, InterruptReport, PolicyInjection, Report, Signals, SubReport,
+    Adapter, BRIDGE_INPUT_MAX, Handoff, InterruptReport, PolicyInjection, Report, Signals,
+    SubReport,
 };
 
 pub const CLAUDE_ID: &str = "claude";
@@ -44,6 +45,9 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     launch_plan: None,
     prompt_link: true,
     queue: None,
+    handoff: Handoff::Plugin,
+    chat_by_tool: false,
+    ask_tool: ASK_TOOL,
 };
 
 #[derive(Deserialize, Default)]

@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use crate::install::InstallSpec;
 use crate::launch::LaunchCtx;
-use crate::{InterruptReport, Report, SubReport};
+use crate::{Adapter, InterruptReport, Report, SubReport};
 
 const SOURCE: &str = include_str!("../assets/agent-ext.mjs");
 const RETIRED_FILE: &str = "omp-activity.mjs";
@@ -23,12 +23,17 @@ pub(crate) fn ext_args(c: &LaunchCtx<'_>, id: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub(crate) fn install(s: &InstallSpec, id: &str) -> io::Result<()> {
+pub(crate) fn install(s: &InstallSpec, a: &Adapter) -> io::Result<()> {
     let _ = std::fs::remove_file(s.dir.join(RETIRED_FILE));
     let source = SOURCE
         .replace("__OTTERCTL__", &js_string(&s.otterctl))
-        .replace("__AGENT__", &js_string(id));
-    write_file_if_changed(&s.dir.join(ext_file(id)), source.as_bytes(), 0o644)
+        .replace("__AGENT__", &js_string(a.id))
+        .replace(
+            "__HANDOFF__",
+            &js_string(&a.handoff_doc(&s.dir).to_string_lossy()),
+        );
+    a.install_handoff(s)?;
+    write_file_if_changed(&s.dir.join(ext_file(a.id)), source.as_bytes(), 0o644)
 }
 
 fn js_string(s: &str) -> String {

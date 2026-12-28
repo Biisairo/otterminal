@@ -2,9 +2,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use otter_shared_otterenv::AGENT_HOMES_DIR;
+use otter_shared_otterenv::{AGENT_HOMES_DIR, agent_hooks_dir_in};
 use sha2::{Digest, Sha256};
 
+use crate::handoff::{SKILL, SKILLS_DIR};
 use crate::launch::LaunchCtx;
 
 pub(crate) const HOME_ENV: &str = "CODEX_HOME";
@@ -46,7 +47,7 @@ pub(crate) fn overlay_env(c: &LaunchCtx<'_>) -> Vec<(String, String)> {
         return Vec::new();
     }
     let dir = root.join(name_of(&origin));
-    if build(&origin, &dir).is_err() {
+    if build(&origin, &dir, &skill_of(c)).is_err() {
         return Vec::new();
     }
     let mut env = vec![(HOME_ENV.to_owned(), dir.to_string_lossy().into_owned())];
@@ -54,6 +55,18 @@ pub(crate) fn overlay_env(c: &LaunchCtx<'_>) -> Vec<(String, String)> {
         env.push((SQLITE_ENV.to_owned(), origin.to_string_lossy().into_owned()));
     }
     env
+}
+
+pub(crate) fn has_skill(c: &LaunchCtx<'_>, tab_env: &[(String, String)]) -> bool {
+    tab_env
+        .iter()
+        .find(|(k, _)| k == HOME_ENV)
+        .and_then(|(_, home)| fs::read_link(Path::new(home).join(SKILLS).join(SKILL)).ok())
+        .is_some_and(|to| to == skill_of(c))
+}
+
+fn skill_of(c: &LaunchCtx<'_>) -> PathBuf {
+    agent_hooks_dir_in(&c.bin()).join(SKILLS_DIR).join(SKILL)
 }
 
 fn origin_of(c: &LaunchCtx<'_>, root: &Path) -> PathBuf {
@@ -96,7 +109,7 @@ fn outside_file(line: &str) -> bool {
     value.trim().trim_matches(['"', '\'']) != "file"
 }
 
-fn build(origin: &Path, dir: &Path) -> io::Result<()> {
+fn build(origin: &Path, dir: &Path, skill: &Path) -> io::Result<()> {
     fs::create_dir_all(dir.join(SKILLS))?;
     for name in DIRS {
         fs::create_dir_all(origin.join(name))?;
@@ -116,7 +129,11 @@ fn build(origin: &Path, dir: &Path) -> io::Result<()> {
     follow(origin, dir, &|name| {
         OWN_ENTRIES.contains(&name) || FILES.contains(&name) || DIRS.contains(&name)
     })?;
-    follow(&origin.join(SKILLS), &dir.join(SKILLS), &|_| false)
+    follow(&origin.join(SKILLS), &dir.join(SKILLS), &|_| false)?;
+    if skill.is_dir() && !origin.join(SKILLS).join(SKILL).exists() {
+        link(skill, &dir.join(SKILLS).join(SKILL), true)?;
+    }
+    Ok(())
 }
 
 fn follow(from: &Path, to: &Path, skip: &dyn Fn(&str) -> bool) -> io::Result<()> {

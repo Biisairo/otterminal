@@ -231,6 +231,10 @@ impl Server {
             self.tell_unanswered(&tool_id, chat);
             return write_json(&PromptResultResp { ok: true });
         }
+        if let Some(room) = body.answered {
+            self.inbox.answered(&tool_id, &room);
+            return write_json(&PromptResultResp { ok: true });
+        }
         let clean = |s: &str| agentrec::sanitize(s, agentrec::DETAIL_MAX);
         if !body.error.is_empty() {
             infof!(
@@ -569,6 +573,7 @@ struct PromptResultReq {
     reason: String,
     error: String,
     unanswered: Option<ChatRef>,
+    answered: Option<String>,
 }
 
 #[derive(Serialize)]

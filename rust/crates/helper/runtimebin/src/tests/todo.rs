@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::otterctl::chatmcp::ChatMcp;
+use crate::otterctl::chatmcp::{ChatMcp, Host};
 use crate::otterctl::todo;
 
 fn tmp() -> tempfile::TempDir {
@@ -13,6 +13,7 @@ const LIST: &str = r#"{"toolId":"self-tool","items":[],"undelivered":false}"#;
 fn mcp(env: &Env, name: &str, args: Value) -> (String, bool) {
     let e = env.clone();
     let m = ChatMcp::new(
+        Host::default(),
         String::new(),
         "self-tool".to_owned(),
         Box::new(|| None),

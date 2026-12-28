@@ -70,10 +70,14 @@ pub(crate) const OTTERCTL_AGENT_CONTEXT_HELP: &str = r#"otterctl agent-context [
 "#;
 
 /// `otterctlChatMCPHelp` (otterctl_chatmcp.go)
-pub(crate) const OTTERCTL_CHAT_MCP_HELP: &str = r#"otterctl chat-mcp — 노드 망 채팅 MCP 서버 (claude shim 이 주입한다)
+pub(crate) const OTTERCTL_CHAT_MCP_HELP: &str = r#"otterctl chat-mcp — 노드 망 채팅·Todo MCP 서버 (에이전트 shim 과 확장이 주입한다)
 
-stdio 로 MCP 를 말하고 데몬의 채팅 소켓에 붙는다. 세션 id 는 claude 가 넘긴
-CLAUDE_CODE_SESSION_ID 다. 사람이 직접 실행하는 명령이 아니다.
+  otterctl chat-mcp                          # claude. 세션 id 는 claude 가 넘긴 CLAUDE_CODE_SESSION_ID 다
+  otterctl chat-mcp --agent <에이전트>       # 확장이 띄운다. 이 탭의 도구 id 로 참가한다
+  otterctl chat-mcp --queue <에이전트> <진짜 명령>
+                                             # 위와 같고, 이 탭에 온 글도 그 에이전트의 큐에 넣는다
+
+stdio 로 MCP 를 말하고 데몬의 채팅 소켓에 붙는다. 사람이 직접 실행하는 명령이 아니다.
 "#;
 
 pub(crate) const OTTERCTL_SESSION_HELP: &str = r#"otterctl session — 탭마다 하나인 마지막 에이전트 세션

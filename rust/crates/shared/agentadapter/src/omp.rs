@@ -1,18 +1,25 @@
 //! omp(oh my pi) 선언 (OMP_AGENT_SUPPORT_SRS 묶음 A).
 
+use std::io;
+
+use otter_shared_otterenv::ENV_TOOL_ID;
+use otter_shared_platform::write_file_if_changed;
+
 use crate::ext::{self, ext_args};
+use crate::install::InstallSpec;
 use crate::launch::{LaunchCtx, LaunchPlan};
-use crate::{Adapter, PolicyInjection, Signals};
+use crate::{Adapter, Handoff, PolicyInjection, Signals};
 
 const ID: &str = "omp";
-const PLUGIN_DIR: &str = "agent-plugin";
+const CONFIG_FILE: &str = "omp-config.yml";
+const CONFIG: &str = "todo:\n  enabled: false\n";
 
 pub(crate) static ADAPTER: Adapter = Adapter {
     id: ID,
     detect_cmd: ID,
     launch: &[ID],
     policy_injection: PolicyInjection {
-        flags: &["-e", "--plugin-dir"],
+        flags: &["-e", "--config"],
         session_scoped: true,
         shim: true,
     },
@@ -31,10 +38,13 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     // `omp --resume=<value>` (FR-RRC-2).
     resume: Some(|id| vec![format!("--resume={id}")]),
     session_pids: None,
-    install_assets: Some(|s| ext::install(s, ID)),
+    install_assets: Some(install),
     launch_plan: Some(launch_plan),
     prompt_link: true,
     queue: None,
+    handoff: Handoff::Extension,
+    chat_by_tool: true,
+    ask_tool: "ask",
 };
 
 const PLAIN: &[&str] = &[
@@ -78,15 +88,18 @@ const PLAIN: &[&str] = &[
     "worktree",
 ];
 
+fn install(s: &InstallSpec) -> io::Result<()> {
+    write_file_if_changed(&s.dir.join(CONFIG_FILE), CONFIG.as_bytes(), 0o644)?;
+    ext::install(s, &ADAPTER)
+}
+
 fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {
     if c.args.first().is_some_and(|a| PLAIN.contains(&a.as_str())) {
         return LaunchPlan::default();
     }
     let mut args = ext_args(c, ID);
-    let plugin = c.bin().join(PLUGIN_DIR);
-    if plugin.is_dir() {
-        args.push("--plugin-dir".to_owned());
-        args.push(plugin.to_string_lossy().into_owned());
+    if !args.is_empty() && !(c.env)(ENV_TOOL_ID).is_empty() {
+        args.extend(c.asset(CONFIG_FILE).map(|p| format!("--config={p}")));
     }
     LaunchPlan {
         args,

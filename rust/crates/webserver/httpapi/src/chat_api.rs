@@ -98,7 +98,7 @@ pub(crate) fn raw_json(status: StatusCode, body: &[u8]) -> Response {
 
 const NANOS_PER_MS: i128 = 1_000_000;
 const KIND_AGENT: &str = "agent";
-const UNLINKED_TEXT: &str = "[otterminal] 이 탭의 claude 와 연결되어 있지 않아 이 글을 아직 전하지 못했다. 연결되면 이어서 전한다. 계속 받지 못하면 그 탭에서 claude 를 다시 띄운다.";
+const UNLINKED_TEXT: &str = "[otterminal] 이 탭의 에이전트와 연결되어 있지 않아 이 글을 아직 전하지 못했다. 연결되면 이어서 전한다. 계속 받지 못하면 그 탭에서 에이전트를 다시 띄운다.";
 const DEFERRED_TEXT: &str = "[otterminal] 이 탭은 사용자가 멈춰 두어 이 글을 아직 받지 못했다. 그 탭에서 한 번 입력하면 그 턴이 끝난 뒤에 이어서 받는다.";
 const UNANSWERED_TEXT: &str = "[otterminal] 이 탭의 에이전트가 이 글에 답하지 않고 일을 끝냈다. 자세한 것은 그 탭의 터미널에서 본다.";
 

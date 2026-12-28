@@ -1,6 +1,6 @@
 # 착수 문서 — claude 에만 있는 기능을 codex · omp · pi 에서도 되게 한다
 
-- 씀: 2026-12-28, 구현 전 확인과 M1~M3 을 마친 뒤 고쳐 썼다
+- 씀: 2026-12-28, 구현 전 확인과 M1~M4 를 마친 뒤 고쳐 썼다
 - 읽는 사람: 이 일을 잇는 다음 세션. 아래 착수 블록이 지시 전부다
 
 ## 착수 블록
@@ -11,8 +11,8 @@
 > 각각을 설치해보고 기능을 뜯어서 가장 동일하게 작동 가능하도록, 추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록 만들어야해.
 
 1. 읽는다: 이 문서 → [`AGENT_PARITY_SRS.md`](./AGENT_PARITY_SRS.md) 전부 → [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md) 4·5·7·9·10·11절 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절.
-2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건, M1(SRS 3.1·3.2절), M2(3.3절, FR-AGP-30), M3(3.4·3.5절)은 끝났다. codex 의 FR-AGP-47 만 M4 로 넘어왔다.
-3. **M4 부터 M8 까지 Todo 의 순서대로 구현한다.** 묶음마다 실패하는 시험 → 구현 → 검증 → 커밋이다. 남은 일과 배운 것은 2.1절에 있다.
+2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건, M1(SRS 3.1·3.2절), M2(3.3절, FR-AGP-30), M3(3.4·3.5절), M4(3.6절, codex 의 FR-AGP-47)는 끝났다.
+3. **M5 부터 M8 까지 Todo 의 순서대로 구현한다.** 묶음마다 실패하는 시험 → 구현 → 검증 → 커밋이다. 남은 일과 배운 것은 2.1절에 있다.
 4. **`AGENT_ACCOUNTS_SRS.md` 를 쓴다.** 다중 계정(등록, 탭·폴더별 지정, 한도 조회, 전환, 자동 전환)과 omp 의 한도다. 본보기는 `CLAUDE_ACCOUNTS_SRS`, 사실은 조사 9절, 승인 범위는 D-AGP-4 다. 갈리는 것은 한 번에 하나씩 권장안과 함께 묻는다. 진짜 계정이 필요한 확인은 하기 전에 사용자에게 묻는다. 사용자가 확인하기 전에는 구현하지 않는다.
 5. 본편은 다중 계정의 확인을 기다리지 않아도 된다(D-AGP-9). SRS 8절의 개정 표시도 함께 한다.
 6. 보고하고 main 병합과 push 를 묻는다. 확인 뒤에만 한다. 사용자는 **이 기능을 넣은 뒤 push 하기로 했다.** push 하면 5절의 CI 확인을 한다.
@@ -50,19 +50,21 @@
 | `cxv/<판>` | codex 의 여러 판. macOS 는 0.130 이하를 막는다 |
 
 - M3 의 재료는 `m3/` 와 `oh2/` 에 있다. `m3/harness.js.txt` 의 `runReal(이름)` 은 omp·pi 네 판, `runCodex(이름, 키, 할 일)` 은 shim 을 거친 진짜 codex 를 돌린다. `m3/srv.mjs` 는 연결을 흉내 내는 서버(60911), `oh2/bin/otterminal` 은 M3 의 바이너리다. 가짜 모델 `fake4.mjs` 를 47811 에 먼저 띄운다.
+- M4 의 재료는 `m4/` 에 있다. 진짜 서버를 60920 포트에 격리해 띄우고, 그 탭 안에서 진짜 에이전트를 돌린다. 앞의 것보다 이것을 먼저 쓴다. 띄우는 법과 `runX(이름)` 은 `m4/harness.js.txt` 에 있다. 가짜 모델 `m4/fake5.mjs` 는 글 속의 `CALL <도구> <JSON>` 을 도구 호출로 바꾸고, 채팅 재알림에는 `chat_send` 로 답한다. `m4/bin/otterminal-m4` 는 M4 의 바이너리다. 코드를 고치면 다시 빌드해 바꾼다.
 - 새로 돌리기 전에 `box.sh` 안의 `curl https://example.com` 이 실패하는지부터 확인한다.
 - codex 는 `cd /private/tmp/otter-agent-parity/work` 를 한 뒤 부른다. 사용자 홈 아래에서 부르면 샌드박스가 현재 폴더 읽기를 막아 실패한다. 이것 때문에 두 번 헛짚었다.
 - 두 시험을 동시에 돌리지 않는다. 가짜 모델의 포트가 하나다.
 
 ### 2.1 구현의 상태
 
-M1~M3 의 코드(앞의 셋은 `rust/crates/shared/agentadapter`):
+M1~M4 의 코드(앞의 넷은 `rust/crates/shared/agentadapter`):
 
 | 파일 | 하는 일 |
 |---|---|
 | `src/launch.rs` | `LaunchCtx` → `LaunchPlan`(인자, 환경 변수). 어댑터의 `launch_plan` 이 만든다. claude 는 `None` 이고 앞의 길을 쓴다 |
 | `src/codex.rs` · `src/codex_home.rs` | 판 가르기, 훅과 신뢰 해시, 겹친 폴더 |
 | `src/ext.rs` · `assets/agent-ext.mjs` | omp 와 pi 가 함께 쓰는 확장. 시험은 `scripts/test/agent-ext.test.mjs` |
+| `src/handoff.rs` | 인계 절차의 문서와 스킬, 주입하는 글을 에이전트에 맞게 고치는 `localize` |
 | `runtimebin/src/shim.rs` · `shim/version.rs` | 계획을 받아 실행한다. 판은 `agent-homes/codex-version` 에 기억한다 |
 | `webserver/httpapi/src/inbox.rs` | 대기열. `by_link` 는 연결로 받는 탭, `queues` 는 codex 처럼 큐로 받는 탭이다. 시험은 `tests/inbox.rs`·`tests/codexqueue.rs` |
 | `helper/runtimebin/src/otterctl/promptlink.rs` · `chatmcp.rs` | `serve_link` 는 claude·omp·pi, `serve_queue` 는 codex 의 연결이다. codex 의 MCP 는 `otterctl chat-mcp --queue codex <진짜 codex>` 로 뜬다 |
@@ -75,17 +77,31 @@ M3 이 정한 동작(커밋 `edd7e9c5e` omp·pi, `3ac989e8f` codex):
 - codex: 첫 턴(`idle` 이 아닌 보고) 전에는 연결이 없는 것으로 보인다. `UserPromptSubmit` 의 글이 건넨 글과 같으면 들어간 것이다. 보지 못하면 `done` 두 번 뒤에 들어간 것으로 본다. 다른 세션이 시작되면 다시 건넨다.
 - 서버가 다시 떠도 닫히지 않은 codex 세션이면 저장된 세션 id 로 곧바로 건넨다.
 
-진짜 omp 17·19, pi 0.78·1.12, codex 0.180 을 격리 실행해 도는 턴, 쉬는 중, Esc 뒤의 전달과 초안 보존을 확인했다. codex 0.149 는 M3 의 코드로 돌려 보지 않았다.
+진짜 omp 17·19, pi 0.78·1.12, codex 0.180 을 격리 실행해 도는 턴, 쉬는 중, Esc 뒤의 전달과 초안 보존을 확인했다.
+
+M4 가 정한 동작:
+
+- codex·omp·pi 의 채팅은 세션 id 가 아니라 도구 id 로 참가한다(`chat_by_tool`). codex 의 세션 id 가 첫 턴 전에 없기 때문이다. `chat-mcp --agent <이름>` 과 `--queue <이름> <진짜 명령>` 이 그렇게 붙는다. claude 는 그대로 세션 id 다.
+- omp·pi 의 도구, 메모리, 알림, 인계 명령은 확장 하나가 넣는다. 도구 목록은 확장을 읽을 때 `chat-mcp` 를 한 번 불러 받는다. 서브에이전트는 부모와 같은 `chat-mcp` 를 쓴다. 메모리는 시스템 프롬프트의 뒤에 붙인다.
+- omp 에는 `--plugin-dir` 을 주지 않는다(SRS 8절).
+- codex 의 메모리는 `SessionStart` 훅(`agent-context`)이 `additionalContextLimit=0` 으로 넣는다. 그 훅의 신뢰 해시는 0.149·0.150·0.154·0.160·0.180 이 낸 값이 모두 같다. 스킬을 넣지 못했으면 훅의 명령에 `--no-skill` 이 붙고 문서의 경로를 적는다.
+- codex 의 답하지 않은 채팅(FR-AGP-47)은 서버의 `inbox.rs` 의 `Owed` 가 센다. `chat-mcp` 가 답한 방을 `answered` 로 알린다. omp·pi 는 확장의 `watchChats` 다.
+- 주입하는 메모리는 8 KiB 를 넘지 못한다(시험이 지킨다). 지금 8,078 B 다.
+
+진짜 codex 0.149·0.180, omp 17·19, pi 0.78·1.12 를 격리 서버의 탭에서 돌려 도구 17개, 메모리 전문, Todo 도구, 채팅의 재알림과 답을 확인했다. 인계 명령은 codex 0.149 를 뺀 다섯 판에서 확인했다. codex 의 스킬은 Enter 를 한 번 더 눌러야 제출된다. 첫 Enter 는 고른 스킬을 입력창에 넣는다. 설명서(M8)에 적는다.
+
+M4 에서 확인하지 않은 것: 스킬을 넣지 못한 codex(`--no-skill`)와 `request_user_input`·`ask` 뒤의 Todo 알림은 단위 시험만 했다. 인계로 codex 를 띄우는 절차는 글만 고쳤고 돌려 보지 않았다. e2e 는 돌리지 않았다.
 
 M3 의 알려진 한계(고치지 않았다):
 
 - codex 가 뜨고 MCP 가 연결되기 전의 짧은 동안에 온 메시지는 붙여 넣는다. 그때는 옛 판과 가를 수 없다. MCP 가 뜨지 못하면 첫 턴까지 그렇다.
 - `codex queue` 는 글을 인자로 받는다. 운영체제의 인자 길이 상한(Linux 는 인자 하나에 128 KiB)을 넘는 글은 거절되고 대기열에 남아 뒤의 글을 막는다.
+- `codex queue --message=<글>` 이 도는 동안(시험에서 약 0.1초) 같은 PC 의 다른 OS 사용자가 `ps` 로 메시지 본문을 볼 수 있다(자동 보안 검토의 지적, MEDIUM). codex 0.180 이 글을 받는 길은 `--message` 뿐이고, `codex queue` 만 쓰는 것은 D-AGP-6 이다. 대안은 짧은 알림만 큐에 넣고 본문은 MCP 도구로 읽게 하는 것이다. 위의 길이 상한과 아래의 Windows 한계도 함께 없어지지만, 본문이 화면에 사용자 글로 보이지 않는다. 바꿀지는 사용자에게 물어 두었다. 답하기 전에는 바꾸지 않는다.
 - Windows 의 npm 설치본은 `codex.cmd` 이고 `.cmd` 에는 줄바꿈이 든 인자를 줄 수 없다. 옆의 `codex.js` 를 `node` 로 부르게 했으나 Windows 에서 돌려 보지 않았다.
 
 남은 것:
 
-- **M4**: codex 의 MCP 는 이미 주입된다. Todo 도구는 세션 id 없이 되지만, `chat_*` 는 `chatmcp.rs` 의 `serve` 가 세션 id(`CLAUDE_CODE_SESSION_ID`)가 있을 때만 데몬에 붙으므로 codex 에서는 아직 안 된다. codex 의 세션 id 는 첫 턴 전에 없다. 채팅이 되면 codex 의 답하지 않은 채팅 알림(FR-AGP-47)도 만든다. omp·pi 의 것은 확장의 `watchChats` 에 있고 도구 이름 `mcp__otterminal__chat_send` 를 본다. `chat-mcp` 의 도움말은 claude 만 말한다. 고치면 `testdata/helper_scenarios.jsonl` 도 고친다. 확장의 도구에는 `approval: "read"` 와 `loadMode: "essential"` 을 준다. codex 는 `default_tools_approval_mode="approve"`. omp 의 Todo 는 `--config=<파일>` 로 끈다. 훅에 `additionalContextLimit` 을 넣으면 신뢰 해시의 입력이 달라지므로 codex 가 낸 값으로 다시 맞춘다. 인계 스킬은 `codex_home.rs` 의 `skills` 에 더하고, 이름이 같으면 사용자의 것을 남긴다.
+- **M5**(SRS 3.7절): omp 와 pi 는 확장의 `getContextUsage`, codex 는 대화 기록의 마지막 `token_count` 줄이다(조사 5절 D7). 사용률이 없으면 `migration-advice` 가 `unknown` 을 내어 인계 제안이 돌지 않는다. 제안의 글은 이미 에이전트에 맞게 나온다.
 - **M6**: codex 와 pi 의 재개 인자는 선언했다. 세션의 pid 조회와 `delegate --agent` 가 남았다.
 - **M8**: e2e(V-AGP-1), 설명서, SRS 8절의 개정 표시.
 
@@ -154,6 +170,10 @@ M3 의 알려진 한계(고치지 않았다):
 - `uxqa-terminal` 의 FR-UQF-19 가 워커 4개의 부하에서 한 번 실패했다. 단독 12회는 모두 통과했다.
 - `term-attach.spec.ts` 의 V-TMA-7 세 건은 이 PC 에서만 실패한다. 원인은 보지 않았다.
 
+- `/api/tools/input` 은 붙여넣기로 들어간다. Esc 나 Ctrl+C 가 듣지 않아 앞의 에이전트가 끝나지 않은 채 다음 시험이 그 안에서 돌았다. 키는 브라우저로 누른다. 결과의 첫 화면에서 어느 에이전트인지 꼭 본다.
+- 시험의 탭에서는 `otterctl todo auto off` 를 먼저 부른다. 켜 두면 가짜 모델이 Todo 를 끝내지 않아 턴이 되풀이된다.
+- 시험 결과를 `head` 로 자르면 실패 줄이 빠질 수 있다. 전체 실행은 파일에 쓰고 종료 코드를 본다.
+
 ## 7. 유효한 사용자 결정
 
 - 이 기능을 넣은 뒤 push 한다. 지금 main 은 origin/main 보다 앞서 있고 push 하지 않았다.
@@ -169,6 +189,6 @@ M3 의 알려진 한계(고치지 않았다):
 - 운영 서버(:58146·:58147, `~/.otterminal`)와 그 바이너리를 건드리지 않는다. 읽기 요청도 보내지 않는다. `pkill`·`killall` 을 쓰지 않는다.
 - main 체크아웃에서 운영 이름으로 빌드하지 않는다.
 - push·main 병합·운영 앱 빌드는 사용자 확인 뒤에만 한다.
-- 사용자는 2026-12-28 에 M3 부터 새 세션으로 진행하라고 했다. M4 는 맥락이 차서 넘겼다. 그 밖에 다른 에이전트를 더 띄우는 것은 허락받지 않았다. 맥락이 차서 다음 세션으로 넘기는 것은 예외다.
+- 사용자는 2026-12-28 에 M3 부터 새 세션으로 진행하라고 했다. M4 와 M5 는 맥락이 차서 넘겼다. 그 밖에 다른 에이전트를 더 띄우는 것은 허락받지 않았다. 맥락이 차서 다음 세션으로 넘기는 것은 예외다.
 - 자동 모드가 막은 명령은 우회하지 않는다.
 - Serena 는 이 worktree 에서 Rust 언어 서버를 띄우지 못한다. 켜면 `.serena/` 만 생긴다. Rust 는 CLI 로 고치고 컴파일로 확인한다.

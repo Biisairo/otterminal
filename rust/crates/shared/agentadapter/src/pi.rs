@@ -1,6 +1,6 @@
 use crate::ext::{self, ext_args};
 use crate::launch::{LaunchCtx, LaunchPlan};
-use crate::{Adapter, PolicyInjection, Signals};
+use crate::{Adapter, Handoff, PolicyInjection, Signals};
 
 const ID: &str = "pi";
 
@@ -27,10 +27,13 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     status_line_reporter: false,
     resume: Some(|id| vec!["--session".to_owned(), id.to_owned()]),
     session_pids: None,
-    install_assets: Some(|s| ext::install(s, ID)),
+    install_assets: Some(|s| ext::install(s, &ADAPTER)),
     launch_plan: Some(launch_plan),
     prompt_link: true,
     queue: None,
+    handoff: Handoff::Extension,
+    chat_by_tool: true,
+    ask_tool: "",
 };
 
 fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {

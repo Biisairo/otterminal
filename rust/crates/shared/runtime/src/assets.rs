@@ -34,3 +34,11 @@ pub(crate) fn under(root: &str) -> impl Iterator<Item = (&'static str, &'static 
             .map(|r| (r, a.data))
     })
 }
+
+pub(crate) fn text(path: &str) -> String {
+    ASSETS
+        .iter()
+        .find(|a| a.path == path)
+        .map(|a| String::from_utf8_lossy(a.data).into_owned())
+        .unwrap_or_default()
+}

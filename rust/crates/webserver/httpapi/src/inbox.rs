@@ -5,7 +5,7 @@
 //! (FR-PSM-19). 연결이 없으면
 //! 남겨 둔다. 메모리에만 둔다 (NFR-PSM-3).
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use otter_shared_activity as activity;
@@ -89,13 +89,77 @@ pub(crate) struct Late {
 #[derive(Debug, Default)]
 pub(crate) struct Heard {
     pub(crate) late: Vec<Late>,
+    pub(crate) unanswered: Vec<ChatRef>,
     pub(crate) stalled: bool,
 }
 
 struct UserText {
     text: String,
     chat: Option<ChatRef>,
+    is_reminder: bool,
 }
+
+#[derive(Default)]
+struct Owed {
+    chats: BTreeMap<String, String>,
+    asked: Option<Vec<String>>,
+    is_reminded: bool,
+}
+
+impl Owed {
+    fn give_up(&mut self, rooms: Vec<String>) -> Vec<ChatRef> {
+        rooms
+            .into_iter()
+            .filter_map(|room| {
+                let id = self.chats.remove(&room)?;
+                Some(ChatRef { room, id })
+            })
+            .collect()
+    }
+
+    fn rooms(&self) -> Vec<String> {
+        self.chats.keys().cloned().collect()
+    }
+
+    fn turn_ended(&mut self, failed: bool) -> (Vec<ChatRef>, Option<String>) {
+        let mut gone = Vec::new();
+        if std::mem::take(&mut self.is_reminded) {
+            let rooms = self.asked.take().unwrap_or_default();
+            gone = self.give_up(rooms);
+        }
+        if self.asked.is_some() || self.chats.is_empty() {
+            return (gone, None);
+        }
+        if failed {
+            gone.extend(self.give_up(self.rooms()));
+            return (gone, None);
+        }
+        self.asked = Some(self.rooms());
+        (gone, Some(self.reminder()))
+    }
+
+    fn reminder(&self) -> String {
+        let chats = self
+            .chats
+            .iter()
+            .map(|(room, id)| format!("\n- room=\"{room}\", reply_to=\"{id}\""));
+        std::iter::once(REMINDER.to_owned()).chain(chats).collect()
+    }
+
+    fn answered(&mut self, room: &str) -> bool {
+        self.chats.remove(room);
+        let is_settled = self
+            .asked
+            .as_ref()
+            .is_some_and(|rooms| rooms.iter().all(|r| !self.chats.contains_key(r)));
+        if is_settled && !self.is_reminded {
+            self.asked = None;
+        }
+        is_settled
+    }
+}
+
+const REMINDER: &str = "[otterminal] 사용자가 채팅으로 한 말에 채팅으로 답하지 않고 턴이 끝났다. 채팅을 보는 사용자는 터미널을 보지 않는다. 아래 글마다 chat_send 로 답한다. 터미널에 쓴 글을 옮기지 말고 채팅에 맞게 짧게 새로 쓴다.";
 
 #[derive(Clone, Copy)]
 struct Unread {
@@ -187,9 +251,31 @@ struct Slot {
     stopped_prompt: String,
     queues: bool,
     session: String,
+    owed: Owed,
 }
 
 impl Slot {
+    fn forget_chats(&mut self) {
+        self.owed = Owed::default();
+        self.drop_reminder();
+    }
+
+    fn drop_reminder(&mut self) {
+        self.user.retain(|u| !u.is_reminder);
+    }
+
+    fn close_chats(&mut self, failed: bool) -> Vec<ChatRef> {
+        let (gone, reminder) = self.owed.turn_ended(failed);
+        if let Some(text) = reminder {
+            self.user.push_front(UserText {
+                text,
+                chat: None,
+                is_reminder: true,
+            });
+        }
+        gone
+    }
+
     fn is_linked(&self) -> bool {
         self.link.is_some() && !(self.queues && self.session.is_empty())
     }
@@ -255,6 +341,7 @@ impl Slot {
         if !f.user.is_empty() {
             self.told_rooms.clear();
         }
+        self.owed.is_reminded |= self.owed.asked.is_some() && f.user.iter().any(|u| u.is_reminder);
         if let Some(t) = f.todo {
             t.settle(true);
         }
@@ -464,6 +551,7 @@ impl Slot {
 
     fn interrupt(&mut self, tool: &str, note: &TurnNote<'_>, todos: Option<&Arc<todo::Store>>) {
         self.by_link = true;
+        self.forget_chats();
         self.turn_open = false;
         self.woken = false;
         self.go_on = false;
@@ -524,6 +612,7 @@ impl Inbox {
             Queue::User => s.user.push_back(UserText {
                 text: msg.to_owned(),
                 chat: None,
+                is_reminder: false,
             }),
             Queue::Agent => s.queue.push_back(msg.to_owned()),
         }
@@ -566,7 +655,21 @@ impl Inbox {
             .as_ref()
             .is_some_and(|f| shown(&f.text()) == shown(prompt))
         {
+            let chats = s.flight.iter().flat_map(|f| &f.user);
+            let chats: Vec<ChatRef> = chats.filter_map(|u| u.chat.clone()).collect();
+            s.owed
+                .chats
+                .extend(chats.into_iter().map(|c| (c.room, c.id)));
             s.entered();
+        }
+    }
+
+    pub(crate) fn answered(&self, tool: &str, room: &str) {
+        let mut g = self.lock();
+        if let Some(s) = g.1.get_mut(tool)
+            && s.owed.answered(room)
+        {
+            s.drop_reminder();
         }
     }
 
@@ -577,6 +680,9 @@ impl Inbox {
         };
         if s.session == session || (s.queues && state == activity::IDLE) {
             return;
+        }
+        if !s.session.is_empty() {
+            s.forget_chats();
         }
         session.clone_into(&mut s.session);
         let is_left = s
@@ -598,6 +704,7 @@ impl Inbox {
         s.user.push_back(UserText {
             text: text.to_owned(),
             chat: Some(chat),
+            is_reminder: false,
         });
         s.hand(tool, self.todos.as_ref());
         s.deferred()
@@ -735,6 +842,7 @@ impl Inbox {
                     s.ended = false;
                     if state == activity::DONE {
                         s.count_accepted_turn();
+                        heard.unanswered = s.close_chats(note.failed);
                     }
                     heard.stalled = s.end_turn(tool, self.todos.as_ref(), may_go_on);
                 }
@@ -742,6 +850,7 @@ impl Inbox {
             activity::ENDED => {
                 let s = g.1.entry(tool.to_owned()).or_default();
                 s.close_flight();
+                s.forget_chats();
                 *s = Slot {
                     by_link: s.by_link,
                     queue: std::mem::take(&mut s.queue),

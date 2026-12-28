@@ -21,6 +21,7 @@ const SHELL_HOOK_ROOT: &str = "shellhooks";
 const AGENT_PLUGIN_ROOT: &str = "agentplugin";
 const AGENT_MOD_ROOT: &str = "agentmod";
 const AGENT_MEMORY_ROOT: &str = "agentmemory";
+const HANDOFF_SOURCE: &str = "agentplugin/commands/migration.md";
 
 /// 덧없는 자기 자신을 붙들어 두는 자리. 헬퍼 이름이 아니어야 한다 (FR-HLI-4).
 const SELF_COPY_NAME: &str = "otterminal-self";
@@ -313,6 +314,7 @@ fn install_agent_assets(bin_dir: &Path) -> io::Result<()> {
         dir,
         plugin_dir: agent_plugin_dir(bin_dir),
         otterctl: otterctl_path(bin_dir),
+        handoff: assets::text(HANDOFF_SOURCE),
     };
     for id in agentadapter::ids() {
         let Ok(a) = agentadapter::get(id) else {

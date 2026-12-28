@@ -34,6 +34,36 @@ process.stdin.on('end', () => {
 });
 `;
 
+const TOOLS = `
+import fs from 'node:fs';
+import readline from 'node:readline';
+const [dir] = process.argv.slice(2);
+const log = (o) => fs.appendFileSync(dir + '/mcp', JSON.stringify({ pid: process.pid, tool: process.env.OTTERMINAL_TOOL_ID || '', ...o }) + '\\n');
+log({ m: 'start' });
+const tool = (name) => ({ name, description: name + ' 설명', inputSchema: { type: 'object', properties: {} } });
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  const q = JSON.parse(line);
+  log({ m: q.method, p: q.params });
+  if (q.params?.name === 'todo_exit') process.exit(1);
+  const isError = q.params?.name === 'chat_send' && !q.params.arguments.room;
+  const result = {
+    initialize: { instructions: '채팅 안내' },
+    'tools/list': { tools: ['chat_send', 'todo_list', 'todo_exit'].map(tool) },
+    'tools/call': { content: [{ type: 'text', text: isError ? 'room 이 없다' : 'ok ' + q.params?.name }], ...(isError ? { isError } : {}) },
+  }[q.method];
+  if (q.id !== undefined) process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: q.id, result }) + '\\n');
+}).on('close', () => log({ m: 'end' }));
+`;
+
+const HOOK = `
+import fs from 'node:fs';
+const [dir, command, agent] = process.argv.slice(2);
+const input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
+fs.appendFileSync(dir + '/hooks', JSON.stringify({ command, agent, ...input }) + '\\n');
+const text = command === 'agent-context' ? fs.readFileSync(dir + '/guide', 'utf8') : fs.readFileSync(dir + '/note', 'utf8');
+if (text) console.log(JSON.stringify({ hookSpecificOutput: { additionalContext: text } }));
+`;
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function until(what, isDone) {
@@ -49,11 +79,15 @@ async function load(agent, { settles = false, linked = false, landMs = 10_000 } 
   const at = (name) => path.join(dir, name);
   const out = at('out');
   const ctl = at('otterctl');
-  for (const name of ['out', 'offers', 'results', 'starts']) fs.writeFileSync(at(name), '');
+  for (const name of ['out', 'offers', 'results', 'starts', 'mcp', 'hooks', 'guide', 'note']) fs.writeFileSync(at(name), '');
   fs.writeFileSync(at('link.mjs'), LINK);
+  fs.writeFileSync(at('tools.mjs'), TOOLS);
+  fs.writeFileSync(at('hook.mjs'), HOOK);
+  fs.writeFileSync(at('migration.md'), '# 인계\n인자: $ARGUMENTS\n');
+  delete globalThis[Symbol.for('otterminal.agent-ext')];
   fs.writeFileSync(
     ctl,
-    `#!/bin/sh\n[ "$1" = prompt-link ] && exec '${process.execPath}' '${at('link.mjs')}' '${dir}'\nIN=$(cat)\ncase "$IN" in *agent_start*) sleep 0.2;; esac\nprintf '%s %s %s\\n' "$1" "$2" "$IN" >> '${out}'\n`,
+    `#!/bin/sh\n[ "$1" = prompt-link ] && exec '${process.execPath}' '${at('link.mjs')}' '${dir}'\n[ "$1" = chat-mcp ] && exec '${process.execPath}' '${at('tools.mjs')}' '${dir}'\ncase "$1" in agent-context|ctx-hook) exec '${process.execPath}' '${at('hook.mjs')}' '${dir}' "$@";; esac\nIN=$(cat)\ncase "$IN" in *agent_start*) sleep 0.2;; esac\nprintf '%s %s %s\\n' "$1" "$2" "$IN" >> '${out}'\n`,
     { mode: 0o755 },
   );
   const file = at('ext.mjs');
@@ -63,6 +97,7 @@ async function load(agent, { settles = false, linked = false, landMs = 10_000 } 
       .readFileSync(SOURCE, 'utf8')
       .replace('__OTTERCTL__', JSON.stringify(ctl))
       .replace('__AGENT__', JSON.stringify(agent))
+      .replace('__HANDOFF__', JSON.stringify(at('migration.md')))
       .replace(/const LAND_MS = [\d_]+/, `const LAND_MS = ${landMs}`),
   );
   if (linked) process.env.OTTERMINAL_TOOL_ID = 't1';
@@ -70,10 +105,14 @@ async function load(agent, { settles = false, linked = false, landMs = 10_000 } 
   const handlers = new Map();
   const bus = new Map();
   const sent = [];
+  const tools = new Map();
+  const commands = new Map();
   const screen = { isIdle: true, draft: '', isAborted: false, refuse: undefined };
   const pi = {
     events: { on: (name, f) => bus.set(name, f) },
     on: (name, f) => handlers.set(name, [...(handlers.get(name) ?? []), f]),
+    registerTool: (tool) => tools.set(tool.name, tool),
+    registerCommand: (name, command) => commands.set(name, command),
     sendUserMessage: (...args) => {
       if (screen.refuse) throw new Error(screen.refuse);
       sent.push(args);
@@ -96,6 +135,13 @@ async function load(agent, { settles = false, linked = false, landMs = 10_000 } 
   const emit = async (name, event = {}, c = ctx()) => {
     for (const f of handlers.get(name) ?? []) await f(event, c);
   };
+  const ask = async (name, event, c = ctx()) => {
+    const got = [];
+    for (const f of handlers.get(name) ?? []) got.push(await f(event, c));
+    return got.filter(Boolean);
+  };
+  const write = (name, text) => fs.writeFileSync(at(name), text);
+  const records = (name) => lines(name).map((l) => JSON.parse(l));
   const read = () =>
     fs
       .readFileSync(out, 'utf8')
@@ -134,7 +180,7 @@ async function load(agent, { settles = false, linked = false, landMs = 10_000 } 
     resultCount: (n) =>
       until(`결과가 ${n}건이 아니다: ${JSON.stringify(link.results())}`, () => link.results().length === n),
   };
-  return { emit, signal, reports, read, ctx, link };
+  return { emit, ask, write, records, tools, commands, signal, reports, read, ctx, link };
 }
 
 const names = (list) => list.map((r) => r.event);
@@ -470,4 +516,97 @@ test('글을 넣는 중에 멈추면 이어지는 턴이 있어도 중단으로 
     'agent_start',
     'agent_end',
   ]);
+});
+
+test('탭 밖에서는 도구도 안내도 넣지 않는다', { skip }, async () => {
+  const x = await load('pi');
+  x.write('guide', '일하는 법');
+  await x.emit('session_start');
+  assert.equal(x.tools.size, 0);
+  assert.deepEqual(await x.ask('before_agent_start', { systemPrompt: '원래' }), []);
+  assert.deepEqual(await x.ask('tool_result', { toolName: 'bash', content: [] }), []);
+});
+
+test('도구를 claude 와 같은 이름으로 등록하고, 부르면 한 프로세스가 답한다', { skip }, async (t) => {
+  const x = await load('omp', { linked: true });
+  t.after(() => x.emit('session_shutdown'));
+  assert.deepEqual([...x.tools.keys()], ['mcp__otterminal__chat_send', 'mcp__otterminal__todo_list', 'mcp__otterminal__todo_exit']);
+  const list = x.tools.get('mcp__otterminal__todo_list');
+  assert.deepEqual([list.approval, list.loadMode, list.parameters.type], ['read', 'essential', 'object']);
+  assert.equal(x.records('mcp').find((r) => r.m === 'tools/list').tool, '');
+  await x.emit('session_start');
+  const starts = () => x.records('mcp').filter((r) => r.m === 'start' && r.tool === 't1');
+  await until('참가하지 않았다', () => starts().length === 1);
+  assert.deepEqual((await list.execute('c1', {})).content, [{ type: 'text', text: 'ok todo_list' }]);
+  await list.execute('c2', {});
+  assert.equal(starts().length, 1);
+  await assert.rejects(x.tools.get('mcp__otterminal__chat_send').execute('c3', {}), /room 이 없다/);
+});
+
+test('도구의 프로세스가 죽으면 그 호출만 실패하고 다음 호출이 다시 띄운다', { skip }, async (t) => {
+  const x = await load('pi', { linked: true });
+  t.after(() => x.emit('session_shutdown'));
+  await assert.rejects(x.tools.get('mcp__otterminal__todo_exit').execute('c1', {}));
+  const again = await x.tools.get('mcp__otterminal__todo_list').execute('c2', {});
+  assert.equal(again.content[0].text, 'ok todo_list');
+});
+
+test('끝나면 도구의 프로세스도 닫는다', { skip }, async () => {
+  const x = await load('pi', { linked: true });
+  await x.emit('session_start');
+  await until('참가하지 않았다', () => x.records('mcp').some((r) => r.m === 'start' && r.tool === 't1'));
+  await x.emit('session_shutdown');
+  await until('프로세스가 남았다', () => x.records('mcp').some((r) => r.m === 'end' && r.tool === 't1'));
+});
+
+test('일하는 법은 사용자의 시스템 프롬프트 뒤에 붙인다', { skip }, async (t) => {
+  for (const [agent, before, after] of [
+    ['omp', ['원래'], ['원래', '일하는 법\n\n채팅 안내']],
+    ['pi', '원래', '원래\n\n일하는 법\n\n채팅 안내'],
+  ]) {
+    const x = await load(agent, { linked: true });
+    t.after(() => x.emit('session_shutdown'));
+    x.write('guide', '일하는 법');
+    await x.emit('session_start');
+    const [got] = await x.ask('before_agent_start', { systemPrompt: before });
+    assert.deepEqual(got, { systemPrompt: after });
+    await x.ask('before_agent_start', { systemPrompt: before });
+    assert.equal(x.records('hooks').filter((h) => h.command === 'agent-context').length, 1);
+    assert.deepEqual(await x.ask('before_agent_start', { systemPrompt: before }, x.ctx(false)), []);
+  }
+});
+
+test('알림은 지시와 도구 결과에 붙이고, 없으면 아무것도 바꾸지 않는다', { skip }, async (t) => {
+  const x = await load('pi', { linked: true });
+  t.after(() => x.emit('session_shutdown'));
+  await x.emit('session_start');
+  const result = { toolName: 'bash', content: [{ type: 'text', text: '출력' }] };
+  assert.deepEqual(await x.ask('tool_result', result), []);
+  x.write('note', '남은 글 2건');
+  assert.deepEqual(await x.ask('tool_result', result), [
+    { content: [{ type: 'text', text: '출력' }, { type: 'text', text: '남은 글 2건' }] },
+  ]);
+  const [started] = await x.ask('before_agent_start', { systemPrompt: '원래' });
+  assert.deepEqual(started.message, { customType: 'otterminal', content: '남은 글 2건', display: false });
+  const hooks = x.records('hooks').filter((h) => h.command === 'ctx-hook');
+  assert.deepEqual(
+    hooks.map((h) => [h.agent, h.hook_event_name, h.tool_name ?? '', h.session_id]),
+    [
+      ['pi', 'PostToolUse', 'bash', 's1'],
+      ['pi', 'PostToolUse', 'bash', 's1'],
+      ['pi', 'UserPromptSubmit', '', 's1'],
+    ],
+  );
+  assert.deepEqual(await x.ask('tool_result', result, x.ctx(false)), []);
+});
+
+test('인계 명령은 절차를 인자와 함께 지시로 넣는다', { skip }, async (t) => {
+  const x = await load('omp', { linked: true });
+  t.after(() => x.emit('session_shutdown'));
+  const { handler } = x.commands.get('otterminal:migration');
+  await handler('codex', x.ctx());
+  assert.deepEqual(x.link.sent, [['# 인계\n인자: codex\n']]);
+  x.link.screen.isIdle = false;
+  await handler('', x.ctx());
+  assert.deepEqual(x.link.sent[1], ['# 인계\n인자: \n', { deliverAs: 'followUp' }]);
 });

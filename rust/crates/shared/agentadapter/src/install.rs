@@ -18,6 +18,7 @@ pub struct InstallSpec {
     pub plugin_dir: PathBuf,
     /// 이 인스턴스의 헬퍼 절대경로.
     pub otterctl: String,
+    pub handoff: String,
 }
 
 impl InstallSpec {
