@@ -10,6 +10,7 @@ import {
 import { tmpPath } from './osenv';
 
 const VIEW = { width: 412, height: 839 };
+const FRACTIONAL_TIP_PX = 90.4;
 const FIXTURES = tmpPath('otter-git-fx-uqfm-' + process.pid);
 const copyFx = makeCopyFx(FIXTURES);
 
@@ -208,6 +209,7 @@ test.describe('FR-UQF-209: 입력하면 맨 아래로', () => {
 
 test('FR-UQF-219: 키바 이름표가 화면 안에 선다', async ({ page }) => {
   await openTerm(page);
+  await page.addStyleTag({ content: `#mkb-tip{box-sizing:border-box;width:${FRACTIONAL_TIP_PX}px}` });
   const cdp = await page.context().newCDPSession(page);
   const hold = async (name: string) => {
     const b = key(page, name);

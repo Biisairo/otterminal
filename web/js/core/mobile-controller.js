@@ -231,7 +231,7 @@ class MobileController extends MobileShell {
     if(!tip){tip=document.createElement('div');tip.id='mkb-tip';document.body.appendChild(tip)}
     tip.textContent=text;
     const r=btn.getBoundingClientRect();
-    const half=tip.offsetWidth/2+MKB_TIP_EDGE_PX;
+    const half=Math.ceil(tip.getBoundingClientRect().width)/2+MKB_TIP_EDGE_PX;
     tip.style.left=Math.max(half,Math.min(window.innerWidth-half,r.left+r.width/2))+'px';
     tip.style.top=(r.top-8)+'px';
   }
