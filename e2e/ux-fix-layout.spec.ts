@@ -1,6 +1,7 @@
 import { Page, APIRequestContext } from '@playwright/test';
 
 import { test, expect, waitForInit, waitSettled } from './fixtures';
+import { chain, holdCmd, nodeScriptCmd } from './osenv';
 
 const TOAST = '#win-undo';
 
@@ -281,7 +282,7 @@ test.describe('프리셋·분할·일괄 닫기 (FR-UQF-7·9·10)', () => {
     await page.keyboard.press('Enter');
     await expect(names.nth(2)).toHaveClass(/active/);
     await page.locator('#area .pn.focused .xterm').click();
-    await page.keyboard.type('sleep 300');
+    await page.keyboard.type(holdCmd(300));
     await page.keyboard.press('Enter');
     const tool = (await names.nth(2).getAttribute('data-toolid'))!;
     await expect.poll(() => page.evaluate((id) => (window as any).app.tool._isToolBusy(id), tool)).toBeTruthy();
@@ -567,7 +568,8 @@ test.describe('말과 표시 (FR-UQF-17)', () => {
     await waitForInit(page, { clearLocalStorage: true });
     const tool = (await firstTool(page, await addWindow(page)))!;
     const deep = ['uqf17', 'a'.repeat(60), 'b'.repeat(60), 'last-dir'].join('/');
-    await page.keyboard.type(`mkdir -p ~/${deep} && cd ~/${deep} && echo in-$((8+9))`);
+    const make = nodeScriptCmd(`require('fs').mkdirSync(require('os').homedir() + '/${deep}', { recursive: true })`);
+    await page.keyboard.type(chain(make, `cd ~/${deep}`, 'echo in-$((8+9))'));
     await page.keyboard.press('Enter');
     await expect(page.locator('#area .pn.focused .xterm-rows')).toContainText('in-17');
     await page.locator('#area .pn-tab.active').click({ button: 'right' });
@@ -575,7 +577,7 @@ test.describe('말과 표시 (FR-UQF-17)', () => {
     await page.keyboard.press('Control+Shift+KeyB');
     const cwd = page.locator(`#agents-panel .bg-row[data-toolid="${tool}"] .bg-cwd`);
     await expect(cwd).toContainText('last-dir');
-    await expect(cwd).toHaveAttribute('title', new RegExp('^/.*/' + deep + '$'));
+    await expect(cwd).toHaveAttribute('title', new RegExp('^(/|[A-Z]:\\\\).*[\\\\/]' + deep.replaceAll('/', '[\\\\/]') + '$'));
     const seen = await cwd.evaluate((el) => {
       const box = el.getBoundingClientRect();
       const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode() as Text;

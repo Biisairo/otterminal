@@ -1,4 +1,5 @@
 import { test, expect, waitForInit } from './fixtures';
+import { holdCmd } from './osenv';
 
 const JSON_HDR = { 'Content-Type': 'application/json' };
 const SESSION = '11111111-1111-4111-8111-111111111111';
@@ -28,8 +29,8 @@ async function openPanel(page) {
 test('FR-UQF-161: 훅 없이 죽은 에이전트의 기다림 카드는 저절로 사라진다', async ({ page, request }) => {
   await waitForInit(page);
   const dead = await addTab(page);
-  await page.keyboard.type('sleep 300\n');
-  await expect.poll(() => page.evaluate((id) => (window as any).app.fgNames.get(id), dead), { timeout: 15000 }).toBe('sleep');
+  await page.keyboard.type(holdCmd(300) + '\n');
+  await expect.poll(async () => (await (await request.get('/api/tools/' + dead + '/busy')).json()).busy, { timeout: 15000 }).toBe(true);
   await post(request, '/api/tools/session', { toolId: dead, sessionId: SESSION, agent: 'claude' });
   await report(request, dead, 'waiting');
   await openPanel(page);

@@ -5,7 +5,8 @@
  * 흩어지면 한쪽만 고쳐진다 — 스펙은 여기 있는 이름을 부르고, 무엇이 OS 마다
  * 다른가는 이 파일만 안다.
  */
-import { mkdtempSync, realpathSync, writeFileSync } from 'fs';
+import { execFileSync } from 'child_process';
+import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -133,6 +134,25 @@ export function otterctl(...args: string[]): string {
 /** 초 단위로 기다리는 조각. */
 export function sleepCmd(sec: number): string {
   return isWin ? `Start-Sleep ${sec}` : `sleep ${sec}`;
+}
+
+export function holdCmd(sec: number): string {
+  return isWin ? `ping -n ${sec} 127.0.0.1 > $null` : `sleep ${sec}`;
+}
+
+const EVERYONE = '*S-1-1-0';
+
+function deny(p: string, rights: string, mode: number) {
+  if (isWin) execFileSync('icacls', [p, '/deny', `${EVERYONE}:(${rights})`]);
+  else chmodSync(p, mode);
+}
+
+export const denyRead = (p: string) => deny(p, 'RX', 0o000);
+export const denyWrite = (p: string) => deny(p, 'WD,AD', 0o555);
+
+export function allowAgain(p: string, mode = 0o755) {
+  if (isWin) execFileSync('icacls', [p, '/remove:d', EVERYONE]);
+  else chmodSync(p, mode);
 }
 
 /** 문자열을 그대로 표준 출력으로 내는 조각 — 파이프의 앞머리다. */

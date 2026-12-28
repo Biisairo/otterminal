@@ -5,7 +5,7 @@ import { join } from 'path';
 import { Page } from '@playwright/test';
 
 import { test, expect, waitForInit, openGit as fxOpenGit, openGitTab, openRowMenu, openSideMenu, clickRowAct, rmTree } from './fixtures';
-import { TMP, realPath, cssPath } from './osenv';
+import { TMP, isWin, realPath, cssPath } from './osenv';
 
 const dirs: string[] = [];
 test.afterAll(() => { for (const d of dirs) rmTree(d) });
@@ -516,6 +516,7 @@ test.describe('FR-UQF-82 — 글이 같은 변경', () => {
   });
 
   test('UQF-82: 실행 권한만 바뀌면 모드를 말한다', async ({ page }) => {
+    test.skip(isWin, 'Windows 의 파일에는 실행 권한이 없다');
     const repo = repoWith('82x');
     git(repo, 'config', 'core.fileMode', 'true');
     chmodSync(join(repo, 'f.txt'), 0o755);
