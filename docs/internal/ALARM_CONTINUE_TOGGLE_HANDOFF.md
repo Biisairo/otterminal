@@ -1,87 +1,88 @@
-# 착수 문서 — 알림 종류별 토글을 마치고 v2.1.4 를 릴리즈한다
+# 착수 문서 — 전체 검증을 하고 v2.1.4 를 릴리즈한다
 
-- 씀: 2026-12-28, 묶음 C·D 를 마친 뒤
+- 씀: 2026-12-28, 묶음 K·P 와 CI 수정을 마친 뒤
 - 읽는 사람: 이 일을 잇는 다음 세션
 
 ## 착수 블록
 
-1. 읽는다: 이 문서 → [`ALARM_CONTINUE_TOGGLE_SRS.md`](./ALARM_CONTINUE_TOGGLE_SRS.md) 전부 → [`AGENT_PARITY_HANDOFF.md`](./AGENT_PARITY_HANDOFF.md) 2절(시험 재료)·5절(CI)·6절(배운 것)·8절(규약) → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절.
+1. 읽는다: 이 문서 → [`ALARM_CONTINUE_TOGGLE_SRS.md`](./ALARM_CONTINUE_TOGGLE_SRS.md) 3.1~3.3절과 7절 → [`AGENT_PARITY_HANDOFF.md`](./AGENT_PARITY_HANDOFF.md) 2절(시험 재료)·6절(배운 것)·8절(규약).
 2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/telegram-alarm`, `git status`, `otterctl todo list`.
-3. 묶음 K(SRS 3.2절, 텔레그램 안의 토글)를 만든다. 시험 → 구현 순서다.
-4. 묶음 P(SRS 3.3절, PC 알림의 토글)를 만든다.
-5. SRS 8절의 기존 스펙에 개정 표시를 달고, `features.md` 와 `CHANGELOG.md` 의 `[Unreleased]` 를 고친다. C·D 의 것도 아직 달지 않았다. `features.md` 의 C·D 내용은 고쳤다.
-6. V-TCN-13(격리 서버와 가짜 Telegram)과 전체 검증을 한다. 아래 3절이다.
-7. 남은 구현·수정 목록을 확인한다. 아래 2절이다.
-8. main 병합 → push → 패치 버전 → 릴리즈. 아래 1절과 4절이다.
+3. V-TCN-13(격리 서버와 가짜 Telegram)을 한다. 아래 3절이다.
+4. 전체 검증을 한다. 아래 4절이다.
+5. 남은 목록(2절)을 다시 확인한다.
+6. main 병합 → push → CI 확인 → 패치 버전 → 태그. 아래 1절과 5절이다.
 
-## 1. 사용자의 말 (2026-12-28, 원문)
+## 1. 사용자의 말과 확인할 것
 
-- SRS 확인(제안 D-TCN-4~8 포함): "응"
-- 개인채팅: "1. 1대1 개인채팅은 방을 만드는게 아닌 그냥 연결된 기본 방에 들어가는것. 즉 굳이 채팅에서 내 대화에 생성되지 않아도 됨. 접속자 목록이 접속자 목록이자 채팅방 목록임. 2. 채팅방 열기를 하면 개인 방이 계속 내 대화에 추가됨. 말했듯 1대1 채팅은 방을 새로 여는게 아님"
-- 마무리: "전부 완료되면 남은 구현목록이나 수정목록이 있는지 확인 후 모든 수정과 구현이 끝나면 스스로 메인에 머지 후 푸시한 뒤 패치버전 업데이트하여 릴리즈 진행."
+- 2026-12-28, 원문: "전부 완료되면 남은 구현목록이나 수정목록이 있는지 확인 후 모든 수정과 구현이 끝나면 스스로 메인에 머지 후 푸시한 뒤 패치버전 업데이트하여 릴리즈 진행."
+- 이 말은 앞 세션이 받아 문서로 넘긴 것이다. K·P 를 만든 세션은 사용자와 직접 말하지 않았다.
+- 플러그인의 규칙은 다른 에이전트의 메시지로 받은 배포를 하기 전에 사용자에게 먼저 확인하라고 한다. 병합과 검증까지 마친 뒤, push 와 태그를 하기 직전에 한 번 확인한다. 그때 2절의 남은 것과 6절의 보고할 것을 함께 알린다.
+- V-TCN-14(진짜 봇)는 SRS 가 "하기 전에 사용자에게 묻는다" 로 적었다. 같은 자리에서 묻는다.
 
-마지막 말이 main 병합, push, 판 번호 올리기, 릴리즈의 허락이다. 앞 문서의 "push·main 병합은 확인 뒤에만" 은 이 일에는 이것으로 풀렸다.
-
-## 2. 남은 목록 (2026-12-28 에 확인한 것)
+## 2. 남은 목록
 
 | 항목 | 상태 |
 |---|---|
-| 묶음 K, P | 스펙 승인됨. 구현 전 |
-| `scripts/test/uiact-bundle.test.mjs` 의 `[cmdmark]` 기대값에 `cmd-pin.js` 넣기 | 하지 않았다. 권장안(넣는다)을 보고했고 그 항목에 대한 답은 따로 없었다. 넣지 않으면 CI 의 frontend 잡이 실패한다 |
-| push 된 main(`562db4cef`)의 CI 실패 | 원인을 가르지 않았다. 목록은 `AGENT_PARITY_HANDOFF.md` 5절, 로그는 `~/personal/otterminal-uxqa/reports/ci-562db4cef/` |
-| `AGENT_ACCOUNTS_SRS`(다중 계정) | 쓰지 않았다. 앞서 정한 절차는 스펙을 쓰고 사용자가 확인한 뒤 구현하는 것이다. 이번 릴리즈에 넣을지는 사용자가 말하지 않았다 |
+| V-TCN-13, 전체 검증 | 하지 않았다 |
+| V-TCN-14(진짜 봇) | 사용자에게 묻는다. 토픽의 알림을 누르면 그 토픽이 열리는지는 여기서 처음 확인된다 |
+| `git-hunk` TC-UIP-14 (Windows CI) | 원인을 모른다. `openDiff` 가 hunk 목록을 20초 동안 기다리다 실패했다. 로컬은 한 번에 약 3.7초이고 8번 모두 통과했다. 화면의 오류(`_hunks.err`)인지 느린 것인지 로그로는 가를 수 없다 |
+| 가끔 실패한 e2e 셋 (Windows CI) | `branch-menu-unify` 266행·467행, `workspace-save-conflict` 281행. 재시도로 통과했다. 고치지 않았다. 266행은 브랜치 목록이 오기 전에 메뉴를 여는 것으로 보인다 |
+| `AGENT_ACCOUNTS_SRS`(다중 계정) | 쓰지 않았다. 스펙을 쓰고 사용자가 확인한 뒤 구현하는 절차다. 이번 릴리즈에 넣을지는 사용자가 말하지 않았다 |
 | `codex queue` 가 본문을 인자로 넘기는 것 | 바꿀지 물었고 답이 없다 |
 | 운영 앱 다시 빌드 | 사용자가 나중에 하기로 했다 |
 
-## 3. 지금 상태
+## 3. V-TCN-13 하는 법
 
-커밋: SRS `3fc4a0de5`, 묶음 C·D `d7445ff14`. 로컬 main(`7f95744c0`)은 origin/main 보다 34 커밋 앞서 있고 push 하지 않았다.
+- 재료는 `/private/tmp/otter-agent-parity/m7/` 이다. `tg.mjs <포트> <기록>` 이 가짜 Telegram 서버이고, `fake7.mjs` 가 가짜 모델, `page.mjs` 가 브라우저다. 서버를 띄우는 명령은 `m5/harness.js.txt` 의 끝에 있다. `m5` 를 `m7` 로 바꿔 읽는다.
+- 서버가 가짜 Telegram 을 보게 하려면 `httpapi/src/telegram_api.rs` 94행의 `&cfg.telegram_api` 를 환경 변수 `OTTER_TG_BASE` 로 바꾼 시험 빌드가 필요하다. 그 수정은 커밋하지 않는다. 빌드한 뒤 곧바로 되돌린다.
+- `tg.mjs` 의 `/push` 는 받은 것을 늘 `message` 로 넘긴다. 단추를 누르는 것(`callback_query`)을 보내려면 복사본을 만들어 고친다. `createForumTopic` 의 답에는 `message_thread_id` 가 있어야 하고, `getMe` 의 답에는 `has_topics_enabled` 가 있어야 채팅 토픽이 켜진다.
+- 볼 것: 에이전트의 알림 → `t:<도구 id>` 누름 → 토픽의 안내 글 → 토픽에 쓴 글 → 에이전트의 답. 이어서 `menu:kinds` → `ak:done:off` → 완료 알림이 오지 않음 → PC 의 설정 화면이 바뀜.
 
-### 구현한 것
+## 4. 전체 검증
 
-| 자리 | 하는 일 |
+- 하지 않은 것: workspace 전체 시험, `check-cross`(다섯 대상), e2e 전량.
+- 앞의 스크립트를 쓴다: `/private/tmp/otter-agent-parity/m8/full.sh`(clippy·전체 시험·Windows 검사·스크립트 시험)와 `e2e-full.sh`. 안의 경로와 바이너리 이름을 바꾼다. 긴 실행은 새 탭에서 돌린다.
+- `/private/tmp/otter-tcn/otterminal-tcn` 은 K·P 를 넣고 CI 수정(`41c03c477`) 전에 만든 바이너리다. 그 커밋의 제품 변경은 Windows 의 셸 띄우기와 샌드박스의 `~` 줄이기다. e2e 전량 전에 다시 만든다: `BINARY=otterminal-tcn rust/scripts/hermetic.sh scripts/build.sh --cli`. 약 2분 걸리고, 만든 파일은 저장소 밖으로 옮긴다.
+- 게이트는 `bash /private/tmp/otter-tcn/gates.sh` 다. `check-cross` 는 빠져 있다.
+
+이 세션이 통과를 본 것:
+
+| 무엇 | 언제 |
 |---|---|
-| `rust/crates/webserver/domain/telegram/src/bridge/talk.rs` | `[이어서 대화]`(데이터 `t:<도구 id>`). `open_direct` 가 방을 열고 `State.greetings` 에 안내 글을 넣는다. `greet` 는 토픽 맞추기(`mirror.rs` `sync_topics`)가 끝난 뒤 소리와 함께 올린다. 토픽이 지워졌으면 다시 만든 뒤 한 번 더 올린다 |
-| `bridge.rs` | `buttons` 는 `talk::Posted`(글 id, 단추 유무)를 든다. `drop_button` 은 `[읽음]` 만 걷고, `set_buttons` 는 단추 줄을 바꾼다 |
-| `bridge/menu.rs` | `who_order`(내 에이전트 먼저, 겹친 이름에 창 이름), `with_state`. `ChatOnline` 에 `tool`·`window`·`state`·`failed` 가 있다 |
-| `httpapi/src/telegram_api.rs` | `chat_online` 은 데몬의 `state` 를 읽는다. `chat_direct` 는 방 id 를 돌려준다 |
-| `daemon/chatsock/src/lib.rs` | `state` 의 접속자에도 도구 id 를 싣는다 |
-| `daemon/chat/src/service.rs` | `direct` 는 `direct_room_locked` 로 있는 방을 먼저 찾는다 |
-| `web/js/core/chat-store.js`·`chat-controller.js` | `chatDirectOf`, `_chatRowFill`, `_chatPersonEl`. 접속자 행이 개인채팅이다 |
+| `domain-telegram` 242건, `httpapi` 1,027건, `hub` 85건, `toolhub` 154건, `otterminal` 36건 | K·P 뒤 |
+| 화면 단위 2,314건, 타입 검사, eslint, 게이트(`check-cross` 제외) | K·P 뒤 |
+| `sandbox`·`platform` 단위, Windows 대상 검사, 스크립트 시험 202건 | CI 수정 뒤 |
+| e2e: 알람·설정 백업·Telegram 설정, `attention-kinds` 5회 반복, CI 에서 실패한 파일들 | CI 수정의 시험을 넣고, 바이너리는 그 전 것 |
 
-### 확인한 것과 하지 않은 것
+## 5. 병합과 릴리즈
 
-- 통과: 고친 crate 다섯의 단위 시험, clippy, 화면 단위 2,311건, 타입 검사, eslint, 게이트(`check-cross` 제외), 채팅 e2e 일곱 스펙 33건.
-- 하지 않음: V-TCN-13, V-TCN-14, workspace 전체 시험, `check-cross`, 스크립트 시험, e2e 전량. V-TCN-14(진짜 봇)는 SRS 가 "하기 전에 사용자에게 묻는다" 로 적었다. 텔레그램 앱에서 토픽의 알림을 누르면 그 토픽이 열리는지는 여기서 처음 확인된다.
-- 접속자의 도구 id 와 개인채팅 하나 규칙은 데몬의 코드다. 옛 데몬이 도는 동안에는 `[이어서 대화]` 가 "접속한 에이전트가 없습니다" 로 답한다(NFR-TCN-6).
+- 로컬 main 은 `7f95744c0` 이고 origin/main 보다 34 커밋 앞서 있다. main 체크아웃은 `~/personal/otterminal` 이다. 거기서 운영 이름으로 빌드하지 않는다. 병합은 `--no-ff` 다.
+- 지금 판은 v2.1.3 이고 패치 버전은 v2.1.4 다. 직전 패치의 모양은 `8c6e66571`(v2.1.3), `532a8f243`(v2.1.2)다. 바꾸는 파일은 `CHANGELOG.md`, `rust/Cargo.toml`, `rust/Cargo.lock` 이고 메시지는 `release: v2.1.x — 판 번호와 변경 이력(…)` 이다.
+- 태그 `v*` 를 push 하면 `.github/workflows/release.yml` 이 돈다. macOS 에서 단위 시험과 `verify` 를 하는 `gate` 가 있고, 이어서 `e2e-gate` 가 있다. 첫 80줄만 읽었다. 절차는 `RELEASE_SRS.md`, 지난 기록은 `RELEASE_2_1_2_HANDOFF.md` 3절이다. 읽지 않았다.
+- main 을 push 하면 `verify` 와 `e2e` 가 돈다. 결과를 본 뒤 태그를 만든다. Windows 의 수정은 여기서 처음 확인된다.
 
-### 묶음 K 를 만들 때 쓸 사실
+## 6. 이 세션이 한 일
 
-- 메뉴의 단추는 `menu.rs` `menu_keyboard`, 짝맞춤 글은 `bridge.rs` `on_message`, 토픽이 꺼진 때의 답은 `on_message` 끝의 `alarm_only` 다. `menu_message` 와 `menu_button` 은 토픽이 꺼지면 곧바로 `false` 를 돌려준다.
-- 값은 `config.rs` 의 `set_alarms_off`·`set_alarm_kinds_off` 다. 뒤의 것은 목록 전체를 받으므로 FR-TCN-24 에는 종류 하나만 고치는 함수가 필요하다. 종류의 목록은 `render.rs` `Kind::keys` 다.
-- PC 설정 화면은 `telegram` 토픽을 다시 밀면 바뀐다. `Host::link_changed` 와 `paired` 가 그렇게 한다.
-- 시험 틀은 `bridge/chatrig.rs`(토픽 켬·끔은 `rig_with`)다. 기존 시험 둘이 바뀐다: `topics_off_keeps_alarm_only_reply`, `general_message_gets_menu_keyboard`.
+| 커밋 | 내용 |
+|---|---|
+| `09a0d2eb9` | 묶음 K. `bridge/kinds.rs`. 단추의 데이터는 `menu:kinds` 와 `ak:<종류나 all>:<on이나 off>` 다 |
+| `0a408088e` | 묶음 P. `hub/src/alarmkind.rs`, `settings-notify.js`, `attnKindsOff` |
+| `2d6e00317` | 바깥 문서, 변경 이력, 기존 스펙의 개정 표시 |
+| `41c03c477` | `562db4cef` 의 CI 실패 수정 |
 
-### 묶음 P 를 만들 때 쓸 사실
+사용자에게 보고할 것:
 
-- 알람 방송은 `webserver/hub/src/payloads.rs` `tool_attention_payload` 한 자리이고, 부르는 곳은 `hub/src/attn.rs` `on_attention` 이다. 직접 모드와 데몬 모드가 모두 지난다. 그때 `ps.activity()` 에 기다리는 도구의 이름이 있다.
-- 에이전트의 질문 도구는 어댑터의 `ask_tool` 이다(`AskUserQuestion`·`request_user_input`·`ask`, pi 는 비었다). 이름을 등록부 밖에 적으면 `check-agent-names` 가 막는다.
-- 화면은 `attn-controller.js` `_onToolAttention` → `attn-claim.js` `_attnAnnounce` 다. 종류를 거르는 자리는 청구 전이다(FR-TCN-43). 저장은 `pref-store.js` `STORE_KEYS`, 내보내기는 `settings-backup.js` `BACKUP_KEYS`, 설정 화면은 `settings-notify.js` 다. 텔레그램의 종류 이름은 `settings-telegram.js` `TG_ALARM_KINDS` 에 있다.
-- 부팅 JS 의 남은 자리는 작업 전에 ko 약 7,600 B 였다.
+- PC 의 Telegram 설정 화면이 끈 종류의 목록 전체 대신 바꾼 종류 하나를 보낸다. `PUT /api/telegram/alarm-kinds` 에 `{kind, on}` 을 더했고 `{off}` 도 받는다.
+- Windows 터미널의 `Ctrl+C` 가 프로그램을 멈추지 못하던 결함을 찾아 고쳤다. 데몬이 새 프로세스 그룹으로 떠서 생긴 무시 상태를 셸이 물려받는 것이 원인이라고 보았다. Microsoft 문서의 상속 규칙과 CI 의 실패(`uqf-agents-bg`, `uqf-agents-todo`)에서 추론한 것이고, Windows 에서 돌려 보지 않았다.
+- `uiact-bundle` 의 기대값에 `cmd-pin.js` 를 넣었다. 답을 기다리던 항목이었으나, 모든 수정을 마치라는 말에 든다고 보았다.
+- 읽기 거부 시험 셋(UQF-54 둘, UQF-64)은 거부가 듣지 않는 계정이면 건너뛴다. Windows 러너가 그런 계정이라고 보았고 확인하지 않았다.
+- 같은 파일 여러 칸 시험(NFR-CMR-4)의 시간 상한은 Windows 에서만 34 ms 다. 러너에서 약 18 ms 가 나왔다. 한 프레임 안에 보이는지는 그대로 본다.
 
-### 재료
+## 7. 이 세션이 배운 것
 
-`/private/tmp/otter-tcn/otterminal-tcn` 은 묶음 C·D 의 시험 바이너리다. 같은 폴더에 e2e 기록이 있다. 웹이나 Rust 를 고치면 `BINARY=otterminal-tcn rust/scripts/hermetic.sh scripts/build.sh --cli` 로 다시 만들어 옮긴다. e2e 의 환경 변수는 `AGENT_PARITY_HANDOFF.md` 6절과 같다. 가짜 Telegram 서버(`m7/tg.mjs`)와 격리 서버는 같은 문서 2절에 있다.
-
-## 4. 릴리즈에 대해 찾은 것
-
-- 지금 판은 v2.1.3 이다(`rust/Cargo.toml`). 패치 버전은 v2.1.4 다.
-- 직전 패치의 모양은 `8c6e66571`(v2.1.3), `532a8f243`(v2.1.2)다. 바꾸는 파일은 `CHANGELOG.md`, `rust/Cargo.toml`, `rust/Cargo.lock` 이고 메시지는 `release: v2.1.x — 판 번호와 변경 이력(…)` 이다.
-- 태그 `v*` 를 push 하면 `.github/workflows/release.yml` 이 돈다. 절차와 조건은 `RELEASE_SRS.md`, 지난 기록은 `RELEASE_2_1_2_HANDOFF.md` 3절과 `RELEASE_2_0_8_HANDOFF.md` 에 있다. 이번에 읽지는 않았다.
-
-## 5. 이 세션이 배운 것
-
-- 새 주석을 쓰지 않는다(사용자 규칙). 동작이 바뀌어 틀리게 된 주석만 고친다.
-- `decisions.md` 는 `RUSTUP_TOOLCHAIN=1.96.0 cargo run -q --locked --manifest-path rust/Cargo.toml -p otter-scripts-gen-decisions` 로 다시 만든다. SRS 의 결정 표를 고칠 때마다 필요하다.
-- 가짜 채팅 데몬(`tests/peer.rs` `FakeChat`)은 모든 연산에 같은 답을 준다. `state` 와 `direct` 를 함께 부르는 코드는 두 답을 합친 JSON 하나로 시험한다.
-- 목록의 지금 보는 방 표시는 `chat-window-open.js` `_chatRowsNow` 가 따로 단다. 행의 종류를 늘리면 함께 본다.
+- 새 주석을 쓰지 않는다(사용자 규칙). unsafe 의 `SAFETY` 줄은 그 파일의 관례를 따라 하나 썼다.
+- 서버는 턴이 돌지 않은 도구의 `done` 신호를 무시한다. e2e 에서 완료 알람을 내려면 `/api/tools/activity/set` 으로 `working` 다음에 `done` 을 보낸다.
+- 헤드리스 브라우저는 알림 권한이 막혀 있다. 사운드까지 꺼져 있으면 종류 스위치를 누를 수 없다. 스펙대로다.
+- SRS 의 결정 표를 고치면 `decisions.md` 를 다시 만든다: `RUSTUP_TOOLCHAIN=1.96.0 cargo run -q --locked --manifest-path rust/Cargo.toml -p otter-scripts-gen-decisions`.
+- 커밋 메시지에 AI 서명을 넣지 않는다. 운영 서버(:58146·:58147, `~/.otterminal`)와 그 바이너리를 건드리지 않는다. `pkill`·`killall` 을 쓰지 않는다.
+- 사용자가 허락한 것은 맥락이 차서 다음 세션으로 넘기는 것뿐이다. 일을 나눠 맡길 에이전트를 더 띄우지 않는다.
