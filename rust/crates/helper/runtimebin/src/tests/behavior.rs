@@ -632,7 +632,9 @@ fn detach_payloads() {
 
     let srv = TestServer::fixed(200, r#"{"toolId":"bg-1"}"#);
     let env = srv.env(home.path());
-    let got = run_with(&env, run_detach, &["--run", "npm test", "--cwd", "/w"], b"");
+    let abs = home.path().join("w");
+    let abs = abs.to_str().unwrap();
+    let got = run_with(&env, run_detach, &["--run", "npm test", "--cwd", abs], b"");
     assert_eq!(got.0, 0);
     assert_eq!(
         got.1,
@@ -643,7 +645,7 @@ fn detach_payloads() {
         (r.path(), r.json()),
         (
             "/api/tools/headless",
-            json!({"command":"npm test","cwd":"/w"})
+            json!({"command":"npm test","cwd":abs})
         )
     );
 

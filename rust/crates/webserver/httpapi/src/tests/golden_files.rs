@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use otter_shared_textenc::{self as textenc, Encoded};
+use otter_webserver_apierr as apierr;
 use otter_webserver_domain_wsentry::{self as wsentry, normalize_path};
 use serde::Deserialize;
 
@@ -15,6 +16,9 @@ use super::fsenv::{
     slash_path,
 };
 use crate::{Config, Deps, Server, ToolHub};
+
+const GOLDEN_FOLDER_WRITE: u16 = 500;
+const WINDOWS_FOLDER_WRITE: u16 = 403;
 
 #[derive(Deserialize)]
 struct Case {
@@ -165,13 +169,26 @@ async fn replay(golden: &str) {
         hs.sort();
         let got = (res.status, hs, norm(&String::from_utf8_lossy(&res.body)));
         let resp = hex::decode(&c.resp).unwrap();
+        let denied =
+            cfg!(windows) && c.target == "/api/file/write" && c.status == GOLDEN_FOLDER_WRITE;
         let want = (
-            c.status,
+            if denied {
+                WINDOWS_FOLDER_WRITE
+            } else {
+                c.status
+            },
             c.headers
                 .unwrap_or_default()
                 .iter()
                 .filter(|h| !super::support::post_go_line(h))
-                .map(|h| golden_os(h))
+                .map(|h| {
+                    let h = golden_os(h);
+                    if denied {
+                        h.replace(apierr::CODE_IO, apierr::CODE_PERMISSION)
+                    } else {
+                        h
+                    }
+                })
                 .collect::<Vec<_>>(),
             norm(&String::from_utf8_lossy(&resp)),
         );

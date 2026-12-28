@@ -1,6 +1,7 @@
 //! `/api/fs/list`·`/api/editors/*` 의 시험 (Go `handlers_fs_test.go`·`handlers_fs_paging_test.go`·
 //! `handlers_editors_check_test.go`).
 
+use std::path::MAIN_SEPARATOR;
 use std::sync::Arc;
 
 use otter_webserver_action::{self as action};
@@ -253,7 +254,8 @@ async fn editor_add_refuses_unreadable_folder() {
 #[tokio::test]
 async fn editor_add_expands_home() {
     let e = fs_env();
-    std::fs::create_dir_all(format!("{}/proj", e.home)).unwrap();
+    let proj = format!("{}{MAIN_SEPARATOR}proj", e.home);
+    std::fs::create_dir_all(&proj).unwrap();
     for (path, ok) in [("~/proj", true), ("~", true), ("~nobody/x", false)] {
         let body = format!(r#"{{"path":{}}}"#, jq(path));
         let v = post(&e.srv, "/api/editors/validate", &body).await;
@@ -261,18 +263,13 @@ async fn editor_add_expands_home() {
     }
     let r = post(&e.srv, "/api/editors/add", r#"{"path":"~/proj"}"#).await;
     assert_eq!(r.status, 200, "{}", r.text());
-    assert!(
-        r.json()["list"]
-            .as_array()
-            .unwrap()
-            .contains(&format!("{}/proj", e.home).into())
-    );
+    assert!(r.json()["list"].as_array().unwrap().contains(&proj.into()));
 }
 
 #[tokio::test]
 async fn editor_add_answers_where_it_went() {
     let e = fs_env();
-    let proj = format!("{}/proj", e.home);
+    let proj = format!("{}{MAIN_SEPARATOR}proj", e.home);
     std::fs::create_dir_all(&proj).unwrap();
     for (path, want) in [
         ("~/proj", &proj),
