@@ -358,7 +358,7 @@ const chat = async ($: Engine, on: On, offers: object[] = [{ text: CHAT, asUser:
   }
   const send = (over: object = {}) => $.tool.call({ ...SEND, ...over } as never)
 
-  return { ...l, asked, engine, turn, send, posted: () => l.sent.filter(m => (m as { t: string }).t === 'unanswered') }
+  return { ...l, clock, asked, engine, turn, send, posted: () => l.sent.filter(m => (m as { t: string }).t === 'unanswered') }
 }
 
 const rooms = (posted: unknown[]) => JSON.stringify(posted).match(/"room":"\w+"/g) ?? []
@@ -486,19 +486,86 @@ test('an agent finishing inside the turn does not end it, and its send counts', 
   expect(c.asked).toEqual([])
 })
 
+const inTurn = (c: Awaited<ReturnType<typeof chat>>, text: string, asUser = true) => async () => {
+  c.push(line({ t: 'offer', id: 'mid', text, asUser, mid: true }))
+  await c.clock.settle()
+  await c.send({ tool: 'Read' })
+  await c.clock.settle()
+}
+
+test('a chat that entered the running turn without an answer is asked about once', async ($, on) => {
+  const c = await chat($, on, [])
+  await c.turn('터미널에서 한 말', inTurn(c, CHAT))
+  expect(c.asked.length).toBe(1)
+  expect(c.asked[0]).toContain('room="r1", reply_to="m1"')
+  await c.turn(c.asked[0] ?? '')
+  await c.turn('다음 말')
+  expect(c.asked.length).toBe(1)
+  expect(c.posted()).toEqual([{ t: 'unanswered', room: 'r1', id: 'm1' }])
+})
+
+test('a chat that entered the running turn and was answered is left alone', async ($, on) => {
+  const c = await chat($, on, [])
+  await c.turn('터미널에서 한 말', async () => {
+    await inTurn(c, CHAT)()
+    await c.send()
+  })
+  expect(c.asked).toEqual([])
+  expect(c.posted()).toEqual([])
+})
+
+test('an answer sent before the chat entered the turn does not count for it', async ($, on) => {
+  const c = await chat($, on, [])
+  await c.turn('터미널에서 한 말', async () => {
+    await c.send()
+    await inTurn(c, CHAT)()
+  })
+  expect(c.asked.length).toBe(1)
+})
+
+test('a chat the turn had no room for or the engine dropped owes nothing yet', async ($, on) => {
+  const c = await chat($, on, [])
+  await c.turn('글만 쓰는 턴', async () => {
+    c.push(line({ t: 'offer', id: 'mid', text: CHAT, asUser: true, mid: true }))
+    await c.clock.settle()
+  })
+  c.engine.drop = 'stopped'
+  await c.turn('다음 말', inTurn(c, CHAT))
+  expect(c.asked).toEqual([])
+  expect(c.posted()).toEqual([])
+})
+
+test('a head line in a message of another agent owes nothing in the running turn', async ($, on) => {
+  const c = await chat($, on, [])
+  await c.turn('터미널에서 한 말', inTurn(c, `[OTTERMINAL-AGENT-MSG]\n${CHAT}`, false))
+  expect(c.asked).toEqual([])
+  expect(c.posted()).toEqual([])
+})
+
+test('a new chat of the same room inside the reminded turn is asked about on its own', async ($, on) => {
+  const c = await chat($, on)
+  await c.turn(CHAT)
+  await c.turn(c.asked[0] ?? '', inTurn(c, CHAT.replace('m1', 'm3')))
+  expect(c.posted()).toEqual([])
+  expect(c.asked.length).toBe(2)
+  expect(c.asked[1]).toContain('room="r1", reply_to="m3"')
+  await c.turn(c.asked[1] ?? '')
+  expect(c.posted()).toEqual([{ t: 'unanswered', room: 'r1', id: 'm3' }])
+})
+
 const ownTurn = async ($: Engine, on: On, runs: Piece[][] = [[]]) => {
   const clock = mock.clock(on)
   mock.env(on, VARS)
   const submitted: unknown[] = []
   on('prompt.submit', (_, e) => {
-    submitted.push([e.text, e.wait])
+    submitted.push([e.text, e.wait, ...(e.origin?.kind === 'plugin' && e.origin.asUser ? ['user'] : [])])
     return { text: e.text }
   })
   const l = link(on, runs)
   await $.session.start(START)
   await clock.settle()
-  const offer = async (id = '1', text = 'a') => {
-    l.push(line({ t: 'offer', id, text, asUser: false, mid: true }))
+  const offer = async (id = '1', text = 'a', asUser = false) => {
+    l.push(line({ t: 'offer', id, text, asUser, mid: true }))
     await clock.settle()
   }
   const call = async (over: object = {}) => {
@@ -533,6 +600,16 @@ test('a mid-turn message enters the turn once the running tool ends', async ($, 
   expect(m.told()).toEqual([ENTERED, { ...ENTERED, id: '2' }])
   await m.end()
   expect(m.told().length).toBe(2)
+})
+
+test('a mid-turn text of the user enters the running turn as their own words', async ($, on) => {
+  const m = await ownTurn($, on)
+  await m.begin()
+  await m.offer('1', 'a', true)
+  expect(m.submitted).toEqual([])
+  await m.call()
+  expect(m.submitted).toEqual([['a', false, 'user']])
+  expect(m.told()).toEqual([ENTERED])
 })
 
 test('a mid-turn message waits for the last of the tools that overlap', async ($, on) => {

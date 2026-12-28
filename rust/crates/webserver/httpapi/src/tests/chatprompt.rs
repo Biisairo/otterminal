@@ -230,6 +230,29 @@ async fn telegram_topic_message_takes_the_same_way() {
 }
 
 #[tokio::test]
+async fn chat_and_telegram_messages_enter_the_open_turn() {
+    let (env, _) = env(Room::default());
+    let a = open(&env, "p1").await;
+    working(&env).await;
+    say(&env, json!({"room": "g1", "text": "웹 글"})).await;
+    let web = offered(a).await;
+    assert!(text(&web).ends_with("웹 글"));
+    let a = open(&env, "p1").await;
+    result(&env, &web, "entered").await;
+    let host = TelegramHost(Arc::downgrade(&env.srv));
+    tokio::task::spawn_blocking(move || host.chat_send("g1", "토픽 글", &[], "", &[]))
+        .await
+        .unwrap()
+        .unwrap();
+    let topic = offered(a).await;
+    assert!(text(&topic).ends_with("토픽 글"));
+    for got in [web, topic] {
+        assert_eq!(got["offer"]["asUser"], true);
+        assert_eq!(got["offer"]["mid"], true);
+    }
+}
+
+#[tokio::test]
 async fn unread_count_goes_as_agent_prompt_with_the_latest_numbers() {
     let (env, _) = env(Room::default());
     let a = open(&env, "p1").await;
@@ -317,20 +340,27 @@ async fn deferred_message_is_told_once_until_it_enters() {
 
 #[tokio::test]
 async fn message_caught_by_esc_or_refused_is_told() {
-    let (env, room) = env(Room::default());
-    let a = open(&env, "p1").await;
-    working(&env).await;
-    say(
-        &env,
-        json!({"room": "g1", "text": "대기", "call": ["n1-a1"]}),
-    )
-    .await;
-    settle().await;
-    assert!(room.notes().is_empty());
-    esc(&env).await;
-    settle().await;
-    assert_eq!(room.notes().len(), 1);
-    a.abort();
+    for result_first in [false, true] {
+        let (env, room) = self::env(Room::default());
+        let a = open(&env, "p1").await;
+        working(&env).await;
+        say(
+            &env,
+            json!({"room": "g1", "text": "대기", "call": ["n1-a1"]}),
+        )
+        .await;
+        let got = offered(a).await;
+        assert!(room.notes().is_empty());
+        if result_first {
+            result(&env, &got, "missed").await;
+            esc(&env).await;
+        } else {
+            esc(&env).await;
+            result(&env, &got, "missed").await;
+        }
+        settle().await;
+        assert_eq!(room.notes().len(), 1, "{result_first}");
+    }
 
     let (env, room) = self::env(Room::default());
     let a = open(&env, "p1").await;

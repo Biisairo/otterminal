@@ -525,6 +525,58 @@ test('실패한 답은 답으로 보지 않고, 실패한 턴은 곧바로 알�
   assert.equal(link.sent.length, 1);
 });
 
+const STEP = { message: { role: 'assistant', stopReason: 'toolUse' }, toolResults: [{}] };
+
+async function enter(x, id, text, more) {
+  const count = x.link.sent.length;
+  x.link.offer(id, text, { mid: true, ...more });
+  await sleep(200);
+  assert.equal(x.link.sent.length, count);
+  await x.emit('turn_end', STEP);
+  assert.deepEqual(x.link.sent[count], [text, { deliverAs: 'steer' }]);
+  await x.link.land(text);
+}
+
+test('도는 턴에 들어간 채팅도 답이 없으면 한 번 다시 알린다', { skip }, async (t) => {
+  for (const agent of ['pi', 'omp']) {
+    const x = await load(agent, { linked: true });
+    t.after(() => x.emit('session_shutdown'));
+    await x.link.open();
+    await x.link.begin();
+    await enter(x, '1', CHAT, { asUser: true });
+    await x.link.end();
+    await x.link.sentCount(2);
+    assert.match(x.link.sent[1][0], /room="r1", reply_to="m1"/);
+  }
+});
+
+test('도는 턴에 들어간 채팅에 답했거나 에이전트의 글이면 다시 알리지 않는다', { skip }, async (t) => {
+  const x = await load('pi', { linked: true });
+  t.after(() => x.emit('session_shutdown'));
+  await x.link.open();
+  await x.link.begin();
+  await enter(x, '1', CHAT, { asUser: true });
+  await x.emit('tool_result', { toolName: 'mcp__otterminal__chat_send', input: { room: 'r1' }, isError: false });
+  await enter(x, '2', `[OTTERMINAL-AGENT-MSG]\n${CHAT}`, { asUser: false });
+  await x.link.end();
+  await sleep(400);
+  assert.equal(x.link.sent.length, 2);
+});
+
+test('되알림 턴의 도중에 온 같은 방의 새 글은 따로 다시 알린다', { skip }, async (t) => {
+  const x = await asked(t);
+  await x.link.end();
+  await x.link.sentCount(2);
+  const [reminder] = x.link.sent[1];
+  await x.link.begin();
+  await x.link.land(reminder);
+  await enter(x, '2', CHAT.replace('m1', 'm3'), { asUser: true });
+  await x.link.end();
+  await x.link.sentCount(4);
+  assert.match(x.link.sent[3][0], /room="r1", reply_to="m3"/);
+  assert.equal(x.link.results().filter((r) => r.t === 'unanswered').length, 0);
+});
+
 test('멈춘 턴의 끝이 새 턴의 시작보다 늦게 와도 새 턴의 끝을 보고한다', { skip }, async () => {
   const x = await load('omp');
   await x.emit('agent_start');

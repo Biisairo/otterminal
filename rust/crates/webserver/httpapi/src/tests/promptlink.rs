@@ -96,17 +96,67 @@ async fn idle_tool_gets_message_as_agent_prompt() {
 }
 
 #[tokio::test]
-async fn open_turn_holds_user_texts_and_end_joins_in_order() {
+async fn open_turn_takes_user_texts_in_order() {
+    for turn in ["working", "waiting"] {
+        let env = env();
+        let w = open(&env, "a").await;
+        activity(&env, turn).await;
+        env.srv.inbox.enqueue("p1", Queue::User, "하나");
+        let first = w.await.unwrap();
+        assert_eq!(text(&first), "하나");
+        assert_eq!(first["offer"]["mid"], true);
+        assert_eq!(first["offer"]["asUser"], true);
+        let w = open(&env, "a").await;
+        env.srv.inbox.enqueue("p1", Queue::User, "둘");
+        env.srv.inbox.enqueue("p1", Queue::User, "셋");
+        assert!(pending(&w).await);
+        result(&env, &first, "entered").await;
+        let second = w.await.unwrap();
+        assert_eq!(text(&second), "둘\n\n셋");
+        assert_eq!(second["offer"]["mid"], true);
+        assert_eq!(second["offer"]["asUser"], true);
+        result(&env, &second, "entered").await;
+        activity(&env, "working").await;
+        activity(&env, "done").await;
+        assert_eq!(state(&env).await, "done", "{turn}");
+    }
+}
+
+#[tokio::test]
+async fn open_turn_takes_the_user_queue_first_and_never_mixes_the_two() {
+    let env = env();
+    activity(&env, "working").await;
+    env.srv.inbox.mark_by_link("p1");
+    send(&env, "에이전트").await;
+    env.srv.inbox.enqueue("p1", Queue::User, "사용자");
+    let first = wait(&env, "a").await.unwrap();
+    assert_eq!(text(&first), "사용자");
+    assert_eq!(first["offer"]["asUser"], true);
+    assert_eq!(first["offer"]["mid"], true);
+    let w = open(&env, "a").await;
+    result(&env, &first, "entered").await;
+    let second = w.await.unwrap();
+    assert!(text(&second).contains("에이전트") && !text(&second).contains("사용자"));
+    assert_eq!(second["offer"]["asUser"], false);
+    assert_eq!(second["offer"]["mid"], true);
+}
+
+#[tokio::test]
+async fn missed_user_text_goes_first_when_that_turn_ends() {
     let env = env();
     let w = open(&env, "a").await;
     activity(&env, "working").await;
-    env.srv.inbox.enqueue("p1", Queue::User, "하나");
-    env.srv.inbox.enqueue("p1", Queue::User, "둘");
+    env.srv.inbox.enqueue("p1", Queue::User, "사용자");
+    let got = w.await.unwrap();
+    let w = open(&env, "a").await;
+    result(&env, &got, "missed").await;
+    send(&env, "에이전트").await;
     assert!(pending(&w).await);
     activity(&env, "done").await;
-    let got = w.await.unwrap();
-    assert_eq!(text(&got), "하나\n\n둘");
-    assert!(got["offer"]["mid"].is_null(), "{got}");
+    let again = w.await.unwrap();
+    assert_eq!(text(&again), "사용자");
+    assert_eq!(again["offer"]["asUser"], true);
+    assert!(again["offer"]["mid"].is_null(), "{again}");
 }
 
 #[tokio::test]
@@ -137,22 +187,26 @@ async fn open_turn_takes_agent_messages_one_offer_at_a_time() {
 }
 
 #[tokio::test]
-async fn only_messages_of_other_agents_enter_an_open_turn() {
+async fn unread_count_waits_for_the_end_of_the_turn_others_enter() {
     let env = env();
-    let w = open(&env, "a").await;
+    let mut w = open(&env, "a").await;
     activity(&env, "working").await;
-    env.srv.inbox.enqueue("p1", Queue::User, "사용자");
     env.srv.inbox.set_unread("p1", 2, 1);
     assert!(pending(&w).await);
+    env.srv.inbox.enqueue("p1", Queue::User, "사용자");
     send(&env, "하나").await;
-    let got = w.await.unwrap();
-    assert!(text(&got).contains("하나"));
-    assert!(!text(&got).contains("사용자") && !text(&got).contains("읽지 않은"));
-    let w = open(&env, "a").await;
-    result(&env, &got, "entered").await;
+    for part in ["사용자", "하나"] {
+        let got = w.await.unwrap();
+        assert!(text(&got).contains(part), "{got}");
+        assert!(!text(&got).contains("읽지 않은"), "{got}");
+        w = open(&env, "a").await;
+        result(&env, &got, "entered").await;
+    }
     assert!(pending(&w).await);
     activity(&env, "done").await;
-    assert_eq!(text(&w.await.unwrap()), "사용자");
+    let last = w.await.unwrap();
+    assert!(text(&last).contains("읽지 않은"));
+    assert!(last["offer"]["mid"].is_null(), "{last}");
 }
 
 #[tokio::test]
@@ -404,6 +458,7 @@ async fn status_shows_link_and_waiting_messages() {
     activity(&env, "working").await;
     env.srv.inbox.enqueue("p1", Queue::User, "하나");
     env.srv.inbox.enqueue("p1", Queue::User, "둘");
+    env.srv.inbox.enqueue("p1", Queue::User, "셋");
     assert_eq!(read().await, (Some(true), Some(2)));
     w.abort();
 }

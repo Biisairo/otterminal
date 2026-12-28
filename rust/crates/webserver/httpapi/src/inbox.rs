@@ -1,8 +1,8 @@
 //! 탭으로 가는 글의 두 큐다 (AGENT_PROMPT_SUBMIT_SRS 묶음 Q·I·C·F).
 //!
 //! 연결로 글을 받는 에이전트(`agentadapter::takes_link`)에게 가는 글은 입력창에 넣지 않고 여기에 둔다. 주입한 mod 나 확장의 연결(`otterctl prompt-link`)이
-//! `GET /api/tools/prompt/wait` 로 열어 둔 대기에, 그 탭의 턴이 닫혀 있을 때 건넨다. 다른 에이전트의 메시지는 턴 도중에도 건넨다
-//! (FR-PSM-19). 연결이 없으면
+//! `GET /api/tools/prompt/wait` 로 열어 둔 대기에, 그 탭의 턴이 닫혀 있을 때 건넨다. 다른 에이전트의 메시지와 사용자의 채팅 글은 턴 도중에도
+//! 건넨다 (FR-PSM-19). 연결이 없으면
 //! 남겨 둔다. 메모리에만 둔다 (NFR-PSM-3).
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -229,7 +229,7 @@ const BETWEEN: &str = "\n\n";
 #[derive(Default)]
 struct Slot {
     by_link: bool,
-    /// 활동 보고로 본 턴이 열려 있다(`working`·`waiting`). 열려 있으면 에이전트의 메시지만 건넨다 (FR-PSM-13·19).
+    /// 활동 보고로 본 턴이 열려 있다(`working`·`waiting`). 열려 있으면 에이전트의 메시지와 사용자의 채팅 글만 건넨다 (FR-PSM-13·19).
     turn_open: bool,
     /// 메시지를 건넸고, 깨어난 턴이 아직 `working` 을 보고하지 않았다 (FR-AMW-18).
     woken: bool,
@@ -303,7 +303,11 @@ impl Slot {
             && !self.until_end
             && self.flight.is_none()
             && !self.is_halted()
-            && !self.queue.is_empty()
+            && (self.may_user_enter_turn() || !self.queue.is_empty())
+    }
+
+    fn may_user_enter_turn(&self) -> bool {
+        !self.queues && !self.user.is_empty()
     }
 
     fn is_empty(&self) -> bool {
@@ -452,11 +456,17 @@ impl Slot {
             return;
         };
         self.offers += 1;
+        let as_user = self.may_user_enter_turn();
+        let (user, agent) = if as_user {
+            (std::mem::take(&mut self.user).into(), Vec::new())
+        } else {
+            (Vec::new(), std::mem::take(&mut self.queue).into())
+        };
         let f = Flight {
             todo: None,
             id: self.offers.to_string(),
-            user: Vec::new(),
-            agent: std::mem::take(&mut self.queue).into(),
+            user,
+            agent,
             unread: None,
             go_on: false,
             started: false,
@@ -467,13 +477,13 @@ impl Slot {
         };
         infof!(
             None,
-            "[inbox] 턴 도중에 건넨다 tool={tool} n={}",
-            f.agent.len()
+            "[inbox] 턴 도중에 건넨다 tool={tool} as_user={as_user} n={}",
+            f.user.len() + f.agent.len()
         );
         let sent = tx.send(Some(Offer {
             id: f.id.clone(),
             text: f.text(),
-            as_user: false,
+            as_user,
             mid: true,
             session: f.session.clone(),
         }));
@@ -825,7 +835,7 @@ impl Inbox {
             return heard;
         }
         if matches!(state, activity::WORKING | activity::WAITING) {
-            // 연결이 열리기 전의 턴도 기억한다 — 열린 턴에는 에이전트의 메시지만 건넨다. 깨어난 턴이 시작됐다.
+            // 연결이 열리기 전의 턴도 기억한다 — 열린 턴에는 에이전트의 메시지와 사용자의 채팅 글만 건넨다. 깨어난 턴이 시작됐다.
             let s = g.1.entry(tool.to_owned()).or_default();
             s.turn_open = true;
             s.ended = false;
