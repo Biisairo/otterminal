@@ -872,6 +872,51 @@ fn direct_chat() {
     });
 }
 
+#[test]
+fn direct_is_one_per_pair() {
+    rt().block_on(async {
+        let (a, b) = (new_test_node("a"), new_test_node("b"));
+        let _k = link(&a, &b);
+        let pa = a.register("a/x", KIND_AGENT);
+        let pl = a.register("a/y", KIND_AGENT);
+        let pb = b.register("b/x", KIND_AGENT);
+        until_online_part(&a, &pb.id).await;
+        until_online_part(&b, &pa.id).await;
+
+        let near = a.direct(&pa.id, &pl.id, "하나").unwrap();
+        assert_eq!(a.direct(&pa.id, &pl.id, "둘").unwrap().id, near.id);
+        assert_eq!(a.direct(&pl.id, &pa.id, "").unwrap().id, near.id);
+        let far = a.direct(&pa.id, &pb.id, "").unwrap();
+        assert_ne!(far.id, near.id);
+        assert_eq!(a.direct(&pa.id, &pb.id, "").unwrap().id, far.id);
+        eventually("상대가 들어간다", || {
+            b.rooms(&pb.id).iter().any(|r| r.id == far.id && r.joined)
+        })
+        .await;
+        assert_eq!(b.direct(&pb.id, &pa.id, "").unwrap().id, far.id);
+        assert_eq!(a.rooms(&pa.id).len(), 2);
+
+        a.leave(&pl.id, &near.id).unwrap();
+        let again = a.direct(&pa.id, &pl.id, "").unwrap();
+        assert_ne!(again.id, near.id, "끝난 방으로 들어갔다");
+        assert!(a.rooms(&pl.id).iter().any(|r| r.id == again.id && r.joined));
+    });
+}
+
+#[test]
+fn direct_reopens_at_the_cap() {
+    rt().block_on(async {
+        let a = new_test_node("a");
+        let pa = a.register("a/x", KIND_AGENT);
+        let pb = a.register("a/y", KIND_AGENT);
+        let room = a.direct(&pa.id, &pb.id, "").unwrap();
+        for i in 1..MAX_PART_ROOMS {
+            a.create(&pa.id, &format!("r{}", nonce(i)), "").unwrap();
+        }
+        assert_eq!(a.direct(&pa.id, &pb.id, "").unwrap().id, room.id);
+    });
+}
+
 // FR-PCH-16: 개인채팅 상대가 연결 끊김이 된 것은 떠난 것이 아니다.
 #[test]
 fn direct_survives_disconnect() {

@@ -21,7 +21,9 @@ use crate::client::{CallbackQuery, Client, Error, Message, Update, with_deadline
 use crate::config::{Config, Store};
 use crate::pair::{NowFn, Pairing};
 use crate::posts::{PostMap, posts_path};
-use crate::render::{AlarmKind, Body, Kind, READ_PREFIX, fit_alarm, plain_text, read_keyboard};
+use crate::render::{
+    AlarmKind, Body, Kind, READ_PREFIX, fit_alarm, plain_text, read_keyboard, talk_key,
+};
 use crate::texts::{Lang, Texts};
 use crate::topics::{TopicMap, topics_path};
 use crate::transcript::last_reply;
@@ -40,6 +42,7 @@ mod menu;
 mod mirror;
 mod pending;
 mod post;
+mod talk;
 
 pub use link::{Link, TestError};
 pub use menu::ChatOnline;
@@ -119,8 +122,8 @@ pub trait Host: Send + Sync {
     fn chat_create(&self, _name: &str, _purpose: &str) -> Result<(), String> {
         Err(CHAT_UNSUPPORTED.to_owned())
     }
-    /// 그 참가자와의 개인채팅을 연다 (FR-CTU-26).
-    fn chat_direct(&self, _participant: &str) -> Result<(), String> {
+    /// 그 참가자와의 개인채팅을 열고 방 id 를 돌려준다 (FR-CTU-26). 이미 있으면 그 방이다 (FR-TCN-3).
+    fn chat_direct(&self, _participant: &str) -> Result<String, String> {
         Err(CHAT_UNSUPPORTED.to_owned())
     }
 }
@@ -337,7 +340,8 @@ fn question_input(ts: &TabState) -> Vec<u8> {
 pub(crate) struct State {
     pub(crate) tabs: HashMap<String, TabState>,
     /// 탭마다 `[읽음]` 이 남은 알림의 메시지 id (FR-TGB-58b).
-    pub(crate) buttons: HashMap<String, Vec<i64>>,
+    pub(crate) buttons: HashMap<String, Vec<talk::Posted>>,
+    pub(crate) greetings: BTreeMap<String, String>,
     /// 일반 대화의 메뉴 (CHAT_TELEGRAM_UX_SRS 묶음 T).
     pub(crate) menu: menu::Menu,
     pub(crate) albums: HashMap<String, image::Album>,
@@ -761,6 +765,7 @@ impl Bridge {
             || self.notify_button(c, &q).await
             || self.send_button(c, &q).await
             || self.people_button(c, &q).await
+            || self.talk_button(c, &q).await
             || self.menu_button(c, &q).await
         {
             return;
@@ -774,11 +779,19 @@ impl Bridge {
         };
         self.host.attend(&tool, false);
         self.answer(c, &q.id, self.tx().read).await;
+        if let Some(m) = &q.message {
+            self.drop_read(c, &tool, m).await;
+        }
+    }
+
+    async fn drop_read(&self, c: &Config, tool: &str, m: &Message) {
+        let posted = talk::Posted {
+            id: m.message_id,
+            has_talk: talk::has_talk(m),
+        };
         // 걷지 못하면 목록에 남겨 해제 때 다시 걷는다 (FR-ATF-41).
-        if let Some(m) = &q.message
-            && self.drop_button(c, m.chat.id, m.message_id).await.is_ok()
-        {
-            self.forget_button(&tool, m.message_id);
+        if self.drop_button(c, m.chat.id, tool, posted).await.is_ok() {
+            self.forget_button(tool, m.message_id);
         }
     }
 
@@ -809,7 +822,8 @@ impl Bridge {
         p.insert("chat_id".into(), json!(c.user_id));
         p.insert("text".into(), json!(text));
         p.insert("parse_mode".into(), json!("HTML"));
-        let kb = read_keyboard(tool_id, tx);
+        let has_talk = c.topics_active() && talk::is_agent_reason(reason);
+        let kb = read_keyboard(tool_id, has_talk, tx);
         if let Some(kb) = &kb {
             p.insert("reply_markup".into(), kb.clone());
         }
@@ -826,7 +840,10 @@ impl Bridge {
         if kb.is_some() {
             let mut g = self.lock();
             let ids = g.buttons.entry(tool_id.to_owned()).or_default();
-            ids.push(sent.message_id);
+            ids.push(talk::Posted {
+                id: sent.message_id,
+                has_talk,
+            });
             // 넘치면 가장 오래된 것을 잊는다 (FR-RD3-42).
             if ids.len() > MAX_BUTTONS_PER_TAB {
                 let drop = ids.len() - MAX_BUTTONS_PER_TAB;
@@ -895,13 +912,13 @@ impl Bridge {
         otter_shared_fanout::each(&none, CLEAR_BUTTONS_PARALLEL, ids.len(), |i| {
             let (id, failed) = (ids[i], &failed[i]);
             async move {
-                if self.drop_button(c, c.user_id, id).await.is_err() {
+                if self.drop_button(c, c.user_id, tool_id, id).await.is_err() {
                     failed.store(true, Ordering::Relaxed);
                 }
             }
         })
         .await;
-        let left: Vec<i64> = ids
+        let left: Vec<talk::Posted> = ids
             .iter()
             .zip(&failed)
             .filter(|(_, f)| f.load(Ordering::Relaxed))
@@ -911,7 +928,7 @@ impl Bridge {
     }
 
     /// 걷지 못한 메시지를 목록 앞(오래된 쪽)에 되돌린다 — 다음 해제 때 다시 걷는다 (FR-ATF-41).
-    fn keep_buttons(&self, tool_id: &str, mut ids: Vec<i64>) {
+    fn keep_buttons(&self, tool_id: &str, mut ids: Vec<talk::Posted>) {
         if ids.is_empty() {
             return;
         }
@@ -931,15 +948,36 @@ impl Bridge {
         let Some(ids) = g.buttons.get_mut(tool_id) else {
             return;
         };
-        ids.retain(|&id| id != msg_id);
+        ids.retain(|p| p.id != msg_id);
         if ids.is_empty() {
             g.buttons.remove(tool_id);
         }
     }
 
-    async fn drop_button(&self, c: &Config, chat_id: i64, msg_id: i64) -> Result<(), Error> {
+    async fn drop_button(
+        &self,
+        c: &Config,
+        chat_id: i64,
+        tool_id: &str,
+        posted: talk::Posted,
+    ) -> Result<(), Error> {
+        let rows = if posted.has_talk {
+            json!([[talk_key(tool_id, self.tx())]])
+        } else {
+            json!([])
+        };
+        self.set_buttons(c, chat_id, posted.id, rows).await
+    }
+
+    async fn set_buttons(
+        &self,
+        c: &Config,
+        chat_id: i64,
+        msg_id: i64,
+        rows: Value,
+    ) -> Result<(), Error> {
         let p = json!({"chat_id": chat_id, "message_id": msg_id,
-            "reply_markup": {"inline_keyboard": []}});
+            "reply_markup": {"inline_keyboard": rows}});
         self.call(c, "editMessageReplyMarkup", &p).await
     }
 

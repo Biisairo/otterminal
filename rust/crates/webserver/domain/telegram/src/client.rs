@@ -367,6 +367,19 @@ pub struct Message {
     pub dice: Option<Attachment>,
     pub game: Option<Attachment>,
     pub checklist: Option<Attachment>,
+    pub reply_markup: Option<Keyboard>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename = "telegram.Keyboard")]
+pub struct Keyboard {
+    pub inline_keyboard: Vec<Vec<KeyButton>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename = "telegram.KeyButton")]
+pub struct KeyButton {
+    pub callback_data: String,
 }
 
 impl Message {

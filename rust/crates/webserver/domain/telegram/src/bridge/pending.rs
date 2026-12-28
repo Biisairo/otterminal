@@ -119,7 +119,9 @@ impl Bridge {
 
     async fn drop_pressed(&self, c: &Config, q: &CallbackQuery) {
         if let Some(m) = &q.message {
-            let _ = self.drop_button(c, m.chat.id, m.message_id).await;
+            let _ = self
+                .set_buttons(c, m.chat.id, m.message_id, serde_json::json!([]))
+                .await;
         }
     }
 }

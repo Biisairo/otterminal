@@ -91,6 +91,15 @@ pub(crate) struct Texts {
     pub(crate) direct_opened: &'static str,
     pub(crate) direct_failed: &'static str,
     pub(crate) direct_topic: &'static str,
+    pub(crate) talk: &'static str,
+    pub(crate) talk_gone: &'static str,
+    pub(crate) talk_topics_off: &'static str,
+    pub(crate) talk_full: &'static str,
+    pub(crate) state_working: &'static str,
+    pub(crate) state_waiting: &'static str,
+    pub(crate) state_done: &'static str,
+    pub(crate) state_idle: &'static str,
+    pub(crate) state_failed: &'static str,
     pub(crate) name_empty: &'static str,
     pub(crate) line_hidden: &'static str,
     pub(crate) create_full: &'static str,
@@ -109,6 +118,8 @@ pub(crate) struct Texts {
     pub(crate) room_created: fn(&str) -> String,
     pub(crate) notify_is: fn(&str) -> String,
     pub(crate) line_long: fn(usize) -> String,
+    pub(crate) greet_agent: fn(&str) -> String,
+    pub(crate) greet_person: fn(&str) -> String,
 }
 
 pub(crate) static KO: Texts = Texts {
@@ -171,6 +182,15 @@ pub(crate) static KO: Texts = Texts {
     direct_opened: "개인채팅을 열었습니다",
     direct_failed: "개인채팅을 열지 못했습니다",
     direct_topic: "개인채팅",
+    talk: "이어서 대화",
+    talk_gone: "이 탭에 접속한 에이전트가 없습니다. PC 에서 에이전트를 다시 띄우세요.",
+    talk_topics_off: "채팅 토픽이 꺼져 있습니다. PC 의 설정 ▸ Telegram 에서 켜세요.",
+    talk_full: "방이 너무 많습니다. 쓰지 않는 방에서 나간 뒤 다시 누르세요.",
+    state_working: "작업 중",
+    state_waiting: "기다림",
+    state_done: "완료",
+    state_idle: "멈춤",
+    state_failed: "오류로 멈춤",
     name_empty: "이름은 글로 보내세요.",
     line_hidden: "줄바꿈이나 보이지 않는 글자(일부 이모지 포함)는 쓸 수 없습니다.",
     create_full: "방이 너무 많습니다. 쓰지 않는 방에서 나간 뒤 다시 만드세요.",
@@ -197,6 +217,8 @@ pub(crate) static KO: Texts = Texts {
         )
     },
     notify_is: |level| format!("알림: {level}"),
+    greet_agent: |name| format!("여기에 쓰면 「{name}」 의 에이전트가 읽습니다."),
+    greet_person: |name| format!("여기에 쓰면 「{name}」 에게 갑니다."),
 };
 
 pub(crate) static EN: Texts = Texts {
@@ -259,6 +281,15 @@ pub(crate) static EN: Texts = Texts {
     direct_opened: "Direct chat opened",
     direct_failed: "The direct chat could not be opened",
     direct_topic: "Direct chat",
+    talk: "Continue chat",
+    talk_gone: "No agent is online in this tab. Start the agent again on your PC.",
+    talk_topics_off: "Chat topics are off. Turn them on in Settings ▸ Telegram on your PC.",
+    talk_full: "There are too many rooms. Leave the ones you do not use and press again.",
+    state_working: "working",
+    state_waiting: "waiting",
+    state_done: "done",
+    state_idle: "idle",
+    state_failed: "stopped with an error",
     name_empty: "Send the name as text.",
     line_hidden: "Line breaks and invisible characters (including some emoji) are not allowed.",
     create_full: "There are too many rooms. Leave the ones you do not use and try again.",
@@ -285,6 +316,8 @@ pub(crate) static EN: Texts = Texts {
         format!("It is too long. Up to {max} English letters fit, fewer in other scripts.")
     },
     notify_is: |level| format!("Notify: {level}"),
+    greet_agent: |name| format!("The agent in “{name}” reads what you write here."),
+    greet_person: |name| format!("What you write here goes to “{name}”."),
 };
 
 #[cfg(test)]

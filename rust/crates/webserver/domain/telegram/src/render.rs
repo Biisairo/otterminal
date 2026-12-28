@@ -22,12 +22,13 @@ pub(crate) const MESSAGE_MAX: usize = 4096;
 /// 버튼 데이터의 상한(바이트).
 const CALLBACK_MAX: usize = 64;
 pub(crate) const READ_PREFIX: &str = "r:";
+pub(crate) const TALK_PREFIX: &str = "t:";
 const CELL_SEP: &str = " · ";
 /// 접힌 문단에서 위치와 내용을 나누는 줄 (FR-TGB-52).
 pub(crate) const DIVIDER: &str = "──────────";
 const SENTENCE_MAX: usize = 120;
 const PLACE_NAME_MAX: usize = 60;
-const PLACE_SEP: &str = " › ";
+pub(crate) const PLACE_SEP: &str = " › ";
 const BULLET: &str = "• ";
 
 /// Go `html.EscapeString`.
@@ -356,12 +357,20 @@ fn place(l: &Location) -> String {
 }
 
 /// `[✓ 읽음]` 버튼. 데이터가 상한을 넘으면 None 이다 (FR-TGB-58).
-pub(crate) fn read_keyboard(tool_id: &str, tx: &Texts) -> Option<Value> {
+pub(crate) fn read_keyboard(tool_id: &str, has_talk: bool, tx: &Texts) -> Option<Value> {
     let data = format!("{READ_PREFIX}{tool_id}");
     if data.len() > CALLBACK_MAX {
         return None;
     }
-    Some(serde_json::json!({"inline_keyboard": [[{"text": tx.read, "callback_data": data}]]}))
+    let mut row = vec![serde_json::json!({"text": tx.read, "callback_data": data})];
+    if has_talk {
+        row.push(talk_key(tool_id, tx));
+    }
+    Some(serde_json::json!({"inline_keyboard": [row]}))
+}
+
+pub(crate) fn talk_key(tool_id: &str, tx: &Texts) -> Value {
+    serde_json::json!({"text": tx.talk, "callback_data": format!("{TALK_PREFIX}{tool_id}")})
 }
 
 fn plain_html(s: &str, b: &mut Budget) -> String {
