@@ -22,6 +22,7 @@ pub use attention::{
     activity_still_working, attention_allow_bell, attention_idle_threshold,
     attention_signal_reason, classify_esc, detect_attention_signal, detect_cwd_report,
 };
+pub use cmdalarm::{REASON_CMD_DONE, REASON_CMD_FAILED};
 pub use conn::{
     OP_ERROR, OP_EXIT, OP_INPUT, OP_OUTPUT, OP_REPLY_SEAT, OP_RESIZE, OP_SEQ, OP_SIZE, OP_TOOL_ID,
     WRITE_WAIT, size_payload,

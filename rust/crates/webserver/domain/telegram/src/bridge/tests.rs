@@ -279,7 +279,9 @@ impl Rig {
             .count()
     }
     fn buttons(&self, tool: &str) -> Option<Vec<i64>> {
-        self.b.lock().buttons.get(tool).cloned()
+        let g = self.b.lock();
+        let posted = g.buttons.get(tool)?;
+        Some(posted.iter().map(|p| p.id).collect())
     }
     fn tp(&self, lines: &[String]) -> String {
         let p = self.dir.path().join("s.jsonl");
@@ -1270,9 +1272,15 @@ async fn clear_buttons_bounded_parallel() {
         &srv.url,
         fixed_now(OffsetDateTime::UNIX_EPOCH),
     );
-    b.lock()
-        .buttons
-        .insert(TAB_A.into(), (1..=MAX_BUTTONS_PER_TAB as i64).collect());
+    b.lock().buttons.insert(
+        TAB_A.into(),
+        (1..=MAX_BUTTONS_PER_TAB as i64)
+            .map(|id| talk::Posted {
+                id,
+                has_talk: false,
+            })
+            .collect(),
+    );
     let start = Instant::now();
     b.clear_buttons(&st.config(), TAB_A).await;
     let took = start.elapsed();

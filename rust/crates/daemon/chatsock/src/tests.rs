@@ -843,6 +843,22 @@ fn state_people_carry_notify_and_tool() {
     );
 }
 
+#[test]
+fn state_online_carries_tool() {
+    let h = new_harness(|_| {});
+    let me = h.srv.start_user();
+    let (_a, ha) = h.agent("sa", "tool-a", "a");
+    let raw = h
+        .srv
+        .user_call(chatwire::OP_STATE, &RawMessage::default())
+        .unwrap();
+    let st: chatwire::State = json::unmarshal(&raw.0).unwrap();
+    let people = st.online.participants.unwrap();
+    let tool = |id: &str| people.iter().find(|p| p.id == id).unwrap().tool.clone();
+    assert_eq!(tool(&ha.id), "tool-a");
+    assert_eq!(tool(&me.id), "");
+}
+
 fn put_png(len: usize) -> Vec<u8> {
     let mut b = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
     b.extend_from_slice(b"IHDR");

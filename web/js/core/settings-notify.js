@@ -5,6 +5,26 @@
  * 간다**(UPDATE_NOTICE_SRS D-UPD-2). 저장 경로가 다른 세 행이라 `FormRow` 로 맞추지 않는다(FR-FES-4). 알림 센터의
  * 배지·해제 입구는 설정이 아니므로 `initAttn` 에 남는다.
  */
+const ALARM_KINDS=[
+  ['done',()=>t('tg.kind_done')],
+  ['error',()=>t('tg.kind_error')],
+  ['question',()=>t('tg.kind_question')],
+  ['permission',()=>t('tg.kind_permission')],
+  ['waiting',()=>t('tg.kind_waiting')],
+];
+
+function alarmKindRows(section,box,prefix,onPick){
+  return ALARM_KINDS.map(([key,label])=>{
+    const sw=domEl('input','ui-switch');
+    sw.type='checkbox'; sw.id=prefix+key;
+    const row=domEl('label','ds-row');
+    row.append(domEl('span','',label()),sw);
+    box.append(row);
+    section.listen(sw,'change',()=>onPick(key,sw.checked));
+    return {key,sw};
+  });
+}
+
 class NotifySection extends SettingsSection {
   constructor(app){ super(app,'notify') }
 
@@ -34,8 +54,9 @@ class NotifySection extends SettingsSection {
     const sd=document.getElementById('attn-sound');
     if(sd){
       sd.checked=app.attnSound;
-      this.listen(sd,'change',()=>{app.attnSound=sd.checked});
+      this.listen(sd,'change',()=>{app.attnSound=sd.checked; this._paintKinds()});
     }
+    this._mountKinds();
     this._mountCmdAlarm(sd);
     this.bindRows([{key:'cmdAlarmSec',id:'ds-cmdalarm',kind:'number',guard:true}]);
     this.paint();
@@ -58,9 +79,27 @@ class NotifySection extends SettingsSection {
     if(!dt) return;
     const denied=this._desktopDenied();
     dt.checked=this.app.attnDesktop&&!denied&&!this.app.attnDesktopBlocked;
+    this._paintKinds();
     if(!why) return;
     why.hidden=!denied;
     why.textContent=denied?t('settings.notify_denied'):'';
+  }
+
+  _mountKinds(){
+    const box=document.getElementById('attn-kinds'), hint=document.getElementById('attn-kinds-hint');
+    if(hint) hint.textContent=t('settings.attn_kinds_hint');
+    if(!box) return;
+    this._kinds=alarmKindRows(this,box,'attn-kind-',(key,on)=>{
+      const off=this.app.attnKindsOff.filter(k=>k!==key);
+      this.app.attnKindsOff=on?off:[...off,key];
+    });
+  }
+
+  _paintKinds(){
+    if(!this._kinds) return;
+    const off=this.app.attnKindsOff;
+    const silent=!['attn-desktop','attn-sound'].some(id=>document.getElementById(id)?.checked);
+    for(const {key,sw} of this._kinds){ sw.checked=!off.includes(key); sw.disabled=silent }
   }
 
   _mountCmdAlarm(sound){

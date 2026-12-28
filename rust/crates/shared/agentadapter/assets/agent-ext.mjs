@@ -261,28 +261,27 @@ function watchChats(submit, tell) {
   let asked;
   let isReminded = false;
 
-  const giveUp = (rooms) => {
-    for (const room of rooms) {
-      const id = owed.get(room);
-      if (id === undefined) continue;
+  const giveUp = (chats) => {
+    for (const [room, id] of chats) {
+      if (owed.get(room) !== id) continue;
       owed.delete(room);
       tell({ t: "unanswered", room, id });
     }
   };
 
   const remind = () => {
-    const mine = { text: reminderOf(owed), rooms: [...owed.keys()] };
+    const mine = { text: reminderOf(owed), chats: [...owed] };
     asked = mine;
     submit(mine.text, (result) => {
       if (result === "entered" || asked !== mine) return;
       asked = undefined;
-      giveUp(mine.rooms);
+      giveUp(mine.chats);
     });
   };
 
   return {
-    offered: (text) => {
-      for (const { key } of chatsIn(text)) offered.add(key);
+    offered: (list) => {
+      for (const { room, id } of list) offered.add(`${room} ${id}`);
     },
     landed: (text) => {
       for (const { room, id, key } of chatsIn(text)) {
@@ -296,12 +295,12 @@ function watchChats(submit, tell) {
         owed.clear();
         asked = undefined;
       } else if (isReminded) {
-        giveUp(asked.rooms);
+        giveUp(asked.chats);
         asked = undefined;
       }
       isReminded = false;
       if (asked || !owed.size) return;
-      if (stop === "error") giveUp([...owed.keys()]);
+      if (stop === "error") giveUp([...owed]);
       else remind();
     },
   };
@@ -482,8 +481,8 @@ export default function (pi) {
 
   const door = openDoor(pi, () => main);
   const link = openLink({
-    onOffer: ({ id, text, asUser, mid }) => {
-      if (asUser) chats.offered(text);
+    onOffer: ({ id, text, chats: owed = [], mid }) => {
+      chats.offered(owed);
       door.put({ text, mid, settle: (result, reason) => link.tell({ t: "result", id, result, reason }) });
     },
     onLost: door.lost,

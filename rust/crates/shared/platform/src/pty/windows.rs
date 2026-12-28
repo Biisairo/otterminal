@@ -16,6 +16,7 @@ use otter_gocompat::oserr::go_error_string;
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
 use windows_sys::Win32::System::Console::{
     COORD, ClosePseudoConsole, CreatePseudoConsole, HPCON, ResizePseudoConsole,
+    SetConsoleCtrlHandler,
 };
 use windows_sys::Win32::System::Pipes::CreatePipe;
 use windows_sys::Win32::System::Threading::{
@@ -190,6 +191,8 @@ fn start_in_pseudo_console(spec: &ProcSpec, hpc: HPCON) -> io::Result<PROCESS_IN
         Some(utf16z(&spec.dir).ok_or_else(|| einval("작업 디렉터리"))?)
     };
     let env = env_block(&dedup_env(&spec.env, env_key_folded)).map_err(|()| einval("환경 변수"))?;
+    // SAFETY: 처리기를 주지 않는 호출이라 넘기는 포인터가 없다.
+    unsafe { SetConsoleCtrlHandler(None, 0) };
     // SAFETY: 0 으로 채운 PROCESS_INFORMATION 은 유효한 값이다.
     let mut pi: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
     // SAFETY: 모든 포인터는 이 함수가 살아 있는 동안 유효한 버퍼를 가리킨다. si 는 STARTUPINFOEXW 이고

@@ -140,6 +140,8 @@ struct TestSent {
 #[serde(default)]
 struct AlarmKindsReq {
     off: Vec<String>,
+    kind: String,
+    on: bool,
 }
 
 #[derive(Serialize)]
@@ -327,7 +329,12 @@ impl Server {
             Ok(v) => v,
             Err(res) => return res,
         };
-        self.telegram_saved(tg, b, tg.st.set_alarm_kinds_off(&req.off))
+        let res = if req.kind.is_empty() {
+            tg.st.set_alarm_kinds_off(&req.off)
+        } else {
+            tg.st.set_alarm_kind(&req.kind, !req.on)
+        };
+        self.telegram_saved(tg, b, res)
     }
 
     pub(crate) async fn api_telegram_test(&self, _r: &mut Req) -> Response {
@@ -556,6 +563,12 @@ impl telegram::Host for TelegramHost {
         }
     }
 
+    fn alarms_changed(&self) {
+        if let Some(s) = self.0.upgrade() {
+            s.refresh_full_topic("telegram");
+        }
+    }
+
     fn lang(&self) -> telegram::Lang {
         self.0
             .upgrade()
@@ -702,20 +715,7 @@ impl telegram::Host for TelegramHost {
 
     /// 사람 참가자의 채팅 상태를 옮긴다 (ISSUE_TREE_CHAT_SRS FR-TGT-3·7). 데몬 RPC 라 막힐 수 있다.
     fn chat_view(&self) -> Option<telegram::ChatView> {
-        let d = self.0.upgrade()?.deps.chat_daemon.clone()?;
-        if !d.chat_ready() {
-            return None;
-        }
-        let res = d
-            .chat(ChatParams {
-                op: chatwire::OP_STATE.to_owned(),
-                ..ChatParams::default()
-            })
-            .ok()?;
-        if res.error.is_some() {
-            return None;
-        }
-        let st: chatwire::State = otter_gocompat::json::unmarshal(&res.result.0).ok()?;
+        let st = self.chat_state()?;
         let me = &st.me.id;
         let lang = telegram::Host::lang(self);
         let rooms = st.rooms.unwrap_or_default();
@@ -736,53 +736,45 @@ impl telegram::Host for TelegramHost {
         )
     }
 
-    /// 접속자 목록의 개인채팅 단추 — 사람 참가자의 direct 다 (FR-CTU-26).
-    fn chat_direct(&self, participant: &str) -> Result<(), String> {
-        self.chat_op(
+    /// 개인채팅 단추 — 사람 참가자의 direct 다 (FR-CTU-26).
+    fn chat_direct(&self, participant: &str) -> Result<String, String> {
+        let raw = self.chat_call(
             chatwire::OP_DIRECT,
             &chatwire::DirectArgs {
                 participant: participant.to_owned(),
                 purpose: String::new(),
             },
-        )
+        )?;
+        otter_gocompat::json::unmarshal::<chatwire::RoomResult>(&raw.0)
+            .map(|r| r.room.id)
+            .map_err(|e| e.to_string())
     }
 
     /// 접속한 참가자 (FR-CTU-25). 이름은 이 노드를 기준으로 한 표시 이름이다 (FR-CUX-9).
     fn chat_online(&self) -> Option<Vec<telegram::ChatOnline>> {
-        let d = self.0.upgrade()?.deps.chat_daemon.clone()?;
-        if !d.chat_ready() {
-            return None;
-        }
-        let res = d
-            .chat(ChatParams {
-                op: chatwire::OP_ONLINE.to_owned(),
-                ..ChatParams::default()
-            })
-            .ok()?;
-        if res.error.is_some() {
-            return None;
-        }
-        let on: chatwire::Online = otter_gocompat::json::unmarshal(&res.result.0).ok()?;
+        let s = self.0.upgrade()?;
+        let chatwire::State { me, online: on, .. } = self.chat_state()?;
         let nodes = on.nodes.unwrap_or_default();
-        // 표시 이름은 "내 노드인가" 만 본다 — 내 노드 지문 뒤에 `-` 를 붙이면 그 판정의 기준이 된다.
-        let me = nodes
-            .iter()
-            .find(|n| n.self_)
-            .map(|n| format!("{}-", n.fp))
-            .unwrap_or_default();
         Some(
             on.participants
                 .unwrap_or_default()
                 .iter()
                 .filter(|p| p.online)
-                .map(|p| telegram::ChatOnline {
-                    id: p.id.clone(),
-                    name: telegram::display_name(&p.label, &p.id, &me),
-                    node: nodes
-                        .iter()
-                        .find(|n| n.fp == p.node)
-                        .map_or_else(|| p.node.clone(), |n| n.name.clone()),
-                    human: p.kind == CHAT_KIND_USER,
+                .map(|p| {
+                    let act = s.attention().activity(&p.tool).unwrap_or_default();
+                    telegram::ChatOnline {
+                        id: p.id.clone(),
+                        name: telegram::display_name(&p.label, &p.id, &me.id),
+                        node: nodes
+                            .iter()
+                            .find(|n| n.fp == p.node)
+                            .map_or_else(|| p.node.clone(), |n| n.name.clone()),
+                        human: p.kind == CHAT_KIND_USER,
+                        tool: p.tool.clone(),
+                        window: self.location(&p.tool).window,
+                        state: act.state,
+                        failed: act.failed,
+                    }
                 })
                 .collect(),
         )
@@ -790,6 +782,14 @@ impl telegram::Host for TelegramHost {
 }
 
 impl TelegramHost {
+    fn chat_state(&self) -> Option<chatwire::State> {
+        let d = self.0.upgrade()?.deps.chat_daemon.clone()?;
+        if !d.chat_ready() {
+            return None;
+        }
+        read_state(d.as_ref())
+    }
+
     fn chat_op(&self, op: &str, args: &impl serde::Serialize) -> Result<(), String> {
         self.chat_call(op, args).map(|_| ())
     }

@@ -161,16 +161,18 @@ class ChatController extends Controller {
     const me=this._chatMe(),meId=me&&me.id;
     const out=[{t:'row',sec:'chats',id:'act',el:this._chatActEl()},
       {t:'row',sec:'chats',id:'h-rooms',el:domEl('div','chat-sub-h',t('chat.rooms'))}];
-    const groups=chatListGroups(this._chatRooms(),meId,id=>this._chatS().last(id)?.at||0);
+    const on=c.online||{};
+    const nodes=new Set((on.nodes||[]).map(n=>n.fp));
+    const people=(on.participants||[]).filter(p=>nodes.has(p.node));
+    const groups=chatListGroups(this._chatRooms(),meId,id=>this._chatLastAt(id),people);
     this._chatRoomOrder=groups.open.map(r=>r.id).concat(groups.mine.filter(r=>r.kind==='direct').map(r=>r.id));
     if(!groups.open.length) out.push({t:'row',sec:'chats',id:'no-rooms',el:domEl('div','ui-empty chat-none',t('chat.no_rooms'))});
     for(const r of groups.open) out.push({t:'row',sec:'chats',id:'room:'+r.id,el:this._chatRoomRowEl(r,meId)});
     out.push({t:'row',sec:'chats',id:'h-online',el:domEl('div','chat-sub-h',t('chat.online'))});
-    const on=c.online||{};
     if(!(on.nodes||[]).length) out.push({t:'row',sec:'chats',id:'no-online',el:domEl('div','ui-empty chat-none',t('chat.no_online'))});
     for(const n of on.nodes||[]){
       out.push({t:'row',sec:'chats',id:'node:'+n.fp,el:this._chatNodeEl(n)});
-      for(const p of (on.participants||[]).filter(x=>x.node===n.fp)){
+      for(const p of people.filter(x=>x.node===n.fp)){
         out.push({t:'row',sec:'chats',id:'p:'+p.id,el:this._chatPersonEl(p,meId)});
       }
     }
@@ -179,6 +181,8 @@ class ChatController extends Controller {
     for(const r of groups.mine) out.push({t:'row',sec:'chats',id:'mine:'+r.id,el:this._chatRoomRowEl(r,meId,true)});
     return out;
   }
+
+  _chatLastAt(id){ return this._chatS().last(id)?.at||0 }
 
   _chatActEl(){
     const d=domEl('div','chat-act');
@@ -193,19 +197,24 @@ class ChatController extends Controller {
     row.dataset.room=r.id;
     row.title=this.human._chatRowTip(r,meId);
     row.appendChild(UIKit.icon(r.kind==='direct'?'message-square':'hash',{cls:'chat-row-icon'}));
-    const main=domEl('div','chat-row-main'),last=this.human._chatRowLast(r.id);
-    main.appendChild(domEl('span','chat-row-name',chatRoomName(r,meId)));
+    this._chatRowFill(row,chatRoomName(r,meId),r);
+    row.addEventListener('click',e=>{ if(!this.human._chatRoomPick(r.id,e)) this._chatOpenRoom(r.id) });
+    chatRowKeys(row);
+    row.addEventListener('contextmenu',e=>this.human._chatRoomCtx(r.id,e));
+    return row;
+  }
+
+  _chatRowFill(row,name,r){
+    const main=domEl('div','chat-row-main'),last=r&&this.human._chatRowLast(r.id);
+    main.appendChild(domEl('span','chat-row-name',name));
     if(last) main.appendChild(last);
     row.appendChild(main);
+    if(!r) return;
     const n=this._chatS().unread(r.id);
     if(n) row.appendChild(domEl('span','chat-row-n ui-badge',String(n)));
     // CHAT_WINDOW_SRS FR-CW-23 (D-22): 들어간 방의 행에는 `⋯` 가 선다 — 나가기가 여기서도 된다.
     if(r.joined) row.appendChild(UIKit.button({icon:'ellipsis',kind:'ghost',size:'sm',cls:'chat-row-more',
       title:TIP_CHAT_ROOM_MORE,onClick:e=>{e.stopPropagation();const b=e.currentTarget.getBoundingClientRect();this.human._chatRoomMenu(r.id,{x:b.left,y:b.bottom})}}));
-    row.addEventListener('click',e=>{ if(!this.human._chatRoomPick(r.id,e)) this._chatOpenRoom(r.id) });
-    chatRowKeys(row);
-    row.addEventListener('contextmenu',e=>this.human._chatRoomCtx(r.id,e));
-    return row;
   }
 
   _chatNodeEl(n){
@@ -216,14 +225,19 @@ class ChatController extends Controller {
     return d;
   }
 
-  /** FR-PCH-84: 참가자를 누르면 메뉴에서 개인채팅을 연다. 나에게는 걸 수 없다. */
+  /** 참가자의 행이 그 참가자와의 개인채팅이다 (ALARM_CONTINUE_TOGGLE_SRS FR-TCN-61). 나에게는 걸 수 없다. */
   _chatPersonEl(p,meId){
-    const row=domEl('div','chat-row chat-person'+(p.online?'':' off')+(p.kind==='user'?' human':''));
+    const r=p.id===meId?null:chatDirectOf(this._chatRooms(),p.id,id=>this._chatLastAt(id));
+    const row=domEl('div','chat-row chat-person'+(p.online?'':' off')+(p.kind==='user'?' human':'')+(r&&this._chatS().alarmed(r.id)?' attn':''));
     row.title=p.label+' · '+chatShortId(p.id);
-    row.appendChild(domEl('span','chat-row-name',chatName(p.label,p.id,meId)));
-    if(p.kind==='user') row.appendChild(domEl('span','chat-row-sub',t('chat.human')+(p.id===meId?' · '+t('chat.me'):'')));
-    if(p.id!==meId&&p.online){
-      row.addEventListener('click',e=>this._chatPersonMenu(p,{x:e.clientX,y:e.clientY}));
+    this._chatRowFill(row,chatName(p.label,p.id,meId),r);
+    if(p.kind==='user') row.firstChild.after(domEl('span','chat-row-sub',t('chat.human')+(p.id===meId?' · '+t('chat.me'):'')));
+    if(r){
+      row.dataset.room=r.id;
+      row.addEventListener('contextmenu',e=>this.human._chatRoomCtx(r.id,e));
+    }
+    if(p.id!==meId&&(r||p.online)){
+      row.addEventListener('click',()=>r?this._chatOpenRoom(r.id):this._chatDirect(p.id));
       chatRowKeys(row);
     }
     return row;

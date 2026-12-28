@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use otter_shared_activity as activity;
+use otter_shared_agentadapter as agentadapter;
 use otter_shared_toolhub::{ATTN_WORKING_STALE, ActivityState, AgentState, TurnNote, TurnState};
 use otter_shared_toolipc::{ATTN_KIND_ACTIVITY, ATTN_KIND_ATTENTION, ATTN_KIND_CLEAR, AttnEvent};
 
@@ -687,4 +688,75 @@ fn old_state_without_reason_reads_as_signaled() {
         tr.attention_reasons(),
         [("t".to_owned(), "signaled".to_owned())]
     );
+}
+
+fn kinds(fb: &FakeBroker) -> Vec<Option<String>> {
+    fb.sent()
+        .iter()
+        .filter(|p| p.contains(r#""action":"tool_attention""#))
+        .map(|p| {
+            p.split_once(r#""kind":""#)
+                .map(|(_, rest)| rest.split('"').next().unwrap_or_default().to_owned())
+        })
+        .collect()
+}
+
+#[test]
+fn attention_carries_its_kind() {
+    for (reason, want) in [
+        ("done", Some("done")),
+        ("cmd_done:20000", Some("done")),
+        ("turn_failed", Some("error")),
+        ("cmd_failed:10000", Some("error")),
+        ("waiting", Some("waiting")),
+        ("interrupted", None),
+        ("idle", None),
+        ("todo_stalled", None),
+        ("signaled", None),
+        ("text:done", None),
+        ("done:1", None),
+        ("cmd_other:1", None),
+        ("", None),
+    ] {
+        let (tr, fb) = firing(1000);
+        tr.apply_attn(&AttnEvent {
+            kind: ATTN_KIND_ATTENTION.into(),
+            tool: "t".into(),
+            reason: reason.into(),
+            ..AttnEvent::default()
+        });
+        assert_eq!(kinds(&fb), [want.map(str::to_owned)], "{reason}");
+    }
+}
+
+#[test]
+fn waiting_kind_follows_the_waiting_tool() {
+    let mut cases = vec![("Bash", "permission"), ("", "waiting")];
+    for id in agentadapter::ids() {
+        let ask = agentadapter::get(id).unwrap().ask_tool;
+        if !ask.is_empty() {
+            cases.push((ask, "question"));
+        }
+    }
+    assert!(cases.len() > 3, "질문 도구를 찾지 못했다");
+    for (tool, want) in cases {
+        let (tr, fb) = firing(1000);
+        tr.report_turn("t", "working", "", "", true, &TurnNote::default());
+        tr.report_turn("t", "waiting", tool, "", true, &TurnNote::default());
+        assert_eq!(kinds(&fb), [Some(want.to_owned())], "{tool}");
+    }
+}
+
+#[test]
+fn a_running_tool_is_not_a_waiting_tool() {
+    let (tr, fb) = firing(1000);
+    tr.report_turn("t", "working", "Bash", "make", true, &TurnNote::default());
+    tr.apply_attn(&AttnEvent {
+        kind: ATTN_KIND_ATTENTION.into(),
+        tool: "t".into(),
+        reason: "waiting".into(),
+        agent: tr.agent_state_of("t"),
+        ..AttnEvent::default()
+    });
+    assert_eq!(kinds(&fb), [Some("waiting".to_owned())]);
 }

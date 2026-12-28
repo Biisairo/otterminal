@@ -7,7 +7,7 @@ import { basename, join } from 'path';
 import { Page } from '@playwright/test';
 
 import { test, expect, rmTree, enterExplorer, waitForInit } from './fixtures';
-import { TMP, allowAgain, cssPath, denyRead, isWin, realPath } from './osenv';
+import { TMP, allowAgain, cssPath, denyRead, isWin, realPath, readIsDenied } from './osenv';
 
 let BASE = '';
 test.beforeAll(() => { BASE = realPath(mkdtempSync(join(TMP, 'otter-uqf-ex-'))) });
@@ -141,6 +141,7 @@ test.describe('FR-UQF-64 — 사라졌거나 읽을 수 없는 폴더', () => {
     const dir = join(root, 'sub');
     denyRead(dir);
     try {
+      test.skip(!readIsDenied(dir), '이 계정은 읽기 거부를 지나친다');
       await enterExplorer(page, request, root);
       await row(page, dir).click();
       const why = page.locator('.ed-tree .ed-tree-err');

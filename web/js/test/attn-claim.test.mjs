@@ -21,7 +21,7 @@ function claim(ctx, a) {
   return a;
 }
 
-function setup({ desktop = true, blocked = false, permission = 'granted', sound = true, active = true, reply } = {}) {
+function setup({ desktop = true, blocked = false, permission = 'granted', sound = true, active = true, kindsOff = [], reply } = {}) {
   const posts = [];
   const ctx = load([...BASE, 'core/attn-claim.js'], {
     expose: ['AttnClaim'],
@@ -39,6 +39,7 @@ function setup({ desktop = true, blocked = false, permission = 'granted', sound 
   a.attnDesktop = desktop;
   a.attnDesktopBlocked = blocked;
   a.attnSound = sound;
+  a.attnKindsOff = kindsOff;
   const fired = [];
   a._attnDesktopNotify = (reason, toolId) => fired.push(['banner', reason, toolId]);
   a.beep = () => fired.push(['sound']);   // `claim` 이 `attn._attnBeep` 에 둔다
@@ -125,4 +126,23 @@ test('채팅 글 알람: 다른 창이 맡았으면 내지 않고, id 가 없으
   await bare.a._attnAnnounceChat('', () => bare.fired.push(['chat-banner']));
   assert.equal(bare.posts.length, 0);
   assert.deepEqual(bare.fired, [['chat-banner'], ['sound']]);
+});
+
+test('끈 종류는 내지도 청하지도 않는다', async () => {
+  const { a, posts, fired } = setup({ kindsOff: ['done', 'question'] });
+  await a._attnAnnounce('done', 't1', 1, 'done');
+  await a._attnAnnounce('waiting', 't1', 2, 'question');
+  await a._attnAnnounce('done', 't1', undefined, 'done');
+  assert.deepEqual(plain(posts), []);
+  assert.deepEqual(fired, []);
+  await a._attnAnnounce('waiting', 't1', 3, 'permission');
+  assert.equal(posts.length, 1);
+  assert.deepEqual(fired, [['banner', 'waiting', 't1'], ['sound']]);
+});
+
+test('종류가 없는 알람과 채팅 알람은 끈 종류와 무관하게 낸다', async () => {
+  const { a, fired } = setup({ kindsOff: ['done', 'error', 'question', 'permission', 'waiting'] });
+  await a._attnAnnounce('idle', 't1', 1);
+  await a._attnAnnounceChat('m1', () => fired.push(['chat-banner']));
+  assert.deepEqual(fired, [['banner', 'idle', 't1'], ['sound'], ['chat-banner'], ['sound']]);
 });

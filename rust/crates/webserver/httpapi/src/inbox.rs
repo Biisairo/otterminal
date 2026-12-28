@@ -1,8 +1,7 @@
-//! 탭으로 가는 글의 두 큐다 (AGENT_PROMPT_SUBMIT_SRS 묶음 Q·I·C·F).
+//! 탭으로 가는 글의 큐다 (AGENT_PROMPT_SUBMIT_SRS 묶음 Q·I·C·F).
 //!
 //! 연결로 글을 받는 에이전트(`agentadapter::takes_link`)에게 가는 글은 입력창에 넣지 않고 여기에 둔다. 주입한 mod 나 확장의 연결(`otterctl prompt-link`)이
-//! `GET /api/tools/prompt/wait` 로 열어 둔 대기에, 그 탭의 턴이 닫혀 있을 때 건넨다. 다른 에이전트의 메시지는 턴 도중에도 건넨다
-//! (FR-PSM-19). 연결이 없으면
+//! `GET /api/tools/prompt/wait` 로 열어 둔 대기에, 건넨다. 턴이 열려 있으면 도중에 넣을 글로 건넨다 (FR-PSM-19). 연결이 없으면
 //! 남겨 둔다. 메모리에만 둔다 (NFR-PSM-3).
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -39,17 +38,11 @@ pub(crate) enum Delay {
     Unlinked,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Queue {
-    User,
-    Agent,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Offer {
     pub(crate) id: String,
     pub(crate) text: String,
-    pub(crate) as_user: bool,
+    pub(crate) chats: Vec<ChatRef>,
     pub(crate) mid: bool,
     pub(crate) session: String,
 }
@@ -74,7 +67,7 @@ struct Link {
     tx: Option<oneshot::Sender<Option<Offer>>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub(crate) struct ChatRef {
     pub(crate) room: String,
     pub(crate) id: String,
@@ -93,9 +86,10 @@ pub(crate) struct Heard {
     pub(crate) stalled: bool,
 }
 
-struct UserText {
+struct Text {
     text: String,
     chat: Option<ChatRef>,
+    is_message: bool,
     is_reminder: bool,
 }
 
@@ -197,9 +191,9 @@ impl TodoFlight {
 struct Flight {
     todo: Option<TodoFlight>,
     id: String,
-    user: Vec<UserText>,
-    agent: Vec<String>,
+    texts: Vec<Text>,
     unread: Option<Unread>,
+    is_unread_old: bool,
     go_on: bool,
     started: bool,
     mid: bool,
@@ -210,15 +204,35 @@ struct Flight {
 
 impl Flight {
     fn text(&self) -> String {
-        self.user
+        self.texts
             .iter()
-            .map(|u| u.text.clone())
+            .map(|t| t.text.clone())
             .chain(self.todo.iter().map(|t| t.text.clone()))
-            .chain(self.agent.iter().cloned())
             .chain(self.unread.map(Unread::text))
             .chain(self.go_on.then(|| todo::GO_ON.to_owned()))
             .collect::<Vec<_>>()
             .join(BETWEEN)
+    }
+
+    fn chats(&self) -> Vec<ChatRef> {
+        self.texts.iter().filter_map(|t| t.chat.clone()).collect()
+    }
+
+    fn len(&self) -> usize {
+        self.texts.len()
+            + usize::from(self.todo.is_some())
+            + usize::from(self.unread.is_some())
+            + usize::from(self.go_on)
+    }
+
+    fn opens(&self) -> Opened {
+        if self.go_on {
+            Opened::GoOn
+        } else if self.todo.is_none() && self.texts.iter().all(|t| t.is_message) {
+            Opened::Message
+        } else {
+            Opened::Other
+        }
     }
 }
 
@@ -229,12 +243,11 @@ const BETWEEN: &str = "\n\n";
 #[derive(Default)]
 struct Slot {
     by_link: bool,
-    /// 활동 보고로 본 턴이 열려 있다(`working`·`waiting`). 열려 있으면 에이전트의 메시지만 건넨다 (FR-PSM-13·19).
+    /// 활동 보고로 본 턴이 열려 있다(`working`·`waiting`). 열려 있으면 이어서 진행하라는 글은 건네지 않는다 (FR-PSM-13·19).
     turn_open: bool,
     /// 메시지를 건넸고, 깨어난 턴이 아직 `working` 을 보고하지 않았다 (FR-AMW-18).
     woken: bool,
-    queue: VecDeque<String>,
-    user: VecDeque<UserText>,
+    queue: VecDeque<Text>,
     unread: Option<Unread>,
     todo: bool,
     go_on: bool,
@@ -261,15 +274,16 @@ impl Slot {
     }
 
     fn drop_reminder(&mut self) {
-        self.user.retain(|u| !u.is_reminder);
+        self.queue.retain(|t| !t.is_reminder);
     }
 
     fn close_chats(&mut self, failed: bool) -> Vec<ChatRef> {
         let (gone, reminder) = self.owed.turn_ended(failed);
         if let Some(text) = reminder {
-            self.user.push_front(UserText {
+            self.queue.push_front(Text {
                 text,
                 chat: None,
+                is_message: false,
                 is_reminder: true,
             });
         }
@@ -303,18 +317,14 @@ impl Slot {
             && !self.until_end
             && self.flight.is_none()
             && !self.is_halted()
-            && !self.queue.is_empty()
     }
 
     fn is_empty(&self) -> bool {
-        self.queue.is_empty() && self.user.is_empty() && self.unread.is_none() && !self.todo
+        self.queue.is_empty() && self.unread.is_none() && !self.todo
     }
 
     fn left(&self) -> usize {
-        self.user.len()
-            + self.queue.len()
-            + usize::from(self.unread.is_some())
-            + usize::from(self.todo)
+        self.queue.len() + usize::from(self.unread.is_some()) + usize::from(self.todo)
     }
 
     fn deferred(&mut self) -> Vec<Late> {
@@ -323,9 +333,9 @@ impl Slot {
             return Vec::new();
         }
         let told = &mut self.told_rooms;
-        self.user
+        self.queue
             .iter()
-            .filter_map(|u| u.chat.as_ref())
+            .filter_map(|t| t.chat.as_ref())
             .filter(|c| told.insert(c.room.clone()))
             .map(|c| Late {
                 chat: c.clone(),
@@ -338,10 +348,10 @@ impl Slot {
         let Some(f) = self.flight.take() else {
             return;
         };
-        if !f.user.is_empty() {
+        if f.texts.iter().any(|t| t.chat.is_some()) {
             self.told_rooms.clear();
         }
-        self.owed.is_reminded |= self.owed.asked.is_some() && f.user.iter().any(|u| u.is_reminder);
+        self.owed.is_reminded |= self.owed.asked.is_some() && f.texts.iter().any(|t| t.is_reminder);
         if let Some(t) = f.todo {
             t.settle(true);
         }
@@ -376,105 +386,54 @@ impl Slot {
         self.todo = todos.is_some_and(|t| t.untold(tool));
         self.go_on = self.go_on && todos.is_some_and(|t| t.to_go_on(tool).is_some());
         let listening = self.is_linked() && self.link.as_ref().is_some_and(|l| l.tx.is_some());
-        if listening && self.may_enter_turn() {
-            self.hand_mid(tool);
-            return;
-        }
-        if !listening || !self.may_deliver() || (self.is_empty() && !self.go_on) {
+        let mid = self.turn_open;
+        let may_hand = if mid {
+            self.may_enter_turn()
+        } else {
+            self.may_deliver()
+        };
+        if !listening || !may_hand {
             return;
         }
         let todo = self.take_todo(tool, todos);
-        let go_on = self.go_on && todo.is_none() && self.is_empty();
-        if !go_on
-            && todo.is_none()
-            && self.user.is_empty()
-            && self.queue.is_empty()
-            && self.unread.is_none()
-        {
+        let has_text = todo.is_some() || !self.queue.is_empty() || self.unread.is_some();
+        let go_on = self.go_on && !mid && !has_text && !self.todo;
+        if !has_text && !go_on {
             return;
         }
-        let Some(tx) = self.link.as_mut().and_then(|l| l.tx.take()) else {
-            return;
-        };
-        self.offers += 1;
-        let mut f = Flight {
-            todo,
-            id: self.offers.to_string(),
-            user: std::mem::take(&mut self.user).into(),
-            agent: Vec::new(),
-            unread: None,
-            go_on,
-            started: false,
-            mid: false,
-            session: self.session.clone(),
-            is_accepted: false,
-            turns: 0,
-        };
-        self.go_on = false;
-        let from = if f.user.is_empty() && f.todo.is_none() {
-            f.agent = std::mem::take(&mut self.queue).into();
-            f.unread = self.unread.take();
-            Queue::Agent
-        } else {
-            Queue::User
-        };
-        self.pace.open(match from {
-            _ if go_on => Opened::GoOn,
-            Queue::Agent => Opened::Message,
-            Queue::User => Opened::Other,
-        });
-        infof!(
-            None,
-            "[inbox] 건넨다 tool={tool} from={from:?} n={}",
-            f.user.len()
-                + f.agent.len()
-                + usize::from(f.unread.is_some())
-                + usize::from(f.todo.is_some())
-                + usize::from(f.go_on)
-        );
-        let sent = tx.send(Some(Offer {
-            id: f.id.clone(),
-            text: f.text(),
-            as_user: from == Queue::User,
-            mid: false,
-            session: f.session.clone(),
-        }));
-        self.flight = Some(f);
-        self.woken = true;
-        if sent.is_err() {
-            self.link = None;
-            self.put_back();
-        }
-    }
-
-    fn hand_mid(&mut self, tool: &str) {
         let Some(tx) = self.link.as_mut().and_then(|l| l.tx.take()) else {
             return;
         };
         self.offers += 1;
         let f = Flight {
-            todo: None,
+            todo,
             id: self.offers.to_string(),
-            user: Vec::new(),
-            agent: std::mem::take(&mut self.queue).into(),
-            unread: None,
-            go_on: false,
+            texts: std::mem::take(&mut self.queue).into(),
+            unread: self.unread.take(),
+            is_unread_old: false,
+            go_on,
             started: false,
-            mid: true,
+            mid,
             session: self.session.clone(),
             is_accepted: false,
             turns: 0,
         };
+        if !mid {
+            self.go_on = false;
+            self.pace.open(f.opens());
+            self.woken = true;
+        }
         infof!(
             None,
-            "[inbox] 턴 도중에 건넨다 tool={tool} n={}",
-            f.agent.len()
+            "[inbox] 건넨다 tool={tool} mid={mid} chats={} n={}",
+            f.chats().len(),
+            f.len()
         );
         let sent = tx.send(Some(Offer {
             id: f.id.clone(),
             text: f.text(),
-            as_user: false,
-            mid: true,
+            chats: f.chats(),
+            mid,
             session: f.session.clone(),
         }));
         self.flight = Some(f);
@@ -488,22 +447,21 @@ impl Slot {
         let Some(f) = self.flight.take() else {
             return;
         };
-        for u in f.user.into_iter().rev() {
-            self.user.push_front(u);
+        for t in f.texts.into_iter().rev() {
+            self.queue.push_front(t);
         }
-        for m in f.agent.into_iter().rev() {
-            self.queue.push_front(m);
+        if !f.is_unread_old {
+            self.unread = f.unread;
         }
-        if f.mid {
-            return;
-        }
-        self.unread = self.unread.or(f.unread);
-        self.go_on |= f.go_on;
-        self.pace.open(Opened::Other);
         if let Some(t) = f.todo {
             t.settle(false);
             self.todo = true;
         }
+        if f.mid {
+            return;
+        }
+        self.go_on |= f.go_on;
+        self.pace.open(Opened::Other);
         self.woken = false;
     }
 
@@ -575,7 +533,6 @@ impl Slot {
                 self.left()
             );
             self.queue.clear();
-            self.user.clear();
             self.unread = None;
             self.told_rooms.clear();
         }
@@ -603,19 +560,17 @@ impl Inbox {
     }
 
     /// 연결로 글을 받는 에이전트가 도는 탭이면 큐에 넣는다 (FR-PSM-40). `NoTarget` 이면 부르는 쪽이 붙여넣는다.
-    pub(crate) fn enqueue(&self, tool: &str, to: Queue, msg: &str) -> Enqueued {
+    pub(crate) fn enqueue(&self, tool: &str, msg: &str) -> Enqueued {
         let mut g = self.lock();
         let Some(s) = g.1.get_mut(tool).filter(|s| s.by_link) else {
             return Enqueued::NoTarget;
         };
-        match to {
-            Queue::User => s.user.push_back(UserText {
-                text: msg.to_owned(),
-                chat: None,
-                is_reminder: false,
-            }),
-            Queue::Agent => s.queue.push_back(msg.to_owned()),
-        }
+        s.queue.push_back(Text {
+            text: msg.to_owned(),
+            chat: None,
+            is_message: true,
+            is_reminder: false,
+        });
         s.hand(tool, self.todos.as_ref());
         if !s.is_empty() && (!s.is_linked() || s.waits_for_turn()) {
             Enqueued::Held
@@ -655,8 +610,7 @@ impl Inbox {
             .as_ref()
             .is_some_and(|f| shown(&f.text()) == shown(prompt))
         {
-            let chats = s.flight.iter().flat_map(|f| &f.user);
-            let chats: Vec<ChatRef> = chats.filter_map(|u| u.chat.clone()).collect();
+            let chats = s.flight.as_ref().map(Flight::chats).unwrap_or_default();
             s.owed
                 .chats
                 .extend(chats.into_iter().map(|c| (c.room, c.id)));
@@ -701,9 +655,10 @@ impl Inbox {
         let mut g = self.lock();
         let s = g.1.entry(tool.to_owned()).or_default();
         s.by_link = true;
-        s.user.push_back(UserText {
+        s.queue.push_back(Text {
             text: text.to_owned(),
             chat: Some(chat),
+            is_message: false,
             is_reminder: false,
         });
         s.hand(tool, self.todos.as_ref());
@@ -715,6 +670,9 @@ impl Inbox {
         let s = g.1.entry(tool.to_owned()).or_default();
         s.by_link = true;
         s.unread = (total > 0).then_some(Unread { total, called });
+        if let Some(f) = s.flight.as_mut() {
+            f.is_unread_old = true;
+        }
         s.hand(tool, self.todos.as_ref());
     }
 
@@ -825,7 +783,7 @@ impl Inbox {
             return heard;
         }
         if matches!(state, activity::WORKING | activity::WAITING) {
-            // 연결이 열리기 전의 턴도 기억한다 — 열린 턴에는 에이전트의 메시지만 건넨다. 깨어난 턴이 시작됐다.
+            // 연결이 열리기 전의 턴도 기억한다 — 열린 턴에는 도중에 넣을 글로 건넨다. 깨어난 턴이 시작됐다.
             let s = g.1.entry(tool.to_owned()).or_default();
             s.turn_open = true;
             s.ended = false;
@@ -854,7 +812,6 @@ impl Inbox {
                 *s = Slot {
                     by_link: s.by_link,
                     queue: std::mem::take(&mut s.queue),
-                    user: std::mem::take(&mut s.user),
                     unread: s.unread,
                     todo: s.todo,
                     told_rooms: std::mem::take(&mut s.told_rooms),
@@ -947,7 +904,7 @@ mod tests {
         assert_eq!(ib.link_state("a"), (false, 0));
         assert_eq!(kept.try_recv(), Err(oneshot::error::TryRecvError::Empty));
         assert_eq!(ib.link_state("b"), (true, 0));
-        assert_eq!(ib.enqueue("a", Queue::Agent, "m"), Enqueued::NoTarget);
+        assert_eq!(ib.enqueue("a", "m"), Enqueued::NoTarget);
     }
 
     // 모르는 탭의 활동 보고는 그대로 지난다.
@@ -956,6 +913,6 @@ mod tests {
         let ib = Inbox::default();
         let _ = ib.on_activity("t", activity::DONE, &TurnNote::default(), true);
         assert!(!ib.holds("t"));
-        assert_eq!(ib.enqueue("t", Queue::Agent, "m"), Enqueued::NoTarget);
+        assert_eq!(ib.enqueue("t", "m"), Enqueued::NoTarget);
     }
 }

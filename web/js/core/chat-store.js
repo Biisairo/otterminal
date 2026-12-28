@@ -127,13 +127,20 @@ function chatKeepFocus(host,attr,paint){
 
 function chatRoomName(room,meId){ return chatRoomTitle(room,meId).replace(/^#/,'') }
 
-function chatListGroups(rooms,meId,lastAt){
+function chatDirectOf(rooms,pid,lastAt){
+  const list=(Array.isArray(rooms)?rooms:[]).filter(r=>r.kind==='direct'&&r.joined&&(r.people||[]).some(p=>p.id===pid));
+  return list.reduce((a,b)=>a&&lastAt(a.id)>=lastAt(b.id)?a:b,null);
+}
+
+function chatListGroups(rooms,meId,lastAt,people){
   const list=Array.isArray(rooms)?rooms:[];
+  const listed=new Set((people||[]).map(p=>p.id));
+  const isListed=r=>r.kind==='direct'&&(r.people||[]).some(p=>p.id!==meId&&listed.has(p.id));
   const at=r=>lastAt?lastAt(r.id):0;
   const by=(a,b)=>at(b)-at(a)||chatRoomTitle(a,meId).localeCompare(chatRoomTitle(b,meId));
   return {
     open:list.filter(r=>r.kind!=='direct').sort(by),
-    mine:list.filter(r=>r.joined).sort(by),
+    mine:list.filter(r=>r.joined&&!isListed(r)).sort(by),
   };
 }
 

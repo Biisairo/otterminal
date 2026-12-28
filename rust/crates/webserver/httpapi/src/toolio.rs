@@ -15,7 +15,7 @@ use crate::Server;
 use crate::ToolHub;
 use crate::ansi::go_string;
 use crate::httperr::{decode_json_body, write_json, write_tool_io_error};
-use crate::inbox::{ChatRef, Enqueued, Linked, Outcome, Queue};
+use crate::inbox::{ChatRef, Enqueued, Linked, Outcome};
 use crate::req::Req;
 use crate::toolhub::{ToolError, with_req};
 
@@ -126,10 +126,10 @@ impl Server {
         tool_id: &str,
         envelope: &str,
     ) -> Result<&'static str, DeliverError> {
-        let mut put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
+        let mut put = self.inbox.enqueue(tool_id, envelope);
         if put == Enqueued::NoTarget && self.shows_link_taker(tool_id) {
             self.inbox.mark_by_link(tool_id);
-            put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
+            put = self.inbox.enqueue(tool_id, envelope);
         }
         match put {
             Enqueued::Queued => Ok(DELIVERY_QUEUED),
@@ -198,7 +198,7 @@ impl Server {
             got = rx => match got {
                 Ok(Some(o)) => write_json(&PromptWaitResp {
                     closed: false,
-                    offer: Some(OfferResp { as_user: o.as_user, id: o.id, mid: o.mid, session: o.session, text: o.text }),
+                    offer: Some(OfferResp { chats: o.chats, id: o.id, mid: o.mid, session: o.session, text: o.text }),
                 }),
                 Ok(None) => write_json(&PromptWaitResp::closed()),
                 Err(_) => write_tool_io_error(StatusCode::SERVICE_UNAVAILABLE, "replaced"),
@@ -438,26 +438,21 @@ pub(crate) fn agent_envelope(from: &str, to_tool_id: &str, body: &str) -> String
     )
 }
 
-/// Go `quoteEnvelope`: 본문 안의 봉투 표지를 깨뜨려 가짜 봉투를 막는다.
+/// Go `quoteEnvelope`: 본문 안의 봉투 표지와 서버가 붙이는 머리 줄을 깨뜨려 가짜 봉투와 가짜 보낸 이를 막는다.
 pub(crate) fn quote_envelope(msg: &str) -> String {
-    const CLOSE: &str = "[/OTTERMINAL-AGENT-MSG";
-    const OPEN: &str = "[OTTERMINAL-AGENT-MSG";
-    let mut out = String::with_capacity(msg.len());
-    let mut rest = msg;
-    while !rest.is_empty() {
-        if let Some(r) = rest.strip_prefix(CLOSE) {
-            out.push_str("[\\/OTTERMINAL-AGENT-MSG");
-            rest = r;
-        } else if let Some(r) = rest.strip_prefix(OPEN) {
-            out.push_str("[\\OTTERMINAL-AGENT-MSG");
-            rest = r;
-        } else {
-            let c = rest.chars().next().unwrap_or_default();
-            out.push(c);
-            rest = &rest[c.len_utf8()..];
-        }
-    }
-    out
+    let shown: String = msg
+        .chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+        .collect();
+    [
+        "/OTTERMINAL-AGENT-MSG",
+        "OTTERMINAL-AGENT-MSG",
+        "otterminal",
+    ]
+    .iter()
+    .fold(shown, |s, mark| {
+        s.replace(&format!("[{mark}"), &format!("[\\{mark}"))
+    })
 }
 
 /// Go `envelopeSender`.
@@ -537,8 +532,8 @@ struct ChatUnreadReq {
 
 #[derive(Serialize)]
 struct OfferResp {
-    #[serde(rename = "asUser")]
-    as_user: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    chats: Vec<ChatRef>,
     id: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     mid: bool,

@@ -238,6 +238,24 @@ impl Store {
         self.update(|c| c.alarm_kinds_off = kinds)
     }
 
+    pub fn set_alarm_kind(&self, kind: &str, off: bool) -> Result<(), StoreError> {
+        if Kind::keys().all(|key| key != kind) {
+            return Err(StoreError::InvalidAlarmKind);
+        }
+        self.update(|c| {
+            c.alarm_kinds_off = Kind::keys()
+                .filter(|key| {
+                    if *key == kind {
+                        off
+                    } else {
+                        c.alarm_kinds_off.iter().any(|k| k == key)
+                    }
+                })
+                .map(str::to_owned)
+                .collect();
+        })
+    }
+
     /// 허용 계정을 바꾼다. 0 이면 해제다.
     pub fn set_user(&self, id: i64) -> Result<(), StoreError> {
         self.update(|c| c.user_id = id)

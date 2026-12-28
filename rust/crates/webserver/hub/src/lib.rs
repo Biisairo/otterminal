@@ -5,6 +5,7 @@
 //! Go 와 다른 내부 결정: 정지는 `CancellationToken` 이다. 동기 RPC(busy·live 확인)는
 //! `spawn_blocking` 안에서 부른다.
 
+mod alarmkind;
 mod attn;
 mod commands;
 mod focus;

@@ -214,8 +214,8 @@
 | POST | `/api/tools/session` | 에이전트 훅이 그 탭에서 도는 세션을 알린다. 본문은 `{toolId, agent, sessionId}` 이고 응답은 `{ok}` 다. 모르는 에이전트나 형식이 틀린 세션 id 는 적지 않는다. 도구를 알 수 없으면 400 이다 |
 | POST | `/api/tools/session/resume` | 빈 셸이 된 탭에서 마지막 세션을 이어 연다(`otterctl session resume`). 본문은 `{id, force?}` 또는 `{all: true}` 다. `all` 은 끝낸 세션을 빼고 차례로 연다. 응답은 `{results:[{toolId, agent, outcome, reason?, needsForce?}]}` 이다. `outcome` 은 `resumed`·`skipped`·`failed` 이다. 세션이 이미 돌거나(`running-here`·`running-elsewhere`) 셸에서 다른 프로그램이 돌면(`busy`) 강제여도 넣지 않는다. 셸의 상태를 모르면(`unknown`) `needsForce` 를 싣고, `force` 를 줄 때만 넣는다. `id` 와 `all` 을 함께 주거나 둘 다 없거나, `all` 에 `force` 를 주면 400 이다 |
 | GET | `/api/tools/inbox/wait` | 예전 깨움 훅의 자리다. 곧바로 `{ "messages": [] }` 로 답한다. 갱신 전에 뜬 세션의 훅이 되풀이해 묻지 않고 끝나게 한 판만 남긴다 |
-| GET | `/api/tools/prompt/wait?id=&link=` | 주입한 mod 의 연결(`otterctl prompt-link`)이 그 탭에 건넬 글을 **기다린다** (long-poll). 탭의 턴이 닫혀 있을 때 `{ offer: { id, text, asUser } }` 로 답한다. 다른 에이전트의 메시지는 턴이 열려 있어도 `mid: true` 를 붙여 답한다. mod 는 그 글을 도는 도구가 끝난 뒤 같은 턴에 넣는다. 앞 글의 결과가 오기 전에는 다음 글을 건네지 않는다. 다른 `link` 가 오면 앞의 연결은 `{ closed: true }` 로 끝나고 다시 이을 수 없다 |
-| POST | `/api/tools/chat/unread` | 채팅 MCP(`otterctl chat-mcp`)가 그 탭의 읽지 않은 글 수를 보고한다. 본문 `{ id, total, called }`. 서버는 마지막 값 하나만 들고 있다가 탭의 턴이 닫혀 있을 때 에이전트 큐로 건넨다. `total` 이 0 이면 지운다 |
+| GET | `/api/tools/prompt/wait?id=&link=` | 주입한 mod 의 연결(`otterctl prompt-link`)이 그 탭에 건넬 글을 **기다린다** (long-poll). `{ offer: { id, text, chats? } }` 로 답한다. 쌓인 글을 온 순서대로 한 번에 주며, 보낸 이는 글 안의 표시로만 안다. `chats` 는 그 안에 든 사용자의 채팅 글의 `{ room, id }` 목록이다. 탭의 턴이 열려 있으면 `mid: true` 를 붙인다. mod 는 그 글을 도는 도구가 끝난 뒤 같은 턴에 넣는다. 앞 글의 결과가 오기 전에는 다음 글을 건네지 않는다. 다른 `link` 가 오면 앞의 연결은 `{ closed: true }` 로 끝나고 다시 이을 수 없다 |
+| POST | `/api/tools/chat/unread` | 채팅 MCP(`otterctl chat-mcp`)가 그 탭의 읽지 않은 글 수를 보고한다. 본문 `{ id, total, called }`. 서버는 마지막 값 하나만 들고 있다가 다른 글과 같은 길로 건넨다. `total` 이 0 이면 지운다 |
 | POST | `/api/tools/prompt/result` | `{ id, link, offer, result, reason }` — 건넨 글의 제출 결과다. `result` 가 `entered` 이면 글을 지운다. `missed` 는 `mid` 글을 넣기 전에 턴이 끝났다는 뜻이며, 큐의 맨 앞으로 되돌려 그 턴이 끝난 뒤 건넨다. 그 밖이면 큐의 맨 앞으로 되돌려 다음 턴이 끝난 뒤 다시 건넨다. `{ id, link, error }` 는 mod 의 오류를 서버 기록에 남긴다. `{ id, link, unanswered: { room, id } }` 는 그 채팅 글에 답하지 않고 턴이 끝났다는 안내를 방에 답장으로 올린다 |
 | GET | `/api/tools/activity/wait` | 그 상태가 바뀔 때까지 **기다린다** (long-poll). 폴링 루프를 짜지 마세요. 도구가 사라졌다고 확인되면 `gone` 으로 끝난다. 생존을 모르는 동안(`liveUnknown`)은 `gone` 으로 끝내지 않고 계속 기다린다 |
 | POST | `/api/tools/kill` | 도구의 전경 프로세스를 정지시킨다 |
@@ -272,7 +272,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 |---|---|---|
 | GET | `/api/chat` | `{me, online, rooms, helper}`. `me` 는 이 노드의 사람 참가자, `online` 은 온라인 목록(`nodes`·`participants`), `rooms` 는 열린 단체채팅 방과 내 개인채팅(`id`·`kind`·`name`·`purpose`·`creator`·`creatorName`·`members`·`joined`·참가자 목록 `people`)이다. 참가자에는 상태 카드 `card` 와, 같은 자리에 서로 다른 글을 낸 참가자의 `forked` 가 실린다. 채팅 판이 낮은 노드에는 `chatLow` 가 실린다. `helper` 는 이 노드에 사람 명령의 도우미가 있는가다. 온라인 목록이나 방이 바뀌면 `chat_changed` 를 방송한다 |
 | POST | `/api/chat/create` | `{name, purpose}` → `{room}`. 단체채팅 방을 만들고 들어간다. 이름이 비었거나 256바이트를 넘거나 보이지 않는 글자를 담으면 400 `chat_name_invalid`, 목적이 512바이트를 넘거나 보이지 않는 글자를 담으면 400 `chat_purpose_invalid`, 방이 상한에 닿았으면 409 `chat_rooms_full` |
-| POST | `/api/chat/direct` | `{participant, purpose?}` → `{room}`. 개인채팅을 만든다. 상대는 자동으로 들어간다 |
+| POST | `/api/chat/direct` | `{participant, purpose?}` → `{room}`. 개인채팅에 들어간다. 두 참가자 사이의 방은 하나이고, 이미 있으면 그 방이다. 상대는 자동으로 들어간다 |
 | POST | `/api/chat/join` | `{room}` → `{room, count, recent}`. 단체채팅 방에 들어간다. `count` 는 노드가 든 그 방의 글 수, `recent` 는 최근 글 20개다 |
 | POST | `/api/chat/leave` | `{room}` → `{ok}`. 방에서 나간다 |
 | POST | `/api/chat/send` | `{room, text, call?, images?, reply?}` → `{ok, msg}`. 글을 쓴다. `call` 은 부를 상대(참가자 id · `user`)의 배열이다. `images` 는 `/api/chat/image` 로 올린 이미지 id 배열(4개까지)이다. 이미지가 있으면 `text` 는 비어도 된다. `reply` 는 답장할 원글 id 다 — 노드가 그 글을 들고 있어야 하고, 원글을 쓴 참가자가 아직 방에 있으면 그 참가자를 부른다. `msg` 는 보낸 글(진짜 글 id 포함)이며, 같은 글을 모든 화면에 `chat_message` 로 방송한다 |
@@ -307,7 +307,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | PUT | `/api/telegram/silence` | `{minutes}` — PC 브라우저에서 그 탭에 입력한 뒤 알림을 소리 없이 보내는 시간(0~1440분). 범위 밖은 400 `telegram_config_invalid` |
 | PUT | `/api/telegram/topics` | `{topics}` — 채팅 토픽 켜기·끄기(ISSUE_TREE_CHAT_SRS). 켜려면 Telegram 이 켜져 있고 token 과 허용 계정이 있어야 합니다(아니면 409 `telegram_topics_need_bridge`). 켤 때 getMe 로 봇의 1:1 대화방 토픽 모드를 보고, 꺼져 있으면 409 `telegram_topics_mode_off` 입니다. 응답과 `GET /api/telegram` 은 켜져 있을 때만 `chatTopics: true` 를 싣습니다 |
 | PUT | `/api/telegram/alarms` | `{alarms}` — 에이전트 알림 켜기·끄기(CHAT_TELEGRAM_UX_SRS). 끄면 에이전트 알림(완료·권한 요청·질문·입력 대기)만 보내지 않고, 메시지 받기·채팅 토픽·안내 글은 그대로입니다. 전제가 없습니다. 응답과 `GET /api/telegram` 은 꺼져 있을 때만 `alarmsOff: true` 를 싣습니다 |
-| PUT | `/api/telegram/alarm-kinds` | `{off}` — 받지 않을 알림 종류의 목록입니다: `done` · `error` · `question` · `permission` · `waiting`. 빈 목록이면 모두 받습니다. 모르는 종류는 400 `telegram_config_invalid` 입니다. 응답과 `GET /api/telegram` 은 끈 종류가 있을 때만 `alarmKindsOff` 를 싣습니다 |
+| PUT | `/api/telegram/alarm-kinds` | `{off}` — 받지 않을 알림 종류의 목록입니다: `done` · `error` · `question` · `permission` · `waiting`. 빈 목록이면 모두 받습니다. `{kind, on}` 을 보내면 그 종류 하나만 바꾸고 나머지는 그대로 둡니다. 모르는 종류는 400 `telegram_config_invalid` 입니다. 응답과 `GET /api/telegram` 은 끈 종류가 있을 때만 `alarmKindsOff` 를 싣습니다 |
 | POST | `/api/telegram/test` | `{ok: true}` — 허용 계정에 시험 알림을 보냅니다. 준비되지 않았으면 409 `telegram_topics_need_bridge`, token 이 거절되면 400 `telegram_token_invalid`, Telegram 이 글을 받지 않으면 502 `telegram_send_failed`, 닿지 못하면 502 `telegram_unreachable` 입니다 |
 | POST | `/api/telegram/pair` | `{code, expires}` — 6자리 등록 코드(10분, 한 번). 코드는 이 응답에만 있습니다. 새 코드를 만들면 이전 코드는 버립니다. 틀린 코드가 5번 오면 코드를 버립니다. 봇에 `/pair <코드>` 나 `/start <코드>` 를 보내면 보낸 계정이 허용 계정이 됩니다. token 이 없으면 409 `telegram_no_token` |
 | DELETE | `/api/telegram/pair` | 허용 계정을 지우고 살아 있는 등록 코드도 버립니다 |
@@ -340,7 +340,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/todos` | `?id=<탭 uuid 또는 toolId>` 그 에이전트의 할 일 목록. 응답은 `{toolId, items, undelivered, waiting, auto}` 다. 항목은 `id`·`rev`·`title`·`memo`·`state`(`todo`·`doing`·`blocked`·`done`)·`reason`·`assignee`·`result`·`after` 다. 서버가 적는 `since`(지금 상태가 된 시각, Unix ms)와 `spent`(`doing` 으로 있던 시간의 합, ms)도 있다. 모르거나 0 이면 싣지 않는다. `blocked` 가 사용자의 답이 아닌 것을 기다리면 `wait` 가 `other` 다. 사용자를 기다리면(`user`, 기본) 싣지 않는다. `undelivered` 가 참이면 에이전트에게 아직 닿지 않은 변경이 있고, `waiting` 이 까닭을 말한다: `turn`(이번 턴이 끝나면 전한다)·`stopped`(사용자가 멈춰 다음 턴이 끝날 때까지 미룬다)·`unlinked`(에이전트와 연결이 없다). 없으면 빈 글이다. 같은 본문이 바뀔 때마다 채널의 `todo:<toolId>` 토픽으로 온다. `auto` 는 자동 진행이 켜져 있는지다 |
+| GET | `/api/todos` | `?id=<탭 uuid 또는 toolId>` 그 에이전트의 할 일 목록. 응답은 `{toolId, items, undelivered, waiting, auto}` 다. 항목은 `id`·`rev`·`title`·`memo`·`state`(`todo`·`doing`·`blocked`·`done`)·`reason`·`assignee`·`result`·`after` 다. 서버가 적는 `since`(지금 상태가 된 시각, Unix ms)와 `spent`(`doing` 으로 있던 시간의 합, ms)도 있다. 모르거나 0 이면 싣지 않는다. `blocked` 가 사용자의 답이 아닌 것을 기다리면 `wait` 가 `other` 다. 사용자를 기다리면(`user`, 기본) 싣지 않는다. `undelivered` 가 참이면 에이전트에게 아직 닿지 않은 변경이 있고, `waiting` 이 까닭을 말한다: `turn`(쓰던 도구나 이번 턴이 끝나면 전한다)·`stopped`(사용자가 멈춰 다음 턴이 끝날 때까지 미룬다)·`unlinked`(에이전트와 연결이 없다). 없으면 빈 글이다. 같은 본문이 바뀔 때마다 채널의 `todo:<toolId>` 토픽으로 온다. `auto` 는 자동 진행이 켜져 있는지다 |
 | POST | `/api/todos/change` | 항목 하나를 바꾼다. `{id, op, from?}` 에 `op` 마다 값을 더한다: `add`(`title`·`memo`·`after`·`before`), `edit`(`item`·`rev`·`patch`), `move`(`item`·`before`), `remove`(`item`·`rev`). 누가 부르는지 모르면(탭 밖이고 `Origin` 도 없으면) 400 이다. 부른 이가 그 탭의 에이전트가 아니면 변경을 사용자 프롬프트로 전하고, `delivery` 로 `queued`·`held`·`pasted`·`none` 을 답한다. 거절하면 `X-Error-Code` 와 함께 지금 목록을 `todo` 에 싣는다: `stale_item`·`item_not_ready`·`dependency_cycle`(409), `unknown_item`(404), `bad_title`·`reason_required`(400) |
 | POST | `/api/todos/hand-over` | `{from, to}` 한 탭의 목록을 다음 세션의 탭으로 옮긴다. 받는 탭에 이미 항목이 있으면 그 앞에 넣고, 목록을 넘겨받았다는 것과 상태마다의 개수를 그 탭의 에이전트에게 알린다 |
 | POST | `/api/todos/auto` | `{id, on, from?}` 그 에이전트의 자동 진행을 켜고 끈다(기본 켬). 켜져 있으면 claude 의 턴이 정상으로 끝났을 때 할 수 있는 항목이 남았으면 이어서 진행하게 한다. 이어 간 턴에서 목록이 세 번 이어서 그대로면 멈추고 `todo_stalled` 알람을 낸다. 누가 부르는지 모르면 400 이다 |
@@ -516,7 +516,7 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 
 | 이벤트 | 의미 |
 |--------|------|
-| `tool_attention` | 도구가 주의를 요구한다 |
+| `tool_attention` | 도구가 주의를 요구한다. `args.kind` 는 알림의 종류(`done` · `error` · `question` · `permission` · `waiting`)이고, 가를 수 없으면 없다 |
 | `tool_attention_clear` | 주의 상태 해제 |
 | `tool_activity` | 도구의 활동 상태 갱신 |
 | `tool_subagent_activity` | 서브에이전트의 활동 갱신 `{toolId, agentId, agentType, state, tool, detail}` |

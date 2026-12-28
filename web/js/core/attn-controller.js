@@ -79,13 +79,13 @@ class AttnController extends Controller {
    * 시끄러움에 대한 판단은 설정의 두 스위치가 맡는다 (Settings ▸ Notifications) —
    * 우리가 사용자를 대신해 짐작하지 않는다.
    */
-  _onToolAttention({toolId,reason,seq}={}){
+  _onToolAttention({toolId,reason,seq,kind}={}){
     if(!toolId) return;
     this.app.wsSync._restoreNote('attn',toolId);   // FR-RSF-4
     if(!this.app.popout?.watching(toolId)) this.app._attn.set(toolId,{reason});
     this._attnRefresh();
     // FR-ATD-2: 표식은 모든 창에. 배너·소리는 한 컴퓨터에서 한 번 (attn-claim.js).
-    this.claim._attnAnnounce(reason,toolId,seq);
+    this.claim._attnAnnounce(reason,toolId,seq,kind);
   }
 
   /**

@@ -203,6 +203,7 @@ impl Bridge {
         if !c.topics_active() {
             return;
         }
+        let due = self.due_greetings();
         let host = Arc::clone(&self.host);
         let Ok(Some(view)) = tokio::task::spawn_blocking(move || host.chat_view()).await else {
             return;
@@ -221,6 +222,7 @@ impl Bridge {
             .topic_fails
             .retain(|id, _| rooms.iter().any(|r| r.id == *id));
         self.tell_topic_fails(c).await;
+        self.greet(c, &rooms, due).await;
     }
 
     fn topic_failed(&self, r: &ChatRoom, e: &Error) {
@@ -313,7 +315,7 @@ impl Bridge {
     }
 
     /// 토픽이 없어졌다 — 짝을 지우고 다시 만든다 (FR-TGT-11). 방에는 아무 영향이 없다.
-    async fn reopen_topic(&self, c: &Config, r: &ChatRoom, e: &Error) {
+    pub(super) async fn reopen_topic(&self, c: &Config, r: &ChatRoom, e: &Error) {
         infof!(None, "telegram: 토픽이 없어져 다시 만든다: {e}");
         let tx = self.tx();
         if self.forget_topic(&r.id).is_ok() {

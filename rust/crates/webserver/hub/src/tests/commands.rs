@@ -259,8 +259,8 @@ fn attention_payload_carries_increasing_seq() {
         let i = s.find(r#""seq":"#).unwrap() + 6;
         s[i..].split(',').next().unwrap().parse().unwrap()
     };
-    let a = tool_attention_payload("t", "idle");
-    let b = tool_attention_payload("t", "idle");
+    let a = tool_attention_payload("t", "idle", None);
+    let b = tool_attention_payload("t", "idle", None);
     assert!(seq(&b) > seq(&a));
     let s = String::from_utf8(a).unwrap();
     assert!(

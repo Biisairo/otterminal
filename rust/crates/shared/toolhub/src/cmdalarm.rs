@@ -1,11 +1,13 @@
 use otter_shared_termstate::{Mark, MarkState};
 
 const QUIET_MS: i64 = 5_000;
+pub const REASON_CMD_DONE: &str = "cmd_done";
+pub const REASON_CMD_FAILED: &str = "cmd_failed";
 
 pub(crate) fn reason(m: &Mark, min_ms: i64, last_input: i64) -> Option<String> {
     let word = match m.state {
-        MarkState::Done => "cmd_done",
-        MarkState::Failed => "cmd_failed",
+        MarkState::Done => REASON_CMD_DONE,
+        MarkState::Failed => REASON_CMD_FAILED,
         _ => return None,
     };
     let ended = m.ended?;

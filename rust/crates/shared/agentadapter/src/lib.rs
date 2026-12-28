@@ -196,6 +196,10 @@ fn sorted() -> impl Iterator<Item = &'static Adapter> {
     ids().into_iter().filter_map(|id| get(id).ok())
 }
 
+pub fn is_ask_tool(tool: &str) -> bool {
+    !tool.is_empty() && REGISTRY.iter().any(|a| a.ask_tool == tool)
+}
+
 /// statusLine 사용량을 보고하는 에이전트의 id (FR-ASV-20). 여럿이면 id 순으로 첫째다.
 pub fn status_line_reporter() -> Option<&'static str> {
     sorted().find(|a| a.status_line_reporter).map(|a| a.id)

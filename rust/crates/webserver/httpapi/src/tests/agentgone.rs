@@ -12,7 +12,7 @@ use super::state_topics::{drain, sub};
 use super::support::*;
 use crate::Server;
 use crate::agent_gone::Presence;
-use crate::inbox::{Linked, Queue};
+use crate::inbox::Linked;
 use crate::todos_api::EXIT_CHECK_EVERY;
 
 const S1: &str = "11111111-1111-4111-8111-111111111111";
@@ -91,7 +91,7 @@ impl Tabs {
         self.began("p1").await;
         self.report("working").await;
         self.add("p1").await;
-        self.env.srv.inbox.enqueue("p1", Queue::Agent, "글");
+        self.env.srv.inbox.enqueue("p1", "글");
     }
 
     fn left(&self) -> (bool, usize) {

@@ -85,7 +85,7 @@ fn hold() -> (u16, Vec<u8>) {
 fn offer() -> (u16, Vec<u8>) {
     (
         200,
-        json!({"offer": {"id": "o1", "text": "하나\n둘", "asUser": true}})
+        json!({"offer": {"id": "o1", "text": "하나\n둘", "chats": [{"room": "r1", "id": "m1"}]}})
             .to_string()
             .into_bytes(),
     )
@@ -129,7 +129,9 @@ fn relays_offer_and_posts_result() {
     until("글을 넘기지 않았다", || !l.out.lines().is_empty());
     assert_eq!(
         l.out.lines(),
-        [json!({"t": "offer", "id": "o1", "text": "하나\n둘", "asUser": true})]
+        [
+            json!({"t": "offer", "id": "o1", "text": "하나\n둘", "chats": [{"room": "r1", "id": "m1"}]})
+        ]
     );
     until("대기를 다시 열지 않았다", || {
         waits(&l.srv).len() == 2
@@ -161,7 +163,7 @@ fn relays_a_mid_turn_offer_and_its_missed_result() {
         if n == 0 {
             (
                 200,
-                br#"{"offer":{"id":"o1","text":"a","asUser":false,"mid":true}}"#.to_vec(),
+                br#"{"offer":{"id":"o1","text":"a","mid":true}}"#.to_vec(),
             )
         } else {
             hold()

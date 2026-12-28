@@ -5,7 +5,7 @@ use tokio::task::JoinHandle;
 
 use super::attnenv::*;
 use super::support::*;
-use crate::inbox::{ChatRef, Queue};
+use crate::inbox::ChatRef;
 use otter_shared_toolhub::TurnNote;
 
 const WAIT: &str = "/api/tools/prompt/wait";
@@ -103,23 +103,21 @@ async fn message_waits_for_the_first_turn() {
 }
 
 #[tokio::test]
-async fn messages_go_at_once_and_the_rest_after_the_turn() {
+async fn every_text_goes_to_the_queue_at_once() {
     let env = env();
     let w = started(&env).await;
     prompt(&env, "s1", "둘째 말").await;
-    env.srv.inbox.enqueue("p1", Queue::User, "사용자");
-    assert!(pending(&w).await, "턴 도중에 사용자 글을 넣었다");
-    assert_eq!(send(&env, "하나").await, "queued");
+    env.srv.inbox.enqueue("p1", "사용자");
     let first = w.await.unwrap();
-    assert!(text(&first).contains("하나") && !text(&first).contains("사용자"));
+    assert_eq!(text(&first), "사용자");
     let w = open(&env).await;
     result(&env, &first, "queued").await;
+    assert_eq!(send(&env, "하나").await, "queued");
     done(&env, "s1").await;
     assert!(pending(&w).await, "앞 글이 들어가기 전에 다음 글을 넣었다");
     prompt(&env, "s1", text(&first)).await;
-    assert!(pending(&w).await);
     done(&env, "s1").await;
-    assert_eq!(text(&w.await.unwrap()), "사용자");
+    assert!(text(&w.await.unwrap()).contains("하나"));
 }
 
 #[tokio::test]

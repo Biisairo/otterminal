@@ -27,11 +27,18 @@ const RESULT_DROPPED: &str = "dropped";
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
+struct ChatRef {
+    room: String,
+    id: String,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default)]
 struct Offer {
     id: String,
     text: String,
-    #[serde(rename = "asUser")]
-    as_user: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    chats: Vec<ChatRef>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     mid: bool,
     #[serde(skip_serializing)]

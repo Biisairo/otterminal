@@ -1,6 +1,7 @@
 import type { AgentInfo, Child, EngineInterface, Register, Timer, TurnCompleteReason } from 'claude-code'
 
-type Offer = { t: 'offer'; id: string; text: string; asUser?: boolean; mid?: boolean }
+type ChatRef = { room: string; id: string }
+type Offer = { t: 'offer'; id: string; text: string; chats?: ChatRef[]; mid?: boolean }
 type FromLink = Offer | { t: 'closed' }
 
 const RESTART_FIRST_MS = 100
@@ -122,40 +123,44 @@ const reminderOf = (owed: ReadonlyMap<string, string>) =>
 const chatWatch = ($: EngineInterface, send: (message: object) => Promise<void>) => {
   const offered = new Set<string>()
   const owed = new Map<string, string>()
-  let asked: { text: string; rooms: string[] } | undefined
+  let asked: { text: string; chats: [string, string][] } | undefined
   let isReminded = false
 
-  const giveUp = (rooms: string[]) => {
-    for (const room of rooms) {
-      const id = owed.get(room)
-      if (id === undefined) continue
+  const owe = (text: string) => {
+    for (const { room, id, key } of chatsIn(text)) {
+      if (offered.delete(key)) owed.set(room, id)
+    }
+  }
+
+  const giveUp = (chats: [string, string][]) => {
+    for (const [room, id] of chats) {
+      if (owed.get(room) !== id) continue
       owed.delete(room)
       void send({ t: 'unanswered', room, id })
     }
   }
 
   const remind = () => {
-    const mine = { text: reminderOf(owed), rooms: [...owed.keys()] }
+    const mine = { text: reminderOf(owed), chats: [...owed] }
     asked = mine
     void $.prompt
-      .submit({ text: mine.text })
+      .submit({ text: mine.text, asUser: true })
       .then(done => done.drop === undefined)
       .catch(() => false)
       .then(isEntered => {
         if (isEntered || asked !== mine) return
         asked = undefined
-        giveUp(mine.rooms)
+        giveUp(mine.chats)
       })
   }
 
   return {
-    offered: (text: string) => {
-      for (const { key } of chatsIn(text)) offered.add(key)
+    offered: (chats: ChatRef[]) => {
+      for (const { room, id } of chats) offered.add(`${room} ${id}`)
     },
+    entered: owe,
     started: (text: string) => {
-      for (const { room, id, key } of chatsIn(text)) {
-        if (offered.delete(key)) owed.set(room, id)
-      }
+      owe(text)
       isReminded = asked !== undefined && text.includes(asked.text)
     },
     sent: (room: unknown) => {
@@ -168,12 +173,12 @@ const chatWatch = ($: EngineInterface, send: (message: object) => Promise<void>)
         return
       }
       if (isReminded && asked !== undefined) {
-        giveUp(asked.rooms)
+        giveUp(asked.chats)
         asked = undefined
       }
       if (asked !== undefined || owed.size === 0) return
       if (reason === 'answer') remind()
-      else giveUp([...owed.keys()])
+      else giveUp([...owed])
     },
   }
 }
@@ -273,12 +278,13 @@ export const register: Register = on => {
       await $.process.send({ token, text: `${JSON.stringify(message)}\n` }).catch(() => undefined)
     }
 
-    const submit = async ({ id, text, asUser, mid }: Offer) => {
-      if (asUser) chats?.offered(text)
-      const outcome = await $.prompt.submit(asUser ? { text, asUser: true } : mid ? { text, wait: false } : { text }).then(
+    const submit = async ({ id, text, chats: owed = [], mid }: Offer) => {
+      chats?.offered(owed)
+      const outcome = await $.prompt.submit({ text, asUser: true, ...(mid && { wait: false }) }).then(
         done => (done.drop === undefined ? { result: 'entered' } : { result: 'dropped', reason: done.drop }),
         error => ({ result: 'dropped', reason: String(error) }),
       )
+      if (mid && outcome.result === 'entered') chats?.entered(text)
 
       await send({ t: 'result', id, ...outcome })
     }

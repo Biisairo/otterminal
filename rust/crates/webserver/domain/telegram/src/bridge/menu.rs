@@ -1,8 +1,10 @@
-//! 일반 대화의 메뉴 (CHAT_TELEGRAM_UX_SRS 묶음 T). 안내 글에 붙은 `방 만들기`·`접속자` 단추, 방 이름·목적 묻기,
-//! 접속자 목록의 개인채팅 단추다. 채팅 토픽이 켜져 있을 때만 있다 (FR-CTU-20). 허용 계정 판정은 부르는 쪽이 한다.
+//! 일반 대화의 메뉴 (CHAT_TELEGRAM_UX_SRS 묶음 T). 안내 글에 붙은 `방 만들기`·`접속자`·`알림 종류` 단추, 방 이름·목적 묻기,
+//! 접속자 목록의 개인채팅 단추다. `알림 종류` 밖은 채팅 토픽이 켜져 있을 때만 있다 (FR-CTU-20 · FR-TCN-20). 허용 계정 판정은 부르는 쪽이 한다.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
+use otter_shared_activity as activity;
 use otter_shared_chatwire as chatwire;
 use otter_shared_otterlog::infof;
 use otter_shared_termtext as termtext;
@@ -10,9 +12,10 @@ use serde_json::{Value, json};
 use time::{Duration as TimeDuration, OffsetDateTime};
 
 use super::Bridge;
+use super::kinds::kinds_key;
 use crate::client::{CallbackQuery, Message};
 use crate::config::Config;
-use crate::render::esc;
+use crate::render::{PLACE_SEP, esc};
 use crate::texts::{Lang, Texts};
 
 pub(crate) const SKIP_DATA: &str = "menu:skip";
@@ -31,6 +34,10 @@ pub struct ChatOnline {
     pub name: String,
     pub node: String,
     pub human: bool,
+    pub tool: String,
+    pub window: String,
+    pub state: String,
+    pub failed: bool,
 }
 
 enum Step {
@@ -42,7 +49,7 @@ enum Step {
 #[derive(Default)]
 pub(crate) struct Menu {
     pending: Option<(Step, OffsetDateTime)>,
-    who: Vec<String>,
+    who: Vec<ChatOnline>,
     generation: u32,
 }
 
@@ -51,6 +58,10 @@ impl Menu {
     fn take_live(&mut self, now: OffsetDateTime) -> Option<Step> {
         let (step, at) = self.pending.take()?;
         (now - at <= MENU_PENDING_TTL).then_some(step)
+    }
+
+    pub(super) fn stop_input(&mut self) {
+        self.pending = None;
     }
 
     #[cfg(test)]
@@ -65,10 +76,11 @@ impl Menu {
 pub(crate) fn menu_keyboard(tx: &Texts) -> Value {
     json!({"inline_keyboard": [[
         {"text": tx.menu_create, "callback_data": CREATE_DATA},
-        {"text": tx.menu_who, "callback_data": WHO_DATA}]]})
+        {"text": tx.menu_who, "callback_data": WHO_DATA}], [kinds_key(tx)]]})
 }
 
-/// 접속자 목록의 차례: 내 노드 먼저, 다른 노드는 이름 차례, 노드 안에서는 사람 먼저·이름 차례다 (FR-CUX-12 와 같다).
+/// 접속자 목록의 차례: 내 노드의 에이전트, 내 노드의 사람, 다른 노드(이름 차례)다. 다른 노드 안에서는 사람 먼저·이름
+/// 차례다 (FR-TCN-10). 내 노드의 에이전트는 이름이 겹치면 창 이름을 붙인다 (FR-TCN-11).
 fn who_order(list: Vec<ChatOnline>, me: &str) -> Vec<ChatOnline> {
     let my_node = list
         .iter()
@@ -76,11 +88,27 @@ fn who_order(list: Vec<ChatOnline>, me: &str) -> Vec<ChatOnline> {
         .map(|p| p.node.clone())
         .unwrap_or_default();
     let mut people: Vec<ChatOnline> = list.into_iter().filter(|p| p.id != me).collect();
+    let is_mine = |p: &ChatOnline| p.node == my_node && !p.human;
+    let mut names: HashMap<String, usize> = HashMap::new();
+    for p in people.iter().filter(|p| is_mine(p)) {
+        *names.entry(p.name.clone()).or_default() += 1;
+    }
+    for p in people.iter_mut().filter(|p| is_mine(p)) {
+        if names[&p.name] > 1 && !p.window.is_empty() {
+            p.name = format!("{}{PLACE_SEP}{}", p.window, p.name);
+        }
+    }
     people.sort_by(|a, b| {
         (a.node != my_node)
             .cmp(&(b.node != my_node))
             .then_with(|| a.node.cmp(&b.node))
-            .then_with(|| b.human.cmp(&a.human))
+            .then_with(|| {
+                if a.node == my_node {
+                    a.human.cmp(&b.human)
+                } else {
+                    b.human.cmp(&a.human)
+                }
+            })
             .then_with(|| a.name.cmp(&b.name))
     });
     people
@@ -112,10 +140,30 @@ fn skip_keyboard(tx: &Texts) -> Value {
     json!({"inline_keyboard": [[{"text": tx.skip, "callback_data": SKIP_DATA}]]})
 }
 
-fn pressed(text: &str, label: fn(&Texts) -> &'static str) -> bool {
+pub(super) fn pressed(text: &str, label: fn(&Texts) -> &'static str) -> bool {
     [Lang::Ko, Lang::En]
         .iter()
         .any(|l| label(l.texts()) == text)
+}
+
+fn state_word(p: &ChatOnline, tx: &Texts) -> Option<&'static str> {
+    if p.failed {
+        return Some(tx.state_failed);
+    }
+    match p.state.as_str() {
+        activity::WORKING => Some(tx.state_working),
+        activity::WAITING => Some(tx.state_waiting),
+        activity::DONE => Some(tx.state_done),
+        activity::IDLE => Some(tx.state_idle),
+        _ => None,
+    }
+}
+
+fn with_state(text: String, p: &ChatOnline, tx: &Texts) -> String {
+    match state_word(p, tx) {
+        Some(state) => format!("{text} · {state}"),
+        None => text,
+    }
 }
 
 fn who_text(people: &[ChatOnline], tx: &Texts) -> String {
@@ -127,7 +175,8 @@ fn who_text(people: &[ChatOnline], tx: &Texts) -> String {
             node = Some(p.node.as_str());
         }
         let kind = if p.human { tx.human } else { tx.agent };
-        out.push_str(&format!("\n• {} · {kind}", esc(&p.name)));
+        let row = format!("\n• {} · {kind}", esc(&p.name));
+        out.push_str(&with_state(row, p, tx));
     }
     out
 }
@@ -226,21 +275,12 @@ impl Bridge {
                     None
                 }
             });
-        let Some(id) = target else {
+        let Some(peer) = target else {
             self.answer(c, &q.id, self.tx().who_stale).await;
             return true;
         };
-        let host = Arc::clone(&self.host);
-        let res = tokio::task::spawn_blocking(move || host.chat_direct(&id)).await;
-        let text = match res {
-            Ok(Ok(())) => {
-                self.on_chat_changed();
-                self.tx().direct_opened
-            }
-            Ok(Err(e)) => {
-                infof!(None, "telegram: 개인채팅을 열지 못했다: {e}");
-                self.tx().direct_failed
-            }
+        let text = match self.open_direct(&peer).await {
+            Ok(()) => self.tx().direct_opened,
             Err(_) => self.tx().direct_failed,
         };
         self.answer(c, &q.id, text).await;
@@ -254,7 +294,7 @@ impl Bridge {
     }
 
     async fn who(&self, c: &Config) {
-        self.lock().menu.pending = None;
+        self.lock().menu.stop_input();
         let host = Arc::clone(&self.host);
         let read =
             tokio::task::spawn_blocking(move || (host.chat_online(), host.chat_view())).await;
@@ -274,14 +314,14 @@ impl Bridge {
         let generation = {
             let mut st = self.lock();
             st.menu.generation = st.menu.generation.wrapping_add(1);
-            st.menu.who = shown.iter().map(|p| p.id.clone()).collect();
+            st.menu.who = shown.iter().map(|p| (*p).clone()).collect();
             st.menu.generation
         };
         let rows: Vec<Value> = shown
             .iter()
             .enumerate()
             .map(|(i, p)| {
-                json!([{"text": p.name,
+                json!([{"text": with_state(p.name.clone(), p, self.tx()),
                     "callback_data": format!("{DIRECT_PREFIX}{generation}:{i}")}])
             })
             .collect();

@@ -1030,7 +1030,7 @@ async fn telegram_host_create_and_direct() {
     let d = Arc::new(FakeChat {
         ready: true,
         res: ChatResult {
-            result: RawMessage(br#"{"ok":true}"#.to_vec()),
+            result: RawMessage(br#"{"ok":true,"room":{"id":"d9"}}"#.to_vec()),
             ..Default::default()
         },
         ..Default::default()
@@ -1038,7 +1038,7 @@ async fn telegram_host_create_and_direct() {
     let (srv, rec, _d) = tg_chat_server(d.clone());
     let host = TelegramHost(Arc::downgrade(&srv));
     assert_eq!(host.chat_create("배포", "점검"), Ok(()));
-    assert_eq!(host.chat_direct("fpB-a7"), Ok(()));
+    assert_eq!(host.chat_direct("fpB-a7"), Ok("d9".to_string()));
     let got: Vec<(String, String)> = d
         .got
         .lock()
@@ -1062,13 +1062,71 @@ async fn telegram_host_create_and_direct() {
     assert_eq!(rec.chat.load(Ordering::SeqCst), 2);
 }
 
-const ONLINE: &str = r#"{"nodes":[{"fp":"fpA","name":"mac","online":true,"self":true},
+const ONLINE_STATE: &str = r#"{"me":{"id":"fpAfull-u1"},"rooms":[],"online":
+ {"nodes":[{"fp":"fpA","name":"mac","online":true,"self":true}],
+  "participants":[
+   {"id":"fpAfull-a1","label":"mac/작업탭","kind":"agent","node":"fpA","online":true,"tool":"p1"},
+   {"id":"fpAfull-a2","label":"mac/옛","kind":"agent","node":"fpA","online":true}]}}"#;
+
+#[tokio::test]
+async fn telegram_host_online_carries_tool_window_and_state() {
+    let d = Arc::new(FakeChat {
+        ready: true,
+        res: ChatResult {
+            result: RawMessage(ONLINE_STATE.as_bytes().to_vec()),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let tr = AttnTracker::new(CommandHub::new() as Arc<dyn CommandBroker>, 0);
+    let srv = Server::new(
+        Config::default(),
+        Deps {
+            chat_daemon: Some(d as Arc<dyn ChatDaemon>),
+            attn_tracker: Some(tr.clone()),
+            work_index: Some(Arc::new(EntryIndex)),
+            ..Deps::default()
+        },
+    );
+    let host = TelegramHost(Arc::downgrade(&srv));
+    let first = || host.chat_online().unwrap().remove(0);
+    let old = || host.chat_online().unwrap().remove(1);
+    assert_eq!(first().tool, "p1");
+    assert_eq!(first().name, "작업탭");
+    assert_eq!(first().window, "작업창");
+    assert_eq!((first().state.as_str(), first().failed), ("", false));
+    tr.set_activity("p1", "working", "", "");
+    assert_eq!((first().state.as_str(), first().failed), ("working", false));
+    tr.report_turn(
+        "p1",
+        "done",
+        "",
+        "",
+        true,
+        &otter_shared_toolhub::TurnNote {
+            failed: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!((first().state.as_str(), first().failed), ("done", true));
+    assert_eq!(
+        old(),
+        telegram::ChatOnline {
+            id: "fpAfull-a2".into(),
+            name: "옛".into(),
+            node: "mac".into(),
+            ..Default::default()
+        }
+    );
+}
+
+const ONLINE: &str = r#"{"me":{"id":"fpA-u1"},"online":{"nodes":[{"fp":"fpA","name":"mac","online":true,"self":true},
   {"fp":"fpB","name":"office","online":true,"self":false}],
  "participants":[
   {"id":"fpA-u1","label":"mac/나","kind":"user","node":"fpA","online":true},
   {"id":"fpB-a7","label":"office/빌드","kind":"agent","node":"fpB","online":true},
   {"id":"fpB-a8","label":"office/쉼","kind":"agent","node":"fpB","online":false},
-  {"id":"fpC-u9","label":"lab/User","kind":"user","node":"fpC","online":true}]}"#;
+  {"id":"fpC-u9","label":"lab/User","kind":"user","node":"fpC","online":true}]}}"#;
 
 /// CHAT_TELEGRAM_UX_SRS FR-CTU-25: 접속자는 online 연산에서 접속한 참가자만 옮긴다. 이름은 표시 이름(FR-CUX-9),
 /// 노드는 노드 이름(모르면 지문), 사람인지는 종류로 정한다.
@@ -1089,6 +1147,7 @@ async fn telegram_host_reads_online() {
         name: name.into(),
         node: node.into(),
         human,
+        ..Default::default()
     };
     assert_eq!(
         host.chat_online(),
@@ -1098,7 +1157,7 @@ async fn telegram_host_reads_online() {
             o("fpC-u9", "lab › User", "fpC", true),
         ])
     );
-    assert_eq!(d.got.lock().unwrap()[0].op, chatwire::OP_ONLINE);
+    assert_eq!(d.got.lock().unwrap()[0].op, chatwire::OP_STATE);
     let srv = Server::new(Config::default(), Deps::default());
     assert_eq!(TelegramHost(Arc::downgrade(&srv)).chat_online(), None);
 }
@@ -1206,6 +1265,43 @@ async fn telegram_api_alarm_kinds() {
     let r = tg_do(&e, "PUT", path, r#"{"off":[]}"#).await;
     assert_eq!(r.status, 200);
     assert!(!r.body.contains("alarmKindsOff"), "{}", r.body);
+}
+
+#[tokio::test]
+async fn telegram_api_one_alarm_kind() {
+    let (base, _, _t) = tg_fake_api().await;
+    let e = tg_api_server(&base);
+    let path = "/api/telegram/alarm-kinds";
+    let kinds = || {
+        let c = e.srv.tg.as_ref().unwrap().st.config();
+        c.alarm_kinds_off
+    };
+    tg_do(&e, "PUT", path, r#"{"off":["waiting"]}"#).await;
+    let r = tg_do(&e, "PUT", path, r#"{"kind":"done","on":false}"#).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(kinds(), ["done", "waiting"]);
+    let r = tg_do(&e, "PUT", path, r#"{"kind":"waiting","on":true}"#).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(kinds(), ["done"]);
+    let r = tg_do(&e, "PUT", path, r#"{"kind":"nope","on":false}"#).await;
+    want_err(&r, 400, "telegram_config_invalid");
+    assert_eq!(kinds(), ["done"]);
+}
+
+#[tokio::test]
+async fn telegram_alarm_change_refreshes_open_settings() {
+    let (base, _, _t) = tg_fake_api().await;
+    let e = tg_api_server(&base);
+    let seen = super::full_topics::tap(&e.srv, "telegram").await;
+    super::full_topics::heard(&seen, 1).await;
+    let st = e.srv.tg.as_ref().unwrap().st.clone();
+    st.set_alarm_kind("done", true).unwrap();
+    TelegramHost(Arc::downgrade(&e.srv)).alarms_changed();
+    let got = super::full_topics::heard(&seen, 1).await;
+    assert!(
+        format!("{got:?}").contains("alarmKindsOff"),
+        "설정 화면으로 가는 값이 바뀌지 않았다"
+    );
 }
 
 #[tokio::test]

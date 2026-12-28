@@ -199,3 +199,37 @@ fn alarm_kinds_off_round_trip() {
     let raw = std::fs::read_to_string(&p).unwrap();
     assert!(!raw.contains("alarmKindsOff"), "{raw}");
 }
+
+#[test]
+fn one_alarm_kind_keeps_the_others() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("telegram.json");
+    let s = Store::open(&p);
+    s.set_alarm_kinds_off(&["waiting".into()]).unwrap();
+    s.set_alarm_kind("done", true).unwrap();
+    s.set_alarm_kind("done", true).unwrap();
+    assert_eq!(
+        Store::open(&p).config().alarm_kinds_off,
+        ["done", "waiting"]
+    );
+    s.set_alarm_kind("waiting", false).unwrap();
+    assert_eq!(s.config().alarm_kinds_off, ["done"]);
+    assert_eq!(
+        s.set_alarm_kind("other", true),
+        Err(StoreError::InvalidAlarmKind)
+    );
+    assert_eq!(s.config().alarm_kinds_off, ["done"]);
+}
+
+#[test]
+fn alarm_kinds_changed_at_once_all_stay() {
+    let d = tempfile::tempdir().unwrap();
+    let s = Store::open(d.path().join("telegram.json"));
+    std::thread::scope(|t| {
+        for key in Kind::keys() {
+            let s = &s;
+            t.spawn(move || s.set_alarm_kind(key, true).unwrap());
+        }
+    });
+    assert_eq!(s.config().alarm_kinds_off.len(), Kind::keys().count());
+}

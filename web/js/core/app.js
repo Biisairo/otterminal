@@ -335,6 +335,8 @@ class App {
   set attnDesktop(v){PrefStore.local.setBool(STORE_KEYS.attnDesktop,v)}
   get attnDetail(){return PrefStore.local.bool(STORE_KEYS.attnDetail,true)}
   set attnDetail(v){PrefStore.local.setBool(STORE_KEYS.attnDetail,v)}
+  get attnKindsOff(){const v=PrefStore.local.json(STORE_KEYS.attnKindsOff,[]);return Array.isArray(v)?v:[]}
+  set attnKindsOff(v){PrefStore.local.setJson(STORE_KEYS.attnKindsOff,v)}
   /**
    * 알림음 (`TLS-1`, PRODUCTION_ROADMAP §M5).
    *

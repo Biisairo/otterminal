@@ -650,6 +650,7 @@ test('TC-UIP-14: 칠해진 덩어리 안의 줄이면 툴바가 뜨고 덩어리
     return i >= 10 && i < last && i % 2 === 0 ? ['CHANGED ' + i] : [l];
   });
   writeFileSync(join(repo, 'f.txt'), now.join('\n') + '\n');
+  await expect(row(page, 'working', 'f.txt').locator('.git-file-st')).toHaveText('M', { timeout: 10000 });
   await openDiff(page, 'working', 'f.txt');
   const painted = await page.evaluate(() => {
     const p = edT.diffPanel();

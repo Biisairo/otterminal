@@ -48,17 +48,20 @@ static ATTN_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Serialize)]
 struct ToolAttention<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<&'a str>,
     reason: &'a str,
     seq: u64,
     #[serde(rename = "toolId")]
     tool_id: &'a str,
 }
 
-pub(crate) fn tool_attention_payload(tool_id: &str, reason: &str) -> Vec<u8> {
+pub(crate) fn tool_attention_payload(tool_id: &str, reason: &str, kind: Option<&str>) -> Vec<u8> {
     let seq = ATTN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     payload(
         "tool_attention",
         Some(&ToolAttention {
+            kind,
             reason,
             seq,
             tool_id,

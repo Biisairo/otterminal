@@ -78,7 +78,7 @@ Object.assign(ChatWindow.prototype,{
   },
 
   _chatRowsNow(){
-    for(const row of document.querySelectorAll('#chat-list .chat-room')){
+    for(const row of document.querySelectorAll('#chat-list .chat-row[data-room]')){
       const now=this.app.chat._chatShown(row.dataset.room);
       row.classList.toggle('now',now);
       if(now) row.setAttribute('aria-current','true');

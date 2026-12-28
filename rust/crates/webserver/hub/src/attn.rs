@@ -15,6 +15,7 @@ use otter_shared_toolhub::{
 };
 use otter_shared_toolipc::{ATTN_KIND_ACTIVITY, ATTN_KIND_ATTENTION, ATTN_KIND_CLEAR, AttnEvent};
 
+use crate::alarmkind::alarm_kind;
 use crate::payloads::{
     tool_activity_payload, tool_attention_clear_payload, tool_attention_payload,
 };
@@ -171,7 +172,9 @@ impl AttnTracker {
 
     fn on_attention(&self, ps: &PaneState, reason: &str) {
         reason.clone_into(&mut lock(&ps.attention_reason));
-        self.hub.broadcast(&tool_attention_payload(&ps.id, reason));
+        let kind = alarm_kind(reason, ps.activity().as_ref());
+        self.hub
+            .broadcast(&tool_attention_payload(&ps.id, reason, kind));
         self.hub.observe_attention(&ps.id, reason);
     }
 

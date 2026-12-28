@@ -577,8 +577,8 @@ impl Service {
         Ok(self.room_info_locked(&st, pid, &id))
     }
 
-    /// pid 와 온라인 참가자 peer 의 개인채팅을 만든다. 상대는 따로 수락하지 않고 들어간다
-    /// (FR-PCH-14·15·17).
+    /// pid 와 온라인 참가자 peer 의 개인채팅에 들어간다. 둘 사이의 방은 하나이고 없을 때만 만든다
+    /// (ALARM_CONTINUE_TOGGLE_SRS FR-TCN-60). 상대는 따로 수락하지 않고 들어간다 (FR-PCH-14·15·17).
     pub fn direct(&self, pid: &str, peer: &str, purpose: &str) -> Result<RoomInfo, Error> {
         if !termtext::line(purpose, MAX_PURPOSE) || !valid_id(peer) {
             return Err(Error::fail(CODE_BAD_REQUEST, "purpose 또는 participant"));
@@ -589,6 +589,9 @@ impl Service {
             Some(n) if peer != pid => n,
             _ => return Err(Error::fail(CODE_NO_SUCH_PARTICIPANT, peer)),
         };
+        if let Some(id) = direct_room_locked(&st, pid, peer) {
+            return Ok(self.room_info_locked(&st, pid, &id));
+        }
         room_cap(p, st.rooms.len())?;
         // 로컬 상대도 자동으로 들어가는 원격 상대와 같은 방 수 상한을 본다 (FR-ATF-56).
         if let Some(q) = st.parts.get(peer) {
@@ -1122,6 +1125,25 @@ fn add_room(st: &mut State, rec: SignedRecord) -> String {
     let id = rec.id();
     st.rooms.insert(id.clone(), Room { rec, body });
     id
+}
+
+fn direct_room_locked(st: &State, pid: &str, peer: &str) -> Option<String> {
+    let is_pair = |b: &RecordBody| {
+        b.kind == KIND_DIRECT
+            && (b.owner == pid && b.peer == peer || b.owner == peer && b.peer == pid)
+    };
+    st.parts
+        .get(pid)?
+        .rooms
+        .iter()
+        .filter(|id| {
+            let near = st.parts.get(peer);
+            near.is_none_or(|q| q.rooms.contains(*id))
+        })
+        .filter_map(|id| record_locked(st, id).map(|r| (id, &r.body)))
+        .filter(|(_, b)| is_pair(b))
+        .min_by(|(x, a), (y, b)| a.created.cmp(&b.created).then_with(|| x.cmp(y)))
+        .map(|(id, _)| id.clone())
 }
 
 pub(crate) fn leave_locked(st: &mut State, pid: &str, room: &str) {

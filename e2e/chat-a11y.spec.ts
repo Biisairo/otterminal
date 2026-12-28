@@ -5,9 +5,10 @@ import { LIST, ME, VIEW, USER, BOT, openChat, enterRoom, room, post, arrive } fr
 
 // UX_RUN_TELEGRAM_SRS V-URT-31 (FR-URT-88) — id 조각, 표, 키보드, role="log", 노드 상태의 말, 복사.
 
+const BUILDER = 'AAAA-abcdef123';
 const ONLINE = {
   nodes: [{ fp: 'AAAA', name: 'mac', online: true }, { fp: 'BBBB', name: 'linux', online: false }],
-  participants: [USER, { ...BOT, id: 'AAAA-abcdef123' }],
+  participants: [USER, { ...BOT, id: BUILDER }],
 };
 const TABLE = '| 이름 | 실패율 |\n|---|---|\n| a | 2.1% |\n| b | 0.3% |';
 
@@ -28,7 +29,7 @@ test('V-URT-31 (FR-URT-88): id 조각은 툴팁에만 있고 노드 상태는 �
 });
 
 test('V-URT-31 (FR-URT-88): 방과 참가자 행을 키보드로 열고, 새 글이 와도 포커스를 지킨다', async ({ page }) => {
-  await openAll(page);
+  const rig = await openAll(page);
   await row(page, 'r2').focus();
   await arrive(page, post('n1', '새 글', { room: 'r2' }));
   await expect(row(page, 'r2').locator('.chat-row-last-text')).toHaveText('새 글');
@@ -38,8 +39,7 @@ test('V-URT-31 (FR-URT-88): 방과 참가자 행을 키보드로 열고, 새 글
 
   await person(page, 'builder').focus();
   await page.keyboard.press('Space');
-  await expect(page.locator('.chat-menu')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect.poll(() => rig.posts.filter((p) => p.op === 'direct').map((p) => p.body.participant)).toEqual([BUILDER]);
   await expect(page.locator('.chat-menu')).toHaveCount(0);
   await expect(person(page, '사람')).not.toHaveAttribute('role', 'button');
 

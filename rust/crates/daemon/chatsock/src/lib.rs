@@ -604,14 +604,19 @@ impl Server {
                 .iter()
                 .map(|(pid, c)| (pid.clone(), c.tool.clone()))
                 .collect();
+            let put_tools = |people: &mut [chatwire::Member]| {
+                for p in people {
+                    p.tool = tools.get(&p.id).cloned().unwrap_or_default();
+                }
+            };
+            let mut online = online_of(&svc.online());
+            put_tools(online.participants.as_deref_mut().unwrap_or_default());
             let rooms = svc
                 .rooms(&me.id)
                 .iter()
                 .map(|r| {
                     let mut people = members_of(&r.members);
-                    for p in &mut people {
-                        p.tool = tools.get(&p.id).cloned().unwrap_or_default();
-                    }
+                    put_tools(&mut people);
                     chatwire::Room {
                         people: Some(people),
                         ..room_of(r)
@@ -627,7 +632,7 @@ impl Server {
                     online: true,
                     ..chatwire::Member::default()
                 },
-                online: online_of(&svc.online()),
+                online,
                 rooms: Some(rooms),
                 helper: !svc.helper_key().is_empty(),
             };

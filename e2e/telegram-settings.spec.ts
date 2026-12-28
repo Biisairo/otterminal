@@ -25,7 +25,11 @@ async function stubTelegram(page, initial) {
     }
     sent.push(`${req.method()} ${path} ${req.postData() ?? ''}`);
     if (path === '/api/telegram/test') return route.fulfill({ json: { ok: true } });
-    if (path === '/api/telegram/alarm-kinds') view = { ...view, alarmKindsOff: req.postDataJSON().off };
+    if (path === '/api/telegram/alarm-kinds') {
+      const { kind, on } = req.postDataJSON();
+      const rest = (view.alarmKindsOff ?? []).filter((k) => k !== kind);
+      view = { ...view, alarmKindsOff: on ? rest : [...rest, kind] };
+    }
     return route.fulfill({ json: view });
   });
   return sent;
@@ -105,7 +109,7 @@ test.describe('Telegram 설정', () => {
     await expect(page.locator('#tg-token-status')).toHaveText('');
     await page.click('#tg-test');
     await expect(page.locator('#tg-test-status')).toHaveText('보냈습니다. 휴대폰을 확인하세요.');
-    expect(sent).toEqual(['PUT /api/telegram/alarm-kinds {"off":["done"]}', 'POST /api/telegram/test {}']);
+    expect(sent).toEqual(['PUT /api/telegram/alarm-kinds {"kind":"done","on":false}', 'POST /api/telegram/test {}']);
   });
 
   test('등록 코드와 함께 봇 열기 링크가 선다', async ({ page }) => {

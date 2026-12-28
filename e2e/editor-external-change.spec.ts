@@ -195,7 +195,7 @@ test('V-EXC-12 (AU-19): 저장 확인은 파일 이름을 말하고, 경합으�
     const loc = await page.evaluate((p: string) => {
       const t = (window as any).app.testing.findEditorTab(p);
       return t ? { pane: t.pane.id, tab: t.tab.id, win: t.win.id } : null;
-    }, saved + '/f.txt');
+    }, appJoin(saved, 'f.txt'));
     expect(loc).not.toBeNull();
 
     await page.evaluate((l: any) => {

@@ -167,6 +167,9 @@ pub(crate) struct FakeHost {
     pub(crate) originals: StdMutex<HashMap<String, ChatPost>>,
     pub(crate) lang: StdMutex<Lang>,
     pub(crate) create_error: StdMutex<Option<String>>,
+    pub(crate) direct_error: StdMutex<Option<String>>,
+    pub(crate) attends: StdMutex<Vec<String>>,
+    pub(crate) alarm_changes: StdMutex<usize>,
 }
 
 impl Host for FakeHost {
@@ -182,7 +185,13 @@ impl Host for FakeHost {
             ..Location::default()
         }
     }
-    fn attend(&self, _: &str, _: bool) {}
+    fn attend(&self, tool: &str, typed: bool) {
+        let s = if typed { "typed" } else { "seen" };
+        self.attends.lock().unwrap().push(format!("{tool}|{s}"));
+    }
+    fn alarms_changed(&self) {
+        *self.alarm_changes.lock().unwrap() += 1;
+    }
     fn chat_view(&self) -> Option<ChatView> {
         self.view.lock().unwrap().clone()
     }
@@ -250,12 +259,15 @@ impl Host for FakeHost {
             .push((name.into(), purpose.into()));
         Ok(())
     }
-    fn chat_direct(&self, participant: &str) -> Result<(), String> {
+    fn chat_direct(&self, participant: &str) -> Result<String, String> {
+        if let Some(code) = self.direct_error.lock().unwrap().clone() {
+            return Err(code);
+        }
         if *self.fail.lock().unwrap() {
             return Err("no_such_participant".into());
         }
         self.directs.lock().unwrap().push(participant.into());
-        Ok(())
+        Ok(format!("d-{participant}"))
     }
 }
 
