@@ -69,7 +69,7 @@ fn expand_home(p: &str, home: &HomeFn<'_>) -> Result<String, Error> {
         )));
     };
     if p == "~" {
-        return Ok(h);
+        return Ok(filepath::clean(&h));
     }
     Ok(filepath::join(&[h.as_str(), &p[2..]]))
 }

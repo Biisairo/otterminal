@@ -638,6 +638,16 @@ fn wire_uses_the_stored_shape() {
 }
 
 #[test]
+fn wire_shrinks_a_home_that_is_not_clean() {
+    let blob = br#"{"mounts":[{"host":"~","container":"/h"},{"host":"~/.ssh","container":"/s"}]}"#;
+    for h in ["/home/u/", "/home//u", "/home/x/../u"] {
+        let cfg = parse_config(blob, &home(h)).unwrap();
+        let wire = otter_gocompat::json::marshal(&cfg.wire()).unwrap();
+        assert_eq!(String::from_utf8(wire).unwrap().as_bytes(), blob, "{h}");
+    }
+}
+
+#[test]
 fn check_ports_accepts_single_and_range_only() {
     let check = |ports: &str| {
         let blob = format!(r#"{{"dev":{{"image":"i","ports":{ports}}}}}"#);
