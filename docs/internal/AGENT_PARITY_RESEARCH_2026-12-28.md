@@ -1,0 +1,128 @@
+# 조사 — claude 전용 기능을 codex · omp · pi 로 넓힐 수 있는가
+
+- 씀: 2026-12-28. 지시는 [`AGENT_PARITY_HANDOFF.md`](./AGENT_PARITY_HANDOFF.md) 의 착수 블록 3~5 다
+- 이 문서는 사실만 적는다. 무엇을 만들지는 인터뷰 뒤의 SRS 가 정한다
+
+## 1. 결론
+
+- 요구("추가 설치와 설정 없이, 실행할 때의 주입만으로")는 **세 에이전트 모두에서 대부분 된다.**
+- codex 0.180.0 은 claude 와 거의 같은 형식의 훅을 낸다. `-c` 인자만으로 넣을 수 있다.
+- omp 와 pi 는 확장 파일 하나를 함께 쓴다. `-e <파일>` 로 넣는다.
+- 같게 되지 않는 것은 5절에 모았다. 처리는 사용자가 정한다.
+- 지금 코드의 선언 가운데 둘이 사실과 다르다(6절).
+
+## 2. 확인한 방법
+
+- 설치: `/private/tmp/otter-agent-parity` 아래에만 했다. 설치 스크립트는 껐다(`npm install --ignore-scripts`).
+- 실행: 빈 `HOME`, 비운 환경 변수, macOS 샌드박스. 샌드박스는 외부 네트워크, 사용자 홈 읽기, 키체인을 막는다.
+- 모델: 로컬의 가짜 서버가 답했다. **진짜 모델은 부르지 않았다.** 소스와 키를 넣지 않았다.
+- TUI: 의사 터미널에서 키를 넣고 화면과 훅 기록을 함께 보았다.
+
+> 처음 한 번은 샌드박스의 네트워크 규칙이 틀려 외부 연결이 열려 있었다. 그동안 돌린 것은 `--version`·`--help`·`codex features list` 다. 홈이 비어 있어 보낼 정보는 없었다. 도구가 스스로 외부에 접속했는지는 확인하지 못했다. 그 뒤의 실행은 모두 막힌 것을 확인하고 했다.
+
+| 에이전트 | 확인한 판 | 비고 |
+|---|---|---|
+| codex | 0.180.0(npm 최신) | 이 PC 에는 없다 |
+| omp | 17.4.0(이 PC 의 판), 19.8.15(npm 최신) | 19.8.15 는 bun 1.4.4 이상이 필요하다. 이 PC 의 bun 은 1.3.14 다 |
+| pi | 0.78.0(이 PC 의 판), 1.12.0(npm 최신) | 패키지 이름이 `@earendil-works/pi-coding-agent` 로 바뀌었다 |
+
+Windows 와 Linux 에서는 돌리지 않았다. 더 옛날 판도 확인하지 않았다.
+
+## 3. claude 전용 기능의 목록 (조사 1)
+
+| # | 기능 | 자리 |
+|---|---|---|
+| F1 | PATH shim. 사용자의 함수·alias 에 덮이지 않는다 | `runtimebin/src/shim.rs`, `PolicyInjection.shim` |
+| F2 | 활동 상태: idle · working · done · ended · 도구 상세 | `agentadapter/src/claude.rs` `parse_hook` |
+| F3 | 승인 대기(waiting) | 위와 같다. `PermissionRequest`·`Notification` |
+| F4 | 중단(누가 멈췄는지) | `Interrupt` 훅, `inbox.rs` `interrupt` |
+| F5 | 서브에이전트 활동과 목록 | `parse_subagent_hook`, mod 의 `agentWatch` |
+| F6 | 쉬는 중의 메시지·채팅·Todo 를 프롬프트로 제출. 입력 중인 초안을 지킨다 | `agentmod/hooks/register.ts`, `otterctl prompt-link`, `inbox.rs` |
+| F7 | 일하는 중의 메시지 전달(도구가 끝난 뒤) | mod 의 `turnDoor` |
+| F8 | 채팅에 답하지 않고 끝난 턴을 다시 알린다 | mod 의 `chatWatch` |
+| F9 | 채팅·Todo MCP 서버. 도구를 묻지 않고 쓴다 | `shim_chat_args` |
+| F10 | 에이전트 자신의 Todo 도구를 끈다 | `OWN_TODO_TOOLS` |
+| F11 | 메모리(일하는 법) 주입 | `shim_memory_prompt` |
+| F12 | 세션 시작 때의 맥락 | `otterctl agent-context` |
+| F13 | 맥락 사용률 기준·Todo·안 읽은 글 알림 | `otterctl ctx-hook` |
+| F14 | `/otterminal:migration` 명령 | `agentplugin/commands/migration.md` |
+| F15 | 맥락 사용률 보고 | `otterctl statusline` |
+| F16 | 계정 사용량 한도 표시 | 위와 같다. `web/js/core/activity-list.js:131` 이 `claude` 를 고정해 찾는다 |
+| F17 | 세션 재개 | `Adapter.resume` |
+| F18 | 세션의 pid 조회(재개 전 "이미 도는가" 판정) | `Adapter.session_pids` |
+| F19 | `todo delegate` 가 띄우는 에이전트 | `otterctl/todo.rs:269` |
+| F20 | 텔레그램 브리지: 승인 요청·질문·마지막 응답 | `domain/telegram/src/bridge.rs:217`, `transcript.rs` |
+| F21 | 전체 화면 렌더링·스크롤 속도 환경 변수 | `agent_render_env.rs` |
+| F22 | 다중 계정 | `domain/claudeacct` |
+
+서버에서 claude 를 이름으로 가르는 자리는 넷이다: `toolio.rs:150`(`shows_claude`), `todos_api.rs:447`, `attention.rs:490`, `inbox.rs` 의 `Slot.claude`. F6·F7 을 넓히려면 "이름이 claude 인가" 를 "프롬프트 연결을 쓰는가" 라는 어댑터의 선언으로 바꿔야 한다.
+
+## 4. 기능 × 에이전트 (조사 2)
+
+**같음** = 돌려서 같은 결과를 보았다. **다름** = 되지만 차이가 있다(5절). **안 됨** = 길이 없거나 찾지 못했다. **미확인** = 근거는 있으나 돌려 보지 않았다.
+
+| # | 기능 | codex 0.180 | omp 17.4 · 19.8 | pi 1.12 | pi 0.78 |
+|---|---|---|---|---|---|
+| F1 | PATH shim | 다름(D1) | 미확인. 인자 주입이므로 될 것이다 | 미확인. 왼쪽과 같다 | 미확인 |
+| F2 | 활동 상태 | 같음 | 같음 | 같음 | 같음 |
+| F3 | 승인 대기 | 같음 | 같음(`tool_approval_requested`) | 다름(D2) | 안 됨(D2) |
+| F4 | 중단 | 다름(D3) | 다름(D3) | 다름(D3) | 다름(D3) |
+| F5 | 서브에이전트 | 같음(훅에 `agent_id`) | 같음(`task:subagent:lifecycle`) | 해당 없음. 내장 서브에이전트가 없다 | 해당 없음 |
+| F6 | 쉬는 중의 제출 | 같음(`codex queue`) | 같음(`sendUserMessage`). 초안 보존은 미확인 | 같음 | 같음 |
+| F7 | 일하는 중의 전달 | 같음(D4) | 미확인. pi 와 같은 API 다 | 같음(`steer`) | 같음(`steer`) |
+| F8 | 답하지 않은 채팅 알림 | 미확인. `Stop` 훅과 F6 으로 만든다 | 미확인. 확장으로 만든다 | 미확인 | 미확인 |
+| F9 | MCP 서버 | 연결과 도구 목록까지 확인(`-c mcp_servers…`). 호출과 허락 생략은 미확인 | 연결과 도구 목록까지 확인(`--plugin-dir` 의 `.mcp.json`). 호출은 미확인 | 미확인(`registerMcpServer` 있음) | 다름(D5) |
+| F10 | 자기 Todo 끄기 | 미확인. 끄는 설정(`tools.update_plan`)은 받지만, 가짜 모델에서는 넣지 않아도 그 도구가 없었다 | 미확인(`todo.enabled` 설정이 있다) | 해당 없음. Todo 가 없다 | 해당 없음 |
+| F11 | 메모리 | 같음(`SessionStart` 의 맥락) | 같음(`before_agent_start`) | 같음 | 같음 |
+| F12 | 시작 맥락 | 같음 | 같음 | 같음 | 같음 |
+| F13 | 도중의 알림 | 같음(`PostToolUse`·`UserPromptSubmit`) | 같음(`tool_result`) | 같음 | 같음 |
+| F14 | migration 명령 | 안 됨(D6) | 17.4 는 같음. 19.8 은 미확인(시험의 입력이 섞였다) | 같음 | 같음 |
+| F15 | 맥락 사용률 | 다름(D7) | 같음(`getContextUsage`) | 같음 | 같음 |
+| F16 | 계정 한도 | 다름(D7) | 미확인 | 안 됨. API 를 찾지 못했다 | 안 됨 |
+| F17 | 재개 | 같음(`codex resume <id>`) | 이미 있다 | 미확인(`--session <id>`) | 미확인 |
+| F18 | 세션 pid | 미확인. 훅의 부모 프로세스다 | 미확인. 확장의 `process.pid` 다 | 미확인 | 미확인 |
+| F19 | delegate | 미확인. F2·F6 이 되면 명령만 바꾸면 된다 | 왼쪽과 같다 | 왼쪽과 같다 | 왼쪽과 같다 |
+| F20 | 텔레그램 | 미확인. `PermissionRequest` 와 마지막 응답이 온다 | 미확인. 승인·응답 이벤트가 있다 | 미확인. 응답만 있다 | 왼쪽과 같다 |
+| F21 | 렌더링 변수 | 해당 없음(claude 의 변수다) | 해당 없음 | 해당 없음 | 해당 없음 |
+| F22 | 다중 계정 | 조사하지 않았다. 범위를 먼저 정한다 | 왼쪽과 같다 | 왼쪽과 같다 | 왼쪽과 같다 |
+
+## 5. 같게 되지 않는 것
+
+| # | 무엇이 다른가 | 고를 수 있는 처리 |
+|---|---|---|
+| D1 | codex 에 `-c` 를 붙이면 공유 백그라운드 서버를 쓰지 않는다. 시작할 때 "Running without the shared background server" 경고가 한 건 뜬다. **지금의 `-c notify=…` 도 이미 그렇다.** 또 `-c` 는 도움말에 "Deprecated" 로 적혀 있다. `hooks`·`mcp_servers`·`tools` 는 지금 판이 받는 키다 | 받아들인다 / 주입하지 않는다 |
+| D2 | pi 에는 도구 승인이 없다. 묻지 않고 실행한다. 1.12 는 확장이 띄운 대화상자(`ui_prompt_start`)만 알린다. 0.78 에는 그것도 없다 | 선언을 비운다 / 1.12 의 대화상자만 waiting 으로 본다 |
+| D3 | 중단은 오지만 누가 멈췄는지(`source`)가 없다. claude 는 사용자가 멈춘 경우 다음 턴이 끝날 때까지 전달을 미룬다 | 사용자의 중단으로 본다 / 모름으로 둔다 |
+| D4 | codex 의 도중 전달은 두 길이 있다. 터미널에 붙여 넣으면 codex 가 "다음 도구 뒤" 에 넣지만 입력 중인 초안과 섞인다. `PostToolUse` 훅의 맥락으로 넣으면 섞이지 않지만 화면에 사용자 글로 보이지 않는다. `codex queue` 를 일하는 중에 부르는 것은 돌려 보지 않았다 | 훅의 맥락 / 붙여넣기 |
+| D5 | pi 0.78 에는 MCP 가 없다. 확장이 도구를 직접 등록해 `otterctl chat-mcp` 로 잇는 길이 있다(도구 등록은 확인했다) | 네 판 모두 확장의 도구로 통일 / 판마다 다르게 |
+| D6 | codex 에 명령을 실행 때 넣는 길을 찾지 못했다. 스킬과 플러그인은 `~/.codex` 나 프로젝트 폴더에서만 읽는다 | 맥락에 문서 경로를 적어 말로 시키게 한다 / 제외한다 |
+| D7 | codex 는 사용률을 훅으로 주지 않는다. 대화 기록 파일의 `token_count` 줄에 토큰·창 크기·`rate_limits` 가 있다. 가짜 서버라 한도 값은 비어 있었다 | 훅이 올 때 기록의 끝을 읽는다 / 제외한다 |
+
+### 5.1 정해야 할 보안 문제 — codex 의 훅 신뢰
+
+codex 는 새 훅을 처음 만나면 사용자에게 신뢰할지 묻는다. 주입한 훅도 그 대상이다. 묻지 않게 하는 길은 둘이다.
+
+| 길 | 결과 |
+|---|---|
+| 우리 훅의 해시를 `-c hooks.state…trusted_hash` 로 함께 넣는다 | 우리 훅만 신뢰된다. **사용자의 다른 훅에는 codex 가 그대로 묻는 것을 확인했다.** 해시는 shim 이 계산할 수 있다(sha256, 직접 계산한 값과 일치) |
+| `--dangerously-bypass-hook-trust` | 사용자의 다른 훅까지 모두 풀린다. 쓰지 않는다 |
+
+첫째 길도 codex 의 확인 절차를 사용자 대신 통과하는 것이다. 그래서 사용자의 승인이 필요하다.
+
+## 6. 지금 코드와 다른 사실
+
+1. **omp 의 승인 대기는 관측된다.** `omp.rs` 는 `waiting: false` 로 선언하고 `OMP_AGENT_SUPPORT_SRS` 2.4 는 이벤트가 없다고 적었다. `--hook` 의 훅 API 에는 없지만, 같은 판의 확장 API 에는 `tool_approval_requested` 가 있다.
+2. **codex 의 훅은 이제 claude 급이다.** `codex.rs` 는 `done` 만 선언한다.
+3. **결함: omp 의 서브에이전트가 부모를 덮는다.** omp 는 서브에이전트에도 같은 훅 파일을 다시 싣는다. 지금 배포하는 shim 은 가리지 않는다. 실제 shim 을 17.4.0 에서 돌렸더니 서브에이전트의 `session_start`·`agent_end` 와 **세션 id** 가 부모의 탭으로 보고됐다. 상태가 일찍 done 이 되고, 재개할 세션이 바뀔 수 있다. 확장에서는 `ctx.hasUI` 가 거짓인 것으로 가린다.
+
+## 7. 구현에 쓸 사실
+
+- codex 훅의 stdin 은 claude 와 필드가 거의 같다. `parse_hook` 을 함께 쓸 수 있다. 다른 점: `prompt_id` 대신 `turn_id`, 파일 편집의 도구 이름이 `apply_patch`, `Interrupt` 에 `source`·`reason` 이 없다. 시간 제한은 `SessionEnd`·`Interrupt` 가 3초 이하다.
+- codex 훅의 키는 `/<session-flags>/config.toml:<이벤트>:<묶음>:<순번>` 이다. Windows 는 앞이 `C:\` 다(소스에서 읽었다).
+- codex 는 긴 맥락의 가운데를 줄인다(기본 2,500 토큰). `additionalContextLimit=0` 이면 모두 들어간다. 메모리 글에 필요하다.
+- codex 의 `developer_instructions` 는 쓰지 않는다. 사용자의 값을 덮는다.
+- `codex queue` 는 내장 모드의 TUI 에도 닿는다. **공유 데몬이 떠 있을 때는 확인하지 못했다.** 정식 데몬은 샌드박스가 막았다. 대신 `app-server --listen unix://` 를 띄우고 해 보았을 때는 닿았으나, 그 서버를 거쳤는지는 확인하지 못했다. 사용자가 codex 데스크톱 앱을 함께 쓰면 생길 수 있는 상황이다.
+- omp·pi 의 `agent_end` 는 마지막이 아닐 수 있다. pi 1.12 는 `agent_settled`, omp 는 `session_stop` 이 끝을 뜻한다. omp 는 배경 작업이 남으면 `willContinue` 가 참이다. pi 0.78 은 `agent_end` 뿐이다.
+- omp 는 `before_agent_start` 의 `systemPrompt` 가 배열이고 pi 는 문자열이다.
+- omp 의 플러그인에 `.mcp.json` 을 넣을 때는 claude 의 `agent-plugin` 과 폴더를 나눈다. 같은 폴더면 claude 도 읽는다.
+- 시험 재료는 `/private/tmp/otter-agent-parity/scripts` 에 있다. 가짜 서버 `fake2.mjs`, 의사 터미널 `tui.py`, 공용 확장 `otter-ext.mjs`. 임시 폴더이므로 사라질 수 있다.
