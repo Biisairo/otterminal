@@ -282,8 +282,7 @@ test.describe('묶음 D — 삭제 통합', () => {
     const badge = page.locator('#area .pn-body .git-hist-badge').filter({ hasText: 'origin/tracked' }).first();
     await expect(badge).toBeVisible({ timeout: 20000 });
     // 착수 시 RED: 여기서 "이 원격을 추적하는 로컬 브랜치가 없습니다" 로 죽었다.
-    await badge.click({ button: 'right' });
-    await expect(menu(page)).toBeVisible();
+    await openRowMenu(page, badge);
     expect(await isDisabled(page, 'delete-both')).toBe(false);
     await closeMenu(page);
   });
@@ -484,8 +483,7 @@ test.describe('묶음 T — 진입점이 판정을 가르지 않는다', () => {
       return ((v && v._refs) || []).some((r: any) => r && r.short === n && !!r.upstream);
     }, name), { timeout: 20000 }).toBe(true);
     await expect(badge(page, name)).toBeVisible({ timeout: 20000 });
-    await badge(page, name).click({ button: 'right' });
-    await expect(menu(page)).toBeVisible({ timeout: 10000 });
+    await openRowMenu(page, badge(page, name));
     expect(await isDisabled(page, 'delete-both'),
       'History 배지에서만 죽어 있다 — 진입점이 판정을 갈랐다').toBe(false);
     // 같은 이유로 죽던 이웃도 함께 살아난다.
