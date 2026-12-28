@@ -1,4 +1,4 @@
-//! 일반 대화의 메뉴 (CHAT_TELEGRAM_UX_SRS 묶음 T). 늘 보이는 키보드의 `방 만들기`·`접속자` 단추, 방 이름·목적 묻기,
+//! 일반 대화의 메뉴 (CHAT_TELEGRAM_UX_SRS 묶음 T). 안내 글에 붙은 `방 만들기`·`접속자` 단추, 방 이름·목적 묻기,
 //! 접속자 목록의 개인채팅 단추다. 채팅 토픽이 켜져 있을 때만 있다 (FR-CTU-20). 허용 계정 판정은 부르는 쪽이 한다.
 
 use std::sync::Arc;
@@ -16,6 +16,8 @@ use crate::render::esc;
 use crate::texts::{Lang, Texts};
 
 pub(crate) const SKIP_DATA: &str = "menu:skip";
+const CREATE_DATA: &str = "menu:create";
+const WHO_DATA: &str = "menu:who";
 const DIRECT_PREFIX: &str = "dc:";
 /// 방 만들기의 물음에 답을 기다리는 시간 (FR-CTU-24).
 pub(crate) const MENU_PENDING_TTL: TimeDuration = TimeDuration::minutes(10);
@@ -59,10 +61,11 @@ impl Menu {
     }
 }
 
-/// 늘 보이는 키보드 (FR-CTU-21).
+/// 안내 글에 붙이는 단추 (FR-CTU-21).
 pub(crate) fn menu_keyboard(tx: &Texts) -> Value {
-    json!({"keyboard": [[{"text": tx.menu_create}, {"text": tx.menu_who}]],
-        "resize_keyboard": true, "is_persistent": true})
+    json!({"inline_keyboard": [[
+        {"text": tx.menu_create, "callback_data": CREATE_DATA},
+        {"text": tx.menu_who, "callback_data": WHO_DATA}]]})
 }
 
 /// 접속자 목록의 차례: 내 노드 먼저, 다른 노드는 이름 차례, 노드 안에서는 사람 먼저·이름 차례다 (FR-CUX-12 와 같다).
@@ -138,13 +141,10 @@ impl Bridge {
         let text = m.text.trim();
         let now = (self.now)();
         if pressed(text, |tx| tx.menu_create) {
-            self.lock().menu.pending = Some((Step::Name, now));
-            self.menu_send(c, self.tx().ask_name, json!({"force_reply": true}), false)
-                .await;
+            self.ask_room_name(c).await;
             return true;
         }
         if pressed(text, |tx| tx.menu_who) {
-            self.lock().menu.pending = None;
             self.who(c).await;
             return true;
         }
@@ -181,10 +181,20 @@ impl Bridge {
         true
     }
 
-    /// `[건너뛰기]` 와 개인채팅 단추 (FR-CTU-22·26). 이 묶음의 단추가 아니면 false 다.
+    /// 메뉴와 `[건너뛰기]`, 개인채팅 단추 (FR-CTU-21·22·26). 이 묶음의 단추가 아니면 false 다.
     pub(crate) async fn menu_button(&self, c: &Config, q: &CallbackQuery) -> bool {
         if !c.topics_active() {
             return false;
+        }
+        if q.data == CREATE_DATA {
+            self.answer(c, &q.id, self.tx().menu_create).await;
+            self.ask_room_name(c).await;
+            return true;
+        }
+        if q.data == WHO_DATA {
+            self.answer(c, &q.id, self.tx().menu_who).await;
+            self.who(c).await;
+            return true;
         }
         if q.data == SKIP_DATA {
             let step = self.lock().menu.take_live((self.now)());
@@ -237,7 +247,14 @@ impl Bridge {
         true
     }
 
+    async fn ask_room_name(&self, c: &Config) {
+        self.lock().menu.pending = Some((Step::Name, (self.now)()));
+        self.menu_send(c, self.tx().ask_name, json!({"force_reply": true}), false)
+            .await;
+    }
+
     async fn who(&self, c: &Config) {
+        self.lock().menu.pending = None;
         let host = Arc::clone(&self.host);
         let read =
             tokio::task::spawn_blocking(move || (host.chat_online(), host.chat_view())).await;
