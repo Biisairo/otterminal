@@ -427,8 +427,8 @@ impl Server {
             return DELIVERY_NONE;
         }
         let mut put = self.inbox.enqueue_todo(tool);
-        if put == Enqueued::NoTarget && self.shows_claude(tool) {
-            self.inbox.mark_claude(tool);
+        if put == Enqueued::NoTarget && self.shows_link_taker(tool) {
+            self.inbox.mark_by_link(tool);
             put = self.inbox.enqueue_todo(tool);
         }
         match put {
@@ -444,7 +444,7 @@ impl Server {
             return false;
         }
         let shown = self.foreground_of(tool);
-        if shown == agentadapter::CLAUDE_ID || agentadapter::get(&shown).is_err() {
+        if agentadapter::takes_link(&shown, "") || agentadapter::get(&shown).is_err() {
             return false;
         }
         let text = match self.todos.take_notice(tool) {

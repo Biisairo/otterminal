@@ -220,7 +220,7 @@ async fn a_tool_exit_clears_what_the_tool_left() {
         let todo = json!({"id": tool, "from": "tool-c", "op": "add", "title": "일"});
         let (status, out) = send(&env.srv, "/api/todos/change", &todo).await;
         assert_eq!(status, 200, "{out}");
-        env.srv.inbox.mark_claude(tool);
+        env.srv.inbox.mark_by_link(tool);
         assert_eq!(env.srv.deliver_envelope(tool, "글"), Ok("held"));
     }
     let stop = tokio_util::sync::CancellationToken::new();

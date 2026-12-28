@@ -4,6 +4,13 @@ const OTTERCTL = __OTTERCTL__;
 const AGENT = __AGENT__;
 const DETAIL_MAX = 4000;
 const FLUSH_MS = 1500;
+const LINK_GAP_FIRST_MS = 100;
+const LINK_GAP_MAX_MS = 2000;
+const IDLE_RETRY_MS = 150;
+const LAND_MS = 10_000;
+const DRAFT_CHECK_MS = [0, 30, 120];
+const CHAT_SEND_TOOL = "mcp__otterminal__chat_send";
+const CHAT_HEAD = /^\[otterminal 채팅\].* room="([\w-]{1,128})", reply_to="([\w-]{1,128})"/gm;
 
 const quiet = (f, fallback) => {
   try {
@@ -67,11 +74,238 @@ function textOf(message) {
   return text.split(/\s+/).filter(Boolean).join(" ").slice(0, DETAIL_MAX);
 }
 
+const userText = (message) => {
+  if (!message || message.role !== "user") return "";
+  if (typeof message.content === "string") return message.content;
+  return (message.content || []).map((c) => c.text || "").join("");
+};
+
+function openLink({ onOffer, onLost }) {
+  let child;
+  let gap = LINK_GAP_FIRST_MS;
+  let isWanted = false;
+  let isClosed = false;
+
+  const tell = (message) => quiet(() => child && child.stdin.write(JSON.stringify(message) + "\n"));
+
+  const read = (line) => {
+    const message = quiet(() => JSON.parse(line));
+    if (!message) tell({ t: "error", reason: "broken line" });
+    else if (message.t === "closed") isClosed = true;
+    else if (message.t === "offer") onOffer(message);
+  };
+
+  const again = () => {
+    setTimeout(start, gap).unref();
+    gap = Math.min(gap * 2, LINK_GAP_MAX_MS);
+  };
+
+  function start() {
+    if (child || isClosed || !isWanted) return;
+    const openedAt = Date.now();
+    const p = quiet(() => spawn(OTTERCTL, ["prompt-link"], { stdio: ["pipe", "pipe", "ignore"] }));
+    if (!p) return again();
+    child = p;
+    const lost = () => {
+      if (child !== p) return;
+      child = undefined;
+      onLost();
+      if (Date.now() - openedAt > LINK_GAP_MAX_MS) gap = LINK_GAP_FIRST_MS;
+      again();
+    };
+    let rest = "";
+    p.on("error", lost);
+    p.on("close", lost);
+    p.stdin.on("error", () => {});
+    p.stdout.setEncoding("utf8");
+    p.stdout.on("data", (piece) => {
+      if (child !== p) return;
+      const lines = (rest + piece).split("\n");
+      rest = lines.pop();
+      lines.forEach(read);
+    });
+    for (const handle of [p, p.stdin, p.stdout]) quiet(() => handle.unref());
+  }
+
+  return {
+    tell,
+    open: () => {
+      isWanted = true;
+      start();
+    },
+    close: () => {
+      isWanted = false;
+      const p = child;
+      child = undefined;
+      onLost();
+      quiet(() => p && p.stdin.end());
+    },
+  };
+}
+
+function openDoor(pi, current) {
+  const held = [];
+  const flying = [];
+  let isRunning = false;
+  let timer;
+
+  const isIdle = () => !isRunning && quiet(() => current().isIdle(), true) !== false;
+  const draft = () => quiet(() => current().ui.getEditorText(), "") || "";
+
+  const settle = (item, result, reason) => {
+    const at = flying.indexOf(item);
+    if (at < 0) return;
+    flying.splice(at, 1);
+    item.settle(result, reason);
+  };
+
+  const watch = (item) =>
+    setTimeout(() => {
+      if (!flying.includes(item)) return;
+      if (isIdle()) settle(item, "dropped", "not entered");
+      else watch(item);
+    }, LAND_MS).unref();
+
+  const send = (item, options) => {
+    flying.push(item);
+    watch(item);
+    const failed = (error) => settle(item, "dropped", String(error));
+    try {
+      const args = options ? [item.text, options] : [item.text];
+      Promise.resolve(pi.sendUserMessage(...args)).catch(failed);
+    } catch (error) {
+      failed(error);
+    }
+  };
+
+  const flush = () => {
+    clearTimeout(timer);
+    const at = held.findIndex((item) => !item.mid);
+    if (at < 0) return;
+    if (!flying.length && isIdle()) send(held.splice(at, 1)[0]);
+    if (held.some((item) => !item.mid)) timer = setTimeout(flush, IDLE_RETRY_MS).unref();
+  };
+
+  const takeMid = () => {
+    const mid = held.filter((item) => item.mid);
+    const rest = held.filter((item) => !item.mid);
+    held.splice(0, held.length, ...rest);
+    return mid;
+  };
+
+  return {
+    put: (item) => {
+      if (item.mid && !isRunning) return item.settle("missed");
+      held.push(item);
+      flush();
+    },
+    started: () => {
+      isRunning = true;
+    },
+    stepped: (event, ctx) => {
+      const stop = quiet(() => event.message.stopReason);
+      const isStopped = stop === "aborted" || stop === "error" || quiet(() => ctx.signal.aborted, false);
+      if (isStopped || !(event.toolResults || []).length) return;
+      for (const item of takeMid()) send(item, { deliverAs: "steer" });
+    },
+    finished: () => {
+      isRunning = false;
+      for (const item of takeMid()) item.settle("missed");
+    },
+    landed: (text) => {
+      const item = flying.find((i) => text.includes(i.text));
+      if (!item) return;
+      const kept = draft();
+      settle(item, "entered");
+      if (!kept) return;
+      for (const ms of DRAFT_CHECK_MS) {
+        setTimeout(() => quiet(() => draft() || current().ui.setEditorText(kept)), ms).unref();
+      }
+    },
+    isSending: () => flying.length > 0,
+    lost: () => {
+      held.splice(0, held.length, ...held.filter((item) => item.isOwn));
+    },
+  };
+}
+
+const chatsIn = (text) =>
+  [...text.matchAll(CHAT_HEAD)].map(([, room, id]) => ({ room, id, key: `${room} ${id}` }));
+
+const reminderOf = (owed) =>
+  [
+    "[otterminal] 사용자가 채팅으로 한 말에 채팅으로 답하지 않고 턴이 끝났다. 채팅을 보는 사용자는 터미널을 보지 않는다. 아래 글마다 chat_send 로 답한다. 터미널에 쓴 글을 옮기지 말고 채팅에 맞게 짧게 새로 쓴다.",
+    ...[...owed].map(([room, id]) => `- room="${room}", reply_to="${id}"`),
+  ].join("\n");
+
+function watchChats(submit, tell) {
+  const offered = new Set();
+  const owed = new Map();
+  let asked;
+  let isReminded = false;
+
+  const giveUp = (rooms) => {
+    for (const room of rooms) {
+      const id = owed.get(room);
+      if (id === undefined) continue;
+      owed.delete(room);
+      tell({ t: "unanswered", room, id });
+    }
+  };
+
+  const remind = () => {
+    const mine = { text: reminderOf(owed), rooms: [...owed.keys()] };
+    asked = mine;
+    submit(mine.text, (result) => {
+      if (result === "entered" || asked !== mine) return;
+      asked = undefined;
+      giveUp(mine.rooms);
+    });
+  };
+
+  return {
+    offered: (text) => {
+      for (const { key } of chatsIn(text)) offered.add(key);
+    },
+    landed: (text) => {
+      for (const { room, id, key } of chatsIn(text)) {
+        if (offered.delete(key)) owed.set(room, id);
+      }
+      isReminded ||= asked !== undefined && text.includes(asked.text);
+    },
+    sent: (room) => owed.delete(room),
+    ended: (stop) => {
+      if (stop === "aborted") {
+        owed.clear();
+        asked = undefined;
+      } else if (isReminded) {
+        giveUp(asked.rooms);
+        asked = undefined;
+      }
+      isReminded = false;
+      if (asked || !owed.size) return;
+      if (stop === "error") giveUp([...owed.keys()]);
+      else remind();
+    },
+  };
+}
+
 export default function (pi) {
   let running = false;
   let ended = false;
+  let starts = 0;
   let last;
   let main;
+
+  const door = openDoor(pi, () => main);
+  const link = openLink({
+    onOffer: ({ id, text, asUser, mid }) => {
+      if (asUser) chats.offered(text);
+      door.put({ text, mid, settle: (result, reason) => link.tell({ t: "result", id, result, reason }) });
+    },
+    onLost: door.lost,
+  });
+  const chats = watchChats((text, settle) => door.put({ text, isOwn: true, settle }), link.tell);
 
   const on = (name, handler) =>
     quiet(() =>
@@ -87,12 +321,25 @@ export default function (pi) {
   const tell = (name, event, extra) =>
     on(name, (e, ctx) => report({ event, ...(extra ? extra(e) : {}), ...ident(ctx) }));
 
+  const begin = (ctx) => {
+    running = true;
+    ended = false;
+    report({ event: "agent_start", ...ident(ctx) });
+    door.started();
+  };
+
   const finish = (ctx) => {
     if (ended) return;
     ended = true;
     running = false;
-    const event = last && last.stopReason === "aborted" ? "interrupted" : "agent_end";
-    report({ event, detail: event === "agent_end" ? textOf(last) : "", ...ident(ctx) });
+    const stop = last && last.stopReason;
+    const isAborted = stop === "aborted";
+    const isOvertaken = isAborted && starts > 1;
+    starts = isOvertaken ? 1 : 0;
+    report({ event: isAborted ? "interrupted" : "agent_end", detail: isAborted ? "" : textOf(last), ...ident(ctx) });
+    door.finished();
+    chats.ended(stop);
+    if (isOvertaken) begin(ctx);
   };
 
   const settles = typeof pi.registerMcpServer === "function";
@@ -111,19 +358,34 @@ export default function (pi) {
     }),
   );
   tell("session_start", "session_start");
+  on("session_start", (_e, ctx) => {
+    if (ctx.hasUI && process.env.OTTERMINAL_TOOL_ID) link.open();
+  });
+  on("session_shutdown", link.close);
   tell("session_shutdown", "session_shutdown");
   on("agent_start", (_e, ctx) => {
-    running = true;
-    ended = false;
-    report({ event: "agent_start", ...ident(ctx) });
+    starts += 1;
+    begin(ctx);
+  });
+  on("turn_end", door.stepped);
+  on("message_start", (e) => {
+    const text = userText(e.message);
+    if (!text) return;
+    door.landed(text);
+    chats.landed(text);
   });
   on("agent_end", (e, ctx) => {
     last = lastAssistant(e);
-    if (!settles && !e.willContinue) finish(ctx);
+    const isCut = last && last.stopReason === "aborted" && door.isSending();
+    if (!settles && (!e.willContinue || isCut)) finish(ctx);
+    else starts = Math.max(0, starts - 1);
   });
   on("agent_settled", (_e, ctx) => finish(ctx));
   tell("tool_call", "tool_call", (e) => ({ tool: e.toolName || "", detail: detailOf(e.toolName, e.input) }));
   tell("tool_result", "tool_result", (e) => ({ tool: e.toolName || "" }));
+  on("tool_result", (e) => {
+    if (e.toolName === CHAT_SEND_TOOL && !e.isError) chats.sent(quiet(() => e.input.room));
+  });
   tell("auto_compaction_start", "compaction");
   tell("session_compact", "compaction");
   tell("tool_approval_requested", "waiting", (e) => ({

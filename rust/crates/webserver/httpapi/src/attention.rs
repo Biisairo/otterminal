@@ -487,8 +487,8 @@ impl Server {
             self.report_subagent_activity(req);
             return None;
         }
-        if req.agent == agentadapter::CLAUDE_ID && req.state != activity::ENDED {
-            self.inbox.mark_claude(&req.tool_id);
+        if req.state != activity::ENDED && agentadapter::takes_link(&req.agent, &req.session_id) {
+            self.inbox.mark_by_link(&req.tool_id);
         }
         let turn = req.turn_fields();
         self.report_activity(

@@ -138,6 +138,7 @@ pub struct Adapter {
     /// 디스크에 놓아야 할 것을 쓴다 (FR-AAC-1).
     pub install_assets: Option<fn(&InstallSpec) -> std::io::Result<()>>,
     pub launch_plan: Option<LaunchPlanFn>,
+    pub prompt_link: bool,
 }
 
 /// 선언 전부다. id 순으로 둔다.
@@ -187,6 +188,10 @@ pub fn by_command(name: &str) -> Option<&'static Adapter> {
         return None;
     }
     REGISTRY.iter().copied().find(|a| a.detect_cmd == name)
+}
+
+pub fn takes_link(id: &str, session_id: &str) -> bool {
+    get(id).is_ok_and(|a| a.prompt_link && !(a.activity_from_notify && session_id.is_empty()))
 }
 
 impl Adapter {

@@ -1,6 +1,6 @@
 //! 탭으로 가는 글의 두 큐다 (AGENT_PROMPT_SUBMIT_SRS 묶음 Q·I·C·F).
 //!
-//! claude 에게 가는 글은 입력창에 넣지 않고 여기에 둔다. 주입한 mod 의 연결(`otterctl prompt-link`)이
+//! 연결로 글을 받는 에이전트(`agentadapter::takes_link`)에게 가는 글은 입력창에 넣지 않고 여기에 둔다. 주입한 mod 나 확장의 연결(`otterctl prompt-link`)이
 //! `GET /api/tools/prompt/wait` 로 열어 둔 대기에, 그 탭의 턴이 닫혀 있을 때 건넨다. 다른 에이전트의 메시지는 턴 도중에도 건넨다
 //! (FR-PSM-19). 연결이 없으면
 //! 남겨 둔다. 메모리에만 둔다 (NFR-PSM-3).
@@ -157,7 +157,7 @@ const BETWEEN: &str = "\n\n";
 
 #[derive(Default)]
 struct Slot {
-    claude: bool,
+    by_link: bool,
     /// 활동 보고로 본 턴이 열려 있다(`working`·`waiting`). 열려 있으면 에이전트의 메시지만 건넨다 (FR-PSM-13·19).
     turn_open: bool,
     /// 메시지를 건넸고, 깨어난 턴이 아직 `working` 을 보고하지 않았다 (FR-AMW-18).
@@ -421,7 +421,7 @@ impl Slot {
     }
 
     fn interrupt(&mut self, tool: &str, note: &TurnNote<'_>, todos: Option<&Arc<todo::Store>>) {
-        self.claude = true;
+        self.by_link = true;
         self.turn_open = false;
         self.woken = false;
         self.go_on = false;
@@ -472,10 +472,10 @@ impl Inbox {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// claude 가 도는 탭이면 큐에 넣는다 (FR-PSM-40). `NoTarget` 이면 부르는 쪽이 붙여넣는다.
+    /// 연결로 글을 받는 에이전트가 도는 탭이면 큐에 넣는다 (FR-PSM-40). `NoTarget` 이면 부르는 쪽이 붙여넣는다.
     pub(crate) fn enqueue(&self, tool: &str, to: Queue, msg: &str) -> Enqueued {
         let mut g = self.lock();
-        let Some(s) = g.1.get_mut(tool).filter(|s| s.claude) else {
+        let Some(s) = g.1.get_mut(tool).filter(|s| s.by_link) else {
             return Enqueued::NoTarget;
         };
         match to {
@@ -495,7 +495,7 @@ impl Inbox {
 
     pub(crate) fn enqueue_todo(&self, tool: &str) -> Enqueued {
         let mut g = self.lock();
-        let Some(s) = g.1.get_mut(tool).filter(|s| s.claude) else {
+        let Some(s) = g.1.get_mut(tool).filter(|s| s.by_link) else {
             return Enqueued::NoTarget;
         };
         s.hand(tool, self.todos.as_ref());
@@ -506,14 +506,14 @@ impl Inbox {
         }
     }
 
-    pub(crate) fn mark_claude(&self, tool: &str) {
-        self.lock().1.entry(tool.to_owned()).or_default().claude = true;
+    pub(crate) fn mark_by_link(&self, tool: &str) {
+        self.lock().1.entry(tool.to_owned()).or_default().by_link = true;
     }
 
     pub(crate) fn enqueue_chat(&self, tool: &str, text: &str, chat: ChatRef) -> Vec<Late> {
         let mut g = self.lock();
         let s = g.1.entry(tool.to_owned()).or_default();
-        s.claude = true;
+        s.by_link = true;
         s.user.push_back(UserText {
             text: text.to_owned(),
             chat: Some(chat),
@@ -525,7 +525,7 @@ impl Inbox {
     pub(crate) fn set_unread(&self, tool: &str, total: i64, called: i64) {
         let mut g = self.lock();
         let s = g.1.entry(tool.to_owned()).or_default();
-        s.claude = true;
+        s.by_link = true;
         s.unread = (total > 0).then_some(Unread { total, called });
         s.hand(tool, self.todos.as_ref());
     }
@@ -551,7 +551,7 @@ impl Inbox {
             s.lose_link();
         }
         let (tx, rx) = oneshot::channel();
-        s.claude = true;
+        s.by_link = true;
         s.link = Some(Link {
             name: name.to_owned(),
             n,
@@ -642,7 +642,7 @@ impl Inbox {
                 let s = g.1.entry(tool.to_owned()).or_default();
                 s.close_flight();
                 *s = Slot {
-                    claude: s.claude,
+                    by_link: s.by_link,
                     queue: std::mem::take(&mut s.queue),
                     user: std::mem::take(&mut s.user),
                     unread: s.unread,

@@ -63,6 +63,18 @@ fn get_known_agents_and_ids() {
 }
 
 #[test]
+fn link_takers() {
+    for id in ["claude", "omp", "pi"] {
+        assert!(takes_link(id, ""), "{id}");
+        assert!(takes_link(id, "s"), "{id}");
+    }
+    for id in ["", "zsh", "node"] {
+        assert!(!takes_link(id, "s"), "{id}");
+    }
+    assert!(!takes_link("codex", ""));
+}
+
+#[test]
 fn registry_lookups() {
     assert_eq!(status_line_reporter(), Some("claude"));
     assert_eq!(shim_commands(), ["claude", "codex", "omp", "pi"]);
@@ -874,7 +886,7 @@ fn extension_files() {
             "{s}"
         );
         assert!(s.contains(&format!("const AGENT = \"{id}\";")), "{s}");
-        assert!(!s.contains("__"), "{s}");
+        assert!(!s.contains("__OTTERCTL__") && !s.contains("__AGENT__"), "{s}");
     }
     assert!(!spec.dir.join("omp-activity.mjs").exists());
 }

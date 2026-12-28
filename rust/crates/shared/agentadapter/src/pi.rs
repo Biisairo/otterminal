@@ -29,6 +29,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     session_pids: None,
     install_assets: Some(|s| ext::install(s, ID)),
     launch_plan: Some(launch_plan),
+    prompt_link: true,
 };
 
 fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {

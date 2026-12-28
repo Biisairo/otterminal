@@ -119,7 +119,7 @@ impl Server {
         }
     }
 
-    /// 에이전트 메시지를 보낸다 (AGENT_PROMPT_SUBMIT_SRS FR-PSM-40·42). claude 가 도는 탭이면 큐에 넣고
+    /// 에이전트 메시지를 보낸다 (AGENT_PROMPT_SUBMIT_SRS FR-PSM-40·42). 연결로 글을 받는 에이전트가 도는 탭이면 큐에 넣고
     /// `queued`·`held`, 셸만 있으면 거절, 아니면 입력에 넣고 제출해 `pasted` 다.
     pub(crate) fn deliver_envelope(
         &self,
@@ -127,8 +127,8 @@ impl Server {
         envelope: &str,
     ) -> Result<&'static str, DeliverError> {
         let mut put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
-        if put == Enqueued::NoTarget && self.shows_claude(tool_id) {
-            self.inbox.mark_claude(tool_id);
+        if put == Enqueued::NoTarget && self.shows_link_taker(tool_id) {
+            self.inbox.mark_by_link(tool_id);
             put = self.inbox.enqueue(tool_id, Queue::Agent, envelope);
         }
         match put {
@@ -146,8 +146,8 @@ impl Server {
         self.tools(None).is_some_and(|h| h.at_prompt(tool_id))
     }
 
-    pub(crate) fn shows_claude(&self, tool_id: &str) -> bool {
-        self.foreground_of(tool_id) == agentadapter::CLAUDE_ID
+    pub(crate) fn shows_link_taker(&self, tool_id: &str) -> bool {
+        agentadapter::takes_link(&self.foreground_of(tool_id), "")
     }
 
     pub(crate) fn foreground_of(&self, tool_id: &str) -> String {

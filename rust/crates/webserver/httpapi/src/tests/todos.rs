@@ -218,6 +218,25 @@ async fn codex_gets_the_edit_in_its_input_and_a_shell_does_not() {
     assert_eq!(list(&env).await["undelivered"], false);
 }
 
+#[tokio::test]
+async fn extension_agents_hold_the_edit_for_the_link() {
+    for agent in ["omp", "pi"] {
+        let env = env();
+        env.io.set_foreground("p1", agent);
+        assert_eq!(add(&env, "", "하나").await["delivery"], "held", "{agent}");
+        let r = post(
+            &env.srv,
+            "/api/tools/activity/set",
+            &json!({"toolId": "p1", "state": "done", "agent": agent}).to_string(),
+        )
+        .await;
+        assert_eq!(r.status, 200, "{}", r.body);
+        assert!(env.io.pastes.lock().unwrap().is_empty(), "{agent}");
+        let o = offer(&env).await.expect("건네지 않았다");
+        assert!(text(&o).contains("바꾼 이: 사용자"), "{o}");
+    }
+}
+
 async fn refused(env: &Env, body: Value) -> (u16, String, Value) {
     let r = from_screen(env, &body).await;
     (r.status, r.header("X-Error-Code"), r.json())
