@@ -187,3 +187,19 @@ claude 의 다중 계정은 두 부분이다. 하나는 계정마다 설정 폴�
 - `thread/queue/reorder` 는 큐에 있는 것끼리의 순서만 바꾼다. `thread/queue/start` 는 쉬는 중에만 된다(소스에서 읽었다).
 - `codex queue` 는 부른 자리의 폴더를 읽는다. 읽지 못하면 실패한다.
 - 중단된 뒤에 큐가 저절로 꺼내지는지는 확인하지 않았다.
+
+### 10.3 겹친 폴더
+
+`CODEX_HOME` 을 otterminal 의 폴더로 두고, `skills` 를 뺀 항목을 `~/.codex` 로 링크했다. `skills` 는 진짜 폴더로 두고 사용자의 스킬을 하나씩 링크했다.
+
+| 확인한 것 | 결과 |
+|---|---|
+| 로그인 저장 | 대상이 아직 없는 링크로도 `~/.codex/auth.json` 에 저장된다. 링크가 남는다. API 키 로그인으로 확인했다. ChatGPT 로그인의 토큰 갱신은 확인하지 못했다 |
+| DB 파일 | 링크만으로는 갈린다. `~/.codex` 에 DB 가 없으면 겹친 폴더에 따로 생긴다. 이때 탭 밖에서 넣은 큐는 탭 안에 닿지 않았다 |
+| `CODEX_SQLITE_HOME=~/.codex` 를 함께 줌 | **갈리지 않는다.** DB 가 모두 `~/.codex` 에 생기고, 겹치지 않은 `CODEX_HOME` 으로 부른 `codex queue` 가 탭 안의 codex 에 닿았다 |
+| 대화 기록 | `~/.codex/sessions` 에 쌓인다. 겹치지 않은 폴더로 `codex resume` 이 된다(DB 가 갈린 상태에서 확인했다) |
+| 겹친 폴더에만 남은 것 | `.sandbox_migration`, `.tmp`, `skills` |
+
+- 잠금 파일 `auth.lock` 도 링크해야 한다. 링크하지 않으면 탭 안팎의 codex 가 서로 다른 잠금을 쓴다.
+- `auth.lock`·`history.jsonl`·`installation_id` 처럼 아직 없는 파일도 미리 링크해 두면 원래 폴더에 생긴다. `auth.lock` 은 원래 폴더에 생기는 것까지 보지 못했다(그 실행은 로그인하지 않았다).
+- Windows 의 링크와 키체인 로그인은 확인하지 못했다.
