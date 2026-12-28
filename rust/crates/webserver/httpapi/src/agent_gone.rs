@@ -25,11 +25,19 @@ pub(crate) enum Presence {
 
 #[derive(Default)]
 pub(crate) struct AgentWatch {
+    pub(crate) after_reports: bool,
     asked_again: Mutex<HashMap<String, bool>>,
     left: Mutex<HashMap<String, Vec<Item>>>,
 }
 
 impl AgentWatch {
+    pub(crate) fn new(after_reports: bool) -> Self {
+        Self {
+            after_reports,
+            ..Self::default()
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, HashMap<String, bool>> {
         self.asked_again
             .lock()

@@ -166,7 +166,10 @@ pub(crate) fn tracked_tweaked(
         data_dir: dir.path().to_path_buf(),
         ..crate::Config::default()
     };
-    let srv = Server::new_with(cfg, deps, tweak);
+    let srv = Server::new_with(cfg, deps, |srv| {
+        srv.agent_watch.after_reports = false;
+        tweak(srv);
+    });
     Env {
         _dir: dir,
         srv,

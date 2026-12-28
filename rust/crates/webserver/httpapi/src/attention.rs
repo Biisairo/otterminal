@@ -518,6 +518,9 @@ impl Server {
             self.watch_agent(&req.tool_id);
             self.watch_session_exit(&req.tool_id);
         }
+        if self.agent_watch.after_reports && req.state != activity::ENDED {
+            self.watch_left_card(&req.tool_id);
+        }
         self.telegram_activity(req);
         None
     }

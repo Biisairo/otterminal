@@ -216,7 +216,7 @@ test('V-EXC-12 (AU-19): 저장 확인은 파일 이름을 말하고, 경합으�
 
     // FR-EXC-13: 저장한 줄 알고 닫는 것이 곧 손실이다.
     const still = await page.evaluate((p: string) => !!(window as any).app.testing.findEditorTab(p),
-      saved + '/f.txt');
+      appJoin(saved, 'f.txt'));
     expect(still, '저장이 막혔는데 탭이 닫혔다 — 편집을 잃었다').toBe(true);
     expect(await valueOf(page, 'f.txt')).toBe('mine\n');
     expect(readFileSync(join(root, 'f.txt'), 'utf8')).toBe('theirs\n');

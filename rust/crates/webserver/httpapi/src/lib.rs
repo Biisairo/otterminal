@@ -424,7 +424,7 @@ impl Server {
             statics,
             recover: session_recover::RecoverAux::default(),
             tool_prune: tool_prune::ToolPrune::default(),
-            agent_watch: agent_gone::AgentWatch::default(),
+            agent_watch: agent_gone::AgentWatch::new(cfg!(windows)),
             turn_watch: turn_watch::TurnWatch::default(),
             attach,
             handle: edge_api::HandleCache::default(),

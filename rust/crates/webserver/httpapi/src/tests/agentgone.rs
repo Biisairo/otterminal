@@ -24,7 +24,7 @@ struct Tabs {
     shells: Shells,
 }
 
-fn tabs_in(dirs: Vec<std::path::PathBuf>) -> Tabs {
+fn tabs_with(dirs: Vec<std::path::PathBuf>, after_reports: bool) -> Tabs {
     let shells = Shells::default();
     let seen = Arc::clone(&shells);
     let env = tracked_tweaked(
@@ -38,6 +38,7 @@ fn tabs_in(dirs: Vec<std::path::PathBuf>) -> Tabs {
                     s => s,
                 }
             }));
+            srv.agent_watch.after_reports = after_reports;
             srv.recover.dirs = Some(Box::new(move || dirs.clone()));
         },
     );
@@ -46,6 +47,10 @@ fn tabs_in(dirs: Vec<std::path::PathBuf>) -> Tabs {
 
 fn tabs() -> Tabs {
     tabs_in(Vec::new())
+}
+
+fn tabs_in(dirs: Vec<std::path::PathBuf>) -> Tabs {
+    tabs_with(dirs, false)
 }
 
 impl Tabs {
@@ -232,6 +237,26 @@ async fn a_foreground_without_an_agent_checks_only_tabs_that_had_one() {
     assert!(t.card_gone_in_time().await, "없어진 카드가 남았다");
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(t.card("p2").as_deref(), Some("waiting"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_report_is_enough_to_watch_where_no_foreground_is_told() {
+    for (watched, had_session) in [(true, true), (false, true), (true, false)] {
+        let t = tabs_with(Vec::new(), watched);
+        t.shell("p1", ShellState::Busy);
+        if had_session {
+            t.began("p1").await;
+        }
+        t.report("waiting").await;
+        tokio::time::sleep(AGENT_CHECK_MIN + Duration::from_millis(500)).await;
+        assert_eq!(
+            t.card("p1").as_deref(),
+            Some("waiting"),
+            "도는 카드를 끝냈다"
+        );
+        t.shell("p1", ShellState::Idle);
+        assert_eq!(t.card_gone_in_time().await, watched && had_session);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
