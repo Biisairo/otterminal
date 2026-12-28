@@ -48,7 +48,7 @@
 | GET | `/api/tools/search?id=&q=&before=&regex=&case=&word=` | 서버가 남긴 터미널 기록(설정 `termHistoryLines`)에서 줄 번호 `before` 앞의 줄을 새 줄부터 찾는다. `before` 는 필수 숫자(아니면 **400**), `regex`·`case`·`word` 는 `1` 이면 켠다. `{ hits }`. 없는 도구는 **404**, 데몬이 찾지 못하면(깨진 정규식 등) **422** |
 | POST | `/api/tools/input` | `{ id, text, execute }` — bracketed paste 로 주입, `execute` 면 자동 엔터 |
 | POST | `/api/tools/clear` | `{ id }` — 터미널의 화면과 기록을 지운다. 커서가 있는 줄은 남는다. 셸이나 프로그램에 입력을 보내지 않으며, 보고 있는 모든 브라우저에 함께 적용된다. 전체 화면 프로그램이 도는 등 지울 수 없으면 **409**, 데몬이 답하지 못하면(옛 데몬 등) **502** |
-| POST | `/api/tools/message` | `{ to, from, message }` — 신뢰 봉투로 감싼다. 받는 탭에서 claude 가 돌면 입력창에 넣지 않고 전달 대기열에 두며, 그 탭의 턴이 끝나면 건넨다(`delivery: "queued"`). 사용자가 턴을 멈췄거나 mod 연결이 없으면 남겨 두고 `delivery: "held"` 로 답한다. 그 밖의 탭은 주입 + 자동 엔터다(`delivery: "pasted"`). 에이전트 없이 셸이 입력을 기다리는 탭이면 넣지 않고 **409** 다. `from` 이 비면 `unknown`. 봉투 헤더와 응답의 `from`/`to` 는 **uuid** 뿐. 본문 안의 `[OTTERMINAL-AGENT-MSG` · `[/OTTERMINAL-AGENT-MSG` 는 `[\OTTERMINAL-AGENT-MSG` · `[\/OTTERMINAL-AGENT-MSG` 로 **인용**된다 — 정확한 헤더는 서버가 만든 것 하나뿐이다 |
+| POST | `/api/tools/message` | `{ to, from, message }` — 신뢰 봉투로 감싼다. 받는 탭에서 claude·codex(0.149.0 이상)·omp·pi 가 돌면 입력창에 넣지 않고 전달 대기열에 두며, 그 탭의 턴이 끝나면 건넨다(`delivery: "queued"`). 턴이 멈췄거나(omp·pi 는 제외) 연결이 없으면 남겨 두고 `delivery: "held"` 로 답한다. 그 밖의 탭은 주입 + 자동 엔터다(`delivery: "pasted"`). 에이전트 없이 셸이 입력을 기다리는 탭이면 넣지 않고 **409** 다. `from` 이 비면 `unknown`. 봉투 헤더와 응답의 `from`/`to` 는 **uuid** 뿐. 본문 안의 `[OTTERMINAL-AGENT-MSG` · `[/OTTERMINAL-AGENT-MSG` 는 `[\OTTERMINAL-AGENT-MSG` · `[\/OTTERMINAL-AGENT-MSG` 로 **인용**된다 — 정확한 헤더는 서버가 만든 것 하나뿐이다 |
 
 `id`/`to`/`from` 은 tab uuid·`toolId` 만 받는다. `W?.P?.T?` 좌표 라벨은 400, 대상이
 없으면 404 `{ "error": … }`.
@@ -63,7 +63,7 @@
 | POST | `/api/tools/attention/clear-all` | 전체 해제 |
 | POST | `/api/tools/attention/claim` | `{seq, kinds:["banner"\|"sound"]}` → `{granted:[…]}` — 알람 하나의 배너·소리를 이 창이 맡는다. 같은 컴퓨터(출발지 주소)에서는 처음 온 청구만 승낙된다 |
 | GET | `/api/tools/activity` | 도구별 현재 활동 상태 (도구당 최신 1건). 사용량 요약(`usage`)과 서브에이전트 목록(`subagents`)이 있으면 함께 싣는다. `subagents` 는 15초 안에 받은 statusLine 목록과 훅으로 받은 서브에이전트 활동을 합친 것이며, 원소마다 `state`·`tool`·`detail`·`description` 이 있다. 훅으로 받은 활동은 `done` 이 되고 30초 뒤에 빠진다. `done` 이 아닌 활동도 2분 동안 갱신이 없고, main 이 `working`·`waiting` 이 아니고, statusLine 목록이 그것을 `running` 으로 보이지 않으면 빠진다. 최상위 `limits` 는 에이전트별 마지막 계정 한도다 — 창마다 `name`·`usedPct`·`resetsAt`(유닉스 초)·`resetsInSec`(서버가 셈한 남은 초)·`level`(`warn`·`critical`·빈 값). 관측이 없으면 빈 배열이다 |
-| POST | `/api/tools/activity/set` | 활동 상태 보고 (`otterctl activity` 가 사용). `agentId` 가 있으면 서브에이전트 활동으로 저장하고 main 상태는 바꾸지 않는다 — 이때 `state` 는 `working`·`waiting`·`done` 만 받는다. Telegram 알림이 쓰는 곁들이 필드도 받는다. `hook` 은 훅 이름, `input` 은 권한 요청과 `AskUserQuestion` 의 도구 입력 원문, `transcript` 는 대화 기록 파일의 경로다. `input` 이 16 KiB 를 넘으면 싣지 않고 `inputOver:true` 만 싣는다. 이 필드들은 상태 판정에 쓰지 않는다. 데몬 모드에서 `otterctl` 의 훅 보고(`activity`·`notify`·`statusline`, `prompt-link` 의 서브에이전트 보고)는 데몬 소켓 옆의 보고 소켓(`report.sock`)에 먼저 간다. 소켓이 없거나 실패하면 이 종단들로 HTTP 를 보낸다 |
+| POST | `/api/tools/activity/set` | 활동 상태 보고 (`otterctl activity` 가 사용). `agentId` 가 있으면 서브에이전트 활동으로 저장하고 main 상태는 바꾸지 않는다 — 이때 `state` 는 `working`·`waiting`·`done` 만 받는다. Telegram 알림이 쓰는 곁들이 필드도 받는다. `hook` 은 훅 이름, `input` 은 권한 요청과 질문 도구의 도구 입력 원문, `transcript` 는 대화 기록 파일의 경로다. `input` 이 16 KiB 를 넘으면 싣지 않고 `inputOver:true` 만 싣는다. 이 필드들은 상태 판정에 쓰지 않는다. 데몬 모드에서 `otterctl` 의 훅 보고(`activity`·`notify`·`statusline`, `prompt-link` 의 서브에이전트 보고)는 데몬 소켓 옆의 보고 소켓(`report.sock`)에 먼저 간다. 소켓이 없거나 실패하면 이 종단들로 HTTP 를 보낸다 |
 
 ### 백그라운드 도구
 

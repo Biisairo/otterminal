@@ -106,6 +106,8 @@ codex 에는 그 이벤트가 **없다** — codex 의 표준 notify 는 `agent-
 
 ### 2.5 이벤트 능력의 실측
 
+> **개정 2026-12-28 (`AGENT_PARITY_SRS` FR-AGP-20)**: 아래 표는 2026-09-11 의 사실이다. 지금 codex(0.149.0 이상)는 훅으로 모든 신호를 내고, omp 는 확장으로 `waiting` 도 낸다. pi 를 더했다. 지금의 표는 `AGENT_PARITY_SRS` 3.3절이다
+
 | 신호 | claude | omp | codex |
 |---|---|---|---|
 | `idle` (세션 시작) | ✅ `SessionStart` | ✅ `session_start` | ❌ |
@@ -205,7 +207,9 @@ codex 에는 그 이벤트가 **없다** — codex 의 표준 notify 는 `agent-
     `FR-ATN-8` 이 경합을 피해 규칙을 비튼 이유였는데, 명령이 하나가 되면 그
     경합 자체가 사라진다
 
-**FR-AEV-21** codex 의 기동줄(`-c notify=[...]`)은 **이번에 바꾸지 않는다**
+**FR-AEV-21** (개정 2026-12-28, `AGENT_PARITY_SRS` FR-AGP-5·7: codex 0.149.0 이상은 훅을
+`-c` 로 주입하고 `otterctl activity codex` 로 보고하며, 알람은 그 보고에서 파생한다. 아래는 그보다
+낮은 판에만 남는다) codex 의 기동줄(`-c notify=[...]`)은 **이번에 바꾸지 않는다**
 (§6 비목표 2). codex 의 알람은 종전대로 `otterctl notify codex` 가 낸다.
 
 **그리고 `reportCodexActivity` 의 활동 보고는 `agent` id 를 싣지 않는다.**
@@ -258,11 +262,13 @@ codex 에는 그 이벤트가 **없다** — codex 의 표준 notify 는 `agent-
 - **D-2. `Signals` 는 `bool` 아홉이다.** 이벤트 **이름**을 선언에 담지 않는다 —
   이름은 에이전트마다 다르고 그것을 아는 것은 `HookParse` 의 일이다. 선언이
   말하는 것은 **"이 에이전트가 그 신호를 낼 수 있는가"** 하나다.
-- **D-3. codex 를 이번에 옮기지 않는다.** codex 의 훅은 페이로드를 **argv** 로
+- **D-3. codex 를 이번에 옮기지 않는다.** (개정 2026-12-28: `AGENT_PARITY_SRS` 가 옮겼다. 그
+  훅은 페이로드를 stdin 으로 준다) codex 의 훅은 페이로드를 **argv** 로
   준다 — `otterctl activity` 는 stdin 을 읽는다. 옮기려면 `otterctl activity` 의 입력
   계약을 넓혀야 하고, 그것은 이 문서가 고치려는 문제와 다른 일이다. `FR-AEV-12`
   가 codex 를 **규칙 안으로** 들이는 것으로 충분하다.
-- **D-4. `waiting` 이 없는 에이전트를 위해 무엇도 지어내지 않는다.** omp 의 승인
+- **D-4. `waiting` 이 없는 에이전트를 위해 무엇도 지어내지 않는다.** (개정 2026-12-28: omp 는
+  이제 관측한다. pi 0.78 은 여전히 없다) omp 의 승인
   대기는 관측되지 않는다(§2.5). `Signals.Waiting=false` 가 그 사실이며, 화면에
   가짜 대기를 그리지 않는다 (`FR-OMP-8`).
 
@@ -296,9 +302,11 @@ codex 에는 그 이벤트가 **없다** — codex 의 표준 notify 는 `agent-
 ## 6. 비목표 (Non-goals)
 
 1. **활동 상태 어휘의 변경.** `working`/`waiting`/`done`/`idle`/`ended` 그대로다.
-2. **codex 기동줄의 이관** (D-3). `-c notify=[...]` 는 그대로 둔다.
-3. **omp 의 승인 대기 관측.** omp 의 훅 표면에 그 이벤트가 없다 (D-4). omp 에
-   승인 게이트 이벤트가 생기면 `Signals.Waiting` 을 참으로 바꾸는 한 줄이다.
+2. ~~**codex 기동줄의 이관** (D-3). `-c notify=[...]` 는 그대로 둔다.~~ 개정 2026-12-28:
+   `AGENT_PARITY_SRS` FR-AGP-5 가 한다. 0.149.0 보다 낮은 codex 만 그대로 둔다(FR-AGP-7).
+3. ~~**omp 의 승인 대기 관측.** omp 의 훅 표면에 그 이벤트가 없다 (D-4). omp 에
+   승인 게이트 이벤트가 생기면 `Signals.Waiting` 을 참으로 바꾸는 한 줄이다.~~ 개정 2026-12-28:
+   `AGENT_PARITY_SRS` FR-AGP-20 이 확장의 이벤트로 한다.
 4. **L2 idle 알람·OSC 감지·`otterctl notify` 의 사람용 규약** (`FR-AEV-31`).
 5. **`Adapter` 를 Go `interface` 로 바꾸는 것.** `Adapter` 는 이미 에이전트별
    구현을 한 타입 뒤에 두는 추상화이고, `HookParse` 가 그 구현부다. 타입 종류를

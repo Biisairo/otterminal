@@ -544,11 +544,11 @@ msg []
   stderr=""
 msg ["-h"]
   code=0 proceed=false f={}
-  stdout="<1587 bytes, sum 67b527f0>"
+  stdout="<1759 bytes, sum 59e7a640>"
   stderr=""
 msg ["--help"]
   code=0 proceed=false f={}
-  stdout="<1587 bytes, sum 67b527f0>"
+  stdout="<1759 bytes, sum 59e7a640>"
   stderr=""
 msg ["--json"]
   code=2 proceed=false f={}
@@ -616,7 +616,7 @@ msg ["-5"]
   stderr="msg: 모르는 인자: -5\n"
 msg ["--to" "u1" "-h"]
   code=0 proceed=false f={to:u1}
-  stdout="<1587 bytes, sum 67b527f0>"
+  stdout="<1759 bytes, sum 59e7a640>"
   stderr=""
 msg ["--to" "u1" "--bogus"]
   code=2 proceed=false f={to:u1}

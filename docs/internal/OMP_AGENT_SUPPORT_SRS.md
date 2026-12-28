@@ -1,6 +1,7 @@
 # SRS: 지원 에이전트에 `omp`(oh my pi)를 더한다 — IEEE 29148
 
 > **문서 상태**: 승인·구현완료
+> **개정 2026-12-28 (`AGENT_PARITY_SRS` 8절)**: 이전 — omp 는 셸 래퍼가 `--hook` 과 `--plugin-dir` 로 주입했고, 승인 대기는 관측하지 않았고, codex 를 같은 수준으로 올리는 일은 비목표였다 / 지금 — shim 이 확장 하나를 `-e` 로 주입하고, 승인 대기를 관측하고, codex 도 claude 와 같은 수준으로 지원한다 / 이유 — 사용자 지시. 확장 API 에는 훅 API 에 없는 승인 이벤트가 있다. 바뀐 조항에는 아래에 따로 표시했다
 
 ## 1. 개요 (Introduction)
 
@@ -123,6 +124,8 @@ import 되지만 그 guard 가 감싸는 것은 `process.exit`·`process.stdin` 
 
 ### 2.4 `waiting` 은 반만 얻는다
 
+> **개정 2026-12-28 (`AGENT_PARITY_SRS` FR-AGP-20)**: 이전 — 승인 대기는 이벤트가 없어 관측하지 않는다 / 지금 — 확장의 `tool_approval_requested` 로 관측한다. `Signals.Waiting` 은 참이다 / 이유 — 아래는 훅 API 의 사실이다. 확장 API 에는 그 이벤트가 있다(조사 6절)
+
 claude 의 `Notification` 에 대응하는 이벤트가 없다. 승인 게이트는 훅에 통지되지
 않는다 — 그래서 "승인 대기" 는 관측되지 않는다. 관측 가능한 대기는 `ask` 툴의
 `tool_call` 하나다. **이 사실을 선언 주석과 이 문서에 남긴다** — 비운 것과
@@ -171,7 +174,7 @@ claude 의 `Notification` 에 대응하는 이벤트가 없다. 승인 게이트
 | FR-OMP-5 | `PolicyInjection.Flags` = `["--hook", "--plugin-dir"]`, `SessionScoped` = true. 값(경로)은 런타임이 정하므로 선언에는 **플래그 이름만** 둔다 | 필수 |
 | FR-OMP-6 | `HookParse` 는 **우리 shim 의 형식**을 파싱한다 (§3.2 의 형식). 알 수 없는 `event` 는 무시하고 `(Report{}, false)` 를 낸다 — claude·codex 파서와 같은 규약 | 필수 |
 | FR-OMP-7 | 매핑은 §2.3 의 표 그대로다. `Report.SessionID`·`Transcript` 는 shim 이 실어 오면 채우고, 없으면 **비운다** | 필수 |
-| FR-OMP-8 | 관측되지 않는 것을 지어내지 않는다 — 승인 대기는 `waiting` 으로 오지 않는다(§2.4). 그 사실을 선언 주석에 적는다 (`FR-ADP-4` 와 같은 규약) | 필수 |
+| FR-OMP-8 | **(개정 2026-12-28, `AGENT_PARITY_SRS` FR-AGP-20·81: 승인 대기를 확장의 `tool_approval_requested` 로 관측해 `waiting` 으로 보고한다. 지어내지 않는다는 규칙은 그대로다)** 관측되지 않는 것을 지어내지 않는다 — 승인 대기는 `waiting` 으로 오지 않는다(§2.4). 그 사실을 선언 주석에 적는다 (`FR-ADP-4` 와 같은 규약) | 필수 |
 
 ### 3.2 묶음 B — 활동 shim 과 셸 래퍼
 
@@ -199,7 +202,7 @@ claude 의 `Notification` 에 대응하는 이벤트가 없다. 승인 게이트
 
 | ID | 요구사항 | 우선순위 |
 |----|---------|---------|
-| FR-OMP-30 | `omp --plugin-dir <agent-plugin>` 이 우리 스킬을 얹는지 **실행으로 확인한다**(§2.6 은 코드 독해다). 확인되면 `FR-OMP-14` 의 `--plugin-dir` 이 그 근거를 갖는다 | 필수 |
+| FR-OMP-30 | **(개정 2026-12-28, `AGENT_PARITY_SRS` 8절: `--plugin-dir` 을 주지 않는다. 확장이 `/otterminal:migration` 을 등록한다. 플러그인의 글은 기본 에이전트가 claude 이고, 둘 다 두면 명령이 겹친다)** `omp --plugin-dir <agent-plugin>` 이 우리 스킬을 얹는지 **실행으로 확인한다**(§2.6 은 코드 독해다). 확인되면 `FR-OMP-14` 의 `--plugin-dir` 이 그 근거를 갖는다 | 필수 |
 | FR-OMP-31 | 확인되지 않으면 `--plugin-dir` 을 래퍼에서 **빼고** 그 사실을 선언 주석과 이 문서에 적는다. 나머지 묶음은 이 결과에 매이지 않는다 | 필수 |
 
 ### 3.5 비기능 (Non-functional)
@@ -225,7 +228,8 @@ claude 의 `Notification` 에 대응하는 이벤트가 없다. 승인 게이트
   기동줄만 보고는 무엇이 켜졌는지 알 수 없다. 기각.
   (iii) 토큰 치환 — 계약이 한 줄 늘고, 치환 실패가 **오류로 드러난다**. 채택.
 - **D-4. `ArgvSeparator` 를 비운다.** 있는 함정에만 장치를 둔다 (`FR-OMP-3`).
-- **D-5. `waiting` 을 지어내지 않는다.** 승인 대기를 화면 패턴으로 추정하는 길은
+- **D-5. `waiting` 을 지어내지 않는다.** (개정 2026-12-28, `AGENT_PARITY_SRS` FR-AGP-20:
+  승인 대기는 확장의 이벤트로 관측한다. 화면 패턴을 쓰지 않는 결정은 그대로다) 승인 대기를 화면 패턴으로 추정하는 길은
   `Readiness.ScreenPatterns` 를 비워 둔 것과 같은 이유로 기각한다 — 스테이터스
   라인 하나에 깨지는 판정은 없는 것보다 나쁘다.
 - **D-6. 묶음 D 를 분리한다.** 스킬 주입은 코드 독해로만 확인됐다. 그것이 아니어도
@@ -271,9 +275,9 @@ claude 의 `Notification` 에 대응하는 이벤트가 없다. 승인 게이트
 
 ## 6. 비목표 (Non-goals)
 
-- omp 의 승인 게이트를 관측하는 일(§2.4). 이벤트가 없다.
+- ~~omp 의 승인 게이트를 관측하는 일(§2.4). 이벤트가 없다.~~ 개정 2026-12-28: `AGENT_PARITY_SRS` FR-AGP-20 이 한다.
 - 화면 패턴으로 준비완료·대기를 추정하는 일.
-- codex 를 같은 수준으로 끌어올리는 일 (`FR-ADP-4` 가 best-effort 로 둔 결정).
+- ~~codex 를 같은 수준으로 끌어올리는 일 (`FR-ADP-4` 가 best-effort 로 둔 결정).~~ 개정 2026-12-28: `AGENT_PARITY_SRS` 가 한다(사용자 지시).
 - omp 의 `--profile`·`--session-dir` 격리를 otterminal 이 관리하는 일.
 - 모델 이름의 정규화. `--model` 은 퍼지 매칭이며 그 해석은 omp 의 것이다.
 

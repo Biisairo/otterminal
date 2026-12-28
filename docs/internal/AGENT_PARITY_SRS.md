@@ -1,7 +1,7 @@
 # SRS: 에이전트 동등화 — claude 의 기능을 codex · omp · pi 에서도 쓴다 — IEEE 29148
 
-> **문서 상태**: 승인·구현중
-> **남은 것**: 3.10절. 3.1~3.9절은 구현했다
+> **문서 상태**: 승인·구현완료
+> **남은 것**: V-AGP-4(push 뒤의 CI). Windows 의 링크와 shim 은 여기서 처음 확인된다. 다중 계정은 `AGENT_ACCOUNTS_SRS` 가 다룬다
 
 - 승인: 2026-12-28. 5절의 확인을 마치고 4.1절의 개정도 승인받았다
 - 접수: 2026-12-28 사용자 지시. "현재 claude 만 되어있는 구현들을 codex, omp, pi coding agent에서도 되도록", "추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록"
@@ -262,6 +262,7 @@ FR-AGP-71 은 서버가 아는 것으로 판정한다. 탭마다 기록한 세�
 | `AGENT_EVENT_ABSTRACTION_SRS` 6절 2 · 3 | codex 기동줄을 옮기지 않는다. omp 의 승인 대기를 관측하지 않는다 | 둘 다 한다 | 위와 같다 |
 | `AGENT_PROMPT_SUBMIT_SRS` D-PSM-10, `AGENT_MSG_REWAKE_SRS` D-AMW-3 | codex · omp 는 입력창에 붙여 넣는다 | 붙여 넣지 않는다(FR-AGP-41) | 다른 통로를 찾았다 |
 | `TODO_CORE_SRS` 의 delegate | claude 를 띄운다 | `--agent` 로 고른다. 기본은 claude | FR-AGP-72 |
+| `TODO_CORE_SRS` FR-TDO-20 · 74 | codex · omp 에게는 편집을 입력창으로 전하고, 이어 가라는 글은 보내지 않는다 | 연결과 큐로 전하고, 이어 가라는 글도 보낸다 | D-PSM-10 의 예외가 없어졌다(FR-AGP-40 · 41) |
 
 ## 9. 위험
 

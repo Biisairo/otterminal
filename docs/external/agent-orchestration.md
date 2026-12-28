@@ -9,8 +9,9 @@ Otterminal 은 도구(터미널 탭) 안에서 도는 에이전트가 워크스�
 | **정책** | 세션 스코프로 주입되는 스킬 | 무엇을 어떤 순서로 왜 하는가 |
 
 **설정할 것이 없습니다.** MCP 등록이나 스킬 복사 같은 사전 작업이 필요하지 않고,
-`~/.claude` 도 건드리지 않습니다. otterminal 이 띄운 터미널에서 `claude` 를 실행하면
-그 세션에만 자동으로 주입됩니다.
+`~/.claude`·`~/.codex`·`~/.omp`·`~/.pi` 의 설정도 바꾸지 않습니다. otterminal 이 띄운 터미널에서
+`claude`·`codex`·`omp`·`pi` 를 실행하면 그 세션에만 자동으로 주입됩니다. 에이전트마다 다른 점은
+[그림 사용 설명서 06장](../manual/06-agents.md#에이전트마다-되는-것)에 있습니다.
 
 > 이전 버전은 `/mcp/sse` MCP 서버와 `scripts/install-mcp.sh` 를 제공했습니다. 둘 다
 > 제거됐습니다 — MCP 는 에이전트가 MCP 클라이언트일 것과 사용자가 자기 설정에 서버를
@@ -20,7 +21,7 @@ Otterminal 은 도구(터미널 탭) 안에서 도는 에이전트가 워크스�
 
 ## 명령
 
-otterminal 이 띄운 터미널의 Claude Code 세션에서 슬래시 명령으로 씁니다. 명령은 *"사람이
+otterminal 이 띄운 터미널의 에이전트 세션에서 씁니다. codex 에서는 스킬이라 `$otterminal:migration` 입니다. 명령은 *"사람이
 부를 때만"* 돕니다(`M10_SRS` FR-M10-6).
 
 | 명령 | 역할 |
@@ -88,7 +89,8 @@ MSG
 
 ## 신뢰 채널 (`otterctl msg`)
 
-`otterctl msg` 로 보낸 메시지는 봉투로 감싸져 수신 도구의 입력에 자동 제출됩니다.
+`otterctl msg` 로 보낸 메시지는 봉투로 감싸져 수신 에이전트에게 프롬프트로 전달됩니다. 입력창에 쓰던
+글은 건드리지 않습니다.
 
 ```
 [OTTERMINAL-AGENT-MSG from=<발신 도구 uuid> to=<수신 도구 uuid> ts=14:50:00]
@@ -115,29 +117,31 @@ MSG
 ```
 bin/
 ├── otterctl, edit, download, detach       # multi-call 헬퍼 (바이너리 symlink)
-├── bash-hook.sh, zdotdir/.zshrc        # cwd 훅 + claude/codex 래퍼
+├── bash-hook.sh, zdotdir/.zshrc        # cwd 훅, agent-shims 를 PATH 맨 앞에 둔다
+├── agent-shims/{claude,codex,omp,pi}   # 탭에서 그 명령을 치면 먼저 도는 shim
 ├── agent-hooks/claude.json             # 알림·활동·맥락 훅, statusLine 프록시 (--settings 로 주입)
+├── agent-hooks/{omp,pi}-ext.mjs        # 활동·메시지·도구·맥락을 잇는 확장 (-e 로 주입)
 └── agent-plugin/                       # 에이전트 명령 (--plugin-dir 로 주입)
     ├── .claude-plugin/plugin.json
     ├── commands/migration.md           # 슬래시 명령 (자동 트리거되지 않는다)
     └── hooks/hooks.json                # SessionStart → otterctl agent-context
 ```
 
-각 터미널의 셸은 `PATH` 에 `bin/` 을 얹고 `ZDOTDIR`/`BASH_ENV` 로 훅을 연결합니다. 그
-훅이 정의하는 `claude()` 래퍼가 실행마다 `--settings` 와 `--plugin-dir` 을 붙입니다.
+각 터미널의 셸 훅은 `bin/agent-shims` 를 `PATH` 맨 앞에 둡니다. 그래서 탭에서 에이전트의 이름을 치면 shim 이 먼저
+돌고, shim 이 아래를 붙여 진짜 명령을 실행합니다.
 
-```sh
-claude() {
-  local s="${OTTERMINAL_HOME}/bin/agent-hooks/claude.json"
-  local p="${OTTERMINAL_HOME}/bin/agent-plugin"
-  ...
-  command claude "${extra[@]}" "$@"
-}
-```
+| 에이전트 | shim 이 붙이는 것 |
+|---|---|
+| claude | `--settings`, `--plugin-dir`, 채팅·할 일 도구(`--mcp-config`), 메모리(`--append-system-prompt`) |
+| codex 0.149.0 이상 | `-c` 로 훅과 도구, `CODEX_HOME`(`~/.codex` 를 링크로 겹친 폴더) |
+| 그보다 낮은 codex | `-c notify=…` |
+| omp · pi | `-e` 로 확장 하나. 도구와 메모리, 인계 명령을 확장이 등록한다 |
 
-`--plugin-dir` 은 **그 실행 한 번**에만 적용됩니다. 그래서:
+`--help` 나 `login` 처럼 대화를 열지 않는 명령과 `codex exec`·`codex review` 에는 붙이지 않습니다.
 
-- otterminal 밖 터미널의 `claude` 에는 스킬이 나타나지 않습니다.
+주입은 **그 실행 한 번**에만 적용됩니다. 그래서:
+
+- otterminal 밖 터미널의 에이전트에는 명령이 나타나지 않습니다.
 - 사용자의 `~/.claude/settings.json`·`skills/`·`plugins/installed_plugins.json` 은
   수정되지 않고, 플러그인이 설치되지도 않습니다.
 - 바이너리를 갱신하면 스킬도 함께 갱신됩니다 (매 시작 시 전개).
