@@ -487,6 +487,7 @@ impl Server {
             self.report_subagent_activity(req);
             return None;
         }
+        self.watch_turn(req);
         let is_linker =
             req.state != activity::ENDED && agentadapter::takes_link(&req.agent, &req.session_id);
         if is_linker {

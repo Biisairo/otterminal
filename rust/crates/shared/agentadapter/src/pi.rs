@@ -35,6 +35,8 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     handoff: Handoff::Extension,
     chat_by_tool: true,
     ask_tool: "",
+    reply_line: ext::reply_line,
+    unreported_end: None,
 };
 
 fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {

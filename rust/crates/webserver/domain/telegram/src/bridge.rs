@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use otter_gocompat::time::format_std_duration;
+use otter_shared_agentadapter as agentadapter;
 use otter_shared_fanout::CancellationToken;
 use otter_shared_otterlog::{infof, warnf};
 use serde::Deserialize;
@@ -26,10 +27,12 @@ use crate::topics::{TopicMap, topics_path};
 use crate::transcript::last_reply;
 
 use gate::{Gate, Lane};
+use held::Held;
 
 #[cfg(test)]
 mod chatrig;
 mod gate;
+mod held;
 mod image;
 mod inbox;
 mod link;
@@ -47,6 +50,7 @@ pub use post::{ChatImage, ChatPost};
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Event {
     pub tool_id: String,
+    pub agent: String,
     pub hook: String,
     pub tool: String,
     pub detail: String,
@@ -135,8 +139,9 @@ pub(crate) const ALARM_RETRY_AFTER_MAX: Duration = Duration::from_secs(30);
 pub(crate) const CLEAR_BUTTONS_PARALLEL: usize = 4;
 /// Bot API 가 HTML 을 읽지 못했을 때 400 설명에 싣는 글.
 const PARSE_ERROR_TEXT: &str = "can't parse entities";
-/// 사용자에게 선택지를 묻는 도구.
-pub(crate) const ASK_TOOL: &str = "AskUserQuestion";
+const REASON_WAITING: &str = "waiting";
+const REASON_DONE: &str = "done";
+const REASON_FAILED: &str = "turn_failed";
 const HTTP_TOO_MANY: i64 = 429;
 /// 채팅을 모르는 Host 의 답.
 const CHAT_UNSUPPORTED: &str = "chat unsupported";
@@ -191,8 +196,41 @@ impl Item {
 }
 
 /// 탭 하나의 직전 hook (FR-TGB-51·55). 알람이 울릴 때 종류와 내용을 정한다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Told {
+    Waiting,
+    Done,
+    Unnamed,
+}
+
+impl Told {
+    fn by(ev: &Event) -> Option<Told> {
+        match ev.hook.as_str() {
+            "PermissionRequest" | "Notification" => Some(Told::Waiting),
+            "PreToolUse" if is_ask(ev) => Some(Told::Waiting),
+            "Stop" | "StopFailure" => Some(Told::Done),
+            "" => Some(Told::Unnamed),
+            _ => None,
+        }
+    }
+
+    fn wanted(reason: &str) -> Option<Told> {
+        match reason {
+            REASON_WAITING => Some(Told::Waiting),
+            REASON_DONE | REASON_FAILED => Some(Told::Done),
+            _ => None,
+        }
+    }
+}
+
+fn is_ask(ev: &Event) -> bool {
+    agentadapter::get(&ev.agent).is_ok_and(|a| !ev.tool.is_empty() && a.ask_tool == ev.tool)
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct TabState {
+    agent: String,
+    told: Option<Told>,
     transcript: String,
     ask: Option<Arc<Event>>,
     perm: Option<Arc<Event>>,
@@ -211,11 +249,13 @@ impl TabState {
     }
 
     fn observe(&mut self, ev: Event) {
+        self.told = Told::by(&ev);
+        self.agent.clone_from(&ev.agent);
         if !ev.transcript.is_empty() {
             self.transcript = ev.transcript.clone();
         }
         match ev.hook.as_str() {
-            "PreToolUse" if ev.tool == ASK_TOOL => self.ask = Some(Arc::new(ev)),
+            "PreToolUse" if is_ask(&ev) => self.ask = Some(Arc::new(ev)),
             "PermissionRequest" => self.perm = Some(Arc::new(ev)),
             "Notification" => self.notice = ev.detail,
             "StopFailure" => {
@@ -247,8 +287,8 @@ fn classify(reason: &str, ts: Option<&TabState>, tx: &'static Texts) -> (AlarmKi
     let empty = TabState::default();
     let ts = ts.unwrap_or(&empty);
     match reason {
-        "done" | "turn_failed" => {
-            if ts.failed || reason != "done" {
+        REASON_DONE | REASON_FAILED => {
+            if ts.failed || reason != REASON_DONE {
                 return (AlarmKind::new(Kind::Error), Body::Plain(ts.failure.clone()));
             }
             if ts.transcript.is_empty() {
@@ -256,12 +296,12 @@ fn classify(reason: &str, ts: Option<&TabState>, tx: &'static Texts) -> (AlarmKi
             }
             (
                 AlarmKind::new(Kind::Done),
-                Body::Reply(last_reply(&ts.transcript)),
+                Body::Reply(last_reply(&ts.agent, &ts.transcript)),
             )
         }
-        "waiting" => {
+        REASON_WAITING => {
             if let Some(p) = &ts.perm
-                && p.tool != ASK_TOOL
+                && !is_ask(p)
             {
                 let mut k = AlarmKind::new(Kind::Permission);
                 k.tool = p.tool.clone();
@@ -455,18 +495,29 @@ impl Bridge {
     }
 
     async fn work(&self, lane: Lane, mut rx: mpsc::Receiver<Item>, cancel: &CancellationToken) {
+        let mut held = Held::default();
         loop {
-            let it = tokio::select! {
+            let (it, is_overdue) = tokio::select! {
                 _ = cancel.cancelled() => return,
-                it = rx.recv() => it,
+                it = rx.recv() => (it, false),
+                it = held.overdue() => (Some(it), true),
             };
             let Some(it) = it else {
                 return;
             };
-            let alarm = it.sends_alarm();
-            self.process(it).await;
-            if alarm {
-                self.gate.end_alarm();
+            if !is_overdue && self.awaits_report(&it) {
+                held.put(it);
+                continue;
+            }
+            if let Item::Clear(tool) = &it {
+                while let Some(alarm) = held.next_of(tool) {
+                    self.finish(alarm).await;
+                }
+            }
+            let is_report = matches!(it, Item::Activity(_));
+            self.finish(it).await;
+            while is_report && let Some(alarm) = held.next_told(self) {
+                self.finish(alarm).await;
             }
             if lane == Lane::Chat
                 && rx.is_empty()
@@ -475,6 +526,25 @@ impl Bridge {
                 self.tell_lost(&c).await;
             }
         }
+    }
+
+    async fn finish(&self, it: Item) {
+        let alarm = it.sends_alarm();
+        self.process(it).await;
+        if alarm {
+            self.gate.end_alarm();
+        }
+    }
+
+    pub(crate) fn awaits_report(&self, it: &Item) -> bool {
+        let Item::Attention { tool, reason } = it else {
+            return false;
+        };
+        let Some(wanted) = Told::wanted(reason) else {
+            return false;
+        };
+        let told = self.lock().tabs.get(tool).and_then(|t| t.told);
+        !told.is_some_and(|t| t == wanted || t == Told::Unnamed)
     }
 
     /// 큐의 한 칸을 처리한다. 작업자만 부른다(시험은 직접 부른다).
@@ -721,7 +791,10 @@ impl Bridge {
 
     async fn alarm(&self, c: &Config, tool_id: &str, reason: &str) {
         // classify 는 transcript 를 읽으므로 잠금 밖에서 사본으로 한다 (FR-ATF-43 · FR-RD3-40).
-        let snap = self.lock().tabs.get(tool_id).cloned();
+        let snap = self.lock().tabs.get_mut(tool_id).map(|t| {
+            t.told = None;
+            t.clone()
+        });
         let tx = self.tx();
         let (kind, body) = classify(reason, snap.as_ref(), tx);
         if kind

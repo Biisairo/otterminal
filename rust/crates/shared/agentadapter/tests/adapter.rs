@@ -961,6 +961,169 @@ fn extension_reports_waiting_and_interrupt() {
 }
 
 #[test]
+fn extension_events_carry_the_bridge_fields() {
+    let hooks = [
+        ("session_start", "idle", "SessionStart"),
+        ("agent_start", "working", "UserPromptSubmit"),
+        ("tool_call", "working", "PreToolUse"),
+        ("tool_result", "working", "PostToolUse"),
+        ("turn_start", "working", "PostToolUse"),
+        ("agent_end", "done", "Stop"),
+        ("agent_failed", "done", "StopFailure"),
+        ("interrupted", "idle", "Interrupt"),
+        ("session_shutdown", "ended", "SessionEnd"),
+        ("question", "waiting", "PreToolUse"),
+        ("waiting", "waiting", "Notification"),
+    ];
+    for id in ["omp", "pi"] {
+        for (event, state, hook) in hooks {
+            let r = parse(id, &json!({ "event": event }).to_string()).unwrap();
+            assert_eq!(
+                (r.state.as_str(), r.hook.as_str()),
+                (state, hook),
+                "{event}"
+            );
+        }
+    }
+    let asked = json!({"event":"waiting","tool":"bash","detail":"ls","input":{"command":"ls"}});
+    let r = parse("omp", &asked.to_string()).unwrap();
+    assert_eq!(r.hook, "PermissionRequest");
+    assert_eq!(r.input.0, br#"{"command":"ls"}"#);
+    let over = json!({"event":"waiting","tool":"bash","inputOver":true});
+    let r = parse("omp", &over.to_string()).unwrap();
+    assert!(r.input_over && r.input.0.is_empty());
+    let big = json!({"event":"waiting","tool":"bash","input":{"command":"가".repeat(BRIDGE_INPUT_MAX / 3)}});
+    let r = parse("omp", &big.to_string()).unwrap();
+    assert!(r.input_over && r.input.0.is_empty());
+}
+
+#[test]
+fn codex_question_waits_for_the_user() {
+    let ask = |extra: &str| {
+        let payload = format!(
+            r#"{{"hook_event_name":"PreToolUse","tool_name":"request_user_input"{extra},"tool_input":{{"questions":[]}}}}"#
+        );
+        parse("codex", &payload).unwrap()
+    };
+    let r = ask("");
+    assert_eq!(
+        (r.state.as_str(), r.hook.as_str()),
+        ("waiting", "PreToolUse")
+    );
+    assert_eq!(r.input.0, br#"{"questions":[]}"#);
+    let r = ask(r#","agent_id":"x","agent_type":"default""#);
+    assert_eq!(r.state, "");
+}
+
+#[test]
+fn codex_approval_of_a_patch_names_the_files_only() {
+    let input = json!({ "command": "*** Begin Patch\n*** Update File: a.rs\n+x\n*** End Patch" });
+    let request = |tool: &str, input: &Value| {
+        let payload =
+            json!({"hook_event_name":"PermissionRequest","tool_name":tool,"tool_input":input});
+        parse("codex", &payload.to_string()).unwrap()
+    };
+    let r = request("apply_patch", &input);
+    assert_eq!((r.state.as_str(), r.detail.as_str()), ("waiting", "a.rs"));
+    assert!(r.input.0.is_empty() && !r.input_over);
+    let r = request("Bash", &json!({"command":"rm x"}));
+    assert_eq!(r.input.0, br#"{"command":"rm x"}"#);
+}
+
+#[test]
+fn reply_lines_are_the_agents_own_words() {
+    let read = |id: &str, line: Value| (get(id).unwrap().reply_line)(line.to_string().as_bytes());
+    let said = |text: &str| Some(text.to_owned());
+    let codex = |role: &str, kind: &str, text: &str| json!({"type":"response_item","payload":{"type":"message","role":role,"content":[{"type":kind,"text":text}]}});
+    assert_eq!(
+        read("codex", codex("assistant", "output_text", " a\n\n**b** ")),
+        said("a\n\n**b**")
+    );
+    assert_eq!(
+        read(
+            "codex",
+            codex(
+                "assistant",
+                "output_text",
+                "끝<oai-mem-citation>x\ny</oai-mem-citation>."
+            )
+        ),
+        said("끝.")
+    );
+    assert_eq!(
+        read(
+            "codex",
+            codex("assistant", "output_text", "끝 <oai-mem-citation>x")
+        ),
+        said("끝")
+    );
+    for line in [
+        codex("user", "input_text", "SECRET"),
+        codex("developer", "input_text", "SECRET"),
+        codex("assistant", "output_text", " "),
+        json!({"type":"response_item","payload":{"type":"reasoning","role":"assistant","content":[{"type":"output_text","text":"SECRET"}]}}),
+        json!({"type":"response_item","payload":{"type":"function_call_output","output":"SECRET"}}),
+        json!({"type":"event_msg","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"SECRET"}]}}),
+    ] {
+        assert_eq!(read("codex", line.clone()), None, "{line}");
+    }
+    for id in ["omp", "pi"] {
+        let message = |role: &str, content: Value| json!({"type":"message","message":{"role":role,"content":content}});
+        let text = json!([{"type":"thinking","thinking":"SECRET"},{"type":"text","text":"앞 "},{"type":"text","text":"뒤\n"},{"type":"toolCall","name":"bash"}]);
+        assert_eq!(read(id, message("assistant", text.clone())), said("앞 뒤"));
+        for line in [
+            message("assistant", json!([])),
+            message("assistant", json!([{"type":"toolCall","name":"bash"}])),
+            message("toolResult", text.clone()),
+            message("user", json!("SECRET")),
+            json!({"type":"custom","message":{"role":"assistant","content":text}}),
+        ] {
+            assert_eq!(read(id, line.clone()), None, "{id} {line}");
+        }
+    }
+    assert_eq!((get("codex").unwrap().reply_line)(b"{"), None);
+}
+
+#[test]
+fn codex_ends_without_a_hook_are_read_from_the_record() {
+    let end = |turn: &str, error: Value| {
+        json!({"type":"event_msg","payload":{"type":"task_complete","turn_id":turn,"error":error}})
+            .to_string()
+    };
+    let abort = |turn: &str, reason: &str| {
+        json!({"type":"event_msg","payload":{"type":"turn_aborted","turn_id":turn,"reason":reason}})
+            .to_string()
+    };
+    let failed = |why: &str| Some(TurnEnd::Failed(why.to_owned()));
+    let end_of = get("codex").unwrap().unreported_end.unwrap();
+    let lines = [
+        end("t1", json!({"message":"앞 턴"})),
+        end(
+            "t2",
+            json!({"message":"한도를 넘었다","codex_error_info":"other"}),
+        ),
+        end("t3", Value::Null),
+        end("t4", json!({"message":""})),
+        abort("t6", "interrupted"),
+        abort("t7", "replaced"),
+        "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_comp".to_owned(),
+    ];
+    let record = Rollout::of(&lines);
+    let path = record.path();
+    assert_eq!(end_of(&path, "t2"), failed("한도를 넘었다"));
+    assert_eq!(end_of(&path, "t1"), failed("앞 턴"));
+    assert_eq!(end_of(&path, "t4"), failed(""));
+    assert_eq!(end_of(&path, "t6"), Some(TurnEnd::Interrupted));
+    assert_eq!(end_of(&path, "t7"), None);
+    assert_eq!(end_of(&path, "t3"), None);
+    assert_eq!(end_of(&path, "t5"), None);
+    assert_eq!(end_of(Path::new("/no/such/rollout"), "t1"), None);
+    for id in ["claude", "omp", "pi"] {
+        assert!(get(id).unwrap().unreported_end.is_none(), "{id}");
+    }
+}
+
+#[test]
 fn codex_patch_shows_the_files() {
     let hook = |extra: &str, patch: &str| {
         let input = serde_json::json!({ "command": patch });
@@ -1117,6 +1280,10 @@ impl Rollout {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("rollout.jsonl"), lines.join("\n")).unwrap();
         Self { dir }
+    }
+
+    fn path(&self) -> std::path::PathBuf {
+        self.dir.path().join("rollout.jsonl")
     }
 
     fn usage(&self, event: &str) -> Option<Usage> {

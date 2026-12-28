@@ -299,3 +299,18 @@ omp 의 `agent_end` 는 `willContinue` 가 거짓일 때만 끝이다. 배경 �
 - 한도는 응답의 `x-codex-*` 헤더에서 온다. `primary`·`secondary` 마다 `used_percent`, `window_minutes`, `resets_at`(초)이 있다. 창의 길이는 요금제마다 다를 수 있다.
 - 응답에 여러 한도가 함께 오면 codex 는 마지막 것만 적는다. 계정 한도와 다른 모델의 한도를 함께 내면 다른 모델의 것만 남았다.
 - omp 와 pi 네 판의 `getContextUsage()` 는 `{tokens, contextWindow, percent}` 다. pi 는 압축 직후 `tokens` 가 비어 있다(형 선언의 설명). omp 는 첫 프롬프트 전에도 시스템 프롬프트의 크기를 낸다.
+
+### 11.8 실패·승인·질문 (M7 에서 확인)
+
+여섯 판(codex 0.149·0.180, omp 17·19, pi 0.78·1.12)을 격리 서버의 탭에서 돌려 보고를 받아 적었다.
+
+| 일 | codex | omp | pi |
+|---|---|---|---|
+| 모델 오류로 끝난 턴 | 훅이 오지 않는다. 기록의 `task_complete` 에 `error.message` 가 있다 | `agent_end` 의 마지막 글이 `stopReason: "error"` 이고 `errorMessage` 가 있다 | omp 와 같다 |
+| Esc 로 멈춘 턴 | 0.180 은 `Interrupt` 훅이 온다. 0.149 는 오지 않는다. 기록에는 둘 다 `turn_aborted` 가 `reason: "interrupted"` 로 남는다 | `stopReason: "aborted"` | omp 와 같다 |
+| 승인 요청 | `PermissionRequest` 의 `tool_input` 에 명령과 까닭이 있다. `apply_patch` 는 패치 전문이다 | `tool_approval_requested` 에 입력이 없다. `toolCallId` 가 앞선 `tool_call` 과 같다 | 없다 |
+| 사용자에게 묻는 도구 | `request_user_input` 의 `PreToolUse` 만 온다. plan 모드에서만 창이 뜬다. 다른 모드에서는 곧바로 오류를 돌려준다. 훅의 `permission_mode` 는 plan 모드에서도 `default` 라 가를 수 없다 | `ask` 의 `tool_call` 만 온다 | 없다 |
+
+- 질문의 입력은 두 에이전트 모두 claude 의 `AskUserQuestion` 과 같은 모양(`questions[].question·header·options[]`)이다.
+- codex 의 assistant 글은 `response_item` 으로 `Stop` 훅보다 먼저 기록에 닿는다. 메모리 기능을 켜면 `<oai-mem-citation>` 이 섞일 수 있다(소스에서 읽었다).
+- 데몬이 판정할 때 알람은 보고보다 먼저 브리지에 닿는다. 고치기 전에 claude 의 보고를 흉내 내 재니 승인 3건과 오류 3건 모두 내용 없이 나갔다.

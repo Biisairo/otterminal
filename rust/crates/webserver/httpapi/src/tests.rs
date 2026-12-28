@@ -64,6 +64,7 @@ mod toolenv;
 mod toolio;
 mod tools_api;
 mod transfer;
+mod turnwatch;
 mod usage;
 mod ws;
 mod wsc;

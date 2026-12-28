@@ -468,6 +468,7 @@ impl Server {
         }
         tg.sink.on_activity(telegram::Event {
             tool_id: req.tool_id.clone(),
+            agent: req.agent.clone(),
             hook: req.hook.clone(),
             tool: req.tool.clone(),
             detail: req.detail.clone(),

@@ -308,8 +308,11 @@ impl Rig {
     }
 }
 
+const ASK_TOOL: &str = "AskUserQuestion";
+
 fn ev(tool: &str, hook: &str) -> Event {
     Event {
+        agent: otter_shared_agentadapter::CLAUDE_ID.into(),
         tool_id: tool.into(),
         hook: hook.into(),
         ..Event::default()
@@ -1527,4 +1530,147 @@ fn finished_command_says_result_and_time() {
     assert!(en.contains("Command failed (12s)"), "{en}");
     let (kind, _) = classify("cmd_done:x", None, &KO);
     assert_eq!(kind.kind, Kind::Other);
+}
+
+#[tokio::test]
+async fn done_carries_each_agents_last_reply() {
+    let r = rig().await;
+    let codex = |role: &str, text: &str| {
+        json!({"type":"response_item","payload":{"type":"message","role":role,"content":[{"type":"output_text","text":text}]}}).to_string()
+    };
+    let ext = |role: &str, text: &str| {
+        json!({"type":"message","message":{"role":role,"content":[{"type":"text","text":text}]}})
+            .to_string()
+    };
+    for (agent, lines) in [
+        (
+            "codex",
+            [
+                codex("assistant", "**고쳤다**\n끝"),
+                codex("user", "SECRET"),
+            ],
+        ),
+        (
+            "omp",
+            [
+                ext("assistant", "**고쳤다**\n끝"),
+                ext("toolResult", "SECRET"),
+            ],
+        ),
+        (
+            "pi",
+            [ext("assistant", "**고쳤다**\n끝"), ext("user", "SECRET")],
+        ),
+    ] {
+        r.act(Event {
+            agent: agent.into(),
+            transcript: r.tp(&lines),
+            ..ev(TAB_A, "Stop")
+        })
+        .await;
+        r.attn(TAB_A, "done").await;
+        assert_eq!(folded(&r.sent()), "<b>고쳤다</b>\n끝", "{agent}");
+    }
+    r.act(Event {
+        agent: "nobody".into(),
+        ..ev(TAB_A, "Stop")
+    })
+    .await;
+    r.attn(TAB_A, "done").await;
+    assert!(!r.sent().contains("고쳤다"));
+}
+
+#[tokio::test]
+async fn each_agents_question_is_a_question() {
+    let r = rig().await;
+    let input = r#"{"questions":[{"id":"c","question":"어느 색?","options":[{"label":"빨강"}]}]}"#
+        .as_bytes();
+    for (agent, tool) in [("codex", "request_user_input"), ("omp", "ask")] {
+        r.act(Event {
+            agent: agent.into(),
+            tool: tool.into(),
+            input: input.to_vec(),
+            ..ev(TAB_A, "PreToolUse")
+        })
+        .await;
+        r.attn(TAB_A, "waiting").await;
+        let text = r.sent();
+        assert!(text.starts_with("❓ <b>질문</b>\n"), "{text}");
+        assert_eq!(folded(&text), "<b>어느 색?</b>\n1. 빨강");
+        r.act(ev(TAB_A, "PostToolUse")).await;
+    }
+    r.act(Event {
+        agent: "pi".into(),
+        tool: "ask".into(),
+        ..ev(TAB_A, "PreToolUse")
+    })
+    .await;
+    r.attn(TAB_A, "waiting").await;
+    assert!(r.sent().contains("<b>입력 대기</b>"));
+}
+
+async fn wait_sends(r: &Rig, n: usize) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while r.sends() < n {
+        assert!(Instant::now() < deadline, "알림 {n}건을 보내지 않았다");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+#[tokio::test]
+async fn an_alarm_waits_for_the_report_that_raised_it() {
+    let r = rig().await;
+    let cancel = CancellationToken::new();
+    let run = tokio::spawn(Arc::clone(&r.b).run(cancel.clone()));
+    let ask = |command: &str| Event {
+        tool: "Bash".into(),
+        input: json!({ "command": command }).to_string().into_bytes(),
+        ..ev(TAB_A, "PermissionRequest")
+    };
+    r.b.on_activity(ask("앞의 것"));
+    r.b.on_attention(TAB_A, "waiting");
+    wait_sends(&r, 1).await;
+    assert!(r.sent().contains("앞의 것"));
+
+    r.b.on_attention(TAB_A, "waiting");
+    r.b.on_activity(ev(TAB_A, "PostToolUse"));
+    r.b.on_activity(ev("tool-B", "PermissionRequest"));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(r.sends(), 1, "보고가 오기 전에 보냈다");
+    r.b.on_activity(ask("뒤의 것"));
+    wait_sends(&r, 2).await;
+    assert!(r.sent().contains("뒤의 것"));
+
+    r.b.on_attention(TAB_A, "turn_failed");
+    r.b.on_activity(Event {
+        detail: "rate_limit".into(),
+        ..ev(TAB_A, "StopFailure")
+    });
+    wait_sends(&r, 3).await;
+    assert_eq!(folded(&r.sent()), "rate_limit");
+
+    r.b.on_attention(TAB_A, "bell");
+    wait_sends(&r, 4).await;
+    assert!(r.sent().contains("<b>알림</b>"));
+    cancel.cancel();
+    run.await.unwrap();
+}
+
+#[tokio::test]
+async fn an_alarm_without_a_report_is_still_sent() {
+    let r = rig().await;
+    let cancel = CancellationToken::new();
+    let run = tokio::spawn(Arc::clone(&r.b).run(cancel.clone()));
+    r.b.on_attention(TAB_A, "done");
+    r.b.on_attention("tool-B", "waiting");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(r.sends(), 0);
+    r.b.on_attention_clear("tool-B");
+    wait_sends(&r, 1).await;
+    r.b.on_activity(ev(TAB_A, ""));
+    wait_sends(&r, 2).await;
+    r.b.on_attention(TAB_A, "waiting");
+    wait_sends(&r, 3).await;
+    cancel.cancel();
+    run.await.unwrap();
 }

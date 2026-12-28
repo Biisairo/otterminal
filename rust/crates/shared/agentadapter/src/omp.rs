@@ -46,6 +46,8 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     handoff: Handoff::Extension,
     chat_by_tool: true,
     ask_tool: "ask",
+    reply_line: ext::reply_line,
+    unreported_end: None,
 };
 
 const PLAIN: &[&str] = &[

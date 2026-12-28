@@ -98,6 +98,7 @@ async function load(agent, { settles = false, linked = false, landMs = 10_000 } 
       .replace('__OTTERCTL__', JSON.stringify(ctl))
       .replace('__AGENT__', JSON.stringify(agent))
       .replace('__HANDOFF__', JSON.stringify(at('migration.md')))
+      .replace('__ASK_TOOL__', JSON.stringify(agent === 'omp' ? 'ask' : ''))
       .replace(/const LAND_MS = [\d_]+/, `const LAND_MS = ${landMs}`),
   );
   if (linked) process.env.OTTERMINAL_TOOL_ID = 't1';
@@ -255,6 +256,50 @@ test('기다림은 무엇을 기다리는지와 함께 보고한다', { skip }, 
       ['session_start', '', ''],
     ],
   );
+});
+
+test('승인 요청은 앞서 부른 도구의 입력과 함께 보고한다', { skip }, async () => {
+  const x = await load('omp');
+  await x.emit('tool_call', { toolCallId: 'c1', toolName: 'bash', input: { command: 'rm x' } });
+  await x.emit('tool_call', { toolCallId: 'c2', toolName: 'write', input: { path: 'b', content: 'y'.repeat(20_000) } });
+  await x.emit('tool_approval_requested', { toolCallId: 'c1', toolName: 'bash' });
+  await x.emit('tool_approval_requested', { toolCallId: 'c2', toolName: 'write' });
+  await x.emit('tool_result', { toolCallId: 'c1', toolName: 'bash' });
+  await x.emit('tool_approval_requested', { toolCallId: 'c1', toolName: 'bash', reason: '까닭' });
+  const got = (await x.reports(6)).filter((r) => r.event === 'waiting');
+  assert.deepEqual(
+    got.map((r) => [r.detail, r.input, r.inputOver]),
+    [
+      ['rm x', { command: 'rm x' }, undefined],
+      ['b', undefined, true],
+      ['까닭', undefined, undefined],
+    ],
+  );
+});
+
+test('사용자에게 묻는 도구는 질문과 함께 기다림으로 보고한다', { skip }, async () => {
+  const input = { questions: [{ question: '어느 색?', options: [{ label: '빨강' }] }] };
+  const omp = await load('omp');
+  await omp.emit('tool_call', { toolCallId: 'c1', toolName: 'ask', input });
+  await omp.emit('tool_result', { toolCallId: 'c1', toolName: 'ask' });
+  const [asked, answered] = await omp.reports(2);
+  assert.deepEqual([asked.event, asked.tool, asked.input], ['question', 'ask', input]);
+  assert.equal(answered.event, 'tool_result');
+  const pi = await load('pi');
+  await pi.emit('tool_call', { toolCallId: 'c1', toolName: 'ask', input });
+  await pi.emit('tool_call', { toolCallId: 'c2', input });
+  assert.deepEqual(names(await pi.reports(2)), ['tool_call', 'tool_call']);
+});
+
+test('오류로 끝난 턴은 까닭과 함께 실패로 보고한다', { skip }, async () => {
+  const x = await load('omp');
+  await x.emit('agent_start');
+  await x.emit('agent_end', { messages: [DONE, { role: 'assistant', stopReason: 'error', content: [], errorMessage: '400 거절' }] });
+  await x.emit('agent_start');
+  await x.emit('agent_end', { messages: [{ role: 'assistant', stopReason: 'error', content: [] }] });
+  const got = await x.reports(4);
+  assert.deepEqual([got[1].event, got[1].detail], ['agent_failed', '400 거절']);
+  assert.deepEqual([got[3].event, got[3].detail], ['agent_failed', '']);
 });
 
 test('종료는 밀린 보고가 닿을 때까지 기다린다', { skip }, async () => {

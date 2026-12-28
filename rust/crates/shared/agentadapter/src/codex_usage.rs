@@ -93,7 +93,7 @@ pub(crate) fn usage(data: &[u8]) -> Option<Usage> {
     (found != Usage::default() || ev.hook_event_name == START_EVENT).then_some(found)
 }
 
-fn tail_of(path: &Path) -> io::Result<String> {
+pub(crate) fn tail_of(path: &Path) -> io::Result<String> {
     let mut file = File::open(path)?;
     let start = file.metadata()?.len().saturating_sub(TAIL_BYTES);
     file.seek(SeekFrom::Start(start))?;

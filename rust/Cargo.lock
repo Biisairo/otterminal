@@ -4384,6 +4384,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "otter-gocompat",
+ "otter-shared-agentadapter",
  "otter-shared-chatimage",
  "otter-shared-chatwire",
  "otter-shared-fanout",

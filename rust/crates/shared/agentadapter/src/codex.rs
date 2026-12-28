@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use otter_gocompat::json;
+use otter_gocompat::json::{self, RawMessage};
 use otter_shared_activity as activity;
 use otter_shared_otterenv::{ENV_HOME, ENV_TOOL_ID};
 use serde::Deserialize;
@@ -11,7 +11,10 @@ use sha2::{Digest, Sha256};
 use crate::codex_home::{HOME_ENV, SQLITE_ENV, has_skill, origin, overlay_env};
 use crate::handoff::NO_SKILL_FLAG;
 use crate::launch::{LaunchCtx, LaunchPlan, Version};
-use crate::{Adapter, Handoff, PolicyInjection, Report, Signals, claude, codex_usage};
+use crate::{
+    Adapter, Handoff, PolicyInjection, Report, Signals, bridge_input, claude, codex_record,
+    codex_usage,
+};
 
 const ID: &str = "codex";
 const HOOKS_SINCE: Version = (0, 149, 0);
@@ -20,12 +23,14 @@ const HOOK_TIMEOUT_SEC: u32 = 600;
 const LAST_HOOK_TIMEOUT_SEC: u32 = 3;
 const MCP_KEY: &str = "mcp_servers.otterminal";
 const NO_PLAN_TOOL: &str = "tools.update_plan.enabled=false";
+const ASK_EVENT: &str = "PreToolUse";
 const ACTIVITY: &str = "activity";
 const CONTEXT_EVENT: &str = "SessionStart";
 const NOTE_EVENTS: &[&str] = &["PostToolUse", "UserPromptSubmit"];
 const NPM_WRAPPER: &str = "cmd";
 const NPM_SCRIPT: &str = "node_modules/@openai/codex/bin/codex.js";
 const PATCH_TOOL: &str = "apply_patch";
+const ASK_TOOL: &str = "request_user_input";
 const PATCH_MARKS: &[&str] = &["*** Add File: ", "*** Update File: ", "*** Delete File: "];
 
 #[cfg(windows)]
@@ -78,7 +83,9 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     queue: Some(queue_argv),
     handoff: Handoff::Skill,
     chat_by_tool: true,
-    ask_tool: "request_user_input",
+    ask_tool: ASK_TOOL,
+    reply_line: codex_record::reply_line,
+    unreported_end: Some(codex_record::unreported_end),
 };
 
 #[derive(Deserialize, Default)]
@@ -91,7 +98,7 @@ struct NotifyEvent {
     hook_event_name: String,
     turn_id: String,
     tool_name: String,
-    tool_input: PatchInput,
+    tool_input: RawMessage,
 }
 
 #[derive(Deserialize, Default)]
@@ -113,11 +120,18 @@ pub(crate) fn parse_hook(data: &[u8]) -> Option<Report> {
 }
 
 fn with_codex_fields(mut r: Report, ev: NotifyEvent) -> Report {
-    let files = (ev.tool_name == PATCH_TOOL).then(|| patched_files(&ev.tool_input.command));
-    match (&mut r.sub, files) {
-        (Some(sub), Some(files)) => sub.detail = files,
-        (None, Some(files)) => r.detail = files,
-        _ => {}
+    if ev.tool_name == PATCH_TOOL {
+        let patch: PatchInput = json::unmarshal(&ev.tool_input.0).unwrap_or_default();
+        let files = patched_files(&patch.command);
+        match &mut r.sub {
+            Some(sub) => sub.detail = files,
+            None => r.detail = files,
+        }
+        (r.input, r.input_over) = (RawMessage::default(), false);
+    }
+    if r.sub.is_none() && ev.tool_name == ASK_TOOL && ev.hook_event_name == ASK_EVENT {
+        r.state = activity::WAITING.to_owned();
+        (r.input, r.input_over) = bridge_input(&ev.tool_input);
     }
     if r.sub.is_none() {
         r.prompt_id = ev.turn_id;

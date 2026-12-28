@@ -6,6 +6,7 @@
 mod claude;
 mod codex;
 mod codex_home;
+mod codex_record;
 mod codex_usage;
 mod ext;
 mod handoff;
@@ -18,9 +19,10 @@ mod resume;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use otter_gocompat::json::RawMessage;
+use otter_gocompat::json::{self, RawMessage};
 use otter_gocompat::{filepath, strconv};
 use otter_shared_statusline::Usage;
+use serde::Deserialize;
 
 pub use claude::CLAUDE_ID;
 pub use ext::ext_file;
@@ -127,6 +129,16 @@ pub type QueueFn = fn(&Path, &str, &str) -> Vec<String>;
 
 pub type UsageFn = fn(&[u8]) -> Option<Usage>;
 
+pub type ReplyLineFn = fn(&[u8]) -> Option<String>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TurnEnd {
+    Failed(String),
+    Interrupted,
+}
+
+pub type TurnEndFn = fn(&Path, &str) -> Option<TurnEnd>;
+
 /// 에이전트 하나의 선언이다 (FR-ADP-1). `Option` 필드의 `None` 은 "하지 않는다"는 선언이다.
 #[derive(Debug, Clone, Copy)]
 pub struct Adapter {
@@ -152,6 +164,8 @@ pub struct Adapter {
     pub handoff: Handoff,
     pub chat_by_tool: bool,
     pub ask_tool: &'static str,
+    pub reply_line: ReplyLineFn,
+    pub unreported_end: Option<TurnEndFn>,
 }
 
 /// 선언 전부다. id 순으로 둔다.
@@ -205,6 +219,33 @@ pub fn by_command(name: &str) -> Option<&'static Adapter> {
 
 pub fn takes_link(id: &str, session_id: &str) -> bool {
     get(id).is_ok_and(|a| a.prompt_link && !(a.activity_from_notify && session_id.is_empty()))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Block {
+    #[serde(rename = "type")]
+    kind: String,
+    text: String,
+}
+
+fn spoken(content: &RawMessage, kind: &str) -> Option<String> {
+    let blocks: Vec<Block> = json::unmarshal(&content.0).ok()?;
+    let text: String = blocks
+        .into_iter()
+        .filter(|b| b.kind == kind)
+        .map(|b| b.text)
+        .collect();
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
+fn bridge_input(input: &RawMessage) -> (RawMessage, bool) {
+    if input.0.len() > BRIDGE_INPUT_MAX {
+        (RawMessage::default(), true)
+    } else {
+        (input.clone(), false)
+    }
 }
 
 impl Adapter {

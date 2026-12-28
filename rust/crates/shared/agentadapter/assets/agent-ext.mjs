@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 const OTTERCTL = __OTTERCTL__;
 const AGENT = __AGENT__;
 const HANDOFF = __HANDOFF__;
+const ASK_TOOL = __ASK_TOOL__;
 const DETAIL_MAX = 4000;
+const INPUT_MAX = 16 * 1024;
 const FLUSH_MS = 1500;
 const LINK_GAP_FIRST_MS = 100;
 const LINK_GAP_MAX_MS = 2000;
@@ -73,6 +75,12 @@ function detailOf(name, input) {
   if (["grep", "glob", "find"].includes(name)) return String(input.pattern || "");
   return "";
 }
+
+const inputOf = (input) => {
+  const size = quiet(() => JSON.stringify(input).length, 0);
+  if (!size) return {};
+  return size > INPUT_MAX ? { inputOver: true } : { input };
+};
 
 const lastAssistant = (event) =>
   quiet(() => event.messages.filter((m) => m.role === "assistant").pop(), undefined);
@@ -470,6 +478,7 @@ export default function (pi) {
   let starts = 0;
   let last;
   let main;
+  const inputs = new Map();
 
   const door = openDoor(pi, () => main);
   const link = openLink({
@@ -509,9 +518,15 @@ export default function (pi) {
     running = false;
     const stop = last && last.stopReason;
     const isAborted = stop === "aborted";
+    const [event, detail] = isAborted
+      ? ["interrupted", ""]
+      : stop === "error"
+        ? ["agent_failed", String(last.errorMessage || "").slice(0, DETAIL_MAX)]
+        : ["agent_end", textOf(last)];
     const isOvertaken = isAborted && starts > 1;
     starts = isOvertaken ? 1 : 0;
-    report({ event: isAborted ? "interrupted" : "agent_end", detail: isAborted ? "" : textOf(last), ...ident(ctx) });
+    report({ event, detail, ...ident(ctx) });
+    inputs.clear();
     door.finished();
     chats.ended(stop);
     if (isOvertaken) begin(ctx);
@@ -561,17 +576,33 @@ export default function (pi) {
     else starts = Math.max(0, starts - 1);
   });
   on("agent_settled", (_e, ctx) => finish(ctx));
-  tell("tool_call", "tool_call", (e) => ({ tool: e.toolName || "", detail: detailOf(e.toolName, e.input) }));
+  on("tool_call", (e, ctx) => {
+    const tool = e.toolName || "";
+    const isAsking = tool !== "" && tool === ASK_TOOL;
+    inputs.set(e.toolCallId, e.input);
+    report({
+      event: isAsking ? "question" : "tool_call",
+      tool,
+      detail: detailOf(tool, e.input),
+      ...(isAsking ? inputOf(e.input) : {}),
+      ...ident(ctx),
+    });
+  });
   tell("tool_result", "tool_result", (e) => ({ tool: e.toolName || "" }));
   on("tool_result", (e) => {
+    inputs.delete(e.toolCallId);
     if (e.toolName === CHAT_SEND_TOOL && !e.isError) chats.sent(quiet(() => e.input.room));
   });
   tell("auto_compaction_start", "compaction");
   tell("session_compact", "compaction");
-  tell("tool_approval_requested", "waiting", (e) => ({
-    tool: e.toolName || "",
-    detail: detailOf(e.toolName, e.input) || String(e.reason || ""),
-  }));
+  tell("tool_approval_requested", "waiting", (e) => {
+    const input = e.input || inputs.get(e.toolCallId);
+    return {
+      tool: e.toolName || "",
+      detail: detailOf(e.toolName, input) || String(e.reason || ""),
+      ...inputOf(input),
+    };
+  });
   tell("tool_approval_resolved", "tool_result", (e) => ({ tool: e.toolName || "" }));
   tell("ui_prompt_start", "waiting", (e) => ({ detail: String(e.title || "") }));
   on("ui_prompt_end", (_e, ctx) => report({ event: running ? "turn_start" : "session_start", ...ident(ctx) }));

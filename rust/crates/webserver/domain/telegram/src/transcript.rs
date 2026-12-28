@@ -3,60 +3,16 @@
 
 use std::io::{Read, Seek, SeekFrom};
 
-use otter_gocompat::json::{self, RawMessage};
-use serde::Deserialize;
+use otter_shared_agentadapter as agentadapter;
 
 /// 끝에서 읽는 상한 (NFR-TGB-5).
 const LAST_SCAN_MAX: u64 = 512 << 10;
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct TMessage {
-    content: Option<RawMessage>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct TLine {
-    #[serde(rename = "type")]
-    kind: String,
-    #[serde(rename = "isSidechain")]
-    is_sidechain: bool,
-    message: TMessage,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct TBlock {
-    #[serde(rename = "type")]
-    kind: String,
-    text: String,
-}
-
-/// transcript 한 줄의 마지막 응답 글. 없으면 빈 글이다.
-fn reply_text(line: &[u8]) -> String {
-    let Ok(l) = json::unmarshal::<TLine>(line) else {
-        return String::new();
-    };
-    if l.kind != "assistant" || l.is_sidechain {
-        return String::new();
-    }
-    let content = l.message.content.map(|c| c.0).unwrap_or_default();
-    let Ok(blocks) = json::unmarshal::<Vec<TBlock>>(&content) else {
-        return String::new();
-    };
-    let mut last = String::new();
-    for b in blocks {
-        let s = b.text.trim();
-        if b.kind == "text" && !s.is_empty() {
-            last = s.to_owned();
-        }
-    }
-    last
-}
-
 /// 마지막 응답 글. 끝 512KB 만 본다.
-pub fn last_reply(path: &str) -> String {
+pub fn last_reply(agent: &str, path: &str) -> String {
+    let Ok(adapter) = agentadapter::get(agent) else {
+        return String::new();
+    };
     let Ok(mut f) = std::fs::File::open(path) else {
         return String::new();
     };
@@ -69,18 +25,16 @@ pub fn last_reply(path: &str) -> String {
     }
     let mut buf = Vec::new();
     let _ = f.read_to_end(&mut buf);
-    let mut last = String::new();
-    for line in buf.split(|&c| c == b'\n') {
-        let s = reply_text(line);
-        if !s.is_empty() {
-            last = s;
-        }
-    }
-    last
+    buf.split(|&c| c == b'\n')
+        .rev()
+        .find_map(adapter.reply_line)
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
 mod tests {
+    use otter_shared_agentadapter::CLAUDE_ID;
+
     use super::*;
 
     // 줄 모양은 2026-11-12 실측(Claude Code 2.1.322)의 키 구조를 따른다. 내용은 지어낸 것이다.
@@ -109,11 +63,11 @@ mod tests {
             + "\n";
         std::fs::write(&p, &body).unwrap();
         let ps = p.to_str().unwrap();
-        assert_eq!(last_reply(ps), "끝났습니다.");
+        assert_eq!(last_reply(CLAUDE_ID, ps), "끝났습니다.");
         std::fs::write(&p, body.clone() + &SAMPLE[5..].join("\n") + "\n").unwrap();
-        assert_eq!(last_reply(ps), "끝났습니다.");
+        assert_eq!(last_reply(CLAUDE_ID, ps), "끝났습니다.");
         assert_eq!(
-            last_reply(dir.path().join("없음.jsonl").to_str().unwrap()),
+            last_reply(CLAUDE_ID, dir.path().join("없음.jsonl").to_str().unwrap()),
             ""
         );
     }
@@ -125,6 +79,6 @@ mod tests {
         let head = r#"{"type":"assistant","isSidechain":false,"message":{"content":[{"type":"text","text":"앞"}]}}"#;
         let pad = format!(r#"{{"type":"user","x":"{}"}}"#, "z".repeat(600 << 10));
         std::fs::write(&p, format!("{head}\n{pad}\n")).unwrap();
-        assert_eq!(last_reply(p.to_str().unwrap()), "");
+        assert_eq!(last_reply(CLAUDE_ID, p.to_str().unwrap()), "");
     }
 }
