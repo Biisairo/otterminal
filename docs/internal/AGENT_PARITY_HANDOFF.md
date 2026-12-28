@@ -1,6 +1,6 @@
 # 착수 문서 — claude 에만 있는 기능을 codex · omp · pi 에서도 되게 한다
 
-- 씀: 2026-12-28, 인터뷰를 마치고 본편 스펙을 승인받은 세션이 고쳐 썼다
+- 씀: 2026-12-28, 구현 전 확인과 M1 을 마친 세션이 고쳐 썼다
 - 읽는 사람: 이 일을 잇는 다음 세션. 아래 착수 블록이 지시 전부다
 
 ## 착수 블록
@@ -10,11 +10,11 @@
 > 다음 기능구현은 현재 claude 만 되어있는 구현들을 codex, omp, pi coding agent에서도 되도록 하는거야.
 > 각각을 설치해보고 기능을 뜯어서 가장 동일하게 작동 가능하도록, 추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록 만들어야해.
 
-1. 읽는다: 이 문서 → [`AGENT_PARITY_SRS.md`](./AGENT_PARITY_SRS.md) 전부 → [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md) 4·5·7·9·10절 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절.
-2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 제품 코드는 고치지 않았다.
-3. **SRS 5절의 확인 11건(PV-AGP-1~11)을 한다.** 격리 실행과 가짜 모델로 한다. 결과를 조사 문서에 적는다. 요구와 다르면 구현하지 않고 스펙을 고쳐 사용자에게 묻는다.
+1. 읽는다: 이 문서 → [`AGENT_PARITY_SRS.md`](./AGENT_PARITY_SRS.md) 전부 → [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md) 4·5·7·9·10·11절 → [`FEATURE_DEV_RULES.md`](./FEATURE_DEV_RULES.md) 2·4·5절.
+2. 상태를 확인한다: worktree `~/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-parity`, `otterctl todo list`. 구현 전 확인 11건과 M1(SRS 3.1·3.2절)은 끝났다.
+3. **M2 부터 M8 까지 Todo 의 순서대로 구현한다.** 묶음마다 실패하는 시험 → 구현 → 검증 → 커밋이다. 남은 일과 배운 것은 2.1절에 있다.
 4. **`AGENT_ACCOUNTS_SRS.md` 를 쓴다.** 다중 계정(등록, 탭·폴더별 지정, 한도 조회, 전환, 자동 전환)과 omp 의 한도다. 본보기는 `CLAUDE_ACCOUNTS_SRS`, 사실은 조사 9절, 승인 범위는 D-AGP-4 다. 갈리는 것은 한 번에 하나씩 권장안과 함께 묻는다. 진짜 계정이 필요한 확인은 하기 전에 사용자에게 묻는다. 사용자가 확인하기 전에는 구현하지 않는다.
-5. 본편을 구현한다: 실패하는 시험 → 구현 → 검증(SRS 6절). 다중 계정의 확인을 기다리지 않아도 된다(D-AGP-9). SRS 8절의 개정 표시도 함께 한다.
+5. 본편은 다중 계정의 확인을 기다리지 않아도 된다(D-AGP-9). SRS 8절의 개정 표시도 함께 한다.
 6. 보고하고 main 병합과 push 를 묻는다. 확인 뒤에만 한다. 사용자는 **이 기능을 넣은 뒤 push 하기로 했다.** push 하면 5절의 CI 확인을 한다.
 
 ## 1. 요구의 뜻
@@ -29,7 +29,7 @@
 
 ## 2. 지금 상태
 
-- 조사와 인터뷰가 끝났다. 정한 것은 SRS 4절(D-AGP-1~12)이다. 다시 묻지 않는다.
+- 조사, 인터뷰, 구현 전 확인이 끝났다. 정한 것은 SRS 4절(D-AGP-1~17)이다. 다시 묻지 않는다. 확인의 결과는 조사 11절이다.
 - 본편 SRS 는 승인됐다. 다중 계정의 SRS 는 아직 없다.
 - codex 의 전용 서버와 `turn/steer` 는 되는 것을 확인하고 알렸으나 사용자가 고르지 않았다(D-AGP-6). 다시 권하지 않는다.
 
@@ -43,9 +43,38 @@
 | `scripts/run-ov5.sh`, `out/spec-ov5.json` | 겹친 폴더와 큐를 함께 돌린 예 |
 | `codex-src/codex/codex-rs` | codex 0.180 의 소스 |
 
+| `scripts/fake4.mjs <포트> <기록>` | `fake2.mjs` 에 MCP 도구를 부르는 말 `MCPTOOL`(`CHATSEND` 를 붙이면 `chat_send`)을 더했다 |
+| `scripts/ext3.mjs` | 글을 들고 있다가 턴 경계에 넣는 탐침 확장. M3 의 본보기다 |
+| `scripts/mcp2.py` | 시작·종료 시각과 받은 요청을 적는 MCP 서버 |
+| `oh/`, `oh-real/` | 빌드한 shim 과 기록만 하는 `otterctl` 을 둔 가짜 홈. 진짜 에이전트를 shim 으로 띄울 때 쓴다 |
+| `cxv/<판>` | codex 의 여러 판. macOS 는 0.130 이하를 막는다 |
+
 - 새로 돌리기 전에 `box.sh` 안의 `curl https://example.com` 이 실패하는지부터 확인한다.
 - codex 는 `cd /private/tmp/otter-agent-parity/work` 를 한 뒤 부른다. 사용자 홈 아래에서 부르면 샌드박스가 현재 폴더 읽기를 막아 실패한다. 이것 때문에 두 번 헛짚었다.
 - 두 시험을 동시에 돌리지 않는다. 가짜 모델의 포트가 하나다.
+
+### 2.1 구현의 상태
+
+M1 의 코드(`rust/crates/shared/agentadapter`):
+
+| 파일 | 하는 일 |
+|---|---|
+| `src/launch.rs` | `LaunchCtx` → `LaunchPlan`(인자, 환경 변수). 어댑터의 `launch_plan` 이 만든다. claude 는 `None` 이고 앞의 길을 쓴다 |
+| `src/codex.rs` · `src/codex_home.rs` | 판 가르기, 훅과 신뢰 해시, 겹친 폴더 |
+| `src/ext.rs` · `assets/agent-ext.mjs` | omp 와 pi 가 함께 쓰는 확장. 시험은 `scripts/test/agent-ext.test.mjs` |
+| `runtimebin/src/shim.rs` · `shim/version.rs` | 계획을 받아 실행한다. 판은 `agent-homes/codex-version` 에 기억한다 |
+
+M1 에서 M2 의 일부를 함께 했다: 신호 선언, codex 훅의 해석(claude 와 같은 함수), 승인 대기와 중단, 서브에이전트가 부모를 덮던 결함.
+
+남은 것:
+
+- **M2**: codex `apply_patch` 의 상세(FR-AGP-23). codex 의 `turn_id` 를 `prompt_id` 로 읽기. `/new` 뒤에 늦게 오는 옛 세션의 `SessionEnd` 무시(조사 11.3). omp 의 서브에이전트 활동 보고(`task:subagent:lifecycle`).
+- **M3**: 연결은 codex 에서는 주입한 `chat-mcp` 가, omp 와 pi 에서는 확장이 맡는다. 첫 프롬프트 전의 codex 는 연결이 없는 것으로 본다(D-AGP-14). omp 17.4 는 `message_start` 뒤에 초안을 되돌린다.
+- **M4**: 확장의 도구에는 `approval: "read"` 와 `loadMode: "essential"` 을 준다. codex 는 `default_tools_approval_mode="approve"`. omp 의 Todo 는 `--config=<파일>` 로 끈다. 훅에 `additionalContextLimit` 을 넣으면 신뢰 해시의 입력이 달라지므로 codex 가 낸 값으로 다시 맞춘다. 인계 스킬은 `codex_home.rs` 의 `skills` 에 더하고, 이름이 같으면 사용자의 것을 남긴다.
+- **M6**: codex 와 pi 의 재개 인자는 선언했다. 세션의 pid 조회와 `delegate --agent` 가 남았다.
+- **M8**: e2e(V-AGP-1), 설명서, SRS 8절의 개정 표시.
+
+기존에 있던 실패: `scripts/test/uiact-bundle.test.mjs` 의 `[cmdmark]` 시험이 `cmd-pin.js` 때문에 실패한다. 명령 고정(TM-1)이 묶음만 고치고 시험을 고치지 않았다. main 에도 있으므로 push 하면 CI 가 실패한다. 사용자에게 보고했다.
 
 ## 3. 관련 스펙 (`docs/internal/`)
 
@@ -90,6 +119,10 @@
 
 ## 6. 값을 치르고 배운 것
 
+- 에이전트가 낸 보고는 한 번에 하나씩 보낸다. 보고마다 프로세스를 따로 띄우면 순서가 바뀌어 끝난 탭이 "일하는 중" 에 멈춘다. 단위 시험으로는 보이지 않았고 진짜 에이전트를 띄워서 찾았다.
+- 옛 codex 의 `notify` 보고에는 세션 id 가 없다. 그것으로 "턴의 시작을 알리지 못하는 보고" 를 가른다. 가르지 않으면 옛 codex 의 완료 알람이 울리지 않는다.
+- Windows 대상의 clippy 는 시험 코드도 본다. unix 전용 시험만 쓰는 도우미는 그 모듈 안에 둔다.
+- 홈 아래에 폴더를 더하면 `homelayout.rs`, `docs/external/getting-started.md` 의 표, `go_cli_golden.json` 을 함께 고친다.
 - 결정 색인은 저장소 루트에서 `RUSTUP_TOOLCHAIN` 을 `rust/rust-toolchain.toml` 의 판으로 주고 만든다. 주지 않으면 옛 rustc 로 실패한다.
 - 실패를 가를 때는 러너의 조건을 로컬에서 흉내 낸다. bash 는 `SHELL=/bin/bash`, 도는 docker 는 `exit 0` 하는 가짜 `docker` 를 PATH 앞에, Windows 의 줄바꿈은 `GIT_CONFIG_SYSTEM` 에 `autocrlf=true` 를 둔 파일로 재현된다.
 - 서버는 docker 의 경로를 뜰 때 한 번 정한다. 상태 확인만 매번 PATH 를 다시 본다.
