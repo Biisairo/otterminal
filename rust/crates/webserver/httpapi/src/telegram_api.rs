@@ -753,14 +753,8 @@ impl telegram::Host for TelegramHost {
     /// 접속한 참가자 (FR-CTU-25). 이름은 이 노드를 기준으로 한 표시 이름이다 (FR-CUX-9).
     fn chat_online(&self) -> Option<Vec<telegram::ChatOnline>> {
         let s = self.0.upgrade()?;
-        let on = self.chat_state()?.online;
+        let chatwire::State { me, online: on, .. } = self.chat_state()?;
         let nodes = on.nodes.unwrap_or_default();
-        // 표시 이름은 "내 노드인가" 만 본다 — 내 노드 지문 뒤에 `-` 를 붙이면 그 판정의 기준이 된다.
-        let me = nodes
-            .iter()
-            .find(|n| n.self_)
-            .map(|n| format!("{}-", n.fp))
-            .unwrap_or_default();
         Some(
             on.participants
                 .unwrap_or_default()
@@ -770,7 +764,7 @@ impl telegram::Host for TelegramHost {
                     let act = s.attention().activity(&p.tool).unwrap_or_default();
                     telegram::ChatOnline {
                         id: p.id.clone(),
-                        name: telegram::display_name(&p.label, &p.id, &me),
+                        name: telegram::display_name(&p.label, &p.id, &me.id),
                         node: nodes
                             .iter()
                             .find(|n| n.fp == p.node)

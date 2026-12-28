@@ -1062,11 +1062,11 @@ async fn telegram_host_create_and_direct() {
     assert_eq!(rec.chat.load(Ordering::SeqCst), 2);
 }
 
-const ONLINE_STATE: &str = r#"{"me":{"id":"fpA-u1"},"rooms":[],"online":
+const ONLINE_STATE: &str = r#"{"me":{"id":"fpAfull-u1"},"rooms":[],"online":
  {"nodes":[{"fp":"fpA","name":"mac","online":true,"self":true}],
   "participants":[
-   {"id":"fpA-a1","label":"mac/작업탭","kind":"agent","node":"fpA","online":true,"tool":"p1"},
-   {"id":"fpA-a2","label":"mac/옛","kind":"agent","node":"fpA","online":true}]}}"#;
+   {"id":"fpAfull-a1","label":"mac/작업탭","kind":"agent","node":"fpA","online":true,"tool":"p1"},
+   {"id":"fpAfull-a2","label":"mac/옛","kind":"agent","node":"fpA","online":true}]}}"#;
 
 #[tokio::test]
 async fn telegram_host_online_carries_tool_window_and_state() {
@@ -1092,6 +1092,7 @@ async fn telegram_host_online_carries_tool_window_and_state() {
     let first = || host.chat_online().unwrap().remove(0);
     let old = || host.chat_online().unwrap().remove(1);
     assert_eq!(first().tool, "p1");
+    assert_eq!(first().name, "작업탭");
     assert_eq!(first().window, "작업창");
     assert_eq!((first().state.as_str(), first().failed), ("", false));
     tr.set_activity("p1", "working", "", "");
@@ -1111,7 +1112,7 @@ async fn telegram_host_online_carries_tool_window_and_state() {
     assert_eq!(
         old(),
         telegram::ChatOnline {
-            id: "fpA-a2".into(),
+            id: "fpAfull-a2".into(),
             name: "옛".into(),
             node: "mac".into(),
             ..Default::default()
@@ -1119,7 +1120,7 @@ async fn telegram_host_online_carries_tool_window_and_state() {
     );
 }
 
-const ONLINE: &str = r#"{"online":{"nodes":[{"fp":"fpA","name":"mac","online":true,"self":true},
+const ONLINE: &str = r#"{"me":{"id":"fpA-u1"},"online":{"nodes":[{"fp":"fpA","name":"mac","online":true,"self":true},
   {"fp":"fpB","name":"office","online":true,"self":false}],
  "participants":[
   {"id":"fpA-u1","label":"mac/나","kind":"user","node":"fpA","online":true},
