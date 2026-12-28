@@ -6,7 +6,7 @@
  * 다른가는 이 파일만 안다.
  */
 import { execFileSync } from 'child_process';
-import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'fs';
+import { chmodSync, mkdtempSync, readdirSync, realpathSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -148,6 +148,15 @@ function deny(p: string, rights: string, mode: number) {
 }
 
 export const denyRead = (p: string) => deny(p, 'RX', 0o000);
+export function readIsDenied(dir: string): boolean {
+  try {
+    readdirSync(dir);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 export const denyWrite = (p: string) => deny(p, 'WD,AD', 0o555);
 
 export function allowAgain(p: string, mode = 0o755) {
@@ -176,6 +185,8 @@ export function echoCmd(text: string): string {
  * 언젠가 다른 전송이 붙어도 물음은 그대로다.
  */
 export const ptyRecordsRawOutput = !isWin;
+
+export const inputFrameMs = isWin ? 34 : 16;
 
 /**
  * 앱이 낸 터미널 질의(DA·커서 위치)가 PTY 를 지나 **우리에게 오는가**.

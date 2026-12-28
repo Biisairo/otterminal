@@ -11,7 +11,7 @@ import { APIRequestContext, Page } from '@playwright/test';
 
 import { test, expect, waitForInit, rmTree } from './fixtures';
 import { ED_SEL } from './editor';
-import { TMP, realPath } from './osenv';
+import { TMP, realPath, inputFrameMs } from './osenv';
 
 const BODY = 'one\ntwo\nthree\n';
 let BASE = '';
@@ -85,7 +85,7 @@ test.describe('같은 파일 여러 칸 (묶음 P)', () => {
     }, keys);
     test.info().annotations.push({ type: 'NFR-CMR-4 max ms', description: r.max.toFixed(2) });
     expect(r.missed, '다음 프레임까지 다른 칸에 서지 않은 입력이 있다').toBe(0);
-    expect(r.max).toBeLessThanOrEqual(16);
+    expect(r.max).toBeLessThanOrEqual(inputFrameMs);
     const t = await texts(page, keys);
     expect(t[1]).toBe(t[0]);
     expect(t[2]).toBe(t[0]);

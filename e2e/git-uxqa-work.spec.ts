@@ -197,16 +197,17 @@ test('UQF-95: 관측이 없는 저장소는 변경 수 대신 – 를 보인다'
   put(repo, 'f.txt', 'x\n');
   const r = await request.post('/api/git/repos/pin', { data: { path: repo } });
   expect(r.ok()).toBeTruthy();
-  await page.route('**/api/git/repos?*', async (route) => {
-    const u = new URL(route.request().url());
-    u.searchParams.delete('observe');
-    await route.continue({ url: u.toString() });
+  await page.route(/\/api\/git\/repos(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const { pinned } = await response.json();
+    await route.fulfill({ response, json: { pinned: pinned.map((e: any) => ({ ...e, badge: null })) } });
   });
   await waitForInit(page);
   await openGitTab(page);
   const badge = page.locator(`#repo-entries .ed-entry[data-git-repo="${cssPath(repo)}"] .git-badge`);
   await expect(badge).toHaveText('–', { timeout: 15000 });
   await expect(badge).toHaveAttribute('title', '변경 수를 아직 모릅니다');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 const note = (page: Page) => changes(page).locator('.git-partial-note');

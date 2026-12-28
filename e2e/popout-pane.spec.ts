@@ -4,7 +4,7 @@ import { join } from 'path';
 import { Page } from '@playwright/test';
 
 import { test, expect, enterDocRoot, makeDocDirty, openDocFile, plainWindows, rmTree, waitForInit, waitSettled, waitShellReady, JSON_HDR } from './fixtures';
-import { TMP, isWin, numberedLinesCmd, realPath } from './osenv';
+import { TMP, isWin, numberedLinesCmd, realPath, ptyRecordsRawOutput } from './osenv';
 import { BTN, MARK, activeOf, connected, mockChat, popupFrom, popupReady, popups } from './popout-fx';
 import { BACK, OUT, OUT_TAB, POP, RAISE, focusedOf, paneOf, panesIn, popPane, popTab, splitTwo, threeTabs, waitClosed } from './popout-pane-fx';
 
@@ -542,7 +542,7 @@ test('FR-UQF-187: 팝업으로 뺀 터미널에 보던 짧은 출력이 그대�
   });
   await expect.poll(async () => (await seen()).rows, { timeout: 15000 }).toBeLessThan(45);
   await waitSettled(p);
-  expect(await seen()).toMatchObject({ base: 0, hit: 8 });
+  expect(await seen()).toMatchObject(ptyRecordsRawOutput ? { base: 0, hit: 8 } : { hit: 8 });
 });
 
 test('FR-UQF-203: 칸이 빠진 창의 행에만 표식이 있고, 다시 넣으면 사라진다', async ({ page }) => {

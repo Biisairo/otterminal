@@ -6,7 +6,7 @@ import { join } from 'path';
 import { Page } from '@playwright/test';
 
 import { test, expect, rmTree, addEditorRoot, waitForInit, switchToEditorRoot, openExplorerSide } from './fixtures';
-import { TMP, allowAgain, cssPath, denyRead, denyWrite, realPath } from './osenv';
+import { TMP, allowAgain, cssPath, denyRead, denyWrite, realPath, readIsDenied } from './osenv';
 
 let BASE = '';
 test.beforeAll(() => { BASE = realPath(mkdtempSync(join(TMP, 'otter-uqf-st-'))) });
@@ -99,8 +99,10 @@ test.describe('FR-UQF-54 — 읽을 수 없는 폴더', () => {
     const locked = join(BASE, 'addhost', 'locked');
     mkdirSync(locked);
     denyRead(locked);
+    const denied = readIsDenied(locked);
     const r = await request.post('/api/editors/add', { data: { path: locked } });
     allowAgain(locked);
+    test.skip(!denied, '이 계정은 읽기 거부를 지나친다');
     expect(r.status()).toBe(403);
     expect((await r.json()).code).toBe('permission_denied');
   });
@@ -128,6 +130,7 @@ test.describe('FR-UQF-54 — 갱신 실패의 까닭', () => {
     await request.post('/api/git/init', { data: { path: root } });
     denyRead(root);
     try {
+      test.skip(!readIsDenied(root), '이 계정은 읽기 거부를 지나친다');
       await page.reload();
       await page.locator('.ed-win').first().waitFor({ timeout: 30000 });
       await page.evaluate(() => { const a = (window as any).app; a.editor.pane.edSetSide(a.tool.life.aw(), 'changes') });

@@ -136,10 +136,11 @@ impl Config {
     }
 
     fn shrink_home(&self, p: &str) -> String {
-        if self.home.is_empty() || !p.starts_with(&self.home) {
+        let clean = filepath::clean(p);
+        if self.home.is_empty() || !clean.starts_with(&self.home) {
             return p.to_string();
         }
-        let rest = &p[self.home.len()..];
+        let rest = &clean[self.home.len()..];
         match rest.as_bytes().first() {
             None => "~".to_string(),
             Some(b'/' | b'\\') => format!("~/{}", rest.trim_start_matches(['/', '\\'])),
