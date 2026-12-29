@@ -70,7 +70,7 @@ class SettingsSearch {
     const has=text=>qs.some(x=>text.includes(x));
     const ranges=[];
     let hits=0;
-    for(const tab of this.view.tabs()){
+    for(const tab of this.view.tabs().filter(x=>!x.hidden)){
       const pn=document.getElementById('panel-'+tab.dataset.tab);
       if(!pn) continue;
       const name=(tab.textContent||'').trim();

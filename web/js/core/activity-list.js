@@ -191,13 +191,14 @@ class ActivityList extends Controller {
     const sl=statusLineView(this.app._limits,Date.now());
     const acctSl=cacct?claudeAcctStatusLines(this.app._claudeAcctOtherSl):[];   // MOBILE_UX_OVERHAUL_SRS FR-MUX-81
     const agentSl=agentLimitLines(this.app._limits,Date.now());
-    if(!accounts.length&&!sl&&!acctSl.length&&!agentSl.length) return out;
-    const view={accounts,next:accounts.length>1,auto:cacct?claudeAcctAutoView(this.app._claudeAcctAuto):null,acctSl,sl,agentSl};
+    const desks=cacct&&this.app.agentAccts?this.app.agentAccts.foots():[];
+    if(!accounts.length&&!sl&&!acctSl.length&&!agentSl.length&&!desks.length) return out;
+    const view={accounts,next:accounts.length>1,auto:cacct?claudeAcctAutoView(this.app._claudeAcctAuto):null,acctSl,sl,agentSl,...(desks.length?{desks}:{})};
     // UX_AUDIT_FIX_SRS FR-UXF-73 (D-25): 데스크톱도 요약 줄이 먼저다.
     //   이전 동작: 요약 줄은 모바일에만 있었다 (MOBILE_UX_OVERHAUL_SRS FR-MUX-73)
     //   새  동작: 두 모드 모두. 펼침은 기기에 기억한다 (FR-UXF-74)
     //   이유:     진단 D17·X8 — 데스크톱 바닥이 늘 약 250px 를 차지했다
-    view.sum=actUsageSumView(accounts,acctSl.concat(sl||[],agentSl),this._actUsageOpenNow());
+    view.sum=actUsageSumView(accounts.length||!desks.length?accounts:desks[0].accounts,acctSl.concat(sl||[],agentSl),this._actUsageOpenNow());
     out.push({t:'foot',view});
     return out;
   }
@@ -262,6 +263,7 @@ class ActivityList extends Controller {
       if(!view.sum.open) return foot;
     }
     if(view.accounts.length) this.app.claude._claudeAcctFootFill(foot,view);
+    for(const d of view.desks||[]) this.app.agentAccts.desks.find(x=>x.agent===d.agent)._claudeAcctFootFill(foot,d);
     // FR-CAC-93 · D-CAC-37: statusLine 은 머리 한 줄 아래 좁은 카드와 같은 줄 모양이다. 오래됨은 흐림·툴팁이다.
     // 계정을 모르는 보고는 이름 칸이 빈 마지막 줄이다.
     const lines=(view.acctSl||[]).slice();

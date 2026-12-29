@@ -250,7 +250,7 @@ Object.assign(Renderer.prototype, {
       const attn=tab.type===TAB_TYPE_CHAT?!!app.chat.chatRoomAlarmed?.(tab.roomId):app.attn.attnHas(tab.toolId);
       // FR-RTU-41: 미리보기 탭은 기울임이다 — "이 자리는 곧 대체된다".
       // CLAUDE_ACCOUNTS_SRS FR-CAC-95: 적용되는 계정의 배경 틴트. 활성·알람 표식은 그 위에 그대로 선다.
-      const tint=app.claude.maps.claudeTabTint?app.claude.maps.claudeTabTint(tab):null;
+      const {tint,title:pins}=app.agentAccts.tint(tab);
       tabEl.className='pn-tab'+(active?' active':'')+(attn?' attn':'')+(isGit?' git':'')
         +(tab.preview?' '+REPO_PREVIEW_CLASS:'')+(tint?' cacct-tint':'')
         +(tab.type===TAB_TYPE_CHAT&&app.chat.window?._chatTabGone?.(tab)?' gone':'');
@@ -265,7 +265,7 @@ Object.assign(Renderer.prototype, {
       stateIconSync(tabEl,st,tabEl.querySelector('.pn-tab-x'));
       // TAB_WIDTH_SRS FR-TBW-6 / D-5: **언제나** 붙인다 — 잘리지 않는 폭에서는
       // 보이지 않을 뿐이므로 해가 없다.
-      tabEl.title=(tab.preview?REPO_PREVIEW_TITLE:name)+(tint?'\n'+tint.title:'');
+      tabEl.title=(tab.preview?REPO_PREVIEW_TITLE:name)+(pins?'\n'+pins:'');
       stateLabelSync(tabEl,st);
       kids.push(tabEl);
     }

@@ -48,13 +48,14 @@ class AgentsController extends Controller {
     this.app.wsSync._restoreNote('activity',toolId);   // FR-RSF-4
     if(state===ACTIVITY_STATE.ENDED){ // 종료 → 카드 제거
       if(this.app._activity.delete(toolId)) this.agentsRender();
+      this.app.agentAccts?.seen();
       return;
     }
     // FR-AAP-13/21: 기존 항목은 제자리 갱신(순서 불변), 신규는 Map 끝(=최하단)에 추가
     // FR-ACU-16: SSE 는 사용량을 싣지 않는다 — 있던 것을 지우면 막대가 깜빡인다.
     // SUBAGENT_USAGE_SRS FR-SAU-25: 서브에이전트 목록도 같다.
     const prev=this.app._activity.get(toolId);
-    this.app._activity.set(toolId,{state,tool:tool||'',detail:detail||'',interrupt:interrupt||'',failed:!!failed,usage:prev&&prev.usage,subagents:prev&&prev.subagents});
+    this.app._activity.set(toolId,{state,tool:tool||'',detail:detail||'',interrupt:interrupt||'',failed:!!failed,agent:prev?prev.agent:'',usage:prev&&prev.usage,subagents:prev&&prev.subagents});
     this.agentsRender();
     this.app.chat?.views?._chatViewsPaint?.(); // ISSUE_TREE_CHAT_SRS FR-CUX-12: 참가자 행의 상태
   }
@@ -80,12 +81,14 @@ class AgentsController extends Controller {
         if(!a||!a.toolId) continue;
         seen.add(a.toolId);
         if(flight.has(a.toolId)) continue;
-        this.app._activity.set(a.toolId,{state:a.state,tool:a.tool||'',detail:a.detail||'',interrupt:a.interrupt||'',failed:!!a.failed,usage:a.usage,subagents:a.subagents}); // FR-ACU-17 · FR-SAU-25
+        this.app._activity.set(a.toolId,{state:a.state,tool:a.tool||'',detail:a.detail||'',interrupt:a.interrupt||'',failed:!!a.failed,agent:a.agent||'',
+          usage:a.usage,subagents:a.subagents}); // FR-ACU-17 · FR-SAU-25
       }
       for(const id of Array.from(this.app._activity.keys())){
         if(!seen.has(id)&&!flight.has(id)) this.app._activity.delete(id);
       }
       this.app.wsSync._restoreEnd('activity',flight);
+      this.app.agentAccts?.seen();
       this._actStaleCount(true);
       this.agentsRender();
     }).catch(()=>{this.app.wsSync._restoreEnd('activity',flight);this._actStaleCount(false)});

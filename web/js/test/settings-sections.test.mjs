@@ -598,7 +598,7 @@ test('FR-UQF-149: 창 배치 판은 현지·상대 시각과 창·탭 수로 적
  * 걸리고 notify 는 자기 스위치 셋에 건다 — 같은 대상이 없어 `initAttn` 뒤로 옮겨도 도는 순서가 바뀌지 않는다.
  */
 const OLD_ORDER = ['theme', 'modal', 'search', 'shortcuts', 'display', 'terminal', 'code', 'paint', 'backup',
-  'sandbox', 'access', 'edges', 'profile', 'telegram', 'server', 'claude', 'initSaveButtons', 'initStatusBar',
+  'sandbox', 'access', 'edges', 'profile', 'telegram', 'server', 'claude', 'codex', 'pi', 'initSaveButtons', 'initStatusBar',
   'statusbar', 'presets', 'initMobile', 'initMobileKeybar', 'initAttn', 'notify', 'polling'];
 
 /**
@@ -611,7 +611,7 @@ const OPEN_PART = OLD_ORDER.filter((x) => !BOOT_PART.includes(x) || x === 'initM
 
 const SECTION_CLASSES = ['ThemeSection', 'ShortcutsSection', 'DisplaySection', 'TerminalSection', 'CodeSection',
   'BackupSection', 'SandboxSection', 'AccessSection', 'EdgesSection', 'ProfileSection', 'TelegramSection',
-  'ServerSection', 'ClaudeSection', 'StatusbarSection', 'PresetsSection', 'NotifySection', 'PollingSection'];
+  'ServerSection', 'ClaudeSection', 'CodexAccountsSection', 'PiLoginsSection', 'StatusbarSection', 'PresetsSection', 'NotifySection', 'PollingSection'];
 
 function loadController() {
   return load([...BASE, ...SETTINGS], {

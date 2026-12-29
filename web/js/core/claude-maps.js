@@ -59,14 +59,14 @@ function claudeAcctDirect(maps,accounts,norm){
 function claudeAcctColorOf(a){ return CLAUDE_ACCT_COLOR_RE.test(a.color)?a.color:CLAUDE_ACCT_COLOR_DEFAULT }
 
 /** FR-CAC-95: 틴트의 값. 적용되는 계정이 없으면(전역 활성 계정) null 이다. */
-function claudeAcctTabTint(res){
+function claudeAcctTabTint(res,say=p=>t('cacct.map.tab_title',p)){
   if(!res||!res.account) return null;
   const tab=res.source==='tab';
   return {
     color:claudeAcctColorOf(res.account),
     alpha:tab?CLAUDE_ACCT_TINT_TAB:CLAUDE_ACCT_TINT_FOLDER,
     source:res.source,
-    title:t('cacct.map.tab_title',{name:res.account.alias||res.account.email,
+    title:say({name:res.account.alias||res.account.email,
       where:tab?t('cacct.map.src_tab'):t('cacct.map.src_folder',{p:res.folder})}),
   };
 }
@@ -107,11 +107,11 @@ function claudeAcctTabMenuWhy(tab,accounts){
 }
 
 /** FR-CAC-95a · D-CAC-31: 계정 고르기 메뉴. 탭이면 해제와 안내가 붙는다. */
-function claudeAcctPickItems(accounts,cur,kind){
+function claudeAcctPickItems(accounts,cur,kind,note){
   const items=(Array.isArray(accounts)?accounts:[]).map(a=>({id:'acct:'+a.id,accountId:a.id,label:a.alias||a.email,cur:a.id===cur}));
-  if(kind!=='tab') return items;
-  if(cur) items.push({sep:true},{id:'clear',accountId:'',label:t('cacct.map.tab_clear')});
-  items.push({sep:true},{label:t('cacct.map.tab_note'),static:true});
+  if(kind!=='tab'&&!note) return items;
+  if(kind==='tab'&&cur) items.push({sep:true},{id:'clear',accountId:'',label:t('cacct.map.tab_clear')});
+  items.push({sep:true},{label:note||t('cacct.map.tab_note'),static:true});
   return items;
 }
 
@@ -124,11 +124,26 @@ function claudeAcctUnlinkWhy(maps,accounts,norm){
 function claudeAcctPinnedNotice(d){ return d&&d.pinnedRunning?t('cacct.pinned_running'):'' }
 
 class ClaudeMaps extends Controller {
+  get table(){ return this.app._claudeMaps }
+  set table(v){ this.app._claudeMaps=v }
+
+  get accts(){ return this.app._claudeAccts }
+
+  _url(act){ return '/api/claude-accounts/'+act }
+
+  _askNorm(p){ return apiGet(this._url('resolve'),{query:{cwd:p}}) }
+
+  _note(){ return '' }
+
+  _tabTitle(p){ return t('cacct.map.tab_title',p) }
+
+  _saveWhat(){ return t('cacct.map.save_failed') }
+
   /** FR-CAC-95a: 매핑을 다시 받는다. 503 은 계정 기능이 없는 서버다 — 화면에 아무것도 붙이지 않는다. */
   async _claudeMapsLoad(){
-    const r=await apiGet('/api/claude-accounts/mappings');
-    if(r.ok&&r.data) this.app._claudeMaps=r.data;
-    else if(r.status===503) this.app._claudeMaps=null;
+    const r=await apiGet(this._url('mappings'));
+    if(r.ok&&r.data) this.table=r.data;
+    else if(r.status===503) this.table=null;
     this._claudeMapsRepaint();
   }
 
@@ -146,7 +161,7 @@ class ClaudeMaps extends Controller {
 
   /** 폴더 연결이 하나라도 있는가. 없으면 경로를 정규화할 까닭이 없다. */
   _claudeHasFolders(){
-    const f=this.app._claudeMaps&&this.app._claudeMaps.folders;
+    const f=this.table&&this.table.folders;
     return !!f&&Object.keys(f).length>0;
   }
 
@@ -160,7 +175,7 @@ class ClaudeMaps extends Controller {
     const m=this._claudeNormMap;
     if(m.has(p)) return m.get(p)||'';
     m.set(p,'');
-    apiGet('/api/claude-accounts/resolve',{query:{cwd:p}}).then(r=>{
+    this._askNorm(p).then(r=>{
       if(r.ok&&r.data&&r.data.path){m.set(p,r.data.path);this._claudeRepaintSoon()}
     });
     return '';
@@ -183,9 +198,9 @@ class ClaudeMaps extends Controller {
 
   /** FR-CAC-95: 탭 틴트의 값. 계정 기능이 없거나 터미널 탭이 아니면 null. */
   claudeTabTint(tab){
-    if(!this.app._claudeMaps||!tab||!tab.toolId) return null;
+    if(!this.table||!tab||!tab.toolId) return null;
     const norm=this._claudeNorm(this._claudeTabCwd(tab.toolId));
-    return claudeAcctTabTint(claudeAcctResolve(this.app._claudeMaps,this.app._claudeAccts,tab.toolId,norm));
+    return claudeAcctTabTint(claudeAcctResolve(this.table,this.accts,tab.toolId,norm),p=>this._tabTitle(p));
   }
 
   /** 터미널의 cwd 가 바뀌었다. 폴더 연결이 있을 때만 다시 칠한다. */
@@ -193,22 +208,22 @@ class ClaudeMaps extends Controller {
 
   /** FR-CAC-96 */
   claudeRepoChip(path){
-    if(!this.app._claudeMaps) return null;
-    return claudeAcctRepoChip(this.app._claudeMaps,this.app._claudeAccts,this._claudeNorm(path));
+    if(!this.table) return null;
+    return claudeAcctRepoChip(this.table,this.accts,this._claudeNorm(path));
   }
 
   _claudeFolderNorm(root,path){ return claudeAcctNormUnder(root,this._claudeNorm(root),path) }
 
   /** FR-CAC-97 */
   claudeFolderChip(root,path){
-    if(!this.app._claudeMaps) return null;
-    return claudeAcctFolderChip(this.app._claudeMaps,this.app._claudeAccts,this._claudeFolderNorm(root,path));
+    if(!this.table) return null;
+    return claudeAcctFolderChip(this.table,this.accts,this._claudeFolderNorm(root,path));
   }
 
   async _claudeMapPut(body){
-    const r=await apiPut('/api/claude-accounts/mappings',body);
-    if(!r.ok){ Toast.show(apiErrText(r,t('cacct.map.save_failed')),'err'); return r }
-    this.app._claudeMaps=r.data;
+    const r=await apiPut(this._url('mappings'),body);
+    if(!r.ok){ Toast.show(apiErrText(r,this._saveWhat()),'err'); return r }
+    this.table=r.data;
     this._claudeMapsRepaint();
     return r;
   }
@@ -218,31 +233,31 @@ class ClaudeMaps extends Controller {
    * 연다 — 메뉴는 한 번에 하나라 앞 메뉴가 닫히며 새 메뉴를 함께 닫는다.
    */
   _claudePickMenu(cur,kind,at,pick){
-    const items=claudeAcctPickItems(this.app._claudeAccts,cur,kind).map(it=>
+    const items=claudeAcctPickItems(this.accts,cur,kind,this._note()).map(it=>
       it.sep||it.static?it:{id:it.id,label:it.label,cur:it.cur,onClick:()=>pick(it.accountId)});
     TIMERS.defer(()=>UIKit.menu(items,{at,cls:'cacct-pick-menu'}),{label:'cacct-pick-menu'});
   }
 
   /** FR-CAC-85: 탭 우클릭 메뉴의 항목. 계정 기능이 없는 서버면 항목이 없다. */
   claudeTabMenuItem(tab,at){
-    if(!this.app._claudeMaps) return null;
-    const why=claudeAcctTabMenuWhy(tab,this.app._claudeAccts);
+    if(!this.table) return null;
+    const why=claudeAcctTabMenuWhy(tab,this.accts);
     return {id:'claudeAccount',label:t('cacct.map.tab_menu'),disabled:why||false,onClick:()=>{
-      const m=this.app._claudeMaps.tabs||{};
-      const cur=m[tab.toolId]&&claudeAcctById(this.app._claudeAccts,m[tab.toolId].accountId)?m[tab.toolId].accountId:'';
+      const m=this.table.tabs||{};
+      const cur=m[tab.toolId]&&claudeAcctById(this.accts,m[tab.toolId].accountId)?m[tab.toolId].accountId:'';
       this._claudePickMenu(cur,'tab',at,id=>this._claudeMapPut({toolId:tab.toolId,accountId:id}));
     }};
   }
 
   /** FR-CAC-97: Explorer 의 두 항목 `{link, unlinkWhy, unlink}`. 계정 기능이 없는 서버면 null. */
   claudeFolderMenu(root,path,at){
-    if(!this.app._claudeMaps) return null;
+    if(!this.table) return null;
     const norm=this._claudeFolderNorm(root,path);
-    const direct=claudeAcctDirect(this.app._claudeMaps,this.app._claudeAccts,norm);
-    const none=(Array.isArray(this.app._claudeAccts)&&this.app._claudeAccts.length)?'':t('cacct.map.no_accounts');
+    const direct=claudeAcctDirect(this.table,this.accts,norm);
+    const none=(Array.isArray(this.accts)&&this.accts.length)?'':t('cacct.map.no_accounts');
     return {
       linkWhy:none,
-      unlinkWhy:claudeAcctUnlinkWhy(this.app._claudeMaps,this.app._claudeAccts,norm),
+      unlinkWhy:claudeAcctUnlinkWhy(this.table,this.accts,norm),
       link:()=>this._claudePickMenu(direct?direct.id:'','folder',at,id=>this._claudeMapPut({folder:path,accountId:id})),
       unlink:()=>this._claudeMapPut({folder:path,accountId:''}),
     };

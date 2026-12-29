@@ -80,7 +80,7 @@ test.describe('설정 항목의 가시성 (FR-SIL-1~7)', () => {
       await waitForInit(page);
       await page.click('#settings-btn');
       await expect(page.locator('#area #modal')).toBeVisible({ timeout: 10000 });
-      const tabs = await page.locator('.mtab[data-tab]').evaluateAll(
+      const tabs = await page.locator('.mtab[data-tab]:not([hidden])').evaluateAll(
         (els) => els.map((e) => (e as HTMLElement).dataset.tab!));
       expect(tabs.length).toBeGreaterThan(5);
       for (const t of tabs) {

@@ -18,7 +18,7 @@ const SETTINGS_INIT_MODAL='@modal';
 const SETTINGS_INIT=[
   ThemeSection, SETTINGS_INIT_MODAL, ShortcutsSection, DisplaySection, TerminalSection, CodeSection,
   'settings.paint', BackupSection, SandboxSection, AccessSection, EdgesSection, ProfileSection,
-  TelegramSection, ServerSection, ClaudeSection,
+  TelegramSection, ServerSection, ClaudeSection, CodexAccountsSection, PiLoginsSection,
   'settings.saveState.initSaveButtons', StatusbarSection, PresetsSection, 'mobile.sheets._initSettingsMobile',
   NotifySection, PollingSection,
 ];

@@ -9,10 +9,14 @@
  * (`ClaudeAccountsController`)이 부르는 `_cacctPanelShown`·`_cacctRefreshSoft` 는 `settings.section('claude')` 로 부른다.
  */
 class ClaudeSection extends SettingsSection {
-  constructor(app){ super(app,'claude') }
+  constructor(app,tab='claude'){ super(app,tab) }
+
+  _rootId(){ return 'cacct-set' }
+
+  _desk(){ return this.app.claude }
 
   _cacctPanelShown(){
-    const panel=document.getElementById('panel-claude');
+    const panel=document.getElementById('panel-'+this.tab);
     return !!(panel&&!panel.hidden&&this.app.settings.tab.shown());
   }
 
@@ -22,14 +26,14 @@ class ClaudeSection extends SettingsSection {
    */
   onOpen(){
     const tab=document.querySelector('#modal .mtab.active');
-    if(tab&&tab.dataset.tab==='claude') this._loadClaudePanel();
+    if(tab&&tab.dataset.tab===this.tab) this._loadClaudePanel();
   }
 
   onTab(){ return this._loadClaudePanel() }
 
   /** FR-CAC-94a: 입력 중인가 — 구역 안의 입력 칸에 포커스가 있거나, 다시 그린 뒤 입력한 것이 있다. */
   _cacctEditing(){
-    const root=document.getElementById('cacct-set');
+    const root=document.getElementById(this._rootId());
     if(!root) return false;
     const f=document.activeElement;
     return !!this._cacctDirty||!!(f&&root.contains(f)&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));
@@ -77,7 +81,7 @@ class ClaudeSection extends SettingsSection {
   }
 
   async _cacctAdd(){
-    const r=await this._cacctDo('POST','/api/claude-accounts/add',{},t('cacct.set.add'));
+    const r=await this._cacctDo('POST',this._desk()._acctUrl('add'),{},t('cacct.set.add'));
     if(r.ok) Toast.show(t(r.data&&r.data.created?'cacct.set.added':'cacct.set.updated'),'ok');
     return r;
   }
@@ -85,7 +89,7 @@ class ClaudeSection extends SettingsSection {
   _cacctItem(id,field,v){
     const body=cacctItemPatch(id,field,v);
     if(!body){ this._cacctPaint(); return Promise.resolve(null) }
-    return this._cacctDo('PUT','/api/claude-accounts/item',body,t('cacct.set.save'));
+    return this._cacctDo('PUT',this._desk()._acctUrl('item'),body,t('cacct.set.save'));
   }
 
   /** FR-CAC-12: 확인 대화상자에서 "삭제" 를 골라야 보낸다. */
@@ -96,6 +100,12 @@ class ClaudeSection extends SettingsSection {
       actions:[{label:t('core.cancel')},{label:okLabel,kind:'danger',onClick:run}]});
     document.body.appendChild(m.el);
   }
+
+  _ranked(){ return true }
+
+  _rowMore(){}
+
+  _removeText(r){ return t('cacct.set.remove_body',{name:r.name}) }
 
   _cacctAccountRow(list,r,ids){
     const row=list.appendChild(domEl('div','cacct-set-row'));
@@ -108,7 +118,7 @@ class ClaudeSection extends SettingsSection {
       const rect=row.getBoundingClientRect();
       const ids2=cacctReorder(ids,this._cacctDrag,r.id,e.clientY<rect.top+rect.height/2);
       this._cacctDrag=null;
-      if(ids2) this._cacctDo('POST','/api/claude-accounts/order',{ids:ids2},t('cacct.set.save'));
+      if(ids2) this._cacctDo('POST',this._desk()._acctUrl('order'),{ids:ids2},t('cacct.set.save'));
     });
     const head=row.appendChild(domEl('div','cacct-set-head'));
     head.appendChild(domEl('span','cacct-set-grip','⠿')).title=t('cacct.set.drag');
@@ -116,7 +126,7 @@ class ClaudeSection extends SettingsSection {
     head.appendChild(domEl('span','cacct-set-name',r.name));
     head.appendChild(domEl('span','cacct-set-meta',[r.email,r.org].filter(Boolean).join(' · ')));
     if(r.status) head.appendChild(domEl('span','cacct-st',r.status));
-    head.appendChild(domEl('span','cacct-set-login'+(r.login.warn?' warn':''),r.login.text));
+    if(r.login.text) head.appendChild(domEl('span','cacct-set-login'+(r.login.warn?' warn':''),r.login.text));
     const f=row.appendChild(domEl('div','cacct-set-fields'));
     const pick=f.appendChild(domEl('div','cacct-swatches'));
     pick.setAttribute('role','radiogroup');
@@ -146,17 +156,27 @@ class ClaudeSection extends SettingsSection {
     // FR-FFX-23: 범위는 계정 목록 응답의 `ranges` 가 준다.
     const rg=this._cacctSet&&this._cacctSet.ranges;
     cacctRangeApply(field('alias',t('cacct.set.alias'),'sbx-input','text',r.alias,''),rg,'alias');
-    cacctRangeApply(field('threshold',t('cacct.set.threshold'),'ds-num','number',r.threshold,t('cacct.set.threshold_ph')),rg,'threshold');
-    cacctRangeApply(field('priority',t('cacct.set.priority'),'ds-num','number',r.priority,''),rg,'priority');
-    const dl=f.appendChild(domEl('label','sbx-flag'));
-    const dis=dl.appendChild(domEl('input','ui-switch'));
-    dis.type='checkbox'; dis.checked=r.disabled;
-    dis.addEventListener('change',()=>this._cacctItem(r.id,'disabled',dis.checked));
-    dl.appendChild(domEl('span','',t('cacct.set.disabled')));
+    if(this._ranked()){
+      cacctRangeApply(field('threshold',t('cacct.set.threshold'),'ds-num','number',r.threshold,t('cacct.set.threshold_ph')),rg,'threshold');
+      cacctRangeApply(field('priority',t('cacct.set.priority'),'ds-num','number',r.priority,''),rg,'priority');
+      const dl=f.appendChild(domEl('label','sbx-flag'));
+      const dis=dl.appendChild(domEl('input','ui-switch'));
+      dis.type='checkbox'; dis.checked=r.disabled;
+      dis.addEventListener('change',()=>this._cacctItem(r.id,'disabled',dis.checked));
+      dl.appendChild(domEl('span','',t('cacct.set.disabled')));
+    }
+    this._rowMore(f,r);
     f.appendChild(UIKit.button({label:t('cacct.set.remove'),kind:'danger',size:'sm',cls:'cacct-set-remove',
-      onClick:()=>this._cacctAsk(t('cacct.set.remove_title'),t('cacct.set.remove_body',{name:r.name}),t('cacct.set.remove'),
-        ()=>this._cacctDo('POST','/api/claude-accounts/remove',{id:r.id},t('cacct.set.remove')))}));
+      onClick:()=>this._cacctAsk(t('cacct.set.remove_title'),this._removeText(r),t('cacct.set.remove'),
+        ()=>this._cacctDo('POST',this._desk()._acctUrl('remove'),{id:r.id},t('cacct.set.remove')))}));
     if(r.warnings) row.appendChild(domEl('div','cacct-set-warn',r.warnings));
+  }
+
+  _hintId(key){ return key.replaceAll('.','-') }
+
+  async _autoSave(body){
+    const r=await this._cacctDo('PUT',this._desk()._acctUrl('autoswitch'),body,t('cacct.set.sec_auto'));
+    if(r.ok) Toast.show(t('cacct.set.auto_saved'),'ok');
   }
 
   _cacctAutoEl(root,a){
@@ -174,7 +194,7 @@ class ClaudeSection extends SettingsSection {
     const dim=()=>box.classList.toggle('is-off',!en.checked);
     en.addEventListener('change',dim);
     dim();
-    const explain=(inp,key)=>{const h=box.appendChild(domEl('div','ds-hint',t(key)));h.id=key.replaceAll('.','-');inp.setAttribute('aria-describedby',h.id)};
+    const explain=(inp,key)=>{const h=box.appendChild(domEl('div','ds-hint',t(key)));h.id=this._hintId(key);inp.setAttribute('aria-describedby',h.id)};
     explain(en,'cacct.set.auto_enabled_hint');
     const inputs={};
     const row=(key)=>{const l=box.appendChild(domEl('label','ds-row cacct-set-field'));l.appendChild(domEl('span','',t(key)));return l};
@@ -196,14 +216,13 @@ class ClaudeSection extends SettingsSection {
     explain(models,'cacct.set.auto_models_hint');
     const saveRow=root.appendChild(domEl('div','ds-row'));
     saveRow.appendChild(domEl('span','sbx-status'));
-    saveRow.appendChild(UIKit.button({label:t('cacct.set.save'),cls:'ds-toggle cacct-set-auto-save',onClick:async()=>{
+    saveRow.appendChild(UIKit.button({label:t('cacct.set.save'),cls:'ds-toggle cacct-set-auto-save',onClick:()=>{
       const f2={enabled:en.checked,strategy:st.value,models:models.value};
       for(const k in inputs) f2[k]=inputs[k].value;
       const {body,bad}=cacctAutoBody(a.settings,f2);
       if(bad){ Toast.show(bad,'err'); return }
       if(!Object.keys(body).length) return;
-      const r=await this._cacctDo('PUT','/api/claude-accounts/autoswitch',body,t('cacct.set.sec_auto'));
-      if(r.ok) Toast.show(t('cacct.set.auto_saved'),'ok');
+      return this._autoSave(body);
     }}));
   }
 
@@ -223,7 +242,7 @@ class ClaudeSection extends SettingsSection {
       const chip=row.appendChild(domEl('span','cacct-chip',r.name));
       if(r.color) chip.style.setProperty('--cacct-c','var(--'+r.color+')');
       row.appendChild(UIKit.button({label:t('cacct.set.unlink'),kind:'ghost',size:'sm',cls:'cacct-set-unlink',
-        onClick:()=>this._cacctDo('PUT','/api/claude-accounts/mappings',{folder:r.path,accountId:''},t('cacct.set.unlink'))}));
+        onClick:()=>this._cacctDo('PUT',this._desk()._acctUrl('mappings'),{folder:r.path,accountId:''},t('cacct.set.unlink'))}));
     }
     if(!s.accounts.length) return;
     const add=root.appendChild(domEl('div','set-row cacct-set-link'));
@@ -235,7 +254,7 @@ class ClaudeSection extends SettingsSection {
     for(const a of s.accounts){const o=sel.appendChild(domEl('option','',a.alias||a.email));o.value=a.id}
     add.appendChild(UIKit.button({label:t('cacct.set.link'),size:'sm',cls:'cacct-set-link-btn',onClick:()=>{
       const p=path.value.trim();
-      if(p) this._cacctDo('PUT','/api/claude-accounts/mappings',{folder:p,accountId:sel.value},t('cacct.set.link'));
+      if(p) this._cacctDo('PUT',this._desk()._acctUrl('mappings'),{folder:p,accountId:sel.value},t('cacct.set.link'));
     }}));
   }
 
@@ -257,11 +276,11 @@ class ClaudeSection extends SettingsSection {
   _cacctHistoryEl(root){
     root.appendChild(domEl('div','ds-sec',t('cacct.set.sec_history')));
     const row=root.appendChild(domEl('div','ds-row'));
-    row.appendChild(UIKit.button({label:t('cacct.hist.open'),size:'sm',cls:'cacct-history-btn',onClick:()=>this.app.claude._claudeAcctHistory()}));
+    row.appendChild(UIKit.button({label:t('cacct.hist.open'),size:'sm',cls:'cacct-history-btn',onClick:()=>this._desk()._claudeAcctHistory()}));
   }
 
   _cacctPaint(){
-    const root=document.getElementById('cacct-set');
+    const root=document.getElementById(this._rootId());
     const s=this._cacctSet;
     if(!root||!s) return;
     this._cacctDirty=false;
@@ -269,18 +288,25 @@ class ClaudeSection extends SettingsSection {
     this._cacctWireEditing(root);
     root.replaceChildren();
     if(s.off){ root.appendChild(domEl('div','ds-hint',t('cacct.set.unavailable'))); return }
+    this._cacctBody(root,s);
+  }
+
+  _cacctBody(root,s){
     root.appendChild(domEl('div','ds-sec',t('cacct.set.sec_accounts')));
     const add=root.appendChild(domEl('div','ds-row'));
     add.appendChild(UIKit.button({label:t('cacct.set.add'),size:'sm',cls:'cacct-set-add',onClick:()=>this._cacctAdd()}));
     root.appendChild(domEl('div','ds-hint',t('cacct.set.add_hint')));
-    const rows=cacctSetRows(s.accounts);
-    const list=root.appendChild(domEl('div','cacct-set-list'));
-    if(!rows.length) list.appendChild(domEl('div','ds-hint',t('cacct.set.none')));
-    const ids=rows.map(r=>r.id);
-    for(const r of rows) this._cacctAccountRow(list,r,ids);
+    this._cacctRowsEl(root,cacctSetRows(s.accounts));
     this._cacctAutoEl(root,s.auto);
     this._cacctFoldersEl(root,s);
     this._cacctUnclaimedEl(root,s);
     this._cacctHistoryEl(root);
+  }
+
+  _cacctRowsEl(root,rows){
+    const list=root.appendChild(domEl('div','cacct-set-list'));
+    if(!rows.length) list.appendChild(domEl('div','ds-hint',t('cacct.set.none')));
+    const ids=rows.map(r=>r.id);
+    for(const r of rows) this._cacctAccountRow(list,r,ids);
   }
 }

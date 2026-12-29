@@ -161,6 +161,11 @@ class FileTreeXfer {
 
   // ── 진입점 둘 (FR-EDT-80) ──
 
+  _agentLinks(dir,e,disabled,act){
+    const items=dir?this.tree.app.agentAccts?.folderItems(this.tree.root,dir,{x:e.clientX,y:e.clientY})||[]:[];
+    return items.map(it=>({id:it.id,label:it.label,disabled:disabled(it.why),[act]:it.run}));
+  }
+
   async _onCtx(e){
     const row=e.target.closest('.ed-row');
     // CONTEXT_MENU_UNIFY_SRS FR-CMU-9 (`FUI-12`): 행 밖의 여백 — 자리는 루트다.
@@ -181,7 +186,7 @@ class FileTreeXfer {
         {id:'paste',label:EDITOR_MENU_PASTE,disabled:this.tree.app.editor.file.edClipGet()?false:EDITOR_PASTE_NONE,onClick:()=>this.tree.edits.doPasteInto(dir)},
         ...(ca?[{sep:true},
           {id:'claudeLink',label:t('cacct.map.folder_menu'),disabled:ca.linkWhy||false,onClick:ca.link},
-          {id:'claudeUnlink',label:t('cacct.map.folder_clear'),disabled:ca.unlinkWhy||false,onClick:ca.unlink}]:[]),
+          {id:'claudeUnlink',label:t('cacct.map.folder_clear'),disabled:ca.unlinkWhy||false,onClick:ca.unlink}]:[]),...this._agentLinks(dir,e,why=>why||false,'onClick'),
       ],{at:{x:e.clientX,y:e.clientY},cls:'edfs-blank-menu'});
       return;
     }
@@ -254,7 +259,7 @@ class FileTreeXfer {
       {id:'delete',label:EDITOR_MENU_DELETE,act:FS_ACTION_DELETE,run:()=>this.tree.edits.doDelete(p)},
       ...(ca?[{sep:true},
         {id:'claudeLink',label:t('cacct.map.folder_menu'),disabled:()=>ca.linkWhy,run:ca.link},
-        {id:'claudeUnlink',label:t('cacct.map.folder_clear'),disabled:()=>ca.unlinkWhy,run:ca.unlink}]:[]),
+        {id:'claudeUnlink',label:t('cacct.map.folder_clear'),disabled:()=>ca.unlinkWhy,run:ca.unlink}]:[]),...this._agentLinks(kind==='dir'&&p,e,why=>()=>why,'run'),
     ],'edfs',{path:p},e,async stale=>{
       const ans=await this.tree.app.editor.file.edFsActions(this.tree.root,paths);
       return stale()?null:((ans&&ans.actions)||{});

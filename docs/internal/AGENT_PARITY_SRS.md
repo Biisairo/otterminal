@@ -123,7 +123,7 @@ otterminal 탭에서 codex, omp, pi 를 실행했을 때 claude 와 같은 기�
 ### 3.7 사용률
 
 - **FR-AGP-60** 맥락 사용률을 세 에이전트에서 보고해야 한다(shall). omp 와 pi 는 `getContextUsage`, codex 는 대화 기록 파일의 마지막 `token_count` 줄에서 얻는다.
-- **FR-AGP-61** codex 의 계정 한도를 같은 줄의 `rate_limits` 에서 읽어, 화면의 한도 줄에 에이전트 이름과 함께 보여야 한다(shall). 값이 없으면 줄을 그리지 않는다. pi 의 한도는 보이지 않는다. omp 의 한도는 `AGENT_ACCOUNTS_SRS` 에서 정한다.
+- **FR-AGP-61** codex 의 계정 한도를 같은 줄의 `rate_limits` 에서 읽어, 화면의 한도 줄에 에이전트 이름과 함께 보여야 한다(shall). 값이 없으면 줄을 그리지 않는다. pi 의 한도는 보이지 않는다. codex 계정을 등록했으면 이 줄 대신 계정별 한도를 보인다(`AGENT_ACCOUNTS_SRS` FR-MAC-44).
 - **FR-AGP-62** 대화 기록은 끝의 정해진 크기만 읽고, 숫자 말고 다른 내용을 서버에 보내지 않아야 한다(shall).
 
 구현이 위의 요구를 채운 방법이다. 요구는 바뀌지 않았다.
@@ -166,7 +166,7 @@ FR-AGP-71 은 서버가 아는 것으로 판정한다. 탭마다 기록한 세�
 - **NFR-AGP-1** claude 의 동작을 바꾸지 않아야 한다(shall). 기존 시험이 고치지 않고 통과한다. 단 에이전트 이름으로 가르던 내부 함수의 시험은 예외다.
 - **NFR-AGP-2** 훅과 확장은 어떤 실패에서도 에이전트의 일을 막지 않아야 한다(shall). 시간 제한은 claude 의 훅과 같고, codex 의 `SessionEnd`·`Interrupt` 는 3초 이하다.
 - **NFR-AGP-3** 에이전트 이름은 어댑터 밖의 실행 코드에 없어야 한다(shall). `check-agent-names` 가 본다.
-- **NFR-AGP-4** 로그인 정보의 내용을 읽거나 기록하지 않아야 한다(shall). 링크만 만든다. 다중 계정은 따로 정한다.
+- **NFR-AGP-4** 로그인 정보의 내용을 읽거나 기록하지 않아야 한다(shall). 링크만 만든다. codex 의 여러 계정은 예외이며 `AGENT_ACCOUNTS_SRS` NFR-MAC-1·2 를 따른다.
 - **NFR-AGP-5** 쉬는 동안 서버와 데몬이 외부 프로세스를 띄우거나 주기 작업을 돌리지 않아야 한다(shall). `codex queue` 는 건넬 글이 있을 때만 부른다.
 - **NFR-AGP-6** 부팅 JS 의 상한 1,151,500 B(D-UQF-5)를 올리지 않아야 한다(shall).
 - **NFR-AGP-7** otterminal 탭 밖에서 실행한 에이전트는 바뀌지 않아야 한다(shall).
@@ -244,7 +244,7 @@ FR-AGP-71 은 서버가 아는 것으로 판정한다. 탭마다 기록한 세�
 
 ## 7. 하지 않는 것
 
-- 다중 계정과 omp 의 한도. `AGENT_ACCOUNTS_SRS` 가 다룬다.
+- 다중 계정. codex 와 pi 는 `AGENT_ACCOUNTS_SRS` 가 다룬다. omp 의 계정과 한도는 만들지 않는다.
 - codex 의 `/otterminal:migration`, 전용 서버와 `turn/steer`(D-AGP-6).
 - pi 에 도구 승인이나 서브에이전트를 만들어 넣는 일.
 - 화면의 글을 읽어 상태를 짐작하는 일.

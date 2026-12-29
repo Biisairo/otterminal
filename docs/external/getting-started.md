@@ -504,7 +504,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `telegram-topics.json` | 채팅 방과 Telegram 토픽의 짝 | ✅ |
 | `telegram-posts.json` | 채팅 글과 Telegram 글의 짝. 답장을 이을 때 씁니다. id 만 있고 본문은 없습니다 | ✅ |
 | `claude-accounts/` | Claude 다중 계정 (계정 목록·자격증명 백업·사용량 캐시) | ✅ macOS 가 아닌 OS 에서는 자격증명이 들어가므로 백업 파일을 남에게 주지 마세요 |
-| `agent-accounts/` | pi 의 로그인 묶음 (묶음 목록·로그인 파일·폴더와 탭 지정) | ✅ 로그인이 들어가므로 백업 파일을 남에게 주지 마세요 |
+| `agent-accounts/` | Codex 의 여러 계정과 pi 의 로그인 묶음 (계정 목록·로그인 파일·폴더와 탭 지정) | ✅ 로그인이 들어가므로 백업 파일을 남에게 주지 마세요 |
 | `notes/` | 메모장 | ✅ |
 | `git-worktrees/` | Git 창에서 만든 worktree | ✅ |
 | `holt/` | 에이전트 홈. 텔레그램에서 연 에이전트의 작업 폴더 | ✅ 에이전트가 만든 파일이 모두 들어갑니다 |

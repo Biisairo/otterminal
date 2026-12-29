@@ -19,7 +19,7 @@
  *   settings-edges.js         간선(Edges) 패널 (`EdgesSection`)
  *   settings-profile.js       프로필(이름#번호) 패널 (`ProfileSection`)
  *   settings-telegram.js      Telegram 브리지 패널 · settings-server.js  Server(바인드) 패널
- *   settings-claude.js        Claude 계정 패널 (`ClaudeSection`, 순수 함수는 settings-claude-rows.js)
+ *   settings-claude.js        Claude 계정 패널 (`ClaudeSection`, 순수 함수는 settings-claude-rows.js) · settings-agents.js  codex·pi 패널
  */
 /**
  * 설정 하나를 **읽고 얹는 방법** (CONFIG_MANAGEMENT_SRS FR-CFG-5).
