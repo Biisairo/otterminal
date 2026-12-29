@@ -3,18 +3,42 @@ use std::path::{Path, PathBuf};
 
 use otter_shared_otterenv as otterenv;
 
+use crate::homes;
+
 pub type Version = (u32, u32, u32);
 
 #[derive(Debug, Clone, Copy)]
 pub struct LaunchAccount<'a> {
     pub id: &'a str,
     pub login: &'a Path,
+    pub pinned: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct OwnLogin {
+    pub dir_env: &'static str,
+    pub default_dir: &'static str,
+    pub args: &'static [&'static str],
+    pub config: (&'static str, &'static str),
+    pub outside_file: fn(&Path) -> bool,
+}
+
+impl OwnLogin {
+    pub fn origin(&self, set: &str, home: &Path, user_home: &Path) -> PathBuf {
+        homes::origin_of(set, &homes::root(home), &user_home.join(self.default_dir))
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum LoginSource {
+    Named { empty: &'static str },
+    Own(OwnLogin),
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct Accounts {
     pub login_file: &'static str,
-    pub empty_login: &'static str,
+    pub source: LoginSource,
     pub asks: fn(&LaunchCtx<'_>) -> bool,
 }
 

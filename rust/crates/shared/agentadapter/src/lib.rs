@@ -31,7 +31,8 @@ pub use ext::ext_file;
 pub use handoff::{Handoff, NO_SKILL_FLAG};
 pub use install::InstallSpec;
 pub use launch::{
-    Accounts, LaunchAccount, LaunchCtx, LaunchPlan, LaunchPlanFn, Version, parse_version,
+    Accounts, LaunchAccount, LaunchCtx, LaunchPlan, LaunchPlanFn, LoginSource, OwnLogin, Version,
+    parse_version,
 };
 pub use resume::valid_session_id;
 

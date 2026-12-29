@@ -8,7 +8,7 @@ mod running;
 mod tests;
 
 pub use logins::{Launch, LoginKind, LoginShape, Logins, SOURCE_ACTIVE};
-pub use owned::{LOGIN_DIR_PREFIX, OwnedShape};
+pub use owned::OwnedShape;
 
 const DIR_MODE: u32 = 0o700;
 const FILE_MODE: u32 = 0o600;

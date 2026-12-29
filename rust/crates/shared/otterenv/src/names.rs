@@ -67,6 +67,7 @@ pub const TELEGRAM_POSTS_FILE: &str = "telegram-posts.json";
 pub const CLAUDE_ACCOUNTS_DIR: &str = "claude-accounts";
 pub const AGENT_ACCOUNTS_DIR: &str = "agent-accounts";
 pub const ACCOUNTS_FILE: &str = "accounts.json";
+pub const AGENT_LOGIN_DIR_PREFIX: &str = ".login-";
 pub const BIN_DIR: &str = "bin";
 pub const DAEMON_EXE_NAME: &str = "otterminal";
 pub const NOTES_DIR: &str = "notes";

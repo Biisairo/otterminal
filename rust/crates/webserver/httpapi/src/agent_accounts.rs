@@ -1,13 +1,14 @@
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use http::StatusCode;
 use otter_gocompat::json::RawMessage;
-use otter_shared_agentadapter::{Accounts, account_agents};
+use otter_shared_agentadapter::{Accounts, LoginSource, OwnLogin, account_agents};
 use otter_shared_httpresp::Response;
 use otter_shared_otterlog::infof;
 use otter_webserver_apierr as apierr;
-use otter_webserver_domain_agentacct::{Launch, LoginKind, LoginShape, Logins};
+use otter_webserver_domain_agentacct::{Launch, LoginKind, LoginShape, Logins, OwnedShape};
 use otter_webserver_domain_claudeacct as ca;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -30,30 +31,53 @@ pub(crate) fn init_agent_accounts(cfg: &Config) -> Option<AgentLogins> {
     }
     let root = cfg.data_dir.join(otter_shared_otterenv::AGENT_ACCOUNTS_DIR);
     let open = |id: &str, spec: Accounts| {
-        let shape = LoginShape {
-            file: spec.login_file,
-            kind: LoginKind::Bundle {
-                empty: spec.empty_login,
-            },
+        let kind = match spec.source {
+            LoginSource::Named { empty } => LoginKind::Bundle { empty },
+            LoginSource::Own(own) => LoginKind::Owned(OwnedShape {
+                origin: default_place(cfg, &own)?,
+                outside_file: own.outside_file,
+                alive: Arc::new(|pid| otter_shared_platform::current().process.alive(pid)),
+            }),
         };
-        Arc::new(Logins::open(
+        let logins = Logins::open(
             &root.join(id),
-            shape,
+            LoginShape {
+                file: spec.login_file,
+                kind,
+            },
             Arc::new(OffsetDateTime::now_utc),
             Arc::new(otter_shared_uuid::new_string),
-        ))
+        );
+        if let Err(e) = logins.sweep() {
+            infof!(
+                None,
+                "agent-accounts: 남은 로그인 폴더를 지우지 못했다: {e}"
+            );
+        }
+        Some(Arc::new(logins))
     };
     Some(
         account_agents()
             .into_iter()
-            .filter_map(|a| Some((a.id, open(a.id, a.accounts?))))
+            .filter_map(|a| Some((a.id, open(a.id, a.accounts?)?)))
             .collect(),
     )
 }
 
+fn default_place(cfg: &Config, own: &OwnLogin) -> Option<PathBuf> {
+    if !cfg.claude_home.as_os_str().is_empty() {
+        return Some(cfg.claude_home.join(own.default_dir));
+    }
+    let user_home = std::env::home_dir().filter(|h| !h.as_os_str().is_empty())?;
+    let set = std::env::var_os(own.dir_env).unwrap_or_default();
+    Some(own.origin(&set.to_string_lossy(), &cfg.data_dir, &user_home))
+}
+
 #[derive(Serialize)]
 struct AccountsView {
-    accounts: Vec<ca::Account>,
+    #[serde(rename = "activeId")]
+    active_id: String,
+    accounts: Vec<ca::AccountView>,
     ranges: &'static BTreeMap<&'static str, ca::AutoRange>,
 }
 
@@ -61,6 +85,16 @@ struct AccountsView {
 #[serde(default)]
 struct AddReq {
     alias: String,
+    login: String,
+    id: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct AgentLaunchReq {
+    #[serde(flatten)]
+    at: LaunchReq,
+    pid: Option<i32>,
 }
 
 #[derive(Serialize)]
@@ -77,6 +111,14 @@ fn fail(err: &ca::Error) -> Response {
         (StatusCode::NOT_FOUND, apierr::CODE_AGENT_ACCOUNT_NOT_FOUND)
     } else if err.is(S::Invalid) || err.is(S::InvalidId) {
         (StatusCode::BAD_REQUEST, apierr::CODE_AGENT_ACCOUNT_INVALID)
+    } else if err.is(S::NotLoggedIn) {
+        (StatusCode::CONFLICT, apierr::CODE_AGENT_NOT_LOGGED_IN)
+    } else if err.is(S::LoginUnsupported) {
+        (StatusCode::CONFLICT, apierr::CODE_AGENT_LOGIN_UNSUPPORTED)
+    } else if err.is(S::AccountMismatch) {
+        (StatusCode::CONFLICT, apierr::CODE_AGENT_ACCOUNT_MISMATCH)
+    } else if err.is(S::ReloginRequired) {
+        (StatusCode::CONFLICT, apierr::CODE_AGENT_RELOGIN_REQUIRED)
     } else {
         infof!(None, "agent-accounts: {err}");
         return internal();
@@ -113,10 +155,40 @@ async fn blocking<T: Send + 'static>(
 }
 
 async fn view(logins: &Arc<Logins>) -> Result<AccountsView, Response> {
+    let (st, lost) = blocking(logins, |l| Ok((l.state()?, l.needing_login()?))).await?;
+    let rows = lost
+        .into_iter()
+        .map(|id| {
+            let row = ca::Row {
+                status: ca::STATUS_RELOGIN_REQUIRED.to_owned(),
+                ..ca::Row::default()
+            };
+            (id, row)
+        })
+        .collect();
+    let now = OffsetDateTime::now_utc().unix_timestamp();
     Ok(AccountsView {
-        accounts: blocking(logins, Logins::state).await?.accounts,
+        accounts: ca::build_views(&st, &rows, now),
+        active_id: st.active_id,
         ranges: &ca::ACCOUNT_RANGES,
     })
+}
+
+fn enter(l: &Logins, req: &AddReq) -> Result<(ca::Account, bool), ca::Error> {
+    if !l.owns_logins() {
+        return Ok((l.add(&req.alias)?, true));
+    }
+    let want = (!req.id.is_empty()).then_some(req.id.as_str());
+    if !req.login.is_empty() {
+        return l.add_login(&req.login, want);
+    }
+    if want.is_some() {
+        return Err(ca::Error::with_detail(
+            ca::Sentinel::Invalid,
+            "id 는 login 과 함께 주세요",
+        ));
+    }
+    l.add_current()
 }
 
 impl Server {
@@ -160,12 +232,9 @@ impl Server {
     pub(crate) async fn api_agent_accounts_add(&self, r: &mut Req) -> Response {
         let logins = tri!(self.logins_for(r));
         let req: AddReq = tri!(read_json_body(r).await);
-        let account = tri!(blocking(logins, move |l| l.add(&req.alias)).await);
+        let (account, created) = tri!(blocking(logins, move |l| enter(l, &req)).await);
         self.agent_accounts_changed();
-        ok_json(&AddBody {
-            account,
-            created: true,
-        })
+        ok_json(&AddBody { account, created })
     }
 
     pub(crate) async fn api_agent_accounts_item(&self, r: &mut Req) -> Response {
@@ -252,10 +321,10 @@ impl Server {
 
     pub(crate) async fn api_agent_accounts_launch(&self, r: &mut Req) -> Response {
         let logins = tri!(self.logins_for(r));
-        let req: LaunchReq = tri!(read_json_body(r).await);
+        let AgentLaunchReq { at, pid } = tri!(read_json_body(r).await);
         self.prune_login_tabs(logins).await;
         let Launch { resolution, login } =
-            tri!(blocking(logins, move |l| l.launch(&req.tool_id, &req.cwd, None)).await);
+            tri!(blocking(logins, move |l| l.launch(&at.tool_id, &at.cwd, pid)).await);
         ok_json(&LaunchBody {
             resolution,
             login_file: login.map(|p| p.to_string_lossy().into_owned()),

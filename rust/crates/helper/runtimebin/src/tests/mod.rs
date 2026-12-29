@@ -3,6 +3,7 @@
 //! 시험 서버와 닫힌 포트는 60147 이상에서만 고른다 (C-RSP-1). 홈은 언제나 임시 폴더다.
 
 mod account;
+mod account_login;
 mod behavior;
 mod chatmcp;
 mod edge;
@@ -13,6 +14,7 @@ mod session;
 mod shim;
 mod shim_accounts;
 mod shim_agents;
+mod shim_logins;
 mod todo;
 
 use std::io::{BufRead, BufReader, Read, Write};

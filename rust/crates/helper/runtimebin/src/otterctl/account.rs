@@ -15,6 +15,8 @@ use crate::helptext::OTTERCTL_ACCOUNT_HELP;
 use crate::http::{api_result, base_url, clean, http_get, http_json_within, self_tool_id};
 use crate::otterctl::edge::{SubArgs, SubSpec, decode, parse_sub_args};
 
+mod login;
+
 /// `--json` 출력의 형식 판이다 (FR-CAC-103).
 const ACCOUNT_SCHEMA_VERSION: i64 = 1;
 const HISTORY_DEFAULT_LIMIT: i64 = 20;
@@ -213,6 +215,7 @@ fn account_sub(name: &str) -> Option<SubSpec> {
     Some(match name {
         "list" => spec(0, false, &[], &["json"], account_list),
         "add" => spec(0, false, &[], &[], account_add),
+        "login" => spec(0, true, &["agent"], &[], login::account_login),
         "switch" => spec(0, true, &["strategy"], &[], account_switch),
         "usage" => spec(0, true, &[], &["refresh", "json"], account_usage),
         "reset" => spec(1, false, &["program", "grant"], &["yes"], account_reset),
@@ -270,7 +273,11 @@ fn account_api(
 }
 
 fn load_accounts(ctx: &mut Ctx<'_>) -> Result<(AccountsOut, Vec<u8>), i32> {
-    let raw = account_api(ctx, "GET", apipath::CLAUDE_ACCOUNTS, None)?;
+    load_accounts_at(ctx, apipath::CLAUDE_ACCOUNTS)
+}
+
+fn load_accounts_at(ctx: &mut Ctx<'_>, path: &str) -> Result<(AccountsOut, Vec<u8>), i32> {
+    let raw = account_api(ctx, "GET", path, None)?;
     match decode::<AccountsOut>(&raw) {
         Ok(v) => Ok((v, raw)),
         Err(e) => {

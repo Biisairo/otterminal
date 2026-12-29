@@ -1,7 +1,7 @@
 use std::io;
 
 use crate::ext::{self, ext_args};
-use crate::launch::{LaunchCtx, LaunchPlan};
+use crate::launch::{LaunchCtx, LaunchPlan, LoginSource};
 use crate::{Accounts, Adapter, Handoff, PolicyInjection, Signals, pi_home};
 
 const ID: &str = "pi";
@@ -34,7 +34,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     launch_plan: Some(launch_plan),
     accounts: Some(Accounts {
         login_file: pi_home::LOGIN,
-        empty_login: "{}",
+        source: LoginSource::Named { empty: "{}" },
         asks: pi_home::asks_account,
     }),
     prompt_link: true,

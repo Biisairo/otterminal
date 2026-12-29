@@ -115,7 +115,7 @@ fn the_account_of_the_tab_is_asked_and_used() {
     let cwd = std::env::current_dir().unwrap();
     assert_eq!(
         srv.requests()[0].json(),
-        json!({"cwd": cwd.to_str().unwrap(), "toolId": "tool-1"})
+        json!({"cwd": cwd.to_str().unwrap(), "toolId": "tool-1", "pid": std::process::id()})
     );
 }
 

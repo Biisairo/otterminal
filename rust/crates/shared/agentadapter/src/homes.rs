@@ -11,26 +11,32 @@ pub(crate) const ORIGIN_FILE: &str = ".otterminal-origin";
 const LINK_TRIES: usize = 5;
 const NAME_BYTES: usize = 6;
 
-pub(crate) fn root(c: &LaunchCtx<'_>) -> PathBuf {
-    c.home.join(AGENT_HOMES_DIR)
+pub(crate) fn root(home: &Path) -> PathBuf {
+    home.join(AGENT_HOMES_DIR)
 }
 
 pub(crate) fn chosen_by_user(c: &LaunchCtx<'_>, dir_env: &str) -> bool {
-    let set = (c.env)(dir_env);
-    !set.is_empty() && !Path::new(&set).starts_with(root(c))
+    is_foreign(&(c.env)(dir_env), &root(c.home))
+}
+
+fn is_foreign(set: &str, root: &Path) -> bool {
+    !set.is_empty() && !Path::new(set).starts_with(root)
 }
 
 pub(crate) fn origin(c: &LaunchCtx<'_>, dir_env: &str, default: &str) -> PathBuf {
-    let set = (c.env)(dir_env);
+    origin_of(&(c.env)(dir_env), &root(c.home), &c.user_home.join(default))
+}
+
+pub(crate) fn origin_of(set: &str, root: &Path, default: &Path) -> PathBuf {
     if set.is_empty() {
-        return c.user_home.join(default);
+        return default.to_owned();
     }
-    if chosen_by_user(c, dir_env) {
+    if is_foreign(set, root) {
         let set = PathBuf::from(set);
         return std::path::absolute(&set).unwrap_or(set);
     }
-    fs::read_to_string(Path::new(&set).join(ORIGIN_FILE))
-        .map_or_else(|_| c.user_home.join(default), PathBuf::from)
+    fs::read_to_string(Path::new(set).join(ORIGIN_FILE))
+        .map_or_else(|_| default.to_owned(), PathBuf::from)
 }
 
 pub(crate) fn dir_for(c: &LaunchCtx<'_>, agent: &str, origin: &Path) -> PathBuf {
@@ -45,7 +51,7 @@ pub(crate) fn dir_for(c: &LaunchCtx<'_>, agent: &str, origin: &Path) -> PathBuf 
         .take(NAME_BYTES)
         .map(|b| format!("{b:02x}"))
         .collect();
-    root(c).join(format!("{agent}-{id}"))
+    root(c.home).join(format!("{agent}-{id}"))
 }
 
 pub(crate) fn mark(origin: &Path, dir: &Path) -> io::Result<()> {

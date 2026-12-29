@@ -37,6 +37,8 @@ pub(crate) const OTTERCTL_ACCOUNT_HELP: &str = r#"otterctl account — Claude �
 
   otterctl account list [--json]                  등록한 계정 (* 는 활성 계정)
   otterctl account add                            Claude Code 에 지금 로그인한 계정을 등록한다
+  otterctl account login --agent codex [계정]     다른 Codex 계정에 로그인해 등록한다. 지금 계정은 바뀌지 않는다
+                                               계정을 주면 그 계정에 다시 로그인한다
   otterctl account switch <id|별칭|이메일>          그 계정으로 전환한다
   otterctl account switch --strategy next|next-available|best
                                                next = 순서상 다음 계정 (제외한 계정은 건너뛴다)

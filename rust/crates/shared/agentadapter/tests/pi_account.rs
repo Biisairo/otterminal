@@ -60,7 +60,11 @@ impl Desk {
             args: &args,
             env: &env,
             version: &|| None,
-            account: account.map(|(id, login)| LaunchAccount { id, login }),
+            account: account.map(|(id, login)| LaunchAccount {
+                id,
+                login,
+                pinned: true,
+            }),
         })
     }
 

@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use otter_gocompat::oserr;
 use otter_gocompat::time::GoTime;
+use otter_shared_otterenv::AGENT_LOGIN_DIR_PREFIX;
 use otter_shared_otterlog::infof;
 use otter_webserver_domain_claudeacct::{Account, AliveFn, Error, Sentinel, State, pick_color};
 use regex::Regex;
@@ -15,11 +16,12 @@ use crate::identity::{Identity, Refusal, read};
 use crate::running::Running;
 use crate::{DIR_MODE, FILE_MODE, Logins};
 
-pub const LOGIN_DIR_PREFIX: &str = ".login-";
 const LOCK_WAIT: Duration = Duration::from_secs(5);
 
-static LOGIN_DIR_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^\.login-[A-Za-z0-9_-]{1,64}$").expect("상수 정규식"));
+static LOGIN_DIR_RE: LazyLock<Regex> = LazyLock::new(|| {
+    let prefix = regex::escape(AGENT_LOGIN_DIR_PREFIX);
+    Regex::new(&format!("^{prefix}[A-Za-z0-9_-]{{1,64}}$")).expect("상수 정규식")
+});
 
 #[derive(Clone)]
 pub struct OwnedShape {
@@ -108,6 +110,10 @@ impl Logins {
         self.save(&st)?;
         fs::remove_dir_all(&dir)?;
         found(&st, &id).map(|a| (a, created))
+    }
+
+    pub fn owns_logins(&self) -> bool {
+        self.owned.is_some()
     }
 
     pub fn needing_login(&self) -> Result<Vec<String>, Error> {

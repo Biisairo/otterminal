@@ -154,6 +154,10 @@ pub const CODE_CHAT_ROOMS_FULL: &str = "chat_rooms_full";
 pub const CODE_AGENT_ACCOUNTS_UNAVAILABLE: &str = "agent_accounts_unavailable";
 pub const CODE_AGENT_ACCOUNT_INVALID: &str = "agent_account_invalid";
 pub const CODE_AGENT_ACCOUNT_NOT_FOUND: &str = "agent_account_not_found";
+pub const CODE_AGENT_ACCOUNT_MISMATCH: &str = "agent_account_mismatch";
+pub const CODE_AGENT_LOGIN_UNSUPPORTED: &str = "agent_login_unsupported";
+pub const CODE_AGENT_NOT_LOGGED_IN: &str = "agent_not_logged_in";
+pub const CODE_AGENT_RELOGIN_REQUIRED: &str = "agent_relogin_required";
 pub const CODE_CLAUDE_ACCOUNTS_UNAVAILABLE: &str = "claude_accounts_unavailable";
 pub const CODE_CLAUDE_ACCOUNT_NOT_FOUND: &str = "claude_account_not_found";
 pub const CODE_CLAUDE_ACCOUNT_INVALID: &str = "claude_account_invalid";
@@ -359,6 +363,10 @@ pub(crate) const AGENT_ACCOUNT_CODES: &[&str] = &[
     CODE_AGENT_ACCOUNTS_UNAVAILABLE,
     CODE_AGENT_ACCOUNT_INVALID,
     CODE_AGENT_ACCOUNT_NOT_FOUND,
+    CODE_AGENT_ACCOUNT_MISMATCH,
+    CODE_AGENT_LOGIN_UNSUPPORTED,
+    CODE_AGENT_NOT_LOGGED_IN,
+    CODE_AGENT_RELOGIN_REQUIRED,
 ];
 pub(crate) const CLAUDE_CODES: &[&str] = &[
     CODE_CLAUDE_ACCOUNTS_UNAVAILABLE,
@@ -406,6 +414,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         },
     ),
     (
+        "agent_account_mismatch",
+        Doc {
+            meaning: "로그인한 사용자나 작업 공간이 다시 로그인하려던 계정과 다릅니다. 계정은 그대로입니다.",
+            recover: "그 계정으로 다시 로그인하세요. 새 계정으로 더하려면 계정을 정하지 않고 로그인하세요.",
+        },
+    ),
+    (
         "agent_account_not_found",
         Doc {
             meaning: "그 계정이 없습니다. 다른 화면에서 지웠을 수 있습니다.",
@@ -417,6 +432,27 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "이 서버에는 에이전트 계정 기능이 서지 않았습니다 — 데이터 폴더 없이 떴습니다.",
             recover: "otterminal 을 데이터 폴더($OTTERMINAL_HOME)와 함께 다시 띄우세요.",
+        },
+    ),
+    (
+        "agent_login_unsupported",
+        Doc {
+            meaning: "여러 계정에 쓸 수 없는 로그인입니다 — API 키 로그인이거나, 로그인을 키체인에 두는 설정이거나, 로그인이 둘 이상이거나, 사용자와 작업 공간을 읽을 수 없습니다.",
+            recover: "로그인을 파일에 두도록 설정하고 ChatGPT 계정으로 다시 로그인하세요.",
+        },
+    ),
+    (
+        "agent_not_logged_in",
+        Doc {
+            meaning: "에이전트에 로그인한 계정이 없습니다.",
+            recover: "에이전트에서 먼저 로그인한 뒤 다시 시도하세요.",
+        },
+    ),
+    (
+        "agent_relogin_required",
+        Doc {
+            meaning: "그 계정의 로그인이 없어졌거나 다른 계정의 것으로 바뀌었습니다.",
+            recover: "`otterctl account login --agent <에이전트> <계정>` 으로 다시 로그인하세요.",
         },
     ),
     (
