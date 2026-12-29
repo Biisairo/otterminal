@@ -24,6 +24,7 @@ mod profile;
 mod resets;
 mod service;
 mod smart;
+mod source;
 mod store;
 mod unclaimed;
 mod usage;
@@ -59,7 +60,8 @@ pub use error::{Error, HttpStatusError, Sentinel};
 pub use history::*;
 pub use live::LiveStore;
 pub use mappings::{
-    Mapping, Mappings, Resolution, SOURCE_FOLDER, SOURCE_NONE, SOURCE_TAB, normalize_folder,
+    Mapping, MappingStore, Mappings, Resolution, SOURCE_FOLDER, SOURCE_NONE, SOURCE_TAB,
+    normalize_folder,
 };
 pub use pace::{Pace, compute_pace};
 pub use paths::ClaudePaths;
@@ -75,6 +77,7 @@ pub use smart::{
     MODELS_ALL, REASON_CURRENT_UNAVAILABLE, REASON_EXHAUSTED, REASON_NO_COMPARISON, REASON_NONE,
     REASON_STAY, STRATEGY_BEST, STRATEGY_NEXT, STRATEGY_NEXT_AVAILABLE, SwitchRequest,
 };
+pub use source::{AccountSource, Found, Refreshed};
 pub use store::{ACCOUNT_RANGES, Account, AutoRange, Patch, State, Store};
 pub use unclaimed::UnclaimedEntry;
 pub use usage::{Models, ScopedWindow, Spend, Usage, Window, parse_usage};

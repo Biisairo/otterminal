@@ -15,8 +15,7 @@ use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 
 use crate::client::{Client, TokenResult};
-use crate::creds::{Credential, unix_millis};
-use crate::dirlock::lock_claude;
+use crate::creds::Credential;
 use crate::error::{Error, Sentinel};
 use crate::history::read_history;
 use crate::policy::{
@@ -24,12 +23,13 @@ use crate::policy::{
     backoff_seconds, plan_interval, plan_next,
 };
 use crate::resets::{
-    ClaimResult, GRANT_ID_RE, PROGRAM_CEDAR, PROGRAM_JUNIPER, QUERY_CEDAR, QUERY_JUNIPER,
-    REQUEST_ID_RE, Resets, claim_result_of, parse_cedar, parse_juniper,
+    ClaimResult, GRANT_ID_RE, PROGRAM_CEDAR, PROGRAM_JUNIPER, REQUEST_ID_RE, Resets,
+    claim_result_of,
 };
 use crate::service::{Clock, Service};
+use crate::source::{AccountSource, fetch_resets};
 use crate::store::{Account, State};
-use crate::usage::{Usage, parse_usage};
+use crate::usage::Usage;
 use crate::waker::Waker;
 use crate::{DIR_MODE, FILE_MODE, fsutil};
 
@@ -37,8 +37,6 @@ const USAGE_FILE: &str = "usage.json";
 const USAGE_SCHEMA: i64 = 1;
 /// 한 회차 안에서 계정 사이에 두는 틈이다.
 const FETCH_STAGGER: Duration = Duration::from_millis(250);
-/// 활성 계정의 토큰 갱신 시한이다.
-const ACTIVE_REFRESH_T: Duration = Duration::from_secs(6);
 /// 할 일이 없을 때 다시 보는 간격이다.
 const IDLE_WAKE: time::Duration = time::Duration::minutes(5);
 /// 회차 사이의 최소 간격이다.
@@ -167,9 +165,9 @@ pub(crate) struct Inner {
     dirty: bool,
 }
 
-pub struct Engine {
-    pub svc: Arc<Service>,
-    pub api: Arc<dyn UsageApi>,
+pub struct Engine<B: AccountSource = Service> {
+    pub svc: Arc<B>,
+    pub api: Arc<B::Api>,
     pub now: Clock,
     /// [-1, 1] 의 흔들기. 비면 무작위다.
     pub jitter: Option<JitterFn>,
@@ -189,9 +187,9 @@ pub struct Engine {
 }
 
 /// 회차 동안 usage.json 쓰기를 미루고, 끝에 한 번만 쓴다 (GD-23).
-pub(crate) struct Round<'a>(&'a Engine);
+pub(crate) struct Round<'a, B: AccountSource = Service>(&'a Engine<B>);
 
-impl Drop for Round<'_> {
+impl<B: AccountSource> Drop for Round<'_, B> {
     fn drop(&mut self) {
         let mut g = self.0.lock();
         g.defer_save = false;
@@ -202,16 +200,8 @@ impl Drop for Round<'_> {
     }
 }
 
-/// 토큰을 고를 때의 결과: 자격증명, 쓸 수 있는가, 활성 저장소의 것인가, 읽기 오류.
-struct CredFor {
-    cred: Credential,
-    ok: bool,
-    live: bool,
-    err: Option<Error>,
-}
-
-impl Engine {
-    pub fn new(svc: Arc<Service>, api: Arc<dyn UsageApi>, now: Clock) -> Self {
+impl<B: AccountSource> Engine<B> {
+    pub fn with_source(svc: Arc<B>, api: Arc<B::Api>, now: Clock) -> Self {
         Self {
             svc,
             api,
@@ -243,7 +233,7 @@ impl Engine {
     }
 
     fn path(&self) -> PathBuf {
-        self.svc.dir.join(USAGE_FILE)
+        self.svc.dir().join(USAGE_FILE)
     }
 
     /// usage.json 과 마지막 전환 시각을 읽는다. 깨진 파일은 비우고 시작한다.
@@ -258,14 +248,15 @@ impl Engine {
         let Ok(f) = json::unmarshal::<UsageFileIn>(&b) else {
             otter_shared_otterlog::infof!(
                 None,
-                "claude-accounts: {USAGE_FILE} 가 깨졌다 — 비우고 시작한다"
+                "{}: {USAGE_FILE} 가 깨졌다 — 비우고 시작한다",
+                B::LOG
             );
             return Ok(());
         };
         if let Some(rows) = f.accounts {
             g.rows = rows;
         }
-        if let Ok(h) = read_history(&self.svc.dir, 1)
+        if let Ok(h) = read_history(self.svc.dir(), 1)
             && let Some(last) = h.first()
         {
             g.last_switch_at = last.at;
@@ -286,14 +277,15 @@ impl Engine {
         let Ok(b) = json::marshal_indent(&out, "", "  ") else {
             return;
         };
-        if fsutil::mkdir_all(&self.svc.dir, DIR_MODE).is_err() {
+        if fsutil::mkdir_all(self.svc.dir(), DIR_MODE).is_err() {
             return;
         }
         self.writes.fetch_add(1, Ordering::Relaxed);
         if let Err(e) = otter_shared_platform::write_file_atomic(&self.path(), &b, FILE_MODE) {
             otter_shared_otterlog::infof!(
                 None,
-                "claude-accounts: {USAGE_FILE} 를 쓰지 못했다: {}",
+                "{}: {USAGE_FILE} 를 쓰지 못했다: {}",
+                B::LOG,
                 otter_gocompat::oserr::go_error_string(&e)
             );
         }
@@ -307,7 +299,7 @@ impl Engine {
         self.save_locked(g);
     }
 
-    pub(crate) fn begin_round(&self) -> Round<'_> {
+    pub(crate) fn begin_round(&self) -> Round<'_, B> {
         self.lock().defer_save = true;
         Round(self)
     }
@@ -342,20 +334,17 @@ impl Engine {
     }
 
     pub(crate) fn live_is_account(&self, a: &Account) -> bool {
-        matches!(
-            crate::claudecfg::read_oauth_account(&self.svc.claude.global_config),
-            Ok(Some(oa)) if oa.email_address == a.email && oa.organization_uuid == a.org_uuid
-        )
+        self.svc.live_is_account(a)
     }
 
     /// 조회할 때가 된 계정을 차례로 조회하고 다음에 깰 시각을 돌려준다 (FR-CAC-53).
     pub async fn tick(&self, ctx: &CancellationToken) -> OffsetDateTime {
         let _busy = self.busy.lock().await;
         let _round = self.begin_round();
-        let Ok(st) = self.svc.store.load() else {
+        let Ok(st) = self.svc.store().load() else {
             return (self.now)() + IDLE_WAKE;
         };
-        let (st, changed) = match self.svc.sync_active_from(st.clone()) {
+        let (st, changed) = match self.svc.sync_active(st.clone()) {
             Ok(r) => r,
             Err((changed, _)) => (st, changed),
         };
@@ -404,8 +393,8 @@ impl Engine {
 
     /// 다시 로그인해 백업이 바뀌었으면 막힘을 푼다.
     fn dead_cleared(&self, a: &Account, mut r: Row) -> bool {
-        match self.svc.backup.read(&a.id) {
-            Ok(Some(c)) if c.fingerprint() != r.auth_dead_fp => {}
+        match self.svc.saved(&a.id) {
+            Some(c) if self.svc.fingerprint(&c) != r.auth_dead_fp => {}
             _ => return false,
         }
         r.auth_dead_fp.clear();
@@ -436,7 +425,7 @@ impl Engine {
     /// (FR-CAC-56).
     pub async fn fetch_now(&self, id: &str) -> Result<(), Error> {
         let _busy = self.busy.lock().await;
-        let st = self.svc.store.load()?;
+        let st = self.svc.store().load()?;
         let i = st.find(id).ok_or(Error::from(Sentinel::NotFound))?;
         let r = self.row(id);
         let now = self.now_unix();
@@ -449,47 +438,12 @@ impl Engine {
         Ok(())
     }
 
-    fn cred_for(&self, a: &Account, active: bool) -> CredFor {
-        if active
-            && self.live_is_account(a)
-            && let Ok(Some(c)) = self.svc.live.read()
-            && !c.is_empty()
-        {
-            return CredFor {
-                cred: c,
-                ok: true,
-                live: true,
-                err: None,
-            };
-        }
-        match self.svc.backup.read(&a.id) {
-            Ok(Some(c)) => CredFor {
-                ok: !c.is_empty(),
-                cred: c,
-                live: false,
-                err: None,
-            },
-            Ok(None) => CredFor {
-                cred: Credential::default(),
-                ok: false,
-                live: false,
-                err: None,
-            },
-            Err(e) => CredFor {
-                cred: Credential::default(),
-                ok: false,
-                live: false,
-                err: Some(e),
-            },
-        }
-    }
-
     pub(crate) async fn fetch(&self, a: &Account, active: bool, with_resets: bool) {
         let now = (self.now)();
         let mut r = self.row(&a.id);
         r.last_attempt_at = now.unix_timestamp();
-        self.svc.reclaim_profile(a);
-        let cf = self.cred_for(a, active);
+        self.svc.prepare(a);
+        let cf = self.svc.find(a, active);
         if cf.err.is_some() {
             self.fail(&a.id, r, STATUS_KEYCHAIN_UNAVAILABLE, 0, "");
             return;
@@ -501,20 +455,20 @@ impl Engine {
             return;
         }
         let (mut cred, live) = (cf.cred, cf.live);
-        r.login_expires_at = cred.refresh_token_expires_at() / 1000;
-        if cred.expired(unix_millis(now)) {
+        r.login_expires_at = self.svc.login_expires_at(&cred);
+        if self.svc.expired(&cred, now) {
             match self.refresh(a, live, false).await {
                 Ok(c) => cred = c,
                 Err((c, e)) => return self.refresh_failed(&a.id, r, &c, &e),
             }
         }
-        let mut res = self.api.usage_raw(&cred.access_token(), "").await;
+        let mut res = self.svc.usage(&self.api, &cred).await;
         if matches!(&res, Err(e) if e.http_status().is_some_and(|s| s.status == 401)) {
             match self.refresh(a, live, true).await {
                 Ok(c) => cred = c,
                 Err((c, e)) => return self.refresh_failed(&a.id, r, &c, &e),
             }
-            res = self.api.usage_raw(&cred.access_token(), "").await;
+            res = self.svc.usage(&self.api, &cred).await;
         }
         let raw = match res {
             Ok(raw) => raw,
@@ -531,10 +485,10 @@ impl Engine {
                 return self.fail(&a.id, r, st, status, &ra);
             }
         };
-        let Ok(u) = parse_usage(&raw) else {
+        let Ok(u) = self.svc.parse(&raw, now.unix_timestamp()) else {
             return self.fail(&a.id, r, STATUS_UNAVAILABLE, 0, "");
         };
-        r.login_expires_at = cred.refresh_token_expires_at() / 1000;
+        r.login_expires_at = self.svc.login_expires_at(&cred);
         let prev = r.last_good.take();
         let mut inp = PlanInput {
             now: now.unix_timestamp(),
@@ -559,43 +513,84 @@ impl Engine {
         r.status = STATUS_OK.to_owned();
         r.usage_ok += 1;
         if with_resets {
-            r.resets = Some(
-                self.fetch_resets(&cred.access_token(), r.resets.take())
-                    .await,
-            );
+            r.resets = self
+                .svc
+                .resets(&self.api, &cred, r.resets.take(), self.now_unix())
+                .await;
             r.resets_attempt_at = now.unix_timestamp();
         }
         self.set_row(&a.id, r);
     }
 
-    pub(crate) async fn fetch_resets(&self, token: &str, prev: Option<Resets>) -> Resets {
-        let mut out = Resets {
-            fetched_at: self.now_unix(),
-            ..Resets::default()
-        };
-        if let Some(p) = prev {
-            out.juniper = p.juniper;
-            out.cedar = p.cedar;
+    fn fail(&self, id: &str, mut r: Row, status: &str, http_status: u16, retry_after: &str) {
+        let now = self.now_unix();
+        r.consecutive_failures += 1;
+        r.backoff_until = now + backoff_seconds(r.consecutive_failures, http_status, retry_after);
+        r.status = status.to_owned();
+        r.last_error = status.to_owned();
+        if http_status == 429 {
+            r.last429_at = now;
         }
-        if let Ok(raw) = self.api.usage_raw(token, QUERY_JUNIPER).await {
-            out.juniper = parse_juniper(&raw);
+        self.set_row(id, r);
+    }
+
+    fn refresh_failed(&self, id: &str, mut r: Row, cred: &B::Cred, err: &Error) {
+        if err.is(Sentinel::ReloginRequired) {
+            r.auth_dead_fp = self.svc.fingerprint(cred);
+            r.status = STATUS_RELOGIN_REQUIRED.to_owned();
+            r.last_error = STATUS_RELOGIN_REQUIRED.to_owned();
+            self.set_row(id, r);
+            return;
         }
-        if let Ok(raw) = self.api.usage_raw(token, QUERY_CEDAR).await {
-            out.cedar = parse_cedar(&raw);
-        }
-        out
+        self.fail(id, r, STATUS_TOKEN_EXPIRED, 0, "");
+    }
+
+    pub(crate) async fn refresh(
+        &self,
+        a: &Account,
+        live: bool,
+        force: bool,
+    ) -> Result<B::Cred, (B::Cred, Error)> {
+        self.svc.refresh(&self.api, a, live, force).await
+    }
+
+    /// 기다리던 [`Engine::run`] 을 바로 깨운다.
+    pub fn wake(&self) {
+        self.wake.wake();
+    }
+
+    /// stop 이 끊길 때까지 회차를 돈다. 회차 사이는 최소 1초다.
+    pub async fn run(&self, stop: CancellationToken) {
+        self.wake
+            .run(stop, ROUND_FLOOR, |ctx| async move {
+                let next = self.tick(&ctx).await;
+                (next - OffsetDateTime::now_utc())
+                    .try_into()
+                    .unwrap_or(Duration::ZERO)
+            })
+            .await;
+    }
+}
+
+impl Engine {
+    pub fn new(svc: Arc<Service>, api: Arc<dyn UsageApi>, now: Clock) -> Self {
+        Self::with_source(svc, api, now)
+    }
+
+    async fn fetch_resets(&self, token: &str, prev: Option<Resets>) -> Resets {
+        fetch_resets(&*self.api, token, prev, self.now_unix()).await
     }
 
     /// 쓸 수 있는 토큰. 두 번째 값은 활성 저장소의 것인가다.
     async fn usable_cred(&self, a: &Account, active: bool) -> (Result<Credential, Error>, bool) {
-        let cf = self.cred_for(a, active);
+        let cf = self.svc.find(a, active);
         if let Some(e) = cf.err {
             return (Err(e), cf.live);
         }
         if !cf.ok {
             return (Err(Sentinel::LiveEmpty.into()), cf.live);
         }
-        if cf.cred.expired(unix_millis((self.now)())) {
+        if self.svc.expired(&cf.cred, (self.now)()) {
             return (
                 self.refresh(a, cf.live, false).await.map_err(|(_, e)| e),
                 cf.live,
@@ -710,145 +705,5 @@ impl Engine {
             }
         }
         Ok(out)
-    }
-
-    fn fail(&self, id: &str, mut r: Row, status: &str, http_status: u16, retry_after: &str) {
-        let now = self.now_unix();
-        r.consecutive_failures += 1;
-        r.backoff_until = now + backoff_seconds(r.consecutive_failures, http_status, retry_after);
-        r.status = status.to_owned();
-        r.last_error = status.to_owned();
-        if http_status == 429 {
-            r.last429_at = now;
-        }
-        self.set_row(id, r);
-    }
-
-    fn refresh_failed(&self, id: &str, mut r: Row, cred: &Credential, err: &Error) {
-        if err.is(Sentinel::ReloginRequired) {
-            r.auth_dead_fp = cred.fingerprint();
-            r.status = STATUS_RELOGIN_REQUIRED.to_owned();
-            r.last_error = STATUS_RELOGIN_REQUIRED.to_owned();
-            self.set_row(id, r);
-            return;
-        }
-        self.fail(id, r, STATUS_TOKEN_EXPIRED, 0, "");
-    }
-
-    /// 토큰을 갱신한다 (FR-CAC-40~44). 실패하면 그때의 자격증명과 오류를 준다.
-    pub(crate) async fn refresh(
-        &self,
-        a: &Account,
-        live: bool,
-        force: bool,
-    ) -> Result<Credential, (Credential, Error)> {
-        let none = |e: Error| (Credential::default(), e);
-        let empty =
-            |c: Option<Credential>| (c.unwrap_or_default(), Error::from(Sentinel::LiveEmpty));
-        if live {
-            let _lock = lock_claude(&self.svc.claude, self.svc.lock_timeout()).map_err(none)?;
-            let cur = match self.svc.live.read() {
-                Ok(Some(c)) => c,
-                _ => return Err(empty(None)),
-            };
-            if !force && !cur.expired(unix_millis((self.now)())) {
-                return Ok(cur);
-            }
-            let tr = match tokio::time::timeout(
-                ACTIVE_REFRESH_T,
-                self.api.refresh(&cur.refresh_token()),
-            )
-            .await
-            {
-                Ok(Ok(tr)) => tr,
-                Ok(Err(e)) => return Err((cur, e)),
-                Err(_) => return Err((cur, Error::new("context deadline exceeded"))),
-            };
-            let next = cur.with_tokens(&tr, unix_millis((self.now)()));
-            if let Err(e) = self.svc.live.write(&next) {
-                return Err((cur, e));
-            }
-            if let Err(e) = self.svc.backup.write(&a.id, &next) {
-                otter_shared_otterlog::infof!(
-                    None,
-                    "claude-accounts: 활성 계정 백업을 쓰지 못했다: {e}"
-                );
-            }
-            return Ok(next);
-        }
-        if self.svc.pinned_running(&a.id) {
-            return self.refresh_pinned(a, force).await;
-        }
-        let _lock = fsutil::lock_file(&self.svc.consume_lock(&a.id), self.svc.lock_timeout())
-            .map_err(|e| none(Error::new(e.to_string())))?;
-        let cur = match self.svc.backup.read(&a.id) {
-            Ok(Some(c)) => c,
-            _ => return Err(empty(None)),
-        };
-        if !force && !cur.expired(unix_millis((self.now)())) {
-            return Ok(cur);
-        }
-        let tr = match self.api.refresh(&cur.refresh_token()).await {
-            Ok(tr) => tr,
-            Err(e) => return Err((cur, e)),
-        };
-        let next = cur.with_tokens(&tr, unix_millis((self.now)()));
-        if let Err(e) = self.svc.backup.write(&a.id, &next) {
-            return Err((cur, e));
-        }
-        Ok(next)
-    }
-
-    /// 프로필로 실행 중인 계정의 갱신: 프로필 저장소에 쓰고 백업도 맞춘다 (FR-CAC-86).
-    async fn refresh_pinned(
-        &self,
-        a: &Account,
-        force: bool,
-    ) -> Result<Credential, (Credential, Error)> {
-        let pl = self.svc.profile_live(&a.id);
-        let _lock = lock_claude(&pl.paths, self.svc.lock_timeout())
-            .map_err(|e| (Credential::default(), e))?;
-        let cur = match pl.read() {
-            Ok(Some(c)) if !c.is_empty() => c,
-            _ => match self.svc.backup.read(&a.id) {
-                Ok(Some(c)) => c,
-                _ => return Err((Credential::default(), Sentinel::LiveEmpty.into())),
-            },
-        };
-        if !force && !cur.expired(unix_millis((self.now)())) {
-            return Ok(cur);
-        }
-        let tr = match self.api.refresh(&cur.refresh_token()).await {
-            Ok(tr) => tr,
-            Err(e) => return Err((cur, e)),
-        };
-        let next = cur.with_tokens(&tr, unix_millis((self.now)()));
-        if let Err(e) = pl.write(&next) {
-            return Err((cur, e));
-        }
-        if let Err(e) = self.svc.backup.write(&a.id, &next) {
-            otter_shared_otterlog::infof!(
-                None,
-                "claude-accounts: 고정 계정 백업을 쓰지 못했다: {e}"
-            );
-        }
-        Ok(next)
-    }
-
-    /// 기다리던 [`Engine::run`] 을 바로 깨운다.
-    pub fn wake(&self) {
-        self.wake.wake();
-    }
-
-    /// stop 이 끊길 때까지 회차를 돈다. 회차 사이는 최소 1초다.
-    pub async fn run(&self, stop: CancellationToken) {
-        self.wake
-            .run(stop, ROUND_FLOOR, |ctx| async move {
-                let next = self.tick(&ctx).await;
-                (next - OffsetDateTime::now_utc())
-                    .try_into()
-                    .unwrap_or(Duration::ZERO)
-            })
-            .await;
     }
 }

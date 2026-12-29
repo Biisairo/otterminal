@@ -1,6 +1,6 @@
 //! accounts.json. 변경은 파일 락 아래의 읽기-고치기-쓰기다 (FR-CAC-3).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -262,8 +262,40 @@ impl Store {
         self.update_locked(f)
     }
 
+    pub fn patch(&self, id: &str, p: &Patch) -> Result<Account, Error> {
+        p.validate()?;
+        let mut out = Account::default();
+        self.update(|st| {
+            let i = st.find(id).ok_or(Error::from(Sentinel::NotFound))?;
+            p.apply(&mut st.accounts[i]);
+            out = st.accounts[i].clone();
+            Ok(())
+        })?;
+        Ok(out)
+    }
+
+    pub fn reorder(&self, ids: &[String]) -> Result<(), Error> {
+        self.update(|st| {
+            let bad = || Error::with_detail(Sentinel::Invalid, "모든 계정을 한 번씩 담아야 합니다");
+            if ids.len() != st.accounts.len() {
+                return Err(bad());
+            }
+            let mut seen = HashSet::new();
+            let mut out = Vec::with_capacity(ids.len());
+            for id in ids {
+                let i = st.find(id).ok_or_else(bad)?;
+                if !seen.insert(id) {
+                    return Err(bad());
+                }
+                out.push(st.accounts[i].clone());
+            }
+            st.accounts = out;
+            Ok(())
+        })
+    }
+
     /// 이미 [`Store::lock`] 을 잡은 호출부의 update 다.
-    pub(crate) fn update_locked<F: FnOnce(&mut State) -> Result<(), Error>>(
+    pub fn update_locked<F: FnOnce(&mut State) -> Result<(), Error>>(
         &self,
         f: F,
     ) -> Result<(), Error> {

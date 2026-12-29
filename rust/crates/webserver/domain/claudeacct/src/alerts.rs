@@ -9,6 +9,7 @@ use crate::auto::{AUTO_STRATEGY_PRIORITY_CONSUME_FIRST, Auto, AutoSettings, rank
 use crate::engine::STATUS_RELOGIN_REQUIRED;
 use crate::history::TRIGGER_PROACTIVE;
 use crate::resets::Resets;
+use crate::source::AccountSource;
 use crate::store::State;
 use crate::view::{LOGIN_WARN_S, display_name};
 
@@ -121,7 +122,7 @@ impl Alert {
     }
 }
 
-impl Auto {
+impl<B: AccountSource> Auto<B> {
     /// 억제 키가 없으면 기록하고 true 다 (FR-CAC-100a).
     fn once(&self, key: String) -> bool {
         let mut g = self.lock();
