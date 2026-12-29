@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use otter_gocompat::json;
 use otter_gocompat::strconv::{format_float, quote};
+use otter_shared_agentadapter::{Adapter, account_agents};
 use otter_shared_apipath as apipath;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -22,6 +23,9 @@ const ACCOUNT_SCHEMA_VERSION: i64 = 1;
 const HISTORY_DEFAULT_LIMIT: i64 = 20;
 const HISTORY_MAX_LIMIT: i64 = 1000;
 const ACCOUNT_STRATEGIES: &[&str] = &["next", "next-available", "best"];
+const OUTGOING_ADDED: &str = "added";
+
+type Agent = Option<&'static Adapter>;
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(default, rename = "runtimebin.accountRow")]
@@ -37,6 +41,9 @@ struct AccountRow {
 
 impl AccountRow {
     fn label(&self) -> String {
+        if self.email.is_empty() {
+            return self.alias.clone();
+        }
         if !self.alias.is_empty() {
             return format!("{} <{}>", self.alias, self.email);
         }
@@ -213,18 +220,18 @@ fn account_sub(name: &str) -> Option<SubSpec> {
         run,
     };
     Some(match name {
-        "list" => spec(0, false, &[], &["json"], account_list),
-        "add" => spec(0, false, &[], &[], account_add),
+        "list" => spec(0, false, &["agent"], &["json"], account_list),
+        "add" => spec(0, true, &["agent"], &[], account_add),
         "login" => spec(0, true, &["agent"], &[], login::account_login),
-        "switch" => spec(0, true, &["strategy"], &[], account_switch),
-        "usage" => spec(0, true, &[], &["refresh", "json"], account_usage),
+        "switch" => spec(0, true, &["strategy", "agent"], &[], account_switch),
+        "usage" => spec(0, true, &["agent"], &["refresh", "json"], account_usage),
         "reset" => spec(1, false, &["program", "grant"], &["yes"], account_reset),
-        "auto" => spec(1, false, &[], &["json"], account_auto),
-        "history" => spec(0, false, &["limit"], &[], account_history),
-        "pin" => spec(0, true, &["tab"], &["clear"], account_pin),
-        "map" => spec(0, true, &[], &[], account_map),
-        "unmap" => spec(0, true, &[], &[], account_unmap),
-        "maps" => spec(0, false, &[], &[], account_maps),
+        "auto" => spec(1, false, &["agent"], &["json"], account_auto),
+        "history" => spec(0, false, &["limit", "agent"], &[], account_history),
+        "pin" => spec(0, true, &["tab", "agent"], &["clear"], account_pin),
+        "map" => spec(0, true, &["agent"], &[], account_map),
+        "unmap" => spec(0, true, &["agent"], &[], account_unmap),
+        "maps" => spec(0, false, &["agent"], &[], account_maps),
         _ => return None,
     })
 }
@@ -258,6 +265,54 @@ pub(crate) fn run_otterctl_account(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     (spec.run)(ctx, &pa)
 }
 
+fn agent_path(path: &str, agent: &str) -> String {
+    format!("{path}?agent={agent}")
+}
+
+fn path_of(agent: Agent, claude: &str, other: &str) -> String {
+    agent.map_or_else(|| claude.to_owned(), |a| agent_path(other, a.id))
+}
+
+fn in_words_of(agent: Agent, text: &str) -> String {
+    agent.map_or_else(
+        || text.to_owned(),
+        |a| text.replace("claude ", &format!("{} ", a.detect_cmd)),
+    )
+}
+
+fn agent_of(ctx: &mut Ctx<'_>, pa: &SubArgs) -> Result<Agent, i32> {
+    let Some(id) = pa.flags.get("agent") else {
+        return Ok(None);
+    };
+    let able = account_agents();
+    let found = able.iter().copied().find(|a| a.id == id);
+    if found.is_none() {
+        let names: Vec<_> = able.iter().map(|a| a.id).collect();
+        errf!(
+            ctx,
+            "otterctl account: --agent 는 다음 중 하나입니다: {}\n",
+            names.join(", ")
+        );
+        return Err(2);
+    }
+    Ok(found)
+}
+
+fn agent_with_limits(ctx: &mut Ctx<'_>, pa: &SubArgs) -> Result<Agent, i32> {
+    let agent = agent_of(ctx, pa)?;
+    if let Some(a) = agent
+        && login::own_login(a).is_none()
+    {
+        errf!(
+            ctx,
+            "otterctl account: {} 에는 한도와 전환이 없습니다\n",
+            a.id
+        );
+        return Err(2);
+    }
+    Ok(agent)
+}
+
 fn account_api(
     ctx: &mut Ctx<'_>,
     method: &str,
@@ -272,8 +327,9 @@ fn account_api(
     api_result(ctx, r)
 }
 
-fn load_accounts(ctx: &mut Ctx<'_>) -> Result<(AccountsOut, Vec<u8>), i32> {
-    load_accounts_at(ctx, apipath::CLAUDE_ACCOUNTS)
+fn load_accounts(ctx: &mut Ctx<'_>, agent: Agent) -> Result<(AccountsOut, Vec<u8>), i32> {
+    let path = path_of(agent, apipath::CLAUDE_ACCOUNTS, apipath::AGENT_ACCOUNTS);
+    load_accounts_at(ctx, &path)
 }
 
 fn load_accounts_at(ctx: &mut Ctx<'_>, path: &str) -> Result<(AccountsOut, Vec<u8>), i32> {
@@ -333,7 +389,8 @@ fn marshal_line(v: &Value) -> String {
 }
 
 fn account_list(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
-    let (v, raw) = try_rc!(load_accounts(ctx));
+    let agent = try_rc!(agent_of(ctx, pa));
+    let (v, raw) = try_rc!(load_accounts(ctx, agent));
     if pa.has("json") {
         // FR-RDG-26 (DM-F5): 본문이 객체가 아니면(null) 빈 객체에서 시작한다.
         let mut m = decode_object(&raw).unwrap_or_default();
@@ -344,11 +401,15 @@ fn account_list(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
     for a in v.rows() {
         let mark = if a.id == v.active_id { "* " } else { "  " };
         let extra = if a.disabled { "  disabled" } else { "" };
+        let org = if a.email.is_empty() {
+            String::new()
+        } else {
+            format!("  org={}", clean(&a.org_name))
+        };
         outf!(
             ctx,
-            "{mark}{}  org={}  id={}{extra}\n",
+            "{mark}{}{org}  id={}{extra}\n",
             clean(&a.label()),
-            clean(&a.org_name),
             clean(&a.id)
         );
     }
@@ -362,13 +423,29 @@ struct AddResp {
     account: AccountRow,
 }
 
-fn account_add(ctx: &mut Ctx<'_>, _pa: &SubArgs) -> i32 {
-    let raw = try_rc!(account_api(
-        ctx,
-        "POST",
+fn account_add(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
+    let agent = try_rc!(agent_of(ctx, pa));
+    let named = agent.filter(|a| login::own_login(a).is_none());
+    let want = usize::from(named.is_some());
+    if pa.pos.len() != want {
+        let what = if named.is_some() {
+            "로그인 묶음의 이름이 필요합니다".to_owned()
+        } else {
+            format!("인자가 {want} 개여야 합니다")
+        };
+        errf!(ctx, "otterctl account add: {what}\n");
+        return 2;
+    }
+    let body = pa
+        .pos
+        .first()
+        .map_or_else(|| json!({}), |name| json!({"alias": name}));
+    let path = path_of(
+        agent,
         apipath::CLAUDE_ACCOUNTS_ADD,
-        Some(json!({}))
-    ));
+        apipath::AGENT_ACCOUNTS_ADD,
+    );
+    let raw = try_rc!(account_api(ctx, "POST", &path, Some(body)));
     let v: AddResp = decode(&raw).unwrap_or_default();
     let verb = if v.created { "등록" } else { "갱신" };
     outf!(
@@ -377,6 +454,13 @@ fn account_add(ctx: &mut Ctx<'_>, _pa: &SubArgs) -> i32 {
         clean(&v.account.label()),
         clean(&v.account.id)
     );
+    if let Some(a) = named {
+        outf!(
+            ctx,
+            "이 묶음을 탭이나 폴더에 지정한 뒤 {} 를 실행하고 /login 으로 로그인하세요.\n",
+            a.detect_cmd
+        );
+    }
     0
 }
 
@@ -395,7 +479,9 @@ fn reason_text(reason: &str) -> &str {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct SwitchResp {
+    from: String,
     to: String,
+    outgoing: String,
     #[serde(rename = "noop")]
     no_op: bool,
     reason: String,
@@ -419,7 +505,8 @@ fn account_switch(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
         );
         return 2;
     }
-    let (v, _) = try_rc!(load_accounts(ctx));
+    let agent = try_rc!(agent_with_limits(ctx, pa));
+    let (v, _) = try_rc!(load_accounts(ctx, agent));
     let body = if strategy.is_empty() {
         let Some(a) = v.resolve(&pa.pos[0]) else {
             return no_such_account(ctx, &pa.pos[0]);
@@ -428,14 +515,21 @@ fn account_switch(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
     } else {
         json!({"strategy": strategy, "by": "otterctl"})
     };
-    let raw = try_rc!(account_api(
-        ctx,
-        "POST",
+    let path = path_of(
+        agent,
         apipath::CLAUDE_ACCOUNTS_SWITCH,
-        Some(body)
-    ));
+        apipath::AGENT_ACCOUNTS_SWITCH,
+    );
+    let raw = try_rc!(account_api(ctx, "POST", &path, Some(body)));
     let res: SwitchResp = decode(&raw).unwrap_or_default();
     let to = v.resolve(&res.to).cloned().unwrap_or_default();
+    if res.outgoing == OUTGOING_ADDED {
+        outf!(
+            ctx,
+            "등록하지 않은 로그인을 새 계정으로 등록했습니다.  id={}\n",
+            clean(&res.from)
+        );
+    }
     if !res.reason.is_empty() {
         outf!(ctx, "전환하지 않았습니다: {}\n", reason_text(&res.reason));
         return 0;
@@ -444,11 +538,19 @@ fn account_switch(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
         outf!(ctx, "이미 활성 계정입니다: {}\n", clean(&to.label()));
         return 0;
     }
-    outf!(
-        ctx,
-        "전환: {}\n새로 시작하는 Claude Code 세션부터 새 계정을 씁니다. 실행 중인 세션은 건드리지 않습니다.\n",
-        clean(&to.label())
+    let next = agent.map_or_else(
+        || {
+            "새로 시작하는 Claude Code 세션부터 새 계정을 씁니다. 실행 중인 세션은 건드리지 않습니다."
+                .to_owned()
+        },
+        |a| {
+            let cmd = a.detect_cmd;
+            format!(
+                "다음에 실행하는 {cmd} 부터 새 계정을 씁니다. 실행 중인 {cmd} 는 건드리지 않습니다.\notterminal 밖에서 띄운 {cmd} 는 옛 계정을 계속 씁니다. 다시 띄우세요."
+            )
+        },
     );
+    outf!(ctx, "전환: {}\n{next}\n", clean(&to.label()));
     if res.pinned_running {
         outf!(
             ctx,
@@ -701,19 +803,25 @@ fn account_usage(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
         errf!(ctx, "otterctl account usage: 계정은 하나까지입니다\n");
         return 2;
     }
-    let (mut v, mut raw) = try_rc!(load_accounts(ctx));
+    let agent = try_rc!(agent_with_limits(ctx, pa));
+    let (mut v, mut raw) = try_rc!(load_accounts(ctx, agent));
     let Some(mut rows) = pick(&v, &pa.pos) else {
         return no_such_account(ctx, &pa.pos[0]);
     };
     let mut code = 0;
     if pa.has("refresh") {
+        let path = path_of(
+            agent,
+            apipath::CLAUDE_ACCOUNTS_REFRESH,
+            apipath::AGENT_ACCOUNTS_REFRESH,
+        );
         for a in &rows {
             let body = json!({"id": a.id});
-            if account_api(ctx, "POST", apipath::CLAUDE_ACCOUNTS_REFRESH, Some(body)).is_err() {
+            if account_api(ctx, "POST", &path, Some(body)).is_err() {
                 code = 1;
             }
         }
-        (v, raw) = try_rc!(load_accounts(ctx));
+        (v, raw) = try_rc!(load_accounts(ctx, agent));
         let Some(r) = pick(&v, &pa.pos) else {
             return no_such_account(ctx, &pa.pos[0]);
         };
@@ -850,7 +958,7 @@ fn account_reset(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
         );
         return 2;
     }
-    let (v, _) = try_rc!(load_accounts(ctx));
+    let (v, _) = try_rc!(load_accounts(ctx, None));
     let Some(a) = v.resolve(&pa.pos[0]) else {
         return no_such_account(ctx, &pa.pos[0]);
     };
@@ -950,21 +1058,31 @@ fn auto_status_text(status: &str) -> &'static str {
     }
 }
 
+fn autoswitch_path(agent: Agent) -> String {
+    path_of(
+        agent,
+        apipath::CLAUDE_ACCOUNTS_AUTOSWITCH,
+        apipath::AGENT_ACCOUNTS_AUTOSWITCH,
+    )
+}
+
 fn account_auto(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
+    let agent = try_rc!(agent_with_limits(ctx, pa));
     match pa.pos[0].as_str() {
         p @ ("on" | "off") => {
             let body = json!({"enabled": p == "on"});
-            let raw = try_rc!(account_api(
-                ctx,
-                "PUT",
-                apipath::CLAUDE_ACCOUNTS_AUTOSWITCH,
-                Some(body)
-            ));
+            let raw = try_rc!(account_api(ctx, "PUT", &autoswitch_path(agent), Some(body)));
             let v: AutoView = decode(&raw).unwrap_or_default();
             outf!(ctx, "자동 전환: {}\n", auto_status_text(&v.state.status));
+            if agent.is_some() && p == "on" {
+                outf!(
+                    ctx,
+                    "주의: 여러 구독 계정을 자동으로 돌려 쓰면 제공자가 한도 우회로 보고 계정을 정지할 수 있습니다.\n"
+                );
+            }
             0
         }
-        "status" => account_auto_status(ctx, pa),
+        "status" => account_auto_status(ctx, pa, agent),
         p => {
             errf!(
                 ctx,
@@ -976,13 +1094,8 @@ fn account_auto(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
     }
 }
 
-fn account_auto_status(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
-    let raw = try_rc!(account_api(
-        ctx,
-        "GET",
-        apipath::CLAUDE_ACCOUNTS_AUTOSWITCH,
-        None
-    ));
+fn account_auto_status(ctx: &mut Ctx<'_>, pa: &SubArgs, agent: Agent) -> i32 {
+    let raw = try_rc!(account_api(ctx, "GET", &autoswitch_path(agent), None));
     if pa.has("json") {
         let mut m = decode_object(&raw).unwrap_or_default();
         m.insert("schemaVersion".into(), json!(ACCOUNT_SCHEMA_VERSION));
@@ -997,7 +1110,7 @@ fn account_auto_status(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
             return 1;
         }
     };
-    let (accts, _) = try_rc!(load_accounts(ctx));
+    let (accts, _) = try_rc!(load_accounts(ctx, agent));
     let s = &v.settings;
     let weekly = match s.weekly_threshold {
         Some(w) => format!("{}%", format_float(w, b'f', -1, 64)),
@@ -1057,8 +1170,15 @@ fn account_history(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
             }
         }
     }
-    let (accts, _) = try_rc!(load_accounts(ctx));
-    let path = format!("{}?limit={limit}", apipath::CLAUDE_ACCOUNTS_HISTORY);
+    let agent = try_rc!(agent_with_limits(ctx, pa));
+    let (accts, _) = try_rc!(load_accounts(ctx, agent));
+    let path = match agent {
+        None => format!("{}?limit={limit}", apipath::CLAUDE_ACCOUNTS_HISTORY),
+        Some(a) => format!(
+            "{}&limit={limit}",
+            agent_path(apipath::AGENT_ACCOUNTS_HISTORY, a.id)
+        ),
+    };
     let raw = try_rc!(account_api(ctx, "GET", &path, None));
     let v: HistoryResp = match decode(&raw) {
         Ok(v) => v,
@@ -1088,8 +1208,16 @@ fn account_history(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
 
 // ── 탭 지정·폴더 연결 (FR-CAC-102 묶음 H) ──────────────
 
-fn account_by_ref(ctx: &mut Ctx<'_>, r: &str) -> Result<AccountRow, i32> {
-    let (v, _) = load_accounts(ctx)?;
+fn mappings_path(agent: Agent) -> String {
+    path_of(
+        agent,
+        apipath::CLAUDE_ACCOUNTS_MAPPINGS,
+        apipath::AGENT_ACCOUNTS_MAPPINGS,
+    )
+}
+
+fn account_by_ref(ctx: &mut Ctx<'_>, agent: Agent, r: &str) -> Result<AccountRow, i32> {
+    let (v, _) = load_accounts(ctx, agent)?;
     match v.resolve(r) {
         Some(a) => Ok(a.clone()),
         None => Err(no_such_account(ctx, r)),
@@ -1116,18 +1244,14 @@ fn account_pin(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
         );
         return 2;
     }
+    let agent = try_rc!(agent_of(ctx, pa));
     let (mut id, mut label) = (String::new(), String::new());
     if !unpin {
-        let a = try_rc!(account_by_ref(ctx, &pa.pos[0]));
+        let a = try_rc!(account_by_ref(ctx, agent, &pa.pos[0]));
         (id, label) = (a.id.clone(), a.label());
     }
     let body = json!({"toolId": tool, "accountId": id});
-    try_rc!(account_api(
-        ctx,
-        "PUT",
-        apipath::CLAUDE_ACCOUNTS_MAPPINGS,
-        Some(body)
-    ));
+    try_rc!(account_api(ctx, "PUT", &mappings_path(agent), Some(body)));
     if unpin {
         outf!(ctx, "탭 지정을 풀었습니다: {}\n", clean(&tool));
     } else {
@@ -1135,7 +1259,11 @@ fn account_pin(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
     }
     outf!(
         ctx,
-        "실행 중인 claude 에는 적용되지 않고 다음 실행부터 적용됩니다.\n"
+        "{}\n",
+        in_words_of(
+            agent,
+            "실행 중인 claude 에는 적용되지 않고 다음 실행부터 적용됩니다."
+        )
     );
     0
 }
@@ -1157,21 +1285,18 @@ fn account_map(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
         errf!(ctx, "otterctl account map: <계정> [경로] 가 필요합니다\n");
         return 2;
     }
-    let a = try_rc!(account_by_ref(ctx, &pa.pos[0]));
+    let agent = try_rc!(agent_of(ctx, pa));
+    let a = try_rc!(account_by_ref(ctx, agent, &pa.pos[0]));
     let path = pa.pos.get(1).map_or("", String::as_str);
     let dir = try_rc!(folder_arg(ctx, path));
     let body = json!({"folder": dir, "accountId": a.id});
-    try_rc!(account_api(
-        ctx,
-        "PUT",
-        apipath::CLAUDE_ACCOUNTS_MAPPINGS,
-        Some(body)
-    ));
+    try_rc!(account_api(ctx, "PUT", &mappings_path(agent), Some(body)));
     outf!(
         ctx,
-        "폴더 연결: {} → {}\n다음 claude 실행부터 적용됩니다.\n",
+        "폴더 연결: {} → {}\n{}\n",
         clean(&dir),
-        clean(&a.label())
+        clean(&a.label()),
+        in_words_of(agent, "다음 claude 실행부터 적용됩니다.")
     );
     0
 }
@@ -1181,15 +1306,11 @@ fn account_unmap(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
         errf!(ctx, "otterctl account unmap: [경로] 하나만 받습니다\n");
         return 2;
     }
+    let agent = try_rc!(agent_of(ctx, pa));
     let path = pa.pos.first().map_or("", String::as_str);
     let dir = try_rc!(folder_arg(ctx, path));
     let body = json!({"folder": dir, "accountId": ""});
-    try_rc!(account_api(
-        ctx,
-        "PUT",
-        apipath::CLAUDE_ACCOUNTS_MAPPINGS,
-        Some(body)
-    ));
+    try_rc!(account_api(ctx, "PUT", &mappings_path(agent), Some(body)));
     outf!(ctx, "폴더 연결을 풀었습니다: {}\n", clean(&dir));
     0
 }
@@ -1208,14 +1329,10 @@ struct AccountMappings {
     tabs: Option<BTreeMap<String, MappedAccount>>,
 }
 
-fn account_maps(ctx: &mut Ctx<'_>, _pa: &SubArgs) -> i32 {
-    let (v, _) = try_rc!(load_accounts(ctx));
-    let raw = try_rc!(account_api(
-        ctx,
-        "GET",
-        apipath::CLAUDE_ACCOUNTS_MAPPINGS,
-        None
-    ));
+fn account_maps(ctx: &mut Ctx<'_>, pa: &SubArgs) -> i32 {
+    let agent = try_rc!(agent_of(ctx, pa));
+    let (v, _) = try_rc!(load_accounts(ctx, agent));
+    let raw = try_rc!(account_api(ctx, "GET", &mappings_path(agent), None));
     let m: AccountMappings = match decode(&raw) {
         Ok(m) => m,
         Err(e) => {

@@ -10,7 +10,7 @@ use otter_shared_platform::{hold_interrupt, restrict_dir, write_file_atomic};
 use serde_json::json;
 use tempfile::TempDir;
 
-use super::{AddResp, account_api, decode, load_accounts_at, no_such_account};
+use super::{AddResp, account_api, agent_path, decode, load_accounts_at, no_such_account};
 use crate::ctx::{Ctx, errf, outf};
 use crate::http::{clean, helper_home};
 use crate::otterctl::edge::SubArgs;
@@ -19,7 +19,7 @@ use crate::shim::{find_real_command, shim_dir_of, wait_with};
 const DIR_MODE: u32 = 0o700;
 const FILE_MODE: u32 = 0o600;
 
-fn own_login(a: &'static Adapter) -> Option<(&'static Adapter, OwnLogin)> {
+pub(super) fn own_login(a: &'static Adapter) -> Option<(&'static Adapter, OwnLogin)> {
     match a.accounts {
         Some(Accounts {
             source: LoginSource::Own(own),
@@ -27,10 +27,6 @@ fn own_login(a: &'static Adapter) -> Option<(&'static Adapter, OwnLogin)> {
         }) => Some((a, own)),
         _ => None,
     }
-}
-
-fn agent_path(path: &str, agent: &str) -> String {
-    format!("{path}?agent={agent}")
 }
 
 fn login_folder(home: &str, agent: &str, own: &OwnLogin) -> io::Result<TempDir> {

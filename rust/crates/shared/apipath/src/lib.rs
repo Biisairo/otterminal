@@ -57,6 +57,11 @@ pub const CLAUDE_ACCOUNTS_MAPPINGS: &str = "/api/claude-accounts/mappings";
 pub const CLAUDE_ACCOUNTS_LAUNCH: &str = "/api/claude-accounts/launch";
 pub const AGENT_ACCOUNTS: &str = "/api/agent-accounts";
 pub const AGENT_ACCOUNTS_ADD: &str = "/api/agent-accounts/add";
+pub const AGENT_ACCOUNTS_SWITCH: &str = "/api/agent-accounts/switch";
+pub const AGENT_ACCOUNTS_REFRESH: &str = "/api/agent-accounts/refresh";
+pub const AGENT_ACCOUNTS_HISTORY: &str = "/api/agent-accounts/history";
+pub const AGENT_ACCOUNTS_AUTOSWITCH: &str = "/api/agent-accounts/autoswitch";
+pub const AGENT_ACCOUNTS_MAPPINGS: &str = "/api/agent-accounts/mappings";
 pub const AGENT_ACCOUNTS_LAUNCH: &str = "/api/agent-accounts/launch";
 
 // 간선.
@@ -118,6 +123,11 @@ pub const ALL: &[(&str, &str)] = &[
     ("CLAUDE_ACCOUNTS_LAUNCH", CLAUDE_ACCOUNTS_LAUNCH),
     ("AGENT_ACCOUNTS", AGENT_ACCOUNTS),
     ("AGENT_ACCOUNTS_ADD", AGENT_ACCOUNTS_ADD),
+    ("AGENT_ACCOUNTS_SWITCH", AGENT_ACCOUNTS_SWITCH),
+    ("AGENT_ACCOUNTS_REFRESH", AGENT_ACCOUNTS_REFRESH),
+    ("AGENT_ACCOUNTS_HISTORY", AGENT_ACCOUNTS_HISTORY),
+    ("AGENT_ACCOUNTS_AUTOSWITCH", AGENT_ACCOUNTS_AUTOSWITCH),
+    ("AGENT_ACCOUNTS_MAPPINGS", AGENT_ACCOUNTS_MAPPINGS),
     ("AGENT_ACCOUNTS_LAUNCH", AGENT_ACCOUNTS_LAUNCH),
     ("EDGES", EDGES),
     ("EDGES_ADD", EDGES_ADD),
