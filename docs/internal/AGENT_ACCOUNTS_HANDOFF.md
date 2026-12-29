@@ -1,22 +1,24 @@
-# 착수 문서 — codex · pi 의 여러 계정
+# 착수 문서 — codex · pi 의 여러 계정: 문서 갱신과 릴리즈
 
-- 씀: 2026-12-29. 여덟 번째 세션이 구현 ⑥(화면·`otterctl`·문서)을 끝내고 넘긴다
+- 씀: 2026-12-29. 아홉 번째 세션이 격리 실행(⑦)과 전체 검증을 끝내고 넘긴다
 - 읽는 사람: 이 일을 잇는 다음 세션
 
 ## 착수 블록
 
-사용자의 지시(2026-12-29, 채팅, 원문):
+사용자의 지시(2026-12-29, 채팅, 원문, 온 차례대로):
 
-> 실제 해당 기능을 하고있는 다른 프로젝트트 및 우리 프로젝트 양쪽을 전부 참고해서 만들도록해. 조서 더 한뒤 스팩 보강하여 시작
+> 검증 마무리되면 최종적으로 마이너버전 올려서 릴리즈
 
-조사와 스펙 보강은 끝났고 구현하는 중이다. **다시 조사하지 말고 구현을 잇는다.** 만드는 일은 모두 끝났다. 남은 것은 격리 실행(⑦)과 전체 검증, 그리고 병합·push 를 묻는 것이다. 2절에 볼 것을 적었다.
+> 아 릴리즈 하기 전에 리드미를 포함한 문서들 전부 갱신해줘
 
-1. 읽는다: 이 문서 전부 → `AGENT_ACCOUNTS_SRS.md` 전부 → `AGENT_ACCOUNTS_RESEARCH_2026-12-29.md` 3절·4절·5절 → `AGENT_REVIEW_ANSWER_HANDOFF.md` 5절·6절(규약과 격리 실행) → `AGENT_PARITY_HANDOFF.md` 6절·8절. `CLAUDE_ACCOUNTS_SRS.md` 는 FR-CAC 번호가 나올 때 그 항목만 찾아 읽는다(전체는 길다).
+만드는 일과 검증은 끝났다. 남은 것은 문서 갱신과 릴리즈다.
+
+1. 읽는다: 이 문서의 착수 블록, 2절, 5절, 6절 → `AGENT_REVIEW_ANSWER_HANDOFF.md` 5절과 6절의 "릴리즈" 항목. 스펙은 `AGENT_ACCOUNTS_SRS.md` 이고 문서를 쓰다가 동작을 확인할 때 찾아 읽는다. 1절과 3절은 코드를 고칠 때만 읽는다.
 2. 상태를 확인한다: worktree `/Users/dykim/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-review-answer`, `git status`, `otterctl todo list`.
-3. `chat_direct` 로 사용자와 개인채팅을 열어 이어받았다고 짧게 알린다. 참가자 id 는 `AGENT_REVIEW_ANSWER_HANDOFF.md` 5절에 있다. 앞 세션의 방은 읽을 수 없다.
-4. 2절의 ⑦을 한다. 문제가 나오면 실패하는 시험 → 고침 → 커밋이다. 스펙은 승인되었으므로 고침마다 확인을 받지 않는다.
-5. 정한 범위(4절)를 바꾸거나 위험이 커지는 것이 나오면 멈추고 채팅으로 묻는다.
-6. 병합·push·릴리즈·운영 앱 교체, 진짜 계정을 쓰는 확인(V-MAC-9)은 하기 전에 사용자에게 묻는다.
+3. `chat_direct` 로 사용자와 개인채팅을 열어 이어받았다고 짧게 알린다. 참가자 id 는 `AGENT_REVIEW_ANSWER_HANDOFF.md` 5절에 있다.
+4. 2절의 차례대로 한다. 위의 지시로 main 병합, push, 태그, 릴리즈까지 허락받았다. 다시 묻지 않는다.
+5. 허락받지 않은 것: 이 PC 의 운영 앱을 새 버전으로 바꾸기, 진짜 계정을 쓰는 확인(V-MAC-9). 릴리즈가 끝난 뒤 채팅으로 묻는다.
+6. CI 가 이번 변경 때문에 실패하면 고친 뒤 잇는다. 정한 범위(4절)를 바꿔야 하면 멈추고 묻는다.
 
 ## 1. 끝난 것
 
@@ -32,8 +34,10 @@
 | `93e5e602e` | ⑥ `otterctl account --agent codex\|pi` |
 | `4ab59af34` | ⑥ 활동 항목의 `agent` 와 `/api/agent-accounts/installed` |
 | `3512a5eeb` | ⑥ 설정·메뉴·탭 색·한도 화면과 바깥 문서 |
+| `c3bb52db6` | ⑦ 격리 실행의 결과(스펙 10절 ⑦)와 전환 알림의 고침 |
+| `2d06a5083` | 전체 검증에서 실패한 다섯 건의 고침 |
 
-바뀐 crate 의 시험, clippy, 게이트, Windows 대상의 검사를 통과했다. 진짜 pi 와 codex 로는 돌려 보지 않았다. ⑤에서는 agentacct 72건, claudeacct 207건, httpapi 1,069건이 통과했다. ⑥에서는 httpapi 1,071건, runtimebin 250건, JS 2,530건과 계정·설정·활동·메뉴·접근성에 관계된 e2e 를 돌렸다. e2e 전량과 전체 workspace 의 시험은 ①부터 한 번도 돌리지 않았다. push 하지 않았다.
+바뀐 crate 의 시험, clippy, 게이트, Windows 대상의 검사를 통과했다. ⑤에서는 agentacct 72건, claudeacct 207건, httpapi 1,069건이 통과했다. ⑥에서는 httpapi 1,071건, runtimebin 250건, JS 2,530건과 계정·설정·활동·메뉴·접근성에 관계된 e2e 를 돌렸다. 그 뒤의 전체 검증은 1.8절에 있다. push 하지 않았다.
 
 ### 1.1 ①이 만든 것
 
@@ -106,22 +110,23 @@
 - 폴더의 색 칩은 claude 만 있다. 스펙이 바라는 것은 메뉴뿐이라 만들지 않았다(스펙 10절).
 - 부팅 JS 는 ko 1,147,130 B 다. 상한까지 4,370 B 남았다. `CHANGELOG` 의 `[Unreleased]` 에 두 줄을 적었다.
 
+### 1.8 ⑦과 전체 검증
+
+- 격리 실행에서 볼 것 여섯이 모두 되었다. 표는 스펙 10절 ⑦에 있다.
+- 전체 검증은 `c3bb52db6` 에서 돌렸다. clippy, JS 단위, 게이트, Windows 대상 검사, 빌드가 통과했다. workspace 의 Rust 시험 1건과 e2e 4건이 실패했고 `2d06a5083` 에서 고쳤다. 고친 뒤에는 실패한 시험과 바뀐 crate 의 시험, clippy, 관계된 e2e 46건만 다시 돌려 모두 통과했다. 게이트도 다시 돌려 통과했다. e2e 전량과 workspace 전체 시험은 고친 뒤에 다시 돌리지 않았다. CI 가 돌린다.
+- `tab-reopen` 의 한 건이 재시도로 통과했다. 따로 돌리면 통과한다.
+- 배치 기준선(`e2e/baseline/ui-layout.*.json`)의 linux 와 win32 에는 darwin 에서 잰 숨은 탭의 값을 넣었다. 그 OS 에서 재지는 않았다. CI 에서 `V-LAY-1` 이 실패하면 여기를 본다.
+
 ## 2. 남은 일과 순서
 
-Todo 에도 같은 번호로 있다. ①~⑥은 끝났다.
+Todo 에도 같은 차례로 있다.
 
-**⑦ 격리 실행**(V-MAC-8). 진짜 codex·pi 와 가짜 서버로 한다. 아직 아무것도 하지 않았다. 볼 것:
-
-1. 두 codex 계정을 탭 둘에 지정해 동시에 띄운다. 저마다 제 계정을 쓰는지 본다.
-2. 갱신 도중에 전환한다. 새 토큰이 제 계정에 남는지 본다. `/private/tmp/otter-macct-probe` 의 가짜 서버를 쓸 수 있다(3절).
-3. 쉬는 계정을 otterminal 이 갱신한 뒤 codex 가 그 로그인을 읽는지, codex 가 도는 동안 otterminal 이 갱신하지 않는지 본다.
-4. 한 계정에서 한 대화를 다른 계정으로 잇는다.
-5. pi 묶음을 만들고 탭에 지정해 띄운다. 로그인 파일이 그 묶음에 생기는지 본다.
-6. 화면에서 해 본다: 설정의 "다른 계정 추가…" 가 연 새 탭에서 `otterctl account login` 이 실제로 도는지, 끝나면 목록과 한도가 따라오는지, 전환·탭 색·다시 로그인이 되는지.
-
-서버의 API 주소를 바꾸는 환경 변수는 없다. 서버 설정의 `agent_api`(`Config.agent_api`)를 텔레그램처럼 시험용 바이너리에서만 바꾸고 곧바로 되돌린다(`AGENT_REVIEW_ANSWER_HANDOFF.md` 6절). 사용자의 진짜 `~/.codex`·`~/.pi` 를 건드리지 않게 홈을 가른다.
-
-**그다음**: 전체 검증(`AGENT_REVIEW_ANSWER_HANDOFF.md` 6절의 `full.sh`, 약 40분) → 스펙의 상태와 `남은 것` 고치기 → 사용자에게 병합·push·릴리즈와 진짜 계정 확인(V-MAC-9)을 묻기. 묻기 전에는 하지 않는다.
+1. **문서를 모두 갱신한다.** `README.md`, `docs/external/` 의 아홉 파일, `docs/manual/`(설명서와 그림)이다. 새 기능(Codex 의 여러 계정, pi 의 로그인 묶음)이 빠진 곳을 채우고, 지금 동작과 다른 글을 고친다. `v2.1.5` 뒤에 `docs/external` 의 `api`·`commands`·`errors`·`features`·`getting-started` 는 이미 고쳤다. `README.md` 는 고치지 않았고 `docs/manual` 은 보지 않았다. 코드와 문서가 다르면 코드가 맞다. 문서는 fluent-korean 과 완화한 ASD-STE100 을 따른다.
+2. **CHANGELOG 를 본다.** `[Unreleased]` 에 두 줄이 있다. 진짜 ChatGPT 계정으로는 확인하지 않았다는 사실을 릴리즈 노트에 적기로 사용자에게 말했다.
+3. **게이트를 돌리고 커밋한다.** `bash /private/tmp/otter-tcn/gates.sh` 에 `FAIL` 줄이 없어야 한다.
+4. **main 에 병합하고 push 한다.** main 체크아웃은 `/Users/dykim/personal/otterminal` 이고 `c417d3a34` 다. 이 브랜치가 28개 넘게 앞서 있고 main 은 앞서 있지 않다(`git fetch` 로 다시 확인한다).
+5. **릴리즈한다.** `v2.1.5` 다음의 마이너 버전은 `v2.2.0` 이다. 절차는 `AGENT_REVIEW_ANSWER_HANDOFF.md` 6절의 "릴리즈" 다: `release:` 커밋 → push → main 의 verify·e2e 통과 → 태그 push → release 작업의 통과. CI 가 통과하기 전에 태그를 밀지 않는다.
+6. **보고하고 묻는다.** 릴리즈 주소를 알리고, 이 PC 의 운영 앱을 바꿀지와 V-MAC-9 를 할지를 하나씩 묻는다.
 
 ## 3. 값을 치르고 배운 것
 
@@ -153,6 +158,12 @@ Todo 에도 같은 번호로 있다. ①~⑥은 끝났다.
 - Windows 대상의 검사는 저장소 루트에서 `rust/scripts/cross-check.sh x86_64-pc-windows-msvc` 다. 1분쯤 걸린다.
 - `otterminal stop` 은 서버에 신호를 보내고 1초 뒤에 강제로 끝낸다(`ctl/cli/src/proc.rs` `STOP_GRACE`). 갱신 중이면 새 토큰을 잃을 수 있다. 스펙 6절에 위험으로 적었고 고치지 않았다.
 - Rust 의 심볼 편집에 Serena 를 쓸 수 없다(`AGENT_PARITY_HANDOFF.md` 8절).
+- **격리 환경**은 `/private/tmp/otter-acct7` 에 남아 있다. `rig.sh`(서버와 샌드박스), `fake.mjs`(로그인·한도·모델의 가짜 서버), `page.mjs`(브라우저), `otterminal-acct`(`OTTER_AGENT_BASE` 로 API 주소를 바꾸는 시험용 바이너리)다. 지금은 모두 꺼져 있다.
+- 대화형 codex 는 `chatgpt_base_url` 이 https 이고 `/wham/accounts/check` 가 답해야 뜬다. 시험용 인증서는 `CODEX_CA_CERTIFICATE` 로 준다. `codex exec` 는 http 로도 된다.
+- `codex login` 의 브라우저 로그인은 주소를 바꿀 수 없다. `--experimental_issuer` 는 `--device-auth` 와 함께일 때만 듣는다.
+- 탭에서 `source ~/.zshrc` 를 하면 PATH 의 차례가 바뀌어 shim 을 건너뛸 수 있다.
+- 숨은 설정 탭(Codex, pi)이 있으므로 `.mtab` 을 모두 여는 시험은 `:not([hidden])` 을 쓴다.
+- `httpapi/src` 에는 자격증명을 뜻하는 낱말을 쓰면 안 된다. git-core 의 시험 `no_credential_words_in_git_surface` 가 막고, crate 하나만 돌리면 보이지 않는다.
 
 ## 4. 정해진 범위
 
@@ -176,3 +187,4 @@ Todo 에도 같은 번호로 있다. ①~⑥은 끝났다.
 - `codex queue` 가 메시지 본문을 명령 인자로 넘기는 것을 바꿀지(`AGENT_PARITY_HANDOFF.md` 2.1절).
 - 바뀐 파일을 256개까지만 살피는 한계를 알리고 고칠지(`AGENT_REVIEW_ANSWER_HANDOFF.md` 6절).
 - bash 훅의 문서 어긋남, 되돌리기용 백업 삭제, V-TAH-15 는 `AGENT_REVIEW_ANSWER_HANDOFF.md` 7절에 있다.
+- 로그인이 만료된 탭에서 codex 는 "log out and sign in again" 이라고 안내한다. 그 말대로 탭에서 `codex login` 을 하면 지정한 계정이 아니라 기본 자리에 로그인하고, 활성 계정의 로그인을 덮는다. 덮인 계정은 `다시 로그인 필요` 로 보이고 되살릴 수 있다. 스펙(FR-MAC-21·5)대로지만 사용자가 놀랄 수 있다. 문서에 `다시 로그인` 단추나 `otterctl account login` 을 쓰라고 적는다. 동작을 바꿀지는 사용자에게 묻지 않았다.
