@@ -343,10 +343,15 @@ async fn launching_and_switching_wait_for_the_renewal() {
                     let done = act(&logins, &id, &cwd);
                     (done, refresh_of(&logins.login_path(&id)))
                 });
-                tokio::time::sleep(SHORT).await;
-                assert_eq!(acting.is_finished(), !waits);
+                if waits {
+                    tokio::time::sleep(SHORT).await;
+                    assert!(!acting.is_finished());
+                    r.fake.go.add_permits(1);
+                    return acting.await.unwrap();
+                }
+                let acted = acting.await.unwrap();
                 r.fake.go.add_permits(1);
-                acting.await.unwrap()
+                acted
             });
             assert_eq!(kept.unwrap().refresh(), "r-new");
             if waits {
