@@ -33,7 +33,7 @@ I18N.register('ko', {
   'backup.exported_at': '내보낸 시각: {when}',
   'backup.gen': '판 {gen}',
   'backup.item_counts': '설정 항목: {server}개(서버) · {local}개(기기) · {session}개(탭)',
-  'backup.left_out': '담지 않는 것: 프로필, 서버의 포트와 expose, 접근, 간선, Telegram, Claude, 샌드박스, 언어 서버의 실행 파일 경로. 설정과 따로 저장되는 값이라 파일에 없고, 기본값으로 되돌려도 그대로 남습니다.',
+  'backup.left_out': '담지 않는 것: 프로필, 서버의 포트와 expose, 접근, 간선, Telegram, Claude, Codex, pi, 샌드박스, 언어 서버의 실행 파일 경로. 설정과 따로 저장되는 값이라 파일에 없고, 기본값으로 되돌려도 그대로 남습니다.',
   'backup.newer_version': '더 새로운 판의 설정 파일입니다 (v{v})',
   'backup.no_content': '설정 내용이 없습니다',
   'backup.no_revisions': '되돌릴 수 있는 판이 없습니다 — 아직 덮어쓴 적이 없습니다.',

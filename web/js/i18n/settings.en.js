@@ -32,7 +32,7 @@ I18N.register('en', {
   'backup.exported_at': 'Exported at: {when}',
   'backup.gen': 'Generation {gen}',
   'backup.item_counts': 'Settings: {server} (server) · {local} (device) · {session} (tab)',
-  'backup.left_out': 'Not included: Profile, the port and expose of Server, Access, Edges, Telegram, Claude, Sandbox, and executable paths of language servers. These are stored apart from settings, so they are not in the file and stay as they are after a reset.',
+  'backup.left_out': 'Not included: Profile, the port and expose of Server, Access, Edges, Telegram, Claude, Codex, pi, Sandbox, and executable paths of language servers. These are stored apart from settings, so they are not in the file and stay as they are after a reset.',
   'backup.newer_version': 'This settings file is from a newer version (v{v})',
   'backup.no_content': 'The file has no settings',
   'backup.no_revisions': 'Nothing to revert to — nothing has been overwritten yet.',
