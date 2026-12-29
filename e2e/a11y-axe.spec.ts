@@ -76,7 +76,7 @@ test.describe('접근성 — axe 스모크 (FR-A11Y-11~14)', () => {
     await page.click('#settings-btn');
     await expect(page.locator('#area #modal')).toBeVisible();
     // FR-A11Y-13: 탭 목록은 DOM 에서 온다. 열 개 남짓이어야 한다 — 하나면 파생이 헛돈 것이다.
-    const tabs = await page.locator('.modal-tabs .mtab[data-tab]').evaluateAll((els) =>
+    const tabs = await page.locator('.modal-tabs .mtab[data-tab]:not([hidden])').evaluateAll((els) =>
       els.map((e) => (e as HTMLElement).dataset.tab!));
     expect(tabs.length).toBeGreaterThan(5);
     const bad: string[] = [];

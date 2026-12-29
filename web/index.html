@@ -374,6 +374,8 @@
       <div class="mtab-grp" aria-hidden="true" data-i18n="html.tabgrp_agents"></div>
       <!-- CLAUDE_ACCOUNTS_SRS FR-CAC-94: 계정·자동 전환·폴더 연결·보관 목록·기록. -->
       <button class="ui-tab mtab" data-tab="claude" title="Claude accounts" data-i18n-title="html.mtab_claude_title" lang="en">Claude</button>
+      <button class="ui-tab mtab" id="mtab-codex" data-tab="codex" title="Codex accounts" data-i18n-title="html.mtab_codex_title" lang="en" hidden>Codex</button>
+      <button class="ui-tab mtab" id="mtab-pi" data-tab="pi" title="pi logins" data-i18n-title="html.mtab_pi_title" lang="en" hidden>pi</button>
       <button class="ui-tab mtab" data-tab="sandbox" title="Sandbox profile settings" data-i18n-title="html.mtab_sandbox_title" data-i18n="html.mtab_sandbox">Sandbox</button>
       <div class="mtab-grp" aria-hidden="true" data-i18n="html.tabgrp_manage"></div>
       <!-- SETTINGS_PORTABILITY_SRS FR-SPT-14: 설정을 파일로 옮기는 자리. -->
@@ -915,6 +917,12 @@
       </div>
       <div class="mpanel" id="panel-claude" hidden>
         <div class="display-settings" id="cacct-set"></div>
+      </div>
+      <div class="mpanel" id="panel-codex" hidden>
+        <div class="display-settings" id="cacct-set-codex"></div>
+      </div>
+      <div class="mpanel" id="panel-pi" hidden>
+        <div class="display-settings" id="cacct-set-pi"></div>
       </div>
       <div class="mpanel" id="panel-sandbox" hidden>
         <div class="display-settings">

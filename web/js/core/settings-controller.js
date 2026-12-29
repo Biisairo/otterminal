@@ -122,7 +122,7 @@ class SettingsController extends Controller {
     this._hook('display','onOpen');
     this.paint();
     this._labelSettingsRows();
-    this._hook('claude','onOpen');
+    for(const tab of ['claude','codex','pi']) this._hook(tab,'onOpen');
     this._hook('profile','onOpen');
     this._rereadOnOpen();
   }

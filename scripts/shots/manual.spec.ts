@@ -333,11 +333,53 @@ test('07 채팅', async ({ page }) => {
 
 for (const [tab, name] of [['화면', '08-display'], ['테마', '08-theme'], ['터미널', '08-terminal'], ['접근', '08-access'], ['간선', '07-edges'], ['Claude', '06-claude-accounts'], ['백업', '08-backup']] as const) {
   test(`08 설정 ${tab}`, async ({ page }) => {
+    await page.route('**/api/agent-accounts/installed', (route) => route.fulfill({ json: { codex: true, pi: true } }));
     await boot(page);
     await openSettings(page, tab);
     await shot(page, name);
   });
 }
+
+test('06 Codex 계정', async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const win = (pct: number, inSec: number) => ({ pct, resetsAt: now + inSec, resetsInSec: inSec, level: pct >= 90 ? 'critical' : pct >= 70 ? 'warn' : '' });
+  const account = (id: string, email: string, alias: string, color: string, five: number, week: number) => ({
+    id, email, alias, color, active: id === 'c1', disabled: false, priority: 0,
+    usage: { status: 'ok', ageSeconds: 10, windows: { fiveHour: win(five, 7800), sevenDay: win(week, 368000) } },
+  });
+  const ranges = { alias: { min: 1, max: 24 } };
+  const codex = {
+    activeId: 'c1', ranges, autoswitch: { enabled: false, status: 'off' },
+    accounts: [account('c1', 'me@example.com', '개인', 'acct-3', 34, 72), account('c2', 'team@example.com', '팀', 'acct-6', 5, 10)],
+  };
+  const all = { codex, pi: { activeId: '', accounts: [], ranges } };
+  const replies: Record<string, unknown> = {
+    installed: { codex: true, pi: true },
+    mappings: { folders: {}, tabs: {} },
+    history: { entries: [] },
+    autoswitch: {
+      settings: { enabled: false, threshold: 90, intervalSeconds: 60, cooldownSeconds: 300, hysteresisPct: 10, strategy: 'best', unhealthyTicks: 3 },
+      state: { status: 'off', quarantined: [] },
+    },
+  };
+  await page.route('**/api/agent-accounts**', (route) => {
+    const url = new URL(route.request().url());
+    const act = url.pathname.split('/api/agent-accounts')[1].replace('/', '');
+    return route.fulfill({ json: act ? replies[act] ?? {} : url.searchParams.get('agent') ? codex : all });
+  });
+  await page.routeWebSocket(/\/channel(\?|$)/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => {
+      const f = typeof m === 'string' ? JSON.parse(m) : null;
+      ws.send(f?.t === 'full' && f.topic === 'agent.accounts' ? JSON.stringify({ ...f, data: all }) : m);
+    });
+  });
+  await boot(page);
+  await openSettings(page, 'Codex');
+  await expect(page.locator('#cacct-set-codex .cacct-set-row')).toHaveCount(2);
+  await shot(page, '06-codex-accounts');
+});
 
 test('09 휴대폰 터미널', async ({ browser }) => {
   const page = await phone(browser);

@@ -1,4 +1,10 @@
 Object.assign(ClaudeAccountsController.prototype,{
+  _acctList(){ return this.app._claudeAccts },
+
+  _acctTitle(){ return t('cacct.title') },
+
+  _acctUrl(act,query){ return '/api/claude-accounts/'+act+(query?'?'+query:'') },
+
   /** FR-CAC-100a: 서버의 계정 알림. 자동 전환은 알림(ok), 나머지는 주의(err) 토스트다. */
   _onClaudeAccountAlert(a){
     const text=claudeAcctAlertText(a);
@@ -7,7 +13,7 @@ Object.assign(ClaudeAccountsController.prototype,{
 
   _claudeAcctFoldToggle(id){
     const f=this._claudeAcctFold();
-    const a=(this.app._claudeAccts||[]).find(x=>x.id===id);
+    const a=(this._acctList()||[]).find(x=>x.id===id);
     const wide=typeof f[id]==='boolean'?f[id]:!!(a&&a.active);
     f[id]=!wide;
     PrefStore.local.setJson(STORE_KEYS.claudeAcctFold,f);
@@ -93,12 +99,12 @@ Object.assign(ClaudeAccountsController.prototype,{
   },
 
   async _claudeAcctSwitch(id){
-    return this._claudeAcctPinnedToast(await this._claudeAcctAct('/api/claude-accounts/switch',{id},t('cacct.switch')));
+    return this._claudeAcctPinnedToast(await this._claudeAcctAct(this._acctUrl('switch'),{id},t('cacct.switch')));
   },
 
   /** FR-CAC-31·31a·92: 스마트 전환. `best` 가 머물면 서버가 준 이유를 알린다. */
   async _claudeAcctSmart(strategy){
-    const r=await this._claudeAcctAct('/api/claude-accounts/switch',{strategy},t(claudeAcctKey('cacct.smart.',strategy)));
+    const r=await this._claudeAcctAct(this._acctUrl('switch'),{strategy},t(claudeAcctKey('cacct.smart.',strategy)));
     if(r.ok&&r.data&&r.data.reason) Toast.show(t(claudeAcctKey('cacct.reason.',r.data.reason)),'');
     return this._claudeAcctPinnedToast(r);
   },
@@ -111,9 +117,9 @@ Object.assign(ClaudeAccountsController.prototype,{
 
   /** FR-CAC-111: 최근 50건의 전환 기록 대화상자. 설정의 "기록" 이 연다. */
   async _claudeAcctHistory(){
-    const r=await apiGet('/api/claude-accounts/history?limit='+CLAUDE_ACCT_HISTORY_LIMIT);
+    const r=await apiGet(this._acctUrl('history','limit='+CLAUDE_ACCT_HISTORY_LIMIT));
     if(!r.ok){ Toast.show(apiErrText(r,t('cacct.hist.open')),'err'); return r }
-    const rows=claudeAcctHistoryRows(r.data&&r.data.entries,this.app._claudeAccts);
+    const rows=claudeAcctHistoryRows(r.data&&r.data.entries,this._acctList());
     const body=document.createElement('div');
     body.className='cacct-hist ui-scroll-sm';
     if(!rows.length) body.appendChild(domEl('p','cacct-hist-empty',t('cacct.hist.empty')));
@@ -129,7 +135,7 @@ Object.assign(ClaudeAccountsController.prototype,{
   },
 
   /** FR-CAC-58: 1분 안에 조회했거나 물러나는 중이면 서버가 409 로 다음 가능 시각을 알린다. */
-  _claudeAcctRefresh(id){ return this._claudeAcctAct('/api/claude-accounts/refresh',{id},t('cacct.refresh')) },
+  _claudeAcctRefresh(id){ return this._claudeAcctAct(this._acctUrl('refresh'),{id},t('cacct.refresh')) },
 
   /** FR-CAC-91: 오버레이를 패널 옆에 놓는다. 그린 뒤 한 프레임 뒤에 잰다 — 붙기 전에는 크기가 없다. */
   _claudeAcctPopPlaceEl(box,pop){
@@ -146,7 +152,7 @@ Object.assign(ClaudeAccountsController.prototype,{
 
   _claudeAcctFootFill(foot,view){
     const head=foot.appendChild(domEl('div','act-usage-head'));
-    head.appendChild(domEl('span','act-usage-name',t('cacct.title')));
+    head.appendChild(domEl('span','act-usage-name',this._acctTitle()));
     head.appendChild(domEl('span','cacct-auto'+(view.auto.on?' on':''),view.auto.text));
     // UX_AUDIT_FIX_SRS FR-UXF-100: 메뉴를 여는 꺾쇠는 라벨 뒤의 아이콘이다(이전 카탈로그 글자 `▾`).
     if(view.next) head.appendChild(UIKit.button({label:t('cacct.smart.menu'),kind:'ghost',size:'sm',cls:'cacct-smart',
@@ -231,6 +237,8 @@ Object.assign(ClaudeAccountsController.prototype,{
       onClick:e=>{e.stopPropagation();this._claudeAcctRefresh(v.id)}}));
     if(m.canSwitch) acts.appendChild(UIKit.button({label:t('cacct.switch'),kind:m.relogin?'ghost':'primary',size:'sm',cls:'cacct-switch',
       onClick:e=>{e.stopPropagation();this.app._claudeAcctPopId=null;this._claudeAcctSwitch(v.id)}}));
+    if(m.signIn) acts.appendChild(UIKit.button({label:t('aacct.sign_in'),kind:'primary',size:'sm',cls:'cacct-sign-in',
+      onClick:e=>{e.stopPropagation();this._claudeAcctPopClose();this.signIn(v.id)}}));
     return box;
   },
 });

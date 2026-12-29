@@ -70,6 +70,7 @@ class App {
     this.update=new UpdateController(this);
     this.attn=new AttnController(this);
     this.claude=new ClaudeAccountsController(this);
+    this.agentAccts=new AgentAccountsController(this);
     this.statusbar=new StatusBarController(this);
     this.chat=new ChatController(this);
     this.agents=new AgentsController(this);

@@ -443,6 +443,7 @@ impl App {
         // TELEGRAM_BRIDGE_SRS NFR-TGB-1·CLAUDE_ACCOUNTS_SRS FR-CAC-50: 꺼져 있으면 아무 요청도 없다.
         drop(srv.start_telegram(ctx.clone()));
         srv.start_claude_accounts(ctx.clone());
+        srv.start_agent_accounts(ctx.clone());
         // UPDATE_NOTICE_SRS FR-UPD-2 ①·③: 기동 확인 한 번과 24시간 마감.
         if let Some(u) = &self.updates {
             u.start();
@@ -501,6 +502,7 @@ impl App {
             .await;
         // 노드 포트를 닫고 기다린다. Run 이 종료 신호 없이 실패해도(포트 사용 중) 닫는다 (C7).
         close_edge.await;
+        srv.finish_agent_accounts().await;
         res
     }
 

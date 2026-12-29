@@ -252,6 +252,45 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
             "/api/claude-accounts/unclaimed/remove",
             h!(api_claude_accounts_unclaimed_remove),
         ),
+        get("/api/agent-accounts", h!(api_agent_accounts_list)),
+        get(
+            "/api/agent-accounts/installed",
+            h!(api_agent_accounts_installed),
+        ),
+        post("/api/agent-accounts/add", h!(api_agent_accounts_add)),
+        put("/api/agent-accounts/item", h!(api_agent_accounts_item)),
+        post("/api/agent-accounts/remove", h!(api_agent_accounts_remove)),
+        post("/api/agent-accounts/switch", h!(api_agent_accounts_switch)),
+        post(
+            "/api/agent-accounts/refresh",
+            h!(api_agent_accounts_refresh),
+        ),
+        get(
+            "/api/agent-accounts/history",
+            h!(api_agent_accounts_history),
+        ),
+        get(
+            "/api/agent-accounts/autoswitch",
+            h!(api_agent_accounts_autoswitch_get),
+        ),
+        put(
+            "/api/agent-accounts/autoswitch",
+            h!(api_agent_accounts_autoswitch_put),
+        ),
+        post("/api/agent-accounts/order", h!(api_agent_accounts_order)),
+        get(
+            "/api/agent-accounts/mappings",
+            h!(api_agent_accounts_mappings_get),
+        ),
+        put(
+            "/api/agent-accounts/mappings",
+            h!(api_agent_accounts_mappings_put),
+        ),
+        get(
+            "/api/agent-accounts/resolve",
+            h!(api_agent_accounts_resolve),
+        ),
+        post("/api/agent-accounts/launch", h!(api_agent_accounts_launch)),
         // TELEGRAM_BRIDGE_SRS FR-TGB-1~5·10~11.
         get("/api/telegram", h!(api_telegram_get)),
         put("/api/telegram/token", h!(api_telegram_token)),

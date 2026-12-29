@@ -100,7 +100,7 @@ Object.assign(Renderer.prototype, {
       {id:'background',label:t('activity.menu_background'),disabled:noBg,onClick:()=>ops.closeTab(pid,tab.id,win.id,{keepTool:true,slot:c.slot})},
       {id:'copy-path',label:t('sidebar.menu_copy_path'),disabled:noTool,onClick:()=>app.agents.menu.copyCwd(tab.toolId)},
       app.todos.menuItem(tab.toolId,noTool),
-      ...(acct?[acct]:[]),
+      ...(acct?[acct]:[]),...app.agentAccts.tabItems(tab,at),
       {sep:true},
       {id:'close',label:TAB_MENU_CLOSE,key:'closeTab',onClick:()=>ops.closeTab(pid,tab.id,null,{slot:c.slot})},
       {id:'close-others',label:TAB_MENU_CLOSE_OTHERS,disabled:others.length?false:TAB_MENU_CLOSE_OTHERS_NONE,onClick:()=>closeAll(others)},

@@ -11,7 +11,6 @@ use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 
 use crate::alerts::{ALERT_AUTOSWITCH, ALERT_AUTOSWITCH_STOPPED, Alert};
-use crate::creds::Credential;
 use crate::engine::{Engine, JitterFn, OnChangeFn};
 use crate::error::{Error, Sentinel};
 use crate::fsutil;
@@ -22,7 +21,9 @@ use crate::history::{
 use crate::live::write_secret_file;
 use crate::policy::{ESCALATION_MARGIN, RESET_SLACK_S};
 use crate::service::Clock;
+use crate::service::Service;
 use crate::smart::{MODELS_ALL, model_set};
+use crate::source::AccountSource;
 use crate::store::{Account, AutoRange, State, THRESHOLD_MAX, THRESHOLD_MIN};
 use crate::usage::{Binding, Models, binding_of};
 use crate::view::display_name;
@@ -223,8 +224,9 @@ impl AutoInner {
     }
 }
 
-pub struct Auto {
-    pub eng: Arc<Engine>,
+pub struct Auto<B: AccountSource = Service> {
+    pub eng: Arc<Engine<B>>,
+    pub agent: String,
     pub now: Clock,
     pub jitter: Option<JitterFn>,
     pub procs: Option<ProcsFn>,
@@ -455,10 +457,11 @@ pub(crate) fn rank_priority(active: &AcctView, cands: &[AcctView]) -> Vec<AcctVi
     q
 }
 
-impl Auto {
-    pub fn new(eng: Arc<Engine>, now: Clock) -> Self {
+impl<B: AccountSource> Auto<B> {
+    pub fn new(eng: Arc<Engine<B>>, now: Clock) -> Self {
         Self {
             eng,
+            agent: String::new(),
             now,
             jitter: None,
             procs: None,
@@ -482,7 +485,7 @@ impl Auto {
     pub fn load(&self) -> Result<(), Error> {
         let mut g = self.lock();
         g.file = AutoFile::default();
-        let path = self.eng.svc.dir.join(AUTOSWITCH_FILE);
+        let path = self.eng.svc.dir().join(AUTOSWITCH_FILE);
         let b = match fsutil::read_file(&path) {
             Ok(b) => b,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
@@ -495,7 +498,8 @@ impl Auto {
             }
             _ => otter_shared_otterlog::infof!(
                 None,
-                "claude-accounts: {AUTOSWITCH_FILE} 가 깨졌다 — 기본값으로 시작한다"
+                "{}: {AUTOSWITCH_FILE} 가 깨졌다 — 기본값으로 시작한다",
+                B::LOG
             ),
         }
         Ok(())
@@ -505,21 +509,15 @@ impl Auto {
         let Ok(b) = json::marshal_indent(&g.file, "", "  ") else {
             return;
         };
-        let _lock = match self.eng.svc.store.lock() {
+        let _lock = match self.eng.svc.store().lock() {
             Ok(l) => l,
             Err(e) => {
-                otter_shared_otterlog::infof!(
-                    None,
-                    "claude-accounts: {AUTOSWITCH_FILE} 락 실패: {e}"
-                );
+                otter_shared_otterlog::infof!(None, "{}: {AUTOSWITCH_FILE} 락 실패: {e}", B::LOG);
                 return;
             }
         };
-        if let Err(e) = write_secret_file(&self.eng.svc.dir.join(AUTOSWITCH_FILE), &b) {
-            otter_shared_otterlog::infof!(
-                None,
-                "claude-accounts: {AUTOSWITCH_FILE} 쓰기 실패: {e}"
-            );
+        if let Err(e) = write_secret_file(&self.eng.svc.dir().join(AUTOSWITCH_FILE), &b) {
+            otter_shared_otterlog::infof!(None, "{}: {AUTOSWITCH_FILE} 쓰기 실패: {e}", B::LOG);
         }
     }
 
@@ -662,7 +660,7 @@ impl Auto {
             });
             self.changed();
         }
-        let Ok(mut st) = self.eng.svc.store.load() else {
+        let Ok(mut st) = self.eng.svc.store().load() else {
             return Duration::from_secs(AUTO_IDLE_S as u64);
         };
         self.release_quarantine(&st);
@@ -674,7 +672,7 @@ impl Auto {
         };
         let mut loaded = true;
         if switched {
-            match self.eng.svc.store.load() {
+            match self.eng.svc.store().load() {
                 Ok(s2) => st = s2,
                 Err(_) => loaded = false,
             }
@@ -721,7 +719,10 @@ impl Auto {
 
     pub(crate) fn notify(&self, al: Alert) {
         if let Some(f) = &self.notify {
-            f(&al);
+            f(&Alert {
+                agent: self.agent.clone(),
+                ..al
+            });
         }
     }
 
@@ -735,7 +736,11 @@ impl Auto {
             .iter()
             .filter(|(id, fp)| {
                 st.find(id).is_none()
-                    || matches!(self.eng.svc.backup.read(id), Ok(Some(c)) if c.fingerprint() != **fp)
+                    || self
+                        .eng
+                        .svc
+                        .saved(id)
+                        .is_some_and(|c| self.eng.svc.fingerprint(&c) != **fp)
             })
             .map(|(id, _)| id.clone())
             .collect();
@@ -752,13 +757,13 @@ impl Auto {
         self.changed();
     }
 
-    fn quarantine(&self, id: &str, c: &Credential) {
+    fn quarantine(&self, id: &str, c: &B::Cred) {
         {
             let mut g = self.lock();
             g.file
                 .state
                 .quarantined
-                .insert(id.to_owned(), c.fingerprint());
+                .insert(id.to_owned(), self.eng.svc.fingerprint(c));
             self.save_locked(&g);
         }
         self.changed();
@@ -884,7 +889,7 @@ impl Auto {
             let res = match self.eng.switch_to(&c.acc.id, trigger, BY_AUTO).await {
                 Ok(r) => r,
                 Err(e) => {
-                    otter_shared_otterlog::infof!(None, "claude-accounts: 자동 전환 실패: {e}");
+                    otter_shared_otterlog::infof!(None, "{}: 자동 전환 실패: {e}", B::LOG);
                     continue;
                 }
             };
@@ -930,7 +935,7 @@ impl Auto {
                     && !acc.disabled
                     && quarantined.get(&acc.id).is_none_or(String::is_empty)
                     && self.eng.row(&acc.id).auth_dead_fp.is_empty()
-                    && !self.eng.svc.pinned_running(&acc.id)
+                    && !self.eng.svc.skips_as_candidate(&acc.id)
             })
             .map(|acc| self.acct_view(acc, s, models))
             .collect()
@@ -949,11 +954,12 @@ impl Auto {
 
     /// 후보의 토큰을 미리 갱신한다. 영구 실패면 격리한다 (FR-CAC-75).
     async fn freshen(&self, acc: &Account) -> bool {
-        let c = match self.eng.svc.backup.read(&acc.id) {
-            Ok(Some(c)) if !c.is_empty() => c,
-            _ => return false,
-        };
-        if c.expires_at() / 1000 - self.now_unix() > AUTO_FRESHEN_BUFFER_S {
+        let found = self.eng.svc.find(acc, false);
+        if !found.ok {
+            return false;
+        }
+        let c = found.cred;
+        if self.eng.svc.expires_at(&c) - self.now_unix() > AUTO_FRESHEN_BUFFER_S {
             return true;
         }
         match self.eng.refresh(acc, false, true).await {

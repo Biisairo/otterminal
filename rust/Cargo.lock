@@ -4184,6 +4184,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "otter-webserver-domain-agentacct"
+version = "2.1.5"
+dependencies = [
+ "base64 0.23.1",
+ "futures-util",
+ "hex",
+ "otter-gocompat",
+ "otter-shared-otterenv",
+ "otter-shared-otterlog",
+ "otter-shared-platform",
+ "otter-webserver-domain-claudeacct",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "time",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "otter-webserver-domain-agentsession"
 version = "2.1.5"
 dependencies = [
@@ -4560,6 +4583,7 @@ dependencies = [
  "otter-web-assets",
  "otter-webserver-action",
  "otter-webserver-apierr",
+ "otter-webserver-domain-agentacct",
  "otter-webserver-domain-agentsession",
  "otter-webserver-domain-claudeacct",
  "otter-webserver-domain-contextpolicy",

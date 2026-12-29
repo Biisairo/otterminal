@@ -131,7 +131,7 @@ test('TC-CH3-8: 토픽 항목은 첫 chan:open 에 구독하고 GET 모양 본�
   fire('chan:open', { gen: 1 });
   fire('chan:open', { gen: 2 });
   // delta 맵 토픽(C3)과 full·사건 토픽(C2b)을 모두 한 번씩 구독한다.
-  assert.deepEqual([...chanSubs.keys()].sort(), ['activity', 'alert', 'attention', 'background', 'chat', 'claude.accounts',
+  assert.deepEqual([...chanSubs.keys()].sort(), ['activity', 'agent.accounts', 'alert', 'attention', 'background', 'chat', 'claude.accounts',
     'edges', 'edges.notice', 'focus', 'fs', 'settings', 'telegram', 'todos', 'update', 'workspace']);
 
   chanSubs.get('activity')({ kind: 'full', data: { t2: { toolId: 't2', state: 'idle' }, _limits: [{ k: 1 }] } });

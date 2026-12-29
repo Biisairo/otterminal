@@ -121,6 +121,7 @@ class TermOutput {
     if(app)app.git.gitSignal('cwd');
     // CLAUDE_ACCOUNTS_SRS FR-CAC-95: 폴더 연결의 틴트는 cwd 를 따른다.
     if(app&&app.claude&&app.claude.maps.claudeOnCwd)app.claude.maps.claudeOnCwd();
+    if(app&&app.agentAccts)app.agentAccts.onCwd();
   }
 }
 /** PERF 5.2: 모아 쓰기를 기다리는 부품들과 그 공용 타이머. */

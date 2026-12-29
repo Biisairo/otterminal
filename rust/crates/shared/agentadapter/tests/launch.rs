@@ -79,7 +79,9 @@ impl Box_ {
             args: &args,
             env: &env,
             version: &ask,
-        });
+            account: None,
+        })
+        .unwrap();
         (plan, asked.get())
     }
 }
@@ -557,7 +559,9 @@ mod overlay {
                         args: &[],
                         env: &none,
                         version: &ver,
-                    });
+                        account: None,
+                    })
+                    .unwrap();
                     var(&plan, "CODEX_HOME").map(str::to_owned)
                 })
             })

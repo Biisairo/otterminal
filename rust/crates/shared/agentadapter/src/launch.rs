@@ -1,8 +1,46 @@
+use std::io;
 use std::path::{Path, PathBuf};
 
 use otter_shared_otterenv as otterenv;
 
+use crate::homes;
+
 pub type Version = (u32, u32, u32);
+
+#[derive(Debug, Clone, Copy)]
+pub struct LaunchAccount<'a> {
+    pub id: &'a str,
+    pub login: &'a Path,
+    pub pinned: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct OwnLogin {
+    pub dir_env: &'static str,
+    pub default_dir: &'static str,
+    pub args: &'static [&'static str],
+    pub config: (&'static str, &'static str),
+    pub outside_file: fn(&Path) -> bool,
+}
+
+impl OwnLogin {
+    pub fn origin(&self, set: &str, home: &Path, user_home: &Path) -> PathBuf {
+        homes::origin_of(set, &homes::root(home), &user_home.join(self.default_dir))
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum LoginSource {
+    Named { empty: &'static str },
+    Own(OwnLogin),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Accounts {
+    pub login_file: &'static str,
+    pub source: LoginSource,
+    pub asks: fn(&LaunchCtx<'_>) -> bool,
+}
 
 pub struct LaunchCtx<'a> {
     pub home: &'a Path,
@@ -11,6 +49,7 @@ pub struct LaunchCtx<'a> {
     pub args: &'a [String],
     pub env: &'a dyn Fn(&str) -> String,
     pub version: &'a dyn Fn() -> Option<Version>,
+    pub account: Option<LaunchAccount<'a>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -19,7 +58,7 @@ pub struct LaunchPlan {
     pub env: Vec<(String, String)>,
 }
 
-pub type LaunchPlanFn = fn(&LaunchCtx<'_>) -> LaunchPlan;
+pub type LaunchPlanFn = fn(&LaunchCtx<'_>) -> io::Result<LaunchPlan>;
 
 impl LaunchCtx<'_> {
     pub(crate) fn bin(&self) -> PathBuf {

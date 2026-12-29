@@ -10,6 +10,7 @@ use crate::history::{
 };
 use crate::policy::FRESH_FOR_DECISION_S;
 use crate::service::SwitchResult;
+use crate::source::AccountSource;
 use crate::store::{Account, State};
 use crate::usage::{Models, Usage, Window};
 
@@ -78,7 +79,7 @@ pub(crate) fn account_by_id(st: &State, id: &str) -> Account {
     )
 }
 
-impl Engine {
+impl<B: AccountSource> Engine<B> {
     pub(crate) fn models(&self) -> Models {
         match &self.models {
             None => Some(HashSet::new()),
@@ -169,7 +170,7 @@ impl Engine {
         if !req.id.is_empty() {
             return self.switch_to(&req.id, TRIGGER_MANUAL, by).await;
         }
-        let st = self.svc.store.load()?;
+        let st = self.svc.store().load()?;
         match req.strategy.as_str() {
             STRATEGY_NEXT => {
                 let id = st
@@ -242,7 +243,7 @@ impl Engine {
         trigger: &str,
         by: &str,
     ) -> Result<SwitchResult, Error> {
-        let st = self.svc.store.load()?;
+        let st = self.svc.store().load()?;
         let models = self.models();
         let from = self.fresh_headroom(&account_by_id(&st, &st.active_id), &models);
         let to = self.fresh_headroom(&account_by_id(&st, id), &models);
@@ -261,8 +262,8 @@ impl Engine {
             headroom_to: to,
             by: by.to_owned(),
         };
-        if let Err(e) = append_history(&self.svc.dir, &h) {
-            otter_shared_otterlog::infof!(None, "claude-accounts: 전환 기록 실패: {e}");
+        if let Err(e) = append_history(self.svc.dir(), &h) {
+            otter_shared_otterlog::infof!(None, "{}: 전환 기록 실패: {e}", B::LOG);
         }
         Ok(res)
     }

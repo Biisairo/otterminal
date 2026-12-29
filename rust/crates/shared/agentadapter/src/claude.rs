@@ -44,6 +44,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     session_pids: Some(session_pids),
     install_assets: Some(install_assets),
     launch_plan: None,
+    accounts: None,
     prompt_link: true,
     queue: None,
     handoff: Handoff::Plugin,

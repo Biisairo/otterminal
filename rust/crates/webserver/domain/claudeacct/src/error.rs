@@ -37,6 +37,8 @@ pub enum Sentinel {
     TooSoon,
     /// `ErrCswapRunning`
     CswapRunning,
+    LoginUnsupported,
+    AccountMismatch,
 }
 
 impl Sentinel {
@@ -64,6 +66,8 @@ impl Sentinel {
             Sentinel::CswapRunning => {
                 "cswap 자동 전환이 돌고 있습니다. 먼저 cswap auto 를 멈추세요"
             }
+            Sentinel::LoginUnsupported => "등록할 수 없는 로그인입니다",
+            Sentinel::AccountMismatch => "다른 계정으로 로그인했습니다. 계정을 바꾸지 않았습니다",
         }
     }
 }
@@ -90,7 +94,7 @@ pub struct Error {
 }
 
 impl Error {
-    pub(crate) fn new(msg: impl Into<String>) -> Self {
+    pub fn new(msg: impl Into<String>) -> Self {
         Self {
             msg: msg.into(),
             sentinel: None,
@@ -107,7 +111,7 @@ impl Error {
     }
 
     /// Go `fmt.Errorf("%w: <detail>", sentinel)`.
-    pub(crate) fn with_detail(s: Sentinel, detail: impl fmt::Display) -> Self {
+    pub fn with_detail(s: Sentinel, detail: impl fmt::Display) -> Self {
         Self {
             msg: format!("{}: {detail}", s.text()),
             sentinel: Some(s),
@@ -116,7 +120,7 @@ impl Error {
     }
 
     /// 표지를 지닌 임의 문구 (`fmt.Errorf("%w (%s)", sentinel, x)` 처럼 `: ` 가 아닌 꼴).
-    pub(crate) fn tagged(s: Sentinel, msg: String) -> Self {
+    pub fn tagged(s: Sentinel, msg: String) -> Self {
         Self {
             msg,
             sentinel: Some(s),

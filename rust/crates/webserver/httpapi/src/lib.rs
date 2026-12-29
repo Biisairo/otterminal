@@ -10,6 +10,7 @@
 mod access;
 mod access_api;
 mod access_denied;
+mod agent_accounts;
 mod agent_gone;
 mod agent_records;
 mod agent_render_env;
@@ -158,6 +159,7 @@ pub struct Config {
     pub claude_home: PathBuf,
     /// Anthropic API 주소다. 비면 실제 주소이고, 시험이 가짜 서버로 바꾼다.
     pub claude_api: String,
+    pub agent_api: String,
 }
 
 /// 주입 표면이다 (Go `Deps`). 비어 있는 자리는 그 표면만 실패한다.
@@ -298,6 +300,7 @@ pub struct Server {
     pub(crate) tg: Option<telegram_api::TelegramWire>,
     /// Claude 다중 계정이다 (Go `ca`, CLAUDE_ACCOUNTS_SRS). data_dir 이 없으면 없다.
     pub(crate) ca: Option<claude_accounts::ClaudeAcctWire>,
+    pub(crate) agent_logins: Option<agent_accounts::AgentLogins>,
 }
 
 /// 탐색기·편집기의 파일 조작 잠금이다 (Go `fsState`).
@@ -390,6 +393,7 @@ impl Server {
         let attach = term_attach::TermAttach::new(&term_attach::temp_base(), &cfg.data_dir);
         let tg = telegram_api::init_telegram(&cfg, me.clone());
         let ca = claude_accounts::init_claude_accounts(&cfg, &deps.claude, me.clone());
+        let agent_logins = agent_accounts::init_agent_accounts(&cfg, &me);
         let srv = Server {
             deps,
             cfg,
@@ -436,6 +440,7 @@ impl Server {
             ops: server_ops::OpsState::default(),
             tg,
             ca,
+            agent_logins,
         };
         if let Some(hub) = own_hub {
             srv.wire_telegram_attention(&hub);

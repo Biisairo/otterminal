@@ -162,7 +162,7 @@ test.describe('설정 — 전체 화면, 목록 → 상세 (FR-MUX-20~25)', () =
     expect(r.dh).toBeLessThanOrEqual(1);
     await expect(page.locator('#modal .modal-tabs')).toBeVisible();
     await expect(page.locator('#modal .modal-body')).toBeHidden();
-    const rows = await page.evaluate(() => [...document.querySelectorAll('#modal .mtab')]
+    const rows = await page.evaluate(() => [...document.querySelectorAll('#modal .mtab:not([hidden])')]
       .map((t) => t.getBoundingClientRect()).map((b) => ({ l: Math.round(b.left), h: b.height })));
     expect(new Set(rows.map((x) => x.l)).size).toBe(1);
     for (const x of rows) expect(x.h).toBeGreaterThanOrEqual(44);

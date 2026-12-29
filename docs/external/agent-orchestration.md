@@ -44,7 +44,7 @@ otterctl todo delegate <항목 id> --rev <N> [--cwd <폴더>] [--agent <이름>]
 
 > 이전 버전의 Run(`otterctl run`)과 이슈 트리(`/otterminal:issue-tree`, `otterctl issue`)는 지워졌습니다.
 > 여러 에이전트 작업은 할 일 맡기기 하나로 합니다. 옛 Run 기록(`runs.json`)은 서버가 시작할 때 지웁니다.
-> Run 이 만든 worktree 와 브랜치는 남으며, Git 창의 Worktrees 탭에서 지울 수 있습니다.
+> Run 이 만든 worktree 와 브랜치는 남으며, Git 창의 워크트리 탭에서 지울 수 있습니다.
 
 ### 맥락 기준 migration — 고정 문턱이 아니라 판단
 
@@ -133,9 +133,9 @@ bin/
 | 에이전트 | shim 이 붙이는 것 |
 |---|---|
 | claude | `--settings`, `--plugin-dir`, 채팅·할 일 도구(`--mcp-config`), 메모리(`--append-system-prompt`) |
-| codex 0.149.0 이상 | `-c` 로 훅과 도구, `CODEX_HOME`(`~/.codex` 를 링크로 겹친 폴더) |
+| codex 0.149.0 이상 | `-c` 로 훅과 도구, `CODEX_HOME`(`~/.codex` 를 링크로 겹친 폴더. 등록한 Codex 계정이 있으면 로그인만 그 계정의 것) |
 | 그보다 낮은 codex | `-c notify=…` |
-| omp · pi | `-e` 로 확장 하나. 도구와 메모리, 인계 명령을 확장이 등록한다 |
+| omp · pi | `-e` 로 확장 하나. 도구와 메모리, 인계 명령을 확장이 등록한다. pi 에 로그인 묶음을 지정했으면 그 로그인을 넣은 폴더도 준다 |
 
 `--help` 나 `login` 처럼 대화를 열지 않는 명령과 `codex exec`·`codex review` 에는 붙이지 않습니다.
 

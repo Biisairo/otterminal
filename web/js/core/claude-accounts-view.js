@@ -104,7 +104,11 @@ function claudeAcctView(a,pop,wide){
   const bars=[];
   if(w.fiveHour) bars.push(claudeAcctBar(a.id+':five_hour',limitWindowLabel('five_hour'),w.fiveHour));
   if(w.sevenDay) bars.push(claudeAcctBar(a.id+':seven_day',limitWindowLabel('seven_day'),w.sevenDay));
-  const mini=[claudeAcctCell('five_hour',w.fiveHour),claudeAcctCell('seven_day',w.sevenDay)];
+  const scoped=Array.isArray(w.scoped)?w.scoped:[];
+  const spans=scoped.filter(s=>LIMIT_SPAN_NAME.test(s.name));
+  for(const s of spans) bars.push(claudeAcctBar(a.id+':span:'+s.name,limitWindowLabel(s.name),s));
+  const left=spans.map(s=>claudeAcctCell(s.name,s));
+  const mini=[claudeAcctCell('five_hour',w.fiveHour),claudeAcctCell('seven_day',w.sevenDay)].map(c=>c||left.shift()||null);
   let more=null;
   if(pop){
     const sp=w.spend;
@@ -112,7 +116,7 @@ function claudeAcctView(a,pop,wide){
     more={
       status,
       relogin:relogin?t('cacct.relogin_how'):'',
-      scoped:(Array.isArray(w.scoped)?w.scoped:[]).map(s=>claudeAcctBar(a.id+':scoped:'+s.name,s.name,s)),
+      scoped:scoped.filter(s=>!spans.includes(s)).map(s=>claudeAcctBar(a.id+':scoped:'+s.name,s.name,s)),
       pace:claudeAcctPace(u.pace&&u.pace.sevenDay),
       spend:sp?t('cacct.spend',{used:claudeAcctMoney(sp.used,sp.currency),limit:claudeAcctMoney(sp.limit,sp.currency)}):'',
       login:u.loginExpiresAt>0?{text:t('cacct.login_expires',{d:claudeAcctDate(u.loginExpiresAt*MS_PER_SEC)}),warn:!!u.loginExpiringSoon}:null,
@@ -194,14 +198,15 @@ function claudeAcctHistoryRows(entries,accounts){
 const CLAUDE_ACCT_ALERTS=['autoswitch','near_limit','all_exhausted','relogin','login_expiring','autoswitch_stopped'];
 function claudeAcctAlertText(a){
   if(!a||!CLAUDE_ACCT_ALERTS.includes(a.kind)) return '';
-  let s=t('cacct.alert.'+a.kind,{
+  const who=a.agent?agentAcctLabel(a.agent):'';
+  let s=t(who&&a.kind==='all_exhausted'?'aacct.alert_exhausted':'cacct.alert.'+a.kind,{
     name:a.name||'',from:a.from||'',to:a.to||'',
     trigger:a.trigger?t(claudeAcctKey('cacct.trig.',a.trigger)):'',
     window:a.window?limitWindowLabel(a.window):'',
     d:a.expiresAt>0?claudeAcctDate(a.expiresAt*MS_PER_SEC):'',
   });
   if(a.resetAvailable) s+=' · '+t('cacct.alert.reset_available');
-  return s;
+  return who?who+' · '+s:s;
 }
 
 /** FR-CAC-93: 계정 하나의 statusLine 줄. 값(`statusLine`, 서버가 셈한 창)이 없으면 null 이다. */

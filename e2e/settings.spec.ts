@@ -315,7 +315,7 @@ test.describe('설정 모달의 가로 (FR-UIK-14)', () => {
     await expect(page.locator('#modal')).toBeVisible();
     const tabs = await page.evaluate(() => {
       const el = document.querySelector('.modal-tabs') as HTMLElement;
-      const kids = [...el.children].map(c => c.getBoundingClientRect());
+      const kids = [...el.children].filter(c => !(c as HTMLElement).hidden).map(c => c.getBoundingClientRect());
       return {
         over: el.scrollWidth - el.clientWidth, n: kids.length,
         rows: new Set(kids.map(r => Math.round(r.top))).size,

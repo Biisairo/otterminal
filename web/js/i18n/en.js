@@ -1032,6 +1032,8 @@ I18N.register('en', {
   'html.mtab_access_title': 'Network access allowlist',
   'html.mtab_edges_title': 'Edges to other nodes',
   'html.mtab_claude_title': 'Claude accounts',
+  'html.mtab_codex_title': 'Codex accounts',
+  'html.mtab_pi_title': 'pi logins',
   'html.mtab_sandbox_title': 'Sandbox profile settings',
   'html.mtab_backup_title': 'Backup and restore settings',
   'html.tc_reset_title': 'Reset to the theme\'s background',

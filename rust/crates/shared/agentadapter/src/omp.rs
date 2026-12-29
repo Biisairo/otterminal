@@ -41,6 +41,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     session_pids: None,
     install_assets: Some(install),
     launch_plan: Some(launch_plan),
+    accounts: None,
     prompt_link: true,
     queue: None,
     handoff: Handoff::Extension,
@@ -96,16 +97,16 @@ fn install(s: &InstallSpec) -> io::Result<()> {
     ext::install(s, &ADAPTER)
 }
 
-fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {
+fn launch_plan(c: &LaunchCtx<'_>) -> io::Result<LaunchPlan> {
     if c.args.first().is_some_and(|a| PLAIN.contains(&a.as_str())) {
-        return LaunchPlan::default();
+        return Ok(LaunchPlan::default());
     }
     let mut args = ext_args(c, ID);
     if !args.is_empty() && !(c.env)(ENV_TOOL_ID).is_empty() {
         args.extend(c.asset(CONFIG_FILE).map(|p| format!("--config={p}")));
     }
-    LaunchPlan {
+    Ok(LaunchPlan {
         args,
         ..LaunchPlan::default()
-    }
+    })
 }

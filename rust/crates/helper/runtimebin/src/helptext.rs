@@ -33,10 +33,16 @@ pub(crate) const DETACH_HELP: &str = r#"detach — 현재 도구를 백그라운
 "#;
 
 /// `otterctlAccountHelp` (otterctl_account.go)
-pub(crate) const OTTERCTL_ACCOUNT_HELP: &str = r#"otterctl account — Claude 다중 계정
+pub(crate) const OTTERCTL_ACCOUNT_HELP: &str = r#"otterctl account — Claude·Codex 다중 계정과 pi 로그인 묶음
+
+  --agent codex|pi 를 주면 그 에이전트의 계정을 다룬다. 주지 않으면 claude 다.
+  reset 은 claude 에만, login 은 codex 에만 있다. switch·usage·auto·history 는 pi 에 없다.
 
   otterctl account list [--json]                  등록한 계정 (* 는 활성 계정)
-  otterctl account add                            Claude Code 에 지금 로그인한 계정을 등록한다
+  otterctl account add                            Claude Code 나 Codex 에 지금 로그인한 계정을 등록한다
+  otterctl account add --agent pi <이름>          빈 로그인 묶음을 만든다. 탭이나 폴더에 지정한 뒤 pi 의 /login 으로 로그인한다
+  otterctl account login --agent codex [계정]     다른 Codex 계정에 로그인해 등록한다. 지금 계정은 바뀌지 않는다
+                                               계정을 주면 그 계정에 다시 로그인한다
   otterctl account switch <id|별칭|이메일>          그 계정으로 전환한다
   otterctl account switch --strategy next|next-available|best
                                                next = 순서상 다음 계정 (제외한 계정은 건너뛴다)
@@ -52,13 +58,14 @@ pub(crate) const OTTERCTL_ACCOUNT_HELP: &str = r#"otterctl account — Claude �
   otterctl account history [--limit N]            전환 기록 (최신 먼저, 기본 20건, 1~1000)
   otterctl account pin [--tab <toolId>] <계정>|--clear
                                                탭에 계정을 지정하거나 푼다 (기본은 이 탭). 탭을 닫으면 지정이 지워진다
-  otterctl account map <계정> [경로]              폴더(기본은 현재 폴더)와 그 아래에서 claude 를 이 계정으로 실행한다
+  otterctl account map <계정> [경로]              폴더(기본은 현재 폴더)와 그 아래에서 이 계정으로 실행한다
   otterctl account unmap [경로]                   폴더 연결을 푼다 (기본은 현재 폴더)
   otterctl account maps                           폴더 연결과 탭 지정 목록
 
-  탭 지정이 폴더 연결보다 앞선다. 지정은 실행 중인 claude 에는 적용되지 않고 다음 실행부터 적용된다.
+  탭 지정이 폴더 연결보다 앞선다. 지정은 실행 중인 에이전트에는 적용되지 않고 다음 실행부터 적용된다.
 
-  새로 시작하는 Claude Code 세션부터 새 계정을 쓴다. 실행 중인 세션은 건드리지 않는다.
+  전환하면 새로 시작하는 Claude Code 세션이나 Codex 부터 새 계정을 쓴다. 실행 중인 것은 건드리지 않는다.
+  otterminal 밖에서 띄운 Codex 는 옛 계정을 계속 쓰므로 다시 띄운다.
 "#;
 
 /// `otterctlAgentContextHelp` (otterctl_agentcontext.go)
@@ -198,7 +205,7 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl open-url <url>   # 보고 있는 기기의 브라우저로 연다
   otterctl list-workspace [--json]         # 열린 도구 목록 (uuid 포함, ▶=사용자가 보고 있는 탭)
   otterctl who-am-i [--json]           # 현재 쉘이 속한 탭의 식별 정보
-  otterctl account <list|add|switch|usage|…>   # Claude 다중 계정 (상세: otterctl account --help)
+  otterctl account <list|add|switch|usage|…>   # Claude·Codex·pi 계정 (상세: otterctl account --help)
   otterctl notify [label]              # 현재 도구에 주의 알림 (에이전트 hook 에서 호출)
   otterctl activity <agent>            # 현재 도구의 작업 상태 보고 (stdin hook JSON 파싱)
   otterctl agent-context               # 세션 상시 주입 컨텍스트 (에이전트 hook 에서 호출)

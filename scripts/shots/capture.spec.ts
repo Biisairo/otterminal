@@ -60,22 +60,27 @@ test('02 — Git 창', async ({ page }) => {
   await page.locator('#sb-panel-repo .sbl-item', { hasText: 'notes-app' }).first().click();
   await page.waitForSelector('#area .ed-win .ed-side', { timeout: 15000 });
   await expect(page.locator('#area .ed-win .ed-side')).not.toContainText('.claude');
+  await page.waitForTimeout(1000);
   await page.evaluate(() => {
     const a = (window as any).app;
     a.testing.edSetSide(a.testing.aw(), 'changes');
-    a.gitPanel?.selection.openView('history');
   });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => (window as any).app.gitPanel?.selection.openView('history'));
   await page.waitForTimeout(1800);
   await page.screenshot({ path: `${OUT}/git.png` });
 });
 
 test('03 — 설정과 테마', async ({ page }) => {
+  await page.route('**/api/agent-accounts/installed', (route) => route.fulfill({ json: { codex: true, pi: true } }));
   await boot(page);
+  await page.evaluate(() => (window as any).app.testing.execRemote('newWindow', {}));
+  await page.waitForTimeout(900);
   await neutralShell(page);
   await page.click('#settings-btn');
-  await expect(page.locator('#modal-overlay')).toBeVisible();
+  await expect(page.locator('#area #modal')).toBeVisible();
   // 프로필 탭에는 기기 이름(호스트명)과 지문이 보인다 — 공개 문서에는 테마 탭(테마색·테마 목록)을 찍는다.
-  await page.locator('#modal-overlay').getByRole('tab', { name: '테마', exact: true }).click();
+  await page.locator('#area #modal').getByRole('tab', { name: '테마', exact: true }).click();
   await page.waitForTimeout(600);
   await expect(page.locator('#pf-name')).toBeHidden();
   await page.screenshot({ path: `${OUT}/settings.png` });

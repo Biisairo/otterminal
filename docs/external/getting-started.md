@@ -10,7 +10,7 @@
 | macOS · Linux · WSL · **Windows 10 1809+** | 넷 다 지원 |
 | Rust 툴체인 | **불필요** (소스에서 빌드할 때만 — [rustup](https://rustup.rs)) |
 | zsh · bash · PowerShell | 셸은 자동으로 고릅니다 |
-| `claude` CLI | 선택 — 에이전트 오케스트레이션용 |
+| `claude`·`codex`·`omp`·`pi` CLI | 선택 — 쓰는 에이전트만 있으면 됩니다 |
 
 Windows 최소 버전이 1809 인 이유는 ConPTY(`CreatePseudoConsole`)입니다. Windows 에서
 PTY 의미론을 얻는 유일한 공식 경로이며 그 버전에서 도입됐습니다.
@@ -131,7 +131,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 ```bash
 otterminal version
-# otterminal v2.0.0 darwin/arm64
+# otterminal v2.2.0 darwin/arm64
 ```
 
 `dev` 가 나오면 릴리스가 아니라 소스에서 빌드한 것입니다.
@@ -170,6 +170,14 @@ cd otterminal
 | `health` | 서버와 otterminald 의 상태를 확인한다 |
 | `doctor` | 이 호스트에서 플랫폼 계층이 실제로 도는지 계층별로 진단한다 |
 | `verify` | 격리 인스턴스를 띄워 종단간 표면을 훑는다 (개발·CI) |
+| `window` | 돌고 있는 서버에 주소창 없는 창을 연다 |
+| `config` | 설정의 실효값과 출처를 보고, 바인드를 바꾼다 |
+| `backup` · `restore` | 홈을 zip 하나로 담고 되돌린다 |
+| `rollback` | `workspace.json` 을 앞서 저장된 판으로 되돌린다 |
+| `update` | 새 판이 있는지 확인하고(`--check`), 받아서 바꾼다(`--install`) |
+| `service` | launchd·systemd 에 넣을 서비스 정의를 만든다 (macOS·Linux) |
+| `otp` | 채팅의 사람 명령에 쓰는 OTP 도우미를 다룬다 (macOS) |
+| `uninstall` | 지울 것을 보이고, `--yes` 를 주면 지운다 |
 | `version` | 판과 대상을 찍는다 (`--version` 도 동일) |
 
 `start` 는 다음을 수행합니다.
@@ -355,6 +363,24 @@ otterminal config get                # 지금 바인드와 server.json 의 값
 ./otterminal health                # HTTP 응답 + otterminald 소켓·pid 확인
 ```
 
+### 새 판으로 바꾸기
+
+새 판이 나오면 상태바와 휴대폰의 `창` 시트에 알림이 보입니다. 서버는 GitHub 릴리스를 하루 한 번,
+그리고 화면을 열 때 확인합니다. 설정 ▸ **알림** 의 `업데이트 알림` 을 끄면 확인하지 않습니다.
+
+| 어디서 | 방법 |
+|---|---|
+| 설정 ▸ **서버** | 새 버전을 확인하고, 받아서 설치하고, 서버를 다시 시작합니다. 접속이 허용된 다른 기기에서도 됩니다 |
+| 앱의 런처 | `업데이트` 영역에서 받아 바꾼 뒤 `다시 시작` 을 누릅니다. 앱은 직접 닫았다 엽니다 |
+| CLI | `otterminal update --install` 뒤에 `otterminal start` 를 실행합니다 |
+
+- 받은 파일은 `SHA256SUMS` 로 검증한 뒤 바꿉니다. 설치해도 서버는 저절로 다시 시작하지 않습니다.
+- **설정 ▸ 서버 의 다시 시작은 웹 서버만 바꿉니다.** 데몬까지 새 판으로 바꾸려면 서버가 도는 컴퓨터에서
+  `otterminal start` 를 실행합니다. 둘 다 열린 터미널을 유지합니다(데몬 교체는 macOS·Linux).
+- CLI 의 `--install` 은 앱 묶음(`.app`) 안의 파일과 AppImage 를 바꾸지 않습니다. 그때는 런처나 설정 ▸ 서버
+  를 씁니다.
+- 설치 폴더에 쓸 권한이 없으면 권한을 올리지 않고 멈춥니다.
+
 ## 환경 변수
 
 여기 있는 것이 **전부**입니다. 코드에 있는데 이 표에 없는 변수(또는 그 반대)는
@@ -461,13 +487,13 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 - `bin/bash-hook.sh`, `bin/zdotdir/` — 현재 디렉터리 OSC 리포트 훅. zsh 는 사용자의 `.zshenv`·`.zprofile`·`.zshrc`·`.zlogin`·`.zlogout` 을 보통 터미널과 같은 순서로 읽습니다
 - `bin/agent-hooks/` — shim 이 주입하는 파일. claude 의 hooks settings, omp·pi 의 확장
 - `bin/agent-shims/claude` — 탭에서 `claude` 를 치면 먼저 도는 shim. 훅 인자와, 탭·폴더에 연결한 Claude 계정(`otterctl account pin`·`map`)을 넣고 진짜 claude 를 실행합니다. 셸 훅이 이 폴더를 PATH 맨 앞에 둡니다. 계정 지정을 적용하지 못하면(서버 오류·3초 초과) claude 를 실행하지 않습니다. 서버가 꺼져 있으면 기본 계정으로 실행합니다
-- `bin/agent-shims/codex`·`omp`·`pi` — 같은 방식의 shim. 훅이나 확장을 붙이고 진짜 명령을 실행합니다. 사용자의 설정 파일은 바꾸지 않습니다
+- `bin/agent-shims/codex`·`omp`·`pi` — 같은 방식의 shim. 훅이나 확장을 붙이고 진짜 명령을 실행합니다. codex 와 pi 에는 탭·폴더에 지정한 계정이나 로그인 묶음도 넣습니다(`otterctl account --agent codex|pi`). 지정을 적용하지 못하면 까닭을 알리고 실행하지 않습니다. 서버가 꺼져 있으면 기본 로그인으로 실행합니다. 사용자의 설정 파일은 바꾸지 않습니다
 
 각 터미널 도구의 shell 은 서버가 다음을 주입한 환경으로 스폰되므로 PATH 를 수동 설정할 필요가 없습니다.
 
 - `PATH=<기존 PATH>:$OTTERMINAL_HOME/bin` (셸 훅이 사용자 rc 를 읽은 뒤 `$OTTERMINAL_HOME/bin/agent-shims` 를 맨 앞에 더합니다)
 - zsh → `ZDOTDIR=$OTTERMINAL_HOME/bin/zdotdir`
-- bash → `BASH_ENV=$OTTERMINAL_HOME/bin/bash-hook.sh`
+- bash → 환경 변수가 아니라 `--rcfile $OTTERMINAL_HOME/bin/bash-hook.sh` 인자로 띄웁니다. 이 파일이 `/etc/profile` 과 사용자의 `.bash_profile`·`.bash_login`·`.profile` 가운데 처음 있는 것을 읽고, 셋 다 없으면 `.bashrc` 를 읽습니다
 - `TERM=xterm-256color`, `COLORTERM=truecolor`, `LANG/LC_ALL/LC_CTYPE=en_US.UTF-8`
 - `OTTERMINAL_HOME=<홈>`, `OTTERMINAL_TOOL_ID=<도구 id>`
 
@@ -504,6 +530,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `telegram-topics.json` | 채팅 방과 Telegram 토픽의 짝 | ✅ |
 | `telegram-posts.json` | 채팅 글과 Telegram 글의 짝. 답장을 이을 때 씁니다. id 만 있고 본문은 없습니다 | ✅ |
 | `claude-accounts/` | Claude 다중 계정 (계정 목록·자격증명 백업·사용량 캐시) | ✅ macOS 가 아닌 OS 에서는 자격증명이 들어가므로 백업 파일을 남에게 주지 마세요 |
+| `agent-accounts/` | Codex 의 여러 계정과 pi 의 로그인 묶음 (계정 목록·로그인 파일·폴더와 탭 지정) | ✅ 로그인이 들어가므로 백업 파일을 남에게 주지 마세요 |
 | `notes/` | 메모장 | ✅ |
 | `git-worktrees/` | Git 창에서 만든 worktree | ✅ |
 | `holt/` | 에이전트 홈. 텔레그램에서 연 에이전트의 작업 폴더 | ✅ 에이전트가 만든 파일이 모두 들어갑니다 |
@@ -512,7 +539,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `ext/` | 편집기 플러그인·언어 서버 | ❌ 다시 받을 수 있습니다 |
 | `cache/` | 컨테이너용 리눅스 헬퍼 | ❌ |
 | `worktrees/` | 앞 판의 Run 이 만든 worktree | ❌ |
-| `agent-homes/` | codex 의 설정 폴더(`~/.codex`)를 링크로 겹친 폴더와 기억해 둔 codex 의 판. 로그인과 대화 기록은 원래 폴더에 남습니다 | ❌ |
+| `agent-homes/` | codex 와 pi 의 설정 폴더(`~/.codex`·`~/.pi/agent`)를 링크로 겹친 폴더와 기억해 둔 codex 의 판. 대화 기록은 원래 폴더에 남습니다. pi 의 폴더는 로그인 묶음을 지정한 탭에서만 만듭니다 | ❌ |
 | `tool-history/` | 도구 셸의 히스토리 | ❌ |
 | `tool-home/` | `--isolated` 기동에서 도구 셸이 쓰는 홈 | ❌ |
 | `paned.sock` · `paned.pid` · `paned.build` | 데몬 IPC 와 코드 지문 | ❌ |

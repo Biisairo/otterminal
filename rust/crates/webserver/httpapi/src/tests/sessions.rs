@@ -589,3 +589,13 @@ async fn an_agent_still_linked_in_the_tab_is_running_here() {
     let (_, out) = send(&env.srv, RESUME, &json!({"id": "tool-a"})).await;
     assert_eq!(told(&out), [("tool-a", "skipped", REASON_RUNNING_HERE)]);
 }
+
+#[tokio::test]
+async fn an_active_tab_tells_which_agent_runs_there() {
+    let env = tabs(ShellState::Busy);
+    env.tr.set_activity("p1", "working", "", "");
+    let told = async || get(&env.srv, "/api/tools/activity").await.json()["activities"][0].clone();
+    assert!(told().await.get("agent").is_none());
+    began_as(&env.srv, "codex", "p1", S1).await;
+    assert_eq!(told().await["agent"], "codex");
+}

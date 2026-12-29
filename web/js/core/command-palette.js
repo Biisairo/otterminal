@@ -150,7 +150,7 @@ class CommandPalette {
 
   _settingItems(){
     const out=[];
-    for(const tab of document.querySelectorAll('#modal .mtab')){
+    for(const tab of document.querySelectorAll('#modal .mtab:not([hidden])')){
       const pn=document.getElementById('panel-'+tab.dataset.tab);
       const name=(tab.textContent||'').trim();
       out.push({name,detail:tab.title||'',alt:(tab.title||'')+' '+(pn?pn.textContent:''),run:()=>this._openSetting(tab.dataset.tab,this._lastText)});

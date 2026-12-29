@@ -60,7 +60,7 @@ const leaked = (page: Page) => page.evaluate((keys) => {
 async function openSettingsEverywhere(page: Page) {
   await page.click('#settings-btn');
   await expect(page.locator('#area #modal')).toBeVisible();
-  const tabs = await page.locator('button.mtab[data-tab]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tab));
+  const tabs = await page.locator('button.mtab[data-tab]:not([hidden])').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tab));
   for (const tab of tabs) {
     await page.click(`button.mtab[data-tab="${tab}"]`);
     await expect(page.locator(`#panel-${tab}`)).toBeVisible();

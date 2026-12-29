@@ -130,6 +130,10 @@ pub fn home_layout() -> Vec<HomeEntry> {
             otterenv::CLAUDE_ACCOUNTS_DIR,
             "Claude 다중 계정 (계정 목록·자격증명 백업·사용량 캐시)",
         ),
+        kept_dir(
+            otterenv::AGENT_ACCOUNTS_DIR,
+            "다른 에이전트의 여러 계정 (계정 목록·로그인 파일·폴더와 탭 지정)",
+        ),
         kept_dir(otterenv::NOTES_DIR, "메모장"),
         // ── 다시 만들어지는 것 ──
         regen(
@@ -140,7 +144,7 @@ pub fn home_layout() -> Vec<HomeEntry> {
         regen(
             otterenv::AGENT_HOMES_DIR,
             true,
-            "codex 의 설정 폴더를 링크로 겹친 폴더와 기억해 둔 판",
+            "codex 와 pi 의 설정 폴더를 링크로 겹친 폴더와 기억해 둔 판",
         ),
         regen("tool-history", true, "도구 셸의 히스토리 파일"),
         regen(DAEMON_SOCK_FILE, false, "데몬 IPC 소켓"),

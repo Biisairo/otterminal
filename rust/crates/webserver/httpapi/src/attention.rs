@@ -570,10 +570,7 @@ impl Server {
         }
         write_json(&Out {
             activities: self.activity_entries(),
-            limits: self
-                .agents
-                .rate_limits
-                .view(time::OffsetDateTime::now_utc()),
+            limits: self.limit_entries(),
         })
     }
 

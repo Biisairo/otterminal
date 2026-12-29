@@ -280,7 +280,7 @@ test('AU-16: 설정의 스위치 행은 행 제목과 스위치뿐이다 — 상
   await waitForInit(page);
   await page.click('#settings-btn');
   await expect(page.locator('#area #modal')).toBeVisible();
-  const tabs = await page.locator('#area .mtab[data-tab]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tab));
+  const tabs = await page.locator('#area .mtab[data-tab]:not([hidden])').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tab));
   const bad: string[] = [];
   for (const tab of tabs) {
     await page.click(`#area .mtab[data-tab="${tab}"]`);

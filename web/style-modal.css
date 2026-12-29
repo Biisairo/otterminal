@@ -321,6 +321,7 @@ body.mobile .sc-key{height:var(--touch-min)}
   animation:ui-surface-in var(--dur-fast) ease-out;   /* UX_AUDIT_FIX_SRS FR-UXF-11 */
 }
 .toast.has-act{display:flex;align-items:center;gap:var(--sp-5)}
+.toast.toast-long{white-space:normal;overflow-wrap:anywhere}
 .toast-text{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
 body:not(.mobile) :is(.git-undo-toast,.win-undo-toast) .toast-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toast-act{flex:none}

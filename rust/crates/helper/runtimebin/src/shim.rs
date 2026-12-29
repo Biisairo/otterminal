@@ -3,24 +3,28 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use otter_gocompat::filepath;
 use otter_gocompat::json;
-use otter_shared_agentadapter::{LaunchCtx, LaunchPlanFn};
+use otter_shared_agentadapter::{Adapter, LaunchAccount, LaunchCtx, LaunchPlanFn};
 use otter_shared_chatwire as chatwire;
 use otter_shared_otterenv as otterenv;
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::{Map, Value, json};
 
 use crate::RunFn;
 use crate::budgets::{SHIM_BUDGET, SHIM_CHAT_DIAL_WAIT};
 use crate::ctx::{Ctx, Env, errf};
-use crate::http::{base_url, http_json_within, self_tool_id, user_home_dir};
+use crate::http::{base_url, clean, http_json_within, self_tool_id, user_home_dir};
 
 mod version;
 
 pub(crate) const CLAUDE_CONFIG_DIR_ENV: &str = "CLAUDE_CONFIG_DIR";
+const CLAUDE_ACCOUNT: &str = "Claude";
+const ACTIVE_SOURCE: &str = "active";
+const UNREADABLE_REPLY: &str = "서버 응답을 읽을 수 없음";
 /// 주입하는 MCP 서버 이름이다. 도구는 `mcp__otterminal__chat_*` 로 보인다.
 pub(crate) const CHAT_MCP_SERVER: &str = "otterminal";
 const OWN_TODO_TOOLS: [&str; 5] = [
@@ -69,8 +73,8 @@ pub(crate) fn run_agent_shim(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -> i
         return 127;
     }
     let adapter = otter_shared_agentadapter::by_command(cmd);
-    if let Some(plan) = adapter.and_then(|a| a.launch_plan) {
-        return run_planned(ctx, plan, &home, &real, args);
+    if let Some((adapter, plan)) = adapter.and_then(|a| Some((a, a.launch_plan?))) {
+        return run_planned(ctx, adapter, plan, &home, &real, args);
     }
     let mut argv = vec![real.clone()];
     argv.extend(shim_hook_args(cmd, &home));
@@ -84,19 +88,23 @@ pub(crate) fn run_agent_shim(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -> i
     argv.extend(shim_chat_args(&home, &self_tool_id(env)));
     argv.extend(args.iter().cloned());
     if env.get(CLAUDE_CONFIG_DIR_ENV).is_empty() {
-        let (dir, reason) = claude_launch_dir(env);
-        if !reason.is_empty() {
-            errf!(
-                ctx,
-                "otterminal: Claude 계정 지정을 적용하지 못했습니다 ({reason})\n"
-            );
-            return 1;
-        }
+        let dir = match claude_launch_dir(env) {
+            Ok(dir) => dir,
+            Err(reason) => return account_refused(ctx, CLAUDE_ACCOUNT, &reason),
+        };
         if !dir.is_empty() {
             environ.push(format!("{CLAUDE_CONFIG_DIR_ENV}={dir}"));
         }
     }
     exec_with(ctx, &real, &argv, &environ)
+}
+
+fn account_refused(ctx: &mut Ctx<'_>, name: &str, reason: &str) -> i32 {
+    errf!(
+        ctx,
+        "otterminal: {name} 계정 지정을 적용하지 못했습니다 ({reason})\n"
+    );
+    1
 }
 
 fn exec_with(ctx: &mut Ctx<'_>, real: &str, argv: &[String], environ: &[String]) -> i32 {
@@ -108,6 +116,7 @@ fn exec_with(ctx: &mut Ctx<'_>, real: &str, argv: &[String], environ: &[String])
 
 fn run_planned(
     ctx: &mut Ctx<'_>,
+    adapter: &Adapter,
     plan: LaunchPlanFn,
     home: &str,
     real: &str,
@@ -117,14 +126,38 @@ fn run_planned(
     let mut argv = vec![real.to_owned()];
     let mut environ = env.environ();
     if !home.is_empty() {
-        let planned = plan(&LaunchCtx {
+        let user_home = user_home_dir(env);
+        let mut launch = LaunchCtx {
             home: Path::new(home),
             real: Path::new(real),
-            user_home: Path::new(&user_home_dir(env)),
+            user_home: Path::new(&user_home),
             args,
             env: &|key| env.get(key),
             version: &|| version::installed(Path::new(home), Path::new(real)),
+            account: None,
+        };
+        let assigned = if adapter.accounts.is_some_and(|a| (a.asks)(&launch))
+            && has_accounts(Path::new(home), adapter.id)
+        {
+            match agent_launch_account(env, adapter.id) {
+                Ok(assigned) => assigned,
+                Err(reason) => return account_refused(ctx, adapter.id, &reason),
+            }
+        } else {
+            None
+        };
+        launch.account = assigned.as_ref().map(|a| LaunchAccount {
+            id: &a.id,
+            login: &a.login,
+            pinned: a.pinned,
         });
+        let planned = match plan(&launch) {
+            Ok(planned) => planned,
+            Err(e) if e.kind() == io::ErrorKind::Unsupported => {
+                return account_refused(ctx, adapter.id, &e.to_string());
+            }
+            Err(_) => return account_refused(ctx, adapter.id, "계정 폴더를 만들지 못함"),
+        };
         argv.extend(planned.args);
         environ.extend(planned.env.iter().map(|(k, v)| format!("{k}={v}")));
     }
@@ -136,7 +169,7 @@ fn bin_of(home: &str) -> String {
     filepath::join(&[home, otterenv::BIN_DIR])
 }
 
-fn shim_dir_of(home: &str) -> String {
+pub(crate) fn shim_dir_of(home: &str) -> String {
     if home.is_empty() {
         return String::new();
     }
@@ -220,60 +253,153 @@ pub(crate) fn shim_memory_prompt(home: &str) -> String {
         .unwrap_or_default()
 }
 
-/// 서버에 이 실행의 계정을 묻는다. 서버가 꺼져 있으면(연결 거부) 기본 계정이다. reason 이 비지
-/// 않으면 실행하지 않는다 (D-CAC-25).
-fn claude_launch_dir(env: &Env) -> (String, String) {
-    let mut body = Map::new();
+/// 서버에 이 실행의 계정을 묻는다. 서버가 꺼져 있으면(연결 거부) 기본 계정이다(`None`). 오류이면
+/// 실행하지 않는다 (D-CAC-25).
+fn ask_launch(env: &Env, path: &str) -> Result<Option<Vec<u8>>, String> {
+    ask_launch_with(env, path, Map::new()).map_err(|refusal| refusal.reason)
+}
+
+#[derive(Default)]
+struct LaunchRefusal {
+    reason: String,
+    message: String,
+}
+
+impl From<&str> for LaunchRefusal {
+    fn from(reason: &str) -> Self {
+        Self {
+            reason: reason.to_owned(),
+            ..Self::default()
+        }
+    }
+}
+
+fn ask_launch_with(
+    env: &Env,
+    path: &str,
+    mut body: Map<String, Value>,
+) -> Result<Option<Vec<u8>>, LaunchRefusal> {
     let id = self_tool_id(env);
     if !id.is_empty() {
         body.insert("toolId".to_owned(), json!(id));
     }
     let Ok(cwd) = std::env::current_dir() else {
-        return (String::new(), "현재 폴더를 알 수 없음".to_owned());
+        return Err("현재 폴더를 알 수 없음".into());
     };
     body.insert("cwd".to_owned(), json!(cwd.to_string_lossy()));
-    let url = format!(
-        "{}{}",
-        base_url(env),
-        otter_shared_apipath::CLAUDE_ACCOUNTS_LAUNCH
-    );
+    let url = format!("{}{path}", base_url(env));
     let budget = env.shim_budget.unwrap_or(SHIM_BUDGET);
     let r = http_json_within("POST", &url, &Value::Object(body), budget);
     if r.err.is_some() {
         if r.refused {
-            return (String::new(), String::new());
+            return Ok(None);
         }
         if r.timeout {
-            return (String::new(), "서버가 제때 답하지 않음".to_owned());
+            return Err("서버가 제때 답하지 않음".into());
         }
-        return (String::new(), "서버에 연결하지 못함".to_owned());
+        return Err("서버에 연결하지 못함".into());
     }
     if r.status != 200 {
         #[derive(Deserialize, Default)]
         #[serde(default)]
         struct E {
             code: String,
+            message: String,
         }
         let e = json::unmarshal::<E>(&r.body).unwrap_or_default();
-        return (
-            String::new(),
-            format!("HTTP {} {}", r.status, e.code).trim().to_owned(),
-        );
+        return Err(LaunchRefusal {
+            reason: format!("HTTP {} {}", r.status, e.code).trim().to_owned(),
+            message: if r.status < 500 {
+                clean(&e.message)
+            } else {
+                String::new()
+            },
+        });
     }
+    Ok(Some(r.body))
+}
+
+fn claude_launch_dir(env: &Env) -> Result<String, String> {
     #[derive(Deserialize, Default)]
     #[serde(default)]
     struct Res {
         #[serde(rename = "configDir")]
         config_dir: String,
     }
-    match json::unmarshal::<Res>(&r.body) {
-        Ok(res) => (res.config_dir, String::new()),
-        Err(_) => (String::new(), "서버 응답을 읽을 수 없음".to_owned()),
+    let Some(body) = ask_launch(env, otter_shared_apipath::CLAUDE_ACCOUNTS_LAUNCH)? else {
+        return Ok(String::new());
+    };
+    json::unmarshal::<Res>(&body)
+        .map(|res| res.config_dir)
+        .map_err(|_| UNREADABLE_REPLY.to_owned())
+}
+
+struct Assigned {
+    id: String,
+    login: PathBuf,
+    pinned: bool,
+}
+
+fn agent_launch_account(env: &Env, agent: &str) -> Result<Option<Assigned>, String> {
+    #[derive(Deserialize, Default)]
+    #[serde(default)]
+    struct Res {
+        #[serde(rename = "accountId")]
+        account_id: String,
+        source: String,
+        #[serde(rename = "loginFile")]
+        login_file: String,
+    }
+    let path = format!(
+        "{}?agent={agent}",
+        otter_shared_apipath::AGENT_ACCOUNTS_LAUNCH
+    );
+    let mut own = Map::new();
+    own.insert("pid".to_owned(), json!(std::process::id()));
+    let asked = ask_launch_with(env, &path, own).map_err(|refusal| {
+        if refusal.message.is_empty() {
+            refusal.reason
+        } else {
+            refusal.message
+        }
+    });
+    let Some(body) = asked? else {
+        return Ok(None);
+    };
+    let Ok(res) = json::unmarshal::<Res>(&body) else {
+        return Err(UNREADABLE_REPLY.to_owned());
+    };
+    if res.account_id.is_empty() {
+        return Ok(None);
+    }
+    if res.login_file.is_empty() {
+        return Err(UNREADABLE_REPLY.to_owned());
+    }
+    Ok(Some(Assigned {
+        id: res.account_id,
+        login: PathBuf::from(res.login_file),
+        pinned: res.source != ACTIVE_SOURCE,
+    }))
+}
+
+fn has_accounts(home: &Path, agent: &str) -> bool {
+    #[derive(Deserialize, Default)]
+    #[serde(default)]
+    struct List {
+        accounts: Vec<IgnoredAny>,
+    }
+    let list = home
+        .join(otterenv::AGENT_ACCOUNTS_DIR)
+        .join(agent)
+        .join(otterenv::ACCOUNTS_FILE);
+    match fs::read(list) {
+        Ok(text) => json::unmarshal::<List>(&text).map_or(true, |list| !list.accounts.is_empty()),
+        Err(e) => e.kind() != io::ErrorKind::NotFound,
     }
 }
 
 /// PATH 에서 shim 폴더와, shim 자신과 같은 파일을 빼고 진짜 명령을 찾는다.
-fn find_real_command(env: &Env, cmd: &str, path_env: &str, shim_dir: &str) -> String {
+pub(crate) fn find_real_command(env: &Env, cmd: &str, path_env: &str, shim_dir: &str) -> String {
     let me = std::env::current_exe().ok();
     for dir in std::env::split_paths(path_env) {
         let dir = dir.to_string_lossy();
@@ -388,6 +514,17 @@ fn exec_shim(ctx: &mut Ctx<'_>, path: &str, argv: &[String], environ: &[String])
 /// 진짜 claude 를 자식으로 띄우고 종료 코드를 그대로 돌려준다 (FR-CAC-83 ⑥).
 #[cfg(not(unix))]
 fn exec_shim(ctx: &mut Ctx<'_>, path: &str, argv: &[String], environ: &[String]) -> i32 {
+    run_child(ctx, path, argv, environ)
+}
+
+pub(crate) fn wait_with(ctx: &mut Ctx<'_>, real: &str, argv: &[String], environ: &[String]) -> i32 {
+    match &ctx.env.shim_exec {
+        Some(f) => f(real, argv, environ),
+        None => run_child(ctx, real, argv, environ),
+    }
+}
+
+fn run_child(ctx: &mut Ctx<'_>, path: &str, argv: &[String], environ: &[String]) -> i32 {
     match command_of(path, argv, environ).status() {
         Ok(st) => st.code().unwrap_or(-1),
         Err(e) => {

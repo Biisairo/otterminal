@@ -10,10 +10,12 @@ mod codex_record;
 mod codex_usage;
 mod ext;
 mod handoff;
+mod homes;
 mod install;
 mod launch;
 mod omp;
 mod pi;
+mod pi_home;
 mod resume;
 
 use std::fmt;
@@ -28,7 +30,10 @@ pub use claude::CLAUDE_ID;
 pub use ext::ext_file;
 pub use handoff::{Handoff, NO_SKILL_FLAG};
 pub use install::InstallSpec;
-pub use launch::{LaunchCtx, LaunchPlan, LaunchPlanFn, Version, parse_version};
+pub use launch::{
+    Accounts, LaunchAccount, LaunchCtx, LaunchPlan, LaunchPlanFn, LoginSource, OwnLogin, Version,
+    parse_version,
+};
 pub use resume::valid_session_id;
 
 /// 어댑터 조회·재개줄의 오류. `Display` 는 Go 의 오류 문구와 같다.
@@ -159,6 +164,7 @@ pub struct Adapter {
     /// 디스크에 놓아야 할 것을 쓴다 (FR-AAC-1).
     pub install_assets: Option<fn(&InstallSpec) -> std::io::Result<()>>,
     pub launch_plan: Option<LaunchPlanFn>,
+    pub accounts: Option<Accounts>,
     pub prompt_link: bool,
     pub queue: Option<QueueFn>,
     pub handoff: Handoff,
@@ -194,6 +200,10 @@ pub fn ids() -> Vec<&'static str> {
 
 fn sorted() -> impl Iterator<Item = &'static Adapter> {
     ids().into_iter().filter_map(|id| get(id).ok())
+}
+
+pub fn account_agents() -> Vec<&'static Adapter> {
+    sorted().filter(|a| a.accounts.is_some()).collect()
 }
 
 pub fn is_ask_tool(tool: &str) -> bool {

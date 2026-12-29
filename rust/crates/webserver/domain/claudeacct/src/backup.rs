@@ -20,6 +20,10 @@ const PREV: &str = ".prev";
 pub(crate) static ID_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{1,64}$").expect("상수 정규식"));
 
+pub fn valid_id(id: &str) -> bool {
+    ID_RE.is_match(id)
+}
+
 #[derive(Clone)]
 pub struct BackupStore {
     pub dir: PathBuf,

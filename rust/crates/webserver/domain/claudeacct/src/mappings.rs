@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use otter_gocompat::filepath;
 use otter_gocompat::json::{self, is_empty};
@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Sentinel};
 use crate::service::Service;
+use crate::store::Store;
 use crate::{DIR_MODE, FILE_MODE, fsutil};
 
 const MAPPINGS_FILE: &str = "mappings.json";
@@ -108,8 +109,11 @@ fn under_folder(p: &str, folder: &str) -> bool {
 }
 
 impl Service {
-    fn mappings_path(&self) -> PathBuf {
-        self.dir.join(MAPPINGS_FILE)
+    fn mapping_store(&self) -> MappingStore<'_> {
+        MappingStore {
+            dir: &self.dir,
+            store: &self.store,
+        }
     }
 
     /// 계정의 프로필 폴더다 (FR-CAC-82).
@@ -133,6 +137,54 @@ impl Service {
         dirs
     }
 
+    /// mappings.json 이다. 읽을 수 없는 파일은 빈 것으로 본다.
+    pub fn mappings(&self) -> Result<Mappings, Error> {
+        self.mapping_store().mappings()
+    }
+
+    /// 폴더를 계정에 잇는다. account_id 가 비면 끊는다.
+    pub fn set_folder(&self, path: &str, account_id: &str) -> Result<(), Error> {
+        self.mapping_store().set_folder(path, account_id)
+    }
+
+    /// 탭을 계정에 잇는다. account_id 가 비면 끊는다.
+    pub fn set_tab(&self, tool_id: &str, account_id: &str) -> Result<(), Error> {
+        self.mapping_store().set_tab(tool_id, account_id)
+    }
+
+    /// 살아 있지 않은 탭의 연결을 지운다. 지웠으면 true.
+    pub fn prune_tabs(&self, alive: impl Fn(&str) -> bool) -> Result<bool, Error> {
+        self.mapping_store().prune_tabs(alive)
+    }
+
+    pub(crate) fn drop_account_mappings(&self, id: &str) -> Result<(), Error> {
+        self.mapping_store().drop_account(id)
+    }
+
+    /// 탭과 작업 폴더가 어느 계정으로 풀리는가다. 탭 연결이 먼저, 그다음 가장 깊은 폴더 연결이다.
+    /// 지워진 계정의 연결은 건너뛴다.
+    pub fn resolve(&self, tool_id: &str, cwd: &str) -> Result<Resolution, Error> {
+        let mut r = self.mapping_store().resolve(tool_id, cwd)?;
+        if !r.account_id.is_empty() {
+            r.config_dir = self
+                .profile_dir(&r.account_id)
+                .to_string_lossy()
+                .into_owned();
+        }
+        Ok(r)
+    }
+}
+
+pub struct MappingStore<'a> {
+    pub dir: &'a Path,
+    pub store: &'a Store,
+}
+
+impl MappingStore<'_> {
+    fn mappings_path(&self) -> PathBuf {
+        self.dir.join(MAPPINGS_FILE)
+    }
+
     fn load_mappings(&self) -> Result<Mappings, Error> {
         let b = match fsutil::read_file(&self.mappings_path()) {
             Ok(b) => b,
@@ -142,13 +194,12 @@ impl Service {
         Ok(json::unmarshal::<Mappings>(&b).unwrap_or_default())
     }
 
-    /// mappings.json 이다. 읽을 수 없는 파일은 빈 것으로 본다.
     pub fn mappings(&self) -> Result<Mappings, Error> {
         self.load_mappings()
     }
 
     fn update_mappings(&self, f: impl FnOnce(&mut Mappings) -> bool) -> Result<bool, Error> {
-        fsutil::mkdir_all(&self.dir, DIR_MODE)?;
+        fsutil::mkdir_all(self.dir, DIR_MODE)?;
         let _lock = fsutil::lock_file(&self.dir.join(MAPPINGS_LOCK_FILE), self.store.lock_timeout)
             .map_err(|e| Error::new(e.to_string()))?;
         let mut m = self.load_mappings()?;
@@ -167,7 +218,6 @@ impl Service {
         }
     }
 
-    /// 폴더를 계정에 잇는다. account_id 가 비면 끊는다.
     pub fn set_folder(&self, path: &str, account_id: &str) -> Result<(), Error> {
         let key = normalize_folder(path, FOLD_CASE)?;
         if !account_id.is_empty() {
@@ -188,7 +238,6 @@ impl Service {
         Ok(())
     }
 
-    /// 탭을 계정에 잇는다. account_id 가 비면 끊는다.
     pub fn set_tab(&self, tool_id: &str, account_id: &str) -> Result<(), Error> {
         if tool_id.is_empty() {
             return Err(Error::with_detail(
@@ -214,7 +263,6 @@ impl Service {
         Ok(())
     }
 
-    /// 살아 있지 않은 탭의 연결을 지운다. 지웠으면 true.
     pub fn prune_tabs(&self, alive: impl Fn(&str) -> bool) -> Result<bool, Error> {
         let m = self.load_mappings()?;
         if m.tabs.keys().all(|id| alive(id)) {
@@ -227,7 +275,7 @@ impl Service {
         })
     }
 
-    pub(crate) fn drop_account_mappings(&self, id: &str) -> Result<(), Error> {
+    pub fn drop_account(&self, id: &str) -> Result<(), Error> {
         self.update_mappings(|m| {
             let before = m.folders.len() + m.tabs.len();
             m.folders.retain(|_, v| v.account_id != id);
@@ -237,8 +285,6 @@ impl Service {
         Ok(())
     }
 
-    /// 탭과 작업 폴더가 어느 계정으로 풀리는가다. 탭 연결이 먼저, 그다음 가장 깊은 폴더 연결이다.
-    /// 지워진 계정의 연결은 건너뛴다.
     pub fn resolve(&self, tool_id: &str, cwd: &str) -> Result<Resolution, Error> {
         let key = normalize_folder(cwd, FOLD_CASE)?;
         let st = self.store.load()?;
@@ -247,8 +293,8 @@ impl Service {
             account_id: id.to_owned(),
             source: source.to_owned(),
             folder: folder.to_owned(),
-            config_dir: self.profile_dir(id).to_string_lossy().into_owned(),
             path: key.clone(),
+            ..Resolution::default()
         };
         if !tool_id.is_empty()
             && let Some(t) = m.tabs.get(tool_id)

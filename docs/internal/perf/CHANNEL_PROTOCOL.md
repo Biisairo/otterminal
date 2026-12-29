@@ -95,7 +95,7 @@
 |---|---|---|---|
 | `workspace` | full | `workspace_changed` + `GET /api/state` | `data` 는 지금 `/api/state` 본문. 자기 PUT 의 메아리는 지금처럼 rev·ETag 로 거른다 |
 | `settings` | full | `settings_changed` + 설정 GET | |
-| `edges` · `chat` · `update` · `claude.accounts` | full | 각 `*_changed` + GET, 계정 30초 폴링 | 계정은 서버의 조회 결과가 바뀔 때 민다 |
+| `edges` · `chat` · `update` · `claude.accounts` · `agent.accounts` | full | 각 `*_changed` + GET, 계정 30초 폴링 | 계정은 서버의 조회 결과가 바뀔 때 민다 |
 | `attention` | delta | `tool_attention`·`tool_attention_clear` + `/api/snapshot?parts=attention` | id = toolId |
 | `activity` | delta | `tool_activity`·`tool_subagent_activity` + `/api/tools/activity` 5초 | usage·subagents 를 statusLine 보고가 올 때 다시 계산해 민다. 리밋은 `full` 하위 키로 함께 싣고, 리셋까지 남은 시간은 브라우저가 시각으로 계산한다 |
 | `foreground` | delta | `tool_foreground` | |

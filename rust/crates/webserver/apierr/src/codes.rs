@@ -151,6 +151,16 @@ pub const CODE_CHAT_IMAGE_TIMEOUT: &str = "chat_image_timeout";
 pub const CODE_CHAT_NAME_INVALID: &str = "chat_name_invalid";
 pub const CODE_CHAT_PURPOSE_INVALID: &str = "chat_purpose_invalid";
 pub const CODE_CHAT_ROOMS_FULL: &str = "chat_rooms_full";
+pub const CODE_AGENT_ACCOUNTS_UNAVAILABLE: &str = "agent_accounts_unavailable";
+pub const CODE_AGENT_ACCOUNT_INVALID: &str = "agent_account_invalid";
+pub const CODE_AGENT_ACCOUNT_NOT_FOUND: &str = "agent_account_not_found";
+pub const CODE_AGENT_ACCOUNT_MISMATCH: &str = "agent_account_mismatch";
+pub const CODE_AGENT_LOGIN_BUSY: &str = "agent_login_busy";
+pub const CODE_AGENT_LOGIN_UNSUPPORTED: &str = "agent_login_unsupported";
+pub const CODE_AGENT_NO_CANDIDATE: &str = "agent_no_candidate";
+pub const CODE_AGENT_NOT_LOGGED_IN: &str = "agent_not_logged_in";
+pub const CODE_AGENT_RELOGIN_REQUIRED: &str = "agent_relogin_required";
+pub const CODE_AGENT_TOO_SOON: &str = "agent_too_soon";
 pub const CODE_CLAUDE_ACCOUNTS_UNAVAILABLE: &str = "claude_accounts_unavailable";
 pub const CODE_CLAUDE_ACCOUNT_NOT_FOUND: &str = "claude_account_not_found";
 pub const CODE_CLAUDE_ACCOUNT_INVALID: &str = "claude_account_invalid";
@@ -352,6 +362,18 @@ pub(crate) const TELEGRAM_CODES: &[&str] = &[
     CODE_TELEGRAM_SEND_FAILED,
     CODE_TELEGRAM_AGENTS_NEED_TOPICS,
 ];
+pub(crate) const AGENT_ACCOUNT_CODES: &[&str] = &[
+    CODE_AGENT_ACCOUNTS_UNAVAILABLE,
+    CODE_AGENT_ACCOUNT_INVALID,
+    CODE_AGENT_ACCOUNT_NOT_FOUND,
+    CODE_AGENT_ACCOUNT_MISMATCH,
+    CODE_AGENT_LOGIN_BUSY,
+    CODE_AGENT_LOGIN_UNSUPPORTED,
+    CODE_AGENT_NO_CANDIDATE,
+    CODE_AGENT_NOT_LOGGED_IN,
+    CODE_AGENT_RELOGIN_REQUIRED,
+    CODE_AGENT_TOO_SOON,
+];
 pub(crate) const CLAUDE_CODES: &[&str] = &[
     CODE_CLAUDE_ACCOUNTS_UNAVAILABLE,
     CODE_CLAUDE_ACCOUNT_NOT_FOUND,
@@ -388,6 +410,76 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "허용 목록 계층이 아직 서지 않았습니다.",
             recover: "잠시 뒤 다시 시도하세요.",
+        },
+    ),
+    (
+        "agent_account_invalid",
+        Doc {
+            meaning: "보낸 값이 맞지 않습니다 — 여러 계정을 쓰지 않는 에이전트이거나, 이름이 비었거나 너무 길거나, 경로가 절대 경로가 아니거나, 순서에 빠진 계정이 있습니다.",
+            recover: "안내에 나온 값을 고쳐 다시 시도하세요.",
+        },
+    ),
+    (
+        "agent_account_mismatch",
+        Doc {
+            meaning: "로그인한 사용자나 작업 공간이 다시 로그인하려던 계정과 다릅니다. 계정은 그대로입니다.",
+            recover: "그 계정으로 다시 로그인하세요. 새 계정으로 더하려면 계정을 정하지 않고 로그인하세요.",
+        },
+    ),
+    (
+        "agent_account_not_found",
+        Doc {
+            meaning: "그 계정이 없습니다. 다른 화면에서 지웠을 수 있습니다.",
+            recover: "목록을 다시 받아 지금 있는 계정을 고르세요.",
+        },
+    ),
+    (
+        "agent_accounts_unavailable",
+        Doc {
+            meaning: "이 서버에는 에이전트 계정 기능이 서지 않았습니다 — 데이터 폴더 없이 떴습니다.",
+            recover: "otterminal 을 데이터 폴더($OTTERMINAL_HOME)와 함께 다시 띄우세요.",
+        },
+    ),
+    (
+        "agent_login_busy",
+        Doc {
+            meaning: "에이전트가 로그인 파일을 쓰는 중이거나 otterminal 이 그 계정의 토큰을 갱신하는 중입니다. 로그인은 그대로입니다.",
+            recover: "잠시 뒤 다시 시도하세요.",
+        },
+    ),
+    (
+        "agent_login_unsupported",
+        Doc {
+            meaning: "여러 계정에 쓸 수 없는 로그인입니다 — API 키 로그인이거나, 로그인을 키체인에 두는 설정이거나, 로그인이 둘 이상이거나, 사용자와 작업 공간을 읽을 수 없습니다.",
+            recover: "로그인을 파일에 두도록 설정하고 ChatGPT 계정으로 다시 로그인하세요.",
+        },
+    ),
+    (
+        "agent_no_candidate",
+        Doc {
+            meaning: "전환할 다른 계정이 없습니다.",
+            recover: "계정을 더 추가하거나 제외를 푸세요.",
+        },
+    ),
+    (
+        "agent_not_logged_in",
+        Doc {
+            meaning: "에이전트에 로그인한 계정이 없습니다.",
+            recover: "에이전트에서 먼저 로그인한 뒤 다시 시도하세요.",
+        },
+    ),
+    (
+        "agent_relogin_required",
+        Doc {
+            meaning: "그 계정의 로그인이 없어졌거나 다른 계정의 것으로 바뀌었습니다.",
+            recover: "`otterctl account login --agent <에이전트> <계정>` 으로 다시 로그인하세요.",
+        },
+    ),
+    (
+        "agent_too_soon",
+        Doc {
+            meaning: "조금 전에 조회했거나, 요청이 실패해 잠시 물러나는 중입니다.",
+            recover: "3분쯤 뒤에 다시 시도하세요.",
         },
     ),
     (

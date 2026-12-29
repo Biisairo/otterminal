@@ -1,7 +1,7 @@
 //! 계정 관리와 전환. 같은 프로세스 안의 전환은 `mu` 로, 프로세스 사이는 저장소 파일 락으로
 //! 직렬화한다.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -165,36 +165,12 @@ impl Service {
 
     /// 계정의 별칭·색·문턱값·우선순위·제외를 고친다.
     pub fn update(&self, id: &str, p: &Patch) -> Result<Account, Error> {
-        p.validate()?;
-        let mut out = Account::default();
-        self.store.update(|st| {
-            let i = st.find(id).ok_or(Error::from(Sentinel::NotFound))?;
-            p.apply(&mut st.accounts[i]);
-            out = st.accounts[i].clone();
-            Ok(())
-        })?;
-        Ok(out)
+        self.store.patch(id, p)
     }
 
     /// 계정 순서를 ids 로 바꾼다. 모든 계정을 한 번씩 담아야 한다.
     pub fn reorder(&self, ids: &[String]) -> Result<(), Error> {
-        self.store.update(|st| {
-            let bad = || Error::with_detail(Sentinel::Invalid, "모든 계정을 한 번씩 담아야 합니다");
-            if ids.len() != st.accounts.len() {
-                return Err(bad());
-            }
-            let mut seen = HashSet::new();
-            let mut out = Vec::with_capacity(ids.len());
-            for id in ids {
-                let i = st.find(id).ok_or_else(bad)?;
-                if !seen.insert(id) {
-                    return Err(bad());
-                }
-                out.push(st.accounts[i].clone());
-            }
-            st.accounts = out;
-            Ok(())
-        })
+        self.store.reorder(ids)
     }
 
     /// 계정과 그 백업을 지운다. 활성 저장소는 건드리지 않는다 (FR-CAC-12).

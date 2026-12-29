@@ -321,11 +321,7 @@ impl Server {
                     .map(to_value)
                     .filter_map(|v| Some((v["toolId"].as_str()?.to_owned(), v)))
                     .collect();
-                let limits = self
-                    .agents
-                    .rate_limits
-                    .view(time::OffsetDateTime::now_utc());
-                m.insert(LIMITS_ID.to_owned(), to_value(&limits));
+                m.insert(LIMITS_ID.to_owned(), to_value(&self.limit_entries()));
                 m
             }
             "background" => self

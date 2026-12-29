@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::io;
 use std::path::Path;
 
 use otter_gocompat::json::{self, RawMessage};
@@ -8,12 +9,15 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use crate::codex_home::{HOME_ENV, SQLITE_ENV, has_skill, origin, overlay_env};
+use crate::codex_home::{
+    self, HOME_ENV, SQLITE_ENV, account_env, default_env, has_skill, leave_account, origin,
+    overlay_env,
+};
 use crate::handoff::NO_SKILL_FLAG;
-use crate::launch::{LaunchCtx, LaunchPlan, Version};
+use crate::launch::{LaunchCtx, LaunchPlan, LoginSource, Version};
 use crate::{
-    Adapter, Handoff, PolicyInjection, Report, Signals, bridge_input, claude, codex_record,
-    codex_usage,
+    Accounts, Adapter, Handoff, PolicyInjection, Report, Signals, bridge_input, claude,
+    codex_record, codex_usage,
 };
 
 const ID: &str = "codex";
@@ -79,6 +83,11 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     session_pids: None,
     install_assets: Some(|s| ADAPTER.install_handoff(s)),
     launch_plan: Some(launch_plan),
+    accounts: Some(Accounts {
+        login_file: codex_home::LOGIN,
+        source: LoginSource::Own(codex_home::OWN_LOGIN),
+        asks: asks_account,
+    }),
     prompt_link: true,
     queue: Some(queue_argv),
     handoff: Handoff::Skill,
@@ -149,6 +158,8 @@ fn patched_files(patch: &str) -> String {
 }
 
 const CHAT_COMMANDS: &[&str] = &["resume", "fork"];
+const LOGIN_COMMANDS: &[&str] = &["login", "logout"];
+const INFO_FLAGS: &[&str] = &["-h", "--help", "-V", "--version"];
 const PLAIN_COMMANDS: &[&str] = &[
     "agents",
     "exec",
@@ -204,47 +215,74 @@ const VALUE_FLAGS: &[&str] = &[
     "--ask-for-approval",
 ];
 
-fn opens_chat(c: &LaunchCtx<'_>) -> bool {
-    if c.has_flag(&["-h", "--help", "-V", "--version"]) {
-        return false;
-    }
-    let mut rest = c.args.iter();
+fn first_word(args: &[String]) -> Option<&str> {
+    let mut rest = args.iter().map(String::as_str);
     while let Some(arg) = rest.next() {
         if arg == "--" {
-            return true;
+            return None;
         }
-        if VALUE_FLAGS.contains(&arg.as_str()) {
+        if VALUE_FLAGS.contains(&arg) {
             rest.next();
         } else if !arg.starts_with('-') {
-            return CHAT_COMMANDS.contains(&arg.as_str())
-                || !PLAIN_COMMANDS.contains(&arg.as_str());
+            return Some(arg);
         }
     }
-    true
+    None
 }
 
-fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {
+fn opens_chat(c: &LaunchCtx<'_>) -> bool {
+    !c.has_flag(INFO_FLAGS)
+        && first_word(c.args)
+            .is_none_or(|word| CHAT_COMMANDS.contains(&word) || !PLAIN_COMMANDS.contains(&word))
+}
+
+fn changes_login(c: &LaunchCtx<'_>) -> bool {
+    first_word(c.args).is_some_and(|word| LOGIN_COMMANDS.contains(&word))
+}
+
+fn asks_account(c: &LaunchCtx<'_>) -> bool {
+    !codex_home::chosen_by_user(c) && !c.has_flag(INFO_FLAGS) && !changes_login(c)
+}
+
+fn launch_plan(c: &LaunchCtx<'_>) -> io::Result<LaunchPlan> {
+    if changes_login(c) {
+        return Ok(LaunchPlan {
+            env: default_env(c),
+            ..LaunchPlan::default()
+        });
+    }
+    let account = account_env(c, ID)?;
+    let has_account = account.is_some();
+    let env = account.unwrap_or_else(|| leave_account(c, ID));
+    let plain = |env| LaunchPlan {
+        env,
+        ..LaunchPlan::default()
+    };
     if !opens_chat(c) {
-        return LaunchPlan::default();
+        return Ok(plain(env));
     }
     let Some(otterctl) = c.otterctl() else {
-        return LaunchPlan::default();
+        return Ok(plain(env));
     };
     let Some(version) = (c.version)().filter(|v| *v >= HOOKS_SINCE) else {
         let notify = json!([otterctl, "notify", ID]);
-        return LaunchPlan {
+        return Ok(LaunchPlan {
             args: vec!["-c".to_owned(), format!("notify={notify}")],
-            ..LaunchPlan::default()
-        };
+            env,
+        });
     };
     let mut args = Vec::new();
     if version >= NO_DAEMON_SINCE && !c.has_flag(&["--no-daemon", "--remote", "--cloud"]) {
         args.push("--no-daemon".to_owned());
     }
-    let env = overlay_env(c);
+    let env = if has_account {
+        env
+    } else {
+        overlay_env(c, ID).unwrap_or(env)
+    };
     args.extend(hook_args(&otterctl, has_skill(c, &env)));
     args.extend(mcp_args(c, &otterctl, &env));
-    LaunchPlan { args, env }
+    Ok(LaunchPlan { args, env })
 }
 
 fn mcp_args(c: &LaunchCtx<'_>, otterctl: &str, tab_env: &[(String, String)]) -> Vec<String> {

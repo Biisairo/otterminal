@@ -150,6 +150,22 @@ async fn settings_put_publishes_once_per_change() {
     );
 }
 
+#[tokio::test]
+async fn agent_accounts_are_pushed_when_they_change() {
+    let e = env().await;
+    let mut c = dial(e.port).await;
+    let before = sub_full(&mut c, "agent.accounts").await;
+    assert_eq!(before["pi"]["accounts"], json!([]));
+    let head = [("Content-Type", "application/json")];
+    let path = "/api/agent-accounts/add?agent=pi";
+    let r = call(&e.srv, "POST", path, &head, r#"{"alias":"work"}"#, LOCAL).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let v = next_of(&mut c, "agent.accounts", WAIT)
+        .await
+        .expect("full 이 없다");
+    assert_eq!(v["data"]["pi"]["accounts"][0]["alias"], "work", "{v}");
+}
+
 /// TC-CH2B-2: 워크스페이스 저장은 rev 가 오른 full 을 낸다.
 #[tokio::test]
 async fn workspace_put_publishes_new_rev() {

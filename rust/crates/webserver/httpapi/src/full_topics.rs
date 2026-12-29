@@ -25,6 +25,7 @@ const FULL_TOPICS: &[(&str, &str)] = &[
     ("chat", "/api/chat"),
     ("update", "/api/update"),
     ("claude.accounts", "/api/claude-accounts"),
+    ("agent.accounts", "/api/agent-accounts"),
     ("focus", "/api/focus"),
     ("telegram", "/api/telegram"),
 ];
@@ -164,6 +165,7 @@ impl Server {
             "chat" => self.api_chat_get(&mut r).await,
             "update" => self.api_update_get(&mut r).await,
             "claude.accounts" => self.api_claude_accounts_list(&mut r).await,
+            "agent.accounts" => self.api_agent_accounts_list(&mut r).await,
             "focus" => self.api_focus_get(&mut r).await,
             "telegram" => self.api_telegram_get(&mut r).await,
             _ => return None,

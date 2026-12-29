@@ -1,0 +1,31 @@
+[package]
+name = "otter-webserver-domain-agentacct"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = { workspace = true }
+futures-util = { workspace = true }
+hex = { workspace = true }
+otter-gocompat = { path = "../../../gocompat" }
+otter-shared-otterenv = { path = "../../../shared/otterenv" }
+otter-shared-otterlog = { path = "../../../shared/otterlog" }
+otter-shared-platform = { path = "../../../shared/platform" }
+otter-webserver-domain-claudeacct = { path = "../claudeacct" }
+regex = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+time = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

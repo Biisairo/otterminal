@@ -1112,6 +1112,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "terminal|button.mtab.ui-tab[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "terminal|div.modal-body.ui-scroll": {
   "display": "block",
   "overflowX": "hidden",
@@ -3976,6 +3985,15 @@
  },
  "git:changes|button.mtab.ui-tab": {
   "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:changes|button.mtab.ui-tab[hidden]": {
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
@@ -6982,6 +7000,15 @@
  },
  "git:diff|button.mtab.ui-tab": {
   "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:diff|button.mtab.ui-tab[hidden]": {
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
@@ -10169,6 +10196,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:history|button.mtab.ui-tab[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:history|div.modal-body.ui-scroll": {
   "display": "block",
   "overflowX": "hidden",
@@ -13325,6 +13361,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:branches|button.mtab.ui-tab[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:branches|div.modal-body.ui-scroll": {
   "display": "block",
   "overflowX": "hidden",
@@ -16238,6 +16283,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:stash|button.mtab.ui-tab[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:stash|div.modal-body.ui-scroll": {
   "display": "block",
   "overflowX": "hidden",
@@ -19093,6 +19147,15 @@
  },
  "git:console|button.mtab.ui-tab": {
   "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "git:console|button.mtab.ui-tab[hidden]": {
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",
@@ -22037,6 +22100,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:worktrees|button.mtab.ui-tab[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:worktrees|div.modal-body.ui-scroll": {
   "display": "block",
   "overflowX": "hidden",
@@ -24908,6 +24980,15 @@
   "flexDirection": "row",
   "minHeight": "0px"
  },
+ "git:submodules|button.mtab.ui-tab[hidden]": {
+  "display": "none",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
  "git:submodules|div.modal-body.ui-scroll": {
   "display": "block",
   "overflowX": "hidden",
@@ -26923,6 +27004,15 @@
  },
  "editor|button.mtab.ui-tab": {
   "display": "flex",
+  "overflowX": "visible",
+  "overflowY": "visible",
+  "position": "relative",
+  "inset": "auto auto auto auto",
+  "flexDirection": "row",
+  "minHeight": "0px"
+ },
+ "editor|button.mtab.ui-tab[hidden]": {
+  "display": "none",
   "overflowX": "visible",
   "overflowY": "visible",
   "position": "relative",

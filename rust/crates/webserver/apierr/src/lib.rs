@@ -379,7 +379,7 @@ pub fn code_for_status(status: u16) -> &'static str {
     }
 }
 
-/// 이 서버가 낼 수 있는 코드 전부 (git → core → edge → chat → telegram → claude → bind 순).
+/// 이 서버가 낼 수 있는 코드 전부 (git → core → edge → chat → telegram → claude → agent-accounts → bind 순).
 pub fn all_codes() -> Vec<&'static str> {
     let mut out = Vec::new();
     out.extend_from_slice(GIT_CODES);
@@ -388,6 +388,7 @@ pub fn all_codes() -> Vec<&'static str> {
     out.extend_from_slice(CHAT_CODES);
     out.extend_from_slice(TELEGRAM_CODES);
     out.extend_from_slice(CLAUDE_CODES);
+    out.extend_from_slice(AGENT_ACCOUNT_CODES);
     out.extend_from_slice(BIND_CODES);
     out
 }
