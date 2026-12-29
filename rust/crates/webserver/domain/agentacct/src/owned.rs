@@ -11,7 +11,7 @@ use otter_shared_otterlog::infof;
 use otter_webserver_domain_claudeacct::{Account, AliveFn, Error, Sentinel, State, pick_color};
 use regex::Regex;
 
-use crate::files::{link, lock_login, lock_origin, resolved, unlink};
+use crate::files::{LinkFile, link, lock_login, lock_origin, make_private, resolved, unlink};
 use crate::identity::{Identity, Refusal, read};
 use crate::running::Running;
 use crate::{DIR_MODE, FILE_MODE, Logins};
@@ -36,6 +36,7 @@ pub(crate) struct Owned {
     pub outside_file: fn(&Path) -> bool,
     pub running: Running,
     pub lock_wait: Duration,
+    pub link_file: LinkFile,
 }
 
 impl Owned {
@@ -46,11 +47,19 @@ impl Owned {
             outside_file: shape.outside_file,
             running: Running::open(dir, shape.alive),
             lock_wait: LOCK_WAIT,
+            link_file: |from, to| fs::hard_link(from, to),
         }
     }
 }
 
-fn holder<'a>(st: &'a State, who: &Identity) -> Option<&'a Account> {
+pub(crate) fn keychain() -> Error {
+    Error::tagged(
+        Sentinel::LoginUnsupported,
+        "로그인을 키체인에 두는 설정이라 여러 계정에 쓸 수 없습니다. 로그인을 파일에 두도록 설정하고 다시 로그인하세요".to_owned(),
+    )
+}
+
+pub(crate) fn holder<'a>(st: &'a State, who: &Identity) -> Option<&'a Account> {
     st.accounts.iter().find(|a| who.owns(a))
 }
 
@@ -63,7 +72,15 @@ impl Logins {
         self
     }
 
-    fn owned(&self) -> Result<&Owned, Error> {
+    #[cfg(test)]
+    pub(crate) fn with_link_file(mut self, link_file: LinkFile) -> Self {
+        if let Some(o) = &mut self.owned {
+            o.link_file = link_file;
+        }
+        self
+    }
+
+    pub(crate) fn owned(&self) -> Result<&Owned, Error> {
         self.owned.as_ref().ok_or_else(|| {
             Error::with_detail(Sentinel::Invalid, "로그인을 등록하지 않는 에이전트입니다")
         })
@@ -72,18 +89,22 @@ impl Logins {
     pub fn add_current(&self) -> Result<(Account, bool), Error> {
         let o = self.owned()?;
         if (o.outside_file)(&o.origin) {
-            return Err(Error::tagged(
-                Sentinel::LoginUnsupported,
-                "로그인을 키체인에 두는 설정이라 등록할 수 없습니다. 로그인을 파일에 두도록 설정하고 다시 로그인하세요".to_owned(),
-            ));
+            return Err(keychain());
         }
         let who = read(&o.login)?;
         let _lock = self.store.lock()?;
         let mut st = self.store.load()?;
         let (id, created) = self.enroll(&mut st, &who);
         self.settle(o, &mut st)?;
+        let account = found(&st, &id)?;
+        if !self.signed_in(&account) {
+            return Err(Error::tagged(
+                Sentinel::LoginUnsupported,
+                "이 폴더에 심볼릭 링크를 만들 수 없어 등록할 수 없습니다".to_owned(),
+            ));
+        }
         self.save(&st)?;
-        found(&st, &id).map(|a| (a, created))
+        Ok((account, created))
     }
 
     pub fn add_login(&self, name: &str, want: Option<&str>) -> Result<(Account, bool), Error> {
@@ -131,6 +152,9 @@ impl Logins {
     }
 
     pub fn sweep(&self) -> Result<(), Error> {
+        let Some(o) = &self.owned else {
+            return Ok(());
+        };
         let entries = match fs::read_dir(&self.dir) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
             entries => entries?,
@@ -141,7 +165,13 @@ impl Logins {
                 fs::remove_dir_all(entry.path())?;
             }
         }
-        Ok(())
+        if self.store.load()?.accounts.is_empty() {
+            return Ok(());
+        }
+        let lock = self.store.lock()?;
+        self.drop_staged(&o.login)?;
+        drop(lock);
+        self.state().map(|_| ())
     }
 
     pub(crate) fn signed_in(&self, a: &Account) -> bool {
@@ -163,7 +193,7 @@ impl Logins {
         Ok(st)
     }
 
-    fn settle(&self, o: &Owned, st: &mut State) -> Result<(), Error> {
+    pub(crate) fn settle(&self, o: &Owned, st: &mut State) -> Result<(), Error> {
         let who = match read(&o.login) {
             Ok(who) => Some(who),
             Err(Refusal::Unreadable) => return Ok(()),
@@ -189,7 +219,7 @@ impl Logins {
         Ok(())
     }
 
-    fn enroll(&self, st: &mut State, who: &Identity) -> (String, bool) {
+    pub(crate) fn enroll(&self, st: &mut State, who: &Identity) -> (String, bool) {
         let at = st.accounts.iter().position(|a| who.owns(a));
         let created = at.is_none();
         let at = at.unwrap_or_else(|| {
@@ -224,11 +254,11 @@ impl Logins {
         Ok(fs::rename(made, &to)?)
     }
 
-    fn make_dir(&self, id: &str) -> io::Result<()> {
+    pub(crate) fn make_dir(&self, id: &str) -> io::Result<()> {
         oserr::mkdir_all(&self.dir.join(id).to_string_lossy(), DIR_MODE)
     }
 
-    fn save(&self, st: &State) -> Result<(), Error> {
+    pub(crate) fn save(&self, st: &State) -> Result<(), Error> {
         self.store.update_locked(|cur| {
             cur.clone_from(st);
             Ok(())
@@ -236,27 +266,19 @@ impl Logins {
     }
 }
 
-fn found(st: &State, id: &str) -> Result<Account, Error> {
+pub(crate) fn found(st: &State, id: &str) -> Result<Account, Error> {
     st.find(id)
         .map(|i| st.accounts[i].clone())
         .ok_or_else(|| Sentinel::NotFound.into())
 }
 
-fn busy(e: io::Error) -> Error {
+pub(crate) fn busy(e: io::Error) -> Error {
     if e.kind() == io::ErrorKind::TimedOut {
-        Error::new("다른 프로그램이 로그인 파일을 쓰는 중입니다. 잠시 뒤 다시 시도하세요")
+        Error::tagged(
+            Sentinel::ClaudeLockTimeout,
+            "다른 프로그램이 로그인 파일을 쓰는 중입니다. 잠시 뒤 다시 시도하세요".to_owned(),
+        )
     } else {
         e.into()
     }
-}
-
-#[cfg(unix)]
-fn make_private(path: &Path) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(FILE_MODE))
-}
-
-#[cfg(not(unix))]
-fn make_private(_path: &Path) -> io::Result<()> {
-    Ok(())
 }

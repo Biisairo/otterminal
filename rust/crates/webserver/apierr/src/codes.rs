@@ -155,6 +155,7 @@ pub const CODE_AGENT_ACCOUNTS_UNAVAILABLE: &str = "agent_accounts_unavailable";
 pub const CODE_AGENT_ACCOUNT_INVALID: &str = "agent_account_invalid";
 pub const CODE_AGENT_ACCOUNT_NOT_FOUND: &str = "agent_account_not_found";
 pub const CODE_AGENT_ACCOUNT_MISMATCH: &str = "agent_account_mismatch";
+pub const CODE_AGENT_LOGIN_BUSY: &str = "agent_login_busy";
 pub const CODE_AGENT_LOGIN_UNSUPPORTED: &str = "agent_login_unsupported";
 pub const CODE_AGENT_NOT_LOGGED_IN: &str = "agent_not_logged_in";
 pub const CODE_AGENT_RELOGIN_REQUIRED: &str = "agent_relogin_required";
@@ -364,6 +365,7 @@ pub(crate) const AGENT_ACCOUNT_CODES: &[&str] = &[
     CODE_AGENT_ACCOUNT_INVALID,
     CODE_AGENT_ACCOUNT_NOT_FOUND,
     CODE_AGENT_ACCOUNT_MISMATCH,
+    CODE_AGENT_LOGIN_BUSY,
     CODE_AGENT_LOGIN_UNSUPPORTED,
     CODE_AGENT_NOT_LOGGED_IN,
     CODE_AGENT_RELOGIN_REQUIRED,
@@ -432,6 +434,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "이 서버에는 에이전트 계정 기능이 서지 않았습니다 — 데이터 폴더 없이 떴습니다.",
             recover: "otterminal 을 데이터 폴더($OTTERMINAL_HOME)와 함께 다시 띄우세요.",
+        },
+    ),
+    (
+        "agent_login_busy",
+        Doc {
+            meaning: "에이전트가 로그인 파일을 쓰는 중이라 바꾸지 못했습니다. 로그인은 그대로입니다.",
+            recover: "잠시 뒤 다시 시도하세요.",
         },
     ),
     (

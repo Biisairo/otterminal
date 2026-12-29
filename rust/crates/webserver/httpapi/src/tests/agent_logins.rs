@@ -254,3 +254,58 @@ async fn leftover_login_folders_go_away_when_the_server_starts() {
     assert!(!d.dir().join(".login-old").exists());
     assert!(d.dir().join(b).join("auth.json").is_file());
 }
+
+#[tokio::test]
+async fn switching_changes_the_active_account() {
+    let d = desk();
+    let (a, b) = d.two().await;
+    let v = d.ok("POST", "/switch", json!({"id": b})).await;
+    assert_eq!((&v["from"], &v["to"]), (&json!(a), &json!(b)));
+    assert!(v.get("noop").is_none());
+    assert_eq!(d.list().await["activeId"], json!(b));
+    let v = d.ok("POST", "/launch", d.at("t1")).await;
+    assert_eq!(v["accountId"], json!(b));
+    let v = d.ok("POST", "/switch", json!({"id": b})).await;
+    assert_eq!(v["noop"], true);
+}
+
+#[tokio::test]
+async fn a_switch_that_cannot_be_done_is_told_apart() {
+    let d = desk();
+    let (_, b) = d.two().await;
+    let switch = |id: &str| d.refused("POST", "/switch", json!({"id": id}));
+    assert_eq!(
+        switch("nope").await,
+        (404, "agent_account_not_found".to_owned())
+    );
+    d.sign_in(r#"{"OPENAI_API_KEY":"SECRET"}"#);
+    assert_eq!(switch(&b).await, conflict("agent_login_unsupported"));
+    d.sign_in(&login("ann"));
+    fs::write(d.dir().join(&b).join("auth.json"), login("carol")).unwrap();
+    assert_eq!(switch(&b).await, conflict("agent_relogin_required"));
+    let r = call(
+        &d.srv,
+        "POST",
+        "/api/agent-accounts/switch?agent=pi",
+        &[("Content-Type", "application/json")],
+        r#"{"id":"x"}"#,
+        LOCAL,
+    )
+    .await;
+    assert_eq!(
+        (r.status, r.header("X-Error-Code")),
+        (400, "agent_account_invalid".to_owned())
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_login_being_written_is_told_as_busy() {
+    let d = desk();
+    let (_, b) = d.two().await;
+    let lock = fs::File::create(d.origin().join("auth.json.lock")).unwrap();
+    lock.lock().unwrap();
+    assert_eq!(
+        d.refused("POST", "/switch", json!({"id": b})).await,
+        conflict("agent_login_busy")
+    );
+}

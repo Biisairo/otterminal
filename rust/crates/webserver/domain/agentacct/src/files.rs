@@ -9,14 +9,49 @@ const LOCK_EXTENSION: &str = "json.lock";
 const ORIGIN_LOCK: &str = "auth.lock";
 const STAGED_EXTENSION: &str = "json.otterminal";
 
+pub(crate) type LinkFile = fn(&Path, &Path) -> io::Result<()>;
+
+pub(crate) fn staged(at: &Path) -> PathBuf {
+    at.with_extension(STAGED_EXTENSION)
+}
+
 pub(crate) fn link(target: &Path, at: &Path) -> io::Result<()> {
     if fs::read_link(at).is_ok_and(|to| to == target) {
         return Ok(());
     }
-    let staged = at.with_extension(STAGED_EXTENSION);
+    stage_link(target, at)?;
+    link_staged(at)
+}
+
+pub(crate) fn stage_link(target: &Path, at: &Path) -> io::Result<()> {
+    let staged = staged(at);
     unlink(&staged)?;
-    symlink(target, &staged)?;
+    symlink(target, &staged)
+}
+
+pub(crate) fn link_staged(at: &Path) -> io::Result<()> {
+    fs::rename(staged(at), at)
+}
+
+pub(crate) fn stand_in(from: &Path, at: &Path, link_file: LinkFile) -> io::Result<()> {
+    let staged = staged(at);
+    unlink(&staged)?;
+    if link_file(from, &staged).is_err() {
+        otter_shared_platform::write_file_atomic(&staged, &fs::read(from)?, crate::FILE_MODE)?;
+    }
+    make_private(&staged)?;
     fs::rename(&staged, at)
+}
+
+#[cfg(unix)]
+pub(crate) fn make_private(path: &Path) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(crate::FILE_MODE))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn make_private(_path: &Path) -> io::Result<()> {
+    Ok(())
 }
 
 pub(crate) fn unlink(at: &Path) -> io::Result<()> {

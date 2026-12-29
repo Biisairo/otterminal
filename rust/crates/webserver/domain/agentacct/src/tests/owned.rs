@@ -12,14 +12,14 @@ use time::OffsetDateTime;
 
 use crate::{LoginKind, LoginShape, Logins, OwnedShape, SOURCE_ACTIVE};
 
-struct Desk {
+pub(super) struct Desk {
     _root: tempfile::TempDir,
-    base: PathBuf,
-    alive: Arc<Mutex<HashSet<i32>>>,
-    logins: Logins,
+    pub(super) base: PathBuf,
+    pub(super) alive: Arc<Mutex<HashSet<i32>>>,
+    pub(super) logins: Logins,
 }
 
-fn open(base: &Path, alive: &Arc<Mutex<HashSet<i32>>>) -> Logins {
+pub(super) fn open(base: &Path, alive: &Arc<Mutex<HashSet<i32>>>) -> Logins {
     let next = AtomicU64::new(1);
     let alive = alive.clone();
     Logins::open(
@@ -37,7 +37,7 @@ fn open(base: &Path, alive: &Arc<Mutex<HashSet<i32>>>) -> Logins {
     )
 }
 
-fn desk() -> Desk {
+pub(super) fn desk() -> Desk {
     let root = tempfile::tempdir().unwrap();
     let base = root.path().canonicalize().unwrap();
     fs::create_dir(base.join("home")).unwrap();
@@ -56,7 +56,7 @@ fn token(claims: &Value) -> String {
     format!("{}.{}.sig", part(&json!({"alg": "none"})), part(claims))
 }
 
-fn login(user: &str, space: &str, refresh: &str) -> Value {
+pub(super) fn login(user: &str, space: &str, refresh: &str) -> Value {
     let id = token(&json!({
         "email": format!("{user}@example.com"),
         "https://api.openai.com/auth": {
@@ -78,17 +78,17 @@ fn login(user: &str, space: &str, refresh: &str) -> Value {
     })
 }
 
-fn refresh_of(path: &Path) -> String {
+pub(super) fn refresh_of(path: &Path) -> String {
     let v: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
     v["tokens"]["refresh_token"].as_str().unwrap().to_owned()
 }
 
 impl Desk {
-    fn default_login(&self) -> PathBuf {
+    pub(super) fn default_login(&self) -> PathBuf {
         self.base.join("home/auth.json")
     }
 
-    fn sign_in(&self, v: &Value) {
+    pub(super) fn sign_in(&self, v: &Value) {
         fs::write(self.default_login(), v.to_string()).unwrap();
     }
 
@@ -99,19 +99,19 @@ impl Desk {
         name.to_owned()
     }
 
-    fn cwd(&self) -> String {
+    pub(super) fn cwd(&self) -> String {
         self.base.to_string_lossy().into_owned()
     }
 
-    fn is_link(&self, id: &str) -> bool {
+    pub(super) fn is_link(&self, id: &str) -> bool {
         fs::read_link(self.logins.login_path(id)).is_ok_and(|to| to == self.default_login())
     }
 
-    fn is_file(&self, id: &str) -> bool {
+    pub(super) fn is_file(&self, id: &str) -> bool {
         fs::symlink_metadata(self.logins.login_path(id)).is_ok_and(|m| m.is_file())
     }
 
-    fn two(&self) -> (String, String) {
+    pub(super) fn two(&self) -> (String, String) {
         self.sign_in(&login("ann", "s1", "r-ann"));
         let (a, _) = self.logins.add_current().unwrap();
         let name = self.fresh(".login-1", &login("bob", "s1", "r-bob"));

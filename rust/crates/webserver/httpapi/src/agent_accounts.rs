@@ -117,6 +117,8 @@ fn fail(err: &ca::Error) -> Response {
         (StatusCode::CONFLICT, apierr::CODE_AGENT_LOGIN_UNSUPPORTED)
     } else if err.is(S::AccountMismatch) {
         (StatusCode::CONFLICT, apierr::CODE_AGENT_ACCOUNT_MISMATCH)
+    } else if err.is(S::ClaudeLockTimeout) {
+        (StatusCode::CONFLICT, apierr::CODE_AGENT_LOGIN_BUSY)
     } else if err.is(S::ReloginRequired) {
         (StatusCode::CONFLICT, apierr::CODE_AGENT_RELOGIN_REQUIRED)
     } else {
@@ -261,6 +263,14 @@ impl Server {
         tri!(blocking(logins, move |l| l.remove(&req.id)).await);
         self.agent_accounts_changed();
         ok_json(&OK)
+    }
+
+    pub(crate) async fn api_agent_accounts_switch(&self, r: &mut Req) -> Response {
+        let logins = tri!(self.logins_for(r));
+        let req: IdReq = tri!(read_json_body(r).await);
+        let result = tri!(blocking(logins, move |l| l.switch(&req.id)).await);
+        self.agent_accounts_changed();
+        ok_json(&result)
     }
 
     pub(crate) async fn api_agent_accounts_order(&self, r: &mut Req) -> Response {
