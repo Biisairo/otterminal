@@ -1,5 +1,7 @@
 # 착수 문서 — 텔레그램에서 에이전트를 열고 닫는다 (에이전트 홈 `holt`), 검증부터
 
+> 끝난 문서다. v2.1.5 로 릴리즈하고 이 PC 에 설치했으며 `~/.otterminal/holt` 도 허용했다(2026-12-29). 다음 일은 [`AGENT_REVIEW_ANSWER_HANDOFF.md`](./AGENT_REVIEW_ANSWER_HANDOFF.md) 에 있다.
+
 - 씀: 2026-12-29, 구현을 커밋한 뒤
 - 읽는 사람: 이 일을 잇는 다음 세션
 
