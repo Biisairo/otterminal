@@ -1,6 +1,6 @@
 # 착수 문서 — codex · pi 의 여러 계정
 
-- 씀: 2026-12-29. 여섯 번째 세션이 구현 ③(codex 를 서버와 실행에 잇기)과 ④(전환과 복구)를 끝내고 넘긴다
+- 씀: 2026-12-29. 일곱 번째 세션이 구현 ⑤(codex 의 한도·갱신·자동 전환)를 끝내고 넘긴다
 - 읽는 사람: 이 일을 잇는 다음 세션
 
 ## 착수 블록
@@ -9,12 +9,12 @@
 
 > 실제 해당 기능을 하고있는 다른 프로젝트트 및 우리 프로젝트 양쪽을 전부 참고해서 만들도록해. 조서 더 한뒤 스팩 보강하여 시작
 
-조사와 스펙 보강은 끝났고 구현하는 중이다. **다시 조사하지 말고 구현을 잇는다.** ⑤의 설계는 2절에 적었다. 읽고 확인한 것과 아직 읽지 않은 것을 나누어 두었다.
+조사와 스펙 보강은 끝났고 구현하는 중이다. **다시 조사하지 말고 구현을 잇는다.** 서버 쪽은 모두 끝났다. 남은 것은 화면과 명령(⑥), 격리 실행(⑦)이다. 2절에 코드의 위치와 놓치기 쉬운 것을 적었다.
 
 1. 읽는다: 이 문서 전부 → `AGENT_ACCOUNTS_SRS.md` 전부 → `AGENT_ACCOUNTS_RESEARCH_2026-12-29.md` 3절·4절·5절 → `AGENT_REVIEW_ANSWER_HANDOFF.md` 5절·6절(규약과 격리 실행) → `AGENT_PARITY_HANDOFF.md` 6절·8절. `CLAUDE_ACCOUNTS_SRS.md` 는 FR-CAC 번호가 나올 때 그 항목만 찾아 읽는다(전체는 길다).
 2. 상태를 확인한다: worktree `/Users/dykim/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-review-answer`, `git status`, `otterctl todo list`.
 3. `chat_direct` 로 사용자와 개인채팅을 열어 이어받았다고 짧게 알린다. 참가자 id 는 `AGENT_REVIEW_ANSWER_HANDOFF.md` 5절에 있다. 앞 세션의 방은 읽을 수 없다.
-4. 2절의 ⑤부터 차례로 한다. 묶음마다 실패하는 시험 → 구현 → 커밋이다. 스펙은 승인되었으므로 묶음마다 확인을 받지 않는다.
+4. 2절의 ⑥부터 차례로 한다. 묶음마다 실패하는 시험 → 구현 → 커밋이다. 스펙은 승인되었으므로 묶음마다 확인을 받지 않는다.
 5. 정한 범위(4절)를 바꾸거나 위험이 커지는 것이 나오면 멈추고 채팅으로 묻는다.
 6. 병합·push·릴리즈·운영 앱 교체, 진짜 계정을 쓰는 확인(V-MAC-9)은 하기 전에 사용자에게 묻는다.
 
@@ -28,8 +28,9 @@
 | `a7c0b628e` | ③의 앞부분. codex 계정의 저장과 등록을 맡는 도메인 |
 | `7857b9afe` | ③의 나머지. 어댑터, 서버, shim, `otterctl account login --agent codex [계정]` |
 | `7c494dcca` | ④ 활성 계정 바꾸기와 도중에 끊긴 전환의 정리. `/api/agent-accounts/switch` |
+| `84845b1e0` | ⑤ 한도 조회, 쉬는 계정의 갱신, 전략 전환과 자동 전환의 서버 쪽. `refresh`·`history`·`autoswitch` 경로 |
 
-바뀐 crate 의 시험, clippy, 게이트, Windows 대상의 검사를 통과했다. 진짜 pi 와 codex 로는 돌려 보지 않았다. e2e 와 전체 workspace 의 시험도 돌리지 않았다. push 하지 않았다.
+바뀐 crate 의 시험, clippy, 게이트, Windows 대상의 검사를 통과했다. 진짜 pi 와 codex 로는 돌려 보지 않았다. ⑤에서는 agentacct 72건, claudeacct 207건, httpapi 1,069건이 통과했다. e2e 와 전체 workspace 의 시험도 돌리지 않았다. push 하지 않았다.
 
 ### 1.1 ①이 만든 것
 
@@ -39,7 +40,7 @@
 - `Engine<B: AccountSource = Service>`, `Auto<B = Service>`. 다른 구현으로 만들 때는 `Engine::with_source(svc, api, now)` 를 쓴다. `Engine::new` 와 제한 초기화(`claim` 등)는 claude 전용이다.
 - `MappingStore { dir, store }`: 폴더·탭 지정. `resolve` 의 `config_dir` 은 비어 있고 부르는 쪽이 채운다.
 - `Store::patch`·`Store::reorder`, 공개한 `Store::update_locked`.
-- **아직 가르지 않은 것**: `Alert::text`·`text_en` 의 글에 "Claude" 가 박혀 있다. codex 의 알림은 이름을 바꿀 자리가 필요하다(claude 의 글은 그대로). `Sentinel` 의 문구 일부와 API 오류 코드(`claude_*`)도 claude 의 것이다.
+- **아직 가르지 않은 것**: `Sentinel` 의 문구 일부와 API 오류 코드(`claude_*`)도 claude 의 것이다.
 
 ### 1.2 ②가 만든 것
 
@@ -78,38 +79,34 @@
 - 링크를 만들 수 없는 PC 에서는 `add_current` 가 거절한다.
 - 시험은 `tests/switch.rs` 다. 전환을 단계마다 끊고 다시 시작하는 시험(V-MAC-3)이 들어 있다.
 
+### 1.6 ⑤가 만든 것
+
+모두 `agentacct/src` 에 있다. 시험은 `tests/limits.rs`·`client.rs`·`meter.rs` 다.
+
+- `meter.rs` 의 `Meter`: `AccountSource` 의 codex 구현이다. `finish()` 는 진행 중인 갱신을 기다리고 새 갱신을 막는다.
+- `client.rs`: `trait LoginApi`(`limits`, `renew`)와 진짜 `Client`. `login.rs` 의 `Login` 은 로그인 문서 전체다. 토큰이 나가지 않게 `Debug` 를 두지 않았다.
+- `renew.rs`: 갱신과 저장이다. 활성이거나 도는 계정은 갱신하지 않고 파일만 다시 읽는다. `turns.rs` 는 계정마다의 차례다. 갱신, `launch`(2초), `switch`(5초)가 저장소의 락보다 먼저 잡는다. 이 차례를 바꾸면 서로 기다리다 멈춘다.
+- `limits.rs`: 5시간은 `five_hour`, 주간은 `seven_day`, 나머지는 `scoped` 다. 계정 전체의 창은 이름이 `30d`·`3h` 이고, 모델별 창은 `<이름> 5h` 다. `claudeacct/src/usage.rs` 의 `is_span` 이 앞의 것을 언제나 판단에 넣는다.
+- 서버: `agent_accounts.rs` 의 `Desk { logins, limits }`. pi 는 `limits` 가 없어 한도와 전환 경로가 400 이다. `start_agent_accounts` 와 `finish_agent_accounts` 는 `serve/mod.rs` 가 부른다. 목록에 `autoswitch: {enabled, status}` 가 더해졌다(codex 만).
+- 시험에서 API 주소는 `Config.agent_api` 다. 비우면 진짜 서버이므로 계정을 등록하는 시험은 꼭 준다.
+- FR-MAC-44: 서버의 `limit_entries` 가 등록한 계정이 있는 에이전트를 뺀다. 화면에서 따로 거르지 않아도 된다.
+- 알림의 본문에 `agent`(codex)가 있다. 텔레그램 글은 그 이름을 쓴다. **화면의 글은 아직 claude 의 것이다**(2절).
+
 ## 2. 남은 일과 순서
 
-Todo 에도 같은 번호로 있다. ①~④는 끝났다.
+Todo 에도 같은 번호로 있다. ①~⑤는 끝났다.
 
-**⑤ codex 한도·갱신·자동 전환** (FR-MAC-40~45·63)
+**⑥ 화면·`otterctl`·문서** (FR-MAC-26·40·62·80~84, NFR-MAC-6). 고칠 문서는 스펙 9절에 있다. 아직 화면의 코드는 읽지 않았고 위치만 찾았다.
 
-읽고 확인한 것이다.
+- 화면의 본보기(claude): `web/js/core` 의 `claude-accounts-controller.js`(목록), `-view.js`(작업 패널 아래의 한도), `-acts.js`(전환과 알림), `claude-maps.js`(탭·폴더 지정과 색), `settings-claude.js`·`settings-claude-rows.js`(설정). 문구는 `web/js/i18n/cacct.ko.js`·`cacct.en.js` 다. 시험은 `web/js/test/claude-accounts-*.test.mjs` 와 `e2e/claude-accounts.spec.ts` 다.
+- 토픽의 등록부는 `web/js/core/state-registry.js` 다. `claude.accounts` 옆에 `agent.accounts` 를 더한다.
+- **먼저 고칠 것**: `alert` 토픽은 `claude._onClaudeAccountAlert` 하나로 간다. 지금은 codex 의 알림도 claude 의 글로 뜬다. `agent` 를 보고 이름을 바꾼다.
+- 자동 전환을 켤 때 계정 정지 위험을 보인다(스펙 6절). 전환할 때는 밖에서 띄운 codex 를 다시 띄워야 한다고 알린다(FR-MAC-62). 지정 메뉴에는 다음 실행부터 적용된다고 적는다(FR-MAC-26).
+- `otterctl account` 는 `rust/crates/helper/runtimebin/src/otterctl/account.rs` 다. 하위 명령은 `account_sub` 의 표에 있고 `login` 만 `--agent` 를 받는다. `load_accounts_at` 과 `login.rs` 의 `agent_path` 를 쓰면 된다. `reset` 은 claude 에만 있고, pi 에는 등록·지정만 있다. 주지 않으면 출력이 지금과 같아야 한다(NFR-MAC-3).
+- `docs/external/getting-started.md` 의 `agent-accounts/` 설명은 pi 만 말한다. codex 를 더한다.
+- `CHANGELOG` 의 `[Unreleased]` 에는 아직 아무것도 적지 않았다. 부팅 JS 는 ko 1,145,033 B 였고 상한은 1,151,500 B 다. 새 화면은 지연 묶음에 둔다.
 
-- `claudeacct/src/engine.rs` 의 `Engine::fetch` 는 `prepare` → `find` → 만료면 `refresh` → `usage` → 401 이면 `refresh(force)` → `usage` → `parse` 의 차례다. `refresh` 가 `ReloginRequired` 를 내면 지문을 적고 멈추며, 로그인이 바뀌어 지문이 달라지면 풀린다. 다른 오류이면 `token_expired` 로 물러나고 앞의 값(`last_good`)은 남는다. 그래서 FR-MAC-42 는 `refresh` 가 도는 계정과 활성 계정에 `ReloginRequired` 가 아닌 오류를 내면 채워진다.
-- `tick` 은 `store().load()` 뒤에 `sync_active` 를 부른다. codex 에서는 `Logins::state()` 로 구현하면 된다.
-- `httpapi/src/claude_accounts.rs` 의 `init_claude_accounts` 와 `start_claude_accounts` 가 엔진과 자동 전환을 잇는 본보기다. `line_for`·`models` 는 `OnceLock<Weak<Auto>>` 로 나중에 잇는다. `auto.procs` 는 `cswap` 을 찾는 일이라 codex 에는 주지 않는다. `put` 이 `None` 을 받아들이는지는 보지 않았다.
-- `claudeacct::Usage` 는 `five_hour`, `seven_day`, `scoped`(이름, 사용률, 초기화 시각), `spend` 다.
-
-설계다.
-
-1. `AccountSource` 를 codex 용으로 구현한다. `agentacct` 에 두고 `Logins` 를 쥔다. `Cred` 는 로그인 문서 전체(모르는 필드도 남긴다)와 거기서 읽은 토큰이다. `Api` 는 한도 조회와 갱신 두 함수의 trait 이고, 시험은 가짜로 바꾼다.
-2. 응답을 claude 의 `Usage` 로 옮긴다: 18,000초 → `five_hour`, 604,800초 → `seven_day`, 그 밖과 `additional_rate_limits` → `scoped`. 그러면 순위와 화면용 셈을 그대로 쓴다. 창이 하나도 없으면 "모름" 이다(FR-MAC-45).
-3. `skips_as_candidate` 는 false 로 둔다. 전환해도 앞 계정의 codex 가 탭에 남아 있어, 도는 계정을 빼면 되돌아갈 수 없다.
-4. 갱신은 부르는 쪽이 준 `live` 만 믿지 말고 안에서 활성인지와 `is_running` 을 다시 본다. 자동 전환이 후보의 토큰을 미리 갱신할 때 `live=false` 로 부르는데(`auto.rs` 의 `eng.refresh(acc, false, true)`), 그 후보가 도는 계정일 수 있다. 도는 계정이 401 을 받으면 파일을 다시 읽어 codex 가 이미 갱신했는지 본다.
-5. 갱신한 토큰은 요청이 취소되어도 끝까지 저장한다(FR-MAC-43). 갱신과 저장을 따로 띄운 task 에서 하고, 저장이 실패하면 60초 동안 거듭한다. 저장 직전에 파일의 토큰이 갱신에 쓴 것과 다르면 덮지 않는다. 서버는 끝나기 전에 그 task 를 기다린다.
-6. 계정마다 갱신 잠금을 하나 둔다. `launch` 와 `switch` 는 갱신 중인 계정이면 그것을 기다린다(FR-MAC-43a). shim 의 시한은 3초다. `launch` 가 pid 를 적는 일과 갱신을 시작하는 일이 같은 잠금 아래에 있어야 둘이 엇갈리지 않는다.
-7. 잠금과 파일 쓰기는 최대 5초까지 막는다. 비동기 문맥에서 바로 부르지 않는다.
-8. `Alert::text`·`text_en` 에 "Claude" 가 박혀 있다. 이름을 바꿀 자리를 만들되 claude 의 글은 그대로 둔다(NFR-MAC-3).
-9. 서버의 `switch` 는 `Logins::switch` 대신 `Engine::switch` 를 거치게 바꾼다. `strategy` 와 `by`, 전환 기록이 거기에 있다. `refresh`·`autoswitch`·`history` 경로를 더하고 pi 에는 400 을 준다(FR-MAC-84). `TooSoon` 과 `NoCandidate` 의 오류 코드도 새로 필요하다.
-10. 자동 전환은 기본이 꺼짐이고 claude 와 파일이 따로다(`agent-accounts/codex/autoswitch.json`).
-11. FR-MAC-44: 등록된 계정이 있으면 codex 가 대화 기록에 적는 한도 줄을 보이지 않는다. 그 줄의 코드는 `agentadapter/src/codex_usage.rs` 에서 시작한다. 화면의 어디에서 거를지는 보지 않았다.
-
-아직 읽지 않은 것: `smart.rs` 의 `switch`·`switch_to`, `auto.rs` 의 `put`·`tick`·`candidates`, `client.rs` 의 요청 부분. 갱신의 client id 와 주소, 한도의 주소는 3절에 있다.
-
-**⑥ 화면·`otterctl`·문서** (FR-MAC-80~84, NFR-MAC-6). 고칠 문서는 스펙 9절에 있다. `otterctl account` 는 `login` 만 `--agent` 를 받으므로 나머지 명령에 더한다. 전환할 때의 안내(FR-MAC-62)와 "다음 실행부터 적용된다" 는 글(FR-MAC-26)도 화면에 넣는다. `CHANGELOG` 의 `[Unreleased]` 에는 아직 아무것도 적지 않았다. 부팅 JS 는 ko 1,145,033 B 였고 상한은 1,151,500 B 다. 새 화면은 지연 묶음에 둔다.
-
-**⑦ 격리 실행**(V-MAC-8) → 전체 검증 → 병합·push 를 물어보기.
+**⑦ 격리 실행**(V-MAC-8). 갱신과 한도도 진짜 codex 의 로그인 파일로 본다: 쉬는 계정을 otterminal 이 갱신한 뒤 codex 가 그 로그인을 읽는지, codex 가 도는 동안 otterminal 이 갱신하지 않는지. 서버의 API 주소를 바꾸는 환경 변수는 없다. 텔레그램처럼 시험용 바이너리에서만 바꾼다(`AGENT_REVIEW_ANSWER_HANDOFF.md` 6절) → 전체 검증 → 병합·push 를 물어보기.
 
 ## 3. 값을 치르고 배운 것
 
@@ -135,6 +132,7 @@ Todo 에도 같은 번호로 있다. ①~④는 끝났다.
 - `otterctl` 의 도움말을 고치면 `runtimebin/testdata/helper_scenarios.jsonl` 의 세 곳도 고친다.
 - 디렉터리의 권한을 바꿔 실패를 흉내 내는 시험은 락 파일을 먼저 만들어 둔다.
 - Windows 대상의 검사는 저장소 루트에서 `rust/scripts/cross-check.sh x86_64-pc-windows-msvc` 다. 1분쯤 걸린다.
+- `otterminal stop` 은 서버에 신호를 보내고 1초 뒤에 강제로 끝낸다(`ctl/cli/src/proc.rs` `STOP_GRACE`). 갱신 중이면 새 토큰을 잃을 수 있다. 스펙 6절에 위험으로 적었고 고치지 않았다.
 - Rust 의 심볼 편집에 Serena 를 쓸 수 없다(`AGENT_PARITY_HANDOFF.md` 8절).
 
 ## 4. 정해진 범위
@@ -155,6 +153,7 @@ Todo 에도 같은 번호로 있다. ①~④는 끝났다.
 채팅에서 물음은 하나씩, 권장 답과 함께 한다. 급하지 않다.
 
 - `otterctl account login --agent codex` 가 `--device-auth`(다른 기기의 브라우저로 로그인)를 받게 할지. 권장: 받는다. 원격으로 otterminal 을 쓰면 `codex login` 이 서버 PC 의 브라우저를 연다. 스펙에 없으므로 물은 뒤에 만든다.
+- `otterminal stop` 이 토큰을 갱신하는 동안에는 1초보다 오래 기다리게 할지. 권장: 지금은 그대로 둔다. 갱신은 쉬는 계정의 토큰이 만료됐을 때만 하고 보통 1초 안에 끝난다. 사용자에게 아직 알리지 않았다.
 - `codex queue` 가 메시지 본문을 명령 인자로 넘기는 것을 바꿀지(`AGENT_PARITY_HANDOFF.md` 2.1절).
 - 바뀐 파일을 256개까지만 살피는 한계를 알리고 고칠지(`AGENT_REVIEW_ANSWER_HANDOFF.md` 6절).
 - bash 훅의 문서 어긋남, 되돌리기용 백업 삭제, V-TAH-15 는 `AGENT_REVIEW_ANSWER_HANDOFF.md` 7절에 있다.
