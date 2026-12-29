@@ -314,3 +314,31 @@ async fn a_login_being_written_is_told_as_busy() {
         conflict("agent_login_busy")
     );
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn the_installed_agents_are_told_without_their_accounts() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = desk();
+    let bin = tempfile::tempdir().unwrap();
+    let cmd = bin.path().join("codex");
+    fs::write(&cmd, "#!/bin/sh\n").unwrap();
+    fs::set_permissions(&cmd, fs::Permissions::from_mode(0o755)).unwrap();
+    d.srv
+        .home
+        .path
+        .set(bin.path().to_str().unwrap().to_owned())
+        .unwrap();
+    let path = "/api/agent-accounts/installed";
+    let r = call(&d.srv, "GET", path, &[], "", LOCAL).await;
+    assert_eq!(
+        (r.status, r.json()),
+        (200, json!({"codex": true, "pi": false}))
+    );
+    fs::remove_file(&cmd).unwrap();
+    let r = call(&d.srv, "GET", path, &[], "", LOCAL).await;
+    assert_eq!(r.json()["codex"], false);
+    let bare = Server::new(Config::default(), Deps::default());
+    let r = call(&bare, "GET", path, &[], "", LOCAL).await;
+    assert_eq!(r.header("X-Error-Code"), "agent_accounts_unavailable");
+}

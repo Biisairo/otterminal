@@ -354,6 +354,23 @@ impl Server {
         ok_json(&out)
     }
 
+    pub(crate) async fn api_agent_accounts_installed(&self, _r: &mut Req) -> Response {
+        tri!(self.all_logins());
+        let Some(srv) = self.arc() else {
+            return internal();
+        };
+        let found = off_thread(move || {
+            let agents = account_agents().into_iter();
+            agents
+                .map(|a| (a.id, srv.home_installed(a)))
+                .collect::<BTreeMap<_, _>>()
+        });
+        match found.await {
+            Some(found) => ok_json(&found),
+            None => internal(),
+        }
+    }
+
     pub(crate) async fn api_agent_accounts_add(&self, r: &mut Req) -> Response {
         let desk = tri!(self.desk_for(r));
         let req: AddReq = tri!(read_json_body(r).await);

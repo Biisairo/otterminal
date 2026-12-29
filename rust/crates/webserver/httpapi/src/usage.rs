@@ -301,6 +301,8 @@ pub(crate) struct ActivityEntry {
     interrupt: String,
     #[serde(skip_serializing_if = "otter_gocompat::json::is_empty")]
     failed: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    agent: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     usage: Option<CardUsage>,
     /// 신선한 서브에이전트 목록이 비어 있지 않을 때만 선다 (FR-SAU-13).
@@ -436,6 +438,7 @@ impl Server {
                 ActivityEntry {
                     usage: card_usage_of(c.as_ref(), u.as_ref(), p),
                     subagents: card_subagents_of(&subs, &acts, p),
+                    agent: self.sessions.get(&a.tool_id).unwrap_or_default().agent,
                     tool_id: a.tool_id,
                     state: a.state,
                     tool: a.tool,

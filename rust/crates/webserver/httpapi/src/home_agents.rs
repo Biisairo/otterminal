@@ -129,7 +129,7 @@ fn start_line(ad: &Adapter) -> String {
 }
 
 impl Server {
-    fn home_installed(&self, ad: &Adapter) -> bool {
+    pub(crate) fn home_installed(&self, ad: &Adapter) -> bool {
         let bin = self.cfg.data_dir.join(otter_shared_otterenv::BIN_DIR);
         ad.installed_in(self.home.path.get_or_init(|| search_path(&bin)))
     }
