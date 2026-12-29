@@ -4194,6 +4194,7 @@ dependencies = [
  "otter-shared-otterenv",
  "otter-shared-otterlog",
  "otter-shared-platform",
+ "otter-shared-testpath",
  "otter-webserver-domain-claudeacct",
  "regex",
  "reqwest",

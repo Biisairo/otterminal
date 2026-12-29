@@ -17,7 +17,7 @@ struct Desk {
 
 fn desk() -> Desk {
     let root = tempfile::tempdir().unwrap();
-    let base = root.path().canonicalize().unwrap();
+    let base = otter_shared_testpath::real(root.path()).unwrap();
     let logins = open(&base);
     Desk {
         _root: root,

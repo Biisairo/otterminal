@@ -326,9 +326,9 @@ async fn one_account_is_renewed_once_at_a_time() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn launching_and_switching_wait_for_the_renewal() {
-    type Act = fn(&Logins, &str) -> Result<(), Error>;
-    let launch: Act = |l, _| l.launch("t1", "/", Some(41)).map(|_| ());
-    let switch: Act = |l, id| l.switch(id).map(|_| ());
+    type Act = fn(&Logins, &str, &str) -> Result<(), Error>;
+    let launch: Act = |l, _, cwd| l.launch("t1", cwd, Some(41)).map(|_| ());
+    let switch: Act = |l, id, _| l.switch(id).map(|_| ());
     for act in [launch, switch] {
         for (wait, waits) in [(LONG, true), (GAP, false)] {
             let r = rig_with(wait, LONG);
@@ -336,11 +336,11 @@ async fn launching_and_switching_wait_for_the_renewal() {
             r.logins.mappings().set_tab("t1", &r.b.id).unwrap();
             r.expire(&r.b, "bob");
             r.hold();
-            let (logins, id) = (r.logins.clone(), r.b.id.clone());
+            let (logins, id, cwd) = (r.logins.clone(), r.b.id.clone(), r.d.cwd());
             let (kept, acted) = tokio::join!(r.refresh(&r.b, false), async {
                 r.began().await;
                 let acting = tokio::task::spawn_blocking(move || {
-                    let done = act(&logins, &id);
+                    let done = act(&logins, &id, &cwd);
                     (done, refresh_of(&logins.login_path(&id)))
                 });
                 tokio::time::sleep(SHORT).await;

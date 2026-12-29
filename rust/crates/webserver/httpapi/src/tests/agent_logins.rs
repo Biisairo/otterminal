@@ -75,7 +75,7 @@ pub(super) fn login(user: &str) -> String {
 
 impl Desk {
     pub(super) fn dir(&self) -> PathBuf {
-        self.data.path().join("agent-accounts/codex")
+        self.data.path().join("agent-accounts").join("codex")
     }
 
     fn origin(&self) -> PathBuf {

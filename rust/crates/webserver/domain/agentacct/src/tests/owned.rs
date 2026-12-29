@@ -39,7 +39,7 @@ pub(super) fn open(base: &Path, alive: &Arc<Mutex<HashSet<i32>>>) -> Logins {
 
 pub(super) fn desk() -> Desk {
     let root = tempfile::tempdir().unwrap();
-    let base = root.path().canonicalize().unwrap();
+    let base = otter_shared_testpath::real(root.path()).unwrap();
     fs::create_dir(base.join("home")).unwrap();
     let alive = Arc::default();
     let logins = open(&base, &alive);
@@ -85,7 +85,7 @@ pub(super) fn refresh_of(path: &Path) -> String {
 
 impl Desk {
     pub(super) fn default_login(&self) -> PathBuf {
-        self.base.join("home/auth.json")
+        self.base.join("home").join("auth.json")
     }
 
     pub(super) fn sign_in(&self, v: &Value) {

@@ -72,7 +72,7 @@ async fn bundles_are_added_changed_and_removed() {
     let d = desk();
     assert_eq!(d.ok("GET", "", Value::Null).await["accounts"], json!([]));
     let (a, b) = (d.add("work").await, d.add("home").await);
-    let file = d.data.path().join("agent-accounts/pi").join(&a);
+    let file = d.data.path().join("agent-accounts").join("pi").join(&a);
     assert_eq!(
         std::fs::read_to_string(file.join("auth.json")).unwrap(),
         "{}"
@@ -111,7 +111,7 @@ async fn one_body_holds_every_agent() {
 async fn the_login_never_leaves_the_file() {
     let d = desk();
     let id = d.add("work").await;
-    let file = d.data.path().join("agent-accounts/pi").join(&id);
+    let file = d.data.path().join("agent-accounts").join("pi").join(&id);
     std::fs::write(file.join("auth.json"), r#"{"anthropic":"SECRET"}"#).unwrap();
     d.hub.seed("t1", "x");
     d.ok("PUT", "/mappings", json!({"toolId": "t1", "accountId": id}))
@@ -137,7 +137,7 @@ async fn launch_gives_the_login_file_of_the_tab_or_folder() {
     std::fs::create_dir(&sub).unwrap();
     d.hub.seed("t1", "x");
     let login = |id: &str| {
-        let dir = d.data.path().join("agent-accounts/pi").join(id);
+        let dir = d.data.path().join("agent-accounts").join("pi").join(id);
         json!(dir.join("auth.json"))
     };
     let at = json!({"toolId": "t1", "cwd": sub});
@@ -197,7 +197,7 @@ async fn a_login_that_cannot_be_used_is_an_error() {
     d.hub.seed("t1", "x");
     d.ok("PUT", "/mappings", json!({"toolId": "t1", "accountId": id}))
         .await;
-    let file = d.data.path().join("agent-accounts/pi").join(&id);
+    let file = d.data.path().join("agent-accounts").join("pi").join(&id);
     std::fs::remove_file(file.join("auth.json")).unwrap();
     std::fs::create_dir(file.join("auth.json")).unwrap();
     let body = json!({"toolId": "t1", "cwd": d.data.path()});
