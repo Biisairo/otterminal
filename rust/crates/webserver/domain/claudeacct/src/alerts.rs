@@ -21,6 +21,8 @@ pub const ALERT_RELOGIN: &str = "relogin";
 pub const ALERT_LOGIN_EXPIRING: &str = "login_expiring";
 pub const ALERT_AUTOSWITCH_STOPPED: &str = "autoswitch_stopped";
 
+const DEFAULT_OWNER: &str = "Claude";
+
 /// 억제 키를 남겨 두는 시간(초)이다.
 const ALERT_KEEP_S: i64 = 8 * 86400;
 
@@ -28,6 +30,8 @@ const ALERT_KEEP_S: i64 = 8 * 86400;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Alert {
     pub kind: String,
+    #[serde(skip_serializing_if = "is_empty")]
+    pub agent: String,
     #[serde(skip_serializing_if = "is_empty")]
     pub name: String,
     #[serde(skip_serializing_if = "is_empty")]
@@ -62,60 +66,72 @@ pub(crate) fn local_day_in(unix: i64, zone: &Zone) -> String {
 }
 
 impl Alert {
+    fn owner(&self) -> &str {
+        if self.agent.is_empty() {
+            DEFAULT_OWNER
+        } else {
+            &self.agent
+        }
+    }
+
     /// Telegram 으로 보낼 글이다 (FR-CAC-100a). 모르는 사건은 빈 글이다.
     pub fn text(&self) -> String {
+        let owner = self.owner();
         match self.kind.as_str() {
             ALERT_AUTOSWITCH => format!(
-                "Claude 계정 자동 전환: {} → {} ({})",
+                "{owner} 계정 자동 전환: {} → {} ({})",
                 self.from, self.to, self.trigger
             ),
             ALERT_NEAR_LIMIT => format!(
-                "Claude 계정 한도 임박: {} 의 {} 창이 라인에 닿았고 전환할 계정이 없습니다",
+                "{owner} 계정 한도 임박: {} 의 {} 창이 라인에 닿았고 전환할 계정이 없습니다",
                 self.name, self.window
             ),
             ALERT_ALL_EXHAUSTED if self.reset_available => {
-                "Claude 계정: 모든 계정의 한도가 찼습니다 — 쓸 수 있는 제한 초기화가 있습니다"
-                    .to_owned()
+                format!(
+                    "{owner} 계정: 모든 계정의 한도가 찼습니다 — 쓸 수 있는 제한 초기화가 있습니다"
+                )
             }
-            ALERT_ALL_EXHAUSTED => "Claude 계정: 모든 계정의 한도가 찼습니다".to_owned(),
-            ALERT_RELOGIN => format!("Claude 계정 {}: 다시 로그인해야 합니다", self.name),
+            ALERT_ALL_EXHAUSTED => format!("{owner} 계정: 모든 계정의 한도가 찼습니다"),
+            ALERT_RELOGIN => format!("{owner} 계정 {}: 다시 로그인해야 합니다", self.name),
             ALERT_LOGIN_EXPIRING => format!(
-                "Claude 계정 {}: 로그인 만료가 가까워졌습니다 ({})",
+                "{owner} 계정 {}: 로그인 만료가 가까워졌습니다 ({})",
                 self.name,
                 local_day(self.expires_at)
             ),
             ALERT_AUTOSWITCH_STOPPED => {
-                "Claude 계정 자동 전환을 껐습니다 — cswap auto 가 돌고 있습니다".to_owned()
+                format!("{owner} 계정 자동 전환을 껐습니다 — cswap auto 가 돌고 있습니다")
             }
             _ => String::new(),
         }
     }
 
     pub fn text_en(&self) -> String {
+        let owner = self.owner();
         match self.kind.as_str() {
             ALERT_AUTOSWITCH => format!(
-                "Claude account switched automatically: {} → {} ({})",
+                "{owner} account switched automatically: {} → {} ({})",
                 self.from, self.to, self.trigger
             ),
             ALERT_NEAR_LIMIT => format!(
-                "Claude account near its limit: the {} window of {} reached the line and no account is left to switch to",
+                "{owner} account near its limit: the {} window of {} reached the line and no account is left to switch to",
                 self.window, self.name
             ),
             ALERT_ALL_EXHAUSTED if self.reset_available => {
-                "Claude accounts: every account has reached its limit. A limit reset is available"
-                    .to_owned()
+                format!(
+                    "{owner} accounts: every account has reached its limit. A limit reset is available"
+                )
             }
             ALERT_ALL_EXHAUSTED => {
-                "Claude accounts: every account has reached its limit".to_owned()
+                format!("{owner} accounts: every account has reached its limit")
             }
-            ALERT_RELOGIN => format!("Claude account {}: sign in again", self.name),
+            ALERT_RELOGIN => format!("{owner} account {}: sign in again", self.name),
             ALERT_LOGIN_EXPIRING => format!(
-                "Claude account {}: the sign-in expires soon ({})",
+                "{owner} account {}: the sign-in expires soon ({})",
                 self.name,
                 local_day(self.expires_at)
             ),
             ALERT_AUTOSWITCH_STOPPED => {
-                "Claude automatic switching is off because cswap auto is running".to_owned()
+                format!("{owner} automatic switching is off because cswap auto is running")
             }
             _ => String::new(),
         }

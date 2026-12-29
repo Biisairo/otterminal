@@ -12,18 +12,19 @@ use crate::{Config, Deps, Server};
 
 const AGENT: &str = "?agent=codex";
 
-struct Desk {
+pub(super) struct Desk {
     data: tempfile::TempDir,
     home: tempfile::TempDir,
     hub: Arc<FakeHub>,
-    srv: Arc<Server>,
+    pub(super) srv: Arc<Server>,
 }
 
-fn start(data: &Path, home: &Path, hub: &Arc<FakeHub>) -> Arc<Server> {
+fn start(data: &Path, home: &Path, hub: &Arc<FakeHub>, api: &str) -> Arc<Server> {
     Server::new(
         Config {
             data_dir: data.to_path_buf(),
             claude_home: home.to_path_buf(),
+            agent_api: api.to_owned(),
             ..Config::default()
         },
         Deps {
@@ -34,10 +35,14 @@ fn start(data: &Path, home: &Path, hub: &Arc<FakeHub>) -> Arc<Server> {
 }
 
 fn desk() -> Desk {
+    desk_at("http://127.0.0.1:0")
+}
+
+pub(super) fn desk_at(api: &str) -> Desk {
     let (data, home) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     fs::create_dir(home.path().join(".codex")).unwrap();
     let hub = Arc::new(FakeHub::default());
-    let srv = start(data.path(), home.path(), &hub);
+    let srv = start(data.path(), home.path(), &hub, api);
     Desk {
         data,
         home,
@@ -46,7 +51,7 @@ fn desk() -> Desk {
     }
 }
 
-fn login(user: &str) -> String {
+pub(super) fn login(user: &str) -> String {
     let part = |v: Value| BASE64_URL_SAFE_NO_PAD.encode(v.to_string());
     let claims = part(json!({
         "email": format!("{user}@example.com"),
@@ -69,7 +74,7 @@ fn login(user: &str) -> String {
 }
 
 impl Desk {
-    fn dir(&self) -> PathBuf {
+    pub(super) fn dir(&self) -> PathBuf {
         self.data.path().join("agent-accounts/codex")
     }
 
@@ -77,7 +82,7 @@ impl Desk {
         self.home.path().join(".codex")
     }
 
-    fn sign_in(&self, text: &str) {
+    pub(super) fn sign_in(&self, text: &str) {
         fs::write(self.origin().join("auth.json"), text).unwrap();
     }
 
@@ -101,23 +106,23 @@ impl Desk {
         r
     }
 
-    async fn ok(&self, method: &str, action: &str, body: Value) -> Value {
+    pub(super) async fn ok(&self, method: &str, action: &str, body: Value) -> Value {
         let r = self.ask(method, action, &body).await;
         assert_eq!(r.status, 200, "{method} {action}: {}", r.body);
         r.json()
     }
 
-    async fn refused(&self, method: &str, action: &str, body: Value) -> (u16, String) {
+    pub(super) async fn refused(&self, method: &str, action: &str, body: Value) -> (u16, String) {
         let r = self.ask(method, action, &body).await;
         assert!(!r.json()["message"].as_str().unwrap().is_empty());
         (r.status, r.header("X-Error-Code"))
     }
 
-    async fn list(&self) -> Value {
+    pub(super) async fn list(&self) -> Value {
         self.ok("GET", "", Value::Null).await
     }
 
-    async fn two(&self) -> (String, String) {
+    pub(super) async fn two(&self) -> (String, String) {
         self.sign_in(&login("ann"));
         let a = self.ok("POST", "/add", json!({})).await;
         let b = self.ok("POST", "/add", self.fresh(".login-1", "bob")).await;
@@ -135,11 +140,11 @@ impl Desk {
     }
 }
 
-fn id_of(added: &Value) -> String {
+pub(super) fn id_of(added: &Value) -> String {
     added["account"]["id"].as_str().unwrap().to_owned()
 }
 
-fn conflict(code: &str) -> (u16, String) {
+pub(super) fn conflict(code: &str) -> (u16, String) {
     (409, code.to_owned())
 }
 
@@ -250,7 +255,7 @@ async fn leftover_login_folders_go_away_when_the_server_starts() {
     d.fresh(".login-old", "ann");
     let (_, b) = d.two().await;
     d.fresh(".login-old", "ann");
-    let _again = start(d.data.path(), d.home.path(), &d.hub);
+    let _again = start(d.data.path(), d.home.path(), &d.hub, "http://127.0.0.1:0");
     assert!(!d.dir().join(".login-old").exists());
     assert!(d.dir().join(b).join("auth.json").is_file());
 }

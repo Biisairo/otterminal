@@ -96,10 +96,10 @@ fn default_client() -> reqwest::Client {
 }
 
 /// 받은 응답의 상태·`Retry-After`·본문(최대 [`MAX_API_BODY`]).
-struct Reply {
-    status: u16,
-    retry_after: String,
-    body: Vec<u8>,
+pub struct Reply {
+    pub status: u16,
+    pub retry_after: String,
+    pub body: Vec<u8>,
 }
 
 impl Client {
@@ -124,7 +124,7 @@ impl Client {
     }
 
     /// 요청 하나를 timeout 안에 보내고 본문을 읽는다. 전송 오류 문구는 Go `*url.Error` 의 꼴이다.
-    async fn send(
+    pub async fn send(
         &self,
         method: reqwest::Method,
         url: String,

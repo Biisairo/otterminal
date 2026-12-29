@@ -284,9 +284,18 @@ struct AccountsView {
 
 /// Go `claudeAutoSummary`: foot 표식에 쓰는 자동 전환 요약이다 (FR-CAC-76·92).
 #[derive(Serialize)]
-struct AutoSummary {
+pub(crate) struct AutoSummary {
     enabled: bool,
     status: String,
+}
+
+impl From<ca::AutoView> for AutoSummary {
+    fn from(v: ca::AutoView) -> Self {
+        Self {
+            enabled: v.settings.enabled,
+            status: v.state.status,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -303,8 +312,8 @@ pub(crate) struct OkBody {
 pub(crate) const OK: OkBody = OkBody { ok: true };
 
 #[derive(Serialize)]
-struct Entries<T> {
-    entries: T,
+pub(crate) struct Entries<T> {
+    pub(crate) entries: T,
 }
 
 #[derive(Deserialize, Default)]
@@ -321,10 +330,30 @@ pub(crate) struct OrderReq {
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-struct SwitchReq {
+pub(crate) struct SwitchReq {
     id: String,
     strategy: String,
     by: String,
+}
+
+impl From<SwitchReq> for ca::SwitchRequest {
+    fn from(r: SwitchReq) -> Self {
+        Self {
+            id: r.id,
+            strategy: r.strategy,
+            by: r.by,
+        }
+    }
+}
+
+pub(crate) fn history_limit(q: &str) -> Option<usize> {
+    if q.is_empty() {
+        return Some(CLAUDE_HISTORY_DEFAULT);
+    }
+    let limit = q.parse::<i64>().ok()?;
+    (1..=CLAUDE_HISTORY_MAX)
+        .contains(&limit)
+        .then_some(limit as usize)
 }
 
 #[derive(Deserialize, Default)]
@@ -545,10 +574,7 @@ impl Server {
         ok_json(&AccountsView {
             active_id: st.active_id.clone(),
             accounts: views,
-            autoswitch: AutoSummary {
-                enabled: av.settings.enabled,
-                status: av.state.status,
-            },
+            autoswitch: av.into(),
             other_status_lines: w.sl.others(&st.accounts, now),
             ranges: &ca::ACCOUNT_RANGES,
         })
@@ -607,15 +633,7 @@ impl Server {
     pub(crate) async fn api_claude_accounts_switch(&self, r: &mut Req) -> Response {
         let w = tri!(self.claude_ready());
         let req: SwitchReq = tri!(read_json_body(r).await);
-        let res = match w
-            .eng
-            .switch(&ca::SwitchRequest {
-                id: req.id,
-                strategy: req.strategy,
-                by: req.by,
-            })
-            .await
-        {
+        let res = match w.eng.switch(&req.into()).await {
             Ok(v) => v,
             Err(e) => return claude_accounts_fail(&e),
         };
@@ -664,20 +682,13 @@ impl Server {
     /// Go `apiClaudeAccountsHistory`: 전환 기록이다 (FR-CAC-110a). 최신 먼저, limit 은 1~1000(기본 50).
     pub(crate) async fn api_claude_accounts_history(&self, r: &mut Req) -> Response {
         let w = tri!(self.claude_ready());
-        let mut limit = CLAUDE_HISTORY_DEFAULT;
-        let q = r.q("limit");
-        if !q.is_empty() {
-            match q.parse::<i64>() {
-                Ok(v) if (1..=CLAUDE_HISTORY_MAX).contains(&v) => limit = v as usize,
-                _ => {
-                    return code_fail(
-                        StatusCode::BAD_REQUEST,
-                        apierr::CODE_CLAUDE_ACCOUNT_INVALID,
-                        "limit 은 1~1000 입니다",
-                    );
-                }
-            }
-        }
+        let Some(limit) = history_limit(&r.q("limit")) else {
+            return code_fail(
+                StatusCode::BAD_REQUEST,
+                apierr::CODE_CLAUDE_ACCOUNT_INVALID,
+                "limit 은 1~1000 입니다",
+            );
+        };
         let dir = w.svc.dir.clone();
         let entries = tri!(blocking(move || ca::read_history(&dir, limit)).await);
         ok_json(&Entries { entries })

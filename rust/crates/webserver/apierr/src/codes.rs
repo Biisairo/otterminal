@@ -157,8 +157,10 @@ pub const CODE_AGENT_ACCOUNT_NOT_FOUND: &str = "agent_account_not_found";
 pub const CODE_AGENT_ACCOUNT_MISMATCH: &str = "agent_account_mismatch";
 pub const CODE_AGENT_LOGIN_BUSY: &str = "agent_login_busy";
 pub const CODE_AGENT_LOGIN_UNSUPPORTED: &str = "agent_login_unsupported";
+pub const CODE_AGENT_NO_CANDIDATE: &str = "agent_no_candidate";
 pub const CODE_AGENT_NOT_LOGGED_IN: &str = "agent_not_logged_in";
 pub const CODE_AGENT_RELOGIN_REQUIRED: &str = "agent_relogin_required";
+pub const CODE_AGENT_TOO_SOON: &str = "agent_too_soon";
 pub const CODE_CLAUDE_ACCOUNTS_UNAVAILABLE: &str = "claude_accounts_unavailable";
 pub const CODE_CLAUDE_ACCOUNT_NOT_FOUND: &str = "claude_account_not_found";
 pub const CODE_CLAUDE_ACCOUNT_INVALID: &str = "claude_account_invalid";
@@ -367,8 +369,10 @@ pub(crate) const AGENT_ACCOUNT_CODES: &[&str] = &[
     CODE_AGENT_ACCOUNT_MISMATCH,
     CODE_AGENT_LOGIN_BUSY,
     CODE_AGENT_LOGIN_UNSUPPORTED,
+    CODE_AGENT_NO_CANDIDATE,
     CODE_AGENT_NOT_LOGGED_IN,
     CODE_AGENT_RELOGIN_REQUIRED,
+    CODE_AGENT_TOO_SOON,
 ];
 pub(crate) const CLAUDE_CODES: &[&str] = &[
     CODE_CLAUDE_ACCOUNTS_UNAVAILABLE,
@@ -439,7 +443,7 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
     (
         "agent_login_busy",
         Doc {
-            meaning: "에이전트가 로그인 파일을 쓰는 중이라 바꾸지 못했습니다. 로그인은 그대로입니다.",
+            meaning: "에이전트가 로그인 파일을 쓰는 중이거나 otterminal 이 그 계정의 토큰을 갱신하는 중입니다. 로그인은 그대로입니다.",
             recover: "잠시 뒤 다시 시도하세요.",
         },
     ),
@@ -448,6 +452,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "여러 계정에 쓸 수 없는 로그인입니다 — API 키 로그인이거나, 로그인을 키체인에 두는 설정이거나, 로그인이 둘 이상이거나, 사용자와 작업 공간을 읽을 수 없습니다.",
             recover: "로그인을 파일에 두도록 설정하고 ChatGPT 계정으로 다시 로그인하세요.",
+        },
+    ),
+    (
+        "agent_no_candidate",
+        Doc {
+            meaning: "전환할 다른 계정이 없습니다.",
+            recover: "계정을 더 추가하거나 제외를 푸세요.",
         },
     ),
     (
@@ -462,6 +473,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "그 계정의 로그인이 없어졌거나 다른 계정의 것으로 바뀌었습니다.",
             recover: "`otterctl account login --agent <에이전트> <계정>` 으로 다시 로그인하세요.",
+        },
+    ),
+    (
+        "agent_too_soon",
+        Doc {
+            meaning: "조금 전에 조회했거나, 요청이 실패해 잠시 물러나는 중입니다.",
+            recover: "3분쯤 뒤에 다시 시도하세요.",
         },
     ),
     (

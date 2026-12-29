@@ -159,6 +159,7 @@ pub struct Config {
     pub claude_home: PathBuf,
     /// Anthropic API 주소다. 비면 실제 주소이고, 시험이 가짜 서버로 바꾼다.
     pub claude_api: String,
+    pub agent_api: String,
 }
 
 /// 주입 표면이다 (Go `Deps`). 비어 있는 자리는 그 표면만 실패한다.
@@ -392,7 +393,7 @@ impl Server {
         let attach = term_attach::TermAttach::new(&term_attach::temp_base(), &cfg.data_dir);
         let tg = telegram_api::init_telegram(&cfg, me.clone());
         let ca = claude_accounts::init_claude_accounts(&cfg, &deps.claude, me.clone());
-        let agent_logins = agent_accounts::init_agent_accounts(&cfg);
+        let agent_logins = agent_accounts::init_agent_accounts(&cfg, &me);
         let srv = Server {
             deps,
             cfg,

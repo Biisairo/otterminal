@@ -6,7 +6,7 @@ use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use otter_webserver_domain_claudeacct::{Account, Error, Sentinel};
 use serde::Deserialize;
-use serde::de::IgnoredAny;
+use serde::de::{DeserializeOwned, IgnoredAny};
 
 const MANAGED_MODE: &str = "chatgpt";
 
@@ -112,7 +112,7 @@ pub(crate) fn read(path: &Path) -> Result<Identity, Refusal> {
     }
 }
 
-fn identify(raw: &[u8]) -> Result<Identity, Refusal> {
+pub(crate) fn identify(raw: &[u8]) -> Result<Identity, Refusal> {
     let doc: Document = serde_json::from_slice(raw).map_err(|_| Refusal::Unreadable)?;
     let managed = match &doc.auth_mode {
         Some(mode) => mode == MANAGED_MODE,
@@ -131,12 +131,16 @@ fn identify(raw: &[u8]) -> Result<Identity, Refusal> {
     owner(tokens).ok_or(Refusal::Unreadable)
 }
 
-fn owner(tokens: Tokens) -> Option<Identity> {
-    let payload = tokens.id_token.split('.').nth(1)?;
+pub(crate) fn claims<T: DeserializeOwned>(token: &str) -> Option<T> {
+    let payload = token.split('.').nth(1)?;
     let payload = BASE64_URL_SAFE_NO_PAD
         .decode(payload.trim_end_matches('='))
         .ok()?;
-    let claims: Claims = serde_json::from_slice(&payload).ok()?;
+    serde_json::from_slice(&payload).ok()
+}
+
+fn owner(tokens: Tokens) -> Option<Identity> {
+    let claims: Claims = claims(&tokens.id_token)?;
     let auth = claims.auth?;
     let filled = |v: Option<String>| v.filter(|v| !v.is_empty());
     Some(Identity {

@@ -414,6 +414,12 @@ impl Server {
         (Some(c), Some(u))
     }
 
+    pub(crate) fn limit_entries(&self) -> Vec<LimitEntry> {
+        let mut all = self.agents.rate_limits.view(OffsetDateTime::now_utc());
+        all.retain(|l| !self.asks_limits_of(&l.agent));
+        all
+    }
+
     pub(crate) fn activity_entries(&self) -> Vec<ActivityEntry> {
         let snap = self.attention().activity_snapshot();
         let p = self.context_policy();

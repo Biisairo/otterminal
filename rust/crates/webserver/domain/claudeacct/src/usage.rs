@@ -170,8 +170,28 @@ pub fn parse_usage(raw: &[u8]) -> Result<Usage, Error> {
     Ok(u)
 }
 
+const HOUR_S: f64 = 3600.0;
+const DAY_S: f64 = 24.0 * HOUR_S;
+const DAY_UNIT: char = 'd';
+const HOUR_UNIT: char = 'h';
+
+pub fn span_name(seconds: i64) -> String {
+    let days = (seconds as f64 / DAY_S).round();
+    if days >= 1.0 {
+        format!("{days}{DAY_UNIT}")
+    } else {
+        let hours = (seconds as f64 / HOUR_S).round().max(1.0);
+        format!("{hours}{HOUR_UNIT}")
+    }
+}
+
+fn is_span(name: &str) -> bool {
+    name.strip_suffix([DAY_UNIT, HOUR_UNIT])
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
 fn selected(models: &Models, name: &str) -> bool {
-    models.as_ref().is_none_or(|m| m.contains(name))
+    is_span(name) || models.as_ref().is_none_or(|m| m.contains(name))
 }
 
 /// 판단에 넣을 창과 그 창이 5시간 창인지다.

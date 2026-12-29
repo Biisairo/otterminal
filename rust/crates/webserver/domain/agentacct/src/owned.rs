@@ -1,7 +1,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use otter_gocompat::oserr;
@@ -14,9 +14,11 @@ use regex::Regex;
 use crate::files::{LinkFile, link, lock_login, lock_origin, make_private, resolved, unlink};
 use crate::identity::{Identity, Refusal, read};
 use crate::running::Running;
+use crate::turns::Turns;
 use crate::{DIR_MODE, FILE_MODE, Logins};
 
 const LOCK_WAIT: Duration = Duration::from_secs(5);
+const LAUNCH_WAIT: Duration = Duration::from_secs(2);
 
 static LOGIN_DIR_RE: LazyLock<Regex> = LazyLock::new(|| {
     let prefix = regex::escape(AGENT_LOGIN_DIR_PREFIX);
@@ -35,7 +37,9 @@ pub(crate) struct Owned {
     pub login: PathBuf,
     pub outside_file: fn(&Path) -> bool,
     pub running: Running,
+    pub turns: Arc<Turns>,
     pub lock_wait: Duration,
+    pub launch_wait: Duration,
     pub link_file: LinkFile,
 }
 
@@ -46,7 +50,9 @@ impl Owned {
             origin: shape.origin,
             outside_file: shape.outside_file,
             running: Running::open(dir, shape.alive),
+            turns: Arc::default(),
             lock_wait: LOCK_WAIT,
+            launch_wait: LAUNCH_WAIT,
             link_file: |from, to| fs::hard_link(from, to),
         }
     }
@@ -68,6 +74,14 @@ impl Logins {
     pub fn with_lock_wait(mut self, wait: Duration) -> Self {
         if let Some(o) = &mut self.owned {
             o.lock_wait = wait;
+        }
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_launch_wait(mut self, wait: Duration) -> Self {
+        if let Some(o) = &mut self.owned {
+            o.launch_wait = wait;
         }
         self
     }
@@ -145,6 +159,16 @@ impl Logins {
             .filter(|a| !self.signed_in(a))
             .map(|a| a.id.clone())
             .collect())
+    }
+
+    pub fn has_accounts(&self) -> bool {
+        self.store.load().is_ok_and(|st| !st.accounts.is_empty())
+    }
+
+    pub(crate) fn is_default(&self, a: &Account) -> bool {
+        self.owned
+            .as_ref()
+            .is_some_and(|o| read(&o.login).is_ok_and(|who| who.owns(a)))
     }
 
     pub fn is_running(&self, id: &str) -> bool {
@@ -270,6 +294,13 @@ pub(crate) fn found(st: &State, id: &str) -> Result<Account, Error> {
     st.find(id)
         .map(|i| st.accounts[i].clone())
         .ok_or_else(|| Sentinel::NotFound.into())
+}
+
+pub(crate) fn renewing() -> Error {
+    Error::tagged(
+        Sentinel::ClaudeLockTimeout,
+        "이 계정의 토큰을 갱신하는 중입니다. 잠시 뒤 다시 시도하세요".to_owned(),
+    )
 }
 
 pub(crate) fn busy(e: io::Error) -> Error {

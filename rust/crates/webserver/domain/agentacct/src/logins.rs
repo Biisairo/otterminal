@@ -5,11 +5,11 @@ use std::path::{Path, PathBuf};
 use otter_gocompat::oserr;
 use otter_gocompat::time::GoTime;
 use otter_webserver_domain_claudeacct::{
-    Account, Clock, Error, IdGen, MappingStore, Patch, Resolution, Sentinel, State, Store,
-    pick_color, valid_id,
+    Account, Clock, Error, HistoryEntry, IdGen, MappingStore, Patch, Resolution, Sentinel, State,
+    Store, pick_color, read_history, valid_id,
 };
 
-use crate::owned::{Owned, OwnedShape};
+use crate::owned::{Owned, OwnedShape, renewing};
 use crate::{DIR_MODE, FILE_MODE};
 
 pub const SOURCE_ACTIVE: &str = "active";
@@ -116,6 +116,10 @@ impl Logins {
         self.store.reorder(ids)
     }
 
+    pub fn history(&self, limit: usize) -> Result<Vec<HistoryEntry>, Error> {
+        read_history(&self.dir, limit)
+    }
+
     pub fn remove(&self, id: &str) -> Result<(), Error> {
         if self.store.load()?.find(id).is_none() {
             return Err(Sentinel::NotFound.into());
@@ -154,6 +158,10 @@ impl Logins {
         let login = match (&self.shape.kind, &self.owned) {
             (LoginKind::Bundle { empty }, _) => self.ensure_login(id, empty)?,
             (_, owned) => {
+                let _turn = match owned {
+                    Some(o) => Some(o.turns.take(id, o.launch_wait).ok_or_else(renewing)?),
+                    None => None,
+                };
                 let st = self.state()?;
                 let at = st.find(id).ok_or(Error::from(Sentinel::NotFound))?;
                 if !self.signed_in(&st.accounts[at]) {

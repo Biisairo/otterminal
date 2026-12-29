@@ -299,7 +299,7 @@ impl Server {
         let res = off_thread(move || -> Result<ToolStatus, Response> {
             let tool_id = srv.resolve_tool_id(&id)?;
             let mut st = srv.tool_status_at(&tool_id, srv.tool_liveness(&tool_id));
-            st.limits = srv.agents.rate_limits.view(time::OffsetDateTime::now_utc());
+            st.limits = srv.limit_entries();
             Ok(st)
         })
         .await;

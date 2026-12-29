@@ -11,7 +11,7 @@ use crate::files::{
     LinkFile, link_staged, lock_login, lock_origin, resolved, stage_link, staged, stand_in, unlink,
 };
 use crate::identity::{Refusal, read};
-use crate::owned::{busy, found, holder, keychain};
+use crate::owned::{busy, found, holder, keychain, renewing};
 use crate::{DIR_MODE, Logins};
 
 pub const OUTGOING_ADDED: &str = "added";
@@ -66,6 +66,7 @@ impl Logins {
         if (o.outside_file)(&o.origin) {
             return Err(keychain());
         }
+        let _turn = o.turns.take(id, o.lock_wait).ok_or_else(renewing)?;
         let _lock = self.store.lock()?;
         let mut st = self.store.load()?;
         found(&st, id)?;

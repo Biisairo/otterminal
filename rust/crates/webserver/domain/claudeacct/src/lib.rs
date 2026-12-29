@@ -47,7 +47,7 @@ pub use auto::{
 pub use backup::{BackupStore, valid_id};
 pub use claudecfg::{OAuthAccount, read_oauth_account, splice_oauth_account};
 pub use client::{
-    Client, DEFAULT_API_BASE, DEFAULT_TOKEN_BASE, Identity, ProfileLookup, TokenResult,
+    Client, DEFAULT_API_BASE, DEFAULT_TOKEN_BASE, Identity, ProfileLookup, Reply, TokenResult,
 };
 pub use creds::Credential;
 pub use dirlock::DEFAULT_LOCK_WAIT;
@@ -80,7 +80,7 @@ pub use smart::{
 pub use source::{AccountSource, Found, Refreshed};
 pub use store::{ACCOUNT_RANGES, Account, AutoRange, Patch, State, Store, pick_color};
 pub use unclaimed::UnclaimedEntry;
-pub use usage::{Models, ScopedWindow, Spend, Usage, Window, parse_usage};
+pub use usage::{Models, ScopedWindow, Spend, Usage, Window, parse_usage, span_name};
 pub use view::{
     AccountView, PaceView, ScopedWindowView, StatusLineView, StatusLineWindows, UsageView,
     WindowView, WindowsView, build_views, masked_name, status_line_view_of, usage_level,

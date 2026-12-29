@@ -226,6 +226,7 @@ impl AutoInner {
 
 pub struct Auto<B: AccountSource = Service> {
     pub eng: Arc<Engine<B>>,
+    pub agent: String,
     pub now: Clock,
     pub jitter: Option<JitterFn>,
     pub procs: Option<ProcsFn>,
@@ -460,6 +461,7 @@ impl<B: AccountSource> Auto<B> {
     pub fn new(eng: Arc<Engine<B>>, now: Clock) -> Self {
         Self {
             eng,
+            agent: String::new(),
             now,
             jitter: None,
             procs: None,
@@ -717,7 +719,10 @@ impl<B: AccountSource> Auto<B> {
 
     pub(crate) fn notify(&self, al: Alert) {
         if let Some(f) = &self.notify {
-            f(&al);
+            f(&Alert {
+                agent: self.agent.clone(),
+                ..al
+            });
         }
     }
 

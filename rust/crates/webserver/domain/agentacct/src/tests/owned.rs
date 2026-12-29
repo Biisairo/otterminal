@@ -51,7 +51,7 @@ pub(super) fn desk() -> Desk {
     }
 }
 
-fn token(claims: &Value) -> String {
+pub(super) fn token(claims: &Value) -> String {
     let part = |v: &Value| BASE64_URL_SAFE_NO_PAD.encode(v.to_string());
     format!("{}.{}.sig", part(&json!({"alg": "none"})), part(claims))
 }

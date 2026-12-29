@@ -62,7 +62,7 @@
 | POST | `/api/tools/attention/clear` | 도구 하나의 주의 상태 해제 |
 | POST | `/api/tools/attention/clear-all` | 전체 해제 |
 | POST | `/api/tools/attention/claim` | `{seq, kinds:["banner"\|"sound"]}` → `{granted:[…]}` — 알람 하나의 배너·소리를 이 창이 맡는다. 같은 컴퓨터(출발지 주소)에서는 처음 온 청구만 승낙된다 |
-| GET | `/api/tools/activity` | 도구별 현재 활동 상태 (도구당 최신 1건). 사용량 요약(`usage`)과 서브에이전트 목록(`subagents`)이 있으면 함께 싣는다. `subagents` 는 15초 안에 받은 statusLine 목록과 훅으로 받은 서브에이전트 활동을 합친 것이며, 원소마다 `state`·`tool`·`detail`·`description` 이 있다. 훅으로 받은 활동은 `done` 이 되고 30초 뒤에 빠진다. `done` 이 아닌 활동도 2분 동안 갱신이 없고, main 이 `working`·`waiting` 이 아니고, statusLine 목록이 그것을 `running` 으로 보이지 않으면 빠진다. 최상위 `limits` 는 에이전트별 마지막 계정 한도다 — 창마다 `name`·`usedPct`·`resetsAt`(유닉스 초)·`resetsInSec`(서버가 셈한 남은 초)·`level`(`warn`·`critical`·빈 값). 관측이 없으면 빈 배열이다 |
+| GET | `/api/tools/activity` | 도구별 현재 활동 상태 (도구당 최신 1건). 사용량 요약(`usage`)과 서브에이전트 목록(`subagents`)이 있으면 함께 싣는다. `subagents` 는 15초 안에 받은 statusLine 목록과 훅으로 받은 서브에이전트 활동을 합친 것이며, 원소마다 `state`·`tool`·`detail`·`description` 이 있다. 훅으로 받은 활동은 `done` 이 되고 30초 뒤에 빠진다. `done` 이 아닌 활동도 2분 동안 갱신이 없고, main 이 `working`·`waiting` 이 아니고, statusLine 목록이 그것을 `running` 으로 보이지 않으면 빠진다. 최상위 `limits` 는 에이전트별 마지막 계정 한도다 — 창마다 `name`·`usedPct`·`resetsAt`(유닉스 초)·`resetsInSec`(서버가 셈한 남은 초)·`level`(`warn`·`critical`·빈 값). 등록한 계정의 한도를 따로 조회하는 에이전트(`/api/agent-accounts` 의 codex)는 싣지 않는다. 관측이 없으면 빈 배열이다 |
 | POST | `/api/tools/activity/set` | 활동 상태 보고 (`otterctl activity` 가 사용). `agentId` 가 있으면 서브에이전트 활동으로 저장하고 main 상태는 바꾸지 않는다 — 이때 `state` 는 `working`·`waiting`·`done` 만 받는다. Telegram 알림이 쓰는 곁들이 필드도 받는다. `hook` 은 훅 이름, `input` 은 권한 요청과 질문 도구의 도구 입력 원문, `transcript` 는 대화 기록 파일의 경로다. `input` 이 16 KiB 를 넘으면 싣지 않고 `inputOver:true` 만 싣는다. 이 필드들은 상태 판정에 쓰지 않는다. 데몬 모드에서 `otterctl` 의 훅 보고(`activity`·`notify`·`statusline`, `prompt-link` 의 서브에이전트 보고)는 데몬 소켓 옆의 보고 소켓(`report.sock`)에 먼저 간다. 소켓이 없거나 실패하면 이 종단들로 HTTP 를 보낸다 |
 
 ### 백그라운드 도구
@@ -315,7 +315,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 
 ### Claude 다중 계정 (`CLAUDE_ACCOUNTS_SRS`)
 
-계정 데이터는 `$OTTERMINAL_HOME/claude-accounts/`(권한 700)에 있습니다. 자격증명 백업은 macOS 에서는 키체인(`otterminal-claude-accounts`), 그 밖의 OS 에서는 권한 600 파일입니다. 응답에는 토큰이 없습니다. 오류 본문은 `{code, message}` 입니다. 데이터 폴더 없이 뜬 서버는 모든 종단이 503 `claude_accounts_unavailable` 입니다. 상태가 바뀌면 채널의 `claude.accounts` 토픽으로 `GET /api/claude-accounts` 본문 전체가 나갑니다. 자동 전환·한도 임박·모두 소진·재로그인 필요·로그인 만료 임박·자동 전환 중지 같은 사건은 채널의 `alert` 사건 토픽으로 나갑니다. 본문은 `{kind, name?, from?, to?, trigger?, window?, resetsAt?, expiresAt?, resetAvailable?}` 입니다. `kind` 는 `autoswitch`·`near_limit`·`all_exhausted`·`relogin`·`login_expiring`·`autoswitch_stopped` 중 하나입니다. 이름 필드에는 별칭, 별칭이 없으면 이메일 앞부분(`ab***@`)만 실립니다. 같은 사건은 한 번만 나갑니다. Telegram 브리지가 켜져 있으면 같은 내용을 글로도 보냅니다.
+계정 데이터는 `$OTTERMINAL_HOME/claude-accounts/`(권한 700)에 있습니다. 자격증명 백업은 macOS 에서는 키체인(`otterminal-claude-accounts`), 그 밖의 OS 에서는 권한 600 파일입니다. 응답에는 토큰이 없습니다. 오류 본문은 `{code, message}` 입니다. 데이터 폴더 없이 뜬 서버는 모든 종단이 503 `claude_accounts_unavailable` 입니다. 상태가 바뀌면 채널의 `claude.accounts` 토픽으로 `GET /api/claude-accounts` 본문 전체가 나갑니다. 자동 전환·한도 임박·모두 소진·재로그인 필요·로그인 만료 임박·자동 전환 중지 같은 사건은 채널의 `alert` 사건 토픽으로 나갑니다. 본문은 `{kind, agent?, name?, from?, to?, trigger?, window?, resetsAt?, expiresAt?, resetAvailable?}` 입니다. `kind` 는 `autoswitch`·`near_limit`·`all_exhausted`·`relogin`·`login_expiring`·`autoswitch_stopped` 중 하나입니다. 이름 필드에는 별칭, 별칭이 없으면 이메일 앞부분(`ab***@`)만 실립니다. 같은 사건은 한 번만 나갑니다. Telegram 브리지가 켜져 있으면 같은 내용을 글로도 보냅니다.
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
@@ -347,16 +347,20 @@ codex 의 계정은 ChatGPT 로그인 하나입니다. 사용자와 작업 공�
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/agent-accounts?agent=` | `{activeId, accounts:[{id, email, organizationName, alias?, color, addedAt, disabled, threshold?, priority, active, usage, …}], ranges}`. 배열 순서가 계정 순서입니다. 활성 계정이 없으면 `activeId` 는 빈 글이고, pi 는 언제나 빈 글입니다. codex 계정의 로그인이 없어졌거나 다른 계정의 것이면 `usage.status` 가 `relogin_required` 입니다. `agent` 를 빼면 `{"<에이전트>": 위의 본문}` 으로 모두 돌려줍니다 |
+| GET | `/api/agent-accounts?agent=` | `{activeId, accounts:[{id, email, organizationName, alias?, color, addedAt, disabled, threshold?, priority, active, usage, …}], autoswitch?: {enabled, status}, ranges}`. 배열 순서가 계정 순서입니다. 활성 계정이 없으면 `activeId` 는 빈 글이고, pi 는 언제나 빈 글입니다. codex 계정의 `usage` 는 `/api/claude-accounts` 와 같은 모양입니다. 5시간과 주간이 아닌 창과 모델별 창은 `usage.windows.scoped` 에 있습니다. `autoswitch` 는 codex 에만 있습니다. codex 계정의 로그인이 없어졌거나 다른 계정의 것이면 `usage.status` 가 `relogin_required` 입니다. `agent` 를 빼면 `{"<에이전트>": 위의 본문}` 으로 모두 돌려줍니다 |
 | POST | `/api/agent-accounts/add?agent=` | `{account, created}` 를 돌려줍니다. pi 는 `{alias}` 로 빈 묶음을 만듭니다. 이름은 1~24자입니다. codex 는 `{}` 이면 기본 자리의 로그인을 등록하고, `{login, id?}` 이면 `agent-accounts/codex/<login>/` 폴더에서 한 로그인을 옮겨 등록합니다. `login` 은 `.login-` 으로 시작하는 폴더 이름입니다. `id` 를 주면 그 계정에 다시 로그인하는 것이고, 로그인한 사용자나 작업 공간이 다르면 409 `agent_account_mismatch` 입니다. 이미 있는 계정이면 `created` 가 거짓입니다. 로그인이 없으면 409 `agent_not_logged_in` 입니다 |
 | PUT | `/api/agent-accounts/item?agent=` | `{id, alias?, color?, disabled?, threshold?, clearThreshold?, priority?}` — 고친 계정을 돌려줍니다. 범위 밖이거나 이름이 비면 400 `agent_account_invalid`, 없는 계정은 404 `agent_account_not_found` |
 | POST | `/api/agent-accounts/remove?agent=` | `{id}` — 계정과 그 로그인, 그 계정을 가리키는 폴더·탭 지정을 지웁니다. 로그인은 되살릴 수 없습니다 |
-| POST | `/api/agent-accounts/switch?agent=` | `{id}` — codex 의 활성 계정을 바꾸고 `{from, to, outgoing, noop?, pinnedRunning?}` 를 돌려줍니다. pi 는 400 `agent_account_invalid` 입니다. 새로 실행하는 codex 부터 새 계정을 씁니다. 실행 중인 codex 는 건드리지 않습니다. otterminal 밖에서 띄운 codex 와 그 데몬은 옛 계정을 계속 쓰므로 다시 띄워야 합니다. 기본 자리에 등록하지 않은 ChatGPT 로그인이 있으면 새 계정으로 먼저 등록하고 `outgoing` 이 `added` 입니다. 등록할 수 없는 로그인이 있으면 409 `agent_login_unsupported`, 고른 계정에 다시 로그인해야 하면 409 `agent_relogin_required`, codex 가 로그인 파일을 쓰는 중이면 409 `agent_login_busy` 입니다. `pinnedRunning` 은 앞 계정으로 도는 탭이 있다는 뜻입니다 |
+| POST | `/api/agent-accounts/switch?agent=` | `{id, by?}` 또는 `{strategy: "next"\|"next-available"\|"best", by?}` — codex 의 활성 계정을 바꾸고 `{from, to, outgoing, noop?, pinnedRunning?}` 를 돌려줍니다. pi 는 400 `agent_account_invalid` 입니다. 새로 실행하는 codex 부터 새 계정을 씁니다. 실행 중인 codex 는 건드리지 않습니다. otterminal 밖에서 띄운 codex 와 그 데몬은 옛 계정을 계속 쓰므로 다시 띄워야 합니다. 기본 자리에 등록하지 않은 ChatGPT 로그인이 있으면 새 계정으로 먼저 등록하고 `outgoing` 이 `added` 입니다. 등록할 수 없는 로그인이 있으면 409 `agent_login_unsupported`, 고른 계정에 다시 로그인해야 하면 409 `agent_relogin_required`, codex 가 로그인 파일을 쓰는 중이거나 고른 계정의 토큰을 갱신하는 중이면 409 `agent_login_busy` 입니다. 옮길 계정이 없으면 409 `agent_no_candidate` 이고, `best` 가 옮기지 않으면 `noop` 과 `reason` 을 줍니다. `pinnedRunning` 은 앞 계정으로 도는 탭이 있다는 뜻입니다 |
+| POST | `/api/agent-accounts/refresh?agent=` | `{id}` — codex 계정 하나의 한도를 바로 조회합니다. 3분 안에 다시 부르거나 실패 뒤에 물러나는 중이면 409 `agent_too_soon` 입니다. 실행 중이거나 활성인 계정의 토큰은 갱신하지 않습니다. pi 는 400 `agent_account_invalid` 입니다 |
+| GET | `/api/agent-accounts/history?agent=&limit=` | `{entries}` — codex 의 전환 기록. 모양과 `limit` 은 `/api/claude-accounts/history` 와 같습니다. pi 는 400 입니다 |
+| GET | `/api/agent-accounts/autoswitch?agent=` | codex 의 자동 전환 설정과 상태. 모양은 `/api/claude-accounts/autoswitch` 와 같고 값은 따로 저장합니다. 기본은 꺼짐입니다. pi 는 400 입니다 |
+| PUT | `/api/agent-accounts/autoswitch?agent=` | 설정의 일부 키를 고치고 GET 과 같은 모양을 돌려줍니다. 모르는 키나 범위 밖의 값은 400 `agent_account_invalid` 입니다 |
 | POST | `/api/agent-accounts/order?agent=` | `{ids}` — 계정 순서를 바꿉니다. 모든 계정을 한 번씩 담아야 합니다 |
 | GET | `/api/agent-accounts/mappings?agent=` | `{folders:{"<경로>":{accountId}}, tabs:{"<toolId>":{accountId}}}` — 폴더와 탭의 지정. 규칙은 `/api/claude-accounts/mappings` 와 같습니다 |
 | PUT | `/api/agent-accounts/mappings?agent=` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 지정하거나, `accountId` 가 비면 풉니다. GET 과 같은 모양을 돌려줍니다 |
 | GET | `/api/agent-accounts/resolve?agent=&toolId=&cwd=` | `{accountId?, source, folder?, path}` — 그 탭·폴더에서 쓸 계정. 순서는 탭 지정 → 가장 가까운 상위의 폴더 지정 → 활성 계정(`source:"active"`, codex 만) → 없음(`source:"none"`)입니다 |
-| POST | `/api/agent-accounts/launch?agent=` | `{toolId?, cwd, pid?}` — `resolve` 와 같이 정하고, 계정이 있으면 그 로그인 파일의 경로(`loginFile`)를 더합니다. codex 는 `pid` 의 프로세스가 살아 있는 동안 그 계정을 도는 계정으로 기억합니다. codex 계정에 다시 로그인해야 하면 409 `agent_relogin_required` 입니다. 탭의 shim 이 실행할 때 부릅니다. 등록한 계정이 없으면 부르지 않습니다 |
+| POST | `/api/agent-accounts/launch?agent=` | `{toolId?, cwd, pid?}` — `resolve` 와 같이 정하고, 계정이 있으면 그 로그인 파일의 경로(`loginFile`)를 더합니다. codex 는 `pid` 의 프로세스가 살아 있는 동안 그 계정을 도는 계정으로 기억합니다. codex 계정에 다시 로그인해야 하면 409 `agent_relogin_required`, 그 계정의 토큰 갱신이 2초 안에 끝나지 않으면 409 `agent_login_busy` 입니다. 탭의 shim 이 실행할 때 부릅니다. 등록한 계정이 없으면 부르지 않습니다 |
 
 ### Todo (`TODO_CORE_SRS`)
 
@@ -569,7 +573,7 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 | `focus` | full | `window_focus` | `GET /api/focus` 본문 `{owners}` — 창 포커스 소유권의 **전체 맵**이다 (증분이 아니다) |
 | `claude.accounts` | full | `claude_accounts_changed` | `GET /api/claude-accounts` 본문 |
 | `agent.accounts` | full | (새 토픽) | `GET /api/agent-accounts` 본문 |
-| `alert` | event | `claude_account_alert` | 위 「Claude 다중 계정」의 알림 본문 |
+| `alert` | event | `claude_account_alert` | 위 「Claude 다중 계정」의 알림 본문. 다른 에이전트의 계정이면 `agent` 에 그 이름이 있다 |
 | `fs` | event | `fs_changed` | `PUT /api/fs/watch` 로 등록한 디렉터리의 직속 항목이 바뀌었다. `changes` 는 `[{path, type}]` 이고 `type` 은 `added`·`updated`·`deleted` 다. `path` 는 등록한 철자 그대로다. 75ms 동안 모아 같은 경로끼리 합친 값이다. 서버가 이벤트를 놓쳤으면 `{overflow: true}` 가 한 번 온다 — 그때 브라우저는 감시하던 디렉터리를 한 번 다시 읽어 맞춘다 |
 
 그 밖의 토픽(`attention`·`activity`·`foreground`·`background`·`todos`·`todo:<toolId>`·`stats:<ms>`·`update`·`telegram`·`git:<repo>`·`git.jobs`·`gitjob:<id>`·`gitconsole:<root>`)과 각 본문은 `docs/internal/perf/CHANNEL_PROTOCOL.md` §5.2 에 있다. 이 토픽들이 있으므로 브라우저는 상태를 알려고 주기적으로 GET 하지 않는다.

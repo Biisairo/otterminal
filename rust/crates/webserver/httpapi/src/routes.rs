@@ -257,6 +257,22 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         put("/api/agent-accounts/item", h!(api_agent_accounts_item)),
         post("/api/agent-accounts/remove", h!(api_agent_accounts_remove)),
         post("/api/agent-accounts/switch", h!(api_agent_accounts_switch)),
+        post(
+            "/api/agent-accounts/refresh",
+            h!(api_agent_accounts_refresh),
+        ),
+        get(
+            "/api/agent-accounts/history",
+            h!(api_agent_accounts_history),
+        ),
+        get(
+            "/api/agent-accounts/autoswitch",
+            h!(api_agent_accounts_autoswitch_get),
+        ),
+        put(
+            "/api/agent-accounts/autoswitch",
+            h!(api_agent_accounts_autoswitch_put),
+        ),
         post("/api/agent-accounts/order", h!(api_agent_accounts_order)),
         get(
             "/api/agent-accounts/mappings",
