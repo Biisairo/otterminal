@@ -11,6 +11,7 @@ mod hooks;
 mod promptlink;
 mod session;
 mod shim;
+mod shim_accounts;
 mod shim_agents;
 mod todo;
 

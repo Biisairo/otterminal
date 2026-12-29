@@ -1,0 +1,20 @@
+[package]
+name = "otter-webserver-domain-agentacct"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+otter-gocompat = { path = "../../../gocompat" }
+otter-shared-platform = { path = "../../../shared/platform" }
+otter-webserver-domain-claudeacct = { path = "../claudeacct" }
+
+[dev-dependencies]
+otter-shared-otterenv = { path = "../../../shared/otterenv" }
+tempfile = { workspace = true }
+time = { workspace = true }

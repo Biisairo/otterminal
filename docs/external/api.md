@@ -337,6 +337,24 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | GET | `/api/claude-accounts/unclaimed` | `{entries:[{name, at, fingerprint}]}` — 주인을 확정하지 못해 보관한 자격증명 목록, 최신 먼저. 내용(토큰)은 싣지 않습니다. `name` 은 `<unix 초>-<지문 12자리>.json` 입니다 |
 | POST | `/api/claude-accounts/unclaimed/remove` | `{name}` — 보관한 자격증명 하나를 지우고 남은 목록을 돌려줍니다. 이름이 형식에 맞지 않으면 400 `claude_account_invalid`, 이미 없으면 그대로 성공입니다 |
 
+### 다른 에이전트의 여러 계정 (`AGENT_ACCOUNTS_SRS`)
+
+계정 데이터는 `$OTTERMINAL_HOME/agent-accounts/<에이전트>/`(권한 700)에 있습니다. 로그인 파일의 권한은 600 이고, 응답에는 로그인의 내용이 없습니다. `agent` 는 여러 계정을 쓰는 에이전트의 이름입니다. 지금은 `pi` 입니다. 없거나 다른 이름이면 400 `agent_account_invalid` 입니다. 오류 본문은 `{code, message}` 입니다. 데이터 폴더 없이 뜬 서버는 모든 종단이 503 `agent_accounts_unavailable` 입니다. 상태가 바뀌면 채널의 `agent.accounts` 토픽으로 `GET /api/agent-accounts` 본문 전체가 나갑니다.
+
+pi 의 계정은 이름을 붙인 로그인 묶음입니다. 처음에는 비어 있고, 그 묶음을 지정한 탭에서 pi 의 `/login` 으로 로그인합니다. otterminal 은 묶음의 내용을 읽지 않습니다.
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET | `/api/agent-accounts?agent=` | `{accounts:[{id, alias, color, addedAt, disabled, threshold?, priority, …}], ranges}`. 배열 순서가 계정 순서입니다. `agent` 를 빼면 `{"<에이전트>": 위의 본문}` 으로 모두 돌려줍니다 |
+| POST | `/api/agent-accounts/add?agent=` | `{alias}` — 빈 묶음을 만들고 `{account, created}` 를 돌려줍니다. 이름은 1~24자입니다 |
+| PUT | `/api/agent-accounts/item?agent=` | `{id, alias?, color?, disabled?, threshold?, clearThreshold?, priority?}` — 고친 계정을 돌려줍니다. 범위 밖이거나 이름이 비면 400 `agent_account_invalid`, 없는 계정은 404 `agent_account_not_found` |
+| POST | `/api/agent-accounts/remove?agent=` | `{id}` — 계정과 그 로그인, 그 계정을 가리키는 폴더·탭 지정을 지웁니다. 로그인은 되살릴 수 없습니다 |
+| POST | `/api/agent-accounts/order?agent=` | `{ids}` — 계정 순서를 바꿉니다. 모든 계정을 한 번씩 담아야 합니다 |
+| GET | `/api/agent-accounts/mappings?agent=` | `{folders:{"<경로>":{accountId}}, tabs:{"<toolId>":{accountId}}}` — 폴더와 탭의 지정. 규칙은 `/api/claude-accounts/mappings` 와 같습니다 |
+| PUT | `/api/agent-accounts/mappings?agent=` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 지정하거나, `accountId` 가 비면 풉니다. GET 과 같은 모양을 돌려줍니다 |
+| GET | `/api/agent-accounts/resolve?agent=&toolId=&cwd=` | `{accountId?, source, folder?, path}` — 그 탭·폴더에서 쓸 계정. 순서는 탭 지정 → 가장 가까운 상위의 폴더 지정 → 없음(`source:"none"`)입니다 |
+| POST | `/api/agent-accounts/launch?agent=` | `{toolId?, cwd}` — `resolve` 와 같이 정하고, 계정이 있으면 그 로그인 파일의 경로(`loginFile`)를 더합니다. 탭의 shim 이 실행할 때 부릅니다. 등록한 계정이 없으면 부르지 않습니다 |
+
 ### Todo (`TODO_CORE_SRS`)
 
 | 메서드 | 경로 | 설명 |
@@ -547,6 +565,7 @@ PTY 가 낸 누적 바이트 수이며, 서버의 `0x04` 통보에서 받은 값
 | `chat` | full | `chat_changed` | `GET /api/chat` 본문 |
 | `focus` | full | `window_focus` | `GET /api/focus` 본문 `{owners}` — 창 포커스 소유권의 **전체 맵**이다 (증분이 아니다) |
 | `claude.accounts` | full | `claude_accounts_changed` | `GET /api/claude-accounts` 본문 |
+| `agent.accounts` | full | (새 토픽) | `GET /api/agent-accounts` 본문 |
 | `alert` | event | `claude_account_alert` | 위 「Claude 다중 계정」의 알림 본문 |
 | `fs` | event | `fs_changed` | `PUT /api/fs/watch` 로 등록한 디렉터리의 직속 항목이 바뀌었다. `changes` 는 `[{path, type}]` 이고 `type` 은 `added`·`updated`·`deleted` 다. `path` 는 등록한 철자 그대로다. 75ms 동안 모아 같은 경로끼리 합친 값이다. 서버가 이벤트를 놓쳤으면 `{overflow: true}` 가 한 번 온다 — 그때 브라우저는 감시하던 디렉터리를 한 번 다시 읽어 맞춘다 |
 

@@ -65,6 +65,8 @@ pub const TELEGRAM_TOPICS_FILE: &str = "telegram-topics.json";
 pub const TELEGRAM_POSTS_FILE: &str = "telegram-posts.json";
 /// Claude 다중 계정의 자리. 0700 이다 (FR-CAC-1).
 pub const CLAUDE_ACCOUNTS_DIR: &str = "claude-accounts";
+pub const AGENT_ACCOUNTS_DIR: &str = "agent-accounts";
+pub const ACCOUNTS_FILE: &str = "accounts.json";
 pub const BIN_DIR: &str = "bin";
 pub const DAEMON_EXE_NAME: &str = "otterminal";
 pub const NOTES_DIR: &str = "notes";

@@ -151,6 +151,9 @@ pub const CODE_CHAT_IMAGE_TIMEOUT: &str = "chat_image_timeout";
 pub const CODE_CHAT_NAME_INVALID: &str = "chat_name_invalid";
 pub const CODE_CHAT_PURPOSE_INVALID: &str = "chat_purpose_invalid";
 pub const CODE_CHAT_ROOMS_FULL: &str = "chat_rooms_full";
+pub const CODE_AGENT_ACCOUNTS_UNAVAILABLE: &str = "agent_accounts_unavailable";
+pub const CODE_AGENT_ACCOUNT_INVALID: &str = "agent_account_invalid";
+pub const CODE_AGENT_ACCOUNT_NOT_FOUND: &str = "agent_account_not_found";
 pub const CODE_CLAUDE_ACCOUNTS_UNAVAILABLE: &str = "claude_accounts_unavailable";
 pub const CODE_CLAUDE_ACCOUNT_NOT_FOUND: &str = "claude_account_not_found";
 pub const CODE_CLAUDE_ACCOUNT_INVALID: &str = "claude_account_invalid";
@@ -352,6 +355,11 @@ pub(crate) const TELEGRAM_CODES: &[&str] = &[
     CODE_TELEGRAM_SEND_FAILED,
     CODE_TELEGRAM_AGENTS_NEED_TOPICS,
 ];
+pub(crate) const AGENT_ACCOUNT_CODES: &[&str] = &[
+    CODE_AGENT_ACCOUNTS_UNAVAILABLE,
+    CODE_AGENT_ACCOUNT_INVALID,
+    CODE_AGENT_ACCOUNT_NOT_FOUND,
+];
 pub(crate) const CLAUDE_CODES: &[&str] = &[
     CODE_CLAUDE_ACCOUNTS_UNAVAILABLE,
     CODE_CLAUDE_ACCOUNT_NOT_FOUND,
@@ -388,6 +396,27 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "허용 목록 계층이 아직 서지 않았습니다.",
             recover: "잠시 뒤 다시 시도하세요.",
+        },
+    ),
+    (
+        "agent_account_invalid",
+        Doc {
+            meaning: "보낸 값이 맞지 않습니다 — 여러 계정을 쓰지 않는 에이전트이거나, 이름이 비었거나 너무 길거나, 경로가 절대 경로가 아니거나, 순서에 빠진 계정이 있습니다.",
+            recover: "안내에 나온 값을 고쳐 다시 시도하세요.",
+        },
+    ),
+    (
+        "agent_account_not_found",
+        Doc {
+            meaning: "그 계정이 없습니다. 다른 화면에서 지웠을 수 있습니다.",
+            recover: "목록을 다시 받아 지금 있는 계정을 고르세요.",
+        },
+    ),
+    (
+        "agent_accounts_unavailable",
+        Doc {
+            meaning: "이 서버에는 에이전트 계정 기능이 서지 않았습니다 — 데이터 폴더 없이 떴습니다.",
+            recover: "otterminal 을 데이터 폴더($OTTERMINAL_HOME)와 함께 다시 띄우세요.",
         },
     ),
     (

@@ -55,6 +55,7 @@ pub const CLAUDE_ACCOUNTS_HISTORY: &str = "/api/claude-accounts/history";
 pub const CLAUDE_ACCOUNTS_AUTOSWITCH: &str = "/api/claude-accounts/autoswitch";
 pub const CLAUDE_ACCOUNTS_MAPPINGS: &str = "/api/claude-accounts/mappings";
 pub const CLAUDE_ACCOUNTS_LAUNCH: &str = "/api/claude-accounts/launch";
+pub const AGENT_ACCOUNTS_LAUNCH: &str = "/api/agent-accounts/launch";
 
 // 간선.
 pub const EDGES: &str = "/api/edges";
@@ -113,6 +114,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("CLAUDE_ACCOUNTS_AUTOSWITCH", CLAUDE_ACCOUNTS_AUTOSWITCH),
     ("CLAUDE_ACCOUNTS_MAPPINGS", CLAUDE_ACCOUNTS_MAPPINGS),
     ("CLAUDE_ACCOUNTS_LAUNCH", CLAUDE_ACCOUNTS_LAUNCH),
+    ("AGENT_ACCOUNTS_LAUNCH", AGENT_ACCOUNTS_LAUNCH),
     ("EDGES", EDGES),
     ("EDGES_ADD", EDGES_ADD),
     ("EDGES_REMOVE", EDGES_REMOVE),

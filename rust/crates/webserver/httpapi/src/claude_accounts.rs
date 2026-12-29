@@ -290,17 +290,17 @@ struct AutoSummary {
 }
 
 #[derive(Serialize)]
-struct AddBody {
-    account: ca::Account,
-    created: bool,
+pub(crate) struct AddBody {
+    pub(crate) account: ca::Account,
+    pub(crate) created: bool,
 }
 
 #[derive(Serialize)]
-struct OkBody {
+pub(crate) struct OkBody {
     ok: bool,
 }
 
-const OK: OkBody = OkBody { ok: true };
+pub(crate) const OK: OkBody = OkBody { ok: true };
 
 #[derive(Serialize)]
 struct Entries<T> {
@@ -309,14 +309,14 @@ struct Entries<T> {
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-struct IdReq {
-    id: String,
+pub(crate) struct IdReq {
+    pub(crate) id: String,
 }
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-struct OrderReq {
-    ids: Vec<String>,
+pub(crate) struct OrderReq {
+    pub(crate) ids: Vec<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -345,20 +345,20 @@ struct ResetReq {
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-struct MappingReq {
-    folder: String,
+pub(crate) struct MappingReq {
+    pub(crate) folder: String,
     #[serde(rename = "toolId")]
-    tool_id: String,
+    pub(crate) tool_id: String,
     #[serde(rename = "accountId")]
-    account_id: String,
+    pub(crate) account_id: String,
 }
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-struct LaunchReq {
+pub(crate) struct LaunchReq {
     #[serde(rename = "toolId")]
-    tool_id: String,
-    cwd: String,
+    pub(crate) tool_id: String,
+    pub(crate) cwd: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -445,7 +445,7 @@ fn claude_accounts_fail(err: &ca::Error) -> Response {
     )
 }
 
-fn ok_json<T: Serialize + ?Sized>(v: &T) -> Response {
+pub(crate) fn ok_json<T: Serialize + ?Sized>(v: &T) -> Response {
     httpresp::json(StatusCode::OK, v)
 }
 
@@ -473,6 +473,7 @@ macro_rules! tri {
         }
     };
 }
+pub(crate) use tri;
 
 impl Server {
     /// Go `claudeAccountsReady`.
@@ -702,22 +703,26 @@ impl Server {
     /// Go `claudePruneTabs`: 도구 목록을 아는 때에만, 살아 있지 않은 도구의 탭 지정을 지운다
     /// (FR-CAC-81a). 목록을 모르는 동안(데몬 재접속 창)에는 지우지 않는다.
     async fn claude_prune_tabs(&self, w: &ClaudeAcctWire) {
-        let Some(tools) = self.deps.tools.clone() else {
-            return;
-        };
         let svc = w.svc.clone();
-        let changed = off_thread(move || {
-            let live: std::collections::HashSet<String> =
-                tools.list_ok()?.into_iter().map(|t| t.id).collect();
-            Some(svc.prune_tabs(|id| live.contains(id)))
-        })
-        .await
-        .flatten();
-        match changed {
+        match self.prune_dead_tabs(move |live| svc.prune_tabs(live)).await {
             Some(Ok(true)) => self.claude_accounts_changed(),
             Some(Err(e)) => infof!(None, "claude-accounts: 탭 지정을 정리하지 못했다: {e}"),
             _ => {}
         }
+    }
+
+    pub(crate) async fn prune_dead_tabs(
+        &self,
+        prune: impl FnOnce(&dyn Fn(&str) -> bool) -> Result<bool, ca::Error> + Send + 'static,
+    ) -> Option<Result<bool, ca::Error>> {
+        let tools = self.deps.tools.clone()?;
+        off_thread(move || {
+            let live: std::collections::HashSet<String> =
+                tools.list_ok()?.into_iter().map(|t| t.id).collect();
+            Some(prune(&|id| live.contains(id)))
+        })
+        .await
+        .flatten()
     }
 
     async fn claude_mappings_reply(&self, w: &ClaudeAcctWire) -> Response {

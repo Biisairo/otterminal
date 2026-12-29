@@ -190,7 +190,7 @@ fn valid_color(c: &str) -> bool {
 }
 
 /// 아직 쓰지 않은 첫 색이다. 다 썼으면 계정 수로 돌려 쓴다.
-pub(crate) fn pick_color(accts: &[Account]) -> String {
+pub fn pick_color(accts: &[Account]) -> String {
     PALETTE
         .iter()
         .find(|c| !accts.iter().any(|a| a.color == **c))

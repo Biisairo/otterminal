@@ -44,7 +44,7 @@ pub use auto::{
     AutoSettings, AutoState, AutoStateView, AutoView, LastSwitch, NotifyFn, ProcsFn,
     cswap_auto_running,
 };
-pub use backup::BackupStore;
+pub use backup::{BackupStore, valid_id};
 pub use claudecfg::{OAuthAccount, read_oauth_account, splice_oauth_account};
 pub use client::{
     Client, DEFAULT_API_BASE, DEFAULT_TOKEN_BASE, Identity, ProfileLookup, TokenResult,
@@ -78,7 +78,7 @@ pub use smart::{
     REASON_STAY, STRATEGY_BEST, STRATEGY_NEXT, STRATEGY_NEXT_AVAILABLE, SwitchRequest,
 };
 pub use source::{AccountSource, Found, Refreshed};
-pub use store::{ACCOUNT_RANGES, Account, AutoRange, Patch, State, Store};
+pub use store::{ACCOUNT_RANGES, Account, AutoRange, Patch, State, Store, pick_color};
 pub use unclaimed::UnclaimedEntry;
 pub use usage::{Models, ScopedWindow, Spend, Usage, Window, parse_usage};
 pub use view::{

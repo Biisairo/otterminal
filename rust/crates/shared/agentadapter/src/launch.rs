@@ -1,8 +1,22 @@
+use std::io;
 use std::path::{Path, PathBuf};
 
 use otter_shared_otterenv as otterenv;
 
 pub type Version = (u32, u32, u32);
+
+#[derive(Debug, Clone, Copy)]
+pub struct LaunchAccount<'a> {
+    pub id: &'a str,
+    pub login: &'a Path,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Accounts {
+    pub login_file: &'static str,
+    pub empty_login: &'static str,
+    pub asks: fn(&LaunchCtx<'_>) -> bool,
+}
 
 pub struct LaunchCtx<'a> {
     pub home: &'a Path,
@@ -11,6 +25,7 @@ pub struct LaunchCtx<'a> {
     pub args: &'a [String],
     pub env: &'a dyn Fn(&str) -> String,
     pub version: &'a dyn Fn() -> Option<Version>,
+    pub account: Option<LaunchAccount<'a>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -19,7 +34,7 @@ pub struct LaunchPlan {
     pub env: Vec<(String, String)>,
 }
 
-pub type LaunchPlanFn = fn(&LaunchCtx<'_>) -> LaunchPlan;
+pub type LaunchPlanFn = fn(&LaunchCtx<'_>) -> io::Result<LaunchPlan>;
 
 impl LaunchCtx<'_> {
     pub(crate) fn bin(&self) -> PathBuf {

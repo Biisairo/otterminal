@@ -69,6 +69,7 @@ members = [
     "crates/web",
     "crates/webserver/action",
     "crates/webserver/apierr",
+    "crates/webserver/domain/agentacct",
     "crates/webserver/domain/claudeacct",
     "crates/webserver/domain/ext",
     "crates/webserver/domain/git/core",

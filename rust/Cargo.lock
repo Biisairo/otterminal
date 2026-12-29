@@ -4184,6 +4184,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "otter-webserver-domain-agentacct"
+version = "2.1.5"
+dependencies = [
+ "otter-gocompat",
+ "otter-shared-otterenv",
+ "otter-shared-platform",
+ "otter-webserver-domain-claudeacct",
+ "tempfile",
+ "time",
+]
+
+[[package]]
 name = "otter-webserver-domain-agentsession"
 version = "2.1.5"
 dependencies = [
@@ -4560,6 +4572,7 @@ dependencies = [
  "otter-web-assets",
  "otter-webserver-action",
  "otter-webserver-apierr",
+ "otter-webserver-domain-agentacct",
  "otter-webserver-domain-agentsession",
  "otter-webserver-domain-claudeacct",
  "otter-webserver-domain-contextpolicy",

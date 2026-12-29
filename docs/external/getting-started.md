@@ -504,6 +504,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `telegram-topics.json` | 채팅 방과 Telegram 토픽의 짝 | ✅ |
 | `telegram-posts.json` | 채팅 글과 Telegram 글의 짝. 답장을 이을 때 씁니다. id 만 있고 본문은 없습니다 | ✅ |
 | `claude-accounts/` | Claude 다중 계정 (계정 목록·자격증명 백업·사용량 캐시) | ✅ macOS 가 아닌 OS 에서는 자격증명이 들어가므로 백업 파일을 남에게 주지 마세요 |
+| `agent-accounts/` | pi 의 로그인 묶음 (묶음 목록·로그인 파일·폴더와 탭 지정) | ✅ 로그인이 들어가므로 백업 파일을 남에게 주지 마세요 |
 | `notes/` | 메모장 | ✅ |
 | `git-worktrees/` | Git 창에서 만든 worktree | ✅ |
 | `holt/` | 에이전트 홈. 텔레그램에서 연 에이전트의 작업 폴더 | ✅ 에이전트가 만든 파일이 모두 들어갑니다 |
@@ -512,7 +513,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `ext/` | 편집기 플러그인·언어 서버 | ❌ 다시 받을 수 있습니다 |
 | `cache/` | 컨테이너용 리눅스 헬퍼 | ❌ |
 | `worktrees/` | 앞 판의 Run 이 만든 worktree | ❌ |
-| `agent-homes/` | codex 의 설정 폴더(`~/.codex`)를 링크로 겹친 폴더와 기억해 둔 codex 의 판. 로그인과 대화 기록은 원래 폴더에 남습니다 | ❌ |
+| `agent-homes/` | codex 와 pi 의 설정 폴더(`~/.codex`·`~/.pi/agent`)를 링크로 겹친 폴더와 기억해 둔 codex 의 판. 대화 기록은 원래 폴더에 남습니다. pi 의 폴더는 로그인 묶음을 지정한 탭에서만 만듭니다 | ❌ |
 | `tool-history/` | 도구 셸의 히스토리 | ❌ |
 | `tool-home/` | `--isolated` 기동에서 도구 셸이 쓰는 홈 | ❌ |
 | `paned.sock` · `paned.pid` · `paned.build` | 데몬 IPC 와 코드 지문 | ❌ |

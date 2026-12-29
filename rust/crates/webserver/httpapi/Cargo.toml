@@ -64,6 +64,7 @@ otter-shared-workspace = { path = "../../shared/workspace" }
 otter-web-assets = { path = "../../web" }
 otter-webserver-action = { path = "../action" }
 otter-webserver-apierr = { path = "../apierr" }
+otter-webserver-domain-agentacct = { path = "../domain/agentacct" }
 otter-webserver-domain-claudeacct = { path = "../domain/claudeacct" }
 otter-webserver-domain-contextpolicy = { path = "../domain/contextpolicy" }
 otter-webserver-domain-ext = { path = "../domain/ext" }

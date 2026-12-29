@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::io;
 use std::path::Path;
 
 use otter_gocompat::json::{self, RawMessage};
@@ -79,6 +80,7 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     session_pids: None,
     install_assets: Some(|s| ADAPTER.install_handoff(s)),
     launch_plan: Some(launch_plan),
+    accounts: None,
     prompt_link: true,
     queue: Some(queue_argv),
     handoff: Handoff::Skill,
@@ -223,28 +225,28 @@ fn opens_chat(c: &LaunchCtx<'_>) -> bool {
     true
 }
 
-fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {
+fn launch_plan(c: &LaunchCtx<'_>) -> io::Result<LaunchPlan> {
     if !opens_chat(c) {
-        return LaunchPlan::default();
+        return Ok(LaunchPlan::default());
     }
     let Some(otterctl) = c.otterctl() else {
-        return LaunchPlan::default();
+        return Ok(LaunchPlan::default());
     };
     let Some(version) = (c.version)().filter(|v| *v >= HOOKS_SINCE) else {
         let notify = json!([otterctl, "notify", ID]);
-        return LaunchPlan {
+        return Ok(LaunchPlan {
             args: vec!["-c".to_owned(), format!("notify={notify}")],
             ..LaunchPlan::default()
-        };
+        });
     };
     let mut args = Vec::new();
     if version >= NO_DAEMON_SINCE && !c.has_flag(&["--no-daemon", "--remote", "--cloud"]) {
         args.push("--no-daemon".to_owned());
     }
-    let env = overlay_env(c);
+    let env = overlay_env(c, ID);
     args.extend(hook_args(&otterctl, has_skill(c, &env)));
     args.extend(mcp_args(c, &otterctl, &env));
-    LaunchPlan { args, env }
+    Ok(LaunchPlan { args, env })
 }
 
 fn mcp_args(c: &LaunchCtx<'_>, otterctl: &str, tab_env: &[(String, String)]) -> Vec<String> {

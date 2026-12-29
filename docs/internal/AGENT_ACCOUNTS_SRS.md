@@ -1,7 +1,7 @@
 # SRS: codex · pi 의 여러 계정 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: pi 와 codex 의 구현 전부(9절). claude 의 공통 코드를 가르는 일(D-MAC-8)만 끝났다. 순서는 `AGENT_ACCOUNTS_HANDOFF.md` 2절
+> **남은 것**: codex 의 구현 전부, pi 와 codex 의 화면과 `otterctl`(3.5절), 격리 실행. 끝난 것은 D-MAC-8 과 pi 의 등록·지정·실행(FR-MAC-6·7·20~22·25)이다. 순서는 `AGENT_ACCOUNTS_HANDOFF.md` 2절
 >
 > 승인: 사용자(2026-12-29, 채팅) "조서 더 한뒤 스팩 보강하여 시작"
 >
@@ -75,7 +75,7 @@ codex 0.180.0, pi 1.12 의 소스와 이 저장소의 코드에서 읽었다. �
 ### 3.2 묶음 P — 탭·폴더별 지정
 
 - **FR-MAC-20** 지정과 해석의 규칙은 FR-CAC-80·81·81a 와 같아야 한다(shall). 탭 지정이 폴더보다 앞선다. 지정은 에이전트마다 따로다.
-- **FR-MAC-21** 탭에서 `codex` 나 `pi` 를 실행하면 shim 이 서버에 계정을 묻고, 받은 로그인 파일로 계정 홈을 만들어 넘겨야 한다(shall). `login` 과 `logout` 은 묻지 않고 기본 자리에서 실행한다. 사용자가 `CODEX_HOME` 이나 `PI_CODING_AGENT_DIR` 을 스스로 정했거나 `--agent-dir` 을 주었으면 묻지 않는다.
+- **FR-MAC-21** 탭에서 `codex` 나 `pi` 를 실행하면 shim 이 서버에 계정을 묻고, 받은 로그인 파일로 계정 홈을 만들어 넘겨야 한다(shall). codex 의 `login` 과 `logout` 은 묻지 않고 기본 자리에서 실행한다. pi 의 `auth login` 과 `auth logout` 에는 지정한 묶음을 적용한다. 등록된 계정이 하나도 없으면 묻지 않는다(NFR-MAC-7). 사용자가 `CODEX_HOME` 이나 `PI_CODING_AGENT_DIR` 을 스스로 정했거나 `--agent-dir` 을 주었으면 묻지 않는다.
 - **FR-MAC-22** 계정 홈은 로그인만 그 계정의 것을 쓰고 설정, 대화 기록, 스킬, 확장은 원래 폴더의 것을 함께 써야 한다(shall). 한 계정에서 한 대화를 다른 계정으로 이어 갈 수 있다. 계정 홈의 폴더 이름은 `codex-<12자>` 보다 길지 않아야 한다(소켓 경로의 길이 한계).
 - **FR-MAC-23** 등록된 codex 계정이 있으면 지정이 없는 탭의 codex 도 활성 계정의 계정 홈으로 띄워야 한다(shall). 뒤에 전환해도 이미 도는 codex 는 처음의 계정을 계속 쓴다.
 - **FR-MAC-24** 계정 홈의 로그인 링크는 언제나 계정 경로를 가리키고, 전환해도 바뀌지 않아야 한다(shall). 그래서 도는 codex 가 갱신한 토큰은 전환 도중에도 제 계정에 저장된다.
@@ -106,7 +106,7 @@ codex 0.180.0, pi 1.12 의 소스와 이 저장소의 코드에서 읽었다. �
 - **FR-MAC-81** 탭과 폴더의 메뉴에 `Codex 계정`, `pi 로그인` 을 더해야 한다(shall). 등록된 계정이 없는 에이전트의 항목은 보이지 않는다.
 - **FR-MAC-82** 탭의 계정 색은 하나만 칠해야 한다(shall). 그 탭에서 도는 에이전트의 지정을 쓰고, 도는 것이 없으면 claude, codex, pi 의 차례로 첫 지정을 쓴다. 툴팁에는 모두 적는다.
 - **FR-MAC-83** `otterctl account` 에 `--agent codex|pi` 를 더해야 한다(shall). 주지 않으면 지금처럼 claude 다. 새 명령 `login` 은 codex 에만 있다.
-- **FR-MAC-84** 서버의 경로는 `/api/agent-accounts/<동작>?agent=codex|pi` 이고, 동작과 본문은 `/api/claude-accounts/<동작>` 과 같은 이름을 써야 한다(shall). `reset` 과 `unclaimed` 는 없고, pi 에는 `switch`·`refresh`·`autoswitch`·`history` 도 없다. 바뀌면 `agent.accounts` 토픽으로 알린다.
+- **FR-MAC-84** 서버의 경로는 `/api/agent-accounts/<동작>?agent=codex|pi` 이고, 동작과 본문은 `/api/claude-accounts/<동작>` 과 같은 이름을 써야 한다(shall). `agent` 없이 `GET /api/agent-accounts` 를 부르면 에이전트마다의 본문을 한 번에 준다. `reset` 과 `unclaimed` 는 없고, pi 에는 `switch`·`refresh`·`autoswitch`·`history` 도 없다. 바뀌면 `agent.accounts` 토픽으로 알린다.
 
 ## 4. 비기능 요구사항
 
@@ -188,3 +188,11 @@ codex 0.180.0, pi 1.12 의 소스와 이 저장소의 코드에서 읽었다. �
 | FR-MAC-43·43a | `auth.lock` 아래에서 갱신한다 | 저장만 두 잠금 아래에서 하고, 쓴 토큰은 끝까지 저장한다 | codex 의 방식과 같다. 저장하지 못한 새 토큰은 되찾을 수 없다 |
 | FR-MAC-40·45 | 창의 이름만 정했다 | 길이로 가르고, 모델별 창과 창 없는 계정을 정했다 | 자리와 길이가 정해져 있지 않다 |
 | D-MAC-8 | 셈만 함께 쓴다 | 조회 엔진과 자동 전환까지 함께 쓴다 | 자격증명을 다루는 몇 곳만 묶여 있었다 |
+
+2026-12-29 구현 ②(pi). 범위는 바뀌지 않았다.
+
+| 항목 | 이전 | 지금 | 까닭 |
+|---|---|---|---|
+| FR-MAC-21 | `login` 과 `logout` 은 기본 자리에서 실행한다 | codex 에만 해당한다. pi 의 `auth login` 은 지정한 묶음에 로그인한다 | codex 의 `login`·`logout` 은 링크를 지운다. pi 는 로그인 파일을 제자리에 쓴다. 기본 자리에서 실행하면 묶음을 지정한 탭에서 한 로그인이 기본 로그인을 덮는다 |
+| FR-MAC-21 | 언제나 서버에 묻는다 | 등록된 계정이 없으면 묻지 않는다 | 서버가 오류를 내도 여러 계정을 쓰지 않는 사용자의 실행이 멈추지 않는다(NFR-MAC-7) |
+| FR-MAC-84 | `agent` 를 언제나 준다 | 목록은 `agent` 없이도 부를 수 있다 | 토픽 하나가 모든 에이전트의 본문을 싣는다 |

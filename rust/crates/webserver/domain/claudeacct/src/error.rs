@@ -90,7 +90,7 @@ pub struct Error {
 }
 
 impl Error {
-    pub(crate) fn new(msg: impl Into<String>) -> Self {
+    pub fn new(msg: impl Into<String>) -> Self {
         Self {
             msg: msg.into(),
             sentinel: None,
@@ -107,7 +107,7 @@ impl Error {
     }
 
     /// Go `fmt.Errorf("%w: <detail>", sentinel)`.
-    pub(crate) fn with_detail(s: Sentinel, detail: impl fmt::Display) -> Self {
+    pub fn with_detail(s: Sentinel, detail: impl fmt::Display) -> Self {
         Self {
             msg: format!("{}: {detail}", s.text()),
             sentinel: Some(s),

@@ -1,6 +1,8 @@
+use std::io;
+
 use crate::ext::{self, ext_args};
 use crate::launch::{LaunchCtx, LaunchPlan};
-use crate::{Adapter, Handoff, PolicyInjection, Signals};
+use crate::{Accounts, Adapter, Handoff, PolicyInjection, Signals, pi_home};
 
 const ID: &str = "pi";
 
@@ -30,6 +32,11 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     session_pids: None,
     install_assets: Some(|s| ext::install(s, &ADAPTER)),
     launch_plan: Some(launch_plan),
+    accounts: Some(Accounts {
+        login_file: pi_home::LOGIN,
+        empty_login: "{}",
+        asks: pi_home::asks_account,
+    }),
     prompt_link: true,
     queue: None,
     handoff: Handoff::Extension,
@@ -39,14 +46,14 @@ pub(crate) static ADAPTER: Adapter = Adapter {
     unreported_end: None,
 };
 
-fn launch_plan(c: &LaunchCtx<'_>) -> LaunchPlan {
-    if c.args.first().is_some_and(|a| subcommand_like(a)) {
-        return LaunchPlan::default();
-    }
-    LaunchPlan {
-        args: ext_args(c, ID),
-        ..LaunchPlan::default()
-    }
+fn launch_plan(c: &LaunchCtx<'_>) -> io::Result<LaunchPlan> {
+    let env = pi_home::overlay_env(c, ID)?;
+    let args = if c.args.first().is_some_and(|a| subcommand_like(a)) {
+        Vec::new()
+    } else {
+        ext_args(c, ID)
+    };
+    Ok(LaunchPlan { args, env })
 }
 
 fn subcommand_like(word: &str) -> bool {
