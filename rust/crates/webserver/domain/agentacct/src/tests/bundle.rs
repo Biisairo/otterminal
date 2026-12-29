@@ -7,7 +7,7 @@ use otter_shared_otterenv::ACCOUNTS_FILE;
 use otter_webserver_domain_claudeacct::{Patch, SOURCE_FOLDER, SOURCE_NONE, SOURCE_TAB, Sentinel};
 use time::OffsetDateTime;
 
-use crate::{LoginShape, Logins};
+use crate::{LoginKind, LoginShape, Logins};
 
 struct Desk {
     _root: tempfile::TempDir,
@@ -32,7 +32,7 @@ fn open(base: &Path) -> Logins {
         &base.join("agent-accounts/pi"),
         LoginShape {
             file: "auth.json",
-            empty: "{}",
+            kind: LoginKind::Bundle { empty: "{}" },
         },
         Arc::new(|| OffsetDateTime::UNIX_EPOCH),
         Arc::new(move || format!("id-{}", next.fetch_add(1, Ordering::Relaxed))),
@@ -158,20 +158,20 @@ fn launch_follows_the_tab_then_the_deepest_folder() {
         d.base.join("repo").to_string_lossy().into_owned(),
         deep.to_string_lossy().into_owned(),
     );
-    let none = d.logins.launch("t1", &deep).unwrap();
+    let none = d.logins.launch("t1", &deep, None).unwrap();
     assert_eq!(none.resolution.source, SOURCE_NONE);
     assert_eq!(none.login, None);
     d.logins.mappings().set_folder(&repo, &a.id).unwrap();
-    let got = d.logins.launch("t1", &deep).unwrap();
+    let got = d.logins.launch("t1", &deep, None).unwrap();
     assert_eq!(got.resolution.source, SOURCE_FOLDER);
     assert_eq!(got.login, Some(d.logins.login_path(&a.id)));
     d.logins.mappings().set_tab("t1", &b.id).unwrap();
-    let got = d.logins.launch("t1", &deep).unwrap();
+    let got = d.logins.launch("t1", &deep, None).unwrap();
     assert_eq!(got.resolution.source, SOURCE_TAB);
     assert_eq!(got.login, Some(d.logins.login_path(&b.id)));
     assert!(
         d.logins
-            .launch("t1", "rel")
+            .launch("t1", "rel", None)
             .unwrap_err()
             .is(Sentinel::Invalid)
     );
@@ -185,10 +185,10 @@ fn launch_keeps_a_login_and_restores_a_lost_one() {
     let file = d.logins.login_path(&a.id);
     let cwd = d.base.to_string_lossy().into_owned();
     fs::write(&file, "not even json").unwrap();
-    d.logins.launch("t", &cwd).unwrap();
+    d.logins.launch("t", &cwd, None).unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), "not even json");
     fs::remove_dir_all(file.parent().unwrap()).unwrap();
-    d.logins.launch("t", &cwd).unwrap();
+    d.logins.launch("t", &cwd, None).unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), "{}");
 }
 
@@ -201,7 +201,7 @@ fn launch_refuses_a_login_that_is_not_a_file() {
     fs::remove_file(&file).unwrap();
     fs::create_dir(&file).unwrap();
     let cwd = d.base.to_string_lossy().into_owned();
-    assert!(d.logins.launch("t", &cwd).is_err());
+    assert!(d.logins.launch("t", &cwd, None).is_err());
 }
 
 #[test]

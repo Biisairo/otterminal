@@ -7,7 +7,7 @@ use otter_shared_agentadapter::{Accounts, account_agents};
 use otter_shared_httpresp::Response;
 use otter_shared_otterlog::infof;
 use otter_webserver_apierr as apierr;
-use otter_webserver_domain_agentacct::{Launch, LoginShape, Logins};
+use otter_webserver_domain_agentacct::{Launch, LoginKind, LoginShape, Logins};
 use otter_webserver_domain_claudeacct as ca;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -32,7 +32,9 @@ pub(crate) fn init_agent_accounts(cfg: &Config) -> Option<AgentLogins> {
     let open = |id: &str, spec: Accounts| {
         let shape = LoginShape {
             file: spec.login_file,
-            empty: spec.empty_login,
+            kind: LoginKind::Bundle {
+                empty: spec.empty_login,
+            },
         };
         Arc::new(Logins::open(
             &root.join(id),
@@ -244,7 +246,7 @@ impl Server {
         self.prune_login_tabs(logins).await;
         let (tool_id, cwd) = (r.q("toolId"), r.q("cwd"));
         ok_json(&tri!(
-            blocking(logins, move |l| l.mappings().resolve(&tool_id, &cwd)).await
+            blocking(logins, move |l| l.resolve(&tool_id, &cwd)).await
         ))
     }
 
@@ -253,7 +255,7 @@ impl Server {
         let req: LaunchReq = tri!(read_json_body(r).await);
         self.prune_login_tabs(logins).await;
         let Launch { resolution, login } =
-            tri!(blocking(logins, move |l| l.launch(&req.tool_id, &req.cwd)).await);
+            tri!(blocking(logins, move |l| l.launch(&req.tool_id, &req.cwd, None)).await);
         ok_json(&LaunchBody {
             resolution,
             login_file: login.map(|p| p.to_string_lossy().into_owned()),

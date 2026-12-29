@@ -1,7 +1,7 @@
 # SRS: codex · pi 의 여러 계정 — IEEE 29148
 
 > **문서 상태**: 승인·구현중
-> **남은 것**: codex 의 구현 전부, pi 와 codex 의 화면과 `otterctl`(3.5절), 격리 실행. 끝난 것은 D-MAC-8 과 pi 의 등록·지정·실행(FR-MAC-6·7·20~22·25)이다. 순서는 `AGENT_ACCOUNTS_HANDOFF.md` 2절
+> **남은 것**: codex 의 구현 전부, pi 와 codex 의 화면과 `otterctl`(3.5절), 격리 실행. 끝난 것은 D-MAC-8, pi 의 등록·지정·실행(FR-MAC-6·7·20~22·25), codex 계정의 저장과 등록(FR-MAC-1·2·4·5·8, `domain/agentacct`)이다. codex 의 서버 경로·shim·`otterctl account login` 은 아직 없다. 순서는 `AGENT_ACCOUNTS_HANDOFF.md` 2절
 >
 > 승인: 사용자(2026-12-29, 채팅) "조서 더 한뒤 스팩 보강하여 시작"
 >

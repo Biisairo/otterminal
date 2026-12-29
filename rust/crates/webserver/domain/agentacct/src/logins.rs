@@ -9,13 +9,20 @@ use otter_webserver_domain_claudeacct::{
     pick_color, valid_id,
 };
 
-const DIR_MODE: u32 = 0o700;
-const FILE_MODE: u32 = 0o600;
+use crate::owned::{Owned, OwnedShape};
+use crate::{DIR_MODE, FILE_MODE};
 
-#[derive(Debug, Clone, Copy)]
+pub const SOURCE_ACTIVE: &str = "active";
+
+#[derive(Clone)]
+pub enum LoginKind {
+    Bundle { empty: &'static str },
+    Owned(OwnedShape),
+}
+
 pub struct LoginShape {
     pub file: &'static str,
-    pub empty: &'static str,
+    pub kind: LoginKind,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -25,18 +32,24 @@ pub struct Launch {
 }
 
 pub struct Logins {
-    dir: PathBuf,
-    shape: LoginShape,
-    store: Store,
-    now: Clock,
-    new_id: IdGen,
+    pub(crate) dir: PathBuf,
+    pub(crate) shape: LoginShape,
+    pub(crate) store: Store,
+    pub(crate) owned: Option<Owned>,
+    pub(crate) now: Clock,
+    pub(crate) new_id: IdGen,
 }
 
 impl Logins {
     pub fn open(dir: &Path, shape: LoginShape, now: Clock, new_id: IdGen) -> Self {
+        let owned = match &shape.kind {
+            LoginKind::Owned(o) => Some(Owned::open(o.clone(), dir, shape.file)),
+            LoginKind::Bundle { .. } => None,
+        };
         Self {
             dir: dir.to_owned(),
             shape,
+            owned,
             store: Store::open(dir),
             now,
             new_id,
@@ -51,7 +64,10 @@ impl Logins {
     }
 
     pub fn state(&self) -> Result<State, Error> {
-        self.store.load()
+        match &self.owned {
+            Some(o) => self.settled_state(o),
+            None => self.store.load(),
+        }
     }
 
     pub fn login_path(&self, id: &str) -> PathBuf {
@@ -59,6 +75,12 @@ impl Logins {
     }
 
     pub fn add(&self, alias: &str) -> Result<Account, Error> {
+        let LoginKind::Bundle { empty } = self.shape.kind else {
+            return Err(Error::with_detail(
+                Sentinel::Invalid,
+                "이름만으로 만들 수 없는 에이전트입니다",
+            ));
+        };
         let named = named(&Patch {
             alias: Some(alias.to_owned()),
             ..Patch::default()
@@ -70,7 +92,7 @@ impl Logins {
             added_at: GoTime((self.now)()),
             ..Account::default()
         };
-        self.ensure_login(&account.id)?;
+        self.ensure_login(&account.id, empty)?;
         let saved = self.store.update(|st| {
             account.color = pick_color(&st.accounts);
             st.accounts.push(account.clone());
@@ -84,6 +106,9 @@ impl Logins {
     }
 
     pub fn update(&self, id: &str, patch: &Patch) -> Result<Account, Error> {
+        if self.owned.is_some() {
+            return self.store.patch(id, patch);
+        }
         self.store.patch(id, &named(patch)?)
     }
 
@@ -99,21 +124,54 @@ impl Logins {
         self.mappings().drop_account(id)?;
         self.store.update(|st| {
             st.accounts.retain(|a| a.id != id);
+            if st.active_id == id {
+                st.active_id.clear();
+            }
             Ok(())
         })
     }
 
-    pub fn launch(&self, tool_id: &str, cwd: &str) -> Result<Launch, Error> {
-        let resolution = self.mappings().resolve(tool_id, cwd)?;
-        let login = if resolution.account_id.is_empty() {
-            None
-        } else {
-            Some(self.ensure_login(&resolution.account_id)?)
-        };
-        Ok(Launch { resolution, login })
+    pub fn resolve(&self, tool_id: &str, cwd: &str) -> Result<Resolution, Error> {
+        let mut found = self.mappings().resolve(tool_id, cwd)?;
+        if found.account_id.is_empty() && self.owned.is_some() {
+            found.account_id = self.state()?.active_id;
+            if !found.account_id.is_empty() {
+                found.source = SOURCE_ACTIVE.to_owned();
+            }
+        }
+        Ok(found)
     }
 
-    fn ensure_login(&self, id: &str) -> Result<PathBuf, Error> {
+    pub fn launch(&self, tool_id: &str, cwd: &str, pid: Option<i32>) -> Result<Launch, Error> {
+        let resolution = self.resolve(tool_id, cwd)?;
+        let id = &resolution.account_id;
+        if id.is_empty() {
+            return Ok(Launch {
+                resolution,
+                login: None,
+            });
+        }
+        let login = match (&self.shape.kind, &self.owned) {
+            (LoginKind::Bundle { empty }, _) => self.ensure_login(id, empty)?,
+            (_, owned) => {
+                let st = self.state()?;
+                let at = st.find(id).ok_or(Error::from(Sentinel::NotFound))?;
+                if !self.signed_in(&st.accounts[at]) {
+                    return Err(Sentinel::ReloginRequired.into());
+                }
+                if let (Some(o), Some(pid)) = (owned, pid) {
+                    o.running.note(pid, id)?;
+                }
+                self.login_path(id)
+            }
+        };
+        Ok(Launch {
+            resolution,
+            login: Some(login),
+        })
+    }
+
+    fn ensure_login(&self, id: &str, empty: &str) -> Result<PathBuf, Error> {
         check_id(id)?;
         let path = self.login_path(id);
         match fs::symlink_metadata(&path) {
@@ -123,7 +181,7 @@ impl Logins {
             Err(_) => {}
         }
         oserr::mkdir_all(&self.dir.join(id).to_string_lossy(), DIR_MODE)?;
-        otter_shared_platform::write_file_atomic(&path, self.shape.empty.as_bytes(), FILE_MODE)?;
+        otter_shared_platform::write_file_atomic(&path, empty.as_bytes(), FILE_MODE)?;
         Ok(path)
     }
 

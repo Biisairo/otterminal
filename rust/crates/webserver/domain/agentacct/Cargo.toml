@@ -10,9 +10,14 @@ publish = false
 workspace = true
 
 [dependencies]
+base64 = { workspace = true }
 otter-gocompat = { path = "../../../gocompat" }
+otter-shared-otterlog = { path = "../../../shared/otterlog" }
 otter-shared-platform = { path = "../../../shared/platform" }
 otter-webserver-domain-claudeacct = { path = "../claudeacct" }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 otter-shared-otterenv = { path = "../../../shared/otterenv" }
