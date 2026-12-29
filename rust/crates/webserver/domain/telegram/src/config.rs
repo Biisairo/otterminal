@@ -25,6 +25,7 @@ pub enum StoreError {
     SaveFailed,
     /// 채팅 토픽은 켜기·token·허용 계정이 있어야 켠다 (ISSUE_TREE_CHAT_SRS FR-TGT-1).
     TopicsNeedBridge,
+    HomeNeedsTopics,
 }
 
 impl fmt::Display for StoreError {
@@ -35,6 +36,9 @@ impl fmt::Display for StoreError {
             StoreError::SaveFailed => "Telegram 설정을 저장하지 못했습니다",
             StoreError::TopicsNeedBridge => {
                 "채팅 토픽은 Telegram 이 켜져 있고 token 과 허용 계정이 있을 때만 켭니다"
+            }
+            StoreError::HomeNeedsTopics => {
+                "텔레그램에서 에이전트 열기는 채팅 토픽이 켜져 있을 때만 켭니다"
             }
         })
     }
@@ -64,12 +68,18 @@ pub struct Config {
     pub alarms_off: bool,
     #[serde(rename = "alarmKindsOff", skip_serializing_if = "Vec::is_empty")]
     pub alarm_kinds_off: Vec<String>,
+    #[serde(rename = "homeAgents", skip_serializing_if = "json::is_empty")]
+    pub home_agents: bool,
 }
 
 impl Config {
     /// 채팅 토픽이 실제로 도는가. 켜기·token·허용 계정 가운데 하나라도 빠지면 없는 것과 같다 (NFR-ITH-4).
     pub fn topics_active(&self) -> bool {
         self.chat_topics && self.enabled && !self.token.is_empty() && self.user_id != 0
+    }
+
+    pub fn homes_active(&self) -> bool {
+        self.home_agents && self.topics_active()
     }
 }
 
@@ -84,6 +94,7 @@ impl Default for Config {
             chat_topics: false,
             alarms_off: false,
             alarm_kinds_off: Vec::new(),
+            home_agents: false,
         }
     }
 }
@@ -105,6 +116,8 @@ pub struct View {
     pub alarms_off: bool,
     #[serde(rename = "alarmKindsOff", skip_serializing_if = "Vec::is_empty")]
     pub alarm_kinds_off: Vec<String>,
+    #[serde(rename = "homeAgents", skip_serializing_if = "json::is_empty")]
+    pub home_agents: bool,
 }
 
 struct Inner {
@@ -171,6 +184,7 @@ impl Store {
             chat_topics: g.cfg.chat_topics,
             alarms_off: g.cfg.alarms_off,
             alarm_kinds_off: g.cfg.alarm_kinds_off.clone(),
+            home_agents: g.cfg.home_agents,
         }
     }
 
@@ -220,6 +234,13 @@ impl Store {
             return Err(StoreError::TopicsNeedBridge);
         }
         self.update(|c| c.chat_topics = on)
+    }
+
+    pub fn set_home_agents(&self, on: bool) -> Result<(), StoreError> {
+        if on && !self.config().topics_active() {
+            return Err(StoreError::HomeNeedsTopics);
+        }
+        self.update(|c| c.home_agents = on)
     }
 
     /// 에이전트 알림을 끄고 켠다 (FR-CTU-32). 전제가 없다.

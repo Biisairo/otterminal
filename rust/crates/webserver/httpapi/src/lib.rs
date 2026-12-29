@@ -53,6 +53,7 @@ mod handlers_diag;
 mod handlers_fs_ignored;
 mod headless;
 mod health;
+mod home_agents;
 mod httperr;
 mod inbox;
 mod js_strip;
@@ -281,6 +282,7 @@ pub struct Server {
     /// 정적 자산 `/` 의 처리기와 자산의 판이다. 정적 자산이 없는 구성이면 없다.
     pub(crate) statics: Option<static_assets::StaticHandler>,
     pub(crate) recover: session_recover::RecoverAux,
+    pub(crate) home: home_agents::HomeAux,
     pub(crate) tool_prune: tool_prune::ToolPrune,
     pub(crate) agent_watch: agent_gone::AgentWatch,
     pub(crate) turn_watch: turn_watch::TurnWatch,
@@ -423,6 +425,7 @@ impl Server {
             git_watch,
             statics,
             recover: session_recover::RecoverAux::default(),
+            home: home_agents::HomeAux::default(),
             tool_prune: tool_prune::ToolPrune::default(),
             agent_watch: agent_gone::AgentWatch::new(cfg!(windows)),
             turn_watch: turn_watch::TurnWatch::default(),

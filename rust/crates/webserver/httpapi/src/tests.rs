@@ -29,6 +29,7 @@ mod golden_558a;
 mod golden_559;
 mod golden_files;
 mod headless;
+mod home_agents;
 mod inbox;
 mod info_api;
 mod js_strip;

@@ -233,3 +233,23 @@ fn alarm_kinds_changed_at_once_all_stay() {
     });
     assert_eq!(s.config().alarm_kinds_off.len(), Kind::keys().count());
 }
+
+#[test]
+fn home_agents_need_topics_and_keep_their_value() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("telegram.json");
+    let s = Store::open(&p);
+    assert!(!s.config().home_agents);
+    assert_eq!(s.set_home_agents(true), Err(StoreError::HomeNeedsTopics));
+    assert_eq!(s.set_home_agents(false), Ok(()));
+    s.set_token("1:a", "b").unwrap();
+    s.set_user(42).unwrap();
+    s.set_enabled(true).unwrap();
+    assert!(!std::fs::read_to_string(&p).unwrap().contains("homeAgents"));
+    s.set_chat_topics(true).unwrap();
+    s.set_home_agents(true).unwrap();
+    assert!(s.config().homes_active() && s.view().home_agents);
+    s.set_chat_topics(false).unwrap();
+    assert!(!s.config().homes_active());
+    assert!(Store::open(&p).config().home_agents, "값을 지웠다");
+}

@@ -102,6 +102,24 @@ pub(crate) struct Texts {
     pub(crate) talk_gone: &'static str,
     pub(crate) talk_topics_off: &'static str,
     pub(crate) talk_full: &'static str,
+    pub(crate) menu_home: &'static str,
+    pub(crate) home_pick: &'static str,
+    pub(crate) home_none: &'static str,
+    pub(crate) home_off: &'static str,
+    pub(crate) home_unlinked: &'static str,
+    pub(crate) home_talk: &'static str,
+    pub(crate) home_close: &'static str,
+    pub(crate) home_confirm: &'static str,
+    pub(crate) home_force: &'static str,
+    pub(crate) home_cancel: &'static str,
+    pub(crate) home_closed: &'static str,
+    pub(crate) home_gone: &'static str,
+    pub(crate) home_taken: &'static str,
+    pub(crate) home_folder: &'static str,
+    pub(crate) home_not_ready: &'static str,
+    pub(crate) home_full: &'static str,
+    pub(crate) home_failed: &'static str,
+    pub(crate) home_close_failed: &'static str,
     pub(crate) state_working: &'static str,
     pub(crate) state_waiting: &'static str,
     pub(crate) state_done: &'static str,
@@ -127,6 +145,9 @@ pub(crate) struct Texts {
     pub(crate) line_long: fn(usize) -> String,
     pub(crate) greet_agent: fn(&str) -> String,
     pub(crate) greet_person: fn(&str) -> String,
+    pub(crate) home_opening: fn(&str) -> String,
+    pub(crate) home_late: fn(&str) -> String,
+    pub(crate) home_since: fn(&str) -> String,
 }
 
 pub(crate) static KO: Texts = Texts {
@@ -200,6 +221,24 @@ pub(crate) static KO: Texts = Texts {
     talk_gone: "이 탭에 접속한 에이전트가 없습니다. PC 에서 에이전트를 다시 띄우세요.",
     talk_topics_off: "채팅 토픽이 꺼져 있습니다. PC 의 설정 ▸ Telegram 에서 켜세요.",
     talk_full: "방이 너무 많습니다. 쓰지 않는 방에서 나간 뒤 다시 누르세요.",
+    menu_home: "에이전트",
+    home_pick: "열 에이전트를 고르세요. PC 의 에이전트 홈(holt) 폴더에서 백그라운드로 열립니다.",
+    home_none: "이 PC 에 설치된 에이전트가 없습니다.",
+    home_off: "PC 의 설정 ▸ Telegram 에서 에이전트 열기를 켜세요.",
+    home_unlinked: "연결되지 않음",
+    home_talk: "대화 열기",
+    home_close: "닫기",
+    home_confirm: "작업 중입니다. 그래도 닫을까요?",
+    home_force: "그래도 닫기",
+    home_cancel: "취소",
+    home_closed: "닫았습니다",
+    home_gone: "이미 닫혔습니다",
+    home_taken: "이미 열려 있습니다. 먼저 닫으세요.",
+    home_folder: "에이전트 홈 폴더를 만들거나 열지 못했습니다. PC 에서 확인하세요.",
+    home_not_ready: "PC 의 otterminal 이 준비되지 않았습니다. 잠시 뒤 다시 누르세요.",
+    home_full: "열린 도구가 너무 많습니다. PC 에서 쓰지 않는 도구를 닫으세요.",
+    home_failed: "에이전트를 열지 못했습니다",
+    home_close_failed: "닫지 못했습니다. 잠시 뒤 다시 누르세요.",
     state_working: "작업 중",
     state_waiting: "기다림",
     state_done: "완료",
@@ -233,6 +272,13 @@ pub(crate) static KO: Texts = Texts {
     notify_is: |level| format!("알림: {level}"),
     greet_agent: |name| format!("여기에 쓰면 「{name}」 의 에이전트가 읽습니다."),
     greet_person: |name| format!("여기에 쓰면 「{name}」 에게 갑니다."),
+    home_opening: |agent| format!("{agent} 를 여는 중입니다"),
+    home_late: |agent| {
+        format!(
+            "{agent} 가 아직 준비되지 않았습니다. 처음 여는 폴더이면 PC 에서 폴더를 신뢰할지 묻고 있을 수 있습니다. PC 의 백그라운드 도구 목록에서 화면을 열어 확인하세요."
+        )
+    },
+    home_since: |took| format!("연 지 {took}"),
 };
 
 pub(crate) static EN: Texts = Texts {
@@ -306,6 +352,24 @@ pub(crate) static EN: Texts = Texts {
     talk_gone: "No agent is online in this tab. Start the agent again on your PC.",
     talk_topics_off: "Chat topics are off. Turn them on in Settings ▸ Telegram on your PC.",
     talk_full: "There are too many rooms. Leave the ones you do not use and press again.",
+    menu_home: "Agents",
+    home_pick: "Choose an agent to open. It runs in the background in the agent home folder (holt) on your PC.",
+    home_none: "No agents are installed on this PC.",
+    home_off: "Turn on opening agents in Settings ▸ Telegram on your PC.",
+    home_unlinked: "Not connected",
+    home_talk: "Open chat",
+    home_close: "Close",
+    home_confirm: "It is working. Close it anyway?",
+    home_force: "Close anyway",
+    home_cancel: "Cancel",
+    home_closed: "Closed",
+    home_gone: "Already closed",
+    home_taken: "An agent is already open. Close it first.",
+    home_folder: "The agent home folder could not be created or opened. Check it on your PC.",
+    home_not_ready: "Otterminal on your PC is not ready. Try again in a moment.",
+    home_full: "Too many tools are open. Close the ones you do not use on your PC.",
+    home_failed: "The agent could not be opened",
+    home_close_failed: "It could not be closed. Try again in a moment.",
     state_working: "working",
     state_waiting: "waiting",
     state_done: "done",
@@ -339,6 +403,13 @@ pub(crate) static EN: Texts = Texts {
     notify_is: |level| format!("Notify: {level}"),
     greet_agent: |name| format!("The agent in “{name}” reads what you write here."),
     greet_person: |name| format!("What you write here goes to “{name}”."),
+    home_opening: |agent| format!("Opening {agent}"),
+    home_late: |agent| {
+        format!(
+            "{agent} is not ready yet. If this is its first time in the folder, it may be asking on your PC whether to trust the folder. Open its screen from the background tools list on your PC and check."
+        )
+    },
+    home_since: |took| format!("Open for {took}"),
 };
 
 #[cfg(test)]

@@ -127,6 +127,8 @@ struct TelegramView {
     alarms_off: bool,
     #[serde(rename = "alarmKindsOff", skip_serializing_if = "Vec::is_empty")]
     alarm_kinds_off: Vec<String>,
+    #[serde(rename = "homeAgents", skip_serializing_if = "std::ops::Not::not")]
+    home_agents: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     link: Option<&'static str>,
 }
@@ -177,6 +179,12 @@ struct TopicsReq {
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
+struct AgentsReq {
+    agents: bool,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
 struct SilenceReq {
     minutes: i64,
 }
@@ -215,6 +223,7 @@ impl Server {
             chat_topics: v.chat_topics,
             alarms_off: v.alarms_off,
             alarm_kinds_off: v.alarm_kinds_off,
+            home_agents: v.home_agents,
             link: b.link().map(telegram::Link::key),
         }
     }
@@ -241,6 +250,11 @@ impl Server {
             Err(e @ telegram::StoreError::TopicsNeedBridge) => code_fail(
                 StatusCode::CONFLICT,
                 apierr::CODE_TELEGRAM_TOPICS_NEED_BRIDGE,
+                &e.to_string(),
+            ),
+            Err(e @ telegram::StoreError::HomeNeedsTopics) => code_fail(
+                StatusCode::CONFLICT,
+                apierr::CODE_TELEGRAM_AGENTS_NEED_TOPICS,
                 &e.to_string(),
             ),
             Err(_) => code_fail(
@@ -429,6 +443,18 @@ impl Server {
         self.telegram_saved(tg, b, res)
     }
 
+    pub(crate) async fn api_telegram_agents(&self, r: &mut Req) -> Response {
+        let (tg, b) = match self.telegram_ready() {
+            Ok(v) => v,
+            Err(res) => return res,
+        };
+        let req: AgentsReq = match read_json_body(r).await {
+            Ok(v) => v,
+            Err(res) => return res,
+        };
+        self.telegram_saved(tg, b, tg.st.set_home_agents(req.agents))
+    }
+
     /// Go `apiTelegramPair`: 등록 코드를 만든다 (FR-TGB-10). 코드는 이 응답에만 있다.
     pub(crate) async fn api_telegram_pair(&self, _r: &mut Req) -> Response {
         let (tg, b) = match self.telegram_ready() {
@@ -606,6 +632,10 @@ impl telegram::Host for TelegramHost {
                 return loc;
             }
         }
+        if let Some(name) = s.home_name(tool_id) {
+            loc.tab = name;
+            return loc;
+        }
         if let Some(io) = &s.deps.tool_io {
             for t in io.list() {
                 if t.id == tool_id && !t.foreground_name.is_empty() {
@@ -748,6 +778,38 @@ impl telegram::Host for TelegramHost {
         otter_gocompat::json::unmarshal::<chatwire::RoomResult>(&raw.0)
             .map(|r| r.room.id)
             .map_err(|e| e.to_string())
+    }
+
+    fn homes(&self) -> Vec<telegram::HomeAgent> {
+        let Some(s) = self.0.upgrade() else {
+            return Vec::new();
+        };
+        let mut homes = s.home_agents();
+        if homes.is_empty() {
+            return homes;
+        }
+        let online = self.chat_online().unwrap_or_default();
+        for a in &mut homes {
+            a.linked = online.iter().any(|p| p.tool == a.tool);
+        }
+        homes
+    }
+
+    fn home_choices(&self) -> Vec<String> {
+        self.0
+            .upgrade()
+            .map(|s| s.home_choices())
+            .unwrap_or_default()
+    }
+
+    fn home_open(&self, agent: &str) -> Result<String, telegram::HomeError> {
+        let s = self.0.upgrade().ok_or(telegram::HomeError::NotReady)?;
+        s.open_home(agent)
+    }
+
+    fn home_close(&self, tool: &str) -> Result<(), telegram::HomeError> {
+        let s = self.0.upgrade().ok_or(telegram::HomeError::NotReady)?;
+        s.close_home(tool)
     }
 
     /// 접속한 참가자 (FR-CTU-25). 이름은 이 노드를 기준으로 한 표시 이름이다 (FR-CUX-9).

@@ -42,6 +42,7 @@ fn has_derived_entries() {
     let names: HashSet<_> = home_layout().iter().map(|e| e.name).collect();
     for n in [
         "git-worktrees",
+        "holt",
         "panes.json",
         "worktrees",
         "ext",

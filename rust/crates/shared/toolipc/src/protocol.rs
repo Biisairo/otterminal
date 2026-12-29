@@ -110,6 +110,7 @@ pub const FEATURE_SCREEN_STATE: &str = "screen";
 /// 좌석(D-23)을 쥔 도구의 출력만 민다. 데몬은 `lastoutput` 에 답한다 (PERF FR-OUT-1~6). 양쪽이 말한다.
 pub const FEATURE_OUTPUT_SEAT: &str = "outseat";
 pub const FEATURE_MARKS: &str = "marks";
+pub const FEATURE_HOME: &str = "home";
 
 /// 이 데몬이 hello 에서 말하는 기능이다.
 pub const DAEMON_FEATURES: &[&str] = &[
@@ -125,6 +126,7 @@ pub const DAEMON_FEATURES: &[&str] = &[
     FEATURE_SCREEN_STATE,
     FEATURE_OUTPUT_SEAT,
     FEATURE_MARKS,
+    FEATURE_HOME,
 ];
 /// 서버가 hello 에서 말하는 기능이다.
 pub const SERVER_FEATURES: &[&str] = &[
@@ -518,6 +520,7 @@ pub const RECORD_SUBAGENTS: &str = "subagents";
 pub const RECORD_SUBAGENT_ACTS: &str = "subagentActs";
 pub const RECORD_MIGRATION_TOLD: &str = "migrationTold";
 pub const RECORD_COMMAND: &str = "command";
+pub const RECORD_HOME: &str = "home";
 /// 도구가 없는 전역 기록이다.
 pub const RECORD_LIMITS: &str = "limits";
 
@@ -530,7 +533,8 @@ pub fn record_is_global(kind: &str) -> Option<bool> {
         | RECORD_SUBAGENTS
         | RECORD_SUBAGENT_ACTS
         | RECORD_MIGRATION_TOLD
-        | RECORD_COMMAND => Some(false),
+        | RECORD_COMMAND
+        | RECORD_HOME => Some(false),
         _ => None,
     }
 }

@@ -11,7 +11,8 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::bridge::{
-    Bridge, ChatOnline, ChatPerson, ChatPost, ChatRoom, ChatView, Host, Item, Location,
+    Bridge, ChatOnline, ChatPerson, ChatPost, ChatRoom, ChatView, HomeAgent, HomeError, Host, Item,
+    Location,
 };
 use crate::config::Store;
 use crate::testsrv::{self, Handler, Server};
@@ -170,6 +171,11 @@ pub(crate) struct FakeHost {
     pub(crate) direct_error: StdMutex<Option<String>>,
     pub(crate) attends: StdMutex<Vec<String>>,
     pub(crate) alarm_changes: StdMutex<usize>,
+    pub(crate) homes: StdMutex<Vec<HomeAgent>>,
+    pub(crate) home_choices: StdMutex<Vec<String>>,
+    pub(crate) home_opened: StdMutex<Vec<String>>,
+    pub(crate) home_closed: StdMutex<Vec<String>>,
+    pub(crate) home_error: StdMutex<Option<HomeError>>,
 }
 
 impl Host for FakeHost {
@@ -188,6 +194,27 @@ impl Host for FakeHost {
     fn attend(&self, tool: &str, typed: bool) {
         let s = if typed { "typed" } else { "seen" };
         self.attends.lock().unwrap().push(format!("{tool}|{s}"));
+    }
+    fn homes(&self) -> Vec<HomeAgent> {
+        self.homes.lock().unwrap().clone()
+    }
+    fn home_choices(&self) -> Vec<String> {
+        self.home_choices.lock().unwrap().clone()
+    }
+    fn home_open(&self, agent: &str) -> Result<String, HomeError> {
+        if let Some(e) = *self.home_error.lock().unwrap() {
+            return Err(e);
+        }
+        self.home_opened.lock().unwrap().push(agent.into());
+        Ok("tool-H".into())
+    }
+    fn home_close(&self, tool: &str) -> Result<(), HomeError> {
+        if let Some(e) = *self.home_error.lock().unwrap() {
+            return Err(e);
+        }
+        self.home_closed.lock().unwrap().push(tool.into());
+        self.homes.lock().unwrap().retain(|a| a.tool != tool);
+        Ok(())
     }
     fn alarms_changed(&self) {
         *self.alarm_changes.lock().unwrap() += 1;

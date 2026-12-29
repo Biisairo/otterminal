@@ -107,6 +107,8 @@ impl Server {
                 resp.window = e.window_name;
                 resp.window_uuid = e.window_uuid;
                 resp.pane_uuid = e.pane_uuid;
+            } else if let Some(name) = self.home_name(&resp.tool_id) {
+                resp.tab = name;
             }
         }
         httpresp::json(StatusCode::OK, &resp)

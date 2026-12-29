@@ -506,6 +506,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `claude-accounts/` | Claude 다중 계정 (계정 목록·자격증명 백업·사용량 캐시) | ✅ macOS 가 아닌 OS 에서는 자격증명이 들어가므로 백업 파일을 남에게 주지 마세요 |
 | `notes/` | 메모장 | ✅ |
 | `git-worktrees/` | Git 창에서 만든 worktree | ✅ |
+| `holt/` | 에이전트 홈. 텔레그램에서 연 에이전트의 작업 폴더 | ✅ 에이전트가 만든 파일이 모두 들어갑니다 |
 | `panes.json` | 변환 전 레이아웃 (`migrate` 가 옮깁니다) | ✅ |
 | `bin/` | 런타임 헬퍼 | ❌ 기동마다 다시 채웁니다 |
 | `ext/` | 편집기 플러그인·언어 서버 | ❌ 다시 받을 수 있습니다 |

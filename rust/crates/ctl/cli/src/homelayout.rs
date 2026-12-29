@@ -165,6 +165,10 @@ pub fn home_layout() -> Vec<HomeEntry> {
             otterenv::GIT_WORKTREES_DIR,
             "Git 창에서 만든 사용자 worktree",
         ),
+        kept_dir(
+            otterenv::HOLT_DIR,
+            "에이전트 홈 (텔레그램에서 연 에이전트의 작업 폴더)",
+        ),
         state(
             otterenv::PANES_FILE,
             "변환 전 레이아웃 (migrate 가 workspace.json 으로 옮긴다)",

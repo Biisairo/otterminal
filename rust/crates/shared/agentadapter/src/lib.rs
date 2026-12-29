@@ -264,4 +264,16 @@ impl Adapter {
         }
         otter_shared_platform::look_path(self.detect_cmd).is_some()
     }
+
+    pub fn installed_in(&self, path_env: &str) -> bool {
+        let shims = otter_shared_otterenv::agent_shims_dir_in(std::path::Path::new(
+            otter_shared_otterenv::BIN_DIR,
+        ));
+        std::env::split_paths(path_env)
+            .filter(|dir| dir.is_absolute() && !dir.ends_with(&shims))
+            .any(|dir| {
+                otter_shared_platform::look_path_in(self.detect_cmd, &dir.to_string_lossy())
+                    .is_some()
+            })
+    }
 }

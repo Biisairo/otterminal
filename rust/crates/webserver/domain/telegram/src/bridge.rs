@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use otter_gocompat::time::format_std_duration;
@@ -35,6 +35,7 @@ use held::Held;
 mod chatrig;
 mod gate;
 mod held;
+mod home;
 mod image;
 mod inbox;
 mod kinds;
@@ -45,6 +46,7 @@ mod pending;
 mod post;
 mod talk;
 
+pub use home::{HomeAgent, HomeError};
 pub use link::{Link, TestError};
 pub use menu::ChatOnline;
 pub use mirror::{ChatPerson, ChatRoom, ChatView, display_name};
@@ -127,6 +129,18 @@ pub trait Host: Send + Sync {
     /// 그 참가자와의 개인채팅을 열고 방 id 를 돌려준다 (FR-CTU-26). 이미 있으면 그 방이다 (FR-TCN-3).
     fn chat_direct(&self, _participant: &str) -> Result<String, String> {
         Err(CHAT_UNSUPPORTED.to_owned())
+    }
+    fn homes(&self) -> Vec<HomeAgent> {
+        Vec::new()
+    }
+    fn home_choices(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn home_open(&self, _agent: &str) -> Result<String, HomeError> {
+        Err(HomeError::Failed)
+    }
+    fn home_close(&self, _tool: &str) -> Result<(), HomeError> {
+        Err(HomeError::Failed)
     }
 }
 
@@ -356,6 +370,7 @@ pub(crate) struct State {
 
 /// Telegram 알림.
 pub struct Bridge {
+    me: Weak<Bridge>,
     st: Arc<Store>,
     host: Arc<dyn Host>,
     base: String,
@@ -392,7 +407,8 @@ impl Bridge {
         let (chat_tx, chat_rx) = mpsc::channel(QUEUE_SIZE);
         let st_path = st.path();
         let sleep: SleepFn = Arc::new(|d| Box::pin(tokio::time::sleep(d)));
-        Arc::new(Bridge {
+        Arc::new_cyclic(|me| Bridge {
+            me: me.clone(),
             st,
             host,
             base: base.to_owned(),
@@ -718,7 +734,7 @@ impl Bridge {
                 self.host.paired();
                 // CHAT_TELEGRAM_UX_SRS FR-CTU-21 · FR-TCN-20: 토픽이 꺼져 있으면 알림 종류 단추만 단다.
                 let kb = if c.topics_active() {
-                    menu::menu_keyboard(self.tx())
+                    menu::menu_keyboard(self.tx(), c.homes_active())
                 } else {
                     kinds::kinds_only(self.tx())
                 };
@@ -747,7 +763,10 @@ impl Bridge {
         if self.topic_message(&c, &m).await {
             return;
         }
-        if self.kinds_message(&c, &m).await || self.menu_message(&c, &m).await {
+        if self.kinds_message(&c, &m).await
+            || self.home_message(&c, &m).await
+            || self.menu_message(&c, &m).await
+        {
             return;
         }
         let tx = self.tx();
@@ -772,6 +791,7 @@ impl Bridge {
             || self.people_button(c, &q).await
             || self.talk_button(c, &q).await
             || self.kinds_button(c, &q).await
+            || self.home_button(c, &q).await
             || self.menu_button(c, &q).await
         {
             return;

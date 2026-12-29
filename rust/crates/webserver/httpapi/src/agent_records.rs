@@ -14,6 +14,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::Server;
+use crate::home_agents::HomeMark;
 use crate::usage::{ToolUsage, lock};
 
 /// Go `RecordSink`: 기록을 데몬에 쓰는 큐다 (recordsync.Writer). `v` 가 `None` 이면 지운다.
@@ -48,6 +49,7 @@ impl Server {
         let mut acts: HashMap<String, BTreeMap<String, SubagentActivity>> = HashMap::new();
         let mut told: HashSet<String> = HashSet::new();
         let mut commands: HashMap<String, String> = HashMap::new();
+        let mut homes: HashMap<String, HomeMark> = HashMap::new();
         for tr in tools {
             agents.insert(tr.tool.clone(), tr.agent.clone());
             for (kind, raw) in &tr.records {
@@ -81,6 +83,11 @@ impl Server {
                             commands.insert(tr.tool.clone(), c);
                         }
                     }
+                    toolipc::RECORD_HOME => {
+                        if let Some(m) = decode_record::<HomeMark>(kind, &tr.tool, raw) {
+                            homes.insert(tr.tool.clone(), m);
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -103,6 +110,7 @@ impl Server {
         *lock(&self.agents.sub_acts.m) = acts;
         *lock(&self.agents.migration_unknown_told) = told;
         *lock(&self.agents.commands) = commands;
+        *lock(&self.agents.homes) = homes;
         self.agents.rate_limits.replace(limits);
         for (id, st) in &agents {
             if let Some(a) = &st.activity

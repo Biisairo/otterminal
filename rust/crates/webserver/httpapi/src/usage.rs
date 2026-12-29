@@ -19,6 +19,7 @@ use serde::Serialize;
 use time::OffsetDateTime;
 
 use crate::Server;
+use crate::home_agents::HomeMark;
 use crate::httperr::{decode_json_body, http_err, write_json};
 use crate::req::Req;
 use crate::subagents::{CardSubagent, SubagentActivityStore, SubagentStore, card_subagents_of};
@@ -62,6 +63,7 @@ pub(crate) struct AgentStores {
     /// 「맥락 사용률을 모른다」 를 이미 알린 도구다 (FR-ITM-13).
     pub(crate) migration_unknown_told: Mutex<HashSet<String>>,
     pub(crate) commands: Mutex<HashMap<String, String>>,
+    pub(crate) homes: Mutex<HashMap<String, HomeMark>>,
 }
 
 #[derive(Default)]

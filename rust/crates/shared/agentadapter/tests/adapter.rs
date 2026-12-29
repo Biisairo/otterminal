@@ -1456,3 +1456,25 @@ fn a_full_window_is_not_over_a_hundred() {
     let r = Rollout::of(&[count_line(260_000, Value::Null)]);
     assert_eq!(context(&r.usage("Stop").unwrap()).unwrap().2, 100.0);
 }
+
+#[cfg(unix)]
+#[test]
+fn installed_in_does_not_count_our_shims() {
+    use std::os::unix::fs::PermissionsExt;
+    let ad = get("claude").unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let shims = home.path().join("bin").join("agent-shims");
+    let real = home.path().join("real");
+    for dir in [&shims, &real] {
+        fs::create_dir_all(dir).unwrap();
+        let exe = dir.join(ad.detect_cmd);
+        fs::write(&exe, "#!/bin/sh\n").unwrap();
+        fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let path =
+        |dirs: &[&std::path::Path]| std::env::join_paths(dirs).unwrap().into_string().unwrap();
+    assert!(!ad.installed_in(""));
+    assert!(!ad.installed_in(&path(&[&shims])));
+    assert!(ad.installed_in(&path(&[&shims, &real])));
+    assert!(!get("codex").unwrap().installed_in(&path(&[&real])));
+}

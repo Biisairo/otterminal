@@ -39,6 +39,8 @@ class TelegramSection extends SettingsSection {
     // ISSUE_TREE_CHAT_SRS FR-TGT-1: 채팅 토픽은 켜기·token·허용 계정이 있어야 켠다. 켜져 있으면 끌 수는 있다.
     const top=document.getElementById('tg-topics');
     if(top){ top.checked=!!v.chatTopics; top.disabled=!v.chatTopics&&!(v.enabled&&v.tokenSet&&v.paired) }
+    const ag=document.getElementById('tg-agents');
+    if(ag){ ag.checked=!!v.homeAgents; ag.disabled=!v.homeAgents&&!v.chatTopics }
     document.getElementById('tg-bot').textContent=v.tokenSet
       ?t('tg.bot_set',{name:v.botName?'@'+v.botName:''}):t('tg.bot_none');
     document.getElementById('tg-account').textContent=v.paired?t('tg.paired'):t('tg.unpaired');
@@ -246,6 +248,15 @@ class TelegramSection extends SettingsSection {
     const need=domEl('div','tg-need');
     need.id='tg-need-topics'; need.hidden=true;
     box.append(domEl('div','ds-sec',t('tg.sec_topics')),need,row,st,domEl('div','ds-hint',t('tg.topics_hint')),domEl('div','ds-hint',t('tg.topics_out')));
+    const ag=domEl('input','ui-switch');
+    ag.type='checkbox'; ag.id='tg-agents';
+    const agRow=domEl('div','ds-row');
+    agRow.append(domEl('span','',t('tg.agents')),ag);
+    const agSt=domEl('span','sbx-status');
+    agSt.id='tg-agents-status';
+    box.append(agRow,agSt,domEl('div','ds-hint',t('tg.agents_hint')),domEl('div','ds-hint',t('tg.agents_out')));
+    this.listen(ag,'change',e=>statusRun(agSt,{ok:t('core.saved'),fail:t('core.save_fail')},
+      async()=>this._tgSwitch(await apiPut('/api/telegram/agents',{agents:e.target.checked}))));
     this.listen(sw,'change',e=>statusRun(st,{ok:t('core.saved'),fail:t('core.save_fail')},
       async()=>{ const r=this._tgApply(await apiPut('/api/telegram/topics',{topics:e.target.checked})); if(!r.ok) this._tgPaint(); return r }));
   }
