@@ -17,7 +17,7 @@ mod tests;
 pub use client::{Client, LoginApi, Renewed};
 pub use login::Login;
 pub use logins::{Launch, LoginKind, LoginShape, Logins, SOURCE_ACTIVE};
-pub use meter::Meter;
+pub use meter::{Meter, mark_lost};
 pub use owned::OwnedShape;
 pub use switch::OUTGOING_ADDED;
 

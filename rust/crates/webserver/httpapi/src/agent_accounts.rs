@@ -9,7 +9,7 @@ use otter_shared_httpresp::Response;
 use otter_shared_otterlog::infof;
 use otter_webserver_apierr as apierr;
 use otter_webserver_domain_agentacct::{
-    Client, Launch, LoginApi, LoginKind, LoginShape, Logins, Meter, OwnedShape,
+    Client, Launch, LoginApi, LoginKind, LoginShape, Logins, Meter, OwnedShape, mark_lost,
 };
 use otter_webserver_domain_claudeacct as ca;
 use serde::{Deserialize, Serialize};
@@ -243,14 +243,7 @@ async fn view(desk: &Desk) -> Result<AccountsView, Response> {
         .as_ref()
         .map(|l| l.eng.rows())
         .unwrap_or_default();
-    for (id, row) in &mut rows {
-        if row.status == ca::STATUS_NO_CREDENTIALS && !lost.contains(id) {
-            row.status.clear();
-        }
-    }
-    for id in lost {
-        ca::STATUS_RELOGIN_REQUIRED.clone_into(&mut rows.entry(id).or_default().status);
-    }
+    mark_lost(&mut rows, lost);
     let now = OffsetDateTime::now_utc().unix_timestamp();
     Ok(AccountsView {
         accounts: ca::build_views(&st, &rows, now),

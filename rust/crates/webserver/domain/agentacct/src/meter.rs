@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 #[cfg(test)]
@@ -5,7 +6,8 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use otter_webserver_domain_claudeacct::{
-    Account, AccountSource, Error, Found, Refreshed, Resets, State, Store, SwitchResult, Usage,
+    Account, AccountSource, Error, Found, Refreshed, Resets, Row, STATUS_NO_CREDENTIALS,
+    STATUS_RELOGIN_REQUIRED, State, Store, SwitchResult, Usage,
 };
 use time::OffsetDateTime;
 use tokio::runtime::{Handle, RuntimeFlavor};
@@ -39,6 +41,17 @@ fn waiting<T>(f: impl FnOnce() -> T) -> T {
 
 fn stopped() -> Error {
     Error::new("서버가 끝나는 중이라 계정을 바꾸지 않습니다")
+}
+
+pub fn mark_lost(rows: &mut BTreeMap<String, Row>, lost: Vec<String>) {
+    for (id, row) in rows.iter_mut() {
+        if row.status == STATUS_NO_CREDENTIALS && !lost.contains(id) {
+            row.status.clear();
+        }
+    }
+    for id in lost {
+        STATUS_RELOGIN_REQUIRED.clone_into(&mut rows.entry(id).or_default().status);
+    }
 }
 
 impl Meter {

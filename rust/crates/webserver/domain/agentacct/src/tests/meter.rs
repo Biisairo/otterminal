@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -6,7 +6,7 @@ use std::time::Duration;
 use futures_util::future::BoxFuture;
 use otter_webserver_domain_claudeacct::{
     AUTO_OFF, Account, AccountSource, Auto, BY_AUTO, BY_OTTERCTL, Clock, Engine, Error,
-    HttpStatusError, STATUS_NO_CREDENTIALS, STATUS_OK, STATUS_RELOGIN_REQUIRED,
+    HttpStatusError, Row, STATUS_NO_CREDENTIALS, STATUS_OK, STATUS_RELOGIN_REQUIRED,
     STATUS_TOKEN_EXPIRED, STATUS_UNAVAILABLE, STRATEGY_BEST, Sentinel, SwitchRequest, read_history,
 };
 use serde_json::{Value, json};
@@ -15,7 +15,7 @@ use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
 use super::owned::{Desk, desk, login, open, refresh_of, token};
-use crate::{Login, LoginApi, Logins, Meter, Renewed};
+use crate::{Login, LoginApi, Logins, Meter, Renewed, mark_lost};
 
 const SHORT: Duration = Duration::from_millis(40);
 const GAP: Duration = Duration::from_millis(5);
@@ -446,6 +446,33 @@ async fn a_login_of_someone_else_is_not_used() {
     assert!(r.fake.asked.lock().unwrap().is_empty());
     assert!(r.refresh(&r.b, true).await.is_err());
     assert!(r.used().is_empty());
+}
+
+#[test]
+fn a_missing_login_shows_only_on_the_accounts_that_lost_it() {
+    let row = |status: &str| Row {
+        status: status.to_owned(),
+        ..Row::default()
+    };
+    let mut rows = BTreeMap::from([
+        ("back".to_owned(), row(STATUS_NO_CREDENTIALS)),
+        ("lost".to_owned(), row(STATUS_NO_CREDENTIALS)),
+        ("fine".to_owned(), row(STATUS_OK)),
+    ]);
+    mark_lost(&mut rows, vec!["lost".to_owned(), "new".to_owned()]);
+    let seen: Vec<_> = rows
+        .iter()
+        .map(|(k, r)| (k.as_str(), r.status.as_str()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("back", ""),
+            ("fine", STATUS_OK),
+            ("lost", STATUS_RELOGIN_REQUIRED),
+            ("new", STATUS_RELOGIN_REQUIRED),
+        ]
+    );
 }
 
 #[tokio::test]
