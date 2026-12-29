@@ -154,6 +154,10 @@ fn install_modes_and_layout() {
     let (_r, bin, _) = installed();
     for (rel, m) in [
         ("bash-hook.sh", 0o755),
+        ("zdotdir/.zlogin", 0o644),
+        ("zdotdir/.zlogout", 0o644),
+        ("zdotdir/.zprofile", 0o644),
+        ("zdotdir/.zshenv", 0o644),
         ("zdotdir/.zshrc", 0o644),
         ("agent-hooks/claude.json", 0o644),
         ("agent-hooks/omp-ext.mjs", 0o644),
@@ -451,7 +455,14 @@ fn both_hook_roots_unpack() {
     for (root, want, other) in [
         (
             "posix",
-            vec!["bash-hook.sh", "zdotdir/.zshrc"],
+            vec![
+                "bash-hook.sh",
+                "zdotdir/.zlogin",
+                "zdotdir/.zlogout",
+                "zdotdir/.zprofile",
+                "zdotdir/.zshenv",
+                "zdotdir/.zshrc",
+            ],
             otter_shared_platform::POWERSHELL_HOOK_FILE,
         ),
         (

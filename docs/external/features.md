@@ -852,7 +852,7 @@ PTY 프로세스는 **`otterminald`(데몬)가 소유합니다.** 그래서 **�
 | `bin/edit` | `edit <path>[:줄[:칸]]` → 연결된 Repo 창에서 파일 열기 |
 | `bin/download` | `download <path>` → OSC 777 로 브라우저 다운로드 트리거 |
 | `bin/detach` | 현재 도구를 백그라운드로 보내고 탭을 닫기 (`--list`, `--restore <id>`) |
-| `bin/zdotdir/.zshrc` | zsh cwd 훅 (상태 바의 현재 디렉터리용). `~/.zshrc` 를 먼저 source 후 `precmd`/`chpwd` 훅 추가 |
+| `bin/zdotdir/` | zsh cwd 훅 (상태 바의 현재 디렉터리용). 사용자의 `.zshenv`·`.zprofile`·`.zshrc`·`.zlogin`·`.zlogout` 을 보통 터미널과 같은 순서로 읽고, `.zshrc` 뒤에 `precmd`/`chpwd` 훅을 더한다 |
 | `bin/bash-hook.sh` | bash cwd 훅. `BASH_ENV` 로 자동 로드 |
 
 외부 터미널에서 `otterctl`/`edit` 를 쓰려면 해당 쉘에서 `export PATH="$OTTERMINAL_HOME/bin:$PATH"` + `export OTTERMINAL_PORT=<포트>` 를 수동 설정.
