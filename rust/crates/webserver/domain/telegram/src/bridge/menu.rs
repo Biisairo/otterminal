@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use time::{Duration as TimeDuration, OffsetDateTime};
 
 use super::Bridge;
+use super::home::home_key;
 use super::kinds::kinds_key;
 use crate::client::{CallbackQuery, Message};
 use crate::config::Config;
@@ -73,10 +74,14 @@ impl Menu {
 }
 
 /// 안내 글에 붙이는 단추 (FR-CTU-21).
-pub(crate) fn menu_keyboard(tx: &Texts) -> Value {
+pub(crate) fn menu_keyboard(tx: &Texts, homes: bool) -> Value {
+    let mut last = vec![kinds_key(tx)];
+    if homes {
+        last.insert(0, home_key(tx));
+    }
     json!({"inline_keyboard": [[
         {"text": tx.menu_create, "callback_data": CREATE_DATA},
-        {"text": tx.menu_who, "callback_data": WHO_DATA}], [kinds_key(tx)]]})
+        {"text": tx.menu_who, "callback_data": WHO_DATA}], last]})
 }
 
 /// 접속자 목록의 차례: 내 노드의 에이전트, 내 노드의 사람, 다른 노드(이름 차례)다. 다른 노드 안에서는 사람 먼저·이름
@@ -146,11 +151,11 @@ pub(super) fn pressed(text: &str, label: fn(&Texts) -> &'static str) -> bool {
         .any(|l| label(l.texts()) == text)
 }
 
-fn state_word(p: &ChatOnline, tx: &Texts) -> Option<&'static str> {
-    if p.failed {
+pub(super) fn state_word(state: &str, failed: bool, tx: &Texts) -> Option<&'static str> {
+    if failed {
         return Some(tx.state_failed);
     }
-    match p.state.as_str() {
+    match state {
         activity::WORKING => Some(tx.state_working),
         activity::WAITING => Some(tx.state_waiting),
         activity::DONE => Some(tx.state_done),
@@ -160,7 +165,7 @@ fn state_word(p: &ChatOnline, tx: &Texts) -> Option<&'static str> {
 }
 
 fn with_state(text: String, p: &ChatOnline, tx: &Texts) -> String {
-    match state_word(p, tx) {
+    match state_word(&p.state, p.failed, tx) {
         Some(state) => format!("{text} · {state}"),
         None => text,
     }
@@ -223,8 +228,8 @@ impl Bridge {
                 self.create_room(c, &name, text).await;
             }
             None => {
-                self.menu_send(c, self.tx().menu_text, menu_keyboard(self.tx()), false)
-                    .await
+                let keys = menu_keyboard(self.tx(), c.homes_active());
+                self.menu_send(c, self.tx().menu_text, keys, false).await
             }
         }
         true

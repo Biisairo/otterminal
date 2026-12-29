@@ -71,6 +71,7 @@ pub const NOTES_DIR: &str = "notes";
 pub const WORKTREES_DIR: &str = "worktrees";
 pub const GIT_WORKTREES_DIR: &str = "git-worktrees";
 pub const EXT_DIR: &str = "ext";
+pub const HOLT_DIR: &str = "holt";
 
 #[cfg(test)]
 mod tests {
@@ -96,6 +97,7 @@ mod tests {
             (WORKTREES_DIR, "worktrees"),
             (GIT_WORKTREES_DIR, "git-worktrees"),
             (EXT_DIR, "ext"),
+            (HOLT_DIR, "holt"),
         ] {
             assert_eq!(got, want);
         }

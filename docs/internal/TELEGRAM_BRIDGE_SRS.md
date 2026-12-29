@@ -223,6 +223,7 @@ Telegram 은 시험에서 가짜 HTTP 서버로 바꾼다. API 주소를 주입�
 | 방 참가자의 표시 이름 · 종류(사람·에이전트) | 「채팅 토픽」이 켜져 있고 토픽 안내 글의 `[참가자]` 를 눌렀을 때 (CHAT_TELEGRAM_UX_SRS FR-CTU-71) |
 | 접속한 참가자의 표시 이름 · 종류 · 노드 이름 | 「채팅 토픽」이 켜져 있고 메뉴의 `접속자` 를 눌렀을 때 (CHAT_TELEGRAM_UX_SRS FR-CTU-25) |
 | 내 PC 에이전트의 활동 상태 · 창 이름 | 위와 같다. 창 이름은 탭 이름이 겹칠 때만 나간다 (ALARM_CONTINUE_TOGGLE_SRS FR-TCN-11, NFR-TCN-3) |
+| 설치된 에이전트의 이름 · 홈 에이전트의 상태와 연 뒤 지난 시간 | 「텔레그램에서 에이전트 열기」가 켜져 있고 메뉴의 `에이전트` 를 눌렀을 때. 기본은 꺼짐이다 (TELEGRAM_AGENT_HOME_SRS NFR-TAH-5) |
 | 채팅 방 이미지 원본(PNG·JPEG·WebP·GIF, 한 장 10 MiB 이하)과 그 설명 글 | 「채팅 토픽」이 켜져 있고 그 방이 토픽으로 이어져 있을 때 늘(CHAT_IMAGE_SRS FR-CIM-50~53, D-CIM-4 — 끄는 설정은 없다) |
 
 나가지 않는 것: 도구 결과, 파일 내용, 시스템 프롬프트, transcript 의 내부 줄, 화면, token, 이메일.

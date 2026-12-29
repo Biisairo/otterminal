@@ -21,6 +21,10 @@ pub(crate) static ASSETS: &[Asset] = assets![
     "agentplugin/.claude-plugin/plugin.json",
     "agentplugin/commands/migration.md",
     "shellhooks/posix/bash-hook.sh",
+    "shellhooks/posix/zdotdir/.zlogin",
+    "shellhooks/posix/zdotdir/.zlogout",
+    "shellhooks/posix/zdotdir/.zprofile",
+    "shellhooks/posix/zdotdir/.zshenv",
     "shellhooks/posix/zdotdir/.zshrc",
     "shellhooks/windows/powershell-hook.ps1",
 ];

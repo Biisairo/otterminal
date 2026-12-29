@@ -188,6 +188,7 @@ pub const CODE_TELEGRAM_NO_TOKEN: &str = "telegram_no_token";
 pub const CODE_TELEGRAM_TOPICS_NEED_BRIDGE: &str = "telegram_topics_need_bridge";
 pub const CODE_TELEGRAM_TOPICS_MODE_OFF: &str = "telegram_topics_mode_off";
 pub const CODE_TELEGRAM_SEND_FAILED: &str = "telegram_send_failed";
+pub const CODE_TELEGRAM_AGENTS_NEED_TOPICS: &str = "telegram_agents_need_topics";
 
 pub(crate) const GIT_CODES: &[&str] = &[
     CODE_NOT_REPO,
@@ -349,6 +350,7 @@ pub(crate) const TELEGRAM_CODES: &[&str] = &[
     CODE_TELEGRAM_TOPICS_NEED_BRIDGE,
     CODE_TELEGRAM_TOPICS_MODE_OFF,
     CODE_TELEGRAM_SEND_FAILED,
+    CODE_TELEGRAM_AGENTS_NEED_TOPICS,
 ];
 pub(crate) const CLAUDE_CODES: &[&str] = &[
     CODE_CLAUDE_ACCOUNTS_UNAVAILABLE,
@@ -1527,6 +1529,13 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "대상이 지금 HEAD(또는 현재 브랜치)라 이 동작이 뜻을 갖지 않습니다.",
             recover: "다른 커밋이나 브랜치를 고르세요.",
+        },
+    ),
+    (
+        "telegram_agents_need_topics",
+        Doc {
+            meaning: "텔레그램에서 에이전트 열기는 채팅 토픽이 켜져 있을 때만 켤 수 있습니다.",
+            recover: "설정 ▸ Telegram 에서 채팅 토픽을 먼저 켜세요.",
         },
     ),
     (

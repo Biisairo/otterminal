@@ -1361,3 +1361,28 @@ async fn telegram_view_shows_link_without_token() {
     stop.cancel();
     run.await.unwrap();
 }
+
+#[tokio::test]
+async fn telegram_api_home_agents() {
+    let e = tg_api_server("http://127.0.0.1:1");
+    let st = e.srv.tg.as_ref().unwrap().st.clone();
+    let on = r#"{"agents":true}"#;
+    let r = tg_do(&e, "PUT", "/api/telegram/agents", on).await;
+    want_err(&r, 409, "telegram_agents_need_topics");
+    st.set_token(TG_GOOD_TOKEN, "b").unwrap();
+    st.set_user(42).unwrap();
+    st.set_enabled(true).unwrap();
+    st.set_chat_topics(true).unwrap();
+    let r = tg_do(&e, "GET", "/api/telegram", "").await;
+    assert!(!r.body.contains("homeAgents"), "{}", r.body);
+    let r = tg_do(&e, "PUT", "/api/telegram/agents", on).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(r.body.contains(r#""homeAgents":true"#), "{}", r.body);
+    assert!(!r.body.contains(TG_GOOD_TOKEN));
+    let r = tg_do(&e, "PUT", "/api/telegram/agents", r#"{"agents":false}"#).await;
+    assert!(
+        r.status == 200 && !r.body.contains("homeAgents"),
+        "{}",
+        r.body
+    );
+}

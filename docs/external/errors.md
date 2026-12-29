@@ -196,6 +196,7 @@
 | `tag_kind_invalid` | 제공하지 않는 태그 종류입니다. | `GET /api/git/policy` 의 tagKinds 가운데 하나를 보내세요. |
 | `tag_message_required` | annotated·signed 태그에는 메시지가 있어야 합니다. | 메시지를 적거나 lightweight 태그를 고르세요. |
 | `target_is_head` | 대상이 지금 HEAD(또는 현재 브랜치)라 이 동작이 뜻을 갖지 않습니다. | 다른 커밋이나 브랜치를 고르세요. |
+| `telegram_agents_need_topics` | 텔레그램에서 에이전트 열기는 채팅 토픽이 켜져 있을 때만 켤 수 있습니다. | 설정 ▸ Telegram 에서 채팅 토픽을 먼저 켜세요. |
 | `telegram_config_invalid` | Telegram 설정 값이 규칙에 맞지 않습니다. | 무음 시간은 0~1440분이고, 알림 종류는 done · error · question · permission · waiting 입니다. |
 | `telegram_no_token` | 봇 token 이 없어 등록 코드를 만들 수 없습니다. | 먼저 봇 token 을 저장하세요. |
 | `telegram_send_failed` | Telegram 이 시험 알림을 받지 않았습니다. | Telegram 에서 봇과의 대화를 열어 시작을 누르세요. 봇을 차단했으면 차단을 푼 뒤 다시 보내세요. |
@@ -222,4 +223,4 @@
 | `workspace_unavailable` | 워크스페이스 계층이 아직 서지 않았습니다. | 잠시 뒤 다시 시도하세요. |
 | `worktree_exists` | 그 자리에 이미 worktree 가 있습니다. | 다른 경로를 고르거나 기존 것을 여세요. |
 
-총 **189개**.
+총 **190개**.

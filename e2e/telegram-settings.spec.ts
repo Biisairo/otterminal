@@ -30,6 +30,10 @@ async function stubTelegram(page, initial) {
       const rest = (view.alarmKindsOff ?? []).filter((k) => k !== kind);
       view = { ...view, alarmKindsOff: on ? rest : [...rest, kind] };
     }
+    if (path === '/api/telegram/agents') {
+      const { agents } = req.postDataJSON();
+      view = { ...view, homeAgents: agents };
+    }
     return route.fulfill({ json: view });
   });
   return sent;
@@ -120,5 +124,62 @@ test.describe('Telegram 설정', () => {
     await expect(page.locator('#tg-pair-code')).toHaveValue('/pair 123456');
     await expect(page.locator('#tg-pair-acts a')).toHaveAttribute('href', 'https://t.me/good_bot?start=123456');
     await expect(page.locator('#tg-pair-acts button')).toBeVisible();
+  });
+
+  test('에이전트 열기는 토픽이 켜져 있을 때만 켜지고, 저장 결과를 옆에 보인다', async ({ page }) => {
+    const sent = await stubTelegram(page, { ...READY, chatTopics: true });
+    await waitForInit(page);
+    await openTelegramTab(page);
+    const sw = page.locator('#tg-agents');
+    await expect(sw).toBeEnabled();
+    await expect(sw).not.toBeChecked();
+    await expect(page.locator('#tg-step-topics')).toContainText('claude 는 처음 열 때 이 폴더를 신뢰할지 묻습니다');
+    await sw.click();
+    await expect(page.locator('#tg-agents-status')).toHaveText('저장했습니다');
+    await expect(sw).toBeChecked();
+    await sw.click();
+    await expect(sw).not.toBeChecked();
+    expect(sent).toEqual(['PUT /api/telegram/agents {"agents":true}', 'PUT /api/telegram/agents {"agents":false}']);
+  });
+
+  test('토픽이 꺼져 있으면 에이전트 열기를 켤 수 없다', async ({ page }) => {
+    await stubTelegram(page, { ...READY, chatTopics: false });
+    await waitForInit(page);
+    await openTelegramTab(page);
+    await expect(page.locator('#tg-agents')).toBeDisabled();
+    await expect(page.locator('#tg-agents')).not.toBeChecked();
+  });
+
+  test('토픽이 꺼져도 켜 둔 에이전트 열기는 끌 수 있다', async ({ page }) => {
+    await stubTelegram(page, { ...READY, chatTopics: false, homeAgents: true });
+    await waitForInit(page);
+    await openTelegramTab(page);
+    await expect(page.locator('#tg-agents')).toBeEnabled();
+    await page.locator('#tg-agents').click();
+    await expect(page.locator('#tg-agents')).not.toBeChecked();
+    await expect(page.locator('#tg-agents')).toBeDisabled();
+  });
+
+  test('저장하지 못하면 스위치를 되돌리고 이유를 보인다', async ({ page }) => {
+    await stubTelegram(page, { ...READY, chatTopics: true });
+    await page.route('**/api/telegram/agents', (route) => route.fulfill({
+      status: 409, headers: { 'X-Error-Code': 'telegram_agents_need_topics' }, json: { message: 'x' },
+    }));
+    await waitForInit(page);
+    await openTelegramTab(page);
+    await page.locator('#tg-agents').click();
+    await expect(page.locator('#tg-agents-status')).toContainText('채팅 토픽을 먼저 켜세요');
+    await expect(page.locator('#tg-agents')).not.toBeChecked();
+  });
+
+  test('영어 화면에서도 스위치와 안내가 영어로 선다', async ({ page, request }) => {
+    const saved = await (await request.get('/api/settings')).json();
+    await request.put('/api/settings', { data: { ...saved, locale: 'en' } });
+    await stubTelegram(page, { ...READY, chatTopics: true });
+    await waitForInit(page);
+    await openTelegramTab(page);
+    await expect(page.locator('#tg-step-topics')).toContainText('Open agents from Telegram');
+    await expect(page.locator('#tg-step-topics')).toContainText('claude asks whether you trust this folder');
+    await request.put('/api/settings', { data: saved });
   });
 });

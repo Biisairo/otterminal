@@ -81,6 +81,8 @@ pub(crate) struct FakeHub {
     pub(crate) daemon: DaemonInfo,
     /// `last_output_at` 의 답 — 데몬이 아는 도구별 마지막 출력 시각(ns). 없으면 모른다(PERF FR-OUT-5).
     pub(crate) last_out: Mutex<HashMap<String, i64>>,
+    pub(crate) features: Mutex<HashSet<String>>,
+    pub(crate) tracks_bg: bool,
 }
 
 impl FakeHub {
@@ -209,8 +211,8 @@ impl ToolHub for FakeHub {
     fn reconnects(&self) -> i64 {
         0
     }
-    fn has_feature(&self, _: &str) -> bool {
-        false
+    fn has_feature(&self, name: &str) -> bool {
+        self.features.lock().unwrap().contains(name)
     }
     fn input_notify(&self, id: &str, data: &[u8]) {
         self.inputs
@@ -294,6 +296,9 @@ impl ToolHub for FakeHub {
         self.deleted.lock().unwrap().push(id.to_owned());
         let had = self.has(id);
         self.tools.lock().unwrap().retain(|t| t.id != id);
+        if self.tracks_bg {
+            self.bg.lock().unwrap().retain(|e| e.tool_id != id);
+        }
         if had {
             Ok(())
         } else {
@@ -319,7 +324,17 @@ impl ToolHub for FakeHub {
     fn is_live(&self, id: &str) -> bool {
         self.has(id)
     }
-    fn set_background(&self, id: &str, _: bool) -> bool {
+    fn set_background(&self, id: &str, on: bool) -> bool {
+        if self.tracks_bg {
+            let mut bg = self.bg.lock().unwrap();
+            bg.retain(|e| e.tool_id != id);
+            if on {
+                bg.push(BackgroundEntry {
+                    tool_id: id.to_owned(),
+                    ..BackgroundEntry::default()
+                });
+            }
+        }
         self.has(id)
     }
     fn background_list(&self) -> Vec<BackgroundEntry> {

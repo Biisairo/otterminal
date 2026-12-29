@@ -271,3 +271,29 @@ test('해제와 등록 뒤의 token 교체는 확인을 받는다', async () => 
   await settle();
   assert.equal(asks.length, 4, '등록된 계정이 없으면 묻지 않는다');
 });
+
+test('에이전트 열기 — 토픽이 꺼져 있으면 켤 수 없고, 켜면 agents 를 보낸다', async () => {
+  const { app, dom, calls, replies } = setup();
+  const on = { enabled: true, tokenSet: true, paired: true, chatTopics: true };
+  const sw = dom['tg-agents'];
+  app.settings.section('telegram')._tgPaint(view({ ...on, chatTopics: false }));
+  assert.deepEqual([sw.checked, sw.disabled], [false, true]);
+  app.settings.section('telegram')._tgPaint(view({ ...on, chatTopics: false, homeAgents: true }));
+  assert.deepEqual([sw.checked, sw.disabled], [true, false], '토픽이 꺼져도 끌 수 있다');
+  app.settings.section('telegram')._tgPaint(view(on));
+  assert.deepEqual([sw.checked, sw.disabled], [false, false]);
+
+  app._tg = view(on);
+  sw.checked = true;
+  replies['PUT /api/telegram/agents'] = { ok: false, status: 409, data: null };
+  sw.fire('change', { target: sw });
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ['PUT', '/api/telegram/agents', { agents: true }]);
+  assert.equal(sw.checked, false, '실패하면 저장된 값으로 되돌린다');
+
+  replies['PUT /api/telegram/agents'] = { ok: true, status: 200, data: view({ ...on, homeAgents: true }) };
+  sw.checked = true;
+  sw.fire('change', { target: sw });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(sw.checked, true);
+});

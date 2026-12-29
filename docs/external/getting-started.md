@@ -458,7 +458,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 - `bin/edit` — 내장 편집기 탭으로 파일 열기
 - `bin/download` — 파일을 브라우저로 다운로드
 - `bin/detach` — 현재 도구를 백그라운드로 보내고 탭 닫기
-- `bin/bash-hook.sh`, `bin/zdotdir/.zshrc` — 현재 디렉터리 OSC 리포트 훅
+- `bin/bash-hook.sh`, `bin/zdotdir/` — 현재 디렉터리 OSC 리포트 훅. zsh 는 사용자의 `.zshenv`·`.zprofile`·`.zshrc`·`.zlogin`·`.zlogout` 을 보통 터미널과 같은 순서로 읽습니다
 - `bin/agent-hooks/` — shim 이 주입하는 파일. claude 의 hooks settings, omp·pi 의 확장
 - `bin/agent-shims/claude` — 탭에서 `claude` 를 치면 먼저 도는 shim. 훅 인자와, 탭·폴더에 연결한 Claude 계정(`otterctl account pin`·`map`)을 넣고 진짜 claude 를 실행합니다. 셸 훅이 이 폴더를 PATH 맨 앞에 둡니다. 계정 지정을 적용하지 못하면(서버 오류·3초 초과) claude 를 실행하지 않습니다. 서버가 꺼져 있으면 기본 계정으로 실행합니다
 - `bin/agent-shims/codex`·`omp`·`pi` — 같은 방식의 shim. 훅이나 확장을 붙이고 진짜 명령을 실행합니다. 사용자의 설정 파일은 바꾸지 않습니다
@@ -506,6 +506,7 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 | `claude-accounts/` | Claude 다중 계정 (계정 목록·자격증명 백업·사용량 캐시) | ✅ macOS 가 아닌 OS 에서는 자격증명이 들어가므로 백업 파일을 남에게 주지 마세요 |
 | `notes/` | 메모장 | ✅ |
 | `git-worktrees/` | Git 창에서 만든 worktree | ✅ |
+| `holt/` | 에이전트 홈. 텔레그램에서 연 에이전트의 작업 폴더 | ✅ 에이전트가 만든 파일이 모두 들어갑니다 |
 | `panes.json` | 변환 전 레이아웃 (`migrate` 가 옮깁니다) | ✅ |
 | `bin/` | 런타임 헬퍼 | ❌ 기동마다 다시 채웁니다 |
 | `ext/` | 편집기 플러그인·언어 서버 | ❌ 다시 받을 수 있습니다 |

@@ -124,7 +124,7 @@ rust/                    # Cargo 워크스페이스 — crate 하나가 디렉�
       linestore/         #   ②③  — 화면 기록의 줄 저장소: 논리 줄(글자·속성·OSC 8) 블록 deflate, 절대 줄 번호, 상한·ED3 (PERF FR-TRM-2·D-14·D-28)
       runtime/           #   ②③  — helper symlink 설치 + 셸 훅 embed + agent-hooks 생성
         assets/          #     embed 하는 실제 파일
-          shellhooks/    #     bash-hook.sh, zdotdir/.zshrc (실제 파일)
+          shellhooks/    #     bash-hook.sh, zdotdir/ (실제 파일)
           agentplugin/   #     세션 스코프 주입 플러그인 (commands/migration)
       agentrec/          #   ①②③ — 에이전트 보고의 해석·기록 값의 모양·보고 소켓 경로 (AGENT_RECORD_DAEMON_SRS §3.2a)
       agentadapter/      #   ①③  — 에이전트별 선언 테이블 (기동·탐지·주입·훅 파서·종료)
@@ -356,7 +356,8 @@ if (!res.ok)   { …사유를 보이고 이미 받은 목록은 지우지 않는
 **셸 훅** 은 shell 문법이 필수라 임베드 파일을 그대로 풀어둔다:
 
 - `bash-hook.sh` — `PROMPT_COMMAND` 에 `_rt_cwd_hook` 주입, OSC 777 `Cwd;<pwd>`.
-- `zdotdir/.zshrc` — zsh 용 `precmd`/`chpwd` 훅. `~/.zshrc` 를 먼저 source.
+- `zdotdir/.zshrc` — zsh 용 `precmd`/`chpwd` 훅. 사용자의 `.zshrc` 를 먼저 source.
+- `zdotdir/.zshenv`·`.zprofile`·`.zlogin`·`.zlogout` — 사용자의 같은 이름 파일을 읽는다 (ZSH_STARTUP_FILES_SRS FR-ZSF-1).
 
 **agent-hooks** — 런타임 설치가 `bin/agent-hooks/` 에 Claude Code hooks settings 를 생성한다. hook 커맨드는 `otterctl` 을 절대경로로 참조해, PATH 앞쪽의 낡은 `otterctl` 이 `notify` 를 모르는 사고를 막는다.
 

@@ -246,4 +246,4 @@ OSC 777 `Download;<abs-path>` 시퀀스를 출력해 브라우저가 `/api/downl
 
 ## cwd 훅
 
-`zdotdir/.zshrc` 와 `bash-hook.sh` 는 `PROMPT_COMMAND` / `precmd` / `chpwd` 훅으로 OSC 777 `Cwd;<path>` 를 매 프롬프트마다 발신합니다. 프론트엔드가 수신해서 상태 바의 "현재 디렉터리" 와 파일 드래그앤드롭 업로드 타깃 디렉터리에 사용. 이 훅은 기존 `~/.zshrc` / `~/.bashrc` 를 먼저 `source` 한 뒤 추가되므로 사용자 설정과 충돌하지 않습니다.
+`zdotdir/.zshrc` 와 `bash-hook.sh` 는 `PROMPT_COMMAND` / `precmd` / `chpwd` 훅으로 OSC 777 `Cwd;<path>` 를 매 프롬프트마다 발신합니다. 프론트엔드가 수신해서 상태 바의 "현재 디렉터리" 와 파일 드래그앤드롭 업로드 타깃 디렉터리에 사용. 이 훅은 기존 `~/.zshrc` / `~/.bashrc` 를 먼저 `source` 한 뒤 추가되므로 사용자 설정과 충돌하지 않습니다. zsh 는 `.zshenv`·`.zprofile`·`.zlogin`·`.zlogout` 도 읽습니다.

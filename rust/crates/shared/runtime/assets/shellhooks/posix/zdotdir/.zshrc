@@ -1,7 +1,9 @@
 export HISTFILE="$HOME/.zsh_history"
 export SHELL_SESSIONS_DISABLE=1
 export ZSH_COMPDUMP="$HOME/.zcompdump"
-[ -f "$HOME/.zshrc" ] && source "$HOME/.zshrc"
+_otter_rc_in
+[ -f "${ZDOTDIR:-$HOME}/.zshrc" ] && source "${ZDOTDIR:-$HOME}/.zshrc"
+_otter_rc_out
 
 # TOOL_HISTORY_ISOLATION_SRS FR-THI-23: 이 도구만의 히스토리를 **되살린다.**
 #

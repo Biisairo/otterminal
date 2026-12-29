@@ -117,7 +117,7 @@ MSG
 ```
 bin/
 ├── otterctl, edit, download, detach       # multi-call 헬퍼 (바이너리 symlink)
-├── bash-hook.sh, zdotdir/.zshrc        # cwd 훅, agent-shims 를 PATH 맨 앞에 둔다
+├── bash-hook.sh, zdotdir/             # cwd 훅, agent-shims 를 PATH 맨 앞에 둔다
 ├── agent-shims/{claude,codex,omp,pi}   # 탭에서 그 명령을 치면 먼저 도는 shim
 ├── agent-hooks/claude.json             # 알림·활동·맥락 훅, statusLine 프록시 (--settings 로 주입)
 ├── agent-hooks/{omp,pi}-ext.mjs        # 활동·메시지·도구·맥락을 잇는 확장 (-e 로 주입)
