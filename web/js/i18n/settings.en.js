@@ -138,7 +138,6 @@ I18N.register('en', {
   'tg.agents': 'Open agents from Telegram',
   'tg.agents_hint': 'Adds an Agents button to the bot menu. Choose claude, codex, omp or pi from the ones installed on this PC, talk to it in a topic, and close it. It runs in the background in the agent home folder (~/.otterminal/holt), one at a time. Chat topics must be on. Before the first use, start the agent once in this folder on your PC and answer that you trust the folder.',
   'tg.agents_out': 'When on, the registered Telegram account can start an agent on this PC. If the bot token or the account is stolen, turn this off and replace the token. The agent uses the account signed in on this PC. If it is a company account, get approval from your security team before you turn this on.',
-  'err.telegram_agents_need_topics': 'Turn on chat topics first.',
   'tg.read_fail': 'Could not read Telegram settings',
   'tg.pair_fail': 'Could not create a code',
   'tg.pair_open': 'Open bot',

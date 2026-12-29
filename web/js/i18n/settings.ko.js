@@ -139,7 +139,6 @@ I18N.register('ko', {
   'tg.agents': '텔레그램에서 에이전트 열기',
   'tg.agents_hint': '봇의 메뉴에 에이전트 단추를 둡니다. PC 에 설치된 claude·codex·omp·pi 가운데 하나를 골라 열고, 토픽에서 대화하고, 닫습니다. 에이전트 홈 폴더(~/.otterminal/holt)에서 백그라운드로 열리고, 한 번에 하나만 열립니다. 채팅 토픽이 켜져 있어야 합니다. 처음에는 PC 에서 이 폴더로 에이전트를 한 번 띄워 폴더를 신뢰한다고 답해 두세요.',
   'tg.agents_out': '켜면 등록한 Telegram 계정으로 이 PC 에서 에이전트를 띄울 수 있습니다. 봇 token 이나 계정을 빼앗겼으면 이 스위치를 끄고 token 을 바꾸세요. 에이전트는 이 PC 에 로그인된 계정을 씁니다. 회사 계정이면 정보보호팀 승인을 받은 뒤에 켜세요.',
-  'err.telegram_agents_need_topics': '채팅 토픽을 먼저 켜세요.',
   'tg.read_fail': 'Telegram 설정을 읽지 못했습니다',
   'tg.pair_fail': '등록 코드를 만들지 못했습니다',
   'tg.pair_open': '봇 열기',
