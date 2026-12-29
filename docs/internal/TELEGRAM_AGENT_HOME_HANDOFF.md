@@ -30,13 +30,17 @@
 
 ## 2. 남은 일 (순서대로)
 
-1. **격리 실행 (V-TAH-13)**: 격리 서버와 가짜 Telegram 으로 열기 → 토픽의 안내 글 → 대화 → 닫기. 브라우저를 열지 않은 채로 한다. 이어서 PC 화면의 백그라운드 목록에 보이는지, 창으로 꺼냈을 때 메뉴가 바뀌는지, 서버만 다시 띄워도 알아보는지 본다.
-2. **진짜 에이전트 (V-TAH-14)**: claude 가 처음 여는 폴더에서 신뢰를 묻고 60초 뒤의 글이 오는지, PC 에서 한 번 허용한 뒤에는 바로 열리는지 잰다. codex·omp·pi 도 묻는지, 접속까지 얼마나 걸리는지 잰다. 60초가 모자라면 스펙과 함께 고친다. 사용자의 `~/.claude.json` 을 직접 고치지 않는다.
-   - 설정의 도움말(`tg.agents_hint`)은 "PC 에서 이 폴더로 에이전트를 한 번 띄워 신뢰한다고 답해 두라" 고 적었다. 폴더는 처음 열 때 만들어지므로 그전에는 없다. 잰 결과에 맞춰 문구를 고친다.
-   - 로그인 셸의 PATH 를 읽는 `shell_path`(`home_agents.rs`)는 단위 시험이 없다. 실제 zsh 에서 찾는지, 임시 파일과 프로세스가 남지 않는지 여기서 본다. 3초까지 기다리고 결과는 서버가 사는 동안 기억한다.
-3. **설정 스위치의 e2e (V-TAH-12)**: 아직 없다. 기존 Telegram 설정 e2e 가 있으면 거기에 더한다.
-4. **전체 검증**: workspace 전체 시험, clippy 전체, JS 단위 전체, 게이트 전체, check-cross 다섯 대상, e2e 전량.
-5. SRS 의 상태를 고치고, 채팅으로 사용자에게 보고한 뒤 병합·push 여부와 진짜 봇 시험(V-TAH-15)을 묻는다.
+끝난 것(2026-12-29): 격리 실행(V-TAH-13), 진짜 에이전트 측정(V-TAH-14), 설정 스위치 e2e(V-TAH-12). 결과는 SRS 2절 6번과 8절에 있다. 도중에 정한 것은 셋이다.
+
+- 메뉴의 설치 판정은 탭과 같은 셸로 한다(FR-TAH-11). 전에는 메뉴에 보여도 탭에 없는 에이전트가 있었다.
+- zsh 탭은 사용자의 시작 파일을 모두 읽는다(`ZSH_STARTUP_FILES_SRS.md`, 사용자 결정).
+- 채팅의 이름은 에이전트가 접속할 때 정해진다(FR-TAH-44, 사용자 확인).
+
+남은 것:
+
+1. 병합과 push 를 사용자에게 확인한다.
+2. 새 판을 설치한 뒤 이 PC 에서 `~/.otterminal/holt` 를 claude 화면에서 한 번 허용한다. 사용자가 맡겼다("2번"). 텔레그램에 신뢰 단추는 만들지 않는다.
+3. 진짜 봇 시험(V-TAH-15)은 하기 전에 사용자에게 확인한다.
 
 ## 3. 이 세션이 배운 것
 
@@ -49,7 +53,8 @@
 
 앞 세션에서 물려받은 것:
 
-- 진짜 claude 로 재는 법: 격리 서버를 샌드박스 없이 다른 포트로 띄우고, 탭에서 `HOME=/Users/dykim <홈>/bin/agent-shims/claude --model haiku --setting-sources project …` 로 실행한다. `OTTERMINAL_TOOL_HOME` 을 주면 탭의 `HOME` 이 바뀌어 로그인 화면이 뜬다. 홈 에이전트는 인자 없이 뜨므로 이 방법을 그대로 쓸 수 없다. 격리 서버에서 `HOME` 을 어떻게 맞출지 먼저 정한다.
+- 홈 에이전트를 진짜로 재는 법: 격리 서버를 샌드박스 없이 띄우고 `OTTERMINAL_TOOL_HOME` 에 시험용 홈을 준다. 그 홈의 `.zshrc` 에 `export HOME=/Users/dykim` 과 `source $HOME/.zshrc` 를 적으면 인자 없이 뜬 에이전트도 로그인된 계정을 쓴다. 재료는 `/private/tmp/otter-holt/rig2.sh` 다.
+- 탭에서 직접 재는 법: 격리 서버를 샌드박스 없이 다른 포트로 띄우고, 탭에서 `HOME=/Users/dykim <홈>/bin/agent-shims/claude --model haiku --setting-sources project …` 로 실행한다. `OTTERMINAL_TOOL_HOME` 을 주면 탭의 `HOME` 이 바뀌어 로그인 화면이 뜬다.
 - 재료: `/private/tmp/otter-midchat`(`pg/page.mjs` 가 브라우저, `full.sh` 가 전체 검증), 가짜 모델의 pi·omp 와 가짜 Telegram 은 `CHAT_MID_TURN_HANDOFF.md` 3절의 방법과 `/private/tmp/otter-agent-parity/v14` 의 `fake7.mjs`.
 - Windows 는 전경 이름을 알 수 없어 그 신호에 기대는 기능이 돌지 않는다. CI 실패는 `gh run view <run> --log-failed` 와 `error-context.md` 로 가른다.
 - 커밋마다 보안 검토가 자동으로 돌아 의견을 준다. 사용자의 지시가 아니므로 타당한지 따져 고치거나 까닭을 적는다.
