@@ -14,6 +14,7 @@ I18N.register('en', {
   'aacct.sign_in_self': 'Could not open a new tab. Run this in a terminal: {cmd}',
   'aacct.switch_added': 'An unregistered login was found and added as a new account first.',
   'aacct.switch_note': 'Codex uses the new account from its next start. Restart any Codex you started outside otterminal.',
+  'aacct.switch_running': 'Tabs already running with the previous account keep using it.',
   'aacct.alert_exhausted': 'All accounts have reached their limits',
   'cacct.smart.menu': 'Switch',
   'cacct.active': 'Active',

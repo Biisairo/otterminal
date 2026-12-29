@@ -50,7 +50,7 @@ async function install(page: any, st: Mock) {
       case 'GET resolve': return json({ source: 'none', path: url.searchParams.get('cwd') });
       case 'GET autoswitch': case 'PUT autoswitch': return json({ settings: { enabled: false, threshold: 90, intervalSeconds: 60,
         cooldownSeconds: 300, hysteresisPct: 10, strategy: 'best', unhealthyTicks: 3 }, state: { status: 'off', quarantined: [] } });
-      case 'POST switch': { const from = st.active; st.active = body.id; return json({ from, to: body.id, outgoing: 'known' }) }
+      case 'POST switch': { const from = st.active; st.active = body.id; return json({ from, to: body.id, outgoing: 'known', pinnedRunning: true }) }
       case 'POST add': st.accounts[agent].push({ id: 'p1', email: '', alias: body.alias, color: 'acct-7', disabled: false, priority: 0 });
         return json({ created: true, account: { id: 'p1', email: '', alias: body.alias } });
       case 'PUT mappings': {
@@ -81,7 +81,9 @@ test('V-MAC-7: codex 의 한도 묶음, 전환, 다시 로그인, 탭 지정과 
   await foot.locator('.cacct[data-id="c2"] .cacct-switch').click();
   await expect(foot.locator('.cacct.active')).toHaveAttribute('data-id', 'c2');
   expect(st.sent).toContainEqual(['POST', 'switch', 'codex', { id: 'c2' }]);
-  await expect(page.locator('.toast, .ui-toast').filter({ hasText: /Codex/ }).first()).toBeVisible();
+  const note = page.locator('.toast').filter({ hasText: /다시 띄우세요|Restart any Codex/ });
+  await expect(note).toContainText(/앞 계정|previous account/);
+  expect(await note.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 
   const tab = page.locator('#area .pn.focused .pn-tab.active');
   const toolId = await tab.getAttribute('data-toolid');

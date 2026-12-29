@@ -44,7 +44,8 @@ function rig(first, { maps = {}, posts = {} } = {}) {
       STORE_KEYS: { claudeAcctFold: 'fold' },
       PrefStore: { local: { json: (k, d) => store.get(k) || d, setJson: (k, v) => store.set(k, v) } },
       TIMERS: { defer: (fn) => fn(), disposeOwner() {} },
-      Toast: { show: (text, kind) => toasts.push([text, kind]) },
+      TOAST_ERR_MS: 8000,
+      Toast: { show: (...args) => toasts.push(args) },
       UIKit: { menu: (items) => menus.push(items) },
       apiErrText: (_r, what) => 'fail ' + what,
       stateFetch: (src, path) => (src ? src : Promise.resolve(reply(path))),
@@ -136,7 +137,11 @@ test('FR-MAC-60~62: 전환은 그 에이전트의 경로로 보내고 밖에서 
     ['POST', '/api/agent-accounts/switch?agent=codex', { strategy: 'next-available' }],
   ]);
   assert.equal(r.toasts.length, 2);
-  for (const part of ['aacct.switch_added', 'aacct.switch_note', 'cacct.pinned_running']) assert.ok(r.toasts[0][0].includes(part), part);
+  for (const part of ['aacct.switch_added', 'aacct.switch_note', 'aacct.switch_running']) assert.ok(r.toasts[0][0].includes(part), part);
+  assert.deepEqual(plain(r.toasts[0].slice(1)), ['', 8000, { cls: 'toast-long' }]);
+  done.data = { from: 'c1', to: 'c2', outgoing: 'known' };
+  await d._claudeAcctSwitch('c2');
+  assert.equal(r.toasts[2][0], 'aacct.switch_note');
   done.data = { from: 'c1', to: 'c1', noop: true, reason: 'stay' };
   r.toasts.length = 0;
   await d._claudeAcctSmart('best');
@@ -220,4 +225,5 @@ test('FR-MAC-3·8: 로그인은 일반 창의 새 탭에서 otterctl 로 실행�
   await d.signIn();
   assert.equal(r.toasts[0][1], 'err');
   assert.ok(r.toasts[0][0].includes('otterctl account login --agent codex'));
+  assert.deepEqual(plain(r.toasts[0].slice(2)), [8000, { cls: 'toast-long' }]);
 });

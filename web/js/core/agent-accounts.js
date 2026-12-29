@@ -3,6 +3,7 @@ const AGENT_ACCT_KINDS=Object.freeze({
   pi:{label:'pi',limits:false,name:'aacct.title_pi',menu:'aacct.menu_pi',unlink:'aacct.unlink_pi'},
 });
 const AGENT_ACCT_ADDED='added';
+const AGENT_ACCT_LONG_NOTE=Object.freeze({cls:'toast-long'});
 
 function agentAcctLabel(agent){ return AGENT_ACCT_KINDS[agent]?AGENT_ACCT_KINDS[agent].label:agent }
 
@@ -75,8 +76,8 @@ class AgentAccountDesk extends ClaudeAccountsController {
   _claudeAcctPinnedToast(r){
     const d=r&&r.ok&&r.data;
     if(!d||d.noop) return r;
-    const lines=[d.outgoing===AGENT_ACCT_ADDED?t('aacct.switch_added'):'',t('aacct.switch_note'),claudeAcctPinnedNotice(d)];
-    Toast.show(lines.filter(Boolean).join(' '),'');
+    const lines=[d.outgoing===AGENT_ACCT_ADDED?t('aacct.switch_added'):'',t('aacct.switch_note'),d.pinnedRunning?t('aacct.switch_running'):''];
+    Toast.show(lines.filter(Boolean).join(' '),'',TOAST_ERR_MS,AGENT_ACCT_LONG_NOTE);
     return r;
   }
 
@@ -97,7 +98,7 @@ class AgentAccountDesk extends ClaudeAccountsController {
     const w=wins.find(x=>x.id===this.app._lastPlainWindow)||wins[0];
     const tab=w&&await this.app.layout.tabAdd.addTab(this.app.git._gitPaneOf(w),TAB_TYPE_TERMINAL,{windowId:w.id});
     const r=tab&&await apiPost('/api/tools/input',{id:tab.toolId,text:cmd,execute:true});
-    if(!r||!r.ok) Toast.show(t('aacct.sign_in_self',{cmd}),'err');
+    if(!r||!r.ok) Toast.show(t('aacct.sign_in_self',{cmd}),'err',TOAST_ERR_MS,AGENT_ACCT_LONG_NOTE);
   }
 }
 

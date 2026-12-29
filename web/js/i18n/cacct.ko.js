@@ -14,6 +14,7 @@ I18N.register('ko', {
   'aacct.sign_in_self': '새 탭을 열지 못했습니다. 터미널에서 실행하세요: {cmd}',
   'aacct.switch_added': '등록하지 않은 로그인이 있어 새 계정으로 먼저 등록했습니다.',
   'aacct.switch_note': '다음에 실행하는 Codex 부터 새 계정을 씁니다. otterminal 밖에서 띄운 Codex 는 다시 띄우세요.',
+  'aacct.switch_running': '앞 계정으로 실행 중인 탭은 계속 앞 계정을 씁니다.',
   'aacct.alert_exhausted': '모든 계정의 한도가 찼습니다',
   'cacct.smart.menu': '전환',
   'cacct.active': '사용 중',
