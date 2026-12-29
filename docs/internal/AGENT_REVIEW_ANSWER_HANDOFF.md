@@ -50,7 +50,7 @@
 2. ~~알림 "나중에 보기" 와 최근 알림~~ (AG-1) 하지 않는다. 스펙은 거뒀다(`git show 6f345dba0:docs/internal/ATTENTION_LATER_RECENT_SRS.md`). 아래는 결정 전의 내용이다. 스펙은 `ATTENTION_LATER_RECENT_SRS.md` 다(승인대기). 사용자에게 요약을 보이고 5절의 결정 다섯(D-ALR-1~5)을 함께 확인받는 것부터 한다.
 3. ~~텔레그램에서 선택지 고르기~~ 하지 않는다. 사용자 결정(2026-12-29, 채팅): "굳이 하지말자. 그럼 이것도 빼". 텔레그램 대화 중에는 에이전트가 질문 창 대신 채팅으로 묻는다고 설명한 뒤의 답이다. 아래는 결정 전의 내용이다. 에이전트가 선택지를 주고 물으면 텔레그램에 단추로 보이고, 눌러서 답한다. claude 의 AskUserQuestion 뿐 아니라 선택지가 있는 다른 질문도 넣는다(codex 의 `request_user_input`, omp 의 `ask`, pi 의 질문 창 등. 무엇이 있는지 먼저 조사한다). **텔레그램에서만 한다.** 조사의 MB-1(휴대폰 브라우저의 키 줄)은 만들지 않는다. 조사는 아직 시작하지 않았다.
 4. ~~마지막 답을 읽고 바로 답하기~~ (AG-2) 하지 않는다. 스펙은 거뒀다(`git show 6f345dba0:docs/internal/AGENT_CARD_REPLY_SRS.md`). 아래는 결정 전의 내용이다. 카드를 펼쳐 마지막 답을 읽고 글을 보낸다. **브라우저, 휴대폰, 텔레그램에서 모두 된다.** 텔레그램에는 `이어서 대화` 가 이미 있다(`ALARM_CONTINUE_TOGGLE_SRS`). 무엇이 더 필요한지 먼저 견준다. 스펙은 `AGENT_CARD_REPLY_SRS.md` 다(승인대기, FR-CRP). 여기의 카드는 할 일 카드가 아니라 에이전트 카드다. 할 일 카드에도 둘지는 D-CRP-3 으로 함께 확인받는다.
-5. **codex·omp·pi 의 여러 계정.** `AGENT_ACCOUNTS_SRS.md` 를 쓴다. 방법은 `AGENT_PARITY_HANDOFF.md` 착수 블록 4 에 있다. 본보기는 `CLAUDE_ACCOUNTS_SRS`, 승인 범위는 D-AGP-4 다. 진짜 계정이 필요한 확인은 하기 전에 묻는다. 이 PC 에는 codex 가 설치되어 있지 않다.
+5. **codex·pi 의 여러 계정.** 스펙은 `AGENT_ACCOUNTS_SRS.md` 다(승인대기, FR-MAC). 범위는 2026-12-29 채팅에서 정했다: codex 는 claude 와 같은 수준, pi 는 등록과 탭·폴더별 지정까지, omp 는 만들지 않는다("일단 이대로 가자"). 아래는 그 전의 내용이다. `AGENT_ACCOUNTS_SRS.md` 를 쓴다. 방법은 `AGENT_PARITY_HANDOFF.md` 착수 블록 4 에 있다. 본보기는 `CLAUDE_ACCOUNTS_SRS`, 승인 범위는 D-AGP-4 다. 진짜 계정이 필요한 확인은 하기 전에 묻는다. 이 PC 에는 codex 가 설치되어 있지 않다.
 
 ## 3. 답을 기다리는 물음
 
