@@ -1,5 +1,11 @@
+#[cfg(unix)]
+use std::fs::File;
 use std::io;
+#[cfg(unix)]
+use std::os::unix::fs::FileExt;
 use std::path::Path;
+#[cfg(unix)]
+use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
 #[cfg(unix)]
 use std::time::{Duration, Instant};
@@ -51,12 +57,12 @@ fn ready_folder(dir: &Path) -> io::Result<()> {
     }
 }
 
-fn search_path() -> String {
+fn search_path(bin: &Path) -> String {
     let own = [otter_shared_otterenv::ENV_AGENT_BIN_DIR, "PATH"]
         .into_iter()
         .filter_map(std::env::var_os);
     let dirs: Vec<_> = own
-        .chain(shell_path().map(Into::into))
+        .chain(shell_path(bin).map(Into::into))
         .flat_map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
         .collect();
     std::env::join_paths(dirs)
@@ -65,42 +71,38 @@ fn search_path() -> String {
 }
 
 #[cfg(unix)]
-fn shell_path() -> Option<String> {
+pub(crate) fn shell_path(bin: &Path) -> Option<String> {
     let host = otter_shared_platform::current();
-    let shell = host.shell.shell(Path::new("")).path;
-    let file = std::env::temp_dir().join(format!(
-        "otterminal-path-{}",
-        otter_shared_uuid::new_string()
-    ));
-    let out = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&file)
-        .ok()?;
-    let mut cmd = std::process::Command::new(shell);
-    cmd.args(["-l", "-i", "-c"])
-        .arg(format!("printf '\\n%s%s\\n' '{SHELL_PATH_MARK}' \"$PATH\""));
-    let found = host
-        .process
-        .spawn_detached(&mut cmd, Some(&out))
-        .ok()
-        .and_then(|pid| {
-            let found = wait_path(&file);
-            if found.is_none() {
-                let _ = i32::try_from(pid).map(|pid| host.process.kill(pid));
-            }
-            found
-        });
-    let _ = std::fs::remove_file(&file);
+    let spec = host.shell.shell(bin);
+    let out = otter_shared_platform::anon_file(&std::env::temp_dir()).ok()?;
+    let mut cmd = Command::new(spec.path);
+    cmd.args(spec.args)
+        .args(["-i", "-c"])
+        .arg(format!("printf '\\n%s%s\\n' '{SHELL_PATH_MARK}' \"$PATH\""))
+        .envs(spec.env.iter().filter_map(|kv| kv.split_once('=')))
+        .stdin(Stdio::null())
+        .stdout(out.try_clone().ok()?)
+        .stderr(Stdio::null());
+    let group = host.process.new_group(&mut cmd);
+    let mut child = cmd.spawn().ok()?;
+    let _ = group.bind(&child);
+    let found = wait_path(&out);
+    let _ = match found {
+        Some(_) => child.kill(),
+        None => group.kill(),
+    };
+    let _ = child.wait();
     found
 }
 
 #[cfg(unix)]
-fn wait_path(file: &Path) -> Option<String> {
+fn wait_path(out: &File) -> Option<String> {
     let until = Instant::now() + SHELL_PATH_WAIT;
     while Instant::now() < until {
         std::thread::sleep(SHELL_PATH_POLL);
-        let text = std::fs::read(file).unwrap_or_default();
+        let size = usize::try_from(out.metadata().ok()?.len()).ok()?;
+        let mut text = vec![0; size];
+        out.read_exact_at(&mut text, 0).ok()?;
         let text = String::from_utf8_lossy(&text);
         let line = text
             .split_once(SHELL_PATH_MARK)
@@ -113,7 +115,7 @@ fn wait_path(file: &Path) -> Option<String> {
 }
 
 #[cfg(not(unix))]
-fn shell_path() -> Option<String> {
+fn shell_path(_: &Path) -> Option<String> {
     None
 }
 
@@ -128,7 +130,8 @@ fn start_line(ad: &Adapter) -> String {
 
 impl Server {
     fn home_installed(&self, ad: &Adapter) -> bool {
-        ad.installed_in(self.home.path.get_or_init(search_path))
+        let bin = self.cfg.data_dir.join(otter_shared_otterenv::BIN_DIR);
+        ad.installed_in(self.home.path.get_or_init(|| search_path(&bin)))
     }
 
     pub(crate) fn home_choices(&self) -> Vec<String> {

@@ -353,3 +353,44 @@ async fn it_is_named_holt_until_it_has_a_tab() {
     });
     assert_eq!(e.host().location(&tool).tab, "내 탭");
 }
+
+#[cfg(unix)]
+fn tab_shell(rc: impl Fn(&std::path::Path) -> String) -> tempfile::TempDir {
+    let bin = tempfile::tempdir().unwrap();
+    let zsh = bin.path().join("zdotdir");
+    std::fs::create_dir(&zsh).unwrap();
+    for file in [zsh.join(".zshrc"), bin.path().join("bash-hook.sh")] {
+        std::fs::write(file, rc(bin.path())).unwrap();
+    }
+    bin
+}
+
+#[cfg(unix)]
+#[test]
+fn installed_agents_are_looked_up_with_the_shell_of_a_tab() {
+    let bin = tab_shell(|_| "export PATH=\"/only/in/a/tab:$PATH\"\n".to_owned());
+    let path = crate::home_agents::shell_path(bin.path()).unwrap();
+    assert!(
+        std::env::split_paths(&path).any(|p| p == std::path::Path::new("/only/in/a/tab")),
+        "{path}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_shell_that_never_answers_is_ended_with_its_children() {
+    let bin = tab_shell(|dir| {
+        format!(
+            "sleep 60 &\necho $! > '{}'\nwait\n",
+            dir.join("child").display()
+        )
+    });
+    assert_eq!(crate::home_agents::shell_path(bin.path()), None);
+    let child = std::fs::read_to_string(bin.path().join("child")).unwrap();
+    let pid = child.trim().parse().unwrap();
+    let is_gone = (0..50).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        !otter_shared_platform::current().process.alive(pid)
+    });
+    assert!(is_gone, "rc 가 띄운 자식이 남았다: {child}");
+}
