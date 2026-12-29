@@ -1,6 +1,6 @@
 # 착수 문서 — codex · pi 의 여러 계정
 
-- 씀: 2026-12-29. 일곱 번째 세션이 구현 ⑤(codex 의 한도·갱신·자동 전환)를 끝내고 넘긴다
+- 씀: 2026-12-29. 여덟 번째 세션이 구현 ⑥(화면·`otterctl`·문서)을 끝내고 넘긴다
 - 읽는 사람: 이 일을 잇는 다음 세션
 
 ## 착수 블록
@@ -9,12 +9,12 @@
 
 > 실제 해당 기능을 하고있는 다른 프로젝트트 및 우리 프로젝트 양쪽을 전부 참고해서 만들도록해. 조서 더 한뒤 스팩 보강하여 시작
 
-조사와 스펙 보강은 끝났고 구현하는 중이다. **다시 조사하지 말고 구현을 잇는다.** 서버 쪽은 모두 끝났다. 남은 것은 화면과 명령(⑥), 격리 실행(⑦)이다. 2절에 코드의 위치와 놓치기 쉬운 것을 적었다.
+조사와 스펙 보강은 끝났고 구현하는 중이다. **다시 조사하지 말고 구현을 잇는다.** 만드는 일은 모두 끝났다. 남은 것은 격리 실행(⑦)과 전체 검증, 그리고 병합·push 를 묻는 것이다. 2절에 볼 것을 적었다.
 
 1. 읽는다: 이 문서 전부 → `AGENT_ACCOUNTS_SRS.md` 전부 → `AGENT_ACCOUNTS_RESEARCH_2026-12-29.md` 3절·4절·5절 → `AGENT_REVIEW_ANSWER_HANDOFF.md` 5절·6절(규약과 격리 실행) → `AGENT_PARITY_HANDOFF.md` 6절·8절. `CLAUDE_ACCOUNTS_SRS.md` 는 FR-CAC 번호가 나올 때 그 항목만 찾아 읽는다(전체는 길다).
 2. 상태를 확인한다: worktree `/Users/dykim/personal/otterminal-uxqa/term`, 브랜치 `feat/agent-review-answer`, `git status`, `otterctl todo list`.
 3. `chat_direct` 로 사용자와 개인채팅을 열어 이어받았다고 짧게 알린다. 참가자 id 는 `AGENT_REVIEW_ANSWER_HANDOFF.md` 5절에 있다. 앞 세션의 방은 읽을 수 없다.
-4. 2절의 ⑥부터 차례로 한다. 묶음마다 실패하는 시험 → 구현 → 커밋이다. 스펙은 승인되었으므로 묶음마다 확인을 받지 않는다.
+4. 2절의 ⑦을 한다. 문제가 나오면 실패하는 시험 → 고침 → 커밋이다. 스펙은 승인되었으므로 고침마다 확인을 받지 않는다.
 5. 정한 범위(4절)를 바꾸거나 위험이 커지는 것이 나오면 멈추고 채팅으로 묻는다.
 6. 병합·push·릴리즈·운영 앱 교체, 진짜 계정을 쓰는 확인(V-MAC-9)은 하기 전에 사용자에게 묻는다.
 
@@ -29,8 +29,11 @@
 | `7857b9afe` | ③의 나머지. 어댑터, 서버, shim, `otterctl account login --agent codex [계정]` |
 | `7c494dcca` | ④ 활성 계정 바꾸기와 도중에 끊긴 전환의 정리. `/api/agent-accounts/switch` |
 | `84845b1e0` | ⑤ 한도 조회, 쉬는 계정의 갱신, 전략 전환과 자동 전환의 서버 쪽. `refresh`·`history`·`autoswitch` 경로 |
+| `93e5e602e` | ⑥ `otterctl account --agent codex\|pi` |
+| `4ab59af34` | ⑥ 활동 항목의 `agent` 와 `/api/agent-accounts/installed` |
+| `3512a5eeb` | ⑥ 설정·메뉴·탭 색·한도 화면과 바깥 문서 |
 
-바뀐 crate 의 시험, clippy, 게이트, Windows 대상의 검사를 통과했다. 진짜 pi 와 codex 로는 돌려 보지 않았다. ⑤에서는 agentacct 72건, claudeacct 207건, httpapi 1,069건이 통과했다. e2e 와 전체 workspace 의 시험도 돌리지 않았다. push 하지 않았다.
+바뀐 crate 의 시험, clippy, 게이트, Windows 대상의 검사를 통과했다. 진짜 pi 와 codex 로는 돌려 보지 않았다. ⑤에서는 agentacct 72건, claudeacct 207건, httpapi 1,069건이 통과했다. ⑥에서는 httpapi 1,071건, runtimebin 250건, JS 2,530건과 계정·설정·활동·메뉴·접근성에 관계된 e2e 를 돌렸다. e2e 전량과 전체 workspace 의 시험은 ①부터 한 번도 돌리지 않았다. push 하지 않았다.
 
 ### 1.1 ①이 만든 것
 
@@ -92,21 +95,33 @@
 - FR-MAC-44: 서버의 `limit_entries` 가 등록한 계정이 있는 에이전트를 뺀다. 화면에서 따로 거르지 않아도 된다.
 - 알림의 본문에 `agent`(codex)가 있다. 텔레그램 글은 그 이름을 쓴다. **화면의 글은 아직 claude 의 것이다**(2절).
 
+### 1.7 ⑥이 만든 것
+
+- `otterctl`: `account.rs` 의 `agent_of`(값 검사)와 `agent_with_limits`(한도와 전환이 있는 에이전트만), `path_of`(경로 고르기). 시험은 `tests/account_agent.rs` 다. 주지 않으면 출력이 전과 같다. 도움말은 바뀌었다.
+- 화면은 claude 의 클래스를 이어받는다. claude 의 클래스에 갈아 끼울 자리를 냈다: `_acctList`·`_acctTitle`·`_acctUrl`(`claude-accounts-acts.js`), `ClaudeMaps` 의 `table`·`accts`·`_url`·`_askNorm`·`_note`·`_tabTitle`·`_saveWhat`, `ClaudeSection` 의 `_rootId`·`_desk`·`_ranked`·`_rowMore`·`_removeText`·`_hintId`·`_autoSave`·`_cacctBody`.
+- `agent-accounts-controller.js`(부팅, `app.agentAccts`): `agent.accounts` 토픽을 받는다. 등록한 계정이 있을 때만 `cacct` 묶음을 싣는다. 탭 색(`tint`), 메뉴(`tabItems`·`folderItems`), 한도(`foots`)를 화면이 여기서 부른다.
+- `agent-accounts.js`(`cacct` 묶음): 에이전트마다 `AgentAccountDesk` 하나다. 이름과 문구의 표는 `AGENT_ACCT_KINDS` 다. `signIn` 이 새 탭에서 `otterctl account login` 을 실행한다.
+- `settings-agents.js`(`settings` 묶음): `CodexAccountsSection`, `PiLoginsSection`. 탭 단추는 `index.html` 에 숨긴 채로 있고, 계정이 있거나 설치되어 있으면 보인다. 그래서 `.mtab` 을 모두 세는 시험은 `:not([hidden])` 을 쓴다.
+- 시험은 `web/js/test/agent-accounts.test.mjs` 10건과 `e2e/agent-accounts.spec.ts` 3건이다. e2e 의 서버 응답은 흉내 낸 것이다. 화면에서 진짜 서버의 계정 API 까지 이어 본 적은 없다.
+- 폴더의 색 칩은 claude 만 있다. 스펙이 바라는 것은 메뉴뿐이라 만들지 않았다(스펙 10절).
+- 부팅 JS 는 ko 1,147,130 B 다. 상한까지 4,370 B 남았다. `CHANGELOG` 의 `[Unreleased]` 에 두 줄을 적었다.
+
 ## 2. 남은 일과 순서
 
-Todo 에도 같은 번호로 있다. ①~⑤는 끝났다.
+Todo 에도 같은 번호로 있다. ①~⑥은 끝났다.
 
-**⑥ 화면·`otterctl`·문서** (FR-MAC-26·40·62·80~84, NFR-MAC-6). 고칠 문서는 스펙 9절에 있다. 아직 화면의 코드는 읽지 않았고 위치만 찾았다.
+**⑦ 격리 실행**(V-MAC-8). 진짜 codex·pi 와 가짜 서버로 한다. 아직 아무것도 하지 않았다. 볼 것:
 
-- 화면의 본보기(claude): `web/js/core` 의 `claude-accounts-controller.js`(목록), `-view.js`(작업 패널 아래의 한도), `-acts.js`(전환과 알림), `claude-maps.js`(탭·폴더 지정과 색), `settings-claude.js`·`settings-claude-rows.js`(설정). 문구는 `web/js/i18n/cacct.ko.js`·`cacct.en.js` 다. 시험은 `web/js/test/claude-accounts-*.test.mjs` 와 `e2e/claude-accounts.spec.ts` 다.
-- 토픽의 등록부는 `web/js/core/state-registry.js` 다. `claude.accounts` 옆에 `agent.accounts` 를 더한다.
-- **먼저 고칠 것**: `alert` 토픽은 `claude._onClaudeAccountAlert` 하나로 간다. 지금은 codex 의 알림도 claude 의 글로 뜬다. `agent` 를 보고 이름을 바꾼다.
-- 자동 전환을 켤 때 계정 정지 위험을 보인다(스펙 6절). 전환할 때는 밖에서 띄운 codex 를 다시 띄워야 한다고 알린다(FR-MAC-62). 지정 메뉴에는 다음 실행부터 적용된다고 적는다(FR-MAC-26).
-- `otterctl account` 는 `rust/crates/helper/runtimebin/src/otterctl/account.rs` 다. 하위 명령은 `account_sub` 의 표에 있고 `login` 만 `--agent` 를 받는다. `load_accounts_at` 과 `login.rs` 의 `agent_path` 를 쓰면 된다. `reset` 은 claude 에만 있고, pi 에는 등록·지정만 있다. 주지 않으면 출력이 지금과 같아야 한다(NFR-MAC-3).
-- `docs/external/getting-started.md` 의 `agent-accounts/` 설명은 pi 만 말한다. codex 를 더한다.
-- `CHANGELOG` 의 `[Unreleased]` 에는 아직 아무것도 적지 않았다. 부팅 JS 는 ko 1,145,033 B 였고 상한은 1,151,500 B 다. 새 화면은 지연 묶음에 둔다.
+1. 두 codex 계정을 탭 둘에 지정해 동시에 띄운다. 저마다 제 계정을 쓰는지 본다.
+2. 갱신 도중에 전환한다. 새 토큰이 제 계정에 남는지 본다. `/private/tmp/otter-macct-probe` 의 가짜 서버를 쓸 수 있다(3절).
+3. 쉬는 계정을 otterminal 이 갱신한 뒤 codex 가 그 로그인을 읽는지, codex 가 도는 동안 otterminal 이 갱신하지 않는지 본다.
+4. 한 계정에서 한 대화를 다른 계정으로 잇는다.
+5. pi 묶음을 만들고 탭에 지정해 띄운다. 로그인 파일이 그 묶음에 생기는지 본다.
+6. 화면에서 해 본다: 설정의 "다른 계정 추가…" 가 연 새 탭에서 `otterctl account login` 이 실제로 도는지, 끝나면 목록과 한도가 따라오는지, 전환·탭 색·다시 로그인이 되는지.
 
-**⑦ 격리 실행**(V-MAC-8). 갱신과 한도도 진짜 codex 의 로그인 파일로 본다: 쉬는 계정을 otterminal 이 갱신한 뒤 codex 가 그 로그인을 읽는지, codex 가 도는 동안 otterminal 이 갱신하지 않는지. 서버의 API 주소를 바꾸는 환경 변수는 없다. 텔레그램처럼 시험용 바이너리에서만 바꾼다(`AGENT_REVIEW_ANSWER_HANDOFF.md` 6절) → 전체 검증 → 병합·push 를 물어보기.
+서버의 API 주소를 바꾸는 환경 변수는 없다. 서버 설정의 `agent_api`(`Config.agent_api`)를 텔레그램처럼 시험용 바이너리에서만 바꾸고 곧바로 되돌린다(`AGENT_REVIEW_ANSWER_HANDOFF.md` 6절). 사용자의 진짜 `~/.codex`·`~/.pi` 를 건드리지 않게 홈을 가른다.
+
+**그다음**: 전체 검증(`AGENT_REVIEW_ANSWER_HANDOFF.md` 6절의 `full.sh`, 약 40분) → 스펙의 상태와 `남은 것` 고치기 → 사용자에게 병합·push·릴리즈와 진짜 계정 확인(V-MAC-9)을 묻기. 묻기 전에는 하지 않는다.
 
 ## 3. 값을 치르고 배운 것
 
@@ -130,6 +145,10 @@ Todo 에도 같은 번호로 있다. ①~⑤는 끝났다.
 - `errors.md` 는 `RUSTUP_TOOLCHAIN=1.96.0 cargo run -q --locked --manifest-path rust/Cargo.toml -p otter-scripts-gen-errors` 로 만들고 `rust/crates/ctl/errdoc/testdata/errors.md` 에 복사한다.
 - 화면에 뜨는 rust-analyzer 진단(`E0308`, "proc-macro not yet built")은 틀린 것이다. 컴파일과 clippy 로 판단한다.
 - `otterctl` 의 도움말을 고치면 `runtimebin/testdata/helper_scenarios.jsonl` 의 세 곳도 고친다.
+- 이 PC 에는 pi 가 설치되어 있다. 설정의 pi 탭이 e2e 에서도 보이므로, 탭의 수를 세는 시험은 `codex`·`pi` 를 뺀다.
+- 두 지연 묶음이 함께 쓰는 문구 키는 게이트가 막는다. 묶음마다 키를 따로 둔다.
+- 함수는 100줄, 줄은 198자가 상한이고 시험이 잰다(`fn-size`, `line-length`). 표의 `title:` 리터럴도 막힌다.
+- JS 시험은 `node --test web/js/test/*.test.mjs scripts/test/*.test.mjs` 다. 결과는 파일로 받는다.
 - 디렉터리의 권한을 바꿔 실패를 흉내 내는 시험은 락 파일을 먼저 만들어 둔다.
 - Windows 대상의 검사는 저장소 루트에서 `rust/scripts/cross-check.sh x86_64-pc-windows-msvc` 다. 1분쯤 걸린다.
 - `otterminal stop` 은 서버에 신호를 보내고 1초 뒤에 강제로 끝낸다(`ctl/cli/src/proc.rs` `STOP_GRACE`). 갱신 중이면 새 토큰을 잃을 수 있다. 스펙 6절에 위험으로 적었고 고치지 않았다.
