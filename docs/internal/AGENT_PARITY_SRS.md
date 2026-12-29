@@ -6,7 +6,7 @@
 - 승인: 2026-12-28. 5절의 확인을 마치고 4.1절의 개정도 승인받았다
 - 접수: 2026-12-28 사용자 지시. "현재 claude 만 되어있는 구현들을 codex, omp, pi coding agent에서도 되도록", "추가 설치나 별도의 설정없이 실행 시 주입만으로 가능하도록"
 - 근거: [`AGENT_PARITY_RESEARCH_2026-12-28.md`](./AGENT_PARITY_RESEARCH_2026-12-28.md). 이 문서의 "조사 n절" 은 그 문서의 절이다
-- 나눈 스펙: 다중 계정(등록·지정·한도 조회·전환)은 `AGENT_ACCOUNTS_SRS.md` 로 나눈다(D-AGP-9). 아직 쓰지 않았다
+- 나눈 스펙: 다중 계정(등록·지정·한도 조회·전환)은 `AGENT_ACCOUNTS_SRS.md` 로 나눈다(D-AGP-9)
 - 요구사항 ID 접두어: `FR-AGP-` · `NFR-AGP-` · `D-AGP-` · `PV-AGP-`(구현 전 확인) · `TC-AGP-` · `V-AGP-`
 
 ## 1. 개요
