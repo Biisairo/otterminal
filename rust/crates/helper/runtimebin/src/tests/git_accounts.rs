@@ -92,7 +92,7 @@ impl Desk {
     fn add(&self, name: &str, hosts: &[&str]) -> String {
         self.store
             .add(Draft {
-                name: Some(name.into()),
+                label: Some(name.into()),
                 email: Some(format!("{name}@x")),
                 username: Some(format!("{name}-id")),
                 hosts: Some(hosts.iter().map(|h| h.to_string()).collect()),
@@ -236,7 +236,7 @@ fn git_credential_answers_only_for_its_hosts() {
 fn git_credential_works_with_a_token_alone() {
     let d = desk();
     let draft = Draft {
-        name: Some("n".into()),
+        label: Some("n".into()),
         email: Some("n@x".into()),
         ..Draft::default()
     };

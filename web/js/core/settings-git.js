@@ -1,7 +1,7 @@
 const GIT_ACCT_FIELDS=[
-  {key:'name',label:'gacct.set.name',required:true},
+  {key:'label',label:'gacct.set.label',required:true},
   {key:'email',label:'gacct.set.email',required:true},
-  {key:'label',label:'gacct.set.label',more:true},
+  {key:'name',label:'gacct.set.name',more:true,hint:'gacct.set.name_ph'},
   {key:'username',label:'gacct.set.username',more:true},
   {key:'hosts',label:'gacct.set.hosts',more:true,ph:'github.com'},
 ];
@@ -88,7 +88,7 @@ class GitAccountsSection extends ClaudeSection {
     inp.spellcheck=false;
     inp.autocomplete='off';
     inp.dataset.key=f.key;
-    if(f.ph) inp.placeholder=f.ph;
+    if(f.ph||f.hint) inp.placeholder=f.ph||t(f.hint);
     return inp;
   }
 
@@ -142,7 +142,7 @@ class GitAccountsSection extends ClaudeSection {
     };
     const drop={label:t('cacct.set.remove'),kind:'danger',cls:'gacct-remove',onClick:()=>this._cacctAsk(t('cacct.set.remove_title'),
       t('gacct.set.remove_body',{name:a&&a.label}),t('cacct.set.remove'),()=>this._send('POST','remove',{id:a.id}))};
-    m=UIKit.modal({title:t(a?'gacct.set.edit_title':'gacct.set.add_title'),cls:'gacct-dialog',boxCls:'ui-modal-md',body:form,focus:inputs.name,
+    m=UIKit.modal({title:t(a?'gacct.set.edit_title':'gacct.set.add_title'),cls:'gacct-dialog',boxCls:'ui-modal-md',body:form,focus:inputs.label,
       actions:[...(a?[drop]:[]),{label:t('core.cancel')},
         {label:t(a?'cacct.set.save':'gacct.set.add_ok'),kind:'primary',cls:'gacct-save',keepOpen:true,onClick:save}]});
     document.body.appendChild(m.el);
@@ -160,7 +160,7 @@ class GitAccountsSection extends ClaudeSection {
 
   async _save(a,draft){
     const {key,password,ghToken,...item}=draft;
-    const steps=[['PUT','item',{username:'',...item,id:a.id}]];
+    const steps=[['PUT','item',{name:'',username:'',...item,id:a.id}]];
     if(key) steps.push(['POST','key',{id:a.id,action:'import',key}]);
     if(password) steps.push(['PUT','secret',{id:a.id,kind:'password',value:password}]);
     if(ghToken) steps.push(['PUT','secret',{id:a.id,kind:'gh',value:ghToken}]);

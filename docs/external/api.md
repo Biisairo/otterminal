@@ -370,7 +370,7 @@ codex 의 계정은 ChatGPT 로그인 하나입니다. 사용자와 작업 공�
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/api/git-accounts` | `{defaultId, accounts:[{id, label, name, email, username, hosts, color, publicKey, hasPassword, hasGhToken}], folders:{"<경로>": id}, tabs:{"<toolId>": id}}`. 등록한 계정이 있으면 `defaultId` 는 언제나 그중 하나입니다 |
-| POST | `/api/git-accounts/add` | `{name, email, username?, hosts?, label?, color?, key?, password?, ghToken?}` — 등록한 계정을 돌려줍니다. `key` 는 SSH 비밀키의 내용이고, 맞지 않으면 계정도 등록하지 않습니다. `hosts` 의 기본은 `["github.com"]` 입니다. 처음 등록한 계정이 기본 계정이 됩니다 |
+| POST | `/api/git-accounts/add` | `{label, email, name?, username?, hosts?, color?, key?, password?, ghToken?}` — 등록한 계정을 돌려줍니다. `key` 는 SSH 비밀키의 내용이고, 맞지 않으면 계정도 등록하지 않습니다. `hosts` 의 기본은 `["github.com"]` 입니다. `label` 은 계정 이름이고 커밋의 작성자로도 씁니다. `name` 을 주면 커밋에는 그 이름을 씁니다. 처음 등록한 계정이 기본 계정이 됩니다 |
 | PUT | `/api/git-accounts/item` | `{id, …}` — 준 값만 고치고 그 계정을 돌려줍니다 |
 | POST | `/api/git-accounts/remove` | `{id}` — 계정과 그 비밀번호, 키, 폴더와 탭의 지정을 지웁니다. 되살릴 수 없습니다 |
 | POST | `/api/git-accounts/default` | `{id}` — 기본 계정을 바꿉니다 |

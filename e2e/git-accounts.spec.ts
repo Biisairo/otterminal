@@ -28,7 +28,7 @@ async function install(page: any, st: ReturnType<typeof mock>) {
       return json(st.book);
     }
     if (act === 'secret') st.book.accounts.find((a: any) => a.id === body.id)[body.kind === 'gh' ? 'hasGhToken' : 'hasPassword'] = !!body.value;
-    if (act === 'add') return json(acct('a9', body.name));
+    if (act === 'add') return json(acct('a9', body.label));
     if (act === 'key') return json(acct('a9', 'New', { publicKey: 'ssh-ed25519 NEW' }));
     if (act === 'default') st.book.defaultId = body.id;
     return json({});
@@ -53,8 +53,8 @@ test('V-GAC-8: 설정에서 계정을 더하고 비밀번호·키·기본·폴�
   await root.locator('.gacct-open-add').click();
   await expect(box.locator('input:visible, textarea:visible')).toHaveCount(3);
   await box.locator('.gacct-save').click();
-  await expect(page.locator('.toast').filter({ hasText: /이름과 이메일|name and an email/ })).toBeVisible();
-  await field('name').fill('Lee');
+  await expect(page.locator('.toast').filter({ hasText: /계정 이름과 이메일|account name and an email/ })).toBeVisible();
+  await field('label').fill('Lee');
   await field('email').fill('lee@x.com');
   await box.locator('input[type="file"]').setInputFiles({ name: 'id', mimeType: 'text/plain', buffer: Buffer.from('PRIV\n') });
   await expect(field('key')).toHaveValue('PRIV\n');
@@ -63,7 +63,7 @@ test('V-GAC-8: 설정에서 계정을 더하고 비밀번호·키·기본·폴�
   await field('password').fill('pw');
   await field('hosts').fill('a.com, b.com');
   await box.locator('.gacct-save').click();
-  await expect.poll(() => st.sent.at(-1)).toEqual(['add', { name: 'Lee', email: 'lee@x.com', hosts: ['a.com', 'b.com'], key: 'PRIV\n', password: 'pw' }]);
+  await expect.poll(() => st.sent.at(-1)).toEqual(['add', { label: 'Lee', email: 'lee@x.com', hosts: ['a.com', 'b.com'], key: 'PRIV\n', password: 'pw' }]);
   await expect(box).toHaveCount(0);
 
   await row('a2').locator('.gacct-edit').click();
@@ -78,7 +78,7 @@ test('V-GAC-8: 설정에서 계정을 더하고 비밀번호·키·기본·폴�
   await expect(row('a2')).toContainText(/토큰|Token/);
 
   await root.locator('.gacct-open-add').click();
-  await field('name').fill('New');
+  await field('label').fill('New');
   await field('email').fill('n@x.com');
   await box.locator('.gacct-save').click();
   await expect.poll(() => st.sent.at(-1)).toEqual(['key', { id: 'a9', action: 'make' }]);
@@ -124,7 +124,7 @@ test('V-GAC-3: 진짜 탭의 git 이 폴더·탭·기본 계정을 바로 따른
   await email(work, 'repo@local');
   const made: string[] = [];
   try {
-    for (const name of ['base', 'work', 'tab']) made.push((await api('POST', 'add', { name, email: name + '@acct' })).id);
+    for (const name of ['base', 'work', 'tab']) made.push((await api('POST', 'add', { label: name, email: name + '@acct' })).id);
     await api('PUT', 'mappings', { folder: work, accountId: made[1] });
     await email(work, 'work@acct');
     await email(other, 'base@acct');

@@ -94,8 +94,8 @@ fn every_change_reaches_the_server() {
         (
             &[
                 "add",
-                "--name",
-                "Kim",
+                "--label",
+                "일",
                 "--email",
                 "k@x",
                 "--username",
@@ -105,7 +105,7 @@ fn every_change_reaches_the_server() {
             ][..],
             "",
             format!("POST {base}/add"),
-            json!({"name": "Kim", "email": "k@x", "username": "k", "hosts": ["a.b", "c.d"]}),
+            json!({"label": "일", "email": "k@x", "username": "k", "hosts": ["a.b", "c.d"]}),
         ),
         (
             &["edit", "회사", "--label", "일"],

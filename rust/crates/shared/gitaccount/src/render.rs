@@ -39,7 +39,7 @@ fn settings(account: &Account, otterctl: &str, pinned: bool) -> String {
     };
     format!(
         "[user]\n\tname = {}\n\temail = {}\n[core]\n\tsshCommand = {}\n[ssh]\n\tvariant = ssh\n[credential]\n\thelper =\n\thelper = {}\n",
-        quoted(&account.name),
+        quoted(account.author()),
         quoted(&account.email),
         quoted(&format!("{exe} git-ssh{who}")),
         quoted(&format!("!{exe} git-credential{who}")),

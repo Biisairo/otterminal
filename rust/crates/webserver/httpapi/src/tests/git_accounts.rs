@@ -64,7 +64,7 @@ impl Desk {
     }
 
     async fn add(&self, name: &str) -> String {
-        let body = json!({"name": name, "email": format!("{name}@x"), "username": name});
+        let body = json!({"label": name, "email": format!("{name}@x"), "username": name});
         let v = self.ok("POST", "/add", body).await;
         v["id"].as_str().unwrap().to_owned()
     }
@@ -149,7 +149,7 @@ async fn an_account_is_registered_together_with_its_key() {
     d.ok("POST", "/key", json!({"id": a, "action": "make"}))
         .await;
     let key = std::fs::read_to_string(d.data.path().join("git-accounts/keys").join(&a)).unwrap();
-    let body = json!({"name": "w", "email": "w@x", "username": "w", "key": key, "password": "s3cret", "ghToken": "s3cret"});
+    let body = json!({"label": "w", "email": "w@x", "username": "w", "key": key, "password": "s3cret", "ghToken": "s3cret"});
     let made = d.ok("POST", "/add", body).await;
     assert!(
         made["publicKey"]
@@ -162,7 +162,7 @@ async fn an_account_is_registered_together_with_its_key() {
         (&made["hasPassword"], &made["hasGhToken"]),
         (&json!(true), &json!(true))
     );
-    let bad = json!({"name": "z", "email": "z@x", "key": "nonsense"});
+    let bad = json!({"label": "z", "email": "z@x", "key": "nonsense"});
     let got = d.refused("POST", "/add", bad).await;
     assert_eq!(got, (400, "git_account_invalid".to_owned()));
     let all = d.ok("GET", "", Value::Null).await;
@@ -217,7 +217,7 @@ async fn bad_requests_are_told_apart() {
     let invalid = (400, "git_account_invalid".to_owned());
     let missing = (404, "git_account_not_found".to_owned());
     for (method, action, body) in [
-        ("POST", "/add", json!({"name": "x"})),
+        ("POST", "/add", json!({"name": "x", "email": "x@x"})),
         (
             "PUT",
             "/secret",

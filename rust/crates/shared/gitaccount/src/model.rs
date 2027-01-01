@@ -9,6 +9,8 @@ pub const COLORS: [&str; 8] = [
 ];
 const DEFAULT_GIT_HOST: &str = "github.com";
 const TEXT_MAX: usize = 200;
+const LABEL: &str = "계정 이름";
+const AUTHOR: &str = "커밋 작성자 이름";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -26,6 +28,14 @@ pub struct Account {
 }
 
 impl Account {
+    pub fn author(&self) -> &str {
+        if self.name.is_empty() {
+            &self.label
+        } else {
+            &self.name
+        }
+    }
+
     pub fn serves(&self, host: &str) -> bool {
         let host = host.to_lowercase();
         self.hosts.contains(&host)
@@ -125,7 +135,7 @@ fn host(value: &str) -> Result<String, Error> {
 impl Draft {
     pub(crate) fn apply(&self, account: &mut Account) -> Result<(), Error> {
         if let Some(v) = &self.name {
-            account.name = text(v, "이름")?;
+            account.name = text(v, AUTHOR)?;
         }
         if let Some(v) = &self.email {
             account.email = text(v, "이메일")?;
@@ -134,7 +144,7 @@ impl Draft {
             account.username = text(v, "ID")?;
         }
         if let Some(v) = &self.label {
-            account.label = text(v, "별칭")?;
+            account.label = text(v, LABEL)?;
         }
         if let Some(v) = &self.color {
             if !COLORS.contains(&v.as_str()) {
@@ -150,13 +160,13 @@ impl Draft {
         if account.hosts.is_empty() {
             account.hosts = vec![DEFAULT_GIT_HOST.to_owned()];
         }
-        account.name = person(&account.name, "이름")?;
+        account.label = person(&account.label, LABEL)?;
+        if !account.name.is_empty() {
+            account.name = person(&account.name, AUTHOR)?;
+        }
         account.email = person(&account.email, "이메일")?;
         if account.email.contains(char::is_whitespace) {
             return Err(Error::invalid("이메일 값을 쓸 수 없습니다"));
-        }
-        if account.label.is_empty() {
-            account.label = account.name.clone();
         }
         Ok(())
     }

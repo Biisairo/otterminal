@@ -79,7 +79,7 @@ fn bench() -> Bench {
 
 fn draft(name: &str) -> Draft {
     Draft {
-        name: Some(name.to_owned()),
+        label: Some(name.to_owned()),
         email: Some(format!("{name}@example.com")),
         username: Some(format!("{name}-id")),
         ..Draft::default()
@@ -111,7 +111,7 @@ impl Bench {
             .resolve(tool, &cwd.to_string_lossy(), "")
             .unwrap()
             .unwrap();
-        (r.account.name, r.source)
+        (r.account.label, r.source)
     }
     fn git(&self, tool: &str, cwd: &Path, args: &[&str]) -> String {
         self.git_fed(tool, cwd, args, "")
@@ -187,7 +187,7 @@ fn bad_values_are_refused() {
     let b = bench();
     let bad = [
         Draft {
-            name: Some(String::new()),
+            label: Some(String::new()),
             ..draft("a")
         },
         Draft {
@@ -507,6 +507,29 @@ fn git_follows_the_same_order_even_over_repository_settings() {
 }
 
 #[test]
+fn commits_use_the_account_name_unless_an_author_is_given() {
+    let b = bench();
+    let id = b.add("work");
+    let repo = b.dir("repo");
+    b.git("", &repo, &["init", "-q"]);
+    let author = || b.git("", &repo, &["config", "user.name"]);
+    assert_eq!(author(), "work");
+    let rename = |label: &str, name: &str| {
+        let draft = Draft {
+            label: Some(label.to_owned()),
+            name: Some(name.to_owned()),
+            ..Draft::default()
+        };
+        b.store.edit(&id, draft).unwrap();
+    };
+    rename("work", "Kim");
+    assert_eq!(author(), "Kim");
+    assert_eq!(b.store.book().unwrap().accounts[0].label, "work");
+    rename("office", "");
+    assert_eq!(author(), "office");
+}
+
+#[test]
 fn git_gives_the_deepest_of_nested_folders() {
     let b = bench();
     b.add("base");
@@ -576,7 +599,7 @@ fn a_worktree_follows_its_original_repository() {
         )
         .unwrap()
         .unwrap();
-    assert_eq!(by_env.account.name, "work");
+    assert_eq!(by_env.account.label, "work");
 }
 
 #[cfg(unix)]

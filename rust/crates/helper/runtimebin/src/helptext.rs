@@ -70,13 +70,15 @@ pub(crate) const OTTERCTL_ACCOUNT_HELP: &str = r#"otterctl account — Claude·C
 
 pub(crate) const OTTERCTL_GIT_ACCOUNT_HELP: &str = r#"otterctl git-account — 폴더와 탭마다 쓸 git·gh 계정
 
-  <계정> 은 id, 별칭, 이메일 중 하나다. 등록한 계정이 없으면 컴퓨터의 기본 설정을 쓴다.
+  <계정> 은 id, 계정 이름, 이메일 중 하나다. 계정 이름은 화면과 커밋에 함께 쓰고,
+  --name 을 주면 커밋에는 그 이름을 쓴다. 등록한 계정이 없으면 컴퓨터의 기본 설정을 쓴다.
   하나라도 있으면 otterminal 안의 git 과 gh 는 등록한 계정만 쓰고 ~/.ssh 를 읽지 않는다.
 
   otterctl git-account list [--json]              등록한 계정 (* 는 기본 계정)
-  otterctl git-account add --name <이름> --email <이메일> [--username <ID>] [--hosts a,b] [--label <별칭>] [--key <비밀키 파일>]
+  otterctl git-account add --label <계정 이름> --email <이메일> [--key <비밀키 파일>]
+                       [--name <커밋 작성자 이름>] [--username <ID>] [--hosts a,b]
                                                처음 등록한 계정이 기본 계정이 된다. 호스트의 기본은 github.com 이다
-  otterctl git-account edit <계정> [--name …] [--email …] [--username …] [--hosts …] [--label …]
+  otterctl git-account edit <계정> [--label …] [--email …] [--name …] [--username …] [--hosts …]
   otterctl git-account remove <계정> --yes        비밀번호, SSH 키, 폴더와 탭의 연결도 함께 지운다
   otterctl git-account default <계정>             기본 계정을 바꾼다
   otterctl git-account password <계정> [--gh] [--clear]

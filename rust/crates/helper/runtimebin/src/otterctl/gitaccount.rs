@@ -168,8 +168,8 @@ fn draft(pa: &SubArgs) -> Map<String, Value> {
 }
 
 fn add(ctx: &mut Ctx<'_>, pa: &SubArgs) -> Done {
-    if pa.flag("name").is_empty() || pa.flag("email").is_empty() {
-        return Err(misuse(ctx, "add: --name 과 --email 이 필요합니다"));
+    if pa.flag("label").is_empty() || pa.flag("email").is_empty() {
+        return Err(misuse(ctx, "add: --label 과 --email 이 필요합니다"));
     }
     let mut body = draft(pa);
     if !pa.flag("key").is_empty() {

@@ -173,7 +173,7 @@ async fn git_accounts_are_pushed_when_they_change() {
     let before = sub_full(&mut c, "git.accounts").await;
     assert_eq!(before["accounts"], json!([]));
     let head = [("Content-Type", "application/json")];
-    let body = r#"{"name":"work","email":"w@x"}"#;
+    let body = r#"{"label":"work","email":"w@x"}"#;
     let r = call(&e.srv, "POST", "/api/git-accounts/add", &head, body, LOCAL).await;
     assert_eq!(r.status, 200, "{}", r.body);
     let v = next_of(&mut c, "git.accounts", WAIT)
