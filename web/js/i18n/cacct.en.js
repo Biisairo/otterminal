@@ -1,5 +1,9 @@
 I18N.register('en', {
   'cacct.title': 'Claude accounts',
+  'gacct.title': 'Git accounts',
+  'gacct.menu': 'Git account…',
+  'gacct.unlink': 'Unlink Git account',
+  'gacct.map_note': 'Applies from the next git or gh command',
   'aacct.title_codex': 'Codex accounts',
   'aacct.title_pi': 'pi logins',
   'aacct.menu_codex': 'Codex account…',

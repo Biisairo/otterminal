@@ -107,6 +107,27 @@ class ClaudeSection extends SettingsSection {
 
   _removeText(r){ return t('cacct.set.remove_body',{name:r.name}) }
 
+  _swatchesEl(box,cur,onPick){
+    const pick=box.appendChild(domEl('div','cacct-swatches'));
+    pick.setAttribute('role','radiogroup');
+    pick.setAttribute('aria-label',t('cacct.set.color'));
+    let curName='';
+    for(const sw of cacctColorSwatches(cur)){
+      const b=pick.appendChild(domEl('button','cacct-swatch'+(sw.selected?' on':'')));
+      b.type='button';
+      b.dataset.color=sw.color;
+      b.title=sw.name;
+      b.setAttribute('role','radio');
+      b.setAttribute('aria-checked',String(sw.selected));
+      b.setAttribute('aria-label',sw.name);
+      b.style.background='var(--'+sw.color+')';
+      if(!sw.selected) b.addEventListener('click',()=>onPick(sw.color));
+      if(sw.selected) curName=sw.name;
+    }
+    const nm=pick.appendChild(domEl('span','cacct-swatch-name',curName));
+    nm.style.color='var(--'+cur+')';
+  }
+
   _cacctAccountRow(list,r,ids){
     const row=list.appendChild(domEl('div','cacct-set-row'));
     row.dataset.id=r.id;
@@ -128,24 +149,7 @@ class ClaudeSection extends SettingsSection {
     if(r.status) head.appendChild(domEl('span','cacct-st',r.status));
     if(r.login.text) head.appendChild(domEl('span','cacct-set-login'+(r.login.warn?' warn':''),r.login.text));
     const f=row.appendChild(domEl('div','cacct-set-fields'));
-    const pick=f.appendChild(domEl('div','cacct-swatches'));
-    pick.setAttribute('role','radiogroup');
-    pick.setAttribute('aria-label',t('cacct.set.color'));
-    let curName='';
-    for(const sw of cacctColorSwatches(r.color)){
-      const b=pick.appendChild(domEl('button','cacct-swatch'+(sw.selected?' on':'')));
-      b.type='button';
-      b.dataset.color=sw.color;
-      b.title=sw.name;
-      b.setAttribute('role','radio');
-      b.setAttribute('aria-checked',String(sw.selected));
-      b.setAttribute('aria-label',sw.name);
-      b.style.background='var(--'+sw.color+')';
-      if(!sw.selected) b.addEventListener('click',()=>this._cacctItem(r.id,'color',sw.color));
-      if(sw.selected) curName=sw.name;
-    }
-    const nm=pick.appendChild(domEl('span','cacct-swatch-name',curName));
-    nm.style.color='var(--'+r.color+')';
+    this._swatchesEl(f,r.color,color=>this._cacctItem(r.id,'color',color));
     const field=(key,label,cls,type,value,ph)=>{
       const lab=f.appendChild(domEl('label','cacct-set-field',label));
       const inp=lab.appendChild(domEl('input',cls));

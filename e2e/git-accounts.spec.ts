@@ -1,0 +1,128 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { test, expect, waitForInit, stubTopic } from './fixtures';
+
+const acct = (id: string, label: string, over = {}) => ({ id, label, name: 'Kim', email: id + '@x.com', username: 'kim', hosts: ['github.com'],
+  color: 'acct-3', publicKey: '', hasPassword: false, hasGhToken: false, ...over });
+
+function mock() {
+  return { book: { defaultId: 'a1', accounts: [acct('a1', '개인', { publicKey: 'ssh-ed25519 AAAA a1' }), acct('a2', '회사')], folders: {}, tabs: {} } as any, sent: [] as any[] };
+}
+
+async function install(page: any, st: ReturnType<typeof mock>) {
+  await stubTopic(page, 'git.accounts', () => st.book);
+  await page.route('**/api/git-accounts**', async (route: any) => {
+    const req = route.request();
+    const act = new URL(req.url()).pathname.replace('/api/git-accounts', '').replace(/^\//, '');
+    const body = req.postData() ? JSON.parse(req.postData()) : {};
+    const json = (data: any) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
+    if (act === 'resolve') return json({ source: 'none', path: new URL(req.url()).searchParams.get('cwd') });
+    if (req.method() === 'GET') return json(st.book);
+    st.sent.push([act, body]);
+    if (act === 'mappings') {
+      const m = body.toolId ? st.book.tabs : st.book.folders;
+      if (body.accountId) m[body.toolId || body.folder] = body.accountId; else delete m[body.toolId || body.folder];
+      return json(st.book);
+    }
+    if (act === 'secret') st.book.accounts.find((a: any) => a.id === body.id)[body.kind === 'gh' ? 'hasGhToken' : 'hasPassword'] = !!body.value;
+    if (act === 'default') st.book.defaultId = body.id;
+    return json({});
+  });
+}
+
+test('V-GAC-8: 설정에서 계정을 더하고 비밀번호·키·기본·폴더를 다룬다', async ({ page }) => {
+  const st = mock();
+  await install(page, st);
+  await waitForInit(page);
+  await page.click('#settings-btn');
+  await page.click('button.mtab[data-tab="git"]');
+  const root = page.locator('#gacct-set');
+  const row = (id: string) => root.locator('.cacct-set-row[data-id="' + id + '"]');
+  await expect(root.locator('.cacct-set-row')).toHaveCount(2);
+  await expect(row('a1').locator('.cacct-st')).toBeVisible();
+  await expect(row('a1').locator('input[data-key="publicKey"]')).toHaveValue('ssh-ed25519 AAAA a1');
+  const secret = row('a2').locator('input[data-key="password"]');
+  await expect(secret).toHaveAttribute('type', 'password');
+  await secret.fill('tok');
+  await row('a2').locator('.gacct-secret-save').first().click();
+  await expect.poll(() => st.sent.at(-1)).toEqual(['secret', { id: 'a2', kind: 'password', value: 'tok' }]);
+  await expect(row('a2').locator('.gacct-secret-clear')).toHaveCount(1);
+  await expect(row('a2').locator('input[data-key="password"]')).toHaveValue('');
+  await row('a2').locator('.gacct-key-make').click();
+  await expect.poll(() => st.sent.at(-1)).toEqual(['key', { id: 'a2', action: 'make' }]);
+  await row('a2').locator('.gacct-default').click();
+  await expect(row('a2').locator('.cacct-st')).toBeVisible();
+  const add = root.locator('.gacct-add');
+  await add.locator('.cacct-set-add').click();
+  await expect(page.locator('.toast').filter({ hasText: /이름과 이메일|name and an email/ })).toBeVisible();
+  await add.locator('input[data-key="name"]').fill('Lee');
+  await add.locator('input[data-key="email"]').fill('lee@x.com');
+  await add.locator('input[data-key="hosts"]').fill('a.com, b.com');
+  await add.locator('.cacct-set-add').click();
+  await expect.poll(() => st.sent.at(-1)).toEqual(['add', { name: 'Lee', email: 'lee@x.com', hosts: ['a.com', 'b.com'] }]);
+  await root.locator('.cacct-set-link input').fill('/work');
+  await root.locator('.cacct-set-link select').selectOption('a2');
+  await root.locator('.cacct-set-link-btn').click();
+  await expect.poll(() => st.sent.at(-1)).toEqual(['mappings', { folder: '/work', accountId: 'a2' }]);
+  await expect(root.locator('.cacct-set-folder')).toContainText('회사');
+});
+
+test('V-GAC-3: 진짜 탭의 git 이 폴더·탭·기본 계정을 바로 따른다', async ({ page }) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'gacct-')));
+  const [work, other] = ['work', 'other'].map((d) => join(root, d));
+  for (const d of [work, other]) {
+    mkdirSync(d);
+    execFileSync('git', ['init', '-q', d]);
+    execFileSync('git', ['-C', d, 'config', 'user.email', 'repo@local']);
+  }
+  await waitForInit(page);
+  const api = (method: string, act: string, body: any) => page.evaluate(async ([m, a, b]) => {
+    const r = await fetch('/api/git-accounts/' + a, { method: m, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+    if (!r.ok) throw new Error(a + ' ' + r.status + ' ' + (await r.text()));
+    return r.json();
+  }, [method, act, body] as [string, string, any]);
+  const toolId = await page.locator('#area .pn.focused .pn-tab.active').getAttribute('data-toolid');
+  const screen = () => page.evaluate(() => {
+    const b = (window as any).app.tool.search.focusedTerminal()?.term?.buffer.active;
+    let s = '';
+    for (let i = 0; b && i < b.length; i++) s += b.getLine(i).translateToString(true);
+    return s;
+  });
+  let n = 0;
+  const email = async (dir: string, want: string) => {
+    const mark = 'M' + ++n;
+    const text = 'printf "' + mark + '=%s;\\n" "$(git -C \'' + dir + '\' config user.email)"';
+    await page.evaluate(([id, t]) => fetch('/api/tools/input', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, text: t, execute: true }) }), [toolId, text]);
+    await expect.poll(screen, { timeout: 15000 }).toContain(mark + '=' + want + ';');
+  };
+  await email(work, 'repo@local');
+  const made: string[] = [];
+  try {
+    for (const name of ['base', 'work', 'tab']) made.push((await api('POST', 'add', { name, email: name + '@acct' })).id);
+    await api('PUT', 'mappings', { folder: work, accountId: made[1] });
+    await email(work, 'work@acct');
+    await email(other, 'base@acct');
+    await api('PUT', 'mappings', { toolId, accountId: made[2] });
+    await email(work, 'tab@acct');
+  } finally {
+    for (const id of made) await api('POST', 'remove', { id });
+  }
+  await email(work, 'repo@local');
+});
+
+test('V-GAC-8: 탭에서 git 계정을 지정한다', async ({ page }) => {
+  const st = mock();
+  await install(page, st);
+  await waitForInit(page);
+  const tab = page.locator('#area .pn.focused .pn-tab.active');
+  const toolId = await tab.getAttribute('data-toolid');
+  await tab.click({ button: 'right' });
+  await page.locator('.ui-menu.tab-menu .ui-menu-item[data-id="acct-git"]').click();
+  await expect(page.locator('.ui-menu.cacct-pick-menu')).toContainText(/다음 git|next git/);
+  await page.locator('.ui-menu.cacct-pick-menu .ui-menu-item[data-id="acct:a2"]').click();
+  await expect.poll(() => st.sent.at(-1)).toEqual(['mappings', { toolId, accountId: 'a2' }]);
+});
