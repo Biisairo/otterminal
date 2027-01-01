@@ -158,9 +158,6 @@ impl Draft {
         if account.label.is_empty() {
             account.label = account.name.clone();
         }
-        if account.username.is_empty() && account.has_password {
-            return Err(Error::invalid("비밀번호를 쓰려면 ID 가 필요합니다"));
-        }
         Ok(())
     }
 }

@@ -269,10 +269,9 @@ fn secrets_stay_in_the_vault_and_out_of_every_file() {
         })
         .unwrap()
         .id;
-    assert!(matches!(
-        b.store.set_secret(&nameless, SecretKind::Password, "x"),
-        Err(Error::Invalid(_))
-    ));
+    b.store
+        .set_secret(&nameless, SecretKind::Password, "x")
+        .unwrap();
 }
 
 fn walk(p: &Path) -> Vec<PathBuf> {
@@ -408,11 +407,6 @@ fn an_account_is_registered_with_everything_or_not_at_all() {
     };
     assert!(b.store.register(draft("home"), &full("a\nb")).is_err());
     assert!(b.vault.items.lock().unwrap().is_empty());
-    let nameless = Draft {
-        username: None,
-        ..draft("n")
-    };
-    assert!(b.store.register(nameless, &full("gh")).is_err());
     assert!(b.store.book().unwrap().accounts.is_empty());
     let a = b.store.register(draft("home"), &full("gh")).unwrap();
     assert!(a.has_password && a.has_gh_token);

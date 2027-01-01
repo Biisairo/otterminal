@@ -233,6 +233,21 @@ fn git_credential_answers_only_for_its_hosts() {
 }
 
 #[test]
+fn git_credential_works_with_a_token_alone() {
+    let d = desk();
+    let draft = Draft {
+        name: Some("n".into()),
+        email: Some("n@x".into()),
+        ..Draft::default()
+    };
+    let a = d.store.add(draft).unwrap().id;
+    d.store.set_secret(&a, SecretKind::Password, "tok").unwrap();
+    let asked = "protocol=https\nhost=github.com\n";
+    let (_, out, _) = d.run("otterctl", &["git-credential", "get"], asked);
+    assert_eq!(out, "username=git\npassword=tok\n");
+}
+
+#[test]
 fn git_credential_quits_when_the_account_has_nothing_to_give() {
     let d = desk();
     let ask = |d: &Desk| {

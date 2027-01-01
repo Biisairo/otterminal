@@ -28,6 +28,8 @@ async function install(page: any, st: ReturnType<typeof mock>) {
       return json(st.book);
     }
     if (act === 'secret') st.book.accounts.find((a: any) => a.id === body.id)[body.kind === 'gh' ? 'hasGhToken' : 'hasPassword'] = !!body.value;
+    if (act === 'add') return json(acct('a9', body.name));
+    if (act === 'key') return json(acct('a9', 'New', { publicKey: 'ssh-ed25519 NEW' }));
     if (act === 'default') st.book.defaultId = body.id;
     return json({});
   });
@@ -40,37 +42,49 @@ test('V-GAC-8: 설정에서 계정을 더하고 비밀번호·키·기본·폴�
   await page.click('#settings-btn');
   await page.click('button.mtab[data-tab="git"]');
   const root = page.locator('#gacct-set');
-  const row = (id: string) => root.locator('.cacct-set-row[data-id="' + id + '"]');
-  await expect(root.locator('.cacct-set-row')).toHaveCount(2);
-  await expect(row('a1').locator('.cacct-st')).toBeVisible();
-  await expect(row('a1').locator('input[data-key="publicKey"]')).toHaveValue('ssh-ed25519 AAAA a1');
-  const secret = row('a2').locator('input[data-key="password"]');
-  await expect(secret).toHaveAttribute('type', 'password');
-  await secret.fill('tok');
-  await row('a2').locator('.gacct-secret-save').first().click();
-  await expect.poll(() => st.sent.at(-1)).toEqual(['secret', { id: 'a2', kind: 'password', value: 'tok' }]);
-  await expect(row('a2').locator('.gacct-secret-clear')).toHaveCount(1);
-  await expect(row('a2').locator('input[data-key="password"]')).toHaveValue('');
-  await row('a2').locator('.gacct-key-make').click();
-  await expect.poll(() => st.sent.at(-1)).toEqual(['key', { id: 'a2', action: 'make' }]);
+  const row = (id: string) => root.locator('.gacct-row[data-id="' + id + '"]');
+  await expect(root.locator('.gacct-row')).toHaveCount(2);
+  await expect(row('a1')).toContainText('SSH');
+  await expect(row('a1').locator('.gacct-default')).toHaveCount(0);
   await row('a2').locator('.gacct-default').click();
-  await expect(row('a2').locator('.cacct-st')).toBeVisible();
-  const add = root.locator('.gacct-add');
-  await add.locator('.cacct-set-add').click();
+  await expect(row('a2').locator('.gacct-default-mark')).toBeVisible();
+
+  const box = page.locator('.gacct-dialog'), field = (key: string) => box.locator('[data-key="' + key + '"]');
+  await root.locator('.gacct-open-add').click();
+  await expect(box.locator('input:visible, textarea:visible')).toHaveCount(3);
+  await box.locator('.gacct-save').click();
   await expect(page.locator('.toast').filter({ hasText: /이름과 이메일|name and an email/ })).toBeVisible();
-  await add.locator('input[data-key="name"]').fill('Lee');
-  await add.locator('input[data-key="email"]').fill('lee@x.com');
-  await add.locator('input[data-key="hosts"]').fill('a.com, b.com');
-  await add.locator('input[type="file"]').setInputFiles({ name: 'id', mimeType: 'text/plain', buffer: Buffer.from('PRIV\n') });
-  await expect(add.locator('textarea')).toHaveValue('PRIV\n');
-  await add.locator('input[data-key="password"]').fill('pw');
-  await add.locator('input[data-key="ghToken"]').fill('gh');
-  await add.locator('.cacct-set-add').click();
-  await expect.poll(() => st.sent.at(-1)).toEqual(['add', { name: 'Lee', email: 'lee@x.com', hosts: ['a.com', 'b.com'], key: 'PRIV\n', password: 'pw', ghToken: 'gh' }]);
-  await expect(add.locator('textarea')).toHaveValue('');
-  await row('a2').locator('textarea').fill('KEY2');
-  await row('a2').locator('.gacct-key-import').click();
-  await expect.poll(() => st.sent.at(-1)).toEqual(['key', { id: 'a2', action: 'import', key: 'KEY2' }]);
+  await field('name').fill('Lee');
+  await field('email').fill('lee@x.com');
+  await box.locator('input[type="file"]').setInputFiles({ name: 'id', mimeType: 'text/plain', buffer: Buffer.from('PRIV\n') });
+  await expect(field('key')).toHaveValue('PRIV\n');
+  await box.locator('summary').click();
+  await expect(field('password')).toHaveAttribute('type', 'password');
+  await field('password').fill('pw');
+  await field('hosts').fill('a.com, b.com');
+  await box.locator('.gacct-save').click();
+  await expect.poll(() => st.sent.at(-1)).toEqual(['add', { name: 'Lee', email: 'lee@x.com', hosts: ['a.com', 'b.com'], key: 'PRIV\n', password: 'pw' }]);
+  await expect(box).toHaveCount(0);
+
+  await row('a2').locator('.gacct-edit').click();
+  await field('email').fill('new@x.com');
+  await box.locator('summary').click();
+  await field('password').fill('tok');
+  await box.locator('.gacct-save').click();
+  await expect(box).toHaveCount(0);
+  expect(st.sent.slice(-2)).toEqual([
+    ['item', { id: 'a2', name: 'Kim', email: 'new@x.com', label: '회사', username: 'kim', hosts: ['github.com'] }],
+    ['secret', { id: 'a2', kind: 'password', value: 'tok' }]]);
+  await expect(row('a2')).toContainText(/토큰|Token/);
+
+  await root.locator('.gacct-open-add').click();
+  await field('name').fill('New');
+  await field('email').fill('n@x.com');
+  await box.locator('.gacct-save').click();
+  await expect.poll(() => st.sent.at(-1)).toEqual(['key', { id: 'a9', action: 'make' }]);
+  await expect(field('publicKey')).toHaveValue('ssh-ed25519 NEW');
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
   await root.locator('.cacct-set-link input').fill('/work');
   await root.locator('.cacct-set-link select').selectOption('a2');
   await root.locator('.cacct-set-link-btn').click();

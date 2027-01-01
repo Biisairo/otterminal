@@ -1,0 +1,15 @@
+.gacct-top{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4)}
+.gacct-list{display:flex;flex-direction:column;margin:var(--sp-4) 0 var(--sp-6)}
+.gacct-row{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) 0;border-bottom:1px solid var(--border-weak)}
+.gacct-who{flex:1 1 auto;min-width:0}
+.gacct-who>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gacct-default-mark{color:var(--text-hint);font-size:var(--fs-sm)}
+.gacct-form{display:flex;flex-direction:column;gap:var(--sp-5)}
+.gacct-field{display:flex;flex-direction:column;gap:var(--sp-2)}
+.gacct-field>textarea{resize:vertical;font-family:var(--mono);font-size:var(--fs-sm)}
+.gacct-line{display:flex;align-items:center;gap:var(--sp-4);margin-top:calc(-1 * var(--sp-3))}
+.gacct-line>.ds-hint{margin:0}
+.gacct-more>summary{cursor:pointer;color:var(--text-hint);font-size:var(--fs-sm)}
+.gacct-more>summary:focus-visible{outline:1px solid var(--focus-ring);outline-offset:1px}
+.gacct-more>.gacct-form{margin-top:var(--sp-5)}
+.gacct-dialog .gacct-remove{margin-right:auto}

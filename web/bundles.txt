@@ -477,6 +477,7 @@ js/core/settings-claude-rows.js
 js/core/settings-claude.js
 js/core/settings-agents.js
 js/core/settings-git.js
+style-git-accounts.css
 # 설정 내보내기·가져오기 (SETTINGS_PORTABILITY_SRS). 섹션이므로 settings-section.js 뒤다.
 js/core/settings-backup.js
 js/core/settings-presets.js

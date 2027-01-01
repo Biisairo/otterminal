@@ -1,13 +1,13 @@
 const GIT_ACCT_FIELDS=[
-  {key:'label',label:'gacct.set.label',add:true},
-  {key:'name',label:'gacct.set.name',add:true,required:true},
-  {key:'email',label:'gacct.set.email',add:true,required:true},
-  {key:'username',label:'gacct.set.username',add:true},
-  {key:'hosts',label:'gacct.set.hosts',add:true,ph:'github.com'},
+  {key:'name',label:'gacct.set.name',required:true},
+  {key:'email',label:'gacct.set.email',required:true},
+  {key:'label',label:'gacct.set.label',more:true},
+  {key:'username',label:'gacct.set.username',more:true},
+  {key:'hosts',label:'gacct.set.hosts',more:true,ph:'github.com'},
 ];
 const GIT_ACCT_SECRETS=[
-  {kind:'password',add:'password',has:'hasPassword',label:'gacct.set.password'},
-  {kind:'gh',add:'ghToken',has:'hasGhToken',label:'gacct.set.gh_token'},
+  {key:'password',kind:'password',has:'hasPassword',label:'gacct.set.password'},
+  {key:'ghToken',kind:'gh',has:'hasGhToken',label:'gacct.set.gh_token'},
 ];
 
 function gitAcctValue(key,text){
@@ -24,6 +24,10 @@ function gitAcctDraft(values){
   }
   for(const k of ['key','password','ghToken']) if(String(values[k]||'').trim()) out[k]=values[k];
   return out;
+}
+
+function gitAcctAccess(a){
+  return [a.publicKey&&'SSH',a.hasPassword&&t('gacct.set.password'),a.hasGhToken&&'gh'].filter(Boolean).join(' · ')||t('gacct.set.no_access');
 }
 
 class GitAccountsSection extends ClaudeSection {
@@ -45,117 +49,124 @@ class GitAccountsSection extends ClaudeSection {
 
   _send(method,act,body){ return this._cacctDo(method,this._desk()._acctUrl(act),body,t('gacct.set.title')) }
 
+  async _put(method,act,body){
+    const r=await apiSend(method,this._desk()._acctUrl(act),body);
+    if(!r.ok) Toast.show(apiErrText(r,t('gacct.set.title')),'err');
+    return r;
+  }
+
   _cacctBody(root,s){
-    root.appendChild(domEl('div','ds-sec',t('gacct.set.title')));
+    const top=root.appendChild(domEl('div','gacct-top'));
+    top.appendChild(domEl('div','ds-sec',t('gacct.set.title')));
+    top.appendChild(UIKit.button({label:t('gacct.set.add'),size:'sm',icon:'plus',cls:'gacct-open-add',onClick:()=>this._dialog(null)}));
     root.appendChild(domEl('div','ds-hint',t(s.accounts.length?'gacct.set.rule_on':'gacct.set.rule_off')));
-    const list=root.appendChild(domEl('div','cacct-set-list'));
+    const list=root.appendChild(domEl('div','gacct-list'));
     for(const a of s.accounts) this._accountEl(list,a,a.id===s.defaultId);
-    this._addEl(root);
+    if(!s.accounts.length) return;
     this._cacctFoldersEl(root,s);
     root.appendChild(domEl('div','ds-hint',t('gacct.set.folder_hint')));
   }
 
-  _field(box,f,value,onChange){
-    const lab=box.appendChild(domEl('label','cacct-set-field',t(f.label)));
-    const inp=lab.appendChild(domEl('input','sbx-input'));
-    inp.type='text';
+  _accountEl(list,a,isDefault){
+    const row=list.appendChild(domEl('div','gacct-row'));
+    row.dataset.id=a.id;
+    row.appendChild(domEl('span','cacct-dot')).style.background='var(--'+claudeAcctColorOf(a)+')';
+    const who=row.appendChild(domEl('div','gacct-who'));
+    who.appendChild(domEl('div','cacct-set-name',a.label));
+    who.appendChild(domEl('div','cacct-set-meta',a.email+' · '+gitAcctAccess(a)));
+    if(isDefault) row.appendChild(domEl('span','gacct-default-mark',t('gacct.set.default')));
+    else row.appendChild(UIKit.button({label:t('gacct.set.make_default'),kind:'ghost',size:'sm',cls:'gacct-default',
+      onClick:()=>this._send('POST','default',{id:a.id})}));
+    row.appendChild(UIKit.button({label:t('gacct.set.edit'),size:'sm',cls:'gacct-edit',onClick:()=>this._dialog(a)}));
+  }
+
+  _field(box,f,value,tag='input'){
+    const lab=box.appendChild(domEl('label','gacct-field'));
+    lab.appendChild(domEl('span','ui-field-label',t(f.label)));
+    const inp=lab.appendChild(domEl(tag,'ui-input'));
     inp.value=value;
     inp.spellcheck=false;
+    inp.autocomplete='off';
     inp.dataset.key=f.key;
     if(f.ph) inp.placeholder=f.ph;
-    if(onChange) inp.addEventListener('change',()=>onChange(inp.value));
     return inp;
   }
 
-  _accountEl(list,a,isDefault){
-    const row=list.appendChild(domEl('div','cacct-set-row'));
-    row.dataset.id=a.id;
-    const head=row.appendChild(domEl('div','cacct-set-head'));
-    head.appendChild(domEl('span','cacct-dot')).style.background='var(--'+claudeAcctColorOf(a)+')';
-    head.appendChild(domEl('span','cacct-set-name',a.label));
-    head.appendChild(domEl('span','cacct-set-meta',a.email));
-    if(isDefault) head.appendChild(domEl('span','cacct-st',t('gacct.set.default')));
-    const fields=row.appendChild(domEl('div','cacct-set-fields'));
-    this._swatchesEl(fields,a.color,color=>this._send('PUT','item',{id:a.id,color}));
-    for(const f of GIT_ACCT_FIELDS){
-      const now=f.key==='hosts'?a.hosts.join(', '):a[f.key];
-      this._field(fields,f,now,v=>this._send('PUT','item',{id:a.id,[f.key]:gitAcctValue(f.key,v)}));
+  _keyField(box,a){
+    if(a&&a.publicKey){
+      const pub=this._field(box,{key:'publicKey',label:'gacct.set.public_key'},a.publicKey);
+      pub.readOnly=true;
+      const line=box.appendChild(domEl('div','gacct-line'));
+      line.appendChild(UIKit.button({label:t('gacct.set.copy'),size:'sm',cls:'gacct-key-copy',onClick:()=>ClipboardWriter.write(a.publicKey)}));
+      line.appendChild(domEl('span','ds-hint',t('gacct.set.public_hint')));
     }
-    for(const s of GIT_ACCT_SECRETS) this._secretEl(row,a,s);
-    this._keyEl(row,a);
-    const acts=row.appendChild(domEl('div','cacct-set-fields'));
-    if(!isDefault) acts.appendChild(UIKit.button({label:t('gacct.set.make_default'),size:'sm',cls:'gacct-default',
-      onClick:()=>this._send('POST','default',{id:a.id})}));
-    acts.appendChild(UIKit.button({label:t('cacct.set.remove'),kind:'danger',size:'sm',cls:'cacct-set-remove',
-      onClick:()=>this._cacctAsk(t('cacct.set.remove_title'),t('gacct.set.remove_body',{name:a.label}),t('cacct.set.remove'),
-        ()=>this._send('POST','remove',{id:a.id}))}));
-  }
-
-  _secretField(box,f){
-    const inp=this._field(box,f,'');
-    inp.type='password';
-    inp.autocomplete='off';
-    return inp;
-  }
-
-  _secretEl(row,a,s){
-    const box=row.appendChild(domEl('div','cacct-set-fields'));
-    const inp=this._secretField(box,{key:s.kind,label:s.label,ph:t(a[s.has]?'gacct.set.kept':'gacct.set.empty')});
-    const put=value=>this._send('PUT','secret',{id:a.id,kind:s.kind,value});
-    box.appendChild(UIKit.button({label:t('cacct.set.save'),size:'sm',cls:'gacct-secret-save',onClick:()=>{ if(inp.value) return put(inp.value) }}));
-    if(a[s.has]) box.appendChild(UIKit.button({label:t('gacct.set.clear'),kind:'ghost',size:'sm',cls:'gacct-secret-clear',onClick:()=>put('')}));
-  }
-
-  _keyField(box){
-    const lab=box.appendChild(domEl('label','cacct-set-field gacct-key',t('gacct.set.ssh_key')));
-    const area=lab.appendChild(domEl('textarea','sbx-input'));
-    area.rows=2;
-    area.spellcheck=false;
-    area.autocomplete='off';
-    area.placeholder=t('gacct.set.key_paste');
+    const ph=t(a&&a.publicKey?'gacct.set.key_replace':'gacct.set.key_paste');
+    const area=this._field(box,{key:'key',label:'gacct.set.ssh_key',ph},'','textarea');
+    area.rows=4;
     const file=box.appendChild(domEl('input'));
     file.type='file';
     file.hidden=true;
     file.addEventListener('change',async()=>{ if(file.files[0]) area.value=await file.files[0].text(); file.value='' });
-    box.appendChild(UIKit.button({label:t('gacct.set.key_file'),size:'sm',cls:'gacct-key-file',onClick:()=>file.click()}));
+    const line=box.appendChild(domEl('div','gacct-line'));
+    line.appendChild(UIKit.button({label:t('gacct.set.key_file'),size:'sm',cls:'gacct-key-file',onClick:()=>file.click()}));
+    if(!a) line.appendChild(domEl('span','ds-hint',t('gacct.set.key_auto')));
     return area;
   }
 
-  _keyEl(row,a){
-    const box=row.appendChild(domEl('div','cacct-set-fields'));
-    const send=(action,key)=>this._send('POST','key',{id:a.id,action,...(key?{key}:{})});
-    if(a.publicKey){
-      const pub=this._field(box,{key:'publicKey',label:'gacct.set.public_key'},a.publicKey);
-      pub.readOnly=true;
-      box.appendChild(UIKit.button({label:t('gacct.set.copy'),size:'sm',cls:'gacct-key-copy',onClick:()=>ClipboardWriter.write(a.publicKey)}));
-      box.appendChild(UIKit.button({label:t('gacct.set.key_remove'),kind:'ghost',size:'sm',cls:'gacct-key-remove',
-        onClick:()=>this._cacctAsk(t('gacct.set.key_remove_title'),t('gacct.set.key_remove_body',{name:a.label}),t('gacct.set.key_remove'),()=>send('remove'))}));
-      return;
+  _moreFields(box,a,inputs,colorPick){
+    const more=box.appendChild(domEl('details','gacct-more'));
+    more.appendChild(domEl('summary','',t('gacct.set.more')));
+    const inner=more.appendChild(domEl('div','gacct-form'));
+    for(const s of GIT_ACCT_SECRETS){
+      inputs[s.key]=this._field(inner,{...s,ph:a&&a[s.has]?t('gacct.set.kept'):''},'');
+      inputs[s.key].type='password';
     }
-    const key=this._keyField(box);
-    box.appendChild(UIKit.button({label:t('gacct.set.key_import'),size:'sm',cls:'gacct-key-import',
-      onClick:()=>{ if(key.value.trim()) return send('import',key.value) }}));
-    box.appendChild(UIKit.button({label:t('gacct.set.key_make'),size:'sm',cls:'gacct-key-make',onClick:()=>send('make')}));
+    for(const f of GIT_ACCT_FIELDS) if(f.more) inputs[f.key]=this._field(inner,f,a?this._shown(a,f):'');
+    if(a) this._swatchesEl(inner,a.color,colorPick);
+  }
+
+  _shown(a,f){ return f.key==='hosts'?a.hosts.join(', '):a[f.key] }
+
+  _dialog(a){
+    const form=domEl('div','gacct-form');
+    const inputs={};
+    for(const f of GIT_ACCT_FIELDS) if(!f.more) inputs[f.key]=this._field(form,f,a?this._shown(a,f):'');
+    inputs.key=this._keyField(form,a);
+    let m=null;
+    this._moreFields(form,a,inputs,async color=>{ if((await this._send('PUT','item',{id:a.id,color})).ok) m.close() });
+    const values=()=>Object.fromEntries(Object.entries(inputs).map(([k,inp])=>[k,inp.value]));
+    const save=async()=>{
+      const draft=gitAcctDraft(values());
+      if(!draft) return Toast.show(t('gacct.set.need'),'err');
+      if(await (a?this._save(a,draft):this._add(draft))) m.close();
+    };
+    const drop={label:t('cacct.set.remove'),kind:'danger',cls:'gacct-remove',onClick:()=>this._cacctAsk(t('cacct.set.remove_title'),
+      t('gacct.set.remove_body',{name:a&&a.label}),t('cacct.set.remove'),()=>this._send('POST','remove',{id:a.id}))};
+    m=UIKit.modal({title:t(a?'gacct.set.edit_title':'gacct.set.add_title'),cls:'gacct-dialog',boxCls:'ui-modal-md',body:form,focus:inputs.name,
+      actions:[...(a?[drop]:[]),{label:t('core.cancel')},
+        {label:t(a?'cacct.set.save':'gacct.set.add_ok'),kind:'primary',cls:'gacct-save',keepOpen:true,onClick:save}]});
+    document.body.appendChild(m.el);
   }
 
   async _add(draft){
-    const r=await apiPost(this._desk()._acctUrl('add'),draft);
-    if(!r.ok){ Toast.show(apiErrText(r,t('gacct.set.add')),'err'); return r }
-    return this._loadClaudePanel();
+    const r=await this._put('POST','add',draft);
+    if(!r.ok) return false;
+    const bare=!draft.key&&!draft.password&&!draft.ghToken;
+    const made=bare?await this._put('POST','key',{id:r.data.id,action:'make'}):null;
+    await this._loadClaudePanel();
+    if(made&&made.ok) TIMERS.defer(()=>this._dialog({...made.data,alias:made.data.label}),{label:'gacct-made'});
+    return true;
   }
 
-  _addEl(root){
-    root.appendChild(domEl('div','ds-sec',t('gacct.set.add_title')));
-    const box=root.appendChild(domEl('div','cacct-set-fields gacct-add'));
-    const inputs={};
-    for(const f of GIT_ACCT_FIELDS) if(f.add) inputs[f.key]=this._field(box,f,'');
-    inputs.key=this._keyField(box);
-    for(const s of GIT_ACCT_SECRETS) inputs[s.add]=this._secretField(box,{key:s.add,label:s.label});
-    box.appendChild(UIKit.button({label:t('gacct.set.add'),size:'sm',cls:'cacct-set-add',onClick:()=>{
-      const draft=gitAcctDraft(Object.fromEntries(Object.entries(inputs).map(([k,inp])=>[k,inp.value])));
-      if(!draft){ Toast.show(t('gacct.set.need'),'err'); return }
-      return this._add(draft);
-    }}));
-    root.appendChild(domEl('div','ds-hint',t('gacct.set.add_hint')));
+  async _save(a,draft){
+    const {key,password,ghToken,...item}=draft;
+    const steps=[['PUT','item',{username:'',...item,id:a.id}]];
+    if(key) steps.push(['POST','key',{id:a.id,action:'import',key}]);
+    if(password) steps.push(['PUT','secret',{id:a.id,kind:'password',value:password}]);
+    if(ghToken) steps.push(['PUT','secret',{id:a.id,kind:'gh',value:ghToken}]);
+    let ok=true;
+    for(const step of steps) ok=ok&&(await this._put(...step)).ok;
+    await this._loadClaudePanel();
+    return ok;
   }
 }

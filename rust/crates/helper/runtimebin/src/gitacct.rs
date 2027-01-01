@@ -22,6 +22,7 @@ const GH_OWN_ENV: [&str; 5] = [
     "GITHUB_ENTERPRISE_TOKEN",
     "GH_CONFIG_DIR",
 ];
+const ANY_USERNAME: &str = "git";
 const GITHUB_HOST: &str = "github.com";
 const GITHUB_CLOUD_SUFFIX: &str = ".ghe.com";
 
@@ -145,7 +146,12 @@ pub(crate) fn run_git_credential(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
     }
     match store.secret(&account.id, SecretKind::Password) {
         Ok(Some(password)) => {
-            outf!(ctx, "username={}\npassword={password}\n", account.username);
+            let username = if account.username.is_empty() {
+                ANY_USERNAME
+            } else {
+                &account.username
+            };
+            outf!(ctx, "username={username}\npassword={password}\n");
             0
         }
         Ok(None) => quit(

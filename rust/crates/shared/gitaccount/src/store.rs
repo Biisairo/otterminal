@@ -180,9 +180,6 @@ impl Store {
         self.change(|book| {
             let account = book.find_mut(id)?;
             let kept = !value.is_empty();
-            if kept && kind == SecretKind::Password && account.username.is_empty() {
-                return Err(Error::invalid("비밀번호를 쓰려면 ID 가 필요합니다"));
-            }
             if kept {
                 self.safe().set(id, kind, value)?;
             } else {
