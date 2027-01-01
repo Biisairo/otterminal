@@ -7,6 +7,7 @@
 .gacct-form{display:flex;flex-direction:column;gap:var(--sp-5)}
 .gacct-field{display:flex;flex-direction:column;gap:var(--sp-2)}
 .gacct-field>textarea{resize:vertical;font-family:var(--mono);font-size:var(--fs-sm)}
+.gacct-way{align-self:flex-start}
 .gacct-line{display:flex;align-items:center;gap:var(--sp-4);margin-top:calc(-1 * var(--sp-3))}
 .gacct-line>.ds-hint{margin:0}
 .gacct-more>summary{cursor:pointer;color:var(--text-hint);font-size:var(--fs-sm)}

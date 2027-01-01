@@ -2,13 +2,19 @@ const GIT_ACCT_FIELDS=[
   {key:'label',label:'gacct.set.label',required:true},
   {key:'email',label:'gacct.set.email',required:true},
   {key:'name',label:'gacct.set.name',more:true,hint:'gacct.set.name_ph'},
-  {key:'username',label:'gacct.set.username',more:true},
+  {key:'username',label:'gacct.set.username',way:'https',hint:'gacct.set.username_ph'},
   {key:'hosts',label:'gacct.set.hosts',more:true,ph:'github.com'},
 ];
 const GIT_ACCT_SECRETS=[
-  {key:'password',kind:'password',has:'hasPassword',label:'gacct.set.password'},
+  {key:'password',kind:'password',has:'hasPassword',label:'gacct.set.password',way:'https'},
   {key:'ghToken',kind:'gh',has:'hasGhToken',label:'gacct.set.gh_token'},
 ];
+const GIT_ACCT_WAYS=[
+  {id:'ssh',label:'gacct.set.way_ssh',hint:'gacct.set.way_ssh_hint'},
+  {id:'https',label:'gacct.set.way_https',hint:'gacct.set.way_https_hint'},
+];
+
+function gitAcctWay(a){ return a&&!a.publicKey&&a.hasPassword?'https':'ssh' }
 
 function gitAcctValue(key,text){
   const v=String(text||'').trim();
@@ -113,14 +119,50 @@ class GitAccountsSection extends ClaudeSection {
     return area;
   }
 
+  _secretField(box,s,a){
+    const inp=this._field(box,{...s,ph:a&&a[s.has]?t('gacct.set.kept'):''},'');
+    inp.type='password';
+    return inp;
+  }
+
+  _wayFields(form,a,inputs){
+    const pick=form.appendChild(domEl('div','gacct-field'));
+    pick.appendChild(domEl('span','ui-field-label',t('gacct.set.way')));
+    const seg=pick.appendChild(domEl('span','ui-segment gacct-way'));
+    seg.setAttribute('role','radiogroup');
+    seg.setAttribute('aria-label',t('gacct.set.way'));
+    const hint=pick.appendChild(domEl('span','ds-hint'));
+    const panes={},buttons={};
+    let now='';
+    const show=id=>{
+      now=id;
+      for(const w of GIT_ACCT_WAYS){
+        const on=w.id===id;
+        panes[w.id].hidden=!on;
+        buttons[w.id].classList.toggle('active',on);
+        buttons[w.id].setAttribute('aria-checked',String(on));
+        if(on) hint.textContent=t(w.hint);
+      }
+    };
+    for(const w of GIT_ACCT_WAYS){
+      const b=buttons[w.id]=seg.appendChild(UIKit.button({label:t(w.label),size:'sm',onClick:()=>show(w.id)}));
+      b.dataset.way=w.id;
+      b.setAttribute('role','radio');
+      panes[w.id]=form.appendChild(domEl('div','gacct-form'));
+    }
+    inputs.key=this._keyField(panes.ssh,a);
+    for(const f of GIT_ACCT_FIELDS) if(f.way) inputs[f.key]=this._field(panes[f.way],f,a?this._shown(a,f):'');
+    for(const s of GIT_ACCT_SECRETS) if(s.way) inputs[s.key]=this._secretField(panes[s.way],s,a);
+    panes.https.appendChild(domEl('div','ds-hint',t('gacct.set.token_hint')));
+    show(gitAcctWay(a));
+    return ()=>now;
+  }
+
   _moreFields(box,a,inputs,colorPick){
     const more=box.appendChild(domEl('details','gacct-more'));
     more.appendChild(domEl('summary','',t('gacct.set.more')));
     const inner=more.appendChild(domEl('div','gacct-form'));
-    for(const s of GIT_ACCT_SECRETS){
-      inputs[s.key]=this._field(inner,{...s,ph:a&&a[s.has]?t('gacct.set.kept'):''},'');
-      inputs[s.key].type='password';
-    }
+    for(const s of GIT_ACCT_SECRETS) if(!s.way) inputs[s.key]=this._secretField(inner,s,a);
     for(const f of GIT_ACCT_FIELDS) if(f.more) inputs[f.key]=this._field(inner,f,a?this._shown(a,f):'');
     if(a) this._swatchesEl(inner,a.color,colorPick);
   }
@@ -130,15 +172,20 @@ class GitAccountsSection extends ClaudeSection {
   _dialog(a){
     const form=domEl('div','gacct-form');
     const inputs={};
-    for(const f of GIT_ACCT_FIELDS) if(!f.more) inputs[f.key]=this._field(form,f,a?this._shown(a,f):'');
-    inputs.key=this._keyField(form,a);
+    for(const f of GIT_ACCT_FIELDS) if(f.required) inputs[f.key]=this._field(form,f,a?this._shown(a,f):'');
+    const way=this._wayFields(form,a,inputs);
     let m=null;
     this._moreFields(form,a,inputs,async color=>{ if((await this._send('PUT','item',{id:a.id,color})).ok) m.close() });
     const values=()=>Object.fromEntries(Object.entries(inputs).map(([k,inp])=>[k,inp.value]));
     const save=async()=>{
-      const draft=gitAcctDraft(values());
+      const ssh=way()==='ssh';
+      const draft=gitAcctDraft({...values(),...(ssh?{password:'',username:''}:{key:''})});
       if(!draft) return Toast.show(t('gacct.set.need'),'err');
-      if(await (a?this._save(a,draft):this._add(draft))) m.close();
+      if(!ssh&&!draft.password&&!(a&&a.hasPassword)) return Toast.show(t('gacct.set.need_password'),'err');
+      const made=await (a?this._save(a,draft,ssh):this._add(draft));
+      if(!made) return;
+      m.close();
+      if(ssh&&!draft.key&&!(a&&a.publicKey)) return this._makeKey(made);
     };
     const drop={label:t('cacct.set.remove'),kind:'danger',cls:'gacct-remove',onClick:()=>this._cacctAsk(t('cacct.set.remove_title'),
       t('gacct.set.remove_body',{name:a&&a.label}),t('cacct.set.remove'),()=>this._send('POST','remove',{id:a.id}))};
@@ -148,25 +195,28 @@ class GitAccountsSection extends ClaudeSection {
     document.body.appendChild(m.el);
   }
 
-  async _add(draft){
-    const r=await this._put('POST','add',draft);
-    if(!r.ok) return false;
-    const bare=!draft.key&&!draft.password&&!draft.ghToken;
-    const made=bare?await this._put('POST','key',{id:r.data.id,action:'make'}):null;
+  async _makeKey(id){
+    const r=await this._put('POST','key',{id,action:'make'});
     await this._loadClaudePanel();
-    if(made&&made.ok) TIMERS.defer(()=>this._dialog({...made.data,alias:made.data.label}),{label:'gacct-made'});
-    return true;
+    if(r.ok) this._dialog({...r.data,alias:r.data.label});
   }
 
-  async _save(a,draft){
+  async _add(draft){
+    const r=await this._put('POST','add',draft);
+    if(!r.ok) return '';
+    await this._loadClaudePanel();
+    return r.data.id;
+  }
+
+  async _save(a,draft,ssh){
     const {key,password,ghToken,...item}=draft;
-    const steps=[['PUT','item',{name:'',username:'',...item,id:a.id}]];
+    const steps=[['PUT','item',{name:'',...(ssh?{}:{username:''}),...item,id:a.id}]];
     if(key) steps.push(['POST','key',{id:a.id,action:'import',key}]);
     if(password) steps.push(['PUT','secret',{id:a.id,kind:'password',value:password}]);
     if(ghToken) steps.push(['PUT','secret',{id:a.id,kind:'gh',value:ghToken}]);
     let ok=true;
     for(const step of steps) ok=ok&&(await this._put(...step)).ok;
     await this._loadClaudePanel();
-    return ok;
+    return ok?a.id:'';
   }
 }

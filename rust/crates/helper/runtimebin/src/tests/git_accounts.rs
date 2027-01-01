@@ -244,7 +244,7 @@ fn git_credential_works_with_a_token_alone() {
     d.store.set_secret(&a, SecretKind::Password, "tok").unwrap();
     let asked = "protocol=https\nhost=github.com\n";
     let (_, out, _) = d.run("otterctl", &["git-credential", "get"], asked);
-    assert_eq!(out, "username=git\npassword=tok\n");
+    assert_eq!(out, "username=n@x\npassword=tok\n");
 }
 
 #[test]

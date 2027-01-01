@@ -58,24 +58,38 @@ test('V-GAC-8: 설정에서 계정을 더하고 비밀번호·키·기본·폴�
   await field('email').fill('lee@x.com');
   await box.locator('input[type="file"]').setInputFiles({ name: 'id', mimeType: 'text/plain', buffer: Buffer.from('PRIV\n') });
   await expect(field('key')).toHaveValue('PRIV\n');
-  await box.locator('summary').click();
+  await box.locator('[data-way="https"]').click();
+  await expect(field('key')).toBeHidden();
   await expect(field('password')).toHaveAttribute('type', 'password');
+  await box.locator('.gacct-save').click();
+  await expect(page.locator('.toast').filter({ hasText: /비밀번호나 토큰|password or a token/ })).toBeVisible();
+  await field('username').fill('lee');
   await field('password').fill('pw');
+  await box.locator('[data-way="ssh"]').click();
+  await expect(field('password')).toBeHidden();
+  await box.locator('summary').click();
   await field('hosts').fill('a.com, b.com');
   await box.locator('.gacct-save').click();
-  await expect.poll(() => st.sent.at(-1)).toEqual(['add', { label: 'Lee', email: 'lee@x.com', hosts: ['a.com', 'b.com'], key: 'PRIV\n', password: 'pw' }]);
+  await expect.poll(() => st.sent.at(-1)).toEqual(['add', { label: 'Lee', email: 'lee@x.com', hosts: ['a.com', 'b.com'], key: 'PRIV\n' }]);
+  await root.locator('.gacct-open-add').click();
+  await box.locator('[data-way="https"]').click();
+  await field('label').fill('Web');
+  await field('email').fill('web@x.com');
+  await field('password').fill('pw');
+  await box.locator('.gacct-save').click();
+  await expect.poll(() => st.sent.at(-1)).toEqual(['add', { label: 'Web', email: 'web@x.com', password: 'pw' }]);
   await expect(box).toHaveCount(0);
 
   await row('a2').locator('.gacct-edit').click();
   await field('email').fill('new@x.com');
-  await box.locator('summary').click();
+  await box.locator('[data-way="https"]').click();
   await field('password').fill('tok');
   await box.locator('.gacct-save').click();
   await expect(box).toHaveCount(0);
   expect(st.sent.slice(-2)).toEqual([
     ['item', { id: 'a2', name: 'Kim', email: 'new@x.com', label: '회사', username: 'kim', hosts: ['github.com'] }],
     ['secret', { id: 'a2', kind: 'password', value: 'tok' }]]);
-  await expect(row('a2')).toContainText(/토큰|Token/);
+  await expect(row('a2')).toContainText(/비밀번호|Password/);
 
   await root.locator('.gacct-open-add').click();
   await field('label').fill('New');
