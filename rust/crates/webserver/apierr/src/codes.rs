@@ -155,6 +155,9 @@ pub const CODE_AGENT_ACCOUNTS_UNAVAILABLE: &str = "agent_accounts_unavailable";
 pub const CODE_AGENT_ACCOUNT_INVALID: &str = "agent_account_invalid";
 pub const CODE_AGENT_ACCOUNT_NOT_FOUND: &str = "agent_account_not_found";
 pub const CODE_AGENT_ACCOUNT_MISMATCH: &str = "agent_account_mismatch";
+pub const CODE_GIT_ACCOUNTS_UNAVAILABLE: &str = "git_accounts_unavailable";
+pub const CODE_GIT_ACCOUNT_INVALID: &str = "git_account_invalid";
+pub const CODE_GIT_ACCOUNT_NOT_FOUND: &str = "git_account_not_found";
 pub const CODE_AGENT_LOGIN_BUSY: &str = "agent_login_busy";
 pub const CODE_AGENT_LOGIN_UNSUPPORTED: &str = "agent_login_unsupported";
 pub const CODE_AGENT_NO_CANDIDATE: &str = "agent_no_candidate";
@@ -367,6 +370,9 @@ pub(crate) const AGENT_ACCOUNT_CODES: &[&str] = &[
     CODE_AGENT_ACCOUNT_INVALID,
     CODE_AGENT_ACCOUNT_NOT_FOUND,
     CODE_AGENT_ACCOUNT_MISMATCH,
+    CODE_GIT_ACCOUNTS_UNAVAILABLE,
+    CODE_GIT_ACCOUNT_INVALID,
+    CODE_GIT_ACCOUNT_NOT_FOUND,
     CODE_AGENT_LOGIN_BUSY,
     CODE_AGENT_LOGIN_UNSUPPORTED,
     CODE_AGENT_NO_CANDIDATE,
@@ -1047,6 +1053,27 @@ pub const CODE_DOC: &[(&str, Doc)] = &[
         Doc {
             meaning: "요청이 게이트에서 막혔습니다 — 허용되지 않은 기기이거나 허용되지 않은 출처입니다.",
             recover: "Settings ▸ Access 의 허용 목록에 이 기기가 있는지 보세요. 다른 사이트에서 부른 요청이라면 그것은 의도된 거절입니다.",
+        },
+    ),
+    (
+        "git_account_invalid",
+        Doc {
+            meaning: "git 계정에 쓸 수 없는 값입니다 — 이름이나 이메일이 비었거나, 호스트의 모양이 다르거나, SSH 개인 키가 아니거나 암호가 걸렸거나, 경로가 절대 경로가 아닙니다.",
+            recover: "안내에 나온 값을 고쳐 다시 시도하세요.",
+        },
+    ),
+    (
+        "git_account_not_found",
+        Doc {
+            meaning: "그 git 계정이 없습니다. 다른 화면에서 지웠을 수 있습니다.",
+            recover: "목록을 다시 받아 지금 있는 계정을 고르세요.",
+        },
+    ),
+    (
+        "git_accounts_unavailable",
+        Doc {
+            meaning: "이 서버에는 git 계정 기능이 서지 않았습니다 — 데이터 폴더 없이 떴습니다.",
+            recover: "otterminal 을 데이터 폴더($OTTERMINAL_HOME)와 함께 다시 띄우세요.",
         },
     ),
     (

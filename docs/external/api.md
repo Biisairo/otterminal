@@ -363,6 +363,22 @@ codex 의 계정은 ChatGPT 로그인 하나입니다. 사용자와 작업 공�
 | GET | `/api/agent-accounts/resolve?agent=&toolId=&cwd=` | `{accountId?, source, folder?, path}` — 그 탭·폴더에서 쓸 계정. 순서는 탭 지정 → 가장 가까운 상위의 폴더 지정 → 활성 계정(`source:"active"`, codex 만) → 없음(`source:"none"`)입니다 |
 | POST | `/api/agent-accounts/launch?agent=` | `{toolId?, cwd, pid?}` — `resolve` 와 같이 정하고, 계정이 있으면 그 로그인 파일의 경로(`loginFile`)를 더합니다. codex 는 `pid` 의 프로세스가 살아 있는 동안 그 계정을 도는 계정으로 기억합니다. codex 계정에 다시 로그인해야 하면 409 `agent_relogin_required`, 그 계정의 토큰 갱신이 2초 안에 끝나지 않으면 409 `agent_login_busy` 입니다. 탭의 shim 이 실행할 때 부릅니다. 등록한 계정이 없으면 부르지 않습니다 |
 
+### git 계정 (`GIT_ACCOUNTS_SRS`)
+
+계정 데이터는 `$OTTERMINAL_HOME/git-accounts/`(폴더 700, 파일 600)에 있습니다. 비밀번호와 gh 토큰은 macOS 에서는 키체인(`otterminal-git-accounts`), 그 밖에는 파일입니다. 응답에는 비밀번호, 토큰, 개인 키가 없습니다. 값이 맞지 않으면 400 `git_account_invalid`, 없는 계정은 404 `git_account_not_found`, 데이터 폴더 없이 뜬 서버는 503 `git_accounts_unavailable` 입니다. 바뀌면 채널의 `git.accounts` 토픽으로 `GET /api/git-accounts` 본문 전체가 나갑니다.
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET | `/api/git-accounts` | `{defaultId, accounts:[{id, label, name, email, username, hosts, color, publicKey, hasPassword, hasGhToken}], folders:{"<경로>": id}, tabs:{"<toolId>": id}}`. 등록한 계정이 있으면 `defaultId` 는 언제나 그중 하나입니다 |
+| POST | `/api/git-accounts/add` | `{name, email, username?, hosts?, label?, color?}` — 등록한 계정을 돌려줍니다. `hosts` 의 기본은 `["github.com"]` 입니다. 처음 등록한 계정이 기본 계정이 됩니다 |
+| PUT | `/api/git-accounts/item` | `{id, …}` — 준 값만 고치고 그 계정을 돌려줍니다 |
+| POST | `/api/git-accounts/remove` | `{id}` — 계정과 그 비밀번호, 키, 폴더와 탭의 지정을 지웁니다. 되살릴 수 없습니다 |
+| POST | `/api/git-accounts/default` | `{id}` — 기본 계정을 바꿉니다 |
+| PUT | `/api/git-accounts/secret` | `{id, kind: "password"\|"gh", value}` — 값을 저장하거나, `value` 가 비면 지웁니다. 그 계정을 돌려줍니다 |
+| POST | `/api/git-accounts/key` | `{id, action: "make"\|"import"\|"remove", path?}` — SSH 키를 만들거나, `path` 의 개인 키를 복사해 오거나, 지웁니다. 암호가 걸린 키는 400 입니다. 그 계정을 돌려줍니다 |
+| PUT | `/api/git-accounts/mappings` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 지정하거나, `accountId` 가 비면 풉니다. 목록과 같은 본문을 돌려줍니다 |
+| GET | `/api/git-accounts/resolve?toolId=&cwd=` | `{accountId, source, folder, path}` — 그 탭·폴더에서 쓸 계정. 순서는 탭 지정 → 가장 가까운 상위 폴더 → 기본 계정(`source:"default"`) → 없음(`source:"none"`)입니다. worktree 는 원래 저장소의 위치로 찾습니다 |
+
 ### Todo (`TODO_CORE_SRS`)
 
 | 메서드 | 경로 | 설명 |

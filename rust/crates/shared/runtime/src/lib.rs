@@ -159,7 +159,7 @@ pub fn install_with(bin_dir: &Path, self_exe: &Path) -> io::Result<()> {
     placed.push(otter_shared_otterenv::DAEMON_EXE_NAME);
     // FR-LFT-5: 놓기만 하고 거두지 않으면 폐지된 이름이 영원히 남는다.
     reap_retired_helpers(bin_dir, &placed, RETIRED_HELPER_NAMES);
-    reap_retired_helpers(&shims, &agentadapter::shim_commands(), &[]);
+    reap_retired_helpers(&shims, &shim_names(), &[]);
     // FR-AAC-4: 순서가 요구사항이다 — 전개, 어댑터 훅, 거울.
     let plugin = agent_plugin_dir(bin_dir);
     unpack_embedded(AGENT_PLUGIN_ROOT, &plugin).map_err(|e| wrap(e, "install agent plugin"))?;
@@ -290,6 +290,12 @@ pub fn inspect_helpers(bin_dir: &Path) -> HelperStatus {
     st
 }
 
+pub fn shim_names() -> Vec<&'static str> {
+    let mut names = agentadapter::shim_commands();
+    names.push(otter_shared_otterenv::GH_SHIM);
+    names
+}
+
 /// 설치가 까는 multi-call 헬퍼의 자리 전부 — bin 의 헬퍼와 `agent-shims/` 의 shim.
 fn helper_files(bin_dir: &Path) -> Vec<(&'static str, PathBuf)> {
     let suffix = exe_suffix();
@@ -299,7 +305,7 @@ fn helper_files(bin_dir: &Path) -> Vec<(&'static str, PathBuf)> {
         .map(|n| (*n, go_join(bin_dir, &format!("{n}{suffix}"))))
         .collect();
     out.extend(
-        agentadapter::shim_commands()
+        shim_names()
             .into_iter()
             .map(|n| (n, go_join(&shims, &format!("{n}{suffix}")))),
     );

@@ -37,6 +37,7 @@ members = [
     "crates/shared/edgerelay",
     "crates/shared/editorlimit",
     "crates/shared/fanout",
+    "crates/shared/gitaccount",
     "crates/shared/gittest",
     "crates/shared/handover",
     "crates/shared/httpreq",

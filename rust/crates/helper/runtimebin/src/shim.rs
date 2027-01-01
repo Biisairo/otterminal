@@ -107,7 +107,7 @@ fn account_refused(ctx: &mut Ctx<'_>, name: &str, reason: &str) -> i32 {
     1
 }
 
-fn exec_with(ctx: &mut Ctx<'_>, real: &str, argv: &[String], environ: &[String]) -> i32 {
+pub(crate) fn exec_with(ctx: &mut Ctx<'_>, real: &str, argv: &[String], environ: &[String]) -> i32 {
     match &ctx.env.shim_exec {
         Some(f) => f(real, argv, environ),
         None => exec_shim(ctx, real, argv, environ),

@@ -47,6 +47,7 @@ mod fs_transfer;
 mod fs_watch;
 mod fs_zip;
 mod full_topics;
+mod git_accounts;
 mod git_topics;
 mod gitwire;
 mod go_embed;
@@ -301,6 +302,7 @@ pub struct Server {
     /// Claude 다중 계정이다 (Go `ca`, CLAUDE_ACCOUNTS_SRS). data_dir 이 없으면 없다.
     pub(crate) ca: Option<claude_accounts::ClaudeAcctWire>,
     pub(crate) agent_logins: Option<agent_accounts::AgentLogins>,
+    pub(crate) git_accounts: Option<Arc<otter_shared_gitaccount::Store>>,
 }
 
 /// 탐색기·편집기의 파일 조작 잠금이다 (Go `fsState`).
@@ -394,6 +396,7 @@ impl Server {
         let tg = telegram_api::init_telegram(&cfg, me.clone());
         let ca = claude_accounts::init_claude_accounts(&cfg, &deps.claude, me.clone());
         let agent_logins = agent_accounts::init_agent_accounts(&cfg, &me);
+        let git_accounts = git_accounts::init_git_accounts(&cfg, &deps.claude);
         let srv = Server {
             deps,
             cfg,
@@ -441,6 +444,7 @@ impl Server {
             tg,
             ca,
             agent_logins,
+            git_accounts,
         };
         if let Some(hub) = own_hub {
             srv.wire_telegram_attention(&hub);

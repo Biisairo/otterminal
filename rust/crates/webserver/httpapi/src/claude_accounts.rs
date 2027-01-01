@@ -722,10 +722,10 @@ impl Server {
         }
     }
 
-    pub(crate) async fn prune_dead_tabs(
+    pub(crate) async fn prune_dead_tabs<E: Send + 'static>(
         &self,
-        prune: impl FnOnce(&dyn Fn(&str) -> bool) -> Result<bool, ca::Error> + Send + 'static,
-    ) -> Option<Result<bool, ca::Error>> {
+        prune: impl FnOnce(&dyn Fn(&str) -> bool) -> Result<bool, E> + Send + 'static,
+    ) -> Option<Result<bool, E>> {
         let tools = self.deps.tools.clone()?;
         off_thread(move || {
             let live: std::collections::HashSet<String> =

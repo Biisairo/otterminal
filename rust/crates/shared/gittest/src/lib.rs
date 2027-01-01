@@ -85,6 +85,10 @@ pub fn path() -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+pub fn command() -> Command {
+    Command::new("git")
+}
+
 /// 준비 단계의 git 이다 — 전역·시스템 gitconfig 를 차단하고, 실패는 패닉이다.
 /// 다듬은 stdout+stderr 를 돌려준다.
 pub fn run(dir: &Path, args: &[&str]) -> String {

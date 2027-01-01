@@ -15,6 +15,7 @@ mod ctx;
 mod detach;
 mod download;
 mod edit;
+mod gitacct;
 mod helptext;
 mod http;
 mod openurl;
@@ -45,6 +46,7 @@ pub fn helper(name: &str) -> Option<RunFn> {
         // VIEWER_URL_OPEN_SRS FR-VUO-12: BROWSER 는 실행 파일을 요구하므로 헬퍼로 선다.
         "open-url" => Some(openurl::run_open_url),
         // CLAUDE_ACCOUNTS_SRS FR-CAC-83: `agent-shims/<명령>` 으로 서는 shim 이다. 이름은 등록부가 정한다.
+        otter_shared_otterenv::GH_SHIM => Some(gitacct::run_gh),
         _ if otter_shared_agentadapter::shim_commands().contains(&name) => shim::runner(name),
         _ => None,
     }

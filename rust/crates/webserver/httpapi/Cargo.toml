@@ -45,6 +45,7 @@ otter-shared-edgenode = { path = "../../shared/edgenode" }
 otter-shared-edgerelay = { path = "../../shared/edgerelay" }
 otter-shared-editorlimit = { path = "../../shared/editorlimit" }
 otter-shared-httpreq = { path = "../../shared/httpreq" }
+otter-shared-gitaccount = { path = "../../shared/gitaccount" }
 otter-shared-httpresp = { path = "../../shared/httpresp" }
 otter-shared-mimeprobe = { path = "../../shared/mimeprobe" }
 otter-shared-platform = { path = "../../shared/platform" }

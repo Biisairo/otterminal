@@ -46,6 +46,24 @@ pub trait Secrets: Send + Sync {
     fn delete(&self, service: &str, account: &str) -> Result<(), SecretsError>;
 }
 
+impl<T: Secrets + ?Sized> Secrets for &T {
+    fn available(&self) -> bool {
+        (**self).available()
+    }
+    fn account(&self) -> String {
+        (**self).account()
+    }
+    fn get(&self, service: &str, account: &str) -> Result<Option<String>, SecretsError> {
+        (**self).get(service, account)
+    }
+    fn set(&self, service: &str, account: &str, value: &str) -> Result<(), SecretsError> {
+        (**self).set(service, account, value)
+    }
+    fn delete(&self, service: &str, account: &str) -> Result<(), SecretsError> {
+        (**self).delete(service, account)
+    }
+}
+
 /// 비밀 저장소가 없는 OS 의 구현.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 struct NoSecrets;

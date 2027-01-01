@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use otter_shared_platform::Secrets;
+
 /// 이 컴퓨터의 브라우저로 URL 을 연다. 시험은 stdout 에 기록하는 것으로 바꾼다.
 pub(crate) type OpenLocal = fn(&mut dyn Write, &str) -> Result<(), String>;
 
@@ -25,6 +27,7 @@ pub struct Env {
     pub(crate) shim_exec: Option<ShimExec>,
     pub(crate) shim_budget: Option<Duration>,
     pub(crate) roll: Option<u32>,
+    pub(crate) secrets: Option<Arc<dyn Secrets>>,
 }
 
 impl Env {

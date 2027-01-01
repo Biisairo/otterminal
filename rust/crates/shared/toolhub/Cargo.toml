@@ -13,6 +13,7 @@ workspace = true
 bytes = { workspace = true }
 otter-shared-activity = { path = "../activity" }
 otter-shared-cadence = { path = "../cadence" }
+otter-shared-gitaccount = { path = "../gitaccount" }
 otter-shared-otterenv = { path = "../otterenv" }
 otter-shared-otterlog = { path = "../otterlog" }
 otter-shared-outbuf = { path = "../outbuf" }

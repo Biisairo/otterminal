@@ -133,6 +133,7 @@ pub(crate) fn tool_env(
     env.extend_from_slice(shell_env);
     env.extend(tool_hist_env(g, id, shell));
     env.extend_from_slice(extra_env);
+    otter_shared_gitaccount::inject(&mut env, Path::new(&g(otterenv::ENV_HOME)), id);
     env
 }
 

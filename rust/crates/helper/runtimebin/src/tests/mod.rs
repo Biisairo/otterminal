@@ -8,6 +8,8 @@ mod account_login;
 mod behavior;
 mod chatmcp;
 mod edge;
+mod git_account_cmd;
+mod git_accounts;
 mod golden;
 mod hooks;
 mod promptlink;

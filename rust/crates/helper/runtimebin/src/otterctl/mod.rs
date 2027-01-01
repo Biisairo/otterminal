@@ -3,6 +3,7 @@
 pub(crate) mod account;
 pub(crate) mod chatmcp;
 pub(crate) mod edge;
+pub(crate) mod gitaccount;
 pub(crate) mod hooks;
 pub(crate) mod listworkspace;
 pub(crate) mod notify;
@@ -22,6 +23,7 @@ use serde_json::{Map, Value};
 
 use crate::argparse::{ArgError, ArgSpec, atoi, is_help_arg, needs_value, unknown_arg};
 use crate::ctx::{Ctx, errf, outf};
+use crate::gitacct;
 use crate::helptext::{OTTERCTL_HELP, layout_help};
 use crate::http::self_tool_id;
 use order::{set_name, set_positive_int, set_uuid};
@@ -57,6 +59,9 @@ fn command(name: &str) -> Option<Command> {
         "edges" => Raw(|ctx, _, a| edge::run_otterctl_edges(ctx, a)),
         "edge" => Raw(|ctx, _, a| edge::run_otterctl_edge(ctx, a)),
         "account" => Raw(|ctx, _, a| account::run_otterctl_account(ctx, a)),
+        "git-account" => Raw(|ctx, _, a| gitaccount::run_otterctl_git_account(ctx, a)),
+        "git-ssh" => Raw(|ctx, _, a| gitacct::run_git_ssh(ctx, a)),
+        "git-credential" => Raw(|ctx, _, a| gitacct::run_git_credential(ctx, a)),
         "activity" => Raw(|ctx, _, a| hooks::run_otterctl_activity(ctx, a)),
         "agent-context" => Raw(|ctx, _, a| hooks::run_otterctl_agent_context(ctx, a)),
         "ctx-hook" => Raw(|ctx, _, a| hooks::run_otterctl_ctx_hook(ctx, a)),

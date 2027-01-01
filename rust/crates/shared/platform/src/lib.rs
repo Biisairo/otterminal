@@ -17,6 +17,7 @@ mod atomic;
 mod browser;
 mod envset;
 mod filelock;
+mod folder;
 mod goerr;
 pub mod gowait;
 mod handover;
@@ -46,6 +47,7 @@ pub use atomic::{
 pub use browser::{Browser, Opener};
 pub use envset::{ThreadsRunning, set_env_before_threads, thread_count};
 pub use filelock::{FileLock, LockError, lock_file};
+pub use folder::{FOLD_FOLDER_CASE, normalize_folder, under_folder};
 pub use handover::*;
 pub use hostname::hostname;
 pub use ifaddrs::interface_addrs;
