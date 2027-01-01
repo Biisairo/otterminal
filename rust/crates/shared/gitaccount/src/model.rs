@@ -46,6 +46,7 @@ impl Account {
 #[serde(default, rename_all = "camelCase")]
 pub struct Book {
     pub default_id: String,
+    pub default_host: String,
     pub accounts: Vec<Account>,
     pub folders: BTreeMap<String, String>,
     pub tabs: BTreeMap<String, String>,
@@ -119,7 +120,7 @@ fn person(value: &str, what: &str) -> Result<String, Error> {
     Ok(value)
 }
 
-fn host(value: &str) -> Result<String, Error> {
+pub(crate) fn host(value: &str) -> Result<String, Error> {
     let value = value.trim().to_lowercase();
     let fits = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']');
     if value.is_empty()
@@ -133,7 +134,7 @@ fn host(value: &str) -> Result<String, Error> {
 }
 
 impl Draft {
-    pub(crate) fn apply(&self, account: &mut Account) -> Result<(), Error> {
+    pub(crate) fn apply(&self, account: &mut Account, default_host: &str) -> Result<(), Error> {
         if let Some(v) = &self.name {
             account.name = text(v, AUTHOR)?;
         }
@@ -158,7 +159,11 @@ impl Draft {
             account.hosts = hosts;
         }
         if account.hosts.is_empty() {
-            account.hosts = vec![DEFAULT_GIT_HOST.to_owned()];
+            account.hosts = vec![if default_host.is_empty() {
+                DEFAULT_GIT_HOST.to_owned()
+            } else {
+                default_host.to_owned()
+            }];
         }
         account.label = person(&account.label, LABEL)?;
         if !account.name.is_empty() {

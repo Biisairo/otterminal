@@ -143,6 +143,21 @@ async fn secrets_and_private_keys_never_come_back() {
 }
 
 #[tokio::test]
+async fn the_default_server_is_set_and_checked() {
+    let d = desk();
+    d.ok("PUT", "/default-host", json!({"host": "git.corp"}))
+        .await;
+    d.add("work").await;
+    let v = d.ok("GET", "", Value::Null).await;
+    assert_eq!(v["defaultHost"], "git.corp");
+    assert_eq!(v["accounts"][0]["hosts"], json!(["git.corp"]));
+    let got = d
+        .refused("PUT", "/default-host", json!({"host": "a b"}))
+        .await;
+    assert_eq!(got, (400, "git_account_invalid".to_owned()));
+}
+
+#[tokio::test]
 async fn an_account_is_registered_together_with_its_key() {
     let d = desk();
     let a = d.add("home").await;

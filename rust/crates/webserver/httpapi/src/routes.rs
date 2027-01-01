@@ -296,6 +296,10 @@ pub(crate) static API_ROUTES: LazyLock<Vec<Route<Handler>>> = LazyLock::new(|| {
         put("/api/git-accounts/item", h!(api_git_accounts_item)),
         post("/api/git-accounts/remove", h!(api_git_accounts_remove)),
         post("/api/git-accounts/default", h!(api_git_accounts_default)),
+        put(
+            "/api/git-accounts/default-host",
+            h!(api_git_accounts_default_host),
+        ),
         put("/api/git-accounts/secret", h!(api_git_accounts_secret)),
         post("/api/git-accounts/key", h!(api_git_accounts_key)),
         put("/api/git-accounts/mappings", h!(api_git_accounts_mappings)),

@@ -10,6 +10,7 @@
 .gacct-way{align-self:flex-start}
 .gacct-line{display:flex;align-items:center;gap:var(--sp-4);margin-top:calc(-1 * var(--sp-3))}
 .gacct-line>.ds-hint{margin:0}
+.gacct-host{max-width:28em;margin-bottom:var(--sp-6);gap:var(--sp-2)}
 .gacct-more>summary{cursor:pointer;color:var(--text-hint);font-size:var(--fs-sm)}
 .gacct-more>summary:focus-visible{outline:1px solid var(--focus-ring);outline-offset:1px}
 .gacct-more>.gacct-form{margin-top:var(--sp-5)}

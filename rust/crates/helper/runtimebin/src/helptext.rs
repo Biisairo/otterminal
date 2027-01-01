@@ -81,6 +81,7 @@ pub(crate) const OTTERCTL_GIT_ACCOUNT_HELP: &str = r#"otterctl git-account — �
   otterctl git-account edit <계정> [--label …] [--email …] [--name …] [--username …] [--hosts …]
   otterctl git-account remove <계정> --yes        비밀번호, SSH 키, 폴더와 탭의 연결도 함께 지운다
   otterctl git-account default <계정>             기본 계정을 바꾼다
+  otterctl git-account default-host <주소>        새 계정에 쓸 기본 Git 서버 주소를 바꾼다 (처음은 github.com)
   otterctl git-account password <계정> [--gh] [--clear]
                                                비밀번호(access token)를 표준 입력으로 받는다. --gh 는 gh 만 쓰는 토큰이다
   otterctl git-account key <계정> [--make | --import <파일> | --remove]

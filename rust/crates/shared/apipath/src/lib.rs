@@ -68,6 +68,7 @@ pub const GIT_ACCOUNTS_ADD: &str = "/api/git-accounts/add";
 pub const GIT_ACCOUNTS_ITEM: &str = "/api/git-accounts/item";
 pub const GIT_ACCOUNTS_REMOVE: &str = "/api/git-accounts/remove";
 pub const GIT_ACCOUNTS_DEFAULT: &str = "/api/git-accounts/default";
+pub const GIT_ACCOUNTS_DEFAULT_HOST: &str = "/api/git-accounts/default-host";
 pub const GIT_ACCOUNTS_SECRET: &str = "/api/git-accounts/secret";
 pub const GIT_ACCOUNTS_KEY: &str = "/api/git-accounts/key";
 pub const GIT_ACCOUNTS_MAPPINGS: &str = "/api/git-accounts/mappings";
@@ -143,6 +144,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("GIT_ACCOUNTS_ITEM", GIT_ACCOUNTS_ITEM),
     ("GIT_ACCOUNTS_REMOVE", GIT_ACCOUNTS_REMOVE),
     ("GIT_ACCOUNTS_DEFAULT", GIT_ACCOUNTS_DEFAULT),
+    ("GIT_ACCOUNTS_DEFAULT_HOST", GIT_ACCOUNTS_DEFAULT_HOST),
     ("GIT_ACCOUNTS_SECRET", GIT_ACCOUNTS_SECRET),
     ("GIT_ACCOUNTS_KEY", GIT_ACCOUNTS_KEY),
     ("GIT_ACCOUNTS_MAPPINGS", GIT_ACCOUNTS_MAPPINGS),

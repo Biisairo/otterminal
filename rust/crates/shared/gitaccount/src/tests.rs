@@ -507,6 +507,33 @@ fn git_follows_the_same_order_even_over_repository_settings() {
 }
 
 #[test]
+fn new_accounts_take_the_default_server() {
+    let b = bench();
+    let hosts = |id: &str| b.store.book().unwrap().find(id).unwrap().hosts.clone();
+    let old = b.add("old");
+    b.store.set_default_host(" Git.Corp ").unwrap();
+    assert_eq!(b.store.book().unwrap().default_host, "git.corp");
+    let new = b.add("new");
+    let other = Draft {
+        hosts: Some(vec!["gitlab.com".into()]),
+        ..draft("other")
+    };
+    let other = b.store.add(other).unwrap().id;
+    assert_eq!(hosts(&old), ["github.com"]);
+    assert_eq!(hosts(&new), ["git.corp"]);
+    assert_eq!(hosts(&other), ["gitlab.com"]);
+    let cleared = Draft {
+        hosts: Some(Vec::new()),
+        ..Draft::default()
+    };
+    b.store.edit(&other, cleared).unwrap();
+    assert_eq!(hosts(&other), ["git.corp"]);
+    assert!(b.store.set_default_host("https://x").is_err());
+    b.store.set_default_host("").unwrap();
+    assert_eq!(hosts(&b.add("last")), ["github.com"]);
+}
+
+#[test]
 fn commits_use_the_account_name_unless_an_author_is_given() {
     let b = bench();
     let id = b.add("work");

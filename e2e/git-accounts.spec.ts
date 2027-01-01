@@ -30,6 +30,7 @@ async function install(page: any, st: ReturnType<typeof mock>) {
     if (act === 'secret') st.book.accounts.find((a: any) => a.id === body.id)[body.kind === 'gh' ? 'hasGhToken' : 'hasPassword'] = !!body.value;
     if (act === 'add') return json(acct('a9', body.label));
     if (act === 'key') return json(acct('a9', 'New', { publicKey: 'ssh-ed25519 NEW' }));
+    if (act === 'default-host') st.book.defaultHost = body.host;
     if (act === 'default') st.book.defaultId = body.id;
     return json({});
   });
@@ -48,6 +49,11 @@ test('V-GAC-8: 설정에서 계정을 더하고 비밀번호·키·기본·폴�
   await expect(row('a1').locator('.gacct-default')).toHaveCount(0);
   await row('a2').locator('.gacct-default').click();
   await expect(row('a2').locator('.gacct-default-mark')).toBeVisible();
+
+  await root.locator('[data-key="defaultHost"]').fill('git.corp');
+  await root.locator('[data-key="defaultHost"]').press('Tab');
+  await expect.poll(() => st.sent.at(-1)).toEqual(['default-host', { host: 'git.corp' }]);
+  await expect(root.locator('[data-key="defaultHost"]')).toHaveValue('git.corp');
 
   const box = page.locator('.gacct-dialog'), field = (key: string) => box.locator('[data-key="' + key + '"]');
   await root.locator('.gacct-open-add').click();

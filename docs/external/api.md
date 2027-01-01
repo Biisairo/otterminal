@@ -374,6 +374,7 @@ codex 의 계정은 ChatGPT 로그인 하나입니다. 사용자와 작업 공�
 | PUT | `/api/git-accounts/item` | `{id, …}` — 준 값만 고치고 그 계정을 돌려줍니다 |
 | POST | `/api/git-accounts/remove` | `{id}` — 계정과 그 비밀번호, 키, 폴더와 탭의 지정을 지웁니다. 되살릴 수 없습니다 |
 | POST | `/api/git-accounts/default` | `{id}` — 기본 계정을 바꿉니다 |
+| PUT | `/api/git-accounts/default-host` | `{host}` — 주소 없이 등록하는 계정에 쓸 기본 Git 서버 주소를 바꿉니다. 비우면 `github.com` 입니다. 목록의 `defaultHost` 에 보입니다 |
 | PUT | `/api/git-accounts/secret` | `{id, kind: "password"\|"gh", value}` — 값을 저장하거나, `value` 가 비면 지웁니다. 그 계정을 돌려줍니다 |
 | POST | `/api/git-accounts/key` | `{id, action: "make"\|"import"\|"remove", key?}` — SSH 키를 만들거나, `key` 에 담은 비밀키의 내용을 저장하거나, 지웁니다. 암호가 걸린 키는 400 입니다. 그 계정을 돌려줍니다 |
 | PUT | `/api/git-accounts/mappings` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 지정하거나, `accountId` 가 비면 풉니다. 목록과 같은 본문을 돌려줍니다 |

@@ -12,7 +12,7 @@ use otter_shared_platform::{
 };
 
 use crate::error::Error;
-use crate::model::{Access, Account, Book, Draft};
+use crate::model::{Access, Account, Book, Draft, host};
 use crate::place::repository_dir;
 use crate::render::{slashed, write_all};
 use crate::secret::{Safe, SecretKind, remove_file};
@@ -133,7 +133,7 @@ impl Store {
                 has_gh_token: !access.gh_token.is_empty(),
                 ..Account::default()
             };
-            draft.apply(&mut account)?;
+            draft.apply(&mut account, &book.default_host)?;
             if !access.key.is_empty() {
                 account.public_key = keys::import(&self.dir, &account.id, &access.key)?;
             }
@@ -149,8 +149,9 @@ impl Store {
 
     pub fn edit(&self, id: &str, draft: Draft) -> Result<Account, Error> {
         self.change(|book| {
+            let default_host = book.default_host.clone();
             let account = book.find_mut(id)?;
-            draft.apply(account)?;
+            draft.apply(account, &default_host)?;
             Ok(account.clone())
         })
     }
@@ -171,6 +172,18 @@ impl Store {
         self.change(|book| {
             book.find_mut(id)?;
             id.clone_into(&mut book.default_id);
+            Ok(())
+        })
+    }
+
+    pub fn set_default_host(&self, value: &str) -> Result<(), Error> {
+        let wanted = if value.trim().is_empty() {
+            String::new()
+        } else {
+            host(value)?
+        };
+        self.change(|book| {
+            book.default_host = wanted;
             Ok(())
         })
     }

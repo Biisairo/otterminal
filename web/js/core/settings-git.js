@@ -3,12 +3,13 @@ const GIT_ACCT_FIELDS=[
   {key:'email',label:'gacct.set.email',required:true},
   {key:'name',label:'gacct.set.name',more:true,hint:'gacct.set.name_ph'},
   {key:'username',label:'gacct.set.username',way:'https',hint:'gacct.set.username_ph'},
-  {key:'hosts',label:'gacct.set.hosts',more:true,ph:'github.com'},
+  {key:'hosts',label:'gacct.set.hosts',more:true},
 ];
 const GIT_ACCT_SECRETS=[
   {key:'password',kind:'password',has:'hasPassword',label:'gacct.set.password',way:'https'},
   {key:'ghToken',kind:'gh',has:'hasGhToken',label:'gacct.set.gh_token'},
 ];
+const GIT_ACCT_HOST='github.com';
 const GIT_ACCT_WAYS=[
   {id:'ssh',label:'gacct.set.way_ssh',hint:'gacct.set.way_ssh_hint'},
   {id:'https',label:'gacct.set.way_https',hint:'gacct.set.way_https_hint'},
@@ -48,7 +49,7 @@ class GitAccountsSection extends ClaudeSection {
   async _loadClaudePanel(){
     const r=await apiGet('/api/git-accounts');
     const own=(r.ok&&r.data)||{};
-    this._cacctSet={off:r.status===503,defaultId:own.defaultId,accounts:gitAcctRows(own.accounts),folders:gitAcctLinks(own.folders)};
+    this._cacctSet={off:r.status===503,defaultId:own.defaultId,defaultHost:own.defaultHost||'',accounts:gitAcctRows(own.accounts),folders:gitAcctLinks(own.folders)};
     this._cacctPaint();
     return r;
   }
@@ -68,9 +69,17 @@ class GitAccountsSection extends ClaudeSection {
     root.appendChild(domEl('div','ds-hint',t(s.accounts.length?'gacct.set.rule_on':'gacct.set.rule_off')));
     const list=root.appendChild(domEl('div','gacct-list'));
     for(const a of s.accounts) this._accountEl(list,a,a.id===s.defaultId);
+    this._hostEl(root,s);
     if(!s.accounts.length) return;
     this._cacctFoldersEl(root,s);
     root.appendChild(domEl('div','ds-hint',t('gacct.set.folder_hint')));
+  }
+
+  _hostEl(root,s){
+    const box=root.appendChild(domEl('div','gacct-form gacct-host'));
+    const inp=this._field(box,{key:'defaultHost',label:'gacct.set.default_host',ph:GIT_ACCT_HOST},s.defaultHost);
+    inp.addEventListener('change',()=>this._send('PUT','default-host',{host:inp.value.trim()}));
+    box.appendChild(domEl('div','ds-hint',t('gacct.set.default_host_hint')));
   }
 
   _accountEl(list,a,isDefault){
@@ -163,7 +172,7 @@ class GitAccountsSection extends ClaudeSection {
     more.appendChild(domEl('summary','',t('gacct.set.more')));
     const inner=more.appendChild(domEl('div','gacct-form'));
     for(const s of GIT_ACCT_SECRETS) if(!s.way) inputs[s.key]=this._secretField(inner,s,a);
-    for(const f of GIT_ACCT_FIELDS) if(f.more) inputs[f.key]=this._field(inner,f,a?this._shown(a,f):'');
+    for(const f of GIT_ACCT_FIELDS) if(f.more) inputs[f.key]=this._field(inner,f.key==='hosts'?{...f,ph:this._cacctSet.defaultHost||GIT_ACCT_HOST}:f,a?this._shown(a,f):'');
     if(a) this._swatchesEl(inner,a.color,colorPick);
   }
 
@@ -210,7 +219,7 @@ class GitAccountsSection extends ClaudeSection {
 
   async _save(a,draft,ssh){
     const {key,password,ghToken,...item}=draft;
-    const steps=[['PUT','item',{name:'',...(ssh?{}:{username:''}),...item,id:a.id}]];
+    const steps=[['PUT','item',{name:'',hosts:[],...(ssh?{}:{username:''}),...item,id:a.id}]];
     if(key) steps.push(['POST','key',{id:a.id,action:'import',key}]);
     if(password) steps.push(['PUT','secret',{id:a.id,kind:'password',value:password}]);
     if(ghToken) steps.push(['PUT','secret',{id:a.id,kind:'gh',value:ghToken}]);

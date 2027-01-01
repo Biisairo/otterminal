@@ -120,6 +120,12 @@ fn every_change_reaches_the_server() {
             json!({"id": "a2"}),
         ),
         (
+            &["default-host", "git.corp"],
+            "",
+            format!("PUT {base}/default-host"),
+            json!({"host": "git.corp"}),
+        ),
+        (
             &["default", "a2"],
             "",
             format!("POST {base}/default"),

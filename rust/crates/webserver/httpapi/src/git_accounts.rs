@@ -36,6 +36,12 @@ struct SecretReq {
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
+struct HostReq {
+    host: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
 struct KeyReq {
     id: String,
     action: String,
@@ -181,6 +187,12 @@ impl Server {
     pub(crate) async fn api_git_accounts_default(&self, r: &mut Req) -> Response {
         let req: IdReq = tri!(read_json_body(r).await);
         self.change_git_accounts(move |s| s.set_default(&req.id).map(|()| OK))
+            .await
+    }
+
+    pub(crate) async fn api_git_accounts_default_host(&self, r: &mut Req) -> Response {
+        let req: HostReq = tri!(read_json_body(r).await);
+        self.change_git_accounts(move |s| s.set_default_host(&req.host).map(|()| OK))
             .await
     }
 

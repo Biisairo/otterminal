@@ -31,6 +31,7 @@ fn sub_spec(name: &str) -> Option<SubSpec> {
         "edit" => spec(1, false, DRAFT_FLAGS, &[], |c, a| code(edit(c, a))),
         "remove" => spec(1, false, &[], &["yes"], |c, a| code(remove(c, a))),
         "default" => spec(1, false, &[], &[], |c, a| code(default(c, a))),
+        "default-host" => spec(1, false, &[], &[], |c, a| code(default_host(c, a))),
         "password" => spec(1, false, &[], &["gh", "clear"], |c, a| code(password(c, a))),
         "key" => spec(1, false, &["import"], &["make", "remove"], |c, a| {
             code(key(c, a))
@@ -233,6 +234,13 @@ fn default(ctx: &mut Ctx<'_>, pa: &SubArgs) -> Done {
         Some(json!({"id": a.id})),
     )?;
     outf!(ctx, "기본 git 계정: {}\n", title(&a));
+    Ok(())
+}
+
+fn default_host(ctx: &mut Ctx<'_>, pa: &SubArgs) -> Done {
+    let body = json!({"host": pa.pos[0]});
+    call(ctx, "PUT", apipath::GIT_ACCOUNTS_DEFAULT_HOST, Some(body))?;
+    outf!(ctx, "기본 Git 서버 주소: {}\n", clean(&pa.pos[0]));
     Ok(())
 }
 
