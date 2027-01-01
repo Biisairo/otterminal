@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex};
 use otter_shared_platform::{Secrets, SecretsError};
 
 use crate::{
-    Draft, Error, SOURCE_DEFAULT, SOURCE_FOLDER, SOURCE_TAB, SecretKind, Store, inject, ssh_args,
+    Access, Draft, Error, SOURCE_DEFAULT, SOURCE_FOLDER, SOURCE_TAB, SecretKind, Store, inject,
+    ssh_args,
 };
 
 #[derive(Default)]
@@ -82,6 +83,13 @@ fn draft(name: &str) -> Draft {
         email: Some(format!("{name}@example.com")),
         username: Some(format!("{name}-id")),
         ..Draft::default()
+    }
+}
+
+fn with_key(key: &str) -> Access {
+    Access {
+        key: key.to_owned(),
+        ..Access::default()
     }
 }
 
@@ -350,7 +358,14 @@ fn keys_are_made_imported_and_refused() {
     };
     let plain = gen_key("plain", "");
     let before = fs::read(&plain).unwrap();
-    b.store.import_key(&a, &plain.to_string_lossy()).unwrap();
+    b.store
+        .import_key(
+            &a,
+            &String::from_utf8(before.clone())
+                .unwrap()
+                .replace('\n', "\r\n"),
+        )
+        .unwrap();
     assert_eq!(fs::read(&plain).unwrap(), before);
     let public = fs::read_to_string(dir.join("plain.pub")).unwrap();
     let blob = public.split(' ').nth(1).unwrap();
@@ -362,12 +377,13 @@ fn keys_are_made_imported_and_refused() {
     let kept = fs::read(b.store.key_path(&a)).unwrap();
     let locked = gen_key("locked", "hunter22");
     assert!(matches!(
-        b.store.import_key(&a, &locked.to_string_lossy()),
+        b.store
+            .import_key(&a, &fs::read_to_string(&locked).unwrap()),
         Err(Error::KeyLocked)
     ));
-    for bad in [dir.join("plain.pub"), dir.join("missing")] {
+    for bad in [public.as_str(), "", "  \n", "/etc/hosts"] {
         assert!(matches!(
-            b.store.import_key(&a, &bad.to_string_lossy()),
+            b.store.import_key(&a, bad),
             Err(Error::Invalid(_))
         ));
     }
@@ -380,6 +396,46 @@ fn keys_are_made_imported_and_refused() {
     );
     b.store.drop_key(&a).unwrap();
     assert_eq!(b.store.book().unwrap().accounts[0].public_key, "");
+}
+
+#[test]
+fn an_account_is_registered_with_everything_or_not_at_all() {
+    let b = bench();
+    let full = |gh: &str| Access {
+        key: String::new(),
+        password: "pw".to_owned(),
+        gh_token: gh.to_owned(),
+    };
+    assert!(b.store.register(draft("home"), &full("a\nb")).is_err());
+    assert!(b.vault.items.lock().unwrap().is_empty());
+    let nameless = Draft {
+        username: None,
+        ..draft("n")
+    };
+    assert!(b.store.register(nameless, &full("gh")).is_err());
+    assert!(b.store.book().unwrap().accounts.is_empty());
+    let a = b.store.register(draft("home"), &full("gh")).unwrap();
+    assert!(a.has_password && a.has_gh_token);
+    for (kind, want) in [(SecretKind::Password, "pw"), (SecretKind::GhToken, "gh")] {
+        assert_eq!(b.store.secret(&a.id, kind).unwrap().unwrap(), want);
+    }
+}
+
+#[test]
+fn an_account_with_a_bad_key_is_not_registered() {
+    let b = bench();
+    assert!(
+        b.store
+            .register(draft("home"), &with_key("nonsense"))
+            .is_err()
+    );
+    assert_eq!(b.store.book().unwrap(), crate::Book::default());
+    let made = b.add("other");
+    b.store.make_key(&made).unwrap();
+    let key = fs::read_to_string(b.store.key_path(&made)).unwrap();
+    let got = b.store.register(draft("home"), &with_key(&key)).unwrap();
+    assert!(got.public_key.starts_with("ssh-ed25519 "));
+    assert!(b.store.key_path(&got.id).exists());
 }
 
 #[test]

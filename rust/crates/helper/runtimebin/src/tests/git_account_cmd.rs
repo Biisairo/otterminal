@@ -88,6 +88,8 @@ fn every_change_reaches_the_server() {
     let d = desk();
     let abs = |p: &str| otter_gocompat::filepath::abs(p).unwrap();
     let base = "/api/git-accounts";
+    let key_file = d._home.path().join("k").to_string_lossy().into_owned();
+    std::fs::write(&key_file, "PRIV\n").unwrap();
     for (args, input, want, body) in [
         (
             &[
@@ -148,10 +150,10 @@ fn every_change_reaches_the_server() {
             json!({"id": "a2", "action": "make"}),
         ),
         (
-            &["key", "회사", "--import", "k"],
+            &["key", "회사", "--import", key_file.as_str()],
             "",
             format!("POST {base}/key"),
-            json!({"id": "a2", "action": "import", "path": abs("k")}),
+            json!({"id": "a2", "action": "import", "key": "PRIV\n"}),
         ),
         (
             &["pin", "회사"],

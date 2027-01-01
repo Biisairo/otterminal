@@ -370,12 +370,12 @@ codex 의 계정은 ChatGPT 로그인 하나입니다. 사용자와 작업 공�
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/api/git-accounts` | `{defaultId, accounts:[{id, label, name, email, username, hosts, color, publicKey, hasPassword, hasGhToken}], folders:{"<경로>": id}, tabs:{"<toolId>": id}}`. 등록한 계정이 있으면 `defaultId` 는 언제나 그중 하나입니다 |
-| POST | `/api/git-accounts/add` | `{name, email, username?, hosts?, label?, color?}` — 등록한 계정을 돌려줍니다. `hosts` 의 기본은 `["github.com"]` 입니다. 처음 등록한 계정이 기본 계정이 됩니다 |
+| POST | `/api/git-accounts/add` | `{name, email, username?, hosts?, label?, color?, key?, password?, ghToken?}` — 등록한 계정을 돌려줍니다. `key` 는 SSH 비밀키의 내용이고, 맞지 않으면 계정도 등록하지 않습니다. `hosts` 의 기본은 `["github.com"]` 입니다. 처음 등록한 계정이 기본 계정이 됩니다 |
 | PUT | `/api/git-accounts/item` | `{id, …}` — 준 값만 고치고 그 계정을 돌려줍니다 |
 | POST | `/api/git-accounts/remove` | `{id}` — 계정과 그 비밀번호, 키, 폴더와 탭의 지정을 지웁니다. 되살릴 수 없습니다 |
 | POST | `/api/git-accounts/default` | `{id}` — 기본 계정을 바꿉니다 |
 | PUT | `/api/git-accounts/secret` | `{id, kind: "password"\|"gh", value}` — 값을 저장하거나, `value` 가 비면 지웁니다. 그 계정을 돌려줍니다 |
-| POST | `/api/git-accounts/key` | `{id, action: "make"\|"import"\|"remove", path?}` — SSH 키를 만들거나, `path` 의 개인 키를 복사해 오거나, 지웁니다. 암호가 걸린 키는 400 입니다. 그 계정을 돌려줍니다 |
+| POST | `/api/git-accounts/key` | `{id, action: "make"\|"import"\|"remove", key?}` — SSH 키를 만들거나, `key` 에 담은 비밀키의 내용을 저장하거나, 지웁니다. 암호가 걸린 키는 400 입니다. 그 계정을 돌려줍니다 |
 | PUT | `/api/git-accounts/mappings` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 지정하거나, `accountId` 가 비면 풉니다. 목록과 같은 본문을 돌려줍니다 |
 | GET | `/api/git-accounts/resolve?toolId=&cwd=` | `{accountId, source, folder, path}` — 그 탭·폴더에서 쓸 계정. 순서는 탭 지정 → 가장 가까운 상위 폴더 → 기본 계정(`source:"default"`) → 없음(`source:"none"`)입니다. worktree 는 원래 저장소의 위치로 찾습니다 |
 

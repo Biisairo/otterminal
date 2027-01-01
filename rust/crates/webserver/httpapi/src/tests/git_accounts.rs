@@ -143,6 +143,33 @@ async fn secrets_and_private_keys_never_come_back() {
 }
 
 #[tokio::test]
+async fn an_account_is_registered_together_with_its_key() {
+    let d = desk();
+    let a = d.add("home").await;
+    d.ok("POST", "/key", json!({"id": a, "action": "make"}))
+        .await;
+    let key = std::fs::read_to_string(d.data.path().join("git-accounts/keys").join(&a)).unwrap();
+    let body = json!({"name": "w", "email": "w@x", "username": "w", "key": key, "password": "s3cret", "ghToken": "s3cret"});
+    let made = d.ok("POST", "/add", body).await;
+    assert!(
+        made["publicKey"]
+            .as_str()
+            .unwrap()
+            .starts_with("ssh-ed25519 ")
+    );
+    assert!(!made.to_string().contains("PRIVATE KEY") && !made.to_string().contains("s3cret"));
+    assert_eq!(
+        (&made["hasPassword"], &made["hasGhToken"]),
+        (&json!(true), &json!(true))
+    );
+    let bad = json!({"name": "z", "email": "z@x", "key": "nonsense"});
+    let got = d.refused("POST", "/add", bad).await;
+    assert_eq!(got, (400, "git_account_invalid".to_owned()));
+    let all = d.ok("GET", "", Value::Null).await;
+    assert_eq!(all["accounts"].as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
 async fn folders_and_tabs_resolve_and_dead_tabs_go() {
     let d = desk();
     let none = d
@@ -200,7 +227,7 @@ async fn bad_requests_are_told_apart() {
         (
             "POST",
             "/key",
-            json!({"id": a, "action": "import", "path": "/no/such/key"}),
+            json!({"id": a, "action": "import", "key": "/etc/hosts"}),
         ),
         ("PUT", "/mappings", json!({"accountId": a})),
         (

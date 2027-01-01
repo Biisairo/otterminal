@@ -1,13 +1,13 @@
 const GIT_ACCT_FIELDS=[
-  {key:'label',label:'gacct.set.label'},
+  {key:'label',label:'gacct.set.label',add:true},
   {key:'name',label:'gacct.set.name',add:true,required:true},
   {key:'email',label:'gacct.set.email',add:true,required:true},
   {key:'username',label:'gacct.set.username',add:true},
   {key:'hosts',label:'gacct.set.hosts',add:true,ph:'github.com'},
 ];
 const GIT_ACCT_SECRETS=[
-  {kind:'password',has:'hasPassword',label:'gacct.set.password'},
-  {kind:'gh',has:'hasGhToken',label:'gacct.set.gh_token'},
+  {kind:'password',add:'password',has:'hasPassword',label:'gacct.set.password'},
+  {kind:'gh',add:'ghToken',has:'hasGhToken',label:'gacct.set.gh_token'},
 ];
 
 function gitAcctValue(key,text){
@@ -22,6 +22,7 @@ function gitAcctDraft(values){
     if(v.length) out[f.key]=v;
     else if(f.required) return null;
   }
+  for(const k of ['key','password','ghToken']) if(String(values[k]||'').trim()) out[k]=values[k];
   return out;
 }
 
@@ -90,19 +91,39 @@ class GitAccountsSection extends ClaudeSection {
         ()=>this._send('POST','remove',{id:a.id}))}));
   }
 
-  _secretEl(row,a,s){
-    const box=row.appendChild(domEl('div','cacct-set-fields'));
-    const inp=this._field(box,{key:s.kind,label:s.label,ph:t(a[s.has]?'gacct.set.kept':'gacct.set.empty')},'');
+  _secretField(box,f){
+    const inp=this._field(box,f,'');
     inp.type='password';
     inp.autocomplete='off';
+    return inp;
+  }
+
+  _secretEl(row,a,s){
+    const box=row.appendChild(domEl('div','cacct-set-fields'));
+    const inp=this._secretField(box,{key:s.kind,label:s.label,ph:t(a[s.has]?'gacct.set.kept':'gacct.set.empty')});
     const put=value=>this._send('PUT','secret',{id:a.id,kind:s.kind,value});
     box.appendChild(UIKit.button({label:t('cacct.set.save'),size:'sm',cls:'gacct-secret-save',onClick:()=>{ if(inp.value) return put(inp.value) }}));
     if(a[s.has]) box.appendChild(UIKit.button({label:t('gacct.set.clear'),kind:'ghost',size:'sm',cls:'gacct-secret-clear',onClick:()=>put('')}));
   }
 
+  _keyField(box){
+    const lab=box.appendChild(domEl('label','cacct-set-field gacct-key',t('gacct.set.ssh_key')));
+    const area=lab.appendChild(domEl('textarea','sbx-input'));
+    area.rows=2;
+    area.spellcheck=false;
+    area.autocomplete='off';
+    area.placeholder=t('gacct.set.key_paste');
+    const file=box.appendChild(domEl('input'));
+    file.type='file';
+    file.hidden=true;
+    file.addEventListener('change',async()=>{ if(file.files[0]) area.value=await file.files[0].text(); file.value='' });
+    box.appendChild(UIKit.button({label:t('gacct.set.key_file'),size:'sm',cls:'gacct-key-file',onClick:()=>file.click()}));
+    return area;
+  }
+
   _keyEl(row,a){
     const box=row.appendChild(domEl('div','cacct-set-fields'));
-    const send=(action,path)=>this._send('POST','key',{id:a.id,action,...(path?{path}:{})});
+    const send=(action,key)=>this._send('POST','key',{id:a.id,action,...(key?{key}:{})});
     if(a.publicKey){
       const pub=this._field(box,{key:'publicKey',label:'gacct.set.public_key'},a.publicKey);
       pub.readOnly=true;
@@ -111,10 +132,16 @@ class GitAccountsSection extends ClaudeSection {
         onClick:()=>this._cacctAsk(t('gacct.set.key_remove_title'),t('gacct.set.key_remove_body',{name:a.label}),t('gacct.set.key_remove'),()=>send('remove'))}));
       return;
     }
-    const path=this._field(box,{key:'keyPath',label:'gacct.set.ssh_key',ph:t('gacct.set.key_path')},'');
+    const key=this._keyField(box);
     box.appendChild(UIKit.button({label:t('gacct.set.key_import'),size:'sm',cls:'gacct-key-import',
-      onClick:()=>{ const p=path.value.trim(); if(p) return send('import',p) }}));
+      onClick:()=>{ if(key.value.trim()) return send('import',key.value) }}));
     box.appendChild(UIKit.button({label:t('gacct.set.key_make'),size:'sm',cls:'gacct-key-make',onClick:()=>send('make')}));
+  }
+
+  async _add(draft){
+    const r=await apiPost(this._desk()._acctUrl('add'),draft);
+    if(!r.ok){ Toast.show(apiErrText(r,t('gacct.set.add')),'err'); return r }
+    return this._loadClaudePanel();
   }
 
   _addEl(root){
@@ -122,10 +149,13 @@ class GitAccountsSection extends ClaudeSection {
     const box=root.appendChild(domEl('div','cacct-set-fields gacct-add'));
     const inputs={};
     for(const f of GIT_ACCT_FIELDS) if(f.add) inputs[f.key]=this._field(box,f,'');
+    inputs.key=this._keyField(box);
+    for(const s of GIT_ACCT_SECRETS) inputs[s.add]=this._secretField(box,{key:s.add,label:s.label});
     box.appendChild(UIKit.button({label:t('gacct.set.add'),size:'sm',cls:'cacct-set-add',onClick:()=>{
       const draft=gitAcctDraft(Object.fromEntries(Object.entries(inputs).map(([k,inp])=>[k,inp.value])));
       if(!draft){ Toast.show(t('gacct.set.need'),'err'); return }
-      return this._send('POST','add',draft);
+      return this._add(draft);
     }}));
+    root.appendChild(domEl('div','ds-hint',t('gacct.set.add_hint')));
   }
 }

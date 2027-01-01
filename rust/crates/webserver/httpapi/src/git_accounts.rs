@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use http::StatusCode;
-use otter_shared_gitaccount::{Account, Book, Draft, Error, SecretKind, Store};
+use otter_shared_gitaccount::{Access, Account, Book, Draft, Error, SecretKind, Store};
 use otter_shared_httpresp::Response;
 use otter_shared_otterlog::infof;
 use otter_shared_platform::{FOLD_FOLDER_CASE, normalize_folder};
@@ -39,7 +39,16 @@ struct SecretReq {
 struct KeyReq {
     id: String,
     action: String,
-    path: String,
+    key: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct AddReq {
+    #[serde(flatten)]
+    access: Access,
+    #[serde(flatten)]
+    draft: Draft,
 }
 
 #[derive(Serialize)]
@@ -153,8 +162,9 @@ impl Server {
     }
 
     pub(crate) async fn api_git_accounts_add(&self, r: &mut Req) -> Response {
-        let draft: Draft = tri!(read_json_body(r).await);
-        self.change_git_accounts(move |s| s.add(draft)).await
+        let AddReq { access, draft } = tri!(read_json_body(r).await);
+        self.change_git_accounts(move |s| s.register(draft, &access))
+            .await
     }
 
     pub(crate) async fn api_git_accounts_item(&self, r: &mut Req) -> Response {
@@ -196,7 +206,7 @@ impl Server {
         self.change_git_accounts(move |s| {
             match req.action.as_str() {
                 "make" => s.make_key(&req.id)?,
-                "import" => s.import_key(&req.id, &req.path)?,
+                "import" => s.import_key(&req.id, &req.key)?,
                 _ => s.drop_key(&req.id)?,
             }
             account_of(s.book()?, &req.id)

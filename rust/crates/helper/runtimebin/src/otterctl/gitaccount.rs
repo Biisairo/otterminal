@@ -13,6 +13,7 @@ use crate::otterctl::edge::{SubArgs, SubSpec, parse_sub_args};
 
 const NAME: &str = "otterctl git-account";
 const DRAFT_FLAGS: &[&str] = &["label", "name", "email", "username", "hosts"];
+const ADD_FLAGS: &[&str] = &["label", "name", "email", "username", "hosts", "key"];
 
 type Done = Result<(), i32>;
 
@@ -26,7 +27,7 @@ fn sub_spec(name: &str) -> Option<SubSpec> {
     };
     Some(match name {
         "list" => spec(0, false, &[], &["json"], |c, a| code(list(c, a))),
-        "add" => spec(0, false, DRAFT_FLAGS, &[], |c, a| code(add(c, a))),
+        "add" => spec(0, false, ADD_FLAGS, &[], |c, a| code(add(c, a))),
         "edit" => spec(1, false, DRAFT_FLAGS, &[], |c, a| code(edit(c, a))),
         "remove" => spec(1, false, &[], &["yes"], |c, a| code(remove(c, a))),
         "default" => spec(1, false, &[], &[], |c, a| code(default(c, a))),
@@ -170,11 +171,15 @@ fn add(ctx: &mut Ctx<'_>, pa: &SubArgs) -> Done {
     if pa.flag("name").is_empty() || pa.flag("email").is_empty() {
         return Err(misuse(ctx, "add: --name 과 --email 이 필요합니다"));
     }
+    let mut body = draft(pa);
+    if !pa.flag("key").is_empty() {
+        body.insert("key".to_owned(), json!(key_text(ctx, pa.flag("key"))?));
+    }
     call(
         ctx,
         "POST",
         apipath::GIT_ACCOUNTS_ADD,
-        Some(Value::Object(draft(pa))),
+        Some(Value::Object(body)),
     )?;
     outf!(
         ctx,
@@ -274,7 +279,7 @@ fn key(ctx: &mut Ctx<'_>, pa: &SubArgs) -> Done {
         body["action"] = json!("remove");
     } else if !import.is_empty() {
         body["action"] = json!("import");
-        body["path"] = json!(absolute(ctx, import)?);
+        body["key"] = json!(key_text(ctx, import)?);
     } else {
         outf!(ctx, "{}\n", clean(&a.public_key));
         return Ok(());
@@ -283,6 +288,17 @@ fn key(ctx: &mut Ctx<'_>, pa: &SubArgs) -> Done {
     let after: Account = read(ctx, &raw)?;
     outf!(ctx, "{}\n", clean(&after.public_key));
     Ok(())
+}
+
+fn key_text(ctx: &mut Ctx<'_>, path: &str) -> Result<String, i32> {
+    std::fs::read_to_string(path).map_err(|e| {
+        errf!(
+            ctx,
+            "{NAME}: 키 파일을 읽지 못했습니다: {}: {e}\n",
+            clean(path)
+        );
+        1
+    })
 }
 
 fn absolute(ctx: &mut Ctx<'_>, path: &str) -> Result<String, i32> {

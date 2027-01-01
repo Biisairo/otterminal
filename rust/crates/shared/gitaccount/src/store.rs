@@ -12,7 +12,7 @@ use otter_shared_platform::{
 };
 
 use crate::error::Error;
-use crate::model::{Account, Book, Draft};
+use crate::model::{Access, Account, Book, Draft};
 use crate::place::repository_dir;
 use crate::render::{slashed, write_all};
 use crate::secret::{Safe, SecretKind, remove_file};
@@ -41,6 +41,13 @@ pub struct Store {
 
 pub(crate) fn safe_tab(id: &str) -> bool {
     !id.is_empty() && !id.starts_with('.') && !id.contains(['/', '\\', ':', '\0', '\n'])
+}
+
+fn one_line(value: &str) -> Result<(), Error> {
+    if value.chars().any(char::is_control) {
+        return Err(Error::invalid("비밀번호나 토큰에 줄바꿈이 들어 있습니다"));
+    }
+    Ok(())
 }
 
 fn folder_key(path: &str) -> Result<String, Error> {
@@ -107,13 +114,34 @@ impl Store {
     }
 
     pub fn add(&self, draft: Draft) -> Result<Account, Error> {
+        self.register(draft, &Access::default())
+    }
+
+    pub fn register(&self, draft: Draft, access: &Access) -> Result<Account, Error> {
+        let secrets = [
+            (SecretKind::Password, &access.password),
+            (SecretKind::GhToken, &access.gh_token),
+        ];
+        for (_, value) in secrets {
+            one_line(value)?;
+        }
         self.change(|book| {
             let mut account = Account {
                 id: otter_shared_uuid::new_string(),
                 color: book.free_color(),
+                has_password: !access.password.is_empty(),
+                has_gh_token: !access.gh_token.is_empty(),
                 ..Account::default()
             };
             draft.apply(&mut account)?;
+            if !access.key.is_empty() {
+                account.public_key = keys::import(&self.dir, &account.id, &access.key)?;
+            }
+            for (kind, value) in secrets {
+                if !value.is_empty() {
+                    self.safe().set(&account.id, kind, value)?;
+                }
+            }
             book.accounts.push(account.clone());
             Ok(account)
         })
@@ -148,9 +176,7 @@ impl Store {
     }
 
     pub fn set_secret(&self, id: &str, kind: SecretKind, value: &str) -> Result<(), Error> {
-        if value.chars().any(char::is_control) {
-            return Err(Error::invalid("비밀번호나 토큰에 줄바꿈이 들어 있습니다"));
-        }
+        one_line(value)?;
         self.change(|book| {
             let account = book.find_mut(id)?;
             let kept = !value.is_empty();
@@ -190,8 +216,8 @@ impl Store {
         self.put_key(id, |a| keys::make(&self.dir, id, &a.email))
     }
 
-    pub fn import_key(&self, id: &str, from: &str) -> Result<(), Error> {
-        self.put_key(id, |_| keys::import(&self.dir, id, from))
+    pub fn import_key(&self, id: &str, key: &str) -> Result<(), Error> {
+        self.put_key(id, |_| keys::import(&self.dir, id, key))
     }
 
     pub fn drop_key(&self, id: &str) -> Result<(), Error> {

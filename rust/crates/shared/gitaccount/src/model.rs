@@ -82,6 +82,14 @@ pub struct Draft {
     pub color: Option<String>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Access {
+    pub key: String,
+    pub password: String,
+    pub gh_token: String,
+}
+
 fn text(value: &str, what: &str) -> Result<String, Error> {
     let value = value.trim();
     if value.chars().any(char::is_control) || value.chars().count() > TEXT_MAX {

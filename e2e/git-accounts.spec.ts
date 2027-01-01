@@ -61,8 +61,16 @@ test('V-GAC-8: 설정에서 계정을 더하고 비밀번호·키·기본·폴�
   await add.locator('input[data-key="name"]').fill('Lee');
   await add.locator('input[data-key="email"]').fill('lee@x.com');
   await add.locator('input[data-key="hosts"]').fill('a.com, b.com');
+  await add.locator('input[type="file"]').setInputFiles({ name: 'id', mimeType: 'text/plain', buffer: Buffer.from('PRIV\n') });
+  await expect(add.locator('textarea')).toHaveValue('PRIV\n');
+  await add.locator('input[data-key="password"]').fill('pw');
+  await add.locator('input[data-key="ghToken"]').fill('gh');
   await add.locator('.cacct-set-add').click();
-  await expect.poll(() => st.sent.at(-1)).toEqual(['add', { name: 'Lee', email: 'lee@x.com', hosts: ['a.com', 'b.com'] }]);
+  await expect.poll(() => st.sent.at(-1)).toEqual(['add', { name: 'Lee', email: 'lee@x.com', hosts: ['a.com', 'b.com'], key: 'PRIV\n', password: 'pw', ghToken: 'gh' }]);
+  await expect(add.locator('textarea')).toHaveValue('');
+  await row('a2').locator('textarea').fill('KEY2');
+  await row('a2').locator('.gacct-key-import').click();
+  await expect.poll(() => st.sent.at(-1)).toEqual(['key', { id: 'a2', action: 'import', key: 'KEY2' }]);
   await root.locator('.cacct-set-link input').fill('/work');
   await root.locator('.cacct-set-link select').selectOption('a2');
   await root.locator('.cacct-set-link-btn').click();

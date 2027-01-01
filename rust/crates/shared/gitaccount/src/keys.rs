@@ -12,7 +12,8 @@ use crate::{DIR_MODE, FILE_MODE};
 
 const KEYGEN: &str = "ssh-keygen";
 const KEYS_DIR: &str = "keys";
-const KEY_MAX: u64 = 64 * 1024;
+const KEY_MAX: usize = 64 * 1024;
+const NOT_A_KEY: &str = "SSH 비밀키가 아닙니다. 공개 키(.pub)가 아니라 비밀키를 넣어 주세요";
 const WRONG_PASSPHRASE: &str = "incorrect passphrase";
 
 pub(crate) fn key_path(dir: &Path, id: &str) -> PathBuf {
@@ -47,7 +48,7 @@ fn public_of(private: &Path) -> Result<String, Error> {
     if reason.contains(WRONG_PASSPHRASE) {
         return Err(Error::KeyLocked);
     }
-    Err(Error::invalid("SSH 개인 키 파일이 아닙니다"))
+    Err(Error::invalid(NOT_A_KEY))
 }
 
 fn staged(dir: &Path, id: &str) -> Result<PathBuf, Error> {
@@ -73,18 +74,14 @@ pub(crate) fn make(dir: &Path, id: &str, comment: &str) -> Result<String, Error>
     Ok(public)
 }
 
-pub(crate) fn import(dir: &Path, id: &str, from: &str) -> Result<String, Error> {
-    let from = Path::new(from);
-    if !from.is_absolute() {
-        return Err(Error::invalid("절대 경로가 필요합니다"));
+pub(crate) fn import(dir: &Path, id: &str, body: &str) -> Result<String, Error> {
+    let body = body.replace("\r\n", "\n");
+    let body = body.trim();
+    if body.is_empty() || body.len() > KEY_MAX {
+        return Err(Error::invalid(NOT_A_KEY));
     }
-    let fits = fs::metadata(from).is_ok_and(|m| m.is_file() && m.len() <= KEY_MAX);
-    if !fits {
-        return Err(Error::invalid("SSH 개인 키 파일이 아닙니다"));
-    }
-    let body = fs::read(from)?;
     let fresh = staged(dir, id)?;
-    write_file_atomic(&fresh, &body, FILE_MODE)?;
+    write_file_atomic(&fresh, format!("{body}\n").as_bytes(), FILE_MODE)?;
     let public = public_of(&fresh).inspect_err(|_| {
         let _ = fs::remove_file(&fresh);
     })?;

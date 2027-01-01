@@ -13,7 +13,7 @@ mod tests;
 pub use error::Error;
 pub use inject::inject;
 pub use keys::ssh_args;
-pub use model::{Account, Book, COLORS, Draft};
+pub use model::{Access, Account, Book, COLORS, Draft};
 pub use place::repository_dir;
 pub use secret::SecretKind;
 pub use store::{Resolution, SOURCE_DEFAULT, SOURCE_FOLDER, SOURCE_TAB, Store};

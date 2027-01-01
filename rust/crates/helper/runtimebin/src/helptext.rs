@@ -74,7 +74,7 @@ pub(crate) const OTTERCTL_GIT_ACCOUNT_HELP: &str = r#"otterctl git-account — �
   하나라도 있으면 otterminal 안의 git 과 gh 는 등록한 계정만 쓰고 ~/.ssh 를 읽지 않는다.
 
   otterctl git-account list [--json]              등록한 계정 (* 는 기본 계정)
-  otterctl git-account add --name <이름> --email <이메일> [--username <ID>] [--hosts a,b] [--label <별칭>]
+  otterctl git-account add --name <이름> --email <이메일> [--username <ID>] [--hosts a,b] [--label <별칭>] [--key <비밀키 파일>]
                                                처음 등록한 계정이 기본 계정이 된다. 호스트의 기본은 github.com 이다
   otterctl git-account edit <계정> [--name …] [--email …] [--username …] [--hosts …] [--label …]
   otterctl git-account remove <계정> --yes        비밀번호, SSH 키, 폴더와 탭의 연결도 함께 지운다
@@ -82,7 +82,7 @@ pub(crate) const OTTERCTL_GIT_ACCOUNT_HELP: &str = r#"otterctl git-account — �
   otterctl git-account password <계정> [--gh] [--clear]
                                                비밀번호(access token)를 표준 입력으로 받는다. --gh 는 gh 만 쓰는 토큰이다
   otterctl git-account key <계정> [--make | --import <파일> | --remove]
-                                               SSH 키를 만들거나 가져오고 공개 키를 보인다
+                                               SSH 키를 만들거나 비밀키 파일을 넣고 공개 키를 보인다
   otterctl git-account pin [--tab <toolId>] <계정>|--clear
                                                탭에 계정을 지정하거나 푼다 (기본은 이 탭)
   otterctl git-account map <계정> [경로]          폴더(기본은 현재 폴더)와 그 아래에서 이 계정을 쓴다
