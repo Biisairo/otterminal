@@ -30,14 +30,14 @@ test('TC-LZ92-1: 부팅은 settings 묶음 없이 설정 값을 얹고, 설정�
 
     await page.click('#settings-btn');
     await expect(page.locator('#area #modal')).toBeVisible();
-    expect(seen.filter((n) => n.startsWith('settings.'))).toEqual(['settings.js']);
+    expect(seen.filter((n) => n.startsWith('settings.')).sort()).toEqual(['settings.css', 'settings.js']);
     await page.locator('#modal .mtab[data-tab="display"]').click();
     await expect(page.locator('#ds-tabw')).toHaveValue('180');
     // 닫고 다시 열어도 다시 싣지 않는다.
     await closeSettings(page);
     await page.click('#settings-btn');
     await expect(page.locator('#area #modal')).toBeVisible();
-    expect(seen.filter((n) => n.startsWith('settings.'))).toEqual(['settings.js']);
+    expect(seen.filter((n) => n.startsWith('settings.')).sort()).toEqual(['settings.css', 'settings.js']);
   } finally {
     await request.put('/api/settings', { data: saved });
   }

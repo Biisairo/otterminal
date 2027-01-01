@@ -188,7 +188,11 @@ async fn an_account_is_registered_together_with_its_key() {
 async fn folders_and_tabs_resolve_and_dead_tabs_go() {
     let d = desk();
     let none = d
-        .ok("GET", &format!("/resolve?cwd={}", qe("/")), Value::Null)
+        .ok(
+            "GET",
+            &format!("/resolve?cwd={}", qe(&d.data.path().to_string_lossy())),
+            Value::Null,
+        )
         .await;
     assert_eq!(none["source"], "none");
     let (a, b) = (d.add("home").await, d.add("work").await);

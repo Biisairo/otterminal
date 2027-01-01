@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-use otter_shared_platform::{Secrets, SecretsError};
+use otter_shared_platform::{Secrets, SecretsError, normalize_folder};
 
 use crate::{
     Access, Draft, Error, SOURCE_DEFAULT, SOURCE_FOLDER, SOURCE_TAB, SecretKind, Store, inject,
@@ -101,7 +101,8 @@ impl Bench {
         self.store.add(draft(name)).unwrap().id
     }
     fn dir(&self, rel: &str) -> PathBuf {
-        let p = fs::canonicalize(self.tmp.path()).unwrap().join(rel);
+        let root = normalize_folder(&self.tmp.path().to_string_lossy(), false).unwrap();
+        let p = Path::new(&root).join(rel);
         fs::create_dir_all(&p).unwrap();
         p
     }
