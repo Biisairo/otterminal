@@ -34,7 +34,7 @@ function rig(first, { maps = {}, posts = {} } = {}) {
   };
   const store = new Map();
   const ctx = load([...BASE, ...PANELS, 'core/helpers.js', 'core/path.js', ...AGENTS, 'core/claude-accounts-controller.js',
-    'core/claude-maps.js', 'core/agent-accounts-controller.js', 'core/claude-accounts-view.js', 'core/claude-accounts-acts.js',
+    'core/claude-maps.js', 'core/agent-accounts-controller.js', 'core/git-accounts-controller.js', 'core/claude-accounts-view.js', 'core/claude-accounts-acts.js',
     'core/agent-accounts.js'], {
     expose: ['ClaudeAccountsController', 'AgentAccountsController', 'AgentAccountDesk', 'claudeAcctAlertText'],
     globals: {

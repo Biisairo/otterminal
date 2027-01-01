@@ -166,6 +166,22 @@ async fn agent_accounts_are_pushed_when_they_change() {
     assert_eq!(v["data"]["pi"]["accounts"][0]["alias"], "work", "{v}");
 }
 
+#[tokio::test]
+async fn git_accounts_are_pushed_when_they_change() {
+    let e = env().await;
+    let mut c = dial(e.port).await;
+    let before = sub_full(&mut c, "git.accounts").await;
+    assert_eq!(before["accounts"], json!([]));
+    let head = [("Content-Type", "application/json")];
+    let body = r#"{"label":"work","email":"w@x"}"#;
+    let r = call(&e.srv, "POST", "/api/git-accounts/add", &head, body, LOCAL).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let v = next_of(&mut c, "git.accounts", WAIT)
+        .await
+        .expect("full 이 없다");
+    assert_eq!(v["data"]["accounts"][0]["label"], "work", "{v}");
+}
+
 /// TC-CH2B-2: 워크스페이스 저장은 rev 가 오른 full 을 낸다.
 #[tokio::test]
 async fn workspace_put_publishes_new_rev() {

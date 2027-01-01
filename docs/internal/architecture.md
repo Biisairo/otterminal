@@ -155,6 +155,7 @@ rust/                    # Cargo 워크스페이스 — crate 하나가 디렉�
       activity/          #   ①②③ — 에이전트 활동 상태의 어휘 다섯 (JS 짝은 constants.js, FR-OPT-10-1)
       otterlog/             #   ①②③④ — 로그가 지나는 한 자리 (수준·요청 ID)
       testpath/          #   테스트 전용 — OS 마다 다른 경로 전제를 분기 없이 다룬다 (+ 셸 고정 PinShell, M8 D-A-21)
+      gitaccount/        #   ③   — git 계정 저장소·지정 해석·관리 설정과 환경 변수 주입 (toolhub·git/core·httpapi·runtimebin 이 공유)
       gittest/           #   테스트 전용 — git 저장소 픽스처 한 벌 (M8 D-A-20). 제품 코드는 import 하지 않는다
     gocompat/            # 축 밖 — Go 기준선의 출력 규칙 (JSON·시간·인용·OS 오류 문구). 어느 축이든 쓴다
     web/                 # 축 밖 — web/ 자산을 바이너리에 싣는다 (otter-web-assets)

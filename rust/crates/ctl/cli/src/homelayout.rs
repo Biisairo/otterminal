@@ -134,6 +134,10 @@ pub fn home_layout() -> Vec<HomeEntry> {
             otterenv::AGENT_ACCOUNTS_DIR,
             "다른 에이전트의 여러 계정 (계정 목록·로그인 파일·폴더와 탭 지정)",
         ),
+        kept_dir(
+            otterenv::GIT_ACCOUNTS_DIR,
+            "git 계정 (계정 목록·SSH 키·관리하는 git 설정·폴더와 탭 지정)",
+        ),
         kept_dir(otterenv::NOTES_DIR, "메모장"),
         // ── 다시 만들어지는 것 ──
         regen(

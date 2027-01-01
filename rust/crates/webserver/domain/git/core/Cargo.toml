@@ -11,6 +11,8 @@ workspace = true
 
 [dependencies]
 otter-gocompat = { path = "../../../../gocompat" }
+otter-shared-gitaccount = { path = "../../../../shared/gitaccount" }
+otter-shared-otterenv = { path = "../../../../shared/otterenv" }
 otter-shared-platform = { path = "../../../../shared/platform" }
 rand = { workspace = true }
 regex = { workspace = true }

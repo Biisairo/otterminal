@@ -22,6 +22,7 @@ mod fsenv;
 mod fsops;
 mod full_topics;
 mod gate;
+mod git_accounts;
 mod git_topics;
 mod gitwire;
 mod golden;

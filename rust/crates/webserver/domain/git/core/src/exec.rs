@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::future::Future;
 use std::io::Read;
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -426,6 +427,11 @@ pub(crate) fn command_in<S: AsRef<str>>(
     let bin = look_git(path_env).map_err(|m| Error::new(Kind::GitMissing, m))?;
     let mut cmd = std::process::Command::new(&bin);
     cmd.args(launch_args(args)).current_dir(dir);
+    for kv in account_env() {
+        if let Some((k, v)) = kv.split_once('=') {
+            cmd.env(k, v);
+        }
+    }
     for (k, v) in ENV_OVERRIDES {
         cmd.env(k, v);
     }
@@ -492,6 +498,20 @@ pub const ENV_OVERRIDES: [(&str, &str); 10] = [
     ("GIT_SEQUENCE_EDITOR", "true"),
     ("LC_ALL", "C"),
 ];
+
+fn account_env() -> Vec<String> {
+    let set = std::env::vars_os()
+        .map(|(k, v)| format!("{}={}", k.to_string_lossy(), v.to_string_lossy()))
+        .filter(|kv| kv.starts_with("GIT_CONFIG_"))
+        .collect();
+    let home = std::env::var_os(otter_shared_otterenv::ENV_HOME).unwrap_or_default();
+    account_env_in(set, Path::new(&home))
+}
+
+pub(crate) fn account_env_in(mut set: Vec<String>, home: &Path) -> Vec<String> {
+    otter_shared_gitaccount::inject(&mut set, home, "");
+    set
+}
 
 /// Go `Env()`: 프로세스 환경 뒤에 ENV_OVERRIDES 를 붙인 `KEY=VALUE` 목록.
 pub fn env() -> Vec<String> {

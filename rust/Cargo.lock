@@ -3580,6 +3580,7 @@ dependencies = [
  "otter-shared-apipath",
  "otter-shared-chatimage",
  "otter-shared-chatwire",
+ "otter-shared-gitaccount",
  "otter-shared-otterenv",
  "otter-shared-platform",
  "otter-shared-runwait",
@@ -3816,6 +3817,20 @@ dependencies = [
  "futures-util",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "otter-shared-gitaccount"
+version = "2.2.0"
+dependencies = [
+ "otter-gocompat",
+ "otter-shared-gittest",
+ "otter-shared-otterenv",
+ "otter-shared-platform",
+ "otter-shared-uuid",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -4083,6 +4098,7 @@ dependencies = [
  "otter-gocompat",
  "otter-shared-activity",
  "otter-shared-cadence",
+ "otter-shared-gitaccount",
  "otter-shared-linestore",
  "otter-shared-otterenv",
  "otter-shared-otterlog",
@@ -4283,6 +4299,8 @@ name = "otter-webserver-domain-git-core"
 version = "2.2.0"
 dependencies = [
  "otter-gocompat",
+ "otter-shared-gitaccount",
+ "otter-shared-otterenv",
  "otter-shared-platform",
  "otter-shared-testpath",
  "rand 0.10.4",
@@ -4559,6 +4577,7 @@ dependencies = [
  "otter-shared-edgenode",
  "otter-shared-edgerelay",
  "otter-shared-editorlimit",
+ "otter-shared-gitaccount",
  "otter-shared-gittest",
  "otter-shared-httpreq",
  "otter-shared-httpresp",

@@ -96,7 +96,7 @@ fn silent_on_healthy_helpers() {
     write_exe(&bin.join(format!("{}{}", otterenv::DAEMON_EXE_NAME, suffix())));
     let shims = otterenv::agent_shims_dir_in(&bin);
     std::fs::create_dir_all(&shims).unwrap();
-    for n in otter_shared_agentadapter::shim_commands() {
+    for n in otter_shared_runtime::shim_names() {
         write_exe(&shims.join(format!("{n}{}", suffix())));
     }
     let (code, out, _) = run(d.path(), &srv.port);
@@ -122,7 +122,7 @@ fn missing_daemon_exe_is_reported() {
     }
     let shims = otterenv::agent_shims_dir_in(&bin);
     std::fs::create_dir_all(&shims).unwrap();
-    for n in otter_shared_agentadapter::shim_commands() {
+    for n in otter_shared_runtime::shim_names() {
         write_exe(&shims.join(format!("{n}{}", suffix())));
     }
     let (code, out, _) = run(d.path(), &srv.port);

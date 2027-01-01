@@ -68,6 +68,35 @@ pub(crate) const OTTERCTL_ACCOUNT_HELP: &str = r#"otterctl account — Claude·C
   otterminal 밖에서 띄운 Codex 는 옛 계정을 계속 쓰므로 다시 띄운다.
 "#;
 
+pub(crate) const OTTERCTL_GIT_ACCOUNT_HELP: &str = r#"otterctl git-account — 폴더와 탭마다 쓸 git·gh 계정
+
+  <계정> 은 id, 계정 이름, 이메일 중 하나다. 계정 이름은 화면과 커밋에 함께 쓰고,
+  --name 을 주면 커밋에는 그 이름을 쓴다. 등록한 계정이 없으면 컴퓨터의 기본 설정을 쓴다.
+  하나라도 있으면 otterminal 안의 git 과 gh 는 등록한 계정만 쓰고 ~/.ssh 를 읽지 않는다.
+
+  otterctl git-account list [--json]              등록한 계정 (* 는 기본 계정)
+  otterctl git-account add --label <계정 이름> --email <이메일> [--key <비밀키 파일>]
+                       [--name <커밋 작성자 이름>] [--username <ID>] [--hosts a,b]
+                                               처음 등록한 계정이 기본 계정이 된다. 호스트의 기본은 github.com 이다
+  otterctl git-account edit <계정> [--label …] [--email …] [--name …] [--username …] [--hosts …]
+  otterctl git-account remove <계정> --yes        비밀번호, SSH 키, 폴더와 탭의 연결도 함께 지운다
+  otterctl git-account default <계정>             기본 계정을 바꾼다
+  otterctl git-account default-host <주소>        새 계정에 쓸 기본 Git 서버 주소를 바꾼다 (처음은 github.com)
+  otterctl git-account password <계정> [--gh] [--clear]
+                                               비밀번호(access token)를 표준 입력으로 받는다. --gh 는 gh 만 쓰는 토큰이다
+  otterctl git-account key <계정> [--make | --import <파일> | --remove]
+                                               SSH 키를 만들거나 비밀키 파일을 넣고 공개 키를 보인다
+  otterctl git-account pin [--tab <toolId>] <계정>|--clear
+                                               탭에 계정을 지정하거나 푼다 (기본은 이 탭)
+  otterctl git-account map <계정> [경로]          폴더(기본은 현재 폴더)와 그 아래에서 이 계정을 쓴다
+  otterctl git-account unmap [경로]               폴더 연결을 푼다
+  otterctl git-account maps                       폴더 연결과 탭 지정 목록
+  otterctl git-account which                      지금 폴더에서 쓰일 계정과 그 까닭
+
+  탭 지정, 가장 가까운 폴더, 기본 계정의 차례로 고른다. worktree 는 원래 저장소의 위치를 따른다.
+  바꾸면 다음 git·gh 명령부터 적용된다.
+"#;
+
 /// `otterctlAgentContextHelp` (otterctl_agentcontext.go)
 pub(crate) const OTTERCTL_AGENT_CONTEXT_HELP: &str = r#"otterctl agent-context [<agent>]
   otterminal 세션에 상시 주입되는 컨텍스트를 에이전트의 세션 시작 훅 형식(JSON)으로
@@ -206,12 +235,14 @@ pub(crate) const OTTERCTL_HELP: &str = r#"otterctl — otterminal 워크스페�
   otterctl list-workspace [--json]         # 열린 도구 목록 (uuid 포함, ▶=사용자가 보고 있는 탭)
   otterctl who-am-i [--json]           # 현재 쉘이 속한 탭의 식별 정보
   otterctl account <list|add|switch|usage|…>   # Claude·Codex·pi 계정 (상세: otterctl account --help)
+  otterctl git-account <list|add|map|which|…>  # git·gh 계정 (상세: otterctl git-account --help)
   otterctl notify [label]              # 현재 도구에 주의 알림 (에이전트 hook 에서 호출)
   otterctl activity <agent>            # 현재 도구의 작업 상태 보고 (stdin hook JSON 파싱)
   otterctl agent-context               # 세션 상시 주입 컨텍스트 (에이전트 hook 에서 호출)
   otterctl ctx-hook <agent>            # 맥락 기준 migration 제안 (에이전트 hook 에서 호출)
   otterctl statusline                  # Claude Code 의 statusLine 프록시 (Claude Code 가 부른다)
   otterctl chat-mcp                    # 노드 망 채팅·Todo MCP 서버 (에이전트 shim 과 확장이 주입)
+  otterctl git-ssh / git-credential    # git 이 접속할 때 부르는 도우미 (git 계정의 키와 비밀번호)
   otterctl chat-wait                   # 예전 깨움 훅 (아무 일도 하지 않는다)
   otterctl prompt-link                 # 받은 글을 프롬프트로 넘기는 연결 (주입한 mod 나 확장이 띄움)
   otterctl send <action> [json-args]   # raw 전송

@@ -1062,6 +1062,7 @@ I18N.register('ko', {
   'html.mtab_claude_title': 'Claude 계정',
   'html.mtab_codex_title': 'Codex 계정',
   'html.mtab_pi_title': 'pi 로그인',
+  'html.mtab_git_title': 'Git 계정',
   'html.mtab_sandbox_title': '샌드박스 프로필 설정',
   'html.mtab_backup_title': '백업·복원 설정',
   'html.tc_reset_title': '테마의 바탕으로 되돌리기',

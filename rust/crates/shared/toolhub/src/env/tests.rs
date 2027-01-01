@@ -240,6 +240,26 @@ fn environ_with_replaces_overlaid_keys_once() {
 }
 
 #[test]
+fn tool_env_points_git_at_the_managed_settings() {
+    let o = ov(&[(otterenv::ENV_HOME, "/inst")]);
+    let g = |k: &str| overlay_getenv(&o, k);
+    let env = tool_env(&g, "T1", "/bin/sh", "/inst/bin", &[], &[], &o);
+    let hits = |tail: &str| {
+        env.iter()
+            .filter(|kv| kv.starts_with("GIT_CONFIG_VALUE_") && kv.ends_with(tail))
+            .count()
+    };
+    assert_eq!(hits("/inst/git-accounts/config"), 1);
+    assert_eq!(hits("/inst/git-accounts/tabs/T1"), 1);
+    assert_eq!(
+        env.iter()
+            .filter(|kv| kv.starts_with("GIT_CONFIG_COUNT="))
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn tool_env_with_home_overlay_sets_bin_and_home() {
     let o = ov(&[(otterenv::ENV_HOME, "/inst")]);
     let g = |k: &str| overlay_getenv(&o, k);

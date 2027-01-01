@@ -1,5 +1,9 @@
 I18N.register('ko', {
   'cacct.title': 'Claude 계정',
+  'gacct.title': 'Git 계정',
+  'gacct.menu': 'Git 계정…',
+  'gacct.unlink': 'Git 계정 연결 해제',
+  'gacct.map_note': '다음 git·gh 명령부터 적용됩니다',
   'aacct.title_codex': 'Codex 계정',
   'aacct.title_pi': 'pi 로그인',
   'aacct.menu_codex': 'Codex 계정…',

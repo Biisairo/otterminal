@@ -215,6 +215,15 @@ const STATE_REGISTRY=[
     change:'agentAccts.changed',
     revalidateOn:['softreload'],
   },
+  {
+    id:'git.accounts',
+    restore:'agentAccts.git.restore',
+    merge:'latest',
+    flight:'gitAccounts',
+    topic:'git.accounts',
+    change:'agentAccts.git.changed',
+    revalidateOn:['softreload'],
+  },
   /** CLAUDE_ACCOUNTS_SRS FR-CAC-100a — 계정 알림은 상태가 아니라 사건이다. */
   {id:'claude.alert', topic:'alert', event:'claude._onClaudeAccountAlert'},
   /** CHANNEL_PROTOCOL C2b (OQ-C1) — 텔레그램 짝맞춤이 끝나면 열린 설정 화면이 따라간다. */

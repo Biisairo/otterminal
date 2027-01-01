@@ -3,6 +3,7 @@ class AgentAccountsController extends Controller {
     super(app);
     this.body={};
     this.desks=[];
+    this.git=new GitAccountsController(app);
   }
 
   restore(src){
@@ -32,9 +33,9 @@ class AgentAccountsController extends Controller {
 
   onCwd(){ for(const d of this.desks) d.maps.claudeOnCwd() }
 
-  tabItems(tab,at){ return this.desks.flatMap(d=>d.tabItem(tab,at)) }
+  tabItems(tab,at){ return [...this.desks.flatMap(d=>d.tabItem(tab,at)),...this.git.tabItems(tab,at)] }
 
-  folderItems(root,path,at){ return this.desks.flatMap(d=>d.folderItem(root,path,at)) }
+  folderItems(root,path,at){ return [...this.desks.flatMap(d=>d.folderItem(root,path,at)),...this.git.folderItems(root,path,at)] }
 
   foots(){ return this.desks.flatMap(d=>d.foot()) }
 }

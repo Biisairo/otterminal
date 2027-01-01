@@ -5,8 +5,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use otter_gocompat::filepath;
 use otter_gocompat::json::{self, is_empty};
+use otter_shared_platform::under_folder;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Sentinel};
@@ -24,7 +24,7 @@ pub const SOURCE_FOLDER: &str = "folder";
 pub const SOURCE_NONE: &str = "none";
 
 /// Windows 는 경로의 대소문자를 가리지 않는다.
-pub(crate) const FOLD_CASE: bool = cfg!(windows);
+pub(crate) const FOLD_CASE: bool = otter_shared_platform::FOLD_FOLDER_CASE;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename = "claudeacct.Mapping")]
@@ -54,58 +54,11 @@ pub struct Resolution {
     pub path: String,
 }
 
-/// Go `filepath.EvalSymlinks`: 없는 경로는 오류다.
-fn eval_symlinks(p: &str) -> Option<String> {
-    let r = fs::canonicalize(p).ok()?;
-    let s = r.to_string_lossy().into_owned();
-    #[cfg(windows)]
-    let s = match s.strip_prefix(r"\\?\UNC\") {
-        Some(rest) => format!(r"\\{rest}"),
-        None => s.strip_prefix(r"\\?\").map(str::to_owned).unwrap_or(s),
-    };
-    Some(s)
-}
-
 /// 폴더 경로를 비교할 수 있는 꼴로 만든다. 절대 경로만 받는다. 있는 데까지 심볼릭 링크를 풀고
 /// 나머지를 잇는다. fold 면 소문자로 바꾼다.
 pub fn normalize_folder(p: &str, fold: bool) -> Result<String, Error> {
-    if p.is_empty() || !filepath::is_abs(p) {
-        return Err(Error::with_detail(
-            Sentinel::Invalid,
-            "절대 경로가 필요합니다",
-        ));
-    }
-    let mut p = filepath::clean(p);
-    let mut rest = String::new();
-    let mut cur = p.clone();
-    loop {
-        if let Some(r) = eval_symlinks(&cur) {
-            p = filepath::join(&[r, rest]);
-            break;
-        }
-        let parent = filepath::dir(&cur);
-        if parent == cur {
-            break;
-        }
-        rest = filepath::join(&[filepath::base(&cur), rest]);
-        cur = parent;
-    }
-    if fold {
-        p = p.to_lowercase();
-    }
-    Ok(p)
-}
-
-fn under_folder(p: &str, folder: &str) -> bool {
-    if p == folder {
-        return true;
-    }
-    let sep = std::path::MAIN_SEPARATOR;
-    let mut prefix = folder.to_owned();
-    if !prefix.ends_with(sep) {
-        prefix.push(sep);
-    }
-    p.starts_with(&prefix)
+    otter_shared_platform::normalize_folder(p, fold)
+        .ok_or_else(|| Error::with_detail(Sentinel::Invalid, "절대 경로가 필요합니다"))
 }
 
 impl Service {

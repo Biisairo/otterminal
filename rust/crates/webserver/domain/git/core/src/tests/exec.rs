@@ -409,6 +409,30 @@ fn command_adds_launch_args_and_env() {
     assert_eq!(launch_args(&["a"]), ["-c", "log.showSignature=false", "a"]);
 }
 
+#[test]
+fn git_of_the_server_reads_the_shared_account_settings_only() {
+    let inherited = [
+        "GIT_CONFIG_COUNT=2",
+        "GIT_CONFIG_KEY_0=include.path",
+        "GIT_CONFIG_VALUE_0=/inst/git-accounts/config",
+        "GIT_CONFIG_KEY_1=include.path",
+        "GIT_CONFIG_VALUE_1=/inst/git-accounts/tabs/t1",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    for set in [Vec::new(), inherited] {
+        let got = crate::exec::account_env_in(set, Path::new("/inst"));
+        assert_eq!(
+            got,
+            [
+                "GIT_CONFIG_COUNT=1",
+                "GIT_CONFIG_KEY_0=include.path",
+                "GIT_CONFIG_VALUE_0=/inst/git-accounts/config",
+            ]
+        );
+    }
+}
+
 #[cfg(unix)]
 fn fake_git(dir: &str, script: &str) -> String {
     use std::os::unix::fs::PermissionsExt;

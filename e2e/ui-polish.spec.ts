@@ -173,7 +173,7 @@ test('TC-UIP-11: 설정 탭은 세로 목록이고 검색으로 거른다', asyn
   await search.fill('');
   await expect(page.locator('#modal .sts-head:visible')).toHaveCount(0);
   await expect(groups.filter({ visible: true })).toHaveCount(6);
-  await expect(page.locator('#modal .mtab:not([data-tab="codex"]):not([data-tab="pi"]):visible')).toHaveCount(17);
+  await expect(page.locator('#modal .mtab:not([data-tab="codex"]):not([data-tab="pi"]):visible')).toHaveCount(18);
 });
 
 // SETTINGS_TAB_ORDER_SRS FR-STO-1·2·5.
@@ -182,7 +182,7 @@ test('TC-STO-1: 탭은 묶음 순서이고, 처음 열면 Profile 이 읽혀 있
   await page.locator('#settings-btn').click();
   const order = await page.locator('#modal .mtab').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.tab));
   expect(order).toEqual(['profile', 'display', 'theme', 'statusbar', 'presets', 'terminal', 'code', 'shortcuts',
-    'notify', 'telegram', 'polling', 'server', 'access', 'edges', 'claude', 'codex', 'pi', 'sandbox', 'backup']);
+    'notify', 'telegram', 'polling', 'server', 'access', 'edges', 'claude', 'codex', 'pi', 'git', 'sandbox', 'backup']);
   await expect(page.locator('#modal .mtab.active')).toHaveAttribute('data-tab', 'profile');
   await expect(page.locator('#panel-profile')).toBeVisible();
   await expect(page.locator('#pf-name')).not.toHaveValue('');

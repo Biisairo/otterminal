@@ -124,6 +124,9 @@
 | `file_read_only` | 저장하려는 파일이 읽기 전용입니다. | 그래도 덮어쓰려면 `overwriteReadOnly: true` 로 다시 보내세요. 권한은 그대로 남습니다. |
 | `filesystem_root_protected` | 파일시스템 루트는 대상이 될 수 없습니다. | 그 아래의 폴더를 고르세요. |
 | `forbidden` | 요청이 게이트에서 막혔습니다 — 허용되지 않은 기기이거나 허용되지 않은 출처입니다. | Settings ▸ Access 의 허용 목록에 이 기기가 있는지 보세요. 다른 사이트에서 부른 요청이라면 그것은 의도된 거절입니다. |
+| `git_account_invalid` | git 계정에 쓸 수 없는 값입니다 — 이름이나 이메일이 비었거나, 호스트의 모양이 다르거나, SSH 개인 키가 아니거나 암호가 걸렸거나, 경로가 절대 경로가 아닙니다. | 안내에 나온 값을 고쳐 다시 시도하세요. |
+| `git_account_not_found` | 그 git 계정이 없습니다. 다른 화면에서 지웠을 수 있습니다. | 목록을 다시 받아 지금 있는 계정을 고르세요. |
+| `git_accounts_unavailable` | 이 서버에는 git 계정 기능이 서지 않았습니다 — 데이터 폴더 없이 떴습니다. | otterminal 을 데이터 폴더($OTTERMINAL_HOME)와 함께 다시 띄우세요. |
 | `git_canceled` | git 명령이 취소됐습니다. | 다시 시도하세요. |
 | `git_failed` | git 이 실패로 끝났습니다. | 본문의 message 에 git 의 마지막 출력이 있습니다. Git ▸ 콘솔 탭에서 전문을 보세요. |
 | `git_missing` | git 실행 파일을 찾지 못했습니다. | git 을 설치하고 PATH 에 있는지 확인하세요. |
@@ -233,4 +236,4 @@
 | `workspace_unavailable` | 워크스페이스 계층이 아직 서지 않았습니다. | 잠시 뒤 다시 시도하세요. |
 | `worktree_exists` | 그 자리에 이미 worktree 가 있습니다. | 다른 경로를 고르거나 기존 것을 여세요. |
 
-총 **200개**.
+총 **203개**.

@@ -9,8 +9,8 @@ import { pageScripts, readBundles } from '../bundles-def.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const defs = readBundles(ROOT);
 const boot = pageScripts(readFileSync(join(ROOT, 'web', 'index.html'), 'utf8'), defs);
-const CACCT = ['js/core/claude-accounts-view.js', 'js/core/claude-accounts-acts.js', 'js/core/agent-accounts.js'];
-const STAY = ['js/core/claude-accounts-controller.js', 'js/core/claude-maps.js', 'js/core/agent-accounts-controller.js'];
+const CACCT = ['js/core/claude-accounts-view.js', 'js/core/claude-accounts-acts.js', 'js/core/agent-accounts.js', 'js/core/git-accounts.js'];
+const STAY = ['js/core/claude-accounts-controller.js', 'js/core/claude-maps.js', 'js/core/agent-accounts-controller.js', 'js/core/git-accounts-controller.js'];
 
 test('[cacct] 는 Claude 계정 화면의 본체이고 부팅이 싣지 않는다', () => {
   assert.deepEqual(defs.get('cacct')?.js, CACCT);

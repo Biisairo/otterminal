@@ -493,7 +493,13 @@ jobs:
             mv full.md notes.md
           fi
 
+          pre=()
+          if [[ "$VERSION" == *-* ]]; then
+            pre=(--prerelease)
+          fi
+
           gh release create "$VERSION" dist/* \
+            ${pre[@]+"${pre[@]}"} \
             --repo "${{ github.repository }}" \
             --title "$VERSION" \
             --notes-file notes.md

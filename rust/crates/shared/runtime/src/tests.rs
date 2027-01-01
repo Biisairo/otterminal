@@ -138,7 +138,7 @@ fn install_helper_symlinks_and_shims() {
     assert_eq!(
         fs::read_to_string(otter_shared_otterenv::agent_shims_dir_in(&bin).join(HELPER_MANIFEST))
             .unwrap(),
-        "claude\ncodex\nomp\npi\n"
+        "claude\ncodex\ngh\nomp\npi\n"
     );
     install_with(&bin, &exe).unwrap();
     assert!(inspect_helpers(&bin).problems.is_empty());
@@ -374,7 +374,7 @@ fn inspect_finds_dangling_and_missing() {
     fs::write(daemon_exe(bin), "x").unwrap();
     let shims = otter_shared_otterenv::agent_shims_dir_in(bin);
     fs::create_dir_all(&shims).unwrap();
-    for n in agentadapter::shim_commands() {
+    for n in crate::shim_names() {
         fs::write(shims.join(n), "x").unwrap();
     }
     let st = inspect_helpers(bin);
@@ -393,6 +393,11 @@ fn inspect_finds_dangling_and_missing() {
 }
 
 #[test]
+fn gh_has_a_shim() {
+    assert!(crate::shim_names().contains(&"gh"));
+}
+
+#[test]
 fn inspect_fresh_and_partial() {
     let d = tmp();
     for bin in [d.path().join("bin"), d.path().to_path_buf()] {
@@ -404,7 +409,7 @@ fn inspect_fresh_and_partial() {
     assert!(st.installed);
     assert_eq!(
         st.problems.len(),
-        names.len() - 1 + agentadapter::shim_commands().len() + 1
+        names.len() - 1 + crate::shim_names().len() + 1
     );
 }
 

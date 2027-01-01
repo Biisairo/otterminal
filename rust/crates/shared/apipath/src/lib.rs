@@ -63,6 +63,16 @@ pub const AGENT_ACCOUNTS_HISTORY: &str = "/api/agent-accounts/history";
 pub const AGENT_ACCOUNTS_AUTOSWITCH: &str = "/api/agent-accounts/autoswitch";
 pub const AGENT_ACCOUNTS_MAPPINGS: &str = "/api/agent-accounts/mappings";
 pub const AGENT_ACCOUNTS_LAUNCH: &str = "/api/agent-accounts/launch";
+pub const GIT_ACCOUNTS: &str = "/api/git-accounts";
+pub const GIT_ACCOUNTS_ADD: &str = "/api/git-accounts/add";
+pub const GIT_ACCOUNTS_ITEM: &str = "/api/git-accounts/item";
+pub const GIT_ACCOUNTS_REMOVE: &str = "/api/git-accounts/remove";
+pub const GIT_ACCOUNTS_DEFAULT: &str = "/api/git-accounts/default";
+pub const GIT_ACCOUNTS_DEFAULT_HOST: &str = "/api/git-accounts/default-host";
+pub const GIT_ACCOUNTS_SECRET: &str = "/api/git-accounts/secret";
+pub const GIT_ACCOUNTS_KEY: &str = "/api/git-accounts/key";
+pub const GIT_ACCOUNTS_MAPPINGS: &str = "/api/git-accounts/mappings";
+pub const GIT_ACCOUNTS_RESOLVE: &str = "/api/git-accounts/resolve";
 
 // 간선.
 pub const EDGES: &str = "/api/edges";
@@ -129,6 +139,16 @@ pub const ALL: &[(&str, &str)] = &[
     ("AGENT_ACCOUNTS_AUTOSWITCH", AGENT_ACCOUNTS_AUTOSWITCH),
     ("AGENT_ACCOUNTS_MAPPINGS", AGENT_ACCOUNTS_MAPPINGS),
     ("AGENT_ACCOUNTS_LAUNCH", AGENT_ACCOUNTS_LAUNCH),
+    ("GIT_ACCOUNTS", GIT_ACCOUNTS),
+    ("GIT_ACCOUNTS_ADD", GIT_ACCOUNTS_ADD),
+    ("GIT_ACCOUNTS_ITEM", GIT_ACCOUNTS_ITEM),
+    ("GIT_ACCOUNTS_REMOVE", GIT_ACCOUNTS_REMOVE),
+    ("GIT_ACCOUNTS_DEFAULT", GIT_ACCOUNTS_DEFAULT),
+    ("GIT_ACCOUNTS_DEFAULT_HOST", GIT_ACCOUNTS_DEFAULT_HOST),
+    ("GIT_ACCOUNTS_SECRET", GIT_ACCOUNTS_SECRET),
+    ("GIT_ACCOUNTS_KEY", GIT_ACCOUNTS_KEY),
+    ("GIT_ACCOUNTS_MAPPINGS", GIT_ACCOUNTS_MAPPINGS),
+    ("GIT_ACCOUNTS_RESOLVE", GIT_ACCOUNTS_RESOLVE),
     ("EDGES", EDGES),
     ("EDGES_ADD", EDGES_ADD),
     ("EDGES_REMOVE", EDGES_REMOVE),
