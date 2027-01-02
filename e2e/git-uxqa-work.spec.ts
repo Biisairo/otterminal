@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'child_process';
-import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
 import { Page } from '@playwright/test';
@@ -292,10 +292,11 @@ test('UQF-87: 추적 중인 파일을 .gitignore 에 넣으면 남는 까닭과 
   put(repo, 'f.txt', 'x\n');
   put(repo, 'new.log', 'x\n');
   await open(page, repo);
+  const file = join(repo, '.gitignore');
   const ignore = async (p: string) => {
     await row(page, 'working', p).click({ button: 'right' });
     await page.locator('.git-menu').getByText('.gitignore 에 추가').click();
-    await expect.poll(() => readFileSync(join(repo, '.gitignore'), 'utf8'), { timeout: 10000 }).toContain('/' + p);
+    await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : ''), { timeout: 10000 }).toContain('/' + p);
   };
   await ignore('new.log');
   await expect(row(page, 'working', 'new.log')).toHaveCount(0, { timeout: 10000 });
