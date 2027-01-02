@@ -69,11 +69,12 @@ function global:__otterminalShimFront {
     $rest = @($env:PATH -split ';' | Where-Object { $_ -and ($_ -ne $root) -and -not $_.StartsWith("$root\", $under) })
     $exts = @("$env:PATHEXT" -split ';' | Where-Object { $_ })
     if (-not $exts) { $exts = @('.COM', '.EXE', '.BAT', '.CMD') }
-    $front = @(foreach ($shim in @(Get-ChildItem -LiteralPath (Join-Path $root 'by-command') -Directory -ErrorAction SilentlyContinue)) {
+    $shims = Join-Path $root 'by-command'
+    $front = @(foreach ($shim in @(Get-ChildItem -LiteralPath $shims -Directory -ErrorAction SilentlyContinue)) {
         :search foreach ($dir in $rest) {
             foreach ($ext in $exts) {
                 if ([System.IO.File]::Exists("$dir\$($shim.Name)$ext")) {
-                    $shim.FullName
+                    Join-Path $shims $shim.Name
                     break search
                 }
             }
