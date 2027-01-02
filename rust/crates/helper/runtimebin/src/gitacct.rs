@@ -13,7 +13,16 @@ const SSH: &str = "ssh";
 const GH: &str = "gh";
 const ACCOUNT_FLAG: &str = "--account";
 const SSH_VALUE_FLAGS: [&str; 5] = ["-o", "-p", "-l", "-i", "-F"];
-const GH_PLAIN: [&str; 2] = ["help", "version"];
+const GH_PLAIN: [&str; 6] = [
+    "help",
+    "version",
+    "alias",
+    "completion",
+    "config",
+    "licenses",
+];
+const GH_EXTENSION: [&str; 3] = ["extension", "extensions", "ext"];
+const GH_EXTENSION_PLAIN: [&str; 4] = ["list", "ls", "remove", "uninstall"];
 const GH_LOGIN: [&str; 5] = ["login", "logout", "switch", "refresh", "setup-git"];
 const GH_OWN_ENV: [&str; 5] = [
     "GH_TOKEN",
@@ -172,6 +181,7 @@ fn gh_runs_plain(env: &Env, args: &[String]) -> bool {
     args.is_empty()
         || GH_PLAIN.contains(&word(0))
         || (word(0) == "auth" && GH_LOGIN.contains(&word(1)))
+        || (GH_EXTENSION.contains(&word(0)) && GH_EXTENSION_PLAIN.contains(&word(1)))
         || args.iter().any(|a| a == "--help" || a == "--version")
         || GH_OWN_ENV.iter().any(|k| !env.get(k).is_empty())
 }
@@ -224,7 +234,10 @@ pub(crate) fn run_gh(ctx: &mut Ctx<'_>, args: &[String]) -> i32 {
                 Ok(None) => {
                     return refuse(
                         ctx,
-                        &format!("git 계정 '{}' 에 gh 가 쓸 토큰이 없습니다", account.label),
+                        &format!(
+                            "git 계정 '{}' 에 gh 가 쓸 토큰이 없습니다. 설정 ▸ Git ▸ 편집 ▸ 더 보기 에서 gh 토큰을 넣으세요",
+                            account.label
+                        ),
                     );
                 }
                 Err(e) => {

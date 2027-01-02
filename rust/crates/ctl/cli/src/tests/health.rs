@@ -98,6 +98,9 @@ fn silent_on_healthy_helpers() {
     std::fs::create_dir_all(&shims).unwrap();
     for n in otter_shared_runtime::shim_names() {
         write_exe(&shims.join(format!("{n}{}", suffix())));
+        let own = otterenv::agent_shim_dir_of(&bin, n);
+        std::fs::create_dir_all(&own).unwrap();
+        write_exe(&own.join(format!("{n}{}", suffix())));
     }
     let (code, out, _) = run(d.path(), &srv.port);
     assert_eq!(code, 0, "{out}");
@@ -124,6 +127,9 @@ fn missing_daemon_exe_is_reported() {
     std::fs::create_dir_all(&shims).unwrap();
     for n in otter_shared_runtime::shim_names() {
         write_exe(&shims.join(format!("{n}{}", suffix())));
+        let own = otterenv::agent_shim_dir_of(&bin, n);
+        std::fs::create_dir_all(&own).unwrap();
+        write_exe(&own.join(format!("{n}{}", suffix())));
     }
     let (code, out, _) = run(d.path(), &srv.port);
     assert_eq!(code, 1, "{out}");

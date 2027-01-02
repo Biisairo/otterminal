@@ -32,6 +32,10 @@ pub fn agent_shims_dir_in(bin_dir: &Path) -> PathBuf {
     bin_dir.join("agent-shims")
 }
 
+pub fn agent_shim_dir_of(bin_dir: &Path, cmd: &str) -> PathBuf {
+    agent_shims_dir_in(bin_dir).join("by-command").join(cmd)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -49,5 +53,9 @@ mod tests {
         let bin = Path::new("/h/bin");
         assert_eq!(agent_hooks_dir_in(bin), Path::new("/h/bin/agent-hooks"));
         assert_eq!(agent_shims_dir_in(bin), Path::new("/h/bin/agent-shims"));
+        assert_eq!(
+            agent_shim_dir_of(bin, "omp"),
+            Path::new("/h/bin/agent-shims/by-command/omp")
+        );
     }
 }

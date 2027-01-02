@@ -30,21 +30,33 @@ unset _otter_rc _otter_sourced_profile
 _rt_cwd_hook() { printf '\033]777;Cwd;%s\007' "$PWD"; }
 PROMPT_COMMAND="_rt_cwd_hook;_otter_status${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
-# otterminal: claude shim 폴더를 PATH 맨 앞에 둔다 (CLAUDE_ACCOUNTS_SRS FR-CAC-83, D-CAC-24).
+# otterminal: 진짜 명령이 PATH 에 있는 shim 의 폴더만 PATH 맨 앞에 둔다 (CLAUDE_ACCOUNTS_SRS FR-CAC-83,
+# D-CAC-24, AGENT_SHIM_FIX_SRS FR-ASH-11).
 # shim 이 훅 인자(--settings·--plugin-dir)와 탭·폴더의 Claude 계정을 넣고 진짜 claude 를 실행한다.
 # 셸 함수와 달리 사용자의 함수·alias 래핑에 덮이지 않는다. 사용자 rc 가 PATH 를 바꿀 수 있으므로
-# rc 뒤에 넣고, 프롬프트마다 맨 앞이 아니면 다시 옮긴다(중복 없이).
+# rc 뒤에 넣고, 프롬프트마다 다시 맞춘다(중복 없이).
 _otter_shim_front() {
   [ -n "${OTTERMINAL_HOME}" ] || return 0
-  local d="${OTTERMINAL_HOME}/bin/agent-shims"
-  local p=":${PATH}:"
-  case "$p" in ":$d:"*) return 0 ;; esac
-  while case "$p" in *":$d:"*) true ;; *) false ;; esac; do
-    p="${p%%":$d:"*}:${p#*":$d:"}"
+  local root="${OTTERMINAL_HOME}/bin/agent-shims"
+  local rest= front= left="${PATH}:" dir shim file
+  while [ -n "$left" ]; do
+    dir="${left%%:*}"
+    left="${left#*:}"
+    case "$dir" in "$root" | "$root"/*) ;; *) rest="$rest:$dir" ;; esac
   done
-  p="${p#:}"
-  p="${p%:}"
-  PATH="$d${p:+:$p}"
+  rest="${rest#:}"
+  for shim in "$root"/by-command/*; do
+    left="$rest:"
+    while [ -n "$left" ]; do
+      file="${left%%:*}/${shim##*/}"
+      left="${left#*:}"
+      if [ -f "$file" ] && [ -x "$file" ]; then
+        front="$front$shim:"
+        break
+      fi
+    done
+  done
+  [ "$PATH" = "$front$rest" ] || PATH="$front$rest"
 }
 _otter_shim_front
 PROMPT_COMMAND="_otter_shim_front${PROMPT_COMMAND:+;$PROMPT_COMMAND}"

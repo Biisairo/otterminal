@@ -343,3 +343,32 @@ fn gh_stops_without_a_token_but_leaves_its_own_login_alone() {
     d.env.set("PATH", "/nowhere");
     assert_eq!(d.run("gh", &["pr"], "").0, 127);
 }
+
+#[test]
+fn gh_runs_local_commands_without_a_token_and_says_where_to_put_one() {
+    let d = desk();
+    d.add("home", &[]);
+    for args in [
+        &["alias", "list"][..],
+        &["completion", "-s", "zsh"],
+        &["config", "get", "editor"],
+        &["licenses"],
+        &["extension", "list"],
+        &["extensions", "ls"],
+        &["ext", "remove", "x"],
+        &["ext", "uninstall", "x"],
+    ] {
+        assert!(d.gh_env(args).is_empty(), "{args:?}");
+    }
+    for args in [
+        &["extension", "install", "a/b"][..],
+        &["ext", "search"],
+        &["extension"],
+        &["api", "config"],
+    ] {
+        let (code, _, err) = d.run("gh", args, "");
+        assert_eq!(code, 1, "{args:?}");
+        assert!(err.contains("설정 ▸ Git ▸ 편집 ▸ 더 보기"), "{err}");
+        assert!(d.ran().is_none(), "{args:?}");
+    }
+}

@@ -168,9 +168,11 @@ fn the_last_user_file_does_not_take_the_history_or_the_shims() {
         ".zlogin",
         "export HISTFILE=/elsewhere\nexport PATH=/late:$PATH\n",
     );
+    home.put("bin/omp", "");
+    home.put("otter/bin/agent-shims/by-command/omp/omp", "");
     let out = home.tab(
         &LOGIN,
-        "for f in $precmd_functions; do [[ $f = _otter_shim_front ]] && $f; done; print -r -- $HISTFILE; print -r -- $path[1,2]",
+        "chmod +x $HOME/bin/omp; path+=($HOME/bin); for f in $precmd_functions; do [[ $f = _otter_shim_front ]] && $f; done; print -r -- $HISTFILE; print -r -- $path[1,2]",
     );
     let at = |rel: &str| home.path().join(rel).display().to_string();
     assert_eq!(
@@ -178,7 +180,7 @@ fn the_last_user_file_does_not_take_the_history_or_the_shims() {
         format!(
             "{}\n{} /late",
             at("own-history"),
-            at("otter/bin/agent-shims")
+            at("otter/bin/agent-shims/by-command/omp")
         )
     );
 }

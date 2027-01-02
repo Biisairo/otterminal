@@ -93,8 +93,8 @@ git 2.54.0(Apple Git-157)과 임시 폴더에서 시험했다. 진짜 원격에�
 
 - **FR-GAC-80** 탭에서 `gh` 를 실행하면 shim 이 FR-GAC-20·22 로 계정을 정하고, 그 실행에만 토큰을 환경 변수로 넘겨야 한다(shall). 계정의 호스트에 `github.com` 이나 `*.ghe.com` 이 있으면 `GH_TOKEN`, 없으면 `GH_ENTERPRISE_TOKEN` 이다. 계정의 호스트에 `github.com` 이 없으면 `GH_HOST` 로 그 호스트를 정한다.
 - **FR-GAC-81** 계정에 gh 토큰을 따로 둘 수 있어야 한다(shall). 없으면 그 계정의 비밀번호를 쓴다.
-- **FR-GAC-82** 쓸 토큰이 없으면 다른 로그인을 쓰지 않고 까닭을 알리며 멈춰야 한다(shall).
-- **FR-GAC-83** `gh auth` 의 `login`·`logout`·`switch`·`refresh`·`setup-git`, `gh help`, `gh version`, `--help`, `--version` 은 토큰을 넣지 않고 그대로 실행해야 한다(shall).
+- **FR-GAC-82** 쓸 토큰이 없으면 다른 로그인을 쓰지 않고 까닭을 알리며 멈춰야 한다(shall). 토큰을 넣는 자리도 알린다(FR-ASH-21).
+- **FR-GAC-83** `gh auth` 의 `login`·`logout`·`switch`·`refresh`·`setup-git`, `gh help`, `gh version`, `--help`, `--version` 은 토큰을 넣지 않고 그대로 실행해야 한다(shall). 개정 2027-01-02: 로그인이 필요 없는 `alias`·`completion`·`config`·`licenses`·`extension list`·`extension remove` 를 더했다(`AGENT_SHIM_FIX_SRS` FR-ASH-20).
 - **FR-GAC-84** 사용자가 `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`, `GH_CONFIG_DIR` 가운데 하나라도 직접 정했으면 그대로 실행해야 한다(shall).
 - **FR-GAC-85** gh 의 설정 파일과 로그인은 읽거나 고치지 않아야 한다(shall not).
 

@@ -155,6 +155,16 @@ pub fn install_with(bin_dir: &Path, self_exe: &Path) -> io::Result<()> {
         }
         .map_err(|e| wrap(e, &format!("install helper {name}")))?;
     }
+    for (name, path) in command_shims(bin_dir) {
+        let src = match console {
+            Some(_) => go_join(&shims, &format!("{name}{}", exe_suffix())),
+            None => self_exe.clone(),
+        };
+        path.parent()
+            .map_or(Ok(()), mkdir_all)
+            .and_then(|()| paths.link_or_copy(&src, &path))
+            .map_err(|e| wrap(e, &format!("install shim {name}")))?;
+    }
     let _ = install_daemon_exe(bin_dir, &self_exe);
     placed.push(otter_shared_otterenv::DAEMON_EXE_NAME);
     // FR-LFT-5: 놓기만 하고 거두지 않으면 폐지된 이름이 영원히 남는다.
@@ -258,6 +268,7 @@ pub fn inspect_helpers(bin_dir: &Path) -> HelperStatus {
     let mut st = HelperStatus::default();
     let mut bad = Vec::new();
     let mut files = helper_files(bin_dir);
+    files.extend(command_shims(bin_dir));
     files.push((otter_shared_otterenv::DAEMON_EXE_NAME, daemon_exe(bin_dir)));
     for (name, p) in files {
         if fs::symlink_metadata(&p).is_ok() {
@@ -310,6 +321,16 @@ fn helper_files(bin_dir: &Path) -> Vec<(&'static str, PathBuf)> {
             .map(|n| (n, go_join(&shims, &format!("{n}{suffix}")))),
     );
     out
+}
+
+fn command_shims(bin_dir: &Path) -> Vec<(&'static str, PathBuf)> {
+    shim_names()
+        .into_iter()
+        .map(|n| {
+            let dir = otter_shared_otterenv::agent_shim_dir_of(bin_dir, n);
+            (n, go_join(&dir, &format!("{n}{}", exe_suffix())))
+        })
+        .collect()
 }
 
 /// 등록된 어댑터 전부의 설치물을 놓는다 (FR-AAC-4).

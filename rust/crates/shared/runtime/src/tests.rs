@@ -142,6 +142,19 @@ fn install_helper_symlinks_and_shims() {
     );
     install_with(&bin, &exe).unwrap();
     assert!(inspect_helpers(&bin).problems.is_empty());
+    for n in crate::shim_names() {
+        let own = otter_shared_otterenv::agent_shim_dir_of(&bin, n).join(n);
+        assert_eq!(fs::read_link(&own).unwrap(), exe, "{n}");
+        fs::remove_file(&own).unwrap();
+        let st = inspect_helpers(&bin);
+        assert_eq!(st.problems.len(), 1, "{st:?}");
+        assert_eq!(
+            (st.problems[0].name.as_str(), &st.problems[0].path),
+            (n, &own)
+        );
+        install_with(&bin, &exe).unwrap();
+        assert!(inspect_helpers(&bin).problems.is_empty());
+    }
     fs::remove_file(&shim).unwrap();
     let st = inspect_helpers(&bin);
     assert_eq!(st.problems.len(), 1);
@@ -376,6 +389,9 @@ fn inspect_finds_dangling_and_missing() {
     fs::create_dir_all(&shims).unwrap();
     for n in crate::shim_names() {
         fs::write(shims.join(n), "x").unwrap();
+        let own = otter_shared_otterenv::agent_shim_dir_of(bin, n);
+        fs::create_dir_all(&own).unwrap();
+        fs::write(own.join(n), "x").unwrap();
     }
     let st = inspect_helpers(bin);
     assert!(st.installed);
@@ -409,7 +425,7 @@ fn inspect_fresh_and_partial() {
     assert!(st.installed);
     assert_eq!(
         st.problems.len(),
-        names.len() - 1 + crate::shim_names().len() + 1
+        names.len() - 1 + 2 * crate::shim_names().len() + 1
     );
 }
 

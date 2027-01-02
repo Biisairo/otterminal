@@ -27,6 +27,18 @@ const ACTIVE_SOURCE: &str = "active";
 const UNREADABLE_REPLY: &str = "서버 응답을 읽을 수 없음";
 /// 주입하는 MCP 서버 이름이다. 도구는 `mcp__otterminal__chat_*` 로 보인다.
 pub(crate) const CHAT_MCP_SERVER: &str = "otterminal";
+const SELF_UPDATE: [&str; 3] = ["update", "upgrade", "install"];
+const CLAUDE_UPKEEP: [&str; 8] = [
+    "update",
+    "upgrade",
+    "install",
+    "doctor",
+    "--version",
+    "-v",
+    "--help",
+    "-h",
+];
+const CLAUDE_SETTINGS: [&str; 5] = ["mcp", "auth", "plugin", "plugins", "setup-token"];
 const OWN_TODO_TOOLS: [&str; 5] = [
     "TodoWrite",
     "TaskCreate",
@@ -77,17 +89,13 @@ pub(crate) fn run_agent_shim(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -> i
         return run_planned(ctx, adapter, plan, &home, &real, args);
     }
     let mut argv = vec![real.clone()];
-    argv.extend(shim_hook_args(cmd, &home));
-    let mut environ = env.environ();
-    let memory = shim_memory_prompt(&home);
-    if !memory.is_empty() {
-        // FR-AMI-2: 한 토큰으로 붙인다 — 공백 구분이면 값이 사용자 인자와 섞인다. `--add-dir` 는
-        // 쓰지 않는다: 처음 보는 폴더마다 신뢰 확인창이 뜨고 접근 권한이 따라온다 (D-AMI-1).
-        argv.push(format!("--append-system-prompt={memory}"));
+    let mut environ = child_environ(env, &home, args);
+    let upkeep = starts_with_any(args, &CLAUDE_UPKEEP);
+    if !upkeep && !starts_with_any(args, &CLAUDE_SETTINGS) {
+        argv.extend(claude_injection(env, cmd, &home));
     }
-    argv.extend(shim_chat_args(&home, &self_tool_id(env)));
     argv.extend(args.iter().cloned());
-    if env.get(CLAUDE_CONFIG_DIR_ENV).is_empty() {
+    if !upkeep && env.get(CLAUDE_CONFIG_DIR_ENV).is_empty() {
         let dir = match claude_launch_dir(env) {
             Ok(dir) => dir,
             Err(reason) => return account_refused(ctx, CLAUDE_ACCOUNT, &reason),
@@ -97,6 +105,36 @@ pub(crate) fn run_agent_shim(ctx: &mut Ctx<'_>, cmd: &str, args: &[String]) -> i
         }
     }
     exec_with(ctx, &real, &argv, &environ)
+}
+
+fn starts_with_any(args: &[String], words: &[&str]) -> bool {
+    args.first().is_some_and(|a| words.contains(&a.as_str()))
+}
+
+fn child_environ(env: &Env, home: &str, args: &[String]) -> Vec<String> {
+    let mut environ = env.environ();
+    let shims = shim_dir_of(home);
+    if !shims.is_empty() && starts_with_any(args, &SELF_UPDATE) {
+        let path = env.get("PATH");
+        let kept =
+            std::env::split_paths(&path).filter(|dir| !in_shim_dir(&dir.to_string_lossy(), &shims));
+        if let Ok(kept) = std::env::join_paths(kept) {
+            environ.push(format!("PATH={}", kept.to_string_lossy()));
+        }
+    }
+    environ
+}
+
+fn claude_injection(env: &Env, cmd: &str, home: &str) -> Vec<String> {
+    let mut out = shim_hook_args(cmd, home);
+    let memory = shim_memory_prompt(home);
+    if !memory.is_empty() {
+        // FR-AMI-2: 한 토큰으로 붙인다 — 공백 구분이면 값이 사용자 인자와 섞인다. `--add-dir` 는
+        // 쓰지 않는다: 처음 보는 폴더마다 신뢰 확인창이 뜨고 접근 권한이 따라온다 (D-AMI-1).
+        out.push(format!("--append-system-prompt={memory}"));
+    }
+    out.extend(shim_chat_args(home, &self_tool_id(env)));
+    out
 }
 
 fn account_refused(ctx: &mut Ctx<'_>, name: &str, reason: &str) -> i32 {
@@ -124,7 +162,7 @@ fn run_planned(
 ) -> i32 {
     let env = ctx.env;
     let mut argv = vec![real.to_owned()];
-    let mut environ = env.environ();
+    let mut environ = child_environ(env, home, args);
     if !home.is_empty() {
         let user_home = user_home_dir(env);
         let mut launch = LaunchCtx {
@@ -403,7 +441,7 @@ pub(crate) fn find_real_command(env: &Env, cmd: &str, path_env: &str, shim_dir: 
     let me = std::env::current_exe().ok();
     for dir in std::env::split_paths(path_env) {
         let dir = dir.to_string_lossy();
-        if dir.is_empty() || same_path_dir(&dir, shim_dir) {
+        if dir.is_empty() || in_shim_dir(&dir, shim_dir) {
             continue;
         }
         for c in command_candidates(env, &dir, cmd) {
@@ -420,15 +458,15 @@ pub(crate) fn find_real_command(env: &Env, cmd: &str, path_env: &str, shim_dir: 
     String::new()
 }
 
-fn same_path_dir(a: &str, b: &str) -> bool {
-    if b.is_empty() {
+fn in_shim_dir(dir: &str, shim_dir: &str) -> bool {
+    if shim_dir.is_empty() {
         return false;
     }
-    let (a, b) = (filepath::clean(a), filepath::clean(b));
+    let (dir, shim_dir) = (filepath::clean(dir), filepath::clean(shim_dir));
     if PATH_FOLD_CASE {
-        return a.to_lowercase() == b.to_lowercase();
+        return Path::new(&dir.to_lowercase()).starts_with(shim_dir.to_lowercase());
     }
-    a == b
+    Path::new(&dir).starts_with(shim_dir)
 }
 
 #[cfg(not(windows))]

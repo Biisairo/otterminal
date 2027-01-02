@@ -1464,8 +1464,9 @@ fn installed_in_does_not_count_our_shims() {
     let ad = get("claude").unwrap();
     let home = tempfile::tempdir().unwrap();
     let shims = home.path().join("bin").join("agent-shims");
+    let own = shims.join("by-command").join("claude");
     let real = home.path().join("real");
-    for dir in [&shims, &real] {
+    for dir in [&shims, &own, &real] {
         fs::create_dir_all(dir).unwrap();
         let exe = dir.join(ad.detect_cmd);
         fs::write(&exe, "#!/bin/sh\n").unwrap();
@@ -1475,6 +1476,7 @@ fn installed_in_does_not_count_our_shims() {
         |dirs: &[&std::path::Path]| std::env::join_paths(dirs).unwrap().into_string().unwrap();
     assert!(!ad.installed_in(""));
     assert!(!ad.installed_in(&path(&[&shims])));
+    assert!(!ad.installed_in(&path(&[&own])));
     assert!(ad.installed_in(&path(&[&shims, &real])));
     assert!(!get("codex").unwrap().installed_in(&path(&[&real])));
 }

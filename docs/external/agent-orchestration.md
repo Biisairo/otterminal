@@ -117,8 +117,8 @@ MSG
 ```
 bin/
 ├── otterctl, edit, download, detach       # multi-call 헬퍼 (바이너리 symlink)
-├── bash-hook.sh, zdotdir/             # cwd 훅, agent-shims 를 PATH 맨 앞에 둔다
-├── agent-shims/{claude,codex,omp,pi,gh} # 탭에서 그 명령을 치면 먼저 도는 shim
+├── bash-hook.sh, zdotdir/             # cwd 훅, 설치된 명령의 shim 폴더를 PATH 맨 앞에 둔다
+├── agent-shims/by-command/<명령>/      # claude·codex·omp·pi·gh. 탭에서 그 명령을 치면 먼저 도는 shim
 ├── agent-hooks/claude.json             # 알림·활동·맥락 훅, statusLine 프록시 (--settings 로 주입)
 ├── agent-hooks/{omp,pi}-ext.mjs        # 활동·메시지·도구·맥락을 잇는 확장 (-e 로 주입)
 └── agent-plugin/                       # 에이전트 명령 (--plugin-dir 로 주입)
@@ -127,7 +127,8 @@ bin/
     └── hooks/hooks.json                # SessionStart → otterctl agent-context
 ```
 
-각 터미널의 셸 훅은 `bin/agent-shims` 를 `PATH` 맨 앞에 둡니다. 그래서 탭에서 에이전트의 이름을 치면 shim 이 먼저
+각 터미널의 셸 훅은 설치된 명령의 `bin/agent-shims/by-command/<명령>` 을 `PATH` 맨 앞에 둡니다. 프롬프트마다 다시 보므로
+명령을 설치하거나 지우면 다음 프롬프트부터 반영됩니다. 그래서 탭에서 에이전트의 이름을 치면 shim 이 먼저
 돌고, shim 이 아래를 붙여 진짜 명령을 실행합니다.
 
 | 에이전트 | shim 이 붙이는 것 |
@@ -137,7 +138,11 @@ bin/
 | 그보다 낮은 codex | `-c notify=…` |
 | omp · pi | `-e` 로 확장 하나. 도구와 메모리, 인계 명령을 확장이 등록한다. pi 에 로그인 묶음을 지정했으면 그 로그인을 넣은 폴더도 준다 |
 
-`--help` 나 `login` 처럼 대화를 열지 않는 명령과 `codex exec`·`codex review` 에는 붙이지 않습니다.
+`--help` 나 `login` 처럼 대화를 열지 않는 명령과 `codex exec`·`codex review` 에는 붙이지 않습니다. claude 의 `mcp`·`auth`·`plugin`·`setup-token`
+에는 계정만 적용하고, `update`·`install`·`doctor`·`--version` 은 계정도 묻지 않고 그대로 실행합니다.
+
+네 에이전트의 `update`·`upgrade`·`install` 은 shim 폴더를 뺀 `PATH` 로 실행합니다. 업데이트 프로그램이 shim 을 자기 자신으로 잘못 찾지
+않게 하기 위해서입니다.
 
 주입은 **그 실행 한 번**에만 적용됩니다. 그래서:
 
