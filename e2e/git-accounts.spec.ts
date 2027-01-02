@@ -168,3 +168,36 @@ test('V-GAC-8: 탭에서 git 계정을 지정한다', async ({ page }) => {
   await page.locator('.ui-menu.cacct-pick-menu .ui-menu-item[data-id="acct:a2"]').click();
   await expect.poll(() => st.sent.at(-1)).toEqual(['mappings', { toolId, accountId: 'a2' }]);
 });
+
+test('V-GAC-12: 폴더 경로는 칸 아래에 후보를 보이고 물결표로도 연결한다', async ({ page }) => {
+  const st = mock();
+  await install(page, st);
+  await page.route('**/api/fs/list**', (route: any) => route.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ entries: [{ name: 'proj', dir: true }, { name: 'docs', dir: true }], offset: 0, total: 2, truncated: false }) }));
+  await waitForInit(page);
+  const cwd = await page.evaluate(() => (window as any).app.testing.edTermCwd());
+  expect(cwd).not.toBe('');
+  await page.click('#settings-btn');
+  await page.click('button.mtab[data-tab="git"]');
+  const link = page.locator('#gacct-set .cacct-set-link');
+  const input = link.locator('input');
+  const list = link.locator('.path-suggest');
+  const items = list.locator('.path-suggest-item');
+  await expect(list).toBeAttached();
+  const pick = link.locator('select');
+  const before = (await pick.boundingBox())!;
+  await input.click();
+  await expect(items.first()).toHaveText(cwd);
+  const [box, pop] = [(await input.boundingBox())!, (await list.boundingBox())!];
+  expect(pop.y).toBeGreaterThanOrEqual(box.y + box.height);
+  expect(Math.abs(pop.x - box.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(pop.width - box.width)).toBeLessThanOrEqual(1);
+  expect(await pick.boundingBox()).toEqual(before);
+  await input.fill('~/pr');
+  await expect(items).toHaveText(['~/proj']);
+  await input.press('Tab');
+  await expect(input).toHaveValue('~/proj');
+  await pick.selectOption('a2');
+  await link.locator('.cacct-set-link-btn').click();
+  await expect.poll(() => st.sent.at(-1)).toEqual(['mappings', { folder: '~/proj', accountId: 'a2' }]);
+});

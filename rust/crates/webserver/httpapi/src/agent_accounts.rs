@@ -474,12 +474,13 @@ impl Server {
         if req.folder.is_empty() == req.tool_id.is_empty() {
             return invalid("folder 와 toolId 중 하나만 주세요");
         }
+        let folder = self.expand_home(&req.folder);
         let maps = blocking(logins, move |l| {
             let m = l.mappings();
-            if req.folder.is_empty() {
+            if folder.is_empty() {
                 m.set_tab(&req.tool_id, &req.account_id)?;
             } else {
-                m.set_folder(&req.folder, &req.account_id)?;
+                m.set_folder(&folder, &req.account_id)?;
             }
             m.mappings()
         })

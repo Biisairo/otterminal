@@ -168,7 +168,10 @@ impl Server {
     }
 
     fn editor_path(&self, raw: &str) -> String {
-        let path = raw.trim();
+        self.expand_home(raw.trim())
+    }
+
+    pub(crate) fn expand_home(&self, path: &str) -> String {
         let Some(rest) = path.strip_prefix('~') else {
             return path.to_owned();
         };

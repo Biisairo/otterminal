@@ -231,11 +231,12 @@ impl Server {
         if req.folder.is_empty() == req.tool_id.is_empty() {
             return invalid("folder 와 toolId 중 하나만 주세요");
         }
+        let folder = self.expand_home(&req.folder);
         self.change_git_accounts(move |s| {
-            if req.folder.is_empty() {
+            if folder.is_empty() {
                 s.set_tab(&req.tool_id, &req.account_id)?;
             } else {
-                s.set_folder(&req.folder, &req.account_id)?;
+                s.set_folder(&folder, &req.account_id)?;
             }
             s.book()
         })

@@ -760,11 +760,12 @@ impl Server {
             );
         }
         let svc = w.svc.clone();
+        let folder = self.expand_home(&req.folder);
         tri!(
-            blocking(move || if req.folder.is_empty() {
+            blocking(move || if folder.is_empty() {
                 svc.set_tab(&req.tool_id, &req.account_id)
             } else {
-                svc.set_folder(&req.folder, &req.account_id)
+                svc.set_folder(&folder, &req.account_id)
             })
             .await
         );
