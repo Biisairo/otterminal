@@ -291,6 +291,25 @@ test('05 Git 기록', async ({ page }) => {
   await shot(page, '05-history');
 });
 
+test('05 Git 계정', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(async () => {
+    const send = async (method: string, act: string, body: object) => {
+      const r = await fetch('/api/git-accounts/' + act, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error(act + ' ' + r.status);
+      return r.json();
+    };
+    const me = await send('POST', 'add', { label: '개인', email: 'me@example.com' });
+    const work = await send('POST', 'add', { label: '회사', email: 'name@work.example.com', color: 'acct-6' });
+    for (const a of [me, work]) await send('POST', 'key', { id: a.id, action: 'make' });
+    await send('PUT', 'mappings', { folder: '/Users/demo/work', accountId: work.id });
+  });
+  await openSettings(page, 'Git');
+  await expect(page.locator('#gacct-set .gacct-row')).toHaveCount(2);
+  await expect(page.locator('#gacct-set .cacct-set-folder')).toHaveCount(1);
+  await shot(page, '05-git-accounts');
+});
+
 test('06 에이전트 활동', async ({ page }) => {
   for (const d of ['api-server', 'web-client']) fs.mkdirSync(path.join('/tmp/otter-demo', d), { recursive: true });
   await boot(page);

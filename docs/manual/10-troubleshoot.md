@@ -52,6 +52,15 @@ otterminal start --refresh-daemon
 
 Windows 는 세션을 유지하는 교체를 지원하지 않습니다. 서버만 다시 띄우려면 `--server-only`, 데몬까지 새로 띄우려면 `--refresh-daemon` 을 씁니다. Windows 앱을 PowerShell 에서 부를 때는 출력을 받도록 `| Out-Host` 를 붙입니다.
 
+## 계정을 등록한 뒤 push 가 안 되면
+
+설정 ▸ Git 에 계정을 등록하면 Otterminal 안의 git 은 그 계정만 씁니다(05장). 차례로 확인합니다.
+
+1. 그 저장소에서 `otterctl git-account which` 를 칩니다. 다른 계정이 나오면 폴더나 탭의 계정을 다시 고릅니다.
+2. `Permission denied (publickey)` 가 나오면 그 계정의 공개 키가 GitHub 등에 등록되어 있는지 봅니다. 공개 키는 설정 ▸ Git 의 **편집** 에 있습니다.
+3. `git remote -v` 의 주소를 봅니다. `git@` 이면 SSH 키, `https://` 이면 비밀번호(토큰)가 그 계정에 있어야 합니다. `~/.ssh/config` 의 별칭을 쓴 주소는 진짜 호스트 이름으로 바꿉니다.
+4. 2.3.0 보다 앞선 판에서 열어 둔 탭이면 탭을 새로 엽니다.
+
 ## 멈추기
 
 ```bash

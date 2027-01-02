@@ -178,6 +178,22 @@ CLI 판을 만듭니다. CLI 판만 필요하면 `--cli` 를 붙입니다.
 줍니다. 커밋 메시지 입력에서 `Ctrl+Enter`(macOS 는 `⌘Enter`)를 누르면 바로
 커밋합니다.
 
+### 폴더마다 다른 Git 계정
+
+회사 저장소와 개인 저장소를 한 PC 에서 서로 다른 계정으로 씁니다. **설정 → Git** 에서 계정을 등록하고
+(SSH 키 또는 아이디와 토큰), 탐색기의 폴더나 터미널 탭을 우클릭해 **Git 계정…** 에서 고릅니다.
+그 폴더 아래의 저장소에서는 직접 친 `git`, 스크립트, 에이전트, Git 화면이 모두 그 계정으로
+커밋하고 push 합니다. 탭에서 실행한 `gh` 도 같은 계정의 토큰을 씁니다.
+
+계정은 탭 지정, 가장 가까운 상위 폴더, 기본 계정의 차례로 정합니다. `~/.gitconfig` 와 `~/.ssh` 는
+고치지 않습니다. 터미널에서는 `otterctl git-account` 로 다룹니다.
+
+> 계정을 하나라도 등록하면 otterminal 안의 git 은 등록한 계정만 쓰고 `~/.ssh` 의 키를 쓰지 않습니다.
+> 등록하지 않으면 이 컴퓨터의 git 설정을 그대로 씁니다.
+
+따라 하는 방법은 [설명서 05장](docs/manual/05-git.md#폴더마다-다른-계정), 자세히는
+[Git 계정](docs/external/features.md#git-계정).
+
 ### 편집기
 
 `저장소` 탭에 일반 폴더를 추가해도 같은 창이 섭니다. 창은 `변경`/`탐색기` 사이드와 편집기(CodeMirror 6)로 나뉩니다.
@@ -400,7 +416,7 @@ UI 는 **한국어(`ko`)와 영어(`en`)** 로 나오고 기본은 한국어입�
 
 - [그림 사용 설명서](docs/manual/README.md) — 설치부터 에이전트까지 화면 그림으로 따라 하기
 - [설치·실행 자세히](docs/external/getting-started.md) — 환경 변수, 격리 실행, 헬퍼 배포
-- [기능 전반](docs/external/features.md) — 창·터미널·Git·편집기·표시 설정·Claude 와 Codex 계정·Telegram
+- [기능 전반](docs/external/features.md) — 창·터미널·Git·편집기·표시 설정·Claude 와 Codex 계정·Git 계정·Telegram
 - [터미널 안 명령](docs/external/commands.md) — `otterctl` · `edit` · `download` · `detach`
 - [단축키](docs/external/shortcuts.md)
 - [에이전트 오케스트레이션](docs/external/agent-orchestration.md)
