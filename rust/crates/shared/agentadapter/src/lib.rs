@@ -280,7 +280,7 @@ impl Adapter {
             otter_shared_otterenv::BIN_DIR,
         ));
         std::env::split_paths(path_env)
-            .filter(|dir| dir.is_absolute() && !dir.ends_with(&shims))
+            .filter(|dir| dir.is_absolute() && !dir.ancestors().any(|d| d.ends_with(&shims)))
             .any(|dir| {
                 otter_shared_platform::look_path_in(self.detect_cmd, &dir.to_string_lossy())
                     .is_some()

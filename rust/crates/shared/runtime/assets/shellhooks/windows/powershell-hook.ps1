@@ -59,14 +59,27 @@ function global:prompt {
 # ── 에이전트 래퍼 ─────────────────────────────────────
 # 에이전트 주입은 셸 함수 대신 shim 이 맡는다 (CLAUDE_ACCOUNTS_SRS FR-CAC-83, D-CAC-24). shim 이 주입 인자와
 # 탭·폴더의 Claude 계정을 넣고 진짜 명령을 실행한다. 사용자 프로필이 PATH 를 바꿀 수 있으므로
-# 프로필을 읽은 뒤(이 파일은 프로필 뒤에 돈다) 맨 앞에 넣고, 프롬프트마다 맨 앞이 아니면 다시 옮긴다.
+# 프로필을 읽은 뒤(이 파일은 프로필 뒤에 돈다) 맨 앞에 넣고, 프롬프트마다 다시 맞춘다. 진짜 명령이 PATH 에
+# 있는 shim 의 폴더만 넣는다 (AGENT_SHIM_FIX_SRS FR-ASH-11).
 # -eq·-ne 는 대소문자를 가리지 않는다 — Windows 경로와 같다.
 function global:__otterminalShimFront {
     if (-not $env:OTTERMINAL_HOME) { return }
-    $d = Join-Path $env:OTTERMINAL_HOME 'bin\agent-shims'
-    $parts = @($env:PATH -split ';')
-    if ($parts[0] -eq $d) { return }
-    $rest = @($parts | Where-Object { $_ -and ($_ -ne $d) })
-    $env:PATH = (@($d) + $rest) -join ';'
+    $root = Join-Path $env:OTTERMINAL_HOME 'bin\agent-shims'
+    $under = [StringComparison]::OrdinalIgnoreCase
+    $rest = @($env:PATH -split ';' | Where-Object { $_ -and ($_ -ne $root) -and -not $_.StartsWith("$root\", $under) })
+    $exts = @("$env:PATHEXT" -split ';' | Where-Object { $_ })
+    if (-not $exts) { $exts = @('.COM', '.EXE', '.BAT', '.CMD') }
+    $front = @(foreach ($shim in @(Get-ChildItem -LiteralPath (Join-Path $root 'by-command') -Directory -ErrorAction SilentlyContinue)) {
+        :search foreach ($dir in $rest) {
+            foreach ($ext in $exts) {
+                if ([System.IO.File]::Exists("$dir\$($shim.Name)$ext")) {
+                    $shim.FullName
+                    break search
+                }
+            }
+        }
+    })
+    $path = ($front + $rest) -join ';'
+    if ($env:PATH -cne $path) { $env:PATH = $path }
 }
 __otterminalShimFront

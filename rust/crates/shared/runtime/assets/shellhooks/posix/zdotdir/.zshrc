@@ -39,21 +39,32 @@ _otter_mark_start() {
 typeset -ga precmd_functions
 precmd_functions=(_otter_mark_end "${precmd_functions[@]}")
 
-# otterminal: claude shim 폴더를 PATH 맨 앞에 둔다 (CLAUDE_ACCOUNTS_SRS FR-CAC-83, D-CAC-24).
+# otterminal: 진짜 명령이 PATH 에 있는 shim 의 폴더만 PATH 맨 앞에 둔다 (CLAUDE_ACCOUNTS_SRS FR-CAC-83,
+# D-CAC-24, AGENT_SHIM_FIX_SRS FR-ASH-11).
 # shim 이 훅 인자(--settings·--plugin-dir)와 탭·폴더의 Claude 계정을 넣고 진짜 claude 를 실행한다.
 # 셸 함수와 달리 사용자의 함수·alias 래핑에 덮이지 않는다. 사용자 rc 가 PATH 를 바꿀 수 있으므로
-# rc 뒤에 넣고, 프롬프트마다 맨 앞이 아니면 다시 옮긴다(중복 없이).
+# rc 뒤에 넣고, 프롬프트마다 다시 맞춘다(중복 없이).
 _otter_shim_front() {
-  [ -n "${OTTERMINAL_HOME}" ] || return 0
-  local d="${OTTERMINAL_HOME}/bin/agent-shims"
-  local p=":${PATH}:"
-  case "$p" in ":$d:"*) return 0 ;; esac
-  while case "$p" in *":$d:"*) true ;; *) false ;; esac; do
-    p="${p%%":$d:"*}:${p#*":$d:"}"
+  emulate -L zsh
+  [[ -n "$OTTERMINAL_HOME" ]] || return 0
+  local root="$OTTERMINAL_HOME/bin/agent-shims"
+  local rest= front= left="$PATH:" dir shim file
+  while [[ -n "$left" ]]; do
+    dir="${left%%:*}"
+    left="${left#*:}"
+    [[ "$dir" == "$root" || "$dir" == "$root"/* ]] || rest="$rest:$dir"
   done
-  p="${p#:}"
-  p="${p%:}"
-  PATH="$d${p:+:$p}"
+  rest="${rest#:}"
+  for shim in "$root"/by-command/*(N); do
+    for dir in "${(@s.:.)rest}"; do
+      file="$dir/${shim:t}"
+      if [[ -f "$file" && -x "$file" ]]; then
+        front="$front$shim:"
+        break
+      fi
+    done
+  done
+  [[ "$PATH" == "$front$rest" ]] || PATH="$front$rest"
 }
 _otter_shim_front
 add-zsh-hook precmd _otter_shim_front

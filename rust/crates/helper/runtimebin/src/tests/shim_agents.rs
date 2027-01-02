@@ -141,3 +141,52 @@ fn without_a_home_the_command_runs_as_typed() {
         assert_eq!(argv[1..], ["x y"], "{cmd}");
     }
 }
+
+fn path_of(env: &[String]) -> &str {
+    env.iter()
+        .rev()
+        .find_map(|kv| kv.strip_prefix("PATH="))
+        .unwrap()
+}
+
+#[test]
+fn only_a_self_update_loses_the_shims_from_path() {
+    let mut b = bench("echo codex-cli 0.180.0");
+    exe(&b.real("claude"), "");
+    let shims = otterenv::agent_shims_dir_in(&b.root.path().join("otter/bin"));
+    let real = b.root.path().join("real");
+    let full = format!(
+        "/first:{0}/by-command/omp:{0}:{1}::/last",
+        shims.display(),
+        real.display()
+    );
+    b.env.set("PATH", &full);
+    for cmd in ["claude", "codex", "omp", "pi"] {
+        for word in ["update", "upgrade", "install"] {
+            let (_, env) = b.run(cmd, &[word]);
+            assert_eq!(
+                path_of(&env),
+                format!("/first:{}::/last", real.display()),
+                "{cmd} {word}"
+            );
+        }
+        for args in [&["hi"][..], &["-p", "update"], &[]] {
+            let (_, env) = b.run(cmd, args);
+            assert_eq!(path_of(&env), full, "{cmd} {args:?}");
+        }
+    }
+    b.env.set(otterenv::ENV_HOME, "");
+    let (_, env) = b.run("omp", &["update"]);
+    assert_eq!(path_of(&env), full);
+}
+
+#[test]
+fn a_shim_of_one_command_is_not_the_real_one() {
+    let mut b = bench("echo codex-cli 0.180.0");
+    let own = otterenv::agent_shims_dir_in(&b.root.path().join("otter/bin")).join("by-command/omp");
+    fs::create_dir_all(&own).unwrap();
+    exe(&own.join("omp"), "");
+    b.env.set("PATH", own.to_str().unwrap());
+    let (code, _, err) = run_with(&b.env, helper("omp").unwrap(), &[], b"");
+    assert_eq!((code, err.as_str()), (127, "omp 를 찾을 수 없습니다\n"));
+}

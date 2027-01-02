@@ -486,13 +486,14 @@ otterminal config get           # 지금 리슨하는 바인드와 server.json �
 - `bin/detach` — 현재 도구를 백그라운드로 보내고 탭 닫기
 - `bin/bash-hook.sh`, `bin/zdotdir/` — 현재 디렉터리 OSC 리포트 훅. zsh 는 사용자의 `.zshenv`·`.zprofile`·`.zshrc`·`.zlogin`·`.zlogout` 을 보통 터미널과 같은 순서로 읽습니다
 - `bin/agent-hooks/` — shim 이 주입하는 파일. claude 의 hooks settings, omp·pi 의 확장
-- `bin/agent-shims/claude` — 탭에서 `claude` 를 치면 먼저 도는 shim. 훅 인자와, 탭·폴더에 연결한 Claude 계정(`otterctl account pin`·`map`)을 넣고 진짜 claude 를 실행합니다. 셸 훅이 이 폴더를 PATH 맨 앞에 둡니다. 계정 지정을 적용하지 못하면(서버 오류·3초 초과) claude 를 실행하지 않습니다. 서버가 꺼져 있으면 기본 계정으로 실행합니다
-- `bin/agent-shims/codex`·`omp`·`pi` — 같은 방식의 shim. 훅이나 확장을 붙이고 진짜 명령을 실행합니다. codex 와 pi 에는 탭·폴더에 지정한 계정이나 로그인 묶음도 넣습니다(`otterctl account --agent codex|pi`). 지정을 적용하지 못하면 까닭을 알리고 실행하지 않습니다. 서버가 꺼져 있으면 기본 로그인으로 실행합니다. 사용자의 설정 파일은 바꾸지 않습니다
-- `bin/agent-shims/gh` — 등록한 [Git 계정](./features.md#git-계정)이 있으면 탭·폴더에서 정한 계정의 토큰을 그 실행에만 넣고 진짜 `gh` 를 실행합니다. 토큰이 없으면 까닭을 알리고 멈춥니다. 등록한 계정이 없으면 그대로 실행합니다
+- `bin/agent-shims/by-command/<명령>/` — 아래 shim 을 명령마다 하나씩 담은 폴더. 셸 훅이 프롬프트마다, 진짜 명령이 설치된 것만 PATH 맨 앞에 둡니다. `bin/agent-shims/` 바로 아래의 같은 파일은 업데이트 전에 열린 탭이 씁니다
+- `claude` shim — 탭에서 `claude` 를 치면 먼저 도는 shim. 훅 인자와, 탭·폴더에 연결한 Claude 계정(`otterctl account pin`·`map`)을 넣고 진짜 claude 를 실행합니다. 계정 지정을 적용하지 못하면(서버 오류·3초 초과) claude 를 실행하지 않습니다. 서버가 꺼져 있으면 기본 계정으로 실행합니다
+- `codex`·`omp`·`pi` shim — 같은 방식입니다. 훅이나 확장을 붙이고 진짜 명령을 실행합니다. codex 와 pi 에는 탭·폴더에 지정한 계정이나 로그인 묶음도 넣습니다(`otterctl account --agent codex|pi`). 지정을 적용하지 못하면 까닭을 알리고 실행하지 않습니다. 서버가 꺼져 있으면 기본 로그인으로 실행합니다. 사용자의 설정 파일은 바꾸지 않습니다
+- `gh` shim — 등록한 [Git 계정](./features.md#git-계정)이 있으면 탭·폴더에서 정한 계정의 토큰을 그 실행에만 넣고 진짜 `gh` 를 실행합니다. 토큰이 없으면 까닭을 알리고 멈추되, `gh completion`·`config`·`alias` 처럼 로그인이 필요 없는 명령은 실행합니다. 등록한 계정이 없으면 그대로 실행합니다
 
 각 터미널 도구의 shell 은 서버가 다음을 주입한 환경으로 스폰되므로 PATH 를 수동 설정할 필요가 없습니다.
 
-- `PATH=<기존 PATH>:$OTTERMINAL_HOME/bin` (셸 훅이 사용자 rc 를 읽은 뒤 `$OTTERMINAL_HOME/bin/agent-shims` 를 맨 앞에 더합니다)
+- `PATH=<기존 PATH>:$OTTERMINAL_HOME/bin` (셸 훅이 사용자 rc 를 읽은 뒤 설치된 명령의 shim 폴더를 맨 앞에 더합니다)
 - zsh → `ZDOTDIR=$OTTERMINAL_HOME/bin/zdotdir`
 - bash → 환경 변수가 아니라 `--rcfile $OTTERMINAL_HOME/bin/bash-hook.sh` 인자로 띄웁니다. 이 파일이 `/etc/profile` 과 사용자의 `.bash_profile`·`.bash_login`·`.profile` 가운데 처음 있는 것을 읽고, 셋 다 없으면 `.bashrc` 를 읽습니다
 - `TERM=xterm-256color`, `COLORTERM=truecolor`, `LANG/LC_ALL/LC_CTYPE=en_US.UTF-8`

@@ -27,6 +27,7 @@ SRS 의 상태 표기는 `승인·구현완료`(끝남) · `승인·구현중`(�
 
 | 문서 | 내용 |
 |------|------|
+| [AGENT_SHIM_FIX_SRS.md](./AGENT_SHIM_FIX_SRS.md) | **에이전트와 gh 의 shim 고침 — 자기 업데이트·없는 명령·로컬 명령·관리 명령** (IEEE 29148, `FR-ASH-*`). 상태: 승인·구현중 — 남은 것: PowerShell 훅의 확인(Windows CI) |
 | [GIT_ACCOUNTS_SRS.md](./GIT_ACCOUNTS_SRS.md) | **git 의 여러 계정 — 등록·폴더와 탭별 지정·실행 시점 주입** (IEEE 29148, `FR-GAC-*`). `~/.gitconfig` 와 `~/.ssh` 를 고치지 않고 환경 변수로 주입한다. gh 도 다룬다. 상태: 승인·구현중 — 남은 것: 진짜 원격 확인(V-GAC-9) |
 | [PANE_POPUP_SRS.md](./PANE_POPUP_SRS.md) | **pane 팝업 — 나눈 칸 하나를 별도 창으로 연다** (IEEE 29148, `FR-PPU-*`). 터미널 칸도 뺀다. 메인에는 빈자리가 남고, 팝업을 닫으면 다시 들어간다. 상태: 승인·구현완료 (Safari 는 미확인) |
 | [SCREEN_POPUP_SRS.md](./SCREEN_POPUP_SRS.md) | **화면 팝업 — 저장소와 채팅을 별도 창으로 연다** (IEEE 29148, `FR-SPU-*`). 메인은 터미널에 두고 저장소 하나 또는 채팅 화면을 팝업으로 연다. 상태: 승인·구현완료 (Safari 는 미확인) |

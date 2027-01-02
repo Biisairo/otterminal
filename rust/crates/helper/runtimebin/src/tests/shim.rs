@@ -316,6 +316,65 @@ fn claude_shim_server_down_runs_default() {
 
 // ---- 주입 메모리 (TC-AMI-2·3·4) ----
 
+fn with_assets(f: &Fixture) {
+    let settings = otterenv::agent_hooks_dir_in(&f.bin()).join("claude.json");
+    fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    fs::write(&settings, "{}").unwrap();
+    for name in ["agent-plugin", "agent-mod", "agent-memory"] {
+        fs::create_dir_all(f.bin().join(name)).unwrap();
+    }
+    fs::write(f.bin().join("agent-memory/CLAUDE.md"), "# m\n").unwrap();
+}
+
+#[test]
+fn claude_upkeep_runs_as_typed_even_when_the_account_fails() {
+    let srv = TestServer::fixed(500, r#"{"code":"internal"}"#);
+    let f = fixture(srv.port);
+    with_assets(&f);
+    for word in [
+        "update",
+        "upgrade",
+        "install",
+        "doctor",
+        "--version",
+        "-v",
+        "--help",
+        "-h",
+    ] {
+        let (code, _, err) = f.run(&[word, "x"]);
+        assert_eq!((code, err.as_str()), (7, ""), "{word}");
+        assert_eq!(f.ran().unwrap().argv[1..], [word, "x"], "{word}");
+    }
+    assert!(srv.requests().is_empty());
+    assert_eq!(f.run(&["-p", "update"]).0, 1);
+}
+
+#[test]
+fn claude_settings_commands_take_the_account_but_no_injection() {
+    let srv = TestServer::fixed(
+        200,
+        r#"{"accountId":"a1","source":"tab","configDir":"/p/a1"}"#,
+    );
+    let f = fixture(srv.port);
+    with_assets(&f);
+    for word in ["mcp", "auth", "plugin", "plugins", "setup-token"] {
+        assert_eq!(f.run(&[word, "list"]).0, 7, "{word}");
+        let ran = f.ran().unwrap();
+        assert_eq!(ran.argv[1..], [word, "list"], "{word}");
+        assert_eq!(
+            env_value(&ran.env, "CLAUDE_CONFIG_DIR").as_deref(),
+            Some("/p/a1"),
+            "{word}"
+        );
+    }
+    f.run(&["agents"]);
+    assert!(f.ran().unwrap().argv.len() > 2);
+    let broken = TestServer::fixed(500, "");
+    let f = fixture(broken.port);
+    assert_eq!(f.run(&["mcp", "list"]).0, 1);
+    assert!(f.ran().is_none());
+}
+
 fn memory_fixture(srv: &TestServer, with_memory: bool) -> (Fixture, PathBuf) {
     let mut f = fixture(srv.port);
     let plugin = f.bin().join("agent-memory");
