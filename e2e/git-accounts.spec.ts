@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
 import { test, expect, waitForInit, stubTopic } from './fixtures';
 
@@ -194,10 +194,11 @@ test('V-GAC-12: 폴더 경로는 칸 아래에 후보를 보이고 물결표로�
   expect(Math.abs(pop.width - box.width)).toBeLessThanOrEqual(1);
   expect(await pick.boundingBox()).toEqual(before);
   await input.fill('~/pr');
-  await expect(items).toHaveText(['~/proj']);
+  const proj = '~' + sep + 'proj';
+  await expect(items).toHaveText([proj]);
   await input.press('Tab');
-  await expect(input).toHaveValue('~/proj');
+  await expect(input).toHaveValue(proj);
   await pick.selectOption('a2');
   await link.locator('.cacct-set-link-btn').click();
-  await expect.poll(() => st.sent.at(-1)).toEqual(['mappings', { folder: '~/proj', accountId: 'a2' }]);
+  await expect.poll(() => st.sent.at(-1)).toEqual(['mappings', { folder: proj, accountId: 'a2' }]);
 });
