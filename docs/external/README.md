@@ -7,7 +7,7 @@ Otterminal 사용자 대상 가이드.
 
 - [그림 사용 설명서](../manual/README.md) — 장별로 그림과 함께 따라 하는 사용 방법
 - [getting-started.md](./getting-started.md) — **설치(다운로드)**·실행·`doctor` 진단·환경 변수·런타임 헬퍼 배포
-- [features.md](./features.md) — 기능 전반 (창, 터미널, 편집기, **Git**, 화면 되돌리기, 백그라운드 도구, 테마, 상태 바, 표시 설정, Claude·Codex 다중 계정과 pi 로그인, Telegram 알림)
+- [features.md](./features.md) — 기능 전반 (창, 터미널, 편집기, **Git**, 화면 되돌리기, 백그라운드 도구, 테마, 상태 바, 표시 설정, Claude·Codex 다중 계정과 pi 로그인, 폴더마다 다른 Git 계정, Telegram 알림)
 - [commands.md](./commands.md) — 터미널 내부 CLI (`otterctl`, `edit`, `download`, `detach`, cwd 훅)
 - [shortcuts.md](./shortcuts.md) — 단축키와 입력 우선순위
 - [agent-orchestration.md](./agent-orchestration.md) — 에이전트 오케스트레이션 (otterctl 접합면 + 세션 스코프 명령 주입, 할 일 맡기기, 맥락 기준 migration)
