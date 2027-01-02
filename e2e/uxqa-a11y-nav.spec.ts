@@ -127,18 +127,39 @@ test('FR-UQF-244: 키로 연 단축키 목록과 목록 패널 탭에는 포커�
   await expect.poll(() => active(page, '#sidebar,#area')).toBe(true);
 });
 
-test('FR-UQF-235·236·245: 인터넷이 끊기면 곧 띠로 알리고, 새 탭의 실패는 연결을 까닭으로 말한다', async ({ page, context }) => {
+test('FR-UQF-235·236·245: 인터넷이 끊기면 곧 알리고, 새 탭의 실패는 연결을 까닭으로 말한다', async ({ page, context }) => {
   await waitForInit(page);
   const band = page.locator('#conn-band');
+  const cover = page.locator('#area .tp-overlay.visible:visible');
   await expect(band).toBeHidden();
   await context.setOffline(true);
-  await expect(band).toBeVisible({ timeout: 4000 });
-  await expect(band).toContainText(await page.evaluate(() => (window as any).t('term.disconnected')));
+  await expect(cover.locator('.tp-ov-retry')).toBeVisible({ timeout: 4000 });
+  await expect(cover).toContainText(await page.evaluate(() => (window as any).t('term.disconnected')));
+  await expect(band).toBeHidden();
   await page.keyboard.press('Control+Shift+KeyT');
   const box = page.locator('.confirm-overlay');
   await expect(box).toContainText(await page.evaluate(() => (window as any).t('core.conn_lost')), { timeout: 10000 });
   await expect(box).not.toContainText('create pane failed');
   await page.keyboard.press('Escape');
   await context.setOffline(false);
-  await expect(band).toBeHidden({ timeout: 15000 });
+  await expect(cover).toHaveCount(0, { timeout: 15000 });
+  await expect(band).toBeHidden();
+});
+
+test('FR-UQF-235: 끊김 표시는 하나다 — 터미널이 보이면 칸의 덮개, 아니면 위쪽 띠', async ({ page, context }) => {
+  await waitForInit(page);
+  const band = page.locator('#conn-band');
+  const cover = page.locator('#area .tp-overlay.visible:visible');
+  await page.locator('#settings-btn').click();
+  await expect(page.locator('#area #modal')).toBeVisible();
+  await context.setOffline(true);
+  await expect(band).toBeVisible({ timeout: 10000 });
+  await expect(cover).toHaveCount(0);
+  await page.locator('#area .pn-tab[data-toolid]').first().click();
+  await expect(cover).toHaveCount(1);
+  await expect(band).toBeHidden();
+  await page.locator('#area .pn-tab:not([data-toolid])').first().click();
+  await expect(band).toBeVisible();
+  await context.setOffline(false);
+  await expect(band).toBeHidden({ timeout: 30000 });
 });
