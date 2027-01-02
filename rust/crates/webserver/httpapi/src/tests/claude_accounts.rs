@@ -684,3 +684,24 @@ async fn claude_accounts_switch_lock_wait_does_not_block_other_requests() {
     assert_eq!(r.status, 200, "{}", r.body);
     releaser.join().unwrap();
 }
+
+#[tokio::test]
+async fn claude_accounts_folder_may_start_at_home() {
+    let e = ca_env();
+    let id = e.add_one().await;
+    let home = e.srv.entries.home().unwrap();
+    let want = otter_shared_platform::normalize_folder(
+        &format!("{home}/otter-none"),
+        otter_shared_platform::FOLD_FOLDER_CASE,
+    );
+    let (r, v) = e
+        .call(
+            "PUT",
+            "/api/claude-accounts/mappings",
+            &format!(r#"{{"folder":"~/otter-none","accountId":"{id}"}}"#),
+        )
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let folders = v["folders"].as_object().unwrap();
+    assert_eq!(folders.keys().next(), want.as_ref());
+}

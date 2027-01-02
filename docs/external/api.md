@@ -331,7 +331,7 @@ UI 리스너(loopback)에만 있습니다. 오류 본문은 `{code, message}` �
 | GET | `/api/claude-accounts/autoswitch` | `{settings, state, ranges}` — 자동 전환 설정과 상태, 숫자 칸의 범위. `settings` 는 `{enabled, threshold, weeklyThreshold, intervalSeconds, cooldownSeconds, hysteresisPct, strategy, unhealthyTicks, models}` 입니다. `state` 는 `{status, lastSwitch?{at, from, to, trigger, leftHeadroom, leftRecoveryAt?}, quarantined[], nextTickAt?}` 이고, `status` 는 `off`·`on`·`unmanaged`(활성 계정이 등록되지 않음)·`exhausted`(모든 후보 소진으로 쉬는 중) 중 하나입니다. `ranges` 는 숫자 칸마다 `{min, max}`(양 끝 포함)이고, 서버가 PUT 을 판정하는 범위와 같습니다 |
 | PUT | `/api/claude-accounts/autoswitch` | `settings` 의 일부 키 — GET 과 같은 모양을 돌려줍니다. 범위: `threshold`·`weeklyThreshold` 50~100, `intervalSeconds` 15~3600, `cooldownSeconds` 0~86400, `hysteresisPct` 0~50, `strategy` `best`·`consume-first`·`priority-consume-first`, `unhealthyTicks` 1~100, `models` 는 모델 이름 배열 또는 `"all"`. `weeklyThreshold`·`models` 에 `null` 을 보내면 지웁니다. 범위 밖이나 모르는 키는 400 `claude_account_invalid`. 켤 때 `cswap auto` 가 돌고 있으면 409 `claude_cswap_running` 이고 켜지 않습니다 |
 | GET | `/api/claude-accounts/mappings` | `{folders:{"<경로>":{accountId}}, tabs:{"<toolId>":{accountId}}}` — 폴더 연결과 탭 지정. 경로는 심볼릭 링크를 푼 절대 경로이고(Windows 는 소문자), 닫힌 탭의 지정은 도구 목록을 알 때 지워집니다 |
-| PUT | `/api/claude-accounts/mappings` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 걸거나, `accountId` 가 비면 풉니다. GET 과 같은 모양을 돌려줍니다. 둘 다 주거나 둘 다 없거나 경로가 절대 경로가 아니면 400 `claude_account_invalid`, 없는 계정은 404 `claude_account_not_found` |
+| PUT | `/api/claude-accounts/mappings` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 걸거나, `accountId` 가 비면 풉니다. `folder` 맨 앞의 `~` 는 서버의 홈입니다. GET 과 같은 모양을 돌려줍니다. 둘 다 주거나 둘 다 없거나 경로가 절대 경로가 아니면 400 `claude_account_invalid`, 없는 계정은 404 `claude_account_not_found` |
 | GET | `/api/claude-accounts/resolve?toolId=&cwd=` | `{accountId?, source, folder?, configDir?, path}` — 그 탭·폴더에서 claude 를 실행하면 쓸 계정. 순서는 탭 지정 → cwd 와 같거나 가장 가까운 상위의 폴더 연결 → 없음(`source:"none"`, 전역 활성 계정)입니다. `source` 는 `tab`·`folder`·`none` 입니다. `path` 는 받은 `cwd` 를 정규화한 값입니다(심볼릭 링크를 풀고 끝의 구분자를 뗌, Windows 는 소문자). 프로필은 맞추지 않습니다 |
 | POST | `/api/claude-accounts/launch` | `{toolId?, cwd}` — `resolve` 와 같이 정하고, 계정이 있으면 그 프로필(`configDir`, `CLAUDE_CONFIG_DIR` 로 씀)을 맞춘 뒤 돌려줍니다. 탭의 `claude` shim 이 실행할 때마다 부릅니다. 프로필은 계정 자격증명, 기본 `.claude.json` 에서 계정 항목만 뺀 설정, `~/.claude` 의 공유 항목(설정·스킬·명령·플러그인·프로젝트 기록 등) 링크로 맞춥니다. `cwd` 가 절대 경로가 아니면 400 `claude_account_invalid`, 프로필을 맞추지 못하면 500 이고 shim 은 claude 를 실행하지 않습니다 |
 | GET | `/api/claude-accounts/unclaimed` | `{entries:[{name, at, fingerprint}]}` — 주인을 확정하지 못해 보관한 자격증명 목록, 최신 먼저. 내용(토큰)은 싣지 않습니다. `name` 은 `<unix 초>-<지문 12자리>.json` 입니다 |
@@ -359,7 +359,7 @@ codex 의 계정은 ChatGPT 로그인 하나입니다. 사용자와 작업 공�
 | PUT | `/api/agent-accounts/autoswitch?agent=` | 설정의 일부 키를 고치고 GET 과 같은 모양을 돌려줍니다. 모르는 키나 범위 밖의 값은 400 `agent_account_invalid` 입니다 |
 | POST | `/api/agent-accounts/order?agent=` | `{ids}` — 계정 순서를 바꿉니다. 모든 계정을 한 번씩 담아야 합니다 |
 | GET | `/api/agent-accounts/mappings?agent=` | `{folders:{"<경로>":{accountId}}, tabs:{"<toolId>":{accountId}}}` — 폴더와 탭의 지정. 규칙은 `/api/claude-accounts/mappings` 와 같습니다 |
-| PUT | `/api/agent-accounts/mappings?agent=` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 지정하거나, `accountId` 가 비면 풉니다. GET 과 같은 모양을 돌려줍니다 |
+| PUT | `/api/agent-accounts/mappings?agent=` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 지정하거나, `accountId` 가 비면 풉니다. `folder` 맨 앞의 `~` 는 서버의 홈입니다. GET 과 같은 모양을 돌려줍니다 |
 | GET | `/api/agent-accounts/resolve?agent=&toolId=&cwd=` | `{accountId?, source, folder?, path}` — 그 탭·폴더에서 쓸 계정. 순서는 탭 지정 → 가장 가까운 상위의 폴더 지정 → 활성 계정(`source:"active"`, codex 만) → 없음(`source:"none"`)입니다 |
 | POST | `/api/agent-accounts/launch?agent=` | `{toolId?, cwd, pid?}` — `resolve` 와 같이 정하고, 계정이 있으면 그 로그인 파일의 경로(`loginFile`)를 더합니다. codex 는 `pid` 의 프로세스가 살아 있는 동안 그 계정을 도는 계정으로 기억합니다. codex 계정에 다시 로그인해야 하면 409 `agent_relogin_required`, 그 계정의 토큰 갱신이 2초 안에 끝나지 않으면 409 `agent_login_busy` 입니다. 탭의 shim 이 실행할 때 부릅니다. 등록한 계정이 없으면 부르지 않습니다 |
 
@@ -377,7 +377,7 @@ codex 의 계정은 ChatGPT 로그인 하나입니다. 사용자와 작업 공�
 | PUT | `/api/git-accounts/default-host` | `{host}` — 주소 없이 등록하는 계정에 쓸 기본 Git 서버 주소를 바꿉니다. 비우면 `github.com` 입니다. 목록의 `defaultHost` 에 보입니다 |
 | PUT | `/api/git-accounts/secret` | `{id, kind: "password"\|"gh", value}` — 값을 저장하거나, `value` 가 비면 지웁니다. 그 계정을 돌려줍니다 |
 | POST | `/api/git-accounts/key` | `{id, action: "make"\|"import"\|"remove", key?}` — SSH 키를 만들거나, `key` 에 담은 비밀키의 내용을 저장하거나, 지웁니다. 암호가 걸린 키는 400 입니다. 그 계정을 돌려줍니다 |
-| PUT | `/api/git-accounts/mappings` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 지정하거나, `accountId` 가 비면 풉니다. 목록과 같은 본문을 돌려줍니다 |
+| PUT | `/api/git-accounts/mappings` | `{folder, accountId}` 또는 `{toolId, accountId}` — 하나를 지정하거나, `accountId` 가 비면 풉니다. `folder` 맨 앞의 `~` 는 서버의 홈입니다. 목록과 같은 본문을 돌려줍니다 |
 | GET | `/api/git-accounts/resolve?toolId=&cwd=` | `{accountId, source, folder, path}` — 그 탭·폴더에서 쓸 계정. 순서는 탭 지정 → 가장 가까운 상위 폴더 → 기본 계정(`source:"default"`) → 없음(`source:"none"`)입니다. worktree 는 원래 저장소의 위치로 찾습니다 |
 
 ### Todo (`TODO_CORE_SRS`)

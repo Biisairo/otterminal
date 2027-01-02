@@ -358,6 +358,8 @@ body.mobile .fe-goto.vis ~ .fe-note{top:calc(var(--fe-offer-h,0px) + var(--touch
 }
 .path-suggest-item:hover{background:var(--accent-hover)}
 .path-suggest-item.active{background:var(--accent-subtle);color:var(--text-bright)}
+.cacct-set-path-in{position:relative;display:flex;flex:1 1 auto;min-width:0}
+.cacct-set-path-in .path-suggest{position:absolute;top:100%;left:0;right:0;z-index:var(--z-raised)}
 
 /* ── 편집기 좌하단의 문서 렌더 진입 버튼 (FR-DRV-3 · UX_BATCH8_SRS FR-DRB-1·2·3·3a) ──
  *

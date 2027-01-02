@@ -52,7 +52,9 @@ class EditorSection extends Controller {
    * ②는 서버가 루트 밖을 거절하므로(`fsRootOf`) 루트 밖은 묻지 않는다.
    */
   async _edPathCandidates(v,cwds){
-    const q=(v||'').trim();
+    const typed=(v||'').trim(), home=this.app.editor._edHome();
+    const tilde=!!home&&/^~(?=$|[\\/])/.test(typed);
+    const q=tilde?home+(typed.slice(1)||'/').replace(/[\\/]/g,()=>pathSep(home)):typed;
     const out=cwds.filter(c=>!q||c.startsWith(q));
     const cut=Math.max(q.lastIndexOf('/'),q.lastIndexOf('\\'));
     if(cut>=0){
@@ -71,7 +73,7 @@ class EditorSection extends Controller {
         }
       }
     }
-    return [...new Set(out)].slice(0,PATH_SUGGEST_MAX);
+    return [...new Set(out)].slice(0,PATH_SUGGEST_MAX).map(p=>tilde?pathTilde(home,p):p);
   }
 
   async _edAdd(){

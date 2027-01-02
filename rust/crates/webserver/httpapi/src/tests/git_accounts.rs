@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use otter_shared_platform::{FOLD_FOLDER_CASE, normalize_folder};
 use serde_json::{Value, json};
 
 use super::claude_accounts::NoSecrets;
@@ -276,5 +277,36 @@ async fn bad_requests_are_told_apart() {
     assert_eq!(
         (r.status, r.header("X-Error-Code")),
         (503, "git_accounts_unavailable".to_owned())
+    );
+}
+
+#[tokio::test]
+async fn a_folder_may_start_at_home() {
+    let d = desk();
+    let id = d.add("home").await;
+    let home = d.srv.entries.home().unwrap();
+    let want = |rest: &str| normalize_folder(&format!("{home}{rest}"), FOLD_FOLDER_CASE).unwrap();
+    for (typed, rest) in [("~/otter-none/x", "/otter-none/x"), ("~", "")] {
+        let v = d
+            .ok(
+                "PUT",
+                "/mappings",
+                json!({"folder": typed, "accountId": id}),
+            )
+            .await;
+        assert_eq!(v["folders"], json!({ want(rest): id }), "{typed}");
+        let v = d
+            .ok(
+                "PUT",
+                "/mappings",
+                json!({"folder": typed, "accountId": ""}),
+            )
+            .await;
+        assert_eq!(v["folders"], json!({}), "{typed}");
+    }
+    let body = json!({"folder": "~nobody/x", "accountId": id});
+    assert_eq!(
+        d.refused("PUT", "/mappings", body).await,
+        (400, "git_account_invalid".to_owned())
     );
 }

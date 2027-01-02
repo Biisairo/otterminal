@@ -275,3 +275,23 @@ async fn a_server_without_a_home_has_no_accounts() {
     }
     assert!(!Path::new("agent-accounts").exists());
 }
+
+#[tokio::test]
+async fn a_folder_may_start_at_home() {
+    let d = desk();
+    let id = d.add("work").await;
+    let home = d.srv.entries.home().unwrap();
+    let want = otter_shared_platform::normalize_folder(
+        &format!("{home}/otter-none"),
+        otter_shared_platform::FOLD_FOLDER_CASE,
+    );
+    let v = d
+        .ok(
+            "PUT",
+            "/mappings",
+            json!({"folder": "~/otter-none", "accountId": id}),
+        )
+        .await;
+    let folders = v["folders"].as_object().unwrap();
+    assert_eq!(folders.keys().next(), want.as_ref());
+}
